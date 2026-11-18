@@ -24,6 +24,12 @@
 
 static uint8_t image[K32_IMAGE_MAX_SIZE];
 
+/* The address an RVA of the image just built names. */
+static uint32_t base_rva(const SysDllImage *dll, uint32_t rva)
+{
+    return dll->base + rva;
+}
+
 /*
  * Decoded from the bytes, not from the builder's own constants, so a thunk
  * that encodes the wrong ID or pops the wrong count is caught here rather
@@ -110,71 +116,168 @@ static void test_bytes_pinned(void)
 }
 
 /*
- * USER32 and GDI32 as the kernel describes them, rebuilt here from the same
- * registries: each is a DLL at Windows 95's address whose every thunk enters
- * its own namespace.
+ * The five other system DLLs as the kernel describes them, rebuilt here from
+ * the same registries: each is a DLL at Windows 95's address whose every
+ * thunk enters its own namespace, and whose export table is Windows 95's,
+ * base, slots and aliases (ADR-164).
  */
-static void check_gui_dll(const char *what, const char *export_name, uint32_t base,
-                          uint32_t first_id, uint32_t count, const char *(*name)(uint32_t),
-                          uint32_t (*arg_bytes)(uint32_t), uint32_t (*user_entry)(uint32_t))
+static void check_gui_dll(const char *what, const SysDllImage *dll)
 {
-    static uint8_t code[USER32_CODE_SIZE];
-    SysDllImage dll = {
-        .export_name = export_name,
-        .base = base,
-        .first_id = first_id,
-        .count = count,
-        .name = name,
-        .arg_bytes = arg_bytes,
-        .user_entry = user_entry,
-        .user_code = code,
-        .user_code_size = user_entry != NULL ? sizeof(code) : 0,
-    };
     uint32_t size = 0;
     PeHeaders headers;
     PeExports exports;
     char message[160];
 
     snprintf(message, sizeof(message), "%s builds", what);
-    host_expect(message, sysdll_image_build(&dll, image, sizeof(image), &size) == SysDllImageOk);
+    host_expect(message, sysdll_image_build(dll, image, sizeof(image), &size) == SysDllImageOk);
     snprintf(message, sizeof(message), "%s is a DLL at its base", what);
     host_expect(message, pe_validate(image, size, PeImageLibrary, &headers) == PeOk &&
-                             headers.image_base == base);
+                             headers.image_base == dll->base);
     pe_exports_read(headers.data_directory[0], image, size, &exports);
+    snprintf(message, sizeof(message), "%s's table starts at #%u with %u slots", what,
+             dll->ordinal_base, dll->ordinals);
+    host_expect(message, exports.ordinal_base == dll->ordinal_base &&
+                             exports.functions_len == dll->ordinals);
 
-    for (uint32_t index = 0; index < count; index++) {
+    for (uint32_t index = 0; index < dll->count; index++) {
         uint32_t rva = 0;
-        uint32_t entry = user_entry != NULL ? user_entry(index) : SYSDLL_IMAGE_THUNKED;
-        bool found = pe_exports_find_name(&exports, image, name(index), &rva) == PeExportFound;
+        uint32_t at_ordinal = 0;
+        uint32_t entry = dll->user_entry != NULL ? dll->user_entry(index) : SYSDLL_IMAGE_THUNKED;
+        const char *name = dll->name(index);
+        bool found = pe_exports_find_name(&exports, image, name, &rva) == PeExportFound;
+
+        snprintf(message, sizeof(message), "%s!%s is #%u as well", what, name, dll->ordinal(index));
+        host_expect(message, found &&
+                                 pe_exports_find_ordinal(&exports, image, dll->ordinal(index),
+                                                         &at_ordinal) == PeExportFound &&
+                                 at_ordinal == rva);
 
         if (entry != SYSDLL_IMAGE_THUNKED) {
-            snprintf(message, sizeof(message), "%s!%s is USER32's own code", what, name(index));
-            host_expect(message,
-                        found && base + rva == sysdll_image_user_code_address(&dll, entry));
+            snprintf(message, sizeof(message), "%s!%s is USER32's own code", what, name);
+            host_expect(message, base_rva(dll, rva) == sysdll_image_user_code_address(dll, entry));
             continue;
         }
 
-        snprintf(message, sizeof(message), "%s!%s enters with ID %X", what, name(index),
-                 first_id + index);
-        host_expect(message, found && base + rva == sysdll_image_thunk_address(&dll, index) &&
-                                 thunk_decodes(image + rva, first_id + index, arg_bytes(index)));
+        snprintf(message, sizeof(message), "%s!%s enters with ID %X", what, name,
+                 dll->first_id + index);
+        host_expect(message,
+                    base_rva(dll, rva) == sysdll_image_thunk_address(dll, index) &&
+                        thunk_decodes(image + rva, dll->first_id + index, dll->arg_bytes(index)));
     }
+
+    for (uint32_t alias = 0; alias < dll->alias_count; alias++) {
+        const SysDllAlias *second = &dll->aliases[alias];
+        uint32_t rva = 0;
+        uint32_t own = 0;
+        uint32_t index = 0;
+
+        pe_exports_find_name(&exports, image, dll->name(second->index), &own);
+        snprintf(message, sizeof(message), "%s's #%u, %s, is %s's code", what, second->ordinal,
+                 second->name, dll->name(second->index));
+        host_expect(
+            message,
+            pe_exports_find_name(&exports, image, second->name, &rva) == PeExportFound &&
+                rva == own &&
+                pe_exports_find_ordinal(&exports, image, second->ordinal, &rva) == PeExportFound &&
+                rva == own && sysdll_image_find(dll, second->name, &index) &&
+                index == second->index && sysdll_image_find_ordinal(dll, second->ordinal, &index) &&
+                index == second->index);
+    }
+
+    uint32_t rva = 0;
+
+    snprintf(message, sizeof(message), "%s has nothing below its base or past its last slot", what);
+    host_expect(
+        message,
+        pe_exports_find_ordinal(&exports, image, dll->ordinal_base - 1, &rva) == PeExportMissing &&
+            pe_exports_find_ordinal(&exports, image, dll->ordinal_base + dll->ordinals, &rva) ==
+                PeExportMissing);
 }
 
 static void test_gui_dlls(void)
 {
-    check_gui_dll("USER32", "USER32.dll", USER32_IMAGE_BASE, 0x1000, user32_registry_count(),
-                  user32_registry_name, user32_registry_arg_bytes, user32_registry_user_entry);
-    check_gui_dll("GDI32", "GDI32.dll", GDI32_IMAGE_BASE, 0x2000, gdi32_registry_count(),
-                  gdi32_registry_name, gdi32_registry_arg_bytes, NULL);
-    check_gui_dll("SHELL32", "SHELL32.dll", SHELL32_IMAGE_BASE, 0x3000, shell32_registry_count(),
-                  shell32_registry_name, shell32_registry_arg_bytes, NULL);
-    check_gui_dll("COMDLG32", "COMDLG32.dll", COMDLG32_IMAGE_BASE, 0x4000,
-                  comdlg32_registry_count(), comdlg32_registry_name, comdlg32_registry_arg_bytes,
-                  NULL);
-    check_gui_dll("ADVAPI32", "ADVAPI32.dll", ADVAPI32_IMAGE_BASE, 0x5000,
-                  advapi32_registry_count(), advapi32_registry_name, advapi32_registry_arg_bytes,
-                  NULL);
+    static uint8_t code[USER32_CODE_SIZE];
+    SysDllImage user32 = {
+        .export_name = "USER32.dll",
+        .base = USER32_IMAGE_BASE,
+        .first_id = 0x1000,
+        .count = user32_registry_count(),
+        .name = user32_registry_name,
+        .arg_bytes = user32_registry_arg_bytes,
+        .user_entry = user32_registry_user_entry,
+        .user_code = code,
+        .user_code_size = sizeof(code),
+        .ordinal = user32_registry_ordinal,
+        .ordinals = USER32_REGISTRY_ORDINALS,
+        .ordinal_base = USER32_REGISTRY_ORDINAL_BASE,
+    };
+    SysDllImage gdi32 = {
+        .export_name = "GDI32.dll",
+        .base = GDI32_IMAGE_BASE,
+        .first_id = 0x2000,
+        .count = gdi32_registry_count(),
+        .name = gdi32_registry_name,
+        .arg_bytes = gdi32_registry_arg_bytes,
+        .ordinal = gdi32_registry_ordinal,
+        .ordinals = GDI32_REGISTRY_ORDINALS,
+        .ordinal_base = GDI32_REGISTRY_ORDINAL_BASE,
+    };
+    SysDllImage shell32 = {
+        .export_name = "SHELL32.dll",
+        .base = SHELL32_IMAGE_BASE,
+        .first_id = 0x3000,
+        .count = shell32_registry_count(),
+        .name = shell32_registry_name,
+        .arg_bytes = shell32_registry_arg_bytes,
+        .ordinal = shell32_registry_ordinal,
+        .ordinals = SHELL32_REGISTRY_ORDINALS,
+        .ordinal_base = SHELL32_REGISTRY_ORDINAL_BASE,
+    };
+    SysDllImage comdlg32 = {
+        .export_name = "comdlg32.dll",
+        .base = COMDLG32_IMAGE_BASE,
+        .first_id = 0x4000,
+        .count = comdlg32_registry_count(),
+        .name = comdlg32_registry_name,
+        .arg_bytes = comdlg32_registry_arg_bytes,
+        .ordinal = comdlg32_registry_ordinal,
+        .ordinals = COMDLG32_REGISTRY_ORDINALS,
+        .ordinal_base = COMDLG32_REGISTRY_ORDINAL_BASE,
+    };
+    SysDllImage advapi32 = {
+        .export_name = "ADVAPI32.dll",
+        .base = ADVAPI32_IMAGE_BASE,
+        .first_id = 0x5000,
+        .count = advapi32_registry_count(),
+        .name = advapi32_registry_name,
+        .arg_bytes = advapi32_registry_arg_bytes,
+        .ordinal = advapi32_registry_ordinal,
+        .ordinals = ADVAPI32_REGISTRY_ORDINALS,
+        .ordinal_base = ADVAPI32_REGISTRY_ORDINAL_BASE,
+    };
+
+    user32.aliases = user32_registry_aliases(&user32.alias_count);
+    shell32.aliases = shell32_registry_aliases(&shell32.alias_count);
+    comdlg32.aliases = comdlg32_registry_aliases(&comdlg32.alias_count);
+
+    check_gui_dll("USER32", &user32);
+    check_gui_dll("GDI32", &gdi32);
+    check_gui_dll("SHELL32", &shell32);
+    check_gui_dll("COMDLG32", &comdlg32);
+    check_gui_dll("ADVAPI32", &advapi32);
+    host_expect(
+        "Windows 95's tables: USER32 580 from #1, GDI32 335 from #100, SHELL32 1216 from #2",
+        USER32_REGISTRY_ORDINALS == 580 && GDI32_REGISTRY_ORDINAL_BASE == 100 &&
+            GDI32_REGISTRY_ORDINALS == 335 && SHELL32_REGISTRY_ORDINAL_BASE == 2 &&
+            SHELL32_REGISTRY_ORDINALS == 1216 && COMDLG32_REGISTRY_ORDINALS == 20 &&
+            ADVAPI32_REGISTRY_ORDINALS == 224);
+    host_expect("GetSystemMetrics is USER32 #289, GetStockObject GDI32 #294, ShellAboutA "
+                "SHELL32 #243, GetFileTitleA COMDLG32 #8, RegCloseKey ADVAPI32 #151",
+                user32_registry_ordinal(User32IndexGetSystemMetrics) == 289 &&
+                    gdi32_registry_ordinal(Gdi32IndexGetStockObject) == 294 &&
+                    shell32_registry_ordinal(Shell32IndexShellAboutA) == 243 &&
+                    comdlg32_registry_ordinal(Comdlg32IndexGetFileTitleA) == 8 &&
+                    advapi32_registry_ordinal(Advapi32IndexRegCloseKey) == 151);
     host_expect("DispatchMessageA is the one export that is code",
                 user32_registry_user_entry(User32IndexDispatchMessageA) ==
                         USER32_CODE_DISPATCH_MESSAGE &&

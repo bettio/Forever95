@@ -66,10 +66,14 @@ static void describe(void)
         .count = user32_registry_count(),
         .name = user32_registry_name,
         .arg_bytes = user32_registry_arg_bytes,
+        .ordinal = user32_registry_ordinal,
+        .ordinals = USER32_REGISTRY_ORDINALS,
+        .ordinal_base = USER32_REGISTRY_ORDINAL_BASE,
         .user_entry = user32_registry_user_entry,
         .user_code = user32_code,
         .user_code_size = (uint32_t) (user32_code_end - user32_code),
     };
+    dlls[SystemDllUser32].aliases = user32_registry_aliases(&dlls[SystemDllUser32].alias_count);
     dlls[SystemDllGdi32] = (SysDllImage) {
         .export_name = "GDI32.dll",
         .base = GDI32_IMAGE_BASE,
@@ -77,6 +81,9 @@ static void describe(void)
         .count = gdi32_registry_count(),
         .name = gdi32_registry_name,
         .arg_bytes = gdi32_registry_arg_bytes,
+        .ordinal = gdi32_registry_ordinal,
+        .ordinals = GDI32_REGISTRY_ORDINALS,
+        .ordinal_base = GDI32_REGISTRY_ORDINAL_BASE,
     };
     dlls[SystemDllShell32] = (SysDllImage) {
         .export_name = "SHELL32.dll",
@@ -85,15 +92,24 @@ static void describe(void)
         .count = shell32_registry_count(),
         .name = shell32_registry_name,
         .arg_bytes = shell32_registry_arg_bytes,
+        .ordinal = shell32_registry_ordinal,
+        .ordinals = SHELL32_REGISTRY_ORDINALS,
+        .ordinal_base = SHELL32_REGISTRY_ORDINAL_BASE,
     };
+    dlls[SystemDllShell32].aliases = shell32_registry_aliases(&dlls[SystemDllShell32].alias_count);
     dlls[SystemDllComdlg32] = (SysDllImage) {
-        .export_name = "COMDLG32.dll",
+        .export_name = "comdlg32.dll",
         .base = COMDLG32_IMAGE_BASE,
         .first_id = 4 * SYSCALL_NAMESPACE_SIZE,
         .count = comdlg32_registry_count(),
         .name = comdlg32_registry_name,
         .arg_bytes = comdlg32_registry_arg_bytes,
+        .ordinal = comdlg32_registry_ordinal,
+        .ordinals = COMDLG32_REGISTRY_ORDINALS,
+        .ordinal_base = COMDLG32_REGISTRY_ORDINAL_BASE,
     };
+    dlls[SystemDllComdlg32].aliases =
+        comdlg32_registry_aliases(&dlls[SystemDllComdlg32].alias_count);
 #endif
     dlls[SystemDllAdvapi32] = (SysDllImage) {
         .export_name = "ADVAPI32.dll",
@@ -102,6 +118,9 @@ static void describe(void)
         .count = advapi32_registry_count(),
         .name = advapi32_registry_name,
         .arg_bytes = advapi32_registry_arg_bytes,
+        .ordinal = advapi32_registry_ordinal,
+        .ordinals = ADVAPI32_REGISTRY_ORDINALS,
+        .ordinal_base = ADVAPI32_REGISTRY_ORDINAL_BASE,
     };
 
     described = true;

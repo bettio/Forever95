@@ -130,9 +130,9 @@ static void module_made(void *context, size_t slot, const char *canonical)
 }
 
 /*
- * A system DLL's import by ordinal is bound only when its ordinals are
- * Windows 95's, so that the number means what it means there (ADR-164); an
- * ordinal Windows 95 has and nothing here answers is unknown, as a name is.
+ * A system DLL's import by ordinal binds by Windows 95's own numbers, which
+ * every system DLL here carries (ADR-164); an ordinal Windows 95 has and
+ * nothing here answers is unknown, as a name is.
  */
 static bool resolve_system(const char *canonical, const char *symbol_name, uint32_t ordinal,
                            uint32_t *address_out, pe_error_t *error_out)
@@ -145,8 +145,6 @@ static bool resolve_system(const char *canonical, const char *symbol_name, uint3
 
     if (symbol_name != NULL) {
         *error_out = system_dll_export(dll, symbol_name, address_out) ? PeOk : PeUnknownImport;
-    } else if (!sysdll_image_has_ordinals(dll)) {
-        *error_out = PeOrdinalImportUnsupported;
     } else {
         *error_out = system_dll_export_ordinal(dll, ordinal, address_out) ? PeOk : PeUnknownImport;
     }

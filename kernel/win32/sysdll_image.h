@@ -47,8 +47,8 @@ extern "C" {
 #define SYSDLL_IMAGE_THUNKED 0xFFFFFFFFU
 
 /*
- * Bounds the sort's scratch array, and so how many exports one DLL may have:
- * KERNEL32's console calls passed 256, and its file calls are still to come.
+ * Bounds the sort's scratch array, and so how many exports and aliases one
+ * DLL may have: KERNEL32's console calls passed 256.
  */
 #define SYSDLL_IMAGE_MAX_EXPORTS 512U
 
@@ -61,14 +61,29 @@ typedef enum
 } sysdll_image_error_t;
 
 /*
+ * A second ordinal Windows 95 gives one of the DLL's functions, under a name
+ * of its own or none: USER32's IsDialogMessage at #341 is IsDialogMessageA,
+ * #342, again. Index is the export whose code it is.
+ */
+typedef struct SysDllAlias
+{
+    /* NULL when Windows 95 exports the alias by ordinal only. */
+    const char *name;
+    uint32_t ordinal;
+    uint32_t index;
+} SysDllAlias;
+
+/*
  * What one system DLL is made of. Export i is registered name i; its thunk
  * enters the gate with syscall ID first_id + i, and its address is that thunk
  * unless user_entry says it is a place in the user code instead.
  *
  * A DLL whose ordinals are Windows 95's (ADR-164) says so with ordinal: export
  * i then sits in the function table's slot for Windows 95's ordinal, the table
- * has ordinals slots, and named says which exports Windows 95 names. With
- * ordinal NULL, export i is ordinal i + 1 and every export is named.
+ * has ordinals slots from ordinal_base (1 when left 0), named says which
+ * exports Windows 95 names, and aliases are the second ordinals of their
+ * functions. With ordinal NULL, export i is ordinal i + 1 and every export is
+ * named.
  */
 typedef struct SysDllImage
 {
@@ -84,10 +99,13 @@ typedef struct SysDllImage
     /* Code placed right after the thunks, not exported by name. */
     const uint8_t *user_code;
     uint32_t user_code_size;
-    /* NULL when ordinals follow the registry; then named and ordinals are not read. */
+    /* NULL when ordinals follow the registry; then the fields after it are not read. */
     uint32_t (*ordinal)(uint32_t index);
     bool (*named)(uint32_t index);
     uint32_t ordinals;
+    uint32_t ordinal_base;
+    const SysDllAlias *aliases;
+    uint32_t alias_count;
 } SysDllImage;
 
 /**
@@ -128,7 +146,8 @@ uint32_t sysdll_image_export_address(const SysDllImage *dll, uint32_t index);
  * @brief Find an export by name
  *
  * Exported names are matched exactly, as the loader matches them (ADR-014).
- * A function exported by ordinal only is not found by its name.
+ * A function exported by ordinal only is not found by its name; an alias's
+ * name finds the export whose code it is.
  *
  * @param[out] index_out Receives the export's index when found
  * @return true when the DLL exports the name
@@ -143,7 +162,8 @@ bool sysdll_image_has_ordinals(const SysDllImage *dll);
 /**
  * @brief Find an export by Windows 95's ordinal
  *
- * @param[out] index_out Receives the export's index when found
+ * @param[out] index_out Receives the export's index when found, the one whose
+ * code it is for an alias's ordinal
  * @return true when the DLL's ordinals are Windows 95's and one of its
  * functions has @p ordinal
  */

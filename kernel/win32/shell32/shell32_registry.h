@@ -14,6 +14,8 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "sysdll_image.h"
+
 /*
  * SHELL32's exports, as USER32's and GDI32's are listed: append only, each
  * name's place being its syscall ID within SHELL32's namespace. Only what a
@@ -22,13 +24,13 @@ extern "C" {
  * a shell shows of other programs (ADR-189).
  */
 #define SHELL32_EXPORTS(X)                                                                         \
-    X(ShellAboutA, 16)                                                                             \
-    X(ShellExecuteA, 24)                                                                           \
-    X(DragAcceptFiles, 8)                                                                          \
-    X(DragQueryFileA, 16)                                                                          \
-    X(DragFinish, 4)                                                                               \
-    X(ExtractIconA, 12)                                                                            \
-    X(ExtractIconExA, 20)
+    X(ShellAboutA, 16, 243)                                                                        \
+    X(ShellExecuteA, 24, 245)                                                                      \
+    X(DragAcceptFiles, 8, 41)                                                                      \
+    X(DragQueryFileA, 16, 50)                                                                      \
+    X(DragFinish, 4, 42)                                                                           \
+    X(ExtractIconA, 12, 133)                                                                       \
+    X(ExtractIconExA, 20, 138)
 
 /*
  * Where SHELL32 sits: in the system DLLs' range, clear of the others. Windows
@@ -36,7 +38,15 @@ extern "C" {
  */
 #define SHELL32_IMAGE_BASE 0xBFF50000U
 
-#define SHELL32_INDEX(name, arg_bytes) Shell32Index##name,
+/*
+ * Windows 95's SHELL32 numbers 1216 functions from 2, and a program may
+ * import any of them by its number (ADR-164): this one's export table has a
+ * slot for each, empty where it has nothing to give.
+ */
+#define SHELL32_REGISTRY_ORDINAL_BASE 2U
+#define SHELL32_REGISTRY_ORDINALS 1216U
+
+#define SHELL32_INDEX(name, arg_bytes, ordinal) Shell32Index##name,
 
 typedef enum
 {
@@ -48,6 +58,18 @@ uint32_t shell32_registry_count(void);
 const char *shell32_registry_name(uint32_t index);
 
 uint32_t shell32_registry_arg_bytes(uint32_t index);
+
+/**
+ * @brief Windows 95's ordinal for the export at an index, or 0
+ */
+uint32_t shell32_registry_ordinal(uint32_t index);
+
+/**
+ * @brief The second ordinals Windows 95 gives some of the exports' functions
+ *
+ * @param[out] count_out Receives how many there are
+ */
+const SysDllAlias *shell32_registry_aliases(uint32_t *count_out);
 
 #ifdef __cplusplus
 }

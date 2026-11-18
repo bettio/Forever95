@@ -1474,7 +1474,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         "unknown_dll|unknown-dll|DLL_NOT_FOUND MISSING.DLL"
         "unknown_symbol|unknown-symbol|UNKNOWN_IMPORT KERNEL32.DLL!MissingName"
         "ordinal_import|ordinal-import|UNKNOWN_IMPORT KERNEL32.DLL!#1"
-        "ordinal_import_advapi32|ordinal-import-advapi32|ORDINAL_IMPORT_UNSUPPORTED ADVAPI32.DLL!#1"
+        "ordinal_import_advapi32|ordinal-import-advapi32|UNKNOWN_IMPORT ADVAPI32.DLL!#1"
         "bad_import_rva|bad-import-rva|BAD_RVA"
         "unterminated_dll_name|unterminated-dll-name|UNTERMINATED_DLL_NAME"
         "unterminated_import_name|unterminated-import-name|UNTERMINATED_IMPORT_NAME"
@@ -11067,6 +11067,41 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: extract_numbered PASS"
             "CHECK: extract_both PASS"
             "CHECK: extract_none PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # USER32, GDI32, SHELL32, COMDLG32 and ADVAPI32 imported by Windows 95's own
+    # ordinals, as TASKMAN imports SHELL32's unnamed functions, and asked by
+    # ordinal through GetProcAddress, aliases included (ADR-164).
+    forever95_build_pe_fixture(
+        NAME app_system_ordinals
+        SOURCE app_system_ordinals.c
+        DEF kernel32_system_ordinals.def
+        LIBRARIES user32_ordinals.def gdi32_ordinals.def shell32_ordinals.def
+                  comdlg32_ordinals.def advapi32_ordinals.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE system_ordinals_fixture)
+
+    forever95_add_qemu_test(
+        NAME dll.system_ordinals
+        ALSO_CPU 486
+        APP "${system_ordinals_fixture}"
+        LABELS "gui;dll;pe"
+        EXPECT
+            "TEST_BEGIN: dll.system_ordinals"
+            "CHECK: system_ordinals_bound PASS"
+            "CHECK: system_ordinals_called PASS"
+            "CHECK: system_ordinals_by_ordinal PASS"
+            "CHECK: system_ordinals_misses PASS"
+            "CHECK: system_ordinals_aliases PASS"
+            "CHECK: system_ordinals_stack_balance PASS"
+            "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

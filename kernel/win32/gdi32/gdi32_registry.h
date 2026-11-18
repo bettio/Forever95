@@ -23,123 +23,131 @@ extern "C" {
  * appended.
  */
 #define GDI32_EXPORTS(X)                                                                           \
-    X(TextOutA, 20)                                                                                \
-    X(MoveToEx, 16)                                                                                \
-    X(LineTo, 12)                                                                                  \
-    X(Rectangle, 20)                                                                               \
-    X(Ellipse, 20)                                                                                 \
-    X(CreatePen, 12)                                                                               \
-    X(CreateSolidBrush, 4)                                                                         \
-    X(SelectObject, 8)                                                                             \
-    X(DeleteObject, 4)                                                                             \
-    X(GetStockObject, 4)                                                                           \
-    X(SetTextColor, 8)                                                                             \
-    X(SetBkMode, 8)                                                                                \
-    X(GetPixel, 12)                                                                                \
-    X(GetTextColor, 4)                                                                             \
-    X(GetBkColor, 4)                                                                               \
-    X(SetBkColor, 8)                                                                               \
-    X(GetBkMode, 4)                                                                                \
-    X(GetTextAlign, 4)                                                                             \
-    X(GetMapMode, 4)                                                                               \
-    X(GetDeviceCaps, 8)                                                                            \
-    X(GetTextMetricsA, 8)                                                                          \
-    X(GetTextExtentPointA, 16)                                                                     \
-    X(CreateDCA, 16)                                                                               \
-    X(GetTextCharset, 4)                                                                           \
-    X(DeleteDC, 4)                                                                                 \
-    X(AbortDoc, 4)                                                                                 \
-    X(StartPage, 4)                                                                                \
-    X(StartDocA, 8)                                                                                \
-    X(EndPage, 4)                                                                                  \
-    X(SetAbortProc, 8)                                                                             \
-    X(CreateFontA, 56)                                                                             \
-    X(LPtoDP, 12)                                                                                  \
-    X(SetWindowExtEx, 16)                                                                          \
-    X(SetMapMode, 8)                                                                               \
-    X(EndDoc, 4)                                                                                   \
-    X(SetViewportExtEx, 16)                                                                        \
-    X(GetObjectA, 12)                                                                              \
-    X(CreateCompatibleDC, 4)                                                                       \
-    X(CreateCompatibleBitmap, 12)                                                                  \
-    X(CreateBitmap, 20)                                                                            \
-    X(CreateBitmapIndirect, 4)                                                                     \
-    X(CreateDIBSection, 24)                                                                        \
-    X(GetBitmapBits, 12)                                                                           \
-    X(SetBitmapBits, 12)                                                                           \
-    X(GetDIBits, 28)                                                                               \
-    X(SetDIBits, 28)                                                                               \
-    X(SetDIBitsToDevice, 48)                                                                       \
-    X(StretchDIBits, 52)                                                                           \
-    X(GetDIBColorTable, 16)                                                                        \
-    X(SetDIBColorTable, 16)                                                                        \
-    X(GdiFlush, 0)                                                                                 \
-    X(BitBlt, 36)                                                                                  \
-    X(StretchBlt, 44)                                                                              \
-    X(PatBlt, 24)                                                                                  \
-    X(SetStretchBltMode, 8)                                                                        \
-    X(GetStretchBltMode, 4)                                                                        \
-    X(SetPixel, 16)                                                                                \
-    X(CreatePatternBrush, 4)                                                                       \
-    X(CreateHatchBrush, 8)                                                                         \
-    X(SetBrushOrgEx, 16)                                                                           \
-    X(GetBrushOrgEx, 8)                                                                            \
-    X(UnrealizeObject, 4)                                                                          \
-    X(GetObjectType, 4)                                                                            \
-    X(GetCurrentObject, 8)                                                                         \
-    X(CreateHalftonePalette, 4)                                                                    \
-    X(SelectPalette, 12)                                                                           \
-    X(RealizePalette, 4)                                                                           \
-    X(GetPaletteEntries, 16)                                                                       \
-    X(GetSystemPaletteEntries, 16)                                                                 \
-    X(GetNearestColor, 8)                                                                          \
-    X(CreateFontIndirectA, 4)                                                                      \
-    X(GetTextExtentPoint32A, 16)                                                                   \
-    X(GetCharWidthA, 16)                                                                           \
-    X(GetTextFaceA, 12)                                                                            \
-    X(ExtTextOutA, 32)                                                                             \
-    X(SetTextAlign, 8)                                                                             \
-    X(GetCurrentPositionEx, 8)                                                                     \
-    X(EnumFontFamiliesA, 16)                                                                       \
-    X(CreateRectRgn, 16)                                                                           \
-    X(CreateRectRgnIndirect, 4)                                                                    \
-    X(CreateEllipticRgn, 16)                                                                       \
-    X(CombineRgn, 16)                                                                              \
-    X(GetRgnBox, 8)                                                                                \
-    X(GetRegionData, 12)                                                                           \
-    X(PtInRegion, 12)                                                                              \
-    X(RectInRegion, 8)                                                                             \
-    X(EqualRgn, 8)                                                                                 \
-    X(OffsetRgn, 12)                                                                               \
-    X(SetRectRgn, 20)                                                                              \
-    X(SaveDC, 4)                                                                                   \
-    X(RestoreDC, 8)                                                                                \
-    X(SetROP2, 8)                                                                                  \
-    X(GetROP2, 4)                                                                                  \
-    X(SetWindowOrgEx, 16)                                                                          \
-    X(GetWindowOrgEx, 8)                                                                           \
-    X(OffsetWindowOrgEx, 16)                                                                       \
-    X(SetViewportOrgEx, 16)                                                                        \
-    X(DPtoLP, 12)                                                                                  \
-    X(SelectClipRgn, 8)                                                                            \
-    X(GetClipRgn, 8)                                                                               \
-    X(GetClipBox, 8)                                                                               \
-    X(IntersectClipRect, 20)                                                                       \
-    X(ExcludeClipRect, 20)                                                                         \
-    X(OffsetClipRgn, 12)                                                                           \
-    X(PtVisible, 12)                                                                               \
-    X(RectVisible, 8)                                                                              \
-    X(CreateICA, 16)                                                                               \
-    X(GetDCOrgEx, 8)                                                                               \
-    X(LineDDA, 24)                                                                                 \
-    X(Polygon, 12)                                                                                 \
-    X(Arc, 36)                                                                                     \
-    X(SetObjectOwner, 8)
+    X(TextOutA, 20, 423)                                                                           \
+    X(MoveToEx, 16, 326)                                                                           \
+    X(LineTo, 12, 323)                                                                             \
+    X(Rectangle, 20, 355)                                                                          \
+    X(Ellipse, 20, 181)                                                                            \
+    X(CreatePen, 12, 160)                                                                          \
+    X(CreateSolidBrush, 4, 169)                                                                    \
+    X(SelectObject, 8, 368)                                                                        \
+    X(DeleteObject, 4, 175)                                                                        \
+    X(GetStockObject, 4, 294)                                                                      \
+    X(SetTextColor, 8, 407)                                                                        \
+    X(SetBkMode, 8, 375)                                                                           \
+    X(GetPixel, 12, 286)                                                                           \
+    X(GetTextColor, 4, 302)                                                                        \
+    X(GetBkColor, 4, 223)                                                                          \
+    X(SetBkColor, 8, 374)                                                                          \
+    X(GetBkMode, 4, 224)                                                                           \
+    X(GetTextAlign, 4, 298)                                                                        \
+    X(GetMapMode, 4, 271)                                                                          \
+    X(GetDeviceCaps, 8, 248)                                                                       \
+    X(GetTextMetricsA, 8, 311)                                                                     \
+    X(GetTextExtentPointA, 16, 307)                                                                \
+    X(CreateDCA, 16, 137)                                                                          \
+    X(GetTextCharset, 4, 300)                                                                      \
+    X(DeleteDC, 4, 172)                                                                            \
+    X(AbortDoc, 4, 105)                                                                            \
+    X(StartPage, 4, 417)                                                                           \
+    X(StartDocA, 8, 415)                                                                           \
+    X(EndPage, 4, 183)                                                                             \
+    X(SetAbortProc, 8, 370)                                                                        \
+    X(CreateFontA, 56, 148)                                                                        \
+    X(LPtoDP, 12, 321)                                                                             \
+    X(SetWindowExtEx, 16, 412)                                                                     \
+    X(SetMapMode, 8, 390)                                                                          \
+    X(EndDoc, 4, 182)                                                                              \
+    X(SetViewportExtEx, 16, 409)                                                                   \
+    X(GetObjectA, 12, 279)                                                                         \
+    X(CreateCompatibleDC, 4, 136)                                                                  \
+    X(CreateCompatibleBitmap, 12, 135)                                                             \
+    X(CreateBitmap, 20, 130)                                                                       \
+    X(CreateBitmapIndirect, 4, 131)                                                                \
+    X(CreateDIBSection, 24, 141)                                                                   \
+    X(GetBitmapBits, 12, 221)                                                                      \
+    X(SetBitmapBits, 12, 372)                                                                      \
+    X(GetDIBits, 28, 247)                                                                          \
+    X(SetDIBits, 28, 381)                                                                          \
+    X(SetDIBitsToDevice, 48, 382)                                                                  \
+    X(StretchDIBits, 52, 419)                                                                      \
+    X(GetDIBColorTable, 16, 246)                                                                   \
+    X(SetDIBColorTable, 16, 380)                                                                   \
+    X(GdiFlush, 0, 213)                                                                            \
+    X(BitBlt, 36, 114)                                                                             \
+    X(StretchBlt, 44, 418)                                                                         \
+    X(PatBlt, 24, 332)                                                                             \
+    X(SetStretchBltMode, 8, 403)                                                                   \
+    X(GetStretchBltMode, 4, 295)                                                                   \
+    X(SetPixel, 16, 397)                                                                           \
+    X(CreatePatternBrush, 4, 159)                                                                  \
+    X(CreateHatchBrush, 8, 153)                                                                    \
+    X(SetBrushOrgEx, 16, 377)                                                                      \
+    X(GetBrushOrgEx, 8, 226)                                                                       \
+    X(UnrealizeObject, 4, 426)                                                                     \
+    X(GetObjectType, 4, 280)                                                                       \
+    X(GetCurrentObject, 8, 243)                                                                    \
+    X(CreateHalftonePalette, 4, 152)                                                               \
+    X(SelectPalette, 12, 369)                                                                      \
+    X(RealizePalette, 4, 352)                                                                      \
+    X(GetPaletteEntries, 16, 284)                                                                  \
+    X(GetSystemPaletteEntries, 16, 296)                                                            \
+    X(GetNearestColor, 8, 277)                                                                     \
+    X(CreateFontIndirectA, 4, 149)                                                                 \
+    X(GetTextExtentPoint32A, 16, 305)                                                              \
+    X(GetCharWidthA, 16, 233)                                                                      \
+    X(GetTextFaceA, 12, 309)                                                                       \
+    X(ExtTextOutA, 32, 204)                                                                        \
+    X(SetTextAlign, 8, 405)                                                                        \
+    X(GetCurrentPositionEx, 8, 244)                                                                \
+    X(EnumFontFamiliesA, 16, 186)                                                                  \
+    X(CreateRectRgn, 16, 164)                                                                      \
+    X(CreateRectRgnIndirect, 4, 165)                                                               \
+    X(CreateEllipticRgn, 16, 144)                                                                  \
+    X(CombineRgn, 16, 124)                                                                         \
+    X(GetRgnBox, 8, 293)                                                                           \
+    X(GetRegionData, 12, 292)                                                                      \
+    X(PtInRegion, 12, 350)                                                                         \
+    X(RectInRegion, 8, 353)                                                                        \
+    X(EqualRgn, 8, 196)                                                                            \
+    X(OffsetRgn, 12, 328)                                                                          \
+    X(SetRectRgn, 20, 402)                                                                         \
+    X(SaveDC, 4, 363)                                                                              \
+    X(RestoreDC, 8, 361)                                                                           \
+    X(SetROP2, 8, 401)                                                                             \
+    X(GetROP2, 4, 289)                                                                             \
+    X(SetWindowOrgEx, 16, 413)                                                                     \
+    X(GetWindowOrgEx, 8, 317)                                                                      \
+    X(OffsetWindowOrgEx, 16, 330)                                                                  \
+    X(SetViewportOrgEx, 16, 410)                                                                   \
+    X(DPtoLP, 12, 170)                                                                             \
+    X(SelectClipRgn, 8, 367)                                                                       \
+    X(GetClipRgn, 8, 240)                                                                          \
+    X(GetClipBox, 8, 239)                                                                          \
+    X(IntersectClipRect, 20, 319)                                                                  \
+    X(ExcludeClipRect, 20, 198)                                                                    \
+    X(OffsetClipRgn, 12, 327)                                                                      \
+    X(PtVisible, 12, 351)                                                                          \
+    X(RectVisible, 8, 354)                                                                         \
+    X(CreateICA, 16, 154)                                                                          \
+    X(GetDCOrgEx, 8, 245)                                                                          \
+    X(LineDDA, 24, 322)                                                                            \
+    X(Polygon, 12, 347)                                                                            \
+    X(Arc, 36, 111)                                                                                \
+    X(SetObjectOwner, 8, 395)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U
 
-#define GDI32_INDEX(name, arg_bytes) Gdi32Index##name,
+/*
+ * Windows 95's GDI32 numbers 335 functions from 100, and a program may
+ * import any of them by its number (ADR-164): this one's export table has a
+ * slot for each, empty where it has nothing to give.
+ */
+#define GDI32_REGISTRY_ORDINAL_BASE 100U
+#define GDI32_REGISTRY_ORDINALS 335U
+
+#define GDI32_INDEX(name, arg_bytes, ordinal) Gdi32Index##name,
 
 typedef enum
 {
@@ -160,6 +168,11 @@ const char *gdi32_registry_name(uint32_t index);
  * @brief Argument bytes the callee at an index removes
  */
 uint32_t gdi32_registry_arg_bytes(uint32_t index);
+
+/**
+ * @brief Windows 95's ordinal for the export at an index, or 0
+ */
+uint32_t gdi32_registry_ordinal(uint32_t index);
 
 #ifdef __cplusplus
 }

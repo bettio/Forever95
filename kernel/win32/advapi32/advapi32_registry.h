@@ -21,24 +21,24 @@ extern "C" {
  * COMCTL32, Q42SYS and Q58REG make, two of them by GetProcAddress.
  */
 #define ADVAPI32_EXPORTS(X)                                                                        \
-    X(RegCloseKey, 4)                                                                              \
-    X(RegCreateKeyA, 12)                                                                           \
-    X(RegCreateKeyExA, 36)                                                                         \
-    X(RegDeleteKeyA, 8)                                                                            \
-    X(RegDeleteValueA, 8)                                                                          \
-    X(RegEnumKeyA, 16)                                                                             \
-    X(RegEnumKeyExA, 32)                                                                           \
-    X(RegEnumValueA, 32)                                                                           \
-    X(RegFlushKey, 4)                                                                              \
-    X(RegOpenKeyA, 12)                                                                             \
-    X(RegOpenKeyExA, 20)                                                                           \
-    X(RegQueryInfoKeyA, 48)                                                                        \
-    X(RegQueryValueA, 16)                                                                          \
-    X(RegQueryValueExA, 24)                                                                        \
-    X(RegSetValueA, 20)                                                                            \
-    X(RegSetValueExA, 24)                                                                          \
-    X(RegNotifyChangeKeyValue, 20)                                                                 \
-    X(RegQueryMultipleValuesA, 20)
+    X(RegCloseKey, 4, 151)                                                                         \
+    X(RegCreateKeyA, 12, 154)                                                                      \
+    X(RegCreateKeyExA, 36, 155)                                                                    \
+    X(RegDeleteKeyA, 8, 158)                                                                       \
+    X(RegDeleteValueA, 8, 160)                                                                     \
+    X(RegEnumKeyA, 16, 162)                                                                        \
+    X(RegEnumKeyExA, 32, 163)                                                                      \
+    X(RegEnumValueA, 32, 166)                                                                      \
+    X(RegFlushKey, 4, 168)                                                                         \
+    X(RegOpenKeyA, 12, 173)                                                                        \
+    X(RegOpenKeyExA, 20, 174)                                                                      \
+    X(RegQueryInfoKeyA, 48, 177)                                                                   \
+    X(RegQueryValueA, 16, 181)                                                                     \
+    X(RegQueryValueExA, 24, 182)                                                                   \
+    X(RegSetValueA, 20, 193)                                                                       \
+    X(RegSetValueExA, 24, 194)                                                                     \
+    X(RegNotifyChangeKeyValue, 20, 172)                                                            \
+    X(RegQueryMultipleValuesA, 20, 179)
 
 /*
  * Where ADVAPI32 sits: Windows 95's own place, 0xBFEC0000, which is inside
@@ -46,7 +46,15 @@ extern "C" {
  */
 #define ADVAPI32_IMAGE_BASE 0xBFEC0000U
 
-#define ADVAPI32_INDEX(name, arg_bytes) Advapi32Index##name,
+/*
+ * Windows 95's ADVAPI32 numbers 224 functions from 1, and a program may
+ * import any of them by its number (ADR-164): this one's export table has a
+ * slot for each, empty where it has nothing to give.
+ */
+#define ADVAPI32_REGISTRY_ORDINAL_BASE 1U
+#define ADVAPI32_REGISTRY_ORDINALS 224U
+
+#define ADVAPI32_INDEX(name, arg_bytes, ordinal) Advapi32Index##name,
 
 typedef enum
 {
@@ -58,6 +66,11 @@ uint32_t advapi32_registry_count(void);
 const char *advapi32_registry_name(uint32_t index);
 
 uint32_t advapi32_registry_arg_bytes(uint32_t index);
+
+/**
+ * @brief Windows 95's ordinal for the export at an index, or 0
+ */
+uint32_t advapi32_registry_ordinal(uint32_t index);
 
 #ifdef __cplusplus
 }

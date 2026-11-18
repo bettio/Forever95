@@ -1208,6 +1208,17 @@
 #define APP_K32ORD_CALLED 0x0002
 #define APP_K32ORD_STACK_BALANCE 0x0004
 
+/*
+ * dll.system_ordinals, one bit per check the program importing the other system DLLs by
+ * Windows 95's ordinals makes (ADR-164).
+ */
+#define APP_SYSORD_BOUND 0x0001
+#define APP_SYSORD_CALLED 0x0002
+#define APP_SYSORD_BY_ORDINAL 0x0004
+#define APP_SYSORD_MISSES 0x0008
+#define APP_SYSORD_ALIASES 0x0010
+#define APP_SYSORD_STACK_BALANCE 0x0020
+
 /* k32.sysmisc, one bit per check the small-calls program makes (C1, Q42SYS's answers). */
 #define APP_SYSMISC_INTERLOCKED 0x0001
 #define APP_SYSMISC_MOVE 0x0002

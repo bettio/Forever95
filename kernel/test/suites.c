@@ -173,6 +173,7 @@
 #define GUI_TOPMOST_SUITE "gui.topmost"
 #define GUI_MINIMIZE_SUITE "gui.minimize"
 #define GUI_EXTRACT_ICON_SUITE "gui.extract_icon"
+#define DLL_SYSTEM_ORDINALS_SUITE "dll.system_ordinals"
 #define GUI_SHELL_EXECUTE_SUITE "gui.shell_execute"
 #define GUI_FILES_SUITE "gui.files"
 #define CONSOLE_WINDOW_SUITE "console.window"
@@ -4356,6 +4357,21 @@ static void run_gui_shell_execute_checks(const SuiteContext *context)
 
     run_volume_checks(context, shell_execute_checks,
                       sizeof(shell_execute_checks) / sizeof(shell_execute_checks[0]), 2, false);
+}
+
+static void run_system_ordinals_checks(const SuiteContext *context)
+{
+    static const AppCheck ordinals_checks[] = {
+        {"system_ordinals_bound", APP_SYSORD_BOUND},
+        {"system_ordinals_called", APP_SYSORD_CALLED},
+        {"system_ordinals_by_ordinal", APP_SYSORD_BY_ORDINAL},
+        {"system_ordinals_misses", APP_SYSORD_MISSES},
+        {"system_ordinals_aliases", APP_SYSORD_ALIASES},
+        {"system_ordinals_stack_balance", APP_SYSORD_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, ordinals_checks,
+                                  sizeof(ordinals_checks) / sizeof(ordinals_checks[0]));
 }
 
 static void run_gui_extract_icon_checks(const SuiteContext *context)
@@ -9349,6 +9365,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_minimize_checks(context);
     } else if (strcmp(name, GUI_EXTRACT_ICON_SUITE) == 0) {
         run_gui_extract_icon_checks(context);
+    } else if (strcmp(name, DLL_SYSTEM_ORDINALS_SUITE) == 0) {
+        run_system_ordinals_checks(context);
     } else if (strcmp(name, GUI_SHELL_EXECUTE_SUITE) == 0) {
         run_gui_shell_execute_checks(context);
     } else if (strcmp(name, GUI_FILES_SUITE) == 0) {

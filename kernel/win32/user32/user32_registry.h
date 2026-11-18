@@ -14,6 +14,8 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "sysdll_image.h"
+
 /*
  * The USER32 names a program may import, with the bytes of arguments each
  * __stdcall callee removes. The first set is what the preserved window
@@ -30,248 +32,256 @@ extern "C" {
  * its thunk, so names are only ever appended.
  */
 #define USER32_EXPORTS(X)                                                                          \
-    X(RegisterClassA, 4)                                                                           \
-    X(CreateWindowExA, 48)                                                                         \
-    X(ShowWindow, 8)                                                                               \
-    X(UpdateWindow, 4)                                                                             \
-    X(DestroyWindow, 4)                                                                            \
-    X(GetMessageA, 16)                                                                             \
-    X(TranslateMessage, 4)                                                                         \
-    X(DispatchMessageA, 4)                                                                         \
-    X(PostQuitMessage, 4)                                                                          \
-    X(DefWindowProcA, 16)                                                                          \
-    X(GetClientRect, 8)                                                                            \
-    X(BeginPaint, 8)                                                                               \
-    X(EndPaint, 8)                                                                                 \
-    X(SetTimer, 16)                                                                                \
-    X(KillTimer, 8)                                                                                \
-    X(LoadCursorA, 8)                                                                              \
-    X(PostMessageA, 16)                                                                            \
-    X(InvalidateRect, 12)                                                                          \
-    X(IsWindow, 4)                                                                                 \
-    X(GetWindowRect, 8)                                                                            \
-    X(GetTopWindow, 4)                                                                             \
-    X(MoveWindow, 24)                                                                              \
-    X(SetWindowTextA, 8)                                                                           \
-    X(mouse_event, 20)                                                                             \
-    X(GetFocus, 0)                                                                                 \
-    X(SetFocus, 4)                                                                                 \
-    X(GetKeyState, 4)                                                                              \
-    X(keybd_event, 16)                                                                             \
-    X(GetWindowTextA, 12)                                                                          \
-    X(GetDC, 4)                                                                                    \
-    X(ReleaseDC, 8)                                                                                \
-    X(GetWindowDC, 4)                                                                              \
-    X(GetCaretPos, 4)                                                                              \
-    X(SendMessageA, 16)                                                                            \
-    X(IsDialogMessageA, 8)                                                                         \
-    X(PeekMessageA, 20)                                                                            \
-    X(GetActiveWindow, 0)                                                                          \
-    X(GetCapture, 0)                                                                               \
-    X(SetCapture, 4)                                                                               \
-    X(ReleaseCapture, 0)                                                                           \
-    X(GetDlgCtrlID, 4)                                                                             \
-    X(GetDesktopWindow, 0)                                                                         \
-    X(GetUpdateRect, 12)                                                                           \
-    X(ClientToScreen, 8)                                                                           \
-    X(ScreenToClient, 8)                                                                           \
-    X(GetClassInfoA, 12)                                                                           \
-    X(CallWindowProcA, 20)                                                                         \
-    X(GetSystemMetrics, 4)                                                                         \
-    X(GetSysColor, 4)                                                                              \
-    X(GetSysColorBrush, 4)                                                                         \
-    X(AdjustWindowRect, 12)                                                                        \
-    X(LoadStringA, 16)                                                                             \
-    X(LoadIconA, 8)                                                                                \
-    X(LoadAcceleratorsA, 8)                                                                        \
-    X(TranslateAcceleratorA, 12)                                                                   \
-    X(LoadMenuA, 8)                                                                                \
-    X(GetMenu, 4)                                                                                  \
-    X(GetSubMenu, 8)                                                                               \
-    X(CheckMenuItem, 12)                                                                           \
-    X(EnableMenuItem, 12)                                                                          \
-    X(DestroyMenu, 4)                                                                              \
-    X(IsIconic, 4)                                                                                 \
-    X(SetRect, 20)                                                                                 \
-    X(RegisterClassExA, 4)                                                                         \
-    X(CreateDialogParamA, 20)                                                                      \
-    X(MapDialogRect, 8)                                                                            \
-    X(GetDlgItem, 8)                                                                               \
-    X(SetDlgItemTextA, 12)                                                                         \
-    X(CheckRadioButton, 16)                                                                        \
-    X(CheckDlgButton, 12)                                                                          \
-    X(FillRect, 12)                                                                                \
-    X(CharUpperA, 4)                                                                               \
-    X(MessageBeep, 4)                                                                              \
-    X(SetCursor, 4)                                                                                \
-    X(ShowCursor, 4)                                                                               \
-    X(WinHelpA, 16)                                                                                \
-    X(OpenClipboard, 4)                                                                            \
-    X(CloseClipboard, 0)                                                                           \
-    X(IsClipboardFormatAvailable, 4)                                                               \
-    X(GetClipboardData, 4)                                                                         \
-    X(DrawEdge, 16)                                                                                \
-    X(DrawFrameControl, 16)                                                                        \
-    X(SetWindowPos, 28)                                                                            \
-    X(EnableWindow, 8)                                                                             \
-    X(TrackPopupMenuEx, 24)                                                                        \
-    X(MessageBoxA, 16)                                                                             \
-    X(CharNextA, 4)                                                                                \
-    X(CharPrevA, 8)                                                                                \
-    X(RegisterWindowMessageA, 4)                                                                   \
-    X(wvsprintfA, 12)                                                                              \
-    X(wsprintfA, 0)                                                                                \
-    X(GetWindowLongA, 8)                                                                           \
-    X(SetWindowLongA, 12)                                                                          \
-    X(SendDlgItemMessageA, 20)                                                                     \
-    X(GetDlgItemTextA, 16)                                                                         \
-    X(GetCursorPos, 4)                                                                             \
-    X(ChildWindowFromPoint, 12)                                                                    \
-    X(GetLastActivePopup, 4)                                                                       \
-    X(SetForegroundWindow, 4)                                                                      \
-    X(TabbedTextOutA, 32)                                                                          \
-    X(GetSystemMenu, 8)                                                                            \
-    X(EndDialog, 8)                                                                                \
-    X(SetScrollInfo, 16)                                                                           \
-    X(GetScrollInfo, 12)                                                                           \
-    X(SetScrollPos, 16)                                                                            \
-    X(GetScrollPos, 8)                                                                             \
-    X(SetScrollRange, 20)                                                                          \
-    X(GetScrollRange, 16)                                                                          \
-    X(ShowScrollBar, 12)                                                                           \
-    X(EnableScrollBar, 12)                                                                         \
-    X(GetDoubleClickTime, 0)                                                                       \
-    X(IsZoomed, 4)                                                                                 \
-    X(EmptyClipboard, 0)                                                                           \
-    X(SetClipboardData, 8)                                                                         \
-    X(GetClipboardOwner, 0)                                                                        \
-    X(CountClipboardFormats, 0)                                                                    \
-    X(EnumClipboardFormats, 4)                                                                     \
-    X(GetClassNameA, 12)                                                                           \
-    X(GetWindow, 8)                                                                                \
-    X(IsWindowEnabled, 4)                                                                          \
-    X(IsWindowVisible, 4)                                                                          \
-    X(PtInRect, 12)                                                                                \
-    X(GetMenuItemCount, 4)                                                                         \
-    X(GetMenuItemID, 8)                                                                            \
-    X(GetMenuState, 12)                                                                            \
-    X(GetMenuStringA, 20)                                                                          \
-    X(DialogBoxParamA, 20)                                                                         \
-    X(DefDlgProcA, 16)                                                                             \
-    X(GetDlgItemInt, 16)                                                                           \
-    X(SetDlgItemInt, 16)                                                                           \
-    X(IsDlgButtonChecked, 8)                                                                       \
-    X(GetNextDlgTabItem, 12)                                                                       \
-    X(SetRectEmpty, 4)                                                                             \
-    X(CopyRect, 8)                                                                                 \
-    X(InflateRect, 12)                                                                             \
-    X(OffsetRect, 12)                                                                              \
-    X(IsRectEmpty, 4)                                                                              \
-    X(EqualRect, 8)                                                                                \
-    X(IntersectRect, 12)                                                                           \
-    X(UnionRect, 12)                                                                               \
-    X(SubtractRect, 12)                                                                            \
-    X(CharLowerA, 4)                                                                               \
-    X(CharUpperBuffA, 8)                                                                           \
-    X(GetParent, 4)                                                                                \
-    X(IsChild, 8)                                                                                  \
-    X(GetWindowTextLengthA, 4)                                                                     \
-    X(FindWindowA, 8)                                                                              \
-    X(MapWindowPoints, 16)                                                                         \
-    X(WindowFromPoint, 8)                                                                          \
-    X(GetWindowThreadProcessId, 8)                                                                 \
-    X(GetForegroundWindow, 0)                                                                      \
-    X(SetActiveWindow, 4)                                                                          \
-    X(BringWindowToTop, 4)                                                                         \
-    X(EnumWindows, 8)                                                                              \
-    X(EnumChildWindows, 12)                                                                        \
-    X(GetClassLongA, 8)                                                                            \
-    X(SetClassLongA, 12)                                                                           \
-    X(SetPropA, 12)                                                                                \
-    X(GetPropA, 8)                                                                                 \
-    X(RemovePropA, 8)                                                                              \
-    X(GetWindowPlacement, 8)                                                                       \
-    X(SetWindowPlacement, 8)                                                                       \
-    X(GetMessagePos, 0)                                                                            \
-    X(GetMessageTime, 0)                                                                           \
-    X(CreateMenu, 0)                                                                               \
-    X(CreatePopupMenu, 0)                                                                          \
-    X(AppendMenuA, 16)                                                                             \
-    X(InsertMenuA, 20)                                                                             \
-    X(ModifyMenuA, 20)                                                                             \
-    X(DeleteMenu, 12)                                                                              \
-    X(RemoveMenu, 12)                                                                              \
-    X(SetMenu, 8)                                                                                  \
-    X(DrawMenuBar, 4)                                                                              \
-    X(IsMenu, 4)                                                                                   \
-    X(GetMenuItemInfoA, 16)                                                                        \
-    X(SetMenuDefaultItem, 12)                                                                      \
-    X(DrawTextA, 20)                                                                               \
-    X(DrawFocusRect, 8)                                                                            \
-    X(FrameRect, 12)                                                                               \
-    X(InvertRect, 8)                                                                               \
-    X(CreateCaret, 16)                                                                             \
-    X(DestroyCaret, 0)                                                                             \
-    X(ShowCaret, 4)                                                                                \
-    X(HideCaret, 4)                                                                                \
-    X(SetCaretPos, 8)                                                                              \
-    X(GetCaretBlinkTime, 0)                                                                        \
-    X(SetCaretBlinkTime, 4)                                                                        \
-    X(ValidateRect, 8)                                                                             \
-    X(RedrawWindow, 16)                                                                            \
-    X(ScrollWindowEx, 32)                                                                          \
-    X(ScrollWindow, 20)                                                                            \
-    X(BeginDeferWindowPos, 4)                                                                      \
-    X(DeferWindowPos, 32)                                                                          \
-    X(EndDeferWindowPos, 4)                                                                        \
-    X(CreateDialogIndirectParamA, 20)                                                              \
-    X(DialogBoxIndirectParamA, 20)                                                                 \
-    X(GetNextDlgGroupItem, 12)                                                                     \
-    X(SystemParametersInfoA, 16)                                                                   \
-    X(SwitchToThisWindow, 8)                                                                       \
-    X(SetCursorPos, 8)                                                                             \
-    X(RegisterClipboardFormatA, 4)                                                                 \
-    X(LoadBitmapA, 8)                                                                              \
-    X(GetDialogBaseUnits, 0)                                                                       \
-    X(InvalidateRgn, 12)                                                                           \
-    X(ValidateRgn, 8)                                                                              \
-    X(GetUpdateRgn, 12)                                                                            \
-    X(GetDCEx, 12)                                                                                 \
-    X(LoadImageA, 24)                                                                              \
-    X(CopyImage, 20)                                                                               \
-    X(CreateIconIndirect, 4)                                                                       \
-    X(CreateIcon, 28)                                                                              \
-    X(GetIconInfo, 8)                                                                              \
-    X(DestroyIcon, 4)                                                                              \
-    X(DestroyCursor, 4)                                                                            \
-    X(DrawIcon, 16)                                                                                \
-    X(DrawIconEx, 36)                                                                              \
-    X(GetCursor, 0)                                                                                \
-    X(FlashWindow, 8)                                                                              \
-    X(GetKeyboardState, 4)                                                                         \
-    X(SetKeyboardState, 4)                                                                         \
-    X(GetAsyncKeyState, 4)                                                                         \
-    X(GetKeyboardLayout, 4)                                                                        \
-    X(GetKeyboardLayoutNameA, 4)                                                                   \
-    X(GetKeyboardType, 4)                                                                          \
-    X(MapVirtualKeyA, 8)                                                                           \
-    X(GetKeyNameTextA, 12)                                                                         \
-    X(SetLastErrorEx, 8)                                                                           \
-    X(SendNotifyMessageA, 16)                                                                      \
-    X(TrackPopupMenu, 28)                                                                          \
-    X(AdjustWindowRectEx, 16)                                                                      \
-    X(DrawTextExA, 24)                                                                             \
-    X(SetWindowsHookExA, 16)                                                                       \
-    X(UnhookWindowsHookEx, 4)                                                                      \
-    X(CallNextHookEx, 16)                                                                          \
-    X(CallMsgFilterA, 8)                                                                           \
-    X(GrayStringA, 36)                                                                             \
-    X(SetParent, 8)
+    X(RegisterClassA, 4, 423)                                                                      \
+    X(CreateWindowExA, 48, 84)                                                                     \
+    X(ShowWindow, 8, 525)                                                                          \
+    X(UpdateWindow, 4, 557)                                                                        \
+    X(DestroyWindow, 4, 135)                                                                       \
+    X(GetMessageA, 16, 266)                                                                        \
+    X(TranslateMessage, 4, 547)                                                                    \
+    X(DispatchMessageA, 4, 140)                                                                    \
+    X(PostQuitMessage, 4, 418)                                                                     \
+    X(DefWindowProcA, 16, 126)                                                                     \
+    X(GetClientRect, 8, 218)                                                                       \
+    X(BeginPaint, 8, 10)                                                                           \
+    X(EndPaint, 8, 176)                                                                            \
+    X(SetTimer, 16, 503)                                                                           \
+    X(KillTimer, 8, 354)                                                                           \
+    X(LoadCursorA, 8, 359)                                                                         \
+    X(PostMessageA, 16, 416)                                                                       \
+    X(InvalidateRect, 12, 328)                                                                     \
+    X(IsWindow, 4, 349)                                                                            \
+    X(GetWindowRect, 8, 305)                                                                       \
+    X(GetTopWindow, 4, 293)                                                                        \
+    X(MoveWindow, 24, 396)                                                                         \
+    X(SetWindowTextA, 8, 514)                                                                      \
+    X(mouse_event, 20, 576)                                                                        \
+    X(GetFocus, 0, 237)                                                                            \
+    X(SetFocus, 4, 475)                                                                            \
+    X(GetKeyState, 4, 246)                                                                         \
+    X(keybd_event, 16, 575)                                                                        \
+    X(GetWindowTextA, 12, 307)                                                                     \
+    X(GetDC, 4, 227)                                                                               \
+    X(ReleaseDC, 8, 437)                                                                           \
+    X(GetWindowDC, 4, 301)                                                                         \
+    X(GetCaretPos, 4, 208)                                                                         \
+    X(SendMessageA, 16, 449)                                                                       \
+    X(IsDialogMessageA, 8, 342)                                                                    \
+    X(PeekMessageA, 20, 413)                                                                       \
+    X(GetActiveWindow, 0, 204)                                                                     \
+    X(GetCapture, 0, 206)                                                                          \
+    X(SetCapture, 4, 458)                                                                          \
+    X(ReleaseCapture, 0, 436)                                                                      \
+    X(GetDlgCtrlID, 4, 231)                                                                        \
+    X(GetDesktopWindow, 0, 229)                                                                    \
+    X(GetUpdateRect, 12, 294)                                                                      \
+    X(ClientToScreen, 8, 54)                                                                       \
+    X(ScreenToClient, 8, 443)                                                                      \
+    X(GetClassInfoA, 12, 209)                                                                      \
+    X(CallWindowProcA, 20, 18)                                                                     \
+    X(GetSystemMetrics, 4, 289)                                                                    \
+    X(GetSysColor, 4, 286)                                                                         \
+    X(GetSysColorBrush, 4, 287)                                                                    \
+    X(AdjustWindowRect, 12, 2)                                                                     \
+    X(LoadStringA, 16, 373)                                                                        \
+    X(LoadIconA, 8, 363)                                                                           \
+    X(LoadAcceleratorsA, 8, 355)                                                                   \
+    X(TranslateAcceleratorA, 12, 544)                                                              \
+    X(LoadMenuA, 8, 369)                                                                           \
+    X(GetMenu, 4, 254)                                                                             \
+    X(GetSubMenu, 8, 285)                                                                          \
+    X(CheckMenuItem, 12, 48)                                                                       \
+    X(EnableMenuItem, 12, 171)                                                                     \
+    X(DestroyMenu, 4, 134)                                                                         \
+    X(IsIconic, 4, 346)                                                                            \
+    X(SetRect, 20, 493)                                                                            \
+    X(RegisterClassExA, 4, 424)                                                                    \
+    X(CreateDialogParamA, 20, 74)                                                                  \
+    X(MapDialogRect, 8, 379)                                                                       \
+    X(GetDlgItem, 8, 232)                                                                          \
+    X(SetDlgItemTextA, 12, 472)                                                                    \
+    X(CheckRadioButton, 16, 50)                                                                    \
+    X(CheckDlgButton, 12, 47)                                                                      \
+    X(FillRect, 12, 196)                                                                           \
+    X(CharUpperA, 4, 43)                                                                           \
+    X(MessageBeep, 4, 386)                                                                         \
+    X(SetCursor, 4, 466)                                                                           \
+    X(ShowCursor, 4, 522)                                                                          \
+    X(WinHelpA, 16, 569)                                                                           \
+    X(OpenClipboard, 4, 404)                                                                       \
+    X(CloseClipboard, 0, 56)                                                                       \
+    X(IsClipboardFormatAvailable, 4, 340)                                                          \
+    X(GetClipboardData, 4, 220)                                                                    \
+    X(DrawEdge, 16, 156)                                                                           \
+    X(DrawFrameControl, 16, 159)                                                                   \
+    X(SetWindowPos, 28, 512)                                                                       \
+    X(EnableWindow, 8, 173)                                                                        \
+    X(TrackPopupMenuEx, 24, 542)                                                                   \
+    X(MessageBoxA, 16, 387)                                                                        \
+    X(CharNextA, 4, 31)                                                                            \
+    X(CharPrevA, 8, 35)                                                                            \
+    X(RegisterWindowMessageA, 4, 434)                                                              \
+    X(wvsprintfA, 12, 579)                                                                         \
+    X(wsprintfA, 0, 577)                                                                           \
+    X(GetWindowLongA, 8, 302)                                                                      \
+    X(SetWindowLongA, 12, 509)                                                                     \
+    X(SendDlgItemMessageA, 20, 447)                                                                \
+    X(GetDlgItemTextA, 16, 234)                                                                    \
+    X(GetCursorPos, 4, 226)                                                                        \
+    X(ChildWindowFromPoint, 12, 51)                                                                \
+    X(GetLastActivePopup, 4, 253)                                                                  \
+    X(SetForegroundWindow, 4, 476)                                                                 \
+    X(TabbedTextOutA, 32, 534)                                                                     \
+    X(GetSystemMenu, 8, 288)                                                                       \
+    X(EndDialog, 8, 175)                                                                           \
+    X(SetScrollInfo, 16, 495)                                                                      \
+    X(GetScrollInfo, 12, 281)                                                                      \
+    X(SetScrollPos, 16, 496)                                                                       \
+    X(GetScrollPos, 8, 282)                                                                        \
+    X(SetScrollRange, 20, 497)                                                                     \
+    X(GetScrollRange, 16, 283)                                                                     \
+    X(ShowScrollBar, 12, 524)                                                                      \
+    X(EnableScrollBar, 12, 172)                                                                    \
+    X(GetDoubleClickTime, 0, 236)                                                                  \
+    X(IsZoomed, 4, 353)                                                                            \
+    X(EmptyClipboard, 0, 170)                                                                      \
+    X(SetClipboardData, 8, 464)                                                                    \
+    X(GetClipboardOwner, 0, 223)                                                                   \
+    X(CountClipboardFormats, 0, 65)                                                                \
+    X(EnumClipboardFormats, 4, 179)                                                                \
+    X(GetClassNameA, 12, 215)                                                                      \
+    X(GetWindow, 8, 299)                                                                           \
+    X(IsWindowEnabled, 4, 350)                                                                     \
+    X(IsWindowVisible, 4, 352)                                                                     \
+    X(PtInRect, 12, 421)                                                                           \
+    X(GetMenuItemCount, 4, 258)                                                                    \
+    X(GetMenuItemID, 8, 259)                                                                       \
+    X(GetMenuState, 12, 263)                                                                       \
+    X(GetMenuStringA, 20, 264)                                                                     \
+    X(DialogBoxParamA, 20, 138)                                                                    \
+    X(DefDlgProcA, 16, 120)                                                                        \
+    X(GetDlgItemInt, 16, 233)                                                                      \
+    X(SetDlgItemInt, 16, 471)                                                                      \
+    X(IsDlgButtonChecked, 8, 344)                                                                  \
+    X(GetNextDlgTabItem, 12, 272)                                                                  \
+    X(SetRectEmpty, 4, 494)                                                                        \
+    X(CopyRect, 8, 64)                                                                             \
+    X(InflateRect, 12, 319)                                                                        \
+    X(OffsetRect, 12, 403)                                                                         \
+    X(IsRectEmpty, 4, 348)                                                                         \
+    X(EqualRect, 8, 193)                                                                           \
+    X(IntersectRect, 12, 327)                                                                      \
+    X(UnionRect, 12, 550)                                                                          \
+    X(SubtractRect, 12, 527)                                                                       \
+    X(CharLowerA, 4, 27)                                                                           \
+    X(CharUpperBuffA, 8, 44)                                                                       \
+    X(GetParent, 4, 275)                                                                           \
+    X(IsChild, 8, 339)                                                                             \
+    X(GetWindowTextLengthA, 4, 308)                                                                \
+    X(FindWindowA, 8, 197)                                                                         \
+    X(MapWindowPoints, 16, 384)                                                                    \
+    X(WindowFromPoint, 8, 573)                                                                     \
+    X(GetWindowThreadProcessId, 8, 311)                                                            \
+    X(GetForegroundWindow, 0, 238)                                                                 \
+    X(SetActiveWindow, 4, 457)                                                                     \
+    X(BringWindowToTop, 4, 11)                                                                     \
+    X(EnumWindows, 8, 192)                                                                         \
+    X(EnumChildWindows, 12, 178)                                                                   \
+    X(GetClassLongA, 8, 213)                                                                       \
+    X(SetClassLongA, 12, 461)                                                                      \
+    X(SetPropA, 12, 491)                                                                           \
+    X(GetPropA, 8, 278)                                                                            \
+    X(RemovePropA, 8, 439)                                                                         \
+    X(GetWindowPlacement, 8, 304)                                                                  \
+    X(SetWindowPlacement, 8, 511)                                                                  \
+    X(GetMessagePos, 0, 268)                                                                       \
+    X(GetMessageTime, 0, 269)                                                                      \
+    X(CreateMenu, 0, 82)                                                                           \
+    X(CreatePopupMenu, 0, 83)                                                                      \
+    X(AppendMenuA, 16, 5)                                                                          \
+    X(InsertMenuA, 20, 322)                                                                        \
+    X(ModifyMenuA, 20, 394)                                                                        \
+    X(DeleteMenu, 12, 129)                                                                         \
+    X(RemoveMenu, 12, 438)                                                                         \
+    X(SetMenu, 8, 481)                                                                             \
+    X(DrawMenuBar, 4, 162)                                                                         \
+    X(IsMenu, 4, 347)                                                                              \
+    X(GetMenuItemInfoA, 16, 260)                                                                   \
+    X(SetMenuDefaultItem, 12, 483)                                                                 \
+    X(DrawTextA, 20, 165)                                                                          \
+    X(DrawFocusRect, 8, 157)                                                                       \
+    X(FrameRect, 12, 202)                                                                          \
+    X(InvertRect, 8, 330)                                                                          \
+    X(CreateCaret, 16, 68)                                                                         \
+    X(DestroyCaret, 0, 131)                                                                        \
+    X(ShowCaret, 4, 521)                                                                           \
+    X(HideCaret, 4, 315)                                                                           \
+    X(SetCaretPos, 8, 460)                                                                         \
+    X(GetCaretBlinkTime, 0, 207)                                                                   \
+    X(SetCaretBlinkTime, 4, 459)                                                                   \
+    X(ValidateRect, 8, 560)                                                                        \
+    X(RedrawWindow, 16, 422)                                                                       \
+    X(ScrollWindowEx, 32, 446)                                                                     \
+    X(ScrollWindow, 20, 445)                                                                       \
+    X(BeginDeferWindowPos, 4, 9)                                                                   \
+    X(DeferWindowPos, 32, 128)                                                                     \
+    X(EndDeferWindowPos, 4, 174)                                                                   \
+    X(CreateDialogIndirectParamA, 20, 72)                                                          \
+    X(DialogBoxIndirectParamA, 20, 136)                                                            \
+    X(GetNextDlgGroupItem, 12, 271)                                                                \
+    X(SystemParametersInfoA, 16, 532)                                                              \
+    X(SwitchToThisWindow, 8, 530)                                                                  \
+    X(SetCursorPos, 8, 467)                                                                        \
+    X(RegisterClipboardFormatA, 4, 427)                                                            \
+    X(LoadBitmapA, 8, 357)                                                                         \
+    X(GetDialogBaseUnits, 0, 230)                                                                  \
+    X(InvalidateRgn, 12, 329)                                                                      \
+    X(ValidateRgn, 8, 561)                                                                         \
+    X(GetUpdateRgn, 12, 295)                                                                       \
+    X(GetDCEx, 12, 228)                                                                            \
+    X(LoadImageA, 24, 365)                                                                         \
+    X(CopyImage, 20, 63)                                                                           \
+    X(CreateIconIndirect, 4, 79)                                                                   \
+    X(CreateIcon, 28, 76)                                                                          \
+    X(GetIconInfo, 8, 239)                                                                         \
+    X(DestroyIcon, 4, 133)                                                                         \
+    X(DestroyCursor, 4, 132)                                                                       \
+    X(DrawIcon, 16, 160)                                                                           \
+    X(DrawIconEx, 36, 161)                                                                         \
+    X(GetCursor, 0, 225)                                                                           \
+    X(FlashWindow, 8, 201)                                                                         \
+    X(GetKeyboardState, 4, 251)                                                                    \
+    X(SetKeyboardState, 4, 478)                                                                    \
+    X(GetAsyncKeyState, 4, 205)                                                                    \
+    X(GetKeyboardLayout, 4, 247)                                                                   \
+    X(GetKeyboardLayoutNameA, 4, 249)                                                              \
+    X(GetKeyboardType, 4, 252)                                                                     \
+    X(MapVirtualKeyA, 8, 380)                                                                      \
+    X(GetKeyNameTextA, 12, 244)                                                                    \
+    X(SetLastErrorEx, 8, 479)                                                                      \
+    X(SendNotifyMessageA, 16, 455)                                                                 \
+    X(TrackPopupMenu, 28, 541)                                                                     \
+    X(AdjustWindowRectEx, 16, 3)                                                                   \
+    X(DrawTextExA, 24, 166)                                                                        \
+    X(SetWindowsHookExA, 16, 518)                                                                  \
+    X(UnhookWindowsHookEx, 4, 549)                                                                 \
+    X(CallNextHookEx, 16, 17)                                                                      \
+    X(CallMsgFilterA, 8, 15)                                                                       \
+    X(GrayStringA, 36, 313)                                                                        \
+    X(SetParent, 8, 489)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U
 
-#define USER32_INDEX(name, arg_bytes) User32Index##name,
+/*
+ * Windows 95's USER32 numbers 580 functions from 1, and a program may
+ * import any of them by its number (ADR-164): this one's export table has a
+ * slot for each, empty where it has nothing to give.
+ */
+#define USER32_REGISTRY_ORDINAL_BASE 1U
+#define USER32_REGISTRY_ORDINALS 580U
+
+#define USER32_INDEX(name, arg_bytes, ordinal) User32Index##name,
 
 typedef enum
 {
@@ -292,6 +302,18 @@ const char *user32_registry_name(uint32_t index);
  * @brief Argument bytes the callee at an index removes
  */
 uint32_t user32_registry_arg_bytes(uint32_t index);
+
+/**
+ * @brief Windows 95's ordinal for the export at an index, or 0
+ */
+uint32_t user32_registry_ordinal(uint32_t index);
+
+/**
+ * @brief The second ordinals Windows 95 gives some of the exports' functions
+ *
+ * @param[out] count_out Receives how many there are
+ */
+const SysDllAlias *user32_registry_aliases(uint32_t *count_out);
 
 /**
  * @brief Where in USER32's own code an export runs, or SYSDLL_IMAGE_THUNKED
