@@ -20,6 +20,9 @@
  * (Q07HANDL). So nothing here sets it either.
  */
 
+/* What ShowWindow answers for a window that was visible (Q80RISK exit). */
+#define SHOW_WAS_VISIBLE 0x10
+
 /* SetWindowPos's flags as ShowWindow and DestroyWindow pass them (Q01CREAT). */
 #define SWP_SHOWING_FIRST 0x0043U
 #define SWP_SHOWING_SECOND 0x0003U
@@ -2215,11 +2218,13 @@ void user32_show_or_hide(const GuiCall *call, uint32_t hwnd, bool shown)
 }
 
 /*
- * Another thread's top-level window is shown, hidden, minimized, maximized
- * and restored as the caller's own are, as TASKMAN restores another
- * program's minimized window: placed from here, its thread told by notices
- * and never called into, as SetWindowPos places one (PROVISIONAL, ADR-202).
- * SW_SHOWMAXIMIZED maximizes (Q80SHL arrange: am).
+ * Another thread's top-level window is shown, hidden, minimized, maximized and
+ * restored as the caller's own are, as TASKMAN restores another program's
+ * minimized window: placed from here, its thread told by notices and never
+ * called into, as SetWindowPos places one (PROVISIONAL, ADR-202).
+ * SW_SHOWMAXIMIZED maximizes (Q80SHL arrange: am). A window that was hidden
+ * answers 0 (Q01CREAT show); one that was visible answers 0x10 (Q80RISK exit:
+ * 0x10).
  */
 BOOL WINAPI u32_ShowWindow(DWORD hWnd, LONG nCmdShow)
 {
@@ -2231,7 +2236,7 @@ BOOL WINAPI u32_ShowWindow(DWORD hWnd, LONG nCmdShow)
     GuiWindow *window = user32_window(hWnd);
 
     if (window != NULL && (window->owner_tid == call.context.tid || window->parent == 0)) {
-        was_visible = window->visible ? TRUE : FALSE;
+        was_visible = window->visible ? SHOW_WAS_VISIBLE : FALSE;
 
         bool minimizing = nCmdShow == SW_MINIMIZE || nCmdShow == SW_SHOWMINNOACTIVE ||
                           nCmdShow == SW_SHOWMINIMIZED;

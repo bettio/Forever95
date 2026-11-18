@@ -245,7 +245,7 @@ static unsigned long check_lifetime(void)
     clear();
     first_show = ShowWindow(window, SW_SHOW);
     second_show = ShowWindow(window, SW_SHOW);
-    if (first_show == 0 && second_show != 0 && received(WM_SHOWWINDOW) &&
+    if (first_show == 0 && second_show == 0x10 && received(WM_SHOWWINDOW) &&
         size_seen == ((213UL << 16) | 312UL)) {
         bits |= APP_GUI_SHOW;
     }
