@@ -573,6 +573,42 @@ POINT gui_window_icon_place(GuiWindows *windows, RECT work_area, const GuiWindow
     return first;
 }
 
+static bool child_icon_place_taken(GuiWindows *windows, const GuiWindow *parent,
+                                   const GuiWindow *window, POINT place)
+{
+    for (uint32_t depth = 0;; depth++) {
+        const GuiWindow *sibling = gui_window_child_at(windows, parent, depth);
+
+        if (sibling == NULL) {
+            return false;
+        }
+        if (sibling != window && (sibling->style & WS_MINIMIZE) != 0 &&
+            sibling->minimized_at.x == place.x && sibling->minimized_at.y == place.y) {
+            return true;
+        }
+    }
+}
+
+POINT gui_window_child_icon_place(GuiWindows *windows, const GuiWindow *parent, int32_t width,
+                                  int32_t height, const GuiWindow *window)
+{
+    int32_t columns = width / GUI_MINIMIZED_WIDTH;
+    int32_t rows = height / GUI_MINIMIZED_HEIGHT;
+    POINT first = {0, height - GUI_MINIMIZED_HEIGHT};
+
+    for (int32_t row = 0; row < rows; row++) {
+        for (int32_t column = 0; column < columns; column++) {
+            POINT place = {column * GUI_MINIMIZED_WIDTH, height - (row + 1) * GUI_MINIMIZED_HEIGHT};
+
+            if (!child_icon_place_taken(windows, parent, window, place)) {
+                return place;
+            }
+        }
+    }
+
+    return first;
+}
+
 void gui_window_settle(GuiWindows *windows, const GuiWindow *window)
 {
     uint32_t slot = slot_of(windows, window);

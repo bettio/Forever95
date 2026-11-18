@@ -436,6 +436,16 @@ void gui_window_settle(GuiWindows *windows, const GuiWindow *window);
 POINT gui_window_icon_place(GuiWindows *windows, RECT work_area, const GuiWindow *window);
 
 /**
+ * @brief Where a child being minimized goes, in its parent's client
+ * coordinates: the first place no minimized sibling holds, from the bottom
+ * left of a client @p width by @p height, as gui_window_icon_place() fills
+ * the screen (Q80SHL close: the first at 0,99 in a 123-high client;
+ * PROVISIONAL past it)
+ */
+POINT gui_window_child_icon_place(GuiWindows *windows, const GuiWindow *parent, int32_t width,
+                                  int32_t height, const GuiWindow *window);
+
+/**
  * @brief Whether a top-level window is in the topmost band (WS_EX_TOPMOST)
  */
 bool gui_window_topmost(const GuiWindow *window);

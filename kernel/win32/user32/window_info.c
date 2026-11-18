@@ -833,7 +833,8 @@ BOOL WINAPI u32_SetWindowPlacement(DWORD hWnd, const WINDOWPLACEMENT *lpwndpl)
     GuiWindows *windows = &user32_desktop()->windows;
     GuiWindow *window = user32_window(hWnd);
 
-    if (window != NULL && window->owner_tid == call.context.tid) {
+    /* Another thread's top-level window too, as ShowWindow places one (ADR-202). */
+    if (window != NULL && (window->owner_tid == call.context.tid || window->parent == 0)) {
         const GuiWindow *parent = gui_window_parent(windows, window);
         RECT normal = place.rcNormalPosition;
 

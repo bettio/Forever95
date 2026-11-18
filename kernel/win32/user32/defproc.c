@@ -344,6 +344,40 @@ void user32_maximize_window(const GuiCall *call, uint32_t hwnd)
 #define HIDDEN_ICON_PLACE 3000
 
 /*
+ * A child is minimized to a 160x24 bar at its parent's client's bottom left,
+ * under its siblings (Q80SHL close: cc at 0,99 in a 123-high client; the
+ * next beside it PROVISIONAL), and the activation stays where it was.
+ */
+static void minimize_child(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    GuiWindow *window = user32_window(hwnd);
+    const GuiWindow *parent = window != NULL ? gui_window_parent(windows, window) : NULL;
+
+    if (parent == NULL) {
+        return;
+    }
+
+    RECT client = parent->client;
+    bool maximized = (window->style & WS_MAXIMIZE) != 0;
+    POINT place = gui_window_child_icon_place(windows, parent, client.right - client.left,
+                                              client.bottom - client.top, window);
+
+    if (!maximized) {
+        window->restored = window->window;
+    }
+    window->restore_maximized = maximized;
+    window->style = (window->style & ~WS_MAXIMIZE) | WS_MINIMIZE;
+    window->size_told = true;
+    window->minimized_at = place;
+    user32_place_window_low(call, hwnd,
+                            (RECT) {client.left + place.x, client.top + place.y,
+                                    client.left + place.x + GUI_MINIMIZED_WIDTH,
+                                    client.top + place.y + GUI_MINIMIZED_HEIGHT},
+                            SWP_MINIMIZING);
+}
+
+/*
  * A window is minimized as Q41MDIB's top-level window was (mintop): it loses
  * the focus, its caption is drawn, and it is placed 160x24 in the first free
  * place from the bottom left of the work area and under every other window
@@ -357,7 +391,11 @@ void user32_minimize_window(const GuiCall *call, uint32_t hwnd)
     User32Desktop *state = user32_desktop();
     GuiWindow *window = user32_window(hwnd);
 
-    if (window == NULL || window->parent != 0 || (window->style & WS_MINIMIZE) != 0) {
+    if (window == NULL || (window->style & WS_MINIMIZE) != 0) {
+        return;
+    }
+    if (window->parent != 0) {
+        minimize_child(call, hwnd);
         return;
     }
 
@@ -408,7 +446,9 @@ void user32_restore_window(const GuiCall *call, uint32_t hwnd)
     if (window != NULL && (window->style & WS_MINIMIZE) != 0) {
         uint32_t open = TRUE;
 
-        if (!user32_send(call, hwnd, WM_QUERYOPEN, 0, 0, &open) || open == 0) {
+        /* Another thread's window opens unasked, as it is placed from here (PROVISIONAL). */
+        if (window->owner_tid == call->context.tid &&
+            (!user32_send(call, hwnd, WM_QUERYOPEN, 0, 0, &open) || open == 0)) {
             return;
         }
 

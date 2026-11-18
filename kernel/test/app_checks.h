@@ -1208,6 +1208,20 @@
 #define APP_K32ORD_CALLED 0x0002
 #define APP_K32ORD_STACK_BALANCE 0x0004
 
+/* gui.close_window, one bit per check the CloseWindow program makes (Q80SHL close). */
+#define APP_CLOSE_SHOWN_ELSEWHERE 0x0001
+#define APP_CLOSE_ACTIVE 0x0002
+#define APP_CLOSE_TOLD 0x0004
+#define APP_CLOSE_MINIMIZED 0x0008
+#define APP_CLOSE_INACTIVE 0x0010
+#define APP_CLOSE_CHILD 0x0020
+#define APP_CLOSE_ELSEWHERE 0x0040
+#define APP_CLOSE_BOXLESS 0x0080
+#define APP_CLOSE_RESTORED_ELSEWHERE 0x0100
+#define APP_CLOSE_MAXIMIZED 0x0200
+#define APP_CLOSE_DEAD 0x0400
+#define APP_CLOSE_STACK_BALANCE 0x0800
+
 /* user.send_threads, one bit per check the program sending between its threads makes (ADR-202). */
 #define APP_SEND_IDLE 0x0001
 #define APP_SEND_TIMEOUT_IDLE 0x0002

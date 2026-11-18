@@ -175,6 +175,7 @@
 #define GUI_EXTRACT_ICON_SUITE "gui.extract_icon"
 #define DLL_SYSTEM_ORDINALS_SUITE "dll.system_ordinals"
 #define USER_SEND_THREADS_SUITE "user.send_threads"
+#define GUI_CLOSE_WINDOW_SUITE "gui.close_window"
 #define GUI_SHELL_EXECUTE_SUITE "gui.shell_execute"
 #define GUI_FILES_SUITE "gui.files"
 #define CONSOLE_WINDOW_SUITE "console.window"
@@ -4391,6 +4392,27 @@ static void run_send_threads_checks(const SuiteContext *context)
 
     run_self_checking_application(context, send_checks,
                                   sizeof(send_checks) / sizeof(send_checks[0]));
+}
+
+static void run_close_window_checks(const SuiteContext *context)
+{
+    static const AppCheck close_checks[] = {
+        {"close_shown_elsewhere", APP_CLOSE_SHOWN_ELSEWHERE},
+        {"close_active", APP_CLOSE_ACTIVE},
+        {"close_told", APP_CLOSE_TOLD},
+        {"close_minimized", APP_CLOSE_MINIMIZED},
+        {"close_inactive", APP_CLOSE_INACTIVE},
+        {"close_child", APP_CLOSE_CHILD},
+        {"close_elsewhere", APP_CLOSE_ELSEWHERE},
+        {"close_boxless", APP_CLOSE_BOXLESS},
+        {"close_restored_elsewhere", APP_CLOSE_RESTORED_ELSEWHERE},
+        {"close_maximized", APP_CLOSE_MAXIMIZED},
+        {"close_dead", APP_CLOSE_DEAD},
+        {"close_stack_balance", APP_CLOSE_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, close_checks,
+                                  sizeof(close_checks) / sizeof(close_checks[0]));
 }
 
 static void run_gui_extract_icon_checks(const SuiteContext *context)
@@ -9388,6 +9410,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_system_ordinals_checks(context);
     } else if (strcmp(name, USER_SEND_THREADS_SUITE) == 0) {
         run_send_threads_checks(context);
+    } else if (strcmp(name, GUI_CLOSE_WINDOW_SUITE) == 0) {
+        run_close_window_checks(context);
     } else if (strcmp(name, GUI_SHELL_EXECUTE_SUITE) == 0) {
         run_gui_shell_execute_checks(context);
     } else if (strcmp(name, GUI_FILES_SUITE) == 0) {

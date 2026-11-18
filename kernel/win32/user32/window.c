@@ -400,7 +400,8 @@ static void lose_foreground(const GuiCall *call, uint32_t hwnd, uint32_t next)
     uint32_t named = same_application ? next : 0;
 
     state->active = 0;
-    tell(call, hwnd, WM_NCACTIVATE, FALSE, named);
+    /* With its own thread taking over, WM_NCACTIVATE says it is minimized too (Q80SHL close_n). */
+    tell(call, hwnd, WM_NCACTIVATE, same_application ? minimized_word(hwnd) : FALSE, named);
     tell(call, hwnd, WM_ACTIVATE, WA_INACTIVE | minimized_word(hwnd), named);
 
     if (same_application) {
@@ -477,6 +478,24 @@ static uint32_t next_foreground(uint32_t leaving)
         }
         if (window->visible && window->hwnd != leaving && !is_dropped_list(window) &&
             (window->style & WS_MINIMIZE) == 0) {
+            return window->hwnd;
+        }
+    }
+}
+
+/* The topmost window that could take the foreground but neither of two. */
+static uint32_t topmost_but(uint32_t first, uint32_t second)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+
+    for (uint32_t depth = 0;; depth++) {
+        const GuiWindow *window = gui_window_at_depth(windows, depth);
+
+        if (window == NULL) {
+            return 0;
+        }
+        if (window->visible && window->hwnd != first && window->hwnd != second &&
+            !is_dropped_list(window) && (window->style & WS_MINIMIZE) == 0) {
             return window->hwnd;
         }
     }
@@ -1201,6 +1220,8 @@ static void show(const GuiCall *call, uint32_t hwnd)
  * active (PROVISIONAL: Q63WIN measured only where SW_SHOWMINNOACTIVE put it;
  * the documented rule for the rest).
  */
+static void show_inactive(const GuiCall *call, uint32_t hwnd);
+
 static void show_minimized(const GuiCall *call, uint32_t hwnd, bool activates)
 {
     user32_minimize_window(call, hwnd);
@@ -1214,6 +1235,18 @@ static void show_minimized(const GuiCall *call, uint32_t hwnd, bool activates)
         show(call, hwnd);
         return;
     }
+    show_inactive(call, hwnd);
+}
+
+/*
+ * A window shown where it is in the order, the active window staying active:
+ * a hidden one minimized without the foreground, and SW_SHOWNOACTIVATE and
+ * SW_SHOWNA, as Windows 95 documents them (Q80SHL close: the other thread's
+ * window so shown never took the foreground; PROVISIONAL past it).
+ */
+static void show_inactive(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindow *window;
 
     user32_send(call, hwnd, WM_SHOWWINDOW, TRUE, 0, NULL);
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false,
@@ -2181,6 +2214,13 @@ void user32_show_or_hide(const GuiCall *call, uint32_t hwnd, bool shown)
     }
 }
 
+/*
+ * Another thread's top-level window is shown, hidden, minimized, maximized
+ * and restored as the caller's own are, as TASKMAN restores another
+ * program's minimized window: placed from here, its thread told by notices
+ * and never called into, as SetWindowPos places one (PROVISIONAL, ADR-202).
+ * SW_SHOWMAXIMIZED maximizes (Q80SHL arrange: am).
+ */
 BOOL WINAPI u32_ShowWindow(DWORD hWnd, LONG nCmdShow)
 {
     GuiCall call;
@@ -2190,14 +2230,19 @@ BOOL WINAPI u32_ShowWindow(DWORD hWnd, LONG nCmdShow)
 
     GuiWindow *window = user32_window(hWnd);
 
-    if (window != NULL && window->owner_tid == call.context.tid) {
+    if (window != NULL && (window->owner_tid == call.context.tid || window->parent == 0)) {
         was_visible = window->visible ? TRUE : FALSE;
 
         bool minimizing = nCmdShow == SW_MINIMIZE || nCmdShow == SW_SHOWMINNOACTIVE ||
                           nCmdShow == SW_SHOWMINIMIZED;
 
+        bool inactive =
+            (nCmdShow == SW_SHOWNOACTIVATE || nCmdShow == SW_SHOWNA) && window->parent == 0;
+
         if (minimizing && window->parent == 0) {
             show_minimized(&call, hWnd, nCmdShow == SW_SHOWMINIMIZED);
+        } else if (inactive && !window->visible) {
+            show_inactive(&call, hWnd);
         } else if (nCmdShow != SW_HIDE && !window->visible) {
             show(&call, hWnd);
         } else if (nCmdShow == SW_HIDE && window->visible) {
@@ -2212,11 +2257,59 @@ BOOL WINAPI u32_ShowWindow(DWORD hWnd, LONG nCmdShow)
             (window->style & (WS_MAXIMIZE | WS_MINIMIZE)) != 0) {
             user32_restore_window(&call, hWnd);
         }
+        window = user32_window(hWnd);
+        if (window != NULL && window->visible && nCmdShow == SW_SHOWMAXIMIZED &&
+            (window->style & WS_MAXIMIZE) == 0) {
+            user32_maximize_window(&call, hWnd);
+        }
     }
 
     gui_gateway_leave(&call);
 
     return was_visible;
+}
+
+/*
+ * CloseWindow minimizes any live window, shown or hidden, disabled, without a
+ * minimize box, a child or another thread's, and answers TRUE with the last
+ * error untouched; one already minimized stays as it is, and no window is
+ * FALSE (Q80SHL close). Minimizing a top-level window that is not active
+ * moves the activation as well, to the topmost window that is neither it
+ * nor the active one (80:170, 172, 176; PROVISIONAL, inferred from three
+ * cases); a child's moves nothing.
+ */
+BOOL WINAPI u32_CloseWindow(DWORD hWnd)
+{
+    GuiCall call;
+    BOOL answer = FALSE;
+
+    gui_gateway_enter(&call, GuiOpShowWindow);
+
+    const GuiWindow *window = user32_window(hWnd);
+
+    if (window != NULL) {
+        answer = TRUE;
+        if ((window->style & WS_MINIMIZE) == 0 && window->parent != 0) {
+            user32_minimize_window(&call, hWnd);
+        } else if ((window->style & WS_MINIMIZE) == 0) {
+            uint32_t active = user32_desktop()->active;
+
+            show_minimized(&call, hWnd, false);
+
+            uint32_t next = active != 0 && active != hWnd ? topmost_but(hWnd, active) : 0;
+
+            if (next != 0 && user32_desktop()->active == active) {
+                uint32_t tid = owner_tid_of(active);
+
+                lose_foreground(&call, active, next);
+                gain_foreground(&call, next, active, tid, WA_ACTIVE);
+            }
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return answer;
 }
 
 void user32_release_process(uint32_t pid)
@@ -3085,6 +3178,31 @@ typedef struct Placement
 } Placement;
 
 /*
+ * What a minimized window is told it goes under: the window at the bottom
+ * then, other than itself (Q80SHL close_n: after=cm, the other minimized
+ * one), HWND_BOTTOM when there is none (PROVISIONAL).
+ */
+static uint32_t lowest_other(uint32_t hwnd)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    const GuiWindow *window = user32_window(hwnd);
+    const GuiWindow *parent = window != NULL ? gui_window_parent(windows, window) : NULL;
+    uint32_t lowest = HWND_BOTTOM;
+
+    for (uint32_t depth = 0;; depth++) {
+        const GuiWindow *other = parent != NULL ? gui_window_child_at(windows, parent, depth)
+                                                : gui_window_at_depth(windows, depth);
+
+        if (other == NULL) {
+            return lowest;
+        }
+        if (other->hwnd != hwnd) {
+            lowest = other->hwnd;
+        }
+    }
+}
+
+/*
  * WM_WINDOWPOSCHANGING and what follows it for a move or a resize: nothing
  * more when nothing would change; WM_NCCALCSIZE when the size changes or the
  * frame did (Q09EXPOS, Q15NCWIN).
@@ -3097,7 +3215,7 @@ static void ask_move(const GuiCall *call, Placement *placement)
 
     placement->after = (flags & SWP_NOZORDER) == 0 ? tell_owned_above(call, hwnd) : 0;
     if (placement->to_bottom) {
-        placement->after = HWND_BOTTOM;
+        placement->after = lowest_other(hwnd);
     }
     placement->placed =
         ask_placement(call, hwnd, placement->placed, flags,

@@ -1,0 +1,22 @@
+LIBRARY USER32.dll
+EXPORTS
+RegisterClassA@4
+CreateWindowExA@48
+DestroyWindow@4
+ShowWindow@8
+CloseWindow@4
+IsIconic@4
+IsZoomed@4
+IsWindowVisible@4
+SetForegroundWindow@4
+GetForegroundWindow@0
+GetWindowPlacement@8
+GetWindowRect@8
+GetClientRect@8
+ClientToScreen@8
+PeekMessageA@20
+GetMessageA@16
+DispatchMessageA@4
+DefWindowProcA@16
+PostMessageA@16
+PostQuitMessage@4

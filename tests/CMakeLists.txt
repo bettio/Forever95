@@ -11194,6 +11194,47 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # CloseWindow as Q80SHL's close phase measured it: any live window
+    # minimized, the activation moved even from a window that was not active, a
+    # child's bar in its parent, another thread's window shown, minimized and
+    # restored from here; and ShowWindow's SW_SHOWMAXIMIZED.
+    forever95_build_pe_fixture(
+        NAME app_gui_close_window
+        SOURCE app_gui_close_window.c
+        DEF kernel32_gui_close_window.def
+        LIBRARIES user32_gui_close_window.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_close_window_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.close_window
+        ALSO_CPU 486
+        APP "${gui_close_window_fixture}"
+        LABELS "gui"
+        EXPECT
+            "TEST_BEGIN: gui.close_window"
+            "CHECK: close_shown_elsewhere PASS"
+            "CHECK: close_active PASS"
+            "CHECK: close_told PASS"
+            "CHECK: close_minimized PASS"
+            "CHECK: close_inactive PASS"
+            "CHECK: close_child PASS"
+            "CHECK: close_elsewhere PASS"
+            "CHECK: close_boxless PASS"
+            "CHECK: close_restored_elsewhere PASS"
+            "CHECK: close_maximized PASS"
+            "CHECK: close_dead PASS"
+            "CHECK: close_stack_balance PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # ShellExecuteA: a program started with parameters in a directory, a
     # document opened with the command the registry names, and the refusals
     # (ADR-190). On the shell's disk, whose list is a text document.

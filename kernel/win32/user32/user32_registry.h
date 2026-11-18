@@ -270,7 +270,8 @@ extern "C" {
     X(GrayStringA, 36, 313)                                                                        \
     X(SetParent, 8, 489)                                                                           \
     X(SendMessageTimeoutA, 28, 452)                                                                \
-    X(InSendMessage, 0, 318)
+    X(InSendMessage, 0, 318)                                                                       \
+    X(CloseWindow, 4, 58)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U
