@@ -78,6 +78,11 @@ typedef struct
     /* DllMain has accepted DLL_PROCESS_ATTACH and not yet seen the detach. */
     bool attached;
     uint32_t references;
+    /*
+     * When it was loaded, counted per registry: of two modules of one name,
+     * from two directories, a name answers the one loaded last (Q73NAME again).
+     */
+    uint32_t sequence;
     /* Registry slots this module holds a reference on through its imports. */
     uint8_t dependencies[MODULES_CAPACITY];
     size_t dependencies_len;
@@ -95,6 +100,8 @@ typedef struct
     size_t order_len;
     /* Whose imports are being resolved: a slot, or MODULES_PROGRAM. */
     int importer;
+    /* The next module's sequence. */
+    uint32_t sequence;
     uint8_t program_dependencies[MODULES_CAPACITY];
     size_t program_dependencies_len;
     /*
@@ -144,6 +151,9 @@ pe_error_t modules_resolve_import(void *context, const char *dll_name, const cha
 
 /**
  * @brief Find a loaded module by name
+ *
+ * Of two modules of one name, loaded from two directories, the one loaded
+ * last answers, and the other again once it is gone (Q73NAME again).
  *
  * @return The module, or NULL when none of that name is loaded
  */
@@ -214,13 +224,23 @@ void modules_detach(ModuleRegistry *registry, module_entry_call_t call);
  *
  * @param registry Registry to load into
  * @param name The name LoadLibraryA was given
+ * @param fresh The module itself is loaded again even if one of its name is:
+ * a copy of it from another directory is a module of its own (Q73NAME again);
+ * its imports still answer by name
  * @param call Makes the attach calls, and the detach calls when one refuses
  * @param[out] handle_out Receives the module's handle, its load base
  * @return PeOk, PeDllInitFailed when a DllMain refused, in which case nothing
  * this load brought in stays loaded, or the loader error that stopped it
  */
-pe_error_t modules_load_library(ModuleRegistry *registry, const char *name,
+pe_error_t modules_load_library(ModuleRegistry *registry, const char *name, bool fresh,
                                 module_entry_call_t call, uint32_t *handle_out);
+
+/**
+ * @brief One more reference on a loaded module, as a second LoadLibraryA of it takes
+ *
+ * @return false when no loaded module has that handle
+ */
+bool modules_retain(ModuleRegistry *registry, uint32_t handle);
 
 /**
  * @brief FreeLibrary's half of the registry

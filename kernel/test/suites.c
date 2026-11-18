@@ -5402,7 +5402,7 @@ static void run_object_reuse_checks(const SuiteContext *context)
     for (int cycle = 0; cycle < REUSE_CYCLES; cycle++) {
         uint32_t handle = 0;
 
-        if (modules_load_library(registry, "LIBA.DLL", no_entry_call, &handle) != PeOk) {
+        if (modules_load_library(registry, "LIBA.DLL", false, no_entry_call, &handle) != PeOk) {
             same_base = false;
             break;
         }

@@ -2783,11 +2783,9 @@ forever95_add_w95t_test(Q73LOAD
 
 # What a program and a DLL started from C: are called and which files they
 # hold (Q73NAME, Q73LOAD.EXE /names, ADR-200), on the same disk. Replaced
-# until each is modelled: a program or DLL named by the 8.3 alias of a long
+# until it is modelled: a program or DLL named by the 8.3 alias of a long
 # directory keeps that alias in its name here, where Windows 95 gave the long
-# name; and a second copy of Q73DLL.DLL loaded from another directory answers
-# the first copy's module here, where Windows 95 made it a module of its own,
-# which the bare name then answered.
+# name.
 forever95_add_w95t_test(Q73NAME
     "25034114a095f65303b094ccca7c864fea7d218f2ccc698fe82de1ba1b7e1152"
     DISK w95t_windows
@@ -2798,12 +2796,6 @@ forever95_add_w95t_test(Q73NAME
             "|dllname|c=d_alias|r=1|err=keep|len=46|" "|dllname|c=d_alias|r=1|err=keep|len=35|"
             "|path|c=d_alias|len=32|pc=up|p1=@${FOREVER95_BACKSLASH}LONG DIRECTORY NAME${FOREVER95_BACKSLASH}Q7|p2=3DLL.DLL"
             "|path|c=d_alias|len=21|pc=up|p1=@${FOREVER95_BACKSLASH}LONGDI~1${FOREVER95_BACKSLASH}Q73DLL.DLL|p2=-"
-            "|again|s=load_b|r=1|same=new|err=keep|from=b|held=other"
-            "|again|s=load_b|r=1|same=first|err=keep|from=a|held=same"
-            "|again|s=load_bare|r=1|same=new|err=keep|from=b|held=other"
-            "|again|s=load_bare|r=1|same=first|err=keep|from=a|held=same"
-            "|again|s=free_bare|r=1|same=first|err=keep|from=a|held=other"
-            "|again|s=free_bare|r=1|same=first|err=keep|from=a|held=same"
     TIMEOUT 60
     LABELS "win32;process")
 

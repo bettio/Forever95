@@ -640,7 +640,7 @@ void process_set_image(Win32Process *process, PhysRange image);
  * @param[out] handle_out Receives the module's handle
  * @return PeOk, or what stopped the load, PeDllInitFailed included
  */
-pe_error_t process_load_library(const char *name, uint32_t *handle_out);
+pe_error_t process_load_library(const char *name, bool fresh, uint32_t *handle_out);
 
 /**
  * @brief Drop one of the program's references to a DLL

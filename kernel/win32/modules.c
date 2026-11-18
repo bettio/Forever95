@@ -68,17 +68,21 @@ static void *image_of(const Module *module)
     return (void *) (uintptr_t) module->image.base;
 }
 
+/* The module of that name loaded last: two can come from two directories (Q73NAME again). */
 static int find_loaded(const ModuleRegistry *registry, const char *canonical)
 {
+    int found = -1;
+
     for (int slot = 0; slot < MODULES_CAPACITY; slot++) {
         const Module *module = &registry->modules[slot];
 
-        if (module->in_use && strcmp(module->name, canonical) == 0) {
-            return slot;
+        if (module->in_use && strcmp(module->name, canonical) == 0 &&
+            (found < 0 || module->sequence > registry->modules[found].sequence)) {
+            found = slot;
         }
     }
 
-    return -1;
+    return found;
 }
 
 static void record_failure(ModuleRegistry *registry, const char *dll_name, const char *symbol_name,
@@ -160,9 +164,10 @@ static void release(ModuleRegistry *registry, int slot, module_entry_call_t deta
     memset(module, 0, sizeof(*module));
 }
 
-static pe_error_t load(ModuleRegistry *registry, const char *canonical, bool pinned, int *slot_out)
+static pe_error_t load(ModuleRegistry *registry, const char *canonical, bool pinned, bool fresh,
+                       int *slot_out)
 {
-    int slot = find_loaded(registry, canonical);
+    int slot = fresh ? -1 : find_loaded(registry, canonical);
 
     if (slot >= 0) {
         Module *loaded = &registry->modules[slot];
@@ -216,6 +221,7 @@ static pe_error_t load(ModuleRegistry *registry, const char *canonical, bool pin
     module->in_use = true;
     module->pinned = pinned;
     module->references = 1;
+    module->sequence = registry->sequence++;
     if (registry->loader.made != NULL) {
         registry->loader.made(registry->loader.context, (size_t) slot, module->name);
     }
@@ -281,7 +287,7 @@ static pe_error_t depend_on(ModuleRegistry *registry, const char *canonical, int
         return PeOk;
     }
 
-    pe_error_t error = load(registry, canonical, from_program || importer->pinned, &slot);
+    pe_error_t error = load(registry, canonical, from_program || importer->pinned, false, &slot);
 
     if (error != PeOk) {
         return error;
@@ -423,7 +429,7 @@ void modules_detach(ModuleRegistry *registry, module_entry_call_t call)
     }
 }
 
-pe_error_t modules_load_library(ModuleRegistry *registry, const char *name,
+pe_error_t modules_load_library(ModuleRegistry *registry, const char *name, bool fresh,
                                 module_entry_call_t call, uint32_t *handle_out)
 {
     char canonical[MODULES_NAME_SIZE];
@@ -433,7 +439,7 @@ pe_error_t modules_load_library(ModuleRegistry *registry, const char *name,
         return PeDllNotFound;
     }
 
-    pe_error_t error = load(registry, canonical, false, &slot);
+    pe_error_t error = load(registry, canonical, false, fresh, &slot);
 
     if (error != PeOk) {
         return error;
@@ -456,6 +462,18 @@ pe_error_t modules_load_library(ModuleRegistry *registry, const char *name,
     *handle_out = registry->modules[slot].image.base;
 
     return PeOk;
+}
+
+bool modules_retain(ModuleRegistry *registry, uint32_t handle)
+{
+    Module *module = (Module *) modules_find_handle(registry, handle);
+
+    if (module == NULL) {
+        return false;
+    }
+    module->references++;
+
+    return true;
 }
 
 bool modules_free(ModuleRegistry *registry, uint32_t handle, module_entry_call_t call)

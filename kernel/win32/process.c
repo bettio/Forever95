@@ -347,9 +347,10 @@ static void fill_startup_block(Win32Process *process, uint32_t entry)
     put_startup_word(process, USER_STARTUP_CTRL_COUNT, process->ctrl_handler_count);
 }
 
-pe_error_t process_load_library(const char *name, uint32_t *handle_out)
+pe_error_t process_load_library(const char *name, bool fresh, uint32_t *handle_out)
 {
-    return modules_load_library(&current()->modules, name, call_entry_for_library, handle_out);
+    return modules_load_library(&current()->modules, name, fresh, call_entry_for_library,
+                                handle_out);
 }
 
 bool process_free_library(uint32_t handle)

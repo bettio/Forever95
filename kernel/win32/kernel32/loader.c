@@ -66,23 +66,24 @@ static bool is_bare(const char *name)
     return true;
 }
 
-/*
- * Q73NAME: a path names a module from a drive only as its own full path does,
- * in any case, and is never resolved: a relative path, or one through "." or
- * "..", names nothing even while that very file is loaded (73N:16-24). A bare
- * name names any module of that name. A module of the boot's catalog has no
- * path of its own, and answers to any (PROVISIONAL).
- */
-static bool path_names(const char *name, const Module *module)
+/* The module's own full path, in capitals, or "" for a module of the boot's catalog. */
+static const char *own_path(const Module *module)
 {
     const ModuleRegistry *registry = process_modules();
-    const char *own = process_module_path(process_current(), (size_t) (module - registry->modules));
 
-    if (is_bare(name) || own[0] == '\0') {
-        return true;
+    return process_module_path(process_current(), (size_t) (module - registry->modules));
+}
+
+/* @p path, as it is, in any case, is the module's own full path. */
+static bool is_own_path(const Module *module, const char *path)
+{
+    const char *own = own_path(module);
+
+    if (own[0] == '\0') {
+        return false;
     }
-    for (; *name != '\0'; name++, own++) {
-        char c = *name >= 'a' && *name <= 'z' ? (char) (*name - 'a' + 'A') : *name;
+    for (; *path != '\0'; path++, own++) {
+        char c = *path >= 'a' && *path <= 'z' ? (char) (*path - 'a' + 'A') : *path;
 
         if (c != *own) {
             return false;
@@ -90,6 +91,37 @@ static bool path_names(const char *name, const Module *module)
     }
 
     return *own == '\0';
+}
+
+/*
+ * Q73NAME: a path names a module from a drive only as its own full path does,
+ * in any case, and is never resolved: a relative path, or one through "." or
+ * "..", names nothing even while that very file is loaded (73N:16-24). Two
+ * copies of one name from two directories are two modules, each named by its
+ * own path (73N:26-27). With @p catalog, a module of the boot's catalog, which
+ * has no path of its own, answers to any path ending in its name (PROVISIONAL).
+ * Returns the module's handle, or 0.
+ */
+static uint32_t module_by_path(const char *canonical, const char *path, bool catalog)
+{
+    const ModuleRegistry *registry = process_modules();
+    uint32_t unnamed = 0;
+
+    for (size_t slot = 0; slot < MODULES_CAPACITY; slot++) {
+        const Module *module = &registry->modules[slot];
+
+        if (!module->in_use || strcmp(module->name, canonical) != 0) {
+            continue;
+        }
+        if (is_own_path(module, path)) {
+            return module->image.base;
+        }
+        if (catalog && own_path(module)[0] == '\0') {
+            unnamed = module->image.base;
+        }
+    }
+
+    return unnamed;
 }
 
 DWORD WINAPI k32_GetModuleHandleA(const char *lpModuleName)
@@ -116,10 +148,15 @@ DWORD WINAPI k32_GetModuleHandleA(const char *lpModuleName)
             return process_image_base();
         }
 
-        const Module *module = modules_find(process_modules(), canonical);
+        /* A bare name answers the copy of that name loaded last (73N:28-31). */
+        const Module *module = is_bare(name) ? modules_find(process_modules(), canonical) : NULL;
+        uint32_t handle = is_bare(name) ? 0 : module_by_path(canonical, name, true);
 
-        if (module != NULL && path_names(name, module)) {
+        if (module != NULL) {
             return module->image.base;
+        }
+        if (handle != 0) {
+            return handle;
         }
     }
 
@@ -208,15 +245,18 @@ DWORD k32_load_error(pe_error_t error)
  * A DLL a drive holds is read whole, with every DLL its imports reach that a
  * drive holds, before the load, which never waits (ADR-200): by the path
  * given, made full, or a bare name looked for where an import is, in the
- * caller's places (Q73LOAD ll). A name loaded already is the registry's to
- * answer, whatever path came with it (PROVISIONAL: Windows 95 loads another
- * module from another directory, Q73NAME again), and one no drive holds the
- * catalog's. *set_out stays NULL then. Kept out of line, or its two paths
- * would stay on the stack through every DllMain, which nest loads 8 deep.
+ * caller's places (Q73LOAD ll). A bare name loaded already is the registry's
+ * to answer, the copy loaded last; a path names the module loaded from that
+ * very file, in *same_out, or else a new one, even beside a copy of its name
+ * from another directory (73N:26-27, 39). A name no drive holds is the
+ * catalog's. *set_out stays NULL but for a file read. Kept out of line, or its
+ * two paths would stay on the stack through every DllMain, which nest loads 8
+ * deep.
  */
 __attribute__((noinline)) static DWORD library_from_drive(const char *name, const char *canonical,
                                                           LoadSet **set_out,
-                                                          ProcessDriveFiles *drive)
+                                                          ProcessDriveFiles *drive,
+                                                          uint32_t *same_out)
 {
     char full[FILE_PATH_MAX];
     char path[FILE_PATH_MAX];
@@ -225,16 +265,21 @@ __attribute__((noinline)) static DWORD library_from_drive(const char *name, cons
     void *room;
 
     *set_out = NULL;
-    if (modules_find(process_modules(), canonical) != NULL) {
-        return ERROR_SUCCESS;
-    }
+    *same_out = 0;
     if (is_bare(name)) {
-        if (!kernel32_search(process_env_module_path(process_env()), process_current_directory(),
+        if (modules_find(process_modules(), canonical) != NULL ||
+            !kernel32_search(process_env_module_path(process_env()), process_current_directory(),
                              has_path ? path : NULL, canonical, full)) {
             return ERROR_SUCCESS;
         }
-    } else if (process_path_full(name, full, &part) != FilePathOk || !k32_file_on_drive(full)) {
-        return ERROR_SUCCESS;
+    } else {
+        if (process_path_full(name, full, &part) != FilePathOk) {
+            return ERROR_SUCCESS;
+        }
+        *same_out = module_by_path(canonical, full, false);
+        if (*same_out != 0 || !k32_file_on_drive(full)) {
+            return ERROR_SUCCESS;
+        }
     }
 
     DWORD error = load_set_begin(set_out, 0, &room);
@@ -293,12 +338,17 @@ DWORD WINAPI k32_LoadLibraryA(const char *lpLibFileName)
 
     LoadSet *set = NULL;
     ProcessDriveFiles drive;
-    DWORD read = named ? library_from_drive(name, canonical, &set, &drive) : ERROR_SUCCESS;
+    uint32_t same = 0;
+    DWORD read = named ? library_from_drive(name, canonical, &set, &drive, &same) : ERROR_SUCCESS;
 
     if (read != ERROR_SUCCESS) {
         thread_set_last_error(read);
 
         return 0;
+    }
+    /* The same path loaded again is its module, one more reference on it (73N:39). */
+    if (same != 0 && modules_retain(process_modules(), same)) {
+        return same;
     }
 
     /*
@@ -309,7 +359,8 @@ DWORD WINAPI k32_LoadLibraryA(const char *lpLibFileName)
     const void *outer = thread->wait.drive_files;
 
     thread->wait.drive_files = set != NULL ? &drive : NULL;
-    pe_error_t error = process_load_library(name, &handle);
+    /* A file read from a drive is a module of its own, a copy of its name loaded or not. */
+    pe_error_t error = process_load_library(name, set != NULL, &handle);
 
     thread->wait.drive_files = outer;
     if (set != NULL) {
