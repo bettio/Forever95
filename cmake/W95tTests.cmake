@@ -180,6 +180,7 @@ function(forever95_add_w95t_test id expected_sha256)
     set(exit_code "${CMAKE_MATCH_1}")
     set(mode "${CMAKE_MATCH_2}")
     set(input "${CMAKE_MATCH_3}")
+    set(command "${CMAKE_MATCH_4}")
     set(arguments "${CMAKE_MATCH_5}")
 
     file(STRINGS "${summary_file}" measured REGEX "^${id} ")
@@ -412,6 +413,9 @@ function(forever95_add_w95t_test id expected_sha256)
     # The suite fed the programs its data files as SYNCIN.SH copies them into
     # the guest: with CR LF line ends. I02ECHO counts the bytes it read.
     set(test_arguments)
+    if(DEFINED W95T_DISK AND NOT input STREQUAL "-")
+        message(FATAL_ERROR "W95T ${id}: a probe on a disk takes no input file yet")
+    endif()
     if(NOT input STREQUAL "-")
         string(REPLACE "\\" "/" input "${input}")
         file(READ "${FOREVER95_W95T_ROOT}/GUEST/${input}" input_text)
@@ -424,7 +428,7 @@ function(forever95_add_w95t_test id expected_sha256)
         list(APPEND test_arguments INPUT "${input_file}")
     endif()
 
-    if(NOT arguments STREQUAL "")
+    if(NOT arguments STREQUAL "" AND NOT DEFINED W95T_DISK)
         list(APPEND test_arguments ARGS "${arguments}")
     endif()
     if(DEFINED W95T_MEMORY)
@@ -437,6 +441,7 @@ function(forever95_add_w95t_test id expected_sha256)
         list(APPEND test_arguments TIMEOUT "${W95T_TIMEOUT}")
     endif()
 
+    set(probe_libraries)
     # LIBRARIES pairs a DLL's file name in REF's BIN with its SHA-256, pinned
     # as the program is; each goes in as a module named after its file.
     list(LENGTH W95T_LIBRARIES libraries_length)
@@ -448,15 +453,21 @@ function(forever95_add_w95t_test id expected_sha256)
         math(EXPR library_index "${library_index} + 1")
         forever95_historical_binary(library "w95tests/REF/OSR2/BIN/${library_name}"
             "${library_sha256}")
-        list(APPEND test_arguments LIBRARIES "${library}")
+        list(APPEND probe_libraries "${library}")
     endwhile()
-    foreach(library IN LISTS local_libraries)
-        list(APPEND test_arguments LIBRARIES "${library}")
-    endforeach()
+    list(APPEND probe_libraries ${local_libraries})
+    if(NOT DEFINED W95T_DISK)
+        foreach(library IN LISTS probe_libraries)
+            list(APPEND test_arguments LIBRARIES "${library}")
+        endforeach()
+    endif()
 
-    # DISK runs the probe on a drive C:, the disk forever95_build_disk made
-    # under that name served by the RAM disk and the FAT server (ADR-178), with
-    # the probe started in C:\W95T as TSTRUN starts it on the guest.
+    # DISK runs the probe on a drive C:, served by the RAM disk and the FAT
+    # server (ADR-178): a disk of the test's own, whose manifest includes the
+    # one forever95_build_disk made under that name and adds the probe and its
+    # DLLs in C:\W95T\OUT\BIN, where MAKEALL leaves them on the guest. APP.EXE
+    # is then the runner, which starts the probe from there with AUTO.LST's
+    # command as TSTRUN does (ADR-200), and ends with its exit code.
     # SLAVE_DRIVE adds D:, the IDE disk forever95_build_disk made under that
     # name in the primary slave, which the ATA component serves to a FAT
     # server of its own (ADR-195).
@@ -464,10 +475,34 @@ function(forever95_add_w95t_test id expected_sha256)
         message(FATAL_ERROR "W95T ${id}: SLAVE_DRIVE needs DISK, the C: beside it")
     endif()
     if(DEFINED W95T_DISK)
-        get_property(disk GLOBAL PROPERTY FOREVER95_DISK_${W95T_DISK})
-        if(disk STREQUAL "")
+        get_property(base_disk GLOBAL PROPERTY FOREVER95_DISK_${W95T_DISK})
+        if(base_disk STREQUAL "")
             message(FATAL_ERROR "W95T ${id}: no disk called ${W95T_DISK}")
         endif()
+        get_property(base_manifest GLOBAL PROPERTY FOREVER95_DISK_MANIFEST_${W95T_DISK})
+        get_property(base_files GLOBAL PROPERTY FOREVER95_DISK_FILES_${W95T_DISK})
+        string(REPLACE "\\" "/" command_path "${command}")
+        if(NOT command_path MATCHES "^OUT/BIN/[^/]+$")
+            message(FATAL_ERROR "W95T ${id}: a probe on a disk starts from OUT\\BIN, not ${command}")
+        endif()
+        set(probe_directory "${CMAKE_BINARY_DIR}/tests/w95t/${id}")
+        set(manifest_text "include ${base_manifest}\ndir W95T\\OUT\\BIN\n")
+        string(APPEND manifest_text "file W95T\\${command} ${program}\n")
+        foreach(library IN LISTS probe_libraries)
+            get_filename_component(library_name "${library}" NAME)
+            string(APPEND manifest_text "file W95T\\OUT\\BIN\\${library_name} ${library}\n")
+        endforeach()
+        file(CONFIGURE OUTPUT "${probe_directory}/disk.txt" CONTENT "${manifest_text}" @ONLY)
+        string(STRIP "${input} ${command} ${arguments}" run_line)
+        file(CONFIGURE OUTPUT "${probe_directory}/RUN.TXT" CONTENT "${run_line}\r\n" @ONLY)
+        string(TOLOWER "w95t_${id}" disk_name)
+        forever95_build_disk(
+            NAME ${disk_name}
+            MANIFEST "${probe_directory}/disk.txt"
+            FILES "${base_manifest}" ${base_files} "${program}" ${probe_libraries}
+            OUT_VARIABLE disk)
+        set(program "${FOREVER95_W95T_RUNNER}")
+        list(APPEND test_arguments INPUT "${probe_directory}/RUN.TXT")
         set(system c_drive)
         if(DEFINED W95T_SLAVE_DRIVE)
             set(system c_drive_d_ide)

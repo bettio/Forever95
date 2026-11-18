@@ -2465,6 +2465,15 @@ forever95_add_qemu_test(
         "TEST_RESULT: PASS"
     REJECT ${FOREVER95_VC2_DLL_REJECT})
 
+# APP.EXE of every W95T test on a disk (forever95_add_w95t_test's DISK): it
+# starts the probe from C:\W95T\OUT\BIN as TSTRUN does on the guest.
+forever95_build_pe_fixture(
+    NAME app_w95t_runner
+    SOURCE app_w95t_runner.c
+    DEF kernel32_w95t_runner.def
+    PROFILE minimal
+    OUT_VARIABLE FOREVER95_W95T_RUNNER)
+
 # The W95T console programs, each held to what it printed and returned on
 # Windows 95 OSR2 (ADR-049).
 forever95_add_w95t_test(P01EXIT
@@ -2640,26 +2649,20 @@ forever95_add_w95t_test(Q17BAD
 # Starting programs (Q54PROC, T1): WinExec and CreateProcessA, the handles and
 # ids, waits, OpenProcess, TerminateProcess, CREATE_SUSPENDED and
 # ResumeThread, and what a child is started with, held line for line, on the
-# W95T disk (T10): it starts in C:\W95T as TSTRUN starts it, writes its
-# inherited file into OUT, and finds REV.TXT there, read and refused as no
-# program (193, ADR-200). The probe itself is still a boot module, so the
-# relative start finds no OUT\BIN\Q54PROC.EXE on the disk: it is refused and
-# its child never prints.
-# The command line names C:\APP.EXE, so it is 28 long, not 45; the
-# environment has 3 variables, not the guest session's 9. A child's lines and
-# its parent's meet in one output in the order the scheduler ran them, on
-# Windows 95 too: the suspended child's start stays where it is, so a child
-# that ran before ResumeThread shows.
+# W95T disk (T10), started from C:\W95T\OUT\BIN in C:\W95T as TSTRUN starts
+# it: it starts itself by a relative path, writes its inherited file into
+# OUT, and finds REV.TXT there, read and refused as no program (193,
+# ADR-200). The environment has 3 variables, not the guest session's 9. A
+# child's lines and its parent's meet in one output in the order the
+# scheduler ran them, on Windows 95 too: the suspended child's start stays
+# where it is, so a child that ran before ResumeThread shows.
 forever95_add_w95t_test(Q54PROC
     "08137b6d26d992d3ad920689eccde1add14597604233022c7fb2210a495202c4"
     DISK w95t
-    DROP_AFTER "\\|refused\\|case=relative\\|" 1
-    REPLACE "|refused|case=relative|r=1|err=6|hp_null=0" "|refused|case=relative|r=0|err=2|hp_null=1"
-            "|c_cmd|len=45|" "|c_cmd|len=28|"
-            "|c_env|count=9|" "|c_env|count=3|"
+    REPLACE "|c_env|count=9|" "|c_env|count=3|"
             "|c_env|count=10|" "|c_env|count=4|"
     INTERLEAVED "\\|(child|c_start|c_pos|c_cmd|c_dir|c_env|c_write|c_type)\\|"
-                "\\|(winexec\\|case=self|cmdonly|spawn\\|child=[12356]|running|resume_running)\\|"
+                "\\|(winexec\\|case=self|refused\\|case=relative|cmdonly|spawn\\|child=[12356]|running|resume_running)\\|"
     LABELS process
     TIMEOUT 40
     ALSO_CPU 486)
@@ -2715,27 +2718,19 @@ forever95_add_w95t_test(Q69NAME
 # The file calls Q70FIO measured (T10b): _lopen's sharing and _lcreat,
 # OpenFile and its OFSTRUCT, _hread and _hwrite, NUL, the times, the open
 # flags, duplicates and inherited handles, the temporary files' calls,
-# SearchPathA, the Windows and system directories and the times a close
-# stamps, on the W95T disk with a C:\WINDOWS. Skipped: the files of a running
-# program and a loaded DLL, which wait for programs run from C: (T10c).
-# Replaced: UnmapViewOfFile's answer, a pointer of Windows 95's own where
-# TRUE is answered here, as in Q42SYS; where the probe itself was, which a
-# program started from the boot cannot say (T10c), and what Windows 95 left
-# in five OFSTRUCTs after a success, which nothing here models. Masked: the
+# SearchPathA, the Windows and system directories, the times a close stamps,
+# and the files of a running program and of a loaded DLL (ADR-200), on the
+# W95T disk with a C:\WINDOWS, started from C:\W95T\OUT\BIN with Q59DLL.DLL
+# beside it. Replaced: UnmapViewOfFile's answer, a pointer of Windows 95's
+# own where TRUE is answered here, as in Q42SYS, and what Windows 95 left in
+# five OFSTRUCTs after a success, which nothing here models. Masked: the
 # number a temporary file takes when given none.
 forever95_add_w95t_test(Q70FIO
     "07f53d373da3b04fb48079d11aa1cd3f1a4b1233b2b6af5a5793df976787bef8"
     DISK w95t_windows
-    SKIP "\\|(run|up|use|ended)\\|"
-         "\\|copy\\|f=(exe|dll)\\|"
-         "\\|ans\\|f=(exe_after|load|free|dll_after)\\|"
-         "\\|exists\\|f=(exe|dll)\\|"
-         "\\|path\\|c=dll_name\\|"
+    LIBRARIES Q59DLL.DLL
+        "1b53ab80841e58646906548af34ae7248e349593d05cfc3a39a7cff688cd3397"
     REPLACE "|ans|f=unmap|r=-2124385956|" "|ans|f=unmap|r=1|"
-            "|path|c=search_both|len=26|p1=C:${FOREVER95_BACKSLASH}W95T${FOREVER95_BACKSLASH}OUT${FOREVER95_BACKSLASH}BIN${FOREVER95_BACKSLASH}Q70FIO.E|p2=XE"
-            "|path|c=search_both|len=12|p1=@${FOREVER95_BACKSLASH}Q70FIO.EXE|p2=-"
-            "|path|c=app_or_cwd|len=26|p1=C:${FOREVER95_BACKSLASH}W95T${FOREVER95_BACKSLASH}OUT${FOREVER95_BACKSLASH}BIN${FOREVER95_BACKSLASH}Q70FIO.E|p2=XE"
-            "|path|c=app_or_cwd|len=12|p1=@${FOREVER95_BACKSLASH}Q70FIO.EXE|p2=-"
             "|of|c=read|hf=set|err=keep|cb=136|fixed=1|ec=2" "|of|c=read|hf=set|err=keep|cb=136|fixed=1|ec=0"
             "|of|c=excl|hf=set|err=keep|cb=136|fixed=1|ec=2" "|of|c=excl|hf=set|err=keep|cb=136|fixed=1|ec=0"
             "|of|c=create|hf=set|err=keep|cb=136|fixed=1|ec=32"

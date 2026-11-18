@@ -85,7 +85,9 @@ endfunction()
 # global property FOREVER95_DISK_<NAME> names it for tests made elsewhere
 # (forever95_add_w95t_test's DISK). With IDE, the same files also go on the
 # 64 MiB raw disk an IDE drive serves (ADR-194), C.IMG beside it, which
-# FOREVER95_IDE_DISK_<NAME> names. With FAT12, the disk is instead the second
+# FOREVER95_IDE_DISK_<NAME> names. FOREVER95_DISK_MANIFEST_<NAME> and
+# FOREVER95_DISK_FILES_<NAME> name what made it, for a disk whose manifest
+# includes this one's. With FAT12, the disk is instead the second
 # IDE disk Q72FLOP measured D: on (ADR-195), D.IMG, which only
 # FOREVER95_IDE_DISK_<NAME> names: it has no C.DSK.
 function(forever95_build_disk)
@@ -127,6 +129,8 @@ function(forever95_build_disk)
     add_custom_target(disk_${DISK_NAME} ALL DEPENDS ${outputs})
 
     set_property(GLOBAL PROPERTY FOREVER95_DISK_${DISK_NAME} "${file}")
+    set_property(GLOBAL PROPERTY FOREVER95_DISK_MANIFEST_${DISK_NAME} "${DISK_MANIFEST}")
+    set_property(GLOBAL PROPERTY FOREVER95_DISK_FILES_${DISK_NAME} "${DISK_FILES}")
     set(${DISK_OUT_VARIABLE} "${file}" PARENT_SCOPE)
 endfunction()
 

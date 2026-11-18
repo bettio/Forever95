@@ -150,6 +150,20 @@ def main():
         with open(again, "rb") as handle:
             expect(handle.read() == image, "the same manifest makes the same bytes")
 
+        # A manifest that includes another, from a directory of its own.
+        sub = os.path.join(work, "sub")
+        os.mkdir(sub)
+        write(os.path.join(sub, "b.txt"), "own\r\n")
+        including = os.path.join(sub, "inc.txt")
+        write(including, "include ../c.txt\ndir W95T\\OUT\nfile W95T\\OUT\\B.TXT b.txt\n")
+        both = os.path.join(work, "BOTH.DSK")
+        both_raw = os.path.join(work, "both.img")
+        expect(tool.main([including, both, "--raw", both_raw]) == 0, "a manifest that includes one")
+        listing = mtools(["mdir", "-/", "-i", both_raw + "@@32256", "::/W95T"])
+        expect(listing.returncode == 0 and "REV      TXT         9" in listing.stdout
+               and "TMP          <DIR>" in listing.stdout and "B        TXT         5" in listing.stdout,
+               "the included manifest's entries and the including one's: %r" % listing.stdout)
+
         bad = os.path.join(work, "bad.txt")
         write(bad, "dir W95T\nfile W95T\\A.TXT missing.txt\n")
         refused(tool, bad, out, "no file", "a missing source")
@@ -161,6 +175,13 @@ def main():
         refused(tool, bad, out, "is not a path below the root", "a path climbing out")
         write(bad, "dir \\W95T\n")
         refused(tool, bad, out, "is not a path below the root", "a rooted path")
+        write(bad, "include missing.txt\n")
+        refused(tool, bad, out, "no manifest", "a missing included manifest")
+        write(bad, "dir W95T\ninclude bad.txt\n")
+        refused(tool, bad, out, "includes itself", "a manifest that includes itself")
+        write(bad, "include sub/inc.txt\n")
+        write(including, "include ../bad.txt\n")
+        refused(tool, bad, out, "includes itself", "two manifests that include each other")
 
     if failures:
         print("disk_image: FAIL (%d)" % len(failures))

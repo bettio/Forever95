@@ -90,8 +90,8 @@ class DiskError(Exception):
     """A manifest or a tool run that cannot make the disk."""
 
 
-def read_manifest(path):
-    """[(kind, dos path, source path or None)], with every directory before what it holds."""
+def read_entries(path, including):
+    """A manifest's entries, each included manifest's in its place; @p including holds the chain."""
     entries = []
     base = os.path.dirname(os.path.abspath(path))
     with open(path, encoding="utf-8") as handle:
@@ -100,6 +100,14 @@ def read_manifest(path):
             if not fields:
                 continue
             where = "%s:%d" % (path, number)
+            if fields[0] == "include" and len(fields) == 2:
+                included = os.path.abspath(os.path.join(base, fields[1]))
+                if included in including:
+                    raise DiskError("%s: %s includes itself" % (where, fields[1]))
+                if not os.path.isfile(included):
+                    raise DiskError("%s: no manifest %s" % (where, included))
+                entries.extend(read_entries(included, including + (included,)))
+                continue
             if fields[0] == "dir" and len(fields) == 2:
                 entries.append(("dir", fields[1], None))
             elif fields[0] == "file" and len(fields) == 3:
@@ -108,10 +116,22 @@ def read_manifest(path):
                     raise DiskError("%s: no file %s" % (where, source))
                 entries.append(("file", fields[1], source))
             else:
-                raise DiskError("%s: an entry is \"dir PATH\" or \"file PATH SOURCE\"" % where)
+                raise DiskError("%s: an entry is \"dir PATH\", \"file PATH SOURCE\" or "
+                                "\"include MANIFEST\"" % where)
             name = fields[1]
             if name.startswith("\\") or "/" in name or ".." in name.split("\\"):
                 raise DiskError("%s: %s is not a path below the root" % (where, name))
+    return entries
+
+
+def read_manifest(path):
+    """[(kind, dos path, source path or None)], with every directory before what it holds.
+
+    "include MANIFEST" puts another manifest's entries in its place, each source
+    found beside the manifest that names it: a test's disk is a shared one and
+    its own files (forever95_add_w95t_test's DISK).
+    """
+    entries = read_entries(path, (os.path.abspath(path),))
     made = set()
     for kind, name, _ in entries:
         parent = name.rsplit("\\", 1)[0] if "\\" in name else ""
