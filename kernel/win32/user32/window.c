@@ -2491,7 +2491,8 @@ static uint32_t sibling_depth(GuiWindows *windows, const GuiWindow *window)
 /*
  * Siblings are in the stacking order, top first, hidden ones included, so a
  * dialog's controls come in the order they were made (Q24FIND); the owner of
- * a window that has none is NULL.
+ * a window that has none is NULL. The desktop's child is the topmost
+ * top-level window, from which TASKMAN walks them all to list its tasks.
  */
 DWORD WINAPI u32_GetWindow(DWORD hWnd, DWORD uCmd)
 {
@@ -2503,7 +2504,9 @@ DWORD WINAPI u32_GetWindow(DWORD hWnd, DWORD uCmd)
     GuiWindows *windows = &user32_desktop()->windows;
     const GuiWindow *window = user32_window(hWnd);
 
-    if (window != NULL) {
+    if (hWnd == USER32_DESKTOP_WINDOW && uCmd == GW_CHILD) {
+        found = gui_window_at_depth(windows, 0);
+    } else if (window != NULL) {
         uint32_t depth = sibling_depth(windows, window);
 
         switch (uCmd) {

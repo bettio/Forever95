@@ -108,6 +108,7 @@ __declspec(dllimport) long __stdcall TabbedTextOutA(void *hDC, int X, int Y, con
 __declspec(dllimport) void *__stdcall GetSystemMenu(void *hWnd, int bRevert);
 __declspec(dllimport) int __stdcall EndDialog(void *hDlg, int nResult);
 __declspec(dllimport) int __stdcall GetClassNameA(void *hWnd, char *lpClassName, int nMaxCount);
+__declspec(dllimport) void *__stdcall GetDesktopWindow(void);
 __declspec(dllimport) void *__stdcall GetWindow(void *hWnd, unsigned int uCmd);
 __declspec(dllimport) int __stdcall IsWindowEnabled(void *hWnd);
 __declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
@@ -326,7 +327,8 @@ static int check_queries(void)
     int family = GetWindow(window, GW_CHILD) == edit && GetWindow(edit, GW_HWNDNEXT) == button &&
                  GetWindow(button, GW_HWNDNEXT) == 0 && GetWindow(button, GW_HWNDPREV) == edit &&
                  GetWindow(button, GW_HWNDFIRST) == edit && GetWindow(edit, GW_HWNDLAST) == button &&
-                 GetWindow(edit, GW_CHILD) == 0 && GetWindow((void *) 0x1234, GW_CHILD) == 0;
+                 GetWindow(edit, GW_CHILD) == 0 && GetWindow((void *) 0x1234, GW_CHILD) == 0 &&
+                 GetWindow(GetDesktopWindow(), GW_CHILD) == window;
 
     int enabled = IsWindowEnabled(edit) && !EnableWindow(button, 0) && !IsWindowEnabled(button) &&
                   EnableWindow(button, 1) && IsWindowEnabled(button) &&
