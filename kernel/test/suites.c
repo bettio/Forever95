@@ -4437,6 +4437,7 @@ static void run_arrange_checks(const SuiteContext *context)
         {"arrange_windows_kids", APP_ARRANGE_WINDOWS_KIDS},
         {"arrange_iconic", APP_ARRANGE_ICONIC},
         {"arrange_stack_balance", APP_ARRANGE_STACK_BALANCE},
+        {"arrange_popup", APP_ARRANGE_POPUP},
     };
 
     run_self_checking_application(context, arrange_checks,
@@ -4468,6 +4469,7 @@ static void run_run_box_checks(const SuiteContext *context)
         {"run_box_offered", APP_RUN_BOX_OFFERED},
         {"run_box_flags", APP_RUN_BOX_FLAGS},
         {"run_box_stack_balance", APP_RUN_BOX_STACK_BALANCE},
+        {"run_box_again", APP_RUN_BOX_AGAIN},
     };
 
     run_self_checking_application(context, run_box_checks,

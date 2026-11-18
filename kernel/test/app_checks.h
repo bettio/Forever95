@@ -1232,6 +1232,7 @@
 #define APP_RUN_BOX_OFFERED 0x0010
 #define APP_RUN_BOX_FLAGS 0x0020
 #define APP_RUN_BOX_STACK_BALANCE 0x0040
+#define APP_RUN_BOX_AGAIN 0x0080
 
 /* gui.taskman, one bit per check the program running TASKMAN beside its windows makes. */
 #define APP_TASKMAN_STARTED 0x0001
@@ -1279,6 +1280,7 @@
 #define APP_ARRANGE_WINDOWS_KIDS 0x0080
 #define APP_ARRANGE_ICONIC 0x0100
 #define APP_ARRANGE_STACK_BALANCE 0x0200
+#define APP_ARRANGE_POPUP 0x0400
 
 /* gui.close_window, one bit per check the CloseWindow program makes (Q80SHL close). */
 #define APP_CLOSE_SHOWN_ELSEWHERE 0x0001

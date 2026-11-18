@@ -246,7 +246,10 @@ static void replace_minimized(const GuiCall *call, uint32_t hwnd, const GuiWindo
         placed = (RECT) {place.x, place.y, place.x + GUI_MINIMIZED_WIDTH,
                          place.y + GUI_MINIMIZED_HEIGHT};
     }
-    /* Moved only: a minimized window's bar is below the size a sizing border keeps to. */
+    /*
+     * Moved only, its size kept: what Windows 95 tells WM_WINDOWPOSCHANGING
+     * here was not measured (PROVISIONAL, B5).
+     */
     user32_place_window(call, hwnd, placed, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 

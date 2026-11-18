@@ -11,10 +11,11 @@
  * Run box laid out as Windows 95's (Q80RISK run), OK enabled only once its
  * command box holds something, Cancel answering 0 with the last error 0, a
  * command run and kept in RunMRU, the kept command offered by the next box,
- * and the flags that hide Browse..., the label and that command. A timer of
- * the owner's looks at each box and ends it, as Q80RISK's did. The command run
- * is this program again, which tells it so through an event and ends. It
- * reports what it found in its exit status (ADR-029).
+ * the flags that hide Browse..., the label and that command, and the same
+ * command run again keeping the letter it had. A timer of the owner's looks at
+ * each box and ends it, as Q80RISK's did. The command run is this program
+ * again, which tells it so through an event and ends. It reports what it found
+ * in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -56,6 +57,7 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 __declspec(dllimport) void *__stdcall CreateEventA(void *lpEventAttributes, int bManualReset,
                                                   int bInitialState, const char *lpName);
 __declspec(dllimport) int __stdcall SetEvent(void *hEvent);
+__declspec(dllimport) int __stdcall ResetEvent(void *hEvent);
 __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
                                                                  unsigned long dwMilliseconds);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
@@ -239,6 +241,10 @@ static void __stdcall look(void *hwnd, unsigned int message, unsigned int id, un
     } else if (looked == 3) {
         offered = command_text(box, COMMAND) && IsWindowEnabled(GetDlgItem(box, IDOK)) &&
                   SendMessageA(GetDlgItem(box, ID_COMMAND), CB_GETCOUNT, 0, 0) == 1;
+    } else if (looked == 5) {
+        SetWindowTextA(GetDlgItem(box, ID_COMMAND), COMMAND);
+        PostMessageA(box, WM_COMMAND, IDOK, 0);
+        return;
     } else {
         flagged = placed(box, 0, 0) && command_text(box, "") &&
                   !IsWindowEnabled(GetDlgItem(box, IDOK)) &&
@@ -345,6 +351,15 @@ void mainCRTStartup(void)
     if (looked == 4 && answer == 0 && flagged) {
         checks |= APP_RUN_BOX_FLAGS;
     }
+
+    /* The same command run again keeps its letter: nothing new is kept. */
+    ResetEvent(child_done);
+    answer = box(owner, TITLE, 0);
+    if (looked == 5 && answer == 1 && WaitForSingleObject(child_done, CHILD_WAIT_MS) == 0 &&
+        kept("MRUList", "a") && kept("a", COMMAND "\1") && !kept("b", COMMAND "\1")) {
+        checks |= APP_RUN_BOX_AGAIN;
+    }
+    Sleep(CHILD_END_MS);
 
     CloseHandle(child_done);
     DestroyWindow(owner);

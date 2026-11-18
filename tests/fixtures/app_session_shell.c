@@ -10,7 +10,8 @@
  * A shell for INIT.EXE that ends its session with ExitWindowsEx (ADR-203),
  * with a window of its own to be asked. With /logoff its first start logs
  * off and its second, once it has seen init's console window still there,
- * shuts down; with /restart it restarts. It counts its starts in the
+ * shuts down, or with /quit too ends by itself; with /restart it restarts.
+ * It counts its starts in the
  * registry, which outlives it. Init's lines say what came of it; should the
  * console window be gone, or ExitWindowsEx answer FALSE, it ends with exit
  * code 1.
@@ -136,6 +137,8 @@ void mainCRTStartup(void)
         flags = EWX_REBOOT;
     } else if (has_word("/logoff") && starts_before() == 0) {
         flags = EWX_LOGOFF;
+    } else if (has_word("/quit")) {
+        ExitProcess(0);
     } else if (FindWindowA(CONSOLE_CLASS, 0) == 0) {
         ExitProcess(1);
     }

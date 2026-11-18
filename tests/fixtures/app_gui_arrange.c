@@ -95,6 +95,8 @@ __declspec(dllimport) unsigned short __stdcall ArrangeWindows(void *hwndParent, 
 #define WS_CAPTION 0x00C00000UL
 #define WS_SYSMENU 0x00080000UL
 #define WS_CHILD 0x40000000UL
+#define WS_POPUP 0x80000000UL
+#define WS_THICKFRAME 0x00040000UL
 #define WS_VISIBLE 0x10000000UL
 #define WS_CLIPCHILDREN 0x02000000UL
 #define SW_SHOWMAXIMIZED 3
@@ -214,6 +216,18 @@ static unsigned long check_desktop(void)
         at(list[AM], 0, 120, 640, 210) && at(list[AF], 180, 200, 340, 300)) {
         checks |= APP_ARRANGE_WINDOWS;
     }
+
+    /* A popup, sizable as it is, is left where it is and not counted (PROVISIONAL). */
+    void *pair[2];
+
+    reset();
+    pair[0] = list[A1];
+    pair[1] = make(WS_POPUP | WS_CAPTION | WS_THICKFRAME | WS_VISIBLE, 300, 300, 160, 100, 0);
+    CALL(placed = ArrangeWindows(0, 0, 0, 2, pair));
+    if (placed == 1 && at(pair[1], 300, 300, 460, 400)) {
+        checks |= APP_ARRANGE_POPUP;
+    }
+    DestroyWindow(pair[1]);
 
     return checks;
 }

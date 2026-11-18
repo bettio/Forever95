@@ -266,7 +266,10 @@ static void split(const char *command, char *file, char *parameters, uint32_t si
     memcpy(parameters, at, strlen(at) + 1);
 }
 
-/* With RFF_CALCDIRECTORY, a program named with a path starts in its own folder. */
+/*
+ * With RFF_CALCDIRECTORY, a program named with a path starts in its own
+ * folder (PROVISIONAL: untried).
+ */
 static void directory_of(const RunContext *run, const char *file, char *out)
 {
     const char *last = NULL;

@@ -11449,6 +11449,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: arrange_kids_cascade PASS"
             "CHECK: arrange_windows_kids PASS"
             "CHECK: arrange_iconic PASS"
+            "CHECK: arrange_popup PASS"
             "CHECK: arrange_stack_balance PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
@@ -11518,6 +11519,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: run_box_run PASS"
             "CHECK: run_box_offered PASS"
             "CHECK: run_box_flags PASS"
+            "CHECK: run_box_again PASS"
             "CHECK: run_box_stack_balance PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
@@ -11689,6 +11691,31 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "RUN: done"
         REJECT
             "INIT: press R"
+            "exit code 1"
+            "RUN: restart"
+            "APP: fault"
+            "PANIC:")
+
+    # A session ended once is forgotten once init has asked: the shell's
+    # second start ends by itself, and init asks again (ADR-203).
+    forever95_add_runtime_test(
+        NAME runtime.session_log_off_quit
+        INIT
+        SHELL "${session_shell_fixture}"
+        SHELL_ARGS "/logoff /quit"
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "runtime;gui"
+        TIMEOUT 30
+        EXPECT
+            "INIT: the session ended; starting app_session_shell.exe again"
+            "INIT: app_session_shell.exe ended, exit code 0"
+            "INIT: press R to start app_session_shell.exe again, S to shut down"
+            "INIT: shutting down"
+            "RUN: exited"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "INIT: the session ended to shut down"
             "exit code 1"
             "RUN: restart"
             "APP: fault"

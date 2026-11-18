@@ -186,9 +186,10 @@ static bool checked(const GuiCall *call, uint32_t box, uint32_t id)
 
 /*
  * Yes ends the session as the button checked says: shut down, restart, or log
- * off; Restart with Shift held starts the shell again, which is a log off
- * here, and MS-DOS mode restarts the machine, there being no MS-DOS to go to.
- * Help does nothing (PROVISIONAL: help files are not read).
+ * off; Restart with Shift held starts the shell again, which is a log off here
+ * (PROVISIONAL: nothing here presses it with Shift held), and MS-DOS mode
+ * restarts the machine, there being no MS-DOS to go to. Help does nothing
+ * (PROVISIONAL: help files are not read).
  */
 static bool exit_command(const GuiCall *call, uint32_t box, uint32_t id, uint32_t code,
                          void *context)
