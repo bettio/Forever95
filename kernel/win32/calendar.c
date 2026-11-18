@@ -203,6 +203,36 @@ bool calendar_to_dos(const CalendarTime *time, CalendarDosStamp *stamp_out)
     return true;
 }
 
+/* The days from 1601-01-01 to 1970-01-01, where the 32-bit count of seconds starts. */
+#define DAYS_TO_1970 134774U
+
+uint64_t calendar_dos_to_filetime_carried(uint16_t date, uint16_t time)
+{
+    /* The days before each month of a year with no February 29; month 0 counts as January. */
+    static const uint16_t before_month[16] = {0,   0,   31,  59,  90,  120, 151, 181,
+                                              212, 243, 273, 304, 334, 365, 396, 424};
+
+    if (date == 0 && time == 0) {
+        return 0;
+    }
+
+    uint32_t year = CALENDAR_DOS_FIRST_YEAR + (date >> 9);
+    uint32_t month = (date >> 5) & 0x0FU;
+    /* Day 0 subtracts one: unsigned arithmetic wraps, and the seconds wrap anyway. */
+    uint32_t days =
+        (year - 1970U) * 365U + (year - 1969U) / 4U + before_month[month] + (date & 0x1FU) - 1U;
+
+    if (month > 2 && year % 4U == 0) {
+        days++;
+    }
+
+    uint32_t seconds = days * 86400U + (uint32_t) (time >> 11) * 3600U +
+                       ((time >> 5) & 0x3FU) * 60U + (time & 0x1FU) * 2U;
+
+    return ((uint64_t) DAYS_TO_1970 * MILLISECONDS_PER_DAY + (uint64_t) seconds * 1000U) *
+           TICKS_PER_MILLISECOND;
+}
+
 bool calendar_from_dos(const CalendarDosStamp *stamp, CalendarTime *time_out)
 {
     uint32_t year = CALENDAR_DOS_FIRST_YEAR + (stamp->date >> 9);

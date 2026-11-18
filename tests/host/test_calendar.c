@@ -9,7 +9,9 @@
  * exist, and weekdays, against dates whose weekday is known. 1995-08-24 is
  * the Thursday Q25NLS formats. Then Q55FILE's conversions, read from its
  * trace at run time: every count Windows 95's FileTimeToSystemTime turned into
- * a date, and every stamp its FileTimeToDosDateTime made of a fixed moment.
+ * a date, and every stamp its FileTimeToDosDateTime made of a fixed moment;
+ * and Q75FIO2's, every count its DosDateTimeToFileTime made of a stamp, the
+ * ones that name no moment among them.
  */
 
 #include "host_test.h"
@@ -238,6 +240,94 @@ static void test_q55(void)
     host_expect_u32("Q55FILE's dos lines", stamps, 5);
 }
 
+/* Q75FIO2's dos cases, by label, as the probe packs them (Q75FIO2.C, q75_dostime). */
+#define CALENDAR_DATE(year, month, day) ((((year) - 1980U) << 9) | ((month) << 5) | (day))
+#define CALENDAR_CLOCK(hour, minute, units) (((hour) << 11) | ((minute) << 5) | (units))
+#define CALENDAR_Q75_DATE CALENDAR_DATE(1996U, 7U, 15U)
+#define CALENDAR_Q75_CLOCK CALENDAR_CLOCK(13U, 45U, 13U)
+
+typedef struct
+{
+    const char *label;
+    uint32_t date;
+    uint32_t clock;
+} CalendarDosCase;
+
+static const CalendarDosCase calendar_q75_cases[] = {
+    {"ok", CALENDAR_Q75_DATE, CALENDAR_Q75_CLOCK},
+    {"zero", 0, 0},
+    {"month0", CALENDAR_DATE(1996U, 0U, 15U), CALENDAR_Q75_CLOCK},
+    {"month13", CALENDAR_DATE(1996U, 13U, 15U), CALENDAR_Q75_CLOCK},
+    {"day0", CALENDAR_DATE(1996U, 7U, 0U), CALENDAR_Q75_CLOCK},
+    {"apr31", CALENDAR_DATE(1996U, 4U, 31U), CALENDAR_Q75_CLOCK},
+    {"feb29_96", CALENDAR_DATE(1996U, 2U, 29U), CALENDAR_Q75_CLOCK},
+    {"feb30_96", CALENDAR_DATE(1996U, 2U, 30U), CALENDAR_Q75_CLOCK},
+    {"feb29_97", CALENDAR_DATE(1997U, 2U, 29U), CALENDAR_Q75_CLOCK},
+    {"minute59", CALENDAR_Q75_DATE, CALENDAR_CLOCK(13U, 59U, 0U)},
+    {"minute60", CALENDAR_Q75_DATE, CALENDAR_CLOCK(13U, 60U, 0U)},
+    {"minute61", CALENDAR_Q75_DATE, CALENDAR_CLOCK(13U, 61U, 0U)},
+    {"hour23", CALENDAR_Q75_DATE, CALENDAR_CLOCK(23U, 59U, 29U)},
+    {"hour24", CALENDAR_Q75_DATE, CALENDAR_CLOCK(24U, 0U, 0U)},
+    {"hour31", CALENDAR_Q75_DATE, CALENDAR_CLOCK(31U, 59U, 29U)},
+    {"units29", CALENDAR_Q75_DATE, CALENDAR_CLOCK(13U, 45U, 29U)},
+    {"units30", CALENDAR_Q75_DATE, CALENDAR_CLOCK(13U, 45U, 30U)},
+    {"units31", CALENDAR_Q75_DATE, CALENDAR_CLOCK(13U, 45U, 31U)},
+    {"y2107", CALENDAR_DATE(2107U, 12U, 31U), CALENDAR_CLOCK(23U, 59U, 29U)},
+    {"y2108", CALENDAR_DATE(2108U, 1U, 1U), 0},
+    {"date_hi", 0x10000U | CALENDAR_Q75_DATE, CALENDAR_Q75_CLOCK},
+    {"clock_hi", CALENDAR_Q75_DATE, 0x10000U | CALENDAR_Q75_CLOCK},
+};
+
+/* A "dos" line: a case's date and time, and the count Windows 95's DosDateTimeToFileTime gave. */
+static void test_q75_dos(const char *line)
+{
+    char label[16];
+    unsigned int high;
+    unsigned int low;
+    const char *at = strstr(line, "|c=");
+    const CalendarDosCase *found = NULL;
+
+    host_expect("a dos line reads",
+                at != NULL &&
+                    sscanf(at, "|c=%15[^|]|r=1|err=keep|hi=0x%x|lo=0x%x", label, &high, &low) == 3);
+    if (at == NULL) {
+        return;
+    }
+    for (size_t i = 0; i < sizeof(calendar_q75_cases) / sizeof(calendar_q75_cases[0]); i++) {
+        if (strcmp(calendar_q75_cases[i].label, label) == 0) {
+            found = &calendar_q75_cases[i];
+        }
+    }
+    host_expect("a dos line's case is known", found != NULL);
+    if (found == NULL) {
+        return;
+    }
+    host_expect(line,
+                calendar_dos_to_filetime_carried((uint16_t) found->date, (uint16_t) found->clock) ==
+                    (((uint64_t) high << 32) | low));
+}
+
+static void test_q75(void)
+{
+    FILE *file = fopen(CALENDAR_RESULTS "/Q75FIO2.TXT", "rb");
+    char line[256];
+    uint32_t counts = 0;
+
+    host_expect("the Q75FIO2 trace can be read", file != NULL);
+    if (file == NULL) {
+        return;
+    }
+    while (fgets(line, sizeof(line), file) != NULL) {
+        line[strcspn(line, "\r\n")] = '\0';
+        if (strncmp(line, "Q75FIO2|dos|", 12) == 0) {
+            test_q75_dos(line);
+            counts++;
+        }
+    }
+    fclose(file);
+    host_expect_u32("Q75FIO2's dos lines", counts, 22);
+}
+
 void test_calendar(void)
 {
     static const KnownDay known[] = {
@@ -278,4 +368,5 @@ void test_calendar(void)
     test_filetime();
     test_dos();
     test_q55();
+    test_q75();
 }

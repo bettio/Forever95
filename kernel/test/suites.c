@@ -4206,6 +4206,7 @@ static void run_systime_checks(const SuiteContext *context)
         {"systime_system", APP_SYSTIME_SYSTEM},
         {"systime_file_time", APP_SYSTIME_FILE_TIME},
         {"systime_refused", APP_SYSTIME_REFUSED},
+        {"systime_dos_carried", APP_SYSTIME_DOS_CARRIED},
         {"systime_stack_balance", APP_SYSTIME_STACK_BALANCE},
     };
 

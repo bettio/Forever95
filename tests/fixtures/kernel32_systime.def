@@ -8,6 +8,7 @@ FileTimeToSystemTime@8
 FileTimeToLocalFileTime@8
 LocalFileTimeToFileTime@8
 SetLocalTime@4
+DosDateTimeToFileTime@12
 GetLastError@0
 SetLastError@4
 ExitProcess@4

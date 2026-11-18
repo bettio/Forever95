@@ -4062,6 +4062,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: systime_system PASS"
             "CHECK: systime_file_time PASS"
             "CHECK: systime_refused PASS"
+            "CHECK: systime_dos_carried PASS"
             "CHECK: systime_stack_balance PASS"
             "CHECK: via_syscall_gate PASS"
             "TEST_RESULT: PASS"

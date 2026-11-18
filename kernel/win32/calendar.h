@@ -116,6 +116,22 @@ bool calendar_to_dos(const CalendarTime *time, CalendarDosStamp *stamp_out);
 bool calendar_from_dos(const CalendarDosStamp *stamp, CalendarTime *time_out);
 
 /**
+ * @brief The FILETIME Windows 95's DosDateTimeToFileTime makes of a FAT date
+ *        and time, whatever their fields hold
+ *
+ * Nothing is refused (Q75FIO2 dos): a field out of range carries into the
+ * next, so month 0 counts as January and 13 as the next January, day 0 is the
+ * last day of the month before, and minute 60, hour 24 and second units 30
+ * roll on. The moment is counted in seconds from 1970 in 32 bits, every
+ * fourth year a leap year, which is why 2107-12-31 23:59:58 comes back as
+ * 1971-11-25 17:31:42: the count wraps, a day late for 2100's February 29.
+ * PROVISIONAL: months 14 and 15, and a date of 0 with a time.
+ *
+ * @return The count, 0 for a date and a time of 0
+ */
+uint64_t calendar_dos_to_filetime_carried(uint16_t date, uint16_t time);
+
+/**
  * @brief The stamp Windows 95's FileTimeToDosDateTime gives a FILETIME
  *
  * The time is the even second at or before the moment's, with hundredths

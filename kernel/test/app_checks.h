@@ -493,6 +493,7 @@
 #define APP_SYSTIME_FILE_TIME 0x0004
 #define APP_SYSTIME_REFUSED 0x0008
 #define APP_SYSTIME_STACK_BALANCE 0x0010
+#define APP_SYSTIME_DOS_CARRIED 0x0020
 
 /* k32.nlsmore, one bit per check the locale program makes (G1). */
 #define APP_NLSMORE_TYPES 0x0001

@@ -248,18 +248,13 @@ BOOL WINAPI k32_FileTimeToDosDateTime(const FILETIME *lpFileTime, WORD *lpFatDat
     return TRUE;
 }
 
-/* A stamp that names no moment is a bad parameter (PROVISIONAL: unmeasured). */
+/*
+ * Windows 95 refuses no stamp and keeps the last error (Q75FIO2 dos): the
+ * fields of one that names no moment carry into the next.
+ */
 BOOL WINAPI k32_DosDateTimeToFileTime(DWORD wFatDate, DWORD wFatTime, FILETIME *lpFileTime)
 {
-    CalendarDosStamp stamp = {(uint16_t) wFatDate, (uint16_t) wFatTime, 0};
-    CalendarTime moment;
-    uint64_t ticks;
-
-    if (!calendar_from_dos(&stamp, &moment) || !calendar_to_filetime(&moment, &ticks)) {
-        thread_set_last_error(ERROR_INVALID_PARAMETER);
-        return FALSE;
-    }
-
+    uint64_t ticks = calendar_dos_to_filetime_carried((uint16_t) wFatDate, (uint16_t) wFatTime);
     FILETIME file_time = {(DWORD) ticks, (DWORD) (ticks >> 32)};
 
     if (!process_copy_out(lpFileTime, &file_time, sizeof(file_time))) {

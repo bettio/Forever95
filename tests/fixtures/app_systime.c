@@ -12,8 +12,9 @@
  * zone, GetSystemTime equal to the local time there, FILETIME counts there
  * and back, a count with its top bit set read as Windows 95 read it (Q55FILE
  * huge), a date that does not exist refused with the last error kept (Q55FILE
- * s2f), and SetLocalTime refused. It reports what it found in its exit status
- * (ADR-029).
+ * s2f), SetLocalTime refused, and DosDateTimeToFileTime carrying fields out of
+ * range as Windows 95 does (Q75FIO2 dos). It reports what it found in its exit
+ * status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -60,6 +61,9 @@ __declspec(dllimport) int __stdcall FileTimeToLocalFileTime(const FILETIME *lpFi
 __declspec(dllimport) int __stdcall LocalFileTimeToFileTime(const FILETIME *lpLocalFileTime,
                                                             FILETIME *lpFileTime);
 __declspec(dllimport) int __stdcall SetLocalTime(const SYSTEMTIME *lpSystemTime);
+__declspec(dllimport) int __stdcall DosDateTimeToFileTime(unsigned short wFatDate,
+                                                          unsigned short wFatTime,
+                                                          FILETIME *lpFileTime);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
@@ -169,6 +173,32 @@ static int refusals_right(void)
     return right && !answer && GetLastError() == ERROR_ACCESS_DENIED;
 }
 
+static int dos_count_is(unsigned short date, unsigned short time, unsigned long high,
+                        unsigned long low)
+{
+    FILETIME ticks = {0xEEEEEEEEUL, 0xEEEEEEEEUL};
+    int answer;
+
+    SetLastError(KEPT_ERROR);
+    CALL(answer = DosDateTimeToFileTime(date, time, &ticks));
+
+    return answer && GetLastError() == KEPT_ERROR && ticks.dwHighDateTime == high &&
+           ticks.dwLowDateTime == low;
+}
+
+/*
+ * Q75FIO2 dos: 1996, month 13, day 15 is 1997-01-15 13:45:26; 31:59:58 on
+ * 1996-07-15 is 07:59:58 the day after; 2107-12-31 23:59:58 wraps to
+ * 1971-11-25 17:31:42; a date and a time of 0 are a count of 0.
+ */
+static int dos_carried_right(void)
+{
+    return dos_count_is(0x21AF, 0x6DAD, 0x01BC02EAUL, 0x5CAD5F00UL) &&
+           dos_count_is(0x20EF, 0xFF7D, 0x01BB72ECUL, 0xC83B5300UL) &&
+           dos_count_is(0xFF9F, 0xBF7D, 0x019FD301UL, 0x913C5300UL) &&
+           dos_count_is(0, 0, 0, 0);
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -184,6 +214,9 @@ void mainCRTStartup(void)
     }
     if (refusals_right()) {
         checks |= APP_SYSTIME_REFUSED;
+    }
+    if (dos_carried_right()) {
+        checks |= APP_SYSTIME_DOS_CARRIED;
     }
     if (stack_balanced) {
         checks |= APP_SYSTIME_STACK_BALANCE;
