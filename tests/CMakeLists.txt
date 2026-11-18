@@ -7053,6 +7053,48 @@ if(FOREVER95_GUI)
             REJECT ${FOREVER95_W95T_REJECT})
     endif()
 
+    # Windows 95's TASKMAN.EXE beside a program's windows, with Windows 95's
+    # COMCTL32 (local copies only, each held to its bytes): listed, asked their
+    # icons from TASKMAN's thread, cascaded, minimized and one switched to;
+    # its Run and Shut Down boxes opened and cancelled; and its settings kept
+    # in the registry at its end.
+    forever95_local_binary(taskman_test_exe "apps/TASKMAN.EXE"
+        "3bd6d97b7df988e52fccc0e66cabeb16b6c84cbbe1bcf6fd935ca0109d926b63")
+    if(taskman_test_exe AND gallery_comctl32)
+        forever95_build_pe_fixture(
+            NAME app_gui_taskman
+            SOURCE app_gui_taskman.c
+            DEF kernel32_gui_taskman.def
+            LIBRARIES user32_gui_taskman.def advapi32_gui_taskman.def
+            PROFILE minimal
+            GUI
+            OUT_VARIABLE gui_taskman_fixture)
+
+        forever95_add_qemu_test(
+            NAME gui.taskman
+            APP "${gui_taskman_fixture}"
+            LIBRARIES "${taskman_test_exe}" "${gallery_comctl32}"
+            LABELS "gui;taskman;comctl32"
+            TIMEOUT 60
+            EXPECT
+                "TEST_BEGIN: gui.taskman"
+                "CHECK: taskman_started PASS"
+                "CHECK: taskman_listed PASS"
+                "CHECK: taskman_cascaded PASS"
+                "CHECK: taskman_minimized PASS"
+                "CHECK: taskman_switched PASS"
+                "CHECK: taskman_boxes PASS"
+                "CHECK: taskman_kept PASS"
+                "CHECK: space_destroyed PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "FAIL_REASON:"
+                "PANIC:"
+                "USER_EXCEPTION:")
+    endif()
+
     # SHELL.EXE as the shell of an image that carries every program the
     # others carry one at a time (ADR-186), so that they can be tried
     # together, each in a folder of its C: as Windows 95 keeps them, and
@@ -7105,6 +7147,15 @@ if(FOREVER95_GUI)
             "dir GALLERY\n"
             "file GALLERY\\GALLERY.EXE ${gallery_exe}\n")
         list(APPEND shell_disk_files "${gallery_comctl32}" "${gallery_exe}")
+    endif()
+    # Windows 95's Task Manager, in C:\WINDOWS as there, with the COMCTL32 it
+    # imports in its SYSTEM.
+    forever95_local_binary(taskman_exe "apps/TASKMAN.EXE"
+        "3bd6d97b7df988e52fccc0e66cabeb16b6c84cbbe1bcf6fd935ca0109d926b63")
+    if(taskman_exe AND gallery_comctl32)
+        string(APPEND shell_menu "Task Manager=C:\\WINDOWS\\TASKMAN.EXE\r\n")
+        string(APPEND shell_disk_entries "file WINDOWS\\TASKMAN.EXE ${taskman_exe}\n")
+        list(APPEND shell_disk_files "${taskman_exe}")
     endif()
     file(WRITE "${shell_dir}/START.TXT"
         "; The Start menu: Title=COMMAND LINE, written by the build.\r\n${shell_menu}")

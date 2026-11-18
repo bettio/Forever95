@@ -182,6 +182,7 @@
 #define SHELL_EXIT_BOX_SUITE "shell.exit_box"
 #define GUI_ANIMATED_RECTS_SUITE "gui.animated_rects"
 #define GUI_CUT_BRUSH_SUITE "gui.cut_brush"
+#define GUI_TASKMAN_SUITE "gui.taskman"
 #define USER_END_SESSION_SUITE "user.end_session"
 #define GUI_SHELL_EXECUTE_SUITE "gui.shell_execute"
 #define GUI_FILES_SUITE "gui.files"
@@ -4471,6 +4472,19 @@ static void run_run_box_checks(const SuiteContext *context)
 
     run_self_checking_application(context, run_box_checks,
                                   sizeof(run_box_checks) / sizeof(run_box_checks[0]));
+}
+
+static void run_taskman_checks(const SuiteContext *context)
+{
+    static const AppCheck taskman_checks[] = {
+        {"taskman_started", APP_TASKMAN_STARTED},   {"taskman_listed", APP_TASKMAN_LISTED},
+        {"taskman_cascaded", APP_TASKMAN_CASCADED}, {"taskman_minimized", APP_TASKMAN_MINIMIZED},
+        {"taskman_switched", APP_TASKMAN_SWITCHED}, {"taskman_boxes", APP_TASKMAN_BOXES},
+        {"taskman_kept", APP_TASKMAN_KEPT},
+    };
+
+    run_self_checking_application(context, taskman_checks,
+                                  sizeof(taskman_checks) / sizeof(taskman_checks[0]));
 }
 
 static void run_cut_brush_checks(const SuiteContext *context)
@@ -9553,6 +9567,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_animated_rects_checks(context);
     } else if (strcmp(name, GUI_CUT_BRUSH_SUITE) == 0) {
         run_cut_brush_checks(context);
+    } else if (strcmp(name, GUI_TASKMAN_SUITE) == 0) {
+        run_taskman_checks(context);
     } else if (strcmp(name, USER_END_SESSION_SUITE) == 0) {
         run_end_session_checks(context);
     } else if (strcmp(name, GUI_SHELL_EXECUTE_SUITE) == 0) {

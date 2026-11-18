@@ -1233,6 +1233,15 @@
 #define APP_RUN_BOX_FLAGS 0x0020
 #define APP_RUN_BOX_STACK_BALANCE 0x0040
 
+/* gui.taskman, one bit per check the program running TASKMAN beside its windows makes. */
+#define APP_TASKMAN_STARTED 0x0001
+#define APP_TASKMAN_LISTED 0x0002
+#define APP_TASKMAN_CASCADED 0x0004
+#define APP_TASKMAN_MINIMIZED 0x0008
+#define APP_TASKMAN_SWITCHED 0x0010
+#define APP_TASKMAN_BOXES 0x0020
+#define APP_TASKMAN_KEPT 0x0040
+
 /* gui.cut_brush, one bit per check the program handing back its brush cut to a word makes. */
 #define APP_CUT_BRUSH_NAMED 0x0001
 #define APP_CUT_BRUSH_DRAWN 0x0002
