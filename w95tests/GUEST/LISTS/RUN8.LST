@@ -1,0 +1,21 @@
+; W95T list for the eighth run (B4): the entries the run adds, in AUTO.LST's
+; order. MAKEALL RUN8 runs it after the build, into RESULTS\RUN8.TXT. It wants
+; the second IDE disk labelled W95TFLOP (DISK2.SH) for Q77DRV, the CD-ROM drive
+; empty, and whoever runs the machine to put in, swap and take out the discs
+; CDMEDIA.SH makes when Q77MED's window asks. It holds AUTO.LST's own lines;
+; CHECK.PY refuses any other.
+Q73LOAD 0 LINE - OUT\BIN\Q73LOAD.EXE
+Q73NAME 0 LINE - OUT\BIN\Q73LOAD.EXE /names
+Q74MAP 0 LINE - OUT\BIN\Q74MAP.EXE
+Q75FIO2 0 LINE - OUT\BIN\Q75FIO2.EXE
+Q76STAMP 0 LINE - OUT\BIN\Q76STAMP.EXE
+Q81CCE 0 LINE - OUT\BIN\Q81CCE.EXE
+Q80SHL 0 LINE - OUT\BIN\Q80SHL.EXE
+SHOTSR 0 LINE - OUT\BIN\SHOTS.EXE /regedit
+SHOTSR2 0 LINE - OUT\BIN\SHOTS.EXE /regedit2
+SHOTST 0 LINE - OUT\BIN\SHOTS.EXE /taskman
+Q77DRV 0 LINE - OUT\BIN\Q77DRV.EXE
+Q77MED 0 LINE - OUT\BIN\Q77DRV.EXE /media
+Q79SHEX 0 LINE - OUT\BIN\Q79SHEX.EXE
+Q78PROF 0 LINE - OUT\BIN\Q78PROF.EXE
+Q80RISK 0 LINE - OUT\BIN\Q80SHL.EXE /risky

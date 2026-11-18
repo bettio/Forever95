@@ -56,7 +56,17 @@ binaries and results come back here.
      moves the CD-ROM to E:. The reference machine's floppy controller gives
      Windows 95 no A:, so a floppy (`-fda`) is not enough there; Q72FLOP still
      takes A: first where a floppy labelled W95TFLOP works. Without the
-     volume, Q72FLOP says so and passes.
+     volume, Q72FLOP says so and passes;
+   - for Q77DRV, the same second disk and the CD-ROM drive left empty; for
+     Q77MED, whoever runs the machine puts in the disc labelled W95TCD1 when
+     its window reads "Q77 INSERT", the one labelled W95TCD2 at "Q77 SWAP",
+     and takes it out at "Q77 EJECT" (`HOST/CDMEDIA.SH` makes both; over QMP,
+     `blockdev-change-medium` and `eject` on `ide1-cd0`). Each wait gives up
+     after 15 s and says so.
+
+   `C:\MAKEALL.BAT <list>` runs one of `LISTS\` after the build in place of
+   the whole AUTO.LST, into `RESULTS\<list>.TXT`: RESUME and DISK for the sixth
+   and seventh runs, RUN8 for the eighth.
 
 3. **Read the results back out** into a directory of their own:
 
@@ -91,8 +101,9 @@ binaries and results come back here.
 - `HOST/` holds the host scripts: `CHECK.PY` (vets every file and compiles every
   source against the guest's headers), `SYNCIN.SH` and `SYNCOUT.SH` (in and out
   of the image), `MKART.PY` (draws the probes' own bitmaps, icons and cursors,
-  so no Windows 95 picture is ever needed) and `SHELL.SH` (makes Program
-  Manager or Explorer the guest's shell).
+  so no Windows 95 picture is ever needed), `SHELL.SH` (makes Program
+  Manager or Explorer the guest's shell), `DISK2.SH` (the small second disk)
+  and `CDMEDIA.SH` (Q77MED's two discs).
 - `CATALOG.TSV` is the machine-readable index of every fixture.
 - `REF/OSR2/` holds the built binaries, logs and results captured from the
   reference machine, but not the 14 programs that have Visual C++'s C runtime
