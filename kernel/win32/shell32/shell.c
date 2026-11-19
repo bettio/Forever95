@@ -16,6 +16,7 @@
 #include "kernel32.h"
 #include "libk.h"
 #include "process.h"
+#include "process_env.h"
 #include "registry.h"
 #include "user32_internal.h"
 #include "user_access.h"
@@ -33,8 +34,8 @@
 #define VERB_MAX 32U
 #define CLASS_MAX 64U
 #define KEY_PATH_MAX 160U
-/* The command line a start is given: this kernel keeps 128 bytes of one (ADR-071). */
-#define COMMAND_MAX 128U
+#define COMMAND_MAX PROCESS_COMMAND_LINE_SIZE
+#define ERROR_NO_ASSOCIATION 1155U
 
 /* Where Windows 95 keeps HKEY_CLASSES_ROOT: under HKEY_LOCAL_MACHINE. */
 #define CLASSES "SOFTWARE\\Classes\\"
@@ -144,13 +145,14 @@ static uint32_t answer_of(DWORD error)
 }
 
 /*
- * A program is started with its parameters; any other file is opened with
- * the command the registry names for its extension's class and the verb,
- * "open" when none is given (ADR-190). A program is a boot module, found as
- * CreateProcessA finds one (ADR-168); a document must be there when its
- * drive is served. The answers are Windows 95's documented ones: above 32
- * for a start, SE_ERR_FNF, SE_ERR_PNF, or SE_ERR_NOASSOC for a file no
- * class takes (PROVISIONAL: never measured, B4).
+ * A program is started with its parameters (k32_start_program); any other
+ * file is opened with the command the registry names for its extension's
+ * class and the verb, "open" when none is given, the document in the place
+ * of %1, the parameters dropped (ADR-190; Q79SHEX doc, doc_params). A
+ * document must be there when its drive is served. Q79SHEX's answers: above
+ * 32 for a start, SE_ERR_FNF for a program or document that is not there,
+ * below a directory that is not there too (missing_dir), SE_ERR_NOASSOC for
+ * a file no class takes and a verb its class lacks (noclass, noverb).
  */
 uint32_t shell32_execute(const char *verb, const char *file, const char *parameters,
                          const char *directory, uint32_t show)
@@ -176,13 +178,7 @@ uint32_t shell32_execute(const char *verb, const char *file, const char *paramet
         if (libk_strcasecmp(verb, "open") != 0) {
             return SE_ERR_NOASSOC;
         }
-        command[0] = '\0';
-        if (!append(command, sizeof(command), file) ||
-            (parameters[0] != '\0' && (!append(command, sizeof(command), " ") ||
-                                       !append(command, sizeof(command), parameters)))) {
-            return SE_ERR_OOM;
-        }
-        return answer_of(k32_start_command(command, directory, (UINT) show));
+        return answer_of(k32_start_program(file, parameters, directory, (UINT) show));
     }
 
     if (extension == NULL || process_path_full(file, full, &part) != FilePathOk) {
@@ -205,6 +201,34 @@ uint32_t shell32_execute(const char *verb, const char *file, const char *paramet
     return answer_of(k32_start_command(command, directory, (UINT) show));
 }
 
+/*
+ * Q79SHEX: the answer, and the last error that says the same, 0 after a
+ * start; the Run box, which asks shell32_execute itself, leaves it alone.
+ * PROVISIONAL: SE_ERR_PNF's and SE_ERR_OOM's.
+ */
+static DWORD answered(uint32_t answer)
+{
+    switch (answer) {
+    case SE_ERR_FNF:
+        thread_set_last_error(ERROR_FILE_NOT_FOUND);
+        break;
+    case SE_ERR_PNF:
+        thread_set_last_error(ERROR_PATH_NOT_FOUND);
+        break;
+    case SE_ERR_NOASSOC:
+        thread_set_last_error(ERROR_NO_ASSOCIATION);
+        break;
+    case SE_ERR_OOM:
+        thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+        break;
+    default:
+        thread_set_last_error(ERROR_SUCCESS);
+        break;
+    }
+
+    return answer;
+}
+
 DWORD WINAPI sh32_ShellExecuteA(DWORD hwnd, const char *lpOperation, const char *lpFile,
                                 const char *lpParameters, const char *lpDirectory, LONG nShowCmd)
 {
@@ -216,21 +240,21 @@ DWORD WINAPI sh32_ShellExecuteA(DWORD hwnd, const char *lpOperation, const char 
     (void) hwnd;
 
     if (!copy_in(file, sizeof(file), lpFile) || file[0] == '\0') {
-        return SE_ERR_FNF;
+        return answered(SE_ERR_FNF);
     }
     if (lpOperation == NULL) {
         memcpy(verb, "open", sizeof("open"));
     } else if (!copy_in(verb, sizeof(verb), lpOperation)) {
-        return SE_ERR_NOASSOC;
+        return answered(SE_ERR_NOASSOC);
     }
     parameters[0] = '\0';
     directory[0] = '\0';
     if ((lpParameters != NULL && !copy_in(parameters, sizeof(parameters), lpParameters)) ||
         (lpDirectory != NULL && !copy_in(directory, sizeof(directory), lpDirectory))) {
-        return SE_ERR_FNF;
+        return answered(SE_ERR_FNF);
     }
 
-    return shell32_execute(verb, file, parameters, directory, (uint32_t) nShowCmd);
+    return answered(shell32_execute(verb, file, parameters, directory, (uint32_t) nShowCmd));
 }
 
 /*

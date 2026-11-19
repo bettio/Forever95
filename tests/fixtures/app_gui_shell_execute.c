@@ -12,9 +12,12 @@
  * document, makes it start itself again with the document, and opens a
  * document that way; and is told no for a program that is not there, a
  * document that is not there, a file no class takes, and a verb a program
- * has not. Started with /child, it is one of those copies: a window titled
- * with what it was started with and where, waiting to be closed. It
- * reports in its exit status (ADR-029).
+ * has not, each with the last error Q79SHEX saw; a copy is given its own
+ * path in quotes, and one asked to start in a directory that is not there
+ * starts in C:\. Started with /child, it is one of those copies: a window
+ * titled with what it was started with, or its whole command line for
+ * /child whole, and where, waiting to be closed. It reports in its exit
+ * status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -59,6 +62,8 @@ __declspec(dllimport) void *__stdcall CreateFileA(const char *lpFileName,
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) char *__stdcall lstrcpyA(char *lpString1, const char *lpString2);
 __declspec(dllimport) char *__stdcall lstrcatA(char *lpString1, const char *lpString2);
+__declspec(dllimport) unsigned long __stdcall GetLastError(void);
+__declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 __declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
 __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
                                                      const char *lpClassName,
@@ -99,6 +104,9 @@ __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOp
 #define SE_ERR_FNF 2UL
 #define SE_ERR_NOASSOC 31UL
 #define STARTED_ABOVE 32UL
+#define ERROR_FILE_NOT_FOUND 2UL
+#define ERROR_NO_ASSOCIATION 1155UL
+#define KEPT 0x5151UL
 
 #define TEXT_COMMAND "txtfile\\shell\\open\\command"
 #define CHILD_COMMAND "APP.EXE /child %1"
@@ -161,7 +169,8 @@ static void run_child(void)
     MSG message;
 
     GetCurrentDirectoryA(sizeof(directory), directory);
-    title_of(arguments(), directory, title);
+    title_of(starts_with(arguments(), "/child whole") ? GetCommandLineA() : arguments(), directory,
+             title);
     CreateWindowExA(0, "Opened", title, WS_OVERLAPPEDWINDOW | WS_VISIBLE, 40, 40, 300, 100, 0, 0,
                     GetModuleHandleA(0), 0);
     while (GetMessageA(&message, 0, 0, 0) > 0) {
@@ -193,6 +202,15 @@ static unsigned long answer(const char *verb, const char *file, const char *para
                             const char *directory)
 {
     return (unsigned long) ShellExecuteA(0, verb, file, parameters, directory, SW_SHOWNORMAL);
+}
+
+/* The last error a refusal leaves. */
+static int error_after(const char *verb, const char *file, unsigned long error)
+{
+    SetLastError(KEPT);
+    answer(verb, file, 0, 0);
+
+    return GetLastError() == error;
 }
 
 void mainCRTStartup(void)
@@ -237,6 +255,29 @@ void mainCRTStartup(void)
         answer("open", UNTAKEN, 0, 0) == SE_ERR_NOASSOC &&
         answer("print", "APP.EXE", 0, 0) == SE_ERR_NOASSOC) {
         checks |= APP_SHELLEXEC_REFUSED;
+    }
+
+    /* Q79SHEX exe: the program's own path in quotes, then the parameters, and 0 left. */
+    lstrcpyA(expected, "\"C:\\APP.EXE\" /child whole|C:\\SHELL");
+    SetLastError(KEPT);
+    if (answer("open", "APP.EXE", "/child whole", "C:\\SHELL") > STARTED_ABOVE &&
+        GetLastError() == 0 && came_and_closed(expected)) {
+        checks |= APP_SHELLEXEC_QUOTED;
+    }
+
+    /* Q79SHEX nodir: a directory that is not there starts the program in C:\. */
+    title_of("/child nodir", "C:\\", expected);
+    if (answer("open", "APP.EXE", "/child nodir", "C:\\SHELL\\NODIR") > STARTED_ABOVE &&
+        came_and_closed(expected)) {
+        checks |= APP_SHELLEXEC_NO_DIRECTORY;
+    }
+
+    /* Q79SHEX missing_file, missing_doc, noclass, noverb: what the last error says. */
+    if (error_after("open", "NOWHERE.EXE", ERROR_FILE_NOT_FOUND) &&
+        error_after("open", "C:\\SHELL\\NONE.TXT", ERROR_FILE_NOT_FOUND) &&
+        error_after("open", UNTAKEN, ERROR_NO_ASSOCIATION) &&
+        error_after("print", "APP.EXE", ERROR_NO_ASSOCIATION)) {
+        checks |= APP_SHELLEXEC_ERRORS;
     }
 
     ExitProcess(APP_CHECKS_STATUS(checks));

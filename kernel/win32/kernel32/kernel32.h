@@ -791,7 +791,8 @@ void kernel32_mapping_teardown(struct SharedObject *object);
  * Q70FIO sp and Q73LOAD: the directory of @p program, then @p current, the
  * system directory, the Windows directory and each of @p path_list's,
  * separated by ';'; NULL for none. SearchPathA asks with the caller's own
- * places, a child's imports with the child's.
+ * places, a child's imports with the child's, and ShellExecuteA with no
+ * program, never looking beside the caller's own (Q79SHEX bare).
  *
  * @param[out] full FILE_PATH_MAX bytes: where it was found
  */
@@ -883,6 +884,17 @@ const BootObject *k32_program_named(const char *name);
 
 /* A command line the kernel holds, started as WinExec starts one; the error, or ERROR_SUCCESS. */
 DWORD k32_start_command(const char *command_line, const char *directory, UINT show);
+
+/**
+ * @brief Start a program as ShellExecuteA does, by its name and the
+ *        parameters given apart (Q79SHEX)
+ *
+ * @param directory Where it starts, and where a bare name is looked for
+ *        first; empty for the caller's current directory
+ * @return The error, or ERROR_SUCCESS
+ */
+DWORD k32_start_program(const char *program, const char *parameters, const char *directory,
+                        UINT show);
 
 #ifdef __cplusplus
 }

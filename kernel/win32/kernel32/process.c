@@ -844,6 +844,131 @@ DWORD k32_start_command(const char *command_line, const char *directory, UINT sh
 }
 
 /*
+ * Q79SHEX bare_dir, bare: a bare name is looked for in the directory given,
+ * else in the current one, then where SearchPathA looks but beside the
+ * caller's own program, then among the boot's modules (ADR-168); a name with
+ * a path names the file there.
+ */
+static bool locate_for_shell(const char *program, const char *directory, Located *out)
+{
+    char full[FILE_PATH_MAX];
+    char first[FILE_PATH_MAX];
+    int32_t part;
+
+    out->path[0] = '\0';
+    out->program = NULL;
+    if (!is_bare_name(program)) {
+        if (process_path_full(program, full, &part) == FilePathOk && k32_file_on_drive(full)) {
+            copy_path(out->path, full);
+            return true;
+        }
+    } else {
+        char path[FILE_PATH_MAX];
+        bool has_path = kernel32_environment_value("PATH", path, sizeof(path));
+
+        if (directory[0] == '\0' || process_path_full(directory, first, &part) != FilePathOk) {
+            copy_path(first, process_current_directory());
+        }
+        if (kernel32_search(NULL, first, has_path ? path : NULL, program, full)) {
+            copy_path(out->path, full);
+            return true;
+        }
+    }
+    out->program = find_program(program);
+
+    return out->program != NULL;
+}
+
+/*
+ * Q79SHEX exe, long, bare_dir: the program's full path in quotes, then a
+ * space and the parameters whole; a boot module's path is in the root of C:
+ * (ADR-156). PROVISIONAL: no parameters give the quoted path alone.
+ */
+static DWORD quoted_command(const char *program, const Located *located, const char *parameters,
+                            SpawnArguments *arguments)
+{
+    char full[FILE_PATH_MAX];
+    int32_t part;
+
+    if (located->program == NULL) {
+        copy_path(full, located->path);
+    } else if (is_bare_name(program) && strlen(program) + 3 < sizeof(full)) {
+        memcpy(full, "C:\\", 3);
+        copy_path(full + 3, program);
+    } else if (process_path_full(program, full, &part) != FilePathOk) {
+        return ERROR_FILE_NOT_FOUND;
+    }
+
+    size_t path_length = strlen(full);
+    size_t parameters_length = strlen(parameters);
+    size_t length = 1 + path_length + 1 + (parameters_length != 0 ? 1 + parameters_length : 0);
+    char *line = arguments->command_line;
+
+    if (length >= sizeof(arguments->command_line)) {
+        return ERROR_INVALID_PARAMETER;
+    }
+    line[0] = '"';
+    memcpy(line + 1, full, path_length);
+    line[1 + path_length] = '"';
+    line[2 + path_length] = '\0';
+    if (parameters_length != 0) {
+        line[2 + path_length] = ' ';
+        memcpy(line + 3 + path_length, parameters, parameters_length + 1);
+    }
+
+    return ERROR_SUCCESS;
+}
+
+/*
+ * Q79SHEX: a program ShellExecuteA starts, found by locate_for_shell, given
+ * quoted_command's line, and started in the directory given, or in C:\ when
+ * that is not there (nodir), or else in the caller's current directory
+ * (exe), with STARTF_USESHOWWINDOW and the show asked.
+ */
+DWORD k32_start_program(const char *program, const char *parameters, const char *directory,
+                        UINT show)
+{
+    PROCESS_INFORMATION information;
+    SpawnArguments *arguments;
+    LoadSet *set;
+    Located located;
+
+    if (begin_start(&set, &arguments) != ERROR_SUCCESS) {
+        return ERROR_NOT_ENOUGH_MEMORY;
+    }
+
+    DWORD error =
+        locate_for_shell(program, directory, &located) ? ERROR_SUCCESS : ERROR_FILE_NOT_FOUND;
+
+    if (error == ERROR_SUCCESS) {
+        error = quoted_command(program, &located, parameters, arguments);
+    }
+    if (error == ERROR_SUCCESS) {
+        arguments->startup.cb = sizeof(arguments->startup);
+        arguments->startup.dwFlags = STARTF_USESHOWWINDOW;
+        arguments->startup.wShowWindow = (WORD) show;
+        if (directory[0] != '\0' && take_directory(directory, arguments) != ERROR_SUCCESS) {
+            error = take_directory("C:\\", arguments);
+        }
+    }
+    if (error == ERROR_SUCCESS) {
+        error = read_environment(NULL, arguments);
+    }
+    if (error == ERROR_SUCCESS) {
+        error = start_child(arguments, &located, set, false, 0, &information);
+    }
+    load_set_end(set);
+    if (error != ERROR_SUCCESS) {
+        return error;
+    }
+
+    handle_table_close(process_handles(), information.hThread);
+    handle_table_close(process_handles(), information.hProcess);
+
+    return ERROR_SUCCESS;
+}
+
+/*
  * A running process, by its id: a new handle each time, the last error left
  * alone (Q54PROC open), inheritable when bInheritHandle says so. An id no
  * running process has is NULL with 87 (open_bad); one that has ended is not

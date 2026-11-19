@@ -8054,6 +8054,21 @@ if(FOREVER95_GUI)
              "(\\|cmp\\|f=(cp_dc|mv_dc)\\|ok=1\\|c=)(same|diff)\\|" "\\1*|"
         LABELS win32)
 
+    # ShellExecuteA as Q79SHEX measured it (ADR-190): a program started with its
+    # path in quotes and its parameters whole, a long line, its directories,
+    # a bare name looked for where the call looks, the failures and the last
+    # error each leaves, and documents opened by their class's command, on the
+    # W95T disk with Q79GUI.EXE, the twin it starts, beside it. Masked: the
+    # value a start answers, above 32 (42 there, 9815 and 9807 in its first
+    # try, 33 here).
+    forever95_add_w95t_test(Q79SHEX
+        "4b777c146a954aff654c2c12d2cd33d9ef5309c48ce345dad3cd2fcaadbb261d"
+        DISK w95t
+        LIBRARIES Q79GUI.EXE "6b256873a4f415a6200799adce3dbcfeb5d91637082d918587eb5a5ff23cff82"
+        TIMEOUT 90
+        MASK "(\\|sxm\\|c=[a-z_]+\\|v=)[0-9]+$" "\\1started"
+        LABELS win32)
+
     # A program's windows read and written from another process (Q63WIN, run 6c),
     # held for its serve phase line for line: a message of its own sent to the
     # other's window, answered there with InSendMessage TRUE, and WM_GETTEXT,
@@ -11853,7 +11868,9 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # ShellExecuteA: a program started with parameters in a directory, a
     # document opened with the command the registry names, and the refusals
-    # (ADR-190). On the shell's disk, whose list is a text document.
+    # (ADR-190); the program's path in quotes, a directory that is not there,
+    # and the last errors (Q79SHEX). On the shell's disk, whose list is a text
+    # document.
     forever95_build_pe_fixture(
         NAME app_gui_shell_execute
         SOURCE app_gui_shell_execute.c
@@ -11944,6 +11961,9 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: shellexec_program PASS"
             "CHECK: shellexec_document PASS"
             "CHECK: shellexec_refused PASS"
+            "CHECK: shellexec_quoted PASS"
+            "CHECK: shellexec_no_directory PASS"
+            "CHECK: shellexec_errors PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"

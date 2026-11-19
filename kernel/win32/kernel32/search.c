@@ -120,13 +120,13 @@ static bool found_in_list(const char *list, const char *name, char full[FILE_PAT
 bool kernel32_search(const char *program, const char *current, const char *path_list,
                      const char *name, char *full)
 {
-    size_t program_directory = strlen(program);
+    size_t program_directory = program != NULL ? strlen(program) : 0;
 
     while (program_directory > 0 && program[program_directory - 1] != '\\') {
         program_directory--;
     }
 
-    return found_in(program, program_directory, name, full) ||
+    return (program != NULL && found_in(program, program_directory, name, full)) ||
            found_in(current, strlen(current), name, full) ||
            found_in(K32_SYSTEM_DIRECTORY, sizeof(K32_SYSTEM_DIRECTORY) - 1, name, full) ||
            found_in(K32_WINDOWS_DIRECTORY, sizeof(K32_WINDOWS_DIRECTORY) - 1, name, full) ||
