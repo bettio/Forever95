@@ -467,7 +467,44 @@ static void test_q78_lists(void)
     expect_sections("[] first (78:238)", 256, 4, "\0s\0\0", 4);
 }
 
-/* A written line keeps its mark as others come and go before it. */
+/*
+ * Q78PROF's loads and lists: a loaded line loses its leading blanks and
+ * those around its first '=', a written one keeps them, and a section lists
+ * its lines as they stand.
+ */
+static void test_q78_lines(void)
+{
+    uint8_t name[4] = {'k', '0', '0', 0};
+
+    LOAD("[b]\r\nplain\r\n  y = 2 \r\n;c=3\r\n\r\n[c]\r\nz=26");
+    EXPECT_TEXT("loaded, normalized (78:148)", "[b]\r\nplain\r\ny=2 \r\n;c=3\r\n\r\n[c]\r\nz=26");
+    LOAD("  ;d=4\r\n  [b]  \r\n\tx\t=\t1\t\r\n   \r\n=v\r\n");
+    EXPECT_TEXT("a comment, a header, a key, a blank line (78:223)",
+                ";d=4\r\n[b]  \r\nx=1\t\r\n\r\n=v\r\n");
+
+    LOAD("[s]\r\nk=x\r\n");
+    host_expect("a value with leading blanks", profile_text_set(&text, "s", "k", "  lead"));
+    expect_get("read back with them (78:178)", "s", "k", "  lead", 6);
+    reload();
+    expect_get("but not once loaded again (78:183)", "s", "k", "lead", 4);
+
+    LOAD("");
+    for (uint32_t i = 0; i < 70; i++) {
+        name[1] = (uint8_t) ('0' + i / 10);
+        name[2] = (uint8_t) ('0' + i % 10);
+        host_expect("seventy values", profile_text_set(&text, "s", (const char *) name, "  v"));
+    }
+    expect_get("the first keeps its blanks (78:191)", "s", "k00", "  v", 3);
+    expect_get("the sixth too (78:193)", "s", "k06", "  v", 3);
+    expect_get("and the last (78:194)", "s", "k69", "  v", 3);
+
+    LOAD("[b]\r\nx=1\r\n");
+    host_expect("written lines", profile_text_set_section(
+                                     &text, "b", (const uint8_t *) "plain\0  y = 2 \0;c=3\0", 21));
+    expect_section("listed as written (78:127)", "b", 256, 20, "plain\0  y = 2 \0;c=3\0\0", 21);
+}
+
+/* A value written keeps its leading blanks as other lines come and go before it. */
 static void test_marks(void)
 {
     LOAD("[a]\r\nz=1\r\n");
@@ -491,5 +528,6 @@ void test_profile(void)
     test_q53game();
     test_q18res();
     test_q78_lists();
+    test_q78_lines();
     test_marks();
 }

@@ -30,25 +30,23 @@ extern "C" {
  *   - only the first section of a name counts, and in it the first key of a
  *     name; names are compared without regard to ASCII case, the caller's
  *     without its outer blanks;
+ *   - a line loaded loses its leading blanks, and a line that is no header
+ *     the blanks around its first '=' (Q78PROF: "  y = 2 " is "y=2 ");
+ *     its trailing blanks and its end stay;
  *   - a value is the rest of its line up to any NUL, without its trailing
- *     blanks, and without its leading ones unless the calls wrote that line
- *     since the text was loaded (Q53GAME spaced, Q18RES m).
+ *     blanks, so one the calls wrote keeps its leading blanks until the
+ *     text is loaded again, however many were written (Q53GAME spaced,
+ *     Q18RES m, Q78PROF marks: all 70).
  */
 
 /* How much of a file the calls read: Q71INI's 65,000 bytes whole, 65,534 cut (PROVISIONAL). */
 #define PROFILE_CUT 0xFFF0U
-
-/* How many lines written since a load keep their values' leading blanks (PROVISIONAL). */
-#define PROFILE_WRITTEN_LINES 64U
 
 typedef struct ProfileText
 {
     uint8_t *bytes;
     uint32_t length;
     uint32_t capacity;
-    /* Where the lines the calls wrote since the text was loaded start. */
-    uint32_t written[PROFILE_WRITTEN_LINES];
-    uint32_t written_count;
 } ProfileText;
 
 /* A run of the text's bytes. */
@@ -60,7 +58,10 @@ typedef struct ProfileSpan
 
 /**
  * @brief Take @p bytes as the text of a file just loaded, @p length of them
- *        used, nothing written yet
+ *        used, and make its lines as Windows 95 keeps a file it loads
+ *
+ * PROVISIONAL: whether Windows 95 changes the lines at the load or at the
+ * write-back, which no trace tells apart.
  */
 void profile_text_init(ProfileText *text, uint8_t *bytes, uint32_t capacity, uint32_t length);
 
@@ -104,8 +105,9 @@ uint32_t profile_text_sections(const ProfileText *text, uint8_t *out, uint32_t s
                                uint32_t *extent_out);
 
 /**
- * @brief A section's keys with their values, "key=value", as
- *        GetPrivateProfileSectionA gives them
+ * @brief A section's lines but its blank ones, as they stand, as
+ *        GetPrivateProfileSectionA gives them (Q78PROF sec_b: "plain",
+ *        "  y = 2 " and ";c=3" as written)
  *
  * Q78PROF sec: a list with two bytes to spare is whole, its entries and one
  * NUL, answering their length; any other is cut to @p size less 2 bytes, a
