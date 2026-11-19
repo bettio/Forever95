@@ -1,0 +1,13 @@
+; W95T list for run 10's copy B, capture boot (Explorer as the shell): started
+; by TSTRUNW from WIN.INI's run= line (HOST/PRUNE.SH runlist RUN10E), so no
+; console window shows. The states run 9 did not reach, taken by keys and
+; messages; Taskbar Properties and the wider folder windows; then what Explorer
+; makes of Program Manager's DDE, for T11's PROGMAN server, last, as it adds a
+; group and removes it. It holds AUTO.LST's own lines; CHECK.PY refuses any
+; other.
+SHOTSD3 0 LINE - OUT\BIN\SHOTS.EXE /startctx
+SHOTSA5 0 LINE - OUT\BIN\SHOTS.EXE /taskbar2
+SHOTSE5 0 LINE - OUT\BIN\SHOTS.EXE /open3
+SHOTSA6 0 LINE - OUT\BIN\SHOTS.EXE /taskprops
+SHOTSW3 0 LINE - OUT\BIN\SHOTS.EXE /views2
+Q94PM 0 LINE - OUT\BIN\Q94RAR.EXE /progman

@@ -1,0 +1,19 @@
+; W95T list for the tenth run's copy A, under Program Manager (WinRAR 2.00):
+; the calls WinRAR makes, then WinRAR itself, whose installer must be in
+; C:\W95T\WINRAR (SYNCIN.SH's second argument, local/run10). Q94CLEAN puts
+; the machine back, last. MAKEALL RUN10 runs it after the build, into
+; RESULTS\RUN10.TXT. One disk, the CD-ROM drive left empty. Copy B,
+; Explorer's, takes RUN10P.LST and RUN10E.LST. It holds AUTO.LST's own
+; lines; CHECK.PY refuses any other.
+Q93WRAR 0 LINE - OUT\BIN\Q93WRAR.EXE
+Q93OEM 0 LINE - OUT\BIN\Q93WRAR.EXE /oem
+Q93THRD 0 LINE - OUT\BIN\Q93WRAR.EXE /thread
+Q93PRIO 0 LINE - OUT\BIN\Q93WRAR.EXE /prio
+Q93FEXE 0 LINE - OUT\BIN\Q93WRAR.EXE /findexe
+Q93DDE 0 LINE - OUT\BIN\Q93WRAR.EXE /dde
+Q93SHR 0 LINE - OUT\BIN\Q93WRAR.EXE /share
+Q93OPEN 0 LINE - OUT\BIN\Q93WRAR.EXE /oldopen
+Q94RAR 0 LINE - OUT\BIN\Q94RAR.EXE
+Q94XTRC 0 LINE - OUT\BIN\Q94RAR.EXE /extract
+Q94UNRAR 0 LINE - OUT\BIN\Q94RAR.EXE /unrar
+Q94CLEAN 0 LINE - OUT\BIN\Q94RAR.EXE /clean

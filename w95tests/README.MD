@@ -67,7 +67,8 @@ binaries and results come back here.
 
    `C:\MAKEALL.BAT <list>` runs one of `LISTS\` after the build in place of
    the whole AUTO.LST, into `RESULTS\<list>.TXT`: RESUME and DISK for the sixth
-   and seventh runs, RUN8 for the eighth, RUN9 for the ninth.
+   and seventh runs, RUN8 for the eighth, RUN9 for the ninth, RUN10 for the
+   tenth.
 
    The ninth run also photographs Explorer, on a copy of the image made after
    RUN9 and switched to it (copy B). `HOST/PRUNE.SH prune` empties the Start
@@ -81,6 +82,13 @@ binaries and results come back here.
    console window in the pictures and shows its verdict in a box. RUN9F,
    started the same way after a second `MAKEALL RUN9P`, took again the two
    modes whose first pictures went astray.
+
+   The tenth run runs WinRAR 2.00: RUN10 needs its installer, WINRAR20.EXE,
+   in `C:\W95T\WINRAR` (`SYNCIN.SH`'s second argument), and ends with
+   Q94CLEAN, which takes WinRAR off the machine again. Its copy B, made from
+   RUN10's finished image as the ninth run's was, takes RUN10P (`RUNAUTO
+   RUN10P`, no build) and RUN10E (TSTRUNW): the states the ninth run did not
+   reach, and what Explorer makes of Program Manager's DDE.
 
 3. **Read the results back out** into a directory of their own:
 

@@ -30,7 +30,12 @@
  *   Q94CLEAN (/clean): the Program Manager group the installer made removed by
  *     DDE ([DeleteGroup(WinRAR 2.0)]), the classes it wrote that were not there
  *     before (as Q94RAR recorded in C:\W95T\Q94PRE.DAT) deleted, and C:\WinRAR
- *     and the outputs deleted, so that the reference image keeps nothing.
+ *     and the outputs deleted, so that the reference image keeps nothing;
+ *   Q94PM (/progman), for a copy that runs Explorer: what the shell makes of
+ *     Program Manager's DDE commands, the ones WinRAR's installer sends among
+ *     them: CreateGroup, two AddItems, ShowGroup, then the group's folder under
+ *     the Start menu (each shortcut's name, size and bytes), then DeleteGroup
+ *     and the folder again. Under Program Manager it says so and does nothing.
  *
  * Run alone (as this project's tests run each entry), /extract and /unrar
  * first install WinRAR quietly when C:\WinRAR\WinRAR.exe is not there, and
@@ -61,6 +66,8 @@
 #define Q94_ULOG "C:\\W95T\\TMP\\Q94U.TXT"
 #define Q94_ARCHIVE "C:\\WinRAR\\UnRARDLL.rar"
 #define Q94_SETUP_TITLE "WinRAR 2.00 setup"
+#define Q94_PM_ID "Q94PM"
+#define Q94_PM_GROUP "C:\\WINDOWS\\Start Menu\\Programs\\W95T Q94"
 #define Q94_TEXT 300
 #define Q94_FILES 48
 #define Q94_PAGE_MS 15000
@@ -1120,12 +1127,161 @@ static void q94_clean(void)
     probe_end();
 }
 
+
+/* ---- Program Manager's DDE under Explorer --------------------------------------------------- */
+
+static void q94_dump_file(const char *label, const char *path)
+{
+    static const char digits[] = "0123456789ABCDEF";
+    static BYTE data[2048];
+    HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
+                              FILE_ATTRIBUTE_NORMAL, NULL);
+    char hex[28];
+    DWORD read = 0;
+    DWORD offset;
+    DWORD index;
+
+    if (file == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    ReadFile(file, data, sizeof(data), &read, NULL);
+    CloseHandle(file);
+    for (offset = 0; offset < read; offset += 12) {
+        for (index = 0; index < 12 && offset + index < read; index++) {
+            hex[2 * index] = digits[data[offset + index] >> 4];
+            hex[2 * index + 1] = digits[data[offset + index] & 15];
+        }
+        hex[2 * index] = '\0';
+        probe_start("lnk");
+        probe_str("c", label);
+        probe_u32("at", offset);
+        probe_str("b", hex);
+        probe_end();
+    }
+}
+
+static void q94_group_folder(const char *label)
+{
+    WIN32_FIND_DATAA found;
+    HANDLE search;
+    char pattern[MAX_PATH];
+    char path[MAX_PATH];
+    DWORD count = 0;
+
+    q94_join(pattern, Q94_PM_GROUP, "*.*");
+    search = FindFirstFileA(pattern, &found);
+    if (search != INVALID_HANDLE_VALUE) {
+        do {
+            if (found.cFileName[0] == '.') {
+                continue;
+            }
+            count++;
+            probe_start("gfile");
+            probe_str("c", label);
+            probe_short_text("n", found.cFileName);
+            probe_u32("sz", found.nFileSizeLow);
+            probe_hex("a", found.dwFileAttributes);
+            probe_end();
+            q94_join(path, Q94_PM_GROUP, found.cFileName);
+            q94_dump_file(found.cFileName, path);
+        } while (FindNextFileA(search, &found));
+        FindClose(search);
+    }
+    probe_start("group");
+    probe_str("c", label);
+    probe_u32("there", q94_exists(Q94_PM_GROUP));
+    probe_u32("n", count);
+    probe_end();
+}
+
+static void q94_progman(void)
+{
+    static const char *const commands[] = {
+        "[CreateGroup(W95T Q94)]",
+        "[AddItem(C:\\WINDOWS\\NOTEPAD.EXE,Q94 Notepad)]",
+        "[AddItem(C:\\WINDOWS\\CALC.EXE,Q94 Calculator,C:\\WINDOWS\\CALC.EXE,0)]",
+        "[ShowGroup(W95T Q94,1)]",
+    };
+    HMODULE user = GetModuleHandleA("USER32.DLL");
+    Q94DdeInitialize initialize = (Q94DdeInitialize) GetProcAddress(user, "DdeInitializeA");
+    Q94DdeCreateStringHandle create =
+        (Q94DdeCreateStringHandle) GetProcAddress(user, "DdeCreateStringHandleA");
+    Q94DdeFreeStringHandle free_string =
+        (Q94DdeFreeStringHandle) GetProcAddress(user, "DdeFreeStringHandle");
+    Q94DdeConnect connect = (Q94DdeConnect) GetProcAddress(user, "DdeConnect");
+    Q94DdeClientTransaction transact =
+        (Q94DdeClientTransaction) GetProcAddress(user, "DdeClientTransaction");
+    Q94DdeDisconnect disconnect = (Q94DdeDisconnect) GetProcAddress(user, "DdeDisconnect");
+    Q94DdeUninitialize uninitialize = (Q94DdeUninitialize) GetProcAddress(user, "DdeUninitialize");
+    char command[96];
+    DWORD instance = 0;
+    DWORD index;
+    HSZ name;
+    HCONV conversation;
+    HWND folder;
+
+    if (FindWindowA("Shell_TrayWnd", NULL) == NULL) {
+        q94_say("pm", "shell", "none");
+        return;
+    }
+    if (initialize == NULL || create == NULL || free_string == NULL || connect == NULL ||
+        transact == NULL || disconnect == NULL || uninitialize == NULL) {
+        q94_say("pm", "dde", "absent");
+        return;
+    }
+    if (initialize(&instance, q94_callback, APPCMD_CLIENTONLY, 0) != DMLERR_NO_ERROR) {
+        q94_say("pm", "dde", "noinit");
+        return;
+    }
+    q94_group_folder("before");
+    name = create(instance, "PROGMAN", CP_WINANSI);
+    conversation = connect(instance, name, name, NULL);
+    probe_start("pm");
+    probe_u32("conn", conversation != 0);
+    probe_end();
+    for (index = 0; conversation != 0 && index < sizeof(commands) / sizeof(commands[0]); index++) {
+        q94_copy(command, commands[index], sizeof(command));
+        probe_start("pmx");
+        probe_u32("i", index);
+        probe_hex("r", (DWORD) transact((LPBYTE) command, q94_length(command) + 1, conversation, 0,
+                                        0, XTYP_EXECUTE, 5000, NULL));
+        probe_end();
+        q94_pump(500);
+    }
+    q94_pump(1500);
+    q94_group_folder("made");
+    folder = FindWindowA(NULL, "W95T Q94");
+    probe_start("pmwin");
+    probe_u32("found", folder != NULL);
+    probe_end();
+    if (folder != NULL) {
+        q94_window("PM01", folder);
+        probe_shot("PM01", 0);
+        PostMessageA(folder, WM_CLOSE, 0, 0);
+        q94_pump(500);
+    }
+    if (conversation != 0) {
+        q94_copy(command, "[DeleteGroup(W95T Q94)]", sizeof(command));
+        probe_start("pmx");
+        probe_str("i", "delete");
+        probe_hex("r", (DWORD) transact((LPBYTE) command, q94_length(command) + 1, conversation, 0,
+                                        0, XTYP_EXECUTE, 5000, NULL));
+        probe_end();
+        disconnect(conversation);
+    }
+    free_string(instance, name);
+    uninitialize(instance);
+    q94_pump(1000);
+    q94_group_folder("deleted");
+}
+
 /* ---- the entry ------------------------------------------------------------------------------ */
 
 static const Q94Mode q94_modes[] = {
     {"/extract", Q94_EXTRACT_ID, q94_extract},
     {"/unrar", Q94_UNRAR_ID, q94_unrar},
     {"/clean", Q94_CLEAN_ID, q94_clean},
+    {"/progman", Q94_PM_ID, q94_progman},
 };
 
 void w95t_entry(void)
