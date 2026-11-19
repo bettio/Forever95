@@ -1,0 +1,9 @@
+; W95T list for run 9's copy B, a second capture boot (Explorer as the shell):
+; the two modes whose first pictures were not the states they are named after.
+; SHOTSE3 pressed Page Setup's key wrongly and asked for Print, which no
+; printer grays; SHOTSB3 met Select All's warning about the fixture's hidden
+; file. Started by TSTRUNW (HOST/PRUNE.SH runlist RUN9F) after a boot under
+; Program Manager that builds the suite again and remakes the fixture folder
+; (MAKEALL RUN9P). It holds AUTO.LST's own lines; CHECK.PY refuses any other.
+SHOTSE3 0 LINE - OUT\BIN\SHOTS.EXE /save
+SHOTSB3 0 LINE - OUT\BIN\SHOTS.EXE /delete2

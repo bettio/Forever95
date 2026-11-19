@@ -78,7 +78,9 @@ binaries and results come back here.
    fixture folder, and Q91SEND, whose first run ended early. `SHELL.SH`
    makes Explorer the shell, and `PRUNE.SH run` has WIN.INI's `run=` start
    TSTRUNW, TSTRUN built as a Windows program, which runs RUN9E with no
-   console window in the pictures and shows its verdict in a box.
+   console window in the pictures and shows its verdict in a box. RUN9F,
+   started the same way after a second `MAKEALL RUN9P`, took again the two
+   modes whose first pictures went astray.
 
 3. **Read the results back out** into a directory of their own:
 

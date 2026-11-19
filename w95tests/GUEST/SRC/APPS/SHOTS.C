@@ -79,16 +79,18 @@
  *             File's New, details by size, an inactive window, Backspace;
  *   /open, /open2, /save (SHOTSE, E4, E3): Notepad's Open (Look In, the
  *             types, Details, a typed folder, a selection, "not found") and
- *             Save As (the replace prompt), Page Setup and Print with no
- *             printer; /regfiles (SHOTSE2): the Registry Editor's Import and
- *             Export boxes and Print with no printer;
+ *             Save As (the replace prompt), Page Setup with no printer and
+ *             the File menu whose Print it grays; /regfiles (SHOTSE2): the
+ *             Registry Editor's Import and Export boxes and Print with no
+ *             printer;
  *   /taskbar, /taskmenu (SHOTSA, A3): one and two buttons, pressed,
  *             minimized, a button's menu, the taskbar's menu, Minimize All and
  *             its Undo, Cascade and Tile; /tips, /alttab (SHOTSA2, A4): the
  *             tooltips of Start, the clock and a cut button, Alt+Tab's box
  *             twice, and enough windows to shrink the buttons;
  *   /delete, /delete2, /recycle (SHOTSB, B3, B2): New Folder, the delete
- *             boxes for a folder, a file, several and Shift+Del, the full bin,
+ *             boxes for a folder, a file, several (after Select All's warning
+ *             about the hidden file) and Shift+Del, the full bin,
  *             its window, menus and Empty box, and what C:\RECYCLED holds
  *             after each step.
  * The Registry Editor and the Task Manager write their settings when they
@@ -1040,17 +1042,15 @@ static const ShotsEntry shots_save_box[] = {
     {ShotsKey, NULL, NULL, 'N', 1},
     {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
     {ShotsPause, NULL, NULL, 2, 0},
+    /* With no printer Print is grayed: its menu is the picture. */
     {ShotsChord, NULL, NULL, VK_MENU, 'F'},
-    {ShotsKey, NULL, NULL, 'U', 1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "E12", "print_grayed", 0, 0},
+    {ShotsKey, NULL, NULL, 'T', 1},
     {ShotsPause, NULL, NULL, 4, 0},
     {ShotsShot, "E11", "page_setup", 0, 0},
     {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
     {ShotsPause, NULL, NULL, 2, 0},
-    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
-    {ShotsKey, NULL, NULL, 'P', 1},
-    {ShotsPause, NULL, NULL, 4, 0},
-    {ShotsShot, "E12", "print", 0, 0},
-    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
     {ShotsClose, NULL, NULL, 0, 0},
     {ShotsWaitExit, NULL, NULL, 0, 0},
     {ShotsEnd, NULL, NULL, 0, 0},
@@ -1239,7 +1239,13 @@ static const ShotsEntry shots_delete2[] = {
     {ShotsOpen, "C:\\W95T\\FOLD", NULL, 0, 0},
     {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
     {ShotsPause, NULL, NULL, 3, 0},
+    /* The fixture's hidden file brings Select All's warning first; OK selects the rest. */
     {ShotsChord, NULL, NULL, VK_CONTROL, 'A'},
+    {ShotsWaitFor, "#32770", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "B13", "select_all_hidden", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsPause, NULL, NULL, 2, 0},
     {ShotsKey, NULL, NULL, VK_DELETE, 1},
     {ShotsWaitFor, "#32770", NULL, 0, 0},
     {ShotsPause, NULL, NULL, 2, 0},
@@ -2843,6 +2849,8 @@ static void shots_fold_file(const char *name, const BYTE *data, DWORD size, DWOR
 
     lstrcpyA(path, "C:\\W95T\\FOLD\\");
     lstrcatA(path, name);
+    /* Made again over an earlier run's: a read-only file refuses CREATE_ALWAYS. */
+    SetFileAttributesA(path, FILE_ATTRIBUTE_NORMAL);
     file = CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (file != INVALID_HANDLE_VALUE) {
         WriteFile(file, data, size, &written, NULL);
