@@ -3918,11 +3918,17 @@ static void run_fs_opens_suite(const SuiteContext *context)
 static void run_fs_d_suite(const SuiteContext *context)
 {
     static const AppCheck d_checks[] = {
-        {"fs_d_drives", APP_FS_D_DRIVES},     {"fs_d_volume", APP_FS_D_VOLUME},
-        {"fs_d_files", APP_FS_D_FILES},       {"fs_d_current", APP_FS_D_CURRENT},
-        {"fs_d_long", APP_FS_D_LONG},         {"fs_d_full", APP_FS_D_FULL},
-        {"fs_d_root", APP_FS_D_ROOT},         {"fs_d_full_directory", APP_FS_D_FULL_DIRECTORY},
-        {"fs_d_relative", APP_FS_D_RELATIVE}, {"fs_d_stack_balance", APP_FS_D_STACK_BALANCE},
+        {"fs_d_drives", APP_FS_D_DRIVES},
+        {"fs_d_volume", APP_FS_D_VOLUME},
+        {"fs_d_files", APP_FS_D_FILES},
+        {"fs_d_across", APP_FS_D_ACROSS},
+        {"fs_d_current", APP_FS_D_CURRENT},
+        {"fs_d_long", APP_FS_D_LONG},
+        {"fs_d_full", APP_FS_D_FULL},
+        {"fs_d_root", APP_FS_D_ROOT},
+        {"fs_d_full_directory", APP_FS_D_FULL_DIRECTORY},
+        {"fs_d_relative", APP_FS_D_RELATIVE},
+        {"fs_d_stack_balance", APP_FS_D_STACK_BALANCE},
     };
 
     run_drive_checks(context, d_checks, sizeof(d_checks) / sizeof(d_checks[0]), 4, 2, false, false);

@@ -87,6 +87,24 @@ DWORD kernel32_file_store(const char *full, const uint8_t *bytes, uint32_t lengt
 void kernel32_file_forget(KernelFile *file);
 
 /**
+ * @brief Copy a file at a full path to a full path on another drive
+ *
+ * Q77DRV xdrive: each drive's server does its own side, by the rules one
+ * server keeps for a copy on its own drive (Q56DIR copy). The source is read
+ * as an open sharing reads and writes would read it; the copy is made anew,
+ * or over a file there unless @p make_new, and given the source's bytes, its
+ * write stamp and, once closed, its attributes; then the source's close
+ * dates its access. A copy that fails midway leaves what it made, as one
+ * server's copy does (PROVISIONAL). It waits for the servers, so it runs on
+ * a thread inside its call.
+ *
+ * @return The servers' error: the source's open's, the copy's open's (80 for
+ *         a name there when @p make_new, 5 for one that is read-only or
+ *         open), then the copy's own
+ */
+DWORD kernel32_file_copy_across(const char *from, const char *to, bool make_new);
+
+/**
  * @brief The open file a handle names, or NULL for any other handle
  */
 FileObject *kernel32_file_of(DWORD handle);

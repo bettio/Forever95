@@ -803,6 +803,12 @@ bool kernel32_search(const char *program, const char *current, const char *path_
  */
 void kernel32_load_set_abandon(void *set);
 
+/**
+ * @brief Give back a copy across drives, its opens closed and its frame freed, for a thread
+ *        destroyed while it copied
+ */
+void kernel32_file_copy_abandon(void *copy);
+
 struct FileObject;
 
 /**

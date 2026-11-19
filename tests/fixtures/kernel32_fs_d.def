@@ -9,6 +9,10 @@ ReadFile@20
 WriteFile@20
 CloseHandle@4
 DeleteFileA@4
+CopyFileA@12
+MoveFileA@8
+SetFileAttributesA@8
+SetFileTime@16
 GetFileAttributesA@4
 FindFirstFileA@8
 FindClose@4

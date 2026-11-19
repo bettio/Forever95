@@ -119,6 +119,12 @@ typedef struct
      */
     void *load_set;
     /*
+     * A copy across drives in flight, on the thread's own kernel stack
+     * (kernel32/file.c): a thread destroyed in its waits has its opens
+     * closed and its frame freed.
+     */
+    void *file_copy;
+    /*
      * The files a drive gave for the load the thread makes, a spawn's or a
      * LoadLibraryA's (process_spawn.h's ProcessDriveFiles), asked for before
      * the catalog; a DllMain's own load sets its own and puts this back.

@@ -215,6 +215,10 @@ static void release_resources(AddressSpace *space, Thread *thread)
         kernel32_load_set_abandon(thread->wait.load_set);
         thread->wait.load_set = NULL;
     }
+    if (thread->wait.file_copy != NULL) {
+        kernel32_file_copy_abandon(thread->wait.file_copy);
+        thread->wait.file_copy = NULL;
+    }
 
     if (thread == current_thread) {
         current_thread = NULL;

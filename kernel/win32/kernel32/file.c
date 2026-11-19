@@ -20,8 +20,12 @@
 #include "calendar.h"
 #include "device_names.h"
 #include "file_path.h"
+#include "frames.h"
 #include "handle_table.h"
+#include "kernel32.h"
 #include "libk.h"
+#include "paging.h"
+#include "physmap.h"
 #include "process.h"
 #include "thread.h"
 #include "volume.h"
@@ -398,6 +402,187 @@ void kernel32_file_forget(KernelFile *file)
         file->live = false;
         volume_tell(file->letter, FS_OP_CLOSE, file->open);
     }
+}
+
+/*
+ * A copy across drives in flight: its two opens and the frame its bytes go
+ * through, all a thread destroyed in its waits gives back
+ * (kernel32_file_copy_abandon).
+ */
+typedef struct
+{
+    KernelFile source;
+    KernelFile target;
+    uint32_t frame;
+    bool framed;
+} FileCopy;
+
+/* The target closed before the source, so that the source's access is dated last. */
+static void copy_release(FileCopy *copy)
+{
+    kernel32_file_forget(&copy->target);
+    kernel32_file_forget(&copy->source);
+    if (copy->framed) {
+        copy->framed = false;
+        frame_free(paging_kernel_space()->allocator, copy->frame);
+    }
+}
+
+void kernel32_file_copy_abandon(void *copy)
+{
+    copy_release(copy);
+}
+
+/*
+ * One page of the source read into the frame, then written from it at the
+ * same place, one slot at a time: no thread holds two drives' slots, so no
+ * two copies going opposite ways can wait for each other.
+ */
+static DWORD copy_page(FileCopy *copy, uint32_t done, uint32_t size)
+{
+    uint8_t *page = phys_to_virt(copy->frame);
+    uint32_t count = size - done < VM_PAGE_SIZE ? size - done : VM_PAGE_SIZE;
+    FsSlot *slot = begin_kernel(&copy->source, FS_OP_READ);
+
+    if (slot == NULL) {
+        return ERROR_NOT_READY;
+    }
+    slot->arguments[1] = done;
+    slot->arguments[2] = count;
+
+    DWORD error = ask(slot);
+
+    if (error == ERROR_SUCCESS && slot->data_length != count) {
+        error = ERROR_GEN_FAILURE;
+    }
+    if (error == ERROR_SUCCESS) {
+        memcpy(page, slot->data, count);
+    }
+    volume_end(slot);
+    if (error != ERROR_SUCCESS) {
+        return error;
+    }
+    slot = begin_kernel(&copy->target, FS_OP_WRITE);
+    if (slot == NULL) {
+        return ERROR_NOT_READY;
+    }
+    memcpy(slot->data, page, count);
+    slot->arguments[1] = done;
+    slot->arguments[2] = size - done;
+    slot->data_length = count;
+    error = ask(slot);
+    if (error == ERROR_SUCCESS && slot->results[0] != count) {
+        error = ERROR_GEN_FAILURE;
+    }
+    volume_end(slot);
+
+    return error;
+}
+
+/* The source's attributes and write stamp, as its server answers for its open. */
+static DWORD copy_source_information(FileCopy *copy, uint32_t *attributes_out,
+                                     uint32_t *written_out)
+{
+    FsSlot *slot = begin_kernel(&copy->source, FS_OP_INFORMATION);
+
+    if (slot == NULL) {
+        return ERROR_NOT_READY;
+    }
+
+    DWORD error = ask(slot);
+
+    *attributes_out = slot->results[0];
+    *written_out = slot->results[4];
+    volume_end(slot);
+
+    return error;
+}
+
+/* The copy given the source's write stamp, which stays through its close. */
+static DWORD copy_stamp(FileCopy *copy, uint32_t written)
+{
+    FsSlot *slot = begin_kernel(&copy->target, FS_OP_SET_TIMES);
+
+    if (slot == NULL) {
+        return ERROR_NOT_READY;
+    }
+    slot->arguments[1] = FS_TIMES_WRITE;
+    slot->arguments[5] = written;
+
+    DWORD error = ask(slot);
+
+    volume_end(slot);
+
+    return error;
+}
+
+/* The copy's bytes, write stamp and, once it is closed, attributes. */
+static DWORD copy_whole(FileCopy *copy, const char *to, uint32_t size)
+{
+    uint32_t attributes;
+    uint32_t written;
+    DWORD error = copy_source_information(copy, &attributes, &written);
+
+    if (error != ERROR_SUCCESS) {
+        return error;
+    }
+    if (frame_alloc(paging_kernel_space()->allocator, &copy->frame) != PhysOk) {
+        return ERROR_NOT_ENOUGH_MEMORY;
+    }
+    copy->framed = true;
+    for (uint32_t done = 0; error == ERROR_SUCCESS && done < size; done += VM_PAGE_SIZE) {
+        error = copy_page(copy, done, size);
+    }
+    if (error == ERROR_SUCCESS) {
+        error = copy_stamp(copy, written);
+    }
+    kernel32_file_forget(&copy->target);
+    if (error != ERROR_SUCCESS) {
+        return error;
+    }
+
+    FsSlot *slot = begin(copy->target.letter, FS_OP_SET_ATTRIBUTES);
+
+    if (slot == NULL) {
+        return ERROR_NOT_READY;
+    }
+    memcpy(slot->name, to + 2, strlen(to + 2) + 1);
+    slot->arguments[0] = attributes;
+    error = ask(slot);
+    volume_end(slot);
+
+    return error;
+}
+
+DWORD kernel32_file_copy_across(const char *from, const char *to, bool make_new)
+{
+    Thread *thread = thread_current();
+    FileCopy copy;
+    bool existed;
+    uint32_t size;
+    uint32_t target_size;
+
+    memset(&copy, 0, sizeof(copy));
+    thread->wait.file_copy = &copy;
+
+    DWORD error = open_kernel(from, FS_ACCESS_READ, OPEN_EXISTING, &copy.source, &existed, &size);
+
+    if (error == ERROR_SUCCESS) {
+        error =
+            open_kernel(to, FS_ACCESS_READ | FS_ACCESS_WRITE, make_new ? CREATE_NEW : CREATE_ALWAYS,
+                        &copy.target, &existed, &target_size);
+        /* PROVISIONAL: an open copy's name is refused as on one drive (Q56DIR dst_shared). */
+        if (error == ERROR_SHARING_VIOLATION) {
+            error = ERROR_ACCESS_DENIED;
+        }
+    }
+    if (error == ERROR_SUCCESS) {
+        error = copy_whole(&copy, to, size);
+    }
+    copy_release(&copy);
+    thread->wait.file_copy = NULL;
+
+    return error;
 }
 
 DWORD kernel32_file_load(const char *full, uint8_t *bytes, uint32_t capacity, uint32_t *length_out,

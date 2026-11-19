@@ -8000,6 +8000,29 @@ if(FOREVER95_GUI)
         TIMEOUT 120
         ALSO_CPU 486)
 
+    # Two drives (Q77DRV, ADR-206): D:'s volume answers, a child's directories
+    # on each drive, copies and moves between C: and D:, D:'s long names and a
+    # disk and directories filled until they refuse, on the W95T disk with the
+    # FAT12 D: of Q72FLOP. Its E:, an empty CD-ROM drive, is not built: its
+    # lines are left out, the drive missing from the mask, and the probe's
+    # line for a machine with none stands in for them (a served drive with
+    # nothing mounted holds those rules, fs.unmounted). Masked: the phases'
+    # milliseconds, and whether a copy made a moment after its source has the
+    # same creation time, as here, where a stamp holds no part of a second.
+    forever95_add_w95t_test(Q77DRV
+        "1039403f6417e0464547394cff649b3251f32e7b351072afd5fbfaae17c4832b"
+        DISK w95t
+        SLAVE_DRIVE flop
+        TIMEOUT 120
+        DROP_SPANS "\\|ans\\|f=vi_none\\|" "\\|pfull\\|s=start\\|"
+        REPLACE "|drive|at=D:|cd=E:" "|drive|at=D:|cd=-"
+                "|drivesm|mask=0x0000001C" "|drivesm|mask=0x0000000C"
+                "|cdvol|r=0|err=21|label=-|fs=-|ser=set|max=61166|flags=0x0000EEEE" "|cd|present=0"
+        MASK "(\\|tm\\|p=[a-z]+\\|ms=)[0-9]+$" "\\1*"
+             "(\\|timem\\|ms=)[0-9]+$" "\\1*"
+             "(\\|cmp\\|f=(cp_dc|mv_dc)\\|ok=1\\|c=)(same|diff)\\|" "\\1*|"
+        LABELS win32)
+
     # A program's windows read and written from another process (Q63WIN, run 6c),
     # held for its serve phase line for line: a message of its own sent to the
     # other's window, answered there with InSendMessage TRUE, and WM_GETTEXT,
@@ -12864,7 +12887,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     # D: (ADR-195): the FAT12 disk Q72FLOP measured, in the primary slave, served
     # by the ATA component to a FAT server of its own beside C: on the RAM disk:
     # the drives, its type, volume and free space, files and a directory on it,
-    # the current directory there, the longest name and one past it, a write the
+    # copies and moves across the two drives, the current directory there, the longest name and one past it, a write the
     # disk cannot hold, a root with no room left, and names relative to each
     # drive in a child started in D:\SUB by a parent in C:\W95T, which the mount
     # disk holds.
@@ -12891,6 +12914,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: fs_d_drives PASS"
             "CHECK: fs_d_volume PASS"
             "CHECK: fs_d_files PASS"
+            "CHECK: fs_d_across PASS"
             "CHECK: fs_d_current PASS"
             "CHECK: fs_d_long PASS"
             "CHECK: fs_d_full PASS"

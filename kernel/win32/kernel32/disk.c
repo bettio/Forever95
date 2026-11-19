@@ -30,6 +30,7 @@
 
 #define DRIVE_NO_ROOT_DIR 1U
 #define DRIVE_FIXED 3U
+#define NORMAL_ATTRIBUTES 0x00000080U /* FILE_ATTRIBUTE_NORMAL */
 
 #define ERROR_BUFFER_OVERFLOW 111
 #define ERROR_BAD_PATHNAME 161
@@ -630,7 +631,7 @@ UINT WINAPI k32_GetSystemDirectoryA(char *lpBuffer, UINT uSize)
 /* What GetTempFileNameA makes its file with. */
 #define TEMP_ACCESS 0x40000000U /* GENERIC_WRITE */
 #define TEMP_DISPOSITION 1U     /* CREATE_NEW */
-#define TEMP_ATTRIBUTES 0x80U   /* FILE_ATTRIBUTE_NORMAL */
+#define TEMP_ATTRIBUTES NORMAL_ATTRIBUTES
 #define ERROR_FILE_EXISTS 80U
 /* "\", three characters of prefix, four hexadecimal digits and ".TMP". */
 #define TEMP_NAME_MAX 12U
@@ -1110,9 +1111,34 @@ BOOL WINAPI k32_RemoveDirectoryA(const char *lpPathName)
 }
 
 /*
+ * Q77DRV xdrive: a move to another drive is a copy made anew, 5 where a name
+ * is there already (mv_onto), then the source's delete. A delete refused is
+ * tried once more with the source's attributes cleared, and the move answers
+ * TRUE whatever that second delete does, keeping the first refusal's error:
+ * a read-only source goes (mv_ro), an open one stays with its attributes
+ * cleared (mv_open). A directory is no file to copy (mv_dir, 5).
+ */
+static BOOL move_across(const char *from, const char *to)
+{
+    DWORD error = kernel32_file_copy_across(from, to, true);
+
+    if (error != ERROR_SUCCESS) {
+        return answered(error == ERROR_FILE_EXISTS ? ERROR_ACCESS_DENIED : error);
+    }
+    error = ask_named(FS_OP_DELETE, from, NULL, 0, NULL);
+    if (error != ERROR_SUCCESS) {
+        (void) ask_named(FS_OP_SET_ATTRIBUTES, from, NULL, NORMAL_ATTRIBUTES, NULL);
+        (void) ask_named(FS_OP_DELETE, from, NULL, 0, NULL);
+    }
+    thread_set_last_error(error);
+
+    return TRUE;
+}
+
+/*
  * A served drive's server moves it, by Q56DIR's rules (mv), to a name on the
- * same drive; another drive is ERROR_NOT_SAME_DEVICE (PROVISIONAL: Windows 95
- * copies a file across drives, which nothing here has asked for).
+ * same drive; another drive's name takes a copy and a delete (move_across).
+ * A name no server serves is not the same device (PROVISIONAL).
  */
 BOOL WINAPI k32_MoveFileA(const char *lpExistingFileName, const char *lpNewFileName)
 {
@@ -1137,7 +1163,7 @@ BOOL WINAPI k32_MoveFileA(const char *lpExistingFileName, const char *lpNewFileN
             return answered(error);
         }
         if ((full[0] | 0x20) != (full2[0] | 0x20)) {
-            return answered(ERROR_NOT_SAME_DEVICE);
+            return move_across(full, full2);
         }
         return answered(ask_named(FS_OP_MOVE, full, full2, 0, NULL));
     case NameUnserved:
@@ -1333,10 +1359,10 @@ DWORD WINAPI k32_FindFirstFileA(const char *lpFileName, void *lpFindFileData)
 
 /*
  * Q56DIR copy: both names on one served drive, the copy made by its server,
- * and a success leaves the last error at 0 (copy_new, copy_over, copy_ro).
- * A file on no served drive is not found, nor a copy's directory there
- * (PROVISIONAL); names on two drives are not the same device (PROVISIONAL:
- * each server copies on its own drive, and only C: is served).
+ * and a success leaves the last error at 0 (copy_new, copy_over, copy_ro);
+ * Q77DRV xdrive: names on two drives, the copy made by both servers
+ * (kernel32_file_copy_across), by the same rules. A file on no served drive
+ * is not found, nor a copy's directory there (PROVISIONAL).
  */
 BOOL WINAPI k32_CopyFileA(const char *lpExistingFileName, const char *lpNewFileName,
                           BOOL bFailIfExists)
@@ -1364,9 +1390,10 @@ BOOL WINAPI k32_CopyFileA(const char *lpExistingFileName, const char *lpNewFileN
         break;
     }
     if ((from[0] | 0x20) != (to[0] | 0x20)) {
-        return answered(ERROR_NOT_SAME_DEVICE);
+        error = kernel32_file_copy_across(from, to, bFailIfExists != FALSE);
+    } else {
+        error = ask_named(FS_OP_COPY, from, to, bFailIfExists ? 1U : 0U, NULL);
     }
-    error = ask_named(FS_OP_COPY, from, to, bFailIfExists ? 1U : 0U, NULL);
     if (error != ERROR_SUCCESS) {
         return answered(error);
     }

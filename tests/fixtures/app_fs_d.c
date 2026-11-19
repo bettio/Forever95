@@ -91,6 +91,15 @@ __declspec(dllimport) int __stdcall WriteFile(void *hFile, const void *lpBuffer,
                                               void *lpOverlapped);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) int __stdcall DeleteFileA(const char *lpFileName);
+__declspec(dllimport) int __stdcall CopyFileA(const char *lpExistingFileName,
+                                              const char *lpNewFileName, int bFailIfExists);
+__declspec(dllimport) int __stdcall MoveFileA(const char *lpExistingFileName,
+                                              const char *lpNewFileName);
+__declspec(dllimport) int __stdcall SetFileAttributesA(const char *lpFileName,
+                                                       unsigned long dwFileAttributes);
+__declspec(dllimport) int __stdcall SetFileTime(void *hFile, const FILETIME *lpCreationTime,
+                                                const FILETIME *lpLastAccessTime,
+                                                const FILETIME *lpLastWriteTime);
 __declspec(dllimport) unsigned long __stdcall GetFileAttributesA(const char *lpFileName);
 __declspec(dllimport) void *__stdcall FindFirstFileA(const char *lpFileName,
                                                     WIN32_FIND_DATAA *lpFindFileData);
@@ -134,13 +143,20 @@ __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 #define GENERIC_WRITE 0x40000000UL
 #define CREATE_NEW 1UL
 #define OPEN_EXISTING 3UL
+#define FILE_ATTRIBUTE_READONLY 0x01UL
+#define FILE_ATTRIBUTE_HIDDEN 0x02UL
+#define FILE_ATTRIBUTE_DIRECTORY 0x10UL
+#define FILE_ATTRIBUTE_ARCHIVE 0x20UL
 #define FILE_ATTRIBUTE_NORMAL 0x80UL
+#define FILE_SHARE_READ 1UL
+#define FILE_SHARE_WRITE 2UL
 #define DRIVE_NO_ROOT_DIR 1U
 #define DRIVE_FIXED 3U
 #define FILE_BEGIN 0UL
 #define FILE_END 2UL
 #define HFILE_ERROR 0xFFFFFFFFU
 #define ERROR_ACCESS_DENIED 5UL
+#define ERROR_FILE_EXISTS 80UL
 #define ERROR_CANNOT_MAKE 82UL
 #define ERROR_DISK_FULL 112UL
 #define ERROR_BUFFER_OVERFLOW 111UL
@@ -245,6 +261,128 @@ static int check_files(void)
     CALL(right = DeleteFileA("D:\\A.TXT") && right);
     CALL(right = GetFileAttributesA("D:\\A.TXT") == INVALID_FILE_ATTRIBUTES && right);
     CALL(right = CreateDirectoryA("D:\\SUB", 0) && RemoveDirectoryA("D:\\SUB") && right);
+    return right;
+}
+
+/* 1999-01-02 03:04:06, a moment no file here is stamped with but by SetFileTime. */
+static const FILETIME old_time = {0x8EFE1700UL, 0x01BE35FCUL};
+
+static int same_time(const FILETIME *one, const FILETIME *two)
+{
+    return one->dwLowDateTime == two->dwLowDateTime && one->dwHighDateTime == two->dwHighDateTime;
+}
+
+/* What a search finds of one name: 0 when it finds nothing. */
+static int find_one(const char *name, WIN32_FIND_DATAA *found)
+{
+    void *search;
+
+    CALL(search = FindFirstFileA(name, found));
+    if (search == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    CALL(FindClose(search));
+    return 1;
+}
+
+/* A file of the bytes given, made anew, its three times old_time and then its attributes. */
+static int make_dated(const char *name, const char *bytes, unsigned long count,
+                      unsigned long attributes)
+{
+    unsigned long done = 0;
+    void *file;
+    int right;
+
+    CALL(file = CreateFileA(name, GENERIC_READ | GENERIC_WRITE, 0, 0, CREATE_NEW,
+                            FILE_ATTRIBUTE_NORMAL, 0));
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    CALL(right = WriteFile(file, bytes, count, &done, 0) && done == count);
+    CALL(right = SetFileTime(file, &old_time, &old_time, &old_time) && right);
+    CALL(CloseHandle(file));
+    CALL(right = SetFileAttributesA(name, attributes) && right);
+    return right;
+}
+
+/* A call's answer and the last error it left, put back to KEPT for the next. */
+static int answered(int got, int answer, unsigned long error)
+{
+    int right = (got != 0) == (answer != 0) && GetLastError() == error;
+
+    SetLastError(KEPT);
+
+    return right;
+}
+
+/*
+ * Q77DRV xdrive: a copy to another drive has the bytes, attributes and write
+ * stamp, a creation time of its own, and the source's access dated today;
+ * asked to refuse a name there, 80. A move onto a name there is 5, both
+ * kept; a read-only source moves, TRUE with 5; an open one is copied and
+ * kept, its attributes cleared, TRUE with 5; a directory is 5.
+ */
+static int check_across(void)
+{
+    WIN32_FIND_DATAA source;
+    WIN32_FIND_DATAA copy;
+    char buffer[8];
+    unsigned long done = 0;
+    void *file;
+    int right;
+    int got;
+
+    SetLastError(KEPT);
+    if (!make_dated("C:\\XS.TXT", "hello", 5, FILE_ATTRIBUTE_ARCHIVE | FILE_ATTRIBUTE_HIDDEN)) {
+        return 0;
+    }
+    CALL(got = CopyFileA("C:\\XS.TXT", "D:\\XS.TXT", 1));
+    right = answered(got, 1, 0) && find_one("C:\\XS.TXT", &source) &&
+            find_one("D:\\XS.TXT", &copy) &&
+            copy.dwFileAttributes == (FILE_ATTRIBUTE_ARCHIVE | FILE_ATTRIBUTE_HIDDEN) &&
+            copy.nFileSizeLow == 5 && same_time(&copy.ftLastWriteTime, &old_time) &&
+            !same_time(&copy.ftCreationTime, &old_time) &&
+            !same_time(&source.ftLastAccessTime, &old_time) &&
+            same_time(&source.ftLastWriteTime, &old_time);
+    CALL(file = CreateFileA("D:\\XS.TXT", GENERIC_READ, 0, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
+                            0));
+    if (file != INVALID_HANDLE_VALUE) {
+        CALL(right = ReadFile(file, buffer, sizeof(buffer), &done, 0) && done == 5 &&
+                     app_bytes_equal(buffer, "hello", 5) && right);
+        CALL(CloseHandle(file));
+    }
+    CALL(got = CopyFileA("C:\\XS.TXT", "D:\\XS.TXT", 1));
+    right = answered(got, 0, ERROR_FILE_EXISTS) && right;
+    CALL(got = MoveFileA("C:\\XS.TXT", "D:\\XS.TXT"));
+    right = answered(got, 0, ERROR_ACCESS_DENIED) && right;
+    CALL(right = GetFileAttributesA("C:\\XS.TXT") != INVALID_FILE_ATTRIBUTES && right);
+
+    CALL(right = SetFileAttributesA("C:\\XS.TXT", FILE_ATTRIBUTE_READONLY) && right);
+    CALL(got = MoveFileA("C:\\XS.TXT", "D:\\XR.TXT"));
+    right = answered(got, 1, ERROR_ACCESS_DENIED) && right;
+    CALL(right = GetFileAttributesA("C:\\XS.TXT") == INVALID_FILE_ATTRIBUTES &&
+                 GetFileAttributesA("D:\\XR.TXT") == FILE_ATTRIBUTE_READONLY && right);
+
+    right = make_dated("C:\\XO.TXT", "open", 4, FILE_ATTRIBUTE_ARCHIVE) && right;
+    CALL(file = CreateFileA("C:\\XO.TXT", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0,
+                            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0));
+    CALL(got = MoveFileA("C:\\XO.TXT", "D:\\XO.TXT"));
+    right = answered(got, 1, ERROR_ACCESS_DENIED) && file != INVALID_HANDLE_VALUE && right;
+    if (file != INVALID_HANDLE_VALUE) {
+        CALL(CloseHandle(file));
+    }
+    CALL(right = GetFileAttributesA("C:\\XO.TXT") == FILE_ATTRIBUTE_NORMAL &&
+                 GetFileAttributesA("D:\\XO.TXT") == FILE_ATTRIBUTE_ARCHIVE && right);
+
+    CALL(got = MoveFileA("C:\\W95T", "D:\\W95T"));
+    right = answered(got, 0, ERROR_ACCESS_DENIED) && right;
+    CALL(got = CopyFileA("C:\\W95T", "D:\\W95T", 0));
+    right = answered(got, 0, ERROR_ACCESS_DENIED) && right;
+    CALL(right = GetFileAttributesA("D:\\W95T") == INVALID_FILE_ATTRIBUTES && right);
+
+    CALL(SetFileAttributesA("D:\\XR.TXT", FILE_ATTRIBUTE_NORMAL));
+    CALL(right = DeleteFileA("D:\\XS.TXT") && DeleteFileA("D:\\XR.TXT") &&
+                 DeleteFileA("D:\\XO.TXT") && DeleteFileA("C:\\XO.TXT") && right);
     return right;
 }
 
@@ -553,6 +691,9 @@ void mainCRTStartup(void)
     }
     if (check_files()) {
         checks |= APP_FS_D_FILES;
+    }
+    if (check_across()) {
+        checks |= APP_FS_D_ACROSS;
     }
     if (check_current()) {
         checks |= APP_FS_D_CURRENT;
