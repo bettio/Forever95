@@ -62,11 +62,22 @@ binaries and results come back here.
      its window reads "Q77 INSERT", the one labelled W95TCD2 at "Q77 SWAP",
      and takes it out at "Q77 EJECT" (`HOST/CDMEDIA.SH` makes both; over QMP,
      `blockdev-change-medium` and `eject` on `ide1-cd0`). Each wait gives up
-     after 15 s and says so.
+     after 15 s and says so;
+   - for Q88DRV2, the same second disk and the CD-ROM drive left empty.
 
    `C:\MAKEALL.BAT <list>` runs one of `LISTS\` after the build in place of
    the whole AUTO.LST, into `RESULTS\<list>.TXT`: RESUME and DISK for the sixth
-   and seventh runs, RUN8 for the eighth.
+   and seventh runs, RUN8 for the eighth, RUN9 for the ninth.
+
+   The ninth run also photographs Explorer, on a copy of the image made after
+   RUN9 and switched to it (copy B). `HOST/PRUNE.SH prune` empties the Start
+   menu but for Accessories and StartUp, empties the Desktop, SendTo and
+   Recent folders, puts the games and GALLERY in their folders and marks the
+   copy; under Program Manager, `RUNAUTO RUN9P` then runs SHOTS `/prune`,
+   which sets Explorer's policies and makes the fixture folder. `SHELL.SH`
+   makes Explorer the shell, and `PRUNE.SH run` has WIN.INI's `run=` start
+   TSTRUNW, TSTRUN built as a Windows program, which runs RUN9E with no
+   console window in the pictures and shows its verdict in a box.
 
 3. **Read the results back out** into a directory of their own:
 
@@ -102,8 +113,8 @@ binaries and results come back here.
   source against the guest's headers), `SYNCIN.SH` and `SYNCOUT.SH` (in and out
   of the image), `MKART.PY` (draws the probes' own bitmaps, icons and cursors,
   so no Windows 95 picture is ever needed), `SHELL.SH` (makes Program
-  Manager or Explorer the guest's shell), `DISK2.SH` (the small second disk)
-  and `CDMEDIA.SH` (Q77MED's two discs).
+  Manager or Explorer the guest's shell), `DISK2.SH` (the small second disk),
+  `CDMEDIA.SH` (Q77MED's two discs) and `PRUNE.SH` (the ninth run's copy B).
 - `CATALOG.TSV` is the machine-readable index of every fixture.
 - `REF/OSR2/` holds the built binaries, logs and results captured from the
   reference machine, but not the 14 programs that have Visual C++'s C runtime

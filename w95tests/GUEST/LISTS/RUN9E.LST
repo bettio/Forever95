@@ -1,8 +1,9 @@
 ; W95T list for run 9's copy B, capture boot (Explorer as the shell): started
 ; by TSTRUNW from WIN.INI's run= line (HOST/PRUNE.SH run ...), so no console
-; window shows. The delete and Recycle Bin entries run last, as they delete
-; from the fixture folder. It holds AUTO.LST's own lines; CHECK.PY refuses any
-; other.
+; window shows. The delete and Recycle Bin entries run after the other
+; captures, as they delete from the fixture folder; the probes that measure
+; Explorer's tray and the printer-less boxes run last, as they add to the
+; taskbar. It holds AUTO.LST's own lines; CHECK.PY refuses any other.
 SHOTSD 0 LINE - OUT\BIN\SHOTS.EXE /desktop
 SHOTSD2 0 LINE - OUT\BIN\SHOTS.EXE /desktop2
 SHOTSS 0 LINE - OUT\BIN\SHOTS.EXE /startmouse
@@ -25,3 +26,6 @@ SHOTSA4 0 LINE - OUT\BIN\SHOTS.EXE /alttab
 SHOTSB 0 LINE - OUT\BIN\SHOTS.EXE /delete
 SHOTSB3 0 LINE - OUT\BIN\SHOTS.EXE /delete2
 SHOTSB2 0 LINE - OUT\BIN\SHOTS.EXE /recycle
+Q83TRAY 0 LINE - OUT\BIN\Q83ACT.EXE /tray
+Q85TRAY 0 LINE - OUT\BIN\Q85SHL2.EXE /tray
+Q86BARE 0 LINE - OUT\BIN\Q86CDLG.EXE /bare
