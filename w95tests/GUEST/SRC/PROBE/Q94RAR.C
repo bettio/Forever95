@@ -577,6 +577,8 @@ static int q94_install_run(void)
         return 0;
     }
     q94_copy(command, q94_installer, sizeof(command));
+    /* A copy synced again has lost C:\W95T\TMP (run 10's copy B: error 0x10B). */
+    CreateDirectoryA(Q94_TMP, NULL);
     if (!q94_start(command, Q94_TMP, &process)) {
         probe_start("setup");
         probe_str("started", "0");
@@ -826,6 +828,7 @@ static void q94_install(void)
 static void q94_ensure(void)
 {
     char program[MAX_PATH];
+    int installed;
 
     q94_join(program, Q94_HOME, "WinRAR.exe");
     if (q94_exists(program)) {
@@ -835,9 +838,11 @@ static void q94_ensure(void)
         q94_pre_save(1);
     }
     q94_quiet = 1;
+    installed = q94_install_run();
     probe_start("ensure");
-    probe_u32("installed", q94_install_run());
+    probe_u32("installed", installed);
     probe_end();
+    probe_check(installed, "installed first");
     q94_quiet = 0;
 }
 
@@ -926,6 +931,7 @@ static void q94_extract(void)
         probe_str("started", "0");
         probe_hex("err", GetLastError());
         probe_end();
+        probe_check(0, "WinRAR started");
         return;
     }
     main_window = q94_wait_window(NULL, NULL, NULL, Q94_PAGE_MS);
@@ -1117,6 +1123,7 @@ static void q94_unrar(void)
     probe_u32("ended", ended);
     probe_hex("code", code);
     probe_end();
+    probe_check(ended, "UnRAR ended");
     q94_output(Q94_ULOG);
     q94_tree("uout", Q94_UOUT, 1);
     q94_tree("uoutx", Q94_UOUT "\\Example", 1);
