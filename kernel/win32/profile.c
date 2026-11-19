@@ -57,13 +57,8 @@ static bool line_at(const ProfileText *text, uint32_t at, ProfileLine *line)
         index++;
     }
     line->start = at;
-    if (index < text->length) {
-        line->end = index + 1;
-        line->content_end = index > at && text->bytes[index - 1] == '\r' ? index - 1 : index;
-    } else {
-        line->end = text->length;
-        line->content_end = text->length;
-    }
+    line->end = index < text->length ? index + 1 : index;
+    line->content_end = index > at && text->bytes[index - 1] == '\r' ? index - 1 : index;
 
     return true;
 }

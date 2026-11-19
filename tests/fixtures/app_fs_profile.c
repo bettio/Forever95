@@ -18,9 +18,10 @@
  * once C:\WINDOWS is there, SYSTEM.INI is made from its text. An unmount
  * writes back what the cache holds first, and a file on C: while it is not
  * mounted is as on a drive with no medium: read, the default; written,
- * refused; and nothing kept for when it is mounted again. A file too long to be
- * read whole is read up to the cut and never written. It reports what it
- * found in its exit status (ADR-029).
+ * refused; and nothing kept for when it is mounted again. A file too long to
+ * be read whole is read up to the cut, takes the writes that keep its text
+ * within it, and is written back cut. It reports what it found in its exit
+ * status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -296,16 +297,38 @@ static int check_unmount(void)
            reads("C:\\P5.INI", "s", "k", "d", ERROR_FILE_NOT_FOUND) && absent("C:\\P5.INI");
 }
 
+/* A file's size, read past the profile calls into big. */
+static int size_is(const char *name, unsigned long expected)
+{
+    unsigned long done = 0;
+    void *file;
+    int read;
+
+    CALL(file = CreateFileA(name, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0,
+                            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0));
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    CALL(read = ReadFile(file, big, sizeof(big), &done, 0));
+    CloseHandle(file);
+
+    return read && done == expected;
+}
+
 /*
- * A file read cut, past 0xFFF0 bytes, is read up to the cut, and a write to
- * it answers FALSE: written back, it would lose what follows the cut
- * (PROVISIONAL: B4).
+ * Q78PROF cut: only a file's first 65,501 bytes are read, so [t] at its end
+ * is not there. A write that needs more, a section of its own, is refused
+ * and the file kept whole (w_last); one that keeps the text within them is
+ * taken, and the write-back leaves the file 65,501 bytes long (w_first),
+ * though a refused write came between.
  */
 static int check_cut(void)
 {
     static const char head[] = "[s]\r\nk=v\r\n";
+    static const char tail[] = "[t]\r\nlast=1\r\n";
     unsigned long at = 0;
     unsigned long index;
+    unsigned long whole;
 
     for (index = 0; head[index] != '\0'; index++) {
         big[at++] = head[index];
@@ -318,11 +341,20 @@ static int check_cut(void)
         big[at++] = '\r';
         big[at++] = '\n';
     }
+    for (index = 0; tail[index] != '\0'; index++) {
+        big[at++] = tail[index];
+    }
     big[at] = '\0';
+    whole = at;
 
     return raw_write("C:\\CUT.INI", big) && reads("C:\\CUT.INI", "s", "k", "v", SENTINEL) &&
-           writes("C:\\CUT.INI", "s", "k", "w", 0, SENTINEL) && flushes("C:\\CUT.INI", SENTINEL) &&
-           reads("C:\\CUT.INI", "s", "k", "v", SENTINEL);
+           reads("C:\\CUT.INI", "t", "last", "d", SENTINEL) &&
+           writes("C:\\CUT.INI", "t", "last", "2", 0, SENTINEL) &&
+           flushes("C:\\CUT.INI", SENTINEL) && size_is("C:\\CUT.INI", whole) &&
+           writes("C:\\CUT.INI", "s", "k", "w", 1, SENTINEL) &&
+           writes("C:\\CUT.INI", "t", "last", "2", 0, SENTINEL) &&
+           flushes("C:\\CUT.INI", SENTINEL) && size_is("C:\\CUT.INI", 65501UL) &&
+           reads("C:\\CUT.INI", "s", "k", "w", SENTINEL);
 }
 
 void mainCRTStartup(void)

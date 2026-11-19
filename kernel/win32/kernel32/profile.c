@@ -51,7 +51,7 @@
  */
 
 /* What a file's text may grow to in the cache, past the cut it is read with (PROVISIONAL). */
-#define PROFILE_TEXT_CAPACITY 0x20000U
+#define PROFILE_TEXT_CAPACITY PROFILE_CUT
 /* The names, values and defaults a call copies in, and the lists it answers with. */
 #define PROFILE_SCRATCH_SIZE 0x20000U
 #define PROFILE_NAME_SIZE 1024U
@@ -103,9 +103,8 @@ static struct
     uint32_t epoch;
     /* No file was there (2), or no directory either (3): the error its load said. */
     DWORD missing;
-    /* Read from a file that was there, and cut at PROFILE_CUT. */
+    /* Read from a file that was there, its first PROFILE_CUT bytes. */
     bool from_file;
-    bool cut;
     bool dirty;
     /* The open the cache's load or write-back holds while it waits. */
     KernelFile open;
@@ -268,7 +267,6 @@ static void load_memory(profile_backing_t backing)
     profiles.backing = backing;
     profiles.missing = file != NULL ? ERROR_SUCCESS : ERROR_FILE_NOT_FOUND;
     profiles.from_file = false;
-    profiles.cut = false;
     profiles.dirty = false;
 }
 
@@ -352,7 +350,6 @@ static DWORD load(const char *path)
         profiles.backing = ProfileBackingDisk;
         profiles.missing = ERROR_SUCCESS;
         profiles.from_file = true;
-        profiles.cut = size > PROFILE_CUT;
         profiles.dirty = false;
         profiles.cached = true;
         return ERROR_SUCCESS;
@@ -362,7 +359,6 @@ static DWORD load(const char *path)
         profiles.backing = ProfileBackingNoMedium;
         profiles.missing = ERROR_SUCCESS;
         profiles.from_file = false;
-        profiles.cut = false;
         profiles.dirty = false;
         profiles.cached = true;
         return ERROR_SUCCESS;
@@ -373,7 +369,6 @@ static DWORD load(const char *path)
         profiles.backing = ProfileBackingDisk;
         profiles.missing = error;
         profiles.from_file = false;
-        profiles.cut = false;
         profiles.dirty = false;
         profiles.cached = true;
         return error;
@@ -396,9 +391,9 @@ static void say(DWORD error)
 
 /*
  * Whether a write may change the cache's text: not on a drive whose
- * directory is not there (Q71INI nodir), nor in a file read cut, which would
- * lose its end (PROVISIONAL: B4), nor on a drive with no medium, which says
- * so (Q77DRV ini_set: 21).
+ * directory is not there (Q71INI nodir), nor on a drive with no medium,
+ * which says so (Q77DRV ini_set: 21). A file read cut takes writes the text
+ * has room for, and loses its end at the write-back (Q78PROF w_first).
  */
 static bool writable(void)
 {
@@ -407,21 +402,22 @@ static bool writable(void)
         return false;
     }
 
-    return !(profiles.backing == ProfileBackingDisk &&
-             (profiles.missing == ERROR_PATH_NOT_FOUND || profiles.cut));
+    return !(profiles.backing == ProfileBackingDisk && profiles.missing == ERROR_PATH_NOT_FOUND);
 }
 
 /*
  * What a write changed kept: in memory at once, or in the cache until it is
  * written back. Any write leaves the cache to be written back, even one
  * that changed nothing (Q71INI delete_new: the file is there after the
- * flush). When it cannot be kept, the file is as it was.
+ * flush). When it cannot be kept, the file is as it was. A change the text
+ * had no room for changed nothing, so a cache's earlier writes still wait
+ * for their write-back (Q78PROF w_last: refused, the file kept whole).
  */
 static bool keep(bool done)
 {
-    if (done && profiles.backing == ProfileBackingDisk) {
-        profiles.dirty = true;
-        return true;
+    if (profiles.backing == ProfileBackingDisk) {
+        profiles.dirty = profiles.dirty || done;
+        return done;
     }
     if (done && memory_store(profiles.path, profiles.text.bytes, profiles.text.length)) {
         profiles.dirty = profiles.backing == ProfileBackingStandIn;

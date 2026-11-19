@@ -18,8 +18,9 @@ extern "C" {
  * An INI file's text as the profile calls read and change it, byte for byte
  * as Windows 95 did (ADR-191; Q71INI, Q53GAME and Q18RES):
  *
- *   - only LF ends a line, and a CR right before it is no part of the line,
- *     so a file of CR-only line ends is a single line;
+ *   - only LF ends a line, and a CR right before it, or at the text's very
+ *     end, is no part of the line (Q78PROF cut: "last=1\r" with its LF past
+ *     the cut reads "1"), so a file of CR-only line ends is a single line;
  *   - a line whose first byte past its blanks (spaces and tabs) is '[' starts
  *     a section, named by what lies between it and the first ']' as it is,
  *     blanks and all; without a ']' it starts a section nothing can name, and
@@ -39,8 +40,12 @@ extern "C" {
  *     Q18RES m, Q78PROF marks: all 70).
  */
 
-/* How much of a file the calls read: Q71INI's 65,000 bytes whole, 65,534 cut (PROVISIONAL). */
-#define PROFILE_CUT 0xFFF0U
+/*
+ * How much of a file the calls read, and how long a write may make the text
+ * (Q78PROF cut: "last=1" ending at byte 65,501 read whole, at 65,502 read
+ * "last="; w_first: a file of 66,000 bytes written back 65,501 long).
+ */
+#define PROFILE_CUT 65501U
 
 typedef struct ProfileText
 {

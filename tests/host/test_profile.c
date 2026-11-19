@@ -490,6 +490,15 @@ static void test_q78_lists(void)
     expect_sections("[] first (78:238)", 256, 4, "\0s\0\0", 4);
 }
 
+/* Q78PROF cut: a text cut between a line's CR and its LF reads that line without the CR. */
+static void test_q78_cut(void)
+{
+    LOAD("[t]\r\nlast=1\r");
+    expect_get("the CR at the end is no part of the value (78:87)", "t", "last", "1", 1);
+    LOAD("[t]\r\nlast=1");
+    expect_get("nor is anything missing without it (78:88)", "t", "last", "1", 1);
+}
+
 /*
  * Q78PROF's loads and lists: a loaded line loses its leading blanks and
  * those around its first '=', a written one keeps them, and a section lists
@@ -551,6 +560,7 @@ void test_profile(void)
     test_q53game();
     test_q18res();
     test_q78_lists();
+    test_q78_cut();
     test_q78_lines();
     test_marks();
 }
