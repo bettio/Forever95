@@ -143,7 +143,15 @@ void profile_text_delete_section(ProfileText *text, const char *section);
 
 /**
  * @brief WritePrivateProfileSectionA: a section's lines replaced by @p lines,
- *        NUL-separated "key=value" entries ending in an empty one
+ *        NUL-separated entries ending in an empty one
+ *
+ * Q78PROF secwrite: a section there loses every line up to the next header,
+ * its comments and blank lines too, and gets the entries, each with its
+ * CR LF, then a blank line when a header follows (ws_replace, ws_odd,
+ * ws_empty). A new one goes at the end after "\r\n\r\n", each entry after a
+ * CR LF of its own, so its last line has no end (ws_new). An entry is kept
+ * up to its first control character. PROVISIONAL: a section with no header
+ * after it, a header with no line end, and a new section in an empty text.
  *
  * @return false when the text has no room for them
  */

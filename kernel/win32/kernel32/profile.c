@@ -694,9 +694,9 @@ static DWORD get_section(const char *lpAppName, char *lpReturnedString, DWORD nS
 }
 
 /*
- * WritePrivateProfileSectionA: the section's lines replaced by the
- * "key=value" strings given, NUL after each and one more at the end; NULL
- * deletes the section (unmeasured, PROVISIONAL: B4).
+ * WritePrivateProfileSectionA: the section's lines replaced by the strings
+ * given, NUL after each and one more at the end (profile_text_set_section);
+ * NULL deletes the section (Q78PROF ws_null).
  */
 static BOOL write_section(const char *lpAppName, const char *lpString, const char *lpFileName)
 {

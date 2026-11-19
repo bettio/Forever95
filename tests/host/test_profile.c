@@ -348,14 +348,37 @@ static void test_writes(void)
     host_expect("a long value", profile_text_set(&text, "v", "w", "WWWWWWWWWWWWWWWWWWWWWWWWWWW"));
     EXPECT_TEXT("written whole", "[v]\r\nnext=1\r\nw=WWWWWWWWWWWWWWWWWWWWWWWWWWW\r\n");
 
-    /* WritePrivateProfileSectionA: unmeasured, PROVISIONAL. */
-    LOAD("[a]\r\nk1=v1\r\n;c\r\n[b]\r\nx=1\r\n");
+    /* Q78PROF secwrite: WritePrivateProfileSectionA, each step flushed (78:101-160). */
+    LOAD("[a]\r\nk1=v1\r\n; comment in a\r\nk2=v2\r\n\r\n[b]\r\nx=1\r\n");
     host_expect("a section's lines replaced",
-                profile_text_set_section(&text, "a", (const uint8_t *) "n=1\0m=2\0", 9));
-    EXPECT_TEXT("the comment stays after them", "[a]\r\nn=1\r\nm=2\r\n;c\r\n[b]\r\nx=1\r\n");
-    host_expect("a new section's",
-                profile_text_set_section(&text, "c", (const uint8_t *) "z=9\0", 5));
-    EXPECT_TEXT("at the end", "[a]\r\nn=1\r\nm=2\r\n;c\r\n[b]\r\nx=1\r\n\r\n[c]\r\nz=9\r\n");
+                profile_text_set_section(&text, "a", (const uint8_t *) "n1=1\0n2=2\0", 11));
+    EXPECT_TEXT("its comment gone, a blank line before [b] (78:106-112)",
+                "[a]\r\nn1=1\r\nn2=2\r\n\r\n[b]\r\nx=1\r\n");
+    reload();
+    host_expect("a new section",
+                profile_text_set_section(&text, "c", (const uint8_t *) "z=26\0", 6));
+    EXPECT_TEXT("after two blank lines, its last line with no end (78:115-125)",
+                "[a]\r\nn1=1\r\nn2=2\r\n\r\n[b]\r\nx=1\r\n\r\n\r\n[c]\r\nz=26");
+    reload();
+    host_expect("odd lines", profile_text_set_section(
+                                 &text, "b", (const uint8_t *) "plain\0  y = 2 \0;c=3\0", 22));
+    EXPECT_TEXT("as given, one blank line of two left (78:129-140)",
+                "[a]\r\nn1=1\r\nn2=2\r\n\r\n[b]\r\nplain\r\n  y = 2 \r\n;c=3\r\n\r\n[c]\r\nz=26");
+    reload();
+    host_expect("no lines", profile_text_set_section(&text, "a", (const uint8_t *) "\0", 2));
+    EXPECT_TEXT("[a] and a blank line, y loaded again (78:143-152)",
+                "[a]\r\n\r\n[b]\r\nplain\r\ny=2 \r\n;c=3\r\n\r\n[c]\r\nz=26");
+    reload();
+    profile_text_delete_section(&text, "b");
+    EXPECT_TEXT("[b] gone but its comment (78:155-160)", "[a]\r\n\r\n;c=3\r\n[c]\r\nz=26");
+    LOAD("[c]\r\nz=26");
+    host_expect("the last section's",
+                profile_text_set_section(&text, "c", (const uint8_t *) "q=1\0", 5));
+    EXPECT_TEXT("each line ended, no blank line (PROVISIONAL)", "[c]\r\nq=1\r\n");
+    LOAD("[c]");
+    host_expect("a header with no line end",
+                profile_text_set_section(&text, "c", (const uint8_t *) "q=1\0", 5));
+    EXPECT_TEXT("gets one first (PROVISIONAL)", "[c]\r\nq=1\r\n");
 
     LOAD("[a]\r\nk=v\r\n");
     text.capacity = 12;

@@ -684,45 +684,92 @@ void profile_text_delete_section(ProfileText *text, const char *section)
     }
 }
 
+/* The next entry of a list WritePrivateProfileSectionA was given: false past the last. */
+static bool next_given(const uint8_t *lines, uint32_t length, uint32_t *start, ProfileSpan *entry)
+{
+    uint32_t end = *start;
+
+    if (*start >= length || lines[*start] == 0) {
+        return false;
+    }
+    while (end < length && lines[end] != 0) {
+        end++;
+    }
+    entry->start = *start;
+    for (entry->length = 0;
+         entry->start + entry->length < end && lines[entry->start + entry->length] >= 0x20;
+         entry->length++) {
+    }
+    *start = end + 1;
+
+    return true;
+}
+
+/* The entries' bytes, each with a CR LF. */
+static uint32_t given_length(const uint8_t *lines, uint32_t length)
+{
+    ProfileSpan entry;
+    uint32_t count = 0;
+
+    for (uint32_t start = 0; next_given(lines, length, &start, &entry);) {
+        count += entry.length + 2;
+    }
+
+    return count;
+}
+
+/* A section there: every line after its header gone, the entries in their place. */
+static bool replace_section(ProfileText *text, const ProfileLine *header, const uint8_t *lines,
+                            uint32_t length)
+{
+    ProfileLine line;
+    ProfileSpan entry;
+    uint32_t end = header->end;
+
+    while (line_at(text, end, &line) && !ends_section(text, &line)) {
+        end = line.end;
+    }
+
+    uint32_t lead = header->end == header->content_end ? 2U : 0U;
+    uint32_t trail = end < text->length ? 2U : 0U;
+    uint32_t at = header->end;
+
+    if (!splice(text, at, end - at, NULL, lead + given_length(lines, length) + trail)) {
+        return false;
+    }
+    at = fill(text, at, "\r\n", lead);
+    for (uint32_t start = 0; next_given(lines, length, &start, &entry);) {
+        at = fill(text, fill(text, at, lines + entry.start, entry.length), "\r\n", 2);
+    }
+    fill(text, at, "\r\n", trail);
+
+    return true;
+}
+
 bool profile_text_set_section(ProfileText *text, const char *section, const uint8_t *lines,
                               uint32_t length)
 {
     ProfileLine header;
-    uint32_t at;
+    ProfileSpan entry;
 
     if (find_section(text, section, &header)) {
-        empty_section(text, &header);
-        at = header.content_end;
-    } else {
-        uint32_t section_start = leading_blanks(section);
-        uint32_t name_length = written_length(section + section_start);
-        uint32_t lead = text->length != 0 ? 2U : 0U;
-
-        at = text->length;
-        if (!splice(text, at, 0, NULL, lead + 1 + name_length + 3)) {
-            return false;
-        }
-        at = fill(text,
-                  fill(text, fill(text, fill(text, at, "\r\n", lead), "[", 1),
-                       section + section_start, name_length),
-                  "]\r\n", 3);
-        /* The entries go before the header's own line end, as a key added to a section does. */
-        at -= 2;
+        return replace_section(text, &header, lines, length);
     }
-    for (uint32_t start = 0; start < length && lines[start] != 0;) {
-        uint32_t end = start;
-        uint32_t kept;
 
-        while (end < length && lines[end] != 0) {
-            end++;
-        }
-        for (kept = 0; start + kept < end && lines[start + kept] >= 0x20; kept++) {
-        }
-        if (!splice(text, at, 0, NULL, 2 + kept)) {
-            return false;
-        }
-        at = fill(text, fill(text, at, "\r\n", 2), lines + start, kept);
-        start = end + 1;
+    uint32_t section_start = leading_blanks(section);
+    uint32_t name_length = written_length(section + section_start);
+    uint32_t lead = text->length != 0 ? 4U : 0U;
+    uint32_t at = text->length;
+
+    if (!splice(text, at, 0, NULL, lead + 1 + name_length + 1 + given_length(lines, length))) {
+        return false;
+    }
+    at = fill(text,
+              fill(text, fill(text, fill(text, at, "\r\n\r\n", lead), "[", 1),
+                   section + section_start, name_length),
+              "]", 1);
+    for (uint32_t start = 0; next_given(lines, length, &start, &entry);) {
+        at = fill(text, fill(text, at, "\r\n", 2), lines + entry.start, entry.length);
     }
 
     return true;
