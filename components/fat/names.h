@@ -37,4 +37,13 @@ bool names_to_utf8(const char *ansi, char *out, uint32_t size);
  */
 void names_from_utf8(const char *utf8, char *out, uint32_t size);
 
+/**
+ * @brief Whether the last name of a UTF-8 path is longer than a long name may
+ *        be, each character counted by its lead byte
+ *
+ * FatFs finds such a name invalid, as it finds a character no name may hold;
+ * Windows 95 answers 5 for the first (Q72FLOP lname, Q77DRV longsub).
+ */
+bool names_too_long(const char *path);
+
 #endif /* _NAMES_H_ */

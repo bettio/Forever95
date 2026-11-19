@@ -141,7 +141,8 @@ static FatSearch *free_search(void)
 /*
  * Q56DIR find: a directory that is not there is 3, a pattern nothing matches
  * 2, and so is an empty one, which names the root itself ("C:\\"); a name
- * ending in '\\' names no pattern, 3 (sub_slash).
+ * ending in '\\' names no pattern, 3 (sub_slash). Q77DRV lfd: a pattern
+ * longer than a long name may be is 5, as an open of that name is.
  */
 void search_first(FsSlot *slot)
 {
@@ -156,6 +157,10 @@ void search_first(FsSlot *slot)
     }
     if (last[1] == '\0') {
         slot->error = last == name ? ERROR_FILE_NOT_FOUND : ERROR_PATH_NOT_FOUND;
+        return;
+    }
+    if (strlen(last + 1) > FF_MAX_LFN) {
+        slot->error = ERROR_ACCESS_DENIED;
         return;
     }
 

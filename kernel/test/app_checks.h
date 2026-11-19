@@ -1489,6 +1489,7 @@
 #define APP_FS_D_LONG 0x0040
 #define APP_FS_D_STACK_BALANCE 0x0080
 #define APP_FS_D_RELATIVE 0x0100
+#define APP_FS_D_FULL_DIRECTORY 0x0200
 
 /* fs.dirs, one bit per check the directories program makes (ADR-179). */
 #define APP_FS_DIRS_MAKE 0x0001

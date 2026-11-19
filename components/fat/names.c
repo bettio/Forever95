@@ -13,6 +13,7 @@
 #include "names.h"
 
 #include "codepage.h"
+#include "ff.h"
 
 bool names_to_utf8(const char *ansi, char *out, uint32_t size)
 {
@@ -100,4 +101,21 @@ void names_from_utf8(const char *utf8, char *out, uint32_t size)
         out[length++] = (char) byte;
     }
     out[length] = '\0';
+}
+
+bool names_too_long(const char *path)
+{
+    uint32_t characters = 0;
+
+    for (; *path != '\0'; path++) {
+        uint8_t byte = (uint8_t) *path;
+
+        if (byte == '\\' || byte == '/') {
+            characters = 0;
+        } else if ((byte & 0xC0) != 0x80) {
+            characters++;
+        }
+    }
+
+    return characters > FF_MAX_LFN;
 }

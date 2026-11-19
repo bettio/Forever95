@@ -389,27 +389,6 @@ static FRESULT sync_kept(FatFile *file)
     return result;
 }
 
-/*
- * Whether the last name in @p path is longer than a long name may be, each
- * character counted by its UTF-8 lead byte, as names_to_utf8 wrote it.
- */
-static bool name_too_long(const char *path)
-{
-    uint32_t characters = 0;
-
-    for (; *path != '\0'; path++) {
-        uint8_t byte = (uint8_t) *path;
-
-        if (byte == '\\' || byte == '/') {
-            characters = 0;
-        } else if ((byte & 0xC0) != 0x80) {
-            characters++;
-        }
-    }
-
-    return characters > FF_MAX_LFN;
-}
-
 /* A file no open names any more is closed, and deleted if an open asked for that. */
 static void settle(FatFile *file)
 {
@@ -449,8 +428,8 @@ void files_open(FsSlot *slot, const char *path)
      * measured).
      */
     if (!exists && found != FR_NO_FILE) {
-        slot->error = found == FR_INVALID_NAME && name_too_long(path) ? ERROR_ACCESS_DENIED
-                                                                      : fat_name_error(found);
+        slot->error = found == FR_INVALID_NAME && names_too_long(path) ? ERROR_ACCESS_DENIED
+                                                                       : fat_name_error(found);
         return;
     }
     if (exists && (info.fattrib & AM_DIR) != 0) {

@@ -12890,6 +12890,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: fs_d_long PASS"
             "CHECK: fs_d_full PASS"
             "CHECK: fs_d_root PASS"
+            "CHECK: fs_d_full_directory PASS"
             "CHECK: fs_d_relative PASS"
             "CHECK: fs_d_stack_balance PASS"
             "CHECK: volume_after_run PASS"

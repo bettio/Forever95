@@ -231,8 +231,10 @@ static void answer_attributes(FsSlot *slot)
 
     FRESULT result = f_stat(path, &info);
 
+    /* Q77DRV lat: a name longer than a long name may be is 5, as an open's is. */
     if (result != FR_OK) {
-        slot->error = fat_name_error(result);
+        slot->error = result == FR_INVALID_NAME && names_too_long(path) ? ERROR_ACCESS_DENIED
+                                                                        : fat_name_error(result);
         return;
     }
     if (separator && (info.fattrib & AM_DIR) == 0) {

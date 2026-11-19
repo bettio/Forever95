@@ -570,13 +570,17 @@ BOOL WINAPI k32_GetVolumeInformationA(const char *lpRootPathName, char *lpVolume
         thread_set_last_error(ERROR_NOACCESS);
         return FALSE;
     }
-    if (lpVolumeNameBuffer != NULL &&
-        !put_volume_name(lpVolumeNameBuffer, nVolumeNameSize, label)) {
-        return FALSE;
-    }
+    /*
+     * Q77DRV name8all: the file system's name is written before the label is
+     * found too long for its buffer (PROVISIONAL with both too short).
+     */
     if (lpFileSystemNameBuffer != NULL &&
         !put_volume_name(lpFileSystemNameBuffer, nFileSystemNameSize,
                          fat == 32 ? "FAT32" : "FAT")) {
+        return FALSE;
+    }
+    if (lpVolumeNameBuffer != NULL &&
+        !put_volume_name(lpVolumeNameBuffer, nVolumeNameSize, label)) {
         return FALSE;
     }
     if (lpVolumeNameBuffer != NULL && label[0] == '\0') {
@@ -926,8 +930,16 @@ DWORD WINAPI k32_GetFileAttributesA(const char *lpFileName)
         return INVALID_FILE_ATTRIBUTES;
     }
 
-    path_kind_t kind = resolve(lpFileName);
     char path[FILE_PATH_MAX];
+    DWORD refused = ERROR_SUCCESS;
+
+    /* Q77DRV lat: on a served drive, a full path of 260 or more is 206, as CreateFileA's is. */
+    if (served_name(lpFileName, path, &refused) == NameRefused) {
+        thread_set_last_error(refused);
+        return INVALID_FILE_ATTRIBUTES;
+    }
+
+    path_kind_t kind = resolve(lpFileName);
     volume_result_t result;
 
     if (kind == PathRefused || kind == PathEmpty) {

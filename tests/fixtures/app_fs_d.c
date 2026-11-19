@@ -142,6 +142,8 @@ __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 #define ERROR_ACCESS_DENIED 5UL
 #define ERROR_CANNOT_MAKE 82UL
 #define ERROR_DISK_FULL 112UL
+#define ERROR_BUFFER_OVERFLOW 111UL
+#define ERROR_FILENAME_EXCED_RANGE 206UL
 #define INFINITE 0xFFFFFFFFUL
 
 /* A last error no call here sets, to see it kept. */
@@ -196,8 +198,16 @@ static int check_volume(void)
             longest == 255 && flags == 0x4006UL && app_text_equal(file_system, "FAT");
     CALL(right = GetDiskFreeSpaceA("D:\\", &per_cluster, &per_sector, &free_clusters, &total) &&
                  right);
-    return right && per_cluster == 1 && per_sector == 512 && free_clusters == 2928 &&
-           total == 2928;
+    right = right && per_cluster == 1 && per_sector == 512 && free_clusters == 2928 &&
+            total == 2928;
+    app_fill(label, 'x', sizeof(label));
+    app_fill(file_system, 'x', sizeof(file_system));
+    SetLastError(KEPT);
+    CALL(right = !GetVolumeInformationA("D:\\", label, 8, &serial, 0, 0, file_system,
+                                        sizeof(file_system)) &&
+                 GetLastError() == ERROR_BUFFER_OVERFLOW && right);
+
+    return right && label[0] == 'x' && app_text_equal(file_system, "FAT");
 }
 
 /* A file made on D:, found, read back and deleted; a directory made and removed. */
@@ -273,11 +283,17 @@ static void long_name(char *out, unsigned long count)
     out[3 + count] = '\0';
 }
 
-/* Q72FLOP lname: a name of 255 characters is made, one of 256 is not, 5. */
+/*
+ * Q72FLOP lname: a name of 255 characters is made, one of 256 is not, 5;
+ * Q77DRV lfd and lat: nor is it found, 5, and a full path of 260 has no
+ * attributes, 206.
+ */
 static int check_long(void)
 {
-    static char name[260];
+    static char name[264];
+    WIN32_FIND_DATAA found;
     void *file;
+    unsigned long attributes;
     int right;
 
     long_name(name, 255);
@@ -290,7 +306,56 @@ static int check_long(void)
     long_name(name, 256);
     SetLastError(KEPT);
     CALL(file = CreateFileA(name, GENERIC_WRITE, 0, 0, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, 0));
-    return right && file == INVALID_HANDLE_VALUE && GetLastError() == ERROR_ACCESS_DENIED;
+    right = right && file == INVALID_HANDLE_VALUE && GetLastError() == ERROR_ACCESS_DENIED;
+    SetLastError(KEPT);
+    CALL(file = FindFirstFileA(name, &found));
+    right = right && file == INVALID_HANDLE_VALUE && GetLastError() == ERROR_ACCESS_DENIED;
+    SetLastError(KEPT);
+    CALL(attributes = GetFileAttributesA(name));
+    right = right && attributes == 0xFFFFFFFFUL && GetLastError() == ERROR_ACCESS_DENIED;
+    long_name(name, 257);
+    SetLastError(KEPT);
+    CALL(attributes = GetFileAttributesA(name));
+
+    return right && attributes == 0xFFFFFFFFUL && GetLastError() == ERROR_FILENAME_EXCED_RANGE;
+}
+
+/*
+ * Q77DRV md_in_full_dir and md_room: with no cluster free, a directory is not
+ * made, 112, in the root, which has room for its entry, as in a directory.
+ */
+static int check_full_directory(void)
+{
+    unsigned long per_cluster = 0;
+    unsigned long per_sector = 0;
+    unsigned long free_clusters = 0;
+    unsigned long total = 0;
+    unsigned long size;
+    void *file;
+    int right;
+
+    CALL(right = CreateDirectoryA("D:\\FD", 0));
+    CALL(file = CreateFileA("D:\\FILL.DAT", GENERIC_WRITE, 0, 0, CREATE_NEW,
+                            FILE_ATTRIBUTE_NORMAL, 0));
+    CALL(right = GetDiskFreeSpaceA("D:\\", &per_cluster, &per_sector, &free_clusters, &total) &&
+                 right);
+    if (!right || file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    size = free_clusters * per_cluster * per_sector;
+    CALL(right = SetFilePointer(file, (long) size, 0, FILE_BEGIN) == size && SetEndOfFile(file));
+    CALL(right = GetDiskFreeSpaceA("D:\\", &per_cluster, &per_sector, &free_clusters, &total) &&
+                 free_clusters == 0 && right);
+    SetLastError(KEPT);
+    CALL(right = !CreateDirectoryA("D:\\NEWDIR", 0) && GetLastError() == ERROR_DISK_FULL && right);
+    SetLastError(KEPT);
+    CALL(right = !CreateDirectoryA("D:\\FD\\SUB", 0) && GetLastError() == ERROR_DISK_FULL &&
+                 right);
+    CALL(CloseHandle(file));
+    CALL(right = DeleteFileA("D:\\FILL.DAT") && right);
+    CALL(right = RemoveDirectoryA("D:\\FD") && right);
+
+    return right;
 }
 
 /*
@@ -495,6 +560,9 @@ void mainCRTStartup(void)
     }
     if (check_root()) {
         checks |= APP_FS_D_ROOT;
+    }
+    if (check_full_directory()) {
+        checks |= APP_FS_D_FULL_DIRECTORY;
     }
     if (check_relative()) {
         checks |= APP_FS_D_RELATIVE;

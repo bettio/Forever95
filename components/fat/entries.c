@@ -41,10 +41,19 @@ void entries_make_directory(FsSlot *slot, const char *path)
     case FR_INVALID_NAME:
         slot->error = ERROR_PATH_NOT_FOUND;
         return;
-    case FR_DENIED:
-        /* Q72FLOP mk_dir: a directory with no room for another entry is 5. */
-        slot->error = ERROR_ACCESS_DENIED;
+    case FR_DENIED: {
+        /*
+         * Q72FLOP mk_dir: a directory with no room for another entry is 5;
+         * Q77DRV md_in_full_dir and md_room: with no cluster free, 112.
+         */
+        DWORD free_clusters = 0;
+        FATFS *fs;
+
+        slot->error = f_getfree("", &free_clusters, &fs) == FR_OK && free_clusters == 0
+                          ? ERROR_DISK_FULL
+                          : ERROR_ACCESS_DENIED;
         return;
+    }
     default:
         slot->error = ERROR_GEN_FAILURE;
         return;
