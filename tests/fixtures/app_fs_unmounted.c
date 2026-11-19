@@ -77,6 +77,8 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 #define FILE_ATTRIBUTE_NORMAL 0x80UL
 #define DRIVE_FIXED 3U
 
+#define ERROR_ACCESS_DENIED 5UL
+#define ERROR_INVALID_DRIVE 15UL
 #define ERROR_NOT_READY 21UL
 
 static unsigned long before_call;
@@ -86,14 +88,19 @@ static int stack_balanced = 1;
     (before_call = app_stack_pointer(), (expression));                                             \
     stack_balanced = stack_balanced && before_call == app_stack_pointer()
 
-/* The last error is not ready, put back to 0 for the next call. */
-static int not_ready(void)
+/* The last error is the one expected, put back to 0 for the next call. */
+static int failed_with(unsigned long error)
 {
-    int right = GetLastError() == ERROR_NOT_READY;
+    int right = GetLastError() == error;
 
     SetLastError(0);
 
     return right;
+}
+
+static int not_ready(void)
+{
+    return failed_with(ERROR_NOT_READY);
 }
 
 static int attributes_not_ready(const char *name)
@@ -106,19 +113,30 @@ static int attributes_not_ready(const char *name)
     return got == INVALID_FILE_ATTRIBUTES && not_ready();
 }
 
-/* The root, a directory and a file on the disk: no answer about any of them. */
+/*
+ * Q77DRV attr_root and attr: the root is not ready, and a name under it is
+ * denied (5), as a directory made current is (PROVISIONAL).
+ */
 static int check_names(void)
 {
+    unsigned long got;
     int changed;
 
-    if (!attributes_not_ready("C:\\") || !attributes_not_ready("C:\\W95T") ||
-        !attributes_not_ready("C:\\W95T\\REV.TXT")) {
+    if (!attributes_not_ready("C:\\")) {
         return 0;
     }
     SetLastError(0);
+    CALL(got = GetFileAttributesA("C:\\W95T"));
+    if (got != INVALID_FILE_ATTRIBUTES || !failed_with(ERROR_ACCESS_DENIED)) {
+        return 0;
+    }
+    CALL(got = GetFileAttributesA("C:\\W95T\\REV.TXT"));
+    if (got != INVALID_FILE_ATTRIBUTES || !failed_with(ERROR_ACCESS_DENIED)) {
+        return 0;
+    }
     CALL(changed = SetCurrentDirectoryA("C:\\W95T"));
 
-    return !changed && not_ready();
+    return !changed && failed_with(ERROR_ACCESS_DENIED);
 }
 
 static int open_not_ready(const char *name, unsigned long access, unsigned long disposition)
@@ -151,19 +169,22 @@ static int check_files(void)
         return 0;
     }
     CALL(made = CreateDirectoryA("C:\\NEWDIR", 0));
-    if (made || !not_ready()) {
+    if (made || !failed_with(ERROR_ACCESS_DENIED)) {
         return 0;
     }
     CALL(deleted = DeleteFileA("C:\\W95T\\REV.TXT"));
 
-    return !deleted && not_ready();
+    return !deleted && failed_with(ERROR_ACCESS_DENIED);
 }
 
-/* No free space or information, yet the drive is there, and fixed. */
+/*
+ * Q77DRV free c=cd and cdvol: no free space (15), the outputs untouched, and
+ * no information but a serial written; yet the drive is there, and fixed.
+ */
 static int check_volume(void)
 {
-    unsigned long answers[4] = {0, 0, 0, 0};
-    unsigned long serial = 0;
+    unsigned long answers[4] = {9, 9, 9, 9};
+    unsigned long serial = 9;
     unsigned long longest = 0;
     unsigned long flags = 0;
     char name[32];
@@ -174,12 +195,12 @@ static int check_volume(void)
 
     SetLastError(0);
     CALL(done = GetDiskFreeSpaceA("C:\\", &answers[0], &answers[1], &answers[2], &answers[3]));
-    if (done || !not_ready()) {
+    if (done || !failed_with(ERROR_INVALID_DRIVE) || answers[0] != 9 || answers[3] != 9) {
         return 0;
     }
     CALL(done = GetVolumeInformationA("C:\\", name, sizeof(name), &serial, &longest, &flags, system,
                                       sizeof(system)));
-    if (done || !not_ready()) {
+    if (done || !not_ready() || serial == 9) {
         return 0;
     }
     CALL(drives = GetLogicalDrives());

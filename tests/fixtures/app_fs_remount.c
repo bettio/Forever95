@@ -85,6 +85,7 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 #define FILE_ATTRIBUTE_ARCHIVE 0x20UL
 #define FILE_ATTRIBUTE_NORMAL 0x80UL
 
+#define ERROR_ACCESS_DENIED 5UL
 #define ERROR_INVALID_DRIVE 15UL
 #define ERROR_NOT_READY 21UL
 
@@ -196,7 +197,10 @@ static int check_before(void)
            init_call(SYSCALL_INIT_UNMOUNT, 'Z') == ERROR_INVALID_DRIVE && reads_kept(kept);
 }
 
-/* Unmounted, C: answers nothing, and unmounting it again is no error. */
+/*
+ * Unmounted, C: answers nothing, a file under its root denied (5, Q77DRV
+ * attr), and unmounting it again is no error.
+ */
 static int check_unmounted(void)
 {
     unsigned long attributes;
@@ -207,7 +211,7 @@ static int check_unmounted(void)
     SetLastError(0);
     CALL(attributes = GetFileAttributesA(KEPT_NAME));
 
-    return attributes == INVALID_FILE_ATTRIBUTES && not_ready() &&
+    return attributes == INVALID_FILE_ATTRIBUTES && GetLastError() == ERROR_ACCESS_DENIED &&
            init_call(SYSCALL_INIT_UNMOUNT, 'C') == 0;
 }
 

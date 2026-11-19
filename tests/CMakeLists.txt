@@ -12789,8 +12789,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     # file another read writes back, files and directories that are not
     # there, a file deleted behind a write, SYSTEM.INI (from a module of the
     # boot) and WIN.INI standing in for the files C: lacks and made once
-    # C:\WINDOWS is there, an unmount writing back first, and a file written
-    # while C: is not mounted standing in once it is.
+    # C:\WINDOWS is there, an unmount writing back first, and a file on C:
+    # while it is not mounted read and written as on a drive with no medium.
     forever95_build_pe_fixture(
         NAME app_fs_profile
         SOURCE app_fs_profile.c

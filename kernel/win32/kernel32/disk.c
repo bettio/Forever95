@@ -557,6 +557,13 @@ BOOL WINAPI k32_GetVolumeInformationA(const char *lpRootPathName, char *lpVolume
     }
     volume_end(slot);
     if (error != ERROR_SUCCESS) {
+        /* Q77DRV cdvol: a drive with no medium still writes a serial (0, PROVISIONAL: its value).
+         */
+        if (error == ERROR_NOT_READY && lpVolumeSerialNumber != NULL) {
+            DWORD none = 0;
+
+            (void) process_copy_out(lpVolumeSerialNumber, &none, sizeof(none));
+        }
         thread_set_last_error(error);
         return FALSE;
     }

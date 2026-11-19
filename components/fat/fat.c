@@ -305,6 +305,29 @@ static void end_now(void)
 }
 #endif
 
+/*
+ * A drive with nothing mounted answers as Windows 95's empty CD-ROM drive did
+ * (Q77DRV nomedia): not ready, but a name's attributes, a directory made, a
+ * file deleted and attributes set are 5, the root's attributes 21, and the
+ * free space 15 (PROVISIONAL past the names it asked of: a subdirectory made
+ * current, attributes of a directory).
+ */
+static uint32_t unmounted_error(const FsSlot *slot)
+{
+    switch (slot->op) {
+    case FS_OP_ATTRIBUTES:
+        return is_root(slot->name) ? ERROR_NOT_READY : ERROR_ACCESS_DENIED;
+    case FS_OP_MAKE_DIRECTORY:
+    case FS_OP_DELETE:
+    case FS_OP_SET_ATTRIBUTES:
+        return ERROR_ACCESS_DENIED;
+    case FS_OP_FREE_SPACE:
+        return ERROR_INVALID_DRIVE;
+    default:
+        return ERROR_NOT_READY;
+    }
+}
+
 static void answer(FsSlot *slot)
 {
     request_stamp = ((DWORD) slot->dos_date << 16) | slot->dos_time;
@@ -319,9 +342,8 @@ static void answer(FsSlot *slot)
         end_now();
     }
 #endif
-    /* A drive with nothing mounted is one with no medium in it (PROVISIONAL). */
     if (!mounted && slot->op != FS_OP_MOUNT && slot->op != FS_OP_UNMOUNT) {
-        slot->error = ERROR_NOT_READY;
+        slot->error = unmounted_error(slot);
         slot->state = FS_SLOT_ANSWERED;
         return;
     }

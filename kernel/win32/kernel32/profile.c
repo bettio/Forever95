@@ -29,6 +29,10 @@
  * outer quotes, and a NULL value or key deletes.
  *
  * Where a file lives:
+ *   - on a drive a server offers with no medium, nowhere: a read gives the
+ *     default saying 5, a write is refused saying 21, and nothing is kept
+ *     (Q77DRV ini, the empty CD-ROM drive), unless a file in memory stands
+ *     in for it, below;
  *   - on a drive a server offers and has mounted, the file there. A write
  *     stays in the cache until the file is flushed (WritePrivateProfileStringA
  *     with three NULLs), another file is read or written, or its drive is
@@ -60,7 +64,10 @@ typedef enum
 {
     ProfileBackingMemory,
     ProfileBackingDisk,
-    ProfileBackingStandIn
+    ProfileBackingStandIn,
+    /* A file on a served drive with no medium, which nothing stands in for: read empty, never kept.
+     */
+    ProfileBackingNoMedium
 } profile_backing_t;
 
 typedef struct ProfileMemoryFile
@@ -348,6 +355,16 @@ static DWORD load(const char *path)
         profiles.cached = true;
         return ERROR_SUCCESS;
     }
+    if (error == ERROR_NOT_READY && volume_exists((uint8_t) path[0]) && memory_file(path) == NULL) {
+        profile_text_init(&profiles.text, profiles.text.bytes, PROFILE_TEXT_CAPACITY, 0);
+        profiles.backing = ProfileBackingNoMedium;
+        profiles.missing = ERROR_SUCCESS;
+        profiles.from_file = false;
+        profiles.cut = false;
+        profiles.dirty = false;
+        profiles.cached = true;
+        return ERROR_SUCCESS;
+    }
     if ((error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) &&
         memory_file(path) == NULL) {
         profile_text_init(&profiles.text, profiles.text.bytes, PROFILE_TEXT_CAPACITY, 0);
@@ -378,10 +395,16 @@ static void say(DWORD error)
 /*
  * Whether a write may change the cache's text: not on a drive whose
  * directory is not there (Q71INI nodir), nor in a file read cut, which would
- * lose its end (PROVISIONAL: B4).
+ * lose its end (PROVISIONAL: B4), nor on a drive with no medium, which says
+ * so (Q77DRV ini_set: 21).
  */
 static bool writable(void)
 {
+    if (profiles.backing == ProfileBackingNoMedium) {
+        thread_set_last_error(ERROR_NOT_READY);
+        return false;
+    }
+
     return !(profiles.backing == ProfileBackingDisk &&
              (profiles.missing == ERROR_PATH_NOT_FOUND || profiles.cut));
 }
@@ -482,6 +505,9 @@ static DWORD get_string(const char *lpAppName, const char *lpKeyName, const char
         return copy_default(lpDefault, lpReturnedString, size);
     }
     say(load(path));
+    if (profiles.backing == ProfileBackingNoMedium) {
+        thread_set_last_error(ERROR_ACCESS_DENIED);
+    }
     if (lpAppName == NULL) {
         length = profile_text_sections(&profiles.text, answer, size, &extent);
         return copy_out(lpReturnedString, answer, extent, length);
@@ -652,6 +678,10 @@ static DWORD get_section(const char *lpAppName, char *lpReturnedString, DWORD nS
         return 0;
     }
     say(load(path));
+    /* PROVISIONAL: as GetPrivateProfileStringA on a drive with no medium. */
+    if (profiles.backing == ProfileBackingNoMedium) {
+        thread_set_last_error(ERROR_ACCESS_DENIED);
+    }
     length =
         profile_text_section(&profiles.text, profiles.scratch->section, answer, nSize, &extent);
 

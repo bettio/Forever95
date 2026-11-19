@@ -16,8 +16,9 @@
  * at the flush, which says 2. SYSTEM.INI, from the boot's module, and WIN.INI
  * stand in for the files C: lacks, and keep in memory what C: cannot take;
  * once C:\WINDOWS is there, SYSTEM.INI is made from its text. An unmount
- * writes back what the cache holds first, and a file written while C: is not
- * mounted lives in memory, and stands in once it is. A file too long to be
+ * writes back what the cache holds first, and a file on C: while it is not
+ * mounted is as on a drive with no medium: read, the default; written,
+ * refused; and nothing kept for when it is mounted again. A file too long to be
  * read whole is read up to the cut and never written. It reports what it
  * found in its exit status (ADR-029).
  */
@@ -76,6 +77,8 @@ __declspec(dllimport) unsigned long __stdcall GetProfileStringA(const char *lpAp
 
 #define ERROR_FILE_NOT_FOUND 2UL
 #define ERROR_PATH_NOT_FOUND 3UL
+#define ERROR_ACCESS_DENIED 5UL
+#define ERROR_NOT_READY 21UL
 
 /* What every call is made with, so a line can say when one left it alone (Q71INI). */
 #define SENTINEL 0xDEADUL
@@ -273,8 +276,9 @@ static int check_stand_in(void)
 }
 
 /*
- * An unmount writes back what the cache holds first; meanwhile a file lives
- * in memory, and stands in for the one C: lacks once it is mounted again.
+ * An unmount writes back what the cache holds first; meanwhile a file there
+ * is as on a drive with no medium (Q77DRV ini): read, the default saying 5,
+ * written, refused saying 21, and nothing kept for when C: is mounted again.
  */
 static int check_unmount(void)
 {
@@ -283,12 +287,13 @@ static int check_unmount(void)
         return 0;
     }
 
-    int right = writes("C:\\P5.INI", "s", "k", "5", 1, SENTINEL) &&
-                reads("C:\\P5.INI", "s", "k", "5", SENTINEL);
+    int right = writes("C:\\P5.INI", "s", "k", "5", 0, ERROR_NOT_READY) &&
+                reads("C:\\P5.INI", "s", "k", "d", ERROR_ACCESS_DENIED) &&
+                flushes("C:\\P5.INI", SENTINEL);
 
     return init_call(SYSCALL_INIT_MOUNT, 'C') == 0 && right &&
            raw_is("C:\\P4.INI", "[s]\r\nk=4\r\n") && reads("C:\\P1.INI", "s", "k", "x", SENTINEL) &&
-           reads("C:\\P5.INI", "s", "k", "5", SENTINEL) && absent("C:\\P5.INI");
+           reads("C:\\P5.INI", "s", "k", "d", ERROR_FILE_NOT_FOUND) && absent("C:\\P5.INI");
 }
 
 /*
