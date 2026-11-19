@@ -350,6 +350,9 @@ static void answer(FsSlot *slot)
     case FS_OP_CLOSE:
         files_close(slot);
         break;
+    case FS_OP_ACCESSED:
+        files_accessed(slot);
+        break;
     case FS_OP_READ:
         files_read(slot);
         break;

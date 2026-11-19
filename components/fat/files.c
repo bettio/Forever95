@@ -559,6 +559,20 @@ void files_close_all(void)
 }
 
 /*
+ * Q70FIO stamp: a close dates the file's last access today, a write or not
+ * (open_only, write_closed; the date stays while it is open, write_open),
+ * unless SetFileTime set the access date through one of its opens, which
+ * the close keeps (Q55FILE all, access_only; Q70FIO's set times). Q76STAMP
+ * access: so does a handle's close while another handle names the open.
+ */
+static void date_access(FatFile *file)
+{
+    if (!file->access_set) {
+        put_times(file->path, FU_ACCESS, 0, 0, 0, (WORD) (get_fattime() >> 16));
+    }
+}
+
+/*
  * Q70FIO doc2: a delete on close an open asked for is lost when that open
  * closes while another is still open; doc: another open closing first
  * leaves it asked (PROVISIONAL past those cases).
@@ -579,16 +593,19 @@ void files_close(FsSlot *slot)
     if (open->delete_on_close && file->opens != 0) {
         file->delete_on_close = false;
     }
-    /*
-     * Q70FIO stamp: a close dates the file's last access today, a write or not
-     * (open_only, write_closed; the date stays while it is open, write_open),
-     * unless SetFileTime set the access date through one of its opens, which
-     * the close keeps (Q55FILE all, access_only; Q70FIO's set times).
-     */
-    if (!file->access_set && !file->delete_on_close) {
-        put_times(file->path, FU_ACCESS, 0, 0, 0, (WORD) (get_fattime() >> 16));
+    if (!file->delete_on_close) {
+        date_access(file);
     }
     settle(file);
+}
+
+void files_accessed(FsSlot *slot)
+{
+    FatOpen *open = open_of(slot);
+
+    if (open != NULL) {
+        date_access(open->file);
+    }
 }
 
 void files_read(FsSlot *slot)

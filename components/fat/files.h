@@ -41,6 +41,11 @@ bool files_is_open(const char *path);
 void files_close(FsSlot *slot);
 
 /**
+ * @brief FS_OP_ACCESSED: the access dated as a close dates it, the open kept
+ */
+void files_accessed(FsSlot *slot);
+
+/**
  * @brief Close every open and every file, writing what FatFs holds of each, for an unmount
  */
 void files_close_all(void);

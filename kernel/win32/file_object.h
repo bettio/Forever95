@@ -92,6 +92,17 @@ void file_object_hold(FileObject *file);
 void file_object_release(FileObject *file);
 
 /**
+ * @brief A handle naming an open file is closed, and gives its reference back
+ *
+ * Windows 95 dates the file's access at every handle's close, a duplicate's
+ * too, the open lasting (Q76STAMP access, dup_first and dupread_copy): while
+ * another reference names the open, the server is told to date it alone.
+ * Mappings, a program's file and a load set give theirs back with
+ * file_object_release, dating nothing.
+ */
+void file_object_handle_closed(FileObject *file);
+
+/**
  * @brief How many files are open
  */
 uint32_t file_objects_live(void);

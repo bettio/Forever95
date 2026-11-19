@@ -85,6 +85,15 @@ void file_object_release(FileObject *file)
     file->in_use = false;
 }
 
+void file_object_handle_closed(FileObject *file)
+{
+    if (file->references > 1 && file->device == FILE_DEVICE_NONE && !file->search &&
+        file_object_current(file)) {
+        volume_tell(file->drive, FS_OP_ACCESSED, file->open);
+    }
+    file_object_release(file);
+}
+
 uint32_t file_objects_live(void)
 {
     uint32_t live = 0;

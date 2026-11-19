@@ -28,8 +28,12 @@ extern "C" {
 
 #define VOLUME_DRIVES 26U
 
-/* The requests told and not yet in a slot, every volume's together: one for every file object. */
-#define VOLUME_TOLD_MAX 128U
+/*
+ * The requests told and not yet in a slot, every volume's together: a close
+ * for every file object, and an access dated for as many handles again
+ * (PROVISIONAL: a program closing more duplicates while every slot is taken).
+ */
+#define VOLUME_TOLD_MAX 256U
 
 typedef enum
 {

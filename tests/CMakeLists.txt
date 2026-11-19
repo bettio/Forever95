@@ -2777,6 +2777,25 @@ forever95_add_w95t_test(Q74MAP
     REPLACE "|cleanup|gone=0" "|cleanup|gone=1"
     LABELS win32)
 
+# File times only a wait shows (Q76STAMP, ADR-205): a file made stamped the
+# even second after its close, a close after a flush stamping again,
+# CREATE_ALWAYS keeping all three times while open, the access dated at
+# every handle's close, a duplicate's too, and no tunnelling of long names or
+# creation times, on the W95T disk. Replaced: the alias made again after a
+# rename-away, which Windows 95 gave a long name spelt as itself and nothing
+# here models. Masked: the run's own seconds, and whether the CREATE_ALWAYS
+# closed 2.1 s after its make stamps the even second the make rounded up to
+# or the next, which the run's own second decides, as it did there.
+forever95_add_w95t_test(Q76STAMP
+    "69e3255b641a3bef3b4205f72db29d247e984cf4f1b9f2db6bb69508cbd5ea09"
+    DISK w95t
+    TIMEOUT 90
+    REPLACE "|alt=Q76NOW~2.TXT|" "|alt=-|"
+            "|alt=Q76LAT~2.TXT|" "|alt=-|"
+    MASK "(\\|nowm\\|k=[0-9]+)\\|.*$" "\\1|machine"
+         "(\\|al\\|k=closed\\|c=same\\|a=same\\|w=)(same|newer)\\|" "\\1not-older|"
+    LABELS win32)
+
 # Programs and DLLs as files on C: (Q73LOAD, ADR-200): where a bare name is
 # found by CreateProcessA, WinExec and LoadLibraryA, each round naming the
 # copy that ran until none is left, and where a program's imports are looked
@@ -13168,6 +13187,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: fs_times_always PASS"
             "CHECK: fs_times_made PASS"
             "CHECK: fs_times_flushed PASS"
+            "CHECK: fs_times_duplicate PASS"
             "CHECK: fs_times_stack_balance PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"

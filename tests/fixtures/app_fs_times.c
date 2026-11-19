@@ -76,6 +76,13 @@ __declspec(dllimport) void *__stdcall CreateFileA(const char *lpFileName,
                                                  unsigned long dwFlagsAndAttributes,
                                                  void *hTemplateFile);
 __declspec(dllimport) int __stdcall FlushFileBuffers(void *hFile);
+__declspec(dllimport) int __stdcall DuplicateHandle(void *hSourceProcessHandle,
+                                                    void *hSourceHandle,
+                                                    void *hTargetProcessHandle,
+                                                    void **lpTargetHandle,
+                                                    unsigned long dwDesiredAccess,
+                                                    int bInheritHandle, unsigned long dwOptions);
+__declspec(dllimport) void *__stdcall GetCurrentProcess(void);
 __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) int __stdcall DeleteFileA(const char *lpFileName);
@@ -117,6 +124,8 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 #define ALWAYS_FILE "C:\\W95T\\ALWAYS.DAT"
 #define MADE_FILE "C:\\W95T\\MADE.DAT"
 #define FLUSHED_FILE "C:\\W95T\\FLUSHED.DAT"
+#define DUP_FILE "C:\\W95T\\DUP.DAT"
+#define DUPLICATE_SAME_ACCESS 2UL
 
 /*
  * Q55FILE's fixed moments (Q55FILE.C, q55_fixed) and what Windows 95 read back
@@ -495,6 +504,40 @@ static int flushed_twice(void)
     return right;
 }
 
+/*
+ * Q76STAMP access, dup_first: closing the first of two handles to an open
+ * dates the file's access, though the open lasts through the other.
+ */
+static int duplicate_dated(void)
+{
+    FILETIME times[3];
+    void *file;
+    void *copy = INVALID_HANDLE_VALUE;
+    int right = make_file(DUP_FILE, 4);
+
+    file = open_for(DUP_FILE, GENERIC_WRITE, OPEN_EXISTING);
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    CALL(right = SetFileTime(file, 0, &always_set, 0) && right);
+    right = close_file(file) && right;
+    file = open_for(DUP_FILE, GENERIC_READ, OPEN_EXISTING);
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    CALL(right = DuplicateHandle(GetCurrentProcess(), file, GetCurrentProcess(), &copy, 0, 0,
+                                 DUPLICATE_SAME_ACCESS) &&
+                 right);
+    right = close_file(file) && right && found_times(DUP_FILE, times) &&
+            later(&times[1], &always_set);
+    if (copy != INVALID_HANDLE_VALUE) {
+        right = close_file(copy) && right;
+    }
+    CALL(right = DeleteFileA(DUP_FILE) && right);
+
+    return right;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -527,6 +570,9 @@ void mainCRTStartup(void)
         }
         if (flushed_twice()) {
             checks |= APP_FS_TIMES_FLUSHED;
+        }
+        if (duplicate_dated()) {
+            checks |= APP_FS_TIMES_DUPLICATE;
         }
     }
     CALL(deleted = DeleteFileA(TIMES_FILE));

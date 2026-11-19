@@ -3976,6 +3976,7 @@ static void run_fs_times_suite(const SuiteContext *context)
         {"fs_times_always", APP_FS_TIMES_ALWAYS},
         {"fs_times_made", APP_FS_TIMES_MADE},
         {"fs_times_flushed", APP_FS_TIMES_FLUSHED},
+        {"fs_times_duplicate", APP_FS_TIMES_DUPLICATE},
         {"fs_times_stack_balance", APP_FS_TIMES_STACK_BALANCE},
     };
 

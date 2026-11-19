@@ -97,6 +97,9 @@
  *   it was already: until the next mount, every request but a mount answers
  *   ERROR_NOT_READY. The kernel's names for those opens and searches name
  *   nothing from then on (ADR-183).
+ * FS_OP_ACCESSED: arguments[0] an open. Its file's access is dated today, as
+ *   a close dates it, for a handle closed while another handle names the
+ *   same open (ADR-205). Told without waiting, as a close.
  */
 #define FS_OP_ATTRIBUTES 1U
 #define FS_OP_FREE_SPACE 2U
@@ -123,6 +126,7 @@
 #define FS_OP_COPY 23U
 #define FS_OP_MOUNT 24U
 #define FS_OP_UNMOUNT 25U
+#define FS_OP_ACCESSED 26U
 
 /* The times FS_OP_SET_TIMES sets. */
 #define FS_TIMES_CREATION 1U

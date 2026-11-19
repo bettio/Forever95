@@ -5,6 +5,8 @@ WriteFile@20
 CloseHandle@4
 FlushFileBuffers@4
 Sleep@4
+DuplicateHandle@28
+GetCurrentProcess@0
 DeleteFileA@4
 SetFileTime@16
 GetFileTime@16

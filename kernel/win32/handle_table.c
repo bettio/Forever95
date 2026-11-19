@@ -37,7 +37,10 @@ static void release_console(const Win32HandleEntry *entry)
     if (entry->type == Win32HandleConsoleOutput) {
         console_buffer_release(entry->object);
     }
-    if (entry->type == Win32HandleFile || entry->type == Win32HandleFind) {
+    if (entry->type == Win32HandleFile) {
+        file_object_handle_closed(entry->object);
+    }
+    if (entry->type == Win32HandleFind) {
         file_object_release(entry->object);
     }
 }
