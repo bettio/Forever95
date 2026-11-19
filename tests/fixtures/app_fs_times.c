@@ -432,10 +432,12 @@ static int later(const FILETIME *a, const FILETIME *b)
 }
 
 /*
- * Q76STAMP always: CREATE_ALWAYS over a file whose creation time was set
- * back keeps all three times while it is open, through the entry and the
- * handle; its close stamps the write time, the file having been emptied, and
- * keeps the creation time set.
+ * Q76STAMP always: CREATE_ALWAYS over a file whose times were set back keeps
+ * all three while it is open, through the entry and the handle; its close
+ * stamps the write time, the file having been emptied, and keeps the
+ * creation time set. The write time is set back too: a made file's, rounded
+ * up to the next even second, is the very stamp a close a moment later gives
+ * whenever an even second starts between them.
  */
 static int always_dated(void)
 {
@@ -448,7 +450,7 @@ static int always_dated(void)
     if (file == INVALID_HANDLE_VALUE) {
         return 0;
     }
-    CALL(right = SetFileTime(file, &always_set, 0, 0) && right);
+    CALL(right = SetFileTime(file, &always_set, 0, &always_set) && right);
     right = close_file(file) && right && found_times(ALWAYS_FILE, before);
     file = open_for(ALWAYS_FILE, GENERIC_WRITE, CREATE_ALWAYS);
     right = file != INVALID_HANDLE_VALUE && right && found_times(ALWAYS_FILE, times) &&
@@ -457,7 +459,7 @@ static int always_dated(void)
     right = right && same_times(times, before);
     right = close_file(file) && right;
     right = right && found_times(ALWAYS_FILE, times) && same_time(&times[0], &always_set) &&
-            !same_time(&times[2], &before[2]);
+            same_time(&before[2], &always_set) && !same_time(&times[2], &always_set);
     CALL(right = DeleteFileA(ALWAYS_FILE) && right);
 
     return right;
