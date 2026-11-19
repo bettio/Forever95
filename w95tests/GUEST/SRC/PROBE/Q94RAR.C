@@ -24,9 +24,9 @@
  *     its windows traced and photographed; Select all, Test, then Extract
  *     (no box: the files land beside the archive, and where they landed is
  *     traced), then Extract... through its Extract options box (an old-style
- *     Open box from its own template, its own path edit set, OK) into
- *     C:\W95T\TMP\Q94X, the files and their CRCs; its Select drive box's
- *     list; then closed;
+ *     Open box from its own template: its folder list double-clicked down to
+ *     C:\W95T\TMP\Q94X, OK) into that folder, the files and their CRCs; its
+ *     Select drive box's list; then closed;
  *   Q94UNRAR (/unrar): UnRAR.exe x of the same archive into C:\W95T\TMP\Q94U,
  *     its output (a file given as its standard handles) and the files;
  *   Q94CLEAN (/clean): the Program Manager group the installer made removed by
@@ -87,6 +87,8 @@
 #define Q94_SELECT_ALL 115
 /* Its Extract options box: its own path edit. */
 #define Q94_PATH_EDIT 1039
+#define Q94_STC1 1088
+#define Q94_LST2 1121
 
 typedef UINT(WINAPI *Q94DdeInitialize)(LPDWORD instance, PFNCALLBACK callback, DWORD flags,
                                        DWORD reserved);
@@ -677,7 +679,7 @@ static DWORD q94_file_crc(const char *path)
 }
 
 /* A folder's entries in the order FindFirstFileA gives them, with each file's CRC. */
-static void q94_tree(const char *label, const char *folder, int crcs)
+static DWORD q94_tree(const char *label, const char *folder, int crcs)
 {
     WIN32_FIND_DATAA found;
     HANDLE search;
@@ -718,6 +720,7 @@ static void q94_tree(const char *label, const char *folder, int crcs)
     probe_str("c", label);
     probe_u32("n", count);
     probe_end();
+    return count;
 }
 
 static void q94_classes(const char *label)
@@ -889,6 +892,53 @@ static void q94_new_boxes(const char *label, HWND main_window)
     q94_pump(300);
 }
 
+/*
+ * Down the Extract options box's folder list (lst2) to C:\W95T\TMP\Q94X by
+ * double-clicks, as a user goes. WinRAR's path edit follows the box's current
+ * folder (stc1), and is taken at OK; a path only set in the edit did not
+ * survive to OK (run 10's copy B: WinRAR extracted beside the archive again).
+ */
+static int q94_navigate(HWND box)
+{
+    static const char *const steps[] = {"c:\\", "W95T", "TMP", "Q94X"};
+    HWND list = GetDlgItem(box, Q94_LST2);
+    char name[MAX_PATH];
+    DWORD step;
+    LRESULT count;
+    LRESULT index;
+
+    for (step = 0; step < sizeof(steps) / sizeof(steps[0]); step++) {
+        count = SendMessageA(list, LB_GETCOUNT, 0, 0);
+        for (index = 0; index < count; index++) {
+            name[0] = '\0';
+            SendMessageA(list, LB_GETTEXT, (WPARAM) index, (LPARAM) name);
+            if (lstrcmpiA(name, steps[step]) == 0) {
+                break;
+            }
+        }
+        probe_start("nav");
+        probe_u32("step", step);
+        probe_s32("n", (long) count);
+        probe_s32("at", index < count ? (long) index : -1);
+        probe_end();
+        if (index >= count) {
+            return 0;
+        }
+        SendMessageA(list, LB_SETCURSEL, (WPARAM) index, 0);
+        PostMessageA(box, WM_COMMAND, MAKEWPARAM(Q94_LST2, LBN_DBLCLK), (LPARAM) list);
+        q94_pump(800);
+    }
+    name[0] = '\0';
+    GetDlgItemTextA(box, Q94_STC1, name, sizeof(name));
+    probe_start("navto");
+    probe_short_text("stc1", name);
+    name[0] = '\0';
+    GetDlgItemTextA(box, Q94_PATH_EDIT, name, sizeof(name));
+    probe_short_text("own", name);
+    probe_end();
+    return 1;
+}
+
 /* A file the plain Extract may have put beside the archive. */
 static void q94_landed(const char *name)
 {
@@ -991,14 +1041,14 @@ static void q94_extract(void)
             q94_pump(500);
             q94_window("W03", box);
             q94_shot("W03");
-            SetDlgItemTextA(box, Q94_PATH_EDIT, Q94_XOUT);
+            probe_check(q94_navigate(box), "the folder list down to Q94X");
             q94_pump(300);
             q94_press(box, IDOK);
             q94_pump(3000);
             q94_new_boxes("W04", main_window);
         }
     }
-    q94_tree("xout", Q94_XOUT, 1);
+    probe_check(q94_tree("xout", Q94_XOUT, 1) > 0, "extracted through the box");
     q94_tree("xoutx", Q94_XOUT "\\Example", 1);
 
     PostMessageA(main_window, WM_COMMAND, Q94_CHANGE_DRIVE, 0);
