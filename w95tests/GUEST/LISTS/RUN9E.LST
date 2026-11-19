@@ -1,0 +1,27 @@
+; W95T list for run 9's copy B, capture boot (Explorer as the shell): started
+; by TSTRUNW from WIN.INI's run= line (HOST/PRUNE.SH run ...), so no console
+; window shows. The delete and Recycle Bin entries run last, as they delete
+; from the fixture folder. It holds AUTO.LST's own lines; CHECK.PY refuses any
+; other.
+SHOTSD 0 LINE - OUT\BIN\SHOTS.EXE /desktop
+SHOTSD2 0 LINE - OUT\BIN\SHOTS.EXE /desktop2
+SHOTSS 0 LINE - OUT\BIN\SHOTS.EXE /startmouse
+SHOTSS2 0 LINE - OUT\BIN\SHOTS.EXE /startkeys
+SHOTSS3 0 LINE - OUT\BIN\SHOTS.EXE /startdocs
+SHOTSS4 0 LINE - OUT\BIN\SHOTS.EXE /startboxes
+SHOTSW 0 LINE - OUT\BIN\SHOTS.EXE /folders
+SHOTSW2 0 LINE - OUT\BIN\SHOTS.EXE /views
+SHOTSV 0 LINE - OUT\BIN\SHOTS.EXE /fixture
+SHOTSV2 0 LINE - OUT\BIN\SHOTS.EXE /fixmenus
+SHOTSV3 0 LINE - OUT\BIN\SHOTS.EXE /fixview
+SHOTSE 0 LINE - OUT\BIN\SHOTS.EXE /open
+SHOTSE4 0 LINE - OUT\BIN\SHOTS.EXE /open2
+SHOTSE3 0 LINE - OUT\BIN\SHOTS.EXE /save
+SHOTSE2 0 LINE - OUT\BIN\SHOTS.EXE /regfiles
+SHOTSA 0 LINE - OUT\BIN\SHOTS.EXE /taskbar
+SHOTSA3 0 LINE - OUT\BIN\SHOTS.EXE /taskmenu
+SHOTSA2 0 LINE - OUT\BIN\SHOTS.EXE /tips
+SHOTSA4 0 LINE - OUT\BIN\SHOTS.EXE /alttab
+SHOTSB 0 LINE - OUT\BIN\SHOTS.EXE /delete
+SHOTSB3 0 LINE - OUT\BIN\SHOTS.EXE /delete2
+SHOTSB2 0 LINE - OUT\BIN\SHOTS.EXE /recycle

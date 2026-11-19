@@ -10,7 +10,10 @@
 
 /* TSTRUN: the automatic runner. It reads a list, launches each fixture with
  * its output captured to a file and its input fed from a file, waits with a
- * timeout, and writes one deterministic summary line per test. */
+ * timeout, and writes one deterministic summary line per test.
+ * TSTRUNW is the same source built as a Windows program (TSTRUN_GUI): no
+ * console window and no taskbar button, for runs whose pictures must show
+ * only Windows 95's own desktop. */
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -271,5 +274,10 @@ int main(int argc, char **argv)
     sprintf(verdict, "TSTRUN TOTAL passed=%d of=%d\n", passed, total);
     summary_add(summary_path, verdict);
     fclose(list);
+#ifdef TSTRUN_GUI
+    /* TSTRUNW runs with no console window (Explorer's captures, run 9); the box tells the
+     * screen, and whoever drives the guest, that the list has run. */
+    MessageBoxA(NULL, verdict, "TSTRUNW", MB_OK);
+#endif
     return passed == total ? 0 : 1;
 }

@@ -1,0 +1,6 @@
+; W95T list for run 9's copy B, first boot (under Program Manager): SHOTS
+; /prune makes the copy show only what this project's shell shows. It changes
+; nothing without C:\W95T\COPYB.TXT, which HOST/PRUNE.SH writes on the copy.
+; Run by RUNAUTO RUN9P, with no build. It holds AUTO.LST's own lines; CHECK.PY
+; refuses any other.
+SHOTSP 0 LINE - OUT\BIN\SHOTS.EXE /prune
