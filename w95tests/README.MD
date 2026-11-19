@@ -73,8 +73,9 @@ binaries and results come back here.
    RUN9 and switched to it (copy B). `HOST/PRUNE.SH prune` empties the Start
    menu but for Accessories and StartUp, empties the Desktop, SendTo and
    Recent folders, puts the games and GALLERY in their folders and marks the
-   copy; under Program Manager, `RUNAUTO RUN9P` then runs SHOTS `/prune`,
-   which sets Explorer's policies and makes the fixture folder. `SHELL.SH`
+   copy; under Program Manager, `MAKEALL RUN9P` then builds the suite again
+   and runs SHOTS `/prune`, which sets Explorer's policies and makes the
+   fixture folder, and Q91SEND, whose first run ended early. `SHELL.SH`
    makes Explorer the shell, and `PRUNE.SH run` has WIN.INI's `run=` start
    TSTRUNW, TSTRUN built as a Windows program, which runs RUN9E with no
    console window in the pictures and shows its verdict in a box.

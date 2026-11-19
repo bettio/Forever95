@@ -36,7 +36,9 @@
  *     GetWindowTextA, WM_SETTEXT of 300 characters, WM_COPYDATA, the list box
  *     and edit messages that carry text, and a private message whose lParam
  *     points at this program's static data, its shared block, its heap and
- *     its stack: what arrives there;
+ *     its stack: what arrives there. EM_GETLINE and EM_REPLACESEL are sent
+ *     by a child of their own (/q91kid 4): run 9's first try ended this
+ *     program inside its own EM_GETLINE to the other process's edit control;
  *   - lbins: LB_INSERTSTRING at indexes in, at and past the end, and
  *     negative, in owner-drawn list boxes with and without LBS_HASSTRINGS;
  *   - popup: GetLastActivePopup as owned popups are shown, activated, hidden,
@@ -59,6 +61,7 @@
 #define Q91_KID_HUNG 1
 #define Q91_KID_SERVER 2
 #define Q91_KID_DEAD 3
+#define Q91_KID_EDIT 4
 #define Q91_SHARE_NAME "Q91SHARE"
 #define Q91_READY "Q91READY"
 #define Q91_DEPTH "Q91DEPTH"
@@ -122,6 +125,11 @@ typedef struct Q91Share
     DWORD got_data;
     DWORD got_size;
     DWORD got_insend;
+    DWORD edit_stage;
+    DWORD edit_line;
+    DWORD edit_written;
+    DWORD edit_crc;
+    DWORD edit_replace;
     char shared_text[32];
 } Q91Share;
 
@@ -491,6 +499,28 @@ static LRESULT CALLBACK q91_server_proc(HWND window, UINT message, WPARAM wparam
     return DefWindowProcA(window, message, wparam, lparam);
 }
 
+static DWORD q91_written(void)
+{
+    DWORD index;
+    DWORD written = 0;
+
+    for (index = 0; index < sizeof(q91_buffer); index++) {
+        if ((BYTE) q91_buffer[index] != 0xEE) {
+            written = index + 1;
+        }
+    }
+    return written;
+}
+
+static void q91_buffer_fill(void)
+{
+    DWORD index;
+
+    for (index = 0; index < sizeof(q91_buffer); index++) {
+        q91_buffer[index] = (char) 0xEE;
+    }
+}
+
 static void q91_kid(DWORD role)
 {
     HANDLE ready = CreateEventA(NULL, TRUE, FALSE, Q91_READY);
@@ -521,6 +551,24 @@ static void q91_kid(DWORD role)
         }
         DestroyWindow(window);
         ExitProcess(Q91_CODE | (q91_share->hung_late & 0xFF) | (q91_share->hung_first << 8));
+    }
+    if (role == Q91_KID_EDIT) {
+        /* The stage says where the child was, should one of the sends end it. */
+        q91_share->edit_stage = 1;
+        q91_buffer_fill();
+        *(WORD *) q91_buffer = 400;
+        q91_share->edit_line =
+            (DWORD) SendMessageA((HWND) q91_share->edit, EM_GETLINE, 0, (LPARAM) q91_buffer);
+        q91_share->edit_written = q91_written();
+        q91_share->edit_crc =
+            q91_crc(q91_buffer, q91_share->edit_line < 400 ? q91_share->edit_line : 0);
+        q91_share->edit_stage = 2;
+        SendMessageA((HWND) q91_share->edit, EM_SETSEL, 0, 3);
+        q91_share->edit_stage = 3;
+        q91_share->edit_replace =
+            (DWORD) SendMessageA((HWND) q91_share->edit, EM_REPLACESEL, 0, (LPARAM) "PARENT");
+        q91_share->edit_stage = 4;
+        ExitProcess(Q91_CODE | Q91_KID_EDIT);
     }
     if (role == Q91_KID_DEAD) {
         q91_register(Q91_KIDWIN, q91_kid_proc);
@@ -1119,28 +1167,6 @@ static void q91_order(void)
 
 /* ---- cross: another process's windows ------------------------------------------ */
 
-static DWORD q91_written(void)
-{
-    DWORD index;
-    DWORD written = 0;
-
-    for (index = 0; index < sizeof(q91_buffer); index++) {
-        if ((BYTE) q91_buffer[index] != 0xEE) {
-            written = index + 1;
-        }
-    }
-    return written;
-}
-
-static void q91_buffer_fill(void)
-{
-    DWORD index;
-
-    for (index = 0; index < sizeof(q91_buffer); index++) {
-        q91_buffer[index] = (char) 0xEE;
-    }
-}
-
 /* The text in q91_buffer, as far as its terminator or the buffer's end. */
 static void q91_buffer_fields(void)
 {
@@ -1335,19 +1361,24 @@ static void q91_cross(void)
     if (answer >= 0) {
         q91_get_text("lbnew", list, LB_GETTEXT, (WPARAM) answer);
     }
-    q91_buffer_fill();
-    *(WORD *) q91_buffer = 400;
-    answer = SendMessageA(edit, EM_GETLINE, 0, (LPARAM) q91_buffer);
-    probe_start("emline");
-    probe_s32("r", (long) answer);
-    probe_u32("wr", q91_written());
-    probe_hex("crc", q91_crc(q91_buffer, answer > 0 && answer < 400 ? (DWORD) answer : 0));
+    q91_share->edit_stage = 0;
+    code = q91_kid_end(q91_kid_start(Q91_KID_EDIT), 5000);
+    probe_start("emkid");
+    probe_hex("code", code);
+    probe_u32("stage", q91_share->edit_stage);
     probe_end();
-    SendMessageA(edit, EM_SETSEL, 0, 3);
-    answer = SendMessageA(edit, EM_REPLACESEL, 0, (LPARAM) "PARENT");
-    probe_start("emrepl");
-    probe_s32("r", (long) answer);
-    probe_end();
+    if (q91_share->edit_stage >= 2) {
+        probe_start("emline");
+        probe_s32("r", (long) q91_share->edit_line);
+        probe_u32("wr", q91_share->edit_written);
+        probe_hex("crc", q91_share->edit_crc);
+        probe_end();
+    }
+    if (q91_share->edit_stage >= 4) {
+        probe_start("emrepl");
+        probe_s32("r", (long) q91_share->edit_replace);
+        probe_end();
+    }
     q91_get_text("edit_repl", edit, WM_GETTEXT, 400);
 
     lstrcpyA(q91_marker, "PARENT static");
