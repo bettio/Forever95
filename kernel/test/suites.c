@@ -4675,6 +4675,7 @@ static void run_privprofile_checks(const SuiteContext *context)
         {"privprofile_stack_balance", APP_PRIVPROFILE_STACK_BALANCE},
         {"privprofile_windows", APP_PRIVPROFILE_WINDOWS},
         {"privprofile_system", APP_PRIVPROFILE_SYSTEM},
+        {"privprofile_section", APP_PRIVPROFILE_SECTION},
     };
 
     run_self_checking_application(context, privprofile_checks,

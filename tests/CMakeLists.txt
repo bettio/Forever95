@@ -4380,6 +4380,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: privprofile_stack_balance PASS"
             "CHECK: privprofile_windows PASS"
             "CHECK: privprofile_system PASS"
+            "CHECK: privprofile_section PASS"
             "CHECK: via_syscall_gate PASS"
             "TEST_RESULT: PASS"
         REJECT

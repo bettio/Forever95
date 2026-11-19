@@ -65,7 +65,9 @@ typedef enum
     ProfileBackingMemory,
     ProfileBackingDisk,
     ProfileBackingStandIn,
-    /* A file on a served drive with no medium, which nothing stands in for: read empty, never kept.
+    /*
+     * A file on a served drive with no medium, which nothing stands in for:
+     * read empty, and never kept.
      */
     ProfileBackingNoMedium
 } profile_backing_t;
@@ -661,9 +663,9 @@ BOOL WINAPI k32_WritePrivateProfileStringA(const char *lpAppName, const char *lp
 }
 
 /*
- * GetPrivateProfileSectionA: the section's keys with their values. Q71INI
- * offered 65,000 bytes and always had 0, the error kept, where Q53GAME's 64
- * and 16 were answered: a size of 0x8000 or more (PROVISIONAL: B4).
+ * GetPrivateProfileSectionA: the section's keys with their values. A size of
+ * 0x8000 or more gets one NUL and 0, the error kept (Q78PROF sec 32768, 65535;
+ * Q71INI's 65,000).
  */
 static DWORD get_section(const char *lpAppName, char *lpReturnedString, DWORD nSize,
                          const char *lpFileName)
@@ -673,7 +675,10 @@ static DWORD get_section(const char *lpAppName, char *lpReturnedString, DWORD nS
     uint32_t extent;
     uint32_t length;
 
-    if (nSize == 0 || nSize >= 0x8000U || !copy_name(profiles.scratch->section, lpAppName) ||
+    if (nSize >= 0x8000U) {
+        return copy_out(lpReturnedString, "", 1, 0);
+    }
+    if (nSize == 0 || !copy_name(profiles.scratch->section, lpAppName) ||
         !path_of(lpFileName, path)) {
         return 0;
     }

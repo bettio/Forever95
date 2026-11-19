@@ -604,6 +604,7 @@
 #define APP_PRIVPROFILE_STACK_BALANCE 0x0020
 #define APP_PRIVPROFILE_WINDOWS 0x0040
 #define APP_PRIVPROFILE_SYSTEM 0x0080
+#define APP_PRIVPROFILE_SECTION 0x0100
 
 /* k32.format_message, one bit per check the program formatting REGEDIT's messages makes. */
 #define APP_FORMAT_STRING 0x0001

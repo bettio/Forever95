@@ -450,8 +450,8 @@ uint32_t profile_text_sections(const ProfileText *text, uint8_t *out, uint32_t s
     for (uint32_t at = 0; line_at(text, at, &line); at = line.end) {
         ProfileLineParts parts = parts_of(text, &line);
 
-        if (parts.kind == ProfileLineHeader && parts.named) {
-            if (parts.name.length == 0) {
+        if (parts.kind == ProfileLineHeader) {
+            if (!parts.named) {
                 return 0;
             }
             need += parts.name.length + 1;
@@ -467,13 +467,15 @@ uint32_t profile_text_sections(const ProfileText *text, uint8_t *out, uint32_t s
     for (uint32_t at = 0; line_at(text, at, &line); at = line.end) {
         ProfileLineParts parts = parts_of(text, &line);
 
-        if (parts.kind == ProfileLineHeader && parts.named) {
+        if (parts.kind == ProfileLineHeader) {
             put(&list, text->bytes + parts.name.start, parts.name.length);
             put(&list, NULL, 1);
         }
     }
     put_nul(&list, list.limit);
-    put_nul(&list, list.limit + 1);
+    if (!fits) {
+        put_nul(&list, list.limit + 1);
+    }
     *extent_out = list.extent;
 
     return fits ? need + 1 : cut_limit(size, 2);
@@ -496,8 +498,8 @@ uint32_t profile_text_section(const ProfileText *text, const char *section, uint
         need += parts.name.length + 1 + value_of(text, &line, &parts).length + 1;
     }
 
-    bool fits = need + 1 <= size;
-    ProfileList list = {.out = out, .size = size, .limit = fits ? need : cut_limit(size, 2)};
+    bool whole = need + 2 <= size;
+    ProfileList list = {.out = out, .size = size, .limit = whole ? need : cut_limit(size, 2)};
 
     for (line = header; found && next_listed(text, &line, &parts);) {
         ProfileSpan value = value_of(text, &line, &parts);
@@ -507,9 +509,15 @@ uint32_t profile_text_section(const ProfileText *text, const char *section, uint
         put(&list, text->bytes + value.start, value.length);
         put(&list, NULL, 1);
     }
-    put_nul(&list, list.limit);
-    if (!fits || need == 0) {
-        put_nul(&list, list.limit + 1);
+
+    uint32_t end = list.limit;
+
+    if (end != 0 && out[end - 1] != 0) {
+        put_nul(&list, end++);
+    }
+    put_nul(&list, end);
+    if (need == 0) {
+        put_nul(&list, end + 1);
     }
     *extent_out = list.extent;
 

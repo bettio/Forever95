@@ -13,8 +13,9 @@
  * key and section lists whole and cut, numbers, and deletions; then a second
  * file kept apart from the first, and WIN.INI named as a private file; and
  * GetWindowsDirectoryA, where those files are, and GetSystemDirectoryA, as
- * Q70FIO had them answer. It
- * reports what it found in its exit status (ADR-029).
+ * Q70FIO had them answer; then a section's entries and the sections' names
+ * listed into bytes they must leave alone past their end, as Q78PROF saw
+ * them. It reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -36,6 +37,12 @@ __declspec(dllimport) unsigned long __stdcall GetProfileStringA(const char *lpAp
                                                                 const char *lpDefault,
                                                                 char *lpReturnedString,
                                                                 unsigned long nSize);
+__declspec(dllimport) unsigned long __stdcall GetPrivateProfileSectionA(const char *lpAppName,
+                                                                        char *lpReturnedString,
+                                                                        unsigned long nSize,
+                                                                        const char *lpFileName);
+__declspec(dllimport) unsigned long __stdcall GetPrivateProfileSectionNamesA(
+    char *lpszReturnBuffer, unsigned long nSize, const char *lpFileName);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 __declspec(dllimport) unsigned int __stdcall GetSystemDirectoryA(char *lpBuffer,
                                                                 unsigned int uSize);
@@ -43,6 +50,7 @@ __declspec(dllimport) unsigned int __stdcall GetWindowsDirectoryA(char *lpBuffer
                                                                   unsigned int uSize);
 
 #define INI "Q53GAME.INI"
+#define SECTIONS_INI "Q78SEC.INI"
 
 static unsigned long before_call;
 static int stack_balanced = 1;
@@ -93,6 +101,38 @@ static int write_ok(const char *section, const char *key, const char *value)
     CALL(answer = WritePrivateProfileStringA(section, key, value, INI));
 
     return answer != 0;
+}
+
+static int sections_write(const char *section, const char *key, const char *value)
+{
+    int answer;
+
+    CALL(answer = WritePrivateProfileStringA(section, key, value, SECTIONS_INI));
+
+    return answer != 0;
+}
+
+/* A section's entries listed into 'x's: the answer, and the bytes up to the first left alone. */
+static int section_is(const char *section, unsigned long size, unsigned long answer,
+                      const char *bytes, unsigned long count)
+{
+    unsigned long got;
+
+    app_fill(text, 'x', sizeof(text));
+    CALL(got = GetPrivateProfileSectionA(section, text, size, SECTIONS_INI));
+
+    return got == answer && same(text, bytes, count);
+}
+
+static int names_are(unsigned long size, unsigned long answer, const char *bytes,
+                     unsigned long count)
+{
+    unsigned long got;
+
+    app_fill(text, 'x', sizeof(text));
+    CALL(got = GetPrivateProfileSectionNamesA(text, size, SECTIONS_INI));
+
+    return got == answer && same(text, bytes, count);
 }
 
 static int int_is(const char *key, int fallback, unsigned int expected)
@@ -199,6 +239,23 @@ void mainCRTStartup(void)
     }
     if (right) {
         checks |= APP_PRIVPROFILE_SYSTEM;
+    }
+
+    /*
+     * Q78PROF sec, names: a list with two bytes to spare is whole with one
+     * NUL; any other is cut two short, a cut entry ended by a NUL; 0x8000
+     * bytes get one NUL; and nothing past a list's end is written.
+     */
+    right = sections_write("sec", "a", "1") && sections_write("sec", "b", "22") &&
+            sections_write("sec", "c", "333") && sections_write("z", "q", "1") &&
+            section_is("sec", 1, 0, "\0x", 2) && section_is("sec", 2, 0, "\0x", 2) &&
+            section_is("sec", 8, 6, "a=1\0b=\0\0x", 9) &&
+            section_is("sec", 16, 14, "a=1\0b=22\0c=333\0\0x", 17) &&
+            section_is("sec", 17, 15, "a=1\0b=22\0c=333\0\0x", 17) &&
+            section_is("sec", 32768, 0, "\0x", 2) && section_is("none", 64, 0, "\0\0x", 3) &&
+            names_are(64, 7, "sec\0z\0\0x", 8);
+    if (right) {
+        checks |= APP_PRIVPROFILE_SECTION;
     }
 
     if (stack_balanced) {

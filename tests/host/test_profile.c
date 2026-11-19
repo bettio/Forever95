@@ -78,6 +78,19 @@ static void expect_keys(const char *what, const char *section, uint32_t size, ui
     host_expect(what, out[bytes_length] == 'x');
 }
 
+static void expect_section(const char *what, const char *section, uint32_t size, uint32_t answer,
+                           const char *bytes, uint32_t bytes_length)
+{
+    uint8_t out[4096];
+    uint32_t extent;
+
+    memset(out, 'x', sizeof(out));
+    host_expect_u32(what, profile_text_section(&text, section, out, size, &extent), answer);
+    host_expect_u32(what, extent, bytes_length);
+    host_expect(what, memcmp(out, bytes, bytes_length) == 0);
+    host_expect(what, out[bytes_length] == 'x');
+}
+
 static void expect_sections(const char *what, uint32_t size, uint32_t answer, const char *bytes,
                             uint32_t bytes_length)
 {
@@ -194,7 +207,7 @@ static void test_r1(void)
     expect_keys("s6's", "s6", 65000, 2, "u\0\0", 3);
     host_expect("spaced is not there", !profile_text_has_section(&text, "spaced"));
     host_expect("nor open", !profile_text_has_section(&text, "open"));
-    expect_sections("a file holding [] lists none (71:78)", 65000, 0, "", 0);
+    expect_sections("a header with no ']' lists none (71:78)", 65000, 0, "", 0);
 }
 
 /* Q71INI R2-RA: odd bytes, and one kind of line end alone (71:88-175). */
@@ -210,13 +223,13 @@ static void test_ends(void)
     expect_get("CR alone ends no line (71:128)", "s", "a", NULL, 0);
     expect_get("so t is not there", "t", "c", NULL, 0);
     expect_keys("s holds no keys, and lists none (71:131)", "s", 65000, 0, "\0", 1);
-    expect_sections("s alone, a byte longer (71:132)", 65000, 3, "s\0\0\0", 4);
+    expect_sections("s alone, a byte longer (71:132)", 65000, 3, "s\0\0", 3);
 
     LOAD("[s]\na=1\nb=2\n[t]\nc=3\n");
     expect_get("LF alone ends a line (71:138)", "s", "a", "1", 1);
     expect_get("t", "t", "c", "3", 1);
     expect_keys("s's keys", "s", 65000, 4, "a\0b\0\0", 5);
-    expect_sections("s and t (71:143)", 65000, 5, "s\0t\0\0\0", 6);
+    expect_sections("s and t (71:143)", 65000, 5, "s\0t\0\0", 5);
 
     LOAD("[s]\r\na=1\r\nb=2\r\n[t]\r\nc=3");
     expect_get("a last line without its end (71:152)", "t", "c", "3", 1);
@@ -224,11 +237,11 @@ static void test_ends(void)
     LOAD("[s]\n\ra=1\n\rb=2\n\r[t]\n\rc=3\n\r");
     expect_get("a CR starts each line (71:160)", "s", "a", NULL, 0);
     expect_keys("whose keys start with it (71:163)", "s", 65000, 6, "\ra\0\rb\0\0", 7);
-    expect_sections("and \\r[t] is no header (71:165)", 65000, 3, "s\0\0\0", 4);
+    expect_sections("and \\r[t] is no header (71:165)", 65000, 3, "s\0\0", 3);
 
     LOAD("[s]\r\na=1\r\n\x1A");
     expect_get("a last ^Z (71:171)", "s", "a", "1", 1);
-    expect_sections("lists s (71:172)", 65000, 3, "s\0\0\0", 4);
+    expect_sections("lists s (71:172)", 65000, 3, "s\0\0", 3);
 }
 
 /* Q71INI W1: a file changed, key by key, flushed after each (71:176-274). */
@@ -368,7 +381,7 @@ static void test_q53game(void)
     expect_keys("keys (53:30)", "game", 128, 53,
                 "name\0spaced\0quoted\0single\0num\0neg\0hex\0tail\0big\0blank\0\0", 54);
     expect_keys("cut mid-key, two NULs (53:31)", "GAME", 12, 10, "name\0spac\0\0", 11);
-    expect_sections("game then other, one byte longer (53:32)", 128, 12, "game\0other\0\0\0", 13);
+    expect_sections("game then other, one byte longer (53:32)", 128, 12, "game\0other\0\0", 12);
     expect_sections("cut (53:33)", 8, 6, "game\0\0\0", 7);
 
     memset(out, 'x', sizeof(out));
@@ -382,9 +395,9 @@ static void test_q53game(void)
     host_expect_u32("all sixteen", extent, 16);
 
     profile_text_delete_section(&text, "other");
-    expect_sections("other gone (53:50)", 128, 6, "game\0\0\0", 7);
+    expect_sections("other gone (53:50)", 128, 6, "game\0\0", 6);
     profile_text_delete_section(&text, "game");
-    expect_sections("none left, still a byte (53:52)", 128, 1, "\0\0", 2);
+    expect_sections("none left, still a byte (53:52)", 128, 1, "\0", 1);
     expect_keys("a list too short for anything", "x", 1, 0, "\0", 1);
 
     host_expect_u32("0x10", (uint32_t) profile_int((const uint8_t *) "0x10", 4), 16);
@@ -424,6 +437,36 @@ static void test_q18res(void)
     host_expect("\" x\"", memcmp(out, " x\0", 3) == 0);
 }
 
+/* Q78PROF's lists: a section's entries at Windows 95's sizes, and the names with "[]". */
+static void test_q78_lists(void)
+{
+    LOAD("[sec]\r\na=1\r\nb=22\r\nc=333\r\n[z]\r\nq=1\r\n");
+    expect_section("one byte, one NUL (78:63)", "sec", 1, 0, "\0", 1);
+    expect_section("two bytes, still one (78:64)", "sec", 2, 0, "\0", 1);
+    expect_section("cut mid-entry, ended by a NUL (78:65)", "sec", 8, 6, "a=1\0b=\0\0", 8);
+    expect_section("78:66", "sec", 15, 13, "a=1\0b=22\0c=33\0\0", 15);
+    expect_section("room for it all, yet cut (78:67)", "sec", 16, 14, "a=1\0b=22\0c=333\0\0", 16);
+    expect_section("whole: one NUL (78:68)", "sec", 17, 15, "a=1\0b=22\0c=333\0\0", 16);
+    expect_section("78:69", "sec", 64, 15, "a=1\0b=22\0c=333\0\0", 16);
+    expect_section("78:71", "sec", 32767, 15, "a=1\0b=22\0c=333\0\0", 16);
+    expect_keys("the keys, one NUL (78:74)", "sec", 32768, 6, "a\0b\0c\0\0", 7);
+    expect_sections("the names, one NUL (78:75)", 32768, 7, "sec\0z\0\0", 7);
+
+    LOAD("[Q78PROF]\r\na=1\r\nb=2\r\n");
+    expect_section("cut at an entry's end, one NUL (78:163)", "Q78PROF", 6, 4, "a=1\0\0", 5);
+    LOAD("[s]\r\n[t]\r\nx=1\r\n");
+    expect_section("an empty section, two NULs", "s", 64, 0, "\0\0", 2);
+    expect_section("and one not there (78:170)", "none", 64, 0, "\0\0", 2);
+
+    LOAD("pre=0\r\n[s]\r\na=1\r\n");
+    expect_sections("keys before the first section (78:228)", 256, 3, "s\0\0", 3);
+    LOAD("[s]\r\na=1\r\n[]\r\nt=11\r\n");
+    expect_sections("[] last, an empty name (78:233)", 256, 4, "s\0\0\0", 4);
+    expect_get("whose key reads (78:235)", "", "t", "11", 2);
+    LOAD("[]\r\nt=11\r\n[s]\r\na=1\r\n");
+    expect_sections("[] first (78:238)", 256, 4, "\0s\0\0", 4);
+}
+
 /* A written line keeps its mark as others come and go before it. */
 static void test_marks(void)
 {
@@ -447,5 +490,6 @@ void test_profile(void)
     test_writes();
     test_q53game();
     test_q18res();
+    test_q78_lists();
     test_marks();
 }

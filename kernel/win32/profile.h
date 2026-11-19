@@ -95,16 +95,23 @@ uint32_t profile_text_keys(const ProfileText *text, const char *section, uint8_t
  * @brief The sections' names, as profile_text_keys lists keys but counting
  *        the last NUL too (Q53GAME sections 12, Q71INI R7 5)
  *
- * A file holding a section named "" lists nothing and answers 0 (Q71INI R1,
- * PROVISIONAL: R1 also has keys before its first section).
+ * A list that fits ends in one NUL, need + 1 bytes in all (Q78PROF names: the
+ * byte after it untouched). A section named "" is listed as an empty name
+ * (Q78PROF S2, S3). A header with no ']' lists nothing and answers 0 (Q71INI
+ * R1, whose "[open" is the only one any trace holds, PROVISIONAL).
  */
 uint32_t profile_text_sections(const ProfileText *text, uint8_t *out, uint32_t size,
                                uint32_t *extent_out);
 
 /**
  * @brief A section's keys with their values, "key=value", as
- *        GetPrivateProfileSectionA gives them: a list cut two bytes short of
- *        @p size (Q53GAME short)
+ *        GetPrivateProfileSectionA gives them
+ *
+ * Q78PROF sec: a list with two bytes to spare is whole, its entries and one
+ * NUL, answering their length; any other is cut to @p size less 2 bytes, a
+ * cut entry ended by a NUL where the last byte kept is not one, then the
+ * list's NUL, answering @p size less 2 (Q53GAME short). A section with no
+ * entries, or none of that name, writes two NULs and answers 0.
  */
 uint32_t profile_text_section(const ProfileText *text, const char *section, uint8_t *out,
                               uint32_t size, uint32_t *extent_out);

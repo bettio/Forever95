@@ -4,6 +4,8 @@ GetPrivateProfileStringA@24
 GetPrivateProfileIntA@16
 WritePrivateProfileStringA@16
 GetProfileStringA@20
+GetPrivateProfileSectionA@16
+GetPrivateProfileSectionNamesA@12
 SetLastError@4
 GetWindowsDirectoryA@8
 GetSystemDirectoryA@8
