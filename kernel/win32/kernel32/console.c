@@ -41,15 +41,22 @@ ConsoleBuffer *k32_console_output(DWORD handle)
     return buffer != NULL && buffer->console != NULL ? buffer : NULL;
 }
 
+/*
+ * Q75FIO2 con: CON opened to write is a screen buffer whose mode is refused
+ * (6), the output left alone; an input's mode is answered, error 6 set all
+ * the same, as SetConsoleMode sets it (Q57CON setmode; PROVISIONAL for
+ * CONIN$ and the standard input, which the probes read only through CON).
+ */
 BOOL WINAPI k32_GetConsoleMode(DWORD hConsoleHandle, DWORD *lpMode)
 {
     Console *console = k32_console_input(hConsoleHandle);
     ConsoleBuffer *buffer = k32_console_output(hConsoleHandle);
+    const Win32HandleEntry *entry = handle_table_find(process_handles(), hConsoleHandle);
     DWORD mode;
 
     if (console != NULL) {
         mode = console->input.mode;
-    } else if (buffer != NULL) {
+    } else if (buffer != NULL && (entry == NULL || !entry->modeless)) {
         mode = buffer->screen.mode;
     } else {
         thread_set_last_error(ERROR_INVALID_HANDLE);
@@ -58,6 +65,9 @@ BOOL WINAPI k32_GetConsoleMode(DWORD hConsoleHandle, DWORD *lpMode)
     if (!process_copy_out(lpMode, &mode, sizeof(mode))) {
         thread_set_last_error(ERROR_NOACCESS);
         return FALSE;
+    }
+    if (console != NULL) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
     }
 
     return TRUE;

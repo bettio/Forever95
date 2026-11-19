@@ -231,8 +231,9 @@ static void child(char part)
                     console_writes(0, 6, "OWN", 3);
             break;
         case CHILD_DETACHED:
+            SetLastError(KEPT);
             out = open_console("CONOUT$", 0);
-            right = out == INVALID_HANDLE && GetLastError() == ERROR_INVALID_HANDLE;
+            right = out == INVALID_HANDLE && GetLastError() == KEPT;
             CALL(right = right && AllocConsole());
             right = right && console_writes(0, 0, "D", 1);
             break;
@@ -289,7 +290,11 @@ static int alloc_refused_right(void)
     return failed_with(ok, ERROR_INVALID_FUNCTION);
 }
 
-/* Q57CON freecon and after: the console left, the last error 0; its handles then name nothing. */
+/*
+ * Q57CON freecon and after: the console left, the last error 0; its handles
+ * then name nothing, and CONOUT$ opens nothing, the last error kept (Q75FIO2
+ * conn).
+ */
 static int free_right(void)
 {
     void *in = open_console("CONIN$", 0);
@@ -309,8 +314,8 @@ static int free_right(void)
     right = right && failed_with(ok, ERROR_INVALID_HANDLE);
     CALL(ok = GetConsoleMode(in, &mode));
     right = right && failed_with(ok, ERROR_INVALID_HANDLE) && mode == 9;
-    right = right && open_console("CONOUT$", 0) == INVALID_HANDLE &&
-            GetLastError() == ERROR_INVALID_HANDLE;
+    SetLastError(KEPT);
+    right = right && open_console("CONOUT$", 0) == INVALID_HANDLE && GetLastError() == KEPT;
     CALL(count = GetConsoleTitleA(title, sizeof(title)));
     right = right && count == 0;
     CALL(right = right && CloseHandle(in) && CloseHandle(out));

@@ -309,6 +309,7 @@ uint32_t handle_table_copy(ProcessHandles *from, uint32_t handle, ProcessHandles
         hold_entry(entry);
         win32_handle_set_inheritable(&to->table, copy, inheritable);
         win32_handle_set_access(&to->table, copy, entry->narrowed, entry->access);
+        win32_handle_set_modeless(&to->table, copy, entry->modeless);
     }
 
     return copy;
@@ -322,6 +323,11 @@ bool handle_table_set_inheritable(ProcessHandles *handles, uint32_t handle, bool
 bool handle_table_narrow(ProcessHandles *handles, uint32_t handle, uint32_t access)
 {
     return win32_handle_set_access(&handles->table, handle, true, access);
+}
+
+bool handle_table_set_modeless(ProcessHandles *handles, uint32_t handle)
+{
+    return win32_handle_set_modeless(&handles->table, handle, true);
 }
 
 /*

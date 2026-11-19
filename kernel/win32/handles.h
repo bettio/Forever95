@@ -73,6 +73,11 @@ typedef struct
      */
     bool narrowed;
     uint32_t access;
+    /*
+     * Whether GetConsoleMode refuses it (6): a screen buffer opened by the
+     * name CON to write, which CONOUT$ is not (Q75FIO2 con, Q64CON con_out).
+     */
+    bool modeless;
 } Win32HandleEntry;
 
 /*
@@ -130,6 +135,13 @@ bool win32_handle_set_inheritable(Win32HandleTable *table, uint32_t handle, bool
  */
 bool win32_handle_set_access(Win32HandleTable *table, uint32_t handle, bool narrowed,
                              uint32_t access);
+
+/**
+ * @brief Say whether GetConsoleMode refuses an entry
+ *
+ * @return false when the value names nothing
+ */
+bool win32_handle_set_modeless(Win32HandleTable *table, uint32_t handle, bool modeless);
 
 /**
  * @brief Visit every live entry of a table with the value that names it

@@ -28,6 +28,13 @@ __declspec(dllimport) void *__stdcall CreateFileA(const char *lpFileName,
                                                   unsigned long dwCreationDisposition,
                                                   unsigned long dwFlagsAndAttributes,
                                                   void *hTemplateFile);
+__declspec(dllimport) int __stdcall DuplicateHandle(void *hSourceProcessHandle,
+                                                    void *hSourceHandle,
+                                                    void *hTargetProcessHandle,
+                                                    void **lpTargetHandle,
+                                                    unsigned long dwDesiredAccess,
+                                                    int bInheritHandle, unsigned long dwOptions);
+__declspec(dllimport) void *__stdcall GetCurrentProcess(void);
 __declspec(dllimport) unsigned long __stdcall GetFileType(void *hFile);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) int __stdcall ReadFile(void *hFile, void *lpBuffer,
@@ -155,7 +162,9 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 #define FILE_TYPE_CHAR 2UL
 #define INVALID_HANDLE ((void *) -1)
 #define ERROR_ACCESS_DENIED 5
+#define ERROR_FILE_NOT_FOUND 2
 #define ERROR_INVALID_HANDLE 6
+#define DUPLICATE_SAME_ACCESS 2
 #define ERROR_INVALID_PARAMETER 87
 /* A last error no call here sets, to tell "kept" from "set". */
 #define KEPT 0xF00DUL
@@ -588,6 +597,58 @@ static int close_right(void)
     return right && ok;
 }
 
+/* A handle opened by a name, asking for one access. */
+static void *open_for(const char *name, unsigned long access)
+{
+    void *handle;
+
+    CALL(handle = CreateFileA(name, access, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING,
+                              0, 0));
+
+    return handle;
+}
+
+/*
+ * Q75FIO2 con: CON below a directory, or with a dot after it, is the console
+ * as CON is: its input asked to read, whose mode is answered with error 6 set
+ * all the same, and its screen asked to write, which takes what is written
+ * and whose mode is refused (6), in a duplicate too; asked for both it is no
+ * name at all (2).
+ */
+static int con_names_right(void)
+{
+    unsigned long mode = 9;
+    unsigned long count = 0;
+    void *input = open_for("C:\\W95T\\CON", GENERIC_READ);
+    void *output = open_for("con.", GENERIC_WRITE);
+    void *copy = INVALID_HANDLE;
+    void *both;
+    int ok;
+    int right = input != INVALID_HANDLE && output != INVALID_HANDLE;
+
+    SetLastError(KEPT);
+    CALL(ok = GetConsoleMode(input, &mode));
+    right = right && ok && mode == 0x17 && GetLastError() == ERROR_INVALID_HANDLE;
+    mode = 9;
+    SetLastError(KEPT);
+    CALL(ok = GetConsoleMode(output, &mode));
+    right = right && failed_with(ok, ERROR_INVALID_HANDLE) && mode == 9;
+    CALL(ok = WriteFile(output, "con", 3, &count, 0));
+    right = right && ok && count == 3;
+    CALL(ok = DuplicateHandle(GetCurrentProcess(), output, GetCurrentProcess(), &copy, 0, 0,
+                              DUPLICATE_SAME_ACCESS));
+    right = right && ok;
+    SetLastError(KEPT);
+    CALL(ok = GetConsoleMode(copy, &mode));
+    right = right && failed_with(ok, ERROR_INVALID_HANDLE);
+    SetLastError(KEPT);
+    both = open_for("C:\\W95T\\CON", GENERIC_READ | GENERIC_WRITE);
+    right = right && both == INVALID_HANDLE && GetLastError() == ERROR_FILE_NOT_FOUND;
+    CALL(right = CloseHandle(input) && CloseHandle(output) && CloseHandle(copy) && right);
+
+    return right;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -621,6 +682,9 @@ void mainCRTStartup(void)
     }
     if (buffers_right()) {
         checks |= APP_CONSOLE_BUFFERS;
+    }
+    if (con_names_right()) {
+        checks |= APP_CONSOLE_CON_NAMES;
     }
     if (close_right()) {
         checks |= APP_CONSOLE_CLOSE;

@@ -543,55 +543,61 @@ static bool path_readable(const char *path)
     return path != NULL && process_copy_in(&first, path, 1);
 }
 
+/* What a name opens of the caller's console. */
+typedef enum
+{
+    ConsoleNameNone,
+    ConsoleNameInput,
+    ConsoleNameOutput,
+    /* CON opened to write: the screen buffer, which GetConsoleMode refuses. */
+    ConsoleNameCon
+} console_name_t;
+
 /*
  * CONIN$ and CONOUT$ open the caller's console: its input, and the screen
  * buffer active as it is opened, with the last error kept (Q57CON `open`).
- * CON is the input when opened to read and the screen buffer when opened to
- * write (Q64CON open; Windows 95 then refused GetConsoleMode on the second,
- * 6, which is not modelled); asked for neither it is the device Q69NAME's dv
- * lines answer, and asked for both too (PROVISIONAL). A process with no
- * console gets an invalid handle (PROVISIONAL), and the disposition plays no
- * part (PROVISIONAL).
+ * CON, bare, below a directory or with a dot after it, is the input when
+ * opened to read and the screen buffer when opened to write (Q64CON open;
+ * Q75FIO2 con); asked for neither it is the device Q69NAME's dv lines answer,
+ * and asked for both too, 2 (Q75FIO2 con rw). The disposition plays no part
+ * (Q75FIO2 cond).
  */
-static bool console_name(const char *lpFileName, DWORD access, bool *input_out)
+static console_name_t console_name(const char *lpFileName, DWORD access)
 {
-    char name[sizeof("CONOUT$")];
-    size_t length = 0;
+    char name[FILE_PATH_MAX];
+    char found[DEVICE_NAME_SIZE];
+    device_form_t form;
+    DWORD asked = access & (GENERIC_READ | GENERIC_WRITE);
 
-    while (length < sizeof(name)) {
-        if (!process_copy_in(&name[length], lpFileName + length, 1)) {
-            return false;
-        }
-        if (name[length] == '\0') {
-            break;
-        }
-        length++;
-    }
-    if (length == sizeof(name)) {
-        return false;
+    if (process_user_string(name, sizeof(name), lpFileName) != UserAccessOk) {
+        return ConsoleNameNone;
     }
     if (libk_strcasecmp(name, "CONIN$") == 0) {
-        *input_out = true;
-        return true;
+        return ConsoleNameInput;
     }
-    if (libk_strcasecmp(name, "CON") == 0 && (access & (GENERIC_READ | GENERIC_WRITE)) != 0 &&
-        (access & (GENERIC_READ | GENERIC_WRITE)) != (GENERIC_READ | GENERIC_WRITE)) {
-        *input_out = (access & GENERIC_READ) != 0;
-        return true;
+    if (libk_strcasecmp(name, "CONOUT$") == 0) {
+        return ConsoleNameOutput;
     }
-    *input_out = false;
+    if (device_name_of(name, &form, found) != DeviceNameCon ||
+        (form != DeviceFormBare && form != DeviceFormDirectory && form != DeviceFormDot) ||
+        asked == 0 || asked == (GENERIC_READ | GENERIC_WRITE)) {
+        return ConsoleNameNone;
+    }
 
-    return libk_strcasecmp(name, "CONOUT$") == 0;
+    return asked == GENERIC_READ ? ConsoleNameInput : ConsoleNameCon;
 }
 
-static DWORD open_console(bool input, void *lpSecurityAttributes)
+/*
+ * With no console, CON, CONIN$ and CONOUT$ open nothing and leave the last
+ * error alone (Q75FIO2 conn).
+ */
+static DWORD open_console(console_name_t name, void *lpSecurityAttributes)
 {
     Console *console = process_console();
+    bool input = name == ConsoleNameInput;
     uint32_t handle;
 
     if (console == NULL || console->ended) {
-        thread_set_last_error(ERROR_INVALID_HANDLE);
-
         return INVALID_HANDLE_VALUE;
     }
     if (input) {
@@ -611,6 +617,9 @@ static DWORD open_console(bool input, void *lpSecurityAttributes)
     }
     handle_table_set_inheritable(process_handles(), handle,
                                  k32_inherit_requested(lpSecurityAttributes));
+    if (name == ConsoleNameCon) {
+        handle_table_set_modeless(process_handles(), handle);
+    }
 
     return handle;
 }
@@ -619,11 +628,12 @@ DWORD WINAPI k32_CreateFileA(const char *lpFileName, DWORD dwDesiredAccess, DWOR
                              void *lpSecurityAttributes, DWORD dwCreationDisposition,
                              DWORD dwFlagsAndAttributes, DWORD hTemplateFile)
 {
-    bool input = false;
     DWORD handle;
+    console_name_t console =
+        path_readable(lpFileName) ? console_name(lpFileName, dwDesiredAccess) : ConsoleNameNone;
 
-    if (path_readable(lpFileName) && console_name(lpFileName, dwDesiredAccess, &input)) {
-        return open_console(input, lpSecurityAttributes);
+    if (console != ConsoleNameNone) {
+        return open_console(console, lpSecurityAttributes);
     }
     if (kernel32_file_create(lpFileName, dwDesiredAccess, dwShareMode, lpSecurityAttributes,
                              dwCreationDisposition, dwFlagsAndAttributes, hTemplateFile, &handle)) {

@@ -1,6 +1,8 @@
 LIBRARY KERNEL32.dll
 EXPORTS
 CreateFileA@28
+DuplicateHandle@28
+GetCurrentProcess@0
 GetFileType@4
 CloseHandle@4
 ReadFile@20

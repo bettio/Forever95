@@ -4151,6 +4151,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: console_scroll PASS"
             "CHECK: console_cells PASS"
             "CHECK: console_buffers PASS"
+            "CHECK: console_con_names PASS"
             "CHECK: console_stack_balance PASS"
             "CHECK: via_syscall_gate PASS"
             "CHECK: objects_released PASS"

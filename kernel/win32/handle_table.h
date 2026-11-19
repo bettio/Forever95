@@ -160,6 +160,11 @@ bool handle_table_set_inheritable(ProcessHandles *handles, uint32_t handle, bool
 bool handle_table_narrow(ProcessHandles *handles, uint32_t handle, uint32_t access);
 
 /**
+ * @brief Make GetConsoleMode refuse a handle, as it does CON opened to write
+ */
+bool handle_table_set_modeless(ProcessHandles *handles, uint32_t handle);
+
+/**
  * @brief Give a child its parent's inheritable handles, at the same values
  */
 void handle_table_inherit(ProcessHandles *child, const ProcessHandles *parent);

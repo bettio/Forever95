@@ -521,6 +521,7 @@
 #define APP_CONSOLE_SCROLL 0x0100
 #define APP_CONSOLE_CELLS 0x0200
 #define APP_CONSOLE_BUFFERS 0x0400
+#define APP_CONSOLE_CON_NAMES 0x0800
 #define APP_CONSOLE_STACK_BALANCE 0x8000
 
 /* k32.console_input, one bit per check the console input program makes (T7). */
