@@ -1,7 +1,9 @@
-; W95T list for the seventh run: Q72FLOP alone, on the small second IDE disk
-; labelled W95TFLOP that stands in for the floppy (the reference machine's
-; floppy controller gives Windows 95 no A:). MAKEALL DISK runs it after the
-; build, into RESULTS\DISK.TXT. It holds AUTO.LST's own lines; CHECK.PY
-; refuses any other.
+; W95T list of the entries that need the small second IDE disk labelled
+; W95TFLOP, which stands in for the floppy (the reference machine's floppy
+; controller gives Windows 95 no A:): Q72FLOP (the seventh run), Q77DRV (the
+; eighth) and Q88DRV2 (the ninth), the last two with the CD-ROM drive empty.
+; MAKEALL DISK runs it after the build, into RESULTS\DISK.TXT. It holds
+; AUTO.LST's own lines; CHECK.PY refuses any other.
 Q72FLOP 0 LINE - OUT\BIN\Q72FLOP.EXE
 Q77DRV 0 LINE - OUT\BIN\Q77DRV.EXE
+Q88DRV2 0 LINE - OUT\BIN\Q88DRV2.EXE
