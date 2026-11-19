@@ -20,7 +20,12 @@
 #                               which SHOTS /prune changes nothing.
 #   PRUNE.SH <image> run CMD    WIN.INI's [windows] run= line becomes CMD (- to
 #                               empty it), to start a program as the desktop
-#                               comes up.
+#                               comes up. run= takes no arguments.
+#   PRUNE.SH <image> runlist LIST
+#                               run= starts TSTRUNW, which takes its arguments
+#                               from C:\W95T\TSTRUNW.TXT, written here: the
+#                               list LISTS\LIST.LST into RESULTS\AUTO and
+#                               RESULTS\LIST.TXT, as RUNAUTO LIST runs it.
 #
 # The registry's part (policies, the namespace's items, the printers, the
 # shortcuts) is SHOTS /prune's, run in the guest under Program Manager.
@@ -131,9 +136,22 @@ case "$WHAT" in
         put "$WORK/COPYB.TXT" W95T/COPYB.TXT
         echo "PRUNE: $IMG pruned"
         ;;
-    run)
-        COMMAND=${3:?usage: PRUNE.SH <image> run CMD}
-        [ "$COMMAND" = "-" ] && COMMAND=
+    run|runlist)
+        if [ "$WHAT" = runlist ]; then
+            LIST=${3:?usage: PRUNE.SH <image> runlist LIST}
+            case "$LIST" in
+                *[!A-Za-z0-9]*)
+                    echo "PRUNE: a list's name is letters and digits" >&2
+                    exit 2
+                    ;;
+            esac
+            printf 'LISTS\\%s.LST RESULTS\\AUTO RESULTS\\%s.TXT\r\n' "$LIST" "$LIST" > "$WORK/TSTRUNW.TXT"
+            put "$WORK/TSTRUNW.TXT" W95T/TSTRUNW.TXT
+            COMMAND='C:\W95T\OUT\BIN\TSTRUNW.EXE'
+        else
+            COMMAND=${3:?usage: PRUNE.SH <image> run CMD}
+            [ "$COMMAND" = "-" ] && COMMAND=
+        fi
         mcopy -n -i "$IMAGE" ::/WINDOWS/WIN.INI "$WORK/WIN.INI"
         python3 - "$WORK" "$COMMAND" <<'PY'
 import os, re, sys
@@ -156,7 +174,7 @@ PY
         echo "PRUNE: WIN.INI run=$COMMAND"
         ;;
     *)
-        echo "usage: PRUNE.SH <image> prune|run CMD" >&2
+        echo "usage: PRUNE.SH <image> prune|run CMD|runlist LIST" >&2
         exit 2
         ;;
 esac

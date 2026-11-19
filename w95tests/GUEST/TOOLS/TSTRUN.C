@@ -13,7 +13,9 @@
  * timeout, and writes one deterministic summary line per test.
  * TSTRUNW is the same source built as a Windows program (TSTRUN_GUI): no
  * console window and no taskbar button, for runs whose pictures must show
- * only Windows 95's own desktop. */
+ * only Windows 95's own desktop. WIN.INI's run= line starts it with no
+ * arguments, so it then takes them from TSTRUNW.TXT in the suite's root
+ * (HOST/PRUNE.SH runlist writes it). */
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -104,6 +106,41 @@ static void summary_add(const char *path, const char *text)
     fputs(text, stdout);
 }
 
+#ifdef TSTRUN_GUI
+static char tstrunw_words[3][MAX_PATH];
+static char *tstrunw_argv[4];
+
+/* The list, the output directory and the summary, from TSTRUNW.TXT's first line; 0 if absent. */
+static int tstrunw_arguments(char ***argv)
+{
+    char path[MAX_PATH];
+    char line[3 * MAX_PATH];
+    FILE *file;
+    int words;
+
+    sprintf(path, "%s\\TSTRUNW.TXT", root);
+    file = fopen(path, "r");
+    if (file == NULL) {
+        return 0;
+    }
+    words = 0;
+    if (fgets(line, sizeof(line), file) != NULL) {
+        words = sscanf(line, "%259s %259s %259s", tstrunw_words[0], tstrunw_words[1],
+                       tstrunw_words[2]);
+    }
+    fclose(file);
+    if (words != 3) {
+        return 0;
+    }
+    tstrunw_argv[0] = "TSTRUNW";
+    tstrunw_argv[1] = tstrunw_words[0];
+    tstrunw_argv[2] = tstrunw_words[1];
+    tstrunw_argv[3] = tstrunw_words[2];
+    *argv = tstrunw_argv;
+    return 4;
+}
+#endif
+
 int main(int argc, char **argv)
 {
     char list_path[MAX_PATH];
@@ -119,11 +156,21 @@ int main(int argc, char **argv)
     int total = 0;
     int passed = 0;
 
+    find_root();
+#ifdef TSTRUN_GUI
+    if (argc < 4) {
+        argc = tstrunw_arguments(&argv);
+    }
+    if (argc < 4) {
+        MessageBoxA(NULL, "usage: TSTRUNW <list> <outdir> <summary>, or TSTRUNW.TXT", "TSTRUNW",
+                    MB_OK);
+        return 3;
+    }
+#endif
     if (argc < 4) {
         printf("usage: TSTRUN <list> <outdir> <summary>\n");
         return 3;
     }
-    find_root();
     SetCurrentDirectory(root);
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
 

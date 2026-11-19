@@ -268,6 +268,11 @@ def compile_check(view):
         if result.returncode != 0:
             fail("compile failed: %s\n%s" % (rel, result.stderr[:800]))
             continue
+        if rel == "TOOLS/TSTRUN.C":
+            # The build makes it twice: TSTRUN, and TSTRUNW as a Windows program.
+            result = subprocess.run(cmd + ["-DTSTRUN_GUI"], capture_output=True, text=True)
+            if result.returncode != 0:
+                fail("compile failed: %s (TSTRUN_GUI)\n%s" % (rel, result.stderr[:800]))
         if kind == "raw":
             with tempfile.NamedTemporaryFile(suffix=".o", delete=False) as obj:
                 objpath = obj.name
