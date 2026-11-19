@@ -115,6 +115,7 @@ forever95_build_component(
     NAME fat.elf
     DIRECTORY fat
     SOURCES fat.c files.c entries.c search.c match.c diskio.c names.c "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
+            "${CMAKE_SOURCE_DIR}/kernel/win32/calendar.c"
             "${fatfs_dir}/ff.c" "${fatfs_dir}/ffunicode.c"
     INCLUDES "${fatfs_dir}" "${CMAKE_SOURCE_DIR}/kernel/win32"
     OUT_VARIABLE fat)
@@ -125,6 +126,7 @@ forever95_build_component(
     NAME fat_dies.elf
     DIRECTORY fat
     SOURCES fat.c files.c entries.c search.c match.c diskio.c names.c "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
+            "${CMAKE_SOURCE_DIR}/kernel/win32/calendar.c"
             "${fatfs_dir}/ff.c" "${fatfs_dir}/ffunicode.c"
     INCLUDES "${fatfs_dir}" "${CMAKE_SOURCE_DIR}/kernel/win32"
     DEFINES FAT_ENDS_ON_DIE

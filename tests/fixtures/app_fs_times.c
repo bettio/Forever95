@@ -75,6 +75,8 @@ __declspec(dllimport) void *__stdcall CreateFileA(const char *lpFileName,
                                                  unsigned long dwCreationDisposition,
                                                  unsigned long dwFlagsAndAttributes,
                                                  void *hTemplateFile);
+__declspec(dllimport) int __stdcall FlushFileBuffers(void *hFile);
+__declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) int __stdcall DeleteFileA(const char *lpFileName);
 __declspec(dllimport) int __stdcall SetFileTime(void *hFile, const FILETIME *lpCreationTime,
@@ -113,6 +115,8 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 #define TIMES_FILE "C:\\W95T\\TIMES.DAT"
 #define OTHER_FILE "C:\\W95T\\OTHER.DAT"
 #define ALWAYS_FILE "C:\\W95T\\ALWAYS.DAT"
+#define MADE_FILE "C:\\W95T\\MADE.DAT"
+#define FLUSHED_FILE "C:\\W95T\\FLUSHED.DAT"
 
 /*
  * Q55FILE's fixed moments (Q55FILE.C, q55_fixed) and what Windows 95 read back
@@ -406,14 +410,27 @@ static int information(void)
     return right;
 }
 
+static int same_times(const FILETIME a[3], const FILETIME b[3])
+{
+    return same_time(&a[0], &b[0]) && same_time(&a[1], &b[1]) && same_time(&a[2], &b[2]);
+}
+
+/* Whether a time is later than another. */
+static int later(const FILETIME *a, const FILETIME *b)
+{
+    return a->dwHighDateTime > b->dwHighDateTime ||
+           (a->dwHighDateTime == b->dwHighDateTime && a->dwLowDateTime > b->dwLowDateTime);
+}
+
 /*
- * Q70FIO stamp always: CREATE_ALWAYS over a file whose creation time was
- * set back leaves its write time at that creation time when the open writes
- * nothing; an open that writes has its close stamp the time, as a write's
- * close does.
+ * Q76STAMP always: CREATE_ALWAYS over a file whose creation time was set
+ * back keeps all three times while it is open, through the entry and the
+ * handle; its close stamps the write time, the file having been emptied, and
+ * keeps the creation time set.
  */
 static int always_dated(void)
 {
+    FILETIME before[3];
     FILETIME times[3];
     void *file;
     int right = make_file(ALWAYS_FILE, 10);
@@ -423,14 +440,57 @@ static int always_dated(void)
         return 0;
     }
     CALL(right = SetFileTime(file, &always_set, 0, 0) && right);
-    right = close_file(file) && right;
+    right = close_file(file) && right && found_times(ALWAYS_FILE, before);
     file = open_for(ALWAYS_FILE, GENERIC_WRITE, CREATE_ALWAYS);
-    right = file != INVALID_HANDLE_VALUE && close_file(file) && right;
+    right = file != INVALID_HANDLE_VALUE && right && found_times(ALWAYS_FILE, times) &&
+            same_times(times, before);
+    CALL(right = GetFileTime(file, &times[0], &times[1], &times[2]) && right);
+    right = right && same_times(times, before);
+    right = close_file(file) && right;
     right = right && found_times(ALWAYS_FILE, times) && same_time(&times[0], &always_set) &&
-            same_time(&times[2], &always_set);
-    right = right && make_file(ALWAYS_FILE, 10) && found_times(ALWAYS_FILE, times) &&
-            same_time(&times[0], &always_set) && !same_time(&times[2], &always_set);
+            !same_time(&times[2], &before[2]);
     CALL(right = DeleteFileA(ALWAYS_FILE) && right);
+
+    return right;
+}
+
+/*
+ * Q76STAMP now: a file made gets the even second after its close as its
+ * write time, later than the creation time FAT keeps to the second.
+ */
+static int made_rounded(void)
+{
+    FILETIME times[3];
+    int right = make_file(MADE_FILE, 4) && found_times(MADE_FILE, times) &&
+                later(&times[2], &times[0]);
+
+    CALL(right = DeleteFileA(MADE_FILE) && right);
+
+    return right;
+}
+
+/*
+ * Q76STAMP flushstamp: a flush stamps what was written, and the close 2.1 s
+ * later stamps it again, though nothing was written since.
+ */
+static int flushed_twice(void)
+{
+    FILETIME flushed[3];
+    FILETIME closed[3];
+    unsigned long written = 0;
+    void *file;
+    int right = make_file(FLUSHED_FILE, 4);
+
+    file = open_for(FLUSHED_FILE, GENERIC_WRITE, OPEN_EXISTING);
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    CALL(right = WriteFile(file, "ab", 2, &written, 0) && FlushFileBuffers(file) && right);
+    right = right && found_times(FLUSHED_FILE, flushed);
+    CALL(Sleep(2100));
+    right = close_file(file) && right && found_times(FLUSHED_FILE, closed) &&
+            later(&closed[2], &flushed[2]);
+    CALL(right = DeleteFileA(FLUSHED_FILE) && right);
 
     return right;
 }
@@ -461,6 +521,12 @@ void mainCRTStartup(void)
         }
         if (always_dated()) {
             checks |= APP_FS_TIMES_ALWAYS;
+        }
+        if (made_rounded()) {
+            checks |= APP_FS_TIMES_MADE;
+        }
+        if (flushed_twice()) {
+            checks |= APP_FS_TIMES_FLUSHED;
         }
     }
     CALL(deleted = DeleteFileA(TIMES_FILE));

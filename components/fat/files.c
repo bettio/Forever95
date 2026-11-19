@@ -17,6 +17,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "calendar.h"
 #include "ff.h"
 
 #include "fat.h"
@@ -59,6 +60,12 @@ typedef struct
     bool access_set;
     bool write_set;
     DWORD write_stamp;
+    /*
+     * Made by one of its opens, and changed through them since: written, cut
+     * or grown, or emptied when opened (ADR-205). Each stamps its write time.
+     */
+    bool made;
+    bool changed;
     char path[NAMES_UTF8_SIZE];
 } FatFile;
 
@@ -226,6 +233,8 @@ static void begin_file(FatFile *file, const char *path)
     file->access_set = false;
     file->write_set = false;
     file->write_stamp = 0;
+    file->made = false;
+    file->changed = false;
     memcpy(file->path, path, strlen(path) + 1);
 }
 
@@ -314,6 +323,8 @@ static FatFile *file_made(const char *path, uint32_t attributes, uint32_t *error
                 CREATED_ATTRIBUTES | AM_ARC);
     }
     begin_file(file, path);
+    file->made = true;
+    file->changed = true;
 
     return file;
 }
@@ -352,16 +363,27 @@ static FRESULT put_times(const char *path, BYTE which, DWORD write, DWORD creati
 }
 
 /*
- * A sync stamps what was written with the moment it lands; a write stamp
- * SetFileTime gave stays, as it did through later writes and the close on
- * Windows 95 (Q55FILE wset).
+ * A sync stamps a file changed since it was opened with the moment it lands,
+ * every time, so a close after a flush stamps again (Q76STAMP flushstamp); a
+ * file made gets the even second after that moment (Q76STAMP now). A write
+ * stamp SetFileTime gave stays, as it did through later writes and the close
+ * on Windows 95 (Q55FILE wset).
  */
 static FRESULT sync_kept(FatFile *file)
 {
     FRESULT result = f_sync(&file->file);
 
-    if (result == FR_OK && file->write_set) {
-        result = put_times(file->path, FU_WRITE, file->write_stamp, 0, 0, 0);
+    if (result != FR_OK) {
+        return result;
+    }
+    if (file->write_set) {
+        return put_times(file->path, FU_WRITE, file->write_stamp, 0, 0, 0);
+    }
+    if (file->changed) {
+        DWORD stamp = get_fattime();
+
+        return put_times(file->path, FU_WRITE, file->made ? calendar_dos_after(stamp) : stamp, 0, 0,
+                         0);
     }
 
     return result;
@@ -483,21 +505,18 @@ void files_open(FsSlot *slot, const char *path)
         /*
          * Q55FILE hidden and always_attr: the file keeps the attributes it had,
          * those asked for ignored, and gains no archive bit, which FatFs's sync
-         * sets.
+         * sets. Q76STAMP always: it keeps its times too, through the entry and
+         * the handle, until a close stamps the write time, which an emptied
+         * file's does (nowrite) and an empty one's does not (Q70FIO truncate).
          */
         f_lseek(&file->file, 0);
         f_truncate(&file->file);
         f_sync(&file->file);
         f_chmod(path, info.fattrib & KEPT_ATTRIBUTES, KEPT_ATTRIBUTES);
-        /*
-         * Q70FIO stamp always: CREATE_ALWAYS left the write time older than
-         * before, the creation time having been set back; it is that
-         * creation time (PROVISIONAL: the one reading the probe allows).
-         * Set once, after the sync, so a write before the close still
-         * stamps the close, as INI and registry files are written.
-         */
-        if (disposition == CREATE_ALWAYS && info.crdate != 0) {
-            put_times(path, FU_WRITE, (DWORD) info.crdate << 16 | info.crtime, 0, 0, 0);
+        put_times(path, FU_WRITE | FU_ACCESS, (DWORD) info.fdate << 16 | info.ftime, 0, 0,
+                  info.acdate);
+        if (info.fsize != 0) {
+            file->changed = true;
         }
     }
 
@@ -670,6 +689,7 @@ void files_write(FsSlot *slot)
     slot->results[0] = put;
     if (put != 0) {
         mark_archived(open->file);
+        open->file->changed = true;
     }
     if (put < count) {
         slot->error = ERROR_DISK_FULL;
@@ -699,6 +719,7 @@ void files_set_end(FsSlot *slot)
     }
 
     FIL *file = &open->file->file;
+    FSIZE_t size = f_size(file);
     FRESULT result = f_lseek(file, end);
 
     if (result == FR_OK && f_tell(file) != end) {
@@ -706,6 +727,9 @@ void files_set_end(FsSlot *slot)
     }
     if (result == FR_OK && end < f_size(file)) {
         result = f_truncate(file);
+    }
+    if (result == FR_OK && f_size(file) != size) {
+        open->file->changed = true;
     }
     if (result == FR_OK) {
         result = f_sync(file);

@@ -1516,6 +1516,8 @@
 #define APP_FS_TIMES_REFUSALS 0x0020
 #define APP_FS_TIMES_STACK_BALANCE 0x0040
 #define APP_FS_TIMES_ALWAYS 0x0080
+#define APP_FS_TIMES_MADE 0x0100
+#define APP_FS_TIMES_FLUSHED 0x0200
 
 /* gui.notepad_file, one bit per check the note program makes after Notepad (T10). */
 #define APP_NOTE_CHECK_SAVED 0x0001

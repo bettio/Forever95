@@ -233,6 +233,43 @@ uint64_t calendar_dos_to_filetime_carried(uint16_t date, uint16_t time)
            TICKS_PER_MILLISECOND;
 }
 
+uint32_t calendar_dos_after(uint32_t stamp)
+{
+    uint32_t year = CALENDAR_DOS_FIRST_YEAR + (stamp >> 25);
+    uint32_t month = (stamp >> 21) & 0x0FU;
+    uint32_t day = (stamp >> 16) & 0x1FU;
+    uint32_t hour = (stamp >> 11) & 0x1FU;
+    uint32_t minute = (stamp >> 5) & 0x3FU;
+    uint32_t units = (stamp & 0x1FU) + 1U;
+
+    if (units == 30U) {
+        units = 0;
+        minute++;
+    }
+    if (minute == 60U) {
+        minute = 0;
+        hour++;
+    }
+    if (hour == 24U) {
+        hour = 0;
+        day++;
+    }
+    if (day > calendar_days_in_month(year, month)) {
+        day = 1;
+        month++;
+    }
+    if (month == 13U) {
+        month = 1;
+        year++;
+    }
+    if (year > CALENDAR_DOS_LAST_YEAR) {
+        return stamp;
+    }
+
+    return (((year - CALENDAR_DOS_FIRST_YEAR) << 9 | month << 5 | day) << 16) | hour << 11 |
+           minute << 5 | units;
+}
+
 bool calendar_from_dos(const CalendarDosStamp *stamp, CalendarTime *time_out)
 {
     uint32_t year = CALENDAR_DOS_FIRST_YEAR + (stamp->date >> 9);

@@ -132,6 +132,17 @@ bool calendar_from_dos(const CalendarDosStamp *stamp, CalendarTime *time_out);
 uint64_t calendar_dos_to_filetime_carried(uint16_t date, uint16_t time);
 
 /**
+ * @brief The FAT stamp, the date above the time, of the even second after a
+ *        stamp's
+ *
+ * What a file made gets as its write time (Q76STAMP now: files made between
+ * x.1 and x.9 s were stamped x+2 for an even x and x+1 for an odd one, as
+ * ADR-198's 13.10 s was 14). FAT's last moment, 2107-12-31 23:59:58, stays
+ * itself.
+ */
+uint32_t calendar_dos_after(uint32_t stamp);
+
+/**
  * @brief The stamp Windows 95's FileTimeToDosDateTime gives a FILETIME
  *
  * The time is the even second at or before the moment's, with hundredths

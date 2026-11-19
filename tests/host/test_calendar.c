@@ -307,6 +307,39 @@ static void test_q75_dos(const char *line)
                     (((uint64_t) high << 32) | low));
 }
 
+/* A stamp's date above its time, as a FAT server keeps them. */
+#define CALENDAR_STAMP(year, month, day, hour, minute, units)                                      \
+    ((CALENDAR_DATE(year, month, day) << 16) | CALENDAR_CLOCK(hour, minute, units))
+
+/* The even second after a stamp's, each field carrying into the next. */
+static void test_dos_after(void)
+{
+    host_expect_u32("two seconds on",
+                    calendar_dos_after(CALENDAR_STAMP(1996U, 7U, 15U, 13U, 45U, 6U)),
+                    CALENDAR_STAMP(1996U, 7U, 15U, 13U, 45U, 7U));
+    host_expect_u32("into the minute",
+                    calendar_dos_after(CALENDAR_STAMP(1996U, 7U, 15U, 13U, 45U, 29U)),
+                    CALENDAR_STAMP(1996U, 7U, 15U, 13U, 46U, 0U));
+    host_expect_u32("into the hour",
+                    calendar_dos_after(CALENDAR_STAMP(1996U, 7U, 15U, 13U, 59U, 29U)),
+                    CALENDAR_STAMP(1996U, 7U, 15U, 14U, 0U, 0U));
+    host_expect_u32("into the day",
+                    calendar_dos_after(CALENDAR_STAMP(1996U, 7U, 15U, 23U, 59U, 29U)),
+                    CALENDAR_STAMP(1996U, 7U, 16U, 0U, 0U, 0U));
+    host_expect_u32("to February 29",
+                    calendar_dos_after(CALENDAR_STAMP(1996U, 2U, 28U, 23U, 59U, 29U)),
+                    CALENDAR_STAMP(1996U, 2U, 29U, 0U, 0U, 0U));
+    host_expect_u32("past February 28",
+                    calendar_dos_after(CALENDAR_STAMP(1997U, 2U, 28U, 23U, 59U, 29U)),
+                    CALENDAR_STAMP(1997U, 3U, 1U, 0U, 0U, 0U));
+    host_expect_u32("into the year",
+                    calendar_dos_after(CALENDAR_STAMP(1996U, 12U, 31U, 23U, 59U, 29U)),
+                    CALENDAR_STAMP(1997U, 1U, 1U, 0U, 0U, 0U));
+    host_expect_u32("FAT's last moment",
+                    calendar_dos_after(CALENDAR_STAMP(2107U, 12U, 31U, 23U, 59U, 29U)),
+                    CALENDAR_STAMP(2107U, 12U, 31U, 23U, 59U, 29U));
+}
+
 static void test_q75(void)
 {
     FILE *file = fopen(CALENDAR_RESULTS "/Q75FIO2.TXT", "rb");
@@ -369,4 +402,5 @@ void test_calendar(void)
     test_dos();
     test_q55();
     test_q75();
+    test_dos_after();
 }

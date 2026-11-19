@@ -3,6 +3,8 @@ EXPORTS
 CreateFileA@28
 WriteFile@20
 CloseHandle@4
+FlushFileBuffers@4
+Sleep@4
 DeleteFileA@4
 SetFileTime@16
 GetFileTime@16
