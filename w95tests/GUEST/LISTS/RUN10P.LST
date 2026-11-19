@@ -1,7 +1,10 @@
 ; W95T list for run 10's copy B, first boot (under Program Manager): SHOTS
 ; /prune makes the copy show only what this project's shell shows. It changes
 ; nothing without C:\W95T\COPYB.TXT, which HOST/PRUNE.SH writes on the copy.
-; RUNAUTO RUN10P runs it without a build: the copy is made from copy A's
-; finished image, whose OUT\BIN copy A's run built. It holds AUTO.LST's own
-; lines; CHECK.PY refuses any other.
+; The two entries copy A ran with a fault of their own run again here, Q93DDE
+; and Q94XTRC, then Q94CLEAN after them. MAKEALL RUN10P builds the suite
+; first. It holds AUTO.LST's own lines; CHECK.PY refuses any other.
 SHOTSP 0 LINE - OUT\BIN\SHOTS.EXE /prune
+Q93DDE 0 LINE - OUT\BIN\Q93WRAR.EXE /dde
+Q94XTRC 0 LINE - OUT\BIN\Q94RAR.EXE /extract
+Q94CLEAN 0 LINE - OUT\BIN\Q94RAR.EXE /clean

@@ -86,9 +86,10 @@ binaries and results come back here.
    The tenth run runs WinRAR 2.00: RUN10 needs its installer, WINRAR20.EXE,
    in `C:\W95T\WINRAR` (`SYNCIN.SH`'s second argument), and ends with
    Q94CLEAN, which takes WinRAR off the machine again. Its copy B, made from
-   RUN10's finished image as the ninth run's was, takes RUN10P (`RUNAUTO
-   RUN10P`, no build) and RUN10E (TSTRUNW): the states the ninth run did not
-   reach, and what Explorer makes of Program Manager's DDE.
+   RUN10's finished image as the ninth run's was, takes RUN10P (`MAKEALL
+   RUN10P`: the build, SHOTS `/prune`, and Q93DDE and Q94XTRC again, which
+   copy A ran with faults of their own) and RUN10E (TSTRUNW): the states the
+   ninth run did not reach, and what Explorer makes of Program Manager's DDE.
 
 3. **Read the results back out** into a directory of their own:
 

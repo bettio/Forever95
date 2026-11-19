@@ -22,14 +22,18 @@
  *     classes it wrote under HKEY_CLASSES_ROOT;
  *   Q94XTRC (/extract): C:\WinRAR\WinRAR.exe opening C:\WinRAR\UnRARDLL.rar:
  *     its windows traced and photographed; Select all, Test, then Extract
- *     through its Extract options box (an old-style Open box from its own
- *     template, its own path edit set, OK) into C:\W95T\TMP\Q94X, the files
- *     and their CRCs; its Select drive box's list; then closed;
+ *     (no box: the files land beside the archive, and where they landed is
+ *     traced), then Extract... through its Extract options box (an old-style
+ *     Open box from its own template, its own path edit set, OK) into
+ *     C:\W95T\TMP\Q94X, the files and their CRCs; its Select drive box's
+ *     list; then closed;
  *   Q94UNRAR (/unrar): UnRAR.exe x of the same archive into C:\W95T\TMP\Q94U,
  *     its output (a file given as its standard handles) and the files;
  *   Q94CLEAN (/clean): the Program Manager group the installer made removed by
  *     DDE ([DeleteGroup(WinRAR 2.0)]), the classes it wrote that were not there
- *     before (as Q94RAR recorded in C:\W95T\Q94PRE.DAT) deleted, and C:\WinRAR
+ *     before deleted and those that were given back their old default values,
+ *     or none where they had none (as Q94RAR, or the first entry to install,
+ *     recorded them in C:\W95T\Q94PRE.DAT), and C:\WinRAR
  *     and the outputs deleted, so that the reference image keeps nothing;
  *   Q94PM (/progman), for a copy that runs Explorer: what the shell makes of
  *     Program Manager's DDE commands, the ones WinRAR's installer sends among
@@ -121,6 +125,7 @@ static const Q94Key q94_keys[] = {
 };
 
 #define Q94_KEYS (sizeof(q94_keys) / sizeof(q94_keys[0]))
+#define Q94_VALUE 64
 
 static const char *const q94_values[] = {
     ".rar",
@@ -739,34 +744,78 @@ static void q94_classes(const char *label)
     }
 }
 
-/* Which classes were there before the install, kept for /clean. */
-static void q94_pre_save(void)
+/* Which classes were there before the install, which of them had a default value, and that
+ * value, kept for /clean. RegQueryValueA answers "" for a key with no default value as for one
+ * whose value is "", and the reference's .zip has none (IE's Content Type alone): putting ""
+ * back would leave the key one value more than it had. */
+typedef struct Q94Pre
 {
-    HANDLE file;
-    DWORD mask = 0;
-    DWORD index;
-    DWORD written;
-    HKEY key;
+    DWORD mask;
+    DWORD defaults;
+    char values[Q94_KEYS][Q94_VALUE];
+} Q94Pre;
 
-    for (index = 0; index < Q94_KEYS; index++) {
-        if (RegOpenKeyA(HKEY_CLASSES_ROOT, q94_keys[index].name, &key) == ERROR_SUCCESS) {
-            mask |= 1UL << index;
-            RegCloseKey(key);
+static Q94Pre q94_pre;
+
+static int q94_has_default(HKEY key)
+{
+    char name[Q94_VALUE];
+    BYTE data[256];
+    DWORD index;
+    DWORD name_size;
+    DWORD data_size;
+    DWORD type;
+    LONG status;
+
+    for (index = 0; index < 64; index++) {
+        name_size = sizeof(name);
+        data_size = sizeof(data);
+        status = RegEnumValueA(key, index, name, &name_size, NULL, &type, data, &data_size);
+        if (status == ERROR_NO_MORE_ITEMS) {
+            return 0;
+        }
+        if (status == ERROR_SUCCESS && name[0] == '\0') {
+            return 1;
         }
     }
-    probe_start("pre");
-    probe_hex("mask", mask);
-    probe_end();
+    return 0;
+}
+
+static void q94_pre_save(int quiet)
+{
+    HANDLE file;
+    DWORD index;
+    DWORD written;
+    LONG size;
+    HKEY key;
+
+    probe_zero(&q94_pre, sizeof(q94_pre));
+    for (index = 0; index < Q94_KEYS; index++) {
+        if (RegOpenKeyA(HKEY_CLASSES_ROOT, q94_keys[index].name, &key) == ERROR_SUCCESS) {
+            q94_pre.mask |= 1UL << index;
+            if (q94_has_default(key)) {
+                q94_pre.defaults |= 1UL << index;
+            }
+            RegCloseKey(key);
+            size = Q94_VALUE;
+            RegQueryValueA(HKEY_CLASSES_ROOT, q94_keys[index].name, q94_pre.values[index], &size);
+        }
+    }
+    if (!quiet) {
+        probe_start("pre");
+        probe_hex("mask", q94_pre.mask);
+        probe_end();
+    }
     file = CreateFileA(Q94_PRE, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (file != INVALID_HANDLE_VALUE) {
-        WriteFile(file, &mask, sizeof(mask), &written, NULL);
+        WriteFile(file, &q94_pre, sizeof(q94_pre), &written, NULL);
         CloseHandle(file);
     }
 }
 
 static void q94_install(void)
 {
-    q94_pre_save();
+    q94_pre_save(0);
     q94_classes("before");
     probe_check(q94_install_run(), "installer ended");
     q94_tree("home", Q94_HOME, 0);
@@ -781,6 +830,9 @@ static void q94_ensure(void)
     q94_join(program, Q94_HOME, "WinRAR.exe");
     if (q94_exists(program)) {
         return;
+    }
+    if (!q94_exists(Q94_PRE)) {
+        q94_pre_save(1);
     }
     q94_quiet = 1;
     probe_start("ensure");
@@ -830,6 +882,28 @@ static void q94_new_boxes(const char *label, HWND main_window)
     q94_shot(label);
     q94_press(box, IDOK);
     q94_pump(300);
+}
+
+/* A file the plain Extract may have put beside the archive. */
+static void q94_landed(const char *name)
+{
+    char path[MAX_PATH];
+    HANDLE file;
+    DWORD size = 0;
+
+    q94_join(path, Q94_HOME, name);
+    file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
+                       FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file != INVALID_HANDLE_VALUE) {
+        size = GetFileSize(file, NULL);
+        CloseHandle(file);
+    }
+    probe_start("landed");
+    probe_short_text("n", name);
+    probe_u32("there", file != INVALID_HANDLE_VALUE);
+    probe_u32("sz", size);
+    probe_hex("crc", file != INVALID_HANDLE_VALUE ? q94_file_crc(path) : 0);
+    probe_end();
 }
 
 static void q94_extract(void)
@@ -882,6 +956,23 @@ static void q94_extract(void)
     PostMessageA(main_window, WM_COMMAND, Q94_SELECT_ALL, 0);
     q94_pump(500);
     button = q94_button(main_window, "&Extract");
+    probe_start("btn");
+    probe_str("c", "plain");
+    probe_u32("found", button != NULL);
+    probe_end();
+    if (button != NULL) {
+        q94_click(button);
+        q94_pump(3000);
+        q94_new_boxes("W06", main_window);
+        q94_landed("UnRARDLL.Txt");
+        q94_landed("UnRAR.h");
+        q94_landed("UnRAR.DLL");
+        q94_tree("plainx", Q94_HOME "\\Example", 1);
+    }
+
+    PostMessageA(main_window, WM_COMMAND, Q94_SELECT_ALL, 0);
+    q94_pump(500);
+    button = q94_button(main_window, "Extr&act...");
     probe_start("btn");
     probe_str("c", "extract");
     probe_u32("found", button != NULL);
@@ -1091,29 +1182,55 @@ static void q94_drop_group(void)
     probe_end();
 }
 
+static LONG q94_drop_default(const char *name)
+{
+    HKEY key;
+    LONG status = RegOpenKeyA(HKEY_CLASSES_ROOT, name, &key);
+
+    if (status == ERROR_SUCCESS) {
+        status = RegDeleteValueA(key, "");
+        RegCloseKey(key);
+    }
+    return status;
+}
+
 static void q94_clean(void)
 {
     HANDLE file;
-    DWORD mask = 0xFFFFFFFFUL;
     DWORD read = 0;
     DWORD index;
 
     q94_drop_group();
+    probe_zero(&q94_pre, sizeof(q94_pre));
     file = CreateFileA(Q94_PRE, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
                        FILE_ATTRIBUTE_NORMAL, NULL);
     if (file != INVALID_HANDLE_VALUE) {
-        ReadFile(file, &mask, sizeof(mask), &read, NULL);
+        ReadFile(file, &q94_pre, sizeof(q94_pre), &read, NULL);
         CloseHandle(file);
     }
     probe_start("pre");
-    probe_hex("mask", mask);
+    probe_hex("mask", q94_pre.mask);
+    probe_hex("def", q94_pre.defaults);
     probe_u32("read", read);
     probe_end();
-    for (index = 0; read == sizeof(mask) && index < Q94_KEYS; index++) {
-        if ((mask & (1UL << index)) == 0) {
+    for (index = 0; read == sizeof(q94_pre) && index < Q94_KEYS; index++) {
+        if ((q94_pre.mask & (1UL << index)) == 0) {
             probe_start("unkey");
             probe_short_text("k", q94_keys[index].name);
             probe_s32("st", RegDeleteKeyA(HKEY_CLASSES_ROOT, q94_keys[index].value_of));
+            probe_end();
+        } else if ((q94_pre.defaults & (1UL << index)) == 0) {
+            probe_start("undef");
+            probe_short_text("k", q94_keys[index].name);
+            probe_s32("st", q94_drop_default(q94_keys[index].value_of));
+            probe_end();
+        } else {
+            probe_start("rekey");
+            probe_short_text("k", q94_keys[index].name);
+            probe_s32("st", RegSetValueA(HKEY_CLASSES_ROOT, q94_keys[index].value_of, REG_SZ,
+                                         q94_pre.values[index],
+                                         q94_length(q94_pre.values[index])));
+            probe_short_text("v", q94_pre.values[index]);
             probe_end();
         }
     }

@@ -1284,6 +1284,9 @@ static const char *const q93_who_names[Q93_WHO_COUNT] = {"?", "s1", "s2", "o1", 
 
 static Q93Event q93_events[Q93_EVENTS];
 static LONG q93_event_count;
+/* Windows 95's InterlockedIncrement answers only the result's sign, so slots are taken under a
+ * lock (run 10's first Q93DDE wrote every event into slot 0). */
+static CRITICAL_SECTION q93_event_lock;
 static Q93Call q93_calls[Q93_CALLS];
 static DWORD q93_call_count;
 static volatile LONG q93_execute_mode = Q93_ACK;
@@ -1307,9 +1310,13 @@ static DWORD q93_other_error;
 static void q93_event(DWORD who, UINT message, WPARAM wparam, DWORD low, DWORD high, DWORD extra,
                       const char *text)
 {
-    LONG slot = InterlockedIncrement(&q93_event_count) - 1;
+    LONG slot;
     Q93Event *event;
 
+    EnterCriticalSection(&q93_event_lock);
+    slot = q93_event_count;
+    q93_event_count++;
+    LeaveCriticalSection(&q93_event_lock);
     if (slot >= Q93_EVENTS) {
         return;
     }
@@ -1581,15 +1588,17 @@ static const char *q93_window_kind(DWORD window, HWND talk)
 
 static void q93_events_print(const char *label)
 {
-    LONG count = q93_event_count;
+    LONG total;
+    LONG count;
     LONG index;
 
-    if (count > Q93_EVENTS) {
-        count = Q93_EVENTS;
-    }
+    EnterCriticalSection(&q93_event_lock);
+    total = q93_event_count;
+    LeaveCriticalSection(&q93_event_lock);
+    count = total > Q93_EVENTS ? Q93_EVENTS : total;
     probe_start("evn");
     probe_str("c", label);
-    probe_u32("n", (DWORD) q93_event_count);
+    probe_u32("n", (DWORD) total);
     probe_end();
     for (index = 0; index < count; index++) {
         const Q93Event *event = &q93_events[index];
@@ -1612,7 +1621,9 @@ static void q93_events_print(const char *label)
             probe_end();
         }
     }
+    EnterCriticalSection(&q93_event_lock);
     q93_event_count = 0;
+    LeaveCriticalSection(&q93_event_lock);
 }
 
 static void q93_calls_print(const char *label)
@@ -1871,6 +1882,7 @@ static void q93_dde(void)
         q93_absent("DDEML");
         return;
     }
+    InitializeCriticalSection(&q93_event_lock);
     q93_server_ready = CreateEventA(NULL, FALSE, FALSE, NULL);
     threads[0] = CreateThread(NULL, 0, q93_server_thread, (LPVOID) 1, 0, &started);
     WaitForSingleObject(q93_server_ready, 5000);
@@ -2030,6 +2042,7 @@ static void q93_dde(void)
     CloseHandle(threads[0]);
     CloseHandle(threads[1]);
     CloseHandle(q93_server_ready);
+    DeleteCriticalSection(&q93_event_lock);
 }
 
 /* ---- Q93OPEN: the old-style Open box ------------------------------------------------------- */
