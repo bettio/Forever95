@@ -542,8 +542,12 @@ bool kernel32_file_write(FileObject *file, const void *buffer, DWORD count, DWOR
 {
     DWORD done = 0;
 
-    /* PROVISIONAL: only lengths written at 0 were measured, not the offset's own rule. */
-    if (!file->writable || (file->unbuffered && count % UNBUFFERED_SECTOR != 0)) {
+    /*
+     * Q70FIO nobuf, Q75FIO2 nobuf: an unbuffered write is whole sectors, at a
+     * sector's start; else 5, the position kept.
+     */
+    if (!file->writable || (file->unbuffered && (count % UNBUFFERED_SECTOR != 0 ||
+                                                 file->position % UNBUFFERED_SECTOR != 0))) {
         thread_set_last_error(ERROR_ACCESS_DENIED);
         return false;
     }
@@ -972,8 +976,7 @@ FILETIME kernel32_filetime_of(uint16_t date, uint16_t time, uint32_t hundredths)
     return filetime;
 }
 
-/* The server's FS_OP_INFORMATION results for a file, false with the last error set. */
-static bool information_of(FileObject *file, uint32_t results_out[FS_ARGUMENTS])
+bool kernel32_file_information_of(FileObject *file, uint32_t results_out[FS_ARGUMENTS])
 {
     FsSlot *slot = begin_file(file, FS_OP_INFORMATION);
 
@@ -1031,7 +1034,7 @@ BOOL kernel32_file_times(FileObject *file, FILETIME *lpCreationTime, FILETIME *l
         return device_answer;
     }
 
-    if (!information_of(file, results)) {
+    if (!kernel32_file_information_of(file, results)) {
         return FALSE;
     }
     times_of(results, &created, &accessed, &written);
@@ -1134,7 +1137,7 @@ BOOL kernel32_file_information(FileObject *file, BY_HANDLE_FILE_INFORMATION *lpF
         return device_answer;
     }
 
-    if (!information_of(file, results)) {
+    if (!kernel32_file_information_of(file, results)) {
         return FALSE;
     }
     memset(&information, 0, sizeof(information));
@@ -1157,7 +1160,7 @@ BOOL kernel32_file_information(FileObject *file, BY_HANDLE_FILE_INFORMATION *lpF
 /*
  * Q55FILE lock and unlock: a range of the file for this handle's open alone,
  * which its duplicates share (Q70FIO); a range starting at 4 GiB or more is
- * 87 (lock_4g), as is one 4 GiB long or more (PROVISIONAL).
+ * 87 (lock_4g), as is one 4 GiB long or more (Q75FIO2 len_hi1).
  */
 BOOL kernel32_file_lock(FileObject *file, DWORD offset_low, DWORD offset_high, DWORD length_low,
                         DWORD length_high, bool lock)
@@ -1169,6 +1172,11 @@ BOOL kernel32_file_lock(FileObject *file, DWORD offset_low, DWORD offset_high, D
     }
     if (offset_high != 0 || length_high != 0) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    /* Q75FIO2 len_wrap: a range ending past 4 GiB is locked by no one, nor unlocked. */
+    if ((uint64_t) offset_low + length_low > 0x100000000ULL) {
+        thread_set_last_error(ERROR_LOCK_VIOLATION);
         return FALSE;
     }
 

@@ -17,6 +17,10 @@ _lwrite@12
 _lclose@4
 SearchPathA@24
 OpenFile@12
+FindFirstFileA@8
+FindClose@4
+FileTimeToLocalFileTime@8
+FileTimeToDosDateTime@12
 GetLastError@0
 SetLastError@4
 ExitProcess@4

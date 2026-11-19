@@ -251,11 +251,12 @@ static DWORD open_failed(OFSTRUCT *info, DWORD error)
  * share bits. OF_REOPEN takes the name from the struct (reopen). A bare name
  * is looked for as SearchPathA looks for one, except to be made or named.
  * Success fills the struct, cBytes 136, fFixedDisk 1 on the fixed disks every
- * drive here is, and the full path, and keeps the last error, which _lcreat
- * and a close would have set. What Windows 95 left in nErrCode after some
- * successes (2 after OF_READ, 32 after OF_CREATE, 30655 after
- * OF_CREATE|OF_READWRITE, and fFixedDisk 247 after OF_DELETE) is not
- * modelled: it is 0 here.
+ * drive here is, the full path, and the file's write time as FAT stamps it,
+ * the date in Reserved1 and the time in Reserved2 (Q75FIO2 ofr), and keeps
+ * the last error, which _lcreat and a close would have set. What Windows 95
+ * left in nErrCode after some successes (2, 32, 30655 and 28416 among them),
+ * and in fFixedDisk and the Reserved words after OF_DELETE (247, or 0 with
+ * bytes of the name), is its own state: it is 0 here.
  */
 DWORD WINAPI k32_OpenFile(const char *lpFileName, void *lpReOpenBuff, UINT uStyle)
 {
@@ -318,6 +319,14 @@ DWORD WINAPI k32_OpenFile(const char *lpFileName, void *lpReOpenBuff, UINT uStyl
 
         (void) process_copy_out(info->szPathName, &nothing, sizeof(nothing));
         return open_failed(info, thread_last_error());
+    }
+
+    FileObject *file = (uStyle & OF_DELETE) != 0 ? NULL : kernel32_file_of(result);
+    uint32_t results[FS_ARGUMENTS];
+
+    if (file != NULL && kernel32_file_information_of(file, results)) {
+        filled.Reserved1 = (uint16_t) (results[4] >> 16);
+        filled.Reserved2 = (uint16_t) results[4];
     }
     if ((uStyle & OF_EXIST) != 0) {
         k32_CloseHandle(result);

@@ -117,6 +117,16 @@ DWORD kernel32_file_write_at(FileObject *file, uint32_t where, const void *bytes
 DWORD kernel32_file_length(FileObject *file, uint32_t *size_out);
 
 /**
+ * @brief The server's FS_OP_INFORMATION results for an open file
+ *
+ * results_out[4] holds its write time as FAT stamps it, the date above the
+ * time, which OpenFile hands back in its OFSTRUCT (Q75FIO2 ofr).
+ *
+ * @return false with the last error set
+ */
+bool kernel32_file_information_of(FileObject *file, uint32_t results_out[FS_ARGUMENTS]);
+
+/**
  * @brief Open a program's or DLL's file as Windows 95 holds one while it runs
  *
  * Open for reading, others let read it as well, so that deleting or moving it

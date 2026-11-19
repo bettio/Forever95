@@ -626,10 +626,13 @@ UINT WINAPI k32_GetSystemDirectoryA(char *lpBuffer, UINT uSize)
 #define TEMP_PREFIX_MAX 3U
 
 /*
- * The first number GetTempFileNameA tries when given none. PROVISIONAL: in
- * runs 5 and 6 both calls of a run answered one number, a different one
- * each run (Q70FIO tfm own and dot_own), which is a number taken once, not
- * the time of each call; here it is the tick count at the boot's first call.
+ * The number GetTempFileNameA tries first when given none: the last one it
+ * gave, so that a number is taken again once its file is gone. Q70FIO tfm's
+ * own and dot_own answered one number, the first's file deleted between;
+ * Q75FIO2 tn answered a number, the next while the first's file was kept,
+ * and that next again once both were gone (step 1; 10 in the rehearsal,
+ * PROVISIONAL). The boot's first is the tick count (PROVISIONAL: Windows
+ * 95's numbers carry a high word of their own, 75:208).
  */
 static uint32_t temp_number;
 
@@ -740,6 +743,7 @@ UINT WINAPI k32_GetTempFileNameA(const char *lpPathName, const char *lpPrefixStr
 
         if (file != INVALID_HANDLE_VALUE) {
             k32_CloseHandle(file);
+            temp_number = number;
             return number;
         }
         if (thread_last_error() != ERROR_FILE_EXISTS) {

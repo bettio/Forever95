@@ -62,6 +62,34 @@ __declspec(dllimport) unsigned long __stdcall SearchPathA(const char *lpPath,
                                                           const char *lpExtension,
                                                           unsigned long nBufferLength,
                                                           char *lpBuffer, char **lpFilePart);
+typedef struct
+{
+    unsigned long dwLowDateTime;
+    unsigned long dwHighDateTime;
+} FILETIME;
+
+typedef struct
+{
+    unsigned long dwFileAttributes;
+    FILETIME ftCreationTime;
+    FILETIME ftLastAccessTime;
+    FILETIME ftLastWriteTime;
+    unsigned long nFileSizeHigh;
+    unsigned long nFileSizeLow;
+    unsigned long dwReserved0;
+    unsigned long dwReserved1;
+    char cFileName[260];
+    char cAlternateFileName[14];
+} WIN32_FIND_DATAA;
+
+__declspec(dllimport) void *__stdcall FindFirstFileA(const char *lpFileName,
+                                                     WIN32_FIND_DATAA *lpFindFileData);
+__declspec(dllimport) int __stdcall FindClose(void *hFindFile);
+__declspec(dllimport) int __stdcall FileTimeToLocalFileTime(const FILETIME *lpFileTime,
+                                                            FILETIME *lpLocalFileTime);
+__declspec(dllimport) int __stdcall FileTimeToDosDateTime(const FILETIME *lpFileTime,
+                                                          unsigned short *lpFatDate,
+                                                          unsigned short *lpFatTime);
 __declspec(dllimport) long __stdcall OpenFile(const char *lpFileName, void *lpReOpenBuff,
                                               unsigned int uStyle);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
@@ -76,6 +104,7 @@ __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 #define CREATE_ALWAYS 2UL
 #define OPEN_EXISTING 3UL
 #define FILE_FLAG_NO_BUFFERING 0x20000000UL
+#define FILE_CURRENT 1UL
 #define DUPLICATE_CLOSE_SOURCE 1UL
 #define DUPLICATE_SAME_ACCESS 2UL
 #define FILE_ATTRIBUTE_NORMAL 0x80UL
@@ -233,6 +262,31 @@ static int of_filled(const OFSTRUCT *info, const char *path)
            app_text_equal(info->szPathName, path) && GetLastError() == KEPT;
 }
 
+/*
+ * Q75FIO2 ofr: Reserved1 and Reserved2 hold the file's write time as
+ * FileTimeToDosDateTime gives it, local, the date in the first.
+ */
+static int of_stamped(const OFSTRUCT *info, const char *path)
+{
+    WIN32_FIND_DATAA found;
+    FILETIME local;
+    unsigned short date = 0xFFFF;
+    unsigned short time = 0xFFFF;
+    unsigned long kept = GetLastError();
+    void *search;
+    int right;
+
+    CALL(search = FindFirstFileA(path, &found));
+    right = search != INVALID_HANDLE_VALUE;
+    if (right) {
+        CALL(FindClose(search));
+    }
+    CALL(right = right && FileTimeToLocalFileTime(&found.ftLastWriteTime, &local) &&
+                 FileTimeToDosDateTime(&local, &date, &time));
+    SetLastError(kept);
+    return right && info->Reserved1 == date && info->Reserved2 == time;
+}
+
 /* What a failure leaves in a struct that was zeroed: the error alone. */
 static int of_refused(const OFSTRUCT *info, unsigned long error)
 {
@@ -266,7 +320,8 @@ static int check_openfile(void)
     int right = made_with(OF_FILE, "0123456789", 10);
 
     file = of_open(OF_FILE, &info, OF_EXIST);
-    right = right && file != HFILE_ERROR && file != 0 && of_filled(&info, OF_FILE);
+    right = right && file != HFILE_ERROR && file != 0 && of_filled(&info, OF_FILE) &&
+            of_stamped(&info, OF_FILE);
     file = of_open("C:\\W95T\\NONE.DAT", &info, OF_EXIST);
     right = right && file == HFILE_ERROR && of_refused(&info, ERROR_FILE_NOT_FOUND);
     file = of_open("C:\\W95T\\NODIR\\NONE.DAT", &info, OF_EXIST);
@@ -279,7 +334,8 @@ static int check_openfile(void)
     file = of_open("OF.DAT", &info, OF_EXIST);
     right = right && file != HFILE_ERROR && of_filled(&info, OF_FILE);
     file = of_open(OF_FILE, &info, OF_READ);
-    right = right && file != HFILE_ERROR && of_filled(&info, OF_FILE);
+    right = right && file != HFILE_ERROR && of_filled(&info, OF_FILE) &&
+            of_stamped(&info, OF_FILE);
     if (file != HFILE_ERROR) {
         CALL(got = _lwrite(file, "zz", 2));
         right = right && got == (unsigned int) HFILE_ERROR && GetLastError() == ERROR_ACCESS_DENIED;
@@ -319,7 +375,8 @@ static int check_openfile(void)
  * Q70FIO nobuf3, nobuf512 and nobuf_read2: a file opened with
  * FILE_FLAG_NO_BUFFERING refuses a write that is not whole sectors, 5,
  * writing nothing, and takes one that is; a read of two bytes at 3 is not
- * refused.
+ * refused. Q75FIO2 w512at100: whole sectors at a place that is not a
+ * sector's start are refused too, the position kept.
  */
 static int check_nobuffer(void)
 {
@@ -340,6 +397,12 @@ static int check_nobuffer(void)
     right = right && size_of((long) file) == 0;
     CALL(right = WriteFile(file, sector, sizeof(sector), &done, 0) && done == sizeof(sector) &&
                  right);
+    CALL(right = SetFilePointer(file, 100, 0, 0) == 100 && right);
+    SetLastError(KEPT);
+    CALL(right = !WriteFile(file, sector, sizeof(sector), &done, 0) && done == 0 &&
+                 GetLastError() == ERROR_ACCESS_DENIED && right);
+    CALL(right = SetFilePointer(file, 0, 0, FILE_CURRENT) == 100 && right);
+    right = right && size_of((long) file) == 512;
     CALL(right = SetFilePointer(file, 3, 0, 0) == 3 && right);
     CALL(right = ReadFile(file, buffer, 2, &done, 0) && done == 2 && right);
     CALL(CloseHandle(file));

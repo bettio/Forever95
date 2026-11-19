@@ -22,8 +22,11 @@
 #define FILES_OPENS_MAX 128U
 /* The most files open at once. */
 #define FILES_MAX 64U
-/* The most ranges locked at once, over every file. */
-#define FILES_LOCKS_MAX 128U
+/*
+ * The most ranges locked at once, over every file: Windows 95 took the 300
+ * Q75FIO2 asked of one file and refused none (PROVISIONAL past that).
+ */
+#define FILES_LOCKS_MAX 1024U
 
 /**
  * @brief FS_OP_OPEN, the name already FatFs's

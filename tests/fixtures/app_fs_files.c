@@ -558,10 +558,26 @@ static int read_at(void *file, unsigned long offset, const char *expected)
     return read_is(file, 4, expected, 4);
 }
 
+/* Q75FIO2 fill: 300 ranges of a byte each, all taken and all given back. */
+static int many_locked(void *file)
+{
+    unsigned long at;
+    int right = 1;
+
+    for (at = 0; at < 300; at++) {
+        right = right && locked(file, at, 0, 1, 1, KEPT);
+    }
+    for (at = 0; at < 300; at++) {
+        right = locked(file, at, 0, 1, 0, KEPT) && right;
+    }
+    return right;
+}
+
 /*
  * Q55FILE lock: ranges an open locks, refused to every other open of the file
  * and shared by its own duplicates (Q70FIO), unlocked only as they were
- * locked, and undone when the open is closed.
+ * locked, and undone when the open is closed. Q75FIO2 fill and len_wrap: 300
+ * of them at once, and none whose end passes 4 GiB, from 0 the whole of it.
  */
 static int check_locks(void)
 {
@@ -576,8 +592,12 @@ static int check_locks(void)
     if (!right || first == INVALID_HANDLE_VALUE || second == INVALID_HANDLE_VALUE) {
         return 0;
     }
+    right = many_locked(first) && locked(first, 100, 0, 0xFFFFFFFFUL, 1, ERROR_LOCK_VIOLATION) &&
+            locked(first, 100, 0, 0xFFFFFFFFUL, 0, ERROR_LOCK_VIOLATION) &&
+            locked(first, 0, 0, 0xFFFFFFFFUL, 1, KEPT) && locked(first, 0, 0, 0xFFFFFFFFUL, 0, KEPT);
     CALL(right = DuplicateHandle(GetCurrentProcess(), first, GetCurrentProcess(), &copy, 0, 0,
-                                 DUPLICATE_SAME_ACCESS));
+                                 DUPLICATE_SAME_ACCESS) &&
+                 right);
     right = right && locked(first, 10, 0, 10, 1, KEPT) &&
             locked(first, 10, 0, 10, 1, ERROR_LOCK_VIOLATION) &&
             locked(first, 15, 0, 10, 1, ERROR_LOCK_VIOLATION) &&
@@ -962,6 +982,7 @@ static int temp_named(const char *name, unsigned int number)
  * writes the number's low sixteen bits without padding, leaves a missing
  * directory's path in the buffer, and with no number makes the file and
  * sets error 0, taking another number while the first one's file is there.
+ * Q75FIO2 tn: once both files are gone, it takes the second number again.
  */
 static int check_temp(void)
 {
@@ -1008,6 +1029,9 @@ static int check_temp(void)
             attributes_of(second) != 0xFFFFFFFFUL;
     CALL(right = right && DeleteFileA(buffer));
     CALL(right = DeleteFileA(second) && right);
+    CALL(number = GetTempFileNameA("C:\\W95T", "", 0, buffer));
+    right = right && number == next && attributes_of(buffer) != 0xFFFFFFFFUL;
+    CALL(right = DeleteFileA(buffer) && right);
     SetLastError(0);
     return right;
 }
