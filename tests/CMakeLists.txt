@@ -2796,6 +2796,30 @@ forever95_add_w95t_test(Q76STAMP
          "(\\|al\\|k=closed\\|c=same\\|a=same\\|w=)(same|newer)\\|" "\\1not-older|"
     LABELS win32)
 
+# Files and devices as Q75FIO2 measured them (ADR-204): DosDateTimeToFileTime
+# carrying its fields, NUL's position and its answers, COM1 and LPT1 and the
+# ports the machine lacks, locks of every shape, unbuffered offsets,
+# OpenFile's stamp in OFSTRUCT, GetTempFileNameA's numbers, CON's names and
+# modes, and a child's console, on the W95T disk. Replaced: what Windows 95
+# left in its OFSTRUCTs, the error words after a success and OF_DELETE's
+# fFixedDisk and Reserved words, which nothing here models (as in Q70FIO).
+# Masked: the size a search gives a port the machine lacks, garbage there;
+# the temporary numbers' ticks; and the last error AllocConsole and
+# FreeConsole leave, which differed between Windows 95's own runs.
+forever95_add_w95t_test(Q75FIO2
+    "13b3ef116bc32e8cce35aaab68aaeb348fc71785df451d92733cadf673406c38"
+    DISK w95t
+    TIMEOUT 60
+    REPLACE "|ec=28416" "|ec=0"
+            "|fixed=0|ec=0" "|fixed=1|ec=0"
+            "|r1=0x00002E66|r2=0x00006164|len=22|tail=0" "|r1=fill|r2=fill|len=22|tail=0"
+            "|r1=0x00002E66|r2=0x00006164|len=22|tail=105"
+            "|r1=0x00000000|r2=0x00000000|len=22|tail=105"
+    MASK "(\\|portn\\|.*\\|sz=)[0-9]+$" "\\1garbage"
+         "(\\|tnm\\|c=[a-z]+)\\|.*$" "\\1|machine"
+         "(\\|(alloc|free)\\|c=own\\|r=1\\|err=)(0|keep)$" "\\1unsettled"
+    LABELS win32)
+
 # Programs and DLLs as files on C: (Q73LOAD, ADR-200): where a bare name is
 # found by CreateProcessA, WinExec and LoadLibraryA, each round naming the
 # copy that ran until none is left, and where a program's imports are looked
