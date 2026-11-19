@@ -45,4 +45,68 @@
  */
 int probe_shot(const char *name, DWORD pid);
 
+/*
+ * probe_shot2's lists, ORed together. Each answers a question the pixels alone
+ * do not: which window is which, and where the shell put what.
+ *   shotz  every visible top-level window, front to back: its class, whose it
+ *          is (e the shell, p the driven program, s this program, o another),
+ *          rectangle and CRC; shotzs its style, extended style and owner;
+ *   shotc  the children of the shell's windows and of boxes (Shell_TrayWnd,
+ *          Progman, CabinetWClass, ExploreWClass, #32770, #32771): class, id,
+ *          rectangle, visibility; shotcs their style and text;
+ *   shotl  each list view's view, count and focus, and for its first items
+ *          their rectangles, state and text (shotli, shotlt);
+ *   shott  the taskbar's buttons: count, current, each one's rectangle and
+ *          text (shotti);
+ *   shotm  each open menu, the first opened first: its window and items, each
+ *          item's rectangle, state and text (shotmi).
+ * Another process's list view, tab control and menu are asked with their own
+ * messages, the structures they fill living in probe_shared()'s memory.
+ */
+#define PROBE_SHOT_TOPS 0x01UL
+#define PROBE_SHOT_KIDS 0x02UL
+#define PROBE_SHOT_LISTS 0x04UL
+#define PROBE_SHOT_TABS 0x08UL
+#define PROBE_SHOT_MENUS 0x10UL
+#define PROBE_SHOT_EVERY 0x1FUL
+
+/**
+ * @brief Capture the screen as shot @p name, as probe_shot() does, and write
+ * the lists @p flags asks for. @p shell_pid is the shell's process, @p
+ * program_pid the driven program's (0 for none).
+ */
+int probe_shot2(const char *name, DWORD shell_pid, DWORD program_pid, DWORD flags);
+
+/**
+ * @brief 4 KiB that every process sees at the same address: a view of a
+ * mapping backed by the paging file, which Windows 95 places in the arena all
+ * processes share. NULL when the mapping cannot be made.
+ */
+BYTE *probe_shared(void);
+
+/**
+ * @brief Append "|<key>=" and a text cut to 24 characters, with '|', ';' and
+ * control characters made '_'.
+ */
+void probe_short_text(const char *key, const char *text);
+
+/** @brief The menu shown at depth @p level (0: the first opened), or NULL. */
+HMENU probe_menu_handle(DWORD level);
+
+/**
+ * @brief The screen rectangle of item @p index of the open menu at depth
+ * @p level (0: the first opened). Answers 0 when there is none.
+ */
+int probe_menu_item_rect(DWORD level, DWORD index, RECT *rect);
+
+/**
+ * @brief The screen rectangle of item @p index of the first list view inside
+ * the frontmost visible top-level window of class @p top_class. Answers 0
+ * when there is none.
+ */
+int probe_list_item_rect(const char *top_class, DWORD index, RECT *rect);
+
+/** @brief The screen rectangle of taskbar button @p index; 0 when none. */
+int probe_task_rect(DWORD index, RECT *rect);
+
 #endif /* W95T_PROBESH_H */
