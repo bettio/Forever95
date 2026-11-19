@@ -462,6 +462,17 @@ void process_set_current_directory_of(Win32Process *process, const char *path);
 void process_start_in_directory(Win32Process *process, const char *path);
 
 /**
+ * @brief Start a process in a directory, a full path, keeping another for
+ *        names relative to the other drives
+ *
+ * Q77DRV kid: a child started in D:\Q77\SUB took its parent's C: directory
+ * for C:X, and D:'s root once it had left D:, its parent's current directory
+ * being on C:. PROVISIONAL: its parent's current and start directories were
+ * one in every trace.
+ */
+void process_start_in_directories(Win32Process *process, const char *current, const char *started);
+
+/**
  * @brief The full path of a name, as the running process resolves it
  *        (file_path_full_from, from its current directory and the one it
  *        started in)

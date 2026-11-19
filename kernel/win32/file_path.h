@@ -59,10 +59,10 @@ file_path_error_t file_path_full_sized(const char *current, const char *name, ch
  *        and from its root otherwise
  *
  * Q72FLOP cwd: from D:\SUB, C:X was C:\W95T\X, the probe having started in
- * C:\W95T; back on C:, D:X was D:\X, though D:\SUB had been current
- * (PROVISIONAL: one sample, which a directory kept for each drive
- * machine-wide would also fit). file_path_full and file_path_full_sized take
- * another drive's root.
+ * C:\W95T; back on C:, D:X was D:\X, though D:\SUB had been current. Q77DRV
+ * percwd: a child's start directory is its parent's current one, and no
+ * directory is kept for each drive machine-wide: the parent never saw its
+ * child's. file_path_full and file_path_full_sized take another drive's root.
  *
  * @param started The directory the process started in, as current is
  *        written, or NULL

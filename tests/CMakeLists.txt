@@ -12862,7 +12862,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     # the drives, its type, volume and free space, files and a directory on it,
     # the current directory there, the longest name and one past it, a write the
     # disk cannot hold, a root with no room left, and names relative to each
-    # drive in a child started in C:\W95T, which the mount disk holds.
+    # drive in a child started in D:\SUB by a parent in C:\W95T, which the mount
+    # disk holds.
     forever95_build_pe_fixture(
         NAME app_fs_d
         SOURCE app_fs_d.c

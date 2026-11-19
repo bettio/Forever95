@@ -13,8 +13,9 @@
  * answer them, a file made, found, read and deleted there, a directory made
  * the current one and left again, the longest name there is and one past it,
  * the disk filled until a write cannot fit, the root filled until a name
- * cannot, and names relative to each drive in a child started in C:\W95T.
- * It reports what it found in its exit status (ADR-029).
+ * cannot, and names relative to each drive in a child started in D:\SUB by
+ * a parent in C:\W95T. It reports what it found in its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -463,9 +464,10 @@ static int check_root(void)
 }
 
 /*
- * The child, started in C:\W95T (Q72FLOP cwd): from D:\SUB, C:X is in
- * C:\W95T, where it started, and GetShortPathNameA finds C:REV.TXT there;
- * back on C:, D:X is in D:'s root, though D:\SUB was current and holds X.
+ * The child, started in D:\SUB by a parent whose current directory is
+ * C:\W95T (Q77DRV kid, Q72FLOP cwd): C:X is in C:\W95T, its parent's, and
+ * GetShortPathNameA finds C:REV.TXT there; back on C:, D:X is in D:'s root,
+ * though D:\SUB was current and holds X, and "D:" alone is the root.
  */
 static void child_relative(void)
 {
@@ -474,9 +476,8 @@ static void child_relative(void)
     char *part = 0;
     unsigned long length;
     void *file;
-    int right;
+    int right = 1;
 
-    right = CreateDirectoryA("D:\\SUB", 0) && SetCurrentDirectoryA("D:\\SUB");
     length = GetFullPathNameA("C:X", sizeof(full), full, &part);
     right = right && length == 9 && app_text_equal(full, "C:\\W95T\\X") && part == full + 8;
     length = GetShortPathNameA("C:REV.TXT", short_path, sizeof(short_path));
@@ -491,7 +492,9 @@ static void child_relative(void)
     right = right && length == 4 && app_text_equal(full, "D:\\X");
     right = right && GetFileAttributesA("D:X") == INVALID_FILE_ATTRIBUTES &&
             GetFileAttributesA("D:\\SUB\\X") != INVALID_FILE_ATTRIBUTES;
-    right = DeleteFileA("D:\\SUB\\X") && RemoveDirectoryA("D:\\SUB") && right;
+    right = SetCurrentDirectoryA("D:") && GetCurrentDirectoryA(sizeof(full), full) == 3 &&
+            app_text_equal(full, "D:\\") && right;
+    right = DeleteFileA("D:\\SUB\\X") && right;
     ExitProcess(right ? 7 : 8);
 }
 
@@ -522,7 +525,8 @@ static int check_relative(void)
         ((char *) &startup)[i] = 0;
     }
     startup.cb = sizeof(startup);
-    CALL(right = CreateProcessA(0, command, 0, 0, 0, 0, 0, "C:\\W95T", &startup, &started));
+    CALL(right = CreateDirectoryA("D:\\SUB", 0) && SetCurrentDirectoryA("C:\\W95T") &&
+                 CreateProcessA(0, command, 0, 0, 0, 0, 0, "D:\\SUB", &startup, &started));
     if (!right) {
         return 0;
     }
@@ -530,7 +534,8 @@ static int check_relative(void)
     CALL(GetExitCodeProcess(started.hProcess, &code));
     CALL(CloseHandle(started.hThread));
     CALL(CloseHandle(started.hProcess));
-    return code == 7;
+    CALL(right = RemoveDirectoryA("D:\\SUB"));
+    return right && code == 7;
 }
 
 void mainCRTStartup(void)

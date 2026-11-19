@@ -833,8 +833,14 @@ void process_set_current_directory_of(Win32Process *process, const char *path)
 
 void process_start_in_directory(Win32Process *process, const char *path)
 {
-    process_set_current_directory_of(process, path);
+    process_start_in_directories(process, path, path);
+}
+
+void process_start_in_directories(Win32Process *process, const char *current, const char *started)
+{
+    process_set_current_directory_of(process, started);
     memcpy(process->start_directory, process->current_directory, sizeof(process->start_directory));
+    process_set_current_directory_of(process, current);
 }
 
 file_path_error_t process_path_full_sized(const char *name, char *out, uint32_t size,
