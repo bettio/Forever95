@@ -162,6 +162,7 @@ typedef struct
 #define CHILD_WINEXEC 'e'
 #define CHILD_THREAD_ENDS 'f'
 #define CHILD_LEFT_LINE 'g'
+#define CHILD_LINE_LENGTH 'h'
 #define THREAD_ENDS_CODE 0x77UL
 #define PROCESS_ENDS_CODE 0x66UL
 #define CYCLE_CHILDREN 16
@@ -345,6 +346,9 @@ static void child(char part)
         break;
     case CHILD_COMMAND_LINE:
         ExitProcess(same(GetCommandLineA(), command_line_child) ? 1 : 2);
+        break;
+    case CHILD_LINE_LENGTH:
+        ExitProcess(app_strlen(GetCommandLineA()));
         break;
     case CHILD_RUNTIME:
         app_write_text(GetStdHandle(STD_OUTPUT_HANDLE), "spawn: child ran\r\n");
@@ -982,6 +986,58 @@ static int thread_handle_right(void)
     return right;
 }
 
+static char long_line[1100];
+
+/* A command line of @p length bytes for the child that answers with its own line's length. */
+static void make_long_line(unsigned long length)
+{
+    static const char head[] = "C:\\APP.EXE /child h ";
+    unsigned long i;
+
+    for (i = 0; i < length; i++) {
+        long_line[i] = i < sizeof(head) - 1 ? head[i] : 'x';
+    }
+    long_line[length] = '\0';
+}
+
+/*
+ * Q63PROC cmd300, cmd1000: a long command line reaches the child whole, up
+ * to 1,023 bytes; one of 1,024 is a parameter refused (PROVISIONAL: Windows
+ * 95's own longest).
+ */
+static int long_line_right(void)
+{
+    static const unsigned long lengths[2] = {1000, 1023};
+    PROCESS_INFORMATION process;
+    STARTUPINFOA startup;
+    unsigned long code = 0;
+    unsigned long i;
+    unsigned long j;
+    int right = 1;
+
+    for (j = 0; j < 2 && right; j++) {
+        for (i = 0; i < sizeof(startup); i++) {
+            ((char *) &startup)[i] = 0;
+        }
+        startup.cb = sizeof(startup);
+        make_long_line(lengths[j]);
+        CALL(right = CreateProcessA(0, long_line, 0, 0, 0, 0, 0, 0, &startup, &process));
+        if (!right) {
+            return 0;
+        }
+        right = WaitForSingleObject(process.hProcess, INFINITE) == WAIT_OBJECT_0 &&
+                GetExitCodeProcess(process.hProcess, &code) && code == lengths[j];
+        CloseHandle(process.hThread);
+        CloseHandle(process.hProcess);
+    }
+    make_long_line(1024);
+    SetLastError(KEPT);
+    CALL(right = !CreateProcessA(0, long_line, 0, 0, 0, 0, 0, 0, &startup, &process) &&
+                 GetLastError() == ERROR_INVALID_PARAMETER && right);
+
+    return right;
+}
+
 /* /control: the calls the other checks have no bit left for. */
 static void control(void)
 {
@@ -1001,6 +1057,9 @@ static void control(void)
     }
     if (thread_handle_right()) {
         checks |= APP_SPAWN_CONTROL_THREAD_HANDLE;
+    }
+    if (long_line_right()) {
+        checks |= APP_SPAWN_CONTROL_LONG_LINE;
     }
     if (stack_balanced) {
         checks |= APP_SPAWN_CONTROL_STACK_BALANCE;

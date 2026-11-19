@@ -28,9 +28,12 @@ extern "C" {
 
 /*
  * Its first page: the command line at the start, and the environment block in
- * the rest of the page.
+ * the rest of the page. A program may start another with a command line of
+ * up to 1,023 bytes (Q63PROC cmd1000; Q79SHEX's 179-byte line; PROVISIONAL:
+ * Windows 95's own longest); one the boot gives keeps ADR-071's 127.
  */
-#define PROCESS_COMMAND_LINE_SIZE 128U
+#define PROCESS_COMMAND_LINE_SIZE 1024U
+#define PROCESS_MODULE_LINE_SIZE 128U
 #define PROCESS_ENVIRONMENT_SIZE (VM_PAGE_SIZE - PROCESS_COMMAND_LINE_SIZE)
 
 /* MAX_PATH: a program started from a drive is named by its full path (ADR-200). */
@@ -48,6 +51,9 @@ extern "C" {
  */
 #define PROCESS_TITLE (PROCESS_COMMAND_LINE_W + 2U * PROCESS_COMMAND_LINE_SIZE)
 #define PROCESS_TITLE_SIZE 256U
+
+_Static_assert(2U * PROCESS_COMMAND_LINE_SIZE + PROCESS_TITLE_SIZE <= VM_PAGE_SIZE,
+               "the UTF-16 command line and the title share their page");
 
 /*
  * What a program is told about where it came from and what it runs with. The
@@ -75,7 +81,7 @@ typedef struct ProcessEnv
  *
  * @param arguments The program's arguments, possibly empty
  * @return false for an empty name, or a path or command line too long for its
- * buffer
+ * buffer, or a command line of PROCESS_MODULE_LINE_SIZE bytes or more
  */
 bool process_env_set_image(ProcessEnv *env, const char *image_name, const char *arguments);
 
@@ -85,7 +91,7 @@ bool process_env_set_image(ProcessEnv *env, const char *image_name, const char *
  * A program that starts another passes the whole command line, its own
  * quoting of the path included, and the child reads it back unchanged.
  *
- * @return false when it does not fit the 128 bytes the page keeps for it
+ * @return false when it does not fit the bytes the page keeps for it
  */
 bool process_env_set_command_line(ProcessEnv *env, const char *command_line);
 

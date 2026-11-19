@@ -3177,7 +3177,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
-    # The same program, /control: WinExec, which keeps no handle to its child.
+    # The same program, /control: WinExec, which keeps no handle to its child,
+    # and command lines up to the 1,023 bytes a child may be given.
     forever95_add_qemu_test(
         NAME process.spawn_control
         ALSO_CPU 486
@@ -3194,6 +3195,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: spawn_pool PASS"
             "CHECK: spawn_slot_kept PASS"
             "CHECK: spawn_thread_handle PASS"
+            "CHECK: spawn_long_line PASS"
             "APP_STDOUT: spawn: winexec child"
             "CHECK: processes_released PASS"
             "CHECK: space_destroyed PASS"

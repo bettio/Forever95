@@ -4079,6 +4079,7 @@ static void run_spawn_control_checks(const SuiteContext *context)
         {"spawn_pool", APP_SPAWN_CONTROL_POOL},
         {"spawn_slot_kept", APP_SPAWN_CONTROL_SLOT_KEPT},
         {"spawn_thread_handle", APP_SPAWN_CONTROL_THREAD_HANDLE},
+        {"spawn_long_line", APP_SPAWN_CONTROL_LONG_LINE},
     };
 
     run_self_checking_application(context, control_checks,

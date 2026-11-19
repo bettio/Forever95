@@ -315,8 +315,8 @@ static DWORD read_directory(const char *directory, SpawnArguments *arguments)
  * The application name, or the program the command line names, and the
  * command line, which is the application name when there is none. A name
  * the program cannot be read from is a name of nothing (PROVISIONAL), and a
- * command line longer than this kernel keeps one is refused as a parameter
- * (PROVISIONAL: ADR-071's 128 bytes are this kernel's, not Windows 95's).
+ * command line longer than the parameters' page keeps one is refused as a
+ * parameter (PROVISIONAL: Q63PROC's 1,000 characters started).
  */
 static DWORD read_names(const char *application, const char *command_line,
                         SpawnArguments *arguments)

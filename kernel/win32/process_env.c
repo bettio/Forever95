@@ -54,10 +54,10 @@ bool process_env_set_image(ProcessEnv *env, const char *image_name, const char *
     size_t arguments_len = strlen(arguments);
 
     if (name_len == 0 || path_len >= sizeof(env->image_path) ||
-        path_len >= sizeof(env->command_line)) {
+        path_len >= PROCESS_MODULE_LINE_SIZE) {
         return false;
     }
-    if (arguments_len != 0 && path_len + 1 + arguments_len >= sizeof(env->command_line)) {
+    if (arguments_len != 0 && path_len + 1 + arguments_len >= PROCESS_MODULE_LINE_SIZE) {
         return false;
     }
 
