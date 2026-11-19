@@ -1,0 +1,272 @@
+ Q90LOAD2
+
+ Timestamp is 6aff2400 (Thu Nov 19 16:29:52 2026)
+
+ Preferred load address is 00400000
+
+ Start         Length     Name                   Class
+ 0001:00000000 000082ccH .text                   CODE
+ 0002:00000000 000245e4H .bss                    DATA
+ 0003:00000000 00000529H .rdata                  DATA
+ 0004:00000000 00001deaH .data                   DATA
+ 0005:00000000 00000028H .idata$2                DATA
+ 0005:00000028 00000014H .idata$3                DATA
+ 0005:0000003c 000000fcH .idata$4                DATA
+ 0005:00000138 000000fcH .idata$5                DATA
+ 0005:00000234 0000042cH .idata$6                DATA
+
+  Address         Publics by Value              Rva+Base   Lib:Object
+
+ 0001:00006348       _w95t_entry                00407348 f Q90LOAD2.OBJ
+ 0001:00006c27       _probe_begin               00407c27 f PROBE.OBJ
+ 0001:00006c4e       _probe_start               00407c4e f PROBE.OBJ
+ 0001:00006c87       _probe_str                 00407c87 f PROBE.OBJ
+ 0001:00006caa       _probe_u32                 00407caa f PROBE.OBJ
+ 0001:00006ccd       _probe_s32                 00407ccd f PROBE.OBJ
+ 0001:00006cf0       _probe_hex                 00407cf0 f PROBE.OBJ
+ 0001:00006d13       _probe_rect                00407d13 f PROBE.OBJ
+ 0001:00006d83       _probe_point               00407d83 f PROBE.OBJ
+ 0001:00006dbc       _probe_window              00407dbc f PROBE.OBJ
+ 0001:00006de8       _probe_set                 00407de8 f PROBE.OBJ
+ 0001:00006e22       _probe_end                 00407e22 f PROBE.OBJ
+ 0001:00006e32       _probe_name_window         00407e32 f PROBE.OBJ
+ 0001:00006eba       _probe_no_fault_box        00407eba f PROBE.OBJ
+ 0001:00006ef1       _probe_forget_windows      00407ef1 f PROBE.OBJ
+ 0001:0000704c       _probe_phase               0040804c f PROBE.OBJ
+ 0001:00007082       _probe_trace_mouse         00408082 f PROBE.OBJ
+ 0001:00007525       _probe_trace               00408525 f PROBE.OBJ
+ 0001:00007c4e       _probe_result              00408c4e f PROBE.OBJ
+ 0001:00007cd5       _probe_message_name        00408cd5 f PROBE.OBJ
+ 0001:00007d2a       _probe_check               00408d2a f PROBE.OBJ
+ 0001:00007d64       _probe_zero                00408d64 f PROBE.OBJ
+ 0001:00007e57       _probe_has_argument        00408e57 f PROBE.OBJ
+ 0001:00007e87       _probe_argument_hex        00408e87 f PROBE.OBJ
+ 0001:00007f4d       _probe_exit                00408f4d f PROBE.OBJ
+ 0001:00007f94       _probe_finish              00408f94 f PROBE.OBJ
+ 0001:000080a0       _probe_format_hex          004090a0 f PROBESP.OBJ
+ 0001:000080fc       _probe_spawn_self          004090fc f PROBESP.OBJ
+ 0005:00000000       KERNEL32_IMPORT_DESCRIPTOR 00432000   kernel32:KERNEL32.dll
+ 0005:00000014       USER32_IMPORT_DESCRIPTOR   00432014   user32:USER32.dll
+ 0005:00000028       NULL_IMPORT_DESCRIPTOR     00432028   kernel32:KERNEL32.dll
+ 0005:00000138       __imp__GetCommandLineA@0   00432138   kernel32:KERNEL32.dll
+ 0005:0000013c       __imp__lstrcpyA@8          0043213c   kernel32:KERNEL32.dll
+ 0005:00000140       __imp__SetLastError@4      00432140   kernel32:KERNEL32.dll
+ 0005:00000144       __imp__GetLastError@0      00432144   kernel32:KERNEL32.dll
+ 0005:00000148       __imp__GetTickCount@0      00432148   kernel32:KERNEL32.dll
+ 0005:0000014c       __imp__DeleteFileA@4       0043214c   kernel32:KERNEL32.dll
+ 0005:00000150       __imp__SetFileAttributesA@8 00432150   kernel32:KERNEL32.dll
+ 0005:00000154       __imp__RemoveDirectoryA@4  00432154   kernel32:KERNEL32.dll
+ 0005:00000158       __imp__FindClose@4         00432158   kernel32:KERNEL32.dll
+ 0005:0000015c       __imp__FindNextFileA@8     0043215c   kernel32:KERNEL32.dll
+ 0005:00000160       __imp__lstrlenA@4          00432160   kernel32:KERNEL32.dll
+ 0005:00000164       __imp__lstrcmpA@8          00432164   kernel32:KERNEL32.dll
+ 0005:00000168       __imp__FindFirstFileA@8    00432168   kernel32:KERNEL32.dll
+ 0005:0000016c       __imp__CloseHandle@4       0043216c   kernel32:KERNEL32.dll
+ 0005:00000170       __imp__WriteFile@20        00432170   kernel32:KERNEL32.dll
+ 0005:00000174       __imp__CreateFileA@28      00432174   kernel32:KERNEL32.dll
+ 0005:00000178       __imp__SetFilePointer@16   00432178   kernel32:KERNEL32.dll
+ 0005:0000017c       __imp__ReadFile@20         0043217c   kernel32:KERNEL32.dll
+ 0005:00000180       __imp__GetFileSize@8       00432180   kernel32:KERNEL32.dll
+ 0005:00000184       __imp__IsBadReadPtr@8      00432184   kernel32:KERNEL32.dll
+ 0005:00000188       __imp__MapViewOfFile@20    00432188   kernel32:KERNEL32.dll
+ 0005:0000018c       __imp__CreateFileMappingA@24 0043218c   kernel32:KERNEL32.dll
+ 0005:00000190       __imp__Sleep@4             00432190   kernel32:KERNEL32.dll
+ 0005:00000194       __imp__CreateProcessA@40   00432194   kernel32:KERNEL32.dll
+ 0005:00000198       __imp__GetExitCodeProcess@8 00432198   kernel32:KERNEL32.dll
+ 0005:0000019c       __imp__WaitForSingleObject@8 0043219c   kernel32:KERNEL32.dll
+ 0005:000001a0       __imp__TerminateProcess@8  004321a0   kernel32:KERNEL32.dll
+ 0005:000001a4       __imp__lstrcmpiA@8         004321a4   kernel32:KERNEL32.dll
+ 0005:000001a8       __imp__ExitProcess@4       004321a8   kernel32:KERNEL32.dll
+ 0005:000001ac       __imp__GetCurrentDirectoryA@8 004321ac   kernel32:KERNEL32.dll
+ 0005:000001b0       __imp__GetModuleFileNameA@12 004321b0   kernel32:KERNEL32.dll
+ 0005:000001b4       __imp__lstrcatA@8          004321b4   kernel32:KERNEL32.dll
+ 0005:000001b8       __imp__UnmapViewOfFile@4   004321b8   kernel32:KERNEL32.dll
+ 0005:000001bc       __imp__SetEvent@4          004321bc   kernel32:KERNEL32.dll
+ 0005:000001c0       __imp__CreateEventA@16     004321c0   kernel32:KERNEL32.dll
+ 0005:000001c4       __imp__CopyFileA@12        004321c4   kernel32:KERNEL32.dll
+ 0005:000001c8       __imp__CreateDirectoryA@8  004321c8   kernel32:KERNEL32.dll
+ 0005:000001cc       __imp__WinExec@8           004321cc   kernel32:KERNEL32.dll
+ 0005:000001d0       __imp__FreeLibrary@4       004321d0   kernel32:KERNEL32.dll
+ 0005:000001d4       __imp__LoadLibraryA@4      004321d4   kernel32:KERNEL32.dll
+ 0005:000001d8       __imp__GetModuleHandleA@4  004321d8   kernel32:KERNEL32.dll
+ 0005:000001dc       __imp__SetEnvironmentVariableA@8 004321dc   kernel32:KERNEL32.dll
+ 0005:000001e0       __imp__GetFileAttributesA@4 004321e0   kernel32:KERNEL32.dll
+ 0005:000001e4       __imp__SetCurrentDirectoryA@4 004321e4   kernel32:KERNEL32.dll
+ 0005:000001e8       __imp__ResetEvent@4        004321e8   kernel32:KERNEL32.dll
+ 0005:000001ec       __imp__GetProcAddress@8    004321ec   kernel32:KERNEL32.dll
+ 0005:000001f0       __imp__GetCurrentProcessId@0 004321f0   kernel32:KERNEL32.dll
+ 0005:000001f4       __imp__CreateThread@24     004321f4   kernel32:KERNEL32.dll
+ 0005:000001f8       __imp__GetEnvironmentVariableA@12 004321f8   kernel32:KERNEL32.dll
+ 0005:000001fc       __imp__SetErrorMode@4      004321fc   kernel32:KERNEL32.dll
+ 0005:00000200       __imp__GetWindowsDirectoryA@8 00432200   kernel32:KERNEL32.dll
+ 0005:00000204       __imp__GetSystemDirectoryA@8 00432204   kernel32:KERNEL32.dll
+ 0005:00000208       __imp__GetStdHandle@4      00432208   kernel32:KERNEL32.dll
+ 0005:0000020c       \177KERNEL32_NULL_THUNK_DATA 0043220c   kernel32:KERNEL32.dll
+ 0005:00000210       __imp__GetWindowThreadProcessId@8 00432210   user32:USER32.dll
+ 0005:00000214       __imp__GetClassNameA@12    00432214   user32:USER32.dll
+ 0005:00000218       __imp__GetWindowTextA@12   00432218   user32:USER32.dll
+ 0005:0000021c       __imp__EnumChildWindows@12 0043221c   user32:USER32.dll
+ 0005:00000220       __imp__IsWindowVisible@4   00432220   user32:USER32.dll
+ 0005:00000224       __imp__PostMessageA@16     00432224   user32:USER32.dll
+ 0005:00000228       __imp__IsWindow@4          00432228   user32:USER32.dll
+ 0005:0000022c       __imp__EnumWindows@8       0043222c   user32:USER32.dll
+ 0005:00000230       \177USER32_NULL_THUNK_DATA 00432230   user32:USER32.dll
+
+ entry point at        0001:00006348
+
+ Static symbols
+
+ 0001:00006890       _probe_putc                00407890 f PROBE.OBJ
+ 0001:000068cc       _probe_puts                004078cc f PROBE.OBJ
+ 0001:00006912       _probe_put_u32             00407912 f PROBE.OBJ
+ 0001:00006999       _probe_put_s32             00407999 f PROBE.OBJ
+ 0001:000069d7       _probe_put_hex_digits      004079d7 f PROBE.OBJ
+ 0001:00006a24       _probe_put_hex             00407a24 f PROBE.OBJ
+ 0001:00006a4a       _probe_put_text            00407a4a f PROBE.OBJ
+ 0001:00006acb       _probe_write               00407acb f PROBE.OBJ
+ 0001:00006b24       _probe_key                 00407b24 f PROBE.OBJ
+ 0001:00006b4f       _probe_window_name         00407b4f f PROBE.OBJ
+ 0001:00006bbf       _probe_put_value           00407bbf f PROBE.OBJ
+ 0001:00006f13       _probe_write_order         00407f13 f PROBE.OBJ
+ 0001:00007095       _probe_is_mouse            00408095 f PROBE.OBJ
+ 0001:0000711a       _probe_trace_head          0040811a f PROBE.OBJ
+ 0001:00007188       _probe_put_message         00408188 f PROBE.OBJ
+ 0001:0000720d       _probe_is_ctlcolor         0040820d f PROBE.OBJ
+ 0001:00007243       _probe_lparam_point        00408243 f PROBE.OBJ
+ 0001:0000726f       _probe_is_key              0040826f f PROBE.OBJ
+ 0001:000072a5       _probe_key_message         004082a5 f PROBE.OBJ
+ 0001:00007398       _probe_generic             00408398 f PROBE.OBJ
+ 0001:000073d5       _probe_create_struct       004083d5 f PROBE.OBJ
+ 0001:00007da2       _probe_find_argument       00408da2 f PROBE.OBJ
+ 0001:00000000       _q90_at                    00401000 f Q90LOAD2.OBJ
+ 0001:00000078       _q90_in_bin                00401078 f Q90LOAD2.OBJ
+ 0001:000000ef       _q90_in                    004010ef f Q90LOAD2.OBJ
+ 0001:00000165       _q90_arm                   00401165 f Q90LOAD2.OBJ
+ 0001:0000017b       _q90_err_as                0040117b f Q90LOAD2.OBJ
+ 0001:000001b9       _q90_answer                004011b9 f Q90LOAD2.OBJ
+ 0001:00000215       _q90_late                  00401215 f Q90LOAD2.OBJ
+ 0001:0000026b       _q90_upper                 0040126b f Q90LOAD2.OBJ
+ 0001:000002a4       _q90_starts                004012a4 f Q90LOAD2.OBJ
+ 0001:00000333       _q90_subst                 00401333 f Q90LOAD2.OBJ
+ 0001:00000412       _q90_crc                   00401412 f Q90LOAD2.OBJ
+ 0001:000004a1       _q90_fields                004014a1 f Q90LOAD2.OBJ
+ 0001:0000057c       _q90_text_lines            0040157c f Q90LOAD2.OBJ
+ 0001:0000066a       _q90_hex                   0040166a f Q90LOAD2.OBJ
+ 0001:000006aa       _q90_remove                004016aa f Q90LOAD2.OBJ
+ 0001:000006ce       _q90_wipe                  004016ce f Q90LOAD2.OBJ
+ 0001:00000899       _q90_make                  00401899 f Q90LOAD2.OBJ
+ 0001:000009bf       _q90_open                  004019bf f Q90LOAD2.OBJ
+ 0001:000009f5       _q90_write_at              004019f5 f Q90LOAD2.OBJ
+ 0001:00000a32       _q90_file_byte             00401a32 f Q90LOAD2.OBJ
+ 0001:00000b1b       _q90_view_byte             00401b1b f Q90LOAD2.OBJ
+ 0001:00000bd5       _q90_share_open            00401bd5 f Q90LOAD2.OBJ
+ 0001:00000c26       _q90_share_clear           00401c26 f Q90LOAD2.OBJ
+ 0001:00000c51       _q90_share_wait            00401c51 f Q90LOAD2.OBJ
+ 0001:00000cbe       _q90_run                   00401cbe f Q90LOAD2.OBJ
+ 0001:00000d4d       _q90_reap                  00401d4d f Q90LOAD2.OBJ
+ 0001:00000dce       _q90_self_child            00401dce f Q90LOAD2.OBJ
+ 0001:00000e70       _q90_environment_make      00401e70 f Q90LOAD2.OBJ
+ 0001:00000f0c       _q90_read_image            00401f0c f Q90LOAD2.OBJ
+ 0001:00000fbd       _q90_find_name             00401fbd f Q90LOAD2.OBJ
+ 0001:0000109f       _q90_patch                 0040209f f Q90LOAD2.OBJ
+ 0001:000011fa       _q90_place_path            004021fa f Q90LOAD2.OBJ
+ 0001:00001276       _q90_which                 00402276 f Q90LOAD2.OBJ
+ 0001:000012db       _q90_reporter              004022db f Q90LOAD2.OBJ
+ 0001:0000150d       _q90_leak_scenarios        0040250d f Q90LOAD2.OBJ
+ 0001:00001b83       _q90_map_child             00402b83 f Q90LOAD2.OBJ
+ 0001:00001d5c       _q90_order_lines           00402d5c f Q90LOAD2.OBJ
+ 0001:00001ef0       _q90_dll_name              00402ef0 f Q90LOAD2.OBJ
+ 0001:00001f34       _q90_fan_copy              00402f34 f Q90LOAD2.OBJ
+ 0001:00001fe0       _q90_fan_run               00402fe0 f Q90LOAD2.OBJ
+ 0001:0000217e       _q90_fan                   0040317e f Q90LOAD2.OBJ
+ 0001:0000223b       _q90_path_case             0040323b f Q90LOAD2.OBJ
+ 0001:0000264e       _q90_path_imports          0040364e f Q90LOAD2.OBJ
+ 0001:00002789       _q90_start_line            00403789 f Q90LOAD2.OBJ
+ 0001:000028af       _q90_winexec_line          004038af f Q90LOAD2.OBJ
+ 0001:00002978       _q90_nowhere_phase         00403978 f Q90LOAD2.OBJ
+ 0001:00002ce1       _q90_nest_lines            00403ce1 f Q90LOAD2.OBJ
+ 0001:00002db6       _q90_nest_case             00403db6 f Q90LOAD2.OBJ
+ 0001:00002f69       _q90_nest                  00403f69 f Q90LOAD2.OBJ
+ 0001:00003135       _q90_handle_line           00404135 f Q90LOAD2.OBJ
+ 0001:000031d8       _q90_lower                 004041d8 f Q90LOAD2.OBJ
+ 0001:00003248       _q90_handles               00404248 f Q90LOAD2.OBJ
+ 0001:0000366f       _q90_loading               0040466f f Q90LOAD2.OBJ
+ 0001:00003693       _q90_ended_case            00404693 f Q90LOAD2.OBJ
+ 0001:00003935       _q90_ended                 00404935 f Q90LOAD2.OBJ
+ 0001:0000397a       _q90_pages                 0040497a f Q90LOAD2.OBJ
+ 0001:00003bc4       _q90_hold_try              00404bc4 f Q90LOAD2.OBJ
+ 0001:00003c8e       _q90_hold_tries            00404c8e f Q90LOAD2.OBJ
+ 0001:00003d9b       _q90_hold                  00404d9b f Q90LOAD2.OBJ
+ 0001:00003fa8       _q90_leak_poll             00404fa8 f Q90LOAD2.OBJ
+ 0001:00004093       _q90_wait_until            00405093 f Q90LOAD2.OBJ
+ 0001:000040bd       _q90_leak                  004050bd f Q90LOAD2.OBJ
+ 0001:000045c4       _q90_maps                  004055c4 f Q90LOAD2.OBJ
+ 0001:000045e3       _q90_build                 004055e3 f Q90LOAD2.OBJ
+ 0001:0000473e       _q90_shortest              0040573e f Q90LOAD2.OBJ
+ 0001:00004774       _q90_call                  00405774 f Q90LOAD2.OBJ
+ 0001:0000489b       _q90_try_child             0040589b f Q90LOAD2.OBJ
+ 0001:0000499a       _q90_try                   0040599a f Q90LOAD2.OBJ
+ 0001:00004ae4       _q90_try_line              00405ae4 f Q90LOAD2.OBJ
+ 0001:00004c4f       _q90_bisect                00405c4f f Q90LOAD2.OBJ
+ 0001:00004e4b       _q90_cmdline               00405e4b f Q90LOAD2.OBJ
+ 0001:00004ebf       _q90_is_box                00405ebf f Q90LOAD2.OBJ
+ 0001:00004f25       _q90_snapshot_one@8        00405f25 f Q90LOAD2.OBJ
+ 0001:00004f73       _q90_box_child@8           00405f73 f Q90LOAD2.OBJ
+ 0001:000050bd       _q90_find_button@8         004060bd f Q90LOAD2.OBJ
+ 0001:0000518c       _q90_watch_one@8           0040618c f Q90LOAD2.OBJ
+ 0001:0000530e       _q90_watchdog@4            0040630e f Q90LOAD2.OBJ
+ 0001:000054d2       _q90_watch_start           004064d2 f Q90LOAD2.OBJ
+ 0001:00005527       _q90_boxes_gone            00406527 f Q90LOAD2.OBJ
+ 0001:0000557a       _q90_case_begin            0040657a f Q90LOAD2.OBJ
+ 0001:000055a8       _q90_watch_end             004065a8 f Q90LOAD2.OBJ
+ 0001:000058ca       _q90_sx_case               004068ca f Q90LOAD2.OBJ
+ 0001:00005ad5       _q90_sx_place              00406ad5 f Q90LOAD2.OBJ
+ 0001:00005b1a       _q90_sx_clean              00406b1a f Q90LOAD2.OBJ
+ 0001:00005b5f       _q90_shell                 00406b5f f Q90LOAD2.OBJ
+ 0001:00005f5d       _q90_risky                 00406f5d f Q90LOAD2.OBJ
+ 0001:000061c9       _q90_names_of_self         004071c9 f Q90LOAD2.OBJ
+ 0001:000062ec       _q90_role_is               004072ec f Q90LOAD2.OBJ
+
+FIXUPS: 77f2 a 1a 8 d d 22 8 24 fffffbd1 10 10 b4 8 15 52 11 19 25 f 1c
+FIXUPS: 7623 1c f 1c 20 8 3e 8 24 15 11 8 e 29 14 35 f 13 8 14 fffff8c2
+FIXUPS: 70b8 c 8 d f e c 12 d 8 c 20 12 15 11 8 1d de 6c 6f a 15 9 d 15
+FIXUPS: 73be d 15 10 b 4c fffff9ed 21 21 18 3e 18 d d 15 f e d f 8 18 12
+FIXUPS: 6f8f 18 18 18 20 10 9 1c 10 9 10 11 11 8 f d fffffade 5 21 18 1b
+FIXUPS: 6bdf 12 d e 8 1b 1e 14 9 d 12 d e 8 1b 14 9 11 16 1b 12 f e 8 4f
+FIXUPS: 6e0a 9 fffffa13 8 61 17 13 8 17 19 8 5 3b 3f 11 1e 1b 11 11 15
+FIXUPS: 6a01 37 d 11 16 8 29 2c 20 44 9 14 9 1e fffff296 11 11 11 8 15
+FIXUPS: 5e66 e d d 17 e 1c 61 59 ae 9c 53 7b d2 376 b5 11 4f 24 24 1d 23
+FIXUPS: 678e a 11 24 fffff232 111 18 11 1f 14 22 25 18 14 14 14 14 23 8
+FIXUPS: 5c6c 14 17 18 12 8 16 14 17 18 11 12 8 2e 30 14 30 fffff671 e 8
+FIXUPS: 54cc 18 18 18 8 5 b 20 18 11 11 8 3d 5 5 5 bd c1 26 15 53 45 64
+FIXUPS: 58d5 76 14 5e 8 19 fffff636 1d d8 d 1e 37 4a 76 d bd f 12 11 16
+FIXUPS: 5353 11 8 a 11 e 11 e 11 e 11 e 11 e 11 e 11 e fffff7e0 11 18 11
+FIXUPS: 4c71 3b 1c 1c 1c 8 c 20 11 11 12 11 11 8 18 28 2a 6f 18 18 15 15
+FIXUPS: 4ecd 30 36 4c f 9 fffff8c5 2c 32 25 b 14 e 9 2c f f f 29 12 12
+FIXUPS: 49d0 50 18 15 8 43 13 13 13 3a 90 14 9 16 1f 20 11 fffff85e 2d
+FIXUPS: 44b8 7b 18 e 18 e 16 13 e 16 16 16 36 27 e 13 5 5 5 5 7f 15 45
+FIXUPS: 47df 11 11 16 1b 11 11 fffff90b 11 46 11 8 a4 d 1e 18 18 18 10
+FIXUPS: 430e 10 f c 20 15 11 8 10 e f 1d 18 13 e 13 e 16 16 16 fffffa20
+FIXUPS: 3e9e 8 9 4c 11 11 11 11 8 9 2b d 1e 18 10 18 10 19 2a 10 16 19
+FIXUPS: 4094 9 f e f 31 22 d 16 fffffa9c c 20 12 15 11 8 c e 23 9 f 9 f
+FIXUPS: 3cbd f 9 1b 11 16 16 37 16 8 28 4e 5 c 3c 11 15 11 fffffb2f 19
+FIXUPS: 39d4 9 10 12 11 8 16 e f e 19 10 9 10 12 11 8 f c 20 12 15 11 19
+FIXUPS: 3b5a 22 18 10 18 10 fffffb17 18 11 19 19 19 19 d 1d 44 12 19 10
+FIXUPS: 382a 11 13 11 15 8 27 16 5 2c d 11 1e 1b 11 15 8 18 d fffff9e1
+FIXUPS: 33ac 4a 15 15 11 14 f 13 8 11 2c 1b 11 14 f 13 5b 11 8 33 33 9
+FIXUPS: 3625 9 14 18 11 18 18 18 18 fffff9c6 1c 11 14 13 11 15 16 16 8
+FIXUPS: 3148 2a 1b 11 18 10 12 d 11 11 8 20 27 1c 2d 9 15 3f 38 11 14 14
+FIXUPS: 27d1 7f 13 70 12 7f 13 135 12 10f 1c 7d 162 93 11 11 17 8 a 11
+FIXUPS: 2ec8 17 8 85 11 26 b 46 16 9 4a 15 ffffea51 16 20 11 8 6b 11 16
+FIXUPS: 1bc4 8 79 89 15 24 107 10 41 1cc 15 6d 5c 75 e7 42 5c 5e 67 160
+FIXUPS: 253a 120 12 153 ffffea23 11 11 8 33 11 8 98 15 74 39 1b9 1f f 11
+FIXUPS: 15bb 11 e 8 35 11 17 15 8 d5 f4 26 6a 27 101 68 6d 701a 15 164
+FIXUPS: 8c66 17 c c 19 16 8 196 33 c4 d 13 8 29 d 13 8 14 e 1a 26 e d e
+FIXUPS: 9076 8 ffff811a 15 24 7616 16 11 20 16 11 16 12 d 14 12 11 19 33
+FIXUPS: 891e 1b 19 11 1b 19 11 16 16 1b 11 19 11 30 c 31 c 11 fffff9b1
+FIXUPS: 847c 28 19 13 14 2d 2f 64 c a c 9 21 17 29 1b 1b 14 16 1b 16 16
+FIXUPS: 86f9 26 16 11 16 28 16 16 21 fffff977 e a c a 20 19 2c 13 13 62
+FIXUPS: 82ba e 16 d 16 17 17 17 17 1b 14 18 c d c 26 1b 14 14 8 a fffff90b
+FIXUPS: 7d5e a f 17 c a c 17 c 9 17 23 13 11d a e a c a 3e 13 15 13 1f
+FIXUPS: 8020 e d 8 10 d4 a 1113 e ffffe6af 2e 59 24 e 11 48 1d e 7c 73
+FIXUPS: 7b39 a c2 16 4a a c 17 c 17 c 17 c 17 c 17 e a f

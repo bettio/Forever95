@@ -1,0 +1,76 @@
+Q92RUN|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q92RUN|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q92RUN|phase|p=run
+Q92RUN|bind|shell=set|run=set
+Q92RUN|mru|k=before|r=0|n=0
+Q92RUN|runbox|c=ok|t=Run|rc=204,173,551,336|own=ow
+Q92RUN|runtype|c=ok|ok_en=1|len=34
+Q92RUN|guard|boxes=0|posts=0
+Q92RUN|run|c=ok|r=0x00000000|err=0|stage=1|errors=0|ticks=1|ran=1|left=0
+Q92RUN|rancmd|c=ok|len=22|crc=0xC92335F1
+Q92RUN|rancmd|c=ok|at=0|t0="$\Q92END.EXE" /q92ran
+Q92RUN|rv|k=ok|i=0|n=a|t=1|sz=37|crc=0x41BA0B1D|last=0x00000031
+Q92RUN|rvs|c=a|len=22|crc=0x06E5C26C
+Q92RUN|rvs|c=a|at=0|t0=$\Q92END.EXE /q92ran\1
+Q92RUN|rv|k=ok|i=1|n=MRUList|t=1|sz=2|crc=0x3D3F4819|last=0x00000061
+Q92RUN|rvs|c=MRUList|len=1|crc=0xE8B7BE43
+Q92RUN|rvs|c=MRUList|at=0|t0=a
+Q92RUN|mru|k=ok|r=0|n=2
+Q92RUN|runbox|c=nofile|t=Run|rc=204,173,551,336|own=ow
+Q92RUN|runtype|c=nofile|ok_en=1|len=26
+Q92RUN|errbox|c=nofile|t=C:\W95T\TMP\Q92\NOSUCH.E|rc=126,198,521,324|own=ow
+Q92RUN|errboxt|n=1|whose=1|closes=0|gone=0|t=C:\W95T\TMP\Q92\NOSUCH.E
+Q92RUN|boxb|n=1|statics=2|b=OK
+Q92RUN|boxs|c=text|len=3|crc=0x9878B013
+Q92RUN|boxs|c=text|at=0|t0=??
+Q92RUN|boxs|c=text|len=168|crc=0x39DA1B24
+Q92RUN|boxs|c=text|at=0|t0=Cannot find the file 'C:|t1=\W95T\TMP\Q92\NOSUCH.EXE
+Q92RUN|boxs|c=text|at=48|t2=' (or one of its compone|t3=nts). Make sure the path
+Q92RUN|boxs|c=text|at=96|t4= and filename are correc|t5=t and that all required 
+Q92RUN|boxs|c=text|at=144|t6=libraries are available.
+Q92RUN|shot|f=Q92Rnofi|file=1|crc=0x3B92392F
+Q92RUN|shotw|f=Q92Rnofi|c=#32770|r=126,198,521,324|crc=0xB0B96A19
+Q92RUN|shotw|f=Q92Rnofi|c=W95T_Q92W|r=200,150,440,270|crc=0xFEFA2BD3
+Q92RUN|runleft|c=nofile|len=26|crc=0x4DFA00D7
+Q92RUN|runleft|c=nofile|at=0|t0=C:\W95T\TMP\Q92\NOSUCH.E|t1=XE
+Q92RUN|guard|boxes=0|posts=0
+Q92RUN|run|c=nofile|r=0x00000000|err=2|stage=2|errors=1|ticks=4|ran=0|left=0
+Q92RUN|rv|k=nofile|i=0|n=a|t=1|sz=37|crc=0x41BA0B1D|last=0x00000031
+Q92RUN|rvs|c=a|len=22|crc=0x06E5C26C
+Q92RUN|rvs|c=a|at=0|t0=$\Q92END.EXE /q92ran\1
+Q92RUN|rv|k=nofile|i=1|n=MRUList|t=1|sz=2|crc=0x3D3F4819|last=0x00000061
+Q92RUN|rvs|c=MRUList|len=1|crc=0xE8B7BE43
+Q92RUN|rvs|c=MRUList|at=0|t0=a
+Q92RUN|mru|k=nofile|r=0|n=2
+Q92RUN|runbox|c=nodir|t=Run|rc=204,173,551,336|own=ow
+Q92RUN|runtype|c=nodir|ok_en=1|len=22
+Q92RUN|errbox|c=nodir|t=C:\Q92NODIR\NOSUCH.EXE|rc=125,198,521,324|own=ow
+Q92RUN|errboxt|n=1|whose=1|closes=0|gone=0|t=C:\Q92NODIR\NOSUCH.EXE
+Q92RUN|boxb|n=1|statics=2|b=OK
+Q92RUN|boxs|c=text|len=3|crc=0x9878B013
+Q92RUN|boxs|c=text|at=0|t0=??
+Q92RUN|boxs|c=text|len=164|crc=0x478EAA71
+Q92RUN|boxs|c=text|at=0|t0=Cannot find the file 'C:|t1=\Q92NODIR\NOSUCH.EXE' (o
+Q92RUN|boxs|c=text|at=48|t2=r one of its components)|t3=. Make sure the path and
+Q92RUN|boxs|c=text|at=96|t4= filename are correct an|t5=d that all required libr
+Q92RUN|boxs|c=text|at=144|t6=aries are available.
+Q92RUN|shot|f=Q92Rnodi|file=1|crc=0x40207D73
+Q92RUN|shotw|f=Q92Rnodi|c=#32770|r=125,198,521,324|crc=0xD8C7E337
+Q92RUN|shotw|f=Q92Rnodi|c=W95T_Q92W|r=200,150,440,270|crc=0xDAEB0522
+Q92RUN|runleft|c=nodir|len=22|crc=0x77D021C8
+Q92RUN|runleft|c=nodir|at=0|t0=C:\Q92NODIR\NOSUCH.EXE
+Q92RUN|guard|boxes=0|posts=0
+Q92RUN|run|c=nodir|r=0x00000000|err=2|stage=2|errors=1|ticks=4|ran=0|left=0
+Q92RUN|rv|k=nodir|i=0|n=a|t=1|sz=37|crc=0x41BA0B1D|last=0x00000031
+Q92RUN|rvs|c=a|len=22|crc=0x06E5C26C
+Q92RUN|rvs|c=a|at=0|t0=$\Q92END.EXE /q92ran\1
+Q92RUN|rv|k=nodir|i=1|n=MRUList|t=1|sz=2|crc=0x3D3F4819|last=0x00000061
+Q92RUN|rvs|c=MRUList|len=1|crc=0xE8B7BE43
+Q92RUN|rvs|c=MRUList|at=0|t0=a
+Q92RUN|mru|k=nodir|r=0|n=2
+Q92RUN|mrurestore|r=0|removed=2|written=0|of=0
+Q92RUN|mru|k=restored|r=0|n=0
+Q92RUN|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q92RUN|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q92RUN|mouse|n=0
+W95T|Q92RUN|PASS

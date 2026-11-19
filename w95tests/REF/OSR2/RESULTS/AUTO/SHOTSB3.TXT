@@ -1,0 +1,234 @@
+SHOTSB3|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+SHOTSB3|env2|when=start|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSB3|shell|found=1
+SHOTSB3|open|f=FOLD|ok=1
+SHOTSB3|state|f=B13|what=select_all_hidden
+SHOTSB3|shot|f=B13|file=1|crc=0x3ABB4C1F
+SHOTSB3|shotz|f=B13|i=0|c=Shell_TrayWnd|p=e|r=-2,452,642,482|crc=0x95F24A4C
+SHOTSB3|shotzs|f=B13|i=0|st=0x96840000|ex=0x00000188|own=none
+SHOTSB3|shotz|f=B13|i=1|c=#32770|p=e|r=123,179,522,318|crc=0x11085738
+SHOTSB3|shotzs|f=B13|i=1|st=0x94C803C5|ex=0x00010101|own=2
+SHOTSB3|shotz|f=B13|i=2|c=CabinetWClass|p=e|r=88,88,353,382|crc=0x858F8FA3
+SHOTSB3|shotzs|f=B13|i=2|st=0x1ECF0000|ex=0x00000100|own=none
+SHOTSB3|shotz|f=B13|i=3|c=Progman|p=e|r=0,0,640,480|crc=0x3ABB4C1F
+SHOTSB3|shotzs|f=B13|i=3|st=0x96000000|ex=0x00000080|own=none
+SHOTSB3|shotc|f=B13|t=0|i=0|c=Button|id=304|r=2,456,56,478|v=1
+SHOTSB3|shotcs|f=B13|i=0|st=0x54080D80|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B13|t=0|i=1|c=TrayNotifyWnd|id=303|r=575,456,638,478|v=1
+SHOTSB3|shotcs|f=B13|i=1|st=0x56000000|ex=0x00020000|tx=
+SHOTSB3|shotc|f=B13|t=0|i=2|c=TrayClockWClass|id=303|r=577,458,638,478|v=1
+SHOTSB3|shotcs|f=B13|i=2|st=0x54000000|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B13|t=0|i=3|c=MSTaskSwWClass|id=0|r=60,456,571,478|v=1
+SHOTSB3|shotcs|f=B13|i=3|st=0x52000000|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B13|t=0|i=4|c=SysTabControl32|id=1|r=60,456,571,478|v=1
+SHOTSB3|shotcs|f=B13|i=4|st=0x5400A700|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B13|t=1|i=5|c=Button|id=1|r=245,281,320,304|v=1
+SHOTSB3|shotcs|f=B13|i=5|st=0x50030001|ex=0x00000004|tx=OK
+SHOTSB3|shotc|f=B13|t=1|i=6|c=Button|id=2|r=326,281,401,304|v=1
+SHOTSB3|shotcs|f=B13|i=6|st=0x50010000|ex=0x00000004|tx=Cancel
+SHOTSB3|shotc|f=B13|t=1|i=7|c=Static|id=10|r=137,212,169,244|v=1
+SHOTSB3|shotcs|f=B13|i=7|st=0x50020003|ex=0x00000004|tx=?_
+SHOTSB3|shotc|f=B13|t=1|i=8|c=Static|id=65535|r=185,212,511,266|v=1
+SHOTSB3|shotcs|f=B13|i=8|st=0x50022080|ex=0x00000004|tx=This folder contains 1 h
+SHOTSB3|shotc|f=B13|t=2|i=9|c=SHELLDLL_DefView|id=0|r=92,130,349,359|v=1
+SHOTSB3|shotcs|f=B13|i=9|st=0x56010000|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B13|t=2|i=10|c=SysListView32|id=1|r=92,130,349,359|v=1
+SHOTSB3|shotcs|f=B13|i=10|st=0x52000240|ex=0x00000200|tx=
+SHOTSB3|shotc|f=B13|t=2|i=11|c=SysHeader32|id=0|r=94,132,94,132|v=0
+SHOTSB3|shotcs|f=B13|i=11|st=0x400000C2|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B13|t=2|i=12|c=msctls_statusbar32|id=40961|r=92,359,349,378|v=1
+SHOTSB3|shotcs|f=B13|i=12|st=0x54000100|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B13|t=2|i=13|c=ToolbarWindow32|id=40960|r=92,130,564,158|v=0
+SHOTSB3|shotcs|f=B13|i=13|st=0x44000101|ex=0x00000080|tx=
+SHOTSB3|shotc|f=B13|t=2|i=14|c=ComboBox|id=40962|r=92,134,284,156|v=0
+SHOTSB3|shotcs|f=B13|i=14|st=0x50000013|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B13|t=3|i=15|c=SHELLDLL_DefView|id=0|r=0,0,640,452|v=1
+SHOTSB3|shotcs|f=B13|i=15|st=0x56010000|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B13|t=3|i=16|c=SysListView32|id=1|r=0,0,640,452|v=1
+SHOTSB3|shotcs|f=B13|i=16|st=0x52002A40|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B13|t=3|i=17|c=SysHeader32|id=0|r=0,0,0,0|v=0
+SHOTSB3|shotcs|f=B13|i=17|st=0x400000C2|ex=0x00000000|tx=
+SHOTSB3|shotl|f=B13|l=0|n=8|v=0|fo=0
+SHOTSB3|shotli|f=B13|l=0|i=0|b=10,0,65,53|ic=13,0,61,36|s=0x00000001
+SHOTSB3|shotlt|f=B13|l=0|i=0|lb=10,38,65,53|len=10|tx=Sub Folder
+SHOTSB3|shotli|f=B13|l=0|i=1|b=87,0,137,79|ic=88,0,136,36|s=0x00000000
+SHOTSB3|shotlt|f=B13|l=0|i=1|lb=87,38,137,79|len=28|tx=A long file name for tes
+SHOTSB3|shotli|f=B13|l=0|i=2|b=163,0,211,53|ic=163,0,211,36|s=0x00000000
+SHOTSB3|shotlt|f=B13|l=0|i=2|lb=163,38,211,53|len=8|tx=Data.q85
+SHOTSB3|shotli|f=B13|l=0|i=3|b=13,75,61,128|ic=13,75,61,111|s=0x00000000
+SHOTSB3|shotlt|f=B13|l=0|i=3|lb=19,113,56,128|len=7|tx=Picture
+SHOTSB3|shotli|f=B13|l=0|i=4|b=88,75,136,128|ic=88,75,136,111|s=0x00000000
+SHOTSB3|shotlt|f=B13|l=0|i=4|lb=90,113,134,128|len=6|tx=Readme
+SHOTSB3|shotli|f=B13|l=0|i=5|b=162,75,213,128|ic=163,75,211,111|s=0x00000000
+SHOTSB3|shotlt|f=B13|l=0|i=5|lb=162,113,213,128|len=8|tx=ReadOnly
+SHOTSB3|shotli|f=B13|l=0|i=6|b=9,150,65,216|ic=13,150,61,186|s=0x00000000
+SHOTSB3|shotlt|f=B13|l=0|i=6|lb=9,188,65,216|len=18|tx=Shortcut to Readme
+SHOTSB3|shotli|f=B13|l=0|i=7|b=88,150,136,203|ic=88,150,136,186|s=0x00000000
+SHOTSB3|shotlt|f=B13|l=0|i=7|lb=100,188,125,203|len=4|tx=Tool
+SHOTSB3|shotl|f=B13|l=1|n=2|v=0|fo=0
+SHOTSB3|shotli|f=B13|l=1|i=0|b=4,0,70,53|ic=13,0,61,36|s=0x00000001
+SHOTSB3|shotlt|f=B13|l=1|i=0|lb=4,38,70,53|len=11|tx=My Computer
+SHOTSB3|shotli|f=B13|l=1|i=1|b=7,75,68,128|ic=13,75,61,111|s=0x00000000
+SHOTSB3|shotlt|f=B13|l=1|i=1|lb=7,113,68,128|len=11|tx=Recycle Bin
+SHOTSB3|shott|f=B13|n=1|cur=0
+SHOTSB3|shotti|f=B13|i=0|r=0,0,160,22|tx=
+SHOTSB3|state|f=B04|what=delete_many_box
+SHOTSB3|shot|f=B04|file=1|crc=0x0E41DE4B
+SHOTSB3|shotz|f=B04|i=0|c=Shell_TrayWnd|p=e|r=-2,452,642,482|crc=0x95F24A4C
+SHOTSB3|shotzs|f=B04|i=0|st=0x96840000|ex=0x00000188|own=none
+SHOTSB3|shotz|f=B04|i=1|c=#32770|p=e|r=110,160,529,295|crc=0xDA8788DD
+SHOTSB3|shotzs|f=B04|i=1|st=0x94C80AC4|ex=0x00010101|own=2
+SHOTSB3|shotz|f=B04|i=2|c=CabinetWClass|p=e|r=88,88,353,382|crc=0x681EC07E
+SHOTSB3|shotzs|f=B04|i=2|st=0x1ECF0000|ex=0x00000100|own=none
+SHOTSB3|shotz|f=B04|i=3|c=Progman|p=e|r=0,0,640,480|crc=0x0E41DE4B
+SHOTSB3|shotzs|f=B04|i=3|st=0x96000000|ex=0x00000080|own=none
+SHOTSB3|shotc|f=B04|t=0|i=0|c=Button|id=304|r=2,456,56,478|v=1
+SHOTSB3|shotcs|f=B04|i=0|st=0x54080D80|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B04|t=0|i=1|c=TrayNotifyWnd|id=303|r=575,456,638,478|v=1
+SHOTSB3|shotcs|f=B04|i=1|st=0x56000000|ex=0x00020000|tx=
+SHOTSB3|shotc|f=B04|t=0|i=2|c=TrayClockWClass|id=303|r=577,458,638,478|v=1
+SHOTSB3|shotcs|f=B04|i=2|st=0x54000000|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B04|t=0|i=3|c=MSTaskSwWClass|id=0|r=60,456,571,478|v=1
+SHOTSB3|shotcs|f=B04|i=3|st=0x52000000|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B04|t=0|i=4|c=SysTabControl32|id=1|r=60,456,571,478|v=1
+SHOTSB3|shotcs|f=B04|i=4|st=0x5400A700|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B04|t=1|i=5|c=Button|id=6|r=334,256,421,279|v=1
+SHOTSB3|shotcs|f=B04|i=5|st=0x50010001|ex=0x00000004|tx=&Yes
+SHOTSB3|shotc|f=B04|t=1|i=6|c=Button|id=7|r=428,256,515,279|v=1
+SHOTSB3|shotcs|f=B04|i=6|st=0x50010000|ex=0x00000004|tx=&No
+SHOTSB3|shotc|f=B04|t=1|i=7|c=Static|id=12304|r=128,198,160,230|v=1
+SHOTSB3|shotcs|f=B04|i=7|st=0x50000003|ex=0x00000004|tx=??
+SHOTSB3|shotc|f=B04|t=1|i=8|c=Static|id=12291|r=175,205,511,244|v=1
+SHOTSB3|shotcs|f=B04|i=8|st=0x50020000|ex=0x00000004|tx=Are you sure you want to
+SHOTSB3|shotc|f=B04|t=1|i=9|c=Static|id=12295|r=175,205,511,244|v=0
+SHOTSB3|shotcs|f=B04|i=9|st=0x40020000|ex=0x00000004|tx=Are you sure you want to
+SHOTSB3|shotc|f=B04|t=2|i=10|c=SHELLDLL_DefView|id=0|r=92,130,349,359|v=1
+SHOTSB3|shotcs|f=B04|i=10|st=0x56010000|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B04|t=2|i=11|c=SysListView32|id=1|r=92,130,349,359|v=1
+SHOTSB3|shotcs|f=B04|i=11|st=0x52000240|ex=0x00000200|tx=
+SHOTSB3|shotc|f=B04|t=2|i=12|c=SysHeader32|id=0|r=94,132,94,132|v=0
+SHOTSB3|shotcs|f=B04|i=12|st=0x400000C2|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B04|t=2|i=13|c=msctls_statusbar32|id=40961|r=92,359,349,378|v=1
+SHOTSB3|shotcs|f=B04|i=13|st=0x54000100|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B04|t=2|i=14|c=ToolbarWindow32|id=40960|r=92,130,564,158|v=0
+SHOTSB3|shotcs|f=B04|i=14|st=0x44000101|ex=0x00000080|tx=
+SHOTSB3|shotc|f=B04|t=2|i=15|c=ComboBox|id=40962|r=92,134,284,156|v=0
+SHOTSB3|shotcs|f=B04|i=15|st=0x50000013|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B04|t=3|i=16|c=SHELLDLL_DefView|id=0|r=0,0,640,452|v=1
+SHOTSB3|shotcs|f=B04|i=16|st=0x56010000|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B04|t=3|i=17|c=SysListView32|id=1|r=0,0,640,452|v=1
+SHOTSB3|shotcs|f=B04|i=17|st=0x52002A40|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B04|t=3|i=18|c=SysHeader32|id=0|r=0,0,0,0|v=0
+SHOTSB3|shotcs|f=B04|i=18|st=0x400000C2|ex=0x00000000|tx=
+SHOTSB3|shotl|f=B04|l=0|n=8|v=0|fo=0
+SHOTSB3|shotli|f=B04|l=0|i=0|b=10,0,65,53|ic=13,0,61,36|s=0x00000003
+SHOTSB3|shotlt|f=B04|l=0|i=0|lb=10,38,65,53|len=10|tx=Sub Folder
+SHOTSB3|shotli|f=B04|l=0|i=1|b=87,0,137,79|ic=88,0,136,36|s=0x00000002
+SHOTSB3|shotlt|f=B04|l=0|i=1|lb=87,38,137,79|len=28|tx=A long file name for tes
+SHOTSB3|shotli|f=B04|l=0|i=2|b=163,0,211,53|ic=163,0,211,36|s=0x00000002
+SHOTSB3|shotlt|f=B04|l=0|i=2|lb=163,38,211,53|len=8|tx=Data.q85
+SHOTSB3|shotli|f=B04|l=0|i=3|b=13,75,61,128|ic=13,75,61,111|s=0x00000002
+SHOTSB3|shotlt|f=B04|l=0|i=3|lb=19,113,56,128|len=7|tx=Picture
+SHOTSB3|shotli|f=B04|l=0|i=4|b=88,75,136,128|ic=88,75,136,111|s=0x00000002
+SHOTSB3|shotlt|f=B04|l=0|i=4|lb=90,113,134,128|len=6|tx=Readme
+SHOTSB3|shotli|f=B04|l=0|i=5|b=162,75,213,128|ic=163,75,211,111|s=0x00000002
+SHOTSB3|shotlt|f=B04|l=0|i=5|lb=162,113,213,128|len=8|tx=ReadOnly
+SHOTSB3|shotli|f=B04|l=0|i=6|b=9,150,65,216|ic=13,150,61,186|s=0x00000002
+SHOTSB3|shotlt|f=B04|l=0|i=6|lb=9,188,65,216|len=18|tx=Shortcut to Readme
+SHOTSB3|shotli|f=B04|l=0|i=7|b=88,150,136,203|ic=88,150,136,186|s=0x00000002
+SHOTSB3|shotlt|f=B04|l=0|i=7|lb=100,188,125,203|len=4|tx=Tool
+SHOTSB3|shotl|f=B04|l=1|n=2|v=0|fo=0
+SHOTSB3|shotli|f=B04|l=1|i=0|b=4,0,70,53|ic=13,0,61,36|s=0x00000001
+SHOTSB3|shotlt|f=B04|l=1|i=0|lb=4,38,70,53|len=11|tx=My Computer
+SHOTSB3|shotli|f=B04|l=1|i=1|b=7,75,68,128|ic=13,75,61,111|s=0x00000000
+SHOTSB3|shotlt|f=B04|l=1|i=1|lb=7,113,68,128|len=11|tx=Recycle Bin
+SHOTSB3|shott|f=B04|n=1|cur=0
+SHOTSB3|shotti|f=B04|i=0|r=0,0,160,22|tx=
+SHOTSB3|at|want=206,150|got=206,150
+SHOTSB3|state|f=B05|what=shift_delete_box
+SHOTSB3|shot|f=B05|file=1|crc=0x48E43A35
+SHOTSB3|shotz|f=B05|i=0|c=Shell_TrayWnd|p=e|r=-2,452,642,482|crc=0x95F24A4C
+SHOTSB3|shotzs|f=B05|i=0|st=0x96840000|ex=0x00000188|own=none
+SHOTSB3|shotz|f=B05|i=1|c=#32770|p=e|r=110,144,529,277|crc=0x02A2840A
+SHOTSB3|shotzs|f=B05|i=1|st=0x94C80AC4|ex=0x00010101|own=2
+SHOTSB3|shotz|f=B05|i=2|c=CabinetWClass|p=e|r=88,88,353,382|crc=0x1936E3C1
+SHOTSB3|shotzs|f=B05|i=2|st=0x1ECF0000|ex=0x00000100|own=none
+SHOTSB3|shotz|f=B05|i=3|c=Progman|p=e|r=0,0,640,480|crc=0x48E43A35
+SHOTSB3|shotzs|f=B05|i=3|st=0x96000000|ex=0x00000080|own=none
+SHOTSB3|shotc|f=B05|t=0|i=0|c=Button|id=304|r=2,456,56,478|v=1
+SHOTSB3|shotcs|f=B05|i=0|st=0x54080D80|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B05|t=0|i=1|c=TrayNotifyWnd|id=303|r=575,456,638,478|v=1
+SHOTSB3|shotcs|f=B05|i=1|st=0x56000000|ex=0x00020000|tx=
+SHOTSB3|shotc|f=B05|t=0|i=2|c=TrayClockWClass|id=303|r=577,458,638,478|v=1
+SHOTSB3|shotcs|f=B05|i=2|st=0x54000000|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B05|t=0|i=3|c=MSTaskSwWClass|id=0|r=60,456,571,478|v=1
+SHOTSB3|shotcs|f=B05|i=3|st=0x52000000|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B05|t=0|i=4|c=SysTabControl32|id=1|r=60,456,571,478|v=1
+SHOTSB3|shotcs|f=B05|i=4|st=0x5400A700|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B05|t=1|i=5|c=Button|id=6|r=349,240,429,263|v=1
+SHOTSB3|shotcs|f=B05|i=5|st=0x50010001|ex=0x00000004|tx=&Yes
+SHOTSB3|shotc|f=B05|t=1|i=6|c=Button|id=12807|r=262,240,342,263|v=0
+SHOTSB3|shotcs|f=B05|i=6|st=0x40010000|ex=0x00000004|tx=Yes to &All
+SHOTSB3|shotc|f=B05|t=1|i=7|c=Button|id=7|r=436,240,516,263|v=1
+SHOTSB3|shotcs|f=B05|i=7|st=0x50010000|ex=0x00000004|tx=&No
+SHOTSB3|shotc|f=B05|t=1|i=8|c=Button|id=2|r=436,240,516,263|v=0
+SHOTSB3|shotcs|f=B05|i=8|st=0x40010000|ex=0x00000004|tx=Cancel
+SHOTSB3|shotc|f=B05|t=1|i=9|c=Static|id=12304|r=128,182,160,214|v=1
+SHOTSB3|shotcs|f=B05|i=9|st=0x50000003|ex=0x00000004|tx=??
+SHOTSB3|shotc|f=B05|t=1|i=10|c=Static|id=12291|r=175,182,505,228|v=0
+SHOTSB3|shotcs|f=B05|i=10|st=0x40020080|ex=0x00000004|tx=Are you sure you want to
+SHOTSB3|shotc|f=B05|t=1|i=11|c=Static|id=12292|r=175,182,505,247|v=0
+SHOTSB3|shotcs|f=B05|i=11|st=0x40020080|ex=0x00000004|tx=The file '%1' is a read-
+SHOTSB3|shotc|f=B05|t=1|i=12|c=Static|id=12293|r=175,182,505,267|v=0
+SHOTSB3|shotcs|f=B05|i=12|st=0x40020080|ex=0x00000004|tx=The file '%1' is a syste
+SHOTSB3|shotc|f=B05|t=1|i=13|c=Static|id=12294|r=175,182,505,267|v=0
+SHOTSB3|shotcs|f=B05|i=13|st=0x40020080|ex=0x00000004|tx=The file '%1' is a progr
+SHOTSB3|shotc|f=B05|t=1|i=14|c=Static|id=12295|r=175,182,505,228|v=1
+SHOTSB3|shotcs|f=B05|i=14|st=0x50020080|ex=0x00000004|tx=Are you sure you want to
+SHOTSB3|shotc|f=B05|t=2|i=15|c=SHELLDLL_DefView|id=0|r=92,130,349,359|v=1
+SHOTSB3|shotcs|f=B05|i=15|st=0x56010000|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B05|t=2|i=16|c=SysListView32|id=1|r=92,130,349,359|v=1
+SHOTSB3|shotcs|f=B05|i=16|st=0x52000240|ex=0x00000200|tx=
+SHOTSB3|shotc|f=B05|t=2|i=17|c=SysHeader32|id=0|r=94,132,94,132|v=0
+SHOTSB3|shotcs|f=B05|i=17|st=0x400000C2|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B05|t=2|i=18|c=msctls_statusbar32|id=40961|r=92,359,349,378|v=1
+SHOTSB3|shotcs|f=B05|i=18|st=0x54000100|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B05|t=2|i=19|c=ToolbarWindow32|id=40960|r=92,130,564,158|v=0
+SHOTSB3|shotcs|f=B05|i=19|st=0x44000101|ex=0x00000080|tx=
+SHOTSB3|shotc|f=B05|t=2|i=20|c=ComboBox|id=40962|r=92,134,284,156|v=0
+SHOTSB3|shotcs|f=B05|i=20|st=0x50000013|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B05|t=3|i=21|c=SHELLDLL_DefView|id=0|r=0,0,640,452|v=1
+SHOTSB3|shotcs|f=B05|i=21|st=0x56010000|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B05|t=3|i=22|c=SysListView32|id=1|r=0,0,640,452|v=1
+SHOTSB3|shotcs|f=B05|i=22|st=0x52002A40|ex=0x00000000|tx=
+SHOTSB3|shotc|f=B05|t=3|i=23|c=SysHeader32|id=0|r=0,0,0,0|v=0
+SHOTSB3|shotcs|f=B05|i=23|st=0x400000C2|ex=0x00000000|tx=
+SHOTSB3|shotl|f=B05|l=0|n=8|v=0|fo=1
+SHOTSB3|shotli|f=B05|l=0|i=0|b=10,0,65,53|ic=13,0,61,36|s=0x00000000
+SHOTSB3|shotlt|f=B05|l=0|i=0|lb=10,38,65,53|len=10|tx=Sub Folder
+SHOTSB3|shotli|f=B05|l=0|i=1|b=87,0,137,79|ic=88,0,136,36|s=0x00000003
+SHOTSB3|shotlt|f=B05|l=0|i=1|lb=87,38,137,79|len=28|tx=A long file name for tes
+SHOTSB3|shotli|f=B05|l=0|i=2|b=163,0,211,53|ic=163,0,211,36|s=0x00000000
+SHOTSB3|shotlt|f=B05|l=0|i=2|lb=163,38,211,53|len=8|tx=Data.q85
+SHOTSB3|shotli|f=B05|l=0|i=3|b=13,75,61,128|ic=13,75,61,111|s=0x00000000
+SHOTSB3|shotlt|f=B05|l=0|i=3|lb=19,113,56,128|len=7|tx=Picture
+SHOTSB3|shotli|f=B05|l=0|i=4|b=88,75,136,128|ic=88,75,136,111|s=0x00000000
+SHOTSB3|shotlt|f=B05|l=0|i=4|lb=90,113,134,128|len=6|tx=Readme
+SHOTSB3|shotli|f=B05|l=0|i=5|b=162,75,213,128|ic=163,75,211,111|s=0x00000000
+SHOTSB3|shotlt|f=B05|l=0|i=5|lb=162,113,213,128|len=8|tx=ReadOnly
+SHOTSB3|shotli|f=B05|l=0|i=6|b=9,150,65,216|ic=13,150,61,186|s=0x00000000
+SHOTSB3|shotlt|f=B05|l=0|i=6|lb=9,188,65,216|len=18|tx=Shortcut to Readme
+SHOTSB3|shotli|f=B05|l=0|i=7|b=88,150,136,203|ic=88,150,136,186|s=0x00000000
+SHOTSB3|shotlt|f=B05|l=0|i=7|lb=100,188,125,203|len=4|tx=Tool
+SHOTSB3|shotl|f=B05|l=1|n=2|v=0|fo=0
+SHOTSB3|shotli|f=B05|l=1|i=0|b=4,0,70,53|ic=13,0,61,36|s=0x00000001
+SHOTSB3|shotlt|f=B05|l=1|i=0|lb=4,38,70,53|len=11|tx=My Computer
+SHOTSB3|shotli|f=B05|l=1|i=1|b=7,75,68,128|ic=13,75,61,111|s=0x00000000
+SHOTSB3|shotlt|f=B05|l=1|i=1|lb=7,113,68,128|len=11|tx=Recycle Bin
+SHOTSB3|shott|f=B05|n=1|cur=0
+SHOTSB3|shotti|f=B05|i=0|r=0,0,160,22|tx=
+SHOTSB3|closeall|c=CabinetWClass|n=1
+SHOTSB3|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+SHOTSB3|env2|when=end|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSB3|mouse|n=0
+W95T|SHOTSB3|PASS

@@ -1,0 +1,11 @@
+Q90CMDL|self|mode=cmdline|len=28|bin=1|fan=1|one=1|d19=1|twin=1
+Q90CMDL|work|made=1|err=keep
+Q90CMDL|cl|a=cp|len=52|r=1|err=6|ran=1|got=52|whole=1|tail=001 8901
+Q90CMDL|cl|a=cp|len=65535|r=1|err=6|ran=1|got=65535|whole=1|tail=78901234
+Q90CMDL|clmax|a=cp|ok=65535|fail=none
+Q90CMDL|cl|a=wx|len=50|r=big|err=0|ran=1|got=50|whole=1|tail=003 6789
+Q90CMDL|cl|a=wx|len=65535|r=big|err=0|ran=1|got=65535|whole=1|tail=78901234
+Q90CMDL|clmax|a=wx|ok=65535|fail=none
+Q90CMDL|cleanup|gone=1
+Q90CMDL|mouse|n=0
+W95T|Q90CMDL|PASS

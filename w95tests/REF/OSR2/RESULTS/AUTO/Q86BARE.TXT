@@ -1,0 +1,315 @@
+Q86BARE|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+Q86BARE|env2|when=start|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q86BARE|bind|cd=set|sh=set|open=1|save=1|find=1|repl=1|color=1|font=1|print=1|setup=1|ext=1|title=1|pidl=1
+Q86BARE|reg|ok=1|apart=1
+Q86BARE|fix|made=6|of=6|dir=1
+Q86BARE|recent|n=2|over=0
+Q86BARE|docs|f=start|had=1|n=3|over=0
+Q86BARE|regw|when=before|xs=13|xv=2|ss=5|rv=3
+Q86BARE|owner|w=set
+Q86BARE|phase|p=lk
+Q86BARE|hk|c=lk|i=0|m=SETFONT|font=set|redraw=0
+Q86BARE|hki|c=lk|i=1|l=same|ch=1|st=0x40000444|rc=0,0,0,0|pv=0|pr=24,43,450,335
+Q86BARE|hk|c=lk|i=2|m=SHOWWINDOW|w=1|l=0
+Q86BARE|hk|c=lk|i=3|m=WINDOWPOSCHANGING|pos=0,0|size=0,239|fl=0x00000000
+Q86BARE|hk|c=lk|i=4|m=NCCALCSIZE|w=0x00000001|l=big
+Q86BARE|hk|c=lk|i=5|m=CHILDACTIVATE|w=0x00000000|l=0x00000000
+Q86BARE|hk|c=lk|i=6|m=WINDOWPOSCHANGED|pos=0,0|size=0,239|fl=0x0000100E
+Q86BARE|hk|c=lk|i=7|m=SIZE|w=0|size=0,239
+Q86BARE|hkn|c=lk|i=8|cd=INITDONE|id=0|fr=dlg|ofn=same|ans=0
+Q86BARE|hkx|c=lk|i=9|fi=1|sp=1|t0=
+Q86BARE|hky|c=lk|i=10|fo=19|t0=C:\WINDOWS\DESKTOP
+Q86BARE|hk|c=lk|i=11|m=SETREDRAW|w=0x00000000|l=0x00000000
+Q86BARE|hk|c=lk|i=12|m=SETREDRAW|w=0x00000001|l=0x00000000
+Q86BARE|hkn|c=lk|i=13|cd=FOLDERCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q86BARE|hkx|c=lk|i=14|fi=1|sp=1|t0=
+Q86BARE|hky|c=lk|i=15|fo=12|t0=C:\W95T\Q86
+Q86BARE|hkn|c=lk|i=16|cd=SELCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q86BARE|hkx|c=lk|i=17|fi=1|sp=1|t0=
+Q86BARE|dlg|f=lk|t=Open|rc=24,43,450,307|st=0x96C820C4|ex=0x00010501
+Q86BARE|dlgc|f=lk|cl=0,0,420,239|off=4,23|u=6,13
+Q86BARE|dlgo|f=lk|own=ow|oc=W95T_Q86|fg=dlg|act=dlg
+Q86BARE|dlgk|f=lk|foc=1152|fc=Edit|def=0x534B0001
+Q86BARE|dlgf|f=lk|font=set|face=MS Sans Serif|h=-11|w=400
+Q86BARE|ctl|f=lk|d=0|i=0|c=Static|id=1091|st=0x50020100|rc=11,10,73,23
+Q86BARE|cts|f=lk|d=0|i=0|ex=0x00000004|v=1|e=1|n=9|t0=Look &in:
+Q86BARE|ctl|f=lk|d=0|i=1|c=ComboBox|id=1137|st=0x50010213|rc=75,5,282,27
+Q86BARE|cts|f=lk|d=0|i=1|ex=0x00000004|v=1|e=1|n=3|t0=Q86
+Q86BARE|cbn|f=lk|id=1137|n=5|sel=4|ih=16|eh=16|s=1
+Q86BARE|cbi|f=lk|id=1137|i=0|d=big|len=7|n=7|t0=Desktop
+Q86BARE|cbd|f=lk|id=1137|i=0|w0=p|w1=0|w2=p|w3=p|w4=0|w5=1
+Q86BARE|cbi|f=lk|id=1137|i=1|d=big|len=11|n=11|t0=My Computer
+Q86BARE|cbd|f=lk|id=1137|i=1|w0=p|w1=0|w2=p|w3=p|w4=1|w5=2
+Q86BARE|cbi|f=lk|id=1137|i=2|d=big|len=5|n=5|t0= (C:)
+Q86BARE|cbd|f=lk|id=1137|i=2|w0=p|w1=0|w2=p|w3=p|w4=2|w5=2
+Q86BARE|cbi|f=lk|id=1137|i=3|d=big|len=4|n=4|t0=W95t
+Q86BARE|cbd|f=lk|id=1137|i=3|w0=p|w1=0|w2=p|w3=p|w4=3|w5=2
+Q86BARE|cbi|f=lk|id=1137|i=4|d=big|len=3|n=3|t0=Q86
+Q86BARE|cbd|f=lk|id=1137|i=4|w0=p|w1=0|w2=p|w3=p|w4=4|w5=2
+Q86BARE|ctl|f=lk|d=0|i=2|c=Static|id=1088|st=0x40000000|rc=282,3,405,31
+Q86BARE|cts|f=lk|d=0|i=2|ex=0x00000004|v=0|e=1|n=0|t0=
+Q86BARE|ctl|f=lk|d=0|i=3|c=ListBox|id=1120|st=0x40000303|rc=6,33,414,171
+Q86BARE|cts|f=lk|d=0|i=3|ex=0x00000204|v=0|e=1|n=0|t0=
+Q86BARE|lbn|f=lk|id=1120|n=0|sel=-1|ih=13|s=1
+Q86BARE|ctl|f=lk|d=0|i=4|c=SHELLDLL_DefView|id=1121|st=0x56010000|rc=6,33,414,171
+Q86BARE|cts|f=lk|d=0|i=4|ex=0x00000000|v=1|e=1|n=0|t0=
+Q86BARE|ctl|f=lk|d=1|i=0|c=SysListView32|id=1|st=0x52000247|rc=6,33,414,171
+Q86BARE|cts|f=lk|d=1|i=0|ex=0x00000200|v=1|e=1|n=0|t0=
+Q86BARE|lvn|f=lk|n=5|view=3|st=0x52000247
+Q86BARE|lvi|f=lk|i=0|s=0x00000001|rc=0,0,112,17|n=3|t0=Sub
+Q86BARE|lvi|f=lk|i=1|s=0x00000000|rc=0,17,112,34|n=1|t0=A
+Q86BARE|lvi|f=lk|i=2|s=0x00000000|rc=0,34,112,51|n=1|t0=B
+Q86BARE|lvi|f=lk|i=3|s=0x00000000|rc=0,51,112,68|n=4|t0=Lock
+Q86BARE|lvi|f=lk|i=4|s=0x00000000|rc=0,68,112,85|n=14|t0=Long File Name
+Q86BARE|ctl|f=lk|d=0|i=5|c=Static|id=1090|st=0x50020100|rc=8,182,62,195
+Q86BARE|cts|f=lk|d=0|i=5|ex=0x00000004|v=1|e=1|n=11|t0=File &name:
+Q86BARE|ctl|f=lk|d=0|i=6|c=Edit|id=1152|st=0x50010080|rc=81,179,314,199
+Q86BARE|cts|f=lk|d=0|i=6|ex=0x00000204|v=1|e=1|n=0|t0=
+Q86BARE|ctl|f=lk|d=0|i=7|c=Static|id=1089|st=0x50020100|rc=8,208,77,221
+Q86BARE|cts|f=lk|d=0|i=7|ex=0x00000004|v=1|e=1|n=15|t0=Files of &type:
+Q86BARE|ctl|f=lk|d=0|i=8|c=ComboBox|id=1136|st=0x50010203|rc=81,205,314,226
+Q86BARE|cts|f=lk|d=0|i=8|ex=0x00000004|v=1|e=1|n=22|t0=Text Documents (*.txt)
+Q86BARE|cbn|f=lk|id=1136|n=2|sel=0|ih=13|eh=15|s=1
+Q86BARE|cbi|f=lk|id=1136|i=0|d=big|len=22|n=22|t0=Text Documents (*.txt)
+Q86BARE|cbi|f=lk|id=1136|i=1|d=big|len=15|n=15|t0=All Files (*.*)
+Q86BARE|ctl|f=lk|d=0|i=9|c=Button|id=1040|st=0x48010003|rc=81,236,192,252
+Q86BARE|cts|f=lk|d=0|i=9|ex=0x00000004|v=0|e=0|k=0|n=18|t0=Open as &read-only
+Q86BARE|ctl|f=lk|d=0|i=10|c=Button|id=1|st=0x50010001|rc=333,179,408,202
+Q86BARE|cts|f=lk|d=0|i=10|ex=0x00000004|v=1|e=1|k=0|n=5|t0=&Open
+Q86BARE|ctl|f=lk|d=0|i=11|c=Button|id=2|st=0x50010000|rc=333,208,408,231
+Q86BARE|cts|f=lk|d=0|i=11|ex=0x00000004|v=1|e=1|k=0|n=6|t0=Cancel
+Q86BARE|ctl|f=lk|d=0|i=12|c=Button|id=1038|st=0x48010000|rc=333,236,408,259
+Q86BARE|cts|f=lk|d=0|i=12|ex=0x00000004|v=0|e=0|k=0|n=5|t0=&Help
+Q86BARE|ctl|f=lk|d=0|i=13|c=ToolbarWindow32|id=1|st=0x50000145|rc=282,3,405,31
+Q86BARE|cts|f=lk|d=0|i=13|ex=0x00000000|v=1|e=1|n=0|t0=
+Q86BARE|tbn|f=lk|n=7
+Q86BARE|tbb|f=lk|i=0|cmd=0|img=8|fs=0x00000000|sty=0x00000001|rc=0,2,8,24
+Q86BARE|tbb|f=lk|i=1|cmd=40961|img=8|fs=0x00000004|sty=0x00000000|rc=8,2,31,24
+Q86BARE|tbb|f=lk|i=2|cmd=0|img=8|fs=0x00000000|sty=0x00000001|rc=31,2,39,24
+Q86BARE|tbb|f=lk|i=3|cmd=40962|img=11|fs=0x00000004|sty=0x00000000|rc=39,2,62,24
+Q86BARE|tbb|f=lk|i=4|cmd=0|img=8|fs=0x00000000|sty=0x00000001|rc=62,2,70,24
+Q86BARE|tbb|f=lk|i=5|cmd=40963|img=2|fs=0x00000005|sty=0x00000006|rc=70,2,93,24
+Q86BARE|tbb|f=lk|i=6|cmd=40964|img=3|fs=0x00000004|sty=0x00000006|rc=93,2,116,24
+Q86BARE|hk|c=lk|i=18|m=GETTEXT|w=264
+Q86BARE|ctl|f=lk|d=0|i=14|c=#32770|id=0|st=0x50000444|rc=0,0,0,239
+Q86BARE|cts|f=lk|d=0|i=14|ex=0x00010000|v=1|e=1|n=0|t0=
+Q86BARE|shot|f=CDL1|file=1|crc=0x564D7E7D
+Q86BARE|shotw|f=CDL1|c=#32770|r=24,43,450,307|crc=0xF37A49B5
+Q86BARE|shotw|f=CDL1|c=W95T_Q86|r=20,20,220,140|crc=0x327B43F3
+Q86BARE|drop|f=lk|a=1|r=1|st=1|rc=102,70,309,233
+Q86BARE|shot|f=CDL2|file=1|crc=0x2FD50585
+Q86BARE|shotw|f=CDL2|c=ComboLBox|r=102,92,309,174|crc=0x0F6E0350
+Q86BARE|shotw|f=CDL2|c=#32770|r=24,43,450,307|crc=0x6CAA624F
+Q86BARE|shotw|f=CDL2|c=W95T_Q86|r=20,20,220,140|crc=0x53B64D30
+Q86BARE|hkn|c=lk|i=19|cd=FOLDERCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q86BARE|hkx|c=lk|i=20|fi=1|sp=1|t0=
+Q86BARE|hky|c=lk|i=21|fo=12|t0=C:\W95T\Q86
+Q86BARE|drop|f=lk|a=0|r=1|st=0|rc=102,70,309,233
+Q86BARE|act|f=lk|a=cancel|r=0
+Q86BARE|hk|c=lk|i=22|m=DESTROY
+Q86BARE|hk|c=lk|i=23|m=NCDESTROY
+Q86BARE|ret|f=lk|r=0|err=0|ext=0x00000000|st=5|of=5|pt=5|ht=3|gd=0|nz=0|left=0
+Q86BARE|ofn|f=lk|n=0|t0=
+Q86BARE|ofn2|f=lk|off=0|ext=0|fi=1|fl=0x00080024
+Q86BARE|ofn3|f=lk|ti=
+Q86BARE|cwd|f=lk|same=0|n=11|t0=C:\W95T\Q86
+Q86BARE|time|p=lk|ms=1606
+Q86BARE|phase|p=lr
+Q86BARE|hk|c=lr|i=0|m=SETFONT|font=set|redraw=0
+Q86BARE|hki|c=lr|i=1|l=same|ch=1|st=0x40000444|rc=0,0,0,0|pv=0|pr=24,43,450,335
+Q86BARE|hk|c=lr|i=2|m=SHOWWINDOW|w=1|l=0
+Q86BARE|hk|c=lr|i=3|m=WINDOWPOSCHANGING|pos=0,0|size=0,239|fl=0x00000000
+Q86BARE|hk|c=lr|i=4|m=NCCALCSIZE|w=0x00000001|l=big
+Q86BARE|hk|c=lr|i=5|m=CHILDACTIVATE|w=0x00000000|l=0x00000000
+Q86BARE|hk|c=lr|i=6|m=WINDOWPOSCHANGED|pos=0,0|size=0,239|fl=0x0000100E
+Q86BARE|hk|c=lr|i=7|m=SIZE|w=0|size=0,239
+Q86BARE|hkn|c=lr|i=8|cd=INITDONE|id=0|fr=dlg|ofn=same|ans=0
+Q86BARE|hkx|c=lr|i=9|fi=1|sp=1|t0=
+Q86BARE|hky|c=lr|i=10|fo=19|t0=C:\WINDOWS\DESKTOP
+Q86BARE|hk|c=lr|i=11|m=SETREDRAW|w=0x00000000|l=0x00000000
+Q86BARE|hk|c=lr|i=12|m=SETREDRAW|w=0x00000001|l=0x00000000
+Q86BARE|hkn|c=lr|i=13|cd=FOLDERCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q86BARE|hkx|c=lr|i=14|fi=1|sp=1|t0=
+Q86BARE|hky|c=lr|i=15|fo=4|t0=C:\
+Q86BARE|hkn|c=lr|i=16|cd=SELCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q86BARE|hkx|c=lr|i=17|fi=1|sp=1|t0=
+Q86BARE|dlg|f=lr|t=Open|rc=24,43,450,307|st=0x96C820C4|ex=0x00010501
+Q86BARE|dlgc|f=lr|cl=0,0,420,239|off=4,23|u=6,13
+Q86BARE|dlgo|f=lr|own=ow|oc=W95T_Q86|fg=dlg|act=dlg
+Q86BARE|dlgk|f=lr|foc=1152|fc=Edit|def=0x534B0001
+Q86BARE|dlgf|f=lr|font=set|face=MS Sans Serif|h=-11|w=400
+Q86BARE|ctl|f=lr|d=0|i=0|c=Static|id=1091|st=0x50020100|rc=11,10,73,23
+Q86BARE|cts|f=lr|d=0|i=0|ex=0x00000004|v=1|e=1|n=9|t0=Look &in:
+Q86BARE|ctl|f=lr|d=0|i=1|c=ComboBox|id=1137|st=0x50010213|rc=75,5,282,27
+Q86BARE|cts|f=lr|d=0|i=1|ex=0x00000004|v=1|e=1|n=5|t0= (C:)
+Q86BARE|cbn|f=lr|id=1137|n=3|sel=2|ih=16|eh=16|s=1
+Q86BARE|cbi|f=lr|id=1137|i=0|d=big|len=7|n=7|t0=Desktop
+Q86BARE|cbd|f=lr|id=1137|i=0|w0=p|w1=0|w2=p|w3=p|w4=0|w5=1
+Q86BARE|cbi|f=lr|id=1137|i=1|d=big|len=11|n=11|t0=My Computer
+Q86BARE|cbd|f=lr|id=1137|i=1|w0=p|w1=0|w2=p|w3=p|w4=1|w5=2
+Q86BARE|cbi|f=lr|id=1137|i=2|d=big|len=5|n=5|t0= (C:)
+Q86BARE|cbd|f=lr|id=1137|i=2|w0=p|w1=0|w2=p|w3=p|w4=2|w5=2
+Q86BARE|ctl|f=lr|d=0|i=2|c=Static|id=1088|st=0x40000000|rc=282,3,405,31
+Q86BARE|cts|f=lr|d=0|i=2|ex=0x00000004|v=0|e=1|n=0|t0=
+Q86BARE|ctl|f=lr|d=0|i=3|c=ListBox|id=1120|st=0x40000303|rc=6,33,414,171
+Q86BARE|cts|f=lr|d=0|i=3|ex=0x00000204|v=0|e=1|n=0|t0=
+Q86BARE|lbn|f=lr|id=1120|n=0|sel=-1|ih=13|s=1
+Q86BARE|ctl|f=lr|d=0|i=4|c=SHELLDLL_DefView|id=1121|st=0x56010000|rc=6,33,414,171
+Q86BARE|cts|f=lr|d=0|i=4|ex=0x00000000|v=1|e=1|n=0|t0=
+Q86BARE|ctl|f=lr|d=1|i=0|c=SysListView32|id=1|st=0x52000247|rc=6,33,414,171
+Q86BARE|cts|f=lr|d=1|i=0|ex=0x00000200|v=1|e=1|n=0|t0=
+Q86BARE|lvn|f=lr|n=9|view=3|st=0x52000247
+Q86BARE|lvi|f=lr|i=0|s=0x00000001|rc=0,0,112,17|n=6|t0=F95exe
+Q86BARE|lvi|f=lr|i=1|s=0x00000000|rc=0,17,112,34|n=7|t0=Gallery
+Q86BARE|lvi|f=lr|i=2|s=0x00000000|rc=0,34,112,51|n=5|t0=Games
+Q86BARE|lvi|f=lr|i=3|s=0x00000000|rc=0,51,112,68|n=6|t0=Msvc20
+Q86BARE|lvi|f=lr|i=4|s=0x00000000|rc=0,68,112,85|n=13|t0=Program Files
+Q86BARE|lvi|f=lr|i=5|s=0x00000000|rc=0,85,112,102|n=4|t0=W95t
+Q86BARE|lvi|f=lr|i=6|s=0x00000000|rc=112,0,224,17|n=5|t0=Win95
+Q86BARE|lvi|f=lr|i=7|s=0x00000000|rc=112,17,224,34|n=7|t0=Windows
+Q86BARE|lvi|f=lr|i=8|s=0x00000000|rc=112,34,224,51|n=6|t0=Netlog
+Q86BARE|ctl|f=lr|d=0|i=5|c=Static|id=1090|st=0x50020100|rc=8,182,62,195
+Q86BARE|cts|f=lr|d=0|i=5|ex=0x00000004|v=1|e=1|n=11|t0=File &name:
+Q86BARE|ctl|f=lr|d=0|i=6|c=Edit|id=1152|st=0x50010080|rc=81,179,314,199
+Q86BARE|cts|f=lr|d=0|i=6|ex=0x00000204|v=1|e=1|n=0|t0=
+Q86BARE|ctl|f=lr|d=0|i=7|c=Static|id=1089|st=0x50020100|rc=8,208,77,221
+Q86BARE|cts|f=lr|d=0|i=7|ex=0x00000004|v=1|e=1|n=15|t0=Files of &type:
+Q86BARE|ctl|f=lr|d=0|i=8|c=ComboBox|id=1136|st=0x50010203|rc=81,205,314,226
+Q86BARE|cts|f=lr|d=0|i=8|ex=0x00000004|v=1|e=1|n=22|t0=Text Documents (*.txt)
+Q86BARE|cbn|f=lr|id=1136|n=2|sel=0|ih=13|eh=15|s=1
+Q86BARE|cbi|f=lr|id=1136|i=0|d=big|len=22|n=22|t0=Text Documents (*.txt)
+Q86BARE|cbi|f=lr|id=1136|i=1|d=big|len=15|n=15|t0=All Files (*.*)
+Q86BARE|ctl|f=lr|d=0|i=9|c=Button|id=1040|st=0x48010003|rc=81,236,192,252
+Q86BARE|cts|f=lr|d=0|i=9|ex=0x00000004|v=0|e=0|k=0|n=18|t0=Open as &read-only
+Q86BARE|ctl|f=lr|d=0|i=10|c=Button|id=1|st=0x50010001|rc=333,179,408,202
+Q86BARE|cts|f=lr|d=0|i=10|ex=0x00000004|v=1|e=1|k=0|n=5|t0=&Open
+Q86BARE|ctl|f=lr|d=0|i=11|c=Button|id=2|st=0x50010000|rc=333,208,408,231
+Q86BARE|cts|f=lr|d=0|i=11|ex=0x00000004|v=1|e=1|k=0|n=6|t0=Cancel
+Q86BARE|ctl|f=lr|d=0|i=12|c=Button|id=1038|st=0x48010000|rc=333,236,408,259
+Q86BARE|cts|f=lr|d=0|i=12|ex=0x00000004|v=0|e=0|k=0|n=5|t0=&Help
+Q86BARE|ctl|f=lr|d=0|i=13|c=ToolbarWindow32|id=1|st=0x50000145|rc=282,3,405,31
+Q86BARE|cts|f=lr|d=0|i=13|ex=0x00000000|v=1|e=1|n=0|t0=
+Q86BARE|tbn|f=lr|n=7
+Q86BARE|tbb|f=lr|i=0|cmd=0|img=8|fs=0x00000000|sty=0x00000001|rc=0,2,8,24
+Q86BARE|tbb|f=lr|i=1|cmd=40961|img=8|fs=0x00000004|sty=0x00000000|rc=8,2,31,24
+Q86BARE|tbb|f=lr|i=2|cmd=0|img=8|fs=0x00000000|sty=0x00000001|rc=31,2,39,24
+Q86BARE|tbb|f=lr|i=3|cmd=40962|img=11|fs=0x00000004|sty=0x00000000|rc=39,2,62,24
+Q86BARE|tbb|f=lr|i=4|cmd=0|img=8|fs=0x00000000|sty=0x00000001|rc=62,2,70,24
+Q86BARE|tbb|f=lr|i=5|cmd=40963|img=2|fs=0x00000005|sty=0x00000006|rc=70,2,93,24
+Q86BARE|tbb|f=lr|i=6|cmd=40964|img=3|fs=0x00000004|sty=0x00000006|rc=93,2,116,24
+Q86BARE|hk|c=lr|i=18|m=GETTEXT|w=264
+Q86BARE|ctl|f=lr|d=0|i=14|c=#32770|id=0|st=0x50000444|rc=0,0,0,239
+Q86BARE|cts|f=lr|d=0|i=14|ex=0x00010000|v=1|e=1|n=0|t0=
+Q86BARE|shot|f=CDL3|file=1|crc=0x78894D22
+Q86BARE|shotw|f=CDL3|c=#32770|r=24,43,450,307|crc=0x1E63F2E4
+Q86BARE|shotw|f=CDL3|c=W95T_Q86|r=20,20,220,140|crc=0x49FB0507
+Q86BARE|act|f=lr|a=cancel|r=0
+Q86BARE|hk|c=lr|i=19|m=DESTROY
+Q86BARE|hk|c=lr|i=20|m=NCDESTROY
+Q86BARE|ret|f=lr|r=0|err=0|ext=0x00000000|st=2|of=2|pt=2|ht=1|gd=0|nz=0|left=0
+Q86BARE|ofn|f=lr|n=0|t0=
+Q86BARE|ofn2|f=lr|off=0|ext=0|fi=1|fl=0x00080024
+Q86BARE|ofn3|f=lr|ti=
+Q86BARE|cwd|f=lr|same=0|n=3|t0=C:\
+Q86BARE|time|p=lr|ms=879
+Q86BARE|phase|p=b9
+Q86BARE|kid|f=b9
+Q86BARE|owner|w=set
+Q86BARE|kidgo|f=b9|role=9
+Q86BARE|kret|f=b9|r=0|err=kept|ext=0x00001008|cap=0|pt=0|ht=0|gd=0|nz=0|left=0
+Q86BARE|kpd|f=b9|sz=66|fl=0x00000400|dm=null|dn=null|dc=null|from=0|to=0|cp=0
+Q86BARE|kidend|f=b9|stopped=0|code=0x86000009
+Q86BARE|time|p=b9|ms=563
+Q86BARE|phase|p=bA
+Q86BARE|kid|f=bA
+Q86BARE|owner|w=set
+Q86BARE|kidgo|f=bA|role=10
+Q86BARE|kret|f=bA|r=0|err=kept|ext=0x00001008|cap=0|pt=0|ht=0|gd=0|nz=0|left=0
+Q86BARE|kpd|f=bA|sz=66|fl=0x00000480|dm=null|dn=null|dc=null|from=0|to=0|cp=0
+Q86BARE|kidend|f=bA|stopped=0|code=0x8600000A
+Q86BARE|time|p=bA|ms=550
+Q86BARE|phase|p=b5
+Q86BARE|kid|f=b5
+Q86BARE|owner|w=set
+Q86BARE|kidgo|f=b5|role=5
+Q86BARE|dlg|f=b50|t=Q86 owner|rc=126,185,519,311|st=0x94C801C5|ex=0x00010101
+Q86BARE|dlgc|f=b50|cl=0,0,387,101|off=106,165|u=6,13
+Q86BARE|dlgo|f=b50|own=ow|oc=W95T_Q86|fg=dlg|act=dlg
+Q86BARE|dlgk|f=b50|foc=2|fc=Button|def=0x534B0001
+Q86BARE|dlgf|f=b50|font=set|face=MS Sans Serif|h=-11|w=400
+Q86BARE|ctl|f=b50|d=0|i=0|c=Button|id=2|st=0x50030001|rc=156,67,231,90
+Q86BARE|cts|f=b50|d=0|i=0|ex=0x00000004|v=1|e=1|k=0|n=2|t0=OK
+Q86BARE|ctl|f=b50|d=0|i=1|c=Static|id=10|st=0x50020003|rc=11,11,43,43
+Q86BARE|cts|f=b50|d=0|i=1|ex=0x00000004|v=1|e=1|n=3|t0=??
+Q86BARE|ctl|f=b50|d=0|i=2|c=Static|id=65535|st=0x50022080|rc=59,11,379,52
+Q86BARE|cts|f=b50|d=0|i=2|ex=0x00000004|v=1|e=1|n=163|t0=There is no default prin
+Q86BARE|tx|f=b50|d=0|i=2|p=1|t1=ter.?To install and sele|t2=ct a default printer, cl|t3=ick the Start button, po
+Q86BARE|tx|f=b50|d=0|i=2|p=2|t1=int to Settings, click P|t2=rinters, and then double|t3=-click Add Printer.
+Q86BARE|shot|f=CDB5|file=1|crc=0x84FF1FC2
+Q86BARE|shotw|f=CDB5|c=#32770|r=126,185,519,311|crc=0x23249EE2
+Q86BARE|shotw|f=CDB5|c=W95T_Q86|r=20,20,220,140|crc=0xB87CB412
+Q86BARE|ans|f=b5|n=0|id=2
+Q86BARE|kret|f=b5|r=0|err=0|ext=0x00001008|cap=1|pt=1|ht=0|gd=0|nz=0|left=0
+Q86BARE|kpd|f=b5|sz=66|fl=0x00001908|dm=null|dn=null|dc=null|from=0|to=0|cp=0
+Q86BARE|kidend|f=b5|stopped=0|code=0x86000005
+Q86BARE|time|p=b5|ms=1099
+Q86BARE|phase|p=b8
+Q86BARE|kid|f=b8
+Q86BARE|owner|w=set
+Q86BARE|kidgo|f=b8|role=8
+Q86BARE|dlg|f=b80|t=Q86 owner|rc=126,185,519,311|st=0x94C801C5|ex=0x00010101
+Q86BARE|dlgc|f=b80|cl=0,0,387,101|off=106,165|u=6,13
+Q86BARE|dlgo|f=b80|own=ow|oc=W95T_Q86|fg=dlg|act=dlg
+Q86BARE|dlgk|f=b80|foc=2|fc=Button|def=0x534B0001
+Q86BARE|dlgf|f=b80|font=set|face=MS Sans Serif|h=-11|w=400
+Q86BARE|ctl|f=b80|d=0|i=0|c=Button|id=2|st=0x50030001|rc=156,67,231,90
+Q86BARE|cts|f=b80|d=0|i=0|ex=0x00000004|v=1|e=1|k=0|n=2|t0=OK
+Q86BARE|ctl|f=b80|d=0|i=1|c=Static|id=10|st=0x50020003|rc=11,11,43,43
+Q86BARE|cts|f=b80|d=0|i=1|ex=0x00000004|v=1|e=1|n=3|t0=??
+Q86BARE|ctl|f=b80|d=0|i=2|c=Static|id=65535|st=0x50022080|rc=59,11,379,52
+Q86BARE|cts|f=b80|d=0|i=2|ex=0x00000004|v=1|e=1|n=163|t0=There is no default prin
+Q86BARE|tx|f=b80|d=0|i=2|p=1|t1=ter.?To install and sele|t2=ct a default printer, cl|t3=ick the Start button, po
+Q86BARE|tx|f=b80|d=0|i=2|p=2|t1=int to Settings, click P|t2=rinters, and then double|t3=-click Add Printer.
+Q86BARE|shot|f=CDB8|file=1|crc=0x84FF1FC2
+Q86BARE|shotw|f=CDB8|c=#32770|r=126,185,519,311|crc=0x23249EE2
+Q86BARE|shotw|f=CDB8|c=W95T_Q86|r=20,20,220,140|crc=0xB87CB412
+Q86BARE|ans|f=b8|n=0|id=2
+Q86BARE|kret|f=b8|r=0|err=0|ext=0x00001008|cap=1|pt=1|ht=0|gd=0|nz=0|left=0
+Q86BARE|kps|f=b8|sz=84|fl=0x00002006|dm=null|dn=null|pp=0,0
+Q86BARE|kps2|f=b8|mg=750,1000,750,1000|mm=0,0,0,0
+Q86BARE|kidend|f=b8|stopped=0|code=0x86000008
+Q86BARE|time|p=b8|ms=1166
+Q86BARE|phase|p=bB
+Q86BARE|kid|f=bB
+Q86BARE|owner|w=set
+Q86BARE|kidgo|f=bB|role=11
+Q86BARE|dlg|f=bB0|t=Q86 owner|rc=126,185,519,311|st=0x94C801C5|ex=0x00010101
+Q86BARE|dlgc|f=bB0|cl=0,0,387,101|off=106,165|u=6,13
+Q86BARE|dlgo|f=bB0|own=ow|oc=W95T_Q86|fg=dlg|act=dlg
+Q86BARE|dlgk|f=bB0|foc=2|fc=Button|def=0x534B0001
+Q86BARE|dlgf|f=bB0|font=set|face=MS Sans Serif|h=-11|w=400
+Q86BARE|ctl|f=bB0|d=0|i=0|c=Button|id=2|st=0x50030001|rc=156,67,231,90
+Q86BARE|cts|f=bB0|d=0|i=0|ex=0x00000004|v=1|e=1|k=0|n=2|t0=OK
+Q86BARE|ctl|f=bB0|d=0|i=1|c=Static|id=10|st=0x50020003|rc=11,11,43,43
+Q86BARE|cts|f=bB0|d=0|i=1|ex=0x00000004|v=1|e=1|n=3|t0=??
+Q86BARE|ctl|f=bB0|d=0|i=2|c=Static|id=65535|st=0x50022080|rc=59,11,379,52
+Q86BARE|cts|f=bB0|d=0|i=2|ex=0x00000004|v=1|e=1|n=163|t0=There is no default prin
+Q86BARE|tx|f=bB0|d=0|i=2|p=1|t1=ter.?To install and sele|t2=ct a default printer, cl|t3=ick the Start button, po
+Q86BARE|tx|f=bB0|d=0|i=2|p=2|t1=int to Settings, click P|t2=rinters, and then double|t3=-click Add Printer.
+Q86BARE|shot|f=CDBB|file=1|crc=0x84FF1FC2
+Q86BARE|shotw|f=CDBB|c=#32770|r=126,185,519,311|crc=0x23249EE2
+Q86BARE|shotw|f=CDBB|c=W95T_Q86|r=20,20,220,140|crc=0xB87CB412
+Q86BARE|ans|f=bB|n=0|id=2
+Q86BARE|kret|f=bB|r=0|err=0|ext=0x00001008|cap=1|pt=1|ht=0|gd=0|nz=0|left=0
+Q86BARE|kps|f=bB|sz=84|fl=0x00000404|dm=null|dn=null|pp=0,0
+Q86BARE|kps2|f=bB|mg=750,1000,750,1000|mm=0,0,0,0
+Q86BARE|kidend|f=bB|stopped=0|code=0x8600000B
+Q86BARE|time|p=bB|ms=1100
+Q86BARE|phase|p=end
+Q86BARE|regw|when=after|xs=13|xv=2|ss=5|rv=3
+Q86BARE|fixgone|r=1|left=0
+Q86BARE|time|p=end|ms=332
+Q86BARE|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+Q86BARE|env2|when=end|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q86BARE|mouse|n=0
+W95T|Q86BARE|PASS

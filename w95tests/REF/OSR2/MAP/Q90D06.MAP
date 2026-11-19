@@ -1,0 +1,64 @@
+ Q90D06
+
+ Timestamp is 6aff2402 (Thu Nov 19 16:29:54 2026)
+
+ Preferred load address is 10000000
+
+ Start         Length     Name                   Class
+ 0001:00000000 0000061dH .text                   CODE
+ 0002:00000000 00000008H .bss                    DATA
+ 0003:00000000 00000011H .data                   DATA
+ 0004:00000000 00000014H .idata$2                DATA
+ 0004:00000014 00000014H .idata$3                DATA
+ 0004:00000028 0000002cH .idata$4                DATA
+ 0004:00000054 0000002cH .idata$5                DATA
+ 0004:00000080 000000c0H .idata$6                DATA
+ 0005:00000000 00000044H .edata                  DATA
+
+  Address         Publics by Value              Rva+Base   Lib:Object
+
+ 0001:00000331       _DllMain@12                10001331 f Q90DLL.OBJ
+ 0001:00000479       _Q90D01@0                  10001479 f Q90DLL.OBJ
+ 0001:0000048e       _Q90D02@0                  1000148e f Q90DLL.OBJ
+ 0001:000004a3       _Q90D03@0                  100014a3 f Q90DLL.OBJ
+ 0001:000004b8       _Q90D04@0                  100014b8 f Q90DLL.OBJ
+ 0001:000004cd       _Q90D05@0                  100014cd f Q90DLL.OBJ
+ 0001:000004e2       _Q90D06@0                  100014e2 f Q90DLL.OBJ
+ 0001:000004f7       _Q90D07@0                  100014f7 f Q90DLL.OBJ
+ 0001:0000050c       _Q90D08@0                  1000150c f Q90DLL.OBJ
+ 0001:00000521       _Q90D09@0                  10001521 f Q90DLL.OBJ
+ 0001:00000536       _Q90D10@0                  10001536 f Q90DLL.OBJ
+ 0001:0000054b       _Q90D11@0                  1000154b f Q90DLL.OBJ
+ 0001:00000560       _Q90D12@0                  10001560 f Q90DLL.OBJ
+ 0001:00000575       _Q90D13@0                  10001575 f Q90DLL.OBJ
+ 0001:0000058a       _Q90D14@0                  1000158a f Q90DLL.OBJ
+ 0001:0000059f       _Q90D15@0                  1000159f f Q90DLL.OBJ
+ 0001:000005b4       _Q90D16@0                  100015b4 f Q90DLL.OBJ
+ 0001:000005c9       _Q90D17@0                  100015c9 f Q90DLL.OBJ
+ 0001:000005de       _Q90D18@0                  100015de f Q90DLL.OBJ
+ 0001:000005f3       _Q90D19@0                  100015f3 f Q90DLL.OBJ
+ 0001:00000608       _Q90D20@0                  10001608 f Q90DLL.OBJ
+ 0004:00000000       KERNEL32_IMPORT_DESCRIPTOR 10004000   kernel32:KERNEL32.dll
+ 0004:00000014       NULL_IMPORT_DESCRIPTOR     10004014   kernel32:KERNEL32.dll
+ 0004:00000054       __imp__CloseHandle@4       10004054   kernel32:KERNEL32.dll
+ 0004:00000058       __imp__GetLastError@0      10004058   kernel32:KERNEL32.dll
+ 0004:0000005c       __imp__LoadLibraryA@4      1000405c   kernel32:KERNEL32.dll
+ 0004:00000060       __imp__SetLastError@4      10004060   kernel32:KERNEL32.dll
+ 0004:00000064       __imp__GetEnvironmentVariableA@12 10004064   kernel32:KERNEL32.dll
+ 0004:00000068       __imp__GetModuleFileNameA@12 10004068   kernel32:KERNEL32.dll
+ 0004:0000006c       __imp__UnmapViewOfFile@4   1000406c   kernel32:KERNEL32.dll
+ 0004:00000070       __imp__FreeLibrary@4       10004070   kernel32:KERNEL32.dll
+ 0004:00000074       __imp__MapViewOfFile@20    10004074   kernel32:KERNEL32.dll
+ 0004:00000078       __imp__OpenFileMappingA@12 10004078   kernel32:KERNEL32.dll
+ 0004:0000007c       \177KERNEL32_NULL_THUNK_DATA 1000407c   kernel32:KERNEL32.dll
+ 0005:00000000       Q90D06_EXPORTS             10005000   Q90D06.exp
+
+ entry point at        0001:00000331
+
+ Static symbols
+
+ 0001:00000000       _q90dll_upper              10001000 f Q90DLL.OBJ
+ 0001:00000039       _q90dll_number             10001039 f Q90DLL.OBJ
+ 0001:000001c9       _q90dll_nest               100011c9 f Q90DLL.OBJ
+
+FIXUPS: 10d9 47 256 96

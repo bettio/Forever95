@@ -1,0 +1,30 @@
+Q90RISK|self|mode=risky|len=28|bin=1|fan=1|one=1|d19=1|twin=1
+Q90RISK|work|made=1|err=keep
+Q90RISK|made|exe=1|dll=1
+Q90RISK|start|c=cp|r=0|err=1157|code=0x00000000|done=0
+Q90RISK|box|n=0|during=cp|whose=3|closes=1|gone=1|t=Error Starting Program
+Q90RISK|boxb|n=0|statics=2|b=OK
+Q90RISK|boxs|c=text|len=3|crc=0xAA4ED291
+Q90RISK|boxs|c=text|at=0|t0=??
+Q90RISK|boxs|c=text|len=47|crc=0xB9136F3E
+Q90RISK|boxs|c=text|at=0|t0=A required .DLL file, Q9|t1=0NO.DLL, was not found.
+Q90RISK|boxes|n=1
+Q90RISK|wx|c=wx|above31=0|r=0|err=1157|done=0
+Q90RISK|box|n=0|during=wx|whose=3|closes=1|gone=1|t=Error Starting Program
+Q90RISK|boxb|n=0|statics=2|b=OK
+Q90RISK|boxs|c=text|len=3|crc=0xAA4ED291
+Q90RISK|boxs|c=text|at=0|t0=??
+Q90RISK|boxs|c=text|len=47|crc=0xB9136F3E
+Q90RISK|boxs|c=text|at=0|t0=A required .DLL file, Q9|t1=0NO.DLL, was not found.
+Q90RISK|box|n=1|during=wx|whose=3|closes=1|gone=1|t=Error Starting Program
+Q90RISK|boxb|n=1|statics=2|b=OK
+Q90RISK|boxs|c=text|len=3|crc=0xAA4ED291
+Q90RISK|boxs|c=text|at=0|t0=??
+Q90RISK|boxs|c=text|len=47|crc=0xB9136F3E
+Q90RISK|boxs|c=text|at=0|t0=A required .DLL file, Q9|t1=0NO.DLL, was not found.
+Q90RISK|boxes|n=2
+Q90RISK|ll|c=ll|r=0|err=1157
+Q90RISK|boxes|n=0
+Q90RISK|cleanup|gone=1
+Q90RISK|mouse|n=0
+W95T|Q90RISK|PASS

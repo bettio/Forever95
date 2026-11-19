@@ -1,0 +1,126 @@
+Q85RISK|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q85RISK|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q85RISK|ord|n=SHGetFileInfoA|o=218|byn=s|byo=s|same=1
+Q85RISK|ord|n=SHGetSpecialFolderLoc|o=223|byn=s|byo=s|same=1
+Q85RISK|ord|n=SHGetPathFromIDListA|o=222|byn=s|byo=s|same=1
+Q85RISK|ord|n=SHGetMalloc|o=220|byn=s|byo=s|same=1
+Q85RISK|ord|n=#195|o=195|byn=-|byo=s|same=0
+Q85RISK|ord|n=Shell_NotifyIconA|o=250|byn=s|byo=s|same=1
+Q85RISK|ord|n=SHAppBarMessage|o=207|byn=s|byo=s|same=1
+Q85RISK|ord|n=SHAddToRecentDocs|o=206|byn=s|byo=s|same=1
+Q85RISK|ord|n=SHFileOperationA|o=212|byn=s|byo=s|same=1
+Q85RISK|ord|n=SHBrowseForFolderA|o=209|byn=s|byo=s|same=1
+Q85RISK|bind|shell=s|comctl=s|found=10|miss=0|first=-
+Q85RISK|cell|dib=s
+Q85RISK|phase|p=browse
+Q85RISK|bfa|f=bfn|fl=0x00001000|root=18|own=s
+Q85RISK|dlg|f=bfn|t=Browse for Computer|rc=273,145,597,476|st=0x14C820C4|ex=0x00010501
+Q85RISK|dlgo|f=bfn|own=ow|foc=14145|def=0x534B0001|fg=dlg|cl=0,0,318,306
+Q85RISK|ctl|f=bfn|i=0|c=Static|id=14146|st=0x50020000|v=1|en=1|rc=11,11,251,44
+Q85RISK|ctlx|f=bfn|i=0|ex=0x00000004
+Q85RISK|ctlt|f=bfn|n=12|t0=Q85 computer
+Q85RISK|ctl|f=bfn|i=1|c=Static|id=14147|st=0x40020000|v=0|en=1|rc=11,44,251,64
+Q85RISK|ctlx|f=bfn|i=1|ex=0x00000004
+Q85RISK|ctlt|f=bfn|n=0|t0=-
+Q85RISK|ctl|f=bfn|i=2|c=SysTreeView32|id=14145|st=0x50010007|v=1|en=1|rc=11,44,307,250
+Q85RISK|ctlx|f=bfn|i=2|ex=0x00000204
+Q85RISK|ctlt|f=bfn|n=0|t0=-
+Q85RISK|ctl|f=bfn|i=3|c=Button|id=1|st=0x58030001|v=1|en=0|rc=150,270,225,293
+Q85RISK|ctlx|f=bfn|i=3|ex=0x00000004
+Q85RISK|ctlt|f=bfn|n=2|t0=OK
+Q85RISK|ctl|f=bfn|i=4|c=Button|id=2|st=0x50030000|v=1|en=1|rc=231,270,306,293
+Q85RISK|ctlx|f=bfn|i=4|ex=0x00000004
+Q85RISK|ctlt|f=bfn|n=6|t0=Cancel
+Q85RISK|tv|f=bfn|n=2|sel=s
+Q85RISK|tvi|f=bfn|i=0|d=0|st=0x00000062|ch=1|cur=1|sii=17|ssi=17
+Q85RISK|tvt|f=bfn|n=20|t0=Network Neighborhood
+Q85RISK|tvi|f=bfn|i=1|d=1|st=0x00000000|ch=1|cur=0|sii=13|ssi=13
+Q85RISK|tvt|f=bfn|n=14|t0=Entire Network
+Q85RISK|shot|f=BF01|file=1|crc=0xECADEA90
+Q85RISK|shotw|f=BF01|c=#32770|r=273,145,597,476|crc=0x236D24B5
+Q85RISK|shotw|f=BF01|c=W95T_Q85O|r=200,150,440,270|crc=0x20A4E1F8
+Q85RISK|bfr|f=bfn|r=0|e=0|el=2|ord=IS|sel=1|tk=2|gd=0|bx=0|read=1
+Q85RISK|bfo|f=bfn|dn=k|img=k|left=0
+Q85RISK|bfs|f=bfn|n=0|t0=-
+Q85RISK|kid|c=bfnet|spawned=1|code=0x85000002|killed=0|el=3
+Q85RISK|bfa|f=bfd|fl=0x00000001|root=0|own=s
+Q85RISK|dlg|f=bfd|t=Browse for Folder|rc=273,145,597,476|st=0x14C820C4|ex=0x00010501
+Q85RISK|dlgo|f=bfd|own=ow|foc=14145|def=0x534B0001|fg=dlg|cl=0,0,318,306
+Q85RISK|ctl|f=bfd|i=0|c=Static|id=14146|st=0x50020000|v=1|en=1|rc=11,11,251,44
+Q85RISK|ctlx|f=bfd|i=0|ex=0x00000004
+Q85RISK|ctlt|f=bfd|n=10|t0=Q85 folder
+Q85RISK|ctl|f=bfd|i=1|c=Static|id=14147|st=0x40020000|v=0|en=1|rc=11,44,251,64
+Q85RISK|ctlx|f=bfd|i=1|ex=0x00000004
+Q85RISK|ctlt|f=bfd|n=0|t0=-
+Q85RISK|ctl|f=bfd|i=2|c=SysTreeView32|id=14145|st=0x50010007|v=1|en=1|rc=11,44,307,250
+Q85RISK|ctlx|f=bfd|i=2|ex=0x00000204
+Q85RISK|ctlt|f=bfd|n=0|t0=-
+Q85RISK|ctl|f=bfd|i=3|c=Button|id=1|st=0x58030001|v=1|en=0|rc=150,270,225,293
+Q85RISK|ctlx|f=bfd|i=3|ex=0x00000004
+Q85RISK|ctlt|f=bfd|n=2|t0=OK
+Q85RISK|ctl|f=bfd|i=4|c=Button|id=2|st=0x50030000|v=1|en=1|rc=231,270,306,293
+Q85RISK|ctlx|f=bfd|i=4|ex=0x00000004
+Q85RISK|ctlt|f=bfd|n=6|t0=Cancel
+Q85RISK|tv|f=bfd|n=12|sel=s
+Q85RISK|tvi|f=bfd|i=0|d=0|st=0x00000060|ch=1|cur=0|sii=34|ssi=34
+Q85RISK|tvt|f=bfd|n=7|t0=Desktop
+Q85RISK|tvi|f=bfd|i=1|d=1|st=0x00000062|ch=1|cur=1|sii=48|ssi=48
+Q85RISK|tvt|f=bfd|n=11|t0=My Computer
+Q85RISK|tvi|f=bfd|i=2|d=2|st=0x00000000|ch=1|cur=0|sii=8|ssi=8
+Q85RISK|tvt|f=bfd|n=5|t0= (C:)
+Q85RISK|tvi|f=bfd|i=3|d=2|st=0x00000000|ch=1|cur=0|sii=8|ssi=8
+Q85RISK|tvt|f=bfd|n=13|t0=W95tflop (D:)
+Q85RISK|tvi|f=bfd|i=4|d=2|st=0x00000000|ch=1|cur=0|sii=11|ssi=11
+Q85RISK|tvt|f=bfd|n=5|t0= (E:)
+Q85RISK|tvi|f=bfd|i=5|d=2|st=0x00000000|ch=0|cur=0|sii=67|ssi=67
+Q85RISK|tvt|f=bfd|n=13|t0=Control Panel
+Q85RISK|tvi|f=bfd|i=6|d=2|st=0x00000000|ch=0|cur=0|sii=66|ssi=66
+Q85RISK|tvt|f=bfd|n=8|t0=Printers
+Q85RISK|tvi|f=bfd|i=7|d=2|st=0x00000000|ch=0|cur=0|sii=62|ssi=62
+Q85RISK|tvt|f=bfd|n=18|t0=Dial-Up Networking
+Q85RISK|tvi|f=bfd|i=8|d=1|st=0x00000000|ch=1|cur=0|sii=17|ssi=17
+Q85RISK|tvt|f=bfd|n=20|t0=Network Neighborhood
+Q85RISK|tvi|f=bfd|i=9|d=1|st=0x00000000|ch=0|cur=0|sii=32|ssi=32
+Q85RISK|tvt|f=bfd|n=11|t0=Recycle Bin
+Q85RISK|tvi|f=bfd|i=10|d=1|st=0x00000000|ch=0|cur=0|sii=42|ssi=42
+Q85RISK|tvt|f=bfd|n=12|t0=My Briefcase
+Q85RISK|tvi|f=bfd|i=11|d=1|st=0x00000000|ch=0|cur=0|sii=3|ssi=4
+Q85RISK|tvt|f=bfd|n=15|t0=Online Services
+Q85RISK|shot|f=BF02|file=1|crc=0x9C18F1C1
+Q85RISK|shotw|f=BF02|c=#32770|r=273,145,597,476|crc=0xD8BE96DC
+Q85RISK|shotw|f=BF02|c=W95T_Q85O|r=200,150,440,270|crc=0x6850C09E
+Q85RISK|bfr|f=bfd|r=0|e=0|el=2|ord=SSI|sel=2|tk=2|gd=0|bx=0|read=1
+Q85RISK|bfo|f=bfd|dn=k|img=k|left=0
+Q85RISK|bfs|f=bfd|n=0|t0=-
+Q85RISK|kid|c=bfdir|spawned=1|code=0x85000003|killed=0|el=3
+Q85RISK|time|p=browse|el=5
+Q85RISK|phase|p=connect
+Q85RISK|rcb|role=4|byn=s|byo=s|same=1
+Q85RISK|rcn|c=nul|r=0|e=k|k=root|el=0
+Q85RISK|rco|c=nul|open=0
+Q85RISK|rcn|c=emp|r=0|e=k|k=root|el=0
+Q85RISK|rco|c=emp|open=0
+Q85RISK|rcn|c=nulcu|r=0|e=k|k=root|el=0
+Q85RISK|rco|c=nulcu|open=0
+Q85RISK|rcn|c=nulus|r=0|e=k|k=root|el=0
+Q85RISK|rco|c=nulus|open=2
+Q85RISK|rcn|c=badk|r=6|e=k|k=k|el=0
+Q85RISK|rcn|c=badk7|r=6|e=k|k=k|el=0
+Q85RISK|rcn|c=nores|r=87|e=k|k=k|el=0
+Q85RISK|kid|c=rclocal|spawned=1|code=0x85000004|killed=0|el=0
+Q85RISK|rcb|role=5|byn=s|byo=s|same=1
+Q85RISK|rcn|c=nosuch|r=1114|e=1157|k=k|el=0
+Q85RISK|rcn|c=nosuch2|r=1114|e=1157|k=k|el=0
+Q85RISK|rcn|c=nosuchu|r=1114|e=1157|k=k|el=0
+Q85RISK|kid|c=rcnosuch|spawned=1|code=0x85000005|killed=0|el=0
+Q85RISK|rcb|role=6|byn=s|byo=s|same=1
+Q85RISK|rcm|r=1|n=6
+Q85RISK|rcn|c=self|r=1114|e=1157|k=k|el=0
+Q85RISK|rcn|c=self2|r=1114|e=1157|k=k|el=0
+Q85RISK|rcn|c=selfu|r=1114|e=1157|k=k|el=0
+Q85RISK|kid|c=rcself|spawned=1|code=0x85000006|killed=0|el=0
+Q85RISK|time|p=connect|el=0
+Q85RISK|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q85RISK|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q85RISK|mouse|n=0
+W95T|Q85RISK|PASS

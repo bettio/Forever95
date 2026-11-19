@@ -1,0 +1,27 @@
+SHOTSR6|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+SHOTSR6|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSR6|keysave|existed=1|n=2
+SHOTSR6|fixture|made=1
+SHOTSR6|launch|f=REGEDIT.EXE|ok=1|w=set
+SHOTSR6|place|r=40,40,520,382
+SHOTSR6|place|r=40,40,600,420
+SHOTSR6|tree|want=My Computer|got=My Computer|same=1
+SHOTSR6|tree|want=HKEY_CURRENT_USER|got=HKEY_CURRENT_USER|same=1
+SHOTSR6|tree|want=W95TREG|got=W95TREG|same=1
+SHOTSR6|state|f=R26|what=find_text
+SHOTSR6|shot|f=R26|file=1|crc=0xD4F09F0E
+SHOTSR6|shotw|f=R26|c=#32770|r=92,121,494,302|crc=0xF0AC8D91
+SHOTSR6|shotw|f=R26|c=RegEdit_RegEdit|r=40,40,600,420|crc=0xF262C994
+SHOTSR6|state|f=R27|what=found
+SHOTSR6|shot|f=R27|file=1|crc=0x61AEE0B0
+SHOTSR6|shotw|f=R27|c=RegEdit_RegEdit|r=40,40,600,420|crc=0x9B7B9312
+SHOTSR6|state|f=R28|what=searching
+SHOTSR6|shot|f=R28|file=1|crc=0x04F7924D
+SHOTSR6|shotw|f=R28|c=RegEdit_RegEdit|r=40,40,600,420|crc=0xD9179A51
+SHOTSR6|exit|code=0x00000000
+SHOTSR6|fixture|dropped=1
+SHOTSR6|keyrestore|existed=1|dropped=0|written=2
+SHOTSR6|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+SHOTSR6|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSR6|mouse|n=0
+W95T|SHOTSR6|PASS

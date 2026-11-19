@@ -373,6 +373,31 @@ are fixed, and the run above is the second try, from a fresh copy of the seventh
 run's machine. `RESULTS/DISK/Q72FLOP.TXT` holds them, with the root's first two
 slots, the volume label and KEEP's own entry.
 
+A ninth run, on the eighth run's machine with a fresh second disk and the CD-ROM drive
+empty, ran RUN9.LST under Program Manager and passed 33 of 34. Its Q82MENU (run as
+Q82MENU, Q82MDRW, Q82MEX and Q82RISK), Q83ACT, Q84SWCH (and Q84HOOK), Q85SHL2 (and
+Q85RISK), Q86CDLG (and Q86TMPL, Q86ERR, Q86FIND and Q86RISK), Q87FIO3 (and Q87TIME and
+Q87PORT), Q88DRV2, Q89PROF2 (and Q89REG and Q89CUT), Q90LOAD2 with Q90GUI, Q90FAN,
+Q90ONE and the DLLs Q90D01 to Q90D20 (run as Q90LOAD2, Q90MAPS, Q90CMDL, Q90SHEX and
+Q90RISK), and Q92END (and Q92RUN) are new. SHOTSR, taken again from a known selection,
+replaces the eighth run's, whose states were not the ones it names, and SHOTSR3 to
+SHOTSR6 join it. Q91SEND failed: Windows 95 ended it inside its own EM_GETLINE to
+another process's edit control.
+
+The run's second part was a copy of that machine made to run Explorer and to show only
+what this project's shell shows (`HOST/PRUNE.SH`, then SHOTS `/prune` as SHOTSP). Under
+Program Manager, with the suite built again, it ran SHOTSP and Q91SEND, whose
+EM_GETLINE now goes from a child of its own, and both passed. With Explorer as the
+shell, a boot with the clock set to 10:00 started TSTRUNW from WIN.INI, which
+photographed the desktop, the Start menu, the folder windows, the file boxes, the
+taskbar and the Recycle Bin (SHOTSD to SHOTSB2) and ran Q83TRAY, Q85TRAY and Q86BARE:
+25 of 25. SHOTSE3 and SHOTSB3 did not reach the states they name there; they were taken
+again in a second such boot (RUN9F). Q83TRAY, Q85TRAY and Q86BARE ran that copy's build
+of programs built from the same source on the first machine; the binaries here are the
+first machine's, which differ from those only in LINK's time stamp. SHOTS.EXE is that
+second boot's build; the traces of its other modes came from builds that differ only in
+the two modes taken again.
+
 The photographs themselves show Windows 95's fonts, icons and cursors, so they are
 not kept here: the traces of SHOTSU, SHOTS, NPAD2 and GALLERY hold only each
 window's class, rectangle and a CRC of its pixels. COMCTL32's own pictures, such as
