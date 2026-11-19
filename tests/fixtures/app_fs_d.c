@@ -318,7 +318,7 @@ static int answered(int got, int answer, unsigned long error)
 /*
  * Q77DRV xdrive: a copy to another drive has the bytes, attributes and write
  * stamp, a creation time of its own, and the source's access dated today;
- * asked to refuse a name there, 80. A move onto a name there is 5, both
+ * asked to refuse a name there, 80; onto a name open elsewhere, 5. A move onto a name there is 5, both
  * kept; a read-only source moves, TRUE with 5; an open one is copied and
  * kept, its attributes cleared, TRUE with 5; a directory is 5.
  */
@@ -379,6 +379,15 @@ static int check_across(void)
     CALL(got = CopyFileA("C:\\W95T", "D:\\W95T", 0));
     right = answered(got, 0, ERROR_ACCESS_DENIED) && right;
     CALL(right = GetFileAttributesA("D:\\W95T") == INVALID_FILE_ATTRIBUTES && right);
+
+    /* PROVISIONAL, as on one drive (Q56DIR dst_shared): a copy's name open elsewhere is 5. */
+    CALL(file = CreateFileA("D:\\XS.TXT", GENERIC_READ, 0, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
+                            0));
+    CALL(got = CopyFileA("C:\\XO.TXT", "D:\\XS.TXT", 0));
+    right = answered(got, 0, ERROR_ACCESS_DENIED) && file != INVALID_HANDLE_VALUE && right;
+    if (file != INVALID_HANDLE_VALUE) {
+        CALL(CloseHandle(file));
+    }
 
     CALL(SetFileAttributesA("D:\\XR.TXT", FILE_ATTRIBUTE_NORMAL));
     CALL(right = DeleteFileA("D:\\XS.TXT") && DeleteFileA("D:\\XR.TXT") &&

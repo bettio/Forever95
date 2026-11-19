@@ -359,6 +359,14 @@ static void test_q75(void)
     }
     fclose(file);
     host_expect_u32("Q75FIO2's dos lines", counts, 22);
+
+    /*
+     * 2107's wrap came a day late for 2100's February 29 among the years
+     * before it, so 2100 counts one in itself too, and its March 1st is the
+     * Gregorian 2nd (PROVISIONAL past the trace).
+     */
+    host_expect("2100-03-01, after a February 29 (75:22's rule)",
+                calendar_dos_to_filetime_carried(0xF061U, 0) == 0x022FA089682D0000ULL);
 }
 
 void test_calendar(void)
