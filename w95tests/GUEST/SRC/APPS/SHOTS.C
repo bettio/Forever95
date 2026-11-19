@@ -93,6 +93,22 @@
  *             about the hidden file) and Shift+Del, the full bin,
  *             its window, menus and Empty box, and what C:\RECYCLED holds
  *             after each step.
+ * Run 10's, the states run 9 did not reach (its right clicks on the Start
+ * button and in the Open box opened no menu, and a click on the active
+ * window's button left it up), taken by keys and messages instead:
+ *   /startctx (SHOTSD3): the Start button's own menu, by Ctrl+Esc, Esc and
+ *             Shift+F10 (D10);
+ *   /taskbar2 (SHOTSA5): two buttons, the first pressed, then pressed and
+ *             released again with a pause between (A04), and clicked once more
+ *             while its window is minimized (A07);
+ *   /open3    (SHOTSE5): Notepad's Open box with Files of type dropped
+ *             (E03), the list's own menu by Shift+F10 (E04) and Details by the
+ *             toolbar's command (E05);
+ *   /taskprops (SHOTSA6): Taskbar Properties from Start, Settings, both of
+ *             its tabs, and StuckRects' Settings bytes;
+ *   /views2   (SHOTSW3): My Computer's window 600 wide with its toolbar
+ *             (W10) and in Details (W11), then the fixture folder in Details
+ *             (W12), the toolbar hidden again at the end.
  * The Registry Editor and the Task Manager write their settings when they
  * end (Applets\Regedit, Taskman): those keys are read first and put back as
  * they were found, the Task Manager's printed before and after.
@@ -162,6 +178,11 @@ typedef enum ShotsAct
     ShotsTree,
     ShotsBin,
     ShotsPrune,
+    ShotsDrop,
+    ShotsCommand,
+    ShotsSizeOf,
+    ShotsStuck,
+    ShotsDownHere,
     ShotsEnd
 } ShotsAct;
 
@@ -1294,6 +1315,135 @@ static const ShotsEntry shots_recycle[] = {
     {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
     {ShotsPause, NULL, NULL, 3, 0},
     {ShotsShot, "B12", "bin_empty_desktop", 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+static const ShotsEntry shots_start_context[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_ESCAPE},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsChord, NULL, NULL, VK_SHIFT, VK_F10},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsHere, "D10", "start_button_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsAt, NULL, "click", 400, 200},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+static const ShotsEntry shots_taskbar2[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsLaunch, "C:\\WINDOWS\\NOTEPAD.EXE", "Notepad", 0, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsOpen, "C:\\WINDOWS\\CALC.EXE", NULL, 0, 0},
+    {ShotsWaitFor, "SciCalc", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsTaskAt, NULL, NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 6, 0},
+    {ShotsShot, "A03", "first_pressed", 0, 0},
+    {ShotsTaskAt, NULL, NULL, 0, SHOTS_MOVE},
+    {ShotsDownHere, NULL, NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsRelease, NULL, NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 6, 0},
+    {ShotsShot, "A04", "first_minimized", 0, 0},
+    {ShotsTaskAt, NULL, NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 6, 0},
+    {ShotsShot, "A07", "first_restored", 0, 0},
+    {ShotsCloseAll, "SciCalc", NULL, 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+static const ShotsEntry shots_open_box3[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsLaunch, "C:\\WINDOWS\\NOTEPAD.EXE", "Notepad", 0, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsSize, NULL, NULL, 520, 360},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsKey, NULL, NULL, 'O', 1},
+    {ShotsWaitFor, "#32770", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsDrop, "#32770", NULL, 1136, 1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "E03", "types", 0, 0},
+    {ShotsDrop, "#32770", NULL, 1136, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsKidCorner, "#32770", "SysListView32", SHOTS_CLICK, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsChord, NULL, NULL, VK_SHIFT, VK_F10},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsHere, "E04", "list_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsCommand, "#32770", NULL, 40964, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsShot, "E05", "details", 0, 0},
+    {ShotsCommand, "#32770", NULL, 40963, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+static const ShotsEntry shots_task_props[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsStuck, NULL, NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_ESCAPE},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsKey, NULL, NULL, 'S', 1},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsKey, NULL, NULL, 'T', 1},
+    {ShotsWaitFor, "#32770", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 4, 0},
+    {ShotsShot, "T09", "taskbar_options", 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_TAB},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsShot, "T10", "start_menu_programs", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsStuck, NULL, NULL, 1, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+static const ShotsEntry shots_views2[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsListAt, "Progman", NULL, 0, SHOTS_DOUBLE},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsSizeOf, "CabinetWClass", NULL, 600, 320},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsMenuNamed, "Toolbar", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsShot, "W10", "toolbar_wide", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsMenuNamed, "Details", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsShot, "W11", "details_wide", 0, 0},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsOpen, "C:\\W95T\\FOLD", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsSizeOf, "CabinetWClass", NULL, 600, 320},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsMenuNamed, "Details", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsShot, "W12", "fold_details_wide", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsMenuNamed, "Toolbar", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
     {ShotsEnd, NULL, NULL, 0, 0},
 };
 
@@ -2994,6 +3144,96 @@ static DWORD shots_action(const char *word)
 }
 
 /* One entry; answers 1 when the script may go on to the next. */
+
+/* A control of the frontmost window of a class, its list dropped or folded. */
+static void shots_drop(const ShotsEntry *entry)
+{
+    HWND window = shots_frontmost(entry->text);
+    HWND control = window != NULL ? GetDlgItem(window, entry->a) : NULL;
+    LRESULT answer = 0;
+
+    if (control != NULL) {
+        answer = SendMessageA(control, CB_SHOWDROPDOWN, (WPARAM) entry->b, 0);
+    }
+    probe_start("drop");
+    probe_s32("id", entry->a);
+    probe_u32("found", (DWORD) (control != NULL));
+    probe_s32("r", (long) answer);
+    probe_end();
+}
+
+/* A command posted to the frontmost window of a class, as a toolbar button's click is. */
+static void shots_command(const ShotsEntry *entry)
+{
+    HWND window = shots_frontmost(entry->text);
+
+    if (window != NULL) {
+        PostMessageA(window, WM_COMMAND, (WPARAM) entry->a, 0);
+    }
+    probe_start("command");
+    probe_s32("id", entry->a);
+    probe_u32("found", (DWORD) (window != NULL));
+    probe_end();
+}
+
+/* The frontmost window of a class made a given size, where it is. */
+static void shots_size_of(const ShotsEntry *entry)
+{
+    HWND window = shots_frontmost(entry->text);
+    RECT rect;
+
+    probe_zero(&rect, sizeof(rect));
+    if (window != NULL) {
+        SetWindowPos(window, NULL, 0, 0, entry->a, entry->b, SWP_NOZORDER | SWP_NOMOVE);
+        GetWindowRect(window, &rect);
+    }
+    probe_start("sizeof");
+    probe_u32("found", (DWORD) (window != NULL));
+    probe_rect("r", &rect);
+    probe_end();
+}
+
+/* StuckRects' Settings, every byte, twelve to a field. */
+static void shots_stuck(const ShotsEntry *entry)
+{
+    static const char digits[] = "0123456789ABCDEF";
+    HKEY key;
+    BYTE data[96];
+    char hex[28];
+    DWORD size = sizeof(data);
+    DWORD type = 0;
+    DWORD offset;
+    DWORD index;
+
+    probe_start("stuck");
+    probe_u32("when", (DWORD) entry->a);
+    if (RegOpenKeyExA(HKEY_CURRENT_USER, SHOTS_EXPLORER_KEY "\\StuckRects", 0, KEY_READ, &key) !=
+        ERROR_SUCCESS) {
+        probe_str("open", "fail");
+        probe_end();
+        return;
+    }
+    if (RegQueryValueExA(key, "Settings", NULL, &type, data, &size) != ERROR_SUCCESS) {
+        size = 0;
+    }
+    RegCloseKey(key);
+    probe_u32("type", type);
+    probe_u32("size", size);
+    probe_end();
+    for (offset = 0; offset < size; offset += 12) {
+        for (index = 0; index < 12 && offset + index < size; index++) {
+            hex[2 * index] = digits[data[offset + index] >> 4];
+            hex[2 * index + 1] = digits[data[offset + index] & 15];
+        }
+        hex[2 * index] = '\0';
+        probe_start("stuckb");
+        probe_u32("when", (DWORD) entry->a);
+        probe_u32("at", offset);
+        probe_str("b", hex);
+        probe_end();
+    }
+}
+
 static int shots_run(const ShotsEntry *entry)
 {
     switch (entry->act) {
@@ -3180,6 +3420,21 @@ static int shots_run(const ShotsEntry *entry)
         case ShotsPrune:
             shots_prune();
             return 1;
+        case ShotsDrop:
+            shots_drop(entry);
+            return 1;
+        case ShotsCommand:
+            shots_command(entry);
+            return 1;
+        case ShotsSizeOf:
+            shots_size_of(entry);
+            return 1;
+        case ShotsStuck:
+            shots_stuck(entry);
+            return 1;
+        case ShotsDownHere:
+            mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
+            return 1;
         case ShotsEnd:
         default:
             shots_finish();
@@ -3286,7 +3541,22 @@ void w95t_entry(void)
         shots_script = shots_prune_script;
     } else {
         shots_explorer = 1;
-        if (probe_has_argument("/desktop2")) {
+        if (probe_has_argument("/startctx")) {
+            id = "SHOTSD3";
+            shots_script = shots_start_context;
+        } else if (probe_has_argument("/taskbar2")) {
+            id = "SHOTSA5";
+            shots_script = shots_taskbar2;
+        } else if (probe_has_argument("/open3")) {
+            id = "SHOTSE5";
+            shots_script = shots_open_box3;
+        } else if (probe_has_argument("/taskprops")) {
+            id = "SHOTSA6";
+            shots_script = shots_task_props;
+        } else if (probe_has_argument("/views2")) {
+            id = "SHOTSW3";
+            shots_script = shots_views2;
+        } else if (probe_has_argument("/desktop2")) {
             id = "SHOTSD2";
             shots_script = shots_desktop2;
         } else if (probe_has_argument("/desktop")) {
