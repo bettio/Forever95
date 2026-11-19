@@ -2730,9 +2730,11 @@ forever95_add_w95t_test(Q69NAME
 # beside it. Replaced: UnmapViewOfFile's answer, a pointer of Windows 95's
 # own where TRUE is answered here, as in Q42SYS, and what Windows 95 left in
 # five OFSTRUCTs after a success, which nothing here models. Masked: the
-# number a temporary file takes when given none, and whether the close of a
+# number a temporary file takes when given none; whether the close of a
 # CREATE_ALWAYS made right after the file lands in the even second its make
-# rounded up to or the one before, which the run's own second decides.
+# rounded up to or the one before; and whether a file made again at once
+# after its name was freed lands in its first's even second or the next,
+# which the run's own second decides in both, as it did there.
 forever95_add_w95t_test(Q70FIO
     "07f53d373da3b04fb48079d11aa1cd3f1a4b1233b2b6af5a5793df976787bef8"
     DISK w95t_windows
@@ -2749,6 +2751,8 @@ forever95_add_w95t_test(Q70FIO
             "|of|c=delete|hf=set|err=keep|cb=136|fixed=1|ec=0"
     MASK "(\\|tfm\\|c=[a-z_]+\\|r=)0x[0-9A-F]+(\\|t=Q70)[0-9A-F]+[.]TMP" "\\1*\\2*.TMP"
          "(\\|stamp\\|f=always\\|c=same\\|a=same\\|w=)(older|same)$" "\\1not-newer"
+         "(\\|stamp\\|f=tunnel_(delete|long|rename)\\|c=newer\\|a=same\\|w=)(same|newer)$"
+         "\\1not-older"
     LABELS win32)
 
 # INI files (Q71INI, ADR-191): Windows 95's reading and writing of them byte
