@@ -2824,6 +2824,34 @@ forever95_add_w95t_test(Q75FIO2
          "(\\|(alloc|free)\\|c=own\\|r=1\\|err=)(0|keep)$" "\\1unsettled"
     LABELS win32)
 
+# INI files as Q78PROF measured them (ADR-191): the cache written back by
+# another file's call and half a second after a change, a child's change, a
+# file changed behind the cache, section lists at every size, the cut at
+# 65,501 bytes and writes past it, WritePrivateProfileSectionA's text, loaded
+# lines made Windows 95's way, values written with leading blanks, comments,
+# and "[]", on the W95T disk with a C:\WINDOWS. Replaced: what it says of
+# SYSTEM.DAT and USER.DAT, which this system has not (the registry is kept
+# in C:\WINDOWS as REGEDIT4 text, ADR-192). Masked: the times taken, the two
+# files' times and sizes, and whether a child's change is in the file at the
+# moment its parent's wait for it returns, which differed between Windows
+# 95's own runs.
+forever95_add_w95t_test(Q78PROF
+    "812f46c401cad6cda46e054164786862453bfaced8e0fd616d5ea4a4f7a46294"
+    DISK w95t_windows
+    TIMEOUT 60
+    REPLACE "|rattr|sys=0x00000027|usr=0x00000027|sysf=1|usrf=1"
+            "|rattr|sys=0xFFFFFFFF|usr=0xFFFFFFFF|sysf=0|usrf=0"
+            "|rtime|s=before|sys=same|usr=same|" "|rtime|s=before|sys=none|usr=none|"
+            "|rtime|s=set|sys=same|usr=same|" "|rtime|s=set|sys=none|usr=none|"
+            "|rtime|s=fl_cu|sys=same|usr=moved|" "|rtime|s=fl_cu|sys=none|usr=none|"
+            "|rtime|s=fl_lm|sys=moved|usr=same|" "|rtime|s=fl_lm|sys=none|usr=none|"
+            "|rtime|s=wait5|sys=same|usr=same|" "|rtime|s=wait5|sys=none|usr=none|"
+            "|rtime|s=gone|sys=moved|usr=moved|" "|rtime|s=gone|sys=none|usr=none|"
+    MASK "(\\|(rtimem|rsizem)\\|s=[a-z_0-9]+)\\|.*$" "\\1|machine"
+         "(\\|(tpollm\\|polls=1|tm\\|p=[a-z]+|timem|rflushm\\|f=[a-z_]+)\\|ms=)[0-9]+$" "\\1*"
+         "(\\|rawk\\|s=k_after_exit\\|ok=1\\|)size=[0-9]+\\|k=[a-z0-9]+$" "\\1unsettled"
+    LABELS win32)
+
 # Programs and DLLs as files on C: (Q73LOAD, ADR-200): where a bare name is
 # found by CreateProcessA, WinExec and LoadLibraryA, each round naming the
 # copy that ran until none is left, and where a program's imports are looked
@@ -12818,8 +12846,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     # there, a file deleted behind a write, SYSTEM.INI (from a module of the
     # boot) and WIN.INI standing in for the files C: lacks and made once
     # C:\WINDOWS is there, an unmount writing back first, a file on C: while
-    # it is not mounted read and written as on a drive with no medium, and a
-    # file past the 65,501 bytes the calls read.
+    # it is not mounted read and written as on a drive with no medium, a file
+    # past the 65,501 bytes the calls read, and a change written back half a
+    # second later with no call between.
     forever95_build_pe_fixture(
         NAME app_fs_profile
         SOURCE app_fs_profile.c
@@ -12844,6 +12873,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: fs_profile_unmount PASS"
             "CHECK: fs_profile_stack_balance PASS"
             "CHECK: fs_profile_cut PASS"
+            "CHECK: fs_profile_by_time PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"

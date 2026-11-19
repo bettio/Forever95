@@ -3841,6 +3841,7 @@ static void run_fs_profile_suite(const SuiteContext *context)
         {"fs_profile_unmount", APP_FS_PROFILE_UNMOUNT},
         {"fs_profile_stack_balance", APP_FS_PROFILE_STACK_BALANCE},
         {"fs_profile_cut", APP_FS_PROFILE_CUT},
+        {"fs_profile_by_time", APP_FS_PROFILE_BY_TIME},
     };
 
     run_volume_checks_as(context, profile_checks,

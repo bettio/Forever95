@@ -1447,6 +1447,7 @@
 #define APP_FS_PROFILE_UNMOUNT 0x0020
 #define APP_FS_PROFILE_STACK_BALANCE 0x0040
 #define APP_FS_PROFILE_CUT 0x0080
+#define APP_FS_PROFILE_BY_TIME 0x0100
 
 /* fs.profile_killed, one bit per check the killed holder's program makes (ADR-191). */
 #define APP_PROFILE_KILLED_HELD 0x0001

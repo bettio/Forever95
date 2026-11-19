@@ -869,6 +869,12 @@ void k32_profile_drive_closing(uint32_t letter);
  */
 void k32_profile_abandon(void);
 
+/**
+ * @brief Write the INI cache back before a request of its drive, once it has
+ *        held a change for half a second; it may wait
+ */
+void k32_profile_catch_up(uint32_t letter);
+
 /*
  * The program a name stands for, found as CreateProcessA finds one: in the
  * root of C: or bare, among the boot's modules (ADR-168); NULL for none.

@@ -15,6 +15,7 @@
 
 #include "abi.h"
 #include "calendar.h"
+#include "kernel32.h"
 #include "libk.h"
 #include "physmap.h"
 #include "rtc.h"
@@ -314,6 +315,8 @@ void volume_server_ended(const Component *server)
 
 FsSlot *volume_begin(uint32_t letter, volume_result_t *result)
 {
+    k32_profile_catch_up(letter);
+
     Volume *volume = volume_of_letter(letter);
 
     if (volume == NULL || !volume->in_use) {

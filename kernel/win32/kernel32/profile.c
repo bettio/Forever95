@@ -35,9 +35,10 @@
  *     in for it, below;
  *   - on a drive a server offers and has mounted, the file there. A write
  *     stays in the cache until the file is flushed (WritePrivateProfileStringA
- *     with three NULLs), another file is read or written, or its drive is
- *     unmounted; loading a file that is not there says 2, or 3 when its
- *     directory is not either (Q71INI names);
+ *     with three NULLs), another file is read or written, its drive is
+ *     unmounted, or half a second has passed (k32_profile_catch_up); loading
+ *     a file that is not there says 2, or 3 when its directory is not either
+ *     (Q71INI names);
  *   - anywhere else, in memory, one text a name, kept for the boot as each
  *     write leaves it, and no call touches the last error: WIN.INI's text is
  *     there from the start, empty, and SYSTEM.INI's from the boot's module;
@@ -52,6 +53,8 @@
 
 /* What a file's text may grow to in the cache, past the cut it is read with (PROVISIONAL). */
 #define PROFILE_TEXT_CAPACITY PROFILE_CUT
+/* Half a second, in the scheduler's ticks of 10 ms. */
+#define PROFILE_WRITE_BACK_TICKS 50U
 /* The names, values and defaults a call copies in, and the lists it answers with. */
 #define PROFILE_SCRATCH_SIZE 0x20000U
 #define PROFILE_NAME_SIZE 1024U
@@ -106,6 +109,8 @@ static struct
     /* Read from a file that was there, its first PROFILE_CUT bytes. */
     bool from_file;
     bool dirty;
+    /* When the text was first changed since it was last written back (scheduler_ticks). */
+    uint32_t dirty_since;
     /* The open the cache's load or write-back holds while it waits. */
     KernelFile open;
     /* Who holds the calls' lock, and who waits for it. */
@@ -316,6 +321,31 @@ static DWORD write_back(void)
 }
 
 /*
+ * Q78PROF tpoll: Windows 95 wrote a changed cache back on its own, with no
+ * call between, within half a second (503 and 506 ms); a child's change was
+ * in the file a second after its exit, and was not written at the exit
+ * itself (k_after_exit: there in one run, not in the other). A program sees
+ * a file only through a request of its drive, so the write-back waits for
+ * the first request of the cache's drive once PROFILE_WRITE_BACK_TICKS have
+ * passed since the cache changed (PROVISIONAL: since its first change or its
+ * last). It never waits for the lock, and never runs for a thread holding a
+ * slot, so the lock is still taken before any slot; the write-back's own
+ * requests find the lock taken and pass.
+ */
+void k32_profile_catch_up(uint32_t letter)
+{
+    if (profiles.busy || !profiles.cached || !profiles.dirty ||
+        (profiles.path[0] | 0x20U) != (letter | 0x20U) ||
+        scheduler_ticks() - profiles.dirty_since < PROFILE_WRITE_BACK_TICKS ||
+        thread_current()->wait.volume_slot != NULL) {
+        return;
+    }
+    lock();
+    (void) write_back();
+    unlock();
+}
+
+/*
  * The cache made to hold the file at @p path, unless it does already: the
  * file it held written back first if it changed (PROVISIONAL: B4), and the
  * text read from the drive when one serves it, else from memory.
@@ -413,14 +443,26 @@ static bool writable(void)
  * had no room for changed nothing, so a cache's earlier writes still wait
  * for their write-back (Q78PROF w_last: refused, the file kept whole).
  */
+static void changed(void)
+{
+    if (!profiles.dirty) {
+        profiles.dirty = true;
+        profiles.dirty_since = scheduler_ticks();
+    }
+}
+
 static bool keep(bool done)
 {
     if (profiles.backing == ProfileBackingDisk) {
-        profiles.dirty = profiles.dirty || done;
+        if (done) {
+            changed();
+        }
         return done;
     }
     if (done && memory_store(profiles.path, profiles.text.bytes, profiles.text.length)) {
-        profiles.dirty = profiles.backing == ProfileBackingStandIn;
+        if (profiles.backing == ProfileBackingStandIn) {
+            changed();
+        }
         return true;
     }
     if (profiles.backing == ProfileBackingMemory || profiles.backing == ProfileBackingStandIn) {

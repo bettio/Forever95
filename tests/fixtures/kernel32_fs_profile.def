@@ -8,6 +8,7 @@ GetFileAttributesA@4
 DeleteFileA@4
 CreateDirectoryA@8
 GetLastError@0
+Sleep@4
 SetLastError@4
 GetPrivateProfileStringA@24
 GetPrivateProfileIntA@16

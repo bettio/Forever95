@@ -20,8 +20,9 @@
  * mounted is as on a drive with no medium: read, the default; written,
  * refused; and nothing kept for when it is mounted again. A file too long to
  * be read whole is read up to the cut, takes the writes that keep its text
- * within it, and is written back cut. It reports what it found in its exit
- * status (ADR-029).
+ * within it, and is written back cut. A change the cache holds is in the
+ * file half a second later. It reports what it found in its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -48,6 +49,7 @@ __declspec(dllimport) int __stdcall DeleteFileA(const char *lpFileName);
 __declspec(dllimport) int __stdcall CreateDirectoryA(const char *lpPathName,
                                                     void *lpSecurityAttributes);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
+__declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 __declspec(dllimport) unsigned long __stdcall GetPrivateProfileStringA(
     const char *lpAppName, const char *lpKeyName, const char *lpDefault, char *lpReturnedString,
@@ -297,6 +299,21 @@ static int check_unmount(void)
            reads("C:\\P5.INI", "s", "k", "d", ERROR_FILE_NOT_FOUND) && absent("C:\\P5.INI");
 }
 
+/*
+ * Q78PROF tpoll: a change the cache holds is not in the file at once, and is
+ * half a second later, with no profile call between.
+ */
+static int check_by_time(void)
+{
+    if (!writes("C:\\P6.INI", "s", "k", "6", 1, ERROR_FILE_NOT_FOUND) || !absent("C:\\P6.INI")) {
+        return 0;
+    }
+    CALL(Sleep(600));
+
+    return raw_is("C:\\P6.INI", "[s]\r\nk=6\r\n") && flushes("C:\\P6.INI", SENTINEL) &&
+           raw_is("C:\\P6.INI", "[s]\r\nk=6\r\n");
+}
+
 /* A file's size, read past the profile calls into big. */
 static int size_is(const char *name, unsigned long expected)
 {
@@ -381,6 +398,9 @@ void mainCRTStartup(void)
     }
     if (check_cut()) {
         checks |= APP_FS_PROFILE_CUT;
+    }
+    if (check_by_time()) {
+        checks |= APP_FS_PROFILE_BY_TIME;
     }
     if (stack_balanced) {
         checks |= APP_FS_PROFILE_STACK_BALANCE;
