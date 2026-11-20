@@ -398,6 +398,8 @@ static void test_menu_queries(const Image *image)
     host_expect("left alone", text[0] == 'x');
 }
 
+#define TEN "0123456789"
+
 /* A menu the window system builds itself, as a text box's context menu is. */
 static void test_built_menu(void)
 {
@@ -420,7 +422,8 @@ static void test_built_menu(void)
                 gui_menu_append(&menus, menu, GUI_MF_POPUP | GUI_MF_END, 1, "x") &&
                     built->items[2].flags == 0 && built->items[2].submenu == 0);
     host_expect("a long text is cut",
-                gui_menu_append(&menus, menu, 0, 2, "0123456789012345678901234567890123456789") &&
+                gui_menu_append(&menus, menu, 0, 2,
+                                TEN TEN TEN TEN TEN TEN TEN TEN TEN TEN TEN TEN TEN TEN) &&
                     strlen(built->items[3].text) == GUI_MENU_TEXT_SIZE - 1);
     host_expect("EnableMenuItem works on it",
                 gui_menu_enable(&menus, menu, 0x304, 0) == GUI_MF_GRAYED &&
@@ -746,50 +749,76 @@ static void test_owner_drawn(void)
 }
 
 /*
- * Every menu full at once, as the pool was sized for, built one by one and
- * then side by side; a process's menus give their items back as it ends.
+ * The pool's limits: every menu made, each menu to its most items, and the
+ * shared items to their last, filled one menu at a time and then side by
+ * side; a process's menus give their items back as it ends.
  */
 static void test_item_pool(void)
 {
     static uint32_t handles[GUI_MENU_CAPACITY];
+    const uint32_t full_menus = GUI_MENU_ITEM_POOL / GUI_MENU_ITEMS;
+    bool made = true;
     bool filled = true;
 
     init_menus(&menus);
     for (uint32_t menu = 0; menu < GUI_MENU_CAPACITY; menu++) {
         handles[menu] = gui_menu_new(&menus, OWNER);
+        made = made && handles[menu] != 0;
+    }
+    host_expect_u32("512 menus", GUI_MENU_CAPACITY, 512);
+    host_expect("every menu is made", made);
+    host_expect("one more is refused", gui_menu_new(&menus, OWNER) == 0);
+
+    for (uint32_t menu = 0; menu < full_menus; menu++) {
         for (uint32_t item = 0; item < GUI_MENU_ITEMS; item++) {
             filled = filled && gui_menu_append(&menus, handles[menu], 0, (uint16_t) item, "x");
         }
     }
-    host_expect("every menu holds its most items, filled one by one", filled);
-    host_expect("one more item is refused",
+    host_expect_u32("4,096 items in all", GUI_MENU_ITEM_POOL, 4096);
+    host_expect("menus of 256 items each take every item, filled one by one", filled);
+    host_expect("a full menu takes no more",
                 !gui_menu_append(&menus, handles[0], 0, 1, "x") &&
                     gui_menu_item_count(&menus, handles[0]) == GUI_MENU_ITEMS);
+    host_expect("with every item taken, another menu gets none",
+                !gui_menu_append(&menus, handles[full_menus], 0, 1, "x"));
+    (void) gui_menu_destroy(&menus, handles[1]);
+    host_expect("a menu destroyed gives its items back",
+                gui_menu_append(&menus, handles[full_menus], 0, 1, "x"));
     host_expect_u32("a process's menus all go", gui_menu_release_owner(&menus, OWNER),
-                    GUI_MENU_CAPACITY);
+                    GUI_MENU_CAPACITY - 1U);
 
-    for (uint32_t menu = 0; menu < GUI_MENU_CAPACITY; menu++) {
+    for (uint32_t menu = 0; menu < full_menus; menu++) {
         handles[menu] = gui_menu_new(&menus, OWNER);
     }
-    for (uint32_t item = 0; item < GUI_MENU_ITEMS; item++) {
-        for (uint32_t menu = 0; menu < GUI_MENU_CAPACITY / 2U; menu++) {
+    for (uint32_t item = 0; item < GUI_MENU_ITEMS / 2U; item++) {
+        for (uint32_t menu = 0; menu < full_menus; menu++) {
             filled = filled && gui_menu_append(&menus, handles[menu], 0, (uint16_t) item, "y");
         }
     }
-    host_expect("half the menus fill side by side, after the pool was given back", filled);
+    host_expect("menus of 128 fill side by side, after the pool was given back", filled);
 
     bool kept = true;
 
-    for (uint32_t menu = 0; menu < GUI_MENU_CAPACITY / 2U; menu++) {
+    for (uint32_t menu = 0; menu < full_menus; menu++) {
         const GuiMenu *found = gui_menu_find(&menus, handles[menu]);
 
-        for (uint32_t item = 0; item < GUI_MENU_ITEMS; item++) {
+        for (uint32_t item = 0; item < GUI_MENU_ITEMS / 2U; item++) {
             kept = kept && found->items[item].id == item && found->items[item].text[0] == 'y';
         }
     }
     host_expect("items keep their order and text as their menus move", kept);
     (void) gui_menu_release_owner(&menus, OWNER);
     host_expect_u32("nothing left", gui_menu_live(&menus), 0);
+
+    char text[GUI_MENU_TEXT_SIZE + 8];
+    uint32_t menu = gui_menu_new(&menus, OWNER);
+
+    memset(text, 'a', sizeof(text) - 1);
+    text[sizeof(text) - 1] = '\0';
+    host_expect("a text of 127 characters is kept whole, a longer one cut there",
+                gui_menu_append(&menus, menu, 0, 1, text) &&
+                    strlen(gui_menu_find(&menus, menu)->items[0].text) == 127);
+    (void) gui_menu_destroy(&menus, menu);
 }
 
 void test_gui_menu(void)

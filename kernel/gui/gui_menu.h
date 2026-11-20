@@ -32,17 +32,25 @@ extern "C" {
  *
  * Windows 95's are others (0x20C, 0x224, 0x22C in Q18RES) and were not copied.
  */
-#define GUI_MENU_CAPACITY 64U
-/* The most items one menu holds. */
-#define GUI_MENU_ITEMS 32U
-#define GUI_MENU_TEXT_SIZE 32U
+#define GUI_MENU_CAPACITY 512U
+/*
+ * The most items one menu holds: Q82MDRW's long popup has 40, and Windows 95
+ * set no lower bound any program reached.
+ */
+#define GUI_MENU_ITEMS 256U
+/*
+ * An item's text and its terminator. Windows 95 keeps any length; 127
+ * characters is our cut, which no measured menu reached (REGEDIT's longest
+ * is 31, Q82MEX:397; PROVISIONAL).
+ */
+#define GUI_MENU_TEXT_SIZE 128U
 /*
  * Every menu's items come from one pool shared by the machine, in runs of
  * GUI_MENU_BLOCK: a menu's items stay side by side, and a menu that grows
  * past its run moves to a longer one.
  */
 #define GUI_MENU_BLOCK 8U
-#define GUI_MENU_ITEM_POOL (GUI_MENU_CAPACITY * GUI_MENU_ITEMS)
+#define GUI_MENU_ITEM_POOL 4096U
 #define GUI_MENU_BLOCKS (GUI_MENU_ITEM_POOL / GUI_MENU_BLOCK)
 /* How deep popups may nest in a template before it is refused. */
 #define GUI_MENU_DEPTH 8U
