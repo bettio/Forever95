@@ -233,6 +233,19 @@ void mainCRTStartup(void)
         take_turn(&state, 0, round);
 
 #ifdef EXIT_EARLY
+        {
+            /*
+             * The worker's first turn can end at a tick before it records its
+             * stack, which left OWN_BLOCKS out about once in ten runs; it is
+             * given turns until it has.
+             */
+            unsigned long waits = 0;
+
+            while (stack_tops[1] == 0 && ++waits <= APP_SCHED_WAIT_LIMIT) {
+                yield();
+            }
+        }
+
         /* The worker has had one turn and is queued for its next. */
         if (stack_tops[0] != 0 && stack_tops[1] != 0 && stack_tops[0] != stack_tops[1]) {
             state.bits |= APP_SCHED_OWN_BLOCKS;
