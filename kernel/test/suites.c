@@ -7851,6 +7851,7 @@ static const StatusCheck user_menu_cascade_checks[] = {
     {"user_menu_cascade_keys_choose", APP_USER_MENU_CASCADE_KEYS_CHOOSE},
     {"user_menu_cascade_mouse_open", APP_USER_MENU_CASCADE_MOUSE_OPEN},
     {"user_menu_cascade_mouse_choose", APP_USER_MENU_CASCADE_MOUSE_CHOOSE},
+    {"user_menu_cascade_hover", APP_USER_MENU_CASCADE_HOVER},
 };
 
 #define USER_MENU_CASCADE_CHECKS_LEN                                                               \

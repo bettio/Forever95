@@ -14,7 +14,9 @@
  * command in it ends the loop with the command posted. In a popup menu
  * alone a press on a popup item opens it at once with nothing selected, and
  * WM_ENTERIDLE names a level only from then on; a click on the new level's
- * item chooses it, and the last error reads 0. Each step is taken from the
+ * item chooses it, and the last error reads 0. The pointer resting on a
+ * popup item opens its level by itself once 8 steps of 55 ms have passed
+ * (82D:86-92). Each step is taken from the
  * owner's WM_ENTERIDLE. It reports what it found in its exit status
  * (ADR-029).
  */
@@ -58,6 +60,7 @@ typedef struct
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
+__declspec(dllimport) unsigned long __stdcall GetTickCount(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 __declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
 __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
@@ -113,6 +116,8 @@ __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned
 #define MN_GETHMENU 0x01E1
 #define GW_OWNER 4
 #define VK_RETURN 0x0D
+#define VK_ESCAPE 0x1B
+#define SCAN_ESCAPE 0x01
 #define VK_LEFT 0x25
 #define VK_RIGHT 0x27
 #define SCAN_RETURN 0x1C
@@ -140,6 +145,9 @@ static void *level2;
 static int opened_open;
 static int announced;
 static int left_pressed;
+static int hover_step = -1;
+static unsigned long hover_start;
+static void *hover_system;
 
 static void tap(unsigned char vk, unsigned char scan, unsigned long flags)
 {
@@ -219,13 +227,41 @@ static void mouse_idle(void *named)
     }
 }
 
+/* The pointer moved onto Sub and left there; its level opens with no click, after the delay. */
+static void hover_idle(void)
+{
+    void *top = FindWindowA("#32768", 0);
+    RECT first;
+
+    if (hover_step == 0) {
+        hover_step = 1;
+        hover_start = GetTickCount();
+        mouse_event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE, 110UL * 65536UL / 640UL + 51,
+                    110UL * 65536UL / 480UL + 68, 0, 0);
+        return;
+    }
+    if (hover_step == 1 && level_shown(top, window_m, sub_menu) && top != hover_system &&
+        GetWindowRect(top, &first)) {
+        hover_step = 2;
+        if (GetTickCount() - hover_start >= 6UL * 55UL) {
+            checks |= APP_USER_MENU_CASCADE_HOVER;
+        }
+        tap(VK_ESCAPE, SCAN_ESCAPE, 0);
+        tap(VK_ESCAPE, SCAN_ESCAPE, 0);
+    }
+}
+
 static long __stdcall m_proc(void *hwnd, unsigned int message, unsigned int wparam, long lparam)
 {
+    if (message == WM_ENTERIDLE && hover_step >= 0) {
+        hover_idle();
+        return 0;
+    }
     if (message == WM_ENTERIDLE && keys_step >= 0 && mouse_step < 0) {
         keys_idle((void *) lparam);
         return 0;
     }
-    if (message == WM_ENTERIDLE && mouse_step >= 0) {
+    if (message == WM_ENTERIDLE && mouse_step >= 0 && hover_step < 0) {
         mouse_idle((void *) lparam);
         return 0;
     }
@@ -289,6 +325,12 @@ void mainCRTStartup(void)
     if (chosen == ITEM_INNER && GetLastError() == 0) {
         checks |= APP_USER_MENU_CASCADE_MOUSE_CHOOSE;
     }
+
+    mouse_step = -2;
+    hover_system = system_window;
+    hover_step = 0;
+    TrackPopupMenu(alone, TPM_RETURNCMD, 100, 100, 0, window_m, 0);
+    hover_step = -1;
 
     DestroyMenu(alone);
     DestroyWindow(window_m);
