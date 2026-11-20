@@ -137,7 +137,8 @@ uint32_t user32_edit_context_menu(const GuiCall *call, uint32_t hwnd, uint32_t l
         return 0;
     }
 
-    uint32_t chosen = user32_track_popup_menu(call, menu, TPM_RIGHTBUTTON, x, y, hwnd, true, NULL);
+    uint32_t chosen =
+        user32_track_popup_menu(call, menu, TPM_RIGHTBUTTON, x, y, NULL, hwnd, true, NULL);
 
     (void) gui_menu_destroy(&user32_desktop()->menus, menu);
     if (chosen == EDIT_MENU_SELECT_ALL) {

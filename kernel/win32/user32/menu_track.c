@@ -67,6 +67,14 @@
 #define TPM_BOTTOMALIGN 0x0020U
 #define TPM_RIGHTBUTTON 0x0002U
 #define TPM_RETURNCMD 0x0100U
+#define TPM_VERTICAL 0x0040U
+
+/* TPMPARAMS: its size, then the rectangle a popup keeps clear of. */
+typedef struct
+{
+    uint32_t cbSize;
+    RECT rcExclude;
+} TPMPARAMS;
 
 /*
  * What the open levels keep of what is under them, one after another, a
@@ -519,10 +527,11 @@ static bool show_level(MenuLoop *loop, uint32_t popup, RECT rect)
 
 /*
  * A popup alone, or the system menu at a point: at the point, moved by the
- * TPM_ alignment flags and then kept on the screen, never flipped (82:723,
- * 867, 900).
+ * TPM_ alignment flags, then off TPMPARAMS's rectangle and kept on the
+ * screen (gui_menu_cascade_track).
  */
-static bool open_popup(MenuLoop *loop, uint32_t popup, int32_t x, int32_t y, uint32_t align)
+static bool open_popup(MenuLoop *loop, uint32_t popup, int32_t x, int32_t y, uint32_t align,
+                       const RECT *exclude)
 {
     int32_t width;
     int32_t height;
@@ -541,14 +550,12 @@ static bool open_popup(MenuLoop *loop, uint32_t popup, int32_t x, int32_t y, uin
     } else if ((align & TPM_BOTTOMALIGN) != 0) {
         y -= height;
     }
-    x = x + width > GUI_SCREEN_WIDTH ? GUI_SCREEN_WIDTH - width : x;
-    y = y + height > GUI_SCREEN_HEIGHT ? GUI_SCREEN_HEIGHT - height : y;
-    x = x < 0 ? 0 : x;
-    y = y < 0 ? 0 : y;
 
-    RECT rect = {x, y, x + width, y + height};
+    RECT aligned = {x, y, x + width, y + height};
+    RECT screen = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
 
-    return show_level(loop, popup, rect);
+    return show_level(
+        loop, popup, gui_menu_cascade_track(aligned, exclude, (align & TPM_VERTICAL) != 0, screen));
 }
 
 static void close_popup(MenuLoop *loop)
@@ -788,7 +795,7 @@ static void open_system_popup(MenuLoop *loop)
 
     ready_system_menu(loop);
     user32_send(loop->call, loop->owner, WM_INITMENUPOPUP, popup, pack(0, TRUE), NULL);
-    if (open_popup(loop, popup, below.left, below.top - 1, 0)) {
+    if (open_popup(loop, popup, below.left, below.top - 1, 0, NULL)) {
         loop->system_open = true;
     }
 }
@@ -1792,7 +1799,7 @@ void user32_system_menu_at(const GuiCall *call, uint32_t hwnd, int32_t x, int32_
 
     menu_outcome_t outcome = MenuCancelled;
 
-    if (open_popup(&loop, popup, x, y, 0)) {
+    if (open_popup(&loop, popup, x, y, 0, NULL)) {
         loop.system_open = true;
         outcome = run(&loop, false);
     }
@@ -1802,7 +1809,8 @@ void user32_system_menu_at(const GuiCall *call, uint32_t hwnd, int32_t x, int32_
 }
 
 uint32_t user32_track_popup_menu(const GuiCall *call, uint32_t menu, uint32_t flags, int32_t x,
-                                 int32_t y, uint32_t owner, bool quiet, bool *opened_out)
+                                 int32_t y, const RECT *exclude, uint32_t owner, bool quiet,
+                                 bool *opened_out)
 {
     MenuLoop loop;
 
@@ -1822,7 +1830,7 @@ uint32_t user32_track_popup_menu(const GuiCall *call, uint32_t menu, uint32_t fl
     if (!quiet) {
         user32_send(call, owner, WM_INITMENUPOPUP, menu, 0, NULL);
     }
-    if (!open_popup(&loop, menu, x, y, flags)) {
+    if (!open_popup(&loop, menu, x, y, flags, exclude)) {
         finish(&loop, true);
         return 0;
     }
@@ -1909,8 +1917,13 @@ BOOL WINAPI u32_TrackPopupMenuEx(DWORD hMenu, DWORD uFlags, LONG x, LONG y, DWOR
 {
     GuiCall call;
     BOOL answer = FALSE;
+    TPMPARAMS params;
 
-    (void) lptpm;
+    /* A TPMPARAMS of another size is refused at once: no loop, the last error kept (82:847-858). */
+    if (lptpm != NULL &&
+        (!process_copy_in(&params, lptpm, sizeof(params)) || params.cbSize != sizeof(params))) {
+        return FALSE;
+    }
 
     gui_gateway_enter(&call, GuiOpTrack);
 
@@ -1919,7 +1932,9 @@ BOOL WINAPI u32_TrackPopupMenuEx(DWORD hMenu, DWORD uFlags, LONG x, LONG y, DWOR
     if (window != NULL && window->owner_tid == call.context.tid &&
         gui_menu_find(menus(), hMenu) != NULL) {
         bool opened;
-        uint32_t chosen = user32_track_popup_menu(&call, hMenu, uFlags, x, y, hWnd, false, &opened);
+        uint32_t chosen =
+            user32_track_popup_menu(&call, hMenu, uFlags, x, y,
+                                    lptpm != NULL ? &params.rcExclude : NULL, hWnd, false, &opened);
 
         if ((uFlags & TPM_RETURNCMD) != 0) {
             answer = chosen;

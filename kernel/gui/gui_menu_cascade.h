@@ -53,6 +53,19 @@ RECT gui_menu_cascade_place(RECT parent, RECT item, int32_t width, int32_t heigh
  */
 RECT gui_menu_cascade_drop(RECT item, int32_t width, int32_t height, RECT screen);
 
+/**
+ * @brief TrackPopupMenuEx's level 1, @p rect already aligned to its point,
+ *        kept on the screen
+ *
+ * With TPMPARAMS (@p exclude) a popup that runs off the screen goes to the
+ * excluded rectangle's far side on its axis: with TPM_VERTICAL (@p
+ * vertical) one running off the bottom ends on the rectangle's top,
+ * otherwise one running off the right ends on its left with its top kept
+ * (82:621, 756, 789). Then, as without, it is moved in from the screen's
+ * edges, never flipped (82:723, 867, 900).
+ */
+RECT gui_menu_cascade_track(RECT rect, const RECT *exclude, bool vertical, RECT screen);
+
 #ifdef __cplusplus
 }
 #endif

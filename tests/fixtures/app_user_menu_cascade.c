@@ -16,7 +16,8 @@
  * WM_ENTERIDLE names a level only from then on; a click on the new level's
  * item chooses it, and the last error reads 0. The pointer resting on a
  * popup item opens its level by itself once 8 steps of 55 ms have passed
- * (82D:86-92). Each step is taken from the
+ * (82D:86-92). A TPMPARAMS of another size than its own is refused with no
+ * loop and the last error kept (82:847-858). Each step is taken from the
  * owner's WM_ENTERIDLE. It reports what it found in its exit status
  * (ADR-029).
  */
@@ -87,6 +88,8 @@ __declspec(dllimport) int __stdcall DestroyMenu(void *hMenu);
 __declspec(dllimport) int __stdcall TrackPopupMenu(void *hMenu, unsigned int uFlags, int x, int y,
                                                   int nReserved, void *hWnd,
                                                   const void *prcRect);
+__declspec(dllimport) int __stdcall TrackPopupMenuEx(void *hMenu, unsigned int uFlags, int x, int y,
+                                                    void *hWnd, const void *lptpm);
 __declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName,
                                                  const char *lpWindowName);
 __declspec(dllimport) int __stdcall IsWindow(void *hWnd);
@@ -331,6 +334,16 @@ void mainCRTStartup(void)
     hover_step = 0;
     TrackPopupMenu(alone, TPM_RETURNCMD, 100, 100, 0, window_m, 0);
     hover_step = -1;
+
+    {
+        unsigned long params[6] = {24, 0, 0, 10, 10, 0};
+
+        SetLastError(SENTINEL);
+        if (!TrackPopupMenuEx(alone, TPM_RETURNCMD, 100, 100, window_m, params) &&
+            GetLastError() == SENTINEL) {
+            checks |= APP_USER_MENU_CASCADE_PARAMS;
+        }
+    }
 
     DestroyMenu(alone);
     DestroyWindow(window_m);

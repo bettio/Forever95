@@ -860,7 +860,8 @@ void user32_show_or_hide(const GuiCall *call, uint32_t hwnd, bool shown);
 
 /**
  * @brief Run a popup menu's loop at @p x, @p y for @p owner, with
- *        TrackPopupMenuEx's alignment and TPM_RIGHTBUTTON flags
+ *        TrackPopupMenuEx's alignment and TPM_RIGHTBUTTON flags, keeping
+ *        clear of @p exclude, TPMPARAMS's rectangle, or NULL
  *
  * A @p quiet menu is one of the window system's own: its owner hears only
  * of selections, and what it covered is repainted.
@@ -869,7 +870,8 @@ void user32_show_or_hide(const GuiCall *call, uint32_t hwnd, bool shown);
  * @return The command chosen, or 0
  */
 uint32_t user32_track_popup_menu(const GuiCall *call, uint32_t menu, uint32_t flags, int32_t x,
-                                 int32_t y, uint32_t owner, bool quiet, bool *opened_out);
+                                 int32_t y, const RECT *exclude, uint32_t owner, bool quiet,
+                                 bool *opened_out);
 
 /**
  * @brief The next input record waiting for any window, of any kind, left

@@ -83,8 +83,30 @@ static void test_drop(void)
                 gui_menu_cascade_drop(rect_of(82, 43, 119, 61), 84, 686, screen), 82, 0, 166, 686);
 }
 
+/* Q82MENU's TrackPopupMenuEx cases, a 74 by 74 popup. */
+static void test_track(void)
+{
+    RECT vex = {250, 460, 350, 480};
+    RECT hex = {560, 180, 640, 220};
+    RECT vbot = {250, 100, 350, 120};
+
+    expect_rect("tc_vnone: kept on the screen",
+                gui_menu_cascade_track(rect_of(300, 470, 374, 544), NULL, true, screen), 300, 406,
+                374, 480);
+    expect_rect("tc_vex: above the excluded rectangle",
+                gui_menu_cascade_track(rect_of(300, 470, 374, 544), &vex, true, screen), 300, 386,
+                374, 460);
+    expect_rect("tc_hex: left of it, its top kept",
+                gui_menu_cascade_track(rect_of(600, 200, 674, 274), &hex, false, screen), 486, 200,
+                560, 274);
+    expect_rect("tc_vbot: where it fits, the rectangle does nothing",
+                gui_menu_cascade_track(rect_of(300, 26, 374, 100), &vbot, true, screen), 300, 26,
+                374, 100);
+}
+
 void test_gui_menu_cascade(void)
 {
+    test_track();
     test_right();
     test_left();
     test_up();

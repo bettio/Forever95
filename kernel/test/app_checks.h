@@ -1228,6 +1228,7 @@
 #define APP_USER_MENU_CASCADE_MOUSE_OPEN 0x0008
 #define APP_USER_MENU_CASCADE_MOUSE_CHOOSE 0x0010
 #define APP_USER_MENU_CASCADE_HOVER 0x0020
+#define APP_USER_MENU_CASCADE_PARAMS 0x0040
 
 /* user.menu_sends, one bit per check the sends-inside-loops program makes (run 9, part C). */
 #define APP_USER_MENU_SENDS_MENU 0x0001

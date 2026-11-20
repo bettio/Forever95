@@ -30,6 +30,26 @@ RECT gui_menu_cascade_place(RECT parent, RECT item, int32_t width, int32_t heigh
     return sized(left, top, width, height);
 }
 
+RECT gui_menu_cascade_track(RECT rect, const RECT *exclude, bool vertical, RECT screen)
+{
+    int32_t width = rect.right - rect.left;
+    int32_t height = rect.bottom - rect.top;
+    int32_t left = rect.left;
+    int32_t top = rect.top;
+
+    if (exclude != NULL && vertical && top + height > screen.bottom) {
+        top = exclude->top - height;
+    } else if (exclude != NULL && !vertical && left + width > screen.right) {
+        left = exclude->left - width;
+    }
+    left = left + width > screen.right ? screen.right - width : left;
+    top = top + height > screen.bottom ? screen.bottom - height : top;
+    left = left < screen.left ? screen.left : left;
+    top = top < screen.top ? screen.top : top;
+
+    return sized(left, top, width, height);
+}
+
 RECT gui_menu_cascade_drop(RECT item, int32_t width, int32_t height, RECT screen)
 {
     int32_t left = item.left;

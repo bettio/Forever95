@@ -20,3 +20,4 @@ GetWindow@8
 GetWindowRect@8
 keybd_event@16
 mouse_event@20
+TrackPopupMenuEx@24
