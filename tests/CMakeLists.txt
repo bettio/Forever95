@@ -4084,6 +4084,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: atoms_local PASS"
             "CHECK: atoms_short_buffer PASS"
             "CHECK: atoms_stack_balance PASS"
+            "CHECK: atoms_wide PASS"
             "CHECK: objects_released PASS"
             "TEST_RESULT: PASS"
         REJECT

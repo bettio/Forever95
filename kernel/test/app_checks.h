@@ -1389,6 +1389,7 @@
 #define APP_ATOMS_LOCAL 0x0004
 #define APP_ATOMS_SHORT_BUFFER 0x0008
 #define APP_ATOMS_STACK_BALANCE 0x0010
+#define APP_ATOMS_WIDE 0x0020
 
 /* advapi32.registry, one bit per check the registry program makes (C1, Q42SYS and Q58REG). */
 #define APP_REGISTRY_KEYS 0x0001

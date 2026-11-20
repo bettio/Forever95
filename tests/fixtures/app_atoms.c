@@ -100,6 +100,22 @@ static int local_right(void)
     return right && GlobalDeleteAtom(global) == 0;
 }
 
+/*
+ * The atom given as a whole register, its high half not cleared, is named
+ * all the same (Q93DDE: VC2 pushes LOWORD(lParam) so).
+ */
+static int wide_right(void)
+{
+    typedef unsigned int(__stdcall * WideName)(unsigned long, char *, int);
+    WideName wide = (WideName) GlobalGetAtomNameA;
+    char name[32];
+    unsigned short atom = GlobalAddAtomA("W95T_WIDE");
+    unsigned int length = wide(0x5A5A0000UL | atom, name, sizeof(name));
+
+    return atom >= 0xC000 && length == 9 && app_bytes_equal(name, "W95T_WIDE", 10) &&
+           GlobalDeleteAtom(atom) == 0;
+}
+
 /* A buffer too short for the name gets as much as fits, terminated. */
 static int short_buffer_right(void)
 {
@@ -127,6 +143,9 @@ void mainCRTStartup(void)
     }
     if (short_buffer_right()) {
         checks |= APP_ATOMS_SHORT_BUFFER;
+    }
+    if (wide_right()) {
+        checks |= APP_ATOMS_WIDE;
     }
     if (stack_balanced) {
         checks |= APP_ATOMS_STACK_BALANCE;

@@ -4183,6 +4183,7 @@ static void run_atoms_checks(const SuiteContext *context)
         {"atoms_local", APP_ATOMS_LOCAL},
         {"atoms_short_buffer", APP_ATOMS_SHORT_BUFFER},
         {"atoms_stack_balance", APP_ATOMS_STACK_BALANCE},
+        {"atoms_wide", APP_ATOMS_WIDE},
     };
 
     run_self_checking_application(context, atoms_checks,

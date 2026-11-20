@@ -109,13 +109,17 @@ static DWORD delete_atom(uint32_t owner, DWORD nAtom)
     return atoms_delete(atoms_machine(), owner, (uint16_t) nAtom) ? 0 : nAtom;
 }
 
-/* The name, cut to the buffer with room for its terminator; the answer is what was copied. */
+/*
+ * The name, cut to the buffer with room for its terminator; the answer is
+ * what was copied. An ATOM is a WORD, and only its low half is read: VC2
+ * pushes LOWORD(lParam) as the whole register, and Windows 95 still named
+ * the atom (Q93DDE: the INITIATE's service atom read back).
+ */
 static UINT name_of(uint32_t owner, DWORD nAtom, char *lpBuffer, int nSize)
 {
     char name[ATOM_NAME_SIZE];
 
-    if (nSize <= 0 || nAtom > 0xFFFFU ||
-        !atoms_name(atoms_machine(), owner, (uint16_t) nAtom, name)) {
+    if (nSize <= 0 || !atoms_name(atoms_machine(), owner, (uint16_t) nAtom, name)) {
         return 0;
     }
 
