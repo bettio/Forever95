@@ -1449,6 +1449,46 @@ static menu_outcome_t bar_letter(MenuLoop *loop, uint32_t vk)
  * menu_escape; Q27KMENU, alt_again and f10_tap). Only presses count; a
  * release is taken and forgotten.
  */
+/*
+ * The item on the same row of the next or previous column of the open
+ * level, or GUI_MENU_NO_POSITION when there is none that way (82D:429-468).
+ */
+static uint32_t column_beside(const MenuLoop *loop, bool forward)
+{
+    const GuiMenu *menu = gui_menu_find(menus(), loop->popup);
+
+    if (menu == NULL || loop->selected >= menu->count || !gui_menu_has_columns(menu)) {
+        return GUI_MENU_NO_POSITION;
+    }
+
+    uint32_t first = gui_menu_column_first(menu, loop->selected);
+    uint32_t row = loop->selected - first;
+    uint32_t start = GUI_MENU_NO_POSITION;
+
+    if (forward) {
+        for (uint32_t position = loop->selected + 1U; position < menu->count; position++) {
+            if (gui_menu_column_first(menu, position) == position) {
+                start = position;
+                break;
+            }
+        }
+    } else if (first > 0) {
+        start = gui_menu_column_first(menu, first - 1U);
+    }
+    if (start == GUI_MENU_NO_POSITION) {
+        return GUI_MENU_NO_POSITION;
+    }
+
+    uint32_t target = start;
+
+    while (target + 1U < menu->count && target < start + row &&
+           gui_menu_column_first(menu, target + 1U) == start) {
+        target++;
+    }
+
+    return target;
+}
+
 static menu_outcome_t on_key(MenuLoop *loop, const GuiInputRecord *record)
 {
     if (record->message != WM_KEYDOWN && record->message != WM_SYSKEYDOWN) {
@@ -1482,8 +1522,13 @@ static menu_outcome_t on_key(MenuLoop *loop, const GuiInputRecord *record)
         select_item(loop, step(loop, record->vk == VK_DOWN), false);
         return MenuGoOn;
     case VK_LEFT:
-        /* Left closes the open level and goes back to its parent, or moves along the bar. */
-        if (loop->depth > 0) {
+        /*
+         * Left moves to the previous column's same row; else it closes the
+         * open level and goes back to its parent, or moves along the bar.
+         */
+        if (column_beside(loop, false) != GUI_MENU_NO_POSITION) {
+            select_item(loop, column_beside(loop, false), false);
+        } else if (loop->depth > 0) {
             close_level(loop, true);
         } else if (on_bar) {
             move_sideways(loop, record->vk);
@@ -1496,6 +1541,10 @@ static menu_outcome_t on_key(MenuLoop *loop, const GuiInputRecord *record)
          * (82:60-64, 104-116).
          */
         if (open_submenu(loop, true)) {
+            return MenuGoOn;
+        }
+        if (column_beside(loop, true) != GUI_MENU_NO_POSITION) {
+            select_item(loop, column_beside(loop, true), false);
             return MenuGoOn;
         }
         if (on_bar) {

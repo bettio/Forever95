@@ -705,11 +705,24 @@ uint32_t user32_saved_bits_live(void)
     return dropped_bits.owner != 0 ? 1U : 0U;
 }
 
+uint32_t user32_menu_bar_rows(const GuiWindow *window, RECT frame_client)
+{
+    const GuiMenu *menu = gui_menu_find(&user32_desktop()->menus, window->menu);
+    GfxFace face = gui_font_interface_face(GuiFontMenu);
+    RECT row = {frame_client.left, frame_client.top, frame_client.right,
+                frame_client.top + GUI_MENU_BAR_HEIGHT};
+
+    return menu != NULL ? gui_menu_bar_rows(menu, row, &face,
+                                            (window->class_style & CS_BYTEALIGNCLIENT) != 0)
+                        : 1U;
+}
+
 RECT user32_menu_bar_rect(const GuiWindow *window)
 {
     RECT frame_client = gui_frame_client(window->style, window->ex_style, window->window);
     RECT bar = {frame_client.left, frame_client.top, frame_client.right,
-                frame_client.top + GUI_MENU_BAR_HEIGHT};
+                frame_client.top +
+                    (int32_t) user32_menu_bar_rows(window, frame_client) * GUI_MENU_BAR_HEIGHT};
 
     return window->menu != 0 && (window->style & WS_MINIMIZE) == 0 ? bar : (RECT) {0, 0, 0, 0};
 }

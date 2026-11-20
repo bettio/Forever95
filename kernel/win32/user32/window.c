@@ -168,7 +168,7 @@ RECT user32_client_of(const GuiWindow *window, RECT placed)
     RECT client = gui_frame_client_ex(window->style, window->ex_style, placed);
 
     if (window->menu != 0) {
-        client.top += GUI_MENU_BAR_HEIGHT;
+        client.top += (int32_t) user32_menu_bar_rows(window, client) * GUI_MENU_BAR_HEIGHT;
         if (client.top > client.bottom) {
             client.top = client.bottom;
         }

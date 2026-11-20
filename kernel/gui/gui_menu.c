@@ -8,6 +8,7 @@
 
 #include "codepage.h"
 #include "gui_font.h"
+#include "gui_frame.h"
 #include "libk.h"
 
 #define MENU_BASE 0x2000U
@@ -978,6 +979,25 @@ static void widest(const GuiMenu *menu, const GfxFace *face, int32_t *label_out,
     *accelerator_out = accelerator;
 }
 
+static uint32_t column_end(const GuiMenu *menu, uint32_t first);
+
+int32_t gui_menu_accelerator_left_at(const GuiMenu *menu, uint32_t position, const GfxFace *face)
+{
+    uint32_t first = gui_menu_column_first(menu, position);
+    uint32_t end = column_end(menu, first);
+    int32_t label = 0;
+
+    for (uint32_t index = first; index < end && index < menu->count; index++) {
+        if (!gui_menu_owner_drawn(&menu->items[index])) {
+            int32_t width = gui_menu_label_width(menu->items[index].text, face);
+
+            label = width > label ? width : label;
+        }
+    }
+
+    return GUI_MENU_POPUP_TEXT_LEFT + label + GUI_MENU_POPUP_ACCEL_GAP;
+}
+
 int32_t gui_menu_accelerator_left(const GuiMenu *menu, const GfxFace *face)
 {
     int32_t label;
@@ -1006,20 +1026,69 @@ static int32_t bar_item_width(const GuiMenuItem *item, const GfxFace *face, bool
     return width;
 }
 
+/*
+ * A bar's items, left to right; the run from its first MFT_RIGHTJUSTIFY
+ * item to its end is laid as one, ending at the bar's right edge; an item
+ * with MF_MENUBREAK starts a row, back at the left before the run, but not
+ * inside it, where the rest drops a row where it was (82X:365-368, MN08).
+ * Running out of room was not measured: items go on past the edge
+ * (PROVISIONAL).
+ */
+static RECT bar_layout(const GuiMenu *menu, RECT bar, uint32_t position, const GfxFace *face,
+                       bool byte_aligned, uint32_t *rows_out)
+{
+    uint32_t run = 0;
+    int32_t run_width = 0;
+    int32_t x = bar.left;
+    uint32_t row = 0;
+    RECT found = {bar.left, bar.top, bar.left, bar.top + GUI_MENU_BAR_ITEM_HEIGHT};
+
+    while (run < menu->count && (menu->items[run].flags & GUI_MF_RIGHTJUSTIFY) == 0) {
+        run++;
+    }
+    for (uint32_t index = run; index < menu->count; index++) {
+        run_width += bar_item_width(&menu->items[index], face, byte_aligned);
+    }
+
+    for (uint32_t index = 0; index < menu->count; index++) {
+        int32_t width = bar_item_width(&menu->items[index], face, byte_aligned);
+
+        if (index > 0 && (menu->items[index].flags & GUI_MF_MENUBREAK) != 0) {
+            row++;
+            if (index <= run) {
+                x = bar.left;
+            }
+        }
+        if (index == run && bar.right - run_width > x) {
+            x = bar.right - run_width;
+        }
+        if (index == position) {
+            int32_t top = bar.top + (int32_t) row * GUI_MENU_BAR_HEIGHT;
+
+            found = (RECT) {x, top, x + width, top + GUI_MENU_BAR_ITEM_HEIGHT};
+        }
+        x += width;
+    }
+    if (rows_out != NULL) {
+        *rows_out = row + 1U;
+    }
+
+    return found;
+}
+
 RECT gui_menu_bar_item(const GuiMenu *menu, RECT bar, uint32_t position, const GfxFace *face,
                        bool byte_aligned)
 {
-    int32_t left = bar.left;
+    return bar_layout(menu, bar, position, face, byte_aligned, NULL);
+}
 
-    for (uint32_t index = 0; index < position && index < menu->count; index++) {
-        left += bar_item_width(&menu->items[index], face, byte_aligned);
-    }
+uint32_t gui_menu_bar_rows(const GuiMenu *menu, RECT bar, const GfxFace *face, bool byte_aligned)
+{
+    uint32_t rows;
 
-    int32_t width =
-        position < menu->count ? bar_item_width(&menu->items[position], face, byte_aligned) : 0;
-    RECT item = {left, bar.top, left + width, bar.top + GUI_MENU_BAR_ITEM_HEIGHT};
+    (void) bar_layout(menu, bar, GUI_MENU_NO_POSITION, face, byte_aligned, &rows);
 
-    return item;
+    return rows;
 }
 
 static bool holds(RECT rect, int32_t x, int32_t y)
@@ -1049,31 +1118,51 @@ static int32_t item_height(const GuiMenuItem *item)
                                                  : GUI_MENU_POPUP_ITEM_HEIGHT;
 }
 
-void gui_menu_popup_size(const GuiMenu *menu, const GfxFace *face, int32_t *width_out,
-                         int32_t *height_out)
+static bool starts_column(const GuiMenu *menu, uint32_t position)
 {
-    int32_t height = 2 * GUI_MENU_POPUP_BORDER;
-    int32_t label;
-    int32_t accelerator;
+    return position > 0 &&
+           (menu->items[position].flags & (GUI_MF_MENUBREAK | GUI_MF_MENUBARBREAK)) != 0;
+}
 
+/* The end of the column that starts at @p first: the next item that starts one, or the menu's. */
+static uint32_t column_end(const GuiMenu *menu, uint32_t first)
+{
+    uint32_t end = first + 1U;
+
+    while (end < menu->count && !starts_column(menu, end)) {
+        end++;
+    }
+
+    return end;
+}
+
+/* How wide a column's items are, its widest label and accelerator's, or widest owner-drawn item. */
+static int32_t column_width(const GuiMenu *menu, uint32_t first, uint32_t end, const GfxFace *face)
+{
+    int32_t label = 0;
+    int32_t accelerator = 0;
     int32_t drawn = -1;
     bool written = false;
 
-    for (uint32_t position = 0; position < menu->count; position++) {
+    for (uint32_t position = first; position < end; position++) {
         const GuiMenuItem *item = &menu->items[position];
 
-        height += item_height(item);
         if (gui_menu_owner_drawn(item)) {
             int32_t width = owner_drawn_width(item, face);
 
             drawn = width > drawn ? width : drawn;
-        } else {
-            written = written || (item->flags & GUI_MF_SEPARATOR) == 0;
+            continue;
         }
-    }
-    widest(menu, face, &label, &accelerator);
+        written = written || (item->flags & GUI_MF_SEPARATOR) == 0;
 
-    /* A popup of owner-drawn items alone, separators aside, is as wide as its widest one. */
+        int32_t item_label = gui_menu_label_width(item->text, face);
+        int32_t item_accelerator = gui_menu_accelerator_width(item->text, face);
+
+        label = item_label > label ? item_label : label;
+        accelerator = item_accelerator > accelerator ? item_accelerator : accelerator;
+    }
+
+    /* A column of owner-drawn items alone, separators aside, is as wide as its widest one. */
     int32_t inner = drawn >= 0 && !written
                         ? 0
                         : GUI_MENU_POPUP_TEXT_LEFT + label +
@@ -1081,21 +1170,88 @@ void gui_menu_popup_size(const GuiMenu *menu, const GfxFace *face, int32_t *widt
                                                       GUI_MENU_POPUP_ACCEL_RIGHT
                                                 : GUI_MENU_POPUP_TEXT_RIGHT);
 
-    *width_out = 2 * GUI_MENU_POPUP_BORDER + (drawn > inner ? drawn : inner);
-    *height_out = height;
+    return drawn > inner ? drawn : inner;
+}
+
+void gui_menu_popup_size(const GuiMenu *menu, const GfxFace *face, int32_t *width_out,
+                         int32_t *height_out)
+{
+    int32_t width = 0;
+    int32_t tallest = 0;
+
+    for (uint32_t first = 0; first < menu->count;) {
+        uint32_t end = column_end(menu, first);
+        int32_t height = 0;
+
+        for (uint32_t position = first; position < end; position++) {
+            height += item_height(&menu->items[position]);
+        }
+        width += (first > 0 ? GUI_MENU_COLUMN_GAP : 0) + column_width(menu, first, end, face);
+        tallest = height > tallest ? height : tallest;
+        first = end;
+    }
+    if (menu->count == 0) {
+        width = column_width(menu, 0, 0, face);
+    }
+
+    *width_out = 2 * GUI_MENU_POPUP_BORDER + width;
+    *height_out = 2 * GUI_MENU_POPUP_BORDER + tallest;
+}
+
+bool gui_menu_has_columns(const GuiMenu *menu)
+{
+    return column_end(menu, 0) < menu->count;
+}
+
+RECT gui_menu_popup_column(const GuiMenu *menu, RECT popup, uint32_t position)
+{
+    RECT column = {popup.left + GUI_MENU_POPUP_BORDER, popup.top + GUI_MENU_POPUP_BORDER,
+                   popup.right - GUI_MENU_POPUP_BORDER, popup.bottom - GUI_MENU_POPUP_BORDER};
+
+    if (!gui_menu_has_columns(menu)) {
+        return column;
+    }
+
+    GfxFace face = gui_font_interface_face(GuiFontMenu);
+    int32_t left = column.left;
+
+    for (uint32_t first = 0; first < menu->count;) {
+        uint32_t end = column_end(menu, first);
+        int32_t width = column_width(menu, first, end, &face);
+
+        if (position < end) {
+            column.left = left;
+            column.right = left + width;
+            return column;
+        }
+        left += width + GUI_MENU_COLUMN_GAP;
+        first = end;
+    }
+
+    return column;
+}
+
+uint32_t gui_menu_column_first(const GuiMenu *menu, uint32_t position)
+{
+    while (position > 0 && position < menu->count && !starts_column(menu, position)) {
+        position--;
+    }
+
+    return position;
 }
 
 RECT gui_menu_popup_item(const GuiMenu *menu, RECT popup, uint32_t position)
 {
-    int32_t top = popup.top + GUI_MENU_POPUP_BORDER;
+    RECT column = gui_menu_popup_column(menu, popup, position);
+    uint32_t first = position < menu->count ? gui_menu_column_first(menu, position) : 0;
+    int32_t top = column.top;
 
-    for (uint32_t index = 0; index < position && index < menu->count; index++) {
+    for (uint32_t index = first; index < position && index < menu->count; index++) {
         top += item_height(&menu->items[index]);
     }
 
     int32_t height = position < menu->count ? item_height(&menu->items[position]) : 0;
-    RECT item = {popup.left + GUI_MENU_POPUP_BORDER, top, popup.right - GUI_MENU_POPUP_BORDER,
-                 top + height};
+    RECT item = {column.left, top, column.right, top + height};
 
     return item;
 }

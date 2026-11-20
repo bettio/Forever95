@@ -484,6 +484,11 @@ RECT gui_menu_bar_item(const GuiMenu *menu, RECT bar, uint32_t position, const G
                        bool byte_aligned);
 
 /**
+ * @brief How many rows a bar's items take, each GUI_MENU_BAR_HEIGHT high
+ */
+uint32_t gui_menu_bar_rows(const GuiMenu *menu, RECT bar, const GfxFace *face, bool byte_aligned);
+
+/**
  * @brief The bar item under a point, or GUI_MENU_NO_POSITION
  */
 uint32_t gui_menu_bar_hit(const GuiMenu *menu, RECT bar, int32_t x, int32_t y, const GfxFace *face,
@@ -494,6 +499,24 @@ uint32_t gui_menu_bar_hit(const GuiMenu *menu, RECT bar, int32_t x, int32_t y, c
  */
 void gui_menu_popup_size(const GuiMenu *menu, const GfxFace *face, int32_t *width_out,
                          int32_t *height_out);
+
+/*
+ * MF_MENUBREAK and MF_MENUBARBREAK start a new column of a popup, 4 pixels
+ * after the one before, each as wide as its widest item (82D:429-468).
+ */
+#define GUI_MENU_COLUMN_GAP 4
+
+/** @brief Whether a popup's items stand in more than one column */
+bool gui_menu_has_columns(const GuiMenu *menu);
+
+/** @brief The column an item stands in, inside a popup at @p popup */
+RECT gui_menu_popup_column(const GuiMenu *menu, RECT popup, uint32_t position);
+
+/** @brief The first item of the column an item stands in */
+uint32_t gui_menu_column_first(const GuiMenu *menu, uint32_t position);
+
+/** @brief Where the accelerators of an item's column start, from the item's left */
+int32_t gui_menu_accelerator_left_at(const GuiMenu *menu, uint32_t position, const GfxFace *face);
 
 /**
  * @brief An item's rectangle in a popup at @p popup, as it is highlighted

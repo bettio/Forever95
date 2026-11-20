@@ -18,6 +18,7 @@
 
 #include "format.h"
 #include "gui_font.h"
+#include "gui_frame.h"
 #include "gui_menu.h"
 #include "gui_resource.h"
 #include "resource.h"
@@ -998,8 +999,76 @@ static void test_extended_template(void)
     host_expect_u32("nothing left", gui_menu_live(&menus), 0);
 }
 
+/*
+ * Q82MDRW's breaks and Q82MEX's bar e: columns 4 pixels apart, each as wide
+ * as its widest item; a bar's right-justified run ends at its right edge,
+ * and a break inside the run drops the rest a row where it was (MN07, MN08).
+ */
+static void test_columns_and_rows(void)
+{
+    GfxFace face = gui_font_interface_face(GuiFontMenu);
+    uint32_t popup;
+    uint32_t bar;
+    int32_t width;
+    int32_t height;
+
+    init_menus(&menus);
+    popup = gui_menu_new(&menus, OWNER);
+    (void) gui_menu_append(&menus, popup, 0, 1, "One");
+    (void) gui_menu_append(&menus, popup, 0, 2, "Two");
+    (void) gui_menu_append(&menus, popup, GUI_MF_MENUBREAK, 3, "Three wide");
+    (void) gui_menu_append(&menus, popup, 0, 4, "Four");
+    (void) gui_menu_append(&menus, popup, GUI_MF_MENUBARBREAK, 5, "Five");
+
+    const GuiMenu *menu = gui_menu_find(&menus, popup);
+    RECT at = {100, 50, 100, 50};
+
+    gui_menu_popup_size(menu, &face, &width, &height);
+    at.right = at.left + width;
+    at.bottom = at.top + height;
+
+    RECT one = gui_menu_popup_item(menu, at, 0);
+    RECT two = gui_menu_popup_item(menu, at, 1);
+    RECT three = gui_menu_popup_item(menu, at, 2);
+    RECT four = gui_menu_popup_item(menu, at, 3);
+    RECT five = gui_menu_popup_item(menu, at, 4);
+
+    host_expect("three columns", gui_menu_has_columns(menu) && one.top == three.top &&
+                                     three.top == five.top && two.top == one.bottom &&
+                                     four.top == three.bottom);
+    host_expect("each 4 pixels after the one before",
+                three.left == one.right + 4 && five.left == three.right + 4);
+    host_expect("each as wide as its widest item",
+                three.right - three.left > one.right - one.left && four.right == three.right);
+    host_expect("the popup holds them all, as high as the tallest",
+                five.right == at.right - 3 && height == 6 + 2 * 17);
+    host_expect("a point finds its column's item",
+                gui_menu_popup_hit(menu, at, four.left + 2, four.top + 2) == 3);
+    (void) gui_menu_destroy(&menus, popup);
+
+    bar = gui_menu_new(&menus, OWNER);
+    (void) gui_menu_append(&menus, bar, 0, 1, "&x");
+    (void) gui_menu_append(&menus, bar, 0, 2, "&y");
+    (void) gui_menu_append(&menus, bar, GUI_MF_RIGHTJUSTIFY, 3, "&Help");
+    (void) gui_menu_append(&menus, bar, GUI_MF_MENUBREAK, 4, "&Dropped");
+
+    RECT strip = {44, 83, 456, 102};
+    const GuiMenu *bar_menu = gui_menu_find(&menus, bar);
+    RECT help = gui_menu_bar_item(bar_menu, strip, 2, &face, false);
+    RECT dropped = gui_menu_bar_item(bar_menu, strip, 3, &face, false);
+
+    host_expect_u32("two rows", gui_menu_bar_rows(bar_menu, strip, &face, false), 2);
+    host_expect("the run ends at the right edge, the break a row down where it was",
+                dropped.left == help.right && dropped.right == strip.right &&
+                    dropped.top == strip.top + GUI_MENU_BAR_HEIGHT && help.top == strip.top);
+    host_expect("the first items at the left",
+                gui_menu_bar_item(bar_menu, strip, 0, &face, false).left == strip.left);
+    (void) gui_menu_destroy(&menus, bar);
+}
+
 void test_gui_menu(void)
 {
+    test_columns_and_rows();
     test_extended_template();
     test_item_pool();
     test_built_menu();

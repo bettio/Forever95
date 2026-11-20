@@ -1067,6 +1067,22 @@ static void menu_check(GfxSurface *surface, const GuiRegion *clip, int32_t x, in
     }
 }
 
+/*
+ * A radio item's bullet where its check mark would be, a dot 5 pixels across
+ * (MFT_RADIOCHECK; its pixels were not measured, PROVISIONAL).
+ */
+static void menu_bullet(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
+                        GfxColor color)
+{
+    static const int8_t inset[] = {1, 0, 0, 0, 1};
+
+    for (int32_t row = 0; row < 5; row++) {
+        RECT line = {x + 1 + inset[row], y + 1 + row, x + 6 - inset[row], y + 2 + row};
+
+        gui_paint_fill(surface, clip, line, color);
+    }
+}
+
 void gui_paint_menu_check(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
                           GfxColor color)
 {
@@ -1092,7 +1108,6 @@ void gui_paint_menu_popup(GfxSurface *surface, const GuiRegion *visible, RECT po
 {
     GfxFace face = gui_font_interface_face(GuiFontMenu);
     GfxFace bold = face;
-    int32_t accelerator_left = gui_menu_accelerator_left(menu, &face);
 
     bold.bold = true;
 
@@ -1113,6 +1128,19 @@ void gui_paint_menu_popup(GfxSurface *surface, const GuiRegion *visible, RECT po
         for (uint32_t position = 0; position < menu->count; position++) {
             const GuiMenuItem *item = &menu->items[position];
             RECT place = gui_menu_popup_item(menu, popup, position);
+            int32_t accelerator_left = gui_menu_accelerator_left_at(menu, position, &face);
+
+            /* MF_MENUBARBREAK's gap holds an etched line in its middle two pixels (MN07). */
+            if (position > 0 && (item->flags & GUI_MF_MENUBARBREAK) != 0 &&
+                gui_menu_column_first(menu, position) == position) {
+                int32_t x = place.left - GUI_MENU_COLUMN_GAP + 1;
+                RECT shadow = {x, popup.top + GUI_MENU_POPUP_BORDER, x + 1,
+                               popup.bottom - GUI_MENU_POPUP_BORDER};
+                RECT light = {x + 1, shadow.top, x + 2, shadow.bottom};
+
+                gui_paint_fill(surface, &clip, shadow, gui_system_color(GUI_COLOR_BTNSHADOW));
+                gui_paint_fill(surface, &clip, light, gui_system_color(GUI_COLOR_BTNHIGHLIGHT));
+            }
             bool highlighted = position == selected;
             bool grayed = (item->flags & GUI_MF_GRAYED) != 0;
 
@@ -1132,9 +1160,16 @@ void gui_paint_menu_popup(GfxSurface *surface, const GuiRegion *visible, RECT po
                 gui_paint_fill(surface, &clip, place, gui_system_color(GUI_COLOR_HIGHLIGHT));
             }
             if ((item->flags & GUI_MF_CHECKED) != 0) {
-                menu_check(
-                    surface, &clip, place.left + MENU_CHECK_LEFT, place.top + MENU_CHECK_TOP,
-                    gui_system_color(highlighted ? GUI_COLOR_HIGHLIGHTTEXT : GUI_COLOR_MENUTEXT));
+                GfxColor mark =
+                    gui_system_color(highlighted ? GUI_COLOR_HIGHLIGHTTEXT : GUI_COLOR_MENUTEXT);
+
+                if ((item->flags & GUI_MF_RADIOCHECK) != 0) {
+                    menu_bullet(surface, &clip, place.left + MENU_CHECK_LEFT,
+                                place.top + MENU_CHECK_TOP, mark);
+                } else {
+                    menu_check(surface, &clip, place.left + MENU_CHECK_LEFT,
+                               place.top + MENU_CHECK_TOP, mark);
+                }
             }
 
             int32_t text_y = place.top + GUI_MENU_POPUP_TEXT_TOP;

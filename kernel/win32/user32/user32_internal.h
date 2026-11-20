@@ -1400,6 +1400,9 @@ void user32_reveal_dropped(const GuiCall *call, uint32_t hwnd);
 /** @brief A combo box's list put up, what was under it back */
 void user32_hide_dropped(const GuiCall *call, uint32_t hwnd);
 
+/** @brief How many rows a window's menu bar takes, 1 for none (gui_menu_bar_rows) */
+uint32_t user32_menu_bar_rows(const GuiWindow *window, RECT frame_client);
+
 /**
  * @brief The menu bar's rectangle on the screen, empty for a window with none
  */
