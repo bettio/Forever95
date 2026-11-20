@@ -288,7 +288,10 @@ extern "C" {
     X(SetMenuItemBitmaps)                                                                          \
     X(GetMenuCheckMarkDimensions)                                                                  \
     X(GetMenuContextHelpId)                                                                        \
-    X(SetMenuContextHelpId)
+    X(SetMenuContextHelpId)                                                                        \
+    X(GetMenuItemRect)                                                                             \
+    X(MenuItemFromPoint)                                                                           \
+    X(HiliteMenuItem)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -486,6 +489,9 @@ BOOL WINAPI u32_SetMenuItemBitmaps(DWORD hMenu, DWORD uPosition, DWORD uFlags,
 LONG WINAPI u32_GetMenuCheckMarkDimensions(void);
 DWORD WINAPI u32_GetMenuContextHelpId(DWORD hMenu);
 BOOL WINAPI u32_SetMenuContextHelpId(DWORD hMenu, DWORD dwContextHelpId);
+BOOL WINAPI u32_GetMenuItemRect(DWORD hWnd, DWORD hMenu, DWORD uItem, RECT *lprcItem);
+LONG WINAPI u32_MenuItemFromPoint(DWORD hWnd, DWORD hMenu, LONG x, LONG y);
+BOOL WINAPI u32_HiliteMenuItem(DWORD hWnd, DWORD hMenu, DWORD uIDHiliteItem, DWORD uHilite);
 DWORD WINAPI u32_GetClassLongA(DWORD hWnd, LONG nIndex);
 DWORD WINAPI u32_SetClassLongA(DWORD hWnd, LONG nIndex, LONG dwNewLong);
 BOOL WINAPI u32_SetPropA(DWORD hWnd, const char *lpString, DWORD hData);

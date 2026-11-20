@@ -1220,6 +1220,7 @@
 #define APP_USER_MENU_LEVELS_BACK 0x0004
 #define APP_USER_MENU_LEVELS_ALONE 0x0008
 #define APP_USER_MENU_LEVELS_GONE 0x0010
+#define APP_USER_MENU_LEVELS_RECTS 0x0020
 
 /* user.menu_cascade, one bit per check the menu levels program makes (Q82MENU). */
 #define APP_USER_MENU_CASCADE_KEYS_OPEN 0x0001

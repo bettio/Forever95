@@ -10975,6 +10975,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: user_menu_levels_back PASS"
             "CHECK: user_menu_levels_alone PASS"
             "CHECK: user_menu_levels_gone PASS"
+            "CHECK: user_menu_levels_rects PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

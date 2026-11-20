@@ -301,7 +301,10 @@ extern "C" {
     X(SetMenuItemBitmaps, 20, 484)                                                                 \
     X(GetMenuCheckMarkDimensions, 0, 255)                                                          \
     X(GetMenuContextHelpId, 4, 256)                                                                \
-    X(SetMenuContextHelpId, 8, 482)
+    X(SetMenuContextHelpId, 8, 482)                                                                \
+    X(GetMenuItemRect, 16, 262)                                                                    \
+    X(MenuItemFromPoint, 16, 385)                                                                  \
+    X(HiliteMenuItem, 16, 316)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

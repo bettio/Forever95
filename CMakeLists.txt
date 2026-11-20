@@ -439,6 +439,7 @@ if(FOREVER95_GUI)
         kernel/win32/user32/combo.c
         kernel/win32/user32/menu_track.c
         kernel/win32/user32/menu_window.c
+        kernel/win32/user32/menu_info.c
         kernel/win32/user32/edit_menu.c
         kernel/win32/user32/find_box.c
         kernel/win32/user32/message_box.c

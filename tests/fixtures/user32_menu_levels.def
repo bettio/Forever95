@@ -20,3 +20,7 @@ GetWindow@8
 GetWindowLongA@8
 GetClassLongA@8
 keybd_event@16
+GetMenuItemRect@16
+MenuItemFromPoint@16
+HiliteMenuItem@16
+GetMenuState@12

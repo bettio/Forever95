@@ -7841,6 +7841,7 @@ static const StatusCheck user_menu_levels_checks[] = {
     {"user_menu_levels_back", APP_USER_MENU_LEVELS_BACK},
     {"user_menu_levels_alone", APP_USER_MENU_LEVELS_ALONE},
     {"user_menu_levels_gone", APP_USER_MENU_LEVELS_GONE},
+    {"user_menu_levels_rects", APP_USER_MENU_LEVELS_RECTS},
 };
 
 #define USER_MENU_LEVELS_CHECKS_LEN                                                                \

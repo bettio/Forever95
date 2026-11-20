@@ -13,8 +13,10 @@
  * the bar's window while shown, and it goes back as it was. A popup menu
  * alone opens in a window made for it, owned by no window, gone when the
  * menu closes. Each answers MN_GETHMENU with its menu. Each menu is ended
- * with Escape from the owner's WM_ENTERIDLE. It reports what it found in its
- * exit status (ADR-029).
+ * with Escape from the owner's WM_ENTERIDLE. Where a menu's items are
+ * answers as Q82MEX found: a bar's on the screen, 18 pixels high, a closed
+ * popup's an empty rectangle, and HiliteMenuItem marks an item MF_HILITE.
+ * It reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -70,6 +72,21 @@ __declspec(dllimport) unsigned long __stdcall GetWindowThreadProcessId(void *hWn
 __declspec(dllimport) void *__stdcall GetWindow(void *hWnd, unsigned int uCmd);
 __declspec(dllimport) long __stdcall GetWindowLongA(void *hWnd, int nIndex);
 __declspec(dllimport) unsigned long __stdcall GetClassLongA(void *hWnd, int nIndex);
+typedef struct
+{
+    long left;
+    long top;
+    long right;
+    long bottom;
+} RECT;
+
+__declspec(dllimport) int __stdcall GetMenuItemRect(void *hWnd, void *hMenu, unsigned int uItem,
+                                                   RECT *lprcItem);
+__declspec(dllimport) int __stdcall MenuItemFromPoint(void *hWnd, void *hMenu, long x, long y);
+__declspec(dllimport) int __stdcall HiliteMenuItem(void *hWnd, void *hMenu, unsigned int uItem,
+                                                  unsigned int uHilite);
+__declspec(dllimport) unsigned int __stdcall GetMenuState(void *hMenu, unsigned int uId,
+                                                         unsigned int uFlags);
 __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned char bScan,
                                                 unsigned long dwFlags, unsigned long dwExtraInfo);
 
@@ -214,6 +231,27 @@ void mainCRTStartup(void)
     }
     if (alone_window != 0 && !IsWindow(alone_window) && hidden_as_before()) {
         checks |= APP_USER_MENU_LEVELS_GONE;
+    }
+
+    {
+        RECT item;
+        RECT closed;
+        RECT untouched = {1, 2, 3, 4};
+
+        if (GetMenuItemRect(window_m, bar, 0, &item) && item.bottom - item.top == 18 &&
+            item.right > item.left &&
+            MenuItemFromPoint(window_m, bar, (item.left + item.right) / 2, item.top + 5) == 0 &&
+            MenuItemFromPoint(window_m, bar, item.left - 100, item.top - 100) == -1 &&
+            GetMenuItemRect(window_m, file_menu, 0, &closed) && closed.left == closed.right &&
+            closed.top == closed.bottom && !GetMenuItemRect(window_m, bar, 9, &untouched) &&
+            !GetMenuItemRect(0, bar, 0, &untouched) && untouched.left == 1 &&
+            HiliteMenuItem(window_m, file_menu, 1, 0x0400 | 0x0080) &&
+            (GetMenuState(file_menu, 1, 0x0400) & 0x0080) != 0 &&
+            HiliteMenuItem(window_m, file_menu, 1, 0x0400) &&
+            (GetMenuState(file_menu, 1, 0x0400) & 0x0080) == 0 &&
+            HiliteMenuItem(window_m, file_menu, 9, 0x0400) && !HiliteMenuItem(0, bar, 0, 0x0400)) {
+            checks |= APP_USER_MENU_LEVELS_RECTS;
+        }
     }
 
     DestroyMenu(alone_menu);
