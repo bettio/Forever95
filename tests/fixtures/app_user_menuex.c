@@ -42,8 +42,38 @@ __declspec(dllimport) unsigned int __stdcall GetMenuState(void *hMenu, unsigned 
                                                          unsigned int uFlags);
 __declspec(dllimport) void *__stdcall GetSubMenu(void *hMenu, int nPos);
 __declspec(dllimport) int __stdcall DestroyMenu(void *hMenu);
+__declspec(dllimport) void *__stdcall CreatePopupMenu(void);
+__declspec(dllimport) int __stdcall AppendMenuA(void *hMenu, unsigned int uFlags,
+                                               unsigned int uIDNewItem, const char *lpNewItem);
+__declspec(dllimport) int __stdcall InsertMenuItemA(void *hMenu, unsigned int uItem,
+                                                   int fByPosition, const MENUITEMINFOA *lpmii);
+__declspec(dllimport) int __stdcall SetMenuItemInfoA(void *hMenu, unsigned int uItem,
+                                                    int fByPosition, const MENUITEMINFOA *lpmii);
+__declspec(dllimport) unsigned int __stdcall GetMenuDefaultItem(void *hMenu, unsigned int fByPos,
+                                                               unsigned int gmdiFlags);
+__declspec(dllimport) int __stdcall SetMenuDefaultItem(void *hMenu, unsigned int uItem,
+                                                      unsigned int fByPos);
+__declspec(dllimport) int __stdcall CheckMenuRadioItem(void *hMenu, unsigned int idFirst,
+                                                      unsigned int idLast, unsigned int idCheck,
+                                                      unsigned int uFlags);
+__declspec(dllimport) int __stdcall SetMenuItemBitmaps(void *hMenu, unsigned int uPosition,
+                                                      unsigned int uFlags, void *hBitmapUnchecked,
+                                                      void *hBitmapChecked);
+__declspec(dllimport) long __stdcall GetMenuCheckMarkDimensions(void);
+__declspec(dllimport) unsigned long __stdcall GetMenuContextHelpId(void *hMenu);
+__declspec(dllimport) int __stdcall SetMenuContextHelpId(void *hMenu, unsigned long dwContextHelpId);
 
 #define MF_BYPOSITION 0x0400
+#define MF_BYCOMMAND 0x0000
+#define MF_STRING 0x0000
+#define MF_GRAYED 0x0001
+#define MF_POPUP 0x0010
+#define MIIM_CHECKMARKS 0x0008
+#define MIIM_DATA 0x0020
+#define MFS_DEFAULT 0x1000
+#define GMDI_USEDISABLED 0x0001
+#define GMDI_GOINTOPOPUPS 0x0002
+#define NONE 0xFFFFFFFFUL
 #define MIIM_STATE 0x0001
 #define MIIM_ID 0x0002
 #define MIIM_SUBMENU 0x0004
@@ -129,6 +159,149 @@ static void fill(MENUITEMINFOA *info, unsigned int mask)
     info->fMask = mask;
 }
 
+static void describe(MENUITEMINFOA *info, unsigned int mask, unsigned int type, unsigned int id,
+                     void *submenu, const char *label)
+{
+    app_fill(info, 0, sizeof(*info));
+    info->cbSize = sizeof(*info);
+    info->fMask = mask;
+    info->fType = type;
+    info->wID = id;
+    info->hSubMenu = submenu;
+    info->dwItemData = 0xABCD;
+    info->dwTypeData = (char *) label;
+}
+
+static unsigned int id_at(void *menu, unsigned int position)
+{
+    MENUITEMINFOA info;
+
+    fill(&info, MIIM_ID);
+    return GetMenuItemInfoA(menu, position, 1, &info) ? info.wID : NONE;
+}
+
+/* Q82MEX ins and set: where items go, what each mask gives, and what is refused. */
+static unsigned long check_insert_and_set(void)
+{
+    unsigned long checks = 0;
+    void *menu = CreatePopupMenu();
+    void *sub = CreatePopupMenu();
+    MENUITEMINFOA info;
+
+    AppendMenuA(sub, MF_STRING, 399, "Inner");
+    describe(&info, MIIM_TYPE | MIIM_ID, 0, 301, 0, "One");
+    InsertMenuItemA(menu, 0, 1, &info);
+    describe(&info, MIIM_TYPE | MIIM_ID, 0, 302, 0, "Far");
+    InsertMenuItemA(menu, 99, 1, &info);
+    describe(&info, MIIM_TYPE | MIIM_ID, 0, 303, 0, "Before");
+    InsertMenuItemA(menu, 301, 0, &info);
+    describe(&info, MIIM_TYPE | MIIM_ID, 0, 304, 0, "Nowhere");
+    InsertMenuItemA(menu, 999, 0, &info);
+    describe(&info, MIIM_TYPE | MIIM_ID | MIIM_SUBMENU, 0, 305, sub, "Sub");
+    InsertMenuItemA(menu, 99, 1, &info);
+    describe(&info, MIIM_ID, 0, 316, 0, "IdOnly");
+    if (!InsertMenuItemA(menu, 99, 1, &info) && GetMenuItemCount(menu) == 5 &&
+        id_at(menu, 0) == 303 && id_at(menu, 1) == 301 && id_at(menu, 2) == 302 &&
+        id_at(menu, 3) == 304 && id_at(menu, 4) == 305 && GetSubMenu(menu, 4) == sub &&
+        GetMenuState(menu, 4, MF_BYPOSITION) == 0x110) {
+        checks |= APP_USER_MENUEX_INSERT;
+    }
+
+    /* The popup taken away leaves a command with its id; a missing item is refused. */
+    describe(&info, MIIM_SUBMENU, 0, 0, 0, 0);
+    if (SetMenuItemInfoA(menu, 305, 0, &info) && GetSubMenu(menu, 4) == 0 &&
+        GetMenuState(menu, 4, MF_BYPOSITION) == 0 && id_at(menu, 4) == 305) {
+        describe(&info, MIIM_STATE, 0, 0, 0, 0);
+        info.fState = MFS_GRAYED;
+        if (!SetMenuItemInfoA(menu, 99, 1, &info) && !SetMenuItemInfoA(menu, 999, 0, &info) &&
+            SetMenuItemInfoA(menu, 301, 0, &info) && GetMenuState(menu, 1, MF_BYPOSITION) == 3) {
+            checks |= APP_USER_MENUEX_SET;
+        }
+    }
+    DestroyMenu(menu);
+    DestroyMenu(sub);
+    return checks;
+}
+
+/* Q82MEX default: the default by position and command, grayed, and inside a popup. */
+static unsigned long check_default(void)
+{
+    void *menu = CreatePopupMenu();
+    void *sub = CreatePopupMenu();
+    int good;
+
+    AppendMenuA(sub, MF_STRING, 551, "Inner1");
+    AppendMenuA(sub, MF_STRING, 552, "Inner2");
+    AppendMenuA(menu, MF_STRING, 501, "D1");
+    AppendMenuA(menu, MF_STRING, 502, "D2");
+    AppendMenuA(menu, MF_STRING | MF_GRAYED, 503, "D3");
+    AppendMenuA(menu, MF_POPUP, (unsigned int) sub, "D5");
+    good = GetMenuDefaultItem(menu, 1, 0) == NONE;
+    good = good && SetMenuDefaultItem(menu, 502, 0) && GetMenuDefaultItem(menu, 1, 0) == 1 &&
+           GetMenuDefaultItem(menu, 0, 0) == 502;
+    good = good && SetMenuDefaultItem(menu, 2, 1) && GetMenuDefaultItem(menu, 1, 0) == NONE &&
+           GetMenuDefaultItem(menu, 1, GMDI_USEDISABLED) == 2;
+    good = good && SetMenuDefaultItem(sub, 1, 1) && SetMenuDefaultItem(menu, 3, 1) &&
+           GetMenuDefaultItem(menu, 1, 0) == 3 &&
+           GetMenuDefaultItem(menu, 0, 0) == (unsigned int) sub &&
+           GetMenuDefaultItem(menu, 0, GMDI_GOINTOPOPUPS) == 552 &&
+           GetMenuState(menu, 3, MF_BYPOSITION) == 0x210;
+    good = good && SetMenuDefaultItem(menu, (unsigned int) -1, 1) &&
+           GetMenuDefaultItem(menu, 1, GMDI_USEDISABLED) == NONE &&
+           !SetMenuDefaultItem(menu, 99, 1) && !SetMenuDefaultItem(0, 0, 1);
+    DestroyMenu(menu);
+    return good ? APP_USER_MENUEX_DEFAULT : 0;
+}
+
+static int radio_reads(void *menu, unsigned int position, unsigned int state)
+{
+    return GetMenuState(menu, position, MF_BYPOSITION) == state;
+}
+
+/* Q82MEX radio: one checked with its bullet, the rest unchecked keeping theirs. */
+static unsigned long check_radio(void)
+{
+    void *menu = CreatePopupMenu();
+    unsigned int index;
+    int good;
+
+    for (index = 0; index < 5; index++) {
+        AppendMenuA(menu, MF_STRING, 601 + index, "R");
+    }
+    good = CheckMenuRadioItem(menu, 0, 4, 2, MF_BYPOSITION) && radio_reads(menu, 2, 0x208) &&
+           radio_reads(menu, 1, 0);
+    good = good && CheckMenuRadioItem(menu, 601, 605, 604, MF_BYCOMMAND) &&
+           radio_reads(menu, 2, 0x200) && radio_reads(menu, 3, 0x208);
+    good = good && !CheckMenuRadioItem(menu, 0, 2, 4, MF_BYPOSITION) &&
+           !CheckMenuRadioItem(menu, 3, 1, 2, MF_BYPOSITION) && radio_reads(menu, 3, 0x208);
+    good = good && CheckMenuRadioItem(menu, 3, 9, 4, MF_BYPOSITION) &&
+           radio_reads(menu, 3, 0x200) && radio_reads(menu, 4, 0x208) &&
+           !CheckMenuRadioItem(0, 0, 4, 1, MF_BYPOSITION);
+    DestroyMenu(menu);
+    return good ? APP_USER_MENUEX_RADIO : 0;
+}
+
+/* Q82MEX bitmaps and help: either picture may be NULL; help ids as set; the check mark's size. */
+static unsigned long check_marks(void)
+{
+    void *menu = CreatePopupMenu();
+    MENUITEMINFOA info;
+    int good;
+
+    AppendMenuA(menu, MF_STRING, 701, "M1");
+    AppendMenuA(menu, MF_STRING, 702, "M2");
+    good = SetMenuItemBitmaps(menu, 702, MF_BYCOMMAND, (void *) 0x1234, 0) &&
+           !SetMenuItemBitmaps(menu, 99, MF_BYPOSITION, 0, 0);
+    fill(&info, MIIM_CHECKMARKS);
+    good = good && GetMenuItemInfoA(menu, 1, 1, &info) && info.hbmpChecked == 0 &&
+           info.hbmpUnchecked == (void *) 0x1234;
+    good = good && GetMenuContextHelpId(menu) == 0 && SetMenuContextHelpId(menu, 4321) &&
+           GetMenuContextHelpId(menu) == 4321 && !SetMenuContextHelpId(0, 77) &&
+           GetMenuContextHelpId(0) == 0 && GetMenuCheckMarkDimensions() == 0x000D000DL;
+    DestroyMenu(menu);
+    return good ? APP_USER_MENUEX_MARKS : 0;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -181,11 +354,22 @@ void mainCRTStartup(void)
         app_text_equal(label, "&Sub")) {
         checks |= APP_USER_MENUEX_BY_COMMAND;
     }
+
+    /* The template's help ids, the bar's and each popup's. */
+    if (bar != 0 && GetMenuContextHelpId(bar) == 900 && GetMenuContextHelpId(file) == 1001 &&
+        GetMenuContextHelpId(GetSubMenu(file, 7)) == 1007) {
+        checks |= APP_USER_MENUEX_HELP_IDS;
+    }
     if (bar != 0) {
         DestroyMenu(bar);
     }
 
-    /* A later version, no template and one cut short answer NULL, the error kept. */
+    checks |= check_insert_and_set();
+    checks |= check_default();
+    checks |= check_radio();
+    checks |= check_marks();
+
+    /* A later version and no template answer NULL, the error kept. */
     build(2);
     SetLastError(SENTINEL);
     if (LoadMenuIndirectA(store) == 0 && LoadMenuIndirectA(0) == 0 &&

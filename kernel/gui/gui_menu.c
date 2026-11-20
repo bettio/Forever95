@@ -487,12 +487,118 @@ bool gui_menu_owner_drawn(const GuiMenuItem *item)
     return (item->flags & GUI_MF_OWNERDRAW) != 0;
 }
 
+bool gui_menu_put(GuiMenus *menus, uint32_t handle, uint32_t position, const GuiMenuItem *item)
+{
+    GuiMenu *menu = gui_menu_find(menus, handle);
+
+    if (menu == NULL || (item->submenu != 0 && gui_menu_find(menus, item->submenu) == NULL) ||
+        !make_room(menus, menu, menu->count + 1U)) {
+        return false;
+    }
+    if (position > menu->count) {
+        position = menu->count;
+    }
+
+    memmove(&menu->items[position + 1], &menu->items[position],
+            (menu->count - position) * sizeof(menu->items[0]));
+    menu->count++;
+    menu->items[position] = *item;
+
+    return true;
+}
+
+void gui_menu_clear_default(GuiMenu *menu)
+{
+    for (uint32_t index = 0; index < menu->count; index++) {
+        menu->items[index].flags &= ~GUI_MF_DEFAULT;
+    }
+}
+
 void gui_menu_set_default(GuiMenuPlace place)
 {
-    for (uint32_t index = 0; index < place.menu->count; index++) {
-        place.menu->items[index].flags &= ~GUI_MF_DEFAULT;
-    }
+    gui_menu_clear_default(place.menu);
     place.menu->items[place.position].flags |= GUI_MF_DEFAULT;
+}
+
+uint32_t gui_menu_item_answer_id(const GuiMenuItem *item)
+{
+    return item->submenu != 0 && !item->own_id ? item->submenu : item->id;
+}
+
+uint32_t gui_menu_default(GuiMenus *menus, uint32_t handle, bool by_position, uint32_t flags)
+{
+    for (uint32_t depth = 0; depth <= GUI_MENU_DEPTH; depth++) {
+        const GuiMenu *menu = gui_menu_find(menus, handle);
+        uint32_t position = 0;
+
+        if (menu == NULL) {
+            return GUI_MENU_NO_ITEM;
+        }
+        while (position < menu->count && (menu->items[position].flags & GUI_MF_DEFAULT) == 0) {
+            position++;
+        }
+        if (position == menu->count) {
+            return GUI_MENU_NO_ITEM;
+        }
+
+        const GuiMenuItem *item = &menu->items[position];
+
+        if ((item->flags & GUI_MF_ENABLE_MASK) != 0 && (flags & GUI_GMDI_USEDISABLED) == 0) {
+            return GUI_MENU_NO_ITEM;
+        }
+        if ((flags & GUI_GMDI_GOINTOPOPUPS) != 0 && item->submenu != 0 &&
+            gui_menu_default(menus, item->submenu, by_position, flags & ~GUI_GMDI_GOINTOPOPUPS) !=
+                GUI_MENU_NO_ITEM) {
+            handle = item->submenu;
+            continue;
+        }
+
+        return by_position ? position : gui_menu_item_answer_id(item);
+    }
+
+    return GUI_MENU_NO_ITEM;
+}
+
+bool gui_menu_radio(GuiMenus *menus, uint32_t handle, uint32_t first, uint32_t last, uint32_t check,
+                    bool by_position)
+{
+    GuiMenu *menu = gui_menu_find(menus, handle);
+
+    if (menu == NULL) {
+        return false;
+    }
+    if (!by_position) {
+        GuiMenuPlace first_place;
+        GuiMenuPlace last_place;
+        GuiMenuPlace check_place;
+
+        if (!gui_menu_locate(menus, handle, first, false, &first_place) ||
+            !gui_menu_locate(menus, handle, last, false, &last_place) ||
+            !gui_menu_locate(menus, handle, check, false, &check_place) ||
+            first_place.menu != last_place.menu || first_place.menu != check_place.menu) {
+            return false;
+        }
+        menu = first_place.menu;
+        first = first_place.position;
+        last = last_place.position;
+        check = check_place.position;
+    }
+    if (menu->count == 0 || first > last) {
+        return false;
+    }
+    if (last >= menu->count) {
+        last = menu->count - 1U;
+    }
+    if (check < first || check > last) {
+        return false;
+    }
+
+    for (uint32_t position = first; position <= last; position++) {
+        menu->items[position].flags &= ~GUI_MF_CHECKED;
+    }
+    menu->items[check].flags |= GUI_MF_CHECKED | GUI_MF_RADIOCHECK;
+
+    return true;
 }
 
 uint32_t gui_menu_load(GuiMenus *menus, uint32_t owner_pid, const uint8_t *bytes, uint32_t size)

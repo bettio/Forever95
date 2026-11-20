@@ -293,7 +293,15 @@ extern "C" {
     X(PackDDElParam, 12, 411)                                                                      \
     X(UnpackDDElParam, 16, 553)                                                                    \
     X(FreeDDElParam, 8, 203)                                                                       \
-    X(LoadMenuIndirectA, 4, 370)
+    X(LoadMenuIndirectA, 4, 370)                                                                   \
+    X(InsertMenuItemA, 16, 323)                                                                    \
+    X(SetMenuItemInfoA, 16, 485)                                                                   \
+    X(GetMenuDefaultItem, 12, 257)                                                                 \
+    X(CheckMenuRadioItem, 20, 49)                                                                  \
+    X(SetMenuItemBitmaps, 20, 484)                                                                 \
+    X(GetMenuCheckMarkDimensions, 0, 255)                                                          \
+    X(GetMenuContextHelpId, 4, 256)                                                                \
+    X(SetMenuContextHelpId, 8, 482)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

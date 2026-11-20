@@ -7822,6 +7822,12 @@ static const StatusCheck user_menuex_checks[] = {
     {"user_menuex_cut", APP_USER_MENUEX_CUT},
     {"user_menuex_by_command", APP_USER_MENUEX_BY_COMMAND},
     {"user_menuex_refused", APP_USER_MENUEX_REFUSED},
+    {"user_menuex_help_ids", APP_USER_MENUEX_HELP_IDS},
+    {"user_menuex_insert", APP_USER_MENUEX_INSERT},
+    {"user_menuex_set", APP_USER_MENUEX_SET},
+    {"user_menuex_default", APP_USER_MENUEX_DEFAULT},
+    {"user_menuex_radio", APP_USER_MENUEX_RADIO},
+    {"user_menuex_marks", APP_USER_MENUEX_MARKS},
 };
 
 #define USER_MENUEX_CHECKS_LEN (sizeof(user_menuex_checks) / sizeof(user_menuex_checks[0]))

@@ -32,6 +32,9 @@
 #define MIIM_KNOWN 0x003FU
 /* The fields that come back cut to 16 bits when not asked for. */
 #define LOW_WORD 0xFFFFU
+#define NO_DEFAULT 0xFFFFFFFFU
+/* GetMenuCheckMarkDimensions: SM_CXMENUCHECK and SM_CYMENUCHECK, 13 each (Q82MEX met2). */
+#define CHECK_MARK_DIMENSIONS 0x000D000DU
 
 static uint32_t make(void)
 {
@@ -213,6 +216,8 @@ BOOL WINAPI u32_RemoveMenu(DWORD hMenu, DWORD uPosition, DWORD uFlags)
     return take_out(hMenu, uPosition, uFlags, false);
 }
 
+/* -1 leaves the menu with no default (Q82MEX d.clear); an item that is not there changes nothing.
+ */
 BOOL WINAPI u32_SetMenuDefaultItem(DWORD hMenu, DWORD uItem, DWORD fByPos)
 {
     GuiCall call;
@@ -221,9 +226,14 @@ BOOL WINAPI u32_SetMenuDefaultItem(DWORD hMenu, DWORD uItem, DWORD fByPos)
     gui_gateway_enter(&call, GuiOpMenu);
 
     GuiMenus *menus = &user32_desktop()->menus;
+    GuiMenu *menu = gui_menu_find(menus, hMenu);
     GuiMenuPlace place;
 
-    if (gui_menu_locate(menus, hMenu, uItem, fByPos != 0, &place) && place.menu->handle == hMenu) {
+    if (menu != NULL && uItem == NO_DEFAULT) {
+        gui_menu_clear_default(menu);
+        set = TRUE;
+    } else if (gui_menu_locate(menus, hMenu, uItem, fByPos != 0, &place) &&
+               place.menu->handle == hMenu) {
         gui_menu_set_default(place);
         set = TRUE;
     }
@@ -375,4 +385,244 @@ BOOL WINAPI u32_GetMenuItemInfoA(DWORD hMenu, DWORD uItem, BOOL fByPosition, MEN
     }
 
     return found;
+}
+
+/*
+ * An item as InsertMenuItemA and SetMenuItemInfoA describe it: its text read
+ * before the window system is entered, when MIIM_TYPE gives a string.
+ */
+typedef struct
+{
+    MENUITEMINFOA info;
+    char text[GUI_MENU_TEXT_SIZE];
+} ItemRequest;
+
+static bool has_text(uint32_t type)
+{
+    return (type & (GUI_MF_SEPARATOR | GUI_MF_BITMAP | GUI_MF_OWNERDRAW)) == 0;
+}
+
+static bool read_request(const MENUITEMINFOA *lpmii, ItemRequest *request)
+{
+    memset(request, 0, sizeof(*request));
+    if (lpmii == NULL || !process_copy_in(&request->info, lpmii, sizeof(request->info)) ||
+        request->info.cbSize != sizeof(request->info) || (request->info.fMask & ~MIIM_KNOWN) != 0) {
+        return false;
+    }
+    if ((request->info.fMask & MIIM_TYPE) != 0 && has_text(request->info.fType) &&
+        request->info.dwTypeData != 0) {
+        return process_user_string(request->text, sizeof(request->text),
+                                   (const char *) (uintptr_t) request->info.dwTypeData) ==
+               UserAccessOk;
+    }
+
+    return true;
+}
+
+/* MIIM_TYPE onto @p item: its type, and its text or picture. A line reads grayed. */
+static void apply_type(GuiMenuItem *item, const ItemRequest *request)
+{
+    uint32_t type = request->info.fType & GUI_MENU_TYPE_FLAGS;
+
+    item->flags = (item->flags & ~GUI_MENU_TYPE_FLAGS) | type;
+    item->bitmap = (type & GUI_MF_BITMAP) != 0 ? request->info.dwTypeData : 0;
+    memcpy(item->text, request->text, sizeof(item->text));
+    if ((type & GUI_MF_SEPARATOR) != 0) {
+        item->flags |= GUI_MENU_SEPARATOR;
+    }
+}
+
+/*
+ * The fields the mask names, onto @p item. A popup's menu must be a menu;
+ * NULL takes the popup away and leaves the item a command with its id
+ * (Q82MEX s.dropsub), the menu it opened left as it is (PROVISIONAL). An
+ * item given an id keeps it as its own, a popup's too.
+ */
+static bool apply_request(GuiMenus *menus, GuiMenuItem *item, const ItemRequest *request)
+{
+    const MENUITEMINFOA *info = &request->info;
+
+    if ((info->fMask & MIIM_SUBMENU) != 0 && info->hSubMenu != 0 &&
+        gui_menu_find(menus, info->hSubMenu) == NULL) {
+        return false;
+    }
+    if ((info->fMask & MIIM_TYPE) != 0) {
+        apply_type(item, request);
+    }
+    if ((info->fMask & MIIM_STATE) != 0) {
+        item->flags = (item->flags & ~GUI_MENU_STATE_FLAGS) | (info->fState & GUI_MENU_STATE_FLAGS);
+    }
+    if ((info->fMask & MIIM_ID) != 0) {
+        item->id = (uint16_t) info->wID;
+        item->own_id = true;
+    }
+    if ((info->fMask & MIIM_SUBMENU) != 0) {
+        if (info->hSubMenu != 0 && item->submenu == 0) {
+            item->own_id = true;
+        }
+        item->submenu = info->hSubMenu;
+        item->flags =
+            info->hSubMenu != 0 ? item->flags | GUI_MF_POPUP : item->flags & ~GUI_MF_POPUP;
+    }
+    if ((info->fMask & MIIM_CHECKMARKS) != 0) {
+        item->checked_bitmap = info->hbmpChecked;
+        item->unchecked_bitmap = info->hbmpUnchecked;
+    }
+    if ((info->fMask & MIIM_DATA) != 0) {
+        item->data = info->dwItemData;
+    }
+
+    return true;
+}
+
+/*
+ * The item is put where InsertMenuA would put it: before the command's item
+ * in whichever menu holds it, or by position, and at the menu's own end when
+ * the command is in none (Q82MEX i.cmdx). MIIM_TYPE is needed (i.idonly),
+ * and an owner-drawn item keeps no dwTypeData (i.od).
+ */
+BOOL WINAPI u32_InsertMenuItemA(DWORD hMenu, DWORD uItem, BOOL fByPosition,
+                                const MENUITEMINFOA *lpmii)
+{
+    ItemRequest request;
+    GuiCall call;
+    BOOL inserted = FALSE;
+    bool readable = read_request(lpmii, &request);
+
+    gui_gateway_enter(&call, GuiOpMenu);
+
+    GuiMenus *menus = &user32_desktop()->menus;
+
+    if (readable && (request.info.fMask & MIIM_TYPE) != 0 && gui_menu_find(menus, hMenu) != NULL) {
+        GuiMenuItem item;
+        uint32_t menu;
+        uint32_t position;
+
+        memset(&item, 0, sizeof(item));
+        insert_place(menus, hMenu, uItem, fByPosition != FALSE ? GUI_MF_BYPOSITION : 0, &menu,
+                     &position);
+        if (apply_request(menus, &item, &request) && gui_menu_put(menus, menu, position, &item)) {
+            inserted = TRUE;
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return inserted;
+}
+
+/* A position or command that is not there is refused (Q82MEX s.pos99, s.cmdx). */
+BOOL WINAPI u32_SetMenuItemInfoA(DWORD hMenu, DWORD uItem, BOOL fByPosition,
+                                 const MENUITEMINFOA *lpmii)
+{
+    ItemRequest request;
+    GuiCall call;
+    BOOL set = FALSE;
+    bool readable = read_request(lpmii, &request);
+
+    gui_gateway_enter(&call, GuiOpMenu);
+
+    GuiMenus *menus = &user32_desktop()->menus;
+    GuiMenuPlace place;
+
+    if (readable && gui_menu_locate(menus, hMenu, uItem, fByPosition != FALSE, &place)) {
+        GuiMenuItem item = place.menu->items[place.position];
+
+        if (apply_request(menus, &item, &request)) {
+            place.menu->items[place.position] = item;
+            set = TRUE;
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return set;
+}
+
+DWORD WINAPI u32_GetMenuDefaultItem(DWORD hMenu, DWORD fByPos, DWORD gmdiFlags)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    uint32_t found = gui_menu_default(&user32_desktop()->menus, hMenu, fByPos != 0, gmdiFlags);
+
+    gui_gateway_leave(&call);
+
+    return found;
+}
+
+BOOL WINAPI u32_CheckMenuRadioItem(DWORD hMenu, DWORD idFirst, DWORD idLast, DWORD idCheck,
+                                   DWORD uFlags)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpMenu);
+
+    bool checked = gui_menu_radio(&user32_desktop()->menus, hMenu, idFirst, idLast, idCheck,
+                                  (uFlags & GUI_MF_BYPOSITION) != 0);
+
+    gui_gateway_leave(&call);
+
+    return checked ? TRUE : FALSE;
+}
+
+/* Either picture may be NULL, which leaves the plain check mark (Q82MEX bitmaps). */
+BOOL WINAPI u32_SetMenuItemBitmaps(DWORD hMenu, DWORD uPosition, DWORD uFlags,
+                                   DWORD hBitmapUnchecked, DWORD hBitmapChecked)
+{
+    GuiCall call;
+    BOOL set = FALSE;
+
+    gui_gateway_enter(&call, GuiOpMenu);
+
+    GuiMenuPlace place;
+
+    if (gui_menu_locate(&user32_desktop()->menus, hMenu, uPosition,
+                        (uFlags & GUI_MF_BYPOSITION) != 0, &place)) {
+        place.menu->items[place.position].unchecked_bitmap = hBitmapUnchecked;
+        place.menu->items[place.position].checked_bitmap = hBitmapChecked;
+        set = TRUE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return set;
+}
+
+LONG WINAPI u32_GetMenuCheckMarkDimensions(void)
+{
+    return (LONG) CHECK_MARK_DIMENSIONS;
+}
+
+/* A menu that is not there answers 0 (Q82MEX h.null). */
+DWORD WINAPI u32_GetMenuContextHelpId(DWORD hMenu)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiMenu *menu = gui_menu_find(&user32_desktop()->menus, hMenu);
+    uint32_t help_id = menu != NULL ? menu->help_id : 0;
+
+    gui_gateway_leave(&call);
+
+    return help_id;
+}
+
+BOOL WINAPI u32_SetMenuContextHelpId(DWORD hMenu, DWORD dwContextHelpId)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpMenu);
+
+    GuiMenu *menu = gui_menu_find(&user32_desktop()->menus, hMenu);
+
+    if (menu != NULL) {
+        menu->help_id = dwContextHelpId;
+    }
+
+    gui_gateway_leave(&call);
+
+    return menu != NULL ? TRUE : FALSE;
 }

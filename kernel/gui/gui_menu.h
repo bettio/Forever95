@@ -240,9 +240,52 @@ bool gui_menu_modify(GuiMenus *menus, GuiMenuPlace place, uint32_t flags, uint16
                      uint32_t submenu, const char *text, uint32_t data);
 
 /**
+ * @brief Put a whole item at @p position, or at the end when that is past it
+ *
+ * InsertMenuItemA's way: the item comes made, its popup (GUI_MF_POPUP with
+ * a submenu) already a menu, which the item then owns.
+ * @return false when either handle names no menu or the menu is full
+ */
+bool gui_menu_put(GuiMenus *menus, uint32_t handle, uint32_t position, const GuiMenuItem *item);
+
+/**
  * @brief Make the item at @p place the only GUI_MF_DEFAULT one of its menu
  */
 void gui_menu_set_default(GuiMenuPlace place);
+
+/**
+ * @brief Leave @p menu with no default item (SetMenuDefaultItem's -1)
+ */
+void gui_menu_clear_default(GuiMenu *menu);
+
+/* GetMenuDefaultItem's flags. */
+#define GUI_GMDI_USEDISABLED 0x0001U
+#define GUI_GMDI_GOINTOPOPUPS 0x0002U
+
+/**
+ * @brief GetMenuDefaultItem: the default item's position, or its command,
+ *        or GUI_MENU_NO_ITEM
+ *
+ * A grayed or disabled default answers GUI_MENU_NO_ITEM unless
+ * GUI_GMDI_USEDISABLED; with GUI_GMDI_GOINTOPOPUPS a popup default answers
+ * its menu's default instead, as deep as defaults go. By command, a popup
+ * item answers its id, which is the menu it opens unless it has one of its
+ * own (Q82MEX default). A popup default whose menu has none answers itself
+ * (PROVISIONAL).
+ */
+uint32_t gui_menu_default(GuiMenus *menus, uint32_t handle, bool by_position, uint32_t flags);
+
+/**
+ * @brief CheckMenuRadioItem: check @p check and give it the bullet,
+ *        uncheck every other item from @p first to @p last
+ *
+ * The others keep their type. The range is cut at the menu's end; a check
+ * outside it, or a range that runs backwards, changes nothing (Q82MEX
+ * radio). By command the three must be items of one menu (PROVISIONAL).
+ * @return false when nothing was changed
+ */
+bool gui_menu_radio(GuiMenus *menus, uint32_t handle, uint32_t first, uint32_t last, uint32_t check,
+                    bool by_position);
 
 /**
  * @brief The menu a handle names, or NULL
@@ -287,6 +330,11 @@ uint32_t gui_menu_enable(GuiMenus *menus, uint32_t handle, uint32_t item, uint32
  * @brief GetMenuItemCount: how many items @p handle has, or GUI_MENU_NO_ITEM
  */
 uint32_t gui_menu_item_count(GuiMenus *menus, uint32_t handle);
+
+/**
+ * @brief The id a popup item answers for: its own, or the menu it opens
+ */
+uint32_t gui_menu_item_answer_id(const GuiMenuItem *item);
 
 /**
  * @brief GetMenuItemID: the command at @p position, GUI_MENU_NO_ITEM for a

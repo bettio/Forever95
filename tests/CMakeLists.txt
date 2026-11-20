@@ -10938,6 +10938,12 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: user_menuex_cut PASS"
             "CHECK: user_menuex_by_command PASS"
             "CHECK: user_menuex_refused PASS"
+            "CHECK: user_menuex_help_ids PASS"
+            "CHECK: user_menuex_insert PASS"
+            "CHECK: user_menuex_set PASS"
+            "CHECK: user_menuex_default PASS"
+            "CHECK: user_menuex_radio PASS"
+            "CHECK: user_menuex_marks PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

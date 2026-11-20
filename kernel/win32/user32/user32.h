@@ -280,7 +280,15 @@ extern "C" {
     X(PackDDElParam)                                                                               \
     X(UnpackDDElParam)                                                                             \
     X(FreeDDElParam)                                                                               \
-    X(LoadMenuIndirectA)
+    X(LoadMenuIndirectA)                                                                           \
+    X(InsertMenuItemA)                                                                             \
+    X(SetMenuItemInfoA)                                                                            \
+    X(GetMenuDefaultItem)                                                                          \
+    X(CheckMenuRadioItem)                                                                          \
+    X(SetMenuItemBitmaps)                                                                          \
+    X(GetMenuCheckMarkDimensions)                                                                  \
+    X(GetMenuContextHelpId)                                                                        \
+    X(SetMenuContextHelpId)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -466,6 +474,18 @@ DWORD WINAPI u32_PackDDElParam(DWORD msg, DWORD uiLo, DWORD uiHi);
 BOOL WINAPI u32_UnpackDDElParam(DWORD msg, DWORD lParam, DWORD *puiLo, DWORD *puiHi);
 BOOL WINAPI u32_FreeDDElParam(DWORD msg, DWORD lParam);
 DWORD WINAPI u32_LoadMenuIndirectA(DWORD lpMenuTemplate);
+BOOL WINAPI u32_InsertMenuItemA(DWORD hMenu, DWORD uItem, BOOL fByPosition,
+                                const MENUITEMINFOA *lpmii);
+BOOL WINAPI u32_SetMenuItemInfoA(DWORD hMenu, DWORD uItem, BOOL fByPosition,
+                                 const MENUITEMINFOA *lpmii);
+DWORD WINAPI u32_GetMenuDefaultItem(DWORD hMenu, DWORD fByPos, DWORD gmdiFlags);
+BOOL WINAPI u32_CheckMenuRadioItem(DWORD hMenu, DWORD idFirst, DWORD idLast, DWORD idCheck,
+                                   DWORD uFlags);
+BOOL WINAPI u32_SetMenuItemBitmaps(DWORD hMenu, DWORD uPosition, DWORD uFlags,
+                                   DWORD hBitmapUnchecked, DWORD hBitmapChecked);
+LONG WINAPI u32_GetMenuCheckMarkDimensions(void);
+DWORD WINAPI u32_GetMenuContextHelpId(DWORD hMenu);
+BOOL WINAPI u32_SetMenuContextHelpId(DWORD hMenu, DWORD dwContextHelpId);
 DWORD WINAPI u32_GetClassLongA(DWORD hWnd, LONG nIndex);
 DWORD WINAPI u32_SetClassLongA(DWORD hWnd, LONG nIndex, LONG dwNewLong);
 BOOL WINAPI u32_SetPropA(DWORD hWnd, const char *lpString, DWORD hData);

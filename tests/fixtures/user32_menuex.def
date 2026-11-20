@@ -6,3 +6,14 @@ GetMenuItemCount@4
 GetMenuState@12
 GetSubMenu@8
 DestroyMenu@4
+CreatePopupMenu@0
+AppendMenuA@16
+InsertMenuItemA@16
+SetMenuItemInfoA@16
+GetMenuDefaultItem@12
+SetMenuDefaultItem@12
+CheckMenuRadioItem@20
+SetMenuItemBitmaps@20
+GetMenuCheckMarkDimensions@0
+GetMenuContextHelpId@4
+SetMenuContextHelpId@8
