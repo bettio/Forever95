@@ -72,7 +72,11 @@ static void put_entry(FsSlot *slot, const FILINFO *info, const char *name, const
     FsFindEntry *entry = (FsFindEntry *) slot->data;
 
     memset(entry, 0, sizeof(*entry));
-    entry->attributes = info->fattrib != 0 ? info->fattrib : 0x80U;
+    /*
+     * A file with no attribute is found with none (Q93WRAR tree: B.DAT 0),
+     * where GetFileAttributesA reads it as FILE_ATTRIBUTE_NORMAL (Q55FILE).
+     */
+    entry->attributes = info->fattrib;
     entry->created_date = info->crdate;
     entry->created_time = info->crtime;
     entry->created_hundredths = info->crtime10;

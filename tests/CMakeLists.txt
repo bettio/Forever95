@@ -8339,6 +8339,18 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|"
         LABELS win32)
 
+    # Q93WRAR (Q93WRAR.EXE alone), its lists left out: the folder the probe
+    # makes on C: and how a search finds each of its entries, a file with no
+    # attribute among them. A D: as the reference machine had one, there its
+    # empty CD-ROM drive.
+    forever95_add_w95t_test(Q93WRAR
+        "893d79e13e07e82644cb84fe9b6f28e72dfdd5b18e474d0ea5927b5fb1ccad31"
+        DISK w95t
+        SLAVE_DRIVE flop
+        SKIP "\\|env2?\\|" "\\|(dir|dirs|dirm|item|absent)\\|"
+        TIMEOUT 60
+        LABELS win32)
+
     # A list box's other modes (Q38LBOX): several selected items, columns, a
     # horizontal extent, and a sorted box that asks its parent about keys
     # (ADR-151). Replaced, as the reference machine's: its console (after=)
