@@ -263,7 +263,8 @@ extern "C" {
     X(TileWindows)                                                                                 \
     X(ArrangeIconicWindows)                                                                        \
     X(ExitWindowsEx)                                                                               \
-    X(DrawAnimatedRects)
+    X(DrawAnimatedRects)                                                                           \
+    X(CharToOemA)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -418,6 +419,7 @@ BOOL WINAPI u32_UnionRect(RECT *lprcDst, const RECT *lprcSrc1, const RECT *lprcS
 BOOL WINAPI u32_SubtractRect(RECT *lprcDst, const RECT *lprcSrc1, const RECT *lprcSrc2);
 char *WINAPI u32_CharLowerA(char *lpsz);
 DWORD WINAPI u32_CharUpperBuffA(char *lpsz, DWORD cchLength);
+BOOL WINAPI u32_CharToOemA(const char *lpszSrc, char *lpszDst);
 DWORD WINAPI u32_GetParent(DWORD hWnd);
 BOOL WINAPI u32_IsChild(DWORD hWndParent, DWORD hWnd);
 LONG WINAPI u32_GetWindowTextLengthA(DWORD hWnd);

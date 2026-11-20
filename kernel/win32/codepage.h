@@ -67,6 +67,12 @@ uint8_t codepage_upper_1252(uint8_t byte);
  */
 uint8_t codepage_lower_1252(uint8_t byte);
 
+/**
+ * @brief CharToOemA's byte for a 1252 byte: 437's own where it has the
+ *        character, Windows 95's nearest otherwise
+ */
+uint8_t codepage_ansi_to_oem(uint8_t byte);
+
 #ifdef __cplusplus
 }
 #endif

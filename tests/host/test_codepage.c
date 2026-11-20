@@ -193,4 +193,33 @@ void test_codepage(void)
         }
     }
     host_expect("lower undoes upper for every pair", pairs);
+
+    /*
+     * CharToOemA's table (Q93OEM): ASCII as it is, every character 437 has at
+     * its own byte, and Windows 95's look-alikes for a few that it has not.
+     */
+    bool exact = true;
+    bool ascii = true;
+
+    for (uint32_t value = 0; value < 256; value++) {
+        uint16_t wide = 0;
+        uint8_t oem = 0;
+
+        if (value < 0x80 && codepage_ansi_to_oem((uint8_t) value) != value) {
+            ascii = false;
+        }
+        if (value >= 0x80 && codepage_to_unicode(CODEPAGE_ANSI, (uint8_t) value, &wide) &&
+            codepage_from_unicode(CODEPAGE_OEM, wide, &oem) &&
+            codepage_ansi_to_oem((uint8_t) value) != oem) {
+            exact = false;
+        }
+    }
+    host_expect("to OEM: ASCII as it is", ascii);
+    host_expect("to OEM: what 437 has, at its byte", exact);
+    host_expect("to OEM: E acute", codepage_ansi_to_oem(0xE9) == 0x82);
+    host_expect("to OEM: no-break space", codepage_ansi_to_oem(0xA0) == 0xFF);
+    host_expect("to OEM: A grave loses its accent", codepage_ansi_to_oem(0xC0) == 'A');
+    host_expect("to OEM: the euro's byte is a question mark", codepage_ansi_to_oem(0x80) == '?');
+    host_expect("to OEM: the section sign is 437's 0x15", codepage_ansi_to_oem(0xA7) == 0x15);
+    host_expect("to OEM: y diaeresis", codepage_ansi_to_oem(0xFF) == 0x98);
 }

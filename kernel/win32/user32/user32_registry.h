@@ -276,7 +276,8 @@ extern "C" {
     X(TileWindows, 20, 537)                                                                        \
     X(ArrangeIconicWindows, 4, 7)                                                                  \
     X(ExitWindowsEx, 8, 195)                                                                       \
-    X(DrawAnimatedRects, 16, 152)
+    X(DrawAnimatedRects, 16, 152)                                                                  \
+    X(CharToOemA, 8, 39)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

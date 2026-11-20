@@ -120,6 +120,66 @@ DWORD WINAPI u32_CharUpperBuffA(char *lpsz, DWORD cchLength)
     return done;
 }
 
+/* What a pass of CharToOemA reads and writes at once, within the kernel stack's budget. */
+#define OEM_WINDOW_SIZE 128U
+
+/*
+ * NULL for either string is FALSE with the last error left alone; a source
+ * that is not a readable string, or a destination that cannot take its length,
+ * is FALSE with ERROR_INVALID_PARAMETER; otherwise each byte goes through
+ * Windows 95's table and the terminator follows (Q93OEM). A byte is read
+ * before its place is written, so one string in place converts as two would.
+ *
+ * The destination is checked for the string's length alone, and a terminator
+ * that does not fit is a fault (PROVISIONAL); this ends the program there as
+ * the fault would. Q93OEM's source at 0x10 converts on Windows 95, whose first
+ * megabyte is the MS-DOS arena any program can read; here it is no readable
+ * string.
+ */
+BOOL WINAPI u32_CharToOemA(const char *lpszSrc, char *lpszDst)
+{
+    uint8_t window[OEM_WINDOW_SIZE];
+    uint32_t length = 0;
+    uint8_t byte = 0;
+
+    if (lpszSrc == NULL || lpszDst == NULL) {
+        return FALSE;
+    }
+    if (!process_user_string_readable(lpszSrc, 0xFFFFFFFFU)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    while (process_copy_in(&byte, lpszSrc + length, 1) && byte != 0) {
+        length++;
+    }
+    if (length != 0 && !process_user_writable(lpszDst, length)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+
+    for (uint32_t done = 0; done < length;) {
+        uint32_t chunk = length - done < OEM_WINDOW_SIZE ? length - done : OEM_WINDOW_SIZE;
+
+        if (!process_copy_in(window, lpszSrc + done, chunk)) {
+            process_abort("CharToOemA");
+        }
+        for (uint32_t index = 0; index < chunk; index++) {
+            window[index] = codepage_ansi_to_oem(window[index]);
+        }
+        if (!process_copy_out(lpszDst + done, window, chunk)) {
+            process_abort("CharToOemA");
+        }
+        done += chunk;
+    }
+
+    byte = 0;
+    if (!process_copy_out(lpszDst + length, &byte, 1)) {
+        process_abort("CharToOemA");
+    }
+
+    return TRUE;
+}
+
 /* The kind of error is not kept: the code alone is the last error (Q43USER, ex5 and ex6). */
 void WINAPI u32_SetLastErrorEx(DWORD dwErrCode, DWORD dwType)
 {
