@@ -252,6 +252,13 @@ void gui_paint_menu_bar(GfxSurface *surface, const GuiRegion *visible, RECT bar,
  *
  * @param selected A position, or GUI_MENU_NO_POSITION
  */
+/**
+ * @brief A popup item's submenu arrow alone, drawn over what its owner drew
+ *        there: Windows 95 draws it on an owner-drawn item too (Q82MDRW, MN05)
+ */
+void gui_paint_menu_item_arrow(GfxSurface *surface, const GuiRegion *visible, RECT place,
+                               bool highlighted);
+
 void gui_paint_menu_popup(GfxSurface *surface, const GuiRegion *visible, RECT popup,
                           const GuiMenu *menu, uint32_t selected);
 

@@ -65,7 +65,8 @@ void user32_delete_item(const GuiCall *call, uint32_t owner, const DELETEITEMSTR
  * font's height (Q39ODRAW mi: itemWidth 60 then 70, itemHeight 13 each
  * time). Without @p again only the items never asked are, as a menu bar's
  * are asked once (Q39ODRAW menu_bar: inside SetMenu's WM_NCCALCSIZE, not
- * DrawMenuBar's).
+ * DrawMenuBar's), and a popup's at its first open (Q82MDRW odraw2). A popup
+ * item is named by the menu it opens (82D:110-125).
  */
 void user32_menu_measure(const GuiCall *call, uint32_t owner, uint32_t handle, bool again)
 {
@@ -84,7 +85,7 @@ void user32_menu_measure(const GuiCall *call, uint32_t owner, uint32_t handle, b
         if (!gui_menu_owner_drawn(entry) || (entry->measured && !again)) {
             continue;
         }
-        item.itemID = entry->id;
+        item.itemID = entry->submenu != 0 ? entry->submenu : entry->id;
         item.itemHeight = (uint32_t) gfx_face_height(&face);
         item.itemData = entry->data;
         if (!user32_measure_item(call, owner, 0, &item)) {
@@ -128,16 +129,20 @@ void user32_draw_menu_item(const GuiCall *call, const User32MenuDraw *draw)
     }
 
     uint32_t hdc = dc->hdc;
+    /* A grayed item is disabled too (Q82MDRW: ODS_GRAYED|ODS_DISABLED). */
     uint32_t state = (draw->selected ? ODS_SELECTED : 0U) |
-                     ((entry->flags & GUI_MF_GRAYED) != 0 ? ODS_GRAYED : 0U) |
+                     ((entry->flags & GUI_MF_GRAYED) != 0 ? ODS_GRAYED | ODS_DISABLED : 0U) |
                      ((entry->flags & GUI_MF_DISABLED) != 0 ? ODS_DISABLED : 0U) |
                      ((entry->flags & GUI_MF_CHECKED) != 0 ? ODS_CHECKED : 0U);
-    DRAWITEMSTRUCT item = {
-        ODT_MENU,   0,
-        entry->id,  draw->action,
-        state,      draw->menu,
-        hdc,        gui_rect_offset(draw->rect, -draw->origin.x, -draw->origin.y),
-        entry->data};
+    DRAWITEMSTRUCT item = {ODT_MENU,
+                           0,
+                           entry->submenu != 0 ? entry->submenu : entry->id,
+                           draw->action,
+                           state,
+                           draw->menu,
+                           hdc,
+                           gui_rect_offset(draw->rect, -draw->origin.x, -draw->origin.y),
+                           entry->data};
 
     user32_draw_item(call, draw->owner, &item);
     gui_dc_free(&user32_desktop()->dcs, hdc);

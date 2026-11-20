@@ -1149,10 +1149,7 @@ void gui_paint_menu_popup(GfxSurface *surface, const GuiRegion *visible, RECT po
                 menu_text(surface, &clip, place.left + accelerator_left, text_y, drawn, tab, grayed,
                           highlighted, false);
             }
-            /*
-             * The submenu does not open beside it: popups do not cascade yet.
-             * A grayed item's arrow is the gray text's colour (PROVISIONAL).
-             */
+            /* A grayed item's arrow is the gray text's colour (PROVISIONAL). */
             if (item->submenu != 0) {
                 menu_arrow(surface, &clip, place,
                            gui_system_color(highlighted ? GUI_COLOR_HIGHLIGHTTEXT
@@ -1161,6 +1158,13 @@ void gui_paint_menu_popup(GfxSurface *surface, const GuiRegion *visible, RECT po
             }
         }
     }
+}
+
+void gui_paint_menu_item_arrow(GfxSurface *surface, const GuiRegion *visible, RECT place,
+                               bool highlighted)
+{
+    menu_arrow(surface, visible, place,
+               gui_system_color(highlighted ? GUI_COLOR_HIGHLIGHTTEXT : GUI_COLOR_MENUTEXT));
 }
 
 /*

@@ -387,6 +387,8 @@ static void draw_popup(const MenuLoop *loop)
     draw_popup_area(loop, loop->popup_rect);
 }
 
+static const GuiMenuItem *popup_item(const MenuLoop *loop, uint32_t position);
+
 /*
  * A popup's owner-drawn item drawn by the loop's owner, in a DC whose (0, 0)
  * is inside the popup's frame (Q39ODRAW menu_popup: rc=0,0,92,20).
@@ -416,6 +418,20 @@ static void draw_popup_item(const MenuLoop *loop, uint32_t position, uint32_t ac
     };
 
     user32_draw_menu_item(loop->call, &draw);
+
+    /* The arrow goes over the owner's drawing (Q82MDRW, MN05). */
+    const GuiMenuItem *item = popup_item(loop, position);
+    const GuiWindow *window = user32_window(loop->popup_window);
+    GfxSurface *surface = user32_surface();
+
+    if (item != NULL && item->submenu != 0 && window != NULL && surface != NULL) {
+        GuiRegion visible;
+
+        user32_visible(window, draw.rect, &visible);
+        user32_draw_begin(&visible);
+        gui_paint_menu_item_arrow(surface, &visible, draw.rect, draw.selected);
+        user32_draw_end();
+    }
 }
 
 /*
@@ -461,10 +477,10 @@ static void draw_owed_items(MenuLoop *loop)
     }
 }
 
-/* A popup's size, its owner-drawn items measured first, each time it opens (PROVISIONAL). */
+/* A popup's size, its owner-drawn items measured first, the first time it opens (Q82MDRW). */
 static bool popup_size(MenuLoop *loop, uint32_t popup, int32_t *width_out, int32_t *height_out)
 {
-    user32_menu_measure(loop->call, loop->owner, popup, true);
+    user32_menu_measure(loop->call, loop->owner, popup, false);
 
     const GuiMenu *menu = gui_menu_find(menus(), popup);
 
