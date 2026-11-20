@@ -28,7 +28,8 @@ extern "C" {
     X(RegisterShellHook)                                                                           \
     X(SHFree)                                                                                      \
     X(RunFileDlg)                                                                                  \
-    X(ExitWindowsDialog)
+    X(ExitWindowsDialog)                                                                           \
+    X(FindExecutableA)
 
 LONG WINAPI sh32_ShellAboutA(DWORD hWnd, const char *szApp, const char *szOtherStuff, DWORD hIcon);
 
@@ -53,6 +54,7 @@ DWORD WINAPI sh32_RunFileDlg(DWORD hwndOwner, DWORD hIcon, const char *lpszDir,
                              const char *lpszTitle, const char *lpszDesc, DWORD uFlags);
 DWORD WINAPI sh32_ExitWindowsDialog(DWORD hwndOwner);
 
+DWORD WINAPI sh32_FindExecutableA(const char *lpFile, const char *lpDirectory, char *lpResult);
 DWORD WINAPI sh32_ShellExecuteA(DWORD hwnd, const char *lpOperation, const char *lpFile,
                                 const char *lpParameters, const char *lpDirectory, LONG nShowCmd);
 

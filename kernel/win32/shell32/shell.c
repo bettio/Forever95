@@ -26,6 +26,9 @@
 #define SE_ERR_PNF 3U
 #define SE_ERR_OOM 8U
 #define SE_ERR_NOASSOC 31U
+
+/* FindExecutableA's answer when it found a program, what Windows 95 gives (Q93FEXE). */
+#define FOUND_EXECUTABLE 42U
 #define WS_EX_ACCEPTFILES 0x00000010U
 
 /* What a start answers, as WinExec's does: above 32 (PROVISIONAL, B4). */
@@ -127,6 +130,141 @@ static uint32_t document_command(const char *verb, const char *extension, const 
     }
 
     return 0;
+}
+
+/* The program a command starts: its first word, or what its opening quotes hold. */
+static void command_program(const char *command, char *out, size_t size)
+{
+    size_t length = 0;
+    char end = ' ';
+
+    if (*command == '"') {
+        end = '"';
+        command++;
+    }
+    while (command[length] != '\0' && command[length] != end && length + 1 < size) {
+        out[length] = command[length];
+        length++;
+    }
+    out[length] = '\0';
+}
+
+/* The extensions whose files run themselves rather than open with a class's command. */
+static bool runs_itself(const char *extension)
+{
+    static const char *const programs[] = {".EXE", ".COM", ".BAT", ".PIF"};
+
+    for (uint32_t index = 0; index < sizeof(programs) / sizeof(programs[0]); index++) {
+        if (libk_strcasecmp(extension, programs[index]) == 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/*
+ * Q93FEXE: the name, found in lpDirectory when one is given and in the
+ * current folder otherwise, must be there: 2 with the error 2 when it or its
+ * folder is not, 3 for a folder on its way. A program answers 42 with its own
+ * path in short form; a document 42 with the program its class's open command
+ * starts, as the registry spells it, and the last error 0; a name with no
+ * extension 31 with the error 2, and one no class takes 31. The result is
+ * emptied for any answer but 42. PROVISIONAL: an empty name, which Windows 95
+ * answered with 42 and its COMMAND.COM.
+ */
+static uint32_t find_executable(const char *file, const char *directory, char *result)
+{
+    static char full[FILE_PATH_MAX];
+    static char joined[FILE_PATH_MAX];
+    static char long_form[FILE_PATH_MAX];
+    static char path[KEY_PATH_MAX];
+    static char template_text[COMMAND_MAX];
+    char class_name[CLASS_MAX];
+    const char *extension = NULL;
+    uint32_t attributes = 0;
+    int32_t part;
+
+    result[0] = '\0';
+    joined[0] = '\0';
+    if (directory[0] != '\0' && !(file[0] != '\0' && (file[1] == ':' || file[0] == '\\'))) {
+        if (!append(joined, sizeof(joined), directory) ||
+            (directory[strlen(directory) - 1] != '\\' && !append(joined, sizeof(joined), "\\"))) {
+            thread_set_last_error(ERROR_FILE_NOT_FOUND);
+            return SE_ERR_FNF;
+        }
+    }
+    if (!append(joined, sizeof(joined), file) ||
+        process_path_full(joined, full, &part) != FilePathOk) {
+        thread_set_last_error(ERROR_FILE_NOT_FOUND);
+        return SE_ERR_FNF;
+    }
+
+    DWORD error = volume_exists((uint8_t) full[0]) ? kernel32_served_attributes(full, &attributes)
+                                                   : ERROR_FILE_NOT_FOUND;
+
+    if (error == ERROR_PATH_NOT_FOUND && directory[0] != '\0' &&
+        process_path_full(directory, long_form, &part) == FilePathOk &&
+        kernel32_served_attributes(long_form, &attributes) != ERROR_SUCCESS) {
+        error = ERROR_FILE_NOT_FOUND;
+    }
+    if (error != ERROR_SUCCESS) {
+        thread_set_last_error(error == ERROR_PATH_NOT_FOUND ? ERROR_PATH_NOT_FOUND
+                                                            : ERROR_FILE_NOT_FOUND);
+        return SE_ERR_FNF;
+    }
+    for (const char *at = full; *at != '\0'; at++) {
+        if (*at == '.') {
+            extension = at;
+        } else if (*at == '\\') {
+            extension = NULL;
+        }
+    }
+    if (extension == NULL) {
+        thread_set_last_error(ERROR_FILE_NOT_FOUND);
+        return SE_ERR_NOASSOC;
+    }
+    if (runs_itself(extension)) {
+        return kernel32_path_forms(full, long_form, result) == ERROR_SUCCESS ? FOUND_EXECUTABLE
+                                                                             : SE_ERR_FNF;
+    }
+    path[0] = '\0';
+    if (!append(path, sizeof(path), CLASSES) || !append(path, sizeof(path), extension) ||
+        !class_value(path, class_name, sizeof(class_name))) {
+        return SE_ERR_NOASSOC;
+    }
+    path[0] = '\0';
+    if (!append(path, sizeof(path), CLASSES) || !append(path, sizeof(path), class_name) ||
+        !append(path, sizeof(path), "\\shell\\open\\command") ||
+        !class_value(path, template_text, sizeof(template_text))) {
+        return SE_ERR_NOASSOC;
+    }
+    command_program(template_text, result, FILE_PATH_MAX);
+    thread_set_last_error(ERROR_SUCCESS);
+
+    return FOUND_EXECUTABLE;
+}
+
+DWORD WINAPI sh32_FindExecutableA(const char *lpFile, const char *lpDirectory, char *lpResult)
+{
+    static char file[FILE_PATH_MAX];
+    static char directory[FILE_PATH_MAX];
+    static char result[FILE_PATH_MAX];
+
+    directory[0] = '\0';
+    if (!copy_in(file, sizeof(file), lpFile) ||
+        (lpDirectory != NULL && !copy_in(directory, sizeof(directory), lpDirectory))) {
+        thread_set_last_error(ERROR_FILE_NOT_FOUND);
+        return SE_ERR_FNF;
+    }
+
+    uint32_t answer = find_executable(file, directory, result);
+
+    if (!process_copy_out(lpResult, result, (uint32_t) strlen(result) + 1)) {
+        return SE_ERR_FNF;
+    }
+
+    return answer;
 }
 
 static uint32_t answer_of(DWORD error)

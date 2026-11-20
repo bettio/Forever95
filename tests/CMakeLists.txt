@@ -8353,6 +8353,27 @@ if(FOREVER95_GUI)
         TIMEOUT 60
         LABELS win32)
 
+    # FindExecutableA (Q93FEXE, Q93WRAR.EXE /findexe) over a folder the probe
+    # makes on C:: a document with an association, by its full path, in lower
+    # case and by its long name, a program and a batch file, no association, no
+    # extension, a file or folder not there, and the current folder. Replaced:
+    # Windows 95's txtfile command names C:\WINDOWS\NOTEPAD.EXE, ours
+    # notepad.exe; and an empty name, which Windows 95 answered with its
+    # COMMAND.COM (PROVISIONAL here: no extension, 31).
+    forever95_add_w95t_test(Q93FEXE
+        "893d79e13e07e82644cb84fe9b6f28e72dfdd5b18e474d0ea5927b5fb1ccad31"
+        DISK w95t
+        SKIP "\\|env2?\\|"
+        REPLACE "|res=C:\\WINDOWS\\NOTEPAD.EXE|" "|res=notepad.exe|"
+                "Q93FEXE|fexe|c=empty|r=42|err=0x00000002|r0=0x00000043"
+                "Q93FEXE|fexe|c=empty|r=31|err=0x00000002|r0=0x00000000"
+                "Q93FEXE|fexer|c=empty|res=C:\\WINDOWS\\COMMAND.com|cd=C:\\W95T"
+                "Q93FEXE|fexer|c=empty|res=|cd=C:\\W95T"
+        MASK "(\\|fexe\\|c=(txt|txtpath|lower|long|cwd)\\|r=42\\|err=0x00000000\\|r0=)0x[0-9A-F]+$"
+             "\\1first"
+        TIMEOUT 60
+        LABELS win32)
+
     # A list box's other modes (Q38LBOX): several selected items, columns, a
     # horizontal extent, and a sorted box that asks its parent about keys
     # (ADR-151). Replaced, as the reference machine's: its console (after=)
