@@ -36,7 +36,6 @@ typedef enum
     SystemDllUser32,
     SystemDllGdi32,
     SystemDllShell32,
-    SystemDllComdlg32,
 #endif
     SystemDllAdvapi32,
     SystemDllCount
@@ -98,19 +97,6 @@ static void describe(void)
         .ordinal_base = SHELL32_REGISTRY_ORDINAL_BASE,
     };
     dlls[SystemDllShell32].aliases = shell32_registry_aliases(&dlls[SystemDllShell32].alias_count);
-    dlls[SystemDllComdlg32] = (SysDllImage) {
-        .export_name = "comdlg32.dll",
-        .base = COMDLG32_IMAGE_BASE,
-        .first_id = 4 * SYSCALL_NAMESPACE_SIZE,
-        .count = comdlg32_registry_count(),
-        .name = comdlg32_registry_name,
-        .arg_bytes = comdlg32_registry_arg_bytes,
-        .ordinal = comdlg32_registry_ordinal,
-        .ordinals = COMDLG32_REGISTRY_ORDINALS,
-        .ordinal_base = COMDLG32_REGISTRY_ORDINAL_BASE,
-    };
-    dlls[SystemDllComdlg32].aliases =
-        comdlg32_registry_aliases(&dlls[SystemDllComdlg32].alias_count);
 #endif
     dlls[SystemDllAdvapi32] = (SysDllImage) {
         .export_name = "ADVAPI32.dll",

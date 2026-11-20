@@ -15,22 +15,39 @@
 # CONSOLE.EXE; DIRECTORY is its folder under programs/; RESOURCES a resource
 # script, there or made by the build, and RESOURCE_INPUTS the files it
 # names; HEADERS headers the build makes, which the sources include by name.
+#
+# LIBRARY makes it a DLL instead: EXPORTS is its .def of exports, with their
+# ordinals, IMAGE_BASE where it asks to be loaded, ENTRY its DllMain's
+# symbol; it keeps its relocations, as a DLL must, and is checked as one.
 function(forever95_build_program)
-    cmake_parse_arguments(PROGRAM "CONSOLE" "NAME;DIRECTORY;RESOURCES;OUT_VARIABLE"
+    cmake_parse_arguments(PROGRAM "CONSOLE;LIBRARY"
+        "NAME;DIRECTORY;RESOURCES;OUT_VARIABLE;EXPORTS;IMAGE_BASE;ENTRY"
         "SOURCES;IMPORTS;HEADERS;RESOURCE_INPUTS" ${ARGN})
 
     set(source_dir "${CMAKE_SOURCE_DIR}/programs/${PROGRAM_DIRECTORY}")
     set(build_dir "${CMAKE_BINARY_DIR}/programs/${PROGRAM_DIRECTORY}")
     set(program_file "${CMAKE_BINARY_DIR}/programs/${PROGRAM_NAME}")
 
-    if(PROGRAM_CONSOLE)
+    if(PROGRAM_LIBRARY)
+        set(subsystem windows:4.0)
+        set(entry "${PROGRAM_ENTRY}")
+        set(verify_kind --library --image-base "${PROGRAM_IMAGE_BASE}"
+            --exports-path "${source_dir}/${PROGRAM_EXPORTS}")
+        set(link_shape --dll --kill-at --image-base "${PROGRAM_IMAGE_BASE}"
+            --enable-reloc-section --disable-dynamicbase)
+        set(link_exports "${source_dir}/${PROGRAM_EXPORTS}")
+    elseif(PROGRAM_CONSOLE)
         set(subsystem console:4.0)
         set(entry mainCRTStartup)
         set(verify_kind "")
+        set(link_shape --image-base 0x400000 --disable-reloc-section)
+        set(link_exports "")
     else()
         set(subsystem windows:4.0)
         set(entry WinMainCRTStartup)
         set(verify_kind --gui)
+        set(link_shape --image-base 0x400000 --disable-reloc-section)
+        set(link_exports "")
     endif()
 
     file(MAKE_DIRECTORY "${build_dir}")
@@ -105,13 +122,14 @@ function(forever95_build_program)
     add_custom_command(
         OUTPUT "${program_file}"
         COMMAND "${FOREVER95_FIXTURE_LD}" -m i386pe --subsystem ${subsystem}
-                -e ${entry} --image-base 0x400000 --disable-reloc-section
-                ${objects} ${resource_inputs} ${import_libraries} -o "${program_file}"
+                -e ${entry} ${link_shape}
+                ${objects} ${link_exports} ${resource_inputs} ${import_libraries}
+                -o "${program_file}"
         COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
                 verify "${program_file}" --profile minimal ${verify_kind}
                 --report "${program_file}.txt" --entry ${entry} ${report_sources}
                 ${verify_imports}
-        DEPENDS ${objects} ${resource_inputs} ${import_libraries}
+        DEPENDS ${objects} ${link_exports} ${resource_inputs} ${import_libraries}
                 "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
         COMMENT "Linking and checking ${PROGRAM_NAME}"
         VERBATIM)

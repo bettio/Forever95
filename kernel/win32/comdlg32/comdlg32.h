@@ -14,6 +14,16 @@ extern "C" {
 #include "abi.h"
 #include "comdlg32_registry.h"
 
+/*
+ * COMDLG32.DLL itself, ring 3 code built from programs/comdlg32 and carried
+ * in the GUI kernel's image, which every boot's catalog holds (ADR-209). Its
+ * exports enter the bodies below by their numbers.
+ */
+#define COMDLG32_LIBRARY_NAME "COMDLG32.DLL"
+
+extern const uint8_t comdlg32_image[];
+extern const uint8_t comdlg32_image_end[];
+
 /* The COMDLG32 exports that have a body, which the syscall table is built from. */
 #define COMDLG32_BODIES(X)                                                                         \
     X(GetOpenFileNameA)                                                                            \

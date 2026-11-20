@@ -20,6 +20,20 @@ if(NOT FOREVER95_GUI)
     return()
 endif()
 
+# COMDLG32.DLL, ours, in ring 3 at Windows 95's base and with its ordinals
+# (ADR-209). The kernel carries it in its image and puts it in every boot's
+# catalog, as the system DLL it replaces was in every boot.
+forever95_build_program(
+    NAME COMDLG32.DLL
+    DIRECTORY comdlg32
+    LIBRARY
+    EXPORTS comdlg32.def
+    IMAGE_BASE 0x7FE90000
+    ENTRY _DllMain@12
+    SOURCES comdlg32.c
+    OUT_VARIABLE comdlg32_library)
+set(FOREVER95_COMDLG32_LIBRARY "${comdlg32_library}" PARENT_SCOPE)
+
 # The console window draws its own glyphs: Spleen's through code page 437,
 # and drawings of the bytes whose characters Spleen lacks.
 set(console_glyphs "${CMAKE_CURRENT_BINARY_DIR}/console/console_glyphs.h")

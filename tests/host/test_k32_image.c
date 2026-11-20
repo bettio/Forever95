@@ -245,17 +245,6 @@ static void test_gui_dlls(void)
         .ordinals = SHELL32_REGISTRY_ORDINALS,
         .ordinal_base = SHELL32_REGISTRY_ORDINAL_BASE,
     };
-    SysDllImage comdlg32 = {
-        .export_name = "comdlg32.dll",
-        .base = COMDLG32_IMAGE_BASE,
-        .first_id = 0x4000,
-        .count = comdlg32_registry_count(),
-        .name = comdlg32_registry_name,
-        .arg_bytes = comdlg32_registry_arg_bytes,
-        .ordinal = comdlg32_registry_ordinal,
-        .ordinals = COMDLG32_REGISTRY_ORDINALS,
-        .ordinal_base = COMDLG32_REGISTRY_ORDINAL_BASE,
-    };
     SysDllImage advapi32 = {
         .export_name = "ADVAPI32.dll",
         .base = ADVAPI32_IMAGE_BASE,
@@ -270,12 +259,10 @@ static void test_gui_dlls(void)
 
     user32.aliases = user32_registry_aliases(&user32.alias_count);
     shell32.aliases = shell32_registry_aliases(&shell32.alias_count);
-    comdlg32.aliases = comdlg32_registry_aliases(&comdlg32.alias_count);
 
     check_gui_dll("USER32", &user32);
     check_gui_dll("GDI32", &gdi32);
     check_gui_dll("SHELL32", &shell32);
-    check_gui_dll("COMDLG32", &comdlg32);
     check_gui_dll("ADVAPI32", &advapi32);
     host_expect(
         "Windows 95's tables: USER32 580 from #1, GDI32 335 from #100, SHELL32 1216 from #2",
@@ -298,11 +285,11 @@ static void test_gui_dlls(void)
                 user32_registry_user_entry(User32IndexDispatchMessageA) ==
                         USER32_CODE_DISPATCH_MESSAGE &&
                     user32_registry_user_entry(User32IndexGetMessageA) == SYSDLL_IMAGE_THUNKED);
-    host_expect("the six images do not overlap",
+    /* COMDLG32 is a DLL of its own now, at Windows 95's base (ADR-209). */
+    host_expect("the five images do not overlap",
                 USER32_IMAGE_BASE + SYSDLL_IMAGE_MAX_SIZE <= K32_IMAGE_BASE &&
                     SHELL32_IMAGE_BASE + SYSDLL_IMAGE_MAX_SIZE <= USER32_IMAGE_BASE &&
-                    COMDLG32_IMAGE_BASE + SYSDLL_IMAGE_MAX_SIZE <= SHELL32_IMAGE_BASE &&
-                    GDI32_IMAGE_BASE + SYSDLL_IMAGE_MAX_SIZE <= COMDLG32_IMAGE_BASE &&
+                    GDI32_IMAGE_BASE + SYSDLL_IMAGE_MAX_SIZE <= SHELL32_IMAGE_BASE &&
                     ADVAPI32_IMAGE_BASE + SYSDLL_IMAGE_MAX_SIZE <= GDI32_IMAGE_BASE);
 }
 

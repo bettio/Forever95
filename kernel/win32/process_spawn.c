@@ -69,6 +69,16 @@ static bool find_library(void *context, const char *canonical, PhysRange *file_o
         }
     }
 
+    char builtin[BOOT_MODULE_NAME_SIZE];
+    char library[MODULES_NAME_SIZE];
+
+    if (catalog->has_builtin &&
+        boot_object_file_name(&catalog->builtin, builtin, sizeof(builtin)) &&
+        modules_canonical_name(builtin, library) && strcmp(library, canonical) == 0) {
+        *file_out = catalog->builtin.bytes;
+        return true;
+    }
+
     return false;
 }
 

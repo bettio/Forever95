@@ -57,6 +57,13 @@ typedef struct
     size_t objects_len;
     /* The single reservation every object's bytes lie in. */
     PhysRange storage;
+    /*
+     * A library the kernel carries in its own image, beside the modules and
+     * in a reservation of its own: COMDLG32.DLL in a GUI build (ADR-209). It
+     * is looked for after the modules, so that a boot's own copy wins.
+     */
+    BootObject builtin;
+    bool has_builtin;
 } BootObjectCatalog;
 
 /**
@@ -78,6 +85,19 @@ typedef struct
  */
 boot_objects_error_t boot_objects_build(BootObjectCatalog *catalog, const BootInfo *info,
                                         PhysAllocator *allocator, PhysRange kernel);
+
+/**
+ * @brief Put a library the kernel carries in its own image into the catalog
+ *
+ * Its bytes are copied into a reservation of their own, held and checked as
+ * the modules' are, once the catalog holds the modules.
+ *
+ * @param name The file name it is found by, such as COMDLG32.DLL
+ * @return BootObjectsOk, or BootObjectsNoMemory
+ */
+boot_objects_error_t boot_objects_add_builtin(BootObjectCatalog *catalog, const char *name,
+                                              const uint8_t *bytes, uint32_t size,
+                                              PhysAllocator *allocator);
 
 /**
  * @brief Locate an object by the file name its module was given

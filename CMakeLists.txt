@@ -559,6 +559,20 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     add_subdirectory(programs)
 endif()
 
+# A GUI kernel carries our COMDLG32.DLL, built above from programs/, in its
+# own image, and puts it into every boot's catalog (ADR-209).
+if(FOREVER95_GUI)
+    if(NOT FOREVER95_COMDLG32_LIBRARY)
+        message(FATAL_ERROR "a GUI build needs the PE toolchain, for COMDLG32.DLL")
+    endif()
+    set(comdlg32_blob "${CMAKE_BINARY_DIR}/generated/comdlg32_image.S")
+    file(CONFIGURE OUTPUT "${comdlg32_blob}" CONTENT
+        ".section .rodata\n.balign 4\n.globl comdlg32_image\ncomdlg32_image:\n.incbin \"${FOREVER95_COMDLG32_LIBRARY}\"\n.globl comdlg32_image_end\ncomdlg32_image_end:\n")
+    target_sources(forever95_core PRIVATE "${comdlg32_blob}")
+    set_source_files_properties("${comdlg32_blob}" PROPERTIES
+        OBJECT_DEPENDS "${FOREVER95_COMDLG32_LIBRARY}")
+endif()
+
 # Native components are built by the kernel's own compiler, so every tree has them.
 add_subdirectory(components)
 

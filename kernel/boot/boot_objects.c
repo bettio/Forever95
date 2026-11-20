@@ -106,6 +106,30 @@ boot_objects_error_t boot_objects_build(BootObjectCatalog *catalog, const BootIn
     return BootObjectsOk;
 }
 
+boot_objects_error_t boot_objects_add_builtin(BootObjectCatalog *catalog, const char *name,
+                                              const uint8_t *bytes, uint32_t size,
+                                              PhysAllocator *allocator)
+{
+    BootObject *object = &catalog->builtin;
+    PhysRange range;
+    size_t length = strlen(name);
+
+    if (length >= sizeof(object->name) ||
+        phys_allocate_aligned_range(allocator, align_up(size, BOOT_OBJECT_ALIGNMENT),
+                                    STORAGE_ALIGNMENT, &range) != PhysOk) {
+        return BootObjectsNoMemory;
+    }
+    memset(object, 0, sizeof(*object));
+    memcpy(object->name, name, length + 1);
+    object->bytes.base = range.base;
+    object->bytes.size = size;
+    memcpy(phys_to_virt(range.base), bytes, size);
+    object->checksum = boot_objects_checksum(boot_object_data(object), size);
+    catalog->has_builtin = true;
+
+    return BootObjectsOk;
+}
+
 const BootObject *boot_objects_find(const BootObjectCatalog *catalog, const char *name)
 {
     for (size_t i = 0; i < catalog->objects_len; i++) {
@@ -166,5 +190,7 @@ bool boot_objects_intact(const BootObjectCatalog *catalog)
         }
     }
 
-    return true;
+    return !catalog->has_builtin ||
+           boot_objects_checksum(boot_object_data(&catalog->builtin),
+                                 catalog->builtin.bytes.size) == catalog->builtin.checksum;
 }
