@@ -1229,6 +1229,10 @@
 #define APP_USER_MENU_CASCADE_MOUSE_CHOOSE 0x0010
 #define APP_USER_MENU_CASCADE_HOVER 0x0020
 
+/* user.menu_sends, one bit per check the sends-inside-loops program makes (run 9, part C). */
+#define APP_USER_MENU_SENDS_MENU 0x0001
+#define APP_USER_MENU_SENDS_MOVE 0x0002
+
 /* k32.selectors, one bit per check the 16:16 pointer program makes (C2, ADR-165). */
 #define APP_SELECTORS_MAP 0x0001
 #define APP_SELECTORS_MAP_IN_FRAME 0x0002

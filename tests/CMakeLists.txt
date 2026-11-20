@@ -11012,6 +11012,32 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A send from another thread is answered inside a menu's loop and the
+    # keyboard move's, as Windows 95 answers it (run 9's answers, part C).
+    forever95_build_pe_fixture(
+        NAME app_user_menu_sends
+        SOURCE app_user_menu_sends.c
+        DEF kernel32_menu_sends.def
+        LIBRARIES user32_menu_sends.def
+        PROFILE minimal
+        OUT_VARIABLE user_menu_sends_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.menu_sends
+        ALSO_CPU 486
+        APP "${user_menu_sends_fixture}"
+        LABELS "gui;win32;input"
+        EXPECT
+            "TEST_BEGIN: user.menu_sends"
+            "CHECK: user_menu_sends_menu PASS"
+            "CHECK: user_menu_sends_move PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Two processes' windows placed as Q09EXPOS's are, the lower one clicked
     # by the host where the upper one does not cover it.
     forever95_build_pe_fixture(

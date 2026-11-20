@@ -592,6 +592,15 @@ static void wait_on_queue(const GuiCall *call, bool timed, uint32_t deadline)
         return;
     }
 
+    /*
+     * A modal loop, the menus', moving and sizing among them, answers what
+     * other threads send it before it waits, as Windows 95's do (run 9's
+     * answers, part C): a sender is not kept waiting until the loop ends.
+     */
+    if (deliver_send(call, queue)) {
+        return;
+    }
+
     notice_settled();
 
     ThreadWait *wait = &call->context.thread->wait;
