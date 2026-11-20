@@ -295,6 +295,43 @@ int32_t gui_listbox_sorted_index(const GuiListBox *list, const char *text, uint3
     return gui_listbox_sorted_position(list, compare_text, &added);
 }
 
+/* A listed name's kind, in LB_DIR's order: a file, a folder in brackets, a drive. */
+static uint32_t dir_rank(const char *text, uint32_t length)
+{
+    if (length == 0 || text[0] != '[') {
+        return 0;
+    }
+
+    return length > 1 && text[1] == '-' ? 2U : 1U;
+}
+
+static int32_t compare_dir_text(void *context, const GuiListBox *list, int32_t index)
+{
+    SortedText *added = context;
+    uint32_t item_length = 0;
+    const char *item = gui_listbox_text(list, index, &item_length);
+
+    if (item == NULL) {
+        return -1;
+    }
+
+    uint32_t item_rank = dir_rank(item, item_length);
+    uint32_t added_rank = dir_rank(added->bytes, added->length);
+
+    if (item_rank != added_rank) {
+        return item_rank > added_rank ? 1 : -1;
+    }
+
+    return compare_text(context, list, index);
+}
+
+int32_t gui_listbox_dir_index(const GuiListBox *list, const char *text, uint32_t length)
+{
+    SortedText added = {text, length};
+
+    return gui_listbox_sorted_position(list, compare_dir_text, &added);
+}
+
 int32_t gui_listbox_delete(GuiListBox *list, int32_t index, uint32_t *data_out)
 {
     if (!valid(list, index)) {

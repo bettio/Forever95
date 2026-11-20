@@ -265,7 +265,8 @@ extern "C" {
     X(ExitWindowsEx)                                                                               \
     X(DrawAnimatedRects)                                                                           \
     X(CharToOemA)                                                                                  \
-    X(EnumThreadWindows)
+    X(EnumThreadWindows)                                                                           \
+    X(DlgDirListA)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -434,6 +435,8 @@ BOOL WINAPI u32_BringWindowToTop(DWORD hWnd);
 BOOL WINAPI u32_EnumWindows(DWORD lpEnumFunc, LONG lParam);
 BOOL WINAPI u32_EnumChildWindows(DWORD hWndParent, DWORD lpEnumFunc, LONG lParam);
 BOOL WINAPI u32_EnumThreadWindows(DWORD dwThreadId, DWORD lpfn, LONG lParam);
+int WINAPI u32_DlgDirListA(DWORD hDlg, char *lpPathSpec, int nIDListBox, int nIDStaticPath,
+                           UINT uFileType);
 DWORD WINAPI u32_GetClassLongA(DWORD hWnd, LONG nIndex);
 DWORD WINAPI u32_SetClassLongA(DWORD hWnd, LONG nIndex, LONG dwNewLong);
 BOOL WINAPI u32_SetPropA(DWORD hWnd, const char *lpString, DWORD hData);

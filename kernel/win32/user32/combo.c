@@ -66,6 +66,7 @@
 #define WS_EX_TOOLWINDOW 0x00000080U
 
 #define LB_ADDSTRING 0x0180U
+#define LB_DIR 0x018DU
 #define LB_INSERTSTRING 0x0181U
 #define LB_DELETESTRING 0x0182U
 #define LB_RESETCONTENT 0x0184U
@@ -90,6 +91,7 @@
 #define CB_LIMITTEXT 0x0141U
 #define CB_SETEDITSEL 0x0142U
 #define CB_ADDSTRING 0x0143U
+#define CB_DIR 0x0145U
 #define CB_DELETESTRING 0x0144U
 #define CB_GETCOUNT 0x0146U
 #define CB_GETCURSEL 0x0147U
@@ -2039,6 +2041,9 @@ uint32_t user32_combo_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mes
         return get_text(call, hwnd, message, wparam, lparam);
     case CB_ADDSTRING:
         return to_list(call, hwnd, LB_ADDSTRING, wparam, lparam);
+    case CB_DIR:
+        /* The list lists, as LB_DIR does, and answers the same (Q93WRAR cbexdrv, cbtxt). */
+        return to_list(call, hwnd, LB_DIR, wparam, lparam);
     case CB_INSERTSTRING:
         return to_list(call, hwnd, LB_INSERTSTRING, wparam, lparam);
     case CB_DELETESTRING:

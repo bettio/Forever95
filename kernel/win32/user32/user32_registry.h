@@ -278,7 +278,8 @@ extern "C" {
     X(ExitWindowsEx, 8, 195)                                                                       \
     X(DrawAnimatedRects, 16, 152)                                                                  \
     X(CharToOemA, 8, 39)                                                                           \
-    X(EnumThreadWindows, 12, 189)
+    X(EnumThreadWindows, 12, 189)                                                                  \
+    X(DlgDirListA, 20, 142)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

@@ -788,6 +788,57 @@ DWORD WINAPI k32_GetCurrentDirectoryA(DWORD nBufferLength, char *lpBuffer)
     return length;
 }
 
+/* A served drive's folder made current, by SetCurrentDirectoryA's rules below. */
+static DWORD change_served(char full[FILE_PATH_MAX])
+{
+    uint32_t attributes = 0;
+    DWORD error = ask_named(FS_OP_ATTRIBUTES, full, NULL, 0, &attributes);
+
+    if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) {
+        return ERROR_FILE_NOT_FOUND;
+    }
+    if (error == ERROR_SUCCESS && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+        return ERROR_DIRECTORY;
+    }
+    if (error == ERROR_SUCCESS) {
+        drop_separator(full);
+        process_set_current_directory_of(process_current(), full);
+    }
+
+    return error;
+}
+
+/*
+ * DlgDirListA's change of folder (Q93WRAR path, bare, nodir: 2). A drive no
+ * server serves keeps its root as the current folder, as SetCurrentDirectoryA
+ * finds it (PROVISIONAL: its other names).
+ */
+DWORD kernel32_change_directory(const char *name)
+{
+    char full[FILE_PATH_MAX];
+    int32_t part;
+
+    if (process_path_full(name, full, &part) != FilePathOk) {
+        return ERROR_FILENAME_EXCED_RANGE;
+    }
+    if (!volume_exists((uint8_t) full[0])) {
+        return full[3] == '\0' ? ERROR_SUCCESS : ERROR_FILE_NOT_FOUND;
+    }
+
+    return change_served(full);
+}
+
+bool kernel32_is_folder(const char *name)
+{
+    char full[FILE_PATH_MAX];
+    int32_t part;
+    uint32_t attributes = 0;
+
+    return process_path_full(name, full, &part) == FilePathOk && volume_exists((uint8_t) full[0]) &&
+           ask_named(FS_OP_ATTRIBUTES, full, NULL, 0, &attributes) == ERROR_SUCCESS &&
+           (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+
 /*
  * Q56DIR cd: on a served drive, any directory, kept as it was spelt, alias
  * and all, its trailing '\\' dropped; one that is not there 2, a file 267.
@@ -797,24 +848,12 @@ BOOL WINAPI k32_SetCurrentDirectoryA(const char *lpPathName)
 {
     char full[FILE_PATH_MAX];
     DWORD error = ERROR_SUCCESS;
-    uint32_t attributes = 0;
 
     switch (served_name(lpPathName, full, &error)) {
     case NameRefused:
         return answered(error);
     case NameServed:
-        error = ask_named(FS_OP_ATTRIBUTES, full, NULL, 0, &attributes);
-        if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) {
-            return answered(ERROR_FILE_NOT_FOUND);
-        }
-        if (error == ERROR_SUCCESS && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
-            return answered(ERROR_DIRECTORY);
-        }
-        if (error == ERROR_SUCCESS) {
-            drop_separator(full);
-            process_set_current_directory_of(process_current(), full);
-        }
-        return answered(error);
+        return answered(change_served(full));
     case NameUnserved:
     default:
         break;
@@ -1449,6 +1488,54 @@ static DWORD entry_names_of(const char *full, char *long_out, uint32_t long_size
     volume_end(slot);
 
     return error;
+}
+
+DWORD kernel32_list_entries(const char *full, Kernel32ListEntry *entries, uint32_t capacity,
+                            uint32_t *count_out)
+{
+    volume_result_t result;
+    uint8_t letter = (uint8_t) full[0];
+
+    *count_out = 0;
+    if (!volume_exists(letter)) {
+        return ERROR_SUCCESS;
+    }
+
+    FsSlot *slot = volume_begin(letter, &result);
+
+    if (slot == NULL) {
+        return ERROR_NOT_READY;
+    }
+    slot->op = FS_OP_FIND_FIRST;
+    memcpy(slot->name, full + 2, strlen(full + 2) + 1);
+
+    DWORD error = volume_ask(slot) == VolumeAnswered ? slot->error : ERROR_NOT_READY;
+    uint32_t search = slot->results[0];
+
+    while (error == ERROR_SUCCESS && found_entry(slot)) {
+        const FsFindEntry *entry = (const FsFindEntry *) slot->data;
+
+        if (*count_out < capacity) {
+            copy_entry_name(entries[*count_out].name, sizeof(entries[*count_out].name),
+                            entry->alias[0] != '\0' ? entry->alias : entry->name);
+            entries[*count_out].attributes = (uint8_t) entry->attributes;
+            (*count_out)++;
+        }
+        volume_end(slot);
+        slot = volume_begin(letter, &result);
+        if (slot == NULL) {
+            return ERROR_NOT_READY;
+        }
+        slot->op = FS_OP_FIND_NEXT;
+        slot->arguments[0] = search;
+        error = volume_ask(slot) == VolumeAnswered ? slot->error : ERROR_NOT_READY;
+    }
+    volume_end(slot);
+    if (*count_out != 0 || error == ERROR_NO_MORE_FILES) {
+        volume_tell(letter, FS_OP_FIND_CLOSE, search);
+    }
+
+    return error == ERROR_NO_MORE_FILES || error == ERROR_FILE_NOT_FOUND ? ERROR_SUCCESS : error;
 }
 
 static DWORD short_name_of(const char *full, char *out, uint32_t size)

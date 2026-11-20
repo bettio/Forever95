@@ -14,6 +14,7 @@ extern "C" {
 #include "abi.h"
 #include "boot_objects.h"
 #include "format.h"
+#include "fs_protocol.h"
 #include "k32_registry.h"
 
 /*
@@ -774,6 +775,40 @@ DWORD WINAPI k32_MapSLFix(DWORD sptr);
 DWORD WINAPI k32_FormatMessageA(DWORD dwFlags, DWORD lpSource, DWORD dwMessageId,
                                 DWORD dwLanguageId, DWORD lpBuffer, DWORD nSize, DWORD Arguments);
 BOOL WINAPI k32_GetComputerNameA(char *lpBuffer, DWORD *nSize);
+
+/* One name a search found, for LB_DIR: its short form and its attributes. */
+typedef struct
+{
+    char name[FS_ALIAS_SIZE];
+    uint8_t attributes;
+    uint8_t unused;
+} Kernel32ListEntry;
+
+/**
+ * @brief Every entry a full path's pattern finds on a served drive, in the
+ *        order the server found them, before any gateway
+ *
+ * Each by its alias, or by its name when that is its only one. A drive no
+ * server serves holds nothing to find.
+ *
+ * @param[out] count_out How many were put in @p entries, at most @p capacity
+ * @return ERROR_SUCCESS, also when nothing matched; the search's error when its
+ *         folder is not there, or ERROR_NOT_READY
+ */
+DWORD kernel32_list_entries(const char *full, Kernel32ListEntry *entries, uint32_t capacity,
+                            uint32_t *count_out);
+
+/**
+ * @brief SetCurrentDirectoryA's change for a name the kernel holds
+ *
+ * @return ERROR_SUCCESS, or the error SetCurrentDirectoryA would leave
+ */
+DWORD kernel32_change_directory(const char *name);
+
+/**
+ * @brief Whether a name the kernel holds is a folder on a served drive
+ */
+bool kernel32_is_folder(const char *name);
 BOOL WINAPI k32_SetThreadPriority(DWORD hThread, int nPriority);
 int WINAPI k32_GetThreadPriority(DWORD hThread);
 BOOL WINAPI k32_SetPriorityClass(DWORD hProcess, DWORD dwPriorityClass);

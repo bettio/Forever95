@@ -416,6 +416,42 @@ static void sorted(void)
                     (uint32_t) gui_listbox_sorted_index(&list, "APPLE", 5), 0);
 }
 
+/*
+ * LB_DIR's order in a sorted box (Q93WRAR dirs and dirdrv): the files in word
+ * order, then the folders, whatever order the search found them in, and a
+ * drive added at the end stays after any folder placed later.
+ */
+static void dir_sorted(void)
+{
+    static GuiListBox list;
+    static const char *const found[] = {"[..]",  "[sub]",     "[longfo~1]",   "a.txt",
+                                        "b.dat", "mixed.txt", "longfi~1.txt", "ro.txt"};
+    static const char *const want[] = {"a.txt",  "b.dat", "longfi~1.txt", "mixed.txt",
+                                       "ro.txt", "[..]",  "[longfo~1]",   "[sub]"};
+
+    gui_listbox_init(&list, Q28_ITEM_HEIGHT);
+    for (uint32_t index = 0; index < sizeof(found) / sizeof(found[0]); index++) {
+        uint32_t length = (uint32_t) strlen(found[index]);
+
+        (void) gui_listbox_insert(&list, gui_listbox_dir_index(&list, found[index], length),
+                                  found[index], length);
+    }
+    for (uint32_t index = 0; index < sizeof(want) / sizeof(want[0]); index++) {
+        uint32_t length = 0;
+        const char *text = gui_listbox_text(&list, (int32_t) index, &length);
+
+        host_expect("files, then folders", text != NULL && length == strlen(want[index]) &&
+                                               memcmp(text, want[index], length) == 0);
+    }
+    host_expect_u32("the word sort alone would put a folder first",
+                    (uint32_t) gui_listbox_sorted_index(&list, "[a]", 3), 0);
+    (void) add(&list, -1, "[-c-]");
+    host_expect_u32("a folder goes before the drive",
+                    (uint32_t) gui_listbox_dir_index(&list, "[x]", 3), 8);
+    host_expect_u32("a file goes before every folder",
+                    (uint32_t) gui_listbox_dir_index(&list, "zz.txt", 6), 5);
+}
+
 /* Q38LBOX's st and st2 lines for box @p name, the next of each, held to the box's state now. */
 static const char *q38_st_cursor;
 static const char *q38_st2_cursor;
@@ -864,6 +900,7 @@ void test_gui_listbox(void)
     full();
     heights();
     sorted();
+    dir_sorted();
 
     host_expect("the Q38LBOX trace can be read", load(Q38_PATH, q38, sizeof(q38)));
     host_expect("the Q39ODRAW trace can be read", load(Q39_PATH, q39, sizeof(q39)));

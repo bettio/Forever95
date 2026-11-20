@@ -8339,15 +8339,17 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|"
         LABELS win32)
 
-    # Q93WRAR (Q93WRAR.EXE alone), its lists left out: the folder the probe
-    # makes on C: and how a search finds each of its entries, a file with no
-    # attribute among them. A D: as the reference machine had one, there its
-    # empty CD-ROM drive.
+    # DlgDirListA, LB_DIR and CB_DIR (Q93WRAR, Q93WRAR.EXE alone) over a folder
+    # the probe makes on C: (files with each attribute, a long name and a mixed
+    # case one, two folders): WinRAR's own call for its drives, every DDL_ mask,
+    # a sorted and an unsorted list, a spec with a folder, a bare folder, one
+    # not there, a missing list, posted messages, and the two messages direct.
+    # A D: as the reference machine had one, there its empty CD-ROM drive.
     forever95_add_w95t_test(Q93WRAR
         "893d79e13e07e82644cb84fe9b6f28e72dfdd5b18e474d0ea5927b5fb1ccad31"
         DISK w95t
         SLAVE_DRIVE flop
-        SKIP "\\|env2?\\|" "\\|(dir|dirs|dirm|item|absent)\\|"
+        SKIP "\\|env2?\\|"
         TIMEOUT 60
         LABELS win32)
 

@@ -967,6 +967,24 @@ uint32_t user32_listbox_procedure(const GuiCall *call, uint32_t hwnd, uint32_t m
                                   uint32_t wparam, uint32_t lparam);
 
 /**
+ * @brief LB_DIR, served on its own: the drive read first, then the items added
+ *        under a gateway of its own (dir_list.c)
+ *
+ * @param arguments hwnd, message, wParam, lParam, as the class procedure got them
+ */
+uint32_t user32_list_directory(const uint32_t arguments[4]);
+
+/**
+ * @brief One item LB_DIR lists, added to a box of strings
+ *
+ * @param placed Whether a sorted box puts it in LB_DIR's order (files, then
+ *        folders); a drive is added at the end
+ * @return Its index, or LB_ERR or LB_ERRSPACE
+ */
+int32_t user32_listbox_add_listed(const GuiCall *call, uint32_t hwnd, const char *text,
+                                  bool placed);
+
+/**
  * @brief A list box's items go with its window, or with its process
  */
 void user32_listbox_forget(uint32_t hwnd);

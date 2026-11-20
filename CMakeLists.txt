@@ -456,6 +456,7 @@ if(FOREVER95_GUI)
         kernel/win32/user32/rect.c
         kernel/win32/user32/menu_edit.c
         kernel/win32/user32/window_info.c
+        kernel/win32/user32/dir_list.c
         kernel/win32/user32/window.c
         kernel/win32/user32/arrange.c
         kernel/win32/user32/session.c

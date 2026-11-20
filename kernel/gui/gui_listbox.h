@@ -171,6 +171,16 @@ int32_t gui_listbox_sorted_position(const GuiListBox *list, GuiListCompare compa
 int32_t gui_listbox_sorted_index(const GuiListBox *list, const char *text, uint32_t length);
 
 /**
+ * @brief Where LB_DIR puts a name in a sorted box: the files in word order,
+ *        then the folders ("[name]") in word order, then the drives ("[-c-]")
+ *
+ * The word sort alone would put the brackets first; Windows 95 lists every
+ * file before the folders (Q93WRAR dirs: a.txt ... ro.txt, [..], [longfo~1],
+ * [sub]). The drives themselves are added at the end, not placed.
+ */
+int32_t gui_listbox_dir_index(const GuiListBox *list, const char *text, uint32_t length);
+
+/**
  * @brief LB_DELETESTRING: the selection, the caret and the anchor move down past it,
  * and are dropped with it
  *

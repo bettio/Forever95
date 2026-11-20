@@ -1434,6 +1434,36 @@ static uint32_t on_insert(const GuiCall *call, uint32_t hwnd, int32_t index, uin
     return to_result(at);
 }
 
+int32_t user32_listbox_add_listed(const GuiCall *call, uint32_t hwnd, const char *text, bool placed)
+{
+    ListBox *box = box_of(hwnd);
+    const GuiWindow *window = user32_window(hwnd);
+    uint32_t length = (uint32_t) strlen(text);
+    int32_t index = -1;
+
+    if (box == NULL || window == NULL || !box->list->strings) {
+        return GUI_LB_ERR;
+    }
+    if (placed && (window->style & LBS_SORT) != 0) {
+        index = gui_listbox_dir_index(box->list, text, length);
+        if ((uint32_t) index == box->list->count) {
+            index = -1;
+        }
+    }
+
+    int32_t at = gui_listbox_insert(box->list, index, text, length);
+
+    if (at >= 0) {
+        if (box->list->variable) {
+            measure_item(call, hwnd, at);
+        }
+        invalidate(hwnd);
+        update_bar(call, hwnd);
+    }
+
+    return at;
+}
+
 static uint32_t on_delete(const GuiCall *call, uint32_t hwnd, int32_t index)
 {
     ListBox *box = box_of(hwnd);

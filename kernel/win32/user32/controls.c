@@ -27,6 +27,7 @@
  * they send and draw is what Windows 95's did (Q10CHILD, Q11CLICK, Q12BUTN, ADR-085).
  */
 
+#define CONTROLS_LB_DIR 0x018DU
 #define CS_VREDRAW 0x0001U
 #define CS_HREDRAW 0x0002U
 #define CS_PARENTDC 0x0080U
@@ -1446,6 +1447,11 @@ uint32_t user32_class_procedure(uint32_t class_id, uint32_t arguments_address)
     if (!process_copy_in(arguments, (const void *) (uintptr_t) arguments_address,
                          sizeof(arguments))) {
         return 0;
+    }
+
+    /* LB_DIR reads a drive first, which nothing under the gateway may wait for. */
+    if (class_id == USER32_CLASS_LISTBOX && arguments[1] == CONTROLS_LB_DIR) {
+        return user32_list_directory(arguments);
     }
 
     gui_gateway_enter(&call, gui_op_for_procedure(arguments[1], class_id == USER32_CLASS_SCROLLBAR,
