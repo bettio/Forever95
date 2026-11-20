@@ -17,6 +17,9 @@ extern "C" {
 #include "fs_protocol.h"
 #include "k32_registry.h"
 
+/* What a module loaded as data adds to its base to make its handle (LoadLibraryExA). */
+#define K32_DATA_MODULE 0x1U
+
 /*
  * RtlUnwind stays here for good. Pretending an unwind succeeded would corrupt
  * the caller's control flow, so a program that reaches it is stopped rather
@@ -409,6 +412,7 @@ DWORD WINAPI k32_GetModuleHandleA(const char *lpModuleName);
 DWORD WINAPI k32_GetProcAddress(DWORD hModule, const char *lpProcName);
 
 DWORD WINAPI k32_LoadLibraryA(const char *lpLibFileName);
+DWORD WINAPI k32_LoadLibraryExA(const char *lpLibFileName, DWORD hFile, DWORD dwFlags);
 
 BOOL WINAPI k32_FreeLibrary(DWORD hLibModule);
 

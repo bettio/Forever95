@@ -20,9 +20,10 @@
 #include "module_resources.h"
 #include "process.h"
 
+/* A module loaded as data is named by its odd handle, its base plus one (Q82RISK datafile). */
 static uint32_t module_of(DWORD hModule)
 {
-    return hModule != 0 ? hModule : process_image_base();
+    return hModule != 0 ? hModule & ~(DWORD) K32_DATA_MODULE : process_image_base();
 }
 
 /* A NULL module is the program's own (Q53GAME null_mod). */

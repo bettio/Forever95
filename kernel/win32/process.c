@@ -356,6 +356,11 @@ pe_error_t process_load_library(const char *name, bool fresh, uint32_t *handle_o
                                 handle_out);
 }
 
+pe_error_t process_load_data(const char *name, uint32_t *handle_out)
+{
+    return modules_load_data(&current()->modules, name, handle_out);
+}
+
 bool process_free_library(uint32_t handle)
 {
     return modules_free(&current()->modules, handle, call_entry_for_library);

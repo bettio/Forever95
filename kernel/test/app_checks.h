@@ -1622,4 +1622,10 @@
 #define APP_GUI_FILES_CLOSED 0x0010
 #define APP_GUI_FILES_PROGRAM 0x0020
 
+/* k32.load_library_ex, one bit per check the data-load program makes (Q82RISK). */
+#define APP_LOAD_DATA_ODD 0x0001
+#define APP_LOAD_DATA_FREED 0x0002
+#define APP_LOAD_DATA_PLAIN 0x0004
+#define APP_LOAD_DATA_FILE_HANDLE 0x0008
+
 #endif /* _APP_CHECKS_H_ */

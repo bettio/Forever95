@@ -1168,6 +1168,30 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         PROFILE minimal
         OUT_VARIABLE FOREVER95_APP_LOADLIB_FIXTURE)
 
+    # LoadLibraryExA: LIBC.DLL loaded as data, its import LIBD.DLL left alone.
+    forever95_build_pe_fixture(
+        NAME app_load_data
+        SOURCE app_load_data.c
+        DEF kernel32_load_data.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_LOAD_DATA_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.load_library_ex
+        APP "${FOREVER95_APP_LOAD_DATA_FIXTURE}"
+        LIBRARIES "${FOREVER95_LIBC_FIXTURE}" "${FOREVER95_LIBD_FIXTURE}"
+        LABELS "win32;dll"
+        EXPECT
+            "CHECK: load_data_odd PASS"
+            "CHECK: load_data_freed PASS"
+            "CHECK: load_data_plain PASS"
+            "CHECK: load_data_file_handle PASS"
+            "CHECK: thread_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:")
+
     # A library file that is not a PE image at all, which LoadLibraryA has to
     # refuse as a bad format rather than as missing.
     set(FOREVER95_TEXT_LIBRARY "${CMAKE_BINARY_DIR}/tests/modules/text/TEXT.DLL")

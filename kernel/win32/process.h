@@ -674,6 +674,13 @@ void process_set_image(Win32Process *process, PhysRange image);
 pe_error_t process_load_library(const char *name, bool fresh, uint32_t *handle_out);
 
 /**
+ * @brief Load a DLL or program as data (modules_load_data)
+ *
+ * @param[out] handle_out Receives its load base
+ */
+pe_error_t process_load_data(const char *name, uint32_t *handle_out);
+
+/**
  * @brief Drop one of the program's references to a DLL
  *
  * @return false when no loaded DLL has that handle

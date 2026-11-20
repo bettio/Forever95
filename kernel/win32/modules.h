@@ -77,6 +77,11 @@ typedef struct
     bool in_use;
     /* DllMain has accepted DLL_PROCESS_ATTACH and not yet seen the detach. */
     bool attached;
+    /*
+     * Loaded as data (LOAD_LIBRARY_AS_DATAFILE): mapped for its resources,
+     * with no imports, no DllMain and no name any later load finds.
+     */
+    bool data;
     uint32_t references;
     /*
      * When it was loaded, counted per registry: of two modules of one name,
@@ -100,6 +105,8 @@ typedef struct
     size_t order_len;
     /* Whose imports are being resolved: a slot, or MODULES_PROGRAM. */
     int importer;
+    /* The module being loaded is loaded as data. */
+    bool loading_data;
     /* The next module's sequence. */
     uint32_t sequence;
     uint8_t program_dependencies[MODULES_CAPACITY];
@@ -234,6 +241,17 @@ void modules_detach(ModuleRegistry *registry, module_entry_call_t call);
  */
 pe_error_t modules_load_library(ModuleRegistry *registry, const char *name, bool fresh,
                                 module_entry_call_t call, uint32_t *handle_out);
+
+/**
+ * @brief Load a DLL or program as data, LoadLibraryExA's LOAD_LIBRARY_AS_DATAFILE
+ *
+ * Its image is mapped for its resources alone: none of its imports is
+ * loaded, no DllMain is called, and no load by name finds it. It is a module
+ * of its own however many times it is loaded.
+ *
+ * @param[out] handle_out Receives its load base
+ */
+pe_error_t modules_load_data(ModuleRegistry *registry, const char *name, uint32_t *handle_out);
 
 /**
  * @brief One more reference on a loaded module, as a second LoadLibraryA of it takes

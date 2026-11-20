@@ -24,6 +24,7 @@
  * a path near it, so a longer one names nothing.
  */
 #define NAME_ARGUMENT_SIZE 256
+#define LOAD_LIBRARY_AS_DATAFILE 0x00000002U
 
 /*
  * A name is copied before it is looked at, so no lookup ever reads the
@@ -317,7 +318,12 @@ __attribute__((noinline)) static DWORD library_from_drive(const char *name, cons
     return ERROR_SUCCESS;
 }
 
-DWORD WINAPI k32_LoadLibraryA(const char *lpLibFileName)
+/*
+ * LoadLibraryA's work, and LoadLibraryExA's: as data, the module is mapped
+ * for its resources alone and its handle is odd, its base plus one, which
+ * FindResourceA takes and LoadMenuA does not (Q82RISK datafile).
+ */
+static DWORD load_library(const char *lpLibFileName, bool as_data)
 {
     char canonical[MODULES_NAME_SIZE];
     char name[NAME_ARGUMENT_SIZE];
@@ -340,11 +346,11 @@ DWORD WINAPI k32_LoadLibraryA(const char *lpLibFileName)
         const SysDllImage *system = system_dll_named(canonical);
 
         if (system != NULL) {
-            return system->base;
+            return system->base | (as_data ? K32_DATA_MODULE : 0);
         }
 
         if (names_program(canonical)) {
-            return process_image_base();
+            return process_image_base() | (as_data ? K32_DATA_MODULE : 0);
         }
     }
 
@@ -359,7 +365,7 @@ DWORD WINAPI k32_LoadLibraryA(const char *lpLibFileName)
         return 0;
     }
     /* The same path loaded again is its module, one more reference on it (73N:39). */
-    if (same != 0 && modules_retain(process_modules(), same)) {
+    if (!as_data && same != 0 && modules_retain(process_modules(), same)) {
         return same;
     }
 
@@ -372,7 +378,8 @@ DWORD WINAPI k32_LoadLibraryA(const char *lpLibFileName)
 
     thread->wait.drive_files = set != NULL ? &drive : NULL;
     /* A file read from a drive is a module of its own, a copy of its name loaded or not. */
-    pe_error_t error = process_load_library(name, set != NULL, &handle);
+    pe_error_t error = as_data ? process_load_data(name, &handle)
+                               : process_load_library(name, set != NULL, &handle);
 
     thread->wait.drive_files = outer;
     if (set != NULL) {
@@ -385,11 +392,46 @@ DWORD WINAPI k32_LoadLibraryA(const char *lpLibFileName)
         return 0;
     }
 
-    return handle;
+    return as_data ? handle | K32_DATA_MODULE : handle;
+}
+
+DWORD WINAPI k32_LoadLibraryA(const char *lpLibFileName)
+{
+    return load_library(lpLibFileName, false);
+}
+
+/*
+ * Without flags it is LoadLibraryA. LOAD_LIBRARY_AS_DATAFILE loads the file
+ * as data (Q82RISK); the other flags load it as LoadLibraryA does
+ * (PROVISIONAL: not measured). hFile must be NULL, as documented.
+ */
+DWORD WINAPI k32_LoadLibraryExA(const char *lpLibFileName, DWORD hFile, DWORD dwFlags)
+{
+    if (hFile != 0) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return 0;
+    }
+
+    return load_library(lpLibFileName, (dwFlags & LOAD_LIBRARY_AS_DATAFILE) != 0);
 }
 
 BOOL WINAPI k32_FreeLibrary(DWORD hLibModule)
 {
+    /* A module loaded as data is named by its odd handle. */
+    if ((hLibModule & K32_DATA_MODULE) != 0) {
+        const Module *module =
+            modules_find_handle(process_modules(), hLibModule & ~(DWORD) K32_DATA_MODULE);
+
+        if (module != NULL && module->data &&
+            process_free_library(hLibModule & ~(DWORD) K32_DATA_MODULE)) {
+            return TRUE;
+        }
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+
+        return FALSE;
+    }
+
     if (system_dll_at(hLibModule) != NULL || hLibModule == process_image_base()) {
         return TRUE;
     }

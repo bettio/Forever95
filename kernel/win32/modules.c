@@ -76,7 +76,7 @@ static int find_loaded(const ModuleRegistry *registry, const char *canonical)
     for (int slot = 0; slot < MODULES_CAPACITY; slot++) {
         const Module *module = &registry->modules[slot];
 
-        if (module->in_use && strcmp(module->name, canonical) == 0 &&
+        if (module->in_use && !module->data && strcmp(module->name, canonical) == 0 &&
             (found < 0 || module->sequence > registry->modules[found].sequence)) {
             found = slot;
         }
@@ -150,7 +150,7 @@ static void release(ModuleRegistry *registry, int slot, module_entry_call_t deta
     if (module->attached) {
         module->attached = false;
 
-        if (detach != NULL && module->headers.address_of_entry_point != 0) {
+        if (detach != NULL && !module->data && module->headers.address_of_entry_point != 0) {
             detach(module, DLL_PROCESS_DETACH);
         }
     }
@@ -229,8 +229,15 @@ static pe_error_t load(ModuleRegistry *registry, const char *canonical, bool pin
     int importer = registry->importer;
     registry->importer = slot;
 
-    error = pe_resolve_imports(&module->headers, image, module->image.size, modules_resolve_import,
-                               registry, &module->imports);
+    if (registry->loading_data) {
+        registry->loading_data = false;
+        module->data = true;
+        module->attached = true;
+        error = PeOk;
+    } else {
+        error = pe_resolve_imports(&module->headers, image, module->image.size,
+                                   modules_resolve_import, registry, &module->imports);
+    }
 
     registry->importer = importer;
 
@@ -459,6 +466,28 @@ pe_error_t modules_load_library(ModuleRegistry *registry, const char *name, bool
         return PeDllInitFailed;
     }
 
+    *handle_out = registry->modules[slot].image.base;
+
+    return PeOk;
+}
+
+pe_error_t modules_load_data(ModuleRegistry *registry, const char *name, uint32_t *handle_out)
+{
+    char canonical[MODULES_NAME_SIZE];
+    int slot;
+
+    if (!modules_canonical_name(name, canonical)) {
+        return PeDllNotFound;
+    }
+
+    registry->loading_data = true;
+
+    pe_error_t error = load(registry, canonical, false, true, &slot);
+
+    registry->loading_data = false;
+    if (error != PeOk) {
+        return error;
+    }
     *handle_out = registry->modules[slot].image.base;
 
     return PeOk;

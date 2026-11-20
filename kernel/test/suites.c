@@ -501,6 +501,7 @@ static const uint16_t keyboard_menu_escape[] = {0x29, 0x29};
 
 /* TG18: two threads with values of their own in the same TLS slots (spec section 12.2). */
 #define THREAD_TLS_SUITE "thread.tls"
+#define K32_LOAD_DATA_SUITE "k32.load_library_ex"
 
 /*
  * TG18: two threads taking turns in one critical section (spec section
@@ -7335,6 +7336,25 @@ static Win32Process *run_status_program(const SuiteContext *context, const Statu
     return process;
 }
 
+static const StatusCheck load_data_checks[] = {
+    {"load_data_odd", APP_LOAD_DATA_ODD},
+    {"load_data_freed", APP_LOAD_DATA_FREED},
+    {"load_data_plain", APP_LOAD_DATA_PLAIN},
+    {"load_data_file_handle", APP_LOAD_DATA_FILE_HANDLE},
+};
+
+#define LOAD_DATA_CHECKS_LEN (sizeof(load_data_checks) / sizeof(load_data_checks[0]))
+
+static void run_load_data_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Win32Process *process = run_status_program(context, load_data_checks, LOAD_DATA_CHECKS_LEN);
+
+    if (process != NULL) {
+        check_reaped(context, &process, 1, baseline);
+    }
+}
+
 static void run_thread_tls_checks(const SuiteContext *context)
 {
     PhysSnapshot baseline = phys_snapshot(context->allocator);
@@ -9460,6 +9480,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_thread_api_checks(context, true);
     } else if (strcmp(name, THREAD_TIMEOUT_SUITE) == 0) {
         run_thread_timeout_checks(context);
+    } else if (strcmp(name, K32_LOAD_DATA_SUITE) == 0) {
+        run_load_data_checks(context);
     } else if (strcmp(name, THREAD_TLS_SUITE) == 0) {
         run_thread_tls_checks(context);
     } else if (strcmp(name, THREAD_CRITSEC_SUITE) == 0) {
