@@ -280,6 +280,17 @@ static void test_check_mark_disabled(void)
     expect_pixel("round its dot", 104, 125, LIGHT);
 }
 
+/* The memory the menus live in, which the kernel takes from frames at boot. */
+static void init_menus(GuiMenus *pool)
+{
+    static ObjectPoolSlot slots[GUI_MENU_CAPACITY];
+    static GuiMenu storage[GUI_MENU_CAPACITY];
+    static GuiMenuItem items[GUI_MENU_ITEM_POOL];
+    GuiMenuStore store = {slots, storage, items};
+
+    gui_menus_init(pool, store);
+}
+
 /*
  * The console window's system menu as K03 shows it: the standard items,
  * Close without its accelerator, then Edit, which opens a submenu, a
@@ -294,7 +305,7 @@ static void test_menu_submenu_arrow(void)
     int32_t width;
     int32_t height;
 
-    gui_menus_init(&menus);
+    init_menus(&menus);
     uint32_t outer = gui_menu_system_create(&menus, 1);
     uint32_t system = gui_menu_submenu(&menus, outer, 0);
     uint32_t edit = gui_menu_new(&menus, 1);

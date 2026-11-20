@@ -10,6 +10,8 @@
 #include "gui_paint.h"
 #include "gui_queue.h"
 #include "libk.h"
+#include "phys.h"
+#include "physmap.h"
 #include "process.h"
 #include "thread.h"
 #include "user32_internal.h"
@@ -46,7 +48,34 @@
 #define SWP_CHILD_EXTRA 0x0014U
 
 static User32Desktop desktop;
+/* Taken at boot, so a run's menus grow nothing in the kernel's image or memory. */
+static GuiMenuStore menu_store;
 static bool desktop_ready;
+
+static void *take_zeroed(PhysAllocator *allocator, size_t size)
+{
+    PhysRange range;
+
+    if (phys_allocate_aligned_range(allocator, size, PHYS_FRAME_SIZE, &range) != PhysOk) {
+        return NULL;
+    }
+
+    /* Frames come as the last user left them. */
+    void *memory = phys_to_virt(range.base);
+
+    memset(memory, 0, size);
+
+    return memory;
+}
+
+bool user32_menus_boot(PhysAllocator *allocator)
+{
+    menu_store.slots = take_zeroed(allocator, GUI_MENU_STORE_SLOTS_SIZE);
+    menu_store.storage = take_zeroed(allocator, GUI_MENU_STORE_STORAGE_SIZE);
+    menu_store.items = take_zeroed(allocator, GUI_MENU_STORE_ITEMS_SIZE);
+
+    return menu_store.slots != NULL && menu_store.storage != NULL && menu_store.items != NULL;
+}
 
 /*
  * The desktop is set up, and painted, the first time a program uses the
@@ -62,7 +91,7 @@ User32Desktop *user32_desktop(void)
         gui_gdi_init(&desktop.gdi);
         gui_resources_init(&desktop.resources);
         gui_icons_init(&desktop.icons);
-        gui_menus_init(&desktop.menus);
+        gui_menus_init(&desktop.menus, menu_store);
         gui_props_init(&desktop.props);
         gui_defers_init(&desktop.defers);
         gui_hooks_init(&desktop.hooks);

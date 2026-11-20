@@ -109,6 +109,17 @@ static const uint8_t *resource(const Image *image, uint16_t type, PeResourceName
 
 static GuiMenus menus;
 
+/* The memory the menus live in, which the kernel takes from frames at boot. */
+static void init_menus(GuiMenus *pool)
+{
+    static ObjectPoolSlot slots[GUI_MENU_CAPACITY];
+    static GuiMenu storage[GUI_MENU_CAPACITY];
+    static GuiMenuItem items[GUI_MENU_ITEM_POOL];
+    GuiMenuStore store = {slots, storage, items};
+
+    gui_menus_init(pool, store);
+}
+
 static void expect_answer(const char *what, uint32_t answer, uint32_t expected)
 {
     host_expect_u32(what, answer, expected);
@@ -125,7 +136,7 @@ static void test_menu_calls(const Image *image)
         return;
     }
 
-    gui_menus_init(&menus);
+    init_menus(&menus);
 
     uint32_t menu = gui_menu_load(&menus, OWNER, bytes, data.size);
 
@@ -202,7 +213,7 @@ static void test_command_popup(const Image *image)
     uint32_t position;
     uint32_t flags;
 
-    gui_menus_init(&menus);
+    init_menus(&menus);
 
     uint32_t menu = gui_menu_load(&menus, OWNER, bytes, data.size);
 
@@ -227,7 +238,7 @@ static void test_broken_templates(void)
     static const uint8_t unended[] = {0, 0, 0, 0, 0x10, 0, 'A', 0, 0, 0, 0, 0, 1, 0, 'B', 0};
     static const uint8_t extended[] = {1, 0, 4, 0, 0, 0, 0, 0};
 
-    gui_menus_init(&menus);
+    init_menus(&menus);
     host_expect("an unended popup is refused",
                 gui_menu_load(&menus, OWNER, unended, sizeof(unended)) == 0);
     host_expect("an extended template is refused",
@@ -333,7 +344,7 @@ static void test_menu_queries(const Image *image)
         return;
     }
 
-    gui_menus_init(&menus);
+    init_menus(&menus);
 
     uint32_t menu = gui_menu_load(&menus, OWNER, bytes, data.size);
     uint32_t file = gui_menu_submenu(&menus, menu, 0);
@@ -392,7 +403,7 @@ static void test_built_menu(void)
 {
     static GuiMenus menus;
 
-    gui_menus_init(&menus);
+    init_menus(&menus);
 
     uint32_t menu = gui_menu_new(&menus, 7);
     GuiMenu *built = gui_menu_find(&menus, menu);
@@ -434,7 +445,7 @@ static void test_program_menu(void)
 {
     static GuiMenus menus;
 
-    gui_menus_init(&menus);
+    init_menus(&menus);
 
     uint32_t bar = gui_menu_new(&menus, 7);
     uint32_t file = gui_menu_new(&menus, 7);
@@ -496,7 +507,7 @@ static void test_system_menu(void)
     char text[GUI_MENU_TEXT_SIZE];
     uint32_t length = 0;
 
-    gui_menus_init(&menus);
+    init_menus(&menus);
 
     uint32_t outer = gui_menu_system_create(&menus, OWNER);
     uint32_t popup = gui_menu_submenu(&menus, outer, 0);
@@ -613,7 +624,7 @@ static void test_geometry(void)
     static const char *const notepad_bar[] = {"&File", "&Edit", "&Search", "&Help"};
     GfxFace face = gui_font_interface_face(GuiFontMenu);
 
-    gui_menus_init(&menus);
+    init_menus(&menus);
     expect_popup(&menus, "CALC's Edit", calc_edit, COUNT(calc_edit), 109, 40);
     expect_popup(&menus, "CALC's View", calc_view, COUNT(calc_view), 91, 40);
     expect_popup(&menus, "CALC's Help", calc_help, COUNT(calc_help), 126, 49);
@@ -684,7 +695,7 @@ static void test_owner_drawn(void)
     int32_t width = 0;
     int32_t height = 0;
 
-    gui_menus_init(&menus);
+    init_menus(&menus);
 
     uint32_t popup = gui_menu_new(&menus, OWNER);
 
@@ -734,8 +745,56 @@ static void test_owner_drawn(void)
     host_expect_u32("nothing left", gui_menu_live(&menus), 0);
 }
 
+/*
+ * Every menu full at once, as the pool was sized for, built one by one and
+ * then side by side; a process's menus give their items back as it ends.
+ */
+static void test_item_pool(void)
+{
+    static uint32_t handles[GUI_MENU_CAPACITY];
+    bool filled = true;
+
+    init_menus(&menus);
+    for (uint32_t menu = 0; menu < GUI_MENU_CAPACITY; menu++) {
+        handles[menu] = gui_menu_new(&menus, OWNER);
+        for (uint32_t item = 0; item < GUI_MENU_ITEMS; item++) {
+            filled = filled && gui_menu_append(&menus, handles[menu], 0, (uint16_t) item, "x");
+        }
+    }
+    host_expect("every menu holds its most items, filled one by one", filled);
+    host_expect("one more item is refused",
+                !gui_menu_append(&menus, handles[0], 0, 1, "x") &&
+                    gui_menu_item_count(&menus, handles[0]) == GUI_MENU_ITEMS);
+    host_expect_u32("a process's menus all go", gui_menu_release_owner(&menus, OWNER),
+                    GUI_MENU_CAPACITY);
+
+    for (uint32_t menu = 0; menu < GUI_MENU_CAPACITY; menu++) {
+        handles[menu] = gui_menu_new(&menus, OWNER);
+    }
+    for (uint32_t item = 0; item < GUI_MENU_ITEMS; item++) {
+        for (uint32_t menu = 0; menu < GUI_MENU_CAPACITY / 2U; menu++) {
+            filled = filled && gui_menu_append(&menus, handles[menu], 0, (uint16_t) item, "y");
+        }
+    }
+    host_expect("half the menus fill side by side, after the pool was given back", filled);
+
+    bool kept = true;
+
+    for (uint32_t menu = 0; menu < GUI_MENU_CAPACITY / 2U; menu++) {
+        const GuiMenu *found = gui_menu_find(&menus, handles[menu]);
+
+        for (uint32_t item = 0; item < GUI_MENU_ITEMS; item++) {
+            kept = kept && found->items[item].id == item && found->items[item].text[0] == 'y';
+        }
+    }
+    host_expect("items keep their order and text as their menus move", kept);
+    (void) gui_menu_release_owner(&menus, OWNER);
+    host_expect_u32("nothing left", gui_menu_live(&menus), 0);
+}
+
 void test_gui_menu(void)
 {
+    test_item_pool();
     test_built_menu();
     test_program_menu();
     test_system_menu();

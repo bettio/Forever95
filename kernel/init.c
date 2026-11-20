@@ -377,6 +377,9 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
     display_init_desktop(&boot->allocator);
     (void) user32_saved_bits_init(&boot->allocator);
     (void) user32_menu_track_init(&boot->allocator);
+    if (!user32_menus_boot(&boot->allocator)) {
+        panic("the menus' memory could not be taken");
+    }
     user32_region_init(&boot->allocator);
     user32_console_view_init();
 #endif

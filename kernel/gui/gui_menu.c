@@ -89,10 +89,97 @@ static bool read_text(Reader *reader, char *out, uint32_t out_size)
     return true;
 }
 
-void gui_menus_init(GuiMenus *menus)
+void gui_menus_init(GuiMenus *menus, GuiMenuStore store)
 {
-    object_pool_init(&menus->pool, menus->slots, menus->storage, sizeof(GuiMenu),
-                     GUI_MENU_CAPACITY);
+    object_pool_init(&menus->pool, store.slots, store.storage, sizeof(GuiMenu), GUI_MENU_CAPACITY);
+    menus->items = store.items;
+    memset(menus->taken, 0, sizeof(menus->taken));
+}
+
+static bool block_taken(const GuiMenus *menus, uint32_t block)
+{
+    return (menus->taken[block / 32U] & (1U << (block % 32U))) != 0;
+}
+
+static void mark_blocks(GuiMenus *menus, uint32_t first, uint32_t count, bool taken)
+{
+    for (uint32_t block = first; block < first + count; block++) {
+        if (taken) {
+            menus->taken[block / 32U] |= 1U << (block % 32U);
+        } else {
+            menus->taken[block / 32U] &= ~(1U << (block % 32U));
+        }
+    }
+}
+
+static void give_back_items(GuiMenus *menus, GuiMenu *menu)
+{
+    if (menu->capacity != 0) {
+        mark_blocks(menus, menu->first, menu->capacity / GUI_MENU_BLOCK, false);
+    }
+    menu->capacity = 0;
+    menu->items = NULL;
+}
+
+/*
+ * Room for @p count items in @p menu's run, moving its items to a longer
+ * run, the first that fits, when they need one.
+ */
+static bool make_room(GuiMenus *menus, GuiMenu *menu, uint32_t count)
+{
+    if (count <= menu->capacity) {
+        return true;
+    }
+    if (count > GUI_MENU_ITEMS) {
+        return false;
+    }
+
+    uint32_t capacity = menu->capacity != 0 ? menu->capacity : GUI_MENU_BLOCK;
+
+    while (capacity < count) {
+        capacity *= 2U;
+    }
+    if (capacity > GUI_MENU_ITEMS) {
+        capacity = GUI_MENU_ITEMS;
+    }
+
+    uint32_t blocks = capacity / GUI_MENU_BLOCK;
+    uint32_t held = menu->capacity / GUI_MENU_BLOCK;
+    uint32_t run = 0;
+
+    /* A run grows where it is when the blocks after it are free: menus filled in turn pack. */
+    if (held != 0 && menu->first + blocks <= GUI_MENU_BLOCKS) {
+        uint32_t block = menu->first + held;
+
+        while (block < menu->first + blocks && !block_taken(menus, block)) {
+            block++;
+        }
+        if (block == menu->first + blocks) {
+            mark_blocks(menus, menu->first + held, blocks - held, true);
+            menu->capacity = capacity;
+            return true;
+        }
+    }
+
+    for (uint32_t block = 0; block < GUI_MENU_BLOCKS; block++) {
+        run = block_taken(menus, block) ? 0 : run + 1U;
+        if (run == blocks) {
+            uint32_t first = block + 1U - blocks;
+            GuiMenuItem *items = &menus->items[first * GUI_MENU_BLOCK];
+
+            if (menu->count != 0) {
+                memcpy(items, menu->items, menu->count * sizeof(items[0]));
+            }
+            give_back_items(menus, menu);
+            mark_blocks(menus, first, blocks, true);
+            menu->first = first;
+            menu->capacity = capacity;
+            menu->items = items;
+            return true;
+        }
+    }
+
+    return false;
 }
 
 GuiMenu *gui_menu_find(GuiMenus *menus, uint32_t handle)
@@ -122,6 +209,7 @@ bool gui_menu_destroy(GuiMenus *menus, uint32_t handle)
         }
     }
 
+    give_back_items(menus, menu);
     ref_of(handle, &ref);
 
     return object_pool_free(&menus->pool, ref);
@@ -180,7 +268,7 @@ static bool read_items(GuiMenus *menus, uint32_t owner_pid, Reader *reader, uint
 
         GuiMenu *menu = gui_menu_find(menus, handle);
 
-        if (menu->count == GUI_MENU_ITEMS) {
+        if (!make_room(menus, menu, menu->count + 1U)) {
             if (item.submenu != 0) {
                 gui_menu_destroy(menus, item.submenu);
             }
@@ -221,7 +309,7 @@ bool gui_menu_append(GuiMenus *menus, uint32_t handle, uint32_t flags, uint16_t 
 {
     GuiMenu *menu = gui_menu_find(menus, handle);
 
-    if (menu == NULL || menu->count == GUI_MENU_ITEMS) {
+    if (menu == NULL || !make_room(menus, menu, menu->count + 1U)) {
         return false;
     }
 
@@ -241,8 +329,8 @@ bool gui_menu_insert(GuiMenus *menus, uint32_t handle, uint32_t position, uint32
     GuiMenu *menu = gui_menu_find(menus, handle);
     bool popup = (flags & GUI_MF_POPUP) != 0;
 
-    if (menu == NULL || menu->count == GUI_MENU_ITEMS ||
-        (popup && gui_menu_find(menus, submenu) == NULL)) {
+    if (menu == NULL || (popup && gui_menu_find(menus, submenu) == NULL) ||
+        !make_room(menus, menu, menu->count + 1U)) {
         return false;
     }
     if (position > menu->count) {
@@ -526,12 +614,13 @@ uint32_t gui_menu_system_create(GuiMenus *menus, uint32_t owner_pid)
     uint32_t popup = gui_menu_new(menus, owner_pid);
     GuiMenu *menu = gui_menu_find(menus, outer);
 
-    if (menu == NULL || gui_menu_find(menus, popup) == NULL) {
+    if (menu == NULL || gui_menu_find(menus, popup) == NULL || !make_room(menus, menu, 1)) {
         gui_menu_destroy(menus, outer);
         gui_menu_destroy(menus, popup);
         return 0;
     }
 
+    memset(&menu->items[0], 0, sizeof(menu->items[0]));
     menu->items[0].flags = GUI_MF_POPUP;
     menu->items[0].submenu = popup;
     menu->count = 1;
@@ -598,9 +687,14 @@ bool gui_menu_command_popup(GuiMenus *menus, uint32_t handle, uint32_t command, 
     return false;
 }
 
+static void release_items(void *object, void *context)
+{
+    give_back_items(context, object);
+}
+
 uint32_t gui_menu_release_owner(GuiMenus *menus, uint32_t owner_pid)
 {
-    return object_pool_release_owner(&menus->pool, owner_pid, NULL, NULL);
+    return object_pool_release_owner(&menus->pool, owner_pid, release_items, menus);
 }
 
 uint32_t gui_menu_live(const GuiMenus *menus)

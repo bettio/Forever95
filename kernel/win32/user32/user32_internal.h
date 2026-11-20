@@ -1333,6 +1333,12 @@ bool user32_restore_bits(const GuiWindow *window);
 bool user32_saved_bits_init(PhysAllocator *allocator);
 bool user32_menu_track_init(PhysAllocator *allocator);
 
+/**
+ * @brief Take the menus' slots and items from physical memory, once at boot
+ *        and before any program uses the window system
+ */
+bool user32_menus_boot(PhysAllocator *allocator);
+
 /** @brief The slots a process's windows keep bits in, given back as it ends */
 void user32_saved_bits_release(uint32_t pid);
 

@@ -33,8 +33,17 @@ extern "C" {
  * Windows 95's are others (0x20C, 0x224, 0x22C in Q18RES) and were not copied.
  */
 #define GUI_MENU_CAPACITY 64U
+/* The most items one menu holds. */
 #define GUI_MENU_ITEMS 32U
 #define GUI_MENU_TEXT_SIZE 32U
+/*
+ * Every menu's items come from one pool shared by the machine, in runs of
+ * GUI_MENU_BLOCK: a menu's items stay side by side, and a menu that grows
+ * past its run moves to a longer one.
+ */
+#define GUI_MENU_BLOCK 8U
+#define GUI_MENU_ITEM_POOL (GUI_MENU_CAPACITY * GUI_MENU_ITEMS)
+#define GUI_MENU_BLOCKS (GUI_MENU_ITEM_POOL / GUI_MENU_BLOCK)
 /* How deep popups may nest in a template before it is refused. */
 #define GUI_MENU_DEPTH 8U
 
@@ -83,14 +92,33 @@ typedef struct GuiMenu
 {
     uint32_t handle;
     uint32_t count;
-    GuiMenuItem items[GUI_MENU_ITEMS];
+    /* The run of the item pool the items are in: room for capacity items from block first. */
+    uint32_t capacity;
+    uint32_t first;
+    GuiMenuItem *items;
 } GuiMenu;
+
+/*
+ * The memory the menus live in, made once: in the kernel from frames taken
+ * at boot, which keep the kernel's image small, in host tests from arrays.
+ */
+typedef struct GuiMenuStore
+{
+    ObjectPoolSlot *slots;
+    GuiMenu *storage;
+    GuiMenuItem *items;
+} GuiMenuStore;
+
+#define GUI_MENU_STORE_SLOTS_SIZE (GUI_MENU_CAPACITY * sizeof(ObjectPoolSlot))
+#define GUI_MENU_STORE_STORAGE_SIZE (GUI_MENU_CAPACITY * sizeof(GuiMenu))
+#define GUI_MENU_STORE_ITEMS_SIZE (GUI_MENU_ITEM_POOL * sizeof(GuiMenuItem))
 
 typedef struct GuiMenus
 {
     ObjectPool pool;
-    ObjectPoolSlot slots[GUI_MENU_CAPACITY];
-    GuiMenu storage[GUI_MENU_CAPACITY];
+    GuiMenuItem *items;
+    /* One bit a block of the item pool, set while a menu's run holds it. */
+    uint32_t taken[(GUI_MENU_BLOCKS + 31U) / 32U];
 } GuiMenus;
 
 /* Where an item is: its menu and its position there. */
@@ -100,7 +128,10 @@ typedef struct GuiMenuPlace
     uint32_t position;
 } GuiMenuPlace;
 
-void gui_menus_init(GuiMenus *menus);
+/**
+ * @brief Make @p menus empty, over the memory @p store gives
+ */
+void gui_menus_init(GuiMenus *menus, GuiMenuStore store);
 
 /**
  * @brief Build a menu, and every popup under it, from a MENU resource
