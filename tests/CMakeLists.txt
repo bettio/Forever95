@@ -8448,6 +8448,43 @@ if(FOREVER95_GUI)
         TIMEOUT 120
         LABELS winrar)
 
+    # UnRAR.exe, WinRAR 2.00's console extractor (Q94UNRAR, Q94RAR.EXE /unrar),
+    # installed first, run detached with a file as its standard handles: its
+    # output and the files it extracts.
+    # Left out: the install this test makes first, where the reference had
+    # installed already. Masked: the time the folder it extracts was made.
+    forever95_add_w95t_test(Q94UNRAR
+        "07169f7e21c377c55f1a35e599e841e39d177dd634f60d60d1663bf65b936fb9"
+        DISK w95t
+        LOCAL_LIBRARIES "apps/archivers/dl/winrar200.exe"
+                        "aa265efd40fe8ebfa74aa9fa216d1de759acb959948ceb25326f5ab33f3ccc99"
+        SKIP "\\|env2?\\|" "\\|ensure\\|installed=1$"
+        MASK "(\\|filex\\|c=uout\\|n=Example\\|a=0x00000010\\|t=).*$" "\\1now"
+        TIMEOUT 120
+        LABELS winrar)
+
+    # WinRAR.exe itself (Q94XTRC, Q94RAR.EXE /extract), installed first, opening
+    # the archive it comes with: its window, Test, and Extract, which extracts
+    # beside the archive; held up to Extract..., whose box is not built yet.
+    # Left out: the install this test makes first; and the authenticity child,
+    # which Windows 95 kept above the list and this kernel below the buttons,
+    # with its statics placed by Windows 95's frame for a program written for
+    # Windows 3.1, not drawn here. Masked: where its window goes, Windows 95's
+    # default cascade (T11); its list's size, by the same frame; the pictures.
+    forever95_add_w95t_test(Q94XTRC
+        "07169f7e21c377c55f1a35e599e841e39d177dd634f60d60d1663bf65b936fb9"
+        DISK w95t
+        LOCAL_LIBRARIES "apps/archivers/dl/winrar200.exe"
+                        "aa265efd40fe8ebfa74aa9fa216d1de759acb959948ceb25326f5ab33f3ccc99"
+        SKIP "\\|env2?\\|" "\\|ensure\\|installed=1$" "\\|ctl2?\\|id=(0|-1)\\|"
+        MASK "(\\|win\\|c=W01\\|cl=RarWindow\\|r=)[0-9,]+" "\\1place"
+             "(\\|shot\\|f=W01\\|)file=[01]\\|crc=0x[0-9A-F]+" "\\1*"
+             "(\\|shotw\\|f=W01\\|c=RarWindow\\|r=)[0-9,]+\\|crc=0x[0-9A-F]+" "\\1*"
+             "(\\|ctl\\|id=301\\|cl=ListBox\\|r=)[0-9,]+" "\\1size"
+        UNTIL_LINE "Q94XTRC|btn|c=extract|"
+        TIMEOUT 120
+        LABELS winrar)
+
     # A list box's other modes (Q38LBOX): several selected items, columns, a
     # horizontal extent, and a sorted box that asks its parent about keys
     # (ADR-151). Replaced, as the reference machine's: its console (after=)
