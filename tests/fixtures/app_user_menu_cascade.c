@@ -13,8 +13,8 @@
  * owns; Left closes it, its parent's item announced again; Enter on a
  * command in it ends the loop with the command posted. In a popup menu
  * alone a press on a popup item opens it at once with nothing selected, and
- * WM_ENTERIDLE names a level only from then on; a click on the new level's
- * item chooses it, and the last error reads 0. The pointer resting on a
+ * WM_ENTERIDLE names a level only from then on, the parent's while the new
+ * level has nothing selected; a click on the new level's item chooses it, and the last error reads 0. The pointer resting on a
  * popup item opens its level by itself once 8 steps of 55 ms have passed
  * (82D:86-92). A TPMPARAMS of another size than its own is refused with no
  * loop and the last error kept (82:847-858). Each step is taken from the
@@ -140,6 +140,7 @@ static void *window_m;
 static void *file_menu;
 static void *open_menu;
 static void *sub_menu;
+static void *alone_menu;
 static int keys_step;
 static int mouse_step;
 static unsigned long checks;
@@ -219,9 +220,12 @@ static void mouse_idle(void *named)
         break;
     case 1:
         level2 = FindWindowA("#32768", 0);
-        if (named != 0 && level_shown(level2, window_m, sub_menu) &&
-            GetWindowRect(level2, &inner)) {
+        if (named != 0 && named != level2 &&
+            (void *) SendMessageA(named, MN_GETHMENU, 0, 0) == alone_menu &&
+            level_shown(level2, window_m, sub_menu)) {
             checks |= APP_USER_MENU_CASCADE_MOUSE_OPEN;
+        }
+        if (GetWindowRect(level2, &inner)) {
             click(inner.left + 10, inner.top + 11);
         }
         break;
@@ -317,6 +321,7 @@ void mainCRTStartup(void)
     }
 
     alone = CreatePopupMenu();
+    alone_menu = alone;
     sub_menu = CreatePopupMenu();
     AppendMenuA(sub_menu, MF_STRING, ITEM_INNER, "Inner");
     AppendMenuA(sub_menu, MF_STRING, 402, "Inner2");
