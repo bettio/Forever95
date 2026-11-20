@@ -471,11 +471,15 @@ BOOL WINAPI u32_EnumWindows(DWORD lpEnumFunc, LONG lParam)
     return answer;
 }
 
-/* No parent at all lists the top-level windows, as EnumWindows does. */
+/*
+ * No parent at all is FALSE on Windows 95, with nobody called and the last
+ * error left alone (Q93THRD childnull); later Windows lists the top-level
+ * windows instead.
+ */
 BOOL WINAPI u32_EnumChildWindows(DWORD hWndParent, DWORD lpEnumFunc, LONG lParam)
 {
     if (hWndParent == 0) {
-        return u32_EnumWindows(lpEnumFunc, lParam);
+        return FALSE;
     }
 
     GuiCall call;
@@ -492,6 +496,35 @@ BOOL WINAPI u32_EnumChildWindows(DWORD hWndParent, DWORD lpEnumFunc, LONG lParam
         collect_children(windows, parent, hwnds, &count);
         answer = call_each(&call, hwnds, count, lpEnumFunc, (uint32_t) lParam);
     }
+
+    gui_gateway_leave(&call);
+
+    return answer;
+}
+
+/*
+ * The thread's top-level windows in Z order, hidden ones among them and
+ * children never; a thread with none, thread 0 and an id no thread has are
+ * FALSE with nobody called, and the last error is never touched (Q93THRD).
+ */
+BOOL WINAPI u32_EnumThreadWindows(DWORD dwThreadId, DWORD lpfn, LONG lParam)
+{
+    GuiCall call;
+    uint32_t hwnds[GUI_WINDOW_CAPACITY];
+    uint32_t count = 0;
+
+    gui_gateway_enter(&call, GuiOpFindWindows);
+
+    GuiWindows *windows = &user32_desktop()->windows;
+    const GuiWindow *window;
+
+    for (uint32_t depth = 0; (window = gui_window_at_depth(windows, depth)) != NULL; depth++) {
+        if (dwThreadId != 0 && window->owner_tid == dwThreadId) {
+            hwnds[count++] = window->hwnd;
+        }
+    }
+
+    BOOL answer = call_each(&call, hwnds, count, lpfn, (uint32_t) lParam);
 
     gui_gateway_leave(&call);
 

@@ -8329,6 +8329,16 @@ if(FOREVER95_GUI)
         REPLACE "Q93OEM|call|c=badsrc|r=1|err=0x93939393" "Q93OEM|call|c=badsrc|r=0|err=0x00000057"
         LABELS win32)
 
+    # EnumThreadWindows (Q93THRD, Q93WRAR.EXE /thread): a thread's top-level
+    # windows in Z order, hidden, owned and tool ones among them and children
+    # never, another thread's, a thread with none, thread 0, an id no thread has,
+    # a callback that stops, and the order after two are raised; and
+    # EnumChildWindows with no parent, FALSE.
+    forever95_add_w95t_test(Q93THRD
+        "893d79e13e07e82644cb84fe9b6f28e72dfdd5b18e474d0ea5927b5fb1ccad31"
+        SKIP "\\|env2?\\|"
+        LABELS win32)
+
     # A list box's other modes (Q38LBOX): several selected items, columns, a
     # horizontal extent, and a sorted box that asks its parent about keys
     # (ADR-151). Replaced, as the reference machine's: its console (after=)
