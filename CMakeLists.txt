@@ -382,6 +382,7 @@ if(FOREVER95_GUI)
         kernel/gui/gui_clipboard.c
         kernel/gui/gui_text.c
         kernel/gui/gui_listbox.c
+        kernel/gui/gui_dde.c
         kernel/gui/gui_combo.c
         kernel/gui/gui_font.c
         kernel/gui/gui_caret.c
@@ -457,6 +458,7 @@ if(FOREVER95_GUI)
         kernel/win32/user32/menu_edit.c
         kernel/win32/user32/window_info.c
         kernel/win32/user32/dir_list.c
+        kernel/win32/user32/dde.c
         kernel/win32/user32/window.c
         kernel/win32/user32/arrange.c
         kernel/win32/user32/session.c

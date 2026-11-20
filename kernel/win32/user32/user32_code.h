@@ -33,7 +33,8 @@
 #define USER32_CODE_LISTBOX_PROC 0xF0
 #define USER32_CODE_SCROLLBAR_PROC 0x100
 #define USER32_CODE_COMBOBOX_PROC 0x110
-#define USER32_CODE_SIZE 0x120
+#define USER32_CODE_DDE_PROC 0x120
+#define USER32_CODE_SIZE 0x130
 
 /* wvsprintfA's syscall, which wsprintfA's code enters by number (checked in system.c). */
 #define USER32_SYSCALL_WVSPRINTFA 0x1059
@@ -46,6 +47,7 @@
 #define USER32_CLASS_LISTBOX 5
 #define USER32_CLASS_SCROLLBAR 6
 #define USER32_CLASS_COMBOBOX 7
+#define USER32_CLASS_DDE 8
 
 /* The one message DispatchMessageA looks at itself. */
 #define USER32_WM_TIMER 0x0113

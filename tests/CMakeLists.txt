@@ -230,6 +230,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_text.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_listbox.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_listbox.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_dde.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gui_dde.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_combo.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_combo.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_font.c"
@@ -303,7 +305,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -8372,6 +8374,41 @@ if(FOREVER95_GUI)
                 "Q93FEXE|fexer|c=empty|res=|cd=C:\\W95T"
         MASK "(\\|fexe\\|c=(txt|txtpath|lower|long|cwd)\\|r=42\\|err=0x00000000\\|r0=)0x[0-9A-F]+$"
              "\\1first"
+        TIMEOUT 60
+        LABELS win32)
+
+    # The DDEML client (Q93DDE, Q93WRAR.EXE /dde, ADR-208) against raw DDE servers
+    # on two threads of the probe's own, among windows that only watch. Left out:
+    # the order DdeConnect asks the windows in, Z order, where this kernel has s2,
+    # made last on another thread, above o3 and o4, which Windows 95 raised only
+    # when their own thread looked at its queue; with it, which windows the third
+    # walk asked before s2 answered. Masked: the values of handles and atoms.
+    forever95_add_w95t_test(Q93DDE
+        "893d79e13e07e82644cb84fe9b6f28e72dfdd5b18e474d0ea5927b5fb1ccad31"
+        SKIP "\\|env2?\\|"
+             "\\|ev\\|c=(none|s1)\\|i=[0-9]+\\|who=[a-z0-9]+\\|m=0x000003E0\\|"
+             "\\|(evn|ev|evx)\\|c=both\\|"
+        MASK "(\\|init2?\\|r=0x00000000\\|id=)0x[0-9A-F]+" "\\1*"
+             "(\\|hsz\\|none=)0x[0-9A-F]+(\\|again=)0x[0-9A-F]+(\\|srv=)0x[0-9A-F]+" "\\1*\\2*\\3*"
+             "(\\|other\\|h=)0x[0-9A-F]+" "\\1*"
+             "(\\|evx\\|c=[a-z]+\\|i=[0-9]+\\|lo=)0x[0-9A-F]+(\\|hi=0x00000020\\|x=0x00000000)"
+             "\\1*\\2"
+             "(\\|evx\\|c=[a-z]+\\|i=[0-9]+\\|lo=0x0000[0-9A-F]+\\|hi=)0x[0-9A-F][0-9A-F][0-9A-F][0-9A-F]([0-9A-F][0-9A-F][0-9A-F][0-9A-F]\\|x=0x00000001)"
+             "\\1*\\2"
+             "(\\|cb\\|c=ended\\|t=0x000080C2\\|f=0x00000000\\|cv=)0x[0-9A-F]+" "\\1*"
+        TIMEOUT 60
+        LABELS win32)
+
+    # GMEM_DDESHARE blocks (Q93SHR, Q93WRAR.EXE /share): ordinary blocks of the
+    # process's own heap, which a child cannot reach (ADR-208). Masked: the
+    # blocks' addresses. Replaced: the parent's address read in the child, which
+    # on Windows 95 held the child's own heap, the same program's, and here
+    # nothing the child may read.
+    forever95_add_w95t_test(Q93SHR
+        "893d79e13e07e82644cb84fe9b6f28e72dfdd5b18e474d0ea5927b5fb1ccad31"
+        SKIP "\\|env2?\\|"
+        REPLACE "|dread=1|dtext=........" "|dread=0|dtext="
+        MASK "(\\|blk\\|c=[a-z]+\\|h=)0x[0-9A-F]+(\\|p=)0x[0-9A-F]+" "\\1*\\2*"
         TIMEOUT 60
         LABELS win32)
 

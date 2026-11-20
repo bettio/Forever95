@@ -2373,6 +2373,7 @@ void user32_release_process(uint32_t pid)
     user32_combo_release_owner(pid);
     user32_clipboard_release_owner(pid);
     user32_update_release_owner(pid);
+    user32_dde_release_owner(pid);
     gui_window_release_owner(&state->windows, pid);
 
     for (uint32_t index = 0; index < exposed_count; index++) {
@@ -2393,7 +2394,7 @@ uint32_t user32_live_objects(void)
            gui_menu_live(&state->menus) + user32_live_queues() + user32_memo_live() +
            user32_listbox_live() + user32_combo_live() + user32_saved_bits_live() +
            gui_props_count(&state->props) + gui_defers_live(&state->defers) +
-           gui_hooks_live(&state->hooks) + user32_regions_held();
+           gui_hooks_live(&state->hooks) + user32_regions_held() + user32_dde_live();
 }
 
 /*

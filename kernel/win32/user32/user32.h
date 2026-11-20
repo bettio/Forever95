@@ -266,7 +266,20 @@ extern "C" {
     X(DrawAnimatedRects)                                                                           \
     X(CharToOemA)                                                                                  \
     X(EnumThreadWindows)                                                                           \
-    X(DlgDirListA)
+    X(DlgDirListA)                                                                                 \
+    X(DdeInitializeA)                                                                              \
+    X(DdeCreateStringHandleA)                                                                      \
+    X(DdeFreeStringHandle)                                                                         \
+    X(DdeConnect)                                                                                  \
+    X(DdeClientTransaction)                                                                        \
+    X(DdeFreeDataHandle)                                                                           \
+    X(DdeDisconnect)                                                                               \
+    X(DdeGetLastError)                                                                             \
+    X(DdeUninitialize)                                                                             \
+    X(DdeQueryStringA)                                                                             \
+    X(PackDDElParam)                                                                               \
+    X(UnpackDDElParam)                                                                             \
+    X(FreeDDElParam)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -437,6 +450,20 @@ BOOL WINAPI u32_EnumChildWindows(DWORD hWndParent, DWORD lpEnumFunc, LONG lParam
 BOOL WINAPI u32_EnumThreadWindows(DWORD dwThreadId, DWORD lpfn, LONG lParam);
 int WINAPI u32_DlgDirListA(DWORD hDlg, char *lpPathSpec, int nIDListBox, int nIDStaticPath,
                            UINT uFileType);
+UINT WINAPI u32_DdeInitializeA(DWORD *pidInst, DWORD pfnCallback, DWORD afCmd, DWORD ulRes);
+DWORD WINAPI u32_DdeCreateStringHandleA(DWORD idInst, const char *psz, int iCodePage);
+BOOL WINAPI u32_DdeFreeStringHandle(DWORD idInst, DWORD hsz);
+DWORD WINAPI u32_DdeConnect(DWORD idInst, DWORD hszService, DWORD hszTopic, DWORD pCC);
+DWORD WINAPI u32_DdeClientTransaction(DWORD pData, DWORD cbData, DWORD hConv, DWORD hszItem,
+                                      DWORD wFmt, DWORD wType, DWORD dwTimeout, DWORD pdwResult);
+BOOL WINAPI u32_DdeFreeDataHandle(DWORD hData);
+BOOL WINAPI u32_DdeDisconnect(DWORD hConv);
+UINT WINAPI u32_DdeGetLastError(DWORD idInst);
+BOOL WINAPI u32_DdeUninitialize(DWORD idInst);
+DWORD WINAPI u32_DdeQueryStringA(DWORD idInst, DWORD hsz, char *psz, DWORD cchMax, int iCodePage);
+DWORD WINAPI u32_PackDDElParam(DWORD msg, DWORD uiLo, DWORD uiHi);
+BOOL WINAPI u32_UnpackDDElParam(DWORD msg, DWORD lParam, DWORD *puiLo, DWORD *puiHi);
+BOOL WINAPI u32_FreeDDElParam(DWORD msg, DWORD lParam);
 DWORD WINAPI u32_GetClassLongA(DWORD hWnd, LONG nIndex);
 DWORD WINAPI u32_SetClassLongA(DWORD hWnd, LONG nIndex, LONG dwNewLong);
 BOOL WINAPI u32_SetPropA(DWORD hWnd, const char *lpString, DWORD hData);

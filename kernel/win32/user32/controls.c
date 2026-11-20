@@ -218,6 +218,16 @@ void user32_register_system_classes(GuiClassTable *classes)
     entry.window_extra = DLGWINDOWEXTRA;
     (void) gui_class_register_atom(classes, GUI_CLASS_SYSTEM, USER32_DIALOG_CLASS, &entry,
                                    USER32_DIALOG_ATOM);
+
+    /* DDEML's hidden windows, an instance's and a conversation's (ADR-208). */
+    memset(&entry, 0, sizeof(entry));
+    entry.wndproc = procedure_address(USER32_CODE_DDE_PROC);
+    entry.instance = USER32_IMAGE_BASE;
+    entry.cursor = user32_arrow_cursor();
+    (void) gui_class_register_atom(classes, GUI_CLASS_SYSTEM, USER32_DDE_CLASS, &entry,
+                                   USER32_DDE_ATOM);
+    (void) gui_class_register_atom(classes, GUI_CLASS_SYSTEM, USER32_DDE_CLIENT_CLASS, &entry,
+                                   USER32_DDE_CLIENT_ATOM);
 }
 
 /* How wide a label's text is in a face: each '&' that marks a mnemonic, or doubles one, is not. */
@@ -1484,6 +1494,10 @@ uint32_t user32_class_procedure(uint32_t class_id, uint32_t arguments_address)
         case USER32_CLASS_COMBOBOX:
             result = user32_combo_procedure(&call, arguments[0], arguments[1], arguments[2],
                                             arguments[3]);
+            break;
+        case USER32_CLASS_DDE:
+            result =
+                user32_dde_procedure(&call, arguments[0], arguments[1], arguments[2], arguments[3]);
             break;
         case USER32_CLASS_DIALOG:
             if (user32_is_find_box(arguments[0])) {

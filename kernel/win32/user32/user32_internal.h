@@ -1119,6 +1119,27 @@ uint32_t user32_dialog_key(const GuiCall *call, uint32_t dialog, const MSG *mess
 #define USER32_SCROLLBAR_ATOM 0x0084U
 #define USER32_COMBOBOX_ATOM 0x0085U
 #define USER32_COMBOLBOX_ATOM 0x0086U
+/* DDEML's two classes, Windows 95's names (Q93DDE own, cwin); their atoms are not measured. */
+#define USER32_DDE_CLASS "DMGClass"
+#define USER32_DDE_ATOM 0x0087U
+#define USER32_DDE_CLIENT_CLASS "DMGClientClass"
+#define USER32_DDE_CLIENT_ATOM 0x0088U
+
+/**
+ * @brief The DDEML windows' procedure: a conversation's answers and ends (dde.c)
+ */
+uint32_t user32_dde_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message, uint32_t wparam,
+                              uint32_t lparam);
+
+/**
+ * @brief A process's DDEML instances and conversations go, and the atoms they held
+ */
+void user32_dde_release_owner(uint32_t pid);
+
+/**
+ * @brief How many DDEML instances and conversations are alive
+ */
+uint32_t user32_dde_live(void);
 
 /**
  * @brief The dialog class's procedure: a message box's

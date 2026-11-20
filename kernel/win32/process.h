@@ -589,7 +589,7 @@ bool process_copy_in(void *dest, const void *pointer, uint32_t size);
 bool process_copy_out(void *pointer, const void *src, uint32_t size);
 
 /* The most arguments process_call_user passes: DllMain's three, or a WndProc's four. */
-#define PROCESS_CALL_USER_ARGUMENTS 4
+#define PROCESS_CALL_USER_ARGUMENTS 8
 
 /*
  * The largest structure process_call_user_with places on the program's stack:

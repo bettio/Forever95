@@ -279,7 +279,20 @@ extern "C" {
     X(DrawAnimatedRects, 16, 152)                                                                  \
     X(CharToOemA, 8, 39)                                                                           \
     X(EnumThreadWindows, 12, 189)                                                                  \
-    X(DlgDirListA, 20, 142)
+    X(DlgDirListA, 20, 142)                                                                        \
+    X(DdeInitializeA, 16, 106)                                                                     \
+    X(DdeCreateStringHandleA, 12, 96)                                                              \
+    X(DdeFreeStringHandle, 8, 102)                                                                 \
+    X(DdeConnect, 16, 93)                                                                          \
+    X(DdeClientTransaction, 32, 91)                                                                \
+    X(DdeFreeDataHandle, 4, 101)                                                                   \
+    X(DdeDisconnect, 4, 98)                                                                        \
+    X(DdeGetLastError, 4, 104)                                                                     \
+    X(DdeUninitialize, 4, 119)                                                                     \
+    X(DdeQueryStringA, 20, 113)                                                                    \
+    X(PackDDElParam, 12, 411)                                                                      \
+    X(UnpackDDElParam, 16, 553)                                                                    \
+    X(FreeDDElParam, 8, 203)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

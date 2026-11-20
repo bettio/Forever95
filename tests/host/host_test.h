@@ -91,6 +91,7 @@ void test_console_screen(void);
 void test_console_input(void);
 void test_gui_text(void);
 void test_gui_listbox(void);
+void test_gui_dde(void);
 void test_gui_combo(void);
 void test_gui_caret(void);
 void test_gui_defer(void);

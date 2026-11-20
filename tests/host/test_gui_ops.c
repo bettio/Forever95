@@ -49,12 +49,14 @@ static void test_classes(void)
     for (uint32_t op = 0; op < GuiOpCount; op++) {
         char what[128];
 
-        snprintf(what, sizeof(what), "%s blocks only if it is GetMessage, a modal loop or a send",
+        snprintf(what, sizeof(what),
+                 "%s blocks only if it is GetMessage, a modal loop, a send or DDEML's",
                  gui_op_name((gui_op_t) op));
         host_expect(what, gui_op_may_block((gui_op_t) op) ==
                               (op == GuiOpGetMessage || op == GuiOpTrack || op == GuiOpMessageBox ||
-                               op == GuiOpDialogBox || op == GuiOpSendMessage));
+                               op == GuiOpDialogBox || op == GuiOpSendMessage || op == GuiOpDde));
     }
+    host_expect("DDEML's wait calls back", gui_op_may_call_back(GuiOpDde));
     host_expect("a modal loop calls back", gui_op_may_call_back(GuiOpTrack));
     host_expect("a message box's loop calls back", gui_op_may_call_back(GuiOpMessageBox));
     host_expect("a modal dialog's loop calls back", gui_op_may_call_back(GuiOpDialogBox));
