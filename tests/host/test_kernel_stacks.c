@@ -46,7 +46,7 @@ static void test_geometry(void)
 
     host_expect_u32("slot 0 starts past its guard", first.base,
                     VM_KERNEL_STACKS_BASE + KERNEL_STACK_GUARD_SIZE);
-    host_expect_u32("slot 0 is 16 KiB", first.top - first.base, KERNEL_STACK_SIZE);
+    host_expect_u32("slot 0 is 32 KiB", first.top - first.base, KERNEL_STACK_SIZE);
     host_expect_u32("the next slot's guard follows",
                     kernel_stack_of(1).base - KERNEL_STACK_GUARD_SIZE, first.top);
     host_expect_u32("the last slot ends the window", last.top,

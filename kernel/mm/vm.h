@@ -50,10 +50,10 @@ extern "C" {
 /*
  * The per-thread kernel stacks, at the start of the reserved kernel arena above
  * the direct map (protected-runtime spec §5.5). Sixty-four slots of a guard
- * page and a 16 KiB stack each, all inside one page table.
+ * page and a 32 KiB stack each, all inside one page table.
  */
 #define VM_KERNEL_STACKS_BASE 0xE0000000U
-#define VM_KERNEL_STACKS_SIZE 0x00140000U
+#define VM_KERNEL_STACKS_SIZE 0x00240000U
 
 /*
  * The x86 page table entry bits. Present is implied by every mapping that is

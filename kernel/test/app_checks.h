@@ -1310,6 +1310,7 @@
 #define APP_SEND_ENDED 0x0040
 #define APP_SEND_DEAD 0x0080
 #define APP_SEND_STACK_BALANCE 0x0100
+#define APP_SEND_NESTED 0x0200
 
 /*
  * dll.system_ordinals, one bit per check the program importing the other system DLLs by

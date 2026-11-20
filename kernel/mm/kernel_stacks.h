@@ -20,8 +20,12 @@ extern "C" {
  * One slot per thread in the pool, each a non-present guard page followed by
  * the stack, so running off the bottom of a stack faults instead of writing
  * over the one below it (protected-runtime spec §10.1, PRABI-1 §5).
+ *
+ * 32 KiB: each call into the program a message nests takes about 950 bytes
+ * here, and WinRAR 2.00's installer, its last page's Ok clicked, nests
+ * fourteen deep and found 16 KiB too few (1.6 KB left).
  */
-#define KERNEL_STACK_SIZE 0x4000U
+#define KERNEL_STACK_SIZE 0x8000U
 #define KERNEL_STACK_GUARD_SIZE VM_PAGE_SIZE
 #define KERNEL_STACK_SLOT_SIZE (KERNEL_STACK_GUARD_SIZE + KERNEL_STACK_SIZE)
 #define KERNEL_STACK_SLOTS 64U

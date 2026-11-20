@@ -98,12 +98,15 @@ __declspec(dllimport) int __stdcall InSendMessage(void);
 #define BLOCKED (WM_USER + 6)
 #define END (WM_USER + 7)
 #define QUIT (WM_USER + 8)
+#define DEEPER (WM_USER + 9)
 
 /* A last error nothing here sets, so a call that keeps it shows. */
 #define SENTINEL 0x5A5AUL
 #define NAP_MS 1200UL
 #define SHORT_MS 300U
 #define POLL_MS 10UL
+/* WinRAR 2.00's installer nests fourteen deep when its last page's Ok is clicked. */
+#define NESTED_DEPTH 20UL
 
 static void *window_m;
 static void *volatile window_o;
@@ -129,6 +132,10 @@ static long __stdcall m_proc(void *hwnd, unsigned int message, unsigned int wpar
     if (message == ASKED) {
         asked_in_send = InSendMessage();
         return 0;
+    }
+    if (message == DEEPER) {
+        /* Each level answers how many lie below it, itself included. */
+        return wparam == 0 ? 0 : SendMessageA(hwnd, DEEPER, wparam - 1, 0) + 1;
     }
     return DefWindowProcA(hwnd, message, wparam, lparam);
 }
@@ -346,6 +353,16 @@ static unsigned long check_dead(void)
     return timed == 0 && result != 0 && GetLastError() == SENTINEL ? APP_SEND_DEAD : 0;
 }
 
+/* Sends nested twenty deep on the thread, each a call into the program. */
+static unsigned long check_nested(void)
+{
+    long reached;
+
+    CALL(reached = SendMessageA(window_m, DEEPER, NESTED_DEPTH, 0));
+
+    return reached == (long) NESTED_DEPTH ? APP_SEND_NESTED : 0;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -365,6 +382,7 @@ void mainCRTStartup(void)
     checks |= check_crossed();
     checks |= check_ended(e);
     checks |= check_dead();
+    checks |= check_nested();
 
     PostMessageA(window_o, QUIT, 0, 0);
     WaitForSingleObject(o, 2000);

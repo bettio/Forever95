@@ -11709,6 +11709,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: send_ended PASS"
             "CHECK: send_dead PASS"
             "CHECK: send_stack_balance PASS"
+            "CHECK: send_nested PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

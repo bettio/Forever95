@@ -4416,6 +4416,7 @@ static void run_send_threads_checks(const SuiteContext *context)
         {"send_ended", APP_SEND_ENDED},
         {"send_dead", APP_SEND_DEAD},
         {"send_stack_balance", APP_SEND_STACK_BALANCE},
+        {"send_nested", APP_SEND_NESTED},
     };
 
     run_self_checking_application(context, send_checks,
