@@ -1,0 +1,132 @@
+Q94XTRC|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q94XTRC|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q94XTRC|win|c=W01|cl=RarWindow|r=110,110,590,452|st=0x16CF0000
+Q94XTRC|wint|c=W01|t=WinRAR - C:\WinRAR\UnRAR|ex=0x00000110
+Q94XTRC|ctl|id=0|cl=RarAVWindow|r=232,40,472,140|st=0x54C00000
+Q94XTRC|ctl|id=0|vis=1|en=1|t=Authenticity information
+Q94XTRC|ctl2|id=-1|cl=Static|r=243,74,463,94|st=0x50000081
+Q94XTRC|ctl2|id=-1|vis=1|en=1|t=Archive UnRARDLL.rar cre
+Q94XTRC|ctl2|id=-1|cl=Static|r=243,92,463,112|st=0x50000081
+Q94XTRC|ctl2|id=-1|vis=1|en=1|t=Eugene Roshal
+Q94XTRC|ctl2|id=-1|cl=Static|r=243,110,463,130|st=0x50000081
+Q94XTRC|ctl2|id=-1|vis=1|en=1|t=at 22:43:12  14 Oct 1996
+Q94XTRC|ctl|id=301|cl=ListBox|r=1,61,474,275|st=0x54201D13
+Q94XTRC|ctl|id=301|vis=1|en=1|t=
+Q94XTRC|ctl|id=101|cl=Button|r=0,0,80,20|st=0x54000000
+Q94XTRC|ctl|id=101|vis=1|en=1|t=&Extract
+Q94XTRC|ctl|id=102|cl=Button|r=80,0,160,20|st=0x54000000
+Q94XTRC|ctl|id=102|vis=1|en=1|t=&Test
+Q94XTRC|ctl|id=103|cl=Button|r=160,0,240,20|st=0x54000000
+Q94XTRC|ctl|id=103|vis=1|en=1|t=&View
+Q94XTRC|ctl|id=104|cl=Button|r=240,0,320,20|st=0x54000000
+Q94XTRC|ctl|id=104|vis=1|en=1|t=&Delete
+Q94XTRC|ctl|id=105|cl=Button|r=320,0,400,20|st=0x54000000
+Q94XTRC|ctl|id=105|vis=1|en=1|t=To &SFX
+Q94XTRC|ctl|id=106|cl=Button|r=0,20,80,40|st=0x54000000
+Q94XTRC|ctl|id=106|vis=1|en=1|t=Extr&act...
+Q94XTRC|ctl|id=107|cl=Button|r=80,20,160,40|st=0x54000000
+Q94XTRC|ctl|id=107|vis=1|en=1|t=Co&mment
+Q94XTRC|ctl|id=108|cl=Button|r=160,20,240,40|st=0x54000000
+Q94XTRC|ctl|id=108|vis=1|en=1|t=&Lock
+Q94XTRC|ctl|id=109|cl=Button|r=240,20,320,40|st=0x54000000
+Q94XTRC|ctl|id=109|vis=1|en=1|t=&Protect
+Q94XTRC|ctl|id=110|cl=Button|r=320,20,400,40|st=0x54000000
+Q94XTRC|ctl|id=110|vis=1|en=1|t=&Info
+Q94XTRC|shot|f=W01|file=1|crc=0x9A48786A
+Q94XTRC|shotw|f=W01|c=RarWindow|r=110,110,590,452|crc=0x0C950F92
+Q94XTRC|btn|c=test|found=1
+Q94XTRC|nobox|c=W02
+Q94XTRC|btn|c=plain|found=1
+Q94XTRC|nobox|c=W06
+Q94XTRC|landed|n=UnRARDLL.Txt|there=1|sz=13284|crc=0xE4221159
+Q94XTRC|landed|n=UnRAR.h|there=1|sz=1617|crc=0xE249313B
+Q94XTRC|landed|n=UnRAR.DLL|there=1|sz=49152|crc=0x883032F7
+Q94XTRC|file|c=plainx|n=ReadMe.Txt|s=README.TXT|sz=200
+Q94XTRC|filex|c=plainx|n=ReadMe.Txt|a=0x00000020|t=1996-5-24T22-1022|crc=0x9681EE27
+Q94XTRC|file|c=plainx|n=UnRDLL.c|s=UNRDLL.C|sz=5560
+Q94XTRC|filex|c=plainx|n=UnRDLL.c|a=0x00000020|t=1996-5-2T18-2022|crc=0x735F7156
+Q94XTRC|file|c=plainx|n=UnRDLL.Def|s=UNRDLL.DEF|sz=191
+Q94XTRC|filex|c=plainx|n=UnRDLL.Def|a=0x00000020|t=1996-3-30T16-5336|crc=0x295042B9
+Q94XTRC|files|c=plainx|n=3
+Q94XTRC|btn|c=extract|found=1
+Q94XTRC|win|c=W03|cl=#32770|r=238,228,580,476|st=0x94C800C0
+Q94XTRC|wint|c=W03|t=Extract options|ex=0x00010101
+Q94XTRC|ctl|id=1090|cl=Static|r=16,10,149,25|st=0x50020000
+Q94XTRC|ctl|id=1090|vis=1|en=1|t=Destination &path
+Q94XTRC|ctl|id=1039|cl=Edit|r=16,26,177,46|st=0x50010480
+Q94XTRC|ctl|id=1039|vis=1|en=1|t=
+Q94XTRC|ctl|id=1088|cl=Static|r=-115,309,447,324|st=0x50020080
+Q94XTRC|ctl|id=1088|vis=1|en=1|t=C:\WinRAR
+Q94XTRC|ctl|id=1121|cl=ListBox|r=16,57,177,155|st=0x50A11053
+Q94XTRC|ctl|id=1121|vis=1|en=1|t=
+Q94XTRC|ctl|id=1152|cl=Edit|r=205,275,366,295|st=0x50010480
+Q94XTRC|ctl|id=1152|vis=1|en=1|t=
+Q94XTRC|ctl|id=1091|cl=Static|r=16,174,177,189|st=0x50020000
+Q94XTRC|ctl|id=1091|vis=1|en=1|t=Dri&ves
+Q94XTRC|ctl|id=1136|cl=ComboBox|r=-172,273,-14,294|st=0x50000243
+Q94XTRC|ctl|id=1136|vis=1|en=1|t=
+Q94XTRC|ctl|id=1120|cl=ListBox|r=205,302,363,408|st=0x50A01053
+Q94XTRC|ctl|id=1120|vis=1|en=1|t=
+Q94XTRC|ctl|id=1089|cl=Static|r=-123,353,35,368|st=0x50020000
+Q94XTRC|ctl|id=1089|vis=1|en=1|t=
+Q94XTRC|ctl|id=1137|cl=ComboBox|r=16,190,177,212|st=0x50010353
+Q94XTRC|ctl|id=1137|vis=1|en=1|t=
+Q94XTRC|ctl|id=1|cl=Button|r=236,26,324,49|st=0x50030001
+Q94XTRC|ctl|id=1|vis=1|en=1|t=OK
+Q94XTRC|ctl|id=2|cl=Button|r=236,60,324,83|st=0x50030000
+Q94XTRC|ctl|id=2|vis=1|en=1|t=Cancel
+Q94XTRC|ctl|id=1038|cl=Button|r=236,94,324,117|st=0x50030000
+Q94XTRC|ctl|id=1038|vis=1|en=1|t=Help
+Q94XTRC|ctl|id=1037|cl=Button|r=236,125,324,148|st=0x50010000
+Q94XTRC|ctl|id=1037|vis=1|en=1|t=N&etwork...
+Q94XTRC|ctl|id=1040|cl=Button|r=-8000,-8000,-7980,-7980|st=0x48030003
+Q94XTRC|ctl|id=1040|vis=0|en=0|t=
+Q94XTRC|ctl|id=1041|cl=Button|r=194,192,332,212|st=0x50010003
+Q94XTRC|ctl|id=1041|vis=1|en=1|t=Do not ex&tract paths
+Q94XTRC|shot|f=W03|file=1|crc=0xB19DC334
+Q94XTRC|shotw|f=W03|c=#32770|r=238,228,580,476|crc=0x3E172437
+Q94XTRC|shotw|f=W03|c=RarWindow|r=110,110,590,452|crc=0x8624838D
+Q94XTRC|nav|step=0|n=3|at=0
+Q94XTRC|nav|step=1|n=10|at=6
+Q94XTRC|nav|step=2|n=13|at=10
+Q94XTRC|nav|step=3|n=4|at=3
+Q94XTRC|navto|stc1=c:\w95t\tmp\q94x|own=
+Q94XTRC|nobox|c=W04
+Q94XTRC|file|c=xout|n=Example|s=EXAMPLE|sz=0
+Q94XTRC|filex|c=xout|n=Example|a=0x00000010|t=2026-11-19T2-1318
+Q94XTRC|file|c=xout|n=UnRARDLL.Txt|s=UNRARDLL.TXT|sz=13284
+Q94XTRC|filex|c=xout|n=UnRARDLL.Txt|a=0x00000020|t=1996-6-26T1-2344|crc=0xE4221159
+Q94XTRC|file|c=xout|n=UnRAR.h|s=UNRAR.H|sz=1617
+Q94XTRC|filex|c=xout|n=UnRAR.h|a=0x00000020|t=1996-5-4T15-1438|crc=0xE249313B
+Q94XTRC|file|c=xout|n=UnRAR.DLL|s=UNRAR.DLL|sz=49152
+Q94XTRC|filex|c=xout|n=UnRAR.DLL|a=0x00000020|t=1996-8-28T1-1004|crc=0x883032F7
+Q94XTRC|files|c=xout|n=4
+Q94XTRC|file|c=xoutx|n=ReadMe.Txt|s=README.TXT|sz=200
+Q94XTRC|filex|c=xoutx|n=ReadMe.Txt|a=0x00000020|t=1996-5-24T22-1022|crc=0x9681EE27
+Q94XTRC|file|c=xoutx|n=UnRDLL.c|s=UNRDLL.C|sz=5560
+Q94XTRC|filex|c=xoutx|n=UnRDLL.c|a=0x00000020|t=1996-5-2T18-2022|crc=0x735F7156
+Q94XTRC|file|c=xoutx|n=UnRDLL.Def|s=UNRDLL.DEF|sz=191
+Q94XTRC|filex|c=xoutx|n=UnRDLL.Def|a=0x00000020|t=1996-3-30T16-5336|crc=0x295042B9
+Q94XTRC|files|c=xoutx|n=3
+Q94XTRC|win|c=W05|cl=#32770|r=226,250,538,363|st=0x94C800C0
+Q94XTRC|wint|c=W05|t=Select drive|ex=0x00010101
+Q94XTRC|ctl|id=101|cl=ListBox|r=127,35,179,50|st=0x50810203
+Q94XTRC|ctl|id=101|vis=1|en=1|t=
+Q94XTRC|ctl|id=1|cl=Button|r=86,55,147,78|st=0x50010001
+Q94XTRC|ctl|id=1|vis=1|en=1|t=OK
+Q94XTRC|ctl|id=2|cl=Button|r=159,55,220,78|st=0x50010000
+Q94XTRC|ctl|id=2|vis=1|en=1|t=Cancel
+Q94XTRC|ctl|id=102|cl=Static|r=12,3,292,29|st=0x50020000
+Q94XTRC|ctl|id=102|vis=1|en=1|t=Select new current drive
+Q94XTRC|list|c=drives|n=2
+Q94XTRC|item|c=drives|i=0|t=  C
+Q94XTRC|item|c=drives|i=1|t=  D
+Q94XTRC|shot|f=W05|file=1|crc=0x8493BCEF
+Q94XTRC|shotw|f=W05|c=#32770|r=226,250,538,363|crc=0x7C3B0C03
+Q94XTRC|shotw|f=W05|c=RarWindow|r=110,110,590,452|crc=0xA84F3089
+Q94XTRC|winrar|ended=1|code=0x00000000
+Q94XTRC|guard|n=0|t=
+Q94XTRC|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q94XTRC|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q94XTRC|mouse|n=0
+W95T|Q94XTRC|PASS

@@ -1,0 +1,36 @@
+SHOTSD3|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+SHOTSD3|env2|when=start|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSD3|shell|found=1
+SHOTSD3|state|f=D10|what=start_button_menu
+SHOTSD3|shot|f=D10|file=1|crc=0x989FDD22
+SHOTSD3|shotz|f=D10|i=0|c=Shell_TrayWnd|p=e|r=-2,452,642,482|crc=0x3C9B9D52
+SHOTSD3|shotzs|f=D10|i=0|st=0x96840000|ex=0x00000188|own=none
+SHOTSD3|shotz|f=D10|i=1|c=Progman|p=e|r=0,0,640,480|crc=0x989FDD22
+SHOTSD3|shotzs|f=D10|i=1|st=0x96000000|ex=0x00000080|own=none
+SHOTSD3|shotc|f=D10|t=0|i=0|c=Button|id=304|r=2,456,56,478|v=1
+SHOTSD3|shotcs|f=D10|i=0|st=0x54080D80|ex=0x00000000|tx=
+SHOTSD3|shotc|f=D10|t=0|i=1|c=TrayNotifyWnd|id=303|r=575,456,638,478|v=1
+SHOTSD3|shotcs|f=D10|i=1|st=0x56000000|ex=0x00020000|tx=
+SHOTSD3|shotc|f=D10|t=0|i=2|c=TrayClockWClass|id=303|r=577,458,638,478|v=1
+SHOTSD3|shotcs|f=D10|i=2|st=0x54000000|ex=0x00000000|tx=
+SHOTSD3|shotc|f=D10|t=0|i=3|c=MSTaskSwWClass|id=0|r=60,456,571,478|v=1
+SHOTSD3|shotcs|f=D10|i=3|st=0x52000000|ex=0x00000000|tx=
+SHOTSD3|shotc|f=D10|t=0|i=4|c=SysTabControl32|id=1|r=60,456,60,456|v=1
+SHOTSD3|shotcs|f=D10|i=4|st=0x5400A700|ex=0x00000000|tx=
+SHOTSD3|shotc|f=D10|t=1|i=5|c=SHELLDLL_DefView|id=0|r=0,0,640,452|v=1
+SHOTSD3|shotcs|f=D10|i=5|st=0x56010000|ex=0x00000000|tx=
+SHOTSD3|shotc|f=D10|t=1|i=6|c=SysListView32|id=1|r=0,0,640,452|v=1
+SHOTSD3|shotcs|f=D10|i=6|st=0x52002A40|ex=0x00000000|tx=
+SHOTSD3|shotc|f=D10|t=1|i=7|c=SysHeader32|id=0|r=0,0,0,0|v=0
+SHOTSD3|shotcs|f=D10|i=7|st=0x400000C2|ex=0x00000000|tx=
+SHOTSD3|shotl|f=D10|l=0|n=2|v=0|fo=0
+SHOTSD3|shotli|f=D10|l=0|i=0|b=4,0,70,53|ic=13,0,61,36|s=0x00000001
+SHOTSD3|shotlt|f=D10|l=0|i=0|lb=4,38,70,53|len=11|tx=My Computer
+SHOTSD3|shotli|f=D10|l=0|i=1|b=7,75,68,128|ic=13,75,61,111|s=0x00000000
+SHOTSD3|shotlt|f=D10|l=0|i=1|lb=7,113,68,128|len=11|tx=Recycle Bin
+SHOTSD3|shott|f=D10|n=0|cur=-1
+SHOTSD3|at|want=400,200|got=400,200
+SHOTSD3|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+SHOTSD3|env2|when=end|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSD3|mouse|n=0
+W95T|SHOTSD3|PASS

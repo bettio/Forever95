@@ -1,0 +1,207 @@
+Q94RAR|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q94RAR|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q94RAR|pre|mask=0x00000004
+Q94RAR|cls|c=before|k=.rar|st=2
+Q94RAR|cls|c=before|k=RAR.Archive|st=2
+Q94RAR|cls|c=before|k=RAR.Archive\DefaultIcon|st=2
+Q94RAR|cls|c=before|k=RAR.Archive\shell\open\c|st=2
+Q94RAR|cls|c=before|k=.zip|st=0
+Q94RAR|clsv|c=before|k=.zip|v=|sz=1
+Q94RAR|cls|c=before|k=ZIP.Archive|st=2
+Q94RAR|cls|c=before|k=ZIP.Archive\DefaultIcon|st=2
+Q94RAR|cls|c=before|k=ZIP.Archive\shell\open\c|st=2
+Q94RAR|cls|c=before|k=.arj|st=2
+Q94RAR|cls|c=before|k=ARJ.Archive\shell\open\c|st=2
+Q94RAR|cls|c=before|k=.lzh|st=2
+Q94RAR|cls|c=before|k=LZH.Archive\shell\open\c|st=2
+Q94RAR|page|p=welcome
+Q94RAR|win|c=I01|cl=#32770|r=109,104,415,381|st=0x94C800C4
+Q94RAR|wint|c=I01|t=WinRAR 2.00 setup|ex=0x00010101
+Q94RAR|ctl|id=101|cl=Button|r=35,221,116,244|st=0x50010001
+Q94RAR|ctl|id=101|vis=1|en=1|t=&Read license
+Q94RAR|ctl|id=102|cl=Button|r=116,221,191,244|st=0x50010001
+Q94RAR|ctl|id=102|vis=1|en=1|t=&Next >
+Q94RAR|ctl|id=103|cl=Button|r=191,221,266,244|st=0x50010000
+Q94RAR|ctl|id=103|vis=1|en=1|t=Cancel
+Q94RAR|ctl|id=65535|cl=Static|r=35,18,67,50|st=0x50000003
+Q94RAR|ctl|id=65535|vis=1|en=1|t=RAR_ICON
+Q94RAR|ctl|id=65535|cl=Static|r=117,21,227,34|st=0x50020000
+Q94RAR|ctl|id=65535|vis=1|en=1|t=Welcome to WinRAR !
+Q94RAR|ctl|id=116|cl=Button|r=9,2,290,210|st=0x50000007
+Q94RAR|ctl|id=116|vis=1|en=1|t=
+Q94RAR|ctl|id=65535|cl=Static|r=107,39,235,41|st=0x50000007
+Q94RAR|ctl|id=65535|vis=1|en=1|t=
+Q94RAR|ctl|id=65535|cl=Static|r=36,63,264,76|st=0x50020000
+Q94RAR|ctl|id=65535|vis=1|en=1|t=WinRAR is a 32-bit Windo
+Q94RAR|ctl|id=65535|cl=Static|r=24,76,276,89|st=0x50020000
+Q94RAR|ctl|id=65535|vis=1|en=1|t=the powerful archiver an
+Q94RAR|ctl|id=65535|cl=Static|r=36,96,170,109|st=0x50020000
+Q94RAR|ctl|id=65535|vis=1|en=1|t=WinRAR main features:
+Q94RAR|ctl|id=65535|cl=Static|r=24,111,276,124|st=0x50020000
+Q94RAR|ctl|id=65535|vis=1|en=1|t=- strong general and mul
+Q94RAR|ctl|id=65535|cl=Static|r=24,124,276,137|st=0x50020000
+Q94RAR|ctl|id=65535|vis=1|en=1|t=- console and interactiv
+Q94RAR|ctl|id=65535|cl=Static|r=24,137,276,150|st=0x50020000
+Q94RAR|ctl|id=65535|vis=1|en=1|t=- processing non-RAR arc
+Q94RAR|ctl|id=65535|cl=Static|r=24,150,276,163|st=0x50020000
+Q94RAR|ctl|id=65535|vis=1|en=1|t=- long file names suppor
+Q94RAR|ctl|id=65535|cl=Static|r=24,163,276,176|st=0x50020000
+Q94RAR|ctl|id=65535|vis=1|en=1|t=- programmable self-extr
+Q94RAR|ctl|id=65535|cl=Static|r=24,176,276,189|st=0x50020000
+Q94RAR|ctl|id=65535|vis=1|en=1|t=- volumes, data recovery
+Q94RAR|ctl|id=65535|cl=Static|r=24,189,276,202|st=0x50020000
+Q94RAR|ctl|id=65535|vis=1|en=1|t=- many other useful faci
+Q94RAR|shot|f=I01|file=1|crc=0x2F6F6860
+Q94RAR|shotw|f=I01|c=#32770|r=109,104,415,381|crc=0xCDBDA1ED
+Q94RAR|page|p=mode
+Q94RAR|win|c=I02|cl=#32770|r=109,104,415,381|st=0x94C800C4
+Q94RAR|wint|c=I02|t=WinRAR 2.00 setup|ex=0x00010101
+Q94RAR|ctl|id=65535|cl=Static|r=27,44,267,57|st=0x50020000
+Q94RAR|ctl|id=65535|vis=1|en=1|t=&Directory to install Wi
+Q94RAR|ctl|id=104|cl=Edit|r=29,63,269,83|st=0x50010000
+Q94RAR|ctl|id=104|vis=1|en=1|t=
+Q94RAR|ctl|id=65535|cl=Static|r=29,132,269,145|st=0x50020000
+Q94RAR|ctl|id=65535|vis=1|en=1|t=Select 'Quick setup' to 
+Q94RAR|ctl|id=65535|cl=Static|r=29,146,269,159|st=0x50020000
+Q94RAR|ctl|id=65535|vis=1|en=1|t=Select 'Custom setup' to
+Q94RAR|ctl|id=105|cl=Button|r=29,164,269,184|st=0x50010009
+Q94RAR|ctl|id=105|vis=1|en=1|t=&Quick setup
+Q94RAR|ctl|id=106|cl=Button|r=29,184,269,204|st=0x50000009
+Q94RAR|ctl|id=106|vis=1|en=1|t=&Custom setup
+Q94RAR|ctl|id=101|cl=Button|r=38,223,113,246|st=0x50030000
+Q94RAR|ctl|id=101|vis=1|en=1|t=< &Back
+Q94RAR|ctl|id=102|cl=Button|r=113,223,188,246|st=0x50010001
+Q94RAR|ctl|id=102|vis=1|en=1|t=&Next >
+Q94RAR|ctl|id=103|cl=Button|r=188,223,263,246|st=0x50010000
+Q94RAR|ctl|id=103|vis=1|en=1|t=Cancel
+Q94RAR|ctl|id=117|cl=Button|r=18,5,281,99|st=0x50000007
+Q94RAR|ctl|id=117|vis=1|en=1|t=Destination directory
+Q94RAR|ctl|id=116|cl=Button|r=18,111,281,210|st=0x50000007
+Q94RAR|ctl|id=116|vis=1|en=1|t=Setup mode
+Q94RAR|shot|f=I02|file=1|crc=0xAAC01D4A
+Q94RAR|shotw|f=I02|c=#32770|r=109,104,415,381|crc=0x4CC401AD
+Q94RAR|page|p=install
+Q94RAR|win|c=I03|cl=#32770|r=108,151,414,306|st=0x94C800C4
+Q94RAR|wint|c=I03|t=WinRAR 2.00 setup|ex=0x00010101
+Q94RAR|ctl|id=102|cl=Button|r=96,96,203,119|st=0x50010001
+Q94RAR|ctl|id=102|vis=1|en=1|t=&Install WinRAR
+Q94RAR|ctl|id=103|cl=Button|r=203,96,278,119|st=0x50010000
+Q94RAR|ctl|id=103|vis=1|en=1|t=Cancel
+Q94RAR|ctl|id=101|cl=Button|r=21,96,96,119|st=0x50010000
+Q94RAR|ctl|id=101|vis=1|en=1|t=< &Back
+Q94RAR|ctl|id=65535|cl=Static|r=18,23,110,36|st=0x50000000
+Q94RAR|ctl|id=65535|vis=1|en=1|t=Installation status
+Q94RAR|ctl|id=114|cl=Static|r=131,23,277,36|st=0x50000000
+Q94RAR|ctl|id=114|vis=1|en=1|t=Ready to install
+Q94RAR|ctl|id=113|cl=Static|r=18,44,104,57|st=0x50000002
+Q94RAR|ctl|id=113|vis=1|en=1|t=
+Q94RAR|ctl|id=115|cl=Static|r=131,44,277,57|st=0x50000000
+Q94RAR|ctl|id=115|vis=1|en=1|t=
+Q94RAR|ctl|id=116|cl=Button|r=11,5,290,81|st=0x50000007
+Q94RAR|ctl|id=116|vis=1|en=1|t=
+Q94RAR|shot|f=I03|file=1|crc=0x7C26BB03
+Q94RAR|shotw|f=I03|c=#32770|r=108,151,414,306|crc=0xA26DC35C
+Q94RAR|page|p=done
+Q94RAR|win|c=I04|cl=#32770|r=171,207,323,321|st=0x94C800C4
+Q94RAR|wint|c=I04|t=WinRAR 2.00 setup|ex=0x00010101
+Q94RAR|ctl|id=101|cl=Button|r=48,59,96,82|st=0x50010001
+Q94RAR|ctl|id=101|vis=1|en=1|t=Ok
+Q94RAR|ctl|id=65535|cl=Static|r=27,11,117,24|st=0x50020001
+Q94RAR|ctl|id=65535|vis=1|en=1|t=Installation
+Q94RAR|ctl|id=65535|cl=Static|r=27,28,117,41|st=0x50020001
+Q94RAR|ctl|id=65535|vis=1|en=1|t=completed
+Q94RAR|shot|f=I04|file=1|crc=0xFEC34722
+Q94RAR|shotw|f=I04|c=#32770|r=171,207,323,321|crc=0x8B77AC3C
+Q94RAR|setup|ended=1|code=0x00000000
+Q94RAR|file|c=home|n=File_Id.Diz|s=FILE_ID.DIZ|sz=499
+Q94RAR|filex|c=home|n=File_Id.Diz|a=0x00000020|t=1996-8-27T22-5902
+Q94RAR|file|c=home|n=ReadMe.Txt|s=README.TXT|sz=3233
+Q94RAR|filex|c=home|n=ReadMe.Txt|a=0x00000020|t=1996-6-27T18-2910
+Q94RAR|file|c=home|n=Internet.Txt|s=INTERNET.TXT|sz=2653
+Q94RAR|filex|c=home|n=Internet.Txt|a=0x00000020|t=1996-6-25T23-3624
+Q94RAR|file|c=home|n=License.Txt|s=LICENSE.TXT|sz=3085
+Q94RAR|filex|c=home|n=License.Txt|a=0x00000020|t=1995-7-9T1-5320
+Q94RAR|file|c=home|n=Rar.Txt|s=RAR.TXT|sz=29445
+Q94RAR|filex|c=home|n=Rar.Txt|a=0x00000020|t=1996-9-8T23-3458
+Q94RAR|file|c=home|n=Rar_FAQ.Txt|s=RAR_FAQ.TXT|sz=11579
+Q94RAR|filex|c=home|n=Rar_FAQ.Txt|a=0x00000020|t=1996-9-4T19-1720
+Q94RAR|file|c=home|n=Rar_Site.Txt|s=RAR_SITE.TXT|sz=16979
+Q94RAR|filex|c=home|n=Rar_Site.Txt|a=0x00000020|t=1996-10-14T22-4038
+Q94RAR|file|c=home|n=Rcvt.Txt|s=RCVT.TXT|sz=7055
+Q94RAR|filex|c=home|n=Rcvt.Txt|a=0x00000020|t=1996-6-26T1-3816
+Q94RAR|file|c=home|n=Register.Txt|s=REGISTER.TXT|sz=3137
+Q94RAR|filex|c=home|n=Register.Txt|a=0x00000020|t=1995-4-2T13-5622
+Q94RAR|file|c=home|n=Resumes.Txt|s=RESUMES.TXT|sz=1502
+Q94RAR|filex|c=home|n=Resumes.Txt|a=0x00000020|t=1996-8-30T17-3424
+Q94RAR|file|c=home|n=SFX.Txt|s=SFX.TXT|sz=10720
+Q94RAR|filex|c=home|n=SFX.Txt|a=0x00000020|t=1996-6-27T17-5244
+Q94RAR|file|c=home|n=TechNote.Txt|s=TECHNOTE.TXT|sz=9495
+Q94RAR|filex|c=home|n=TechNote.Txt|a=0x00000020|t=1996-6-26T1-4730
+Q94RAR|file|c=home|n=WhatsNew.Txt|s=WHATSNEW.TXT|sz=8190
+Q94RAR|filex|c=home|n=WhatsNew.Txt|a=0x00000020|t=1996-9-4T19-2612
+Q94RAR|file|c=home|n=RarFiles.Lst|s=RARFILES.LST|sz=1081
+Q94RAR|filex|c=home|n=RarFiles.Lst|a=0x00000020|t=1996-5-4T0-2134
+Q94RAR|file|c=home|n=Rar.Ini|s=RAR.INI|sz=1175
+Q94RAR|filex|c=home|n=Rar.Ini|a=0x00000020|t=1996-8-29T1-5142
+Q94RAR|file|c=home|n=WinRAR.Hlp|s=WINRAR.HLP|sz=123141
+Q94RAR|filex|c=home|n=WinRAR.Hlp|a=0x00000020|t=1996-9-8T23-4352
+Q94RAR|file|c=home|n=Rar.Exe|s=RAR.EXE|sz=139264
+Q94RAR|filex|c=home|n=Rar.Exe|a=0x00000020|t=1996-9-2T23-1414
+Q94RAR|file|c=home|n=Rcvt.Exe|s=RCVT.EXE|sz=18574
+Q94RAR|filex|c=home|n=Rcvt.Exe|a=0x00000020|t=1996-4-21T15-710
+Q94RAR|file|c=home|n=UnRAR.Exe|s=UNRAR.EXE|sz=77824
+Q94RAR|filex|c=home|n=UnRAR.Exe|a=0x00000020|t=1996-8-28T1-936
+Q94RAR|file|c=home|n=WinRAR.Exe|s=WINRAR.EXE|sz=193536
+Q94RAR|filex|c=home|n=WinRAR.Exe|a=0x00000020|t=1996-9-6T15-3006
+Q94RAR|file|c=home|n=WinRAR95.Exe|s=WINRAR95.EXE|sz=197632
+Q94RAR|filex|c=home|n=WinRAR95.Exe|a=0x00000020|t=1996-9-6T15-3112
+Q94RAR|file|c=home|n=Rcvt.Cfg|s=RCVT.CFG|sz=3357
+Q94RAR|filex|c=home|n=Rcvt.Cfg|a=0x00000020|t=1996-6-25T22-1248
+Q94RAR|file|c=home|n=Internet.Frm|s=INTERNET.FRM|sz=10697
+Q94RAR|filex|c=home|n=Internet.Frm|a=0x00000020|t=1996-6-25T23-4708
+Q94RAR|file|c=home|n=Register.Frm|s=REGISTER.FRM|sz=4840
+Q94RAR|filex|c=home|n=Register.Frm|a=0x00000020|t=1996-8-21T23-4724
+Q94RAR|file|c=home|n=Default.SFX|s=DEFAULT.SFX|sz=57856
+Q94RAR|filex|c=home|n=Default.SFX|a=0x00000020|t=1996-8-28T1-2316
+Q94RAR|file|c=home|n=Dos.SFX|s=DOS.SFX|sz=9429
+Q94RAR|filex|c=home|n=Dos.SFX|a=0x00000020|t=1996-4-20T17-5318
+Q94RAR|file|c=home|n=IDos.SFX|s=IDOS.SFX|sz=29408
+Q94RAR|filex|c=home|n=IDos.SFX|a=0x00000020|t=1996-2-10T0-4056
+Q94RAR|file|c=home|n=IWin.SFX|s=IWIN.SFX|sz=53248
+Q94RAR|filex|c=home|n=IWin.SFX|a=0x00000020|t=1996-8-28T1-2312
+Q94RAR|file|c=home|n=Os2.SFX|s=OS2.SFX|sz=24037
+Q94RAR|filex|c=home|n=Os2.SFX|a=0x00000020|t=1996-3-26T22-5946
+Q94RAR|file|c=home|n=WinCon.SFX|s=WINCON.SFX|sz=57344
+Q94RAR|filex|c=home|n=WinCon.SFX|a=0x00000020|t=1996-8-28T1-1956
+Q94RAR|file|c=home|n=UnRARDLL.rar|s=UNRARDLL.RAR|sz=30648
+Q94RAR|filex|c=home|n=UnRARDLL.rar|a=0x00000020|t=1996-10-14T22-4312
+Q94RAR|files|c=home|n=31
+Q94RAR|cls|c=after|k=.rar|st=0
+Q94RAR|clsv|c=after|k=.rar|v=RAR.Archive|sz=12
+Q94RAR|cls|c=after|k=RAR.Archive|st=0
+Q94RAR|clsv|c=after|k=RAR.Archive|v=RAR archive|sz=12
+Q94RAR|cls|c=after|k=RAR.Archive\DefaultIcon|st=0
+Q94RAR|clsv|c=after|k=RAR.Archive\DefaultIcon|v=C:\WinRAR\winrar95.exe|sz=23
+Q94RAR|cls|c=after|k=RAR.Archive\shell\open\c|st=0
+Q94RAR|clsv|c=after|k=RAR.Archive\shell\open\c|v=C:\WinRAR\winrar95.exe "|sz=28
+Q94RAR|cls|c=after|k=.zip|st=0
+Q94RAR|clsv|c=after|k=.zip|v=ZIP.Archive|sz=12
+Q94RAR|cls|c=after|k=ZIP.Archive|st=0
+Q94RAR|clsv|c=after|k=ZIP.Archive|v=ZIP archive|sz=12
+Q94RAR|cls|c=after|k=ZIP.Archive\DefaultIcon|st=0
+Q94RAR|clsv|c=after|k=ZIP.Archive\DefaultIcon|v=C:\WinRAR\winrar95.exe|sz=23
+Q94RAR|cls|c=after|k=ZIP.Archive\shell\open\c|st=0
+Q94RAR|clsv|c=after|k=ZIP.Archive\shell\open\c|v=C:\WinRAR\winrar95.exe "|sz=28
+Q94RAR|cls|c=after|k=.arj|st=0
+Q94RAR|clsv|c=after|k=.arj|v=ARJ.Archive|sz=12
+Q94RAR|cls|c=after|k=ARJ.Archive\shell\open\c|st=0
+Q94RAR|clsv|c=after|k=ARJ.Archive\shell\open\c|v=C:\WinRAR\winrar95.exe "|sz=28
+Q94RAR|cls|c=after|k=.lzh|st=0
+Q94RAR|clsv|c=after|k=.lzh|v=LZH.Archive|sz=12
+Q94RAR|cls|c=after|k=LZH.Archive\shell\open\c|st=0
+Q94RAR|clsv|c=after|k=LZH.Archive\shell\open\c|v=C:\WinRAR\winrar95.exe "|sz=28
+Q94RAR|guard|n=0|t=
+Q94RAR|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q94RAR|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q94RAR|mouse|n=0
+W95T|Q94RAR|PASS

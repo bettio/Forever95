@@ -1,0 +1,47 @@
+Q94UNRAR|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q94UNRAR|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q94UNRAR|unrar|ended=1|code=0x00000000
+Q94UNRAR|outn|bytes=753
+Q94UNRAR|out|l=0
+Q94UNRAR|out|l=1|a=UNRAR 2.00 freeware     |b= Copyright (c) 1993-96 E|c=ugene Roshal
+Q94UNRAR|out|l=2
+Q94UNRAR|out|l=3
+Q94UNRAR|out|l=4|a=Extracting from C:\WinRA|b=R\UnRARDLL.rar
+Q94UNRAR|out|l=5
+Q94UNRAR|out|l=6|a=Verifying authenticity i|b=nformation ...  Ok
+Q94UNRAR|out|l=7
+Q94UNRAR|out|l=8|a=Creating    Example     |b=                        |c=                     Ok
+Q94UNRAR|out|l=9|a=Extracting  C:\W95T\TMP\|b=Q94U\Example\ReadMe.Txt |c=                     Ok
+Q94UNRAR|out|l=10|a=Extracting  C:\W95T\TMP\|b=Q94U\UnRARDLL.Txt       |c=                     Ok
+Q94UNRAR|out|l=11|a=Extracting  C:\W95T\TMP\|b=Q94U\UnRAR.h            |c=                     Ok
+Q94UNRAR|out|l=12|a=Extracting  C:\W95T\TMP\|b=Q94U\Example\UnRDLL.c   |c=                     Ok
+Q94UNRAR|out|l=13|a=Extracting  C:\W95T\TMP\|b=Q94U\UnRAR.DLL          |c=                     Ok
+Q94UNRAR|out|l=14|a=Extracting  C:\W95T\TMP\|b=Q94U\Example\UnRDLL.Def |c=                     Ok
+Q94UNRAR|out|l=15
+Q94UNRAR|out|l=16|a=Archive UnRARDLL.rar
+Q94UNRAR|out|l=17|a=created at 22:43:12  14 |b=Oct 1996
+Q94UNRAR|out|l=18|a=by Eugene Roshal
+Q94UNRAR|out|l=19
+Q94UNRAR|out|l=20|a=All OK
+Q94UNRAR|out|l=21
+Q94UNRAR|file|c=uout|n=Example|s=EXAMPLE|sz=0
+Q94UNRAR|filex|c=uout|n=Example|a=0x00000010|t=2026-11-19T2-1324
+Q94UNRAR|file|c=uout|n=UnRARDLL.Txt|s=UNRARDLL.TXT|sz=13284
+Q94UNRAR|filex|c=uout|n=UnRARDLL.Txt|a=0x00000020|t=1996-6-26T1-2344|crc=0xE4221159
+Q94UNRAR|file|c=uout|n=UnRAR.h|s=UNRAR.H|sz=1617
+Q94UNRAR|filex|c=uout|n=UnRAR.h|a=0x00000020|t=1996-5-4T15-1438|crc=0xE249313B
+Q94UNRAR|file|c=uout|n=UnRAR.DLL|s=UNRAR.DLL|sz=49152
+Q94UNRAR|filex|c=uout|n=UnRAR.DLL|a=0x00000020|t=1996-8-28T1-1004|crc=0x883032F7
+Q94UNRAR|files|c=uout|n=4
+Q94UNRAR|file|c=uoutx|n=ReadMe.Txt|s=README.TXT|sz=200
+Q94UNRAR|filex|c=uoutx|n=ReadMe.Txt|a=0x00000020|t=1996-5-24T22-1022|crc=0x9681EE27
+Q94UNRAR|file|c=uoutx|n=UnRDLL.c|s=UNRDLL.C|sz=5560
+Q94UNRAR|filex|c=uoutx|n=UnRDLL.c|a=0x00000020|t=1996-5-2T18-2022|crc=0x735F7156
+Q94UNRAR|file|c=uoutx|n=UnRDLL.Def|s=UNRDLL.DEF|sz=191
+Q94UNRAR|filex|c=uoutx|n=UnRDLL.Def|a=0x00000020|t=1996-3-30T16-5336|crc=0x295042B9
+Q94UNRAR|files|c=uoutx|n=3
+Q94UNRAR|guard|n=0|t=
+Q94UNRAR|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q94UNRAR|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q94UNRAR|mouse|n=0
+W95T|Q94UNRAR|PASS

@@ -1,0 +1,11 @@
+Q93SHR|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q93SHR|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q93SHR|blk|c=dde|h=0x0052004E|p=0x0052005C|hi=0|sz=64|fl=0x00000001
+Q93SHR|blk|c=plain|h=0x00520016|p=0x005200A4|hi=0|sz=64|fl=0x00000001
+Q93SHR|blk|c=ddefix|h=0x005200E8|p=0x005200E8|hi=0|sz=64|fl=0x00000000
+Q93SHR|kid|done=1|slock=0|ssize=0|sread=0|stext=
+Q93SHR|kid2|plock=0|pread=0|ptext=|dread=1|dtext=........
+Q93SHR|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q93SHR|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q93SHR|mouse|n=0
+W95T|Q93SHR|PASS
