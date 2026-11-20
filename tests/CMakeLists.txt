@@ -8423,6 +8423,24 @@ if(FOREVER95_GUI)
         TIMEOUT 60
         LABELS win32)
 
+    # The old-style Open box (Q93OPEN, Q93WRAR.EXE /oldopen), COMDLG32.DLL's in
+    # ring 3 (ADR-209): WinRAR's template with its hook, a folder opened, OK and
+    # Cancel, and the standard template with a hook. Left out: the WM_PARENTNOTIFY
+    # of the N&etwork... button Windows 95 adds after WM_INITDIALOG on the
+    # reference machine, which has a network, so every later message's index
+    # too; this machine has none, and the box adds no such button. Masked: the
+    # font's and the windows' handles, and the pictures' CRCs.
+    forever95_add_w95t_test(Q93OPEN
+        "893d79e13e07e82644cb84fe9b6f28e72dfdd5b18e474d0ea5927b5fb1ccad31"
+        DISK w95t
+        SKIP "\\|env2?\\|" "\\|m=PARENTNOTIFY\\|"
+        MASK "(\\|i=)[0-9]+(\\|[ml]=)" "\\1*\\2"
+             "((SETFONT|SETFOCUS|KILLFOCUS)\\|w=)0x[0-9A-F]+" "\\1*"
+             "(\\|shot\\|f=[a-z]+\\|)file=[01]\\|crc=0x[0-9A-F]+" "\\1*"
+             "(\\|shotw\\|f=[a-z]+\\|c=[^|]+\\|r=[0-9,]+\\|crc=)0x[0-9A-F]+" "\\1*"
+        TIMEOUT 60
+        LABELS win32)
+
     # WinRAR 2.00's installer (Q94RAR, Q94RAR.EXE alone), RARLAB's own, kept in
     # local/ and given beside the probe: its four pages, the files it puts in
     # C:\WinRAR and the classes it writes. It nests its calls eleven deep. Left
@@ -8464,24 +8482,40 @@ if(FOREVER95_GUI)
         LABELS winrar)
 
     # WinRAR.exe itself (Q94XTRC, Q94RAR.EXE /extract), installed first, opening
-    # the archive it comes with: its window, Test, and Extract, which extracts
-    # beside the archive; held up to Extract..., whose box is not built yet.
-    # Left out: the install this test makes first; and the authenticity child,
+    # the archive it comes with: its window, Test, Extract, which extracts
+    # beside the archive, and Extract..., whose old-style Open box (COMDLG32's
+    # in ring 3, ADR-209) comes up; held up to the probe's walk down the box's
+    # folder list, which it reads from its own process.
+    # Left out: the install this test makes first; the authenticity child,
     # which Windows 95 kept above the list and this kernel below the buttons,
     # with its statics placed by Windows 95's frame for a program written for
-    # Windows 3.1, not drawn here. Masked: where its window goes, Windows 95's
-    # default cascade (T11); its list's size, by the same frame; the pictures.
+    # Windows 3.1, not drawn here; the N&etwork... button Windows 95 adds to the
+    # box on the reference machine, which has a network. Replaced: the WS_BORDER
+    # Windows 95 leaves on the box's lists for that program, whose dialogs it
+    # draws flat, as Windows 3.1 did, where this kernel draws them in 3D with a
+    # sunken edge. Masked: where its window goes, Windows 95's default cascade
+    # (T11); its list's size, by the same frame; the box's size and place, from
+    # the bold font Windows 95 gives that program's dialogs, and its DS_3DLOOK;
+    # the edits' texts, which another process reads as the edits' own here
+    # (ADR-097); the pictures.
     forever95_add_w95t_test(Q94XTRC
         "07169f7e21c377c55f1a35e599e841e39d177dd634f60d60d1663bf65b936fb9"
         DISK w95t
         LOCAL_LIBRARIES "apps/archivers/dl/winrar200.exe"
                         "aa265efd40fe8ebfa74aa9fa216d1de759acb959948ceb25326f5ab33f3ccc99"
         SKIP "\\|env2?\\|" "\\|ensure\\|installed=1$" "\\|ctl2?\\|id=(0|-1)\\|"
+             "\\|ctl\\|id=1037\\|"
+        REPLACE "|cl=ListBox|r=16,57,177,155|st=0x50A11053" "|cl=ListBox|r=16,57,177,155|st=0x50211053"
+                "|cl=ListBox|r=205,302,363,408|st=0x50A01053" "|cl=ListBox|r=205,302,363,408|st=0x50201053"
         MASK "(\\|win\\|c=W01\\|cl=RarWindow\\|r=)[0-9,]+" "\\1place"
-             "(\\|shot\\|f=W01\\|)file=[01]\\|crc=0x[0-9A-F]+" "\\1*"
-             "(\\|shotw\\|f=W01\\|c=RarWindow\\|r=)[0-9,]+\\|crc=0x[0-9A-F]+" "\\1*"
+             "(\\|shot\\|f=W0[13]\\|)file=[01]\\|crc=0x[0-9A-F]+" "\\1*"
+             "(\\|shotw\\|f=W0[13]\\|c=[^|]+\\|r=)[0-9,]+\\|crc=0x[0-9A-F]+" "\\1*"
              "(\\|ctl\\|id=301\\|cl=ListBox\\|r=)[0-9,]+" "\\1size"
-        UNTIL_LINE "Q94XTRC|btn|c=extract|"
+             "(\\|win\\|c=W03\\|cl=#32770\\|r=)[0-9,]+\\|st=0x94C800C[04]" "\\1place"
+             "(\\|ctl\\|id=(1|2|1038|1041|1088|1089|1090|1091|1120|1121|1136|1137|1039|1152)\\|cl=[A-Za-z]+\\|r=)[-0-9,]+"
+             "\\1size"
+             "(\\|ctl\\|id=(1039|1152)\\|vis=1\\|en=1\\|t=).*$" "\\1text"
+        UNTIL_LINE "Q94XTRC|nav|"
         TIMEOUT 120
         LABELS winrar)
 

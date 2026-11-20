@@ -22,7 +22,56 @@ endif()
 
 # COMDLG32.DLL, ours, in ring 3 at Windows 95's base and with its ordinals
 # (ADR-209). The kernel carries it in its image and puts it in every boot's
-# catalog, as the system DLL it replaces was in every boot.
+# catalog, as the system DLL it replaces was in every boot. Its old-style
+# Open box draws the file browser's folder and drive, and an open folder of
+# its own; its template is laid out as Windows 95's measured (86R): the
+# controls' numbers are styles, each in Windows 95's measured form once the
+# dialog manager has turned a border into a client edge.
+set(comdlg32_made "${CMAKE_CURRENT_BINARY_DIR}/comdlg32")
+set(comdlg32_icons)
+foreach(picture IN ITEMS "comdlg32:folder_open" "files:folder" "files:drive")
+    string(REPLACE ":" ";" parts "${picture}")
+    list(GET parts 0 art_dir)
+    list(GET parts 1 art_name)
+    set(icon "${comdlg32_made}/${art_name}.ico")
+    set(art "${CMAKE_CURRENT_SOURCE_DIR}/${art_dir}/art")
+    add_custom_command(
+        OUTPUT "${icon}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${comdlg32_made}"
+        COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/program_art.py" ico
+                "${art}/${art_name}.txt" "${art}/${art_name}16.txt" "${icon}"
+        DEPENDS "${CMAKE_SOURCE_DIR}/tools/program_art.py" "${CMAKE_SOURCE_DIR}/tools/icon_gen.py"
+                "${art}/${art_name}.txt" "${art}/${art_name}16.txt"
+        COMMENT "Drawing COMDLG32's ${art_name} picture"
+        VERBATIM)
+    list(APPEND comdlg32_icons "${icon}")
+endforeach()
+set(comdlg32_resources "${comdlg32_made}/comdlg32.rc")
+file(WRITE "${comdlg32_resources}"
+    "1 ICON \"${comdlg32_made}/folder_open.ico\"\n"
+    "2 ICON \"${comdlg32_made}/folder.ico\"\n"
+    "3 ICON \"${comdlg32_made}/drive.ico\"\n"
+    "1536 DIALOG 36, 24, 268, 134\n"
+    "STYLE 0x80C86084\n"
+    "CAPTION \"Open\"\n"
+    "FONT 8, \"MS Sans Serif\"\n"
+    "BEGIN\n"
+    "    CONTROL \"File &name:\", 1090, \"Static\", 0x50020000, 6, 6, 76, 9\n"
+    "    CONTROL \"\", 1152, \"Edit\", 0x50810480, 6, 16, 90, 12\n"
+    "    CONTROL \"\", 1120, \"ListBox\", 0x50A11053, 6, 32, 90, 68\n"
+    "    CONTROL \"&Folders:\", -1, \"Static\", 0x50020000, 110, 6, 96, 9\n"
+    "    CONTROL \"\", 1088, \"Static\", 0x50020080, 110, 18, 96, 9\n"
+    "    CONTROL \"\", 1121, \"ListBox\", 0x50A11053, 110, 32, 96, 68\n"
+    "    CONTROL \"List files of &type:\", 1089, \"Static\", 0x50020000, 6, 104, 90, 9\n"
+    "    CONTROL \"\", 1136, \"ComboBox\", 0x50A10043, 6, 114, 90, 36\n"
+    "    CONTROL \"Dri&ves:\", 1091, \"Static\", 0x50020000, 110, 104, 96, 9\n"
+    "    CONTROL \"\", 1137, \"ComboBox\", 0x50A10353, 110, 114, 96, 68\n"
+    "    CONTROL \"OK\", 1, \"Button\", 0x50030001, 212, 6, 50, 14\n"
+    "    CONTROL \"Cancel\", 2, \"Button\", 0x50030000, 212, 24, 50, 14\n"
+    "    CONTROL \"&Help\", 1038, \"Button\", 0x50030000, 212, 43, 50, 14\n"
+    "    CONTROL \"&Read only\", 1040, \"Button\", 0x50030003, 212, 63, 50, 12\n"
+    "END\n")
+
 forever95_build_program(
     NAME COMDLG32.DLL
     DIRECTORY comdlg32
@@ -30,7 +79,10 @@ forever95_build_program(
     EXPORTS comdlg32.def
     IMAGE_BASE 0x7FE90000
     ENTRY _DllMain@12
-    SOURCES comdlg32.c
+    SOURCES comdlg32.c open_box.c
+    IMPORTS kernel32.def user32.def gdi32.def
+    RESOURCES "${comdlg32_resources}"
+    RESOURCE_INPUTS ${comdlg32_icons}
     OUT_VARIABLE comdlg32_library)
 set(FOREVER95_COMDLG32_LIBRARY "${comdlg32_library}" PARENT_SCOPE)
 

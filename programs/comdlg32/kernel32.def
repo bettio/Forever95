@@ -1,0 +1,24 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+GetCurrentDirectoryA@8
+SetCurrentDirectoryA@4
+GetDriveTypeA@4
+GetVolumeInformationA@32
+GetLogicalDrives@0
+GetFileAttributesA@4
+GetFullPathNameA@16
+FindFirstFileA@8
+FindNextFileA@8
+FindClose@4
+SetLastError@4
+GetLastError@0
+GlobalLock@4
+GlobalUnlock@4
+GetCurrentThreadId@0
+InitializeCriticalSection@4
+EnterCriticalSection@4
+LeaveCriticalSection@4
+lstrcpyA@8
+lstrcpynA@12
+lstrcatA@8
+lstrlenA@4

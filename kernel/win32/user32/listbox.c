@@ -171,6 +171,14 @@ typedef struct ListBox
     bool caret_shown;
     /* Inside its own WM_PAINT, whose erase asks for the brush it fills with. */
     bool painting;
+    /*
+     * WM_SETREDRAW turned drawing off: nothing is drawn at once, and turning
+     * it back on invalidates the box when something went undrawn meanwhile,
+     * as NT's list box does (Q93OPEN nav: COMMDLG refills its folders with no
+     * row drawn before its LBSELCHSTRING, every row at the next paint).
+     */
+    bool redraw_off;
+    bool redraw_owed;
     /* WS_VSCROLL and WS_HSCROLL as it was made: the only bars it ever shows. */
     uint32_t bars;
     /* Its owner draws its items: LBS_OWNERDRAWFIXED or LBS_OWNERDRAWVARIABLE. */
@@ -605,11 +613,25 @@ static void draw_in(const GuiCall *call, uint32_t hwnd, uint32_t hdc, list_draw_
     }
 }
 
+/* Drawing at once is held back, and owed, while WM_SETREDRAW has it off. */
+static bool drawing_held(uint32_t hwnd)
+{
+    ListBox *box = box_of(hwnd);
+
+    if (box == NULL || !box->redraw_off) {
+        return false;
+    }
+    box->redraw_owed = true;
+
+    return true;
+}
+
 static void draw_now(const GuiCall *call, uint32_t hwnd, list_draw_t what, int32_t index)
 {
     const GuiWindow *window = user32_window(hwnd);
 
-    if (window == NULL || !gui_window_shown(&user32_desktop()->windows, window)) {
+    if (window == NULL || drawing_held(hwnd) ||
+        !gui_window_shown(&user32_desktop()->windows, window)) {
         return;
     }
 
@@ -635,7 +657,7 @@ static void owner_row(const GuiCall *call, uint32_t hwnd, int32_t index, uint32_
     const GuiWindow *window = user32_window(hwnd);
     const ListBox *box = box_of(hwnd);
 
-    if (window == NULL || box == NULL || !row_shown(box, index) ||
+    if (window == NULL || box == NULL || !row_shown(box, index) || drawing_held(hwnd) ||
         !gui_window_shown(&user32_desktop()->windows, window)) {
         return;
     }
@@ -734,7 +756,8 @@ static void repaint_now(const GuiCall *call, uint32_t hwnd)
 {
     GuiWindow *window = user32_window(hwnd);
 
-    if (window == NULL || !gui_window_shown(&user32_desktop()->windows, window)) {
+    if (window == NULL || drawing_held(hwnd) ||
+        !gui_window_shown(&user32_desktop()->windows, window)) {
         return;
     }
     user32_invalidate_client(window, window->client, true, false);
@@ -1170,7 +1193,7 @@ static void invert_focus(const GuiCall *call, uint32_t hwnd, int32_t index)
     const ListBox *box = box_of(hwnd);
 
     if (window == NULL || box == NULL || !row_shown(box, index) ||
-        (!focused(hwnd) && !box->caret_shown) ||
+        (!focused(hwnd) && !box->caret_shown) || drawing_held(hwnd) ||
         !gui_window_shown(&user32_desktop()->windows, window)) {
         return;
     }
@@ -2578,9 +2601,20 @@ uint32_t user32_listbox_procedure(const GuiCall *call, uint32_t hwnd, uint32_t m
         return on_set_font(call, hwnd, wparam, lparam);
     case WM_GETFONT:
         return user32_window_font(hwnd);
-    case WM_SETREDRAW:
-        /* A box keeps drawing as it changes (PROVISIONAL); it never hides for it. */
+    case WM_SETREDRAW: {
+        /* It never hides for it (PROVISIONAL), unlike DefWindowProc's windows. */
+        ListBox *box = box_of(hwnd);
+        GuiWindow *window = user32_window(hwnd);
+
+        if (box != NULL) {
+            box->redraw_off = wparam == 0;
+            if (wparam != 0 && box->redraw_owed && window != NULL) {
+                box->redraw_owed = false;
+                user32_invalidate_client(window, window->client, true, false);
+            }
+        }
         return 0;
+    }
     case WM_SIZE: {
         const ListBox *box = box_of(hwnd);
 

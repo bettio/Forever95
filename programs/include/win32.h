@@ -648,4 +648,107 @@ __declspec(dllimport) LONG WINAPI RegDeleteKeyA(HKEY hKey, const char *lpSubKey)
 __declspec(dllimport) LONG WINAPI RegDeleteValueA(HKEY hKey, const char *lpValueName);
 __declspec(dllimport) LONG WINAPI RegCloseKey(HKEY hKey);
 
+/* COMDLG32.DLL's: the old-style Open box (ADR-209). */
+#define LOWORD(l) ((WORD) ((DWORD) (l) & 0xFFFFU))
+#define HIWORD(l) ((WORD) (((DWORD) (l) >> 16) & 0xFFFFU))
+#define MAKELONG(a, b) ((LONG) (((WORD) (a)) | (((DWORD) ((WORD) (b))) << 16)))
+#define MAKEWPARAM(l, h) ((WPARAM) MAKELONG(l, h))
+#define MAKELPARAM(l, h) ((LPARAM) MAKELONG(l, h))
+#define WM_SETREDRAW 0x000B
+#define WM_SETTEXT 0x000C
+#define WM_NCDESTROY 0x0082
+#define LB_ERR (-1)
+#define LB_INSERTSTRING 0x0181
+#define LB_GETTEXT 0x0189
+#define LB_GETTEXTLEN 0x018A
+#define LB_GETCOUNT 0x018B
+#define LB_FINDSTRINGEXACT 0x01A2
+#define LBN_SELCHANGE 1
+#define CB_ERR (-1)
+#define CB_GETCURSEL 0x0147
+#define CB_GETLBTEXT 0x0148
+#define CB_GETLBTEXTLEN 0x0149
+#define CB_RESETCONTENT 0x014B
+#define CB_GETITEMDATA 0x0150
+#define CB_SETITEMDATA 0x0151
+#define CB_FINDSTRING 0x014C
+#define CBN_SELCHANGE 1
+#define ODT_LISTBOX 2
+#define ODT_COMBOBOX 3
+#define ODS_FOCUS 0x0010U
+#define ODS_COMBOBOXEDIT 0x1000U
+#define BST_CHECKED 1U
+#define MB_ICONEXCLAMATION 0x0030U
+#define FILE_ATTRIBUTE_HIDDEN 0x00000002UL
+#define DRIVE_REMOVABLE 2U
+#define DRIVE_FIXED 3U
+#define DRIVE_REMOTE 4U
+#define DRIVE_CDROM 5U
+#define DRIVE_RAMDISK 6U
+
+typedef struct
+{
+    LONG cx;
+    LONG cy;
+} SIZE;
+
+typedef struct
+{
+    LONG tmHeight;
+    LONG tmAscent;
+    LONG tmDescent;
+    LONG tmInternalLeading;
+    LONG tmExternalLeading;
+    LONG tmAveCharWidth;
+    LONG tmMaxCharWidth;
+    LONG tmWeight;
+    LONG tmOverhang;
+    LONG tmDigitizedAspectX;
+    LONG tmDigitizedAspectY;
+    BYTE tmFirstChar;
+    BYTE tmLastChar;
+    BYTE tmDefaultChar;
+    BYTE tmBreakChar;
+    BYTE tmItalic;
+    BYTE tmUnderlined;
+    BYTE tmStruckOut;
+    BYTE tmPitchAndFamily;
+    BYTE tmCharSet;
+} TEXTMETRICA;
+
+__declspec(dllimport) HWND WINAPI GetDlgItem(HWND hDlg, int nIDDlgItem);
+__declspec(dllimport) int WINAPI DialogBoxIndirectParamA(HINSTANCE hInstance,
+                                                         const void *hDialogTemplate,
+                                                         HWND hWndParent, DLGPROC lpDialogFunc,
+                                                         LPARAM dwInitParam);
+__declspec(dllimport) UINT WINAPI RegisterWindowMessageA(const char *lpString);
+__declspec(dllimport) BOOL WINAPI EnableWindow(HWND hWnd, BOOL bEnable);
+__declspec(dllimport) BOOL WINAPI CheckDlgButton(HWND hDlg, int nIDButton, UINT uCheck);
+__declspec(dllimport) UINT WINAPI IsDlgButtonChecked(HWND hDlg, int nIDButton);
+__declspec(dllimport) HWND WINAPI GetFocus(void);
+__declspec(dllimport) HDC WINAPI GetDC(HWND hWnd);
+__declspec(dllimport) int WINAPI ReleaseDC(HWND hWnd, HDC hDC);
+__declspec(dllimport) BOOL WINAPI DrawFocusRect(HDC hDC, const RECT *lprc);
+__declspec(dllimport) char *WINAPI CharLowerA(char *lpsz);
+__declspec(dllimport) char *WINAPI CharUpperA(char *lpsz);
+__declspec(dllimport) BOOL WINAPI TextOutA(HDC hdc, int x, int y, const char *lpString, int c);
+__declspec(dllimport) BOOL WINAPI GetTextMetricsA(HDC hdc, TEXTMETRICA *lptm);
+__declspec(dllimport) BOOL WINAPI GetTextExtentPoint32A(HDC hdc, const char *lpString, int c,
+                                                        SIZE *psizl);
+__declspec(dllimport) DWORD WINAPI GetCurrentDirectoryA(DWORD nBufferLength, char *lpBuffer);
+__declspec(dllimport) BOOL WINAPI SetCurrentDirectoryA(const char *lpPathName);
+__declspec(dllimport) UINT WINAPI GetDriveTypeA(const char *lpRootPathName);
+__declspec(dllimport) BOOL WINAPI GetVolumeInformationA(
+    const char *lpRootPathName, char *lpVolumeNameBuffer, DWORD nVolumeNameSize,
+    DWORD *lpVolumeSerialNumber, DWORD *lpMaximumComponentLength, DWORD *lpFileSystemFlags,
+    char *lpFileSystemNameBuffer, DWORD nFileSystemNameSize);
+__declspec(dllimport) void WINAPI SetLastError(DWORD dwErrCode);
+__declspec(dllimport) void *WINAPI GlobalLock(HANDLE hMem);
+__declspec(dllimport) BOOL WINAPI GlobalUnlock(HANDLE hMem);
+__declspec(dllimport) DWORD WINAPI GetCurrentThreadId(void);
+__declspec(dllimport) char *WINAPI lstrcpynA(char *lpString1, const char *lpString2,
+                                             int iMaxLength);
+__declspec(dllimport) DWORD WINAPI GetFullPathNameA(const char *lpFileName, DWORD nBufferLength,
+                                                    char *lpBuffer, char **lpFilePart);
+
 #endif /* _WIN32_H_ */
