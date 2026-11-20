@@ -7243,6 +7243,17 @@ if(FOREVER95_GUI)
         string(APPEND shell_disk_entries "file WINDOWS\\TASKMAN.EXE ${taskman_exe}\n")
         list(APPEND shell_disk_files "${taskman_exe}")
     endif()
+    # WinRAR 2.00's installer, in C:\SETUP, which installs WinRAR into
+    # C:\WinRAR; WinRAR itself is started from Files there until the shell
+    # answers Program Manager's DDE and makes the group the installer asks for.
+    forever95_local_binary(winrar_setup "apps/archivers/dl/winrar200.exe"
+        "aa265efd40fe8ebfa74aa9fa216d1de759acb959948ceb25326f5ab33f3ccc99")
+    if(winrar_setup)
+        string(APPEND shell_menu "WinRAR 2.00 Setup=C:\\SETUP\\WINRAR20.EXE\r\n")
+        string(APPEND shell_disk_entries "dir SETUP\n"
+            "file SETUP\\WINRAR20.EXE ${winrar_setup}\n")
+        list(APPEND shell_disk_files "${winrar_setup}")
+    endif()
     file(WRITE "${shell_dir}/START.TXT"
         "; The Start menu: Title=COMMAND LINE, written by the build.\r\n${shell_menu}")
     configure_file("${CMAKE_CURRENT_SOURCE_DIR}/disks/hand_readme.txt"
@@ -8411,6 +8422,31 @@ if(FOREVER95_GUI)
         MASK "(\\|blk\\|c=[a-z]+\\|h=)0x[0-9A-F]+(\\|p=)0x[0-9A-F]+" "\\1*\\2*"
         TIMEOUT 60
         LABELS win32)
+
+    # WinRAR 2.00's installer (Q94RAR, Q94RAR.EXE alone), RARLAB's own, kept in
+    # local/ and given beside the probe: its four pages, the files it puts in
+    # C:\WinRAR and the classes it writes. It nests its calls eleven deep. Left
+    # as the reference machine had them: its .zip key, Internet Explorer's, with
+    # no default value. Replaced: the welcome page's Next, the default button
+    # there because the page was activated and its first button took the focus,
+    # where this kernel leaves a program's first window inactive under its
+    # starter's (T11). Masked: the pictures, and the install folder's edit, whose
+    # text another process reads as the edit's own here (ADR-097).
+    forever95_add_w95t_test(Q94RAR
+        "07169f7e21c377c55f1a35e599e841e39d177dd634f60d60d1663bf65b936fb9"
+        DISK w95t
+        LOCAL_LIBRARIES "apps/archivers/dl/winrar200.exe"
+                        "aa265efd40fe8ebfa74aa9fa216d1de759acb959948ceb25326f5ab33f3ccc99"
+        SKIP "\\|env2?\\|" "\\|clsv\\|c=before\\|k=\\.zip\\|"
+        REPLACE "Q94RAR|pre|mask=0x00000004" "Q94RAR|pre|mask=0x00000000"
+                "Q94RAR|cls|c=before|k=.zip|st=0" "Q94RAR|cls|c=before|k=.zip|st=2"
+                "Q94RAR|ctl|id=102|cl=Button|r=116,221,191,244|st=0x50010001"
+                "Q94RAR|ctl|id=102|cl=Button|r=116,221,191,244|st=0x50010000"
+        MASK "(\\|shot\\|f=I0[1-4]\\|)file=[01]\\|crc=0x[0-9A-F]+" "\\1*"
+             "(\\|ctl\\|id=104\\|vis=1\\|en=1\\|t=).*$" "\\1text"
+             "(\\|shotw\\|f=I0[1-4]\\|c=#32770\\|r=[0-9,]+\\|crc=)0x[0-9A-F]+" "\\1*"
+        TIMEOUT 120
+        LABELS winrar)
 
     # A list box's other modes (Q38LBOX): several selected items, columns, a
     # horizontal extent, and a sorted box that asks its parent about keys

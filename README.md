@@ -41,6 +41,7 @@ yourself.
 | `MSVCRT20.DLL` | Windows 95, `C:\WINDOWS\SYSTEM` | `local/sys/MSVCRT20.DLL` |
 | `TASKMAN.EXE` | Windows 95, `C:\WINDOWS` | `local/apps/TASKMAN.EXE` |
 | `WINMINE.EXE`, `FREECELL.EXE`, `SOL.EXE`, `CARDS.DLL` | Windows NT 4.0, `C:\WINNT\SYSTEM32` | `local/apps/nt4/` |
+| `winrar200.exe` | WinRAR 2.00's installer (RARLAB, 1996) | `local/apps/archivers/dl/winrar200.exe` |
 | `C01ML.EXE` and 13 more, listed in `cmake/HistoricalBinaries.cmake` | W95T programs that Visual C++ 2.0 linked with its C runtime, which is Microsoft's. A rebuild differs in its time stamp, so only a copy of the captured files will do | `local/apps/w95t/` |
 
 The three games also need Windows 95's `MSVCRT40.DLL`. It is given to them
@@ -48,8 +49,11 @@ under the name they import, `MSVCRT.DLL`. Windows 95's own `COMCTL32.DLL`
 (4.70) is loaded unchanged by the tests of the common controls, and its
 `MSVCRT20.DLL` by the test of C03MD, the one W95T program built against that
 C runtime. Windows 95's Task Manager, `TASKMAN.EXE`, runs unchanged with that
-`COMCTL32.DLL`, which it imports. Names are upper case. Take only the files
-you need: an image is built for each program whose files are present.
+`COMCTL32.DLL`, which it imports. WinRAR 2.00's installer installs WinRAR
+into `C:\WinRAR` on the shell's image, from its Start menu. Names are upper
+case but the installer's, which keeps the name it is distributed under. Take
+only the files you need: an image is built for each program whose files are
+present.
 
 **From the files**, copy them to the places above.
 
@@ -85,14 +89,16 @@ cab2e499b7ca8b3afc1901b6647dc39f5f98d33a100d10e14db72363e8c37997  MSVCRT40.DLL
 414ad041beda71f38aadf843b18e994d2a5c1f18d606be4a40c893f971896dca  COMCTL32.DLL
 4b3b86420b99341d00b2e55c6273f54e40595978c0c671c8d2f9430a075634ee  MSVCRT20.DLL
 3bd6d97b7df988e52fccc0e66cabeb16b6c84cbbe1bcf6fd935ca0109d926b63  TASKMAN.EXE
+aa265efd40fe8ebfa74aa9fa216d1de759acb959948ceb25326f5ab33f3ccc99  winrar200.exe
 cdee67d4fa86aa54fec0d15f48534b163986b522e0cb825995abedd085bccf9f  WINMINE.EXE
 1ce59d35ba547c1f42b941edb5ddb6d7a4370e6ab0dd98ae23a1d983f87eb8b0  FREECELL.EXE
 86d0c761f18af4f537d8af9b782c6114c62053251fef8cf01ef48d023646e428  SOL.EXE
 7b11db2e994b4a548d8e2e9420d2a9e62bab3838dff413f5c1675d422128d372  CARDS.DLL
 ```
 
-COMCTL32.DLL, MSVCRT20.DLL and TASKMAN.EXE are the exceptions: their tests are
-held to those bytes, and with any others configuring warns and leaves them out.
+COMCTL32.DLL, MSVCRT20.DLL, TASKMAN.EXE and winrar200.exe are the exceptions:
+their tests are held to those bytes, and with any others configuring warns and
+leaves them out.
 
 ### 3. Build the bootable images
 

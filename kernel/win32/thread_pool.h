@@ -141,10 +141,12 @@ typedef struct
 /*
  * How deep calls into the program may nest: a message box opened by the
  * program from inside the Find box's notice is already six deep (Q24FIND's
- * box, Notepad's "Cannot find"). The kernel stack's own reserve refuses a
- * call before it runs out, whatever this allows.
+ * box, Notepad's "Cannot find"), and WinRAR 2.00's installer goes eleven
+ * deep while it installs, its pages' procedure sending to its controls and
+ * they notifying it back. The kernel stack's own reserve refuses a call
+ * before it runs out, whatever this allows: the installer left 4.7 KB.
  */
-#define THREAD_USER_CALL_DEPTH 8
+#define THREAD_USER_CALL_DEPTH 16
 
 /*
  * A kernel continuation waiting for a call into the program to come back:
