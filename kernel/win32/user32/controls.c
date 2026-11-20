@@ -228,6 +228,12 @@ void user32_register_system_classes(GuiClassTable *classes)
                                    USER32_DDE_ATOM);
     (void) gui_class_register_atom(classes, GUI_CLASS_SYSTEM, USER32_DDE_CLIENT_CLASS, &entry,
                                    USER32_DDE_CLIENT_ATOM);
+
+    /* The menus' windows, Windows 95's class style (Q82MENU lv2: cs=0x808). */
+    entry.style = CS_SAVEBITS | CS_DBLCLKS;
+    entry.wndproc = procedure_address(USER32_CODE_MENU_PROC);
+    (void) gui_class_register_atom(classes, GUI_CLASS_SYSTEM, USER32_MENU_CLASS, &entry,
+                                   USER32_MENU_ATOM);
 }
 
 /* How wide a label's text is in a face: each '&' that marks a mnemonic, or doubles one, is not. */
@@ -1498,6 +1504,10 @@ uint32_t user32_class_procedure(uint32_t class_id, uint32_t arguments_address)
         case USER32_CLASS_DDE:
             result =
                 user32_dde_procedure(&call, arguments[0], arguments[1], arguments[2], arguments[3]);
+            break;
+        case USER32_CLASS_MENU:
+            result = user32_menu_window_procedure(&call, arguments[0], arguments[1], arguments[2],
+                                                  arguments[3]);
             break;
         case USER32_CLASS_DIALOG:
             if (user32_is_find_box(arguments[0])) {

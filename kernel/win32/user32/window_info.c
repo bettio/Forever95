@@ -190,6 +190,33 @@ static void title_of(const GuiCall *call, const GuiWindow *window, char *title, 
 }
 
 /*
+ * The top-level windows from the top. The system's menu window, while it is
+ * hidden and out of the stacking order, is listed under the menu windows
+ * open and above every other window, where Windows 95's ranks (Q82MENU lvh:
+ * za=1; tpm_edge, a popup menu alone's levels above it).
+ */
+static uint32_t top_level_windows(uint32_t *hwnds)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    const GuiWindow *system = gui_window_find(windows, windows->system_window);
+    bool listed = system == NULL || gui_window_stacked(windows, system);
+    uint32_t count = 0;
+
+    for (uint32_t depth = 0;; depth++) {
+        const GuiWindow *window = gui_window_at_depth(windows, depth);
+
+        if (!listed && (window == NULL || !user32_is_menu_window(window))) {
+            hwnds[count++] = system->hwnd;
+            listed = true;
+        }
+        if (window == NULL) {
+            return count;
+        }
+        hwnds[count++] = window->hwnd;
+    }
+}
+
+/*
  * The first top-level window from the top whose class and title match;
  * NULL matches anything, and the names are compared without case. Only the
  * windows whose class matches are asked for their title.
@@ -218,13 +245,8 @@ DWORD WINAPI u32_FindWindowA(const char *lpClassName, const char *lpWindowName)
 
     gui_gateway_enter(&call, GuiOpFindWindows);
 
-    GuiWindows *windows = &user32_desktop()->windows;
-
     /* Listed first: asking a window its title may change the order. */
-    for (const GuiWindow *window = gui_window_at_depth(windows, 0); window != NULL;
-         window = gui_window_at_depth(windows, count)) {
-        hwnds[count++] = window->hwnd;
-    }
+    count = top_level_windows(hwnds);
     for (uint32_t index = 0; index < count && found == 0; index++) {
         const GuiWindow *window = user32_window(hwnds[index]);
         char text[FIND_TEXT_SIZE];
@@ -338,11 +360,14 @@ DWORD WINAPI u32_GetWindowThreadProcessId(DWORD hWnd, DWORD *lpdwProcessId)
 
     /*
      * A console's window says it is its program's, not its view's (Q57CON
-     * `own`); the thread stays the view's (PROVISIONAL).
+     * `own`); the thread stays the view's (PROVISIONAL). A menu the view
+     * opens is the view's: Q57CON's K03 lists the console window alone of
+     * the program's while its system menu is open.
      */
     if (window != NULL) {
         thread = window->owner_tid;
-        process = console_reported_pid(window->owner_pid);
+        process = user32_is_menu_window(window) ? window->owner_pid
+                                                : console_reported_pid(window->owner_pid);
     }
 
     gui_gateway_leave(&call);
@@ -457,12 +482,7 @@ BOOL WINAPI u32_EnumWindows(DWORD lpEnumFunc, LONG lParam)
 
     gui_gateway_enter(&call, GuiOpFindWindows);
 
-    GuiWindows *windows = &user32_desktop()->windows;
-
-    for (const GuiWindow *window = gui_window_at_depth(windows, 0); window != NULL;
-         window = gui_window_at_depth(windows, count)) {
-        hwnds[count++] = window->hwnd;
-    }
+    count = top_level_windows(hwnds);
 
     BOOL answer = call_each(&call, hwnds, count, lpEnumFunc, (uint32_t) lParam);
 

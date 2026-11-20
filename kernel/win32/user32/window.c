@@ -105,6 +105,7 @@ User32Desktop *user32_desktop(void)
         gui_input_queue_init(&desktop.input);
         gui_keyboard_init(&desktop.keyboard);
         desktop_ready = true;
+        user32_menu_window_boot();
 
         GfxSurface *surface = user32_surface();
 
@@ -2403,6 +2404,7 @@ void user32_release_process(uint32_t pid)
     user32_clipboard_release_owner(pid);
     user32_update_release_owner(pid);
     user32_dde_release_owner(pid);
+    user32_menu_window_release(pid);
     gui_window_release_owner(&state->windows, pid);
 
     for (uint32_t index = 0; index < exposed_count; index++) {
@@ -4239,9 +4241,9 @@ BOOL WINAPI u32_MoveWindow(DWORD hWnd, LONG X, LONG Y, LONG nWidth, LONG nHeight
 }
 
 /*
- * The top window shown that is a thread's: a menu's popup, which is no
- * thread's, stays above the window it serves, shown while the menu is open
- * and hidden once it closes.
+ * The top window shown that is a thread's, past a menu's window, which stays
+ * above the window it serves while the menu is open and hidden once it
+ * closes.
  */
 static const GuiWindow *top_shown_window(void)
 {
@@ -4249,7 +4251,8 @@ static const GuiWindow *top_shown_window(void)
     const GuiWindow *window = gui_window_at_depth(windows, 0);
 
     for (uint32_t depth = 1;
-         window != NULL && (!window->visible || window->owner_tid == 0 || is_dropped_list(window));
+         window != NULL && (!window->visible || window->owner_tid == 0 || is_dropped_list(window) ||
+                            user32_is_menu_window(window));
          depth++) {
         window = gui_window_at_depth(windows, depth);
     }

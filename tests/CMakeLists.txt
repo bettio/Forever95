@@ -7613,7 +7613,7 @@ if(FOREVER95_GUI)
         REPLACE "after=other" "after=null" "|l=tid" "|l=0"
                 "0x00000158" "0x00002009" "0x0000015C" "0x0000200D"
                 "0x00000160" "0x00002011" "0x00000154" "0x00002005"
-                "l=0x00000088" "l=0x00000286"
+                "l=0x00000088" "l=0x0000037E"
         SKIP ${q20menu_skip}
         ALSO_CPU 486)
 
@@ -7670,7 +7670,7 @@ if(FOREVER95_GUI)
                 "|h=0x0000020C" "|h=0x00002025"
                 "|w=0x00000080|l=0x00000000" "|w=0x00002019|l=0x00000000"
                 "|l=0x00000080" "|l=0x00002019" "|w=0x00000084" "|w=0x0000201D"
-                "|l=0x00000084" "|l=0x0000201D" "|l=0x00000088" "|l=0x0000028A"
+                "|l=0x00000084" "|l=0x0000201D" "|l=0x00000088" "|l=0x0000037E"
                 "w=0x00000025|l=0x0063F7D0" "w=0x00000025|l=0x0055FEA0"
                 "w=0x00000027|l=0x0063F74C" "w=0x00000027|l=0x0055FEA0"
                 "w=0x00000025|l=0x0063F74C" "w=0x00000025|l=0x0055FEA0"
@@ -10944,6 +10944,35 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: user_menuex_default PASS"
             "CHECK: user_menuex_radio PASS"
             "CHECK: user_menuex_marks PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # The windows menus open in, Windows 95's class #32768 (Q82MENU lv2): the
+    # system's one, hidden between menus, and one made for a popup menu alone.
+    forever95_build_pe_fixture(
+        NAME app_user_menu_levels
+        SOURCE app_user_menu_levels.c
+        DEF kernel32_menu_levels.def
+        LIBRARIES user32_menu_levels.def
+        PROFILE minimal
+        OUT_VARIABLE user_menu_levels_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.menu_levels
+        ALSO_CPU 486
+        APP "${user_menu_levels_fixture}"
+        LABELS "gui;win32;input"
+        EXPECT
+            "TEST_BEGIN: user.menu_levels"
+            "CHECK: user_menu_levels_system PASS"
+            "CHECK: user_menu_levels_bar PASS"
+            "CHECK: user_menu_levels_back PASS"
+            "CHECK: user_menu_levels_alone PASS"
+            "CHECK: user_menu_levels_gone PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

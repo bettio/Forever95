@@ -28,11 +28,11 @@
  * program's timers still come due while it runs, after its input, as
  * Windows 95's do (Q48CCA, status_menu: the probe's steps go on inside it).
  *
- * A popup is a window of the process's and of no thread's, so nothing is
- * ever sent to it and nothing asks it to paint: the loop draws it. It keeps
- * what was under it and puts it back when it goes, as Windows 95's menu
- * class, which saves the bits under it, does: the windows under a menu are
- * not asked to paint when it closes (Q20MENU).
+ * A popup opens in a window of class #32768 (menu_window.c), which the
+ * loop draws itself as it changes. It keeps what was under it and puts it
+ * back when it goes, as Windows 95's menu class, which saves the bits under
+ * it, does: the windows under a menu are not asked to paint when it closes
+ * (Q20MENU).
  */
 
 #define WM_INITMENU 0x0116U
@@ -64,8 +64,6 @@
 #define TPM_BOTTOMALIGN 0x0020U
 #define TPM_RIGHTBUTTON 0x0002U
 #define TPM_RETURNCMD 0x0100U
-
-#define WS_POPUP 0x80000000U
 
 /*
  * The most a popup keeps of what is under it; a larger one repaints what it
@@ -406,37 +404,10 @@ static void draw_owed_items(MenuLoop *loop)
 }
 
 /*
- * One popup window serves every menu a process opens, shown when a menu
- * opens and hidden when it closes, as Windows 95's one menu window did: its
- * handle is the same in each WM_ENTERIDLE (Q20MENU). It is the process's, so
- * it goes with it, and no thread's.
- */
-static uint32_t popup_window_hwnd;
-
-static GuiWindow *popup_window(const GuiCall *call)
-{
-    GuiWindows *windows = &user32_desktop()->windows;
-    GuiWindow *window = gui_window_find(windows, popup_window_hwnd);
-
-    if (window == NULL || window->owner_pid != call->context.pid) {
-        window = gui_window_create(windows, call->context.pid, 0);
-        popup_window_hwnd = window != NULL ? window->hwnd : 0;
-        /* Over every window, a topmost one too (PROVISIONAL: as Windows 95's menus are). */
-        if (window != NULL) {
-            window->ex_style |= WS_EX_TOPMOST;
-            gui_window_settle(windows, window);
-        }
-    } else {
-        gui_window_raise(windows, window);
-    }
-
-    return window;
-}
-
-/*
- * A popup's window: on top of everything, the process's, and no thread's. Its
- * owner-drawn items are measured first, each time it opens (PROVISIONAL:
- * Q39ODRAW opened its popup once).
+ * A popup's window: the system's for a menu bar's or the system menu's, a
+ * window of its own for a popup menu alone, which no window owns (Q82MENU
+ * lv2). Its owner-drawn items are measured first, each time it opens
+ * (PROVISIONAL: Q39ODRAW opened its popup once).
  */
 static bool open_popup(MenuLoop *loop, uint32_t popup, int32_t x, int32_t y, uint32_t align)
 {
@@ -470,21 +441,19 @@ static bool open_popup(MenuLoop *loop, uint32_t popup, int32_t x, int32_t y, uin
     x = x < 0 ? 0 : x;
     y = y < 0 ? 0 : y;
 
-    GuiWindow *window = popup_window(loop->call);
+    bool alone = loop->bar == 0 && loop->system == 0;
+    uint32_t hwnd = user32_menu_window_take(loop->call, alone ? 0 : loop->owner, !alone);
 
-    if (window == NULL) {
+    if (hwnd == 0) {
         return false;
     }
 
     RECT rect = {x, y, x + width, y + height};
 
-    window->style = WS_POPUP;
-    window->window = rect;
-    window->client = rect;
-    window->visible = true;
+    user32_menu_window_show(hwnd, rect, popup);
 
     loop->popup = popup;
-    loop->popup_window = window->hwnd;
+    loop->popup_window = hwnd;
     loop->popup_rect = rect;
     loop->selected = GUI_MENU_NO_POSITION;
     loop->saved = saved_pixels != NULL && !loop->quiet && width <= MENU_SAVED_WIDTH &&
@@ -507,11 +476,8 @@ static void close_popup(MenuLoop *loop)
     }
 
     RECT rect = loop->popup_rect;
-    GuiWindow *window = user32_window(loop->popup_window);
 
-    if (window != NULL) {
-        window->visible = false;
-    }
+    user32_menu_window_give_back(loop->popup_window);
     if (loop->saved) {
         keep_pixels(rect, true);
     } else {
@@ -552,6 +518,7 @@ static void select_item(MenuLoop *loop, uint32_t position, bool by_mouse)
     uint32_t which = (item->flags & GUI_MF_POPUP) != 0 ? position : item->id;
 
     loop->selected = position;
+    user32_menu_window_select(loop->popup_window, position);
     mark_hilite(loop->popup, position);
     redraw_popup_item(loop, before);
     redraw_popup_item(loop, position);
@@ -678,6 +645,7 @@ static menu_outcome_t choose(MenuLoop *loop)
     uint32_t before = loop->selected;
 
     loop->selected = GUI_MENU_NO_POSITION;
+    user32_menu_window_select(loop->popup_window, GUI_MENU_NO_POSITION);
     mark_hilite(loop->popup, GUI_MENU_NO_POSITION);
     redraw_popup_item(loop, before);
 

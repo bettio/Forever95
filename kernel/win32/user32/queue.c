@@ -1083,9 +1083,9 @@ uint32_t user32_request_close(uint32_t pid)
 
     for (const GuiWindow *window = gui_window_next(windows, &cursor); window != NULL;
          window = gui_window_next(windows, &cursor)) {
-        /* A menu's popup is no thread's, and is not closed this way. */
+        /* A menu's window is not closed this way. */
         if (window->owner_pid != pid || !window->visible || window->parent != 0 ||
-            window->owner_hwnd != 0 || window->owner_tid == 0) {
+            window->owner_hwnd != 0 || window->owner_tid == 0 || user32_is_menu_window(window)) {
             continue;
         }
 

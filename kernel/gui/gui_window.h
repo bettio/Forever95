@@ -49,6 +49,8 @@ extern "C" {
 
 /* Pool type of a window; a later group's DCs and brushes get others. */
 #define GUI_OBJECT_WINDOW 1U
+/* Who owns the system's own window in the pool: no process, as no process is 0. */
+#define GUI_WINDOW_SYSTEM_OWNER 0U
 
 typedef struct GuiWindow
 {
@@ -245,6 +247,8 @@ typedef struct GuiWindows
     uint32_t children_len;
     /* How many windows CW_USEDEFAULT has placed since the desktop was empty. */
     uint32_t default_placed;
+    /* The window the system itself keeps, which no process owns, or 0. */
+    uint32_t system_window;
 } GuiWindows;
 
 /**
@@ -260,6 +264,28 @@ void gui_windows_init(GuiWindows *windows);
  * @return The window, its hwnd already set, or NULL when the table is full
  */
 GuiWindow *gui_window_create(GuiWindows *windows, uint32_t owner_pid, uint32_t owner_tid);
+
+/**
+ * @brief The system's own window, made once: no process's, so no process's
+ *        end frees it, and not counted among the live windows
+ *
+ * It takes the table's last slot, which every program's window would reach
+ * last, so the handles programs' windows are given stay where they were. It
+ * is not in the stacking order until gui_window_stack puts it there.
+ *
+ * @return The window, or NULL when that slot is taken or one was made
+ */
+GuiWindow *gui_window_create_system(GuiWindows *windows);
+
+/** @brief Whether a top-level window is in the stacking order */
+bool gui_window_stacked(const GuiWindows *windows, const GuiWindow *window);
+
+/**
+ * @brief Put a top-level window on top of its band in the stacking order,
+ *        or take it out of the order, where nothing places, uncovers or
+ *        activates by it
+ */
+void gui_window_stack(GuiWindows *windows, GuiWindow *window, bool stacked);
 
 /**
  * @brief A new, zeroed child window of a parent

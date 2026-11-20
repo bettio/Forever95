@@ -1124,6 +1124,50 @@ uint32_t user32_dialog_key(const GuiCall *call, uint32_t dialog, const MSG *mess
 #define USER32_DDE_ATOM 0x0087U
 #define USER32_DDE_CLIENT_CLASS "DMGClientClass"
 #define USER32_DDE_CLIENT_ATOM 0x0088U
+/* The menus' windows' class, Windows 95's name, which is its atom's number. */
+#define USER32_MENU_CLASS "#32768"
+#define USER32_MENU_ATOM 32768U
+
+/**
+ * @brief Make the system's menu window, hidden, as the desktop is set up
+ */
+void user32_menu_window_boot(void);
+
+/** @brief Whether a window is one a menu opens in (class #32768) */
+bool user32_is_menu_window(const GuiWindow *window);
+
+/**
+ * @brief A window for a menu level of the caller's thread, owned by @p owner
+ *
+ * With @p system the system's own window when it is free, else one made
+ * for it; it is shown with user32_menu_window_show.
+ * @return The window, or 0 when no window could be made
+ */
+uint32_t user32_menu_window_take(const GuiCall *call, uint32_t owner, bool system);
+
+/** @brief Show a menu window at @p rect, showing @p menu with nothing selected */
+void user32_menu_window_show(uint32_t hwnd, RECT rect, uint32_t menu);
+
+/** @brief Keep which item a menu window shows selected, for its WM_PAINT */
+void user32_menu_window_select(uint32_t hwnd, uint32_t position);
+
+/**
+ * @brief A level's window done with: the system's hidden and no thread's
+ *        again, with its rectangle kept; any other destroyed
+ *
+ * What it covered is the caller's to put back.
+ */
+void user32_menu_window_give_back(uint32_t hwnd);
+
+/**
+ * @brief The system's menu window given back when the process whose menu
+ *        it shows ends; what it covered is uncovered with the process's windows
+ */
+void user32_menu_window_release(uint32_t pid);
+
+/** @brief The menu windows' procedure (menu_window.c) */
+uint32_t user32_menu_window_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
+                                      uint32_t wparam, uint32_t lparam);
 
 /**
  * @brief The DDEML windows' procedure: a conversation's answers and ends (dde.c)

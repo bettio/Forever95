@@ -138,6 +138,44 @@ GuiWindow *gui_window_create(GuiWindows *windows, uint32_t owner_pid, uint32_t o
     return window;
 }
 
+GuiWindow *gui_window_create_system(GuiWindows *windows)
+{
+    ObjectPoolRef ref = {GUI_WINDOW_CAPACITY - 1U, 0};
+
+    if (windows->system_window != 0) {
+        return NULL;
+    }
+
+    GuiWindow *window =
+        object_pool_alloc_at(&windows->pool, ref, GUI_OBJECT_WINDOW, GUI_WINDOW_SYSTEM_OWNER);
+
+    if (window == NULL) {
+        return NULL;
+    }
+
+    window->hwnd = handle_of(ref);
+    init_bars(window);
+    windows->system_window = window->hwnd;
+
+    return window;
+}
+
+bool gui_window_stacked(const GuiWindows *windows, const GuiWindow *window)
+{
+    return gui_window_depth(windows, window) < windows->order_len;
+}
+
+void gui_window_stack(GuiWindows *windows, GuiWindow *window, bool stacked)
+{
+    uint32_t slot = slot_of(windows, window);
+
+    if (stacked && !gui_window_stacked(windows, window)) {
+        link_on_top(windows, slot);
+    } else if (!stacked) {
+        unlink(windows, slot);
+    }
+}
+
 GuiWindow *gui_window_create_child(GuiWindows *windows, uint32_t owner_pid, uint32_t owner_tid,
                                    const GuiWindow *parent)
 {
@@ -413,7 +451,7 @@ GuiWindow *gui_window_next(GuiWindows *windows, uint32_t *cursor)
 
 uint32_t gui_window_live(const GuiWindows *windows)
 {
-    return object_pool_live(&windows->pool);
+    return object_pool_live(&windows->pool) - (windows->system_window != 0 ? 1U : 0U);
 }
 
 uint32_t gui_window_default_place(GuiWindows *windows)

@@ -1214,6 +1214,13 @@
 #define APP_USER_MENUEX_RADIO 0x0200
 #define APP_USER_MENUEX_MARKS 0x0400
 
+/* user.menu_levels, one bit per check the menu windows program makes (Q82MENU lv2). */
+#define APP_USER_MENU_LEVELS_SYSTEM 0x0001
+#define APP_USER_MENU_LEVELS_BAR 0x0002
+#define APP_USER_MENU_LEVELS_BACK 0x0004
+#define APP_USER_MENU_LEVELS_ALONE 0x0008
+#define APP_USER_MENU_LEVELS_GONE 0x0010
+
 /* k32.selectors, one bit per check the 16:16 pointer program makes (C2, ADR-165). */
 #define APP_SELECTORS_MAP 0x0001
 #define APP_SELECTORS_MAP_IN_FRAME 0x0002
