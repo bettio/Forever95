@@ -137,6 +137,55 @@ BOOL WINAPI k32_GetExitCodeThread(DWORD hThread, DWORD *lpExitCode)
     return TRUE;
 }
 
+/* The thread a value names: the caller for the pseudo-handle, or a handle's thread. */
+static Thread *named_thread(DWORD handle)
+{
+    if (handle == K32_PSEUDO_THREAD) {
+        return thread_current();
+    }
+
+    return handle_table_find_thread(process_handles(), handle);
+}
+
+/*
+ * Windows 95 takes -2 to 2 and the two ends, -15 and 15; any other value is
+ * ERROR_INVALID_PRIORITY and leaves the thread's as it was. The handle is
+ * looked at first, so a bad one is ERROR_INVALID_HANDLE whatever the value. A
+ * suspended thread takes a value, and so does an ended one while a handle
+ * names it (Q93PRIO). Every thread runs at one priority here: the value is
+ * kept and read back, not scheduled (ADR-207).
+ */
+BOOL WINAPI k32_SetThreadPriority(DWORD hThread, int nPriority)
+{
+    Thread *thread = named_thread(hThread);
+
+    if (thread == NULL) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+    if ((nPriority < -2 || nPriority > 2) && nPriority != THREAD_PRIORITY_IDLE &&
+        nPriority != THREAD_PRIORITY_TIME_CRITICAL) {
+        thread_set_last_error(ERROR_INVALID_PRIORITY);
+        return FALSE;
+    }
+
+    thread->priority = nPriority;
+
+    return TRUE;
+}
+
+int WINAPI k32_GetThreadPriority(DWORD hThread)
+{
+    const Thread *thread = named_thread(hThread);
+
+    if (thread == NULL) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return THREAD_PRIORITY_ERROR_RETURN;
+    }
+
+    return thread->priority;
+}
+
 /* The timer's period, which is what a timeout is counted in (ADR-061). */
 #define MILLISECONDS_PER_TICK 10U
 

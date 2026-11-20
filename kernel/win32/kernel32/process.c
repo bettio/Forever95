@@ -1018,6 +1018,44 @@ BOOL WINAPI k32_GetExitCodeProcess(DWORD hProcess, DWORD *lpExitCode)
 }
 
 /*
+ * The four classes Windows 95 has; any other value is ERROR_INVALID_PRIORITY,
+ * after the handle has been looked at. An ended process still takes one while
+ * a handle names it, and its threads' own values stay as they were (Q93PRIO).
+ * Nothing is scheduled by it (ADR-207).
+ */
+BOOL WINAPI k32_SetPriorityClass(DWORD hProcess, DWORD dwPriorityClass)
+{
+    Win32Process *process = named_process(hProcess);
+
+    if (process == NULL) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+    if (dwPriorityClass != NORMAL_PRIORITY_CLASS && dwPriorityClass != IDLE_PRIORITY_CLASS &&
+        dwPriorityClass != HIGH_PRIORITY_CLASS && dwPriorityClass != REALTIME_PRIORITY_CLASS) {
+        thread_set_last_error(ERROR_INVALID_PRIORITY);
+        return FALSE;
+    }
+
+    process_set_priority_class(process, dwPriorityClass);
+
+    return TRUE;
+}
+
+/* 0 with ERROR_INVALID_HANDLE for a handle that names no process. */
+DWORD WINAPI k32_GetPriorityClass(DWORD hProcess)
+{
+    const Win32Process *process = named_process(hProcess);
+
+    if (process == NULL) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return 0;
+    }
+
+    return process_priority_class(process);
+}
+
+/*
  * Another process ends where its threads are, with the code given, and none
  * of its DLLs hears of it; its threads end with 0xFFFFFFFF. A process that
  * has ended already keeps its code, and the call still answers TRUE, the last

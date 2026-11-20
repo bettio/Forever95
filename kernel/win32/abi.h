@@ -89,6 +89,7 @@ typedef uint16_t WCHAR;
 #define ERROR_INVALID_WINDOW_HANDLE 1400
 #define ERROR_INVALID_MENU_HANDLE 1401
 #define ERROR_INVALID_INDEX 1413
+#define ERROR_INVALID_PRIORITY 1800
 
 /*
  * The selectors are negative numbers passed as a DWORD, which is how a program
@@ -119,6 +120,20 @@ typedef uint16_t WCHAR;
 
 /* GetExitCodeThread's answer for a thread that has not ended yet. */
 #define STILL_ACTIVE 0x00000103
+
+/*
+ * The values SetThreadPriority takes besides -2 to 2, and GetThreadPriority's
+ * answer for a handle that names no thread.
+ */
+#define THREAD_PRIORITY_IDLE (-15)
+#define THREAD_PRIORITY_TIME_CRITICAL 15
+#define THREAD_PRIORITY_ERROR_RETURN 0x7FFFFFFF
+
+/* The classes SetPriorityClass takes. */
+#define NORMAL_PRIORITY_CLASS 0x00000020
+#define IDLE_PRIORITY_CLASS 0x00000040
+#define HIGH_PRIORITY_CLASS 0x00000080
+#define REALTIME_PRIORITY_CLASS 0x00000100
 
 /*
  * The layout the Windows headers give a program, which allocates the object

@@ -8309,6 +8309,15 @@ if(FOREVER95_GUI)
              "(\\|time\\|p=[a-z0-9]+\\|ms=)[0-9]+" "\\1*"
         TIMEOUT 60)
 
+    # Thread and process priorities (Q93PRIO, Q93WRAR.EXE /prio, ADR-207): the
+    # values each call takes, refuses and reads back, a suspended thread's, an
+    # ended one's while a handle names it, a child's through its handles, and
+    # the answers for a handle that names nothing.
+    forever95_add_w95t_test(Q93PRIO
+        "893d79e13e07e82644cb84fe9b6f28e72dfdd5b18e474d0ea5927b5fb1ccad31"
+        SKIP "\\|env2?\\|"
+        LABELS "win32;thread")
+
     # A list box's other modes (Q38LBOX): several selected items, columns, a
     # horizontal extent, and a sorted box that asks its parent about keys
     # (ADR-151). Replaced, as the reference machine's: its console (after=)

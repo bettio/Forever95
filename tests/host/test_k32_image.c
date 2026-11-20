@@ -94,9 +94,10 @@ static void test_valid_image(void)
  * control events' thread, the FAT time conversions, GetFileTime,
  * GetVolumeInformationA, GetShortPathNameA and CopyFileA, the profile
  * calls' sections and GetWindowsDirectoryA, _hread, _hwrite and
- * GetSystemDirectoryA, the temporary files' calls, SearchPathA and OpenFile.
+ * GetSystemDirectoryA, the temporary files' calls, SearchPathA and OpenFile,
+ * FormatMessageA, GetComputerNameA and the four priority calls.
  */
-#define K32_IMAGE_SHA256 "2ece58d85590b792efdb33e50f5ff370c889b3ebfeffc2fc8a49892b99786b3f"
+#define K32_IMAGE_SHA256 "ad4c4af1f728a9de6f4768487598fc1a2bd7199bb9511fb9a6567c724982b5cb"
 
 static void test_bytes_pinned(void)
 {

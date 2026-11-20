@@ -910,6 +910,17 @@ uint32_t process_exit_code(void);
 uint32_t process_exit_code_of(const Win32Process *process);
 
 /**
+ * @brief The class SetPriorityClass last gave a process, NORMAL_PRIORITY_CLASS
+ *        until then
+ */
+uint32_t process_priority_class(const Win32Process *process);
+
+/**
+ * @brief Keep a process's priority class, which nothing schedules by (ADR-207)
+ */
+void process_set_priority_class(Win32Process *process, uint32_t priority_class);
+
+/**
  * @brief The exception that ended the current process, or 0
  *
  * Only the kernel's report and its tests read it. A program asking for the

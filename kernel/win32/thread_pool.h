@@ -197,6 +197,9 @@ typedef struct Thread
      */
     uint16_t fpu_control;
 
+    /* What SetThreadPriority last gave it, 0 until then: kept, not scheduled (ADR-207). */
+    int32_t priority;
+
     ThreadWait wait;
 
     /*

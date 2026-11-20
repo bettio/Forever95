@@ -774,6 +774,10 @@ DWORD WINAPI k32_MapSLFix(DWORD sptr);
 DWORD WINAPI k32_FormatMessageA(DWORD dwFlags, DWORD lpSource, DWORD dwMessageId,
                                 DWORD dwLanguageId, DWORD lpBuffer, DWORD nSize, DWORD Arguments);
 BOOL WINAPI k32_GetComputerNameA(char *lpBuffer, DWORD *nSize);
+BOOL WINAPI k32_SetThreadPriority(DWORD hThread, int nPriority);
+int WINAPI k32_GetThreadPriority(DWORD hThread);
+BOOL WINAPI k32_SetPriorityClass(DWORD hProcess, DWORD dwPriorityClass);
+DWORD WINAPI k32_GetPriorityClass(DWORD hProcess);
 
 struct SharedObject;
 

@@ -342,7 +342,11 @@ extern "C" {
     X(SearchPathA, 24, 616)                                                                        \
     X(OpenFile, 12, 540)                                                                           \
     X(FormatMessageA, 28, 265)                                                                     \
-    X(GetComputerNameA, 8, 293)
+    X(GetComputerNameA, 8, 293)                                                                    \
+    X(SetThreadPriority, 8, 674)                                                                   \
+    X(GetThreadPriority, 4, 420)                                                                   \
+    X(SetPriorityClass, 8, 662)                                                                    \
+    X(GetPriorityClass, 4, 363)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

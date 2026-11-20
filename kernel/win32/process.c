@@ -83,6 +83,9 @@ struct Win32Process
     uint32_t error_mode;
     uint32_t exception_filter;
 
+    /* What SetPriorityClass last gave it: kept, not scheduled (ADR-207). */
+    uint32_t priority_class;
+
     /* Its current directory, a full path; empty for PROCESS_FIRST_DIRECTORY (ADR-179). */
     char current_directory[FILE_PATH_MAX];
 
@@ -410,6 +413,7 @@ process_create_error_t process_create(PhysAllocator *allocator, const char *imag
     Win32Process *process = &processes[slot];
 
     memset(process, 0, sizeof(*process));
+    process->priority_class = NORMAL_PRIORITY_CLASS;
 
     if (!process_env_set_image(&process->env, image_name, arguments) ||
         (command_line != NULL && !process_env_set_command_line(&process->env, command_line))) {
@@ -1344,6 +1348,16 @@ uint32_t process_exit_code(void)
 uint32_t process_exit_code_of(const Win32Process *process)
 {
     return process->exit_code;
+}
+
+uint32_t process_priority_class(const Win32Process *process)
+{
+    return process->priority_class;
+}
+
+void process_set_priority_class(Win32Process *process, uint32_t priority_class)
+{
+    process->priority_class = priority_class;
 }
 
 uint32_t process_exception_code(void)
