@@ -28,10 +28,10 @@
 #define MIIM_CHECKMARKS 0x0008U
 #define MIIM_TYPE 0x0010U
 #define MIIM_DATA 0x0020U
-
-/* The item flags MENUITEMINFO's fType and fState each describe. */
-#define MENU_TYPE_FLAGS (GUI_MF_SEPARATOR | GUI_MF_OWNERDRAW | 0x0200U | 0x4000U | 0x0060U)
-#define MENU_STATE_FLAGS (GUI_MF_ENABLE_MASK | GUI_MF_CHECKED | GUI_MF_HILITE | GUI_MF_DEFAULT)
+/* Every mask Windows 95 knows; MIIM_STRING and the others came later and are refused (Q82MEX). */
+#define MIIM_KNOWN 0x003FU
+/* The fields that come back cut to 16 bits when not asked for. */
+#define LOW_WORD 0xFFFFU
 
 static uint32_t make(void)
 {
@@ -282,13 +282,18 @@ BOOL WINAPI u32_DrawMenuBar(DWORD hWnd)
     return drawn;
 }
 
-/* Copy the item's text into the program's buffer, as much as fits, and tell its length. */
+/*
+ * Copy the item's text into the program's buffer, as much as fits, and tell
+ * its length. A line, a picture and an owner-drawn item have none: a
+ * picture's dwTypeData is its bitmap, the others' 0 (Q82MEX scr; an
+ * AppendMenuA owner-drawn item's is PROVISIONAL).
+ */
 static void copy_text(const GuiMenuItem *item, MENUITEMINFOA *info)
 {
     uint32_t length = (uint32_t) strlen(item->text);
 
-    if ((item->flags & GUI_MF_SEPARATOR) != 0) {
-        info->dwTypeData = 0;
+    if ((item->flags & (GUI_MF_SEPARATOR | GUI_MF_BITMAP | GUI_MF_OWNERDRAW)) != 0) {
+        info->dwTypeData = (item->flags & GUI_MF_BITMAP) != 0 ? item->bitmap : 0;
         info->cch = 0;
         return;
     }
@@ -310,8 +315,11 @@ static void copy_text(const GuiMenuItem *item, MENUITEMINFOA *info)
 
 /*
  * fType is cleared whatever is asked for, even when the call fails, and is
- * written back then too (Q29BASE mii); a size other than the structure's
- * is refused.
+ * written back then too (Q29BASE mii); a size other than the structure's is
+ * refused, and so is a mask past Windows 95's six. Some fields come back cut
+ * to their low words when not asked for, whatever the answer; dwItemData,
+ * dwTypeData and cch are left alone (Q82MEX xm). By command it looks into
+ * every popup, and finds an extended popup item by its own id.
  */
 BOOL WINAPI u32_GetMenuItemInfoA(DWORD hMenu, DWORD uItem, BOOL fByPosition, MENUITEMINFOA *lpmii)
 {
@@ -323,31 +331,36 @@ BOOL WINAPI u32_GetMenuItemInfoA(DWORD hMenu, DWORD uItem, BOOL fByPosition, MEN
         return FALSE;
     }
     info.fType = 0;
+    info.fState &= LOW_WORD;
+    info.wID &= LOW_WORD;
+    info.hSubMenu &= LOW_WORD;
+    info.hbmpChecked &= LOW_WORD;
+    info.hbmpUnchecked &= LOW_WORD;
 
     gui_gateway_enter(&call, GuiOpQuery);
 
     GuiMenuPlace place;
 
-    if (info.cbSize == sizeof(info) &&
+    if (info.cbSize == sizeof(info) && (info.fMask & ~MIIM_KNOWN) == 0 &&
         gui_menu_locate(&user32_desktop()->menus, hMenu, uItem, fByPosition != FALSE, &place)) {
         const GuiMenuItem *item = &place.menu->items[place.position];
 
         if ((info.fMask & MIIM_TYPE) != 0) {
-            info.fType = item->flags & MENU_TYPE_FLAGS;
+            info.fType = item->flags & GUI_MENU_TYPE_FLAGS;
             copy_text(item, &info);
         }
         if ((info.fMask & MIIM_STATE) != 0) {
-            info.fState = item->flags & MENU_STATE_FLAGS;
+            info.fState = item->flags & GUI_MENU_STATE_FLAGS;
         }
         if ((info.fMask & MIIM_ID) != 0) {
-            info.wID = item->submenu != 0 ? item->submenu : item->id;
+            info.wID = item->submenu != 0 && !item->own_id ? item->submenu : item->id;
         }
         if ((info.fMask & MIIM_SUBMENU) != 0) {
             info.hSubMenu = item->submenu;
         }
         if ((info.fMask & MIIM_CHECKMARKS) != 0) {
-            info.hbmpChecked = 0;
-            info.hbmpUnchecked = 0;
+            info.hbmpChecked = item->checked_bitmap;
+            info.hbmpUnchecked = item->unchecked_bitmap;
         }
         if ((info.fMask & MIIM_DATA) != 0) {
             info.dwItemData = item->data;

@@ -19,6 +19,12 @@
 #define TEMPLATE_HEADER_SIZE 4U
 #define CODE_PAGE_ANSI 1252U
 
+#define TEMPLATE_PLAIN 0U
+#define TEMPLATE_EXTENDED 1U
+/* An extended item's bResInfo: it opens a popup, and it is its list's last. */
+#define EXTENDED_POPUP 0x01U
+#define EXTENDED_LAST 0x80U
+
 /* The flags a template item may carry, besides MF_END which only ends a list. */
 #define TEMPLATE_FLAGS 0x7F7FU
 
@@ -59,6 +65,26 @@ static bool read_u16(Reader *reader, uint16_t *out)
     reader->offset += 2;
 
     return true;
+}
+
+static bool read_u32(Reader *reader, uint32_t *out)
+{
+    if (reader->offset + 4 > reader->size) {
+        return false;
+    }
+
+    memcpy(out, reader->bytes + reader->offset, sizeof(*out));
+    reader->offset += 4;
+
+    return true;
+}
+
+/* Extended items lie on DWORDs of memory, wherever the template starts. */
+static void align_dword(Reader *reader)
+{
+    while (((uintptr_t) (reader->bytes + reader->offset) & 3U) != 0) {
+        reader->offset++;
+    }
 }
 
 /* A NUL-terminated UTF-16 string, kept in 1252 as far as it fits. */
@@ -265,6 +291,9 @@ static bool read_items(GuiMenus *menus, uint32_t owner_pid, Reader *reader, uint
         } else if (id == 0 && item.text[0] == '\0') {
             item.flags |= GUI_MF_SEPARATOR;
         }
+        if ((item.flags & GUI_MF_SEPARATOR) != 0) {
+            item.flags |= GUI_MENU_SEPARATOR;
+        }
 
         GuiMenu *menu = gui_menu_find(menus, handle);
 
@@ -278,6 +307,69 @@ static bool read_items(GuiMenus *menus, uint32_t owner_pid, Reader *reader, uint
         menu->items[menu->count++] = item;
 
         if ((flags & GUI_MF_END) != 0) {
+            return true;
+        }
+    }
+}
+
+/* An extended template's items into @p handle, to the one marked last. */
+static bool read_extended_items(GuiMenus *menus, uint32_t owner_pid, Reader *reader,
+                                uint32_t handle, uint32_t depth)
+{
+    if (depth >= GUI_MENU_DEPTH) {
+        return false;
+    }
+
+    for (;;) {
+        uint32_t type;
+        uint32_t state;
+        uint32_t id;
+        uint16_t info;
+        GuiMenuItem item;
+
+        memset(&item, 0, sizeof(item));
+        align_dword(reader);
+        if (!read_u32(reader, &type) || !read_u32(reader, &state) || !read_u32(reader, &id) ||
+            !read_u16(reader, &info) || !read_text(reader, item.text, sizeof(item.text))) {
+            return false;
+        }
+
+        item.flags = (type & GUI_MENU_TYPE_FLAGS) | (state & GUI_MENU_STATE_FLAGS);
+        item.id = (uint16_t) id;
+
+        if ((info & EXTENDED_POPUP) != 0) {
+            uint32_t help_id;
+
+            align_dword(reader);
+            item.flags |= GUI_MF_POPUP;
+            item.own_id = true;
+            item.submenu = new_menu(menus, owner_pid);
+            if (item.submenu == 0 || !read_u32(reader, &help_id) ||
+                !read_extended_items(menus, owner_pid, reader, item.submenu, depth + 1)) {
+                if (item.submenu != 0) {
+                    gui_menu_destroy(menus, item.submenu);
+                }
+                return false;
+            }
+            gui_menu_find(menus, item.submenu)->help_id = help_id;
+        }
+        /* An item with no text is a line, a popup item too, which keeps its menu (Q82MEX). */
+        if ((item.flags & GUI_MF_SEPARATOR) != 0 || item.text[0] == '\0') {
+            item.flags = (item.flags & ~GUI_MENU_STATE_FLAGS) | GUI_MENU_SEPARATOR;
+        }
+
+        GuiMenu *menu = gui_menu_find(menus, handle);
+
+        if (!make_room(menus, menu, menu->count + 1U)) {
+            if (item.submenu != 0) {
+                gui_menu_destroy(menus, item.submenu);
+            }
+            return false;
+        }
+
+        menu->items[menu->count++] = item;
+
+        if ((info & EXTENDED_LAST) != 0) {
             return true;
         }
     }
@@ -348,6 +440,7 @@ bool gui_menu_insert(GuiMenus *menus, uint32_t handle, uint32_t position, uint32
     item->id = popup ? 0 : id;
     item->submenu = popup ? submenu : 0;
     item->data = (flags & GUI_MF_OWNERDRAW) != 0 ? data : 0;
+    item->bitmap = (flags & GUI_MF_BITMAP) != 0 ? data : 0;
     set_text(item, text);
 
     return true;
@@ -383,6 +476,7 @@ bool gui_menu_modify(GuiMenus *menus, GuiMenuPlace place, uint32_t flags, uint16
     item->id = popup ? 0 : id;
     item->submenu = popup ? submenu : 0;
     item->data = (flags & GUI_MF_OWNERDRAW) != 0 ? data : 0;
+    item->bitmap = (flags & GUI_MF_BITMAP) != 0 ? data : 0;
     set_text(item, text);
 
     return true;
@@ -406,8 +500,11 @@ uint32_t gui_menu_load(GuiMenus *menus, uint32_t owner_pid, const uint8_t *bytes
     Reader reader = {bytes, size, 0};
     uint16_t version;
     uint16_t header_size;
+    uint32_t help_id = 0;
 
-    if (!read_u16(&reader, &version) || !read_u16(&reader, &header_size) || version != 0) {
+    if (bytes == NULL || !read_u16(&reader, &version) || !read_u16(&reader, &header_size) ||
+        (version != TEMPLATE_PLAIN && version != TEMPLATE_EXTENDED) ||
+        (version == TEMPLATE_EXTENDED && !read_u32(&reader, &help_id))) {
         return 0;
     }
 
@@ -419,10 +516,15 @@ uint32_t gui_menu_load(GuiMenus *menus, uint32_t owner_pid, const uint8_t *bytes
         return 0;
     }
 
-    if (!read_items(menus, owner_pid, &reader, handle, 0)) {
+    bool read = version == TEMPLATE_EXTENDED
+                    ? read_extended_items(menus, owner_pid, &reader, handle, 0)
+                    : read_items(menus, owner_pid, &reader, handle, 0);
+
+    if (!read) {
         gui_menu_destroy(menus, handle);
         return 0;
     }
+    gui_menu_find(menus, handle)->help_id = help_id;
 
     return handle;
 }
@@ -451,6 +553,11 @@ static bool locate_command(GuiMenus *menus, uint32_t handle, uint32_t command, u
         const GuiMenuItem *item = &menu->items[position];
 
         if (item->submenu != 0) {
+            if (item->own_id && item->id == command) {
+                place_out->menu = menu;
+                place_out->position = position;
+                return true;
+            }
             if (locate_command(menus, item->submenu, command, depth + 1, place_out)) {
                 return true;
             }
@@ -601,13 +708,8 @@ uint32_t gui_menu_system_create(GuiMenus *menus, uint32_t owner_pid)
         uint32_t flags;
         const char *text;
     } items[] = {
-        {SC_RESTORE, 0, "&Restore"},
-        {SC_MOVE, 0, "&Move"},
-        {SC_SIZE, 0, "&Size"},
-        {SC_MINIMIZE, 0, "Mi&nimize"},
-        {SC_MAXIMIZE, 0, "Ma&ximize"},
-        /* Windows 95's separator reads grayed and disabled too. */
-        {0, GUI_MF_SEPARATOR | SYSTEM_MENU_GRAYED, ""},
+        {SC_RESTORE, 0, "&Restore"},     {SC_MOVE, 0, "&Move"},         {SC_SIZE, 0, "&Size"},
+        {SC_MINIMIZE, 0, "Mi&nimize"},   {SC_MAXIMIZE, 0, "Ma&ximize"}, {0, GUI_MENU_SEPARATOR, ""},
         {SC_CLOSE, 0, "&Close\tAlt+F4"},
     };
     uint32_t outer = gui_menu_new(menus, owner_pid);

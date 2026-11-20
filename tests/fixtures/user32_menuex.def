@@ -1,0 +1,8 @@
+LIBRARY USER32.dll
+EXPORTS
+LoadMenuIndirectA@4
+GetMenuItemInfoA@16
+GetMenuItemCount@4
+GetMenuState@12
+GetSubMenu@8
+DestroyMenu@4

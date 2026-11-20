@@ -292,7 +292,8 @@ extern "C" {
     X(DdeQueryStringA, 20, 113)                                                                    \
     X(PackDDElParam, 12, 411)                                                                      \
     X(UnpackDDElParam, 16, 553)                                                                    \
-    X(FreeDDElParam, 8, 203)
+    X(FreeDDElParam, 8, 203)                                                                       \
+    X(LoadMenuIndirectA, 4, 370)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

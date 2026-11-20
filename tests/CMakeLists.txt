@@ -10916,6 +10916,35 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Extended menus as Windows 95 reads them (Q82MEX): a MENUEX template in
+    # the program's memory, and what GetMenuItemInfoA answers of its items.
+    forever95_build_pe_fixture(
+        NAME app_user_menuex
+        SOURCE app_user_menuex.c
+        DEF kernel32_menuex.def
+        LIBRARIES user32_menuex.def
+        PROFILE minimal
+        OUT_VARIABLE user_menuex_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.menuex
+        ALSO_CPU 486
+        APP "${user_menuex_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: user.menuex"
+            "CHECK: user_menuex_loads PASS"
+            "CHECK: user_menuex_items PASS"
+            "CHECK: user_menuex_cut PASS"
+            "CHECK: user_menuex_by_command PASS"
+            "CHECK: user_menuex_refused PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Two processes' windows placed as Q09EXPOS's are, the lower one clicked
     # by the host where the upper one does not cover it.
     forever95_build_pe_fixture(

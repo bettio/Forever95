@@ -315,6 +315,7 @@
 #define GUI_LOOP_FILTERS_SUITE "gui.loop_filters"
 #define GUI_CONTROL_MESSAGES_SUITE "gui.control_messages"
 #define GUI_MENU_TIMERS_SUITE "gui.menu_timers"
+#define USER_MENUEX_SUITE "user.menuex"
 #define GUI_CLIP_PAINT_SUITE "gui.clip_paint"
 #define GUI_CLICK_SCREENDUMP_SUITE "gui.click_screendump"
 #define GUI_CLICK_ACTIVATE_SUITE "gui.click_activate"
@@ -7815,6 +7816,16 @@ static const StatusCheck gui_menu_timers_checks[] = {
 #define GUI_MENU_TIMERS_CHECKS_LEN                                                                 \
     (sizeof(gui_menu_timers_checks) / sizeof(gui_menu_timers_checks[0]))
 
+static const StatusCheck user_menuex_checks[] = {
+    {"user_menuex_loads", APP_USER_MENUEX_LOADS},
+    {"user_menuex_items", APP_USER_MENUEX_ITEMS},
+    {"user_menuex_cut", APP_USER_MENUEX_CUT},
+    {"user_menuex_by_command", APP_USER_MENUEX_BY_COMMAND},
+    {"user_menuex_refused", APP_USER_MENUEX_REFUSED},
+};
+
+#define USER_MENUEX_CHECKS_LEN (sizeof(user_menuex_checks) / sizeof(user_menuex_checks[0]))
+
 static void run_gui_status_checks(const SuiteContext *context, const StatusCheck *checks,
                                   size_t checks_len)
 {
@@ -9752,6 +9763,8 @@ void suites_run(const char *name, const SuiteContext *context)
                               GUI_CONTROL_MESSAGES_CHECKS_LEN);
     } else if (strcmp(name, GUI_MENU_TIMERS_SUITE) == 0) {
         run_gui_status_checks(context, gui_menu_timers_checks, GUI_MENU_TIMERS_CHECKS_LEN);
+    } else if (strcmp(name, USER_MENUEX_SUITE) == 0) {
+        run_gui_status_checks(context, user_menuex_checks, USER_MENUEX_CHECKS_LEN);
     } else if (strcmp(name, GUI_CLIP_PAINT_SUITE) == 0) {
         run_gui_status_checks(context, gui_clip_paint_checks, GUI_CLIP_PAINT_CHECKS_LEN);
     } else if (strcmp(name, GUI_CLICK_ACTIVATE_SUITE) == 0) {

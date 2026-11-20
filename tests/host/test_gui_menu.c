@@ -241,7 +241,7 @@ static void test_broken_templates(void)
     init_menus(&menus);
     host_expect("an unended popup is refused",
                 gui_menu_load(&menus, OWNER, unended, sizeof(unended)) == 0);
-    host_expect("an extended template is refused",
+    host_expect("an extended template with no items is refused",
                 gui_menu_load(&menus, OWNER, extended, sizeof(extended)) == 0);
     host_expect_u32("nothing left behind", gui_menu_live(&menus), 0);
 
@@ -365,8 +365,8 @@ static void test_menu_queries(const Image *image)
     expect_answer("Alpha checked", gui_menu_state(&menus, view, 0, GUI_MF_BYPOSITION),
                   GUI_MF_CHECKED);
     expect_answer("Beta grayed, by command", gui_menu_state(&menus, menu, 302, 0), GUI_MF_GRAYED);
-    expect_answer("the separator", gui_menu_state(&menus, file, 1, GUI_MF_BYPOSITION),
-                  GUI_MF_SEPARATOR);
+    expect_answer("the separator, grayed as Q82MEX's v0.0 reads",
+                  gui_menu_state(&menus, file, 1, GUI_MF_BYPOSITION), GUI_MENU_SEPARATOR);
     expect_answer("View: two items and MF_POPUP",
                   gui_menu_state(&menus, menu, 1, GUI_MF_BYPOSITION), (2U << 8) | GUI_MF_POPUP);
     expect_answer("no such command", gui_menu_state(&menus, menu, 999, 0), GUI_MENU_NO_ITEM);
@@ -821,8 +821,186 @@ static void test_item_pool(void)
     (void) gui_menu_destroy(&menus, menu);
 }
 
+/* A template built as Q82MENU builds its own, a word at a time. */
+typedef struct
+{
+    uint32_t words[128];
+    uint32_t length;
+} Template;
+
+static void tpl_word(Template *tpl, uint32_t value)
+{
+    uint8_t *bytes = (uint8_t *) tpl->words;
+
+    bytes[tpl->length] = (uint8_t) value;
+    bytes[tpl->length + 1] = (uint8_t) (value >> 8);
+    tpl->length += 2;
+}
+
+static void tpl_dword(Template *tpl, uint32_t value)
+{
+    tpl_word(tpl, value & 0xFFFFU);
+    tpl_word(tpl, value >> 16);
+}
+
+static void tpl_text(Template *tpl, const char *text)
+{
+    for (; *text != '\0'; text++) {
+        tpl_word(tpl, (uint8_t) *text);
+    }
+    tpl_word(tpl, 0);
+}
+
+static void tpl_ex(Template *tpl, uint32_t type, uint32_t state, uint32_t id, uint32_t info,
+                   const char *text, uint32_t help)
+{
+    tpl_dword(tpl, type);
+    tpl_dword(tpl, state);
+    tpl_dword(tpl, id);
+    tpl_word(tpl, info);
+    tpl_text(tpl, text);
+    if ((tpl->length & 2U) != 0) {
+        tpl_word(tpl, 0);
+    }
+    if ((info & 1U) != 0) {
+        tpl_dword(tpl, help);
+    }
+}
+
+/* Q82MEX's bar: File (a popup with help id 1001), Plain, and Help right-justified. */
+static void build_extended(Template *tpl, uint32_t version)
+{
+    memset(tpl, 0, sizeof(*tpl));
+    tpl_word(tpl, version);
+    tpl_word(tpl, 4);
+    tpl_dword(tpl, 900);
+    tpl_ex(tpl, 0, 0, 100, 0x01, "&File", 1001);
+    tpl_ex(tpl, 0x200, 0x08, 101, 0, "&Radio A", 0);
+    tpl_ex(tpl, 0x200, 0, 102, 0, "Radio &B", 0);
+    tpl_ex(tpl, 0x800, 0, 0, 0, "", 0);
+    tpl_ex(tpl, 0, 0x1000, 103, 0, "&Default", 0);
+    tpl_ex(tpl, 0, 0x03, 104, 0, "&Grayed", 0);
+    tpl_ex(tpl, 0, 0x80, 105, 0, "Hi&lite", 0);
+    tpl_ex(tpl, 0x40, 0, 106, 0, "Brea&k", 0);
+    tpl_ex(tpl, 0, 0, 107, 0x81, "&Sub", 1007);
+    tpl_ex(tpl, 0, 0, 108, 0x80, "Sub &One", 0);
+    tpl_ex(tpl, 0, 0, 110, 0, "&Plain", 0);
+    tpl_ex(tpl, 0x4000, 0, 111, 0x80, "&Help", 0);
+}
+
+/* Q82MEX's MENUEX phases: what an extended template gives, item by item. */
+static void test_extended_template(void)
+{
+    static Template tpl;
+
+    init_menus(&menus);
+    build_extended(&tpl, 1);
+    host_expect_u32("the template is 360 bytes, as Q82MEX's", tpl.length, 360);
+
+    uint32_t bar = gui_menu_load(&menus, OWNER, (const uint8_t *) tpl.words, tpl.length);
+    GuiMenu *menu = gui_menu_find(&menus, bar);
+
+    host_expect("an extended template loads", menu != NULL && menu->count == 3);
+    if (menu == NULL) {
+        return;
+    }
+    host_expect_u32("the bar's help id", menu->help_id, 900);
+    host_expect("File keeps its own id and opens its popup",
+                menu->items[0].own_id && menu->items[0].id == 100 && menu->items[0].submenu != 0);
+    host_expect_u32("File's state, its popup's count above the popup bit",
+                    gui_menu_state(&menus, bar, 0, GUI_MF_BYPOSITION), 0x810);
+    host_expect_u32("a popup item has no command", gui_menu_item_id(&menus, bar, 0),
+                    GUI_MENU_NO_ITEM);
+    host_expect_u32("Help is right-justified", gui_menu_state(&menus, bar, 2, GUI_MF_BYPOSITION),
+                    0x4000);
+
+    uint32_t file = menu->items[0].submenu;
+    GuiMenu *popup = gui_menu_find(&menus, file);
+
+    host_expect_u32("File's popup has its help id", popup->help_id, 1001);
+    host_expect_u32("a checked radio item", gui_menu_state(&menus, file, 0, GUI_MF_BYPOSITION),
+                    0x208);
+    host_expect_u32("a separator reads grayed whatever the template says",
+                    gui_menu_state(&menus, file, 2, GUI_MF_BYPOSITION), 0x803);
+    host_expect_u32("the default", gui_menu_state(&menus, file, 3, GUI_MF_BYPOSITION), 0x1000);
+    host_expect_u32("MFS_GRAYED as written", gui_menu_state(&menus, file, 4, GUI_MF_BYPOSITION),
+                    0x3);
+    host_expect_u32("MFS_HILITE as written", gui_menu_state(&menus, file, 5, GUI_MF_BYPOSITION),
+                    0x80);
+    host_expect_u32("a column break", gui_menu_state(&menus, file, 6, GUI_MF_BYPOSITION), 0x40);
+
+    GuiMenuPlace place;
+
+    host_expect("a command finds a popup item by its own id",
+                gui_menu_locate(&menus, bar, 107, false, &place) && place.menu == popup &&
+                    place.position == 7);
+    host_expect("and still the commands under it",
+                gui_menu_locate(&menus, bar, 108, false, &place) &&
+                    place.menu->handle == popup->items[7].submenu);
+    host_expect_u32("Sub's popup has its help id",
+                    gui_menu_find(&menus, popup->items[7].submenu)->help_id, 1007);
+    (void) gui_menu_destroy(&menus, bar);
+
+    build_extended(&tpl, 2);
+    host_expect("version 2 is refused",
+                gui_menu_load(&menus, OWNER, (const uint8_t *) tpl.words, tpl.length) == 0);
+    build_extended(&tpl, 1);
+    host_expect("a template cut short is refused",
+                gui_menu_load(&menus, OWNER, (const uint8_t *) tpl.words, tpl.length - 4) == 0);
+    host_expect("no template is refused", gui_menu_load(&menus, OWNER, NULL, 0) == 0);
+
+    /* As in a menu of REGEDIT's, a popup item with no text is a line that keeps its menu. */
+    memset(&tpl, 0, sizeof(tpl));
+    tpl_word(&tpl, 1);
+    tpl_word(&tpl, 4);
+    tpl_dword(&tpl, 0);
+    tpl_ex(&tpl, 0, 0, 0xFFFFFFFFU, 0x81, "", 0);
+    tpl_ex(&tpl, 0, 0, 0x8000, 0x80, "&Key", 0);
+    bar = gui_menu_load(&menus, OWNER, (const uint8_t *) tpl.words, tpl.length);
+    menu = gui_menu_find(&menus, bar);
+    host_expect("a popup item with no text loads", menu != NULL && menu->count == 1);
+    if (menu != NULL) {
+        host_expect("it reads as a grayed separator, its id cut to 16 bits",
+                    (menu->items[0].flags & GUI_MENU_SEPARATOR) == GUI_MENU_SEPARATOR &&
+                        menu->items[0].id == 0xFFFF);
+        host_expect("and keeps its menu",
+                    gui_menu_submenu(&menus, bar, 0) != 0 &&
+                        gui_menu_item_count(&menus, gui_menu_submenu(&menus, bar, 0)) == 1);
+    }
+    (void) gui_menu_destroy(&menus, bar);
+
+    /* The 1994 form: its separator reads grayed too (Q82MEX v0.0). */
+    memset(&tpl, 0, sizeof(tpl));
+    tpl_word(&tpl, 0);
+    tpl_word(&tpl, 0);
+    tpl_word(&tpl, GUI_MF_POPUP);
+    tpl_text(&tpl, "&File");
+    tpl_word(&tpl, GUI_MF_CHECKED);
+    tpl_word(&tpl, 201);
+    tpl_text(&tpl, "&Open");
+    tpl_word(&tpl, 0);
+    tpl_word(&tpl, 0);
+    tpl_text(&tpl, "");
+    tpl_word(&tpl, GUI_MF_GRAYED | GUI_MF_END);
+    tpl_word(&tpl, 202);
+    tpl_text(&tpl, "E&xit");
+    tpl_word(&tpl, GUI_MF_RIGHTJUSTIFY | GUI_MF_END);
+    tpl_word(&tpl, 203);
+    tpl_text(&tpl, "&Help");
+    bar = gui_menu_load(&menus, OWNER, (const uint8_t *) tpl.words, tpl.length);
+    host_expect("the plain form loads", bar != 0 && gui_menu_item_count(&menus, bar) == 2);
+    host_expect_u32("its separator's state is 3",
+                    gui_menu_state(&menus, gui_menu_submenu(&menus, bar, 0), 1, GUI_MF_BYPOSITION),
+                    0x803);
+    host_expect("its popup item has no id of its own",
+                !gui_menu_find(&menus, bar)->items[0].own_id);
+    (void) gui_menu_destroy(&menus, bar);
+    host_expect_u32("nothing left", gui_menu_live(&menus), 0);
+}
+
 void test_gui_menu(void)
 {
+    test_extended_template();
     test_item_pool();
     test_built_menu();
     test_program_menu();

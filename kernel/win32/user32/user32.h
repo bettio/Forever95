@@ -279,7 +279,8 @@ extern "C" {
     X(DdeQueryStringA)                                                                             \
     X(PackDDElParam)                                                                               \
     X(UnpackDDElParam)                                                                             \
-    X(FreeDDElParam)
+    X(FreeDDElParam)                                                                               \
+    X(LoadMenuIndirectA)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -464,6 +465,7 @@ DWORD WINAPI u32_DdeQueryStringA(DWORD idInst, DWORD hsz, char *psz, DWORD cchMa
 DWORD WINAPI u32_PackDDElParam(DWORD msg, DWORD uiLo, DWORD uiHi);
 BOOL WINAPI u32_UnpackDDElParam(DWORD msg, DWORD lParam, DWORD *puiLo, DWORD *puiHi);
 BOOL WINAPI u32_FreeDDElParam(DWORD msg, DWORD lParam);
+DWORD WINAPI u32_LoadMenuIndirectA(DWORD lpMenuTemplate);
 DWORD WINAPI u32_GetClassLongA(DWORD hWnd, LONG nIndex);
 DWORD WINAPI u32_SetClassLongA(DWORD hWnd, LONG nIndex, LONG dwNewLong);
 BOOL WINAPI u32_SetPropA(DWORD hWnd, const char *lpString, DWORD hData);

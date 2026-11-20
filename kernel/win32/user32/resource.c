@@ -16,6 +16,7 @@
 #include "process.h"
 #include "resource.h"
 #include "user32_internal.h"
+#include "vm.h"
 
 /*
  * What a program keeps in its resources: strings, icons, menus and
@@ -314,6 +315,47 @@ DWORD WINAPI u32_LoadMenuA(DWORD hInstance, const char *lpMenuName)
 
     if (user32_resource_name(lpMenuName, &name)) {
         handle = user32_load_menu(&call, hInstance, &name);
+    }
+
+    gui_gateway_leave(&call);
+
+    return handle;
+}
+
+/*
+ * A template in the program's memory has no length: as much is read as can
+ * be, a page at a time, up to MENU_TEMPLATE_SIZE (PROVISIONAL, as a
+ * dialog's), and the reader refuses one that runs past what was read. NULL,
+ * a version past 1 and a template running off its page answer NULL, with no
+ * fault and the last error kept (Q82MEX ver2, Q82RISK loadnull and runoff).
+ * The template is put as far into the buffer's first DWORD as its address is
+ * into one, so an extended template's items fall on the DWORDs they were
+ * laid out on.
+ */
+#define MENU_TEMPLATE_SIZE 4096U
+
+DWORD WINAPI u32_LoadMenuIndirectA(DWORD lpMenuTemplate)
+{
+    static uint32_t buffer[(MENU_TEMPLATE_SIZE + 4U) / 4U];
+    uint8_t *bytes = (uint8_t *) buffer + (lpMenuTemplate & 3U);
+    GuiCall call;
+    uint32_t copied = 0;
+    uint32_t handle = 0;
+
+    gui_gateway_enter(&call, GuiOpMenu);
+
+    while (lpMenuTemplate != 0 && copied < MENU_TEMPLATE_SIZE) {
+        uint32_t at = lpMenuTemplate + copied;
+        uint32_t room = VM_PAGE_SIZE - (at & (VM_PAGE_SIZE - 1U));
+        uint32_t piece = room < MENU_TEMPLATE_SIZE - copied ? room : MENU_TEMPLATE_SIZE - copied;
+
+        if (!process_copy_in(bytes + copied, (const void *) (uintptr_t) at, piece)) {
+            break;
+        }
+        copied += piece;
+    }
+    if (copied != 0) {
+        handle = gui_menu_load(&user32_desktop()->menus, call.context.pid, bytes, copied);
     }
 
     gui_gateway_leave(&call);

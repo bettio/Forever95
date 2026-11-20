@@ -1201,6 +1201,13 @@
 #define APP_GUI_MENU_TIMERS_IDLE 0x0002
 #define APP_GUI_MENU_TIMERS_STACK_BALANCE 0x0004
 
+/* user.menuex, one bit per check the extended-menu program makes (Q82MEX). */
+#define APP_USER_MENUEX_LOADS 0x0001
+#define APP_USER_MENUEX_ITEMS 0x0002
+#define APP_USER_MENUEX_CUT 0x0004
+#define APP_USER_MENUEX_BY_COMMAND 0x0008
+#define APP_USER_MENUEX_REFUSED 0x0010
+
 /* k32.selectors, one bit per check the 16:16 pointer program makes (C2, ADR-165). */
 #define APP_SELECTORS_MAP 0x0001
 #define APP_SELECTORS_MAP_IN_FRAME 0x0002

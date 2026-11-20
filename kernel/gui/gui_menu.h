@@ -60,11 +60,17 @@ extern "C" {
 /* MF_ flags, as the template and the calls spell them. */
 #define GUI_MF_GRAYED 0x0001U
 #define GUI_MF_DISABLED 0x0002U
+#define GUI_MF_BITMAP 0x0004U
 #define GUI_MF_CHECKED 0x0008U
 #define GUI_MF_POPUP 0x0010U
+#define GUI_MF_MENUBARBREAK 0x0020U
+#define GUI_MF_MENUBREAK 0x0040U
 #define GUI_MF_END 0x0080U
+#define GUI_MF_RADIOCHECK 0x0200U
 #define GUI_MF_BYPOSITION 0x0400U
 #define GUI_MF_SEPARATOR 0x0800U
+#define GUI_MF_RIGHTORDER 0x2000U
+#define GUI_MF_RIGHTJUSTIFY 0x4000U
 /* An item selected in an open menu; a template's MF_END has the same value and is never kept. */
 #define GUI_MF_HILITE 0x0080U
 #define GUI_MF_OWNERDRAW 0x0100U
@@ -75,15 +81,41 @@ extern "C" {
 /* What EnableMenuItem answers and changes. */
 #define GUI_MF_ENABLE_MASK (GUI_MF_GRAYED | GUI_MF_DISABLED)
 
+/*
+ * An item's flags hold both of MENUITEMINFO's halves, whose bits never
+ * meet: its type (fType, MFT_) and its state (fState, MFS_).
+ */
+#define GUI_MENU_TYPE_FLAGS                                                                        \
+    (GUI_MF_BITMAP | GUI_MF_MENUBARBREAK | GUI_MF_MENUBREAK | GUI_MF_OWNERDRAW |                   \
+     GUI_MF_RADIOCHECK | GUI_MF_SEPARATOR | GUI_MF_RIGHTORDER | GUI_MF_RIGHTJUSTIFY)
+#define GUI_MENU_STATE_FLAGS (GUI_MF_ENABLE_MASK | GUI_MF_CHECKED | GUI_MF_HILITE | GUI_MF_DEFAULT)
+
+/*
+ * A separator reads grayed and disabled, whatever made it: a template of
+ * either kind, AppendMenuA or the system menu (Q82MEX x.0, v0.0).
+ */
+#define GUI_MENU_SEPARATOR (GUI_MF_SEPARATOR | GUI_MF_ENABLE_MASK)
+
 /* CheckMenuItem's and EnableMenuItem's answer for an item that is not there. */
 #define GUI_MENU_NO_ITEM 0xFFFFFFFFU
 
 typedef struct GuiMenuItem
 {
     uint32_t flags;
+    /* Kept to 16 bits, as Windows 95 reads every id back (Q82MEX: 0xFFFFFFFF reads 0xFFFF). */
     uint16_t id;
+    /*
+     * Whether a popup item has an id of its own, as an extended template's
+     * and InsertMenuItemA's do; any other popup item's id is the menu it
+     * opens, and no command finds it.
+     */
+    bool own_id;
     /* The menu a popup item opens, or 0. */
     uint32_t submenu;
+    /* An MF_BITMAP item's picture, and the pictures drawn for checked and unchecked. */
+    uint32_t bitmap;
+    uint32_t checked_bitmap;
+    uint32_t unchecked_bitmap;
     /*
      * An owner-drawn item's value, which its owner draws it by, and the size
      * the owner gave it; a bar's item is asked once, a popup's each time it
@@ -100,6 +132,8 @@ typedef struct GuiMenu
 {
     uint32_t handle;
     uint32_t count;
+    /* SetMenuContextHelpId's value, or an extended template's. */
+    uint32_t help_id;
     /* The run of the item pool the items are in: room for capacity items from block first. */
     uint32_t capacity;
     uint32_t first;
@@ -144,10 +178,14 @@ void gui_menus_init(GuiMenus *menus, GuiMenuStore store);
 /**
  * @brief Build a menu, and every popup under it, from a MENU resource
  *
- * Only the plain template is read; an extended one (version 1) is refused,
- * as are one that runs past its bytes, nests deeper than GUI_MENU_DEPTH, or
- * holds more items than a menu can. Nothing is left behind on refusal.
- * An item's text is turned into code page 1252 and cut to fit.
+ * The plain template (version 0) and the extended one (version 1, MENUEX) are
+ * read, as Windows 95 reads them (Q82MEX): an extended template's help ids go
+ * to the bar and to each popup's menu, and its popup items keep their own ids.
+ * An item with no text is a separator, an extended popup item too, which keeps
+ * its menu (REGEDIT's menus have such items). Any other version is refused, as
+ * are a template that runs past its bytes, nests deeper than GUI_MENU_DEPTH,
+ * or holds more items than a menu can. Nothing is left behind on refusal. An
+ * item's text is turned into code page 1252 and cut to fit.
  *
  * @return The top menu's handle, or 0
  */
@@ -177,7 +215,8 @@ bool gui_menu_append(GuiMenus *menus, uint32_t handle, uint32_t flags, uint16_t 
  * A command, a separator (GUI_MF_SEPARATOR), or with GUI_MF_POPUP an item
  * that opens the existing menu @p submenu, which it then owns as a
  * template's popup items do. The text is cut to fit; an owner-drawn item
- * (GUI_MF_OWNERDRAW) keeps @p data instead.
+ * (GUI_MF_OWNERDRAW) keeps @p data instead, and a picture (GUI_MF_BITMAP)
+ * keeps it as its bitmap.
  * @return false when either handle names no menu or the menu is full
  */
 bool gui_menu_insert(GuiMenus *menus, uint32_t handle, uint32_t position, uint32_t flags,
