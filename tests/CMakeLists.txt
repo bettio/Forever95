@@ -8484,38 +8484,45 @@ if(FOREVER95_GUI)
     # WinRAR.exe itself (Q94XTRC, Q94RAR.EXE /extract), installed first, opening
     # the archive it comes with: its window, Test, Extract, which extracts
     # beside the archive, and Extract..., whose old-style Open box (COMDLG32's
-    # in ring 3, ADR-209) comes up; held up to the probe's walk down the box's
-    # folder list, which it reads from its own process.
+    # in ring 3, ADR-209) the probe walks down to C:\W95T\TMP\Q94X, reading the
+    # folder list from its own process, and which extracts there; then its
+    # Select drive box. D: stands for the reference machine's empty CD-ROM.
     # Left out: the install this test makes first; the authenticity child,
     # which Windows 95 kept above the list and this kernel below the buttons,
     # with its statics placed by Windows 95's frame for a program written for
     # Windows 3.1, not drawn here; the N&etwork... button Windows 95 adds to the
     # box on the reference machine, which has a network. Replaced: the WS_BORDER
-    # Windows 95 leaves on the box's lists for that program, whose dialogs it
+    # Windows 95 leaves on the boxes' lists for that program, whose dialogs it
     # draws flat, as Windows 3.1 did, where this kernel draws them in 3D with a
     # sunken edge. Masked: where its window goes, Windows 95's default cascade
-    # (T11); its list's size, by the same frame; the box's size and place, from
-    # the bold font Windows 95 gives that program's dialogs, and its DS_3DLOOK;
-    # the edits' texts, which another process reads as the edits' own here
-    # (ADR-097); the pictures.
+    # (T11); its list's size, by the same frame; the two boxes' sizes and
+    # places, from the bold font Windows 95 gives that program's dialogs, and
+    # their DS_3DLOOK; the edits' texts, which another process reads as the
+    # edits' own here (ADR-097); how many folders the test's C: and C:\W95T hold;
+    # the time Example was made; the pictures.
     forever95_add_w95t_test(Q94XTRC
         "07169f7e21c377c55f1a35e599e841e39d177dd634f60d60d1663bf65b936fb9"
         DISK w95t
+        SLAVE_DRIVE flop
         LOCAL_LIBRARIES "apps/archivers/dl/winrar200.exe"
                         "aa265efd40fe8ebfa74aa9fa216d1de759acb959948ceb25326f5ab33f3ccc99"
         SKIP "\\|env2?\\|" "\\|ensure\\|installed=1$" "\\|ctl2?\\|id=(0|-1)\\|"
              "\\|ctl\\|id=1037\\|"
         REPLACE "|cl=ListBox|r=16,57,177,155|st=0x50A11053" "|cl=ListBox|r=16,57,177,155|st=0x50211053"
                 "|cl=ListBox|r=205,302,363,408|st=0x50A01053" "|cl=ListBox|r=205,302,363,408|st=0x50201053"
+                "|cl=ListBox|r=127,35,179,50|st=0x50810203" "|cl=ListBox|r=127,35,179,50|st=0x50010203"
         MASK "(\\|win\\|c=W01\\|cl=RarWindow\\|r=)[0-9,]+" "\\1place"
-             "(\\|shot\\|f=W0[13]\\|)file=[01]\\|crc=0x[0-9A-F]+" "\\1*"
-             "(\\|shotw\\|f=W0[13]\\|c=[^|]+\\|r=)[0-9,]+\\|crc=0x[0-9A-F]+" "\\1*"
+             "(\\|shot\\|f=W0[135]\\|)file=[01]\\|crc=0x[0-9A-F]+" "\\1*"
+             "(\\|shotw\\|f=W0[135]\\|c=[^|]+\\|r=)[0-9,]+\\|crc=0x[0-9A-F]+" "\\1*"
              "(\\|ctl\\|id=301\\|cl=ListBox\\|r=)[0-9,]+" "\\1size"
-             "(\\|win\\|c=W03\\|cl=#32770\\|r=)[0-9,]+\\|st=0x94C800C[04]" "\\1place"
+             "(\\|win\\|c=W0[35]\\|cl=#32770\\|r=)[0-9,]+\\|st=0x94C800C[04]" "\\1place"
              "(\\|ctl\\|id=(1|2|1038|1041|1088|1089|1090|1091|1120|1121|1136|1137|1039|1152)\\|cl=[A-Za-z]+\\|r=)[-0-9,]+"
              "\\1size"
+             "(\\|ctl\\|id=10[12]\\|cl=(ListBox|Static)\\|r=)[-0-9,]+" "\\1size"
              "(\\|ctl\\|id=(1039|1152)\\|vis=1\\|en=1\\|t=).*$" "\\1text"
-        UNTIL_LINE "Q94XTRC|nav|"
+             "(\\|navto\\|stc1=[^|]*\\|own=).*$" "\\1text"
+             "(\\|nav\\|step=[12]\\|)n=[0-9]+\\|at=[0-9]+" "\\1*"
+             "(\\|filex\\|c=xout\\|n=Example\\|a=0x00000010\\|t=).*$" "\\1now"
         TIMEOUT 120
         LABELS winrar)
 

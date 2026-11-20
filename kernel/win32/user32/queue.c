@@ -354,12 +354,16 @@ static bool deliver_send(const GuiCall *call, GuiQueue *queue)
     return true;
 }
 
+/* A list box's item, whose length the sender asked first: its buffer has no size. */
+#define LB_GETTEXT 0x0189U
+
 /*
  * A send to another process carries a text its window procedure reads or
  * writes, the other address being no use there: WM_SETTEXT's and WM_GETTEXT's,
- * as Q63WIN's serve phase measured, up to the payload a call into the program
- * places (PROVISIONAL: a longer text is cut there, and any other message's
- * lParam is passed as it is).
+ * as Q63WIN's serve phase measured, and a list box's item asked with
+ * LB_GETTEXT, as Q94XTRC read WinRAR's folder list from the probe's process,
+ * up to the payload a call into the program places (PROVISIONAL: a longer
+ * text is cut there, and any other message's lParam is passed as it is).
  */
 static bool carry_in(User32Send *send)
 {
@@ -383,17 +387,23 @@ static bool carry_in(User32Send *send)
         send->carry_size =
             send->message.wParam < sizeof(send->text) ? send->message.wParam : sizeof(send->text);
         send->message.wParam = send->carry_size;
+    } else if (send->message.message == LB_GETTEXT && text != 0) {
+        send->carry = CarryTextOut;
+        send->carry_size = sizeof(send->text);
     }
 
     return true;
 }
 
-/* The text and its terminator back into the sender's buffer, as much as fits. */
+/*
+ * The text and its terminator back into the sender's buffer, as much as fits;
+ * nothing for LB_ERR, an item that is not there.
+ */
 static void carry_out(const User32Send *send, uint32_t buffer)
 {
     uint32_t size = send->result < send->carry_size ? send->result + 1 : send->carry_size;
 
-    if (size != 0) {
+    if (size != 0 && (int32_t) send->result >= 0) {
         (void) process_copy_out((void *) (uintptr_t) buffer, send->text, size);
     }
 }
