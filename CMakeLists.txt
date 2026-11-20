@@ -365,6 +365,7 @@ if(FOREVER95_GUI)
         kernel/gui/gui_input.c
         kernel/gui/gui_keyboard.c
         kernel/gui/gui_menu.c
+        kernel/gui/gui_menu_cascade.c
         kernel/gui/gui_metrics.c
         kernel/gui/gui_ops.c
         kernel/gui/gui_paint.c

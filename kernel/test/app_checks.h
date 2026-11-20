@@ -1221,6 +1221,13 @@
 #define APP_USER_MENU_LEVELS_ALONE 0x0008
 #define APP_USER_MENU_LEVELS_GONE 0x0010
 
+/* user.menu_cascade, one bit per check the menu levels program makes (Q82MENU). */
+#define APP_USER_MENU_CASCADE_KEYS_OPEN 0x0001
+#define APP_USER_MENU_CASCADE_KEYS_BACK 0x0002
+#define APP_USER_MENU_CASCADE_KEYS_CHOOSE 0x0004
+#define APP_USER_MENU_CASCADE_MOUSE_OPEN 0x0008
+#define APP_USER_MENU_CASCADE_MOUSE_CHOOSE 0x0010
+
 /* k32.selectors, one bit per check the 16:16 pointer program makes (C2, ADR-165). */
 #define APP_SELECTORS_MAP 0x0001
 #define APP_SELECTORS_MAP_IN_FRAME 0x0002

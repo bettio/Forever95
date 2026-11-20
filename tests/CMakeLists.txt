@@ -285,6 +285,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_dc.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_gdi.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_menu.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_menu_cascade.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_dialog.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_dialog.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_resource.c"
@@ -293,6 +294,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_scrollbar.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_scrollbar.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_menu.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gui_menu_cascade.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_gdi.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_input.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_input.c"
@@ -305,7 +307,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_dialog input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -10973,6 +10975,35 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: user_menu_levels_back PASS"
             "CHECK: user_menu_levels_alone PASS"
             "CHECK: user_menu_levels_gone PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # Menus by level (Q82MENU): opened and closed by keys and by the mouse,
+    # each level beside its parent in a window of its own.
+    forever95_build_pe_fixture(
+        NAME app_user_menu_cascade
+        SOURCE app_user_menu_cascade.c
+        DEF kernel32_menu_cascade.def
+        LIBRARIES user32_menu_cascade.def
+        PROFILE minimal
+        OUT_VARIABLE user_menu_cascade_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.menu_cascade
+        ALSO_CPU 486
+        APP "${user_menu_cascade_fixture}"
+        LABELS "gui;win32;input"
+        EXPECT
+            "TEST_BEGIN: user.menu_cascade"
+            "CHECK: user_menu_cascade_keys_open PASS"
+            "CHECK: user_menu_cascade_keys_back PASS"
+            "CHECK: user_menu_cascade_keys_choose PASS"
+            "CHECK: user_menu_cascade_mouse_open PASS"
+            "CHECK: user_menu_cascade_mouse_choose PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

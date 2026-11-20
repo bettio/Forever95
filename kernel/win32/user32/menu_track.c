@@ -9,12 +9,14 @@
 #include "gui_font.h"
 #include "gui_frame.h"
 #include "gui_gateway.h"
+#include "gui_menu_cascade.h"
 #include "gui_metrics.h"
 #include "gui_paint.h"
 #include "libk.h"
 #include "phys.h"
 #include "physmap.h"
 #include "process.h"
+#include "thread.h"
 #include "user32_internal.h"
 
 /*
@@ -66,14 +68,28 @@
 #define TPM_RETURNCMD 0x0100U
 
 /*
- * The most a popup keeps of what is under it; a larger one repaints what it
- * covered. The pixels are taken from physical memory once, at boot, rather
- * than kept in the kernel's image, which has to end below 4 MiB.
+ * What the open levels keep of what is under them, one after another, a
+ * screen's worth in all: a level that does not fit, or that runs off the
+ * screen, repaints what it covered. The pixels are taken from physical
+ * memory once, at boot, rather than kept in the kernel's image, which has
+ * to end below 4 MiB.
  */
-#define MENU_SAVED_WIDTH 256
-#define MENU_SAVED_HEIGHT 400
+#define MENU_SAVED_PIXELS ((uint32_t) GUI_SCREEN_WIDTH * (uint32_t) GUI_SCREEN_HEIGHT)
 
 static uint32_t *saved_pixels;
+
+/* A level under the one open, kept as it was while a deeper one is open. */
+typedef struct MenuLevel
+{
+    uint32_t popup;
+    uint32_t popup_window;
+    RECT popup_rect;
+    uint32_t selected;
+    bool saved;
+    uint32_t save_at;
+    bool items_owed;
+    bool system_open;
+} MenuLevel;
 
 typedef enum
 {
@@ -124,6 +140,16 @@ typedef struct MenuLoop
     bool drop_release;
     /* The open popup's owner-drawn items are still to be drawn whole by its owner. */
     bool items_owed;
+    /* Where the open level's pixels are kept, and where the next level's would go. */
+    uint32_t save_at;
+    uint32_t save_next;
+    /* The levels under the open one, from the first, and how many there are. */
+    MenuLevel under[GUI_MENU_DEPTH];
+    uint32_t depth;
+    /* A level opened to the left, so the levels under it go left too (82:560). */
+    bool leftward;
+    /* A level deeper than the first has opened since the loop began. */
+    bool deeper_opened;
 } MenuLoop;
 
 /* The command chosen reaches the owner as a posted WM_COMMAND, after the loop (Q20MENU). */
@@ -267,8 +293,8 @@ bool user32_menu_track_init(PhysAllocator *allocator)
 {
     PhysRange range;
 
-    if (phys_allocate_aligned_range(allocator, MENU_SAVED_WIDTH * MENU_SAVED_HEIGHT * 4U,
-                                    PHYS_FRAME_SIZE, &range) != PhysOk) {
+    if (phys_allocate_aligned_range(allocator, MENU_SAVED_PIXELS * 4U, PHYS_FRAME_SIZE, &range) !=
+        PhysOk) {
         return false;
     }
     saved_pixels = phys_to_virt(range.base);
@@ -276,8 +302,8 @@ bool user32_menu_track_init(PhysAllocator *allocator)
     return true;
 }
 
-/* Save or restore what a popup covers, row by row. */
-static void keep_pixels(RECT rect, bool restore)
+/* Save or restore what a level covers, row by row, from @p at in the saved pixels. */
+static void keep_pixels(RECT rect, bool restore, uint32_t at)
 {
     GfxSurface *surface = user32_surface();
     GuiRegion area;
@@ -288,18 +314,19 @@ static void keep_pixels(RECT rect, bool restore)
 
     RECT screen = {0, 0, (int32_t) surface->width, (int32_t) surface->height};
     RECT kept = gui_rect_intersect(rect, screen);
+    uint32_t stride = (uint32_t) (kept.right - kept.left);
 
     gui_region_init(&area, kept);
     user32_draw_begin(&area);
     for (int32_t y = kept.top; y < kept.bottom; y++) {
         uint32_t *row = gfx_surface_row(surface, (uint32_t) y);
-        uint32_t *copy = &saved_pixels[(y - rect.top) * MENU_SAVED_WIDTH];
+        uint32_t *copy = &saved_pixels[at + (uint32_t) (y - kept.top) * stride];
 
         for (int32_t x = kept.left; x < kept.right; x++) {
             if (restore) {
-                row[x] = copy[x - rect.left];
+                row[x] = copy[x - kept.left];
             } else {
-                copy[x - rect.left] = row[x];
+                copy[x - kept.left] = row[x];
             }
         }
     }
@@ -403,17 +430,9 @@ static void draw_owed_items(MenuLoop *loop)
     }
 }
 
-/*
- * A popup's window: the system's for a menu bar's or the system menu's, a
- * window of its own for a popup menu alone, which no window owns (Q82MENU
- * lv2). Its owner-drawn items are measured first, each time it opens
- * (PROVISIONAL: Q39ODRAW opened its popup once).
- */
-static bool open_popup(MenuLoop *loop, uint32_t popup, int32_t x, int32_t y, uint32_t align)
+/* A popup's size, its owner-drawn items measured first, each time it opens (PROVISIONAL). */
+static bool popup_size(MenuLoop *loop, uint32_t popup, int32_t *width_out, int32_t *height_out)
 {
-    int32_t width;
-    int32_t height;
-
     user32_menu_measure(loop->call, loop->owner, popup, true);
 
     const GuiMenu *menu = gui_menu_find(menus(), popup);
@@ -424,7 +443,71 @@ static bool open_popup(MenuLoop *loop, uint32_t popup, int32_t x, int32_t y, uin
 
     GfxFace face = menu_face();
 
-    gui_menu_popup_size(menu, &face, &width, &height);
+    gui_menu_popup_size(menu, &face, width_out, height_out);
+
+    return true;
+}
+
+/*
+ * A level opened at @p rect, in its window: the system's for the first
+ * level of a menu bar or of the system menu, one of its own for any other,
+ * which the menu's window owns, or nothing for a popup menu alone's first
+ * (Q82MENU lv2). It keeps what it covers when that is on the screen and
+ * fits beside what the levels under it keep.
+ */
+static bool show_level(MenuLoop *loop, uint32_t popup, RECT rect)
+{
+    const GuiMenu *menu = gui_menu_find(menus(), popup);
+    bool alone = loop->bar == 0 && loop->system == 0;
+    bool first = loop->depth == 0;
+    uint32_t hwnd =
+        menu != NULL
+            ? user32_menu_window_take(loop->call, alone && first ? 0 : loop->owner, first && !alone)
+            : 0;
+
+    if (hwnd == 0) {
+        return false;
+    }
+
+    user32_menu_window_show(hwnd, rect, popup);
+
+    RECT screen = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
+    uint32_t size = (uint32_t) (rect.right - rect.left) * (uint32_t) (rect.bottom - rect.top);
+
+    loop->popup = popup;
+    loop->popup_window = hwnd;
+    loop->popup_rect = rect;
+    loop->selected = GUI_MENU_NO_POSITION;
+    loop->save_at = loop->save_next;
+    loop->saved = saved_pixels != NULL && !loop->quiet &&
+                  gui_rect_equal(rect, gui_rect_intersect(rect, screen)) &&
+                  loop->save_next + size <= MENU_SAVED_PIXELS;
+    if (loop->saved) {
+        keep_pixels(rect, false, loop->save_at);
+        loop->save_next += size;
+    }
+    draw_popup(loop);
+    for (uint32_t position = 0; position < menu->count; position++) {
+        loop->items_owed = loop->items_owed || gui_menu_owner_drawn(&menu->items[position]);
+    }
+
+    return true;
+}
+
+/*
+ * A popup alone, or the system menu at a point: at the point, moved by the
+ * TPM_ alignment flags and then kept on the screen, never flipped (82:723,
+ * 867, 900).
+ */
+static bool open_popup(MenuLoop *loop, uint32_t popup, int32_t x, int32_t y, uint32_t align)
+{
+    int32_t width;
+    int32_t height;
+
+    if (!popup_size(loop, popup, &width, &height)) {
+        return false;
+    }
+
     if ((align & TPM_CENTERALIGN) != 0) {
         x -= width / 2;
     } else if ((align & TPM_RIGHTALIGN) != 0) {
@@ -435,38 +518,14 @@ static bool open_popup(MenuLoop *loop, uint32_t popup, int32_t x, int32_t y, uin
     } else if ((align & TPM_BOTTOMALIGN) != 0) {
         y -= height;
     }
-    /* Kept on the screen, as a popup near its edge is moved in (PROVISIONAL). */
     x = x + width > GUI_SCREEN_WIDTH ? GUI_SCREEN_WIDTH - width : x;
     y = y + height > GUI_SCREEN_HEIGHT ? GUI_SCREEN_HEIGHT - height : y;
     x = x < 0 ? 0 : x;
     y = y < 0 ? 0 : y;
 
-    bool alone = loop->bar == 0 && loop->system == 0;
-    uint32_t hwnd = user32_menu_window_take(loop->call, alone ? 0 : loop->owner, !alone);
-
-    if (hwnd == 0) {
-        return false;
-    }
-
     RECT rect = {x, y, x + width, y + height};
 
-    user32_menu_window_show(hwnd, rect, popup);
-
-    loop->popup = popup;
-    loop->popup_window = hwnd;
-    loop->popup_rect = rect;
-    loop->selected = GUI_MENU_NO_POSITION;
-    loop->saved = saved_pixels != NULL && !loop->quiet && width <= MENU_SAVED_WIDTH &&
-                  height <= MENU_SAVED_HEIGHT;
-    if (loop->saved) {
-        keep_pixels(rect, false);
-    }
-    draw_popup(loop);
-    for (uint32_t position = 0; position < menu->count; position++) {
-        loop->items_owed = loop->items_owed || gui_menu_owner_drawn(&menu->items[position]);
-    }
-
-    return true;
+    return show_level(loop, popup, rect);
 }
 
 static void close_popup(MenuLoop *loop)
@@ -479,7 +538,8 @@ static void close_popup(MenuLoop *loop)
 
     user32_menu_window_give_back(loop->popup_window);
     if (loop->saved) {
-        keep_pixels(rect, true);
+        keep_pixels(rect, true, loop->save_at);
+        loop->save_next = loop->save_at;
     } else {
         user32_uncover(loop->call, rect, 0);
     }
@@ -504,6 +564,29 @@ static const GuiMenuItem *popup_item(const MenuLoop *loop, uint32_t position)
  * the mouse chose it (Q20MENU, menu_mouse and menu_grayed); MF_SYSMENU for
  * the system menu's items (Q27KMENU).
  */
+/*
+ * The owner told of the open level's selected item: a popup item by its
+ * position, any other by its id, with the item's state and its type's bits,
+ * MF_MENUBREAK among them (82:52; 82D:129, 446).
+ */
+static void tell_selected(const MenuLoop *loop, bool by_mouse)
+{
+    const GuiMenuItem *item = popup_item(loop, loop->selected);
+
+    if (item == NULL) {
+        return;
+    }
+
+    uint32_t state =
+        item->flags & (GUI_MF_GRAYED | GUI_MF_DISABLED | GUI_MF_BITMAP | GUI_MF_CHECKED |
+                       GUI_MF_POPUP | GUI_MF_MENUBARBREAK | GUI_MF_MENUBREAK | GUI_MF_OWNERDRAW);
+    uint32_t which = (item->flags & GUI_MF_POPUP) != 0 ? loop->selected : item->id;
+
+    state |= GUI_MF_HILITE | (by_mouse ? GUI_MF_MOUSESELECT : 0) |
+             (loop->system_open ? GUI_MF_SYSMENU : 0);
+    user32_send(loop->call, loop->owner, WM_MENUSELECT, pack(which, state), loop->popup, NULL);
+}
+
 static void select_item(MenuLoop *loop, uint32_t position, bool by_mouse)
 {
     const GuiMenuItem *item = popup_item(loop, position);
@@ -513,19 +596,122 @@ static void select_item(MenuLoop *loop, uint32_t position, bool by_mouse)
     }
 
     uint32_t before = loop->selected;
-    uint32_t state = item->flags & (GUI_MF_GRAYED | GUI_MF_DISABLED | GUI_MF_CHECKED |
-                                    GUI_MF_POPUP | GUI_MF_OWNERDRAW);
-    uint32_t which = (item->flags & GUI_MF_POPUP) != 0 ? position : item->id;
 
     loop->selected = position;
     user32_menu_window_select(loop->popup_window, position);
     mark_hilite(loop->popup, position);
     redraw_popup_item(loop, before);
     redraw_popup_item(loop, position);
+    tell_selected(loop, by_mouse);
+}
 
-    state |= GUI_MF_HILITE | (by_mouse ? GUI_MF_MOUSESELECT : 0) |
-             (loop->system_open ? GUI_MF_SYSMENU : 0);
-    user32_send(loop->call, loop->owner, WM_MENUSELECT, pack(which, state), loop->popup, NULL);
+/* The open level put under the next, which opens with nothing selected. */
+static void push_level(MenuLoop *loop)
+{
+    MenuLevel *level = &loop->under[loop->depth++];
+
+    level->popup = loop->popup;
+    level->popup_window = loop->popup_window;
+    level->popup_rect = loop->popup_rect;
+    level->selected = loop->selected;
+    level->saved = loop->saved;
+    level->save_at = loop->save_at;
+    level->items_owed = loop->items_owed;
+    level->system_open = loop->system_open;
+    loop->popup = 0;
+    loop->popup_window = 0;
+    loop->selected = GUI_MENU_NO_POSITION;
+    loop->saved = false;
+    loop->items_owed = false;
+    loop->system_open = false;
+}
+
+static void restore_level(MenuLoop *loop)
+{
+    const MenuLevel *level = &loop->under[--loop->depth];
+
+    loop->popup = level->popup;
+    loop->popup_window = level->popup_window;
+    loop->popup_rect = level->popup_rect;
+    loop->selected = level->selected;
+    loop->saved = level->saved;
+    loop->save_at = level->save_at;
+    loop->items_owed = level->items_owed;
+    loop->system_open = level->system_open;
+    if (loop->depth == 0) {
+        loop->leftward = false;
+    }
+}
+
+/*
+ * The open level closed, and its parent the open one again, its item, still
+ * drawn selected, announced again: each level that closes does so, and a
+ * loop that ends announces none (82:104-108, 475-480).
+ */
+static void close_level(MenuLoop *loop, bool announce)
+{
+    if (loop->depth == 0) {
+        return;
+    }
+    close_popup(loop);
+    restore_level(loop);
+    if (announce) {
+        tell_selected(loop, false);
+    }
+}
+
+static void close_levels(MenuLoop *loop, bool announce)
+{
+    while (loop->depth > 0) {
+        close_level(loop, announce);
+    }
+}
+
+static uint32_t step(const MenuLoop *loop, bool forward);
+
+/*
+ * The selected popup item's menu opened beside its level, told first with
+ * WM_INITMENUPOPUP and the item's position (82:22), with its first item
+ * selected when the keyboard opened it (82:60-64), or nothing when the
+ * mouse did (82:372-375). A grayed item opens nothing.
+ */
+static bool open_submenu(MenuLoop *loop, bool keyboard)
+{
+    const GuiMenuItem *item = popup_item(loop, loop->selected);
+    const GuiMenu *menu = gui_menu_find(menus(), loop->popup);
+
+    if (item == NULL || item->submenu == 0 ||
+        (item->flags & (GUI_MF_GRAYED | GUI_MF_DISABLED)) != 0 ||
+        loop->depth + 1U >= GUI_MENU_DEPTH) {
+        return false;
+    }
+
+    uint32_t submenu = item->submenu;
+    uint32_t position = loop->selected;
+    RECT parent = loop->popup_rect;
+    RECT beside = gui_menu_popup_item(menu, parent, position);
+    RECT screen = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
+    int32_t width;
+    int32_t height;
+
+    user32_send(loop->call, loop->owner, WM_INITMENUPOPUP, submenu, pack(position, 0), NULL);
+    if (!popup_size(loop, submenu, &width, &height)) {
+        return false;
+    }
+
+    RECT rect = gui_menu_cascade_place(parent, beside, width, height, screen, &loop->leftward);
+
+    push_level(loop);
+    if (!show_level(loop, submenu, rect)) {
+        restore_level(loop);
+        return false;
+    }
+    loop->deeper_opened = true;
+    if (keyboard) {
+        select_item(loop, step(loop, true), false);
+    }
+
+    return true;
 }
 
 /*
@@ -602,9 +788,14 @@ static void open_bar_popup(MenuLoop *loop)
     GfxFace face = menu_face();
     RECT item =
         gui_menu_bar_item(bar, bar_rect(loop), loop->bar_item, &face, bar_byte_aligned(loop));
+    RECT screen = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
+    int32_t width;
+    int32_t height;
 
     user32_send(loop->call, loop->owner, WM_INITMENUPOPUP, popup, pack(loop->bar_item, 0), NULL);
-    (void) open_popup(loop, popup, item.left, item.bottom, 0);
+    if (popup_size(loop, popup, &width, &height)) {
+        (void) show_level(loop, popup, gui_menu_cascade_drop(item, width, height, screen));
+    }
 }
 
 /* Another bar item, by the mouse or by Left and Right: its popup replaces the one open. */
@@ -622,17 +813,22 @@ static bool holds(RECT rect, int32_t x, int32_t y)
 
 /*
  * An item chosen: a command ends the loop with it; a grayed or disabled one
- * ends it with nothing (Q20MENU, menu_grayed).
+ * ends it with nothing (Q20MENU, menu_grayed); a popup item opens its menu,
+ * its first item selected from the keyboard (82:60-64, 277-291).
  */
-static menu_outcome_t choose(MenuLoop *loop)
+static menu_outcome_t choose(MenuLoop *loop, bool keyboard)
 {
     const GuiMenuItem *item = popup_item(loop, loop->selected);
 
     if (item == NULL) {
         return MenuGoOn;
     }
-    if ((item->flags & (GUI_MF_GRAYED | GUI_MF_DISABLED | GUI_MF_POPUP)) != 0) {
+    if ((item->flags & (GUI_MF_GRAYED | GUI_MF_DISABLED)) != 0) {
         return MenuCancelled;
+    }
+    if (item->submenu != 0) {
+        (void) open_submenu(loop, keyboard);
+        return MenuGoOn;
     }
 
     loop->chosen = item->id;
@@ -712,10 +908,53 @@ static void pass_to_owner(const MenuLoop *loop, const GuiInputRecord *record)
  * (Q20MENU). The right button does the same in a menu that takes it, its
  * presses counting towards a double click all the same (Q26RBTN).
  */
+/* What level_at answers for a point on no level. */
+#define NO_LEVEL 0xFFFFFFFFU
+
+/* The level under a point, the open one first: the open one is loop->depth. */
+static uint32_t level_at(const MenuLoop *loop, int32_t x, int32_t y)
+{
+    if (loop->popup != 0 && holds(loop->popup_rect, x, y)) {
+        return loop->depth;
+    }
+    for (uint32_t level = loop->depth; level-- > 0;) {
+        if (holds(loop->under[level].popup_rect, x, y)) {
+            return level;
+        }
+    }
+
+    return NO_LEVEL;
+}
+
+/*
+ * The pointer on a level under the open one: its item that opened the next
+ * level keeps it open; another item closes the levels above it and is the
+ * open level's again (PROVISIONAL until the hover's delay: at once). False
+ * when the point is on no item to take.
+ */
+static bool back_to_level(MenuLoop *loop, uint32_t level, int32_t x, int32_t y)
+{
+    const MenuLevel *under = &loop->under[level];
+    const GuiMenu *menu = gui_menu_find(menus(), under->popup);
+    uint32_t position =
+        menu != NULL ? gui_menu_popup_hit(menu, under->popup_rect, x, y) : GUI_MENU_NO_POSITION;
+
+    if (position == GUI_MENU_NO_POSITION || position == under->selected ||
+        (menu->items[position].flags & GUI_MF_SEPARATOR) != 0) {
+        return false;
+    }
+    while (loop->depth > level) {
+        close_level(loop, false);
+    }
+
+    return true;
+}
+
 /* @p leave_out says the record is not to be dropped: it is the window's, or taken already. */
 static menu_outcome_t on_pointer(MenuLoop *loop, const GuiInputRecord *record, bool *leave_out)
 {
     const GuiMenu *popup = gui_menu_find(menus(), loop->popup);
+    uint32_t level = level_at(loop, record->x, record->y);
     uint32_t bar_position = bar_hit(loop, record->x, record->y);
     bool right = is_right(record->message);
     bool release =
@@ -728,9 +967,7 @@ static menu_outcome_t on_pointer(MenuLoop *loop, const GuiInputRecord *record, b
         loop->drop_release = true;
         return MenuChosen;
     }
-    if (popup != NULL && holds(loop->popup_rect, record->x, record->y)) {
-        uint32_t position = gui_menu_popup_hit(popup, loop->popup_rect, record->x, record->y);
-
+    if (popup != NULL && level != NO_LEVEL) {
         /* Taken off the queue first, so GetKeyState has the button as the message says. */
         if (right && !loop->right_button) {
             user32_drop_input();
@@ -745,10 +982,29 @@ static menu_outcome_t on_pointer(MenuLoop *loop, const GuiInputRecord *record, b
                                     record->time, record->x, record->y,
                                     gui_metric(GUI_SM_CXDOUBLECLK), gui_metric(GUI_SM_CYDOUBLECLK));
         }
+        if (level < loop->depth && !back_to_level(loop, level, record->x, record->y)) {
+            return MenuGoOn;
+        }
+        popup = gui_menu_find(menus(), loop->popup);
+
+        uint32_t position = popup != NULL
+                                ? gui_menu_popup_hit(popup, loop->popup_rect, record->x, record->y)
+                                : GUI_MENU_NO_POSITION;
+        bool press = record->message == WM_LBUTTONDOWN ||
+                     (loop->right_button && record->message == WM_RBUTTONDOWN);
+
         if (position != GUI_MENU_NO_POSITION) {
             select_item(loop, position, true);
+
+            const GuiMenuItem *item = popup_item(loop, position);
+
+            /* A press on a popup item opens it at once, nothing selected (82:372-375). */
+            if (press && item != NULL && item->submenu != 0 && position == loop->selected) {
+                (void) open_submenu(loop, false);
+                return MenuGoOn;
+            }
             if (release && position == loop->selected) {
-                return choose(loop);
+                return choose(loop, false);
             }
         }
         return MenuGoOn;
@@ -905,11 +1161,12 @@ static uint32_t beside(const MenuLoop *loop, bool forward)
 /*
  * The owner is asked about the next menu when Left or Right crosses between
  * the system menu and the menu bar, with an MDINEXTMENU naming the menu
- * left; what it answers is not used (Q27KMENU, alt_tap and alt_space).
+ * left, the system menu's popup as GetSystemMenu answers it (82:139-174);
+ * what it answers is not used (Q27KMENU, alt_tap and alt_space).
  */
 static void ask_next_menu(const MenuLoop *loop, uint32_t vk)
 {
-    uint32_t next[3] = {loop->bar_item == SYSTEM_POSITION ? loop->system : loop->bar, 0, 0};
+    uint32_t next[3] = {loop->bar_item == SYSTEM_POSITION ? system_popup(loop) : loop->bar, 0, 0};
 
     (void) user32_send_with(loop->call, loop->owner, WM_NEXTMENU, vk, next, sizeof(next), NULL,
                             NULL);
@@ -1011,7 +1268,7 @@ static menu_outcome_t ask_popup_char(MenuLoop *loop, uint32_t character)
     }
     select_item(loop, position, false);
 
-    return how == MNC_EXECUTE ? choose(loop) : MenuGoOn;
+    return how == MNC_EXECUTE ? choose(loop, true) : MenuGoOn;
 }
 
 /*
@@ -1039,7 +1296,7 @@ static menu_outcome_t popup_letter(MenuLoop *loop, uint32_t vk)
     }
     select_item(loop, position, false);
 
-    return choose(loop);
+    return choose(loop, true);
 }
 
 /*
@@ -1081,6 +1338,10 @@ static menu_outcome_t on_key(MenuLoop *loop, const GuiInputRecord *record)
     case VK_F10:
         return MenuCancelled;
     case VK_ESCAPE:
+        if (loop->depth > 0) {
+            close_level(loop, true);
+            return MenuGoOn;
+        }
         if (loop->popup != 0 && on_bar) {
             close_popup(loop);
             select_bar_item(loop, loop->bar_item, false);
@@ -1095,8 +1356,24 @@ static menu_outcome_t on_key(MenuLoop *loop, const GuiInputRecord *record)
         select_item(loop, step(loop, record->vk == VK_DOWN), false);
         return MenuGoOn;
     case VK_LEFT:
+        /* Left closes the open level and goes back to its parent, or moves along the bar. */
+        if (loop->depth > 0) {
+            close_level(loop, true);
+        } else if (on_bar) {
+            move_sideways(loop, record->vk);
+        }
+        return MenuGoOn;
     case VK_RIGHT:
+        /*
+         * Right on a popup item opens it; on a command it closes every level,
+         * each announcing its parent's item, and moves along the bar
+         * (82:60-64, 104-116).
+         */
+        if (open_submenu(loop, true)) {
+            return MenuGoOn;
+        }
         if (on_bar) {
+            close_levels(loop, true);
             move_sideways(loop, record->vk);
         }
         return MenuGoOn;
@@ -1105,7 +1382,7 @@ static menu_outcome_t on_key(MenuLoop *loop, const GuiInputRecord *record)
             open_from_keyboard(loop);
             return MenuGoOn;
         }
-        return loop->selected != GUI_MENU_NO_POSITION ? choose(loop) : MenuCancelled;
+        return loop->selected != GUI_MENU_NO_POSITION ? choose(loop, true) : MenuCancelled;
     default:
         if (loop->popup == 0 && on_bar) {
             return bar_letter(loop, record->vk);
@@ -1132,6 +1409,29 @@ static bool send_due_timers(const MenuLoop *loop)
     }
 
     return sent;
+}
+
+/*
+ * What WM_ENTERIDLE names: the window of the deepest level whose item is
+ * selected, or the open level's when none is; nothing with only the bar
+ * armed, nor for a popup menu alone until a deeper level has opened, after
+ * which every level is named, the first's too (82:191, 509-591).
+ */
+static uint32_t idle_window(const MenuLoop *loop, bool popup_named)
+{
+    if (loop->popup == 0 || (!popup_named && !loop->deeper_opened)) {
+        return 0;
+    }
+    if (loop->selected != GUI_MENU_NO_POSITION) {
+        return loop->popup_window;
+    }
+    for (uint32_t level = loop->depth; level-- > 0;) {
+        if (loop->under[level].selected != GUI_MENU_NO_POSITION) {
+            return loop->under[level].popup_window;
+        }
+    }
+
+    return loop->popup_window;
 }
 
 /*
@@ -1165,7 +1465,7 @@ static menu_outcome_t run(MenuLoop *loop, bool popup_named)
                 draw_owed_items(loop);
                 told_idle = true;
                 user32_send(loop->call, loop->owner, WM_ENTERIDLE, MSGF_MENU,
-                            popup_named ? loop->popup_window : 0, NULL);
+                            idle_window(loop, popup_named), NULL);
                 continue;
             }
             user32_wait_for_input_or_timer(loop->call);
@@ -1216,7 +1516,7 @@ static menu_outcome_t run(MenuLoop *loop, bool popup_named)
         if (loop->idle_now) {
             loop->idle_now = false;
             user32_send(loop->call, loop->owner, WM_ENTERIDLE, MSGF_MENU,
-                        popup_named ? loop->popup_window : 0, NULL);
+                        idle_window(loop, popup_named), NULL);
         }
     }
 }
@@ -1230,12 +1530,14 @@ static void finish(MenuLoop *loop, bool track)
 {
     user32_release_capture(loop->call);
     if (loop->quiet) {
+        close_levels(loop, false);
         close_popup(loop);
     }
     user32_send(loop->call, loop->owner, WM_MENUSELECT, pack(0, MENU_CLOSED), 0, NULL);
     if (!loop->quiet) {
         user32_send(loop->call, loop->owner, WM_EXITMENULOOP, track ? TRUE : FALSE, 0, NULL);
     }
+    close_levels(loop, false);
     close_popup(loop);
     highlight_bar(loop, GUI_MENU_NO_POSITION);
 
@@ -1418,6 +1720,11 @@ uint32_t user32_track_popup_menu(const GuiCall *call, uint32_t menu, uint32_t fl
     menu_outcome_t outcome = run(&loop, false);
 
     finish(&loop, true);
+    /* The last error reads 0 once a deeper level has opened, and is kept otherwise (82:601, 707).
+     */
+    if (loop.deeper_opened) {
+        thread_set_last_error(0);
+    }
 
     return outcome == MenuChosen ? loop.chosen : 0;
 }
