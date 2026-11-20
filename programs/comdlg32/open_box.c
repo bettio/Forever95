@@ -382,7 +382,10 @@ static void box_files(OpenBox *box)
  * The current folder spelled as the drive stores its names, each read from
  * its folder's entry, and in lower case when that leaves no small letter:
  * Windows 95's box showed C:\WinRAR as the installer made it (Q94XTRC) and
- * C:\W95T\TMP\Q93 as c:\w95t\tmp\q93 (Q93OPEN).
+ * C:\W95T\TMP\Q93 as c:\w95t\tmp\q93 (Q93OPEN). PROVISIONAL: both folders
+ * were set in their stored spelling already, WinRAR's from its command line
+ * and Q93's in capitals, so neither trace tells the stored names from the
+ * spelling a folder was set with.
  */
 static void shown_folder(char *path, int size)
 {
