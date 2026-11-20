@@ -484,7 +484,8 @@ RECT gui_menu_bar_item(const GuiMenu *menu, RECT bar, uint32_t position, const G
                        bool byte_aligned);
 
 /**
- * @brief How many rows a bar's items take, each GUI_MENU_BAR_HEIGHT high
+ * @brief How many rows a bar's items take: each row is an item's height,
+ *        18, and the bar a pixel more (Q82MEX bar_e: 83, 101; the client at 120)
  */
 uint32_t gui_menu_bar_rows(const GuiMenu *menu, RECT bar, const GfxFace *face, bool byte_aligned);
 

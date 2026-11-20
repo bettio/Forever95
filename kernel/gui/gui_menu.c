@@ -1063,7 +1063,7 @@ static RECT bar_layout(const GuiMenu *menu, RECT bar, uint32_t position, const G
             x = bar.right - run_width;
         }
         if (index == position) {
-            int32_t top = bar.top + (int32_t) row * GUI_MENU_BAR_HEIGHT;
+            int32_t top = bar.top + (int32_t) row * GUI_MENU_BAR_ITEM_HEIGHT;
 
             found = (RECT) {x, top, x + width, top + GUI_MENU_BAR_ITEM_HEIGHT};
         }

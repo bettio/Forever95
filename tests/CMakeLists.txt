@@ -7643,6 +7643,70 @@ if(FOREVER95_GUI)
         SKIP ${q20menu_skip}
         ALSO_CPU 486)
 
+    # Menus by level (Q82MENU, run 9): one binary, four entries. What no rule
+    # decides is masked: the system menu window's rectangle left by the
+    # menus before the run, the phases' times, the CRCs of pixels (the shots'
+    # job), a default popup item's handle by command, the garbage a NULL
+    # window leaves in GetMenuItemRect's RECT, and the width Windows 95 gave
+    # an owner-drawn popup's first WM_MEASUREITEM. The hover's delays are read
+    # as 55 ms steps, a step either side. draw2, owner-drawn items beside a
+    # string item, is 85 pixels across on Windows 95 and 66 here: its widths
+    # are masked until a probe tells the rule.
+    # Q82MEX's last part reads REGEDIT.EXE's menus from C:\WINDOWS: with the
+    # local copy the test runs on a disk that holds it, and holds them too.
+    set(q82_id "36ea00b10a2a147df7839c9910cc1057d662115776e79382eaf7dfe7b3420185")
+    set(q82_masks
+        "(\\|lv\\|f=start\\|w=p0\\|z=0\\|v=0\\|rc=)[-0-9,]+" "\\1*"
+        "(\\|endt\\|f=[a-z_0-9]+\\|)idle=[0-9]+\\|ms=[0-9]+" "\\1*"
+        "(\\|shot\\|f=MN[0-9]+\\|)file=[01]\\|crc=0x[0-9A-F]+" "\\1*"
+        "(\\|(pc|shotw)\\|.*crc=)0x[0-9A-F]+" "\\1*")
+    forever95_add_w95t_test(Q82MENU "${q82_id}"
+        MASK ${q82_masks}
+        SKIP "\\|env2?\\|"
+        TIMEOUT 150
+        LABELS gui)
+    forever95_add_w95t_test(Q82MDRW "${q82_id}"
+        MASK ${q82_masks}
+             "(\\|hov3?\\|k=[0-9]\\|)sel=[0-9]+\\|init=[0-9]+\\|vis=[0-9]+\\|t55=[789]"
+             "\\1sel=*|init=*|vis=*|t55=~8"
+             "(\\|hcl\\|k=[0-9]\\|)vis=[0-9]+\\|t55=[789]" "\\1vis=*|t55=~8"
+             "(\\|omi\\|t=1\\|cid=0\\|item=13[01]0\\|w=)[0-9]+" "\\1*"
+             "(\\|odi\\|m=draw2\\|.*\\|rc=[0-9]+,[0-9]+,)[0-9]+" "\\1*"
+             "(\\|lv\\|f=odraw\\.[23]\\|w=p2\\|z=0\\|v=1\\|rc=[0-9]+,[0-9]+,)[0-9]+" "\\1*"
+             "(\\|ir\\|f=odraw\\.2\\|m=draw2\\|i=[0-9]\\|r=1\\|rc=[0-9]+,[0-9]+,)[0-9]+" "\\1*"
+             "(\\|pc\\|f=MN05\\|l=2\\|w=p2\\|rc=[0-9]+,[0-9]+,)[0-9]+" "\\1*"
+             "(\\|shotw\\|f=MN05\\|c=#32768\\|r=160,90,)[0-9]+" "\\1*"
+        SKIP "\\|env2?\\|"
+        TIMEOUT 150
+        LABELS gui)
+    set(q82_ex_masks
+        "(\\|dfi\\|f=d\\.pos4\\|p=0x00000004\\|e=kept\\|c=)0x[0-9A-F]+" "\\1*"
+        "(\\|rct\\|f=nowin\\|r=0\\|e=kept\\|rc=)[-0-9,]+" "\\1*")
+    set(q82_regedit_sha256 "a8411f1d924e7535ae4fffe7aec05947439c0c64653044e03131f29a3e666ade")
+    forever95_local_binary(q82_regedit "apps/REGEDIT.EXE" "${q82_regedit_sha256}")
+    if(q82_regedit STREQUAL "")
+        forever95_add_w95t_test(Q82MEX "${q82_id}"
+            MASK ${q82_masks} ${q82_ex_masks}
+            SKIP "\\|env2?\\|"
+            UNTIL_LINE "Q82MEX|rg|"
+            TIMEOUT 120
+            LABELS gui)
+    else()
+        forever95_add_w95t_test(Q82MEX "${q82_id}"
+            DISK w95t_windows
+            LOCAL_WINDOWS "apps/REGEDIT.EXE" "${q82_regedit_sha256}"
+            MASK ${q82_masks} ${q82_ex_masks}
+            SKIP "\\|env2?\\|"
+            TIMEOUT 150
+            LABELS "gui;local")
+    endif()
+    # Windows 95 loads REGEDIT.EXE as data and as a library both; an EXE is
+    # no library here (PeNotDll), so those two children are left out.
+    forever95_add_w95t_test(Q82RISK "${q82_id}"
+        SKIP "\\|env2?\\|" "\\|kid2?\\|f=(datafile|library)\\|"
+        TIMEOUT 120
+        LABELS gui)
+
     # The right and middle buttons and context menus (Q26RBTN). Left out: the
     # colours the multi-line box asks for as it is first shown, which Windows
     # 95's asks for while it erases and this one while it paints; the probe's

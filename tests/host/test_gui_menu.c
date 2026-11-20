@@ -1060,7 +1060,7 @@ static void test_columns_and_rows(void)
     host_expect_u32("two rows", gui_menu_bar_rows(bar_menu, strip, &face, false), 2);
     host_expect("the run ends at the right edge, the break a row down where it was",
                 dropped.left == help.right && dropped.right == strip.right &&
-                    dropped.top == strip.top + GUI_MENU_BAR_HEIGHT && help.top == strip.top);
+                    dropped.top == strip.top + GUI_MENU_BAR_ITEM_HEIGHT && help.top == strip.top);
     host_expect("the first items at the left",
                 gui_menu_bar_item(bar_menu, strip, 0, &face, false).left == strip.left);
     (void) gui_menu_destroy(&menus, bar);

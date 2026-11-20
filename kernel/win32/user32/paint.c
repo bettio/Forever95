@@ -717,12 +717,17 @@ uint32_t user32_menu_bar_rows(const GuiWindow *window, RECT frame_client)
                         : 1U;
 }
 
+int32_t user32_menu_bar_height(const GuiWindow *window, RECT frame_client)
+{
+    return (int32_t) user32_menu_bar_rows(window, frame_client) * GUI_MENU_BAR_ITEM_HEIGHT +
+           (GUI_MENU_BAR_HEIGHT - GUI_MENU_BAR_ITEM_HEIGHT);
+}
+
 RECT user32_menu_bar_rect(const GuiWindow *window)
 {
     RECT frame_client = gui_frame_client(window->style, window->ex_style, window->window);
     RECT bar = {frame_client.left, frame_client.top, frame_client.right,
-                frame_client.top +
-                    (int32_t) user32_menu_bar_rows(window, frame_client) * GUI_MENU_BAR_HEIGHT};
+                frame_client.top + user32_menu_bar_height(window, frame_client)};
 
     return window->menu != 0 && (window->style & WS_MINIMIZE) == 0 ? bar : (RECT) {0, 0, 0, 0};
 }

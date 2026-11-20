@@ -77,9 +77,10 @@ typedef struct
 } TPMPARAMS;
 
 /*
- * What the open levels keep of what is under them, one after another, a
- * screen's worth in all: a level that does not fit, or that runs off the
- * screen, repaints what it covered. The pixels are taken from physical
+ * What the open levels keep of what is under them on the screen, one after
+ * another, a screen's worth in all: a level that does not fit repaints what
+ * it covered. One that runs off the screen keeps what it covers of it, and
+ * nothing under it is repainted when it closes (Q82MDRW long). The pixels are taken from physical
  * memory once, at boot, rather than kept in the kernel's image, which has
  * to end below 4 MiB.
  */
@@ -499,8 +500,8 @@ static bool popup_size(MenuLoop *loop, uint32_t popup, int32_t *width_out, int32
  * A level opened at @p rect, in its window: the system's for the first
  * level of a menu bar or of the system menu, one of its own for any other,
  * which the menu's window owns, or nothing for a popup menu alone's first
- * (Q82MENU lv2). It keeps what it covers when that is on the screen and
- * fits beside what the levels under it keep.
+ * (Q82MENU lv2). It keeps what it covers on the screen when that fits
+ * beside what the levels under it keep.
  */
 static bool show_level(MenuLoop *loop, uint32_t popup, RECT rect)
 {
@@ -519,16 +520,16 @@ static bool show_level(MenuLoop *loop, uint32_t popup, RECT rect)
     user32_menu_window_show(hwnd, rect, popup);
 
     RECT screen = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
-    uint32_t size = (uint32_t) (rect.right - rect.left) * (uint32_t) (rect.bottom - rect.top);
+    RECT kept = gui_rect_intersect(rect, screen);
+    uint32_t size = (uint32_t) (kept.right - kept.left) * (uint32_t) (kept.bottom - kept.top);
 
     loop->popup = popup;
     loop->popup_window = hwnd;
     loop->popup_rect = rect;
     loop->selected = GUI_MENU_NO_POSITION;
     loop->save_at = loop->save_next;
-    loop->saved = saved_pixels != NULL && !loop->quiet &&
-                  gui_rect_equal(rect, gui_rect_intersect(rect, screen)) &&
-                  loop->save_next + size <= MENU_SAVED_PIXELS;
+    loop->saved =
+        saved_pixels != NULL && !loop->quiet && loop->save_next + size <= MENU_SAVED_PIXELS;
     if (loop->saved) {
         keep_pixels(rect, false, loop->save_at);
         loop->save_next += size;
@@ -694,7 +695,7 @@ static void restore_level(MenuLoop *loop)
  * drawn selected, announced again: each level that closes does so, and a
  * loop that ends announces none (82:104-108, 475-480).
  */
-static void close_level(MenuLoop *loop, bool announce)
+static void close_level_by(MenuLoop *loop, bool announce, bool by_mouse)
 {
     if (loop->depth == 0) {
         return;
@@ -702,8 +703,13 @@ static void close_level(MenuLoop *loop, bool announce)
     close_popup(loop);
     restore_level(loop);
     if (announce) {
-        tell_selected(loop, false);
+        tell_selected(loop, by_mouse);
     }
+}
+
+static void close_level(MenuLoop *loop, bool announce)
+{
+    close_level_by(loop, announce, false);
 }
 
 static void close_levels(MenuLoop *loop, bool announce)
@@ -1043,9 +1049,10 @@ static void hover_now(MenuLoop *loop)
     const GuiMenuItem *item;
 
     loop->hover = HoverNone;
+    /* What the pointer closed announces its parent's item as the mouse's (82:19-21). */
     if (hover == HoverClose) {
         while (loop->depth > loop->hover_level) {
-            close_level(loop, true);
+            close_level_by(loop, true, true);
         }
     }
     item = popup_item(loop, loop->selected);

@@ -52,6 +52,10 @@ set(FOREVER95_W95T_REJECT
 #          that is not ours to publish, which only a local copy holds.
 #          Without it, or with other bytes, the test is not added
 #          (forever95_local_binary).
+#   LOCAL_WINDOWS pairs of a file's path under local/ and its SHA-256: a file
+#          of Windows 95's that the probe reads from C:\WINDOWS, put there on
+#          the DISK's C: (REGEDIT.EXE for Q82MEX's menus). Needs DISK; without
+#          the file, or with other bytes, the test is not added.
 #   LABELS more labels for the test, beside w95t and historical.
 #   MASK   pairs of a regular expression and text: on both sides, in every
 #          line, what the expression matches becomes the text, after REPLACE.
@@ -120,7 +124,7 @@ set(FOREVER95_W95T_CLOSE_BRACKET "<F95-CLOSE-BRACKET>")
 
 function(forever95_add_w95t_test id expected_sha256)
     cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT;DISK;SLAVE_DRIVE"
-        "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES;LOCAL_LIBRARIES;LABELS;DROP_SPANS;DROP_AFTER;INTERLEAVED;FAILED_CHECK;FAULTS"
+        "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES;LOCAL_LIBRARIES;LOCAL_WINDOWS;LABELS;DROP_SPANS;DROP_AFTER;INTERLEAVED;FAILED_CHECK;FAULTS"
         ${ARGN})
 
     if(DEFINED W95T_FAILED_CHECK)
@@ -154,6 +158,24 @@ function(forever95_add_w95t_test id expected_sha256)
         endif()
         list(APPEND local_libraries "${local_library}")
     endwhile()
+
+    set(local_windows)
+    list(LENGTH W95T_LOCAL_WINDOWS local_length)
+    set(local_index 0)
+    while(local_index LESS local_length)
+        list(GET W95T_LOCAL_WINDOWS ${local_index} local_path)
+        math(EXPR local_index "${local_index} + 1")
+        list(GET W95T_LOCAL_WINDOWS ${local_index} local_sha256)
+        math(EXPR local_index "${local_index} + 1")
+        forever95_local_binary(local_file "${local_path}" "${local_sha256}")
+        if(local_file STREQUAL "")
+            return()
+        endif()
+        list(APPEND local_windows "${local_file}")
+    endwhile()
+    if(local_windows AND NOT DEFINED W95T_DISK)
+        message(FATAL_ERROR "W95T ${id}: LOCAL_WINDOWS needs DISK, whose C: holds them")
+    endif()
 
     set(list_file "${FOREVER95_W95T_ROOT}/GUEST/LISTS/AUTO.LST")
     set(summary_file "${FOREVER95_W95T_REFERENCE}/RESULTS/AUTO.TXT")
@@ -497,6 +519,10 @@ function(forever95_add_w95t_test id expected_sha256)
             get_filename_component(library_name "${library}" NAME)
             string(APPEND manifest_text "file W95T\\OUT\\BIN\\${library_name} ${library}\n")
         endforeach()
+        foreach(windows_file IN LISTS local_windows)
+            get_filename_component(windows_name "${windows_file}" NAME)
+            string(APPEND manifest_text "file WINDOWS\\${windows_name} ${windows_file}\n")
+        endforeach()
         file(CONFIGURE OUTPUT "${probe_directory}/disk.txt" CONTENT "${manifest_text}" @ONLY)
         string(STRIP "${input} ${command} ${arguments}" run_line)
         file(CONFIGURE OUTPUT "${probe_directory}/RUN.TXT" CONTENT "${run_line}\r\n" @ONLY)
@@ -504,7 +530,7 @@ function(forever95_add_w95t_test id expected_sha256)
         forever95_build_disk(
             NAME ${disk_name}
             MANIFEST "${probe_directory}/disk.txt"
-            FILES "${base_manifest}" ${base_files} "${program}" ${probe_libraries}
+            FILES "${base_manifest}" ${base_files} "${program}" ${probe_libraries} ${local_windows}
             OUT_VARIABLE disk)
         set(program "${FOREVER95_W95T_RUNNER}")
         list(APPEND test_arguments INPUT "${probe_directory}/RUN.TXT")
