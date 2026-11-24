@@ -12,10 +12,13 @@
  * command box holds something, Cancel answering 0 with the last error 0, a
  * command run and kept in RunMRU, the kept command offered by the next box,
  * the flags that hide Browse..., the label and that command, and the same
- * command run again keeping the letter it had. A timer of the owner's looks at
- * each box and ends it, as Q80RISK's did. The command run is this program
- * again, which tells it so through an event and ends. It reports what it found
- * in its exit status (ADR-029).
+ * command run again keeping the letter it had, and a command that cannot start
+ * told so as Q92RUN measured it: the Run box hidden while a box captioned with
+ * the file and owned by the owner says so, then the Run box again with the
+ * command in it, a cancel leaving error 2 and nothing kept. A timer of the
+ * owner's looks at each box and ends it, as Q80RISK's did. The command run is
+ * this program again, which tells it so through an event and ends. It reports
+ * what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -87,6 +90,7 @@ __declspec(dllimport) int __stdcall IsWindowEnabled(void *hWnd);
 __declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
 __declspec(dllimport) void *__stdcall GetFocus(void);
 __declspec(dllimport) int __stdcall GetDlgCtrlID(void *hWnd);
+__declspec(dllimport) void *__stdcall GetWindow(void *hWnd, unsigned int uCmd);
 __declspec(dllimport) int __stdcall GetWindowTextA(void *hWnd, char *lpString, int nMaxCount);
 __declspec(dllimport) int __stdcall SetWindowTextA(void *hWnd, const char *lpString);
 __declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg,
@@ -106,6 +110,7 @@ __declspec(dllimport) unsigned long __stdcall RunFileDlg(void *hwndOwner, void *
                                                         unsigned int uFlags);
 
 #define WM_COMMAND 0x0111U
+#define WM_CLOSE 0x0010U
 #define WM_CHAR 0x0102U
 #define DM_GETDEFID 0x0400U
 #define CB_GETCOUNT 0x0146U
@@ -113,6 +118,7 @@ __declspec(dllimport) unsigned long __stdcall RunFileDlg(void *hwndOwner, void *
 #define WS_VISIBLE 0x10000000UL
 #define GWL_STYLE (-16)
 #define GWL_EXSTYLE (-20)
+#define GW_OWNER 4U
 #define IDOK 1
 #define IDCANCEL 2
 #define COLOR_WINDOW 5
@@ -131,11 +137,16 @@ __declspec(dllimport) unsigned long __stdcall RunFileDlg(void *hwndOwner, void *
 #define ID_COMMAND 12298
 #define ID_BROWSE 12288
 #define ID_COMMAND_EDIT 1001
+#define ID_MESSAGE_TEXT 0xFFFF
 
 #define TITLE "Run Application"
 #define DEFAULT_TITLE "Run"
 #define COMMAND "APP.EXE child"
 #define CHILD_EVENT "F95_RUN_BOX_CHILD"
+#define MISSING "C:\\NOWHERE\\NOSUCH.EXE"
+#define NOT_FOUND                                                                                  \
+    "There is no file '" MISSING "'. Check how its name and its folder are spelt. If they are " \
+    "right, a library it needs may be missing."
 #define MRU_KEY "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\RunMRU"
 
 static void *owner;
@@ -145,6 +156,8 @@ static int shaped;
 static int enabled;
 static int offered;
 static int flagged;
+static int told;
+static int returned;
 static unsigned long before_call;
 static int stack_balanced = 1;
 
@@ -167,14 +180,33 @@ static int equal(const char *a, const char *b)
     return *a == *b;
 }
 
-static int command_text(void *box, const char *want)
+static int text_of(void *control, const char *want)
 {
-    char text[64];
+    char text[200];
 
     text[0] = 'x';
     text[1] = '\0';
-    GetWindowTextA(GetDlgItem(box, ID_COMMAND), text, sizeof(text));
+    GetWindowTextA(control, text, sizeof(text));
     return equal(text, want);
+}
+
+static int command_text(void *box, const char *want)
+{
+    return text_of(GetDlgItem(box, ID_COMMAND), want);
+}
+
+/*
+ * The box a command that cannot start brings up, found by its caption, the
+ * file: owned by the Run box's owner, saying so, while the Run box is hidden
+ * (92R:21-33).
+ */
+static int told_right(void *message_box)
+{
+    void *run_box = FindWindowA("#32770", TITLE);
+
+    return GetWindow(message_box, GW_OWNER) == owner &&
+           text_of(GetDlgItem(message_box, ID_MESSAGE_TEXT), NOT_FOUND) && run_box != 0 &&
+           !IsWindowVisible(run_box);
 }
 
 /* At @p x, @p y, 347x163, with Windows 95's styles (80R:10, 54). */
@@ -215,7 +247,9 @@ static int shaped_right(void *box)
  * Each box is looked at once. The first is cancelled after a character
  * typed has enabled OK; the second is given the command and run; the third
  * offers the command kept; the fourth, with no owner, title or command, is
- * at the screen's corner without Browse... or the label.
+ * at the screen's corner without Browse... or the label; the fifth runs the
+ * command again; the sixth is given a file that is nowhere, whose box is
+ * looked at seventh and closed, and the Run box shown again is cancelled.
  */
 static void __stdcall look(void *hwnd, unsigned int message, unsigned int id, unsigned long time)
 {
@@ -245,6 +279,21 @@ static void __stdcall look(void *hwnd, unsigned int message, unsigned int id, un
         SetWindowTextA(GetDlgItem(box, ID_COMMAND), COMMAND);
         PostMessageA(box, WM_COMMAND, IDOK, 0);
         return;
+    } else if (looked == 6) {
+        SetWindowTextA(GetDlgItem(box, ID_COMMAND), MISSING);
+        sought = MISSING;
+        SetTimer(owner, 1, LOOK_MS, (void *) look);
+        PostMessageA(box, WM_COMMAND, IDOK, 0);
+        return;
+    } else if (looked == 7) {
+        /* Closed as its title bar's button closes it: its lone OK is not numbered IDOK. */
+        told = told_right(box);
+        sought = TITLE;
+        SetTimer(owner, 1, LOOK_MS, (void *) look);
+        PostMessageA(box, WM_CLOSE, 0, 0);
+        return;
+    } else if (looked == 8) {
+        returned = IsWindowVisible(box) && command_text(box, MISSING);
     } else {
         flagged = placed(box, 0, 0) && command_text(box, "") &&
                   !IsWindowEnabled(GetDlgItem(box, IDOK)) &&
@@ -334,9 +383,11 @@ void mainCRTStartup(void)
         checks |= APP_RUN_BOX_CANCEL;
     }
 
+    /* A run answers 0 and leaves error 0; RunMRU's value ends in the characters \1 (92R:6-18). */
     answer = box(owner, TITLE, 0);
-    if (looked == 2 && answer == 1 && WaitForSingleObject(child_done, CHILD_WAIT_MS) == 0 &&
-        kept("a", COMMAND "\1") && kept("MRUList", "a")) {
+    if (looked == 2 && answer == 0 && GetLastError() == 0 &&
+        WaitForSingleObject(child_done, CHILD_WAIT_MS) == 0 && kept("a", COMMAND "\\1") &&
+        kept("MRUList", "a")) {
         checks |= APP_RUN_BOX_RUN;
     }
     /* The child has said so and ends at once; it is gone before the end is checked. */
@@ -355,11 +406,18 @@ void mainCRTStartup(void)
     /* The same command run again keeps its letter: nothing new is kept. */
     ResetEvent(child_done);
     answer = box(owner, TITLE, 0);
-    if (looked == 5 && answer == 1 && WaitForSingleObject(child_done, CHILD_WAIT_MS) == 0 &&
-        kept("MRUList", "a") && kept("a", COMMAND "\1") && !kept("b", COMMAND "\1")) {
+    if (looked == 5 && answer == 0 && WaitForSingleObject(child_done, CHILD_WAIT_MS) == 0 &&
+        kept("MRUList", "a") && kept("a", COMMAND "\\1") && !kept("b", COMMAND "\\1")) {
         checks |= APP_RUN_BOX_AGAIN;
     }
     Sleep(CHILD_END_MS);
+
+    /* A file that is nowhere: told, the box again, and a cancel then leaves error 2 (92R:19-52). */
+    answer = box(owner, TITLE, 0);
+    if (looked == 8 && answer == 0 && GetLastError() == 2 && told && returned &&
+        kept("MRUList", "a") && !kept("b", MISSING "\\1")) {
+        checks |= APP_RUN_BOX_MISSING;
+    }
 
     CloseHandle(child_done);
     DestroyWindow(owner);

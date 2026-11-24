@@ -12345,7 +12345,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # SHELL32 #61 RunFileDlg, imported by its ordinal as TASKMAN imports it:
     # Windows 95's Run box (Q80RISK run), a command run from it and kept, the
-    # kept one offered, and the flags.
+    # kept one offered, the flags, and a command that cannot start (Q92RUN).
     forever95_build_pe_fixture(
         NAME app_shell_run_box
         SOURCE app_shell_run_box.c
@@ -12369,6 +12369,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: run_box_offered PASS"
             "CHECK: run_box_flags PASS"
             "CHECK: run_box_again PASS"
+            "CHECK: run_box_missing PASS"
             "CHECK: run_box_stack_balance PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"

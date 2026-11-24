@@ -26,6 +26,13 @@
 #include "user_access.h"
 
 #define RUN_CAPTION "Run"
+/* MessageBoxA's type for the box a command that cannot start brings up: OK, the stop sign. */
+#define RUN_NOT_FOUND_TYPE 0x0010U
+/* What a command that cannot start is told, around its file, in Forever95's words. */
+#define RUN_NOT_FOUND_BEFORE "There is no file '"
+#define RUN_NOT_FOUND_AFTER                                                                        \
+    "'. Check how its name and its folder are spelt. If they are right, a library it needs may "   \
+    "be missing."
 #define RUN_TEXT                                                                                   \
     "Type the name of a program, a folder or a document, and it will be opened for you."
 #define RUN_LABEL "&Open:"
@@ -87,12 +94,19 @@
 #define RUN_MRU "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\RunMRU"
 #define MRU_LIST "MRUList"
 #define MRU_LETTERS 26U
-#define MRU_END '\1'
+/* What RunMRU's every value ends in: the two characters "\1" (Q92RUN 92R:12-14). */
+#define MRU_END "\\1"
+#define MRU_END_SIZE 2U
 
 typedef struct RunContext
 {
     uint32_t flags;
     char directory[COMMAND_SIZE];
+    /* The call the box runs in, for the box a command that cannot start brings up. */
+    GuiCall *call;
+    uint32_t owner;
+    /* A command could not start since the box came up: a cancel then leaves error 2. */
+    bool failed;
 } RunContext;
 
 /* MRUList's letters, at most 26; empty when the key has none. */
@@ -120,8 +134,11 @@ static bool mru_entry(Registry *registry, uint32_t key, char letter, char *out, 
     }
     memcpy(out, value.data, value.data_length);
     out[value.data_length - 1] = '\0';
-    if (out[value.data_length - 2] == MRU_END) {
-        out[value.data_length - 2] = '\0';
+
+    uint32_t length = (uint32_t) strlen(out);
+
+    if (length >= MRU_END_SIZE && memcmp(out + length - MRU_END_SIZE, MRU_END, MRU_END_SIZE) == 0) {
+        out[length - MRU_END_SIZE] = '\0';
     }
 
     return true;
@@ -171,15 +188,16 @@ static void remember(const char *command)
     }
 
     uint32_t length = (uint32_t) strlen(command);
-    char value[COMMAND_SIZE + 1];
+    char value[COMMAND_SIZE + MRU_END_SIZE];
     char name[2] = {letter, '\0'};
     char reordered[MRU_LETTERS + 1];
     uint32_t count = 0;
 
     memcpy(value, command, length);
-    value[length] = MRU_END;
-    value[length + 1] = '\0';
-    (void) registry_set(registry, key, name, REGISTRY_TYPE_SZ, (const uint8_t *) value, length + 2);
+    memcpy(value + length, MRU_END, MRU_END_SIZE);
+    value[length + MRU_END_SIZE] = '\0';
+    (void) registry_set(registry, key, name, REGISTRY_TYPE_SZ, (const uint8_t *) value,
+                        length + MRU_END_SIZE + 1);
 
     reordered[count++] = letter;
     for (uint32_t index = 0; order[index] != '\0' && count < MRU_LETTERS; index++) {
@@ -297,10 +315,10 @@ static void directory_of(const RunContext *run, const char *file, char *out)
 
 /*
  * OK runs the command as ShellExecuteA would, keeps it, and ends the box; a
- * command that cannot start leaves the box up and says nothing (PROVISIONAL:
- * what Windows 95 says then was not measured). Browse... asks
- * GetOpenFileNameA, whose box answers FALSE here (COMDLG32's decision), so
- * nothing changes. A change in the command box enables OK or not.
+ * command that cannot start is told so and kept out of RunMRU, the box
+ * staying (Q92RUN). Browse... asks GetOpenFileNameA, whose box answers FALSE
+ * here (COMDLG32's decision), so nothing changes. A change in the command
+ * box enables OK or not.
  */
 static bool run_command(const GuiCall *call, uint32_t box, uint32_t id, uint32_t code,
                         void *context)
@@ -340,6 +358,27 @@ static bool run_command(const GuiCall *call, uint32_t box, uint32_t id, uint32_t
     if (shell32_execute("open", file, parameters, directory, SW_SHOWNORMAL) > SHELL_STARTED_ABOVE) {
         remember(text);
         user32_box_end(box, IDOK);
+        return true;
+    }
+
+    /*
+     * A command that cannot start (92R:19-70): the box hidden, a box owned by
+     * its owner and captioned with the file says so, then the box again with
+     * the command in it; nothing is remembered.
+     */
+    static char message[COMMAND_SIZE + sizeof(RUN_NOT_FOUND_BEFORE) + sizeof(RUN_NOT_FOUND_AFTER)];
+    RunContext *running = context;
+    uint32_t at = sizeof(RUN_NOT_FOUND_BEFORE) - 1U;
+    uint32_t file_length = (uint32_t) strlen(file);
+
+    memcpy(message, RUN_NOT_FOUND_BEFORE, at);
+    memcpy(message + at, file, file_length);
+    memcpy(message + at + file_length, RUN_NOT_FOUND_AFTER, sizeof(RUN_NOT_FOUND_AFTER));
+    running->failed = true;
+    user32_hide_window(call, box);
+    (void) user32_message_box(running->call, running->owner, message, file, RUN_NOT_FOUND_TYPE);
+    if (user32_window(box) != NULL) {
+        user32_show_window(call, box);
     }
 
     return true;
@@ -409,13 +448,15 @@ DWORD WINAPI sh32_RunFileDlg(DWORD hwndOwner, DWORD hIcon, const char *lpszDir,
         .context = &run,
     };
 
-    answer = user32_system_box(&call, hwndOwner, &layout) == IDOK ? 1U : 0U;
+    run.call = &call;
+    run.owner = hwndOwner;
+    run.failed = false;
+    answer = user32_system_box(&call, hwndOwner, &layout);
 
     gui_gateway_leave(&call);
 
-    if (answer == 0) {
-        thread_set_last_error(0);
-    }
+    /* It answers 0 either way; a cancel after a command that could not start leaves error 2. */
+    thread_set_last_error(answer != IDOK && run.failed ? ERROR_FILE_NOT_FOUND : 0);
 
-    return answer;
+    return 0;
 }

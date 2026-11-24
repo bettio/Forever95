@@ -1274,6 +1274,7 @@
 #define APP_RUN_BOX_FLAGS 0x0020
 #define APP_RUN_BOX_STACK_BALANCE 0x0040
 #define APP_RUN_BOX_AGAIN 0x0080
+#define APP_RUN_BOX_MISSING 0x0100
 
 /* gui.taskman, one bit per check the program running TASKMAN beside its windows makes. */
 #define APP_TASKMAN_STARTED 0x0001

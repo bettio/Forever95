@@ -12,6 +12,7 @@ IsWindowEnabled@4
 IsWindowVisible@4
 GetFocus@0
 GetDlgCtrlID@4
+GetWindow@8
 GetWindowTextA@12
 SetWindowTextA@8
 SendMessageA@16

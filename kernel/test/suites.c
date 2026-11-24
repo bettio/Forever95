@@ -4639,6 +4639,7 @@ static void run_run_box_checks(const SuiteContext *context)
         {"run_box_flags", APP_RUN_BOX_FLAGS},
         {"run_box_stack_balance", APP_RUN_BOX_STACK_BALANCE},
         {"run_box_again", APP_RUN_BOX_AGAIN},
+        {"run_box_missing", APP_RUN_BOX_MISSING},
     };
 
     run_self_checking_application(context, run_box_checks,
