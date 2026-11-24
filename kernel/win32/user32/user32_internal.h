@@ -353,6 +353,19 @@ bool user32_send_between(GuiCall *call, const GuiWindow *window, uint32_t messag
                          uint32_t *result_out);
 
 /**
+ * @brief WM_COPYDATA built in the kernel, @p size bytes of @p kind, sent to a
+ *        window of any thread and waited for (ADR-217)
+ *
+ * @return false when the window is gone, the bytes do not fit a send, or it
+ *         was not answered
+ */
+bool user32_send_copydata(GuiCall *call, uint32_t hwnd, uint32_t wparam, uint32_t kind,
+                          const void *bytes, uint32_t size, uint32_t *result_out);
+
+/** @brief The topmost top-level window of a class, by name, in any process, or 0 */
+uint32_t user32_find_class_window(const char *class_name);
+
+/**
  * @brief Whether the caller's thread is answering a message another thread sent
  */
 bool user32_in_send(const GuiCall *call);

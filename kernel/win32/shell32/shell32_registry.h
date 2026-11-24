@@ -37,7 +37,9 @@ extern "C" {
     X(SHFree, 4, 195 | SHELL32_ORDINAL_NO_NAME)                                                    \
     X(RunFileDlg, 24, 61 | SHELL32_ORDINAL_NO_NAME)                                                \
     X(ExitWindowsDialog, 4, 60 | SHELL32_ORDINAL_NO_NAME)                                          \
-    X(FindExecutableA, 12, 186)
+    X(FindExecutableA, 12, 186)                                                                    \
+    X(Shell_NotifyIconA, 8, 250)                                                                   \
+    X(SHAppBarMessage, 8, 207)
 
 /*
  * Where SHELL32 sits: in the system DLLs' range, clear of the others. Windows

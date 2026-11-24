@@ -12031,6 +12031,37 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Shell_NotifyIconA and SHAppBarMessage against a tray of the fixture's
+    # own, as Q85SHL2 measured them (ADR-217).
+    forever95_build_pe_fixture(
+        NAME app_gui_tray_protocol
+        SOURCE app_gui_tray_protocol.c
+        DEF kernel32_gui_tray_protocol.def
+        LIBRARIES user32_gui_tray_protocol.def shell32_tray_protocol.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_tray_protocol_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.tray_protocol
+        ALSO_CPU 486
+        APP "${gui_tray_protocol_fixture}"
+        LABELS "gui;thread"
+        EXPECT
+            "TEST_BEGIN: gui.tray_protocol"
+            "CHECK: tray_absent PASS"
+            "CHECK: tray_notify_icon PASS"
+            "CHECK: tray_appbar_rect PASS"
+            "CHECK: tray_appbar_bare PASS"
+            "CHECK: tray_appbar_refused PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # CloseWindow as Q80SHL's close phase measured it: any live window
     # minimized, the activation moved even from a window that was not active, a
     # child's bar in its parent, another thread's window shown, minimized and

@@ -463,6 +463,48 @@ static void give_up(User32Send *send, uint32_t slot)
     send->state = SendFailed;
 }
 
+/*
+ * A send queued for another thread, waited for until it is answered,
+ * answering what is sent here meanwhile (ADR-202); false when it was not.
+ */
+static bool send_and_wait(GuiCall *call, GuiQueue *own, GuiQueue *target, User32Send *send,
+                          uint32_t flags, bool timed, uint32_t deadline)
+{
+    uint32_t slot = (uint32_t) (target - queues);
+
+    if (sends_tail[slot] != NULL) {
+        sends_tail[slot]->next = send;
+    } else {
+        sends_head[slot] = send;
+    }
+    sends_tail[slot] = send;
+    wake(target);
+
+    while (send->state == SendQueued || send->state == SendAnswering) {
+        if ((flags & SMTO_BLOCK) == 0 && deliver_send(call, own)) {
+            continue;
+        }
+        if (timed && (int32_t) (deadline - scheduler_ticks()) <= 0) {
+            give_up(send, slot);
+            break;
+        }
+
+        notice_settled();
+
+        ThreadWait *wait = &call->context.thread->wait;
+
+        wait_queue_push(&waiting[own - queues], call->context.thread);
+        wait->kind = ThreadWaitMessage;
+        wait->target = 0;
+        wait->timed_out = false;
+        wait->has_deadline = timed;
+        wait->deadline = deadline;
+        gui_gateway_block(call);
+    }
+
+    return send->state == SendAnswered;
+}
+
 bool user32_send_between(GuiCall *call, const GuiWindow *window, uint32_t message, uint32_t wparam,
                          uint32_t lparam, uint32_t flags, bool timed, uint32_t deadline,
                          uint32_t *result_out)
@@ -484,43 +526,58 @@ bool user32_send_between(GuiCall *call, const GuiWindow *window, uint32_t messag
         return false;
     }
 
-    uint32_t slot = (uint32_t) (target - queues);
-
-    if (sends_tail[slot] != NULL) {
-        sends_tail[slot]->next = &send;
-    } else {
-        sends_head[slot] = &send;
-    }
-    sends_tail[slot] = &send;
-    wake(target);
-
-    while (send.state == SendQueued || send.state == SendAnswering) {
-        if ((flags & SMTO_BLOCK) == 0 && deliver_send(call, own)) {
-            continue;
-        }
-        if (timed && (int32_t) (deadline - scheduler_ticks()) <= 0) {
-            give_up(&send, slot);
-            break;
-        }
-
-        notice_settled();
-
-        ThreadWait *wait = &call->context.thread->wait;
-
-        wait_queue_push(&waiting[own - queues], call->context.thread);
-        wait->kind = ThreadWaitMessage;
-        wait->target = 0;
-        wait->timed_out = false;
-        wait->has_deadline = timed;
-        wait->deadline = deadline;
-        gui_gateway_block(call);
-    }
-
-    if (send.state != SendAnswered) {
+    if (!send_and_wait(call, own, target, &send, flags, timed, deadline)) {
         return false;
     }
     if (send.carry == CarryTextOut) {
         carry_out(&send, lparam);
+    }
+    *result_out = send.result;
+
+    return true;
+}
+
+bool user32_send_copydata(GuiCall *call, uint32_t hwnd, uint32_t wparam, uint32_t kind,
+                          const void *bytes, uint32_t size, uint32_t *result_out)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    User32Send send;
+    uint32_t head[3] = {kind, size, 0};
+
+    if (window == NULL || size > sizeof(send.text) - COPYDATA_HEAD) {
+        return false;
+    }
+
+    memset(&send, 0, sizeof(send));
+    memcpy(send.text, head, sizeof(head));
+    memcpy(send.text + COPYDATA_HEAD, bytes, size);
+
+    if (window->owner_tid == call->context.tid) {
+        uint32_t data = process_call_user_payload_address(COPYDATA_HEAD + size) + COPYDATA_HEAD;
+
+        memcpy(send.text + COPYDATA_DATA_FIELD, &data, sizeof(data));
+
+        return user32_send_with(call, hwnd, WM_COPYDATA, wparam, send.text, COPYDATA_HEAD + size,
+                                NULL, result_out);
+    }
+
+    GuiQueue *own = caller_queue(call, true);
+    GuiQueue *target = queue_of(window->owner_pid, window->owner_tid, true);
+    const Thread *owner = thread_find(window->owner_tid);
+
+    if (own == NULL || target == NULL || owner == NULL || owner->state == ThreadTerminated) {
+        return false;
+    }
+
+    /* Built here, the bytes are carried whatever process the window is in. */
+    send.sender_tid = call->context.tid;
+    send.message = (MSG) {hwnd, WM_COPYDATA, wparam, 0, 0, {0, 0}};
+    send.state = SendQueued;
+    send.carry = CarryCopyData;
+    send.carry_size = COPYDATA_HEAD + size;
+
+    if (!send_and_wait(call, own, target, &send, SMTO_NORMAL, false, 0)) {
+        return false;
     }
     *result_out = send.result;
 

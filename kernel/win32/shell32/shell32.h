@@ -29,7 +29,9 @@ extern "C" {
     X(SHFree)                                                                                      \
     X(RunFileDlg)                                                                                  \
     X(ExitWindowsDialog)                                                                           \
-    X(FindExecutableA)
+    X(FindExecutableA)                                                                             \
+    X(Shell_NotifyIconA)                                                                           \
+    X(SHAppBarMessage)
 
 LONG WINAPI sh32_ShellAboutA(DWORD hWnd, const char *szApp, const char *szOtherStuff, DWORD hIcon);
 
@@ -55,6 +57,8 @@ DWORD WINAPI sh32_RunFileDlg(DWORD hwndOwner, DWORD hIcon, const char *lpszDir,
 DWORD WINAPI sh32_ExitWindowsDialog(DWORD hwndOwner);
 
 DWORD WINAPI sh32_FindExecutableA(const char *lpFile, const char *lpDirectory, char *lpResult);
+BOOL WINAPI sh32_Shell_NotifyIconA(DWORD dwMessage, const void *lpData);
+DWORD WINAPI sh32_SHAppBarMessage(DWORD dwMessage, void *pData);
 DWORD WINAPI sh32_ShellExecuteA(DWORD hwnd, const char *lpOperation, const char *lpFile,
                                 const char *lpParameters, const char *lpDirectory, LONG nShowCmd);
 

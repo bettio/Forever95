@@ -467,6 +467,8 @@ if(FOREVER95_GUI)
         kernel/win32/user32/arrange.c
         kernel/win32/user32/session.c
         kernel/win32/user32/shell_hook.c
+        kernel/win32/shell_page.c
+        kernel/win32/shell32/tray.c
         kernel/win32/user32/animate.c)
     target_include_directories(forever95_core PUBLIC
         kernel/display

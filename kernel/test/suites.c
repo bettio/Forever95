@@ -179,6 +179,7 @@
 #define GUI_ACTIVATION_SUITE "gui.activation"
 #define GUI_SHELL_HOOK_SUITE "gui.shell_hook"
 #define USER_COPYDATA_SUITE "user.copydata"
+#define GUI_TRAY_PROTOCOL_SUITE "gui.tray_protocol"
 #define GUI_ARRANGE_SUITE "gui.arrange"
 #define SHELL_UNNAMED_SUITE "shell.unnamed"
 #define SHELL_RUN_BOX_SUITE "shell.run_box"
@@ -4461,6 +4462,20 @@ static void run_shell_hook_checks(const SuiteContext *context)
 
     run_self_checking_application(context, shell_hook_checks,
                                   sizeof(shell_hook_checks) / sizeof(shell_hook_checks[0]));
+}
+
+static void run_tray_protocol_checks(const SuiteContext *context)
+{
+    static const AppCheck tray_checks[] = {
+        {"tray_absent", APP_TRAY_PROTOCOL_ABSENT},
+        {"tray_notify_icon", APP_TRAY_PROTOCOL_NOTIFY},
+        {"tray_appbar_rect", APP_TRAY_PROTOCOL_APPBAR},
+        {"tray_appbar_bare", APP_TRAY_PROTOCOL_BARE},
+        {"tray_appbar_refused", APP_TRAY_PROTOCOL_REFUSED},
+    };
+
+    run_self_checking_application(context, tray_checks,
+                                  sizeof(tray_checks) / sizeof(tray_checks[0]));
 }
 
 static void run_copydata_checks(const SuiteContext *context)
@@ -9706,6 +9721,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_shell_hook_checks(context);
     } else if (strcmp(name, USER_COPYDATA_SUITE) == 0) {
         run_copydata_checks(context);
+    } else if (strcmp(name, GUI_TRAY_PROTOCOL_SUITE) == 0) {
+        run_tray_protocol_checks(context);
     } else if (strcmp(name, GUI_ARRANGE_SUITE) == 0) {
         run_arrange_checks(context);
     } else if (strcmp(name, SHELL_UNNAMED_SUITE) == 0) {

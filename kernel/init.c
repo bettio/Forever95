@@ -12,6 +12,7 @@
 #include "display.h"
 #include "i8042.h"
 #include "input_system.h"
+#include "shell_page.h"
 #include "user32_internal.h"
 #endif
 #include "atoms.h"
@@ -355,7 +356,9 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
 
     /* Taken before any program runs, so no run grows the kernel's memory. */
     move_kernel_log(&boot->allocator);
-    shared_views_init(shared_views_machine(), VM_SHARED_VIEWS_BASE, VM_SHARED_VIEWS_SIZE);
+    /* The window's last granule is the shell's page, which no mapping takes (ADR-217). */
+    shared_views_init(shared_views_machine(), VM_SHARED_VIEWS_BASE,
+                      VM_SHARED_VIEWS_SIZE - SHARED_VIEWS_GRANULE);
     if (!shared_objects_boot(&boot->allocator, kernel32_mapping_teardown) ||
         !atoms_boot(&boot->allocator) || !thread_sections_boot(&boot->allocator) ||
         !consoles_boot(&boot->allocator) || !components_boot(&boot->allocator) ||
@@ -379,6 +382,9 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
     (void) user32_menu_track_init(&boot->allocator);
     if (!user32_desktop_boot(&boot->allocator)) {
         panic("the desktop's memory could not be taken");
+    }
+    if (!shell_page_boot(&boot->allocator)) {
+        panic("the shell's page could not be taken");
     }
     user32_region_init(&boot->allocator);
     user32_console_view_init();

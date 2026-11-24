@@ -1357,6 +1357,13 @@
 #define APP_COPYDATA_READ 0x0001
 #define APP_COPYDATA_ANSWERED 0x0002
 
+/* gui.tray_protocol, one bit per check of Shell_NotifyIconA and SHAppBarMessage (ADR-217). */
+#define APP_TRAY_PROTOCOL_ABSENT 0x0001
+#define APP_TRAY_PROTOCOL_NOTIFY 0x0002
+#define APP_TRAY_PROTOCOL_APPBAR 0x0004
+#define APP_TRAY_PROTOCOL_BARE 0x0008
+#define APP_TRAY_PROTOCOL_REFUSED 0x0010
+
 /* user.send_threads, one bit per check the program sending between its threads makes (ADR-202). */
 #define APP_SEND_IDLE 0x0001
 #define APP_SEND_TIMEOUT_IDLE 0x0002

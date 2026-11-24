@@ -216,6 +216,26 @@ static void top_level_windows(GuiWindowList *list)
     }
 }
 
+uint32_t user32_find_class_window(const char *class_name)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    FindClass wanted;
+    const GuiWindow *window;
+
+    size_t length = strlen(class_name);
+
+    memset(&wanted, 0, sizeof(wanted));
+    memcpy(wanted.name, class_name,
+           length < sizeof(wanted.name) ? length : sizeof(wanted.name) - 1U);
+    for (uint32_t depth = 0; (window = gui_window_at_depth(windows, depth)) != NULL; depth++) {
+        if (class_matches(window, &wanted)) {
+            return window->hwnd;
+        }
+    }
+
+    return 0;
+}
+
 /*
  * The first top-level window from the top whose class and title match;
  * NULL matches anything, and the names are compared without case. Only the
