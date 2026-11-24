@@ -383,6 +383,54 @@ static void minimize_child(const GuiCall *call, uint32_t hwnd)
 }
 
 /*
+ * An owned window hides as its owner is minimized, and is shown again,
+ * without the activation, as its owner is restored (Q83ACT n_own: its own
+ * WM_SHOWWINDOW and the hide come inside SW_PARENTCLOSING's).
+ */
+static void on_showwindow(const GuiCall *call, GuiWindow *window, uint32_t hwnd, uint32_t wparam,
+                          uint32_t lparam)
+{
+    if (window->owner_hwnd == 0) {
+        return;
+    }
+    if (lparam == SW_PARENTCLOSING && wparam == FALSE && window->visible) {
+        window->hidden_with_owner = true;
+        user32_hide_window(call, hwnd);
+    } else if (lparam == SW_PARENTOPENING && wparam != FALSE && window->hidden_with_owner) {
+        window->hidden_with_owner = false;
+        user32_show_window_inactive(call, hwnd);
+    }
+}
+
+/*
+ * The popups a window owns hear WM_SHOWWINDOW with SW_PARENTCLOSING before it
+ * is minimized, and SW_PARENTOPENING after it is restored, from the top down
+ * (Q83ACT n_own: the first thing the minimize does; the restore's is
+ * PROVISIONAL).
+ */
+static void tell_owned_popups(const GuiCall *call, uint32_t hwnd, bool opening)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    GuiWindowList owned;
+
+    gui_window_list_start(windows, &owned);
+    for (uint32_t depth = 0;; depth++) {
+        const GuiWindow *window = gui_window_at_depth(windows, depth);
+
+        if (window == NULL) {
+            break;
+        }
+        if (window->owner_hwnd == hwnd && (opening ? window->hidden_with_owner : window->visible)) {
+            gui_window_list_add(windows, &owned, window);
+        }
+    }
+    for (uint32_t index = 0; index < owned.count; index++) {
+        user32_send(call, gui_window_list_hwnd(windows, &owned, index), WM_SHOWWINDOW,
+                    opening ? TRUE : FALSE, opening ? SW_PARENTOPENING : SW_PARENTCLOSING, NULL);
+    }
+}
+
+/*
  * A window is minimized as Q41MDIB's top-level window was (mintop): it loses
  * the focus, its caption is drawn, and it is placed 160x24 in the first free
  * place from the bottom left of the work area and under every other window
@@ -401,6 +449,12 @@ void user32_minimize_window(const GuiCall *call, uint32_t hwnd)
     }
     if (window->parent != 0) {
         minimize_child(call, hwnd);
+        return;
+    }
+
+    tell_owned_popups(call, hwnd, false);
+    window = user32_window(hwnd);
+    if (window == NULL || (window->style & WS_MINIMIZE) != 0) {
         return;
     }
 
@@ -479,6 +533,7 @@ void user32_restore_window(const GuiCall *call, uint32_t hwnd)
         if (window != NULL) {
             user32_place_window_active(call, hwnd, window->restored, SWP_OPENING);
         }
+        tell_owned_popups(call, hwnd, true);
         return;
     }
 
@@ -876,6 +931,9 @@ uint32_t user32_def_window_proc(const GuiCall *call, uint32_t hwnd, uint32_t mes
     }
 
     switch (message) {
+    case WM_SHOWWINDOW:
+        on_showwindow(call, window, hwnd, wparam, lparam);
+        break;
     case WM_SETREDRAW:
         /*
          * Redrawing off makes the window invisible without hiding it, and on

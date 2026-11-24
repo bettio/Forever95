@@ -190,6 +190,8 @@ typedef struct GuiWindow
     POINT minimized_at;
     /* Whether a minimized window was maximized, and goes back maximized. */
     bool restore_maximized;
+    /* A popup hidden as its owner was minimized, which comes back with it. */
+    bool hidden_with_owner;
     /* An EDIT's selection: where it was started and where the caret is, in characters. */
     uint32_t edit_anchor;
     uint32_t edit_caret;

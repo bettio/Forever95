@@ -53,6 +53,7 @@ __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
 __declspec(dllimport) int __stdcall DestroyWindow(void *hWnd);
 __declspec(dllimport) int __stdcall ShowWindow(void *hWnd, int nCmdShow);
 __declspec(dllimport) int __stdcall EnableWindow(void *hWnd, int bEnable);
+__declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
 __declspec(dllimport) int __stdcall SetWindowPos(void *hWnd, void *hWndInsertAfter, int X, int Y,
                                                  int cx, int cy, unsigned int uFlags);
 __declspec(dllimport) int __stdcall SetForegroundWindow(void *hWnd);
@@ -72,6 +73,7 @@ __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg
 #define SW_HIDE 0
 #define SW_SHOWNOACTIVATE 4
 #define SW_MINIMIZE 6
+#define SW_RESTORE 9
 #define SWP_NOSIZE 0x0001U
 #define SWP_NOMOVE 0x0002U
 #define SWP_NOACTIVATE 0x0010U
@@ -171,6 +173,30 @@ void mainCRTStartup(void)
     pump();
     if (GetForegroundWindow() == s) {
         checks |= APP_GUI_ACTIVATION_MINIMIZE;
+    }
+    DestroyWindow(a);
+    pump();
+
+    /*
+     * n_own: minimizing a window hides the popup it owns, the activation
+     * going back to s all the same; restoring it shows the popup again.
+     */
+    a = made_active("a", 60);
+
+    void *owned = CreateWindowExA(0, class_name, "o", WS_POPUP | WS_BORDER | WS_VISIBLE, 120, 120,
+                                  150, 90, a, 0, GetModuleHandleA(0), 0);
+
+    SetForegroundWindow(a);
+    pump();
+    ShowWindow(a, SW_MINIMIZE);
+    pump();
+
+    int hidden = owned != 0 && !IsWindowVisible(owned) && GetForegroundWindow() == s;
+
+    ShowWindow(a, SW_RESTORE);
+    pump();
+    if (hidden && IsWindowVisible(owned)) {
+        checks |= APP_GUI_ACTIVATION_OWNED;
     }
     DestroyWindow(a);
     pump();

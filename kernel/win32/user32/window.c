@@ -1387,6 +1387,16 @@ static void hide(const GuiCall *call, uint32_t hwnd)
     hide_with(call, hwnd, true, SWP_HIDING | quiet, SWP_HIDDEN | quiet);
 }
 
+void user32_hide_window(const GuiCall *call, uint32_t hwnd)
+{
+    hide(call, hwnd);
+}
+
+void user32_show_window_inactive(const GuiCall *call, uint32_t hwnd)
+{
+    show_inactive(call, hwnd);
+}
+
 /*
  * EndDialog's SetWindowPos (Q28DLG, modal_ok). A window not shown yet is
  * still asked, and nothing else (Q28DLG, modal_init).

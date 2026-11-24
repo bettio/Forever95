@@ -959,6 +959,12 @@ bool user32_erase_with(const GuiCall *call, uint32_t hwnd, uint32_t hdc, uint32_
  */
 void user32_hide_quietly(const GuiCall *call, uint32_t hwnd);
 
+/** @brief Hide a window as ShowWindow(SW_HIDE) does */
+void user32_hide_window(const GuiCall *call, uint32_t hwnd);
+
+/** @brief Show a window as ShowWindow(SW_SHOWNOACTIVATE) does */
+void user32_show_window_inactive(const GuiCall *call, uint32_t hwnd);
+
 /**
  * @brief GetMessageA's work without the wait: the next message, or false
  *        when there is none now

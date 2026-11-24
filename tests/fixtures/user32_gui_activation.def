@@ -5,6 +5,7 @@ CreateWindowExA@48
 DestroyWindow@4
 ShowWindow@8
 EnableWindow@8
+IsWindowVisible@4
 SetWindowPos@28
 SetForegroundWindow@4
 GetForegroundWindow@0

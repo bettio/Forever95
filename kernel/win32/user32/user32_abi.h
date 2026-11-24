@@ -403,6 +403,9 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define SW_SHOWMINNOACTIVE 7U
 #define SW_SHOWNA 8U
 #define SW_RESTORE 9U
+/* WM_SHOWWINDOW's lParam when an owner is minimized and restored. */
+#define SW_PARENTCLOSING 1U
+#define SW_PARENTOPENING 3U
 #define WA_INACTIVE 0U
 #define WA_ACTIVE 1U
 #define WA_CLICKACTIVE 2U

@@ -1344,6 +1344,7 @@
 #define APP_GUI_ACTIVATION_LAST 0x0020
 #define APP_GUI_ACTIVATION_FALLBACK 0x0040
 #define APP_GUI_ACTIVATION_OWNER 0x0080
+#define APP_GUI_ACTIVATION_OWNED 0x0100
 
 /* user.send_threads, one bit per check the program sending between its threads makes (ADR-202). */
 #define APP_SEND_IDLE 0x0001

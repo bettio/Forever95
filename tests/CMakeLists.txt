@@ -11959,6 +11959,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: activation_last PASS"
             "CHECK: activation_fallback PASS"
             "CHECK: activation_owner PASS"
+            "CHECK: activation_owned PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
