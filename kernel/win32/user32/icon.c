@@ -63,7 +63,15 @@ typedef struct IconPixels
     GfxIconImage image;
 } IconPixels;
 
-static IconPixels stores[GUI_ICON_CAPACITY];
+/* One per icon slot, taken at boot with the desktop's tables. */
+static IconPixels *stores;
+
+bool user32_icon_stores_boot(PhysAllocator *allocator)
+{
+    stores = user32_take_zeroed(allocator, GUI_ICON_CAPACITY * sizeof(*stores));
+
+    return stores != NULL;
+}
 
 static GuiIcons *icons(void)
 {

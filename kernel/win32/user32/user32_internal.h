@@ -1380,10 +1380,18 @@ bool user32_saved_bits_init(PhysAllocator *allocator);
 bool user32_menu_track_init(PhysAllocator *allocator);
 
 /**
- * @brief Take the menus' slots and items from physical memory, once at boot
- *        and before any program uses the window system
+ * @brief Take the desktop's tables, the menus' slots and items, the bitmaps'
+ *        and icons' stores and the message names from physical memory, once
+ *        at boot and before any program uses the window system
  */
-bool user32_menus_boot(PhysAllocator *allocator);
+bool user32_desktop_boot(PhysAllocator *allocator);
+
+/** @brief @p size bytes of frames, zeroed, or NULL when there was no room */
+void *user32_take_zeroed(PhysAllocator *allocator, size_t size);
+
+bool user32_bitmap_stores_boot(PhysAllocator *allocator);
+bool user32_icon_stores_boot(PhysAllocator *allocator);
+bool user32_message_names_boot(PhysAllocator *allocator);
 
 /** @brief The slots a process's windows keep bits in, given back as it ends */
 void user32_saved_bits_release(uint32_t pid);

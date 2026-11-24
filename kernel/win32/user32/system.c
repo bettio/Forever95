@@ -304,8 +304,16 @@ char *WINAPI u32_CharPrevA(const char *lpszStart, const char *lpszCurrent)
     return (char *) lpszCurrent - 1;
 }
 
-static GuiAtomTable message_names;
+/* Taken at boot with the desktop's tables. */
+static GuiAtomTable *message_names;
 static bool message_names_ready;
+
+bool user32_message_names_boot(PhysAllocator *allocator)
+{
+    message_names = user32_take_zeroed(allocator, sizeof(*message_names));
+
+    return message_names != NULL;
+}
 
 /*
  * A name's number is the same for every program and every call, whatever
@@ -316,11 +324,11 @@ static bool message_names_ready;
 uint32_t user32_register_message(const char *name)
 {
     if (!message_names_ready) {
-        gui_atom_init(&message_names);
+        gui_atom_init(message_names);
         message_names_ready = true;
     }
 
-    return gui_atom_add(&message_names, name);
+    return gui_atom_add(message_names, name);
 }
 
 UINT WINAPI u32_RegisterWindowMessageA(const char *lpString)

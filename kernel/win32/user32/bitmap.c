@@ -43,7 +43,15 @@ typedef struct BitmapPixels
     PhysRange range;
 } BitmapPixels;
 
-static BitmapPixels stores[GUI_GDI_CAPACITY];
+/* One per GDI slot, taken at boot with the desktop's tables. */
+static BitmapPixels *stores;
+
+bool user32_bitmap_stores_boot(PhysAllocator *allocator)
+{
+    stores = user32_take_zeroed(allocator, GUI_GDI_CAPACITY * sizeof(*stores));
+
+    return stores != NULL;
+}
 
 /* The default bitmap's one pixel, black. */
 static uint32_t default_pixel;

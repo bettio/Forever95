@@ -47,12 +47,16 @@
  */
 #define SWP_CHILD_EXTRA 0x0014U
 
-static User32Desktop desktop;
-/* Taken at boot, so a run's menus grow nothing in the kernel's image or memory. */
+/*
+ * The desktop's tables and the menus are taken at boot, so a run grows
+ * nothing in the kernel's image or memory, and the tables can be as big as
+ * a machine full of windows needs without the image passing 4 MiB.
+ */
+static User32Desktop *desktop;
 static GuiMenuStore menu_store;
 static bool desktop_ready;
 
-static void *take_zeroed(PhysAllocator *allocator, size_t size)
+void *user32_take_zeroed(PhysAllocator *allocator, size_t size)
 {
     PhysRange range;
 
@@ -68,13 +72,16 @@ static void *take_zeroed(PhysAllocator *allocator, size_t size)
     return memory;
 }
 
-bool user32_menus_boot(PhysAllocator *allocator)
+bool user32_desktop_boot(PhysAllocator *allocator)
 {
-    menu_store.slots = take_zeroed(allocator, GUI_MENU_STORE_SLOTS_SIZE);
-    menu_store.storage = take_zeroed(allocator, GUI_MENU_STORE_STORAGE_SIZE);
-    menu_store.items = take_zeroed(allocator, GUI_MENU_STORE_ITEMS_SIZE);
+    desktop = user32_take_zeroed(allocator, sizeof(*desktop));
+    menu_store.slots = user32_take_zeroed(allocator, GUI_MENU_STORE_SLOTS_SIZE);
+    menu_store.storage = user32_take_zeroed(allocator, GUI_MENU_STORE_STORAGE_SIZE);
+    menu_store.items = user32_take_zeroed(allocator, GUI_MENU_STORE_ITEMS_SIZE);
 
-    return menu_store.slots != NULL && menu_store.storage != NULL && menu_store.items != NULL;
+    return desktop != NULL && menu_store.slots != NULL && menu_store.storage != NULL &&
+           menu_store.items != NULL && user32_bitmap_stores_boot(allocator) &&
+           user32_icon_stores_boot(allocator) && user32_message_names_boot(allocator);
 }
 
 /*
@@ -84,26 +91,26 @@ bool user32_menus_boot(PhysAllocator *allocator)
 User32Desktop *user32_desktop(void)
 {
     if (!desktop_ready) {
-        memset(&desktop, 0, sizeof(desktop));
-        gui_windows_init(&desktop.windows);
-        gui_dcs_init(&desktop.dcs);
-        gui_dcs_set_dropped(&desktop.dcs, user32_dc_dropped, NULL);
-        gui_gdi_init(&desktop.gdi);
-        gui_resources_init(&desktop.resources);
-        gui_icons_init(&desktop.icons);
-        gui_menus_init(&desktop.menus, menu_store);
-        gui_props_init(&desktop.props);
-        gui_defers_init(&desktop.defers);
-        gui_hooks_init(&desktop.hooks);
-        user32_register_system_classes(&desktop.classes);
+        memset(desktop, 0, sizeof(*desktop));
+        gui_windows_init(&desktop->windows);
+        gui_dcs_init(&desktop->dcs);
+        gui_dcs_set_dropped(&desktop->dcs, user32_dc_dropped, NULL);
+        gui_gdi_init(&desktop->gdi);
+        gui_resources_init(&desktop->resources);
+        gui_icons_init(&desktop->icons);
+        gui_menus_init(&desktop->menus, menu_store);
+        gui_props_init(&desktop->props);
+        gui_defers_init(&desktop->defers);
+        gui_hooks_init(&desktop->hooks);
+        user32_register_system_classes(&desktop->classes);
 
         RECT bounds = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
 
-        desktop.work_area = bounds;
-        gui_pointer_init(&desktop.pointer, bounds);
-        gfx_cursor_init(&desktop.cursor, gfx_cursor_system(GfxCursorArrow));
-        gui_input_queue_init(&desktop.input);
-        gui_keyboard_init(&desktop.keyboard);
+        desktop->work_area = bounds;
+        gui_pointer_init(&desktop->pointer, bounds);
+        gfx_cursor_init(&desktop->cursor, gfx_cursor_system(GfxCursorArrow));
+        gui_input_queue_init(&desktop->input);
+        gui_keyboard_init(&desktop->keyboard);
         desktop_ready = true;
         user32_menu_window_boot();
 
@@ -116,7 +123,7 @@ User32Desktop *user32_desktop(void)
         }
     }
 
-    return &desktop;
+    return desktop;
 }
 
 GuiWindow *user32_window(uint32_t hwnd)
