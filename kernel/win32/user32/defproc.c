@@ -197,6 +197,12 @@ static uint32_t on_settext(const GuiCall *call, GuiWindow *window, uint32_t hwnd
         user32_paint_nonclient(call, hwnd, true);
     }
 
+    /* A shell redraws the window's button (Q84HOOK: HSHELL_REDRAW at SetWindowTextA). */
+    window = user32_window(hwnd);
+    if (window != NULL && window->visible) {
+        user32_shell_tell_listed(HSHELL_REDRAW, window);
+    }
+
     return 0;
 }
 

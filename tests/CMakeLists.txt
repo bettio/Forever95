@@ -295,6 +295,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_scrollbar.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_menu.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_menu_cascade.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_shell_hook.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gui_shell_hook.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_gdi.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_input.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_input.c"
@@ -307,7 +309,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_dialog input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_shell_hook gui_dialog input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -11961,6 +11963,38 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: activation_fallback PASS"
             "CHECK: activation_owner PASS"
             "CHECK: activation_owned PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # What a shell hears: RegisterShellHook's answers, and the "SHELLHOOK"
+    # messages a listener is posted while minimized windows are hidden
+    # (ADR-216).
+    forever95_build_pe_fixture(
+        NAME app_gui_shell_hook
+        SOURCE app_gui_shell_hook.c
+        DEF kernel32_gui_shell_hook.def
+        LIBRARIES user32_gui_shell_hook.def shell32_gui_shell_hook.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_shell_hook_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.shell_hook
+        ALSO_CPU 486
+        APP "${gui_shell_hook_fixture}"
+        LABELS "gui"
+        EXPECT
+            "TEST_BEGIN: gui.shell_hook"
+            "CHECK: shell_hook_answers PASS"
+            "CHECK: shell_hook_quiet PASS"
+            "CHECK: shell_hook_told PASS"
+            "CHECK: shell_hook_silent PASS"
+            "CHECK: shell_hook_forgotten PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

@@ -30,6 +30,7 @@ extern "C" {
 #include "gui_queue.h"
 #include "gui_resource.h"
 #include "gui_rgn.h"
+#include "gui_shell_hook.h"
 #include "gui_window.h"
 #include "icon.h"
 #include "phys.h"
@@ -109,6 +110,8 @@ typedef struct User32Desktop
      * gone; kept here, off the kernel stack, as a release calls no program.
      */
     RECT released[GUI_WINDOW_CAPACITY];
+    /* The windows RegisterShellHook gave a role (ADR-216). */
+    GuiShellHooks shell_hooks;
 } User32Desktop;
 
 /* A window minimized in the foreground hands it on (ADR-188). */
@@ -527,6 +530,41 @@ bool user32_cook_input(const GuiCall *call, MSG *message);
  * for none, as PostMessageA does.
  */
 bool user32_post(const GuiCall *call, const MSG *message);
+
+/** @brief Post to a window from no caller of its own, the time and pointer the post's */
+bool user32_post_window(uint32_t hwnd, uint32_t message, uint32_t wparam, uint32_t lparam);
+
+/* What a shell hook's message says happened (WH_SHELL's codes). */
+#define HSHELL_WINDOWCREATED 1U
+#define HSHELL_WINDOWDESTROYED 2U
+#define HSHELL_WINDOWACTIVATED 4U
+#define HSHELL_GETMINRECT 5U
+#define HSHELL_REDRAW 6U
+#define HSHELL_TASKMAN 7U
+
+/** @brief RegisterShellHook's role @p type for a window, and its answer (ADR-216) */
+uint32_t user32_shell_register(uint32_t hwnd, uint32_t type);
+
+/** @brief Post "SHELLHOOK" with @p code about @p hwnd to every listening window */
+void user32_shell_tell(uint32_t code, uint32_t hwnd);
+
+/** @brief The same about a window, when it is one the shell hears of */
+void user32_shell_tell_listed(uint32_t code, const GuiWindow *window);
+
+/** @brief Post "ACTIVATESHELLWINDOW" to the shell's desktop */
+void user32_shell_activate_desktop(void);
+
+/** @brief Whether a window is the shell's desktop, which takes the activation where it is */
+bool user32_shell_is_desktop(uint32_t hwnd);
+
+/** @brief Forget a window's roles as it goes */
+void user32_shell_forget(uint32_t hwnd);
+
+/** @brief Forget the roles of a process's windows as it is released */
+void user32_shell_release(uint32_t pid);
+
+/** @brief How many windows have a role, for the count of live objects */
+uint32_t user32_shell_live(void);
 
 /*
  * What a DC can reach of the screen within @p limit at this moment: its

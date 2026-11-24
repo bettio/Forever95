@@ -76,23 +76,23 @@ void WINAPI sh32_PathSetDlgItemPath(DWORD hDlg, DWORD id, const char *pszPath)
     gui_gateway_leave(&call);
 }
 
-/* What RegisterShellHook answered for type 1 under Program Manager: -4. */
-#define SHELL_HOOK_NOT_HEARD 0xFFFFFFFCU
-
 /*
- * #181: under Program Manager, the reference machine's shell, type 0 answers 1
- * and type 1 answers -4, for a live window and a dead one alike, and the
- * window is told nothing after, whatever is made, shown, activated or
- * destroyed (Q80SHL hook). So here too, under any shell: nothing is ever told
- * (PROVISIONAL: what a tray shell would tell was not measured). Types 2 and 3
- * make the caller the shell or its task list and were not asked: answered as
- * type 1 (PROVISIONAL).
+ * #181 gives a window a role that the window system keeps (ADR-216): type 1
+ * hears what happens to the windows, type 2 is the shell's desktop, type 3 its
+ * task list, type 0 forgets the window (Q84HOOK, Q83TRAY). The last error is
+ * never touched.
  */
 DWORD WINAPI sh32_RegisterShellHook(DWORD hwnd, DWORD fn)
 {
-    (void) hwnd;
+    GuiCall call;
 
-    return fn == 0 ? 1U : SHELL_HOOK_NOT_HEARD;
+    gui_gateway_enter(&call, GuiOpHook);
+
+    DWORD answer = user32_shell_register(hwnd, fn);
+
+    gui_gateway_leave(&call);
+
+    return answer;
 }
 
 /*

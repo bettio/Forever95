@@ -931,6 +931,13 @@ BOOL WINAPI u32_PostMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam)
     return posted;
 }
 
+bool user32_post_window(uint32_t hwnd, uint32_t message, uint32_t wparam, uint32_t lparam)
+{
+    MSG posted = {hwnd, message, wparam, lparam, message_time(), pointer_now()};
+
+    return hwnd != 0 && user32_post(NULL, &posted);
+}
+
 void user32_post_quit(const GuiCall *call, uint32_t code)
 {
     GuiQueue *queue = caller_queue(call, true);

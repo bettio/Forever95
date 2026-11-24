@@ -1,0 +1,224 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * What a shell hears, as run 9's Q84HOOK and Q83TRAY measured it on Windows
+ * 95: RegisterShellHook's answers by type, and the registered "SHELLHOOK"
+ * message a listening window is posted, only while minimized windows are
+ * hidden as a taskbar asks: a window shown, activated, retitled and hidden
+ * tells 1, 4, 6 and 2 in that order; an owned window and a tool window tell
+ * nothing; a forgotten listener hears nothing more.
+ */
+
+#include "app_checks.h"
+#include "app_support.h"
+
+typedef struct
+{
+    unsigned long style;
+    void *lpfnWndProc;
+    int cbClsExtra;
+    int cbWndExtra;
+    void *hInstance;
+    void *hIcon;
+    void *hCursor;
+    void *hbrBackground;
+    const char *lpszMenuName;
+    const char *lpszClassName;
+} WNDCLASSA;
+
+typedef struct
+{
+    void *hwnd;
+    unsigned int message;
+    unsigned int wParam;
+    long lParam;
+    unsigned long time;
+    long x;
+    long y;
+} MSG;
+
+typedef struct
+{
+    unsigned int cbSize;
+    int iWidth;
+    int iHorzGap;
+    int iVertGap;
+    int iArrange;
+} MINIMIZEDMETRICS;
+
+__declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
+__declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
+__declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
+                                                     const char *lpClassName,
+                                                     const char *lpWindowName,
+                                                     unsigned long dwStyle, int X, int Y,
+                                                     int nWidth, int nHeight, void *hWndParent,
+                                                     void *hMenu, void *hInstance, void *lpParam);
+__declspec(dllimport) int __stdcall DestroyWindow(void *hWnd);
+__declspec(dllimport) int __stdcall ShowWindow(void *hWnd, int nCmdShow);
+__declspec(dllimport) int __stdcall SetWindowTextA(void *hWnd, const char *lpString);
+__declspec(dllimport) int __stdcall SystemParametersInfoA(unsigned int uiAction, unsigned int uiParam,
+                                                          void *pvParam, unsigned int fWinIni);
+__declspec(dllimport) unsigned int __stdcall RegisterWindowMessageA(const char *lpString);
+__declspec(dllimport) int __stdcall PeekMessageA(MSG *lpMsg, void *hWnd, unsigned int wMsgFilterMin,
+                                                 unsigned int wMsgFilterMax, unsigned int wRemoveMsg);
+__declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
+__declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg,
+                                                    unsigned int wParam, long lParam);
+__declspec(dllimport) long __stdcall RegisterShellHook(void *hwnd, unsigned long fn);
+
+#define WS_POPUP 0x80000000UL
+#define WS_VISIBLE 0x10000000UL
+#define WS_OVERLAPPEDWINDOW 0x00CF0000UL
+#define WS_EX_TOOLWINDOW 0x00000080UL
+#define SW_HIDE 0
+#define SW_SHOW 5
+#define PM_REMOVE 0x0001U
+#define SPI_SETMINIMIZEDMETRICS 0x002CU
+#define ARW_HIDE 8
+
+/* The messages the listener heard, a code and a window each. */
+#define HEARD_CAPACITY 16
+
+static unsigned int shellhook;
+static unsigned long heard_code[HEARD_CAPACITY];
+static void *heard_window[HEARD_CAPACITY];
+static int heard_count;
+
+static long __stdcall procedure(void *hwnd, unsigned int message, unsigned int wparam, long lparam)
+{
+    if (message == shellhook && shellhook != 0 && heard_count < HEARD_CAPACITY) {
+        heard_code[heard_count] = wparam;
+        heard_window[heard_count] = (void *) lparam;
+        heard_count++;
+        return 0;
+    }
+
+    return DefWindowProcA(hwnd, message, wparam, lparam);
+}
+
+static void pump(void)
+{
+    MSG message;
+
+    while (PeekMessageA(&message, 0, 0, 0, PM_REMOVE)) {
+        DispatchMessageA(&message);
+    }
+}
+
+static int arrange(int how)
+{
+    MINIMIZEDMETRICS metrics;
+
+    app_fill(&metrics, 0, sizeof(metrics));
+    metrics.cbSize = sizeof(metrics);
+    metrics.iWidth = 154;
+    metrics.iArrange = how;
+
+    return SystemParametersInfoA(SPI_SETMINIMIZEDMETRICS, sizeof(metrics), &metrics, 0);
+}
+
+static int heard_is(int index, unsigned long code, void *window)
+{
+    return index < heard_count && heard_code[index] == code && heard_window[index] == window;
+}
+
+void mainCRTStartup(void)
+{
+    WNDCLASSA window_class;
+    unsigned long checks = 0;
+
+    app_fill(&window_class, 0, sizeof(window_class));
+    window_class.lpfnWndProc = (void *) procedure;
+    window_class.hInstance = GetModuleHandleA(0);
+    window_class.lpszClassName = "F95_SHELL_HOOK";
+    RegisterClassA(&window_class);
+    shellhook = RegisterWindowMessageA("SHELLHOOK");
+
+    void *listener = CreateWindowExA(WS_EX_TOOLWINDOW, "F95_SHELL_HOOK", "tray", WS_POPUP, 0, 452,
+                                     640, 28, 0, 0, GetModuleHandleA(0), 0);
+    void *desktop = CreateWindowExA(WS_EX_TOOLWINDOW, "F95_SHELL_HOOK", "desktop", WS_POPUP, 0, 0,
+                                    640, 480, 0, 0, GetModuleHandleA(0), 0);
+
+    /* The answers by type (Q84HOOK 17-33): the task list's word is masked there. */
+    long before = RegisterShellHook(listener, 4);
+    long progman = RegisterShellHook(desktop, 2);
+    long taskman = RegisterShellHook(listener, 3);
+    long after = RegisterShellHook(listener, 4);
+    long five = RegisterShellHook(listener, 5);
+
+    if (before == 1 && progman == (long) desktop && taskman != 0 && after == 0 && five == 1) {
+        checks |= APP_SHELL_HOOK_ANSWERS;
+    }
+
+    /* Under Program Manager's metrics a window heard nothing (Q84HOOK 19-24). */
+    void *window = CreateWindowExA(0, "F95_SHELL_HOOK", "w", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 40,
+                                   40, 200, 120, 0, 0, GetModuleHandleA(0), 0);
+
+    pump();
+    DestroyWindow(window);
+    pump();
+    if (heard_count == 0) {
+        checks |= APP_SHELL_HOOK_QUIET;
+    }
+
+    /* With minimized windows hidden: shown, activated, retitled, hidden (Q83TRAY 483-516). */
+    arrange(ARW_HIDE);
+    window = CreateWindowExA(0, "F95_SHELL_HOOK", "w", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 40, 40,
+                             200, 120, 0, 0, GetModuleHandleA(0), 0);
+    pump();
+    SetWindowTextA(window, "retitled");
+    pump();
+    ShowWindow(window, SW_HIDE);
+    pump();
+    if (heard_is(0, 1, window) && heard_is(1, 4, window) && heard_is(2, 6, window) &&
+        heard_is(3, 2, window)) {
+        checks |= APP_SHELL_HOOK_TOLD;
+    }
+
+    /* An owned window and a tool window tell nothing (Q83TRAY 508-511). */
+    ShowWindow(window, SW_SHOW);
+    pump();
+    heard_count = 0;
+
+    void *owned = CreateWindowExA(0, "F95_SHELL_HOOK", "o", WS_POPUP | WS_VISIBLE, 60, 60, 80, 60,
+                                  window, 0, GetModuleHandleA(0), 0);
+    void *tool = CreateWindowExA(WS_EX_TOOLWINDOW, "F95_SHELL_HOOK", "t", WS_POPUP | WS_VISIBLE,
+                                 80, 80, 80, 60, 0, 0, GetModuleHandleA(0), 0);
+
+    pump();
+    DestroyWindow(owned);
+    DestroyWindow(tool);
+    pump();
+
+    int owned_heard = 0;
+
+    for (int index = 0; index < heard_count; index++) {
+        if (heard_window[index] == owned || heard_window[index] == tool) {
+            owned_heard = 1;
+        }
+    }
+    if (owned != 0 && tool != 0 && !owned_heard) {
+        checks |= APP_SHELL_HOOK_SILENT;
+    }
+
+    /* Forgotten, a listener hears nothing more (Q83TRAY 519-521). */
+    RegisterShellHook(listener, 0);
+    heard_count = 0;
+    DestroyWindow(window);
+    pump();
+    if (heard_count == 0) {
+        checks |= APP_SHELL_HOOK_FORGOTTEN;
+    }
+
+    arrange(0);
+    RegisterShellHook(desktop, 0);
+    DestroyWindow(desktop);
+    DestroyWindow(listener);
+    pump();
+    ExitProcess(APP_CHECKS_STATUS(checks));
+}

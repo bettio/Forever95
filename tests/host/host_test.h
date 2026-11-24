@@ -81,6 +81,7 @@ void test_wsprintf(void);
 void test_gui_atom(void);
 void test_gui_arrange(void);
 void test_gui_menu_cascade(void);
+void test_gui_shell_hook(void);
 void test_path_compact(void);
 void test_format_message(void);
 void test_gui_prop(void);

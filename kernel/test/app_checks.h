@@ -1346,6 +1346,13 @@
 #define APP_GUI_ACTIVATION_OWNER 0x0080
 #define APP_GUI_ACTIVATION_OWNED 0x0100
 
+/* gui.shell_hook, one bit per check of what a shell hears (ADR-216). */
+#define APP_SHELL_HOOK_ANSWERS 0x0001
+#define APP_SHELL_HOOK_QUIET 0x0002
+#define APP_SHELL_HOOK_TOLD 0x0004
+#define APP_SHELL_HOOK_SILENT 0x0008
+#define APP_SHELL_HOOK_FORGOTTEN 0x0010
+
 /* user.send_threads, one bit per check the program sending between its threads makes (ADR-202). */
 #define APP_SEND_IDLE 0x0001
 #define APP_SEND_TIMEOUT_IDLE 0x0002

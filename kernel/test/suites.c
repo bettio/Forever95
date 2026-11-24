@@ -177,6 +177,7 @@
 #define USER_SEND_THREADS_SUITE "user.send_threads"
 #define GUI_CLOSE_WINDOW_SUITE "gui.close_window"
 #define GUI_ACTIVATION_SUITE "gui.activation"
+#define GUI_SHELL_HOOK_SUITE "gui.shell_hook"
 #define GUI_ARRANGE_SUITE "gui.arrange"
 #define SHELL_UNNAMED_SUITE "shell.unnamed"
 #define SHELL_RUN_BOX_SUITE "shell.run_box"
@@ -4445,6 +4446,20 @@ static void run_activation_checks(const SuiteContext *context)
 
     run_self_checking_application(context, activation_checks,
                                   sizeof(activation_checks) / sizeof(activation_checks[0]));
+}
+
+static void run_shell_hook_checks(const SuiteContext *context)
+{
+    static const AppCheck shell_hook_checks[] = {
+        {"shell_hook_answers", APP_SHELL_HOOK_ANSWERS},
+        {"shell_hook_quiet", APP_SHELL_HOOK_QUIET},
+        {"shell_hook_told", APP_SHELL_HOOK_TOLD},
+        {"shell_hook_silent", APP_SHELL_HOOK_SILENT},
+        {"shell_hook_forgotten", APP_SHELL_HOOK_FORGOTTEN},
+    };
+
+    run_self_checking_application(context, shell_hook_checks,
+                                  sizeof(shell_hook_checks) / sizeof(shell_hook_checks[0]));
 }
 
 static void run_close_window_checks(const SuiteContext *context)
@@ -9675,6 +9690,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_close_window_checks(context);
     } else if (strcmp(name, GUI_ACTIVATION_SUITE) == 0) {
         run_activation_checks(context);
+    } else if (strcmp(name, GUI_SHELL_HOOK_SUITE) == 0) {
+        run_shell_hook_checks(context);
     } else if (strcmp(name, GUI_ARRANGE_SUITE) == 0) {
         run_arrange_checks(context);
     } else if (strcmp(name, SHELL_UNNAMED_SUITE) == 0) {

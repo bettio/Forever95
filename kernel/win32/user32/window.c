@@ -102,6 +102,7 @@ User32Desktop *user32_desktop(void)
         gui_props_init(&desktop->props);
         gui_defers_init(&desktop->defers);
         gui_hooks_init(&desktop->hooks);
+        gui_shell_hooks_init(&desktop->shell_hooks);
         user32_register_system_classes(&desktop->classes);
 
         RECT bounds = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
@@ -483,7 +484,16 @@ static void gain_foreground(const GuiCall *call, uint32_t hwnd, uint32_t previou
     if (previous != hwnd) {
         state->previous_active = previous;
     }
-    gui_window_raise(&state->windows, window);
+
+    /*
+     * The shell's desktop takes the activation where it is, at the bottom
+     * (Q83TRAY 40-41: Explorer's Progman active under every other window;
+     * PROVISIONAL: why Windows 95 leaves it there was not seen).
+     */
+    if (!user32_shell_is_desktop(hwnd)) {
+        gui_window_raise(&state->windows, window);
+    }
+    user32_shell_tell_listed(HSHELL_WINDOWACTIVATED, window);
 
     if (!same_application) {
         tell_application(call, window->owner_tid, true, previous_tid);
@@ -1249,6 +1259,7 @@ static void show_made(const GuiCall *call, uint32_t hwnd, bool made_visible)
     user32_save_bits(window);
     window->visible = true;
     user32_invalidate(window, window->window, true, true);
+    user32_shell_tell_listed(HSHELL_WINDOWCREATED, window);
 
     if (state->active != hwnd && !inert) {
         gain_foreground(call, hwnd, previous, previous_tid, WA_ACTIVE);
@@ -1343,6 +1354,7 @@ static void show_inactive(const GuiCall *call, uint32_t hwnd)
     }
     window->visible = true;
     user32_invalidate(window, window->window, true, true);
+    user32_shell_tell_listed(HSHELL_WINDOWCREATED, window);
     user32_send(call, hwnd, WM_NCPAINT, 1, 0, NULL);
     window = user32_window(hwnd);
     if (window != NULL) {
@@ -1367,6 +1379,9 @@ static void hide_with(const GuiCall *call, uint32_t hwnd, bool tell, uint32_t ch
 
     bool was_shown = gui_window_shown(&user32_desktop()->windows, window);
 
+    if (window->visible) {
+        user32_shell_tell_listed(HSHELL_WINDOWDESTROYED, window);
+    }
     window->visible = false;
     if (was_shown && !user32_restore_bits(window)) {
         user32_uncover(call, window->window, hwnd);
@@ -1528,6 +1543,7 @@ static void free_family(const GuiCall *call, uint32_t hwnd)
     if (state->previous_active == hwnd) {
         state->previous_active = 0;
     }
+    user32_shell_forget(hwnd);
 
     window = user32_window(hwnd);
     if (window != NULL) {
@@ -1656,6 +1672,7 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
         if (window != NULL) {
             bool was_shown = gui_window_shown(&user32_desktop()->windows, window);
 
+            user32_shell_tell_listed(HSHELL_WINDOWDESTROYED, window);
             window->visible = false;
             if (was_shown && !user32_restore_bits(window)) {
                 user32_uncover(call, window->window, hwnd);
@@ -2427,8 +2444,16 @@ void user32_release_process(uint32_t pid)
 
     user32_carets_release(pid);
 
+    /*
+     * A process that ends holding the active window leaves nothing active,
+     * and the shell's desktop is asked to take it (Q84HOOK 25-27). The
+     * shell hears that its shown windows went (PROVISIONAL: measured for
+     * windows destroyed, not for a process ending with them).
+     */
+    user32_shell_release(pid);
     if (active != NULL && active->owner_pid == pid) {
         state->active = 0;
+        user32_shell_activate_desktop();
     }
     if (focus != NULL && focus->owner_pid == pid) {
         state->focus = 0;
@@ -2455,6 +2480,7 @@ void user32_release_process(uint32_t pid)
          window = gui_window_next(&state->windows, &cursor)) {
         if (window->owner_pid == pid && window->visible && !is_child(window)) {
             exposed[exposed_count++] = window->window;
+            user32_shell_tell_listed(HSHELL_WINDOWDESTROYED, window);
         }
         if (window->owner_pid == pid) {
             gui_props_release_window(&state->props, window->hwnd, user32_release_property_atom);
@@ -2496,7 +2522,8 @@ uint32_t user32_live_objects(void)
            gui_menu_live(&state->menus) + user32_live_queues() + user32_memo_live() +
            user32_listbox_live() + user32_combo_live() + user32_saved_bits_live() +
            gui_props_count(&state->props) + gui_defers_live(&state->defers) +
-           gui_hooks_live(&state->hooks) + user32_regions_held() + user32_dde_live();
+           gui_hooks_live(&state->hooks) + user32_regions_held() + user32_dde_live() +
+           user32_shell_live();
 }
 
 /*
@@ -3715,6 +3742,9 @@ static void make_shown(const GuiCall *call, const Placement *placement, User32Re
     }
     if (showing && is_dropped_list(window)) {
         user32_save_bits(window);
+    }
+    if (showing != window->visible) {
+        user32_shell_tell_listed(showing ? HSHELL_WINDOWCREATED : HSHELL_WINDOWDESTROYED, window);
     }
     window->visible = showing;
     if (window->visible) {
