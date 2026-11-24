@@ -7,6 +7,7 @@
 #include "user32.h"
 
 #include "gui_queue.h"
+#include "handle_table.h"
 #include "libk.h"
 #include "process.h"
 #include "scheduler.h"
@@ -841,6 +842,98 @@ static bool look(GuiCall *call, GuiQueue *queue, const GuiFilter *filter, bool r
  * left, or its next timer is due. The GUI lock is released first: another
  * thread must be able to post while this one waits (documents/13 §15).
  */
+/*
+ * A process is idle for WaitForInputIdle from the first time one of its
+ * threads waits in GetMessage with nothing to take (PROVISIONAL: Windows 95's
+ * moment was not measured; SHOTS waits on it before it types into a program).
+ */
+static void mark_idle(uint32_t pid)
+{
+    uint32_t *idle = user32_desktop()->idle_pids;
+    uint32_t free_entry = PROCESS_POOL_SIZE;
+
+    for (uint32_t index = 0; index < PROCESS_POOL_SIZE; index++) {
+        if (idle[index] == pid) {
+            return;
+        }
+        if (idle[index] == 0 && free_entry == PROCESS_POOL_SIZE) {
+            free_entry = index;
+        }
+    }
+    if (free_entry < PROCESS_POOL_SIZE) {
+        idle[free_entry] = pid;
+    }
+}
+
+static bool is_idle(uint32_t pid)
+{
+    const uint32_t *idle = user32_desktop()->idle_pids;
+
+    for (uint32_t index = 0; index < PROCESS_POOL_SIZE; index++) {
+        if (idle[index] == pid) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void user32_idle_release(uint32_t pid)
+{
+    uint32_t *idle = user32_desktop()->idle_pids;
+
+    for (uint32_t index = 0; index < PROCESS_POOL_SIZE; index++) {
+        if (idle[index] == pid) {
+            idle[index] = 0;
+        }
+    }
+}
+
+#define WAIT_IDLE_MILLISECONDS_PER_TICK 10U
+
+/*
+ * The answer is 0 once the process is idle, WAIT_TIMEOUT if the time runs
+ * out first, and WAIT_FAILED for a handle that names no process or one that
+ * ended without becoming idle (PROVISIONAL). It waits a tick at a time.
+ */
+DWORD WINAPI u32_WaitForInputIdle(DWORD hProcess, DWORD dwMilliseconds)
+{
+    GuiCall call;
+    DWORD answer = WAIT_FAILED;
+
+    gui_gateway_enter(&call, GuiOpInputIdle);
+
+    uint32_t ticks =
+        (dwMilliseconds + WAIT_IDLE_MILLISECONDS_PER_TICK - 1U) / WAIT_IDLE_MILLISECONDS_PER_TICK;
+    uint32_t deadline = scheduler_ticks() + ticks;
+
+    for (;;) {
+        Win32Process *process = handle_table_find_process(process_handles(), hProcess);
+
+        if (process == NULL) {
+            answer = WAIT_FAILED;
+            break;
+        }
+        if (is_idle(process_id(process))) {
+            answer = 0;
+            break;
+        }
+        if (!process_running(process)) {
+            answer = WAIT_FAILED;
+            break;
+        }
+        if (dwMilliseconds != INFINITE && (int32_t) (deadline - scheduler_ticks()) <= 0) {
+            answer = WAIT_TIMEOUT;
+            break;
+        }
+        gui_gateway_sleep(&call, 1);
+    }
+
+    gui_gateway_leave(&call);
+
+    return answer;
+}
+
 /* GetMessageA's wait: look, and block until something comes or a timer is due. */
 static void wait_message(GuiCall *call, GuiQueue *queue, const GuiFilter *filter, MSG *message)
 {
@@ -849,6 +942,7 @@ static void wait_message(GuiCall *call, GuiQueue *queue, const GuiFilter *filter
 
     while (!look(call, queue, filter, true, message, &timed, &due)) {
         notice_settled();
+        mark_idle(call->context.pid);
 
         ThreadWait *wait = &call->context.thread->wait;
 

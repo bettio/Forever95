@@ -182,6 +182,7 @@
 #define GUI_TRAY_PROTOCOL_SUITE "gui.tray_protocol"
 #define GUI_MIN_RECT_SUITE "gui.min_rect"
 #define GUI_SWITCH_KEYS_SUITE "gui.switch_keys"
+#define GUI_INPUT_IDLE_SUITE "gui.input_idle"
 #define GUI_ARRANGE_SUITE "gui.arrange"
 #define SHELL_UNNAMED_SUITE "shell.unnamed"
 #define SHELL_RUN_BOX_SUITE "shell.run_box"
@@ -4464,6 +4465,18 @@ static void run_shell_hook_checks(const SuiteContext *context)
 
     run_self_checking_application(context, shell_hook_checks,
                                   sizeof(shell_hook_checks) / sizeof(shell_hook_checks[0]));
+}
+
+static void run_input_idle_checks(const SuiteContext *context)
+{
+    static const AppCheck idle_checks[] = {
+        {"input_idle_waited", APP_INPUT_IDLE_WAITED},
+        {"input_idle_bad_handle", APP_INPUT_IDLE_BAD_HANDLE},
+        {"input_idle_key_scan", APP_INPUT_IDLE_KEY_SCAN},
+    };
+
+    run_self_checking_application(context, idle_checks,
+                                  sizeof(idle_checks) / sizeof(idle_checks[0]));
 }
 
 static void run_switch_keys_checks(const SuiteContext *context)
@@ -9757,6 +9770,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_min_rect_checks(context);
     } else if (strcmp(name, GUI_SWITCH_KEYS_SUITE) == 0) {
         run_switch_keys_checks(context);
+    } else if (strcmp(name, GUI_INPUT_IDLE_SUITE) == 0) {
+        run_input_idle_checks(context);
     } else if (strcmp(name, GUI_ARRANGE_SUITE) == 0) {
         run_arrange_checks(context);
     } else if (strcmp(name, SHELL_UNNAMED_SUITE) == 0) {

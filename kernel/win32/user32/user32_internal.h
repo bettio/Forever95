@@ -35,6 +35,7 @@ extern "C" {
 #include "gui_window.h"
 #include "icon.h"
 #include "phys.h"
+#include "process_pool.h"
 #include "resource.h"
 #include "surface.h"
 
@@ -131,6 +132,8 @@ typedef struct User32Desktop
     /* The windows RegisterShellHook gave a role (ADR-216). */
     GuiShellHooks shell_hooks;
     User32Switch switching;
+    /* The processes WaitForInputIdle finds idle, by PID, 0 for a free entry. */
+    uint32_t idle_pids[PROCESS_POOL_SIZE];
 } User32Desktop;
 
 /* A window minimized in the foreground hands it on (ADR-188). */
@@ -1247,6 +1250,9 @@ void user32_switch_settle(const GuiCall *call);
 
 /** @brief Forget a window as it goes */
 void user32_switch_forget(uint32_t hwnd);
+
+/** @brief Forget that a process was idle, as it is released */
+void user32_idle_release(uint32_t pid);
 
 /** @brief Alt+Esc's placement: @p next raised and activated, @p old put at the bottom */
 void user32_cycle_windows(const GuiCall *call, uint32_t next, uint32_t old);

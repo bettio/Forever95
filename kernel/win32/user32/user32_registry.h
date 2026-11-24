@@ -304,7 +304,9 @@ extern "C" {
     X(SetMenuContextHelpId, 8, 482)                                                                \
     X(GetMenuItemRect, 16, 262)                                                                    \
     X(MenuItemFromPoint, 16, 385)                                                                  \
-    X(HiliteMenuItem, 16, 316)
+    X(HiliteMenuItem, 16, 316)                                                                     \
+    X(VkKeyScanA, 4, 562)                                                                          \
+    X(WaitForInputIdle, 8, 567)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

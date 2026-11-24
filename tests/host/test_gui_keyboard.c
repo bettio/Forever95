@@ -462,8 +462,29 @@ static void test_names(void)
     host_expect_u32("a fifth way answers nothing", gui_keyboard_map('A', 4), 0);
 }
 
+/* VkKeyScanA's inverse of the table: the main keys first, plain, Shift, then Ctrl. */
+static void test_scan(void)
+{
+    host_expect_u32("a", gui_keyboard_scan('a'), 'A');
+    host_expect_u32("A takes Shift", gui_keyboard_scan('A'), GUI_KEY_TYPED_SHIFT | 'A');
+    host_expect_u32("1", gui_keyboard_scan('1'), '1');
+    host_expect_u32("! is Shift and 1", gui_keyboard_scan('!'), GUI_KEY_TYPED_SHIFT | '1');
+    host_expect_u32("* is Shift and 8, not the keypad's", gui_keyboard_scan('*'),
+                    GUI_KEY_TYPED_SHIFT | '8');
+    host_expect_u32("- is the main row's", gui_keyboard_scan('-'), VK_OEM_MINUS);
+    host_expect_u32("\\ is OEM 5", gui_keyboard_scan('\\'), VK_OEM_5);
+    host_expect_u32(": is Shift and OEM 1", gui_keyboard_scan(':'), GUI_KEY_TYPED_SHIFT | VK_OEM_1);
+    host_expect_u32("Enter", gui_keyboard_scan('\r'), VK_RETURN);
+    host_expect_u32("a line feed is Ctrl and Enter", gui_keyboard_scan('\n'),
+                    GUI_KEY_TYPED_CONTROL | VK_RETURN);
+    host_expect_u32("Ctrl+A", gui_keyboard_scan(0x01), GUI_KEY_TYPED_CONTROL | 'A');
+    host_expect_u32("Esc before Ctrl+[", gui_keyboard_scan(0x1B), VK_ESCAPE);
+    host_expect_u32("nothing types 0x80", gui_keyboard_scan(0x80), GUI_KEY_TYPED_NONE);
+}
+
 void test_gui_keyboard(void)
 {
+    test_scan();
     test_vk();
     test_plain_keys();
     test_repeat();

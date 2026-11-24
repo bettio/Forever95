@@ -169,6 +169,21 @@ uint32_t gui_keyboard_async(GuiKeyboard *keyboard, uint32_t vk);
  */
 uint32_t gui_keyboard_map(uint32_t code, uint32_t mode);
 
+/* VkKeyScanA's modifier bits, in its answer's high byte. */
+#define GUI_KEY_TYPED_SHIFT 0x0100U
+#define GUI_KEY_TYPED_CONTROL 0x0200U
+#define GUI_KEY_TYPED_NONE 0xFFFFU
+
+/**
+ * @brief VkKeyScanA's answer on a US layout: the key that types @p character
+ *        in the low byte, Shift or Ctrl with it in the high, GUI_KEY_TYPED_NONE
+ *        for none
+ *
+ * The main keys are searched before the keypad, each plain, then with Shift,
+ * then with Ctrl, as a US layout's tables are (PROVISIONAL: not measured).
+ */
+uint32_t gui_keyboard_scan(uint8_t character);
+
 /**
  * @brief A key's name, from a key message's lParam, as GetKeyNameTextA gives it
  *

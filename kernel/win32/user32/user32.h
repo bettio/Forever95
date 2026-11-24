@@ -291,7 +291,9 @@ extern "C" {
     X(SetMenuContextHelpId)                                                                        \
     X(GetMenuItemRect)                                                                             \
     X(MenuItemFromPoint)                                                                           \
-    X(HiliteMenuItem)
+    X(HiliteMenuItem)                                                                              \
+    X(VkKeyScanA)                                                                                  \
+    X(WaitForInputIdle)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -492,6 +494,8 @@ BOOL WINAPI u32_SetMenuContextHelpId(DWORD hMenu, DWORD dwContextHelpId);
 BOOL WINAPI u32_GetMenuItemRect(DWORD hWnd, DWORD hMenu, DWORD uItem, RECT *lprcItem);
 LONG WINAPI u32_MenuItemFromPoint(DWORD hWnd, DWORD hMenu, LONG x, LONG y);
 BOOL WINAPI u32_HiliteMenuItem(DWORD hWnd, DWORD hMenu, DWORD uIDHiliteItem, DWORD uHilite);
+DWORD WINAPI u32_VkKeyScanA(DWORD ch);
+DWORD WINAPI u32_WaitForInputIdle(DWORD hProcess, DWORD dwMilliseconds);
 DWORD WINAPI u32_GetClassLongA(DWORD hWnd, LONG nIndex);
 DWORD WINAPI u32_SetClassLongA(DWORD hWnd, LONG nIndex, LONG dwNewLong);
 BOOL WINAPI u32_SetPropA(DWORD hWnd, const char *lpString, DWORD hData);

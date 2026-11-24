@@ -397,6 +397,52 @@ bool gui_keyboard_char(const uint8_t *state, uint32_t vk, uint32_t *char_out)
     return true;
 }
 
+static bool numpad_key(uint32_t vk)
+{
+    return vk >= VK_NUMPAD0 && vk <= VK_DIVIDE;
+}
+
+uint32_t gui_keyboard_scan(uint8_t character)
+{
+    if (character >= 'a' && character <= 'z') {
+        return character - 'a' + 'A';
+    }
+    if (character >= 'A' && character <= 'Z') {
+        return GUI_KEY_TYPED_SHIFT | character;
+    }
+    if (character >= '0' && character <= '9') {
+        return character;
+    }
+    for (uint32_t digit = 0; digit < 10U; digit++) {
+        if ((uint8_t) digits_shifted[digit] == character) {
+            return GUI_KEY_TYPED_SHIFT | ('0' + digit);
+        }
+    }
+
+    static const uint32_t columns[3] = {0, GUI_KEY_TYPED_SHIFT, GUI_KEY_TYPED_CONTROL};
+
+    for (uint32_t column = 0; column < 3U; column++) {
+        for (size_t index = 0; index < sizeof(other_keys) / sizeof(other_keys[0]); index++) {
+            const GuiKeyChars *key = &other_keys[index];
+            uint8_t typed = column == 0 ? key->plain : column == 1 ? key->shifted : key->control;
+
+            if (!numpad_key(key->vk) && typed != 0 && typed == character) {
+                return columns[column] | key->vk;
+            }
+        }
+    }
+    if (character >= 1 && character <= 26) {
+        return GUI_KEY_TYPED_CONTROL | (character - 1U + 'A');
+    }
+    for (size_t index = 0; index < sizeof(other_keys) / sizeof(other_keys[0]); index++) {
+        if (numpad_key(other_keys[index].vk) && other_keys[index].plain == character) {
+            return other_keys[index].vk;
+        }
+    }
+
+    return GUI_KEY_TYPED_NONE;
+}
+
 void gui_keyboard_button(GuiKeyboard *keyboard, uint32_t vk, bool down)
 {
     if (vk >= GUI_KEY_COUNT) {

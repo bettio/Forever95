@@ -1,0 +1,12 @@
+LIBRARY USER32.dll
+EXPORTS
+RegisterClassA@4
+CreateWindowExA@48
+FindWindowA@8
+GetMessageA@16
+DispatchMessageA@4
+PostMessageA@16
+DefWindowProcA@16
+PostQuitMessage@4
+WaitForInputIdle@8
+VkKeyScanA@4

@@ -113,6 +113,14 @@ DWORD WINAPI u32_MapVirtualKeyA(DWORD uCode, DWORD uMapType)
     return gui_keyboard_map(uCode, uMapType);
 }
 
+/* A SHORT: -1, all bits set, for a character no key types. */
+DWORD WINAPI u32_VkKeyScanA(DWORD ch)
+{
+    uint32_t scan = gui_keyboard_scan((uint8_t) ch);
+
+    return scan == GUI_KEY_TYPED_NONE ? 0xFFFFFFFFU : scan;
+}
+
 /*
  * A buffer too small takes what fits, unterminated. A size of 0 or less
  * writes nothing (PROVISIONAL).

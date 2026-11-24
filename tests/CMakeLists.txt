@@ -12033,6 +12033,34 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # WaitForInputIdle on a child of the same program, and VkKeyScanA.
+    forever95_build_pe_fixture(
+        NAME app_gui_input_idle
+        SOURCE app_gui_input_idle.c
+        DEF kernel32_gui_input_idle.def
+        LIBRARIES user32_gui_input_idle.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_input_idle_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.input_idle
+        ALSO_CPU 486
+        APP "${gui_input_idle_fixture}"
+        LABELS "gui;process"
+        EXPECT
+            "TEST_BEGIN: gui.input_idle"
+            "CHECK: input_idle_waited PASS"
+            "CHECK: input_idle_bad_handle PASS"
+            "CHECK: input_idle_key_scan PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Alt+Tab, Alt+Esc and Ctrl+Esc pressed with keybd_event, as Q84SWCH and
     # Q84HOOK measured them (ADR-218).
     forever95_build_pe_fixture(
