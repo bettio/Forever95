@@ -180,6 +180,7 @@
 #define GUI_SHELL_HOOK_SUITE "gui.shell_hook"
 #define USER_COPYDATA_SUITE "user.copydata"
 #define GUI_TRAY_PROTOCOL_SUITE "gui.tray_protocol"
+#define GUI_MIN_RECT_SUITE "gui.min_rect"
 #define GUI_ARRANGE_SUITE "gui.arrange"
 #define SHELL_UNNAMED_SUITE "shell.unnamed"
 #define SHELL_RUN_BOX_SUITE "shell.run_box"
@@ -4462,6 +4463,19 @@ static void run_shell_hook_checks(const SuiteContext *context)
 
     run_self_checking_application(context, shell_hook_checks,
                                   sizeof(shell_hook_checks) / sizeof(shell_hook_checks[0]));
+}
+
+static void run_min_rect_checks(const SuiteContext *context)
+{
+    static const AppCheck min_rect_checks[] = {
+        {"min_rect_sent", APP_MIN_RECT_SENT},
+        {"min_rect_restore", APP_MIN_RECT_RESTORE},
+        {"min_rect_zoom", APP_MIN_RECT_ZOOM},
+        {"min_rect_syscommand", APP_MIN_RECT_SYSCOMMAND},
+    };
+
+    run_self_checking_application(context, min_rect_checks,
+                                  sizeof(min_rect_checks) / sizeof(min_rect_checks[0]));
 }
 
 static void run_tray_protocol_checks(const SuiteContext *context)
@@ -9723,6 +9737,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_copydata_checks(context);
     } else if (strcmp(name, GUI_TRAY_PROTOCOL_SUITE) == 0) {
         run_tray_protocol_checks(context);
+    } else if (strcmp(name, GUI_MIN_RECT_SUITE) == 0) {
+        run_min_rect_checks(context);
     } else if (strcmp(name, GUI_ARRANGE_SUITE) == 0) {
         run_arrange_checks(context);
     } else if (strcmp(name, SHELL_UNNAMED_SUITE) == 0) {

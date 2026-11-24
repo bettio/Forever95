@@ -70,6 +70,18 @@ void gui_gateway_block(const GuiCall *call)
     scheduler_block();
 }
 
+void gui_gateway_sleep(const GuiCall *call, uint32_t ticks)
+{
+    if (!gui_op_may_block(call->op)) {
+        violation(call, "slept, which only a blocking wait may");
+    }
+    if (locked) {
+        violation(call, "slept holding the GUI lock");
+    }
+
+    thread_sleep(ticks);
+}
+
 bool gui_gateway_call_back(const GuiCall *call, uint32_t procedure, const uint32_t arguments[4],
                            const void *payload, uint32_t payload_size, uint32_t payload_argument,
                            uint32_t *payload_address_out, uint32_t *result_out)

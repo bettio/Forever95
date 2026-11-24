@@ -13,6 +13,7 @@
 
 #include "gui_shell_hook.h"
 #include "libk.h"
+#include "shell_page.h"
 #include "user32_internal.h"
 
 #define SHELL_HOOK_NOT_HEARD 0xFFFFFFFCU
@@ -89,6 +90,66 @@ void user32_shell_tell_listed(uint32_t code, const GuiWindow *window)
     if (window != NULL && gui_shell_listed(window)) {
         user32_shell_tell(code, window->hwnd);
     }
+}
+
+/*
+ * HSHELL_GETMINRECT is sent, not posted, as a listed window is minimized and
+ * as it is restored. Its lParam is a flat pointer to {WORD hwnd, WORD 0, a
+ * 16-bit RECT}, which a tray fills with the window's button (Q83TRAY:
+ * 223,456,383,478) and which stays 0 unanswered (Q84HOOK). Each listener is
+ * sent it in the order they came, the later seeing what the earlier wrote
+ * (Q83TRAY: the probe's window read Explorer's rectangle). The block is the
+ * calling thread's in the shell's page. A listener of another thread is sent
+ * it only from an operation that may wait for the answer (PROVISIONAL: from
+ * any other, the rectangle stays 0 and the window does not zoom).
+ */
+bool user32_shell_min_rect(const GuiCall *call, uint32_t hwnd, RECT *rect_out)
+{
+    User32Desktop *state = user32_desktop();
+    const GuiWindow *window = user32_window(hwnd);
+    uint32_t listeners[GUI_SHELL_HOOK_CAPACITY];
+    uint32_t count = 0;
+    uint32_t listener;
+
+    if ((state->minimized_arrange & USER32_ARW_HIDE) == 0 || window == NULL ||
+        !gui_shell_listed(window)) {
+        return false;
+    }
+    while (count < GUI_SHELL_HOOK_CAPACITY &&
+           (listener =
+                gui_shell_hooks_nth(hooks(), GUI_SHELL_LISTENS | GUI_SHELL_TASKMAN, count)) != 0) {
+        listeners[count++] = listener;
+    }
+    if (count == 0) {
+        return false;
+    }
+
+    uint32_t block = shell_page_block() + SHELL_PAGE_MINRECT;
+    uint16_t words[6] = {(uint16_t) hwnd, 0, 0, 0, 0, 0};
+    uint32_t message = user32_register_message("SHELLHOOK");
+
+    memcpy(shell_page_bytes(block), words, sizeof(words));
+    for (uint32_t index = 0; index < count; index++) {
+        const GuiWindow *target = user32_window(listeners[index]);
+        uint32_t answer;
+
+        if (target == NULL) {
+            continue;
+        }
+        if (target->owner_tid == call->context.tid) {
+            user32_send(call, listeners[index], message, HSHELL_GETMINRECT, block, NULL);
+        } else if (gui_op_may_block(call->op)) {
+            (void) user32_send_between(call, target, message, HSHELL_GETMINRECT, block, SMTO_NORMAL,
+                                       false, 0, &answer);
+        }
+    }
+
+    int16_t rect[4];
+
+    memcpy(rect, shell_page_bytes(block) + 4U, sizeof(rect));
+    *rect_out = (RECT) {rect[0], rect[1], rect[2], rect[3]};
+
+    return rect_out->right > rect_out->left && rect_out->bottom > rect_out->top;
 }
 
 /*

@@ -37,19 +37,37 @@ static LONG between(LONG from, LONG to, LONG step)
     return from + (to - from) * step / ANIMATION_STEPS;
 }
 
+static RECT frame(const RECT *from, const RECT *to, LONG step)
+{
+    return (RECT) {between(from->left, to->left, step), between(from->top, to->top, step),
+                   between(from->right, to->right, step), between(from->bottom, to->bottom, step)};
+}
+
 static void outline_at(const RECT *from, const RECT *to, LONG step)
 {
     GuiCall call;
-    RECT at = {between(from->left, to->left, step), between(from->top, to->top, step),
-               between(from->right, to->right, step), between(from->bottom, to->bottom, step)};
 
     gui_gateway_enter(&call, GuiOpDraw);
     if (step > ANIMATION_STEPS) {
         user32_hide_outline();
     } else {
-        user32_show_outline(at);
+        user32_show_outline(frame(from, to, step));
     }
     gui_gateway_leave(&call);
+}
+
+/*
+ * The zoom between a window and its button on a taskbar, at minimize and at
+ * restore: IDANI_CAPTION's frames from inside the operation, which must be
+ * one that may wait (PROVISIONAL: Windows 95's own frames are run 11's).
+ */
+void user32_zoom(const GuiCall *call, const RECT *from, const RECT *to)
+{
+    for (LONG step = 0; step <= ANIMATION_STEPS; step++) {
+        user32_show_outline(frame(from, to, step));
+        gui_gateway_sleep(call, ANIMATION_STEP_TICKS);
+    }
+    user32_hide_outline();
 }
 
 /*

@@ -2338,12 +2338,24 @@ void user32_show_or_hide(const GuiCall *call, uint32_t hwnd, bool shown)
  * answers 0 (Q01CREAT show); one that was visible answers 0x10 (Q80RISK exit:
  * 0x10).
  */
+/*
+ * The commands that may minimize or restore a window wait for a shell's
+ * HSHELL_GETMINRECT and the zoom (ADR-216); the others never wait.
+ */
+static gui_op_t show_operation(LONG command)
+{
+    bool zooms = command == SW_MINIMIZE || command == SW_SHOWMINNOACTIVE ||
+                 command == SW_SHOWMINIMIZED || command == SW_RESTORE || command == SW_SHOWNORMAL;
+
+    return zooms ? GuiOpShowWindowWait : GuiOpShowWindow;
+}
+
 BOOL WINAPI u32_ShowWindow(DWORD hWnd, LONG nCmdShow)
 {
     GuiCall call;
     BOOL was_visible = FALSE;
 
-    gui_gateway_enter(&call, GuiOpShowWindow);
+    gui_gateway_enter(&call, show_operation(nCmdShow));
 
     GuiWindow *window = user32_window(hWnd);
 
@@ -2407,7 +2419,7 @@ BOOL WINAPI u32_CloseWindow(DWORD hWnd)
     GuiCall call;
     BOOL answer = FALSE;
 
-    gui_gateway_enter(&call, GuiOpShowWindow);
+    gui_gateway_enter(&call, GuiOpShowWindowWait);
 
     const GuiWindow *window = user32_window(hWnd);
 

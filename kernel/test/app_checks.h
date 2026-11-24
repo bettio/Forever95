@@ -1364,6 +1364,12 @@
 #define APP_TRAY_PROTOCOL_BARE 0x0008
 #define APP_TRAY_PROTOCOL_REFUSED 0x0010
 
+/* gui.min_rect, one bit per check of HSHELL_GETMINRECT and the zoom (ADR-216). */
+#define APP_MIN_RECT_SENT 0x0001
+#define APP_MIN_RECT_RESTORE 0x0002
+#define APP_MIN_RECT_ZOOM 0x0004
+#define APP_MIN_RECT_SYSCOMMAND 0x0008
+
 /* user.send_threads, one bit per check the program sending between its threads makes (ADR-202). */
 #define APP_SEND_IDLE 0x0001
 #define APP_SEND_TIMEOUT_IDLE 0x0002

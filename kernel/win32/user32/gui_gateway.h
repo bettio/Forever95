@@ -76,6 +76,13 @@ void gui_unlock(void);
 void gui_gateway_block(const GuiCall *call);
 
 /**
+ * @brief Let the caller sleep @p ticks, as a blocking wait
+ *
+ * Panics unless the operation is a blocking wait and the lock is free.
+ */
+void gui_gateway_sleep(const GuiCall *call, uint32_t ticks);
+
+/**
  * @brief Run a window procedure, or any __stdcall callback, on the caller's
  * own thread in ring 3
  *

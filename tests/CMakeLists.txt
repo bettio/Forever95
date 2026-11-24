@@ -12031,6 +12031,36 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # HSHELL_GETMINRECT sent to a task list on another thread at minimize and
+    # restore, and the zoom to the button it writes (ADR-216).
+    forever95_build_pe_fixture(
+        NAME app_gui_min_rect
+        SOURCE app_gui_min_rect.c
+        DEF kernel32_gui_min_rect.def
+        LIBRARIES user32_gui_min_rect.def shell32_gui_shell_hook.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_min_rect_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.min_rect
+        ALSO_CPU 486
+        APP "${gui_min_rect_fixture}"
+        LABELS "gui;thread"
+        EXPECT
+            "TEST_BEGIN: gui.min_rect"
+            "CHECK: min_rect_sent PASS"
+            "CHECK: min_rect_restore PASS"
+            "CHECK: min_rect_zoom PASS"
+            "CHECK: min_rect_syscommand PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Shell_NotifyIconA and SHAppBarMessage against a tray of the fixture's
     # own, as Q85SHL2 measured them (ADR-217).
     forever95_build_pe_fixture(

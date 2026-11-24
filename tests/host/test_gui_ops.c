@@ -39,8 +39,10 @@ static void test_table(void)
 
 /*
  * Only GetMessageA, the modal loops, which wait for the mouse while a window
- * is moved, sized or its caption button held (ADR-095), and a send to another
- * thread's window, which waits for its answer (ADR-202), may block; the
+ * is moved, sized or its caption button held (ADR-095), a send to another
+ * thread's window, which waits for its answer (ADR-202), and ShowWindow when
+ * it minimizes or restores, which waits for a shell's HSHELL_GETMINRECT and
+ * the zoom (ADR-216), may block; the
  * operations that run program code are the ones Windows 95 was seen calling a
  * window procedure from (Q01, Q03, Q15).
  */
@@ -50,11 +52,12 @@ static void test_classes(void)
         char what[128];
 
         snprintf(what, sizeof(what),
-                 "%s blocks only if it is GetMessage, a modal loop, a send or DDEML's",
+                 "%s blocks only if it is GetMessage, a modal loop, a send, DDEML's or a zoom",
                  gui_op_name((gui_op_t) op));
         host_expect(what, gui_op_may_block((gui_op_t) op) ==
                               (op == GuiOpGetMessage || op == GuiOpTrack || op == GuiOpMessageBox ||
-                               op == GuiOpDialogBox || op == GuiOpSendMessage || op == GuiOpDde));
+                               op == GuiOpDialogBox || op == GuiOpSendMessage || op == GuiOpDde ||
+                               op == GuiOpShowWindowWait));
     }
     host_expect("DDEML's wait calls back", gui_op_may_call_back(GuiOpDde));
     host_expect("a modal loop calls back", gui_op_may_call_back(GuiOpTrack));

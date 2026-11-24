@@ -437,6 +437,41 @@ static void tell_owned_popups(const GuiCall *call, uint32_t hwnd, bool opening)
 }
 
 /*
+ * A shown window being minimized or restored asks the shell where its button
+ * is (HSHELL_GETMINRECT) and zooms to or from it, when the operation may wait
+ * for that (ADR-216); a restore zooms to where the window goes back, its
+ * maximized place being PROVISIONALLY the same. False when the window went or
+ * changed meanwhile.
+ */
+static bool zoomed(const GuiCall *call, uint32_t hwnd, bool minimizing)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    RECT button;
+
+    if (window == NULL || !window->visible || !user32_shell_min_rect(call, hwnd, &button)) {
+        return window != NULL;
+    }
+
+    window = user32_window(hwnd);
+    if (window == NULL || ((window->style & WS_MINIMIZE) != 0) == minimizing) {
+        return false;
+    }
+    if (gui_op_may_block(call->op)) {
+        RECT place = minimizing ? window->window : window->restored;
+
+        if (minimizing) {
+            user32_zoom(call, &place, &button);
+        } else {
+            user32_zoom(call, &button, &place);
+        }
+    }
+
+    window = user32_window(hwnd);
+
+    return window != NULL && ((window->style & WS_MINIMIZE) != 0) != minimizing;
+}
+
+/*
  * A window is minimized as Q41MDIB's top-level window was (mintop): it loses
  * the focus, its caption is drawn, and it is placed 160x24 in the first free
  * place from the bottom left of the work area and under every other window
@@ -474,6 +509,10 @@ void user32_minimize_window(const GuiCall *call, uint32_t hwnd)
     window = user32_window(hwnd);
     if (window != NULL && window->owner_tid == call->context.tid) {
         user32_paint_nonclient(call, hwnd, true);
+    }
+
+    if (!zoomed(call, hwnd, true)) {
+        return;
     }
 
     window = user32_window(hwnd);
@@ -520,6 +559,10 @@ void user32_restore_window(const GuiCall *call, uint32_t hwnd)
         /* Another thread's window opens unasked, as it is placed from here (PROVISIONAL). */
         if (window->owner_tid == call->context.tid &&
             (!user32_send(call, hwnd, WM_QUERYOPEN, 0, 0, &open) || open == 0)) {
+            return;
+        }
+
+        if (!zoomed(call, hwnd, false)) {
             return;
         }
 

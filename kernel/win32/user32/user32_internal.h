@@ -570,6 +570,15 @@ void user32_shell_activate_desktop(void);
 /** @brief Whether a window is the shell's desktop, which takes the activation where it is */
 bool user32_shell_is_desktop(uint32_t hwnd);
 
+/**
+ * @brief HSHELL_GETMINRECT, sent to the listening windows as @p hwnd is
+ *        minimized or restored (ADR-216)
+ *
+ * @param[out] rect_out What they left in the block, the window's button
+ * @return true when they left a rectangle that is not empty
+ */
+bool user32_shell_min_rect(const GuiCall *call, uint32_t hwnd, RECT *rect_out);
+
 /** @brief Forget a window's roles as it goes */
 void user32_shell_forget(uint32_t hwnd);
 
@@ -791,6 +800,9 @@ bool user32_take_due_timer(const GuiCall *call, MSG *timer_out);
 /* Show a drag outline over @p rect, replacing any shown, or take it away. */
 void user32_show_outline(RECT rect);
 void user32_hide_outline(void);
+
+/** @brief An outline moved from one rectangle to the other, waiting between frames (ADR-216) */
+void user32_zoom(const GuiCall *call, const RECT *from, const RECT *to);
 
 /* Draw a window's caption buttons again, as they are held down or not. */
 void user32_paint_caption_buttons(uint32_t hwnd);
