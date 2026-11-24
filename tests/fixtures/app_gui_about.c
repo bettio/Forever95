@@ -44,6 +44,7 @@ typedef struct
     const char *lpszClassName;
 } WNDCLASSA;
 
+#define GW_OWNER 4U
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define SW_SHOW 5
 #define COLOR_WINDOW 5
@@ -171,6 +172,7 @@ __declspec(dllimport) int __stdcall ShellAboutA(void *hWnd, const char *szApp,
                                                 const char *szOtherStuff, void *hIcon);
 __declspec(dllimport) int __stdcall ClientToScreen(void *hWnd, POINT *lpPoint);
 __declspec(dllimport) int __stdcall GetWindowTextA(void *hWnd, char *lpString, int nMaxCount);
+__declspec(dllimport) void *__stdcall GetWindow(void *hWnd, unsigned int uCmd);
 
 static const char long_text[] =
     "This text is longer than a window title can hold, and it is one line, as a program's "
@@ -190,6 +192,8 @@ static const char save_text[] = "The text in the Untitled file has changed.\n\nD
 static volatile unsigned long long_text_height;
 static volatile unsigned long long_text_last_ink;
 static volatile int icon_drawn;
+static volatile int long_box_owned;
+static volatile int long_box_whole;
 static volatile int help_box_up;
 static volatile int ampersands_drawn;
 static volatile int widest_placed;
@@ -199,6 +203,25 @@ static volatile int about_stuck;
 
 static const char about_name[] = "Fixture#The first line";
 static const char first_line[] = "The first line";
+
+/* The long text whole, past what a window title holds. */
+static int whole_text(void *control)
+{
+    static char got[sizeof(long_text) + 8];
+
+    got[0] = '\0';
+
+    if (control == 0 || GetWindowTextA(control, got, sizeof(got)) != (int) sizeof(long_text) - 1) {
+        return 0;
+    }
+    for (unsigned index = 0; index < sizeof(long_text); index++) {
+        if (got[index] != long_text[index]) {
+            return 0;
+        }
+    }
+
+    return 1;
+}
 
 static int same(const char *a, const char *b)
 {
@@ -356,6 +379,9 @@ static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int
                 last_line_ink(text, rect.right - rect.left, rect.bottom - rect.top);
         }
         icon_drawn = icon_shown(box);
+        /* Owned by the window it was asked for, its text control answering all of its text. */
+        long_box_owned = GetWindow(box, GW_OWNER) == hwnd;
+        long_box_whole = whole_text(text);
         press(VK_RETURN, SCAN_RETURN);
         return 0;
     }
@@ -474,6 +500,12 @@ void mainCRTStartup(void)
             }
             if (icon_drawn) {
                 bits |= APP_GUI_ABOUT_ICON;
+            }
+            if (long_box_owned) {
+                bits |= APP_GUI_ABOUT_BOX_OWNED;
+            }
+            if (long_box_whole) {
+                bits |= APP_GUI_ABOUT_BOX_TEXT;
             }
         }
 

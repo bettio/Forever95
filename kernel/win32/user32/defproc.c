@@ -62,9 +62,23 @@ static uint32_t on_nccalcsize(const GuiWindow *window, uint32_t lparam)
     return 0;
 }
 
-static uint32_t on_gettext(const GuiWindow *window, uint32_t size, uint32_t buffer)
+/*
+ * A window's text is its title, but for a message box's text control: the
+ * box's whole text, of which its title holds only the start (Q92RUN: 168
+ * characters).
+ */
+static const char *text_of(uint32_t hwnd, const GuiWindow *window)
 {
-    uint32_t length = (uint32_t) strlen(window->title);
+    const char *box_text = user32_message_box_text(hwnd);
+
+    return box_text != NULL ? box_text : window->title;
+}
+
+static uint32_t on_gettext(uint32_t hwnd, const GuiWindow *window, uint32_t size, uint32_t buffer)
+{
+    const char *text = text_of(hwnd, window);
+    uint32_t length = (uint32_t) strlen(text);
+    static const char end = '\0';
 
     if (size == 0) {
         return 0;
@@ -73,12 +87,10 @@ static uint32_t on_gettext(const GuiWindow *window, uint32_t size, uint32_t buff
         length = size - 1;
     }
 
-    char text[GUI_WINDOW_TITLE_SIZE];
-
-    memcpy(text, window->title, length);
-    text[length] = '\0';
-
-    return process_copy_out((void *) (uintptr_t) buffer, text, length + 1) ? length : 0;
+    return process_copy_out((void *) (uintptr_t) buffer, text, length) &&
+                   process_copy_out((void *) (uintptr_t) (buffer + length), &end, 1)
+               ? length
+               : 0;
 }
 
 /*
@@ -1018,10 +1030,10 @@ uint32_t user32_def_window_proc(const GuiCall *call, uint32_t hwnd, uint32_t mes
         result = on_activate(call, hwnd, wparam);
         break;
     case WM_GETTEXT:
-        result = on_gettext(window, wparam, lparam);
+        result = on_gettext(hwnd, window, wparam, lparam);
         break;
     case WM_GETTEXTLENGTH:
-        result = (uint32_t) strlen(window->title);
+        result = (uint32_t) strlen(text_of(hwnd, window));
         break;
     case WM_SETTEXT:
         result = on_settext(call, window, hwnd, lparam);

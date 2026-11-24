@@ -7582,6 +7582,8 @@ static const StatusCheck gui_about_checks[] = {
     {"gui_about_save_prompt", APP_GUI_ABOUT_SAVE_PROMPT},
     {"gui_about_shell_box", APP_GUI_ABOUT_SHELL_BOX},
     {"gui_about_shell_escape", APP_GUI_ABOUT_SHELL_ESCAPE},
+    {"gui_about_box_owned", APP_GUI_ABOUT_BOX_OWNED},
+    {"gui_about_box_text", APP_GUI_ABOUT_BOX_TEXT},
 };
 
 #define GUI_ABOUT_CHECKS_LEN (sizeof(gui_about_checks) / sizeof(gui_about_checks[0]))

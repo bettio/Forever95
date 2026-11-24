@@ -320,10 +320,11 @@ static uint32_t create_child(const GuiCall *call, uint32_t box, const char *clas
  * twelve). The buttons go at half of what is left, rounded left. The
  * box's corner goes where a client that wide would sit centred across the
  * screen in units, which leaves its frame three pixels right of the middle,
- * and 5 units below where the same rule puts it down the screen.
+ * and 5 units below where the same rule puts it down the screen. The box is
+ * owned by the window it was asked for (Q92RUN errbox: own=ow).
  */
-static uint32_t create_box(const GuiCall *call, MessageBoxState *state, const char *text,
-                           const char *caption, uint32_t type)
+static uint32_t create_box(const GuiCall *call, MessageBoxState *state, uint32_t owner,
+                           const char *text, const char *caption, uint32_t type)
 {
     GfxFace face = user32_font_face(gui_gdi_stock(GUI_STOCK_DEFAULT_GUI_FONT));
     int32_t base_x = gui_font_base_width(&face);
@@ -394,6 +395,7 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, const ch
         .instance = USER32_IMAGE_BASE,
         .name = caption,
         .class_name = USER32_DIALOG_CLASS,
+        .parent = owner,
     };
     uint32_t box = user32_create_window(call, &request);
     GuiWindow *window = user32_window(box);
@@ -508,8 +510,9 @@ static uint32_t owner_of(const GuiCall *call, uint32_t owner)
 /*
  * The owner is told of a box coming up over it as Windows 95 tells it
  * (Q21MBOX): disabled first, which takes its focus, then deactivated as the
- * box is shown, then placed behind the box. Once the box has an answer the
- * owner is enabled, and the box's going hands it the foreground back.
+ * box is shown, then placed behind the box it owns. Once the box has an
+ * answer the owner is enabled, and the box's going hands it the foreground
+ * back.
  *
  * From Wine's DIALOG_DoDialogBox (user32/dialog.c), changed November 2026.
  */
@@ -520,11 +523,6 @@ static uint32_t run_box(GuiCall *call, MessageBoxState *state, uint32_t box, uin
 
     bool owner_was_disabled = owner != 0 && user32_enable_window(call, owner, false);
     user32_show(call, box);
-    if (owner != 0) {
-        WINDOWPOS behind = {owner, box, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE};
-
-        user32_send_with(call, owner, WM_WINDOWPOSCHANGING, 0, &behind, sizeof(behind), NULL, NULL);
-    }
     user32_set_focus(
         call, user32_dialog_item(box, state->focus_id != 0 ? state->focus_id : state->default_id));
 
@@ -578,7 +576,7 @@ uint32_t user32_message_box(GuiCall *call, uint32_t owner, const char *text, con
     buttons_of(state, type);
     owner = owner_of(call, owner);
 
-    uint32_t box = create_box(call, state, text, caption, type);
+    uint32_t box = create_box(call, state, owner, text, caption, type);
 
     return box != 0 ? run_box(call, state, box, owner) : 0;
 }
