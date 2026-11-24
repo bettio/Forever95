@@ -4473,10 +4473,9 @@ static void run_shell_hook_checks(const SuiteContext *context)
 static void run_desktop_checks(const SuiteContext *context)
 {
     static const AppCheck desktop_checks[] = {
-        {"desktop_progman", APP_DESKTOP_PROGMAN},
-        {"desktop_view", APP_DESKTOP_VIEW},
-        {"desktop_items", APP_DESKTOP_ITEMS},
-        {"desktop_state", APP_DESKTOP_STATE},
+        {"desktop_progman", APP_DESKTOP_PROGMAN}, {"desktop_view", APP_DESKTOP_VIEW},
+        {"desktop_items", APP_DESKTOP_ITEMS},     {"desktop_state", APP_DESKTOP_STATE},
+        {"desktop_menus", APP_DESKTOP_MENUS},
     };
 
     run_self_checking_application(context, desktop_checks,
@@ -4775,6 +4774,7 @@ static void run_gui_taskbar_checks(const SuiteContext *context)
         {"shell_bar", APP_SHELL_BAR},           {"shell_started", APP_SHELL_STARTED},
         {"shell_buttons", APP_SHELL_BUTTONS},   {"shell_shut_down", APP_SHELL_SHUT_DOWN},
         {"shell_minimize", APP_SHELL_MINIMIZE}, {"shell_topmost", APP_SHELL_TOPMOST},
+        {"shell_band", APP_SHELL_BAND},
     };
 
     run_volume_checks(context, shell_checks, sizeof(shell_checks) / sizeof(shell_checks[0]), 2,

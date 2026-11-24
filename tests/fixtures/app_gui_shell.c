@@ -15,7 +15,9 @@
  * copy's to the front with their taskbar buttons, finds that the button of
  * the window in front leaves it as it is (run 9's A04), restores the copy's
  * window minimized off the screen (ARW_HIDE) with its button, finds the
- * topmost bar over a window moved onto it, and ends the shell, which gives
+ * topmost bar over a window moved onto it, chooses Minimize All Windows,
+ * then Undo Minimize All, then Cascade from the band's menu, which take the
+ * three windows with buttons and only those, and ends the shell, which gives
  * minimized windows their desktop place back. Four buttons share the bar,
  * each in the order its window came; a hidden window, an untitled one and
  * an owned one, made first, get none. Started as CHILD.EXE, it is that
@@ -156,6 +158,8 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
 #define MOUSEEVENTF_MOVE 0x0001UL
 #define MOUSEEVENTF_LEFTDOWN 0x0002UL
 #define MOUSEEVENTF_LEFTUP 0x0004UL
+#define MOUSEEVENTF_RIGHTDOWN 0x0008UL
+#define MOUSEEVENTF_RIGHTUP 0x0010UL
 #define MOUSEEVENTF_ABSOLUTE 0x8000UL
 #define KEYEVENTF_KEYUP 0x0002UL
 #define VK_RETURN 0x0D
@@ -184,8 +188,14 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
 #define START_X 29
 #define FIRST_BUTTON_X 122
 #define FOURTH_BUTTON_X 506
+/* With three buttons, 160 wide, the band is free from x 549 to 571. */
+#define BAND_FREE_X 560
+/* Cascaded in the 640x452 work area: steps of 22, each 452 / 66 = 6 steps smaller (Q80SHL). */
+#define CASCADE_STEP 22
+#define CASCADE_WIDTH 508
+#define CASCADE_HEIGHT 320
 
-/* Long enough for the shell to have listed the windows again (it looks every 500 ms). */
+/* Long enough for the shell to have heard of a window and answered (its notices are posted). */
 #define POLL_WAIT_MS 1200UL
 #define STEP_MS 20UL
 #define FOUND_MS 5000UL
@@ -194,6 +204,9 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
 void mainCRTStartup(void);
 
 static void *own_window;
+static void *extra[2];
+/* Made first, these get no button: a hidden window, an untitled one and an owned one. */
+static void *unlisted[3];
 /* The copy started from the menu ends when its window goes. */
 static int quits_on_destroy;
 
@@ -265,6 +278,17 @@ static void click(long x, long y)
     mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
 }
 
+/* A right press and release at a point of the screen. */
+static void right_click(long x, long y)
+{
+    unsigned long dx = ((unsigned long) x * 65536UL + 639UL) / 640UL;
+    unsigned long dy = ((unsigned long) y * 65536UL + 479UL) / 480UL;
+
+    mouse_event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE, dx, dy, 0, 0);
+    mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, 0);
+    mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, 0);
+}
+
 static void tap(unsigned char key)
 {
     keybd_event(key, 0, 0, 0);
@@ -301,6 +325,62 @@ static int rect_is(const RECT *rect, long left, long top, long right, long botto
 {
     return rect->left == left && rect->top == top && rect->right == right &&
            rect->bottom == bottom;
+}
+
+/* The band's menu opened on its free space, and an item chosen by its letter (SA3:44-50). */
+static void band_choose(unsigned char key)
+{
+    right_click(BAND_FREE_X, BAR_MIDDLE);
+    wait_pumping(MENU_WAIT_MS);
+    tap(key);
+    wait_pumping(POLL_WAIT_MS);
+}
+
+static int tasks_iconic(int iconic)
+{
+    return (IsIconic(own_window) != 0) == iconic && (IsIconic(extra[0]) != 0) == iconic &&
+           (IsIconic(extra[1]) != 0) == iconic;
+}
+
+/* One of the cascade's places: step 0, 1 or 2 from the corner, each window the same size. */
+static int cascade_step(void *window)
+{
+    RECT placed;
+
+    if (!GetWindowRect(window, &placed) || placed.left != placed.top ||
+        placed.left % CASCADE_STEP != 0 || placed.left / CASCADE_STEP > 2 ||
+        placed.right - placed.left != CASCADE_WIDTH ||
+        placed.bottom - placed.top != CASCADE_HEIGHT) {
+        return -1;
+    }
+
+    return (int) (placed.left / CASCADE_STEP);
+}
+
+/*
+ * Minimize All Windows minimizes the windows with buttons and leaves the
+ * others; Undo Minimize All restores them; Cascade places the three, one a
+ * step, and moves neither a window without a button nor the bar.
+ */
+static int band_menu_works(void *bar)
+{
+    RECT placed;
+    int steps;
+
+    band_choose('M');
+    if (!tasks_iconic(1) || IsIconic(unlisted[1])) {
+        return 0;
+    }
+    band_choose('U');
+    if (!tasks_iconic(0)) {
+        return 0;
+    }
+    band_choose('C');
+    steps = (1 << cascade_step(own_window)) | (1 << cascade_step(extra[0])) |
+            (1 << cascade_step(extra[1]));
+
+    return steps == 7 && GetWindowRect(unlisted[1], &placed) && placed.left == 300 &&
+           placed.top == 250 && GetWindowRect(bar, &placed) && rect_is(&placed, -2, BAR_TOP, 642, 482);
 }
 
 /* Started from the shortcut, the program is C:\WINDOWS\CHILD.EXE. */
@@ -408,6 +488,10 @@ static unsigned long use_shell(void *shell_process)
     gone(0, CHILD_TITLE);
     wait_pumping(POLL_WAIT_MS);
 
+    if (band_menu_works(bar)) {
+        checks |= APP_SHELL_BAND;
+    }
+
     /* The shell ended as its message loop ends. */
     PostMessageA(bar, WM_QUIT, 0, 0);
     if (WaitForSingleObject(shell_process, FOUND_MS) == WAIT_OBJECT_0 &&
@@ -426,8 +510,6 @@ void mainCRTStartup(void)
     static char command[] = "SHELL.EXE";
     WNDCLASSA class_info = {0, (void *) procedure, 0, 0, 0, 0, 0, 0, 0, "ShellUser"};
     PROCESS_INFORMATION shell;
-    void *extra[2];
-    void *unlisted[3];
     unsigned long checks = 0;
 
     class_info.hInstance = GetModuleHandleA(0);

@@ -6,3 +6,10 @@ GetWindowRect@8
 GetWindowLongA@8
 GetWindow@8
 SendMessageA@16
+mouse_event@20
+keybd_event@16
+GetMenuItemCount@4
+GetMenuStringA@20
+GetMenuState@12
+GetMenuDefaultItem@12
+GetSubMenu@8

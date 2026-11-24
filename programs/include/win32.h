@@ -476,6 +476,13 @@ __declspec(dllimport) BOOL WINAPI PostMessageA(HWND hWnd, UINT Msg, WPARAM wPara
 __declspec(dllimport) BOOL WINAPI TrackPopupMenu(HMENU hMenu, UINT uFlags, int x, int y,
                                                  int nReserved, HWND hWnd, const RECT *prcRect);
 __declspec(dllimport) BOOL WINAPI DestroyMenu(HMENU hMenu);
+__declspec(dllimport) BOOL WINAPI SetMenuDefaultItem(HMENU hMenu, UINT uItem, UINT fByPos);
+#define MDITILE_VERTICAL 0x0000U
+#define MDITILE_HORIZONTAL 0x0001U
+__declspec(dllimport) WORD WINAPI CascadeWindows(HWND hwndParent, UINT wHow, const RECT *lpRect,
+                                                 UINT cKids, const HWND *lpKids);
+__declspec(dllimport) WORD WINAPI TileWindows(HWND hwndParent, UINT wHow, const RECT *lpRect,
+                                              UINT cKids, const HWND *lpKids);
 __declspec(dllimport) BOOL WINAPI DrawFrameControl(HDC hdc, RECT *lprc, UINT uType, UINT uState);
 __declspec(dllimport) BOOL WINAPI DrawIconEx(HDC hdc, int xLeft, int yTop, HICON hIcon, int cxWidth,
                                              int cyWidth, UINT istepIfAniCur,

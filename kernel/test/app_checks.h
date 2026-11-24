@@ -1401,6 +1401,7 @@
 #define APP_DESKTOP_VIEW 0x0002
 #define APP_DESKTOP_ITEMS 0x0004
 #define APP_DESKTOP_STATE 0x0008
+#define APP_DESKTOP_MENUS 0x0010
 
 /* user.send_threads, one bit per check the program sending between its threads makes (ADR-202). */
 #define APP_SEND_IDLE 0x0001
@@ -1647,6 +1648,7 @@
 #define APP_SHELL_SHUT_DOWN 0x0008
 #define APP_SHELL_MINIMIZE 0x0010
 #define APP_SHELL_TOPMOST 0x0020
+#define APP_SHELL_BAND 0x0040
 
 /* gui.topmost: the topmost band (ADR-187). */
 #define APP_TOPMOST_CREATE 0x0001

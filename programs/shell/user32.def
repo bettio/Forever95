@@ -56,3 +56,6 @@ DrawFocusRect@8
 GetCursorPos@4
 ScreenToClient@8
 WinHelpA@16
+CascadeWindows@20
+TileWindows@20
+SetMenuDefaultItem@12

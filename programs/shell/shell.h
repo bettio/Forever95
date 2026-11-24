@@ -73,6 +73,8 @@ HWND shell_desktop(void);
 BOOL shell_tray_make(Shell *shell);
 void shell_tray_end(void);
 void shell_tray_icons_changed(int count);
+/* No button pressed: the desktop is active (SV3:127). */
+void shell_tray_none_active(void);
 
 /* The Start button's place, the bar's top being SHELL_BAR_TOP. */
 RECT shell_start_rect(void);

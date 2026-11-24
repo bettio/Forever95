@@ -12734,6 +12734,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: shell_shut_down PASS"
             "CHECK: shell_minimize PASS"
             "CHECK: shell_topmost PASS"
+            "CHECK: shell_band PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"
@@ -12768,6 +12769,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: desktop_view PASS"
             "CHECK: desktop_items PASS"
             "CHECK: desktop_state PASS"
+            "CHECK: desktop_menus PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

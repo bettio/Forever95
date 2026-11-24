@@ -15,7 +15,10 @@
  * button (304, BS_BITMAP), the task band MSTaskSwWClass with its
  * SysTabControl32 of owner-drawn buttons, and TrayNotifyWnd (303) holding the
  * clock. The buttons come from the window system's notices to the task list
- * (RegisterShellHook type 3, ADR-216); nothing is polled.
+ * (RegisterShellHook type 3, ADR-216); nothing is polled. A right press on
+ * the band's or the tray's free space opens the band's menu (SA3:44-50,
+ * 88-96): the arrangements, Minimize All Windows and its undoing, and
+ * Properties, grayed until Taskbar Properties is built.
  */
 
 #include "shell.h"
@@ -69,6 +72,27 @@
 #define HSHELL_TASKMAN 7
 #define BUTTON_ICON 16
 #define TITLE_SIZE 128
+#define WM_ACTIVATE 0x0006U
+#define WA_INACTIVE 0
+#define WM_RBUTTONUP 0x0205U
+#define GWL_STYLE (-16)
+#define WS_MINIMIZEBOX 0x00020000UL
+#define SW_SHOWMINNOACTIVE 7
+#define MF_DISABLED 0x0002U
+#define TPM_RIGHTBUTTON 0x0002U
+#define TASKS_MAX 64
+
+/* The band's menu's commands. */
+enum
+{
+    BAND_ADJUST_DATE_TIME = 1,
+    BAND_CASCADE,
+    BAND_TILE_HORIZONTALLY,
+    BAND_TILE_VERTICALLY,
+    BAND_MINIMIZE_ALL,
+    BAND_UNDO_MINIMIZE_ALL,
+    BAND_PROPERTIES
+};
 
 static Shell *tray_shell;
 static HWND tray;
@@ -79,6 +103,10 @@ static HWND notify_area;
 static HWND clock;
 static UINT shellhook;
 static HGDIOBJ start_picture;
+/* The windows Minimize All Windows minimized, top first, while it can be undone. */
+static HWND minimized_all[TASKS_MAX];
+static int minimized_all_count;
+static BOOL undo_ready;
 /* The pushed button's face, white and grey by (x + y) parity (pix A03). */
 static HBRUSH dither;
 
@@ -194,6 +222,10 @@ static void hear(UINT code, HWND window)
         break;
     case HSHELL_WINDOWACTIVATED:
         show_active(window);
+        /* A window brought back some other way ends what Undo Minimize All would undo (PROVISIONAL). */
+        if (window != 0 && tab_of(window) >= 0) {
+            undo_ready = FALSE;
+        }
         break;
     case HSHELL_REDRAW:
         retitle(window);
@@ -232,6 +264,125 @@ static void add_existing(void)
         }
     }
     show_active(GetForegroundWindow());
+}
+
+/* The windows with buttons, top first, as the arrangements take them (SA3:173-176, 209-212). */
+static BOOL WINAPI list_task(HWND window, LPARAM parameter)
+{
+    HWND *found = (HWND *) parameter;
+
+    if (tab_of(window) < 0) {
+        return TRUE;
+    }
+    for (int index = 0; index < TASKS_MAX; index++) {
+        if (found[index] == 0) {
+            found[index] = window;
+            break;
+        }
+    }
+
+    return TRUE;
+}
+
+static int tasks_top_first(HWND *found)
+{
+    int count = 0;
+
+    for (int index = 0; index < TASKS_MAX; index++) {
+        found[index] = 0;
+    }
+    EnumWindows(list_task, (LPARAM) found);
+    while (count < TASKS_MAX && found[count] != 0) {
+        count++;
+    }
+
+    return count;
+}
+
+/*
+ * Every window with a button and a minimize box, minimized without the
+ * activation, off the screen as ARW_HIDE puts them (SA3:52-59); the list is
+ * kept for Undo Minimize All, which restores them bottom first (PROVISIONAL:
+ * the undoing's order was not measured).
+ */
+static void minimize_all(void)
+{
+    HWND found[TASKS_MAX];
+    int count = tasks_top_first(found);
+
+    minimized_all_count = 0;
+    for (int index = 0; index < count; index++) {
+        HWND window = found[index];
+
+        if (IsIconic(window) ||
+            (GetWindowLongA(window, GWL_STYLE) & (LONG) WS_MINIMIZEBOX) == 0) {
+            continue;
+        }
+        minimized_all[minimized_all_count++] = window;
+        ShowWindow(window, SW_SHOWMINNOACTIVE);
+    }
+    undo_ready = TRUE;
+}
+
+static void undo_minimize_all(void)
+{
+    for (int index = minimized_all_count - 1; index >= 0; index--) {
+        if (IsIconic(minimized_all[index])) {
+            ShowWindow(minimized_all[index], SW_RESTORE);
+        }
+    }
+    minimized_all_count = 0;
+    undo_ready = FALSE;
+}
+
+/*
+ * The band's menu at the pointer, the tray active so that no window is
+ * (SA3:40). After Minimize All the arrangements and Minimize All are grayed,
+ * and Undo Minimize All follows (SA3:88-96). Over the clock it starts with
+ * Adjust Date/Time, as Explorer's does, grayed until there is a Date/Time box
+ * (its separator PROVISIONAL).
+ */
+static void band_menu(BOOL over_clock)
+{
+    HMENU menu = CreatePopupMenu();
+    UINT spent = undo_ready ? MF_GRAYED | MF_DISABLED : 0;
+    HWND found[TASKS_MAX];
+    POINT pointer;
+    UINT chosen;
+    int count;
+
+    GetCursorPos(&pointer);
+    if (over_clock) {
+        AppendMenuA(menu, MF_STRING | MF_GRAYED | MF_DISABLED, BAND_ADJUST_DATE_TIME,
+                    "&Adjust Date/Time");
+        AppendMenuA(menu, MF_SEPARATOR, 0, 0);
+    }
+    AppendMenuA(menu, MF_STRING | spent, BAND_CASCADE, "&Cascade");
+    AppendMenuA(menu, MF_STRING | spent, BAND_TILE_HORIZONTALLY, "Tile &Horizontally");
+    AppendMenuA(menu, MF_STRING | spent, BAND_TILE_VERTICALLY, "Tile &Vertically");
+    AppendMenuA(menu, MF_SEPARATOR, 0, 0);
+    AppendMenuA(menu, MF_STRING | spent, BAND_MINIMIZE_ALL, "&Minimize All Windows");
+    if (undo_ready) {
+        AppendMenuA(menu, MF_STRING, BAND_UNDO_MINIMIZE_ALL, "&Undo Minimize All");
+    }
+    AppendMenuA(menu, MF_SEPARATOR, 0, 0);
+    AppendMenuA(menu, MF_STRING | MF_GRAYED | MF_DISABLED, BAND_PROPERTIES, "P&roperties");
+    SetForegroundWindow(tray);
+    chosen = (UINT) TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_RIGHTBUTTON | TPM_RETURNCMD,
+                                   pointer.x, pointer.y, 0, tray, 0);
+    DestroyMenu(menu);
+
+    count = tasks_top_first(found);
+    if (chosen == BAND_CASCADE) {
+        CascadeWindows(0, 0, 0, (UINT) count, found);
+    } else if (chosen == BAND_TILE_HORIZONTALLY || chosen == BAND_TILE_VERTICALLY) {
+        TileWindows(0, chosen == BAND_TILE_HORIZONTALLY ? MDITILE_HORIZONTAL : MDITILE_VERTICAL,
+                    0, (UINT) count, found);
+    } else if (chosen == BAND_MINIMIZE_ALL) {
+        minimize_all();
+    } else if (chosen == BAND_UNDO_MINIMIZE_ALL) {
+        undo_minimize_all();
+    }
 }
 
 /* A press on a button brings its window up, restored if it was minimized. */
@@ -303,6 +454,11 @@ static void draw_button(const DRAWITEMSTRUCT *draw)
 
 static LRESULT WINAPI band_procedure(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
 {
+    /* The band past its buttons, or with none, opens the band's menu as the tray does. */
+    if (message == WM_RBUTTONUP) {
+        band_menu(FALSE);
+        return 0;
+    }
     if (message == WM_DRAWITEM) {
         draw_button((const DRAWITEMSTRUCT *) lparam);
         return TRUE;
@@ -334,6 +490,8 @@ static LRESULT WINAPI band_procedure(HWND hwnd, UINT message, WPARAM wparam, LPA
             if (window_of_tab(index) != 0) {
                 PostMessageA(window_of_tab(index), WM_POPUPSYSTEMMENU, 0,
                              (pointer.x & 0xFFFF) | (pointer.y << 16));
+            } else {
+                band_menu(FALSE);
             }
         }
         return 0;
@@ -345,6 +503,10 @@ static LRESULT WINAPI band_procedure(HWND hwnd, UINT message, WPARAM wparam, LPA
 /* The time as the clock shows it, "h:mm AM", black and in the middle (pix D01). */
 static LRESULT WINAPI clock_procedure(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
 {
+    if (message == WM_RBUTTONUP) {
+        band_menu(TRUE);
+        return 0;
+    }
     if (message == WM_PAINT) {
         PAINTSTRUCT paint;
         HDC dc = BeginPaint(hwnd, &paint);
@@ -399,6 +561,14 @@ static LRESULT WINAPI tray_procedure(HWND hwnd, UINT message, WPARAM wparam, LPA
     }
     if (message == WM_MENUCHAR) {
         return shell_start_char(wparam, lparam);
+    }
+    if (message == WM_RBUTTONUP) {
+        band_menu(FALSE);
+        return 0;
+    }
+    /* No button is pressed while the tray is active (SA3:40). */
+    if (message == WM_ACTIVATE && LOWORD(wparam) != WA_INACTIVE) {
+        show_active(0);
     }
     if (message == WM_MEASUREITEM) {
         shell_start_measure((MEASUREITEMSTRUCT *) lparam);
@@ -557,6 +727,11 @@ void shell_tray_end(void)
     if (dither != 0) {
         DeleteObject(dither);
     }
+}
+
+void shell_tray_none_active(void)
+{
+    show_active(0);
 }
 
 RECT shell_start_rect(void)
