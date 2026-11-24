@@ -176,6 +176,7 @@
 #define DLL_SYSTEM_ORDINALS_SUITE "dll.system_ordinals"
 #define USER_SEND_THREADS_SUITE "user.send_threads"
 #define GUI_CLOSE_WINDOW_SUITE "gui.close_window"
+#define GUI_ACTIVATION_SUITE "gui.activation"
 #define GUI_ARRANGE_SUITE "gui.arrange"
 #define SHELL_UNNAMED_SUITE "shell.unnamed"
 #define SHELL_RUN_BOX_SUITE "shell.run_box"
@@ -4426,6 +4427,23 @@ static void run_send_threads_checks(const SuiteContext *context)
 
     run_self_checking_application(context, send_checks,
                                   sizeof(send_checks) / sizeof(send_checks[0]));
+}
+
+static void run_activation_checks(const SuiteContext *context)
+{
+    static const AppCheck activation_checks[] = {
+        {"activation_destroy", APP_GUI_ACTIVATION_DESTROY},
+        {"activation_hide", APP_GUI_ACTIVATION_HIDE},
+        {"activation_minimize", APP_GUI_ACTIVATION_MINIMIZE},
+        {"activation_disable", APP_GUI_ACTIVATION_DISABLE},
+        {"activation_bottom", APP_GUI_ACTIVATION_BOTTOM},
+        {"activation_last", APP_GUI_ACTIVATION_LAST},
+        {"activation_fallback", APP_GUI_ACTIVATION_FALLBACK},
+        {"activation_owner", APP_GUI_ACTIVATION_OWNER},
+    };
+
+    run_self_checking_application(context, activation_checks,
+                                  sizeof(activation_checks) / sizeof(activation_checks[0]));
 }
 
 static void run_close_window_checks(const SuiteContext *context)
@@ -9654,6 +9672,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_send_threads_checks(context);
     } else if (strcmp(name, GUI_CLOSE_WINDOW_SUITE) == 0) {
         run_close_window_checks(context);
+    } else if (strcmp(name, GUI_ACTIVATION_SUITE) == 0) {
+        run_activation_checks(context);
     } else if (strcmp(name, GUI_ARRANGE_SUITE) == 0) {
         run_arrange_checks(context);
     } else if (strcmp(name, SHELL_UNNAMED_SUITE) == 0) {

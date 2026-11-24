@@ -61,6 +61,11 @@ typedef struct User32Desktop
     /* The foreground window and the one with the keyboard focus, or 0. */
     uint32_t active;
     uint32_t focus;
+    /*
+     * The window that was active before the active one, given the
+     * foreground back when the active one goes (ADR-215), or 0.
+     */
+    uint32_t previous_active;
     /* The window every pointer message goes to while it holds it, or 0. */
     uint32_t capture;
     GuiPointer pointer;

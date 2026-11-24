@@ -11932,6 +11932,41 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Who takes the activation when the active window goes, as Q83ACT
+    # measured it: the window active before it, and never the topmost tool
+    # window above everything (ADR-215).
+    forever95_build_pe_fixture(
+        NAME app_gui_activation
+        SOURCE app_gui_activation.c
+        DEF kernel32_gui_activation.def
+        LIBRARIES user32_gui_activation.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_activation_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.activation
+        ALSO_CPU 486
+        APP "${gui_activation_fixture}"
+        LABELS "gui"
+        EXPECT
+            "TEST_BEGIN: gui.activation"
+            "CHECK: activation_destroy PASS"
+            "CHECK: activation_hide PASS"
+            "CHECK: activation_minimize PASS"
+            "CHECK: activation_disable PASS"
+            "CHECK: activation_bottom PASS"
+            "CHECK: activation_last PASS"
+            "CHECK: activation_fallback PASS"
+            "CHECK: activation_owner PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # CloseWindow as Q80SHL's close phase measured it: any live window
     # minimized, the activation moved even from a window that was not active, a
     # child's bar in its parent, another thread's window shown, minimized and

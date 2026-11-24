@@ -480,6 +480,9 @@ static void gain_foreground(const GuiCall *call, uint32_t hwnd, uint32_t previou
     uint32_t named = same_application ? previous : 0;
 
     state->active = hwnd;
+    if (previous != hwnd) {
+        state->previous_active = previous;
+    }
     gui_window_raise(&state->windows, window);
 
     if (!same_application) {
@@ -508,20 +511,59 @@ static void hand_over(const GuiCall *call, uint32_t hwnd, uint32_t later, uint32
     gain_foreground(call, hwnd, previous, previous_tid, how);
 }
 
-/* The topmost visible window but one, which takes the foreground when it goes. */
-static uint32_t next_foreground(uint32_t leaving)
+/* A window the foreground can go to: shown, enabled, not minimized, and not a dropped list. */
+static bool can_take_foreground(const GuiWindow *window, uint32_t leaving)
 {
-    GuiWindows *windows = &user32_desktop()->windows;
+    return window->hwnd != leaving && window->visible && !is_child(window) &&
+           (window->style & (WS_DISABLED | WS_MINIMIZE)) == 0 && !is_dropped_list(window);
+}
+
+/*
+ * Who takes the foreground when the active window is destroyed, hidden or
+ * minimized. An owned window's owner comes first (Q83ACT's destroyed popup,
+ * 83:307-308; Q30DRAW's scr_uncover, whose owner had never been active;
+ * PROVISIONAL for hide and minimize). Then the window that was active before
+ * it, whatever lies between them in the stack (Q83ACT, every case; Q83TRAY;
+ * Q84HOOK; TASKMAN's close), while it can still take it. Otherwise the
+ * topmost window that could, owned by nothing and no tool window, the leaving
+ * one's own thread's first: that is PROVISIONAL, as the window active before
+ * was there in every case run 9 measured.
+ */
+static uint32_t next_active(uint32_t leaving)
+{
+    User32Desktop *state = user32_desktop();
+    const GuiWindow *going = user32_window(leaving);
+    const GuiWindow *previous = user32_window(state->previous_active);
+
+    if (going != NULL) {
+        const GuiWindow *owner = user32_window(going->owner_hwnd);
+
+        if (owner != NULL && can_take_foreground(owner, leaving)) {
+            return owner->hwnd;
+        }
+    }
+    if (previous != NULL && can_take_foreground(previous, leaving)) {
+        return previous->hwnd;
+    }
+
+    uint32_t tid = owner_tid_of(leaving);
+    uint32_t other = 0;
 
     for (uint32_t depth = 0;; depth++) {
-        const GuiWindow *window = gui_window_at_depth(windows, depth);
+        const GuiWindow *window = gui_window_at_depth(&state->windows, depth);
 
         if (window == NULL) {
-            return 0;
+            return other;
         }
-        if (window->visible && window->hwnd != leaving && !is_dropped_list(window) &&
-            (window->style & WS_MINIMIZE) == 0) {
+        if (!can_take_foreground(window, leaving) || window->owner_hwnd != 0 ||
+            (window->ex_style & WS_EX_TOOLWINDOW) != 0) {
+            continue;
+        }
+        if (window->owner_tid == tid) {
             return window->hwnd;
+        }
+        if (other == 0) {
+            other = window->hwnd;
         }
     }
 }
@@ -643,7 +685,7 @@ static void hand_on_foreground(const GuiCall *call, uint32_t hwnd)
     }
 
     uint32_t tid = owner_tid_of(hwnd);
-    uint32_t next = next_foreground(hwnd);
+    uint32_t next = next_active(hwnd);
 
     lose_foreground(call, hwnd, next);
     if (next == 0) {
@@ -881,7 +923,7 @@ void user32_minimized_gives_way(const GuiCall *call, uint32_t hwnd)
     }
 
     uint32_t tid = owner_tid_of(hwnd);
-    uint32_t next = next_foreground(hwnd);
+    uint32_t next = next_active(hwnd);
 
     lose_foreground(call, hwnd, next);
     if (next != 0) {
@@ -1472,6 +1514,9 @@ static void free_family(const GuiCall *call, uint32_t hwnd)
     }
     if (state->capture == hwnd) {
         state->capture = 0;
+    }
+    if (state->previous_active == hwnd) {
+        state->previous_active = 0;
     }
 
     window = user32_window(hwnd);
@@ -2383,6 +2428,12 @@ void user32_release_process(uint32_t pid)
 
     if (capture != NULL && capture->owner_pid == pid) {
         state->capture = 0;
+    }
+
+    const GuiWindow *previous = user32_window(state->previous_active);
+
+    if (previous != NULL && previous->owner_pid == pid) {
+        state->previous_active = 0;
     }
 
     RECT *exposed = state->released;

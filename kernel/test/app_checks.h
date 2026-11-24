@@ -1335,6 +1335,16 @@
 #define APP_CLOSE_DEAD 0x0400
 #define APP_CLOSE_STACK_BALANCE 0x0800
 
+/* gui.activation, one bit per case of Q83ACT's the activation program replays (ADR-215). */
+#define APP_GUI_ACTIVATION_DESTROY 0x0001
+#define APP_GUI_ACTIVATION_HIDE 0x0002
+#define APP_GUI_ACTIVATION_MINIMIZE 0x0004
+#define APP_GUI_ACTIVATION_DISABLE 0x0008
+#define APP_GUI_ACTIVATION_BOTTOM 0x0010
+#define APP_GUI_ACTIVATION_LAST 0x0020
+#define APP_GUI_ACTIVATION_FALLBACK 0x0040
+#define APP_GUI_ACTIVATION_OWNER 0x0080
+
 /* user.send_threads, one bit per check the program sending between its threads makes (ADR-202). */
 #define APP_SEND_IDLE 0x0001
 #define APP_SEND_TIMEOUT_IDLE 0x0002
