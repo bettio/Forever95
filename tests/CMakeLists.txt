@@ -299,6 +299,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_shell_hook.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_switch.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_switch.c"
+        "${CMAKE_SOURCE_DIR}/programs/shell/link.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_shell_link.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_gdi.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_input.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_input.c"
@@ -311,7 +313,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_shell_hook gui_switch gui_dialog input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_shell_hook gui_switch shell_link gui_dialog input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -324,6 +326,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/components/include/forever95/*.h"
         "${CMAKE_SOURCE_DIR}/components/fat/match.h"
         "${CMAKE_SOURCE_DIR}/programs/init/hive.h"
+        "${CMAKE_SOURCE_DIR}/programs/shell/link.h"
         "${CMAKE_SOURCE_DIR}/tests/host/*.h")
 
     # Which strikes the font table holds: the committed ones, or Windows 95's
@@ -362,6 +365,7 @@ if(FOREVER95_HOST_CC)
                 -I "${CMAKE_SOURCE_DIR}/components/include/forever95"
                 -I "${CMAKE_SOURCE_DIR}/components/include"
                 -I "${CMAKE_SOURCE_DIR}/programs/init"
+                -I "${CMAKE_SOURCE_DIR}/programs/shell"
                 -I "${CMAKE_SOURCE_DIR}/kernel/arch/i386"
                 -I "${CMAKE_SOURCE_DIR}/kernel/gfx"
                 -I "${FOREVER95_GENERATED_DIR}"
@@ -14395,6 +14399,15 @@ add_test(NAME tools.third_party
 set_tests_properties(tools.third_party PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "third_party: PASS")
+
+# The shortcuts the disks carry (tools/shell_link.py), held on the two links
+# Windows 95 made for run 10's Q94PM, which it writes again byte for byte.
+add_test(NAME tools.shell_link
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_shell_link.py"
+            "${CMAKE_SOURCE_DIR}/tools" "${CMAKE_SOURCE_DIR}/w95tests/REF/OSR2/RESULTS/AUTO/Q94PM.TXT")
+set_tests_properties(tools.shell_link PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "shell_link: PASS")
 
 # The C: drive a boot carries (ADR-180): a manifest of my own made into a
 # disk of the guest's shape, its kept pages exactly the ones holding

@@ -164,7 +164,28 @@ def main():
                and "TMP          <DIR>" in listing.stdout and "B        TXT         5" in listing.stdout,
                "the included manifest's entries and the including one's: %r" % listing.stdout)
 
+        # A name with a space, in quotes, and a link to a file the disk holds (ADR-221).
+        linked = os.path.join(work, "linked.txt")
+        write(linked, "include c.txt\ndir \"W95T\\Start Menu\"\n"
+              "link \"W95T\\Start Menu\\Rev.lnk\" W95T\\REV.TXT\n")
+        linked_raw = os.path.join(work, "linked.img")
+        expect(tool.main([linked, os.path.join(work, "LINKED.DSK"), "--raw", linked_raw]) == 0,
+               "a manifest with a quoted name and a link")
+        copied = os.path.join(work, "Rev.lnk")
+        copy = mtools(["mcopy", "-i", linked_raw + "@@32256", "::/W95T/Start Menu/Rev.lnk", copied])
+        shortcut = b""
+        if copy.returncode == 0:
+            with open(copied, "rb") as handle:
+                shortcut = handle.read()
+        expect(shortcut[:4] == b"\x4c\0\0\0" and b"C:\\W95T\\REV.TXT\0" in shortcut
+               and b"..\\REV.TXT" in shortcut,
+               "the link names its target and reaches it from its folder: %r" % shortcut)
+
         bad = os.path.join(work, "bad.txt")
+        write(bad, "dir W95T\nlink W95T\\A.LNK W95T\\NONE.TXT\n")
+        refused(tool, bad, out, "which no file before it is", "a link to nothing on the disk")
+        write(bad, "dir \"W95T\n")
+        refused(tool, bad, out, "a quote is not closed", "an open quote")
         write(bad, "dir W95T\nfile W95T\\A.TXT missing.txt\n")
         refused(tool, bad, out, "no file", "a missing source")
         write(bad, "dir W95T extra\n")

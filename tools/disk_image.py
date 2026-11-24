@@ -23,6 +23,11 @@ The manifest says what the disk holds, one entry a line:
 
   dir  W95T\\TMP          a directory, its parents first
   file W95T\\REV.TXT rev.txt   a file, copied from beside the manifest
+  link "WINDOWS\\Start Menu\\Programs\\Calculator.lnk" WINDOWS\\CALC.EXE
+                          a shortcut to a file the disk holds, as Windows 95's
+                          shell writes one (tools/shell_link.py, ADR-221)
+
+A name with a space in it is written in double quotes.
 
 mtools writes the volume (it is on the PATH through tools/env.sh), with
 every time it writes fixed by SOURCE_DATE_EPOCH, and the volume's serial
@@ -51,6 +56,12 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import shell_link  # noqa: E402
 
 SECTOR = 512
 PAGE = 4096
@@ -90,16 +101,41 @@ class DiskError(Exception):
     """A manifest or a tool run that cannot make the disk."""
 
 
+def split_fields(text):
+    """A line's fields, split at spaces outside double quotes, the quotes dropped."""
+    fields = []
+    field = None
+    quoted = False
+    for character in text:
+        if character == '"':
+            quoted = not quoted
+            field = field or ""
+        elif character.isspace() and not quoted:
+            if field is not None:
+                fields.append(field)
+            field = None
+        else:
+            field = (field or "") + character
+    if quoted:
+        raise DiskError("a quote is not closed")
+    if field is not None:
+        fields.append(field)
+    return fields
+
+
 def read_entries(path, including):
     """A manifest's entries, each included manifest's in its place; @p including holds the chain."""
     entries = []
     base = os.path.dirname(os.path.abspath(path))
     with open(path, encoding="utf-8") as handle:
         for number, line in enumerate(handle, 1):
-            fields = line.split("#", 1)[0].split()
+            where = "%s:%d" % (path, number)
+            try:
+                fields = split_fields(line.split("#", 1)[0])
+            except DiskError as error:
+                raise DiskError("%s: %s" % (where, error))
             if not fields:
                 continue
-            where = "%s:%d" % (path, number)
             if fields[0] == "include" and len(fields) == 2:
                 included = os.path.abspath(os.path.join(base, fields[1]))
                 if included in including:
@@ -115,9 +151,11 @@ def read_entries(path, including):
                 if not os.path.isfile(source):
                     raise DiskError("%s: no file %s" % (where, source))
                 entries.append(("file", fields[1], source))
+            elif fields[0] == "link" and len(fields) == 3:
+                entries.append(("link", fields[1], fields[2]))
             else:
-                raise DiskError("%s: an entry is \"dir PATH\", \"file PATH SOURCE\" or "
-                                "\"include MANIFEST\"" % where)
+                raise DiskError("%s: an entry is \"dir PATH\", \"file PATH SOURCE\", "
+                                "\"link PATH TARGET\" or \"include MANIFEST\"" % where)
             name = fields[1]
             if name.startswith("\\") or "/" in name or ".." in name.split("\\"):
                 raise DiskError("%s: %s is not a path below the root" % (where, name))
@@ -133,13 +171,44 @@ def read_manifest(path):
     """
     entries = read_entries(path, (os.path.abspath(path),))
     made = set()
-    for kind, name, _ in entries:
+    files = set()
+    for kind, name, source in entries:
         parent = name.rsplit("\\", 1)[0] if "\\" in name else ""
         if parent and parent.upper() not in made:
             raise DiskError("%s: %s comes before its directory %s" % (path, name, parent))
         if kind == "dir":
             made.add(name.upper())
+        elif kind == "file":
+            files.add(name.upper())
+        elif source.upper() not in files:
+            raise DiskError("%s: %s links to %s, which no file before it is" % (path, name, source))
     return entries
+
+
+def dos_stamp(seconds):
+    """A time as a FAT entry keeps it: its DOS date and its DOS time."""
+    when = time.gmtime(seconds)
+    date = ((when.tm_year - 1980) << 9) | (when.tm_mon << 5) | when.tm_mday
+    return date, (when.tm_hour << 11) | (when.tm_min << 5) | (when.tm_sec // 2)
+
+
+def link_for(entries, name, target):
+    """The bytes of a link at @p name to the file @p target, both as the disk holds them.
+
+    Every folder and file on the way has the fixed time mtools gives the disk, and the link
+    reaches the 8.3 names, which all of the disks' programs have (PROVISIONAL for others).
+    """
+    sizes = {entry_name.upper(): os.path.getsize(source)
+             for kind, entry_name, source in entries if kind == "file"}
+    date, clock = dos_stamp(EPOCH)
+    parts = target.split("\\")
+    components = [(part, 0, date, clock, True) for part in parts[:-1]]
+    components.append((parts[-1], sizes[target.upper()], date, clock, False))
+    folder = "C:\\" + name.rsplit("\\", 1)[0] if "\\" in name else "C:\\"
+    stamp = (EPOCH + 11644473600) * 10000000
+    whole = "C:\\" + target.upper()
+    return shell_link.link_bytes(whole, components, folder, whole.rsplit("\\", 1)[0],
+                                 int(SERIAL, 16), (stamp, stamp, stamp), sizes[target.upper()])
 
 
 def master_boot_record():
@@ -217,7 +286,11 @@ def write_volume(raw, entries, work, ide=False, fat12=False):
             continue
         # mcopy -m keeps the source's time: a copy of it carries the fixed one.
         staged = os.path.join(work, "%d" % index)
-        shutil.copyfile(source, staged)
+        if kind == "link":
+            with open(staged, "wb") as handle:
+                handle.write(link_for(entries, name, source))
+        else:
+            shutil.copyfile(source, staged)
         os.utime(staged, (EPOCH, EPOCH))
         run(["mcopy", "-m", "-i", volume, staged, target], environment)
 
