@@ -18,8 +18,9 @@
  * topmost bar over a window moved onto it, chooses Minimize All Windows,
  * then Undo Minimize All, then Cascade from the band's menu, which take the
  * three windows with buttons and only those, finds the tooltips of the
- * Start button and the clock where Explorer puts them, and ends the shell,
- * which gives minimized windows their desktop place back. Four buttons share the bar,
+ * Start button and the clock where Explorer puts them, opens the Start menu
+ * with Ctrl+Esc over a window of its own and starts Run... with R, and ends
+ * the shell, which gives minimized windows their desktop place back. Four buttons share the bar,
  * each in the order its window came; a hidden window, an untitled one and
  * an owned one, made first, get none. Started as CHILD.EXE, it is that
  * second copy: a window that waits to be closed. It reports in its exit
@@ -166,6 +167,10 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
 #define VK_RETURN 0x0D
 #define VK_RIGHT 0x27
 #define VK_DOWN 0x28
+#define VK_CONTROL 0x11
+#define VK_ESCAPE 0x1B
+#define WM_COMMAND 0x0111U
+#define IDCANCEL 2
 #define WM_QUIT 0x0012U
 #define SW_MINIMIZE 6
 #define WAIT_OBJECT_0 0UL
@@ -426,6 +431,37 @@ static int tips_right(void)
            placed.bottom == CLOCK_TIP_BOTTOM && placed.top == CLOCK_TIP_BOTTOM - TIP_HEIGHT;
 }
 
+/*
+ * Ctrl+Esc over a window of this program opens the Start menu as a click
+ * does, the tray taking the activation, so that the menu has the keys: R
+ * brings up SHELL32's Run box, which is then cancelled.
+ */
+static int start_keys_right(void)
+{
+    void *run;
+
+    SetForegroundWindow(own_window);
+    wait_pumping(POLL_WAIT_MS);
+    if (GetForegroundWindow() != own_window) {
+        return 0;
+    }
+    keybd_event(VK_CONTROL, 0, 0, 0);
+    tap(VK_ESCAPE);
+    keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYUP, 0);
+    wait_pumping(POLL_WAIT_MS);
+    tap('R');
+    run = find_shown("#32770", "Run");
+    if (run == 0) {
+        tap(VK_ESCAPE);
+        tap(VK_ESCAPE);
+        wait_pumping(POLL_WAIT_MS);
+        return 0;
+    }
+    PostMessageA(run, WM_COMMAND, IDCANCEL, 0);
+
+    return gone("#32770", "Run");
+}
+
 /* Started from the shortcut, the program is C:\WINDOWS\CHILD.EXE. */
 static int is_child(const char *line)
 {
@@ -536,6 +572,9 @@ static unsigned long use_shell(void *shell_process)
     }
     if (tips_right()) {
         checks |= APP_SHELL_TIPS;
+    }
+    if (start_keys_right()) {
+        checks |= APP_SHELL_START_KEYS;
     }
 
     /* The shell ended as its message loop ends. */

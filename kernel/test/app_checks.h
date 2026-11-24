@@ -1380,6 +1380,7 @@
 #define APP_SWITCH_CANCEL 0x0008
 #define APP_SWITCH_ALT_ESCAPE 0x0010
 #define APP_SWITCH_CONTROL_ESCAPE 0x0020
+#define APP_SWITCH_STEP_BACK 0x0040
 
 /* gui.input_idle, one bit per check of WaitForInputIdle and VkKeyScanA. */
 #define APP_INPUT_IDLE_WAITED 0x0001
@@ -1650,6 +1651,7 @@
 #define APP_SHELL_TOPMOST 0x0020
 #define APP_SHELL_BAND 0x0040
 #define APP_SHELL_TIPS 0x0080
+#define APP_SHELL_START_KEYS 0x0100
 
 /* gui.topmost: the topmost band (ADR-187). */
 #define APP_TOPMOST_CREATE 0x0001

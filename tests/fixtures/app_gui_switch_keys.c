@@ -255,6 +255,35 @@ void mainCRTStartup(void)
         checks |= APP_SWITCH_CANCEL;
     }
 
+    /*
+     * With the box up, Tab steps on and Shift+Tab back: from c, Tab, Tab,
+     * Shift+Tab end on b, the second of c, b, a. Alt+Tab then gives c back,
+     * as the next case wants it.
+     */
+    press(VK_MENU);
+    press(VK_TAB);
+    release(VK_TAB);
+    press(VK_TAB);
+    release(VK_TAB);
+    press(VK_SHIFT);
+    press(VK_TAB);
+    release(VK_TAB);
+    release(VK_SHIFT);
+    release(VK_MENU);
+    pump();
+    {
+        int stepped_back = GetForegroundWindow() == b;
+
+        press(VK_MENU);
+        press(VK_TAB);
+        release(VK_TAB);
+        release(VK_MENU);
+        pump();
+        if (stepped_back && GetForegroundWindow() == c) {
+            checks |= APP_SWITCH_STEP_BACK;
+        }
+    }
+
     /* Alt+Esc from c: c goes to the bottom, the window under it is activated (altesc1). */
     void *under = GetWindow(c, GW_HWNDNEXT);
 

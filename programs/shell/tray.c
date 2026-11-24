@@ -610,10 +610,12 @@ static LRESULT WINAPI band_procedure(HWND hwnd, UINT message, WPARAM wparam, LPA
 
         GetCursorPos(&pointer);
         /*
-         * The press activated the tray, which tells nothing, so the button
-         * already current is the window active before it: pressed again, it
-         * is given the activation back and left as it was (A04 is A03), or
-         * restored if it was minimized meanwhile.
+         * The press activates the tray, which clears the pushed button, so a
+         * press on the active window's button is a change of button and gives
+         * it the activation back (A04 is A03). A notice of that window's
+         * activation posted before the tray's and heard after it pushes the
+         * button again, and the press then finds it current: NM_CLICK treats
+         * it the same (PROVISIONAL: no test orders the notices so).
          */
         if (header->code == TCN_SELCHANGE || header->code == NM_CLICK) {
             HWND window = window_of_tab((int) SendMessageA(tabs, TCM_GETCURSEL, 0, 0));

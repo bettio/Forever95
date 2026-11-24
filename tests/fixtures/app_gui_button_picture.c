@@ -143,8 +143,13 @@ void mainCRTStartup(void)
     long first = SendMessageA(button, BM_SETIMAGE, IMAGE_BITMAP, (long) bitmap);
     long icon = SendMessageA(button, BM_SETIMAGE, IMAGE_ICON, (long) bitmap);
     long kept = SendMessageA(button, BM_GETIMAGE, IMAGE_BITMAP, 0);
+    /* A button with neither style keeps no picture (PROVISIONAL, as the rest). */
+    void *plain = CreateWindowExA(0, "Button", "Plain", WS_CHILD | WS_VISIBLE, 80, 10, 60, 30,
+                                  frame, (void *) 305, GetModuleHandleA(0), 0);
+    long plain_set = SendMessageA(plain, BM_SETIMAGE, IMAGE_BITMAP, (long) bitmap);
+    long plain_kept = SendMessageA(plain, BM_GETIMAGE, IMAGE_BITMAP, 0);
 
-    if (first == 0 && icon == 0 && kept == (long) bitmap) {
+    if (first == 0 && icon == 0 && kept == (long) bitmap && plain_set == 0 && plain_kept == 0) {
         checks |= APP_BUTTON_PICTURE_IMAGE;
     }
 

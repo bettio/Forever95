@@ -4527,6 +4527,7 @@ static void run_switch_keys_checks(const SuiteContext *context)
         {"switch_cancel", APP_SWITCH_CANCEL},
         {"switch_alt_escape", APP_SWITCH_ALT_ESCAPE},
         {"switch_control_escape", APP_SWITCH_CONTROL_ESCAPE},
+        {"switch_step_back", APP_SWITCH_STEP_BACK},
     };
 
     run_self_checking_application(context, switch_checks,
@@ -4771,10 +4772,15 @@ static void run_gui_work_area_checks(const SuiteContext *context)
 static void run_gui_taskbar_checks(const SuiteContext *context)
 {
     static const AppCheck shell_checks[] = {
-        {"shell_bar", APP_SHELL_BAR},           {"shell_started", APP_SHELL_STARTED},
-        {"shell_buttons", APP_SHELL_BUTTONS},   {"shell_shut_down", APP_SHELL_SHUT_DOWN},
-        {"shell_minimize", APP_SHELL_MINIMIZE}, {"shell_topmost", APP_SHELL_TOPMOST},
-        {"shell_band", APP_SHELL_BAND},         {"shell_tips", APP_SHELL_TIPS},
+        {"shell_bar", APP_SHELL_BAR},
+        {"shell_started", APP_SHELL_STARTED},
+        {"shell_buttons", APP_SHELL_BUTTONS},
+        {"shell_shut_down", APP_SHELL_SHUT_DOWN},
+        {"shell_minimize", APP_SHELL_MINIMIZE},
+        {"shell_topmost", APP_SHELL_TOPMOST},
+        {"shell_band", APP_SHELL_BAND},
+        {"shell_tips", APP_SHELL_TIPS},
+        {"shell_start_keys", APP_SHELL_START_KEYS},
     };
 
     run_volume_checks(context, shell_checks, sizeof(shell_checks) / sizeof(shell_checks[0]), 2,
