@@ -66,6 +66,7 @@
 #define BM_SETIMAGE 0x00F7U
 #define BM_SETSTATE 0x00F3U
 #define IMAGE_BITMAP 0
+#define SRCCOPY 0x00CC0020UL
 #define CLOCK_TIMER 1
 #define CLOCK_MS 1000U
 #define WM_POPUPSYSTEMMENU 0x0313U
@@ -756,8 +757,22 @@ static HGDIOBJ make_start_picture(void)
     RECT whole = {0, 0, START_PICTURE_WIDTH, START_PICTURE_HEIGHT};
     RECT words = {START_WORD_X, 0, START_PICTURE_WIDTH, START_PICTURE_HEIGHT};
 
+    HGDIOBJ logo = LoadImageA(tray_shell->instance, MAKEINTRESOURCEA(SHELL_BITMAP_LOGO),
+                              IMAGE_BITMAP, 0, 0, 0);
+
     FillRect(dc, &whole, GetSysColorBrush(COLOR_3DFACE));
-    DrawIconEx(dc, 0, 0, tray_shell->logo, BUTTON_ICON, BUTTON_ICON, 0, 0, DI_NORMAL);
+    /* Windows 95's logo where the build has it, else ours. */
+    if (logo != 0) {
+        HDC from = CreateCompatibleDC(screen);
+        HGDIOBJ old_from = SelectObject(from, logo);
+
+        BitBlt(dc, 0, 0, BUTTON_ICON, BUTTON_ICON, from, 0, 0, SRCCOPY);
+        SelectObject(from, old_from);
+        DeleteDC(from);
+        DeleteObject(logo);
+    } else {
+        DrawIconEx(dc, 0, 0, tray_shell->logo, BUTTON_ICON, BUTTON_ICON, 0, 0, DI_NORMAL);
+    }
     SetBkMode(dc, TRANSPARENT);
     SetTextColor(dc, GetSysColor(COLOR_BTNTEXT));
     SelectObject(dc, tray_shell->bold);

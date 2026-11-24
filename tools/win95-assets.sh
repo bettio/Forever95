@@ -15,9 +15,10 @@
 # machine. It receives USER.EXE, one .ico per system icon, one .cur per
 # system cursor in cursors/, and MANIFEST, the SHA-256 of each; fonts/: the
 # raster font files Windows 95 loads and their own MANIFEST; shell32/:
-# SHELL32.DLL and REGISTRY, what the about box says, and theirs; and console/:
+# SHELL32.DLL and REGISTRY, what the about box says, and theirs; console/:
 # WINOA386.MOD, the console window's toolbar pictures and icon taken from it,
-# and theirs.
+# and theirs; and shell/: EXPLORER.EXE and the shell's pictures taken from it
+# and from SHELL32.DLL, and theirs.
 set -eu
 
 if [ $# -lt 1 ] || [ $# -gt 2 ]; then
@@ -103,6 +104,29 @@ python3 -I "$root/tools/ne_resources.py" bitmap "$out/console/WINOA386.MOD" 5 \
 python3 -I "$root/tools/ne_resources.py" icons "$out/console/WINOA386.MOD" 2 \
     "$out/console/console.ico"
 (cd "$out/console" && sha256sum WINOA386.MOD toolbar.bmp console.ico) >"$out/console/MANIFEST"
+# The shell's pictures (programs/shell): My Computer's, Explorer's first
+# icon group (100); SHELL32's for the Recycle Bin, empty (32), the Start
+# menu's rows (20-22, 24, 25, 28), the folders and documents of its cascades
+# (4, 1) and Settings' Taskbar (40); and Explorer's Start button logo and
+# Start menu banner, BITMAPs 143 and 157 (tools/pe_resources.py).
+mkdir -p "$out/shell"
+MTOOLS_SKIP_CHECK=1 mcopy -o -n -i "$image@@32256" ::/WINDOWS/EXPLORER.EXE "$out/shell/EXPLORER.EXE"
+python3 -I "$root/tools/pe_resources.py" icons "$out/shell/EXPLORER.EXE" 100 "$out/shell/computer.ico"
+shell_icons="bin:32 programs:20 documents:21 settings:22 help:24 run:25 shutdown:28 folder:4"
+shell_icons="$shell_icons document:1 taskbar:40"
+for pair in $shell_icons; do
+    python3 -I "$root/tools/pe_resources.py" icons "$out/shell32/SHELL32.DLL" "${pair#*:}" \
+        "$out/shell/${pair%%:*}.ico"
+done
+python3 -I "$root/tools/pe_resources.py" bitmap "$out/shell/EXPLORER.EXE" 143 "$out/shell/logo.bmp"
+python3 -I "$root/tools/pe_resources.py" bitmap "$out/shell/EXPLORER.EXE" 157 "$out/shell/banner.bmp"
+(
+    cd "$out/shell"
+    sha256sum EXPLORER.EXE computer.ico
+    for pair in $shell_icons; do sha256sum "${pair%%:*}.ico"; done
+    sha256sum logo.bmp banner.bmp
+) >"$out/shell/MANIFEST"
 
 echo "win95-assets: wrote $out"
-cat "$out/MANIFEST" "$out/fonts/MANIFEST" "$out/shell32/MANIFEST" "$out/console/MANIFEST"
+cat "$out/MANIFEST" "$out/fonts/MANIFEST" "$out/shell32/MANIFEST" "$out/console/MANIFEST" \
+    "$out/shell/MANIFEST"

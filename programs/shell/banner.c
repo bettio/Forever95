@@ -13,7 +13,9 @@
  * 808080 down the rows' left, its words read upward, the first bold in
  * C0C0C0 and the second in white, their ink ending 7 above its bottom), with
  * our own words. The words are written across a bitmap and turned a quarter
- * to stand upward, as the window system writes no turned text.
+ * to stand upward, as the window system writes no turned text. A build with
+ * Windows 95's assets holds Explorer's own banner, which is used instead,
+ * at the bottom, the face above it.
  */
 
 #include "shell.h"
@@ -24,9 +26,44 @@
 #define BANNER_MARGIN 7
 #define BANNER_FONT_HEIGHT (-16)
 #define SRCCOPY 0x00CC0020UL
+#define IMAGE_BITMAP 0
 
-HGDIOBJ shell_banner_make(int width, int height)
+static HGDIOBJ banner_of(HGDIOBJ picture, int width, int height)
 {
+    HDC screen = GetDC(0);
+    HDC from = CreateCompatibleDC(screen);
+    HDC to = CreateCompatibleDC(screen);
+    HGDIOBJ banner = CreateCompatibleBitmap(screen, width, height);
+    HGDIOBJ old_from = SelectObject(from, picture);
+    HGDIOBJ old_to = SelectObject(to, banner);
+    HBRUSH face = CreateSolidBrush(BANNER_FACE);
+    RECT standing = {0, 0, width, height};
+    BITMAP size;
+
+    size.bmHeight = 0;
+    GetObjectA(picture, sizeof(size), &size);
+    FillRect(to, &standing, face);
+    BitBlt(to, 0, height - (int) size.bmHeight, width, (int) size.bmHeight, from, 0, 0, SRCCOPY);
+    SelectObject(from, old_from);
+    SelectObject(to, old_to);
+    DeleteObject(face);
+    DeleteObject(picture);
+    DeleteDC(from);
+    DeleteDC(to);
+    ReleaseDC(0, screen);
+
+    return banner;
+}
+
+HGDIOBJ shell_banner_make(HINSTANCE instance, int width, int height)
+{
+    HGDIOBJ picture =
+        LoadImageA(instance, MAKEINTRESOURCEA(SHELL_BITMAP_BANNER), IMAGE_BITMAP, 0, 0, 0);
+
+    if (picture != 0) {
+        return banner_of(picture, width, height);
+    }
+
     HDC screen = GetDC(0);
     HDC across = CreateCompatibleDC(screen);
     HDC up = CreateCompatibleDC(screen);

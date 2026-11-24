@@ -173,9 +173,10 @@ the QEMU in `opt/tools` with an empty `QEMU_MODULE_DIR`, `-audio none` and
 ### Windows 95's own pictures and fonts (optional)
 
 By default Forever95 draws with its own icons and cursors and with Wine's
-copies of the Windows 95 fonts, and the console window with its own toolbar
-pictures. A local build can use Windows 95's own instead, taken from a
-Windows 95 disk image into `local/win95`:
+copies of the Windows 95 fonts, the console window with its own toolbar
+pictures, and the shell's desktop, Start button and Start menu with their
+own pictures and banner. A local build can use Windows 95's own instead,
+taken from a Windows 95 disk image into `local/win95`:
 
 ```sh
 tools/win95-assets.sh win95.img

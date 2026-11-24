@@ -517,7 +517,7 @@ void shell_start_prepare(Shell *shell)
     document_icon = LoadIconA(shell->instance, MAKEINTRESOURCEA(SHELL_ICON_DOCUMENT));
     taskbar_icon = LoadIconA(shell->instance, MAKEINTRESOURCEA(SHELL_ICON_TASKBAR));
     banner_height = 6 * TOP_ROW + TOP_SEPARATOR;
-    banner = shell_banner_make(BANNER_WIDTH, banner_height);
+    banner = shell_banner_make(shell->instance, BANNER_WIDTH, banner_height);
 }
 
 BOOL shell_start_menu(Shell *shell)

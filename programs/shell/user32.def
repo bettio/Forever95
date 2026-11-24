@@ -63,3 +63,4 @@ KillTimer@8
 WindowFromPoint@8
 GetDoubleClickTime@0
 GetWindowRect@8
+LoadImageA@24

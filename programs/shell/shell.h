@@ -64,6 +64,10 @@ typedef struct
 #define SHELL_ICON_DOCUMENT 11
 #define SHELL_ICON_TASKBAR 12
 
+/* Windows 95's Start logo and banner, which only a build with its assets holds. */
+#define SHELL_BITMAP_LOGO 1
+#define SHELL_BITMAP_BANNER 2
+
 /* The desktop's windows (desktop.c), made over the work area @p work. */
 BOOL shell_desktop_make(HINSTANCE instance, const RECT *work);
 void shell_desktop_fit(const RECT *work);
@@ -83,7 +87,7 @@ RECT shell_start_rect(void);
 LRESULT shell_tray_copydata(const COPYDATASTRUCT *copy);
 
 /* The Start menu's banner, a bitmap @p width by @p height (banner.c). */
-HGDIOBJ shell_banner_make(int width, int height);
+HGDIOBJ shell_banner_make(HINSTANCE instance, int width, int height);
 
 /* The Start menu's pictures, made once as the shell starts. */
 void shell_start_prepare(Shell *shell);

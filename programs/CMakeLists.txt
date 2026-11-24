@@ -160,33 +160,55 @@ add_custom_command(
     VERBATIM)
 # Each of the shell's pictures: its number, the art it is drawn from and the
 # directory that art is in. The Start menu's rows borrow pictures already
-# drawn until their own are (PROVISIONAL); the assets build shows Windows 95's.
-set(shell_icons "${shell_icon}")
-set(shell_rc_lines "1 ICON \"${shell_icon}\"\n")
-foreach(picture IN ITEMS "2:computer:shell" "3:bin:shell" "4:folder:files" "5:document:files"
-                         "6:shell:shell" "7:document:files" "8:shell:shell" "9:computer:shell"
-                         "10:folder:files" "11:document:files" "12:shell:shell")
-    string(REPLACE ":" ";" parts "${picture}")
-    list(GET parts 0 number)
-    list(GET parts 1 art_name)
-    list(GET parts 2 art_dir)
-    set(art "${CMAKE_CURRENT_SOURCE_DIR}/${art_dir}/art")
-    set(icon "${shell_made}/${art_dir}_${art_name}.ico")
-    if(NOT "${icon}" IN_LIST shell_icons)
-        add_custom_command(
-            OUTPUT "${icon}"
-            COMMAND ${CMAKE_COMMAND} -E make_directory "${shell_made}"
-            COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/program_art.py" ico
-                    "${art}/${art_name}.txt" "${art}/${art_name}16.txt" "${icon}"
-            DEPENDS "${CMAKE_SOURCE_DIR}/tools/program_art.py"
-                    "${CMAKE_SOURCE_DIR}/tools/icon_gen.py" "${art}/${art_name}.txt"
-                    "${art}/${art_name}16.txt"
-            COMMENT "Drawing the shell's ${art_name} picture"
-            VERBATIM)
-        list(APPEND shell_icons "${icon}")
-    endif()
-    string(APPEND shell_rc_lines "${number} ICON \"${icon}\"\n")
-endforeach()
+# drawn until their own are (PROVISIONAL). A local build with Windows 95's
+# assets shows Explorer's and SHELL32's instead, with Explorer's Start logo
+# and banner as BITMAPs 1 and 2, which the shell draws its own in place of
+# where they are missing (win95-assets.sh).
+set(shell_win95 "${FOREVER95_WIN95_ASSETS}/shell")
+if(FOREVER95_WIN95_ASSETS AND EXISTS "${shell_win95}/MANIFEST")
+    message(STATUS "drawing the shell in Windows 95's pictures")
+    set(shell_icons)
+    set(shell_rc_lines)
+    foreach(picture IN ITEMS "1:computer" "2:computer" "3:bin" "4:programs" "5:documents"
+                             "6:settings" "7:help" "8:run" "9:shutdown" "10:folder"
+                             "11:document" "12:taskbar")
+        string(REPLACE ":" ";" parts "${picture}")
+        list(GET parts 0 number)
+        list(GET parts 1 name)
+        list(APPEND shell_icons "${shell_win95}/${name}.ico")
+        string(APPEND shell_rc_lines "${number} ICON \"${shell_win95}/${name}.ico\"\n")
+    endforeach()
+    list(APPEND shell_icons "${shell_win95}/logo.bmp" "${shell_win95}/banner.bmp")
+    string(APPEND shell_rc_lines "1 BITMAP \"${shell_win95}/logo.bmp\"\n"
+                                 "2 BITMAP \"${shell_win95}/banner.bmp\"\n")
+else()
+    set(shell_icons "${shell_icon}")
+    set(shell_rc_lines "1 ICON \"${shell_icon}\"\n")
+    foreach(picture IN ITEMS "2:computer:shell" "3:bin:shell" "4:folder:files" "5:document:files"
+                             "6:shell:shell" "7:document:files" "8:shell:shell" "9:computer:shell"
+                             "10:folder:files" "11:document:files" "12:shell:shell")
+        string(REPLACE ":" ";" parts "${picture}")
+        list(GET parts 0 number)
+        list(GET parts 1 art_name)
+        list(GET parts 2 art_dir)
+        set(art "${CMAKE_CURRENT_SOURCE_DIR}/${art_dir}/art")
+        set(icon "${shell_made}/${art_dir}_${art_name}.ico")
+        if(NOT "${icon}" IN_LIST shell_icons)
+            add_custom_command(
+                OUTPUT "${icon}"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "${shell_made}"
+                COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/program_art.py" ico
+                        "${art}/${art_name}.txt" "${art}/${art_name}16.txt" "${icon}"
+                DEPENDS "${CMAKE_SOURCE_DIR}/tools/program_art.py"
+                        "${CMAKE_SOURCE_DIR}/tools/icon_gen.py" "${art}/${art_name}.txt"
+                        "${art}/${art_name}16.txt"
+                COMMENT "Drawing the shell's ${art_name} picture"
+                VERBATIM)
+            list(APPEND shell_icons "${icon}")
+        endif()
+        string(APPEND shell_rc_lines "${number} ICON \"${icon}\"\n")
+    endforeach()
+endif()
 set(shell_resources "${shell_made}/shell.rc")
 file(WRITE "${shell_resources}" "${shell_rc_lines}")
 

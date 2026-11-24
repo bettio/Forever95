@@ -13127,6 +13127,16 @@ set_tests_properties(tools.shell32_about PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "shell32_about: PASS")
 
+# The shell's pictures for the assets build (tools/pe_resources.py), held
+# without Windows 95: an icon group and an RLE4 bitmap of my own come back as
+# an .ico and a plain .bmp.
+add_test(NAME tools.pe_resources
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_pe_resources.py"
+            "${CMAKE_SOURCE_DIR}/tools")
+set_tests_properties(tools.pe_resources PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "pe_resources: PASS")
+
 # The registry's defaults (ADR-161), REGEDIT4 text turned into the table the
 # kernel reads at boot: every kind of line, the escapes, the refusals, and
 # the keys the probes read.
@@ -14562,6 +14572,15 @@ if(FOREVER95_WIN95_FONTS)
         set_tests_properties(tools.win95_console PROPERTIES
             LABELS "host;local"
             PASS_REGULAR_EXPRESSION "win95_console: PASS")
+    endif()
+    # And the shell's, where they were taken too.
+    if(EXISTS "${FOREVER95_WIN95_ASSETS}/shell/MANIFEST")
+        add_test(NAME tools.win95_shell
+            COMMAND sh -c "cd \"$0/shell\" && sha256sum --quiet -c MANIFEST && echo win95_shell: PASS"
+                    "${FOREVER95_WIN95_ASSETS}")
+        set_tests_properties(tools.win95_shell PROPERTIES
+            LABELS "host;local"
+            PASS_REGULAR_EXPRESSION "win95_shell: PASS")
     endif()
 endif()
 # And what Windows 95's about box says, where it was taken.
