@@ -1,0 +1,305 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * The switching keys as run 9's Q84SWCH and Q84HOOK measured them on
+ * Windows 95, pressed with keybd_event over three windows of this thread.
+ * Alt+Tab: the active window is told WM_CANCELMODE, the system's #32771
+ * box comes up 350x107 in the middle of the screen, Tab is never delivered,
+ * Alt's release comes to the old window as WM_KEYUP and the next window is
+ * activated; with Shift the last one is. Esc before the release cancels.
+ * Alt+Esc puts the active window at the bottom and activates the one under
+ * it. Ctrl+Esc with minimized windows hidden posts HSHELL_TASKMAN to the
+ * task list, and its Esc comes up as WM_SYSKEYUP.
+ */
+
+#include "app_checks.h"
+#include "app_support.h"
+
+typedef struct
+{
+    unsigned long style;
+    void *lpfnWndProc;
+    int cbClsExtra;
+    int cbWndExtra;
+    void *hInstance;
+    void *hIcon;
+    void *hCursor;
+    void *hbrBackground;
+    const char *lpszMenuName;
+    const char *lpszClassName;
+} WNDCLASSA;
+
+typedef struct
+{
+    void *hwnd;
+    unsigned int message;
+    unsigned int wParam;
+    long lParam;
+    unsigned long time;
+    long x;
+    long y;
+} MSG;
+
+typedef struct
+{
+    long left;
+    long top;
+    long right;
+    long bottom;
+} RECT;
+
+typedef struct
+{
+    unsigned int cbSize;
+    int iWidth;
+    int iHorzGap;
+    int iVertGap;
+    int iArrange;
+} MINIMIZEDMETRICS;
+
+__declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
+__declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
+__declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
+                                                     const char *lpClassName,
+                                                     const char *lpWindowName,
+                                                     unsigned long dwStyle, int X, int Y,
+                                                     int nWidth, int nHeight, void *hWndParent,
+                                                     void *hMenu, void *hInstance, void *lpParam);
+__declspec(dllimport) int __stdcall DestroyWindow(void *hWnd);
+__declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName, const char *lpWindowName);
+__declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
+__declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
+__declspec(dllimport) void *__stdcall GetForegroundWindow(void);
+__declspec(dllimport) void *__stdcall GetWindow(void *hWnd, unsigned int uCmd);
+__declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned char bScan,
+                                                 unsigned long dwFlags, unsigned long dwExtraInfo);
+__declspec(dllimport) int __stdcall SystemParametersInfoA(unsigned int uiAction, unsigned int uiParam,
+                                                          void *pvParam, unsigned int fWinIni);
+__declspec(dllimport) unsigned int __stdcall RegisterWindowMessageA(const char *lpString);
+__declspec(dllimport) int __stdcall PeekMessageA(MSG *lpMsg, void *hWnd, unsigned int wMsgFilterMin,
+                                                 unsigned int wMsgFilterMax, unsigned int wRemoveMsg);
+__declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
+__declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg,
+                                                    unsigned int wParam, long lParam);
+__declspec(dllimport) long __stdcall RegisterShellHook(void *hwnd, unsigned long fn);
+
+#define WS_POPUP 0x80000000UL
+#define WS_VISIBLE 0x10000000UL
+#define WS_OVERLAPPEDWINDOW 0x00CF0000UL
+#define WS_EX_TOOLWINDOW 0x00000080UL
+#define WM_CANCELMODE 0x001FU
+#define WM_KEYDOWN 0x0100U
+#define WM_KEYUP 0x0101U
+#define WM_SYSKEYDOWN 0x0104U
+#define WM_SYSKEYUP 0x0105U
+#define VK_TAB 0x09U
+#define VK_SHIFT 0x10U
+#define VK_CONTROL 0x11U
+#define VK_MENU 0x12U
+#define VK_ESCAPE 0x1BU
+#define KEYEVENTF_KEYUP 0x0002UL
+#define GW_HWNDNEXT 2U
+#define PM_REMOVE 0x0001U
+#define SPI_SETMINIMIZEDMETRICS 0x002CU
+#define ARW_HIDE 8
+#define HSHELL_TASKMAN 7U
+
+/* What the windows were told, a message and its key or code each. */
+#define HEARD_CAPACITY 64
+
+static unsigned int shellhook;
+static void *heard_window[HEARD_CAPACITY];
+static unsigned int heard_message[HEARD_CAPACITY];
+static unsigned int heard_key[HEARD_CAPACITY];
+static int heard_count;
+
+static long __stdcall procedure(void *hwnd, unsigned int message, unsigned int wparam, long lparam)
+{
+    if (heard_count < HEARD_CAPACITY &&
+        (message == WM_CANCELMODE || message == WM_KEYDOWN || message == WM_KEYUP ||
+         message == WM_SYSKEYDOWN || message == WM_SYSKEYUP ||
+         (message == shellhook && shellhook != 0))) {
+        heard_window[heard_count] = hwnd;
+        heard_message[heard_count] = message;
+        heard_key[heard_count] = wparam;
+        heard_count++;
+    }
+
+    return DefWindowProcA(hwnd, message, wparam, lparam);
+}
+
+static void pump(void)
+{
+    MSG message;
+
+    while (PeekMessageA(&message, 0, 0, 0, PM_REMOVE)) {
+        DispatchMessageA(&message);
+    }
+}
+
+static void press(unsigned char key)
+{
+    keybd_event(key, 0, 0, 0);
+    pump();
+}
+
+static void release(unsigned char key)
+{
+    keybd_event(key, 0, KEYEVENTF_KEYUP, 0);
+    pump();
+}
+
+/* Whether a window heard a message for a key, from @p from on. */
+static int heard(int from, void *window, unsigned int message, unsigned int key)
+{
+    for (int index = from; index < heard_count; index++) {
+        if (heard_window[index] == window && heard_message[index] == message &&
+            heard_key[index] == key) {
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+/* Whether any key message for @p key came, from @p from on. */
+static int any_key(int from, unsigned int key)
+{
+    for (int index = from; index < heard_count; index++) {
+        if (heard_message[index] != WM_CANCELMODE && heard_message[index] != shellhook &&
+            heard_key[index] == key) {
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+static void *made(const char *title, int x)
+{
+    void *window = CreateWindowExA(0, "F95_SWITCH", title, WS_OVERLAPPEDWINDOW | WS_VISIBLE, x,
+                                   60, 220, 140, 0, 0, GetModuleHandleA(0), 0);
+
+    pump();
+
+    return window;
+}
+
+void mainCRTStartup(void)
+{
+    WNDCLASSA window_class;
+    MINIMIZEDMETRICS metrics;
+    RECT box;
+    unsigned long checks = 0;
+
+    app_fill(&window_class, 0, sizeof(window_class));
+    window_class.lpfnWndProc = (void *) procedure;
+    window_class.hInstance = GetModuleHandleA(0);
+    window_class.lpszClassName = "F95_SWITCH";
+    RegisterClassA(&window_class);
+    shellhook = RegisterWindowMessageA("SHELLHOOK");
+
+    void *c = made("c", 160);
+    void *b = made("b", 100);
+    void *a = made("a", 40);
+
+    /* Alt+Tab from a: the box up, a told to cancel its mode, then b chosen (alttab). */
+    int from = heard_count;
+
+    press(VK_MENU);
+    press(VK_TAB);
+
+    void *switcher = FindWindowA("#32771", 0);
+    int up = switcher != 0 && IsWindowVisible(switcher) && GetWindowRect(switcher, &box) &&
+             box.left == 145 && box.top == 186 && box.right == 495 && box.bottom == 293;
+
+    release(VK_TAB);
+    release(VK_MENU);
+    pump();
+    if (up && !IsWindowVisible(switcher)) {
+        checks |= APP_SWITCH_BOX;
+    }
+    if (heard(from, a, WM_CANCELMODE, 0) && heard(from, a, WM_KEYUP, VK_MENU) &&
+        !heard(from, a, WM_SYSKEYUP, VK_MENU) && !any_key(from, VK_TAB) &&
+        GetForegroundWindow() == b) {
+        checks |= APP_SWITCH_TAB;
+    }
+
+    /* Shift+Alt+Tab from b: the last window, c (altshtab). */
+    press(VK_MENU);
+    press(VK_SHIFT);
+    press(VK_TAB);
+    release(VK_TAB);
+    release(VK_SHIFT);
+    release(VK_MENU);
+    pump();
+    if (GetForegroundWindow() == c) {
+        checks |= APP_SWITCH_BACK;
+    }
+
+    /* Esc before Alt's release cancels, and Alt still comes up as WM_KEYUP (tabesc). */
+    from = heard_count;
+    press(VK_MENU);
+    press(VK_TAB);
+    press(VK_ESCAPE);
+    release(VK_ESCAPE);
+    release(VK_TAB);
+    release(VK_MENU);
+    pump();
+    if (GetForegroundWindow() == c && !IsWindowVisible(switcher) &&
+        heard(from, c, WM_KEYUP, VK_MENU) && !any_key(from, VK_ESCAPE)) {
+        checks |= APP_SWITCH_CANCEL;
+    }
+
+    /* Alt+Esc from c: c goes to the bottom, the window under it is activated (altesc1). */
+    void *under = GetWindow(c, GW_HWNDNEXT);
+
+    from = heard_count;
+    press(VK_MENU);
+    press(VK_ESCAPE);
+    release(VK_ESCAPE);
+    release(VK_MENU);
+    pump();
+    if (under != 0 && GetForegroundWindow() == under && GetWindow(c, GW_HWNDNEXT) == 0 &&
+        heard(from, c, WM_CANCELMODE, 0) && heard(from, under, WM_KEYUP, VK_MENU)) {
+        checks |= APP_SWITCH_ALT_ESCAPE;
+    }
+
+    /* Ctrl+Esc under a taskbar: HSHELL_TASKMAN to the task list, Esc up as a system key. */
+    void *task_list = CreateWindowExA(WS_EX_TOOLWINDOW, "F95_SWITCH", "tray", WS_POPUP, 0, 452,
+                                      640, 28, 0, 0, GetModuleHandleA(0), 0);
+
+    app_fill(&metrics, 0, sizeof(metrics));
+    metrics.cbSize = sizeof(metrics);
+    metrics.iWidth = 154;
+    metrics.iArrange = ARW_HIDE;
+    SystemParametersInfoA(SPI_SETMINIMIZEDMETRICS, sizeof(metrics), &metrics, 0);
+    RegisterShellHook(task_list, 3);
+
+    void *front = GetForegroundWindow();
+
+    from = heard_count;
+    press(VK_CONTROL);
+    press(VK_ESCAPE);
+    release(VK_ESCAPE);
+    release(VK_CONTROL);
+    pump();
+    if (heard(from, task_list, shellhook, HSHELL_TASKMAN) &&
+        heard(from, front, WM_SYSKEYUP, VK_ESCAPE) && !heard(from, front, WM_KEYDOWN, VK_ESCAPE)) {
+        checks |= APP_SWITCH_CONTROL_ESCAPE;
+    }
+
+    RegisterShellHook(task_list, 0);
+    metrics.iArrange = 0;
+    SystemParametersInfoA(SPI_SETMINIMIZEDMETRICS, sizeof(metrics), &metrics, 0);
+    DestroyWindow(task_list);
+    DestroyWindow(a);
+    DestroyWindow(b);
+    DestroyWindow(c);
+    pump();
+    ExitProcess(APP_CHECKS_STATUS(checks));
+}

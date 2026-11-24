@@ -297,6 +297,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_menu_cascade.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_shell_hook.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_shell_hook.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_switch.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gui_switch.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_gdi.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_input.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_input.c"
@@ -12023,6 +12025,38 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_BEGIN: user.copydata"
             "CHECK: copydata_read PASS"
             "CHECK: copydata_answered PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # Alt+Tab, Alt+Esc and Ctrl+Esc pressed with keybd_event, as Q84SWCH and
+    # Q84HOOK measured them (ADR-218).
+    forever95_build_pe_fixture(
+        NAME app_gui_switch_keys
+        SOURCE app_gui_switch_keys.c
+        DEF kernel32_gui_switch_keys.def
+        LIBRARIES user32_gui_switch_keys.def shell32_gui_shell_hook.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_switch_keys_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.switch_keys
+        ALSO_CPU 486
+        APP "${gui_switch_keys_fixture}"
+        LABELS "gui;input"
+        EXPECT
+            "TEST_BEGIN: gui.switch_keys"
+            "CHECK: switch_box PASS"
+            "CHECK: switch_tab PASS"
+            "CHECK: switch_back PASS"
+            "CHECK: switch_cancel PASS"
+            "CHECK: switch_alt_escape PASS"
+            "CHECK: switch_control_escape PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

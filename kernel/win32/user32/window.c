@@ -81,7 +81,8 @@ bool user32_desktop_boot(PhysAllocator *allocator)
 
     return desktop != NULL && menu_store.slots != NULL && menu_store.storage != NULL &&
            menu_store.items != NULL && user32_bitmap_stores_boot(allocator) &&
-           user32_icon_stores_boot(allocator) && user32_message_names_boot(allocator);
+           user32_icon_stores_boot(allocator) && user32_message_names_boot(allocator) &&
+           user32_switch_boot(allocator);
 }
 
 /*
@@ -1543,6 +1544,7 @@ static void free_family(const GuiCall *call, uint32_t hwnd)
     if (state->previous_active == hwnd) {
         state->previous_active = 0;
     }
+    user32_switch_forget(hwnd);
     user32_shell_forget(hwnd);
 
     window = user32_window(hwnd);
@@ -3422,7 +3424,13 @@ static void ask_move(const GuiCall *call, Placement *placement)
         user32_send(call, hwnd, WM_CHILDACTIVATE, 0, 0, NULL);
     }
 
-    if (!placement->moved && !placement->sized && !placement->raised && !placement->reframed) {
+    /* Going to the bottom is a change of its own while a window lies below (Alt+Esc). */
+    window = user32_window(hwnd);
+    bool lowers = window != NULL && placement->to_bottom &&
+                  gui_window_at_depth(windows, gui_window_depth(windows, window) + 1) != NULL;
+
+    if (!placement->moved && !placement->sized && !placement->raised && !placement->reframed &&
+        !lowers) {
         return;
     }
 
@@ -3928,6 +3936,34 @@ static void place_all(const GuiCall *call, Placement *placements, uint32_t count
     if (made) {
         user32_pointer_moved_under();
     }
+}
+
+/* Windows 95's own flag on Alt+Esc's two moves (Q84SWCH altesc: 0x4003 and 0x4013). */
+#define SWP_CYCLED 0x4000U
+
+/*
+ * Alt+Esc's placement (Q84SWCH altesc): @p next raised and @p old put under
+ * every window, told it goes after the one at the bottom, both asked before
+ * either moves, then @p next activated.
+ */
+void user32_cycle_windows(const GuiCall *call, uint32_t next, uint32_t old)
+{
+    const GuiWindow *window = user32_window(old);
+
+    if (window == NULL || user32_window(next) == NULL) {
+        return;
+    }
+
+    Placement placements[2] = {
+        {.hwnd = next, .kind = PlaceRaise, .flags = SWP_NOSIZE | SWP_NOMOVE | SWP_CYCLED},
+        {.hwnd = old,
+         .kind = PlaceMove,
+         .flags = SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_CYCLED,
+         .placed = window->window,
+         .to_bottom = true},
+    };
+
+    place_all(call, placements, 2, next);
 }
 
 static void place_window_told(const GuiCall *call, uint32_t hwnd, RECT placed, uint32_t flags,

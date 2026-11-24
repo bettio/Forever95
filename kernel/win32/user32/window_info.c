@@ -199,13 +199,21 @@ static void top_level_windows(GuiWindowList *list)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     const GuiWindow *system = gui_window_find(windows, windows->system_window);
+    const GuiWindow *switcher = gui_window_find(windows, windows->switch_window);
     bool listed = system == NULL || gui_window_stacked(windows, system);
+    bool switch_listed = switcher == NULL || gui_window_stacked(windows, switcher);
 
     gui_window_list_start(windows, list);
     for (uint32_t depth = 0;; depth++) {
         const GuiWindow *window = gui_window_at_depth(windows, depth);
+        bool past_menus = window == NULL || !user32_is_menu_window(window);
 
-        if (!listed && (window == NULL || !user32_is_menu_window(window))) {
+        /* Alt+Tab's window, hidden, just above the menu's (Q92END: #32771, then #32768). */
+        if (!switch_listed && past_menus) {
+            gui_window_list_add(windows, list, switcher);
+            switch_listed = true;
+        }
+        if (!listed && past_menus) {
             gui_window_list_add(windows, list, system);
             listed = true;
         }

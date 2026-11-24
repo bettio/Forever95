@@ -43,6 +43,8 @@ extern "C" {
  * HWND traces name it by, 0x37E, stays (ADR-210).
  */
 #define GUI_WINDOW_MENU_SLOT 63U
+/* Alt+Tab's window takes the table's last slot, which programs' windows reach last (ADR-218). */
+#define GUI_WINDOW_SWITCH_SLOT (GUI_WINDOW_CAPACITY - 1U)
 #define GUI_WINDOW_TITLE_SIZE 128U
 /*
  * GuiWindow.dialog_flags: made from a template, ended, run modally, its owner
@@ -268,6 +270,8 @@ typedef struct GuiWindows
     uint32_t default_placed;
     /* The window the system itself keeps, which no process owns, or 0. */
     uint32_t system_window;
+    /* Alt+Tab's window, the system's too, or 0. */
+    uint32_t switch_window;
     /* The next window's GuiWindow.made. */
     uint32_t next_made;
     /*
@@ -316,13 +320,22 @@ GuiWindow *gui_window_create(GuiWindows *windows, uint32_t owner_pid, uint32_t o
  * @brief The system's own window, made once: no process's, so no process's
  *        end frees it, and not counted among the live windows
  *
- * It takes the table's last slot, which every program's window would reach
- * last, so the handles programs' windows are given stay where they were. It
- * is not in the stacking order until gui_window_stack puts it there.
+ * It takes GUI_WINDOW_MENU_SLOT, the last slot of the table of 64 it was made
+ * for, so the HWND the traces name it by stays. It is not in the stacking
+ * order until gui_window_stack puts it there.
  *
  * @return The window, or NULL when that slot is taken or one was made
  */
 GuiWindow *gui_window_create_system(GuiWindows *windows);
+
+/**
+ * @brief Make Alt+Tab's window, the system's, in GUI_WINDOW_SWITCH_SLOT
+ *
+ * Out of the stacking order like the menu's (ADR-218).
+ *
+ * @return The window, or NULL when that slot is taken or one was made
+ */
+GuiWindow *gui_window_create_switch(GuiWindows *windows);
 
 /** @brief Whether a top-level window is in the stacking order */
 bool gui_window_stacked(const GuiWindows *windows, const GuiWindow *window);

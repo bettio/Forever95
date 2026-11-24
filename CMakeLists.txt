@@ -376,6 +376,7 @@ if(FOREVER95_GUI)
         kernel/gui/gui_icon.c
         kernel/gui/gui_scrollbar.c
         kernel/gui/gui_shell_hook.c
+        kernel/gui/gui_switch.c
         kernel/gui/gui_window.c
         kernel/gui/gui_arrange.c
         kernel/gui/gui_atom.c
@@ -467,6 +468,7 @@ if(FOREVER95_GUI)
         kernel/win32/user32/arrange.c
         kernel/win32/user32/session.c
         kernel/win32/user32/shell_hook.c
+        kernel/win32/user32/switch.c
         kernel/win32/shell_page.c
         kernel/win32/shell32/tray.c
         kernel/win32/user32/animate.c)

@@ -466,8 +466,10 @@ bool user32_cook_input(const GuiCall *call, MSG *message)
      * the key state the program reads (Q13KEYS).
      */
     if (gui_keyboard_is_key_message(raw)) {
-        gui_keyboard_retrieve(state->key_state, raw, message->wParam, message->lParam);
-        return window != NULL && window->owner_tid == call->context.tid;
+        bool delivered = user32_switch_key(call, message);
+
+        gui_keyboard_retrieve(state->key_state, message->message, message->wParam, message->lParam);
+        return delivered && window != NULL && window->owner_tid == call->context.tid;
     }
 
     if (window == NULL || window->owner_tid != call->context.tid) {

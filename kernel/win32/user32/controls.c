@@ -234,6 +234,15 @@ void user32_register_system_classes(GuiClassTable *classes)
     entry.wndproc = procedure_address(USER32_CODE_MENU_PROC);
     (void) gui_class_register_atom(classes, GUI_CLASS_SYSTEM, USER32_MENU_CLASS, &entry,
                                    USER32_MENU_ATOM);
+
+    /*
+     * Alt+Tab's window, which keeps what it covers as the menus' do
+     * (PROVISIONAL: its class was not measured). Its procedure is the menus':
+     * the window is the system's, so no thread ever calls it.
+     */
+    entry.style = CS_SAVEBITS;
+    (void) gui_class_register_atom(classes, GUI_CLASS_SYSTEM, USER32_SWITCH_CLASS, &entry,
+                                   USER32_SWITCH_ATOM);
 }
 
 /* How wide a label's text is in a face: each '&' that marks a mnemonic, or doubles one, is not. */

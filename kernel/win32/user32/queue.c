@@ -793,6 +793,7 @@ static bool look(GuiCall *call, GuiQueue *queue, const GuiFilter *filter, bool r
         bool taken;
 
         user32_route_input();
+        user32_switch_settle(call);
 
         if (deliver_send(call, queue) || deliver_notice(call, queue)) {
             continue;

@@ -1370,6 +1370,14 @@
 #define APP_MIN_RECT_ZOOM 0x0004
 #define APP_MIN_RECT_SYSCOMMAND 0x0008
 
+/* gui.switch_keys, one bit per check of Alt+Tab, Alt+Esc and Ctrl+Esc (ADR-218). */
+#define APP_SWITCH_BOX 0x0001
+#define APP_SWITCH_TAB 0x0002
+#define APP_SWITCH_BACK 0x0004
+#define APP_SWITCH_CANCEL 0x0008
+#define APP_SWITCH_ALT_ESCAPE 0x0010
+#define APP_SWITCH_CONTROL_ESCAPE 0x0020
+
 /* user.send_threads, one bit per check the program sending between its threads makes (ADR-202). */
 #define APP_SEND_IDLE 0x0001
 #define APP_SEND_TIMEOUT_IDLE 0x0002

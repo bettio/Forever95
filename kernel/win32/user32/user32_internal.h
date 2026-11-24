@@ -31,6 +31,7 @@ extern "C" {
 #include "gui_resource.h"
 #include "gui_rgn.h"
 #include "gui_shell_hook.h"
+#include "gui_switch.h"
 #include "gui_window.h"
 #include "icon.h"
 #include "phys.h"
@@ -41,6 +42,23 @@ extern "C" {
  * What USER32's bodies share: the one desktop's windows and classes, and how
  * a message is sent to a window.
  */
+/* The switching keys' state, between the presses that drive them (ADR-218). */
+typedef struct User32Switch
+{
+    /* Alt+Tab's box is up, listing these windows, one of them chosen. */
+    bool open;
+    uint32_t count;
+    uint32_t chosen;
+    uint32_t windows[GUI_SWITCH_CELLS];
+    /* Alt switched: its release comes as WM_KEYUP, and Tab's and Esc's not at all. */
+    bool alt_used;
+    /* Ctrl+Esc's Esc comes up as WM_SYSKEYUP. */
+    bool escape_up_system;
+    /* Activated by the thread that delivered Alt's release, as it next looks. */
+    uint32_t activate;
+    uint32_t activate_tid;
+} User32Switch;
+
 typedef struct User32Desktop
 {
     GuiClassTable classes;
@@ -112,6 +130,7 @@ typedef struct User32Desktop
     RECT released[GUI_WINDOW_CAPACITY];
     /* The windows RegisterShellHook gave a role (ADR-216). */
     GuiShellHooks shell_hooks;
+    User32Switch switching;
 } User32Desktop;
 
 /* A window minimized in the foreground hands it on (ADR-188). */
@@ -1208,6 +1227,29 @@ uint32_t user32_dialog_key(const GuiCall *call, uint32_t dialog, const MSG *mess
 /* The menus' windows' class, Windows 95's name, which is its atom's number. */
 #define USER32_MENU_CLASS "#32768"
 #define USER32_MENU_ATOM 32768U
+/* Alt+Tab's window's class, likewise (Q84SWCH, Q92END). */
+#define USER32_SWITCH_CLASS "#32771"
+#define USER32_SWITCH_ATOM 32771U
+
+/** @brief Take the memory under Alt+Tab's box, at boot (ADR-218) */
+bool user32_switch_boot(PhysAllocator *allocator);
+
+/**
+ * @brief A key the caller's thread takes, acted on if it is a switching key
+ *
+ * @param message The key's message, changed when it is to come as another
+ * @return false when nothing is delivered for it
+ */
+bool user32_switch_key(const GuiCall *call, MSG *message);
+
+/** @brief Activate the window Alt+Tab chose, if this thread delivered Alt's release */
+void user32_switch_settle(const GuiCall *call);
+
+/** @brief Forget a window as it goes */
+void user32_switch_forget(uint32_t hwnd);
+
+/** @brief Alt+Esc's placement: @p next raised and activated, @p old put at the bottom */
+void user32_cycle_windows(const GuiCall *call, uint32_t next, uint32_t old);
 
 /**
  * @brief Make the system's menu window, hidden, as the desktop is set up

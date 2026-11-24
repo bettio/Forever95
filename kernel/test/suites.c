@@ -181,6 +181,7 @@
 #define USER_COPYDATA_SUITE "user.copydata"
 #define GUI_TRAY_PROTOCOL_SUITE "gui.tray_protocol"
 #define GUI_MIN_RECT_SUITE "gui.min_rect"
+#define GUI_SWITCH_KEYS_SUITE "gui.switch_keys"
 #define GUI_ARRANGE_SUITE "gui.arrange"
 #define SHELL_UNNAMED_SUITE "shell.unnamed"
 #define SHELL_RUN_BOX_SUITE "shell.run_box"
@@ -4463,6 +4464,21 @@ static void run_shell_hook_checks(const SuiteContext *context)
 
     run_self_checking_application(context, shell_hook_checks,
                                   sizeof(shell_hook_checks) / sizeof(shell_hook_checks[0]));
+}
+
+static void run_switch_keys_checks(const SuiteContext *context)
+{
+    static const AppCheck switch_checks[] = {
+        {"switch_box", APP_SWITCH_BOX},
+        {"switch_tab", APP_SWITCH_TAB},
+        {"switch_back", APP_SWITCH_BACK},
+        {"switch_cancel", APP_SWITCH_CANCEL},
+        {"switch_alt_escape", APP_SWITCH_ALT_ESCAPE},
+        {"switch_control_escape", APP_SWITCH_CONTROL_ESCAPE},
+    };
+
+    run_self_checking_application(context, switch_checks,
+                                  sizeof(switch_checks) / sizeof(switch_checks[0]));
 }
 
 static void run_min_rect_checks(const SuiteContext *context)
@@ -9739,6 +9755,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_tray_protocol_checks(context);
     } else if (strcmp(name, GUI_MIN_RECT_SUITE) == 0) {
         run_min_rect_checks(context);
+    } else if (strcmp(name, GUI_SWITCH_KEYS_SUITE) == 0) {
+        run_switch_keys_checks(context);
     } else if (strcmp(name, GUI_ARRANGE_SUITE) == 0) {
         run_arrange_checks(context);
     } else if (strcmp(name, SHELL_UNNAMED_SUITE) == 0) {

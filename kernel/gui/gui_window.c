@@ -154,14 +154,10 @@ GuiWindow *gui_window_create(GuiWindows *windows, uint32_t owner_pid, uint32_t o
     return window;
 }
 
-GuiWindow *gui_window_create_system(GuiWindows *windows)
+/* A window of the system's own, at a slot set aside for it. */
+static GuiWindow *create_reserved(GuiWindows *windows, uint32_t slot)
 {
-    ObjectPoolRef ref = {GUI_WINDOW_MENU_SLOT, 0};
-
-    if (windows->system_window != 0) {
-        return NULL;
-    }
-
+    ObjectPoolRef ref = {slot, 0};
     GuiWindow *window =
         object_pool_alloc_at(&windows->pool, ref, GUI_OBJECT_WINDOW, GUI_WINDOW_SYSTEM_OWNER);
 
@@ -172,7 +168,30 @@ GuiWindow *gui_window_create_system(GuiWindows *windows)
     window->hwnd = handle_of(ref);
     window->made = windows->next_made++;
     init_bars(window);
-    windows->system_window = window->hwnd;
+
+    return window;
+}
+
+GuiWindow *gui_window_create_system(GuiWindows *windows)
+{
+    GuiWindow *window =
+        windows->system_window == 0 ? create_reserved(windows, GUI_WINDOW_MENU_SLOT) : NULL;
+
+    if (window != NULL) {
+        windows->system_window = window->hwnd;
+    }
+
+    return window;
+}
+
+GuiWindow *gui_window_create_switch(GuiWindows *windows)
+{
+    GuiWindow *window =
+        windows->switch_window == 0 ? create_reserved(windows, GUI_WINDOW_SWITCH_SLOT) : NULL;
+
+    if (window != NULL) {
+        windows->switch_window = window->hwnd;
+    }
 
     return window;
 }
@@ -468,7 +487,8 @@ GuiWindow *gui_window_next(GuiWindows *windows, uint32_t *cursor)
 
 uint32_t gui_window_live(const GuiWindows *windows)
 {
-    return object_pool_live(&windows->pool) - (windows->system_window != 0 ? 1U : 0U);
+    return object_pool_live(&windows->pool) - (windows->system_window != 0 ? 1U : 0U) -
+           (windows->switch_window != 0 ? 1U : 0U);
 }
 
 void gui_window_list_start(const GuiWindows *windows, GuiWindowList *list)
