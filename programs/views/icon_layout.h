@@ -1,0 +1,69 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * Where a large-icon list view puts each item, as Windows 95's desktop
+ * placed My Computer and the Recycle Bin (run 9's SHOTSD, SD:26-30): a grid
+ * of 75-pixel cells filled down, then across; in each, a 48x36 icon cell 13
+ * pixels in, the 32x32 icon 8 across and 2 down inside it; the label box 2
+ * pixels under the icon cell, as wide as its widest line and 3 pixels each
+ * side, 13 pixels a line and 2 more, centred on the icon cell. Pure, so the
+ * host tests it; the view that measures the text with its font breaks the
+ * lines.
+ */
+
+#ifndef ICON_LAYOUT_H
+#define ICON_LAYOUT_H
+
+#include <stdint.h>
+
+#define ICON_LAYOUT_GRID 75
+#define ICON_LAYOUT_CELL_LEFT 13
+#define ICON_LAYOUT_CELL_WIDTH 48
+#define ICON_LAYOUT_CELL_HEIGHT 36
+#define ICON_LAYOUT_ICON_X 8
+#define ICON_LAYOUT_ICON_Y 2
+#define ICON_LAYOUT_ICON_SIZE 32
+#define ICON_LAYOUT_LABEL_GAP 2
+#define ICON_LAYOUT_LINE_HEIGHT 13
+/* The text's origin inside the label box; MS Sans Serif's capitals start their ink a pixel later (D01). */
+#define ICON_LAYOUT_LABEL_PAD 2
+/* The widest a label's line may be before it breaks (PROVISIONAL: no name was that long). */
+#define ICON_LAYOUT_TEXT_MAX (ICON_LAYOUT_GRID - 2 * ICON_LAYOUT_LABEL_PAD - 2)
+
+typedef struct IconLayoutRect
+{
+    int32_t left;
+    int32_t top;
+    int32_t right;
+    int32_t bottom;
+} IconLayoutRect;
+
+typedef struct IconLayoutPlace
+{
+    /* LVIR_ICON's rectangle, the icon cell. */
+    IconLayoutRect cell;
+    /* The 32x32 icon itself. */
+    IconLayoutRect icon;
+    /* LVIR_LABEL's, the box the label's lines are written in. */
+    IconLayoutRect label;
+    /* LVIR_BOUNDS', the two together. */
+    IconLayoutRect bounds;
+} IconLayoutPlace;
+
+/** @brief The top left of item @p index's grid cell in a view @p height pixels high */
+void icon_layout_grid(uint32_t index, int32_t height, int32_t *x_out, int32_t *y_out);
+
+/**
+ * @brief An item's rectangles, its grid cell's top left at @p x, @p y
+ *
+ * @param text_width The widest line of its label, in pixels
+ * @param lines How many lines the label takes, at least one
+ */
+void icon_layout_place(int32_t x, int32_t y, int32_t text_width, uint32_t lines,
+                       IconLayoutPlace *out);
+
+#endif

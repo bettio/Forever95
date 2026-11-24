@@ -58,6 +58,7 @@ static const Suite suites[] = {
     {"gui_menu_cascade", test_gui_menu_cascade},
     {"gui_shell_hook", test_gui_shell_hook},
     {"gui_switch", test_gui_switch},
+    {"icon_layout", test_icon_layout},
     {"shell_link", test_shell_link},
     {"path_compact", test_path_compact},
     {"format_message", test_format_message},
