@@ -17,8 +17,9 @@
  * window minimized off the screen (ARW_HIDE) with its button, finds the
  * topmost bar over a window moved onto it, chooses Minimize All Windows,
  * then Undo Minimize All, then Cascade from the band's menu, which take the
- * three windows with buttons and only those, and ends the shell, which gives
- * minimized windows their desktop place back. Four buttons share the bar,
+ * three windows with buttons and only those, finds the tooltips of the
+ * Start button and the clock where Explorer puts them, and ends the shell,
+ * which gives minimized windows their desktop place back. Four buttons share the bar,
  * each in the order its window came; a hidden window, an untitled one and
  * an owned one, made first, get none. Started as CHILD.EXE, it is that
  * second copy: a window that waits to be closed. It reports in its exit
@@ -190,6 +191,16 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
 #define FOURTH_BUTTON_X 506
 /* With three buttons, 160 wide, the band is free from x 549 to 571. */
 #define BAND_FREE_X 560
+/* "Click here to begin" over the pointer at Start's x 29, as SHOTSA2 found it (SA2:7). */
+#define START_TIP_LEFT 29
+#define START_TIP_TOP 439
+#define START_TIP_RIGHT 123
+#define START_TIP_BOTTOM 456
+/* The clock's, pushed left to end at 639, its bottom on the clock's top (SA2:38). */
+#define CLOCK_X 610
+#define CLOCK_TIP_RIGHT 639
+#define CLOCK_TIP_BOTTOM 458
+#define TIP_HEIGHT 17
 /* Cascaded in the 640x452 work area: steps of 22, each 452 / 66 = 6 steps smaller (Q80SHL). */
 #define CASCADE_STEP 22
 #define CASCADE_WIDTH 508
@@ -383,6 +394,38 @@ static int band_menu_works(void *bar)
            placed.top == 250 && GetWindowRect(bar, &placed) && rect_is(&placed, -2, BAR_TOP, 642, 482);
 }
 
+/* The pointer moved to a point and left to rest past the double-click time. */
+static void rest_at(long x, long y)
+{
+    unsigned long dx = ((unsigned long) x * 65536UL + 639UL) / 640UL;
+    unsigned long dy = ((unsigned long) y * 65536UL + 479UL) / 480UL;
+
+    mouse_event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE, dx, dy, 0, 0);
+    wait_pumping(POLL_WAIT_MS);
+}
+
+/* The tooltip shown, and its rectangle. */
+static int tip_shown(RECT *placed)
+{
+    void *tip = FindWindowA("tooltips_class32", 0);
+
+    return tip != 0 && IsWindowVisible(tip) && GetWindowRect(tip, placed);
+}
+
+static int tips_right(void)
+{
+    RECT placed;
+    int start_right;
+
+    rest_at(START_X, BAR_MIDDLE);
+    start_right = tip_shown(&placed) &&
+                  rect_is(&placed, START_TIP_LEFT, START_TIP_TOP, START_TIP_RIGHT, START_TIP_BOTTOM);
+    rest_at(CLOCK_X, BAR_MIDDLE);
+
+    return start_right && tip_shown(&placed) && placed.right == CLOCK_TIP_RIGHT &&
+           placed.bottom == CLOCK_TIP_BOTTOM && placed.top == CLOCK_TIP_BOTTOM - TIP_HEIGHT;
+}
+
 /* Started from the shortcut, the program is C:\WINDOWS\CHILD.EXE. */
 static int is_child(const char *line)
 {
@@ -490,6 +533,9 @@ static unsigned long use_shell(void *shell_process)
 
     if (band_menu_works(bar)) {
         checks |= APP_SHELL_BAND;
+    }
+    if (tips_right()) {
+        checks |= APP_SHELL_TIPS;
     }
 
     /* The shell ended as its message loop ends. */

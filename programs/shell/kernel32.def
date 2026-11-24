@@ -11,3 +11,6 @@ WinExec@8
 FindFirstFileA@8
 FindNextFileA@8
 FindClose@4
+GetTickCount@0
+GetDateFormatA@24
+lstrcpynA@12

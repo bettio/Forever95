@@ -1,0 +1,125 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: this is a Windows program, not kernel code. It is built by a
+ * different compiler for a different target and keeps the Windows spelling of
+ * the API it calls.
+ */
+
+/*
+ * tooltips_class32 as the taskbar showed it (run 9's SHOTSA2, pictures A21
+ * to A23): a topmost tool window owned by nobody, 0x94800000 / 0x88, with a
+ * one-pixel black frame, the info colours, and its text 3 pixels in and 2
+ * down, so a capital's ink is at (+4, +4); as wide as the text and 6 more,
+ * 17 high. It is placed with its left at a point and its bottom on a tool's
+ * top, pushed left to end at 639 (SA2:7, 38, 70). Which tool and when are
+ * its owner's to say.
+ */
+
+#include "views.h"
+
+#define TIP_STYLE 0x84800000UL
+#define TIP_EX_STYLE 0x00000088UL
+#define TIP_TEXT 128
+#define TIP_HEIGHT 17
+#define TIP_EXTRA_WIDTH 6
+#define TIP_TEXT_X 2
+#define TIP_TEXT_Y 1
+#define TIP_RIGHT_MOST 639
+
+#define COLOR_INFOTEXT 23
+#define COLOR_INFOBK 24
+#define HWND_TOPMOST ((HWND) -1)
+#define SWP_SHOWWINDOW 0x0040U
+
+static char tip_text[TIP_TEXT];
+
+static int text_length(const char *text)
+{
+    int length = 0;
+
+    while (text[length] != '\0') {
+        length++;
+    }
+
+    return length;
+}
+
+static LRESULT WINAPI tip_procedure(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    if (message == WM_PAINT) {
+        PAINTSTRUCT paint;
+        HDC dc = BeginPaint(hwnd, &paint);
+        RECT inside;
+        HGDIOBJ old = SelectObject(dc, GetStockObject(DEFAULT_GUI_FONT));
+
+        GetClientRect(hwnd, &inside);
+        FillRect(dc, &inside, GetSysColorBrush(COLOR_INFOBK));
+        SetBkMode(dc, TRANSPARENT);
+        SetTextColor(dc, GetSysColor(COLOR_INFOTEXT));
+        TextOutA(dc, TIP_TEXT_X, TIP_TEXT_Y, tip_text, text_length(tip_text));
+        SelectObject(dc, old);
+        EndPaint(hwnd, &paint);
+        return 0;
+    }
+
+    return DefWindowProcA(hwnd, message, wparam, lparam);
+}
+
+BOOL views_register_tips(HINSTANCE instance)
+{
+    WNDCLASSA window_class;
+    char *fill = (char *) &window_class;
+
+    for (unsigned index = 0; index < sizeof(window_class); index++) {
+        fill[index] = 0;
+    }
+    window_class.lpfnWndProc = tip_procedure;
+    window_class.hInstance = instance;
+    window_class.hCursor = LoadCursorA(0, IDC_ARROW);
+    window_class.lpszClassName = "tooltips_class32";
+
+    return RegisterClassA(&window_class) != 0;
+}
+
+HWND tips_make(HINSTANCE instance)
+{
+    return CreateWindowExA(TIP_EX_STYLE, "tooltips_class32", "", TIP_STYLE, 0, 0, 0, 0, 0, 0,
+                           instance, 0);
+}
+
+void tips_show(HWND tip, const char *text, int x, int tool_top)
+{
+    HDC dc = GetDC(tip);
+    HGDIOBJ old = SelectObject(dc, GetStockObject(DEFAULT_GUI_FONT));
+    int length = 0;
+    SIZE size;
+    int width;
+
+    for (; text[length] != '\0' && length < TIP_TEXT - 1; length++) {
+        tip_text[length] = text[length];
+    }
+    tip_text[length] = '\0';
+    size.cx = 0;
+    size.cy = 0;
+    GetTextExtentPoint32A(dc, tip_text, length, &size);
+    SelectObject(dc, old);
+    ReleaseDC(tip, dc);
+
+    width = (int) size.cx + TIP_EXTRA_WIDTH;
+    if (x + width > TIP_RIGHT_MOST) {
+        x = TIP_RIGHT_MOST - width;
+    }
+    SetWindowPos(tip, HWND_TOPMOST, x, tool_top - TIP_HEIGHT, width, TIP_HEIGHT,
+                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    InvalidateRect(tip, 0, TRUE);
+}
+
+void tips_hide(HWND tip)
+{
+    if (IsWindowVisible(tip)) {
+        ShowWindow(tip, SW_HIDE);
+    }
+}

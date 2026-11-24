@@ -28,6 +28,7 @@ BOOL views_register(HINSTANCE instance);
 /* Each part's classes, which views_register registers. */
 BOOL views_register_lists(HINSTANCE instance);
 BOOL views_register_tabs(HINSTANCE instance);
+BOOL views_register_tips(HINSTANCE instance);
 
 /* SysListView32: what COMCTL32 4.00 numbers them. */
 #define LVS_ICON 0x0000UL
@@ -124,5 +125,13 @@ void listview_set_text(HWND list, int item, const char *text);
 
 /** @brief An item's label box, in the list's client, for an edit put over it */
 BOOL listview_label_rect(HWND list, int item, RECT *rect);
+
+/** @brief A hidden tooltip window, owned by nobody */
+HWND tips_make(HINSTANCE instance);
+
+/** @brief @p text shown with its left at @p x and its bottom at @p tool_top */
+void tips_show(HWND tip, const char *text, int x, int tool_top);
+
+void tips_hide(HWND tip);
 
 #endif

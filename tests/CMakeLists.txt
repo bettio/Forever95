@@ -12735,6 +12735,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: shell_minimize PASS"
             "CHECK: shell_topmost PASS"
             "CHECK: shell_band PASS"
+            "CHECK: shell_tips PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"

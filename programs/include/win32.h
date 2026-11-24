@@ -477,6 +477,12 @@ __declspec(dllimport) BOOL WINAPI TrackPopupMenu(HMENU hMenu, UINT uFlags, int x
                                                  int nReserved, HWND hWnd, const RECT *prcRect);
 __declspec(dllimport) BOOL WINAPI DestroyMenu(HMENU hMenu);
 __declspec(dllimport) BOOL WINAPI SetMenuDefaultItem(HMENU hMenu, UINT uItem, UINT fByPos);
+__declspec(dllimport) BOOL WINAPI KillTimer(HWND hWnd, UINT uIDEvent);
+__declspec(dllimport) HWND WINAPI WindowFromPoint(POINT Point);
+__declspec(dllimport) UINT WINAPI GetDoubleClickTime(void);
+__declspec(dllimport) DWORD WINAPI GetTickCount(void);
+__declspec(dllimport) int WINAPI GetDateFormatA(DWORD Locale, DWORD dwFlags, const SYSTEMTIME *lpDate,
+                                                const char *lpFormat, char *lpDateStr, int cchDate);
 #define MDITILE_VERTICAL 0x0000U
 #define MDITILE_HORIZONTAL 0x0001U
 __declspec(dllimport) WORD WINAPI CascadeWindows(HWND hwndParent, UINT wHow, const RECT *lpRect,

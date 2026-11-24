@@ -59,3 +59,7 @@ WinHelpA@16
 CascadeWindows@20
 TileWindows@20
 SetMenuDefaultItem@12
+KillTimer@8
+WindowFromPoint@8
+GetDoubleClickTime@0
+GetWindowRect@8

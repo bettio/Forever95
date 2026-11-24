@@ -12,5 +12,6 @@
 
 BOOL views_register(HINSTANCE instance)
 {
-    return views_register_lists(instance) && views_register_tabs(instance);
+    return views_register_lists(instance) && views_register_tabs(instance) &&
+           views_register_tips(instance);
 }

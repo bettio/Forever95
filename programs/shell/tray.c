@@ -18,7 +18,9 @@
  * (RegisterShellHook type 3, ADR-216); nothing is polled. A right press on
  * the band's or the tray's free space opens the band's menu (SA3:44-50,
  * 88-96): the arrangements, Minimize All Windows and its undoing, and
- * Properties, grayed until Taskbar Properties is built.
+ * Properties, grayed until Taskbar Properties is built. A pointer resting
+ * on the Start button, a button or the clock brings up a tooltip: "Click
+ * here to begin", the window's whole title, the long date (SA2:7, 38, 70).
  */
 
 #include "shell.h"
@@ -49,7 +51,10 @@
 #define NOTIFY_X 573
 #define NOTIFY_WIDTH 63
 #define ROW_HEIGHT 22
-#define CLOCK_INSET 2
+/* The clock a pixel inside the notification area's edge, 61x20 (SD:18-19: 577,458 to 638,478). */
+#define CLOCK_INSET 1
+#define CLOCK_WIDTH (NOTIFY_WIDTH - 2)
+#define CLOCK_HEIGHT (ROW_HEIGHT - 2)
 #define NOTIFY_ICON_STEP 18
 /* The Start button's picture: the 16x16 logo, and the word 19 pixels in (pix D01). */
 #define START_PICTURE_WIDTH 45
@@ -81,6 +86,27 @@
 #define MF_DISABLED 0x0002U
 #define TPM_RIGHTBUTTON 0x0002U
 #define TASKS_MAX 64
+#define WM_SETCURSOR 0x0020U
+#define WM_TIMER_ID 0x0113U
+#define WM_LBUTTONDOWN_ID 0x0201U
+#define WM_RBUTTONDOWN_ID 0x0204U
+#define TIP_TIMER 2
+#define TIP_POLL_MS 100U
+/* Shown once the pointer has rested the double-click time, gone ten times that later (PROVISIONAL). */
+#define TIP_GONE_TIMES 11U
+#define TIP_TEXT 128
+#define LOCALE_USER_DEFAULT 0x0400UL
+#define DATE_LONGDATE 0x00000002UL
+#define START_TIP "Click here to begin"
+
+/* What a tooltip is about. */
+enum
+{
+    TOOL_NONE,
+    TOOL_START,
+    TOOL_BUTTON,
+    TOOL_CLOCK
+};
 
 /* The band's menu's commands. */
 enum
@@ -107,6 +133,13 @@ static HGDIOBJ start_picture;
 static HWND minimized_all[TASKS_MAX];
 static int minimized_all_count;
 static BOOL undo_ready;
+static HWND tip;
+static int tip_tool;
+static int tip_button;
+static DWORD tip_since;
+static BOOL tip_shown;
+/* Shown and gone, or put away by a press: not again until the pointer moves to another tool. */
+static BOOL tip_done;
 /* The pushed button's face, white and grey by (x + y) parity (pix A03). */
 static HBRUSH dither;
 
@@ -385,16 +418,6 @@ static void band_menu(BOOL over_clock)
     }
 }
 
-/* A press on a button brings its window up, restored if it was minimized. */
-static void bring_up(HWND window)
-{
-    if (IsIconic(window)) {
-        ShowWindow(window, SW_RESTORE);
-    } else {
-        SetForegroundWindow(window);
-    }
-}
-
 static HWND window_of_tab(int index)
 {
     TC_ITEM item;
@@ -406,6 +429,123 @@ static HWND window_of_tab(int index)
     }
 
     return (HWND) item.lParam;
+}
+
+/* The tool under the pointer, and for a button which one. */
+static int tool_at(POINT pointer, int *button)
+{
+    HWND window = WindowFromPoint(pointer);
+    POINT inside = pointer;
+
+    *button = -1;
+    if (window == start) {
+        return TOOL_START;
+    }
+    if (window == clock) {
+        return TOOL_CLOCK;
+    }
+    if (window == tabs) {
+        ScreenToClient(tabs, &inside);
+        *button = (int) SendMessageA(tabs, TCM_HITTEST, 0, (LPARAM) &inside);
+        return *button >= 0 ? TOOL_BUTTON : TOOL_NONE;
+    }
+
+    return TOOL_NONE;
+}
+
+/* The tooltip's words, and the top of the tool it sits on, on the screen. */
+static int tip_words(int tool, int button, char *words, int size)
+{
+    RECT place;
+
+    words[0] = '\0';
+    if (tool == TOOL_START) {
+        lstrcpynA(words, START_TIP, size);
+        GetWindowRect(start, &place);
+    } else if (tool == TOOL_CLOCK) {
+        GetDateFormatA(LOCALE_USER_DEFAULT, DATE_LONGDATE, 0, 0, words, size);
+        GetWindowRect(clock, &place);
+    } else {
+        HWND window = window_of_tab(button);
+
+        if (window != 0) {
+            GetWindowTextA(window, words, size);
+        }
+        GetWindowRect(tabs, &place);
+    }
+
+    return (int) place.top;
+}
+
+static void tip_away(void)
+{
+    tips_hide(tip);
+    tip_shown = FALSE;
+}
+
+/*
+ * Followed from the cursor's notices while the pointer moves over the tray,
+ * and from a timer while it rests: a new tool starts the wait over; resting
+ * long enough shows the tip, longer puts it away; the pointer off every tool
+ * stops the timer.
+ */
+static void tip_track(void)
+{
+    POINT pointer;
+    int button;
+    int tool;
+    DWORD delay = GetDoubleClickTime();
+
+    GetCursorPos(&pointer);
+    tool = tool_at(pointer, &button);
+    if (tool != tip_tool || button != tip_button) {
+        tip_away();
+        tip_tool = tool;
+        tip_button = button;
+        tip_since = GetTickCount();
+        tip_done = FALSE;
+        if (tool == TOOL_NONE) {
+            KillTimer(tray, TIP_TIMER);
+        } else {
+            SetTimer(tray, TIP_TIMER, TIP_POLL_MS, 0);
+        }
+        return;
+    }
+    if (tool == TOOL_NONE || tip_done) {
+        return;
+    }
+
+    DWORD rested = GetTickCount() - tip_since;
+
+    if (!tip_shown && rested >= delay) {
+        char words[TIP_TEXT];
+        int top = tip_words(tool, button, words, sizeof(words));
+
+        if (words[0] != '\0') {
+            tips_show(tip, words, (int) pointer.x, top);
+            tip_shown = TRUE;
+        }
+    } else if (tip_shown && rested >= delay * TIP_GONE_TIMES) {
+        tip_away();
+        tip_done = TRUE;
+    }
+}
+
+/* A press puts the tip away until the pointer moves to another tool. */
+static void tip_pressed(void)
+{
+    tip_away();
+    tip_done = TRUE;
+}
+
+/* A press on a button brings its window up, restored if it was minimized. */
+static void bring_up(HWND window)
+{
+    if (IsIconic(window)) {
+        ShowWindow(window, SW_RESTORE);
+    } else {
+        SetForegroundWindow(window);
+    }
 }
 
 /*
@@ -566,6 +706,23 @@ static LRESULT WINAPI tray_procedure(HWND hwnd, UINT message, WPARAM wparam, LPA
         band_menu(FALSE);
         return 0;
     }
+    if (message == WM_SETCURSOR) {
+        UINT mouse = HIWORD(lparam);
+
+        if (mouse == WM_LBUTTONDOWN_ID || mouse == WM_RBUTTONDOWN_ID) {
+            tip_pressed();
+        } else {
+            tip_track();
+        }
+        /* A child's own cursor is left to it. */
+        if ((HWND) wparam != hwnd) {
+            return FALSE;
+        }
+    }
+    if (message == WM_TIMER_ID && wparam == TIP_TIMER) {
+        tip_track();
+        return 0;
+    }
     /* No button is pressed while the tray is active (SA3:40). */
     if (message == WM_ACTIVATE && LOWORD(wparam) != WA_INACTIVE) {
         show_active(0);
@@ -681,12 +838,13 @@ BOOL shell_tray_make(Shell *shell)
                                   NOTIFY_WIDTH, ROW_HEIGHT, tray, (HMENU) NOTIFY_ID, instance,
                                   0);
     clock = CreateWindowExA(0, "TrayClockWClass", "", CLOCK_STYLE, CLOCK_INSET, CLOCK_INSET,
-                            NOTIFY_WIDTH - CLOCK_INSET, ROW_HEIGHT - CLOCK_INSET, notify_area,
+                            CLOCK_WIDTH, CLOCK_HEIGHT, notify_area,
                             (HMENU) NOTIFY_ID, instance, 0);
     if (start == 0 || band == 0 || tabs == 0 || notify_area == 0 || clock == 0) {
         return FALSE;
     }
 
+    tip = tips_make(instance);
     shell_start_prepare(shell);
     start_picture = make_start_picture();
     dither = make_dither();
@@ -712,8 +870,7 @@ void shell_tray_icons_changed(int count)
 
     MoveWindow(band, BAND_X, 0, BAND_WIDTH - extra, ROW_HEIGHT, TRUE);
     MoveWindow(notify_area, NOTIFY_X - extra, 0, NOTIFY_WIDTH + extra, ROW_HEIGHT, TRUE);
-    MoveWindow(clock, CLOCK_INSET + extra, CLOCK_INSET, NOTIFY_WIDTH - CLOCK_INSET,
-               ROW_HEIGHT - CLOCK_INSET, TRUE);
+    MoveWindow(clock, CLOCK_INSET + extra, CLOCK_INSET, CLOCK_WIDTH, CLOCK_HEIGHT, TRUE);
 }
 
 void shell_tray_end(void)
