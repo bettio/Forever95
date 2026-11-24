@@ -143,6 +143,8 @@ typedef struct MenuLoop
     bool left_press;
     /* The right button works the menu as the left does (TPM_RIGHTBUTTON). */
     bool right_button;
+    /* The system menu opened from a taskbar's button (0x0313). */
+    bool from_task;
     /*
      * A menu of the window system's own, a text box's: its owner hears of
      * no loop and no menu, only of selections, and what it covered is
@@ -264,9 +266,11 @@ static void ready_system_menu(const MenuLoop *loop)
 
     GuiMenuSystemState state = {
         .maximized = (window->style & WS_MAXIMIZE) != 0,
+        .minimized = (window->style & WS_MINIMIZE) != 0,
         .sizable = (window->style & WS_THICKFRAME) != 0,
         .minimize_box = (window->style & WS_MINIMIZEBOX) != 0,
         .maximize_box = (window->style & WS_MAXIMIZEBOX) != 0,
+        .from_task = loop->from_task,
     };
 
     gui_menu_system_ready(menus(), system_popup(loop), state);
@@ -1847,7 +1851,7 @@ void user32_menu_bar_track(const GuiCall *call, uint32_t hwnd, uint32_t wparam, 
  * right button works it, so the press's release, on the menu's corner,
  * reaches nobody.
  */
-void user32_system_menu_at(const GuiCall *call, uint32_t hwnd, int32_t x, int32_t y)
+void user32_system_menu_at(const GuiCall *call, uint32_t hwnd, int32_t x, int32_t y, bool from_task)
 {
     if (user32_window(hwnd) == NULL || !gui_op_may_block(call->op)) {
         return;
@@ -1866,6 +1870,7 @@ void user32_system_menu_at(const GuiCall *call, uint32_t hwnd, int32_t x, int32_
     start(&loop, initial_menu(&loop), false);
     loop.bar = 0;
     loop.right_button = true;
+    loop.from_task = from_task;
     ready_system_menu(&loop);
     user32_send(call, hwnd, WM_INITMENUPOPUP, popup, pack(0, MENU_CLOSED), NULL);
 

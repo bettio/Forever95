@@ -184,6 +184,7 @@
 #define GUI_SWITCH_KEYS_SUITE "gui.switch_keys"
 #define GUI_INPUT_IDLE_SUITE "gui.input_idle"
 #define GUI_BUTTON_PICTURE_SUITE "gui.button_picture"
+#define GUI_TASK_MENU_SUITE "gui.task_menu"
 #define GUI_ARRANGE_SUITE "gui.arrange"
 #define SHELL_UNNAMED_SUITE "shell.unnamed"
 #define SHELL_RUN_BOX_SUITE "shell.run_box"
@@ -4466,6 +4467,18 @@ static void run_shell_hook_checks(const SuiteContext *context)
 
     run_self_checking_application(context, shell_hook_checks,
                                   sizeof(shell_hook_checks) / sizeof(shell_hook_checks[0]));
+}
+
+static void run_task_menu_checks(const SuiteContext *context)
+{
+    static const AppCheck task_menu_checks[] = {
+        {"task_menu_placed", APP_TASK_MENU_PLACED},
+        {"task_menu_default", APP_TASK_MENU_DEFAULT},
+        {"task_menu_keyboard", APP_TASK_MENU_KEYBOARD},
+    };
+
+    run_self_checking_application(context, task_menu_checks,
+                                  sizeof(task_menu_checks) / sizeof(task_menu_checks[0]));
 }
 
 static void run_button_picture_checks(const SuiteContext *context)
@@ -9787,6 +9800,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_input_idle_checks(context);
     } else if (strcmp(name, GUI_BUTTON_PICTURE_SUITE) == 0) {
         run_button_picture_checks(context);
+    } else if (strcmp(name, GUI_TASK_MENU_SUITE) == 0) {
+        run_task_menu_checks(context);
     } else if (strcmp(name, GUI_ARRANGE_SUITE) == 0) {
         run_arrange_checks(context);
     } else if (strcmp(name, SHELL_UNNAMED_SUITE) == 0) {

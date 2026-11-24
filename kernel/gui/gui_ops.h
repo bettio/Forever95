@@ -154,6 +154,9 @@ bool gui_op_may_call_back(gui_op_t op);
  */
 gui_op_t gui_op_for_procedure(uint32_t message, bool tracks_presses, gui_op_t otherwise);
 
+/* Windows 95's message for a window's system menu from a taskbar's button. */
+#define GUI_WM_POPUPSYSTEMMENU 0x0313U
+
 #ifdef __cplusplus
 }
 #endif

@@ -853,12 +853,25 @@ void gui_menu_system_ready(GuiMenus *menus, uint32_t popup, GuiMenuSystemState s
 {
     GuiMenuPlace place;
 
-    set_grayed(menus, popup, SC_RESTORE, !state.maximized);
+    static const uint32_t defaults[] = {SC_CLOSE, SC_MAXIMIZE, SC_RESTORE};
+    uint32_t chosen = SC_CLOSE;
+
+    if (state.from_task) {
+        chosen = state.maximized || state.minimized ? SC_RESTORE : SC_MAXIMIZE;
+    }
+
+    set_grayed(menus, popup, SC_RESTORE, !state.maximized && !state.minimized);
     set_grayed(menus, popup, SC_MOVE, state.maximized);
-    set_grayed(menus, popup, SC_SIZE, state.maximized || !state.sizable);
-    set_grayed(menus, popup, SC_MINIMIZE, !state.minimize_box);
+    set_grayed(menus, popup, SC_SIZE, state.maximized || state.minimized || !state.sizable);
+    set_grayed(menus, popup, SC_MINIMIZE, state.minimized || !state.minimize_box);
     set_grayed(menus, popup, SC_MAXIMIZE, state.maximized || !state.maximize_box);
-    if (gui_menu_locate(menus, popup, SC_CLOSE, false, &place)) {
+    for (uint32_t index = 0; index < sizeof(defaults) / sizeof(defaults[0]); index++) {
+        if (defaults[index] != chosen &&
+            gui_menu_locate(menus, popup, defaults[index], false, &place)) {
+            place.menu->items[place.position].flags &= ~GUI_MF_DEFAULT;
+        }
+    }
+    if (gui_menu_locate(menus, popup, chosen, false, &place)) {
         place.menu->items[place.position].flags |= GUI_MF_DEFAULT;
     }
 }

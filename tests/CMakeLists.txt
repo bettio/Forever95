@@ -12033,6 +12033,34 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Windows 95's 0x0313: the system menu at a point, Maximize the default.
+    forever95_build_pe_fixture(
+        NAME app_gui_task_menu
+        SOURCE app_gui_task_menu.c
+        DEF kernel32_gui_task_menu.def
+        LIBRARIES user32_gui_task_menu.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_task_menu_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.task_menu
+        ALSO_CPU 486
+        APP "${gui_task_menu_fixture}"
+        LABELS "gui;thread"
+        EXPECT
+            "TEST_BEGIN: gui.task_menu"
+            "CHECK: task_menu_placed PASS"
+            "CHECK: task_menu_default PASS"
+            "CHECK: task_menu_keyboard PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A BS_BITMAP push button: BM_SETIMAGE, BM_GETIMAGE, its picture drawn in
     # its middle and moved as it is pushed (ADR-220).
     forever95_build_pe_fixture(

@@ -1388,6 +1388,11 @@
 #define APP_BUTTON_PICTURE_DRAWN 0x0002
 #define APP_BUTTON_PICTURE_PUSHED 0x0004
 
+/* gui.task_menu, one bit per check of 0x0313's system menu. */
+#define APP_TASK_MENU_PLACED 0x0001
+#define APP_TASK_MENU_DEFAULT 0x0002
+#define APP_TASK_MENU_KEYBOARD 0x0004
+
 /* user.send_threads, one bit per check the program sending between its threads makes (ADR-202). */
 #define APP_SEND_IDLE 0x0001
 #define APP_SEND_TIMEOUT_IDLE 0x0002

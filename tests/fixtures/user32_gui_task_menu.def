@@ -1,0 +1,13 @@
+LIBRARY USER32.dll
+EXPORTS
+RegisterClassA@4
+CreateWindowExA@48
+DestroyWindow@4
+SendMessageA@16
+FindWindowA@8
+IsWindowVisible@4
+GetWindowRect@8
+GetSystemMenu@8
+GetMenuDefaultItem@12
+keybd_event@16
+DefWindowProcA@16

@@ -1483,9 +1483,10 @@ void user32_menu_keyboard_track(const GuiCall *call, uint32_t hwnd, uint32_t cha
 
 /**
  * @brief DefWindowProcA's WM_CONTEXTMENU on a caption: the system menu at a
- *        point on the screen
+ *        point on the screen; with @p from_task, 0x0313's from a taskbar
  */
-void user32_system_menu_at(const GuiCall *call, uint32_t hwnd, int32_t x, int32_t y);
+void user32_system_menu_at(const GuiCall *call, uint32_t hwnd, int32_t x, int32_t y,
+                           bool from_task);
 
 /**
  * @brief Keep what is under a window of a CS_SAVEBITS class as it is shown

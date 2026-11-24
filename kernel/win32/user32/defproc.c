@@ -880,7 +880,7 @@ static void on_contextmenu(const GuiCall *call, const GuiWindow *window, uint32_
         gui_frame_hit_test(window->style, window->ex_style, window->window, window->client, x, y);
 
     if (hit == HTCAPTION || hit == HTSYSMENU) {
-        user32_system_menu_at(call, window->hwnd, x, y);
+        user32_system_menu_at(call, window->hwnd, x, y, false);
     }
 }
 
@@ -1098,6 +1098,15 @@ uint32_t user32_def_window_proc(const GuiCall *call, uint32_t hwnd, uint32_t mes
         break;
     case WM_CONTEXTMENU:
         on_contextmenu(call, window, message, wparam, lparam);
+        break;
+    /*
+     * Windows 95's own message, which Explorer sends the window of a task
+     * button right-clicked: its system menu at the point on the screen,
+     * Maximize the default (run 9's SHOTSA, A05).
+     */
+    case GUI_WM_POPUPSYSTEMMENU:
+        user32_system_menu_at(call, hwnd, (int16_t) (lparam & 0xFFFFU), (int16_t) (lparam >> 16),
+                              true);
         break;
     case WM_KEYDOWN:
         menu_key = 0;

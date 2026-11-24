@@ -371,6 +371,9 @@ typedef struct GuiMenuSystemState
     bool sizable;
     bool minimize_box;
     bool maximize_box;
+    bool minimized;
+    /* Opened from a taskbar's button (0x0313), which makes another item the default. */
+    bool from_task;
 } GuiMenuSystemState;
 
 /**
@@ -388,11 +391,13 @@ uint32_t gui_menu_system_create(GuiMenus *menus, uint32_t owner_pid);
 /**
  * @brief Set a system menu popup's states for a window about to open it
  *
- * Restore is enabled only for a maximized window, Move and Size not for
- * one, Size and the two boxes' commands only for a window that has them,
- * and Close becomes the default item. A program's own change to Close
- * stays (Q27KMENU, gray_open). Minimize's and the frameless cases' states
- * were not measured (PROVISIONAL).
+ * Restore is enabled only for a maximized or minimized window, Move and
+ * Size not for a maximized one, Size and the two boxes' commands only for a
+ * window that has them, and Close becomes the default item. A program's own
+ * change to Close stays (Q27KMENU, gray_open). Opened from a taskbar's
+ * button, Maximize is the default instead (run 9's A05), and Restore for a
+ * window that is minimized or maximized (PROVISIONAL). The minimized and
+ * frameless cases' states were not measured (PROVISIONAL).
  */
 void gui_menu_system_ready(GuiMenus *menus, uint32_t popup, GuiMenuSystemState state);
 
