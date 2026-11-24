@@ -58,8 +58,8 @@ __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg
 #define COLOR_WINDOW 5
 #define OBJ_BRUSH 2UL
 #define LIST_ID 201
-/* More than the GDI pool holds, so every slot has been used and freed once. */
-#define CYCLE_ROUNDS 160
+/* More than the GDI pool's 512 objects, so every slot has been used and freed once. */
+#define CYCLE_ROUNDS 600
 #define PAINTED 0x001EC80AUL
 
 static unsigned long cut_brush;

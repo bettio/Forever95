@@ -25,14 +25,24 @@ extern "C" {
  * Q08SCOPE). It is never a pointer:
  *
  *   bits 31..16  the slot's generation
- *   bits 15..0   0x280 + 4 * slot + 2
+ *   bits 15..0   0x280 + 4 * slot + 2, past slot 199 4 * 21 higher
  *
  * so it is never a multiple of 4 as every KERNEL32 handle is, never a small
  * number a message argument could hold, as Windows 95's own are not (Q07HANDL
  * saw 0x288), and a destroyed window's HWND names nothing again until its slot
- * has been reused 65536 times (ADR-073).
+ * has been reused 65536 times (ADR-073). The step past slot 199 leaves the 21
+ * values from 0x5A2 to 0x5F2 to the part region a WM_NCPAINT names and to the
+ * stock objects, which have Windows 95's own values (ADR-214).
  */
-#define GUI_WINDOW_CAPACITY 64U
+#define GUI_WINDOW_CAPACITY 256U
+/* The first slot past the stock objects' values, and how far it steps over them. */
+#define GUI_WINDOW_SECOND_BAND 200U
+#define GUI_WINDOW_BAND_GAP 21U
+/*
+ * The system's menu window keeps the slot it had in a table of 64, so the
+ * HWND traces name it by, 0x37E, stays (ADR-210).
+ */
+#define GUI_WINDOW_MENU_SLOT 63U
 #define GUI_WINDOW_TITLE_SIZE 128U
 /*
  * GuiWindow.dialog_flags: made from a template, ended, run modally, its owner

@@ -21,13 +21,13 @@ extern "C" {
  * class's name a message number of its own). Names are matched without case
  * and never forgotten. Pure, so the host tests it.
  *
- * The numbers start past every class atom (GUI_CLASS_ATOM_BASE and its 32):
+ * The numbers start past every class atom (GUI_CLASS_ATOM_BASE and its 128):
  * on Windows 95 a message's number was above the class atom made just before
  * it, the shell having named many messages first (Q25NLS class=higher).
  */
 
 #define GUI_ATOM_FIRST 0xC100U
-#define GUI_ATOM_CAPACITY 64U
+#define GUI_ATOM_CAPACITY 128U
 #define GUI_ATOM_NAME_SIZE 128U
 
 typedef struct GuiAtomTable

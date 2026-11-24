@@ -33,7 +33,7 @@ extern "C" {
  * nothing: the selected one is deleted by the next DeleteObject after it
  * is deselected (Q14GDI delete_selected, delete_again).
  */
-#define GUI_GDI_CAPACITY 128U
+#define GUI_GDI_CAPACITY 512U
 
 #define GUI_OBJECT_PEN 3U
 #define GUI_OBJECT_BRUSH 4U

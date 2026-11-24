@@ -16,15 +16,23 @@
 #define HWND_GENERATION_SHIFT 16U
 #define HWND_LOW_MASK 0xFFFFU
 
-_Static_assert(HWND_BASE + 4U * GUI_WINDOW_CAPACITY + HWND_TAG <= HWND_LOW_MASK,
+_Static_assert(HWND_BASE + 4U * (GUI_WINDOW_CAPACITY + GUI_WINDOW_BAND_GAP) + HWND_TAG <=
+                   HWND_LOW_MASK,
                "every slot fits the low half of an HWND");
 _Static_assert(HWND_BASE % 4U == 0, "the base keeps the tag in the low two bits");
 _Static_assert(OBJECT_POOL_GENERATION_MAX <= 0xFFFFU, "a generation fits the high half");
+_Static_assert(GUI_WINDOW_MENU_SLOT < GUI_WINDOW_SECOND_BAND, "the menu window's HWND stays");
+
+/* Where a slot's HWND sits in the low half: its place, stepping over the gap. */
+static uint32_t place_of(uint32_t slot)
+{
+    return slot < GUI_WINDOW_SECOND_BAND ? slot : slot + GUI_WINDOW_BAND_GAP;
+}
 
 static uint32_t handle_of(ObjectPoolRef ref)
 {
     return (ref.generation << HWND_GENERATION_SHIFT) |
-           (HWND_BASE + (ref.index << HWND_INDEX_SHIFT) + HWND_TAG);
+           (HWND_BASE + (place_of(ref.index) << HWND_INDEX_SHIFT) + HWND_TAG);
 }
 
 static bool ref_of(uint32_t hwnd, ObjectPoolRef *ref)
@@ -35,7 +43,13 @@ static bool ref_of(uint32_t hwnd, ObjectPoolRef *ref)
         return false;
     }
 
-    ref->index = (low - HWND_BASE) >> HWND_INDEX_SHIFT;
+    uint32_t place = (low - HWND_BASE) >> HWND_INDEX_SHIFT;
+
+    if (place >= GUI_WINDOW_SECOND_BAND && place < GUI_WINDOW_SECOND_BAND + GUI_WINDOW_BAND_GAP) {
+        return false;
+    }
+
+    ref->index = place < GUI_WINDOW_SECOND_BAND ? place : place - GUI_WINDOW_BAND_GAP;
     ref->generation = hwnd >> HWND_GENERATION_SHIFT;
 
     return ref->index < GUI_WINDOW_CAPACITY;
@@ -142,7 +156,7 @@ GuiWindow *gui_window_create(GuiWindows *windows, uint32_t owner_pid, uint32_t o
 
 GuiWindow *gui_window_create_system(GuiWindows *windows)
 {
-    ObjectPoolRef ref = {GUI_WINDOW_CAPACITY - 1U, 0};
+    ObjectPoolRef ref = {GUI_WINDOW_MENU_SLOT, 0};
 
     if (windows->system_window != 0) {
         return NULL;

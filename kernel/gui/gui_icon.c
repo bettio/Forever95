@@ -9,12 +9,18 @@
 #include <stddef.h>
 
 #define ICON_BASE 0x1600U
+#define ICON_SECOND_BASE 0x1900U
+#define ICON_FIRST_BAND 64U
 #define SYSTEM_ICON_BASE 0x1580U
 #define SYSTEM_CURSOR_BASE 0x1500U
 #define HANDLE_TAG 3U
 #define INDEX_SHIFT 2U
 #define GENERATION_SHIFT 16U
 #define LOW_MASK 0xFFFFU
+
+_Static_assert(ICON_BASE + 4U * ICON_FIRST_BAND <= 0x1700U, "the first band ends below 0x1700");
+_Static_assert(ICON_SECOND_BASE + 4U * (GUI_ICON_CAPACITY - ICON_FIRST_BAND) <= 0x2000U,
+               "the second band ends below the menus");
 
 /*
  * LoadCursorA's IDC_ numbers in the order their handles have always had,
@@ -37,21 +43,29 @@ static uint32_t cursor_picture(uint32_t place)
 static uint32_t handle_of(ObjectPoolRef ref)
 {
     return (ref.generation << GENERATION_SHIFT) |
-           (ICON_BASE + (ref.index << INDEX_SHIFT) + HANDLE_TAG);
+           (ref.index < ICON_FIRST_BAND
+                ? ICON_BASE + (ref.index << INDEX_SHIFT) + HANDLE_TAG
+                : ICON_SECOND_BASE + ((ref.index - ICON_FIRST_BAND) << INDEX_SHIFT) + HANDLE_TAG);
 }
 
 static bool ref_of(uint32_t handle, ObjectPoolRef *ref)
 {
     uint32_t low = handle & LOW_MASK;
 
-    if (low < ICON_BASE || (low & ((1U << INDEX_SHIFT) - 1)) != HANDLE_TAG) {
+    if ((low & ((1U << INDEX_SHIFT) - 1)) != HANDLE_TAG) {
         return false;
     }
-
-    ref->index = (low - ICON_BASE) >> INDEX_SHIFT;
+    if (low >= ICON_BASE && low < ICON_BASE + (ICON_FIRST_BAND << INDEX_SHIFT)) {
+        ref->index = (low - ICON_BASE) >> INDEX_SHIFT;
+    } else if (low >= ICON_SECOND_BASE &&
+               low < ICON_SECOND_BASE + ((GUI_ICON_CAPACITY - ICON_FIRST_BAND) << INDEX_SHIFT)) {
+        ref->index = ICON_FIRST_BAND + ((low - ICON_SECOND_BASE) >> INDEX_SHIFT);
+    } else {
+        return false;
+    }
     ref->generation = handle >> GENERATION_SHIFT;
 
-    return ref->index < GUI_ICON_CAPACITY;
+    return true;
 }
 
 void gui_icons_init(GuiIcons *icons)

@@ -8,7 +8,11 @@
 
 #include <stddef.h>
 
+#include "gui_atom.h"
 #include "libk.h"
+
+_Static_assert(GUI_CLASS_ATOM_BASE + GUI_CLASS_CAPACITY <= GUI_ATOM_FIRST,
+               "class atoms stay below the registered messages' numbers");
 
 static uint16_t atom_of(uint32_t slot)
 {

@@ -27,15 +27,16 @@ extern "C" {
  * Handles of a program's are shaped like the created GDI objects':
  *
  *   bits 31..16  the slot's generation
- *   bits 15..0   0x1600 + 4 * slot + 3
+ *   bits 15..0   0x1600 + 4 * slot + 3, or past slot 63 0x1900 + 4 * (slot - 64) + 3
  *
  * clear of windows, DCs, GDI objects, accelerator tables (0x1700) and deferred
- * placements (0x1800). Windows 95's own values were not copied.
+ * placements (0x1800): the first 64 slots keep the values they had before
+ * there were more (ADR-214). Windows 95's own values were not copied.
  *
  * What a picture holds is the window system's to keep; this table only says
  * which object a handle names, whose it is, and where it came from.
  */
-#define GUI_ICON_CAPACITY 64U
+#define GUI_ICON_CAPACITY 256U
 
 #define GUI_OBJECT_ICON 6U
 

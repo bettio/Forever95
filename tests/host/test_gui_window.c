@@ -147,7 +147,9 @@ static void test_window_handles(void)
     host_expect("0 names nothing", gui_window_find(&windows, 0) == NULL);
     host_expect("a KERNEL32-shaped handle names nothing", gui_window_find(&windows, 0x104) == NULL);
     host_expect("nor does a slot past the end",
-                gui_window_find(&windows, 0x280U + (4U * GUI_WINDOW_CAPACITY) + 2U) == NULL);
+                gui_window_find(&windows,
+                                0x280U + (4U * (GUI_WINDOW_CAPACITY + GUI_WINDOW_BAND_GAP)) + 2U) ==
+                    NULL);
     host_expect("nor a small number a message argument might hold",
                 gui_window_find(&windows, 2) == NULL && gui_window_find(&windows, 6) == NULL);
     host_expect("the first handle is Windows 95 sized", second->hwnd >= 0x282U);
@@ -234,6 +236,48 @@ static void test_window_list(void)
         gui_window_list_add(&windows, &full, kept);
     }
     host_expect("a list stops at the table's size", full.count == GUI_WINDOW_CAPACITY);
+}
+
+/*
+ * A full table's HWNDs: the first 200 slots keep the values they had, the
+ * rest step over the part region WM_NCPAINT names and the stock objects,
+ * whose values are Windows 95's (0x5A2, and 0x5AE to 0x5F2), and every one
+ * finds its window. Those values name no window.
+ */
+static void test_window_bands(void)
+{
+    bool apart = true;
+    bool found = true;
+    bool kept = true;
+
+    gui_windows_init(&windows);
+    for (uint32_t index = 0; index < GUI_WINDOW_CAPACITY; index++) {
+        GuiWindow *made = gui_window_create(&windows, PID_A, TID_A);
+
+        if (made == NULL) {
+            host_expect("every slot is made", false);
+            return;
+        }
+
+        uint32_t low = made->hwnd & 0xFFFFU;
+
+        if (low >= 0x5A2U && low <= 0x5F2U) {
+            apart = false;
+        }
+        if (index < 200U && low != 0x282U + 4U * index) {
+            kept = false;
+        }
+        if (gui_window_find(&windows, made->hwnd) != made) {
+            found = false;
+        }
+    }
+    host_expect("the first 200 keep their HWNDs", kept);
+    host_expect("none takes a stock object's value", apart);
+    host_expect("each finds its window", found);
+    host_expect("the table is full", gui_window_create(&windows, PID_A, TID_A) == NULL);
+    host_expect("a stock object's value names no window",
+                gui_window_find(&windows, 0x5AEU) == NULL &&
+                    gui_window_find(&windows, 0x5A2U) == NULL);
 }
 
 static void test_window_owners(void)
@@ -846,6 +890,7 @@ void test_gui_window(void)
     test_window_handles();
     test_slot_reuse();
     test_window_list();
+    test_window_bands();
     test_window_owners();
     test_stacking();
     test_owned_stacking();

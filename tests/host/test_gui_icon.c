@@ -123,9 +123,50 @@ static void test_release(void)
     host_expect("the table is full", gui_icon_create(&icons, OWNER, &slot) == NULL);
 }
 
+/*
+ * A full table's handles: the first 64 slots keep the values they had when
+ * there were no more, the rest are past the accelerator tables (0x1703 to
+ * 0x173F), and every one finds its own icon.
+ */
+static void test_bands(void)
+{
+    uint32_t slot;
+    bool apart = true;
+    bool found = true;
+    bool kept = true;
+
+    gui_icons_init(&icons);
+    for (uint32_t index = 0; index < GUI_ICON_CAPACITY; index++) {
+        GuiIcon *made = gui_icon_create(&icons, OWNER, &slot);
+
+        if (made == NULL) {
+            host_expect("every slot is made", false);
+            return;
+        }
+
+        uint32_t low = made->handle & 0xFFFFU;
+
+        if (low >= 0x1700U && low < 0x1800U) {
+            apart = false;
+        }
+        if (slot < 64U && low != 0x1603U + 4U * slot) {
+            kept = false;
+        }
+        if (gui_icon_find(&icons, made->handle, NULL) != made) {
+            found = false;
+        }
+    }
+    host_expect("the first 64 keep their handles", kept);
+    host_expect("none takes an accelerator table's", apart);
+    host_expect("each finds its icon", found);
+    host_expect("an accelerator table's handle is no icon",
+                gui_icon_find(&icons, 0x1703U, NULL) == NULL);
+}
+
 void test_gui_icon(void)
 {
     test_system();
     test_objects();
     test_release();
+    test_bands();
 }

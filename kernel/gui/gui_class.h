@@ -22,7 +22,7 @@ extern "C" {
  * with no owner: every process can create their windows, and a class a
  * process registers under one of their names is the one it gets.
  */
-#define GUI_CLASS_CAPACITY 32U
+#define GUI_CLASS_CAPACITY 128U
 #define GUI_CLASS_NAME_SIZE 64U
 /* The most class extra bytes kept; a class asking for more has only these. */
 #define GUI_CLASS_EXTRA_SIZE 32U
