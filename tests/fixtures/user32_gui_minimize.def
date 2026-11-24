@@ -7,6 +7,7 @@ DefWindowProcA@16
 SendMessageA@16
 ShowWindow@8
 IsIconic@4
+ArrangeIconicWindows@4
 IsWindowVisible@4
 GetWindowRect@8
 GetWindowPlacement@8

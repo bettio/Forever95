@@ -90,6 +90,7 @@ __declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, 
                                                  long lParam);
 __declspec(dllimport) int __stdcall ShowWindow(void *hWnd, int nCmdShow);
 __declspec(dllimport) int __stdcall IsIconic(void *hWnd);
+__declspec(dllimport) unsigned int __stdcall ArrangeIconicWindows(void *hWnd);
 __declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
 __declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
 __declspec(dllimport) int __stdcall GetWindowPlacement(void *hWnd, WINDOWPLACEMENT *lpwndpl);
@@ -385,7 +386,20 @@ void mainCRTStartup(void)
     }
 
     if (arranged(0) && arrange(ARW_HIDE) && arranged(ARW_HIDE)) {
+        unsigned int none = ArrangeIconicWindows(0);
+
         ShowWindow(second, SW_MINIMIZE);
+
+        /*
+         * Hidden minimized windows are counted, and left where they are
+         * (Q83TRAY): the frame, still iconic since its restore was refused,
+         * then the second window as well.
+         */
+        unsigned int two = ArrangeIconicWindows(0);
+
+        if (none == 1 && two == 2 && rect_is(second, 3000, 3000, 3160, 3024)) {
+            checks |= APP_MINIMIZE_COUNTED;
+        }
         if (IsIconic(second) && IsWindowVisible(second) &&
             rect_is(second, 3000, 3000, 3160, 3024) && arrange(0) && arranged(0)) {
             checks |= APP_MINIMIZE_HIDDEN;

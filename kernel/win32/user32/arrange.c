@@ -269,6 +269,22 @@ UINT WINAPI u32_ArrangeIconicWindows(DWORD hWnd)
 
     const GuiWindow *holder = desktop(hWnd) ? NULL : user32_window(hWnd);
 
+    /*
+     * With minimized windows hidden, the desktop's are left where they are
+     * and counted: 0, 1 and 2 for none, one and two (Q83TRAY, under Explorer;
+     * the count past two is PROVISIONAL).
+     */
+    if (desktop(hWnd) && (state->minimized_arrange & USER32_ARW_HIDE) != 0) {
+        const GuiWindow *window;
+
+        for (uint32_t depth = 0; (window = gui_window_at_depth(&state->windows, depth)) != NULL;
+             depth++) {
+            if (window->visible && (window->style & WS_MINIMIZE) != 0) {
+                answer++;
+            }
+        }
+    }
+
     if (holder != NULL || (desktop(hWnd) && (state->minimized_arrange & USER32_ARW_HIDE) == 0)) {
         static Arrangement set;
 
