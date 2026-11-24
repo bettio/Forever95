@@ -73,8 +73,9 @@ void mainCRTStartup(void)
     void *large = 0;
     void *small = 0;
 
-    if (ExtractIconA(0, "SHELL.EXE", (unsigned int) -1) == (void *) 1 &&
-        ExtractIconExA("SHELL.EXE", -1, 0, 0, 0) == 1) {
+    /* SHELL.EXE's twelve groups: its own, the desktop's two and the Start menu's. */
+    if (ExtractIconA(0, "SHELL.EXE", (unsigned int) -1) == (void *) 12 &&
+        ExtractIconExA("SHELL.EXE", -1, 0, 0, 0) == 12) {
         checks |= APP_EXTRACT_COUNT;
     }
     /* By its place, bare or in the root of C:, as CreateProcessA finds a program. */
@@ -84,11 +85,12 @@ void mainCRTStartup(void)
     }
     /*
      * Below -1 an index is a group's number, which -1, the count, cannot
-     * name: SHELL.EXE's only group is 1, so 2 and 3 give none.
+     * name: SHELL.EXE's groups are 1 to 12, so 2 gives one and 13 and 14 none.
      */
-    if (ExtractIconA(0, "SHELL.EXE", (unsigned int) -2L) == 0 &&
-        ExtractIconA(0, "SHELL.EXE", (unsigned int) -3L) == 0 &&
-        ExtractIconExA("SHELL.EXE", -2, &large, &small, 1) == 0) {
+    if (sized(ExtractIconA(0, "SHELL.EXE", (unsigned int) -2L), 32) &&
+        ExtractIconA(0, "SHELL.EXE", (unsigned int) -13L) == 0 &&
+        ExtractIconA(0, "SHELL.EXE", (unsigned int) -14L) == 0 &&
+        ExtractIconExA("SHELL.EXE", -13, &large, &small, 1) == 0) {
         checks |= APP_EXTRACT_NUMBERED;
     }
     if (ExtractIconExA("SHELL.EXE", 0, &large, &small, 1) == 1 && sized(large, 32) &&
@@ -96,7 +98,7 @@ void mainCRTStartup(void)
         checks |= APP_EXTRACT_BOTH;
     }
     if (ExtractIconA(0, "NOWHERE.EXE", 0) == 0 && ExtractIconExA("NOWHERE.EXE", -1, 0, 0, 0) == 0 &&
-        ExtractIconA(0, "SHELL.TXT", 0) == (void *) 1 && ExtractIconA(0, "SHELL.EXE", 1) == 0) {
+        ExtractIconA(0, "SHELL.TXT", 0) == (void *) 1 && ExtractIconA(0, "SHELL.EXE", 12) == 0) {
         checks |= APP_EXTRACT_NONE;
     }
 

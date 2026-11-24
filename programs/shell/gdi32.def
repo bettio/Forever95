@@ -5,3 +5,14 @@ SelectObject@8
 SetBkMode@8
 SetTextColor@8
 CreateFontA@56
+GetPixel@12
+SetPixel@16
+CreateCompatibleDC@4
+CreateCompatibleBitmap@12
+DeleteDC@4
+DeleteObject@4
+GetTextExtentPoint32A@16
+CreatePatternBrush@4
+BitBlt@36
+TextOutA@20
+CreateSolidBrush@4

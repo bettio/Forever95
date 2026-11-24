@@ -1393,6 +1393,12 @@
 #define APP_TASK_MENU_DEFAULT 0x0002
 #define APP_TASK_MENU_KEYBOARD 0x0004
 
+/* gui.desktop, one bit per check of SHELL.EXE's desktop as SHOTSD read Explorer's (ADR-220). */
+#define APP_DESKTOP_PROGMAN 0x0001
+#define APP_DESKTOP_VIEW 0x0002
+#define APP_DESKTOP_ITEMS 0x0004
+#define APP_DESKTOP_STATE 0x0008
+
 /* user.send_threads, one bit per check the program sending between its threads makes (ADR-202). */
 #define APP_SEND_IDLE 0x0001
 #define APP_SEND_TIMEOUT_IDLE 0x0002

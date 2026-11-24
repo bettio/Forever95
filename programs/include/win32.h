@@ -372,6 +372,7 @@ typedef struct
 #define HWND_TOP ((HWND) 0)
 #define SWP_NOACTIVATE 0x0010U
 #define SW_SHOWNOACTIVATE 4
+#define SW_RESTORE 9
 #define WS_POPUP 0x80000000UL
 #define WS_EX_TOOLWINDOW 0x00000080UL
 #define GWL_EXSTYLE (-20)
@@ -750,5 +751,71 @@ __declspec(dllimport) char *WINAPI lstrcpynA(char *lpString1, const char *lpStri
                                              int iMaxLength);
 __declspec(dllimport) DWORD WINAPI GetFullPathNameA(const char *lpFileName, DWORD nBufferLength,
                                                     char *lpBuffer, char **lpFilePart);
+
+/* What the views library (programs/views) calls beside the rest (ADR-219). */
+__declspec(dllimport) DWORD WINAPI GetPixel(HDC hdc, int x, int y);
+__declspec(dllimport) DWORD WINAPI SetPixel(HDC hdc, int x, int y, DWORD color);
+__declspec(dllimport) HDC WINAPI CreateCompatibleDC(HDC hdc);
+__declspec(dllimport) HGDIOBJ WINAPI CreateCompatibleBitmap(HDC hdc, int cx, int cy);
+__declspec(dllimport) BOOL WINAPI DeleteDC(HDC hdc);
+__declspec(dllimport) BOOL WINAPI DeleteObject(HGDIOBJ ho);
+__declspec(dllimport) HBRUSH WINAPI CreateSolidBrush(DWORD color);
+__declspec(dllimport) HBRUSH WINAPI CreatePatternBrush(HGDIOBJ hbm);
+__declspec(dllimport) DWORD WINAPI SetBkColor(HDC hdc, DWORD color);
+__declspec(dllimport) LONG WINAPI SetWindowLongA(HWND hWnd, int nIndex, LONG dwNewLong);
+__declspec(dllimport) HWND WINAPI GetParent(HWND hWnd);
+__declspec(dllimport) int WINAPI GetDlgCtrlID(HWND hWnd);
+__declspec(dllimport) HWND WINAPI SetCapture(HWND hWnd);
+__declspec(dllimport) BOOL WINAPI ReleaseCapture(void);
+__declspec(dllimport) HWND WINAPI GetCapture(void);
+__declspec(dllimport) BOOL WINAPI ScreenToClient(HWND hWnd, POINT *lpPoint);
+__declspec(dllimport) BOOL WINAPI ClientToScreen(HWND hWnd, POINT *lpPoint);
+__declspec(dllimport) int WINAPI GetSystemMetrics(int nIndex);
+__declspec(dllimport) short WINAPI GetKeyState(int nVirtKey);
+
+__declspec(dllimport) UINT WINAPI WinExec(const char *lpCmdLine, UINT uCmdShow);
+/* SHELL32's #181, by its ordinal only, as Windows 95 exports it (ADR-216). */
+__declspec(dllimport) LONG WINAPI RegisterShellHook(HWND hwnd, DWORD fn);
+
+__declspec(dllimport) BOOL WINAPI GetCursorPos(POINT *lpPoint);
+__declspec(dllimport) BOOL WINAPI WinHelpA(HWND hWndMain, const char *lpszHelp, UINT uCommand,
+                                          DWORD dwData);
+__declspec(dllimport) BOOL WINAPI BitBlt(HDC hdc, int x, int y, int cx, int cy, HDC hdcSrc,
+                                        int x1, int y1, DWORD rop);
+/* SHELL32's Run box (#61) and Shut Down box (#60), by their ordinals only, as Windows 95's. */
+__declspec(dllimport) void WINAPI RunFileDlg(HWND hwndOwner, HICON hIcon, const char *lpszDir,
+                                            const char *lpszTitle, const char *lpszDescription,
+                                            UINT uFlags);
+__declspec(dllimport) void WINAPI ExitWindowsDialog(HWND hwndOwner);
+
+#define COLOR_BTNSHADOW 16
+#define SPI_GETWORKAREA 48U
+#define COLOR_GRAYTEXT 17
+#define COLOR_BTNHIGHLIGHT 20
+
+#define WM_COPYDATA 0x004AU
+
+/* What WM_COPYDATA's lParam points at. */
+typedef struct
+{
+    DWORD dwData;
+    DWORD cbData;
+    void *lpData;
+} COPYDATASTRUCT;
+
+#define WM_NOTIFY 0x004EU
+
+/* What WM_NOTIFY's lParam points at: who tells, and what. */
+typedef struct
+{
+    HWND hwndFrom;
+    UINT idFrom;
+    UINT code;
+} NMHDR;
+
+#define NM_CLICK ((UINT) -2)
+#define NM_DBLCLK ((UINT) -3)
+#define NM_RETURN ((UINT) -4)
+#define NM_RCLICK ((UINT) -5)
 
 #endif /* _WIN32_H_ */

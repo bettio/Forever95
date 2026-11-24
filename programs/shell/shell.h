@@ -9,9 +9,10 @@
  */
 
 /*
- * SHELL.EXE, the optional shell (ADR-186): a taskbar along the screen's
- * bottom, with a Start button whose menu starts the boot's programs, a
- * button for each program's window, and a clock. What its parts share.
+ * SHELL.EXE, the shell (ADR-220): the desktop, and the taskbar along the
+ * screen's bottom with its Start button and menu, a button for each
+ * program's window, the notification area and the clock. What its parts
+ * share.
  */
 
 #ifndef SHELL_H
@@ -35,27 +36,7 @@
 #define SHELL_TASK_GAP 3
 #define SHELL_TASK_WIDTH_MAX 160
 
-/* The windows that get a button; more are left without one. */
-#define SHELL_TASKS_MAX 24
-#define SHELL_TITLE_SIZE 64
-
-typedef struct
-{
-    HWND window;
-    char title[SHELL_TITLE_SIZE];
-    /* The window's small icon, its class's; another program's, so never destroyed here. */
-    HICON icon;
-} ShellTask;
-
-typedef struct
-{
-    ShellTask tasks[SHELL_TASKS_MAX];
-    int count;
-    /* The window last in front that was not the taskbar, whose button is pushed. */
-    HWND front;
-} ShellTasks;
-
-/* The taskbar's state, kept by shell.c and read by the parts that draw it. */
+/* The shell's state, kept by shell.c and read by the parts that draw. */
 typedef struct
 {
     HWND bar;
@@ -67,30 +48,49 @@ typedef struct
     HGDIOBJ normal;
     /* Pushed while the Start menu is open. */
     BOOL start_down;
-    ShellTasks tasks;
-    /* The clock's text as last drawn, so a new minute is noticed. */
-    char time[16];
 } Shell;
 
-/* Where each part of the bar lies. */
+/* SHELL.EXE's own icons, by their numbers in its resources. */
+#define SHELL_ICON_LOGO 1
+#define SHELL_ICON_COMPUTER 2
+#define SHELL_ICON_BIN 3
+#define SHELL_ICON_PROGRAMS 4
+#define SHELL_ICON_DOCUMENTS 5
+#define SHELL_ICON_SETTINGS 6
+#define SHELL_ICON_HELP 7
+#define SHELL_ICON_RUN 8
+#define SHELL_ICON_SHUT_DOWN 9
+#define SHELL_ICON_FOLDER 10
+#define SHELL_ICON_DOCUMENT 11
+#define SHELL_ICON_TASKBAR 12
+
+/* The desktop's windows (desktop.c), made over the work area @p work. */
+BOOL shell_desktop_make(HINSTANCE instance, const RECT *work);
+void shell_desktop_fit(const RECT *work);
+HWND shell_desktop(void);
+
+/* The taskbar's windows (tray.c). */
+BOOL shell_tray_make(Shell *shell);
+void shell_tray_end(void);
+void shell_tray_icons_changed(int count);
+
+/* The Start button's place, the bar's top being SHELL_BAR_TOP. */
 RECT shell_start_rect(void);
-RECT shell_clock_rect(void);
-RECT shell_task_rect(const ShellTasks *tasks, int index);
 
-/* The taskbar drawn whole. */
-void shell_paint(const Shell *shell, HDC dc);
+/* The tray's answers to Shell_NotifyIconA and SHAppBarMessage (notify.c). */
+LRESULT shell_tray_copydata(const COPYDATASTRUCT *copy);
 
-/*
- * The top-level windows listed again: TRUE when anything a button shows
- * changed (a window come or gone, a title, the window in front).
- */
-BOOL shell_tasks_refresh(ShellTasks *tasks, HWND bar);
+/* The Start menu's banner, a bitmap @p width by @p height (banner.c). */
+HGDIOBJ shell_banner_make(int width, int height);
 
-/* The task button under a point of the bar, or -1. */
-int shell_task_at(const ShellTasks *tasks, POINT point);
+/* The Start menu's pictures, made once as the shell starts. */
+void shell_start_prepare(Shell *shell);
 
-/* The clock's text now: TRUE when it differs from what was drawn. */
-BOOL shell_clock_update(Shell *shell);
+/* WM_MENUCHAR's answer while the Start menu is open. */
+LRESULT shell_start_char(WPARAM wparam, LPARAM lparam);
+
+/* SHELL32's Run box, owned by an invisible window above the Start button (SS4:8-37). */
+void shell_run_box(Shell *shell);
 
 /* The Start menu shown above its button; FALSE when Shut Down was chosen. */
 BOOL shell_start_menu(Shell *shell);

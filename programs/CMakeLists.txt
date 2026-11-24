@@ -158,16 +158,50 @@ add_custom_command(
             "${shell_art}/shell.txt" "${shell_art}/shell16.txt"
     COMMENT "Drawing the shell's icon"
     VERBATIM)
+# Each of the shell's pictures: its number, the art it is drawn from and the
+# directory that art is in. The Start menu's rows borrow pictures already
+# drawn until their own are (PROVISIONAL); the assets build shows Windows 95's.
+set(shell_icons "${shell_icon}")
+set(shell_rc_lines "1 ICON \"${shell_icon}\"\n")
+foreach(picture IN ITEMS "2:computer:shell" "3:bin:shell" "4:folder:files" "5:document:files"
+                         "6:shell:shell" "7:document:files" "8:shell:shell" "9:computer:shell"
+                         "10:folder:files" "11:document:files" "12:shell:shell")
+    string(REPLACE ":" ";" parts "${picture}")
+    list(GET parts 0 number)
+    list(GET parts 1 art_name)
+    list(GET parts 2 art_dir)
+    set(art "${CMAKE_CURRENT_SOURCE_DIR}/${art_dir}/art")
+    set(icon "${shell_made}/${art_dir}_${art_name}.ico")
+    if(NOT "${icon}" IN_LIST shell_icons)
+        add_custom_command(
+            OUTPUT "${icon}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${shell_made}"
+            COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/program_art.py" ico
+                    "${art}/${art_name}.txt" "${art}/${art_name}16.txt" "${icon}"
+            DEPENDS "${CMAKE_SOURCE_DIR}/tools/program_art.py"
+                    "${CMAKE_SOURCE_DIR}/tools/icon_gen.py" "${art}/${art_name}.txt"
+                    "${art}/${art_name}16.txt"
+            COMMENT "Drawing the shell's ${art_name} picture"
+            VERBATIM)
+        list(APPEND shell_icons "${icon}")
+    endif()
+    string(APPEND shell_rc_lines "${number} ICON \"${icon}\"\n")
+endforeach()
 set(shell_resources "${shell_made}/shell.rc")
-file(WRITE "${shell_resources}" "1 ICON \"${shell_icon}\"\n")
+file(WRITE "${shell_resources}" "${shell_rc_lines}")
 
+# The views (ADR-219) are compiled into the shell, which lists their imports in its own.
+set(views_dir "${CMAKE_CURRENT_SOURCE_DIR}/views")
 forever95_build_program(
     NAME SHELL.EXE
     DIRECTORY shell
-    SOURCES shell.c start.c taskbar.c
+    SOURCES shell.c start.c tray.c notify.c desktop.c banner.c link.c ../views/views.c
+            ../views/listview.c ../views/tabs.c ../views/icon_layout.c
     IMPORTS kernel32.def user32.def gdi32.def shell32.def
+    HEADERS "${views_dir}/views.h" "${views_dir}/icon_layout.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/shell/link.h"
     RESOURCES "${shell_resources}"
-    RESOURCE_INPUTS "${shell_icon}"
+    RESOURCE_INPUTS ${shell_icons}
     OUT_VARIABLE program)
 set(FOREVER95_SHELL_PROGRAM "${program}" PARENT_SCOPE)
 

@@ -1,0 +1,567 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: this is a Windows program, not kernel code. It is built by a
+ * different compiler for a different target and keeps the Windows spelling of
+ * the API it calls.
+ */
+
+/*
+ * The taskbar, made of Explorer's windows as run 9's SHOTSD and Q85TRAY found
+ * them (SD:10-19; 85T:18-60; ADR-220): Shell_TrayWnd at -2,452 to 642,482, a
+ * topmost tool window with a sizing frame, 0x96840000 / 0x188; in it the Start
+ * button (304, BS_BITMAP), the task band MSTaskSwWClass with its
+ * SysTabControl32 of owner-drawn buttons, and TrayNotifyWnd (303) holding the
+ * clock. The buttons come from the window system's notices to the task list
+ * (RegisterShellHook type 3, ADR-216); nothing is polled.
+ */
+
+#include "shell.h"
+
+#include "views.h"
+
+#define TRAY_STYLE 0x96840000UL
+#define TRAY_EX_STYLE 0x00000188UL
+#define TRAY_LEFT (-2)
+#define TRAY_TOP 452
+#define TRAY_WIDTH 644
+#define TRAY_HEIGHT 30
+#define START_ID 304
+#define NOTIFY_ID 303
+#define TABS_ID 1
+#define START_STYLE 0x54080D80UL
+#define BAND_STYLE 0x52000000UL
+#define TABS_STYLE 0x5400A700UL
+#define NOTIFY_STYLE 0x56000000UL
+#define NOTIFY_EX_STYLE 0x00020000UL
+#define CLOCK_STYLE 0x54000000UL
+
+/* In the tray's client, which starts at 2,456 on the screen. */
+#define START_X 0
+#define START_WIDTH 54
+#define BAND_X 58
+#define BAND_WIDTH 511
+#define NOTIFY_X 573
+#define NOTIFY_WIDTH 63
+#define ROW_HEIGHT 22
+#define CLOCK_INSET 2
+#define NOTIFY_ICON_STEP 18
+/* The Start button's picture: the 16x16 logo, and the word 19 pixels in (pix D01). */
+#define START_PICTURE_WIDTH 45
+#define START_PICTURE_HEIGHT 16
+#define START_WORD_X 19
+
+#define WM_CREATE 0x0001U
+#define BN_CLICKED 0
+#define BM_SETIMAGE 0x00F7U
+#define BM_SETSTATE 0x00F3U
+#define IMAGE_BITMAP 0
+#define CLOCK_TIMER 1
+#define CLOCK_MS 1000U
+#define WM_POPUPSYSTEMMENU 0x0313U
+#define WM_MENUCHAR 0x0120U
+#define HSHELL_WINDOWCREATED 1
+#define HSHELL_WINDOWDESTROYED 2
+#define HSHELL_WINDOWACTIVATED 4
+#define HSHELL_REDRAW 6
+#define HSHELL_TASKMAN 7
+#define BUTTON_ICON 16
+#define TITLE_SIZE 128
+
+static Shell *tray_shell;
+static HWND tray;
+static HWND start;
+static HWND band;
+static HWND tabs;
+static HWND notify_area;
+static HWND clock;
+static UINT shellhook;
+static HGDIOBJ start_picture;
+/* The pushed button's face, white and grey by (x + y) parity (pix A03). */
+static HBRUSH dither;
+
+static int text_length(const char *text)
+{
+    int length = 0;
+
+    while (text[length] != '\0') {
+        length++;
+    }
+
+    return length;
+}
+
+/* The tab of a window, or -1. */
+static int tab_of(HWND window)
+{
+    int count = (int) SendMessageA(tabs, TCM_GETITEMCOUNT, 0, 0);
+
+    for (int index = 0; index < count; index++) {
+        TC_ITEM item;
+
+        item.mask = TCIF_PARAM;
+        item.lParam = 0;
+        SendMessageA(tabs, TCM_GETITEMA, (WPARAM) index, (LPARAM) &item);
+        if ((HWND) item.lParam == window) {
+            return index;
+        }
+    }
+
+    return -1;
+}
+
+/* The band's buttons fill its row, or take no room at all with none (SD:15). */
+static void fit_tabs(void)
+{
+    int count = (int) SendMessageA(tabs, TCM_GETITEMCOUNT, 0, 0);
+
+    MoveWindow(tabs, 0, 0, count > 0 ? BAND_WIDTH : 0, count > 0 ? ROW_HEIGHT : 0, TRUE);
+}
+
+/*
+ * A window gets a button when it is shown, owned by nobody and no tool window
+ * (85T, SA), and has a title (PROVISIONAL, as the earlier shell had it).
+ */
+static BOOL deserves_button(HWND window)
+{
+    return window != tray && window != shell_desktop() && IsWindowVisible(window) &&
+           GetWindow(window, GW_OWNER) == 0 &&
+           (GetWindowLongA(window, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) == 0 &&
+           GetWindowTextLengthA(window) > 0;
+}
+
+static void add_button(HWND window)
+{
+    char title[TITLE_SIZE];
+    TC_ITEM item;
+
+    if (tab_of(window) >= 0 || !deserves_button(window)) {
+        return;
+    }
+    GetWindowTextA(window, title, sizeof(title));
+    item.mask = TCIF_TEXT | TCIF_PARAM;
+    item.pszText = title;
+    item.cchTextMax = sizeof(title);
+    item.lParam = (LPARAM) window;
+    SendMessageA(tabs, TCM_INSERTITEMA, (WPARAM) SendMessageA(tabs, TCM_GETITEMCOUNT, 0, 0),
+                 (LPARAM) &item);
+    fit_tabs();
+}
+
+static void remove_button(HWND window)
+{
+    int index = tab_of(window);
+
+    if (index >= 0) {
+        SendMessageA(tabs, TCM_DELETEITEM, (WPARAM) index, 0);
+        fit_tabs();
+    }
+}
+
+/* The active window's button is pushed; none while the tray or the desktop is (SA3:40). */
+static void show_active(HWND window)
+{
+    SendMessageA(tabs, TCM_SETCURSEL, (WPARAM) tab_of(window), 0);
+}
+
+static void retitle(HWND window)
+{
+    char title[TITLE_SIZE];
+    TC_ITEM item;
+    int index = tab_of(window);
+
+    if (index < 0) {
+        return;
+    }
+    GetWindowTextA(window, title, sizeof(title));
+    item.mask = TCIF_TEXT;
+    item.pszText = title;
+    item.cchTextMax = sizeof(title);
+    SendMessageA(tabs, TCM_SETITEMA, (WPARAM) index, (LPARAM) &item);
+}
+
+/* What the task list hears of the windows (ADR-216). */
+static void hear(UINT code, HWND window)
+{
+    switch (code) {
+    case HSHELL_WINDOWCREATED:
+        add_button(window);
+        break;
+    case HSHELL_WINDOWDESTROYED:
+        remove_button(window);
+        break;
+    case HSHELL_WINDOWACTIVATED:
+        show_active(window);
+        break;
+    case HSHELL_REDRAW:
+        retitle(window);
+        break;
+    case HSHELL_TASKMAN:
+        PostMessageA(tray, WM_COMMAND, START_ID | (BN_CLICKED << 16), (LPARAM) start);
+        break;
+    default:
+        break;
+    }
+}
+
+/* The windows already there when the shell starts, bottom first, in the order they came. */
+static BOOL WINAPI list_existing(HWND window, LPARAM parameter)
+{
+    HWND *found = (HWND *) parameter;
+
+    for (int index = 0; index < 64; index++) {
+        if (found[index] == 0) {
+            found[index] = window;
+            break;
+        }
+    }
+
+    return TRUE;
+}
+
+static void add_existing(void)
+{
+    static HWND found[64];
+
+    EnumWindows(list_existing, (LPARAM) found);
+    for (int index = 63; index >= 0; index--) {
+        if (found[index] != 0) {
+            add_button(found[index]);
+        }
+    }
+    show_active(GetForegroundWindow());
+}
+
+/* A press on a button brings its window up, restored if it was minimized. */
+static void bring_up(HWND window)
+{
+    if (IsIconic(window)) {
+        ShowWindow(window, SW_RESTORE);
+    } else {
+        SetForegroundWindow(window);
+    }
+}
+
+static HWND window_of_tab(int index)
+{
+    TC_ITEM item;
+
+    item.mask = TCIF_PARAM;
+    item.lParam = 0;
+    if (index < 0 || !SendMessageA(tabs, TCM_GETITEMA, (WPARAM) index, (LPARAM) &item)) {
+        return 0;
+    }
+
+    return (HWND) item.lParam;
+}
+
+/*
+ * A button drawn as Explorer draws it (pix A02, A03): raised, its icon at
+ * 4,3 and the title 3 after it; pushed, a sunken frame over a face dithered
+ * white and grey, the icon at 4,4 and the title bold. A long title is cut
+ * with "...".
+ */
+static void draw_button(const DRAWITEMSTRUCT *draw)
+{
+    HWND window = (HWND) draw->itemData;
+    BOOL pushed = (draw->itemState & ODS_SELECTED) != 0;
+    RECT box = draw->rcItem;
+    RECT words;
+    char title[TITLE_SIZE];
+    HICON icon = (HICON) GetClassLongA(window, GCL_HICONSM);
+
+    if (icon == 0) {
+        icon = (HICON) GetClassLongA(window, GCL_HICON);
+    }
+    if (icon == 0) {
+        icon = tray_shell->application;
+    }
+    tabs_item_text(tabs, (int) draw->itemID, title, sizeof(title));
+
+    DrawFrameControl(draw->hDC, &box, DFC_BUTTON, DFCS_BUTTONPUSH | (pushed ? DFCS_PUSHED : 0));
+    if (pushed && dither != 0) {
+        RECT face = {box.left + 2, box.top + 2, box.right - 2, box.bottom - 2};
+
+        FillRect(draw->hDC, &face, dither);
+    }
+    DrawIconEx(draw->hDC, box.left + 4, box.top + (pushed ? 4 : 3), icon, BUTTON_ICON, BUTTON_ICON,
+               0, 0, DI_NORMAL);
+    words = box;
+    words.left += 4 + BUTTON_ICON + 3;
+    words.right -= 3;
+    if (pushed) {
+        OffsetRect(&words, 1, 1);
+    }
+    SetBkMode(draw->hDC, TRANSPARENT);
+    SetTextColor(draw->hDC, GetSysColor(COLOR_BTNTEXT));
+    SelectObject(draw->hDC, pushed ? tray_shell->bold : tray_shell->normal);
+    DrawTextA(draw->hDC, title, text_length(title), &words,
+              DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+}
+
+static LRESULT WINAPI band_procedure(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    if (message == WM_DRAWITEM) {
+        draw_button((const DRAWITEMSTRUCT *) lparam);
+        return TRUE;
+    }
+    if (message == WM_NOTIFY) {
+        const NMHDR *header = (const NMHDR *) lparam;
+        POINT pointer;
+
+        GetCursorPos(&pointer);
+        /*
+         * The press activated the tray, which tells nothing, so the button
+         * already current is the window active before it: pressed again, it
+         * is given the activation back and left as it was (A04 is A03), or
+         * restored if it was minimized meanwhile.
+         */
+        if (header->code == TCN_SELCHANGE || header->code == NM_CLICK) {
+            HWND window = window_of_tab((int) SendMessageA(tabs, TCM_GETCURSEL, 0, 0));
+
+            if (window != 0) {
+                bring_up(window);
+            }
+        } else if (header->code == NM_RCLICK) {
+            POINT inside = pointer;
+            int index;
+
+            ScreenToClient(tabs, &inside);
+            index = (int) SendMessageA(tabs, TCM_HITTEST, 0, (LPARAM) &inside);
+            /* The window's own process shows its system menu at the pointer (SA:145-146). */
+            if (window_of_tab(index) != 0) {
+                PostMessageA(window_of_tab(index), WM_POPUPSYSTEMMENU, 0,
+                             (pointer.x & 0xFFFF) | (pointer.y << 16));
+            }
+        }
+        return 0;
+    }
+
+    return DefWindowProcA(hwnd, message, wparam, lparam);
+}
+
+/* The time as the clock shows it, "h:mm AM", black and in the middle (pix D01). */
+static LRESULT WINAPI clock_procedure(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    if (message == WM_PAINT) {
+        PAINTSTRUCT paint;
+        HDC dc = BeginPaint(hwnd, &paint);
+        SYSTEMTIME now;
+        char time[16];
+        RECT client;
+
+        GetLocalTime(&now);
+        time[0] = '\0';
+        GetTimeFormatA(0, TIME_NOSECONDS, &now, 0, time, sizeof(time));
+        GetClientRect(hwnd, &client);
+        FillRect(dc, &client, GetSysColorBrush(COLOR_3DFACE));
+        SetBkMode(dc, TRANSPARENT);
+        SetTextColor(dc, GetSysColor(COLOR_BTNTEXT));
+        SelectObject(dc, tray_shell->normal);
+        DrawTextA(dc, time, text_length(time), &client, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        EndPaint(hwnd, &paint);
+        return 0;
+    }
+    if (message == WM_TIMER) {
+        SYSTEMTIME now;
+        static WORD shown_minute = 0xFFFF;
+
+        GetLocalTime(&now);
+        if (now.wMinute != shown_minute) {
+            shown_minute = now.wMinute;
+            InvalidateRect(hwnd, 0, TRUE);
+        }
+        return 0;
+    }
+
+    return DefWindowProcA(hwnd, message, wparam, lparam);
+}
+
+static LRESULT WINAPI tray_procedure(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    if (shellhook != 0 && message == shellhook) {
+        hear((UINT) wparam, (HWND) lparam);
+        return 0;
+    }
+    if (message == WM_COMMAND && LOWORD(wparam) == START_ID) {
+        /* Opened by Ctrl+Esc as by a click, the tray active, so that the menu has the keys. */
+        SetForegroundWindow(hwnd);
+        SendMessageA(start, BM_SETSTATE, TRUE, 0);
+        tray_shell->start_down = TRUE;
+        if (!shell_start_menu(tray_shell)) {
+            PostQuitMessage(0);
+        }
+        tray_shell->start_down = FALSE;
+        SendMessageA(start, BM_SETSTATE, FALSE, 0);
+        return 0;
+    }
+    if (message == WM_MENUCHAR) {
+        return shell_start_char(wparam, lparam);
+    }
+    if (message == WM_MEASUREITEM) {
+        shell_start_measure((MEASUREITEMSTRUCT *) lparam);
+        return TRUE;
+    }
+    if (message == WM_DRAWITEM) {
+        shell_start_draw(tray_shell, (const DRAWITEMSTRUCT *) lparam);
+        return TRUE;
+    }
+    if (message == WM_COPYDATA) {
+        return shell_tray_copydata((const COPYDATASTRUCT *) lparam);
+    }
+
+    return DefWindowProcA(hwnd, message, wparam, lparam);
+}
+
+/*
+ * The Start button's face: the logo and "Start" in bold, a bitmap as
+ * Explorer's is (pix D01: the logo's ink from 6 and the word's from 25 to
+ * 50 of the screen, the button at 2).
+ */
+static HGDIOBJ make_start_picture(void)
+{
+    HDC screen = GetDC(tray);
+    HDC dc = CreateCompatibleDC(screen);
+    HGDIOBJ picture = CreateCompatibleBitmap(screen, START_PICTURE_WIDTH, START_PICTURE_HEIGHT);
+    HGDIOBJ old = SelectObject(dc, picture);
+    RECT whole = {0, 0, START_PICTURE_WIDTH, START_PICTURE_HEIGHT};
+    RECT words = {START_WORD_X, 0, START_PICTURE_WIDTH, START_PICTURE_HEIGHT};
+
+    FillRect(dc, &whole, GetSysColorBrush(COLOR_3DFACE));
+    DrawIconEx(dc, 0, 0, tray_shell->logo, BUTTON_ICON, BUTTON_ICON, 0, 0, DI_NORMAL);
+    SetBkMode(dc, TRANSPARENT);
+    SetTextColor(dc, GetSysColor(COLOR_BTNTEXT));
+    SelectObject(dc, tray_shell->bold);
+    DrawTextA(dc, "Start", 5, &words, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    SelectObject(dc, old);
+    DeleteDC(dc);
+    ReleaseDC(tray, screen);
+
+    return picture;
+}
+
+static HBRUSH make_dither(void)
+{
+    HDC screen = GetDC(0);
+    HDC dc = CreateCompatibleDC(screen);
+    HGDIOBJ pattern = CreateCompatibleBitmap(screen, 8, 8);
+    HGDIOBJ old = SelectObject(dc, pattern);
+    HBRUSH brush;
+
+    for (int y = 0; y < 8; y++) {
+        for (int x = 0; x < 8; x++) {
+            SetPixel(dc, x, y, ((x + y) & 1) == 0 ? 0x00FFFFFFUL : 0x00C0C0C0UL);
+        }
+    }
+    SelectObject(dc, old);
+    DeleteDC(dc);
+    ReleaseDC(0, screen);
+    brush = CreatePatternBrush(pattern);
+    DeleteObject(pattern);
+
+    return brush;
+}
+
+static BOOL register_class(HINSTANCE instance, const char *name, WNDPROC procedure)
+{
+    WNDCLASSA window_class;
+    char *fill = (char *) &window_class;
+
+    for (unsigned index = 0; index < sizeof(window_class); index++) {
+        fill[index] = 0;
+    }
+    window_class.lpfnWndProc = procedure;
+    window_class.hInstance = instance;
+    window_class.hCursor = LoadCursorA(0, IDC_ARROW);
+    window_class.hbrBackground = (HBRUSH) (COLOR_3DFACE + 1);
+    window_class.lpszClassName = name;
+
+    return RegisterClassA(&window_class) != 0;
+}
+
+BOOL shell_tray_make(Shell *shell)
+{
+    HINSTANCE instance = shell->instance;
+
+    tray_shell = shell;
+    if (!register_class(instance, "Shell_TrayWnd", tray_procedure) ||
+        !register_class(instance, "MSTaskSwWClass", band_procedure) ||
+        !register_class(instance, "TrayNotifyWnd", DefWindowProcA) ||
+        !register_class(instance, "TrayClockWClass", clock_procedure)) {
+        return FALSE;
+    }
+
+    shellhook = RegisterWindowMessageA("SHELLHOOK");
+    tray = CreateWindowExA(TRAY_EX_STYLE, "Shell_TrayWnd", "", TRAY_STYLE & ~0x10000000UL,
+                           TRAY_LEFT, TRAY_TOP, TRAY_WIDTH, TRAY_HEIGHT, 0, 0, instance,
+                           0);
+    if (tray == 0) {
+        return FALSE;
+    }
+    shell->bar = tray;
+    start = CreateWindowExA(0, "Button", "Start", START_STYLE, START_X, 0, START_WIDTH, ROW_HEIGHT,
+                            tray, (HMENU) START_ID, instance, 0);
+    band = CreateWindowExA(0, "MSTaskSwWClass", "", BAND_STYLE, BAND_X, 0, BAND_WIDTH, ROW_HEIGHT,
+                           tray, 0, instance, 0);
+    tabs = CreateWindowExA(0, "SysTabControl32", "", TABS_STYLE, 0, 0, 0, 0, band, (HMENU) TABS_ID,
+                           instance, 0);
+    notify_area = CreateWindowExA(NOTIFY_EX_STYLE, "TrayNotifyWnd", "", NOTIFY_STYLE, NOTIFY_X, 0,
+                                  NOTIFY_WIDTH, ROW_HEIGHT, tray, (HMENU) NOTIFY_ID, instance,
+                                  0);
+    clock = CreateWindowExA(0, "TrayClockWClass", "", CLOCK_STYLE, CLOCK_INSET, CLOCK_INSET,
+                            NOTIFY_WIDTH - CLOCK_INSET, ROW_HEIGHT - CLOCK_INSET, notify_area,
+                            (HMENU) NOTIFY_ID, instance, 0);
+    if (start == 0 || band == 0 || tabs == 0 || notify_area == 0 || clock == 0) {
+        return FALSE;
+    }
+
+    shell_start_prepare(shell);
+    start_picture = make_start_picture();
+    dither = make_dither();
+    SendMessageA(start, BM_SETIMAGE, IMAGE_BITMAP, (LPARAM) start_picture);
+    SetTimer(clock, CLOCK_TIMER, CLOCK_MS, 0);
+    add_existing();
+
+    /* The task list hears of the windows; minimized windows go off the screen for it. */
+    RegisterShellHook(tray, 3);
+    ShowWindow(tray, SW_SHOWNOACTIVATE);
+    UpdateWindow(tray);
+
+    return TRUE;
+}
+
+/*
+ * Each icon widens the notification area 18 pixels to the left, the clock
+ * staying at its right (85T:30-40); the band gives the room up (PROVISIONAL).
+ */
+void shell_tray_icons_changed(int count)
+{
+    int extra = count * NOTIFY_ICON_STEP;
+
+    MoveWindow(band, BAND_X, 0, BAND_WIDTH - extra, ROW_HEIGHT, TRUE);
+    MoveWindow(notify_area, NOTIFY_X - extra, 0, NOTIFY_WIDTH + extra, ROW_HEIGHT, TRUE);
+    MoveWindow(clock, CLOCK_INSET + extra, CLOCK_INSET, NOTIFY_WIDTH - CLOCK_INSET,
+               ROW_HEIGHT - CLOCK_INSET, TRUE);
+}
+
+void shell_tray_end(void)
+{
+    if (tray != 0) {
+        RegisterShellHook(tray, 0);
+    }
+    if (start_picture != 0) {
+        DeleteObject(start_picture);
+    }
+    if (dither != 0) {
+        DeleteObject(dither);
+    }
+}
+
+RECT shell_start_rect(void)
+{
+    RECT rect = {2, 4, 2 + START_WIDTH, 4 + ROW_HEIGHT};
+
+    return rect;
+}

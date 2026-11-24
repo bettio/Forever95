@@ -22,3 +22,5 @@ GetWindowLongA@8
 MoveWindow@24
 SetForegroundWindow@4
 WindowFromPoint@8
+GetParent@4
+ShowWindow@8

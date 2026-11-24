@@ -7,17 +7,18 @@
  * different compiler for a different target and keeps the Windows spelling of
  * the API it calls.
  *
- * The shell's user (ADR-186): it shows three windows of its own, starts
- * SHELL.EXE, finds its taskbar along the screen's bottom and the work area
- * it leaves, starts a second copy of itself from the Start menu with the
- * mouse and the keys, brings the first window and the copy's to the front
- * with their taskbar buttons, minimizes the copy's window with its button
- * (hidden off the screen, ARW_HIDE) and restores it with it again, finds
- * the topmost bar over a window moved onto it, and shuts the shell down
- * from the Start menu, which gives minimized windows their desktop place back.
- * Four buttons share the bar, each in the order its window came; a hidden
- * window, an untitled one and an owned one, made first, get none. The
- * menu's list starts with a comment line the shell must leave out. Started with /child, it is that
+ * The shell's user (ADR-220): it shows three windows of its own, starts
+ * SHELL.EXE, finds its taskbar where Explorer's is (-2,452 to 642,482) and
+ * the work area it leaves, starts a second copy of itself from the Start
+ * menu's Programs with the mouse and the keys, through the shortcut the
+ * disk holds to C:\WINDOWS\CHILD.EXE, brings the first window and the
+ * copy's to the front with their taskbar buttons, finds that the button of
+ * the window in front leaves it as it is (run 9's A04), restores the copy's
+ * window minimized off the screen (ARW_HIDE) with its button, finds the
+ * topmost bar over a window moved onto it, and ends the shell, which gives
+ * minimized windows their desktop place back. Four buttons share the bar,
+ * each in the order its window came; a hidden window, an untitled one and
+ * an owned one, made first, get none. Started as CHILD.EXE, it is that
  * second copy: a window that waits to be closed. It reports in its exit
  * status (ADR-029).
  */
@@ -129,6 +130,8 @@ typedef struct
 
 __declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
 __declspec(dllimport) int __stdcall IsIconic(void *hWnd);
+__declspec(dllimport) int __stdcall ShowWindow(void *hWnd, int nCmdShow);
+__declspec(dllimport) void *__stdcall GetParent(void *hWnd);
 __declspec(dllimport) int __stdcall GetSystemMetrics(int nIndex);
 __declspec(dllimport) long __stdcall GetWindowLongA(void *hWnd, int nIndex);
 __declspec(dllimport) int __stdcall MoveWindow(void *hWnd, int X, int Y, int nWidth, int nHeight,
@@ -156,7 +159,10 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
 #define MOUSEEVENTF_ABSOLUTE 0x8000UL
 #define KEYEVENTF_KEYUP 0x0002UL
 #define VK_RETURN 0x0D
+#define VK_RIGHT 0x27
 #define VK_DOWN 0x28
+#define WM_QUIT 0x0012U
+#define SW_MINIMIZE 6
 #define WAIT_OBJECT_0 0UL
 #define GWL_EXSTYLE (-20)
 #define WS_EX_TOPMOST 0x00000008UL
@@ -266,19 +272,29 @@ static void tap(unsigned char key)
 }
 
 /*
- * The Start menu opened, and the item @p downs presses of Down reach chosen
- * with Enter. A menu's window has no class a program can find it by, so the
- * keys follow after a pause: until the menu loop takes them they wait in the
- * system's queue.
+ * The Start menu opened with nothing chosen, Programs chosen with Down,
+ * opened with Right on its first item, and that started with Enter (SS2).
+ * The keys follow after a pause: until the menu loop takes them they wait in
+ * the system's queue.
  */
-static void choose_from_start(int downs)
+static void start_first_program(void)
 {
     click(START_X, BAR_MIDDLE);
     wait_pumping(MENU_WAIT_MS);
-    for (int index = 0; index < downs; index++) {
-        tap(VK_DOWN);
-    }
+    tap(VK_DOWN);
+    tap(VK_RIGHT);
+    wait_pumping(MENU_WAIT_MS);
     tap(VK_RETURN);
+}
+
+/* The top-level window a window is in. */
+static void *top_of(void *window)
+{
+    while (window != 0 && GetParent(window) != 0) {
+        window = GetParent(window);
+    }
+
+    return window;
 }
 
 static int rect_is(const RECT *rect, long left, long top, long right, long bottom)
@@ -287,10 +303,12 @@ static int rect_is(const RECT *rect, long left, long top, long right, long botto
            rect->bottom == bottom;
 }
 
+/* Started from the shortcut, the program is C:\WINDOWS\CHILD.EXE. */
 static int is_child(const char *line)
 {
     for (; *line != '\0'; line++) {
-        if (line[0] == '/' && line[1] == 'c' && line[2] == 'h') {
+        if (line[0] == 'C' && line[1] == 'H' && line[2] == 'I' && line[3] == 'L' &&
+            line[4] == 'D' && line[5] == '.') {
             return 1;
         }
     }
@@ -325,14 +343,14 @@ static unsigned long use_shell(void *shell_process)
     RECT placed = {0, 0, 0, 0};
     RECT work = {0, 0, 0, 0};
 
-    if (bar != 0 && GetWindowRect(bar, &placed) && rect_is(&placed, 0, BAR_TOP, 640, 480) &&
+    if (bar != 0 && GetWindowRect(bar, &placed) && rect_is(&placed, -2, BAR_TOP, 642, 482) &&
         SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0) && rect_is(&work, 0, 0, 640, BAR_TOP)) {
         checks |= APP_SHELL_BAR;
     }
 
     wait_pumping(POLL_WAIT_MS);
 
-    choose_from_start(1);
+    start_first_program();
     child = find_shown(0, CHILD_TITLE);
     if (child != 0) {
         checks |= APP_SHELL_STARTED;
@@ -349,17 +367,23 @@ static unsigned long use_shell(void *shell_process)
         }
     }
 
-    /* The button of the window in front minimizes it, hidden; once more, it comes back in front. */
+    /*
+     * The button of the window in front leaves it as it is (A04 is A03);
+     * minimized, hidden off the screen, the window comes back with its button.
+     */
     click(FOURTH_BUTTON_X, BAR_MIDDLE);
     wait_pumping(POLL_WAIT_MS);
-    if (child != 0 && IsIconic(child) && IsWindowVisible(child) &&
-        GetWindowRect(child, &placed) && placed.left == HIDDEN_PLACE &&
-        GetSystemMetrics(SM_ARRANGE) == ARW_HIDE) {
-        click(FOURTH_BUTTON_X, BAR_MIDDLE);
+    if (child != 0 && !IsIconic(child) && GetForegroundWindow() == child) {
+        ShowWindow(child, SW_MINIMIZE);
         wait_pumping(POLL_WAIT_MS);
-        if (!IsIconic(child) && GetForegroundWindow() == child && GetWindowRect(child, &placed) &&
-            placed.left == CHILD_X) {
-            checks |= APP_SHELL_MINIMIZE;
+        if (IsIconic(child) && IsWindowVisible(child) && GetWindowRect(child, &placed) &&
+            placed.left == HIDDEN_PLACE && GetSystemMetrics(SM_ARRANGE) == ARW_HIDE) {
+            click(FOURTH_BUTTON_X, BAR_MIDDLE);
+            wait_pumping(POLL_WAIT_MS);
+            if (!IsIconic(child) && GetForegroundWindow() == child &&
+                GetWindowRect(child, &placed) && placed.left == CHILD_X) {
+                checks |= APP_SHELL_MINIMIZE;
+            }
         }
     }
 
@@ -371,7 +395,7 @@ static unsigned long use_shell(void *shell_process)
         SetForegroundWindow(own_window);
         wait_pumping(POLL_WAIT_MS);
         if ((GetWindowLongA(bar, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0 &&
-            WindowFromPoint(on_bar) == bar) {
+            top_of(WindowFromPoint(on_bar)) == bar) {
             checks |= APP_SHELL_TOPMOST;
         }
         MoveWindow(own_window, 40, 60, 200, 120, 1);
@@ -384,8 +408,8 @@ static unsigned long use_shell(void *shell_process)
     gone(0, CHILD_TITLE);
     wait_pumping(POLL_WAIT_MS);
 
-    /* Down to the program, past the line, to Shut Down. */
-    choose_from_start(2);
+    /* The shell ended as its message loop ends. */
+    PostMessageA(bar, WM_QUIT, 0, 0);
     if (WaitForSingleObject(shell_process, FOUND_MS) == WAIT_OBJECT_0 &&
         GetExitCodeProcess(shell_process, &exit_code) && exit_code == 0 &&
         SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0) && rect_is(&work, 0, 0, 640, 480) &&

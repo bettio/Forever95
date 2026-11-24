@@ -7224,23 +7224,34 @@ if(FOREVER95_GUI)
     # together, each in a folder of its C: as Windows 95 keeps them, and
     # started from there (ADR-200): CALC and Notepad in C:\WINDOWS,
     # COMCTL32.DLL in its SYSTEM, the games with their DLLs in C:\GAMES, and
-    # GALLERY in C:\GALLERY. Its Start menu lists those this tree has by their
-    # paths, from a list the build writes onto C: beside the hand images'
-    # README.TXT, FILES.EXE first (ADR-190), which is a boot module as init and
-    # the shell are. The other images keep their one program as a module, and
-    # no shell.
+    # GALLERY in C:\GALLERY. Its Start menu shows those this tree has through
+    # shortcuts in C:\WINDOWS\Start Menu, as Windows 95 keeps them (ADR-221).
+    # FILES.EXE is a boot module, as init and the shell are. The other images
+    # keep their one program as a module, and no shell.
     set(shell_dir "${CMAKE_CURRENT_BINARY_DIR}/hand_shell")
     file(MAKE_DIRECTORY "${shell_dir}")
-    set(shell_menu "Files=FILES.EXE\r\n")
+    # The Start menu's folders and shortcuts, as Windows 95's Start Menu holds
+    # them (SHOTSS: Programs = Accessories, StartUp, Gallery; Accessories =
+    # Games, Calculator, Notepad), each shortcut made after its program.
+    set(programs_folder "WINDOWS\\Start Menu\\Programs")
+    string(CONCAT shell_links "dir \"WINDOWS\\Start Menu\"\n"
+        "dir \"${programs_folder}\"\n"
+        "dir \"${programs_folder}\\Accessories\"\n"
+        "dir \"${programs_folder}\\Accessories\\Games\"\n"
+        "dir \"${programs_folder}\\StartUp\"\n"
+        "dir \"WINDOWS\\Recent\"\n"
+        "dir \"WINDOWS\\Desktop\"\n")
     set(shell_disk_entries "")
     set(shell_disk_files "")
     if(EXISTS "${FOREVER95_CALC_EXE}")
-        string(APPEND shell_menu "Calculator=C:\\WINDOWS\\CALC.EXE\r\n")
+        string(APPEND shell_links
+            "link \"${programs_folder}\\Accessories\\Calculator.lnk\" WINDOWS\\CALC.EXE\n")
         string(APPEND shell_disk_entries "file WINDOWS\\CALC.EXE ${FOREVER95_CALC_EXE}\n")
         list(APPEND shell_disk_files "${FOREVER95_CALC_EXE}")
     endif()
     if(EXISTS "${FOREVER95_NOTEPAD_EXE}")
-        string(APPEND shell_menu "Notepad=C:\\WINDOWS\\NOTEPAD.EXE C:\\README.TXT\r\n")
+        string(APPEND shell_links
+            "link \"${programs_folder}\\Accessories\\Notepad.lnk\" WINDOWS\\NOTEPAD.EXE\n")
         string(APPEND shell_disk_entries "file WINDOWS\\NOTEPAD.EXE ${FOREVER95_NOTEPAD_EXE}\n")
         list(APPEND shell_disk_files "${FOREVER95_NOTEPAD_EXE}")
     endif()
@@ -7251,7 +7262,8 @@ if(FOREVER95_GUI)
             list(GET game_parts 0 game_title)
             list(GET game_parts 1 game)
             if(EXISTS "${FOREVER95_NT4_DIR}/${game}.EXE")
-                string(APPEND shell_menu "${game_title}=C:\\GAMES\\${game}.EXE\r\n")
+                string(APPEND shell_links "link \"${programs_folder}\\Accessories\\Games\\"
+                    "${game_title}.lnk\" GAMES\\${game}.EXE\n")
                 string(APPEND shell_disk_entries
                     "file GAMES\\${game}.EXE ${FOREVER95_NT4_DIR}/${game}.EXE\n")
                 list(APPEND shell_disk_files "${FOREVER95_NT4_DIR}/${game}.EXE")
@@ -7265,7 +7277,8 @@ if(FOREVER95_GUI)
         endforeach()
     endif()
     if(gallery_comctl32)
-        string(APPEND shell_menu "Common Controls=C:\\GALLERY\\GALLERY.EXE\r\n")
+        string(APPEND shell_links
+            "link \"${programs_folder}\\Gallery.lnk\" GALLERY\\GALLERY.EXE\n")
         string(APPEND shell_disk_entries
             "file WINDOWS\\SYSTEM\\COMCTL32.DLL ${gallery_comctl32}\n"
             "dir GALLERY\n"
@@ -7277,7 +7290,6 @@ if(FOREVER95_GUI)
     forever95_local_binary(taskman_exe "apps/TASKMAN.EXE"
         "3bd6d97b7df988e52fccc0e66cabeb16b6c84cbbe1bcf6fd935ca0109d926b63")
     if(taskman_exe AND gallery_comctl32)
-        string(APPEND shell_menu "Task Manager=C:\\WINDOWS\\TASKMAN.EXE\r\n")
         string(APPEND shell_disk_entries "file WINDOWS\\TASKMAN.EXE ${taskman_exe}\n")
         list(APPEND shell_disk_files "${taskman_exe}")
     endif()
@@ -7287,30 +7299,26 @@ if(FOREVER95_GUI)
     forever95_local_binary(winrar_setup "apps/archivers/dl/winrar200.exe"
         "aa265efd40fe8ebfa74aa9fa216d1de759acb959948ceb25326f5ab33f3ccc99")
     if(winrar_setup)
-        string(APPEND shell_menu "WinRAR 2.00 Setup=C:\\SETUP\\WINRAR20.EXE\r\n")
         string(APPEND shell_disk_entries "dir SETUP\n"
             "file SETUP\\WINRAR20.EXE ${winrar_setup}\n")
         list(APPEND shell_disk_files "${winrar_setup}")
     endif()
-    file(WRITE "${shell_dir}/START.TXT"
-        "; The Start menu: Title=COMMAND LINE, written by the build.\r\n${shell_menu}")
     configure_file("${CMAKE_CURRENT_SOURCE_DIR}/disks/hand_readme.txt"
         "${shell_dir}/hand_readme.txt" COPYONLY)
     file(WRITE "${shell_dir}/disk.txt"
-        "# hand.shell's C:: the hand images' README.TXT and C:\\WINDOWS, the Start\n"
-        "# menu's list, and the image's programs in their folders.\n"
+        "# hand.shell's C:: the hand images' README.TXT and C:\\WINDOWS, the\n"
+        "# image's programs in their folders, and the Start Menu's shortcuts to them.\n"
         "file README.TXT hand_readme.txt\n"
         "dir WINDOWS\n"
         "dir WINDOWS\\SYSTEM\n"
         "dir WINDOWS\\TEMP\n"
-        "dir SHELL\n"
-        "file SHELL\\START.TXT START.TXT\n"
-        "${shell_disk_entries}")
+        "${shell_disk_entries}"
+        "${shell_links}")
     forever95_build_disk(
         NAME hand_shell
         IDE
         MANIFEST "${shell_dir}/disk.txt"
-        FILES "${shell_dir}/START.TXT" "${shell_dir}/hand_readme.txt" ${shell_disk_files}
+        FILES "${shell_dir}/hand_readme.txt" ${shell_disk_files}
         OUT_VARIABLE hand_shell_disk)
     forever95_add_hand_image(
         NAME hand.shell
@@ -7319,9 +7327,9 @@ if(FOREVER95_GUI)
         DISK hand_shell
         INIT)
 
-    # Init starts SHELL.EXE as its shell; Shut Down, chosen from its Start
-    # menu with the mouse and the keys, ends it, and S, typed into init's
-    # console window, shuts down (ADR-186).
+    # Init starts SHELL.EXE as its shell; Shut Down..., chosen from its Start
+    # menu with the mouse and the keys, opens SHELL32's Shut Down box, whose
+    # Enter ends the session, and init shuts down (ADR-203, ADR-220).
     get_property(shell_test_disk GLOBAL PROPERTY FOREVER95_DISK_shell)
     forever95_add_runtime_test(
         NAME runtime.shell
@@ -7338,13 +7346,13 @@ if(FOREVER95_GUI)
             "INIT: C: mounted"
             "INIT: starting SHELL.EXE"
             "RUN: waiting for input"
-            "INIT: SHELL.EXE ended, exit code 0"
-            "INIT: press R to start SHELL.EXE again, S to shut down"
+            "INIT: the session ended to shut down"
             "INIT: shutting down"
             "RUN: exited"
             "APP_EXIT: 0"
             "RUN: done"
         REJECT
+            "INIT: press R"
             "APP: fault"
             "PANIC:")
 
@@ -12693,11 +12701,24 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # gui.taskbar's C:: the Start Menu's Programs holding one shortcut, to a
+    # copy of the fixture as C:\WINDOWS\CHILD.EXE (ADR-221).
+    string(CONCAT taskbar_manifest
+        "dir WINDOWS\nfile WINDOWS\\CHILD.EXE ${gui_shell_fixture}\n"
+        "dir \"WINDOWS\\Start Menu\"\ndir \"WINDOWS\\Start Menu\\Programs\"\n"
+        "link \"WINDOWS\\Start Menu\\Programs\\Child.lnk\" WINDOWS\\CHILD.EXE\n")
+    file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/taskbar.txt"
+        CONTENT "${taskbar_manifest}" @ONLY)
+    forever95_build_disk(
+        NAME taskbar
+        MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/taskbar.txt"
+        FILES "${gui_shell_fixture}"
+        OUT_VARIABLE taskbar_disk)
     forever95_add_qemu_test(
         NAME gui.taskbar
         APP "${gui_shell_fixture}"
         SYSTEM c_drive
-        LIBRARIES "${FOREVER95_SHELL_PROGRAM}" "${shell_disk}"
+        LIBRARIES "${FOREVER95_SHELL_PROGRAM}" "${taskbar_disk}"
         TIMEOUT 60
         LABELS "gui;input;component"
         EXPECT
@@ -12718,6 +12739,36 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         REJECT
             "APP: fault"
             "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # SHELL.EXE's desktop, read as SHOTSD read Explorer's (ADR-220).
+    forever95_build_pe_fixture(
+        NAME app_gui_desktop
+        SOURCE app_gui_desktop.c
+        DEF kernel32_gui_desktop.def
+        LIBRARIES user32_gui_desktop.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_desktop_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.desktop
+        APP "${gui_desktop_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_SHELL_PROGRAM}" "${shell_disk}"
+        TIMEOUT 60
+        LABELS "gui;component"
+        EXPECT
+            "TEST_BEGIN: gui.desktop"
+            "CHECK: desktop_progman PASS"
+            "CHECK: desktop_view PASS"
+            "CHECK: desktop_items PASS"
+            "CHECK: desktop_state PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
             "PANIC:"
             "USER_EXCEPTION:")
 

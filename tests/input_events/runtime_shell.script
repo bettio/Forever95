@@ -1,18 +1,17 @@
 # SHELL.EXE, init's shell, puts up its taskbar after init's console window
 # first waits for input, which is the line the input waits for, and nothing
-# tells when the bar is up, so the click waits. Start is clicked, Down twice
-# passes the disk's one program to Shut Down, and Enter ends the shell. Init
-# then asks, and S, typed into its console window, shuts down on its press,
-# QEMU with it.
+# tells when the bar is up, so the click waits. Start is clicked, which opens
+# its menu with nothing chosen, Up chooses the last row, Shut Down..., and
+# Enter opens SHELL32's Shut Down box, whose Enter shuts the computer down:
+# the session ends, and init shuts down, QEMU with it.
 wait 5000
 move -291 227
 click left
 wait 1000
-down down
-up down
-down down
-up down
+down up
+up up
 down ret
 up ret
-wait 3000
-down s
+wait 2000
+down ret
+up ret

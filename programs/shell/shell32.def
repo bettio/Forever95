@@ -1,3 +1,7 @@
 LIBRARY SHELL32.dll
 EXPORTS
 ExtractIconExA@20
+RegisterShellHook@8 @181 NONAME
+RunFileDlg@24 @61 NONAME
+ExitWindowsDialog@4 @60 NONAME
+ShellExecuteA@24
