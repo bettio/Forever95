@@ -1008,8 +1008,7 @@ BOOL WINAPI u32_KillTimer(DWORD hWnd, DWORD uIDEvent)
 void user32_update_family(const GuiCall *call, uint32_t hwnd)
 {
     GuiWindows *windows = &user32_desktop()->windows;
-    uint32_t children[GUI_WINDOW_CAPACITY];
-    uint32_t count = 0;
+    GuiWindowList children;
     const GuiWindow *window = user32_window(hwnd);
 
     /* A paint asked for with nothing to paint is sent too (Q30DRAW, rdw_internal_upd). */
@@ -1022,13 +1021,14 @@ void user32_update_family(const GuiCall *call, uint32_t hwnd)
         return;
     }
 
+    gui_window_list_start(windows, &children);
     for (const GuiWindow *child = gui_window_child_at(windows, window, 0); child != NULL;
-         child = gui_window_child_at(windows, window, count)) {
-        children[count++] = child->hwnd;
+         child = gui_window_child_at(windows, window, children.count)) {
+        gui_window_list_add(windows, &children, child);
     }
 
-    for (uint32_t index = 0; index < count; index++) {
-        user32_update_family(call, children[index]);
+    for (uint32_t index = 0; index < children.count; index++) {
+        user32_update_family(call, gui_window_list_hwnd(windows, &children, index));
     }
 }
 

@@ -7465,6 +7465,7 @@ static const StatusCheck gui_window_checks[] = {
     {"user_windows_owned", APP_USER_WINDOWS_OWNED},
     {"user_windows_system_menu", APP_USER_WINDOWS_SYSTEM_MENU},
     {"user_windows_walk", APP_USER_WINDOWS_WALK},
+    {"user_windows_nested", APP_USER_WINDOWS_NESTED},
 };
 
 #define GUI_WINDOW_CHECKS_LEN (sizeof(gui_window_checks) / sizeof(gui_window_checks[0]))

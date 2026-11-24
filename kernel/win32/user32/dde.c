@@ -411,17 +411,17 @@ DWORD WINAPI u32_DdeQueryStringA(DWORD idInst, DWORD hsz, char *psz, DWORD cchMa
  */
 static void ask_windows(GuiCall *call, uint32_t handle, uint32_t own, uint32_t initiate)
 {
-    uint32_t hwnds[GUI_WINDOW_CAPACITY];
-    uint32_t count = 0;
+    GuiWindowList list;
     GuiWindows *windows = &user32_desktop()->windows;
     const GuiWindow *window;
 
+    gui_window_list_start(windows, &list);
     for (uint32_t depth = 0; (window = gui_window_at_depth(windows, depth)) != NULL; depth++) {
         if (window->hwnd != own && window->owner_tid != 0) {
-            hwnds[count++] = window->hwnd;
+            gui_window_list_add(windows, &list, window);
         }
     }
-    for (uint32_t index = 0; index < count; index++) {
+    for (uint32_t index = 0; index < list.count; index++) {
         GuiDdeConversation *conversation = gui_dde_conversation(dde_state(), handle);
 
         if (conversation == NULL || conversation->partner != 0) {
@@ -431,12 +431,12 @@ static void ask_windows(GuiCall *call, uint32_t handle, uint32_t own, uint32_t i
         uint32_t client = conversation->client;
         uint32_t answer = 0;
 
-        window = user32_window(hwnds[index]);
+        window = gui_window_list_at(windows, &list, index);
         if (window == NULL) {
             continue;
         }
         if (window->owner_tid == call->context.tid) {
-            (void) user32_send(call, hwnds[index], GUI_WM_DDE_INITIATE, client, initiate, &answer);
+            (void) user32_send(call, window->hwnd, GUI_WM_DDE_INITIATE, client, initiate, &answer);
         } else {
             (void) user32_send_between(call, window, GUI_WM_DDE_INITIATE, client, initiate, 0,
                                        false, 0, &answer);

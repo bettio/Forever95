@@ -136,9 +136,9 @@ static void carry_children(const GuiCall *call, const GuiWindow *window, RECT sc
                            int32_t dy)
 {
     GuiWindows *windows = &user32_desktop()->windows;
-    uint32_t carried[GUI_WINDOW_CAPACITY];
-    uint32_t count = 0;
+    GuiWindowList carried;
 
+    gui_window_list_start(windows, &carried);
     for (uint32_t depth = 0;; depth++) {
         GuiWindow *child = gui_window_child_at(windows, window, depth);
 
@@ -147,19 +147,19 @@ static void carry_children(const GuiCall *call, const GuiWindow *window, RECT sc
         }
         if (!gui_rect_is_empty(gui_rect_intersect(child->window, scroll))) {
             user32_carry_window(child, dx, dy);
-            carried[count++] = child->hwnd;
+            gui_window_list_add(windows, &carried, child);
         }
     }
 
-    for (uint32_t index = 0; index < count; index++) {
-        const GuiWindow *child = user32_window(carried[index]);
+    for (uint32_t index = 0; index < carried.count; index++) {
+        const GuiWindow *child = gui_window_list_at(windows, &carried, index);
         const GuiWindow *parent = child != NULL ? user32_window(child->parent) : NULL;
 
         if (parent != NULL) {
             uint32_t x = (uint32_t) (child->client.left - parent->client.left) & 0xFFFFU;
             uint32_t y = (uint32_t) (child->client.top - parent->client.top) & 0xFFFFU;
 
-            user32_send(call, carried[index], WM_MOVE, 0, (y << 16) | x, NULL);
+            user32_send(call, child->hwnd, WM_MOVE, 0, (y << 16) | x, NULL);
         }
     }
 }

@@ -195,24 +195,24 @@ static void title_of(const GuiCall *call, const GuiWindow *window, char *title, 
  * open and above every other window, where Windows 95's ranks (Q82MENU lvh:
  * za=1; tpm_edge, a popup menu alone's levels above it).
  */
-static uint32_t top_level_windows(uint32_t *hwnds)
+static void top_level_windows(GuiWindowList *list)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     const GuiWindow *system = gui_window_find(windows, windows->system_window);
     bool listed = system == NULL || gui_window_stacked(windows, system);
-    uint32_t count = 0;
 
+    gui_window_list_start(windows, list);
     for (uint32_t depth = 0;; depth++) {
         const GuiWindow *window = gui_window_at_depth(windows, depth);
 
         if (!listed && (window == NULL || !user32_is_menu_window(window))) {
-            hwnds[count++] = system->hwnd;
+            gui_window_list_add(windows, list, system);
             listed = true;
         }
         if (window == NULL) {
-            return count;
+            return;
         }
-        hwnds[count++] = window->hwnd;
+        gui_window_list_add(windows, list, window);
     }
 }
 
@@ -226,8 +226,7 @@ DWORD WINAPI u32_FindWindowA(const char *lpClassName, const char *lpWindowName)
     GuiCall call;
     FindClass wanted;
     char title[FIND_TEXT_SIZE];
-    uint32_t hwnds[GUI_WINDOW_CAPACITY];
-    uint32_t count = 0;
+    GuiWindowList list;
     DWORD found = 0;
 
     memset(&wanted, 0, sizeof(wanted));
@@ -246,21 +245,24 @@ DWORD WINAPI u32_FindWindowA(const char *lpClassName, const char *lpWindowName)
     gui_gateway_enter(&call, GuiOpFindWindows);
 
     /* Listed first: asking a window its title may change the order. */
-    count = top_level_windows(hwnds);
-    for (uint32_t index = 0; index < count && found == 0; index++) {
-        const GuiWindow *window = user32_window(hwnds[index]);
+    top_level_windows(&list);
+    for (uint32_t index = 0; index < list.count && found == 0; index++) {
+        const GuiWindow *window = gui_window_list_at(&user32_desktop()->windows, &list, index);
         char text[FIND_TEXT_SIZE];
 
         if (window == NULL || !class_matches(window, &wanted)) {
             continue;
         }
+
+        uint32_t hwnd = window->hwnd;
+
         if (lpWindowName == NULL) {
-            found = hwnds[index];
+            found = hwnd;
             continue;
         }
         title_of(&call, window, text, sizeof(text));
         if (same_text(text, title)) {
-            found = hwnds[index];
+            found = hwnd;
         }
     }
 
@@ -429,17 +431,16 @@ BOOL WINAPI u32_BringWindowToTop(DWORD hWnd)
 }
 
 /* The children of @p parent and theirs, each before its own, top down. */
-static void collect_children(GuiWindows *windows, const GuiWindow *parent, uint32_t *hwnds,
-                             uint32_t *count)
+static void collect_children(GuiWindows *windows, const GuiWindow *parent, GuiWindowList *list)
 {
-    for (uint32_t depth = 0; *count < GUI_WINDOW_CAPACITY; depth++) {
+    for (uint32_t depth = 0; list->count < GUI_WINDOW_CAPACITY; depth++) {
         const GuiWindow *child = gui_window_child_at(windows, parent, depth);
 
         if (child == NULL) {
             return;
         }
-        hwnds[(*count)++] = child->hwnd;
-        collect_children(windows, child, hwnds, count);
+        gui_window_list_add(windows, list, child);
+        collect_children(windows, child, list);
     }
 }
 
@@ -450,18 +451,20 @@ static void collect_children(GuiWindows *windows, const GuiWindow *parent, uint3
  * the answer is the last callback's, FALSE when none was called (Q29BASE
  * enumr).
  */
-static BOOL call_each(GuiCall *call, const uint32_t *hwnds, uint32_t count, uint32_t procedure,
-                      uint32_t lparam)
+static BOOL call_each(GuiCall *call, const GuiWindowList *list, uint32_t procedure, uint32_t lparam)
 {
     BOOL last = FALSE;
 
-    for (uint32_t index = 0; index < count; index++) {
-        uint32_t arguments[2] = {hwnds[index], lparam};
-        uint32_t answer = 0;
+    for (uint32_t index = 0; index < list->count; index++) {
+        const GuiWindow *window = gui_window_list_at(&user32_desktop()->windows, list, index);
 
-        if (user32_window(hwnds[index]) == NULL) {
+        if (window == NULL) {
             continue;
         }
+
+        uint32_t arguments[2] = {window->hwnd, lparam};
+        uint32_t answer = 0;
+
         if (!gui_gateway_call_procedure(call, procedure, arguments, 2, &answer)) {
             process_abort("window enumeration depth");
         }
@@ -477,14 +480,13 @@ static BOOL call_each(GuiCall *call, const uint32_t *hwnds, uint32_t count, uint
 BOOL WINAPI u32_EnumWindows(DWORD lpEnumFunc, LONG lParam)
 {
     GuiCall call;
-    uint32_t hwnds[GUI_WINDOW_CAPACITY];
-    uint32_t count = 0;
+    GuiWindowList list;
 
     gui_gateway_enter(&call, GuiOpFindWindows);
 
-    count = top_level_windows(hwnds);
+    top_level_windows(&list);
 
-    BOOL answer = call_each(&call, hwnds, count, lpEnumFunc, (uint32_t) lParam);
+    BOOL answer = call_each(&call, &list, lpEnumFunc, (uint32_t) lParam);
 
     gui_gateway_leave(&call);
 
@@ -503,8 +505,7 @@ BOOL WINAPI u32_EnumChildWindows(DWORD hWndParent, DWORD lpEnumFunc, LONG lParam
     }
 
     GuiCall call;
-    uint32_t hwnds[GUI_WINDOW_CAPACITY];
-    uint32_t count = 0;
+    GuiWindowList list;
     BOOL answer = FALSE;
 
     gui_gateway_enter(&call, GuiOpFindWindows);
@@ -513,8 +514,9 @@ BOOL WINAPI u32_EnumChildWindows(DWORD hWndParent, DWORD lpEnumFunc, LONG lParam
     const GuiWindow *parent = user32_window(hWndParent);
 
     if (parent != NULL) {
-        collect_children(windows, parent, hwnds, &count);
-        answer = call_each(&call, hwnds, count, lpEnumFunc, (uint32_t) lParam);
+        gui_window_list_start(windows, &list);
+        collect_children(windows, parent, &list);
+        answer = call_each(&call, &list, lpEnumFunc, (uint32_t) lParam);
     }
 
     gui_gateway_leave(&call);
@@ -530,21 +532,21 @@ BOOL WINAPI u32_EnumChildWindows(DWORD hWndParent, DWORD lpEnumFunc, LONG lParam
 BOOL WINAPI u32_EnumThreadWindows(DWORD dwThreadId, DWORD lpfn, LONG lParam)
 {
     GuiCall call;
-    uint32_t hwnds[GUI_WINDOW_CAPACITY];
-    uint32_t count = 0;
+    GuiWindowList list;
 
     gui_gateway_enter(&call, GuiOpFindWindows);
 
     GuiWindows *windows = &user32_desktop()->windows;
     const GuiWindow *window;
 
+    gui_window_list_start(windows, &list);
     for (uint32_t depth = 0; (window = gui_window_at_depth(windows, depth)) != NULL; depth++) {
         if (dwThreadId != 0 && window->owner_tid == dwThreadId) {
-            hwnds[count++] = window->hwnd;
+            gui_window_list_add(windows, &list, window);
         }
     }
 
-    BOOL answer = call_each(&call, hwnds, count, lpfn, (uint32_t) lParam);
+    BOOL answer = call_each(&call, &list, lpfn, (uint32_t) lParam);
 
     gui_gateway_leave(&call);
 

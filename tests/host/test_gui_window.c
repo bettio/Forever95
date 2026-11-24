@@ -186,6 +186,56 @@ static void test_slot_reuse(void)
     host_expect("while the old handle finds nothing", gui_window_find(&windows, stale) == NULL);
 }
 
+/*
+ * A list names its windows only while they are the ones it was made before:
+ * one destroyed names nothing, and so does a window made later in its slot,
+ * while those left alone are found again.
+ */
+static void test_window_list(void)
+{
+    GuiWindowList list;
+
+    gui_windows_init(&windows);
+
+    GuiWindow *kept = gui_window_create(&windows, PID_A, TID_A);
+    GuiWindow *gone = gui_window_create(&windows, PID_A, TID_A);
+    GuiWindow *replaced = gui_window_create(&windows, PID_A, TID_A);
+    uint32_t kept_hwnd = kept->hwnd;
+    uint32_t replaced_slot_hwnd = replaced->hwnd;
+
+    gui_window_list_start(&windows, &list);
+    gui_window_list_add(&windows, &list, kept);
+    gui_window_list_add(&windows, &list, gone);
+    gui_window_list_add(&windows, &list, replaced);
+    host_expect("a list holds what was added", list.count == 3);
+
+    gui_window_free(&windows, gone->hwnd);
+    host_expect("a destroyed one is not", gui_window_list_at(&windows, &list, 1) == NULL &&
+                                              gui_window_list_hwnd(&windows, &list, 1) == 0);
+    gui_window_free(&windows, replaced_slot_hwnd);
+
+    GuiWindow *later = NULL;
+
+    /* The pool hands slots out first in, first out: cycle it back to the freed ones. */
+    for (uint32_t index = 0; index < GUI_WINDOW_CAPACITY && later != replaced; index++) {
+        later = gui_window_create(&windows, PID_B, TID_A);
+    }
+
+    host_expect("the kept window is found", gui_window_list_at(&windows, &list, 0) == kept);
+    host_expect("by its handle too", gui_window_list_hwnd(&windows, &list, 0) == kept_hwnd);
+    host_expect("nor one made later in a listed slot",
+                later == replaced && gui_window_list_at(&windows, &list, 2) == NULL);
+    host_expect("nor past the end", gui_window_list_at(&windows, &list, 3) == NULL);
+
+    GuiWindowList full;
+
+    gui_window_list_start(&windows, &full);
+    for (uint32_t index = 0; index <= GUI_WINDOW_CAPACITY; index++) {
+        gui_window_list_add(&windows, &full, kept);
+    }
+    host_expect("a list stops at the table's size", full.count == GUI_WINDOW_CAPACITY);
+}
+
 static void test_window_owners(void)
 {
     uint32_t cursor = 0;
@@ -795,6 +845,7 @@ void test_gui_window(void)
     test_class_full();
     test_window_handles();
     test_slot_reuse();
+    test_window_list();
     test_window_owners();
     test_stacking();
     test_owned_stacking();

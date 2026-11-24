@@ -331,8 +331,8 @@ static uint32_t tell_owned_above(const GuiCall *call, uint32_t hwnd)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     const GuiWindow *window = user32_window(hwnd);
-    uint32_t owned[GUI_WINDOW_CAPACITY];
-    uint32_t count = 0;
+    GuiWindowList owned;
+    uint32_t lowest = 0;
 
     if (window == NULL || is_child(window)) {
         return 0;
@@ -340,19 +340,21 @@ static uint32_t tell_owned_above(const GuiCall *call, uint32_t hwnd)
 
     uint32_t depth = gui_window_depth(windows, window);
 
+    gui_window_list_start(windows, &owned);
     for (uint32_t above = 0; above < depth; above++) {
         const GuiWindow *other = gui_window_at_depth(windows, above);
 
         if (other != NULL && gui_window_owns(windows, hwnd, other)) {
-            owned[count++] = other->hwnd;
+            gui_window_list_add(windows, &owned, other);
+            lowest = other->hwnd;
         }
     }
-    for (uint32_t index = 0; index < count; index++) {
-        send_window_pos(call, owned[index], WM_WINDOWPOSCHANGING, false,
-                        SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
+    for (uint32_t index = 0; index < owned.count; index++) {
+        send_window_pos(call, gui_window_list_hwnd(windows, &owned, index), WM_WINDOWPOSCHANGING,
+                        false, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
     }
 
-    return count != 0 ? owned[count - 1] : 0;
+    return lowest;
 }
 
 static uint32_t pack(int32_t low, int32_t high)
@@ -395,9 +397,9 @@ static void tell(const GuiCall *call, uint32_t hwnd, uint32_t message, uint32_t 
 static void tell_application(const GuiCall *call, uint32_t tid, bool active, uint32_t other_tid)
 {
     GuiWindows *windows = &user32_desktop()->windows;
-    uint32_t told[GUI_WINDOW_CAPACITY];
-    uint32_t told_count = 0;
+    GuiWindowList told;
 
+    gui_window_list_start(windows, &told);
     for (uint32_t depth = 0;; depth++) {
         const GuiWindow *window = gui_window_at_depth(windows, depth);
 
@@ -405,12 +407,13 @@ static void tell_application(const GuiCall *call, uint32_t tid, bool active, uin
             break;
         }
         if (window->owner_tid == tid) {
-            told[told_count++] = window->hwnd;
+            gui_window_list_add(windows, &told, window);
         }
     }
 
-    for (uint32_t index = 0; index < told_count; index++) {
-        tell(call, told[index], WM_ACTIVATEAPP, active ? TRUE : FALSE, other_tid);
+    for (uint32_t index = 0; index < told.count; index++) {
+        tell(call, gui_window_list_hwnd(windows, &told, index), WM_ACTIVATEAPP,
+             active ? TRUE : FALSE, other_tid);
     }
 }
 
@@ -980,13 +983,13 @@ static void draw_after_parent(const GuiCall *call, GuiWindow *window, RECT area,
 static void repair_clipped_children(const GuiCall *call, uint32_t hwnd)
 {
     GuiWindows *windows = &user32_desktop()->windows;
-    uint32_t children[GUI_WINDOW_CAPACITY];
-    uint32_t count = 0;
+    GuiWindowList children;
     const GuiWindow *window = user32_window(hwnd);
 
     if (window == NULL || (window->style & WS_CLIPCHILDREN) == 0) {
         return;
     }
+    gui_window_list_start(windows, &children);
     for (uint32_t depth = 0;; depth++) {
         const GuiWindow *child = gui_window_child_at(windows, window, depth);
 
@@ -994,12 +997,12 @@ static void repair_clipped_children(const GuiCall *call, uint32_t hwnd)
             break;
         }
         if (child->visible) {
-            children[count++] = child->hwnd;
+            gui_window_list_add(windows, &children, child);
         }
     }
-    for (uint32_t index = 0; index < count; index++) {
-        user32_repair_now(call, children[index]);
-        repair_clipped_children(call, children[index]);
+    for (uint32_t index = 0; index < children.count; index++) {
+        user32_repair_now(call, gui_window_list_hwnd(windows, &children, index));
+        repair_clipped_children(call, gui_window_list_hwnd(windows, &children, index));
     }
 }
 static void draw_placed(const GuiCall *call, uint32_t hwnd, uint32_t region, bool always_erase,
@@ -1411,8 +1414,7 @@ static void notify_parents(const GuiCall *call, uint32_t hwnd, uint32_t event)
 static void send_destroy(const GuiCall *call, uint32_t hwnd)
 {
     GuiWindows *windows = &user32_desktop()->windows;
-    uint32_t children[GUI_WINDOW_CAPACITY];
-    uint32_t count = 0;
+    GuiWindowList children;
 
     /* Even with nothing on the clipboard, just before WM_DESTROY (Q22MEMO destroy). */
     user32_clipboard_render_all(call, hwnd);
@@ -1430,13 +1432,14 @@ static void send_destroy(const GuiCall *call, uint32_t hwnd)
         return;
     }
 
+    gui_window_list_start(windows, &children);
     for (const GuiWindow *child = gui_window_child_at(windows, window, 0); child != NULL;
-         child = gui_window_child_at(windows, window, count)) {
-        children[count++] = child->hwnd;
+         child = gui_window_child_at(windows, window, children.count)) {
+        gui_window_list_add(windows, &children, child);
     }
 
-    for (uint32_t index = 0; index < count; index++) {
-        send_destroy(call, children[index]);
+    for (uint32_t index = 0; index < children.count; index++) {
+        send_destroy(call, gui_window_list_hwnd(windows, &children, index));
     }
 }
 
@@ -2382,7 +2385,7 @@ void user32_release_process(uint32_t pid)
         state->capture = 0;
     }
 
-    RECT exposed[GUI_WINDOW_CAPACITY];
+    RECT *exposed = state->released;
     uint32_t exposed_count = 0;
     uint32_t cursor = 0;
 

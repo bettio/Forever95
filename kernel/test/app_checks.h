@@ -816,6 +816,7 @@
 #define APP_USER_WINDOWS_OWNED 0x0100
 #define APP_USER_WINDOWS_SYSTEM_MENU 0x0200
 #define APP_USER_WINDOWS_WALK 0x0400
+#define APP_USER_WINDOWS_NESTED 0x0800
 
 /* gui.scroll_api, one bit per check the scroll bar program makes (NP3). */
 #define APP_GUI_SCROLL_DEFAULTS 0x0001

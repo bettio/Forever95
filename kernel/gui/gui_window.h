@@ -51,6 +51,8 @@ extern "C" {
 #define GUI_OBJECT_WINDOW 1U
 /* Who owns the system's own window in the pool: no process, as no process is 0. */
 #define GUI_WINDOW_SYSTEM_OWNER 0U
+/* How deep owned windows are raised with their owner: no program nests them deeper. */
+#define GUI_WINDOW_OWNED_LEVELS 8U
 
 typedef struct GuiWindow
 {
@@ -224,6 +226,11 @@ typedef struct GuiWindow
      * enabling sends when the change is drawn.
      */
     uint32_t scroll_wanted;
+    /*
+     * When the window was made, counted from boot: a list of windows made
+     * before it does not name it, though it took one of their slots.
+     */
+    uint32_t made;
 } GuiWindow;
 
 typedef struct GuiWindows
@@ -249,7 +256,35 @@ typedef struct GuiWindows
     uint32_t default_placed;
     /* The window the system itself keeps, which no process owns, or 0. */
     uint32_t system_window;
+    /* The next window's GuiWindow.made. */
+    uint32_t next_made;
+    /*
+     * A copy of the order for each level of a raise with the owned windows,
+     * and the order and children as they were before a raise that is only
+     * asked about: kept here, off the kernel stack, as neither calls
+     * anything that could raise again.
+     */
+    uint8_t raise_scratch[GUI_WINDOW_OWNED_LEVELS + 1U][GUI_WINDOW_CAPACITY];
+    uint8_t changes_order[GUI_WINDOW_CAPACITY];
+    uint8_t changes_children[GUI_WINDOW_CAPACITY];
 } GuiWindows;
+
+/*
+ * Windows listed by slot, held while the program they belong to is called:
+ * a call may destroy any of them and make others in their slots. A slot
+ * names its window only while that window is one the list was made before,
+ * as an HWND names its window only while its generation is the slot's. A
+ * byte a window keeps the list as small as the HWNDs of the 64 windows it
+ * once held, whatever the table holds now.
+ */
+typedef struct GuiWindowList
+{
+    uint32_t made_before;
+    uint32_t count;
+    uint8_t slots[GUI_WINDOW_CAPACITY];
+} GuiWindowList;
+
+_Static_assert(GUI_WINDOW_CAPACITY <= 256U, "a slot index fits a byte");
 
 /**
  * @brief Empty the table
@@ -415,6 +450,31 @@ GuiWindow *gui_window_next(GuiWindows *windows, uint32_t *cursor);
  * @brief How many windows exist, in every process together
  */
 uint32_t gui_window_live(const GuiWindows *windows);
+
+/**
+ * @brief An empty list, naming only windows made before now
+ */
+void gui_window_list_start(const GuiWindows *windows, GuiWindowList *list);
+
+/**
+ * @brief Add a live window to the end of a list
+ */
+void gui_window_list_add(const GuiWindows *windows, GuiWindowList *list, const GuiWindow *window);
+
+/**
+ * @brief The window a list's entry names, or NULL
+ *
+ * NULL when the window listed is gone, whether its slot is free or has a
+ * window made after the list.
+ */
+GuiWindow *gui_window_list_at(GuiWindows *windows, const GuiWindowList *list, uint32_t index);
+
+/**
+ * @brief The HWND of the window a list's entry names, or 0 when it is gone
+ *
+ * 0 names no window, as the HWND of a window gone names none.
+ */
+uint32_t gui_window_list_hwnd(GuiWindows *windows, const GuiWindowList *list, uint32_t index);
 
 /**
  * @brief Which place in CW_USEDEFAULT's cascade the window just created takes

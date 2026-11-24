@@ -438,6 +438,44 @@ static int check_walk(void)
            !IsWindow(walked[2]) && walk_calls >= 2 && kept && GetPropA(walked[1], "Walk") == 0;
 }
 
+/* As deep as calls into a program go (THREAD_USER_CALL_DEPTH). */
+#define NESTED_DEPTH 24
+
+static void *nested_child;
+static long nested_reached;
+
+static int __stdcall nested_proc(void *hwnd, long depth)
+{
+    if (hwnd != nested_child) {
+        return 1;
+    }
+    if (depth > nested_reached) {
+        nested_reached = depth;
+    }
+    if (depth < NESTED_DEPTH) {
+        return EnumChildWindows(window, nested_proc, depth + 1);
+    }
+
+    return 1;
+}
+
+/*
+ * A walk started from a walk's callback, as deep as calls into a program
+ * go: each walk keeps its list of windows on the kernel stack meanwhile,
+ * whatever the number of windows the system holds.
+ */
+static int check_nested(void)
+{
+    int answer;
+
+    nested_child = CreateWindowExA(0, "F95_WINDOWS", "n", WS_CHILD, 0, 0, 10, 10, window,
+                                   (void *) 0x300, GetModuleHandleA(0), 0);
+    answer = EnumChildWindows(window, nested_proc, 1);
+    DestroyWindow(nested_child);
+
+    return nested_child != 0 && answer == 1 && nested_reached == NESTED_DEPTH;
+}
+
 void mainCRTStartup(void)
 {
     WNDCLASSA window_class;
@@ -495,6 +533,9 @@ void mainCRTStartup(void)
         }
         if (check_walk()) {
             bits |= APP_USER_WINDOWS_WALK;
+        }
+        if (check_nested()) {
+            bits |= APP_USER_WINDOWS_NESTED;
         }
         int owned_made = check_owned();
 

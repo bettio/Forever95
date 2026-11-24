@@ -48,6 +48,7 @@ void gui_windows_init(GuiWindows *windows)
     windows->order_len = 0;
     windows->children_len = 0;
     windows->default_placed = 0;
+    windows->next_made = 1;
 }
 
 static uint32_t slot_of(const GuiWindows *windows, const GuiWindow *window)
@@ -132,6 +133,7 @@ GuiWindow *gui_window_create(GuiWindows *windows, uint32_t owner_pid, uint32_t o
     window->hwnd = handle_of(ref);
     window->owner_pid = owner_pid;
     window->owner_tid = owner_tid;
+    window->made = windows->next_made++;
     init_bars(window);
     link_on_top(windows, ref.index);
 
@@ -154,6 +156,7 @@ GuiWindow *gui_window_create_system(GuiWindows *windows)
     }
 
     window->hwnd = handle_of(ref);
+    window->made = windows->next_made++;
     init_bars(window);
     windows->system_window = window->hwnd;
 
@@ -454,6 +457,42 @@ uint32_t gui_window_live(const GuiWindows *windows)
     return object_pool_live(&windows->pool) - (windows->system_window != 0 ? 1U : 0U);
 }
 
+void gui_window_list_start(const GuiWindows *windows, GuiWindowList *list)
+{
+    list->made_before = windows->next_made;
+    list->count = 0;
+}
+
+void gui_window_list_add(const GuiWindows *windows, GuiWindowList *list, const GuiWindow *window)
+{
+    if (list->count < GUI_WINDOW_CAPACITY) {
+        list->slots[list->count++] = (uint8_t) slot_of(windows, window);
+    }
+}
+
+GuiWindow *gui_window_list_at(GuiWindows *windows, const GuiWindowList *list, uint32_t index)
+{
+    if (index >= list->count) {
+        return NULL;
+    }
+
+    uint32_t slot = list->slots[index];
+    GuiWindow *window = &windows->storage[slot];
+
+    if (!windows->slots[slot].used || window->made >= list->made_before) {
+        return NULL;
+    }
+
+    return window;
+}
+
+uint32_t gui_window_list_hwnd(GuiWindows *windows, const GuiWindowList *list, uint32_t index)
+{
+    const GuiWindow *window = gui_window_list_at(windows, list, index);
+
+    return window != NULL ? window->hwnd : 0;
+}
+
 uint32_t gui_window_default_place(GuiWindows *windows)
 {
     if (gui_window_live(windows) <= 1) {
@@ -478,16 +517,10 @@ static const GuiWindow *root_owner(GuiWindows *windows, const GuiWindow *window)
     return window;
 }
 
-/*
- * How deep owned windows are raised with their owner: each level keeps a copy
- * of the order on the kernel stack, and no program nests owned windows deeper.
- */
-#define OWNED_LEVELS 8U
-
 /* The window to the top, then each window it owns above it, keeping their order. */
 static void raise_with_owned(GuiWindows *windows, uint32_t slot, uint32_t levels)
 {
-    uint8_t order[GUI_WINDOW_CAPACITY];
+    uint8_t *order = windows->raise_scratch[levels];
     uint32_t length = windows->order_len;
     uint32_t hwnd = windows->storage[slot].hwnd;
 
@@ -517,9 +550,9 @@ void gui_window_raise(GuiWindows *windows, const GuiWindow *window)
 
     const GuiWindow *root = root_owner(windows, window);
 
-    raise_with_owned(windows, slot_of(windows, root), OWNED_LEVELS);
+    raise_with_owned(windows, slot_of(windows, root), GUI_WINDOW_OWNED_LEVELS);
     if (root != window) {
-        raise_with_owned(windows, slot, OWNED_LEVELS);
+        raise_with_owned(windows, slot, GUI_WINDOW_OWNED_LEVELS);
     }
 }
 
@@ -537,7 +570,7 @@ void gui_window_lower(GuiWindows *windows, GuiWindow *window)
     }
 }
 
-/* The mark on a window and on every window it owns, to OWNED_LEVELS deep. */
+/* The mark on a window and on every window it owns, to GUI_WINDOW_OWNED_LEVELS deep. */
 static void mark_topmost(GuiWindows *windows, GuiWindow *window, bool topmost, uint32_t levels)
 {
     if (topmost) {
@@ -566,7 +599,7 @@ static void mark_topmost(GuiWindows *windows, GuiWindow *window, bool topmost, u
 void gui_window_set_topmost(GuiWindows *windows, GuiWindow *window, bool topmost)
 {
     if (window->parent == 0) {
-        mark_topmost(windows, window, topmost, OWNED_LEVELS);
+        mark_topmost(windows, window, topmost, GUI_WINDOW_OWNED_LEVELS);
     }
 }
 
@@ -659,8 +692,8 @@ void gui_window_settle(GuiWindows *windows, const GuiWindow *window)
 
 bool gui_window_raise_changes(GuiWindows *windows, const GuiWindow *window)
 {
-    uint8_t order[GUI_WINDOW_CAPACITY];
-    uint8_t children[GUI_WINDOW_CAPACITY];
+    uint8_t *order = windows->changes_order;
+    uint8_t *children = windows->changes_children;
     uint32_t order_len = windows->order_len;
     uint32_t children_len = windows->children_len;
 

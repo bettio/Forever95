@@ -81,8 +81,7 @@ static uint32_t ask(GuiCall *call, uint32_t hwnd, uint32_t message, uint32_t wpa
 bool user32_exit_windows(uint32_t flags)
 {
     GuiCall call;
-    uint32_t hwnds[GUI_WINDOW_CAPACITY];
-    uint32_t count = 0;
+    GuiWindowList list;
     uint32_t asked = 0;
     bool refused = false;
     uint32_t how = how_of(flags);
@@ -92,18 +91,21 @@ bool user32_exit_windows(uint32_t flags)
 
     GuiWindows *windows = &user32_desktop()->windows;
 
+    gui_window_list_start(windows, &list);
     for (const GuiWindow *window = gui_window_at_depth(windows, 0); window != NULL;
-         window = gui_window_at_depth(windows, count)) {
-        hwnds[count++] = window->hwnd;
+         window = gui_window_at_depth(windows, list.count)) {
+        gui_window_list_add(windows, &list, window);
     }
 
     if ((flags & EWX_FORCE) == 0) {
-        while (asked < count && !refused) {
-            refused = ask(&call, hwnds[asked], WM_QUERYENDSESSION, 0, lparam) == 0;
+        while (asked < list.count && !refused) {
+            refused = ask(&call, gui_window_list_hwnd(windows, &list, asked), WM_QUERYENDSESSION, 0,
+                          lparam) == 0;
             asked++;
         }
         for (uint32_t index = 0; index < asked; index++) {
-            (void) ask(&call, hwnds[index], WM_ENDSESSION, refused ? FALSE : TRUE, lparam);
+            (void) ask(&call, gui_window_list_hwnd(windows, &list, index), WM_ENDSESSION,
+                       refused ? FALSE : TRUE, lparam);
         }
     }
 

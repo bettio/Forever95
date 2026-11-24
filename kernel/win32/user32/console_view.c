@@ -26,9 +26,9 @@
 static void mark_views(uint32_t view_pid, const char *title)
 {
     GuiWindows *windows = &user32_desktop()->windows;
-    uint32_t woken[GUI_WINDOW_CAPACITY];
-    uint32_t woken_count = 0;
+    GuiWindowList woken;
 
+    gui_window_list_start(windows, &woken);
     gui_lock();
     for (GuiWindow *window = gui_window_next_in_paint_order(windows, NULL); window != NULL;
          window = gui_window_next_in_paint_order(windows, window)) {
@@ -46,12 +46,16 @@ static void mark_views(uint32_t view_pid, const char *title)
             window->frame_whole = true;
         }
         user32_invalidate_client(window, window->client, false, false);
-        woken[woken_count++] = window->owner_tid;
+        gui_window_list_add(windows, &woken, window);
     }
     gui_unlock();
 
-    for (uint32_t index = 0; index < woken_count; index++) {
-        user32_queue_changed(woken[index]);
+    for (uint32_t index = 0; index < woken.count; index++) {
+        const GuiWindow *window = gui_window_list_at(windows, &woken, index);
+
+        if (window != NULL) {
+            user32_queue_changed(window->owner_tid);
+        }
     }
 }
 

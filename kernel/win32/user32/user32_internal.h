@@ -99,6 +99,11 @@ typedef struct User32Desktop
      * (Q31DLGX); a taskbar shell asks for ARW_HIDE (ADR-188).
      */
     uint32_t minimized_arrange;
+    /*
+     * Where an ending process's windows were, uncovered once they are all
+     * gone; kept here, off the kernel stack, as a release calls no program.
+     */
+    RECT released[GUI_WINDOW_CAPACITY];
 } User32Desktop;
 
 /* A window minimized in the foreground hands it on (ADR-188). */

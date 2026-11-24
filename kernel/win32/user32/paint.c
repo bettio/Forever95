@@ -874,10 +874,10 @@ bool user32_erase(const GuiCall *call, uint32_t hwnd)
 static void tell_children_frames(const GuiCall *call, uint32_t hwnd)
 {
     GuiWindows *windows = &user32_desktop()->windows;
-    uint32_t told[GUI_WINDOW_CAPACITY];
-    uint32_t count = 0;
+    GuiWindowList told;
     const GuiWindow *window = user32_window(hwnd);
 
+    gui_window_list_start(windows, &told);
     for (uint32_t depth = 0; window != NULL; depth++) {
         GuiWindow *child = gui_window_child_at(windows, window, depth);
 
@@ -885,12 +885,12 @@ static void tell_children_frames(const GuiCall *call, uint32_t hwnd)
             break;
         }
         if ((child->frame_whole || child->frame_dirty) && !gui_paint_wanted(child)) {
-            told[count++] = child->hwnd;
+            gui_window_list_add(windows, &told, child);
         }
     }
 
-    for (uint32_t index = 0; index < count; index++) {
-        GuiWindow *child = user32_window(told[index]);
+    for (uint32_t index = 0; index < told.count; index++) {
+        GuiWindow *child = gui_window_list_at(windows, &told, index);
 
         if (child != NULL && (child->frame_whole || child->frame_dirty)) {
             uint32_t region = child->frame_whole ? 1 : user32_frame_region(child);
@@ -898,7 +898,7 @@ static void tell_children_frames(const GuiCall *call, uint32_t hwnd)
             child->frame_whole = false;
             child->frame_dirty = false;
             child->frame_area = (RECT) {0, 0, 0, 0};
-            user32_send(call, told[index], WM_NCPAINT, region, 0, NULL);
+            user32_send(call, child->hwnd, WM_NCPAINT, region, 0, NULL);
             user32_frame_region_done(region);
         }
     }
@@ -1139,8 +1139,7 @@ static void uncover_into(const GuiCall *call, RECT area, uint32_t gone, bool low
                          User32Repairs *repairs)
 {
     GuiWindows *windows = &user32_desktop()->windows;
-    uint32_t uncovered[GUI_WINDOW_CAPACITY];
-    uint32_t uncovered_count = 0;
+    GuiWindowList uncovered;
     const GuiWindow *gone_window = gone != 0 ? user32_window(gone) : NULL;
     uint32_t gone_depth = gone_window != NULL && !lowered
                               ? gui_window_depth(windows, gui_window_root(windows, gone_window))
@@ -1158,6 +1157,7 @@ static void uncover_into(const GuiCall *call, RECT area, uint32_t gone, bool low
 
     user32_paint_desktop(area);
 
+    gui_window_list_start(windows, &uncovered);
     gui_lock();
     for (GuiWindow *window = gui_window_next_in_paint_order(windows, NULL); window != NULL;
          window = gui_window_next_in_paint_order(windows, window)) {
@@ -1212,12 +1212,12 @@ static void uncover_into(const GuiCall *call, RECT area, uint32_t gone, bool low
             }
         }
 
-        uncovered[uncovered_count++] = window->hwnd;
+        gui_window_list_add(windows, &uncovered, window);
     }
     gui_unlock();
 
-    for (uint32_t index = 0; index < uncovered_count; index++) {
-        const GuiWindow *window = user32_window(uncovered[index]);
+    for (uint32_t index = 0; index < uncovered.count; index++) {
+        const GuiWindow *window = gui_window_list_at(windows, &uncovered, index);
 
         if (window == NULL) {
             continue;
@@ -1231,7 +1231,7 @@ static void uncover_into(const GuiCall *call, RECT area, uint32_t gone, bool low
          * up-down its buddy's going uncovered; Q44PLACE, t_hide).
          */
         if (call != NULL && window->owner_tid == call->context.tid && drawn_with_parents(window)) {
-            user32_repairs_add(repairs, uncovered[index]);
+            user32_repairs_add(repairs, window->hwnd);
         } else {
             user32_queue_changed(window->owner_tid);
         }

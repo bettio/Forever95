@@ -146,22 +146,28 @@ static uint32_t dialog_child_of(uint32_t dialog, uint32_t hwnd)
 }
 
 /* The dialog's controls in the order they were made. */
-static uint32_t controls_of(uint32_t dialog, uint32_t *controls, uint32_t capacity)
+static uint32_t controls_of(uint32_t dialog, GuiWindowList *controls)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     const GuiWindow *parent = user32_window(dialog);
-    uint32_t found = 0;
 
-    for (uint32_t depth = 0; parent != NULL && found < capacity; depth++) {
+    gui_window_list_start(windows, controls);
+    for (uint32_t depth = 0; parent != NULL && controls->count < GUI_WINDOW_CAPACITY; depth++) {
         const GuiWindow *child = gui_window_child_at(windows, parent, depth);
 
         if (child == NULL) {
             break;
         }
-        controls[found++] = child->hwnd;
+        gui_window_list_add(windows, controls, child);
     }
 
-    return found;
+    return controls->count;
+}
+
+/* A control listed, or 0 once it is gone, as its HWND would then name nothing. */
+static uint32_t control_at(const GuiWindowList *controls, uint32_t index)
+{
+    return gui_window_list_hwnd(&user32_desktop()->windows, controls, index);
 }
 
 /*
@@ -173,19 +179,19 @@ static uint32_t controls_of(uint32_t dialog, uint32_t *controls, uint32_t capaci
  */
 static void remove_default(const GuiCall *call, uint32_t dialog, uint32_t start)
 {
-    uint32_t controls[GUI_WINDOW_CAPACITY];
-    uint32_t count = controls_of(dialog, controls, GUI_WINDOW_CAPACITY);
+    GuiWindowList controls;
+    uint32_t count = controls_of(dialog, &controls);
     uint32_t at = 0;
 
     start = dialog_child_of(dialog, start);
 
     for (uint32_t index = 0; index < count; index++) {
-        if (controls[index] == start) {
+        if (control_at(&controls, index) == start) {
             at = index;
         }
     }
     for (uint32_t step = 0; step < count; step++) {
-        uint32_t control = controls[(at + step) % count];
+        uint32_t control = control_at(&controls, (at + step) % count);
 
         if (user32_window(control) != NULL &&
             (dialog_code(call, control, 0) & DLGC_DEFPUSHBUTTON) != 0) {
@@ -279,8 +285,8 @@ static bool can_take_focus(uint32_t hwnd)
  */
 uint32_t user32_next_tab_stop(uint32_t dialog, uint32_t from, bool backwards)
 {
-    uint32_t controls[GUI_WINDOW_CAPACITY];
-    uint32_t count = controls_of(dialog, controls, GUI_WINDOW_CAPACITY);
+    GuiWindowList controls;
+    uint32_t count = controls_of(dialog, &controls);
     uint32_t at = count;
 
     if (count == 0) {
@@ -288,7 +294,7 @@ uint32_t user32_next_tab_stop(uint32_t dialog, uint32_t from, bool backwards)
     }
     from = dialog_child_of(dialog, from);
     for (uint32_t index = 0; index < count; index++) {
-        if (from != 0 && controls[index] == from) {
+        if (from != 0 && control_at(&controls, index) == from) {
             at = index;
         }
     }
@@ -298,11 +304,11 @@ uint32_t user32_next_tab_stop(uint32_t dialog, uint32_t from, bool backwards)
 
     for (uint32_t step = 1; step <= steps; step++) {
         uint32_t index = backwards ? (base + count - step % count) % count : (base + step) % count;
-        const GuiWindow *control = user32_window(controls[index]);
+        const GuiWindow *control = user32_window(control_at(&controls, index));
 
-        if (control != NULL && can_take_focus(controls[index]) &&
+        if (control != NULL && can_take_focus(control_at(&controls, index)) &&
             (control->style & WS_TABSTOP) != 0) {
-            return controls[index];
+            return control_at(&controls, index);
         }
     }
 
@@ -334,13 +340,13 @@ static void tab(const GuiCall *call, uint32_t dialog, bool backwards)
  */
 uint32_t user32_next_group_item(uint32_t dialog, uint32_t from, bool backwards)
 {
-    uint32_t controls[GUI_WINDOW_CAPACITY];
-    uint32_t count = controls_of(dialog, controls, GUI_WINDOW_CAPACITY);
+    GuiWindowList controls;
+    uint32_t count = controls_of(dialog, &controls);
     uint32_t at = count;
 
     from = dialog_child_of(dialog, from);
     for (uint32_t index = 0; index < count; index++) {
-        if (from != 0 && controls[index] == from) {
+        if (from != 0 && control_at(&controls, index) == from) {
             at = index;
         }
     }
@@ -348,16 +354,16 @@ uint32_t user32_next_group_item(uint32_t dialog, uint32_t from, bool backwards)
         return 0;
     }
     if (at == count) {
-        return backwards ? 0 : controls[0];
+        return backwards ? 0 : control_at(&controls, 0);
     }
 
     uint32_t start = at;
     uint32_t end = at + 1;
 
-    while (start > 0 && (user32_window(controls[start])->style & WS_GROUP) == 0) {
+    while (start > 0 && (user32_window(control_at(&controls, start))->style & WS_GROUP) == 0) {
         start--;
     }
-    while (end < count && (user32_window(controls[end])->style & WS_GROUP) == 0) {
+    while (end < count && (user32_window(control_at(&controls, end))->style & WS_GROUP) == 0) {
         end++;
     }
 
@@ -365,12 +371,12 @@ uint32_t user32_next_group_item(uint32_t dialog, uint32_t from, bool backwards)
         uint32_t index = backwards ? start + (at - start + (end - start) - step) % (end - start)
                                    : start + (at - start + step) % (end - start);
 
-        if (can_take_focus(controls[index])) {
-            return controls[index];
+        if (can_take_focus(control_at(&controls, index))) {
+            return control_at(&controls, index);
         }
     }
 
-    return controls[at];
+    return control_at(&controls, at);
 }
 
 /* The focus moved as Tab moves it: an edit's text all selected, the default frame following. */
@@ -415,27 +421,27 @@ void user32_dialog_first_focus(const GuiCall *call, uint32_t dialog, uint32_t ne
  */
 static bool mnemonic(const GuiCall *call, uint32_t dialog, uint32_t character)
 {
-    uint32_t controls[GUI_WINDOW_CAPACITY];
-    uint32_t count = controls_of(dialog, controls, GUI_WINDOW_CAPACITY);
+    GuiWindowList controls;
+    uint32_t count = controls_of(dialog, &controls);
     uint32_t focus = user32_desktop()->focus;
     uint32_t focused = dialog_child_of(dialog, focus);
     uint32_t start = 0;
 
     for (uint32_t index = 0; index < count; index++) {
-        if (focused != 0 && controls[index] == focused) {
+        if (focused != 0 && control_at(&controls, index) == focused) {
             start = index + 1;
         }
     }
 
     for (uint32_t step = 0; step < count; step++) {
         uint32_t at = (start + step) % count;
-        const GuiWindow *control = user32_window(controls[at]);
+        const GuiWindow *control = user32_window(control_at(&controls, at));
 
-        if (control == NULL || !can_take_focus(controls[at])) {
+        if (control == NULL || !can_take_focus(control_at(&controls, at))) {
             continue;
         }
 
-        uint32_t code = dialog_code(call, controls[at], 0);
+        uint32_t code = dialog_code(call, control_at(&controls, at), 0);
         char key = gui_menu_mnemonic(control->title);
 
         if (key == 0 || ((code & DLGC_STATIC) != 0 && (control->style & SS_NOPREFIX) != 0) ||
@@ -445,7 +451,7 @@ static bool mnemonic(const GuiCall *call, uint32_t dialog, uint32_t character)
 
         if ((code & DLGC_STATIC) != 0) {
             for (uint32_t next = 1; next < count; next++) {
-                uint32_t candidate = controls[(at + next) % count];
+                uint32_t candidate = control_at(&controls, (at + next) % count);
 
                 if (can_take_focus(candidate) &&
                     (dialog_code(call, candidate, 0) & DLGC_STATIC) == 0) {
@@ -454,12 +460,12 @@ static bool mnemonic(const GuiCall *call, uint32_t dialog, uint32_t character)
                 }
             }
         } else if (push_button(code)) {
-            user32_send(call, controls[at], BM_CLICK, 0, 0, NULL);
+            user32_send(call, control_at(&controls, at), BM_CLICK, 0, 0, NULL);
         } else if ((code & DLGC_BUTTON) != 0) {
-            check_default(call, dialog, focus, controls[at]);
-            user32_send(call, controls[at], BM_CLICK, 0, 0, NULL);
+            check_default(call, dialog, focus, control_at(&controls, at));
+            user32_send(call, control_at(&controls, at), BM_CLICK, 0, 0, NULL);
         } else {
-            user32_dialog_move_focus(call, dialog, controls[at]);
+            user32_dialog_move_focus(call, dialog, control_at(&controls, at));
         }
         return true;
     }
