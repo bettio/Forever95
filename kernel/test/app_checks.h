@@ -1353,6 +1353,10 @@
 #define APP_SHELL_HOOK_SILENT 0x0008
 #define APP_SHELL_HOOK_FORGOTTEN 0x0010
 
+/* user.copydata, one bit per check of WM_COPYDATA between processes (ADR-217). */
+#define APP_COPYDATA_READ 0x0001
+#define APP_COPYDATA_ANSWERED 0x0002
+
 /* user.send_threads, one bit per check the program sending between its threads makes (ADR-202). */
 #define APP_SEND_IDLE 0x0001
 #define APP_SEND_TIMEOUT_IDLE 0x0002

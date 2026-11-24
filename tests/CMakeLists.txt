@@ -12003,6 +12003,34 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # WM_COPYDATA from another process: the structure and its bytes reach the
+    # window, and its answer comes back (ADR-217).
+    forever95_build_pe_fixture(
+        NAME app_user_copydata
+        SOURCE app_user_copydata.c
+        DEF kernel32_user_copydata.def
+        LIBRARIES user32_user_copydata.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE user_copydata_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.copydata
+        ALSO_CPU 486
+        APP "${user_copydata_fixture}"
+        LABELS "gui;process"
+        EXPECT
+            "TEST_BEGIN: user.copydata"
+            "CHECK: copydata_read PASS"
+            "CHECK: copydata_answered PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # CloseWindow as Q80SHL's close phase measured it: any live window
     # minimized, the activation moved even from a window that was not active, a
     # child's bar in its parent, another thread's window shown, minimized and

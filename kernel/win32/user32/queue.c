@@ -47,8 +47,15 @@ typedef enum
 {
     CarryNothing,
     CarryTextIn,
-    CarryTextOut
+    CarryTextOut,
+    /* A COPYDATASTRUCT and its data, the structure's lpData pointing past it. */
+    CarryCopyData
 } send_carry_t;
+
+#define WM_COPYDATA 0x004AU
+/* COPYDATASTRUCT: dwData, cbData, then lpData at 8. */
+#define COPYDATA_HEAD 12U
+#define COPYDATA_DATA_FIELD 8U
 
 typedef struct User32Send
 {
@@ -335,8 +342,13 @@ static bool deliver_send(const GuiCall *call, GuiQueue *queue)
             answered = user32_send(call, message.hwnd, message.message, message.wParam,
                                    message.lParam, &result);
         } else {
+            if (carry == CarryCopyData) {
+                uint32_t data = process_call_user_payload_address(carry_size) + COPYDATA_HEAD;
+
+                memcpy(send->text + COPYDATA_DATA_FIELD, &data, sizeof(data));
+            }
             answered = user32_send_with(call, message.hwnd, message.message, message.wParam,
-                                        carry == CarryTextIn ? send->text : room, carry_size,
+                                        carry == CarryTextOut ? room : send->text, carry_size,
                                         &payload_address, &result);
         }
     }
@@ -356,6 +368,32 @@ static bool deliver_send(const GuiCall *call, GuiQueue *queue)
 
 /* A list box's item, whose length the sender asked first: its buffer has no size. */
 #define LB_GETTEXT 0x0189U
+
+/*
+ * WM_COPYDATA between processes: the structure and the bytes it names are
+ * copied into the send, and the receiver's lpData points at its own copy of
+ * them, read-only as Windows documents it. More than a send carries is
+ * refused (PROVISIONAL: Windows 95's limit was not measured; the tray's two
+ * messages are 96 and 44 bytes, run 9's Q85SHL2).
+ */
+static bool carry_copy_data(User32Send *send, uint32_t structure)
+{
+    uint32_t head[3];
+
+    if (!process_copy_in(head, (const void *) (uintptr_t) structure, sizeof(head)) ||
+        head[1] > sizeof(send->text) - COPYDATA_HEAD) {
+        return false;
+    }
+    memcpy(send->text, head, sizeof(head));
+    if (head[1] != 0 &&
+        !process_copy_in(send->text + COPYDATA_HEAD, (const void *) (uintptr_t) head[2], head[1])) {
+        return false;
+    }
+    send->carry = CarryCopyData;
+    send->carry_size = COPYDATA_HEAD + head[1];
+
+    return true;
+}
 
 /*
  * A send to another process carries a text its window procedure reads or
@@ -390,6 +428,8 @@ static bool carry_in(User32Send *send)
     } else if (send->message.message == LB_GETTEXT && text != 0) {
         send->carry = CarryTextOut;
         send->carry_size = sizeof(send->text);
+    } else if (send->message.message == WM_COPYDATA && text != 0) {
+        return carry_copy_data(send, text);
     }
 
     return true;
