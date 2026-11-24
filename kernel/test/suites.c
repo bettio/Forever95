@@ -183,6 +183,7 @@
 #define GUI_MIN_RECT_SUITE "gui.min_rect"
 #define GUI_SWITCH_KEYS_SUITE "gui.switch_keys"
 #define GUI_INPUT_IDLE_SUITE "gui.input_idle"
+#define GUI_BUTTON_PICTURE_SUITE "gui.button_picture"
 #define GUI_ARRANGE_SUITE "gui.arrange"
 #define SHELL_UNNAMED_SUITE "shell.unnamed"
 #define SHELL_RUN_BOX_SUITE "shell.run_box"
@@ -4465,6 +4466,18 @@ static void run_shell_hook_checks(const SuiteContext *context)
 
     run_self_checking_application(context, shell_hook_checks,
                                   sizeof(shell_hook_checks) / sizeof(shell_hook_checks[0]));
+}
+
+static void run_button_picture_checks(const SuiteContext *context)
+{
+    static const AppCheck picture_checks[] = {
+        {"button_picture_image", APP_BUTTON_PICTURE_IMAGE},
+        {"button_picture_drawn", APP_BUTTON_PICTURE_DRAWN},
+        {"button_picture_pushed", APP_BUTTON_PICTURE_PUSHED},
+    };
+
+    run_self_checking_application(context, picture_checks,
+                                  sizeof(picture_checks) / sizeof(picture_checks[0]));
 }
 
 static void run_input_idle_checks(const SuiteContext *context)
@@ -9772,6 +9785,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_switch_keys_checks(context);
     } else if (strcmp(name, GUI_INPUT_IDLE_SUITE) == 0) {
         run_input_idle_checks(context);
+    } else if (strcmp(name, GUI_BUTTON_PICTURE_SUITE) == 0) {
+        run_button_picture_checks(context);
     } else if (strcmp(name, GUI_ARRANGE_SUITE) == 0) {
         run_arrange_checks(context);
     } else if (strcmp(name, SHELL_UNNAMED_SUITE) == 0) {

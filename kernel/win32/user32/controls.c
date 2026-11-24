@@ -76,6 +76,11 @@
 #define BM_SETSTATE 0x00F3U
 #define BM_SETSTYLE 0x00F4U
 #define BM_CLICK 0x00F5U
+#define BM_GETIMAGE 0x00F6U
+#define BM_SETIMAGE 0x00F7U
+/* A push button showing a picture instead of its text (ADR-220). */
+#define BS_ICON 0x00000040U
+#define BS_BITMAP 0x00000080U
 
 /* A button's kind, the low four bits of its style. */
 #define BUTTON_TYPE_MASK 0x0000000FU
@@ -752,6 +757,61 @@ static void erase_owner_button(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     user32_draw_end();
 }
 
+/* Whether a picture suits a button: a bitmap a BS_BITMAP's, an icon a BS_ICON's. */
+static bool image_fits(const GuiWindow *window, uint32_t type)
+{
+    return type == IMAGE_BITMAP ? (window->style & BS_BITMAP) != 0
+                                : type == IMAGE_ICON && (window->style & BS_ICON) != 0;
+}
+
+/*
+ * A pictured button's bitmap or icon, in the middle of it and a pixel down
+ * and right while it is pushed, as its text would be; clipped to inside its
+ * edges (PROVISIONAL: Windows 95's picture buttons were not measured).
+ */
+static void draw_button_picture(GfxSurface *surface, const GuiRegion *visible,
+                                const GuiWindow *window, const GuiDc *dc, bool pushed)
+{
+    RECT rect = window->window;
+    RECT inside = {rect.left + 2, rect.top + 2, rect.right - 2, rect.bottom - 2};
+    int32_t shift = pushed ? 1 : 0;
+    int32_t width = 0;
+    int32_t height = 0;
+    GfxSurface picture;
+    const GfxIconImage *icon = NULL;
+    bool bitmap = (window->style & BS_BITMAP) != 0;
+
+    if (bitmap) {
+        user32_bitmap_pull(window->image);
+        if (!user32_bitmap_surface(window->image, &picture)) {
+            return;
+        }
+        width = (int32_t) picture.width;
+        height = (int32_t) picture.height;
+    } else {
+        icon = user32_icon_image(window->image);
+        if (icon == NULL) {
+            return;
+        }
+        width = (int32_t) icon->width;
+        height = (int32_t) icon->height;
+    }
+
+    int32_t x = rect.left + ((rect.right - rect.left) - width) / 2 + shift;
+    int32_t y = rect.top + ((rect.bottom - rect.top) - height) / 2 + shift;
+
+    for (uint32_t index = 0; index < visible->count; index++) {
+        GuiRegion piece;
+
+        gui_region_init(&piece, gui_rect_intersect(visible->rects[index], inside));
+        if (bitmap) {
+            draw_picture(surface, &piece, x, y, &picture, bitmap_is_mono(window->image), dc);
+        } else {
+            gui_paint_icon(surface, &piece, x, y, icon);
+        }
+    }
+}
+
 /*
  * A button asks its parent for colours as every control does, then draws
  * itself in the system's, as Windows 95's push buttons ignore the brush.
@@ -789,13 +849,21 @@ static void draw_button_as(const GuiCall *call, uint32_t hwnd, uint32_t hdc, uin
 
     GuiRegion visible;
     GfxFace face = user32_window_face(window);
+    bool pushed = (window->control_state & BST_PUSHED) != 0;
+    bool focused = (window->control_state & BST_FOCUS) != 0;
+    bool is_default = (window->style & BUTTON_TYPE_MASK) == BS_DEFPUSHBUTTON;
+    bool pictured = (window->style & (BS_ICON | BS_BITMAP)) != 0 && window->image != 0;
 
     user32_visible(window, dc->clip, &visible);
     user32_draw_begin(&visible);
-    gui_paint_button(surface, &visible, window->window, &face, window->title,
-                     (window->control_state & BST_PUSHED) != 0,
-                     (window->control_state & BST_FOCUS) != 0,
-                     (window->style & BUTTON_TYPE_MASK) == BS_DEFPUSHBUTTON);
+    gui_paint_button(surface, &visible, window->window, &face, pictured ? "" : window->title,
+                     pushed, focused && !pictured, is_default);
+    if (pictured) {
+        draw_button_picture(surface, &visible, window, dc, pushed);
+        if (focused) {
+            gui_paint_button_focus(surface, &visible, window->window, is_default);
+        }
+    }
     user32_draw_end();
 }
 
@@ -1298,6 +1366,23 @@ static void lose_focus_look(const GuiCall *call, uint32_t hwnd)
     }
 }
 
+/* BM_SETIMAGE: a picture of the button's kind, shown at once; the one it had is answered. */
+static uint32_t set_button_image(const GuiCall *call, uint32_t hwnd, uint32_t type, uint32_t image)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL || !image_fits(window, type)) {
+        return 0;
+    }
+
+    uint32_t previous = window->image;
+
+    window->image = image;
+    draw_now(call, hwnd, draw_button);
+
+    return previous;
+}
+
 static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
                                  uint32_t wparam, uint32_t lparam)
 {
@@ -1383,6 +1468,15 @@ static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
 
     case BM_GETSTATE:
         return button_state(hwnd) & BUTTON_STATE_VISIBLE;
+
+    case BM_SETIMAGE:
+        return set_button_image(call, hwnd, wparam, lparam);
+
+    case BM_GETIMAGE: {
+        const GuiWindow *window = user32_window(hwnd);
+
+        return window != NULL && image_fits(window, wparam) ? window->image : 0;
+    }
 
     case WM_GETDLGCODE: {
         const GuiWindow *window = user32_window(hwnd);

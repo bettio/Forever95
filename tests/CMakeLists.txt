@@ -12033,6 +12033,35 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A BS_BITMAP push button: BM_SETIMAGE, BM_GETIMAGE, its picture drawn in
+    # its middle and moved as it is pushed (ADR-220).
+    forever95_build_pe_fixture(
+        NAME app_gui_button_picture
+        SOURCE app_gui_button_picture.c
+        DEF kernel32_gui_button_picture.def
+        LIBRARIES user32_gui_button_picture.def gdi32_gui_button_picture.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_button_picture_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.button_picture
+        ALSO_CPU 486
+        APP "${gui_button_picture_fixture}"
+        LABELS "gui;gfx"
+        EXPECT
+            "TEST_BEGIN: gui.button_picture"
+            "CHECK: button_picture_image PASS"
+            "CHECK: button_picture_drawn PASS"
+            "CHECK: button_picture_pushed PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # WaitForInputIdle on a child of the same program, and VkKeyScanA.
     forever95_build_pe_fixture(
         NAME app_gui_input_idle

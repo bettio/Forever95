@@ -127,6 +127,8 @@ typedef struct GuiWindow
      * state.
      */
     uint32_t control_state;
+    /* A push button's picture, BM_SETIMAGE's bitmap or icon (ADR-220). */
+    uint32_t image;
     /* Both in screen coordinates, a child's too. */
     RECT window;
     RECT client;

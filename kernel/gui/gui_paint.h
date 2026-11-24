@@ -204,6 +204,10 @@ void gui_paint_caption_buttons(GfxSurface *surface, const GuiWindow *window,
 void gui_paint_button(GfxSurface *surface, const GuiRegion *visible, RECT rect, const GfxFace *face,
                       const char *label, bool pushed, bool focused, bool is_default);
 
+/** @brief A push button's focus rectangle alone, where gui_paint_button draws it */
+void gui_paint_button_focus(GfxSurface *surface, const GuiRegion *visible, RECT rect,
+                            bool is_default);
+
 /**
  * @brief Draw a check box's box, or a radio button's circle, with its top
  *        left at x, y: 13 by 13 pixels, the lines as Windows 95 draws them

@@ -1383,6 +1383,11 @@
 #define APP_INPUT_IDLE_BAD_HANDLE 0x0002
 #define APP_INPUT_IDLE_KEY_SCAN 0x0004
 
+/* gui.button_picture, one bit per check of a BS_BITMAP push button (ADR-220). */
+#define APP_BUTTON_PICTURE_IMAGE 0x0001
+#define APP_BUTTON_PICTURE_DRAWN 0x0002
+#define APP_BUTTON_PICTURE_PUSHED 0x0004
+
 /* user.send_threads, one bit per check the program sending between its threads makes (ADR-202). */
 #define APP_SEND_IDLE 0x0001
 #define APP_SEND_TIMEOUT_IDLE 0x0002

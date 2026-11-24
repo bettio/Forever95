@@ -631,6 +631,22 @@ void gui_paint_button(GfxSurface *surface, const GuiRegion *visible, RECT rect, 
     }
 }
 
+void gui_paint_button_focus(GfxSurface *surface, const GuiRegion *visible, RECT rect,
+                            bool is_default)
+{
+    int32_t inset = is_default ? DEFAULT_FOCUS_INSET : BUTTON_FOCUS_INSET;
+
+    for (uint32_t index = 0; index < visible->count; index++) {
+        GfxRect limit = to_gfx(gui_rect_intersect(
+            gui_rect_intersect(visible->rects[index], screen_of(surface)), rect));
+
+        dotted_rect(
+            surface, &limit,
+            gfx_rect(rect.left + inset, rect.top + inset, rect.right - inset, rect.bottom - inset),
+            rect.left, rect.top, gui_system_color(GUI_COLOR_BTNTEXT));
+    }
+}
+
 /*
  * A bar's track is a checkerboard of two colours, each pixel's chosen by
  * whether its offsets from the track's origin add up even. A window's own
