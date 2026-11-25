@@ -1,0 +1,299 @@
+Q95UNDO|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+Q95UNDO|env2|when=start|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q95UNDO|bind|clk=mm|sdc=1|shell=1
+Q95UNDO|tray|found=s|tabs=1|page=1
+Q95UNDO|trr|c=start|tr=-2,452,642,482|band=60,456,571,478|tabs=60,456,571,478
+Q95UNDO|trn|c=start|ntf=575,456,638,478|clk=577,458,638,478
+Q95UNDO|others|c=start|n=0
+Q95UNDO|tb|c=setup|n=3|cur=0
+Q95UNDO|tbi|c=setup|i=0|r=60,456,220,478|w=u1|tx=
+Q95UNDO|tbi|c=setup|i=1|r=223,456,383,478|w=u2|tx=
+Q95UNDO|tbi|c=setup|i=2|r=386,456,546,478|w=u3|tx=
+Q95UNDO|case|c=button|ds=5
+Q95UNDO|at|c=button|want=558,467|got=558,467
+Q95UNDO|mn|c=button|open=1|n=7
+Q95UNDO|mni|c=button|i=0|id=403|st=0x00000000|tx=&Cascade
+Q95UNDO|mni|c=button|i=1|id=404|st=0x00000000|tx=Tile &Horizontally
+Q95UNDO|mni|c=button|i=2|id=405|st=0x00000000|tx=Tile &Vertically
+Q95UNDO|mni|c=button|i=3|id=0|st=0x00000803|tx=
+Q95UNDO|mni|c=button|i=4|id=415|st=0x00000000|tx=&Minimize All Windows
+Q95UNDO|mni|c=button|i=5|id=0|st=0x00000803|tx=
+Q95UNDO|mni|c=button|i=6|id=413|st=0x00000000|tx=P&roperties
+Q95UNDO|pick|c=button|it=Minimize All Windows|i=4
+Q95UNDO|w|c=button|at=min|w=u1|live=1|v=1|i=1|x=0|en=1|rc=3000,3000,3160,3024
+Q95UNDO|w|c=button|at=min|w=u2|live=1|v=1|i=1|x=0|en=1|rc=3000,3000,3160,3024
+Q95UNDO|w|c=button|at=min|w=u3|live=1|v=1|i=1|x=0|en=1|rc=3000,3000,3160,3024
+Q95UNDO|w|c=button|at=way|w=u1|live=1|v=1|i=1|x=0|en=1|rc=3000,3000,3160,3024
+Q95UNDO|w|c=button|at=way|w=u2|live=1|v=1|i=0|x=0|en=1|rc=220,20,400,120
+Q95UNDO|w|c=button|at=way|w=u3|live=1|v=1|i=1|x=0|en=1|rc=3000,3000,3160,3024
+Q95UNDO|st|c=button|w=way|fg=u2|p=s|act=u2|foc=u2
+Q95UNDO|z|c=button|w=way|z0=T.u2.u3_.u1_.P
+Q95UNDO|at|c=button|want=558,467|got=558,467
+Q95UNDO|mn|c=button|open=1|n=8
+Q95UNDO|mni|c=button|i=0|id=403|st=0x00000000|tx=&Cascade
+Q95UNDO|mni|c=button|i=1|id=404|st=0x00000000|tx=Tile &Horizontally
+Q95UNDO|mni|c=button|i=2|id=405|st=0x00000000|tx=Tile &Vertically
+Q95UNDO|mni|c=button|i=3|id=0|st=0x00000803|tx=
+Q95UNDO|mni|c=button|i=4|id=415|st=0x00000000|tx=&Minimize All Windows
+Q95UNDO|mni|c=button|i=5|id=416|st=0x00000000|tx=&Undo Minimize All
+Q95UNDO|mni|c=button|i=6|id=0|st=0x00000803|tx=
+Q95UNDO|mni|c=button|i=7|id=413|st=0x00000000|tx=P&roperties
+Q95UNDO|pick|c=button|it=Undo|i=5
+Q95UNDO|ev|c=button|i=0|t=167|w=u3|m=SIZE|v=0x00000001
+Q95UNDO|ev|c=button|i=1|t=206|w=u2|m=SIZE|v=0x00000001
+Q95UNDO|ev|c=button|i=2|t=250|w=u1|m=SIZE|v=0x00000001
+Q95UNDO|ev|c=button|i=3|t=1324|w=way|m=mark|v=0x00000000
+Q95UNDO|ev|c=button|i=4|t=1395|w=u2|m=ACTIVATEAPP|v=0x00000001
+Q95UNDO|ev|c=button|i=5|t=1395|w=u3|m=ACTIVATEAPP|v=0x00000001
+Q95UNDO|ev|c=button|i=6|t=1395|w=u1|m=ACTIVATEAPP|v=0x00000001
+Q95UNDO|ev|c=button|i=7|t=1395|w=u2|m=NCACTIVATE|v=0x00200001
+Q95UNDO|ev|c=button|i=8|t=1395|w=u2|m=ACTIVATE|v=0x00000001
+Q95UNDO|ev|c=button|i=9|t=1415|w=u2|m=SYSCOMMAND|v=0x0000F120
+Q95UNDO|ev|c=button|i=10|t=1678|w=u2|m=SIZE|v=0x00000000
+Q95UNDO|ev|c=button|i=11|t=1678|w=u2|m=SETFOCUS|v=0x00000000
+Q95UNDO|ev|c=button|i=12|t=1679|w=u2|m=ACTIVATE|v=0x00000001
+Q95UNDO|ev|c=button|i=13|t=2091|w=menu|m=mark|v=0x00000000
+Q95UNDO|ev|c=button|i=14|t=2298|w=u3|m=SIZE|v=0x00000000
+Q95UNDO|ev|c=button|i=15|t=2299|w=u3|m=ACTIVATEAPP|v=0x00000001
+Q95UNDO|ev|c=button|i=16|t=2299|w=u2|m=ACTIVATEAPP|v=0x00000001
+Q95UNDO|ev|c=button|i=17|t=2299|w=u1|m=ACTIVATEAPP|v=0x00000001
+Q95UNDO|ev|c=button|i=18|t=2299|w=u3|m=NCACTIVATE|v=0x00000001
+Q95UNDO|ev|c=button|i=19|t=2302|w=u3|m=ACTIVATE|v=0x00000001
+Q95UNDO|ev|c=button|i=20|t=2302|w=u3|m=SETFOCUS|v=0x00000000
+Q95UNDO|ev|c=button|i=21|t=2321|w=u3|m=ACTIVATE|v=0x00000001
+Q95UNDO|ev|c=button|i=22|t=2384|w=u1|m=SIZE|v=0x00000000
+Q95UNDO|ev|c=button|i=23|t=2403|w=u1|m=ACTIVATE|v=0x00000001
+Q95UNDO|ev|c=button|i=24|t=2404|w=u3|m=NCACTIVATE|v=0x00000000
+Q95UNDO|ev|c=button|i=25|t=2409|w=u3|m=ACTIVATE|v=0x00000000
+Q95UNDO|ev|c=button|i=26|t=2409|w=u1|m=NCACTIVATE|v=0x00000001
+Q95UNDO|ev|c=button|i=27|t=2413|w=u1|m=ACTIVATE|v=0x00000001
+Q95UNDO|ev|c=button|i=28|t=2413|w=u3|m=KILLFOCUS|v=0x00000001
+Q95UNDO|ev|c=button|i=29|t=2413|w=u1|m=SETFOCUS|v=0x00000001
+Q95UNDO|ev|c=button|i=30|t=2413|w=u1|m=KILLFOCUS|v=0x00000001
+Q95UNDO|ev|c=button|i=31|t=2413|w=u1|m=SETFOCUS|v=0x00000001
+Q95UNDO|evn|c=button|n=32|lost=0
+Q95UNDO|w|c=button|at=undo|w=u1|live=1|v=1|i=0|x=0|en=1|rc=20,20,200,120
+Q95UNDO|w|c=button|at=undo|w=u2|live=1|v=1|i=0|x=0|en=1|rc=220,20,400,120
+Q95UNDO|w|c=button|at=undo|w=u3|live=1|v=1|i=0|x=0|en=1|rc=420,20,600,120
+Q95UNDO|st|c=button|w=undo|fg=u1|p=s|act=u1|foc=u1
+Q95UNDO|z|c=button|w=undo|z0=T.u1.u3.u2.P
+Q95UNDO|tidy|c=button|mn=0|box=0
+Q95UNDO|case|c=restore|ds=43
+Q95UNDO|at|c=restore|want=558,467|got=558,467
+Q95UNDO|mn|c=restore|open=1|n=7
+Q95UNDO|mni|c=restore|i=0|id=403|st=0x00000000|tx=&Cascade
+Q95UNDO|mni|c=restore|i=1|id=404|st=0x00000000|tx=Tile &Horizontally
+Q95UNDO|mni|c=restore|i=2|id=405|st=0x00000000|tx=Tile &Vertically
+Q95UNDO|mni|c=restore|i=3|id=0|st=0x00000803|tx=
+Q95UNDO|mni|c=restore|i=4|id=415|st=0x00000000|tx=&Minimize All Windows
+Q95UNDO|mni|c=restore|i=5|id=0|st=0x00000803|tx=
+Q95UNDO|mni|c=restore|i=6|id=413|st=0x00000000|tx=P&roperties
+Q95UNDO|pick|c=restore|it=Minimize All Windows|i=4
+Q95UNDO|w|c=restore|at=min|w=u1|live=1|v=1|i=1|x=0|en=1|rc=3000,3000,3160,3024
+Q95UNDO|w|c=restore|at=min|w=u2|live=1|v=1|i=1|x=0|en=1|rc=3000,3000,3160,3024
+Q95UNDO|w|c=restore|at=min|w=u3|live=1|v=1|i=1|x=0|en=1|rc=3000,3000,3160,3024
+Q95UNDO|w|c=restore|at=way|w=u1|live=1|v=1|i=1|x=0|en=1|rc=3000,3000,3160,3024
+Q95UNDO|w|c=restore|at=way|w=u2|live=1|v=1|i=0|x=0|en=1|rc=220,20,400,120
+Q95UNDO|w|c=restore|at=way|w=u3|live=1|v=1|i=1|x=0|en=1|rc=3000,3000,3160,3024
+Q95UNDO|st|c=restore|w=way|fg=u2|p=s|act=u2|foc=u2
+Q95UNDO|z|c=restore|w=way|z0=T.u2.u3_.u1_.P
+Q95UNDO|at|c=restore|want=558,467|got=558,467
+Q95UNDO|mn|c=restore|open=1|n=8
+Q95UNDO|mni|c=restore|i=0|id=403|st=0x00000000|tx=&Cascade
+Q95UNDO|mni|c=restore|i=1|id=404|st=0x00000000|tx=Tile &Horizontally
+Q95UNDO|mni|c=restore|i=2|id=405|st=0x00000000|tx=Tile &Vertically
+Q95UNDO|mni|c=restore|i=3|id=0|st=0x00000803|tx=
+Q95UNDO|mni|c=restore|i=4|id=415|st=0x00000000|tx=&Minimize All Windows
+Q95UNDO|mni|c=restore|i=5|id=416|st=0x00000000|tx=&Undo Minimize All
+Q95UNDO|mni|c=restore|i=6|id=0|st=0x00000803|tx=
+Q95UNDO|mni|c=restore|i=7|id=413|st=0x00000000|tx=P&roperties
+Q95UNDO|pick|c=restore|it=Undo|i=5
+Q95UNDO|ev|c=restore|i=0|t=187|w=u3|m=SIZE|v=0x00000001
+Q95UNDO|ev|c=restore|i=1|t=231|w=u2|m=SIZE|v=0x00000001
+Q95UNDO|ev|c=restore|i=2|t=273|w=u1|m=SIZE|v=0x00000001
+Q95UNDO|ev|c=restore|i=3|t=1331|w=way|m=mark|v=0x00000001
+Q95UNDO|ev|c=restore|i=4|t=1591|w=u2|m=ACTIVATEAPP|v=0x00000001
+Q95UNDO|ev|c=restore|i=5|t=1591|w=u3|m=ACTIVATEAPP|v=0x00000001
+Q95UNDO|ev|c=restore|i=6|t=1591|w=u1|m=ACTIVATEAPP|v=0x00000001
+Q95UNDO|ev|c=restore|i=7|t=1591|w=u2|m=NCACTIVATE|v=0x00000001
+Q95UNDO|ev|c=restore|i=8|t=1593|w=u2|m=ACTIVATE|v=0x00000001
+Q95UNDO|ev|c=restore|i=9|t=1593|w=u2|m=SETFOCUS|v=0x00000000
+Q95UNDO|ev|c=restore|i=10|t=1596|w=u2|m=SIZE|v=0x00000000
+Q95UNDO|ev|c=restore|i=11|t=1596|w=u2|m=ACTIVATE|v=0x00000001
+Q95UNDO|ev|c=restore|i=12|t=2306|w=menu|m=mark|v=0x00000000
+Q95UNDO|ev|c=restore|i=13|t=2518|w=u3|m=SIZE|v=0x00000000
+Q95UNDO|ev|c=restore|i=14|t=2519|w=u3|m=ACTIVATEAPP|v=0x00000001
+Q95UNDO|ev|c=restore|i=15|t=2520|w=u2|m=ACTIVATEAPP|v=0x00000001
+Q95UNDO|ev|c=restore|i=16|t=2521|w=u1|m=ACTIVATEAPP|v=0x00000001
+Q95UNDO|ev|c=restore|i=17|t=2521|w=u3|m=NCACTIVATE|v=0x00000001
+Q95UNDO|ev|c=restore|i=18|t=2529|w=u3|m=ACTIVATE|v=0x00000001
+Q95UNDO|ev|c=restore|i=19|t=2529|w=u3|m=SETFOCUS|v=0x00000000
+Q95UNDO|ev|c=restore|i=20|t=2529|w=u3|m=ACTIVATE|v=0x00000001
+Q95UNDO|ev|c=restore|i=21|t=2600|w=u1|m=SIZE|v=0x00000000
+Q95UNDO|ev|c=restore|i=22|t=2621|w=u1|m=ACTIVATE|v=0x00000001
+Q95UNDO|ev|c=restore|i=23|t=2621|w=u3|m=NCACTIVATE|v=0x00000000
+Q95UNDO|ev|c=restore|i=24|t=2628|w=u3|m=ACTIVATE|v=0x00000000
+Q95UNDO|ev|c=restore|i=25|t=2628|w=u1|m=NCACTIVATE|v=0x00000001
+Q95UNDO|ev|c=restore|i=26|t=2639|w=u1|m=ACTIVATE|v=0x00000001
+Q95UNDO|ev|c=restore|i=27|t=2640|w=u3|m=KILLFOCUS|v=0x00000001
+Q95UNDO|ev|c=restore|i=28|t=2640|w=u1|m=SETFOCUS|v=0x00000001
+Q95UNDO|ev|c=restore|i=29|t=2640|w=u1|m=KILLFOCUS|v=0x00000001
+Q95UNDO|ev|c=restore|i=30|t=2640|w=u1|m=SETFOCUS|v=0x00000001
+Q95UNDO|evn|c=restore|n=31|lost=0
+Q95UNDO|w|c=restore|at=undo|w=u1|live=1|v=1|i=0|x=0|en=1|rc=20,20,200,120
+Q95UNDO|w|c=restore|at=undo|w=u2|live=1|v=1|i=0|x=0|en=1|rc=220,20,400,120
+Q95UNDO|w|c=restore|at=undo|w=u3|live=1|v=1|i=0|x=0|en=1|rc=420,20,600,120
+Q95UNDO|st|c=restore|w=undo|fg=u1|p=s|act=u1|foc=u1
+Q95UNDO|z|c=restore|w=undo|z0=T.u1.u3.u2.P
+Q95UNDO|tidy|c=restore|mn=0|box=0
+Q95UNDO|case|c=noact|ds=84
+Q95UNDO|at|c=noact|want=558,467|got=558,467
+Q95UNDO|mn|c=noact|open=1|n=7
+Q95UNDO|mni|c=noact|i=0|id=403|st=0x00000000|tx=&Cascade
+Q95UNDO|mni|c=noact|i=1|id=404|st=0x00000000|tx=Tile &Horizontally
+Q95UNDO|mni|c=noact|i=2|id=405|st=0x00000000|tx=Tile &Vertically
+Q95UNDO|mni|c=noact|i=3|id=0|st=0x00000803|tx=
+Q95UNDO|mni|c=noact|i=4|id=415|st=0x00000000|tx=&Minimize All Windows
+Q95UNDO|mni|c=noact|i=5|id=0|st=0x00000803|tx=
+Q95UNDO|mni|c=noact|i=6|id=413|st=0x00000000|tx=P&roperties
+Q95UNDO|pick|c=noact|it=Minimize All Windows|i=4
+Q95UNDO|w|c=noact|at=min|w=u1|live=1|v=1|i=1|x=0|en=1|rc=3000,3000,3160,3024
+Q95UNDO|w|c=noact|at=min|w=u2|live=1|v=1|i=1|x=0|en=1|rc=3000,3000,3160,3024
+Q95UNDO|w|c=noact|at=min|w=u3|live=1|v=1|i=1|x=0|en=1|rc=3000,3000,3160,3024
+Q95UNDO|w|c=noact|at=way|w=u1|live=1|v=1|i=1|x=0|en=1|rc=3000,3000,3160,3024
+Q95UNDO|w|c=noact|at=way|w=u2|live=1|v=1|i=0|x=0|en=1|rc=220,20,400,120
+Q95UNDO|w|c=noact|at=way|w=u3|live=1|v=1|i=1|x=0|en=1|rc=3000,3000,3160,3024
+Q95UNDO|st|c=noact|w=way|fg=Shell_TrayWnd|p=e|act=u2|foc=u2
+Q95UNDO|z|c=noact|w=way|z0=T.u2.u3_.u1_.P
+Q95UNDO|at|c=noact|want=558,467|got=558,467
+Q95UNDO|mn|c=noact|open=1|n=8
+Q95UNDO|mni|c=noact|i=0|id=403|st=0x00000000|tx=&Cascade
+Q95UNDO|mni|c=noact|i=1|id=404|st=0x00000000|tx=Tile &Horizontally
+Q95UNDO|mni|c=noact|i=2|id=405|st=0x00000000|tx=Tile &Vertically
+Q95UNDO|mni|c=noact|i=3|id=0|st=0x00000803|tx=
+Q95UNDO|mni|c=noact|i=4|id=415|st=0x00000000|tx=&Minimize All Windows
+Q95UNDO|mni|c=noact|i=5|id=416|st=0x00000000|tx=&Undo Minimize All
+Q95UNDO|mni|c=noact|i=6|id=0|st=0x00000803|tx=
+Q95UNDO|mni|c=noact|i=7|id=413|st=0x00000000|tx=P&roperties
+Q95UNDO|pick|c=noact|it=Undo|i=5
+Q95UNDO|ev|c=noact|i=0|t=178|w=u3|m=SIZE|v=0x00000001
+Q95UNDO|ev|c=noact|i=1|t=219|w=u2|m=SIZE|v=0x00000001
+Q95UNDO|ev|c=noact|i=2|t=275|w=u1|m=SIZE|v=0x00000001
+Q95UNDO|ev|c=noact|i=3|t=1345|w=way|m=mark|v=0x00000002
+Q95UNDO|ev|c=noact|i=4|t=1610|w=u2|m=SIZE|v=0x00000000
+Q95UNDO|ev|c=noact|i=5|t=1610|w=u2|m=ACTIVATEAPP|v=0x00000001
+Q95UNDO|ev|c=noact|i=6|t=1610|w=u3|m=ACTIVATEAPP|v=0x00000001
+Q95UNDO|ev|c=noact|i=7|t=1610|w=u1|m=ACTIVATEAPP|v=0x00000001
+Q95UNDO|ev|c=noact|i=8|t=1610|w=u2|m=NCACTIVATE|v=0x00000000
+Q95UNDO|ev|c=noact|i=9|t=1612|w=u2|m=ACTIVATE|v=0x00000001
+Q95UNDO|ev|c=noact|i=10|t=1612|w=u2|m=SETFOCUS|v=0x00000000
+Q95UNDO|ev|c=noact|i=11|t=1612|w=u2|m=KILLFOCUS|v=0x00000001
+Q95UNDO|ev|c=noact|i=12|t=1612|w=u2|m=SETFOCUS|v=0x00000001
+Q95UNDO|ev|c=noact|i=13|t=1612|w=u2|m=ACTIVATE|v=0x00000001
+Q95UNDO|ev|c=noact|i=14|t=2322|w=menu|m=mark|v=0x00000000
+Q95UNDO|ev|c=noact|i=15|t=2507|w=u3|m=SIZE|v=0x00000000
+Q95UNDO|ev|c=noact|i=16|t=2507|w=u2|m=NCACTIVATE|v=0x00000000
+Q95UNDO|ev|c=noact|i=17|t=2514|w=u2|m=ACTIVATE|v=0x00000000
+Q95UNDO|ev|c=noact|i=18|t=2519|w=u3|m=NCACTIVATE|v=0x00000001
+Q95UNDO|ev|c=noact|i=19|t=2519|w=u3|m=ACTIVATE|v=0x00000001
+Q95UNDO|ev|c=noact|i=20|t=2519|w=u2|m=KILLFOCUS|v=0x00000001
+Q95UNDO|ev|c=noact|i=21|t=2519|w=u3|m=SETFOCUS|v=0x00000001
+Q95UNDO|ev|c=noact|i=22|t=2519|w=u3|m=ACTIVATE|v=0x00000001
+Q95UNDO|ev|c=noact|i=23|t=2583|w=u1|m=SIZE|v=0x00000000
+Q95UNDO|ev|c=noact|i=24|t=2595|w=u1|m=ACTIVATE|v=0x00000001
+Q95UNDO|ev|c=noact|i=25|t=2596|w=u3|m=NCACTIVATE|v=0x00000000
+Q95UNDO|ev|c=noact|i=26|t=2601|w=u3|m=ACTIVATE|v=0x00000000
+Q95UNDO|ev|c=noact|i=27|t=2602|w=u1|m=NCACTIVATE|v=0x00000001
+Q95UNDO|ev|c=noact|i=28|t=2614|w=u1|m=ACTIVATE|v=0x00000001
+Q95UNDO|ev|c=noact|i=29|t=2614|w=u3|m=KILLFOCUS|v=0x00000001
+Q95UNDO|ev|c=noact|i=30|t=2614|w=u1|m=SETFOCUS|v=0x00000001
+Q95UNDO|ev|c=noact|i=31|t=2614|w=u1|m=KILLFOCUS|v=0x00000001
+Q95UNDO|ev|c=noact|i=32|t=2614|w=u1|m=SETFOCUS|v=0x00000001
+Q95UNDO|evn|c=noact|n=33|lost=0
+Q95UNDO|w|c=noact|at=undo|w=u1|live=1|v=1|i=0|x=0|en=1|rc=20,20,200,120
+Q95UNDO|w|c=noact|at=undo|w=u2|live=1|v=1|i=0|x=0|en=1|rc=220,20,400,120
+Q95UNDO|w|c=noact|at=undo|w=u3|live=1|v=1|i=0|x=0|en=1|rc=420,20,600,120
+Q95UNDO|st|c=noact|w=undo|fg=u1|p=s|act=u1|foc=u1
+Q95UNDO|z|c=noact|w=undo|z0=T.u1.u3.u2.P
+Q95UNDO|tidy|c=noact|mn=0|box=0
+Q95UNDO|case|c=alttab|ds=124
+Q95UNDO|at|c=alttab|want=558,467|got=558,467
+Q95UNDO|mn|c=alttab|open=1|n=7
+Q95UNDO|mni|c=alttab|i=0|id=403|st=0x00000000|tx=&Cascade
+Q95UNDO|mni|c=alttab|i=1|id=404|st=0x00000000|tx=Tile &Horizontally
+Q95UNDO|mni|c=alttab|i=2|id=405|st=0x00000000|tx=Tile &Vertically
+Q95UNDO|mni|c=alttab|i=3|id=0|st=0x00000803|tx=
+Q95UNDO|mni|c=alttab|i=4|id=415|st=0x00000000|tx=&Minimize All Windows
+Q95UNDO|mni|c=alttab|i=5|id=0|st=0x00000803|tx=
+Q95UNDO|mni|c=alttab|i=6|id=413|st=0x00000000|tx=P&roperties
+Q95UNDO|pick|c=alttab|it=Minimize All Windows|i=4
+Q95UNDO|w|c=alttab|at=min|w=u1|live=1|v=1|i=1|x=0|en=1|rc=3000,3000,3160,3024
+Q95UNDO|w|c=alttab|at=min|w=u2|live=1|v=1|i=1|x=0|en=1|rc=3000,3000,3160,3024
+Q95UNDO|w|c=alttab|at=min|w=u3|live=1|v=1|i=1|x=0|en=1|rc=3000,3000,3160,3024
+Q95UNDO|ob|c=alttab|f=tab|t=769|fg=Shell_TrayWnd|p=e|mn=0
+Q95UNDO|obs|c=alttab|f=tab|vis=1|rc=145,172,495,279|st=0x9C800000|ex=0x00000189|len=0
+Q95UNDO|ob|c=alttab|f=up|t=1493|fg=u3|p=s|mn=0
+Q95UNDO|obs|c=alttab|f=up|vis=0|rc=145,172,495,279|st=0x8C800000|ex=0x00000189|len=-1
+Q95UNDO|drv|c=alttab|n=2|stop=0|done=1
+Q95UNDO|w|c=alttab|at=way|w=u1|live=1|v=1|i=1|x=0|en=1|rc=3000,3000,3160,3024
+Q95UNDO|w|c=alttab|at=way|w=u2|live=1|v=1|i=1|x=0|en=1|rc=3000,3000,3160,3024
+Q95UNDO|w|c=alttab|at=way|w=u3|live=1|v=1|i=0|x=0|en=1|rc=420,20,600,120
+Q95UNDO|st|c=alttab|w=way|fg=u3|p=s|act=u3|foc=u3
+Q95UNDO|z|c=alttab|w=way|z0=T.u3.u2_.u1_.P
+Q95UNDO|at|c=alttab|want=558,467|got=558,467
+Q95UNDO|mn|c=alttab|open=1|n=8
+Q95UNDO|mni|c=alttab|i=0|id=403|st=0x00000000|tx=&Cascade
+Q95UNDO|mni|c=alttab|i=1|id=404|st=0x00000000|tx=Tile &Horizontally
+Q95UNDO|mni|c=alttab|i=2|id=405|st=0x00000000|tx=Tile &Vertically
+Q95UNDO|mni|c=alttab|i=3|id=0|st=0x00000803|tx=
+Q95UNDO|mni|c=alttab|i=4|id=415|st=0x00000000|tx=&Minimize All Windows
+Q95UNDO|mni|c=alttab|i=5|id=416|st=0x00000000|tx=&Undo Minimize All
+Q95UNDO|mni|c=alttab|i=6|id=0|st=0x00000803|tx=
+Q95UNDO|mni|c=alttab|i=7|id=413|st=0x00000000|tx=P&roperties
+Q95UNDO|pick|c=alttab|it=Undo|i=5
+Q95UNDO|ev|c=alttab|i=0|t=179|w=u3|m=SIZE|v=0x00000001
+Q95UNDO|ev|c=alttab|i=1|t=217|w=u2|m=SIZE|v=0x00000001
+Q95UNDO|ev|c=alttab|i=2|t=263|w=u1|m=SIZE|v=0x00000001
+Q95UNDO|ev|c=alttab|i=3|t=1336|w=way|m=mark|v=0x00000003
+Q95UNDO|ev|c=alttab|i=4|t=2119|w=u3|m=ACTIVATEAPP|v=0x00000001
+Q95UNDO|ev|c=alttab|i=5|t=2119|w=u2|m=ACTIVATEAPP|v=0x00000001
+Q95UNDO|ev|c=alttab|i=6|t=2119|w=u1|m=ACTIVATEAPP|v=0x00000001
+Q95UNDO|ev|c=alttab|i=7|t=2119|w=u3|m=NCACTIVATE|v=0x00200001
+Q95UNDO|ev|c=alttab|i=8|t=2119|w=u3|m=ACTIVATE|v=0x00000001
+Q95UNDO|ev|c=alttab|i=9|t=2130|w=u3|m=SYSCOMMAND|v=0x0000F120
+Q95UNDO|ev|c=alttab|i=10|t=2393|w=u3|m=SIZE|v=0x00000000
+Q95UNDO|ev|c=alttab|i=11|t=2393|w=u3|m=SETFOCUS|v=0x00000000
+Q95UNDO|ev|c=alttab|i=12|t=2393|w=u3|m=ACTIVATE|v=0x00000001
+Q95UNDO|ev|c=alttab|i=13|t=3547|w=menu|m=mark|v=0x00000000
+Q95UNDO|ev|c=alttab|i=14|t=3731|w=u2|m=SIZE|v=0x00000000
+Q95UNDO|ev|c=alttab|i=15|t=3731|w=u2|m=ACTIVATEAPP|v=0x00000001
+Q95UNDO|ev|c=alttab|i=16|t=3731|w=u3|m=ACTIVATEAPP|v=0x00000001
+Q95UNDO|ev|c=alttab|i=17|t=3731|w=u1|m=ACTIVATEAPP|v=0x00000001
+Q95UNDO|ev|c=alttab|i=18|t=3731|w=u2|m=NCACTIVATE|v=0x00000001
+Q95UNDO|ev|c=alttab|i=19|t=3737|w=u2|m=ACTIVATE|v=0x00000001
+Q95UNDO|ev|c=alttab|i=20|t=3737|w=u2|m=SETFOCUS|v=0x00000000
+Q95UNDO|ev|c=alttab|i=21|t=3749|w=u2|m=ACTIVATE|v=0x00000001
+Q95UNDO|ev|c=alttab|i=22|t=3826|w=u1|m=SIZE|v=0x00000000
+Q95UNDO|ev|c=alttab|i=23|t=3845|w=u1|m=ACTIVATE|v=0x00000001
+Q95UNDO|ev|c=alttab|i=24|t=3845|w=u2|m=NCACTIVATE|v=0x00000000
+Q95UNDO|ev|c=alttab|i=25|t=3847|w=u2|m=ACTIVATE|v=0x00000000
+Q95UNDO|ev|c=alttab|i=26|t=3847|w=u1|m=NCACTIVATE|v=0x00000001
+Q95UNDO|ev|c=alttab|i=27|t=3849|w=u1|m=ACTIVATE|v=0x00000001
+Q95UNDO|ev|c=alttab|i=28|t=3849|w=u2|m=KILLFOCUS|v=0x00000001
+Q95UNDO|ev|c=alttab|i=29|t=3849|w=u1|m=SETFOCUS|v=0x00000001
+Q95UNDO|ev|c=alttab|i=30|t=3849|w=u1|m=KILLFOCUS|v=0x00000001
+Q95UNDO|ev|c=alttab|i=31|t=3849|w=u1|m=SETFOCUS|v=0x00000001
+Q95UNDO|evn|c=alttab|n=32|lost=0
+Q95UNDO|w|c=alttab|at=undo|w=u1|live=1|v=1|i=0|x=0|en=1|rc=20,20,200,120
+Q95UNDO|w|c=alttab|at=undo|w=u2|live=1|v=1|i=0|x=0|en=1|rc=220,20,400,120
+Q95UNDO|w|c=alttab|at=undo|w=u3|live=1|v=1|i=0|x=0|en=1|rc=420,20,600,120
+Q95UNDO|st|c=alttab|w=undo|fg=u1|p=s|act=u1|foc=u1
+Q95UNDO|z|c=alttab|w=undo|z0=T.u1.u2.u3.P
+Q95UNDO|tidy|c=alttab|mn=0|box=0
+Q95UNDO|w|c=end|at=pre|w=u1|live=1|v=1|i=0|x=0|en=1|rc=20,20,200,120
+Q95UNDO|w|c=end|at=pre|w=u2|live=1|v=1|i=0|x=0|en=1|rc=220,20,400,120
+Q95UNDO|w|c=end|at=pre|w=u3|live=1|v=1|i=0|x=0|en=1|rc=420,20,600,120
+Q95UNDO|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+Q95UNDO|env2|when=end|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q95UNDO|mouse|n=0
+W95T|Q95UNDO|PASS

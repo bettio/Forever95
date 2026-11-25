@@ -1,0 +1,288 @@
+Q98PM2|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+Q98PM2|env2|when=start|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q98PM2|setup|doc=1|long=1|group=0
+Q98PM2|pm|init=0x00000000|conn=1
+Q98PM2|bin|c=pre|at=0x00000016|sz=0|n=0
+Q98PM2|rq|c=groups|r=s|le=0x00000000|sz=28|crc=0x9EF29364
+Q98PM2|rql|c=groups|i=0|o=0|n=11|t0=Accessories
+Q98PM2|rql|c=groups|i=1|o=0|n=7|t0=StartUp
+Q98PM2|rqn|c=groups|lines=2
+Q98PM2|rq|c=acc|r=s|le=0x00000000|sz=220|crc=0xE6508D5C
+Q98PM2|rql|c=acc|i=0|o=0|n=48|t0="Accessories",C:\WINDOWS|t1=\STARTM~1\PROGRAMS\ACCES
+Q98PM2|rql|c=acc|i=0|o=48|n=7|t0=S~1,2,1
+Q98PM2|rql|c=acc|i=1|o=0|n=48|t0="Calculator","C:\WINDOWS|t1=\CALC.EXE",,C:\WINDOWS\C
+Q98PM2|rql|c=acc|i=1|o=48|n=19|t0=ALC.EXE,96,32,0,0,0
+Q98PM2|rql|c=acc|i=2|o=0|n=48|t0="Notepad","C:\WINDOWS\NO|t1=TEPAD.EXE",,C:\WINDOWS\N
+Q98PM2|rql|c=acc|i=2|o=48|n=22|t0=OTEPAD.EXE,32,32,0,0,0
+Q98PM2|rqn|c=acc|lines=3
+Q98PM2|px|c=cg|r=0x00000001|le=0x00000000|res=0x5A5A8000|el=0
+Q98PM2|gw|c=cg|w=1|v=1|ic=0|zm=0|fg=1|rc=0,0,210,201
+Q98PM2|gwc|c=cg|left=0
+Q98PM2|grp|c=cg|there=1|n=0|new=0
+Q98PM2|px|c=cg2|r=0x00000001|le=0x00000000|res=0x5A5A8000|el=0
+Q98PM2|gw|c=cg2|w=0
+Q98PM2|grp|c=cg2|there=1|n=0|new=0
+Q98PM2|px|c=every|r=0x00000000|le=0x00004009|res=0x5A5A0000|el=0
+Q98PM2|px|c=every9|r=0x00000001|le=0x00000000|res=0x5A5A8000|el=0
+Q98PM2|pxw|c=every|there=1|t=0
+Q98PM2|gf|c=every|n=Q98 Every.lnk|sz=342|a=0x00000020
+Q98PM2|grp|c=every|there=1|n=1|new=1
+Q98PM2|lkh|c=Q98 Every.lnk|fl=0x0000007B|fa=0x00000020|fs=34304
+Q98PM2|lkh2|c=Q98 Every.lnk|ic=3|sw=7|hk=0x00000641
+Q98PM2|lki|c=Q98 Every.lnk|i=0|cb=20|ty=0x0000001F
+Q98PM2|lki|c=Q98 Every.lnk|i=1|cb=25|ty=0x00000023
+Q98PM2|lki|c=Q98 Every.lnk|i=2|cb=23|ty=0x00000031|at=0x00008010
+Q98PM2|lkin|c=Q98 Every.lnk|i=2|o=0|n=7|t0=Windows
+Q98PM2|lkis|c=Q98 Every.lnk|i=2|o=0|n=0|t0=-
+Q98PM2|lki|c=Q98 Every.lnk|i=3|cb=27|ty=0x00000032|at=0x00008020
+Q98PM2|lkin|c=Q98 Every.lnk|i=3|o=0|n=11|t0=Notepad.exe
+Q98PM2|lkis|c=Q98 Every.lnk|i=3|o=0|n=0|t0=-
+Q98PM2|lkl|c=Q98 Every.lnk|i=0|o=0|n=22|t0=C:\WINDOWS\NOTEPAD.EXE
+Q98PM2|lks|c=Q98 Every.lnk|i=1|o=0|n=20|t0=..\..\..\NOTEPAD.EXE
+Q98PM2|lks|c=Q98 Every.lnk|i=2|o=0|n=16|t0=C:\W95T\TMP\Q98P
+Q98PM2|lks|c=Q98 Every.lnk|i=3|o=0|n=25|t0=C:\W95T\TMP\Q98P\Q98P.TX|t1=T
+Q98PM2|lks|c=Q98 Every.lnk|i=4|o=0|n=29|t0=C:\WINDOWS\SYSTEM\SHELL3|t1=2.DLL
+Q98PM2|lke|c=Q98 Every.lnk|rest=0
+Q98PM2|lnk|c=Q98 Every.lnk|at=0|b=4C0000000114020000000000
+Q98PM2|lnk|c=Q98 Every.lnk|at=12|b=C0000000000000467B000000
+Q98PM2|lnk|c=Q98 Every.lnk|at=24|b=2000000000DB2FF4AC91BB01
+Q98PM2|lnk|c=Q98 Every.lnk|at=36|b=008084EBB877DD0100DB2FF4
+Q98PM2|lnk|c=Q98 Every.lnk|at=48|b=AC91BB010086000003000000
+Q98PM2|lnk|c=Q98 Every.lnk|at=60|b=070000004106000000000000
+Q98PM2|lnk|c=Q98 Every.lnk|at=72|b=00000000610014001F00E04F
+Q98PM2|lnk|c=Q98 Every.lnk|at=84|b=D020EA3A6910A2D808002B30
+Q98PM2|lnk|c=Q98 Every.lnk|at=96|b=309D190023433A5C00000000
+Q98PM2|lnk|c=Q98 Every.lnk|at=108|b=000000000000000000000000
+Q98PM2|lnk|c=Q98 Every.lnk|at=120|b=0011EE170031000000000035
+Q98PM2|lnk|c=Q98 Every.lnk|at=132|b=5DB960108057696E646F7773
+Q98PM2|lnk|c=Q98 Every.lnk|at=144|b=00001B003200008600001821
+Q98PM2|lnk|c=Q98 Every.lnk|at=156|b=655920804E6F74657061642E
+Q98PM2|lnk|c=Q98 Every.lnk|at=168|b=65786500000000450000001C
+Q98PM2|lnk|c=Q98 Every.lnk|at=180|b=000000010000001C0000002D
+Q98PM2|lnk|c=Q98 Every.lnk|at=192|b=000000190023434400000011
+Q98PM2|lnk|c=Q98 Every.lnk|at=204|b=000000030000002213553D10
+Q98PM2|lnk|c=Q98 Every.lnk|at=216|b=00000000433A5C57494E444F
+Q98PM2|lnk|c=Q98 Every.lnk|at=228|b=57535C4E4F54455041442E45
+Q98PM2|lnk|c=Q98 Every.lnk|at=240|b=5845000014002E2E5C2E2E5C
+Q98PM2|lnk|c=Q98 Every.lnk|at=252|b=2E2E5C4E4F54455041442E45
+Q98PM2|lnk|c=Q98 Every.lnk|at=264|b=58451000433A5C573935545C
+Q98PM2|lnk|c=Q98 Every.lnk|at=276|b=544D505C513938501900433A
+Q98PM2|lnk|c=Q98 Every.lnk|at=288|b=5C573935545C544D505C5139
+Q98PM2|lnk|c=Q98 Every.lnk|at=300|b=38505C513938502E5458541D
+Q98PM2|lnk|c=Q98 Every.lnk|at=312|b=00433A5C57494E444F57535C
+Q98PM2|lnk|c=Q98 Every.lnk|at=324|b=53595354454D5C5348454C4C
+Q98PM2|lnk|c=Q98 Every.lnk|at=336|b=33322E444C4C
+Q98PM2|px|c=long|r=0x00000001|le=0x00000000|res=0x5A5A8000|el=0
+Q98PM2|pxw|c=long|there=1|t=0
+Q98PM2|gf|c=long|n=Q98 Every.lnk|sz=342|a=0x00000020
+Q98PM2|gf|c=long|n=Q98 Long.lnk|sz=479|a=0x00000020
+Q98PM2|grp|c=long|there=1|n=2|new=1
+Q98PM2|lkh|c=Q98 Long.lnk|fl=0x0000001B|fa=0x00000020|fs=17
+Q98PM2|lkh2|c=Q98 Long.lnk|ic=0|sw=1|hk=0x00000000
+Q98PM2|lki|c=Q98 Long.lnk|i=0|cb=20|ty=0x0000001F
+Q98PM2|lki|c=Q98 Long.lnk|i=1|cb=25|ty=0x00000023
+Q98PM2|lki|c=Q98 Long.lnk|i=2|cb=20|ty=0x00000031|at=0x00008010
+Q98PM2|lkin|c=Q98 Long.lnk|i=2|o=0|n=4|t0=W95t
+Q98PM2|lkis|c=Q98 Long.lnk|i=2|o=0|n=0|t0=-
+Q98PM2|lki|c=Q98 Long.lnk|i=3|cb=19|ty=0x00000031|at=0x00008010
+Q98PM2|lkin|c=Q98 Long.lnk|i=3|o=0|n=3|t0=Tmp
+Q98PM2|lkis|c=Q98 Long.lnk|i=3|o=0|n=0|t0=-
+Q98PM2|lki|c=Q98 Long.lnk|i=4|cb=20|ty=0x00000031|at=0x00008010
+Q98PM2|lkin|c=Q98 Long.lnk|i=4|o=0|n=4|t0=Q98p
+Q98PM2|lkis|c=Q98 Long.lnk|i=4|o=0|n=0|t0=-
+Q98PM2|lki|c=Q98 Long.lnk|i=5|cb=40|ty=0x00000031|at=0x00000010
+Q98PM2|lkin|c=Q98 Long.lnk|i=5|o=0|n=16|t0=Long Folder Name
+Q98PM2|lkis|c=Q98 Long.lnk|i=5|o=0|n=8|t0=LONGFO~1
+Q98PM2|lki|c=Q98 Long.lnk|i=6|cb=50|ty=0x00000032|at=0x00000020
+Q98PM2|lkin|c=Q98 Long.lnk|i=6|o=0|n=22|t0=A long target name.txt
+Q98PM2|lkis|c=Q98 Long.lnk|i=6|o=0|n=12|t0=ALONGT~1.TXT
+Q98PM2|lkl|c=Q98 Long.lnk|i=0|o=0|n=48|t0=C:\W95T\TMP\Q98P\Long Fo|t1=lder Name\A long target 
+Q98PM2|lkl|c=Q98 Long.lnk|i=0|o=48|n=8|t0=name.txt
+Q98PM2|lks|c=Q98 Long.lnk|i=1|o=0|n=48|t0=..\..\..\..\W95T\TMP\Q98|t1=P\Long Folder Name\A lon
+Q98PM2|lks|c=Q98 Long.lnk|i=1|o=48|n=17|t0=g target name.txt
+Q98PM2|lks|c=Q98 Long.lnk|i=2|o=0|n=33|t0=C:\W95T\TMP\Q98P\Long Fo|t1=lder Name
+Q98PM2|lke|c=Q98 Long.lnk|rest=0
+Q98PM2|lnk|c=Q98 Long.lnk|at=0|b=4C0000000114020000000000
+Q98PM2|lnk|c=Q98 Long.lnk|at=12|b=C0000000000000461B000000
+Q98PM2|lnk|c=Q98 Long.lnk|at=24|b=20000000A09CAC091078DD01
+Q98PM2|lnk|c=Q98 Long.lnk|at=36|b=008084EBB877DD010031620A
+Q98PM2|lnk|c=Q98 Long.lnk|at=48|b=1078DD011100000000000000
+Q98PM2|lnk|c=Q98 Long.lnk|at=60|b=010000000000000000000000
+Q98PM2|lnk|c=Q98 Long.lnk|at=72|b=00000000C40014001F00E04F
+Q98PM2|lnk|c=Q98 Long.lnk|at=84|b=D020EA3A6910A2D808002B30
+Q98PM2|lnk|c=Q98 Long.lnk|at=96|b=309D190023433A5C00000000
+Q98PM2|lnk|c=Q98 Long.lnk|at=108|b=000000000000000000000000
+Q98PM2|lnk|c=Q98 Long.lnk|at=120|b=0011EE140031000000000035
+Q98PM2|lnk|c=Q98 Long.lnk|at=132|b=5DB665108057393574000013
+Q98PM2|lnk|c=Q98 Long.lnk|at=144|b=00310000000000735DCC5210
+Q98PM2|lnk|c=Q98 Long.lnk|at=156|b=80546D700000140031000000
+Q98PM2|lnk|c=Q98 Long.lnk|at=168|b=0000735DF352108051393870
+Q98PM2|lnk|c=Q98 Long.lnk|at=180|b=00002800310000000000735D
+Q98PM2|lnk|c=Q98 Long.lnk|at=192|b=F35210004C6F6E6720466F6C
+Q98PM2|lnk|c=Q98 Long.lnk|at=204|b=646572204E616D65004C4F4E
+Q98PM2|lnk|c=Q98 Long.lnk|at=216|b=47464F7E3100320032001100
+Q98PM2|lnk|c=Q98 Long.lnk|at=228|b=0000735DF352200041206C6F
+Q98PM2|lnk|c=Q98 Long.lnk|at=240|b=6E6720746172676574206E61
+Q98PM2|lnk|c=Q98 Long.lnk|at=252|b=6D652E74787400414C4F4E47
+Q98PM2|lnk|c=Q98 Long.lnk|at=264|b=547E312E5458540000006700
+Q98PM2|lnk|c=Q98 Long.lnk|at=276|b=00001C000000010000001C00
+Q98PM2|lnk|c=Q98 Long.lnk|at=288|b=00002D0000007E3100326600
+Q98PM2|lnk|c=Q98 Long.lnk|at=300|b=000011000000030000002213
+Q98PM2|lnk|c=Q98 Long.lnk|at=312|b=553D1000000000433A5C5739
+Q98PM2|lnk|c=Q98 Long.lnk|at=324|b=35545C544D505C513938505C
+Q98PM2|lnk|c=Q98 Long.lnk|at=336|b=4C6F6E6720466F6C64657220
+Q98PM2|lnk|c=Q98 Long.lnk|at=348|b=4E616D655C41206C6F6E6720
+Q98PM2|lnk|c=Q98 Long.lnk|at=360|b=746172676574206E616D652E
+Q98PM2|lnk|c=Q98 Long.lnk|at=372|b=747874000041002E2E5C2E2E
+Q98PM2|lnk|c=Q98 Long.lnk|at=384|b=5C2E2E5C2E2E5C573935545C
+Q98PM2|lnk|c=Q98 Long.lnk|at=396|b=544D505C513938505C4C6F6E
+Q98PM2|lnk|c=Q98 Long.lnk|at=408|b=6720466F6C646572204E616D
+Q98PM2|lnk|c=Q98 Long.lnk|at=420|b=655C41206C6F6E6720746172
+Q98PM2|lnk|c=Q98 Long.lnk|at=432|b=676574206E616D652E747874
+Q98PM2|lnk|c=Q98 Long.lnk|at=444|b=2100433A5C573935545C544D
+Q98PM2|lnk|c=Q98 Long.lnk|at=456|b=505C513938505C4C6F6E6720
+Q98PM2|lnk|c=Q98 Long.lnk|at=468|b=466F6C646572204E616D65
+Q98PM2|px|c=long2|r=0x00000001|le=0x00000000|res=0x5A5A8000|el=0
+Q98PM2|pxw|c=long2|there=1|t=0
+Q98PM2|gf|c=long2|n=Q98 Every.lnk|sz=342|a=0x00000020
+Q98PM2|gf|c=long2|n=Q98 Long.lnk|sz=479|a=0x00000020
+Q98PM2|gf|c=long2|n=Q98 Long2.lnk|sz=358|a=0x00000020
+Q98PM2|grp|c=long2|there=1|n=3|new=1
+Q98PM2|lkh|c=Q98 Long2.lnk|fl=0x0000003B|fa=0x0044073C|fs=4456448
+Q98PM2|lkh2|c=Q98 Long2.lnk|ic=0|sw=1|hk=0x00000000
+Q98PM2|lki|c=Q98 Long2.lnk|i=0|cb=20|ty=0x0000001F
+Q98PM2|lki|c=Q98 Long2.lnk|i=1|cb=25|ty=0x0000002F
+Q98PM2|lki|c=Q98 Long2.lnk|i=2|cb=20|ty=0x00000030
+Q98PM2|lki|c=Q98 Long2.lnk|i=3|cb=19|ty=0x00000030
+Q98PM2|lki|c=Q98 Long2.lnk|i=4|cb=20|ty=0x00000030
+Q98PM2|lki|c=Q98 Long2.lnk|i=5|cb=20|ty=0x00000030
+Q98PM2|lkl|c=Q98 Long2.lnk|i=0|o=0|n=21|t0=C:\W95T\TMP\Q98P\Long
+Q98PM2|lks|c=Q98 Long2.lnk|i=1|o=0|n=30|t0=..\..\..\..\W95T\TMP\Q98|t1=P\Long
+Q98PM2|lks|c=Q98 Long2.lnk|i=2|o=0|n=16|t0=C:\W95T\TMP\Q98P
+Q98PM2|lks|c=Q98 Long2.lnk|i=3|o=0|n=34|t0=Folder Name\A long targe|t1=t name.txt
+Q98PM2|lke|c=Q98 Long2.lnk|rest=0
+Q98PM2|lnk|c=Q98 Long2.lnk|at=0|b=4C0000000114020000000000
+Q98PM2|lnk|c=Q98 Long2.lnk|at=12|b=C0000000000000463B000000
+Q98PM2|lnk|c=Q98 Long2.lnk|at=24|b=3C0744000000440057BFF7BF
+Q98PM2|lnk|c=Q98 Long2.lnk|at=36|b=000044004300000043000000
+Q98PM2|lnk|c=Q98 Long2.lnk|at=48|b=000044000000440000000000
+Q98PM2|lnk|c=Q98 Long2.lnk|at=60|b=010000000000000000000000
+Q98PM2|lnk|c=Q98 Long2.lnk|at=72|b=000000007E0014001F00E04F
+Q98PM2|lnk|c=Q98 Long2.lnk|at=84|b=D020EA3A6910A2D808002B30
+Q98PM2|lnk|c=Q98 Long2.lnk|at=96|b=309D19002F433A5C00000000
+Q98PM2|lnk|c=Q98 Long2.lnk|at=108|b=000000000000000000000000
+Q98PM2|lnk|c=Q98 Long2.lnk|at=120|b=000000140030130000000000
+Q98PM2|lnk|c=Q98 Long2.lnk|at=132|b=000000000057393554000013
+Q98PM2|lnk|c=Q98 Long2.lnk|at=144|b=003013000000000000000000
+Q98PM2|lnk|c=Q98 Long2.lnk|at=156|b=00544D500000140030130000
+Q98PM2|lnk|c=Q98 Long2.lnk|at=168|b=000000000000000051393850
+Q98PM2|lnk|c=Q98 Long2.lnk|at=180|b=000014003013000000000000
+Q98PM2|lnk|c=Q98 Long2.lnk|at=192|b=000000004C6F6E6700000000
+Q98PM2|lnk|c=Q98 Long2.lnk|at=204|b=440000001C00000001000000
+Q98PM2|lnk|c=Q98 Long2.lnk|at=216|b=1C0000002D00000019002343
+Q98PM2|lnk|c=Q98 Long2.lnk|at=228|b=430000001100000003000000
+Q98PM2|lnk|c=Q98 Long2.lnk|at=240|b=2213553D1000000000433A5C
+Q98PM2|lnk|c=Q98 Long2.lnk|at=252|b=573935545C544D505C513938
+Q98PM2|lnk|c=Q98 Long2.lnk|at=264|b=505C4C6F6E6700001E002E2E
+Q98PM2|lnk|c=Q98 Long2.lnk|at=276|b=5C2E2E5C2E2E5C2E2E5C5739
+Q98PM2|lnk|c=Q98 Long2.lnk|at=288|b=35545C544D505C513938505C
+Q98PM2|lnk|c=Q98 Long2.lnk|at=300|b=4C6F6E671000433A5C573935
+Q98PM2|lnk|c=Q98 Long2.lnk|at=312|b=545C544D505C513938502200
+Q98PM2|lnk|c=Q98 Long2.lnk|at=324|b=466F6C646572204E616D655C
+Q98PM2|lnk|c=Q98 Long2.lnk|at=336|b=41206C6F6E67207461726765
+Q98PM2|lnk|c=Q98 Long2.lnk|at=348|b=74206E616D652E747874
+Q98PM2|rq|c=group|r=s|le=0x00000000|sz=412|crc=0x0FE155CC
+Q98PM2|rql|c=group|i=0|o=0|n=48|t0="W95T Q98",C:\WINDOWS\ST|t1=ARTM~1\PROGRAMS\W95TQ9~1
+Q98PM2|rql|c=group|i=0|o=48|n=4|t0=,3,1
+Q98PM2|rql|c=group|i=1|o=0|n=48|t0="Q98 Long2","C:\W95T\TMP|t1=\Q98P\Long Folder Name\A
+Q98PM2|rql|c=group|i=1|o=48|n=48|t0= long target name.txt",C|t1=:\W95T\TMP\Q98P,,160,32,
+Q98PM2|rql|c=group|i=1|o=96|n=5|t0=0,0,0
+Q98PM2|rql|c=group|i=2|o=0|n=48|t0="Q98 Long","C:\W95T\TMP\|t1=Q98P\LONGFO~1\ALONGT~1.T
+Q98PM2|rql|c=group|i=2|o=48|n=48|t0=XT",C:\W95T\TMP\Q98P\LON|t1=GFO~1,C:\WINDOWS\NOTEPAD
+Q98PM2|rql|c=group|i=2|o=96|n=16|t0=.EXE,96,32,0,0,0
+Q98PM2|rql|c=group|i=3|o=0|n=48|t0="Q98 Every","C:\WINDOWS\|t1=NOTEPAD.EXE C:\W95T\TMP\
+Q98PM2|rql|c=group|i=3|o=48|n=48|t0=Q98P\Q98P.TXT",C:\W95T\T|t1=MP\Q98P,C:\WINDOWS\SYSTE
+Q98PM2|rql|c=group|i=3|o=96|n=28|t0=M\SHELL32.DLL,32,32,3,16|t1=01,1
+Q98PM2|rqn|c=group|lines=4
+Q98PM2|px|c=del|r=0x00000001|le=0x00000000|res=0x5A5A8000|el=0
+Q98PM2|pxw|c=del|there=0|t=0
+Q98PM2|gf|c=del|n=Q98 Long.lnk|sz=479|a=0x00000020
+Q98PM2|gf|c=del|n=Q98 Long2.lnk|sz=358|a=0x00000020
+Q98PM2|grp|c=del|there=1|n=2|new=0
+Q98PM2|bin|c=del|at=0x00000016|sz=0|n=0
+Q98PM2|px|c=swap|r=0x00000001|le=0x00000000|res=0x5A5A8000|el=0
+Q98PM2|pxw|c=swap|there=1|t=0
+Q98PM2|px|c=repl|r=0x00000001|le=0x00000000|res=0x5A5A8000|el=0
+Q98PM2|pxw|c=repl|there=0|t=0
+Q98PM2|gf|c=repl|n=Q98 Long.lnk|sz=479|a=0x00000020
+Q98PM2|gf|c=repl|n=Q98 Long2.lnk|sz=358|a=0x00000020
+Q98PM2|grp|c=repl|there=1|n=2|new=0
+Q98PM2|bin|c=repl|at=0x00000016|sz=0|n=0
+Q98PM2|px|c=calc|r=0x00000001|le=0x00000000|res=0x5A5A8000|el=0
+Q98PM2|pxw|c=calc|there=1|t=0
+Q98PM2|gf|c=calc|n=Q98 Calc.lnk|sz=269|a=0x00000020
+Q98PM2|gf|c=calc|n=Q98 Long.lnk|sz=479|a=0x00000020
+Q98PM2|gf|c=calc|n=Q98 Long2.lnk|sz=358|a=0x00000020
+Q98PM2|grp|c=calc|there=1|n=3|new=1
+Q98PM2|lkh|c=Q98 Calc.lnk|fl=0x0000001B|fa=0x00000020|fs=59392
+Q98PM2|lkh2|c=Q98 Calc.lnk|ic=0|sw=1|hk=0x00000000
+Q98PM2|lki|c=Q98 Calc.lnk|i=0|cb=20|ty=0x0000001F
+Q98PM2|lki|c=Q98 Calc.lnk|i=1|cb=25|ty=0x00000023
+Q98PM2|lki|c=Q98 Calc.lnk|i=2|cb=23|ty=0x00000031|at=0x00008010
+Q98PM2|lkin|c=Q98 Calc.lnk|i=2|o=0|n=7|t0=Windows
+Q98PM2|lkis|c=Q98 Calc.lnk|i=2|o=0|n=0|t0=-
+Q98PM2|lki|c=Q98 Calc.lnk|i=3|cb=24|ty=0x00000032|at=0x00008020
+Q98PM2|lkin|c=Q98 Calc.lnk|i=3|o=0|n=8|t0=Calc.exe
+Q98PM2|lkis|c=Q98 Calc.lnk|i=3|o=0|n=0|t0=-
+Q98PM2|lkl|c=Q98 Calc.lnk|i=0|o=0|n=19|t0=C:\WINDOWS\CALC.EXE
+Q98PM2|lks|c=Q98 Calc.lnk|i=1|o=0|n=17|t0=..\..\..\CALC.EXE
+Q98PM2|lks|c=Q98 Calc.lnk|i=2|o=0|n=10|t0=C:\WINDOWS
+Q98PM2|lke|c=Q98 Calc.lnk|rest=0
+Q98PM2|lnk|c=Q98 Calc.lnk|at=0|b=4C0000000114020000000000
+Q98PM2|lnk|c=Q98 Calc.lnk|at=12|b=C0000000000000461B000000
+Q98PM2|lnk|c=Q98 Calc.lnk|at=24|b=2000000000DB2FF4AC91BB01
+Q98PM2|lnk|c=Q98 Calc.lnk|at=36|b=008084EBB877DD0100DB2FF4
+Q98PM2|lnk|c=Q98 Calc.lnk|at=48|b=AC91BB0100E8000000000000
+Q98PM2|lnk|c=Q98 Calc.lnk|at=60|b=010000000000000000000000
+Q98PM2|lnk|c=Q98 Calc.lnk|at=72|b=000000005E0014001F00E04F
+Q98PM2|lnk|c=Q98 Calc.lnk|at=84|b=D020EA3A6910A2D808002B30
+Q98PM2|lnk|c=Q98 Calc.lnk|at=96|b=309D190023433A5C00000000
+Q98PM2|lnk|c=Q98 Calc.lnk|at=108|b=000000000000000000000000
+Q98PM2|lnk|c=Q98 Calc.lnk|at=120|b=0011EE170031000000000035
+Q98PM2|lnk|c=Q98 Calc.lnk|at=132|b=5DB960108057696E646F7773
+Q98PM2|lnk|c=Q98 Calc.lnk|at=144|b=00001800320000E800001821
+Q98PM2|lnk|c=Q98 Calc.lnk|at=156|b=6559208043616C632E657865
+Q98PM2|lnk|c=Q98 Calc.lnk|at=168|b=00000000420000001C000000
+Q98PM2|lnk|c=Q98 Calc.lnk|at=180|b=010000001C0000002D000000
+Q98PM2|lnk|c=Q98 Calc.lnk|at=192|b=000000114100000011000000
+Q98PM2|lnk|c=Q98 Calc.lnk|at=204|b=030000002213553D10000000
+Q98PM2|lnk|c=Q98 Calc.lnk|at=216|b=00433A5C57494E444F57535C
+Q98PM2|lnk|c=Q98 Calc.lnk|at=228|b=43414C432E45584500001100
+Q98PM2|lnk|c=Q98 Calc.lnk|at=240|b=2E2E5C2E2E5C2E2E5C43414C
+Q98PM2|lnk|c=Q98 Calc.lnk|at=252|b=432E4558450A00433A5C5749
+Q98PM2|lnk|c=Q98 Calc.lnk|at=264|b=4E444F5753
+Q98PM2|px|c=reload|r=0x00000000|le=0x00004009|res=0x5A5A0000|el=0
+Q98PM2|gw|c=reload|w=0
+Q98PM2|px|c=nosuch|r=0x00000000|le=0x00004009|res=0x5A5A0000|el=0
+Q98PM2|rq|c=group2|r=s|le=0x00000000|sz=380|crc=0x6EC8B30F
+Q98PM2|rql|c=group2|i=0|o=0|n=48|t0="W95T Q98",C:\WINDOWS\ST|t1=ARTM~1\PROGRAMS\W95TQ9~1
+Q98PM2|rql|c=group2|i=0|o=48|n=4|t0=,3,1
+Q98PM2|rql|c=group2|i=1|o=0|n=48|t0="Q98 Long2","C:\W95T\TMP|t1=\Q98P\Long Folder Name\A
+Q98PM2|rql|c=group2|i=1|o=48|n=48|t0= long target name.txt",C|t1=:\W95T\TMP\Q98P,,160,32,
+Q98PM2|rql|c=group2|i=1|o=96|n=5|t0=0,0,0
+Q98PM2|rql|c=group2|i=2|o=0|n=48|t0="Q98 Long","C:\W95T\TMP\|t1=Q98P\LONGFO~1\ALONGT~1.T
+Q98PM2|rql|c=group2|i=2|o=48|n=48|t0=XT",C:\W95T\TMP\Q98P\LON|t1=GFO~1,C:\WINDOWS\NOTEPAD
+Q98PM2|rql|c=group2|i=2|o=96|n=16|t0=.EXE,96,32,0,0,0
+Q98PM2|rql|c=group2|i=3|o=0|n=48|t0="Q98 Calc","C:\WINDOWS\C|t1=ALC.EXE",C:\WINDOWS,C:\W
+Q98PM2|rql|c=group2|i=3|o=48|n=27|t0=INDOWS\CALC.EXE,32,32,0,|t1=0,0
+Q98PM2|rqn|c=group2|lines=4
+Q98PM2|px|c=dg|r=0x00000001|le=0x00000000|res=0x5A5A8000|el=1
+Q98PM2|gw|c=dg|w=0
+Q98PM2|grp|c=dg|there=0|n=0|new=0
+Q98PM2|bin|c=dg|at=0x00000016|sz=0|n=0
+Q98PM2|gone|c=pm2|removed=0|gone=1
+Q98PM2|end|restored=1
+Q98PM2|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+Q98PM2|env2|when=end|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q98PM2|mouse|n=0
+W95T|Q98PM2|PASS

@@ -1,0 +1,74 @@
+SHOTSR9|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+SHOTSR9|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSR9|keysave|existed=1|n=2
+SHOTSR9|reckeep|files=1|over=0|had=1|docs=2|dover=0
+SHOTSR9|wrote|f=SHOTSR9.REG|sz=212|of=212
+SHOTSR9|wrote|f=SHOTSR9B.REG|sz=37|of=37
+SHOTSR9|fixture|dropped=0
+SHOTSR9|launch|f=REGEDIT.EXE|ok=1|w=set
+SHOTSR9|place|r=40,40,520,382
+SHOTSR9|place|r=40,40,600,420
+SHOTSR9|state|f=R36|what=import_done
+SHOTSR9|shot|f=R36|file=1|crc=0xFFFC07E7
+SHOTSR9|shotw|f=R36|c=#32770|r=134,202,512,321|crc=0x0B13F6EA
+SHOTSR9|shotw|f=R36|c=RegEdit_RegEdit|r=40,40,600,420|crc=0x1FD2C590
+SHOTSR9|box|f=R36|found=1|own=1|len=15|tx=Registry Editor
+SHOTSR9|boxt|k=0|at=0|c=Button|id=2|len=2|tx=OK
+SHOTSR9|boxt|k=1|at=0|c=Static|id=10|len=3|tx=?_
+SHOTSR9|boxt|k=2|at=0|c=Static|id=65535|len=83|tx=Information in C:\W95T\S
+SHOTSR9|boxt|k=2|at=24|tx=HOTSR9.REG has been succ
+SHOTSR9|boxt|k=2|at=48|tx=essfully entered into th
+SHOTSR9|boxt|k=2|at=72|tx=e registry.
+SHOTSR9|keyshow|when=imported|open=1|n=4
+SHOTSR9|kv|n=Str|t=1|len=11|tx=Hello W95T
+SHOTSR9|kv|n=Bin|t=3|len=4|b=010203FE
+SHOTSR9|kv|n=Dw|t=4|len=4|v=0x0000002A
+SHOTSR9|kv|n=Empty|t=3|len=0|b=
+SHOTSR9|keysub|when=imported|i=0|k=Sub One
+SHOTSR9|keysub|when=imported|i=1|k=Sub Two
+SHOTSR9|state|f=R37|what=import_not_script
+SHOTSR9|shot|f=R37|file=1|crc=0x71E4AD83
+SHOTSR9|shotw|f=R37|c=#32770|r=123,202,524,321|crc=0x24DE97B2
+SHOTSR9|shotw|f=R37|c=RegEdit_RegEdit|r=40,40,600,420|crc=0x772A8C9A
+SHOTSR9|box|f=R37|found=1|own=1|len=15|tx=Registry Editor
+SHOTSR9|boxt|k=0|at=0|c=Button|id=2|len=2|tx=OK
+SHOTSR9|boxt|k=1|at=0|c=Static|id=10|len=3|tx=?_
+SHOTSR9|boxt|k=2|at=0|c=Static|id=65535|len=116|tx=Cannot import C:\W95T\SH
+SHOTSR9|boxt|k=2|at=24|tx=OTSR9B.REG: The specifie
+SHOTSR9|boxt|k=2|at=48|tx=d file is not a registry
+SHOTSR9|boxt|k=2|at=72|tx= script. You can import 
+SHOTSR9|boxt|k=2|at=96|tx=only registry files.
+SHOTSR9|exit|code=0x00000000
+SHOTSR9|fixture|dropped=1
+SHOTSR9|run|f=silent|ok=1|ended=1|code=0x00000000|w=null
+SHOTSR9|keyshow|when=silent|open=1|n=4
+SHOTSR9|kv|n=Str|t=1|len=11|tx=Hello W95T
+SHOTSR9|kv|n=Bin|t=3|len=4|b=010203FE
+SHOTSR9|kv|n=Dw|t=4|len=4|v=0x0000002A
+SHOTSR9|kv|n=Empty|t=3|len=0|b=
+SHOTSR9|keysub|when=silent|i=0|k=Sub One
+SHOTSR9|keysub|when=silent|i=1|k=Sub Two
+SHOTSR9|run|f=silent_bad|ok=1|ended=0|code=0x00000000|w=set
+SHOTSR9|state|f=R38|what=silent_not_script
+SHOTSR9|shot|f=R38|file=1|crc=0x7BEDFE87
+SHOTSR9|shotw|f=R38|c=#32770|r=123,202,524,321|crc=0x24DE97B2
+SHOTSR9|box|f=R38|found=1|own=1|len=15|tx=Registry Editor
+SHOTSR9|boxt|k=0|at=0|c=Button|id=2|len=2|tx=OK
+SHOTSR9|boxt|k=1|at=0|c=Static|id=10|len=3|tx=?_
+SHOTSR9|boxt|k=2|at=0|c=Static|id=65535|len=116|tx=Cannot import C:\W95T\SH
+SHOTSR9|boxt|k=2|at=24|tx=OTSR9B.REG: The specifie
+SHOTSR9|boxt|k=2|at=48|tx=d file is not a registry
+SHOTSR9|boxt|k=2|at=72|tx= script. You can import 
+SHOTSR9|boxt|k=2|at=96|tx=only registry files.
+SHOTSR9|exit|code=0x00000000
+SHOTSR9|deleted|f=SHOTSR9.REG|ok=1|left=0
+SHOTSR9|deleted|f=SHOTSR9B.REG|ok=1|left=0
+SHOTSR9|fixture|dropped=1
+SHOTSR9|recnew|f=Shotsr9.lnk
+SHOTSR9|recnew|f=Shotsr9b.lnk
+SHOTSR9|recback|kept=1|new=2|del=2|added=2|chg=1|restored=1
+SHOTSR9|keyrestore|existed=1|dropped=0|written=2
+SHOTSR9|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+SHOTSR9|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSR9|mouse|n=0
+W95T|SHOTSR9|PASS

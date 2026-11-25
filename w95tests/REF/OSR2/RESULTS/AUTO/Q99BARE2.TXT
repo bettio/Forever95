@@ -1,0 +1,105 @@
+Q99BARE2|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+Q99BARE2|env2|when=start|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q99BARE2|bind|cd=set|print=1|setup=1|ext=1
+Q99BARE2|dev|n=0|t0=
+Q99BARE2|owner|w=set
+Q99BARE2|phase|p=p1
+Q99BARE2|kid|f=p1
+Q99BARE2|owner|w=set
+Q99BARE2|kidgo|f=p1|role=1|fl=0x00000040
+Q99BARE2|dlg|f=p10|t=Q99 owner|rc=126,185,519,311|st=0x94C801C5|ex=0x00010101
+Q99BARE2|dlgc|f=p10|cl=0,0,387,101|off=106,165|u=6,13
+Q99BARE2|dlgo|f=p10|own=ow|oc=W95T_Q99B|fg=dlg|act=dlg
+Q99BARE2|dlgk|f=p10|foc=2|fc=Button|def=0x534B0001
+Q99BARE2|dlgf|f=p10|font=set|face=MS Sans Serif|h=-11|w=400
+Q99BARE2|ctl|f=p10|d=0|i=0|c=Button|id=2|st=0x50030001|rc=156,67,231,90
+Q99BARE2|cts|f=p10|d=0|i=0|ex=0x00000004|v=1|e=1|k=0|n=2|t0=OK
+Q99BARE2|ctl|f=p10|d=0|i=1|c=Static|id=10|st=0x50020003|rc=11,11,43,43
+Q99BARE2|cts|f=p10|d=0|i=1|ex=0x00000004|v=1|e=1|n=3|t0=??
+Q99BARE2|ctl|f=p10|d=0|i=2|c=Static|id=65535|st=0x50022080|rc=59,11,379,52
+Q99BARE2|cts|f=p10|d=0|i=2|ex=0x00000004|v=1|e=1|n=163|t0=There is no default prin
+Q99BARE2|tx|f=p10|d=0|i=2|p=1|t1=ter.?To install and sele|t2=ct a default printer, cl|t3=ick the Start button, po
+Q99BARE2|tx|f=p10|d=0|i=2|p=2|t1=int to Settings, click P|t2=rinters, and then double|t3=-click Add Printer.
+Q99BARE2|shot|f=Q99P1|file=1|crc=0x17E15DD9
+Q99BARE2|shotw|f=Q99P1|c=#32770|r=126,185,519,311|crc=0x88BC1C6E
+Q99BARE2|shotw|f=Q99P1|c=W95T_Q99B|r=20,20,220,140|crc=0xE01D8FE2
+Q99BARE2|ans|f=p1|n=0|id=2
+Q99BARE2|kret|f=p1|r=0|err=0|ext=0x00001008|cap=1|pt=2|gd=0|left=0
+Q99BARE2|kpd|f=p1|sz=66|fl=0x00000040|dm=null|dn=null|dc=null|from=0|to=0|cp=0
+Q99BARE2|kidend|f=p1|stopped=0|code=0x99B00001
+Q99BARE2|time|p=p1|ms=2349
+Q99BARE2|phase|p=p2
+Q99BARE2|kid|f=p2
+Q99BARE2|owner|w=set
+Q99BARE2|kidgo|f=p2|role=2|fl=0x000000C0
+Q99BARE2|kret|f=p2|r=0|err=0|ext=0x00001008|cap=0|pt=0|gd=0|left=0
+Q99BARE2|kpd|f=p2|sz=66|fl=0x000000C0|dm=null|dn=null|dc=null|from=0|to=0|cp=0
+Q99BARE2|kidend|f=p2|stopped=0|code=0x99B00002
+Q99BARE2|time|p=p2|ms=604
+Q99BARE2|phase|p=p3
+Q99BARE2|kid|f=p3
+Q99BARE2|owner|w=set
+Q99BARE2|kidgo|f=p3|role=3|fl=0x00001988
+Q99BARE2|kret|f=p3|r=0|err=0|ext=0x00001008|cap=0|pt=0|gd=0|left=0
+Q99BARE2|kpd|f=p3|sz=66|fl=0x00001988|dm=null|dn=null|dc=null|from=0|to=0|cp=0
+Q99BARE2|kidend|f=p3|stopped=0|code=0x99B00003
+Q99BARE2|time|p=p3|ms=591
+Q99BARE2|phase|p=s1
+Q99BARE2|kid|f=s1
+Q99BARE2|owner|w=set
+Q99BARE2|kidgo|f=s1|role=4|fl=0x00000086
+Q99BARE2|kret|f=s1|r=0|err=0|ext=0x00001008|cap=0|pt=0|gd=0|left=0
+Q99BARE2|kps|f=s1|sz=84|fl=0x00000086|dm=null|dn=null|pp=0,0
+Q99BARE2|kps2|f=s1|mg=750,1000,750,1000|mm=0,0,0,0
+Q99BARE2|kidend|f=s1|stopped=0|code=0x99B00004
+Q99BARE2|time|p=s1|ms=728
+Q99BARE2|phase|p=s2
+Q99BARE2|kid|f=s2
+Q99BARE2|owner|w=set
+Q99BARE2|kidgo|f=s2|role=5|fl=0x00000484
+Q99BARE2|kret|f=s2|r=0|err=0|ext=0x00001008|cap=0|pt=0|gd=0|left=0
+Q99BARE2|kps|f=s2|sz=84|fl=0x00000484|dm=null|dn=null|pp=0,0
+Q99BARE2|kps2|f=s2|mg=750,1000,750,1000|mm=0,0,0,0
+Q99BARE2|kidend|f=s2|stopped=0|code=0x99B00005
+Q99BARE2|time|p=s2|ms=605
+Q99BARE2|phase|p=s3
+Q99BARE2|kid|f=s3
+Q99BARE2|owner|w=set
+Q99BARE2|kidgo|f=s3|role=6|fl=0x00000026
+Q99BARE2|dlg|f=s30|t=Q99 owner|rc=126,185,519,311|st=0x94C801C5|ex=0x00010101
+Q99BARE2|dlgc|f=s30|cl=0,0,387,101|off=106,165|u=6,13
+Q99BARE2|dlgo|f=s30|own=ow|oc=W95T_Q99B|fg=dlg|act=dlg
+Q99BARE2|dlgk|f=s30|foc=2|fc=Button|def=0x534B0001
+Q99BARE2|dlgf|f=s30|font=set|face=MS Sans Serif|h=-11|w=400
+Q99BARE2|ctl|f=s30|d=0|i=0|c=Button|id=2|st=0x50030001|rc=156,67,231,90
+Q99BARE2|cts|f=s30|d=0|i=0|ex=0x00000004|v=1|e=1|k=0|n=2|t0=OK
+Q99BARE2|ctl|f=s30|d=0|i=1|c=Static|id=10|st=0x50020003|rc=11,11,43,43
+Q99BARE2|cts|f=s30|d=0|i=1|ex=0x00000004|v=1|e=1|n=3|t0=??
+Q99BARE2|ctl|f=s30|d=0|i=2|c=Static|id=65535|st=0x50022080|rc=59,11,379,52
+Q99BARE2|cts|f=s30|d=0|i=2|ex=0x00000004|v=1|e=1|n=163|t0=There is no default prin
+Q99BARE2|tx|f=s30|d=0|i=2|p=1|t1=ter.?To install and sele|t2=ct a default printer, cl|t3=ick the Start button, po
+Q99BARE2|tx|f=s30|d=0|i=2|p=2|t1=int to Settings, click P|t2=rinters, and then double|t3=-click Add Printer.
+Q99BARE2|shot|f=Q99P6|file=1|crc=0x17E15DD9
+Q99BARE2|shotw|f=Q99P6|c=#32770|r=126,185,519,311|crc=0x88BC1C6E
+Q99BARE2|shotw|f=Q99P6|c=W95T_Q99B|r=20,20,220,140|crc=0xE01D8FE2
+Q99BARE2|ans|f=s3|n=0|id=2
+Q99BARE2|kret|f=s3|r=0|err=0|ext=0x00001008|cap=1|pt=1|gd=0|left=0
+Q99BARE2|kps|f=s3|sz=84|fl=0x00000026|dm=null|dn=null|pp=0,0
+Q99BARE2|kps2|f=s3|mg=750,1000,750,1000|mm=0,0,0,0
+Q99BARE2|kidend|f=s3|stopped=0|code=0x99B00006
+Q99BARE2|time|p=s3|ms=1125
+Q99BARE2|phase|p=s4
+Q99BARE2|kid|f=s4
+Q99BARE2|owner|w=set
+Q99BARE2|kidgo|f=s4|role=7|fl=0x000000A6
+Q99BARE2|kret|f=s4|r=0|err=0|ext=0x00001008|cap=0|pt=0|gd=0|left=0
+Q99BARE2|kps|f=s4|sz=84|fl=0x000000A6|dm=null|dn=null|pp=0,0
+Q99BARE2|kps2|f=s4|mg=750,1000,750,1000|mm=0,0,0,0
+Q99BARE2|kidend|f=s4|stopped=0|code=0x99B00007
+Q99BARE2|time|p=s4|ms=578
+Q99BARE2|phase|p=end
+Q99BARE2|time|p=end|ms=109
+Q99BARE2|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+Q99BARE2|env2|when=end|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q99BARE2|mouse|n=0
+W95T|Q99BARE2|PASS

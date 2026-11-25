@@ -1,0 +1,328 @@
+SHOTSW18|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+SHOTSW18|env2|when=start|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSW18|shell|found=1
+SHOTSW18|keydrop|n=Streams|ok=1
+SHOTSW18|exec|f=C:\W95T\FOLD|r=7207|ms=20|n=0|fg=Progman|ft=Program Manager
+SHOTSW18|bars|found=1|tb=0|sb=1|post=0
+SHOTSW18|at|want=43,62|got=43,62
+SHOTSW18|menus|f=dir|n=1
+SHOTSW18|menu|f=dir|m=0|r=43,62,165,257|n=13
+SHOTSW18|menui|f=dir|m=0|i=0|id=30815|st=0x00001000|tx=&Open
+SHOTSW18|menui|f=dir|m=0|i=1|id=30816|st=0x00000000|tx=&Explore
+SHOTSW18|menui|f=dir|m=0|i=2|id=65535|st=0x00000803|tx=
+SHOTSW18|menui|f=dir|m=0|i=3|id=-1|st=0x00000110|tx=Se&nd To
+SHOTSW18|menui|f=dir|m=0|i=4|id=0|st=0x00000803|tx=
+SHOTSW18|menui|f=dir|m=0|i=5|id=30744|st=0x00000000|tx=Cu&t
+SHOTSW18|menui|f=dir|m=0|i=6|id=30745|st=0x00000000|tx=&Copy
+SHOTSW18|menui|f=dir|m=0|i=7|id=65535|st=0x00000803|tx=
+SHOTSW18|menui|f=dir|m=0|i=8|id=30736|st=0x00000000|tx=Create &Shortcut
+SHOTSW18|menui|f=dir|m=0|i=9|id=30737|st=0x00000000|tx=&Delete
+SHOTSW18|menui|f=dir|m=0|i=10|id=30738|st=0x00000000|tx=Rena&me
+SHOTSW18|menui|f=dir|m=0|i=11|id=65535|st=0x00000803|tx=
+SHOTSW18|menui|f=dir|m=0|i=12|id=30739|st=0x00000000|tx=P&roperties
+SHOTSW18|menuesc|n=1
+SHOTSW18|menus|f=dirfile|n=1
+SHOTSW18|menu|f=dirfile|m=0|r=4,41,126,236|n=13
+SHOTSW18|menui|f=dirfile|m=0|i=0|id=30788|st=0x00001080|tx=&Open
+SHOTSW18|menui|f=dirfile|m=0|i=1|id=30789|st=0x00000000|tx=&Explore
+SHOTSW18|menui|f=dirfile|m=0|i=2|id=65535|st=0x00000803|tx=
+SHOTSW18|menui|f=dirfile|m=0|i=3|id=-1|st=0x00000110|tx=Se&nd To
+SHOTSW18|menui|f=dirfile|m=0|i=4|id=0|st=0x00000803|tx=
+SHOTSW18|menui|f=dirfile|m=0|i=5|id=-1|st=0x00000210|tx=Ne&w
+SHOTSW18|menui|f=dirfile|m=0|i=6|id=0|st=0x00000803|tx=
+SHOTSW18|menui|f=dirfile|m=0|i=7|id=28688|st=0x00000000|tx=Create &Shortcut
+SHOTSW18|menui|f=dirfile|m=0|i=8|id=28689|st=0x00000000|tx=&Delete
+SHOTSW18|menui|f=dirfile|m=0|i=9|id=28690|st=0x00000000|tx=Rena&me
+SHOTSW18|menui|f=dirfile|m=0|i=10|id=28691|st=0x00000000|tx=P&roperties
+SHOTSW18|menui|f=dirfile|m=0|i=11|id=0|st=0x00000803|tx=
+SHOTSW18|menui|f=dirfile|m=0|i=12|id=40993|st=0x00000000|tx=&Close
+SHOTSW18|state|f=W56|what=folder_file_menu
+SHOTSW18|shot|f=W56|file=1|crc=0x09AA3AA3
+SHOTSW18|shotz|f=W56|i=0|c=#32768|p=e|r=4,41,126,236|crc=0xC972C1F2
+SHOTSW18|shotzs|f=W56|i=0|st=0x94800000|ex=0x00000189|own=2
+SHOTSW18|shotz|f=W56|i=1|c=Shell_TrayWnd|p=e|r=-2,452,642,482|crc=0xB6992EA9
+SHOTSW18|shotzs|f=W56|i=1|st=0x96840000|ex=0x00000188|own=none
+SHOTSW18|shotz|f=W56|i=2|c=CabinetWClass|p=e|r=0,0,265,294|crc=0x8D7622BB
+SHOTSW18|shotzs|f=W56|i=2|st=0x16CF0000|ex=0x00000100|own=none
+SHOTSW18|shotz|f=W56|i=3|c=Progman|p=e|r=0,0,640,480|crc=0x09AA3AA3
+SHOTSW18|shotzs|f=W56|i=3|st=0x96000000|ex=0x00000080|own=none
+SHOTSW18|shotc|f=W56|t=1|i=0|c=Button|id=304|r=2,456,56,478|v=1
+SHOTSW18|shotcs|f=W56|i=0|st=0x54080D80|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W56|t=1|i=1|c=TrayNotifyWnd|id=303|r=575,456,638,478|v=1
+SHOTSW18|shotcs|f=W56|i=1|st=0x56000000|ex=0x00020000|tx=
+SHOTSW18|shotc|f=W56|t=1|i=2|c=TrayClockWClass|id=303|r=577,458,638,478|v=1
+SHOTSW18|shotcs|f=W56|i=2|st=0x54000000|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W56|t=1|i=3|c=MSTaskSwWClass|id=0|r=60,456,571,478|v=1
+SHOTSW18|shotcs|f=W56|i=3|st=0x52000000|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W56|t=1|i=4|c=SysTabControl32|id=1|r=60,456,571,478|v=1
+SHOTSW18|shotcs|f=W56|i=4|st=0x5400A700|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W56|t=2|i=5|c=SHELLDLL_DefView|id=0|r=4,42,261,271|v=1
+SHOTSW18|shotcs|f=W56|i=5|st=0x56010000|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W56|t=2|i=6|c=SysListView32|id=1|r=4,42,261,271|v=1
+SHOTSW18|shotcs|f=W56|i=6|st=0x52000240|ex=0x00000200|tx=
+SHOTSW18|shotc|f=W56|t=2|i=7|c=SysHeader32|id=0|r=6,44,6,44|v=0
+SHOTSW18|shotcs|f=W56|i=7|st=0x400000C2|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W56|t=2|i=8|c=msctls_statusbar32|id=40961|r=4,271,261,290|v=1
+SHOTSW18|shotcs|f=W56|i=8|st=0x54000100|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W56|t=2|i=9|c=ToolbarWindow32|id=40960|r=4,42,476,70|v=0
+SHOTSW18|shotcs|f=W56|i=9|st=0x44000101|ex=0x00000080|tx=
+SHOTSW18|shotc|f=W56|t=2|i=10|c=ComboBox|id=40962|r=4,46,196,68|v=0
+SHOTSW18|shotcs|f=W56|i=10|st=0x50000013|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W56|t=3|i=11|c=SHELLDLL_DefView|id=0|r=0,0,640,452|v=1
+SHOTSW18|shotcs|f=W56|i=11|st=0x56010000|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W56|t=3|i=12|c=SysListView32|id=1|r=0,0,640,452|v=1
+SHOTSW18|shotcs|f=W56|i=12|st=0x52002A40|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W56|t=3|i=13|c=SysHeader32|id=0|r=0,0,0,0|v=0
+SHOTSW18|shotcs|f=W56|i=13|st=0x400000C2|ex=0x00000000|tx=
+SHOTSW18|shotl|f=W56|l=0|n=8|v=0|fo=0
+SHOTSW18|shotli|f=W56|l=0|i=0|b=10,0,65,53|ic=13,0,61,36|s=0x00000003
+SHOTSW18|shotlt|f=W56|l=0|i=0|lb=10,38,65,53|len=10|tx=Sub Folder
+SHOTSW18|shotli|f=W56|l=0|i=1|b=87,0,137,79|ic=88,0,136,36|s=0x00000000
+SHOTSW18|shotlt|f=W56|l=0|i=1|lb=87,38,137,79|len=28|tx=A long file name for tes
+SHOTSW18|shotli|f=W56|l=0|i=2|b=163,0,211,53|ic=163,0,211,36|s=0x00000000
+SHOTSW18|shotlt|f=W56|l=0|i=2|lb=163,38,211,53|len=8|tx=Data.q85
+SHOTSW18|shotli|f=W56|l=0|i=3|b=13,75,61,128|ic=13,75,61,111|s=0x00000000
+SHOTSW18|shotlt|f=W56|l=0|i=3|lb=19,113,56,128|len=7|tx=Picture
+SHOTSW18|shotli|f=W56|l=0|i=4|b=88,75,136,128|ic=88,75,136,111|s=0x00000000
+SHOTSW18|shotlt|f=W56|l=0|i=4|lb=90,113,134,128|len=6|tx=Readme
+SHOTSW18|shotli|f=W56|l=0|i=5|b=162,75,213,128|ic=163,75,211,111|s=0x00000000
+SHOTSW18|shotlt|f=W56|l=0|i=5|lb=162,113,213,128|len=8|tx=ReadOnly
+SHOTSW18|shotli|f=W56|l=0|i=6|b=9,150,65,216|ic=13,150,61,186|s=0x00000000
+SHOTSW18|shotlt|f=W56|l=0|i=6|lb=9,188,65,216|len=18|tx=Shortcut to Readme
+SHOTSW18|shotli|f=W56|l=0|i=7|b=88,150,136,203|ic=88,150,136,186|s=0x00000000
+SHOTSW18|shotlt|f=W56|l=0|i=7|lb=100,188,125,203|len=4|tx=Tool
+SHOTSW18|shotl|f=W56|l=1|n=2|v=0|fo=0
+SHOTSW18|shotli|f=W56|l=1|i=0|b=4,0,70,53|ic=13,0,61,36|s=0x00000003
+SHOTSW18|shotlt|f=W56|l=1|i=0|lb=4,38,70,53|len=11|tx=My Computer
+SHOTSW18|shotli|f=W56|l=1|i=1|b=7,75,68,128|ic=13,75,61,111|s=0x00000000
+SHOTSW18|shotlt|f=W56|l=1|i=1|lb=7,113,68,128|len=11|tx=Recycle Bin
+SHOTSW18|shott|f=W56|n=1|cur=0
+SHOTSW18|shotti|f=W56|i=0|r=0,0,160,22|tx=
+SHOTSW18|shotm|f=W56|m=0|r=4,41,126,236|h=1|n=13
+SHOTSW18|shotmi|f=W56|m=0|i=0|r=7,44,123,61|how=2|st=0x00001080|tx=&Open
+SHOTSW18|shotmi|f=W56|m=0|i=1|r=7,61,123,78|how=2|st=0x00000000|tx=&Explore
+SHOTSW18|shotmi|f=W56|m=0|i=2|r=7,78,123,87|how=2|st=0x00000803|tx=
+SHOTSW18|shotmi|f=W56|m=0|i=3|r=7,87,123,104|how=2|st=0x00000110|tx=Se&nd To
+SHOTSW18|shotmi|f=W56|m=0|i=4|r=7,104,123,113|how=2|st=0x00000803|tx=
+SHOTSW18|shotmi|f=W56|m=0|i=5|r=7,113,123,130|how=2|st=0x00000210|tx=Ne&w
+SHOTSW18|shotmi|f=W56|m=0|i=6|r=7,130,123,139|how=2|st=0x00000803|tx=
+SHOTSW18|shotmi|f=W56|m=0|i=7|r=7,139,123,156|how=2|st=0x00000000|tx=Create &Shortcut
+SHOTSW18|shotmi|f=W56|m=0|i=8|r=7,156,123,173|how=2|st=0x00000000|tx=&Delete
+SHOTSW18|shotmi|f=W56|m=0|i=9|r=7,173,123,190|how=2|st=0x00000000|tx=Rena&me
+SHOTSW18|shotmi|f=W56|m=0|i=10|r=7,190,123,207|how=2|st=0x00000000|tx=P&roperties
+SHOTSW18|shotmi|f=W56|m=0|i=11|r=7,207,123,216|how=2|st=0x00000803|tx=
+SHOTSW18|shotmi|f=W56|m=0|i=12|r=7,216,123,233|how=2|st=0x00000000|tx=&Close
+SHOTSW18|at|want=118,137|got=118,137
+SHOTSW18|at|want=118,62|got=118,62
+SHOTSW18|at|want=118,137|got=118,137
+SHOTSW18|menus|f=two|n=1
+SHOTSW18|menu|f=two|m=0|r=118,137,240,349|n=14
+SHOTSW18|menui|f=two|m=0|i=0|id=30814|st=0x00001000|tx=&Open
+SHOTSW18|menui|f=two|m=0|i=1|id=30815|st=0x00000000|tx=&Print
+SHOTSW18|menui|f=two|m=0|i=2|id=30813|st=0x00000000|tx=&Quick View
+SHOTSW18|menui|f=two|m=0|i=3|id=65535|st=0x00000803|tx=
+SHOTSW18|menui|f=two|m=0|i=4|id=-1|st=0x00000110|tx=Se&nd To
+SHOTSW18|menui|f=two|m=0|i=5|id=0|st=0x00000803|tx=
+SHOTSW18|menui|f=two|m=0|i=6|id=30744|st=0x00000000|tx=Cu&t
+SHOTSW18|menui|f=two|m=0|i=7|id=30745|st=0x00000000|tx=&Copy
+SHOTSW18|menui|f=two|m=0|i=8|id=65535|st=0x00000803|tx=
+SHOTSW18|menui|f=two|m=0|i=9|id=30736|st=0x00000000|tx=Create &Shortcut
+SHOTSW18|menui|f=two|m=0|i=10|id=30737|st=0x00000000|tx=&Delete
+SHOTSW18|menui|f=two|m=0|i=11|id=30738|st=0x00000000|tx=Rena&me
+SHOTSW18|menui|f=two|m=0|i=12|id=65535|st=0x00000803|tx=
+SHOTSW18|menui|f=two|m=0|i=13|id=30739|st=0x00000000|tx=P&roperties
+SHOTSW18|state|f=W57|what=two_items_menu
+SHOTSW18|shot|f=W57|file=1|crc=0x24231F9A
+SHOTSW18|shotz|f=W57|i=0|c=#32768|p=e|r=118,137,240,349|crc=0x017EC1CC
+SHOTSW18|shotzs|f=W57|i=0|st=0x94800000|ex=0x00000189|own=none
+SHOTSW18|shotz|f=W57|i=1|c=Shell_TrayWnd|p=e|r=-2,452,642,482|crc=0xB6992EA9
+SHOTSW18|shotzs|f=W57|i=1|st=0x96840000|ex=0x00000188|own=none
+SHOTSW18|shotz|f=W57|i=2|c=CabinetWClass|p=e|r=0,0,265,294|crc=0x42BE8207
+SHOTSW18|shotzs|f=W57|i=2|st=0x16CF0000|ex=0x00000100|own=none
+SHOTSW18|shotz|f=W57|i=3|c=Progman|p=e|r=0,0,640,480|crc=0x24231F9A
+SHOTSW18|shotzs|f=W57|i=3|st=0x96000000|ex=0x00000080|own=none
+SHOTSW18|shotc|f=W57|t=1|i=0|c=Button|id=304|r=2,456,56,478|v=1
+SHOTSW18|shotcs|f=W57|i=0|st=0x54080D80|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W57|t=1|i=1|c=TrayNotifyWnd|id=303|r=575,456,638,478|v=1
+SHOTSW18|shotcs|f=W57|i=1|st=0x56000000|ex=0x00020000|tx=
+SHOTSW18|shotc|f=W57|t=1|i=2|c=TrayClockWClass|id=303|r=577,458,638,478|v=1
+SHOTSW18|shotcs|f=W57|i=2|st=0x54000000|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W57|t=1|i=3|c=MSTaskSwWClass|id=0|r=60,456,571,478|v=1
+SHOTSW18|shotcs|f=W57|i=3|st=0x52000000|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W57|t=1|i=4|c=SysTabControl32|id=1|r=60,456,571,478|v=1
+SHOTSW18|shotcs|f=W57|i=4|st=0x5400A700|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W57|t=2|i=5|c=SHELLDLL_DefView|id=0|r=4,42,261,271|v=1
+SHOTSW18|shotcs|f=W57|i=5|st=0x56010000|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W57|t=2|i=6|c=SysListView32|id=1|r=4,42,261,271|v=1
+SHOTSW18|shotcs|f=W57|i=6|st=0x52000240|ex=0x00000200|tx=
+SHOTSW18|shotc|f=W57|t=2|i=7|c=SysHeader32|id=0|r=6,44,6,44|v=0
+SHOTSW18|shotcs|f=W57|i=7|st=0x400000C2|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W57|t=2|i=8|c=msctls_statusbar32|id=40961|r=4,271,261,290|v=1
+SHOTSW18|shotcs|f=W57|i=8|st=0x54000100|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W57|t=2|i=9|c=ToolbarWindow32|id=40960|r=4,42,476,70|v=0
+SHOTSW18|shotcs|f=W57|i=9|st=0x44000101|ex=0x00000080|tx=
+SHOTSW18|shotc|f=W57|t=2|i=10|c=ComboBox|id=40962|r=4,46,196,68|v=0
+SHOTSW18|shotcs|f=W57|i=10|st=0x50000013|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W57|t=3|i=11|c=SHELLDLL_DefView|id=0|r=0,0,640,452|v=1
+SHOTSW18|shotcs|f=W57|i=11|st=0x56010000|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W57|t=3|i=12|c=SysListView32|id=1|r=0,0,640,452|v=1
+SHOTSW18|shotcs|f=W57|i=12|st=0x52002A40|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W57|t=3|i=13|c=SysHeader32|id=0|r=0,0,0,0|v=0
+SHOTSW18|shotcs|f=W57|i=13|st=0x400000C2|ex=0x00000000|tx=
+SHOTSW18|shotl|f=W57|l=0|n=8|v=0|fo=4
+SHOTSW18|shotli|f=W57|l=0|i=0|b=10,0,65,53|ic=13,0,61,36|s=0x00000000
+SHOTSW18|shotlt|f=W57|l=0|i=0|lb=10,38,65,53|len=10|tx=Sub Folder
+SHOTSW18|shotli|f=W57|l=0|i=1|b=87,0,137,79|ic=88,0,136,36|s=0x00000002
+SHOTSW18|shotlt|f=W57|l=0|i=1|lb=87,38,137,79|len=28|tx=A long file name for tes
+SHOTSW18|shotli|f=W57|l=0|i=2|b=163,0,211,53|ic=163,0,211,36|s=0x00000000
+SHOTSW18|shotlt|f=W57|l=0|i=2|lb=163,38,211,53|len=8|tx=Data.q85
+SHOTSW18|shotli|f=W57|l=0|i=3|b=13,75,61,128|ic=13,75,61,111|s=0x00000000
+SHOTSW18|shotlt|f=W57|l=0|i=3|lb=19,113,56,128|len=7|tx=Picture
+SHOTSW18|shotli|f=W57|l=0|i=4|b=88,75,136,128|ic=88,75,136,111|s=0x00000003
+SHOTSW18|shotlt|f=W57|l=0|i=4|lb=90,113,134,128|len=6|tx=Readme
+SHOTSW18|shotli|f=W57|l=0|i=5|b=162,75,213,128|ic=163,75,211,111|s=0x00000000
+SHOTSW18|shotlt|f=W57|l=0|i=5|lb=162,113,213,128|len=8|tx=ReadOnly
+SHOTSW18|shotli|f=W57|l=0|i=6|b=9,150,65,216|ic=13,150,61,186|s=0x00000000
+SHOTSW18|shotlt|f=W57|l=0|i=6|lb=9,188,65,216|len=18|tx=Shortcut to Readme
+SHOTSW18|shotli|f=W57|l=0|i=7|b=88,150,136,203|ic=88,150,136,186|s=0x00000000
+SHOTSW18|shotlt|f=W57|l=0|i=7|lb=100,188,125,203|len=4|tx=Tool
+SHOTSW18|shotl|f=W57|l=1|n=2|v=0|fo=0
+SHOTSW18|shotli|f=W57|l=1|i=0|b=4,0,70,53|ic=13,0,61,36|s=0x00000003
+SHOTSW18|shotlt|f=W57|l=1|i=0|lb=4,38,70,53|len=11|tx=My Computer
+SHOTSW18|shotli|f=W57|l=1|i=1|b=7,75,68,128|ic=13,75,61,111|s=0x00000000
+SHOTSW18|shotlt|f=W57|l=1|i=1|lb=7,113,68,128|len=11|tx=Recycle Bin
+SHOTSW18|shott|f=W57|n=1|cur=0
+SHOTSW18|shotti|f=W57|i=0|r=0,0,160,22|tx=
+SHOTSW18|shotm|f=W57|m=0|r=118,137,240,349|h=1|n=14
+SHOTSW18|shotmi|f=W57|m=0|i=0|r=121,140,237,157|how=2|st=0x00001000|tx=&Open
+SHOTSW18|shotmi|f=W57|m=0|i=1|r=121,157,237,174|how=2|st=0x00000000|tx=&Print
+SHOTSW18|shotmi|f=W57|m=0|i=2|r=121,174,237,191|how=2|st=0x00000000|tx=&Quick View
+SHOTSW18|shotmi|f=W57|m=0|i=3|r=121,191,237,200|how=2|st=0x00000803|tx=
+SHOTSW18|shotmi|f=W57|m=0|i=4|r=121,200,237,217|how=2|st=0x00000110|tx=Se&nd To
+SHOTSW18|shotmi|f=W57|m=0|i=5|r=121,217,237,226|how=2|st=0x00000803|tx=
+SHOTSW18|shotmi|f=W57|m=0|i=6|r=121,226,237,243|how=2|st=0x00000000|tx=Cu&t
+SHOTSW18|shotmi|f=W57|m=0|i=7|r=121,243,237,260|how=2|st=0x00000000|tx=&Copy
+SHOTSW18|shotmi|f=W57|m=0|i=8|r=121,260,237,269|how=2|st=0x00000803|tx=
+SHOTSW18|shotmi|f=W57|m=0|i=9|r=121,269,237,286|how=2|st=0x00000000|tx=Create &Shortcut
+SHOTSW18|shotmi|f=W57|m=0|i=10|r=121,286,237,303|how=2|st=0x00000000|tx=&Delete
+SHOTSW18|shotmi|f=W57|m=0|i=11|r=121,303,237,320|how=2|st=0x00000000|tx=Rena&me
+SHOTSW18|shotmi|f=W57|m=0|i=12|r=121,320,237,329|how=2|st=0x00000803|tx=
+SHOTSW18|shotmi|f=W57|m=0|i=13|r=121,329,237,346|how=2|st=0x00000000|tx=P&roperties
+SHOTSW18|menuesc|n=1
+SHOTSW18|menus|f=twofile|n=1
+SHOTSW18|menu|f=twofile|m=0|r=4,41,126,253|n=14
+SHOTSW18|menui|f=twofile|m=0|i=0|id=30787|st=0x00001080|tx=&Open
+SHOTSW18|menui|f=twofile|m=0|i=1|id=30788|st=0x00000000|tx=&Print
+SHOTSW18|menui|f=twofile|m=0|i=2|id=30786|st=0x00000000|tx=&Quick View
+SHOTSW18|menui|f=twofile|m=0|i=3|id=65535|st=0x00000803|tx=
+SHOTSW18|menui|f=twofile|m=0|i=4|id=-1|st=0x00000110|tx=Se&nd To
+SHOTSW18|menui|f=twofile|m=0|i=5|id=0|st=0x00000803|tx=
+SHOTSW18|menui|f=twofile|m=0|i=6|id=-1|st=0x00000210|tx=Ne&w
+SHOTSW18|menui|f=twofile|m=0|i=7|id=0|st=0x00000803|tx=
+SHOTSW18|menui|f=twofile|m=0|i=8|id=28688|st=0x00000000|tx=Create &Shortcut
+SHOTSW18|menui|f=twofile|m=0|i=9|id=28689|st=0x00000000|tx=&Delete
+SHOTSW18|menui|f=twofile|m=0|i=10|id=28690|st=0x00000000|tx=Rena&me
+SHOTSW18|menui|f=twofile|m=0|i=11|id=28691|st=0x00000000|tx=P&roperties
+SHOTSW18|menui|f=twofile|m=0|i=12|id=0|st=0x00000803|tx=
+SHOTSW18|menui|f=twofile|m=0|i=13|id=40993|st=0x00000000|tx=&Close
+SHOTSW18|menus|f=twoedit|n=1
+SHOTSW18|menu|f=twoedit|m=0|r=32,41,188,184|n=9
+SHOTSW18|menui|f=twoedit|m=0|i=0|id=28699|st=0x00000080|tx=&Undo Rename
+SHOTSW18|menui|f=twoedit|m=0|i=1|id=65535|st=0x00000803|tx=
+SHOTSW18|menui|f=twoedit|m=0|i=2|id=28696|st=0x00000000|tx=Cu&t_Ctrl+X
+SHOTSW18|menui|f=twoedit|m=0|i=3|id=28697|st=0x00000000|tx=&Copy_Ctrl+C
+SHOTSW18|menui|f=twoedit|m=0|i=4|id=28698|st=0x00000003|tx=&Paste_Ctrl+V
+SHOTSW18|menui|f=twoedit|m=0|i=5|id=28700|st=0x00000003|tx=Paste &Shortcut
+SHOTSW18|menui|f=twoedit|m=0|i=6|id=65535|st=0x00000803|tx=
+SHOTSW18|menui|f=twoedit|m=0|i=7|id=28705|st=0x00000000|tx=Select &All_Ctrl+A
+SHOTSW18|menui|f=twoedit|m=0|i=8|id=28706|st=0x00000000|tx=&Invert Selection
+SHOTSW18|closeall|c=CabinetWClass|n=1
+SHOTSW18|at|want=37,18|got=37,18
+SHOTSW18|at|want=65,84|got=65,84
+SHOTSW18|menus|f=drive|n=1
+SHOTSW18|menu|f=drive|m=0|r=65,84,187,202|n=8
+SHOTSW18|menui|f=drive|m=0|i=0|id=30762|st=0x00001000|tx=&Open
+SHOTSW18|menui|f=drive|m=0|i=1|id=30763|st=0x00000000|tx=&Explore
+SHOTSW18|menui|f=drive|m=0|i=2|id=65535|st=0x00000803|tx=
+SHOTSW18|menui|f=drive|m=0|i=3|id=30755|st=0x00000000|tx=For&mat...
+SHOTSW18|menui|f=drive|m=0|i=4|id=65535|st=0x00000803|tx=
+SHOTSW18|menui|f=drive|m=0|i=5|id=30736|st=0x00000000|tx=Create &Shortcut
+SHOTSW18|menui|f=drive|m=0|i=6|id=65535|st=0x00000803|tx=
+SHOTSW18|menui|f=drive|m=0|i=7|id=30739|st=0x00000000|tx=P&roperties
+SHOTSW18|state|f=W58|what=drive_menu
+SHOTSW18|shot|f=W58|file=1|crc=0xDE92E84C
+SHOTSW18|shotz|f=W58|i=0|c=#32768|p=e|r=65,84,187,202|crc=0x7DFB8688
+SHOTSW18|shotzs|f=W58|i=0|st=0x94800000|ex=0x00000189|own=none
+SHOTSW18|shotz|f=W58|i=1|c=Shell_TrayWnd|p=e|r=-2,452,642,482|crc=0xBB90FA48
+SHOTSW18|shotzs|f=W58|i=1|st=0x96840000|ex=0x00000188|own=none
+SHOTSW18|shotz|f=W58|i=2|c=CabinetWClass|p=e|r=22,22,232,223|crc=0x064BC587
+SHOTSW18|shotzs|f=W58|i=2|st=0x16CF0000|ex=0x00000100|own=none
+SHOTSW18|shotz|f=W58|i=3|c=Progman|p=e|r=0,0,640,480|crc=0xDE92E84C
+SHOTSW18|shotzs|f=W58|i=3|st=0x96000000|ex=0x00000080|own=none
+SHOTSW18|shotc|f=W58|t=1|i=0|c=Button|id=304|r=2,456,56,478|v=1
+SHOTSW18|shotcs|f=W58|i=0|st=0x54080D80|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W58|t=1|i=1|c=TrayNotifyWnd|id=303|r=575,456,638,478|v=1
+SHOTSW18|shotcs|f=W58|i=1|st=0x56000000|ex=0x00020000|tx=
+SHOTSW18|shotc|f=W58|t=1|i=2|c=TrayClockWClass|id=303|r=577,458,638,478|v=1
+SHOTSW18|shotcs|f=W58|i=2|st=0x54000000|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W58|t=1|i=3|c=MSTaskSwWClass|id=0|r=60,456,571,478|v=1
+SHOTSW18|shotcs|f=W58|i=3|st=0x52000000|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W58|t=1|i=4|c=SysTabControl32|id=1|r=60,456,571,478|v=1
+SHOTSW18|shotcs|f=W58|i=4|st=0x5400A700|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W58|t=2|i=5|c=SHELLDLL_DefView|id=0|r=26,64,228,200|v=1
+SHOTSW18|shotcs|f=W58|i=5|st=0x56010000|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W58|t=2|i=6|c=SysListView32|id=1|r=26,64,228,200|v=1
+SHOTSW18|shotcs|f=W58|i=6|st=0x52000040|ex=0x00000200|tx=
+SHOTSW18|shotc|f=W58|t=2|i=7|c=SysHeader32|id=0|r=28,66,28,66|v=0
+SHOTSW18|shotcs|f=W58|i=7|st=0x400000C2|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W58|t=2|i=8|c=msctls_statusbar32|id=40961|r=26,200,228,219|v=1
+SHOTSW18|shotcs|f=W58|i=8|st=0x54000100|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W58|t=2|i=9|c=ToolbarWindow32|id=40960|r=26,64,498,92|v=0
+SHOTSW18|shotcs|f=W58|i=9|st=0x44000101|ex=0x00000080|tx=
+SHOTSW18|shotc|f=W58|t=2|i=10|c=ComboBox|id=40962|r=26,68,218,90|v=0
+SHOTSW18|shotcs|f=W58|i=10|st=0x50000013|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W58|t=3|i=11|c=SHELLDLL_DefView|id=0|r=0,0,640,452|v=1
+SHOTSW18|shotcs|f=W58|i=11|st=0x56010000|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W58|t=3|i=12|c=SysListView32|id=1|r=0,0,640,452|v=1
+SHOTSW18|shotcs|f=W58|i=12|st=0x52002A40|ex=0x00000000|tx=
+SHOTSW18|shotc|f=W58|t=3|i=13|c=SysHeader32|id=0|r=0,0,0,0|v=0
+SHOTSW18|shotcs|f=W58|i=13|st=0x400000C2|ex=0x00000000|tx=
+SHOTSW18|shotl|f=W58|l=0|n=1|v=0|fo=0
+SHOTSW18|shotli|f=W58|l=0|i=0|b=13,0,61,53|ic=13,0,61,36|s=0x00000003
+SHOTSW18|shotlt|f=W58|l=0|i=0|lb=26,38,49,53|len=5|tx= (C:)
+SHOTSW18|shotl|f=W58|l=1|n=2|v=0|fo=0
+SHOTSW18|shotli|f=W58|l=1|i=0|b=4,0,70,53|ic=13,0,61,36|s=0x00000003
+SHOTSW18|shotlt|f=W58|l=1|i=0|lb=4,38,70,53|len=11|tx=My Computer
+SHOTSW18|shotli|f=W58|l=1|i=1|b=7,75,68,128|ic=13,75,61,111|s=0x00000000
+SHOTSW18|shotlt|f=W58|l=1|i=1|lb=7,113,68,128|len=11|tx=Recycle Bin
+SHOTSW18|shott|f=W58|n=1|cur=0
+SHOTSW18|shotti|f=W58|i=0|r=0,0,160,22|tx=
+SHOTSW18|shotm|f=W58|m=0|r=65,84,187,202|h=1|n=8
+SHOTSW18|shotmi|f=W58|m=0|i=0|r=68,87,184,104|how=2|st=0x00001000|tx=&Open
+SHOTSW18|shotmi|f=W58|m=0|i=1|r=68,104,184,121|how=2|st=0x00000000|tx=&Explore
+SHOTSW18|shotmi|f=W58|m=0|i=2|r=68,121,184,130|how=2|st=0x00000803|tx=
+SHOTSW18|shotmi|f=W58|m=0|i=3|r=68,130,184,147|how=2|st=0x00000000|tx=For&mat...
+SHOTSW18|shotmi|f=W58|m=0|i=4|r=68,147,184,156|how=2|st=0x00000803|tx=
+SHOTSW18|shotmi|f=W58|m=0|i=5|r=68,156,184,173|how=2|st=0x00000000|tx=Create &Shortcut
+SHOTSW18|shotmi|f=W58|m=0|i=6|r=68,173,184,182|how=2|st=0x00000803|tx=
+SHOTSW18|shotmi|f=W58|m=0|i=7|r=68,182,184,199|how=2|st=0x00000000|tx=P&roperties
+SHOTSW18|menuesc|n=1
+SHOTSW18|menus|f=drivefile|n=1
+SHOTSW18|menu|f=drivefile|m=0|r=26,63,148,232|n=11
+SHOTSW18|menui|f=drivefile|m=0|i=0|id=30735|st=0x00001080|tx=&Open
+SHOTSW18|menui|f=drivefile|m=0|i=1|id=30736|st=0x00000000|tx=&Explore
+SHOTSW18|menui|f=drivefile|m=0|i=2|id=65535|st=0x00000803|tx=
+SHOTSW18|menui|f=drivefile|m=0|i=3|id=30728|st=0x00000000|tx=For&mat...
+SHOTSW18|menui|f=drivefile|m=0|i=4|id=0|st=0x00000803|tx=
+SHOTSW18|menui|f=drivefile|m=0|i=5|id=28688|st=0x00000000|tx=Create &Shortcut
+SHOTSW18|menui|f=drivefile|m=0|i=6|id=28689|st=0x00000001|tx=&Delete
+SHOTSW18|menui|f=drivefile|m=0|i=7|id=28690|st=0x00000001|tx=Rena&me
+SHOTSW18|menui|f=drivefile|m=0|i=8|id=28691|st=0x00000000|tx=P&roperties
+SHOTSW18|menui|f=drivefile|m=0|i=9|id=0|st=0x00000803|tx=
+SHOTSW18|menui|f=drivefile|m=0|i=10|id=40993|st=0x00000000|tx=&Close
+SHOTSW18|bars|found=1|tb=0|sb=1|post=0
+SHOTSW18|closeall|c=CabinetWClass|n=1
+SHOTSW18|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+SHOTSW18|env2|when=end|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSW18|mouse|n=0
+W95T|SHOTSW18|PASS

@@ -1,0 +1,393 @@
+SHOTSD4|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+SHOTSD4|env2|when=start|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSD4|shell|found=1
+SHOTSD4|deskf|i=0|ok=1|w=150|tx=Supercalifragilisticexpi
+SHOTSD4|deskf|i=1|ok=1|w=153|tx=Wonderful Northwind Equi
+SHOTSD4|deskf|i=2|ok=1|w=204|tx=Wonderful Northwind Equi
+SHOTSD4|deskf|i=3|ok=1|w=62|tx=W62 oooooo
+SHOTSD4|deskf|i=4|ok=1|w=63|tx=W63 oooooxi
+SHOTSD4|deskf|i=5|ok=1|w=64|tx=W64 ooooooi
+SHOTSD4|deskf|i=6|ok=1|w=65|tx=W65 oooooor
+SHOTSD4|deskf|i=7|ok=1|w=66|tx=W66 oooooxx
+SHOTSD4|deskf|i=8|ok=1|w=67|tx=W67 oooooox
+SHOTSD4|deskf|i=9|ok=1|w=68|tx=W68 ooooooo
+SHOTSD4|deskf|i=10|ok=1|w=69|tx=W69 ooooooxi
+SHOTSD4|deskf|i=11|ok=1|w=70|tx=W70 oooooooi
+SHOTSD4|deskf|i=12|ok=1|w=71|tx=W71 ooooooor
+SHOTSD4|deskf|i=13|ok=1|w=72|tx=W72 ooooooxx
+SHOTSD4|deskf|i=14|ok=1|w=73|tx=W73 ooooooox
+SHOTSD4|deskf|i=15|ok=1|w=74|tx=W74 oooooooo
+SHOTSD4|desk|n=16|done=16|notify=1
+SHOTSD4|at|want=600,420|got=600,420
+SHOTSD4|state|f=D12|what=labels
+SHOTSD4|shot|f=D12|file=1|crc=0x82FEEF25
+SHOTSD4|shotz|f=D12|i=0|c=Shell_TrayWnd|p=e|r=-2,452,642,482|crc=0x5CBFA201
+SHOTSD4|shotzs|f=D12|i=0|st=0x96840000|ex=0x00000188|own=none
+SHOTSD4|shotz|f=D12|i=1|c=Progman|p=e|r=0,0,640,480|crc=0x82FEEF25
+SHOTSD4|shotzs|f=D12|i=1|st=0x96000000|ex=0x00000080|own=none
+SHOTSD4|shotc|f=D12|t=0|i=0|c=Button|id=304|r=2,456,56,478|v=1
+SHOTSD4|shotcs|f=D12|i=0|st=0x54080D80|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D12|t=0|i=1|c=TrayNotifyWnd|id=303|r=575,456,638,478|v=1
+SHOTSD4|shotcs|f=D12|i=1|st=0x56000000|ex=0x00020000|tx=
+SHOTSD4|shotc|f=D12|t=0|i=2|c=TrayClockWClass|id=303|r=577,458,638,478|v=1
+SHOTSD4|shotcs|f=D12|i=2|st=0x54000000|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D12|t=0|i=3|c=MSTaskSwWClass|id=0|r=60,456,571,478|v=1
+SHOTSD4|shotcs|f=D12|i=3|st=0x52000000|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D12|t=0|i=4|c=SysTabControl32|id=1|r=60,456,60,456|v=1
+SHOTSD4|shotcs|f=D12|i=4|st=0x5400A700|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D12|t=1|i=5|c=SHELLDLL_DefView|id=0|r=0,0,640,452|v=1
+SHOTSD4|shotcs|f=D12|i=5|st=0x56010000|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D12|t=1|i=6|c=SysListView32|id=1|r=0,0,640,452|v=1
+SHOTSD4|shotcs|f=D12|i=6|st=0x52002A40|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D12|t=1|i=7|c=SysHeader32|id=0|r=0,0,0,0|v=0
+SHOTSD4|shotcs|f=D12|i=7|st=0x400000C2|ex=0x00000000|tx=
+SHOTSD4|shotl|f=D12|l=0|n=18|v=0|fo=0
+SHOTSD4|shotli|f=D12|l=0|i=0|b=4,0,70,53|ic=13,0,61,36|s=0x00000001
+SHOTSD4|shotlt|f=D12|l=0|i=0|lb=4,38,70,53|len=11|tx=My Computer
+SHOTSD4|shotli|f=D12|l=0|i=1|b=7,75,68,128|ic=13,75,61,111|s=0x00000000
+SHOTSD4|shotlt|f=D12|l=0|i=1|lb=7,113,68,128|len=11|tx=Recycle Bin
+SHOTSD4|shotli|f=D12|l=0|i=2|b=0,150,75,203|ic=13,150,61,186|s=0x00000000
+SHOTSD4|shotlt|f=D12|l=0|i=2|lb=0,188,75,203|len=34|tx=Supercalifragilisticexpi
+SHOTSD4|shotli|f=D12|l=0|i=3|b=10,225,64,304|ic=13,225,61,261|s=0x00000000
+SHOTSD4|shotlt|f=D12|l=0|i=3|lb=10,263,64,304|len=29|tx=Wonderful Northwind Equi
+SHOTSD4|shotli|f=D12|l=0|i=4|b=10,375,64,467|ic=13,375,61,411|s=0x00000000
+SHOTSD4|shotlt|f=D12|l=0|i=4|lb=10,413,64,467|len=39|tx=Wonderful Northwind Equi
+SHOTSD4|shotli|f=D12|l=0|i=5|b=79,0,145,53|ic=88,0,136,36|s=0x00000000
+SHOTSD4|shotlt|f=D12|l=0|i=5|lb=79,38,145,53|len=10|tx=W62 oooooo
+SHOTSD4|shotli|f=D12|l=0|i=6|b=79,75,146,128|ic=88,75,136,111|s=0x00000000
+SHOTSD4|shotlt|f=D12|l=0|i=6|lb=79,113,146,128|len=11|tx=W63 oooooxi
+SHOTSD4|shotli|f=D12|l=0|i=7|b=78,150,146,203|ic=88,150,136,186|s=0x00000000
+SHOTSD4|shotlt|f=D12|l=0|i=7|lb=78,188,146,203|len=11|tx=W64 ooooooi
+SHOTSD4|shotli|f=D12|l=0|i=8|b=78,225,147,278|ic=88,225,136,261|s=0x00000000
+SHOTSD4|shotlt|f=D12|l=0|i=8|lb=78,263,147,278|len=11|tx=W65 oooooor
+SHOTSD4|shotli|f=D12|l=0|i=9|b=77,300,147,353|ic=88,300,136,336|s=0x00000000
+SHOTSD4|shotlt|f=D12|l=0|i=9|lb=77,338,147,353|len=11|tx=W66 oooooxx
+SHOTSD4|shotli|f=D12|l=0|i=10|b=77,375,148,428|ic=88,375,136,411|s=0x00000000
+SHOTSD4|shotlt|f=D12|l=0|i=10|lb=77,413,148,428|len=11|tx=W67 oooooox
+SHOTSD4|shotli|f=D12|l=0|i=11|b=151,0,223,53|ic=163,0,211,36|s=0x00000000
+SHOTSD4|shotlt|f=D12|l=0|i=11|lb=151,38,223,53|len=11|tx=W68 ooooooo
+SHOTSD4|shotli|f=D12|l=0|i=12|b=151,75,224,128|ic=163,75,211,111|s=0x00000000
+SHOTSD4|shotlt|f=D12|l=0|i=12|lb=151,113,224,128|len=12|tx=W69 ooooooxi
+SHOTSD4|shotli|f=D12|l=0|i=13|b=150,150,224,203|ic=163,150,211,186|s=0x00000000
+SHOTSD4|shotlt|f=D12|l=0|i=13|lb=150,188,224,203|len=12|tx=W70 oooooooi
+SHOTSD4|shotli|f=D12|l=0|i=14|b=150,225,225,278|ic=163,225,211,261|s=0x00000000
+SHOTSD4|shotlt|f=D12|l=0|i=14|lb=150,263,225,278|len=12|tx=W71 ooooooor
+SHOTSD4|shotli|f=D12|l=0|i=15|b=162,300,212,366|ic=163,300,211,336|s=0x00000000
+SHOTSD4|shotlt|f=D12|l=0|i=15|lb=162,338,212,366|len=12|tx=W72 ooooooxx
+SHOTSD4|shotli|f=D12|l=0|i=16|b=162,375,213,441|ic=163,375,211,411|s=0x00000000
+SHOTSD4|shotlt|f=D12|l=0|i=16|lb=162,413,213,441|len=12|tx=W73 ooooooox
+SHOTSD4|shotli|f=D12|l=0|i=17|b=236,0,288,66|ic=238,0,286,36|s=0x00000000
+SHOTSD4|shotlt|f=D12|l=0|i=17|lb=236,38,288,66|len=12|tx=W74 oooooooo
+SHOTSD4|shott|f=D12|n=0|cur=-1
+SHOTSD4|at|want=37,243|got=37,243
+SHOTSD4|state|f=D13|what=three_focused
+SHOTSD4|shot|f=D13|file=1|crc=0x3319E8D8
+SHOTSD4|shotz|f=D13|i=0|c=Shell_TrayWnd|p=e|r=-2,452,642,482|crc=0x5CBFA201
+SHOTSD4|shotzs|f=D13|i=0|st=0x96840000|ex=0x00000188|own=none
+SHOTSD4|shotz|f=D13|i=1|c=Progman|p=e|r=0,0,640,480|crc=0x3319E8D8
+SHOTSD4|shotzs|f=D13|i=1|st=0x96000000|ex=0x00000080|own=none
+SHOTSD4|shotc|f=D13|t=0|i=0|c=Button|id=304|r=2,456,56,478|v=1
+SHOTSD4|shotcs|f=D13|i=0|st=0x54080D80|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D13|t=0|i=1|c=TrayNotifyWnd|id=303|r=575,456,638,478|v=1
+SHOTSD4|shotcs|f=D13|i=1|st=0x56000000|ex=0x00020000|tx=
+SHOTSD4|shotc|f=D13|t=0|i=2|c=TrayClockWClass|id=303|r=577,458,638,478|v=1
+SHOTSD4|shotcs|f=D13|i=2|st=0x54000000|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D13|t=0|i=3|c=MSTaskSwWClass|id=0|r=60,456,571,478|v=1
+SHOTSD4|shotcs|f=D13|i=3|st=0x52000000|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D13|t=0|i=4|c=SysTabControl32|id=1|r=60,456,60,456|v=1
+SHOTSD4|shotcs|f=D13|i=4|st=0x5400A700|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D13|t=1|i=5|c=SHELLDLL_DefView|id=0|r=0,0,640,452|v=1
+SHOTSD4|shotcs|f=D13|i=5|st=0x56010000|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D13|t=1|i=6|c=SysListView32|id=1|r=0,0,640,452|v=1
+SHOTSD4|shotcs|f=D13|i=6|st=0x52002A40|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D13|t=1|i=7|c=SysHeader32|id=0|r=0,0,0,0|v=0
+SHOTSD4|shotcs|f=D13|i=7|st=0x400000C2|ex=0x00000000|tx=
+SHOTSD4|shotl|f=D13|l=0|n=18|v=0|fo=3
+SHOTSD4|shotli|f=D13|l=0|i=0|b=4,0,70,53|ic=13,0,61,36|s=0x00000000
+SHOTSD4|shotlt|f=D13|l=0|i=0|lb=4,38,70,53|len=11|tx=My Computer
+SHOTSD4|shotli|f=D13|l=0|i=1|b=7,75,68,128|ic=13,75,61,111|s=0x00000000
+SHOTSD4|shotlt|f=D13|l=0|i=1|lb=7,113,68,128|len=11|tx=Recycle Bin
+SHOTSD4|shotli|f=D13|l=0|i=2|b=0,150,75,203|ic=13,150,61,186|s=0x00000000
+SHOTSD4|shotlt|f=D13|l=0|i=2|lb=0,188,75,203|len=34|tx=Supercalifragilisticexpi
+SHOTSD4|shotli|f=D13|l=0|i=3|b=10,225,64,304|ic=13,225,61,261|s=0x00000003
+SHOTSD4|shotlt|f=D13|l=0|i=3|lb=10,263,64,304|len=29|tx=Wonderful Northwind Equi
+SHOTSD4|shotli|f=D13|l=0|i=4|b=10,375,64,467|ic=13,375,61,411|s=0x00000000
+SHOTSD4|shotlt|f=D13|l=0|i=4|lb=10,413,64,467|len=39|tx=Wonderful Northwind Equi
+SHOTSD4|shotli|f=D13|l=0|i=5|b=79,0,145,53|ic=88,0,136,36|s=0x00000000
+SHOTSD4|shotlt|f=D13|l=0|i=5|lb=79,38,145,53|len=10|tx=W62 oooooo
+SHOTSD4|shotli|f=D13|l=0|i=6|b=79,75,146,128|ic=88,75,136,111|s=0x00000000
+SHOTSD4|shotlt|f=D13|l=0|i=6|lb=79,113,146,128|len=11|tx=W63 oooooxi
+SHOTSD4|shotli|f=D13|l=0|i=7|b=78,150,146,203|ic=88,150,136,186|s=0x00000000
+SHOTSD4|shotlt|f=D13|l=0|i=7|lb=78,188,146,203|len=11|tx=W64 ooooooi
+SHOTSD4|shotli|f=D13|l=0|i=8|b=78,225,147,278|ic=88,225,136,261|s=0x00000000
+SHOTSD4|shotlt|f=D13|l=0|i=8|lb=78,263,147,278|len=11|tx=W65 oooooor
+SHOTSD4|shotli|f=D13|l=0|i=9|b=77,300,147,353|ic=88,300,136,336|s=0x00000000
+SHOTSD4|shotlt|f=D13|l=0|i=9|lb=77,338,147,353|len=11|tx=W66 oooooxx
+SHOTSD4|shotli|f=D13|l=0|i=10|b=77,375,148,428|ic=88,375,136,411|s=0x00000000
+SHOTSD4|shotlt|f=D13|l=0|i=10|lb=77,413,148,428|len=11|tx=W67 oooooox
+SHOTSD4|shotli|f=D13|l=0|i=11|b=151,0,223,53|ic=163,0,211,36|s=0x00000000
+SHOTSD4|shotlt|f=D13|l=0|i=11|lb=151,38,223,53|len=11|tx=W68 ooooooo
+SHOTSD4|shotli|f=D13|l=0|i=12|b=151,75,224,128|ic=163,75,211,111|s=0x00000000
+SHOTSD4|shotlt|f=D13|l=0|i=12|lb=151,113,224,128|len=12|tx=W69 ooooooxi
+SHOTSD4|shotli|f=D13|l=0|i=13|b=150,150,224,203|ic=163,150,211,186|s=0x00000000
+SHOTSD4|shotlt|f=D13|l=0|i=13|lb=150,188,224,203|len=12|tx=W70 oooooooi
+SHOTSD4|shotli|f=D13|l=0|i=14|b=150,225,225,278|ic=163,225,211,261|s=0x00000000
+SHOTSD4|shotlt|f=D13|l=0|i=14|lb=150,263,225,278|len=12|tx=W71 ooooooor
+SHOTSD4|shotli|f=D13|l=0|i=15|b=162,300,212,366|ic=163,300,211,336|s=0x00000000
+SHOTSD4|shotlt|f=D13|l=0|i=15|lb=162,338,212,366|len=12|tx=W72 ooooooxx
+SHOTSD4|shotli|f=D13|l=0|i=16|b=162,375,213,441|ic=163,375,211,411|s=0x00000000
+SHOTSD4|shotlt|f=D13|l=0|i=16|lb=162,413,213,441|len=12|tx=W73 ooooooox
+SHOTSD4|shotli|f=D13|l=0|i=17|b=236,0,288,66|ic=238,0,286,36|s=0x00000000
+SHOTSD4|shotlt|f=D13|l=0|i=17|lb=236,38,288,66|len=12|tx=W74 oooooooo
+SHOTSD4|shott|f=D13|n=0|cur=-1
+SHOTSD4|at|want=37,393|got=37,393
+SHOTSD4|state|f=D14|what=four_focused
+SHOTSD4|shot|f=D14|file=1|crc=0x9E9AF3AC
+SHOTSD4|shotz|f=D14|i=0|c=Shell_TrayWnd|p=e|r=-2,452,642,482|crc=0x5CBFA201
+SHOTSD4|shotzs|f=D14|i=0|st=0x96840000|ex=0x00000188|own=none
+SHOTSD4|shotz|f=D14|i=1|c=Progman|p=e|r=0,0,640,480|crc=0x9E9AF3AC
+SHOTSD4|shotzs|f=D14|i=1|st=0x96000000|ex=0x00000080|own=none
+SHOTSD4|shotc|f=D14|t=0|i=0|c=Button|id=304|r=2,456,56,478|v=1
+SHOTSD4|shotcs|f=D14|i=0|st=0x54080D80|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D14|t=0|i=1|c=TrayNotifyWnd|id=303|r=575,456,638,478|v=1
+SHOTSD4|shotcs|f=D14|i=1|st=0x56000000|ex=0x00020000|tx=
+SHOTSD4|shotc|f=D14|t=0|i=2|c=TrayClockWClass|id=303|r=577,458,638,478|v=1
+SHOTSD4|shotcs|f=D14|i=2|st=0x54000000|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D14|t=0|i=3|c=MSTaskSwWClass|id=0|r=60,456,571,478|v=1
+SHOTSD4|shotcs|f=D14|i=3|st=0x52000000|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D14|t=0|i=4|c=SysTabControl32|id=1|r=60,456,60,456|v=1
+SHOTSD4|shotcs|f=D14|i=4|st=0x5400A700|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D14|t=1|i=5|c=SHELLDLL_DefView|id=0|r=0,0,640,452|v=1
+SHOTSD4|shotcs|f=D14|i=5|st=0x56010000|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D14|t=1|i=6|c=SysListView32|id=1|r=0,0,640,452|v=1
+SHOTSD4|shotcs|f=D14|i=6|st=0x52002A40|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D14|t=1|i=7|c=SysHeader32|id=0|r=0,0,0,0|v=0
+SHOTSD4|shotcs|f=D14|i=7|st=0x400000C2|ex=0x00000000|tx=
+SHOTSD4|shotl|f=D14|l=0|n=18|v=0|fo=4
+SHOTSD4|shotli|f=D14|l=0|i=0|b=4,0,70,53|ic=13,0,61,36|s=0x00000000
+SHOTSD4|shotlt|f=D14|l=0|i=0|lb=4,38,70,53|len=11|tx=My Computer
+SHOTSD4|shotli|f=D14|l=0|i=1|b=7,75,68,128|ic=13,75,61,111|s=0x00000000
+SHOTSD4|shotlt|f=D14|l=0|i=1|lb=7,113,68,128|len=11|tx=Recycle Bin
+SHOTSD4|shotli|f=D14|l=0|i=2|b=0,150,75,203|ic=13,150,61,186|s=0x00000000
+SHOTSD4|shotlt|f=D14|l=0|i=2|lb=0,188,75,203|len=34|tx=Supercalifragilisticexpi
+SHOTSD4|shotli|f=D14|l=0|i=3|b=10,225,64,304|ic=13,225,61,261|s=0x00000002
+SHOTSD4|shotlt|f=D14|l=0|i=3|lb=10,263,64,304|len=29|tx=Wonderful Northwind Equi
+SHOTSD4|shotli|f=D14|l=0|i=4|b=10,375,64,467|ic=13,375,61,411|s=0x00000003
+SHOTSD4|shotlt|f=D14|l=0|i=4|lb=10,413,64,467|len=39|tx=Wonderful Northwind Equi
+SHOTSD4|shotli|f=D14|l=0|i=5|b=79,0,145,53|ic=88,0,136,36|s=0x00000000
+SHOTSD4|shotlt|f=D14|l=0|i=5|lb=79,38,145,53|len=10|tx=W62 oooooo
+SHOTSD4|shotli|f=D14|l=0|i=6|b=79,75,146,128|ic=88,75,136,111|s=0x00000000
+SHOTSD4|shotlt|f=D14|l=0|i=6|lb=79,113,146,128|len=11|tx=W63 oooooxi
+SHOTSD4|shotli|f=D14|l=0|i=7|b=78,150,146,203|ic=88,150,136,186|s=0x00000000
+SHOTSD4|shotlt|f=D14|l=0|i=7|lb=78,188,146,203|len=11|tx=W64 ooooooi
+SHOTSD4|shotli|f=D14|l=0|i=8|b=78,225,147,278|ic=88,225,136,261|s=0x00000000
+SHOTSD4|shotlt|f=D14|l=0|i=8|lb=78,263,147,278|len=11|tx=W65 oooooor
+SHOTSD4|shotli|f=D14|l=0|i=9|b=77,300,147,353|ic=88,300,136,336|s=0x00000000
+SHOTSD4|shotlt|f=D14|l=0|i=9|lb=77,338,147,353|len=11|tx=W66 oooooxx
+SHOTSD4|shotli|f=D14|l=0|i=10|b=77,375,148,428|ic=88,375,136,411|s=0x00000000
+SHOTSD4|shotlt|f=D14|l=0|i=10|lb=77,413,148,428|len=11|tx=W67 oooooox
+SHOTSD4|shotli|f=D14|l=0|i=11|b=151,0,223,53|ic=163,0,211,36|s=0x00000000
+SHOTSD4|shotlt|f=D14|l=0|i=11|lb=151,38,223,53|len=11|tx=W68 ooooooo
+SHOTSD4|shotli|f=D14|l=0|i=12|b=151,75,224,128|ic=163,75,211,111|s=0x00000000
+SHOTSD4|shotlt|f=D14|l=0|i=12|lb=151,113,224,128|len=12|tx=W69 ooooooxi
+SHOTSD4|shotli|f=D14|l=0|i=13|b=150,150,224,203|ic=163,150,211,186|s=0x00000000
+SHOTSD4|shotlt|f=D14|l=0|i=13|lb=150,188,224,203|len=12|tx=W70 oooooooi
+SHOTSD4|shotli|f=D14|l=0|i=14|b=150,225,225,278|ic=163,225,211,261|s=0x00000000
+SHOTSD4|shotlt|f=D14|l=0|i=14|lb=150,263,225,278|len=12|tx=W71 ooooooor
+SHOTSD4|shotli|f=D14|l=0|i=15|b=162,300,212,366|ic=163,300,211,336|s=0x00000000
+SHOTSD4|shotlt|f=D14|l=0|i=15|lb=162,338,212,366|len=12|tx=W72 ooooooxx
+SHOTSD4|shotli|f=D14|l=0|i=16|b=162,375,213,441|ic=163,375,211,411|s=0x00000000
+SHOTSD4|shotlt|f=D14|l=0|i=16|lb=162,413,213,441|len=12|tx=W73 ooooooox
+SHOTSD4|shotli|f=D14|l=0|i=17|b=236,0,288,66|ic=238,0,286,36|s=0x00000000
+SHOTSD4|shotlt|f=D14|l=0|i=17|lb=236,38,288,66|len=12|tx=W74 oooooooo
+SHOTSD4|shott|f=D14|n=0|cur=-1
+SHOTSD4|at|want=37,393|got=37,393
+SHOTSD4|state|f=D15|what=four_unselected
+SHOTSD4|shot|f=D15|file=1|crc=0xA6DC0567
+SHOTSD4|shotz|f=D15|i=0|c=Shell_TrayWnd|p=e|r=-2,452,642,482|crc=0x5CBFA201
+SHOTSD4|shotzs|f=D15|i=0|st=0x96840000|ex=0x00000188|own=none
+SHOTSD4|shotz|f=D15|i=1|c=Progman|p=e|r=0,0,640,480|crc=0xA6DC0567
+SHOTSD4|shotzs|f=D15|i=1|st=0x96000000|ex=0x00000080|own=none
+SHOTSD4|shotc|f=D15|t=0|i=0|c=Button|id=304|r=2,456,56,478|v=1
+SHOTSD4|shotcs|f=D15|i=0|st=0x54080D80|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D15|t=0|i=1|c=TrayNotifyWnd|id=303|r=575,456,638,478|v=1
+SHOTSD4|shotcs|f=D15|i=1|st=0x56000000|ex=0x00020000|tx=
+SHOTSD4|shotc|f=D15|t=0|i=2|c=TrayClockWClass|id=303|r=577,458,638,478|v=1
+SHOTSD4|shotcs|f=D15|i=2|st=0x54000000|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D15|t=0|i=3|c=MSTaskSwWClass|id=0|r=60,456,571,478|v=1
+SHOTSD4|shotcs|f=D15|i=3|st=0x52000000|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D15|t=0|i=4|c=SysTabControl32|id=1|r=60,456,60,456|v=1
+SHOTSD4|shotcs|f=D15|i=4|st=0x5400A700|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D15|t=1|i=5|c=SHELLDLL_DefView|id=0|r=0,0,640,452|v=1
+SHOTSD4|shotcs|f=D15|i=5|st=0x56010000|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D15|t=1|i=6|c=SysListView32|id=1|r=0,0,640,452|v=1
+SHOTSD4|shotcs|f=D15|i=6|st=0x52002A40|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D15|t=1|i=7|c=SysHeader32|id=0|r=0,0,0,0|v=0
+SHOTSD4|shotcs|f=D15|i=7|st=0x400000C2|ex=0x00000000|tx=
+SHOTSD4|shotl|f=D15|l=0|n=18|v=0|fo=4
+SHOTSD4|shotli|f=D15|l=0|i=0|b=4,0,70,53|ic=13,0,61,36|s=0x00000000
+SHOTSD4|shotlt|f=D15|l=0|i=0|lb=4,38,70,53|len=11|tx=My Computer
+SHOTSD4|shotli|f=D15|l=0|i=1|b=7,75,68,128|ic=13,75,61,111|s=0x00000000
+SHOTSD4|shotlt|f=D15|l=0|i=1|lb=7,113,68,128|len=11|tx=Recycle Bin
+SHOTSD4|shotli|f=D15|l=0|i=2|b=0,150,75,203|ic=13,150,61,186|s=0x00000000
+SHOTSD4|shotlt|f=D15|l=0|i=2|lb=0,188,75,203|len=34|tx=Supercalifragilisticexpi
+SHOTSD4|shotli|f=D15|l=0|i=3|b=10,225,64,304|ic=13,225,61,261|s=0x00000002
+SHOTSD4|shotlt|f=D15|l=0|i=3|lb=10,263,64,304|len=29|tx=Wonderful Northwind Equi
+SHOTSD4|shotli|f=D15|l=0|i=4|b=10,375,64,467|ic=13,375,61,411|s=0x00000001
+SHOTSD4|shotlt|f=D15|l=0|i=4|lb=10,413,64,467|len=39|tx=Wonderful Northwind Equi
+SHOTSD4|shotli|f=D15|l=0|i=5|b=79,0,145,53|ic=88,0,136,36|s=0x00000000
+SHOTSD4|shotlt|f=D15|l=0|i=5|lb=79,38,145,53|len=10|tx=W62 oooooo
+SHOTSD4|shotli|f=D15|l=0|i=6|b=79,75,146,128|ic=88,75,136,111|s=0x00000000
+SHOTSD4|shotlt|f=D15|l=0|i=6|lb=79,113,146,128|len=11|tx=W63 oooooxi
+SHOTSD4|shotli|f=D15|l=0|i=7|b=78,150,146,203|ic=88,150,136,186|s=0x00000000
+SHOTSD4|shotlt|f=D15|l=0|i=7|lb=78,188,146,203|len=11|tx=W64 ooooooi
+SHOTSD4|shotli|f=D15|l=0|i=8|b=78,225,147,278|ic=88,225,136,261|s=0x00000000
+SHOTSD4|shotlt|f=D15|l=0|i=8|lb=78,263,147,278|len=11|tx=W65 oooooor
+SHOTSD4|shotli|f=D15|l=0|i=9|b=77,300,147,353|ic=88,300,136,336|s=0x00000000
+SHOTSD4|shotlt|f=D15|l=0|i=9|lb=77,338,147,353|len=11|tx=W66 oooooxx
+SHOTSD4|shotli|f=D15|l=0|i=10|b=77,375,148,428|ic=88,375,136,411|s=0x00000000
+SHOTSD4|shotlt|f=D15|l=0|i=10|lb=77,413,148,428|len=11|tx=W67 oooooox
+SHOTSD4|shotli|f=D15|l=0|i=11|b=151,0,223,53|ic=163,0,211,36|s=0x00000000
+SHOTSD4|shotlt|f=D15|l=0|i=11|lb=151,38,223,53|len=11|tx=W68 ooooooo
+SHOTSD4|shotli|f=D15|l=0|i=12|b=151,75,224,128|ic=163,75,211,111|s=0x00000000
+SHOTSD4|shotlt|f=D15|l=0|i=12|lb=151,113,224,128|len=12|tx=W69 ooooooxi
+SHOTSD4|shotli|f=D15|l=0|i=13|b=150,150,224,203|ic=163,150,211,186|s=0x00000000
+SHOTSD4|shotlt|f=D15|l=0|i=13|lb=150,188,224,203|len=12|tx=W70 oooooooi
+SHOTSD4|shotli|f=D15|l=0|i=14|b=150,225,225,278|ic=163,225,211,261|s=0x00000000
+SHOTSD4|shotlt|f=D15|l=0|i=14|lb=150,263,225,278|len=12|tx=W71 ooooooor
+SHOTSD4|shotli|f=D15|l=0|i=15|b=162,300,212,366|ic=163,300,211,336|s=0x00000000
+SHOTSD4|shotlt|f=D15|l=0|i=15|lb=162,338,212,366|len=12|tx=W72 ooooooxx
+SHOTSD4|shotli|f=D15|l=0|i=16|b=162,375,213,441|ic=163,375,211,411|s=0x00000000
+SHOTSD4|shotlt|f=D15|l=0|i=16|lb=162,413,213,441|len=12|tx=W73 ooooooox
+SHOTSD4|shotli|f=D15|l=0|i=17|b=236,0,288,66|ic=238,0,286,36|s=0x00000000
+SHOTSD4|shotlt|f=D15|l=0|i=17|lb=236,38,288,66|len=12|tx=W74 oooooooo
+SHOTSD4|shott|f=D15|n=0|cur=-1
+SHOTSD4|at|want=37,168|got=37,168
+SHOTSD4|state|f=D16|what=long_word
+SHOTSD4|shot|f=D16|file=1|crc=0x593DB75E
+SHOTSD4|shotz|f=D16|i=0|c=Shell_TrayWnd|p=e|r=-2,452,642,482|crc=0x5CBFA201
+SHOTSD4|shotzs|f=D16|i=0|st=0x96840000|ex=0x00000188|own=none
+SHOTSD4|shotz|f=D16|i=1|c=Progman|p=e|r=0,0,640,480|crc=0x593DB75E
+SHOTSD4|shotzs|f=D16|i=1|st=0x96000000|ex=0x00000080|own=none
+SHOTSD4|shotc|f=D16|t=0|i=0|c=Button|id=304|r=2,456,56,478|v=1
+SHOTSD4|shotcs|f=D16|i=0|st=0x54080D80|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D16|t=0|i=1|c=TrayNotifyWnd|id=303|r=575,456,638,478|v=1
+SHOTSD4|shotcs|f=D16|i=1|st=0x56000000|ex=0x00020000|tx=
+SHOTSD4|shotc|f=D16|t=0|i=2|c=TrayClockWClass|id=303|r=577,458,638,478|v=1
+SHOTSD4|shotcs|f=D16|i=2|st=0x54000000|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D16|t=0|i=3|c=MSTaskSwWClass|id=0|r=60,456,571,478|v=1
+SHOTSD4|shotcs|f=D16|i=3|st=0x52000000|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D16|t=0|i=4|c=SysTabControl32|id=1|r=60,456,60,456|v=1
+SHOTSD4|shotcs|f=D16|i=4|st=0x5400A700|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D16|t=1|i=5|c=SHELLDLL_DefView|id=0|r=0,0,640,452|v=1
+SHOTSD4|shotcs|f=D16|i=5|st=0x56010000|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D16|t=1|i=6|c=SysListView32|id=1|r=0,0,640,452|v=1
+SHOTSD4|shotcs|f=D16|i=6|st=0x52002A40|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D16|t=1|i=7|c=SysHeader32|id=0|r=0,0,0,0|v=0
+SHOTSD4|shotcs|f=D16|i=7|st=0x400000C2|ex=0x00000000|tx=
+SHOTSD4|shotl|f=D16|l=0|n=18|v=0|fo=2
+SHOTSD4|shotli|f=D16|l=0|i=0|b=4,0,70,53|ic=13,0,61,36|s=0x00000000
+SHOTSD4|shotlt|f=D16|l=0|i=0|lb=4,38,70,53|len=11|tx=My Computer
+SHOTSD4|shotli|f=D16|l=0|i=1|b=7,75,68,128|ic=13,75,61,111|s=0x00000000
+SHOTSD4|shotlt|f=D16|l=0|i=1|lb=7,113,68,128|len=11|tx=Recycle Bin
+SHOTSD4|shotli|f=D16|l=0|i=2|b=0,150,75,203|ic=13,150,61,186|s=0x00000003
+SHOTSD4|shotlt|f=D16|l=0|i=2|lb=0,188,75,203|len=34|tx=Supercalifragilisticexpi
+SHOTSD4|shotli|f=D16|l=0|i=3|b=10,225,64,304|ic=13,225,61,261|s=0x00000000
+SHOTSD4|shotlt|f=D16|l=0|i=3|lb=10,263,64,304|len=29|tx=Wonderful Northwind Equi
+SHOTSD4|shotli|f=D16|l=0|i=4|b=10,375,64,467|ic=13,375,61,411|s=0x00000000
+SHOTSD4|shotlt|f=D16|l=0|i=4|lb=10,413,64,467|len=39|tx=Wonderful Northwind Equi
+SHOTSD4|shotli|f=D16|l=0|i=5|b=79,0,145,53|ic=88,0,136,36|s=0x00000000
+SHOTSD4|shotlt|f=D16|l=0|i=5|lb=79,38,145,53|len=10|tx=W62 oooooo
+SHOTSD4|shotli|f=D16|l=0|i=6|b=79,75,146,128|ic=88,75,136,111|s=0x00000000
+SHOTSD4|shotlt|f=D16|l=0|i=6|lb=79,113,146,128|len=11|tx=W63 oooooxi
+SHOTSD4|shotli|f=D16|l=0|i=7|b=78,150,146,203|ic=88,150,136,186|s=0x00000000
+SHOTSD4|shotlt|f=D16|l=0|i=7|lb=78,188,146,203|len=11|tx=W64 ooooooi
+SHOTSD4|shotli|f=D16|l=0|i=8|b=78,225,147,278|ic=88,225,136,261|s=0x00000000
+SHOTSD4|shotlt|f=D16|l=0|i=8|lb=78,263,147,278|len=11|tx=W65 oooooor
+SHOTSD4|shotli|f=D16|l=0|i=9|b=77,300,147,353|ic=88,300,136,336|s=0x00000000
+SHOTSD4|shotlt|f=D16|l=0|i=9|lb=77,338,147,353|len=11|tx=W66 oooooxx
+SHOTSD4|shotli|f=D16|l=0|i=10|b=77,375,148,428|ic=88,375,136,411|s=0x00000000
+SHOTSD4|shotlt|f=D16|l=0|i=10|lb=77,413,148,428|len=11|tx=W67 oooooox
+SHOTSD4|shotli|f=D16|l=0|i=11|b=151,0,223,53|ic=163,0,211,36|s=0x00000000
+SHOTSD4|shotlt|f=D16|l=0|i=11|lb=151,38,223,53|len=11|tx=W68 ooooooo
+SHOTSD4|shotli|f=D16|l=0|i=12|b=151,75,224,128|ic=163,75,211,111|s=0x00000000
+SHOTSD4|shotlt|f=D16|l=0|i=12|lb=151,113,224,128|len=12|tx=W69 ooooooxi
+SHOTSD4|shotli|f=D16|l=0|i=13|b=150,150,224,203|ic=163,150,211,186|s=0x00000000
+SHOTSD4|shotlt|f=D16|l=0|i=13|lb=150,188,224,203|len=12|tx=W70 oooooooi
+SHOTSD4|shotli|f=D16|l=0|i=14|b=150,225,225,278|ic=163,225,211,261|s=0x00000000
+SHOTSD4|shotlt|f=D16|l=0|i=14|lb=150,263,225,278|len=12|tx=W71 ooooooor
+SHOTSD4|shotli|f=D16|l=0|i=15|b=162,300,212,366|ic=163,300,211,336|s=0x00000000
+SHOTSD4|shotlt|f=D16|l=0|i=15|lb=162,338,212,366|len=12|tx=W72 ooooooxx
+SHOTSD4|shotli|f=D16|l=0|i=16|b=162,375,213,441|ic=163,375,211,411|s=0x00000000
+SHOTSD4|shotlt|f=D16|l=0|i=16|lb=162,413,213,441|len=12|tx=W73 ooooooox
+SHOTSD4|shotli|f=D16|l=0|i=17|b=236,0,288,66|ic=238,0,286,36|s=0x00000000
+SHOTSD4|shotlt|f=D16|l=0|i=17|lb=236,38,288,66|len=12|tx=W74 oooooooo
+SHOTSD4|shott|f=D16|n=0|cur=-1
+SHOTSD4|front|c=Shell_TrayWnd|ok=1
+SHOTSD4|state|f=D17|what=inactive
+SHOTSD4|shot|f=D17|file=1|crc=0xA815923A
+SHOTSD4|shotz|f=D17|i=0|c=Shell_TrayWnd|p=e|r=-2,452,642,482|crc=0x5CBFA201
+SHOTSD4|shotzs|f=D17|i=0|st=0x96840000|ex=0x00000188|own=none
+SHOTSD4|shotz|f=D17|i=1|c=Progman|p=e|r=0,0,640,480|crc=0xA815923A
+SHOTSD4|shotzs|f=D17|i=1|st=0x96000000|ex=0x00000080|own=none
+SHOTSD4|shotc|f=D17|t=0|i=0|c=Button|id=304|r=2,456,56,478|v=1
+SHOTSD4|shotcs|f=D17|i=0|st=0x54080D80|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D17|t=0|i=1|c=TrayNotifyWnd|id=303|r=575,456,638,478|v=1
+SHOTSD4|shotcs|f=D17|i=1|st=0x56000000|ex=0x00020000|tx=
+SHOTSD4|shotc|f=D17|t=0|i=2|c=TrayClockWClass|id=303|r=577,458,638,478|v=1
+SHOTSD4|shotcs|f=D17|i=2|st=0x54000000|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D17|t=0|i=3|c=MSTaskSwWClass|id=0|r=60,456,571,478|v=1
+SHOTSD4|shotcs|f=D17|i=3|st=0x52000000|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D17|t=0|i=4|c=SysTabControl32|id=1|r=60,456,60,456|v=1
+SHOTSD4|shotcs|f=D17|i=4|st=0x5400A700|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D17|t=1|i=5|c=SHELLDLL_DefView|id=0|r=0,0,640,452|v=1
+SHOTSD4|shotcs|f=D17|i=5|st=0x56010000|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D17|t=1|i=6|c=SysListView32|id=1|r=0,0,640,452|v=1
+SHOTSD4|shotcs|f=D17|i=6|st=0x52002A40|ex=0x00000000|tx=
+SHOTSD4|shotc|f=D17|t=1|i=7|c=SysHeader32|id=0|r=0,0,0,0|v=0
+SHOTSD4|shotcs|f=D17|i=7|st=0x400000C2|ex=0x00000000|tx=
+SHOTSD4|shotl|f=D17|l=0|n=18|v=0|fo=2
+SHOTSD4|shotli|f=D17|l=0|i=0|b=4,0,70,53|ic=13,0,61,36|s=0x00000000
+SHOTSD4|shotlt|f=D17|l=0|i=0|lb=4,38,70,53|len=11|tx=My Computer
+SHOTSD4|shotli|f=D17|l=0|i=1|b=7,75,68,128|ic=13,75,61,111|s=0x00000000
+SHOTSD4|shotlt|f=D17|l=0|i=1|lb=7,113,68,128|len=11|tx=Recycle Bin
+SHOTSD4|shotli|f=D17|l=0|i=2|b=0,150,75,203|ic=13,150,61,186|s=0x00000003
+SHOTSD4|shotlt|f=D17|l=0|i=2|lb=0,188,75,203|len=34|tx=Supercalifragilisticexpi
+SHOTSD4|shotli|f=D17|l=0|i=3|b=10,225,64,304|ic=13,225,61,261|s=0x00000000
+SHOTSD4|shotlt|f=D17|l=0|i=3|lb=10,263,64,304|len=29|tx=Wonderful Northwind Equi
+SHOTSD4|shotli|f=D17|l=0|i=4|b=10,375,64,467|ic=13,375,61,411|s=0x00000000
+SHOTSD4|shotlt|f=D17|l=0|i=4|lb=10,413,64,467|len=39|tx=Wonderful Northwind Equi
+SHOTSD4|shotli|f=D17|l=0|i=5|b=79,0,145,53|ic=88,0,136,36|s=0x00000000
+SHOTSD4|shotlt|f=D17|l=0|i=5|lb=79,38,145,53|len=10|tx=W62 oooooo
+SHOTSD4|shotli|f=D17|l=0|i=6|b=79,75,146,128|ic=88,75,136,111|s=0x00000000
+SHOTSD4|shotlt|f=D17|l=0|i=6|lb=79,113,146,128|len=11|tx=W63 oooooxi
+SHOTSD4|shotli|f=D17|l=0|i=7|b=78,150,146,203|ic=88,150,136,186|s=0x00000000
+SHOTSD4|shotlt|f=D17|l=0|i=7|lb=78,188,146,203|len=11|tx=W64 ooooooi
+SHOTSD4|shotli|f=D17|l=0|i=8|b=78,225,147,278|ic=88,225,136,261|s=0x00000000
+SHOTSD4|shotlt|f=D17|l=0|i=8|lb=78,263,147,278|len=11|tx=W65 oooooor
+SHOTSD4|shotli|f=D17|l=0|i=9|b=77,300,147,353|ic=88,300,136,336|s=0x00000000
+SHOTSD4|shotlt|f=D17|l=0|i=9|lb=77,338,147,353|len=11|tx=W66 oooooxx
+SHOTSD4|shotli|f=D17|l=0|i=10|b=77,375,148,428|ic=88,375,136,411|s=0x00000000
+SHOTSD4|shotlt|f=D17|l=0|i=10|lb=77,413,148,428|len=11|tx=W67 oooooox
+SHOTSD4|shotli|f=D17|l=0|i=11|b=151,0,223,53|ic=163,0,211,36|s=0x00000000
+SHOTSD4|shotlt|f=D17|l=0|i=11|lb=151,38,223,53|len=11|tx=W68 ooooooo
+SHOTSD4|shotli|f=D17|l=0|i=12|b=151,75,224,128|ic=163,75,211,111|s=0x00000000
+SHOTSD4|shotlt|f=D17|l=0|i=12|lb=151,113,224,128|len=12|tx=W69 ooooooxi
+SHOTSD4|shotli|f=D17|l=0|i=13|b=150,150,224,203|ic=163,150,211,186|s=0x00000000
+SHOTSD4|shotlt|f=D17|l=0|i=13|lb=150,188,224,203|len=12|tx=W70 oooooooi
+SHOTSD4|shotli|f=D17|l=0|i=14|b=150,225,225,278|ic=163,225,211,261|s=0x00000000
+SHOTSD4|shotlt|f=D17|l=0|i=14|lb=150,263,225,278|len=12|tx=W71 ooooooor
+SHOTSD4|shotli|f=D17|l=0|i=15|b=162,300,212,366|ic=163,300,211,336|s=0x00000000
+SHOTSD4|shotlt|f=D17|l=0|i=15|lb=162,338,212,366|len=12|tx=W72 ooooooxx
+SHOTSD4|shotli|f=D17|l=0|i=16|b=162,375,213,441|ic=163,375,211,411|s=0x00000000
+SHOTSD4|shotlt|f=D17|l=0|i=16|lb=162,413,213,441|len=12|tx=W73 ooooooox
+SHOTSD4|shotli|f=D17|l=0|i=17|b=236,0,288,66|ic=238,0,286,36|s=0x00000000
+SHOTSD4|shotlt|f=D17|l=0|i=17|lb=236,38,288,66|len=12|tx=W74 oooooooo
+SHOTSD4|shott|f=D17|n=0|cur=-1
+SHOTSD4|deskx|n=16|done=16|notify=1|left=0|restored=1
+SHOTSD4|at|want=37,18|got=37,18
+SHOTSD4|at|want=600,420|got=600,420
+SHOTSD4|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+SHOTSD4|env2|when=end|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSD4|mouse|n=0
+W95T|SHOTSD4|PASS

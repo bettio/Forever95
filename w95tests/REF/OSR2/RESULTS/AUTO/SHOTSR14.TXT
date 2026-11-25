@@ -1,0 +1,48 @@
+SHOTSR14|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+SHOTSR14|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSR14|keysave|existed=1|n=2
+SHOTSR14|fixture|made=1
+SHOTSR14|launch|f=REGEDIT.EXE|ok=1|w=set
+SHOTSR14|place|r=40,40,520,382
+SHOTSR14|place|r=40,40,600,420
+SHOTSR14|tree|want=My Computer|got=My Computer|same=1
+SHOTSR14|tree|want=HKEY_CURRENT_USER|got=HKEY_CURRENT_USER|same=1
+SHOTSR14|tree|want=W95TREG|got=W95TREG|same=1
+SHOTSR14|state|f=R44|what=rename_taken
+SHOTSR14|shot|f=R44|file=1|crc=0xF1B9855A
+SHOTSR14|shotw|f=R44|c=#32770|r=125,202,520,321|crc=0x390AD004
+SHOTSR14|shotw|f=R44|c=RegEdit_RegEdit|r=40,40,600,420|crc=0xDA7AC350
+SHOTSR14|box|f=R44|found=1|own=1|len=20|tx=Error Renaming Value
+SHOTSR14|boxt|k=0|at=0|c=Button|id=2|len=2|tx=OK
+SHOTSR14|boxt|k=1|at=0|c=Static|id=10|len=3|tx=?_
+SHOTSR14|boxt|k=2|at=0|c=Static|id=65535|len=93|tx=Cannot rename Bin:  The 
+SHOTSR14|boxt|k=2|at=24|tx=specified value name alr
+SHOTSR14|boxt|k=2|at=48|tx=eady exists. Type anothe
+SHOTSR14|boxt|k=2|at=72|tx=r name and try again.
+SHOTSR14|keyshow|when=renamed|open=1|n=4
+SHOTSR14|kv|n=Str|t=1|len=11|tx=Hello W95T
+SHOTSR14|kv|n=Bin|t=3|len=4|b=010203FE
+SHOTSR14|kv|n=Dw|t=4|len=4|v=0x0000002A
+SHOTSR14|kv|n=Empty|t=3|len=0|b=
+SHOTSR14|keysub|when=renamed|i=0|k=Sub One
+SHOTSR14|keysub|when=renamed|i=1|k=Sub Two
+SHOTSR14|at|want=172,118|got=172,118
+SHOTSR14|at|want=305,144|got=305,144
+SHOTSR14|state|f=R45|what=new_string_value
+SHOTSR14|shot|f=R45|file=1|crc=0xE50B9F61
+SHOTSR14|shotw|f=R45|c=RegEdit_RegEdit|r=40,40,600,420|crc=0x6B34DDEE
+SHOTSR14|keyshow|when=new|open=1|n=5
+SHOTSR14|kv|n=Str|t=1|len=11|tx=Hello W95T
+SHOTSR14|kv|n=Bin|t=3|len=4|b=010203FE
+SHOTSR14|kv|n=Dw|t=4|len=4|v=0x0000002A
+SHOTSR14|kv|n=Empty|t=3|len=0|b=
+SHOTSR14|kv|n=New Value #1|t=1|len=1|tx=
+SHOTSR14|keysub|when=new|i=0|k=Sub One
+SHOTSR14|keysub|when=new|i=1|k=Sub Two
+SHOTSR14|exit|code=0x00000000
+SHOTSR14|fixture|dropped=1
+SHOTSR14|keyrestore|existed=1|dropped=0|written=2
+SHOTSR14|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+SHOTSR14|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSR14|mouse|n=0
+W95T|SHOTSR14|PASS

@@ -398,6 +398,45 @@ first machine's, which differ from those only in LINK's time stamp. SHOTS.EXE is
 second boot's build; the traces of its other modes came from builds that differ only in
 the two modes taken again.
 
+A tenth run, on the ninth run's machine with WinRAR 2.00's installer copied in, ran
+RUN10.LST under Program Manager; its traces are kept only as a noise floor, since three
+of its probes were mended before the run's second part. That part, again a copy made to
+run Explorer, built the suite anew and, under Program Manager, ran RUN10P and then
+RUN10.LST: 12 of 12. Its Q93WRAR (run as Q93WRAR, Q93OEM, Q93THRD, Q93PRIO, Q93FEXE,
+Q93DDE, Q93SHR and Q93OPEN) and Q94RAR (run as Q94RAR, Q94XTRC, Q94UNRAR and Q94CLEAN,
+which install WinRAR 2.00, extract with it and take it away again) are new and come from
+that boot. With Explorer as the shell, a boot with the clock set to 10:00 started
+TSTRUNW, which ran RUN10E: SHOTSD3, SHOTSA5, SHOTSE5, SHOTSA6 and SHOTSW3 join SHOTS's
+modes, and Q94PM (Program Manager's DDE as Explorer answers it) is new: 6 of 6.
+
+An eleventh run, on the tenth run's machine with a fresh second disk, ran RUN11.LST
+under Program Manager. Q96RISK's child hung on Windows 95 with a 32 KB MENUEX template
+(its `exc` case), which stopped the list there with 39 entries passed; the 15 entries
+after it ran in a second boot of the same build (RUN11T, which adds only that list):
+15 of 15. Q95ACT2 (run as Q95ACT2, Q95OWN, Q95ACT3, Q95TYPES, Q95SWCH2, Q95SWCH3,
+Q95HOOK2, Q95MINR, Q95MSLP and Q95ARRG), Q96MENU2 (as Q96MENU2, Q96MENU3, Q96HOVR,
+Q96HOVX and Q96THRD), Q97USER3 with Q97CUI (as Q97USER3, Q97BUTN, Q97EDIT, Q97IDLE,
+Q97IDLE2, Q97RUN2 and Q97END2), Q97SEND2 (as Q97SEND2, Q97DDE2, Q97THUMB, Q97LOAD3,
+Q97HUNG and Q97SHEX), Q98WAIT (and Q98WAIT2), Q98REG (and Q98BFF), Q98SHL3 (and
+Q98SHL4), Q99CDLG2 (as Q99KEYS, Q99KEYS2, Q99CDLG2, Q99FLAGS, Q99CDLG3, Q99WFORM and
+Q99COLOR) and Q99OPEN2 (as Q99OPEN2, Q99OPEN3 and Q99OPEN4) are new, as are SHOTS's
+modes SHOTSR7 to SHOTSR11, SHOTSR13 and SHOTSR14, which photograph the Registry Editor.
+Q96RISK's trace is not kept.
+
+The run's second part, a copy of that machine made to run Explorer, ran the same build
+(`runauto.bat`, never built again). Under Program Manager with the clock at 09:00 it ran
+RUN11P, 5 of 5: SHOTSP2, Q95SPI and Q95STUP (Q95TRAY2's) and Q98TZ (Q98EXPL's) are new.
+Q95STUP's two StartUp shortcuts started Q95TRAY2 by themselves at Explorer's first start;
+those traces are not kept here. With Explorer as the shell and the clock at 10:00,
+TSTRUNW ran RUN11E: 62 of 62. Its SHOTSS to SHOTSS4, taken again with the Start menu's
+Suspend item hidden, are not kept; SHOTSD4, SHOTSD5, SHOTSV4 to SHOTSV6, SHOTSS5,
+SHOTSS6, SHOTSW4 to SHOTSW22, SHOTSE6, SHOTSE7, SHOTSR12, SHOTSA7 to SHOTSA10 and SHOTSB4
+and SHOTSB5 join SHOTS's modes, and Q95TRAY2 (as Q95LNCH, Q95PRES, Q95MALL, Q95UNDO,
+Q95BTNS, Q95TIPS, Q95TIP25, Q95TIP90, Q95SMAL, Q95CUR, Q95CURW, Q95ZOOMT, Q95ICON and
+Q95APPB), Q98EXPL (as Q98SHLE and Q98NOT1 to Q98NOT4), Q99BARE2 and Q98PM2 (as Q98PM2,
+Q98PM3 and Q98PMX) are new. SHOTS.EXE is now this run's build; the traces of its older
+modes came from earlier builds whose modes it keeps unchanged.
+
 The photographs themselves show Windows 95's fonts, icons and cursors, so they are
 not kept here: the traces of SHOTSU, SHOTS, NPAD2 and GALLERY hold only each
 window's class, rectangle and a CRC of its pixels. COMCTL32's own pictures, such as

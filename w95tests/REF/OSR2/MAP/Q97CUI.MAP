@@ -1,0 +1,42 @@
+ Q97CUI
+
+ Timestamp is 6b06ce7f (Wed Nov 25 12:03:11 2026)
+
+ Preferred load address is 00400000
+
+ Start         Length     Name                   Class
+ 0001:00000000 0000036fH .text                   CODE
+ 0002:00000000 0000007eH .data                   DATA
+ 0003:00000000 00000014H .idata$2                DATA
+ 0003:00000014 00000014H .idata$3                DATA
+ 0003:00000028 00000034H .idata$4                DATA
+ 0003:0000005c 00000034H .idata$5                DATA
+ 0003:00000090 000000daH .idata$6                DATA
+
+  Address         Publics by Value              Rva+Base   Lib:Object
+
+ 0001:0000023d       _w95t_entry                0040123d f Q97CUI.OBJ
+ 0003:00000000       KERNEL32_IMPORT_DESCRIPTOR 00403000   kernel32:KERNEL32.dll
+ 0003:00000014       NULL_IMPORT_DESCRIPTOR     00403014   kernel32:KERNEL32.dll
+ 0003:0000005c       __imp__SetConsoleTitleA@4  0040305c   kernel32:KERNEL32.dll
+ 0003:00000060       __imp__Sleep@4             00403060   kernel32:KERNEL32.dll
+ 0003:00000064       __imp__GetProcAddress@8    00403064   kernel32:KERNEL32.dll
+ 0003:00000068       __imp__LoadLibraryA@4      00403068   kernel32:KERNEL32.dll
+ 0003:0000006c       __imp__ExitProcess@4       0040306c   kernel32:KERNEL32.dll
+ 0003:00000070       __imp__GetTickCount@0      00403070   kernel32:KERNEL32.dll
+ 0003:00000074       __imp__GetCommandLineA@0   00403074   kernel32:KERNEL32.dll
+ 0003:00000078       __imp__lstrcpyA@8          00403078   kernel32:KERNEL32.dll
+ 0003:0000007c       __imp__GetCurrentThreadId@0 0040307c   kernel32:KERNEL32.dll
+ 0003:00000080       __imp__GetCurrentProcessId@0 00403080   kernel32:KERNEL32.dll
+ 0003:00000084       __imp__MapViewOfFile@20    00403084   kernel32:KERNEL32.dll
+ 0003:00000088       __imp__CreateFileMappingA@24 00403088   kernel32:KERNEL32.dll
+ 0003:0000008c       \177KERNEL32_NULL_THUNK_DATA 0040308c   kernel32:KERNEL32.dll
+
+ entry point at        0001:0000023d
+
+ Static symbols
+
+ 0001:00000000       _q97_number                00401000 f Q97CUI.OBJ
+ 0001:000000f4       _q97_ask                   004010f4 f Q97CUI.OBJ
+
+FIXUPS: 1247 10d

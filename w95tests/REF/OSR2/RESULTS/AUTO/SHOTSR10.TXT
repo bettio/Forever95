@@ -1,0 +1,51 @@
+SHOTSR10|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+SHOTSR10|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSR10|keysave|existed=1|n=2
+SHOTSR10|fixture|made=1
+SHOTSR10|odd|set=1
+SHOTSR10|launch|f=REGEDIT.EXE|ok=1|w=set
+SHOTSR10|place|r=40,40,520,382
+SHOTSR10|place|r=40,40,600,420
+SHOTSR10|tree|want=My Computer|got=My Computer|same=1
+SHOTSR10|tree|want=HKEY_CURRENT_USER|got=HKEY_CURRENT_USER|same=1
+SHOTSR10|tree|want=W95TREG|got=W95TREG|same=1
+SHOTSR10|state|f=R39|what=string_okayed
+SHOTSR10|shot|f=R39|file=1|crc=0x9E1DAEC7
+SHOTSR10|shotw|f=R39|c=RegEdit_RegEdit|r=40,40,600,420|crc=0xE4AF8968
+SHOTSR10|keyshow|when=string|open=1|n=5
+SHOTSR10|kv|n=Str|t=1|len=13|tx=Changed text
+SHOTSR10|kv|n=Bin|t=3|len=4|b=010203FE
+SHOTSR10|kv|n=Dw|t=4|len=4|v=0x0000002A
+SHOTSR10|kv|n=Empty|t=3|len=0|b=
+SHOTSR10|kv|n=Odd|t=4|len=3|b=010203
+SHOTSR10|keysub|when=string|i=0|k=Sub One
+SHOTSR10|keysub|when=string|i=1|k=Sub Two
+SHOTSR10|state|f=R40|what=odd_dword
+SHOTSR10|shot|f=R40|file=1|crc=0xE23DBE32
+SHOTSR10|shotw|f=R40|c=#32770|r=92,121,456,435|crc=0x3B361AA3
+SHOTSR10|shotw|f=R40|c=RegEdit_RegEdit|r=40,40,600,420|crc=0x576FF5A8
+SHOTSR10|box|f=R40|found=1|own=1|len=17|tx=Edit Binary Value
+SHOTSR10|boxt|k=0|at=0|c=Static|id=65535|len=12|tx=&Value data:
+SHOTSR10|boxt|k=1|at=0|c=Button|id=1|len=2|tx=OK
+SHOTSR10|boxt|k=2|at=0|c=Button|id=2|len=6|tx=Cancel
+SHOTSR10|boxt|k=3|at=0|c=Static|id=65535|len=12|tx=Value &name:
+SHOTSR10|boxt|k=4|at=0|c=Edit|id=1000|len=3|tx=Odd
+SHOTSR10|state|f=R41|what=dword_too_big
+SHOTSR10|shot|f=R41|file=1|crc=0xF9657B6D
+SHOTSR10|shotw|f=R41|c=RegEdit_RegEdit|r=40,40,600,420|crc=0x3AF30985
+SHOTSR10|box|f=R41|found=0|own=0|len=0|tx=
+SHOTSR10|keyshow|when=dword|open=1|n=5
+SHOTSR10|kv|n=Str|t=1|len=13|tx=Changed text
+SHOTSR10|kv|n=Bin|t=3|len=4|b=010203FE
+SHOTSR10|kv|n=Dw|t=4|len=4|v=0x0000002A
+SHOTSR10|kv|n=Empty|t=3|len=0|b=
+SHOTSR10|kv|n=Odd|t=4|len=3|b=010203
+SHOTSR10|keysub|when=dword|i=0|k=Sub One
+SHOTSR10|keysub|when=dword|i=1|k=Sub Two
+SHOTSR10|exit|code=0x00000000
+SHOTSR10|fixture|dropped=1
+SHOTSR10|keyrestore|existed=1|dropped=0|written=2
+SHOTSR10|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+SHOTSR10|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSR10|mouse|n=0
+W95T|SHOTSR10|PASS

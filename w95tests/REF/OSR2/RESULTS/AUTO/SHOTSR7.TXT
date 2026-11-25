@@ -1,0 +1,63 @@
+SHOTSR7|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+SHOTSR7|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSR7|keysave|existed=1|n=2
+SHOTSR7|launch|f=REGEDIT.EXE|ok=1|w=set
+SHOTSR7|place|r=40,40,520,382
+SHOTSR7|place|r=40,40,600,420
+SHOTSR7|state|f=R32|what=connect_nosuch
+SHOTSR7|shot|f=R32|file=1|crc=0xBCB5DB19
+SHOTSR7|shotw|f=R32|c=#32770|r=128,198,517,324|crc=0xE63E6F44
+SHOTSR7|shotw|f=R32|c=RegEdit_RegEdit|r=40,40,600,420|crc=0x54DBA764
+SHOTSR7|box|f=R32|found=1|own=1|len=33|tx=Error Connecting Network
+SHOTSR7|boxt|k=0|at=0|c=Button|id=2|len=2|tx=OK
+SHOTSR7|boxt|k=1|at=0|c=Static|id=10|len=3|tx=?_
+SHOTSR7|boxt|k=2|at=0|c=Static|id=65535|len=177|tx=Unable to connect to Nos
+SHOTSR7|boxt|k=2|at=24|tx=uch.  Make sure that thi
+SHOTSR7|boxt|k=2|at=48|tx=s computer is on the net
+SHOTSR7|boxt|k=2|at=72|tx=work, has remote adminis
+SHOTSR7|boxt|k=2|at=96|tx=tration enabled, and tha
+SHOTSR7|boxt|k=2|at=120|tx=t both computers are run
+SHOTSR7|boxt|k=2|at=144|tx=ning the remote registry
+SHOTSR7|boxt|k=2|at=168|tx= service.
+SHOTSR7|shotv|f=R32|found=1|n=7|v=1
+SHOTSR7|shotvi|f=R32|i=0|s=0x00000062|ch=1|c=1|r=38,0,104,16|tx=My Computer
+SHOTSR7|shotvi|f=R32|i=1|s=0x00000000|ch=1|c=0|r=57,16,181,32|tx=HKEY_CLASSES_ROOT
+SHOTSR7|shotvi|f=R32|i=2|s=0x00000000|ch=1|c=0|r=57,32,185,48|tx=HKEY_CURRENT_USER
+SHOTSR7|shotvi|f=R32|i=3|s=0x00000000|ch=1|c=0|r=57,48,185,64|tx=HKEY_LOCAL_MACHINE
+SHOTSR7|shotvi|f=R32|i=4|s=0x00000000|ch=1|c=0|r=57,64,133,80|tx=HKEY_USERS
+SHOTSR7|shotvi|f=R32|i=5|s=0x00000000|ch=1|c=0|r=57,80,195,96|tx=HKEY_CURRENT_CONFIG
+SHOTSR7|shotvi|f=R32|i=6|s=0x00000000|ch=1|c=0|r=57,96,154,112|tx=HKEY_DYN_DATA
+SHOTSR7|box|f=after|found=0|own=0|len=0|tx=
+SHOTSR7|typename|len=6
+SHOTSR7|state|f=R33|what=connect_self
+SHOTSR7|shot|f=R33|file=1|crc=0x322798A7
+SHOTSR7|shotw|f=R33|c=#32770|r=183,202,464,321|crc=0x00F5A007
+SHOTSR7|shotw|f=R33|c=RegEdit_RegEdit|r=40,40,600,420|crc=0x543BF29A
+SHOTSR7|box|f=R33|found=1|own=1|len=33|tx=Error Connecting Network
+SHOTSR7|boxt|k=0|at=0|c=Button|id=2|len=2|tx=OK
+SHOTSR7|boxt|k=1|at=0|c=Static|id=10|len=3|tx=?_
+SHOTSR7|boxt|k=2|at=0|c=Static|id=65535|len=40|tx=You cannot connect to yo
+SHOTSR7|boxt|k=2|at=24|tx=ur own computer.
+SHOTSR7|shotv|f=R33|found=1|n=7|v=1
+SHOTSR7|shotvi|f=R33|i=0|s=0x00000062|ch=1|c=1|r=38,0,104,16|tx=My Computer
+SHOTSR7|shotvi|f=R33|i=1|s=0x00000000|ch=1|c=0|r=57,16,181,32|tx=HKEY_CLASSES_ROOT
+SHOTSR7|shotvi|f=R33|i=2|s=0x00000000|ch=1|c=0|r=57,32,185,48|tx=HKEY_CURRENT_USER
+SHOTSR7|shotvi|f=R33|i=3|s=0x00000000|ch=1|c=0|r=57,48,185,64|tx=HKEY_LOCAL_MACHINE
+SHOTSR7|shotvi|f=R33|i=4|s=0x00000000|ch=1|c=0|r=57,64,133,80|tx=HKEY_USERS
+SHOTSR7|shotvi|f=R33|i=5|s=0x00000000|ch=1|c=0|r=57,80,195,96|tx=HKEY_CURRENT_CONFIG
+SHOTSR7|shotvi|f=R33|i=6|s=0x00000000|ch=1|c=0|r=57,96,154,112|tx=HKEY_DYN_DATA
+SHOTSR7|at|want=332,226|got=332,226
+SHOTSR7|state|f=R34|what=browse
+SHOTSR7|shot|f=R34|file=1|crc=0x0EBE4197
+SHOTSR7|shotw|f=R34|c=#32770|r=164,145,488,476|crc=0xD696C392
+SHOTSR7|shotw|f=R34|c=#32770|r=92,121,385,252|crc=0x5FC9B27C
+SHOTSR7|shotw|f=R34|c=RegEdit_RegEdit|r=40,40,600,420|crc=0xC8CEB9A2
+SHOTSR7|shotv|f=R34|found=1|n=2|v=1
+SHOTSR7|shotvi|f=R34|i=0|s=0x00000062|ch=1|c=1|r=38,0,152,16|tx=Network Neighborhood
+SHOTSR7|shotvi|f=R34|i=1|s=0x00000000|ch=1|c=0|r=57,16,131,32|tx=Entire Network
+SHOTSR7|exit|code=0x00000000
+SHOTSR7|keyrestore|existed=1|dropped=0|written=2
+SHOTSR7|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+SHOTSR7|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSR7|mouse|n=0
+W95T|SHOTSR7|PASS

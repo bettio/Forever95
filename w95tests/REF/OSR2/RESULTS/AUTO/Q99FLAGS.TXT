@@ -1,0 +1,1022 @@
+Q99FLAGS|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q99FLAGS|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q99FLAGS|bind|cd=set|sh=set|open=1|save=1|find=1|color=1|font=1|ext=1|pidl=1|chg=1
+Q99FLAGS|reg|ok=1|apart=1
+Q99FLAGS|fix|made=7|of=7|dir=1
+Q99FLAGS|recent|n=1|over=0
+Q99FLAGS|docs|f=start|k=docs|had=1|n=2|over=0
+Q99FLAGS|regw|when=before|xs=13|xv=2|ss=6|rv=2
+Q99FLAGS|owner|w=set
+Q99FLAGS|link|made=1|n=54|t0=C:\WINDOWS\Start Menu\Pr|t1=ograms\Accessories\Notep
+Q99FLAGS|phase|p=sr
+Q99FLAGS|hki|c=sr|i=0|l=same|ch=1|st=0x40000444|rc=0,0,0,0|pv=0|pr=24,43,450,335
+Q99FLAGS|hkn|c=sr|i=1|cd=INITDONE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=sr|i=2|fi=1|sp=1|t0=
+Q99FLAGS|hky|c=sr|i=3|fo=19|t0=C:\WINDOWS\DESKTOP
+Q99FLAGS|hkn|c=sr|i=4|cd=FOLDERCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=sr|i=5|fi=1|sp=1|t0=
+Q99FLAGS|hky|c=sr|i=6|fo=12|t0=C:\W95T\Q99
+Q99FLAGS|hkn|c=sr|i=7|cd=SELCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=sr|i=8|fi=1|sp=1|t0=
+Q99FLAGS|dlg|f=sr|t=Save As|rc=24,43,450,328|st=0x96C820C4|ex=0x00010501
+Q99FLAGS|dlgc|f=sr|cl=0,0,420,260|off=4,23|u=6,13
+Q99FLAGS|dlgo|f=sr|own=ow|oc=W95T_Q99|fg=dlg|act=dlg
+Q99FLAGS|dlgk|f=sr|foc=1152|fc=Edit|def=0x534B0001
+Q99FLAGS|dlgf|f=sr|font=set|face=MS Sans Serif|h=-11|w=400
+Q99FLAGS|ctl|f=sr|d=0|i=0|c=Static|id=1091|st=0x50020100|rc=11,10,73,23
+Q99FLAGS|cts|f=sr|d=0|i=0|ex=0x00000004|v=1|e=1|n=9|t0=Save &in:
+Q99FLAGS|ctl|f=sr|d=0|i=1|c=ComboBox|id=1137|st=0x50010213|rc=75,5,282,27
+Q99FLAGS|cts|f=sr|d=0|i=1|ex=0x00000004|v=1|e=1|n=3|t0=Q99
+Q99FLAGS|ctl|f=sr|d=0|i=2|c=Static|id=1088|st=0x40000000|rc=282,3,405,31
+Q99FLAGS|cts|f=sr|d=0|i=2|ex=0x00000004|v=0|e=1|n=0|t0=
+Q99FLAGS|ctl|f=sr|d=0|i=3|c=ListBox|id=1120|st=0x40000303|rc=6,33,414,171
+Q99FLAGS|cts|f=sr|d=0|i=3|ex=0x00000204|v=0|e=1|n=0|t0=
+Q99FLAGS|ctl|f=sr|d=0|i=4|c=SHELLDLL_DefView|id=1121|st=0x56010000|rc=6,33,414,171
+Q99FLAGS|cts|f=sr|d=0|i=4|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=sr|d=1|i=0|c=SysListView32|id=1|st=0x52000247|rc=6,33,414,171
+Q99FLAGS|cts|f=sr|d=1|i=0|ex=0x00000200|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=sr|d=0|i=5|c=Static|id=1090|st=0x50020100|rc=8,182,62,195
+Q99FLAGS|cts|f=sr|d=0|i=5|ex=0x00000004|v=1|e=1|n=11|t0=File &name:
+Q99FLAGS|ctl|f=sr|d=0|i=6|c=Edit|id=1152|st=0x50010080|rc=81,179,314,199
+Q99FLAGS|cts|f=sr|d=0|i=6|ex=0x00000204|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=sr|d=0|i=7|c=Static|id=1089|st=0x50020100|rc=8,208,77,221
+Q99FLAGS|cts|f=sr|d=0|i=7|ex=0x00000004|v=1|e=1|n=14|t0=Save as &type:
+Q99FLAGS|ctl|f=sr|d=0|i=8|c=ComboBox|id=1136|st=0x50010203|rc=81,205,314,226
+Q99FLAGS|cts|f=sr|d=0|i=8|ex=0x00000004|v=1|e=1|n=22|t0=Text Documents (*.txt)
+Q99FLAGS|ctl|f=sr|d=0|i=9|c=Button|id=1040|st=0x50010003|rc=81,236,192,252
+Q99FLAGS|cts|f=sr|d=0|i=9|ex=0x00000004|v=1|e=1|k=0|n=18|t0=Open as &read-only
+Q99FLAGS|ctl|f=sr|d=0|i=10|c=Button|id=1|st=0x50010001|rc=333,179,408,202
+Q99FLAGS|cts|f=sr|d=0|i=10|ex=0x00000004|v=1|e=1|k=0|n=5|t0=&Save
+Q99FLAGS|ctl|f=sr|d=0|i=11|c=Button|id=2|st=0x50010000|rc=333,208,408,231
+Q99FLAGS|cts|f=sr|d=0|i=11|ex=0x00000004|v=1|e=1|k=0|n=6|t0=Cancel
+Q99FLAGS|ctl|f=sr|d=0|i=12|c=Button|id=1038|st=0x48010000|rc=333,236,408,259
+Q99FLAGS|cts|f=sr|d=0|i=12|ex=0x00000004|v=0|e=0|k=0|n=5|t0=&Help
+Q99FLAGS|ctl|f=sr|d=0|i=13|c=ToolbarWindow32|id=1|st=0x50000145|rc=282,3,405,31
+Q99FLAGS|cts|f=sr|d=0|i=13|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=sr|d=0|i=14|c=#32770|id=0|st=0x50000444|rc=0,0,0,260
+Q99FLAGS|cts|f=sr|d=0|i=14|ex=0x00010000|v=1|e=1|n=0|t0=
+Q99FLAGS|shot|f=Q99F01|file=1|crc=0x4C9A0881
+Q99FLAGS|shotw|f=Q99F01|c=#32770|r=24,43,450,328|crc=0x39DCC100
+Q99FLAGS|shotw|f=Q99F01|c=W95T_Q99|r=20,20,220,140|crc=0xE8C91638
+Q99FLAGS|chk|f=sr|set=1|now=1
+Q99FLAGS|name|f=sr|r=1|t=NEW
+Q99FLAGS|act|f=sr|a=ok|r=0
+Q99FLAGS|hkn|c=sr|i=9|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=sr|i=10|fi=1|sp=4|t0=NEW
+Q99FLAGS|hkr|c=sr|i=11|m=FILEOK|w=0x00000000|l=0x0065F882
+Q99FLAGS|hk|c=sr|i=12|m=DESTROY
+Q99FLAGS|ret|f=sr|r=1|err=0|ext=0x00000000|st=4|of=4|pt=4|ht=2|gd=0|left=0
+Q99FLAGS|ofn|f=sr|n=19|t0=C:\W95T\Q99\NEW.txt
+Q99FLAGS|ofn2|f=sr|off=12|ext=16|fi=1|fl=0x00080821
+Q99FLAGS|ofn3|f=sr|ti=NEW.txt
+Q99FLAGS|cwd|f=sr|same=0|n=11|t0=C:\W95T\Q99
+Q99FLAGS|rec|f=sr|del=1|n=7|t0=New.lnk
+Q99FLAGS|time|p=sr|ms=1292
+Q99FLAGS|phase|p=lt
+Q99FLAGS|hki|c=lt|i=0|l=same|ch=1|st=0x40000444|rc=0,0,0,0|pv=0|pr=24,43,450,335
+Q99FLAGS|hkn|c=lt|i=1|cd=INITDONE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=lt|i=2|fi=1|sp=1|t0=
+Q99FLAGS|hky|c=lt|i=3|fo=19|t0=C:\WINDOWS\DESKTOP
+Q99FLAGS|hkn|c=lt|i=4|cd=FOLDERCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=lt|i=5|fi=1|sp=1|t0=
+Q99FLAGS|hky|c=lt|i=6|fo=12|t0=C:\W95T\Q99
+Q99FLAGS|hkn|c=lt|i=7|cd=SELCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=lt|i=8|fi=1|sp=1|t0=
+Q99FLAGS|dlg|f=lt|t=Open|rc=24,43,450,307|st=0x96C820C4|ex=0x00010501
+Q99FLAGS|dlgc|f=lt|cl=0,0,420,239|off=4,23|u=6,13
+Q99FLAGS|dlgo|f=lt|own=ow|oc=W95T_Q99|fg=dlg|act=dlg
+Q99FLAGS|dlgk|f=lt|foc=1152|fc=Edit|def=0x534B0001
+Q99FLAGS|dlgf|f=lt|font=set|face=MS Sans Serif|h=-11|w=400
+Q99FLAGS|ctl|f=lt|d=0|i=0|c=Static|id=1091|st=0x50020100|rc=11,10,73,23
+Q99FLAGS|cts|f=lt|d=0|i=0|ex=0x00000004|v=1|e=1|n=9|t0=Look &in:
+Q99FLAGS|ctl|f=lt|d=0|i=1|c=ComboBox|id=1137|st=0x50010213|rc=75,5,282,27
+Q99FLAGS|cts|f=lt|d=0|i=1|ex=0x00000004|v=1|e=1|n=3|t0=Q99
+Q99FLAGS|ctl|f=lt|d=0|i=2|c=Static|id=1088|st=0x40000000|rc=282,3,405,31
+Q99FLAGS|cts|f=lt|d=0|i=2|ex=0x00000004|v=0|e=1|n=0|t0=
+Q99FLAGS|ctl|f=lt|d=0|i=3|c=ListBox|id=1120|st=0x40000303|rc=6,33,414,171
+Q99FLAGS|cts|f=lt|d=0|i=3|ex=0x00000204|v=0|e=1|n=0|t0=
+Q99FLAGS|ctl|f=lt|d=0|i=4|c=SHELLDLL_DefView|id=1121|st=0x56010000|rc=6,33,414,171
+Q99FLAGS|cts|f=lt|d=0|i=4|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=lt|d=1|i=0|c=SysListView32|id=1|st=0x52000247|rc=6,33,414,171
+Q99FLAGS|cts|f=lt|d=1|i=0|ex=0x00000200|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=lt|d=0|i=5|c=Static|id=1090|st=0x50020100|rc=8,182,62,195
+Q99FLAGS|cts|f=lt|d=0|i=5|ex=0x00000004|v=1|e=1|n=11|t0=File &name:
+Q99FLAGS|ctl|f=lt|d=0|i=6|c=Edit|id=1152|st=0x50010080|rc=81,179,314,199
+Q99FLAGS|cts|f=lt|d=0|i=6|ex=0x00000204|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=lt|d=0|i=7|c=Static|id=1089|st=0x50020100|rc=8,208,77,221
+Q99FLAGS|cts|f=lt|d=0|i=7|ex=0x00000004|v=1|e=1|n=15|t0=Files of &type:
+Q99FLAGS|ctl|f=lt|d=0|i=8|c=ComboBox|id=1136|st=0x50010203|rc=81,205,314,226
+Q99FLAGS|cts|f=lt|d=0|i=8|ex=0x00000004|v=1|e=1|n=15|t0=All Files (*.*)
+Q99FLAGS|ctl|f=lt|d=0|i=9|c=Button|id=1040|st=0x48010003|rc=81,236,192,252
+Q99FLAGS|cts|f=lt|d=0|i=9|ex=0x00000004|v=0|e=0|k=0|n=18|t0=Open as &read-only
+Q99FLAGS|ctl|f=lt|d=0|i=10|c=Button|id=1|st=0x50010001|rc=333,179,408,202
+Q99FLAGS|cts|f=lt|d=0|i=10|ex=0x00000004|v=1|e=1|k=0|n=5|t0=&Open
+Q99FLAGS|ctl|f=lt|d=0|i=11|c=Button|id=2|st=0x50010000|rc=333,208,408,231
+Q99FLAGS|cts|f=lt|d=0|i=11|ex=0x00000004|v=1|e=1|k=0|n=6|t0=Cancel
+Q99FLAGS|ctl|f=lt|d=0|i=12|c=Button|id=1038|st=0x48010000|rc=333,236,408,259
+Q99FLAGS|cts|f=lt|d=0|i=12|ex=0x00000004|v=0|e=0|k=0|n=5|t0=&Help
+Q99FLAGS|ctl|f=lt|d=0|i=13|c=ToolbarWindow32|id=1|st=0x50000145|rc=282,3,405,31
+Q99FLAGS|cts|f=lt|d=0|i=13|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=lt|d=0|i=14|c=#32770|id=0|st=0x50000444|rc=0,0,0,239
+Q99FLAGS|cts|f=lt|d=0|i=14|ex=0x00010000|v=1|e=1|n=0|t0=
+Q99FLAGS|name|f=lt|r=1|t=LINK.LNK
+Q99FLAGS|act|f=lt|a=ok|r=0
+Q99FLAGS|hkn|c=lt|i=9|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=lt|i=10|fi=1|sp=9|t0=LINK.LNK
+Q99FLAGS|hkr|c=lt|i=11|m=FILEOK|w=0x00000000|l=0x0065F882
+Q99FLAGS|hk|c=lt|i=12|m=DESTROY
+Q99FLAGS|ret|f=lt|r=1|err=0|ext=0x00000000|st=3|of=3|pt=3|ht=2|gd=0|left=0
+Q99FLAGS|ofn|f=lt|n=22|t0=C:\WINDOWS\NOTEPAD.EXE
+Q99FLAGS|ofn2|f=lt|off=11|ext=19|fi=1|fl=0x00081824
+Q99FLAGS|ofn3|f=lt|ti=NOTEPAD.EXE
+Q99FLAGS|cwd|f=lt|same=0|n=10|t0=C:\WINDOWS
+Q99FLAGS|time|p=lt|ms=1144
+Q99FLAGS|phase|p=ltn
+Q99FLAGS|hki|c=ltn|i=0|l=same|ch=1|st=0x40000444|rc=0,0,0,0|pv=0|pr=24,43,450,335
+Q99FLAGS|hkn|c=ltn|i=1|cd=INITDONE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=ltn|i=2|fi=1|sp=1|t0=
+Q99FLAGS|hky|c=ltn|i=3|fo=19|t0=C:\WINDOWS\DESKTOP
+Q99FLAGS|hkn|c=ltn|i=4|cd=FOLDERCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=ltn|i=5|fi=1|sp=1|t0=
+Q99FLAGS|hky|c=ltn|i=6|fo=12|t0=C:\W95T\Q99
+Q99FLAGS|hkn|c=ltn|i=7|cd=SELCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=ltn|i=8|fi=1|sp=1|t0=
+Q99FLAGS|dlg|f=ltn|t=Open|rc=24,43,450,307|st=0x96C820C4|ex=0x00010501
+Q99FLAGS|dlgc|f=ltn|cl=0,0,420,239|off=4,23|u=6,13
+Q99FLAGS|dlgo|f=ltn|own=ow|oc=W95T_Q99|fg=dlg|act=dlg
+Q99FLAGS|dlgk|f=ltn|foc=1152|fc=Edit|def=0x534B0001
+Q99FLAGS|dlgf|f=ltn|font=set|face=MS Sans Serif|h=-11|w=400
+Q99FLAGS|ctl|f=ltn|d=0|i=0|c=Static|id=1091|st=0x50020100|rc=11,10,73,23
+Q99FLAGS|cts|f=ltn|d=0|i=0|ex=0x00000004|v=1|e=1|n=9|t0=Look &in:
+Q99FLAGS|ctl|f=ltn|d=0|i=1|c=ComboBox|id=1137|st=0x50010213|rc=75,5,282,27
+Q99FLAGS|cts|f=ltn|d=0|i=1|ex=0x00000004|v=1|e=1|n=3|t0=Q99
+Q99FLAGS|ctl|f=ltn|d=0|i=2|c=Static|id=1088|st=0x40000000|rc=282,3,405,31
+Q99FLAGS|cts|f=ltn|d=0|i=2|ex=0x00000004|v=0|e=1|n=0|t0=
+Q99FLAGS|ctl|f=ltn|d=0|i=3|c=ListBox|id=1120|st=0x40000303|rc=6,33,414,171
+Q99FLAGS|cts|f=ltn|d=0|i=3|ex=0x00000204|v=0|e=1|n=0|t0=
+Q99FLAGS|ctl|f=ltn|d=0|i=4|c=SHELLDLL_DefView|id=1121|st=0x56010000|rc=6,33,414,171
+Q99FLAGS|cts|f=ltn|d=0|i=4|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=ltn|d=1|i=0|c=SysListView32|id=1|st=0x52000247|rc=6,33,414,171
+Q99FLAGS|cts|f=ltn|d=1|i=0|ex=0x00000200|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=ltn|d=0|i=5|c=Static|id=1090|st=0x50020100|rc=8,182,62,195
+Q99FLAGS|cts|f=ltn|d=0|i=5|ex=0x00000004|v=1|e=1|n=11|t0=File &name:
+Q99FLAGS|ctl|f=ltn|d=0|i=6|c=Edit|id=1152|st=0x50010080|rc=81,179,314,199
+Q99FLAGS|cts|f=ltn|d=0|i=6|ex=0x00000204|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=ltn|d=0|i=7|c=Static|id=1089|st=0x50020100|rc=8,208,77,221
+Q99FLAGS|cts|f=ltn|d=0|i=7|ex=0x00000004|v=1|e=1|n=15|t0=Files of &type:
+Q99FLAGS|ctl|f=ltn|d=0|i=8|c=ComboBox|id=1136|st=0x50010203|rc=81,205,314,226
+Q99FLAGS|cts|f=ltn|d=0|i=8|ex=0x00000004|v=1|e=1|n=15|t0=All Files (*.*)
+Q99FLAGS|ctl|f=ltn|d=0|i=9|c=Button|id=1040|st=0x48010003|rc=81,236,192,252
+Q99FLAGS|cts|f=ltn|d=0|i=9|ex=0x00000004|v=0|e=0|k=0|n=18|t0=Open as &read-only
+Q99FLAGS|ctl|f=ltn|d=0|i=10|c=Button|id=1|st=0x50010001|rc=333,179,408,202
+Q99FLAGS|cts|f=ltn|d=0|i=10|ex=0x00000004|v=1|e=1|k=0|n=5|t0=&Open
+Q99FLAGS|ctl|f=ltn|d=0|i=11|c=Button|id=2|st=0x50010000|rc=333,208,408,231
+Q99FLAGS|cts|f=ltn|d=0|i=11|ex=0x00000004|v=1|e=1|k=0|n=6|t0=Cancel
+Q99FLAGS|ctl|f=ltn|d=0|i=12|c=Button|id=1038|st=0x48010000|rc=333,236,408,259
+Q99FLAGS|cts|f=ltn|d=0|i=12|ex=0x00000004|v=0|e=0|k=0|n=5|t0=&Help
+Q99FLAGS|ctl|f=ltn|d=0|i=13|c=ToolbarWindow32|id=1|st=0x50000145|rc=282,3,405,31
+Q99FLAGS|cts|f=ltn|d=0|i=13|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=ltn|d=0|i=14|c=#32770|id=0|st=0x50000444|rc=0,0,0,239
+Q99FLAGS|cts|f=ltn|d=0|i=14|ex=0x00010000|v=1|e=1|n=0|t0=
+Q99FLAGS|name|f=ltn|r=1|t=LINK.LNK
+Q99FLAGS|act|f=ltn|a=ok|r=0
+Q99FLAGS|hkn|c=ltn|i=9|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=ltn|i=10|fi=1|sp=9|t0=LINK.LNK
+Q99FLAGS|hkr|c=ltn|i=11|m=FILEOK|w=0x00000000|l=0x0065F882
+Q99FLAGS|hk|c=ltn|i=12|m=DESTROY
+Q99FLAGS|ret|f=ltn|r=1|err=0|ext=0x00000000|st=3|of=3|pt=3|ht=2|gd=0|left=0
+Q99FLAGS|ofn|f=ltn|n=20|t0=C:\W95T\Q99\LINK.LNK
+Q99FLAGS|ofn2|f=ltn|off=12|ext=17|fi=1|fl=0x00181824
+Q99FLAGS|ofn3|f=ltn|ti=LINK.LNK
+Q99FLAGS|cwd|f=ltn|same=0|n=11|t0=C:\W95T\Q99
+Q99FLAGS|time|p=ltn|ms=1039
+Q99FLAGS|phase|p=ls
+Q99FLAGS|hki|c=ls|i=0|l=same|ch=1|st=0x40000444|rc=0,0,0,0|pv=0|pr=24,43,450,335
+Q99FLAGS|hkn|c=ls|i=1|cd=INITDONE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=ls|i=2|fi=1|sp=1|t0=
+Q99FLAGS|hky|c=ls|i=3|fo=19|t0=C:\WINDOWS\DESKTOP
+Q99FLAGS|hkn|c=ls|i=4|cd=FOLDERCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=ls|i=5|fi=1|sp=1|t0=
+Q99FLAGS|hky|c=ls|i=6|fo=12|t0=C:\W95T\Q99
+Q99FLAGS|hkn|c=ls|i=7|cd=SELCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=ls|i=8|fi=1|sp=1|t0=
+Q99FLAGS|dlg|f=ls|t=Open|rc=24,43,450,307|st=0x96C820C4|ex=0x00010501
+Q99FLAGS|dlgc|f=ls|cl=0,0,420,239|off=4,23|u=6,13
+Q99FLAGS|dlgo|f=ls|own=ow|oc=W95T_Q99|fg=dlg|act=dlg
+Q99FLAGS|dlgk|f=ls|foc=1152|fc=Edit|def=0x534B0001
+Q99FLAGS|dlgf|f=ls|font=set|face=MS Sans Serif|h=-11|w=400
+Q99FLAGS|ctl|f=ls|d=0|i=0|c=Static|id=1091|st=0x50020100|rc=11,10,73,23
+Q99FLAGS|cts|f=ls|d=0|i=0|ex=0x00000004|v=1|e=1|n=9|t0=Look &in:
+Q99FLAGS|ctl|f=ls|d=0|i=1|c=ComboBox|id=1137|st=0x50010213|rc=75,5,282,27
+Q99FLAGS|cts|f=ls|d=0|i=1|ex=0x00000004|v=1|e=1|n=3|t0=Q99
+Q99FLAGS|ctl|f=ls|d=0|i=2|c=Static|id=1088|st=0x40000000|rc=282,3,405,31
+Q99FLAGS|cts|f=ls|d=0|i=2|ex=0x00000004|v=0|e=1|n=0|t0=
+Q99FLAGS|ctl|f=ls|d=0|i=3|c=ListBox|id=1120|st=0x40000303|rc=6,33,414,171
+Q99FLAGS|cts|f=ls|d=0|i=3|ex=0x00000204|v=0|e=1|n=0|t0=
+Q99FLAGS|ctl|f=ls|d=0|i=4|c=SHELLDLL_DefView|id=1121|st=0x56010000|rc=6,33,414,171
+Q99FLAGS|cts|f=ls|d=0|i=4|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=ls|d=1|i=0|c=SysListView32|id=1|st=0x52000247|rc=6,33,414,171
+Q99FLAGS|cts|f=ls|d=1|i=0|ex=0x00000200|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=ls|d=0|i=5|c=Static|id=1090|st=0x50020100|rc=8,182,62,195
+Q99FLAGS|cts|f=ls|d=0|i=5|ex=0x00000004|v=1|e=1|n=11|t0=File &name:
+Q99FLAGS|ctl|f=ls|d=0|i=6|c=Edit|id=1152|st=0x50010080|rc=81,179,314,199
+Q99FLAGS|cts|f=ls|d=0|i=6|ex=0x00000204|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=ls|d=0|i=7|c=Static|id=1089|st=0x50020100|rc=8,208,77,221
+Q99FLAGS|cts|f=ls|d=0|i=7|ex=0x00000004|v=1|e=1|n=15|t0=Files of &type:
+Q99FLAGS|ctl|f=ls|d=0|i=8|c=ComboBox|id=1136|st=0x50010203|rc=81,205,314,226
+Q99FLAGS|cts|f=ls|d=0|i=8|ex=0x00000004|v=1|e=1|n=15|t0=All Files (*.*)
+Q99FLAGS|ctl|f=ls|d=0|i=9|c=Button|id=1040|st=0x48010003|rc=81,236,192,252
+Q99FLAGS|cts|f=ls|d=0|i=9|ex=0x00000004|v=0|e=0|k=0|n=18|t0=Open as &read-only
+Q99FLAGS|ctl|f=ls|d=0|i=10|c=Button|id=1|st=0x50010001|rc=333,179,408,202
+Q99FLAGS|cts|f=ls|d=0|i=10|ex=0x00000004|v=1|e=1|k=0|n=5|t0=&Open
+Q99FLAGS|ctl|f=ls|d=0|i=11|c=Button|id=2|st=0x50010000|rc=333,208,408,231
+Q99FLAGS|cts|f=ls|d=0|i=11|ex=0x00000004|v=1|e=1|k=0|n=6|t0=Cancel
+Q99FLAGS|ctl|f=ls|d=0|i=12|c=Button|id=1038|st=0x48010000|rc=333,236,408,259
+Q99FLAGS|cts|f=ls|d=0|i=12|ex=0x00000004|v=0|e=0|k=0|n=5|t0=&Help
+Q99FLAGS|ctl|f=ls|d=0|i=13|c=ToolbarWindow32|id=1|st=0x50000145|rc=282,3,405,31
+Q99FLAGS|cts|f=ls|d=0|i=13|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=ls|d=0|i=14|c=#32770|id=0|st=0x50000444|rc=0,0,0,239
+Q99FLAGS|cts|f=ls|d=0|i=14|ex=0x00010000|v=1|e=1|n=0|t0=
+Q99FLAGS|sel|f=ls|nm=Link|lv=set|i=4|cnt=8|n=0|t0=
+Q99FLAGS|hkn|c=ls|i=9|cd=SELCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=ls|i=10|fi=1|sp=9|t0=Link.lnk
+Q99FLAGS|act|f=ls|a=focus|lv=set|now=1
+Q99FLAGS|act|f=ls|a=ok|r=0
+Q99FLAGS|hkn|c=ls|i=11|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=ls|i=12|fi=1|sp=9|t0=Link.lnk
+Q99FLAGS|hkr|c=ls|i=13|m=FILEOK|w=0x00000000|l=0x0065F86E
+Q99FLAGS|hk|c=ls|i=14|m=DESTROY
+Q99FLAGS|ret|f=ls|r=1|err=0|ext=0x00000000|st=4|of=4|pt=4|ht=2|gd=0|left=0
+Q99FLAGS|ofn|f=ls|n=22|t0=C:\WINDOWS\NOTEPAD.EXE
+Q99FLAGS|ofn2|f=ls|off=11|ext=19|fi=1|fl=0x00081824
+Q99FLAGS|ofn3|f=ls|ti=NOTEPAD.EXE
+Q99FLAGS|cwd|f=ls|same=0|n=10|t0=C:\WINDOWS
+Q99FLAGS|time|p=ls|ms=1319
+Q99FLAGS|phase|p=lsn
+Q99FLAGS|hki|c=lsn|i=0|l=same|ch=1|st=0x40000444|rc=0,0,0,0|pv=0|pr=24,43,450,335
+Q99FLAGS|hkn|c=lsn|i=1|cd=INITDONE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=lsn|i=2|fi=1|sp=1|t0=
+Q99FLAGS|hky|c=lsn|i=3|fo=19|t0=C:\WINDOWS\DESKTOP
+Q99FLAGS|hkn|c=lsn|i=4|cd=FOLDERCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=lsn|i=5|fi=1|sp=1|t0=
+Q99FLAGS|hky|c=lsn|i=6|fo=12|t0=C:\W95T\Q99
+Q99FLAGS|hkn|c=lsn|i=7|cd=SELCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=lsn|i=8|fi=1|sp=1|t0=
+Q99FLAGS|dlg|f=lsn|t=Open|rc=24,43,450,307|st=0x96C820C4|ex=0x00010501
+Q99FLAGS|dlgc|f=lsn|cl=0,0,420,239|off=4,23|u=6,13
+Q99FLAGS|dlgo|f=lsn|own=ow|oc=W95T_Q99|fg=dlg|act=dlg
+Q99FLAGS|dlgk|f=lsn|foc=1152|fc=Edit|def=0x534B0001
+Q99FLAGS|dlgf|f=lsn|font=set|face=MS Sans Serif|h=-11|w=400
+Q99FLAGS|ctl|f=lsn|d=0|i=0|c=Static|id=1091|st=0x50020100|rc=11,10,73,23
+Q99FLAGS|cts|f=lsn|d=0|i=0|ex=0x00000004|v=1|e=1|n=9|t0=Look &in:
+Q99FLAGS|ctl|f=lsn|d=0|i=1|c=ComboBox|id=1137|st=0x50010213|rc=75,5,282,27
+Q99FLAGS|cts|f=lsn|d=0|i=1|ex=0x00000004|v=1|e=1|n=3|t0=Q99
+Q99FLAGS|ctl|f=lsn|d=0|i=2|c=Static|id=1088|st=0x40000000|rc=282,3,405,31
+Q99FLAGS|cts|f=lsn|d=0|i=2|ex=0x00000004|v=0|e=1|n=0|t0=
+Q99FLAGS|ctl|f=lsn|d=0|i=3|c=ListBox|id=1120|st=0x40000303|rc=6,33,414,171
+Q99FLAGS|cts|f=lsn|d=0|i=3|ex=0x00000204|v=0|e=1|n=0|t0=
+Q99FLAGS|ctl|f=lsn|d=0|i=4|c=SHELLDLL_DefView|id=1121|st=0x56010000|rc=6,33,414,171
+Q99FLAGS|cts|f=lsn|d=0|i=4|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=lsn|d=1|i=0|c=SysListView32|id=1|st=0x52000247|rc=6,33,414,171
+Q99FLAGS|cts|f=lsn|d=1|i=0|ex=0x00000200|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=lsn|d=0|i=5|c=Static|id=1090|st=0x50020100|rc=8,182,62,195
+Q99FLAGS|cts|f=lsn|d=0|i=5|ex=0x00000004|v=1|e=1|n=11|t0=File &name:
+Q99FLAGS|ctl|f=lsn|d=0|i=6|c=Edit|id=1152|st=0x50010080|rc=81,179,314,199
+Q99FLAGS|cts|f=lsn|d=0|i=6|ex=0x00000204|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=lsn|d=0|i=7|c=Static|id=1089|st=0x50020100|rc=8,208,77,221
+Q99FLAGS|cts|f=lsn|d=0|i=7|ex=0x00000004|v=1|e=1|n=15|t0=Files of &type:
+Q99FLAGS|ctl|f=lsn|d=0|i=8|c=ComboBox|id=1136|st=0x50010203|rc=81,205,314,226
+Q99FLAGS|cts|f=lsn|d=0|i=8|ex=0x00000004|v=1|e=1|n=15|t0=All Files (*.*)
+Q99FLAGS|ctl|f=lsn|d=0|i=9|c=Button|id=1040|st=0x48010003|rc=81,236,192,252
+Q99FLAGS|cts|f=lsn|d=0|i=9|ex=0x00000004|v=0|e=0|k=0|n=18|t0=Open as &read-only
+Q99FLAGS|ctl|f=lsn|d=0|i=10|c=Button|id=1|st=0x50010001|rc=333,179,408,202
+Q99FLAGS|cts|f=lsn|d=0|i=10|ex=0x00000004|v=1|e=1|k=0|n=5|t0=&Open
+Q99FLAGS|ctl|f=lsn|d=0|i=11|c=Button|id=2|st=0x50010000|rc=333,208,408,231
+Q99FLAGS|cts|f=lsn|d=0|i=11|ex=0x00000004|v=1|e=1|k=0|n=6|t0=Cancel
+Q99FLAGS|ctl|f=lsn|d=0|i=12|c=Button|id=1038|st=0x48010000|rc=333,236,408,259
+Q99FLAGS|cts|f=lsn|d=0|i=12|ex=0x00000004|v=0|e=0|k=0|n=5|t0=&Help
+Q99FLAGS|ctl|f=lsn|d=0|i=13|c=ToolbarWindow32|id=1|st=0x50000145|rc=282,3,405,31
+Q99FLAGS|cts|f=lsn|d=0|i=13|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=lsn|d=0|i=14|c=#32770|id=0|st=0x50000444|rc=0,0,0,239
+Q99FLAGS|cts|f=lsn|d=0|i=14|ex=0x00010000|v=1|e=1|n=0|t0=
+Q99FLAGS|sel|f=lsn|nm=Link|lv=set|i=4|cnt=8|n=0|t0=
+Q99FLAGS|hkn|c=lsn|i=9|cd=SELCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=lsn|i=10|fi=1|sp=9|t0=Link.lnk
+Q99FLAGS|act|f=lsn|a=focus|lv=set|now=1
+Q99FLAGS|act|f=lsn|a=ok|r=0
+Q99FLAGS|hkn|c=lsn|i=11|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=lsn|i=12|fi=1|sp=9|t0=Link.lnk
+Q99FLAGS|hkr|c=lsn|i=13|m=FILEOK|w=0x00000000|l=0x0065F86E
+Q99FLAGS|hk|c=lsn|i=14|m=DESTROY
+Q99FLAGS|ret|f=lsn|r=1|err=0|ext=0x00000000|st=4|of=4|pt=4|ht=2|gd=0|left=0
+Q99FLAGS|ofn|f=lsn|n=20|t0=C:\W95T\Q99\Link.lnk
+Q99FLAGS|ofn2|f=lsn|off=12|ext=17|fi=1|fl=0x00181824
+Q99FLAGS|ofn3|f=lsn|ti=Link.lnk
+Q99FLAGS|cwd|f=lsn|same=0|n=11|t0=C:\W95T\Q99
+Q99FLAGS|time|p=lsn|ms=1290
+Q99FLAGS|phase|p=v0
+Q99FLAGS|hki|c=v0|i=0|l=same|ch=1|st=0x40000444|rc=0,0,0,0|pv=0|pr=24,43,450,335
+Q99FLAGS|hkn|c=v0|i=1|cd=INITDONE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=v0|i=2|fi=1|sp=1|t0=
+Q99FLAGS|hky|c=v0|i=3|fo=19|t0=C:\WINDOWS\DESKTOP
+Q99FLAGS|hkn|c=v0|i=4|cd=FOLDERCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=v0|i=5|fi=1|sp=1|t0=
+Q99FLAGS|hky|c=v0|i=6|fo=12|t0=C:\W95T\Q99
+Q99FLAGS|hkn|c=v0|i=7|cd=SELCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=v0|i=8|fi=1|sp=1|t0=
+Q99FLAGS|dlg|f=v0|t=Save As|rc=24,43,450,307|st=0x96C820C4|ex=0x00010501
+Q99FLAGS|dlgc|f=v0|cl=0,0,420,239|off=4,23|u=6,13
+Q99FLAGS|dlgo|f=v0|own=ow|oc=W95T_Q99|fg=dlg|act=dlg
+Q99FLAGS|dlgk|f=v0|foc=1152|fc=Edit|def=0x534B0001
+Q99FLAGS|dlgf|f=v0|font=set|face=MS Sans Serif|h=-11|w=400
+Q99FLAGS|ctl|f=v0|d=0|i=0|c=Static|id=1091|st=0x50020100|rc=11,10,73,23
+Q99FLAGS|cts|f=v0|d=0|i=0|ex=0x00000004|v=1|e=1|n=9|t0=Save &in:
+Q99FLAGS|ctl|f=v0|d=0|i=1|c=ComboBox|id=1137|st=0x50010213|rc=75,5,282,27
+Q99FLAGS|cts|f=v0|d=0|i=1|ex=0x00000004|v=1|e=1|n=3|t0=Q99
+Q99FLAGS|ctl|f=v0|d=0|i=2|c=Static|id=1088|st=0x40000000|rc=282,3,405,31
+Q99FLAGS|cts|f=v0|d=0|i=2|ex=0x00000004|v=0|e=1|n=0|t0=
+Q99FLAGS|ctl|f=v0|d=0|i=3|c=ListBox|id=1120|st=0x40000303|rc=6,33,414,171
+Q99FLAGS|cts|f=v0|d=0|i=3|ex=0x00000204|v=0|e=1|n=0|t0=
+Q99FLAGS|ctl|f=v0|d=0|i=4|c=SHELLDLL_DefView|id=1121|st=0x56010000|rc=6,33,414,171
+Q99FLAGS|cts|f=v0|d=0|i=4|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=v0|d=1|i=0|c=SysListView32|id=1|st=0x52000247|rc=6,33,414,171
+Q99FLAGS|cts|f=v0|d=1|i=0|ex=0x00000200|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=v0|d=0|i=5|c=Static|id=1090|st=0x50020100|rc=8,182,62,195
+Q99FLAGS|cts|f=v0|d=0|i=5|ex=0x00000004|v=1|e=1|n=11|t0=File &name:
+Q99FLAGS|ctl|f=v0|d=0|i=6|c=Edit|id=1152|st=0x50010080|rc=81,179,314,199
+Q99FLAGS|cts|f=v0|d=0|i=6|ex=0x00000204|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=v0|d=0|i=7|c=Static|id=1089|st=0x50020100|rc=8,208,77,221
+Q99FLAGS|cts|f=v0|d=0|i=7|ex=0x00000004|v=1|e=1|n=14|t0=Save as &type:
+Q99FLAGS|ctl|f=v0|d=0|i=8|c=ComboBox|id=1136|st=0x50010203|rc=81,205,314,226
+Q99FLAGS|cts|f=v0|d=0|i=8|ex=0x00000004|v=1|e=1|n=22|t0=Text Documents (*.txt)
+Q99FLAGS|ctl|f=v0|d=0|i=9|c=Button|id=1040|st=0x48010003|rc=81,236,192,252
+Q99FLAGS|cts|f=v0|d=0|i=9|ex=0x00000004|v=0|e=0|k=0|n=18|t0=Open as &read-only
+Q99FLAGS|ctl|f=v0|d=0|i=10|c=Button|id=1|st=0x50010001|rc=333,179,408,202
+Q99FLAGS|cts|f=v0|d=0|i=10|ex=0x00000004|v=1|e=1|k=0|n=5|t0=&Save
+Q99FLAGS|ctl|f=v0|d=0|i=11|c=Button|id=2|st=0x50010000|rc=333,208,408,231
+Q99FLAGS|cts|f=v0|d=0|i=11|ex=0x00000004|v=1|e=1|k=0|n=6|t0=Cancel
+Q99FLAGS|ctl|f=v0|d=0|i=12|c=Button|id=1038|st=0x48010000|rc=333,236,408,259
+Q99FLAGS|cts|f=v0|d=0|i=12|ex=0x00000004|v=0|e=0|k=0|n=5|t0=&Help
+Q99FLAGS|ctl|f=v0|d=0|i=13|c=ToolbarWindow32|id=1|st=0x50000145|rc=282,3,405,31
+Q99FLAGS|cts|f=v0|d=0|i=13|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=v0|d=0|i=14|c=#32770|id=0|st=0x50000444|rc=0,0,0,239
+Q99FLAGS|cts|f=v0|d=0|i=14|ex=0x00010000|v=1|e=1|n=0|t0=
+Q99FLAGS|name|f=v0|r=1|t=A<B
+Q99FLAGS|act|f=v0|a=ok|r=0
+Q99FLAGS|dlg|f=v0b|t=Save As|rc=227,202,421,321|st=0x94C801C5|ex=0x00010101
+Q99FLAGS|dlgc|f=v0b|cl=0,0,188,94|off=203,159|u=6,13
+Q99FLAGS|dlgo|f=v0b|own=dlg|oc=#32770|fg=dlg|act=dlg
+Q99FLAGS|dlgk|f=v0b|foc=2|fc=Button|def=0x534B0001
+Q99FLAGS|dlgf|f=v0b|font=set|face=MS Sans Serif|h=-11|w=400
+Q99FLAGS|ctl|f=v0b|d=0|i=0|c=Button|id=2|st=0x50030001|rc=56,60,131,83
+Q99FLAGS|cts|f=v0b|d=0|i=0|ex=0x00000004|v=1|e=1|k=0|n=2|t0=OK
+Q99FLAGS|ctl|f=v0b|d=0|i=1|c=Static|id=10|st=0x50020003|rc=11,11,43,43
+Q99FLAGS|cts|f=v0b|d=0|i=1|ex=0x00000004|v=1|e=1|n=3|t0=??
+Q99FLAGS|ctl|f=v0b|d=0|i=2|c=Static|id=65535|st=0x50022080|rc=59,15,179,43
+Q99FLAGS|cts|f=v0b|d=0|i=2|ex=0x00000004|v=1|e=1|n=43|t0=c:\w95t\q99\a<b?This fil
+Q99FLAGS|tx|f=v0b|d=0|i=2|p=1|t1=ename is not valid.
+Q99FLAGS|shot|f=Q99F02|file=1|crc=0x97F6395C
+Q99FLAGS|shotw|f=Q99F02|c=#32770|r=227,202,421,321|crc=0xCE142B57
+Q99FLAGS|shotw|f=Q99F02|c=#32770|r=24,43,450,307|crc=0xE9BB0648
+Q99FLAGS|shotw|f=Q99F02|c=W95T_Q99|r=20,20,220,140|crc=0x8C556DF3
+Q99FLAGS|ans|f=v0|want=1|id=2
+Q99FLAGS|st|f=v0|ro=0|fi=1|n=3|t0=A<B
+Q99FLAGS|stf|f=v0|r=12|n=11|t0=C:\W95T\Q99
+Q99FLAGS|lvn|f=v0|n=5|view=3|st=0x52000247
+Q99FLAGS|lvi|f=v0|i=0|s=0x00000001|rc=0,0,112,17|n=3|t0=Sub
+Q99FLAGS|lvi|f=v0|i=1|s=0x00000000|rc=0,17,112,34|n=1|t0=A
+Q99FLAGS|lvi|f=v0|i=2|s=0x00000000|rc=0,34,112,51|n=1|t0=B
+Q99FLAGS|lvi|f=v0|i=3|s=0x00000000|rc=0,51,112,68|n=4|t0=Lock
+Q99FLAGS|lvi|f=v0|i=4|s=0x00000000|rc=0,68,112,85|n=14|t0=Long File Name
+Q99FLAGS|cbn|f=v0|id=1137|n=5|sel=4|ih=16|eh=16|s=1
+Q99FLAGS|cbi|f=v0|id=1137|i=0|d=big|len=7|n=7|t0=Desktop
+Q99FLAGS|cbd|f=v0|id=1137|i=0|w0=p|w1=0|w2=p|w3=p|w4=0|w5=1
+Q99FLAGS|cbi|f=v0|id=1137|i=1|d=big|len=11|n=11|t0=My Computer
+Q99FLAGS|cbd|f=v0|id=1137|i=1|w0=p|w1=0|w2=p|w3=p|w4=1|w5=2
+Q99FLAGS|cbi|f=v0|id=1137|i=2|d=big|len=5|n=5|t0= (C:)
+Q99FLAGS|cbd|f=v0|id=1137|i=2|w0=p|w1=0|w2=p|w3=p|w4=2|w5=2
+Q99FLAGS|cbi|f=v0|id=1137|i=3|d=big|len=4|n=4|t0=W95t
+Q99FLAGS|cbd|f=v0|id=1137|i=3|w0=p|w1=0|w2=p|w3=p|w4=3|w5=2
+Q99FLAGS|cbi|f=v0|id=1137|i=4|d=big|len=3|n=3|t0=Q99
+Q99FLAGS|cbd|f=v0|id=1137|i=4|w0=p|w1=0|w2=p|w3=p|w4=4|w5=2
+Q99FLAGS|act|f=v0|a=cancel|r=0
+Q99FLAGS|hk|c=v0|i=9|m=DESTROY
+Q99FLAGS|ret|f=v0|r=0|err=0|ext=0x00000000|st=6|of=6|pt=6|ht=4|gd=0|left=0
+Q99FLAGS|ofn|f=v0|n=0|t0=
+Q99FLAGS|ofn2|f=v0|off=0|ext=0|fi=1|fl=0x00080824
+Q99FLAGS|ofn3|f=v0|ti=
+Q99FLAGS|cwd|f=v0|same=0|n=11|t0=C:\W95T\Q99
+Q99FLAGS|time|p=v0|ms=1829
+Q99FLAGS|phase|p=v1
+Q99FLAGS|hki|c=v1|i=0|l=same|ch=1|st=0x40000444|rc=0,0,0,0|pv=0|pr=24,43,450,335
+Q99FLAGS|hkn|c=v1|i=1|cd=INITDONE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=v1|i=2|fi=1|sp=1|t0=
+Q99FLAGS|hky|c=v1|i=3|fo=19|t0=C:\WINDOWS\DESKTOP
+Q99FLAGS|hkn|c=v1|i=4|cd=FOLDERCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=v1|i=5|fi=1|sp=1|t0=
+Q99FLAGS|hky|c=v1|i=6|fo=12|t0=C:\W95T\Q99
+Q99FLAGS|hkn|c=v1|i=7|cd=SELCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=v1|i=8|fi=1|sp=1|t0=
+Q99FLAGS|dlg|f=v1|t=Save As|rc=24,43,450,307|st=0x96C820C4|ex=0x00010501
+Q99FLAGS|dlgc|f=v1|cl=0,0,420,239|off=4,23|u=6,13
+Q99FLAGS|dlgo|f=v1|own=ow|oc=W95T_Q99|fg=dlg|act=dlg
+Q99FLAGS|dlgk|f=v1|foc=1152|fc=Edit|def=0x534B0001
+Q99FLAGS|dlgf|f=v1|font=set|face=MS Sans Serif|h=-11|w=400
+Q99FLAGS|ctl|f=v1|d=0|i=0|c=Static|id=1091|st=0x50020100|rc=11,10,73,23
+Q99FLAGS|cts|f=v1|d=0|i=0|ex=0x00000004|v=1|e=1|n=9|t0=Save &in:
+Q99FLAGS|ctl|f=v1|d=0|i=1|c=ComboBox|id=1137|st=0x50010213|rc=75,5,282,27
+Q99FLAGS|cts|f=v1|d=0|i=1|ex=0x00000004|v=1|e=1|n=3|t0=Q99
+Q99FLAGS|ctl|f=v1|d=0|i=2|c=Static|id=1088|st=0x40000000|rc=282,3,405,31
+Q99FLAGS|cts|f=v1|d=0|i=2|ex=0x00000004|v=0|e=1|n=0|t0=
+Q99FLAGS|ctl|f=v1|d=0|i=3|c=ListBox|id=1120|st=0x40000303|rc=6,33,414,171
+Q99FLAGS|cts|f=v1|d=0|i=3|ex=0x00000204|v=0|e=1|n=0|t0=
+Q99FLAGS|ctl|f=v1|d=0|i=4|c=SHELLDLL_DefView|id=1121|st=0x56010000|rc=6,33,414,171
+Q99FLAGS|cts|f=v1|d=0|i=4|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=v1|d=1|i=0|c=SysListView32|id=1|st=0x52000247|rc=6,33,414,171
+Q99FLAGS|cts|f=v1|d=1|i=0|ex=0x00000200|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=v1|d=0|i=5|c=Static|id=1090|st=0x50020100|rc=8,182,62,195
+Q99FLAGS|cts|f=v1|d=0|i=5|ex=0x00000004|v=1|e=1|n=11|t0=File &name:
+Q99FLAGS|ctl|f=v1|d=0|i=6|c=Edit|id=1152|st=0x50010080|rc=81,179,314,199
+Q99FLAGS|cts|f=v1|d=0|i=6|ex=0x00000204|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=v1|d=0|i=7|c=Static|id=1089|st=0x50020100|rc=8,208,77,221
+Q99FLAGS|cts|f=v1|d=0|i=7|ex=0x00000004|v=1|e=1|n=14|t0=Save as &type:
+Q99FLAGS|ctl|f=v1|d=0|i=8|c=ComboBox|id=1136|st=0x50010203|rc=81,205,314,226
+Q99FLAGS|cts|f=v1|d=0|i=8|ex=0x00000004|v=1|e=1|n=22|t0=Text Documents (*.txt)
+Q99FLAGS|ctl|f=v1|d=0|i=9|c=Button|id=1040|st=0x48010003|rc=81,236,192,252
+Q99FLAGS|cts|f=v1|d=0|i=9|ex=0x00000004|v=0|e=0|k=0|n=18|t0=Open as &read-only
+Q99FLAGS|ctl|f=v1|d=0|i=10|c=Button|id=1|st=0x50010001|rc=333,179,408,202
+Q99FLAGS|cts|f=v1|d=0|i=10|ex=0x00000004|v=1|e=1|k=0|n=5|t0=&Save
+Q99FLAGS|ctl|f=v1|d=0|i=11|c=Button|id=2|st=0x50010000|rc=333,208,408,231
+Q99FLAGS|cts|f=v1|d=0|i=11|ex=0x00000004|v=1|e=1|k=0|n=6|t0=Cancel
+Q99FLAGS|ctl|f=v1|d=0|i=12|c=Button|id=1038|st=0x48010000|rc=333,236,408,259
+Q99FLAGS|cts|f=v1|d=0|i=12|ex=0x00000004|v=0|e=0|k=0|n=5|t0=&Help
+Q99FLAGS|ctl|f=v1|d=0|i=13|c=ToolbarWindow32|id=1|st=0x50000145|rc=282,3,405,31
+Q99FLAGS|cts|f=v1|d=0|i=13|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=v1|d=0|i=14|c=#32770|id=0|st=0x50000444|rc=0,0,0,239
+Q99FLAGS|cts|f=v1|d=0|i=14|ex=0x00010000|v=1|e=1|n=0|t0=
+Q99FLAGS|name|f=v1|r=1|t=A<B
+Q99FLAGS|act|f=v1|a=ok|r=0
+Q99FLAGS|hkn|c=v1|i=9|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=v1|i=10|fi=1|sp=4|t0=A<B
+Q99FLAGS|hkr|c=v1|i=11|m=FILEOK|w=0x00000000|l=0x0065F882
+Q99FLAGS|hk|c=v1|i=12|m=DESTROY
+Q99FLAGS|ret|f=v1|r=1|err=0|ext=0x00000000|st=3|of=3|pt=3|ht=2|gd=0|left=0
+Q99FLAGS|ofn|f=v1|n=15|t0=C:\W95T\Q99\A<B
+Q99FLAGS|ofn2|f=v1|off=65531|ext=15|fi=1|fl=0x00080924
+Q99FLAGS|ofn3|f=v1|ti=
+Q99FLAGS|cwd|f=v1|same=0|n=11|t0=C:\W95T\Q99
+Q99FLAGS|time|p=v1|ms=1028
+Q99FLAGS|phase|p=t0
+Q99FLAGS|hki|c=t0|i=0|l=same|ch=1|st=0x40000444|rc=0,0,0,0|pv=0|pr=24,43,450,335
+Q99FLAGS|hkn|c=t0|i=1|cd=INITDONE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=t0|i=2|fi=1|sp=1|t0=
+Q99FLAGS|hky|c=t0|i=3|fo=19|t0=C:\WINDOWS\DESKTOP
+Q99FLAGS|hkn|c=t0|i=4|cd=FOLDERCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=t0|i=5|fi=1|sp=1|t0=
+Q99FLAGS|hky|c=t0|i=6|fo=12|t0=C:\W95T\Q99
+Q99FLAGS|hkn|c=t0|i=7|cd=SELCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=t0|i=8|fi=1|sp=1|t0=
+Q99FLAGS|dlg|f=t0|t=Save As|rc=24,43,450,307|st=0x96C820C4|ex=0x00010501
+Q99FLAGS|dlgc|f=t0|cl=0,0,420,239|off=4,23|u=6,13
+Q99FLAGS|dlgo|f=t0|own=ow|oc=W95T_Q99|fg=dlg|act=dlg
+Q99FLAGS|dlgk|f=t0|foc=1152|fc=Edit|def=0x534B0001
+Q99FLAGS|dlgf|f=t0|font=set|face=MS Sans Serif|h=-11|w=400
+Q99FLAGS|ctl|f=t0|d=0|i=0|c=Static|id=1091|st=0x50020100|rc=11,10,73,23
+Q99FLAGS|cts|f=t0|d=0|i=0|ex=0x00000004|v=1|e=1|n=9|t0=Save &in:
+Q99FLAGS|ctl|f=t0|d=0|i=1|c=ComboBox|id=1137|st=0x50010213|rc=75,5,282,27
+Q99FLAGS|cts|f=t0|d=0|i=1|ex=0x00000004|v=1|e=1|n=3|t0=Q99
+Q99FLAGS|ctl|f=t0|d=0|i=2|c=Static|id=1088|st=0x40000000|rc=282,3,405,31
+Q99FLAGS|cts|f=t0|d=0|i=2|ex=0x00000004|v=0|e=1|n=0|t0=
+Q99FLAGS|ctl|f=t0|d=0|i=3|c=ListBox|id=1120|st=0x40000303|rc=6,33,414,171
+Q99FLAGS|cts|f=t0|d=0|i=3|ex=0x00000204|v=0|e=1|n=0|t0=
+Q99FLAGS|ctl|f=t0|d=0|i=4|c=SHELLDLL_DefView|id=1121|st=0x56010000|rc=6,33,414,171
+Q99FLAGS|cts|f=t0|d=0|i=4|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=t0|d=1|i=0|c=SysListView32|id=1|st=0x52000247|rc=6,33,414,171
+Q99FLAGS|cts|f=t0|d=1|i=0|ex=0x00000200|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=t0|d=0|i=5|c=Static|id=1090|st=0x50020100|rc=8,182,62,195
+Q99FLAGS|cts|f=t0|d=0|i=5|ex=0x00000004|v=1|e=1|n=11|t0=File &name:
+Q99FLAGS|ctl|f=t0|d=0|i=6|c=Edit|id=1152|st=0x50010080|rc=81,179,314,199
+Q99FLAGS|cts|f=t0|d=0|i=6|ex=0x00000204|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=t0|d=0|i=7|c=Static|id=1089|st=0x50020100|rc=8,208,77,221
+Q99FLAGS|cts|f=t0|d=0|i=7|ex=0x00000004|v=1|e=1|n=14|t0=Save as &type:
+Q99FLAGS|ctl|f=t0|d=0|i=8|c=ComboBox|id=1136|st=0x50010203|rc=81,205,314,226
+Q99FLAGS|cts|f=t0|d=0|i=8|ex=0x00000004|v=1|e=1|n=22|t0=Text Documents (*.txt)
+Q99FLAGS|ctl|f=t0|d=0|i=9|c=Button|id=1040|st=0x48010003|rc=81,236,192,252
+Q99FLAGS|cts|f=t0|d=0|i=9|ex=0x00000004|v=0|e=0|k=0|n=18|t0=Open as &read-only
+Q99FLAGS|ctl|f=t0|d=0|i=10|c=Button|id=1|st=0x50010001|rc=333,179,408,202
+Q99FLAGS|cts|f=t0|d=0|i=10|ex=0x00000004|v=1|e=1|k=0|n=5|t0=&Save
+Q99FLAGS|ctl|f=t0|d=0|i=11|c=Button|id=2|st=0x50010000|rc=333,208,408,231
+Q99FLAGS|cts|f=t0|d=0|i=11|ex=0x00000004|v=1|e=1|k=0|n=6|t0=Cancel
+Q99FLAGS|ctl|f=t0|d=0|i=12|c=Button|id=1038|st=0x48010000|rc=333,236,408,259
+Q99FLAGS|cts|f=t0|d=0|i=12|ex=0x00000004|v=0|e=0|k=0|n=5|t0=&Help
+Q99FLAGS|ctl|f=t0|d=0|i=13|c=ToolbarWindow32|id=1|st=0x50000145|rc=282,3,405,31
+Q99FLAGS|cts|f=t0|d=0|i=13|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=t0|d=0|i=14|c=#32770|id=0|st=0x50000444|rc=0,0,0,239
+Q99FLAGS|cts|f=t0|d=0|i=14|ex=0x00010000|v=1|e=1|n=0|t0=
+Q99FLAGS|name|f=t0|r=1|t=NEW9.TXT
+Q99FLAGS|act|f=t0|a=ok|r=0
+Q99FLAGS|hkn|c=t0|i=9|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=t0|i=10|fi=1|sp=9|t0=NEW9.TXT
+Q99FLAGS|hkt|c=t0|i=11|ex=0
+Q99FLAGS|hkr|c=t0|i=12|m=FILEOK|w=0x00000000|l=0x0065F882
+Q99FLAGS|hk|c=t0|i=13|m=DESTROY
+Q99FLAGS|ret|f=t0|r=1|err=0|ext=0x00000000|st=3|of=3|pt=3|ht=2|gd=0|left=0
+Q99FLAGS|chg|f=t0|h=set|sig=1|ex=0
+Q99FLAGS|ofn|f=t0|n=20|t0=C:\W95T\Q99\NEW9.TXT
+Q99FLAGS|ofn2|f=t0|off=12|ext=17|fi=1|fl=0x00080824
+Q99FLAGS|ofn3|f=t0|ti=NEW9.TXT
+Q99FLAGS|cwd|f=t0|same=0|n=11|t0=C:\W95T\Q99
+Q99FLAGS|rec|f=t0|del=1|n=8|t0=New9.lnk
+Q99FLAGS|docs|f=t0|k=docs|added=1|chg=1
+Q99FLAGS|time|p=t0|ms=1045
+Q99FLAGS|phase|p=t1
+Q99FLAGS|hki|c=t1|i=0|l=same|ch=1|st=0x40000444|rc=0,0,0,0|pv=0|pr=24,43,450,335
+Q99FLAGS|hkn|c=t1|i=1|cd=INITDONE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=t1|i=2|fi=1|sp=1|t0=
+Q99FLAGS|hky|c=t1|i=3|fo=19|t0=C:\WINDOWS\DESKTOP
+Q99FLAGS|hkn|c=t1|i=4|cd=FOLDERCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=t1|i=5|fi=1|sp=1|t0=
+Q99FLAGS|hky|c=t1|i=6|fo=12|t0=C:\W95T\Q99
+Q99FLAGS|hkn|c=t1|i=7|cd=SELCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=t1|i=8|fi=1|sp=1|t0=
+Q99FLAGS|dlg|f=t1|t=Save As|rc=24,43,450,307|st=0x96C820C4|ex=0x00010501
+Q99FLAGS|dlgc|f=t1|cl=0,0,420,239|off=4,23|u=6,13
+Q99FLAGS|dlgo|f=t1|own=ow|oc=W95T_Q99|fg=dlg|act=dlg
+Q99FLAGS|dlgk|f=t1|foc=1152|fc=Edit|def=0x534B0001
+Q99FLAGS|dlgf|f=t1|font=set|face=MS Sans Serif|h=-11|w=400
+Q99FLAGS|ctl|f=t1|d=0|i=0|c=Static|id=1091|st=0x50020100|rc=11,10,73,23
+Q99FLAGS|cts|f=t1|d=0|i=0|ex=0x00000004|v=1|e=1|n=9|t0=Save &in:
+Q99FLAGS|ctl|f=t1|d=0|i=1|c=ComboBox|id=1137|st=0x50010213|rc=75,5,282,27
+Q99FLAGS|cts|f=t1|d=0|i=1|ex=0x00000004|v=1|e=1|n=3|t0=Q99
+Q99FLAGS|ctl|f=t1|d=0|i=2|c=Static|id=1088|st=0x40000000|rc=282,3,405,31
+Q99FLAGS|cts|f=t1|d=0|i=2|ex=0x00000004|v=0|e=1|n=0|t0=
+Q99FLAGS|ctl|f=t1|d=0|i=3|c=ListBox|id=1120|st=0x40000303|rc=6,33,414,171
+Q99FLAGS|cts|f=t1|d=0|i=3|ex=0x00000204|v=0|e=1|n=0|t0=
+Q99FLAGS|ctl|f=t1|d=0|i=4|c=SHELLDLL_DefView|id=1121|st=0x56010000|rc=6,33,414,171
+Q99FLAGS|cts|f=t1|d=0|i=4|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=t1|d=1|i=0|c=SysListView32|id=1|st=0x52000247|rc=6,33,414,171
+Q99FLAGS|cts|f=t1|d=1|i=0|ex=0x00000200|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=t1|d=0|i=5|c=Static|id=1090|st=0x50020100|rc=8,182,62,195
+Q99FLAGS|cts|f=t1|d=0|i=5|ex=0x00000004|v=1|e=1|n=11|t0=File &name:
+Q99FLAGS|ctl|f=t1|d=0|i=6|c=Edit|id=1152|st=0x50010080|rc=81,179,314,199
+Q99FLAGS|cts|f=t1|d=0|i=6|ex=0x00000204|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=t1|d=0|i=7|c=Static|id=1089|st=0x50020100|rc=8,208,77,221
+Q99FLAGS|cts|f=t1|d=0|i=7|ex=0x00000004|v=1|e=1|n=14|t0=Save as &type:
+Q99FLAGS|ctl|f=t1|d=0|i=8|c=ComboBox|id=1136|st=0x50010203|rc=81,205,314,226
+Q99FLAGS|cts|f=t1|d=0|i=8|ex=0x00000004|v=1|e=1|n=22|t0=Text Documents (*.txt)
+Q99FLAGS|ctl|f=t1|d=0|i=9|c=Button|id=1040|st=0x48010003|rc=81,236,192,252
+Q99FLAGS|cts|f=t1|d=0|i=9|ex=0x00000004|v=0|e=0|k=0|n=18|t0=Open as &read-only
+Q99FLAGS|ctl|f=t1|d=0|i=10|c=Button|id=1|st=0x50010001|rc=333,179,408,202
+Q99FLAGS|cts|f=t1|d=0|i=10|ex=0x00000004|v=1|e=1|k=0|n=5|t0=&Save
+Q99FLAGS|ctl|f=t1|d=0|i=11|c=Button|id=2|st=0x50010000|rc=333,208,408,231
+Q99FLAGS|cts|f=t1|d=0|i=11|ex=0x00000004|v=1|e=1|k=0|n=6|t0=Cancel
+Q99FLAGS|ctl|f=t1|d=0|i=12|c=Button|id=1038|st=0x48010000|rc=333,236,408,259
+Q99FLAGS|cts|f=t1|d=0|i=12|ex=0x00000004|v=0|e=0|k=0|n=5|t0=&Help
+Q99FLAGS|ctl|f=t1|d=0|i=13|c=ToolbarWindow32|id=1|st=0x50000145|rc=282,3,405,31
+Q99FLAGS|cts|f=t1|d=0|i=13|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=t1|d=0|i=14|c=#32770|id=0|st=0x50000444|rc=0,0,0,239
+Q99FLAGS|cts|f=t1|d=0|i=14|ex=0x00010000|v=1|e=1|n=0|t0=
+Q99FLAGS|name|f=t1|r=1|t=NEW9.TXT
+Q99FLAGS|act|f=t1|a=ok|r=0
+Q99FLAGS|hkn|c=t1|i=9|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=t1|i=10|fi=1|sp=9|t0=NEW9.TXT
+Q99FLAGS|hkt|c=t1|i=11|ex=0
+Q99FLAGS|hkr|c=t1|i=12|m=FILEOK|w=0x00000000|l=0x0065F882
+Q99FLAGS|hk|c=t1|i=13|m=DESTROY
+Q99FLAGS|ret|f=t1|r=1|err=0|ext=0x00000000|st=3|of=3|pt=3|ht=2|gd=0|left=0
+Q99FLAGS|chg|f=t1|h=set|sig=0|ex=0
+Q99FLAGS|ofn|f=t1|n=20|t0=C:\W95T\Q99\NEW9.TXT
+Q99FLAGS|ofn2|f=t1|off=12|ext=17|fi=1|fl=0x00090824
+Q99FLAGS|ofn3|f=t1|ti=NEW9.TXT
+Q99FLAGS|cwd|f=t1|same=0|n=11|t0=C:\W95T\Q99
+Q99FLAGS|rec|f=t1|del=1|n=8|t0=New9.lnk
+Q99FLAGS|time|p=t1|ms=1360
+Q99FLAGS|phase|p=n0
+Q99FLAGS|hki|c=n0|i=0|l=same|ch=1|st=0x40000444|rc=0,0,0,0|pv=0|pr=24,43,450,335
+Q99FLAGS|hkn|c=n0|i=1|cd=INITDONE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=n0|i=2|fi=1|sp=1|t0=
+Q99FLAGS|hky|c=n0|i=3|fo=19|t0=C:\WINDOWS\DESKTOP
+Q99FLAGS|hkn|c=n0|i=4|cd=FOLDERCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=n0|i=5|fi=1|sp=1|t0=
+Q99FLAGS|hky|c=n0|i=6|fo=16|t0=C:\W95T\Q99\SUB
+Q99FLAGS|hkn|c=n0|i=7|cd=SELCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=n0|i=8|fi=1|sp=1|t0=
+Q99FLAGS|dlg|f=n0|t=Open|rc=24,43,450,307|st=0x96C820C4|ex=0x00010501
+Q99FLAGS|dlgc|f=n0|cl=0,0,420,239|off=4,23|u=6,13
+Q99FLAGS|dlgo|f=n0|own=ow|oc=W95T_Q99|fg=dlg|act=dlg
+Q99FLAGS|dlgk|f=n0|foc=1152|fc=Edit|def=0x534B0001
+Q99FLAGS|dlgf|f=n0|font=set|face=MS Sans Serif|h=-11|w=400
+Q99FLAGS|ctl|f=n0|d=0|i=0|c=Static|id=1091|st=0x50020100|rc=11,10,73,23
+Q99FLAGS|cts|f=n0|d=0|i=0|ex=0x00000004|v=1|e=1|n=9|t0=Look &in:
+Q99FLAGS|ctl|f=n0|d=0|i=1|c=ComboBox|id=1137|st=0x50010213|rc=75,5,282,27
+Q99FLAGS|cts|f=n0|d=0|i=1|ex=0x00000004|v=1|e=1|n=3|t0=Sub
+Q99FLAGS|ctl|f=n0|d=0|i=2|c=Static|id=1088|st=0x40000000|rc=282,3,405,31
+Q99FLAGS|cts|f=n0|d=0|i=2|ex=0x00000004|v=0|e=1|n=0|t0=
+Q99FLAGS|ctl|f=n0|d=0|i=3|c=ListBox|id=1120|st=0x40000303|rc=6,33,414,171
+Q99FLAGS|cts|f=n0|d=0|i=3|ex=0x00000204|v=0|e=1|n=0|t0=
+Q99FLAGS|ctl|f=n0|d=0|i=4|c=SHELLDLL_DefView|id=1121|st=0x56010000|rc=6,33,414,171
+Q99FLAGS|cts|f=n0|d=0|i=4|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=n0|d=1|i=0|c=SysListView32|id=1|st=0x52000247|rc=6,33,414,171
+Q99FLAGS|cts|f=n0|d=1|i=0|ex=0x00000200|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=n0|d=0|i=5|c=Static|id=1090|st=0x50020100|rc=8,182,62,195
+Q99FLAGS|cts|f=n0|d=0|i=5|ex=0x00000004|v=1|e=1|n=11|t0=File &name:
+Q99FLAGS|ctl|f=n0|d=0|i=6|c=Edit|id=1152|st=0x50010080|rc=81,179,314,199
+Q99FLAGS|cts|f=n0|d=0|i=6|ex=0x00000204|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=n0|d=0|i=7|c=Static|id=1089|st=0x50020100|rc=8,208,77,221
+Q99FLAGS|cts|f=n0|d=0|i=7|ex=0x00000004|v=1|e=1|n=15|t0=Files of &type:
+Q99FLAGS|ctl|f=n0|d=0|i=8|c=ComboBox|id=1136|st=0x50010203|rc=81,205,314,226
+Q99FLAGS|cts|f=n0|d=0|i=8|ex=0x00000004|v=1|e=1|n=22|t0=Text Documents (*.txt)
+Q99FLAGS|ctl|f=n0|d=0|i=9|c=Button|id=1040|st=0x48010003|rc=81,236,192,252
+Q99FLAGS|cts|f=n0|d=0|i=9|ex=0x00000004|v=0|e=0|k=0|n=18|t0=Open as &read-only
+Q99FLAGS|ctl|f=n0|d=0|i=10|c=Button|id=1|st=0x50010001|rc=333,179,408,202
+Q99FLAGS|cts|f=n0|d=0|i=10|ex=0x00000004|v=1|e=1|k=0|n=5|t0=&Open
+Q99FLAGS|ctl|f=n0|d=0|i=11|c=Button|id=2|st=0x50010000|rc=333,208,408,231
+Q99FLAGS|cts|f=n0|d=0|i=11|ex=0x00000004|v=1|e=1|k=0|n=6|t0=Cancel
+Q99FLAGS|ctl|f=n0|d=0|i=12|c=Button|id=1038|st=0x48010000|rc=333,236,408,259
+Q99FLAGS|cts|f=n0|d=0|i=12|ex=0x00000004|v=0|e=0|k=0|n=5|t0=&Help
+Q99FLAGS|ctl|f=n0|d=0|i=13|c=ToolbarWindow32|id=1|st=0x50000145|rc=282,3,405,31
+Q99FLAGS|cts|f=n0|d=0|i=13|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=n0|d=0|i=14|c=#32770|id=0|st=0x50000444|rc=0,0,0,239
+Q99FLAGS|cts|f=n0|d=0|i=14|ex=0x00010000|v=1|e=1|n=0|t0=
+Q99FLAGS|act|f=n0|a=cancel|r=0
+Q99FLAGS|hk|c=n0|i=9|m=DESTROY
+Q99FLAGS|ret|f=n0|r=0|err=0|ext=0x00000000|st=2|of=2|pt=2|ht=1|gd=0|left=0
+Q99FLAGS|ofn|f=n0|n=0|t0=
+Q99FLAGS|ofn2|f=n0|off=0|ext=0|fi=1|fl=0x00081824
+Q99FLAGS|ofn3|f=n0|ti=
+Q99FLAGS|cwd|f=n0|same=0|n=15|t0=C:\W95T\Q99\SUB
+Q99FLAGS|time|p=n0|ms=796
+Q99FLAGS|phase|p=n1
+Q99FLAGS|hki|c=n1|i=0|l=same|ch=1|st=0x40000444|rc=0,0,0,0|pv=0|pr=24,43,450,335
+Q99FLAGS|hkn|c=n1|i=1|cd=INITDONE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=n1|i=2|fi=1|sp=1|t0=
+Q99FLAGS|hky|c=n1|i=3|fo=19|t0=C:\WINDOWS\DESKTOP
+Q99FLAGS|hkn|c=n1|i=4|cd=FOLDERCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=n1|i=5|fi=1|sp=1|t0=
+Q99FLAGS|hky|c=n1|i=6|fo=12|t0=C:\W95T\Q99
+Q99FLAGS|hkn|c=n1|i=7|cd=SELCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=n1|i=8|fi=1|sp=6|t0=a.txt
+Q99FLAGS|dlg|f=n1|t=Open|rc=24,43,450,307|st=0x96C820C4|ex=0x00010501
+Q99FLAGS|dlgc|f=n1|cl=0,0,420,239|off=4,23|u=6,13
+Q99FLAGS|dlgo|f=n1|own=ow|oc=W95T_Q99|fg=dlg|act=dlg
+Q99FLAGS|dlgk|f=n1|foc=1152|fc=Edit|def=0x534B0001
+Q99FLAGS|dlgf|f=n1|font=set|face=MS Sans Serif|h=-11|w=400
+Q99FLAGS|ctl|f=n1|d=0|i=0|c=Static|id=1091|st=0x50020100|rc=11,10,73,23
+Q99FLAGS|cts|f=n1|d=0|i=0|ex=0x00000004|v=1|e=1|n=9|t0=Look &in:
+Q99FLAGS|ctl|f=n1|d=0|i=1|c=ComboBox|id=1137|st=0x50010213|rc=75,5,282,27
+Q99FLAGS|cts|f=n1|d=0|i=1|ex=0x00000004|v=1|e=1|n=3|t0=Q99
+Q99FLAGS|ctl|f=n1|d=0|i=2|c=Static|id=1088|st=0x40000000|rc=282,3,405,31
+Q99FLAGS|cts|f=n1|d=0|i=2|ex=0x00000004|v=0|e=1|n=0|t0=
+Q99FLAGS|ctl|f=n1|d=0|i=3|c=ListBox|id=1120|st=0x40000303|rc=6,33,414,171
+Q99FLAGS|cts|f=n1|d=0|i=3|ex=0x00000204|v=0|e=1|n=0|t0=
+Q99FLAGS|ctl|f=n1|d=0|i=4|c=SHELLDLL_DefView|id=1121|st=0x56010000|rc=6,33,414,171
+Q99FLAGS|cts|f=n1|d=0|i=4|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=n1|d=1|i=0|c=SysListView32|id=1|st=0x52000247|rc=6,33,414,171
+Q99FLAGS|cts|f=n1|d=1|i=0|ex=0x00000200|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=n1|d=0|i=5|c=Static|id=1090|st=0x50020100|rc=8,182,62,195
+Q99FLAGS|cts|f=n1|d=0|i=5|ex=0x00000004|v=1|e=1|n=11|t0=File &name:
+Q99FLAGS|ctl|f=n1|d=0|i=6|c=Edit|id=1152|st=0x50010080|rc=81,179,314,199
+Q99FLAGS|cts|f=n1|d=0|i=6|ex=0x00000204|v=1|e=1|n=1|t0=a
+Q99FLAGS|ctl|f=n1|d=0|i=7|c=Static|id=1089|st=0x50020100|rc=8,208,77,221
+Q99FLAGS|cts|f=n1|d=0|i=7|ex=0x00000004|v=1|e=1|n=15|t0=Files of &type:
+Q99FLAGS|ctl|f=n1|d=0|i=8|c=ComboBox|id=1136|st=0x50010203|rc=81,205,314,226
+Q99FLAGS|cts|f=n1|d=0|i=8|ex=0x00000004|v=1|e=1|n=22|t0=Text Documents (*.txt)
+Q99FLAGS|ctl|f=n1|d=0|i=9|c=Button|id=1040|st=0x48010003|rc=81,236,192,252
+Q99FLAGS|cts|f=n1|d=0|i=9|ex=0x00000004|v=0|e=0|k=0|n=18|t0=Open as &read-only
+Q99FLAGS|ctl|f=n1|d=0|i=10|c=Button|id=1|st=0x50010001|rc=333,179,408,202
+Q99FLAGS|cts|f=n1|d=0|i=10|ex=0x00000004|v=1|e=1|k=0|n=5|t0=&Open
+Q99FLAGS|ctl|f=n1|d=0|i=11|c=Button|id=2|st=0x50010000|rc=333,208,408,231
+Q99FLAGS|cts|f=n1|d=0|i=11|ex=0x00000004|v=1|e=1|k=0|n=6|t0=Cancel
+Q99FLAGS|ctl|f=n1|d=0|i=12|c=Button|id=1038|st=0x48010000|rc=333,236,408,259
+Q99FLAGS|cts|f=n1|d=0|i=12|ex=0x00000004|v=0|e=0|k=0|n=5|t0=&Help
+Q99FLAGS|ctl|f=n1|d=0|i=13|c=ToolbarWindow32|id=1|st=0x50000145|rc=282,3,405,31
+Q99FLAGS|cts|f=n1|d=0|i=13|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=n1|d=0|i=14|c=#32770|id=0|st=0x50000444|rc=0,0,0,239
+Q99FLAGS|cts|f=n1|d=0|i=14|ex=0x00010000|v=1|e=1|n=0|t0=
+Q99FLAGS|act|f=n1|a=cancel|r=0
+Q99FLAGS|hk|c=n1|i=9|m=DESTROY
+Q99FLAGS|ret|f=n1|r=0|err=0|ext=0x00000000|st=2|of=2|pt=2|ht=1|gd=0|left=0
+Q99FLAGS|ofn|f=n1|n=13|t0=c:\w95t\q99\a
+Q99FLAGS|ofn2|f=n1|off=0|ext=0|fi=1|fl=0x00081824
+Q99FLAGS|ofn3|f=n1|ti=
+Q99FLAGS|cwd|f=n1|same=0|n=11|t0=C:\W95T\Q99
+Q99FLAGS|time|p=n1|ms=783
+Q99FLAGS|phase|p=nf
+Q99FLAGS|hki|c=nf|i=0|l=same|ch=1|st=0x40000444|rc=0,0,0,0|pv=0|pr=24,43,450,335
+Q99FLAGS|hkn|c=nf|i=1|cd=INITDONE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=nf|i=2|fi=0|sp=1|t0=
+Q99FLAGS|hky|c=nf|i=3|fo=19|t0=C:\WINDOWS\DESKTOP
+Q99FLAGS|hkn|c=nf|i=4|cd=FOLDERCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=nf|i=5|fi=0|sp=1|t0=
+Q99FLAGS|hky|c=nf|i=6|fo=12|t0=C:\W95T\Q99
+Q99FLAGS|hkn|c=nf|i=7|cd=SELCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=nf|i=8|fi=0|sp=1|t0=
+Q99FLAGS|dlg|f=nf|t=Open|rc=24,43,450,307|st=0x96C820C4|ex=0x00010501
+Q99FLAGS|dlgc|f=nf|cl=0,0,420,239|off=4,23|u=6,13
+Q99FLAGS|dlgo|f=nf|own=ow|oc=W95T_Q99|fg=dlg|act=dlg
+Q99FLAGS|dlgk|f=nf|foc=1152|fc=Edit|def=0x534B0001
+Q99FLAGS|dlgf|f=nf|font=set|face=MS Sans Serif|h=-11|w=400
+Q99FLAGS|ctl|f=nf|d=0|i=0|c=Static|id=1091|st=0x50020100|rc=11,10,73,23
+Q99FLAGS|cts|f=nf|d=0|i=0|ex=0x00000004|v=1|e=1|n=9|t0=Look &in:
+Q99FLAGS|ctl|f=nf|d=0|i=1|c=ComboBox|id=1137|st=0x50010213|rc=75,5,282,27
+Q99FLAGS|cts|f=nf|d=0|i=1|ex=0x00000004|v=1|e=1|n=3|t0=Q99
+Q99FLAGS|cbn|f=nf|id=1137|n=5|sel=4|ih=16|eh=16|s=1
+Q99FLAGS|cbi|f=nf|id=1137|i=0|d=big|len=7|n=7|t0=Desktop
+Q99FLAGS|cbd|f=nf|id=1137|i=0|w0=p|w1=0|w2=p|w3=p|w4=0|w5=1
+Q99FLAGS|cbi|f=nf|id=1137|i=1|d=big|len=11|n=11|t0=My Computer
+Q99FLAGS|cbd|f=nf|id=1137|i=1|w0=p|w1=0|w2=p|w3=p|w4=1|w5=2
+Q99FLAGS|cbi|f=nf|id=1137|i=2|d=big|len=5|n=5|t0= (C:)
+Q99FLAGS|cbd|f=nf|id=1137|i=2|w0=p|w1=0|w2=p|w3=p|w4=2|w5=2
+Q99FLAGS|cbi|f=nf|id=1137|i=3|d=big|len=4|n=4|t0=W95t
+Q99FLAGS|cbd|f=nf|id=1137|i=3|w0=p|w1=0|w2=p|w3=p|w4=3|w5=2
+Q99FLAGS|cbi|f=nf|id=1137|i=4|d=big|len=3|n=3|t0=Q99
+Q99FLAGS|cbd|f=nf|id=1137|i=4|w0=p|w1=0|w2=p|w3=p|w4=4|w5=2
+Q99FLAGS|ctl|f=nf|d=0|i=2|c=Static|id=1088|st=0x40000000|rc=282,3,405,31
+Q99FLAGS|cts|f=nf|d=0|i=2|ex=0x00000004|v=0|e=1|n=0|t0=
+Q99FLAGS|ctl|f=nf|d=0|i=3|c=ListBox|id=1120|st=0x40000303|rc=6,33,414,171
+Q99FLAGS|cts|f=nf|d=0|i=3|ex=0x00000204|v=0|e=1|n=0|t0=
+Q99FLAGS|lbn|f=nf|id=1120|n=0|sel=-1|ih=13|s=1
+Q99FLAGS|ctl|f=nf|d=0|i=4|c=SHELLDLL_DefView|id=1121|st=0x56010000|rc=6,33,414,171
+Q99FLAGS|cts|f=nf|d=0|i=4|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=nf|d=1|i=0|c=SysListView32|id=1|st=0x52000247|rc=6,33,414,171
+Q99FLAGS|cts|f=nf|d=1|i=0|ex=0x00000200|v=1|e=1|n=0|t0=
+Q99FLAGS|lvn|f=nf|n=8|view=3|st=0x52000247
+Q99FLAGS|lvi|f=nf|i=0|s=0x00000001|rc=0,0,112,17|n=3|t0=Sub
+Q99FLAGS|lvi|f=nf|i=1|s=0x00000000|rc=0,17,112,34|n=1|t0=A
+Q99FLAGS|lvi|f=nf|i=2|s=0x00000000|rc=0,34,112,51|n=1|t0=B
+Q99FLAGS|lvi|f=nf|i=3|s=0x00000000|rc=0,51,112,68|n=5|t0=C.dat
+Q99FLAGS|lvi|f=nf|i=4|s=0x00000000|rc=0,68,112,85|n=4|t0=Link
+Q99FLAGS|lvi|f=nf|i=5|s=0x00000000|rc=0,85,112,102|n=4|t0=Lock
+Q99FLAGS|lvi|f=nf|i=6|s=0x00000000|rc=112,0,224,17|n=14|t0=Long File Name
+Q99FLAGS|lvi|f=nf|i=7|s=0x00000000|rc=112,17,224,34|n=3|t0=Pic
+Q99FLAGS|ctl|f=nf|d=0|i=5|c=Static|id=1090|st=0x50020100|rc=8,182,62,195
+Q99FLAGS|cts|f=nf|d=0|i=5|ex=0x00000004|v=1|e=1|n=11|t0=File &name:
+Q99FLAGS|ctl|f=nf|d=0|i=6|c=Edit|id=1152|st=0x50010080|rc=81,179,314,199
+Q99FLAGS|cts|f=nf|d=0|i=6|ex=0x00000204|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=nf|d=0|i=7|c=Static|id=1089|st=0x50020100|rc=8,208,77,221
+Q99FLAGS|cts|f=nf|d=0|i=7|ex=0x00000004|v=1|e=1|n=15|t0=Files of &type:
+Q99FLAGS|ctl|f=nf|d=0|i=8|c=ComboBox|id=1136|st=0x50010203|rc=81,205,314,226
+Q99FLAGS|cts|f=nf|d=0|i=8|ex=0x00000004|v=1|e=1|n=0|t0=
+Q99FLAGS|cbn|f=nf|id=1136|n=0|sel=-1|ih=13|eh=15|s=1
+Q99FLAGS|ctl|f=nf|d=0|i=9|c=Button|id=1040|st=0x48010003|rc=81,236,192,252
+Q99FLAGS|cts|f=nf|d=0|i=9|ex=0x00000004|v=0|e=0|k=0|n=18|t0=Open as &read-only
+Q99FLAGS|ctl|f=nf|d=0|i=10|c=Button|id=1|st=0x50010001|rc=333,179,408,202
+Q99FLAGS|cts|f=nf|d=0|i=10|ex=0x00000004|v=1|e=1|k=0|n=5|t0=&Open
+Q99FLAGS|ctl|f=nf|d=0|i=11|c=Button|id=2|st=0x50010000|rc=333,208,408,231
+Q99FLAGS|cts|f=nf|d=0|i=11|ex=0x00000004|v=1|e=1|k=0|n=6|t0=Cancel
+Q99FLAGS|ctl|f=nf|d=0|i=12|c=Button|id=1038|st=0x48010000|rc=333,236,408,259
+Q99FLAGS|cts|f=nf|d=0|i=12|ex=0x00000004|v=0|e=0|k=0|n=5|t0=&Help
+Q99FLAGS|ctl|f=nf|d=0|i=13|c=ToolbarWindow32|id=1|st=0x50000145|rc=282,3,405,31
+Q99FLAGS|cts|f=nf|d=0|i=13|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=nf|d=0|i=14|c=#32770|id=0|st=0x50000444|rc=0,0,0,239
+Q99FLAGS|cts|f=nf|d=0|i=14|ex=0x00010000|v=1|e=1|n=0|t0=
+Q99FLAGS|shot|f=Q99F03|file=1|crc=0xA146B980
+Q99FLAGS|shotw|f=Q99F03|c=#32770|r=24,43,450,307|crc=0xC49A1E05
+Q99FLAGS|shotw|f=Q99F03|c=W95T_Q99|r=20,20,220,140|crc=0xC25A476C
+Q99FLAGS|act|f=nf|a=cancel|r=0
+Q99FLAGS|hk|c=nf|i=9|m=DESTROY
+Q99FLAGS|ret|f=nf|r=0|err=0|ext=0x00000000|st=2|of=2|pt=2|ht=1|gd=0|left=0
+Q99FLAGS|ofn|f=nf|n=0|t0=
+Q99FLAGS|ofn2|f=nf|off=0|ext=0|fi=0|fl=0x00081824
+Q99FLAGS|ofn3|f=nf|ti=
+Q99FLAGS|cwd|f=nf|same=0|n=11|t0=C:\W95T\Q99
+Q99FLAGS|time|p=nf|ms=769
+Q99FLAGS|phase|p=c0
+Q99FLAGS|hki|c=c0|i=0|l=same|ch=1|st=0x40000444|rc=0,0,0,0|pv=0|pr=24,43,450,335
+Q99FLAGS|hkn|c=c0|i=1|cd=INITDONE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=c0|i=2|fi=0|sp=1|t0=
+Q99FLAGS|hky|c=c0|i=3|fo=19|t0=C:\WINDOWS\DESKTOP
+Q99FLAGS|hkn|c=c0|i=4|cd=FOLDERCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=c0|i=5|fi=0|sp=1|t0=
+Q99FLAGS|hky|c=c0|i=6|fo=12|t0=C:\W95T\Q99
+Q99FLAGS|hkn|c=c0|i=7|cd=SELCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=c0|i=8|fi=0|sp=1|t0=
+Q99FLAGS|dlg|f=c0|t=Open|rc=24,43,450,307|st=0x96C820C4|ex=0x00010501
+Q99FLAGS|dlgc|f=c0|cl=0,0,420,239|off=4,23|u=6,13
+Q99FLAGS|dlgo|f=c0|own=ow|oc=W95T_Q99|fg=dlg|act=dlg
+Q99FLAGS|dlgk|f=c0|foc=1152|fc=Edit|def=0x534B0001
+Q99FLAGS|dlgf|f=c0|font=set|face=MS Sans Serif|h=-11|w=400
+Q99FLAGS|ctl|f=c0|d=0|i=0|c=Static|id=1091|st=0x50020100|rc=11,10,73,23
+Q99FLAGS|cts|f=c0|d=0|i=0|ex=0x00000004|v=1|e=1|n=9|t0=Look &in:
+Q99FLAGS|ctl|f=c0|d=0|i=1|c=ComboBox|id=1137|st=0x50010213|rc=75,5,282,27
+Q99FLAGS|cts|f=c0|d=0|i=1|ex=0x00000004|v=1|e=1|n=3|t0=Q99
+Q99FLAGS|cbn|f=c0|id=1137|n=5|sel=4|ih=16|eh=16|s=1
+Q99FLAGS|cbi|f=c0|id=1137|i=0|d=big|len=7|n=7|t0=Desktop
+Q99FLAGS|cbd|f=c0|id=1137|i=0|w0=p|w1=0|w2=p|w3=p|w4=0|w5=1
+Q99FLAGS|cbi|f=c0|id=1137|i=1|d=big|len=11|n=11|t0=My Computer
+Q99FLAGS|cbd|f=c0|id=1137|i=1|w0=p|w1=0|w2=p|w3=p|w4=1|w5=2
+Q99FLAGS|cbi|f=c0|id=1137|i=2|d=big|len=5|n=5|t0= (C:)
+Q99FLAGS|cbd|f=c0|id=1137|i=2|w0=p|w1=0|w2=p|w3=p|w4=2|w5=2
+Q99FLAGS|cbi|f=c0|id=1137|i=3|d=big|len=4|n=4|t0=W95t
+Q99FLAGS|cbd|f=c0|id=1137|i=3|w0=p|w1=0|w2=p|w3=p|w4=3|w5=2
+Q99FLAGS|cbi|f=c0|id=1137|i=4|d=big|len=3|n=3|t0=Q99
+Q99FLAGS|cbd|f=c0|id=1137|i=4|w0=p|w1=0|w2=p|w3=p|w4=4|w5=2
+Q99FLAGS|ctl|f=c0|d=0|i=2|c=Static|id=1088|st=0x40000000|rc=282,3,405,31
+Q99FLAGS|cts|f=c0|d=0|i=2|ex=0x00000004|v=0|e=1|n=0|t0=
+Q99FLAGS|ctl|f=c0|d=0|i=3|c=ListBox|id=1120|st=0x40000303|rc=6,33,414,171
+Q99FLAGS|cts|f=c0|d=0|i=3|ex=0x00000204|v=0|e=1|n=0|t0=
+Q99FLAGS|lbn|f=c0|id=1120|n=0|sel=-1|ih=13|s=1
+Q99FLAGS|ctl|f=c0|d=0|i=4|c=SHELLDLL_DefView|id=1121|st=0x56010000|rc=6,33,414,171
+Q99FLAGS|cts|f=c0|d=0|i=4|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=c0|d=1|i=0|c=SysListView32|id=1|st=0x52000247|rc=6,33,414,171
+Q99FLAGS|cts|f=c0|d=1|i=0|ex=0x00000200|v=1|e=1|n=0|t0=
+Q99FLAGS|lvn|f=c0|n=2|view=3|st=0x52000247
+Q99FLAGS|lvi|f=c0|i=0|s=0x00000001|rc=0,0,112,17|n=3|t0=Sub
+Q99FLAGS|lvi|f=c0|i=1|s=0x00000000|rc=0,17,112,34|n=5|t0=C.dat
+Q99FLAGS|ctl|f=c0|d=0|i=5|c=Static|id=1090|st=0x50020100|rc=8,182,62,195
+Q99FLAGS|cts|f=c0|d=0|i=5|ex=0x00000004|v=1|e=1|n=11|t0=File &name:
+Q99FLAGS|ctl|f=c0|d=0|i=6|c=Edit|id=1152|st=0x50010080|rc=81,179,314,199
+Q99FLAGS|cts|f=c0|d=0|i=6|ex=0x00000204|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=c0|d=0|i=7|c=Static|id=1089|st=0x50020100|rc=8,208,77,221
+Q99FLAGS|cts|f=c0|d=0|i=7|ex=0x00000004|v=1|e=1|n=15|t0=Files of &type:
+Q99FLAGS|ctl|f=c0|d=0|i=8|c=ComboBox|id=1136|st=0x50010203|rc=81,205,314,226
+Q99FLAGS|cts|f=c0|d=0|i=8|ex=0x00000004|v=1|e=1|n=14|t0=Custom (*.dat)
+Q99FLAGS|cbn|f=c0|id=1136|n=3|sel=0|ih=13|eh=15|s=1
+Q99FLAGS|cbi|f=c0|id=1136|i=0|d=big|len=14|n=14|t0=Custom (*.dat)
+Q99FLAGS|cbi|f=c0|id=1136|i=1|d=big|len=22|n=22|t0=Text Documents (*.txt)
+Q99FLAGS|cbi|f=c0|id=1136|i=2|d=big|len=15|n=15|t0=All Files (*.*)
+Q99FLAGS|ctl|f=c0|d=0|i=9|c=Button|id=1040|st=0x48010003|rc=81,236,192,252
+Q99FLAGS|cts|f=c0|d=0|i=9|ex=0x00000004|v=0|e=0|k=0|n=18|t0=Open as &read-only
+Q99FLAGS|ctl|f=c0|d=0|i=10|c=Button|id=1|st=0x50010001|rc=333,179,408,202
+Q99FLAGS|cts|f=c0|d=0|i=10|ex=0x00000004|v=1|e=1|k=0|n=5|t0=&Open
+Q99FLAGS|ctl|f=c0|d=0|i=11|c=Button|id=2|st=0x50010000|rc=333,208,408,231
+Q99FLAGS|cts|f=c0|d=0|i=11|ex=0x00000004|v=1|e=1|k=0|n=6|t0=Cancel
+Q99FLAGS|ctl|f=c0|d=0|i=12|c=Button|id=1038|st=0x48010000|rc=333,236,408,259
+Q99FLAGS|cts|f=c0|d=0|i=12|ex=0x00000004|v=0|e=0|k=0|n=5|t0=&Help
+Q99FLAGS|ctl|f=c0|d=0|i=13|c=ToolbarWindow32|id=1|st=0x50000145|rc=282,3,405,31
+Q99FLAGS|cts|f=c0|d=0|i=13|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=c0|d=0|i=14|c=#32770|id=0|st=0x50000444|rc=0,0,0,239
+Q99FLAGS|cts|f=c0|d=0|i=14|ex=0x00010000|v=1|e=1|n=0|t0=
+Q99FLAGS|shot|f=Q99F04|file=1|crc=0x73FBA247
+Q99FLAGS|shotw|f=Q99F04|c=#32770|r=24,43,450,307|crc=0x23EBC91B
+Q99FLAGS|shotw|f=Q99F04|c=W95T_Q99|r=20,20,220,140|crc=0x4D546E1B
+Q99FLAGS|act|f=c0|a=cancel|r=0
+Q99FLAGS|hk|c=c0|i=9|m=DESTROY
+Q99FLAGS|ret|f=c0|r=0|err=0|ext=0x00000000|st=2|of=2|pt=2|ht=1|gd=0|left=0
+Q99FLAGS|ofn|f=c0|n=0|t0=
+Q99FLAGS|ofn2|f=c0|off=0|ext=0|fi=0|fl=0x00081824
+Q99FLAGS|ofn3|f=c0|ti=
+Q99FLAGS|cust|f=c0|t0=Custom (*.dat)|t1=*.dat
+Q99FLAGS|cwd|f=c0|same=0|n=11|t0=C:\W95T\Q99
+Q99FLAGS|time|p=c0|ms=851
+Q99FLAGS|phase|p=c1
+Q99FLAGS|hki|c=c1|i=0|l=same|ch=1|st=0x40000444|rc=0,0,0,0|pv=0|pr=24,43,450,335
+Q99FLAGS|hkn|c=c1|i=1|cd=INITDONE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=c1|i=2|fi=1|sp=1|t0=
+Q99FLAGS|hky|c=c1|i=3|fo=19|t0=C:\WINDOWS\DESKTOP
+Q99FLAGS|hkn|c=c1|i=4|cd=FOLDERCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=c1|i=5|fi=1|sp=1|t0=
+Q99FLAGS|hky|c=c1|i=6|fo=12|t0=C:\W95T\Q99
+Q99FLAGS|hkn|c=c1|i=7|cd=SELCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=c1|i=8|fi=1|sp=1|t0=
+Q99FLAGS|dlg|f=c1|t=Open|rc=24,43,450,307|st=0x96C820C4|ex=0x00010501
+Q99FLAGS|dlgc|f=c1|cl=0,0,420,239|off=4,23|u=6,13
+Q99FLAGS|dlgo|f=c1|own=ow|oc=W95T_Q99|fg=dlg|act=dlg
+Q99FLAGS|dlgk|f=c1|foc=1152|fc=Edit|def=0x534B0001
+Q99FLAGS|dlgf|f=c1|font=set|face=MS Sans Serif|h=-11|w=400
+Q99FLAGS|ctl|f=c1|d=0|i=0|c=Static|id=1091|st=0x50020100|rc=11,10,73,23
+Q99FLAGS|cts|f=c1|d=0|i=0|ex=0x00000004|v=1|e=1|n=9|t0=Look &in:
+Q99FLAGS|ctl|f=c1|d=0|i=1|c=ComboBox|id=1137|st=0x50010213|rc=75,5,282,27
+Q99FLAGS|cts|f=c1|d=0|i=1|ex=0x00000004|v=1|e=1|n=3|t0=Q99
+Q99FLAGS|cbn|f=c1|id=1137|n=5|sel=4|ih=16|eh=16|s=1
+Q99FLAGS|cbi|f=c1|id=1137|i=0|d=big|len=7|n=7|t0=Desktop
+Q99FLAGS|cbd|f=c1|id=1137|i=0|w0=p|w1=0|w2=p|w3=p|w4=0|w5=1
+Q99FLAGS|cbi|f=c1|id=1137|i=1|d=big|len=11|n=11|t0=My Computer
+Q99FLAGS|cbd|f=c1|id=1137|i=1|w0=p|w1=0|w2=p|w3=p|w4=1|w5=2
+Q99FLAGS|cbi|f=c1|id=1137|i=2|d=big|len=5|n=5|t0= (C:)
+Q99FLAGS|cbd|f=c1|id=1137|i=2|w0=p|w1=0|w2=p|w3=p|w4=2|w5=2
+Q99FLAGS|cbi|f=c1|id=1137|i=3|d=big|len=4|n=4|t0=W95t
+Q99FLAGS|cbd|f=c1|id=1137|i=3|w0=p|w1=0|w2=p|w3=p|w4=3|w5=2
+Q99FLAGS|cbi|f=c1|id=1137|i=4|d=big|len=3|n=3|t0=Q99
+Q99FLAGS|cbd|f=c1|id=1137|i=4|w0=p|w1=0|w2=p|w3=p|w4=4|w5=2
+Q99FLAGS|ctl|f=c1|d=0|i=2|c=Static|id=1088|st=0x40000000|rc=282,3,405,31
+Q99FLAGS|cts|f=c1|d=0|i=2|ex=0x00000004|v=0|e=1|n=0|t0=
+Q99FLAGS|ctl|f=c1|d=0|i=3|c=ListBox|id=1120|st=0x40000303|rc=6,33,414,171
+Q99FLAGS|cts|f=c1|d=0|i=3|ex=0x00000204|v=0|e=1|n=0|t0=
+Q99FLAGS|lbn|f=c1|id=1120|n=0|sel=-1|ih=13|s=1
+Q99FLAGS|ctl|f=c1|d=0|i=4|c=SHELLDLL_DefView|id=1121|st=0x56010000|rc=6,33,414,171
+Q99FLAGS|cts|f=c1|d=0|i=4|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=c1|d=1|i=0|c=SysListView32|id=1|st=0x52000247|rc=6,33,414,171
+Q99FLAGS|cts|f=c1|d=1|i=0|ex=0x00000200|v=1|e=1|n=0|t0=
+Q99FLAGS|lvn|f=c1|n=5|view=3|st=0x52000247
+Q99FLAGS|lvi|f=c1|i=0|s=0x00000001|rc=0,0,112,17|n=3|t0=Sub
+Q99FLAGS|lvi|f=c1|i=1|s=0x00000000|rc=0,17,112,34|n=1|t0=A
+Q99FLAGS|lvi|f=c1|i=2|s=0x00000000|rc=0,34,112,51|n=1|t0=B
+Q99FLAGS|lvi|f=c1|i=3|s=0x00000000|rc=0,51,112,68|n=4|t0=Lock
+Q99FLAGS|lvi|f=c1|i=4|s=0x00000000|rc=0,68,112,85|n=14|t0=Long File Name
+Q99FLAGS|ctl|f=c1|d=0|i=5|c=Static|id=1090|st=0x50020100|rc=8,182,62,195
+Q99FLAGS|cts|f=c1|d=0|i=5|ex=0x00000004|v=1|e=1|n=11|t0=File &name:
+Q99FLAGS|ctl|f=c1|d=0|i=6|c=Edit|id=1152|st=0x50010080|rc=81,179,314,199
+Q99FLAGS|cts|f=c1|d=0|i=6|ex=0x00000204|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=c1|d=0|i=7|c=Static|id=1089|st=0x50020100|rc=8,208,77,221
+Q99FLAGS|cts|f=c1|d=0|i=7|ex=0x00000004|v=1|e=1|n=15|t0=Files of &type:
+Q99FLAGS|ctl|f=c1|d=0|i=8|c=ComboBox|id=1136|st=0x50010203|rc=81,205,314,226
+Q99FLAGS|cts|f=c1|d=0|i=8|ex=0x00000004|v=1|e=1|n=22|t0=Text Documents (*.txt)
+Q99FLAGS|cbn|f=c1|id=1136|n=2|sel=0|ih=13|eh=15|s=1
+Q99FLAGS|cbi|f=c1|id=1136|i=0|d=big|len=22|n=22|t0=Text Documents (*.txt)
+Q99FLAGS|cbi|f=c1|id=1136|i=1|d=big|len=15|n=15|t0=All Files (*.*)
+Q99FLAGS|ctl|f=c1|d=0|i=9|c=Button|id=1040|st=0x48010003|rc=81,236,192,252
+Q99FLAGS|cts|f=c1|d=0|i=9|ex=0x00000004|v=0|e=0|k=0|n=18|t0=Open as &read-only
+Q99FLAGS|ctl|f=c1|d=0|i=10|c=Button|id=1|st=0x50010001|rc=333,179,408,202
+Q99FLAGS|cts|f=c1|d=0|i=10|ex=0x00000004|v=1|e=1|k=0|n=5|t0=&Open
+Q99FLAGS|ctl|f=c1|d=0|i=11|c=Button|id=2|st=0x50010000|rc=333,208,408,231
+Q99FLAGS|cts|f=c1|d=0|i=11|ex=0x00000004|v=1|e=1|k=0|n=6|t0=Cancel
+Q99FLAGS|ctl|f=c1|d=0|i=12|c=Button|id=1038|st=0x48010000|rc=333,236,408,259
+Q99FLAGS|cts|f=c1|d=0|i=12|ex=0x00000004|v=0|e=0|k=0|n=5|t0=&Help
+Q99FLAGS|ctl|f=c1|d=0|i=13|c=ToolbarWindow32|id=1|st=0x50000145|rc=282,3,405,31
+Q99FLAGS|cts|f=c1|d=0|i=13|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=c1|d=0|i=14|c=#32770|id=0|st=0x50000444|rc=0,0,0,239
+Q99FLAGS|cts|f=c1|d=0|i=14|ex=0x00010000|v=1|e=1|n=0|t0=
+Q99FLAGS|act|f=c1|a=cancel|r=0
+Q99FLAGS|hk|c=c1|i=9|m=DESTROY
+Q99FLAGS|ret|f=c1|r=0|err=0|ext=0x00000000|st=2|of=2|pt=2|ht=1|gd=0|left=0
+Q99FLAGS|ofn|f=c1|n=0|t0=
+Q99FLAGS|ofn2|f=c1|off=0|ext=0|fi=1|fl=0x00081824
+Q99FLAGS|ofn3|f=c1|ti=
+Q99FLAGS|cwd|f=c1|same=0|n=11|t0=C:\W95T\Q99
+Q99FLAGS|time|p=c1|ms=847
+Q99FLAGS|phase|p=c9
+Q99FLAGS|hki|c=c9|i=0|l=same|ch=1|st=0x40000444|rc=0,0,0,0|pv=0|pr=24,43,450,335
+Q99FLAGS|hkn|c=c9|i=1|cd=INITDONE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=c9|i=2|fi=1|sp=1|t0=
+Q99FLAGS|hky|c=c9|i=3|fo=19|t0=C:\WINDOWS\DESKTOP
+Q99FLAGS|hkn|c=c9|i=4|cd=FOLDERCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=c9|i=5|fi=1|sp=1|t0=
+Q99FLAGS|hky|c=c9|i=6|fo=12|t0=C:\W95T\Q99
+Q99FLAGS|hkn|c=c9|i=7|cd=SELCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q99FLAGS|hkx|c=c9|i=8|fi=1|sp=1|t0=
+Q99FLAGS|dlg|f=c9|t=Open|rc=24,43,450,307|st=0x96C820C4|ex=0x00010501
+Q99FLAGS|dlgc|f=c9|cl=0,0,420,239|off=4,23|u=6,13
+Q99FLAGS|dlgo|f=c9|own=ow|oc=W95T_Q99|fg=dlg|act=dlg
+Q99FLAGS|dlgk|f=c9|foc=1152|fc=Edit|def=0x534B0001
+Q99FLAGS|dlgf|f=c9|font=set|face=MS Sans Serif|h=-11|w=400
+Q99FLAGS|ctl|f=c9|d=0|i=0|c=Static|id=1091|st=0x50020100|rc=11,10,73,23
+Q99FLAGS|cts|f=c9|d=0|i=0|ex=0x00000004|v=1|e=1|n=9|t0=Look &in:
+Q99FLAGS|ctl|f=c9|d=0|i=1|c=ComboBox|id=1137|st=0x50010213|rc=75,5,282,27
+Q99FLAGS|cts|f=c9|d=0|i=1|ex=0x00000004|v=1|e=1|n=3|t0=Q99
+Q99FLAGS|cbn|f=c9|id=1137|n=5|sel=4|ih=16|eh=16|s=1
+Q99FLAGS|cbi|f=c9|id=1137|i=0|d=big|len=7|n=7|t0=Desktop
+Q99FLAGS|cbd|f=c9|id=1137|i=0|w0=p|w1=0|w2=p|w3=p|w4=0|w5=1
+Q99FLAGS|cbi|f=c9|id=1137|i=1|d=big|len=11|n=11|t0=My Computer
+Q99FLAGS|cbd|f=c9|id=1137|i=1|w0=p|w1=0|w2=p|w3=p|w4=1|w5=2
+Q99FLAGS|cbi|f=c9|id=1137|i=2|d=big|len=5|n=5|t0= (C:)
+Q99FLAGS|cbd|f=c9|id=1137|i=2|w0=p|w1=0|w2=p|w3=p|w4=2|w5=2
+Q99FLAGS|cbi|f=c9|id=1137|i=3|d=big|len=4|n=4|t0=W95t
+Q99FLAGS|cbd|f=c9|id=1137|i=3|w0=p|w1=0|w2=p|w3=p|w4=3|w5=2
+Q99FLAGS|cbi|f=c9|id=1137|i=4|d=big|len=3|n=3|t0=Q99
+Q99FLAGS|cbd|f=c9|id=1137|i=4|w0=p|w1=0|w2=p|w3=p|w4=4|w5=2
+Q99FLAGS|ctl|f=c9|d=0|i=2|c=Static|id=1088|st=0x40000000|rc=282,3,405,31
+Q99FLAGS|cts|f=c9|d=0|i=2|ex=0x00000004|v=0|e=1|n=0|t0=
+Q99FLAGS|ctl|f=c9|d=0|i=3|c=ListBox|id=1120|st=0x40000303|rc=6,33,414,171
+Q99FLAGS|cts|f=c9|d=0|i=3|ex=0x00000204|v=0|e=1|n=0|t0=
+Q99FLAGS|lbn|f=c9|id=1120|n=0|sel=-1|ih=13|s=1
+Q99FLAGS|ctl|f=c9|d=0|i=4|c=SHELLDLL_DefView|id=1121|st=0x56010000|rc=6,33,414,171
+Q99FLAGS|cts|f=c9|d=0|i=4|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=c9|d=1|i=0|c=SysListView32|id=1|st=0x52000247|rc=6,33,414,171
+Q99FLAGS|cts|f=c9|d=1|i=0|ex=0x00000200|v=1|e=1|n=0|t0=
+Q99FLAGS|lvn|f=c9|n=5|view=3|st=0x52000247
+Q99FLAGS|lvi|f=c9|i=0|s=0x00000001|rc=0,0,112,17|n=3|t0=Sub
+Q99FLAGS|lvi|f=c9|i=1|s=0x00000000|rc=0,17,112,34|n=1|t0=A
+Q99FLAGS|lvi|f=c9|i=2|s=0x00000000|rc=0,34,112,51|n=1|t0=B
+Q99FLAGS|lvi|f=c9|i=3|s=0x00000000|rc=0,51,112,68|n=4|t0=Lock
+Q99FLAGS|lvi|f=c9|i=4|s=0x00000000|rc=0,68,112,85|n=14|t0=Long File Name
+Q99FLAGS|ctl|f=c9|d=0|i=5|c=Static|id=1090|st=0x50020100|rc=8,182,62,195
+Q99FLAGS|cts|f=c9|d=0|i=5|ex=0x00000004|v=1|e=1|n=11|t0=File &name:
+Q99FLAGS|ctl|f=c9|d=0|i=6|c=Edit|id=1152|st=0x50010080|rc=81,179,314,199
+Q99FLAGS|cts|f=c9|d=0|i=6|ex=0x00000204|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=c9|d=0|i=7|c=Static|id=1089|st=0x50020100|rc=8,208,77,221
+Q99FLAGS|cts|f=c9|d=0|i=7|ex=0x00000004|v=1|e=1|n=15|t0=Files of &type:
+Q99FLAGS|ctl|f=c9|d=0|i=8|c=ComboBox|id=1136|st=0x50010203|rc=81,205,314,226
+Q99FLAGS|cts|f=c9|d=0|i=8|ex=0x00000004|v=1|e=1|n=22|t0=Text Documents (*.txt)
+Q99FLAGS|cbn|f=c9|id=1136|n=2|sel=0|ih=13|eh=15|s=1
+Q99FLAGS|cbi|f=c9|id=1136|i=0|d=big|len=22|n=22|t0=Text Documents (*.txt)
+Q99FLAGS|cbi|f=c9|id=1136|i=1|d=big|len=15|n=15|t0=All Files (*.*)
+Q99FLAGS|ctl|f=c9|d=0|i=9|c=Button|id=1040|st=0x48010003|rc=81,236,192,252
+Q99FLAGS|cts|f=c9|d=0|i=9|ex=0x00000004|v=0|e=0|k=0|n=18|t0=Open as &read-only
+Q99FLAGS|ctl|f=c9|d=0|i=10|c=Button|id=1|st=0x50010001|rc=333,179,408,202
+Q99FLAGS|cts|f=c9|d=0|i=10|ex=0x00000004|v=1|e=1|k=0|n=5|t0=&Open
+Q99FLAGS|ctl|f=c9|d=0|i=11|c=Button|id=2|st=0x50010000|rc=333,208,408,231
+Q99FLAGS|cts|f=c9|d=0|i=11|ex=0x00000004|v=1|e=1|k=0|n=6|t0=Cancel
+Q99FLAGS|ctl|f=c9|d=0|i=12|c=Button|id=1038|st=0x48010000|rc=333,236,408,259
+Q99FLAGS|cts|f=c9|d=0|i=12|ex=0x00000004|v=0|e=0|k=0|n=5|t0=&Help
+Q99FLAGS|ctl|f=c9|d=0|i=13|c=ToolbarWindow32|id=1|st=0x50000145|rc=282,3,405,31
+Q99FLAGS|cts|f=c9|d=0|i=13|ex=0x00000000|v=1|e=1|n=0|t0=
+Q99FLAGS|ctl|f=c9|d=0|i=14|c=#32770|id=0|st=0x50000444|rc=0,0,0,239
+Q99FLAGS|cts|f=c9|d=0|i=14|ex=0x00010000|v=1|e=1|n=0|t0=
+Q99FLAGS|act|f=c9|a=cancel|r=0
+Q99FLAGS|hk|c=c9|i=9|m=DESTROY
+Q99FLAGS|ret|f=c9|r=0|err=0|ext=0x00000000|st=2|of=2|pt=2|ht=1|gd=0|left=0
+Q99FLAGS|ofn|f=c9|n=0|t0=
+Q99FLAGS|ofn2|f=c9|off=0|ext=0|fi=1|fl=0x00081824
+Q99FLAGS|ofn3|f=c9|ti=
+Q99FLAGS|cwd|f=c9|same=0|n=11|t0=C:\W95T\Q99
+Q99FLAGS|time|p=c9|ms=787
+Q99FLAGS|phase|p=end
+Q99FLAGS|fixgone|r=1|left=0
+Q99FLAGS|restore|f=end|restored=1|rec=0|docs=1|icon=1|fix=1|bin=1
+Q99FLAGS|regw|when=after|xs=13|xv=2|ss=6|rv=2
+Q99FLAGS|time|p=end|ms=137
+Q99FLAGS|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q99FLAGS|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q99FLAGS|mouse|n=0
+W95T|Q99FLAGS|PASS

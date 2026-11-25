@@ -1,0 +1,90 @@
+Q99CDLG3|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q99CDLG3|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q99CDLG3|bind|cd=set|sh=set|open=1|save=1|find=1|color=1|font=1|ext=1|pidl=1|chg=1
+Q99CDLG3|reg|ok=1|apart=1
+Q99CDLG3|fix|made=5|of=5|dir=1
+Q99CDLG3|recent|n=1|over=0
+Q99CDLG3|docs|f=start|k=docs|had=1|n=2|over=0
+Q99CDLG3|regw|when=before|xs=13|xv=2|ss=6|rv=2
+Q99CDLG3|owner|w=set
+Q99CDLG3|phase|p=cl
+Q99CDLG3|np|f=cl|started=1|idle=0|w=set
+Q99CDLG3|npt|f=cl|n=16|t0=Readme - Notepad
+Q99CDLG3|npend|f=cl|stopped=0|stray=0|code=0x00000000
+Q99CDLG3|time|p=cl|ms=292
+Q99CDLG3|phase|p=np
+Q99CDLG3|np|f=np|started=1|idle=0|w=set
+Q99CDLG3|npt|f=np|n=18|t0=Untitled - Notepad
+Q99CDLG3|time|p=np|ms=245
+Q99CDLG3|phase|p=o1
+Q99CDLG3|npo|f=o1|box=set|t=Open|rc=8,42,434,306|own=np
+Q99CDLG3|npe|f=o1|ed=set|set=1|n=22|t0=C:\W95T\Q99\README.TXT
+Q99CDLG3|npr|f=o1|gone=1|stray=0
+Q99CDLG3|npt|f=o1|n=16|t0=Readme - Notepad
+Q99CDLG3|time|p=o1|ms=424
+Q99CDLG3|phase|p=o2
+Q99CDLG3|npo|f=o2|box=set|t=Open|rc=8,42,434,306|own=np
+Q99CDLG3|npe|f=o2|ed=set|set=1|n=25|t0=C:\W95T\Q99\Long Name.tx|t1=t
+Q99CDLG3|npr|f=o2|gone=1|stray=0
+Q99CDLG3|npt|f=o2|n=19|t0=Long Name - Notepad
+Q99CDLG3|time|p=o2|ms=426
+Q99CDLG3|phase|p=o3
+Q99CDLG3|npo|f=o3|box=set|t=Open|rc=8,42,434,306|own=np
+Q99CDLG3|npe|f=o3|ed=set|set=1|n=20|t0=C:\W95T\Q99\DATA.DAT
+Q99CDLG3|npr|f=o3|gone=1|stray=0
+Q99CDLG3|npt|f=o3|n=18|t0=Data.dat - Notepad
+Q99CDLG3|time|p=o3|ms=426
+Q99CDLG3|phase|p=o4
+Q99CDLG3|npo|f=o4|box=set|t=Open|rc=8,42,434,306|own=np
+Q99CDLG3|npe|f=o4|ed=set|set=1|n=17|t0=C:\W95T\Q99\NOEXT
+Q99CDLG3|npr|f=o4|gone=1|stray=0
+Q99CDLG3|npt|f=o4|n=15|t0=Noext - Notepad
+Q99CDLG3|time|p=o4|ms=425
+Q99CDLG3|phase|p=o5
+Q99CDLG3|npo|f=o5|box=set|t=Open|rc=8,42,434,306|own=np
+Q99CDLG3|npe|f=o5|ed=set|set=1|n=21|t0=C:\W95T\Q99\lower.txt
+Q99CDLG3|npr|f=o5|gone=1|stray=0
+Q99CDLG3|npt|f=o5|n=15|t0=lower - Notepad
+Q99CDLG3|time|p=o5|ms=411
+Q99CDLG3|phase|p=s1
+Q99CDLG3|npo|f=s1|box=set|t=Save As|rc=8,42,434,306|own=np
+Q99CDLG3|npe|f=s1|ed=set|set=1|n=21|t0=C:\W95T\Q99\SAVED.TXT
+Q99CDLG3|npr|f=s1|gone=1|stray=0
+Q99CDLG3|npt|f=s1|n=15|t0=Saved - Notepad
+Q99CDLG3|npf|f=s1|as=1|txt=0
+Q99CDLG3|time|p=s1|ms=428
+Q99CDLG3|phase|p=s2
+Q99CDLG3|npo|f=s2|box=set|t=Save As|rc=8,42,434,306|own=np
+Q99CDLG3|npe|f=s2|ed=set|set=1|n=26|t0=C:\W95T\Q99\Saved Long.t|t1=xt
+Q99CDLG3|npr|f=s2|gone=1|stray=0
+Q99CDLG3|npt|f=s2|n=20|t0=Saved Long - Notepad
+Q99CDLG3|npf|f=s2|as=1|txt=0
+Q99CDLG3|time|p=s2|ms=424
+Q99CDLG3|phase|p=s3
+Q99CDLG3|npo|f=s3|box=set|t=Save As|rc=8,42,434,306|own=np
+Q99CDLG3|npe|f=s3|ed=set|set=1|n=19|t0=C:\W95T\Q99\SAVEDNX
+Q99CDLG3|npr|f=s3|gone=1|stray=0
+Q99CDLG3|npt|f=s3|n=17|t0=Savednx - Notepad
+Q99CDLG3|npf|f=s3|as=0|txt=1
+Q99CDLG3|time|p=s3|ms=427
+Q99CDLG3|phase|p=npx
+Q99CDLG3|npend|f=npx|stopped=0|stray=0|code=0x00000000
+Q99CDLG3|leftover|f=npx|i=5|del=1
+Q99CDLG3|leftover|f=npx|i=6|del=1
+Q99CDLG3|leftover|f=npx|i=8|del=1
+Q99CDLG3|rec|f=npx|del=1|n=13|t0=Long Name.lnk
+Q99CDLG3|rec|f=npx|del=1|n=9|t0=lower.lnk
+Q99CDLG3|rec|f=npx|del=1|n=9|t0=Saved.lnk
+Q99CDLG3|rec|f=npx|del=1|n=14|t0=Saved Long.lnk
+Q99CDLG3|rec|f=npx|del=1|n=11|t0=Savednx.lnk
+Q99CDLG3|docs|f=npx|k=docs|added=5|chg=1
+Q99CDLG3|time|p=npx|ms=29
+Q99CDLG3|phase|p=end
+Q99CDLG3|fixgone|r=1|left=0
+Q99CDLG3|restore|f=end|restored=1|rec=0|docs=1|icon=1|fix=1|bin=1
+Q99CDLG3|regw|when=after|xs=13|xv=2|ss=6|rv=2
+Q99CDLG3|time|p=end|ms=136
+Q99CDLG3|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q99CDLG3|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q99CDLG3|mouse|n=0
+W95T|Q99CDLG3|PASS

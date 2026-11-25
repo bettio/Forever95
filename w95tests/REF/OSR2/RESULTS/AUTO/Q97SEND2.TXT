@@ -1,0 +1,118 @@
+Q97SEND2|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q97SEND2|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q97SEND2|phase|p=server
+Q97SEND2|server|r=set|ready=1|priv=0
+Q97SEND2|phase|p=copy
+Q97SEND2|kid|c=plain|r=set|code=0x97000201|stage=12
+Q97SEND2|kid|c=nostruct|r=set|code=0x97000210|stage=13
+Q97SEND2|kid|c=null0|r=set|code=0x97000211|stage=14
+Q97SEND2|kid|c=null16|r=set|code=0x97000212|stage=15
+Q97SEND2|kid|c=resv16|r=set|code=0xFFFFFFFF|stage=16
+Q97SEND2|cd|c=b0|cb=0|r=0x00009700|err=0|el=0
+Q97SEND2|cdr|c=b0|seen=1|dw=1|sz=0|st=other|dp=other|hi=0
+Q97SEND2|cdb|c=b0|rd=1|wr=1|bad=0|ins=1
+Q97SEND2|cd|c=b1|cb=1|r=0x00009701|err=kept|el=0
+Q97SEND2|cdr|c=b1|seen=1|dw=1|sz=1|st=other|dp=other|hi=0
+Q97SEND2|cdb|c=b1|rd=1|wr=1|bad=0|ins=1
+Q97SEND2|cd|c=b12|cb=12|r=0x00009702|err=kept|el=0
+Q97SEND2|cdr|c=b12|seen=1|dw=1|sz=12|st=other|dp=other|hi=0
+Q97SEND2|cdb|c=b12|rd=1|wr=1|bad=0|ins=1
+Q97SEND2|cd|c=b244|cb=244|r=0x00009703|err=kept|el=0
+Q97SEND2|cdr|c=b244|seen=1|dw=1|sz=244|st=other|dp=other|hi=0
+Q97SEND2|cdb|c=b244|rd=1|wr=1|bad=0|ins=1
+Q97SEND2|cd|c=b245|cb=245|r=0x00009704|err=kept|el=0
+Q97SEND2|cdr|c=b245|seen=1|dw=1|sz=245|st=other|dp=other|hi=0
+Q97SEND2|cdb|c=b245|rd=1|wr=1|bad=0|ins=1
+Q97SEND2|cd|c=b256|cb=256|r=0x00009705|err=kept|el=0
+Q97SEND2|cdr|c=b256|seen=1|dw=1|sz=256|st=other|dp=other|hi=0
+Q97SEND2|cdb|c=b256|rd=1|wr=1|bad=0|ins=1
+Q97SEND2|cd|c=b4095|cb=4095|r=0x00009706|err=kept|el=0
+Q97SEND2|cdr|c=b4095|seen=1|dw=1|sz=4095|st=other|dp=other|hi=1
+Q97SEND2|cdb|c=b4095|rd=1|wr=1|bad=0|ins=1
+Q97SEND2|cd|c=b4096|cb=4096|r=0x00009707|err=kept|el=0
+Q97SEND2|cdr|c=b4096|seen=1|dw=1|sz=4096|st=other|dp=other|hi=1
+Q97SEND2|cdb|c=b4096|rd=1|wr=1|bad=0|ins=1
+Q97SEND2|cd|c=b65535|cb=65535|r=0x00009708|err=kept|el=0
+Q97SEND2|cdr|c=b65535|seen=1|dw=1|sz=65535|st=other|dp=other|hi=1
+Q97SEND2|cdb|c=b65535|rd=1|wr=1|bad=0|ins=1
+Q97SEND2|cd|c=b65536|cb=65536|r=0x00009709|err=kept|el=0
+Q97SEND2|cdr|c=b65536|seen=1|dw=1|sz=65536|st=other|dp=other|hi=1
+Q97SEND2|cdb|c=b65536|rd=1|wr=1|bad=0|ins=1
+Q97SEND2|cd|c=b65537|cb=65537|r=0x0000970A|err=kept|el=0
+Q97SEND2|cdr|c=b65537|seen=1|dw=1|sz=65537|st=other|dp=other|hi=1
+Q97SEND2|cdb|c=b65537|rd=1|wr=1|bad=0|ins=1
+Q97SEND2|cd|c=b1m|cb=1048576|r=0x0000970B|err=kept|el=0
+Q97SEND2|cdr|c=b1m|seen=1|dw=1|sz=1048576|st=other|dp=other|hi=1
+Q97SEND2|cdb|c=b1m|rd=1|wr=1|bad=0|ins=1
+Q97SEND2|cd|c=nostruct|cb=0|r=0x0000970C|err=0|el=0
+Q97SEND2|cdr|c=nostruct|seen=1|dw=0|sz=0|st=null|dp=null|hi=0
+Q97SEND2|cdb|c=nostruct|rd=0|wr=0|bad=0|ins=1
+Q97SEND2|cd|c=null0|cb=0|r=0x0000970D|err=0|el=0
+Q97SEND2|cdr|c=null0|seen=1|dw=1|sz=0|st=other|dp=null|hi=0
+Q97SEND2|cdb|c=null0|rd=0|wr=0|bad=0|ins=1
+Q97SEND2|cd|c=null16|cb=16|r=0x0000970E|err=0|el=0
+Q97SEND2|cdr|c=null16|seen=1|dw=1|sz=16|st=other|dp=null|hi=0
+Q97SEND2|cdb|c=null16|rd=0|wr=0|bad=0|ins=1
+Q97SEND2|cd|c=resv16|cb=16|sent=no
+Q97SEND2|phase|p=text
+Q97SEND2|kid|c=text|r=set|code=0x97000203|stage=26
+Q97SEND2|gtl|c=top_len|wp=0|r=1000|err=0|ok=1
+Q97SEND2|gt|c=top|wp=2048|r=1000|err=kept|wr=2048|len=1000|crc=0xC14E3B23|t=23456789|ok=1
+Q97SEND2|gt|c=top|wp=1001|r=1000|err=kept|wr=1001|len=1000|crc=0xC14E3B23|t=23456789|ok=1
+Q97SEND2|gt|c=top|wp=1000|r=999|err=kept|wr=1000|len=999|crc=0x204CF821|t=12345678|ok=1
+Q97SEND2|gt|c=top|wp=999|r=998|err=kept|wr=999|len=998|crc=0x2C17E26B|t=01234567|ok=1
+Q97SEND2|gt|c=top|wp=600|r=599|err=kept|wr=600|len=599|crc=0x3831193D|t=12345678|ok=1
+Q97SEND2|gt|c=top|wp=501|r=500|err=kept|wr=501|len=500|crc=0xE503784C|t=23456789|ok=1
+Q97SEND2|gt|c=top|wp=500|r=499|err=kept|wr=500|len=499|crc=0xD9AC31D2|t=12345678|ok=1
+Q97SEND2|gt|c=edit|wp=2048|r=1000|err=kept|wr=2048|len=1000|crc=0x586B0721|t=23456789|ok=1
+Q97SEND2|gt|c=edit|wp=1001|r=1000|err=kept|wr=1001|len=1000|crc=0x586B0721|t=23456789|ok=1
+Q97SEND2|gt|c=edit|wp=1000|r=999|err=kept|wr=1000|len=999|crc=0x0C214022|t=12345678|ok=1
+Q97SEND2|gt|c=edit|wp=500|r=499|err=kept|wr=500|len=499|crc=0x42EDF84F|t=12345678|ok=1
+Q97SEND2|gtl|c=lb5_len|wp=2|r=500|err=kept|ok=1
+Q97SEND2|gt|c=lb5|wp=2|r=500|err=kept|wr=501|len=500|crc=0x21D9F3CE|t=23456789|ok=1
+Q97SEND2|gtl|c=lb10_len|wp=3|r=1000|err=kept|ok=1
+Q97SEND2|gt|c=lb10|wp=3|r=1000|err=kept|wr=1001|len=1000|crc=0x53BF08F2|t=23456789|ok=1
+Q97SEND2|gtl|c=cb5_len|wp=1|r=500|err=kept|ok=1
+Q97SEND2|gt|c=cb5|wp=1|r=500|err=kept|wr=501|len=500|crc=0xFB44F37D|t=23456789|ok=1
+Q97SEND2|gtl|c=cb10_len|wp=2|r=1000|err=kept|ok=1
+Q97SEND2|gt|c=cb10|wp=2|r=1000|err=kept|wr=1001|len=1000|crc=0x6E256B2B|t=23456789|ok=1
+Q97SEND2|st|c=set5|r=0x00000000|err=kept|seen=1|lp=other|len=500|crc=0x05136225|ok=1
+Q97SEND2|gt|c=top_set5|wp=2048|r=500|err=kept|wr=2048|len=500|crc=0x05136225|t=23456789|ok=1
+Q97SEND2|st|c=set10|r=0x00000000|err=kept|seen=1|lp=other|len=1000|crc=0x4D0C23DF|ok=1
+Q97SEND2|gt|c=top_set10|wp=2048|r=1000|err=kept|wr=2048|len=1000|crc=0x4D0C23DF|t=23456789|ok=1
+Q97SEND2|st|c=eset|r=0x00000001|err=kept|seen=0
+Q97SEND2|gt|c=edit_set|wp=2048|r=1000|err=kept|wr=2048|len=1000|crc=0x8F96A77B|t=23456789|ok=1
+Q97SEND2|rep|c=text|alive=1|r=1|lc=4|l0=Item one|ll=Q97 item10 1234567890123
+Q97SEND2|rep2|c=text|cc=3|cl=Q97 combo10 234567890123|e2=ABCDEFGHIJ|priv=0
+Q97SEND2|srvtext|top=1000|tcrc=0x4D0C23DF|edit=1000|ecrc=0x8F96A77B
+Q97SEND2|phase|p=addr
+Q97SEND2|rep|c=before|alive=1|r=1|lc=4|l0=Item one|ll=Q97 item10 1234567890123
+Q97SEND2|rep2|c=before|cc=3|cl=Q97 combo10 234567890123|e2=ABCDEFGHIJ|priv=0
+Q97SEND2|kid|c=addr|r=set|code=0x97000204|stage=10
+Q97SEND2|priv|made=1|at=1|srv=0
+Q97SEND2|lba|c=lb_add|r=4|err=0
+Q97SEND2|lba|c=lb_get|r=11|err=kept|wr=12|len=11|t=SENDER item
+Q97SEND2|lba|c=lb_find2|r=1|err=kept
+Q97SEND2|lba|c=lb_findnew|r=4|err=kept
+Q97SEND2|lba|c=lb_prefix|r=4|err=kept
+Q97SEND2|lba|c=lb_ins0|r=0|err=kept
+Q97SEND2|lba|c=lb_get0|r=12|err=kept|wr=13|len=12|t=SENDER first
+Q97SEND2|lba|c=cb_add|r=3|err=kept
+Q97SEND2|lba|c=cb_get|r=12|err=kept|wr=13|len=12|t=SENDER combo
+Q97SEND2|lba|c=cb_find1|r=0|err=kept
+Q97SEND2|rep|c=after|alive=1|r=1|lc=6|l0=SENDER first|ll=SENDER item
+Q97SEND2|rep2|c=after|cc=4|cl=SENDER combo|e2=ABCDEFGHIJ|priv=0
+Q97SEND2|phase|p=replace
+Q97SEND2|kid|c=same|r=set|code=0x97000205|stage=3
+Q97SEND2|em|c=same|sel=1|selr=1|repl=1|replr=1|err=kept
+Q97SEND2|rep|c=same|alive=1|r=1|lc=6|l0=SENDER first|ll=SENDER item
+Q97SEND2|rep2|c=same|cc=4|cl=SENDER combo|e2=KIDKIDDEFGHIJ|priv=0
+Q97SEND2|kid|c=own|r=set|code=0x97000206|stage=3
+Q97SEND2|em|c=own|sel=1|selr=1|repl=1|replr=1|err=kept
+Q97SEND2|rep|c=own|alive=1|r=1|lc=6|l0=SENDER first|ll=SENDER item
+Q97SEND2|rep2|c=own|cc=4|cl=SENDER combo|e2=SENDERKIDDEFGHIJ|priv=0
+Q97SEND2|serverend|code=0x97000100
+Q97SEND2|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q97SEND2|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q97SEND2|mouse|n=0
+W95T|Q97SEND2|PASS

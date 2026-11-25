@@ -1,0 +1,15 @@
+Q98PMX|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+Q98PMX|env2|when=start|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q98PMX|sh|at=pre|tray=1|tv=1|pm=1|pv=1|vis=2
+Q98PMX|pm|init=0x00000000|conn=1
+Q98PMX|px|c=exit|r=0x00000001|le=0x00000000|res=0x5A5A8000|el=0
+Q98PMX|sh|at=0|tray=1|tv=1|pm=1|pv=1|vis=2
+Q98PMX|sh|at=1|tray=1|tv=1|pm=1|pv=1|vis=2
+Q98PMX|sh|at=2|tray=1|tv=1|pm=1|pv=1|vis=2
+Q98PMX|sh|at=3|tray=1|tv=1|pm=1|pv=1|vis=2
+Q98PMX|sh|at=4|tray=1|tv=1|pm=1|pv=1|vis=2
+Q98PMX|sh|at=5|tray=1|tv=1|pm=1|pv=1|vis=2
+Q98PMX|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+Q98PMX|env2|when=end|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q98PMX|mouse|n=0
+W95T|Q98PMX|PASS

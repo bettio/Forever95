@@ -1,0 +1,47 @@
+Q98NOT3|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+Q98NOT3|env2|when=start|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q98NOT3|bind|found=11|miss=0|first=-
+Q98NOT3|phase|p=open
+Q98NOT3|fix|dir=1|files=3
+Q98NOT3|fo|ok=1|w=1|lv=1|n=3|el=0
+Q98NOT3|vw|v=1|hd=4|sb=1|tt=Q98n3
+Q98NOT3|time|p=open|el=1
+Q98NOT3|phase|p=inactive
+Q98NOT3|owner|w=s|rc=380,300,580,400|wa=0,0,640,452|fg=ow
+Q98NOT3|act|fg=ow
+Q98NOT3|chg|c=inact|how=plain|seen=1|t=21|pl=30|n0=3|n1=4
+Q98NOT3|chg|c=inact|how=notify|seen=1|t=21|pl=30|n0=4|n1=5
+Q98NOT3|time|p=inactive|el=9
+Q98NOT3|phase|p=minimized
+Q98NOT3|min|ic=1
+Q98NOT3|chg|c=min|how=notify|seen=1|t=21|pl=29|n0=5|n1=6
+Q98NOT3|chg|c=restore|how=show|seen=1|t=3|pl=1|n0=5|n1=6
+Q98NOT3|min|ic=0
+Q98NOT3|time|p=minimized|el=6
+Q98NOT3|phase|p=free
+Q98NOT3|df|at=before|spc=64|bps=512|fc=65526
+Q98NOT3|sb|at=sb0|found=1|n=2
+Q98NOT3|sbt|at=sb0|i=0|x=144
+Q98NOT3|sbtt|f=sb0|i=0|o=0|n=11|t0=6 object(s)
+Q98NOT3|sbt|at=sb0|i=1|x=-1
+Q98NOT3|sbtt|f=sb0|i=1|o=0|n=9|t0=330 bytes
+Q98NOT3|df|at=after|spc=64|bps=512|fc=65526
+Q98NOT3|chg|c=free|how=plain|seen=1|t=20|pl=30
+Q98NOT3|sb|at=sb1|found=1|n=2
+Q98NOT3|sbt|at=sb1|i=0|x=144
+Q98NOT3|sbtt|f=sb1|i=0|o=0|n=11|t0=7 object(s)
+Q98NOT3|sbt|at=sb1|i=1|x=-1
+Q98NOT3|sbtt|f=sb1|i=1|o=0|n=6|t0=1.00MB
+Q98NOT3|chg|c=free|how=notify|seen=0|t=31|pl=51
+Q98NOT3|sb|at=sb2|found=1|n=2
+Q98NOT3|sbt|at=sb2|i=0|x=144
+Q98NOT3|sbtt|f=sb2|i=0|o=0|n=11|t0=7 object(s)
+Q98NOT3|sbt|at=sb2|i=1|x=-1
+Q98NOT3|sbtt|f=sb2|i=1|o=0|n=6|t0=1.00MB
+Q98NOT3|fc|left=0
+Q98NOT3|end|restored=1
+Q98NOT3|time|p=free|el=12
+Q98NOT3|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+Q98NOT3|env2|when=end|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q98NOT3|mouse|n=0
+W95T|Q98NOT3|PASS

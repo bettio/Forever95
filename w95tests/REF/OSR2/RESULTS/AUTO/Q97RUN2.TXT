@@ -1,0 +1,124 @@
+Q97RUN2|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q97RUN2|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q97RUN2|bind|shell=set|run=set|cwd_bin=0
+Q97RUN2|mru|k=before|r=0|n=0
+Q97RUN2|runbox|c=prog|t=Run|rc=204,173,551,336|own=ow
+Q97RUN2|bef|c=prog|len=0|s=0|e=0|foc=edit|ok_en=0
+Q97RUN2|dur|c=prog|vis=0|en=1|ow_en=0|own=ow|fg=err|act=err|foc=errkid
+Q97RUN2|durr|c=prog|rc=128,198,520,324|focid=2
+Q97RUN2|errt|n=1|whose=1|closes=0|gone=0|t=nosuchprog
+Q97RUN2|boxb|n=1|statics=2|b=OK
+Q97RUN2|boxs|c=text|len=3|crc=0x9878B013
+Q97RUN2|boxs|c=text|at=0|t0=??
+Q97RUN2|boxs|c=text|len=152|crc=0x0B5A3D27
+Q97RUN2|boxs|c=text|at=0|t0=Cannot find the file 'no|t1=suchprog' (or one of its
+Q97RUN2|boxs|c=text|at=48|t2= components). Make sure |t3=the path and filename ar
+Q97RUN2|boxs|c=text|at=96|t4=e correct and that all r|t5=equired libraries are av
+Q97RUN2|boxs|c=text|at=144|t6=ailable.
+Q97RUN2|shot|f=Q97RD1|file=1|crc=0xBA759F94
+Q97RUN2|shotw|f=Q97RD1|c=#32770|r=128,198,520,324|crc=0x80A6A66E
+Q97RUN2|shotw|f=Q97RD1|c=W95T_Q97M|r=200,150,440,270|crc=0x29485B0F
+Q97RUN2|aft|c=prog|vis=1|en=1|fg=run|act=run|foc=edit|focid=1001
+Q97RUN2|aftr|c=prog|rc=204,173,551,336
+Q97RUN2|afts|c=prog|s=0|e=10|cs=0|ce=10|len=10|cx=56
+Q97RUN2|aftt|c=prog|len=10|crc=0x192AA576
+Q97RUN2|aftt|c=prog|at=0|t0=nosuchprog
+Q97RUN2|shot|f=Q97RA1|file=1|crc=0xA0F3E057
+Q97RUN2|shotw|f=Q97RA1|c=#32770|r=204,173,551,336|crc=0x698EFFEC
+Q97RUN2|shotw|f=Q97RA1|c=W95T_Q97M|r=200,150,440,270|crc=0xB497F675
+Q97RUN2|aft2|c=prog|vis=1|en=1|fg=run|act=run|foc=edit|focid=1001
+Q97RUN2|aftr|c=prog|rc=204,173,551,336
+Q97RUN2|afts|c=prog|s=0|e=10|cs=0|ce=10|len=10|cx=56
+Q97RUN2|guard|boxes=0|posts=0
+Q97RUN2|run|c=prog|r=0x00000000|err=0|stage=3|errors=1|ticks=4|left=0
+Q97RUN2|mru|k=prog|r=0|n=0
+Q97RUN2|runbox|c=exe|t=Run|rc=204,173,551,336|own=ow
+Q97RUN2|bef|c=exe|len=0|s=0|e=0|foc=edit|ok_en=0
+Q97RUN2|dur|c=exe|vis=0|en=1|ow_en=0|own=ow|fg=err|act=err|foc=errkid
+Q97RUN2|durr|c=exe|rc=131,198,514,324|focid=2
+Q97RUN2|errt|n=1|whose=1|closes=0|gone=0|t=nosuchprog.exe
+Q97RUN2|boxb|n=1|statics=2|b=OK
+Q97RUN2|boxs|c=text|len=3|crc=0x9878B013
+Q97RUN2|boxs|c=text|at=0|t0=??
+Q97RUN2|boxs|c=text|len=156|crc=0x46CF512E
+Q97RUN2|boxs|c=text|at=0|t0=Cannot find the file 'no|t1=suchprog.exe' (or one of
+Q97RUN2|boxs|c=text|at=48|t2= its components). Make s|t3=ure the path and filenam
+Q97RUN2|boxs|c=text|at=96|t4=e are correct and that a|t5=ll required libraries ar
+Q97RUN2|boxs|c=text|at=144|t6=e available.
+Q97RUN2|shot|f=Q97RD2|file=1|crc=0x48AEA257
+Q97RUN2|shotw|f=Q97RD2|c=#32770|r=131,198,514,324|crc=0x5638FF06
+Q97RUN2|shotw|f=Q97RD2|c=W95T_Q97M|r=200,150,440,270|crc=0x85D54DC4
+Q97RUN2|aft|c=exe|vis=1|en=1|fg=run|act=run|foc=edit|focid=1001
+Q97RUN2|aftr|c=exe|rc=204,173,551,336
+Q97RUN2|afts|c=exe|s=0|e=14|cs=0|ce=14|len=14|cx=76
+Q97RUN2|aftt|c=exe|len=14|crc=0x6F6C6CD0
+Q97RUN2|aftt|c=exe|at=0|t0=nosuchprog.exe
+Q97RUN2|shot|f=Q97RA2|file=1|crc=0x95A1116F
+Q97RUN2|shotw|f=Q97RA2|c=#32770|r=204,173,551,336|crc=0xB0D7BFA4
+Q97RUN2|shotw|f=Q97RA2|c=W95T_Q97M|r=200,150,440,270|crc=0x7B8ECDC5
+Q97RUN2|aft2|c=exe|vis=1|en=1|fg=run|act=run|foc=edit|focid=1001
+Q97RUN2|aftr|c=exe|rc=204,173,551,336
+Q97RUN2|afts|c=exe|s=0|e=14|cs=0|ce=14|len=14|cx=76
+Q97RUN2|guard|boxes=0|posts=0
+Q97RUN2|run|c=exe|r=0x00000000|err=0|stage=3|errors=1|ticks=4|left=0
+Q97RUN2|mru|k=exe|r=0|n=0
+Q97RUN2|runbox|c=txt|t=Run|rc=204,173,551,336|own=ow
+Q97RUN2|bef|c=txt|len=0|s=0|e=0|foc=edit|ok_en=0
+Q97RUN2|dur|c=txt|vis=0|en=1|ow_en=0|own=ow|fg=err|act=err|foc=errkid
+Q97RUN2|durr|c=txt|rc=123,198,524,324|focid=2
+Q97RUN2|errt|n=1|whose=1|closes=0|gone=0|t=nosuch.txt
+Q97RUN2|boxb|n=1|statics=2|b=OK
+Q97RUN2|boxs|c=text|len=3|crc=0x9878B013
+Q97RUN2|boxs|c=text|at=0|t0=??
+Q97RUN2|boxs|c=text|len=152|crc=0x2411D43B
+Q97RUN2|boxs|c=text|at=0|t0=Cannot find the file 'no|t1=such.txt' (or one of its
+Q97RUN2|boxs|c=text|at=48|t2= components). Make sure |t3=the path and filename ar
+Q97RUN2|boxs|c=text|at=96|t4=e correct and that all r|t5=equired libraries are av
+Q97RUN2|boxs|c=text|at=144|t6=ailable.
+Q97RUN2|shot|f=Q97RD3|file=1|crc=0x3C528ADF
+Q97RUN2|shotw|f=Q97RD3|c=#32770|r=123,198,524,324|crc=0xB65BF20C
+Q97RUN2|shotw|f=Q97RD3|c=W95T_Q97M|r=200,150,440,270|crc=0xB57DB7CB
+Q97RUN2|aft|c=txt|vis=1|en=1|fg=run|act=run|foc=edit|focid=1001
+Q97RUN2|aftr|c=txt|rc=204,173,551,336
+Q97RUN2|afts|c=txt|s=0|e=10|cs=0|ce=10|len=10|cx=49
+Q97RUN2|aftt|c=txt|len=10|crc=0xB748641D
+Q97RUN2|aftt|c=txt|at=0|t0=nosuch.txt
+Q97RUN2|shot|f=Q97RA3|file=1|crc=0x9C0E73AD
+Q97RUN2|shotw|f=Q97RA3|c=#32770|r=204,173,551,336|crc=0x7444715A
+Q97RUN2|shotw|f=Q97RA3|c=W95T_Q97M|r=200,150,440,270|crc=0x6FB5B3F6
+Q97RUN2|aft2|c=txt|vis=1|en=1|fg=run|act=run|foc=edit|focid=1001
+Q97RUN2|aftr|c=txt|rc=204,173,551,336
+Q97RUN2|afts|c=txt|s=0|e=10|cs=0|ce=10|len=10|cx=49
+Q97RUN2|guard|boxes=0|posts=0
+Q97RUN2|run|c=txt|r=0x00000000|err=0|stage=3|errors=1|ticks=4|left=0
+Q97RUN2|mru|k=txt|r=0|n=0
+Q97RUN2|runbox|c=np|t=Run|rc=204,173,551,336|own=ow
+Q97RUN2|bef|c=np|len=0|s=0|e=0|foc=edit|ok_en=0
+Q97RUN2|guard|boxes=0|posts=0
+Q97RUN2|run|c=np|r=0x00000000|err=0|stage=1|errors=0|ticks=1|left=0
+Q97RUN2|rv|k=np|i=0|n=a|t=1|sz=21|crc=0xF8F3B613|last=0x00000031
+Q97RUN2|rvs|c=a|len=20|crc=0x9E720AFB
+Q97RUN2|rvs|c=a|at=0|t0=notepad nosuch.txt\1
+Q97RUN2|rv|k=np|i=1|n=MRUList|t=1|sz=2|crc=0x3D3F4819|last=0x00000061
+Q97RUN2|rvs|c=MRUList|len=1|crc=0xE8B7BE43
+Q97RUN2|rvs|c=MRUList|at=0|t0=a
+Q97RUN2|mru|k=np|r=0|n=2
+Q97RUN2|np|win=set|vis=0|box=set|ms=53
+Q97RUN2|npb|n=0|whose=2|closes=0|gone=0|t=Notepad
+Q97RUN2|boxb|n=0|statics=2|b=&Yes,&No
+Q97RUN2|boxs|c=text|len=3|crc=0xAA4ED291
+Q97RUN2|boxs|c=text|at=0|t0=??
+Q97RUN2|boxs|c=text|len=67|crc=0x1EFB03FA
+Q97RUN2|boxs|c=text|at=0|t0=Cannot find the nosuch.t|t1=xt file.??Do you want to
+Q97RUN2|boxs|c=text|at=48|t2= create a new file?
+Q97RUN2|shot|f=Q97RNP|file=1|crc=0xD7D20CB6
+Q97RUN2|shotw|f=Q97RNP|c=#32770|r=206,198,440,324|crc=0x0678DD2D
+Q97RUN2|npw|t=Untitled - Notepad|vis=0
+Q97RUN2|guard|boxes=0|posts=0
+Q97RUN2|npend|closed_by=2|left=0
+Q97RUN2|restore|what=runmru|r=0|removed=2|written=0|of=0|restored=1
+Q97RUN2|mru|k=restored|r=0|n=0
+Q97RUN2|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q97RUN2|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q97RUN2|mouse|n=0
+W95T|Q97RUN2|PASS

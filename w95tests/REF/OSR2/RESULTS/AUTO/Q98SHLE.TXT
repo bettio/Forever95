@@ -1,0 +1,79 @@
+Q98SHLE|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+Q98SHLE|env2|when=start|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q98SHLE|bind|found=11|miss=0|first=-
+Q98SHLE|phase|p=setup
+Q98SHLE|owner|w=s|rc=30,40,230,140|wa=0,0,640,452|fg=ow
+Q98SHLE|time|p=setup|el=0
+Q98SHLE|phase|p=recent
+Q98SHLE|rcw|f=ok|n=17|t0=C:\WINDOWS\Recent
+Q98SHLE|ks|k=rd|r=0|n=16|ok=1|crc=0xA267E5F2
+Q98SHLE|rcb|files=0
+Q98SHLE|rec|c=r1|el=0|ret=1|kn=16|mru=mlkjihgfedcbaon
+Q98SHLE|recw|c=r1|seen=1|t=0|pl=0|n=Q98edoc.lnk|kn=16|mru=mlkjihgfedcbaon
+Q98SHLE|rec|c=r2|el=0|ret=1|kn=16|mru=nmlkjihgfedcbao
+Q98SHLE|recw|c=r2|seen=1|t=0|pl=0|n=Q98edoc2.lnk|kn=16|mru=nmlkjihgfedcbao
+Q98SHLE|time|p=recent|el=0
+Q98SHLE|phase|p=boxes
+Q98SHLE|mb|c=o1|own=ow|r=1|el=1
+Q98SHLE|bx|c=o1|w=box|cl=#32770|own=ow|t1=0|t2=-|rc=272,198,376,298
+Q98SHLE|bxt|f=o1|n=7|t0=Q98 box
+Q98SHLE|bxx|f=o1|n=13|t0=Q98 line one.
+Q98SHLE|mb|c=o2|own=ow|r=1|el=1
+Q98SHLE|bx|c=o2|w=box|cl=#32770|own=ow|t1=0|t2=-|rc=272,192,376,305
+Q98SHLE|bxt|f=o2|n=7|t0=Q98 box
+Q98SHLE|bxx|f=o2|n=27|t0=Q98 line one._Q98 line t|t1=wo.
+Q98SHLE|mb|c=o3|own=ow|r=1|el=1
+Q98SHLE|bx|c=o3|w=box|cl=#32770|own=ow|t1=0|t2=-|rc=272,185,376,311
+Q98SHLE|bxt|f=o3|n=7|t0=Q98 box
+Q98SHLE|bxx|f=o3|n=43|t0=Q98 line one._Q98 line t|t1=wo._Q98 line three.
+Q98SHLE|mb|c=o4|own=ow|r=1|el=1
+Q98SHLE|bx|c=o4|w=box|cl=#32770|own=ow|t1=0|t2=-|rc=272,179,376,318
+Q98SHLE|bxt|f=o4|n=7|t0=Q98 box
+Q98SHLE|bxx|f=o4|n=58|t0=Q98 line one._Q98 line t|t1=wo._Q98 line three._Q98 |t2=line four.
+Q98SHLE|mb|c=n1|own=null|r=1|el=1
+Q98SHLE|bx|c=n1|w=box|cl=#32770|own=null|t1=0|t2=-|rc=272,198,376,298
+Q98SHLE|bxt|f=n1|n=7|t0=Q98 box
+Q98SHLE|bxx|f=n1|n=13|t0=Q98 line one.
+Q98SHLE|mb|c=n2|own=null|r=1|el=1
+Q98SHLE|bx|c=n2|w=box|cl=#32770|own=null|t1=0|t2=-|rc=272,192,376,305
+Q98SHLE|bxt|f=n2|n=7|t0=Q98 box
+Q98SHLE|bxx|f=n2|n=27|t0=Q98 line one._Q98 line t|t1=wo.
+Q98SHLE|mb|c=n3|own=null|r=1|el=1
+Q98SHLE|bx|c=n3|w=box|cl=#32770|own=null|t1=0|t2=-|rc=272,185,376,311
+Q98SHLE|bxt|f=n3|n=7|t0=Q98 box
+Q98SHLE|bxx|f=n3|n=43|t0=Q98 line one._Q98 line t|t1=wo._Q98 line three.
+Q98SHLE|mb|c=n4|own=null|r=1|el=1
+Q98SHLE|bx|c=n4|w=box|cl=#32770|own=null|t1=0|t2=-|rc=272,179,376,318
+Q98SHLE|bxt|f=n4|n=7|t0=Q98 box
+Q98SHLE|bxx|f=n4|n=58|t0=Q98 line one._Q98 line t|t1=wo._Q98 line three._Q98 |t2=line four.
+Q98SHLE|time|p=boxes|el=2
+Q98SHLE|phase|p=prompts
+Q98SHLE|ofr|c=open|r=0|x=0x00000000|el=1|st=4|gd=0
+Q98SHLE|bx|c=open|w=box|cl=#32770|own=ow|t1=1|t2=-|rc=34,63,460,327
+Q98SHLE|bxt|f=open|n=4|t0=Open
+Q98SHLE|bxx|f=open|n=15|t0=Files of &type:
+Q98SHLE|bx|c=open|w=prompt|cl=#32770|own=box|t1=4|t2=5|rc=155,185,493,311
+Q98SHLE|bxt|f=open|n=4|t0=Open
+Q98SHLE|bxx|f=open|n=110|t0=C:\W95T\TMP\Q98E\nosuch.|t1=txt_This file cannot be |t2=found._Make sure that th
+Q98SHLE|ofr|c=save|r=0|x=0x00000000|el=1|st=4|gd=0
+Q98SHLE|bx|c=save|w=box|cl=#32770|own=ow|t1=0|t2=-|rc=34,63,460,327
+Q98SHLE|bxt|f=save|n=7|t0=Save As
+Q98SHLE|bxx|f=save|n=14|t0=Save as &type:
+Q98SHLE|bx|c=save|w=prompt|cl=#32770|own=box|t1=3|t2=5|rc=203,179,445,318
+Q98SHLE|bxt|f=save|n=7|t0=Save As
+Q98SHLE|bxx|f=save|n=78|t0=C:\W95T\TMP\Q98E\q98edoc|t1=.txt_This file already e|t2=xists.__Replace existing
+Q98SHLE|time|p=prompts|el=3
+Q98SHLE|phase|p=clear
+Q98SHLE|rcl|el=0|ret=0
+Q98SHLE|rclw|t=0|files=0
+Q98SHLE|kd|k=rd|at=clear|v=MRUList|st=chg|t=1|sz=16
+Q98SHLE|kd|k=rd|at=clear|v=m|st=chg|t=3|sz=41
+Q98SHLE|kd|k=rd|at=clear|v=n|st=chg|t=3|sz=43
+Q98SHLE|kn|k=rd|at=clear|df=3
+Q98SHLE|kr|k=rd|ch=3|ok=1|left=0
+Q98SHLE|end|work=0|restored=1
+Q98SHLE|time|p=clear|el=0
+Q98SHLE|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+Q98SHLE|env2|when=end|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q98SHLE|mouse|n=0
+W95T|Q98SHLE|PASS

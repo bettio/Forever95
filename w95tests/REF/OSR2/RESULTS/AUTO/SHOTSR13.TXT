@@ -1,0 +1,45 @@
+SHOTSR13|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+SHOTSR13|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSR13|keysave|existed=1|n=2
+SHOTSR13|fixture|made=1
+SHOTSR13|launch|f=REGEDIT.EXE|ok=1|w=set
+SHOTSR13|place|r=40,40,520,382
+SHOTSR13|place|r=40,40,600,420
+SHOTSR13|tree|want=My Computer|got=My Computer|same=1
+SHOTSR13|tree|want=HKEY_CURRENT_USER|got=HKEY_CURRENT_USER|same=1
+SHOTSR13|tree|want=W95TREG|got=W95TREG|same=1
+SHOTSR13|state|f=R42|what=binary_typed
+SHOTSR13|shot|f=R42|file=1|crc=0x7C2441EE
+SHOTSR13|shotw|f=R42|c=#32770|r=92,121,456,435|crc=0x2B573957
+SHOTSR13|shotw|f=R42|c=RegEdit_RegEdit|r=40,40,600,420|crc=0x54244B47
+SHOTSR13|keyshow|when=binary|open=1|n=4
+SHOTSR13|kv|n=Str|t=1|len=11|tx=Hello W95T
+SHOTSR13|kv|n=Bin|t=3|len=6|b=0A0B010203FE
+SHOTSR13|kv|n=Dw|t=4|len=4|v=0x0000002A
+SHOTSR13|kv|n=Empty|t=3|len=0|b=
+SHOTSR13|keysub|when=binary|i=0|k=Sub One
+SHOTSR13|keysub|when=binary|i=1|k=Sub Two
+SHOTSR13|box|f=binary|found=0|own=0|len=0|tx=
+SHOTSR13|state|f=R43|what=value_delete_box
+SHOTSR13|shot|f=R43|file=1|crc=0x32C9DFC9
+SHOTSR13|shotw|f=R43|c=#32770|r=185,202,463,321|crc=0xF954C87B
+SHOTSR13|shotw|f=R43|c=RegEdit_RegEdit|r=40,40,600,420|crc=0x652B4D54
+SHOTSR13|box|f=R43|found=1|own=1|len=20|tx=Confirm Value Delete
+SHOTSR13|boxt|k=0|at=0|c=Button|id=6|len=4|tx=&Yes
+SHOTSR13|boxt|k=1|at=0|c=Button|id=7|len=3|tx=&No
+SHOTSR13|boxt|k=2|at=0|c=Static|id=10|len=3|tx=?_
+SHOTSR13|boxt|k=3|at=0|c=Static|id=65535|len=43|tx=Are you sure you want to
+SHOTSR13|boxt|k=3|at=24|tx= delete this value?
+SHOTSR13|keyshow|when=deleted|open=1|n=3
+SHOTSR13|kv|n=Str|t=1|len=11|tx=Hello W95T
+SHOTSR13|kv|n=Bin|t=3|len=6|b=0A0B010203FE
+SHOTSR13|kv|n=Dw|t=4|len=4|v=0x0000002A
+SHOTSR13|keysub|when=deleted|i=0|k=Sub One
+SHOTSR13|keysub|when=deleted|i=1|k=Sub Two
+SHOTSR13|exit|code=0x00000000
+SHOTSR13|fixture|dropped=1
+SHOTSR13|keyrestore|existed=1|dropped=0|written=2
+SHOTSR13|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+SHOTSR13|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSR13|mouse|n=0
+W95T|SHOTSR13|PASS
