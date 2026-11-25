@@ -109,4 +109,40 @@ int probe_list_item_rect(const char *top_class, DWORD index, RECT *rect);
 /** @brief The screen rectangle of taskbar button @p index; 0 when none. */
 int probe_task_rect(DWORD index, RECT *rect);
 
+/*
+ * Run 11's readouts of the common controls inside another process's windows,
+ * written only when asked for, so that no older trace changes:
+ *   shoth  a header's item count; shothi each item's width, format and text;
+ *   shotb  a toolbar's button count; shotbi each button's command, bitmap,
+ *          state, style and rectangle;
+ *   shotsb a status bar's parts; shotsbi each part's right edge, text length,
+ *          drawing type and text;
+ *   shotv  a tree view's item count; shotvi each visible item, top first: its
+ *          state, children, whether it is the caret, rectangle and text;
+ *   shottp each shown tooltip's rectangle and text (WM_GETTEXT), then shottps
+ *          how many were found.
+ * A control that is not there, or does not answer, says so in its first line.
+ */
+
+/**
+ * @brief The first child of class @p kid_class inside the frontmost visible
+ * top-level window of class @p top_class, or NULL.
+ */
+HWND probe_kid_of(const char *top_class, const char *kid_class);
+
+/** @brief Write the shoth and shothi lines for @p header (NULL: not found). */
+void probe_header_lines(const char *name, HWND header);
+
+/** @brief Write the shotb and shotbi lines for @p toolbar (NULL: not found). */
+void probe_toolbar_lines(const char *name, HWND toolbar);
+
+/** @brief Write the shotsb and shotsbi lines for @p status (NULL: not found). */
+void probe_status_lines(const char *name, HWND status);
+
+/** @brief Write the shotv and shotvi lines for @p tree (NULL: not found). */
+void probe_tree_lines(const char *name, HWND tree);
+
+/** @brief Write a shottp line for each shown tooltip, then shottps. */
+void probe_tip_lines(const char *name);
+
 #endif /* W95T_PROBESH_H */

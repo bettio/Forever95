@@ -120,6 +120,13 @@
  * shots catch it shown, and is put back at the end. At 42 s whatever is left
  * of the script is skipped and the program is closed, so the runner's 60 s
  * are never reached and nothing is left running.
+ * Run 11's modes change what Explorer keeps (its views, the taskbar's options,
+ * Recent, the bin), and a skipped script would leave that in the copy, so they
+ * end in a tail (ShotsFinally) that puts it back. At 42 s such a mode lets go
+ * of whatever it holds (buttons, keys, menus, the shell's boxes and folder
+ * windows) and runs its tail, which has 8 s more. They also read the folder
+ * windows' header, toolbar and status bar, a tree view and the tooltips with
+ * PROBESH's run 11 readouts, which only they ask for.
  */
 
 #include "PROBEPX.H"
@@ -129,6 +136,8 @@
 #define SHOTS_TIMER 1
 #define SHOTS_TICK_MS 500
 #define SHOTS_DEADLINE_MS 42000
+/* What a tail may still take after the deadline: the runner's 60 s stay out of reach. */
+#define SHOTS_TAIL_MS 8000
 
 typedef enum ShotsAct
 {
@@ -183,6 +192,17 @@ typedef enum ShotsAct
     ShotsSizeOf,
     ShotsStuck,
     ShotsDownHere,
+    /* Run 11's steps. */
+    ShotsFinally,
+    ShotsHeader,
+    ShotsToolbar,
+    ShotsStatus,
+    ShotsTreeView,
+    ShotsTips,
+    ShotsUpHere,
+    ShotsRecentMany,
+    ShotsRecentClear,
+    ShotsDropKey,
     ShotsEnd
 } ShotsAct;
 
@@ -1645,6 +1665,9 @@ static const char *shots_find_class;
 static int shots_explorer;
 static DWORD shots_shell_pid;
 static DWORD shots_pause;
+/* Run 11's modes end in a tail (ShotsFinally) that puts back what they changed; once it has
+ * begun, a deadline no longer skips it. */
+static int shots_in_finally;
 
 /* ---- the program being driven ------------------------------------------------- */
 
@@ -3129,6 +3152,150 @@ static void shots_prune(void)
 }
 
 /* A pointer step's action, spelt in the entry: NULL moves only. */
+/* ---- run 11: readouts, documents, keys, and what a deadline leaves ------------------- */
+
+/* A readout of the control inside the frontmost window of class entry->text, labelled with
+ * entry->extra (the shot it goes with). */
+static void shots_readout(const ShotsEntry *entry)
+{
+    switch (entry->act) {
+        case ShotsHeader:
+            probe_header_lines(entry->extra, probe_kid_of(entry->text, "SysHeader32"));
+            break;
+        case ShotsToolbar:
+            probe_toolbar_lines(entry->extra, probe_kid_of(entry->text, "ToolbarWindow32"));
+            break;
+        case ShotsStatus:
+            probe_status_lines(entry->extra, probe_kid_of(entry->text, "msctls_statusbar32"));
+            break;
+        case ShotsTreeView:
+            probe_tree_lines(entry->extra, probe_kid_of(entry->text, "SysTreeView32"));
+            break;
+        default:
+            probe_tip_lines(entry->extra);
+            break;
+    }
+}
+
+/* Document entry->text followed by two digits and .TXT. */
+static void shots_document_name(const ShotsEntry *entry, DWORD number, char *name)
+{
+    char digits[3];
+
+    digits[0] = (char) ('0' + number / 10 % 10);
+    digits[1] = (char) ('0' + number % 10);
+    digits[2] = '\0';
+    lstrcpyA(name, entry->text);
+    lstrcatA(name, digits);
+    lstrcatA(name, ".TXT");
+}
+
+/* entry->a documents made empty and added to Recent, one after the other. */
+static void shots_recent_many(const ShotsEntry *entry)
+{
+    HMODULE shell = LoadLibraryA("SHELL32.DLL");
+    ShotsAddRecent add =
+        shell != NULL ? (ShotsAddRecent) GetProcAddress(shell, "SHAddToRecentDocs") : NULL;
+    DWORD number;
+    DWORD made = 0;
+    char name[MAX_PATH];
+
+    for (number = 1; number <= (DWORD) entry->a; number++) {
+        HANDLE file;
+
+        shots_document_name(entry, number, name);
+        file = CreateFileA(name, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (file != INVALID_HANDLE_VALUE) {
+            CloseHandle(file);
+            made++;
+        }
+        if (add != NULL) {
+            add(SHOTS_SHARD_PATH, name);
+        }
+    }
+    probe_start("recentn");
+    probe_short_text("f", shots_file_part(entry->text));
+    probe_u32("n", (DWORD) entry->a);
+    probe_u32("made", made);
+    probe_u32("ok", (DWORD) (add != NULL));
+    probe_end();
+}
+
+/* Recent emptied, as SHAddToRecentDocs(0, NULL) does, and shots_recent_many's files gone. */
+static void shots_recent_clear(const ShotsEntry *entry)
+{
+    HMODULE shell = LoadLibraryA("SHELL32.DLL");
+    ShotsAddRecent add =
+        shell != NULL ? (ShotsAddRecent) GetProcAddress(shell, "SHAddToRecentDocs") : NULL;
+    DWORD number;
+    DWORD gone = 0;
+    char name[MAX_PATH];
+
+    if (add != NULL) {
+        add(0, NULL);
+    }
+    for (number = 1; number <= (DWORD) entry->a; number++) {
+        shots_document_name(entry, number, name);
+        if (DeleteFileA(name)) {
+            gone++;
+        }
+    }
+    probe_start("recentx");
+    probe_u32("ok", (DWORD) (add != NULL));
+    probe_u32("gone", gone);
+    probe_end();
+}
+
+/* The first ShotsFinally after the current entry, or 0 when the script has none. */
+static DWORD shots_finally_entry(void)
+{
+    DWORD index;
+
+    for (index = shots_entry + 1; shots_script[index].act != ShotsEnd; index++) {
+        if (shots_script[index].act == ShotsFinally) {
+            return index;
+        }
+    }
+    return 0;
+}
+
+static BOOL CALLBACK shots_let_go_one(HWND window, LPARAM lparam)
+{
+    DWORD pid = 0;
+    char name[32];
+
+    GetWindowThreadProcessId(window, &pid);
+    name[0] = '\0';
+    GetClassNameA(window, name, sizeof(name));
+    if (shots_shell_pid != 0 && pid == shots_shell_pid && IsWindowVisible(window) &&
+        (lstrcmpA(name, "#32770") == 0 || lstrcmpA(name, "CabinetWClass") == 0)) {
+        PostMessageA(window, WM_CLOSE, 0, 0);
+        (*(DWORD *) lparam)++;
+    }
+    return TRUE;
+}
+
+/* What a mode cut short by the deadline may leave: buttons and keys held, a menu open, the
+ * shell's boxes and folder windows, the driven program. */
+static void shots_let_go(void)
+{
+    DWORD closed = 0;
+
+    mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+    mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, 0);
+    shots_vk(VK_SHIFT, 1);
+    shots_vk(VK_CONTROL, 1);
+    shots_vk(VK_MENU, 1);
+    shots_tap(VK_ESCAPE);
+    shots_tap(VK_ESCAPE);
+    EnumWindows(shots_let_go_one, (LPARAM) &closed);
+    shots_close();
+    probe_start("letgo");
+    probe_u32("entry", shots_entry);
+    probe_u32("closed", closed);
+    probe_end();
+}
+
 static DWORD shots_action(const char *word)
 {
     if (word == NULL) {
@@ -3435,6 +3602,28 @@ static int shots_run(const ShotsEntry *entry)
         case ShotsDownHere:
             mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
             return 1;
+        case ShotsFinally:
+            shots_in_finally = 1;
+            return 1;
+        case ShotsHeader:
+        case ShotsToolbar:
+        case ShotsStatus:
+        case ShotsTreeView:
+        case ShotsTips:
+            shots_readout(entry);
+            return 1;
+        case ShotsUpHere:
+            mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+            return 1;
+        case ShotsRecentMany:
+            shots_recent_many(entry);
+            return 1;
+        case ShotsRecentClear:
+            shots_recent_clear(entry);
+            return 1;
+        case ShotsDropKey:
+            shots_drop_key(HKEY_CURRENT_USER, entry->text, entry->extra);
+            return 1;
         case ShotsEnd:
         default:
             shots_finish();
@@ -3450,7 +3639,23 @@ static void shots_tick(void)
         shots_run(entry);
         return;
     }
-    if (GetTickCount() - shots_started > SHOTS_DEADLINE_MS && entry->act != ShotsWaitExit) {
+    if (GetTickCount() - shots_started > SHOTS_DEADLINE_MS && entry->act != ShotsWaitExit &&
+        !shots_in_finally && shots_finally_entry() != 0) {
+        /* Out of time in a mode with a tail: let go of everything, then run the tail. */
+        DWORD tail = shots_finally_entry();
+
+        probe_start("deadline");
+        probe_u32("entry", shots_entry);
+        probe_u32("tail", tail);
+        probe_end();
+        shots_let_go();
+        shots_in_finally = 1;
+        shots_entry = tail;
+        return;
+    }
+    if (GetTickCount() - shots_started >
+            (shots_in_finally ? SHOTS_DEADLINE_MS + SHOTS_TAIL_MS : SHOTS_DEADLINE_MS) &&
+        entry->act != ShotsWaitExit) {
         /* Out of time: skip to closing whatever runs. */
         probe_start("deadline");
         probe_u32("entry", shots_entry);

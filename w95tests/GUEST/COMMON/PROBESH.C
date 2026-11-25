@@ -855,3 +855,257 @@ int probe_task_rect(DWORD index, RECT *rect)
     sh2_to_screen(tabs, rect);
     return 1;
 }
+
+/* ---- run 11's readouts, asked for by name only ----------------------------------------- */
+
+/* COMCTL32's messages for headers, toolbars, status bars and tree views; VC2's headers predate
+ * them. */
+#define SH3_HDM_GETITEMCOUNT 0x1200
+#define SH3_HDM_GETITEMA 0x1203
+#define SH3_HDI_MASK 0x0007
+#define SH3_TB_GETBUTTON 0x0417
+#define SH3_TB_BUTTONCOUNT 0x0418
+#define SH3_TB_GETITEMRECT 0x041D
+#define SH3_SB_GETTEXTA 0x0402
+#define SH3_SB_GETTEXTLENGTHA 0x0403
+#define SH3_SB_GETPARTS 0x0406
+#define SH3_TVM_GETITEMRECT 0x1104
+#define SH3_TVM_GETCOUNT 0x1105
+#define SH3_TVM_GETNEXTITEM 0x110A
+#define SH3_TVM_GETITEMA 0x110C
+#define SH3_TVGN_FIRSTVISIBLE 0x0005
+#define SH3_TVGN_NEXTVISIBLE 0x0006
+#define SH3_TVGN_CARET 0x0009
+#define SH3_TVIF_MASK 0x0059
+#define SH3_ITEMS 24
+#define SH3_PARTS 8
+#define SH3_TIPS 4
+
+static DWORD sh3_dword(DWORD offset)
+{
+    return *(const DWORD *) (sh2_page + offset);
+}
+
+/* The shared page's text, ended where its room ends. */
+static const char *sh3_text(void)
+{
+    sh2_page[SH2_AT_TEXT + SH2_TEXT_MAX - 1] = '\0';
+    return (const char *) (sh2_page + SH2_AT_TEXT);
+}
+
+HWND probe_kid_of(const char *top_class, const char *kid_class)
+{
+    sh2_found = NULL;
+    sh2_find_class = top_class;
+    EnumWindows(sh2_find_top, 0);
+    return sh2_kid_of(sh2_found, kid_class);
+}
+
+/* The first line of each readout: what was asked, and whether the control answered at all. */
+static DWORD sh3_head(const char *kind, const char *name, HWND control, UINT message)
+{
+    int answered = 0;
+    DWORD count = 0;
+
+    if (control != NULL) {
+        count = sh2_send(control, message, 0, 0, &answered);
+    }
+    probe_start(kind);
+    probe_str("f", name);
+    probe_u32("found", (DWORD) (control != NULL));
+    if (!answered || probe_shared() == NULL) {
+        probe_str("n", "none");
+        probe_end();
+        return 0;
+    }
+    probe_u32("n", count);
+    probe_u32("v", (DWORD) (IsWindowVisible(control) != 0));
+    probe_end();
+    return count;
+}
+
+void probe_header_lines(const char *name, HWND header)
+{
+    DWORD count = sh3_head("shoth", name, header, SH3_HDM_GETITEMCOUNT);
+    DWORD item;
+
+    for (item = 0; item < count && item < SH3_ITEMS; item++) {
+        int answered;
+        DWORD ok;
+
+        /* HD_ITEM: mask, cxy, pszText, hbm, cchTextMax, fmt, lParam. */
+        sh2_put_dword(SH2_AT_ITEM, SH3_HDI_MASK);
+        sh2_put_dword(SH2_AT_ITEM + 4, 0);
+        sh2_put_dword(SH2_AT_ITEM + 8, (DWORD) (sh2_page + SH2_AT_TEXT));
+        sh2_put_dword(SH2_AT_ITEM + 12, 0);
+        sh2_put_dword(SH2_AT_ITEM + 16, SH2_TEXT_MAX);
+        sh2_put_dword(SH2_AT_ITEM + 20, 0);
+        sh2_page[SH2_AT_TEXT] = '\0';
+        ok = sh2_send(header, SH3_HDM_GETITEMA, item, (LPARAM) (sh2_page + SH2_AT_ITEM),
+                      &answered);
+        probe_start("shothi");
+        probe_str("f", name);
+        probe_u32("i", item);
+        probe_u32("ok", (DWORD) (answered && ok != 0));
+        probe_s32("w", (long) sh3_dword(SH2_AT_ITEM + 4));
+        probe_hex("fmt", sh3_dword(SH2_AT_ITEM + 20));
+        probe_short_text("tx", sh3_text());
+        probe_end();
+    }
+}
+
+void probe_toolbar_lines(const char *name, HWND toolbar)
+{
+    DWORD count = sh3_head("shotb", name, toolbar, SH3_TB_BUTTONCOUNT);
+    DWORD item;
+
+    for (item = 0; item < count && item < SH3_ITEMS; item++) {
+        int answered;
+        DWORD ok;
+        RECT rect;
+
+        /* TBBUTTON: iBitmap, idCommand, fsState, fsStyle, two reserved bytes, dwData,
+         * iString. */
+        probe_zero(sh2_page + SH2_AT_ITEM, 20);
+        ok = sh2_send(toolbar, SH3_TB_GETBUTTON, item, (LPARAM) (sh2_page + SH2_AT_ITEM),
+                      &answered);
+        probe_zero(sh2_page + SH2_AT_RECT, 16);
+        sh2_send(toolbar, SH3_TB_GETITEMRECT, item, (LPARAM) (sh2_page + SH2_AT_RECT),
+                 &answered);
+        rect = *(const RECT *) (sh2_page + SH2_AT_RECT);
+        probe_start("shotbi");
+        probe_str("f", name);
+        probe_u32("i", item);
+        probe_u32("ok", (DWORD) (ok != 0));
+        probe_s32("cmd", (long) sh3_dword(SH2_AT_ITEM + 4));
+        probe_s32("bm", (long) sh3_dword(SH2_AT_ITEM));
+        probe_hex("st", sh2_page[SH2_AT_ITEM + 8]);
+        probe_hex("sy", sh2_page[SH2_AT_ITEM + 9]);
+        probe_rect("r", &rect);
+        probe_end();
+    }
+}
+
+void probe_status_lines(const char *name, HWND status)
+{
+    int answered = 0;
+    DWORD parts = 0;
+    DWORD part;
+
+    if (status != NULL && probe_shared() != NULL) {
+        probe_zero(sh2_page + SH2_AT_ITEM, 4 * SH3_PARTS);
+        parts = sh2_send(status, SH3_SB_GETPARTS, SH3_PARTS, (LPARAM) (sh2_page + SH2_AT_ITEM),
+                         &answered);
+    }
+    probe_start("shotsb");
+    probe_str("f", name);
+    probe_u32("found", (DWORD) (status != NULL));
+    probe_u32("n", answered ? parts : 0);
+    probe_u32("v", (DWORD) (status != NULL && IsWindowVisible(status) != 0));
+    probe_end();
+    for (part = 0; answered && part < parts && part < SH3_PARTS; part++) {
+        long right = (long) sh3_dword(SH2_AT_ITEM + 4 * part);
+        DWORD length = sh2_send(status, SH3_SB_GETTEXTLENGTHA, part, 0, &answered);
+
+        sh2_page[SH2_AT_TEXT] = '\0';
+        if ((length & 0xFFFFUL) < SH2_TEXT_MAX) {
+            sh2_send(status, SH3_SB_GETTEXTA, part, (LPARAM) (sh2_page + SH2_AT_TEXT), &answered);
+        }
+        probe_start("shotsbi");
+        probe_str("f", name);
+        probe_u32("i", part);
+        probe_s32("x", right);
+        probe_u32("len", length & 0xFFFFUL);
+        probe_hex("ty", length >> 16);
+        probe_short_text("tx", sh3_text());
+        probe_end();
+    }
+}
+
+void probe_tree_lines(const char *name, HWND tree)
+{
+    DWORD count = sh3_head("shotv", name, tree, SH3_TVM_GETCOUNT);
+    int answered = 0;
+    DWORD caret = 0;
+    DWORD item = 0;
+    DWORD index;
+
+    if (count == 0) {
+        return;
+    }
+    caret = sh2_send(tree, SH3_TVM_GETNEXTITEM, SH3_TVGN_CARET, 0, &answered);
+    item = sh2_send(tree, SH3_TVM_GETNEXTITEM, SH3_TVGN_FIRSTVISIBLE, 0, &answered);
+    for (index = 0; item != 0 && index < SH3_ITEMS; index++) {
+        RECT rect;
+
+        /* TV_ITEM: mask, hItem, state, stateMask, pszText, cchTextMax, iImage,
+         * iSelectedImage, cChildren, lParam. */
+        probe_zero(sh2_page + SH2_AT_ITEM, 40);
+        sh2_put_dword(SH2_AT_ITEM, SH3_TVIF_MASK);
+        sh2_put_dword(SH2_AT_ITEM + 4, item);
+        sh2_put_dword(SH2_AT_ITEM + 12, 0xFFFF);
+        sh2_put_dword(SH2_AT_ITEM + 16, (DWORD) (sh2_page + SH2_AT_TEXT));
+        sh2_put_dword(SH2_AT_ITEM + 20, SH2_TEXT_MAX);
+        sh2_page[SH2_AT_TEXT] = '\0';
+        sh2_send(tree, SH3_TVM_GETITEMA, 0, (LPARAM) (sh2_page + SH2_AT_ITEM), &answered);
+        /* TVM_GETITEMRECT reads the item from the rectangle's first field. */
+        probe_zero(sh2_page + SH2_AT_RECT, 16);
+        sh2_put_dword(SH2_AT_RECT, item);
+        sh2_send(tree, SH3_TVM_GETITEMRECT, TRUE, (LPARAM) (sh2_page + SH2_AT_RECT), &answered);
+        rect = *(const RECT *) (sh2_page + SH2_AT_RECT);
+        probe_start("shotvi");
+        probe_str("f", name);
+        probe_u32("i", index);
+        probe_hex("s", sh3_dword(SH2_AT_ITEM + 8));
+        probe_s32("ch", (long) sh3_dword(SH2_AT_ITEM + 32));
+        probe_u32("c", (DWORD) (item == caret));
+        probe_rect("r", &rect);
+        probe_short_text("tx", sh3_text());
+        probe_end();
+        item = sh2_send(tree, SH3_TVM_GETNEXTITEM, SH3_TVGN_NEXTVISIBLE, item, &answered);
+    }
+}
+
+static DWORD sh3_tip_count;
+static const char *sh3_tip_name;
+
+/* A shown tooltip, any process's: where it is and what WM_GETTEXT, which is carried between
+ * processes, answers. */
+static BOOL CALLBACK sh3_tip(HWND window, LPARAM lparam)
+{
+    char class_name[32];
+    char text[64];
+    RECT rect;
+    DWORD length = 0;
+
+    (void) lparam;
+    sh2_class(window, class_name, sizeof(class_name));
+    if (!IsWindowVisible(window) || lstrcmpA(class_name, "tooltips_class32") != 0) {
+        return TRUE;
+    }
+    text[0] = '\0';
+    SendMessageTimeoutA(window, WM_GETTEXT, sizeof(text), (LPARAM) text, SMTO_ABORTIFHUNG,
+                        SH2_SEND_MS, &length);
+    text[sizeof(text) - 1] = '\0';
+    GetWindowRect(window, &rect);
+    probe_start("shottp");
+    probe_str("f", sh3_tip_name);
+    probe_u32("i", sh3_tip_count);
+    probe_rect("r", &rect);
+    probe_u32("len", length);
+    probe_short_text("tx", text);
+    probe_end();
+    sh3_tip_count++;
+    return sh3_tip_count < SH3_TIPS;
+}
+
+void probe_tip_lines(const char *name)
+{
+    sh3_tip_count = 0;
+    sh3_tip_name = name;
+    EnumWindows(sh3_tip, 0);
+    probe_start("shottps");
+    probe_str("f", name);
+    probe_u32("n", sh3_tip_count);
+    probe_end();
+}
