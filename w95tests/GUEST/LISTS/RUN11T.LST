@@ -1,0 +1,20 @@
+; W95T list for run 11's copy A, second boot: RUN11's last two blocks, after its first boot
+; stopped in Q96RISK (a MENUEX template ending on the last committed byte hung the machine,
+; so Q96RISK is left out here). Run by RUNAUTO RUN11T, with no build, so that
+; these entries run the binaries RUN11 ran. It holds AUTO.LST's own lines; CHECK.PY refuses
+; any other.
+Q98BFF 0 LINE - OUT\BIN\Q98REG.EXE /bff
+Q99WFORM 0 LINE - OUT\BIN\Q99CDLG2.EXE /wforms
+Q99COLOR 0 LINE - OUT\BIN\Q99CDLG2.EXE /colors
+Q97HUNG 0 LINE - OUT\BIN\Q97SEND2.EXE /hung
+Q97SHEX 0 LINE - OUT\BIN\Q97SEND2.EXE /shex
+Q95TYPES 0 LINE - OUT\BIN\Q95ACT2.EXE /types
+Q84SWCH 0 LINE - OUT\BIN\Q84SWCH.EXE
+Q95SWCH2 0 LINE - OUT\BIN\Q95ACT2.EXE /switch
+Q95SWCH3 0 LINE - OUT\BIN\Q95ACT2.EXE /many
+Q95HOOK2 0 LINE - OUT\BIN\Q95ACT2.EXE /hook2
+Q95MINR 0 LINE - OUT\BIN\Q95ACT2.EXE /minrect
+Q95MSLP 0 LINE - OUT\BIN\Q95ACT2.EXE /minsleep
+Q95ARRG 0 LINE - OUT\BIN\Q95ACT2.EXE /arrange
+Q97RUN2 0 LINE - OUT\BIN\Q97USER3.EXE /run2
+Q97END2 0 LINE - OUT\BIN\Q97USER3.EXE /end2
