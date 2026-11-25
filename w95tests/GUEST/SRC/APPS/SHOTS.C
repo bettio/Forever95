@@ -127,6 +127,70 @@
  * windows) and runs its tail, which has 8 s more. They also read the folder
  * windows' header, toolbar and status bar, a tree view and the tooltips with
  * PROBESH's run 11 readouts, which only they ask for.
+ * Run 11's modes for the desktop, the Start menu, the taskbar and the Registry
+ * Editor, each with what it puts back in its tail:
+ *   /prune2   (SHOTSP2): the rest of copy B's setup, after /prune and only with
+ *             C:\W95T\COPYB.TXT: the fixtures C:\W95T\FIX11 (files of 1023 bytes
+ *             to 1 MB, folders of 0 to 40 items, the bin's odd files), Recent
+ *             emptied, StuckRects deleted, Start's Suspend hidden;
+ *   /desktop4, /desktop5 (SHOTSD4, D5): desktop labels across the wrap limit in
+ *             each state; icons moved off the grid, then Line up Icons;
+ *   /startdocs2, /startwide (SHOTSS5, S6): Documents with 25 documents; the
+ *             cascades' widths, two chains of folders opened level by level;
+ *   /taskmenu2 (SHOTSA7): the band's menu after Minimize All and a window's
+ *             return, the clock's menu, a minimized and a maximized window's
+ *             button menus;
+ *   /taskprops2, /smallicons, /autohide (SHOTSA8, A10, A9): Taskbar
+ *             Properties' options applied one at a time and read back, the
+ *             small-icon Start menu and Run box, the hidden bar watched as the
+ *             pointer leaves and comes back;
+ *   /regbrowse (SHOTSR12): the Registry Editor's Browse... under NoNetHood;
+ *   /regconnect, /regexport, /regimport, /regvalues, /regbinary, /regnames,
+ *             /regfind (SHOTSR7, R8, R9, R10, R13, R14, R11), under Program
+ *             Manager: Connect Network Registry's refusals and Browse...; Export
+ *             and REGEDIT /e; Import and REGEDIT /s; the value editors; the binary
+ *             editor and the value delete box; a rename onto a taken name and New
+ *             String Value; Copy Key Name, and Find run to the registry's end.
+ * Run 11's folder, Open box and bin modes, on copy B with SHOTSP2's fixtures under
+ * C:\W95T\FIX11. Each drops Explorer's Streams first, so that its folders open as they would
+ * the first time, and gives the folder window the bars a fresh one has; its scratch folders it
+ * makes and removes itself, and its tail puts back what it changed. Without C:\W95T\COPYB.TXT
+ * they say "skip|nocopyb" and pass:
+ *   /firstopen (SHOTSV4): folders of 40 down to 0 items opened one after another, and Notepad
+ *             after them: each window's first size and the cascade they share;
+ *   /views3, /views4 (SHOTSW4, W13): the fixture folder 600 wide in small icons, list and
+ *             details, its header and columns read, its header clicked, Name's divider dragged
+ *             and double-clicked; C:\W95T in small icons, list and details;
+ *   /toolbar, /tbtips (SHOTSW5, W14): the folder toolbar read with nothing and with an item
+ *             selected, its view buttons, the address box by F4, dropped and picked; each
+ *             button's tooltip;
+ *   /sizes (SHOTSW6): My Computer's drive beside GetDiskFreeSpaceA, then the sizes fixture:
+ *             the status bar with nothing, each file and everything selected, its Size column;
+ *   /rename, /rename2, /rename3 (SHOTSW7, W15, W16): a name taken, a colon, a slow second
+ *             click; the edit growing as a long name is typed, an empty name, an extension
+ *             dropped; New Text Document, and New Folder twice;
+ *   /typeahead (SHOTSW8): F, then 2 after 0.5 to 2 s;
+ *   /arrange, /arrange2 (SHOTSW9, W17): by type, date, size and name; Line up Icons after an
+ *             icon is put off the grid, a new file without and with Auto Arrange;
+ *   /rubber (SHOTSW10): a rubber band in each view photographed while dragged, and with Ctrl;
+ *   /selmenus, /selmenus2 (SHOTSW11, W18): an item's own menu and the File menu for a
+ *             document (Edit too), a program, a shortcut, a picture, a folder, two documents
+ *             and My Computer's drive;
+ *   /binmenus (SHOTSW12): the Recycle Bin's File, Edit and View menus and the About box;
+ *   /windows, /windows2, /windows3 (SHOTSV5, W19, W20): seventeen folder windows,
+ *             ShellExecuteA's answers and times and the shell's threads; a folder already
+ *             open opened five more ways; Backspace and My Computer's drive onto windows
+ *             already open;
+ *   /open4, /open5, /open6 (SHOTSE6, E7, W21): Notepad's Open box: an item's, the list's and
+ *             Shift+F10's menus, Create New Folder and Up One Level; details, its header read
+ *             and clicked, kept or not for the next box; the toolbar's tooltips, Look In;
+ *   /streams (SHOTSV6): the fixture folder changed every way a stream keeps, closed, Streams
+ *             and Explorer's values read, opened again;
+ *   /restore, /bin2, /bin3 (SHOTSB4, B5, W22): Restore plainly, into a folder gone and onto a
+ *             name taken; a read-only file and a program deleted together, files without and
+ *             with a four-letter extension, C:\RECYCLED's names and INFO's bytes, the bin wide
+ *             in details, the files restored; Shift+Del answered Yes, the numbering after
+ *             Explorer's Empty, and the bin's DefaultIcon around it.
  */
 
 #include "PROBEPX.H"
@@ -138,6 +202,8 @@
 #define SHOTS_DEADLINE_MS 42000
 /* What a tail may still take after the deadline: the runner's 60 s stay out of reach. */
 #define SHOTS_TAIL_MS 8000
+/* Explorer's own key: copy B's setup and the folder modes name its values and subkeys. */
+#define SHOTS_EXPLORER_KEY "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer"
 
 typedef enum ShotsAct
 {
@@ -203,6 +269,61 @@ typedef enum ShotsAct
     ShotsRecentMany,
     ShotsRecentClear,
     ShotsDropKey,
+    /* Run 11's desktop, Start menu, taskbar and Registry Editor modes. */
+    ShotsPrune2,
+    ShotsDeskFiles,
+    ShotsListNamed,
+    ShotsItemPos,
+    ShotsItemMove,
+    ShotsRecentList,
+    ShotsWide,
+    ShotsBarState,
+    ShotsBarWatch,
+    ShotsOption,
+    ShotsOptionsBack,
+    ShotsKidNamed,
+    ShotsBoxText,
+    ShotsTypeName,
+    ShotsRunWait,
+    ShotsWriteFile,
+    ShotsDeleteFile,
+    ShotsFileDump,
+    ShotsKeyShow,
+    ShotsOddValue,
+    ShotsRecentKeep,
+    ShotsClip,
+    /* Run 11's folder, Open box and bin modes' steps (shots_folder_step). */
+    ShotsCopyB,
+    ShotsBars,
+    ShotsWaitCount,
+    ShotsExec,
+    ShotsWins,
+    ShotsProcs,
+    ShotsSysCmd,
+    ShotsPlaceOf,
+    ShotsBy,
+    ShotsListSpot,
+    ShotsFoldNamed,
+    ShotsHeadAt,
+    ShotsToolAt,
+    ShotsItems,
+    ShotsListSel,
+    ShotsMenus,
+    ShotsCloseMenus,
+    ShotsKidRect,
+    ShotsCombo,
+    ShotsComboPick,
+    ShotsAnswer,
+    ShotsFoldPos,
+    ShotsTypeLap,
+    ShotsFree,
+    ShotsMkdir,
+    ShotsMkfile,
+    ShotsRmtree,
+    ShotsDir,
+    ShotsRecycle,
+    ShotsFileBytes,
+    ShotsDumpKey,
     ShotsEnd
 } ShotsAct;
 
@@ -1468,6 +1589,1360 @@ static const ShotsEntry shots_views2[] = {
 };
 
 /*
+ * Run 11's folder, Open box and bin modes. SHOTSP2 made their fixtures under C:\W95T\FIX11:
+ * folders N00-N40 holding that many empty files F01.TXT..., SIZES (files of 1023 bytes to
+ * 1 MiB and a hidden one) and BIN (the files the bin modes delete). The scratch folders REN,
+ * ARR, OPN and RST each mode makes and removes itself, and C:\W95T\FOLD is only looked at:
+ * the older modes click its items by place. Every folder mode first drops Explorer's Streams,
+ * so that each folder opens as it would the first time, and gives the folder window the bars
+ * a fresh one has (ShotsBars), whose values it logs first: whether a window inherits the last
+ * one's toolbar is itself a question. What a mode changes its tail puts back.
+ */
+#define SHOTS_FIX "C:\\W95T\\FIX11"
+#define SHOTS_STREAMS SHOTS_EXPLORER_KEY "\\Streams"
+/* The folder window's View > Toolbar and View > Status Bar. */
+#define SHOTS_CMD_TOOLBAR 41058
+#define SHOTS_CMD_STATUS 41059
+/* COMDLG32's Open box toolbar: Up One Level, Create New Folder, List, Details. */
+#define SHOTS_OPEN_UP 40961
+#define SHOTS_OPEN_NEW 40962
+#define SHOTS_OPEN_LIST 40963
+#define SHOTS_OPEN_DETAILS 40964
+/* The Open box's Look In, COMDLG32's cmb2. */
+#define SHOTS_OPEN_LOOK_IN 1137
+/* The folder window's view commands, which its toolbar buttons carry too. */
+#define SHOTS_VIEW_LARGE 28713
+#define SHOTS_VIEW_SMALL 28714
+#define SHOTS_VIEW_DETAILS 28716
+/* The folder window's address box (FCIDM_DRIVELIST), inside its toolbar. */
+#define SHOTS_ADDRESS 40962
+/* The Recycle Bin's class key, whose DefaultIcon the shell switches between full and empty. */
+#define SHOTS_BIN_ICON "CLSID\\{645FF040-5081-101B-9F08-00AA002F954E}\\DefaultIcon"
+
+/* Twelve folders opened one after another, the largest first, while the cascade is still near
+ * the top left; Notepad last, placed by the same CW_USEDEFAULT cascade. */
+static const ShotsEntry shots_first_open[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    /* The bars set in a window of their own, closed before the measured ones open. */
+    {ShotsExec, SHOTS_FIX, NULL, 0, 0},
+    {ShotsWaitCount, "CabinetWClass", NULL, 1, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsExec, SHOTS_FIX "\\N40", NULL, 0, 0},
+    {ShotsWaitCount, "CabinetWClass", NULL, 1, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsShot, "V14", "first_open_40", 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N26", NULL, 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N17", NULL, 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N13", NULL, 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N10", NULL, 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N07", NULL, 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N05", NULL, 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N04", NULL, 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N03", NULL, 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N02", NULL, 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N01", NULL, 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N00", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsWins, "CabinetWClass", "first", 0, 0},
+    {ShotsExec, "C:\\WINDOWS\\NOTEPAD.EXE", NULL, 0, 0},
+    {ShotsWaitFor, "Notepad", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsWins, "Notepad", "notepad", 0, 0},
+    {ShotsShot, "V15", "cascade", 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsCloseAll, "Notepad", NULL, 0, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/* The fixture folder 600 wide in small icons, list and details: the header and the columns
+ * read, the header clicked (Size twice, then Name), Name's divider dragged and
+ * double-clicked. Column widths may be Explorer's own values, so its key is put back. */
+static const ShotsEntry shots_views3[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsKeySave, SHOTS_EXPLORER_KEY, NULL, 1, 0},
+    {ShotsExec, "C:\\W95T\\FOLD", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsSizeOf, "CabinetWClass", NULL, 600, 320},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsMenuNamed, "Small Icons", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsShot, "W13", "fold_small_icons", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsMenuNamed, "List", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsShot, "W14", "fold_list", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsMenuNamed, "Details", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsHeader, "CabinetWClass", "W15", 0, 0},
+    {ShotsItems, "CabinetWClass", "W15", 8, 3},
+    {ShotsShot, "W15", "fold_details", 0, 0},
+    {ShotsHeadAt, "CabinetWClass", "click", 1, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsItems, "CabinetWClass", "size1", 8, 0},
+    {ShotsShot, "W16", "header_size", 0, 0},
+    {ShotsHeadAt, "CabinetWClass", "click", 1, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsItems, "CabinetWClass", "size2", 8, 0},
+    {ShotsHeadAt, "CabinetWClass", "click", 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsItems, "CabinetWClass", "name", 8, 0},
+    {ShotsHeadAt, "CabinetWClass", NULL, 0, 1},
+    {ShotsDownHere, NULL, NULL, 0, 0},
+    {ShotsBy, NULL, NULL, 40, 0},
+    {ShotsUpHere, NULL, NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsHeader, "CabinetWClass", "drag", 0, 0},
+    {ShotsHere, "W17", "divider_dragged", 0, 0},
+    {ShotsHeadAt, "CabinetWClass", "double", 0, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsHeader, "CabinetWClass", "double", 0, 0},
+    {ShotsShot, "W18", "divider_double", 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsKeyRestore, SHOTS_EXPLORER_KEY, NULL, 1, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/* C:\W95T at its first-open size in small icons, list and details. */
+static const ShotsEntry shots_views4[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsKeySave, SHOTS_EXPLORER_KEY, NULL, 1, 0},
+    {ShotsExec, "C:\\W95T", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsMenuNamed, "Small Icons", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsShot, "W19", "w95t_small_icons", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsMenuNamed, "List", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsShot, "W20", "w95t_list", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsMenuNamed, "Details", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsHeader, "CabinetWClass", "W21", 0, 0},
+    {ShotsItems, "CabinetWClass", "W21", 4, 3},
+    {ShotsShot, "W21", "w95t_details", 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsKeyRestore, SHOTS_EXPLORER_KEY, NULL, 1, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/* A folder 600 wide with its toolbar: the buttons read with nothing and with one item
+ * selected; the view buttons clicked, found by their commands, so that a wrong guess clicks
+ * nothing; the address box by F4, then dropped and its fourth entry clicked. */
+static const ShotsEntry shots_toolbar[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N03", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsSizeOf, "CabinetWClass", NULL, 600, 320},
+    {ShotsCommand, "CabinetWClass", NULL, SHOTS_CMD_TOOLBAR, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsToolbar, "CabinetWClass", "none", 0, 0},
+    {ShotsShot, "W22", "toolbar", 0, 0},
+    {ShotsFoldNamed, "CabinetWClass", "F01", 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsToolbar, "CabinetWClass", "one", 0, 0},
+    {ShotsShot, "W23", "toolbar_selected", 0, 0},
+    {ShotsToolAt, "CabinetWClass", "click", SHOTS_VIEW_SMALL, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsToolbar, "CabinetWClass", "small", 0, 0},
+    {ShotsShot, "W24", "toolbar_small_icons", 0, 0},
+    {ShotsToolAt, "CabinetWClass", "click", SHOTS_VIEW_DETAILS, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsToolbar, "CabinetWClass", "details", 0, 0},
+    {ShotsShot, "W25", "toolbar_details", 0, 0},
+    {ShotsToolAt, "CabinetWClass", "click", SHOTS_VIEW_LARGE, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsToolbar, "CabinetWClass", "large", 0, 0},
+    {ShotsKey, NULL, NULL, VK_F4, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsCombo, "CabinetWClass", "f4", SHOTS_ADDRESS, 0},
+    {ShotsShot, "W26", "address_f4", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsCombo, "CabinetWClass", "drop", SHOTS_ADDRESS, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsShot, "W27", "address_dropped", 0, 0},
+    {ShotsComboPick, NULL, "click", 3, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsWins, "CabinetWClass", "picked", 0, 0},
+    {ShotsShot, "W28", "address_picked", 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/* Each toolbar button's tooltip, the pointer resting on one button a second and the shown
+ * tooltips read half way; separators and missing buttons say so. */
+static const ShotsEntry shots_toolbar_tips[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N03", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsSizeOf, "CabinetWClass", NULL, 600, 320},
+    {ShotsCommand, "CabinetWClass", NULL, SHOTS_CMD_TOOLBAR, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsToolbar, "CabinetWClass", "tips", 0, 0},
+    {ShotsToolAt, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsTips, NULL, "b00", 0, 0},
+    {ShotsHere, "W29", "tip_address", 0, 0},
+    {ShotsToolAt, "CabinetWClass", NULL, 1, 0},
+    {ShotsTips, NULL, "b01", 0, 0},
+    {ShotsToolAt, "CabinetWClass", NULL, 2, 0},
+    {ShotsTips, NULL, "b02", 0, 0},
+    {ShotsToolAt, "CabinetWClass", NULL, 3, 0},
+    {ShotsTips, NULL, "b03", 0, 0},
+    {ShotsToolAt, "CabinetWClass", NULL, 4, 0},
+    {ShotsTips, NULL, "b04", 0, 0},
+    {ShotsToolAt, "CabinetWClass", NULL, 5, 0},
+    {ShotsTips, NULL, "b05", 0, 0},
+    {ShotsToolAt, "CabinetWClass", NULL, 6, 0},
+    {ShotsTips, NULL, "b06", 0, 0},
+    {ShotsToolAt, "CabinetWClass", NULL, 7, 0},
+    {ShotsTips, NULL, "b07", 0, 0},
+    {ShotsToolAt, "CabinetWClass", NULL, 8, 0},
+    {ShotsTips, NULL, "b08", 0, 0},
+    {ShotsToolAt, "CabinetWClass", NULL, 9, 0},
+    {ShotsTips, NULL, "b09", 0, 0},
+    {ShotsToolAt, "CabinetWClass", NULL, 10, 0},
+    {ShotsTips, NULL, "b10", 0, 0},
+    {ShotsToolAt, "CabinetWClass", NULL, 11, 0},
+    {ShotsTips, NULL, "b11", 0, 0},
+    {ShotsToolAt, "CabinetWClass", NULL, 12, 0},
+    {ShotsTips, NULL, "b12", 0, 0},
+    {ShotsToolAt, "CabinetWClass", NULL, 13, 0},
+    {ShotsTips, NULL, "b13", 0, 0},
+    {ShotsToolAt, "CabinetWClass", NULL, 14, 0},
+    {ShotsTips, NULL, "b14", 0, 0},
+    {ShotsToolAt, "CabinetWClass", NULL, 15, 0},
+    {ShotsTips, NULL, "b15", 0, 0},
+    {ShotsToolAt, "CabinetWClass", NULL, 16, 0},
+    {ShotsTips, NULL, "b16", 0, 0},
+    {ShotsToolAt, "CabinetWClass", NULL, 17, 0},
+    {ShotsTips, NULL, "b17", 0, 0},
+    {ShotsToolAt, "CabinetWClass", NULL, 18, 0},
+    {ShotsTips, NULL, "b18", 0, 0},
+    {ShotsToolAt, "CabinetWClass", NULL, 19, 0},
+    {ShotsTips, NULL, "b19", 0, 0},
+    {ShotsHere, "W30", "tip_last", 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/* My Computer's drive selected, beside what GetDiskFreeSpaceA says, then in details; the
+ * sizes fixture's status bar with nothing, each file and Select All selected, and its Size
+ * column: how bytes become KB and MB, and whether the hidden file counts. */
+static const ShotsEntry shots_sizes[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsFree, "C:\\", NULL, 0, 0},
+    {ShotsListAt, "Progman", NULL, 0, SHOTS_DOUBLE},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsStatus, "CabinetWClass", "computer", 0, 0},
+    {ShotsListAt, "CabinetWClass", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsStatus, "CabinetWClass", "drive", 0, 0},
+    {ShotsShot, "W31", "drive_selected", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsMenuNamed, "Details", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsHeader, "CabinetWClass", "computer", 0, 0},
+    {ShotsItems, "CabinetWClass", "computer", 4, 3},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsExec, SHOTS_FIX "\\SIZES", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsStatus, "CabinetWClass", "sizes", 0, 0},
+    {ShotsShot, "W32", "sizes", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsMenuNamed, "Details", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsItems, "CabinetWClass", "sizes", 8, 3},
+    {ShotsFoldNamed, "CabinetWClass", "S1023", 0, SHOTS_CLICK},
+    {ShotsStatus, "CabinetWClass", "1023", 0, 0},
+    {ShotsFoldNamed, "CabinetWClass", "S1024", 0, SHOTS_CLICK},
+    {ShotsStatus, "CabinetWClass", "1024", 0, 0},
+    {ShotsFoldNamed, "CabinetWClass", "S1025", 0, SHOTS_CLICK},
+    {ShotsStatus, "CabinetWClass", "1025", 0, 0},
+    {ShotsFoldNamed, "CabinetWClass", "S10239", 0, SHOTS_CLICK},
+    {ShotsStatus, "CabinetWClass", "10239", 0, 0},
+    {ShotsFoldNamed, "CabinetWClass", "S10240", 0, SHOTS_CLICK},
+    {ShotsStatus, "CabinetWClass", "10240", 0, 0},
+    {ShotsFoldNamed, "CabinetWClass", "S1M", 0, SHOTS_CLICK},
+    {ShotsStatus, "CabinetWClass", "1m", 0, 0},
+    /* The hidden file brings Select All's warning first; OK selects the rest. */
+    {ShotsChord, NULL, NULL, VK_CONTROL, 'A'},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsAnswer, NULL, NULL, VK_RETURN, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsStatus, "CabinetWClass", "all", 0, 0},
+    {ShotsShot, "W33", "selected_all", 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/* Renaming in a scratch folder: Beta to "Alpha" (Alpha.txt is there, so the hidden extension
+ * is added before the name is checked), then to a name with a colon; a slow second click on
+ * a selected item, which starts the edit after the double-click time. */
+static const ShotsEntry shots_rename[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsMkdir, SHOTS_FIX "\\REN", NULL, 0, 0},
+    {ShotsMkfile, SHOTS_FIX "\\REN\\Alpha.txt", NULL, 10, 1},
+    {ShotsMkfile, SHOTS_FIX "\\REN\\Beta.txt", NULL, 20, 2},
+    {ShotsMkfile, SHOTS_FIX "\\REN\\Gamma.dat", NULL, 30, 3},
+    {ShotsExec, SHOTS_FIX "\\REN", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsFoldNamed, "CabinetWClass", "Beta", 0, SHOTS_CLICK},
+    {ShotsKey, NULL, NULL, VK_F2, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsType, "Alpha", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsShot, "W34", "name_taken", 0, 0},
+    {ShotsAnswer, NULL, NULL, VK_RETURN, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsKidRect, "CabinetWClass", "Edit", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsFoldNamed, "CabinetWClass", "Beta", 0, SHOTS_CLICK},
+    {ShotsKey, NULL, NULL, VK_F2, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsType, "Bad:name", NULL, 0, 0},
+    {ShotsKidRect, "CabinetWClass", "Edit", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "W35", "bad_name", 0, 0},
+    {ShotsAnswer, NULL, NULL, VK_RETURN, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsKidRect, "CabinetWClass", "Edit", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsFoldNamed, "CabinetWClass", "Gamma.dat", 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsFoldNamed, "CabinetWClass", "Gamma.dat", 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsKidRect, "CabinetWClass", "Edit", 0, 0},
+    {ShotsHere, "W36", "slow_click", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsDir, SHOTS_FIX "\\REN", "end", 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsRmtree, SHOTS_FIX "\\REN", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsRmtree, SHOTS_FIX "\\REN", NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/* The rename edit as a long name is typed into it, read after each piece, then Enter (the
+ * extension kept?); an empty name; Gamma.dat, whose extension shows, renamed without one. */
+static const ShotsEntry shots_rename2[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsMkdir, SHOTS_FIX "\\REN", NULL, 0, 0},
+    {ShotsMkfile, SHOTS_FIX "\\REN\\Alpha.txt", NULL, 10, 1},
+    {ShotsMkfile, SHOTS_FIX "\\REN\\Beta.txt", NULL, 20, 2},
+    {ShotsMkfile, SHOTS_FIX "\\REN\\Gamma.dat", NULL, 30, 3},
+    {ShotsExec, SHOTS_FIX "\\REN", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsFoldNamed, "CabinetWClass", "Alpha", 0, SHOTS_CLICK},
+    {ShotsKey, NULL, NULL, VK_F2, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsKidRect, "CabinetWClass", "Edit", 0, 0},
+    {ShotsType, "T", NULL, 0, 0},
+    {ShotsKidRect, "CabinetWClass", "Edit", 0, 0},
+    {ShotsType, "yped name", NULL, 0, 0},
+    {ShotsKidRect, "CabinetWClass", "Edit", 0, 0},
+    {ShotsType, " that grows", NULL, 0, 0},
+    {ShotsKidRect, "CabinetWClass", "Edit", 0, 0},
+    {ShotsType, " longer and longer", NULL, 0, 0},
+    {ShotsKidRect, "CabinetWClass", "Edit", 0, 0},
+    {ShotsHere, "W37", "rename_grown", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsDir, SHOTS_FIX "\\REN", "grown", 0, 0},
+    {ShotsFoldNamed, "CabinetWClass", "Beta", 0, SHOTS_CLICK},
+    {ShotsKey, NULL, NULL, VK_F2, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsKey, NULL, NULL, VK_DELETE, 1},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsShot, "W38", "empty_name", 0, 0},
+    {ShotsAnswer, NULL, NULL, VK_RETURN, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsFoldNamed, "CabinetWClass", "Gamma.dat", 0, SHOTS_CLICK},
+    {ShotsKey, NULL, NULL, VK_F2, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsType, "Delta", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "W39", "extension_dropped", 0, 0},
+    /* A box asking whether to change the extension is answered No. */
+    {ShotsAnswer, NULL, NULL, 'N', 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsDir, SHOTS_FIX "\\REN", "end", 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsRmtree, SHOTS_FIX "\\REN", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsRmtree, SHOTS_FIX "\\REN", NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/* File > New > Text Document, then New Folder twice: the second is "New Folder (2)". */
+static const ShotsEntry shots_rename3[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsMkdir, SHOTS_FIX "\\REN", NULL, 0, 0},
+    {ShotsMkfile, SHOTS_FIX "\\REN\\Alpha.txt", NULL, 10, 1},
+    {ShotsExec, SHOTS_FIX "\\REN", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsMenuNamed, "New", NULL, 0, SHOTS_MOVE},
+    {ShotsPause, NULL, NULL, 2, 0},
+    /* Text Document is an owner-drawn row with no text to find it by: the submenu's last. */
+    {ShotsMenuAt, NULL, "click", 1, -1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsKidRect, "CabinetWClass", "Edit", 0, 0},
+    {ShotsHere, "W40", "new_text_document", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsMenuNamed, "New", NULL, 0, SHOTS_MOVE},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenuNamed, "Folder", NULL, 1, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsMenuNamed, "New", NULL, 0, SHOTS_MOVE},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenuNamed, "Folder", NULL, 1, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsKidRect, "CabinetWClass", "Edit", 0, 0},
+    {ShotsHere, "W41", "new_folder_2", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsDir, SHOTS_FIX "\\REN", "end", 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsRmtree, SHOTS_FIX "\\REN", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsRmtree, SHOTS_FIX "\\REN", NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * Type-ahead in a folder of F01-F26: F, then 2 after a gap of one to four ticks (0.5-2 s).
+ * Within the search's time F2 selects F20; after it, 2 alone finds nothing and the selection
+ * stays. Each trial starts from Home, 3 s after the last key; the laps time the gaps.
+ */
+static const ShotsEntry shots_typeahead[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N26", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsFoldNamed, "CabinetWClass", "F01", 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsKey, NULL, NULL, VK_HOME, 1},
+    {ShotsTypeLap, "F", "g1f", 0, 0},
+    {ShotsTypeLap, "2", "g1", 0, 0},
+    {ShotsListSel, "CabinetWClass", "g1", 0, 0},
+    {ShotsPause, NULL, NULL, 5, 0},
+    {ShotsKey, NULL, NULL, VK_HOME, 1},
+    {ShotsTypeLap, "F", "g2f", 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsTypeLap, "2", "g2", 0, 0},
+    {ShotsListSel, "CabinetWClass", "g2", 0, 0},
+    {ShotsPause, NULL, NULL, 5, 0},
+    {ShotsKey, NULL, NULL, VK_HOME, 1},
+    {ShotsTypeLap, "F", "g3f", 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsTypeLap, "2", "g3", 0, 0},
+    {ShotsListSel, "CabinetWClass", "g3", 0, 0},
+    {ShotsPause, NULL, NULL, 5, 0},
+    {ShotsKey, NULL, NULL, VK_HOME, 1},
+    {ShotsTypeLap, "F", "g4f", 0, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsTypeLap, "2", "g4", 0, 0},
+    {ShotsListSel, "CabinetWClass", "g4", 0, 0},
+    {ShotsShot, "W42", "typeahead", 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/* A scratch folder whose four files sort differently by each key: by name Alpha, Bravo,
+ * Charlie, Delta; by type Charlie ("ABC File"), Alpha (bitmap), Bravo ("File"), Delta (text);
+ * by size Delta, Charlie, Bravo, Alpha; by date Bravo, Delta, Alpha, Charlie (oldest first). */
+static const ShotsEntry shots_arrange[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsMkdir, SHOTS_FIX "\\ARR", NULL, 0, 0},
+    {ShotsMkfile, SHOTS_FIX "\\ARR\\Alpha.bmp", NULL, 400, 3},
+    {ShotsMkfile, SHOTS_FIX "\\ARR\\Bravo", NULL, 300, 1},
+    {ShotsMkfile, SHOTS_FIX "\\ARR\\Charlie.abc", NULL, 200, 4},
+    {ShotsMkfile, SHOTS_FIX "\\ARR\\Delta.txt", NULL, 100, 2},
+    {ShotsExec, SHOTS_FIX "\\ARR", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsItems, "CabinetWClass", "start", 8, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsMenuNamed, "Arrange Icons", NULL, 0, SHOTS_MOVE},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenuNamed, "by Type", NULL, 1, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsItems, "CabinetWClass", "type", 8, 0},
+    {ShotsShot, "W43", "by_type", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsMenuNamed, "Arrange Icons", NULL, 0, SHOTS_MOVE},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenuNamed, "by Date", NULL, 1, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsItems, "CabinetWClass", "date", 8, 0},
+    {ShotsShot, "W44", "by_date", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsMenuNamed, "Arrange Icons", NULL, 0, SHOTS_MOVE},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenuNamed, "by Size", NULL, 1, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsItems, "CabinetWClass", "size", 8, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsMenuNamed, "Arrange Icons", NULL, 0, SHOTS_MOVE},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenuNamed, "by Name", NULL, 1, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsItems, "CabinetWClass", "name", 8, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsRmtree, SHOTS_FIX "\\ARR", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsRmtree, SHOTS_FIX "\\ARR", NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/* The same folder: an icon put off the grid, then Line up Icons; a file made while the window
+ * is open, without and then with Auto Arrange (Aardvark sorts first). */
+static const ShotsEntry shots_arrange2[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsMkdir, SHOTS_FIX "\\ARR", NULL, 0, 0},
+    {ShotsMkfile, SHOTS_FIX "\\ARR\\Alpha.bmp", NULL, 400, 3},
+    {ShotsMkfile, SHOTS_FIX "\\ARR\\Bravo", NULL, 300, 1},
+    {ShotsMkfile, SHOTS_FIX "\\ARR\\Charlie.abc", NULL, 200, 4},
+    {ShotsMkfile, SHOTS_FIX "\\ARR\\Delta.txt", NULL, 100, 2},
+    {ShotsExec, SHOTS_FIX "\\ARR", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsItems, "CabinetWClass", "start", 8, 0},
+    {ShotsFoldPos, "CabinetWClass", NULL, 0, 60090},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsItems, "CabinetWClass", "moved", 8, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsMenuNamed, "Line up Icons", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsItems, "CabinetWClass", "lined", 8, 0},
+    {ShotsShot, "W45", "lined_up", 0, 0},
+    {ShotsMkfile, SHOTS_FIX "\\ARR\\Echo.txt", NULL, 50, 5},
+    {ShotsPause, NULL, NULL, 4, 0},
+    {ShotsItems, "CabinetWClass", "new", 8, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsMenuNamed, "Arrange Icons", NULL, 0, SHOTS_MOVE},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenuNamed, "Auto Arrange", NULL, 1, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsItems, "CabinetWClass", "auto", 8, 0},
+    {ShotsMkfile, SHOTS_FIX "\\ARR\\Aardvark.txt", NULL, 60, 6},
+    {ShotsPause, NULL, NULL, 4, 0},
+    {ShotsItems, "CabinetWClass", "autonew", 8, 0},
+    {ShotsShot, "W46", "auto_arranged_new", 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsRmtree, SHOTS_FIX "\\ARR", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsRmtree, SHOTS_FIX "\\ARR", NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * Rubber-band selection in a folder of five files and no folders, so that nothing can be
+ * dropped anywhere: from the list's empty bottom right up over the items, photographed with
+ * the button still down, in each view; then in details with Ctrl, F01 selected first. The
+ * start is a share of the list's client area, which leaves its scroll bars out.
+ */
+static const ShotsEntry shots_rubber[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N05", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsListSpot, "CabinetWClass", NULL, 950, 900},
+    {ShotsDownHere, NULL, NULL, 0, 0},
+    {ShotsBy, NULL, NULL, -10, -10},
+    {ShotsListSpot, "CabinetWClass", NULL, 80, 60},
+    {ShotsHere, "W47", "rubber_large", 0, 0},
+    {ShotsUpHere, NULL, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsMenuNamed, "Small Icons", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsListSpot, "CabinetWClass", NULL, 950, 900},
+    {ShotsDownHere, NULL, NULL, 0, 0},
+    {ShotsBy, NULL, NULL, -10, -10},
+    {ShotsListSpot, "CabinetWClass", NULL, 80, 60},
+    {ShotsHere, "W48", "rubber_small", 0, 0},
+    {ShotsUpHere, NULL, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsMenuNamed, "List", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsListSpot, "CabinetWClass", NULL, 950, 900},
+    {ShotsDownHere, NULL, NULL, 0, 0},
+    {ShotsBy, NULL, NULL, -10, -10},
+    {ShotsListSpot, "CabinetWClass", NULL, 80, 60},
+    {ShotsHere, "W49", "rubber_list", 0, 0},
+    {ShotsUpHere, NULL, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsMenuNamed, "Details", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsListSpot, "CabinetWClass", NULL, 950, 900},
+    {ShotsDownHere, NULL, NULL, 0, 0},
+    {ShotsBy, NULL, NULL, -10, -10},
+    {ShotsListSpot, "CabinetWClass", NULL, 80, 60},
+    {ShotsHere, "W50", "rubber_details", 0, 0},
+    {ShotsUpHere, NULL, NULL, 0, 0},
+    {ShotsFoldNamed, "CabinetWClass", "F01", 0, SHOTS_CLICK},
+    {ShotsDown, NULL, NULL, VK_CONTROL, 0},
+    {ShotsListSpot, "CabinetWClass", NULL, 950, 900},
+    {ShotsDownHere, NULL, NULL, 0, 0},
+    {ShotsBy, NULL, NULL, -10, -10},
+    {ShotsListSpot, "CabinetWClass", NULL, 300, 500},
+    {ShotsHere, "W51", "rubber_ctrl", 0, 0},
+    {ShotsUpHere, NULL, NULL, 0, 0},
+    {ShotsUp, NULL, NULL, VK_CONTROL, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsListSel, "CabinetWClass", "ctrl", 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/* The fixture folder: each kind's own menu (a right click, which selects it), then the File
+ * menu for that selection, read without a picture but for the ones named; Edit once. */
+static const ShotsEntry shots_sel_menus[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsExec, "C:\\W95T\\FOLD", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsFoldNamed, "CabinetWClass", "Readme", 0, SHOTS_RIGHT},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenus, NULL, "txt", 0, 0},
+    {ShotsCloseMenus, NULL, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsMenus, NULL, "txtfile", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsChord, NULL, NULL, VK_MENU, 'E'},
+    {ShotsMenus, NULL, "txtedit", 0, 0},
+    {ShotsShot, "W52", "edit_menu_one", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsFoldNamed, "CabinetWClass", "Tool", 0, SHOTS_RIGHT},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenus, NULL, "exe", 0, 0},
+    {ShotsShot, "W53", "program_menu", 0, 0},
+    {ShotsCloseMenus, NULL, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsMenus, NULL, "exefile", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsFoldNamed, "CabinetWClass", "Shortcut to Readme", 0, SHOTS_RIGHT},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenus, NULL, "lnk", 0, 0},
+    {ShotsShot, "W54", "shortcut_menu", 0, 0},
+    {ShotsCloseMenus, NULL, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsMenus, NULL, "lnkfile", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsFoldNamed, "CabinetWClass", "Picture", 0, SHOTS_RIGHT},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenus, NULL, "bmp", 0, 0},
+    {ShotsCloseMenus, NULL, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsMenus, NULL, "bmpfile", 0, 0},
+    {ShotsShot, "W55", "picture_file_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/* The same for a folder and for two documents (Edit too), then My Computer's drive. */
+static const ShotsEntry shots_sel_menus2[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsExec, "C:\\W95T\\FOLD", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsFoldNamed, "CabinetWClass", "Sub Folder", 0, SHOTS_RIGHT},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenus, NULL, "dir", 0, 0},
+    {ShotsCloseMenus, NULL, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsMenus, NULL, "dirfile", 0, 0},
+    {ShotsShot, "W56", "folder_file_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsFoldNamed, "CabinetWClass", "Readme", 0, SHOTS_CLICK},
+    {ShotsDown, NULL, NULL, VK_CONTROL, 0},
+    {ShotsFoldNamed, "CabinetWClass", "A long file name for testing", 0, SHOTS_CLICK},
+    {ShotsUp, NULL, NULL, VK_CONTROL, 0},
+    {ShotsFoldNamed, "CabinetWClass", "Readme", 0, SHOTS_RIGHT},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenus, NULL, "two", 0, 0},
+    {ShotsShot, "W57", "two_items_menu", 0, 0},
+    {ShotsCloseMenus, NULL, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsMenus, NULL, "twofile", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsChord, NULL, NULL, VK_MENU, 'E'},
+    {ShotsMenus, NULL, "twoedit", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsListAt, "Progman", NULL, 0, SHOTS_DOUBLE},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsListAt, "CabinetWClass", NULL, 0, SHOTS_RIGHT},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenus, NULL, "drive", 0, 0},
+    {ShotsShot, "W58", "drive_menu", 0, 0},
+    {ShotsCloseMenus, NULL, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsMenus, NULL, "drivefile", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/* The Recycle Bin's window: its File, Edit and View menus, View's Arrange Icons, and Help's
+ * About box, closed by its OK. */
+static const ShotsEntry shots_bin_menus[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsListAt, "Progman", NULL, 1, SHOTS_DOUBLE},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsMenus, NULL, "binfile", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsChord, NULL, NULL, VK_MENU, 'E'},
+    {ShotsMenus, NULL, "binedit", 0, 0},
+    {ShotsShot, "W59", "bin_edit_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsMenus, NULL, "binview", 0, 0},
+    {ShotsShot, "W60", "bin_view_menu", 0, 0},
+    {ShotsMenuNamed, "Arrange Icons", NULL, 0, SHOTS_MOVE},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenus, NULL, "binarr", 0, 0},
+    {ShotsHere, "W61", "bin_arrange_icons", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 3},
+    {ShotsChord, NULL, NULL, VK_MENU, 'H'},
+    {ShotsMenus, NULL, "binhelp", 0, 0},
+    {ShotsMenuNamed, "About Windows 95", NULL, 0, SHOTS_CLICK},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "W62", "about", 0, 0},
+    {ShotsAnswer, NULL, NULL, VK_RETURN, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/* Seventeen folder windows, each by ShellExecuteA: its answer and time, the windows' threads,
+ * and the shell's thread count before, with all of them open, and after. */
+static const ShotsEntry shots_windows[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsProcs, NULL, "before", 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N00", NULL, 0, 0},
+    {ShotsWaitCount, "CabinetWClass", NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsExec, SHOTS_FIX "\\N01", NULL, 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N02", NULL, 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N03", NULL, 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N04", NULL, 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N05", NULL, 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N07", NULL, 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N10", NULL, 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N13", NULL, 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N17", NULL, 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N26", NULL, 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N40", NULL, 0, 0},
+    {ShotsExec, SHOTS_FIX "\\SIZES", NULL, 0, 0},
+    {ShotsExec, SHOTS_FIX "\\BIN", NULL, 0, 0},
+    {ShotsExec, SHOTS_FIX, NULL, 0, 0},
+    {ShotsExec, "C:\\W95T", NULL, 0, 0},
+    {ShotsExec, "C:\\W95T\\FOLD", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsWins, "CabinetWClass", "all", 0, 0},
+    {ShotsProcs, NULL, "all", 0, 0},
+    {ShotsShot, "V16", "seventeen", 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsWins, "CabinetWClass", "after", 0, 0},
+    {ShotsProcs, NULL, "after", 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/* A folder already open, opened again: in other case, by its 8.3 name, with a trailing
+ * backslash, from behind another window and minimized. */
+static const ShotsEntry shots_windows2[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsExec, "C:\\W95T\\FOLD\\Sub Folder", NULL, 0, 0},
+    {ShotsWaitCount, "CabinetWClass", NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsExec, "c:\\w95t\\fold\\sub folder", NULL, 0, 0},
+    {ShotsWins, "CabinetWClass", "case", 0, 0},
+    {ShotsExec, "C:\\W95T\\FOLD\\SUBFOL~1", NULL, 0, 0},
+    {ShotsWins, "CabinetWClass", "short", 0, 0},
+    {ShotsExec, "C:\\W95T\\FOLD\\Sub Folder\\", NULL, 0, 0},
+    {ShotsWins, "CabinetWClass", "slash", 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N01", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsExec, "C:\\W95T\\FOLD\\Sub Folder", NULL, 0, 0},
+    {ShotsWins, "CabinetWClass", "behind", 0, 0},
+    {ShotsShot, "V17", "open_behind", 0, 0},
+    {ShotsSysCmd, "CabinetWClass", "Sub Folder", SC_MINIMIZE, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsExec, "C:\\W95T\\FOLD\\Sub Folder", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsWins, "CabinetWClass", "iconic", 0, 0},
+    {ShotsShot, "V18", "open_minimized", 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/* Backspace in a folder whose parent is open already, and My Computer's drive opened while
+ * the drive's own window is open. */
+static const ShotsEntry shots_windows3[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsExec, SHOTS_FIX, NULL, 0, 0},
+    {ShotsWaitCount, "CabinetWClass", NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsExec, SHOTS_FIX "\\N02", NULL, 0, 0},
+    {ShotsWaitCount, "CabinetWClass", NULL, 2, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsWins, "CabinetWClass", "two", 0, 0},
+    {ShotsKey, NULL, NULL, VK_BACK, 1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsWins, "CabinetWClass", "back", 0, 0},
+    {ShotsShot, "V19", "backspace_parent_open", 0, 0},
+    {ShotsExec, "C:\\", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsListAt, "Progman", NULL, 0, SHOTS_DOUBLE},
+    {ShotsWaitCount, "CabinetWClass", NULL, 4, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsWins, "CabinetWClass", "computer", 0, 0},
+    {ShotsListAt, "CabinetWClass", NULL, 0, SHOTS_DOUBLE},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsWins, "CabinetWClass", "drive", 0, 0},
+    {ShotsShot, "V20", "drive_open", 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * Notepad's Open box in a scratch folder: an item's menu, the list's own menu on an empty
+ * spot (SHOTSE5's E04 was the File name box's: its click fell on the list's scroll bar) and
+ * its View submenu, Shift+F10 on an item; Create New Folder, then Up One Level.
+ */
+static const ShotsEntry shots_open_box4[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsMkdir, SHOTS_FIX "\\OPN", NULL, 0, 0},
+    {ShotsMkfile, SHOTS_FIX "\\OPN\\One.txt", NULL, 12, 5},
+    {ShotsMkfile, SHOTS_FIX "\\OPN\\Two.txt", NULL, 24, 6},
+    {ShotsLaunch, "C:\\WINDOWS\\NOTEPAD.EXE", "Notepad", 0, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsSize, NULL, NULL, 520, 360},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsKey, NULL, NULL, 'O', 1},
+    {ShotsWaitFor, "#32770", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'N'},
+    {ShotsType, SHOTS_FIX "\\OPN\r", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsFoldNamed, "#32770", "One", 0, SHOTS_RIGHT},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenus, NULL, "item", 0, 0},
+    {ShotsShot, "E24", "item_menu", 0, 0},
+    {ShotsCloseMenus, NULL, NULL, 0, 0},
+    {ShotsListSpot, "#32770", "right", 900, 600},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenus, NULL, "list", 0, 0},
+    {ShotsShot, "E25", "list_menu", 0, 0},
+    {ShotsMenuNamed, "View", NULL, 0, SHOTS_MOVE},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenus, NULL, "listview", 0, 0},
+    {ShotsCloseMenus, NULL, NULL, 0, 0},
+    {ShotsFoldNamed, "#32770", "Two", 0, SHOTS_CLICK},
+    {ShotsChord, NULL, NULL, VK_SHIFT, VK_F10},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenus, NULL, "keys", 0, 0},
+    {ShotsCloseMenus, NULL, NULL, 0, 0},
+    {ShotsToolAt, "#32770", "click", SHOTS_OPEN_NEW, 1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsKidRect, "#32770", "Edit", 0, 0},
+    {ShotsHere, "E27", "new_folder", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsToolAt, "#32770", "click", SHOTS_OPEN_UP, 1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsItems, "#32770", "up", 16, 0},
+    {ShotsShot, "E28", "up_one_level", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsRmtree, SHOTS_FIX "\\OPN", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsRmtree, SHOTS_FIX "\\OPN", NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * The Open box in details on the sizes fixture: the header and the columns read, Size's
+ * header clicked twice; then the box opened again by the same Notepad and by a new one, to see
+ * whether details is kept; List put back last.
+ */
+static const ShotsEntry shots_open_box5[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsKeySave, SHOTS_EXPLORER_KEY, NULL, 1, 0},
+    {ShotsLaunch, "C:\\WINDOWS\\NOTEPAD.EXE", "Notepad", 0, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsSize, NULL, NULL, 520, 360},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsKey, NULL, NULL, 'O', 1},
+    {ShotsWaitFor, "#32770", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'N'},
+    {ShotsType, SHOTS_FIX "\\SIZES\r", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsToolAt, "#32770", "click", SHOTS_OPEN_DETAILS, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsHeader, "#32770", "details", 0, 0},
+    {ShotsItems, "#32770", "details", 8, 3},
+    {ShotsShot, "E29", "details", 0, 0},
+    {ShotsHeadAt, "#32770", "click", 1, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsItems, "#32770", "size1", 8, 0},
+    {ShotsShot, "E30", "by_size", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsKey, NULL, NULL, 'O', 1},
+    {ShotsWaitFor, "#32770", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsItems, "#32770", "again", 4, 0},
+    {ShotsShot, "E31", "details_again", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsLaunch, "C:\\WINDOWS\\NOTEPAD.EXE", "Notepad", 0, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsKey, NULL, NULL, 'O', 1},
+    {ShotsWaitFor, "#32770", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsItems, "#32770", "next", 4, 0},
+    {ShotsShot, "E32", "next_notepad", 0, 0},
+    {ShotsToolAt, "#32770", "click", SHOTS_OPEN_LIST, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsKeyRestore, SHOTS_EXPLORER_KEY, NULL, 1, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/* The Open box's toolbar read and each button's tooltip, then Look In's entries read and the
+ * list dropped. */
+static const ShotsEntry shots_open_box6[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsLaunch, "C:\\WINDOWS\\NOTEPAD.EXE", "Notepad", 0, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsSize, NULL, NULL, 520, 360},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsKey, NULL, NULL, 'O', 1},
+    {ShotsWaitFor, "#32770", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsToolbar, "#32770", "open", 0, 0},
+    {ShotsToolAt, "#32770", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsTips, NULL, "up", 0, 0},
+    {ShotsHere, "E33", "tip_up", 0, 0},
+    {ShotsToolAt, "#32770", NULL, 2, 0},
+    {ShotsTips, NULL, "new", 0, 0},
+    {ShotsToolAt, "#32770", NULL, 4, 0},
+    {ShotsTips, NULL, "list", 0, 0},
+    {ShotsToolAt, "#32770", NULL, 5, 0},
+    {ShotsTips, NULL, "details", 0, 0},
+    {ShotsHere, "E34", "tip_details", 0, 0},
+    {ShotsCombo, "#32770", "lookin", SHOTS_OPEN_LOOK_IN, 0},
+    {ShotsCombo, "#32770", "dropped", SHOTS_OPEN_LOOK_IN, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsShot, "E35", "look_in", 0, 0},
+    {ShotsCombo, "#32770", "folded", SHOTS_OPEN_LOOK_IN, 2},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * The last folder mode. The fixture folder changed every way a stream can keep (details,
+ * sorted by size, Name widened, moved, sized, the toolbar on), closed, Streams and Explorer's
+ * own values read, then opened again to see what came back. Streams is dropped at the end.
+ */
+static const ShotsEntry shots_streams[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsKeySave, SHOTS_EXPLORER_KEY, NULL, 1, 0},
+    {ShotsExec, "C:\\W95T\\FOLD", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsWins, "CabinetWClass", "fresh", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsMenuNamed, "Details", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsHeadAt, "CabinetWClass", "click", 1, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsHeadAt, "CabinetWClass", NULL, 0, 1},
+    {ShotsDownHere, NULL, NULL, 0, 0},
+    {ShotsBy, NULL, NULL, 50, 0},
+    {ShotsUpHere, NULL, NULL, 0, 0},
+    {ShotsPlaceOf, "CabinetWClass", NULL, 100, 60},
+    {ShotsSizeOf, "CabinetWClass", NULL, 520, 300},
+    {ShotsCommand, "CabinetWClass", NULL, SHOTS_CMD_TOOLBAR, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsHeader, "CabinetWClass", "set", 0, 0},
+    {ShotsWins, "CabinetWClass", "set", 0, 0},
+    {ShotsItems, "CabinetWClass", "set", 8, 0},
+    {ShotsShot, "V21", "streams_set", 0, 0},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsDumpKey, SHOTS_STREAMS, "streams", 1, 0},
+    {ShotsDumpKey, SHOTS_EXPLORER_KEY, "explorer", 0, 0},
+    {ShotsExec, "C:\\W95T\\FOLD", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsHeader, "CabinetWClass", "again", 0, 0},
+    {ShotsWins, "CabinetWClass", "again", 0, 0},
+    {ShotsItems, "CabinetWClass", "again", 8, 0},
+    {ShotsShot, "V22", "streams_again", 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsKeyRestore, SHOTS_EXPLORER_KEY, NULL, 1, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * Three files of a scratch folder sent to the bin; then the folder of one removed and a new
+ * file given the name of another, before each is restored from the bin's window: plainly,
+ * into the folder that is gone, onto the name that is taken (Yes to its box).
+ */
+static const ShotsEntry shots_restore[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsMkdir, SHOTS_FIX "\\RST", NULL, 0, 0},
+    {ShotsMkfile, SHOTS_FIX "\\RST\\One.txt", NULL, 10, 1},
+    {ShotsMkfile, SHOTS_FIX "\\RST\\Two.txt", NULL, 20, 2},
+    {ShotsMkdir, SHOTS_FIX "\\RST\\Gone", NULL, 0, 0},
+    {ShotsMkfile, SHOTS_FIX "\\RST\\Gone\\Inner.txt", NULL, 30, 3},
+    {ShotsBin, NULL, NULL, 0, 0},
+    {ShotsRecycle, SHOTS_FIX "\\RST\\One.txt", NULL, 0, 0},
+    {ShotsRecycle, SHOTS_FIX "\\RST\\Two.txt", NULL, 0, 0},
+    {ShotsRecycle, SHOTS_FIX "\\RST\\Gone\\Inner.txt", NULL, 0, 0},
+    {ShotsRmtree, SHOTS_FIX "\\RST\\Gone", NULL, 0, 0},
+    {ShotsMkfile, SHOTS_FIX "\\RST\\Two.txt", NULL, 5, 9},
+    {ShotsBin, NULL, NULL, 0, 0},
+    {ShotsListAt, "Progman", NULL, 1, SHOTS_DOUBLE},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsItems, "CabinetWClass", "bin", 8, 4},
+    {ShotsFoldNamed, "CabinetWClass", "One", 0, SHOTS_RIGHT},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenuNamed, "Restore", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsDir, SHOTS_FIX "\\RST", "one", 0, 0},
+    {ShotsBin, NULL, NULL, 0, 0},
+    {ShotsFoldNamed, "CabinetWClass", "Inner", 0, SHOTS_RIGHT},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenuNamed, "Restore", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "B14", "restore_folder_gone", 0, 0},
+    {ShotsAnswer, NULL, NULL, VK_RETURN, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsDir, SHOTS_FIX "\\RST\\Gone", "gone", 0, 0},
+    {ShotsFoldNamed, "CabinetWClass", "Two", 0, SHOTS_RIGHT},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenuNamed, "Restore", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "B15", "restore_name_taken", 0, 0},
+    {ShotsAnswer, NULL, NULL, 'Y', 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsDir, SHOTS_FIX "\\RST", "two", 0, 0},
+    {ShotsBin, NULL, NULL, 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsRmtree, SHOTS_FIX "\\RST", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsRmtree, SHOTS_FIX "\\RST", NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * The bin fixture: the read-only file and the program deleted together (Yes, then each one's
+ * box, and Yes to All), the file without an extension and the one with four letters sent
+ * after them; C:\RECYCLED's names, INFO's and desktop.ini's bytes; the bin 600 wide in
+ * details; the four restored, which puts the fixture back.
+ */
+static const ShotsEntry shots_bin2[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsBin, NULL, NULL, 0, 0},
+    {ShotsExec, SHOTS_FIX "\\BIN", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsFoldNamed, "CabinetWClass", "ReadOnly", 0, SHOTS_CLICK},
+    {ShotsDown, NULL, NULL, VK_CONTROL, 0},
+    {ShotsFoldNamed, "CabinetWClass", "Tool", 0, SHOTS_CLICK},
+    {ShotsUp, NULL, NULL, VK_CONTROL, 0},
+    {ShotsKey, NULL, NULL, VK_DELETE, 1},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsAnswer, NULL, NULL, 'Y', 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "B16", "special_file_box", 0, 0},
+    {ShotsAnswer, NULL, NULL, 'A', 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "B17", "after_yes_to_all", 0, 0},
+    /* A second special file's box takes Yes to All too; any other box left is cancelled. */
+    {ShotsAnswer, NULL, NULL, 'A', 0},
+    {ShotsAnswer, NULL, NULL, VK_ESCAPE, 0},
+    {ShotsBin, NULL, NULL, 0, 0},
+    {ShotsRecycle, SHOTS_FIX "\\BIN\\Noext", NULL, 0, 0},
+    {ShotsRecycle, SHOTS_FIX "\\BIN\\Long.ABCD", NULL, 0, 0},
+    {ShotsBin, NULL, NULL, 0, 0},
+    {ShotsFileBytes, "C:\\RECYCLED\\INFO", "info", 0, 0},
+    {ShotsFileBytes, "C:\\RECYCLED\\desktop.ini", "ini", 0, 0},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsListAt, "Progman", NULL, 1, SHOTS_DOUBLE},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsSizeOf, "CabinetWClass", NULL, 600, 320},
+    {ShotsHeader, "CabinetWClass", "bin", 0, 0},
+    {ShotsItems, "CabinetWClass", "bin", 8, 4},
+    {ShotsShot, "B18", "bin_details_wide", 0, 0},
+    {ShotsFoldNamed, "CabinetWClass", "ReadOnly", 0, SHOTS_CLICK},
+    {ShotsDown, NULL, NULL, VK_CONTROL, 0},
+    {ShotsFoldNamed, "CabinetWClass", "Tool", 0, SHOTS_CLICK},
+    {ShotsFoldNamed, "CabinetWClass", "Noext", 0, SHOTS_CLICK},
+    {ShotsFoldNamed, "CabinetWClass", "Long.ABCD", 0, SHOTS_CLICK},
+    {ShotsUp, NULL, NULL, VK_CONTROL, 0},
+    {ShotsFoldNamed, "CabinetWClass", "Long.ABCD", 0, SHOTS_RIGHT},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenuNamed, "Restore", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsDir, SHOTS_FIX "\\BIN", "back", 0, 0},
+    {ShotsBin, NULL, NULL, 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * Shift+Del answered Yes (gone, not binned); a file sent to the bin, the bin emptied by
+ * Explorer, another sent: its DCn number after the Empty; the bin's DefaultIcon read before,
+ * after each. The tail empties the bin again, as the mode found it after its own Empty.
+ */
+static const ShotsEntry shots_bin3[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsDumpKey, SHOTS_BIN_ICON, "icon0", 0, 1},
+    {ShotsMkfile, SHOTS_FIX "\\BIN\\Scratch.txt", NULL, 33, 7},
+    {ShotsMkfile, SHOTS_FIX "\\BIN\\E1.txt", NULL, 10, 8},
+    {ShotsExec, SHOTS_FIX "\\BIN", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsFoldNamed, "CabinetWClass", "Scratch", 0, SHOTS_CLICK},
+    {ShotsDown, NULL, NULL, VK_SHIFT, 0},
+    {ShotsKey, NULL, NULL, VK_DELETE, 1},
+    {ShotsUp, NULL, NULL, VK_SHIFT, 0},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsAnswer, NULL, NULL, 'Y', 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsDir, SHOTS_FIX "\\BIN", "shiftdel", 0, 0},
+    {ShotsBin, NULL, NULL, 0, 0},
+    {ShotsRecycle, SHOTS_FIX "\\BIN\\E1.txt", NULL, 0, 0},
+    {ShotsBin, NULL, NULL, 0, 0},
+    {ShotsDumpKey, SHOTS_BIN_ICON, "icon1", 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsListAt, "Progman", NULL, 1, SHOTS_DOUBLE},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsMenuNamed, "Empty Recycle Bin", NULL, 0, SHOTS_CLICK},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsAnswer, NULL, NULL, 'Y', 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsBin, NULL, NULL, 0, 0},
+    {ShotsDumpKey, SHOTS_BIN_ICON, "icon2", 0, 1},
+    {ShotsMkfile, SHOTS_FIX "\\BIN\\E2.txt", NULL, 10, 9},
+    {ShotsRecycle, SHOTS_FIX "\\BIN\\E2.txt", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsBin, NULL, NULL, 0, 0},
+    {ShotsDumpKey, SHOTS_BIN_ICON, "icon3", 0, 1},
+    {ShotsShot, "B19", "bin_refilled", 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsMenuNamed, "Empty Recycle Bin", NULL, 0, SHOTS_CLICK},
+    {ShotsWaitFor, "#32770", NULL, 3, 0},
+    {ShotsAnswer, NULL, NULL, 'Y', 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsBin, NULL, NULL, 0, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
  * The Registry Editor beyond /regedit's first states, each mode reaching HKCU\W95TREG again
  * from a known start: the String, DWORD and Binary editors with data and a key name edited
  * (/regedit3); a value renamed, Edit's New submenu and a new key, the delete box, Find and
@@ -1644,6 +3119,812 @@ static const ShotsEntry shots_regedit5[] = {
     {ShotsEnd, NULL, NULL, 0, 0},
 };
 
+/*
+ * Run 11's modes for the desktop, the Start menu, the taskbar and the Registry Editor. Copy B's
+ * (Explorer's) start with ShotsShell and say "noshell" under Program Manager; copy A's Registry
+ * Editor modes run under Program Manager as /regedit does. Every mode that changes something
+ * ends in a tail (ShotsFinally) that puts it back, at the deadline too; in the Registry Editor's
+ * the tail comes after ShotsClose, where ShotsTree's skip lands. Desktop items, menu items and
+ * dialog controls are found by name or id, never by a fixed point.
+ */
+
+/* SHOTSD4's labels with a role of their own (shots_desk_labels has them all). */
+#define SHOTS_DESK_WORD "Supercalifragilisticexpialidocious"
+#define SHOTS_DESK_THREE "Wonderful Northwind Equipment"
+#define SHOTS_DESK_FOUR "Wonderful Northwind Equipment Catalogue"
+/* SHOTSS5's documents: twenty short names, then five wider ones, the newest. */
+#define SHOTS_DOCS_SHORT "C:\\W95T\\FIX11\\Doc"
+#define SHOTS_DOCS_WIDE "C:\\W95T\\FIX11\\A wider document "
+#define SHOTS_REGEDIT_KEY "Software\\Microsoft\\Windows\\CurrentVersion\\Applets\\Regedit"
+#define SHOTS_REGEDIT_EXE "C:\\WINDOWS\\REGEDIT.EXE"
+#define SHOTS_REG_EXPORT "C:\\W95T\\SHOTSR8.REG"
+#define SHOTS_REG_EXPORT2 "C:\\W95T\\SHOTSR8B.REG"
+#define SHOTS_REG_GOOD "C:\\W95T\\SHOTSR9.REG"
+#define SHOTS_REG_BAD "C:\\W95T\\SHOTSR9B.REG"
+/* REGEDIT /e always with a key: without one it writes the whole registry. */
+#define SHOTS_REG_EXPORT_LINE                                                                   \
+    SHOTS_REGEDIT_EXE " /e " SHOTS_REG_EXPORT2 " HKEY_CURRENT_USER\\W95TREG"
+#define SHOTS_REG_SILENT_GOOD SHOTS_REGEDIT_EXE " /s " SHOTS_REG_GOOD
+#define SHOTS_REG_SILENT_BAD SHOTS_REGEDIT_EXE " /s " SHOTS_REG_BAD
+/* A REGEDIT4 script for HKCU\W95TREG alone, holding what /regedit's fixture holds. */
+#define SHOTS_REG_SCRIPT                                                                        \
+    "REGEDIT4\r\n\r\n[HKEY_CURRENT_USER\\W95TREG]\r\n\"Str\"=\"Hello W95T\"\r\n"                \
+    "\"Bin\"=hex:01,02,03,fe\r\n\"Dw\"=dword:0000002a\r\n\"Empty\"=hex:\r\n\r\n"                \
+    "[HKEY_CURRENT_USER\\W95TREG\\Sub One]\r\n\"Inner\"=\"x\"\r\n\r\n"                         \
+    "[HKEY_CURRENT_USER\\W95TREG\\Sub Two]\r\n\r\n"
+#define SHOTS_REG_NOT_SCRIPT "This file is not a registry script.\r\n"
+/* LVM_SETITEMPOSITION's lParam: x in the low word, y in the high one. */
+#define SHOTS_XY(x, y) ((y) * 65536 + (x))
+/* Taskbar Properties' controls (SHOTSA6's T09). */
+#define SHOTS_ID_OK 1
+#define SHOTS_ID_TOP 1101
+#define SHOTS_ID_HIDE 1102
+#define SHOTS_ID_CLOCK 1103
+#define SHOTS_ID_SMALL 1130
+#define SHOTS_ID_APPLY 12321
+
+/* SHOTSP2: the rest of copy B's setup, after /prune (shots_prune2). */
+static const ShotsEntry shots_prune2_script[] = {
+    {ShotsPrune2, NULL, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSD4: desktop labels on both sides of the wrap limit, one long word, names of three and
+ * four lines; then focused and selected, selected only, focused only, neither, and the desktop
+ * inactive. The tail deletes them and leaves My Computer focused with nothing selected, as at
+ * rest (SD:27).
+ */
+static const ShotsEntry shots_desktop4[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsDeskFiles, NULL, NULL, 1, 0},
+    {ShotsPause, NULL, NULL, 6, 0},
+    {ShotsAt, NULL, "click", 600, 420},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "D12", "labels", 0, 0},
+    {ShotsListNamed, "Progman", SHOTS_DESK_THREE, SHOTS_CLICK, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "D13", "three_focused", 0, 0},
+    {ShotsDown, NULL, NULL, VK_CONTROL, 0},
+    {ShotsListNamed, "Progman", SHOTS_DESK_FOUR, SHOTS_CLICK, 0},
+    {ShotsUp, NULL, NULL, VK_CONTROL, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "D14", "four_focused", 0, 0},
+    {ShotsDown, NULL, NULL, VK_CONTROL, 0},
+    {ShotsListNamed, "Progman", SHOTS_DESK_FOUR, SHOTS_CLICK, 0},
+    {ShotsUp, NULL, NULL, VK_CONTROL, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "D15", "four_unselected", 0, 0},
+    {ShotsListNamed, "Progman", SHOTS_DESK_WORD, SHOTS_CLICK, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "D16", "long_word", 0, 0},
+    {ShotsFrontOf, "Shell_TrayWnd", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "D17", "inactive", 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsDeskFiles, NULL, NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 4, 0},
+    {ShotsListAt, "Progman", NULL, 0, SHOTS_CLICK},
+    {ShotsAt, NULL, "click", 600, 420},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSD5: six desktop icons moved off the grid by LVM_SETITEMPOSITION, each offset from My
+ * Computer's place (the grid's first cell) by fractions of the 75-pixel cell below, at and above
+ * a half, two of them into one cell; then Line up Icons. The tail puts My Computer and the
+ * Recycle Bin back where they were and deletes the four others.
+ */
+static const ShotsEntry shots_desktop5[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsItemPos, NULL, "found", 1, 0},
+    {ShotsDeskFiles, NULL, "lineup", 1, 0},
+    {ShotsPause, NULL, NULL, 5, 0},
+    {ShotsItemPos, NULL, "added", 0, 0},
+    {ShotsItemMove, "My Computer", NULL, 0, SHOTS_XY(120, 95)},
+    {ShotsItemMove, "Recycle Bin", NULL, 0, SHOTS_XY(245, 200)},
+    {ShotsItemMove, "Lineup A", NULL, 0, SHOTS_XY(412, 38)},
+    {ShotsItemMove, "Lineup B", NULL, 0, SHOTS_XY(413, 262)},
+    {ShotsItemMove, "Lineup C", NULL, 0, SHOTS_XY(515, 310)},
+    {ShotsItemMove, "Lineup D", NULL, 0, SHOTS_XY(530, 305)},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "D18", "moved", 0, 0},
+    {ShotsAt, NULL, "right", 600, 60},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenuNamed, "Line up Icons", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsItemPos, NULL, "lined", 0, 0},
+    {ShotsShot, "D19", "lined_up", 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsItemPos, NULL, "back", 2, 0},
+    {ShotsDeskFiles, NULL, "lineup", 0, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsItemPos, NULL, "end", 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSS5: Documents emptied, then twenty short and five wide documents added, the wide ones
+ * last: its rows, their order and the cascade's width, by the mouse, then by the keys with Up
+ * from the first row onto the last. The tail empties Documents again and deletes the files.
+ */
+static const ShotsEntry shots_start_docs2[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsRecentClear, SHOTS_DOCS_SHORT, NULL, 20, 0},
+    {ShotsRecentClear, SHOTS_DOCS_WIDE, NULL, 5, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsRecentMany, SHOTS_DOCS_SHORT, NULL, 20, 0},
+    {ShotsRecentMany, SHOTS_DOCS_WIDE, NULL, 5, 0},
+    {ShotsPause, NULL, NULL, 6, 0},
+    {ShotsRecentList, NULL, "added", 0, 0},
+    {ShotsKidAt, "Shell_TrayWnd", "Button", SHOTS_CLICK, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsMenuAt, NULL, NULL, 0, 1},
+    {ShotsPause, NULL, NULL, 4, 0},
+    {ShotsHere, "S27", "documents_25", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 3},
+    {ShotsAt, NULL, NULL, 600, 100},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_ESCAPE},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsKey, NULL, NULL, 'D', 1},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsKey, NULL, NULL, VK_UP, 1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsHere, "S28", "documents_last", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 3},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsRecentClear, SHOTS_DOCS_SHORT, NULL, 20, 0},
+    {ShotsRecentClear, SHOTS_DOCS_WIDE, NULL, 5, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsRecentList, NULL, "cleared", 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSS6: the cascades' width rule. Programs\W95T holds two chains of folders (shots_wide):
+ * P opens Programs, two Downs reach W95T (folders come first, by name), and each Right opens
+ * one more level of chain A with every level still open, so one shot holds them all; Lefts
+ * close them back to W95T, and Down and Rights open chain B. The tail removes the folders.
+ */
+static const ShotsEntry shots_start_wide[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsWide, NULL, NULL, 1, 0},
+    {ShotsPause, NULL, NULL, 6, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_ESCAPE},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsKey, NULL, NULL, 'P', 1},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsKey, NULL, NULL, VK_DOWN, 2},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 5},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsHere, "S29", "widths_a", 0, 0},
+    {ShotsKey, NULL, NULL, VK_LEFT, 4},
+    {ShotsKey, NULL, NULL, VK_DOWN, 1},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 4},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsHere, "S30", "widths_b", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsAt, NULL, "click", 400, 100},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsWide, NULL, NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSR12: the Registry Editor's Connect Network Registry box and its Browse... under
+ * NoNetHood: what SHBrowseForFolderA shows there, or what comes instead, its tree read.
+ */
+static const ShotsEntry shots_reg_browse[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsKeySave, SHOTS_REGEDIT_KEY, NULL, 0, 0},
+    {ShotsLaunch, SHOTS_REGEDIT_EXE, "RegEdit_RegEdit", 0, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsSize, NULL, NULL, 560, 380},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'R'},
+    {ShotsKey, NULL, NULL, 'C', 1},
+    {ShotsWaitFor, "#32770", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsKidNamed, "#32770", "Browse", SHOTS_CLICK, 0},
+    {ShotsPause, NULL, NULL, 4, 0},
+    {ShotsShot, "R47", "browse_nonethood", 0, 0},
+    {ShotsTreeView, "#32770", "R47", 0, 0},
+    {ShotsBoxText, NULL, "R47", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "R48", "browse_closed", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsFront, NULL, NULL, 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsKeyRestore, SHOTS_REGEDIT_KEY, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSA7: the band's menu after Minimize All once a window (the Calculator) has come back by
+ * its button: is Undo still offered? Then the clock's menu (its default item), and the menus
+ * 0x0313 brings for Notepad's button, the driven program's, minimized and maximized. The tail
+ * takes any Undo left, so that later modes find none.
+ */
+static const ShotsEntry shots_task_menu2[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsLaunch, "C:\\WINDOWS\\NOTEPAD.EXE", "Notepad", 0, 0},
+    {ShotsOpen, "C:\\WINDOWS\\CALC.EXE", NULL, 0, 0},
+    {ShotsWaitFor, "SciCalc", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsTaskAt, NULL, NULL, -1, SHOTS_RIGHT},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenuNamed, "Minimize All Windows", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsTaskAt, NULL, NULL, 1, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsTaskAt, NULL, NULL, -1, SHOTS_RIGHT},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "A28", "undo_after_return", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsKidAt, "Shell_TrayWnd", "TrayClockWClass", SHOTS_RIGHT, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "A29", "clock_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsTaskAt, NULL, NULL, 0, SHOTS_RIGHT},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "A30", "minimized_button_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsTaskAt, NULL, NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsFront, NULL, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, VK_SPACE},
+    {ShotsKey, NULL, NULL, 'X', 1},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsTaskAt, NULL, NULL, 0, SHOTS_RIGHT},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "A31", "maximized_button_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsTaskAt, NULL, NULL, -1, SHOTS_RIGHT},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenuNamed, "Undo", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsCloseAll, "SciCalc", NULL, 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSA8: Taskbar Properties' options each alone, applied and read back through ABM_GETSTATE,
+ * the work area and the bar's window (StuckRects is written only at the session's end, so it is
+ * printed before and after for that): Always on top off and on, Auto hide on (the bar hidden)
+ * and off, the clock off and on, closed with OK. The tail opens the box again if anything
+ * applied still differs from what was found.
+ */
+static const ShotsEntry shots_task_props2[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsStuck, NULL, NULL, 0, 0},
+    {ShotsBarState, NULL, "start", 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_ESCAPE},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsKey, NULL, NULL, 'S', 1},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsKey, NULL, NULL, 'T', 1},
+    {ShotsWaitFor, "#32770", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsOption, NULL, NULL, 0, 0},
+    {ShotsOption, NULL, NULL, SHOTS_ID_TOP, 0},
+    {ShotsOption, NULL, NULL, SHOTS_ID_APPLY, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsBarState, NULL, "top_off", 0, 0},
+    {ShotsOption, NULL, NULL, SHOTS_ID_TOP, 0},
+    {ShotsOption, NULL, NULL, SHOTS_ID_APPLY, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsBarState, NULL, "top_on", 0, 0},
+    {ShotsOption, NULL, NULL, SHOTS_ID_HIDE, 0},
+    {ShotsOption, NULL, NULL, SHOTS_ID_APPLY, 0},
+    {ShotsPause, NULL, NULL, 4, 0},
+    {ShotsBarState, NULL, "hide_on", 0, 0},
+    {ShotsShot, "A32", "autohide_applied", 0, 0},
+    {ShotsOption, NULL, NULL, SHOTS_ID_HIDE, 0},
+    {ShotsOption, NULL, NULL, SHOTS_ID_APPLY, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsBarState, NULL, "hide_off", 0, 0},
+    {ShotsOption, NULL, NULL, SHOTS_ID_CLOCK, 0},
+    {ShotsOption, NULL, NULL, SHOTS_ID_APPLY, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsBarState, NULL, "clock_off", 0, 0},
+    {ShotsShot, "A33", "clock_hidden", 0, 0},
+    {ShotsOption, NULL, NULL, SHOTS_ID_CLOCK, 0},
+    {ShotsOption, NULL, NULL, SHOTS_ID_OK, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsBarState, NULL, "clock_on", 0, 0},
+    {ShotsStuck, NULL, NULL, 1, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsOptionsBack, NULL, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSA10: Show small icons in Start menu applied (OK): the Start menu, its Programs cascade
+ * and the Run box with small icons (the Run box's place, A9:4599). The tail opens Taskbar
+ * Properties again and puts the option back.
+ */
+static const ShotsEntry shots_small_icons[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsBarState, NULL, "start", 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_ESCAPE},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsKey, NULL, NULL, 'S', 1},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsKey, NULL, NULL, 'T', 1},
+    {ShotsWaitFor, "#32770", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsOption, NULL, NULL, 0, 0},
+    {ShotsOption, NULL, NULL, SHOTS_ID_SMALL, 0},
+    {ShotsOption, NULL, NULL, SHOTS_ID_OK, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_ESCAPE},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsShot, "A34", "start_small", 0, 0},
+    {ShotsKey, NULL, NULL, 'P', 1},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsHere, "A35", "programs_small", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_ESCAPE},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsKey, NULL, NULL, 'R', 1},
+    {ShotsWaitFor, "#32770", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "A36", "run_box_small", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsOptionsBack, NULL, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSA9: Auto hide applied (OK), then the bar's rectangle watched as the pointer comes to the
+ * screen's bottom edge (the bar hides as soon as OK leaves the pointer off it), leaves, comes
+ * back, leaves and comes back again, and the work area while the bar is hidden and shown. The
+ * tail opens Taskbar Properties again and puts the option back.
+ */
+static const ShotsEntry shots_auto_hide[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsBarState, NULL, "start", 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_ESCAPE},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsKey, NULL, NULL, 'S', 1},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsKey, NULL, NULL, 'T', 1},
+    {ShotsWaitFor, "#32770", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsOption, NULL, NULL, 0, 0},
+    {ShotsOption, NULL, NULL, SHOTS_ID_HIDE, 0},
+    {ShotsOption, NULL, NULL, SHOTS_ID_OK, 0},
+    {ShotsAt, NULL, NULL, 320, 479},
+    {ShotsBarWatch, NULL, "back0", 2000, 0},
+    {ShotsAt, NULL, NULL, 320, 200},
+    {ShotsBarWatch, NULL, "leave1", 2500, 0},
+    {ShotsBarState, NULL, "hidden", 0, 0},
+    {ShotsShot, "A37", "hidden", 0, 0},
+    {ShotsAt, NULL, NULL, 320, 479},
+    {ShotsBarWatch, NULL, "back1", 2000, 0},
+    {ShotsHere, "A38", "shown", 0, 0},
+    {ShotsBarState, NULL, "shown", 0, 0},
+    {ShotsAt, NULL, NULL, 320, 200},
+    {ShotsBarWatch, NULL, "leave2", 2500, 0},
+    {ShotsAt, NULL, NULL, 320, 479},
+    {ShotsBarWatch, NULL, "back2", 2000, 0},
+    {ShotsAt, NULL, NULL, 320, 200},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsOptionsBack, NULL, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSR7: Connect Network Registry to NOSUCH and to this machine's own name (the Registry
+ * Editor refuses that one itself): its box each time and its tree after
+ * (RegConnectRegistryA's own answers are Q85RISK's, 85R:98-120); then the box its Browse...
+ * opens, to set beside BF01.
+ */
+static const ShotsEntry shots_reg_connect[] = {
+    {ShotsKeySave, SHOTS_REGEDIT_KEY, NULL, 0, 0},
+    {ShotsLaunch, SHOTS_REGEDIT_EXE, "RegEdit_RegEdit", 0, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsSize, NULL, NULL, 560, 380},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'R'},
+    {ShotsKey, NULL, NULL, 'C', 1},
+    {ShotsWaitFor, "#32770", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsType, "NOSUCH\r", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsShot, "R32", "connect_nosuch", 0, 0},
+    {ShotsBoxText, NULL, "R32", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsTreeView, "RegEdit_RegEdit", "R32", 0, 0},
+    {ShotsBoxText, NULL, "after", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsFront, NULL, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'R'},
+    {ShotsKey, NULL, NULL, 'C', 1},
+    {ShotsWaitFor, "#32770", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsTypeName, NULL, NULL, 1, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsShot, "R33", "connect_self", 0, 0},
+    {ShotsBoxText, NULL, "R33", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsTreeView, "RegEdit_RegEdit", "R33", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsFront, NULL, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'R'},
+    {ShotsKey, NULL, NULL, 'C', 1},
+    {ShotsWaitFor, "#32770", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsKidNamed, "#32770", "Browse", SHOTS_CLICK, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsShot, "R34", "browse", 0, 0},
+    {ShotsTreeView, "#32770", "R34", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsFront, NULL, NULL, 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsKeyRestore, SHOTS_REGEDIT_KEY, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSR8: Export Registry File for HKCU\W95TREG as the selected branch (the box photographed
+ * with it chosen), the file's bytes traced; REGEDIT /e of the same key and its file. Both files
+ * are deleted, and the Recent shortcut the box made with them.
+ */
+static const ShotsEntry shots_reg_export[] = {
+    {ShotsKeySave, SHOTS_REGEDIT_KEY, NULL, 0, 0},
+    {ShotsRecentKeep, NULL, NULL, 0, 0},
+    {ShotsDeleteFile, SHOTS_REG_EXPORT, NULL, 0, 0},
+    {ShotsDeleteFile, SHOTS_REG_EXPORT2, NULL, 0, 0},
+    {ShotsFixture, NULL, NULL, 0, 0},
+    {ShotsLaunch, SHOTS_REGEDIT_EXE, "RegEdit_RegEdit", 0, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsSize, NULL, NULL, 560, 380},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_HOME, 1},
+    {ShotsKey, NULL, NULL, VK_LEFT, 1},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsTree, "My Computer", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_DOWN, 2},
+    {ShotsTree, "HKEY_CURRENT_USER", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsType, "W95TREG", NULL, 0, 0},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsTree, "W95TREG", NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'R'},
+    {ShotsKey, NULL, NULL, 'E', 1},
+    {ShotsWaitFor, "#32770", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'E'},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsShot, "R35", "export_branch", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'N'},
+    {ShotsType, SHOTS_REG_EXPORT "\r", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsFileDump, SHOTS_REG_EXPORT, NULL, 0, 0},
+    {ShotsFront, NULL, NULL, 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsRunWait, SHOTS_REG_EXPORT_LINE, "export", 4000, 0},
+    {ShotsFileDump, SHOTS_REG_EXPORT2, NULL, 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsDeleteFile, SHOTS_REG_EXPORT, NULL, 0, 0},
+    {ShotsDeleteFile, SHOTS_REG_EXPORT2, NULL, 0, 0},
+    {ShotsFixtureDrop, NULL, NULL, 0, 0},
+    {ShotsRecentKeep, NULL, NULL, 1, 0},
+    {ShotsKeyRestore, SHOTS_REGEDIT_KEY, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSR9: Import Registry File with HKCU\W95TREG absent: a REGEDIT4 script (the box after it,
+ * the key read back), then a file that is no script (its box); then, the key deleted again,
+ * REGEDIT /s of each: exit codes, the key read back, and any box /s still shows.
+ */
+static const ShotsEntry shots_reg_import[] = {
+    {ShotsKeySave, SHOTS_REGEDIT_KEY, NULL, 0, 0},
+    {ShotsRecentKeep, NULL, NULL, 0, 0},
+    {ShotsWriteFile, SHOTS_REG_GOOD, SHOTS_REG_SCRIPT, 0, 0},
+    {ShotsWriteFile, SHOTS_REG_BAD, SHOTS_REG_NOT_SCRIPT, 0, 0},
+    {ShotsFixtureDrop, NULL, NULL, 0, 0},
+    {ShotsLaunch, SHOTS_REGEDIT_EXE, "RegEdit_RegEdit", 0, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsSize, NULL, NULL, 560, 380},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'R'},
+    {ShotsKey, NULL, NULL, 'I', 1},
+    {ShotsWaitFor, "#32770", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsType, SHOTS_REG_GOOD "\r", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "R36", "import_done", 0, 0},
+    {ShotsBoxText, NULL, "R36", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsKeyShow, "W95TREG", "imported", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'R'},
+    {ShotsKey, NULL, NULL, 'I', 1},
+    {ShotsWaitFor, "#32770", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsType, SHOTS_REG_BAD "\r", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "R37", "import_not_script", 0, 0},
+    {ShotsBoxText, NULL, "R37", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsFront, NULL, NULL, 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsFixtureDrop, NULL, NULL, 0, 0},
+    {ShotsRunWait, SHOTS_REG_SILENT_GOOD, "silent", 3000, 0},
+    {ShotsKeyShow, "W95TREG", "silent", 0, 0},
+    {ShotsRunWait, SHOTS_REG_SILENT_BAD, "silent_bad", 2500, 0},
+    {ShotsShot, "R38", "silent_not_script", 0, 0},
+    {ShotsBoxText, NULL, "R38", 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsDeleteFile, SHOTS_REG_GOOD, NULL, 0, 0},
+    {ShotsDeleteFile, SHOTS_REG_BAD, NULL, 0, 0},
+    {ShotsFixtureDrop, NULL, NULL, 0, 0},
+    {ShotsRecentKeep, NULL, NULL, 1, 0},
+    {ShotsKeyRestore, SHOTS_REGEDIT_KEY, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSR10: the String editor's data replaced and OKed (the list and the value after, with
+ * "(invalid DWORD value)", beside a three-byte REG_DWORD); that value's editor; a decimal
+ * DWORD past 4294967295 OKed (the box, or what is kept).
+ */
+static const ShotsEntry shots_reg_values[] = {
+    {ShotsKeySave, SHOTS_REGEDIT_KEY, NULL, 0, 0},
+    {ShotsFixture, NULL, NULL, 0, 0},
+    {ShotsOddValue, NULL, NULL, 0, 0},
+    {ShotsLaunch, SHOTS_REGEDIT_EXE, "RegEdit_RegEdit", 0, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsSize, NULL, NULL, 560, 380},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_HOME, 1},
+    {ShotsKey, NULL, NULL, VK_LEFT, 1},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsTree, "My Computer", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_DOWN, 2},
+    {ShotsTree, "HKEY_CURRENT_USER", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsType, "W95TREG", NULL, 0, 0},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsTree, "W95TREG", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_TAB, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsType, "S", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsType, "Changed text\r", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsShot, "R39", "string_okayed", 0, 0},
+    {ShotsKeyShow, "W95TREG", "string", 0, 0},
+    {ShotsType, "O", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "R40", "odd_dword", 0, 0},
+    {ShotsBoxText, NULL, "R40", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsType, "D", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'D'},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsType, "99999999999\r", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "R41", "dword_too_big", 0, 0},
+    {ShotsBoxText, NULL, "R41", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsKeyShow, "W95TREG", "dword", 0, 0},
+    {ShotsFront, NULL, NULL, 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsFixtureDrop, NULL, NULL, 0, 0},
+    {ShotsKeyRestore, SHOTS_REGEDIT_KEY, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/* SHOTSR13: the Binary editor typed into and OKed, then the value delete box (Yes). */
+static const ShotsEntry shots_reg_binary[] = {
+    {ShotsKeySave, SHOTS_REGEDIT_KEY, NULL, 0, 0},
+    {ShotsFixture, NULL, NULL, 0, 0},
+    {ShotsLaunch, SHOTS_REGEDIT_EXE, "RegEdit_RegEdit", 0, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsSize, NULL, NULL, 560, 380},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_HOME, 1},
+    {ShotsKey, NULL, NULL, VK_LEFT, 1},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsTree, "My Computer", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_DOWN, 2},
+    {ShotsTree, "HKEY_CURRENT_USER", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsType, "W95TREG", NULL, 0, 0},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsTree, "W95TREG", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_TAB, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsType, "B", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsType, "0A0B", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsShot, "R42", "binary_typed", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsKeyShow, "W95TREG", "binary", 0, 0},
+    /* Still up if its hex control kept Enter: read, then cancelled. */
+    {ShotsBoxText, NULL, "binary", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsType, "E", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_DELETE, 1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "R43", "value_delete_box", 0, 0},
+    {ShotsBoxText, NULL, "R43", 0, 0},
+    {ShotsKey, NULL, NULL, 'Y', 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsKeyShow, "W95TREG", "deleted", 0, 0},
+    {ShotsFront, NULL, NULL, 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsFixtureDrop, NULL, NULL, 0, 0},
+    {ShotsKeyRestore, SHOTS_REGEDIT_KEY, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/* SHOTSR14: a value renamed onto an existing name (the box), then Edit, New, String Value. */
+static const ShotsEntry shots_reg_names[] = {
+    {ShotsKeySave, SHOTS_REGEDIT_KEY, NULL, 0, 0},
+    {ShotsFixture, NULL, NULL, 0, 0},
+    {ShotsLaunch, SHOTS_REGEDIT_EXE, "RegEdit_RegEdit", 0, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsSize, NULL, NULL, 560, 380},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_HOME, 1},
+    {ShotsKey, NULL, NULL, VK_LEFT, 1},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsTree, "My Computer", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_DOWN, 2},
+    {ShotsTree, "HKEY_CURRENT_USER", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsType, "W95TREG", NULL, 0, 0},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsTree, "W95TREG", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_TAB, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsType, "B", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_F2, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsType, "Str\r", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "R44", "rename_taken", 0, 0},
+    {ShotsBoxText, NULL, "R44", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsKeyShow, "W95TREG", "renamed", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'E'},
+    {ShotsMenuNamed, "New", NULL, 0, SHOTS_MOVE},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsMenuNamed, "String Value", NULL, 1, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "R45", "new_string_value", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsKeyShow, "W95TREG", "new", 0, 0},
+    {ShotsFront, NULL, NULL, 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsFixtureDrop, NULL, NULL, 0, 0},
+    {ShotsKeyRestore, SHOTS_REGEDIT_KEY, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSR11: Copy Key Name on W95TREG\Sub One (the clipboard's text read, the clipboard put
+ * back after); then HKEY_DYN_DATA, the last root, selected by End and Find run from it to the
+ * registry's end: the box that ends it.
+ */
+static const ShotsEntry shots_reg_find[] = {
+    {ShotsKeySave, SHOTS_REGEDIT_KEY, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 0, 0},
+    {ShotsFixture, NULL, NULL, 0, 0},
+    {ShotsLaunch, SHOTS_REGEDIT_EXE, "RegEdit_RegEdit", 0, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsSize, NULL, NULL, 560, 380},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_HOME, 1},
+    {ShotsKey, NULL, NULL, VK_LEFT, 1},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsTree, "My Computer", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_DOWN, 2},
+    {ShotsTree, "HKEY_CURRENT_USER", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsType, "W95TREG", NULL, 0, 0},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsTree, "W95TREG", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_DOWN, 1},
+    {ShotsTree, "Sub One", NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'E'},
+    {ShotsMenuNamed, "Copy Key Name", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsClip, NULL, NULL, 1, 0},
+    {ShotsKey, NULL, NULL, VK_HOME, 1},
+    {ShotsKey, NULL, NULL, VK_END, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsTree, "HKEY_DYN_DATA", NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, 'F'},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsType, "W95TNOSUCHTEXT\r", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 4, 0},
+    {ShotsShot, "R46", "find_end", 0, 0},
+    {ShotsBoxText, NULL, "R46", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsFront, NULL, NULL, 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsFixtureDrop, NULL, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 2, 0},
+    {ShotsKeyRestore, SHOTS_REGEDIT_KEY, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
 
 static const ShotsEntry *shots_script;
 static DWORD shots_entry;
@@ -1668,6 +3949,9 @@ static DWORD shots_pause;
 /* Run 11's modes end in a tail (ShotsFinally) that puts back what they changed; once it has
  * begun, a deadline no longer skips it. */
 static int shots_in_finally;
+/* Set while a run 11 step waits in ShellExecuteA or SHFileOperationA, which may pump
+ * messages: a tick that comes meanwhile runs nothing. */
+static int shots_in_call;
 
 /* ---- the program being driven ------------------------------------------------- */
 
@@ -2665,7 +4949,6 @@ static void shots_bin(void)
 /* ---- copy B's setup (/prune, SHOTSP): the reference shown only what we will show --------- */
 
 #define SHOTS_POLICIES "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer"
-#define SHOTS_EXPLORER_KEY "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer"
 #define SHOTS_PRINTER_ALL_ACCESS 0x000F000CUL
 #define SHOTS_PRINTER_ENUM_LOCAL 2
 #define SHOTS_SHELLNEW_MAX 32
@@ -3246,12 +5529,13 @@ static void shots_recent_clear(const ShotsEntry *entry)
     probe_end();
 }
 
-/* The first ShotsFinally after the current entry, or 0 when the script has none. */
+/* The first ShotsFinally from the current entry on, or 0 when the script has none: a deadline
+ * that falls on the ShotsFinally itself still runs the tail. */
 static DWORD shots_finally_entry(void)
 {
     DWORD index;
 
-    for (index = shots_entry + 1; shots_script[index].act != ShotsEnd; index++) {
+    for (index = shots_entry; shots_script[index].act != ShotsEnd; index++) {
         if (shots_script[index].act == ShotsFinally) {
             return index;
         }
@@ -3399,6 +5683,3291 @@ static void shots_stuck(const ShotsEntry *entry)
         probe_str("b", hex);
         probe_end();
     }
+}
+
+/* ---- run 11: the desktop, the Start menu, the taskbar and the Registry Editor ------------- */
+
+typedef void(WINAPI *ShotsChangeNotify)(LONG event, UINT flags, LPCVOID first, LPCVOID second);
+typedef UINT(WINAPI *ShotsAppBarMessage)(DWORD message, LPVOID data);
+typedef DWORD(WINAPI *ShotsTimeGetTime)(void);
+
+/* SHELL32's, COMCTL32's and USER32's numbers that VC2's headers predate. */
+#define SHOTS_SHCNE_CREATE 0x00000002L
+#define SHOTS_SHCNE_DELETE 0x00000004L
+#define SHOTS_SHCNE_MKDIR 0x00000008L
+#define SHOTS_SHCNE_RMDIR 0x00000010L
+#define SHOTS_SHCNF_PATH 0x0001
+#define SHOTS_ABM_GETSTATE 4
+#define SHOTS_ABM_GETTASKBARPOS 5
+#define SHOTS_LVM_GETITEMCOUNT 0x1004
+#define SHOTS_LVM_GETITEMRECT 0x100E
+#define SHOTS_LVM_SETITEMPOSITION 0x100F
+#define SHOTS_LVM_GETITEMPOSITION 0x1010
+#define SHOTS_LVM_GETITEMTEXTA 0x102D
+#define SHOTS_LVIR_ICON 1
+#define SHOTS_SPI_GETNONCLIENTMETRICS 0x0029
+#define SHOTS_SEND_MS 1000
+/* Where this section's structures live in probe_shared()'s page, clear of PROBESH's. */
+#define SHOTS_AT_ITEM 2048
+#define SHOTS_AT_POINT 2112
+#define SHOTS_AT_RECT 2128
+#define SHOTS_AT_TEXT 2176
+#define SHOTS_TEXT_MAX 128
+#define SHOTS_ITEMS_KEPT 8
+#define SHOTS_WATCH_MAX 24
+#define SHOTS_RECENT_MAX 64
+#define SHOTS_DOCS_MAX 32
+#define SHOTS_DOCS_DATA 512
+#define SHOTS_DUMP_MAX 600
+/* FIX11's small files are as long as FOLD's ReadOnly.txt. */
+#define SHOTS_FIX_SMALL 15
+#define SHOTS_FIX11 "C:\\W95T\\FIX11"
+#define SHOTS_WIDE_ROOT "C:\\WINDOWS\\Start Menu\\Programs\\W95T"
+#define SHOTS_APM_ROOT "Enum\\Root\\*PNP0C05\\0000"
+#define SHOTS_APM_BIOS "Enum\\BIOS\\*PNP0C05"
+
+/* NONCLIENTMETRICSA, for the menus' font. */
+typedef struct ShotsMetrics
+{
+    UINT cbSize;
+    int iBorderWidth;
+    int iScrollWidth;
+    int iScrollHeight;
+    int iCaptionWidth;
+    int iCaptionHeight;
+    LOGFONTA lfCaptionFont;
+    int iSmCaptionWidth;
+    int iSmCaptionHeight;
+    LOGFONTA lfSmCaptionFont;
+    int iMenuWidth;
+    int iMenuHeight;
+    LOGFONTA lfMenuFont;
+    LOGFONTA lfStatusFont;
+    LOGFONTA lfMessageFont;
+} ShotsMetrics;
+
+/* APPBARDATA, the 36 bytes SHAppBarMessage carries to the tray (85T:58-59). */
+typedef struct ShotsAppBar
+{
+    DWORD cbSize;
+    HWND hWnd;
+    UINT uCallbackMessage;
+    UINT uEdge;
+    RECT rc;
+    LPARAM lParam;
+} ShotsAppBar;
+
+/* A RecentDocs value as it was found. */
+typedef struct ShotsDoc
+{
+    char name[16];
+    DWORD type;
+    DWORD size;
+    BYTE data[SHOTS_DOCS_DATA];
+} ShotsDoc;
+
+/*
+ * SHOTSD4's desktop documents, shown without ".txt": one word 150 pixels wide in MS Sans Serif
+ * 8, and names of three and four words of 48 to 50 pixels, which break after every word
+ * wherever between 62 and 74 pixels the limit is; then thirteen two-word names as wide as the
+ * number after their W, 62 to 74. Run 9 put the limit there: "My Computer", 62, kept one line
+ * and "A long file name", 75, broke (SD:28, SV:45; icon_layout.h:34 guesses 69).
+ */
+static const char *const shots_desk_labels[] = {
+    SHOTS_DESK_WORD, SHOTS_DESK_THREE, SHOTS_DESK_FOUR, "W62 oooooo",   "W63 oooooxi",
+    "W64 ooooooi",   "W65 oooooor",    "W66 oooooxx",   "W67 oooooox",  "W68 ooooooo",
+    "W69 ooooooxi",  "W70 oooooooi",   "W71 ooooooor",  "W72 ooooooxx", "W73 ooooooox",
+    "W74 oooooooo",  NULL};
+
+/* SHOTSD5's four more icons to move off the grid. */
+static const char *const shots_desk_lineup[] = {"Lineup A", "Lineup B", "Lineup C", "Lineup D",
+                                                NULL};
+
+/*
+ * SHOTSS6's folders under Programs\W95T: two chains, each folder holding the next and the last
+ * empty, each name as wide in MS Sans Serif 8 as the number after its letter, so that each
+ * cascade of a chain holds one item of a known width, and "(Empty)", 35, at its end. W95T's own
+ * cascade holds the two first, A150 the wider.
+ */
+static const char *const shots_wide_chains[2][4] = {
+    {"A150 ooooooooooooooooooooi", "A100 oooooooooooo", "A070 ooooooo", "A052 oooo"},
+    {"B030 i", "B048 oooi", "B046 ooo", "B044 oxx"}};
+
+/* FIX11's file sizes, on both sides of Explorer's KB and MB steps, and the folders' counts. */
+static const DWORD shots_fix_sizes[] = {1023, 1024, 1025, 10239, 10240, 1048576UL};
+static const char *const shots_fix_names[] = {"S1023.TXT",  "S1024.TXT",  "S1025.TXT",
+                                              "S10239.TXT", "S10240.TXT", "S1M.TXT"};
+static const DWORD shots_fix_counts[] = {0, 1, 2, 3, 4, 5, 7, 10, 13, 17, 26, 40};
+
+/* Taskbar Properties' options in the order of their boxes: Always on top, Auto hide, Show small
+ * icons in Start menu, Show Clock. */
+static const int shots_option_ids[4] = {SHOTS_ID_TOP, SHOTS_ID_HIDE, SHOTS_ID_SMALL,
+                                        SHOTS_ID_CLOCK};
+
+static char shots_item_names[SHOTS_ITEMS_KEPT][64];
+static POINT shots_item_points[SHOTS_ITEMS_KEPT];
+static DWORD shots_item_count;
+static int shots_option_found[4];
+static int shots_option_applied[4];
+static int shots_option_known;
+static const char *shots_kid_name;
+static DWORD shots_box_count;
+static char shots_recent_names[SHOTS_RECENT_MAX][64];
+static DWORD shots_recent_count;
+static int shots_recent_over;
+static int shots_recent_kept;
+static ShotsDoc shots_docs[SHOTS_DOCS_MAX];
+static DWORD shots_docs_count;
+static int shots_docs_had;
+static int shots_docs_over;
+static char shots_clip_text[1024];
+static int shots_clip_had;
+static int shots_clip_kept;
+static DWORD shots_clip_formats;
+static BYTE shots_fill[4096];
+static BYTE shots_dump[SHOTS_DUMP_MAX];
+
+/* A message to another process's window, given up after a second; *answered says it came. */
+static DWORD shots_ask(HWND window, UINT message, WPARAM wparam, LPARAM lparam, int *answered)
+{
+    DWORD result = 0;
+
+    *answered = SendMessageTimeoutA(window, message, wparam, lparam, SMTO_ABORTIFHUNG,
+                                    SHOTS_SEND_MS, &result) != 0;
+    return result;
+}
+
+static ShotsChangeNotify shots_change_notify(void)
+{
+    HMODULE shell = LoadLibraryA("SHELL32.DLL");
+
+    return shell != NULL ? (ShotsChangeNotify) GetProcAddress(shell, "SHChangeNotify") : NULL;
+}
+
+/* Two decimal digits of @p number after @p text. */
+static void shots_add_digits(char *text, DWORD number)
+{
+    char digits[3];
+
+    digits[0] = (char) ('0' + number / 10 % 10);
+    digits[1] = (char) ('0' + number % 10);
+    digits[2] = '\0';
+    lstrcatA(text, digits);
+}
+
+/* ---- list views in another process: the desktop's ---------------------------------------- */
+
+static DWORD shots_lv_count(HWND view)
+{
+    int answered = 0;
+    DWORD count = 0;
+
+    if (view != NULL) {
+        count = shots_ask(view, SHOTS_LVM_GETITEMCOUNT, 0, 0, &answered);
+    }
+    return answered ? count : 0;
+}
+
+/* Item @p item's text, through the shared page. */
+static void shots_lv_text(HWND view, DWORD item, char *text, DWORD size)
+{
+    BYTE *page = probe_shared();
+    int answered = 0;
+    DWORD index;
+
+    text[0] = '\0';
+    if (page == NULL || view == NULL) {
+        return;
+    }
+    /* LV_ITEM: mask, iItem, iSubItem, state, stateMask, pszText, cchTextMax. */
+    probe_zero(page + SHOTS_AT_ITEM, 40);
+    shots_put(page + SHOTS_AT_ITEM + 4, item);
+    shots_put(page + SHOTS_AT_ITEM + 20, (DWORD) (page + SHOTS_AT_TEXT));
+    shots_put(page + SHOTS_AT_ITEM + 24, SHOTS_TEXT_MAX);
+    page[SHOTS_AT_TEXT] = '\0';
+    shots_ask(view, SHOTS_LVM_GETITEMTEXTA, item, (LPARAM) (page + SHOTS_AT_ITEM), &answered);
+    page[SHOTS_AT_TEXT + SHOTS_TEXT_MAX - 1] = '\0';
+    for (index = 0; index + 1 < size && page[SHOTS_AT_TEXT + index] != '\0'; index++) {
+        text[index] = (char) page[SHOTS_AT_TEXT + index];
+    }
+    text[index] = '\0';
+}
+
+/* The item called @p name, case ignored, or -1. */
+static long shots_lv_find(HWND view, const char *name)
+{
+    char text[64];
+    DWORD count = shots_lv_count(view);
+    DWORD item;
+
+    for (item = 0; item < count && item < 64; item++) {
+        shots_lv_text(view, item, text, sizeof(text));
+        if (lstrcmpiA(text, name) == 0) {
+            return (long) item;
+        }
+    }
+    return -1;
+}
+
+/* An item's place in the view, as LVM_GETITEMPOSITION answers it; 0 when there is none. */
+static int shots_lv_position(HWND view, long item, POINT *point)
+{
+    BYTE *page = probe_shared();
+    int answered = 0;
+    DWORD ok;
+
+    point->x = 0;
+    point->y = 0;
+    if (page == NULL || view == NULL || item < 0) {
+        return 0;
+    }
+    probe_zero(page + SHOTS_AT_POINT, 8);
+    ok = shots_ask(view, SHOTS_LVM_GETITEMPOSITION, (WPARAM) item,
+                   (LPARAM) (page + SHOTS_AT_POINT), &answered);
+    if (!answered || ok == 0) {
+        return 0;
+    }
+    point->x = *(const LONG *) (page + SHOTS_AT_POINT);
+    point->y = *(const LONG *) (page + SHOTS_AT_POINT + 4);
+    return 1;
+}
+
+/* An item found by its text in the frontmost window of class entry->text: a pointer step
+ * (entry->a) at its icon's middle. */
+static void shots_list_named(const ShotsEntry *entry)
+{
+    HWND view = probe_kid_of(entry->text, "SysListView32");
+    long item = shots_lv_find(view, entry->extra);
+    BYTE *page = probe_shared();
+    RECT rect;
+    POINT corner;
+    int answered = 0;
+    int found = 0;
+
+    probe_zero(&rect, sizeof(rect));
+    if (item >= 0 && page != NULL) {
+        probe_zero(page + SHOTS_AT_RECT, 16);
+        shots_put(page + SHOTS_AT_RECT, SHOTS_LVIR_ICON);
+        found = shots_ask(view, SHOTS_LVM_GETITEMRECT, (WPARAM) item,
+                          (LPARAM) (page + SHOTS_AT_RECT), &answered) != 0 &&
+                answered;
+    }
+    if (found) {
+        rect = *(const RECT *) (page + SHOTS_AT_RECT);
+        corner.x = rect.left;
+        corner.y = rect.top;
+        ClientToScreen(view, &corner);
+        rect.right += corner.x - rect.left;
+        rect.bottom += corner.y - rect.top;
+        rect.left = corner.x;
+        rect.top = corner.y;
+    }
+    shots_point_rect(found, &rect, (DWORD) entry->a, entry->extra);
+}
+
+/*
+ * The desktop's icons' places by name, read (entry->a 0), kept (1), or put back as kept (2),
+ * which SHOTSD5's tail does. The first kept is My Computer's at rest, the grid's first cell,
+ * which ShotsItemMove's offsets start from.
+ */
+static void shots_item_pos(const ShotsEntry *entry)
+{
+    HWND view = probe_kid_of("Progman", "SysListView32");
+    DWORD count = shots_lv_count(view);
+    const char *when = entry->extra != NULL ? entry->extra : "-";
+    DWORD moved = 0;
+    DWORD item;
+    char text[64];
+    POINT point;
+    int got;
+
+    if (entry->a == 2) {
+        for (item = 0; item < shots_item_count; item++) {
+            long now = shots_lv_find(view, shots_item_names[item]);
+            int answered = 0;
+
+            if (now >= 0 &&
+                shots_ask(view, SHOTS_LVM_SETITEMPOSITION, (WPARAM) now,
+                          MAKELPARAM(shots_item_points[item].x, shots_item_points[item].y),
+                          &answered) != 0 &&
+                answered) {
+                moved++;
+            }
+        }
+        probe_start("ipos");
+        probe_str("when", when);
+        probe_u32("kept", shots_item_count);
+        probe_u32("moved", moved);
+        probe_u32("restored", (DWORD) (moved == shots_item_count));
+        probe_end();
+        return;
+    }
+    if (entry->a == 1) {
+        shots_item_count = 0;
+    }
+    for (item = 0; item < count && item < SHOTS_ITEMS_KEPT; item++) {
+        got = shots_lv_position(view, (long) item, &point);
+        shots_lv_text(view, item, text, sizeof(text));
+        if (entry->a == 1 && got) {
+            lstrcpyA(shots_item_names[shots_item_count], text);
+            shots_item_points[shots_item_count] = point;
+            shots_item_count++;
+        }
+        probe_start("ipos");
+        probe_str("when", when);
+        probe_u32("i", item);
+        probe_u32("ok", (DWORD) got);
+        probe_point("pt", point.x, point.y);
+        probe_short_text("tx", text);
+        probe_end();
+    }
+}
+
+/* A desktop icon, by its text, moved to My Computer's kept place plus entry->b (SHOTS_XY). */
+static void shots_item_move(const ShotsEntry *entry)
+{
+    HWND view = probe_kid_of("Progman", "SysListView32");
+    long item = shots_lv_find(view, entry->text);
+    long x = (long) ((DWORD) entry->b & 0xFFFFUL);
+    long y = (long) ((DWORD) entry->b >> 16);
+    int answered = 0;
+    DWORD ok = 0;
+    POINT point;
+
+    if (shots_item_count > 0) {
+        x += shots_item_points[0].x;
+        y += shots_item_points[0].y;
+    }
+    if (item >= 0) {
+        ok = shots_ask(view, SHOTS_LVM_SETITEMPOSITION, (WPARAM) item, MAKELPARAM(x, y),
+                       &answered);
+    }
+    shots_lv_position(view, item, &point);
+    probe_start("imove");
+    probe_short_text("tx", entry->text);
+    probe_s32("i", item);
+    probe_point("want", x, y);
+    probe_u32("ok", (DWORD) (answered && ok != 0));
+    probe_point("pt", point.x, point.y);
+    probe_end();
+}
+
+/* ---- documents on the desktop and folders in the Start menu ------------------------------ */
+
+/* The desktop's folder, as Shell Folders names it, else Windows 95's own. */
+static void shots_desk_dir(char *path)
+{
+    HKEY key;
+    DWORD size = MAX_PATH;
+    DWORD type = 0;
+    int read = 0;
+
+    if (RegOpenKeyExA(HKEY_CURRENT_USER, SHOTS_EXPLORER_KEY "\\Shell Folders", 0, KEY_READ,
+                      &key) == ERROR_SUCCESS) {
+        read = RegQueryValueExA(key, (LPSTR) "Desktop", NULL, &type, (BYTE *) path, &size) ==
+                   ERROR_SUCCESS &&
+               type == REG_SZ;
+        RegCloseKey(key);
+    }
+    if (!read) {
+        lstrcpyA(path, "C:\\WINDOWS\\Desktop");
+    }
+}
+
+/* A text's width in the icon title font (@p menu 0) or the menus' (1), as Explorer draws it. */
+static DWORD shots_text_width(int menu, const char *text)
+{
+    ShotsMetrics metrics;
+    LOGFONTA font;
+    HFONT made;
+    HDC dc;
+    HGDIOBJ old;
+    SIZE size;
+    BOOL got;
+
+    size.cx = 0;
+    size.cy = 0;
+    probe_zero(&metrics, sizeof(metrics));
+    probe_zero(&font, sizeof(font));
+    metrics.cbSize = sizeof(metrics);
+    if (menu) {
+        got = SystemParametersInfoA(SHOTS_SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0);
+    } else {
+        got = SystemParametersInfoA(SPI_GETICONTITLELOGFONT, sizeof(font), &font, 0);
+    }
+    made = got ? CreateFontIndirectA(menu ? &metrics.lfMenuFont : &font) : NULL;
+    if (made == NULL) {
+        return 0;
+    }
+    dc = GetDC(NULL);
+    old = SelectObject(dc, made);
+    GetTextExtentPoint32A(dc, text, lstrlenA(text), &size);
+    SelectObject(dc, old);
+    ReleaseDC(NULL, dc);
+    DeleteObject(made);
+    return (DWORD) size.cx;
+}
+
+/*
+ * SHOTSD4's labels (entry->extra NULL) or SHOTSD5's icons ("lineup"), made as empty .txt files
+ * on the desktop (entry->a 1), each with its width in the icon title font, or deleted (0).
+ * Explorer is told of each through SHChangeNotify, as a program that writes there does.
+ */
+static void shots_desk_files(const ShotsEntry *entry)
+{
+    const char *const *names = entry->extra != NULL ? shots_desk_lineup : shots_desk_labels;
+    ShotsChangeNotify notify = shots_change_notify();
+    char directory[MAX_PATH];
+    char path[MAX_PATH];
+    DWORD index;
+    DWORD done = 0;
+    DWORD left = 0;
+
+    shots_desk_dir(directory);
+    for (index = 0; names[index] != NULL; index++) {
+        lstrcpyA(path, directory);
+        lstrcatA(path, "\\");
+        lstrcatA(path, names[index]);
+        lstrcatA(path, ".txt");
+        if (entry->a != 0) {
+            HANDLE file = CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
+                                      FILE_ATTRIBUTE_NORMAL, NULL);
+            int made = file != INVALID_HANDLE_VALUE;
+            DWORD width = shots_text_width(0, names[index]);
+
+            if (made) {
+                CloseHandle(file);
+                shots_fold_times(path);
+                done++;
+            }
+            if (notify != NULL) {
+                notify(SHOTS_SHCNE_CREATE, SHOTS_SHCNF_PATH, path, NULL);
+            }
+            probe_start("deskf");
+            probe_u32("i", index);
+            probe_u32("ok", (DWORD) made);
+            probe_u32("w", width);
+            probe_short_text("tx", names[index]);
+            probe_end();
+        } else {
+            SetFileAttributesA(path, FILE_ATTRIBUTE_NORMAL);
+            if (DeleteFileA(path)) {
+                done++;
+                if (notify != NULL) {
+                    notify(SHOTS_SHCNE_DELETE, SHOTS_SHCNF_PATH, path, NULL);
+                }
+            }
+            if (GetFileAttributesA(path) != 0xFFFFFFFFUL) {
+                left++;
+            }
+        }
+    }
+    probe_start(entry->a != 0 ? "desk" : "deskx");
+    probe_u32("n", index);
+    probe_u32("done", done);
+    probe_u32("notify", (DWORD) (notify != NULL));
+    if (entry->a == 0) {
+        probe_u32("left", left);
+        probe_u32("restored", (DWORD) (left == 0));
+    }
+    probe_end();
+}
+
+/* The Recent folder's files, twenty at most by name, their count and RecentDocs' MRUList. */
+static void shots_recent_list(const ShotsEntry *entry)
+{
+    WIN32_FIND_DATAA found;
+    HANDLE search;
+    HKEY key;
+    char pattern[MAX_PATH];
+    char order[32];
+    DWORD size = sizeof(order);
+    DWORD type = 0;
+    DWORD count = 0;
+
+    pattern[0] = '\0';
+    GetWindowsDirectoryA(pattern, MAX_PATH - 16);
+    lstrcatA(pattern, "\\Recent\\*.*");
+    search = FindFirstFileA(pattern, &found);
+    if (search != INVALID_HANDLE_VALUE) {
+        do {
+            if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+                continue;
+            }
+            if (count < 20) {
+                probe_start("recentf");
+                probe_u32("i", count);
+                probe_short_text("n", found.cFileName);
+                probe_end();
+            }
+            count++;
+        } while (FindNextFileA(search, &found));
+        FindClose(search);
+    }
+    order[0] = '\0';
+    if (RegOpenKeyExA(HKEY_CURRENT_USER, SHOTS_EXPLORER_KEY "\\RecentDocs", 0, KEY_READ, &key) ==
+        ERROR_SUCCESS) {
+        if (RegQueryValueExA(key, (LPSTR) "MRUList", NULL, &type, (BYTE *) order, &size) !=
+            ERROR_SUCCESS) {
+            order[0] = '\0';
+        }
+        RegCloseKey(key);
+    }
+    order[sizeof(order) - 1] = '\0';
+    probe_start("recentl");
+    probe_str("when", entry->extra != NULL ? entry->extra : "-");
+    probe_u32("n", count);
+    probe_short_text("mru", order);
+    probe_end();
+}
+
+static void shots_wide_path(DWORD chain, DWORD depth, char *path)
+{
+    DWORD level;
+
+    lstrcpyA(path, SHOTS_WIDE_ROOT);
+    for (level = 0; level <= depth; level++) {
+        lstrcatA(path, "\\");
+        lstrcatA(path, shots_wide_chains[chain][level]);
+    }
+}
+
+/*
+ * Programs\W95T's two chains made (entry->a 1), parents first, with each name's width in the
+ * menus' font, or removed (0), children first. Explorer is told of each folder, so that its
+ * Start menu reads Programs again.
+ */
+static void shots_wide(const ShotsEntry *entry)
+{
+    ShotsChangeNotify notify = shots_change_notify();
+    char path[MAX_PATH];
+    DWORD chain;
+    DWORD depth;
+    DWORD width;
+    DWORD done = 0;
+    int left;
+
+    if (entry->a != 0) {
+        if (CreateDirectoryA(SHOTS_WIDE_ROOT, NULL)) {
+            done++;
+        }
+        if (notify != NULL) {
+            notify(SHOTS_SHCNE_MKDIR, SHOTS_SHCNF_PATH, SHOTS_WIDE_ROOT, NULL);
+        }
+        for (chain = 0; chain < 2; chain++) {
+            for (depth = 0; depth < 4; depth++) {
+                width = shots_text_width(1, shots_wide_chains[chain][depth]);
+                shots_wide_path(chain, depth, path);
+                if (CreateDirectoryA(path, NULL)) {
+                    done++;
+                }
+                if (notify != NULL) {
+                    notify(SHOTS_SHCNE_MKDIR, SHOTS_SHCNF_PATH, path, NULL);
+                }
+                probe_start("widef");
+                probe_u32("c", chain);
+                probe_u32("d", depth);
+                probe_u32("w", width);
+                probe_short_text("tx", shots_wide_chains[chain][depth]);
+                probe_end();
+            }
+        }
+        width = shots_text_width(1, "(Empty)");
+        probe_start("wide");
+        probe_u32("done", done);
+        probe_u32("notify", (DWORD) (notify != NULL));
+        probe_u32("empty_w", width);
+        probe_end();
+        return;
+    }
+    for (chain = 0; chain < 2; chain++) {
+        for (depth = 4; depth > 0; depth--) {
+            shots_wide_path(chain, depth - 1, path);
+            if (RemoveDirectoryA(path)) {
+                done++;
+                if (notify != NULL) {
+                    notify(SHOTS_SHCNE_RMDIR, SHOTS_SHCNF_PATH, path, NULL);
+                }
+            }
+        }
+    }
+    if (RemoveDirectoryA(SHOTS_WIDE_ROOT)) {
+        done++;
+        if (notify != NULL) {
+            notify(SHOTS_SHCNE_RMDIR, SHOTS_SHCNF_PATH, SHOTS_WIDE_ROOT, NULL);
+        }
+    }
+    left = GetFileAttributesA(SHOTS_WIDE_ROOT) != 0xFFFFFFFFUL;
+    probe_start("widex");
+    probe_u32("done", done);
+    probe_u32("restored", (DWORD) !left);
+    probe_end();
+}
+
+/* ---- the taskbar's options ---------------------------------------------------------------- */
+
+/*
+ * The taskbar as its options leave it, StuckRects being written only at the session's end:
+ * ABM_GETSTATE's answer, the work area, whether the bar is topmost and the clock shown; then
+ * the bar's window and ABM_GETTASKBARPOS's answer.
+ */
+static void shots_bar_line(const char *when)
+{
+    HMODULE shell = LoadLibraryA("SHELL32.DLL");
+    ShotsAppBarMessage message =
+        shell != NULL ? (ShotsAppBarMessage) GetProcAddress(shell, "SHAppBarMessage") : NULL;
+    HWND tray = FindWindowA("Shell_TrayWnd", NULL);
+    HWND clock_window = probe_kid_of("Shell_TrayWnd", "TrayClockWClass");
+    ShotsAppBar data;
+    RECT work;
+    RECT bar;
+    DWORD state = 0;
+    DWORD placed = 0;
+    DWORD topmost = 0;
+    DWORD shown = (DWORD) (clock_window != NULL && IsWindowVisible(clock_window));
+
+    probe_zero(&work, sizeof(work));
+    probe_zero(&bar, sizeof(bar));
+    probe_zero(&data, sizeof(data));
+    SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0);
+    if (tray != NULL) {
+        GetWindowRect(tray, &bar);
+        topmost = (DWORD) ((GetWindowLongA(tray, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0);
+    }
+    if (message != NULL) {
+        data.cbSize = sizeof(data);
+        state = message(SHOTS_ABM_GETSTATE, &data);
+        probe_zero(&data, sizeof(data));
+        data.cbSize = sizeof(data);
+        placed = message(SHOTS_ABM_GETTASKBARPOS, &data);
+    }
+    probe_start("bar");
+    probe_str("when", when);
+    probe_u32("st", state);
+    probe_u32("top", topmost);
+    probe_u32("ck", shown);
+    probe_rect("work", &work);
+    probe_end();
+    probe_start("barr");
+    probe_str("when", when);
+    probe_rect("r", &bar);
+    probe_u32("tp", placed);
+    probe_rect("tb", &data.rc);
+    probe_end();
+}
+
+/*
+ * The taskbar's rectangle each time it changes during entry->a ms after the pointer moved, with
+ * the time since: timeGetTime's where WINMM has it, since GetTickCount steps 55 ms.
+ */
+static void shots_bar_watch(const ShotsEntry *entry)
+{
+    static RECT seen[SHOTS_WATCH_MAX];
+    static DWORD at[SHOTS_WATCH_MAX];
+    HMODULE winmm = LoadLibraryA("WINMM.DLL");
+    ShotsTimeGetTime fine =
+        winmm != NULL ? (ShotsTimeGetTime) GetProcAddress(winmm, "timeGetTime") : NULL;
+    HWND tray = FindWindowA("Shell_TrayWnd", NULL);
+    DWORD start = fine != NULL ? fine() : GetTickCount();
+    DWORD now = start;
+    DWORD count = 0;
+    DWORD polls = 0;
+    DWORD index;
+    RECT rect;
+
+    while (tray != NULL && now - start < (DWORD) entry->a) {
+        GetWindowRect(tray, &rect);
+        if (count == 0 ||
+            (count < SHOTS_WATCH_MAX &&
+             (rect.left != seen[count - 1].left || rect.top != seen[count - 1].top ||
+              rect.right != seen[count - 1].right || rect.bottom != seen[count - 1].bottom))) {
+            seen[count] = rect;
+            at[count] = now - start;
+            count++;
+        }
+        polls++;
+        Sleep(10);
+        now = fine != NULL ? fine() : GetTickCount();
+    }
+    probe_start("barw");
+    probe_str("when", entry->extra != NULL ? entry->extra : "-");
+    probe_u32("n", count);
+    probe_u32("polls", polls);
+    probe_u32("ms", (DWORD) (fine != NULL));
+    probe_end();
+    for (index = 0; index < count; index++) {
+        probe_start("barwi");
+        probe_u32("i", index);
+        probe_u32("t", at[index]);
+        probe_rect("r", &seen[index]);
+        probe_end();
+    }
+}
+
+static BOOL CALLBACK shots_find_id(HWND window, LPARAM lparam)
+{
+    if (GetDlgCtrlID(window) == (int) lparam) {
+        shots_found = window;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+/* The control with id @p id in the frontmost box (#32770), at any depth, or NULL. */
+static HWND shots_box_kid(int id)
+{
+    HWND box = shots_frontmost("#32770");
+
+    shots_found = NULL;
+    if (box != NULL) {
+        EnumChildWindows(box, shots_find_id, (LPARAM) id);
+    }
+    return shots_found;
+}
+
+/* Taskbar Properties' four boxes as they are now; 0 when the box or a check is not there. */
+static int shots_options_read(int *checks)
+{
+    DWORD index;
+
+    for (index = 0; index < 4; index++) {
+        HWND box = shots_box_kid(shots_option_ids[index]);
+        int answered = 0;
+
+        if (box == NULL) {
+            return 0;
+        }
+        checks[index] = (int) shots_ask(box, BM_GETCHECK, 0, 0, &answered);
+        if (!answered) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static void shots_options_line(const char *tag, const int *checks, int read)
+{
+    probe_start("opt");
+    probe_str("f", tag);
+    probe_u32("read", (DWORD) read);
+    probe_u32("top", (DWORD) checks[0]);
+    probe_u32("hide", (DWORD) checks[1]);
+    probe_u32("small", (DWORD) checks[2]);
+    probe_u32("clock", (DWORD) checks[3]);
+    probe_end();
+}
+
+/* A click on control @p id of the frontmost box; 0 when it is not there. */
+static int shots_click_id(int id)
+{
+    HWND control = shots_box_kid(id);
+    RECT rect;
+
+    probe_zero(&rect, sizeof(rect));
+    if (control != NULL) {
+        GetWindowRect(control, &rect);
+    }
+    shots_point_rect(control != NULL, &rect, SHOTS_CLICK, "option");
+    return control != NULL;
+}
+
+/*
+ * A click on Taskbar Properties' control entry->a, or for 0 the options read and kept as found.
+ * Apply and OK keep as applied what the boxes hold just before them, so that the tail knows
+ * what is left to put back; Cancel and the deadline's WM_CLOSE apply nothing.
+ */
+static void shots_option(const ShotsEntry *entry)
+{
+    int checks[4];
+    int applies = entry->a == SHOTS_ID_APPLY || entry->a == SHOTS_ID_OK;
+    int read = 0;
+    int clicked;
+    DWORD index;
+
+    for (index = 0; index < 4; index++) {
+        checks[index] = 0;
+    }
+    if (entry->a == 0 || applies) {
+        read = shots_options_read(checks);
+    }
+    if (entry->a == 0) {
+        if (read) {
+            for (index = 0; index < 4; index++) {
+                shots_option_found[index] = checks[index];
+                shots_option_applied[index] = checks[index];
+            }
+            shots_option_known = 1;
+        }
+        shots_options_line("found", checks, read);
+        return;
+    }
+    clicked = shots_click_id(entry->a);
+    if (applies && read && clicked) {
+        for (index = 0; index < 4; index++) {
+            shots_option_applied[index] = checks[index];
+        }
+    }
+    probe_start("optc");
+    probe_u32("id", (DWORD) entry->a);
+    probe_u32("found", (DWORD) clicked);
+    probe_end();
+    if (applies) {
+        shots_options_line(entry->a == SHOTS_ID_OK ? "ok" : "apply", checks, read);
+    }
+}
+
+static int shots_options_differ(void)
+{
+    DWORD index;
+
+    for (index = 0; index < 4; index++) {
+        if (shots_option_applied[index] != shots_option_found[index]) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/*
+ * The tail of the modes that change the taskbar's options: when what is applied differs from
+ * what was found, Taskbar Properties is opened again from the Start menu (Ctrl+Esc, Settings,
+ * Taskbar) unless it is still up, each box that differs is clicked, and OK; then the taskbar's
+ * state as it is left. It sleeps between the steps, as it runs in one tick.
+ */
+static void shots_options_back(void)
+{
+    int checks[4];
+    int opened;
+    DWORD fixed = 0;
+    DWORD waited;
+    DWORD index;
+
+    if (!shots_option_known || !shots_options_differ()) {
+        probe_start("optback");
+        probe_u32("known", (DWORD) shots_option_known);
+        probe_u32("need", 0);
+        probe_u32("restored", 1);
+        probe_end();
+        shots_bar_line("back");
+        return;
+    }
+    opened = shots_options_read(checks);
+    if (!opened) {
+        shots_vk(VK_CONTROL, 0);
+        shots_tap(VK_ESCAPE);
+        shots_vk(VK_CONTROL, 1);
+        Sleep(1500);
+        shots_tap('S');
+        Sleep(1500);
+        shots_tap('T');
+        for (waited = 0; waited < 5000 && !opened; waited += 250) {
+            Sleep(250);
+            opened = shots_options_read(checks);
+        }
+        Sleep(500);
+    }
+    if (opened) {
+        for (index = 0; index < 4; index++) {
+            if (checks[index] != shots_option_found[index] &&
+                shots_click_id(shots_option_ids[index])) {
+                fixed++;
+                Sleep(300);
+            }
+        }
+        opened = shots_options_read(checks);
+        if (shots_click_id(SHOTS_ID_OK) && opened) {
+            for (index = 0; index < 4; index++) {
+                shots_option_applied[index] = checks[index];
+            }
+        }
+        Sleep(1500);
+    }
+    probe_start("optback");
+    probe_u32("known", 1);
+    probe_u32("need", 1);
+    probe_u32("opened", (DWORD) opened);
+    probe_u32("fixed", fixed);
+    probe_u32("restored", (DWORD) !shots_options_differ());
+    probe_end();
+    shots_bar_line("back");
+}
+
+/* ---- boxes, files and keys for the Registry Editor's modes --------------------------------- */
+
+/* A control's text is asked with WM_GETTEXT, which is carried between processes. */
+static BOOL CALLBACK shots_find_named(HWND window, LPARAM lparam)
+{
+    char text[64];
+    DWORD length = 0;
+
+    (void) lparam;
+    text[0] = '\0';
+    SendMessageTimeoutA(window, WM_GETTEXT, sizeof(text), (LPARAM) text, SMTO_ABORTIFHUNG,
+                        SHOTS_SEND_MS, &length);
+    text[sizeof(text) - 1] = '\0';
+    if (IsWindowVisible(window) && shots_menu_text_is(text, shots_kid_name)) {
+        shots_found = window;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+/* A child of the frontmost window of class entry->text whose text starts with entry->extra,
+ * '&' left out and case ignored: a pointer step (entry->a) at its middle. */
+static void shots_kid_named(const ShotsEntry *entry)
+{
+    HWND top = shots_frontmost(entry->text);
+    RECT rect;
+
+    probe_zero(&rect, sizeof(rect));
+    shots_found = NULL;
+    shots_kid_name = entry->extra;
+    if (top != NULL) {
+        EnumChildWindows(top, shots_find_named, 0);
+    }
+    if (shots_found != NULL) {
+        GetWindowRect(shots_found, &rect);
+    }
+    shots_point_rect(shots_found != NULL, &rect, (DWORD) entry->a, entry->extra);
+}
+
+static BOOL CALLBACK shots_box_line(HWND window, LPARAM lparam)
+{
+    static char text[512];
+    char name[16];
+    DWORD length = 0;
+    DWORD id = (DWORD) GetDlgCtrlID(window) & 0xFFFFUL;
+    DWORD at;
+
+    (void) lparam;
+    if (shots_box_count >= 12) {
+        return FALSE;
+    }
+    name[0] = '\0';
+    GetClassNameA(window, name, sizeof(name));
+    text[0] = '\0';
+    SendMessageTimeoutA(window, WM_GETTEXT, sizeof(text), (LPARAM) text, SMTO_ABORTIFHUNG,
+                        SHOTS_SEND_MS, &length);
+    text[sizeof(text) - 1] = '\0';
+    length = (DWORD) lstrlenA(text);
+    if (length == 0) {
+        return TRUE;
+    }
+    for (at = 0; at < length && at < 8 * 24; at += 24) {
+        probe_start("boxt");
+        probe_u32("k", shots_box_count);
+        probe_u32("at", at);
+        if (at == 0) {
+            probe_short_text("c", name);
+            probe_u32("id", id);
+            probe_u32("len", length);
+        }
+        probe_short_text("tx", text + at);
+        probe_end();
+    }
+    shots_box_count++;
+    return TRUE;
+}
+
+/*
+ * The frontmost box's caption and the text of each control that has some, 24 characters to a
+ * line: what a message box says, read with WM_GETTEXT, which is carried between processes.
+ */
+static void shots_box_text(const ShotsEntry *entry)
+{
+    HWND box = shots_frontmost("#32770");
+    char caption[128];
+    DWORD length = 0;
+    DWORD pid = 0;
+
+    caption[0] = '\0';
+    if (box != NULL) {
+        SendMessageTimeoutA(box, WM_GETTEXT, sizeof(caption), (LPARAM) caption,
+                            SMTO_ABORTIFHUNG, SHOTS_SEND_MS, &length);
+        caption[sizeof(caption) - 1] = '\0';
+        GetWindowThreadProcessId(box, &pid);
+    }
+    probe_start("box");
+    probe_str("f", entry->extra != NULL ? entry->extra : "-");
+    probe_u32("found", (DWORD) (box != NULL));
+    probe_u32("own", (DWORD) (pid != 0 && pid == shots_pid));
+    probe_u32("len", (DWORD) lstrlenA(caption));
+    probe_short_text("tx", caption);
+    probe_end();
+    shots_box_count = 0;
+    if (box != NULL) {
+        EnumChildWindows(box, shots_box_line, 0);
+    }
+}
+
+/* This machine's own name typed, and Enter after it when entry->a says so; only its length is
+ * traced. */
+static void shots_type_name(const ShotsEntry *entry)
+{
+    char name[MAX_COMPUTERNAME_LENGTH + 2];
+    DWORD size = sizeof(name);
+
+    name[0] = '\0';
+    if (!GetComputerNameA(name, &size)) {
+        name[0] = '\0';
+    }
+    shots_type(name);
+    if (entry->a != 0 && shots_subject_in_front()) {
+        shots_tap(VK_RETURN);
+    }
+    probe_start("typename");
+    probe_u32("len", (DWORD) lstrlenA(name));
+    probe_end();
+}
+
+/*
+ * A command line run from C:\WINDOWS and waited for, up to entry->a ms: its exit code when it
+ * ends. One still running (a box it shows) becomes the driven program, for the shot, the box's
+ * text and ShotsClose after. REGEDIT /e and /s run so: WaitForInputIdle would wait out its 5 s
+ * for a program that shows no window.
+ */
+static void shots_run_wait(const ShotsEntry *entry)
+{
+    STARTUPINFOA startup;
+    BOOL started;
+    DWORD code = 0;
+    int ended = 0;
+
+    lstrcpyA(shots_line, entry->text);
+    probe_zero(&startup, sizeof(startup));
+    startup.cb = sizeof(startup);
+    probe_zero(&shots_process, sizeof(shots_process));
+    shots_pid = 0;
+    shots_subject = NULL;
+    started = CreateProcessA(NULL, shots_line, NULL, NULL, FALSE, 0, NULL, "C:\\WINDOWS",
+                             &startup, &shots_process);
+    if (started) {
+        ended = WaitForSingleObject(shots_process.hProcess, (DWORD) entry->a) == WAIT_OBJECT_0;
+    }
+    if (ended) {
+        GetExitCodeProcess(shots_process.hProcess, &code);
+        CloseHandle(shots_process.hProcess);
+        CloseHandle(shots_process.hThread);
+        probe_zero(&shots_process, sizeof(shots_process));
+    } else if (started) {
+        shots_pid = shots_process.dwProcessId;
+        shots_subject = shots_top_of_subject(NULL);
+    }
+    probe_start("run");
+    probe_str("f", entry->extra != NULL ? entry->extra : "-");
+    probe_u32("ok", (DWORD) started);
+    probe_u32("ended", (DWORD) ended);
+    probe_hex("code", code);
+    probe_set("w", shots_subject);
+    probe_end();
+}
+
+static void shots_write_file(const ShotsEntry *entry)
+{
+    HANDLE file;
+    DWORD written = 0;
+    DWORD length = (DWORD) lstrlenA(entry->extra);
+
+    SetFileAttributesA(entry->text, FILE_ATTRIBUTE_NORMAL);
+    file = CreateFileA(entry->text, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL,
+                       NULL);
+    if (file != INVALID_HANDLE_VALUE) {
+        WriteFile(file, entry->extra, length, &written, NULL);
+        CloseHandle(file);
+    }
+    probe_start("wrote");
+    probe_short_text("f", shots_file_part(entry->text));
+    probe_u32("sz", written);
+    probe_u32("of", length);
+    probe_end();
+}
+
+static void shots_delete_file(const ShotsEntry *entry)
+{
+    BOOL gone;
+
+    SetFileAttributesA(entry->text, FILE_ATTRIBUTE_NORMAL);
+    gone = DeleteFileA(entry->text);
+    probe_start("deleted");
+    probe_short_text("f", shots_file_part(entry->text));
+    probe_u32("ok", (DWORD) (gone != 0));
+    probe_u32("left", (DWORD) (GetFileAttributesA(entry->text) != 0xFFFFFFFFUL));
+    probe_end();
+}
+
+/* A file's size, the CRC of what was read and its first 600 bytes, twelve to a line. */
+static void shots_file_dump(const ShotsEntry *entry)
+{
+    static const char digits[] = "0123456789ABCDEF";
+    HANDLE file = CreateFileA(entry->text, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                              NULL, OPEN_EXISTING, 0, NULL);
+    DWORD size = 0;
+    DWORD got = 0;
+    DWORD offset;
+    DWORD index;
+    char hex[28];
+
+    if (file != INVALID_HANDLE_VALUE) {
+        size = GetFileSize(file, NULL);
+        ReadFile(file, shots_dump, sizeof(shots_dump), &got, NULL);
+        CloseHandle(file);
+    }
+    probe_start("file");
+    probe_short_text("f", shots_file_part(entry->text));
+    probe_u32("open", (DWORD) (file != INVALID_HANDLE_VALUE));
+    probe_u32("sz", size);
+    probe_u32("read", got);
+    probe_hex("crc", probe_crc32(0, shots_dump, got));
+    probe_end();
+    for (offset = 0; offset < got; offset += 12) {
+        for (index = 0; index < 12 && offset + index < got; index++) {
+            hex[2 * index] = digits[shots_dump[offset + index] >> 4];
+            hex[2 * index + 1] = digits[shots_dump[offset + index] & 15];
+        }
+        hex[2 * index] = '\0';
+        probe_start("fileb");
+        probe_u32("at", offset);
+        probe_str("b", hex);
+        probe_end();
+    }
+}
+
+/* HKCU's key entry->text as it is now (when=entry->extra): each value, a string's text, a
+ * DWORD's number or other data's first twelve bytes, then the subkeys' names. */
+static void shots_key_show(const ShotsEntry *entry)
+{
+    static const char digits[] = "0123456789ABCDEF";
+    HKEY key;
+    BYTE data[64];
+    char name[64];
+    char hex[28];
+    DWORD count;
+    DWORD index;
+    DWORD at;
+
+    if (RegOpenKeyExA(HKEY_CURRENT_USER, entry->text, 0, KEY_READ, &key) != ERROR_SUCCESS) {
+        probe_start("keyshow");
+        probe_str("when", entry->extra);
+        probe_u32("open", 0);
+        probe_end();
+        return;
+    }
+    count = shots_value_names(key);
+    probe_start("keyshow");
+    probe_str("when", entry->extra);
+    probe_u32("open", 1);
+    probe_u32("n", count);
+    probe_end();
+    for (index = 0; index < count; index++) {
+        DWORD size = sizeof(data) - 1;
+        DWORD type = 0;
+        LONG read = RegQueryValueExA(key, shots_names[index], NULL, &type, data, &size);
+
+        probe_start("kv");
+        probe_short_text("n", shots_names[index]);
+        probe_u32("t", type);
+        probe_u32("len", size);
+        if (read != ERROR_SUCCESS) {
+            probe_str("r", "big");
+        } else if (type == REG_SZ) {
+            data[size] = '\0';
+            probe_short_text("tx", (const char *) data);
+        } else if (type == REG_DWORD && size == 4) {
+            probe_hex("v", *(const DWORD *) data);
+        } else {
+            for (at = 0; at < 12 && at < size; at++) {
+                hex[2 * at] = digits[data[at] >> 4];
+                hex[2 * at + 1] = digits[data[at] & 15];
+            }
+            hex[2 * at] = '\0';
+            probe_str("b", hex);
+        }
+        probe_end();
+    }
+    for (index = 0; index < 8 && RegEnumKeyA(key, index, name, sizeof(name)) == ERROR_SUCCESS;
+         index++) {
+        probe_start("keysub");
+        probe_str("when", entry->extra);
+        probe_u32("i", index);
+        probe_short_text("k", name);
+        probe_end();
+    }
+    RegCloseKey(key);
+}
+
+/*
+ * HKCU\W95TREG\Odd, a REG_DWORD of three bytes: the Registry Editor lists such
+ * a value as "(invalid DWORD value)".
+ */
+static void shots_odd_value(void)
+{
+    static const BYTE bytes[3] = {0x01, 0x02, 0x03};
+    HKEY key;
+    LONG set = ERROR_FILE_NOT_FOUND;
+
+    if (RegOpenKeyExA(HKEY_CURRENT_USER, "W95TREG", 0, KEY_ALL_ACCESS, &key) == ERROR_SUCCESS) {
+        set = RegSetValueExA(key, "Odd", 0, REG_DWORD, bytes, sizeof(bytes));
+        RegCloseKey(key);
+    }
+    probe_start("odd");
+    probe_u32("set", (DWORD) (set == ERROR_SUCCESS));
+    probe_end();
+}
+
+/* ---- Recent and the clipboard, kept and put back ------------------------------------------ */
+
+static void shots_recent_dir(char *directory)
+{
+    directory[0] = '\0';
+    GetWindowsDirectoryA(directory, MAX_PATH - 16);
+    lstrcatA(directory, "\\Recent");
+}
+
+static int shots_recent_known(const char *name)
+{
+    DWORD index;
+
+    for (index = 0; index < shots_recent_count; index++) {
+        if (lstrcmpiA(shots_recent_names[index], name) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Recent's file names and RecentDocs' values as found, before a COMDLG32 box that answers TRUE
+ * adds its document to them (86:347-348), as Q86CDLG keeps them. */
+static void shots_recent_save(void)
+{
+    char pattern[MAX_PATH];
+    WIN32_FIND_DATAA found;
+    HANDLE search;
+    HKEY key;
+    DWORD index;
+
+    shots_recent_count = 0;
+    shots_recent_over = 0;
+    shots_recent_dir(pattern);
+    lstrcatA(pattern, "\\*.*");
+    search = FindFirstFileA(pattern, &found);
+    if (search != INVALID_HANDLE_VALUE) {
+        do {
+            if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+                continue;
+            }
+            if (shots_recent_count < SHOTS_RECENT_MAX && lstrlenA(found.cFileName) < 64) {
+                lstrcpyA(shots_recent_names[shots_recent_count], found.cFileName);
+                shots_recent_count++;
+            } else {
+                shots_recent_over = 1;
+            }
+        } while (FindNextFileA(search, &found));
+        FindClose(search);
+    }
+    shots_docs_count = 0;
+    shots_docs_over = 0;
+    shots_docs_had = RegOpenKeyExA(HKEY_CURRENT_USER, SHOTS_EXPLORER_KEY "\\RecentDocs", 0,
+                                   KEY_READ, &key) == ERROR_SUCCESS;
+    if (shots_docs_had) {
+        for (index = 0;; index++) {
+            ShotsDoc *doc;
+            DWORD name_size = sizeof(shots_docs[0].name);
+            LONG status;
+
+            if (shots_docs_count >= SHOTS_DOCS_MAX) {
+                shots_docs_over = 1;
+                break;
+            }
+            doc = &shots_docs[shots_docs_count];
+            doc->size = sizeof(doc->data);
+            status = RegEnumValueA(key, index, doc->name, &name_size, NULL, &doc->type,
+                                   doc->data, &doc->size);
+            if (status == ERROR_NO_MORE_ITEMS) {
+                break;
+            }
+            if (status != ERROR_SUCCESS) {
+                shots_docs_over = 1;
+                break;
+            }
+            shots_docs_count++;
+        }
+        RegCloseKey(key);
+    }
+    shots_recent_kept = 1;
+    probe_start("reckeep");
+    probe_u32("files", shots_recent_count);
+    probe_u32("over", (DWORD) shots_recent_over);
+    probe_u32("had", (DWORD) shots_docs_had);
+    probe_u32("docs", shots_docs_count);
+    probe_u32("dover", (DWORD) shots_docs_over);
+    probe_end();
+}
+
+static const ShotsDoc *shots_doc_kept(const char *name)
+{
+    DWORD index;
+
+    for (index = 0; index < shots_docs_count; index++) {
+        if (lstrcmpiA(shots_docs[index].name, name) == 0) {
+            return &shots_docs[index];
+        }
+    }
+    return NULL;
+}
+
+/* RecentDocs as kept: values added go, values changed are written back. */
+static void shots_docs_back(DWORD *added, DWORD *changed)
+{
+    static char fresh[16][16];
+    static BYTE data[SHOTS_DOCS_DATA];
+    HKEY key;
+    DWORD count = 0;
+    DWORD index;
+
+    if (shots_docs_over ||
+        RegOpenKeyExA(HKEY_CURRENT_USER, SHOTS_EXPLORER_KEY "\\RecentDocs", 0, KEY_ALL_ACCESS,
+                      &key) != ERROR_SUCCESS) {
+        return;
+    }
+    if (!shots_docs_had) {
+        RegCloseKey(key);
+        if (RegDeleteKeyA(HKEY_CURRENT_USER, SHOTS_EXPLORER_KEY "\\RecentDocs") == ERROR_SUCCESS) {
+            (*added)++;
+        }
+        return;
+    }
+    for (index = 0; count < 16; index++) {
+        DWORD name_size = sizeof(fresh[0]);
+        DWORD type = 0;
+        DWORD size = sizeof(data);
+
+        if (RegEnumValueA(key, index, fresh[count], &name_size, NULL, &type, data, &size) !=
+            ERROR_SUCCESS) {
+            break;
+        }
+        if (shots_doc_kept(fresh[count]) == NULL) {
+            count++;
+        }
+    }
+    for (index = 0; index < count; index++) {
+        if (RegDeleteValueA(key, fresh[index]) == ERROR_SUCCESS) {
+            (*added)++;
+        }
+    }
+    for (index = 0; index < shots_docs_count; index++) {
+        const ShotsDoc *doc = &shots_docs[index];
+        DWORD type = 0;
+        DWORD size = sizeof(data);
+        DWORD at;
+        int same = RegQueryValueExA(key, (LPSTR) doc->name, NULL, &type, data, &size) ==
+                       ERROR_SUCCESS &&
+                   type == doc->type && size == doc->size;
+
+        for (at = 0; same && at < size; at++) {
+            same = data[at] == doc->data[at];
+        }
+        if (!same && RegSetValueExA(key, doc->name, 0, doc->type, doc->data, doc->size) ==
+                         ERROR_SUCCESS) {
+            (*changed)++;
+        }
+    }
+    RegCloseKey(key);
+}
+
+/* What a box added put back: shortcuts new in Recent deleted, RecentDocs as kept. */
+static void shots_recent_back(void)
+{
+    static char fresh[16][64];
+    char directory[MAX_PATH];
+    char path[MAX_PATH];
+    WIN32_FIND_DATAA found;
+    HANDLE search;
+    DWORD count = 0;
+    DWORD deleted = 0;
+    DWORD added = 0;
+    DWORD changed = 0;
+    DWORD index;
+
+    if (!shots_recent_kept) {
+        probe_start("recback");
+        probe_u32("kept", 0);
+        probe_end();
+        return;
+    }
+    shots_recent_dir(directory);
+    lstrcpyA(path, directory);
+    lstrcatA(path, "\\*.*");
+    search = FindFirstFileA(path, &found);
+    if (search != INVALID_HANDLE_VALUE) {
+        do {
+            if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0 ||
+                shots_recent_known(found.cFileName)) {
+                continue;
+            }
+            if (count < 16 && lstrlenA(found.cFileName) < 64) {
+                lstrcpyA(fresh[count], found.cFileName);
+                count++;
+            }
+        } while (FindNextFileA(search, &found));
+        FindClose(search);
+    }
+    for (index = 0; index < count && !shots_recent_over; index++) {
+        lstrcpyA(path, directory);
+        lstrcatA(path, "\\");
+        lstrcatA(path, fresh[index]);
+        SetFileAttributesA(path, FILE_ATTRIBUTE_NORMAL);
+        if (DeleteFileA(path)) {
+            deleted++;
+        }
+        probe_start("recnew");
+        probe_short_text("f", fresh[index]);
+        probe_end();
+    }
+    shots_docs_back(&added, &changed);
+    probe_start("recback");
+    probe_u32("kept", 1);
+    probe_u32("new", count);
+    probe_u32("del", deleted);
+    probe_u32("added", added);
+    probe_u32("chg", changed);
+    probe_u32("restored", (DWORD) (deleted == count && !shots_recent_over && !shots_docs_over));
+    probe_end();
+}
+
+/* entry->a 0 keeps Recent as found, 1 puts it back. */
+static void shots_recent_keep(const ShotsEntry *entry)
+{
+    if (entry->a == 0) {
+        shots_recent_save();
+    } else {
+        shots_recent_back();
+    }
+}
+
+/*
+ * The clipboard's text kept (entry->a 0), read and traced (1: its length, CRC and first 48
+ * characters), or put back as kept (2), emptied if it held no text.
+ */
+static void shots_clip(const ShotsEntry *entry)
+{
+    char text[49];
+    HANDLE data;
+    const char *got;
+    DWORD formats = 0;
+    DWORD length = 0;
+    DWORD crc = 0;
+    int had = 0;
+    int done = 0;
+
+    text[0] = '\0';
+    if (entry->a == 2) {
+        if (shots_clip_kept && OpenClipboard(shots_timer_window)) {
+            EmptyClipboard();
+            done = 1;
+            if (shots_clip_had) {
+                HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE | GMEM_DDESHARE,
+                                             (DWORD) lstrlenA(shots_clip_text) + 1);
+                char *to = memory != NULL ? (char *) GlobalLock(memory) : NULL;
+
+                done = 0;
+                if (to != NULL) {
+                    lstrcpyA(to, shots_clip_text);
+                    GlobalUnlock(memory);
+                    done = SetClipboardData(CF_TEXT, memory) != NULL;
+                }
+            }
+            CloseClipboard();
+        }
+        probe_start("clipback");
+        probe_u32("kept", (DWORD) shots_clip_kept);
+        probe_u32("text", (DWORD) shots_clip_had);
+        probe_u32("restored", (DWORD) done);
+        probe_end();
+        return;
+    }
+    if (OpenClipboard(shots_timer_window)) {
+        formats = (DWORD) CountClipboardFormats();
+        if (entry->a == 0) {
+            shots_clip_formats = formats;
+        }
+        data = IsClipboardFormatAvailable(CF_TEXT) ? GetClipboardData(CF_TEXT) : NULL;
+        got = data != NULL ? (const char *) GlobalLock(data) : NULL;
+        if (got != NULL) {
+            had = 1;
+            length = (DWORD) lstrlenA(got);
+            crc = probe_crc32(0, got, length);
+            lstrcpynA(text, got, sizeof(text));
+            if (entry->a == 0) {
+                lstrcpynA(shots_clip_text, got, sizeof(shots_clip_text));
+            }
+            GlobalUnlock(data);
+        }
+        CloseClipboard();
+        if (entry->a == 0) {
+            shots_clip_had = had;
+            shots_clip_kept = 1;
+        }
+    }
+    probe_start(entry->a == 0 ? "clipkeep" : "clip");
+    probe_u32("n", formats);
+    probe_u32("text", (DWORD) had);
+    probe_u32("len", length);
+    probe_hex("crc", crc);
+    if (entry->a != 0) {
+        probe_short_text("a", text);
+        probe_short_text("b", length > 24 ? text + 24 : "");
+    }
+    probe_end();
+}
+
+/* ---- copy B's rest of the setup (/prune2, SHOTSP2) ----------------------------------------- */
+
+/* A text file of @p size bytes, FOLD's fixed stamp and @p attributes; 1 when all is written. */
+static int shots_fix_file(const char *path, DWORD size, DWORD attributes)
+{
+    HANDLE file;
+    DWORD left = size;
+    DWORD written;
+    int whole = 1;
+
+    SetFileAttributesA(path, FILE_ATTRIBUTE_NORMAL);
+    file = CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    while (left > 0 && whole) {
+        DWORD chunk = left < sizeof(shots_fill) ? left : sizeof(shots_fill);
+
+        written = 0;
+        whole = WriteFile(file, shots_fill, chunk, &written, NULL) && written == chunk;
+        left -= chunk;
+    }
+    CloseHandle(file);
+    shots_fold_times(path);
+    if (attributes != 0) {
+        SetFileAttributesA(path, attributes);
+    }
+    return whole;
+}
+
+static void shots_fix_line(const char *name, DWORD size, int made)
+{
+    probe_start("fix");
+    probe_short_text("f", name);
+    probe_u32("sz", size);
+    probe_u32("ok", (DWORD) made);
+    probe_end();
+}
+
+/* The file sizes, the item-count folders and the bin's odd files, all outside FOLD. */
+static void shots_fix_make(void)
+{
+    char path[MAX_PATH];
+    DWORD index;
+    DWORD file;
+    DWORD made;
+    int ok;
+
+    for (index = 0; index < sizeof(shots_fill); index++) {
+        shots_fill[index] = (BYTE) (index % 64 == 62 ? '\r' : index % 64 == 63 ? '\n' : 'x');
+    }
+    probe_start("fix");
+    probe_u32("dir", (DWORD) CreateDirectoryA(SHOTS_FIX11, NULL));
+    probe_u32("sizes", (DWORD) CreateDirectoryA(SHOTS_FIX11 "\\SIZES", NULL));
+    probe_u32("bin", (DWORD) CreateDirectoryA(SHOTS_FIX11 "\\BIN", NULL));
+    probe_end();
+    for (index = 0; index < sizeof(shots_fix_sizes) / sizeof(shots_fix_sizes[0]); index++) {
+        lstrcpyA(path, SHOTS_FIX11 "\\SIZES\\");
+        lstrcatA(path, shots_fix_names[index]);
+        ok = shots_fix_file(path, shots_fix_sizes[index], 0);
+        shots_fix_line(shots_fix_names[index], shots_fix_sizes[index], ok);
+    }
+    ok = shots_fix_file(SHOTS_FIX11 "\\SIZES\\BIG.TXT", 200000UL, FILE_ATTRIBUTE_HIDDEN);
+    shots_fix_line("BIG.TXT", 200000UL, ok);
+    for (index = 0; index < sizeof(shots_fix_counts) / sizeof(shots_fix_counts[0]); index++) {
+        made = 0;
+        lstrcpyA(path, SHOTS_FIX11 "\\N");
+        shots_add_digits(path, shots_fix_counts[index]);
+        CreateDirectoryA(path, NULL);
+        for (file = 1; file <= shots_fix_counts[index]; file++) {
+            lstrcpyA(path, SHOTS_FIX11 "\\N");
+            shots_add_digits(path, shots_fix_counts[index]);
+            lstrcatA(path, "\\F");
+            shots_add_digits(path, file);
+            lstrcatA(path, ".TXT");
+            if (shots_fix_file(path, 0, 0)) {
+                made++;
+            }
+        }
+        probe_start("fixn");
+        probe_u32("n", shots_fix_counts[index]);
+        probe_u32("made", made);
+        probe_end();
+    }
+    ok = shots_fix_file(SHOTS_FIX11 "\\BIN\\ReadOnly.txt", SHOTS_FIX_SMALL,
+                        FILE_ATTRIBUTE_READONLY);
+    shots_fix_line("ReadOnly.txt", SHOTS_FIX_SMALL, ok);
+    ok = CopyFileA("C:\\W95T\\OUT\\BIN\\Q01CREAT.EXE", SHOTS_FIX11 "\\BIN\\Tool.exe", FALSE);
+    shots_fold_times(SHOTS_FIX11 "\\BIN\\Tool.exe");
+    shots_fix_line("Tool.exe", 0, ok);
+    ok = shots_fix_file(SHOTS_FIX11 "\\BIN\\Noext", SHOTS_FIX_SMALL, 0);
+    shots_fix_line("Noext", SHOTS_FIX_SMALL, ok);
+    ok = shots_fix_file(SHOTS_FIX11 "\\BIN\\Long.ABCD", SHOTS_FIX_SMALL, 0);
+    shots_fix_line("Long.ABCD", SHOTS_FIX_SMALL, ok);
+}
+
+static DWORD shots_recent_files(void)
+{
+    char pattern[MAX_PATH];
+    WIN32_FIND_DATAA found;
+    HANDLE search;
+    DWORD count = 0;
+
+    shots_recent_dir(pattern);
+    lstrcatA(pattern, "\\*.*");
+    search = FindFirstFileA(pattern, &found);
+    if (search != INVALID_HANDLE_VALUE) {
+        do {
+            if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+                count++;
+            }
+        } while (FindNextFileA(search, &found));
+        FindClose(search);
+    }
+    return count;
+}
+
+/*
+ * Explorer shows Start's Suspend unless the byte APMMenuSuspend is 0 in the APM device's key
+ * (PROVISIONAL): HKLM\Enum\Root\*PNP0C05\0000 when it exists, else the first subkey of
+ * HKLM\Enum\BIOS\*PNP0C05. It is made 0 there, its type and size kept, so that copy B's
+ * pictures have no Suspend row; what was there is printed.
+ */
+static void shots_no_suspend(void)
+{
+    HKEY key = NULL;
+    HKEY bios;
+    char path[MAX_PATH];
+    char sub[64];
+    BYTE data[64];
+    BYTE now[64];
+    DWORD size = sizeof(data);
+    DWORD now_size = sizeof(now);
+    DWORD type = 0;
+    DWORD now_type = 0;
+    const char *where = "none";
+    LONG had;
+    LONG set;
+
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, SHOTS_APM_ROOT, 0, KEY_ALL_ACCESS, &key) ==
+        ERROR_SUCCESS) {
+        where = "root";
+    } else {
+        key = NULL;
+        if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, SHOTS_APM_BIOS, 0, KEY_READ, &bios) ==
+            ERROR_SUCCESS) {
+            if (RegEnumKeyA(bios, 0, sub, sizeof(sub)) == ERROR_SUCCESS) {
+                lstrcpyA(path, SHOTS_APM_BIOS "\\");
+                lstrcatA(path, sub);
+                if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, path, 0, KEY_ALL_ACCESS, &key) ==
+                    ERROR_SUCCESS) {
+                    where = "bios";
+                } else {
+                    key = NULL;
+                }
+            }
+            RegCloseKey(bios);
+        }
+    }
+    if (key == NULL) {
+        probe_start("apm");
+        probe_str("key", where);
+        probe_end();
+        return;
+    }
+    probe_zero(data, sizeof(data));
+    had = RegQueryValueExA(key, (LPSTR) "APMMenuSuspend", NULL, &type, data, &size);
+    probe_start("apm");
+    probe_str("key", where);
+    probe_u32("had", (DWORD) (had == ERROR_SUCCESS));
+    probe_u32("t", had == ERROR_SUCCESS ? type : 0);
+    probe_u32("len", had == ERROR_SUCCESS ? size : 0);
+    probe_hex("was", had == ERROR_SUCCESS && size > 0 ? data[0] : 0);
+    probe_end();
+    if (had != ERROR_SUCCESS || size == 0) {
+        type = REG_BINARY;
+        size = 1;
+    }
+    data[0] = 0;
+    set = RegSetValueExA(key, "APMMenuSuspend", 0, type, data, size);
+    probe_zero(now, sizeof(now));
+    RegQueryValueExA(key, (LPSTR) "APMMenuSuspend", NULL, &now_type, now, &now_size);
+    RegCloseKey(key);
+    probe_start("apm");
+    probe_str("key", where);
+    probe_u32("set", (DWORD) (set == ERROR_SUCCESS));
+    probe_u32("t", now_type);
+    probe_u32("len", now_size);
+    probe_hex("now", now[0]);
+    probe_end();
+}
+
+/*
+ * SHOTSP2, after /prune and with its COPYB guard: the fixtures run 11's folder modes share,
+ * outside FOLD (C:\W95T\FIX11: SIZES, N00 to N40, BIN), Recent emptied, StuckRects printed and
+ * deleted so that boot 2's Explorer starts without it, and Suspend hidden.
+ */
+static void shots_prune2(void)
+{
+    static const ShotsEntry stuck = {ShotsStuck, NULL, NULL, 0, 0};
+    HMODULE shell;
+    ShotsAddRecent add;
+    DWORD before;
+
+    if (GetFileAttributesA("C:\\W95T\\COPYB.TXT") == 0xFFFFFFFFUL) {
+        /* Not copy B: the reference itself stays as it is. */
+        probe_start("skip|nocopyb");
+        probe_end();
+        return;
+    }
+    shots_fix_make();
+    shell = LoadLibraryA("SHELL32.DLL");
+    add = shell != NULL ? (ShotsAddRecent) GetProcAddress(shell, "SHAddToRecentDocs") : NULL;
+    before = shots_recent_files();
+    if (add != NULL) {
+        add(SHOTS_SHARD_PATH, NULL);
+    }
+    probe_start("recclear");
+    probe_u32("ok", (DWORD) (add != NULL));
+    probe_u32("before", before);
+    probe_u32("after", shots_recent_files());
+    probe_end();
+    shots_stuck(&stuck);
+    shots_drop_key(HKEY_CURRENT_USER, SHOTS_EXPLORER_KEY "\\StuckRects", "StuckRects");
+    shots_no_suspend();
+    probe_start("prune2");
+    probe_str("done", "1");
+    probe_end();
+}
+
+/* ---- run 11: the folder, Open box and bin modes' steps ---------------------------------- */
+
+/* COMCTL32's and USER's messages for list views, headers, toolbars and menus; VC2's headers
+ * predate them. */
+#define SHOTS_LVM_GETITEMCOUNT 0x1004
+#define SHOTS_LVM_GETNEXTITEM 0x100C
+#define SHOTS_LVM_GETITEMRECT 0x100E
+#define SHOTS_LVM_SETITEMPOSITION 0x100F
+#define SHOTS_LVM_GETITEMPOSITION 0x1010
+#define SHOTS_LVM_GETITEMSTATE 0x102C
+#define SHOTS_LVM_GETITEMTEXTA 0x102D
+#define SHOTS_LVNI_FOCUSED 0x0001
+#define SHOTS_LVNI_SELECTED 0x0002
+#define SHOTS_LVIR_ICON 1
+#define SHOTS_HDM_GETITEMA 0x1203
+#define SHOTS_HDI_WIDTH 0x0001
+#define SHOTS_TB_BUTTONCOUNT 0x0418
+#define SHOTS_TB_COMMANDTOINDEX 0x0419
+#define SHOTS_TB_GETITEMRECT 0x041D
+#define SHOTS_MN_GETHMENU 0x01E1
+/* Toolhelp's TH32CS_SNAPPROCESS. */
+#define SHOTS_SNAP_PROCESSES 2
+/* SHFileOperationA's FO_DELETE with FOF_SILENT, FOF_NOCONFIRMATION and FOF_ALLOWUNDO. */
+#define SHOTS_FO_DELETE 3
+#define SHOTS_FOF_TO_BIN 0x54
+/* The folder window's toolbar and status bar (FCIDM_TOOLBAR, FCIDM_STATUS). */
+#define SHOTS_ID_TOOLBAR 40960
+#define SHOTS_ID_STATUS 40961
+#define SHOTS_SEND_MS 1000
+/* Where structures go in probe_shared()'s page, as PROBESH places them. */
+#define SHOTS_FAT_RECT 0
+#define SHOTS_FAT_ITEM 64
+#define SHOTS_FAT_TEXT 256
+#define SHOTS_TEXT_MAX 128
+#define SHOTS_WINS_MAX 24
+#define SHOTS_MENUS_MAX 8
+
+typedef BOOL(WINAPI *ShotsFreeSpaceEx)(LPCSTR root, DWORD *available, DWORD *total,
+                                       DWORD *free);
+typedef HANDLE(WINAPI *ShotsSnapshot)(DWORD flags, DWORD process);
+typedef BOOL(WINAPI *ShotsProcessWalk)(HANDLE snapshot, LPVOID entry);
+typedef int(WINAPI *ShotsFileOperation)(LPVOID operation);
+
+/* PROCESSENTRY32 as Windows 95 has it: nine DWORDs, then the program's path. */
+typedef struct ShotsProcessEntry
+{
+    DWORD size;
+    DWORD usage;
+    DWORD process;
+    DWORD heap;
+    DWORD module;
+    DWORD threads;
+    DWORD parent;
+    LONG priority;
+    DWORD flags;
+    char path[MAX_PATH];
+} ShotsProcessEntry;
+
+static HWND shots_wins[SHOTS_WINS_MAX];
+static DWORD shots_wins_count;
+static DWORD shots_threads[SHOTS_WINS_MAX];
+static HWND shots_menu_windows[SHOTS_MENUS_MAX];
+static DWORD shots_menu_count;
+static int shots_fold_find_id;
+static DWORD shots_counted;
+static DWORD shots_lap;
+static ShotsProcessEntry shots_process_entry;
+static BYTE shots_value[1024];
+static BYTE shots_letters[256];
+static char shots_from[MAX_PATH + 2];
+
+static DWORD shots_get(const BYTE *at)
+{
+    return (DWORD) at[0] | ((DWORD) at[1] << 8) | ((DWORD) at[2] << 16) | ((DWORD) at[3] << 24);
+}
+
+/* A message to another process's window, given up after a second. */
+static DWORD shots_send(HWND window, UINT message, WPARAM wparam, LPARAM lparam, int *answered)
+{
+    DWORD result = 0;
+
+    *answered = SendMessageTimeoutA(window, message, wparam, lparam, SMTO_ABORTIFHUNG,
+                                    SHOTS_SEND_MS, &result) != 0;
+    return result;
+}
+
+/* The last @p most characters of a text: a path's end tells it from its neighbours. */
+static const char *shots_tail(const char *text, int most)
+{
+    int length = lstrlenA(text);
+
+    return length > most ? text + length - most : text;
+}
+
+static void shots_to_screen(HWND window, RECT *rect)
+{
+    POINT corner;
+
+    corner.x = rect->left;
+    corner.y = rect->top;
+    ClientToScreen(window, &corner);
+    rect->right += corner.x - rect->left;
+    rect->bottom += corner.y - rect->top;
+    rect->left = corner.x;
+    rect->top = corner.y;
+}
+
+static void shots_page_rect(const BYTE *page, RECT *rect)
+{
+    rect->left = (long) shots_get(page + SHOTS_FAT_RECT);
+    rect->top = (long) shots_get(page + SHOTS_FAT_RECT + 4);
+    rect->right = (long) shots_get(page + SHOTS_FAT_RECT + 8);
+    rect->bottom = (long) shots_get(page + SHOTS_FAT_RECT + 12);
+}
+
+static BOOL CALLBACK shots_find_kid_id(HWND window, LPARAM lparam)
+{
+    (void) lparam;
+    if (GetDlgCtrlID(window) == shots_fold_find_id) {
+        shots_found = window;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+/* A control by its id at any depth: the address box is the folder toolbar's child. */
+static HWND shots_kid_id(HWND top, int id)
+{
+    shots_found = NULL;
+    shots_fold_find_id = id;
+    if (top != NULL) {
+        EnumChildWindows(top, shots_find_kid_id, 0);
+    }
+    return shots_found;
+}
+
+static HWND shots_kid_class(HWND top, const char *class_name)
+{
+    shots_found = NULL;
+    shots_find_text = NULL;
+    shots_find_class = class_name;
+    if (top != NULL) {
+        EnumChildWindows(top, shots_find_child, 0);
+    }
+    return shots_found;
+}
+
+static BOOL CALLBACK shots_count_one(HWND window, LPARAM lparam)
+{
+    char name[32];
+
+    (void) lparam;
+    name[0] = '\0';
+    GetClassNameA(window, name, sizeof(name));
+    if (IsWindowVisible(window) && lstrcmpA(name, shots_find_class) == 0) {
+        shots_counted++;
+    }
+    return TRUE;
+}
+
+/* The visible top-level windows of a class, any process's. */
+static DWORD shots_count_of(const char *class_name)
+{
+    shots_counted = 0;
+    shots_find_class = class_name;
+    EnumWindows(shots_count_one, 0);
+    return shots_counted;
+}
+
+static BOOL CALLBACK shots_find_titled(HWND window, LPARAM lparam)
+{
+    char name[32];
+    char title[64];
+
+    (void) lparam;
+    name[0] = '\0';
+    title[0] = '\0';
+    GetClassNameA(window, name, sizeof(name));
+    if (!IsWindowVisible(window) || lstrcmpA(name, shots_find_class) != 0) {
+        return TRUE;
+    }
+    GetWindowTextA(window, title, sizeof(title));
+    if (lstrcmpiA(title, shots_find_text) == 0) {
+        shots_found = window;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+/* Item @p item's subitem @p sub of another process's list view, into the shared page. */
+static DWORD shots_item_text(HWND view, BYTE *page, DWORD item, DWORD sub)
+{
+    int answered = 0;
+    DWORD length;
+
+    /* LV_ITEM: mask, iItem, iSubItem, state, stateMask, pszText, cchTextMax. */
+    probe_zero(page + SHOTS_FAT_ITEM, 40);
+    shots_put(page + SHOTS_FAT_ITEM + 4, item);
+    shots_put(page + SHOTS_FAT_ITEM + 8, sub);
+    shots_put(page + SHOTS_FAT_ITEM + 20, (DWORD) (page + SHOTS_FAT_TEXT));
+    shots_put(page + SHOTS_FAT_ITEM + 24, SHOTS_TEXT_MAX);
+    page[SHOTS_FAT_TEXT] = '\0';
+    length = shots_send(view, SHOTS_LVM_GETITEMTEXTA, item, (LPARAM) (page + SHOTS_FAT_ITEM),
+                        &answered);
+    page[SHOTS_FAT_TEXT + SHOTS_TEXT_MAX - 1] = '\0';
+    return answered ? length : 0;
+}
+
+/* The modes that change what Explorer keeps run only on the copy made for them. */
+static int shots_copy_b(void)
+{
+    if (GetFileAttributesA("C:\\W95T\\COPYB.TXT") != 0xFFFFFFFFUL) {
+        return 1;
+    }
+    probe_start("skip|nocopyb");
+    probe_end();
+    while (shots_script[shots_entry].act != ShotsEnd) {
+        shots_entry++;
+    }
+    return 0;
+}
+
+/*
+ * A folder window's toolbar and status bar made as entry->a and entry->b ask (a fresh window
+ * has the toolbar hidden and the status bar shown), each through its View command. What was
+ * found comes first: whether a new window took the last one's bars.
+ */
+static void shots_bars(const ShotsEntry *entry)
+{
+    HWND window = shots_frontmost(entry->text);
+    HWND toolbar = shots_kid_id(window, SHOTS_ID_TOOLBAR);
+    HWND status = shots_kid_id(window, SHOTS_ID_STATUS);
+    int has_toolbar = toolbar != NULL && IsWindowVisible(toolbar);
+    int has_status = status != NULL && IsWindowVisible(status);
+    DWORD posted = 0;
+
+    if (window != NULL && has_toolbar != (entry->a != 0)) {
+        PostMessageA(window, WM_COMMAND, SHOTS_CMD_TOOLBAR, 0);
+        posted |= 1;
+    }
+    if (window != NULL && has_status != (entry->b != 0)) {
+        PostMessageA(window, WM_COMMAND, SHOTS_CMD_STATUS, 0);
+        posted |= 2;
+    }
+    probe_start("bars");
+    probe_u32("found", (DWORD) (window != NULL));
+    probe_u32("tb", (DWORD) has_toolbar);
+    probe_u32("sb", (DWORD) has_status);
+    probe_u32("post", posted);
+    probe_end();
+}
+
+/* Answers 1 once entry->a windows of the class are up, or after entry->b ticks (10 if 0). */
+static int shots_wait_count(const ShotsEntry *entry)
+{
+    DWORD limit = entry->b > 0 ? (DWORD) entry->b : 10;
+    DWORD count = shots_count_of(entry->text);
+
+    if (count >= (DWORD) entry->a) {
+        shots_repeat = 0;
+        return 1;
+    }
+    shots_repeat++;
+    if (shots_repeat < limit) {
+        return 0;
+    }
+    shots_repeat = 0;
+    probe_start("waitmiss");
+    probe_short_text("c", entry->text);
+    probe_u32("n", count);
+    probe_end();
+    return 1;
+}
+
+/*
+ * ShellExecuteA's open, timed: its answer, how long it took, how many folder windows are up
+ * when it returns and which window is in front. It may wait for the shell in a message loop,
+ * so the ticks that come meanwhile are let go (shots_in_call).
+ */
+static void shots_exec(const ShotsEntry *entry)
+{
+    HMODULE shell = LoadLibraryA("SHELL32.DLL");
+    ShotsShellExecute execute =
+        shell != NULL ? (ShotsShellExecute) GetProcAddress(shell, "ShellExecuteA") : NULL;
+    DWORD answer = 0;
+    DWORD error = 0;
+    DWORD took;
+    HWND front;
+    char name[17];
+    char title[17];
+
+    took = GetTickCount();
+    if (execute != NULL) {
+        shots_in_call = 1;
+        answer = (DWORD) execute(NULL, "open", entry->text, entry->extra, NULL, SW_SHOWNORMAL);
+        error = answer <= 32 ? GetLastError() : 0;
+        shots_in_call = 0;
+    }
+    took = GetTickCount() - took;
+    front = GetForegroundWindow();
+    name[0] = '\0';
+    title[0] = '\0';
+    if (front != NULL) {
+        GetClassNameA(front, name, sizeof(name));
+        GetWindowTextA(front, title, sizeof(title));
+    }
+    probe_start("exec");
+    probe_short_text("f", shots_tail(entry->text, 24));
+    probe_u32("r", answer);
+    if (answer <= 32) {
+        probe_u32("err", error);
+    }
+    probe_u32("ms", took);
+    probe_u32("n", shots_count_of("CabinetWClass"));
+    probe_short_text("fg", name);
+    probe_short_text("ft", title);
+    probe_end();
+}
+
+static BOOL CALLBACK shots_wins_one(HWND window, LPARAM lparam)
+{
+    char name[32];
+
+    (void) lparam;
+    name[0] = '\0';
+    GetClassNameA(window, name, sizeof(name));
+    if (IsWindowVisible(window) && lstrcmpA(name, shots_find_class) == 0 &&
+        shots_wins_count < SHOTS_WINS_MAX) {
+        shots_wins[shots_wins_count] = window;
+        shots_wins_count++;
+    }
+    return TRUE;
+}
+
+/*
+ * Every visible window of a class, front to back: where it is, whether it is iconic, the
+ * thread it runs on (numbered as first seen), its list view's client size and its caption.
+ */
+static void shots_wins_lines(const ShotsEntry *entry)
+{
+    HWND front = GetForegroundWindow();
+    long front_index = -1;
+    DWORD threads = 0;
+    DWORD index;
+
+    shots_wins_count = 0;
+    shots_find_class = entry->text;
+    EnumWindows(shots_wins_one, 0);
+    for (index = 0; index < shots_wins_count; index++) {
+        if (shots_wins[index] == front) {
+            front_index = (long) index;
+        }
+    }
+    probe_start("wins");
+    probe_short_text("f", entry->extra);
+    probe_short_text("c", entry->text);
+    probe_u32("n", shots_wins_count);
+    probe_s32("fg", front_index);
+    probe_end();
+    for (index = 0; index < shots_wins_count; index++) {
+        HWND window = shots_wins[index];
+        HWND view = shots_kid_class(window, "SysListView32");
+        DWORD thread = GetWindowThreadProcessId(window, NULL);
+        DWORD seen = 0;
+        RECT rect;
+        RECT client;
+        char title[32];
+
+        while (seen < threads && shots_threads[seen] != thread) {
+            seen++;
+        }
+        if (seen == threads && threads < SHOTS_WINS_MAX) {
+            shots_threads[threads] = thread;
+            threads++;
+        }
+        GetWindowRect(window, &rect);
+        probe_zero(&client, sizeof(client));
+        if (view != NULL) {
+            GetClientRect(view, &client);
+        }
+        title[0] = '\0';
+        GetWindowTextA(window, title, sizeof(title));
+        probe_start("winsi");
+        probe_short_text("f", entry->extra);
+        probe_u32("i", index);
+        probe_rect("r", &rect);
+        probe_u32("ic", (DWORD) (IsIconic(window) != 0));
+        probe_u32("th", seen);
+        probe_point("lc", client.right, client.bottom);
+        probe_short_text("tx", title);
+        probe_end();
+    }
+}
+
+/* Toolhelp's processes: how many, how many are Explorer, and the shell's thread count (each
+ * folder window may run on a thread of its own). */
+static void shots_procs(const ShotsEntry *entry)
+{
+    HMODULE kernel = GetModuleHandleA("KERNEL32.DLL");
+    ShotsSnapshot snapshot =
+        kernel != NULL ? (ShotsSnapshot) GetProcAddress(kernel, "CreateToolhelp32Snapshot") : NULL;
+    ShotsProcessWalk first =
+        kernel != NULL ? (ShotsProcessWalk) GetProcAddress(kernel, "Process32First") : NULL;
+    ShotsProcessWalk next =
+        kernel != NULL ? (ShotsProcessWalk) GetProcAddress(kernel, "Process32Next") : NULL;
+    HANDLE list = INVALID_HANDLE_VALUE;
+    DWORD processes = 0;
+    DWORD explorers = 0;
+    DWORD threads = 0;
+    BOOL more;
+
+    if (snapshot != NULL && first != NULL && next != NULL) {
+        list = snapshot(SHOTS_SNAP_PROCESSES, 0);
+    }
+    if (list != INVALID_HANDLE_VALUE) {
+        probe_zero(&shots_process_entry, sizeof(shots_process_entry));
+        shots_process_entry.size = sizeof(shots_process_entry);
+        for (more = first(list, &shots_process_entry); more && processes < 64;
+             more = next(list, &shots_process_entry)) {
+            processes++;
+            if (lstrcmpiA(shots_file_part(shots_process_entry.path), "EXPLORER.EXE") == 0) {
+                explorers++;
+            }
+            if (shots_process_entry.process == shots_shell_pid) {
+                threads = shots_process_entry.threads;
+            }
+            shots_process_entry.size = sizeof(shots_process_entry);
+        }
+        CloseHandle(list);
+    }
+    probe_start("procs");
+    probe_short_text("f", entry->extra);
+    probe_u32("ok", (DWORD) (list != INVALID_HANDLE_VALUE));
+    probe_u32("n", processes);
+    probe_u32("expl", explorers);
+    probe_u32("th", threads);
+    probe_end();
+}
+
+/* A WM_SYSCOMMAND posted to a window of a class, by its caption or the frontmost. */
+static void shots_sys_cmd(const ShotsEntry *entry)
+{
+    HWND window;
+
+    if (entry->extra != NULL) {
+        shots_found = NULL;
+        shots_find_class = entry->text;
+        shots_find_text = entry->extra;
+        EnumWindows(shots_find_titled, 0);
+        window = shots_found;
+    } else {
+        window = shots_frontmost(entry->text);
+    }
+    if (window != NULL) {
+        PostMessageA(window, WM_SYSCOMMAND, (WPARAM) entry->a, 0);
+    }
+    probe_start("syscmd");
+    probe_short_text("c", entry->text);
+    probe_hex("sc", (DWORD) entry->a);
+    probe_u32("found", (DWORD) (window != NULL));
+    probe_end();
+}
+
+/* The frontmost window of a class moved, its size kept. */
+static void shots_place_of(const ShotsEntry *entry)
+{
+    HWND window = shots_frontmost(entry->text);
+    RECT rect;
+
+    probe_zero(&rect, sizeof(rect));
+    if (window != NULL) {
+        SetWindowPos(window, NULL, entry->a, entry->b, 0, 0, SWP_NOZORDER | SWP_NOSIZE);
+        GetWindowRect(window, &rect);
+    }
+    probe_start("placeof");
+    probe_u32("found", (DWORD) (window != NULL));
+    probe_rect("r", &rect);
+    probe_end();
+}
+
+/* The pointer moved by entry->a, entry->b from where it is, a button held or not. */
+static void shots_by(const ShotsEntry *entry)
+{
+    POINT point;
+
+    GetCursorPos(&point);
+    shots_pointer_to(point.x + entry->a, point.y + entry->b);
+}
+
+/* A point of the list view's client area, in thousandths of its width and height; the client
+ * area leaves the scroll bars out, where SHOTSE5's corner click fell. */
+static void shots_list_spot(const ShotsEntry *entry)
+{
+    HWND view = probe_kid_of(entry->text, "SysListView32");
+    RECT rect;
+    long x;
+    long y;
+
+    probe_zero(&rect, sizeof(rect));
+    if (view != NULL) {
+        GetClientRect(view, &rect);
+        x = rect.right * entry->a / 1000;
+        y = rect.bottom * entry->b / 1000;
+        rect.left = x;
+        rect.top = y;
+        rect.right = x + 1;
+        rect.bottom = y + 1;
+        shots_to_screen(view, &rect);
+    }
+    shots_point_rect(view != NULL, &rect, shots_action(entry->extra), "spot");
+}
+
+/* A list view item found by its text (entry->extra) rather than its place, which a sort or
+ * the bin's own order would move. */
+static void shots_fold_list_named(const ShotsEntry *entry)
+{
+    HWND view = probe_kid_of(entry->text, "SysListView32");
+    BYTE *page = probe_shared();
+    RECT rect;
+    DWORD count = 0;
+    DWORD item;
+    int answered = 0;
+    int found = 0;
+
+    probe_zero(&rect, sizeof(rect));
+    if (view != NULL && page != NULL) {
+        count = shots_send(view, SHOTS_LVM_GETITEMCOUNT, 0, 0, &answered);
+    }
+    for (item = 0; answered && !found && item < count; item++) {
+        shots_item_text(view, page, item, 0);
+        if (lstrcmpiA((const char *) (page + SHOTS_FAT_TEXT), entry->extra) != 0) {
+            continue;
+        }
+        probe_zero(page + SHOTS_FAT_RECT, 16);
+        shots_put(page + SHOTS_FAT_RECT, SHOTS_LVIR_ICON);
+        if (shots_send(view, SHOTS_LVM_GETITEMRECT, item, (LPARAM) (page + SHOTS_FAT_RECT),
+                       &answered) != 0 &&
+            answered) {
+            shots_page_rect(page, &rect);
+            shots_to_screen(view, &rect);
+            found = 1;
+        }
+    }
+    shots_point_rect(found, &rect, (DWORD) entry->b, entry->extra);
+}
+
+/* A header item's width, through the shared page; 0 when the header does not answer. */
+static int shots_head_width(HWND header, BYTE *page, long item, long *width)
+{
+    int answered = 0;
+    DWORD ok;
+
+    /* HD_ITEM: mask, cxy. */
+    shots_put(page + SHOTS_FAT_ITEM, SHOTS_HDI_WIDTH);
+    shots_put(page + SHOTS_FAT_ITEM + 4, 0);
+    ok = shots_send(header, SHOTS_HDM_GETITEMA, (WPARAM) item, (LPARAM) (page + SHOTS_FAT_ITEM),
+                    &answered);
+    *width = (long) shots_get(page + SHOTS_FAT_ITEM + 4);
+    return answered && ok != 0;
+}
+
+/*
+ * A header item's middle, or with entry->b 1 a pixel left of its right edge, where the header
+ * finds its divider. The widths add up from the header's own left, which the list view moves
+ * as it scrolls.
+ */
+static void shots_head_at(const ShotsEntry *entry)
+{
+    HWND header = probe_kid_of(entry->text, "SysHeader32");
+    BYTE *page = probe_shared();
+    RECT rect;
+    long left = 0;
+    long width = 0;
+    long item;
+    int found = header != NULL && page != NULL && IsWindowVisible(header);
+
+    probe_zero(&rect, sizeof(rect));
+    for (item = 0; found && item <= entry->a; item++) {
+        left += width;
+        found = shots_head_width(header, page, item, &width);
+    }
+    if (found) {
+        GetClientRect(header, &rect);
+        rect.left = left;
+        rect.right = left + width;
+        if (entry->b == 1) {
+            rect.left = rect.right - 2;
+        }
+        shots_to_screen(header, &rect);
+    }
+    shots_point_rect(found, &rect, shots_action(entry->extra), "header");
+}
+
+/* A toolbar button by its place (negative: from the end), or with entry->b 1 by its command. */
+static void shots_tool_at(const ShotsEntry *entry)
+{
+    HWND toolbar = probe_kid_of(entry->text, "ToolbarWindow32");
+    BYTE *page = probe_shared();
+    RECT rect;
+    long index = entry->a;
+    int answered = 0;
+    int found = 0;
+
+    probe_zero(&rect, sizeof(rect));
+    if (toolbar != NULL && page != NULL) {
+        if (entry->b == 1) {
+            index = (long) shots_send(toolbar, SHOTS_TB_COMMANDTOINDEX, (WPARAM) entry->a, 0,
+                                      &answered);
+        } else if (entry->a < 0) {
+            index = (long) shots_send(toolbar, SHOTS_TB_BUTTONCOUNT, 0, 0, &answered) + entry->a;
+        } else {
+            answered = 1;
+        }
+        probe_zero(page + SHOTS_FAT_RECT, 16);
+        if (answered && index >= 0 &&
+            shots_send(toolbar, SHOTS_TB_GETITEMRECT, (WPARAM) index,
+                       (LPARAM) (page + SHOTS_FAT_RECT), &answered) != 0 &&
+            answered) {
+            shots_page_rect(page, &rect);
+            shots_to_screen(toolbar, &rect);
+            found = 1;
+        }
+    }
+    probe_start("toolat");
+    probe_s32("want", entry->a);
+    probe_s32("i", found ? index : -1L);
+    probe_end();
+    shots_point_rect(found, &rect, shots_action(entry->extra), "tool");
+}
+
+/*
+ * A list view without a picture: its count, view and focus, then up to entry->a items, each
+ * one's place, state and text, and with entry->b its first subitems' texts (the columns of
+ * details, whatever view shows).
+ */
+static void shots_items(const ShotsEntry *entry)
+{
+    HWND view = probe_kid_of(entry->text, "SysListView32");
+    BYTE *page = probe_shared();
+    DWORD limit = entry->a > 0 ? (DWORD) entry->a : 24;
+    DWORD count = 0;
+    DWORD style = 0;
+    long focus = -2;
+    int answered = 0;
+    int focus_answered = 0;
+    DWORD item;
+
+    if (view != NULL && page != NULL) {
+        count = shots_send(view, SHOTS_LVM_GETITEMCOUNT, 0, 0, &answered);
+        focus = (long) shots_send(view, SHOTS_LVM_GETNEXTITEM, (WPARAM) (-1), SHOTS_LVNI_FOCUSED,
+                                  &focus_answered);
+        style = (DWORD) GetWindowLongA(view, GWL_STYLE) & 3UL;
+    }
+    probe_start("items");
+    probe_short_text("f", entry->extra);
+    probe_u32("found", (DWORD) (view != NULL));
+    probe_u32("n", answered ? count : 0);
+    probe_u32("v", style);
+    probe_s32("fo", focus_answered ? focus : -2L);
+    probe_end();
+    for (item = 0; answered && item < count && item < limit; item++) {
+        DWORD state;
+        DWORD sub;
+        long x;
+        long y;
+
+        probe_zero(page + SHOTS_FAT_RECT, 8);
+        shots_send(view, SHOTS_LVM_GETITEMPOSITION, item, (LPARAM) (page + SHOTS_FAT_RECT),
+                   &answered);
+        x = (long) shots_get(page + SHOTS_FAT_RECT);
+        y = (long) shots_get(page + SHOTS_FAT_RECT + 4);
+        state = shots_send(view, SHOTS_LVM_GETITEMSTATE, item, 0x000F, &answered);
+        shots_item_text(view, page, item, 0);
+        probe_start("item");
+        probe_short_text("f", entry->extra);
+        probe_u32("i", item);
+        probe_point("p", x, y);
+        probe_hex("s", state);
+        probe_short_text("tx", (const char *) (page + SHOTS_FAT_TEXT));
+        probe_end();
+        for (sub = 1; sub <= (DWORD) entry->b; sub++) {
+            DWORD length = shots_item_text(view, page, item, sub);
+
+            probe_start("sub");
+            probe_short_text("f", entry->extra);
+            probe_u32("i", item);
+            probe_u32("s", sub);
+            probe_u32("len", length);
+            probe_short_text("tx", (const char *) (page + SHOTS_FAT_TEXT));
+            probe_end();
+        }
+    }
+}
+
+/* ",<n>" (or "<n>" first) added to @p text while it fits in @p room. */
+static DWORD shots_append_number(char *text, DWORD length, DWORD number, DWORD room)
+{
+    char digits[12];
+    DWORD count = 0;
+
+    do {
+        digits[count] = (char) ('0' + number % 10);
+        count++;
+        number /= 10;
+    } while (number != 0);
+    if (length + count + 2 > room) {
+        return length;
+    }
+    if (length > 0) {
+        text[length] = ',';
+        length++;
+    }
+    while (count > 0) {
+        count--;
+        text[length] = digits[count];
+        length++;
+    }
+    text[length] = '\0';
+    return length;
+}
+
+/* A list view's selection: how many items, which ones, and the focused one's text. */
+static void shots_list_sel(const ShotsEntry *entry)
+{
+    HWND view = probe_kid_of(entry->text, "SysListView32");
+    BYTE *page = probe_shared();
+    char picked[25];
+    DWORD length = 0;
+    DWORD selected = 0;
+    long item = -1;
+    long focus = -2;
+    int answered = 0;
+
+    picked[0] = '\0';
+    if (page != NULL) {
+        page[SHOTS_FAT_TEXT] = '\0';
+    }
+    if (view != NULL && page != NULL) {
+        focus = (long) shots_send(view, SHOTS_LVM_GETNEXTITEM, (WPARAM) (-1), SHOTS_LVNI_FOCUSED,
+                                  &answered);
+        while (selected < 64) {
+            item = (long) shots_send(view, SHOTS_LVM_GETNEXTITEM, (WPARAM) item,
+                                     SHOTS_LVNI_SELECTED, &answered);
+            if (!answered || item < 0) {
+                break;
+            }
+            selected++;
+            length = shots_append_number(picked, length, (DWORD) item, sizeof(picked));
+        }
+        if (focus >= 0) {
+            shots_item_text(view, page, (DWORD) focus, 0);
+        }
+    }
+    probe_start("sel");
+    probe_short_text("f", entry->extra);
+    probe_u32("n", selected);
+    probe_s32("fo", focus);
+    probe_str("s", picked[0] != '\0' ? picked : "-");
+    probe_short_text("tx", page != NULL ? (const char *) (page + SHOTS_FAT_TEXT) : "");
+    probe_end();
+}
+
+static BOOL CALLBACK shots_menu_one(HWND window, LPARAM lparam)
+{
+    char name[16];
+
+    (void) lparam;
+    name[0] = '\0';
+    GetClassNameA(window, name, sizeof(name));
+    if (IsWindowVisible(window) && lstrcmpA(name, "#32768") == 0 &&
+        shots_menu_count < SHOTS_MENUS_MAX) {
+        shots_menu_windows[shots_menu_count] = window;
+        shots_menu_count++;
+    }
+    return TRUE;
+}
+
+/*
+ * Every open menu's items without a picture, the first opened (the backmost) first: where the
+ * menu is, and each item's id, state and text.
+ */
+static void shots_menus(const ShotsEntry *entry)
+{
+    DWORD level;
+    DWORD low;
+    DWORD high;
+
+    shots_menu_count = 0;
+    EnumWindows(shots_menu_one, 0);
+    for (low = 0, high = shots_menu_count; high > low + 1; low++, high--) {
+        HWND swap = shots_menu_windows[low];
+
+        shots_menu_windows[low] = shots_menu_windows[high - 1];
+        shots_menu_windows[high - 1] = swap;
+    }
+    probe_start("menus");
+    probe_short_text("f", entry->extra);
+    probe_u32("n", shots_menu_count);
+    probe_end();
+    for (level = 0; level < shots_menu_count; level++) {
+        int answered = 0;
+        HMENU menu =
+            (HMENU) shots_send(shots_menu_windows[level], SHOTS_MN_GETHMENU, 0, 0, &answered);
+        int count = menu != NULL ? GetMenuItemCount(menu) : -1;
+        int item;
+        RECT rect;
+
+        GetWindowRect(shots_menu_windows[level], &rect);
+        probe_start("menu");
+        probe_short_text("f", entry->extra);
+        probe_u32("m", level);
+        probe_rect("r", &rect);
+        probe_s32("n", (long) count);
+        probe_end();
+        for (item = 0; item < count && item < 24; item++) {
+            char text[64];
+            UINT id = GetMenuItemID(menu, item);
+            UINT state = GetMenuState(menu, (UINT) item, MF_BYPOSITION);
+
+            text[0] = '\0';
+            GetMenuStringA(menu, (UINT) item, text, sizeof(text), MF_BYPOSITION);
+            probe_start("menui");
+            probe_short_text("f", entry->extra);
+            probe_u32("m", level);
+            probe_u32("i", (DWORD) item);
+            probe_s32("id", (long) (int) id);
+            probe_hex("st", state);
+            probe_short_text("tx", text);
+            probe_end();
+        }
+    }
+}
+
+/* Esc while a menu is open, four at most: a context menu needs one per level, and an Esc with
+ * none open would cancel the Open box underneath. entry->a 1 adds one for a menu bar. */
+static void shots_close_menus(const ShotsEntry *entry)
+{
+    DWORD taps = 0;
+
+    while (taps < 4 && shots_count_of("#32768") > 0) {
+        shots_tap(VK_ESCAPE);
+        Sleep(150);
+        taps++;
+    }
+    if (entry->a == 1 && taps > 0) {
+        shots_tap(VK_ESCAPE);
+    }
+    probe_start("menuesc");
+    probe_u32("n", taps);
+    probe_end();
+}
+
+/* The first child of a class inside the frontmost window of a class: where it is and what
+ * WM_GETTEXT, which is carried between processes, answers. */
+static void shots_kid_rect(const ShotsEntry *entry)
+{
+    HWND kid = probe_kid_of(entry->text, entry->extra);
+    RECT rect;
+    char text[64];
+    DWORD length = 0;
+
+    probe_zero(&rect, sizeof(rect));
+    text[0] = '\0';
+    if (kid != NULL) {
+        GetWindowRect(kid, &rect);
+        SendMessageTimeoutA(kid, WM_GETTEXT, sizeof(text), (LPARAM) text, SMTO_ABORTIFHUNG,
+                            SHOTS_SEND_MS, &length);
+        text[sizeof(text) - 1] = '\0';
+    }
+    probe_start("kid");
+    probe_short_text("c", entry->extra);
+    probe_u32("found", (DWORD) (kid != NULL));
+    probe_rect("r", &rect);
+    probe_u32("v", (DWORD) (kid != NULL && IsWindowVisible(kid)));
+    probe_u32("len", length);
+    probe_short_text("tx", text);
+    probe_end();
+}
+
+/* Whether a text is plain ASCII to print; an owner-drawn combo box gives its item data. */
+static int shots_printable(const char *text)
+{
+    DWORD index;
+
+    for (index = 0; text[index] != '\0'; index++) {
+        if ((BYTE) text[index] < 0x20 || (BYTE) text[index] > 0x7E) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/*
+ * A combo box of the frontmost window of a class, found by its id at any depth: entry->b 1
+ * drops it and 2 folds it first; then its count, selection and dropped state and, unless
+ * folded, its entries' texts where it keeps them.
+ */
+static void shots_combo(const ShotsEntry *entry)
+{
+    HWND combo = shots_kid_id(shots_frontmost(entry->text), entry->a);
+    BYTE *page = probe_shared();
+    int answered = 0;
+    DWORD count = 0;
+    long current = -2;
+    DWORD dropped = 0;
+    DWORD item;
+
+    if (combo != NULL && entry->b != 0) {
+        shots_send(combo, CB_SHOWDROPDOWN, (WPARAM) (entry->b == 1), 0, &answered);
+    }
+    if (combo != NULL) {
+        current = (long) shots_send(combo, CB_GETCURSEL, 0, 0, &answered);
+        dropped = shots_send(combo, CB_GETDROPPEDSTATE, 0, 0, &answered);
+        count = shots_send(combo, CB_GETCOUNT, 0, 0, &answered);
+    }
+    probe_start("combo");
+    probe_short_text("f", entry->extra);
+    probe_s32("id", entry->a);
+    probe_u32("found", (DWORD) (combo != NULL));
+    probe_u32("n", answered ? count : 0);
+    probe_s32("cur", current);
+    probe_u32("dr", dropped);
+    probe_end();
+    for (item = 0; answered && entry->b != 2 && page != NULL && item < count && item < 16;
+         item++) {
+        DWORD length = shots_send(combo, CB_GETLBTEXTLEN, item, 0, &answered);
+        DWORD data = shots_send(combo, CB_GETITEMDATA, item, 0, &answered);
+        const char *text = (const char *) (page + SHOTS_FAT_TEXT);
+
+        page[SHOTS_FAT_TEXT] = '\0';
+        if (length < SHOTS_TEXT_MAX - 1) {
+            shots_send(combo, CB_GETLBTEXT, item, (LPARAM) (page + SHOTS_FAT_TEXT), &answered);
+            page[SHOTS_FAT_TEXT + length] = '\0';
+        }
+        probe_start("comboi");
+        probe_short_text("f", entry->extra);
+        probe_u32("i", item);
+        probe_u32("len", length);
+        probe_set("d", (const void *) data);
+        probe_short_text("tx", shots_printable(text) ? text : "-");
+        probe_end();
+    }
+}
+
+/* An entry of the dropped list of a combo box, the frontmost ComboLBox, any process's. */
+static void shots_combo_pick(const ShotsEntry *entry)
+{
+    HWND list = shots_frontmost("ComboLBox");
+    BYTE *page = probe_shared();
+    RECT rect;
+    int answered = 0;
+    int found = 0;
+
+    probe_zero(&rect, sizeof(rect));
+    if (list != NULL && page != NULL) {
+        probe_zero(page + SHOTS_FAT_RECT, 16);
+        if (shots_send(list, LB_GETITEMRECT, (WPARAM) entry->a, (LPARAM) (page + SHOTS_FAT_RECT),
+                       &answered) != (DWORD) LB_ERR &&
+            answered) {
+            shots_page_rect(page, &rect);
+            shots_to_screen(list, &rect);
+            found = 1;
+        }
+    }
+    shots_point_rect(found, &rect, shots_action(entry->extra), "combolist");
+}
+
+static BOOL CALLBACK shots_find_shell_box(HWND window, LPARAM lparam)
+{
+    DWORD pid = 0;
+    char name[16];
+
+    (void) lparam;
+    name[0] = '\0';
+    GetClassNameA(window, name, sizeof(name));
+    GetWindowThreadProcessId(window, &pid);
+    if (IsWindowVisible(window) && pid == shots_shell_pid && lstrcmpA(name, "#32770") == 0) {
+        shots_found = window;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+/* A key for the shell's box in front, and only when there is one: with none it would go to
+ * the folder window instead (Enter opens the selection there). */
+static void shots_answer(const ShotsEntry *entry)
+{
+    HWND front = GetForegroundWindow();
+    int box_in_front;
+
+    shots_found = NULL;
+    EnumWindows(shots_find_shell_box, 0);
+    box_in_front = shots_found != NULL && shots_found == front;
+    if (box_in_front) {
+        shots_tap((BYTE) entry->a);
+    }
+    probe_start("answer");
+    probe_u32("box", (DWORD) (shots_found != NULL));
+    probe_u32("front", (DWORD) box_in_front);
+    probe_hex("vk", (DWORD) entry->a);
+    probe_end();
+}
+
+/* An item put at x, y (entry->b as x * 1000 + y) by LVM_SETITEMPOSITION, which takes no
+ * pointer and so may go to another process. */
+static void shots_fold_item_pos(const ShotsEntry *entry)
+{
+    HWND view = probe_kid_of(entry->text, "SysListView32");
+    int answered = 0;
+    DWORD answer = 0;
+    long x = entry->b / 1000;
+    long y = entry->b % 1000;
+
+    if (view != NULL) {
+        answer = shots_send(view, SHOTS_LVM_SETITEMPOSITION, (WPARAM) entry->a, MAKELPARAM(x, y),
+                            &answered);
+    }
+    probe_start("itempos");
+    probe_u32("i", (DWORD) entry->a);
+    probe_point("p", x, y);
+    probe_u32("found", (DWORD) (view != NULL));
+    probe_u32("r", answer);
+    probe_end();
+}
+
+/* Keys typed, then the time since the last lap: the gaps a type-ahead search sees. */
+static void shots_type_lap(const ShotsEntry *entry)
+{
+    DWORD now;
+
+    shots_type(entry->text);
+    now = GetTickCount();
+    probe_start("lap");
+    probe_short_text("f", entry->extra);
+    probe_short_text("k", entry->text);
+    probe_u32("ms", shots_lap != 0 ? now - shots_lap : 0);
+    probe_end();
+    shots_lap = now;
+}
+
+/* What GetDiskFreeSpaceA and GetDiskFreeSpaceExA say of a drive, beside the status bar's
+ * "Free Space"; kilobytes keep the arithmetic in 32 bits. */
+static void shots_free(const ShotsEntry *entry)
+{
+    HMODULE kernel = GetModuleHandleA("KERNEL32.DLL");
+    ShotsFreeSpaceEx free_ex =
+        kernel != NULL ? (ShotsFreeSpaceEx) GetProcAddress(kernel, "GetDiskFreeSpaceExA") : NULL;
+    DWORD per_cluster = 0;
+    DWORD per_sector = 0;
+    DWORD free_clusters = 0;
+    DWORD clusters = 0;
+    DWORD available[2];
+    DWORD total[2];
+    DWORD left[2];
+    BOOL ok;
+    BOOL ex_ok = FALSE;
+    DWORD halves;
+
+    ok = GetDiskFreeSpaceA(entry->text, &per_cluster, &per_sector, &free_clusters, &clusters);
+    halves = per_cluster * per_sector / 512;
+    probe_start("free");
+    probe_short_text("f", entry->text);
+    probe_u32("ok", (DWORD) ok);
+    probe_u32("spc", per_cluster);
+    probe_u32("bps", per_sector);
+    probe_u32("fc", free_clusters);
+    probe_u32("tc", clusters);
+    probe_u32("fkb", halves * free_clusters / 2);
+    probe_u32("tkb", halves * clusters / 2);
+    probe_end();
+    probe_zero(available, sizeof(available));
+    probe_zero(total, sizeof(total));
+    probe_zero(left, sizeof(left));
+    if (free_ex != NULL) {
+        ex_ok = free_ex(entry->text, available, total, left);
+    }
+    /* ULARGE_INTEGER: the low DWORD first. */
+    probe_start("freeex");
+    probe_u32("found", (DWORD) (free_ex != NULL));
+    probe_u32("ok", (DWORD) ex_ok);
+    probe_u32("akb", (available[1] << 22) | (available[0] >> 10));
+    probe_u32("tkb", (total[1] << 22) | (total[0] >> 10));
+    probe_u32("fkb", (left[1] << 22) | (left[0] >> 10));
+    probe_end();
+}
+
+static void shots_mkdir(const ShotsEntry *entry)
+{
+    BOOL made = CreateDirectoryA(entry->text, NULL);
+    DWORD error = made ? 0 : GetLastError();
+
+    probe_start("mkdir");
+    probe_short_text("f", shots_tail(entry->text, 24));
+    probe_u32("ok", (DWORD) made);
+    probe_u32("err", error);
+    probe_end();
+}
+
+/* A scratch file's stamp: day @p day of August 1996, 10:30 local time, as FOLD's files. */
+static void shots_stamp_day(const char *path, WORD day)
+{
+    SYSTEMTIME when;
+    FILETIME local;
+    FILETIME stamp;
+    HANDLE file = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+
+    if (file == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    probe_zero(&when, sizeof(when));
+    when.wYear = 1996;
+    when.wMonth = 8;
+    when.wDay = day;
+    when.wHour = 10;
+    when.wMinute = 30;
+    SystemTimeToFileTime(&when, &local);
+    LocalFileTimeToFileTime(&local, &stamp);
+    SetFileTime(file, &stamp, &stamp, &stamp);
+    CloseHandle(file);
+}
+
+/* A file of entry->a bytes of letters, stamped on day entry->b of August 1996 (0: now). */
+static void shots_mkfile(const ShotsEntry *entry)
+{
+    HANDLE file;
+    DWORD left = (DWORD) entry->a;
+    DWORD written = 0;
+    DWORD index;
+
+    for (index = 0; index < sizeof(shots_letters); index++) {
+        shots_letters[index] = (BYTE) ('a' + index % 26);
+    }
+    SetFileAttributesA(entry->text, FILE_ATTRIBUTE_NORMAL);
+    file = CreateFileA(entry->text, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL,
+                       NULL);
+    if (file != INVALID_HANDLE_VALUE) {
+        while (left > 0) {
+            DWORD chunk = left < sizeof(shots_letters) ? left : sizeof(shots_letters);
+            DWORD done = 0;
+
+            if (!WriteFile(file, shots_letters, chunk, &done, NULL) || done == 0) {
+                break;
+            }
+            written += done;
+            left -= done;
+        }
+        CloseHandle(file);
+        if (entry->b > 0) {
+            shots_stamp_day(entry->text, (WORD) entry->b);
+        }
+    }
+    probe_start("mkfile");
+    probe_short_text("f", shots_tail(entry->text, 24));
+    probe_u32("ok", (DWORD) (file != INVALID_HANDLE_VALUE));
+    probe_u32("sz", written);
+    probe_end();
+}
+
+static int shots_dot(const char *name)
+{
+    return name[0] == '.' && (name[1] == '\0' || (name[1] == '.' && name[2] == '\0'));
+}
+
+/* A folder's files gone, read-only ones too, its folders two levels down, then the folder. */
+static void shots_remove(const char *folder, DWORD depth, DWORD *files, DWORD *folders)
+{
+    WIN32_FIND_DATAA found;
+    char path[MAX_PATH];
+    HANDLE search;
+
+    if (lstrlenA(folder) + 5 > MAX_PATH) {
+        return;
+    }
+    lstrcpyA(path, folder);
+    lstrcatA(path, "\\*.*");
+    search = FindFirstFileA(path, &found);
+    if (search != INVALID_HANDLE_VALUE) {
+        do {
+            if (shots_dot(found.cFileName) ||
+                lstrlenA(folder) + lstrlenA(found.cFileName) + 2 > MAX_PATH) {
+                continue;
+            }
+            lstrcpyA(path, folder);
+            lstrcatA(path, "\\");
+            lstrcatA(path, found.cFileName);
+            if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+                if (depth < 2) {
+                    shots_remove(path, depth + 1, files, folders);
+                }
+            } else {
+                SetFileAttributesA(path, FILE_ATTRIBUTE_NORMAL);
+                if (DeleteFileA(path)) {
+                    (*files)++;
+                }
+            }
+        } while (FindNextFileA(search, &found));
+        FindClose(search);
+    }
+    if (RemoveDirectoryA(folder)) {
+        (*folders)++;
+    }
+}
+
+/* A scratch folder removed whole; a folder window still on it can hold it a moment, so tails
+ * ask twice. */
+static void shots_rmtree(const ShotsEntry *entry)
+{
+    DWORD files = 0;
+    DWORD folders = 0;
+
+    shots_remove(entry->text, 0, &files, &folders);
+    probe_start("rmtree");
+    probe_short_text("f", shots_tail(entry->text, 24));
+    probe_u32("files", files);
+    probe_u32("dirs", folders);
+    probe_u32("gone", (DWORD) (GetFileAttributesA(entry->text) == 0xFFFFFFFFUL));
+    probe_end();
+}
+
+/* A folder's entries as the file system has them: the names' ends (the extensions), lengths,
+ * attributes and sizes, sixteen at most, then their count. */
+static void shots_dir(const ShotsEntry *entry)
+{
+    WIN32_FIND_DATAA found;
+    char pattern[MAX_PATH];
+    HANDLE search = INVALID_HANDLE_VALUE;
+    DWORD count = 0;
+
+    if (lstrlenA(entry->text) + 5 <= MAX_PATH) {
+        lstrcpyA(pattern, entry->text);
+        lstrcatA(pattern, "\\*.*");
+        search = FindFirstFileA(pattern, &found);
+    }
+    if (search != INVALID_HANDLE_VALUE) {
+        do {
+            if (shots_dot(found.cFileName)) {
+                continue;
+            }
+            if (count < 16) {
+                probe_start("diri");
+                probe_short_text("f", entry->extra);
+                probe_short_text("tx", shots_tail(found.cFileName, 24));
+                probe_u32("len", (DWORD) lstrlenA(found.cFileName));
+                probe_hex("a", found.dwFileAttributes);
+                probe_u32("sz", found.nFileSizeLow);
+                probe_end();
+            }
+            count++;
+        } while (FindNextFileA(search, &found));
+        FindClose(search);
+    }
+    probe_start("dir");
+    probe_short_text("f", entry->extra);
+    probe_u32("found", (DWORD) (search != INVALID_HANDLE_VALUE));
+    probe_u32("n", count);
+    probe_end();
+}
+
+/*
+ * A file sent to the Recycle Bin without a box, as Q85SHL2 sends them: SHFileOperationA's
+ * structure is byte-packed in Windows 95 (fAnyOperationsAborted at 18), so it is built as
+ * bytes.
+ */
+static void shots_send_to_bin(const ShotsEntry *entry)
+{
+    HMODULE shell = LoadLibraryA("SHELL32.DLL");
+    ShotsFileOperation operate =
+        shell != NULL ? (ShotsFileOperation) GetProcAddress(shell, "SHFileOperationA") : NULL;
+    BYTE operation[32];
+    DWORD length = (DWORD) lstrlenA(entry->text);
+    int answer = -1;
+
+    probe_zero(operation, sizeof(operation));
+    if (operate != NULL && length + 2 <= sizeof(shots_from)) {
+        lstrcpyA(shots_from, entry->text);
+        shots_from[length + 1] = '\0';
+        shots_put(operation + 4, SHOTS_FO_DELETE);
+        shots_put(operation + 8, (DWORD) shots_from);
+        operation[16] = SHOTS_FOF_TO_BIN;
+        shots_in_call = 1;
+        answer = operate(operation);
+        shots_in_call = 0;
+    }
+    probe_start("recycle");
+    probe_short_text("f", shots_tail(entry->text, 24));
+    probe_s32("r", (long) answer);
+    probe_u32("gone", (DWORD) (GetFileAttributesA(entry->text) == 0xFFFFFFFFUL));
+    probe_end();
+}
+
+/* Up to 12 bytes as 24 hexadecimal digits. */
+static void shots_hex_bytes(const BYTE *bytes, DWORD count, char *text)
+{
+    static const char digits[] = "0123456789ABCDEF";
+    DWORD index;
+
+    for (index = 0; index < count && index < 12; index++) {
+        text[2 * index] = digits[bytes[index] >> 4];
+        text[2 * index + 1] = digits[bytes[index] & 15];
+    }
+    text[2 * index] = '\0';
+}
+
+/* The 12-byte rows of a buffer that are not all zeros, each with its offset: the padding of
+ * INFO's 260-byte paths says nothing. */
+static void shots_hex_rows(const char *tag, const char *name, const BYTE *bytes, DWORD size)
+{
+    char hex[28];
+    DWORD offset;
+    DWORD index;
+
+    for (offset = 0; offset < size; offset += 12) {
+        DWORD count = size - offset < 12 ? size - offset : 12;
+        int zero = 1;
+
+        for (index = 0; index < count; index++) {
+            if (bytes[offset + index] != 0) {
+                zero = 0;
+            }
+        }
+        if (zero) {
+            continue;
+        }
+        shots_hex_bytes(bytes + offset, count, hex);
+        probe_start(tag);
+        probe_short_text("f", name);
+        probe_u32("at", offset);
+        probe_str("b", hex);
+        probe_end();
+    }
+}
+
+/* A file's bytes, as rows: the Recycle Bin's INFO and desktop.ini. */
+static void shots_file_bytes(const ShotsEntry *entry)
+{
+    HANDLE file = CreateFileA(entry->text, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+                              OPEN_EXISTING, 0, NULL);
+    DWORD read = 0;
+
+    if (file != INVALID_HANDLE_VALUE) {
+        ReadFile(file, shots_info, sizeof(shots_info), &read, NULL);
+        CloseHandle(file);
+    }
+    probe_start("bytes");
+    probe_short_text("f", entry->extra);
+    probe_u32("open", (DWORD) (file != INVALID_HANDLE_VALUE));
+    probe_u32("sz", read);
+    probe_hex("crc", probe_crc32(0, shots_info, read));
+    probe_end();
+    shots_hex_rows("bytesb", entry->extra, shots_info, read);
+}
+
+/* A key's values: strings by their ends (a path's index after its comma), other data as
+ * rows of bytes. */
+static void shots_dump_values(HKEY key, const char *tag, const char *sub)
+{
+    char name[64];
+    DWORD index;
+
+    for (index = 0; index < 48; index++) {
+        DWORD name_size = sizeof(name);
+        DWORD type = 0;
+        DWORD size = sizeof(shots_value) - 1;
+        LONG got = RegEnumValueA(key, index, name, &name_size, NULL, &type, shots_value, &size);
+        int text = type == REG_SZ || type == REG_EXPAND_SZ;
+
+        if (got != ERROR_SUCCESS && got != ERROR_MORE_DATA) {
+            break;
+        }
+        probe_start("kv");
+        probe_short_text("f", tag);
+        probe_short_text("k", sub);
+        probe_short_text("n", name[0] != '\0' ? name : "(d)");
+        probe_u32("t", type);
+        probe_u32("len", size);
+        if (got == ERROR_SUCCESS && text) {
+            shots_value[size] = '\0';
+            probe_short_text("tx", shots_tail((const char *) shots_value, 24));
+        } else {
+            probe_hex("crc", got == ERROR_SUCCESS ? probe_crc32(0, shots_value, size) : 0);
+        }
+        probe_end();
+        if (got == ERROR_SUCCESS && !text) {
+            shots_hex_rows("kvb", tag, shots_value, size);
+        }
+    }
+}
+
+/* A key's values, and with entry->a 1 each subkey's (Streams keeps a folder's view in a
+ * numbered subkey); under HKCU, or HKCR with entry->b 1. */
+static void shots_dump_key(const ShotsEntry *entry)
+{
+    HKEY root = entry->b == 1 ? HKEY_CLASSES_ROOT : HKEY_CURRENT_USER;
+    HKEY key;
+    HKEY sub;
+    char name[64];
+    DWORD index = 0;
+
+    if (RegOpenKeyExA(root, entry->text, 0, KEY_READ, &key) != ERROR_SUCCESS) {
+        probe_start("kd");
+        probe_short_text("f", entry->extra);
+        probe_str("open", "fail");
+        probe_end();
+        return;
+    }
+    shots_dump_values(key, entry->extra, "-");
+    while (entry->a == 1 && index < 16 &&
+           RegEnumKeyA(key, index, name, sizeof(name)) == ERROR_SUCCESS) {
+        if (RegOpenKeyExA(key, name, 0, KEY_READ, &sub) == ERROR_SUCCESS) {
+            shots_dump_values(sub, entry->extra, name);
+            RegCloseKey(sub);
+        }
+        index++;
+    }
+    RegCloseKey(key);
+    probe_start("kd");
+    probe_short_text("f", entry->extra);
+    probe_u32("subkeys", index);
+    probe_end();
+}
+
+/* One of run 11's folder, Open box and bin steps; answers 1 when the script may go on. */
+static int shots_folder_step(const ShotsEntry *entry)
+{
+    switch (entry->act) {
+        case ShotsCopyB:
+            return shots_copy_b();
+        case ShotsWaitCount:
+            return shots_wait_count(entry);
+        case ShotsBars:
+            shots_bars(entry);
+            break;
+        case ShotsExec:
+            shots_exec(entry);
+            break;
+        case ShotsWins:
+            shots_wins_lines(entry);
+            break;
+        case ShotsProcs:
+            shots_procs(entry);
+            break;
+        case ShotsSysCmd:
+            shots_sys_cmd(entry);
+            break;
+        case ShotsPlaceOf:
+            shots_place_of(entry);
+            break;
+        case ShotsBy:
+            shots_by(entry);
+            break;
+        case ShotsListSpot:
+            shots_list_spot(entry);
+            break;
+        case ShotsFoldNamed:
+            shots_fold_list_named(entry);
+            break;
+        case ShotsHeadAt:
+            shots_head_at(entry);
+            break;
+        case ShotsToolAt:
+            shots_tool_at(entry);
+            break;
+        case ShotsItems:
+            shots_items(entry);
+            break;
+        case ShotsListSel:
+            shots_list_sel(entry);
+            break;
+        case ShotsMenus:
+            shots_menus(entry);
+            break;
+        case ShotsCloseMenus:
+            shots_close_menus(entry);
+            break;
+        case ShotsKidRect:
+            shots_kid_rect(entry);
+            break;
+        case ShotsCombo:
+            shots_combo(entry);
+            break;
+        case ShotsComboPick:
+            shots_combo_pick(entry);
+            break;
+        case ShotsAnswer:
+            shots_answer(entry);
+            break;
+        case ShotsFoldPos:
+            shots_fold_item_pos(entry);
+            break;
+        case ShotsTypeLap:
+            shots_type_lap(entry);
+            break;
+        case ShotsFree:
+            shots_free(entry);
+            break;
+        case ShotsMkdir:
+            shots_mkdir(entry);
+            break;
+        case ShotsMkfile:
+            shots_mkfile(entry);
+            break;
+        case ShotsRmtree:
+            shots_rmtree(entry);
+            break;
+        case ShotsDir:
+            shots_dir(entry);
+            break;
+        case ShotsRecycle:
+            shots_send_to_bin(entry);
+            break;
+        case ShotsFileBytes:
+            shots_file_bytes(entry);
+            break;
+        default:
+            shots_dump_key(entry);
+            break;
+    }
+    return 1;
 }
 
 static int shots_run(const ShotsEntry *entry)
@@ -3624,6 +9193,104 @@ static int shots_run(const ShotsEntry *entry)
         case ShotsDropKey:
             shots_drop_key(HKEY_CURRENT_USER, entry->text, entry->extra);
             return 1;
+        case ShotsPrune2:
+            shots_prune2();
+            return 1;
+        case ShotsDeskFiles:
+            shots_desk_files(entry);
+            return 1;
+        case ShotsListNamed:
+            shots_list_named(entry);
+            return 1;
+        case ShotsItemPos:
+            shots_item_pos(entry);
+            return 1;
+        case ShotsItemMove:
+            shots_item_move(entry);
+            return 1;
+        case ShotsRecentList:
+            shots_recent_list(entry);
+            return 1;
+        case ShotsWide:
+            shots_wide(entry);
+            return 1;
+        case ShotsBarState:
+            shots_bar_line(entry->extra != NULL ? entry->extra : "-");
+            return 1;
+        case ShotsBarWatch:
+            shots_bar_watch(entry);
+            return 1;
+        case ShotsOption:
+            shots_option(entry);
+            return 1;
+        case ShotsOptionsBack:
+            shots_options_back();
+            return 1;
+        case ShotsKidNamed:
+            shots_kid_named(entry);
+            return 1;
+        case ShotsBoxText:
+            shots_box_text(entry);
+            return 1;
+        case ShotsTypeName:
+            shots_type_name(entry);
+            return 1;
+        case ShotsRunWait:
+            shots_run_wait(entry);
+            return 1;
+        case ShotsWriteFile:
+            shots_write_file(entry);
+            return 1;
+        case ShotsDeleteFile:
+            shots_delete_file(entry);
+            return 1;
+        case ShotsFileDump:
+            shots_file_dump(entry);
+            return 1;
+        case ShotsKeyShow:
+            shots_key_show(entry);
+            return 1;
+        case ShotsOddValue:
+            shots_odd_value();
+            return 1;
+        case ShotsRecentKeep:
+            shots_recent_keep(entry);
+            return 1;
+        case ShotsClip:
+            shots_clip(entry);
+            return 1;
+        case ShotsCopyB:
+        case ShotsBars:
+        case ShotsWaitCount:
+        case ShotsExec:
+        case ShotsWins:
+        case ShotsProcs:
+        case ShotsSysCmd:
+        case ShotsPlaceOf:
+        case ShotsBy:
+        case ShotsListSpot:
+        case ShotsFoldNamed:
+        case ShotsHeadAt:
+        case ShotsToolAt:
+        case ShotsItems:
+        case ShotsListSel:
+        case ShotsMenus:
+        case ShotsCloseMenus:
+        case ShotsKidRect:
+        case ShotsCombo:
+        case ShotsComboPick:
+        case ShotsAnswer:
+        case ShotsFoldPos:
+        case ShotsTypeLap:
+        case ShotsFree:
+        case ShotsMkdir:
+        case ShotsMkfile:
+        case ShotsRmtree:
+        case ShotsDir:
+        case ShotsRecycle:
+        case ShotsFileBytes:
+        case ShotsDumpKey:
+            return shots_folder_step(entry);
         case ShotsEnd:
         default:
             shots_finish();
@@ -3635,6 +9302,9 @@ static void shots_tick(void)
 {
     const ShotsEntry *entry = &shots_script[shots_entry];
 
+    if (shots_in_call) {
+        return;
+    }
     if (entry->act == ShotsEnd) {
         shots_run(entry);
         return;
@@ -3698,8 +9368,70 @@ void w95t_entry(void)
 
     probe_no_fault_box();
     shots_script = shots_calc;
-    /* probe_has_argument matches a prefix, so /notepad2 is asked before /notepad. */
-    if (probe_has_argument("/notepad2")) {
+    /* probe_has_argument matches a prefix, so /notepad2 is asked before /notepad, and run 11's
+     * modes before all the older ones (/prune2, /desktop4, /startdocs2, /taskmenu2 and
+     * /taskprops2 hold an older mode's word). */
+    if (probe_has_argument("/prune2")) {
+        id = "SHOTSP2";
+        shots_script = shots_prune2_script;
+    } else if (probe_has_argument("/regconnect")) {
+        id = "SHOTSR7";
+        shots_script = shots_reg_connect;
+    } else if (probe_has_argument("/regexport")) {
+        id = "SHOTSR8";
+        shots_script = shots_reg_export;
+    } else if (probe_has_argument("/regimport")) {
+        id = "SHOTSR9";
+        shots_script = shots_reg_import;
+    } else if (probe_has_argument("/regvalues")) {
+        id = "SHOTSR10";
+        shots_script = shots_reg_values;
+    } else if (probe_has_argument("/regbinary")) {
+        id = "SHOTSR13";
+        shots_script = shots_reg_binary;
+    } else if (probe_has_argument("/regnames")) {
+        id = "SHOTSR14";
+        shots_script = shots_reg_names;
+    } else if (probe_has_argument("/regfind")) {
+        id = "SHOTSR11";
+        shots_script = shots_reg_find;
+    } else if (probe_has_argument("/desktop4")) {
+        id = "SHOTSD4";
+        shots_explorer = 1;
+        shots_script = shots_desktop4;
+    } else if (probe_has_argument("/desktop5")) {
+        id = "SHOTSD5";
+        shots_explorer = 1;
+        shots_script = shots_desktop5;
+    } else if (probe_has_argument("/startdocs2")) {
+        id = "SHOTSS5";
+        shots_explorer = 1;
+        shots_script = shots_start_docs2;
+    } else if (probe_has_argument("/startwide")) {
+        id = "SHOTSS6";
+        shots_explorer = 1;
+        shots_script = shots_start_wide;
+    } else if (probe_has_argument("/regbrowse")) {
+        id = "SHOTSR12";
+        shots_explorer = 1;
+        shots_script = shots_reg_browse;
+    } else if (probe_has_argument("/taskmenu2")) {
+        id = "SHOTSA7";
+        shots_explorer = 1;
+        shots_script = shots_task_menu2;
+    } else if (probe_has_argument("/taskprops2")) {
+        id = "SHOTSA8";
+        shots_explorer = 1;
+        shots_script = shots_task_props2;
+    } else if (probe_has_argument("/smallicons")) {
+        id = "SHOTSA10";
+        shots_explorer = 1;
+        shots_script = shots_small_icons;
+    } else if (probe_has_argument("/autohide")) {
+        id = "SHOTSA9";
+        shots_explorer = 1;
+        shots_script = shots_auto_hide;
+    } else if (probe_has_argument("/notepad2")) {
         id = "SHOTSN2";
         shots_script = shots_notepad2;
     } else if (probe_has_argument("/notepad")) {
@@ -3746,7 +9478,86 @@ void w95t_entry(void)
         shots_script = shots_prune_script;
     } else {
         shots_explorer = 1;
-        if (probe_has_argument("/startctx")) {
+        /* Run 11's folder, Open box and bin modes: each name holding another is asked first. */
+        if (probe_has_argument("/firstopen")) {
+            id = "SHOTSV4";
+            shots_script = shots_first_open;
+        } else if (probe_has_argument("/views4")) {
+            id = "SHOTSW13";
+            shots_script = shots_views4;
+        } else if (probe_has_argument("/views3")) {
+            id = "SHOTSW4";
+            shots_script = shots_views3;
+        } else if (probe_has_argument("/toolbar")) {
+            id = "SHOTSW5";
+            shots_script = shots_toolbar;
+        } else if (probe_has_argument("/tbtips")) {
+            id = "SHOTSW14";
+            shots_script = shots_toolbar_tips;
+        } else if (probe_has_argument("/sizes")) {
+            id = "SHOTSW6";
+            shots_script = shots_sizes;
+        } else if (probe_has_argument("/rename3")) {
+            id = "SHOTSW16";
+            shots_script = shots_rename3;
+        } else if (probe_has_argument("/rename2")) {
+            id = "SHOTSW15";
+            shots_script = shots_rename2;
+        } else if (probe_has_argument("/rename")) {
+            id = "SHOTSW7";
+            shots_script = shots_rename;
+        } else if (probe_has_argument("/typeahead")) {
+            id = "SHOTSW8";
+            shots_script = shots_typeahead;
+        } else if (probe_has_argument("/arrange2")) {
+            id = "SHOTSW17";
+            shots_script = shots_arrange2;
+        } else if (probe_has_argument("/arrange")) {
+            id = "SHOTSW9";
+            shots_script = shots_arrange;
+        } else if (probe_has_argument("/rubber")) {
+            id = "SHOTSW10";
+            shots_script = shots_rubber;
+        } else if (probe_has_argument("/selmenus2")) {
+            id = "SHOTSW18";
+            shots_script = shots_sel_menus2;
+        } else if (probe_has_argument("/selmenus")) {
+            id = "SHOTSW11";
+            shots_script = shots_sel_menus;
+        } else if (probe_has_argument("/binmenus")) {
+            id = "SHOTSW12";
+            shots_script = shots_bin_menus;
+        } else if (probe_has_argument("/windows3")) {
+            id = "SHOTSW20";
+            shots_script = shots_windows3;
+        } else if (probe_has_argument("/windows2")) {
+            id = "SHOTSW19";
+            shots_script = shots_windows2;
+        } else if (probe_has_argument("/windows")) {
+            id = "SHOTSV5";
+            shots_script = shots_windows;
+        } else if (probe_has_argument("/open4")) {
+            id = "SHOTSE6";
+            shots_script = shots_open_box4;
+        } else if (probe_has_argument("/open5")) {
+            id = "SHOTSE7";
+            shots_script = shots_open_box5;
+        } else if (probe_has_argument("/open6")) {
+            id = "SHOTSW21";
+            shots_script = shots_open_box6;
+        } else if (probe_has_argument("/streams")) {
+            id = "SHOTSV6";
+            shots_script = shots_streams;
+        } else if (probe_has_argument("/restore")) {
+            id = "SHOTSB4";
+            shots_script = shots_restore;
+        } else if (probe_has_argument("/bin2")) {
+            id = "SHOTSB5";
+            shots_script = shots_bin2;
+        } else if (probe_has_argument("/bin3")) {
+            id = "SHOTSW22";
+            shots_script = shots_bin3;
+        } else if (probe_has_argument("/startctx")) {
             id = "SHOTSD3";
             shots_script = shots_start_context;
         } else if (probe_has_argument("/taskbar2")) {
