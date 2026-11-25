@@ -61,7 +61,9 @@ typedef enum
     Win32HandleFind,
     /* Machine-wide objects too, as events are (ADR-223). */
     Win32HandleMutex,
-    Win32HandleSemaphore
+    Win32HandleSemaphore,
+    /* A watch on a folder (ADR-224). */
+    Win32HandleChange
 } win32_handle_type_t;
 
 typedef struct

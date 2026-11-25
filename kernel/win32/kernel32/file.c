@@ -17,6 +17,8 @@
 
 #include "file.h"
 
+#include "change.h"
+
 #include "calendar.h"
 #include "device_names.h"
 #include "file_path.h"
@@ -348,6 +350,17 @@ bool kernel32_file_create(const char *lpFileName, DWORD dwDesiredAccess, DWORD d
                                  k32_inherit_requested(lpSecurityAttributes));
     opened_error(dwCreationDisposition, existed);
     *handle_out = handle;
+    if (kernel32_changes_watched()) {
+        if (!existed) {
+            ChangePlace place;
+
+            kernel32_change_place(full, &place);
+            kernel32_change_signal(&place, CHANGE_FILE_NAME);
+        }
+        if (file->writable) {
+            kernel32_change_track(file, full);
+        }
+    }
 
     return true;
 }
@@ -747,6 +760,7 @@ bool kernel32_file_write(FileObject *file, const void *buffer, DWORD count, DWOR
         *written_out = count;
         return true;
     }
+    kernel32_change_mark(file, CHANGE_SIZE | CHANGE_LAST_WRITE);
     while (done < count) {
         uint32_t asked = count - done < FS_DATA_SIZE ? count - done : FS_DATA_SIZE;
         FsSlot *slot = begin_file(file, FS_OP_WRITE);
@@ -1094,6 +1108,7 @@ BOOL kernel32_file_set_end(FileObject *file)
         thread_set_last_error(ERROR_ACCESS_DENIED);
         return FALSE;
     }
+    kernel32_change_mark(file, CHANGE_SIZE | CHANGE_LAST_WRITE);
 
     FsSlot *slot = begin_file(file, FS_OP_SET_END);
 
@@ -1254,6 +1269,7 @@ static bool stamp_of(const FILETIME *pointer, CalendarDosStamp *stamp_out, bool 
 BOOL kernel32_file_set_times(FileObject *file, const FILETIME *lpCreationTime,
                              const FILETIME *lpLastAccessTime, const FILETIME *lpLastWriteTime)
 {
+    kernel32_change_mark(file, CHANGE_LAST_WRITE);
     CalendarDosStamp created = {0, 0, 0};
     CalendarDosStamp accessed = {0, 0, 0};
     CalendarDosStamp written = {0, 0, 0};

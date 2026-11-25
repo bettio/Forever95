@@ -67,6 +67,13 @@ static bool waitable_find(DWORD handle, Waitable *out)
         return true;
     }
 
+    SharedObject *change = handle_table_find_object(handles, handle, Win32HandleChange);
+
+    if (change != NULL) {
+        *out = (Waitable) {WaitableChange, change, &change->as.change.waiters};
+        return true;
+    }
+
     SharedObject *semaphore = handle_table_find_object(handles, handle, Win32HandleSemaphore);
 
     if (semaphore != NULL) {
@@ -113,6 +120,8 @@ static bool waitable_ready(const Waitable *waitable)
     }
     case WaitableSemaphore:
         return ((const SharedObject *) waitable->object)->as.semaphore.count > 0;
+    case WaitableChange:
+        return ((const SharedObject *) waitable->object)->as.change.pending != 0;
     case WaitableProcess:
         return !process_running(waitable->object);
     case WaitableThread:
@@ -148,7 +157,7 @@ static void waitable_take(const Waitable *waitable)
 static bool waitable_shared(const Waitable *waitable)
 {
     return waitable->kind == WaitableEvent || waitable->kind == WaitableMutex ||
-           waitable->kind == WaitableSemaphore;
+           waitable->kind == WaitableSemaphore || waitable->kind == WaitableChange;
 }
 
 /* A shared object can go away under a wait when its last handle closes, and a console likewise. */

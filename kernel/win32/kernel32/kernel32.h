@@ -498,6 +498,13 @@ DWORD WINAPI k32_OpenSemaphoreA(DWORD dwDesiredAccess, BOOL bInheritHandle, cons
 
 BOOL WINAPI k32_ReleaseSemaphore(DWORD hSemaphore, LONG lReleaseCount, LONG *lpPreviousCount);
 
+DWORD WINAPI k32_FindFirstChangeNotificationA(const char *lpPathName, BOOL bWatchSubtree,
+                                              DWORD dwNotifyFilter);
+
+BOOL WINAPI k32_FindNextChangeNotification(DWORD hChangeHandle);
+
+BOOL WINAPI k32_FindCloseChangeNotification(DWORD hChangeHandle);
+
 DWORD WINAPI k32_WaitForMultipleObjectsEx(DWORD nCount, const DWORD *lpHandles, BOOL bWaitAll,
                                           DWORD dwMilliseconds, BOOL bAlertable);
 

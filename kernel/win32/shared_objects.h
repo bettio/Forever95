@@ -15,6 +15,7 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "file_path.h"
 #include "object_pool.h"
 #include "phys.h"
 #include "wait_queue.h"
@@ -45,7 +46,9 @@ typedef enum
     SharedObjectEvent = 1,
     SharedObjectMapping = 2,
     SharedObjectMutex = 3,
-    SharedObjectSemaphore = 4
+    SharedObjectSemaphore = 4,
+    /* A watch FindFirstChangeNotificationA made, which no name finds (ADR-224). */
+    SharedObjectChange = 5
 } shared_object_type_t;
 
 typedef struct
@@ -72,6 +75,20 @@ typedef struct
     int32_t maximum;
     WaitQueue waiters;
 } SharedSemaphore;
+
+/*
+ * A folder watched for changes: the folder by its long names in capitals,
+ * the FILE_NOTIFY_CHANGE_ bits and whether below it too, and how many
+ * changes it holds, which is what signals it.
+ */
+typedef struct
+{
+    uint32_t filter;
+    bool subtree;
+    uint32_t pending;
+    WaitQueue waiters;
+    char folder[FILE_PATH_MAX];
+} SharedChange;
 
 struct FileObject;
 
@@ -104,6 +121,7 @@ typedef struct SharedObject
         SharedMapping mapping;
         SharedMutex mutex;
         SharedSemaphore semaphore;
+        SharedChange change;
     } as;
 } SharedObject;
 

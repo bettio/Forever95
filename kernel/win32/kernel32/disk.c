@@ -17,6 +17,7 @@
 #include "kernel32.h"
 
 #include "calendar.h"
+#include "change.h"
 #include "device_names.h"
 #include "file.h"
 #include "file_path.h"
@@ -178,8 +179,8 @@ static served_name_t served_name(const char *name, char full[FILE_PATH_MAX], DWO
  * One request naming entries of a served drive, and its error: the server's,
  * or 21 when it is gone. The answer's first result goes to result_out.
  */
-static DWORD ask_named(uint32_t op, const char *full, const char *full2, uint32_t argument,
-                       uint32_t *result_out)
+static DWORD ask_named_alone(uint32_t op, const char *full, const char *full2, uint32_t argument,
+                             uint32_t *result_out)
 {
     volume_result_t result;
     FsSlot *slot = volume_begin((uint8_t) full[0], &result);
@@ -200,6 +201,65 @@ static DWORD ask_named(uint32_t op, const char *full, const char *full2, uint32_
         *result_out = slot->results[0];
     }
     volume_end(slot);
+
+    return error;
+}
+
+/* What a request that changes a folder tells the watches on it (ADR-224, run 11's Q98WAIT). */
+static uint32_t change_kinds(uint32_t op)
+{
+    switch (op) {
+    case FS_OP_MAKE_DIRECTORY:
+    case FS_OP_REMOVE_DIRECTORY:
+        return CHANGE_DIR_NAME;
+    case FS_OP_DELETE:
+        return CHANGE_FILE_NAME;
+    case FS_OP_MOVE:
+        return CHANGE_FILE_NAME | CHANGE_DIR_NAME;
+    case FS_OP_SET_ATTRIBUTES:
+        return CHANGE_ATTRIBUTES;
+    case FS_OP_COPY:
+        return CHANGE_FILE_NAME | CHANGE_SIZE | CHANGE_LAST_WRITE;
+    default:
+        return 0;
+    }
+}
+
+/*
+ * ask_named_alone, and the change it made told to the watches it reaches,
+ * placed before it is made. A move is a name gone from one folder and one
+ * come to another, so a watch on one folder holds two changes (Q98WAIT mx
+ * rename's pre=0x3 at the next delete); a copy is the copy come (PROVISIONAL:
+ * which kinds it is, as a file made and written).
+ */
+static DWORD ask_named(uint32_t op, const char *full, const char *full2, uint32_t argument,
+                       uint32_t *result_out)
+{
+    uint32_t kinds = change_kinds(op);
+
+    if (kinds == 0 || !kernel32_changes_watched()) {
+        return ask_named_alone(op, full, full2, argument, result_out);
+    }
+
+    ChangePlace from;
+    ChangePlace to;
+
+    kernel32_change_place(full, &from);
+    to.known = false;
+    if (full2 != NULL) {
+        kernel32_change_place(full2, &to);
+    }
+
+    DWORD error = ask_named_alone(op, full, full2, argument, result_out);
+
+    if (error == ERROR_SUCCESS) {
+        if (op != FS_OP_COPY) {
+            kernel32_change_signal(&from, kinds);
+        }
+        if (op == FS_OP_MOVE || op == FS_OP_COPY) {
+            kernel32_change_signal(&to, kinds);
+        }
+    }
 
     return error;
 }

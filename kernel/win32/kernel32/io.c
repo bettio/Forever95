@@ -14,6 +14,8 @@
 
 #include "file.h"
 
+#include "change.h"
+
 #include "char_device.h"
 #include "console.h"
 #include "device_names.h"
@@ -66,7 +68,7 @@ BOOL WINAPI k32_SetStdHandle(DWORD nStdHandle, DWORD hHandle)
 
 /*
  * Closing a file mapping sets the last error to 0 (Q42SYS close_map), and
- * closing an event does (run 11's Q98WAIT; a mutex and a
+ * closing an event or a change watch does (run 11's Q98WAIT; a mutex and a
  * semaphore likewise, PROVISIONAL); a pseudo-handle leaves it alone
  * (Q53GAME). Every other kind leaving it alone is PROVISIONAL.
  */
@@ -81,7 +83,12 @@ BOOL WINAPI k32_CloseHandle(DWORD hObject)
     bool file = entry != NULL && entry->type == Win32HandleFile;
     bool sync =
         entry != NULL && (entry->type == Win32HandleEvent || entry->type == Win32HandleMutex ||
-                          entry->type == Win32HandleSemaphore);
+                          entry->type == Win32HandleSemaphore || entry->type == Win32HandleChange);
+
+    /* A write's change is told at the close of its handle (Q98WAIT mx close, tclose). */
+    if (file) {
+        kernel32_change_closed(entry->object);
+    }
 
     /* A search is FindClose's to end (PROVISIONAL: Windows 95 unmeasured). */
     if (entry != NULL && entry->type == Win32HandleFind) {

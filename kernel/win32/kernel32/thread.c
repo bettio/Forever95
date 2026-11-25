@@ -288,7 +288,8 @@ DWORD WINAPI k32_WaitForSingleObject(DWORD hHandle, DWORD dwMilliseconds)
         return wait_for_event(event, dwMilliseconds);
     }
     if (handle_table_find_object(process_handles(), hHandle, Win32HandleMutex) != NULL ||
-        handle_table_find_object(process_handles(), hHandle, Win32HandleSemaphore) != NULL) {
+        handle_table_find_object(process_handles(), hHandle, Win32HandleSemaphore) != NULL ||
+        handle_table_find_object(process_handles(), hHandle, Win32HandleChange) != NULL) {
         return waitable_wait_one(hHandle, dwMilliseconds);
     }
 

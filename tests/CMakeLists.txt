@@ -299,6 +299,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_shell_hook.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_switch.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_switch.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/change_watch.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_change_watch.c"
         "${CMAKE_SOURCE_DIR}/programs/views/icon_layout.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_icon_layout.c"
         "${CMAKE_SOURCE_DIR}/programs/shell/link.c"
@@ -315,7 +317,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_shell_hook gui_switch icon_layout shell_link gui_dialog input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_shell_hook gui_switch icon_layout shell_link change_watch gui_dialog input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -8536,30 +8538,57 @@ if(FOREVER95_GUI)
         TIMEOUT 60
         LABELS win32)
 
+    # Change notifications (Q98WAIT, Q98WAIT.EXE /notify, ADR-224): the folders
+    # FindFirstChangeNotificationA takes and refuses, its filters, closing
+    # watches, which file calls reach which watch, with and without a subtree,
+    # on C: and on D:, from another process, and how many changes a signalled
+    # watch keeps. Replaced: timeGetTime as Q98WAIT2's; the empty CD-ROM drive
+    # E: the reference machine had, whose root Windows 95 watched and which
+    # this machine lacks. Masked: how long the probe's quiet windows lasted,
+    # and the phases' times; and whether the parent's 10 ms polls saw the
+    # child's changes before the child ended, which is the scheduler's call.
+    forever95_add_w95t_test(Q98WAIT
+        "9fba220e1b8ce4f5e1ad27c8674f1224e3879cf68355053e4c2f3f9c7b6f49e0"
+        DISK w95t
+        SLAVE_DRIVE flop
+        SKIP "\\|env2?\\|" "\\|time\\|p="
+        REPLACE "Q98WAIT|bind|found=12|miss=0|first=-"
+                "Q98WAIT|bind|found=11|miss=1|first=timeGetTime"
+                "Q98WAIT|clk|src=mm" "Q98WAIT|clk|src=tick"
+                "Q98WAIT|drive|at=D|cd=E" "Q98WAIT|drive|at=D|cd=-"
+                "Q98WAIT|mk|c=cdroot|h=s|e=0|w0=258" "Q98WAIT|mk|c=cdroot|skip=nodrive"
+        MASK "(\\|mxw\\|r=[ab]\\|)ms=[0-9]+\\|polls=[0-9]+" "\\1quiet"
+             "(\\|kd\\|.*\\|during=)0x[0-9A-F]+" "\\1any"
+        TIMEOUT 60
+        LABELS win32)
+
     # WaitForMultipleObjects (Q98WAIT2, Q98WAIT.EXE /waits, ADR-223) on events,
     # mutexes, semaphores, threads, processes and the calling process's and
     # thread's pseudo-handles: counts, bad and repeated handles, waits for any
     # and for all, automatic events taken only when a wait for all has them
     # all, a mutex's owner and its abandonment, a semaphore's counts; then
     # MsgWaitForMultipleObjects and GetQueueStatus, by what input is new to
-    # the thread, by mask, from another process and with objects. Left out
-    # until they are built: change notifications, and the calls the probe found.
+    # the thread, by mask, from another process and with objects; and a change
+    # watch among the objects. Replaced: timeGetTime, which WINMM.DLL has and
+    # this kernel does not, among the calls the probe found.
     # Replaced: the last error a MsgWaitForMultipleObjects on 63 handles left at
     # 0 on Windows 95, where every other object it answered for left it alone;
     # one case says nothing of why, so this kernel leaves it alone there too. Replaced: its
     # clock, timeGetTime there and GetTickCount here. Masked: how long a wait
     # that waited took, since Windows 95 rounds a timeout up to its 55 ms grid
     # and this kernel to its 10 ms ticks; and the whole time of mixed_all, whose
-    # child Windows 95 had not yet ended.
+    # child Windows 95 had not yet ended, and of the counts' child, which may
+    # cross a tick here.
     forever95_add_w95t_test(Q98WAIT2
         "9fba220e1b8ce4f5e1ad27c8674f1224e3879cf68355053e4c2f3f9c7b6f49e0"
         DISK w95t
-        SKIP "\\|env2?\\|" "\\|time\\|p=" "\\|wm\\|c=chg_" "\\|chc\\|" "\\|absent\\|f=FindFirstChangeNotificat$"
+        SKIP "\\|env2?\\|" "\\|time\\|p="
         REPLACE "Q98WAIT2|bind|found=12|miss=0|first=-"
-                "Q98WAIT2|bind|found=8|miss=4|first=FindFirstChangeNotificat"
+                "Q98WAIT2|bind|found=11|miss=1|first=timeGetTime"
                 "Q98WAIT2|clk|src=mm" "Q98WAIT2|clk|src=tick"
                 "Q98WAIT2|mw|c=mn63|r=62|e=0|el=0" "Q98WAIT2|mw|c=mn63|r=62|e=k|el=0"
         MASK "(\\|wm\\|c=mixed_all\\|r=0\\|e=k\\|el=)[0-9]+$" "\\1any"
+             "(\\|mw\\|c=mn6[345]\\|r=[-0-9]+\\|e=[0-9k]+\\|el=)[0-9]+$" "\\1any"
              "(\\|wm\\|c=[a-z0-9_]+\\|r=[-0-9]+\\|e=[0-9k]+\\|el=)[1-9][0-9]*$" "\\1waited"
              "(\\|mw\\|c=[a-z0-9_]+\\|r=[-0-9]+\\|e=[0-9k]+\\|el=)[1-9][0-9]*\\|" "\\1waited|"
         TIMEOUT 60

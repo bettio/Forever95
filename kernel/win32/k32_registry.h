@@ -355,7 +355,10 @@ extern "C" {
     X(ReleaseMutex, 4, 584)                                                                        \
     X(CreateSemaphoreA, 16, 174)                                                                   \
     X(OpenSemaphoreA, 12, 547)                                                                     \
-    X(ReleaseSemaphore, 12, 585)
+    X(ReleaseSemaphore, 12, 585)                                                                   \
+    X(FindFirstChangeNotificationA, 12, 248)                                                       \
+    X(FindNextChangeNotification, 4, 252)                                                          \
+    X(FindCloseChangeNotification, 4, 247)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

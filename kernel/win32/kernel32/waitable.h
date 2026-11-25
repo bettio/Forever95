@@ -33,6 +33,7 @@ typedef enum
     WaitableEvent,
     WaitableMutex,
     WaitableSemaphore,
+    WaitableChange,
     WaitableProcess,
     WaitableThread,
     WaitableConsole
