@@ -484,6 +484,20 @@ DWORD WINAPI k32_WaitForSingleObject(DWORD hHandle, DWORD dwMilliseconds);
 DWORD WINAPI k32_WaitForMultipleObjects(DWORD nCount, const DWORD *lpHandles, BOOL bWaitAll,
                                         DWORD dwMilliseconds);
 
+DWORD WINAPI k32_CreateMutexA(const void *lpMutexAttributes, BOOL bInitialOwner,
+                              const char *lpName);
+
+DWORD WINAPI k32_OpenMutexA(DWORD dwDesiredAccess, BOOL bInheritHandle, const char *lpName);
+
+BOOL WINAPI k32_ReleaseMutex(DWORD hMutex);
+
+DWORD WINAPI k32_CreateSemaphoreA(const void *lpSemaphoreAttributes, LONG lInitialCount,
+                                  LONG lMaximumCount, const char *lpName);
+
+DWORD WINAPI k32_OpenSemaphoreA(DWORD dwDesiredAccess, BOOL bInheritHandle, const char *lpName);
+
+BOOL WINAPI k32_ReleaseSemaphore(DWORD hSemaphore, LONG lReleaseCount, LONG *lpPreviousCount);
+
 DWORD WINAPI k32_WaitForMultipleObjectsEx(DWORD nCount, const DWORD *lpHandles, BOOL bWaitAll,
                                           DWORD dwMilliseconds, BOOL bAlertable);
 

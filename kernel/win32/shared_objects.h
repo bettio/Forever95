@@ -27,7 +27,7 @@ extern "C" {
  * a thread waiting on it, a view of it.
  */
 
-/* Events and mappings across every process, a few each for sixteen. */
+/* Events, mutexes, semaphores and mappings across every process, a few each for sixteen. */
 #define SHARED_OBJECTS_CAPACITY 128U
 
 /*
@@ -39,7 +39,9 @@ extern "C" {
 typedef enum
 {
     SharedObjectEvent = 1,
-    SharedObjectMapping = 2
+    SharedObjectMapping = 2,
+    SharedObjectMutex = 3,
+    SharedObjectSemaphore = 4
 } shared_object_type_t;
 
 typedef struct
@@ -48,6 +50,24 @@ typedef struct
     bool signalled;
     WaitQueue waiters;
 } SharedEvent;
+
+/*
+ * A mutex: the thread that owns it, by TID (never reused in a boot), and how
+ * many waits it has taken it by; 0 owns nothing.
+ */
+typedef struct
+{
+    uint32_t owner;
+    uint32_t recursion;
+    WaitQueue waiters;
+} SharedMutex;
+
+typedef struct
+{
+    int32_t count;
+    int32_t maximum;
+    WaitQueue waiters;
+} SharedSemaphore;
 
 struct FileObject;
 
@@ -78,6 +98,8 @@ typedef struct SharedObject
     {
         SharedEvent event;
         SharedMapping mapping;
+        SharedMutex mutex;
+        SharedSemaphore semaphore;
     } as;
 } SharedObject;
 

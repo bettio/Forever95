@@ -349,7 +349,13 @@ extern "C" {
     X(GetPriorityClass, 4, 363)                                                                    \
     X(LoadLibraryExA, 12, 498)                                                                     \
     X(WaitForMultipleObjects, 16, 723)                                                             \
-    X(WaitForMultipleObjectsEx, 20, 724)
+    X(WaitForMultipleObjectsEx, 20, 724)                                                           \
+    X(CreateMutexA, 12, 166)                                                                       \
+    X(OpenMutexA, 12, 543)                                                                         \
+    X(ReleaseMutex, 4, 584)                                                                        \
+    X(CreateSemaphoreA, 16, 174)                                                                   \
+    X(OpenSemaphoreA, 12, 547)                                                                     \
+    X(ReleaseSemaphore, 12, 585)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

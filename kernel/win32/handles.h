@@ -58,7 +58,10 @@ typedef enum
     /* An open file (file_object.h): each holds one of its references. */
     Win32HandleFile,
     /* A search FindFirstFileA started (file_object.h), which no other handle names. */
-    Win32HandleFind
+    Win32HandleFind,
+    /* Machine-wide objects too, as events are (ADR-223). */
+    Win32HandleMutex,
+    Win32HandleSemaphore
 } win32_handle_type_t;
 
 typedef struct

@@ -182,17 +182,15 @@ LONG WINAPI k32_InterlockedExchange(LONG *Target, LONG Value)
 }
 
 /*
- * An event's name is one of the machine's: any process that gives it opens
- * the same event. A name too long to be one, or one an object of another
- * type has, is refused (PROVISIONAL, as Windows NT answers: Windows 95's
- * answers are not measured yet).
+ * A name is one of the machine's: any process that gives it opens the same
+ * object. A name too long to be one, or one an object of another type has,
+ * is refused (PROVISIONAL, as Windows NT answers: Windows 95's answers are
+ * not measured yet).
  */
-DWORD WINAPI k32_CreateEventA(const void *lpEventAttributes, BOOL bManualReset, BOOL bInitialState,
-                              const char *lpName)
+static SharedObject *open_named(shared_object_type_t type, const char *lpName, bool *existed)
 {
     char name[SHARED_OBJECT_NAME_SIZE] = "";
     SharedObject *object;
-    bool existed;
 
     if (lpName != NULL) {
         switch (process_user_string(name, sizeof(name), lpName)) {
@@ -200,50 +198,96 @@ DWORD WINAPI k32_CreateEventA(const void *lpEventAttributes, BOOL bManualReset, 
             break;
         case UserAccessTooLong:
             thread_set_last_error(ERROR_FILENAME_EXCED_RANGE);
-            return 0;
+            return NULL;
         case UserAccessFault:
         default:
             thread_set_last_error(ERROR_NOACCESS);
-            return 0;
+            return NULL;
         }
     }
 
-    switch (
-        shared_objects_open(shared_objects_machine(), SharedObjectEvent, name, &object, &existed)) {
+    switch (shared_objects_open(shared_objects_machine(), type, name, &object, existed)) {
     case SharedObjectsOk:
-        break;
+        return object;
     case SharedObjectsWrongType:
         thread_set_last_error(ERROR_INVALID_HANDLE);
-        return 0;
+        return NULL;
     case SharedObjectsNameTooLong:
         thread_set_last_error(ERROR_FILENAME_EXCED_RANGE);
-        return 0;
+        return NULL;
     case SharedObjectsFull:
     default:
         thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
-        return 0;
+        return NULL;
     }
+}
 
-    if (!existed) {
-        object->as.event.manual_reset = bManualReset != FALSE;
-        object->as.event.signalled = bInitialState != FALSE;
-        wait_queue_init(&object->as.event.waiters);
-    }
-
-    uint32_t handle = handle_table_add(process_handles(), Win32HandleEvent, object);
+/* Windows 95 sets the last error either way (Q58REG notify_fn: err=0). */
+static DWORD add_named_handle(win32_handle_type_t type, SharedObject *object,
+                              const void *attributes, bool existed)
+{
+    uint32_t handle = handle_table_add(process_handles(), type, object);
 
     if (handle == WIN32_HANDLE_NONE) {
         shared_objects_release(shared_objects_machine(), object);
         thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
         return 0;
     }
-    handle_table_set_inheritable(process_handles(), handle,
-                                 k32_inherit_requested(lpEventAttributes));
-
-    /* Windows 95 sets the last error either way (Q58REG notify_fn: err=0). */
+    handle_table_set_inheritable(process_handles(), handle, k32_inherit_requested(attributes));
     thread_set_last_error(existed ? ERROR_ALREADY_EXISTS : ERROR_SUCCESS);
 
     return handle;
+}
+
+/*
+ * An existing object of the name, held for a new handle. One that is not
+ * there answers ERROR_FILE_NOT_FOUND (PROVISIONAL, as Windows NT answers).
+ */
+static DWORD open_existing(shared_object_type_t type, win32_handle_type_t handle_type,
+                           BOOL bInheritHandle, const char *lpName)
+{
+    char name[SHARED_OBJECT_NAME_SIZE];
+
+    if (lpName == NULL || process_user_string(name, sizeof(name), lpName) != UserAccessOk) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return 0;
+    }
+
+    SharedObject *object = shared_objects_find(shared_objects_machine(), type, name);
+
+    if (object == NULL) {
+        thread_set_last_error(ERROR_FILE_NOT_FOUND);
+        return 0;
+    }
+
+    uint32_t handle = handle_table_add(process_handles(), handle_type, object);
+
+    if (handle == WIN32_HANDLE_NONE) {
+        shared_objects_release(shared_objects_machine(), object);
+        thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+        return 0;
+    }
+    handle_table_set_inheritable(process_handles(), handle, bInheritHandle != FALSE);
+
+    return handle;
+}
+
+DWORD WINAPI k32_CreateEventA(const void *lpEventAttributes, BOOL bManualReset, BOOL bInitialState,
+                              const char *lpName)
+{
+    bool existed;
+    SharedObject *object = open_named(SharedObjectEvent, lpName, &existed);
+
+    if (object == NULL) {
+        return 0;
+    }
+    if (!existed) {
+        object->as.event.manual_reset = bManualReset != FALSE;
+        object->as.event.signalled = bInitialState != FALSE;
+        wait_queue_init(&object->as.event.waiters);
+    }
+
+    return add_named_handle(Win32HandleEvent, object, lpEventAttributes, existed);
 }
 
 static SharedObject *event_of(DWORD hEvent)
@@ -278,7 +322,7 @@ BOOL WINAPI k32_SetEvent(DWORD hEvent)
         while ((waiter = wait_queue_pop(&event->waiters)) != NULL) {
             scheduler_wake(waiter, WAIT_OBJECT_0);
         }
-    } else if (!waitable_hand_off(&event->waiters)) {
+    } else if (waitable_hand_off(&event->waiters) == NULL) {
         event->signalled = true;
     }
 
@@ -294,6 +338,157 @@ BOOL WINAPI k32_ResetEvent(DWORD hEvent)
     }
 
     object->as.event.signalled = false;
+
+    return TRUE;
+}
+
+/*
+ * A mutex opened by name keeps its owner: bInitialOwner takes a new one only
+ * (PROVISIONAL, as Windows NT does).
+ */
+DWORD WINAPI k32_CreateMutexA(const void *lpMutexAttributes, BOOL bInitialOwner, const char *lpName)
+{
+    bool existed;
+    SharedObject *object = open_named(SharedObjectMutex, lpName, &existed);
+
+    if (object == NULL) {
+        return 0;
+    }
+    if (!existed) {
+        object->as.mutex.owner = bInitialOwner ? thread_current()->tid : 0;
+        object->as.mutex.recursion = bInitialOwner ? 1 : 0;
+        wait_queue_init(&object->as.mutex.waiters);
+    }
+
+    return add_named_handle(Win32HandleMutex, object, lpMutexAttributes, existed);
+}
+
+DWORD WINAPI k32_OpenMutexA(DWORD dwDesiredAccess, BOOL bInheritHandle, const char *lpName)
+{
+    (void) dwDesiredAccess;
+
+    return open_existing(SharedObjectMutex, Win32HandleMutex, bInheritHandle, lpName);
+}
+
+/* The waiter the mutex is handed to owns it once; with none waiting it is free. */
+static void mutex_free(SharedMutex *mutex)
+{
+    Thread *next = waitable_hand_off(&mutex->waiters);
+
+    mutex->owner = next != NULL ? next->tid : 0;
+    mutex->recursion = next != NULL ? 1 : 0;
+}
+
+/*
+ * Only the owner releases, once for each time it took the mutex: any other
+ * release answers ERROR_NOT_OWNER (Q98WAIT2 free, own, aband). Success
+ * leaves the last error alone.
+ */
+BOOL WINAPI k32_ReleaseMutex(DWORD hMutex)
+{
+    SharedObject *object = handle_table_find_object(process_handles(), hMutex, Win32HandleMutex);
+
+    if (object == NULL) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+
+    SharedMutex *mutex = &object->as.mutex;
+
+    if (mutex->owner == 0 || mutex->owner != thread_current()->tid) {
+        thread_set_last_error(ERROR_NOT_OWNER);
+        return FALSE;
+    }
+    if (--mutex->recursion == 0) {
+        mutex_free(mutex);
+    }
+
+    return TRUE;
+}
+
+/*
+ * A thread that ends owning a mutex leaves it to the next waiter, whose wait
+ * answers WAIT_OBJECT_0 + its index as for any other take: Windows 95 never
+ * answers WAIT_ABANDONED (Q98WAIT2 mtx_aband, mtx_ab0, mtx_aball).
+ */
+void k32_mutexes_abandon(uint32_t tid)
+{
+    SharedObject *object = NULL;
+
+    while ((object = shared_objects_next(shared_objects_machine(), SharedObjectMutex, object)) !=
+           NULL) {
+        if (object->as.mutex.owner == tid) {
+            mutex_free(&object->as.mutex);
+        }
+    }
+}
+
+/* The counts NT checks, refused with ERROR_INVALID_PARAMETER (PROVISIONAL for Windows 95). */
+DWORD WINAPI k32_CreateSemaphoreA(const void *lpSemaphoreAttributes, LONG lInitialCount,
+                                  LONG lMaximumCount, const char *lpName)
+{
+    if (lMaximumCount <= 0 || lInitialCount < 0 || lInitialCount > lMaximumCount) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return 0;
+    }
+
+    bool existed;
+    SharedObject *object = open_named(SharedObjectSemaphore, lpName, &existed);
+
+    if (object == NULL) {
+        return 0;
+    }
+    if (!existed) {
+        object->as.semaphore.count = lInitialCount;
+        object->as.semaphore.maximum = lMaximumCount;
+        wait_queue_init(&object->as.semaphore.waiters);
+    }
+
+    return add_named_handle(Win32HandleSemaphore, object, lpSemaphoreAttributes, existed);
+}
+
+DWORD WINAPI k32_OpenSemaphoreA(DWORD dwDesiredAccess, BOOL bInheritHandle, const char *lpName)
+{
+    (void) dwDesiredAccess;
+
+    return open_existing(SharedObjectSemaphore, Win32HandleSemaphore, bInheritHandle, lpName);
+}
+
+/*
+ * A release past the maximum answers ERROR_INVALID_PARAMETER and leaves the
+ * count and *lpPreviousCount as they were (Q98WAIT2 rel2's r3); one that
+ * fits writes the count before it, then hands each unit to a waiter, or
+ * keeps it, and leaves the last error alone (rel1).
+ */
+BOOL WINAPI k32_ReleaseSemaphore(DWORD hSemaphore, LONG lReleaseCount, LONG *lpPreviousCount)
+{
+    SharedObject *object =
+        handle_table_find_object(process_handles(), hSemaphore, Win32HandleSemaphore);
+
+    if (object == NULL) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+
+    SharedSemaphore *semaphore = &object->as.semaphore;
+
+    if (lReleaseCount <= 0 || lReleaseCount > semaphore->maximum - semaphore->count) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+
+    LONG previous = semaphore->count;
+
+    if (lpPreviousCount != NULL &&
+        !process_copy_out(lpPreviousCount, &previous, sizeof(previous))) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return FALSE;
+    }
+    for (LONG i = 0; i < lReleaseCount; i++) {
+        if (waitable_hand_off(&semaphore->waiters) == NULL) {
+            semaphore->count++;
+        }
+    }
 
     return TRUE;
 }

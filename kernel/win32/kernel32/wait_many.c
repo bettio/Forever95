@@ -27,7 +27,7 @@
 /* Windows 95's answer to a count of 0 or past the maximum (Q98WAIT2 n0, n65). */
 #define ERROR_INVALID_EVENT_COUNT 151U
 
-bool waitable_hand_off(WaitQueue *queue)
+Thread *waitable_hand_off(WaitQueue *queue)
 {
     Thread *waiter;
 
@@ -37,12 +37,12 @@ bool waitable_hand_off(WaitQueue *queue)
         wait_queue_pop(queue);
         if (!all) {
             scheduler_wake(waiter, WAITABLE_HANDED);
-            return true;
+            return waiter;
         }
         scheduler_wake(waiter, WAIT_OBJECT_0);
     }
 
-    return false;
+    return NULL;
 }
 
 /*
@@ -58,6 +58,20 @@ static bool waitable_find(DWORD handle, Waitable *out)
 
     if (event != NULL) {
         *out = (Waitable) {WaitableEvent, event, &event->as.event.waiters};
+        return true;
+    }
+
+    SharedObject *mutex = handle_table_find_object(handles, handle, Win32HandleMutex);
+
+    if (mutex != NULL) {
+        *out = (Waitable) {WaitableMutex, mutex, &mutex->as.mutex.waiters};
+        return true;
+    }
+
+    SharedObject *semaphore = handle_table_find_object(handles, handle, Win32HandleSemaphore);
+
+    if (semaphore != NULL) {
+        *out = (Waitable) {WaitableSemaphore, semaphore, &semaphore->as.semaphore.waiters};
         return true;
     }
 
@@ -93,6 +107,13 @@ static bool waitable_ready(const Waitable *waitable)
     switch (waitable->kind) {
     case WaitableEvent:
         return ((const SharedObject *) waitable->object)->as.event.signalled;
+    case WaitableMutex: {
+        uint32_t owner = ((const SharedObject *) waitable->object)->as.mutex.owner;
+
+        return owner == 0 || owner == thread_current()->tid;
+    }
+    case WaitableSemaphore:
+        return ((const SharedObject *) waitable->object)->as.semaphore.count > 0;
     case WaitableProcess:
         return !process_running(waitable->object);
     case WaitableThread:
@@ -105,13 +126,30 @@ static bool waitable_ready(const Waitable *waitable)
 
 static void waitable_take(const Waitable *waitable)
 {
-    if (waitable->kind == WaitableEvent) {
-        SharedEvent *event = &((SharedObject *) waitable->object)->as.event;
+    SharedObject *object = waitable->object;
 
-        if (!event->manual_reset) {
-            event->signalled = false;
+    switch (waitable->kind) {
+    case WaitableEvent:
+        if (!object->as.event.manual_reset) {
+            object->as.event.signalled = false;
         }
+        break;
+    case WaitableMutex:
+        object->as.mutex.owner = thread_current()->tid;
+        object->as.mutex.recursion++;
+        break;
+    case WaitableSemaphore:
+        object->as.semaphore.count--;
+        break;
+    default:
+        break;
     }
+}
+
+static bool waitable_shared(const Waitable *waitable)
+{
+    return waitable->kind == WaitableEvent || waitable->kind == WaitableMutex ||
+           waitable->kind == WaitableSemaphore;
 }
 
 typedef struct
@@ -120,11 +158,11 @@ typedef struct
     uint32_t count;
 } WaitMany;
 
-/* An event can go away under a wait when its last handle closes, and a console likewise. */
+/* A shared object can go away under a wait when its last handle closes, and a console likewise. */
 static void wait_many_hold(WaitMany *many)
 {
     for (uint32_t i = 0; i < many->count; i++) {
-        if (many->waitables[i].kind == WaitableEvent) {
+        if (waitable_shared(&many->waitables[i])) {
             shared_objects_hold(many->waitables[i].object);
         } else if (many->waitables[i].kind == WaitableConsole) {
             console_hold(many->waitables[i].object);
@@ -137,7 +175,7 @@ static void wait_many_release(void *context)
     WaitMany *many = context;
 
     for (uint32_t i = 0; i < many->count; i++) {
-        if (many->waitables[i].kind == WaitableEvent) {
+        if (waitable_shared(&many->waitables[i])) {
             shared_objects_release(shared_objects_machine(), many->waitables[i].object);
         } else if (many->waitables[i].kind == WaitableConsole) {
             console_release(many->waitables[i].object);
@@ -191,21 +229,8 @@ static uint32_t wait_many_ticks(DWORD milliseconds)
  * index signalled; a signal handed to it while it waits is its own, at that
  * index. The last error is left as it was unless the call fails.
  */
-DWORD WINAPI k32_WaitForMultipleObjects(DWORD nCount, const DWORD *lpHandles, BOOL bWaitAll,
-                                        DWORD dwMilliseconds)
+static DWORD wait_many(const DWORD *handles, uint32_t nCount, bool all, DWORD dwMilliseconds)
 {
-    if (nCount == 0 || nCount > WAIT_MANY_MAX) {
-        thread_set_last_error(ERROR_INVALID_EVENT_COUNT);
-        return WAIT_FAILED;
-    }
-
-    DWORD handles[WAIT_MANY_MAX];
-
-    if (!process_copy_in(handles, lpHandles, nCount * sizeof(DWORD))) {
-        thread_set_last_error(ERROR_NOACCESS);
-        return WAIT_FAILED;
-    }
-
     WaitMany many = {.count = nCount};
 
     for (uint32_t i = 0; i < nCount; i++) {
@@ -223,7 +248,6 @@ DWORD WINAPI k32_WaitForMultipleObjects(DWORD nCount, const DWORD *lpHandles, BO
         }
     }
 
-    bool all = bWaitAll != FALSE;
     DWORD result = wait_many_try(&many, all);
 
     if (result != WAIT_TIMEOUT || dwMilliseconds == 0) {
@@ -264,6 +288,29 @@ DWORD WINAPI k32_WaitForMultipleObjects(DWORD nCount, const DWORD *lpHandles, BO
     wait_many_release(&many);
 
     return result;
+}
+
+DWORD WINAPI k32_WaitForMultipleObjects(DWORD nCount, const DWORD *lpHandles, BOOL bWaitAll,
+                                        DWORD dwMilliseconds)
+{
+    if (nCount == 0 || nCount > WAIT_MANY_MAX) {
+        thread_set_last_error(ERROR_INVALID_EVENT_COUNT);
+        return WAIT_FAILED;
+    }
+
+    DWORD handles[WAIT_MANY_MAX];
+
+    if (!process_copy_in(handles, lpHandles, nCount * sizeof(DWORD))) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return WAIT_FAILED;
+    }
+
+    return wait_many(handles, nCount, bWaitAll != FALSE, dwMilliseconds);
+}
+
+uint32_t waitable_wait_one(uint32_t handle, uint32_t milliseconds)
+{
+    return wait_many(&handle, 1, false, milliseconds);
 }
 
 /*

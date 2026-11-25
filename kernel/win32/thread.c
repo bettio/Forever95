@@ -25,6 +25,7 @@
 #include "user_startup.h"
 #include "volume.h"
 #include "wait_queue.h"
+#include "waitable.h"
 
 #ifdef CONFIG_GUI
 #include "user32.h"
@@ -293,6 +294,7 @@ void thread_end_with(Thread *thread, uint32_t exit_code)
 {
     Thread *waiter;
 
+    k32_mutexes_abandon(thread->tid);
     thread->exit_code = exit_code;
     while ((waiter = wait_queue_pop(&thread->ended)) != NULL) {
         scheduler_wake(waiter, exit_code);
@@ -494,6 +496,7 @@ __attribute__((noreturn)) void thread_return(uint32_t exit_code)
 
     current_thread->exit_code = exit_code;
     current_thread->returned = true;
+    k32_mutexes_abandon(current_thread->tid);
 
     Thread *waiter;
 

@@ -31,6 +31,8 @@ extern "C" {
 typedef enum
 {
     WaitableEvent,
+    WaitableMutex,
+    WaitableSemaphore,
     WaitableProcess,
     WaitableThread,
     WaitableConsole
@@ -52,9 +54,19 @@ typedef struct
  * Waits for all are woken to look again and passed over, since a signal
  * alone cannot tell whether it completes one.
  *
- * @return Whether a waiter took it; when none did, the object stays signalled
+ * @return The waiter that took it, or NULL when none did and the object stays signalled
  */
-bool waitable_hand_off(WaitQueue *queue);
+struct Thread *waitable_hand_off(WaitQueue *queue);
+
+/**
+ * @brief WaitForSingleObject on a mutex or a semaphore, as one of many
+ */
+uint32_t waitable_wait_one(uint32_t handle, uint32_t milliseconds);
+
+/**
+ * @brief Leave every mutex a thread owns to its next waiter, as the thread ends
+ */
+void k32_mutexes_abandon(uint32_t tid);
 
 #ifdef __cplusplus
 }

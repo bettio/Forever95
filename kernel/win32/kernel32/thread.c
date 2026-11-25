@@ -14,6 +14,7 @@
 #include "syscall.h"
 #include "thread.h"
 #include "tls.h"
+#include "waitable.h"
 
 /* The largest stack a program may ask for, well inside the private arena. */
 #define MAXIMUM_STACK_SIZE 0x10000000U
@@ -273,7 +274,8 @@ static DWORD wait_for_console(Console *console, DWORD milliseconds)
 
 /*
  * A thread, a process and an event are the waitable objects here (spec
- * section 12.4). A thread or a process is signalled once it has ended.
+ * section 12.4), and a mutex and a semaphore, which go through the waits on
+ * many objects (ADR-223). A thread or a process is signalled once it has ended.
  * Waiting for the calling thread or process itself is allowed, as Win32
  * allows it, and only ever times out. A timeout is rounded up to whole ticks,
  * so a wait never gives up on fewer ticks than asked for.
@@ -284,6 +286,10 @@ DWORD WINAPI k32_WaitForSingleObject(DWORD hHandle, DWORD dwMilliseconds)
 
     if (event != NULL) {
         return wait_for_event(event, dwMilliseconds);
+    }
+    if (handle_table_find_object(process_handles(), hHandle, Win32HandleMutex) != NULL ||
+        handle_table_find_object(process_handles(), hHandle, Win32HandleSemaphore) != NULL) {
+        return waitable_wait_one(hHandle, dwMilliseconds);
     }
 
     Win32Process *process = hHandle == K32_PSEUDO_PROCESS

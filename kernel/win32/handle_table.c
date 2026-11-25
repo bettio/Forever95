@@ -15,7 +15,8 @@
 
 static bool names_object(win32_handle_type_t type)
 {
-    return type == Win32HandleEvent || type == Win32HandleMapping;
+    return type == Win32HandleEvent || type == Win32HandleMapping || type == Win32HandleMutex ||
+           type == Win32HandleSemaphore;
 }
 
 static bool names_device(win32_handle_type_t type)

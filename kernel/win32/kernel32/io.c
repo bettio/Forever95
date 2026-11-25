@@ -65,9 +65,10 @@ BOOL WINAPI k32_SetStdHandle(DWORD nStdHandle, DWORD hHandle)
 }
 
 /*
- * Closing a file mapping sets the last error to 0 (Q42SYS close_map); a
- * pseudo-handle leaves it alone (Q53GAME). Every other kind leaving it alone
- * is PROVISIONAL.
+ * Closing a file mapping sets the last error to 0 (Q42SYS close_map), and
+ * closing an event does (run 11's Q98WAIT; a mutex and a
+ * semaphore likewise, PROVISIONAL); a pseudo-handle leaves it alone
+ * (Q53GAME). Every other kind leaving it alone is PROVISIONAL.
  */
 BOOL WINAPI k32_CloseHandle(DWORD hObject)
 {
@@ -78,6 +79,9 @@ BOOL WINAPI k32_CloseHandle(DWORD hObject)
     const Win32HandleEntry *entry = handle_table_find(process_handles(), hObject);
     bool mapping = entry != NULL && entry->type == Win32HandleMapping;
     bool file = entry != NULL && entry->type == Win32HandleFile;
+    bool sync =
+        entry != NULL && (entry->type == Win32HandleEvent || entry->type == Win32HandleMutex ||
+                          entry->type == Win32HandleSemaphore);
 
     /* A search is FindClose's to end (PROVISIONAL: Windows 95 unmeasured). */
     if (entry != NULL && entry->type == Win32HandleFind) {
@@ -92,7 +96,7 @@ BOOL WINAPI k32_CloseHandle(DWORD hObject)
     }
 
     /* Closing a file sets it to 0 too (Q55FILE 271). */
-    if (mapping || file) {
+    if (mapping || file || sync) {
         thread_set_last_error(ERROR_SUCCESS);
     }
 
