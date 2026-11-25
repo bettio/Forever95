@@ -8431,6 +8431,9 @@ if(FOREVER95_GUI)
              "\\|pdef\\|missing="
         MASK "(\\|shotw?\\|f=Q80[A-Z0-9]+\\|.*crc=)0x[0-9A-F]+" "\\1*"
              "(\\|time\\|p=[a-z0-9]+\\|ms=)[0-9]+" "\\1*"
+             # ExitWindowsDialog's whole call in 500 ms steps: under TCG ours, which dims
+             # the screen first, takes 750 ms or more, so this measures our speed.
+             "(\\|xret\\|el=)[0-9]+" "\\1*"
         TIMEOUT 60)
 
     # Thread and process priorities (Q93PRIO, Q93WRAR.EXE /prio, ADR-207): the
