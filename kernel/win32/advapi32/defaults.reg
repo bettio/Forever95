@@ -53,8 +53,29 @@ REGEDIT4
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Folder]
 @="Folder"
 
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Folder\DefaultIcon]
+@="C:\\WINDOWS\\SYSTEM\\shell32.dll,3"
+
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory]
 @="File Folder"
+"AlwaysShowExt"=""
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\DefaultIcon]
+@="C:\\WINDOWS\\SYSTEM\\shell32.dll,3"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Drive]
+@="Drive"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Drive\DefaultIcon]
+@="C:\\WINDOWS\\SYSTEM\\shell32.dll,8"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\CLSID\{645FF040-5081-101B-9F08-00AA002F954E}]
+@="Recycle Bin"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\DefaultIcon]
+@="C:\\WINDOWS\\SYSTEM\\shell32.dll,31"
+"Empty"="C:\\WINDOWS\\SYSTEM\\shell32.dll,31"
+"Full"="C:\\WINDOWS\\SYSTEM\\shell32.dll,32"
 
 [HKEY_LOCAL_MACHINE\System\CurrentControlSet\control\ComputerName\ComputerName]
 "ComputerName"="FOREVER95"

@@ -264,6 +264,36 @@ static DWORD ask_named(uint32_t op, const char *full, const char *full2, uint32_
     return error;
 }
 
+static void cap_free_space(DWORD answers[4]);
+static bool free_space_sane(const DWORD answers[4]);
+
+DWORD kernel32_named(uint32_t op, const char *full, const char *full2, uint32_t argument)
+{
+    return ask_named(op, full, full2, argument, NULL);
+}
+
+uint32_t kernel32_cluster_bytes(uint8_t letter)
+{
+    volume_result_t result;
+    FsSlot *slot = volume_exists(letter) ? volume_begin(letter, &result) : NULL;
+    DWORD answers[4] = {0, 0, 0, 0};
+
+    if (slot == NULL) {
+        return 0;
+    }
+    slot->op = FS_OP_FREE_SPACE;
+    if (volume_ask(slot) == VolumeAnswered && slot->error == ERROR_SUCCESS) {
+        memcpy(answers, slot->results, sizeof(answers));
+    }
+    volume_end(slot);
+    if (!free_space_sane(answers)) {
+        return 0;
+    }
+    cap_free_space(answers);
+
+    return answers[0] * answers[1];
+}
+
 DWORD kernel32_served_attributes(const char *full, uint32_t *attributes_out)
 {
     return ask_named(FS_OP_ATTRIBUTES, full, NULL, 0, attributes_out);

@@ -28,6 +28,20 @@
 DWORD kernel32_served_attributes(const char *full, uint32_t *attributes_out);
 
 /**
+ * @brief One request naming entries of a served drive (an FS_OP_), its change told to the watches
+ *
+ * @return The server's error, or ERROR_NOT_READY
+ */
+DWORD kernel32_named(uint32_t op, const char *full, const char *full2, uint32_t argument);
+
+/**
+ * @brief A drive's cluster as GetDiskFreeSpaceA reports it, its sectors times their bytes
+ *
+ * @return 0 when no server answers
+ */
+uint32_t kernel32_cluster_bytes(uint8_t letter);
+
+/**
  * @brief Whether a file's handle may read, or write, as its own access says
  *
  * Only a handle DuplicateHandle gave an access of its own can refuse.

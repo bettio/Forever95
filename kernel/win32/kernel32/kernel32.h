@@ -704,6 +704,11 @@ int WINAPI k32_GetTimeFormatA(DWORD Locale, DWORD dwFlags, const SYSTEMTIME *lpT
  */
 void kernel32_local_time(SYSTEMTIME *now);
 
+/**
+ * @brief Now, as a FILETIME, on the clock GetSystemTime reads
+ */
+FILETIME kernel32_now_filetime(void);
+
 DWORD WINAPI k32_CreateFileA(const char *lpFileName, DWORD dwDesiredAccess, DWORD dwShareMode,
                              void *lpSecurityAttributes, DWORD dwCreationDisposition,
                              DWORD dwFlagsAndAttributes, DWORD hTemplateFile);

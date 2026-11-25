@@ -12,6 +12,7 @@ extern "C" {
 #endif
 
 #include "abi.h"
+#include "phys.h"
 #include "shell32_registry.h"
 
 /* The SHELL32 exports that have a body, which the syscall table is built from. */
@@ -32,7 +33,8 @@ extern "C" {
     X(FindExecutableA)                                                                             \
     X(Shell_NotifyIconA)                                                                           \
     X(SHAppBarMessage)                                                                             \
-    X(SHGetFileInfoA)
+    X(SHGetFileInfoA)                                                                              \
+    X(SHFileOperationA)
 
 /* A file read for its icons before the gateway, as ExtractIconA reads one (ADR-189). */
 typedef struct
@@ -58,6 +60,13 @@ void shell32_extract_done(ExtractRead *read);
  */
 uint32_t shell32_extract_icon(const struct GuiCall *call, const ExtractRead *read, int32_t index,
                               uint32_t size);
+
+/**
+ * @brief Take SHFileOperationA's working memory, once, at boot
+ */
+bool shell32_file_op_boot(PhysAllocator *allocator);
+
+DWORD WINAPI sh32_SHFileOperationA(void *lpFileOp);
 
 DWORD WINAPI sh32_SHGetFileInfoA(const char *pszPath, DWORD dwFileAttributes, void *psfi,
                                  UINT cbFileInfo, UINT uFlags);

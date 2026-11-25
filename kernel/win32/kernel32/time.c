@@ -142,6 +142,22 @@ BOOL WINAPI k32_SystemTimeToFileTime(const SYSTEMTIME *lpSystemTime, FILETIME *l
     return TRUE;
 }
 
+FILETIME kernel32_now_filetime(void)
+{
+    SYSTEMTIME now;
+    CalendarTime moment;
+    uint64_t ticks = 0;
+    FILETIME file_time;
+
+    kernel32_local_time(&now);
+    to_calendar(&now, &moment);
+    (void) calendar_to_filetime(&moment, &ticks);
+    file_time.dwLowDateTime = (DWORD) ticks;
+    file_time.dwHighDateTime = (DWORD) (ticks >> 32);
+
+    return file_time;
+}
+
 BOOL WINAPI k32_FileTimeToSystemTime(const FILETIME *lpFileTime, SYSTEMTIME *lpSystemTime)
 {
     FILETIME file_time;

@@ -421,6 +421,8 @@ if(FOREVER95_GUI)
         kernel/win32/shell32/shell.c
         kernel/win32/shell32/extract.c
         kernel/win32/shell32/file_info.c
+        kernel/win32/shell32/file_op.c
+        kernel/win32/shell32/recycle.c
         kernel/win32/shell32/arrange.c
         kernel/win32/shell32/path_compact.c
         kernel/win32/shell32/unnamed.c

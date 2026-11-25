@@ -8076,10 +8076,10 @@ if(FOREVER95_GUI)
     # configuration) is not here.
     forever95_add_w95t_test(Q58REG
         "25534d2f39194a346a0f01165712a8e17a3c21019a0fd0fe853685409f5c9100"
-        REPLACE "|f=hkcr|r=0|err=61453|sub=327|val=0" "|f=hkcr|r=0|err=61453|sub=16|val=0"
+        REPLACE "|f=hkcr|r=0|err=61453|sub=327|val=0" "|f=hkcr|r=0|err=61453|sub=18|val=0"
                 "|f=hkcr|msub=51|" "|f=hkcr|msub=14|"
                 "|f=lm_classes|r=0|err=61453|sub=327|val=0"
-                "|f=lm_classes|r=0|err=61453|sub=16|val=0"
+                "|f=lm_classes|r=0|err=61453|sub=18|val=0"
                 "|f=lm_classes|msub=51|" "|f=lm_classes|msub=14|"
                 "|f=hkcc|r=0|err=61453|sub=3|val=1" "|f=hkcc|r=0|err=61453|sub=3|val=0"
                 "|f=hkcc|msub=8|mcls=0|mname=12|mdata=4" "|f=hkcc|msub=8|mcls=0|mname=0|mdata=0"
@@ -8543,26 +8543,29 @@ if(FOREVER95_GUI)
     # SHELL32's calls for files (Q85SHL2, ADR-217's probe), on a disk with a
     # Windows folder: SHGetFileInfoA for a drive, a folder, a program, a
     # document, a picture, a DLL, a batch file, an unknown type, missing files
-    # named by their attributes, and its edges. Held to the special folders'
-    # phase; the recent documents' and the bin's phases come with their calls.
+    # named by their attributes, and its edges; SHFileOperationA's deletes into
+    # the Recycle Bin, its folder, desktop.ini and INFO's records. Held to the
+    # special folders' phase; the recent documents' phase comes with its call.
     # Left out: the calls the probe found; the empty CD-ROM drive E: and the
     # Start menu's Notepad.lnk the reference machine had; SHGFI_SYSICONINDEX's
     # image lists and its lines, which COMCTL32 makes on Windows 95 and this
-    # kernel's SHELL32 does not; the recent documents' and the bin's lines.
+    # kernel's SHELL32 does not; the recent documents' lines; where INFO lies
+    # in RECYCLED's listing, which Windows 95 wrote after the probe's three
+    # calls had moved their files, and this kernel as each call ends.
     # Replaced: the types SHGFI_EXETYPE reads in this disk's stand-ins for
     # Notepad, Windows Help and the console program, which are text, and in its
-    # COMMAND.COM, which it lacks; the last
-    # error the first icon or name of a few targets left at 0. Masked: the
+    # COMMAND.COM, which it lacks; the last error the first icon or name of a
+    # few targets left at 0. Masked: the
     # pictures' depth and CRCs, the screen's depth and ours in the committed
-    # build; the system image list's
-    # index of a file's icon, which Windows 95 gives in the order it met them.
+    # build; the system image list's index of a file's icon, which Windows 95
+    # gives in the order it met them; when the files went into the bin.
     forever95_add_w95t_test(Q85SHL2
         "53df9b4f342c4f3fec07b879248c248e2a82e4e4700cd2ba6c0fd56d13e93307"
         DISK w95t_windows
         SKIP "\\|env2?\\|" "\\|time\\|p=" "\\|ord\\|" "\\|bind\\|" "\\|setup\\|"
              "\\|(rcw|rcb|rcr|rcs|rcf|rcx|kd|kdb|kdc|kdt|kr|ks|lkb|lnk|lnk2|rcd|rcl|rsr|rsv|boxes)\\|"
-             "\\|(bdel|bdir|bgone|binfo|bini|binl|bls|bpre|brf|brn|brp|brt)\\|"
-             "\\|(recent|bin)\\|missing=" "\\|il\\|" "\\|fi\\|f=[a-z]+\\|c=x[lso]\\|"
+             "\\|bls\\|n=INFO\\|"
+             "\\|recent\\|missing=" "\\|il\\|" "\\|fi\\|f=[a-z]+\\|c=x[lso]\\|"
              "\\|(fi|fic|fin|fty)\\|f=(cd|lnk)\\|"
         REPLACE "Q85SHL2|fi|f=exe|c=exe|r=0x04004550|e=0|" "Q85SHL2|fi|f=exe|c=exe|r=0|e=k|"
                 "Q85SHL2|fi|f=hlp|c=exe|r=0x030A454E|e=0|" "Q85SHL2|fi|f=hlp|c=exe|r=0|e=k|"
@@ -8572,6 +8575,7 @@ if(FOREVER95_GUI)
                 "Q85SHL2|fi|f=c|c=il|r=1|e=0|" "Q85SHL2|fi|f=c|c=il|r=1|e=k|"
                 "Q85SHL2|fi|f=bmp|c=inf|r=1|e=0|" "Q85SHL2|fi|f=bmp|c=inf|r=1|e=k|"
         MASK "(\\|fic\\|.*\\|bp=)[0-9]+(\\|cn=)0x[0-9A-F]+(\\|cm=)0x[0-9A-F]+" "\\1*\\2*\\3*"
+             "(\\|brt\\|i=[0-9]+\\|)tl=0x[0-9A-F]+\\|th=0x[0-9A-F]+" "\\1time"
              "(\\|fi\\|f=(exe|txt|bmp|dll|bat|unk|rel|missx|missu|miss|com|self|con|hlp)\\|c=[a-z]+\\|r=1\\|e=[0-9k]+\\|ic=s\\|sii=)[0-9]+" "\\1n"
         UNTIL_LINE "|phase|p=csidl"
         TIMEOUT 60

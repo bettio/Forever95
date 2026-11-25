@@ -40,7 +40,8 @@ extern "C" {
     X(FindExecutableA, 12, 186)                                                                    \
     X(Shell_NotifyIconA, 8, 250)                                                                   \
     X(SHAppBarMessage, 8, 207)                                                                     \
-    X(SHGetFileInfoA, 20, 218)
+    X(SHGetFileInfoA, 20, 218)                                                                     \
+    X(SHFileOperationA, 4, 212)
 
 /*
  * Where SHELL32 sits: in the system DLLs' range, clear of the others. Windows
