@@ -368,6 +368,34 @@ static void test_input(void)
                 take(&anything, 0, &message) == WM_LBUTTONDOWN && message.pt.x == 0);
 }
 
+/* What arrives is marked by its GetQueueStatus kind, for the waits that ask what is new. */
+static void test_arrived(void)
+{
+    reset();
+
+    GuiWindow *window = visible_window(TID);
+
+    host_expect_u32("nothing has come", queue.arrived, 0);
+    post(window->hwnd, MARK, 1);
+    host_expect_u32("a post", queue.arrived, QS_POSTMESSAGE);
+    queue.arrived = 0;
+    input(window->hwnd, WM_MOUSEMOVE, 1, 1);
+    input(window->hwnd, WM_MOUSEMOVE, 2, 2);
+    host_expect_u32("a move, folded into the last or not", queue.arrived, QS_MOUSEMOVE);
+    input(window->hwnd, WM_RBUTTONUP, 2, 2);
+    host_expect_u32("then a button", queue.arrived, QS_MOUSEMOVE | QS_MOUSEBUTTON);
+    queue.arrived = 0;
+    input(window->hwnd, WM_KEYDOWN, 0, 0);
+    host_expect_u32("a key", queue.arrived, QS_KEY);
+    host_expect_u32("a double-click is a button", gui_queue_input_kind(WM_MBUTTONDBLCLK),
+                    QS_MOUSEBUTTON);
+    host_expect_u32("a character is a key", gui_queue_input_kind(WM_SYSCHAR), QS_KEY);
+
+    host_expect("no paint is pending", !gui_queue_paint_pending(&queue, &windows));
+    invalidate(window);
+    host_expect("then one is", gui_queue_paint_pending(&queue, &windows));
+}
+
 /* What is posted, or a quit, keeps the system's input waiting, as far as the filter takes it. */
 static void test_ahead_of_input(void)
 {
@@ -500,6 +528,7 @@ void test_gui_queue(void)
     test_filters();
     test_child_paint();
     test_input();
+    test_arrived();
     test_look();
     test_overflow();
     test_notices();

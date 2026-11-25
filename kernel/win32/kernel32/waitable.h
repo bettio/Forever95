@@ -48,6 +48,34 @@ typedef struct
     WaitQueue *queue;
 } Waitable;
 
+/* MAXIMUM_WAIT_OBJECTS. */
+#define WAITABLE_MAX 64U
+
+/* The handles of one wait, each seen as something to wait for. */
+typedef struct
+{
+    Waitable waitables[WAITABLE_MAX];
+    uint32_t count;
+} WaitMany;
+
+/**
+ * @brief See each of a wait's handles as something to wait for
+ *
+ * Every handle is checked, then that no object is named twice, before any
+ * state is looked at; the last error says what failed (6 or 87).
+ *
+ * @param handles count handles, in the kernel's memory
+ * @return false when the wait cannot be made
+ */
+bool waitable_prepare(const uint32_t *handles, uint32_t count, WaitMany *many);
+
+/**
+ * @brief Take the lowest signalled object, or with all every one at once
+ *
+ * @return WAIT_OBJECT_0 + its index, WAIT_OBJECT_0 for all, or WAIT_TIMEOUT with nothing taken
+ */
+uint32_t waitable_try(const WaitMany *many, bool all);
+
 /**
  * @brief Give an object to the waiter that has waited longest for it
  *

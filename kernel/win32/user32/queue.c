@@ -14,6 +14,7 @@
 #include "thread.h"
 #include "user32_internal.h"
 #include "wait_queue.h"
+#include "waitable.h"
 
 /*
  * One queue per thread that has used messages, made the first time it does.
@@ -479,6 +480,7 @@ static bool send_and_wait(GuiCall *call, GuiQueue *own, GuiQueue *target, User32
         sends_head[slot] = send;
     }
     sends_tail[slot] = send;
+    target->arrived |= QS_SENDMESSAGE;
     wake(target);
 
     while (send->state == SendQueued || send->state == SendAnswering) {
@@ -778,6 +780,61 @@ bool user32_take_due_timer(const GuiCall *call, MSG *timer_out)
 }
 
 /*
+ * What the queue holds now, as GetQueueStatus's QS_ kinds: what is posted,
+ * sent, claimed or waiting at the front of the system's input for this
+ * thread, a timer due, a window to paint.
+ */
+static uint32_t queue_present(GuiQueue *queue)
+{
+    uint32_t present = user32_input_waiting_kind(queue->tid);
+    uint32_t due = 0;
+
+    if (queue->posted_count != 0 || queue->quit) {
+        present |= QS_POSTMESSAGE;
+    }
+    if (sends_head[queue - queues] != NULL) {
+        present |= QS_SENDMESSAGE;
+    }
+    for (uint32_t offset = 0; offset < queue->input_count; offset++) {
+        uint32_t slot = (queue->input_head + offset) % GUI_QUEUE_INPUT_CAPACITY;
+
+        present |= gui_queue_input_kind(queue->input[slot].message);
+    }
+    gui_lock();
+    if (gui_queue_next_due(queue, &due) && (int32_t) (due - scheduler_ticks()) <= 0) {
+        present |= QS_TIMER;
+    }
+    if (gui_queue_paint_pending(queue, &user32_desktop()->windows)) {
+        present |= QS_PAINT;
+    }
+    gui_unlock();
+
+    return present;
+}
+
+/*
+ * What came since the thread last looked: what arrived, and what is there
+ * now that was not then. Only that wakes MsgWaitForMultipleObjects: a post a
+ * PeekMessage saw does not, a send pending from before does (Q98WAIT2
+ * post_peek, send_pend).
+ */
+static uint32_t queue_new(GuiQueue *queue, uint32_t present)
+{
+    return queue->arrived | (present & ~queue->seen);
+}
+
+/*
+ * A look at the queue, by GetMessage, PeekMessage or GetQueueStatus, makes
+ * all it holds old, input it claimed into the queue as it looked included
+ * (Q98WAIT2 key_peek).
+ */
+static void mark_seen(GuiQueue *queue)
+{
+    queue->seen = queue_present(queue);
+    queue->arrived = 0;
+}
+
+/*
  * Pointer input waiting in the machine's ring is routed first: this is a
  * safe point. What another thread left for this one's windows is delivered
  * next, each notice to its window's procedure, whatever the filter asks for,
@@ -831,6 +888,8 @@ static bool look(GuiCall *call, GuiQueue *queue, const GuiFilter *filter, bool r
             (out->message == WM_QUIT || out->message == WM_PAINT || out->message == WM_TIMER)) {
             out->pt = pointer_now();
         }
+
+        mark_seen(queue);
 
         return taken;
     }
@@ -1352,4 +1411,98 @@ LONG WINAPI u32_GetMessageTime(void)
     gui_gateway_leave(&call);
 
     return time;
+}
+
+/*
+ * The kinds present in the high word, the new ones in the low word (Q98WAIT2:
+ * a post 0x00080008, a key 0x00010001, a send 0x00400040), each only as
+ * flags asks; the look makes them old.
+ */
+DWORD WINAPI u32_GetQueueStatus(UINT flags)
+{
+    GuiCall call;
+    DWORD answer = 0;
+
+    gui_gateway_enter(&call, GuiOpQueueStatus);
+
+    GuiQueue *queue = caller_queue(&call, true);
+
+    if (queue != NULL) {
+        user32_route_input();
+
+        uint32_t present = queue_present(queue);
+
+        answer = ((present & flags) << 16) | (queue_new(queue, present) & flags);
+        mark_seen(queue);
+    }
+
+    gui_gateway_leave(&call);
+
+    return answer;
+}
+
+#define MSG_WAIT_MAX_OBJECTS 63U
+#define ERROR_INVALID_EVENT_COUNT 151U
+
+/*
+ * Run 11's Q98WAIT2, case by case: input new since the thread last looked,
+ * of a kind the mask names, answers WAIT_OBJECT_0 + nCount, and wins over a
+ * signalled object; a wait for all is met by that input alone and never by
+ * the objects; nothing is dispatched; up to 63 objects (64 → 151), checked
+ * as WaitForMultipleObjects checks them. The wait looks again every tick
+ * until its time is up, which is when Windows 95 answers too: 10 ms after
+ * the cause (an event set at 60 ms answers at 70).
+ */
+DWORD WINAPI u32_MsgWaitForMultipleObjects(DWORD nCount, const DWORD *pHandles, BOOL fWaitAll,
+                                           DWORD dwMilliseconds, DWORD dwWakeMask)
+{
+    if (nCount > MSG_WAIT_MAX_OBJECTS) {
+        thread_set_last_error(ERROR_INVALID_EVENT_COUNT);
+        return WAIT_FAILED;
+    }
+
+    DWORD handles[MSG_WAIT_MAX_OBJECTS];
+    WaitMany many;
+
+    if (nCount != 0 && !process_copy_in(handles, pHandles, nCount * sizeof(DWORD))) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return WAIT_FAILED;
+    }
+    if (!waitable_prepare(handles, nCount, &many)) {
+        return WAIT_FAILED;
+    }
+
+    GuiCall call;
+    DWORD answer = WAIT_TIMEOUT;
+    uint32_t ticks = (dwMilliseconds + MILLISECONDS_PER_TICK - 1U) / MILLISECONDS_PER_TICK;
+    uint32_t deadline = scheduler_ticks() + ticks;
+
+    gui_gateway_enter(&call, GuiOpMsgWait);
+
+    GuiQueue *queue = caller_queue(&call, true);
+
+    for (;;) {
+        if (queue != NULL) {
+            user32_route_input();
+            if ((queue_new(queue, queue_present(queue)) & dwWakeMask) != 0) {
+                answer = WAIT_OBJECT_0 + nCount;
+                break;
+            }
+        }
+        if (fWaitAll == FALSE && nCount != 0) {
+            answer = waitable_try(&many, false);
+            if (answer != WAIT_TIMEOUT) {
+                break;
+            }
+        }
+        if (dwMilliseconds != INFINITE && (int32_t) (deadline - scheduler_ticks()) <= 0) {
+            answer = WAIT_TIMEOUT;
+            break;
+        }
+        gui_gateway_sleep(&call, 1);
+    }
+
+    gui_gateway_leave(&call);
+
+    return answer;
 }

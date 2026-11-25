@@ -27,8 +27,12 @@ extern "C" {
  * a thread waiting on it, a view of it.
  */
 
-/* Events, mutexes, semaphores and mappings across every process, a few each for sixteen. */
-#define SHARED_OBJECTS_CAPACITY 128U
+/*
+ * Events, mutexes, semaphores and mappings across every process. Run 11's
+ * Q98WAIT2 holds 130 events at once, 65 in each of two processes, as a wait
+ * on many objects invites; Windows 95's own bound is far above it.
+ */
+#define SHARED_OBJECTS_CAPACITY 512U
 
 /*
  * The terminator included, as the loader's name arguments are: a longer name

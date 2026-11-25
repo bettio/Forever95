@@ -29,6 +29,7 @@ bool gui_queue_post(GuiQueue *queue, const MSG *message)
 
     queue->posted[slot] = *message;
     queue->posted_count++;
+    queue->arrived |= QS_POSTMESSAGE;
 
     return true;
 }
@@ -40,6 +41,7 @@ bool gui_queue_input(GuiQueue *queue, const MSG *input)
 
         if (queue->input[tail].message == WM_MOUSEMOVE && queue->input[tail].hwnd == input->hwnd) {
             queue->input[tail] = *input;
+            queue->arrived |= QS_MOUSEMOVE;
             return true;
         }
     }
@@ -51,6 +53,7 @@ bool gui_queue_input(GuiQueue *queue, const MSG *input)
 
     queue->input[(queue->input_head + queue->input_count) % GUI_QUEUE_INPUT_CAPACITY] = *input;
     queue->input_count++;
+    queue->arrived |= gui_queue_input_kind(input->message);
 
     return true;
 }
@@ -434,4 +437,23 @@ bool gui_queue_look(GuiQueue *queue, GuiWindows *windows, const GuiFilter *filte
     bool input;
 
     return take(queue, windows, filter, now, time, false, out, &input);
+}
+
+uint32_t gui_queue_input_kind(uint32_t message)
+{
+    if (message == WM_MOUSEMOVE) {
+        return QS_MOUSEMOVE;
+    }
+    if (message >= WM_MOUSEMOVE && message <= WM_MBUTTONDBLCLK) {
+        return QS_MOUSEBUTTON;
+    }
+
+    return QS_KEY;
+}
+
+bool gui_queue_paint_pending(const GuiQueue *queue, GuiWindows *windows)
+{
+    const GuiFilter anything = {0, 0, 0};
+
+    return paint_candidate(queue, windows, &anything) != NULL;
 }

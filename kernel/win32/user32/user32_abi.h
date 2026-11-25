@@ -712,6 +712,18 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define IDC_NO 32648U
 #define IDC_APPSTARTING 32650U
 
+/* GetQueueStatus's and MsgWaitForMultipleObjects's kinds of what a queue holds. */
+#define QS_KEY 0x0001U
+#define QS_MOUSEMOVE 0x0002U
+#define QS_MOUSEBUTTON 0x0004U
+#define QS_POSTMESSAGE 0x0008U
+#define QS_TIMER 0x0010U
+#define QS_PAINT 0x0020U
+#define QS_SENDMESSAGE 0x0040U
+#define QS_HOTKEY 0x0080U
+#define QS_INPUT (QS_KEY | QS_MOUSEMOVE | QS_MOUSEBUTTON)
+#define QS_ALLINPUT (QS_INPUT | QS_POSTMESSAGE | QS_TIMER | QS_PAINT | QS_HOTKEY | QS_SENDMESSAGE)
+
 #ifdef __cplusplus
 }
 #endif

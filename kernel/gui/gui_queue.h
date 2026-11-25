@@ -104,6 +104,12 @@ typedef struct GuiQueue
     GuiCaret caret;
     /* And one cursor: what SetCursor set last, which GetCursor answers (Q37ICON setcursor). */
     uint32_t cursor;
+    /*
+     * GetQueueStatus's QS_ kinds that came since the thread last looked at
+     * its queue, and the kinds it held then (run 11's Q98WAIT2).
+     */
+    uint32_t arrived;
+    uint32_t seen;
 } GuiQueue;
 
 /* What GetMessageA's last three arguments ask for; all zero asks for anything. */
@@ -219,6 +225,16 @@ void gui_queue_forget_window(GuiQueue *queue, uint32_t hwnd);
  * @return false when no timer runs
  */
 bool gui_queue_next_due(const GuiQueue *queue, uint32_t *due_out);
+
+/**
+ * @brief The QS_ kind of an input message: a key, a move or a button
+ */
+uint32_t gui_queue_input_kind(uint32_t message);
+
+/**
+ * @brief Whether one of the thread's shown windows wants WM_PAINT
+ */
+bool gui_queue_paint_pending(const GuiQueue *queue, GuiWindows *windows);
 
 /**
  * @brief Take the next message the filter allows, without waiting

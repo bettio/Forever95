@@ -306,7 +306,9 @@ extern "C" {
     X(MenuItemFromPoint, 16, 385)                                                                  \
     X(HiliteMenuItem, 16, 316)                                                                     \
     X(VkKeyScanA, 4, 562)                                                                          \
-    X(WaitForInputIdle, 8, 567)
+    X(WaitForInputIdle, 8, 567)                                                                    \
+    X(GetQueueStatus, 4, 280)                                                                      \
+    X(MsgWaitForMultipleObjects, 20, 397)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

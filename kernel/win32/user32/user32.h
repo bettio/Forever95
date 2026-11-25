@@ -293,7 +293,9 @@ extern "C" {
     X(MenuItemFromPoint)                                                                           \
     X(HiliteMenuItem)                                                                              \
     X(VkKeyScanA)                                                                                  \
-    X(WaitForInputIdle)
+    X(WaitForInputIdle)                                                                            \
+    X(GetQueueStatus)                                                                              \
+    X(MsgWaitForMultipleObjects)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -496,6 +498,11 @@ LONG WINAPI u32_MenuItemFromPoint(DWORD hWnd, DWORD hMenu, LONG x, LONG y);
 BOOL WINAPI u32_HiliteMenuItem(DWORD hWnd, DWORD hMenu, DWORD uIDHiliteItem, DWORD uHilite);
 DWORD WINAPI u32_VkKeyScanA(DWORD ch);
 DWORD WINAPI u32_WaitForInputIdle(DWORD hProcess, DWORD dwMilliseconds);
+
+DWORD WINAPI u32_GetQueueStatus(UINT flags);
+
+DWORD WINAPI u32_MsgWaitForMultipleObjects(DWORD nCount, const DWORD *pHandles, BOOL fWaitAll,
+                                           DWORD dwMilliseconds, DWORD dwWakeMask);
 DWORD WINAPI u32_GetClassLongA(DWORD hWnd, LONG nIndex);
 DWORD WINAPI u32_SetClassLongA(DWORD hWnd, LONG nIndex, LONG dwNewLong);
 BOOL WINAPI u32_SetPropA(DWORD hWnd, const char *lpString, DWORD hData);

@@ -113,7 +113,9 @@ typedef enum
     X(GuiOpConsoleKey, GuiClassSyncQuery)                                                          \
     X(GuiOpSettings, GuiClassSyncMutation)                                                         \
     X(GuiOpShowWindowWait, GuiClassSyncMutation | GuiClassBlockingWait | GuiClassClientCallback)   \
-    X(GuiOpInputIdle, GuiClassSyncQuery | GuiClassBlockingWait)
+    X(GuiOpInputIdle, GuiClassSyncQuery | GuiClassBlockingWait)                                    \
+    X(GuiOpQueueStatus, GuiClassSyncQuery | GuiClassSyncMutation)                                  \
+    X(GuiOpMsgWait, GuiClassSyncQuery | GuiClassSyncMutation | GuiClassBlockingWait)
 
 #define GUI_OP_ENUM(op, classes) op,
 

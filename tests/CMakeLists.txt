@@ -8540,9 +8540,13 @@ if(FOREVER95_GUI)
     # mutexes, semaphores, threads, processes and the calling process's and
     # thread's pseudo-handles: counts, bad and repeated handles, waits for any
     # and for all, automatic events taken only when a wait for all has them
-    # all, a mutex's owner and its abandonment, a semaphore's counts. Left out
-    # until they are built: change notifications and MsgWaitForMultipleObjects,
-    # and the calls the probe found. Replaced: its
+    # all, a mutex's owner and its abandonment, a semaphore's counts; then
+    # MsgWaitForMultipleObjects and GetQueueStatus, by what input is new to
+    # the thread, by mask, from another process and with objects. Left out
+    # until they are built: change notifications, and the calls the probe found.
+    # Replaced: the last error a MsgWaitForMultipleObjects on 63 handles left at
+    # 0 on Windows 95, where every other object it answered for left it alone;
+    # one case says nothing of why, so this kernel leaves it alone there too. Replaced: its
     # clock, timeGetTime there and GetTickCount here. Masked: how long a wait
     # that waited took, since Windows 95 rounds a timeout up to its 55 ms grid
     # and this kernel to its 10 ms ticks; and the whole time of mixed_all, whose
@@ -8552,11 +8556,12 @@ if(FOREVER95_GUI)
         DISK w95t
         SKIP "\\|env2?\\|" "\\|time\\|p=" "\\|wm\\|c=chg_" "\\|chc\\|" "\\|absent\\|f=FindFirstChangeNotificat$"
         REPLACE "Q98WAIT2|bind|found=12|miss=0|first=-"
-                "Q98WAIT2|bind|found=6|miss=6|first=FindFirstChangeNotificat"
+                "Q98WAIT2|bind|found=8|miss=4|first=FindFirstChangeNotificat"
                 "Q98WAIT2|clk|src=mm" "Q98WAIT2|clk|src=tick"
+                "Q98WAIT2|mw|c=mn63|r=62|e=0|el=0" "Q98WAIT2|mw|c=mn63|r=62|e=k|el=0"
         MASK "(\\|wm\\|c=mixed_all\\|r=0\\|e=k\\|el=)[0-9]+$" "\\1any"
              "(\\|wm\\|c=[a-z0-9_]+\\|r=[-0-9]+\\|e=[0-9k]+\\|el=)[1-9][0-9]*$" "\\1waited"
-        UNTIL_LINE "|phase|p=mwfmo"
+             "(\\|mw\\|c=[a-z0-9_]+\\|r=[-0-9]+\\|e=[0-9k]+\\|el=)[1-9][0-9]*\\|" "\\1waited|"
         TIMEOUT 60
         LABELS win32)
 

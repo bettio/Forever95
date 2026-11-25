@@ -201,6 +201,20 @@ void user32_route_input(void)
     user32_caret_blink();
 }
 
+uint32_t user32_input_waiting_kind(uint32_t tid)
+{
+    const GuiInputRecord *head = gui_input_queue_peek(&user32_desktop()->input);
+    uint32_t message = 0;
+
+    if (head == NULL) {
+        return 0;
+    }
+
+    const GuiWindow *target = target_of(head, &message);
+
+    return target != NULL && target->owner_tid == tid ? gui_queue_input_kind(message) : 0;
+}
+
 /*
  * One record at a time, and only when it is for one of the caller's own
  * windows: a thread that takes its record and acts on it, taking the

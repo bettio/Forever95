@@ -557,6 +557,12 @@ void user32_set_focus(const GuiCall *call, uint32_t hwnd);
 /* Take the front of the system's input, if it is for one of the caller's windows. */
 void user32_claim_input(const GuiCall *call, GuiQueue *queue);
 
+/**
+ * @brief The QS_ kind of the record at the front of the system's input when
+ *        it is for a window of a thread's, or 0
+ */
+uint32_t user32_input_waiting_kind(uint32_t tid);
+
 /* Make raw input into what its window is told, on the window's own thread. */
 bool user32_cook_input(const GuiCall *call, MSG *message);
 

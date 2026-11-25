@@ -18,8 +18,7 @@
 #include "thread.h"
 #include "waitable.h"
 
-/* MAXIMUM_WAIT_OBJECTS. */
-#define WAIT_MANY_MAX 64U
+#define WAIT_MANY_MAX WAITABLE_MAX
 
 /* The scheduler's tick, as the other waits count it. */
 #define MILLISECONDS_PER_TICK 10U
@@ -152,12 +151,6 @@ static bool waitable_shared(const Waitable *waitable)
            waitable->kind == WaitableSemaphore;
 }
 
-typedef struct
-{
-    Waitable waitables[WAIT_MANY_MAX];
-    uint32_t count;
-} WaitMany;
-
 /* A shared object can go away under a wait when its last handle closes, and a console likewise. */
 static void wait_many_hold(WaitMany *many)
 {
@@ -188,7 +181,7 @@ static void wait_many_release(void *context)
  * every one is for a wait for all, each taken; or WAIT_TIMEOUT. Nothing is
  * taken when a wait for all cannot have them all (Q98WAIT2 auto_all2).
  */
-static DWORD wait_many_try(const WaitMany *many, bool all)
+uint32_t waitable_try(const WaitMany *many, bool all)
 {
     for (uint32_t i = 0; i < many->count; i++) {
         bool ready = waitable_ready(&many->waitables[i]);
@@ -222,6 +215,27 @@ static uint32_t wait_many_ticks(DWORD milliseconds)
            (milliseconds % MILLISECONDS_PER_TICK != 0 ? 1 : 0);
 }
 
+bool waitable_prepare(const uint32_t *handles, uint32_t count, WaitMany *many)
+{
+    many->count = count;
+    for (uint32_t i = 0; i < count; i++) {
+        if (!waitable_find(handles[i], &many->waitables[i])) {
+            thread_set_last_error(ERROR_INVALID_HANDLE);
+            return false;
+        }
+    }
+    for (uint32_t i = 0; i < count; i++) {
+        for (uint32_t j = 0; j < i; j++) {
+            if (many->waitables[i].object == many->waitables[j].object) {
+                thread_set_last_error(ERROR_INVALID_PARAMETER);
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
 /*
  * Windows 95 checks the count, then every handle, then that no object is
  * named twice, by one handle or by two, before it looks at any state
@@ -231,24 +245,13 @@ static uint32_t wait_many_ticks(DWORD milliseconds)
  */
 static DWORD wait_many(const DWORD *handles, uint32_t nCount, bool all, DWORD dwMilliseconds)
 {
-    WaitMany many = {.count = nCount};
+    WaitMany many;
 
-    for (uint32_t i = 0; i < nCount; i++) {
-        if (!waitable_find(handles[i], &many.waitables[i])) {
-            thread_set_last_error(ERROR_INVALID_HANDLE);
-            return WAIT_FAILED;
-        }
-    }
-    for (uint32_t i = 0; i < nCount; i++) {
-        for (uint32_t j = 0; j < i; j++) {
-            if (many.waitables[i].object == many.waitables[j].object) {
-                thread_set_last_error(ERROR_INVALID_PARAMETER);
-                return WAIT_FAILED;
-            }
-        }
+    if (!waitable_prepare(handles, nCount, &many)) {
+        return WAIT_FAILED;
     }
 
-    DWORD result = wait_many_try(&many, all);
+    DWORD result = waitable_try(&many, all);
 
     if (result != WAIT_TIMEOUT || dwMilliseconds == 0) {
         return result;
@@ -280,7 +283,7 @@ static DWORD wait_many(const DWORD *handles, uint32_t nCount, bool all, DWORD dw
             result = WAIT_OBJECT_0 + wait_queue_taken_by(thread_current());
             break;
         }
-        result = wait_many_try(&many, all);
+        result = waitable_try(&many, all);
         if (result != WAIT_TIMEOUT) {
             break;
         }
