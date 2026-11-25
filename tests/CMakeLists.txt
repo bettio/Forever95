@@ -8536,6 +8536,32 @@ if(FOREVER95_GUI)
         TIMEOUT 60
         LABELS win32)
 
+    # WaitForMultipleObjects (Q98WAIT2, Q98WAIT.EXE /waits, ADR-223) on events,
+    # threads, processes and the calling process's and thread's pseudo-handles:
+    # counts, bad and repeated handles, waits for any and for all, automatic
+    # events taken only when a wait for all has them all. Left out until they
+    # are built: mutexes, semaphores, change notifications and
+    # MsgWaitForMultipleObjects, and the calls the probe found. Replaced: its
+    # clock, timeGetTime there and GetTickCount here. Masked: how long a wait
+    # that waited took, since Windows 95 rounds a timeout up to its 55 ms grid
+    # and this kernel to its 10 ms ticks; and the whole time of mixed_all, whose
+    # child Windows 95 had not yet ended.
+    forever95_add_w95t_test(Q98WAIT2
+        "9fba220e1b8ce4f5e1ad27c8674f1224e3879cf68355053e4c2f3f9c7b6f49e0"
+        DISK w95t
+        SKIP "\\|env2?\\|" "\\|time\\|p=" "\\|absent\\|f=Create(Mutex|Semaphore)A$"
+             "\\|(wm|mr)\\|c=(mtx_[a-z0-9]+|free|own|aband|ab0|aball)\\|"
+             "\\|(wm|sr)\\|c=(sem[a-z0-9_]*|rel[12]|left)\\|" "\\|sr\\|c=left\\|"
+             "\\|wm\\|c=chg_" "\\|chc\\|" "\\|absent\\|f=FindFirstChangeNotificat$"
+        REPLACE "Q98WAIT2|bind|found=12|miss=0|first=-"
+                "Q98WAIT2|bind|found=2|miss=10|first=FindFirstChangeNotificat"
+                "Q98WAIT2|clk|src=mm" "Q98WAIT2|clk|src=tick"
+        MASK "(\\|wm\\|c=mixed_all\\|r=0\\|e=k\\|el=)[0-9]+$" "\\1any"
+             "(\\|wm\\|c=[a-z0-9_]+\\|r=[-0-9]+\\|e=[0-9k]+\\|el=)[1-9][0-9]*$" "\\1waited"
+        UNTIL_LINE "|phase|p=mwfmo"
+        TIMEOUT 60
+        LABELS win32)
+
     # The old-style Open box (Q93OPEN, Q93WRAR.EXE /oldopen), COMDLG32.DLL's in
     # ring 3 (ADR-209): WinRAR's template with its hook, a folder opened, OK and
     # Cancel, and the standard template with a hook. Left out: the WM_PARENTNOTIFY

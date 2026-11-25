@@ -281,6 +281,7 @@ add_library(forever95_core OBJECT
     kernel/win32/kernel32/loader.c
     kernel/win32/kernel32/sync.c
     kernel/win32/kernel32/thread.c
+    kernel/win32/kernel32/wait_many.c
     kernel/win32/kernel32/time.c
     kernel/win32/kernel32/disk.c
     kernel/win32/kernel32/search.c

@@ -347,7 +347,9 @@ extern "C" {
     X(GetThreadPriority, 4, 420)                                                                   \
     X(SetPriorityClass, 8, 662)                                                                    \
     X(GetPriorityClass, 4, 363)                                                                    \
-    X(LoadLibraryExA, 12, 498)
+    X(LoadLibraryExA, 12, 498)                                                                     \
+    X(WaitForMultipleObjects, 16, 723)                                                             \
+    X(WaitForMultipleObjectsEx, 20, 724)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

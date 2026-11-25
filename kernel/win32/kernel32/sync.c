@@ -13,6 +13,7 @@
 #include "shared_objects.h"
 #include "thread.h"
 #include "user_access.h"
+#include "waitable.h"
 
 /*
  * A critical section is laid out as Windows 95 lays it out (Q42SYS cs): its
@@ -277,9 +278,7 @@ BOOL WINAPI k32_SetEvent(DWORD hEvent)
         while ((waiter = wait_queue_pop(&event->waiters)) != NULL) {
             scheduler_wake(waiter, WAIT_OBJECT_0);
         }
-    } else if ((waiter = wait_queue_pop(&event->waiters)) != NULL) {
-        scheduler_wake(waiter, WAIT_OBJECT_0);
-    } else {
+    } else if (!waitable_hand_off(&event->waiters)) {
         event->signalled = true;
     }
 

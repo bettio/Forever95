@@ -481,6 +481,12 @@ BOOL WINAPI k32_GetExitCodeThread(DWORD hThread, DWORD *lpExitCode);
 
 DWORD WINAPI k32_WaitForSingleObject(DWORD hHandle, DWORD dwMilliseconds);
 
+DWORD WINAPI k32_WaitForMultipleObjects(DWORD nCount, const DWORD *lpHandles, BOOL bWaitAll,
+                                        DWORD dwMilliseconds);
+
+DWORD WINAPI k32_WaitForMultipleObjectsEx(DWORD nCount, const DWORD *lpHandles, BOOL bWaitAll,
+                                          DWORD dwMilliseconds, BOOL bAlertable);
+
 DWORD WINAPI k32_TlsAlloc(void);
 
 BOOL WINAPI k32_TlsFree(DWORD dwTlsIndex);

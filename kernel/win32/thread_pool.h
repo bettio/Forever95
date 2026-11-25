@@ -68,7 +68,9 @@ typedef enum
     /* A component's wait for its next event, until one comes (ADR-176). */
     ThreadWaitComponent,
     /* Init's wait for a component of the boot's list to end (ADR-184). */
-    ThreadWaitEnds
+    ThreadWaitEnds,
+    /* WaitForMultipleObjects, until one or all are signalled or the time runs out (ADR-223). */
+    ThreadWaitMany
 } thread_wait_kind_t;
 
 /*
@@ -95,6 +97,14 @@ typedef struct
     void *object;
     /* The console a ThreadWaitConsole wait holds a reference to, for the same reason. */
     void *console;
+    /*
+     * What a ThreadWaitMany wait holds, on the waiter's own kernel stack, and
+     * how to give it back: a thread destroyed in the wait gives it back then.
+     */
+    void *many;
+    void (*many_release)(void *many);
+    /* Whether a ThreadWaitMany wait is for all of its objects, which no signal hands one to. */
+    bool all;
     /*
      * The request slot of a drive's volume the thread holds from taking it to
      * giving it back, waiting or not (volume.h): a thread destroyed holding

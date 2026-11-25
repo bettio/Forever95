@@ -185,6 +185,11 @@ static void release_waited_object(Thread *thread)
         console_release(thread->wait.console);
         thread->wait.console = NULL;
     }
+    if (thread->wait.many != NULL) {
+        thread->wait.many_release(thread->wait.many);
+        thread->wait.many = NULL;
+        thread->wait.many_release = NULL;
+    }
 }
 
 /*
@@ -577,6 +582,30 @@ bool thread_wait_for_console(Console *console, uint32_t ticks)
     scheduler_block();
 
     release_waited_object(current_thread);
+
+    return !wait->timed_out;
+}
+
+bool thread_wait_for_many(WaitBlock *blocks, WaitQueue *const *queues, uint32_t count, bool all,
+                          uint32_t ticks, void *many, void (*many_release)(void *many))
+{
+    ThreadWait *wait = &current_thread->wait;
+
+    wait_queue_push_many(current_thread, blocks, queues, count);
+    wait->many = many;
+    wait->many_release = many_release;
+    wait->all = all;
+    wait->kind = ThreadWaitMany;
+    wait->target = 0;
+    wait->timed_out = false;
+    wait->has_deadline = ticks != THREAD_NO_DEADLINE;
+    wait->deadline = scheduler_ticks() + ticks;
+    scheduler_block();
+
+    /* What it holds goes back with the wait's own end, not here. */
+    wait->many = NULL;
+    wait->many_release = NULL;
+    wait->all = false;
 
     return !wait->timed_out;
 }

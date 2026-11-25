@@ -1,0 +1,280 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/* STYLE EXCEPTION: entry points keep the Windows spelling of the API they
+ * implement, so the export table and the implementation read alike.
+ */
+
+#include "kernel32.h"
+
+#include "console.h"
+#include "handle_table.h"
+#include "process.h"
+#include "scheduler.h"
+#include "shared_objects.h"
+#include "thread.h"
+#include "waitable.h"
+
+/* MAXIMUM_WAIT_OBJECTS. */
+#define WAIT_MANY_MAX 64U
+
+/* The scheduler's tick, as the other waits count it. */
+#define MILLISECONDS_PER_TICK 10U
+
+/* Windows 95's answer to a count of 0 or past the maximum (Q98WAIT2 n0, n65). */
+#define ERROR_INVALID_EVENT_COUNT 151U
+
+bool waitable_hand_off(WaitQueue *queue)
+{
+    Thread *waiter;
+
+    while ((waiter = wait_queue_first(queue)) != NULL) {
+        bool all = waiter->wait.kind == ThreadWaitMany && waiter->wait.all;
+
+        wait_queue_pop(queue);
+        if (!all) {
+            scheduler_wake(waiter, WAITABLE_HANDED);
+            return true;
+        }
+        scheduler_wake(waiter, WAIT_OBJECT_0);
+    }
+
+    return false;
+}
+
+/*
+ * A handle Windows 95 waits on, or false for one it answers 6 for. The
+ * pseudo-handles of the calling process and thread are waited on and never
+ * signalled (Q98WAIT2 self, selfthr), while INVALID_HANDLE_VALUE, which is
+ * not Windows 95's process pseudo-handle, names nothing (minus1).
+ */
+static bool waitable_find(DWORD handle, Waitable *out)
+{
+    ProcessHandles *handles = process_handles();
+    SharedObject *event = handle_table_find_object(handles, handle, Win32HandleEvent);
+
+    if (event != NULL) {
+        *out = (Waitable) {WaitableEvent, event, &event->as.event.waiters};
+        return true;
+    }
+
+    Win32Process *process = handle == K32_PSEUDO_PROCESS
+                                ? process_current()
+                                : handle_table_find_process(handles, handle);
+
+    if (process != NULL) {
+        *out = (Waitable) {WaitableProcess, process, process_ended_queue(process)};
+        return true;
+    }
+
+    Thread *thread =
+        handle == K32_PSEUDO_THREAD ? thread_current() : handle_table_find_thread(handles, handle);
+
+    if (thread != NULL) {
+        *out = (Waitable) {WaitableThread, thread, &thread->ended};
+        return true;
+    }
+
+    Console *console = k32_console_input(handle);
+
+    if (console != NULL) {
+        *out = (Waitable) {WaitableConsole, console, &console->readers};
+        return true;
+    }
+
+    return false;
+}
+
+static bool waitable_ready(const Waitable *waitable)
+{
+    switch (waitable->kind) {
+    case WaitableEvent:
+        return ((const SharedObject *) waitable->object)->as.event.signalled;
+    case WaitableProcess:
+        return !process_running(waitable->object);
+    case WaitableThread:
+        return ((const Thread *) waitable->object)->state == ThreadTerminated;
+    case WaitableConsole:
+    default:
+        return console_input_count(&((const Console *) waitable->object)->input) != 0;
+    }
+}
+
+static void waitable_take(const Waitable *waitable)
+{
+    if (waitable->kind == WaitableEvent) {
+        SharedEvent *event = &((SharedObject *) waitable->object)->as.event;
+
+        if (!event->manual_reset) {
+            event->signalled = false;
+        }
+    }
+}
+
+typedef struct
+{
+    Waitable waitables[WAIT_MANY_MAX];
+    uint32_t count;
+} WaitMany;
+
+/* An event can go away under a wait when its last handle closes, and a console likewise. */
+static void wait_many_hold(WaitMany *many)
+{
+    for (uint32_t i = 0; i < many->count; i++) {
+        if (many->waitables[i].kind == WaitableEvent) {
+            shared_objects_hold(many->waitables[i].object);
+        } else if (many->waitables[i].kind == WaitableConsole) {
+            console_hold(many->waitables[i].object);
+        }
+    }
+}
+
+static void wait_many_release(void *context)
+{
+    WaitMany *many = context;
+
+    for (uint32_t i = 0; i < many->count; i++) {
+        if (many->waitables[i].kind == WaitableEvent) {
+            shared_objects_release(shared_objects_machine(), many->waitables[i].object);
+        } else if (many->waitables[i].kind == WaitableConsole) {
+            console_release(many->waitables[i].object);
+        }
+    }
+}
+
+/*
+ * The lowest index that is signalled for a wait for any, taken; 0 when
+ * every one is for a wait for all, each taken; or WAIT_TIMEOUT. Nothing is
+ * taken when a wait for all cannot have them all (Q98WAIT2 auto_all2).
+ */
+static DWORD wait_many_try(const WaitMany *many, bool all)
+{
+    for (uint32_t i = 0; i < many->count; i++) {
+        bool ready = waitable_ready(&many->waitables[i]);
+
+        if (!all && ready) {
+            waitable_take(&many->waitables[i]);
+            return WAIT_OBJECT_0 + i;
+        }
+        if (all && !ready) {
+            return WAIT_TIMEOUT;
+        }
+    }
+
+    if (!all) {
+        return WAIT_TIMEOUT;
+    }
+    for (uint32_t i = 0; i < many->count; i++) {
+        waitable_take(&many->waitables[i]);
+    }
+
+    return WAIT_OBJECT_0;
+}
+
+static uint32_t wait_many_ticks(DWORD milliseconds)
+{
+    if (milliseconds == INFINITE) {
+        return THREAD_NO_DEADLINE;
+    }
+
+    return milliseconds / MILLISECONDS_PER_TICK +
+           (milliseconds % MILLISECONDS_PER_TICK != 0 ? 1 : 0);
+}
+
+/*
+ * Windows 95 checks the count, then every handle, then that no object is
+ * named twice, by one handle or by two, before it looks at any state
+ * (Q98WAIT2 set_bad, dup_any, dupx_all). A wait for any answers the lowest
+ * index signalled; a signal handed to it while it waits is its own, at that
+ * index. The last error is left as it was unless the call fails.
+ */
+DWORD WINAPI k32_WaitForMultipleObjects(DWORD nCount, const DWORD *lpHandles, BOOL bWaitAll,
+                                        DWORD dwMilliseconds)
+{
+    if (nCount == 0 || nCount > WAIT_MANY_MAX) {
+        thread_set_last_error(ERROR_INVALID_EVENT_COUNT);
+        return WAIT_FAILED;
+    }
+
+    DWORD handles[WAIT_MANY_MAX];
+
+    if (!process_copy_in(handles, lpHandles, nCount * sizeof(DWORD))) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return WAIT_FAILED;
+    }
+
+    WaitMany many = {.count = nCount};
+
+    for (uint32_t i = 0; i < nCount; i++) {
+        if (!waitable_find(handles[i], &many.waitables[i])) {
+            thread_set_last_error(ERROR_INVALID_HANDLE);
+            return WAIT_FAILED;
+        }
+    }
+    for (uint32_t i = 0; i < nCount; i++) {
+        for (uint32_t j = 0; j < i; j++) {
+            if (many.waitables[i].object == many.waitables[j].object) {
+                thread_set_last_error(ERROR_INVALID_PARAMETER);
+                return WAIT_FAILED;
+            }
+        }
+    }
+
+    bool all = bWaitAll != FALSE;
+    DWORD result = wait_many_try(&many, all);
+
+    if (result != WAIT_TIMEOUT || dwMilliseconds == 0) {
+        return result;
+    }
+
+    uint32_t ticks = wait_many_ticks(dwMilliseconds);
+    uint32_t deadline = scheduler_ticks() + ticks;
+    WaitBlock blocks[WAIT_MANY_MAX];
+    WaitQueue *queues[WAIT_MANY_MAX];
+
+    for (uint32_t i = 0; i < nCount; i++) {
+        queues[i] = many.waitables[i].queue;
+    }
+
+    wait_many_hold(&many);
+    for (;;) {
+        uint32_t left = ticks;
+
+        if (ticks != THREAD_NO_DEADLINE) {
+            left = deadline - scheduler_ticks();
+            if ((int32_t) left <= 0) {
+                break;
+            }
+        }
+        if (!thread_wait_for_many(blocks, queues, nCount, all, left, &many, wait_many_release)) {
+            break;
+        }
+        if (thread_current()->wait.result == WAITABLE_HANDED) {
+            result = WAIT_OBJECT_0 + wait_queue_taken_by(thread_current());
+            break;
+        }
+        result = wait_many_try(&many, all);
+        if (result != WAIT_TIMEOUT) {
+            break;
+        }
+    }
+    wait_many_release(&many);
+
+    return result;
+}
+
+/*
+ * Nothing queues an asynchronous call to a thread here, so an alertable
+ * wait is an ordinary one (PROVISIONAL: Windows 95's QueueUserAPC is not
+ * built, so WAIT_IO_COMPLETION never comes).
+ */
+DWORD WINAPI k32_WaitForMultipleObjectsEx(DWORD nCount, const DWORD *lpHandles, BOOL bWaitAll,
+                                          DWORD dwMilliseconds, BOOL bAlertable)
+{
+    (void) bAlertable;
+
+    return k32_WaitForMultipleObjects(nCount, lpHandles, bWaitAll, dwMilliseconds);
+}

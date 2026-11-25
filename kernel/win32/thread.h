@@ -276,6 +276,27 @@ bool thread_wait_for_process(WaitQueue *ended, uint32_t pid, uint32_t ticks);
  */
 bool thread_wait_for_object(void *object, WaitQueue *queue, uint32_t ticks);
 
+/**
+ * @brief Block the running thread, from inside the gate, on several queues at
+ *        once until one of them gives it up or a number of ticks has passed
+ *
+ * Block i goes on queues[i]; whichever queue gives the thread up takes it off
+ * the others, and wait_queue_taken_by says which (ADR-223). A wait for all
+ * is never handed an object by a signal, only woken to look again.
+ *
+ * @param blocks count blocks, which stay where they are until it returns
+ * @param queues The queues, count of them
+ * @param count How many, at least 1
+ * @param all Whether the wait is for all of the objects
+ * @param ticks How many ticks to wait at most, or THREAD_NO_DEADLINE
+ * @param many What the wait holds, given back by many_release if the thread is
+ *        destroyed before it runs again; the caller gives it back otherwise
+ * @param many_release How to give it back
+ * @return Whether the thread was woken, rather than the time running out
+ */
+bool thread_wait_for_many(WaitBlock *blocks, WaitQueue *const *queues, uint32_t count, bool all,
+                          uint32_t ticks, void *many, void (*many_release)(void *many));
+
 struct Console;
 
 /**
