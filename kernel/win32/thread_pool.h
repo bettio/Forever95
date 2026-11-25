@@ -85,7 +85,7 @@ typedef struct
     bool has_deadline;
     uint32_t deadline;
     bool timed_out;
-    /* Its place on the queue of what it waits for, if that has one. */
+    /* Its places on the queues of what it waits for, if that has any (ADR-223). */
     WaitQueueLink link;
     /*
      * The machine-wide object a ThreadWaitObject wait holds a reference to,
