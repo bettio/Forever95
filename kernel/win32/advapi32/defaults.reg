@@ -9,6 +9,53 @@ REGEDIT4
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\txtfile\shell\open\command]
 @="notepad.exe %1"
 
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\.exe]
+@="exefile"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\exefile]
+@="Application"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\exefile\DefaultIcon]
+@="%1"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\.com]
+@="comfile"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\comfile]
+@="MS-DOS Application"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\.bat]
+@="batfile"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\batfile]
+@="MS-DOS Batch File"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\.dll]
+@="dllfile"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\dllfile]
+@="Application Extension"
+"AlwaysShowExt"=""
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\.lnk]
+@="lnkfile"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\lnkfile]
+@="Shortcut"
+"IsShortcut"=""
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\.bmp]
+@="Paint.Picture"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Paint.Picture]
+@="Bitmap Image"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Folder]
+@="Folder"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory]
+@="File Folder"
+
 [HKEY_LOCAL_MACHINE\System\CurrentControlSet\control\ComputerName\ComputerName]
 "ComputerName"="FOREVER95"
 

@@ -54,25 +54,22 @@ typedef enum
  * What a call reads before it enters the gateway, where nothing may wait: a
  * file a drive holds is read whole first (ADR-200).
  */
-typedef struct
-{
-    char name[PATH_MAX_BYTES];
-    bool named;
-    LoadSet *set;
-    const uint8_t *bytes;
-    uint32_t size;
-} ExtractRead;
 
-static void read_first(const char *name_pointer, ExtractRead *read)
+static void read_named(ExtractRead *read)
 {
     read->set = NULL;
     read->bytes = NULL;
     read->size = 0;
-    read->named = name_pointer != NULL &&
-                  process_user_string(read->name, sizeof(read->name), name_pointer) == UserAccessOk;
     if (read->named) {
         read->bytes = k32_program_file(read->name, &read->set, &read->size);
     }
+}
+
+static void read_first(const char *name_pointer, ExtractRead *read)
+{
+    read->named = name_pointer != NULL &&
+                  process_user_string(read->name, sizeof(read->name), name_pointer) == UserAccessOk;
+    read_named(read);
 }
 
 static void read_done(ExtractRead *read)
@@ -232,4 +229,32 @@ UINT WINAPI sh32_ExtractIconExA(const char *lpszFile, LONG nIconIndex, DWORD *ph
     read_done(&read);
 
     return made;
+}
+
+void shell32_extract_read(const char *name, ExtractRead *read)
+{
+    size_t length = strlen(name);
+
+    read->named = length < sizeof(read->name);
+    if (read->named) {
+        memcpy(read->name, name, length + 1);
+    }
+    read_named(read);
+}
+
+void shell32_extract_done(ExtractRead *read)
+{
+    read_done(read);
+}
+
+uint32_t shell32_extract_icon(const GuiCall *call, const ExtractRead *read, int32_t index,
+                              uint32_t size)
+{
+    PeResourceName group;
+
+    if (open_image(read) != ExtractFound || !group_named(index, &group)) {
+        return 0;
+    }
+
+    return user32_icon_from_file(call, &image.source, &group, size);
 }

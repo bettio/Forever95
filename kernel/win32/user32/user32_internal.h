@@ -1787,6 +1787,11 @@ bool user32_resources(uint32_t instance, PeResourceSource *source_out);
 uint32_t user32_icon_from_file(const GuiCall *call, const PeResourceSource *source,
                                const PeResourceName *group, uint32_t size);
 
+/**
+ * @brief A system picture (a gfx_icon_id_t) as an icon of the caller's, at a size
+ */
+uint32_t user32_icon_from_system_picture(const GuiCall *call, uint32_t picture, uint32_t size);
+
 /* A resource name a program passed: a number, or a string copied in. */
 bool user32_resource_name(const char *pointer, PeResourceName *name_out);
 

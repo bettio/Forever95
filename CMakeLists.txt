@@ -111,6 +111,12 @@ set(FOREVER95_CURSOR_NAMES
 set(FOREVER95_ICON_ART
     "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/application16.txt"
     "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/winlogo16.txt")
+# The shell's pictures, which a local build takes from the assets' shell
+# directory where it has them (tools/icon_gen.py).
+foreach(name IN ITEMS folder folder_open drive document)
+    list(APPEND FOREVER95_ICON_ART "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/${name}.txt"
+         "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/${name}16.txt")
+endforeach()
 foreach(name IN LISTS FOREVER95_ICON_NAMES)
     list(APPEND FOREVER95_ICON_ART "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/${name}.txt")
 endforeach()
@@ -137,6 +143,7 @@ if(FOREVER95_WIN95_ASSETS)
         list(APPEND icon_inputs "${FOREVER95_WIN95_ASSETS}/${file}")
     endforeach()
     list(APPEND icon_source --win95 "${FOREVER95_WIN95_ASSETS}")
+    list(APPEND icon_inputs ${FOREVER95_ICON_ART})
     message(STATUS "drawing Windows 95's icons and cursors from ${FOREVER95_WIN95_ASSETS}")
 endif()
 add_custom_command(
@@ -413,6 +420,7 @@ if(FOREVER95_GUI)
         kernel/win32/shell32/about.c
         kernel/win32/shell32/shell.c
         kernel/win32/shell32/extract.c
+        kernel/win32/shell32/file_info.c
         kernel/win32/shell32/arrange.c
         kernel/win32/shell32/path_compact.c
         kernel/win32/shell32/unnamed.c

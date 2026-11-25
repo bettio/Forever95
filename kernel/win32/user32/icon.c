@@ -470,6 +470,33 @@ uint32_t user32_icon_from_file(const GuiCall *call, const PeResourceSource *sour
     return icon->handle;
 }
 
+/*
+ * One of the system's own pictures, the shell's among them, as an icon of
+ * the caller's at @p size, which it destroys as any other (SHGetFileInfoA).
+ */
+uint32_t user32_icon_from_system_picture(const GuiCall *call, uint32_t picture, uint32_t size)
+{
+    if (picture >= GfxIconCount) {
+        return 0;
+    }
+
+    const GfxIconImage *from = gfx_icon_system((gfx_icon_id_t) picture, size);
+
+    if (from == NULL) {
+        return 0;
+    }
+
+    GuiIcon *icon = icon_resized(call->context.pid, from, size, size, from->mono, false);
+
+    if (icon == NULL) {
+        return 0;
+    }
+    icon->width = size;
+    icon->height = size;
+
+    return icon->handle;
+}
+
 /* The same, for a name a program passed: a system one only by number. */
 static uint32_t load_icon(const GuiCall *call, uint32_t instance, const char *name,
                           const IconRequest *asked, uint32_t flags, bool *created_out)

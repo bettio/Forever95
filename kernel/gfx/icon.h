@@ -49,6 +49,11 @@ typedef enum gfx_icon_id_t
     GfxIconExclamation,
     GfxIconAsterisk,
     GfxIconWinLogo,
+    /* The shell's, which no IDI_ number names (SHGetFileInfoA). */
+    GfxIconFolder,
+    GfxIconFolderOpen,
+    GfxIconDrive,
+    GfxIconDocument,
     GfxIconCount
 } gfx_icon_id_t;
 

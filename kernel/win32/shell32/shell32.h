@@ -31,7 +31,36 @@ extern "C" {
     X(ExitWindowsDialog)                                                                           \
     X(FindExecutableA)                                                                             \
     X(Shell_NotifyIconA)                                                                           \
-    X(SHAppBarMessage)
+    X(SHAppBarMessage)                                                                             \
+    X(SHGetFileInfoA)
+
+/* A file read for its icons before the gateway, as ExtractIconA reads one (ADR-189). */
+typedef struct
+{
+    char name[260];
+    bool named;
+    struct LoadSet *set;
+    const uint8_t *bytes;
+    uint32_t size;
+} ExtractRead;
+
+struct GuiCall;
+
+/**
+ * @brief Read a file of the kernel's naming for its icons; before the gateway
+ */
+void shell32_extract_read(const char *name, ExtractRead *read);
+
+void shell32_extract_done(ExtractRead *read);
+
+/**
+ * @brief The icon at an index of a file read, as an icon of the caller's, or 0
+ */
+uint32_t shell32_extract_icon(const struct GuiCall *call, const ExtractRead *read, int32_t index,
+                              uint32_t size);
+
+DWORD WINAPI sh32_SHGetFileInfoA(const char *pszPath, DWORD dwFileAttributes, void *psfi,
+                                 UINT cbFileInfo, UINT uFlags);
 
 LONG WINAPI sh32_ShellAboutA(DWORD hWnd, const char *szApp, const char *szOtherStuff, DWORD hIcon);
 
