@@ -1,0 +1,12 @@
+; W95T list for run 11's copy B, first boot (under Program Manager, not the next reference):
+; SHOTS /prune and /prune2 make the copy show only what this project's shell shows and lay out
+; run 11's fixtures, Suspend's row hidden (APMMenuSuspend 0) and StuckRects deleted; then what
+; cannot be put back byte for byte on copy A (SPIF_UPDATEINIFILE, a time-zone bias) and the
+; StartUp shortcuts boot 2's windowless peers run from. Nothing changes without
+; C:\W95T\COPYB.TXT. Run by RUNAUTO RUN11P on copy A's build. It holds AUTO.LST's own lines;
+; CHECK.PY refuses any other.
+SHOTSP 0 LINE - OUT\BIN\SHOTS.EXE /prune
+SHOTSP2 0 LINE - OUT\BIN\SHOTS.EXE /prune2
+Q95SPI 0 LINE - OUT\BIN\Q95TRAY2.EXE /spi
+Q98TZ 0 LINE - OUT\BIN\Q98EXPL.EXE /tz
+Q95STUP 0 LINE - OUT\BIN\Q95TRAY2.EXE /startup

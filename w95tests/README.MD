@@ -68,7 +68,7 @@ binaries and results come back here.
    `C:\MAKEALL.BAT <list>` runs one of `LISTS\` after the build in place of
    the whole AUTO.LST, into `RESULTS\<list>.TXT`: RESUME and DISK for the sixth
    and seventh runs, RUN8 for the eighth, RUN9 for the ninth, RUN10 for the
-   tenth.
+   tenth, RUN11 for the eleventh.
 
    The ninth run also photographs Explorer, on a copy of the image made after
    RUN9 and switched to it (copy B). `HOST/PRUNE.SH prune` empties the Start
@@ -90,6 +90,20 @@ binaries and results come back here.
    RUN10P`: the build, SHOTS `/prune`, and Q93DDE and Q94XTRC again, which
    copy A ran with faults of their own) and RUN10E (TSTRUNW): the states the
    ninth run did not reach, and what Explorer makes of Program Manager's DDE.
+
+   The eleventh run's copy A (RUN11, with the second disk as D: and the CD-ROM
+   drive, E:, empty) runs the probes Q95 to Q99, the Registry Editor's new
+   SHOTS modes, and Q82MENU, Q83ACT and Q84SWCH again as a noise floor. Its
+   copy B boots three times. Under Program Manager `C:\W95T\RUNAUTO.BAT
+   RUN11P` runs SHOTS `/prune` and `/prune2` (run 11's fixtures in
+   `C:\W95T\FIX11`, Suspend's row hidden, StuckRects deleted), the cases that
+   cannot be put back on copy A, and the StartUp shortcuts; it does not build
+   again, so copy B runs the binaries copy A ran. Explorer's first start then
+   runs the StartUp peers, which write `RESULTS\STARTUP\Q95PEERA.TXT` and
+   `Q95PEERB.TXT` themselves, while whoever drives the machine photographs
+   "Click here to begin", the app-starting cursor and the minimize animation
+   from the host; TSTRUNW then runs RUN11E. The new programs build in a group
+   of their own, PROBE3.
 
 3. **Read the results back out** into a directory of their own:
 
