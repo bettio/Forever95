@@ -40,6 +40,8 @@ BOOL views_register_tips(HINSTANCE instance);
 #define LVM_GETITEMCOUNT 0x1004U
 #define LVM_GETNEXTITEM 0x100CU
 #define LVM_GETITEMRECT 0x100EU
+#define LVM_GETITEMPOSITION 0x1010U
+#define LVM_ENSUREVISIBLE 0x1013U
 #define LVM_SETITEMSTATE 0x102BU
 #define LVM_GETITEMSTATE 0x102CU
 #define LVM_GETITEMTEXTA 0x102DU
@@ -56,8 +58,8 @@ BOOL views_register_tips(HINSTANCE instance);
 #define LVIR_LABEL 2
 
 /* The list's own notices to its parent, as WM_NOTIFY (NM_ codes and these). */
-#define LVN_ITEMCHANGED ((UINT) -101)
-#define LVN_KEYDOWN ((UINT) -155)
+#define LVN_ITEMCHANGED ((UINT) - 101)
+#define LVN_KEYDOWN ((UINT) - 155)
 
 /* What LVN_KEYDOWN's lParam points at. */
 typedef struct
@@ -85,7 +87,7 @@ typedef struct
 #define TCM_SETCURSEL 0x130CU
 #define TCM_HITTEST 0x130DU
 
-#define TCN_SELCHANGE ((UINT) -551)
+#define TCN_SELCHANGE ((UINT) - 551)
 
 /* TC_ITEM, as TCM_INSERTITEMA and TCM_GETITEMA take it. */
 typedef struct

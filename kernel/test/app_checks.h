@@ -1360,6 +1360,13 @@
 #define APP_COPYDATA_READ 0x0001
 #define APP_COPYDATA_ANSWERED 0x0002
 
+/* gui.views_scroll: a folder's list past 64 items, rows first, scrolled (ADR-219). */
+#define APP_VIEWS_SCROLL_MANY 0x0001
+#define APP_VIEWS_SCROLL_ROWS 0x0002
+#define APP_VIEWS_SCROLL_BAR 0x0004
+#define APP_VIEWS_SCROLL_VISIBLE 0x0008
+#define APP_VIEWS_SCROLL_DESKTOP 0x0010
+
 /* gui.dde_carry, one bit per check of DDE between processes (ADR-208). */
 #define APP_DDE_CARRY_EXECUTED 0x0001
 #define APP_DDE_CARRY_ACKED 0x0002

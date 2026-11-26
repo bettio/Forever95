@@ -10,8 +10,11 @@
 
 /*
  * SysListView32 in large icons, as Explorer's desktop showed My Computer and
- * the Recycle Bin (run 9's SHOTSD, pictures D01 to D03): the items laid out
- * by icon_layout; the selected item's label filled with the highlight colour
+ * the Recycle Bin (run 9's SHOTSD, pictures D01 to D03) and its folder
+ * windows their files (SV4, SW9): the items laid out by icon_layout, down
+ * then across on the desktop (LVS_ALIGNLEFT), across then down in a folder,
+ * where a vertical scroll bar comes when the rows pass the client's height;
+ * the selected item's label filled with the highlight colour
  * and its icon's opaque pixels half the highlight while the list has the
  * focus, nothing of either without it; the focused item's label inside a
  * dotted rectangle while the list has the focus. A press selects and focuses
@@ -24,8 +27,11 @@
 #include "icon_layout.h"
 
 #define LIST_VIEWS 8
-#define LIST_ITEMS 64
+/* Items are kept in the process heap, grown this many at a time. */
+#define LIST_GROWTH 32
 #define LIST_TEXT 64
+/* How far a line of the scroll bar moves the items (PROVISIONAL: unmeasured). */
+#define LIST_LINE 15
 #define WINDOW_LIST_SLOT 0
 
 #define COLOR_BACKGROUND 1
@@ -60,8 +66,12 @@ typedef struct
 {
     HWND window;
     int count;
+    int capacity;
     int focused;
-    ListItem items[LIST_ITEMS];
+    /* How far the items are scrolled up, and how high they reach. */
+    int scroll;
+    int height;
+    ListItem *items;
 } ListView;
 
 static ListView lists[LIST_VIEWS];
@@ -71,7 +81,7 @@ static ListView *list_of(HWND window)
     LONG slot = GetWindowLongA(window, WINDOW_LIST_SLOT);
 
     return slot > 0 && slot <= LIST_VIEWS && lists[slot - 1].window == window ? &lists[slot - 1]
-                                                                             : 0;
+                                                                              : 0;
 }
 
 static int text_length(const char *text)
@@ -144,18 +154,148 @@ static void measure(ListView *list, ListItem *item)
     ReleaseDC(list->window, dc);
 }
 
+static BOOL scrolls(const ListView *list)
+{
+    return (GetWindowLongA(list->window, -16) & LVS_NOSCROLL) == 0;
+}
+
+/* The scroll bar over the items' height: shown while they pass the client's, else hidden. */
+static void update_scroll(ListView *list, int client_height)
+{
+    SCROLLINFO info;
+    int most = list->height - client_height;
+
+    if (!scrolls(list)) {
+        return;
+    }
+    if (most < 0) {
+        most = 0;
+    }
+    if (list->scroll > most) {
+        list->scroll = most;
+    }
+    info.cbSize = sizeof(info);
+    info.fMask = SIF_RANGE | SIF_PAGE | SIF_POS;
+    info.nMin = 0;
+    info.nMax = list->height > client_height ? list->height - 1 : 0;
+    info.nPage = list->height > client_height ? (UINT) client_height : 0;
+    info.nPos = list->scroll;
+    info.nTrackPos = 0;
+    SetScrollInfo(list->window, SB_VERT, &info, TRUE);
+}
+
+/*
+ * Each item's cell: down then across, as many a column as the client's
+ * height holds, with LVS_ALIGNLEFT (the desktop); across then down, as many
+ * a row as its width holds, without it (a folder: style 0x52200240, SV4:29),
+ * moved up by the scroll.
+ */
 static void lay_out(ListView *list)
 {
     RECT client;
+    BOOL columns = (GetWindowLongA(list->window, -16) & LVS_ALIGNLEFT) != 0;
 
     GetClientRect(list->window, &client);
+    list->height = 0;
     for (int index = 0; index < list->count; index++) {
         ListItem *item = &list->items[index];
         int x;
         int y;
 
-        icon_layout_grid((DWORD) index, client.bottom - client.top, &x, &y);
+        if (columns) {
+            icon_layout_grid((DWORD) index, client.bottom - client.top, &x, &y);
+        } else {
+            icon_layout_rows((DWORD) index, client.right - client.left, &x, &y);
+        }
         icon_layout_place(x, y, item->text_width, (DWORD) item->lines, &item->place);
+        if (item->place.bounds.bottom > list->height) {
+            list->height = item->place.bounds.bottom;
+        }
+    }
+    update_scroll(list, client.bottom - client.top);
+    for (int index = 0; index < list->count; index++) {
+        IconLayoutPlace *place = &list->items[index].place;
+
+        place->cell.top -= list->scroll;
+        place->cell.bottom -= list->scroll;
+        place->icon.top -= list->scroll;
+        place->icon.bottom -= list->scroll;
+        place->label.top -= list->scroll;
+        place->label.bottom -= list->scroll;
+        place->bounds.top -= list->scroll;
+        place->bounds.bottom -= list->scroll;
+    }
+}
+
+/* The items scrolled to @p to, kept within their height. */
+static void scroll_to(ListView *list, int to)
+{
+    RECT client;
+
+    GetClientRect(list->window, &client);
+    if (to > list->height - (client.bottom - client.top)) {
+        to = list->height - (client.bottom - client.top);
+    }
+    if (to < 0) {
+        to = 0;
+    }
+    if (to != list->scroll) {
+        list->scroll = to;
+        lay_out(list);
+        InvalidateRect(list->window, 0, TRUE);
+    }
+}
+
+static void scroll_by_bar(ListView *list, UINT code)
+{
+    RECT client;
+    SCROLLINFO info;
+    int page;
+
+    GetClientRect(list->window, &client);
+    page = client.bottom - client.top;
+    info.cbSize = sizeof(info);
+    info.fMask = SIF_ALL;
+    GetScrollInfo(list->window, SB_VERT, &info);
+    switch (code) {
+    case SB_LINEUP:
+        scroll_to(list, list->scroll - LIST_LINE);
+        break;
+    case SB_LINEDOWN:
+        scroll_to(list, list->scroll + LIST_LINE);
+        break;
+    case SB_PAGEUP:
+        scroll_to(list, list->scroll - page);
+        break;
+    case SB_PAGEDOWN:
+        scroll_to(list, list->scroll + page);
+        break;
+    case SB_THUMBTRACK:
+    case SB_THUMBPOSITION:
+        scroll_to(list, info.nTrackPos);
+        break;
+    case SB_TOP:
+        scroll_to(list, 0);
+        break;
+    case SB_BOTTOM:
+        scroll_to(list, list->height);
+        break;
+    default:
+        break;
+    }
+}
+
+/* Scrolled just enough for an item to be wholly in sight, as LVM_ENSUREVISIBLE asks. */
+static void ensure_visible(ListView *list, int index)
+{
+    RECT client;
+    const IconLayoutRect *bounds = &list->items[index].place.bounds;
+
+    GetClientRect(list->window, &client);
+    if (bounds->top < 0) {
+        scroll_to(list, list->scroll + bounds->top);
+    } else if (bounds->bottom > client.bottom) {
+        scroll_to(list, list->scroll + bounds->bottom - client.bottom);
     }
 }
 
@@ -237,8 +377,8 @@ static int hit(ListView *list, int x, int y)
         const IconLayoutPlace *place = &list->items[index].place;
         BOOL in_cell = x >= place->cell.left && x < place->cell.right && y >= place->cell.top &&
                        y < place->cell.bottom;
-        BOOL in_label = x >= place->label.left && x < place->label.right &&
-                        y >= place->label.top && y < place->label.bottom;
+        BOOL in_label = x >= place->label.left && x < place->label.right && y >= place->label.top &&
+                        y < place->label.bottom;
 
         if (in_cell || in_label) {
             return index;
@@ -266,10 +406,8 @@ static void draw_blended(HDC dc, int x, int y, HICON icon)
     square.bottom = ICON_LAYOUT_ICON_SIZE;
     FillRect(on_black, &square, (HBRUSH) GetStockObject(BLACK_BRUSH));
     FillRect(on_white, &square, (HBRUSH) GetStockObject(WHITE_BRUSH));
-    DrawIconEx(on_black, 0, 0, icon, ICON_LAYOUT_ICON_SIZE, ICON_LAYOUT_ICON_SIZE, 0, 0,
-               DI_NORMAL);
-    DrawIconEx(on_white, 0, 0, icon, ICON_LAYOUT_ICON_SIZE, ICON_LAYOUT_ICON_SIZE, 0, 0,
-               DI_NORMAL);
+    DrawIconEx(on_black, 0, 0, icon, ICON_LAYOUT_ICON_SIZE, ICON_LAYOUT_ICON_SIZE, 0, 0, DI_NORMAL);
+    DrawIconEx(on_white, 0, 0, icon, ICON_LAYOUT_ICON_SIZE, ICON_LAYOUT_ICON_SIZE, 0, 0, DI_NORMAL);
     for (int row = 0; row < ICON_LAYOUT_ICON_SIZE; row++) {
         for (int column = 0; column < ICON_LAYOUT_ICON_SIZE; column++) {
             DWORD a = GetPixel(on_black, column, row);
@@ -332,28 +470,33 @@ static void paint(ListView *list)
     EndPaint(list->window, &paint);
 }
 
-/* Up and down within a column, left and right a column over. */
+/*
+ * Down the column then across on the desktop: up and down an item, left and
+ * right a column; across the row then down in a folder: left and right an
+ * item, up and down a row.
+ */
 static void step(ListView *list, UINT key)
 {
     RECT client;
-    int rows;
+    BOOL columns = (GetWindowLongA(list->window, -16) & LVS_ALIGNLEFT) != 0;
+    int line;
     int to = list->focused;
 
     GetClientRect(list->window, &client);
-    rows = (client.bottom - client.top) / ICON_LAYOUT_GRID;
-    if (rows < 1) {
-        rows = 1;
+    line = (columns ? client.bottom - client.top : client.right - client.left) / ICON_LAYOUT_GRID;
+    if (line < 1) {
+        line = 1;
     }
     if (to < 0) {
         to = 0;
-    } else if (key == VK_UP) {
+    } else if (key == (columns ? VK_UP : VK_LEFT)) {
         to--;
-    } else if (key == VK_DOWN) {
+    } else if (key == (columns ? VK_DOWN : VK_RIGHT)) {
         to++;
-    } else if (key == VK_LEFT) {
-        to -= rows;
+    } else if (key == (columns ? VK_LEFT : VK_UP)) {
+        to -= line;
     } else {
-        to += rows;
+        to += line;
     }
     if (to >= 0 && to < list->count) {
         choose(list, to);
@@ -391,6 +534,23 @@ static LRESULT answer(ListView *list, UINT message, WPARAM wparam, LPARAM lparam
                                            : rect_of(place->bounds);
         return TRUE;
     }
+    case LVM_GETITEMPOSITION: {
+        POINT *point = (POINT *) lparam;
+
+        if (item < 0 || item >= list->count || point == 0) {
+            return FALSE;
+        }
+        /* The icon's corner, the cell + (8, 2) (SV4:29-58). */
+        point->x = list->items[item].place.icon.left;
+        point->y = list->items[item].place.icon.top;
+        return TRUE;
+    }
+    case LVM_ENSUREVISIBLE:
+        if (item < 0 || item >= list->count) {
+            return FALSE;
+        }
+        ensure_visible(list, item);
+        return TRUE;
     case LVM_GETITEMSTATE:
         return item >= 0 && item < list->count ? (LRESULT) (list->items[item].state & lparam) : 0;
     case LVM_SETITEMSTATE: {
@@ -433,6 +593,10 @@ static LRESULT WINAPI list_procedure(HWND window, UINT message, WPARAM wparam, L
             if (lists[slot].window == 0) {
                 lists[slot].window = window;
                 lists[slot].count = 0;
+                lists[slot].capacity = 0;
+                lists[slot].items = 0;
+                lists[slot].scroll = 0;
+                lists[slot].height = 0;
                 lists[slot].focused = -1;
                 SetWindowLongA(window, WINDOW_LIST_SLOT, slot + 1);
                 /* Explorer's list keeps a hidden header beside it (SD:24-25). */
@@ -449,7 +613,17 @@ static LRESULT WINAPI list_procedure(HWND window, UINT message, WPARAM wparam, L
 
     switch (message) {
     case WM_DESTROY:
+        if (list->items != 0) {
+            HeapFree(GetProcessHeap(), 0, list->items);
+        }
+        list->items = 0;
         list->window = 0;
+        return 0;
+    case WM_SIZE:
+        lay_out(list);
+        return 0;
+    case WM_VSCROLL:
+        scroll_by_bar(list, (UINT) (wparam & 0xFFFF));
         return 0;
     case WM_PAINT:
         paint(list);
@@ -492,6 +666,9 @@ static LRESULT WINAPI list_procedure(HWND window, UINT message, WPARAM wparam, L
     case WM_KEYDOWN:
         if (wparam == VK_UP || wparam == VK_DOWN || wparam == VK_LEFT || wparam == VK_RIGHT) {
             step(list, (UINT) wparam);
+            if (list->focused >= 0) {
+                ensure_visible(list, list->focused);
+            }
         } else if (wparam == VK_RETURN) {
             notify(list, NM_RETURN);
         } else {
@@ -548,8 +725,20 @@ int listview_add(HWND window, const char *text, HICON icon, LPARAM data)
 {
     ListView *list = list_of(window);
 
-    if (list == 0 || list->count >= LIST_ITEMS) {
+    if (list == 0) {
         return -1;
+    }
+    if (list->count == list->capacity) {
+        int capacity = list->capacity + LIST_GROWTH;
+        DWORD bytes = (DWORD) capacity * sizeof(ListItem);
+        ListItem *grown = list->items == 0 ? HeapAlloc(GetProcessHeap(), 0, bytes)
+                                           : HeapReAlloc(GetProcessHeap(), 0, list->items, bytes);
+
+        if (grown == 0) {
+            return -1;
+        }
+        list->items = grown;
+        list->capacity = capacity;
     }
 
     ListItem *item = &list->items[list->count];

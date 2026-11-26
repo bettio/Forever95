@@ -12227,6 +12227,40 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The views library's own checks (ADR-219): a program compiled with
+    # programs/views as SHELL.EXE is, filling a folder's list and the
+    # desktop's, which reads them with COMCTL32's messages.
+    set(views_dir "${CMAKE_SOURCE_DIR}/programs/views")
+    forever95_build_program(
+        NAME VIEWSCHK.EXE
+        DIRECTORY ../tests/fixtures/views
+        SOURCES views_check.c ../../../programs/views/views.c ../../../programs/views/listview.c
+                ../../../programs/views/tabs.c ../../../programs/views/tips.c
+                ../../../programs/views/icon_layout.c
+        IMPORTS kernel32.def user32.def gdi32.def
+        HEADERS "${views_dir}/views.h" "${views_dir}/icon_layout.h"
+                "${CMAKE_SOURCE_DIR}/kernel/test/app_checks.h"
+        OUT_VARIABLE views_check_program)
+
+    forever95_add_qemu_test(
+        NAME gui.views_scroll
+        APP "${views_check_program}"
+        LABELS "gui"
+        EXPECT
+            "TEST_BEGIN: gui.views_scroll"
+            "CHECK: views_many PASS"
+            "CHECK: views_rows PASS"
+            "CHECK: views_bar PASS"
+            "CHECK: views_visible PASS"
+            "CHECK: views_desktop PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # DDE between processes: an execute's command and a request's answer
     # carried in blocks between a DDEML client and a raw server in another
     # process, and the acknowledgement naming the client's own block (ADR-208).

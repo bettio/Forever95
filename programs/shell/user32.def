@@ -64,3 +64,5 @@ WindowFromPoint@8
 GetDoubleClickTime@0
 GetWindowRect@8
 LoadImageA@24
+SetScrollInfo@16
+GetScrollInfo@12

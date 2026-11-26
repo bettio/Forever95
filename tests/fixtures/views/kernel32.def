@@ -1,0 +1,8 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+ExitProcess@4
+GetModuleHandleA@4
+GetProcessHeap@0
+HeapAlloc@12
+HeapFree@12
+HeapReAlloc@16

@@ -492,8 +492,9 @@ __declspec(dllimport) BOOL WINAPI KillTimer(HWND hWnd, UINT uIDEvent);
 __declspec(dllimport) HWND WINAPI WindowFromPoint(POINT Point);
 __declspec(dllimport) UINT WINAPI GetDoubleClickTime(void);
 __declspec(dllimport) DWORD WINAPI GetTickCount(void);
-__declspec(dllimport) int WINAPI GetDateFormatA(DWORD Locale, DWORD dwFlags, const SYSTEMTIME *lpDate,
-                                                const char *lpFormat, char *lpDateStr, int cchDate);
+__declspec(dllimport) int WINAPI GetDateFormatA(DWORD Locale, DWORD dwFlags,
+                                                const SYSTEMTIME *lpDate, const char *lpFormat,
+                                                char *lpDateStr, int cchDate);
 #define MDITILE_VERTICAL 0x0000U
 #define MDITILE_HORIZONTAL 0x0001U
 __declspec(dllimport) WORD WINAPI CascadeWindows(HWND hwndParent, UINT wHow, const RECT *lpRect,
@@ -803,13 +804,13 @@ __declspec(dllimport) LONG WINAPI RegisterShellHook(HWND hwnd, DWORD fn);
 
 __declspec(dllimport) BOOL WINAPI GetCursorPos(POINT *lpPoint);
 __declspec(dllimport) BOOL WINAPI WinHelpA(HWND hWndMain, const char *lpszHelp, UINT uCommand,
-                                          DWORD dwData);
-__declspec(dllimport) BOOL WINAPI BitBlt(HDC hdc, int x, int y, int cx, int cy, HDC hdcSrc,
-                                        int x1, int y1, DWORD rop);
+                                           DWORD dwData);
+__declspec(dllimport) BOOL WINAPI BitBlt(HDC hdc, int x, int y, int cx, int cy, HDC hdcSrc, int x1,
+                                         int y1, DWORD rop);
 /* SHELL32's Run box (#61) and Shut Down box (#60), by their ordinals only, as Windows 95's. */
 __declspec(dllimport) void WINAPI RunFileDlg(HWND hwndOwner, HICON hIcon, const char *lpszDir,
-                                            const char *lpszTitle, const char *lpszDescription,
-                                            UINT uFlags);
+                                             const char *lpszTitle, const char *lpszDescription,
+                                             UINT uFlags);
 __declspec(dllimport) void WINAPI ExitWindowsDialog(HWND hwndOwner);
 
 #define COLOR_BTNSHADOW 16
@@ -837,9 +838,50 @@ typedef struct
     UINT code;
 } NMHDR;
 
-#define NM_CLICK ((UINT) -2)
-#define NM_DBLCLK ((UINT) -3)
-#define NM_RETURN ((UINT) -4)
-#define NM_RCLICK ((UINT) -5)
+#define NM_CLICK ((UINT) - 2)
+#define NM_DBLCLK ((UINT) - 3)
+#define NM_RETURN ((UINT) - 4)
+#define NM_RCLICK ((UINT) - 5)
+
+/* The process heap, for what a program keeps that grows. */
+__declspec(dllimport) HANDLE WINAPI GetProcessHeap(void);
+__declspec(dllimport) void *WINAPI HeapAlloc(HANDLE hHeap, DWORD dwFlags, DWORD dwBytes);
+__declspec(dllimport) void *WINAPI HeapReAlloc(HANDLE hHeap, DWORD dwFlags, void *lpMem,
+                                               DWORD dwBytes);
+__declspec(dllimport) BOOL WINAPI HeapFree(HANDLE hHeap, DWORD dwFlags, void *lpMem);
+
+/* Scroll bars of a window's own. */
+typedef struct
+{
+    UINT cbSize;
+    UINT fMask;
+    int nMin;
+    int nMax;
+    UINT nPage;
+    int nPos;
+    int nTrackPos;
+} SCROLLINFO;
+
+#define SB_HORZ 0
+#define SB_VERT 1
+#define SB_LINEUP 0
+#define SB_LINEDOWN 1
+#define SB_PAGEUP 2
+#define SB_PAGEDOWN 3
+#define SB_THUMBPOSITION 4
+#define SB_THUMBTRACK 5
+#define SB_TOP 6
+#define SB_BOTTOM 7
+#define SIF_RANGE 0x0001U
+#define SIF_PAGE 0x0002U
+#define SIF_POS 0x0004U
+#define SIF_TRACKPOS 0x0010U
+#define SIF_ALL 0x0017U
+#define WM_VSCROLL 0x0115
+#define WS_VSCROLL 0x00200000UL
+
+__declspec(dllimport) int WINAPI SetScrollInfo(HWND hwnd, int fnBar, const SCROLLINFO *lpsi,
+                                               BOOL fRedraw);
+__declspec(dllimport) BOOL WINAPI GetScrollInfo(HWND hwnd, int fnBar, SCROLLINFO *lpsi);
 
 #endif /* _WIN32_H_ */

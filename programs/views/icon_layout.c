@@ -14,6 +14,14 @@ void icon_layout_grid(uint32_t index, int32_t height, int32_t *x_out, int32_t *y
     *y_out = (int32_t) (index % rows) * ICON_LAYOUT_GRID;
 }
 
+void icon_layout_rows(uint32_t index, int32_t width, int32_t *x_out, int32_t *y_out)
+{
+    uint32_t columns = width >= ICON_LAYOUT_GRID ? (uint32_t) (width / ICON_LAYOUT_GRID) : 1U;
+
+    *x_out = (int32_t) (index % columns) * ICON_LAYOUT_GRID;
+    *y_out = (int32_t) (index / columns) * ICON_LAYOUT_GRID;
+}
+
 static int32_t smaller(int32_t a, int32_t b)
 {
     return a < b ? a : b;

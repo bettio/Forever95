@@ -29,7 +29,8 @@
 #define ICON_LAYOUT_ICON_SIZE 32
 #define ICON_LAYOUT_LABEL_GAP 2
 #define ICON_LAYOUT_LINE_HEIGHT 13
-/* The text's origin inside the label box; MS Sans Serif's capitals start their ink a pixel later (D01). */
+/* The text's origin inside the label box; MS Sans Serif's capitals start their ink a pixel later
+ * (D01). */
 #define ICON_LAYOUT_LABEL_PAD 2
 /* The widest a label's line may be before it breaks (PROVISIONAL: no name was that long). */
 #define ICON_LAYOUT_TEXT_MAX (ICON_LAYOUT_GRID - 2 * ICON_LAYOUT_LABEL_PAD - 2)
@@ -56,6 +57,12 @@ typedef struct IconLayoutPlace
 
 /** @brief The top left of item @p index's grid cell in a view @p height pixels high */
 void icon_layout_grid(uint32_t index, int32_t height, int32_t *x_out, int32_t *y_out);
+
+/**
+ * @brief The top left of item @p index's grid cell filled across, then down,
+ *        in a view @p width pixels wide (a folder window: SV4:29-58)
+ */
+void icon_layout_rows(uint32_t index, int32_t width, int32_t *x_out, int32_t *y_out);
 
 /**
  * @brief An item's rectangles, its grid cell's top left at @p x, @p y

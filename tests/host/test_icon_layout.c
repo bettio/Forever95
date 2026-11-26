@@ -47,6 +47,28 @@ static void test_columns(void)
     host_expect("a view lower than a cell holds one a column", x == 150 && y == 0);
 }
 
+/*
+ * A folder's rows hold as many cells as its width (SV4:113: a 312-wide client
+ * holds four a row), then the next row starts; the icon's corner is the cell
+ * + (8, 2), as LVM_GETITEMPOSITION answers it (SV4:29-58).
+ */
+static void test_rows(void)
+{
+    IconLayoutPlace place;
+    int32_t x;
+    int32_t y;
+
+    icon_layout_rows(3, 312, &x, &y);
+    host_expect("the fourth item ends the first row", x == 225 && y == 0);
+    icon_layout_rows(4, 312, &x, &y);
+    host_expect("the fifth heads the second", x == 0 && y == 75);
+    icon_layout_place(x, y, 40, 1, &place);
+    host_expect("its icon at the cell's 8,2 past the cell's 13",
+                place.icon.left == 21 && place.icon.top == 77);
+    icon_layout_rows(2, 40, &x, &y);
+    host_expect("a view narrower than a cell holds one a row", x == 0 && y == 150);
+}
+
 /* Two lines make the label 28 pixels high. */
 static void test_lines(void)
 {
@@ -60,5 +82,6 @@ void test_icon_layout(void)
 {
     test_desktop();
     test_columns();
+    test_rows();
     test_lines();
 }

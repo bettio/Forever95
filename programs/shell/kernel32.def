@@ -14,3 +14,7 @@ FindClose@4
 GetTickCount@0
 GetDateFormatA@24
 lstrcpynA@12
+GetProcessHeap@0
+HeapAlloc@12
+HeapReAlloc@16
+HeapFree@12
