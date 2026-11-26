@@ -1362,6 +1362,7 @@
 #define APP_DESKTOP_FILES_NEW 0x0004
 #define APP_DESKTOP_FILES_DELETED 0x0008
 #define APP_DESKTOP_FILES_ARRANGE 0x0010
+#define APP_DESKTOP_FILES_SPECIAL 0x0020
 
 /* user.copydata, one bit per check of WM_COPYDATA between processes (ADR-217). */
 #define APP_COPYDATA_READ 0x0001

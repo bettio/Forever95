@@ -4692,6 +4692,7 @@ static void run_desktop_files_checks(const SuiteContext *context)
         {"desktop_files_new", APP_DESKTOP_FILES_NEW},
         {"desktop_files_deleted", APP_DESKTOP_FILES_DELETED},
         {"desktop_files_arrange", APP_DESKTOP_FILES_ARRANGE},
+        {"desktop_files_special", APP_DESKTOP_FILES_SPECIAL},
     };
 
     run_volume_checks(context, desktop_checks, sizeof(desktop_checks) / sizeof(desktop_checks[0]),

@@ -12,7 +12,10 @@
  * Folder" and opening its rename; Delete, its box answered Yes, sending the
  * document to the Recycle Bin; Auto Arrange set from the desktop's command.
  * The list is asked with pointers into a shared mapping, and the commands
- * sent as the menus give them. It reports in its exit status (ADR-029).
+ * sent as the menus give them. Before the shell starts, the special folders
+ * the disk lacks: My Documents leaving the last error as it was, Favorites
+ * setting ERROR_FILE_NOT_FOUND, both answering E_OUTOFMEMORY with no list.
+ * It reports in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -70,6 +73,10 @@ __declspec(dllimport) void *__stdcall MapViewOfFile(void *hFileMappingObject,
                                                    unsigned long dwFileOffsetLow,
                                                    unsigned long dwNumberOfBytesToMap);
 __declspec(dllimport) int __stdcall UnmapViewOfFile(const void *lpBaseAddress);
+__declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
+__declspec(dllimport) unsigned long __stdcall GetLastError(void);
+__declspec(dllimport) long __stdcall SHGetSpecialFolderLocation(void *hwndOwner, int nFolder,
+                                                                void **ppidl);
 __declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName, const char *lpWindowName);
 __declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
 __declspec(dllimport) long __stdcall GetWindowLongA(void *hWnd, int nIndex);
@@ -103,6 +110,11 @@ __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, u
 #define LVIS_SELECTED 0x0002U
 #define LVS_AUTOARRANGE 0x0100UL
 #define NO_FILE 0xFFFFFFFFUL
+#define CSIDL_PERSONAL 5
+#define CSIDL_FAVORITES 6
+#define E_OUTOFMEMORY 0x8007000EL
+#define ERROR_FILE_NOT_FOUND 2UL
+#define ERROR_KEPT 0x1234UL
 /* SHELL.EXE's desktop commands, as its menus number them. */
 #define MENU_NEW_FOLDER 10
 #define MENU_AUTO_ARRANGE 12
@@ -181,6 +193,27 @@ void mainCRTStartup(void)
     for (int wait = 0; wait < 500 && GetFileAttributesA("C:\\WINDOWS\\DESKTOP") == NO_FILE; wait++) {
         Sleep(20);
     }
+
+    void *pidl = (void *) 1;
+    long personal;
+    unsigned long personal_error;
+    long favorites;
+    unsigned long favorites_error;
+
+    SetLastError(ERROR_KEPT);
+    personal = SHGetSpecialFolderLocation(0, CSIDL_PERSONAL, &pidl);
+    personal_error = GetLastError();
+    if (pidl == 0) {
+        pidl = (void *) 1;
+        SetLastError(ERROR_KEPT);
+        favorites = SHGetSpecialFolderLocation(0, CSIDL_FAVORITES, &pidl);
+        favorites_error = GetLastError();
+        if (personal == E_OUTOFMEMORY && personal_error == ERROR_KEPT &&
+            favorites == E_OUTOFMEMORY && favorites_error == ERROR_FILE_NOT_FOUND && pidl == 0) {
+            checks |= APP_DESKTOP_FILES_SPECIAL;
+        }
+    }
+
     app_fill(&startup, 0, sizeof(startup));
     startup.cb = sizeof(startup);
     if (!CreateProcessA(0, command, 0, 0, 0, 0, 0, 0, &startup, &shell)) {

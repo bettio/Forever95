@@ -13141,7 +13141,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME app_gui_desktop_files
         SOURCE app_gui_desktop_files.c
         DEF kernel32_gui_desktop_files.def
-        LIBRARIES user32_gui_desktop_files.def
+        LIBRARIES user32_gui_desktop_files.def shell32_gui_desktop_files.def
         PROFILE minimal
         GUI
         OUT_VARIABLE gui_desktop_files_fixture)
@@ -13161,6 +13161,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: desktop_files_new PASS"
             "CHECK: desktop_files_deleted PASS"
             "CHECK: desktop_files_arrange PASS"
+            "CHECK: desktop_files_special PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"

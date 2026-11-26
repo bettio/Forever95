@@ -382,7 +382,8 @@ static void mutex_free(SharedMutex *mutex)
 /*
  * Only the owner releases, once for each time it took the mutex: any other
  * release answers ERROR_NOT_OWNER (Q98WAIT2 free, own, aband). Success
- * leaves the last error alone.
+ * leaves the last error alone. A release by another thread while the owner
+ * still holds it was never measured, and answers the same: PROVISIONAL.
  */
 BOOL WINAPI k32_ReleaseMutex(DWORD hMutex)
 {
