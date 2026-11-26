@@ -8529,6 +8529,27 @@ if(FOREVER95_GUI)
         TIMEOUT 60
         LABELS win32)
 
+    # The DDEML client's transactions (Q97DDE2, Q97SEND2.EXE /dde2), against a
+    # raw DDE server on another thread: PackDDElParam with real blocks;
+    # REQUEST, POKE, ADVSTART and ADVSTOP, synchronous and TIMEOUT_ASYNC, with
+    # XTYP_XACT_COMPLETE and XTYP_ADVDATA; DdeInitializeA again. Replaced: the
+    # request's data size, which is GlobalSize's rounding of the server's
+    # 12-byte block, 32 on Windows 95 and 12 here. Masked: a packed lParam's
+    # value, a token and an atom; the block UnpackDDElParam gives back, another
+    # value naming the block on Windows 95 and the block itself here; what an
+    # advise's block holds past its four bytes, which Windows 95 left as its
+    # memory had it.
+    forever95_add_w95t_test(Q97DDE2
+        "60feb06bedf0fd73854e544d5acee0e01cad79b2fa2ccc9093608dfe71d510b7"
+        SKIP "\\|env2?\\|"
+        REPLACE "Q97DDE2|xdata|c=req|n=15|" "Q97DDE2|xdata|c=req|n=8|"
+        MASK "(\\|pack\\|c=[a-z]+\\|p=other\\|ur=1\\|lo=)other" "\\1same"
+             "(\\|pack\\|c=ackh\\|p=other\\|ur=1\\|lo=same\\|hi=)other" "\\1same"
+             "(\\|packx\\|c=[a-z]+\\|pv=)0x[0-9A-F]+" "\\1*"
+             "(\\|evb\\|c=advstart(_a)?\\|i=0\\|sz=32\\|hd=0x00002000\\|cf=1\\|t=).*" "\\1*"
+        TIMEOUT 60
+        LABELS win32)
+
     # GMEM_DDESHARE blocks (Q93SHR, Q93WRAR.EXE /share): ordinary blocks of the
     # process's own heap, which a child cannot reach (ADR-208). Masked: the
     # blocks' addresses. Replaced: the parent's address read in the child, which

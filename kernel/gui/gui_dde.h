@@ -23,6 +23,10 @@ extern "C" {
 #define GUI_DDE_INSTANCES 8U
 #define GUI_DDE_CONVERSATIONS 16U
 #define GUI_DDE_STRINGS 32U
+/* The blocks packed into a DDE message's lParam, each under a 16-bit token, the latest kept. */
+#define GUI_DDE_TOKENS 64U
+/* The data handles DDEML holds for its clients: a request's answer, an advise's data. */
+#define GUI_DDE_DATA 32U
 
 /* The DMLERR_ values a call leaves for DdeGetLastError. */
 #define GUI_DMLERR_NO_ERROR 0x0000U
@@ -80,6 +84,8 @@ typedef struct GuiDdeInstance
     /* Its DMGClass window, hidden, on its thread. */
     uint32_t window;
     GuiDdeString strings[GUI_DDE_STRINGS];
+    /* How many asynchronous transactions it has begun, which numbers the next. */
+    uint16_t transactions;
 } GuiDdeInstance;
 
 typedef struct GuiDdeConversation
@@ -95,19 +101,49 @@ typedef struct GuiDdeConversation
     /* The atoms the partner's acknowledgement gave, which the client deletes. */
     uint16_t partner_service;
     uint16_t partner_topic;
-    /* The execute in flight: its block, and whether and how it was answered. */
+    /*
+     * The transaction in flight: its type, format and item, its id when it
+     * is asynchronous, its block, and whether and how it was answered: the
+     * acknowledgement's status, or a request's data handle.
+     */
     bool waiting;
     bool answered;
+    bool async;
+    uint32_t type;
+    uint16_t format;
+    uint16_t item;
+    uint32_t transaction;
     uint16_t status;
+    uint32_t data;
     uint32_t block;
     /* A timed-out execute's block, freed when its acknowledgement comes after all. */
     uint32_t late_block;
 } GuiDdeConversation;
 
+/* A block a packed lParam names by its token, and the process whose Global memory holds it. */
+typedef struct GuiDdeToken
+{
+    uint32_t handle;
+    uint32_t pid;
+} GuiDdeToken;
+
+/* A data handle: bytes in a block of its owner's Global memory. */
+typedef struct GuiDdeData
+{
+    bool used;
+    uint16_t generation;
+    uint32_t pid;
+    uint32_t block;
+    uint32_t size;
+} GuiDdeData;
+
 typedef struct GuiDde
 {
     GuiDdeInstance instances[GUI_DDE_INSTANCES];
     GuiDdeConversation conversations[GUI_DDE_CONVERSATIONS];
+    GuiDdeToken tokens[GUI_DDE_TOKENS];
+    uint32_t next_token;
+    GuiDdeData data[GUI_DDE_DATA];
     uint16_t next_generation;
 } GuiDde;
 
@@ -167,22 +203,44 @@ void gui_dde_conversation_free(GuiDde *dde, GuiDdeConversation *conversation);
 uint32_t gui_dde_ack_result(uint16_t status, uint32_t *error_out);
 
 /**
- * @brief PackDDElParam's value (Q93DDE pack)
+ * @brief PackDDElParam's value (Q93DDE pack, Q97DDE2 pack)
  *
- * Windows 95 packs nothing into memory: an acknowledgement's pair and the
- * rest are MAKELONG of the two, an execute's lParam is its handle, and data,
- * a poke and an advise answer 0 here, as Windows 95 answered for a value
- * that is no handle of its (PROVISIONAL: a real one).
+ * A block goes into the lParam as a 16-bit token, as Windows 95 put its
+ * selector there: data, a poke and an advise are MAKELONG(token, atom), and
+ * 0 with no block; an acknowledgement carrying a block is MAKELONG(status,
+ * token); an execute's lParam is its block itself; everything else is
+ * MAKELONG of the two. Nothing is allocated, so FreeDDElParam frees nothing.
+ *
+ * @param low_block @p low is a block of @p pid's Global memory
+ * @param high_block @p high is one
  */
-uint32_t gui_dde_pack(uint32_t message, uint32_t low, uint32_t high);
+uint32_t gui_dde_pack(GuiDde *dde, uint32_t pid, uint32_t message, uint32_t low, uint32_t high,
+                      bool low_block, bool high_block);
 
 /**
- * @brief UnpackDDElParam: false, the outputs untouched, for data, a poke and
- *        an advise, whose packing gave nothing
+ * @brief UnpackDDElParam: a token back to its block, the rest as packed
+ *
+ * Data, a poke and an advise of 0 answer false, the outputs untouched
+ * (Q97DDE2 data0). A token no pack gave comes back as it is.
  */
-bool gui_dde_unpack(uint32_t message, uint32_t packed, uint32_t *low_out, uint32_t *high_out);
+bool gui_dde_unpack(const GuiDde *dde, uint32_t message, uint32_t packed, uint32_t *low_out,
+                    uint32_t *high_out);
 
-/* How many instances and conversations are alive, for the reap's check. */
+/* A new data handle, never 0 or 1, or 0 when all are taken. */
+uint32_t gui_dde_data_new(GuiDde *dde, uint32_t pid, uint32_t block, uint32_t size);
+
+/* The live data a handle names, or NULL. */
+GuiDdeData *gui_dde_data(GuiDde *dde, uint32_t handle);
+
+void gui_dde_data_free(GuiDde *dde, GuiDdeData *data);
+
+/**
+ * @brief The id of an instance's next asynchronous transaction: its count in
+ *        the high word, 0x60 in the low (Q97DDE2: 0x00010060 to 0x00050060)
+ */
+uint32_t gui_dde_transaction_id(GuiDdeInstance *instance);
+
+/* How many instances, conversations and data handles are alive, for the reap's check. */
 uint32_t gui_dde_live(const GuiDde *dde);
 
 #ifdef __cplusplus

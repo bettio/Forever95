@@ -17,6 +17,16 @@
 #define INSTANCE_STEP 0x40U
 #define CONVERSATION_BASE 0x0180U
 #define CONVERSATION_STEP 0x0CU
+/* Data handles as Windows 95's are: well clear of 0 and 1 (Q97DDE2 xdata). */
+#define DATA_BASE 0x0340U
+#define DATA_STEP 0x10U
+/*
+ * Tokens shaped as Windows 95's selectors (0x115E in Q97DDE2): a local
+ * descriptor's index, its table bit and privilege 2.
+ */
+#define TOKEN_BASE 0x1006U
+#define TOKEN_STEP 0x08U
+#define TRANSACTION_LOW 0x0060U
 
 void gui_dde_init(GuiDde *dde)
 {
@@ -233,22 +243,62 @@ static bool packs_data(uint32_t message)
     return message == GUI_WM_DDE_DATA || message == GUI_WM_DDE_POKE || message == GUI_WM_DDE_ADVISE;
 }
 
-uint32_t gui_dde_pack(uint32_t message, uint32_t low, uint32_t high)
+/* A block's token: the one it has, or the oldest slot taken over. */
+static uint32_t token_of(GuiDde *dde, uint32_t pid, uint32_t handle)
+{
+    uint32_t slot;
+
+    for (slot = 0; slot < GUI_DDE_TOKENS; slot++) {
+        if (dde->tokens[slot].handle == handle && dde->tokens[slot].pid == pid) {
+            return TOKEN_BASE + slot * TOKEN_STEP;
+        }
+    }
+    slot = dde->next_token % GUI_DDE_TOKENS;
+    dde->next_token = slot + 1;
+    dde->tokens[slot].handle = handle;
+    dde->tokens[slot].pid = pid;
+
+    return TOKEN_BASE + slot * TOKEN_STEP;
+}
+
+/* The block a word names as a token, or the word itself. */
+static uint32_t token_handle(const GuiDde *dde, uint32_t word)
+{
+    if (word < TOKEN_BASE || (word - TOKEN_BASE) % TOKEN_STEP != 0) {
+        return word;
+    }
+
+    uint32_t slot = (word - TOKEN_BASE) / TOKEN_STEP;
+
+    return slot < GUI_DDE_TOKENS && dde->tokens[slot].handle != 0 ? dde->tokens[slot].handle : word;
+}
+
+uint32_t gui_dde_pack(GuiDde *dde, uint32_t pid, uint32_t message, uint32_t low, uint32_t high,
+                      bool low_block, bool high_block)
 {
     if (packs_data(message)) {
-        return 0;
+        return low_block ? token_of(dde, pid, low) | ((high & 0xFFFFU) << 16) : 0;
     }
     if (message == GUI_WM_DDE_EXECUTE) {
         return high;
+    }
+    if (message == GUI_WM_DDE_ACK && high_block) {
+        return (low & 0xFFFFU) | (token_of(dde, pid, high) << 16);
     }
 
     return (low & 0xFFFFU) | ((high & 0xFFFFU) << 16);
 }
 
-bool gui_dde_unpack(uint32_t message, uint32_t packed, uint32_t *low_out, uint32_t *high_out)
+bool gui_dde_unpack(const GuiDde *dde, uint32_t message, uint32_t packed, uint32_t *low_out,
+                    uint32_t *high_out)
 {
     if (packs_data(message)) {
-        return false;
+        if (packed == 0) {
+            return false;
+        }
+        *low_out = token_handle(dde, packed & 0xFFFFU);
+        *high_out = packed >> 16;
+        return true;
     }
     if (message == GUI_WM_DDE_EXECUTE) {
         *low_out = 0;
@@ -256,9 +306,60 @@ bool gui_dde_unpack(uint32_t message, uint32_t packed, uint32_t *low_out, uint32
         return true;
     }
     *low_out = packed & 0xFFFFU;
-    *high_out = packed >> 16;
+    *high_out = message == GUI_WM_DDE_ACK ? token_handle(dde, packed >> 16) : packed >> 16;
 
     return true;
+}
+
+uint32_t gui_dde_data_new(GuiDde *dde, uint32_t pid, uint32_t block, uint32_t size)
+{
+    for (uint32_t slot = 0; slot < GUI_DDE_DATA; slot++) {
+        GuiDdeData *data = &dde->data[slot];
+
+        if (data->used) {
+            continue;
+        }
+        data->used = true;
+        data->generation = next_generation(dde);
+        data->pid = pid;
+        data->block = block;
+        data->size = size;
+
+        return ((uint32_t) data->generation << 16) | (DATA_BASE + slot * DATA_STEP);
+    }
+
+    return 0;
+}
+
+GuiDdeData *gui_dde_data(GuiDde *dde, uint32_t handle)
+{
+    uint32_t low = handle & 0xFFFFU;
+
+    if (low < DATA_BASE || (low - DATA_BASE) % DATA_STEP != 0) {
+        return NULL;
+    }
+
+    uint32_t slot = (low - DATA_BASE) / DATA_STEP;
+
+    if (slot >= GUI_DDE_DATA || !dde->data[slot].used ||
+        dde->data[slot].generation != (handle >> 16)) {
+        return NULL;
+    }
+
+    return &dde->data[slot];
+}
+
+void gui_dde_data_free(GuiDde *dde, GuiDdeData *data)
+{
+    (void) dde;
+    data->used = false;
+}
+
+uint32_t gui_dde_transaction_id(GuiDdeInstance *instance)
+{
+    instance->transactions++;
+
+    return ((uint32_t) instance->transactions << 16) | TRANSACTION_LOW;
 }
 
 uint32_t gui_dde_live(const GuiDde *dde)
@@ -270,6 +371,9 @@ uint32_t gui_dde_live(const GuiDde *dde)
     }
     for (uint32_t slot = 0; slot < GUI_DDE_CONVERSATIONS; slot++) {
         live += dde->conversations[slot].state != GuiDdeFree ? 1U : 0U;
+    }
+    for (uint32_t slot = 0; slot < GUI_DDE_DATA; slot++) {
+        live += dde->data[slot].used ? 1U : 0U;
     }
 
     return live;
