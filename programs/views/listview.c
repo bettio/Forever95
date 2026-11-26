@@ -30,6 +30,20 @@
 /* Items are kept in the process heap, grown this many at a time. */
 #define LIST_GROWTH 32
 #define LIST_TEXT 64
+/* Details' columns past the first, and each one's text. */
+#define LIST_SUBITEMS 4
+#define LIST_SUBTEXT 32
+/* Details (SW2:76-187; SW13:225-240): rows 17 high under a header 17 high, the
+ * small icon at x 2 and the name from 18; a column's text inset as the
+ * header's (PROVISIONAL: 6, unmeasured); a double-clicked divider fits the
+ * widest text and 24 (SW4:390-394: 148 for 124). */
+#define REPORT_ROW 17
+#define REPORT_ICON_X 2
+#define REPORT_LABEL_X 18
+#define REPORT_INSET 6
+#define REPORT_FIT 24
+#define DT_END_ELLIPSIS 0x8000U
+#define SW_SHOWNA 8
 /* How far a line of the scroll bar moves the items (PROVISIONAL: unmeasured). */
 #define LIST_LINE 15
 #define WINDOW_LIST_SLOT 0
@@ -65,6 +79,7 @@ typedef struct
     int line_width;
     int lines;
     IconLayoutPlace place;
+    char sub[LIST_SUBITEMS][LIST_SUBTEXT];
 } ListItem;
 
 typedef struct
@@ -77,6 +92,8 @@ typedef struct
     int scroll;
     int height;
     ListItem *items;
+    /* The header details shows, hidden in the other views (SD:24-25). */
+    HWND header;
 } ListView;
 
 static ListView lists[LIST_VIEWS];
@@ -179,6 +196,61 @@ static int list_column(const ListView *list)
     return widest + ICON_LAYOUT_LIST_EXTRA;
 }
 
+/* Details' column @p column: its left, its width, and how its text is aligned. */
+static int column_of(const ListView *list, int column, int *left, int *format)
+{
+    HD_ITEM read;
+    int at = 0;
+
+    for (int index = 0; index <= column; index++) {
+        read.mask = HDI_WIDTH | HDI_FORMAT;
+        read.cxy = 0;
+        read.fmt = 0;
+        if (!SendMessageA(list->header, HDM_GETITEMA, (WPARAM) index, (LPARAM) &read)) {
+            return -1;
+        }
+        if (index < column) {
+            at += read.cxy;
+        }
+    }
+    if (left != 0) {
+        *left = at;
+    }
+    if (format != 0) {
+        *format = read.fmt;
+    }
+
+    return read.cxy;
+}
+
+static int columns_wide(const ListView *list)
+{
+    int count = (int) SendMessageA(list->header, HDM_GETITEMCOUNT, 0, 0);
+    int left = 0;
+    int width = count > 0 ? column_of(list, count - 1, &left, 0) : 0;
+
+    return count > 0 ? left + width : 0;
+}
+
+/* The header over the details' rows, or hidden in the other views. */
+static void place_header(ListView *list, const RECT *client)
+{
+    RECT area = *client;
+    HEADER_WINDOWPOS place;
+    HD_LAYOUT layout;
+
+    if (view_of(list) != LVS_REPORT) {
+        ShowWindow(list->header, SW_HIDE);
+        return;
+    }
+    layout.prc = &area;
+    layout.pwpos = &place;
+    if (SendMessageA(list->header, HDM_LAYOUT, 0, (LPARAM) &layout)) {
+        SetWindowPos(list->header, 0, place.x, place.y, place.cx, place.cy, SWP_NOZORDER);
+        ShowWindow(list->header, SW_SHOWNA);
+    }
+}
+
 static BOOL scrolls(const ListView *list)
 {
     return (GetWindowLongA(list->window, -16) & LVS_NOSCROLL) == 0;
@@ -223,13 +295,25 @@ static void lay_out(ListView *list)
     int column = view == LVS_LIST ? list_column(list) : 0;
 
     GetClientRect(list->window, &client);
+    place_header(list, &client);
     list->height = 0;
     for (int index = 0; index < list->count; index++) {
         ListItem *item = &list->items[index];
         int x;
         int y;
 
-        if (view == LVS_SMALLICON) {
+        if (view == LVS_REPORT) {
+            int top = REPORT_ROW + index * REPORT_ROW;
+            int first = column_of(list, 0, 0, 0);
+            IconLayoutPlace *place = &item->place;
+
+            place->cell = (IconLayoutRect) {REPORT_ICON_X, top, REPORT_LABEL_X, top + REPORT_ROW};
+            place->icon = (IconLayoutRect) {REPORT_ICON_X, top, REPORT_ICON_X + 16, top + 16};
+            place->label = (IconLayoutRect) {REPORT_LABEL_X, top,
+                                             first > REPORT_LABEL_X ? first : REPORT_LABEL_X,
+                                             top + REPORT_ROW};
+            place->bounds = (IconLayoutRect) {0, top, columns_wide(list), top + REPORT_ROW};
+        } else if (view == LVS_SMALLICON) {
             icon_layout_small_grid((DWORD) index, client.right - client.left, &x, &y);
             icon_layout_place_small(x, y, item->line_width, &item->place);
         } else if (view == LVS_LIST) {
@@ -492,6 +576,44 @@ static void paint_small(ListView *list, HDC dc, ListItem *item, BOOL lit, BOOL f
     }
 }
 
+/* A details row: its icon, its name, and each column's text, cut with "..." (pix W15). */
+static void paint_row(ListView *list, HDC dc, ListItem *item, BOOL lit, BOOL focus)
+{
+    RECT label = rect_of(item->place.label);
+    RECT text = label;
+    int count = (int) SendMessageA(list->header, HDM_GETITEMCOUNT, 0, 0);
+
+    DrawIconEx(dc, item->place.icon.left, item->place.icon.top, item->icon, 16, 16, 0, 0,
+               DI_NORMAL);
+    if (lit) {
+        FillRect(dc, &label, GetSysColorBrush(COLOR_HIGHLIGHT));
+        SetTextColor(dc, GetSysColor(COLOR_HIGHLIGHTTEXT));
+    } else {
+        SetTextColor(dc, GetSysColor(COLOR_WINDOWTEXT));
+    }
+    text.left += ICON_LAYOUT_LABEL_PAD;
+    DrawTextA(dc, item->text, -1, &text,
+              DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
+    if (focus) {
+        DrawFocusRect(dc, &label);
+    }
+    SetTextColor(dc, GetSysColor(COLOR_WINDOWTEXT));
+    for (int column = 1; column < count && column <= LIST_SUBITEMS; column++) {
+        int left = 0;
+        int format = 0;
+        int width = column_of(list, column, &left, &format);
+        RECT cell;
+
+        cell.left = left + REPORT_INSET;
+        cell.right = left + width - REPORT_INSET;
+        cell.top = item->place.bounds.top;
+        cell.bottom = item->place.bounds.bottom;
+        DrawTextA(dc, item->sub[column - 1], -1, &cell,
+                  (UINT) ((format & HDF_JUSTIFYMASK) == HDF_RIGHT ? DT_RIGHT : DT_LEFT) |
+                      DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
+    }
+}
+
 static void paint(ListView *list)
 {
     PAINTSTRUCT paint;
@@ -509,6 +631,10 @@ static void paint(ListView *list)
         RECT label = rect_of(item->place.label);
         RECT text = label;
 
+        if (view_of(list) == LVS_REPORT) {
+            paint_row(list, dc, item, lit, focused && index == list->focused);
+            continue;
+        }
         if (view_of(list) == LVS_SMALLICON || view_of(list) == LVS_LIST) {
             paint_small(list, dc, item, lit, focused && index == list->focused);
             continue;
@@ -571,6 +697,105 @@ static void step(ListView *list, UINT key)
     }
 }
 
+/* The widest text column @p column holds, its name's for the first. */
+static int widest_in(ListView *list, int column)
+{
+    HDC dc = GetDC(list->window);
+    HGDIOBJ old = SelectObject(dc, GetStockObject(DEFAULT_GUI_FONT));
+    int widest = 0;
+
+    for (int index = 0; index < list->count; index++) {
+        const char *text =
+            column == 0 ? list->items[index].text : list->items[index].sub[column - 1];
+        int width = text_width(dc, text, text_length(text));
+
+        if (width > widest) {
+            widest = width;
+        }
+    }
+    SelectObject(dc, old);
+    ReleaseDC(list->window, dc);
+
+    return widest;
+}
+
+/*
+ * The header's notices: a column clicked is the owner's LVN_COLUMNCLICK,
+ * which sorts by it (SW4:233-241); a column's new width lays the rows out
+ * again; a divider double-clicked fits its column (SW4:390-394).
+ */
+static LRESULT header_told(ListView *list, const NMHEADER *told)
+{
+    NM_LISTVIEW column;
+
+    switch (told->hdr.code) {
+    case HDN_ITEMCLICKA:
+        column.hdr.hwndFrom = list->window;
+        column.hdr.idFrom = (UINT) GetDlgCtrlID(list->window);
+        column.hdr.code = LVN_COLUMNCLICK;
+        column.iItem = -1;
+        column.iSubItem = told->iItem;
+        column.uNewState = 0;
+        column.uOldState = 0;
+        column.uChanged = 0;
+        column.ptAction.x = 0;
+        column.ptAction.y = 0;
+        column.lParam = 0;
+        SendMessageA(GetParent(list->window), WM_NOTIFY, column.hdr.idFrom, (LPARAM) &column);
+        return 0;
+    case HDN_ITEMCHANGEDA:
+    case HDN_TRACKA:
+        lay_out(list);
+        InvalidateRect(list->window, 0, TRUE);
+        return 0;
+    case HDN_DIVIDERDBLCLICKA:
+        /*
+         * The widest text and 24, as "148 for a 124-pixel one" reads
+         * (PROVISIONAL: whether the 124 counted the name's icon is unmeasured).
+         */
+        header_set_width(list->header, told->iItem, widest_in(list, told->iItem) + REPORT_FIT);
+        return 0;
+    default:
+        return 0;
+    }
+}
+
+/* An item moved byte by byte: a whole one's assignment would be memcpy, which no program links. */
+static void move_item(ListItem *to, const ListItem *from)
+{
+    char *out = (char *) to;
+    const char *in = (const char *) from;
+
+    for (unsigned index = 0; index < sizeof(ListItem); index++) {
+        out[index] = in[index];
+    }
+}
+
+/* Items in the order @p compare puts their values in, the focus with its item (LVM_SORTITEMS). */
+static void sort_items(ListView *list, LPARAM sort, PFNLVCOMPARE compare)
+{
+    ListItem moving;
+
+    for (int index = 1; index < list->count; index++) {
+        int at = index;
+
+        move_item(&moving, &list->items[index]);
+        while (at > 0 && compare(list->items[at - 1].data, moving.data, sort) > 0) {
+            move_item(&list->items[at], &list->items[at - 1]);
+            at--;
+        }
+        move_item(&list->items[at], &moving);
+    }
+    list->focused = -1;
+    for (int index = 0; index < list->count; index++) {
+        if ((list->items[index].state & LVIS_FOCUSED) != 0) {
+            list->focused = index;
+        }
+    }
+    lay_out(list);
+    InvalidateRect(list->window, 0, TRUE);
+}
+
 static LRESULT answer(ListView *list, UINT message, WPARAM wparam, LPARAM lparam)
 {
     int item = (int) wparam;
@@ -619,6 +844,53 @@ static LRESULT answer(ListView *list, UINT message, WPARAM wparam, LPARAM lparam
         }
         ensure_visible(list, item);
         return TRUE;
+    case LVM_INSERTCOLUMNA: {
+        const LV_COLUMN *given = (const LV_COLUMN *) lparam;
+        HD_ITEM column;
+
+        if (given == 0) {
+            return -1;
+        }
+        column.mask = HDI_FORMAT | HDI_WIDTH | HDI_TEXT;
+        column.fmt =
+            HDF_STRING | ((given->mask & LVCF_FMT) != 0 ? given->fmt & HDF_JUSTIFYMASK : 0);
+        column.cxy = (given->mask & LVCF_WIDTH) != 0 ? given->cx : 0;
+        column.pszText = (given->mask & LVCF_TEXT) != 0 ? given->pszText : (char *) "";
+        column.cchTextMax = 0;
+        column.hbm = 0;
+        column.lParam = 0;
+        return SendMessageA(list->header, HDM_INSERTITEMA, wparam, (LPARAM) &column);
+    }
+    case LVM_GETCOLUMNWIDTH:
+        return column_of(list, item, 0, 0) < 0 ? 0 : column_of(list, item, 0, 0);
+    case LVM_SETCOLUMNWIDTH:
+        header_set_width(list->header, item, (int) lparam);
+        return TRUE;
+    case LVM_SETITEMTEXTA: {
+        /* LV_ITEM: iSubItem at 8, pszText at 20. */
+        const DWORD *words = (const DWORD *) lparam;
+        const char *text = words != 0 ? (const char *) words[5] : 0;
+        int sub = words != 0 ? (int) words[2] : -1;
+
+        if (item < 0 || item >= list->count || text == 0 || sub < 0 || sub > LIST_SUBITEMS) {
+            return FALSE;
+        }
+        if (sub == 0) {
+            copy_text(list->items[item].text, text, LIST_TEXT);
+            measure(list, &list->items[item]);
+        } else {
+            copy_text(list->items[item].sub[sub - 1], text, LIST_SUBTEXT);
+        }
+        lay_out(list);
+        InvalidateRect(list->window, 0, TRUE);
+        return TRUE;
+    }
+    case LVM_SORTITEMS:
+        if (lparam == 0) {
+            return FALSE;
+        }
+        sort_items(list, (LPARAM) wparam, (PFNLVCOMPARE) lparam);
+        return TRUE;
     case LVM_GETITEMSTATE:
         return item >= 0 && item < list->count ? (LRESULT) (list->items[item].state & lparam) : 0;
     case LVM_SETITEMSTATE: {
@@ -644,7 +916,11 @@ static LRESULT answer(ListView *list, UINT message, WPARAM wparam, LPARAM lparam
         if (item < 0 || item >= list->count || to == 0 || size <= 0) {
             return 0;
         }
-        copy_text(to, list->items[item].text, size);
+        if (words[2] > 0 && words[2] <= LIST_SUBITEMS) {
+            copy_text(to, list->items[item].sub[words[2] - 1], size);
+        } else {
+            copy_text(to, list->items[item].text, size);
+        }
         return text_length(to);
     }
     default:
@@ -668,8 +944,9 @@ static LRESULT WINAPI list_procedure(HWND window, UINT message, WPARAM wparam, L
                 lists[slot].focused = -1;
                 SetWindowLongA(window, WINDOW_LIST_SLOT, slot + 1);
                 /* Explorer's list keeps a hidden header beside it (SD:24-25). */
-                CreateWindowExA(0, "SysHeader32", "", 0x400000C2UL, 0, 0, 0, 0, window, 0,
-                                (HINSTANCE) GetWindowLongA(window, -6), 0);
+                lists[slot].header =
+                    CreateWindowExA(0, "SysHeader32", "", 0x400000C2UL, 0, 0, 0, 0, window, 0,
+                                    (HINSTANCE) GetWindowLongA(window, -6), 0);
                 return 0;
             }
         }
@@ -697,6 +974,11 @@ static LRESULT WINAPI list_procedure(HWND window, UINT message, WPARAM wparam, L
         return 0;
     case WM_VSCROLL:
         scroll_by_bar(list, (UINT) (wparam & 0xFFFF));
+        return 0;
+    case WM_NOTIFY:
+        if (((const NMHDR *) lparam)->hwndFrom == list->header) {
+            return header_told(list, (const NMHEADER *) lparam);
+        }
         return 0;
     case WM_PAINT:
         paint(list);
@@ -756,7 +1038,7 @@ static LRESULT WINAPI list_procedure(HWND window, UINT message, WPARAM wparam, L
         }
         return 0;
     default:
-        if (message >= LVM_GETITEMCOUNT && message <= LVM_GETITEMTEXTA) {
+        if (message >= LVM_GETITEMCOUNT && message <= LVM_SORTITEMS) {
             LRESULT answered = answer(list, message, wparam, lparam);
 
             if (answered != -1 || message == LVM_GETNEXTITEM) {
@@ -810,6 +1092,9 @@ int listview_add(HWND window, const char *text, HICON icon, LPARAM data)
     item->icon = icon;
     item->data = data;
     item->state = 0;
+    for (int sub = 0; sub < LIST_SUBITEMS; sub++) {
+        item->sub[sub][0] = '\0';
+    }
     list->count++;
     measure(list, item);
     lay_out(list);

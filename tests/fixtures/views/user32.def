@@ -35,3 +35,5 @@ DrawEdge@16
 SetCapture@4
 ReleaseCapture@0
 GetCapture@0
+GetWindow@8
+GetWindowRect@8

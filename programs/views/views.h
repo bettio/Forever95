@@ -47,9 +47,50 @@ BOOL views_register_tips(HINSTANCE instance);
 #define LVM_GETITEMRECT 0x100EU
 #define LVM_GETITEMPOSITION 0x1010U
 #define LVM_ENSUREVISIBLE 0x1013U
+#define LVM_INSERTCOLUMNA 0x101BU
+#define LVM_GETCOLUMNWIDTH 0x101DU
+#define LVM_SETCOLUMNWIDTH 0x101EU
 #define LVM_SETITEMSTATE 0x102BU
 #define LVM_GETITEMSTATE 0x102CU
 #define LVM_GETITEMTEXTA 0x102DU
+#define LVM_SETITEMTEXTA 0x102EU
+#define LVM_SORTITEMS 0x1030U
+
+#define LVCF_FMT 0x0001U
+#define LVCF_WIDTH 0x0002U
+#define LVCF_TEXT 0x0004U
+#define LVCF_SUBITEM 0x0008U
+#define LVCFMT_LEFT 0
+#define LVCFMT_RIGHT 1
+
+/* LV_COLUMN, as LVM_INSERTCOLUMNA takes it. */
+typedef struct
+{
+    UINT mask;
+    int fmt;
+    int cx;
+    char *pszText;
+    int cchTextMax;
+    int iSubItem;
+} LV_COLUMN;
+
+/* LVM_SORTITEMS' comparison: below 0, 0 or above 0 for two items' values. */
+typedef int(WINAPI *PFNLVCOMPARE)(LPARAM lParam1, LPARAM lParam2, LPARAM lParamSort);
+
+#define LVN_COLUMNCLICK ((UINT) -108)
+
+/* What LVN_COLUMNCLICK's lParam points at. */
+typedef struct
+{
+    NMHDR hdr;
+    int iItem;
+    int iSubItem;
+    UINT uNewState;
+    UINT uOldState;
+    UINT uChanged;
+    POINT ptAction;
+    LPARAM lParam;
+} NM_LISTVIEW;
 
 #define LVNI_ALL 0x0000U
 #define LVNI_FOCUSED 0x0001U
@@ -63,8 +104,8 @@ BOOL views_register_tips(HINSTANCE instance);
 #define LVIR_LABEL 2
 
 /* The list's own notices to its parent, as WM_NOTIFY (NM_ codes and these). */
-#define LVN_ITEMCHANGED ((UINT) - 101)
-#define LVN_KEYDOWN ((UINT) - 155)
+#define LVN_ITEMCHANGED ((UINT) -101)
+#define LVN_KEYDOWN ((UINT) -155)
 
 /* What LVN_KEYDOWN's lParam points at. */
 typedef struct
@@ -93,13 +134,13 @@ typedef struct
 #define HDF_JUSTIFYMASK 0x0003
 #define HDF_STRING 0x4000
 
-#define HDN_ITEMCHANGINGA ((UINT) - 300)
-#define HDN_ITEMCHANGEDA ((UINT) - 301)
-#define HDN_ITEMCLICKA ((UINT) - 302)
-#define HDN_DIVIDERDBLCLICKA ((UINT) - 305)
-#define HDN_BEGINTRACKA ((UINT) - 306)
-#define HDN_ENDTRACKA ((UINT) - 307)
-#define HDN_TRACKA ((UINT) - 308)
+#define HDN_ITEMCHANGINGA ((UINT) -300)
+#define HDN_ITEMCHANGEDA ((UINT) -301)
+#define HDN_ITEMCLICKA ((UINT) -302)
+#define HDN_DIVIDERDBLCLICKA ((UINT) -305)
+#define HDN_BEGINTRACKA ((UINT) -306)
+#define HDN_ENDTRACKA ((UINT) -307)
+#define HDN_TRACKA ((UINT) -308)
 
 /* HD_ITEM, as HDM_INSERTITEMA, HDM_GETITEMA and HDM_SETITEMA take it. */
 typedef struct
@@ -160,7 +201,7 @@ void header_set_width(HWND header, int item, int width);
 #define TCM_SETCURSEL 0x130CU
 #define TCM_HITTEST 0x130DU
 
-#define TCN_SELCHANGE ((UINT) - 551)
+#define TCN_SELCHANGE ((UINT) -551)
 
 /* TC_ITEM, as TCM_INSERTITEMA and TCM_GETITEMA take it. */
 typedef struct

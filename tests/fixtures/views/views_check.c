@@ -24,6 +24,7 @@
 #define FOLDER_STYLE 0x52200240UL
 #define DESKTOP_STYLE 0x52002A40UL
 #define ITEMS 100
+#define GW_CHILD 5
 #define WM_MOUSEMOVE 0x0200U
 #define WM_LBUTTONUP 0x0202U
 #define WM_LBUTTONDBLCLK 0x0203U
@@ -39,6 +40,7 @@ static int heard_track;
 static int heard_end;
 static int heard_changed;
 static int heard_divider_item = -1;
+static int heard_column = -1;
 
 static LRESULT WINAPI frame_procedure(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -64,6 +66,9 @@ static LRESULT WINAPI frame_procedure(HWND window, UINT message, WPARAM wparam, 
             break;
         case HDN_DIVIDERDBLCLICKA:
             heard_divider_item = told->iItem;
+            break;
+        case LVN_COLUMNCLICK:
+            heard_column = ((const NM_LISTVIEW *) lparam)->iSubItem;
             break;
         default:
             break;
@@ -241,6 +246,90 @@ static void modes(HINSTANCE instance, HWND frame)
     ExitProcess(APP_CHECKS_STATUS(checks));
 }
 
+static int WINAPI by_value_descending(LPARAM first, LPARAM second, LPARAM sort)
+{
+    (void) sort;
+    return first < second ? 1 : first > second ? -1 : 0;
+}
+
+/*
+ * Details (SW2, SW4, SW13): the header over rows 17 high, the icon at 2 and
+ * the name from 18, a row's bounds the columns' sum; a column's width set;
+ * a header click told to the owner as LVN_COLUMNCLICK; a divider double
+ * clicked fitting the widest name and 24; LVM_SORTITEMS's order.
+ */
+static void details(HINSTANCE instance, HWND frame)
+{
+    static const char *const titles[4] = {"Name", "Size", "Type", "Modified"};
+    static const int widths[4] = {120, 60, 120, 120};
+    static const char *const names[5] = {"Alpha", "Beta", "A much longer name", "Delta", "E"};
+    unsigned long checks = 0;
+    HWND list = CreateWindowExA(0, "SysListView32", "", (FOLDER_STYLE & ~LVS_TYPEMASK) | LVS_REPORT,
+                                0, 0, 500, HEIGHT, frame, (HMENU) 5, instance, 0);
+    HICON icon = LoadIconA(0, (const char *) 32512);
+    HWND header = GetWindow(list, GW_CHILD);
+    LV_COLUMN column;
+    RECT rect;
+    DWORD item[8];
+    char text[16];
+
+    for (int index = 0; index < 4; index++) {
+        column.mask = LVCF_FMT | LVCF_WIDTH | LVCF_TEXT;
+        column.fmt = index == 1 ? LVCFMT_RIGHT : LVCFMT_LEFT;
+        column.cx = widths[index];
+        column.pszText = (char *) titles[index];
+        column.cchTextMax = 0;
+        column.iSubItem = index;
+        SendMessageA(list, LVM_INSERTCOLUMNA, (WPARAM) index, (LPARAM) &column);
+    }
+    for (int index = 0; index < 5; index++) {
+        listview_add(list, names[index], icon, index);
+        wsprintfA(text, "%dKB", index + 1);
+        for (int slot = 0; slot < 8; slot++) {
+            item[slot] = 0;
+        }
+        item[1] = (DWORD) index;
+        item[2] = 1;
+        item[5] = (DWORD) text;
+        SendMessageA(list, LVM_SETITEMTEXTA, (WPARAM) index, (LPARAM) item);
+    }
+    GetWindowRect(header, &rect);
+    if (header != 0 && IsWindowVisible(header) && rect.bottom - rect.top == 17 &&
+        rect_is(list, 0, LVIR_BOUNDS, 0, 17, 420, 34) &&
+        rect_is(list, 2, LVIR_BOUNDS, 0, 51, 420, 68) &&
+        rect_is(list, 2, LVIR_ICON, 2, 51, 18, 68) &&
+        rect_is(list, 2, LVIR_LABEL, 18, 51, 120, 68)) {
+        checks |= APP_VIEWS_DETAILS_ROWS;
+    }
+    item[2] = 1;
+    item[5] = (DWORD) text;
+    item[6] = sizeof(text);
+    text[0] = '\0';
+    if (SendMessageA(list, LVM_GETITEMTEXTA, 3, (LPARAM) item) == 3 && text[0] == '4' &&
+        text[1] == 'K' && SendMessageA(list, LVM_SETCOLUMNWIDTH, 0, 150) &&
+        SendMessageA(list, LVM_GETCOLUMNWIDTH, 0, 0) == 150 &&
+        rect_is(list, 0, LVIR_BOUNDS, 0, 17, 450, 34)) {
+        checks |= APP_VIEWS_DETAILS_WIDTH;
+    }
+    SendMessageA(header, WM_LBUTTONDOWN, 1, at_point(170, 8));
+    SendMessageA(header, WM_LBUTTONUP, 0, at_point(170, 8));
+    if (heard_column == 1) {
+        checks |= APP_VIEWS_DETAILS_CLICK;
+    }
+    SendMessageA(header, WM_LBUTTONDBLCLK, 1, at_point(150, 8));
+    if (SendMessageA(list, LVM_GETCOLUMNWIDTH, 0, 0) == label_width(list, names[2]) + 24) {
+        checks |= APP_VIEWS_DETAILS_FIT;
+    }
+    listview_choose(list, 1);
+    if (SendMessageA(list, LVM_SORTITEMS, 0, (LPARAM) by_value_descending) &&
+        listview_data(list, 0) == 4 && listview_data(list, 4) == 0 && listview_focused(list) == 3) {
+        checks |= APP_VIEWS_DETAILS_SORT;
+    }
+
+    DestroyWindow(frame);
+    ExitProcess(APP_CHECKS_STATUS(checks));
+}
+
 static BOOL scroll_shown(HWND list, int *position)
 {
     SCROLLINFO info;
@@ -291,6 +380,9 @@ void WinMainCRTStartup(void)
     }
     if (has_word("/header")) {
         headers_check(instance, frame);
+    }
+    if (has_word("/details")) {
+        details(instance, frame);
     }
 
     HWND folder = CreateWindowExA(0, "SysListView32", "", FOLDER_STYLE, 0, 0, WIDTH, HEIGHT, frame,

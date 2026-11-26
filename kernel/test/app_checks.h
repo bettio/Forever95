@@ -1374,6 +1374,13 @@
 #define APP_VIEWS_HEADER_DRAG 0x0008
 #define APP_VIEWS_HEADER_FIT 0x0010
 
+/* gui.views_details: the details view over its header (ADR-219). */
+#define APP_VIEWS_DETAILS_ROWS 0x0001
+#define APP_VIEWS_DETAILS_WIDTH 0x0002
+#define APP_VIEWS_DETAILS_CLICK 0x0004
+#define APP_VIEWS_DETAILS_FIT 0x0008
+#define APP_VIEWS_DETAILS_SORT 0x0010
+
 /* gui.views_modes: small icons and list, by style (ADR-219). */
 #define APP_VIEWS_MODES_SMALL 0x0001
 #define APP_VIEWS_MODES_LIST 0x0002
