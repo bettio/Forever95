@@ -41,6 +41,9 @@ static int heard_end;
 static int heard_changed;
 static int heard_divider_item = -1;
 static int heard_column = -1;
+static int heard_begin_item = -1;
+static int heard_end_null;
+static char heard_end_text[16];
 
 static LRESULT WINAPI frame_procedure(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -70,6 +73,20 @@ static LRESULT WINAPI frame_procedure(HWND window, UINT message, WPARAM wparam, 
         case LVN_COLUMNCLICK:
             heard_column = ((const NM_LISTVIEW *) lparam)->iSubItem;
             break;
+        case LVN_BEGINLABELEDITA:
+            heard_begin_item = ((const LV_DISPINFO *) lparam)->item.iItem;
+            return 0;
+        case LVN_ENDLABELEDITA: {
+            const char *text = ((const LV_DISPINFO *) lparam)->item.pszText;
+            int index = 0;
+
+            heard_end_null = text == 0;
+            for (; text != 0 && text[index] != '\0' && index < 15; index++) {
+                heard_end_text[index] = text[index];
+            }
+            heard_end_text[index] = '\0';
+            return TRUE;
+        }
         default:
             break;
         }
@@ -330,6 +347,83 @@ static void details(HINSTANCE instance, HWND frame)
     ExitProcess(APP_CHECKS_STATUS(checks));
 }
 
+static BOOL same_words(const char *a, const char *b)
+{
+    while (*a != '\0' && *a == *b) {
+        a++;
+        b++;
+    }
+    return *a == *b;
+}
+
+static BOOL window_is(HWND window, int left, int top, int right, int bottom)
+{
+    RECT rect;
+
+    return GetWindowRect(window, &rect) && rect.left == left && rect.top == top &&
+           rect.right == right && rect.bottom == bottom;
+}
+
+/*
+ * Label editing (SW15, SW16, SW7): the edit on the label box grown 2, 1, 4,
+ * 1; from the first key the text wrapped like a label, 28 wide at least and
+ * 21 high for a line, 3 above the label and centred on the item; Enter told
+ * as LVN_ENDLABELEDITA with the text, which the label takes when the owner
+ * answers TRUE; Esc told with none.
+ */
+static void labels(HINSTANCE instance, HWND frame)
+{
+    unsigned long checks = 0;
+    HWND list = CreateWindowExA(0, "SysListView32", "", FOLDER_STYLE, 0, 0, WIDTH, HEIGHT, frame,
+                                (HMENU) 6, instance, 0);
+    HICON icon = LoadIconA(0, (const char *) 32512);
+    RECT label;
+    char text[16];
+    DWORD item[8];
+
+    listview_add(list, "Alpha", icon, 0);
+    listview_add(list, "Beta", icon, 1);
+    label.left = LVIR_LABEL;
+    SendMessageA(list, LVM_GETITEMRECT, 0, (LPARAM) &label);
+
+    HWND edit = (HWND) SendMessageA(list, LVM_EDITLABELA, 0, 0);
+
+    if (edit != 0 && heard_begin_item == 0 &&
+        (HWND) SendMessageA(list, LVM_GETEDITCONTROL, 0, 0) == edit &&
+        window_is(edit, label.left - 2, label.top - 1, label.right + 4, label.bottom + 1)) {
+        checks |= APP_VIEWS_LABEL_BEGIN;
+    }
+    SendMessageA(edit, WM_CHAR, 'T', 1);
+    /* Item 0's icon cell runs 13 to 61, its middle 37. */
+    if (window_is(edit, 37 - 14, label.top - 3, 37 + 14, label.top - 3 + 21)) {
+        checks |= APP_VIEWS_LABEL_WRAP;
+    }
+    SetWindowTextA(edit, "Gamma");
+    SendMessageA(edit, WM_KEYDOWN, VK_RETURN, 1);
+    for (int slot = 0; slot < 8; slot++) {
+        item[slot] = 0;
+    }
+    item[5] = (DWORD) text;
+    item[6] = sizeof(text);
+    text[0] = '\0';
+    SendMessageA(list, LVM_GETITEMTEXTA, 0, (LPARAM) item);
+    if (!heard_end_null && same_words(heard_end_text, "Gamma") && same_words(text, "Gamma") &&
+        SendMessageA(list, LVM_GETEDITCONTROL, 0, 0) == 0) {
+        checks |= APP_VIEWS_LABEL_ENTER;
+    }
+    edit = (HWND) SendMessageA(list, LVM_EDITLABELA, 1, 0);
+    SendMessageA(edit, WM_KEYDOWN, VK_ESCAPE, 1);
+    text[0] = '\0';
+    SendMessageA(list, LVM_GETITEMTEXTA, 1, (LPARAM) item);
+    if (edit != 0 && heard_end_null && same_words(text, "Beta") &&
+        SendMessageA(list, LVM_GETEDITCONTROL, 0, 0) == 0) {
+        checks |= APP_VIEWS_LABEL_ESCAPE;
+    }
+
+    DestroyWindow(frame);
+    ExitProcess(APP_CHECKS_STATUS(checks));
+}
+
 static BOOL scroll_shown(HWND list, int *position)
 {
     SCROLLINFO info;
@@ -383,6 +477,9 @@ void WinMainCRTStartup(void)
     }
     if (has_word("/details")) {
         details(instance, frame);
+    }
+    if (has_word("/label")) {
+        labels(instance, frame);
     }
 
     HWND folder = CreateWindowExA(0, "SysListView32", "", FOLDER_STYLE, 0, 0, WIDTH, HEIGHT, frame,

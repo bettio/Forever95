@@ -1381,6 +1381,12 @@
 #define APP_VIEWS_DETAILS_FIT 0x0008
 #define APP_VIEWS_DETAILS_SORT 0x0010
 
+/* gui.views_label: a label's edit, Enter and Esc (ADR-219). */
+#define APP_VIEWS_LABEL_BEGIN 0x0001
+#define APP_VIEWS_LABEL_WRAP 0x0002
+#define APP_VIEWS_LABEL_ENTER 0x0004
+#define APP_VIEWS_LABEL_ESCAPE 0x0008
+
 /* gui.views_modes: small icons and list, by style (ADR-219). */
 #define APP_VIEWS_MODES_SMALL 0x0001
 #define APP_VIEWS_MODES_LIST 0x0002

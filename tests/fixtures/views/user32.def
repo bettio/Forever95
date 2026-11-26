@@ -37,3 +37,7 @@ ReleaseCapture@0
 GetCapture@0
 GetWindow@8
 GetWindowRect@8
+CallWindowProcA@20
+MoveWindow@24
+GetWindowTextA@12
+SetWindowTextA@8

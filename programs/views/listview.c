@@ -43,6 +43,19 @@
 #define REPORT_INSET 6
 #define REPORT_FIT 24
 #define DT_END_ELLIPSIS 0x8000U
+/*
+ * The label's edit (SW15:12-16; SW16:11; SW7:75): 0x540000C5, at first on the
+ * label box grown 2, 1, 4, 1; from the first key the text wrapped like a
+ * label, its widest line and 10 wide, at least 28, 13 a line and 8 high, its
+ * top 3 above the label's and centred on the item.
+ */
+#define EDIT_STYLE 0x540000C5UL
+#define EDIT_PAD 10
+#define EDIT_MIN_WIDTH 28
+#define EDIT_LINE 13
+#define EDIT_EXTRA 8
+#define EDIT_ABOVE 3
+#define EDIT_TEXT_MAX (ICON_LAYOUT_TEXT_MAX - EDIT_PAD)
 #define SW_SHOWNA 8
 /* How far a line of the scroll bar moves the items (PROVISIONAL: unmeasured). */
 #define LIST_LINE 15
@@ -94,6 +107,10 @@ typedef struct
     ListItem *items;
     /* The header details shows, hidden in the other views (SD:24-25). */
     HWND header;
+    /* The label's edit while one is open, its item and the EDIT class's own procedure. */
+    HWND edit;
+    int editing;
+    WNDPROC edit_procedure;
 } ListView;
 
 static ListView lists[LIST_VIEWS];
@@ -697,6 +714,187 @@ static void step(ListView *list, UINT key)
     }
 }
 
+static LRESULT label_notice(ListView *list, UINT code, int index, char *text)
+{
+    LV_DISPINFO told;
+
+    told.hdr.hwndFrom = list->window;
+    told.hdr.idFrom = (UINT) GetDlgCtrlID(list->window);
+    told.hdr.code = code;
+    told.item.mask = LVIF_TEXT | LVIF_PARAM;
+    told.item.iItem = index;
+    told.item.iSubItem = 0;
+    told.item.state = list->items[index].state;
+    told.item.stateMask = 0;
+    told.item.pszText = text;
+    told.item.cchTextMax = text != 0 ? LIST_TEXT : 0;
+    told.item.iImage = 0;
+    told.item.lParam = list->items[index].data;
+
+    return SendMessageA(GetParent(list->window), WM_NOTIFY, told.hdr.idFrom, (LPARAM) &told);
+}
+
+/* The edit's text laid out as a label is: its lines' widest, and how many. */
+static void wrap_text(ListView *list, const char *text, int *widest_out, int *lines_out)
+{
+    HDC dc = GetDC(list->window);
+    HGDIOBJ old = SelectObject(dc, GetStockObject(DEFAULT_GUI_FONT));
+    int start = 0;
+    int widest = 0;
+    int lines = 0;
+    int length = text_length(text);
+
+    while (start < length || lines == 0) {
+        int end = length;
+        int width = text_width(dc, text + start, end - start);
+
+        /* Each line as far as its last space that keeps it within the label's width. */
+        while (width > EDIT_TEXT_MAX && end > start) {
+            int space = end - 1;
+
+            while (space > start && text[space] != ' ') {
+                space--;
+            }
+            if (space == start) {
+                break;
+            }
+            end = space;
+            width = text_width(dc, text + start, end - start);
+        }
+        if (width > widest) {
+            widest = width;
+        }
+        lines++;
+        start = end;
+        while (start < length && text[start] == ' ') {
+            start++;
+        }
+    }
+    SelectObject(dc, old);
+    ReleaseDC(list->window, dc);
+    *widest_out = widest > EDIT_TEXT_MAX ? EDIT_TEXT_MAX : widest;
+    *lines_out = lines;
+}
+
+/* The edit re-laid as the typed text wrapped like a label (SW15:13-16), in large icons. */
+static void relay_edit(ListView *list)
+{
+    char text[LIST_TEXT];
+    const IconLayoutPlace *place = &list->items[list->editing].place;
+    int widest = 0;
+    int lines = 1;
+    int width;
+    int middle = (place->cell.left + place->cell.right) / 2;
+
+    if (view_of(list) != LVS_ICON) {
+        return;
+    }
+    text[0] = '\0';
+    GetWindowTextA(list->edit, text, LIST_TEXT);
+    wrap_text(list, text, &widest, &lines);
+    width = widest + EDIT_PAD > EDIT_MIN_WIDTH ? widest + EDIT_PAD : EDIT_MIN_WIDTH;
+    MoveWindow(list->edit, middle - width / 2, place->label.top - EDIT_ABOVE, width,
+               lines * EDIT_LINE + EDIT_EXTRA, TRUE);
+}
+
+/*
+ * The edit closed: its text to the owner in LVN_ENDLABELEDITA, NULL when
+ * cancelled, and the label taking it when the owner answers TRUE.
+ */
+static void end_edit(ListView *list, BOOL keep)
+{
+    char text[LIST_TEXT];
+    int index = list->editing;
+    HWND edit = list->edit;
+
+    if (edit == 0) {
+        return;
+    }
+    text[0] = '\0';
+    GetWindowTextA(edit, text, LIST_TEXT);
+    list->edit = 0;
+    list->editing = -1;
+    DestroyWindow(edit);
+    if (index < 0 || index >= list->count) {
+        return;
+    }
+    if (label_notice(list, LVN_ENDLABELEDITA, index, keep ? text : 0) != 0 && keep) {
+        copy_text(list->items[index].text, text, LIST_TEXT);
+        measure(list, &list->items[index]);
+        lay_out(list);
+        InvalidateRect(list->window, 0, TRUE);
+    }
+}
+
+static ListView *list_editing(HWND edit)
+{
+    for (int slot = 0; slot < LIST_VIEWS; slot++) {
+        if (lists[slot].window != 0 && lists[slot].edit == edit) {
+            return &lists[slot];
+        }
+    }
+
+    return 0;
+}
+
+/* The edit's keys: Enter keeps the text, Esc drops it; leaving it keeps it. */
+static LRESULT WINAPI edit_procedure(HWND edit, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    ListView *list = list_editing(edit);
+    WNDPROC original = list != 0 ? list->edit_procedure : 0;
+    LRESULT result;
+
+    if (list == 0 || original == 0) {
+        return DefWindowProcA(edit, message, wparam, lparam);
+    }
+    if (message == WM_KEYDOWN && (wparam == VK_RETURN || wparam == VK_ESCAPE)) {
+        end_edit(list, wparam == VK_RETURN);
+        return 0;
+    }
+    if (message == WM_CHAR && (wparam == VK_RETURN || wparam == VK_ESCAPE)) {
+        return 0;
+    }
+    if (message == WM_KILLFOCUS) {
+        result = CallWindowProcA(original, edit, message, wparam, lparam);
+        end_edit(list, TRUE);
+        return result;
+    }
+    result = CallWindowProcA(original, edit, message, wparam, lparam);
+    if (message == WM_CHAR && list->edit == edit) {
+        relay_edit(list);
+    }
+
+    return result;
+}
+
+/* LVM_EDITLABELA: the owner asked first, then the edit on the label box grown 2, 1, 4, 1. */
+static HWND begin_edit(ListView *list, int index)
+{
+    RECT label;
+
+    end_edit(list, TRUE);
+    if (index < 0 || index >= list->count ||
+        label_notice(list, LVN_BEGINLABELEDITA, index, list->items[index].text) != 0) {
+        return 0;
+    }
+    label = rect_of(list->items[index].place.label);
+    list->edit =
+        CreateWindowExA(0, "EDIT", list->items[index].text, EDIT_STYLE, label.left - 2,
+                        label.top - 1, label.right - label.left + 6, label.bottom - label.top + 2,
+                        list->window, 0, (HINSTANCE) GetWindowLongA(list->window, -6), 0);
+    if (list->edit == 0) {
+        return 0;
+    }
+    list->editing = index;
+    SendMessageA(list->edit, WM_SETFONT, (WPARAM) GetStockObject(DEFAULT_GUI_FONT), 0);
+    list->edit_procedure = (WNDPROC) GetWindowLongA(list->edit, GWL_WNDPROC);
+    SetWindowLongA(list->edit, GWL_WNDPROC, (LONG) edit_procedure);
+    SendMessageA(list->edit, EM_SETSEL, 0, -1);
+    SetFocus(list->edit);
+
+    return list->edit;
+}
+
 /* The widest text column @p column holds, its name's for the first. */
 static int widest_in(ListView *list, int column)
 {
@@ -838,6 +1036,10 @@ static LRESULT answer(ListView *list, UINT message, WPARAM wparam, LPARAM lparam
         point->y = list->items[item].place.icon.top;
         return TRUE;
     }
+    case LVM_EDITLABELA:
+        return (LRESULT) begin_edit(list, item);
+    case LVM_GETEDITCONTROL:
+        return (LRESULT) list->edit;
     case LVM_ENSUREVISIBLE:
         if (item < 0 || item >= list->count) {
             return FALSE;
@@ -942,6 +1144,9 @@ static LRESULT WINAPI list_procedure(HWND window, UINT message, WPARAM wparam, L
                 lists[slot].scroll = 0;
                 lists[slot].height = 0;
                 lists[slot].focused = -1;
+                lists[slot].edit = 0;
+                lists[slot].editing = -1;
+                lists[slot].edit_procedure = 0;
                 SetWindowLongA(window, WINDOW_LIST_SLOT, slot + 1);
                 /* Explorer's list keeps a hidden header beside it (SD:24-25). */
                 lists[slot].header =
@@ -958,6 +1163,7 @@ static LRESULT WINAPI list_procedure(HWND window, UINT message, WPARAM wparam, L
 
     switch (message) {
     case WM_DESTROY:
+        list->edit = 0;
         if (list->items != 0) {
             HeapFree(GetProcessHeap(), 0, list->items);
         }

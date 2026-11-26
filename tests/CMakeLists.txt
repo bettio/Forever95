@@ -12319,6 +12319,25 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    forever95_add_qemu_test(
+        NAME gui.views_label
+        APP "${views_check_program}"
+        ARGS /label
+        LABELS "gui"
+        EXPECT
+            "TEST_BEGIN: gui.views_label"
+            "CHECK: views_label_begin PASS"
+            "CHECK: views_label_wrap PASS"
+            "CHECK: views_label_enter PASS"
+            "CHECK: views_label_escape PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # DDE between processes: an execute's command and a request's answer
     # carried in blocks between a DDEML client and a raw server in another
     # process, and the acknowledgement naming the client's own block (ADR-208).

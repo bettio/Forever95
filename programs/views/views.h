@@ -47,6 +47,8 @@ BOOL views_register_tips(HINSTANCE instance);
 #define LVM_GETITEMRECT 0x100EU
 #define LVM_GETITEMPOSITION 0x1010U
 #define LVM_ENSUREVISIBLE 0x1013U
+#define LVM_EDITLABELA 0x1017U
+#define LVM_GETEDITCONTROL 0x1018U
 #define LVM_INSERTCOLUMNA 0x101BU
 #define LVM_GETCOLUMNWIDTH 0x101DU
 #define LVM_SETCOLUMNWIDTH 0x101EU
@@ -78,6 +80,32 @@ typedef struct
 typedef int(WINAPI *PFNLVCOMPARE)(LPARAM lParam1, LPARAM lParam2, LPARAM lParamSort);
 
 #define LVN_COLUMNCLICK ((UINT) -108)
+#define LVN_BEGINLABELEDITA ((UINT) -105)
+#define LVN_ENDLABELEDITA ((UINT) -106)
+
+/* LV_ITEM, as the label edit's notices carry it. */
+typedef struct
+{
+    UINT mask;
+    int iItem;
+    int iSubItem;
+    UINT state;
+    UINT stateMask;
+    char *pszText;
+    int cchTextMax;
+    int iImage;
+    LPARAM lParam;
+} LV_ITEM;
+
+#define LVIF_TEXT 0x0001U
+#define LVIF_PARAM 0x0004U
+
+/* What LVN_BEGINLABELEDITA's and LVN_ENDLABELEDITA's lParam points at. */
+typedef struct
+{
+    NMHDR hdr;
+    LV_ITEM item;
+} LV_DISPINFO;
 
 /* What LVN_COLUMNCLICK's lParam points at. */
 typedef struct

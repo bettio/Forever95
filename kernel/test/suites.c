@@ -184,6 +184,7 @@
 #define GUI_VIEWS_MODES_SUITE "gui.views_modes"
 #define GUI_VIEWS_HEADER_SUITE "gui.views_header"
 #define GUI_VIEWS_DETAILS_SUITE "gui.views_details"
+#define GUI_VIEWS_LABEL_SUITE "gui.views_label"
 #define GUI_TRAY_PROTOCOL_SUITE "gui.tray_protocol"
 #define GUI_MIN_RECT_SUITE "gui.min_rect"
 #define GUI_SWITCH_KEYS_SUITE "gui.switch_keys"
@@ -4635,6 +4636,19 @@ static void run_views_details_checks(const SuiteContext *context)
         {"views_details_click", APP_VIEWS_DETAILS_CLICK},
         {"views_details_fit", APP_VIEWS_DETAILS_FIT},
         {"views_details_sort", APP_VIEWS_DETAILS_SORT},
+    };
+
+    run_self_checking_application(context, views_checks,
+                                  sizeof(views_checks) / sizeof(views_checks[0]));
+}
+
+static void run_views_label_checks(const SuiteContext *context)
+{
+    static const AppCheck views_checks[] = {
+        {"views_label_begin", APP_VIEWS_LABEL_BEGIN},
+        {"views_label_wrap", APP_VIEWS_LABEL_WRAP},
+        {"views_label_enter", APP_VIEWS_LABEL_ENTER},
+        {"views_label_escape", APP_VIEWS_LABEL_ESCAPE},
     };
 
     run_self_checking_application(context, views_checks,
@@ -9892,6 +9906,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_views_header_checks(context);
     } else if (strcmp(name, GUI_VIEWS_DETAILS_SUITE) == 0) {
         run_views_details_checks(context);
+    } else if (strcmp(name, GUI_VIEWS_LABEL_SUITE) == 0) {
+        run_views_label_checks(context);
     } else if (strcmp(name, GUI_TRAY_PROTOCOL_SUITE) == 0) {
         run_tray_protocol_checks(context);
     } else if (strcmp(name, GUI_MIN_RECT_SUITE) == 0) {

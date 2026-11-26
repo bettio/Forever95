@@ -70,3 +70,5 @@ DrawEdge@16
 SetCapture@4
 ReleaseCapture@0
 GetCapture@0
+CallWindowProcA@20
+DestroyWindow@4

@@ -884,4 +884,12 @@ __declspec(dllimport) int WINAPI SetScrollInfo(HWND hwnd, int fnBar, const SCROL
                                                BOOL fRedraw);
 __declspec(dllimport) BOOL WINAPI GetScrollInfo(HWND hwnd, int fnBar, SCROLLINFO *lpsi);
 
+#define GWL_WNDPROC (-4)
+#define WM_CHAR 0x0102
+#define VK_ESCAPE 0x1B
+#define EN_CHANGE 0x0300
+
+__declspec(dllimport) LRESULT WINAPI CallWindowProcA(WNDPROC lpPrevWndFunc, HWND hWnd, UINT Msg,
+                                                     WPARAM wParam, LPARAM lParam);
+
 #endif /* _WIN32_H_ */
