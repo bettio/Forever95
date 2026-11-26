@@ -160,6 +160,13 @@ forever95_build_disk(
           "${CMAKE_SOURCE_DIR}/tests/disks/w95t_rev.txt"
           "${CMAKE_SOURCE_DIR}/tests/disks/w95t_standin.txt"
     OUT_VARIABLE w95t_recent_disk)
+# The probes meant for the reference's pruned copy B: the W95T disk with its marker.
+forever95_build_disk(
+    NAME w95t_copyb
+    MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/w95t_copyb.txt"
+    FILES "${CMAKE_SOURCE_DIR}/tests/disks/w95t.txt"
+          "${CMAKE_SOURCE_DIR}/tests/disks/w95t_rev.txt"
+    OUT_VARIABLE w95t_copyb_disk)
 # The disk gui.notepad_file opens and saves a file on.
 forever95_build_disk(
     NAME notepad

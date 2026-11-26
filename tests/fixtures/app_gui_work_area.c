@@ -150,8 +150,9 @@ void mainCRTStartup(void)
     if (maximized_to(-4, -4, 644, BAR_TOP + 4)) {
         checks |= APP_WORK_AREA_MAXIMIZED;
     }
+    /* An empty one is answered TRUE and changes nothing (Q95SPI wempty). */
     if (SystemParametersInfoA(SPI_SETWORKAREA, 0, &past, 0) && work_area_is(0, 0, 640, 400) &&
-        !SystemParametersInfoA(SPI_SETWORKAREA, 0, &empty, 0) && work_area_is(0, 0, 640, 400)) {
+        SystemParametersInfoA(SPI_SETWORKAREA, 0, &empty, 0) && work_area_is(0, 0, 640, 400)) {
         checks |= APP_WORK_AREA_CUT;
     }
     if (SystemParametersInfoA(SPI_SETWORKAREA, 0, 0, 0) && work_area_is(0, 0, 640, 480) &&

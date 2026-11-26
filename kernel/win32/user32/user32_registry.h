@@ -309,7 +309,8 @@ extern "C" {
     X(WaitForInputIdle, 8, 567)                                                                    \
     X(GetQueueStatus, 4, 280)                                                                      \
     X(MsgWaitForMultipleObjects, 20, 397)                                                          \
-    X(DdeGetData, 16, 103)
+    X(DdeGetData, 16, 103)                                                                         \
+    X(SetDoubleClickTime, 4, 474)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

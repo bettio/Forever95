@@ -296,7 +296,8 @@ extern "C" {
     X(WaitForInputIdle)                                                                            \
     X(GetQueueStatus)                                                                              \
     X(MsgWaitForMultipleObjects)                                                                   \
-    X(DdeGetData)
+    X(DdeGetData)                                                                                  \
+    X(SetDoubleClickTime)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -477,6 +478,7 @@ BOOL WINAPI u32_DdeFreeDataHandle(DWORD hData);
 BOOL WINAPI u32_DdeDisconnect(DWORD hConv);
 UINT WINAPI u32_DdeGetLastError(DWORD idInst);
 DWORD WINAPI u32_DdeGetData(DWORD hData, DWORD pDst, DWORD cbMax, DWORD cbOff);
+BOOL WINAPI u32_SetDoubleClickTime(UINT uInterval);
 BOOL WINAPI u32_DdeUninitialize(DWORD idInst);
 DWORD WINAPI u32_DdeQueryStringA(DWORD idInst, DWORD hsz, char *psz, DWORD cchMax, int iCodePage);
 DWORD WINAPI u32_PackDDElParam(DWORD msg, DWORD uiLo, DWORD uiHi);

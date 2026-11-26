@@ -171,6 +171,9 @@ user32_code:
     int $IDT_SYSCALL_VECTOR
     ret $16
 
-.org USER32_CODE_SIZE, 0xCC
+.org USER32_CODE_SETTINGS_TEXT, 0xCC
+    .asciz "Windows"
+
+.org USER32_CODE_SIZE, 0
 .globl user32_code_end
 user32_code_end:

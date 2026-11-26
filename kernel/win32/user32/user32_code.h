@@ -35,7 +35,12 @@
 #define USER32_CODE_COMBOBOX_PROC 0x110
 #define USER32_CODE_DDE_PROC 0x120
 #define USER32_CODE_MENU_PROC 0x130
-#define USER32_CODE_SIZE 0x140
+/*
+ * "Windows", the text WM_SETTINGCHANGE's lParam names, here because USER32's
+ * image is in every process, so the pointer reads alike in each.
+ */
+#define USER32_CODE_SETTINGS_TEXT 0x140
+#define USER32_CODE_SIZE 0x150
 
 /* wvsprintfA's syscall, which wsprintfA's code enters by number (checked in system.c). */
 #define USER32_SYSCALL_WVSPRINTFA 0x1059

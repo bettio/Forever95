@@ -148,8 +148,13 @@ bool gui_pointer_is_press(uint32_t message);
  */
 bool gui_pointer_is_button(uint32_t message);
 
-/* What GetDoubleClickTime answers on Windows 95 (Q23SCROL). */
+/* What GetDoubleClickTime answers on Windows 95 until a program sets another (Q23SCROL). */
 #define GUI_DOUBLE_CLICK_MS 500U
+
+/* The double-click time in force: GUI_DOUBLE_CLICK_MS, or what SPI_SETDOUBLECLICKTIME set. */
+uint32_t gui_double_click_time(void);
+
+void gui_set_double_click_time(uint32_t milliseconds);
 
 /* The press the next one is held against, to be the second of a double click. */
 typedef struct GuiDoubleClick
@@ -169,7 +174,7 @@ typedef struct GuiDoubleClick
  * @brief Whether a press is the second of a double click
  *
  * It is when it is the same button's press (@p message), lands on the same
- * window and part as the press before it, within GUI_DOUBLE_CLICK_MS, and in
+ * window and part as the press before it, within gui_double_click_time(), and in
  * a box of @p width by @p height around
  * that press (SM_CXDOUBLECLK and SM_CYDOUBLECLK), whose right and bottom
  * edges are outside it as in a RECT. Any other press is the one the next is

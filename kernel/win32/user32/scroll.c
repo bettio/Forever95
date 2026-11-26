@@ -471,7 +471,19 @@ BOOL WINAPI u32_EnableScrollBar(DWORD hWnd, DWORD wSBflags, DWORD wArrows)
 
 UINT WINAPI u32_GetDoubleClickTime(void)
 {
-    return GUI_DOUBLE_CLICK_MS;
+    return gui_double_click_time();
+}
+
+/* The time double clicks are told by; 0 sets Windows 95's own 500 ms back (PROVISIONAL). */
+BOOL WINAPI u32_SetDoubleClickTime(UINT uInterval)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpSettings);
+    gui_set_double_click_time(uInterval != 0 ? uInterval : GUI_DOUBLE_CLICK_MS);
+    gui_gateway_leave(&call);
+
+    return TRUE;
 }
 
 BOOL WINAPI u32_IsZoomed(DWORD hWnd)

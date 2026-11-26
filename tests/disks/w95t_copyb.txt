@@ -1,0 +1,5 @@
+# The disk the probes made for the pruned copy of the reference run on
+# (Q95SPI and its kin): the W95T disk and the marker file the copy carries,
+# without which they skip what changes the machine's state.
+include w95t.txt
+file W95T\COPYB.TXT w95t_rev.txt

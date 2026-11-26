@@ -8539,6 +8539,29 @@ if(FOREVER95_GUI)
     # value naming the block on Windows 95 and the block itself here; what an
     # advise's block holds past its four bytes, which Windows 95 left as its
     # memory had it.
+    # WM_SETTINGCHANGE (Q95SPI, Q95TRAY2.EXE /spi): SystemParametersInfoA setting
+    # the work area and the double-click time with each mix of
+    # SPIF_UPDATEINIFILE and SPIF_SENDCHANGE, and the windows that hear it:
+    # shown, hidden, owned, disabled, minimized and maximized ones, another
+    # thread's, a busy thread's and another process's, never a child.
+    # Replaced: timeGetTime as Q98WAIT2's. Masked: when each window heard it
+    # and how long each call took; where the minimized window lay, one place
+    # on from Program Manager's icon on the reference machine; the empty
+    # DoubleClickSpeed its WIN.INI held.
+    forever95_add_w95t_test(Q95SPI
+        "9b023f447c8ddcbd2a3ce148fb2b3c4f33e7dcbaf8c60671ec874907f6f6a6c0"
+        DISK w95t_copyb
+        SKIP "\\|env2?\\|"
+        REPLACE "Q95SPI|bind|clk=mm|" "Q95SPI|bind|clk=tick|"
+        MASK "(\\|rx\\|c=[a-z0-9]+\\|w=[a-z]\\|n=1\\|t=)[0-9-]+" "\\1*"
+             "(\\|spi\\|c=[a-z0-9]+\\|.*\\|el=)[0-9]+" "\\1*"
+             "(\\|case\\|c=[a-z0-9]+\\|ds=)[0-9]+" "\\1*"
+             "(\\|mr=)[0-9]+,456,[0-9]+,480" "\\1slot"
+             "(\\|w=m\\|live=1\\|v=1\\|i=1\\|x=0\\|en=1\\|rc=)[0-9]+,456,[0-9]+,480" "\\1slot"
+             "(\\|speed\\|at=[a-z]+\\|reg=0\\|t=0\\|rv=-\\|)ini=.*" "\\1ini"
+        TIMEOUT 60
+        LABELS win32)
+
     forever95_add_w95t_test(Q97DDE2
         "60feb06bedf0fd73854e544d5acee0e01cad79b2fa2ccc9093608dfe71d510b7"
         SKIP "\\|env2?\\|"

@@ -15,6 +15,8 @@
 #include "gui_paint.h"
 #include "libk.h"
 #include "process.h"
+#include "system_dlls.h"
+#include "user32_code.h"
 #include "user32_internal.h"
 
 /* Windows 95's metrics, as its desktop with no taskbar answers them (Q06METR). */
@@ -124,6 +126,10 @@ BOOL WINAPI u32_AdjustWindowRectEx(RECT *lpRect, DWORD dwStyle, BOOL bMenu, DWOR
 #define SPI_SETMINIMIZEDMETRICS 44U
 #define SPI_GETICONMETRICS 45U
 #define SPI_SETWORKAREA 47U
+#define SPI_SETDOUBLECLICKTIME 32U
+#define SPIF_UPDATEINIFILE 0x0001U
+#define SPIF_SENDCHANGE 0x0002U
+#define WM_SETTINGCHANGE 0x001AU
 #define SPI_GETWORKAREA 48U
 
 #define LOGFONT_SIZE 60U
@@ -249,11 +255,10 @@ static uint32_t parameter(uint32_t action, uint32_t size_asked, uint8_t *out)
 
 /*
  * SPI_SETWORKAREA keeps the rectangle a shell leaves to the other windows,
- * the whole screen for NULL (ADR-185). What Windows 95 makes of one that is
- * empty or reaches past the screen is unmeasured: it is cut to the screen,
- * and refused if nothing is left (PROVISIONAL). The windows already
- * maximized stay where they are, and the area outlives the process that set
- * it (PROVISIONAL).
+ * the whole screen for NULL (ADR-185). One that reaches past the screen is
+ * cut to it, and one with nothing left is answered TRUE and changes nothing
+ * (Q95SPI wout, wempty). The windows already maximized stay where they are,
+ * and the area outlives the process that set it (PROVISIONAL).
  */
 static BOOL set_work_area(const void *asked)
 {
@@ -270,7 +275,7 @@ static BOOL set_work_area(const void *asked)
         work.right = work.right < screen.right ? work.right : screen.right;
         work.bottom = work.bottom < screen.bottom ? work.bottom : screen.bottom;
         if (work.right <= work.left || work.bottom <= work.top) {
-            return FALSE;
+            return TRUE;
         }
     }
 
@@ -308,16 +313,86 @@ static BOOL set_minimized_metrics(DWORD size, const void *asked)
  * that would change a setting is refused (PROVISIONAL). SPI_GETDRAGFULLWINDOWS, which Windows 95
  * without its Plus! pack lacks, writes 0 and is refused all the same (Q31DLGX, spi).
  */
+/*
+ * WM_SETTINGCHANGE, sent during the call to every top-level window of every
+ * thread and process, hidden, disabled, minimized and owned ones too, and to
+ * no child, one at a time, each answered before the next: a busy thread's
+ * holds the call up (Q95SPI busy: 2.4 s). wParam is the action, lParam
+ * "Windows" (Q95SPI rx).
+ */
+static void tell_settings(uint32_t action)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    const SysDllImage *user32 = system_dll_named("USER32.dll");
+    uint32_t text =
+        user32 != NULL ? sysdll_image_user_code_address(user32, USER32_CODE_SETTINGS_TEXT) : 0;
+    const GuiWindow *window;
+    GuiWindowList list;
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpSendMessage);
+
+    gui_window_list_start(windows, &list);
+    for (uint32_t depth = 0; (window = gui_window_at_depth(windows, depth)) != NULL; depth++) {
+        if (window->parent == 0 && window->owner_tid != 0) {
+            gui_window_list_add(windows, &list, window);
+        }
+    }
+    for (uint32_t index = 0; index < list.count; index++) {
+        uint32_t answer = 0;
+
+        window = gui_window_list_at(windows, &list, index);
+        if (window == NULL) {
+            continue;
+        }
+        if (window->owner_tid == call.context.tid) {
+            (void) user32_send(&call, window->hwnd, WM_SETTINGCHANGE, action, text, &answer);
+        } else {
+            (void) user32_send_between(&call, window, WM_SETTINGCHANGE, action, text, 0, false, 0,
+                                       &answer);
+        }
+    }
+
+    gui_gateway_leave(&call);
+}
+
+/*
+ * SPI_SETDOUBLECLICKTIME: the time GetDoubleClickTime answers and double
+ * clicks are told by (Q95SPI dc). SPIF_UPDATEINIFILE writes nothing
+ * (PROVISIONAL: Q95SPI's speed lines read no change either way).
+ */
+static BOOL set_double_click_time(DWORD milliseconds)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpSettings);
+    gui_set_double_click_time(milliseconds);
+    gui_gateway_leave(&call);
+
+    return TRUE;
+}
+
 BOOL WINAPI u32_SystemParametersInfoA(DWORD uiAction, DWORD uiParam, void *pvParam, DWORD fWinIni)
 {
     GuiCall call;
     static uint8_t answer[NONCLIENTMETRICS_SIZE];
     BOOL answered = FALSE;
 
-    (void) fWinIni;
+    if (uiAction == SPI_SETWORKAREA || uiAction == SPI_SETDOUBLECLICKTIME) {
+        BOOL set =
+            uiAction == SPI_SETWORKAREA ? set_work_area(pvParam) : set_double_click_time(uiParam);
 
-    if (uiAction == SPI_SETWORKAREA) {
-        return set_work_area(pvParam);
+        /*
+         * The work area is told of with SPIF_SENDCHANGE; the double-click
+         * time only with SPIF_UPDATEINIFILE as well (Q95SPI was, dcs, dc).
+         */
+        uint32_t tells =
+            uiAction == SPI_SETWORKAREA ? SPIF_SENDCHANGE : SPIF_SENDCHANGE | SPIF_UPDATEINIFILE;
+
+        if (set && (fWinIni & tells) == tells) {
+            tell_settings(uiAction);
+        }
+        return set;
     }
     if (uiAction == SPI_SETMINIMIZEDMETRICS) {
         return set_minimized_metrics(uiParam, pvParam);
