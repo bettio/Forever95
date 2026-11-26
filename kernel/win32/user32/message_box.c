@@ -108,7 +108,7 @@
 
 #define MESSAGE_BOX_TEXT_SIZE 1024U
 #define MESSAGE_BOX_CAPTION_SIZE 64U
-#define MESSAGE_BOX_BUTTONS 3U
+#define MESSAGE_BOX_BUTTONS 6U
 /* Boxes can open over boxes, one per nesting. */
 #define MESSAGE_BOX_DEPTH 4U
 
@@ -657,8 +657,10 @@ static uint32_t create_from_template(const GuiCall *call, uint32_t owner, const 
 }
 
 /*
- * OK is its default and its focus; Enter, Esc and the close box end it as
- * the buttons of a message box with OK and Cancel do.
+ * OK is its default and its focus, unless the layout names others; Enter,
+ * Esc and the close box end it as the buttons of a message box with OK and
+ * Cancel do, and each of its buttons answers with its own number: Yes, No
+ * and Yes to All in SHFileOperationA's confirmations.
  */
 uint32_t user32_system_box(GuiCall *call, uint32_t owner, const User32Box *layout)
 {
@@ -672,6 +674,14 @@ uint32_t user32_system_box(GuiCall *call, uint32_t owner, const User32Box *layou
     state->ids[0] = IDOK;
     state->ids[1] = IDCANCEL;
     state->count = 2;
+    /* And every button the template has: Yes, No and Yes to All answer as they are numbered. */
+    for (uint32_t index = 0; index < layout->count && state->count < MESSAGE_BOX_BUTTONS; index++) {
+        uint32_t id = layout->items[index].id;
+
+        if (strcmp(layout->items[index].class_name, "BUTTON") == 0 && !has_button(state, id)) {
+            state->ids[state->count++] = id;
+        }
+    }
     state->default_id = layout->default_id != 0 ? layout->default_id : IDOK;
     state->focus_id = layout->focus_id;
     state->handler = layout->handler;
