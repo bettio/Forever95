@@ -7,3 +7,5 @@ HeapAlloc@12
 HeapFree@12
 HeapReAlloc@16
 GetCommandLineA@0
+GetTickCount@0
+Sleep@4

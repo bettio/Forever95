@@ -185,6 +185,8 @@
 #define GUI_VIEWS_HEADER_SUITE "gui.views_header"
 #define GUI_VIEWS_DETAILS_SUITE "gui.views_details"
 #define GUI_VIEWS_LABEL_SUITE "gui.views_label"
+#define GUI_VIEWS_SELECT_SUITE "gui.views_select"
+#define GUI_VIEWS_ARRANGE_SUITE "gui.views_arrange"
 #define GUI_TRAY_PROTOCOL_SUITE "gui.tray_protocol"
 #define GUI_MIN_RECT_SUITE "gui.min_rect"
 #define GUI_SWITCH_KEYS_SUITE "gui.switch_keys"
@@ -4649,6 +4651,32 @@ static void run_views_label_checks(const SuiteContext *context)
         {"views_label_wrap", APP_VIEWS_LABEL_WRAP},
         {"views_label_enter", APP_VIEWS_LABEL_ENTER},
         {"views_label_escape", APP_VIEWS_LABEL_ESCAPE},
+    };
+
+    run_self_checking_application(context, views_checks,
+                                  sizeof(views_checks) / sizeof(views_checks[0]));
+}
+
+static void run_views_select_checks(const SuiteContext *context)
+{
+    static const AppCheck views_checks[] = {
+        {"views_select_control", APP_VIEWS_SELECT_CONTROL},
+        {"views_select_band", APP_VIEWS_SELECT_BAND},
+        {"views_select_typed", APP_VIEWS_SELECT_TYPED},
+        {"views_select_again", APP_VIEWS_SELECT_AGAIN},
+    };
+
+    run_self_checking_application(context, views_checks,
+                                  sizeof(views_checks) / sizeof(views_checks[0]));
+}
+
+static void run_views_arrange_checks(const SuiteContext *context)
+{
+    static const AppCheck views_checks[] = {
+        {"views_arrange_placed", APP_VIEWS_ARRANGE_PLACED},
+        {"views_arrange_lined", APP_VIEWS_ARRANGE_LINED},
+        {"views_arrange_new", APP_VIEWS_ARRANGE_NEW},
+        {"views_arrange_grid", APP_VIEWS_ARRANGE_GRID},
     };
 
     run_self_checking_application(context, views_checks,
@@ -9908,6 +9936,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_views_details_checks(context);
     } else if (strcmp(name, GUI_VIEWS_LABEL_SUITE) == 0) {
         run_views_label_checks(context);
+    } else if (strcmp(name, GUI_VIEWS_SELECT_SUITE) == 0) {
+        run_views_select_checks(context);
+    } else if (strcmp(name, GUI_VIEWS_ARRANGE_SUITE) == 0) {
+        run_views_arrange_checks(context);
     } else if (strcmp(name, GUI_TRAY_PROTOCOL_SUITE) == 0) {
         run_tray_protocol_checks(context);
     } else if (strcmp(name, GUI_MIN_RECT_SUITE) == 0) {

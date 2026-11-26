@@ -18,6 +18,7 @@
 #ifndef ICON_LAYOUT_H
 #define ICON_LAYOUT_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #define ICON_LAYOUT_GRID 75
@@ -54,6 +55,39 @@ typedef struct IconLayoutPlace
     /* LVIR_BOUNDS', the two together. */
     IconLayoutRect bounds;
 } IconLayoutPlace;
+
+/* An icon's corner, as LVM_GETITEMPOSITION answers it: the grid cell + (21, 2). */
+#define ICON_LAYOUT_SLOT_X (ICON_LAYOUT_CELL_LEFT + ICON_LAYOUT_ICON_X)
+#define ICON_LAYOUT_SLOT_Y ICON_LAYOUT_ICON_Y
+
+typedef struct IconLayoutPoint
+{
+    int32_t x;
+    int32_t y;
+} IconLayoutPoint;
+
+/**
+ * @brief Line up Icons (SD5:4-89; R11 §8): each icon's corner to its nearest
+ *        slot on each axis, 37 pixels past a slot rounding down and 38 up
+ *
+ * Two that meet in one slot: on the desktop (@p columns_first) the later
+ * keeps it and the earlier goes a column left (SD5:21-22, 65-66); in a
+ * folder each in list order takes its slot and a later one goes a column
+ * right, past the window's columns if need be (SW17:17-28). Which rule
+ * Windows 95 follows for the desktop is open (PROVISIONAL). A slot left of
+ * the first is not taken: the next on the right is.
+ *
+ * @param corners Each icon's corner now; @p out each one's after, @p count of each
+ */
+void icon_layout_snap(const IconLayoutPoint *corners, uint32_t count, bool columns_first,
+                      IconLayoutPoint *out);
+
+/**
+ * @brief The first cell, in the view's fill order, that no corner in @p taken
+ *        lies in: where an item made while others are placed goes (SW17:81-87)
+ */
+void icon_layout_first_free(const IconLayoutPoint *taken, uint32_t count, bool columns_first,
+                            int32_t extent, int32_t *x_out, int32_t *y_out);
 
 /** @brief The top left of item @p index's grid cell in a view @p height pixels high */
 void icon_layout_grid(uint32_t index, int32_t height, int32_t *x_out, int32_t *y_out);

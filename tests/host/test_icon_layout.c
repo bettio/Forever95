@@ -91,6 +91,41 @@ static void test_small(void)
     host_expect("list: 15 rows in 271, the 17th second in column 2", x == 152 && y == 17);
 }
 
+/*
+ * Line up Icons on the desktop (R11 §8, SHOTSD5): My Computer 141,97 to
+ * 171,77; the Bin 266,202 to 246,227; A 433,40 to 396,77; B 434,264 to
+ * 471,227; C 536,312 and D 551,307 both round to (7,4), D keeps it and C goes
+ * a column left to 471,302.
+ */
+static void test_line_up(void)
+{
+    static const IconLayoutPoint corners[6] = {{141, 97},  {266, 202}, {433, 40},
+                                               {434, 264}, {536, 312}, {551, 307}};
+    static const IconLayoutPoint lined[6] = {{171, 77},  {246, 227}, {396, 77},
+                                             {471, 227}, {471, 302}, {546, 302}};
+    IconLayoutPoint out[6];
+    bool all = true;
+
+    icon_layout_snap(corners, 6, true, out);
+    for (int index = 0; index < 6; index++) {
+        all = all && out[index].x == lined[index].x && out[index].y == lined[index].y;
+    }
+    host_expect("the desktop's six icons lined up as Windows 95 lined them", all);
+
+    static const IconLayoutPoint twins[2] = {{21, 2}, {30, 10}};
+
+    icon_layout_snap(twins, 2, false, out);
+    host_expect("in a folder the later goes a column right",
+                out[0].x == 21 && out[0].y == 2 && out[1].x == 96 && out[1].y == 2);
+
+    static const IconLayoutPoint taken[2] = {{21, 2}, {171, 2}};
+    int32_t x;
+    int32_t y;
+
+    icon_layout_first_free(taken, 2, false, 312, &x, &y);
+    host_expect("a new item takes the first free cell, rows first", x == 75 && y == 0);
+}
+
 /* Two lines make the label 28 pixels high. */
 static void test_lines(void)
 {
@@ -106,5 +141,6 @@ void test_icon_layout(void)
     test_columns();
     test_rows();
     test_small();
+    test_line_up();
     test_lines();
 }

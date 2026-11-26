@@ -1387,6 +1387,18 @@
 #define APP_VIEWS_LABEL_ENTER 0x0004
 #define APP_VIEWS_LABEL_ESCAPE 0x0008
 
+/* gui.views_select: Ctrl+click, the rubber band and type-ahead (ADR-219). */
+#define APP_VIEWS_SELECT_CONTROL 0x0001
+#define APP_VIEWS_SELECT_BAND 0x0002
+#define APP_VIEWS_SELECT_TYPED 0x0004
+#define APP_VIEWS_SELECT_AGAIN 0x0008
+
+/* gui.views_arrange: places given, Line up, a new item's cell, Arrange (ADR-219). */
+#define APP_VIEWS_ARRANGE_PLACED 0x0001
+#define APP_VIEWS_ARRANGE_LINED 0x0002
+#define APP_VIEWS_ARRANGE_NEW 0x0004
+#define APP_VIEWS_ARRANGE_GRID 0x0008
+
 /* gui.views_modes: small icons and list, by style (ADR-219). */
 #define APP_VIEWS_MODES_SMALL 0x0001
 #define APP_VIEWS_MODES_LIST 0x0002

@@ -54,6 +54,92 @@ void icon_layout_place_small(int32_t x, int32_t y, int32_t text_width, IconLayou
     out->bounds = (IconLayoutRect) {x, y, out->label.right, bottom};
 }
 
+/* The slot an axis rounds to: 37 past a slot down, 38 up. */
+static int32_t snap_axis(int32_t at, int32_t first)
+{
+    int32_t past = at - first + ICON_LAYOUT_GRID / 2;
+
+    return past < 0 ? -((-past + ICON_LAYOUT_GRID - 1) / ICON_LAYOUT_GRID)
+                    : past / ICON_LAYOUT_GRID;
+}
+
+static bool slot_taken(const IconLayoutPoint *slots, const bool *placed, uint32_t count,
+                       IconLayoutPoint slot)
+{
+    for (uint32_t index = 0; index < count; index++) {
+        if (placed[index] && slots[index].x == slot.x && slots[index].y == slot.y) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void icon_layout_snap(const IconLayoutPoint *corners, uint32_t count, bool columns_first,
+                      IconLayoutPoint *out)
+{
+    /* Slots by column and row, and which items have one. */
+    IconLayoutPoint slots[256];
+    bool placed[256];
+
+    if (count > 256) {
+        count = 256;
+    }
+    for (uint32_t index = 0; index < count; index++) {
+        placed[index] = false;
+    }
+    for (uint32_t step = 0; step < count; step++) {
+        uint32_t index = columns_first ? count - 1 - step : step;
+        IconLayoutPoint slot = {snap_axis(corners[index].x, ICON_LAYOUT_SLOT_X),
+                                snap_axis(corners[index].y, ICON_LAYOUT_SLOT_Y)};
+        int32_t move = columns_first ? -1 : 1;
+
+        if (slot.x < 0) {
+            slot.x = 0;
+        }
+        if (slot.y < 0) {
+            slot.y = 0;
+        }
+        while (slot_taken(slots, placed, count, slot)) {
+            if (slot.x + move < 0) {
+                move = 1;
+            }
+            slot.x += move;
+        }
+        slots[index] = slot;
+        placed[index] = true;
+    }
+    for (uint32_t index = 0; index < count; index++) {
+        out[index].x = ICON_LAYOUT_SLOT_X + slots[index].x * ICON_LAYOUT_GRID;
+        out[index].y = ICON_LAYOUT_SLOT_Y + slots[index].y * ICON_LAYOUT_GRID;
+    }
+}
+
+void icon_layout_first_free(const IconLayoutPoint *taken, uint32_t count, bool columns_first,
+                            int32_t extent, int32_t *x_out, int32_t *y_out)
+{
+    for (uint32_t cell = 0;; cell++) {
+        int32_t x;
+        int32_t y;
+        bool free_cell = true;
+
+        if (columns_first) {
+            icon_layout_grid(cell, extent, &x, &y);
+        } else {
+            icon_layout_rows(cell, extent, &x, &y);
+        }
+        for (uint32_t index = 0; index < count && free_cell; index++) {
+            free_cell = !(taken[index].x >= x && taken[index].x < x + ICON_LAYOUT_GRID &&
+                          taken[index].y >= y && taken[index].y < y + ICON_LAYOUT_GRID);
+        }
+        if (free_cell) {
+            *x_out = x;
+            *y_out = y;
+            return;
+        }
+    }
+}
+
 static int32_t smaller(int32_t a, int32_t b)
 {
     return a < b ? a : b;

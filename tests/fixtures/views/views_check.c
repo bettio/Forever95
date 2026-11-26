@@ -25,6 +25,7 @@
 #define DESKTOP_STYLE 0x52002A40UL
 #define ITEMS 100
 #define GW_CHILD 5
+#define MK_CONTROL 0x0008U
 #define WM_MOUSEMOVE 0x0200U
 #define WM_LBUTTONUP 0x0202U
 #define WM_LBUTTONDBLCLK 0x0203U
@@ -424,6 +425,139 @@ static void labels(HINSTANCE instance, HWND frame)
     ExitProcess(APP_CHECKS_STATUS(checks));
 }
 
+static int selected_count(HWND list)
+{
+    int count = 0;
+
+    for (int index = (int) SendMessageA(list, LVM_GETNEXTITEM, (WPARAM) -1, LVNI_SELECTED);
+         index >= 0;
+         index = (int) SendMessageA(list, LVM_GETNEXTITEM, (WPARAM) index, LVNI_SELECTED)) {
+        count++;
+    }
+
+    return count;
+}
+
+static BOOL selected(HWND list, int item)
+{
+    return (SendMessageA(list, LVM_GETITEMSTATE, (WPARAM) item, LVIS_SELECTED) & LVIS_SELECTED) !=
+           0;
+}
+
+/*
+ * Selection (SW8, SW10): Ctrl+click toggles an item and keeps the others; a
+ * band dragged from the background selects what it touches while it is
+ * dragged; type-ahead moves to the next item starting with the key, extends
+ * within the time-out, starts again after it, and stays put on a miss.
+ */
+static void selection(HINSTANCE instance, HWND frame)
+{
+    static const char *const names[5] = {"F01", "F02", "F20", "G1", "Apple"};
+    unsigned long checks = 0;
+    HWND list = CreateWindowExA(0, "SysListView32", "", FOLDER_STYLE, 0, 0, WIDTH, HEIGHT, frame,
+                                (HMENU) 7, instance, 0);
+    HICON icon = LoadIconA(0, (const char *) 32512);
+
+    for (int index = 0; index < 5; index++) {
+        listview_add(list, names[index], icon, index);
+    }
+    /* Four a row: items 0-3 across the first, the cells at 0, 75, 150, 225. */
+    listview_choose(list, 0);
+    SendMessageA(list, WM_LBUTTONDOWN, MK_CONTROL | 1, at_point(100, 20));
+    SendMessageA(list, WM_LBUTTONUP, MK_CONTROL, at_point(100, 20));
+    if (selected(list, 0) && selected(list, 1) && selected_count(list) == 2 &&
+        listview_focused(list) == 1) {
+        SendMessageA(list, WM_LBUTTONDOWN, MK_CONTROL | 1, at_point(30, 20));
+        SendMessageA(list, WM_LBUTTONUP, MK_CONTROL, at_point(30, 20));
+        if (!selected(list, 0) && selected(list, 1) && selected_count(list) == 1) {
+            checks |= APP_VIEWS_SELECT_CONTROL;
+        }
+    }
+    SendMessageA(list, WM_LBUTTONDOWN, 1, at_point(5, 70));
+    SendMessageA(list, WM_MOUSEMOVE, 1, at_point(100, 10));
+    if (selected(list, 0) && selected(list, 1) && !selected(list, 2) && selected_count(list) == 2) {
+        checks |= APP_VIEWS_SELECT_BAND;
+    }
+    SendMessageA(list, WM_LBUTTONUP, 0, at_point(100, 10));
+    listview_choose(list, 0);
+    SendMessageA(list, WM_CHAR, 'f', 1);
+    if (listview_focused(list) == 1) {
+        SendMessageA(list, WM_CHAR, '2', 1);
+        if (listview_focused(list) == 2 && selected(list, 2) && selected_count(list) == 1) {
+            checks |= APP_VIEWS_SELECT_TYPED;
+        }
+    }
+    Sleep(1200);
+    SendMessageA(list, WM_CHAR, 'g', 1);
+    if (listview_focused(list) == 3) {
+        Sleep(1200);
+        SendMessageA(list, WM_CHAR, 'z', 1);
+        if (listview_focused(list) == 3 && selected(list, 3)) {
+            checks |= APP_VIEWS_SELECT_AGAIN;
+        }
+    }
+
+    DestroyWindow(frame);
+    ExitProcess(APP_CHECKS_STATUS(checks));
+}
+
+static BOOL corner_is(HWND list, int item, int x, int y)
+{
+    POINT at;
+
+    return SendMessageA(list, LVM_GETITEMPOSITION, (WPARAM) item, (LPARAM) &at) && at.x == x &&
+           at.y == y;
+}
+
+/*
+ * Arranging (SD5, SW9, SW17): icons put at the places SHOTSD5 moved them to,
+ * lined up as Windows 95 lined them; an item made then taking the first free
+ * cell; Arrange putting every item back in grid order.
+ */
+static void arranging(HINSTANCE instance, HWND frame)
+{
+    static const POINT moved[6] = {{141, 97},  {266, 202}, {433, 40},
+                                   {434, 264}, {536, 312}, {551, 307}};
+    static const POINT lined[6] = {{171, 77},  {246, 227}, {396, 77},
+                                   {471, 227}, {471, 302}, {546, 302}};
+    unsigned long checks = 0;
+    HWND list = CreateWindowExA(0, "SysListView32", "", DESKTOP_STYLE, 0, 0, 640, 452, frame,
+                                (HMENU) 8, instance, 0);
+    HICON icon = LoadIconA(0, (const char *) 32512);
+    char name[8];
+    BOOL all = TRUE;
+
+    for (int index = 0; index < 6; index++) {
+        wsprintfA(name, "I%d", index);
+        listview_add(list, name, icon, index);
+        SendMessageA(list, LVM_SETITEMPOSITION, (WPARAM) index,
+                     at_point((int) moved[index].x, (int) moved[index].y));
+        all = all && corner_is(list, index, (int) moved[index].x, (int) moved[index].y);
+    }
+    if (all) {
+        checks |= APP_VIEWS_ARRANGE_PLACED;
+    }
+    SendMessageA(list, LVM_ARRANGE, LVA_SNAPTOGRID, 0);
+    all = TRUE;
+    for (int index = 0; index < 6; index++) {
+        all = all && corner_is(list, index, (int) lined[index].x, (int) lined[index].y);
+    }
+    if (all) {
+        checks |= APP_VIEWS_ARRANGE_LINED;
+    }
+    /* No icon sits in the first cell any more: a new one goes there. */
+    if (listview_add(list, "New", icon, 6) == 6 && corner_is(list, 6, 21, 2)) {
+        checks |= APP_VIEWS_ARRANGE_NEW;
+    }
+    SendMessageA(list, LVM_ARRANGE, LVA_DEFAULT, 0);
+    if (corner_is(list, 0, 21, 2) && corner_is(list, 1, 21, 77) && corner_is(list, 6, 96, 2)) {
+        checks |= APP_VIEWS_ARRANGE_GRID;
+    }
+
+    DestroyWindow(frame);
+    ExitProcess(APP_CHECKS_STATUS(checks));
+}
+
 static BOOL scroll_shown(HWND list, int *position)
 {
     SCROLLINFO info;
@@ -480,6 +614,12 @@ void WinMainCRTStartup(void)
     }
     if (has_word("/label")) {
         labels(instance, frame);
+    }
+    if (has_word("/select")) {
+        selection(instance, frame);
+    }
+    if (has_word("/arrange")) {
+        arranging(instance, frame);
     }
 
     HWND folder = CreateWindowExA(0, "SysListView32", "", FOLDER_STYLE, 0, 0, WIDTH, HEIGHT, frame,

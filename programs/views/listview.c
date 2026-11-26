@@ -50,6 +50,15 @@
  * top 3 above the label's and centred on the item.
  */
 #define EDIT_STYLE 0x540000C5UL
+#define WM_MOUSEMOVE 0x0200U
+#define WM_LBUTTONUP 0x0202U
+#define MK_CONTROL 0x0008U
+/*
+ * Type-ahead (SW8:8-19): keys within this many milliseconds make one search;
+ * Windows 95's lies between 531 and 1082 (PROVISIONAL).
+ */
+#define TYPE_AHEAD_MS 1000UL
+#define TYPE_AHEAD_TEXT 16
 #define EDIT_PAD 10
 #define EDIT_MIN_WIDTH 28
 #define EDIT_LINE 13
@@ -93,6 +102,10 @@ typedef struct
     int lines;
     IconLayoutPlace place;
     char sub[LIST_SUBITEMS][LIST_SUBTEXT];
+    /* In large icons, a place of its own once given one, as its grid cell's corner. */
+    BOOL placed;
+    int at_x;
+    int at_y;
 } ListItem;
 
 typedef struct
@@ -111,6 +124,15 @@ typedef struct
     HWND edit;
     int editing;
     WNDPROC edit_procedure;
+    /* A rubber band being dragged: where it began, where it reaches, and Ctrl held at the press. */
+    BOOL banding;
+    BOOL band_keeps;
+    POINT band_from;
+    RECT band;
+    /* The type-ahead search so far, and when its last key came. */
+    char typed[TYPE_AHEAD_TEXT];
+    int typed_length;
+    DWORD typed_at;
 } ListView;
 
 static ListView lists[LIST_VIEWS];
@@ -337,7 +359,10 @@ static void lay_out(ListView *list)
             icon_layout_list_grid((DWORD) index, client.bottom - client.top, column, &x, &y);
             icon_layout_place_small(x, y, item->line_width, &item->place);
         } else {
-            if (columns) {
+            if (item->placed && (GetWindowLongA(list->window, -16) & LVS_AUTOARRANGE) == 0) {
+                x = item->at_x;
+                y = item->at_y;
+            } else if (columns) {
                 icon_layout_grid((DWORD) index, client.bottom - client.top, &x, &y);
             } else {
                 icon_layout_rows((DWORD) index, client.right - client.left, &x, &y);
@@ -714,6 +739,171 @@ static void step(ListView *list, UINT key)
     }
 }
 
+static BOOL meets(const IconLayoutRect *part, const RECT *band)
+{
+    return part->left < band->right && band->left < part->right && part->top < band->bottom &&
+           band->top < part->bottom;
+}
+
+/*
+ * The band's items selected while it is dragged, those it no longer touches
+ * cleared unless Ctrl kept them; an item counts by its icon or its label, in
+ * details its icon or its name alone, not its row (SW10:7-9, 238-296).
+ */
+static void band_select(ListView *list)
+{
+    for (int index = 0; index < list->count; index++) {
+        const IconLayoutPlace *place = &list->items[index].place;
+        BOOL touched = meets(&place->cell, &list->band) || meets(&place->label, &list->band);
+
+        if (touched) {
+            set_state(list, index, LVIS_SELECTED, LVIS_SELECTED);
+        } else if (!list->band_keeps) {
+            set_state(list, index, 0, LVIS_SELECTED);
+        }
+    }
+}
+
+/* The band from its press to @p x, @p y, kept inside the list, its dotted frame drawn again. */
+static void band_to(ListView *list, int x, int y)
+{
+    RECT client;
+    HDC dc = GetDC(list->window);
+
+    GetClientRect(list->window, &client);
+    if (list->banding) {
+        DrawFocusRect(dc, &list->band);
+    }
+    x = x < client.left ? client.left : x >= client.right ? client.right - 1 : x;
+    y = y < client.top ? client.top : y >= client.bottom ? client.bottom - 1 : y;
+    list->band.left = list->band_from.x < x ? list->band_from.x : x;
+    list->band.right = list->band_from.x < x ? x : list->band_from.x;
+    list->band.top = list->band_from.y < y ? list->band_from.y : y;
+    list->band.bottom = list->band_from.y < y ? y : list->band_from.y;
+    DrawFocusRect(dc, &list->band);
+    ReleaseDC(list->window, dc);
+    band_select(list);
+}
+
+static char folded(char c)
+{
+    return c >= 'a' && c <= 'z' ? (char) (c - 'a' + 'A') : c;
+}
+
+static BOOL starts_with(const char *text, const char *start, int length)
+{
+    for (int index = 0; index < length; index++) {
+        if (folded(text[index]) != folded(start[index])) {
+            return FALSE;
+        }
+    }
+
+    return TRUE;
+}
+
+/*
+ * A typed key: a first one finds the next item after the focused one that
+ * starts with it ("F" from F01 to F02); one within the time-out extends the
+ * search from the focused item ("F2" to F20); one that finds nothing leaves
+ * the selection where it is (SW8:8-19).
+ */
+static void type_ahead(ListView *list, char key)
+{
+    DWORD now = GetTickCount();
+    BOOL extending = list->typed_length > 0 && now - list->typed_at < TYPE_AHEAD_MS &&
+                     list->typed_length < TYPE_AHEAD_TEXT - 1;
+    int from;
+
+    if (!extending) {
+        list->typed_length = 0;
+    }
+    list->typed[list->typed_length++] = key;
+    list->typed[list->typed_length] = '\0';
+    list->typed_at = now;
+    from = list->focused < 0 ? 0 : extending ? list->focused : list->focused + 1;
+    for (int step = 0; step < list->count; step++) {
+        int index = (from + step) % list->count;
+
+        if (starts_with(list->items[index].text, list->typed, list->typed_length)) {
+            choose(list, index);
+            ensure_visible(list, index);
+            return;
+        }
+    }
+}
+
+static BOOL any_placed(const ListView *list)
+{
+    for (int index = 0; index < list->count; index++) {
+        if (list->items[index].placed) {
+            return TRUE;
+        }
+    }
+
+    return FALSE;
+}
+
+/*
+ * LVM_ARRANGE: every item back in grid order (Arrange Icons, after the
+ * owner's sort: SW9:12-23), or each snapped to its nearest slot (Line up
+ * Icons: SD5, SW17).
+ */
+static void arrange(ListView *list, UINT how)
+{
+    if (how == LVA_SNAPTOGRID && list->count > 0) {
+        static IconLayoutPoint corners[256];
+        static IconLayoutPoint lined[256];
+        int count = list->count < 256 ? list->count : 256;
+        BOOL columns = (GetWindowLongA(list->window, -16) & LVS_ALIGNLEFT) != 0;
+
+        for (int index = 0; index < count; index++) {
+            corners[index].x = list->items[index].place.icon.left;
+            corners[index].y = list->items[index].place.icon.top + list->scroll;
+        }
+        icon_layout_snap(corners, (DWORD) count, columns, lined);
+        for (int index = 0; index < count; index++) {
+            list->items[index].placed = TRUE;
+            list->items[index].at_x = lined[index].x - ICON_LAYOUT_SLOT_X;
+            list->items[index].at_y = lined[index].y - ICON_LAYOUT_SLOT_Y;
+        }
+    } else {
+        for (int index = 0; index < list->count; index++) {
+            list->items[index].placed = FALSE;
+        }
+    }
+    lay_out(list);
+    InvalidateRect(list->window, 0, TRUE);
+}
+
+/*
+ * An item added while others have places of their own takes the first free
+ * cell in the view's fill order (SW17:81-87), and keeps it.
+ */
+static void place_new(ListView *list, ListItem *item)
+{
+    static IconLayoutPoint taken[256];
+    RECT client;
+    BOOL columns = (GetWindowLongA(list->window, -16) & LVS_ALIGNLEFT) != 0;
+    int count = 0;
+    int x = 0;
+    int y = 0;
+
+    GetClientRect(list->window, &client);
+    for (int index = 0; index < list->count && count < 256; index++) {
+        if (&list->items[index] != item) {
+            taken[count].x = list->items[index].place.cell.left;
+            taken[count].y = list->items[index].place.cell.top + list->scroll;
+            count++;
+        }
+    }
+    icon_layout_first_free(taken, (DWORD) count, columns,
+                           columns ? client.bottom - client.top : client.right - client.left, &x,
+                           &y);
+    item->placed = TRUE;
+    item->at_x = x;
+    item->at_y = y;
+}
+
 static LRESULT label_notice(ListView *list, UINT code, int index, char *text)
 {
     LV_DISPINFO told;
@@ -1036,6 +1226,21 @@ static LRESULT answer(ListView *list, UINT message, WPARAM wparam, LPARAM lparam
         point->y = list->items[item].place.icon.top;
         return TRUE;
     }
+    case LVM_SETITEMPOSITION:
+        if (item < 0 || item >= list->count) {
+            return FALSE;
+        }
+        /* A corner given for the icon: its cell is 21 left and 2 up. */
+        list->items[item].placed = TRUE;
+        list->items[item].at_x = (short) (lparam & 0xFFFF) - ICON_LAYOUT_SLOT_X;
+        list->items[item].at_y =
+            (short) ((lparam >> 16) & 0xFFFF) - ICON_LAYOUT_SLOT_Y + list->scroll;
+        lay_out(list);
+        InvalidateRect(list->window, 0, TRUE);
+        return TRUE;
+    case LVM_ARRANGE:
+        arrange(list, (UINT) wparam);
+        return TRUE;
     case LVM_EDITLABELA:
         return (LRESULT) begin_edit(list, item);
     case LVM_GETEDITCONTROL:
@@ -1147,6 +1352,9 @@ static LRESULT WINAPI list_procedure(HWND window, UINT message, WPARAM wparam, L
                 lists[slot].edit = 0;
                 lists[slot].editing = -1;
                 lists[slot].edit_procedure = 0;
+                lists[slot].banding = FALSE;
+                lists[slot].typed_length = 0;
+                lists[slot].typed_at = 0;
                 SetWindowLongA(window, WINDOW_LIST_SLOT, slot + 1);
                 /* Explorer's list keeps a hidden header beside it (SD:24-25). */
                 lists[slot].header =
@@ -1203,19 +1411,60 @@ static LRESULT WINAPI list_procedure(HWND window, UINT message, WPARAM wparam, L
         return DLGC_WANTARROWS;
     case WM_LBUTTONDOWN:
     case WM_RBUTTONDOWN: {
-        int index = hit(list, (short) (lparam & 0xFFFF), (short) ((lparam >> 16) & 0xFFFF));
+        int x = (short) (lparam & 0xFFFF);
+        int y = (short) ((lparam >> 16) & 0xFFFF);
+        int index = hit(list, x, y);
+        BOOL control = message == WM_LBUTTONDOWN && (wparam & MK_CONTROL) != 0;
 
         SetFocus(window);
-        if (index >= 0) {
+        if (index >= 0 && control) {
+            /* Ctrl toggles the item and focuses it, the others left as they are. */
+            set_state(list, index, (list->items[index].state & LVIS_SELECTED) ^ LVIS_SELECTED,
+                      LVIS_SELECTED);
+            set_state(list, index, LVIS_FOCUSED, LVIS_FOCUSED);
+        } else if (index >= 0) {
             choose(list, index);
         } else {
-            clear_selection(list);
+            if (!control) {
+                clear_selection(list);
+            }
+            if (message == WM_LBUTTONDOWN) {
+                list->band_from.x = x;
+                list->band_from.y = y;
+                list->band_keeps = control;
+                list->banding = FALSE;
+                band_to(list, x, y);
+                list->banding = TRUE;
+                SetCapture(window);
+            }
         }
         if (message == WM_LBUTTONDOWN) {
             notify(list, NM_CLICK);
         }
         return 0;
     }
+    case WM_MOUSEMOVE:
+        if (list->banding) {
+            band_to(list, (short) (lparam & 0xFFFF), (short) ((lparam >> 16) & 0xFFFF));
+        }
+        return 0;
+    case WM_LBUTTONUP:
+        if (list->banding) {
+            HDC dc = GetDC(window);
+
+            DrawFocusRect(dc, &list->band);
+            ReleaseDC(window, dc);
+            list->banding = FALSE;
+            if (GetCapture() == window) {
+                ReleaseCapture();
+            }
+        }
+        return 0;
+    case WM_CHAR:
+        if (wparam > ' ' && wparam < 0x7F && list->count > 0) {
+            type_ahead(list, (char) wparam);
+        }
+        return 0;
     case WM_RBUTTONUP:
         notify(list, NM_RCLICK);
         return 0;
@@ -1301,8 +1550,12 @@ int listview_add(HWND window, const char *text, HICON icon, LPARAM data)
     for (int sub = 0; sub < LIST_SUBITEMS; sub++) {
         item->sub[sub][0] = '\0';
     }
+    item->placed = FALSE;
     list->count++;
     measure(list, item);
+    if (any_placed(list) && (GetWindowLongA(list->window, -16) & LVS_AUTOARRANGE) == 0) {
+        place_new(list, item);
+    }
     lay_out(list);
     redraw_item(list, list->count - 1);
 
