@@ -126,6 +126,46 @@ static void test_line_up(void)
     host_expect("a new item takes the first free cell, rows first", x == 75 && y == 0);
 }
 
+/* A stand-in font: every character 6 pixels wide. */
+static int32_t six_wide(const char *text, uint32_t length, void *context)
+{
+    (void) text;
+    (void) context;
+    return (int32_t) length * 6;
+}
+
+/*
+ * Labels wrap word by word at 71 pixels (R11 §8: W71 one line, W72 two), onto
+ * as many lines as it takes; a word wider than a line stays whole on its own.
+ */
+static void test_wrap(void)
+{
+    IconLayoutLine lines[ICON_LAYOUT_LINES];
+    int32_t widest = 0;
+
+    host_expect_u32("the limit is 71", ICON_LAYOUT_TEXT_MAX, 71);
+    host_expect_u32("11 characters, 66 pixels: one line",
+                    icon_layout_wrap("Hello World", six_wide, 0, lines, ICON_LAYOUT_LINES, &widest),
+                    1);
+    host_expect_u32("its width", (uint32_t) widest, 66);
+    host_expect_u32(
+        "four words of 5: two a line, two lines",
+        icon_layout_wrap("aaaaa bbbbb ccccc ddddd", six_wide, 0, lines, ICON_LAYOUT_LINES, &widest),
+        2);
+    host_expect("the second line starts at the third word",
+                lines[1].start == 12 && lines[1].length == 11);
+    host_expect_u32("eight words: four lines",
+                    icon_layout_wrap("aaaaa bbbbb ccccc ddddd eeeee fffff ggggg hhhhh", six_wide, 0,
+                                     lines, ICON_LAYOUT_LINES, &widest),
+                    4);
+    host_expect_u32("a word of 20 stays whole on its own line",
+                    icon_layout_wrap("ab abcdefghijklmnopqrst cd", six_wide, 0, lines,
+                                     ICON_LAYOUT_LINES, &widest),
+                    3);
+    host_expect("the long word alone", lines[1].start == 3 && lines[1].length == 20);
+    host_expect_u32("its width held to the limit", (uint32_t) widest, 71);
+}
+
 /* Two lines make the label 28 pixels high. */
 static void test_lines(void)
 {
@@ -142,5 +182,6 @@ void test_icon_layout(void)
     test_rows();
     test_small();
     test_line_up();
+    test_wrap();
     test_lines();
 }

@@ -64,7 +64,8 @@
 #define EDIT_LINE 13
 #define EDIT_EXTRA 8
 #define EDIT_ABOVE 3
-#define EDIT_TEXT_MAX (ICON_LAYOUT_TEXT_MAX - EDIT_PAD)
+/* The edit wraps at 59: its widest, two lines and four, was 69 (SW15:13-16). */
+#define EDIT_TEXT_MAX 59
 #define SW_SHOWNA 8
 /* How far a line of the scroll bar moves the items (PROVISIONAL: unmeasured). */
 #define LIST_LINE 15
@@ -100,6 +101,7 @@ typedef struct
     /* The label's width on one line, which small icons and list show it on. */
     int line_width;
     int lines;
+    IconLayoutLine wrapped[ICON_LAYOUT_LINES];
     IconLayoutPlace place;
     char sub[LIST_SUBITEMS][LIST_SUBTEXT];
     /* In large icons, a place of its own once given one, as its grid cell's corner. */
@@ -182,36 +184,22 @@ static int text_width(HDC dc, const char *text, int length)
  * first line short enough, into two lines (PROVISIONAL: no measured name
  * was that long, and a third line was not seen).
  */
+static int32_t dc_width(const char *text, uint32_t length, void *context)
+{
+    return text_width((HDC) context, text, (int) length);
+}
+
+/* The label's lines as large icons wrap it, and its width on one line for the other views. */
 static void measure(ListView *list, ListItem *item)
 {
     HDC dc = GetDC(list->window);
     HGDIOBJ old = SelectObject(dc, GetStockObject(DEFAULT_GUI_FONT));
-    int length = text_length(item->text);
-    int whole = text_width(dc, item->text, length);
+    int32_t widest = 0;
 
-    item->lines = 1;
-    item->text_width = whole;
-    item->line_width = whole;
-    if (whole > ICON_LAYOUT_TEXT_MAX) {
-        for (int split = length - 1; split > 0; split--) {
-            if (item->text[split] != ' ') {
-                continue;
-            }
-
-            int first = text_width(dc, item->text, split);
-
-            if (first <= ICON_LAYOUT_TEXT_MAX) {
-                int second = text_width(dc, item->text + split + 1, length - split - 1);
-
-                item->lines = 2;
-                item->text_width = first > second ? first : second;
-                break;
-            }
-        }
-        if (item->text_width > ICON_LAYOUT_TEXT_MAX) {
-            item->text_width = ICON_LAYOUT_TEXT_MAX;
-        }
-    }
+    item->line_width = text_width(dc, item->text, text_length(item->text));
+    item->lines =
+        (int) icon_layout_wrap(item->text, dc_width, dc, item->wrapped, ICON_LAYOUT_LINES, &widest);
+    item->text_width = widest;
     SelectObject(dc, old);
     ReleaseDC(list->window, dc);
 }
@@ -694,7 +682,13 @@ static void paint(ListView *list)
         text.left += ICON_LAYOUT_LABEL_PAD;
         text.right -= ICON_LAYOUT_LABEL_PAD;
         text.top += 1;
-        DrawTextA(dc, item->text, -1, &text, DT_CENTER | DT_WORDBREAK | DT_NOPREFIX);
+        /* Each line centred, a word wider than one cut with "..." (R11 §8: "Supercalifrag..."). */
+        for (int line = 0; line < item->lines; line++) {
+            text.bottom = text.top + ICON_LAYOUT_LINE_HEIGHT;
+            DrawTextA(dc, item->text + item->wrapped[line].start, (int) item->wrapped[line].length,
+                      &text, DT_CENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
+            text.top += ICON_LAYOUT_LINE_HEIGHT;
+        }
         if (focused && index == list->focused) {
             DrawFocusRect(dc, &label);
         }

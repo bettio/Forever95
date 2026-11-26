@@ -33,8 +33,13 @@
 /* The text's origin inside the label box; MS Sans Serif's capitals start their ink a pixel later
  * (D01). */
 #define ICON_LAYOUT_LABEL_PAD 2
-/* The widest a label's line may be before it breaks (PROVISIONAL: no name was that long). */
-#define ICON_LAYOUT_TEXT_MAX (ICON_LAYOUT_GRID - 2 * ICON_LAYOUT_LABEL_PAD - 2)
+/*
+ * The widest a label's line may be before it breaks: 71, the grid less the
+ * pads (R11 §8: W71 stayed one line, W72 broke into two).
+ */
+#define ICON_LAYOUT_TEXT_MAX (ICON_LAYOUT_GRID - 2 * ICON_LAYOUT_LABEL_PAD)
+/* The most lines a label is laid out on. */
+#define ICON_LAYOUT_LINES 8
 
 typedef struct IconLayoutRect
 {
@@ -88,6 +93,27 @@ void icon_layout_snap(const IconLayoutPoint *corners, uint32_t count, bool colum
  */
 void icon_layout_first_free(const IconLayoutPoint *taken, uint32_t count, bool columns_first,
                             int32_t extent, int32_t *x_out, int32_t *y_out);
+
+/* One line of a label: where in its text it starts and how long it is. */
+typedef struct IconLayoutLine
+{
+    uint32_t start;
+    uint32_t length;
+} IconLayoutLine;
+
+/* The width a font gives @p length bytes of @p text. */
+typedef int32_t (*icon_layout_width_t)(const char *text, uint32_t length, void *context);
+
+/**
+ * @brief A label's lines, as Windows 95 wraps them (R11 §8, SHOTSD4): word by
+ *        word, as many on a line as fit ICON_LAYOUT_TEXT_MAX, on as many lines
+ *        as it takes; a word wider than a line alone on its own, unbroken
+ *
+ * @param[out] widest_out The widest line, ICON_LAYOUT_TEXT_MAX at most
+ * @return how many lines, at least one, at most @p capacity
+ */
+uint32_t icon_layout_wrap(const char *text, icon_layout_width_t width, void *context,
+                          IconLayoutLine *lines, uint32_t capacity, int32_t *widest_out);
 
 /** @brief The top left of item @p index's grid cell in a view @p height pixels high */
 void icon_layout_grid(uint32_t index, int32_t height, int32_t *x_out, int32_t *y_out);

@@ -140,6 +140,63 @@ void icon_layout_first_free(const IconLayoutPoint *taken, uint32_t count, bool c
     }
 }
 
+uint32_t icon_layout_wrap(const char *text, icon_layout_width_t width, void *context,
+                          IconLayoutLine *lines, uint32_t capacity, int32_t *widest_out)
+{
+    uint32_t length = 0;
+    uint32_t start = 0;
+    uint32_t count = 0;
+    int32_t widest = 0;
+
+    while (text[length] != '\0') {
+        length++;
+    }
+    while (count < capacity && (start < length || count == 0)) {
+        uint32_t end = start;
+        uint32_t fits = start;
+
+        /* Word by word: the line ends after the last word that keeps it within the limit. */
+        while (end < length) {
+            uint32_t word_end = end;
+
+            while (word_end < length && text[word_end] == ' ') {
+                word_end++;
+            }
+            while (word_end < length && text[word_end] != ' ') {
+                word_end++;
+            }
+            if (fits > start &&
+                width(text + start, word_end - start, context) > ICON_LAYOUT_TEXT_MAX) {
+                break;
+            }
+            fits = word_end;
+            end = word_end;
+            if (width(text + start, fits - start, context) > ICON_LAYOUT_TEXT_MAX) {
+                break;
+            }
+        }
+        if (count + 1 == capacity) {
+            fits = length;
+        }
+
+        int32_t line_width = width(text + start, fits - start, context);
+
+        lines[count].start = start;
+        lines[count].length = fits - start;
+        if (line_width > widest) {
+            widest = line_width;
+        }
+        count++;
+        start = fits;
+        while (start < length && text[start] == ' ') {
+            start++;
+        }
+    }
+    *widest_out = widest > ICON_LAYOUT_TEXT_MAX ? ICON_LAYOUT_TEXT_MAX : widest;
+
+    return count;
+}
+
 static int32_t smaller(int32_t a, int32_t b)
 {
     return a < b ? a : b;
