@@ -1,0 +1,9 @@
+# The disk SHAddToRecentDocs's probes run on (Q85SHL2, Q98SHL4): the W95T
+# disk with its C:\WINDOWS, and the Recent folder as the reference machine
+# held it, one shortcut to C:\WINDOWS\README.TXT (85:22, 98R:13-21), and the
+# C:\W95T\TMP it had (98R:16).
+include w95t_windows.txt
+dir W95T\TMP
+file WINDOWS\README.TXT w95t_standin.txt
+dir WINDOWS\Recent
+link WINDOWS\Recent\Readme.lnk WINDOWS\README.TXT

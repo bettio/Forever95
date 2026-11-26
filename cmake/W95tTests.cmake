@@ -57,6 +57,11 @@ set(FOREVER95_W95T_REJECT
 #          the DISK's C: (REGEDIT.EXE for Q82MEX's menus). Needs DISK; without
 #          the file, or with other bytes, the test is not added.
 #   LABELS more labels for the test, beside w95t and historical.
+#   REGISTRY a file of registry values the runner sets before the probe
+#          starts, each line "ROOT|KEY|NAME|TYPE|HEX" (ROOT CU, LM or CR; '#'
+#          starts a comment): the state the reference machine's registry was
+#          in, which the probe reads (RecentDocs' values for Q98SHL4). Needs
+#          DISK.
 #   MASK   pairs of a regular expression and text: on both sides, in every
 #          line, what the expression matches becomes the text, after REPLACE.
 #          For a value no rule decides, such as a field Windows 95 left as its
@@ -123,7 +128,7 @@ set(FOREVER95_W95T_OPEN_BRACKET "<F95-OPEN-BRACKET>")
 set(FOREVER95_W95T_CLOSE_BRACKET "<F95-CLOSE-BRACKET>")
 
 function(forever95_add_w95t_test id expected_sha256)
-    cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT;DISK;SLAVE_DRIVE"
+    cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT;DISK;SLAVE_DRIVE;REGISTRY"
         "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES;LOCAL_LIBRARIES;LOCAL_WINDOWS;LABELS;DROP_SPANS;DROP_AFTER;INTERLEAVED;FAILED_CHECK;FAULTS"
         ${ARGN})
 
@@ -499,6 +504,9 @@ function(forever95_add_w95t_test id expected_sha256)
     # SLAVE_DRIVE adds D:, the IDE disk forever95_build_disk made under that
     # name in the primary slave, which the ATA component serves to a FAT
     # server of its own (ADR-195).
+    if(DEFINED W95T_REGISTRY AND NOT DEFINED W95T_DISK)
+        message(FATAL_ERROR "W95T ${id}: REGISTRY needs DISK, whose runner sets the values")
+    endif()
     if(DEFINED W95T_SLAVE_DRIVE AND NOT DEFINED W95T_DISK)
         message(FATAL_ERROR "W95T ${id}: SLAVE_DRIVE needs DISK, the C: beside it")
     endif()
@@ -525,7 +533,17 @@ function(forever95_add_w95t_test id expected_sha256)
         endforeach()
         file(CONFIGURE OUTPUT "${probe_directory}/disk.txt" CONTENT "${manifest_text}" @ONLY)
         string(STRIP "${input} ${command} ${arguments}" run_line)
-        file(CONFIGURE OUTPUT "${probe_directory}/RUN.TXT" CONTENT "${run_line}\r\n" @ONLY)
+        set(run_text "${run_line}\r\n")
+        if(DEFINED W95T_REGISTRY)
+            file(STRINGS "${W95T_REGISTRY}" registry_lines)
+            foreach(registry_line IN LISTS registry_lines)
+                if(NOT registry_line STREQUAL "" AND NOT registry_line MATCHES "^#")
+                    string(APPEND run_text "reg ${registry_line}\r\n")
+                endif()
+            endforeach()
+            set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${W95T_REGISTRY}")
+        endif()
+        file(CONFIGURE OUTPUT "${probe_directory}/RUN.TXT" CONTENT "${run_text}" @ONLY)
         string(TOLOWER "w95t_${id}" disk_name)
         forever95_build_disk(
             NAME ${disk_name}

@@ -8,7 +8,9 @@
 
 #include <string.h>
 
+#include "idlist.h"
 #include "link.h"
+#include "link_write.h"
 
 /* The two shortcuts Windows 95 made for PROGMAN's AddItem, as run 10's Q94PM read them. */
 /* clang-format off */
@@ -66,6 +68,38 @@ static const uint8_t calculator_link[290] = {
     0x4E, 0x44, 0x4F, 0x57, 0x53, 0x5C, 0x43, 0x41, 0x4C, 0x43, 0x2E, 0x45,
     0x58, 0x45,
 };
+
+/* Q85SHL2's Q85doc.lnk, which SHAddToRecentDocs made for C:\W95T\TMP\Q85\Q85DOC.TXT (85:84-104). */
+static const uint8_t document_link[330] = {
+    0x4C, 0x00, 0x00, 0x00, 0x01, 0x14, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46, 0x1B, 0x00, 0x00, 0x00,
+    0x20, 0x00, 0x00, 0x00, 0xC0, 0x2A, 0x70, 0x87, 0x43, 0x78, 0xDD, 0x01,
+    0x00, 0x80, 0x84, 0xEB, 0xB8, 0x77, 0xDD, 0x01, 0x00, 0xFB, 0x8B, 0x88,
+    0x43, 0x78, 0xDD, 0x01, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x83, 0x00, 0x14, 0x00, 0x1F, 0x00, 0xE0, 0x4F,
+    0xD0, 0x20, 0xEA, 0x3A, 0x69, 0x10, 0xA2, 0xD8, 0x08, 0x00, 0x2B, 0x30,
+    0x30, 0x9D, 0x19, 0x00, 0x23, 0x43, 0x3A, 0x5C, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x11, 0xEE, 0x14, 0x00, 0x31, 0x00, 0x00, 0x00, 0x00, 0x00, 0x35,
+    0x5D, 0xB6, 0x65, 0x10, 0x80, 0x57, 0x39, 0x35, 0x74, 0x00, 0x00, 0x13,
+    0x00, 0x31, 0x00, 0x00, 0x00, 0x00, 0x00, 0x73, 0x5D, 0x01, 0x84, 0x10,
+    0x80, 0x54, 0x6D, 0x70, 0x00, 0x00, 0x13, 0x00, 0x31, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x73, 0x5D, 0x07, 0x84, 0x10, 0x80, 0x51, 0x38, 0x35, 0x00,
+    0x00, 0x1A, 0x00, 0x32, 0x00, 0x0A, 0x00, 0x00, 0x00, 0x73, 0x5D, 0x07,
+    0x84, 0x20, 0x80, 0x51, 0x38, 0x35, 0x64, 0x6F, 0x63, 0x2E, 0x74, 0x78,
+    0x74, 0x00, 0x00, 0x00, 0x00, 0x49, 0x00, 0x00, 0x00, 0x1C, 0x00, 0x00,
+    0x00, 0x01, 0x00, 0x00, 0x00, 0x1C, 0x00, 0x00, 0x00, 0x2D, 0x00, 0x00,
+    0x00, 0xEE, 0x14, 0x00, 0x31, 0x48, 0x00, 0x00, 0x00, 0x11, 0x00, 0x00,
+    0x00, 0x03, 0x00, 0x00, 0x00, 0x22, 0x13, 0x55, 0x3D, 0x10, 0x00, 0x00,
+    0x00, 0x00, 0x43, 0x3A, 0x5C, 0x57, 0x39, 0x35, 0x54, 0x5C, 0x54, 0x4D,
+    0x50, 0x5C, 0x51, 0x38, 0x35, 0x5C, 0x51, 0x38, 0x35, 0x44, 0x4F, 0x43,
+    0x2E, 0x54, 0x58, 0x54, 0x00, 0x00, 0x1D, 0x00, 0x2E, 0x2E, 0x5C, 0x2E,
+    0x2E, 0x5C, 0x57, 0x39, 0x35, 0x54, 0x5C, 0x54, 0x4D, 0x50, 0x5C, 0x51,
+    0x38, 0x35, 0x5C, 0x51, 0x38, 0x35, 0x44, 0x4F, 0x43, 0x2E, 0x54, 0x58,
+    0x54, 0x0F, 0x00, 0x43, 0x3A, 0x5C, 0x57, 0x39, 0x35, 0x54, 0x5C, 0x54,
+    0x4D, 0x50, 0x5C, 0x51, 0x38, 0x35,
+};
 /* clang-format on */
 
 static void test_notepad(void)
@@ -101,9 +135,170 @@ static void test_refused(void)
     host_expect("another CLSID is refused", !link_read(cut, sizeof(cut), &link));
 }
 
+/* The Windows folder and Notepad as Q94PM's links name them. */
+static const IdListEntry q94_windows = {"WINDOWS", "", 0, 0x5D35, 0x60B9, 0x10, true};
+
+static void link_times(LinkSpec *spec, uint32_t created_high, uint32_t created_low,
+                       uint32_t accessed_high, uint32_t accessed_low, uint32_t written_high,
+                       uint32_t written_low)
+{
+    spec->created[0] = created_low;
+    spec->created[1] = created_high;
+    spec->accessed[0] = accessed_low;
+    spec->accessed[1] = accessed_high;
+    spec->written[0] = written_low;
+    spec->written[1] = written_high;
+}
+
+/* A link to a program in C:\WINDOWS, from Q94PM's folder, as both of its links were made. */
+static uint32_t q94_link(const char *target, const IdListEntry *program, const char *icon,
+                         uint32_t unused, uint8_t *out, uint32_t capacity)
+{
+    IdListEntry entries[2] = {q94_windows, *program};
+    uint8_t list[256];
+    LinkSpec spec;
+
+    memset(&spec, 0, sizeof(spec));
+    spec.id_list = list;
+    spec.id_list_size = idlist_build('C', entries, 2, IdListNamesShown, list, sizeof(list));
+    spec.target = target;
+    spec.link_folder = "C:\\WINDOWS\\Start Menu\\Programs\\W95T Q94";
+    spec.working_directory = "C:\\WINDOWS";
+    spec.icon_location = icon;
+    spec.show = 1;
+    spec.attributes = 0x20;
+    spec.size = program->size;
+    spec.serial = 0x3D551322;
+    spec.unused = unused;
+    link_times(&spec, 0x01BB91AC, 0xF42FDB00, 0x01DD77B8, 0xEB848000, 0x01BB91AC, 0xF42FDB00);
+
+    return link_write(&spec, out, capacity);
+}
+
+static void test_write_programs(void)
+{
+    static const IdListEntry notepad = {"NOTEPAD.EXE", "", 0x8600, 0x2118, 0x5965, 0x20, false};
+    static const IdListEntry calculator = {"CALC.EXE", "", 0xE800, 0x2118, 0x5965, 0x20, false};
+    uint8_t out[512];
+    uint32_t size = q94_link("C:\\WINDOWS\\NOTEPAD.EXE", &notepad, NULL, 0, out, sizeof(out));
+
+    host_expect_u32("Notepad's link: its size", size, sizeof(notepad_link));
+    host_expect("Notepad's link: Windows 95's bytes",
+                size == sizeof(notepad_link) && memcmp(out, notepad_link, size) == 0);
+    size = q94_link("C:\\WINDOWS\\CALC.EXE", &calculator, "C:\\WINDOWS\\CALC.EXE", 0x18000073, out,
+                    sizeof(out));
+    host_expect_u32("the Calculator's link: its size", size, sizeof(calculator_link));
+    host_expect("the Calculator's link: Windows 95's bytes",
+                size == sizeof(calculator_link) && memcmp(out, calculator_link, size) == 0);
+    host_expect_u32("no room, no link",
+                    q94_link("C:\\WINDOWS\\NOTEPAD.EXE", &notepad, NULL, 0, out, 200), 0);
+}
+
+static void test_write_document(void)
+{
+    static const IdListEntry entries[4] = {
+        {"W95T", "", 0, 0x5D35, 0x65B6, 0x10, true},
+        {"TMP", "", 0, 0x5D73, 0x8401, 0x10, true},
+        {"Q85", "", 0, 0x5D73, 0x8407, 0x10, true},
+        {"Q85DOC.TXT", "", 10, 0x5D73, 0x8407, 0x20, false},
+    };
+    uint8_t list[256];
+    uint8_t out[512];
+    LinkSpec spec;
+
+    memset(&spec, 0, sizeof(spec));
+    spec.id_list = list;
+    spec.id_list_size = idlist_build('C', entries, 4, IdListNamesShown, list, sizeof(list));
+    host_expect_u32("the document's list: Q85SHL2's 131 bytes", spec.id_list_size, 131);
+    spec.target = "C:\\W95T\\TMP\\Q85\\Q85DOC.TXT";
+    spec.link_folder = "C:\\WINDOWS\\Recent";
+    spec.working_directory = "C:\\W95T\\TMP\\Q85";
+    spec.show = 1;
+    spec.attributes = 0x20;
+    spec.size = 10;
+    spec.serial = 0x3D551322;
+    spec.unused = 0x310014EE;
+    link_times(&spec, 0x01DD7843, 0x87702AC0, 0x01DD77B8, 0xEB848000, 0x01DD7843, 0x888BFB00);
+
+    uint32_t size = link_write(&spec, out, sizeof(out));
+
+    host_expect_u32("the document's link: its size", size, sizeof(document_link));
+    host_expect("the document's link: Windows 95's bytes",
+                size == sizeof(document_link) && memcmp(out, document_link, size) == 0);
+}
+
+static void test_relative(void)
+{
+    char out[64];
+
+    host_expect("a sibling's file",
+                link_relative_path("C:\\A\\B", "C:\\A\\X.EXE", out, sizeof(out)));
+    host_expect_string("one level up", out, "..\\X.EXE");
+    host_expect("from the root", link_relative_path("C:\\", "C:\\A\\X.EXE", out, sizeof(out)));
+    host_expect_string("straight down", out, "A\\X.EXE");
+    host_expect(
+        "names compared without case",
+        link_relative_path("c:\\windows\\Recent", "C:\\WINDOWS\\README.TXT", out, sizeof(out)));
+    host_expect_string("the target's spelling kept", out, "..\\README.TXT");
+    host_expect("too long is refused",
+                !link_relative_path("C:\\A\\B\\C\\D", "C:\\X\\Y.TXT", out, 12));
+}
+
+/* The lists SHGetSpecialFolderLocation answers with, and the names RecentDocs keeps. */
+static void test_idlists(void)
+{
+    static const IdListEntry recent[2] = {
+        {"WINDOWS", "", 0, 0, 0, 0x10, true},
+        {"Recent", "RECENT", 0, 0, 0, 0x10, true},
+    };
+    static const IdListEntry programs[3] = {
+        {"WINDOWS", "", 0, 0, 0, 0x10, true},
+        {"Start Menu", "STARTM~1", 0, 0, 0, 0x10, true},
+        {"Programs", "PROGRAMS", 0, 0, 0, 0x10, true},
+    };
+    uint8_t list[256];
+    char path[64];
+    uint32_t items = 0;
+    uint32_t size = idlist_build('C', recent, 2, IdListNamesFound, list, sizeof(list));
+
+    host_expect_u32("Recent's list: 98 bytes (85:641)", size, 98);
+    host_expect_u32("its size read back", idlist_size(list, sizeof(list), &items), 98);
+    host_expect_u32("four items", items, 4);
+    host_expect("its path", idlist_path(list, size, path, sizeof(path)));
+    host_expect_string("C:\\WINDOWS\\Recent, as found", path, "C:\\WINDOWS\\Recent");
+    host_expect_u32("Programs' list: 136 bytes (85:589)",
+                    idlist_build('C', programs, 3, IdListNamesFound, list, sizeof(list)), 136);
+    host_expect("a path too long for its room", !idlist_path(list, 136, path, 20));
+    host_expect_u32("a list cut short has no size", idlist_size(list, 100, NULL), 0);
+
+    size = idlist_build('C', recent, 0, IdListNamesFound, list, sizeof(list));
+    host_expect("the drive alone", idlist_path(list, size, path, sizeof(path)));
+    host_expect_string("is its root", path, "C:\\");
+
+    char name[32];
+    uint8_t item[64];
+
+    host_expect_u32("a name item: 26 bytes for Q98d14.lnk (98R kdb)",
+                    idlist_name_item("Q98d14.lnk", item, sizeof(item)), 26);
+    host_expect_u32("its kind and flag", (uint32_t) item[2] | ((uint32_t) item[3] << 8), 0x8130);
+    host_expect("its name read back", idlist_item_name(item, 26, name, sizeof(name)));
+    host_expect_string("as written", name, "Q98d14.lnk");
+
+    idlist_shown_name("Q85DOC.TXT", name, sizeof(name));
+    host_expect_string("an 8.3 name in capitals is shown small", name, "Q85doc.txt");
+    idlist_shown_name("Readme.txt", name, sizeof(name));
+    host_expect_string("a name with small letters stays", name, "Readme.txt");
+    idlist_shown_name("LONGNAMEX.TXT", name, sizeof(name));
+    host_expect_string("a name past 8.3 stays", name, "LONGNAMEX.TXT");
+}
+
 void test_shell_link(void)
 {
     test_notepad();
     test_calculator();
     test_refused();
+    test_write_programs();
+    test_write_document();
+    test_relative();
+    test_idlists();
 }

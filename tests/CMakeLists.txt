@@ -306,6 +306,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/views/icon_layout.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_icon_layout.c"
         "${CMAKE_SOURCE_DIR}/programs/shell/link.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/shell32/idlist.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/shell32/link_write.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_shell_link.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_gdi.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_input.c"
@@ -8541,33 +8543,41 @@ if(FOREVER95_GUI)
         LABELS win32)
 
     # SHELL32's calls for files (Q85SHL2, ADR-217's probe), on a disk with a
-    # Windows folder: SHGetFileInfoA for a drive, a folder, a program, a
+    # Windows folder: SHAddToRecentDocs's shortcuts and RecentDocs' values, from
+    # a child, and its clear; SHGetFileInfoA for a drive, a folder, a program, a
     # document, a picture, a DLL, a batch file, an unknown type, missing files
     # named by their attributes, and its edges; SHFileOperationA's deletes into
     # the Recycle Bin, its folder, desktop.ini and INFO's records. Held to the
-    # special folders' phase; the recent documents' phase comes with its call.
-    # Left out: the calls the probe found; the empty CD-ROM drive E: and the
-    # Start menu's Notepad.lnk the reference machine had; SHGFI_SYSICONINDEX's
-    # image lists and its lines, which COMCTL32 makes on Windows 95 and this
-    # kernel's SHELL32 does not; the recent documents' lines; where INFO lies
-    # in RECYCLED's listing, which Windows 95 wrote after the probe's three
-    # calls had moved their files, and this kernel as each call ends.
-    # Replaced: the types SHGFI_EXETYPE reads in this disk's stand-ins for
-    # Notepad, Windows Help and the console program, which are text, and in its
-    # COMMAND.COM, which it lacks; the last error the first icon or name of a
-    # few targets left at 0. Masked: the
-    # pictures' depth and CRCs, the screen's depth and ours in the committed
+    # special folders' phase. The disk and the registry start as the reference
+    # machine's did: one shortcut in Recent and its value, and a bitmap's open
+    # command. Left out: the calls the probe found; the empty CD-ROM drive E:
+    # and the Start menu's Notepad.lnk the reference machine had; the shortcuts'
+    # bytes, which hold the files' times; SHGFI_SYSICONINDEX's image lists and
+    # its lines, which COMCTL32 makes on Windows 95 and this kernel's SHELL32
+    # does not; where INFO lies in RECYCLED's listing, which Windows 95 wrote
+    # after the probe's three calls had moved their files, and this kernel as
+    # each call ends. Replaced: the size of this disk's stand-in for Notepad,
+    # which the shortcut to it records; the attributes Windows 95 wrote in the
+    # shortcut to a missing document, values without a meaning; the types
+    # SHGFI_EXETYPE reads in the stand-ins for Notepad, Windows Help and the
+    # console program, which are text, and in its COMMAND.COM, which it lacks;
+    # the last error the first icon or name of a few targets left at 0. Masked:
+    # the pictures' depth and CRCs, the screen's depth and ours in the committed
     # build; the system image list's index of a file's icon, which Windows 95
     # gives in the order it met them; when the files went into the bin.
     forever95_add_w95t_test(Q85SHL2
         "53df9b4f342c4f3fec07b879248c248e2a82e4e4700cd2ba6c0fd56d13e93307"
-        DISK w95t_windows
+        DISK w95t_recent
+        REGISTRY "${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_recent_paint.txt"
         SKIP "\\|env2?\\|" "\\|time\\|p=" "\\|ord\\|" "\\|bind\\|" "\\|setup\\|"
-             "\\|(rcw|rcb|rcr|rcs|rcf|rcx|kd|kdb|kdc|kdt|kr|ks|lkb|lnk|lnk2|rcd|rcl|rsr|rsv|boxes)\\|"
+             "\\|(lkb|boxes)\\|"
              "\\|bls\\|n=INFO\\|"
-             "\\|recent\\|missing=" "\\|il\\|" "\\|fi\\|f=[a-z]+\\|c=x[lso]\\|"
+             "\\|il\\|" "\\|fi\\|f=[a-z]+\\|c=x[lso]\\|"
              "\\|(fi|fic|fin|fty)\\|f=(cd|lnk)\\|"
-        REPLACE "Q85SHL2|fi|f=exe|c=exe|r=0x04004550|e=0|" "Q85SHL2|fi|f=exe|c=exe|r=0|e=k|"
+        REPLACE "Q85SHL2|lnk2|fs=34304|" "Q85SHL2|lnk2|fs=103|"
+                "|n=Nosuch.lnk|sz=330|hs=0x0000004C|cl=0x88BA47D7|fl=0x0000001B|fa=0xBFF74AAC"
+                "|n=Nosuch.lnk|sz=330|hs=0x0000004C|cl=0x88BA47D7|fl=0x0000001B|fa=0x00000000"
+                "Q85SHL2|fi|f=exe|c=exe|r=0x04004550|e=0|" "Q85SHL2|fi|f=exe|c=exe|r=0|e=k|"
                 "Q85SHL2|fi|f=hlp|c=exe|r=0x030A454E|e=0|" "Q85SHL2|fi|f=hlp|c=exe|r=0|e=k|"
                 "Q85SHL2|fi|f=con|c=exe|r=0x00004550|e=0|" "Q85SHL2|fi|f=con|c=exe|r=0|e=k|"
                 "Q85SHL2|fi|f=self|c=exe|r=0x04004550|e=0|" "Q85SHL2|fi|f=self|c=exe|r=0x04004550|e=k|"
@@ -8578,6 +8588,22 @@ if(FOREVER95_GUI)
              "(\\|brt\\|i=[0-9]+\\|)tl=0x[0-9A-F]+\\|th=0x[0-9A-F]+" "\\1time"
              "(\\|fi\\|f=(exe|txt|bmp|dll|bat|unk|rel|missx|missu|miss|com|self|con|hlp)\\|c=[a-z]+\\|r=1\\|e=[0-9k]+\\|ic=s\\|sii=)[0-9]+" "\\1n"
         UNTIL_LINE "|phase|p=csidl"
+        TIMEOUT 60
+        LABELS win32)
+
+    # SHAddToRecentDocs (Q98SHL4, Q98SHL3.EXE /recent): a Readme.txt from two
+    # folders, documents of five classes the probe makes (an open verb, a
+    # print verb only, no verb, no class, a class never made), twenty-five
+    # documents past the list's fifteen, then the clear; the shortcuts that
+    # came and went, RecentDocs' values and MRUList after each. The disk and
+    # RecentDocs start as the reference machine's did. Left out: the calls the
+    # probe looks for, SHGetDesktopFolder among them, which only its bin's
+    # phases use.
+    forever95_add_w95t_test(Q98SHL4
+        "21159ce2b471dda8f1ff248270e2d9759df517328aad072d1d95a59f4fa63184"
+        DISK w95t_recent
+        REGISTRY "${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_recent_docs.txt"
+        SKIP "\\|env2?\\|" "\\|time\\|p=" "\\|ord\\|" "\\|bind\\|"
         TIMEOUT 60
         LABELS win32)
 

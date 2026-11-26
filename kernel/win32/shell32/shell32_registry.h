@@ -41,7 +41,10 @@ extern "C" {
     X(Shell_NotifyIconA, 8, 250)                                                                   \
     X(SHAppBarMessage, 8, 207)                                                                     \
     X(SHGetFileInfoA, 20, 218)                                                                     \
-    X(SHFileOperationA, 4, 212)
+    X(SHFileOperationA, 4, 212)                                                                    \
+    X(SHGetSpecialFolderLocation, 12, 223)                                                         \
+    X(SHGetPathFromIDListA, 8, 222)                                                                \
+    X(SHAddToRecentDocs, 8, 206)
 
 /*
  * Where SHELL32 sits: in the system DLLs' range, clear of the others. Windows

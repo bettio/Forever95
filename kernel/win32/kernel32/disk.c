@@ -1580,6 +1580,49 @@ static DWORD entry_names_of(const char *full, char *long_out, uint32_t long_size
     return error;
 }
 
+DWORD kernel32_entry_of(const char *full, FsFindEntry *entry_out)
+{
+    volume_result_t result;
+    FsSlot *slot = volume_begin((uint8_t) full[0], &result);
+
+    if (slot == NULL) {
+        return ERROR_NOT_READY;
+    }
+    slot->op = FS_OP_FIND_FIRST;
+    memcpy(slot->name, full + 2, strlen(full + 2) + 1);
+
+    DWORD error = volume_ask(slot) == VolumeAnswered ? slot->error : ERROR_NOT_READY;
+
+    if (error == ERROR_SUCCESS && !found_entry(slot)) {
+        error = ERROR_GEN_FAILURE;
+    }
+    if (error == ERROR_SUCCESS) {
+        memcpy(entry_out, slot->data, sizeof(*entry_out));
+        volume_tell((uint8_t) full[0], FS_OP_FIND_CLOSE, slot->results[0]);
+    }
+    volume_end(slot);
+
+    return error;
+}
+
+uint32_t kernel32_volume_serial(uint8_t letter)
+{
+    volume_result_t result;
+    FsSlot *slot = volume_begin(letter, &result);
+    uint32_t serial = 0;
+
+    if (slot == NULL) {
+        return 0;
+    }
+    slot->op = FS_OP_VOLUME;
+    if (volume_ask(slot) == VolumeAnswered && slot->error == ERROR_SUCCESS) {
+        serial = slot->results[0];
+    }
+    volume_end(slot);
+
+    return serial;
+}
+
 DWORD kernel32_list_entries(const char *full, Kernel32ListEntry *entries, uint32_t capacity,
                             uint32_t *count_out)
 {

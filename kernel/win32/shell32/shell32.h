@@ -12,6 +12,8 @@ extern "C" {
 #endif
 
 #include "abi.h"
+#include "file_path.h"
+#include "idlist.h"
 #include "phys.h"
 #include "shell32_registry.h"
 
@@ -34,7 +36,10 @@ extern "C" {
     X(Shell_NotifyIconA)                                                                           \
     X(SHAppBarMessage)                                                                             \
     X(SHGetFileInfoA)                                                                              \
-    X(SHFileOperationA)
+    X(SHFileOperationA)                                                                            \
+    X(SHGetSpecialFolderLocation)                                                                  \
+    X(SHGetPathFromIDListA)                                                                        \
+    X(SHAddToRecentDocs)
 
 /* A file read for its icons before the gateway, as ExtractIconA reads one (ADR-189). */
 typedef struct
@@ -110,6 +115,37 @@ DWORD WINAPI sh32_ExtractIconA(DWORD hInst, const char *lpszExeFileName, UINT nI
 
 UINT WINAPI sh32_ExtractIconExA(const char *lpszFile, LONG nIconIndex, DWORD *phiconLarge,
                                 DWORD *phiconSmall, UINT nIcons);
+
+/**
+ * @brief The folder a CSIDL names, from Shell Folders or under the Windows folder
+ *
+ * @return false for a CSIDL that is no folder of the file system
+ */
+bool shell32_special_path(uint32_t csidl, char path[FILE_PATH_MAX]);
+
+/**
+ * @brief The item ID list of a full path, each name found by a search; before any gateway
+ *
+ * @param[out] error_out The search's error when a name is not there
+ * @return the list's size, or 0
+ */
+uint32_t shell32_path_list(const char *full, idlist_names_t names, uint8_t *out, uint32_t capacity,
+                           DWORD *error_out);
+
+/**
+ * @brief As shell32_path_list for @p folder, then an item made from @p name alone
+ */
+uint32_t shell32_path_list_with(const char *folder, const char *name, idlist_names_t names,
+                                uint8_t *out, uint32_t capacity, DWORD *error_out);
+
+/**
+ * @brief A list from the program's memory, item by item; its size, or 0
+ */
+uint32_t shell32_read_list(DWORD pidl, uint8_t *out, uint32_t capacity);
+
+DWORD WINAPI sh32_SHGetSpecialFolderLocation(DWORD hwndOwner, DWORD nFolder, DWORD *ppidl);
+BOOL WINAPI sh32_SHGetPathFromIDListA(DWORD pidl, char *pszPath);
+void WINAPI sh32_SHAddToRecentDocs(UINT uFlags, DWORD pv);
 
 #ifdef __cplusplus
 }

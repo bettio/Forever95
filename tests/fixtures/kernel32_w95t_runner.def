@@ -9,3 +9,5 @@ GetExitCodeProcess@8
 CloseHandle@4
 GetLastError@0
 ExitProcess@4
+LoadLibraryA@4
+GetProcAddress@8

@@ -182,6 +182,18 @@ DWORD kernel32_file_hold(const char *full, FileObject **file_out, uint32_t *size
  * @return ERROR_SUCCESS, or the error that stopped a name being found
  */
 DWORD kernel32_path_forms(const char *full, char *long_out, char *short_out);
+
+/**
+ * @brief What one search for a full path finds: the entry itself, as FindFirstFileA sees it
+ *
+ * @return ERROR_SUCCESS, or the search's error (ERROR_NOT_READY for a drive no server serves)
+ */
+DWORD kernel32_entry_of(const char *full, FsFindEntry *entry_out);
+
+/**
+ * @brief A served drive's serial number, as GetVolumeInformationA gives it; 0 when it has none
+ */
+uint32_t kernel32_volume_serial(uint8_t letter);
 DWORD kernel32_file_resize(FileObject *file, uint32_t size);
 
 DWORD kernel32_file_seek(FileObject *file, LONG distance, LONG *distance_high, DWORD method);

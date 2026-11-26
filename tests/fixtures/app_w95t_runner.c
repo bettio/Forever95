@@ -11,6 +11,10 @@
  * probe's exit code. Its standard input holds the probe's AUTO.LST fields
  * from INPUT on, "INPUT COMMAND [ARGUMENTS]": GRUB would not carry a module
  * line's backslashes through as they are.
+ *
+ * Lines after the first set registry values before the probe starts, the
+ * state the reference machine was in when the probe ran there:
+ * "reg ROOT|KEY|NAME|TYPE|HEX", ROOT one of CU, LM and CR, HEX the data.
  */
 
 typedef struct
@@ -72,6 +76,14 @@ __declspec(dllimport) int __stdcall GetExitCodeProcess(void *hProcess, unsigned 
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
+__declspec(dllimport) void *__stdcall LoadLibraryA(const char *lpLibFileName);
+__declspec(dllimport) void *__stdcall GetProcAddress(void *hModule, const char *lpProcName);
+
+typedef long(__stdcall *RegCreateKeyAFn)(void *hKey, const char *lpSubKey, void **phkResult);
+typedef long(__stdcall *RegSetValueExAFn)(void *hKey, const char *lpValueName,
+                                          unsigned long Reserved, unsigned long dwType,
+                                          const unsigned char *lpData, unsigned long cbData);
+typedef long(__stdcall *RegCloseKeyFn)(void *hKey);
 
 #define STD_INPUT_HANDLE ((unsigned long) -10)
 #define STD_OUTPUT_HANDLE ((unsigned long) -11)
@@ -86,6 +98,8 @@ __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 
 /* What the runner ends with when it cannot start the probe: the error, marked. */
 #define RUNNER_NO_START 0xF9500000UL
+/* And when a registry line cannot be set: its number, marked. */
+#define RUNNER_NO_PRESET 0xF9510000UL
 
 static const char root[] = "C:\\W95T";
 
@@ -115,9 +129,103 @@ static void *open_input(const char *path)
                        FILE_ATTRIBUTE_NORMAL, 0);
 }
 
+static unsigned long strlen_of(const char *text)
+{
+    unsigned long length = 0;
+
+    while (text[length] != '\0') {
+        length++;
+    }
+    return length;
+}
+
+static int hex_digit(char c)
+{
+    if (c >= '0' && c <= '9') {
+        return c - '0';
+    }
+    if (c >= 'A' && c <= 'F') {
+        return c - 'A' + 10;
+    }
+    if (c >= 'a' && c <= 'f') {
+        return c - 'a' + 10;
+    }
+    return -1;
+}
+
+/* The next field of a registry line, cut at its '|'; NULL when there is none. */
+static char *field(char **at)
+{
+    char *start = *at;
+
+    if (start == 0) {
+        return 0;
+    }
+    while (**at != '\0' && **at != '|') {
+        (*at)++;
+    }
+    if (**at == '|') {
+        **at = '\0';
+        (*at)++;
+    } else {
+        *at = 0;
+    }
+    return start;
+}
+
+/* One "reg" line set; 0 when it could not be. */
+static int set_value(char *text)
+{
+    static unsigned char data[1024];
+    void *advapi = LoadLibraryA("ADVAPI32.DLL");
+    RegCreateKeyAFn create;
+    RegSetValueExAFn set;
+    RegCloseKeyFn close;
+    char *at = text;
+    char *root = field(&at);
+    char *key_path = field(&at);
+    char *name = field(&at);
+    char *type = field(&at);
+    char *hex = field(&at);
+    unsigned long size = 0;
+    unsigned long kind = 0;
+    void *base;
+    void *key = 0;
+    long answer;
+
+    if (advapi == 0 || hex == 0) {
+        return 0;
+    }
+    create = (RegCreateKeyAFn) GetProcAddress(advapi, "RegCreateKeyA");
+    set = (RegSetValueExAFn) GetProcAddress(advapi, "RegSetValueExA");
+    close = (RegCloseKeyFn) GetProcAddress(advapi, "RegCloseKey");
+    if (create == 0 || set == 0 || close == 0) {
+        return 0;
+    }
+    base = root[1] == 'U' ? (void *) 0x80000001UL
+                          : root[1] == 'M' ? (void *) 0x80000002UL : (void *) 0x80000000UL;
+    for (; *type >= '0' && *type <= '9'; type++) {
+        kind = kind * 10 + (unsigned long) (*type - '0');
+    }
+    for (; hex[0] != '\0' && hex[1] != '\0' && size < sizeof(data); hex += 2) {
+        if (hex_digit(hex[0]) < 0 || hex_digit(hex[1]) < 0) {
+            return 0;
+        }
+        data[size++] = (unsigned char) (hex_digit(hex[0]) * 16 + hex_digit(hex[1]));
+    }
+    if (create(base, key_path, &key) != 0) {
+        return 0;
+    }
+    answer = set(key, name[0] != '\0' ? name : 0, 0, kind, data, size);
+    close(key);
+    return answer == 0;
+}
+
 void mainCRTStartup(void)
 {
-    char line[512];
+    static char text[4096];
+    char *line = text;
+    unsigned long number = 0;
     char input[260];
     char full[1024];
     char module[260];
@@ -131,14 +239,23 @@ void mainCRTStartup(void)
     void *out_handle = GetStdHandle(STD_OUTPUT_HANDLE);
     char *c;
 
-    if (!ReadFile(GetStdHandle(STD_INPUT_HANDLE), line, sizeof(line) - 1, &got, 0)) {
+    if (!ReadFile(GetStdHandle(STD_INPUT_HANDLE), text, sizeof(text) - 1, &got, 0)) {
         got = 0;
     }
-    line[got] = '\0';
-    for (c = line; *c != '\0'; c++) {
+    text[got] = '\0';
+    for (c = text; *c != '\0'; c++) {
         if (*c == '\r' || *c == '\n') {
             *c = '\0';
-            break;
+        }
+    }
+
+    /* The registry lines, each after the NUL that ended the one before. */
+    for (c = text + strlen_of(text) + 1; c < text + got; c += strlen_of(c) + 1) {
+        if (c[0] == 'r' && c[1] == 'e' && c[2] == 'g' && c[3] == ' ') {
+            number++;
+            if (!set_value(c + 4)) {
+                ExitProcess(RUNNER_NO_PRESET | number);
+            }
         }
     }
 

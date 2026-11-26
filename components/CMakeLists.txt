@@ -152,6 +152,14 @@ forever95_build_disk(
     FILES "${CMAKE_SOURCE_DIR}/tests/disks/w95t_rev.txt"
           "${CMAKE_SOURCE_DIR}/tests/disks/w95t_standin.txt"
     OUT_VARIABLE w95t_windows_disk)
+# The probes of SHAddToRecentDocs's: that disk with a Recent folder of one shortcut.
+forever95_build_disk(
+    NAME w95t_recent
+    MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/w95t_recent.txt"
+    FILES "${CMAKE_SOURCE_DIR}/tests/disks/w95t_windows.txt"
+          "${CMAKE_SOURCE_DIR}/tests/disks/w95t_rev.txt"
+          "${CMAKE_SOURCE_DIR}/tests/disks/w95t_standin.txt"
+    OUT_VARIABLE w95t_recent_disk)
 # The disk gui.notepad_file opens and saves a file on.
 forever95_build_disk(
     NAME notepad
