@@ -69,6 +69,28 @@ static void test_rows(void)
     host_expect("a view narrower than a cell holds one a row", x == 0 && y == 150);
 }
 
+/*
+ * Small icons keep the large icons' places, scaled 75 → 112 across and 75 → 17
+ * down (SW4:49-64); a list fills its columns down (SW4:110-124).
+ */
+static void test_small(void)
+{
+    IconLayoutPlace place;
+    int32_t x;
+    int32_t y;
+
+    icon_layout_small_grid(3, 312, &x, &y);
+    host_expect("small: the fourth item 3 columns of 112 over", x == 336 && y == 0);
+    icon_layout_small_grid(4, 312, &x, &y);
+    host_expect("small: the fifth a row of 17 down", x == 0 && y == 17);
+    icon_layout_place_small(x, y, 40, &place);
+    host_expect("small: the icon at the corner", same(place.icon, 0, 17, 16, 33));
+    host_expect("small: LVIR_ICON 16 by the row", same(place.cell, 0, 17, 16, 34));
+    host_expect("small: the label from 16, its text + 4", same(place.label, 16, 17, 60, 34));
+    icon_layout_list_grid(16, 271, 152, &x, &y);
+    host_expect("list: 15 rows in 271, the 17th second in column 2", x == 152 && y == 17);
+}
+
 /* Two lines make the label 28 pixels high. */
 static void test_lines(void)
 {
@@ -83,5 +105,6 @@ void test_icon_layout(void)
     test_desktop();
     test_columns();
     test_rows();
+    test_small();
     test_lines();
 }

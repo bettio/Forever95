@@ -32,6 +32,10 @@ BOOL views_register_tips(HINSTANCE instance);
 
 /* SysListView32: what COMCTL32 4.00 numbers them. */
 #define LVS_ICON 0x0000UL
+#define LVS_REPORT 0x0001UL
+#define LVS_SMALLICON 0x0002UL
+#define LVS_LIST 0x0003UL
+#define LVS_TYPEMASK 0x0003UL
 #define LVS_SHAREIMAGELISTS 0x0040UL
 #define LVS_EDITLABELS 0x0200UL
 #define LVS_ALIGNLEFT 0x0800UL

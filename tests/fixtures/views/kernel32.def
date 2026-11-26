@@ -6,3 +6,4 @@ GetProcessHeap@0
 HeapAlloc@12
 HeapFree@12
 HeapReAlloc@16
+GetCommandLineA@0

@@ -64,6 +64,35 @@ void icon_layout_grid(uint32_t index, int32_t height, int32_t *x_out, int32_t *y
  */
 void icon_layout_rows(uint32_t index, int32_t width, int32_t *x_out, int32_t *y_out);
 
+/*
+ * Small icons and list (SW4:49-64, 110-124; SW13:133-171): 17-pixel items,
+ * the 16x16 icon at the item's corner, the label from 16 and as wide as its
+ * text and 4. Small icons keep the large icons' arrangement, scaled, 75
+ * across to 112 and 75 down to 17; a list's columns are as wide as its
+ * widest name and 28, filled down.
+ */
+#define ICON_LAYOUT_SMALL_COLUMN 112
+#define ICON_LAYOUT_SMALL_ROW 17
+#define ICON_LAYOUT_SMALL_ICON 16
+#define ICON_LAYOUT_SMALL_LABEL_PAD 4
+#define ICON_LAYOUT_LIST_EXTRA 28
+
+/** @brief Item @p index's corner in small icons, in a view @p width pixels wide */
+void icon_layout_small_grid(uint32_t index, int32_t width, int32_t *x_out, int32_t *y_out);
+
+/**
+ * @brief Item @p index's corner in a list @p height pixels high whose
+ *        columns are @p column wide
+ */
+void icon_layout_list_grid(uint32_t index, int32_t height, int32_t column, int32_t *x_out,
+                           int32_t *y_out);
+
+/**
+ * @brief A small icon's or a list item's rectangles, its corner at @p x, @p y:
+ *        LVIR_ICON the icon's 16 by the row's 17, LVIR_LABEL from 16
+ */
+void icon_layout_place_small(int32_t x, int32_t y, int32_t text_width, IconLayoutPlace *out);
+
 /**
  * @brief An item's rectangles, its grid cell's top left at @p x, @p y
  *

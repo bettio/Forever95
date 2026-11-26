@@ -40,6 +40,9 @@
 #define DT_NOPREFIX 0x0800U
 
 #define WM_CREATE 0x0001U
+#define WM_STYLECHANGED 0x007DU
+#define DT_SINGLELINE 0x0020U
+#define DT_VCENTER 0x0004U
 #define WM_ERASEBKGND 0x0014U
 #define WM_GETDLGCODE 0x0087U
 #define WM_LBUTTONDBLCLK 0x0203U
@@ -58,6 +61,8 @@ typedef struct
     LPARAM data;
     UINT state;
     int text_width;
+    /* The label's width on one line, which small icons and list show it on. */
+    int line_width;
     int lines;
     IconLayoutPlace place;
 } ListItem;
@@ -130,6 +135,7 @@ static void measure(ListView *list, ListItem *item)
 
     item->lines = 1;
     item->text_width = whole;
+    item->line_width = whole;
     if (whole > ICON_LAYOUT_TEXT_MAX) {
         for (int split = length - 1; split > 0; split--) {
             if (item->text[split] != ' ') {
@@ -152,6 +158,25 @@ static void measure(ListView *list, ListItem *item)
     }
     SelectObject(dc, old);
     ReleaseDC(list->window, dc);
+}
+
+static UINT view_of(const ListView *list)
+{
+    return (UINT) (GetWindowLongA(list->window, -16) & LVS_TYPEMASK);
+}
+
+/* A list's column: its widest name and 28 (SW4:110-124: FOLD 152, W95t 69). */
+static int list_column(const ListView *list)
+{
+    int widest = 0;
+
+    for (int index = 0; index < list->count; index++) {
+        if (list->items[index].line_width > widest) {
+            widest = list->items[index].line_width;
+        }
+    }
+
+    return widest + ICON_LAYOUT_LIST_EXTRA;
 }
 
 static BOOL scrolls(const ListView *list)
@@ -194,6 +219,8 @@ static void lay_out(ListView *list)
 {
     RECT client;
     BOOL columns = (GetWindowLongA(list->window, -16) & LVS_ALIGNLEFT) != 0;
+    UINT view = view_of(list);
+    int column = view == LVS_LIST ? list_column(list) : 0;
 
     GetClientRect(list->window, &client);
     list->height = 0;
@@ -202,12 +229,20 @@ static void lay_out(ListView *list)
         int x;
         int y;
 
-        if (columns) {
-            icon_layout_grid((DWORD) index, client.bottom - client.top, &x, &y);
+        if (view == LVS_SMALLICON) {
+            icon_layout_small_grid((DWORD) index, client.right - client.left, &x, &y);
+            icon_layout_place_small(x, y, item->line_width, &item->place);
+        } else if (view == LVS_LIST) {
+            icon_layout_list_grid((DWORD) index, client.bottom - client.top, column, &x, &y);
+            icon_layout_place_small(x, y, item->line_width, &item->place);
         } else {
-            icon_layout_rows((DWORD) index, client.right - client.left, &x, &y);
+            if (columns) {
+                icon_layout_grid((DWORD) index, client.bottom - client.top, &x, &y);
+            } else {
+                icon_layout_rows((DWORD) index, client.right - client.left, &x, &y);
+            }
+            icon_layout_place(x, y, item->text_width, (DWORD) item->lines, &item->place);
         }
-        icon_layout_place(x, y, item->text_width, (DWORD) item->lines, &item->place);
         if (item->place.bounds.bottom > list->height) {
             list->height = item->place.bounds.bottom;
         }
@@ -431,6 +466,32 @@ static void draw_blended(HDC dc, int x, int y, HICON icon)
     DeleteDC(on_white);
 }
 
+/*
+ * A small icon or a list item: the icon's 16x16 at the corner, the label on
+ * one line from 16, filled with the highlight while selected and focused,
+ * never cut (SW4:49-64; pix W13).
+ */
+static void paint_small(ListView *list, HDC dc, ListItem *item, BOOL lit, BOOL focus)
+{
+    RECT label = rect_of(item->place.label);
+    RECT text = label;
+
+    (void) list;
+    DrawIconEx(dc, item->place.icon.left, item->place.icon.top, item->icon, ICON_LAYOUT_SMALL_ICON,
+               ICON_LAYOUT_SMALL_ICON, 0, 0, DI_NORMAL);
+    if (lit) {
+        FillRect(dc, &label, GetSysColorBrush(COLOR_HIGHLIGHT));
+        SetTextColor(dc, GetSysColor(COLOR_HIGHLIGHTTEXT));
+    } else {
+        SetTextColor(dc, GetSysColor(COLOR_WINDOWTEXT));
+    }
+    text.left += ICON_LAYOUT_LABEL_PAD;
+    DrawTextA(dc, item->text, -1, &text, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
+    if (focus) {
+        DrawFocusRect(dc, &label);
+    }
+}
+
 static void paint(ListView *list)
 {
     PAINTSTRUCT paint;
@@ -448,6 +509,10 @@ static void paint(ListView *list)
         RECT label = rect_of(item->place.label);
         RECT text = label;
 
+        if (view_of(list) == LVS_SMALLICON || view_of(list) == LVS_LIST) {
+            paint_small(list, dc, item, lit, focused && index == list->focused);
+            continue;
+        }
         if (lit) {
             draw_blended(dc, item->place.icon.left, item->place.icon.top, item->icon);
             FillRect(dc, &label, GetSysColorBrush(COLOR_HIGHLIGHT));
@@ -478,12 +543,15 @@ static void paint(ListView *list)
 static void step(ListView *list, UINT key)
 {
     RECT client;
-    BOOL columns = (GetWindowLongA(list->window, -16) & LVS_ALIGNLEFT) != 0;
+    BOOL list_view = view_of(list) == LVS_LIST;
+    BOOL columns = list_view || (GetWindowLongA(list->window, -16) & LVS_ALIGNLEFT) != 0;
     int line;
     int to = list->focused;
 
     GetClientRect(list->window, &client);
-    line = (columns ? client.bottom - client.top : client.right - client.left) / ICON_LAYOUT_GRID;
+    line = list_view ? (client.bottom - client.top) / ICON_LAYOUT_SMALL_ROW
+           : columns ? (client.bottom - client.top) / ICON_LAYOUT_GRID
+                     : (client.right - client.left) / ICON_LAYOUT_GRID;
     if (line < 1) {
         line = 1;
     }
@@ -621,6 +689,11 @@ static LRESULT WINAPI list_procedure(HWND window, UINT message, WPARAM wparam, L
         return 0;
     case WM_SIZE:
         lay_out(list);
+        return 0;
+    case WM_STYLECHANGED:
+        list->scroll = 0;
+        lay_out(list);
+        InvalidateRect(window, 0, TRUE);
         return 0;
     case WM_VSCROLL:
         scroll_by_bar(list, (UINT) (wparam & 0xFFFF));

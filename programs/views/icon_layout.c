@@ -22,6 +22,38 @@ void icon_layout_rows(uint32_t index, int32_t width, int32_t *x_out, int32_t *y_
     *y_out = (int32_t) (index / columns) * ICON_LAYOUT_GRID;
 }
 
+void icon_layout_small_grid(uint32_t index, int32_t width, int32_t *x_out, int32_t *y_out)
+{
+    int32_t x;
+    int32_t y;
+
+    icon_layout_rows(index, width, &x, &y);
+    *x_out = x / ICON_LAYOUT_GRID * ICON_LAYOUT_SMALL_COLUMN;
+    *y_out = y / ICON_LAYOUT_GRID * ICON_LAYOUT_SMALL_ROW;
+}
+
+void icon_layout_list_grid(uint32_t index, int32_t height, int32_t column, int32_t *x_out,
+                           int32_t *y_out)
+{
+    uint32_t rows =
+        height >= ICON_LAYOUT_SMALL_ROW ? (uint32_t) (height / ICON_LAYOUT_SMALL_ROW) : 1U;
+
+    *x_out = (int32_t) (index / rows) * column;
+    *y_out = (int32_t) (index % rows) * ICON_LAYOUT_SMALL_ROW;
+}
+
+void icon_layout_place_small(int32_t x, int32_t y, int32_t text_width, IconLayoutPlace *out)
+{
+    int32_t label_left = x + ICON_LAYOUT_SMALL_ICON;
+    int32_t bottom = y + ICON_LAYOUT_SMALL_ROW;
+
+    out->cell = (IconLayoutRect) {x, y, label_left, bottom};
+    out->icon = (IconLayoutRect) {x, y, x + ICON_LAYOUT_SMALL_ICON, y + ICON_LAYOUT_SMALL_ICON};
+    out->label = (IconLayoutRect) {label_left, y,
+                                   label_left + text_width + ICON_LAYOUT_SMALL_LABEL_PAD, bottom};
+    out->bounds = (IconLayoutRect) {x, y, out->label.right, bottom};
+}
+
 static int32_t smaller(int32_t a, int32_t b)
 {
     return a < b ? a : b;
