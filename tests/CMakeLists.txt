@@ -8608,7 +8608,8 @@ if(FOREVER95_GUI)
     # the last error the first icon or name of a few targets left at 0. Masked:
     # the pictures' depth and CRCs, the screen's depth and ours in the committed
     # build; the system image list's index of a file's icon, which Windows 95
-    # gives in the order it met them; when the files went into the bin.
+    # gives in the order it met them; when the files went into the bin, and how
+    # long before the probe read INFO, a second at most.
     forever95_add_w95t_test(Q85SHL2
         "53df9b4f342c4f3fec07b879248c248e2a82e4e4700cd2ba6c0fd56d13e93307"
         DISK w95t_recent
@@ -8628,7 +8629,8 @@ if(FOREVER95_GUI)
                 "Q85SHL2|fi|f=com|c=exe|r=0x00005A4D|" "Q85SHL2|fi|f=com|c=exe|r=0|"
                 "Q85SHL2|fi|f=c|c=il|r=1|e=0|" "Q85SHL2|fi|f=c|c=il|r=1|e=k|"
                 "Q85SHL2|fi|f=bmp|c=inf|r=1|e=0|" "Q85SHL2|fi|f=bmp|c=inf|r=1|e=k|"
-        MASK "(\\|fic\\|.*\\|bp=)[0-9]+(\\|cn=)0x[0-9A-F]+(\\|cm=)0x[0-9A-F]+" "\\1*\\2*\\3*"
+        MASK "(\\|brf\\|i=[0-9]+\\|hd=20\\|ix=[0-9]+\\|dr=2\\|sz=[0-9]+\\|)du=[01]\\|dl=[01]" "\\1now"
+             "(\\|fic\\|.*\\|bp=)[0-9]+(\\|cn=)0x[0-9A-F]+(\\|cm=)0x[0-9A-F]+" "\\1*\\2*\\3*"
              "(\\|brt\\|i=[0-9]+\\|)tl=0x[0-9A-F]+\\|th=0x[0-9A-F]+" "\\1time"
              "(\\|fi\\|f=(exe|txt|bmp|dll|bat|unk|rel|missx|missu|miss|com|self|con|hlp)\\|c=[a-z]+\\|r=1\\|e=[0-9k]+\\|ic=s\\|sii=)[0-9]+" "\\1n"
         UNTIL_LINE "|phase|p=csidl"
