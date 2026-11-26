@@ -16,6 +16,7 @@
 #include "gui_dde.h"
 #include "gui_gateway.h"
 #include "libk.h"
+#include "phys.h"
 #include "process.h"
 #include "scheduler.h"
 #include "thread.h"
@@ -1070,6 +1071,200 @@ BOOL WINAPI u32_FreeDDElParam(DWORD msg, DWORD lParam)
     (void) lParam;
 
     return TRUE;
+}
+
+/*
+ * DDE between processes (ADR-208's amendment). A GMEM_DDESHARE block is an
+ * ordinary block of its process's Global memory, which another process
+ * cannot read (Q93SHR), so a message posted to another process's window
+ * carries its block's bytes: kept here at the post, the lParam a mark of
+ * them, and made into a block of the receiver's Global memory when its
+ * thread takes the message. The acknowledgement that names such a copy goes
+ * back naming the block it was made from, and the copy goes, as the protocol
+ * leaves the receiver nothing to do with it once acknowledged.
+ */
+#define CARRY_SLOTS 16U
+#define CARRY_BYTES 4096U
+#define CARRY_COPIES 32U
+/* A mark the receiver's queue holds instead of the lParam: this word and the slot. */
+#define CARRY_MARK 0xDDE00000U
+
+typedef struct
+{
+    bool used;
+    uint32_t message;
+    uint32_t to_pid;
+    uint32_t from_pid;
+    uint32_t original;
+    /* What else the lParam held: the item's atom; none for an execute. */
+    uint32_t word;
+    uint32_t size;
+    uint8_t bytes[CARRY_BYTES];
+} DdeCarry;
+
+/* A copy a receiver was given, and the block in the sender's memory it was made from. */
+typedef struct
+{
+    uint32_t pid;
+    uint32_t copy;
+    uint32_t from_pid;
+    uint32_t original;
+} DdeCopy;
+
+typedef struct
+{
+    DdeCarry carries[CARRY_SLOTS];
+    DdeCopy copies[CARRY_COPIES];
+    uint32_t next_copy;
+} DdeCarries;
+
+static DdeCarries *carries;
+
+bool user32_dde_boot(PhysAllocator *allocator)
+{
+    carries = user32_take_zeroed(allocator, sizeof(DdeCarries));
+
+    return carries != NULL;
+}
+
+static bool carries_block(uint32_t message)
+{
+    return message == GUI_WM_DDE_EXECUTE || message == GUI_WM_DDE_DATA ||
+           message == GUI_WM_DDE_POKE || message == GUI_WM_DDE_ADVISE;
+}
+
+/* A slot free, or one whose receiver has ended since. */
+static DdeCarry *free_carry(uint32_t *slot_out)
+{
+    for (uint32_t slot = 0; slot < CARRY_SLOTS; slot++) {
+        DdeCarry *carry = &carries->carries[slot];
+
+        if (!carry->used || process_find_running(carry->to_pid) == NULL) {
+            *slot_out = slot;
+            return carry;
+        }
+    }
+
+    return NULL;
+}
+
+/* An acknowledgement naming a copy its sender was given: the original, and the copy freed. */
+static void carry_back(MSG *message)
+{
+    uint32_t status = 0;
+    uint32_t high = 0;
+    uint32_t pid = process_id(process_current());
+
+    if (!gui_dde_unpack(dde_state(), GUI_WM_DDE_ACK, message->lParam, &status, &high) ||
+        high <= 0xFFFFU) {
+        return;
+    }
+    for (uint32_t index = 0; index < CARRY_COPIES; index++) {
+        DdeCopy *copy = &carries->copies[index];
+
+        if (copy->copy == high && copy->pid == pid && copy->copy != 0) {
+            message->lParam = gui_dde_pack(dde_state(), copy->from_pid, GUI_WM_DDE_ACK, status,
+                                           copy->original, false, true);
+            free_block(copy->copy);
+            copy->copy = 0;
+            return;
+        }
+    }
+}
+
+bool user32_dde_carry_post(const GuiCall *call, MSG *message, uint32_t to_pid)
+{
+    GlobalMemory *global = process_global_memory();
+    uint32_t block = 0;
+    uint32_t word = 0;
+    uint32_t size = 0;
+    uint32_t pointer = 0;
+    uint32_t slot = 0;
+    bool locked;
+
+    (void) call;
+    if (message->message == GUI_WM_DDE_ACK) {
+        carry_back(message);
+        return true;
+    }
+    if (!carries_block(message->message) || global == NULL) {
+        return true;
+    }
+    if (message->message == GUI_WM_DDE_EXECUTE) {
+        block = message->lParam;
+    } else if (!gui_dde_unpack(dde_state(), message->message, message->lParam, &block, &word)) {
+        return true;
+    }
+    if (global_size(global, block, &size) != GlobalOk || size == 0) {
+        /* No block of the sender's: the lParam goes as it is, as it would on Windows 95. */
+        return true;
+    }
+
+    DdeCarry *carry = free_carry(&slot);
+
+    if (carry == NULL || size > CARRY_BYTES || global_lock(global, block, &pointer) != GlobalOk ||
+        pointer == 0) {
+        return false;
+    }
+
+    bool copied = process_copy_in(carry->bytes, (const void *) (uintptr_t) pointer, size);
+
+    (void) global_unlock(global, block, &locked);
+    if (!copied) {
+        return false;
+    }
+    carry->used = true;
+    carry->message = message->message;
+    carry->to_pid = to_pid;
+    carry->from_pid = process_id(process_current());
+    carry->original = block;
+    carry->word = word;
+    carry->size = size;
+    message->lParam = CARRY_MARK | slot;
+
+    return true;
+}
+
+void user32_dde_carry_take(const GuiCall *call, MSG *message)
+{
+    if (!carries_block(message->message) || (message->lParam & ~0xFFU) != CARRY_MARK ||
+        (message->lParam & 0xFFU) >= CARRY_SLOTS) {
+        return;
+    }
+
+    DdeCarry *carry = &carries->carries[message->lParam & 0xFFU];
+    GlobalMemory *global = process_global_memory();
+    uint32_t block = 0;
+    uint32_t pointer = 0;
+    bool locked;
+
+    if (!carry->used || carry->to_pid != call->context.pid || carry->message != message->message) {
+        return;
+    }
+    carry->used = false;
+    if (global == NULL || global_alloc(global, BLOCK_FLAGS, carry->size, &block) != GlobalOk) {
+        message->lParam = 0;
+        return;
+    }
+    if (global_lock(global, block, &pointer) != GlobalOk || pointer == 0 ||
+        !process_copy_out((void *) (uintptr_t) pointer, carry->bytes, carry->size)) {
+        (void) global_free(global, block);
+        message->lParam = 0;
+        return;
+    }
+    (void) global_unlock(global, block, &locked);
+
+    DdeCopy *copy = &carries->copies[carries->next_copy % CARRY_COPIES];
+
+    carries->next_copy = (carries->next_copy + 1) % CARRY_COPIES;
+    copy->pid = call->context.pid;
+    copy->copy = block;
+    copy->from_pid = carry->from_pid;
+    copy->original = carry->original;
+    message->lParam = message->message == GUI_WM_DDE_EXECUTE
+                          ? block
+                          : gui_dde_pack(dde_state(), call->context.pid, message->message, block,
+                                         carry->word, true, false);
 }
 
 void user32_dde_release_owner(uint32_t pid)

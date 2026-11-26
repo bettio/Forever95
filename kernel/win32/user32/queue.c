@@ -884,6 +884,9 @@ static bool look(GuiCall *call, GuiQueue *queue, const GuiFilter *filter, bool r
         if (taken && raw && !user32_cook_input(call, out)) {
             continue;
         }
+        if (taken && !raw && remove) {
+            user32_dde_carry_take(call, out);
+        }
         if (taken && !raw &&
             (out->message == WM_QUIT || out->message == WM_PAINT || out->message == WM_TIMER)) {
             out->pt = pointer_now();
@@ -1146,6 +1149,7 @@ bool user32_post(const GuiCall *call, const MSG *message)
 {
     GuiQueue *queue;
     bool posted = false;
+    MSG carried = *message;
 
     if (message->hwnd == 0) {
         queue = caller_queue(call, true);
@@ -1153,11 +1157,15 @@ bool user32_post(const GuiCall *call, const MSG *message)
         const GuiWindow *window = user32_window(message->hwnd);
 
         queue = window != NULL ? queue_of(window->owner_pid, window->owner_tid, true) : NULL;
+        if (queue != NULL && call != NULL && window->owner_pid != call->context.pid &&
+            !user32_dde_carry_post(call, &carried, window->owner_pid)) {
+            queue = NULL;
+        }
     }
 
     if (queue != NULL) {
         gui_lock();
-        posted = gui_queue_post(queue, message);
+        posted = gui_queue_post(queue, &carried);
         gui_unlock();
 
         if (posted) {

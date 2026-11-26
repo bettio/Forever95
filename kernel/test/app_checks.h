@@ -1360,6 +1360,11 @@
 #define APP_COPYDATA_READ 0x0001
 #define APP_COPYDATA_ANSWERED 0x0002
 
+/* gui.dde_carry, one bit per check of DDE between processes (ADR-208). */
+#define APP_DDE_CARRY_EXECUTED 0x0001
+#define APP_DDE_CARRY_ACKED 0x0002
+#define APP_DDE_CARRY_REQUESTED 0x0004
+
 /* gui.tray_protocol, one bit per check of Shell_NotifyIconA and SHAppBarMessage (ADR-217). */
 #define APP_TRAY_PROTOCOL_ABSENT 0x0001
 #define APP_TRAY_PROTOCOL_NOTIFY 0x0002

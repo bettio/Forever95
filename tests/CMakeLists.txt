@@ -12202,6 +12202,35 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # DDE between processes: an execute's command and a request's answer
+    # carried in blocks between a DDEML client and a raw server in another
+    # process, and the acknowledgement naming the client's own block (ADR-208).
+    forever95_build_pe_fixture(
+        NAME app_gui_dde_carry
+        SOURCE app_gui_dde_carry.c
+        DEF kernel32_gui_dde_carry.def
+        LIBRARIES user32_gui_dde_carry.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_dde_carry_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.dde_carry
+        APP "${gui_dde_carry_fixture}"
+        LABELS "gui;process"
+        EXPECT
+            "TEST_BEGIN: gui.dde_carry"
+            "CHECK: dde_carry_executed PASS"
+            "CHECK: dde_carry_acked PASS"
+            "CHECK: dde_carry_requested PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Windows 95's 0x0313: the system menu at a point, Maximize the default.
     forever95_build_pe_fixture(
         NAME app_gui_task_menu

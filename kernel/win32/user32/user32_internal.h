@@ -1243,6 +1243,24 @@ uint32_t user32_dialog_key(const GuiCall *call, uint32_t dialog, const MSG *mess
 /** @brief Take the memory under Alt+Tab's box, at boot (ADR-218) */
 bool user32_switch_boot(PhysAllocator *allocator);
 
+/** @brief Take the memory DDE blocks are carried between processes in, at boot (ADR-208) */
+bool user32_dde_boot(PhysAllocator *allocator);
+
+/**
+ * @brief A DDE message posted to another process's window: its block's bytes
+ *        kept and the lParam made a mark of them; an acknowledgement's
+ *        carried block swapped back to the one it was made from
+ *
+ * @return false when its block cannot be carried, and the post fails
+ */
+bool user32_dde_carry_post(const GuiCall *call, MSG *message, uint32_t to_pid);
+
+/**
+ * @brief A DDE message the caller's thread takes: a carried block made again
+ *        in its own Global memory, and the lParam named by it
+ */
+void user32_dde_carry_take(const GuiCall *call, MSG *message);
+
 /**
  * @brief A key the caller's thread takes, acted on if it is a switching key
  *

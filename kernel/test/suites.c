@@ -179,6 +179,7 @@
 #define GUI_ACTIVATION_SUITE "gui.activation"
 #define GUI_SHELL_HOOK_SUITE "gui.shell_hook"
 #define USER_COPYDATA_SUITE "user.copydata"
+#define GUI_DDE_CARRY_SUITE "gui.dde_carry"
 #define GUI_TRAY_PROTOCOL_SUITE "gui.tray_protocol"
 #define GUI_MIN_RECT_SUITE "gui.min_rect"
 #define GUI_SWITCH_KEYS_SUITE "gui.switch_keys"
@@ -4570,6 +4571,18 @@ static void run_copydata_checks(const SuiteContext *context)
 
     run_self_checking_application(context, copydata_checks,
                                   sizeof(copydata_checks) / sizeof(copydata_checks[0]));
+}
+
+static void run_dde_carry_checks(const SuiteContext *context)
+{
+    static const AppCheck dde_carry_checks[] = {
+        {"dde_carry_executed", APP_DDE_CARRY_EXECUTED},
+        {"dde_carry_acked", APP_DDE_CARRY_ACKED},
+        {"dde_carry_requested", APP_DDE_CARRY_REQUESTED},
+    };
+
+    run_self_checking_application(context, dde_carry_checks,
+                                  sizeof(dde_carry_checks) / sizeof(dde_carry_checks[0]));
 }
 
 static void run_close_window_checks(const SuiteContext *context)
@@ -9813,6 +9826,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_shell_hook_checks(context);
     } else if (strcmp(name, USER_COPYDATA_SUITE) == 0) {
         run_copydata_checks(context);
+    } else if (strcmp(name, GUI_DDE_CARRY_SUITE) == 0) {
+        run_dde_carry_checks(context);
     } else if (strcmp(name, GUI_TRAY_PROTOCOL_SUITE) == 0) {
         run_tray_protocol_checks(context);
     } else if (strcmp(name, GUI_MIN_RECT_SUITE) == 0) {

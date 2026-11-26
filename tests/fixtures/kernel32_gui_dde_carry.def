@@ -1,0 +1,15 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+ExitProcess@4
+GetModuleHandleA@4
+GetCommandLineA@0
+CreateProcessA@40
+WaitForSingleObject@8
+GetExitCodeProcess@8
+CloseHandle@4
+Sleep@4
+GlobalAlloc@8
+GlobalLock@4
+GlobalUnlock@4
+GlobalAddAtomA@4
+GlobalGetAtomNameA@12
