@@ -1220,6 +1220,23 @@ static LRESULT answer(ListView *list, UINT message, WPARAM wparam, LPARAM lparam
         point->y = list->items[item].place.icon.top;
         return TRUE;
     }
+    case LVM_DELETEITEM:
+        if (item < 0 || item >= list->count) {
+            return FALSE;
+        }
+        end_edit(list, FALSE);
+        for (int index = item; index + 1 < list->count; index++) {
+            move_item(&list->items[index], &list->items[index + 1]);
+        }
+        list->count--;
+        if (list->focused == item) {
+            list->focused = -1;
+        } else if (list->focused > item) {
+            list->focused--;
+        }
+        lay_out(list);
+        InvalidateRect(list->window, 0, TRUE);
+        return TRUE;
     case LVM_SETITEMPOSITION:
         if (item < 0 || item >= list->count) {
             return FALSE;

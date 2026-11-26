@@ -72,3 +72,5 @@ ReleaseCapture@0
 GetCapture@0
 CallWindowProcA@20
 DestroyWindow@4
+MessageBoxA@16
+SetWindowTextA@8

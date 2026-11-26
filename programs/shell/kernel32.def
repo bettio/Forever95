@@ -18,3 +18,7 @@ GetProcessHeap@0
 HeapAlloc@12
 HeapReAlloc@16
 HeapFree@12
+CreateDirectoryA@8
+MoveFileA@8
+GetFileAttributesA@4
+lstrcmpiA@8

@@ -13134,6 +13134,43 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # SHELL.EXE's desktop with the desktop folder's files: shown, renamed with
+    # F2, a new folder made and renamed, one sent to the Recycle Bin, Auto
+    # Arrange set (ADR-220).
+    forever95_build_pe_fixture(
+        NAME app_gui_desktop_files
+        SOURCE app_gui_desktop_files.c
+        DEF kernel32_gui_desktop_files.def
+        LIBRARIES user32_gui_desktop_files.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_desktop_files_fixture)
+
+    get_property(desktop_files_disk GLOBAL PROPERTY FOREVER95_DISK_desktop_files)
+    forever95_add_qemu_test(
+        NAME gui.desktop_files
+        APP "${gui_desktop_files_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_SHELL_PROGRAM}" "${desktop_files_disk}"
+        TIMEOUT 60
+        LABELS "gui;component"
+        EXPECT
+            "TEST_BEGIN: gui.desktop_files"
+            "CHECK: desktop_files_listed PASS"
+            "CHECK: desktop_files_renamed PASS"
+            "CHECK: desktop_files_new PASS"
+            "CHECK: desktop_files_deleted PASS"
+            "CHECK: desktop_files_arrange PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # T7: a window placed and brought to the front by another process, as
     # Q57CON does to its console's window.
     forever95_build_pe_fixture(

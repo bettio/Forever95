@@ -1356,6 +1356,13 @@
 #define APP_SHELL_HOOK_SILENT 0x0008
 #define APP_SHELL_HOOK_FORGOTTEN 0x0010
 
+/* gui.desktop_files: the desktop folder's files on SHELL.EXE's desktop (ADR-220). */
+#define APP_DESKTOP_FILES_LISTED 0x0001
+#define APP_DESKTOP_FILES_RENAMED 0x0002
+#define APP_DESKTOP_FILES_NEW 0x0004
+#define APP_DESKTOP_FILES_DELETED 0x0008
+#define APP_DESKTOP_FILES_ARRANGE 0x0010
+
 /* user.copydata, one bit per check of WM_COPYDATA between processes (ADR-217). */
 #define APP_COPYDATA_READ 0x0001
 #define APP_COPYDATA_ANSWERED 0x0002

@@ -1,0 +1,6 @@
+# The disk gui.desktop_files runs SHELL.EXE on: the shell's disk and a
+# desktop folder holding one text document.
+include shell.txt
+dir WINDOWS
+dir WINDOWS\DESKTOP
+file WINDOWS\DESKTOP\NOTE.TXT shell_start.txt

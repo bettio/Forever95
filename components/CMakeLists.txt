@@ -179,6 +179,13 @@ forever95_build_disk(
     MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/shell.txt"
     FILES "${CMAKE_SOURCE_DIR}/tests/disks/shell_start.txt"
     OUT_VARIABLE shell_disk)
+# gui.desktop_files': that disk and a desktop folder holding one document.
+forever95_build_disk(
+    NAME desktop_files
+    MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/desktop_files.txt"
+    FILES "${CMAKE_SOURCE_DIR}/tests/disks/shell.txt"
+          "${CMAKE_SOURCE_DIR}/tests/disks/shell_start.txt"
+    OUT_VARIABLE desktop_files_disk)
 # The disk the hand images that carry C: boot with (forever95_add_hand_image's DISK),
 # as the RAM disk's C.DSK and as the IDE disk each image comes with.
 forever95_build_disk(

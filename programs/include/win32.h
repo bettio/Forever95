@@ -892,4 +892,51 @@ __declspec(dllimport) BOOL WINAPI GetScrollInfo(HWND hwnd, int fnBar, SCROLLINFO
 __declspec(dllimport) LRESULT WINAPI CallWindowProcA(WNDPROC lpPrevWndFunc, HWND hWnd, UINT Msg,
                                                      WPARAM wParam, LPARAM lParam);
 
+#define VK_F2 0x71
+#define CREATE_NEW 1
+
+/* SHELL32's file calls, as Windows 95 exports them. */
+typedef struct
+{
+    HICON hIcon;
+    int iIcon;
+    DWORD dwAttributes;
+    char szDisplayName[MAX_PATH];
+    char szTypeName[80];
+} SHFILEINFOA;
+
+#define SHGFI_ICON 0x0100U
+#define SHGFI_DISPLAYNAME 0x0200U
+#define SHGFI_TYPENAME 0x0400U
+#define SHGFI_LARGEICON 0x0000U
+
+/* SHFILEOPSTRUCTA, which Windows 95 reads packed into 30 bytes. */
+#pragma pack(push, 1)
+typedef struct
+{
+    HWND hwnd;
+    UINT wFunc;
+    const char *pFrom;
+    const char *pTo;
+    WORD fFlags;
+    BOOL fAnyOperationsAborted;
+    void *hNameMappings;
+    const char *lpszProgressTitle;
+} SHFILEOPSTRUCTA;
+#pragma pack(pop)
+
+#define FO_DELETE 3U
+#define FOF_ALLOWUNDO 0x0040U
+
+#define CSIDL_DESKTOPDIRECTORY 0x0010
+
+__declspec(dllimport) DWORD WINAPI SHGetFileInfoA(const char *pszPath, DWORD dwFileAttributes,
+                                                  SHFILEINFOA *psfi, UINT cbFileInfo,
+                                                  UINT uFlags);
+__declspec(dllimport) int WINAPI SHFileOperationA(SHFILEOPSTRUCTA *lpFileOp);
+__declspec(dllimport) LONG WINAPI SHGetSpecialFolderLocation(HWND hwndOwner, int nFolder,
+                                                             void **ppidl);
+__declspec(dllimport) BOOL WINAPI SHGetPathFromIDListA(const void *pidl, char *pszPath);
+__declspec(dllimport) void WINAPI SHFree(void *pv);
+
 #endif /* _WIN32_H_ */

@@ -187,6 +187,7 @@
 #define GUI_VIEWS_LABEL_SUITE "gui.views_label"
 #define GUI_VIEWS_SELECT_SUITE "gui.views_select"
 #define GUI_VIEWS_ARRANGE_SUITE "gui.views_arrange"
+#define GUI_DESKTOP_FILES_SUITE "gui.desktop_files"
 #define GUI_TRAY_PROTOCOL_SUITE "gui.tray_protocol"
 #define GUI_MIN_RECT_SUITE "gui.min_rect"
 #define GUI_SWITCH_KEYS_SUITE "gui.switch_keys"
@@ -4681,6 +4682,20 @@ static void run_views_arrange_checks(const SuiteContext *context)
 
     run_self_checking_application(context, views_checks,
                                   sizeof(views_checks) / sizeof(views_checks[0]));
+}
+
+static void run_desktop_files_checks(const SuiteContext *context)
+{
+    static const AppCheck desktop_checks[] = {
+        {"desktop_files_listed", APP_DESKTOP_FILES_LISTED},
+        {"desktop_files_renamed", APP_DESKTOP_FILES_RENAMED},
+        {"desktop_files_new", APP_DESKTOP_FILES_NEW},
+        {"desktop_files_deleted", APP_DESKTOP_FILES_DELETED},
+        {"desktop_files_arrange", APP_DESKTOP_FILES_ARRANGE},
+    };
+
+    run_volume_checks(context, desktop_checks, sizeof(desktop_checks) / sizeof(desktop_checks[0]),
+                      2, false);
 }
 
 static void run_close_window_checks(const SuiteContext *context)
@@ -9940,6 +9955,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_views_select_checks(context);
     } else if (strcmp(name, GUI_VIEWS_ARRANGE_SUITE) == 0) {
         run_views_arrange_checks(context);
+    } else if (strcmp(name, GUI_DESKTOP_FILES_SUITE) == 0) {
+        run_desktop_files_checks(context);
     } else if (strcmp(name, GUI_TRAY_PROTOCOL_SUITE) == 0) {
         run_tray_protocol_checks(context);
     } else if (strcmp(name, GUI_MIN_RECT_SUITE) == 0) {
