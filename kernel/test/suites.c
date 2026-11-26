@@ -182,6 +182,7 @@
 #define GUI_DDE_CARRY_SUITE "gui.dde_carry"
 #define GUI_VIEWS_SCROLL_SUITE "gui.views_scroll"
 #define GUI_VIEWS_MODES_SUITE "gui.views_modes"
+#define GUI_VIEWS_HEADER_SUITE "gui.views_header"
 #define GUI_TRAY_PROTOCOL_SUITE "gui.tray_protocol"
 #define GUI_MIN_RECT_SUITE "gui.min_rect"
 #define GUI_SWITCH_KEYS_SUITE "gui.switch_keys"
@@ -4605,6 +4606,20 @@ static void run_views_modes_checks(const SuiteContext *context)
         {"views_small", APP_VIEWS_MODES_SMALL},
         {"views_list", APP_VIEWS_MODES_LIST},
         {"views_back", APP_VIEWS_MODES_BACK},
+    };
+
+    run_self_checking_application(context, views_checks,
+                                  sizeof(views_checks) / sizeof(views_checks[0]));
+}
+
+static void run_views_header_checks(const SuiteContext *context)
+{
+    static const AppCheck views_checks[] = {
+        {"views_header_layout", APP_VIEWS_HEADER_LAYOUT},
+        {"views_header_items", APP_VIEWS_HEADER_ITEMS},
+        {"views_header_click", APP_VIEWS_HEADER_CLICK},
+        {"views_header_drag", APP_VIEWS_HEADER_DRAG},
+        {"views_header_fit", APP_VIEWS_HEADER_FIT},
     };
 
     run_self_checking_application(context, views_checks,
@@ -9858,6 +9873,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_views_scroll_checks(context);
     } else if (strcmp(name, GUI_VIEWS_MODES_SUITE) == 0) {
         run_views_modes_checks(context);
+    } else if (strcmp(name, GUI_VIEWS_HEADER_SUITE) == 0) {
+        run_views_header_checks(context);
     } else if (strcmp(name, GUI_TRAY_PROTOCOL_SUITE) == 0) {
         run_tray_protocol_checks(context);
     } else if (strcmp(name, GUI_MIN_RECT_SUITE) == 0) {

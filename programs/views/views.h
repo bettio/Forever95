@@ -27,6 +27,7 @@ BOOL views_register(HINSTANCE instance);
 
 /* Each part's classes, which views_register registers. */
 BOOL views_register_lists(HINSTANCE instance);
+BOOL views_register_headers(HINSTANCE instance);
 BOOL views_register_tabs(HINSTANCE instance);
 BOOL views_register_tips(HINSTANCE instance);
 
@@ -72,6 +73,74 @@ typedef struct
     WORD wVKey;
     UINT flags;
 } LV_KEYDOWN;
+
+/* SysHeader32: what COMCTL32 4.00 numbers them. */
+#define HDM_GETITEMCOUNT 0x1200U
+#define HDM_INSERTITEMA 0x1201U
+#define HDM_DELETEITEM 0x1202U
+#define HDM_GETITEMA 0x1203U
+#define HDM_SETITEMA 0x1204U
+#define HDM_LAYOUT 0x1205U
+
+#define HDI_WIDTH 0x0001U
+#define HDI_TEXT 0x0002U
+#define HDI_FORMAT 0x0004U
+#define HDI_LPARAM 0x0008U
+
+#define HDF_LEFT 0
+#define HDF_RIGHT 1
+#define HDF_CENTER 2
+#define HDF_JUSTIFYMASK 0x0003
+#define HDF_STRING 0x4000
+
+#define HDN_ITEMCHANGINGA ((UINT) - 300)
+#define HDN_ITEMCHANGEDA ((UINT) - 301)
+#define HDN_ITEMCLICKA ((UINT) - 302)
+#define HDN_DIVIDERDBLCLICKA ((UINT) - 305)
+#define HDN_BEGINTRACKA ((UINT) - 306)
+#define HDN_ENDTRACKA ((UINT) - 307)
+#define HDN_TRACKA ((UINT) - 308)
+
+/* HD_ITEM, as HDM_INSERTITEMA, HDM_GETITEMA and HDM_SETITEMA take it. */
+typedef struct
+{
+    UINT mask;
+    int cxy;
+    char *pszText;
+    HANDLE hbm;
+    int cchTextMax;
+    int fmt;
+    LPARAM lParam;
+} HD_ITEM;
+
+typedef struct
+{
+    HWND hwnd;
+    HWND hwndInsertAfter;
+    int x;
+    int y;
+    int cx;
+    int cy;
+    UINT flags;
+} HEADER_WINDOWPOS;
+
+typedef struct
+{
+    RECT *prc;
+    HEADER_WINDOWPOS *pwpos;
+} HD_LAYOUT;
+
+/* What a header's notices point at. */
+typedef struct
+{
+    NMHDR hdr;
+    int iItem;
+    int iButton;
+    HD_ITEM *pitem;
+} NMHEADER;
+
+/** @brief A column's new width, told to the owner as a drag's end would be */
+void header_set_width(HWND header, int item, int width);
 
 /* SysTabControl32: what COMCTL32 4.00 numbers them. */
 #define TCS_BUTTONS 0x0100UL

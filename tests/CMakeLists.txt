@@ -12235,7 +12235,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME VIEWSCHK.EXE
         DIRECTORY ../tests/fixtures/views
         SOURCES views_check.c ../../../programs/views/views.c ../../../programs/views/listview.c
-                ../../../programs/views/tabs.c ../../../programs/views/tips.c
+                ../../../programs/views/header.c ../../../programs/views/tabs.c ../../../programs/views/tips.c
                 ../../../programs/views/icon_layout.c
         IMPORTS kernel32.def user32.def gdi32.def
         HEADERS "${views_dir}/views.h" "${views_dir}/icon_layout.h"
@@ -12271,6 +12271,26 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: views_small PASS"
             "CHECK: views_list PASS"
             "CHECK: views_back PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    forever95_add_qemu_test(
+        NAME gui.views_header
+        APP "${views_check_program}"
+        ARGS /header
+        LABELS "gui"
+        EXPECT
+            "TEST_BEGIN: gui.views_header"
+            "CHECK: views_header_layout PASS"
+            "CHECK: views_header_items PASS"
+            "CHECK: views_header_click PASS"
+            "CHECK: views_header_drag PASS"
+            "CHECK: views_header_fit PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

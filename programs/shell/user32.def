@@ -66,3 +66,7 @@ GetWindowRect@8
 LoadImageA@24
 SetScrollInfo@16
 GetScrollInfo@12
+DrawEdge@16
+SetCapture@4
+ReleaseCapture@0
+GetCapture@0

@@ -1367,6 +1367,13 @@
 #define APP_VIEWS_SCROLL_VISIBLE 0x0008
 #define APP_VIEWS_SCROLL_DESKTOP 0x0010
 
+/* gui.views_header: SysHeader32's columns, clicks and dividers (ADR-219). */
+#define APP_VIEWS_HEADER_LAYOUT 0x0001
+#define APP_VIEWS_HEADER_ITEMS 0x0002
+#define APP_VIEWS_HEADER_CLICK 0x0004
+#define APP_VIEWS_HEADER_DRAG 0x0008
+#define APP_VIEWS_HEADER_FIT 0x0010
+
 /* gui.views_modes: small icons and list, by style (ADR-219). */
 #define APP_VIEWS_MODES_SMALL 0x0001
 #define APP_VIEWS_MODES_LIST 0x0002

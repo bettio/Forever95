@@ -31,3 +31,7 @@ SetWindowLongA@12
 SetWindowPos@28
 ShowWindow@8
 wsprintfA
+DrawEdge@16
+SetCapture@4
+ReleaseCapture@0
+GetCapture@0

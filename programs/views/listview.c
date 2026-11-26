@@ -767,31 +767,21 @@ static LRESULT WINAPI list_procedure(HWND window, UINT message, WPARAM wparam, L
     }
 }
 
-static LRESULT WINAPI header_procedure(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
-{
-    return DefWindowProcA(window, message, wparam, lparam);
-}
-
 BOOL views_register_lists(HINSTANCE instance)
 {
     WNDCLASSA list_class;
-    WNDCLASSA header_class;
     char *fill = (char *) &list_class;
 
     for (unsigned index = 0; index < sizeof(list_class); index++) {
         fill[index] = 0;
     }
-    header_class = list_class;
     list_class.style = 0x0008U; /* CS_DBLCLKS */
     list_class.lpfnWndProc = list_procedure;
     list_class.cbWndExtra = 4;
     list_class.hInstance = instance;
     list_class.lpszClassName = "SysListView32";
-    header_class.lpfnWndProc = header_procedure;
-    header_class.hInstance = instance;
-    header_class.lpszClassName = "SysHeader32";
 
-    return RegisterClassA(&list_class) != 0 && RegisterClassA(&header_class) != 0;
+    return RegisterClassA(&list_class) != 0;
 }
 
 int listview_add(HWND window, const char *text, HICON icon, LPARAM data)

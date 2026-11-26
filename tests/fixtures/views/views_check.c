@@ -24,13 +24,129 @@
 #define FOLDER_STYLE 0x52200240UL
 #define DESKTOP_STYLE 0x52002A40UL
 #define ITEMS 100
+#define WM_MOUSEMOVE 0x0200U
+#define WM_LBUTTONUP 0x0202U
+#define WM_LBUTTONDBLCLK 0x0203U
 /* A 312x271 client inside its scroll bar, as N13's (SV4:113): four icons a row. */
 #define WIDTH 328
 #define HEIGHT 271
 
+/* The header's notices the frame heard: each code's count, and the last one's item. */
+static int heard_click;
+static int heard_click_item = -1;
+static int heard_begin;
+static int heard_track;
+static int heard_end;
+static int heard_changed;
+static int heard_divider_item = -1;
+
 static LRESULT WINAPI frame_procedure(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
+    if (message == WM_NOTIFY) {
+        const NMHEADER *told = (const NMHEADER *) lparam;
+
+        switch (told->hdr.code) {
+        case HDN_ITEMCLICKA:
+            heard_click++;
+            heard_click_item = told->iItem;
+            break;
+        case HDN_BEGINTRACKA:
+            heard_begin++;
+            break;
+        case HDN_TRACKA:
+            heard_track++;
+            break;
+        case HDN_ENDTRACKA:
+            heard_end++;
+            break;
+        case HDN_ITEMCHANGEDA:
+            heard_changed++;
+            break;
+        case HDN_DIVIDERDBLCLICKA:
+            heard_divider_item = told->iItem;
+            break;
+        default:
+            break;
+        }
+        return 0;
+    }
     return DefWindowProcA(window, message, wparam, lparam);
+}
+
+static LPARAM at_point(int x, int y)
+{
+    return (LPARAM) ((DWORD) (x & 0xFFFF) | ((DWORD) (y & 0xFFFF) << 16));
+}
+
+static int column_width(HWND header, int item, int *format)
+{
+    HD_ITEM read;
+
+    read.mask = HDI_WIDTH | HDI_FORMAT;
+    read.cxy = -1;
+    read.fmt = -1;
+    SendMessageA(header, HDM_GETITEMA, (WPARAM) item, (LPARAM) &read);
+    if (format != 0) {
+        *format = read.fmt;
+    }
+
+    return read.cxy;
+}
+
+/*
+ * SysHeader32 (SW4, SW13): 17 high in HDM_LAYOUT; a folder's four columns; a
+ * click told as HDN_ITEMCLICKA; a divider dragged 40 to the right, told as a
+ * track; a double click on a divider told as HDN_DIVIDERDBLCLICKA.
+ */
+static void headers_check(HINSTANCE instance, HWND frame)
+{
+    static const char *const titles[4] = {"Name", "Size", "Type", "Modified"};
+    static const int widths[4] = {120, 60, 120, 120};
+    unsigned long checks = 0;
+    HWND header = CreateWindowExA(0, "SysHeader32", "", WS_CHILD | WS_VISIBLE, 0, 0, 400, 17, frame,
+                                  (HMENU) 4, instance, 0);
+    RECT area = {0, 0, 400, 300};
+    HEADER_WINDOWPOS place;
+    HD_LAYOUT layout = {&area, &place};
+    HD_ITEM column;
+    int format = 0;
+
+    if (SendMessageA(header, HDM_LAYOUT, 0, (LPARAM) &layout) && place.cy == 17 &&
+        place.cx == 400 && area.top == 17) {
+        checks |= APP_VIEWS_HEADER_LAYOUT;
+    }
+    for (int index = 0; index < 4; index++) {
+        column.mask = HDI_TEXT | HDI_WIDTH | HDI_FORMAT;
+        column.cxy = widths[index];
+        column.pszText = (char *) titles[index];
+        column.cchTextMax = 0;
+        column.fmt = HDF_STRING | (index == 1 ? HDF_RIGHT : HDF_LEFT);
+        column.lParam = 0;
+        SendMessageA(header, HDM_INSERTITEMA, (WPARAM) index, (LPARAM) &column);
+    }
+    if (SendMessageA(header, HDM_GETITEMCOUNT, 0, 0) == 4 &&
+        column_width(header, 1, &format) == 60 && (format & HDF_JUSTIFYMASK) == HDF_RIGHT) {
+        checks |= APP_VIEWS_HEADER_ITEMS;
+    }
+    SendMessageA(header, WM_LBUTTONDOWN, 1, at_point(50, 8));
+    SendMessageA(header, WM_LBUTTONUP, 0, at_point(50, 8));
+    if (heard_click == 1 && heard_click_item == 0) {
+        checks |= APP_VIEWS_HEADER_CLICK;
+    }
+    SendMessageA(header, WM_LBUTTONDOWN, 1, at_point(120, 8));
+    SendMessageA(header, WM_MOUSEMOVE, 1, at_point(160, 8));
+    SendMessageA(header, WM_LBUTTONUP, 0, at_point(160, 8));
+    if (column_width(header, 0, 0) == 160 && column_width(header, 1, 0) == 60 && heard_begin == 1 &&
+        heard_track >= 1 && heard_end == 1 && heard_changed >= 1 && heard_click == 1) {
+        checks |= APP_VIEWS_HEADER_DRAG;
+    }
+    SendMessageA(header, WM_LBUTTONDBLCLK, 1, at_point(220, 8));
+    if (heard_divider_item == 1) {
+        checks |= APP_VIEWS_HEADER_FIT;
+    }
+
+    DestroyWindow(frame);
+    ExitProcess(APP_CHECKS_STATUS(checks));
 }
 
 static int has_word(const char *word)
@@ -172,6 +288,9 @@ void WinMainCRTStartup(void)
 
     if (has_word("/modes")) {
         modes(instance, frame);
+    }
+    if (has_word("/header")) {
+        headers_check(instance, frame);
     }
 
     HWND folder = CreateWindowExA(0, "SysListView32", "", FOLDER_STYLE, 0, 0, WIDTH, HEIGHT, frame,
