@@ -31,6 +31,24 @@ typedef struct
     HANDLE made;
 } FolderOpen;
 
+/* Details' columns of a file folder, whose widths every file folder shares. */
+#define FOLDER_COLUMNS 4
+/* CabView's bars: run 11 saw 0xC0 with both shown (which is which is PROVISIONAL). */
+#define FOLDER_BAR_STATUS 0x40UL
+#define FOLDER_BAR_TOOLBAR 0x80UL
+
+/* What a folder window keeps of itself at its close; its view is FVM_'s, 1 large icons to 4 details. */
+typedef struct
+{
+    int show;
+    RECT normal;
+    DWORD view;
+    DWORD bars;
+    int sort_column;
+    /* 1 ascending; -1 turned round (PROVISIONAL). */
+    int sort_direction;
+} FolderStream;
+
 /* The windows' class, CabinetWClass. */
 BOOL folder_window_register(HINSTANCE instance);
 
@@ -42,5 +60,18 @@ void folder_window_loop(HWND window);
 
 /* What a folder window's SHELLDLL_DefView hears, the desktop's procedure handing it over. */
 LRESULT folder_view_message(HWND view, UINT message, WPARAM wparam, LPARAM lparam);
+
+/* What the folder of this key kept at its last close; FALSE when nothing. */
+BOOL folder_stream_read(const char *key, FolderStream *stream);
+
+/* The folder's stream written, its number now the most recent. */
+void folder_stream_write(const char *key, const FolderStream *stream);
+
+/* DirectoryCols' widths; FALSE when there are none yet. */
+BOOL folder_columns_read(int widths[FOLDER_COLUMNS]);
+
+void folder_columns_write(const int widths[FOLDER_COLUMNS]);
+
+void folder_streams_start(void);
 
 #endif /* FOLDER_H */

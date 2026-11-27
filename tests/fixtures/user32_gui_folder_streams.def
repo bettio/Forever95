@@ -1,0 +1,11 @@
+LIBRARY USER32.dll
+EXPORTS
+WaitForInputIdle@8
+FindWindowA@8
+FindWindowExA@16
+IsWindowVisible@4
+GetWindowRect@8
+GetWindowLongA@8
+SetWindowPos@28
+SendMessageA@16
+PostMessageA@16

@@ -30,6 +30,11 @@
  * whole order round; Arrange Icons sorts by name, type and size ascending and
  * by date newest first, then lays the items out in grid order; Line up snaps
  * them to the grid; Auto Arrange keeps them so (R11 C1 §3, §9).
+ *
+ * Closed, it keeps its place, view, sort and status bar in its stream, and
+ * a file folder's column widths in DirectoryCols (streams.c); it opens
+ * again so. A folder with nothing kept opens in large icons with its status
+ * bar (R11 C1 §15).
  */
 
 #include "shell.h"
@@ -139,6 +144,7 @@ typedef struct
     HWND list;
     HWND status;
     folder_kind_t kind;
+    char key[MAX_PATH];
     char path[MAX_PATH];
     char shown[MAX_PATH];
     HICON small_icon;
@@ -158,6 +164,9 @@ typedef struct
     int sort_column;
     BOOL sort_reversed;
     BOOL sort_newest;
+    /* As it opens: its list's view (LVS_'s) and its bars, kept or new. */
+    DWORD list_view;
+    DWORD bars;
 } Folder;
 
 static void lay_out(Folder *folder);
@@ -205,7 +214,7 @@ static void add_size(Folder *folder, DWORD low, DWORD high)
     folder->total_low = sum;
 }
 
-static BOOL keep(Folder *folder, FolderItem *item)
+static BOOL hold(Folder *folder, FolderItem *item)
 {
     if (folder->count == folder->capacity) {
         int capacity = folder->capacity == 0 ? 32 : folder->capacity * 2;
@@ -315,7 +324,7 @@ static void fill_drives(Folder *folder)
                 item->free_high = left.HighPart;
             }
         }
-        if (!keep(folder, item)) {
+        if (!hold(folder, item)) {
             HeapFree(GetProcessHeap(), 0, item);
         }
     }
@@ -353,7 +362,7 @@ static void fill_files(Folder *folder)
             continue;
         }
         item = item_of(full, &found);
-        if (item != 0 && !keep(folder, item)) {
+        if (item != 0 && !hold(folder, item)) {
             HeapFree(GetProcessHeap(), 0, item);
         }
     } while (FindNextFileA(search, &found));
@@ -443,14 +452,15 @@ static const FolderColumn drive_columns[] = {
 static void add_columns(Folder *folder)
 {
     const FolderColumn *columns = folder->kind == FolderDrives ? drive_columns : file_columns;
-    int count = 4;
+    int widths[FOLDER_COLUMNS];
+    BOOL shared = folder->kind == FolderFiles && folder_columns_read(widths);
 
-    for (int index = 0; index < count; index++) {
+    for (int index = 0; index < FOLDER_COLUMNS; index++) {
         LV_COLUMN column;
 
         column.mask = LVCF_FMT | LVCF_WIDTH | LVCF_TEXT | LVCF_SUBITEM;
         column.fmt = columns[index].right ? LVCFMT_RIGHT : LVCFMT_LEFT;
-        column.cx = columns[index].width;
+        column.cx = shared ? widths[index] : columns[index].width;
         column.pszText = (char *) columns[index].title;
         column.cchTextMax = 0;
         column.iSubItem = index;
@@ -652,6 +662,48 @@ static void show_selection(Folder *folder)
         wsprintfA(drive, "Free Space: %s,  Capacity: %s", space, capacity);
     }
     SendMessageA(folder->status, SB_SETTEXTA, 1, (LPARAM) drive);
+}
+
+/* The list's view as a stream keeps it, FVM_'s 1 to 4, and back (SHOTSV6:100, 104). */
+static DWORD kept_view(DWORD list_view)
+{
+    return list_view == LVS_REPORT      ? 4UL
+           : list_view == LVS_SMALLICON ? 2UL
+           : list_view == LVS_LIST      ? 3UL
+                                        : 1UL;
+}
+
+static DWORD list_view_of(DWORD kept)
+{
+    return kept == 4UL ? LVS_REPORT : kept == 2UL ? LVS_SMALLICON : kept == 3UL ? LVS_LIST : LVS_ICON;
+}
+
+/* What the window keeps of itself as it closes (SHOTSV6:96-110). */
+static void keep(Folder *folder)
+{
+    WINDOWPLACEMENT placement;
+    FolderStream stream;
+
+    placement.length = sizeof(placement);
+    if (!GetWindowPlacement(folder->window, &placement)) {
+        return;
+    }
+    /* A minimized window opens again as it was before (PROVISIONAL). */
+    stream.show = placement.showCmd == SW_SHOWMINIMIZED ? SW_SHOWNORMAL : (int) placement.showCmd;
+    stream.normal = placement.rcNormalPosition;
+    stream.view = kept_view((DWORD) GetWindowLongA(folder->list, GWL_STYLE) & LVS_TYPEMASK);
+    stream.bars = IsWindowVisible(folder->status) ? FOLDER_BAR_STATUS : 0;
+    stream.sort_column = folder->sort_column;
+    stream.sort_direction = folder->sort_reversed ? -1 : 1;
+    folder_stream_write(folder->key, &stream);
+    if (folder->kind == FolderFiles) {
+        int widths[FOLDER_COLUMNS];
+
+        for (int column = 0; column < FOLDER_COLUMNS; column++) {
+            widths[column] = (int) SendMessageA(folder->list, LVM_GETCOLUMNWIDTH, (WPARAM) column, 0);
+        }
+        folder_columns_write(widths);
+    }
 }
 
 static void set_view(Folder *folder, DWORD view)
@@ -1029,9 +1081,16 @@ static LRESULT WINAPI folder_procedure(HWND window, UINT message, WPARAM wparam,
             return -1;
         }
         SendMessageA(made->status, SB_SETPARTS, 2, (LPARAM) parts);
+        if ((made->bars & FOLDER_BAR_STATUS) == 0) {
+            ShowWindow(made->status, SW_HIDE);
+        }
+        set_view(made, made->list_view);
         lay_out(made);
         add_columns(made);
         show_items(made);
+        if (made->sort_column != COLUMN_NAME || made->sort_reversed) {
+            SendMessageA(made->list, LVM_SORTITEMS, (WPARAM) made, (LPARAM) compare_items);
+        }
         show_status(made);
         return 0;
     }
@@ -1068,6 +1127,7 @@ static LRESULT WINAPI folder_procedure(HWND window, UINT message, WPARAM wparam,
         SetFocus(folder->list);
         return 0;
     case WM_CLOSE:
+        keep(folder);
         DestroyWindow(window);
         return 0;
     case WM_DESTROY:
@@ -1143,6 +1203,10 @@ HWND folder_window_make(HINSTANCE instance, const FolderOpen *open)
     char *fill_state = (char *) folder;
     int32_t width = BIN_WIDTH;
     int32_t height = BIN_HEIGHT;
+    int x = CW_USEDEFAULT;
+    int y = 0;
+    int show = open->show;
+    FolderStream stream;
     HWND window;
 
     if (folder == 0) {
@@ -1151,6 +1215,9 @@ HWND folder_window_make(HINSTANCE instance, const FolderOpen *open)
     for (unsigned index = 0; index < sizeof(Folder); index++) {
         fill_state[index] = 0;
     }
+    lstrcpynA(folder->key, open->key, MAX_PATH);
+    folder->list_view = LVS_ICON;
+    folder->bars = FOLDER_BAR_STATUS;
     folder->kind = lstrcmpiA(open->key, FOLDER_DRIVES) == 0 ? FolderDrives
                    : lstrcmpiA(open->key, FOLDER_BIN) == 0  ? FolderBin
                                                             : FolderFiles;
@@ -1170,9 +1237,20 @@ HWND folder_window_make(HINSTANCE instance, const FolderOpen *open)
     if (folder->kind != FolderBin) {
         folder_text_first_size((DWORD) folder->count, &width, &height);
     }
-    window = CreateWindowExA(CABINET_EX_STYLE, "CabinetWClass", folder->shown, CABINET_STYLE,
-                             CW_USEDEFAULT, 0, width, height, 0, make_menu(folder), instance,
-                             folder);
+    if (folder_stream_read(folder->key, &stream) && stream.normal.right > stream.normal.left &&
+        stream.normal.bottom > stream.normal.top) {
+        x = stream.normal.left;
+        y = stream.normal.top;
+        width = stream.normal.right - stream.normal.left;
+        height = stream.normal.bottom - stream.normal.top;
+        show = stream.show == SW_SHOWMAXIMIZED ? SW_SHOWMAXIMIZED : show;
+        folder->list_view = list_view_of(stream.view);
+        folder->bars = stream.bars;
+        folder->sort_column = stream.sort_column;
+        folder->sort_reversed = stream.sort_direction < 0;
+    }
+    window = CreateWindowExA(CABINET_EX_STYLE, "CabinetWClass", folder->shown, CABINET_STYLE, x, y,
+                             width, height, 0, make_menu(folder), instance, folder);
     if (window == 0) {
         free_items(folder);
         HeapFree(GetProcessHeap(), 0, folder);
@@ -1184,7 +1262,7 @@ HWND folder_window_make(HINSTANCE instance, const FolderOpen *open)
     if (folder->small_icon != 0) {
         SendMessageA(window, WM_SETICON, ICON_SMALL, (LPARAM) folder->small_icon);
     }
-    ShowWindow(window, open->show);
+    ShowWindow(window, show);
     UpdateWindow(window);
 
     return window;

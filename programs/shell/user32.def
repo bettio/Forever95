@@ -83,3 +83,4 @@ CheckMenuRadioItem@20
 CheckMenuItem@12
 EnableMenuItem@12
 CreateMenu@0
+GetWindowPlacement@8

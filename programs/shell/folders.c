@@ -276,6 +276,7 @@ BOOL shell_folders_start(HINSTANCE instance)
     folders_instance = instance;
     InitializeCriticalSection(&lock);
     shell_icons_start();
+    folder_streams_start();
 
     return folder_window_register(instance);
 }

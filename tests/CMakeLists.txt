@@ -13493,6 +13493,43 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # What SHELL.EXE's folder windows keep of themselves (ADR-227): a stream
+    # with run 11's bytes, DirectoryCols, the window as it was when opened
+    # again, a new folder's defaults, and our StreamMRU's sixteen.
+    forever95_build_pe_fixture(
+        NAME app_gui_folder_streams
+        SOURCE app_gui_folder_streams.c
+        DEF kernel32_gui_folder_streams.def
+        LIBRARIES user32_gui_folder_streams.def shell32_gui_folder_streams.def
+                  advapi32_gui_folder_streams.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_folder_streams_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.folder_streams
+        APP "${gui_folder_streams_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_SHELL_PROGRAM}" "${folders_test_disk}"
+        TIMEOUT 120
+        LABELS "gui;component"
+        EXPECT
+            "TEST_BEGIN: gui.folder_streams"
+            "CHECK: folder_streams_kept PASS"
+            "CHECK: folder_streams_columns PASS"
+            "CHECK: folder_streams_again PASS"
+            "CHECK: folder_streams_new PASS"
+            "CHECK: folder_streams_cap PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # SHELL.EXE's desktop with the desktop folder's files: shown, renamed with
     # F2, a new folder made and renamed, one sent to the Recycle Bin, Auto
     # Arrange set (ADR-220).

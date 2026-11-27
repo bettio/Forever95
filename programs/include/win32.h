@@ -1001,4 +1001,24 @@ __declspec(dllimport) BOOL WINAPI DeleteMenu(HMENU hMenu, UINT uPosition, UINT u
 __declspec(dllimport) int WINAPI ShellAboutA(HWND hWnd, const char *szApp,
                                              const char *szOtherStuff, HICON hIcon);
 
+/* What the folder windows keep of themselves (streams.c). */
+#define HKEY_CURRENT_USER ((HKEY) 0x80000001UL)
+#define SW_SHOWMINIMIZED 2
+#define SW_SHOWMAXIMIZED 3
+
+typedef struct
+{
+    UINT length;
+    UINT flags;
+    UINT showCmd;
+    POINT ptMinPosition;
+    POINT ptMaxPosition;
+    RECT rcNormalPosition;
+} WINDOWPLACEMENT;
+
+__declspec(dllimport) LONG WINAPI RegQueryValueExA(HKEY hKey, const char *lpValueName,
+                                                   DWORD *lpReserved, DWORD *lpType, BYTE *lpData,
+                                                   DWORD *lpcbData);
+__declspec(dllimport) BOOL WINAPI GetWindowPlacement(HWND hWnd, WINDOWPLACEMENT *lpwndpl);
+
 #endif /* _WIN32_H_ */

@@ -18,6 +18,7 @@ file FOLD\DATA.Q85 empty.txt
 file FOLD\BIG.TXT folders.txt
 dir "FOLD\Sub Folder"
 file "FOLD\Sub Folder\INNER.TXT" shell_start.txt
+dir "FOLD\Sub Folder\Deeper"
 dir N00
 dir N05
 file N05\F01.TXT empty.txt
