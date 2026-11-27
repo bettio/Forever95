@@ -30,6 +30,18 @@ BOOL views_register_lists(HINSTANCE instance);
 BOOL views_register_headers(HINSTANCE instance);
 BOOL views_register_tabs(HINSTANCE instance);
 BOOL views_register_tips(HINSTANCE instance);
+BOOL views_register_status(HINSTANCE instance);
+
+/* msctls_statusbar32: COMCTL32 4.00's numbers. */
+#define SBARS_SIZEGRIP 0x0100UL
+#define SB_SETTEXTA 0x0401U
+#define SB_GETTEXTA 0x0402U
+#define SB_GETTEXTLENGTHA 0x0403U
+#define SB_SETPARTS 0x0404U
+#define SB_GETPARTS 0x0406U
+#define SB_SIMPLE 0x0409U
+#define SB_GETRECT 0x040AU
+#define SBT_NOBORDERS 0x0100U
 
 /* SysListView32: what COMCTL32 4.00 numbers them. */
 #define LVS_ICON 0x0000UL
@@ -284,5 +296,11 @@ HWND tips_make(HINSTANCE instance);
 void tips_show(HWND tip, const char *text, int x, int tool_top);
 
 void tips_hide(HWND tip);
+
+/** @brief A status bar along @p parent's bottom, with its size grip; its parent sends it WM_SIZE */
+HWND status_make(HWND parent, UINT id, HINSTANCE instance);
+
+/** @brief How high a status bar is */
+int status_height(void);
 
 #endif

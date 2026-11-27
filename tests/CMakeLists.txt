@@ -12328,7 +12328,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         DIRECTORY ../tests/fixtures/views
         SOURCES views_check.c ../../../programs/views/views.c ../../../programs/views/listview.c
                 ../../../programs/views/header.c ../../../programs/views/tabs.c ../../../programs/views/tips.c
-                ../../../programs/views/icon_layout.c
+                ../../../programs/views/status.c ../../../programs/views/icon_layout.c
         IMPORTS kernel32.def user32.def gdi32.def
         HEADERS "${views_dir}/views.h" "${views_dir}/icon_layout.h"
                 "${CMAKE_SOURCE_DIR}/kernel/test/app_checks.h"
@@ -12478,6 +12478,27 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         EXPECT
             "TEST_BEGIN: gui.views_threads"
             "CHECK: views_threads_lists PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # msctls_statusbar32 as a folder window's (SHOTSW6): its place along the
+    # bottom with a size grip, its parts, texts and simple mode (ADR-219).
+    forever95_add_qemu_test(
+        NAME gui.views_status
+        APP "${views_check_program}"
+        ARGS /status
+        LABELS "gui"
+        EXPECT
+            "TEST_BEGIN: gui.views_status"
+            "CHECK: views_status_placed PASS"
+            "CHECK: views_status_parts PASS"
+            "CHECK: views_status_texts PASS"
+            "CHECK: views_status_simple PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

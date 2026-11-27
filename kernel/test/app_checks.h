@@ -1404,6 +1404,12 @@
 /* gui.views_threads: lists on several threads at once (ADR-219, folders2). */
 #define APP_VIEWS_THREADS_LISTS 0x0001
 
+/* gui.views_status: msctls_statusbar32's place, parts, texts and simple mode (ADR-219). */
+#define APP_VIEWS_STATUS_PLACED 0x0001
+#define APP_VIEWS_STATUS_PARTS 0x0002
+#define APP_VIEWS_STATUS_TEXTS 0x0004
+#define APP_VIEWS_STATUS_SIMPLE 0x0008
+
 /* gui.views_arrange: places given, Line up, a new item's cell, Arrange (ADR-219). */
 #define APP_VIEWS_ARRANGE_PLACED 0x0001
 #define APP_VIEWS_ARRANGE_LINED 0x0002

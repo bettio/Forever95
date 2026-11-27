@@ -515,6 +515,54 @@ static BOOL corner_is(HWND list, int item, int x, int y)
  * cell; Arrange putting every item back in grid order.
  */
 /*
+ * A status bar as a folder window's (SHOTSW6): along its parent's bottom, 19
+ * high, a size grip at its right end; parts set and read back, texts with
+ * their lengths, SB_SIMPLE's one part, and each part's rectangle, the second
+ * from the first's right and 2 on, ending at the grip.
+ */
+static void status_check(HINSTANCE instance, HWND frame)
+{
+    unsigned long checks = 0;
+    HWND status = status_make(frame, 40961, instance);
+    RECT client;
+    RECT bar;
+    RECT part;
+    int rights[2] = {144, -1};
+    int read[2] = {0, 0};
+    char text[64];
+
+    GetClientRect(frame, &client);
+    if (status != 0 && GetWindowRect(status, &bar) && bar.left == 0 && bar.right == client.right &&
+        bar.bottom == client.bottom && bar.bottom - bar.top == 19 && status_height() == 19 &&
+        GetWindow(status, GW_CHILD) != 0) {
+        checks |= APP_VIEWS_STATUS_PLACED;
+    }
+    if (SendMessageA(status, SB_SETPARTS, 2, (LPARAM) rights) &&
+        SendMessageA(status, SB_GETPARTS, 2, (LPARAM) read) == 2 && read[0] == 144 &&
+        read[1] == -1 && SendMessageA(status, SB_GETRECT, 0, (LPARAM) &part) && part.left == 0 &&
+        part.right == 144 && SendMessageA(status, SB_GETRECT, 1, (LPARAM) &part) &&
+        part.left == 146 && part.right == client.right - 16) {
+        checks |= APP_VIEWS_STATUS_PARTS;
+    }
+    SendMessageA(status, SB_SETTEXTA, 0, (LPARAM) "6 object(s) (plus 1 hidden)");
+    SendMessageA(status, SB_SETTEXTA, 1, (LPARAM) "1.21MB");
+    if ((SendMessageA(status, SB_GETTEXTLENGTHA, 0, 0) & 0xFFFF) == 27 &&
+        (SendMessageA(status, SB_GETTEXTA, 1, (LPARAM) text) & 0xFFFF) == 6 &&
+        text[0] == '1' && text[5] == 'B' && text[6] == '\0') {
+        checks |= APP_VIEWS_STATUS_TEXTS;
+    }
+    SendMessageA(status, SB_SIMPLE, TRUE, 0);
+    SendMessageA(status, SB_SETTEXTA, 255 | SBT_NOBORDERS, (LPARAM) "Help");
+    if ((SendMessageA(status, SB_GETTEXTA, 255, (LPARAM) text) & 0xFFFF) == 4 &&
+        ((SendMessageA(status, SB_GETTEXTA, 255, (LPARAM) text) >> 16) & SBT_NOBORDERS) != 0 &&
+        (SendMessageA(status, SB_GETTEXTA, 1, (LPARAM) text) & 0xFFFF) == 6) {
+        checks |= APP_VIEWS_STATUS_SIMPLE;
+    }
+    DestroyWindow(frame);
+    ExitProcess(APP_CHECKS_STATUS(checks));
+}
+
+/*
  * Lists on three threads at once, eight a thread three times over, more than
  * the eight the views once kept for a whole process: each made, filled, lined
  * up, arranged and destroyed while the other threads do the same (ADR-219,
@@ -698,6 +746,9 @@ void WinMainCRTStartup(void)
     }
     if (has_word("/threads")) {
         threads_check();
+    }
+    if (has_word("/status")) {
+        status_check(instance, frame);
     }
 
     HWND folder = CreateWindowExA(0, "SysListView32", "", FOLDER_STYLE, 0, 0, WIDTH, HEIGHT, frame,
