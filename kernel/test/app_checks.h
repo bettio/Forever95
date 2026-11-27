@@ -1516,6 +1516,14 @@
 #define APP_SHELL_FOLDERS_CHANGE_LIST 0x0008
 #define APP_SHELL_FOLDERS_BIN 0x0010
 
+/* gui.folder_open, one bit per check of SHELL.EXE's folder windows as they open (ADR-227). */
+#define APP_FOLDER_OPEN_ONE 0x0001
+#define APP_FOLDER_OPEN_SIZES 0x0002
+#define APP_FOLDER_OPEN_SPELLINGS 0x0004
+#define APP_FOLDER_OPEN_RESTORED 0x0008
+#define APP_FOLDER_OPEN_PARENT 0x0010
+#define APP_FOLDER_OPEN_CLOSED 0x0020
+
 /* shell.bin_verbs, one bit per check of the Recycle Bin's private calls (ADR-229). */
 #define APP_BIN_VERBS_LIST 0x0001
 #define APP_BIN_VERBS_RESTORE 0x0002

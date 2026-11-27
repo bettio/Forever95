@@ -1,0 +1,79 @@
+# The disk the folder windows' tests run SHELL.EXE on (ADR-227): the folders
+# the shell reads, and folders of 0, 5, 13 and 40 empty files as run 11's
+# FIX11 held them (SHOTSV4), FOLD with a few of every kind, and a deeper one.
+dir WINDOWS
+dir WINDOWS\SYSTEM
+dir WINDOWS\TEMP
+dir "WINDOWS\Start Menu"
+dir "WINDOWS\Start Menu\Programs"
+dir "WINDOWS\Start Menu\Programs\Accessories"
+dir "WINDOWS\Start Menu\Programs\StartUp"
+dir WINDOWS\Recent
+dir WINDOWS\Desktop
+dir FOLD
+file FOLD\README.TXT shell_start.txt
+file FOLD\DATA.Q85 shell_start.txt
+dir "FOLD\Sub Folder"
+file "FOLD\Sub Folder\INNER.TXT" shell_start.txt
+dir N00
+dir N05
+file N05\F01.TXT empty.txt
+file N05\F02.TXT empty.txt
+file N05\F03.TXT empty.txt
+file N05\F04.TXT empty.txt
+file N05\F05.TXT empty.txt
+dir N13
+file N13\F01.TXT empty.txt
+file N13\F02.TXT empty.txt
+file N13\F03.TXT empty.txt
+file N13\F04.TXT empty.txt
+file N13\F05.TXT empty.txt
+file N13\F06.TXT empty.txt
+file N13\F07.TXT empty.txt
+file N13\F08.TXT empty.txt
+file N13\F09.TXT empty.txt
+file N13\F10.TXT empty.txt
+file N13\F11.TXT empty.txt
+file N13\F12.TXT empty.txt
+file N13\F13.TXT empty.txt
+dir N40
+file N40\F01.TXT empty.txt
+file N40\F02.TXT empty.txt
+file N40\F03.TXT empty.txt
+file N40\F04.TXT empty.txt
+file N40\F05.TXT empty.txt
+file N40\F06.TXT empty.txt
+file N40\F07.TXT empty.txt
+file N40\F08.TXT empty.txt
+file N40\F09.TXT empty.txt
+file N40\F10.TXT empty.txt
+file N40\F11.TXT empty.txt
+file N40\F12.TXT empty.txt
+file N40\F13.TXT empty.txt
+file N40\F14.TXT empty.txt
+file N40\F15.TXT empty.txt
+file N40\F16.TXT empty.txt
+file N40\F17.TXT empty.txt
+file N40\F18.TXT empty.txt
+file N40\F19.TXT empty.txt
+file N40\F20.TXT empty.txt
+file N40\F21.TXT empty.txt
+file N40\F22.TXT empty.txt
+file N40\F23.TXT empty.txt
+file N40\F24.TXT empty.txt
+file N40\F25.TXT empty.txt
+file N40\F26.TXT empty.txt
+file N40\F27.TXT empty.txt
+file N40\F28.TXT empty.txt
+file N40\F29.TXT empty.txt
+file N40\F30.TXT empty.txt
+file N40\F31.TXT empty.txt
+file N40\F32.TXT empty.txt
+file N40\F33.TXT empty.txt
+file N40\F34.TXT empty.txt
+file N40\F35.TXT empty.txt
+file N40\F36.TXT empty.txt
+file N40\F37.TXT empty.txt
+file N40\F38.TXT empty.txt
+file N40\F39.TXT empty.txt
+file N40\F40.TXT empty.txt

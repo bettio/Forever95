@@ -26,6 +26,7 @@
 
 #include "shell.h"
 
+#include "folder.h"
 #include "views.h"
 
 #define DESKTOP_STYLE 0x96000000UL
@@ -234,9 +235,8 @@ static void add_folder_files(void)
 }
 
 /*
- * My Computer opens our file browser until folder windows are built; the bin
- * opens nothing yet; a file or folder of the desktop opens as ShellExecuteA
- * opens it.
+ * My Computer and a folder of the desktop open their windows; the bin opens
+ * nothing yet; a file of the desktop opens as ShellExecuteA opens it.
  */
 static void open_item(int item)
 {
@@ -244,7 +244,9 @@ static void open_item(int item)
     char path[MAX_PATH];
 
     if (listview_data(list, item) == DESKTOP_COMPUTER) {
-        WinExec("FILES.EXE", SW_SHOWNORMAL);
+        shell_folders_open(FOLDER_DRIVES, SW_SHOWNORMAL, FALSE);
+    } else if (file != 0 && file->folder && file_path(file, path)) {
+        shell_folders_open(path, SW_SHOWNORMAL, FALSE);
     } else if (file != 0 && file_path(file, path)) {
         ShellExecuteA(desktop, "open", path, 0, desktop_folder, SW_SHOWNORMAL);
     }
@@ -595,6 +597,10 @@ static void context_menu(void)
 
 static LRESULT WINAPI view_procedure(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
 {
+    /* The class is the folder windows' views' too. */
+    if (hwnd != view && view != 0) {
+        return folder_view_message(hwnd, message, wparam, lparam);
+    }
     if (message == WM_NOTIFY) {
         const NMHDR *header = (const NMHDR *) lparam;
 
@@ -662,6 +668,10 @@ static LRESULT WINAPI desktop_procedure(HWND hwnd, UINT message, WPARAM wparam, 
     if (activate_shell != 0 && message == activate_shell) {
         SetForegroundWindow(hwnd);
         return 0;
+    }
+    /* A folder ShellExecuteA opens, which the kernel's SHELL32 hands over (ADR-228). */
+    if (message == WM_COPYDATA) {
+        return shell_folders_copydata((const COPYDATASTRUCT *) lparam);
     }
 
     return DefWindowProcA(hwnd, message, wparam, lparam);

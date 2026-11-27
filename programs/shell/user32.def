@@ -74,3 +74,6 @@ CallWindowProcA@20
 DestroyWindow@4
 MessageBoxA@16
 SetWindowTextA@8
+CharUpperA@4
+MsgWaitForMultipleObjects@20
+PeekMessageA@20

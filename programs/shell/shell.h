@@ -105,4 +105,17 @@ BOOL shell_start_menu(Shell *shell);
 void shell_start_measure(MEASUREITEMSTRUCT *item);
 void shell_start_draw(const Shell *shell, const DRAWITEMSTRUCT *item);
 
+/* Folder windows, each on a thread of its own (folders.c, folder.c; ADR-227). */
+BOOL shell_folders_start(HINSTANCE instance);
+/* A folder's window opened, or brought up; wait for the window to be there first. */
+BOOL shell_folders_open(const char *path, int show, BOOL wait);
+/* A folder's window, or 0 when it has none. */
+HWND shell_folders_window(const char *path);
+/* What the kernel's SHELL32 sends the desktop (ADR-228). */
+LRESULT shell_folders_copydata(const COPYDATASTRUCT *copy);
+
+/* Items' pictures, one icon for each picture SHELL32 names (icons.c). */
+void shell_icons_start(void);
+HICON shell_icon_of(const char *path);
+
 #endif /* SHELL_H */

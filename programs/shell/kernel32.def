@@ -7,7 +7,6 @@ ReadFile@20
 CloseHandle@4
 GetLocalTime@4
 GetTimeFormatA@24
-WinExec@8
 FindFirstFileA@8
 FindNextFileA@8
 FindClose@4
@@ -25,3 +24,12 @@ lstrcmpiA@8
 FindResourceA@12
 LoadResource@8
 LockResource@4
+CreateEventA@16
+CreateThread@24
+EnterCriticalSection@4
+GetFullPathNameA@16
+GetLogicalDrives@0
+GetShortPathNameA@12
+InitializeCriticalSection@4
+LeaveCriticalSection@4
+SetEvent@4

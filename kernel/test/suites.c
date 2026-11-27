@@ -180,6 +180,7 @@
 #define GUI_FIND_WINDOW_EX_SUITE "gui.find_window_ex"
 #define GUI_SHELL_FOLDERS_SUITE "gui.shell_folders"
 #define SHELL_BIN_VERBS_SUITE "shell.bin_verbs"
+#define GUI_FOLDER_OPEN_SUITE "gui.folder_open"
 #define GUI_CLOSE_WINDOW_SUITE "gui.close_window"
 #define GUI_ACTIVATION_SUITE "gui.activation"
 #define GUI_SHELL_HOOK_SUITE "gui.shell_hook"
@@ -4516,6 +4517,20 @@ static void run_bin_verbs_checks(const SuiteContext *context)
     };
 
     run_volume_checks(context, bin_checks, sizeof(bin_checks) / sizeof(bin_checks[0]), 2, false);
+}
+
+static void run_folder_open_checks(const SuiteContext *context)
+{
+    static const AppCheck open_checks[] = {
+        {"folder_open_one", APP_FOLDER_OPEN_ONE},
+        {"folder_open_sizes", APP_FOLDER_OPEN_SIZES},
+        {"folder_open_spellings", APP_FOLDER_OPEN_SPELLINGS},
+        {"folder_open_restored", APP_FOLDER_OPEN_RESTORED},
+        {"folder_open_parent", APP_FOLDER_OPEN_PARENT},
+        {"folder_open_closed", APP_FOLDER_OPEN_CLOSED},
+    };
+
+    run_volume_checks(context, open_checks, sizeof(open_checks) / sizeof(open_checks[0]), 2, false);
 }
 
 static void run_activation_checks(const SuiteContext *context)
@@ -10061,6 +10076,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_shell_folders_checks(context);
     } else if (strcmp(name, SHELL_BIN_VERBS_SUITE) == 0) {
         run_bin_verbs_checks(context);
+    } else if (strcmp(name, GUI_FOLDER_OPEN_SUITE) == 0) {
+        run_folder_open_checks(context);
     } else if (strcmp(name, GUI_CLOSE_WINDOW_SUITE) == 0) {
         run_close_window_checks(context);
     } else if (strcmp(name, GUI_ACTIVATION_SUITE) == 0) {

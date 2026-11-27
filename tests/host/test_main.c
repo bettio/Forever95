@@ -59,6 +59,7 @@ static const Suite suites[] = {
     {"gui_shell_hook", test_gui_shell_hook},
     {"gui_switch", test_gui_switch},
     {"icon_layout", test_icon_layout},
+    {"folder_text", test_folder_text},
     {"change_watch", test_change_watch},
     {"recycle", test_recycle},
     {"shell_link", test_shell_link},

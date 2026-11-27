@@ -942,4 +942,38 @@ __declspec(dllimport) LONG WINAPI SHGetSpecialFolderLocation(HWND hwndOwner, int
 __declspec(dllimport) BOOL WINAPI SHGetPathFromIDListA(const void *pidl, char *pszPath);
 __declspec(dllimport) void WINAPI SHFree(void *pv);
 
+/* What the folder windows add (ADR-227). */
+#define WM_CREATE 0x0001U
+#define SHGFI_SMALLICON 0x0001U
+#define SHGFI_ICONLOCATION 0x1000U
+#define QS_SENDMESSAGE 0x0040U
+#define WAIT_OBJECT_0 0x00000000UL
+#define PM_NOREMOVE 0x0000U
+
+/* What WM_CREATE's lParam points at. */
+typedef struct
+{
+    void *lpCreateParams;
+    HINSTANCE hInstance;
+    HMENU hMenu;
+    HWND hwndParent;
+    int cy;
+    int cx;
+    int y;
+    int x;
+    LONG style;
+    const char *lpszName;
+    const char *lpszClass;
+    DWORD dwExStyle;
+} CREATESTRUCTA;
+
+__declspec(dllimport) DWORD WINAPI GetShortPathNameA(const char *lpszLongPath, char *lpszShortPath,
+                                                     DWORD cchBuffer);
+__declspec(dllimport) HANDLE WINAPI CreateEventA(void *lpEventAttributes, BOOL bManualReset,
+                                                 BOOL bInitialState, const char *lpName);
+__declspec(dllimport) BOOL WINAPI SetEvent(HANDLE hEvent);
+__declspec(dllimport) DWORD WINAPI MsgWaitForMultipleObjects(DWORD nCount, const HANDLE *pHandles,
+                                                             BOOL fWaitAll, DWORD dwMilliseconds,
+                                                             DWORD dwWakeMask);
+
 #endif /* _WIN32_H_ */
