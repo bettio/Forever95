@@ -61,6 +61,7 @@ void WinMainCRTStartup(void)
         !shell_tray_make(&shell)) {
         ExitProcess(EXIT_NO_WINDOW);
     }
+    shell_desktop_watch();
 
     while (GetMessageA(&message, 0, 0, 0) > 0) {
         TranslateMessage(&message);

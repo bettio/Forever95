@@ -13607,6 +13607,43 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # SHELL.EXE's folder windows and desktop keeping up with the disk (ADR-227;
+    # Q98NOT1-4): names after about two seconds, sizes at F5 or when
+    # SHChangeNotify names them, a hidden file dropped, a window whose folder
+    # is renamed closed, and the desktop's own folder followed.
+    forever95_build_pe_fixture(
+        NAME app_gui_folder_refresh
+        SOURCE app_gui_folder_refresh.c
+        DEF kernel32_gui_folder_refresh.def
+        LIBRARIES user32_gui_folder_refresh.def shell32_gui_folder_refresh.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_folder_refresh_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.folder_refresh
+        APP "${gui_folder_refresh_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_SHELL_PROGRAM}" "${folders_test_disk}"
+        TIMEOUT 120
+        LABELS "gui;component"
+        EXPECT
+            "TEST_BEGIN: gui.folder_refresh"
+            "CHECK: folder_refresh_names PASS"
+            "CHECK: folder_refresh_keyed PASS"
+            "CHECK: folder_refresh_notified PASS"
+            "CHECK: folder_refresh_folder_gone PASS"
+            "CHECK: folder_refresh_desktop PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # SHELL.EXE's desktop with the desktop folder's files: shown, renamed with
     # F2, a new folder made and renamed, one sent to the Recycle Bin, Auto
     # Arrange set (ADR-220).

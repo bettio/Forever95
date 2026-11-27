@@ -37,6 +37,11 @@
  * SHFileOperationA asking first with the window owning its boxes; Select
  * All asks first when the folder has hidden files (SB3:9-32).
  *
+ * It follows its folder's names by itself, merging them about 2 seconds
+ * after a change; sizes, times and attributes only when SHChangeNotify
+ * tells of them, at the same pace; F5 reads the folder again at once; and a
+ * window whose folder goes closes itself (98N1-98N4).
+ *
  * Closed, it keeps its place, view, sort and status bar in its stream, and
  * a file folder's column widths in DirectoryCols (streams.c); it opens
  * again so. A folder with nothing kept opens in large icons with its status
@@ -148,6 +153,20 @@ enum
 #define WINDOW_FOLDER_STATE 0
 /* The refused name's edit opened again once its box has gone. */
 #define WM_EDIT_AGAIN (WM_USER + 1)
+/* The folder's names changed on the disk. */
+#define WM_FOLDER_DISK (WM_USER + 2)
+/* SHChangeNotify's change, a FolderChange in the heap the window frees. */
+#define WM_FOLDER_TOLD (WM_USER + 3)
+/* A merge 2 s after the first change (98N1:10-15), and a look each second at the folder itself. */
+#define MERGE_TIMER 1
+#define MERGE_MS 2000
+#define GONE_TIMER 2
+#define GONE_MS 1000
+#define REREAD_MAX 16
+#define SHCNE_UPDATEDIR 0x00001000UL
+#define SHCNE_UPDATEITEM 0x00002000UL
+#define SHCNE_ATTRIBUTES 0x00000800UL
+#define SHCNE_FREESPACE 0x00040000UL
 #define WM_USER 0x0400U
 #define WM_SETICON 0x0080U
 #define ICON_SMALL 0
@@ -173,6 +192,8 @@ typedef struct
     FILETIME written;
     HICON icon;
     char type[80];
+    /* Found again by the last merge. */
+    BOOL seen;
     /* Whether its type is registered: an unregistered one opens with Open With... (SW11). */
     BOOL registered;
     /* A drive's room, in all and free (GetDiskFreeSpaceExA, SW6:69-72). */
@@ -223,6 +244,12 @@ typedef struct
     int sort_column;
     BOOL sort_reversed;
     BOOL sort_newest;
+    /* The folder's names watched (FindFirstChangeNotificationA), and a merge to come. */
+    HANDLE change;
+    BOOL merge_due;
+    /* The items SHChangeNotify said changed, read again at the merge. */
+    char reread[REREAD_MAX][MAX_PATH];
+    int reread_count;
     /* A refused name, for the edit opened again after its box (SW7:73, 137). */
     char typed_again[MAX_PATH];
     int typed_item;
@@ -1542,6 +1569,172 @@ static BOOL select_all_asked(Folder *folder)
     return MessageBoxA(folder->window, text, "Select All", MB_OKCANCEL | MB_ICONEXCLAMATION) == IDOK;
 }
 
+/* The list's index of the item named so, or -1. */
+static int index_named(const Folder *folder, const char *name)
+{
+    int items = (int) SendMessageA(folder->list, LVM_GETITEMCOUNT, 0, 0);
+
+    for (int index = 0; index < items; index++) {
+        const FolderItem *item = (const FolderItem *) listview_data(folder->list, index);
+
+        if (item != 0 && lstrcmpiA(item->name, name) == 0) {
+            return index;
+        }
+    }
+
+    return -1;
+}
+
+static BOOL to_reread(const Folder *folder, const char *name)
+{
+    for (int at = 0; at < folder->reread_count; at++) {
+        if (lstrcmpiA(folder->reread[at], name) == 0) {
+            return TRUE;
+        }
+    }
+
+    return FALSE;
+}
+
+/*
+ * The folder's names merged in (98N1:14-18): new ones shown, ones gone or
+ * now hidden dropped, the others kept as shown but for the items
+ * SHChangeNotify named, read again; the counts in the status bar afresh.
+ */
+static void merge(Folder *folder)
+{
+    char pattern[MAX_PATH];
+    WIN32_FIND_DATAA found;
+    HANDLE search;
+    int items = (int) SendMessageA(folder->list, LVM_GETITEMCOUNT, 0, 0);
+
+    for (int index = 0; index < items; index++) {
+        FolderItem *item = (FolderItem *) listview_data(folder->list, index);
+
+        if (item != 0) {
+            item->seen = FALSE;
+        }
+    }
+    folder->hidden = 0;
+    folder->total_low = 0;
+    folder->total_high = 0;
+    search = fileops_join(pattern, folder->path, "*.*") ? FindFirstFileA(pattern, &found)
+                                                        : INVALID_HANDLE_VALUE;
+    while (search != INVALID_HANDLE_VALUE) {
+        BOOL dots = found.cFileName[0] == '.' &&
+                    (found.cFileName[1] == '\0' ||
+                     (found.cFileName[1] == '.' && found.cFileName[2] == '\0'));
+        BOOL hidden = (found.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN) != 0;
+        int at = dots ? -1 : index_named(folder, found.cFileName);
+
+        if (!dots && (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+            add_size(folder, found.nFileSizeLow, found.nFileSizeHigh);
+        }
+        if (!dots && hidden) {
+            folder->hidden++;
+        }
+        if (!dots && !hidden && at < 0) {
+            at = show_new(folder, found.cFileName);
+        }
+        if (at >= 0) {
+            FolderItem *item = (FolderItem *) listview_data(folder->list, at);
+
+            /* A hidden one is left unseen, and goes; one named by SHChangeNotify is read again. */
+            if (item != 0 && !hidden) {
+                item->seen = TRUE;
+                if (to_reread(folder, item->name)) {
+                    item->size_low = found.nFileSizeLow;
+                    item->size_high = found.nFileSizeHigh;
+                    item->written = found.ftLastWriteTime;
+                    item->attributes = found.dwFileAttributes;
+                    sub_texts(folder, at, item);
+                }
+            }
+        }
+        if (!FindNextFileA(search, &found)) {
+            FindClose(search);
+            search = INVALID_HANDLE_VALUE;
+        }
+    }
+    folder->reread_count = 0;
+    for (int index = (int) SendMessageA(folder->list, LVM_GETITEMCOUNT, 0, 0) - 1; index >= 0;
+         index--) {
+        const FolderItem *item = (const FolderItem *) listview_data(folder->list, index);
+
+        if (item != 0 && !item->seen) {
+            forget(folder, index);
+        }
+    }
+    show_status(folder);
+}
+
+static void merge_soon(Folder *folder)
+{
+    if (!folder->merge_due) {
+        folder->merge_due = TRUE;
+        SetTimer(folder->window, MERGE_TIMER, MERGE_MS, 0);
+    }
+}
+
+/* The name in @p path after its folder's, when that folder is this window's; else NULL. */
+static const char *name_here(const Folder *folder, const char *path)
+{
+    int length = text_length(folder->path);
+    char here[MAX_PATH];
+
+    if (length >= MAX_PATH - 1) {
+        return 0;
+    }
+    lstrcpynA(here, path, length + 1);
+    if (lstrcmpiA(here, folder->path) != 0) {
+        return 0;
+    }
+    if (path[length] == '\\') {
+        return path + length + 1;
+    }
+
+    return length == 3 && path[length] != '\0' ? path + length : 0;
+}
+
+/* SHChangeNotify's change taken (98N2:10-15): what it names read again at the next merge. */
+static void told(Folder *folder, const FolderChange *change)
+{
+    const char *name = name_here(folder, change->path);
+
+    if (folder->kind != FolderFiles || change->event == SHCNE_FREESPACE ||
+        (name == 0 && name_here(folder, change->other) == 0 &&
+         lstrcmpiA(change->path, folder->path) != 0)) {
+        return;
+    }
+    if (change->event == SHCNE_UPDATEDIR && lstrcmpiA(change->path, folder->path) != 0) {
+        return;
+    }
+    if ((change->event == SHCNE_UPDATEITEM || change->event == SHCNE_ATTRIBUTES) && name != 0 &&
+        folder->reread_count < REREAD_MAX) {
+        lstrcpynA(folder->reread[folder->reread_count++], name, MAX_PATH);
+    }
+    merge_soon(folder);
+}
+
+void folder_window_told(HWND window, const FolderChange *change)
+{
+    FolderChange *copy = HeapAlloc(GetProcessHeap(), 0, sizeof(FolderChange));
+
+    /* The window looks at the change itself, on its own thread, its state being its own. */
+    if (copy != 0) {
+        const char *from = (const char *) change;
+        char *to = (char *) copy;
+
+        /* Byte by byte: a structure's copy would be memcpy, which a program has none of. */
+        for (unsigned at = 0; at < sizeof(FolderChange); at++) {
+            to[at] = from[at];
+        }
+        if (!PostMessageA(window, WM_FOLDER_TOLD, 0, (LPARAM) copy)) {
+            HeapFree(GetProcessHeap(), 0, copy);
+        }
+    }
+}
+
 /* Every item chosen, or each turned the other way (Edit's Select All and Invert Selection). */
 static void choose_all(Folder *folder, BOOL invert)
 {
@@ -1724,6 +1917,9 @@ static LRESULT list_told(Folder *folder, const NMHDR *header)
             open_parent(folder);
         } else if (key == VK_F2) {
             rename_focused(folder);
+        } else if (key == VK_F5) {
+            /* F5 reads the folder again at once (98N1:18). */
+            reload(folder);
         } else if (key == VK_DELETE) {
             delete_selected(folder, GetKeyState(VK_SHIFT) < 0);
         } else if (key == VK_F4 && IsWindowVisible(folder->toolbar)) {
@@ -1797,6 +1993,12 @@ static LRESULT WINAPI folder_procedure(HWND window, UINT message, WPARAM wparam,
             SendMessageA(made->list, LVM_SORTITEMS, (WPARAM) made, (LPARAM) compare_items);
         }
         show_status(made);
+        made->change = INVALID_HANDLE_VALUE;
+        if (made->kind == FolderFiles) {
+            made->change = FindFirstChangeNotificationA(
+                made->path, FALSE, FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME);
+            SetTimer(window, GONE_TIMER, GONE_MS, 0);
+        }
         return 0;
     }
     if (folder == 0) {
@@ -1850,6 +2052,23 @@ static LRESULT WINAPI folder_procedure(HWND window, UINT message, WPARAM wparam,
         return 0;
     case WM_EXITMENULOOP:
         SendMessageA(folder->status, SB_SIMPLE, FALSE, 0);
+        return 0;
+    case WM_FOLDER_DISK:
+        merge_soon(folder);
+        return 0;
+    case WM_FOLDER_TOLD:
+        told(folder, (const FolderChange *) lparam);
+        HeapFree(GetProcessHeap(), 0, (void *) lparam);
+        return 0;
+    case WM_TIMER:
+        if (wparam == MERGE_TIMER) {
+            KillTimer(window, MERGE_TIMER);
+            folder->merge_due = FALSE;
+            merge(folder);
+        } else if (wparam == GONE_TIMER && GetFileAttributesA(folder->path) == 0xFFFFFFFFUL) {
+            /* Its folder renamed or removed under it, the window closes (98N4:11-13). */
+            DestroyWindow(window);
+        }
         return 0;
     case WM_EDIT_AGAIN:
         if (folder->typed_item >= 0) {
@@ -2012,13 +2231,33 @@ HWND folder_window_make(HINSTANCE instance, const FolderOpen *open)
     return window;
 }
 
+/*
+ * The thread's messages, and its folder's changes, until WM_QUIT. The change
+ * handle is the loop's to close: the window, and its state, are gone first.
+ */
 void folder_window_loop(HWND window)
 {
+    Folder *folder = folder_of(window);
+    HANDLE change = folder != 0 ? folder->change : INVALID_HANDLE_VALUE;
+    DWORD watched = change != INVALID_HANDLE_VALUE ? 1 : 0;
     MSG message;
 
-    (void) window;
-    while (GetMessageA(&message, 0, 0, 0) > 0) {
-        TranslateMessage(&message);
-        DispatchMessageA(&message);
+    for (;;) {
+        while (PeekMessageA(&message, 0, 0, 0, PM_REMOVE)) {
+            if (message.message == WM_QUIT) {
+                if (watched != 0) {
+                    FindCloseChangeNotification(change);
+                }
+                return;
+            }
+            TranslateMessage(&message);
+            DispatchMessageA(&message);
+        }
+        if (MsgWaitForMultipleObjects(watched, &change, FALSE, 0xFFFFFFFFUL, QS_ALLINPUT) ==
+                WAIT_OBJECT_0 &&
+            watched != 0) {
+            FindNextChangeNotification(change);
+            PostMessageA(window, WM_FOLDER_DISK, 0, 0);
+        }
     }
 }

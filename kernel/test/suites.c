@@ -185,6 +185,7 @@
 #define GUI_FOLDER_STREAMS_SUITE "gui.folder_streams"
 #define GUI_FOLDER_BARS_SUITE "gui.folder_bars"
 #define GUI_FOLDER_FILES_SUITE "gui.folder_files"
+#define GUI_FOLDER_REFRESH_SUITE "gui.folder_refresh"
 #define GUI_CLOSE_WINDOW_SUITE "gui.close_window"
 #define GUI_ACTIVATION_SUITE "gui.activation"
 #define GUI_SHELL_HOOK_SUITE "gui.shell_hook"
@@ -4598,6 +4599,20 @@ static void run_folder_files_checks(const SuiteContext *context)
 
     run_volume_checks(context, files_checks, sizeof(files_checks) / sizeof(files_checks[0]), 2,
                       false);
+}
+
+static void run_folder_refresh_checks(const SuiteContext *context)
+{
+    static const AppCheck refresh_checks[] = {
+        {"folder_refresh_names", APP_FOLDER_REFRESH_NAMES},
+        {"folder_refresh_keyed", APP_FOLDER_REFRESH_KEYED},
+        {"folder_refresh_notified", APP_FOLDER_REFRESH_NOTIFIED},
+        {"folder_refresh_folder_gone", APP_FOLDER_REFRESH_FOLDER_GONE},
+        {"folder_refresh_desktop", APP_FOLDER_REFRESH_DESKTOP},
+    };
+
+    run_volume_checks(context, refresh_checks, sizeof(refresh_checks) / sizeof(refresh_checks[0]),
+                      2, false);
 }
 
 static void run_activation_checks(const SuiteContext *context)
@@ -10153,6 +10168,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_folder_bars_checks(context);
     } else if (strcmp(name, GUI_FOLDER_FILES_SUITE) == 0) {
         run_folder_files_checks(context);
+    } else if (strcmp(name, GUI_FOLDER_REFRESH_SUITE) == 0) {
+        run_folder_refresh_checks(context);
     } else if (strcmp(name, GUI_CLOSE_WINDOW_SUITE) == 0) {
         run_close_window_checks(context);
     } else if (strcmp(name, GUI_ACTIVATION_SUITE) == 0) {

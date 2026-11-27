@@ -49,6 +49,14 @@ typedef struct
     int sort_direction;
 } FolderStream;
 
+/* A change SHELL32 told the shell (SHChangeNotify, ADR-228): its event and two paths. */
+typedef struct
+{
+    DWORD event;
+    char path[MAX_PATH];
+    char other[MAX_PATH];
+} FolderChange;
+
 /* The windows' class, CabinetWClass. */
 BOOL folder_window_register(HINSTANCE instance);
 
@@ -57,6 +65,12 @@ HWND folder_window_make(HINSTANCE instance, const FolderOpen *open);
 
 /* The window's thread's messages, until it is closed. */
 void folder_window_loop(HWND window);
+
+/*
+ * A change handed to @p window, from another thread, when its folder holds
+ * the item; the window takes it within the two seconds its own changes take.
+ */
+void folder_window_told(HWND window, const FolderChange *change);
 
 /* What a folder window's SHELLDLL_DefView hears, the desktop's procedure handing it over. */
 LRESULT folder_view_message(HWND view, UINT message, WPARAM wparam, LPARAM lparam);

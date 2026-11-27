@@ -24,14 +24,15 @@
 
 #include "folder.h"
 
-/* As many as the threads a process may have, less the shell's own (PROVISIONAL). */
-#define FOLDERS_MAX 31
+/* As many as the threads a process may have, less the shell's and its watcher's (PROVISIONAL). */
+#define FOLDERS_MAX 30
 /* A folder window's thread's stack: what the views and the boxes need. */
 #define FOLDER_STACK 65536UL
 /* How long CreateGroup's opener waits for the window it asked for (PROVISIONAL). */
 #define MADE_WAIT_MS 5000UL
-/* What the kernel's SHELL32 sends the desktop (ADR-228): a folder to open. */
+/* What the kernel's SHELL32 sends the desktop (ADR-228): a folder to open, a change. */
 #define COPYDATA_OPEN_FOLDER 2UL
+#define COPYDATA_CHANGE 3UL
 
 typedef struct
 {
@@ -257,12 +258,86 @@ BOOL shell_folders_open(const char *path, int show, BOOL wait)
     return TRUE;
 }
 
-/* ShellExecuteA's folder, as SHELL32 hands it over: the show command, then the path. */
+/* The key of the folder that holds @p path, or of @p path itself; FALSE for none. */
+static BOOL folder_key_of(const char *path, BOOL itself, char key[MAX_PATH])
+{
+    char parent[MAX_PATH];
+    int length = text_length(path);
+
+    if (itself || length == 0) {
+        return length != 0 && key_of(path, key);
+    }
+    lstrcpynA(parent, path, MAX_PATH);
+    while (length > 0 && parent[length - 1] != '\\') {
+        length--;
+    }
+    if (length == 0) {
+        return FALSE;
+    }
+    parent[length > 3 ? length - 1 : length] = '\0';
+
+    return key_of(parent, key);
+}
+
+/*
+ * SHChangeNotify's change (ADR-228): handed to the windows of the folders
+ * that hold its items, or are its item, each looking at it on its own
+ * thread (98N2:10-15).
+ */
+static LRESULT folders_changed(const COPYDATASTRUCT *copy)
+{
+    const DWORD *words = (const DWORD *) copy->lpData;
+    const char *paths = (const char *) copy->lpData + 2 * sizeof(DWORD);
+    DWORD size = copy->cbData > 2 * sizeof(DWORD) ? copy->cbData - 2 * sizeof(DWORD) : 0;
+    FolderChange change;
+    char keys[3][MAX_PATH];
+    int first;
+
+    if (size == 0 || paths[size - 1] != '\0' || (words[1] & 0xFFUL) != 1UL) {
+        return 0;
+    }
+    first = text_length(paths) + 1;
+    change.event = words[0];
+    lstrcpynA(change.path, paths, MAX_PATH);
+    lstrcpynA(change.other, (DWORD) first < size ? paths + first : "", MAX_PATH);
+    if (!folder_key_of(change.path, FALSE, keys[0])) {
+        keys[0][0] = '\0';
+    }
+    if (!folder_key_of(change.other, FALSE, keys[1])) {
+        keys[1][0] = '\0';
+    }
+    if (!folder_key_of(change.path, TRUE, keys[2])) {
+        keys[2][0] = '\0';
+    }
+    EnterCriticalSection(&lock);
+    for (int index = 0; index < FOLDERS_MAX; index++) {
+        FolderSlot *slot = &slots[index];
+        BOOL holds = FALSE;
+
+        for (int key = 0; key < 3 && slot->used && slot->window != 0; key++) {
+            holds = holds || (keys[key][0] != '\0' && lstrcmpiA(slot->key, keys[key]) == 0);
+        }
+        if (holds) {
+            folder_window_told(slot->window, &change);
+        }
+    }
+    LeaveCriticalSection(&lock);
+
+    return TRUE;
+}
+
+/*
+ * What SHELL32 hands the shell (ADR-228): ShellExecuteA's folder, the show
+ * command then the path; or SHChangeNotify's change.
+ */
 LRESULT shell_folders_copydata(const COPYDATASTRUCT *copy)
 {
     const DWORD *words = (const DWORD *) copy->lpData;
     const char *path = (const char *) copy->lpData + sizeof(DWORD);
 
+    if (copy->dwData == COPYDATA_CHANGE) {
+        return folders_changed(copy);
+    }
     if (copy->dwData != COPYDATA_OPEN_FOLDER || copy->cbData <= sizeof(DWORD) ||
         path[copy->cbData - sizeof(DWORD) - 1] != '\0') {
         return 0;

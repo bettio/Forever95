@@ -75,10 +75,17 @@ enum
 
 #define DESKTOP_FILES 64
 
+/* The desktop's names merged 2 s after its folder's first change, as a folder window's (98N1). */
+#define DESKTOP_MERGE_TIMER 1
+#define DESKTOP_MERGE_MS 2000
+#define WM_DESKTOP_CHANGED (WM_USER + 2)
+
 /* A file or folder of the desktop folder: its name there, and how it is shown and sorted. */
 typedef struct
 {
     BOOL used;
+    /* Found again by the last merge. */
+    BOOL seen;
     char name[MAX_PATH];
     /* The extension the shown name leaves out, a registered type's (SW15:69-71), or "". */
     char hidden[16];
@@ -107,6 +114,7 @@ typedef struct
 static HWND desktop;
 static HWND view;
 static HWND list;
+static BOOL merge_due;
 static UINT activate_shell;
 
 static int text_length(const char *text)
@@ -548,6 +556,104 @@ static LRESULT WINAPI view_procedure(HWND hwnd, UINT message, WPARAM wparam, LPA
     return DefWindowProcA(hwnd, message, wparam, lparam);
 }
 
+/* The list's index of the desktop file in @p slot, or -1. */
+static int item_of_slot(int slot)
+{
+    int items = (int) SendMessageA(list, LVM_GETITEMCOUNT, 0, 0);
+
+    for (int index = 0; index < items; index++) {
+        if (listview_data(list, index) == DESKTOP_FILE_BASE + slot) {
+            return index;
+        }
+    }
+
+    return -1;
+}
+
+/* The desktop folder's names merged in: new ones shown, ones gone or now hidden dropped. */
+static void merge_files(void)
+{
+    WIN32_FIND_DATAA found;
+    char pattern[MAX_PATH];
+    HANDLE search;
+
+    for (int slot = 0; slot < DESKTOP_FILES; slot++) {
+        files[slot].seen = FALSE;
+    }
+    search = desktop_folder[0] != '\0' && fileops_join(pattern, desktop_folder, "*.*")
+                 ? FindFirstFileA(pattern, &found)
+                 : INVALID_HANDLE_VALUE;
+    while (search != INVALID_HANDLE_VALUE) {
+        int slot = 0;
+
+        if (found.cFileName[0] != '.' && (found.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN) == 0) {
+            while (slot < DESKTOP_FILES &&
+                   (!files[slot].used || lstrcmpiA(files[slot].name, found.cFileName) != 0)) {
+                slot++;
+            }
+            if (slot < DESKTOP_FILES) {
+                files[slot].seen = TRUE;
+            } else {
+                int item = add_file(found.cFileName);
+                DesktopFile *file = item >= 0 ? file_of(item) : 0;
+
+                if (file != 0) {
+                    file->seen = TRUE;
+                }
+            }
+        }
+        if (!FindNextFileA(search, &found)) {
+            FindClose(search);
+            search = INVALID_HANDLE_VALUE;
+        }
+    }
+    for (int slot = 0; slot < DESKTOP_FILES; slot++) {
+        if (files[slot].used && !files[slot].seen) {
+            int item = item_of_slot(slot);
+
+            files[slot].used = FALSE;
+            if (item >= 0) {
+                SendMessageA(list, LVM_DELETEITEM, (WPARAM) item, 0);
+            }
+        }
+    }
+}
+
+/* The watcher's thread: each change of the desktop folder's names told to the desktop. */
+static DWORD WINAPI watch_thread(void *parameter)
+{
+    HANDLE change = (HANDLE) parameter;
+
+    while (WaitForSingleObject(change, 0xFFFFFFFFUL) == WAIT_OBJECT_0 &&
+           FindNextChangeNotification(change)) {
+        PostMessageA(desktop, WM_DESKTOP_CHANGED, 0, 0);
+    }
+    FindCloseChangeNotification(change);
+
+    return 0;
+}
+
+void shell_desktop_watch(void)
+{
+    HANDLE change = desktop_folder[0] != '\0'
+                        ? FindFirstChangeNotificationA(desktop_folder, FALSE,
+                                                       FILE_NOTIFY_CHANGE_FILE_NAME |
+                                                           FILE_NOTIFY_CHANGE_DIR_NAME)
+                        : INVALID_HANDLE_VALUE;
+    DWORD id = 0;
+    HANDLE thread;
+
+    if (change == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    thread = CreateThread(0, 0, watch_thread, change, 0, &id);
+    if (thread == 0) {
+        FindCloseChangeNotification(change);
+        return;
+    }
+    CloseHandle(thread);
+}
+
 static LRESULT WINAPI desktop_procedure(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
 {
     /* Explorer's desktop keeps itself over the whole screen, and leaves its place alone. */
@@ -569,6 +675,19 @@ static LRESULT WINAPI desktop_procedure(HWND hwnd, UINT message, WPARAM wparam, 
     }
     if (activate_shell != 0 && message == activate_shell) {
         SetForegroundWindow(hwnd);
+        return 0;
+    }
+    if (message == WM_DESKTOP_CHANGED) {
+        if (!merge_due) {
+            merge_due = TRUE;
+            SetTimer(hwnd, DESKTOP_MERGE_TIMER, DESKTOP_MERGE_MS, 0);
+        }
+        return 0;
+    }
+    if (message == WM_TIMER && wparam == DESKTOP_MERGE_TIMER) {
+        KillTimer(hwnd, DESKTOP_MERGE_TIMER);
+        merge_due = FALSE;
+        merge_files();
         return 0;
     }
     /* A folder ShellExecuteA opens, which the kernel's SHELL32 hands over (ADR-228). */

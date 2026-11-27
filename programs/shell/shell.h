@@ -108,6 +108,12 @@ void shell_start_measure(MEASUREITEMSTRUCT *item);
 void shell_start_draw(const Shell *shell, const DRAWITEMSTRUCT *item);
 
 /* Folder windows, each on a thread of its own (folders.c, folder.c; ADR-227). */
+/*
+ * The desktop folder's names watched by a thread of their own, so that the
+ * desktop's thread still waits in GetMessage, which WaitForInputIdle needs.
+ */
+void shell_desktop_watch(void);
+
 BOOL shell_folders_start(HINSTANCE instance);
 /* A folder's window opened, or brought up; wait for the window to be there first. */
 BOOL shell_folders_open(const char *path, int show, BOOL wait);

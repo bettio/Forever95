@@ -1560,6 +1560,13 @@
 #define APP_FOLDER_FILES_SELECT_ALL 0x0020
 #define APP_FOLDER_FILES_INVERTED 0x0040
 
+/* gui.folder_refresh, one bit per check of the folder windows and desktop keeping current. */
+#define APP_FOLDER_REFRESH_NAMES 0x0001
+#define APP_FOLDER_REFRESH_KEYED 0x0002
+#define APP_FOLDER_REFRESH_NOTIFIED 0x0004
+#define APP_FOLDER_REFRESH_FOLDER_GONE 0x0008
+#define APP_FOLDER_REFRESH_DESKTOP 0x0010
+
 /* shell.bin_verbs, one bit per check of the Recycle Bin's private calls (ADR-229). */
 #define APP_BIN_VERBS_LIST 0x0001
 #define APP_BIN_VERBS_RESTORE 0x0002
