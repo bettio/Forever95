@@ -144,10 +144,14 @@ RECT gui_frame_client_ex(uint32_t style, uint32_t ex_style, RECT window)
     return client;
 }
 
-RECT gui_frame_default_window(uint32_t nth)
+RECT gui_frame_default_window(uint32_t nth, RECT work_area)
 {
-    int32_t offset = (int32_t) (nth % 8U) * GUI_DEFAULT_CASCADE;
-    RECT window = {offset, offset, offset + GUI_DEFAULT_WIDTH, offset + GUI_DEFAULT_HEIGHT};
+    int32_t work_height = work_area.bottom - work_area.top;
+    uint32_t places =
+        work_height < GUI_SCREEN_HEIGHT ? GUI_DEFAULT_PLACES_SHORT : GUI_DEFAULT_PLACES_WHOLE;
+    int32_t offset = (int32_t) (nth % places) * GUI_DEFAULT_CASCADE;
+    int32_t height = work_height * 3 / 4 - GUI_DEFAULT_HEIGHT_LESS;
+    RECT window = {offset, offset, offset + GUI_DEFAULT_WIDTH, offset + height};
 
     return window;
 }

@@ -62,12 +62,18 @@ extern "C" {
 
 /*
  * How big CW_USEDEFAULT makes a window, three quarters of the screen across
- * and of the work area less 18 down (Q06METR), and how far each next one
- * moves.
+ * and of the work area less 18 down: 480x342 on the whole screen (Q06METR),
+ * 480x321 under Explorer's taskbar (SV4:119). How far each next one moves,
+ * and how many places there are before the next goes back to 0,0: five on a
+ * work area a taskbar shortens (0 to 88 on 452, SV4:105-116, SV5:25-41),
+ * eight on the whole screen (PROVISIONAL: never counted under Program
+ * Manager).
  */
 #define GUI_DEFAULT_WIDTH 480
-#define GUI_DEFAULT_HEIGHT 342
+#define GUI_DEFAULT_HEIGHT_LESS 18
 #define GUI_DEFAULT_CASCADE 22
+#define GUI_DEFAULT_PLACES_SHORT 5U
+#define GUI_DEFAULT_PLACES_WHOLE 8U
 
 /* WM_GETMINMAXINFO's track limits, whatever the frame (Q06METR, Q15NCWIN). */
 #define GUI_MINMAX_MIN_TRACK_WIDTH 112
@@ -142,9 +148,9 @@ RECT gui_frame_client(uint32_t style, uint32_t ex_style, RECT window);
 RECT gui_frame_client_ex(uint32_t style, uint32_t ex_style, RECT window);
 
 /**
- * @brief Where CW_USEDEFAULT puts the nth top-level window
+ * @brief Where CW_USEDEFAULT puts the nth top-level window, given the work area
  */
-RECT gui_frame_default_window(uint32_t nth);
+RECT gui_frame_default_window(uint32_t nth, RECT work_area);
 
 /**
  * @brief What WM_GETMINMAXINFO proposes for a style

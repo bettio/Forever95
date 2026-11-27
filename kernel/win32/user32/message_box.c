@@ -99,7 +99,11 @@
 #define BOX_BUTTONS_SIDES 15
 /* The widest a text's control is, which a text broken at words takes (PROVISIONAL: SHOTSU U0E). */
 #define BOX_TEXT_MOST 244
-/* How far below the middle of the screen the box goes (PROVISIONAL: three heights measured). */
+/*
+ * How far below the middle of the work area the box goes, in dialog units:
+ * the same 5 under Program Manager's whole screen and under Explorer's
+ * taskbar, owned or not (Q98SHLE's eight boxes, R11 C2 §9).
+ */
 #define BOX_LOWER 5
 
 #define DT_WORDBREAK 0x00000010U
@@ -375,7 +379,9 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, uint32_t
     int32_t button_y = below + BOX_TEXT_TO_BUTTONS;
     int32_t cy = button_y + BOX_BUTTON_HEIGHT + BOX_MARGIN;
     int32_t screen_x = (GUI_SCREEN_WIDTH * 4 + base_x - 1) / base_x;
-    int32_t screen_y = (GUI_SCREEN_HEIGHT * 8 + base_y - 1) / base_y;
+    RECT work = user32_desktop()->work_area;
+    /* The work area's middle in units, rounded up: 148 on the whole screen, 140 on 452. */
+    int32_t middle = ((work.top + (work.bottom - work.top) / 2) * 8 + base_y - 1) / base_y;
     uint32_t style = WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME;
     RECT client = {0, 0, gui_dialog_x(cx, base_x), gui_dialog_y(cy, base_y)};
     RECT outer = gui_metrics_adjust(style, 0, client);
@@ -389,7 +395,7 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, uint32_t
             gui_class_find(&user32_desktop()->classes, call->context.pid, USER32_DIALOG_CLASS),
         .style = style,
         .x = gui_dialog_x((screen_x - centred) / 2, base_x),
-        .y = gui_dialog_y((screen_y - cy) / 2 + BOX_LOWER, base_y),
+        .y = gui_dialog_y((2 * middle - cy) / 2 + BOX_LOWER, base_y),
         .width = width,
         .height = height,
         .instance = USER32_IMAGE_BASE,

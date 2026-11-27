@@ -176,6 +176,7 @@
 #define DLL_SYSTEM_ORDINALS_SUITE "dll.system_ordinals"
 #define USER_SEND_THREADS_SUITE "user.send_threads"
 #define USER_THREAD_QUEUES_SUITE "user.thread_queues"
+#define GUI_DEFAULT_PLACE_SUITE "gui.default_place"
 #define GUI_CLOSE_WINDOW_SUITE "gui.close_window"
 #define GUI_ACTIVATION_SUITE "gui.activation"
 #define GUI_SHELL_HOOK_SUITE "gui.shell_hook"
@@ -4458,6 +4459,17 @@ static void run_thread_queues_checks(const SuiteContext *context)
 
     run_self_checking_application(context, queue_checks,
                                   sizeof(queue_checks) / sizeof(queue_checks[0]));
+}
+
+static void run_default_place_checks(const SuiteContext *context)
+{
+    static const AppCheck place_checks[] = {
+        {"default_place_places", APP_DEFAULT_PLACE_PLACES},
+        {"default_place_box", APP_DEFAULT_PLACE_BOX},
+    };
+
+    run_self_checking_application(context, place_checks,
+                                  sizeof(place_checks) / sizeof(place_checks[0]));
 }
 
 static void run_activation_checks(const SuiteContext *context)
@@ -9947,6 +9959,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_send_threads_checks(context);
     } else if (strcmp(name, USER_THREAD_QUEUES_SUITE) == 0) {
         run_thread_queues_checks(context);
+    } else if (strcmp(name, GUI_DEFAULT_PLACE_SUITE) == 0) {
+        run_default_place_checks(context);
     } else if (strcmp(name, GUI_CLOSE_WINDOW_SUITE) == 0) {
         run_close_window_checks(context);
     } else if (strcmp(name, GUI_ACTIVATION_SUITE) == 0) {

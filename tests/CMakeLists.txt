@@ -12163,6 +12163,36 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Where CW_USEDEFAULT puts windows and MessageBoxA its box when a taskbar
+    # leaves the others 640x452 (run 11's SHOTSV4, SHOTSV5, Q98SHLE): 480x321,
+    # five places, the box centred on the work area; and as before on the whole
+    # screen.
+    forever95_build_pe_fixture(
+        NAME app_gui_default_place
+        SOURCE app_gui_default_place.c
+        DEF kernel32_gui_default_place.def
+        LIBRARIES user32_gui_default_place.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_default_place_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.default_place
+        APP "${gui_default_place_fixture}"
+        LABELS "gui"
+        EXPECT
+            "TEST_BEGIN: gui.default_place"
+            "CHECK: default_place_places PASS"
+            "CHECK: default_place_box PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Who takes the activation when the active window goes, as Q83ACT
     # measured it: the window active before it, and never the topmost tool
     # window above everything (ADR-215).

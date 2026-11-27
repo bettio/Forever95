@@ -728,13 +728,27 @@ static void test_frame(void)
     host_expect_u32("a dialog frame does", gui_frame_ex_style(WS_POPUP | 0x00400000U, 0),
                     WS_EX_WINDOWEDGE);
 
-    RECT first = gui_frame_default_window(0);
-    RECT second = gui_frame_default_window(1);
+    RECT whole = {0, 0, 640, 480};
+    RECT taskbar = {0, 0, 640, 452};
+    RECT first = gui_frame_default_window(0, whole);
+    RECT second = gui_frame_default_window(1, whole);
+    RECT eighth = gui_frame_default_window(7, whole);
+    RECT ninth = gui_frame_default_window(8, whole);
+    RECT under_bar = gui_frame_default_window(0, taskbar);
+    RECT fifth_under_bar = gui_frame_default_window(4, taskbar);
+    RECT sixth_under_bar = gui_frame_default_window(5, taskbar);
 
     host_expect("CW_USEDEFAULT's first window",
                 first.left == 0 && first.top == 0 && first.right == 480 && first.bottom == 342);
     host_expect("and its second, cascaded", second.left == 22 && second.top == 22 &&
                                                 second.right == 502 && second.bottom == 364);
+    host_expect("eight places on the whole screen", eighth.left == 154 && ninth.left == 0);
+    host_expect("under a taskbar, three quarters of the work area less 18 (SV4)",
+                under_bar.left == 0 && under_bar.top == 0 && under_bar.right == 480 &&
+                    under_bar.bottom == 321);
+    host_expect("and five places, 0 to 88 (SV4, SV5)",
+                fifth_under_bar.left == 88 && fifth_under_bar.top == 88 &&
+                    sixth_under_bar.left == 0 && sixth_under_bar.top == 0);
 }
 
 /*

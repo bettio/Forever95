@@ -1479,6 +1479,10 @@
 #define APP_THREAD_QUEUES_LEFT 0x0002
 #define APP_THREAD_QUEUES_UNCOVERED 0x0004
 
+/* gui.default_place, one bit per check the CW_USEDEFAULT and MessageBoxA program makes (R11 C1). */
+#define APP_DEFAULT_PLACE_PLACES 0x0001
+#define APP_DEFAULT_PLACE_BOX 0x0002
+
 /*
  * dll.system_ordinals, one bit per check the program importing the other system DLLs by
  * Windows 95's ordinals makes (ADR-164).

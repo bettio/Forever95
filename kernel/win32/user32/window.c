@@ -2117,7 +2117,8 @@ uint32_t user32_create_window(const GuiCall *call, const User32Create *request)
     RECT placed = {X, Y, X + nWidth, Y + nHeight};
 
     if (X == GUI_USE_DEFAULT || nWidth == GUI_USE_DEFAULT) {
-        RECT fallback = gui_frame_default_window(gui_window_default_place(&state->windows));
+        RECT fallback =
+            gui_frame_default_window(gui_window_default_place(&state->windows), state->work_area);
 
         if (X == GUI_USE_DEFAULT) {
             placed.left = fallback.left;
