@@ -128,7 +128,7 @@ set(FOREVER95_W95T_OPEN_BRACKET "<F95-OPEN-BRACKET>")
 set(FOREVER95_W95T_CLOSE_BRACKET "<F95-CLOSE-BRACKET>")
 
 function(forever95_add_w95t_test id expected_sha256)
-    cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT;DISK;SLAVE_DRIVE;REGISTRY"
+    cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW;SHELL" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT;DISK;SLAVE_DRIVE;REGISTRY"
         "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES;LOCAL_LIBRARIES;LOCAL_WINDOWS;LABELS;DROP_SPANS;DROP_AFTER;INTERLEAVED;FAILED_CHECK;FAULTS"
         ${ARGN})
 
@@ -510,6 +510,11 @@ function(forever95_add_w95t_test id expected_sha256)
     if(DEFINED W95T_SLAVE_DRIVE AND NOT DEFINED W95T_DISK)
         message(FATAL_ERROR "W95T ${id}: SLAVE_DRIVE needs DISK, the C: beside it")
     endif()
+    # SHELL runs the probe under SHELL.EXE, as copy B's probes ran under
+    # Explorer (ADR-222): the runner starts the shell first and ends it after.
+    if(W95T_SHELL AND NOT DEFINED W95T_DISK)
+        message(FATAL_ERROR "W95T ${id}: SHELL needs DISK, the folders the shell reads")
+    endif()
     if(DEFINED W95T_DISK)
         get_property(base_disk GLOBAL PROPERTY FOREVER95_DISK_${W95T_DISK})
         if(base_disk STREQUAL "")
@@ -551,6 +556,10 @@ function(forever95_add_w95t_test id expected_sha256)
             FILES "${base_manifest}" ${base_files} "${program}" ${probe_libraries} ${local_windows}
             OUT_VARIABLE disk)
         set(program "${FOREVER95_W95T_RUNNER}")
+        if(W95T_SHELL)
+            set(program "${FOREVER95_W95T_SHELL_RUNNER}")
+            list(APPEND test_arguments LIBRARIES "${FOREVER95_SHELL_PROGRAM}")
+        endif()
         list(APPEND test_arguments INPUT "${probe_directory}/RUN.TXT")
         set(system c_drive)
         if(DEFINED W95T_SLAVE_DRIVE)

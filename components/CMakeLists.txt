@@ -167,6 +167,15 @@ forever95_build_disk(
     FILES "${CMAKE_SOURCE_DIR}/tests/disks/w95t.txt"
           "${CMAKE_SOURCE_DIR}/tests/disks/w95t_rev.txt"
     OUT_VARIABLE w95t_copyb_disk)
+# The probes of copy B run under our shell (ADR-222): that disk and the folders
+# SHELL.EXE reads.
+forever95_build_disk(
+    NAME w95t_shell
+    MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/w95t_shell.txt"
+    FILES "${CMAKE_SOURCE_DIR}/tests/disks/w95t_copyb.txt"
+          "${CMAKE_SOURCE_DIR}/tests/disks/w95t.txt"
+          "${CMAKE_SOURCE_DIR}/tests/disks/w95t_rev.txt"
+    OUT_VARIABLE w95t_shell_disk)
 # The disk gui.notepad_file opens and saves a file on.
 forever95_build_disk(
     NAME notepad

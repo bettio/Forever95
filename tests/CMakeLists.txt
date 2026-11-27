@@ -2526,6 +2526,17 @@ forever95_build_pe_fixture(
     PROFILE minimal
     OUT_VARIABLE FOREVER95_W95T_RUNNER)
 
+# The same runner for the probes of the reference's copy B (forever95_add_w95t_test's
+# SHELL, ADR-222): SHELL.EXE started before the probe and ended after it.
+forever95_build_pe_fixture(
+    NAME app_w95t_shell_runner
+    SOURCE app_w95t_runner.c
+    DEF kernel32_w95t_shell_runner.def
+    LIBRARIES user32_w95t_shell_runner.def
+    DEFINES RUNNER_SHELL
+    PROFILE minimal
+    OUT_VARIABLE FOREVER95_W95T_SHELL_RUNNER)
+
 # The W95T console programs, each held to what it printed and returned on
 # Windows 95 OSR2 (ADR-049).
 forever95_add_w95t_test(P01EXIT
@@ -8652,6 +8663,25 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|" "\\|time\\|p=" "\\|ord\\|" "\\|bind\\|"
         TIMEOUT 60
         LABELS win32)
+
+    # Under our shell as copy B's probes ran under Explorer (Q98SHLE,
+    # Q98EXPL.EXE /explorer, ADR-222): SHAddToRecentDocs with RecentDocs at its
+    # fifteen, the least recent letter taken each time; and MessageBoxA's boxes
+    # of one to four lines, owned and not, on the work area the taskbar leaves.
+    # Left out: the calls the probe looks for, SetTimeZoneInformation among
+    # them, which only its Q98TZ mode uses. Masked: RecentDocs' CRC, whose
+    # stand-in documents are not the reference's. Up to COMDLG32's prompts,
+    # which group 5 builds.
+    forever95_add_w95t_test(Q98SHLE
+        "ba553caaa36fa7202eb96c205cb1bdcfcf2d9f86757a999d298d27e82b8b03e2"
+        SHELL
+        DISK w95t_shell
+        REGISTRY "${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_shle_docs.txt"
+        SKIP "\\|env2?\\|" "\\|time\\|p=" "\\|ord\\|" "\\|bind\\|"
+        MASK "(\\|ks\\|k=rd\\|r=0\\|n=16\\|ok=1\\|)crc=0x[0-9A-F]+" "\\1crc"
+        UNTIL_LINE "|phase|p=prompts"
+        TIMEOUT 60
+        LABELS gui)
 
     # Change notifications (Q98WAIT, Q98WAIT.EXE /notify, ADR-224): the folders
     # FindFirstChangeNotificationA takes and refuses, its filters, closing

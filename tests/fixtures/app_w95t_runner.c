@@ -15,6 +15,12 @@
  * Lines after the first set registry values before the probe starts, the
  * state the reference machine was in when the probe ran there:
  * "reg ROOT|KEY|NAME|TYPE|HEX", ROOT one of CU, LM and CR, HEX the data.
+ *
+ * Built with RUNNER_SHELL it runs the probe under our shell, as the probes of
+ * the reference's copy B ran under Explorer (ADR-222): SHELL.EXE starts first
+ * and is waited for until its taskbar and desktop show, and it is ended after
+ * the probe with the WM_QUIT its own Shut Down gives, or for good after five
+ * seconds.
  */
 
 typedef struct
@@ -79,6 +85,18 @@ __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 __declspec(dllimport) void *__stdcall LoadLibraryA(const char *lpLibFileName);
 __declspec(dllimport) void *__stdcall GetProcAddress(void *hModule, const char *lpProcName);
 
+#ifdef RUNNER_SHELL
+__declspec(dllimport) int __stdcall TerminateProcess(void *hProcess, unsigned int uExitCode);
+__declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
+__declspec(dllimport) unsigned long __stdcall WaitForInputIdle(void *hProcess,
+                                                               unsigned long dwMilliseconds);
+__declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName,
+                                                  const char *lpWindowName);
+__declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
+__declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
+                                                 long lParam);
+#endif
+
 typedef long(__stdcall *RegCreateKeyAFn)(void *hKey, const char *lpSubKey, void **phkResult);
 typedef long(__stdcall *RegSetValueExAFn)(void *hKey, const char *lpValueName,
                                           unsigned long Reserved, unsigned long dwType,
@@ -102,6 +120,66 @@ typedef long(__stdcall *RegCloseKeyFn)(void *hKey);
 #define RUNNER_NO_PRESET 0xF9510000UL
 
 static const char root[] = "C:\\W95T";
+
+#ifdef RUNNER_SHELL
+#define WM_QUIT 0x0012U
+#define SHELL_WAIT_MS 30000UL
+#define SHELL_POLL_MS 50UL
+#define SHELL_END_MS 5000UL
+/* What the runner ends with when the shell does not come up. */
+#define RUNNER_NO_SHELL 0xF9520000UL
+
+static PROCESS_INFORMATION shell;
+
+static int shown(const char *class_name)
+{
+    unsigned long waited;
+
+    for (waited = 0; waited < SHELL_WAIT_MS; waited += SHELL_POLL_MS) {
+        void *window = FindWindowA(class_name, 0);
+
+        if (window != 0 && IsWindowVisible(window)) {
+            return 1;
+        }
+        Sleep(SHELL_POLL_MS);
+    }
+    return 0;
+}
+
+static void start_shell(void)
+{
+    static char command[] = "SHELL.EXE";
+    STARTUPINFOA startup;
+    unsigned long i;
+
+    for (i = 0; i < sizeof(startup); i++) {
+        ((char *) &startup)[i] = 0;
+    }
+    startup.cb = sizeof(startup);
+    if (!CreateProcessA(0, command, 0, 0, 0, 0, 0, 0, &startup, &shell)) {
+        ExitProcess(RUNNER_NO_SHELL | GetLastError());
+    }
+    WaitForInputIdle(shell.hProcess, SHELL_WAIT_MS);
+    if (!shown("Shell_TrayWnd") || !shown("Progman")) {
+        ExitProcess(RUNNER_NO_SHELL);
+    }
+}
+
+static void end_shell(void)
+{
+    void *tray = FindWindowA("Shell_TrayWnd", 0);
+
+    if (tray != 0) {
+        PostMessageA(tray, WM_QUIT, 0, 0);
+    }
+    if (WaitForSingleObject(shell.hProcess, SHELL_END_MS) != 0) {
+        TerminateProcess(shell.hProcess, 0);
+        WaitForSingleObject(shell.hProcess, SHELL_END_MS);
+    }
+    CloseHandle(shell.hThread);
+    CloseHandle(shell.hProcess);
+}
+#endif
 
 /* root, a backslash and @p tail, cut at @p size - 1 bytes. */
 static void rooted(char *out, unsigned long size, const char *tail)
@@ -291,6 +369,9 @@ void mainCRTStartup(void)
     startup.hStdOutput = out_handle;
     startup.hStdError = out_handle;
 
+#ifdef RUNNER_SHELL
+    start_shell();
+#endif
     if (!CreateProcessA(module, full, 0, 0, 1, 0, 0, root, &startup, &process)) {
         ExitProcess(RUNNER_NO_START | GetLastError());
     }
@@ -301,5 +382,8 @@ void mainCRTStartup(void)
     if (in_handle != INVALID_HANDLE_VALUE) {
         CloseHandle(in_handle);
     }
+#ifdef RUNNER_SHELL
+    end_shell();
+#endif
     ExitProcess(code);
 }
