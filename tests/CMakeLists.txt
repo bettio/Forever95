@@ -8686,6 +8686,31 @@ if(FOREVER95_GUI)
         TIMEOUT 60
         LABELS gui)
 
+    # Q98EXPL's changes on the disk under the shell (Q98NOT1-4; ADR-222, ADR-227):
+    # a folder window in Details over a folder of the probe's own, each change
+    # read back from the window, plain and with SHChangeNotify, the window
+    # behind and minimized, and its folder renamed and removed. The times
+    # each change took to show, and the window's to open, are masked: run 11
+    # measured 1.9-2.1 s. So is the count a removal leaves: the probe reads
+    # the count and then the items with separate sends, and here the window's
+    # merge can fall between them, where Windows 95 gave the sender back the
+    # CPU after each answer (PROVISIONAL; queued).
+    foreach(mode IN ITEMS 1 2 3 4)
+        forever95_add_w95t_test(Q98NOT${mode}
+            "ba553caaa36fa7202eb96c205cb1bdcfcf2d9f86757a999d298d27e82b8b03e2"
+            SHELL
+            DISK w95t_shell
+            SKIP "\\|env2?\\|" "\\|time\\|p=" "\\|ord\\|" "\\|bind\\|"
+            MASK "\\|t=[0-9]+\\|pl=[0-9]+" "|t|pl"
+                 "(\\|fo\\|ok=1\\|w=1\\|lv=1\\|n=[0-9]+\\|el=)[0-9]+$" "\\1any"
+                 "(\\|chg\\|c=(delete|hide)\\|how=[a-z]+\\|seen=1\\|t\\|pl\\|n0=[0-9]+\\|n1=)[0-9]+$"
+                 "\\1any"
+            TIMEOUT 120
+            LABELS gui)
+        # Under the other tests' load a change can take past the probe's 3 s.
+        set_tests_properties(w95t.q98not${mode} PROPERTIES RUN_SERIAL TRUE)
+    endforeach()
+
     # Change notifications (Q98WAIT, Q98WAIT.EXE /notify, ADR-224): the folders
     # FindFirstChangeNotificationA takes and refuses, its filters, closing
     # watches, which file calls reach which watch, with and without a subtree,
