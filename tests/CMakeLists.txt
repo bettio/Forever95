@@ -12193,6 +12193,36 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # FindWindowExA: top-level windows and a parent's children, by class name
+    # or atom and by title, each found after the last, and nothing where
+    # there is none.
+    forever95_build_pe_fixture(
+        NAME app_gui_find_window_ex
+        SOURCE app_gui_find_window_ex.c
+        DEF kernel32_gui_find_window_ex.def
+        LIBRARIES user32_gui_find_window_ex.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_find_window_ex_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.find_window_ex
+        APP "${gui_find_window_ex_fixture}"
+        LABELS "gui"
+        EXPECT
+            "TEST_BEGIN: gui.find_window_ex"
+            "CHECK: find_window_ex_top PASS"
+            "CHECK: find_window_ex_children PASS"
+            "CHECK: find_window_ex_none PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Where CW_USEDEFAULT puts windows and MessageBoxA its box when a taskbar
     # leaves the others 640x452 (run 11's SHOTSV4, SHOTSV5, Q98SHLE): 480x321,
     # five places, the box centred on the work area; and as before on the whole

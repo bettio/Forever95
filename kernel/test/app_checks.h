@@ -1503,6 +1503,11 @@
 #define APP_DEFAULT_PLACE_PLACES 0x0001
 #define APP_DEFAULT_PLACE_BOX 0x0002
 
+/* gui.find_window_ex, one bit per check of FindWindowExA. */
+#define APP_FIND_WINDOW_EX_TOP 0x0001
+#define APP_FIND_WINDOW_EX_CHILDREN 0x0002
+#define APP_FIND_WINDOW_EX_NONE 0x0004
+
 /* gui.shell_folders, one bit per check of what SHELL32 tells a desktop of the program's own
  * (ADR-228). */
 #define APP_SHELL_FOLDERS_SENT 0x0001

@@ -299,6 +299,87 @@ DWORD WINAPI u32_FindWindowA(const char *lpClassName, const char *lpWindowName)
     return found;
 }
 
+/*
+ * FindWindowA among @p hwndParent's children in their order, the top-level
+ * windows for NULL or the desktop window, starting after @p hwndChildAfter
+ * or at the first. A parent that is no window, or a window to start after
+ * that is not among its children, finds nothing (PROVISIONAL: unmeasured).
+ */
+DWORD WINAPI u32_FindWindowExA(DWORD hwndParent, DWORD hwndChildAfter, const char *lpszClass,
+                               const char *lpszWindow)
+{
+    GuiCall call;
+    FindClass wanted;
+    char title[FIND_TEXT_SIZE];
+    GuiWindowList list;
+    GuiWindows *windows;
+    DWORD found = 0;
+    bool started = hwndChildAfter == 0;
+
+    memset(&wanted, 0, sizeof(wanted));
+    wanted.any = lpszClass == NULL;
+    if (!wanted.any && ((uint32_t) (uintptr_t) lpszClass & 0xFFFF0000U) == 0) {
+        wanted.atom = (uint16_t) (uintptr_t) lpszClass;
+    } else if (!wanted.any &&
+               process_user_string(wanted.name, sizeof(wanted.name), lpszClass) != UserAccessOk) {
+        return 0;
+    }
+    if (lpszWindow != NULL &&
+        process_user_string(title, sizeof(title), lpszWindow) != UserAccessOk) {
+        return 0;
+    }
+    if (hwndParent == u32_GetDesktopWindow()) {
+        hwndParent = 0;
+    }
+
+    gui_gateway_enter(&call, GuiOpFindWindows);
+    windows = &user32_desktop()->windows;
+
+    /* Listed first: asking a window its title may change the order. */
+    if (hwndParent == 0) {
+        top_level_windows(&list);
+    } else {
+        const GuiWindow *parent = gui_window_find(windows, hwndParent);
+
+        gui_window_list_start(windows, &list);
+        for (uint32_t depth = 0; parent != NULL; depth++) {
+            const GuiWindow *child = gui_window_child_at(windows, parent, depth);
+
+            if (child == NULL) {
+                break;
+            }
+            gui_window_list_add(windows, &list, child);
+        }
+    }
+    for (uint32_t index = 0; index < list.count && found == 0; index++) {
+        const GuiWindow *window = gui_window_list_at(windows, &list, index);
+        char text[FIND_TEXT_SIZE];
+
+        if (window == NULL) {
+            continue;
+        }
+        if (!started) {
+            started = window->hwnd == hwndChildAfter;
+            continue;
+        }
+        if (!class_matches(window, &wanted)) {
+            continue;
+        }
+        if (lpszWindow == NULL) {
+            found = window->hwnd;
+            continue;
+        }
+        title_of(&call, window, text, sizeof(text));
+        if (same_text(text, title)) {
+            found = window->hwnd;
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return found;
+}
+
 /* Where a window's client starts on the screen; the screen's own for none. */
 static bool client_origin(DWORD hWnd, POINT *origin)
 {

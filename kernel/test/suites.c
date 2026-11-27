@@ -177,6 +177,7 @@
 #define USER_SEND_THREADS_SUITE "user.send_threads"
 #define USER_THREAD_QUEUES_SUITE "user.thread_queues"
 #define GUI_DEFAULT_PLACE_SUITE "gui.default_place"
+#define GUI_FIND_WINDOW_EX_SUITE "gui.find_window_ex"
 #define GUI_SHELL_FOLDERS_SUITE "gui.shell_folders"
 #define SHELL_BIN_VERBS_SUITE "shell.bin_verbs"
 #define GUI_CLOSE_WINDOW_SUITE "gui.close_window"
@@ -4477,6 +4478,18 @@ static void run_default_place_checks(const SuiteContext *context)
 
     run_self_checking_application(context, place_checks,
                                   sizeof(place_checks) / sizeof(place_checks[0]));
+}
+
+static void run_find_window_ex_checks(const SuiteContext *context)
+{
+    static const AppCheck find_checks[] = {
+        {"find_window_ex_top", APP_FIND_WINDOW_EX_TOP},
+        {"find_window_ex_children", APP_FIND_WINDOW_EX_CHILDREN},
+        {"find_window_ex_none", APP_FIND_WINDOW_EX_NONE},
+    };
+
+    run_self_checking_application(context, find_checks,
+                                  sizeof(find_checks) / sizeof(find_checks[0]));
 }
 
 static void run_shell_folders_checks(const SuiteContext *context)
@@ -10040,6 +10053,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_send_threads_checks(context);
     } else if (strcmp(name, USER_THREAD_QUEUES_SUITE) == 0) {
         run_thread_queues_checks(context);
+    } else if (strcmp(name, GUI_FIND_WINDOW_EX_SUITE) == 0) {
+        run_find_window_ex_checks(context);
     } else if (strcmp(name, GUI_DEFAULT_PLACE_SUITE) == 0) {
         run_default_place_checks(context);
     } else if (strcmp(name, GUI_SHELL_FOLDERS_SUITE) == 0) {

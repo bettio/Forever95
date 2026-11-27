@@ -297,7 +297,8 @@ extern "C" {
     X(GetQueueStatus)                                                                              \
     X(MsgWaitForMultipleObjects)                                                                   \
     X(DdeGetData)                                                                                  \
-    X(SetDoubleClickTime)
+    X(SetDoubleClickTime)                                                                          \
+    X(FindWindowExA)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -457,6 +458,8 @@ DWORD WINAPI u32_GetParent(DWORD hWnd);
 BOOL WINAPI u32_IsChild(DWORD hWndParent, DWORD hWnd);
 LONG WINAPI u32_GetWindowTextLengthA(DWORD hWnd);
 DWORD WINAPI u32_FindWindowA(const char *lpClassName, const char *lpWindowName);
+DWORD WINAPI u32_FindWindowExA(DWORD hwndParent, DWORD hwndChildAfter, const char *lpszClass,
+                               const char *lpszWindow);
 LONG WINAPI u32_MapWindowPoints(DWORD hWndFrom, DWORD hWndTo, POINT *lpPoints, DWORD cPoints);
 DWORD WINAPI u32_WindowFromPoint(LONG x, LONG y);
 DWORD WINAPI u32_GetWindowThreadProcessId(DWORD hWnd, DWORD *lpdwProcessId);
