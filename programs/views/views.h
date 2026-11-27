@@ -200,6 +200,8 @@ typedef struct
 
 /* The list's own notices to its parent, as WM_NOTIFY (NM_ codes and these). */
 #define LVN_ITEMCHANGED ((UINT) -101)
+#define LVIF_STATE 0x0008U
+#define LVM_GETSELECTEDCOUNT 0x1032U
 #define LVN_KEYDOWN ((UINT) -155)
 
 /* What LVN_KEYDOWN's lParam points at. */

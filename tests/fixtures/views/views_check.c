@@ -48,7 +48,12 @@ static char heard_end_text[16];
 
 #define MK_LBUTTON 0x0001U
 #define PM_REMOVE 0x0001U
+#define WM_HSCROLL 0x0114U
 
+static volatile int heard_item_changed = -1;
+static volatile UINT heard_new_state;
+static volatile UINT heard_old_state;
+static volatile UINT heard_changed_kind;
 static volatile int heard_command;
 static volatile int heard_tips;
 static volatile int heard_tip_command;
@@ -93,6 +98,15 @@ static LRESULT WINAPI frame_procedure(HWND window, UINT message, WPARAM wparam, 
         case LVN_COLUMNCLICK:
             heard_column = ((const NM_LISTVIEW *) lparam)->iSubItem;
             break;
+        case LVN_ITEMCHANGED: {
+            const NM_LISTVIEW *changed = (const NM_LISTVIEW *) lparam;
+
+            heard_item_changed = changed->iItem;
+            heard_new_state = changed->uNewState;
+            heard_old_state = changed->uOldState;
+            heard_changed_kind = changed->uChanged;
+            break;
+        }
         case LVN_BEGINLABELEDITA:
             heard_begin_item = ((const LV_DISPINFO *) lparam)->item.iItem;
             return 0;
@@ -672,6 +686,81 @@ static void toolbar_check(HINSTANCE instance, HWND frame)
 }
 
 /*
+ * Across: details five columns of 120 in a list 300 wide, and a list of names
+ * in a short window, each with a horizontal bar, details' header moving with
+ * its rows (the bar folders1 left out); LVN_ITEMCHANGED telling the item and
+ * its states before and after; LVM_GETSELECTEDCOUNT.
+ */
+static void across(HINSTANCE instance, HWND frame)
+{
+    unsigned long checks = 0;
+    HWND details = CreateWindowExA(0, "SysListView32", "",
+                                   (FOLDER_STYLE & ~LVS_TYPEMASK) | LVS_REPORT, 0, 0, 300, HEIGHT,
+                                   frame, (HMENU) 6, instance, 0);
+    HWND names = CreateWindowExA(0, "SysListView32", "", (FOLDER_STYLE & ~LVS_TYPEMASK) | LVS_LIST,
+                                 0, 300, 300, 80, frame, (HMENU) 7, instance, 0);
+    HICON icon = LoadIconA(0, (const char *) 32512);
+    HWND header = GetWindow(details, GW_CHILD);
+    LV_COLUMN column;
+    SCROLLINFO info;
+    RECT before;
+    RECT after;
+    DWORD state[8];
+    char name[24];
+
+    for (int index = 0; index < 5; index++) {
+        column.mask = LVCF_FMT | LVCF_WIDTH | LVCF_TEXT;
+        column.fmt = LVCFMT_LEFT;
+        column.cx = 120;
+        column.pszText = "Column";
+        column.cchTextMax = 0;
+        column.iSubItem = index;
+        SendMessageA(details, LVM_INSERTCOLUMNA, (WPARAM) index, (LPARAM) &column);
+    }
+    for (int index = 0; index < 4; index++) {
+        wsprintfA(name, "Row %d", index);
+        listview_add(details, name, icon, index);
+    }
+    info.cbSize = sizeof(info);
+    info.fMask = SIF_ALL;
+    GetWindowRect(header, &before);
+    if (GetScrollInfo(details, SB_HORZ, &info) && info.nMax == 599 && info.nPage == 300) {
+        SendMessageA(details, WM_HSCROLL, SB_PAGEDOWN, 0);
+        GetWindowRect(header, &after);
+        if (rect_is(details, 0, LVIR_BOUNDS, -(int) info.nPage, 17, 600 - (int) info.nPage, 34) &&
+            after.left == before.left - (int) info.nPage) {
+            checks |= APP_VIEWS_ACROSS_DETAILS;
+        }
+    }
+    for (int index = 0; index < 40; index++) {
+        wsprintfA(name, "Name %d", index);
+        listview_add(names, name, icon, index);
+    }
+    info.cbSize = sizeof(info);
+    info.fMask = SIF_ALL;
+    if (GetScrollInfo(names, SB_HORZ, &info) && info.nMax > 300 && info.nPage > 0) {
+        checks |= APP_VIEWS_ACROSS_LIST;
+    }
+    for (int slot = 0; slot < 8; slot++) {
+        state[slot] = 0;
+    }
+    state[3] = LVIS_SELECTED;
+    state[4] = LVIS_SELECTED;
+    heard_item_changed = -1;
+    SendMessageA(names, LVM_SETITEMSTATE, 2, (LPARAM) state);
+
+    int told = heard_item_changed == 2 && (heard_new_state & LVIS_SELECTED) != 0 &&
+               (heard_old_state & LVIS_SELECTED) == 0 && heard_changed_kind == LVIF_STATE;
+
+    SendMessageA(names, LVM_SETITEMSTATE, (WPARAM) -1, (LPARAM) state);
+    if (told && SendMessageA(names, LVM_GETSELECTEDCOUNT, 0, 0) == 40) {
+        checks |= APP_VIEWS_ACROSS_CHANGED;
+    }
+    DestroyWindow(frame);
+    ExitProcess(APP_CHECKS_STATUS(checks));
+}
+
+/*
  * Lists on three threads at once, eight a thread three times over, more than
  * the eight the views once kept for a whole process: each made, filled, lined
  * up, arranged and destroyed while the other threads do the same (ADR-219,
@@ -861,6 +950,9 @@ void WinMainCRTStartup(void)
     }
     if (has_word("/toolbar")) {
         toolbar_check(instance, frame);
+    }
+    if (has_word("/across")) {
+        across(instance, frame);
     }
 
     HWND folder = CreateWindowExA(0, "SysListView32", "", FOLDER_STYLE, 0, 0, WIDTH, HEIGHT, frame,

@@ -77,6 +77,7 @@
 
 #define WM_CREATE 0x0001U
 #define WM_STYLECHANGED 0x007DU
+#define WM_HSCROLL 0x0114U
 #define DT_SINGLELINE 0x0020U
 #define DT_VCENTER 0x0004U
 #define WM_ERASEBKGND 0x0014U
@@ -118,6 +119,9 @@ typedef struct
     /* How far the items are scrolled up, and how high they reach. */
     int scroll;
     int height;
+    /* In list and details, how far they are scrolled left, and how wide they reach. */
+    int scroll_x;
+    int width;
     ListItem *items;
     /* The header details shows, hidden in the other views (SD:24-25). */
     HWND header;
@@ -309,6 +313,39 @@ static void update_scroll(ListView *list, int client_height)
     SetScrollInfo(list->window, SB_VERT, &info, TRUE);
 }
 
+/* List and details scroll across too, the columns or the row past the client's width. */
+static BOOL scrolls_across(const ListView *list)
+{
+    UINT view = view_of(list);
+
+    return scrolls(list) && (view == LVS_LIST || view == LVS_REPORT);
+}
+
+static void update_scroll_across(ListView *list, int client_width)
+{
+    SCROLLINFO info;
+    BOOL across = scrolls_across(list);
+    int most = list->width - client_width;
+
+    if (!scrolls(list)) {
+        return;
+    }
+    if (!across || most < 0) {
+        most = 0;
+    }
+    if (list->scroll_x > most) {
+        list->scroll_x = most;
+    }
+    info.cbSize = sizeof(info);
+    info.fMask = SIF_RANGE | SIF_PAGE | SIF_POS;
+    info.nMin = 0;
+    info.nMax = across && list->width > client_width ? list->width - 1 : 0;
+    info.nPage = across && list->width > client_width ? (UINT) client_width : 0;
+    info.nPos = list->scroll_x;
+    info.nTrackPos = 0;
+    SetScrollInfo(list->window, SB_HORZ, &info, TRUE);
+}
+
 /*
  * Each item's cell: down then across, as many a column as the client's
  * height holds, with LVS_ALIGNLEFT (the desktop); across then down, as many
@@ -325,6 +362,7 @@ static void lay_out(ListView *list)
     GetClientRect(list->window, &client);
     place_header(list, &client);
     list->height = 0;
+    list->width = 0;
     for (int index = 0; index < list->count; index++) {
         ListItem *item = &list->items[index];
         int x;
@@ -361,11 +399,34 @@ static void lay_out(ListView *list)
         if (item->place.bounds.bottom > list->height) {
             list->height = item->place.bounds.bottom;
         }
+        if (item->place.bounds.right > list->width) {
+            list->width = item->place.bounds.right;
+        }
+    }
+    if (view == LVS_REPORT && columns_wide(list) > list->width) {
+        list->width = columns_wide(list);
     }
     update_scroll(list, client.bottom - client.top);
+    update_scroll_across(list, client.right - client.left);
+    if (view == LVS_REPORT && list->scroll_x != 0) {
+        RECT header;
+
+        GetWindowRect(list->header, &header);
+        SetWindowPos(list->header, 0, -list->scroll_x, 0, client.right + list->scroll_x,
+                     header.bottom - header.top, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
     for (int index = 0; index < list->count; index++) {
         IconLayoutPlace *place = &list->items[index].place;
+        int across = scrolls_across(list) ? list->scroll_x : 0;
 
+        place->cell.left -= across;
+        place->cell.right -= across;
+        place->icon.left -= across;
+        place->icon.right -= across;
+        place->label.left -= across;
+        place->label.right -= across;
+        place->bounds.left -= across;
+        place->bounds.right -= across;
         place->cell.top -= list->scroll;
         place->cell.bottom -= list->scroll;
         place->icon.top -= list->scroll;
@@ -429,6 +490,64 @@ static void scroll_by_bar(ListView *list, UINT code)
         break;
     case SB_BOTTOM:
         scroll_to(list, list->height);
+        break;
+    default:
+        break;
+    }
+}
+
+/* The items scrolled left to @p to, kept within their width. */
+static void scroll_across_to(ListView *list, int to)
+{
+    RECT client;
+
+    GetClientRect(list->window, &client);
+    if (to > list->width - (client.right - client.left)) {
+        to = list->width - (client.right - client.left);
+    }
+    if (to < 0) {
+        to = 0;
+    }
+    if (to != list->scroll_x) {
+        list->scroll_x = to;
+        lay_out(list);
+        InvalidateRect(list->window, 0, TRUE);
+    }
+}
+
+static void scroll_across_by_bar(ListView *list, UINT code)
+{
+    RECT client;
+    SCROLLINFO info;
+    int page;
+
+    GetClientRect(list->window, &client);
+    page = client.right - client.left;
+    info.cbSize = sizeof(info);
+    info.fMask = SIF_ALL;
+    GetScrollInfo(list->window, SB_HORZ, &info);
+    switch (code) {
+    case SB_LINEUP:
+        scroll_across_to(list, list->scroll_x - LIST_LINE);
+        break;
+    case SB_LINEDOWN:
+        scroll_across_to(list, list->scroll_x + LIST_LINE);
+        break;
+    case SB_PAGEUP:
+        scroll_across_to(list, list->scroll_x - page);
+        break;
+    case SB_PAGEDOWN:
+        scroll_across_to(list, list->scroll_x + page);
+        break;
+    case SB_THUMBTRACK:
+    case SB_THUMBPOSITION:
+        scroll_across_to(list, info.nTrackPos);
+        break;
+    case SB_TOP:
+        scroll_across_to(list, 0);
+        break;
+    case SB_BOTTOM:
+        scroll_across_to(list, list->width);
         break;
     default:
         break;
@@ -499,7 +618,24 @@ static void set_state(ListView *list, int index, UINT state, UINT mask)
         list->focused = -1;
     }
     redraw_item(list, index);
-    notify(list, LVN_ITEMCHANGED);
+
+    /* LVN_ITEMCHANGED says which item and its states before and after (LVIF_STATE). */
+    NM_LISTVIEW changed_notice;
+    char *fill = (char *) &changed_notice;
+
+    for (unsigned at = 0; at < sizeof(changed_notice); at++) {
+        fill[at] = 0;
+    }
+    changed_notice.hdr.hwndFrom = list->window;
+    changed_notice.hdr.idFrom = (UINT) GetDlgCtrlID(list->window);
+    changed_notice.hdr.code = LVN_ITEMCHANGED;
+    changed_notice.iItem = index;
+    changed_notice.uNewState = item->state;
+    changed_notice.uOldState = item->state ^ changed;
+    changed_notice.uChanged = LVIF_STATE;
+    changed_notice.lParam = item->data;
+    SendMessageA(GetParent(list->window), WM_NOTIFY, changed_notice.hdr.idFrom,
+                 (LPARAM) &changed_notice);
 }
 
 static void clear_selection(ListView *list)
@@ -1317,6 +1453,14 @@ static LRESULT answer(ListView *list, UINT message, WPARAM wparam, LPARAM lparam
         return TRUE;
     case LVM_GETITEMSTATE:
         return item >= 0 && item < list->count ? (LRESULT) (list->items[item].state & lparam) : 0;
+    case LVM_GETSELECTEDCOUNT: {
+        int selected = 0;
+
+        for (int index = 0; index < list->count; index++) {
+            selected += (list->items[index].state & LVIS_SELECTED) != 0 ? 1 : 0;
+        }
+        return selected;
+    }
     case LVM_SETITEMSTATE: {
         /* LV_ITEM: mask, iItem, iSubItem, state at 12, stateMask at 16. */
         const DWORD *words = (const DWORD *) lparam;
@@ -1397,6 +1541,9 @@ static LRESULT WINAPI list_procedure(HWND window, UINT message, WPARAM wparam, L
         return 0;
     case WM_VSCROLL:
         scroll_by_bar(list, (UINT) (wparam & 0xFFFF));
+        return 0;
+    case WM_HSCROLL:
+        scroll_across_by_bar(list, (UINT) (wparam & 0xFFFF));
         return 0;
     case WM_NOTIFY:
         if (((const NMHDR *) lparam)->hwndFrom == list->header) {
@@ -1502,7 +1649,7 @@ static LRESULT WINAPI list_procedure(HWND window, UINT message, WPARAM wparam, L
         }
         return 0;
     default:
-        if (message >= LVM_GETITEMCOUNT && message <= LVM_SORTITEMS) {
+        if (message >= LVM_GETITEMCOUNT && message <= LVM_GETSELECTEDCOUNT) {
             LRESULT answered = answer(list, message, wparam, lparam);
 
             if (answered != -1 || message == LVM_GETNEXTITEM) {

@@ -12530,6 +12530,26 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The list's horizontal bar in details and list, details' header moving
+    # with its rows; LVN_ITEMCHANGED's item and states; LVM_GETSELECTEDCOUNT.
+    forever95_add_qemu_test(
+        NAME gui.views_across
+        APP "${views_check_program}"
+        ARGS /across
+        LABELS "gui"
+        EXPECT
+            "TEST_BEGIN: gui.views_across"
+            "CHECK: views_across_details PASS"
+            "CHECK: views_across_list PASS"
+            "CHECK: views_across_changed PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # DDE between processes: an execute's command and a request's answer
     # carried in blocks between a DDEML client and a raw server in another
     # process, and the acknowledgement naming the client's own block (ADR-208).
