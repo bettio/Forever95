@@ -172,7 +172,10 @@ typedef struct
     const char *text;
 } FolderHelp;
 
-/* By the ids of Explorer's menus (SW11, SW12, SW18): the rows a folder window has. */
+/*
+ * By the ids of Explorer's menus (SW11, SW12, SW18): the rows a folder window
+ * has but an item's verbs, whose ids depend on the item.
+ */
 static const FolderHelp helps[] = {
     {28688, "Makes a shortcut to the selected item."},
     {28689, "Moves the selected items to the Recycle Bin."},
@@ -196,12 +199,14 @@ static const FolderHelp helps[] = {
     {29233, "Arranges the icons in this order."},
     {29234, "Arranges the icons in this order."},
     {29235, "Arranges the icons in this order."},
-    {30787, "Opens what is selected."},
-    {30788, "Shows the selected folder beside the folders around it."},
-    {30789, "Prints the selected document."},
-    {30790, "Shows the selected file without its program."},
-    {30791, "Sends the selected items to a place of your choice."},
-    {30792, "Formats the selected disk."},
+    {30728, "Formats the selected disk."},
+    {30736, "Makes a shortcut to the selected item."},
+    {30737, "Moves the selected items to the Recycle Bin."},
+    {30738, "Gives the selected item a new name."},
+    {30739, "Shows the selected item's properties."},
+    {30744, "Takes the selected items away, to be pasted elsewhere."},
+    {30745, "Copies the selected items, to be pasted elsewhere."},
+    {30755, "Formats the selected disk."},
     {30793, "Makes a new folder here."},
     {30794, "Makes a new, empty text document here."},
     {40993, "Closes the window."},

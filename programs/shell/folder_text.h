@@ -50,7 +50,8 @@ void folder_text_first_size(uint32_t items, int32_t *width, int32_t *height);
 
 /**
  * @brief The status bar's line for a menu row while the pointer is on it, by the row's command
- *        id; "" for a row with none. Our own words (Windows 95's are in the assets build only).
+ *        id; "" for a row with none, and for an item's verbs, whose ids depend on the item. Our
+ *        own words (Windows 95's are in the assets build only).
  */
 const char *folder_text_help(uint32_t id);
 

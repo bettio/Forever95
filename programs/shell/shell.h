@@ -67,6 +67,8 @@ typedef struct
 /* Windows 95's Start logo and banner, which only a build with its assets holds. */
 #define SHELL_BITMAP_LOGO 1
 #define SHELL_BITMAP_BANNER 2
+/* The folder windows' toolbar strip, in both builds. */
+#define SHELL_BITMAP_TOOLBAR 3
 
 /* The desktop's windows (desktop.c), made over the work area @p work. */
 BOOL shell_desktop_make(HINSTANCE instance, const RECT *work);

@@ -1,0 +1,475 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: this is a Windows program, not kernel code. It is built by a
+ * different compiler for a different target and keeps the Windows spelling of
+ * the API it calls.
+ *
+ * SHELL.EXE's folder windows' bars and menus (ADR-227; run 11's SHOTSW5,
+ * SHOTSW11, SHOTSW14, SHOTSV6): the toolbar hidden in a new window, View's
+ * Toolbar showing it 28 high over the view with Explorer's twenty entries
+ * ending at 539, the current view's button checked; a button's tip below the
+ * pointer; the address box in the first separator's place, 192 wide and 4
+ * down, holding the folder's chain and the bin with the folder chosen, F4
+ * dropping it and a pick opening that place's window; an item's context menu
+ * with its own verbs' ids and the background's with View first; a menu row's
+ * help in the status bar's simple part; and the toolbar kept for the next
+ * open. It reports what it found in its exit status (ADR-029).
+ */
+
+#include "app_checks.h"
+#include "app_support.h"
+
+typedef struct
+{
+    unsigned long cb;
+    char *lpReserved;
+    char *lpDesktop;
+    char *lpTitle;
+    unsigned long dwX;
+    unsigned long dwY;
+    unsigned long dwXSize;
+    unsigned long dwYSize;
+    unsigned long dwXCountChars;
+    unsigned long dwYCountChars;
+    unsigned long dwFillAttribute;
+    unsigned long dwFlags;
+    unsigned short wShowWindow;
+    unsigned short cbReserved2;
+    unsigned char *lpReserved2;
+    void *hStdInput;
+    void *hStdOutput;
+    void *hStdError;
+} STARTUPINFOA;
+
+typedef struct
+{
+    void *hProcess;
+    void *hThread;
+    unsigned long dwProcessId;
+    unsigned long dwThreadId;
+} PROCESS_INFORMATION;
+
+typedef struct
+{
+    long left;
+    long top;
+    long right;
+    long bottom;
+} RECT;
+
+typedef struct
+{
+    long x;
+    long y;
+} POINT;
+
+__declspec(dllimport) int __stdcall CreateProcessA(
+    const char *lpApplicationName, char *lpCommandLine, void *lpProcessAttributes,
+    void *lpThreadAttributes, int bInheritHandles, unsigned long dwCreationFlags,
+    void *lpEnvironment, const char *lpCurrentDirectory, STARTUPINFOA *lpStartupInfo,
+    PROCESS_INFORMATION *lpProcessInformation);
+__declspec(dllimport) int __stdcall TerminateProcess(void *hProcess, unsigned int uExitCode);
+__declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
+                                                                 unsigned long dwMilliseconds);
+__declspec(dllimport) int __stdcall CloseHandle(void *hObject);
+__declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
+__declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
+__declspec(dllimport) void *__stdcall CreateFileMappingA(void *hFile, void *lpAttributes,
+                                                        unsigned long flProtect,
+                                                        unsigned long dwMaximumSizeHigh,
+                                                        unsigned long dwMaximumSizeLow,
+                                                        const char *lpName);
+__declspec(dllimport) void *__stdcall MapViewOfFile(void *hFileMappingObject,
+                                                   unsigned long dwDesiredAccess,
+                                                   unsigned long dwFileOffsetHigh,
+                                                   unsigned long dwFileOffsetLow,
+                                                   unsigned long dwNumberOfBytesToMap);
+__declspec(dllimport) int __stdcall UnmapViewOfFile(void *lpBaseAddress);
+__declspec(dllimport) unsigned long __stdcall WaitForInputIdle(void *hProcess,
+                                                              unsigned long dwMilliseconds);
+__declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName,
+                                                 const char *lpWindowName);
+__declspec(dllimport) void *__stdcall FindWindowExA(void *hwndParent, void *hwndChildAfter,
+                                                   const char *lpszClass,
+                                                   const char *lpszWindow);
+__declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
+__declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
+__declspec(dllimport) int __stdcall GetClientRect(void *hWnd, RECT *lpRect);
+__declspec(dllimport) int __stdcall ClientToScreen(void *hWnd, POINT *lpPoint);
+__declspec(dllimport) int __stdcall GetWindowTextA(void *hWnd, char *lpString, int nMaxCount);
+__declspec(dllimport) int __stdcall SetWindowPos(void *hWnd, void *hWndInsertAfter, int X, int Y,
+                                                 int cx, int cy, unsigned int uFlags);
+__declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg,
+                                                 unsigned int wParam, long lParam);
+__declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
+                                                 long lParam);
+__declspec(dllimport) int __stdcall GetMenuItemCount(void *hMenu);
+__declspec(dllimport) unsigned int __stdcall GetMenuItemID(void *hMenu, int nPos);
+__declspec(dllimport) void *__stdcall GetSubMenu(void *hMenu, int nPos);
+__declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned long dx,
+                                                 unsigned long dy, unsigned long dwData,
+                                                 unsigned long dwExtraInfo);
+__declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned char bScan,
+                                                 unsigned long dwFlags,
+                                                 unsigned long dwExtraInfo);
+__declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOperation,
+                                                   const char *lpFile, const char *lpParameters,
+                                                   const char *lpDirectory, int nShowCmd);
+
+#define SW_SHOWNORMAL 1
+#define WM_CLOSE 0x0010U
+#define WM_KEYDOWN 0x0100U
+#define WM_COMMAND 0x0111U
+#define MN_GETHMENU 0x01E1U
+#define SWP_NOMOVE 0x0002U
+#define SWP_NOZORDER 0x0004U
+#define VK_RETURN 0x0D
+#define VK_ESCAPE 0x1B
+#define VK_UP 0x26
+#define VK_MENU 0x12
+#define VK_F4 0x73
+#define KEYEVENTF_KEYUP 0x0002UL
+#define PAGE_READWRITE 0x04UL
+#define FILE_MAP_WRITE 0x0002UL
+#define MOUSEEVENTF_MOVE 0x0001UL
+#define MOUSEEVENTF_RIGHTDOWN 0x0008UL
+#define MOUSEEVENTF_RIGHTUP 0x0010UL
+#define MOUSEEVENTF_ABSOLUTE 0x8000UL
+#define LVM_GETITEMRECT 0x100EU
+#define LVIR_BOUNDS 0
+#define TB_ISBUTTONCHECKED 0x040AU
+#define TB_BUTTONCOUNT 0x0418U
+#define TB_GETITEMRECT 0x041DU
+#define TB_GETTOOLTIPS 0x0423U
+#define CB_GETCOUNT 0x0146U
+#define CB_GETCURSEL 0x0147U
+#define CB_GETDROPPEDSTATE 0x0157U
+#define SB_GETTEXTA 0x0402U
+#define COMMAND_TOOLBAR 41058U
+#define COMMAND_LARGE_ICONS 28713U
+#define COMMAND_DETAILS 28716U
+#define WAIT_MS 5000UL
+#define POLL_MS 20UL
+#define CABINET "CabinetWClass"
+
+static unsigned long *page;
+
+static int same(const char *a, const char *b)
+{
+    while (*a != '\0' && *a == *b) {
+        a++;
+        b++;
+    }
+
+    return *a == *b;
+}
+
+static void *shown(const char *caption)
+{
+    for (unsigned long waited = 0; waited < WAIT_MS; waited += POLL_MS) {
+        void *window = FindWindowA(CABINET, caption);
+
+        if (window != 0 && IsWindowVisible(window)) {
+            return window;
+        }
+        Sleep(POLL_MS);
+    }
+
+    return 0;
+}
+
+static int gone(const char *caption)
+{
+    for (unsigned long waited = 0; waited < WAIT_MS; waited += POLL_MS) {
+        if (FindWindowA(CABINET, caption) == 0) {
+            return 1;
+        }
+        Sleep(POLL_MS);
+    }
+
+    return 0;
+}
+
+static void *open_folder(const char *path, const char *caption)
+{
+    unsigned long answer = (unsigned long) ShellExecuteA(0, "open", path, 0, 0, SW_SHOWNORMAL);
+
+    return answer == 33 ? shown(caption) : 0;
+}
+
+static void *list_of(void *window)
+{
+    void *view = window != 0 ? FindWindowExA(window, 0, "SHELLDLL_DefView", 0) : 0;
+
+    return view != 0 ? FindWindowExA(view, 0, "SysListView32", 0) : 0;
+}
+
+/* A child's rectangle in its parent's client. */
+static int child_at(void *parent, void *child, long left, long top, long width, long height)
+{
+    RECT rect;
+    POINT corner = {0, 0};
+
+    return child != 0 && GetWindowRect(child, &rect) && ClientToScreen(parent, &corner) &&
+           rect.left - corner.x == left && rect.top - corner.y == top &&
+           rect.right - rect.left == width && rect.bottom - rect.top == height;
+}
+
+static void key(unsigned char vk)
+{
+    keybd_event(vk, 0, 0, 0);
+    keybd_event(vk, 0, KEYEVENTF_KEYUP, 0);
+}
+
+static void right_click(long x, long y)
+{
+    unsigned long dx = ((unsigned long) x * 65536UL + 639UL) / 640UL;
+    unsigned long dy = ((unsigned long) y * 65536UL + 479UL) / 480UL;
+
+    mouse_event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE, dx, dy, 0, 0);
+    mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, 0);
+    mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, 0);
+}
+
+static void move_to(long x, long y)
+{
+    unsigned long dx = ((unsigned long) x * 65536UL + 639UL) / 640UL;
+    unsigned long dy = ((unsigned long) y * 65536UL + 479UL) / 480UL;
+
+    mouse_event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE, dx, dy, 0, 0);
+}
+
+/* The context menu open now, or 0 after a wait. */
+static void *menu_shown(void)
+{
+    for (unsigned long waited = 0; waited < WAIT_MS; waited += POLL_MS) {
+        void *popup = FindWindowA("#32768", 0);
+
+        if (popup != 0 && IsWindowVisible(popup)) {
+            return (void *) SendMessageA(popup, MN_GETHMENU, 0, 0);
+        }
+        Sleep(POLL_MS);
+    }
+
+    return 0;
+}
+
+static int menu_closed(void)
+{
+    for (unsigned long waited = 0; waited < WAIT_MS; waited += POLL_MS) {
+        void *popup = FindWindowA("#32768", 0);
+
+        if (popup == 0 || !IsWindowVisible(popup)) {
+            return 1;
+        }
+        Sleep(POLL_MS);
+    }
+
+    return 0;
+}
+
+static const char *status_text(void *status, unsigned long part)
+{
+    char *text = (char *) (page + 64);
+
+    text[0] = '\0';
+    SendMessageA(status, SB_GETTEXTA, part, (long) text);
+
+    return text;
+}
+
+/* A button's rectangle in screen coordinates, asked through the shared page. */
+static int button_rect(void *toolbar, unsigned long index, RECT *rect)
+{
+    RECT *asked = (RECT *) page;
+    POINT corner = {0, 0};
+
+    if (!SendMessageA(toolbar, TB_GETITEMRECT, index, (long) asked) ||
+        !ClientToScreen(toolbar, &corner)) {
+        return 0;
+    }
+    rect->left = asked->left + corner.x;
+    rect->top = asked->top + corner.y;
+    rect->right = asked->right + corner.x;
+    rect->bottom = asked->bottom + corner.y;
+
+    return 1;
+}
+
+void mainCRTStartup(void)
+{
+    static char command[] = "SHELL.EXE";
+    unsigned long checks = 0;
+    STARTUPINFOA startup = {0};
+    PROCESS_INFORMATION shell;
+    void *mapping = CreateFileMappingA((void *) -1, 0, PAGE_READWRITE, 0, 4096, 0);
+    void *window;
+    void *list;
+    void *toolbar;
+    void *view;
+    void *status;
+    void *address;
+    RECT rect;
+
+    page = mapping != 0 ? MapViewOfFile(mapping, FILE_MAP_WRITE, 0, 0, 0) : 0;
+    startup.cb = sizeof(startup);
+    if (page == 0 || !CreateProcessA(0, command, 0, 0, 0, 0, 0, 0, &startup, &shell)) {
+        ExitProcess(APP_CHECKS_STATUS(0));
+    }
+    WaitForInputIdle(shell.hProcess, WAIT_MS);
+    for (unsigned long waited = 0; waited < WAIT_MS && FindWindowA("Shell_TrayWnd", 0) == 0;
+         waited += POLL_MS) {
+        Sleep(POLL_MS);
+    }
+
+    window = open_folder("C:\\FOLD", "Fold");
+    list = list_of(window);
+    toolbar = window != 0 ? FindWindowExA(window, 0, "ToolbarWindow32", 0) : 0;
+    view = window != 0 ? FindWindowExA(window, 0, "SHELLDLL_DefView", 0) : 0;
+    status = window != 0 ? FindWindowExA(window, 0, "msctls_statusbar32", 0) : 0;
+    address = toolbar != 0 ? FindWindowExA(toolbar, 0, "ComboBox", 0) : 0;
+    if (list == 0 || toolbar == 0 || status == 0 || address == 0) {
+        TerminateProcess(shell.hProcess, 0);
+        ExitProcess(APP_CHECKS_STATUS(0));
+    }
+
+    /* Hidden at first; View's Toolbar shows it 28 high over the view, twenty entries to 539. */
+    int hidden_first = !IsWindowVisible(toolbar) && IsWindowVisible(status);
+
+    SendMessageA(window, WM_COMMAND, COMMAND_TOOLBAR, 0);
+    GetClientRect(window, &rect);
+    if (hidden_first && IsWindowVisible(toolbar) && child_at(window, toolbar, 0, 0, rect.right, 28) &&
+        child_at(window, view, 0, 28, rect.right, rect.bottom - 28 - 19) &&
+        SendMessageA(toolbar, TB_BUTTONCOUNT, 0, 0) == 20 &&
+        SendMessageA(toolbar, TB_GETITEMRECT, 19, (long) page) && ((RECT *) page)->right == 539) {
+        checks |= APP_FOLDER_BARS_TOOLBAR;
+    }
+
+    /* The current view's button checked, and moved by View's commands (SW5:154-174). */
+    int large_first = SendMessageA(toolbar, TB_ISBUTTONCHECKED, COMMAND_LARGE_ICONS, 0) != 0;
+
+    SendMessageA(window, WM_COMMAND, COMMAND_DETAILS, 0);
+    if (large_first && SendMessageA(toolbar, TB_ISBUTTONCHECKED, COMMAND_DETAILS, 0) &&
+        !SendMessageA(toolbar, TB_ISBUTTONCHECKED, COMMAND_LARGE_ICONS, 0)) {
+        checks |= APP_FOLDER_BARS_VIEWS;
+    }
+
+    /* Wide enough for every button, and for rows above the list's empty space (SW14). */
+    SetWindowPos(window, 0, 0, 0, 600, 300, SWP_NOMOVE | SWP_NOZORDER);
+
+    /* Details' tip, below the pointer resting on its button (SW14:90-91). */
+    if (button_rect(toolbar, 19, &rect)) {
+        void *tip = (void *) SendMessageA(toolbar, TB_GETTOOLTIPS, 0, 0);
+        char text[32];
+        int tipped = 0;
+
+        move_to((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2);
+        for (unsigned long waited = 0; waited < WAIT_MS && !tipped; waited += POLL_MS) {
+            text[0] = '\0';
+            tipped = tip != 0 && IsWindowVisible(tip) && GetWindowTextA(tip, text, 32) > 0 &&
+                     same(text, "Details");
+            Sleep(POLL_MS);
+        }
+        if (tipped) {
+            checks |= APP_FOLDER_BARS_TIP;
+        }
+        move_to(600, 200);
+    }
+
+    /* The address box: 192 wide, 4 down; Desktop, My Computer, (C:), Fold, the bin. */
+    if (child_at(toolbar, address, 0, 4, 192, 22) || child_at(toolbar, address, 0, 4, 192, 21)) {
+        if (SendMessageA(address, CB_GETCOUNT, 0, 0) == 5 &&
+            SendMessageA(address, CB_GETCURSEL, 0, 0) == 3) {
+            checks |= APP_FOLDER_BARS_ADDRESS;
+        }
+    }
+
+    /* F4 drops it; Up and Enter pick (C:), whose window opens, the box back on Fold. */
+    PostMessageA(list, WM_KEYDOWN, VK_F4, 0);
+    int dropped = 0;
+
+    for (unsigned long waited = 0; waited < WAIT_MS && !dropped; waited += POLL_MS) {
+        dropped = SendMessageA(address, CB_GETDROPPEDSTATE, 0, 0) != 0;
+        Sleep(POLL_MS);
+    }
+    if (dropped) {
+        key(VK_UP);
+        key(VK_RETURN);
+
+        void *root = shown(" (C:)");
+
+        if (root != 0 && SendMessageA(address, CB_GETCURSEL, 0, 0) == 3) {
+            checks |= APP_FOLDER_BARS_PICK;
+            PostMessageA(root, WM_CLOSE, 0, 0);
+            gone(" (C:)");
+        }
+    }
+
+    /* An item's menu: a document's Open 30814 first; the background's: View first (SW11:9-23). */
+    PostMessageA(window, WM_COMMAND, COMMAND_DETAILS, 0);
+    Sleep(200);
+
+    void *item_menu;
+    void *background;
+    int item_right = 0;
+    int background_right = 0;
+
+    page[0] = LVIR_BOUNDS;
+    if (SendMessageA(list, LVM_GETITEMRECT, 3, (long) page)) {
+        POINT corner = {0, 0};
+
+        ClientToScreen(list, &corner);
+        right_click(corner.x + ((RECT *) page)->left + 30, corner.y + ((RECT *) page)->top + 8);
+        item_menu = menu_shown();
+        item_right = item_menu != 0 && GetMenuItemID(item_menu, 0) == 30814 &&
+                     GetMenuItemCount(item_menu) == 14;
+        key(VK_ESCAPE);
+        menu_closed();
+        right_click(corner.x + 60, corner.y + 150);
+        background = menu_shown();
+        background_right = background != 0 && GetSubMenu(background, 0) != 0 &&
+                           GetMenuItemCount(background) == 11;
+        key(VK_ESCAPE);
+        menu_closed();
+    }
+    if (item_right && background_right) {
+        checks |= APP_FOLDER_BARS_MENUS;
+    }
+
+    /* Alt, V: View open from the keyboard, Toolbar's help in the one flat part (pix W01). */
+    keybd_event(VK_MENU, 0, 0, 0);
+    keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0);
+    key('V');
+
+    int helped = 0;
+
+    for (unsigned long waited = 0; waited < WAIT_MS && !helped; waited += POLL_MS) {
+        helped = same(status_text(status, 255), "Shows or hides the toolbar.");
+        Sleep(POLL_MS);
+    }
+    key(VK_ESCAPE);
+    key(VK_ESCAPE);
+    if (helped) {
+        checks |= APP_FOLDER_BARS_HELP;
+    }
+
+    /* Closed with its toolbar shown, it opens with it again (SHOTSV6:128). */
+    PostMessageA(window, WM_CLOSE, 0, 0);
+    gone("Fold");
+    window = open_folder("C:\\FOLD", "Fold");
+    toolbar = window != 0 ? FindWindowExA(window, 0, "ToolbarWindow32", 0) : 0;
+    if (toolbar != 0 && IsWindowVisible(toolbar)) {
+        checks |= APP_FOLDER_BARS_KEPT;
+    }
+
+    TerminateProcess(shell.hProcess, 0);
+    WaitForSingleObject(shell.hProcess, WAIT_MS);
+    CloseHandle(shell.hThread);
+    CloseHandle(shell.hProcess);
+    UnmapViewOfFile(page);
+    CloseHandle(mapping);
+    ExitProcess(APP_CHECKS_STATUS(checks));
+}

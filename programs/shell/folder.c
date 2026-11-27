@@ -50,6 +50,29 @@
 #define LIST_EX_STYLE 0x00000200UL
 #define LIST_ID 1
 #define STATUS_ID 40961
+#define TOOLBAR_ID 40960
+/* The address box in the toolbar's first separator, 192 wide, 4 down (SW:23-34; SW5:9). */
+#define ADDRESS_ID 40962
+#define ADDRESS_WIDTH 192
+#define ADDRESS_TOP 4
+#define ADDRESS_DROPPED 240
+#define ADDRESS_INDENT 10
+#define PLACES_MAX 24
+#define CB_SHOWDROPDOWN 0x014FU
+#define CB_GETDROPPEDSTATE 0x0157U
+#define CBN_SELENDOK 9
+#define CBS_OWNERDRAWFIXED 0x0010UL
+#define VK_F4 0x73
+#define COLOR_WINDOW 5
+#define COLOR_WINDOWTEXT 8
+#define COLOR_HIGHLIGHT 13
+#define COLOR_HIGHLIGHTTEXT 14
+#define TRANSPARENT 1
+#define DT_LEFT 0x0000U
+#define DT_VCENTER 0x0004U
+#define DT_SINGLELINE 0x0020U
+#define DT_NOPREFIX 0x0800U
+#define TPM_RIGHTBUTTON 0x0002U
 /* The status bar's first part ends at 144, the second runs to the grip (SW6:shotsbi). */
 #define STATUS_FIRST_PART 144
 /* The Recycle Bin's window opens 210x201 whatever it holds (SB2:37). */
@@ -81,15 +104,25 @@
 #define COMMAND_OPTIONS 41060
 #define COMMAND_REFRESH 41061
 #define COMMAND_ABOUT 41218
-/* An item's own verbs in the File menu (SW11 txtfile, SW18 dirfile; PROVISIONAL past Open). */
-#define COMMAND_OPEN 30787
-#define COMMAND_EXPLORE 30788
-#define COMMAND_PRINT 30789
-#define COMMAND_QUICK_VIEW 30790
-#define COMMAND_SEND_TO 30791
-#define COMMAND_FORMAT 30792
+/* New's rows in a folder window (unmeasured: the desktop's). */
 #define COMMAND_NEW_FOLDER 30793
 #define COMMAND_NEW_TEXT 30794
+/* The rows an item's context menu adds to its verbs (SW11:9-23; SW18:9-22, 243-251). */
+#define CONTEXT_CREATE_SHORTCUT 30736
+#define CONTEXT_DELETE 30737
+#define CONTEXT_RENAME 30738
+#define CONTEXT_PROPERTIES 30739
+#define CONTEXT_CUT 30744
+#define CONTEXT_COPY 30745
+#define CONTEXT_FORMAT 30755
+/* The toolbar's own commands (SW5:9-29). */
+#define COMMAND_UP 40994
+#define COMMAND_MAP_DRIVE 28726
+#define COMMAND_DISCONNECT 28727
+/* Separators' ids, as Explorer's menus give them (SW11, SW12). */
+#define SEPARATOR_ZERO 0U
+#define SEPARATOR_FFFF 0xFFFFU
+#define SEPARATOR_VIEW 32897U
 /* Grayed as Explorer grays a row with nothing behind it: MF_GRAYED alone (st=0x1, SW12). */
 #define ROW_UNBUILT (MF_STRING | MF_GRAYED)
 /* Arrange Icons by a column: by Name 29232, Size 29233, Type 29234 (SW12 binarr), Date 29235. */
@@ -130,6 +163,8 @@ typedef struct
     FILETIME written;
     HICON icon;
     char type[80];
+    /* Whether its type is registered: an unregistered one opens with Open With... (SW11). */
+    BOOL registered;
     /* A drive's room, in all and free (GetDiskFreeSpaceExA, SW6:69-72). */
     DWORD total_low;
     DWORD total_high;
@@ -137,12 +172,26 @@ typedef struct
     DWORD free_high;
 } FolderItem;
 
+/* One of the address box's places: the folder's chain from the desktop, then the bin. */
+typedef struct
+{
+    char shown[MAX_PATH];
+    char path[MAX_PATH];
+    int depth;
+    HICON icon;
+} FolderPlace;
+
 typedef struct
 {
     HWND window;
     HWND view;
     HWND list;
     HWND status;
+    HWND toolbar;
+    HWND address;
+    FolderPlace places[PLACES_MAX];
+    int place_count;
+    int place_current;
     folder_kind_t kind;
     char key[MAX_PATH];
     char path[MAX_PATH];
@@ -271,6 +320,8 @@ static FolderItem *item_of(const char *full, const WIN32_FIND_DATAA *found)
     lstrcpynA(item->shown, info.szDisplayName[0] != '\0' ? info.szDisplayName : found->cFileName,
               MAX_PATH);
     lstrcpynA(item->type, info.szTypeName, sizeof(item->type));
+    item->registered = item->folder || (info.szTypeName[0] != '\0' &&
+                                        info.szTypeName[text_length(info.szTypeName) - 1] != ' ');
     type_shown(item->type);
     item->icon = shell_icon_of(full);
     item->total_low = 0;
@@ -308,6 +359,7 @@ static void fill_drives(Folder *folder)
         item->written.dwHighDateTime = 0;
         item->icon = shell_icon_of(root);
         lstrcpynA(item->type, "Local Disk", sizeof(item->type));
+        item->registered = TRUE;
         item->total_low = 0;
         item->total_high = 0;
         item->free_low = 0;
@@ -692,7 +744,8 @@ static void keep(Folder *folder)
     stream.show = placement.showCmd == SW_SHOWMINIMIZED ? SW_SHOWNORMAL : (int) placement.showCmd;
     stream.normal = placement.rcNormalPosition;
     stream.view = kept_view((DWORD) GetWindowLongA(folder->list, GWL_STYLE) & LVS_TYPEMASK);
-    stream.bars = IsWindowVisible(folder->status) ? FOLDER_BAR_STATUS : 0;
+    stream.bars = (IsWindowVisible(folder->status) ? FOLDER_BAR_STATUS : 0) |
+                  (IsWindowVisible(folder->toolbar) ? FOLDER_BAR_TOOLBAR : 0);
     stream.sort_column = folder->sort_column;
     stream.sort_direction = folder->sort_reversed ? -1 : 1;
     folder_stream_write(folder->key, &stream);
@@ -706,11 +759,242 @@ static void keep(Folder *folder)
     }
 }
 
+/* The command of the view the list is in. */
+static UINT current_view_command(const Folder *folder)
+{
+    DWORD view = (DWORD) GetWindowLongA(folder->list, GWL_STYLE) & LVS_TYPEMASK;
+
+    return view == LVS_REPORT      ? COMMAND_DETAILS
+           : view == LVS_SMALLICON ? COMMAND_SMALL_ICONS
+           : view == LVS_LIST      ? COMMAND_LIST
+                                   : COMMAND_LARGE_ICONS;
+}
+
+/* The view, and its toolbar button the one checked (SW5:154-174). */
 static void set_view(Folder *folder, DWORD view)
 {
     LONG style = GetWindowLongA(folder->list, GWL_STYLE);
 
     SetWindowLongA(folder->list, GWL_STYLE, (LONG) (((DWORD) style & ~LVS_TYPEMASK) | view));
+    for (UINT command = COMMAND_LARGE_ICONS; command <= COMMAND_DETAILS; command++) {
+        SendMessageA(folder->toolbar, TB_CHECKBUTTON, command,
+                     command == current_view_command(folder));
+    }
+}
+
+/*
+ * Explorer's twenty entries (SW5:9-29): the address box's place, Up One
+ * Level, the network drives, Cut, Copy, Paste, Undo, Delete, Properties and
+ * the four views, with COMCTL32's pictures. What has nothing behind it here
+ * is grayed, as the menus' rows are; Windows 95 keeps every one enabled.
+ */
+static const TBBUTTON toolbar_entries[] = {
+    {ADDRESS_WIDTH, ADDRESS_ID, 0, TBSTYLE_SEP, {0, 0}, 0, 0},
+    {0, 0, 0, TBSTYLE_SEP, {0, 0}, 0, 0},
+    {23, COMMAND_UP, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+    {0, 0, 0, TBSTYLE_SEP, {0, 0}, 0, 0},
+    {24, COMMAND_MAP_DRIVE, 0, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+    {25, COMMAND_DISCONNECT, 0, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+    {0, 0, 0, TBSTYLE_SEP, {0, 0}, 0, 0},
+    {0, COMMAND_CUT, 0, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+    {1, COMMAND_COPY, 0, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+    {2, COMMAND_PASTE, 0, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+    {0, 0, 0, TBSTYLE_SEP, {0, 0}, 0, 0},
+    {3, COMMAND_UNDO, 0, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+    {0, 0, 0, TBSTYLE_SEP, {0, 0}, 0, 0},
+    {5, COMMAND_DELETE, 0, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+    {10, COMMAND_PROPERTIES, 0, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+    {0, 0, 0, TBSTYLE_SEP, {0, 0}, 0, 0},
+    {15, COMMAND_LARGE_ICONS, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+    {16, COMMAND_SMALL_ICONS, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+    {17, COMMAND_LIST, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+    {18, COMMAND_DETAILS, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+};
+
+/* A button's tip (SW14:32-154). */
+static const char *tip_of(UINT command)
+{
+    switch (command) {
+    case COMMAND_UP:
+        return "Up One Level";
+    case COMMAND_MAP_DRIVE:
+        return "Map Network Drive";
+    case COMMAND_DISCONNECT:
+        return "Disconnect Net Drive";
+    case COMMAND_CUT:
+        return "Cut";
+    case COMMAND_COPY:
+        return "Copy";
+    case COMMAND_PASTE:
+        return "Paste";
+    case COMMAND_UNDO:
+        return "Undo";
+    case COMMAND_DELETE:
+        return "Delete";
+    case COMMAND_PROPERTIES:
+        return "Properties";
+    case COMMAND_LARGE_ICONS:
+        return "Large Icons";
+    case COMMAND_SMALL_ICONS:
+        return "Small Icons";
+    case COMMAND_LIST:
+        return "List";
+    case COMMAND_DETAILS:
+        return "Details";
+    default:
+        return "";
+    }
+}
+
+static void add_place(Folder *folder, const char *shown, const char *path, int depth, HICON icon)
+{
+    FolderPlace *place;
+
+    if (folder->place_count == PLACES_MAX) {
+        return;
+    }
+    place = &folder->places[folder->place_count++];
+    lstrcpynA(place->shown, shown, MAX_PATH);
+    lstrcpynA(place->path, path, MAX_PATH);
+    place->depth = depth;
+    place->icon = icon;
+}
+
+/*
+ * The address box's places (SW5:321-328; pix W26): Desktop, My Computer,
+ * its drives, the folder's chain under its own drive indented by depth, and
+ * the desktop's Recycle Bin; the window's own place chosen.
+ */
+static void fill_places(Folder *folder, HINSTANCE instance)
+{
+    char desktop[MAX_PATH];
+    void *list = 0;
+    DWORD drives = GetLogicalDrives();
+    int length = text_length(folder->path);
+
+    desktop[0] = '\0';
+    folder->place_count = 0;
+    folder->place_current = 0;
+    if (SHGetSpecialFolderLocation(0, CSIDL_DESKTOPDIRECTORY, &list) == 0 && list != 0) {
+        SHGetPathFromIDListA(list, desktop);
+        SHFree(list);
+    }
+    add_place(folder, "Desktop", desktop, 0, shell_icon_of(desktop));
+    add_place(folder, "My Computer", FOLDER_DRIVES, 1,
+              LoadIconA(instance, MAKEINTRESOURCEA(SHELL_ICON_COMPUTER)));
+    if (folder->kind == FolderDrives) {
+        folder->place_current = 1;
+    }
+    for (int letter = 0; letter < 26; letter++) {
+        char root[4] = {(char) ('A' + letter), ':', '\\', '\0'};
+        SHFILEINFOA info;
+
+        if ((drives & (1UL << letter)) == 0) {
+            continue;
+        }
+        info.szDisplayName[0] = '\0';
+        SHGetFileInfoA(root, 0, &info, sizeof(info), SHGFI_DISPLAYNAME);
+        if (folder->kind == FolderFiles && length >= 3 && CharUpperA((char *) (DWORD) (BYTE) folder->path[0]) ==
+                                                              (char *) (DWORD) (BYTE) root[0]) {
+            folder->place_current = folder->place_count;
+        }
+        add_place(folder, info.szDisplayName, root, 2, shell_icon_of(root));
+        if (folder->kind != FolderFiles || folder->place_current != folder->place_count - 1) {
+            continue;
+        }
+
+        /* The folder's chain below its drive, each part a place one deeper. */
+        char part[MAX_PATH];
+        int depth = 3;
+
+        for (int at = 3; at <= length && length > 3; at++) {
+            if (folder->path[at] != '\\' && folder->path[at] != '\0') {
+                continue;
+            }
+            lstrcpynA(part, folder->path, at + 1);
+            info.szDisplayName[0] = '\0';
+            SHGetFileInfoA(part, 0, &info, sizeof(info), SHGFI_DISPLAYNAME);
+            folder->place_current = folder->place_count;
+            add_place(folder, info.szDisplayName, part, depth++, shell_icon_of(part));
+        }
+    }
+    add_place(folder, "Recycle Bin", FOLDER_BIN, 1,
+              LoadIconA(instance, MAKEINTRESOURCEA(SHELL_ICON_BIN)));
+    if (folder->kind == FolderBin) {
+        folder->place_current = folder->place_count - 1;
+    }
+}
+
+/*
+ * A place drawn: its icon and name, indented by its depth in the list, not
+ * in the box itself; the chosen one's name highlighted.
+ */
+static void draw_place(const Folder *folder, const DRAWITEMSTRUCT *draw)
+{
+    int index = (int) draw->itemID;
+    const FolderPlace *place;
+    BOOL chosen = (draw->itemState & ODS_SELECTED) != 0;
+    int indent;
+    RECT text;
+
+    if (index < 0 || index >= folder->place_count) {
+        return;
+    }
+    place = &folder->places[index];
+    indent = (draw->itemState & ODS_COMBOBOXEDIT) != 0 ? 0 : place->depth * ADDRESS_INDENT;
+    FillRect(draw->hDC, &draw->rcItem, GetSysColorBrush(COLOR_WINDOW));
+    DrawIconEx(draw->hDC, draw->rcItem.left + 2 + indent, draw->rcItem.top, place->icon, 16, 16, 0,
+               0, DI_NORMAL);
+    text = draw->rcItem;
+    text.left += 2 + indent + 18;
+    if (chosen) {
+        FillRect(draw->hDC, &text, GetSysColorBrush(COLOR_HIGHLIGHT));
+    }
+    text.left += 2;
+    SetBkMode(draw->hDC, TRANSPARENT);
+    SetTextColor(draw->hDC, GetSysColor(chosen ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT));
+    DrawTextA(draw->hDC, place->shown, -1, &text, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+}
+
+/* A place picked: its window opened or brought up, and the box back on this one (PROVISIONAL). */
+static void address_picked(Folder *folder)
+{
+    int index = (int) SendMessageA(folder->address, CB_GETCURSEL, 0, 0);
+
+    SendMessageA(folder->address, CB_SETCURSEL, (WPARAM) folder->place_current, 0);
+    if (index >= 0 && index < folder->place_count && index != folder->place_current &&
+        folder->places[index].path[0] != '\0') {
+        shell_folders_open(folder->places[index].path, SW_SHOWNORMAL, FALSE);
+    }
+}
+
+/* The toolbar, its entries and the address box in its first separator's place. */
+static BOOL make_toolbar(Folder *folder, HINSTANCE instance)
+{
+    folder->toolbar = toolbar_make(folder->window, TOOLBAR_ID, instance, SHELL_BITMAP_TOOLBAR);
+    if (folder->toolbar == 0) {
+        return FALSE;
+    }
+    SendMessageA(folder->toolbar, TB_ADDBUTTONSA,
+                 sizeof(toolbar_entries) / sizeof(toolbar_entries[0]), (LPARAM) toolbar_entries);
+    if (folder->kind != FolderFiles) {
+        SendMessageA(folder->toolbar, TB_ENABLEBUTTON, COMMAND_UP, FALSE);
+    }
+    fill_places(folder, instance);
+    folder->address = CreateWindowExA(0, "ComboBox", "",
+                                      WS_CHILD | WS_VISIBLE | WS_VSCROLL | CBS_DROPDOWNLIST |
+                                          CBS_OWNERDRAWFIXED,
+                                      0, ADDRESS_TOP, ADDRESS_WIDTH, ADDRESS_DROPPED,
+                                      folder->toolbar, (HMENU) ADDRESS_ID, instance, 0);
+    for (int index = 0; folder->address != 0 && index < folder->place_count; index++) {
+        SendMessageA(folder->address, CB_ADDSTRING, 0, (LPARAM) index);
+    }
+    SendMessageA(folder->address, CB_SETCURSEL, (WPARAM) folder->place_current, 0);
+    if ((folder->bars & FOLDER_BAR_TOOLBAR) != 0) {
+        ShowWindow(folder->toolbar, SW_SHOW);
+    }
+
+    return folder->address != 0;
 }
 
 /*
@@ -751,25 +1035,25 @@ static HMENU make_menu(Folder *folder)
     /* File is filled as it opens. */
     AppendMenuA(file, MF_STRING, COMMAND_CLOSE, "&Close");
     AppendMenuA(edit, ROW_UNBUILT, COMMAND_UNDO, "&Undo");
-    AppendMenuA(edit, MF_SEPARATOR, 0, 0);
+    AppendMenuA(edit, MF_SEPARATOR, SEPARATOR_FFFF, 0);
     AppendMenuA(edit, ROW_UNBUILT, COMMAND_CUT, "Cu&t\tCtrl+X");
     AppendMenuA(edit, ROW_UNBUILT, COMMAND_COPY, "&Copy\tCtrl+C");
     AppendMenuA(edit, ROW_UNBUILT, COMMAND_PASTE, "&Paste\tCtrl+V");
     AppendMenuA(edit, ROW_UNBUILT, COMMAND_PASTE_SHORTCUT, "Paste &Shortcut");
-    AppendMenuA(edit, MF_SEPARATOR, 0, 0);
+    AppendMenuA(edit, MF_SEPARATOR, SEPARATOR_FFFF, 0);
     AppendMenuA(edit, MF_STRING, COMMAND_SELECT_ALL, "Select &All\tCtrl+A");
     AppendMenuA(edit, MF_STRING, COMMAND_INVERT, "&Invert Selection");
-    AppendMenuA(view, ROW_UNBUILT, COMMAND_TOOLBAR, "&Toolbar");
+    AppendMenuA(view, MF_STRING, COMMAND_TOOLBAR, "&Toolbar");
     AppendMenuA(view, MF_STRING | MF_CHECKED, COMMAND_STATUS_BAR, "Status &Bar");
-    AppendMenuA(view, MF_SEPARATOR, 0, 0);
+    AppendMenuA(view, MF_SEPARATOR, SEPARATOR_ZERO, 0);
     AppendMenuA(view, MF_STRING, COMMAND_LARGE_ICONS, "Lar&ge Icons");
     AppendMenuA(view, MF_STRING, COMMAND_SMALL_ICONS, "S&mall Icons");
     AppendMenuA(view, MF_STRING, COMMAND_LIST, "&List");
     AppendMenuA(view, MF_STRING, COMMAND_DETAILS, "&Details");
-    AppendMenuA(view, MF_SEPARATOR, 0, 0);
+    AppendMenuA(view, MF_SEPARATOR, SEPARATOR_FFFF, 0);
     AppendMenuA(view, MF_POPUP, (UINT) (DWORD) arrange_menu(folder), "Arrange &Icons");
     AppendMenuA(view, MF_STRING, COMMAND_LINE_UP, "Lin&e up Icons");
-    AppendMenuA(view, MF_SEPARATOR, 0, 0);
+    AppendMenuA(view, MF_SEPARATOR, SEPARATOR_VIEW, 0);
     AppendMenuA(view, MF_STRING, COMMAND_REFRESH, "&Refresh");
     AppendMenuA(view, ROW_UNBUILT, COMMAND_OPTIONS, "&Options...");
     AppendMenuA(help, MF_STRING, COMMAND_HELP_TOPICS, "&Help Topics");
@@ -797,48 +1081,252 @@ static void empty_menu(HMENU menu)
  * item's verbs, Open the default; then Send To, New in a file folder, and the
  * rows every folder has; Close.
  */
-static void fill_file_menu(const Folder *folder, HMENU file)
+/* What an item is, for its verbs: Windows 95 gives each kind its own (SW11, SW18). */
+typedef enum
+{
+    ItemDocument,
+    ItemProgram,
+    ItemUnknown,
+    ItemFolder,
+    ItemDrive
+} item_kind_t;
+
+typedef enum
+{
+    VerbOpen,
+    VerbExplore,
+    VerbPrint,
+    VerbQuickView,
+    VerbOpenWith,
+    VerbNone
+} verb_t;
+
+/* An item's verbs and their ids, in the File menu and in its context menu. */
+typedef struct
+{
+    verb_t verb;
+    const char *text;
+    UINT file_id;
+    UINT context_id;
+} ItemVerb;
+
+static const ItemVerb document_verbs[] = {{VerbOpen, "&Open", 30787, 30814},
+                                          {VerbPrint, "&Print", 30788, 30815},
+                                          {VerbQuickView, "&Quick View", 30786, 30813},
+                                          {VerbNone, 0, 0, 0}};
+static const ItemVerb program_verbs[] = {{VerbOpen, "&Open", 30787, 30814},
+                                         {VerbQuickView, "&Quick View", 30786, 30813},
+                                         {VerbNone, 0, 0, 0}};
+/* Unmeasured ids: Open With...'s are the document's Open's (PROVISIONAL). */
+static const ItemVerb unknown_verbs[] = {{VerbOpenWith, "Open Wit&h...", 30787, 30814},
+                                         {VerbNone, 0, 0, 0}};
+static const ItemVerb folder_verbs[] = {{VerbOpen, "&Open", 30788, 30815},
+                                        {VerbExplore, "&Explore", 30789, 30816},
+                                        {VerbNone, 0, 0, 0}};
+static const ItemVerb drive_verbs[] = {{VerbOpen, "&Open", 30735, 30762},
+                                       {VerbExplore, "&Explore", 30736, 30763},
+                                       {VerbNone, 0, 0, 0}};
+
+static const char *extension_of(const char *name)
+{
+    const char *dot = 0;
+
+    for (; *name != '\0'; name++) {
+        if (*name == '.') {
+            dot = name;
+        } else if (*name == '\\') {
+            dot = 0;
+        }
+    }
+
+    return dot;
+}
+
+static const ItemVerb *verbs_of(const Folder *folder, const FolderItem *item)
+{
+    const char *extension = extension_of(item->name);
+
+    if (folder->kind == FolderDrives) {
+        return drive_verbs;
+    }
+    if (item->folder) {
+        return folder_verbs;
+    }
+    if (extension != 0 && (lstrcmpiA(extension, ".EXE") == 0 || lstrcmpiA(extension, ".COM") == 0)) {
+        return program_verbs;
+    }
+
+    return item->registered ? document_verbs : unknown_verbs;
+}
+
+static const FolderItem *focused_item(const Folder *folder)
 {
     int focused = listview_focused(folder->list);
-    const FolderItem *item = focused >= 0 ? (const FolderItem *) listview_data(folder->list, focused)
-                                          : 0;
+
+    return focused >= 0 ? (const FolderItem *) listview_data(folder->list, focused) : 0;
+}
+
+/* Which verb a command is for the focused item, by the File menu's ids, the context menu's or both. */
+static verb_t verb_in(const Folder *folder, UINT id, BOOL file, BOOL context)
+{
+    const FolderItem *item = focused_item(folder);
+
+    for (const ItemVerb *verb = item != 0 ? verbs_of(folder, item) : 0; verb != 0 && verb->text != 0;
+         verb++) {
+        if ((file && verb->file_id == id) || (context && verb->context_id == id)) {
+            return verb->verb;
+        }
+    }
+
+    return VerbNone;
+}
+
+/* The item's verbs, Open alone built and the first the default (SW11:26-40; SW18:25-38). */
+static void add_verbs(HMENU menu, const Folder *folder, const FolderItem *item, BOOL context)
+{
+    for (const ItemVerb *verb = verbs_of(folder, item); verb->text != 0; verb++) {
+        AppendMenuA(menu, verb->verb == VerbOpen ? MF_STRING : ROW_UNBUILT,
+                    context ? verb->context_id : verb->file_id, verb->text);
+    }
+    SetMenuDefaultItem(menu, 0, TRUE);
+}
+
+static HMENU new_menu(void)
+{
+    HMENU added = CreatePopupMenu();
+
+    AppendMenuA(added, ROW_UNBUILT, COMMAND_NEW_FOLDER, "&Folder");
+    AppendMenuA(added, MF_SEPARATOR, SEPARATOR_ZERO, 0);
+    AppendMenuA(added, ROW_UNBUILT, COMMAND_NEW_TEXT, "Text Document");
+
+    return added;
+}
+
+/*
+ * File for what is selected (SW11:26-40, 218-231; SW18:25-38, 311-322): the
+ * item's verbs; Send To, or a drive's Format...; New in a file folder; the
+ * rows every folder has; Close.
+ */
+static void fill_file_menu(const Folder *folder, HMENU file)
+{
+    const FolderItem *item = focused_item(folder);
     DWORD low;
     DWORD high;
     int count = selected(folder, &low, &high);
 
     empty_menu(file);
     if (count != 0 && item != 0) {
-        AppendMenuA(file, MF_STRING, COMMAND_OPEN, "&Open");
-        if (item->folder) {
-            AppendMenuA(file, ROW_UNBUILT, COMMAND_EXPLORE, "&Explore");
-        } else {
-            AppendMenuA(file, ROW_UNBUILT, COMMAND_PRINT, "&Print");
-            AppendMenuA(file, ROW_UNBUILT, COMMAND_QUICK_VIEW, "Quick &View");
-        }
-        SetMenuDefaultItem(file, COMMAND_OPEN, FALSE);
-        AppendMenuA(file, MF_SEPARATOR, 0, 0);
+        add_verbs(file, folder, item, FALSE);
+        AppendMenuA(file, MF_SEPARATOR, SEPARATOR_FFFF, 0);
         if (folder->kind == FolderDrives) {
-            AppendMenuA(file, ROW_UNBUILT, COMMAND_FORMAT, "&Format...");
+            AppendMenuA(file, ROW_UNBUILT, 30728, "For&mat...");
         } else {
-            AppendMenuA(file, ROW_UNBUILT, COMMAND_SEND_TO, "Se&nd To");
+            AppendMenuA(file, MF_POPUP | MF_GRAYED, (UINT) (DWORD) CreatePopupMenu(), "Se&nd To");
         }
-        AppendMenuA(file, MF_SEPARATOR, 0, 0);
+        AppendMenuA(file, MF_SEPARATOR, SEPARATOR_ZERO, 0);
     }
     if (folder->kind == FolderFiles) {
-        HMENU added = CreatePopupMenu();
-
-        AppendMenuA(added, ROW_UNBUILT, COMMAND_NEW_FOLDER, "&Folder");
-        AppendMenuA(added, MF_SEPARATOR, 0, 0);
-        AppendMenuA(added, ROW_UNBUILT, COMMAND_NEW_TEXT, "Text Document");
-        AppendMenuA(file, MF_POPUP | MF_GRAYED, (UINT) (DWORD) added, "Ne&w");
-        AppendMenuA(file, MF_SEPARATOR, 0, 0);
+        AppendMenuA(file, MF_POPUP | MF_GRAYED, (UINT) (DWORD) new_menu(), "Ne&w");
+        AppendMenuA(file, MF_SEPARATOR, SEPARATOR_ZERO, 0);
     }
     AppendMenuA(file, ROW_UNBUILT, COMMAND_CREATE_SHORTCUT, "Create &Shortcut");
     AppendMenuA(file, ROW_UNBUILT, COMMAND_DELETE, "&Delete");
     AppendMenuA(file, ROW_UNBUILT, COMMAND_RENAME, "Rena&me");
     AppendMenuA(file, ROW_UNBUILT, COMMAND_PROPERTIES, "P&roperties");
-    AppendMenuA(file, MF_SEPARATOR, 0, 0);
+    AppendMenuA(file, MF_SEPARATOR, SEPARATOR_ZERO, 0);
     AppendMenuA(file, MF_STRING, COMMAND_CLOSE, "&Close");
+}
+
+/*
+ * An item's menu at the pointer (SW11:9-23, 124-139; SW18:9-22, 243-251):
+ * its verbs; Send To, or a drive's Format...; Cut and Copy; Create Shortcut,
+ * Delete and Rename; Properties. A drive has no Cut, Copy, Delete or Rename.
+ */
+static HMENU item_menu(const Folder *folder, const FolderItem *item)
+{
+    HMENU menu = CreatePopupMenu();
+    BOOL drive = folder->kind == FolderDrives;
+
+    add_verbs(menu, folder, item, TRUE);
+    AppendMenuA(menu, MF_SEPARATOR, SEPARATOR_FFFF, 0);
+    if (drive) {
+        AppendMenuA(menu, ROW_UNBUILT, CONTEXT_FORMAT, "For&mat...");
+    } else {
+        AppendMenuA(menu, MF_POPUP | MF_GRAYED, (UINT) (DWORD) CreatePopupMenu(), "Se&nd To");
+        AppendMenuA(menu, MF_SEPARATOR, SEPARATOR_ZERO, 0);
+        AppendMenuA(menu, ROW_UNBUILT, CONTEXT_CUT, "Cu&t");
+        AppendMenuA(menu, ROW_UNBUILT, CONTEXT_COPY, "&Copy");
+    }
+    AppendMenuA(menu, MF_SEPARATOR, SEPARATOR_FFFF, 0);
+    AppendMenuA(menu, ROW_UNBUILT, CONTEXT_CREATE_SHORTCUT, "Create &Shortcut");
+    if (!drive) {
+        AppendMenuA(menu, ROW_UNBUILT, CONTEXT_DELETE, "&Delete");
+        AppendMenuA(menu, ROW_UNBUILT, CONTEXT_RENAME, "Rena&me");
+    }
+    AppendMenuA(menu, MF_SEPARATOR, SEPARATOR_FFFF, 0);
+    AppendMenuA(menu, ROW_UNBUILT, CONTEXT_PROPERTIES, "P&roperties");
+
+    return menu;
+}
+
+/*
+ * The background's (SV:375-464; SV2:68-79): View > / --- / Arrange Icons > /
+ * Line up Icons / --- / Paste / Paste Shortcut / --- / New > / --- /
+ * Properties, with the bar's ids (unmeasured).
+ */
+static HMENU background_menu(const Folder *folder)
+{
+    HMENU menu = CreatePopupMenu();
+    HMENU views = CreatePopupMenu();
+
+    AppendMenuA(views, MF_STRING, COMMAND_LARGE_ICONS, "Lar&ge Icons");
+    AppendMenuA(views, MF_STRING, COMMAND_SMALL_ICONS, "S&mall Icons");
+    AppendMenuA(views, MF_STRING, COMMAND_LIST, "&List");
+    AppendMenuA(views, MF_STRING, COMMAND_DETAILS, "&Details");
+    CheckMenuRadioItem(views, COMMAND_LARGE_ICONS, COMMAND_DETAILS, current_view_command(folder),
+                       MF_BYCOMMAND);
+    AppendMenuA(menu, MF_POPUP, (UINT) (DWORD) views, "&View");
+    AppendMenuA(menu, MF_SEPARATOR, SEPARATOR_ZERO, 0);
+    AppendMenuA(menu, MF_POPUP, (UINT) (DWORD) arrange_menu(folder), "Arrange &Icons");
+    AppendMenuA(menu, current_view_command(folder) == COMMAND_DETAILS ? ROW_UNBUILT : MF_STRING,
+                COMMAND_LINE_UP, "Lin&e up Icons");
+    AppendMenuA(menu, MF_SEPARATOR, SEPARATOR_ZERO, 0);
+    AppendMenuA(menu, ROW_UNBUILT, COMMAND_PASTE, "&Paste");
+    AppendMenuA(menu, ROW_UNBUILT, COMMAND_PASTE_SHORTCUT, "Paste &Shortcut");
+    if (folder->kind == FolderFiles) {
+        AppendMenuA(menu, MF_SEPARATOR, SEPARATOR_ZERO, 0);
+        AppendMenuA(menu, MF_POPUP | MF_GRAYED, (UINT) (DWORD) new_menu(), "Ne&w");
+    }
+    AppendMenuA(menu, MF_SEPARATOR, SEPARATOR_ZERO, 0);
+    AppendMenuA(menu, ROW_UNBUILT, COMMAND_PROPERTIES, "P&roperties");
+
+    return menu;
+}
+
+/*
+ * A right click: the list has chosen the item under the press, or cleared
+ * the choice on the background (SW11:124-126); the menu at the pointer.
+ */
+static void context_menu(Folder *folder)
+{
+    POINT pointer;
+    POINT inside;
+    int item;
+    HMENU menu;
+    UINT chosen;
+
+    GetCursorPos(&pointer);
+    inside = pointer;
+    ScreenToClient(folder->list, &inside);
+    item = listview_hit(folder->list, inside.x, inside.y);
+    menu = item >= 0 ? item_menu(folder, (const FolderItem *) listview_data(folder->list, item))
+                     : background_menu(folder);
+    chosen = (UINT) TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_RIGHTBUTTON | TPM_RETURNCMD, pointer.x,
+                                   pointer.y, 0, folder->window, 0);
+    DestroyMenu(menu);
+    if (chosen != 0) {
+        SendMessageA(folder->window, WM_COMMAND, chosen, 0);
+    }
 }
 
 /* A row's help line: a command's, or a menu's own when the row opens one. */
@@ -851,6 +1339,19 @@ static const char *menu_help(const Folder *folder, WPARAM wparam, HMENU menu)
         "Commands for Help.",
     };
 
+    static const char *const verbs[] = {
+        "Opens what is selected.",
+        "Shows the selected folder beside the folders around it.",
+        "Prints the selected document.",
+        "Shows the selected file without its program.",
+        "Opens the selected file with a program of your choice.",
+    };
+    verb_t verb = verb_in(folder, LOWORD(wparam), menu == folder->file_menu,
+                          menu != folder->file_menu);
+
+    if ((HIWORD(wparam) & MF_POPUP) == 0 && verb != VerbNone) {
+        return verbs[verb];
+    }
     if ((HIWORD(wparam) & MF_POPUP) == 0 || HIWORD(wparam) == 0xFFFF) {
         return folder_text_help(LOWORD(wparam));
     }
@@ -864,29 +1365,24 @@ static const char *menu_help(const Folder *folder, WPARAM wparam, HMENU menu)
     return LOWORD(wparam) < 4 ? bar[LOWORD(wparam)] : "";
 }
 
-/* View's radio item and check marks, as the window is now (SW12:85-98). */
+/* View's radio item and check marks, as the window is now (SW12:85-98, 175-182). */
 static void fill_view_menu(const Folder *folder, HMENU view)
 {
-    DWORD style = (DWORD) GetWindowLongA(folder->list, GWL_STYLE);
-    UINT current;
+    UINT current = current_view_command(folder);
+    UINT in_details = MF_BYCOMMAND | (current == COMMAND_DETAILS ? MF_GRAYED : MF_ENABLED);
 
-    if ((style & LVS_TYPEMASK) == LVS_REPORT) {
-        current = COMMAND_DETAILS;
-    } else if ((style & LVS_TYPEMASK) == LVS_SMALLICON) {
-        current = COMMAND_SMALL_ICONS;
-    } else if ((style & LVS_TYPEMASK) == LVS_LIST) {
-        current = COMMAND_LIST;
-    } else {
-        current = COMMAND_LARGE_ICONS;
-    }
     CheckMenuRadioItem(view, COMMAND_LARGE_ICONS, COMMAND_DETAILS, current, MF_BYCOMMAND);
+    CheckMenuItem(view, COMMAND_TOOLBAR,
+                  MF_BYCOMMAND | (IsWindowVisible(folder->toolbar) ? MF_CHECKED : MF_UNCHECKED));
     CheckMenuItem(view, COMMAND_STATUS_BAR,
                   MF_BYCOMMAND | (IsWindowVisible(folder->status) ? MF_CHECKED : MF_UNCHECKED));
-    EnableMenuItem(view, COMMAND_LINE_UP,
-                   MF_BYCOMMAND | (current == COMMAND_DETAILS ? MF_GRAYED : MF_ENABLED));
+    EnableMenuItem(view, COMMAND_LINE_UP, in_details);
+    EnableMenuItem(view, COMMAND_AUTO_ARRANGE, in_details);
 }
 
 /* What the menus and the toolbar give: the views, Arrange, Line up and Auto Arrange. */
+static void open_parent(Folder *folder);
+
 static BOOL command(Folder *folder, UINT id)
 {
     switch (id) {
@@ -905,8 +1401,12 @@ static BOOL command(Folder *folder, UINT id)
     case COMMAND_LINE_UP:
         SendMessageA(folder->list, LVM_ARRANGE, LVA_SNAPTOGRID, 0);
         return TRUE;
-    case COMMAND_OPEN:
-        open_item(folder, listview_focused(folder->list));
+    case COMMAND_UP:
+        open_parent(folder);
+        return TRUE;
+    case COMMAND_TOOLBAR:
+        ShowWindow(folder->toolbar, IsWindowVisible(folder->toolbar) ? SW_HIDE : SW_SHOW);
+        lay_out(folder);
         return TRUE;
     case COMMAND_CLOSE:
         PostMessageA(folder->window, WM_CLOSE, 0, 0);
@@ -952,6 +1452,10 @@ static BOOL command(Folder *folder, UINT id)
     default:
         break;
     }
+    if (verb_in(folder, id, TRUE, TRUE) == VerbOpen) {
+        open_item(folder, listview_focused(folder->list));
+        return TRUE;
+    }
     if (id >= COMMAND_ARRANGE_FIRST && id <= COMMAND_ARRANGE_LAST) {
         sort_by(folder, (int) (id - COMMAND_ARRANGE_FIRST), FALSE);
         SendMessageA(folder->list, LVM_ARRANGE, LVA_DEFAULT, 0);
@@ -969,12 +1473,16 @@ static void lay_out(Folder *folder)
 
     GetClientRect(folder->window, &client);
     SendMessageA(folder->status, WM_SIZE, 0, 0);
+    SendMessageA(folder->toolbar, TB_AUTOSIZE, 0, 0);
     GetWindowRect(folder->status, &status);
 
-    int bottom = client.bottom - (status.bottom - status.top);
+    /* The toolbar takes 28 off the view's top, the status bar its height off the bottom. */
+    int top = IsWindowVisible(folder->toolbar) ? toolbar_height() : 0;
+    int bottom = client.bottom - (IsWindowVisible(folder->status) ? status.bottom - status.top : 0);
+    int height = bottom - top > 0 ? bottom - top : 0;
 
-    MoveWindow(folder->view, 0, 0, client.right, bottom > 0 ? bottom : 0, TRUE);
-    MoveWindow(folder->list, 0, 0, client.right, bottom > 0 ? bottom : 0, TRUE);
+    MoveWindow(folder->view, 0, top, client.right, height, TRUE);
+    MoveWindow(folder->list, 0, 0, client.right, height, TRUE);
 }
 
 /* An item's full path: the folder's and its name, or a drive's root as it is. */
@@ -1035,11 +1543,17 @@ static LRESULT list_told(Folder *folder, const NMHDR *header)
 
         if (key == VK_BACK) {
             open_parent(folder);
+        } else if (key == VK_F4 && IsWindowVisible(folder->toolbar)) {
+            /* F4 drops the address box (SW5:321). */
+            SetFocus(folder->address);
+            SendMessageA(folder->address, CB_SHOWDROPDOWN, TRUE, 0);
         }
     } else if (header->code == LVN_COLUMNCLICK) {
         sort_by(folder, ((const NM_LISTVIEW *) header)->iSubItem, TRUE);
     } else if (header->code == LVN_ITEMCHANGED) {
         show_selection(folder);
+    } else if (header->code == NM_RCLICK) {
+        context_menu(folder);
     }
 
     return 0;
@@ -1077,7 +1591,8 @@ static LRESULT WINAPI folder_procedure(HWND window, UINT message, WPARAM wparam,
         made->list = CreateWindowExA(LIST_EX_STYLE, "SysListView32", "", LIST_STYLE, 0, 0, 0, 0,
                                      made->view, (HMENU) LIST_ID, instance, 0);
         made->status = status_make(window, STATUS_ID, instance);
-        if (made->view == 0 || made->list == 0 || made->status == 0) {
+        if (made->view == 0 || made->list == 0 || made->status == 0 ||
+            !make_toolbar(made, instance)) {
             return -1;
         }
         SendMessageA(made->status, SB_SETPARTS, 2, (LPARAM) parts);
@@ -1100,8 +1615,34 @@ static LRESULT WINAPI folder_procedure(HWND window, UINT message, WPARAM wparam,
 
     switch (message) {
     case WM_COMMAND:
+        if (LOWORD(wparam) == ADDRESS_ID) {
+            if (HIWORD(wparam) == CBN_SELENDOK) {
+                address_picked(folder);
+            }
+            return 0;
+        }
         if (command(folder, LOWORD(wparam))) {
             return 0;
+        }
+        break;
+    case WM_NOTIFY: {
+        NMTTDISPINFOA *asked = (NMTTDISPINFOA *) lparam;
+
+        if (asked->hdr.code == TTN_NEEDTEXTA) {
+            asked->lpszText = (char *) tip_of((UINT) asked->hdr.idFrom);
+        }
+        return 0;
+    }
+    case WM_MEASUREITEM:
+        if (wparam == ADDRESS_ID) {
+            ((MEASUREITEMSTRUCT *) lparam)->itemHeight = 16;
+            return TRUE;
+        }
+        break;
+    case WM_DRAWITEM:
+        if (wparam == ADDRESS_ID) {
+            draw_place(folder, (const DRAWITEMSTRUCT *) lparam);
+            return TRUE;
         }
         break;
     case WM_INITMENUPOPUP:

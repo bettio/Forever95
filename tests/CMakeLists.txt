@@ -13530,6 +13530,45 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # SHELL.EXE's folder windows' bars and menus (ADR-227): the toolbar and its
+    # tips, the address box and a pick from it, the context menus, a row's
+    # help in the status bar, and the toolbar kept.
+    forever95_build_pe_fixture(
+        NAME app_gui_folder_bars
+        SOURCE app_gui_folder_bars.c
+        DEF kernel32_gui_folder_bars.def
+        LIBRARIES user32_gui_folder_bars.def shell32_gui_folder_bars.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_folder_bars_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.folder_bars
+        APP "${gui_folder_bars_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_SHELL_PROGRAM}" "${folders_test_disk}"
+        TIMEOUT 120
+        LABELS "gui;component"
+        EXPECT
+            "TEST_BEGIN: gui.folder_bars"
+            "CHECK: folder_bars_toolbar PASS"
+            "CHECK: folder_bars_views PASS"
+            "CHECK: folder_bars_tip PASS"
+            "CHECK: folder_bars_address PASS"
+            "CHECK: folder_bars_pick PASS"
+            "CHECK: folder_bars_menus PASS"
+            "CHECK: folder_bars_help PASS"
+            "CHECK: folder_bars_kept PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # SHELL.EXE's desktop with the desktop folder's files: shown, renamed with
     # F2, a new folder made and renamed, one sent to the Recycle Bin, Auto
     # Arrange set (ADR-220).

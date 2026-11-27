@@ -209,6 +209,22 @@ else()
         string(APPEND shell_rc_lines "${number} ICON \"${icon}\"\n")
     endforeach()
 endif()
+# The folder windows' toolbar pictures (ADR-227): 27 of 16x16 in COMCTL32's
+# order, its standard ones then its views', those a folder window shows drawn
+# here and the others left empty; BITMAP 3 in both builds (Windows 95's strips
+# for the assets build go with folders3).
+set(toolbar_strip "${shell_made}/toolbar.bmp")
+add_custom_command(
+    OUTPUT "${toolbar_strip}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${shell_made}"
+    COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/program_art.py" bmp
+            "${shell_art}/toolbar.txt" "${toolbar_strip}"
+    DEPENDS "${CMAKE_SOURCE_DIR}/tools/program_art.py" "${CMAKE_SOURCE_DIR}/tools/icon_gen.py"
+            "${shell_art}/toolbar.txt"
+    COMMENT "Drawing the folder windows' toolbar"
+    VERBATIM)
+list(APPEND shell_icons "${toolbar_strip}")
+string(APPEND shell_rc_lines "3 BITMAP \"${toolbar_strip}\"\n")
 set(shell_resources "${shell_made}/shell.rc")
 file(WRITE "${shell_resources}" "${shell_rc_lines}")
 

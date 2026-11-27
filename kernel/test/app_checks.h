@@ -1541,6 +1541,16 @@
 #define APP_FOLDER_STREAMS_NEW 0x0008
 #define APP_FOLDER_STREAMS_CAP 0x0010
 
+/* gui.folder_bars, one bit per check of SHELL.EXE's folder windows' bars and menus (ADR-227). */
+#define APP_FOLDER_BARS_TOOLBAR 0x0001
+#define APP_FOLDER_BARS_VIEWS 0x0002
+#define APP_FOLDER_BARS_TIP 0x0004
+#define APP_FOLDER_BARS_ADDRESS 0x0008
+#define APP_FOLDER_BARS_PICK 0x0010
+#define APP_FOLDER_BARS_MENUS 0x0020
+#define APP_FOLDER_BARS_HELP 0x0040
+#define APP_FOLDER_BARS_KEPT 0x0080
+
 /* shell.bin_verbs, one bit per check of the Recycle Bin's private calls (ADR-229). */
 #define APP_BIN_VERBS_LIST 0x0001
 #define APP_BIN_VERBS_RESTORE 0x0002

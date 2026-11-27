@@ -510,6 +510,11 @@ static LRESULT WINAPI toolbar_procedure(HWND window, UINT msg, WPARAM wparam, LP
         InvalidateRect(window, 0, TRUE);
         return TRUE;
     }
+    case WM_COMMAND:
+    case WM_DRAWITEM:
+    case WM_MEASUREITEM:
+        /* A child's, as the address box's, goes on to the toolbar's parent, as COMCTL32's does. */
+        return SendMessageA(GetParent(window), msg, wparam, lparam);
     case TB_GETTOOLTIPS:
         return (LRESULT) toolbar->tip;
     case TB_AUTOSIZE: {
