@@ -39,7 +39,8 @@ extern "C" {
     X(SHFileOperationA)                                                                            \
     X(SHGetSpecialFolderLocation)                                                                  \
     X(SHGetPathFromIDListA)                                                                        \
-    X(SHAddToRecentDocs)
+    X(SHAddToRecentDocs)                                                                           \
+    X(SHChangeNotify)
 
 /* A file read for its icons before the gateway, as ExtractIconA reads one (ADR-189). */
 typedef struct
@@ -159,9 +160,24 @@ uint32_t shell32_path_list_with(const char *folder, const char *name, idlist_nam
  */
 uint32_t shell32_read_list(DWORD pidl, uint8_t *out, uint32_t capacity);
 
+/**
+ * @brief The file-system path a program's ID list names, the desktop's folder for
+ *        the empty list (SHGetPathFromIDListA's rule)
+ *
+ * @return false when the list is unreadable or names no file-system place
+ */
+bool shell32_list_path(DWORD pidl, char path[FILE_PATH_MAX]);
+
+/**
+ * @brief Tell the shell that the Recycle Bin's icon changed, its DefaultIcon now
+ *        @p index (SHCNE_UPDATEIMAGE, as SHChangeNotify tells it, ADR-228)
+ */
+void shell32_tell_bin_icon(uint32_t index);
+
 DWORD WINAPI sh32_SHGetSpecialFolderLocation(DWORD hwndOwner, DWORD nFolder, DWORD *ppidl);
 BOOL WINAPI sh32_SHGetPathFromIDListA(DWORD pidl, char *pszPath);
 void WINAPI sh32_SHAddToRecentDocs(UINT uFlags, DWORD pv);
+void WINAPI sh32_SHChangeNotify(LONG wEventId, UINT uFlags, DWORD dwItem1, DWORD dwItem2);
 
 #ifdef __cplusplus
 }

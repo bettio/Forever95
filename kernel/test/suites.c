@@ -4479,6 +4479,9 @@ static void run_shell_folders_checks(const SuiteContext *context)
     static const AppCheck folder_checks[] = {
         {"shell_folders_sent", APP_SHELL_FOLDERS_SENT},
         {"shell_folders_refused", APP_SHELL_FOLDERS_REFUSED},
+        {"shell_folders_change_path", APP_SHELL_FOLDERS_CHANGE_PATH},
+        {"shell_folders_change_list", APP_SHELL_FOLDERS_CHANGE_LIST},
+        {"shell_folders_bin", APP_SHELL_FOLDERS_BIN},
     };
 
     run_volume_checks(context, folder_checks, sizeof(folder_checks) / sizeof(folder_checks[0]), 2,

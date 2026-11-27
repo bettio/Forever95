@@ -44,7 +44,8 @@ extern "C" {
     X(SHFileOperationA, 4, 212)                                                                    \
     X(SHGetSpecialFolderLocation, 12, 223)                                                         \
     X(SHGetPathFromIDListA, 8, 222)                                                                \
-    X(SHAddToRecentDocs, 8, 206)
+    X(SHAddToRecentDocs, 8, 206)                                                                   \
+    X(SHChangeNotify, 16, 210)
 
 /*
  * Where SHELL32 sits: in the system DLLs' range, clear of the others. Windows

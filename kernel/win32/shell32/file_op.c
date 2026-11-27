@@ -70,6 +70,8 @@ _Static_assert(sizeof(SHFILEOPSTRUCTA) == 30, "SHFILEOPSTRUCTA is 30 bytes");
 #define OP_INFO_CAPACITY (RECYCLE_HEADER_SIZE + OP_INFO_RECORDS * RECYCLE_RECORD_SIZE)
 
 #define BIN_KEY "SOFTWARE\\Classes\\CLSID\\{645FF040-5081-101B-9F08-00AA002F954E}\\DefaultIcon"
+/* Its Full value's index in SHELL32 (`shell32.dll,32`). */
+#define BIN_FULL_INDEX 32U
 
 typedef struct
 {
@@ -399,6 +401,8 @@ static void bin_folder(const char *bin)
 static char info_letter;
 static uint32_t info_size;
 static bool info_was_empty;
+/* The bin turned full during the call: the shell is told once the call is done with it. */
+static bool bin_turned_full;
 
 static bool info_path_of(char letter, char *out)
 {
@@ -427,6 +431,7 @@ static DWORD info_flush(void)
     }
     if (info_was_empty) {
         bin_icon(true);
+        bin_turned_full = true;
     }
     info_letter = '\0';
 
@@ -744,6 +749,10 @@ DWORD WINAPI sh32_SHFileOperationA(void *lpFileOp)
         error = flushed;
     }
     work_busy = false;
+    if (bin_turned_full) {
+        bin_turned_full = false;
+        shell32_tell_bin_icon(BIN_FULL_INDEX);
+    }
 
     op.fAnyOperationsAborted = state.aborted ? TRUE : FALSE;
     op.hNameMappings = 0;

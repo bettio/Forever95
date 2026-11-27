@@ -1487,6 +1487,9 @@
  * (ADR-228). */
 #define APP_SHELL_FOLDERS_SENT 0x0001
 #define APP_SHELL_FOLDERS_REFUSED 0x0002
+#define APP_SHELL_FOLDERS_CHANGE_PATH 0x0004
+#define APP_SHELL_FOLDERS_CHANGE_LIST 0x0008
+#define APP_SHELL_FOLDERS_BIN 0x0010
 
 /*
  * dll.system_ordinals, one bit per check the program importing the other system DLLs by

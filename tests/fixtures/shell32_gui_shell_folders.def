@@ -1,3 +1,7 @@
 LIBRARY SHELL32.dll
 EXPORTS
 ShellExecuteA@24
+SHChangeNotify@16
+SHGetSpecialFolderLocation@12
+SHGetPathFromIDListA@8
+SHFileOperationA@4

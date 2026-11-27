@@ -379,6 +379,18 @@ uint32_t shell32_read_list(DWORD pidl, uint8_t *out, uint32_t capacity)
     }
 }
 
+bool shell32_list_path(DWORD pidl, char path[FILE_PATH_MAX])
+{
+    uint8_t list[LIST_MAX];
+    uint32_t size = pidl != 0 ? shell32_read_list(pidl, list, sizeof(list)) : 0;
+
+    if (size == IDLIST_TERMINATOR_SIZE) {
+        return shell32_special_path(CSIDL_DESKTOPDIRECTORY, path);
+    }
+
+    return size != 0 && idlist_path(list, size, path, FILE_PATH_MAX);
+}
+
 /*
  * #222: the file-system path a list names; the desktop's empty list names the
  * desktop's folder. A list of anything else answers FALSE with an empty path
@@ -386,16 +398,9 @@ uint32_t shell32_read_list(DWORD pidl, uint8_t *out, uint32_t capacity)
  */
 BOOL WINAPI sh32_SHGetPathFromIDListA(DWORD pidl, char *pszPath)
 {
-    uint8_t list[LIST_MAX];
     char path[FILE_PATH_MAX];
-    uint32_t size = pidl != 0 ? shell32_read_list(pidl, list, sizeof(list)) : 0;
-    bool found = false;
+    bool found = shell32_list_path(pidl, path);
 
-    if (size == IDLIST_TERMINATOR_SIZE) {
-        found = shell32_special_path(CSIDL_DESKTOPDIRECTORY, path);
-    } else if (size != 0) {
-        found = idlist_path(list, size, path, sizeof(path));
-    }
     if (!found) {
         path[0] = '\0';
     }

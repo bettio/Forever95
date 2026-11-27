@@ -12,8 +12,11 @@
  * ways and as a drive's root, sends WM_COPYDATA of kind 2 with the show
  * command and the full path, and answers 33 at once with the last error 0; a
  * desktop that does not take it, and no desktop at all, leave a folder
- * answered as before, 31 with the error 1155. It reports what it found in its
- * exit status (ADR-029).
+ * answered as before, 31 with the error 1155. SHChangeNotify sends kind 3:
+ * the event, the flags, then two paths, a list's path, or two values; and
+ * SHFileOperationA's first file into an empty Recycle Bin tells the desktop
+ * the bin's icon changed. It reports what it found in its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -40,6 +43,21 @@ typedef struct
     void *lpData;
 } COPYDATASTRUCT;
 
+/* Windows 95 reads it packed into 30 bytes. */
+#pragma pack(push, 1)
+typedef struct
+{
+    void *hwnd;
+    unsigned int wFunc;
+    const char *pFrom;
+    const char *pTo;
+    unsigned short fFlags;
+    int fAnyOperationsAborted;
+    void *hNameMappings;
+    const char *lpszProgressTitle;
+} SHFILEOPSTRUCTA;
+#pragma pack(pop)
+
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
@@ -57,12 +75,32 @@ __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg
 __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOperation,
                                                    const char *lpFile, const char *lpParameters,
                                                    const char *lpDirectory, int nShowCmd);
+__declspec(dllimport) void __stdcall SHChangeNotify(long wEventId, unsigned int uFlags,
+                                                   const void *dwItem1, const void *dwItem2);
+__declspec(dllimport) long __stdcall SHGetSpecialFolderLocation(void *hwndOwner, int nFolder,
+                                                               void **ppidl);
+__declspec(dllimport) int __stdcall SHGetPathFromIDListA(const void *pidl, char *pszPath);
+__declspec(dllimport) int __stdcall SHFileOperationA(SHFILEOPSTRUCTA *lpFileOp);
 
 #define WM_COPYDATA 0x004AU
 #define WS_POPUP 0x80000000UL
 #define SW_SHOWNORMAL 1
 #define SW_SHOWMINIMIZED 2
 #define SHELL_OPEN_FOLDER 2UL
+#define SHELL_CHANGE 3UL
+#define SHCNE_RENAMEITEM 0x00000001L
+#define SHCNE_UPDATEDIR 0x00001000L
+#define SHCNE_UPDATEITEM 0x00002000L
+#define SHCNE_UPDATEIMAGE 0x00008000L
+#define SHCNF_IDLIST 0x0000U
+#define SHCNF_PATH 0x0001U
+#define SHCNF_DWORD 0x0003U
+#define SHCNF_FLUSH 0x1000U
+#define CSIDL_DESKTOPDIRECTORY 0x0010
+#define FO_DELETE 3U
+#define FOF_SILENT 0x0004U
+#define FOF_NOCONFIRMATION 0x0010U
+#define FOF_ALLOWUNDO 0x0040U
 #define SE_ERR_NOASSOC 31UL
 #define ERROR_NO_ASSOCIATION 1155UL
 #define SENTINEL 0x5A5AUL
@@ -70,8 +108,8 @@ __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOp
 static volatile long taken = 1;
 static volatile int told;
 static volatile unsigned long told_kind;
-static volatile unsigned long told_show;
-static char told_path[256];
+static volatile unsigned long told_size;
+static unsigned char told_bytes[256];
 
 static long __stdcall desktop_proc(void *hwnd, unsigned int message, unsigned int wparam,
                                    long lparam)
@@ -82,15 +120,21 @@ static long __stdcall desktop_proc(void *hwnd, unsigned int message, unsigned in
 
         told++;
         told_kind = data->dwData;
-        told_show = data->cbData >= 4 ? *(const unsigned long *) bytes : 0;
-        for (unsigned long index = 0; index + 4 < data->cbData && index < sizeof(told_path) - 1;
+        told_size = data->cbData;
+        for (unsigned long index = 0; index < data->cbData && index < sizeof(told_bytes) - 1;
              index++) {
-            told_path[index] = (char) bytes[4 + index];
-            told_path[index + 1] = '\0';
+            told_bytes[index] = bytes[index];
+            told_bytes[index + 1] = 0;
         }
         return taken;
     }
     return DefWindowProcA(hwnd, message, wparam, lparam);
+}
+
+static unsigned long told_word(unsigned long at)
+{
+    return (unsigned long) told_bytes[at] | ((unsigned long) told_bytes[at + 1] << 8) |
+           ((unsigned long) told_bytes[at + 2] << 16) | ((unsigned long) told_bytes[at + 3] << 24);
 }
 
 static int same(const char *left, const char *right)
@@ -108,12 +152,76 @@ static int sent(const char *verb, const char *file, int show, const char *path)
     unsigned long answer;
 
     told = 0;
-    told_path[0] = '\0';
     SetLastError(SENTINEL);
     answer = (unsigned long) ShellExecuteA(0, verb, file, 0, 0, show);
 
     return answer == 33 && GetLastError() == 0 && told == 1 && told_kind == SHELL_OPEN_FOLDER &&
-           told_show == (unsigned long) show && same(told_path, path);
+           told_word(0) == (unsigned long) show && same((const char *) told_bytes + 4, path);
+}
+
+/* A change told with two paths: kind 3, the event, the flags, the paths one after the other. */
+static int changed(long event, unsigned int flags, const char *first, const char *second)
+{
+    unsigned long length = 0;
+
+    while (first[length] != '\0') {
+        length++;
+    }
+    told = 0;
+    SHChangeNotify(event, flags, first, second);
+
+    return told == 1 && told_kind == SHELL_CHANGE && told_word(0) == (unsigned long) event &&
+           told_word(4) == flags && same((const char *) told_bytes + 8, first) &&
+           same((const char *) told_bytes + 8 + length + 1, second != 0 ? second : "");
+}
+
+static unsigned long check_changes(void)
+{
+    unsigned long checks = 0;
+    void *pidl = 0;
+    char path[260];
+
+    if (changed(SHCNE_UPDATEITEM, SHCNF_PATH | SHCNF_FLUSH, "C:\\SHELL\\START.TXT", 0) &&
+        changed(SHCNE_RENAMEITEM, SHCNF_PATH, "C:\\SHELL\\A.TXT", "C:\\SHELL\\B.TXT")) {
+        checks |= APP_SHELL_FOLDERS_CHANGE_PATH;
+    }
+
+    /* A list is told as its path, the flags then saying SHCNF_PATH; two values as they are. */
+    told = 0;
+    if (SHGetSpecialFolderLocation(0, CSIDL_DESKTOPDIRECTORY, &pidl) == 0 &&
+        SHGetPathFromIDListA(pidl, path)) {
+        SHChangeNotify(SHCNE_UPDATEDIR, SHCNF_IDLIST, pidl, 0);
+    }
+    int listed = told == 1 && told_kind == SHELL_CHANGE && told_word(0) == SHCNE_UPDATEDIR &&
+                 told_word(4) == SHCNF_PATH && same((const char *) told_bytes + 8, path);
+
+    told = 0;
+    SHChangeNotify(SHCNE_UPDATEIMAGE, SHCNF_DWORD, (const void *) 7, (const void *) 9);
+    if (listed && told == 1 && told_word(0) == SHCNE_UPDATEIMAGE && told_word(4) == SHCNF_DWORD &&
+        told_word(8) == 7 && told_word(12) == 9) {
+        checks |= APP_SHELL_FOLDERS_CHANGE_LIST;
+    }
+
+    return checks;
+}
+
+/* The desktop's own document into the empty bin: one notice that its icon is now the full one. */
+static unsigned long check_bin(void)
+{
+    SHFILEOPSTRUCTA operation = {0};
+    int answer;
+
+    operation.wFunc = FO_DELETE;
+    operation.pFrom = "C:\\WINDOWS\\DESKTOP\\NOTE.TXT\0";
+    operation.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT;
+    told = 0;
+    answer = SHFileOperationA(&operation);
+
+    return answer == 0 && told == 1 && told_kind == SHELL_CHANGE &&
+                   told_word(0) == SHCNE_UPDATEIMAGE && told_word(4) == SHCNF_DWORD &&
+                   told_word(8) == 32
+               ? APP_SHELL_FOLDERS_BIN
+               : 0;
 }
 
 /* A folder answered as before: 31, the error 1155. */
@@ -146,6 +254,9 @@ void mainCRTStartup(void)
         sent("open", "C:\\", SW_SHOWNORMAL, "C:\\")) {
         checks |= APP_SHELL_FOLDERS_SENT;
     }
+
+    checks |= check_changes();
+    checks |= check_bin();
 
     /* A desktop that does not take the folder, then none at all: answered as before. */
     taken = 0;

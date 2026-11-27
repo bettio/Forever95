@@ -13199,7 +13199,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # What SHELL32 tells a shell's desktop (ADR-228), to a Progman window of
     # the fixture's own: ShellExecuteA on a folder sends it the folder and
     # answers at once; no desktop, or one that does not take it, leaves a
-    # folder answered as before.
+    # folder answered as before; SHChangeNotify's paths, lists and values, and
+    # the bin's icon turning full under SHFileOperationA.
     forever95_build_pe_fixture(
         NAME app_gui_shell_folders
         SOURCE app_gui_shell_folders.c
@@ -13209,16 +13210,20 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         GUI
         OUT_VARIABLE gui_shell_folders_fixture)
 
+    get_property(shell_folders_disk GLOBAL PROPERTY FOREVER95_DISK_desktop_files)
     forever95_add_qemu_test(
         NAME gui.shell_folders
         APP "${gui_shell_folders_fixture}"
         SYSTEM c_drive
-        LIBRARIES "${shell_test_disk}"
+        LIBRARIES "${shell_folders_disk}"
         LABELS "gui;component"
         EXPECT
             "TEST_BEGIN: gui.shell_folders"
             "CHECK: shell_folders_sent PASS"
             "CHECK: shell_folders_refused PASS"
+            "CHECK: shell_folders_change_path PASS"
+            "CHECK: shell_folders_change_list PASS"
+            "CHECK: shell_folders_bin PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"
