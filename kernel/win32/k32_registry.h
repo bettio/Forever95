@@ -358,7 +358,8 @@ extern "C" {
     X(ReleaseSemaphore, 12, 585)                                                                   \
     X(FindFirstChangeNotificationA, 12, 248)                                                       \
     X(FindNextChangeNotification, 4, 252)                                                          \
-    X(FindCloseChangeNotification, 4, 247)
+    X(FindCloseChangeNotification, 4, 247)                                                         \
+    X(GetDiskFreeSpaceExA, 16, 316)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

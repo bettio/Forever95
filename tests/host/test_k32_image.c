@@ -97,7 +97,7 @@ static void test_valid_image(void)
  * GetSystemDirectoryA, the temporary files' calls, SearchPathA and OpenFile,
  * FormatMessageA, GetComputerNameA and the four priority calls.
  */
-#define K32_IMAGE_SHA256 "9befa15d5c1f099e4d853f33264c2a6918460d1ed2d860bab150739c7baf1531"
+#define K32_IMAGE_SHA256 "507900d60dd446ab0020acbda750015189f86ae4e8b3bdf4b7b866d0155e8ea5"
 
 static void test_bytes_pinned(void)
 {

@@ -574,6 +574,97 @@ BOOL WINAPI k32_GetDiskFreeSpaceA(const char *lpRootPathName, DWORD *lpSectorsPe
     return put_free_space(outs, answers);
 }
 
+/* Any name from "X:\\" on names drive X, a folder below its root included. */
+static root_kind_t drive_of(const char *name, char *letter_out)
+{
+    char root[4] = {'\0', '\0', '\0', '\0'};
+    root_kind_t kind = root_of(name, letter_out);
+
+    if (kind != RootNotRoot || !copy_root(name, root)) {
+        return kind;
+    }
+    if (((root[0] | 0x20) >= 'a' && (root[0] | 0x20) <= 'z') && root[1] == ':' && root[2] == '\\') {
+        *letter_out = (char) (root[0] & ~0x20);
+        return RootOfDrive;
+    }
+
+    return kind;
+}
+
+/* A count of bytes as a ULARGE_INTEGER: the low DWORD, then the high. */
+static bool put_bytes(void *out, uint64_t bytes)
+{
+    uint32_t halves[2] = {(uint32_t) bytes, (uint32_t) (bytes >> 32)};
+
+    return out == NULL || process_copy_out(out, halves, sizeof(halves));
+}
+
+/*
+ * GetDiskFreeSpaceExA, which OSR2 added: the server's geometry in bytes,
+ * never capped (SHOTSW6's freeex read 4,184,732 KB in all and 3,742,180 KB
+ * free on a C: that GetDiskFreeSpaceA capped at 2,096,832 KB). With no
+ * quotas, what the caller may use is all that is free. A root names its
+ * drive as for GetDiskFreeSpaceA, and so does any folder below it
+ * (PROVISIONAL: only roots were asked).
+ */
+BOOL WINAPI k32_GetDiskFreeSpaceExA(const char *lpDirectoryName, void *lpFreeBytesAvailableToCaller,
+                                    void *lpTotalNumberOfBytes, void *lpTotalNumberOfFreeBytes)
+{
+    char letter;
+    volume_result_t result;
+    DWORD answers[4] = {8, 512, 0, 0};
+    DWORD error = ERROR_NOT_READY;
+
+    switch (drive_of(lpDirectoryName, &letter)) {
+    case RootOfDrive:
+        break;
+    case RootUnreadable:
+        thread_set_last_error(ERROR_NOACCESS);
+        return FALSE;
+    default:
+        thread_set_last_error(ERROR_INVALID_NAME);
+        return FALSE;
+    }
+
+    FsSlot *slot = volume_exists((uint8_t) letter) ? volume_begin((uint8_t) letter, &result) : NULL;
+
+    if (slot == NULL) {
+        if (letter != 'C') {
+            thread_set_last_error(ERROR_INVALID_DRIVE);
+            return FALSE;
+        }
+        /* C: with no server holds nothing and has no room, as for GetDiskFreeSpaceA. */
+        error = ERROR_SUCCESS;
+    } else {
+        slot->op = FS_OP_FREE_SPACE;
+        if (volume_ask(slot) == VolumeAnswered) {
+            error = slot->error;
+            memcpy(answers, slot->results, sizeof(answers));
+        }
+        volume_end(slot);
+        if (error == ERROR_SUCCESS && !free_space_sane(answers)) {
+            error = ERROR_GEN_FAILURE;
+        }
+    }
+    if (error != ERROR_SUCCESS) {
+        thread_set_last_error(error);
+        return FALSE;
+    }
+
+    uint32_t cluster_bytes = answers[0] * answers[1];
+    uint64_t free_bytes = (uint64_t) answers[2] * cluster_bytes;
+    uint64_t total_bytes = (uint64_t) answers[3] * cluster_bytes;
+
+    if (!put_bytes(lpFreeBytesAvailableToCaller, free_bytes) ||
+        !put_bytes(lpTotalNumberOfBytes, total_bytes) ||
+        !put_bytes(lpTotalNumberOfFreeBytes, free_bytes)) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
 /* GetVolumeInformationA's answers for every FAT volume: long names, case kept, Unicode names. */
 #define VOLUME_LONGEST_NAME 255U
 #define VOLUME_FLAGS 0x00004006U

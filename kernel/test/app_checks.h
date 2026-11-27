@@ -1598,6 +1598,7 @@
 #define APP_FS_MOUNT_STACK_BALANCE 0x0008
 #define APP_FS_MOUNT_DRIVE_TYPES 0x0010
 #define APP_FS_MOUNT_VOLUME 0x0020
+#define APP_FS_MOUNT_FREE_SPACE_EX 0x0040
 
 /* fs.unmounted, one bit per check the unmounted program makes (ADR-183). */
 #define APP_FS_UNMOUNTED_NAMES 0x0001

@@ -13842,7 +13842,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     # through the RAM disk and offers it; what is there answers its
     # attributes under any case, what is not there the error its place
     # gives, and the 4 GiB volume's free space comes capped as Windows 95
-    # OSR2 caps it, with the roots it refuses refused.
+    # OSR2 caps it, and uncapped by GetDiskFreeSpaceExA, with the roots they
+    # refuse refused.
     forever95_build_pe_fixture(
         NAME app_fs_mount
         SOURCE app_fs_mount.c
@@ -13865,6 +13866,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: fs_mount_present PASS"
             "CHECK: fs_mount_missing PASS"
             "CHECK: fs_mount_free_space PASS"
+            "CHECK: fs_mount_free_space_ex PASS"
             "CHECK: fs_mount_drive_types PASS"
             "CHECK: fs_mount_volume PASS"
             "CHECK: fs_mount_stack_balance PASS"
@@ -14332,6 +14334,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: fs_mount_present PASS"
             "CHECK: fs_mount_missing PASS"
             "CHECK: fs_mount_free_space PASS"
+            "CHECK: fs_mount_free_space_ex PASS"
             "CHECK: fs_mount_drive_types PASS"
             "CHECK: fs_mount_volume PASS"
             "CHECK: fs_mount_stack_balance PASS"

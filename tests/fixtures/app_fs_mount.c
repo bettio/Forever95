@@ -11,7 +11,8 @@
  * tests/disks/mount.txt makes, a directory W95T with REV.TXT in it. The
  * attributes of what is there, under any case; what is not there, a name or
  * a directory, and a file taken for a directory; the free space as Windows
- * 95 OSR2 answers it for a 4 GiB volume, and the roots it refuses; the
+ * 95 OSR2 answers it for a 4 GiB volume, capped by GetDiskFreeSpaceA and not
+ * by GetDiskFreeSpaceExA, and the roots they refuse; the
  * drives there and their types, and the volume's information, as Q56DIR's
  * dtype and vol lines answered them. It reports what it found in its exit
  * status (ADR-029).
@@ -26,6 +27,10 @@ __declspec(dllimport) int __stdcall GetDiskFreeSpaceA(const char *lpRootPathName
                                                       unsigned long *lpBytesPerSector,
                                                       unsigned long *lpNumberOfFreeClusters,
                                                       unsigned long *lpTotalNumberOfClusters);
+__declspec(dllimport) int __stdcall GetDiskFreeSpaceExA(const char *lpDirectoryName,
+                                                        unsigned long *lpFreeBytesAvailableToCaller,
+                                                        unsigned long *lpTotalNumberOfBytes,
+                                                        unsigned long *lpTotalNumberOfFreeBytes);
 __declspec(dllimport) unsigned long __stdcall GetLogicalDrives(void);
 __declspec(dllimport) unsigned int __stdcall GetDriveTypeA(const char *lpRootPathName);
 __declspec(dllimport) int __stdcall GetVolumeInformationA(
@@ -151,6 +156,51 @@ static int check_free_space(void)
            free_space_refused("C:\\W95T\\") && free_space_no_drive("Z:\\");
 }
 
+/* What GetDiskFreeSpaceA caps a volume at: 64 sectors of 512 bytes, 65526 clusters. */
+#define CAPPED_BYTES 2147155968UL
+
+/*
+ * GetDiskFreeSpaceExA, which OSR2 added: the 4 GiB volume in bytes, past the
+ * cap, in whole 4 KiB clusters, and what the caller may use all that is free
+ * (SHOTSW6 freeex); a folder of the drive names it as its root does.
+ */
+static int free_space_uncapped(const char *name)
+{
+    unsigned long available[2] = {UNTOUCHED, UNTOUCHED};
+    unsigned long total[2] = {UNTOUCHED, UNTOUCHED};
+    unsigned long left[2] = {UNTOUCHED, UNTOUCHED};
+    int done;
+
+    CALL(done = GetDiskFreeSpaceExA(name, available, total, left));
+
+    return done && available[0] == left[0] && available[1] == left[1] &&
+           (total[1] != 0 || total[0] > CAPPED_BYTES) && (total[0] & 4095UL) == 0 &&
+           (left[1] < total[1] || (left[1] == total[1] && left[0] <= total[0]));
+}
+
+/* A name that is no drive's, or a drive nobody serves: FALSE, the error, nothing written. */
+static int free_space_ex_refused(const char *name, unsigned long error)
+{
+    unsigned long total[2] = {UNTOUCHED, UNTOUCHED};
+    int done;
+
+    SetLastError(0);
+    CALL(done = GetDiskFreeSpaceExA(name, 0, total, 0));
+
+    int refused = !done && GetLastError() == error;
+
+    SetLastError(0);
+
+    return refused && total[0] == UNTOUCHED && total[1] == UNTOUCHED;
+}
+
+static int check_free_space_ex(void)
+{
+    return free_space_uncapped("C:\\") && free_space_uncapped(0) &&
+           free_space_uncapped("C:\\W95T") && free_space_ex_refused("C:", ERROR_INVALID_NAME) &&
+           free_space_ex_refused("Z:\\", ERROR_INVALID_DRIVE);
+}
+
 /* A drive type and the last error after it, the error put back to 0 for the next call. */
 static int drive_type_is(const char *root, unsigned int type, unsigned long error)
 {
@@ -242,6 +292,9 @@ void mainCRTStartup(void)
     }
     if (check_free_space()) {
         checks |= APP_FS_MOUNT_FREE_SPACE;
+    }
+    if (check_free_space_ex()) {
+        checks |= APP_FS_MOUNT_FREE_SPACE_EX;
     }
     if (check_drive_types()) {
         checks |= APP_FS_MOUNT_DRIVE_TYPES;
