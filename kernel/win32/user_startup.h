@@ -248,6 +248,28 @@ extern "C" {
 #define INIT_SESSION_SHUT_DOWN 2U
 #define INIT_SESSION_RESTART 3U
 
+/*
+ * The Recycle Bin's verbs, which Explorer reaches through SHELL32's bin folder
+ * and a shell here through these (ADR-229). Any program may make them.
+ *
+ * What the bin holds: ECX is a buffer and EDX its size, filled with a
+ * 280-byte item for each file of every drive's bin (its original path, 260
+ * bytes; its drive, A: 0; its n in D<drive><n>; its deletion FILETIME; its own
+ * size) as far as they fit. EAX comes back as how many files there are.
+ */
+#define SYSCALL_SHELL_BIN_LIST 0xF019
+
+/*
+ * Files of the bin put back, deleted for good, or every file of it deleted:
+ * ECX is a request (the window that owns the boxes; how many files; each by
+ * its drive and n, 64 at most), or for an Empty the owner alone. EAX comes
+ * back as 0, ERROR_CANCELLED when a box said No, ERROR_BUSY while another of
+ * these or SHFileOperationA runs, or the error a file met.
+ */
+#define SYSCALL_SHELL_BIN_RESTORE 0xF01A
+#define SYSCALL_SHELL_BIN_DELETE 0xF01B
+#define SYSCALL_SHELL_BIN_EMPTY 0xF01C
+
 #ifdef __cplusplus
 }
 #endif

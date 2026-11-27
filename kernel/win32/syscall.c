@@ -356,6 +356,23 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         frame->eax = user32_console_key(frame->ecx, frame->edx);
         return;
 
+    case SYSCALL_SHELL_BIN_LIST:
+    case SYSCALL_SHELL_BIN_RESTORE:
+    case SYSCALL_SHELL_BIN_DELETE:
+    case SYSCALL_SHELL_BIN_EMPTY: {
+        /* Their boxes send to the program's windows, which calls back into it. */
+        Thread *thread = thread_current();
+        TrapFrame *outer = thread->serving;
+
+        thread->serving = frame;
+        frame->eax = id == SYSCALL_SHELL_BIN_LIST      ? shell32_bin_list(frame->ecx, frame->edx)
+                     : id == SYSCALL_SHELL_BIN_RESTORE ? shell32_bin_restore(frame->ecx)
+                     : id == SYSCALL_SHELL_BIN_DELETE  ? shell32_bin_delete(frame->ecx)
+                                                       : shell32_bin_empty(frame->ecx);
+        thread->serving = outer;
+        return;
+    }
+
     case SYSCALL_CLASS_PROCEDURE: {
         /* The procedure may send to the program's windows, which calls back into it. */
         Thread *thread = thread_current();

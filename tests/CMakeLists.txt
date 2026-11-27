@@ -13234,6 +13234,42 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The Recycle Bin's verbs a shell reaches through private calls (ADR-229):
+    # files listed, put back into a folder made again and onto a taken name,
+    # deleted for good, and the bin emptied, each box answered Yes.
+    forever95_build_pe_fixture(
+        NAME app_shell_bin_verbs
+        SOURCE app_shell_bin_verbs.c
+        DEF kernel32_shell_bin_verbs.def
+        LIBRARIES user32_shell_bin_verbs.def shell32_shell_bin_verbs.def
+                  advapi32_shell_bin_verbs.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE shell_bin_verbs_fixture)
+
+    forever95_add_qemu_test(
+        NAME shell.bin_verbs
+        APP "${shell_bin_verbs_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${shell_test_disk}"
+        TIMEOUT 60
+        LABELS "gui;component"
+        EXPECT
+            "TEST_BEGIN: shell.bin_verbs"
+            "CHECK: bin_verbs_list PASS"
+            "CHECK: bin_verbs_restore PASS"
+            "CHECK: bin_verbs_delete PASS"
+            "CHECK: bin_verbs_empty PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # SHELL.EXE's desktop with the desktop folder's files: shown, renamed with
     # F2, a new folder made and renamed, one sent to the Recycle Bin, Auto
     # Arrange set (ADR-220).

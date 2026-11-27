@@ -23,6 +23,7 @@
 #include "registry.h"
 #include "user32_internal.h"
 #include "user_access.h"
+#include "volume.h"
 
 #define FO_MOVE 1U
 #define FO_COPY 2U
@@ -491,21 +492,28 @@ static DWORD recycle_one(const char *full)
     record.time_high = now.dwHighDateTime;
     record.size = recycle_rounded_size(file_size, kernel32_cluster_bytes((uint8_t) full[0]));
 
+    /* The record is counted as it is added: a file that does not move takes it back. */
+    uint8_t header[RECYCLE_HEADER_SIZE];
+
+    memcpy(header, work.info, sizeof(header));
+
     uint32_t grown = recycle_add(work.info, info_size, sizeof(work.info), &record);
 
     if (grown == 0) {
         return ERROR_DISK_FULL;
     }
     recycle_file_name(full[0], record.index, last_name(full), name);
-    if (!join(target, bin, name)) {
-        return ERROR_FILENAME_EXCED_RANGE;
+
+    DWORD error = ERROR_FILENAME_EXCED_RANGE;
+
+    if (join(target, bin, name)) {
+        (void) kernel32_named(FS_OP_SET_ATTRIBUTES, full, NULL, FILE_ATTRIBUTE_ARCHIVE);
+        error = kernel32_named(FS_OP_MOVE, full, target, 0);
     }
-    (void) kernel32_named(FS_OP_SET_ATTRIBUTES, full, NULL, FILE_ATTRIBUTE_ARCHIVE);
-
-    DWORD error = kernel32_named(FS_OP_MOVE, full, target, 0);
-
     if (error == ERROR_SUCCESS) {
         info_size = grown;
+    } else {
+        memcpy(work.info, header, sizeof(header));
     }
 
     return error;
@@ -762,4 +770,421 @@ DWORD WINAPI sh32_SHFileOperationA(void *lpFileOp)
     }
 
     return error;
+}
+
+/*
+ * The Recycle Bin's own verbs, which Explorer reaches through SHELL32's bin
+ * folder and its context menus and our shell through private calls (ADR-229):
+ * what the bin holds, putting files back, deleting them for good, and
+ * emptying it. They share SHFileOperationA's working memory and its one call
+ * at a time; a call while another runs is answered ERROR_BUSY (PROVISIONAL).
+ */
+
+#define ERROR_BUSY 170U
+#define ERROR_CANCELLED 1223U
+#define BIN_EMPTY_INDEX 31U
+#define BIN_PICKS_MAX 64U
+#define DRIVE_LETTERS 26U
+
+/* One file of the bin by its drive (A: 0) and its n in D<drive><n>. */
+typedef struct
+{
+    uint32_t drive;
+    uint32_t index;
+} BinPick;
+
+/* What the shell asks: the owner of the boxes, and the files. */
+typedef struct
+{
+    uint32_t owner;
+    uint32_t count;
+    BinPick picks[BIN_PICKS_MAX];
+} BinRequest;
+
+/* What the shell is told of each file: its record, and its own size, not INFO's count. */
+typedef struct
+{
+    char path[RECYCLE_PATH_SIZE];
+    uint32_t drive;
+    uint32_t index;
+    uint32_t time_low;
+    uint32_t time_high;
+    uint32_t size;
+} BinItem;
+
+_Static_assert(sizeof(BinItem) == RECYCLE_RECORD_SIZE, "an item is as long as a record");
+
+static char letter_of(uint32_t drive)
+{
+    return (char) ('A' + drive);
+}
+
+/* The file a record names in its drive's RECYCLED. */
+static bool bin_file_of(const RecycleRecord *record, char out[FILE_PATH_MAX])
+{
+    char bin[16] = "X:\\RECYCLED";
+    char name[16];
+
+    bin[0] = letter_of(record->drive);
+    recycle_file_name(bin[0], record->index, last_name(record->path), name);
+
+    return join(out, bin, name);
+}
+
+/* A drive's INFO into work.info, its size; 0 when it has none this layout knows. */
+static uint32_t bin_load(char letter)
+{
+    char path[FILE_PATH_MAX];
+    uint32_t size = 0;
+    uint32_t length = 0;
+    KernelFile file;
+    RecycleHeader header;
+
+    if (!volume_exists((uint8_t) letter) || !info_path_of(letter, path) ||
+        kernel32_file_load(path, work.info, sizeof(work.info), &size, &length, &file) !=
+            ERROR_SUCCESS) {
+        return 0;
+    }
+
+    return recycle_header_read(work.info, size, &header) ? size : 0;
+}
+
+static DWORD bin_store(char letter, uint32_t size)
+{
+    char path[FILE_PATH_MAX];
+    bool existed = false;
+    KernelFile file;
+    DWORD error;
+
+    if (!info_path_of(letter, path)) {
+        return ERROR_FILENAME_EXCED_RANGE;
+    }
+    error = kernel32_file_store(path, work.info, size, &existed, &file);
+    if (error == ERROR_SUCCESS) {
+        kernel32_file_forget(&file);
+        (void) kernel32_named(FS_OP_SET_ATTRIBUTES, path, NULL, RECYCLE_FILE_ATTRIBUTES);
+    }
+
+    return error;
+}
+
+/* Files in every drive's bin. */
+static uint32_t bin_total(void)
+{
+    uint32_t total = 0;
+
+    for (uint32_t drive = 0; drive < DRIVE_LETTERS; drive++) {
+        RecycleHeader header;
+        uint32_t size = bin_load(letter_of(drive));
+
+        if (size != 0 && recycle_header_read(work.info, size, &header)) {
+            total += header.count;
+        }
+    }
+
+    return total;
+}
+
+/*
+ * A bin left with nothing in it takes its empty picture again (R11:2563-2568):
+ * true when it did, for the shell to be told once the call is done with the
+ * bin, so that it may ask what the bin holds then.
+ */
+static bool bin_left_empty(void)
+{
+    if (bin_total() != 0) {
+        return false;
+    }
+    bin_icon(false);
+
+    return true;
+}
+
+static void bin_done(bool emptied)
+{
+    work_busy = false;
+    if (emptied) {
+        shell32_tell_bin_icon(BIN_EMPTY_INDEX);
+    }
+}
+
+/* The record of a pick, found in its drive's INFO, which stays in work.info. */
+static bool bin_find(const BinPick *pick, uint32_t *size_out, uint32_t *position_out,
+                     RecycleRecord *record)
+{
+    RecycleHeader header;
+    uint32_t size = pick->drive < DRIVE_LETTERS ? bin_load(letter_of(pick->drive)) : 0;
+
+    if (size == 0 || !recycle_header_read(work.info, size, &header)) {
+        return false;
+    }
+    for (uint32_t position = 0; position < header.count; position++) {
+        if (recycle_record(work.info, size, position, record) && record->index == pick->index) {
+            *size_out = size;
+            *position_out = position;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/* The pick's record out of its INFO, the rest closing up. */
+static DWORD bin_forget(const BinPick *pick, uint32_t size, uint32_t position)
+{
+    return bin_store(letter_of(pick->drive), recycle_remove(work.info, size, position));
+}
+
+static bool read_request(DWORD pointer, BinRequest *request)
+{
+    if (!process_copy_in(request, (const void *) (uintptr_t) pointer, 2 * sizeof(uint32_t)) ||
+        request->count > BIN_PICKS_MAX) {
+        return false;
+    }
+
+    return process_copy_in(request->picks, (const void *) (uintptr_t) (pointer + 8),
+                           request->count * sizeof(BinPick));
+}
+
+/* Every folder of @p full's path that is gone made again, with no box (SB4:102-104). */
+static void make_folders_of(const char *full)
+{
+    char prefix[FILE_PATH_MAX];
+    uint32_t attributes = 0;
+
+    for (size_t at = 3; full[at] != '\0'; at++) {
+        if (full[at] != '\\') {
+            continue;
+        }
+        memcpy(prefix, full, at);
+        prefix[at] = '\0';
+        if (kernel32_served_attributes(prefix, &attributes) != ERROR_SUCCESS) {
+            (void) kernel32_named(FS_OP_MAKE_DIRECTORY, prefix, NULL, 0);
+        }
+    }
+}
+
+DWORD shell32_bin_list(DWORD buffer, DWORD capacity)
+{
+    uint32_t count = 0;
+
+    if (work_busy) {
+        return 0;
+    }
+    work_busy = true;
+    for (uint32_t drive = 0; drive < DRIVE_LETTERS; drive++) {
+        RecycleHeader header;
+        uint32_t size = bin_load(letter_of(drive));
+
+        if (size == 0 || !recycle_header_read(work.info, size, &header)) {
+            continue;
+        }
+        for (uint32_t position = 0; position < header.count; position++) {
+            RecycleRecord record;
+            BinItem item;
+            FsFindEntry entry;
+            char file[FILE_PATH_MAX];
+
+            if (!recycle_record(work.info, size, position, &record)) {
+                continue;
+            }
+            memset(&item, 0, sizeof(item));
+            memcpy(item.path, record.path, sizeof(item.path));
+            item.drive = record.drive;
+            item.index = record.index;
+            item.time_low = record.time_low;
+            item.time_high = record.time_high;
+            if (bin_file_of(&record, file) && kernel32_entry_of(file, &entry) == ERROR_SUCCESS) {
+                item.size = entry.size;
+            }
+            if ((count + 1) * sizeof(item) <= capacity &&
+                !process_copy_out((void *) (uintptr_t) (buffer + count * sizeof(item)), &item,
+                                  sizeof(item))) {
+                break;
+            }
+            count++;
+        }
+    }
+    work_busy = false;
+
+    return count;
+}
+
+/*
+ * Restore: each file back under its own name, a folder that is gone made
+ * again, and its record taken out. A name that is taken asks 1014, owned by
+ * the window given (SB4:111-154); No leaves that file in the bin. The
+ * read-only bit stays lost (SB5:299).
+ */
+DWORD shell32_bin_restore(DWORD pointer)
+{
+    BinRequest request;
+    OpState state = {0, false, false, false, false};
+    DWORD error = ERROR_SUCCESS;
+
+    if (!read_request(pointer, &request)) {
+        return ERROR_INVALID_PARAMETER;
+    }
+    if (work_busy) {
+        return ERROR_BUSY;
+    }
+    work_busy = true;
+    state.owner = request.owner;
+    for (uint32_t i = 0; i < request.count && error == ERROR_SUCCESS; i++) {
+        RecycleRecord record;
+        uint32_t size = 0;
+        uint32_t position = 0;
+        uint32_t attributes = 0;
+        char file[FILE_PATH_MAX];
+
+        if (!bin_find(&request.picks[i], &size, &position, &record) ||
+            !bin_file_of(&record, file)) {
+            continue;
+        }
+        make_folders_of(record.path);
+        if (kernel32_served_attributes(record.path, &attributes) == ERROR_SUCCESS) {
+            if (confirm(&state, BoxReplace, false, last_name(record.path), 1) != IDYES) {
+                continue;
+            }
+            (void) kernel32_named(FS_OP_SET_ATTRIBUTES, record.path, NULL, FILE_ATTRIBUTE_ARCHIVE);
+            (void) kernel32_named(FS_OP_DELETE, record.path, NULL, 0);
+            /* The box may have let another call in: the record is looked for again. */
+            if (!bin_find(&request.picks[i], &size, &position, &record)) {
+                continue;
+            }
+        }
+        error = kernel32_named(FS_OP_MOVE, file, record.path, 0);
+        if (error == ERROR_SUCCESS) {
+            error = bin_forget(&request.picks[i], size, position);
+        }
+    }
+    bin_done(bin_left_empty());
+
+    return error;
+}
+
+/* The box the bin's own deletes ask: one file by its name, several by their count. */
+static bool bin_confirmed(OpState *state, const BinRequest *request)
+{
+    char name[FILE_PATH_MAX] = "";
+    RecycleRecord record;
+    uint32_t size = 0;
+    uint32_t position = 0;
+
+    if (request->count == 1 && bin_find(&request->picks[0], &size, &position, &record)) {
+        shown_name(record.path, name, sizeof(name));
+    }
+
+    return confirm(state, request->count == 1 ? BoxFile : BoxMany, false, name, request->count) ==
+           IDYES;
+}
+
+/* Delete in the bin: the files go for good, after one box, and their records with them. */
+DWORD shell32_bin_delete(DWORD pointer)
+{
+    BinRequest request;
+    OpState state = {0, false, false, false, false};
+    DWORD error = ERROR_SUCCESS;
+
+    if (!read_request(pointer, &request) || request.count == 0) {
+        return ERROR_INVALID_PARAMETER;
+    }
+    if (work_busy) {
+        return ERROR_BUSY;
+    }
+    work_busy = true;
+    state.owner = request.owner;
+    if (!bin_confirmed(&state, &request)) {
+        work_busy = false;
+        return ERROR_CANCELLED;
+    }
+    for (uint32_t i = 0; i < request.count && error == ERROR_SUCCESS; i++) {
+        RecycleRecord record;
+        uint32_t size = 0;
+        uint32_t position = 0;
+        char file[FILE_PATH_MAX];
+
+        if (!bin_find(&request.picks[i], &size, &position, &record) ||
+            !bin_file_of(&record, file)) {
+            continue;
+        }
+        (void) kernel32_named(FS_OP_SET_ATTRIBUTES, file, NULL, FILE_ATTRIBUTE_ARCHIVE);
+        error = kernel32_named(FS_OP_DELETE, file, NULL, 0);
+        if (error == ERROR_SUCCESS) {
+            error = bin_forget(&request.picks[i], size, position);
+        }
+    }
+    bin_done(bin_left_empty());
+
+    return error;
+}
+
+/*
+ * Empty: after one box (1013, 12295's "delete these %1 items", for several;
+ * 1011 for one), INFO and every file of every drive's bin go, the folder and
+ * desktop.ini staying; numbering starts again at 0 (98S3:376-391; SW22:39-50).
+ */
+DWORD shell32_bin_empty(DWORD owner)
+{
+    OpState state = {owner, false, false, false, false};
+    BinRequest only = {owner, 1, {{0, 0}}};
+    uint32_t total;
+
+    if (work_busy) {
+        return ERROR_BUSY;
+    }
+    work_busy = true;
+    total = bin_total();
+    if (total == 0) {
+        work_busy = false;
+        return ERROR_SUCCESS;
+    }
+    if (total == 1) {
+        for (uint32_t drive = 0; drive < DRIVE_LETTERS; drive++) {
+            RecycleRecord record;
+            uint32_t size = bin_load(letter_of(drive));
+
+            if (size != 0 && recycle_record(work.info, size, 0, &record)) {
+                only.picks[0].drive = record.drive;
+                only.picks[0].index = record.index;
+                break;
+            }
+        }
+    } else {
+        only.count = total;
+    }
+    if (!bin_confirmed(&state, &only)) {
+        work_busy = false;
+        return ERROR_CANCELLED;
+    }
+    for (uint32_t drive = 0; drive < DRIVE_LETTERS; drive++) {
+        char pattern[16] = "X:\\RECYCLED\\*.*";
+        char bin[16] = "X:\\RECYCLED";
+        char file[FILE_PATH_MAX];
+        uint32_t count = 0;
+
+        if (!volume_exists((uint8_t) letter_of(drive))) {
+            continue;
+        }
+        pattern[0] = letter_of(drive);
+        bin[0] = letter_of(drive);
+        if (kernel32_list_entries(pattern, work.entries[0], OP_FOLDER_ENTRIES, &count) !=
+            ERROR_SUCCESS) {
+            continue;
+        }
+        for (uint32_t i = 0; i < count; i++) {
+            const char *name = work.entries[0][i].name;
+
+            if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0 ||
+                libk_strcasecmp(name, "desktop.ini") == 0 || !join(file, bin, name)) {
+                continue;
+            }
+            (void) kernel32_named(FS_OP_SET_ATTRIBUTES, file, NULL, FILE_ATTRIBUTE_ARCHIVE);
+            (void) kernel32_named(FS_OP_DELETE, file, NULL, 0);
+        }
+    }
+    bin_icon(false);
+    bin_done(true);
+
+    return ERROR_SUCCESS;
 }

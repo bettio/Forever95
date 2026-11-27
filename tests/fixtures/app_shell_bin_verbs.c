@@ -1,0 +1,315 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: this is a Windows program, not kernel code. It is built by a
+ * different compiler for a different target and keeps the Windows spelling of
+ * the API it calls.
+ *
+ * The Recycle Bin's verbs a shell reaches through SHELL32's private calls
+ * (ADR-229): three files sent to the bin are listed with their paths, places
+ * and own sizes; one is put back into a folder that has gone, which is made
+ * again, another onto a name that is taken, after its replace box says Yes;
+ * one is deleted for good after its box; and an Empty, after its box, leaves
+ * the bin with nothing, desktop.ini kept, its icon the empty one, and the next
+ * file numbered 0 again. Each box is answered with Enter from another thread.
+ * It reports what it found in its exit status (ADR-029).
+ */
+
+#include "app_checks.h"
+#include "app_support.h"
+
+#pragma pack(push, 1)
+typedef struct
+{
+    void *hwnd;
+    unsigned int wFunc;
+    const char *pFrom;
+    const char *pTo;
+    unsigned short fFlags;
+    int fAnyOperationsAborted;
+    void *hNameMappings;
+    const char *lpszProgressTitle;
+} SHFILEOPSTRUCTA;
+#pragma pack(pop)
+
+/* What the list call gives for each file: 280 bytes. */
+typedef struct
+{
+    char path[260];
+    unsigned long drive;
+    unsigned long index;
+    unsigned long time_low;
+    unsigned long time_high;
+    unsigned long size;
+} BinItem;
+
+typedef struct
+{
+    unsigned long drive;
+    unsigned long index;
+} BinPick;
+
+typedef struct
+{
+    void *owner;
+    unsigned long count;
+    BinPick picks[4];
+} BinRequest;
+
+__declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
+__declspec(dllimport) void *__stdcall CreateFileA(const char *lpFileName,
+                                                 unsigned long dwDesiredAccess,
+                                                 unsigned long dwShareMode, void *lpSecurity,
+                                                 unsigned long dwCreationDisposition,
+                                                 unsigned long dwFlagsAndAttributes,
+                                                 void *hTemplateFile);
+__declspec(dllimport) int __stdcall WriteFile(void *hFile, const void *lpBuffer,
+                                              unsigned long nNumberOfBytesToWrite,
+                                              unsigned long *lpNumberOfBytesWritten,
+                                              void *lpOverlapped);
+__declspec(dllimport) int __stdcall CloseHandle(void *hObject);
+__declspec(dllimport) int __stdcall CreateDirectoryA(const char *lpPathName, void *lpSecurity);
+__declspec(dllimport) int __stdcall RemoveDirectoryA(const char *lpPathName);
+__declspec(dllimport) unsigned long __stdcall GetFileAttributesA(const char *lpFileName);
+__declspec(dllimport) unsigned long __stdcall GetFileSize(void *hFile, unsigned long *lpHigh);
+__declspec(dllimport) void *__stdcall CreateThread(void *lpThreadAttributes,
+                                                  unsigned long dwStackSize,
+                                                  unsigned long(__stdcall *lpStartAddress)(void *),
+                                                  void *lpParameter, unsigned long dwCreationFlags,
+                                                  unsigned long *lpThreadId);
+__declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
+                                                                 unsigned long dwMilliseconds);
+__declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
+__declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName,
+                                                 const char *lpWindowName);
+__declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
+__declspec(dllimport) int __stdcall SetForegroundWindow(void *hWnd);
+__declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned char bScan,
+                                                 unsigned long dwFlags,
+                                                 unsigned long dwExtraInfo);
+__declspec(dllimport) int __stdcall SHFileOperationA(SHFILEOPSTRUCTA *lpFileOp);
+__declspec(dllimport) long __stdcall RegOpenKeyA(void *hKey, const char *lpSubKey, void **phkResult);
+__declspec(dllimport) long __stdcall RegQueryValueExA(void *hKey, const char *lpValueName,
+                                                     unsigned long *lpReserved,
+                                                     unsigned long *lpType, unsigned char *lpData,
+                                                     unsigned long *lpcbData);
+__declspec(dllimport) long __stdcall RegCloseKey(void *hKey);
+
+#define GENERIC_READ 0x80000000UL
+#define GENERIC_WRITE 0x40000000UL
+#define CREATE_ALWAYS 2UL
+#define OPEN_EXISTING 3UL
+#define NO_FILE 0xFFFFFFFFUL
+#define FO_DELETE 3U
+#define FOF_SILENT 0x0004U
+#define FOF_NOCONFIRMATION 0x0010U
+#define FOF_ALLOWUNDO 0x0040U
+#define VK_RETURN 0x0D
+#define KEYEVENTF_KEYUP 0x0002UL
+#define HKEY_CLASSES_ROOT ((void *) 0x80000000UL)
+#define ERROR_CANCELLED 1223UL
+
+#define SHELL_BIN_LIST 0xF019UL
+#define SHELL_BIN_RESTORE 0xF01AUL
+#define SHELL_BIN_DELETE 0xF01BUL
+#define SHELL_BIN_EMPTY 0xF01CUL
+
+#define DRIVE_C 2UL
+
+static BinItem items[8];
+
+static unsigned long private_call(unsigned long id, unsigned long first, unsigned long second)
+{
+    __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(first), "+d"(second) : : "memory");
+
+    return id;
+}
+
+static int same(const char *left, const char *right)
+{
+    while (*left != '\0' && *left == *right) {
+        left++;
+        right++;
+    }
+
+    return *left == *right;
+}
+
+static int make_file(const char *path, unsigned long size)
+{
+    static const char bytes[32] = "abcdefghijklmnopqrstuvwxyz01234";
+    unsigned long written = 0;
+    void *file = CreateFileA(path, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0);
+
+    if (file == (void *) -1) {
+        return 0;
+    }
+    WriteFile(file, bytes, size, &written, 0);
+    CloseHandle(file);
+
+    return written == size;
+}
+
+static unsigned long size_of(const char *path)
+{
+    void *file = CreateFileA(path, GENERIC_READ, 0, 0, OPEN_EXISTING, 0, 0);
+    unsigned long size;
+
+    if (file == (void *) -1) {
+        return NO_FILE;
+    }
+    size = GetFileSize(file, 0);
+    CloseHandle(file);
+
+    return size;
+}
+
+static int recycle(const char *path)
+{
+    SHFILEOPSTRUCTA operation = {0};
+
+    operation.wFunc = FO_DELETE;
+    operation.pFrom = path;
+    operation.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT;
+
+    return SHFileOperationA(&operation) == 0;
+}
+
+/* The bin's icon: the class's DefaultIcon's default value, ",31" empty and ",32" full. */
+static int icon_is(char last)
+{
+    void *key = 0;
+    unsigned char value[128];
+    unsigned long size = sizeof(value);
+    unsigned long type = 0;
+    int right = 0;
+
+    if (RegOpenKeyA(HKEY_CLASSES_ROOT,
+                    "CLSID\\{645FF040-5081-101B-9F08-00AA002F954E}\\DefaultIcon",
+                    &key) == 0) {
+        if (RegQueryValueExA(key, 0, 0, &type, value, &size) == 0 && size >= 3) {
+            right = value[size - 2] == (unsigned char) last;
+        }
+        RegCloseKey(key);
+    }
+
+    return right;
+}
+
+/* Each box the calls ask is answered with Enter, its default Yes, as the keyboard gives it. */
+static volatile int answering = 1;
+
+static unsigned long __stdcall answerer(void *parameter)
+{
+    (void) parameter;
+    while (answering) {
+        void *box = FindWindowA("#32770", 0);
+
+        if (box != 0 && IsWindowVisible(box)) {
+            SetForegroundWindow(box);
+            Sleep(100);
+            keybd_event(VK_RETURN, 0, 0, 0);
+            keybd_event(VK_RETURN, 0, KEYEVENTF_KEYUP, 0);
+            Sleep(300);
+        }
+        Sleep(20);
+    }
+
+    return 0;
+}
+
+static unsigned long list(void)
+{
+    return private_call(SHELL_BIN_LIST, (unsigned long) items, sizeof(items));
+}
+
+static const BinItem *item_named(unsigned long count, const char *path)
+{
+    for (unsigned long index = 0; index < count && index < 8; index++) {
+        if (same(items[index].path, path)) {
+            return &items[index];
+        }
+    }
+
+    return 0;
+}
+
+static unsigned long pick(unsigned long id, const BinItem *item)
+{
+    BinRequest request = {0, 1, {{0, 0}}};
+
+    request.picks[0].drive = item->drive;
+    request.picks[0].index = item->index;
+
+    return private_call(id, (unsigned long) &request, 0);
+}
+
+void mainCRTStartup(void)
+{
+    unsigned long checks = 0;
+    unsigned long id = 0;
+    unsigned long count;
+    void *thread;
+
+    CreateDirectoryA("C:\\BIN", 0);
+    CreateDirectoryA("C:\\BIN\\SUB", 0);
+    make_file("C:\\BIN\\ONE.TXT", 10);
+    make_file("C:\\BIN\\SUB\\TWO.TXT", 20);
+    make_file("C:\\BIN\\THREE", 5);
+    thread = CreateThread(0, 0, answerer, 0, 0, &id);
+
+    /* Three files into the bin: each listed with its path, its place and its own size. */
+    recycle("C:\\BIN\\ONE.TXT\0");
+    recycle("C:\\BIN\\SUB\\TWO.TXT\0");
+    recycle("C:\\BIN\\THREE\0");
+    count = list();
+
+    const BinItem *one = item_named(count, "C:\\BIN\\ONE.TXT");
+    const BinItem *two = item_named(count, "C:\\BIN\\SUB\\TWO.TXT");
+    const BinItem *three = item_named(count, "C:\\BIN\\THREE");
+
+    if (count == 3 && one != 0 && two != 0 && three != 0 && one->drive == DRIVE_C &&
+        one->index == 0 && two->index == 1 && three->index == 2 && one->size == 10 &&
+        two->size == 20 && three->size == 5 && (one->time_low != 0 || one->time_high != 0) &&
+        icon_is('2')) {
+        checks |= APP_BIN_VERBS_LIST;
+    }
+
+    /* Back into a folder that has gone, made again; and onto a name taken, after the box. */
+    BinItem kept_one = *one;
+    BinItem kept_two = *two;
+    BinItem kept_three = *three;
+
+    RemoveDirectoryA("C:\\BIN\\SUB");
+    make_file("C:\\BIN\\ONE.TXT", 3);
+    if (pick(SHELL_BIN_RESTORE, &kept_two) == 0 && size_of("C:\\BIN\\SUB\\TWO.TXT") == 20 &&
+        pick(SHELL_BIN_RESTORE, &kept_one) == 0 && size_of("C:\\BIN\\ONE.TXT") == 10 &&
+        list() == 1) {
+        checks |= APP_BIN_VERBS_RESTORE;
+    }
+
+    /* For good, after its box: the bin is empty again, and so is its icon. */
+    if (pick(SHELL_BIN_DELETE, &kept_three) == 0 && list() == 0 &&
+        GetFileAttributesA("C:\\RECYCLED\\DC2") == NO_FILE && icon_is('1')) {
+        checks |= APP_BIN_VERBS_DELETE;
+    }
+
+    /* Empty: everything goes after one box, desktop.ini stays, and numbering starts again. */
+    recycle("C:\\BIN\\ONE.TXT\0");
+    recycle("C:\\BIN\\SUB\\TWO.TXT\0");
+    if (list() == 2 && icon_is('2') &&
+        private_call(SHELL_BIN_EMPTY, 0, 0) == 0 && list() == 0 && icon_is('1') &&
+        GetFileAttributesA("C:\\RECYCLED\\INFO") == NO_FILE &&
+        GetFileAttributesA("C:\\RECYCLED\\desktop.ini") != NO_FILE &&
+        make_file("C:\\BIN\\FOUR.TXT", 4) && recycle("C:\\BIN\\FOUR.TXT\0") &&
+        GetFileAttributesA("C:\\RECYCLED\\DC0.TXT") != NO_FILE) {
+        checks |= APP_BIN_VERBS_EMPTY;
+    }
+
+    answering = 0;
+    WaitForSingleObject(thread, 2000);
+    CloseHandle(thread);
+    ExitProcess(APP_CHECKS_STATUS(checks));
+}

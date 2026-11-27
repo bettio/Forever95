@@ -168,6 +168,12 @@ uint32_t shell32_read_list(DWORD pidl, uint8_t *out, uint32_t capacity);
  */
 bool shell32_list_path(DWORD pidl, char path[FILE_PATH_MAX]);
 
+/** @brief The Recycle Bin's verbs, private calls 0xF019-0xF01C (ADR-229, user_startup.h) */
+DWORD shell32_bin_list(DWORD buffer, DWORD capacity);
+DWORD shell32_bin_restore(DWORD request);
+DWORD shell32_bin_delete(DWORD request);
+DWORD shell32_bin_empty(DWORD owner);
+
 /**
  * @brief Tell the shell that the Recycle Bin's icon changed, its DefaultIcon now
  *        @p index (SHCNE_UPDATEIMAGE, as SHChangeNotify tells it, ADR-228)

@@ -178,6 +178,7 @@
 #define USER_THREAD_QUEUES_SUITE "user.thread_queues"
 #define GUI_DEFAULT_PLACE_SUITE "gui.default_place"
 #define GUI_SHELL_FOLDERS_SUITE "gui.shell_folders"
+#define SHELL_BIN_VERBS_SUITE "shell.bin_verbs"
 #define GUI_CLOSE_WINDOW_SUITE "gui.close_window"
 #define GUI_ACTIVATION_SUITE "gui.activation"
 #define GUI_SHELL_HOOK_SUITE "gui.shell_hook"
@@ -4486,6 +4487,18 @@ static void run_shell_folders_checks(const SuiteContext *context)
 
     run_volume_checks(context, folder_checks, sizeof(folder_checks) / sizeof(folder_checks[0]), 2,
                       false);
+}
+
+static void run_bin_verbs_checks(const SuiteContext *context)
+{
+    static const AppCheck bin_checks[] = {
+        {"bin_verbs_list", APP_BIN_VERBS_LIST},
+        {"bin_verbs_restore", APP_BIN_VERBS_RESTORE},
+        {"bin_verbs_delete", APP_BIN_VERBS_DELETE},
+        {"bin_verbs_empty", APP_BIN_VERBS_EMPTY},
+    };
+
+    run_volume_checks(context, bin_checks, sizeof(bin_checks) / sizeof(bin_checks[0]), 2, false);
 }
 
 static void run_activation_checks(const SuiteContext *context)
@@ -9979,6 +9992,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_default_place_checks(context);
     } else if (strcmp(name, GUI_SHELL_FOLDERS_SUITE) == 0) {
         run_shell_folders_checks(context);
+    } else if (strcmp(name, SHELL_BIN_VERBS_SUITE) == 0) {
+        run_bin_verbs_checks(context);
     } else if (strcmp(name, GUI_CLOSE_WINDOW_SUITE) == 0) {
         run_close_window_checks(context);
     } else if (strcmp(name, GUI_ACTIVATION_SUITE) == 0) {
