@@ -34,8 +34,6 @@
 #define HWND_TOPMOST ((HWND) -1)
 #define SWP_SHOWWINDOW 0x0040U
 
-static char tip_text[TIP_TEXT];
-
 static int text_length(const char *text)
 {
     int length = 0;
@@ -54,6 +52,10 @@ static LRESULT WINAPI tip_procedure(HWND hwnd, UINT message, WPARAM wparam, LPAR
         HDC dc = BeginPaint(hwnd, &paint);
         RECT inside;
         HGDIOBJ old = SelectObject(dc, GetStockObject(DEFAULT_GUI_FONT));
+        /* Each tip's text is its window's own, so tips on several threads share nothing. */
+        char tip_text[TIP_TEXT];
+
+        GetWindowTextA(hwnd, tip_text, TIP_TEXT);
 
         GetClientRect(hwnd, &inside);
         FillRect(dc, &inside, GetSysColorBrush(COLOR_INFOBK));
@@ -94,17 +96,14 @@ void tips_show(HWND tip, const char *text, int x, int tool_top)
 {
     HDC dc = GetDC(tip);
     HGDIOBJ old = SelectObject(dc, GetStockObject(DEFAULT_GUI_FONT));
-    int length = 0;
+    int length = text_length(text);
     SIZE size;
     int width;
 
-    for (; text[length] != '\0' && length < TIP_TEXT - 1; length++) {
-        tip_text[length] = text[length];
-    }
-    tip_text[length] = '\0';
+    SetWindowTextA(tip, text);
     size.cx = 0;
     size.cy = 0;
-    GetTextExtentPoint32A(dc, tip_text, length, &size);
+    GetTextExtentPoint32A(dc, text, length < TIP_TEXT ? length : TIP_TEXT - 1, &size);
     SelectObject(dc, old);
     ReleaseDC(tip, dc);
 

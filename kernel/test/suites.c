@@ -191,6 +191,7 @@
 #define GUI_VIEWS_LABEL_SUITE "gui.views_label"
 #define GUI_VIEWS_SELECT_SUITE "gui.views_select"
 #define GUI_VIEWS_ARRANGE_SUITE "gui.views_arrange"
+#define GUI_VIEWS_THREADS_SUITE "gui.views_threads"
 #define GUI_DESKTOP_FILES_SUITE "gui.desktop_files"
 #define GUI_TRAY_PROTOCOL_SUITE "gui.tray_protocol"
 #define GUI_MIN_RECT_SUITE "gui.min_rect"
@@ -4723,6 +4724,16 @@ static void run_views_select_checks(const SuiteContext *context)
 
     run_self_checking_application(context, views_checks,
                                   sizeof(views_checks) / sizeof(views_checks[0]));
+}
+
+static void run_views_threads_checks(const SuiteContext *context)
+{
+    static const AppCheck thread_checks[] = {
+        {"views_threads_lists", APP_VIEWS_THREADS_LISTS},
+    };
+
+    run_self_checking_application(context, thread_checks,
+                                  sizeof(thread_checks) / sizeof(thread_checks[0]));
 }
 
 static void run_views_arrange_checks(const SuiteContext *context)
@@ -10018,6 +10029,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_views_select_checks(context);
     } else if (strcmp(name, GUI_VIEWS_ARRANGE_SUITE) == 0) {
         run_views_arrange_checks(context);
+    } else if (strcmp(name, GUI_VIEWS_THREADS_SUITE) == 0) {
+        run_views_threads_checks(context);
     } else if (strcmp(name, GUI_DESKTOP_FILES_SUITE) == 0) {
         run_desktop_files_checks(context);
     } else if (strcmp(name, GUI_TRAY_PROTOCOL_SUITE) == 0) {

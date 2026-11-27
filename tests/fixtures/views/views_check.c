@@ -514,6 +514,81 @@ static BOOL corner_is(HWND list, int item, int x, int y)
  * lined up as Windows 95 lined them; an item made then taking the first free
  * cell; Arrange putting every item back in grid order.
  */
+/*
+ * Lists on three threads at once, eight a thread three times over, more than
+ * the eight the views once kept for a whole process: each made, filled, lined
+ * up, arranged and destroyed while the other threads do the same (ADR-219,
+ * folders2's windows, a thread each).
+ */
+#define THREADS 3
+#define THREAD_LISTS 8
+#define THREAD_ROUNDS 3
+#define THREAD_ITEMS 12
+
+static volatile int thread_right[THREADS];
+
+static DWORD WINAPI lists_thread(void *parameter)
+{
+    int which = (int) parameter;
+    HINSTANCE instance = GetModuleHandleA(0);
+    HICON icon = LoadIconA(0, (const char *) 32512);
+    int right = 1;
+    char name[32];
+
+    for (int round = 0; round < THREAD_ROUNDS; round++) {
+        HWND frame = CreateWindowExA(0, "ViewsCheck", "lists", WS_POPUP, 0, 0, 640, 480, 0, 0,
+                                     instance, 0);
+        HWND lists[THREAD_LISTS];
+
+        for (int index = 0; index < THREAD_LISTS; index++) {
+            lists[index] = CreateWindowExA(0, "SysListView32", "", FOLDER_STYLE, 0, 0, WIDTH,
+                                           HEIGHT, frame, (HMENU) (index + 1), instance, 0);
+            if (lists[index] == 0) {
+                right = 0;
+                continue;
+            }
+            for (int item = 0; item < THREAD_ITEMS; item++) {
+                wsprintfA(name, "Thread %d item %d", which, item);
+                listview_add(lists[index], name, icon, item);
+            }
+            SendMessageA(lists[index], LVM_ARRANGE, LVA_SNAPTOGRID, 0);
+            SendMessageA(lists[index], LVM_ARRANGE, LVA_DEFAULT, 0);
+            if (SendMessageA(lists[index], LVM_GETITEMCOUNT, 0, 0) != THREAD_ITEMS) {
+                right = 0;
+            }
+        }
+        DestroyWindow(frame);
+    }
+    thread_right[which] = right;
+
+    return 0;
+}
+
+static void threads_check(void)
+{
+    unsigned long checks = 0;
+    HANDLE threads[THREADS];
+    DWORD id = 0;
+    int right = 1;
+
+    for (int which = 0; which < THREADS; which++) {
+        threads[which] = CreateThread(0, 0, lists_thread, (void *) which, 0, &id);
+    }
+    for (int which = 0; which < THREADS; which++) {
+        if (threads[which] == 0 || WaitForSingleObject(threads[which], 20000) != 0 ||
+            !thread_right[which]) {
+            right = 0;
+        }
+        if (threads[which] != 0) {
+            CloseHandle(threads[which]);
+        }
+    }
+    if (right) {
+        checks |= APP_VIEWS_THREADS_LISTS;
+    }
+    ExitProcess(APP_CHECKS_STATUS(checks));
+}
+
 static void arranging(HINSTANCE instance, HWND frame)
 {
     static const POINT moved[6] = {{141, 97},  {266, 202}, {433, 40},
@@ -620,6 +695,9 @@ void WinMainCRTStartup(void)
     }
     if (has_word("/arrange")) {
         arranging(instance, frame);
+    }
+    if (has_word("/threads")) {
+        threads_check();
     }
 
     HWND folder = CreateWindowExA(0, "SysListView32", "", FOLDER_STYLE, 0, 0, WIDTH, HEIGHT, frame,

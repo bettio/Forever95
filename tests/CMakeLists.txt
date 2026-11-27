@@ -12468,6 +12468,24 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Lists on three threads at once, eight a thread three times over, as
+    # folder windows on threads of their own will hold them (ADR-219).
+    forever95_add_qemu_test(
+        NAME gui.views_threads
+        APP "${views_check_program}"
+        ARGS /threads
+        LABELS "gui;thread"
+        EXPECT
+            "TEST_BEGIN: gui.views_threads"
+            "CHECK: views_threads_lists PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # DDE between processes: an execute's command and a request's answer
     # carried in blocks between a DDEML client and a raw server in another
     # process, and the acknowledgement naming the client's own block (ADR-208).

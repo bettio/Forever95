@@ -9,3 +9,6 @@ HeapReAlloc@16
 GetCommandLineA@0
 GetTickCount@0
 Sleep@4
+CreateThread@24
+WaitForSingleObject@8
+CloseHandle@4

@@ -20,10 +20,9 @@
 
 #include "views.h"
 
-#define HEADER_VIEWS 8
 #define HEADER_ITEMS 8
 #define HEADER_TEXT 32
-#define WINDOW_HEADER_SLOT 0
+#define WINDOW_HEADER_STATE 0
 /* Its height (SW13:225: the first row at 17). */
 #define HEADER_HEIGHT 17
 /* How near a divider a press takes it rather than the column (PROVISIONAL: unmeasured). */
@@ -67,15 +66,12 @@ typedef struct
     int pressed;
 } Header;
 
-static Header headers[HEADER_VIEWS];
-
+/* Each header's state is its own, in the process heap, found through its window. */
 static Header *header_of(HWND window)
 {
-    LONG slot = GetWindowLongA(window, WINDOW_HEADER_SLOT);
+    Header *header = (Header *) GetWindowLongA(window, WINDOW_HEADER_STATE);
 
-    return slot > 0 && slot <= HEADER_VIEWS && headers[slot - 1].window == window
-               ? &headers[slot - 1]
-               : 0;
+    return header != 0 && header->window == window ? header : 0;
 }
 
 static void copy_text(char *to, const char *from, int size)
@@ -306,17 +302,20 @@ static LRESULT WINAPI header_procedure(HWND window, UINT message, WPARAM wparam,
     int x = (short) (lparam & 0xFFFF);
 
     if (message == WM_CREATE) {
-        for (int slot = 0; slot < HEADER_VIEWS; slot++) {
-            if (headers[slot].window == 0) {
-                headers[slot].window = window;
-                headers[slot].count = 0;
-                headers[slot].tracking = -1;
-                headers[slot].pressed = -1;
-                SetWindowLongA(window, WINDOW_HEADER_SLOT, slot + 1);
-                return 0;
-            }
+        Header *made = HeapAlloc(GetProcessHeap(), 0, sizeof(Header));
+        char *fill = (char *) made;
+
+        if (made == 0) {
+            return -1;
         }
-        return -1;
+        for (unsigned index = 0; index < sizeof(Header); index++) {
+            fill[index] = 0;
+        }
+        made->window = window;
+        made->tracking = -1;
+        made->pressed = -1;
+        SetWindowLongA(window, WINDOW_HEADER_STATE, (LONG) made);
+        return 0;
     }
     if (header == 0) {
         return DefWindowProcA(window, message, wparam, lparam);
@@ -324,7 +323,8 @@ static LRESULT WINAPI header_procedure(HWND window, UINT message, WPARAM wparam,
 
     switch (message) {
     case WM_DESTROY:
-        header->window = 0;
+        SetWindowLongA(window, WINDOW_HEADER_STATE, 0);
+        HeapFree(GetProcessHeap(), 0, header);
         return 0;
     case WM_PAINT:
         paint(header);

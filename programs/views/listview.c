@@ -26,7 +26,6 @@
 
 #include "icon_layout.h"
 
-#define LIST_VIEWS 8
 /* Items are kept in the process heap, grown this many at a time. */
 #define LIST_GROWTH 32
 #define LIST_TEXT 64
@@ -69,7 +68,7 @@
 #define SW_SHOWNA 8
 /* How far a line of the scroll bar moves the items (PROVISIONAL: unmeasured). */
 #define LIST_LINE 15
-#define WINDOW_LIST_SLOT 0
+#define WINDOW_LIST_STATE 0
 
 #define COLOR_BACKGROUND 1
 #define WHITE_BRUSH 0
@@ -137,14 +136,16 @@ typedef struct
     DWORD typed_at;
 } ListView;
 
-static ListView lists[LIST_VIEWS];
-
+/*
+ * Each list's state is its own, in the process heap and found through its
+ * window, so lists on several threads, each a folder window's, never share
+ * anything (ADR-219).
+ */
 static ListView *list_of(HWND window)
 {
-    LONG slot = GetWindowLongA(window, WINDOW_LIST_SLOT);
+    ListView *list = (ListView *) GetWindowLongA(window, WINDOW_LIST_STATE);
 
-    return slot > 0 && slot <= LIST_VIEWS && lists[slot - 1].window == window ? &lists[slot - 1]
-                                                                              : 0;
+    return list != 0 && list->window == window ? list : 0;
 }
 
 static int text_length(const char *text)
@@ -845,11 +846,14 @@ static BOOL any_placed(const ListView *list)
 static void arrange(ListView *list, UINT how)
 {
     if (how == LVA_SNAPTOGRID && list->count > 0) {
-        static IconLayoutPoint corners[256];
-        static IconLayoutPoint lined[256];
-        int count = list->count < 256 ? list->count : 256;
+        int count = list->count;
+        IconLayoutPoint *corners = HeapAlloc(GetProcessHeap(), 0, 2 * count * sizeof(*corners));
+        IconLayoutPoint *lined = corners + count;
         BOOL columns = (GetWindowLongA(list->window, -16) & LVS_ALIGNLEFT) != 0;
 
+        if (corners == 0) {
+            return;
+        }
         for (int index = 0; index < count; index++) {
             corners[index].x = list->items[index].place.icon.left;
             corners[index].y = list->items[index].place.icon.top + list->scroll;
@@ -860,6 +864,7 @@ static void arrange(ListView *list, UINT how)
             list->items[index].at_x = lined[index].x - ICON_LAYOUT_SLOT_X;
             list->items[index].at_y = lined[index].y - ICON_LAYOUT_SLOT_Y;
         }
+        HeapFree(GetProcessHeap(), 0, corners);
     } else {
         for (int index = 0; index < list->count; index++) {
             list->items[index].placed = FALSE;
@@ -875,15 +880,18 @@ static void arrange(ListView *list, UINT how)
  */
 static void place_new(ListView *list, ListItem *item)
 {
-    static IconLayoutPoint taken[256];
+    IconLayoutPoint *taken = HeapAlloc(GetProcessHeap(), 0, (list->count + 1) * sizeof(*taken));
     RECT client;
     BOOL columns = (GetWindowLongA(list->window, -16) & LVS_ALIGNLEFT) != 0;
     int count = 0;
     int x = 0;
     int y = 0;
 
+    if (taken == 0) {
+        return;
+    }
     GetClientRect(list->window, &client);
-    for (int index = 0; index < list->count && count < 256; index++) {
+    for (int index = 0; index < list->count; index++) {
         if (&list->items[index] != item) {
             taken[count].x = list->items[index].place.cell.left;
             taken[count].y = list->items[index].place.cell.top + list->scroll;
@@ -893,6 +901,7 @@ static void place_new(ListView *list, ListItem *item)
     icon_layout_first_free(taken, (DWORD) count, columns,
                            columns ? client.bottom - client.top : client.right - client.left, &x,
                            &y);
+    HeapFree(GetProcessHeap(), 0, taken);
     item->placed = TRUE;
     item->at_x = x;
     item->at_y = y;
@@ -1010,15 +1019,12 @@ static void end_edit(ListView *list, BOOL keep)
     }
 }
 
+/* The list whose label @p edit is: its parent's. */
 static ListView *list_editing(HWND edit)
 {
-    for (int slot = 0; slot < LIST_VIEWS; slot++) {
-        if (lists[slot].window != 0 && lists[slot].edit == edit) {
-            return &lists[slot];
-        }
-    }
+    ListView *list = list_of(GetParent(edit));
 
-    return 0;
+    return list != 0 && list->edit == edit ? list : 0;
 }
 
 /* The edit's keys: Enter keeps the text, Esc drops it; leaving it keeps it. */
@@ -1351,30 +1357,23 @@ static LRESULT WINAPI list_procedure(HWND window, UINT message, WPARAM wparam, L
     ListView *list = list_of(window);
 
     if (message == WM_CREATE) {
-        for (int slot = 0; slot < LIST_VIEWS; slot++) {
-            if (lists[slot].window == 0) {
-                lists[slot].window = window;
-                lists[slot].count = 0;
-                lists[slot].capacity = 0;
-                lists[slot].items = 0;
-                lists[slot].scroll = 0;
-                lists[slot].height = 0;
-                lists[slot].focused = -1;
-                lists[slot].edit = 0;
-                lists[slot].editing = -1;
-                lists[slot].edit_procedure = 0;
-                lists[slot].banding = FALSE;
-                lists[slot].typed_length = 0;
-                lists[slot].typed_at = 0;
-                SetWindowLongA(window, WINDOW_LIST_SLOT, slot + 1);
-                /* Explorer's list keeps a hidden header beside it (SD:24-25). */
-                lists[slot].header =
-                    CreateWindowExA(0, "SysHeader32", "", 0x400000C2UL, 0, 0, 0, 0, window, 0,
-                                    (HINSTANCE) GetWindowLongA(window, -6), 0);
-                return 0;
-            }
+        ListView *made = HeapAlloc(GetProcessHeap(), 0, sizeof(ListView));
+        char *fill = (char *) made;
+
+        if (made == 0) {
+            return -1;
         }
-        return -1;
+        for (unsigned index = 0; index < sizeof(ListView); index++) {
+            fill[index] = 0;
+        }
+        made->window = window;
+        made->focused = -1;
+        made->editing = -1;
+        SetWindowLongA(window, WINDOW_LIST_STATE, (LONG) made);
+        /* Explorer's list keeps a hidden header beside it (SD:24-25). */
+        made->header = CreateWindowExA(0, "SysHeader32", "", 0x400000C2UL, 0, 0, 0, 0, window, 0,
+                                       (HINSTANCE) GetWindowLongA(window, -6), 0);
+        return 0;
     }
     if (list == 0) {
         return DefWindowProcA(window, message, wparam, lparam);
@@ -1382,12 +1381,11 @@ static LRESULT WINAPI list_procedure(HWND window, UINT message, WPARAM wparam, L
 
     switch (message) {
     case WM_DESTROY:
-        list->edit = 0;
         if (list->items != 0) {
             HeapFree(GetProcessHeap(), 0, list->items);
         }
-        list->items = 0;
-        list->window = 0;
+        SetWindowLongA(window, WINDOW_LIST_STATE, 0);
+        HeapFree(GetProcessHeap(), 0, list);
         return 0;
     case WM_SIZE:
         lay_out(list);

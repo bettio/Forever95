@@ -1401,6 +1401,9 @@
 #define APP_VIEWS_SELECT_TYPED 0x0004
 #define APP_VIEWS_SELECT_AGAIN 0x0008
 
+/* gui.views_threads: lists on several threads at once (ADR-219, folders2). */
+#define APP_VIEWS_THREADS_LISTS 0x0001
+
 /* gui.views_arrange: places given, Line up, a new item's cell, Arrange (ADR-219). */
 #define APP_VIEWS_ARRANGE_PLACED 0x0001
 #define APP_VIEWS_ARRANGE_LINED 0x0002
