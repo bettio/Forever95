@@ -619,39 +619,13 @@ static void merge_files(void)
     }
 }
 
-/* The watcher's thread: each change of the desktop folder's names told to the desktop. */
-static DWORD WINAPI watch_thread(void *parameter)
-{
-    HANDLE change = (HANDLE) parameter;
-
-    while (WaitForSingleObject(change, 0xFFFFFFFFUL) == WAIT_OBJECT_0 &&
-           FindNextChangeNotification(change)) {
-        PostMessageA(desktop, WM_DESKTOP_CHANGED, 0, 0);
-    }
-    FindCloseChangeNotification(change);
-
-    return 0;
-}
-
 void shell_desktop_watch(void)
 {
-    HANDLE change = desktop_folder[0] != '\0'
-                        ? FindFirstChangeNotificationA(desktop_folder, FALSE,
-                                                       FILE_NOTIFY_CHANGE_FILE_NAME |
-                                                           FILE_NOTIFY_CHANGE_DIR_NAME)
-                        : INVALID_HANDLE_VALUE;
-    DWORD id = 0;
-    HANDLE thread;
+    HANDLE change;
 
-    if (change == INVALID_HANDLE_VALUE) {
-        return;
+    if (desktop_folder[0] != '\0') {
+        shell_folders_watch(desktop_folder, desktop, WM_DESKTOP_CHANGED, &change);
     }
-    thread = CreateThread(0, 0, watch_thread, change, 0, &id);
-    if (thread == 0) {
-        FindCloseChangeNotification(change);
-        return;
-    }
-    CloseHandle(thread);
 }
 
 static LRESULT WINAPI desktop_procedure(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)

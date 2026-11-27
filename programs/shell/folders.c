@@ -26,6 +26,8 @@
 
 /* As many as the threads a process may have, less the shell's and its watcher's (PROVISIONAL). */
 #define FOLDERS_MAX 30
+/* The folders watched for their names: every window's and the desktop's. */
+#define WATCHED_MAX (FOLDERS_MAX + 1)
 /* A folder window's thread's stack: what the views and the boxes need. */
 #define FOLDER_STACK 65536UL
 /* How long CreateGroup's opener waits for the window it asked for (PROVISIONAL). */
@@ -44,6 +46,25 @@ typedef struct
 static FolderSlot slots[FOLDERS_MAX];
 static CRITICAL_SECTION lock;
 static HINSTANCE folders_instance;
+
+/*
+ * The change handles one thread waits on for every folder window and the
+ * desktop, each change posted to its window, so that the windows' threads
+ * wait in GetMessage: a send from another program wakes such a thread at
+ * once, where MsgWaitForMultipleObjects looks once a tick (ADR-227).
+ */
+typedef struct
+{
+    HANDLE change;
+    HWND window;
+    UINT message;
+    /* Taken out: the watcher closes it once it no longer waits on it. */
+    BOOL leaving;
+} Watched;
+
+static Watched watched[WATCHED_MAX];
+static int watched_count;
+static HANDLE rearm;
 
 static int text_length(const char *text)
 {
@@ -346,10 +367,95 @@ LRESULT shell_folders_copydata(const COPYDATASTRUCT *copy)
     return shell_folders_open(path, (int) words[0], FALSE) ? TRUE : FALSE;
 }
 
+static DWORD WINAPI watcher_thread(void *parameter)
+{
+    HANDLE handles[WATCHED_MAX + 1];
+    HWND windows[WATCHED_MAX];
+    UINT messages[WATCHED_MAX];
+
+    (void) parameter;
+    for (;;) {
+        int count = 0;
+
+        EnterCriticalSection(&lock);
+        for (int index = 0; index < watched_count;) {
+            if (watched[index].leaving) {
+                FindCloseChangeNotification(watched[index].change);
+                watched[index] = watched[--watched_count];
+                continue;
+            }
+            handles[1 + count] = watched[index].change;
+            windows[count] = watched[index].window;
+            messages[count] = watched[index].message;
+            count++;
+            index++;
+        }
+        LeaveCriticalSection(&lock);
+        handles[0] = rearm;
+
+        DWORD woke = WaitForMultipleObjects((DWORD) count + 1, handles, FALSE, 0xFFFFFFFFUL);
+        int index = (int) (woke - WAIT_OBJECT_0) - 1;
+
+        if (woke == WAIT_FAILED) {
+            return 0;
+        }
+        if (index >= 0 && index < count) {
+            FindNextChangeNotification(handles[1 + index]);
+            PostMessageA(windows[index], messages[index], 0, 0);
+        }
+    }
+}
+
+BOOL shell_folders_watch(const char *path, HWND window, UINT message, HANDLE *change)
+{
+    *change = FindFirstChangeNotificationA(
+        path, FALSE, FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME);
+    if (*change == INVALID_HANDLE_VALUE) {
+        return FALSE;
+    }
+    EnterCriticalSection(&lock);
+    if (watched_count == WATCHED_MAX) {
+        LeaveCriticalSection(&lock);
+        FindCloseChangeNotification(*change);
+        *change = INVALID_HANDLE_VALUE;
+        return FALSE;
+    }
+    watched[watched_count].change = *change;
+    watched[watched_count].window = window;
+    watched[watched_count].message = message;
+    watched[watched_count].leaving = FALSE;
+    watched_count++;
+    LeaveCriticalSection(&lock);
+    SetEvent(rearm);
+
+    return TRUE;
+}
+
+void shell_folders_unwatch(HANDLE change)
+{
+    EnterCriticalSection(&lock);
+    for (int index = 0; index < watched_count; index++) {
+        if (watched[index].change == change) {
+            watched[index].leaving = TRUE;
+        }
+    }
+    LeaveCriticalSection(&lock);
+    SetEvent(rearm);
+}
+
 BOOL shell_folders_start(HINSTANCE instance)
 {
+    DWORD id = 0;
+    HANDLE watcher;
+
     folders_instance = instance;
     InitializeCriticalSection(&lock);
+    rearm = CreateEventA(0, FALSE, FALSE, 0);
+    watcher = rearm != 0 ? CreateThread(0, 0, watcher_thread, 0, 0, &id) : 0;
+    if (watcher == 0) {
+        return FALSE;
+    }
+    CloseHandle(watcher);
     shell_icons_start();
     folder_streams_start();
 

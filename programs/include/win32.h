@@ -980,6 +980,7 @@ typedef struct
 #define FILE_NOTIFY_CHANGE_FILE_NAME 0x00000001UL
 #define FILE_NOTIFY_CHANGE_DIR_NAME 0x00000002UL
 #define QS_ALLINPUT 0x00FFU
+#define WAIT_FAILED 0xFFFFFFFFUL
 #define PM_REMOVE 0x0001U
 #define WM_QUIT 0x0012U
 #define VK_F5 0x74
@@ -989,6 +990,8 @@ __declspec(dllimport) HANDLE WINAPI FindFirstChangeNotificationA(const char *lpP
                                                                  DWORD dwNotifyFilter);
 __declspec(dllimport) BOOL WINAPI FindNextChangeNotification(HANDLE hChangeHandle);
 __declspec(dllimport) BOOL WINAPI FindCloseChangeNotification(HANDLE hChangeHandle);
+__declspec(dllimport) DWORD WINAPI WaitForMultipleObjects(DWORD nCount, const HANDLE *lpHandles,
+                                                          BOOL bWaitAll, DWORD dwMilliseconds);
 
 /* GetDiskFreeSpaceExA's counts, low half first. */
 typedef struct

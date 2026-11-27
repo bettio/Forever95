@@ -1995,8 +1995,7 @@ static LRESULT WINAPI folder_procedure(HWND window, UINT message, WPARAM wparam,
         show_status(made);
         made->change = INVALID_HANDLE_VALUE;
         if (made->kind == FolderFiles) {
-            made->change = FindFirstChangeNotificationA(
-                made->path, FALSE, FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME);
+            shell_folders_watch(made->path, window, WM_FOLDER_DISK, &made->change);
             SetTimer(window, GONE_TIMER, GONE_MS, 0);
         }
         return 0;
@@ -2093,6 +2092,9 @@ static LRESULT WINAPI folder_procedure(HWND window, UINT message, WPARAM wparam,
         DestroyWindow(window);
         return 0;
     case WM_DESTROY:
+        if (folder->change != INVALID_HANDLE_VALUE) {
+            shell_folders_unwatch(folder->change);
+        }
         SetWindowLongA(window, WINDOW_FOLDER_STATE, 0);
         free_items(folder);
         if (folder->own_icons && folder->small_icon != 0) {
@@ -2231,33 +2233,14 @@ HWND folder_window_make(HINSTANCE instance, const FolderOpen *open)
     return window;
 }
 
-/*
- * The thread's messages, and its folder's changes, until WM_QUIT. The change
- * handle is the loop's to close: the window, and its state, are gone first.
- */
+/* The thread's messages until WM_QUIT; its folder's changes come as messages too. */
 void folder_window_loop(HWND window)
 {
-    Folder *folder = folder_of(window);
-    HANDLE change = folder != 0 ? folder->change : INVALID_HANDLE_VALUE;
-    DWORD watched = change != INVALID_HANDLE_VALUE ? 1 : 0;
     MSG message;
 
-    for (;;) {
-        while (PeekMessageA(&message, 0, 0, 0, PM_REMOVE)) {
-            if (message.message == WM_QUIT) {
-                if (watched != 0) {
-                    FindCloseChangeNotification(change);
-                }
-                return;
-            }
-            TranslateMessage(&message);
-            DispatchMessageA(&message);
-        }
-        if (MsgWaitForMultipleObjects(watched, &change, FALSE, 0xFFFFFFFFUL, QS_ALLINPUT) ==
-                WAIT_OBJECT_0 &&
-            watched != 0) {
-            FindNextChangeNotification(change);
-            PostMessageA(window, WM_FOLDER_DISK, 0, 0);
-        }
+    (void) window;
+    while (GetMessageA(&message, 0, 0, 0) > 0) {
+        TranslateMessage(&message);
+        DispatchMessageA(&message);
     }
 }

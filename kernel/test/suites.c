@@ -4609,6 +4609,7 @@ static void run_folder_refresh_checks(const SuiteContext *context)
         {"folder_refresh_notified", APP_FOLDER_REFRESH_NOTIFIED},
         {"folder_refresh_folder_gone", APP_FOLDER_REFRESH_FOLDER_GONE},
         {"folder_refresh_desktop", APP_FOLDER_REFRESH_DESKTOP},
+        {"folder_refresh_prompt", APP_FOLDER_REFRESH_PROMPT},
     };
 
     run_volume_checks(context, refresh_checks, sizeof(refresh_checks) / sizeof(refresh_checks[0]),

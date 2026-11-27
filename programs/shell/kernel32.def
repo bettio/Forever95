@@ -39,4 +39,4 @@ FileTimeToSystemTime@8
 FindFirstChangeNotificationA@12
 FindNextChangeNotification@4
 FindCloseChangeNotification@4
-WaitForSingleObject@8
+WaitForMultipleObjects@16

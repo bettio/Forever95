@@ -13,8 +13,11 @@
  * keeps the size shown until F5 reads the folder again, or until
  * SHChangeNotify's SHCNE_UPDATEITEM names it; a file made hidden goes once
  * SHCNE_ATTRIBUTES names it; a window whose folder is renamed under it
- * closes; and a file made in the desktop folder appears on the desktop. It
- * reports what it found in its exit status (ADR-029).
+ * closes; and a file made in the desktop folder appears on the desktop.
+ * Meanwhile the window answers another program's sends at once, its thread
+ * waiting in GetMessage: fifty within a quarter of a second, where a thread
+ * looking once a tick would take half a second. It reports what it found in
+ * its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -309,6 +312,17 @@ void mainCRTStartup(void)
         ExitProcess(APP_CHECKS_STATUS(0));
     }
     SendMessageA(window, WM_COMMAND, COMMAND_DETAILS, 0);
+
+    /* Fifty sends answered within 250 ms: a tick each would be 500 (ADR-227). */
+    unsigned long asked = GetTickCount();
+    int answered = 0;
+
+    for (int send = 0; send < 50; send++) {
+        answered += SendMessageA(list, LVM_GETITEMCOUNT, 0, 0) == 4;
+    }
+    if (answered == 50 && GetTickCount() - asked < 250) {
+        checks |= APP_FOLDER_REFRESH_PROMPT;
+    }
 
     /* Made, renamed, deleted: each shown after about two seconds, never at once (98N1:10-15). */
     long made = make_file("C:\\FOLD\\MADE.TXT", 100) ? until(list, "Made", 1, 6000) : -1;
