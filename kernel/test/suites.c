@@ -175,6 +175,7 @@
 #define GUI_EXTRACT_ICON_SUITE "gui.extract_icon"
 #define DLL_SYSTEM_ORDINALS_SUITE "dll.system_ordinals"
 #define USER_SEND_THREADS_SUITE "user.send_threads"
+#define USER_THREAD_QUEUES_SUITE "user.thread_queues"
 #define GUI_CLOSE_WINDOW_SUITE "gui.close_window"
 #define GUI_ACTIVATION_SUITE "gui.activation"
 #define GUI_SHELL_HOOK_SUITE "gui.shell_hook"
@@ -4445,6 +4446,18 @@ static void run_send_threads_checks(const SuiteContext *context)
 
     run_self_checking_application(context, send_checks,
                                   sizeof(send_checks) / sizeof(send_checks[0]));
+}
+
+static void run_thread_queues_checks(const SuiteContext *context)
+{
+    static const AppCheck queue_checks[] = {
+        {"thread_queues_in_turn", APP_THREAD_QUEUES_IN_TURN},
+        {"thread_queues_left", APP_THREAD_QUEUES_LEFT},
+        {"thread_queues_uncovered", APP_THREAD_QUEUES_UNCOVERED},
+    };
+
+    run_self_checking_application(context, queue_checks,
+                                  sizeof(queue_checks) / sizeof(queue_checks[0]));
 }
 
 static void run_activation_checks(const SuiteContext *context)
@@ -9932,6 +9945,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_system_ordinals_checks(context);
     } else if (strcmp(name, USER_SEND_THREADS_SUITE) == 0) {
         run_send_threads_checks(context);
+    } else if (strcmp(name, USER_THREAD_QUEUES_SUITE) == 0) {
+        run_thread_queues_checks(context);
     } else if (strcmp(name, GUI_CLOSE_WINDOW_SUITE) == 0) {
         run_close_window_checks(context);
     } else if (strcmp(name, GUI_ACTIVATION_SUITE) == 0) {

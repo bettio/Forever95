@@ -1573,6 +1573,10 @@ void process_end_thread(uint32_t code)
         return;
     }
 
+#ifdef CONFIG_GUI
+    /* Its windows and its message queue go with it, the process going on (ADR-226). */
+    user32_release_thread(thread_current()->tid);
+#endif
     thread_return(code);
 }
 

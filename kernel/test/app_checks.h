@@ -1473,6 +1473,12 @@
 #define APP_SEND_STACK_BALANCE 0x0100
 #define APP_SEND_NESTED 0x0200
 
+/* user.thread_queues, one bit per check the program whose threads end with windows makes (ADR-226).
+ */
+#define APP_THREAD_QUEUES_IN_TURN 0x0001
+#define APP_THREAD_QUEUES_LEFT 0x0002
+#define APP_THREAD_QUEUES_UNCOVERED 0x0004
+
 /*
  * dll.system_ordinals, one bit per check the program importing the other system DLLs by
  * Windows 95's ordinals makes (ADR-164).

@@ -174,9 +174,17 @@ typedef struct CaretShown
     GuiRegion region;
 } CaretShown;
 
-static CaretShown carets_shown[USER32_QUEUE_CAPACITY];
+/* One for each queue, taken at boot as the queues are. */
+static CaretShown *carets_shown;
 static bool caret_blinks;
 static uint32_t caret_blink_ms = CARET_BLINK_MS_DEFAULT;
+
+bool user32_carets_boot(PhysAllocator *allocator)
+{
+    carets_shown = user32_take_zeroed(allocator, USER32_QUEUE_CAPACITY * sizeof(*carets_shown));
+
+    return carets_shown != NULL;
+}
 
 static bool touches_caret(const CaretShown *shown, RECT bounds)
 {

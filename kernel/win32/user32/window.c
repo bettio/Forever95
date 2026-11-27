@@ -84,6 +84,7 @@ bool user32_desktop_boot(PhysAllocator *allocator)
            menu_store.items != NULL && user32_bitmap_stores_boot(allocator) &&
            user32_icon_stores_boot(allocator) && user32_message_names_boot(allocator) &&
            user32_switch_boot(allocator) && user32_dde_boot(allocator) &&
+           user32_queues_boot(allocator) && user32_carets_boot(allocator) &&
            shell32_file_op_boot(allocator);
 }
 
@@ -1515,9 +1516,10 @@ static void send_destroy(const GuiCall *call, uint32_t hwnd)
 
 /*
  * The children go first, each told WM_NCDESTROY before its parent is, and
- * then the window itself.
+ * then the window itself. The windows of a thread that has ended are told
+ * nothing (@p tell false): there is nobody left to answer.
  */
-static void free_family(const GuiCall *call, uint32_t hwnd)
+static void free_family(const GuiCall *call, uint32_t hwnd, bool tell)
 {
     User32Desktop *state = user32_desktop();
     GuiWindow *window = user32_window(hwnd);
@@ -1528,14 +1530,16 @@ static void free_family(const GuiCall *call, uint32_t hwnd)
 
     for (const GuiWindow *child = gui_window_child_at(&state->windows, window, 0); child != NULL;
          child = gui_window_child_at(&state->windows, window, 0)) {
-        free_family(call, child->hwnd);
+        free_family(call, child->hwnd, tell);
         window = user32_window(hwnd);
         if (window == NULL) {
             return;
         }
     }
 
-    user32_send(call, hwnd, WM_NCDESTROY, 0, 0, NULL);
+    if (tell) {
+        user32_send(call, hwnd, WM_NCDESTROY, 0, 0, NULL);
+    }
 
     if (state->focus == hwnd) {
         state->focus = 0;
@@ -1697,7 +1701,7 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
      */
     bool pointer_went = holds_pointer(hwnd);
 
-    free_family(call, hwnd);
+    free_family(call, hwnd, true);
     if (pointer_went) {
         user32_desktop()->pointer_window = 0;
         user32_pointer_moved_under();
@@ -2528,6 +2532,92 @@ void user32_release_process(uint32_t pid)
 
     gui_class_release_owner(&state->classes, pid);
     user32_release_queues(pid);
+}
+
+/* Whether @p window goes with thread @p tid: it is one of the thread's, or inside one. */
+static bool goes_with(const GuiWindow *window, uint32_t tid)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+
+    for (const GuiWindow *at = window; at != NULL; at = gui_window_parent(windows, at)) {
+        if (at->owner_tid == tid) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void user32_release_thread(uint32_t tid)
+{
+    User32Desktop *state = user32_desktop();
+    GuiWindows *windows = &state->windows;
+    const GuiWindow *active = user32_window(state->active);
+
+    /*
+     * As for a process: an active window going leaves nothing active and the
+     * shell's desktop is asked to take it (PROVISIONAL for a thread).
+     */
+    if (active != NULL && goes_with(active, tid)) {
+        state->active = 0;
+        user32_shell_activate_desktop();
+    }
+
+    uint32_t *held[] = {&state->focus, &state->capture, &state->previous_active};
+
+    for (uint32_t index = 0; index < sizeof(held) / sizeof(held[0]); index++) {
+        const GuiWindow *window = user32_window(*held[index]);
+
+        if (window != NULL && goes_with(window, tid)) {
+            *held[index] = 0;
+        }
+    }
+
+    /* The thread's windows that are not inside another of its own, each with what is inside it. */
+    GuiWindowList roots;
+    uint32_t cursor = 0;
+
+    gui_window_list_start(windows, &roots);
+    for (GuiWindow *window = gui_window_next(windows, &cursor); window != NULL;
+         window = gui_window_next(windows, &cursor)) {
+        const GuiWindow *parent = gui_window_parent(windows, window);
+
+        if (window->owner_tid == tid && (parent == NULL || !goes_with(parent, tid))) {
+            gui_window_list_add(windows, &roots, window);
+        }
+    }
+
+    RECT *exposed = state->released;
+    uint32_t exposed_count = 0;
+    bool pointer_went = false;
+
+    for (uint32_t index = 0; index < roots.count; index++) {
+        GuiWindow *window = gui_window_list_at(windows, &roots, index);
+
+        if (window == NULL) {
+            continue;
+        }
+        pointer_went = pointer_went || holds_pointer(window->hwnd);
+        if (gui_window_shown(windows, window)) {
+            exposed[exposed_count++] = window->window;
+            user32_shell_tell_listed(HSHELL_WINDOWDESTROYED, window);
+        }
+        mark_destroying(window);
+    }
+
+    /* Every window goes before any is uncovered, so none is uncovered onto another. */
+    for (uint32_t index = 0; index < roots.count; index++) {
+        free_family(NULL, gui_window_list_hwnd(windows, &roots, index), false);
+    }
+    for (uint32_t index = 0; index < exposed_count; index++) {
+        user32_uncover(NULL, exposed[index], 0);
+    }
+    if (pointer_went) {
+        state->pointer_window = 0;
+        user32_pointer_moved_under();
+    }
+
+    user32_release_thread_queue(tid);
 }
 
 uint32_t user32_live_objects(void)

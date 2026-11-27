@@ -478,6 +478,13 @@ void user32_forget_window_queue(const GuiWindow *window);
 void user32_release_queues(uint32_t pid);
 
 /**
+ * @brief Give back the message queue of thread @p tid, which ended
+ *
+ * What was sent to it is answered 0 first, and its caret goes from the screen.
+ */
+void user32_release_thread_queue(uint32_t tid);
+
+/**
  * @brief How many message queues exist
  */
 uint32_t user32_live_queues(void);
@@ -1246,6 +1253,12 @@ bool user32_switch_boot(PhysAllocator *allocator);
 /** @brief Take the memory DDE blocks are carried between processes in, at boot (ADR-208) */
 bool user32_dde_boot(PhysAllocator *allocator);
 
+/** @brief Take the message queues' tables, at boot (ADR-226) */
+bool user32_queues_boot(PhysAllocator *allocator);
+
+/** @brief Take what each queue's caret on the screen needs, at boot (ADR-226) */
+bool user32_carets_boot(PhysAllocator *allocator);
+
 /**
  * @brief A DDE message posted to another process's window: its block's bytes
  *        kept and the lParam made a mark of them; an acknowledgement's
@@ -1737,8 +1750,12 @@ void user32_clipboard_forget(uint32_t hwnd);
  */
 void user32_clipboard_release_owner(uint32_t pid);
 
-/* How many threads can have a message queue, and so a caret, at once. */
-#define USER32_QUEUE_CAPACITY 16U
+/*
+ * How many threads can have a message queue, and so a caret, at once: one for
+ * every thread there can be, since each gives its queue back as it ends
+ * (ADR-226).
+ */
+#define USER32_QUEUE_CAPACITY 64U
 
 /**
  * @brief The caret of thread @p tid, its queue made first when @p create

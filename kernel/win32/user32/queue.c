@@ -17,18 +17,17 @@
 #include "waitable.h"
 
 /*
- * One queue per thread that has used messages, made the first time it does.
- * A queue outlives its thread until the process is reaped: TIDs are never
- * reused in a boot, so a finished thread's queue can never be mistaken for
- * another's.
+ * One queue per thread that has used messages, made the first time it does
+ * and given back when the thread ends (ADR-226), so a shell that keeps a
+ * thread for each folder window it opens never runs out. TIDs are never
+ * reused in a boot, so a queue can never be mistaken for another thread's.
  */
 #define QUEUE_CAPACITY USER32_QUEUE_CAPACITY
 
+_Static_assert(QUEUE_CAPACITY == THREAD_POOL_SIZE, "a queue for every thread there can be");
+
 /* The PIT's period, which timers are rounded up to. */
 #define MILLISECONDS_PER_TICK 10U
-
-static GuiQueue queues[QUEUE_CAPACITY];
-static WaitQueue waiting[QUEUE_CAPACITY];
 
 /*
  * Sends between threads (ADR-202). A sender keeps its record on its own
@@ -73,10 +72,32 @@ typedef struct User32Send
 
 #define ANSWER_DEPTH THREAD_USER_CALL_DEPTH
 
-static User32Send *sends_head[QUEUE_CAPACITY];
-static User32Send *sends_tail[QUEUE_CAPACITY];
-static User32Send *answering[QUEUE_CAPACITY][ANSWER_DEPTH];
-static uint32_t answering_depth[QUEUE_CAPACITY];
+/* Taken at boot: a queue for every thread is too much for the kernel's image. */
+typedef struct
+{
+    GuiQueue queues[QUEUE_CAPACITY];
+    WaitQueue waiting[QUEUE_CAPACITY];
+    User32Send *sends_head[QUEUE_CAPACITY];
+    User32Send *sends_tail[QUEUE_CAPACITY];
+    User32Send *answering[QUEUE_CAPACITY][ANSWER_DEPTH];
+    uint32_t answering_depth[QUEUE_CAPACITY];
+} QueueTables;
+
+static QueueTables *tables;
+
+#define queues (tables->queues)
+#define waiting (tables->waiting)
+#define sends_head (tables->sends_head)
+#define sends_tail (tables->sends_tail)
+#define answering (tables->answering)
+#define answering_depth (tables->answering_depth)
+
+bool user32_queues_boot(PhysAllocator *allocator)
+{
+    tables = user32_take_zeroed(allocator, sizeof(*tables));
+
+    return tables != NULL;
+}
 
 static bool (*settled_hook)(void);
 
@@ -653,6 +674,20 @@ void user32_carets_release(uint32_t pid)
             user32_caret_drop(index);
             (void) gui_caret_destroy(&queues[index].caret);
         }
+    }
+}
+
+void user32_release_thread_queue(uint32_t tid)
+{
+    GuiQueue *queue = queue_of(0, tid, false);
+
+    user32_thread_ended(tid);
+    if (queue != NULL) {
+        uint32_t slot = (uint32_t) (queue - queues);
+
+        user32_caret_drop(slot);
+        (void) gui_caret_destroy(&queue->caret);
+        memset(queue, 0, sizeof(*queue));
     }
 }
 

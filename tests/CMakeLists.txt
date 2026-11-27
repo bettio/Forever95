@@ -12131,6 +12131,38 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A thread's message queue and windows end with the thread while its
+    # process goes on (ADR-226): forty threads in turn, each with a window and
+    # a message, where the queues ran out at the sixteenth; a thread that ends
+    # with its window shown takes it away, and what it covered is repainted.
+    forever95_build_pe_fixture(
+        NAME app_gui_thread_queues
+        SOURCE app_gui_thread_queues.c
+        DEF kernel32_gui_thread_queues.def
+        LIBRARIES user32_gui_thread_queues.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_thread_queues_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.thread_queues
+        ALSO_CPU 486
+        APP "${gui_thread_queues_fixture}"
+        LABELS "gui;thread"
+        EXPECT
+            "TEST_BEGIN: user.thread_queues"
+            "CHECK: thread_queues_in_turn PASS"
+            "CHECK: thread_queues_left PASS"
+            "CHECK: thread_queues_uncovered PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Who takes the activation when the active window goes, as Q83ACT
     # measured it: the window active before it, and never the topmost tool
     # window above everything (ADR-215).

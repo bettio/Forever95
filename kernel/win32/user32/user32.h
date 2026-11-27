@@ -708,6 +708,15 @@ uint32_t user32_console_key(uint32_t input, uint32_t msg_address);
 void user32_release_process(uint32_t pid);
 
 /**
+ * @brief Take away the windows and the message queue of a thread that ended
+ *        while its process goes on (ADR-226)
+ *
+ * Its windows, and whatever is inside them, go as a process's do: without a
+ * message, all before any is uncovered.
+ */
+void user32_release_thread(uint32_t tid);
+
+/**
  * @brief A thread ended: what was sent to it is answered 0, and what it sent
  *        leaves every queue (ADR-202)
  *
