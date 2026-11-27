@@ -66,7 +66,6 @@
 #define MNC_EXECUTE 2U
 #define ODS_GRAYED 0x0002U
 #define DT_NOPREFIX 0x0800U
-#define HELP_FINDER 0x000BU
 #define TPM_RIGHTBUTTON 0x0002U
 
 typedef enum

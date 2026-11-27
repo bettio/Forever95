@@ -111,6 +111,22 @@ static void test_first_size(void)
     }
 }
 
+static void test_help(void)
+{
+    /* Every row of the bar's menus has a line, and anything else has none. */
+    static const uint32_t rows[] = {28688, 28689, 28690, 28691, 28696, 28697, 28698,
+                                    28699, 28700, 28705, 28706, 28713, 28714, 28715,
+                                    28716, 28721, 28722, 28737, 29232, 30787, 30793,
+                                    30794, 40993, 41058, 41059, 41060, 41061, 41218};
+
+    for (uint32_t index = 0; index < sizeof(rows) / sizeof(rows[0]); index++) {
+        host_expect("a bar menu's row has a line", folder_text_help(rows[index])[0] != '\0');
+    }
+    host_expect_string("no command", folder_text_help(0), "");
+    host_expect_string("a separator's id", folder_text_help(65535), "");
+    host_expect_string("Close", folder_text_help(40993), "Closes the window.");
+}
+
 void test_folder_text(void)
 {
     test_sizes();
@@ -118,4 +134,5 @@ void test_folder_text(void)
     test_dates();
     test_objects();
     test_first_size();
+    test_help();
 }

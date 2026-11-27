@@ -11,8 +11,11 @@ dir "WINDOWS\Start Menu\Programs\StartUp"
 dir WINDOWS\Recent
 dir WINDOWS\Desktop
 dir FOLD
+# Three sizes, so that ordering by name, by size and by type differ: README
+# 120 bytes, DATA none, BIG this manifest's.
 file FOLD\README.TXT shell_start.txt
-file FOLD\DATA.Q85 shell_start.txt
+file FOLD\DATA.Q85 empty.txt
+file FOLD\BIG.TXT folders.txt
 dir "FOLD\Sub Folder"
 file "FOLD\Sub Folder\INNER.TXT" shell_start.txt
 dir N00

@@ -1524,6 +1524,16 @@
 #define APP_FOLDER_OPEN_PARENT 0x0010
 #define APP_FOLDER_OPEN_CLOSED 0x0020
 
+/* gui.folder_views, one bit per check of what SHELL.EXE's folder windows show (ADR-227). */
+#define APP_FOLDER_VIEWS_COLUMNS 0x0001
+#define APP_FOLDER_VIEWS_TEXTS 0x0002
+#define APP_FOLDER_VIEWS_SORTED 0x0004
+#define APP_FOLDER_VIEWS_ARRANGED 0x0008
+#define APP_FOLDER_VIEWS_MODES 0x0010
+#define APP_FOLDER_VIEWS_STATUS 0x0020
+#define APP_FOLDER_VIEWS_REFRESH 0x0040
+#define APP_FOLDER_VIEWS_DRIVES 0x0080
+
 /* shell.bin_verbs, one bit per check of the Recycle Bin's private calls (ADR-229). */
 #define APP_BIN_VERBS_LIST 0x0001
 #define APP_BIN_VERBS_RESTORE 0x0002

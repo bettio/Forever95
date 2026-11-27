@@ -13454,6 +13454,45 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # What SHELL.EXE's folder windows show (ADR-227): Details' columns and
+    # texts, sorting by a header's click and by Arrange Icons, the four views,
+    # the status bar's counts, Refresh, and My Computer's drive.
+    forever95_build_pe_fixture(
+        NAME app_gui_folder_views
+        SOURCE app_gui_folder_views.c
+        DEF kernel32_gui_folder_views.def
+        LIBRARIES user32_gui_folder_views.def shell32_gui_folder_views.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_folder_views_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.folder_views
+        APP "${gui_folder_views_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_SHELL_PROGRAM}" "${folders_test_disk}"
+        TIMEOUT 90
+        LABELS "gui;component"
+        EXPECT
+            "TEST_BEGIN: gui.folder_views"
+            "CHECK: folder_views_columns PASS"
+            "CHECK: folder_views_texts PASS"
+            "CHECK: folder_views_sorted PASS"
+            "CHECK: folder_views_arranged PASS"
+            "CHECK: folder_views_modes PASS"
+            "CHECK: folder_views_status PASS"
+            "CHECK: folder_views_refresh PASS"
+            "CHECK: folder_views_drives PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # SHELL.EXE's desktop with the desktop folder's files: shown, renamed with
     # F2, a new folder made and renamed, one sent to the Recycle Bin, Auto
     # Arrange set (ADR-220).

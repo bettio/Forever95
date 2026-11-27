@@ -202,6 +202,7 @@ forever95_build_disk(
     MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/folders.txt"
     FILES "${CMAKE_SOURCE_DIR}/tests/disks/shell_start.txt"
           "${CMAKE_SOURCE_DIR}/tests/disks/empty.txt"
+          "${CMAKE_SOURCE_DIR}/tests/disks/folders.txt"
     OUT_VARIABLE folders_disk)
 # The disk the hand images that carry C: boot with (forever95_add_hand_image's DISK),
 # as the RAM disk's C.DSK and as the IDE disk each image comes with.

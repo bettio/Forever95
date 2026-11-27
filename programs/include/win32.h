@@ -944,11 +944,18 @@ __declspec(dllimport) void WINAPI SHFree(void *pv);
 
 /* What the folder windows add (ADR-227). */
 #define WM_CREATE 0x0001U
+#define GWL_STYLE (-16)
 #define SHGFI_SMALLICON 0x0001U
 #define SHGFI_ICONLOCATION 0x1000U
 #define QS_SENDMESSAGE 0x0040U
 #define WAIT_OBJECT_0 0x00000000UL
 #define PM_NOREMOVE 0x0000U
+#define MF_ENABLED 0x0000U
+#define MF_BYPOSITION 0x0400U
+#define WM_INITMENUPOPUP 0x0117U
+#define WM_MENUSELECT 0x011FU
+#define WM_EXITMENULOOP 0x0212U
+#define HELP_FINDER 0x000BU
 
 /* What WM_CREATE's lParam points at. */
 typedef struct
@@ -967,13 +974,31 @@ typedef struct
     DWORD dwExStyle;
 } CREATESTRUCTA;
 
+/* GetDiskFreeSpaceExA's counts, low half first. */
+typedef struct
+{
+    DWORD LowPart;
+    DWORD HighPart;
+} ULARGE_INTEGER;
+
 __declspec(dllimport) DWORD WINAPI GetShortPathNameA(const char *lpszLongPath, char *lpszShortPath,
                                                      DWORD cchBuffer);
 __declspec(dllimport) HANDLE WINAPI CreateEventA(void *lpEventAttributes, BOOL bManualReset,
                                                  BOOL bInitialState, const char *lpName);
 __declspec(dllimport) BOOL WINAPI SetEvent(HANDLE hEvent);
+__declspec(dllimport) BOOL WINAPI GetDiskFreeSpaceExA(const char *lpDirectoryName,
+                                                      ULARGE_INTEGER *lpFreeBytesAvailableToCaller,
+                                                      ULARGE_INTEGER *lpTotalNumberOfBytes,
+                                                      ULARGE_INTEGER *lpTotalNumberOfFreeBytes);
 __declspec(dllimport) DWORD WINAPI MsgWaitForMultipleObjects(DWORD nCount, const HANDLE *pHandles,
                                                              BOOL fWaitAll, DWORD dwMilliseconds,
                                                              DWORD dwWakeMask);
+__declspec(dllimport) BOOL WINAPI CheckMenuRadioItem(HMENU hmenu, UINT idFirst, UINT idLast,
+                                                     UINT idCheck, UINT uFlags);
+__declspec(dllimport) BOOL WINAPI EnableMenuItem(HMENU hMenu, UINT uIDEnableItem, UINT uEnable);
+__declspec(dllimport) int WINAPI GetMenuItemCount(HMENU hMenu);
+__declspec(dllimport) BOOL WINAPI DeleteMenu(HMENU hMenu, UINT uPosition, UINT uFlags);
+__declspec(dllimport) int WINAPI ShellAboutA(HWND hWnd, const char *szApp,
+                                             const char *szOtherStuff, HICON hIcon);
 
 #endif /* _WIN32_H_ */

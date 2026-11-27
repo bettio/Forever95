@@ -77,3 +77,9 @@ SetWindowTextA@8
 CharUpperA@4
 MsgWaitForMultipleObjects@20
 PeekMessageA@20
+GetMenuItemCount@4
+DeleteMenu@12
+CheckMenuRadioItem@20
+CheckMenuItem@12
+EnableMenuItem@12
+CreateMenu@0

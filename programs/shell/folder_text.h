@@ -48,4 +48,10 @@ void folder_text_objects(uint32_t count, uint32_t hidden, bool selected,
  */
 void folder_text_first_size(uint32_t items, int32_t *width, int32_t *height);
 
+/**
+ * @brief The status bar's line for a menu row while the pointer is on it, by the row's command
+ *        id; "" for a row with none. Our own words (Windows 95's are in the assets build only).
+ */
+const char *folder_text_help(uint32_t id);
+
 #endif /* FOLDER_TEXT_H */

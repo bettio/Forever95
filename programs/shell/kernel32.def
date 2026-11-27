@@ -33,3 +33,6 @@ GetShortPathNameA@12
 InitializeCriticalSection@4
 LeaveCriticalSection@4
 SetEvent@4
+GetDiskFreeSpaceExA@16
+FileTimeToLocalFileTime@8
+FileTimeToSystemTime@8

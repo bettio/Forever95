@@ -10,3 +10,4 @@ SHFileOperationA@4
 SHGetSpecialFolderLocation@12
 SHGetPathFromIDListA@8
 SHFree@4 @195 NONAME
+ShellAboutA@16

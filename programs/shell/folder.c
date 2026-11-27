@@ -21,6 +21,15 @@
  * drive's, opens its own window; anything else opens as ShellExecuteA opens
  * it. Backspace opens the parent's window, or brings it up (SW20:8-13). My
  * Computer shows the drives.
+ *
+ * Its four views are the list's (Large Icons, Small Icons, List, Details:
+ * 28713-28716). Details shows a file folder's Name 120, Size 60 at the right,
+ * Type 120 and Modified 120; My Computer's Name 120, Type 150, Total Size and
+ * Free Space 90 at the right (SW4:134-138; SW6:64-67). A header's click sorts
+ * by its column, ascending, folders first; the same column again turns the
+ * whole order round; Arrange Icons sorts by name, type and size ascending and
+ * by date newest first, then lays the items out in grid order; Line up snaps
+ * them to the grid; Auto Arrange keeps them so (R11 C1 §3, §9).
  */
 
 #include "shell.h"
@@ -41,6 +50,55 @@
 /* The Recycle Bin's window opens 210x201 whatever it holds (SB2:37). */
 #define BIN_WIDTH 210
 #define BIN_HEIGHT 201
+
+/* The commands Explorer's menus and toolbar give (SW11, SW12; R11 C1 §11-12). */
+#define COMMAND_LARGE_ICONS 28713
+#define COMMAND_SMALL_ICONS 28714
+#define COMMAND_LIST 28715
+#define COMMAND_DETAILS 28716
+#define COMMAND_AUTO_ARRANGE 28721
+#define COMMAND_LINE_UP 28722
+#define COMMAND_CREATE_SHORTCUT 28688
+#define COMMAND_DELETE 28689
+#define COMMAND_RENAME 28690
+#define COMMAND_PROPERTIES 28691
+#define COMMAND_CUT 28696
+#define COMMAND_COPY 28697
+#define COMMAND_PASTE 28698
+#define COMMAND_UNDO 28699
+#define COMMAND_PASTE_SHORTCUT 28700
+#define COMMAND_SELECT_ALL 28705
+#define COMMAND_INVERT 28706
+#define COMMAND_HELP_TOPICS 28737
+#define COMMAND_CLOSE 40993
+#define COMMAND_TOOLBAR 41058
+#define COMMAND_STATUS_BAR 41059
+#define COMMAND_OPTIONS 41060
+#define COMMAND_REFRESH 41061
+#define COMMAND_ABOUT 41218
+/* An item's own verbs in the File menu (SW11 txtfile, SW18 dirfile; PROVISIONAL past Open). */
+#define COMMAND_OPEN 30787
+#define COMMAND_EXPLORE 30788
+#define COMMAND_PRINT 30789
+#define COMMAND_QUICK_VIEW 30790
+#define COMMAND_SEND_TO 30791
+#define COMMAND_FORMAT 30792
+#define COMMAND_NEW_FOLDER 30793
+#define COMMAND_NEW_TEXT 30794
+/* Grayed as Explorer grays a row with nothing behind it: MF_GRAYED alone (st=0x1, SW12). */
+#define ROW_UNBUILT (MF_STRING | MF_GRAYED)
+/* Arrange Icons by a column: by Name 29232, Size 29233, Type 29234 (SW12 binarr), Date 29235. */
+#define COMMAND_ARRANGE_FIRST 29232
+#define COMMAND_ARRANGE_LAST 29240
+
+/* The columns, in Details' order. */
+enum
+{
+    COLUMN_NAME,
+    COLUMN_SIZE,
+    COLUMN_TYPE,
+    COLUMN_MODIFIED
+};
 
 #define WINDOW_FOLDER_STATE 0
 #define WM_SETICON 0x0080U
@@ -66,6 +124,12 @@ typedef struct
     DWORD size_high;
     FILETIME written;
     HICON icon;
+    char type[80];
+    /* A drive's room, in all and free (GetDiskFreeSpaceExA, SW6:69-72). */
+    DWORD total_low;
+    DWORD total_high;
+    DWORD free_low;
+    DWORD free_high;
 } FolderItem;
 
 typedef struct
@@ -87,7 +151,17 @@ typedef struct
     int hidden;
     DWORD total_low;
     DWORD total_high;
+    /* The bar's File and View menus, filled as they open. */
+    HMENU file_menu;
+    HMENU view_menu;
+    /* The column the last header click or Arrange sorted by, and whether turned round. */
+    int sort_column;
+    BOOL sort_reversed;
+    BOOL sort_newest;
 } Folder;
+
+static void lay_out(Folder *folder);
+static void open_item(Folder *folder, int index);
 
 static Folder *folder_of(HWND window)
 {
@@ -152,6 +226,20 @@ static BOOL keep(Folder *folder, FolderItem *item)
     return TRUE;
 }
 
+/*
+ * SHELL32 names an unregistered extension's type "Q85 ", the extension and a
+ * space, and Details shows it "Q85 File"; a file with no extension is "File"
+ * (85:579; SW4:142-170; SW9:19-23).
+ */
+static void type_shown(char type[80])
+{
+    int length = text_length(type);
+
+    if ((length == 0 || type[length - 1] == ' ') && length + 5 <= 80) {
+        lstrcpynA(type + length, "File", 80 - length);
+    }
+}
+
 /* One entry made an item, named and pictured as SHELL32 gives them. */
 static FolderItem *item_of(const char *full, const WIN32_FIND_DATAA *found)
 {
@@ -169,10 +257,17 @@ static FolderItem *item_of(const char *full, const WIN32_FIND_DATAA *found)
     item->written = found->ftLastWriteTime;
     info.hIcon = 0;
     info.szDisplayName[0] = '\0';
-    SHGetFileInfoA(full, 0, &info, sizeof(info), SHGFI_DISPLAYNAME);
+    info.szTypeName[0] = '\0';
+    SHGetFileInfoA(full, 0, &info, sizeof(info), SHGFI_DISPLAYNAME | SHGFI_TYPENAME);
     lstrcpynA(item->shown, info.szDisplayName[0] != '\0' ? info.szDisplayName : found->cFileName,
               MAX_PATH);
+    lstrcpynA(item->type, info.szTypeName, sizeof(item->type));
+    type_shown(item->type);
     item->icon = shell_icon_of(full);
+    item->total_low = 0;
+    item->total_high = 0;
+    item->free_low = 0;
+    item->free_high = 0;
 
     return item;
 }
@@ -203,6 +298,23 @@ static void fill_drives(Folder *folder)
         item->written.dwLowDateTime = 0;
         item->written.dwHighDateTime = 0;
         item->icon = shell_icon_of(root);
+        lstrcpynA(item->type, "Local Disk", sizeof(item->type));
+        item->total_low = 0;
+        item->total_high = 0;
+        item->free_low = 0;
+        item->free_high = 0;
+        {
+            ULARGE_INTEGER available;
+            ULARGE_INTEGER total;
+            ULARGE_INTEGER left;
+
+            if (GetDiskFreeSpaceExA(root, &available, &total, &left)) {
+                item->total_low = total.LowPart;
+                item->total_high = total.HighPart;
+                item->free_low = left.LowPart;
+                item->free_high = left.HighPart;
+            }
+        }
         if (!keep(folder, item)) {
             HeapFree(GetProcessHeap(), 0, item);
         }
@@ -315,13 +427,486 @@ static void show_status(Folder *folder)
     SendMessageA(folder->status, SB_SETTEXTA, 1, (LPARAM) text);
 }
 
+/* Details' columns: the title, the width and whether at the right (SW4, SW6, SB5). */
+typedef struct
+{
+    const char *title;
+    int width;
+    BOOL right;
+} FolderColumn;
+
+static const FolderColumn file_columns[] = {
+    {"Name", 120, FALSE}, {"Size", 60, TRUE}, {"Type", 120, FALSE}, {"Modified", 120, FALSE}};
+static const FolderColumn drive_columns[] = {
+    {"Name", 120, FALSE}, {"Type", 150, FALSE}, {"Total Size", 90, TRUE}, {"Free Space", 90, TRUE}};
+
+static void add_columns(Folder *folder)
+{
+    const FolderColumn *columns = folder->kind == FolderDrives ? drive_columns : file_columns;
+    int count = 4;
+
+    for (int index = 0; index < count; index++) {
+        LV_COLUMN column;
+
+        column.mask = LVCF_FMT | LVCF_WIDTH | LVCF_TEXT | LVCF_SUBITEM;
+        column.fmt = columns[index].right ? LVCFMT_RIGHT : LVCFMT_LEFT;
+        column.cx = columns[index].width;
+        column.pszText = (char *) columns[index].title;
+        column.cchTextMax = 0;
+        column.iSubItem = index;
+        SendMessageA(folder->list, LVM_INSERTCOLUMNA, (WPARAM) index, (LPARAM) &column);
+    }
+}
+
+static void set_text(HWND list, int index, int column, const char *text)
+{
+    /* LV_ITEM: mask, iItem, iSubItem, then pszText at 20. */
+    DWORD item[8] = {0, (DWORD) index, (DWORD) column, 0, 0, (DWORD) text, 0, 0};
+
+    SendMessageA(list, LVM_SETITEMTEXTA, (WPARAM) index, (LPARAM) item);
+}
+
+/* An item's columns past its name, as Details writes them (SW4:141-170; SW6:69-72). */
+static void sub_texts(Folder *folder, int index, const FolderItem *item)
+{
+    char text[FOLDER_TEXT_SIZE];
+    FILETIME local;
+    SYSTEMTIME when;
+
+    if (folder->kind == FolderDrives) {
+        set_text(folder->list, index, 1, item->type);
+        folder_text_size(item->total_low, item->total_high, text);
+        set_text(folder->list, index, 2, text);
+        folder_text_size(item->free_low, item->free_high, text);
+        set_text(folder->list, index, 3, text);
+        return;
+    }
+    text[0] = '\0';
+    if (!item->folder) {
+        folder_text_kilobytes(item->size_low, item->size_high, text);
+    }
+    set_text(folder->list, index, COLUMN_SIZE, text);
+    set_text(folder->list, index, COLUMN_TYPE, item->type);
+    text[0] = '\0';
+    if (FileTimeToLocalFileTime(&item->written, &local) && FileTimeToSystemTime(&local, &when)) {
+        folder_text_date(when.wYear, when.wMonth, when.wDay, when.wHour, when.wMinute, text);
+    }
+    set_text(folder->list, index, COLUMN_MODIFIED, text);
+}
+
 static void show_items(Folder *folder)
 {
     for (int index = 0; index < folder->count; index++) {
         FolderItem *item = folder->items[index];
+        int at = listview_add(folder->list, item->shown, item->icon, (LPARAM) item);
 
-        listview_add(folder->list, item->shown, item->icon, (LPARAM) item);
+        if (at >= 0) {
+            sub_texts(folder, at, item);
+        }
     }
+}
+
+static int compare_sizes(DWORD a_low, DWORD a_high, DWORD b_low, DWORD b_high)
+{
+    if (a_high != b_high) {
+        return a_high < b_high ? -1 : 1;
+    }
+
+    return a_low == b_low ? 0 : (a_low < b_low ? -1 : 1);
+}
+
+/*
+ * Ascending by the folder's sort column, folders first, ties by name; turned
+ * round whole when the same column is clicked again (SW4:233-241, 303-321).
+ * Arrange by date puts the newest first (SW9:137-148).
+ */
+static int WINAPI compare_items(LPARAM first, LPARAM second, LPARAM context)
+{
+    const Folder *folder = (const Folder *) context;
+    const FolderItem *a = (const FolderItem *) first;
+    const FolderItem *b = (const FolderItem *) second;
+    int order = 0;
+
+    if (a->folder != b->folder) {
+        order = a->folder ? -1 : 1;
+    } else if (folder->kind == FolderDrives) {
+        if (folder->sort_column == 2) {
+            order = compare_sizes(a->total_low, a->total_high, b->total_low, b->total_high);
+        } else if (folder->sort_column == 3) {
+            order = compare_sizes(a->free_low, a->free_high, b->free_low, b->free_high);
+        } else if (folder->sort_column == 1) {
+            order = lstrcmpiA(a->type, b->type);
+        }
+    } else if (folder->sort_column == COLUMN_SIZE) {
+        order = compare_sizes(a->size_low, a->size_high, b->size_low, b->size_high);
+    } else if (folder->sort_column == COLUMN_TYPE) {
+        order = lstrcmpiA(a->type, b->type);
+    } else if (folder->sort_column == COLUMN_MODIFIED) {
+        order = -compare_sizes(a->written.dwLowDateTime, a->written.dwHighDateTime,
+                               b->written.dwLowDateTime, b->written.dwHighDateTime);
+        if (!folder->sort_newest) {
+            order = -order;
+        }
+    }
+    if (order == 0) {
+        order = lstrcmpiA(a->shown, b->shown);
+    }
+
+    return folder->sort_reversed ? -order : order;
+}
+
+static void sort_by(Folder *folder, int column, BOOL click)
+{
+    if (click) {
+        folder->sort_reversed = column == folder->sort_column ? !folder->sort_reversed : FALSE;
+        folder->sort_newest = FALSE;
+    } else {
+        folder->sort_reversed = FALSE;
+        folder->sort_newest = column == COLUMN_MODIFIED;
+    }
+    folder->sort_column = column;
+    SendMessageA(folder->list, LVM_SORTITEMS, (WPARAM) folder, (LPARAM) compare_items);
+}
+
+/* The folder read again and shown anew, in the order it was in (View > Refresh). */
+static void reload(Folder *folder)
+{
+    int items = (int) SendMessageA(folder->list, LVM_GETITEMCOUNT, 0, 0);
+
+    while (items-- > 0) {
+        SendMessageA(folder->list, LVM_DELETEITEM, (WPARAM) items, 0);
+    }
+    free_items(folder);
+    fill(folder);
+    show_items(folder);
+    if (folder->sort_column != COLUMN_NAME || folder->sort_reversed) {
+        SendMessageA(folder->list, LVM_SORTITEMS, (WPARAM) folder, (LPARAM) compare_items);
+    }
+    show_status(folder);
+}
+
+/* How many items are selected, and their bytes. */
+static int selected(const Folder *folder, DWORD *low, DWORD *high)
+{
+    int count = 0;
+
+    int items = (int) SendMessageA(folder->list, LVM_GETITEMCOUNT, 0, 0);
+
+    *low = 0;
+    *high = 0;
+    for (int index = 0; index < items; index++) {
+        DWORD state = (DWORD) SendMessageA(folder->list, LVM_GETITEMSTATE, (WPARAM) index,
+                                           LVIS_SELECTED);
+        const FolderItem *item = (const FolderItem *) listview_data(folder->list, index);
+
+        if ((state & LVIS_SELECTED) == 0 || item == 0) {
+            continue;
+        }
+        count++;
+        if (!item->folder) {
+            DWORD sum = *low + item->size_low;
+
+            *high += item->size_high + (sum < item->size_low ? 1 : 0);
+            *low = sum;
+        }
+    }
+
+    return count;
+}
+
+/*
+ * With a selection, "N object(s) selected" and its bytes; My Computer's
+ * drive, its free space and capacity, two spaces between (SW6:5-15).
+ */
+static void show_selection(Folder *folder)
+{
+    char text[FOLDER_TEXT_SIZE];
+    char space[FOLDER_TEXT_SIZE];
+    char capacity[FOLDER_TEXT_SIZE];
+    char drive[2 * FOLDER_TEXT_SIZE + 32];
+    DWORD low;
+    DWORD high;
+    int count = selected(folder, &low, &high);
+
+    if (count == 0) {
+        show_status(folder);
+        return;
+    }
+    folder_text_objects((DWORD) count, 0, TRUE, text);
+    SendMessageA(folder->status, SB_SETTEXTA, 0, (LPARAM) text);
+    text[0] = '\0';
+    if (folder->kind == FolderFiles) {
+        folder_text_size(low, high, text);
+        SendMessageA(folder->status, SB_SETTEXTA, 1, (LPARAM) text);
+        return;
+    }
+
+    int focused = listview_focused(folder->list);
+    const FolderItem *item = focused >= 0 ? (const FolderItem *) listview_data(folder->list, focused)
+                                          : 0;
+
+    drive[0] = '\0';
+    if (folder->kind == FolderDrives && count == 1 && item != 0) {
+        folder_text_size(item->free_low, item->free_high, space);
+        folder_text_size(item->total_low, item->total_high, capacity);
+        wsprintfA(drive, "Free Space: %s,  Capacity: %s", space, capacity);
+    }
+    SendMessageA(folder->status, SB_SETTEXTA, 1, (LPARAM) drive);
+}
+
+static void set_view(Folder *folder, DWORD view)
+{
+    LONG style = GetWindowLongA(folder->list, GWL_STYLE);
+
+    SetWindowLongA(folder->list, GWL_STYLE, (LONG) (((DWORD) style & ~LVS_TYPEMASK) | view));
+}
+
+/*
+ * The menu bar as Explorer's (SW:53-349; SW11, SW12): File, Edit, View and
+ * Help, with Windows 95's rows, ids and keys; what has nothing behind it here
+ * is grayed, as the desktop grays it. File's own rows follow the selection
+ * when it opens (WM_INITMENUPOPUP).
+ */
+static HMENU arrange_menu(const Folder *folder)
+{
+    HMENU arrange = CreatePopupMenu();
+
+    if (folder->kind == FolderDrives) {
+        AppendMenuA(arrange, MF_STRING, COMMAND_ARRANGE_FIRST, "by &Drive Letter");
+        AppendMenuA(arrange, MF_STRING, COMMAND_ARRANGE_FIRST + 1, "by &Type");
+        AppendMenuA(arrange, MF_STRING, COMMAND_ARRANGE_FIRST + 2, "by &Size");
+        AppendMenuA(arrange, MF_STRING, COMMAND_ARRANGE_FIRST + 3, "by &Free Space");
+    } else {
+        AppendMenuA(arrange, MF_STRING, COMMAND_ARRANGE_FIRST + COLUMN_NAME, "by &Name");
+        AppendMenuA(arrange, MF_STRING, COMMAND_ARRANGE_FIRST + COLUMN_TYPE, "by &Type");
+        AppendMenuA(arrange, MF_STRING, COMMAND_ARRANGE_FIRST + COLUMN_SIZE, "by &Size");
+        AppendMenuA(arrange, MF_STRING, COMMAND_ARRANGE_FIRST + COLUMN_MODIFIED, "by &Date");
+    }
+    AppendMenuA(arrange, MF_SEPARATOR, 0, 0);
+    AppendMenuA(arrange, MF_STRING, COMMAND_AUTO_ARRANGE, "&Auto Arrange");
+
+    return arrange;
+}
+
+static HMENU make_menu(Folder *folder)
+{
+    HMENU bar = CreateMenu();
+    HMENU file = CreatePopupMenu();
+    HMENU edit = CreatePopupMenu();
+    HMENU view = CreatePopupMenu();
+    HMENU help = CreatePopupMenu();
+
+    /* File is filled as it opens. */
+    AppendMenuA(file, MF_STRING, COMMAND_CLOSE, "&Close");
+    AppendMenuA(edit, ROW_UNBUILT, COMMAND_UNDO, "&Undo");
+    AppendMenuA(edit, MF_SEPARATOR, 0, 0);
+    AppendMenuA(edit, ROW_UNBUILT, COMMAND_CUT, "Cu&t\tCtrl+X");
+    AppendMenuA(edit, ROW_UNBUILT, COMMAND_COPY, "&Copy\tCtrl+C");
+    AppendMenuA(edit, ROW_UNBUILT, COMMAND_PASTE, "&Paste\tCtrl+V");
+    AppendMenuA(edit, ROW_UNBUILT, COMMAND_PASTE_SHORTCUT, "Paste &Shortcut");
+    AppendMenuA(edit, MF_SEPARATOR, 0, 0);
+    AppendMenuA(edit, MF_STRING, COMMAND_SELECT_ALL, "Select &All\tCtrl+A");
+    AppendMenuA(edit, MF_STRING, COMMAND_INVERT, "&Invert Selection");
+    AppendMenuA(view, ROW_UNBUILT, COMMAND_TOOLBAR, "&Toolbar");
+    AppendMenuA(view, MF_STRING | MF_CHECKED, COMMAND_STATUS_BAR, "Status &Bar");
+    AppendMenuA(view, MF_SEPARATOR, 0, 0);
+    AppendMenuA(view, MF_STRING, COMMAND_LARGE_ICONS, "Lar&ge Icons");
+    AppendMenuA(view, MF_STRING, COMMAND_SMALL_ICONS, "S&mall Icons");
+    AppendMenuA(view, MF_STRING, COMMAND_LIST, "&List");
+    AppendMenuA(view, MF_STRING, COMMAND_DETAILS, "&Details");
+    AppendMenuA(view, MF_SEPARATOR, 0, 0);
+    AppendMenuA(view, MF_POPUP, (UINT) (DWORD) arrange_menu(folder), "Arrange &Icons");
+    AppendMenuA(view, MF_STRING, COMMAND_LINE_UP, "Lin&e up Icons");
+    AppendMenuA(view, MF_SEPARATOR, 0, 0);
+    AppendMenuA(view, MF_STRING, COMMAND_REFRESH, "&Refresh");
+    AppendMenuA(view, ROW_UNBUILT, COMMAND_OPTIONS, "&Options...");
+    AppendMenuA(help, MF_STRING, COMMAND_HELP_TOPICS, "&Help Topics");
+    AppendMenuA(help, MF_SEPARATOR, 0, 0);
+    AppendMenuA(help, MF_STRING, COMMAND_ABOUT, "&About Windows 95");
+    folder->file_menu = file;
+    folder->view_menu = view;
+    AppendMenuA(bar, MF_POPUP, (UINT) (DWORD) file, "&File");
+    AppendMenuA(bar, MF_POPUP, (UINT) (DWORD) edit, "&Edit");
+    AppendMenuA(bar, MF_POPUP, (UINT) (DWORD) view, "&View");
+    AppendMenuA(bar, MF_POPUP, (UINT) (DWORD) help, "&Help");
+
+    return bar;
+}
+
+static void empty_menu(HMENU menu)
+{
+    while (GetMenuItemCount(menu) > 0) {
+        DeleteMenu(menu, 0, MF_BYPOSITION);
+    }
+}
+
+/*
+ * File for what is selected (SW11:26-40, 218-231; SW18:25-38, 311-322): the
+ * item's verbs, Open the default; then Send To, New in a file folder, and the
+ * rows every folder has; Close.
+ */
+static void fill_file_menu(const Folder *folder, HMENU file)
+{
+    int focused = listview_focused(folder->list);
+    const FolderItem *item = focused >= 0 ? (const FolderItem *) listview_data(folder->list, focused)
+                                          : 0;
+    DWORD low;
+    DWORD high;
+    int count = selected(folder, &low, &high);
+
+    empty_menu(file);
+    if (count != 0 && item != 0) {
+        AppendMenuA(file, MF_STRING, COMMAND_OPEN, "&Open");
+        if (item->folder) {
+            AppendMenuA(file, ROW_UNBUILT, COMMAND_EXPLORE, "&Explore");
+        } else {
+            AppendMenuA(file, ROW_UNBUILT, COMMAND_PRINT, "&Print");
+            AppendMenuA(file, ROW_UNBUILT, COMMAND_QUICK_VIEW, "Quick &View");
+        }
+        SetMenuDefaultItem(file, COMMAND_OPEN, FALSE);
+        AppendMenuA(file, MF_SEPARATOR, 0, 0);
+        if (folder->kind == FolderDrives) {
+            AppendMenuA(file, ROW_UNBUILT, COMMAND_FORMAT, "&Format...");
+        } else {
+            AppendMenuA(file, ROW_UNBUILT, COMMAND_SEND_TO, "Se&nd To");
+        }
+        AppendMenuA(file, MF_SEPARATOR, 0, 0);
+    }
+    if (folder->kind == FolderFiles) {
+        HMENU added = CreatePopupMenu();
+
+        AppendMenuA(added, ROW_UNBUILT, COMMAND_NEW_FOLDER, "&Folder");
+        AppendMenuA(added, MF_SEPARATOR, 0, 0);
+        AppendMenuA(added, ROW_UNBUILT, COMMAND_NEW_TEXT, "Text Document");
+        AppendMenuA(file, MF_POPUP | MF_GRAYED, (UINT) (DWORD) added, "Ne&w");
+        AppendMenuA(file, MF_SEPARATOR, 0, 0);
+    }
+    AppendMenuA(file, ROW_UNBUILT, COMMAND_CREATE_SHORTCUT, "Create &Shortcut");
+    AppendMenuA(file, ROW_UNBUILT, COMMAND_DELETE, "&Delete");
+    AppendMenuA(file, ROW_UNBUILT, COMMAND_RENAME, "Rena&me");
+    AppendMenuA(file, ROW_UNBUILT, COMMAND_PROPERTIES, "P&roperties");
+    AppendMenuA(file, MF_SEPARATOR, 0, 0);
+    AppendMenuA(file, MF_STRING, COMMAND_CLOSE, "&Close");
+}
+
+/* A row's help line: a command's, or a menu's own when the row opens one. */
+static const char *menu_help(const Folder *folder, WPARAM wparam, HMENU menu)
+{
+    static const char *const bar[] = {
+        "Commands for the selected items and the folder.",
+        "Commands for selecting items.",
+        "Commands for how the window shows its items.",
+        "Commands for Help.",
+    };
+
+    if ((HIWORD(wparam) & MF_POPUP) == 0 || HIWORD(wparam) == 0xFFFF) {
+        return folder_text_help(LOWORD(wparam));
+    }
+    if (menu == folder->file_menu) {
+        return "Makes a new item in the folder.";
+    }
+    if (menu == folder->view_menu) {
+        return "Commands for arranging the icons.";
+    }
+
+    return LOWORD(wparam) < 4 ? bar[LOWORD(wparam)] : "";
+}
+
+/* View's radio item and check marks, as the window is now (SW12:85-98). */
+static void fill_view_menu(const Folder *folder, HMENU view)
+{
+    DWORD style = (DWORD) GetWindowLongA(folder->list, GWL_STYLE);
+    UINT current;
+
+    if ((style & LVS_TYPEMASK) == LVS_REPORT) {
+        current = COMMAND_DETAILS;
+    } else if ((style & LVS_TYPEMASK) == LVS_SMALLICON) {
+        current = COMMAND_SMALL_ICONS;
+    } else if ((style & LVS_TYPEMASK) == LVS_LIST) {
+        current = COMMAND_LIST;
+    } else {
+        current = COMMAND_LARGE_ICONS;
+    }
+    CheckMenuRadioItem(view, COMMAND_LARGE_ICONS, COMMAND_DETAILS, current, MF_BYCOMMAND);
+    CheckMenuItem(view, COMMAND_STATUS_BAR,
+                  MF_BYCOMMAND | (IsWindowVisible(folder->status) ? MF_CHECKED : MF_UNCHECKED));
+    EnableMenuItem(view, COMMAND_LINE_UP,
+                   MF_BYCOMMAND | (current == COMMAND_DETAILS ? MF_GRAYED : MF_ENABLED));
+}
+
+/* What the menus and the toolbar give: the views, Arrange, Line up and Auto Arrange. */
+static BOOL command(Folder *folder, UINT id)
+{
+    switch (id) {
+    case COMMAND_LARGE_ICONS:
+        set_view(folder, LVS_ICON);
+        return TRUE;
+    case COMMAND_SMALL_ICONS:
+        set_view(folder, LVS_SMALLICON);
+        return TRUE;
+    case COMMAND_LIST:
+        set_view(folder, LVS_LIST);
+        return TRUE;
+    case COMMAND_DETAILS:
+        set_view(folder, LVS_REPORT);
+        return TRUE;
+    case COMMAND_LINE_UP:
+        SendMessageA(folder->list, LVM_ARRANGE, LVA_SNAPTOGRID, 0);
+        return TRUE;
+    case COMMAND_OPEN:
+        open_item(folder, listview_focused(folder->list));
+        return TRUE;
+    case COMMAND_CLOSE:
+        PostMessageA(folder->window, WM_CLOSE, 0, 0);
+        return TRUE;
+    case COMMAND_SELECT_ALL:
+    case COMMAND_INVERT: {
+        int items = (int) SendMessageA(folder->list, LVM_GETITEMCOUNT, 0, 0);
+
+        for (int index = 0; index < items; index++) {
+            /* LV_ITEM: mask, iItem, iSubItem, state at 12, stateMask at 16. */
+            DWORD state = (DWORD) SendMessageA(folder->list, LVM_GETITEMSTATE, (WPARAM) index,
+                                               LVIS_SELECTED);
+            DWORD item[5] = {0, (DWORD) index, 0,
+                             id == COMMAND_SELECT_ALL ? LVIS_SELECTED : (state ^ LVIS_SELECTED),
+                             LVIS_SELECTED};
+
+            SendMessageA(folder->list, LVM_SETITEMSTATE, (WPARAM) index, (LPARAM) item);
+        }
+        return TRUE;
+    }
+    case COMMAND_STATUS_BAR:
+        ShowWindow(folder->status, IsWindowVisible(folder->status) ? SW_HIDE : SW_SHOW);
+        lay_out(folder);
+        return TRUE;
+    case COMMAND_HELP_TOPICS:
+        WinHelpA(folder->window, "WINDOWS.HLP", HELP_FINDER, 0);
+        return TRUE;
+    case COMMAND_ABOUT:
+        ShellAboutA(folder->window, "Windows 95", "", 0);
+        return TRUE;
+    case COMMAND_REFRESH:
+        reload(folder);
+        return TRUE;
+    case COMMAND_AUTO_ARRANGE: {
+        LONG style = GetWindowLongA(folder->list, GWL_STYLE);
+
+        SetWindowLongA(folder->list, GWL_STYLE, (LONG) ((DWORD) style ^ LVS_AUTOARRANGE));
+        if (((DWORD) style & LVS_AUTOARRANGE) == 0) {
+            SendMessageA(folder->list, LVM_ARRANGE, LVA_DEFAULT, 0);
+        }
+        return TRUE;
+    }
+    default:
+        break;
+    }
+    if (id >= COMMAND_ARRANGE_FIRST && id <= COMMAND_ARRANGE_LAST) {
+        sort_by(folder, (int) (id - COMMAND_ARRANGE_FIRST), FALSE);
+        SendMessageA(folder->list, LVM_ARRANGE, LVA_DEFAULT, 0);
+        return TRUE;
+    }
+
+    return FALSE;
 }
 
 /* The status bar along the bottom; the view, and the list in it, over the rest. */
@@ -399,6 +984,10 @@ static LRESULT list_told(Folder *folder, const NMHDR *header)
         if (key == VK_BACK) {
             open_parent(folder);
         }
+    } else if (header->code == LVN_COLUMNCLICK) {
+        sort_by(folder, ((const NM_LISTVIEW *) header)->iSubItem, TRUE);
+    } else if (header->code == LVN_ITEMCHANGED) {
+        show_selection(folder);
     }
 
     return 0;
@@ -441,6 +1030,7 @@ static LRESULT WINAPI folder_procedure(HWND window, UINT message, WPARAM wparam,
         }
         SendMessageA(made->status, SB_SETPARTS, 2, (LPARAM) parts);
         lay_out(made);
+        add_columns(made);
         show_items(made);
         show_status(made);
         return 0;
@@ -450,6 +1040,27 @@ static LRESULT WINAPI folder_procedure(HWND window, UINT message, WPARAM wparam,
     }
 
     switch (message) {
+    case WM_COMMAND:
+        if (command(folder, LOWORD(wparam))) {
+            return 0;
+        }
+        break;
+    case WM_INITMENUPOPUP:
+        if ((HMENU) wparam == folder->file_menu) {
+            fill_file_menu(folder, folder->file_menu);
+        } else if ((HMENU) wparam == folder->view_menu) {
+            fill_view_menu(folder, folder->view_menu);
+        }
+        return 0;
+    case WM_MENUSELECT:
+        /* While a menu is open the status bar is one flat part, the row's help (pix W01-W06). */
+        SendMessageA(folder->status, SB_SIMPLE, TRUE, 0);
+        SendMessageA(folder->status, SB_SETTEXTA, 255 | SBT_NOBORDERS,
+                     (LPARAM) menu_help(folder, wparam, (HMENU) lparam));
+        return 0;
+    case WM_EXITMENULOOP:
+        SendMessageA(folder->status, SB_SIMPLE, FALSE, 0);
+        return 0;
     case WM_SIZE:
         lay_out(folder);
         return 0;
@@ -472,8 +1083,10 @@ static LRESULT WINAPI folder_procedure(HWND window, UINT message, WPARAM wparam,
         PostQuitMessage(0);
         return 0;
     default:
-        return DefWindowProcA(window, message, wparam, lparam);
+        break;
     }
+
+    return DefWindowProcA(window, message, wparam, lparam);
 }
 
 BOOL folder_window_register(HINSTANCE instance)
@@ -558,7 +1171,8 @@ HWND folder_window_make(HINSTANCE instance, const FolderOpen *open)
         folder_text_first_size((DWORD) folder->count, &width, &height);
     }
     window = CreateWindowExA(CABINET_EX_STYLE, "CabinetWClass", folder->shown, CABINET_STYLE,
-                             CW_USEDEFAULT, 0, width, height, 0, 0, instance, folder);
+                             CW_USEDEFAULT, 0, width, height, 0, make_menu(folder), instance,
+                             folder);
     if (window == 0) {
         free_items(folder);
         HeapFree(GetProcessHeap(), 0, folder);
