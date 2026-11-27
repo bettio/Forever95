@@ -956,6 +956,8 @@ __declspec(dllimport) void WINAPI SHFree(void *pv);
 #define WM_MENUSELECT 0x011FU
 #define WM_EXITMENULOOP 0x0212U
 #define HELP_FINDER 0x000BU
+#define VK_SHIFT 0x10
+#define MB_OKCANCEL 0x0001U
 
 /* What WM_CREATE's lParam points at. */
 typedef struct

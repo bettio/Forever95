@@ -31,6 +31,12 @@
  * by date newest first, then lays the items out in grid order; Line up snaps
  * them to the grid; Auto Arrange keeps them so (R11 C1 §3, §9).
  *
+ * A file folder's items are renamed in place, refused with Windows 95's
+ * boxes; New makes a folder or a text document and opens its rename; Delete
+ * moves the selection into the Recycle Bin, Shift+Del deletes it for good,
+ * SHFileOperationA asking first with the window owning its boxes; Select
+ * All asks first when the folder has hidden files (SB3:9-32).
+ *
  * Closed, it keeps its place, view, sort and status bar in its stream, and
  * a file folder's column widths in DirectoryCols (streams.c); it opens
  * again so. A folder with nothing kept opens in large icons with its status
@@ -39,6 +45,7 @@
 
 #include "shell.h"
 
+#include "fileops.h"
 #include "folder.h"
 #include "folder_text.h"
 #include "views.h"
@@ -139,6 +146,9 @@ enum
 };
 
 #define WINDOW_FOLDER_STATE 0
+/* The refused name's edit opened again once its box has gone. */
+#define WM_EDIT_AGAIN (WM_USER + 1)
+#define WM_USER 0x0400U
 #define WM_SETICON 0x0080U
 #define ICON_SMALL 0
 #define ICON_BIG 1
@@ -213,6 +223,9 @@ typedef struct
     int sort_column;
     BOOL sort_reversed;
     BOOL sort_newest;
+    /* A refused name, for the edit opened again after its box (SW7:73, 137). */
+    char typed_again[MAX_PATH];
+    int typed_item;
     /* As it opens: its list's view (LVS_'s) and its bars, kept or new. */
     DWORD list_view;
     DWORD bars;
@@ -237,22 +250,6 @@ static int text_length(const char *text)
     }
 
     return length;
-}
-
-static BOOL join(char *out, const char *folder, const char *name)
-{
-    int length = text_length(folder);
-
-    if (length + 1 + text_length(name) + 1 > MAX_PATH) {
-        return FALSE;
-    }
-    lstrcpynA(out, folder, MAX_PATH);
-    if (length == 0 || out[length - 1] != '\\') {
-        out[length++] = '\\';
-    }
-    lstrcpynA(out + length, name, MAX_PATH - length);
-
-    return TRUE;
 }
 
 static void add_size(Folder *folder, DWORD low, DWORD high)
@@ -389,7 +386,7 @@ static void fill_files(Folder *folder)
     WIN32_FIND_DATAA found;
     HANDLE search;
 
-    if (!join(pattern, folder->path, "*.*")) {
+    if (!fileops_join(pattern, folder->path, "*.*")) {
         return;
     }
     search = FindFirstFileA(pattern, &found);
@@ -403,7 +400,7 @@ static void fill_files(Folder *folder)
         if ((found.cFileName[0] == '.' &&
              (found.cFileName[1] == '\0' ||
               (found.cFileName[1] == '.' && found.cFileName[2] == '\0'))) ||
-            !join(full, folder->path, found.cFileName)) {
+            !fileops_join(full, folder->path, found.cFileName)) {
             continue;
         }
         if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
@@ -802,7 +799,7 @@ static const TBBUTTON toolbar_entries[] = {
     {0, 0, 0, TBSTYLE_SEP, {0, 0}, 0, 0},
     {3, COMMAND_UNDO, 0, TBSTYLE_BUTTON, {0, 0}, 0, 0},
     {0, 0, 0, TBSTYLE_SEP, {0, 0}, 0, 0},
-    {5, COMMAND_DELETE, 0, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+    {5, COMMAND_DELETE, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
     {10, COMMAND_PROPERTIES, 0, TBSTYLE_BUTTON, {0, 0}, 0, 0},
     {0, 0, 0, TBSTYLE_SEP, {0, 0}, 0, 0},
     {15, COMMAND_LARGE_ICONS, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
@@ -979,6 +976,7 @@ static BOOL make_toolbar(Folder *folder, HINSTANCE instance)
                  sizeof(toolbar_entries) / sizeof(toolbar_entries[0]), (LPARAM) toolbar_entries);
     if (folder->kind != FolderFiles) {
         SendMessageA(folder->toolbar, TB_ENABLEBUTTON, COMMAND_UP, FALSE);
+        SendMessageA(folder->toolbar, TB_ENABLEBUTTON, COMMAND_DELETE, FALSE);
     }
     fill_places(folder, instance);
     folder->address = CreateWindowExA(0, "ComboBox", "",
@@ -1195,9 +1193,9 @@ static HMENU new_menu(void)
 {
     HMENU added = CreatePopupMenu();
 
-    AppendMenuA(added, ROW_UNBUILT, COMMAND_NEW_FOLDER, "&Folder");
+    AppendMenuA(added, MF_STRING, COMMAND_NEW_FOLDER, "&Folder");
     AppendMenuA(added, MF_SEPARATOR, SEPARATOR_ZERO, 0);
-    AppendMenuA(added, ROW_UNBUILT, COMMAND_NEW_TEXT, "Text Document");
+    AppendMenuA(added, MF_STRING, COMMAND_NEW_TEXT, "Text Document");
 
     return added;
 }
@@ -1225,13 +1223,15 @@ static void fill_file_menu(const Folder *folder, HMENU file)
         }
         AppendMenuA(file, MF_SEPARATOR, SEPARATOR_ZERO, 0);
     }
+    UINT changes = count != 0 && folder->kind == FolderFiles ? MF_STRING : ROW_UNBUILT;
+
     if (folder->kind == FolderFiles) {
-        AppendMenuA(file, MF_POPUP | MF_GRAYED, (UINT) (DWORD) new_menu(), "Ne&w");
+        AppendMenuA(file, MF_POPUP, (UINT) (DWORD) new_menu(), "Ne&w");
         AppendMenuA(file, MF_SEPARATOR, SEPARATOR_ZERO, 0);
     }
     AppendMenuA(file, ROW_UNBUILT, COMMAND_CREATE_SHORTCUT, "Create &Shortcut");
-    AppendMenuA(file, ROW_UNBUILT, COMMAND_DELETE, "&Delete");
-    AppendMenuA(file, ROW_UNBUILT, COMMAND_RENAME, "Rena&me");
+    AppendMenuA(file, changes, COMMAND_DELETE, "&Delete");
+    AppendMenuA(file, changes, COMMAND_RENAME, "Rena&me");
     AppendMenuA(file, ROW_UNBUILT, COMMAND_PROPERTIES, "P&roperties");
     AppendMenuA(file, MF_SEPARATOR, SEPARATOR_ZERO, 0);
     AppendMenuA(file, MF_STRING, COMMAND_CLOSE, "&Close");
@@ -1260,8 +1260,8 @@ static HMENU item_menu(const Folder *folder, const FolderItem *item)
     AppendMenuA(menu, MF_SEPARATOR, SEPARATOR_FFFF, 0);
     AppendMenuA(menu, ROW_UNBUILT, CONTEXT_CREATE_SHORTCUT, "Create &Shortcut");
     if (!drive) {
-        AppendMenuA(menu, ROW_UNBUILT, CONTEXT_DELETE, "&Delete");
-        AppendMenuA(menu, ROW_UNBUILT, CONTEXT_RENAME, "Rena&me");
+        AppendMenuA(menu, MF_STRING, CONTEXT_DELETE, "&Delete");
+        AppendMenuA(menu, MF_STRING, CONTEXT_RENAME, "Rena&me");
     }
     AppendMenuA(menu, MF_SEPARATOR, SEPARATOR_FFFF, 0);
     AppendMenuA(menu, ROW_UNBUILT, CONTEXT_PROPERTIES, "P&roperties");
@@ -1295,7 +1295,7 @@ static HMENU background_menu(const Folder *folder)
     AppendMenuA(menu, ROW_UNBUILT, COMMAND_PASTE_SHORTCUT, "Paste &Shortcut");
     if (folder->kind == FolderFiles) {
         AppendMenuA(menu, MF_SEPARATOR, SEPARATOR_ZERO, 0);
-        AppendMenuA(menu, MF_POPUP | MF_GRAYED, (UINT) (DWORD) new_menu(), "Ne&w");
+        AppendMenuA(menu, MF_POPUP, (UINT) (DWORD) new_menu(), "Ne&w");
     }
     AppendMenuA(menu, MF_SEPARATOR, SEPARATOR_ZERO, 0);
     AppendMenuA(menu, ROW_UNBUILT, COMMAND_PROPERTIES, "P&roperties");
@@ -1383,6 +1383,181 @@ static void fill_view_menu(const Folder *folder, HMENU view)
 /* What the menus and the toolbar give: the views, Arrange, Line up and Auto Arrange. */
 static void open_parent(Folder *folder);
 
+/* An entry of the folder made an item and shown, at the end; its index in the list, or -1. */
+static int show_new(Folder *folder, const char *name)
+{
+    char full[MAX_PATH];
+    WIN32_FIND_DATAA found;
+    HANDLE search;
+    FolderItem *item;
+    int at;
+
+    if (!fileops_join(full, folder->path, name) ||
+        (search = FindFirstFileA(full, &found)) == INVALID_HANDLE_VALUE) {
+        return -1;
+    }
+    FindClose(search);
+    item = item_of(full, &found);
+    if (item == 0 || !hold(folder, item)) {
+        if (item != 0) {
+            HeapFree(GetProcessHeap(), 0, item);
+        }
+        return -1;
+    }
+    at = listview_add(folder->list, item->shown, item->icon, (LPARAM) item);
+    if (at >= 0) {
+        sub_texts(folder, at, item);
+    }
+
+    return at;
+}
+
+/* New > Folder or Text Document: made, chosen and in its rename (SW16:11, 66, 106-124). */
+static void make_new(Folder *folder, BOOL make_folder)
+{
+    char name[MAX_PATH];
+    int at;
+
+    if (folder->kind != FolderFiles || !fileops_make_new(folder->path, make_folder, name) ||
+        (at = show_new(folder, name)) < 0) {
+        return;
+    }
+    show_status(folder);
+    listview_choose(folder->list, at);
+    SendMessageA(folder->list, LVM_EDITLABELA, (WPARAM) at, 0);
+}
+
+static void rename_focused(Folder *folder)
+{
+    int focused = listview_focused(folder->list);
+
+    if (folder->kind == FolderFiles && focused >= 0) {
+        SendMessageA(folder->list, LVM_EDITLABELA, (WPARAM) focused, 0);
+    }
+}
+
+/*
+ * A label's new name, as fileops.c takes it: renamed, the item takes its new
+ * name and the label SHELL32's for it; refused, the edit comes back.
+ */
+static BOOL renamed(Folder *folder, int index, const char *typed)
+{
+    FolderItem *item = index >= 0 ? (FolderItem *) listview_data(folder->list, index) : 0;
+    char name[MAX_PATH];
+    char full[MAX_PATH];
+    SHFILEINFOA info;
+
+    if (item == 0 || typed == 0) {
+        return FALSE;
+    }
+    switch (fileops_rename(folder->window, folder->path, item->name, item->shown, typed, name)) {
+    case FileopsRenamed:
+        lstrcpynA(item->name, name, MAX_PATH);
+        info.szDisplayName[0] = '\0';
+        if (fileops_join(full, folder->path, name)) {
+            SHGetFileInfoA(full, 0, &info, sizeof(info), SHGFI_DISPLAYNAME);
+        }
+        lstrcpynA(item->shown, info.szDisplayName[0] != '\0' ? info.szDisplayName : name,
+                  MAX_PATH);
+        set_text(folder->list, index, 0, item->shown);
+        return FALSE;
+    case FileopsRefused:
+        lstrcpynA(folder->typed_again, typed, MAX_PATH);
+        folder->typed_item = index;
+        PostMessageA(folder->window, WM_EDIT_AGAIN, 0, 0);
+        return FALSE;
+    default:
+        return FALSE;
+    }
+}
+
+/* Gone from the list and the folder's items, once its file has gone from the disk. */
+static void forget(Folder *folder, int index)
+{
+    FolderItem *item = (FolderItem *) listview_data(folder->list, index);
+
+    SendMessageA(folder->list, LVM_DELETEITEM, (WPARAM) index, 0);
+    for (int at = 0; item != 0 && at < folder->count; at++) {
+        if (folder->items[at] == item) {
+            folder->items[at] = folder->items[--folder->count];
+            HeapFree(GetProcessHeap(), 0, item);
+            break;
+        }
+    }
+}
+
+/*
+ * Delete and Shift+Del: the selection into the Recycle Bin or gone, as
+ * SHFileOperationA does it and asks first (SW22:14-24); what went leaves
+ * the list.
+ */
+static void delete_selected(Folder *folder, BOOL for_good)
+{
+    int items = (int) SendMessageA(folder->list, LVM_GETITEMCOUNT, 0, 0);
+    const char **names;
+    int count = 0;
+
+    if (folder->kind != FolderFiles || items <= 0 ||
+        (names = HeapAlloc(GetProcessHeap(), 0, (DWORD) items * sizeof(char *))) == 0) {
+        return;
+    }
+    for (int index = 0; index < items; index++) {
+        const FolderItem *item = (const FolderItem *) listview_data(folder->list, index);
+
+        if (item != 0 && (SendMessageA(folder->list, LVM_GETITEMSTATE, (WPARAM) index,
+                                       LVIS_SELECTED) &
+                          LVIS_SELECTED) != 0) {
+            names[count++] = item->name;
+        }
+    }
+    if (count != 0) {
+        fileops_delete(folder->window, folder->path, names, count, for_good);
+    }
+    HeapFree(GetProcessHeap(), 0, (void *) names);
+    for (int index = items - 1; count != 0 && index >= 0; index--) {
+        const FolderItem *item = (const FolderItem *) listview_data(folder->list, index);
+        char full[MAX_PATH];
+
+        if (item != 0 && fileops_join(full, folder->path, item->name) &&
+            GetFileAttributesA(full) == 0xFFFFFFFFUL) {
+            forget(folder, index);
+        }
+    }
+    show_status(folder);
+}
+
+/* Select All, asked first when the folder has hidden files (SB3:9-32; ours past its 24 letters). */
+static BOOL select_all_asked(Folder *folder)
+{
+    char text[160];
+
+    if (folder->hidden == 0) {
+        return TRUE;
+    }
+    wsprintfA(text,
+              "This folder contains %d hidden file(s). Select All selects only the items "
+              "shown.",
+              folder->hidden);
+
+    return MessageBoxA(folder->window, text, "Select All", MB_OKCANCEL | MB_ICONEXCLAMATION) == IDOK;
+}
+
+/* Every item chosen, or each turned the other way (Edit's Select All and Invert Selection). */
+static void choose_all(Folder *folder, BOOL invert)
+{
+    int items = (int) SendMessageA(folder->list, LVM_GETITEMCOUNT, 0, 0);
+
+    for (int index = 0; index < items; index++) {
+        /* LV_ITEM: mask, iItem, iSubItem, state at 12, stateMask at 16. */
+        DWORD state =
+            (DWORD) SendMessageA(folder->list, LVM_GETITEMSTATE, (WPARAM) index, LVIS_SELECTED);
+        DWORD item[5] = {0, (DWORD) index, 0, invert ? (state ^ LVIS_SELECTED) : LVIS_SELECTED,
+                         LVIS_SELECTED};
+
+        SendMessageA(folder->list, LVM_SETITEMSTATE, (WPARAM) index, (LPARAM) item);
+    }
+}
+
 static BOOL command(Folder *folder, UINT id)
 {
     switch (id) {
@@ -1411,22 +1586,26 @@ static BOOL command(Folder *folder, UINT id)
     case COMMAND_CLOSE:
         PostMessageA(folder->window, WM_CLOSE, 0, 0);
         return TRUE;
+    case COMMAND_NEW_FOLDER:
+    case COMMAND_NEW_TEXT:
+        make_new(folder, id == COMMAND_NEW_FOLDER);
+        return TRUE;
+    case COMMAND_RENAME:
+    case CONTEXT_RENAME:
+        rename_focused(folder);
+        return TRUE;
+    case COMMAND_DELETE:
+    case CONTEXT_DELETE:
+        delete_selected(folder, FALSE);
+        return TRUE;
     case COMMAND_SELECT_ALL:
-    case COMMAND_INVERT: {
-        int items = (int) SendMessageA(folder->list, LVM_GETITEMCOUNT, 0, 0);
-
-        for (int index = 0; index < items; index++) {
-            /* LV_ITEM: mask, iItem, iSubItem, state at 12, stateMask at 16. */
-            DWORD state = (DWORD) SendMessageA(folder->list, LVM_GETITEMSTATE, (WPARAM) index,
-                                               LVIS_SELECTED);
-            DWORD item[5] = {0, (DWORD) index, 0,
-                             id == COMMAND_SELECT_ALL ? LVIS_SELECTED : (state ^ LVIS_SELECTED),
-                             LVIS_SELECTED};
-
-            SendMessageA(folder->list, LVM_SETITEMSTATE, (WPARAM) index, (LPARAM) item);
+        if (select_all_asked(folder)) {
+            choose_all(folder, FALSE);
         }
         return TRUE;
-    }
+    case COMMAND_INVERT:
+        choose_all(folder, TRUE);
+        return TRUE;
     case COMMAND_STATUS_BAR:
         ShowWindow(folder->status, IsWindowVisible(folder->status) ? SW_HIDE : SW_SHOW);
         lay_out(folder);
@@ -1493,7 +1672,7 @@ static BOOL item_path(const Folder *folder, const FolderItem *item, char *out)
         return TRUE;
     }
 
-    return join(out, folder->path, item->name);
+    return fileops_join(out, folder->path, item->name);
 }
 
 static void open_item(Folder *folder, int index)
@@ -1543,6 +1722,10 @@ static LRESULT list_told(Folder *folder, const NMHDR *header)
 
         if (key == VK_BACK) {
             open_parent(folder);
+        } else if (key == VK_F2) {
+            rename_focused(folder);
+        } else if (key == VK_DELETE) {
+            delete_selected(folder, GetKeyState(VK_SHIFT) < 0);
         } else if (key == VK_F4 && IsWindowVisible(folder->toolbar)) {
             /* F4 drops the address box (SW5:321). */
             SetFocus(folder->address);
@@ -1554,6 +1737,13 @@ static LRESULT list_told(Folder *folder, const NMHDR *header)
         show_selection(folder);
     } else if (header->code == NM_RCLICK) {
         context_menu(folder);
+    } else if (header->code == LVN_BEGINLABELEDITA) {
+        /* Only a file folder's items take a new name. */
+        return folder->kind != FolderFiles;
+    } else if (header->code == LVN_ENDLABELEDITA) {
+        const LV_DISPINFO *told = (const LV_DISPINFO *) header;
+
+        return renamed(folder, told->item.iItem, told->item.pszText);
     }
 
     return 0;
@@ -1661,6 +1851,18 @@ static LRESULT WINAPI folder_procedure(HWND window, UINT message, WPARAM wparam,
     case WM_EXITMENULOOP:
         SendMessageA(folder->status, SB_SIMPLE, FALSE, 0);
         return 0;
+    case WM_EDIT_AGAIN:
+        if (folder->typed_item >= 0) {
+            HWND edit = (HWND) SendMessageA(folder->list, LVM_EDITLABELA,
+                                            (WPARAM) folder->typed_item, 0);
+
+            if (edit != 0) {
+                SetWindowTextA(edit, folder->typed_again);
+                SendMessageA(edit, EM_SETSEL, 0, -1);
+            }
+            folder->typed_item = -1;
+        }
+        return 0;
     case WM_SIZE:
         lay_out(folder);
         return 0;
@@ -1757,6 +1959,7 @@ HWND folder_window_make(HINSTANCE instance, const FolderOpen *open)
         fill_state[index] = 0;
     }
     lstrcpynA(folder->key, open->key, MAX_PATH);
+    folder->typed_item = -1;
     folder->list_view = LVS_ICON;
     folder->bars = FOLDER_BAR_STATUS;
     folder->kind = lstrcmpiA(open->key, FOLDER_DRIVES) == 0 ? FolderDrives

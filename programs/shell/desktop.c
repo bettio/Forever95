@@ -26,6 +26,7 @@
 
 #include "shell.h"
 
+#include "fileops.h"
 #include "folder.h"
 #include "views.h"
 
@@ -119,26 +120,6 @@ static int text_length(const char *text)
     return length;
 }
 
-/* @p folder, a backslash and @p name, into MAX_PATH bytes; FALSE when too long. */
-static BOOL join(char *out, const char *folder, const char *name)
-{
-    int at = 0;
-
-    for (int index = 0; folder[index] != '\0'; index++) {
-        out[at++] = folder[index];
-    }
-    if (at + 1 + text_length(name) + 1 > MAX_PATH) {
-        return FALSE;
-    }
-    out[at++] = '\\';
-    for (int index = 0; name[index] != '\0'; index++) {
-        out[at++] = name[index];
-    }
-    out[at] = '\0';
-
-    return TRUE;
-}
-
 static DesktopFile *file_of(int item)
 {
     LPARAM data = listview_data(list, item);
@@ -150,7 +131,7 @@ static DesktopFile *file_of(int item)
 
 static BOOL file_path(const DesktopFile *file, char *out)
 {
-    return join(out, desktop_folder, file->name);
+    return fileops_join(out, desktop_folder, file->name);
 }
 
 /*
@@ -168,7 +149,7 @@ static int add_file(const char *name)
     while (slot < DESKTOP_FILES && files[slot].used) {
         slot++;
     }
-    if (slot == DESKTOP_FILES || !join(path, desktop_folder, name)) {
+    if (slot == DESKTOP_FILES || !fileops_join(path, desktop_folder, name)) {
         return -1;
     }
 
@@ -217,7 +198,7 @@ static void add_folder_files(void)
     }
     SHGetPathFromIDListA(pidl, desktop_folder);
     SHFree(pidl);
-    if (desktop_folder[0] == '\0' || !join(pattern, desktop_folder, "*.*")) {
+    if (desktop_folder[0] == '\0' || !fileops_join(pattern, desktop_folder, "*.*")) {
         return;
     }
 
@@ -252,48 +233,22 @@ static void open_item(int item)
     }
 }
 
-/* Delete: the item into the Recycle Bin, asked first as SHFileOperationA asks. */
-static void delete_item(int item)
+/* Delete: the item into the Recycle Bin, or with Shift gone, asked first as SHFileOperationA asks. */
+static void delete_item(int item, BOOL for_good)
 {
     DesktopFile *file = file_of(item);
-    char from[MAX_PATH + 1];
-    SHFILEOPSTRUCTA operation;
+    const char *names[1];
+    char path[MAX_PATH];
 
-    if (file == 0 || !file_path(file, from)) {
+    if (file == 0 || !file_path(file, path)) {
         return;
     }
-    from[text_length(from) + 1] = '\0';
-    operation.hwnd = desktop;
-    operation.wFunc = FO_DELETE;
-    operation.pFrom = from;
-    operation.pTo = 0;
-    operation.fFlags = FOF_ALLOWUNDO;
-    operation.fAnyOperationsAborted = FALSE;
-    operation.hNameMappings = 0;
-    operation.lpszProgressTitle = 0;
-    if (SHFileOperationA(&operation) == 0 && GetFileAttributesA(from) == 0xFFFFFFFFUL) {
+    names[0] = file->name;
+    if (fileops_delete(desktop, desktop_folder, names, 1, for_good) &&
+        GetFileAttributesA(path) == 0xFFFFFFFFUL) {
         file->used = FALSE;
         SendMessageA(list, LVM_DELETEITEM, (WPARAM) item, 0);
     }
-}
-
-/* A name the desktop folder does not have yet: @p base, then "@p base (2)" and on. */
-static BOOL fresh_name(const char *base, const char *extension, char *name)
-{
-    char path[MAX_PATH];
-
-    for (int number = 1; number < 100; number++) {
-        if (number == 1) {
-            wsprintfA(name, "%s%s", base, extension);
-        } else {
-            wsprintfA(name, "%s (%d)%s", base, number, extension);
-        }
-        if (join(path, desktop_folder, name) && GetFileAttributesA(path) == 0xFFFFFFFFUL) {
-            return TRUE;
-        }
-    }
-
-    return FALSE;
 }
 
 /*
@@ -304,27 +259,7 @@ static BOOL fresh_name(const char *base, const char *extension, char *name)
 static void make_new(BOOL folder)
 {
     char name[MAX_PATH];
-    char path[MAX_PATH];
-    BOOL made = FALSE;
-
-    if (desktop_folder[0] == '\0' ||
-        !fresh_name(folder ? "New Folder" : "New Text Document", folder ? "" : ".txt", name) ||
-        !join(path, desktop_folder, name)) {
-        return;
-    }
-    if (folder) {
-        made = CreateDirectoryA(path, 0);
-    } else {
-        HANDLE made_file =
-            CreateFileA(path, GENERIC_WRITE, 0, 0, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, 0);
-
-        made = made_file != INVALID_HANDLE_VALUE;
-        if (made) {
-            CloseHandle(made_file);
-        }
-    }
-
-    int item = made ? add_file(name) : -1;
+    int item = fileops_make_new(desktop_folder, folder, name) ? add_file(name) : -1;
 
     if (item >= 0) {
         listview_choose(list, item);
@@ -332,69 +267,35 @@ static void make_new(BOOL folder)
     }
 }
 
-static int refuse(const char *text, const char *caption, const char *typed, int item)
-{
-    MessageBoxA(desktop, text, caption, MB_OK | MB_ICONSTOP);
-    lstrcpynA(typed_again, typed, MAX_PATH);
-    typed_item = item;
-    PostMessageA(view, WM_EDIT_AGAIN, 0, 0);
-
-    return FALSE;
-}
-
 /*
- * A label's new name: refused with Windows 95's boxes when empty, holding a
- * character no name may, or taken (SW7:16-101; SW15:78-99), and the edit
- * then opened again with the typed text; else the entry renamed, its hidden
- * extension put back (SW15:69-71).
+ * A label's new name, as fileops.c takes it; refused, the edit is opened
+ * again with the typed text after the box (SW7:73, 137).
  */
 static BOOL rename_item(int item, const char *typed)
 {
-    static const char forbidden[] = "\\/:*?\"<>|";
     DesktopFile *file = file_of(item);
-    char name[MAX_PATH];
-    char from[MAX_PATH];
-    char to[MAX_PATH];
-    char text[MAX_PATH + 160];
+    char shown[MAX_PATH];
+    char renamed[MAX_PATH];
 
     if (file == 0 || typed == 0) {
         return FALSE;
     }
-    if (typed[0] == '\0') {
-        return refuse("You must type a filename.", "Rename", typed, item);
+    lstrcpynA(shown, file->name, MAX_PATH);
+    if (file->hidden[0] != '\0') {
+        shown[text_length(shown) - text_length(file->hidden)] = '\0';
     }
-    for (int index = 0; typed[index] != '\0'; index++) {
-        for (int bad = 0; forbidden[bad] != '\0'; bad++) {
-            if (typed[index] == forbidden[bad]) {
-                return refuse("A filename cannot contain any of the following characters:\n"
-                              "\t\\ / : * ? \" < > |",
-                              "Rename", typed, item);
-            }
-        }
-    }
-    wsprintfA(name, "%s%s", typed, file->hidden);
-    if (!file_path(file, from) || !join(to, desktop_folder, name)) {
+    switch (fileops_rename(desktop, desktop_folder, file->name, shown, typed, renamed)) {
+    case FileopsRenamed:
+        lstrcpynA(file->name, renamed, MAX_PATH);
+        return TRUE;
+    case FileopsRefused:
+        lstrcpynA(typed_again, typed, MAX_PATH);
+        typed_item = item;
+        PostMessageA(view, WM_EDIT_AGAIN, 0, 0);
+        return FALSE;
+    default:
         return FALSE;
     }
-    if (lstrcmpiA(from, to) != 0 && GetFileAttributesA(to) != 0xFFFFFFFFUL) {
-        char shown[MAX_PATH];
-
-        lstrcpynA(shown, file->name, MAX_PATH);
-        if (file->hidden[0] != '\0') {
-            shown[text_length(shown) - text_length(file->hidden)] = '\0';
-        }
-        wsprintfA(text,
-                  "Cannot rename %s: A file with the name you specified already exists. Specify "
-                  "a different filename.",
-                  shown);
-        return refuse(text, "Error Renaming File", typed, item);
-    }
-    if (!MoveFileA(from, to)) {
-        return FALSE;
-    }
-    lstrcpynA(file->name, name, MAX_PATH);
-
-    return TRUE;
 }
 
 static int compare_names(const DesktopFile *a, const DesktopFile *b)
@@ -467,7 +368,7 @@ static void command(UINT chosen, int item)
         }
         break;
     case MENU_DELETE:
-        delete_item(item);
+        delete_item(item, FALSE);
         break;
     case MENU_NEW_FOLDER:
     case MENU_NEW_TEXT:
@@ -614,7 +515,8 @@ static LRESULT WINAPI view_procedure(HWND hwnd, UINT message, WPARAM wparam, LPA
             if (key == VK_F2) {
                 command(MENU_RENAME, listview_focused(list));
             } else if (key == VK_DELETE) {
-                command(MENU_DELETE, listview_focused(list));
+                /* Shift+Del deletes for good (SW22:14-24). */
+                delete_item(listview_focused(list), GetKeyState(VK_SHIFT) < 0);
             }
         } else if (header->hwndFrom == list && header->code == LVN_ENDLABELEDITA) {
             const LV_DISPINFO *told = (const LV_DISPINFO *) lparam;

@@ -184,6 +184,7 @@
 #define GUI_FOLDER_VIEWS_SUITE "gui.folder_views"
 #define GUI_FOLDER_STREAMS_SUITE "gui.folder_streams"
 #define GUI_FOLDER_BARS_SUITE "gui.folder_bars"
+#define GUI_FOLDER_FILES_SUITE "gui.folder_files"
 #define GUI_CLOSE_WINDOW_SUITE "gui.close_window"
 #define GUI_ACTIVATION_SUITE "gui.activation"
 #define GUI_SHELL_HOOK_SUITE "gui.shell_hook"
@@ -4581,6 +4582,22 @@ static void run_folder_bars_checks(const SuiteContext *context)
     };
 
     run_volume_checks(context, bars_checks, sizeof(bars_checks) / sizeof(bars_checks[0]), 2, false);
+}
+
+static void run_folder_files_checks(const SuiteContext *context)
+{
+    static const AppCheck files_checks[] = {
+        {"folder_files_renamed", APP_FOLDER_FILES_RENAMED},
+        {"folder_files_refused", APP_FOLDER_FILES_REFUSED},
+        {"folder_files_new", APP_FOLDER_FILES_NEW},
+        {"folder_files_deleted", APP_FOLDER_FILES_DELETED},
+        {"folder_files_for_good", APP_FOLDER_FILES_FOR_GOOD},
+        {"folder_files_select_all", APP_FOLDER_FILES_SELECT_ALL},
+        {"folder_files_inverted", APP_FOLDER_FILES_INVERTED},
+    };
+
+    run_volume_checks(context, files_checks, sizeof(files_checks) / sizeof(files_checks[0]), 2,
+                      false);
 }
 
 static void run_activation_checks(const SuiteContext *context)
@@ -10134,6 +10151,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_folder_streams_checks(context);
     } else if (strcmp(name, GUI_FOLDER_BARS_SUITE) == 0) {
         run_folder_bars_checks(context);
+    } else if (strcmp(name, GUI_FOLDER_FILES_SUITE) == 0) {
+        run_folder_files_checks(context);
     } else if (strcmp(name, GUI_CLOSE_WINDOW_SUITE) == 0) {
         run_close_window_checks(context);
     } else if (strcmp(name, GUI_ACTIVATION_SUITE) == 0) {

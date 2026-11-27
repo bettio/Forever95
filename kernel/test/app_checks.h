@@ -1551,6 +1551,15 @@
 #define APP_FOLDER_BARS_HELP 0x0040
 #define APP_FOLDER_BARS_KEPT 0x0080
 
+/* gui.folder_files, one bit per check of changing files in SHELL.EXE's folder windows. */
+#define APP_FOLDER_FILES_RENAMED 0x0001
+#define APP_FOLDER_FILES_REFUSED 0x0002
+#define APP_FOLDER_FILES_NEW 0x0004
+#define APP_FOLDER_FILES_DELETED 0x0008
+#define APP_FOLDER_FILES_FOR_GOOD 0x0010
+#define APP_FOLDER_FILES_SELECT_ALL 0x0020
+#define APP_FOLDER_FILES_INVERTED 0x0040
+
 /* shell.bin_verbs, one bit per check of the Recycle Bin's private calls (ADR-229). */
 #define APP_BIN_VERBS_LIST 0x0001
 #define APP_BIN_VERBS_RESTORE 0x0002
