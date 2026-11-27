@@ -12,3 +12,6 @@ Sleep@4
 CreateThread@24
 WaitForSingleObject@8
 CloseHandle@4
+FindResourceA@12
+LoadResource@8
+LockResource@4

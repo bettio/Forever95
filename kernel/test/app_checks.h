@@ -1410,6 +1410,12 @@
 #define APP_VIEWS_STATUS_TEXTS 0x0004
 #define APP_VIEWS_STATUS_SIMPLE 0x0008
 
+/* gui.views_toolbar: ToolbarWindow32's layout, states, clicks and tips (ADR-219). */
+#define APP_VIEWS_TOOLBAR_LAID 0x0001
+#define APP_VIEWS_TOOLBAR_STATES 0x0002
+#define APP_VIEWS_TOOLBAR_CLICK 0x0004
+#define APP_VIEWS_TOOLBAR_TIP 0x0008
+
 /* gui.views_arrange: places given, Line up, a new item's cell, Arrange (ADR-219). */
 #define APP_VIEWS_ARRANGE_PLACED 0x0001
 #define APP_VIEWS_ARRANGE_LINED 0x0002

@@ -116,6 +116,33 @@ void tips_show(HWND tip, const char *text, int x, int tool_top)
     InvalidateRect(tip, 0, TRUE);
 }
 
+/*
+ * A toolbar's tip, 17 high and the text and 6 wide, its top left where it is
+ * put, pulled in to end at 639 at the screen's edge (SW14:90-91, 153-154).
+ */
+void tips_show_below(HWND tip, const char *text, int x, int top)
+{
+    HDC dc = GetDC(tip);
+    HGDIOBJ old = SelectObject(dc, GetStockObject(DEFAULT_GUI_FONT));
+    int length = text_length(text);
+    SIZE size;
+    int width;
+
+    SetWindowTextA(tip, text);
+    size.cx = 0;
+    size.cy = 0;
+    GetTextExtentPoint32A(dc, text, length < TIP_TEXT ? length : TIP_TEXT - 1, &size);
+    SelectObject(dc, old);
+    ReleaseDC(tip, dc);
+
+    width = (int) size.cx + TIP_EXTRA_WIDTH;
+    if (x + width > TIP_RIGHT_MOST) {
+        x = TIP_RIGHT_MOST - width;
+    }
+    SetWindowPos(tip, HWND_TOPMOST, x, top, width, TIP_HEIGHT, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    InvalidateRect(tip, 0, TRUE);
+}
+
 void tips_hide(HWND tip)
 {
     if (IsWindowVisible(tip)) {

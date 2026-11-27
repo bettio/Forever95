@@ -22,3 +22,6 @@ CreateDirectoryA@8
 MoveFileA@8
 GetFileAttributesA@4
 lstrcmpiA@8
+FindResourceA@12
+LoadResource@8
+LockResource@4

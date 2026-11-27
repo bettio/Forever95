@@ -41,3 +41,10 @@ CallWindowProcA@20
 MoveWindow@24
 GetWindowTextA@12
 SetWindowTextA@8
+GetCursorPos@4
+ScreenToClient@8
+SetTimer@16
+KillTimer@8
+SetCursorPos@8
+PeekMessageA@20
+DispatchMessageA@4

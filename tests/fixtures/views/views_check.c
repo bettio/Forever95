@@ -46,8 +46,27 @@ static int heard_begin_item = -1;
 static int heard_end_null;
 static char heard_end_text[16];
 
+#define MK_LBUTTON 0x0001U
+#define PM_REMOVE 0x0001U
+
+static volatile int heard_command;
+static volatile int heard_tips;
+static volatile int heard_tip_command;
+
 static LRESULT WINAPI frame_procedure(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
+    if (message == WM_COMMAND) {
+        heard_command = (int) (wparam & 0xFFFF);
+        return 0;
+    }
+    if (message == WM_NOTIFY && ((const NMHDR *) lparam)->code == TTN_NEEDTEXTA) {
+        NMTTDISPINFOA *info = (NMTTDISPINFOA *) lparam;
+
+        heard_tips++;
+        heard_tip_command = (int) info->hdr.idFrom;
+        info->lpszText = "Delete";
+        return 0;
+    }
     if (message == WM_NOTIFY) {
         const NMHEADER *told = (const NMHEADER *) lparam;
 
@@ -563,6 +582,96 @@ static void status_check(HINSTANCE instance, HWND frame)
 }
 
 /*
+ * Explorer's toolbar (SHOTSW5, SHOTSW14): twenty entries, buttons 23x22 at
+ * y 2 to 24 and separators as wide as they say, 539 in all; a button checked
+ * and one grayed, read back; a click telling the parent its command, none
+ * from the grayed one; the tip asked of the parent half a second after the
+ * pointer rests on Delete, shown with its top left 18 below the pointer.
+ */
+static void toolbar_check(HINSTANCE instance, HWND frame)
+{
+    static const TBBUTTON entries[20] = {
+        {192, 40962, TBSTATE_ENABLED, TBSTYLE_SEP, {0, 0}, 0, 0},
+        {0, 0, TBSTATE_ENABLED, TBSTYLE_SEP, {0, 0}, 0, 0},
+        {23, 40994, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+        {0, 0, TBSTATE_ENABLED, TBSTYLE_SEP, {0, 0}, 0, 0},
+        {24, 28726, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+        {25, 28727, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+        {0, 0, TBSTATE_ENABLED, TBSTYLE_SEP, {0, 0}, 0, 0},
+        {0, 28696, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+        {1, 28697, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+        {2, 28698, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+        {0, 0, TBSTATE_ENABLED, TBSTYLE_SEP, {0, 0}, 0, 0},
+        {3, 28699, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+        {0, 0, TBSTATE_ENABLED, TBSTYLE_SEP, {0, 0}, 0, 0},
+        {5, 28689, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+        {10, 28691, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+        {0, 0, TBSTATE_ENABLED, TBSTYLE_SEP, {0, 0}, 0, 0},
+        {15, 28713, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+        {16, 28714, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+        {17, 28715, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+        {18, 28716, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+    };
+    unsigned long checks = 0;
+    HWND toolbar = toolbar_make(frame, 40960, instance, 0);
+    TBBUTTON read;
+    RECT rect;
+    RECT last;
+    RECT tip_rect;
+    char text[32] = "";
+
+    ShowWindow(toolbar, SW_SHOW);
+    SendMessageA(toolbar, TB_ADDBUTTONSA, 20, (LPARAM) entries);
+    if (SendMessageA(toolbar, TB_BUTTONCOUNT, 0, 0) == 20 && toolbar_height() == 28 &&
+        SendMessageA(toolbar, TB_GETITEMRECT, 2, (LPARAM) &rect) && rect.left == 200 &&
+        rect.top == 2 && rect.right == 223 && rect.bottom == 24 &&
+        SendMessageA(toolbar, TB_GETITEMRECT, 19, (LPARAM) &last) && last.right == 539 &&
+        SendMessageA(toolbar, TB_GETBUTTON, 13, (LPARAM) &read) && read.iBitmap == 5 &&
+        read.idCommand == 28689 && read.fsState == TBSTATE_ENABLED &&
+        read.fsStyle == TBSTYLE_BUTTON) {
+        checks |= APP_VIEWS_TOOLBAR_LAID;
+    }
+    SendMessageA(toolbar, TB_CHECKBUTTON, 28713, TRUE);
+    SendMessageA(toolbar, TB_ENABLEBUTTON, 28696, FALSE);
+    if (SendMessageA(toolbar, TB_ISBUTTONCHECKED, 28713, 0) &&
+        (SendMessageA(toolbar, TB_GETSTATE, 28696, 0) & TBSTATE_ENABLED) == 0 &&
+        SendMessageA(toolbar, TB_COMMANDTOINDEX, 28716, 0) == 19) {
+        checks |= APP_VIEWS_TOOLBAR_STATES;
+    }
+    heard_command = 0;
+    SendMessageA(toolbar, WM_LBUTTONDOWN, MK_LBUTTON, at_point(211, 13));
+    SendMessageA(toolbar, WM_LBUTTONUP, 0, at_point(211, 13));
+
+    int clicked = heard_command == 40994;
+
+    heard_command = 0;
+    SendMessageA(toolbar, WM_LBUTTONDOWN, MK_LBUTTON, at_point(296, 13));
+    SendMessageA(toolbar, WM_LBUTTONUP, 0, at_point(296, 13));
+    if (clicked && heard_command == 0) {
+        checks |= APP_VIEWS_TOOLBAR_CLICK;
+    }
+
+    HWND tip = (HWND) SendMessageA(toolbar, TB_GETTOOLTIPS, 0, 0);
+    MSG message;
+
+    SetCursorPos(404, 13);
+    SendMessageA(toolbar, WM_MOUSEMOVE, 0, at_point(404, 13));
+    for (int round = 0; round < 100 && heard_tips == 0; round++) {
+        while (PeekMessageA(&message, 0, 0, 0, PM_REMOVE)) {
+            DispatchMessageA(&message);
+        }
+        Sleep(20);
+    }
+    if (tip != 0 && heard_tips != 0 && heard_tip_command == 28689 && IsWindowVisible(tip) &&
+        GetWindowRect(tip, &tip_rect) && tip_rect.left == 404 && tip_rect.top == 31 &&
+        tip_rect.bottom - tip_rect.top == 17 && GetWindowTextA(tip, text, sizeof(text)) == 6) {
+        checks |= APP_VIEWS_TOOLBAR_TIP;
+    }
+    DestroyWindow(frame);
+    ExitProcess(APP_CHECKS_STATUS(checks));
+}
+
+/*
  * Lists on three threads at once, eight a thread three times over, more than
  * the eight the views once kept for a whole process: each made, filled, lined
  * up, arranged and destroyed while the other threads do the same (ADR-219,
@@ -749,6 +858,9 @@ void WinMainCRTStartup(void)
     }
     if (has_word("/status")) {
         status_check(instance, frame);
+    }
+    if (has_word("/toolbar")) {
+        toolbar_check(instance, frame);
     }
 
     HWND folder = CreateWindowExA(0, "SysListView32", "", FOLDER_STYLE, 0, 0, WIDTH, HEIGHT, frame,

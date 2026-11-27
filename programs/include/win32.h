@@ -778,6 +778,9 @@ __declspec(dllimport) DWORD WINAPI GetFullPathNameA(const char *lpFileName, DWOR
                                                     char *lpBuffer, char **lpFilePart);
 
 /* What the views library (programs/views) calls beside the rest (ADR-219). */
+__declspec(dllimport) BOOL WINAPI SetCursorPos(int X, int Y);
+__declspec(dllimport) BOOL WINAPI PeekMessageA(MSG *lpMsg, HWND hWnd, UINT wMsgFilterMin,
+                                               UINT wMsgFilterMax, UINT wRemoveMsg);
 __declspec(dllimport) DWORD WINAPI GetPixel(HDC hdc, int x, int y);
 __declspec(dllimport) DWORD WINAPI SetPixel(HDC hdc, int x, int y, DWORD color);
 __declspec(dllimport) HDC WINAPI CreateCompatibleDC(HDC hdc);

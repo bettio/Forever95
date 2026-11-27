@@ -12328,7 +12328,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         DIRECTORY ../tests/fixtures/views
         SOURCES views_check.c ../../../programs/views/views.c ../../../programs/views/listview.c
                 ../../../programs/views/header.c ../../../programs/views/tabs.c ../../../programs/views/tips.c
-                ../../../programs/views/status.c ../../../programs/views/icon_layout.c
+                ../../../programs/views/status.c ../../../programs/views/toolbar.c
+                ../../../programs/views/icon_layout.c
         IMPORTS kernel32.def user32.def gdi32.def
         HEADERS "${views_dir}/views.h" "${views_dir}/icon_layout.h"
                 "${CMAKE_SOURCE_DIR}/kernel/test/app_checks.h"
@@ -12499,6 +12500,28 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: views_status_parts PASS"
             "CHECK: views_status_texts PASS"
             "CHECK: views_status_simple PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # ToolbarWindow32 as Explorer's (SHOTSW5, SHOTSW14): twenty entries laid out
+    # to 539, states read back, a click's command, and a tip asked of the
+    # parent and shown below the pointer (ADR-219).
+    forever95_add_qemu_test(
+        NAME gui.views_toolbar
+        APP "${views_check_program}"
+        ARGS /toolbar
+        LABELS "gui"
+        EXPECT
+            "TEST_BEGIN: gui.views_toolbar"
+            "CHECK: views_toolbar_laid PASS"
+            "CHECK: views_toolbar_states PASS"
+            "CHECK: views_toolbar_click PASS"
+            "CHECK: views_toolbar_tip PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

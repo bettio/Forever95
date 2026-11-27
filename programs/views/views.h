@@ -31,6 +31,54 @@ BOOL views_register_headers(HINSTANCE instance);
 BOOL views_register_tabs(HINSTANCE instance);
 BOOL views_register_tips(HINSTANCE instance);
 BOOL views_register_status(HINSTANCE instance);
+BOOL views_register_toolbar(HINSTANCE instance);
+
+/* ToolbarWindow32: COMCTL32 4.00's numbers and its TBBUTTON. */
+#define TBSTYLE_BUTTON 0x00U
+#define TBSTYLE_SEP 0x01U
+#define TBSTYLE_CHECK 0x02U
+#define TBSTYLE_GROUP 0x04U
+#define TBSTYLE_TOOLTIPS 0x0100UL
+#define TBSTATE_CHECKED 0x01U
+#define TBSTATE_PRESSED 0x02U
+#define TBSTATE_ENABLED 0x04U
+#define TBSTATE_HIDDEN 0x08U
+#define TB_ENABLEBUTTON 0x0401U
+#define TB_CHECKBUTTON 0x0402U
+#define TB_ISBUTTONENABLED 0x0409U
+#define TB_ISBUTTONCHECKED 0x040AU
+#define TB_SETSTATE 0x0411U
+#define TB_GETSTATE 0x0412U
+#define TB_ADDBUTTONSA 0x0414U
+#define TB_GETBUTTON 0x0417U
+#define TB_BUTTONCOUNT 0x0418U
+#define TB_COMMANDTOINDEX 0x0419U
+#define TB_GETITEMRECT 0x041DU
+#define TB_AUTOSIZE 0x0421U
+#define TB_GETTOOLTIPS 0x0423U
+
+typedef struct
+{
+    int iBitmap;
+    int idCommand;
+    BYTE fsState;
+    BYTE fsStyle;
+    BYTE bReserved[2];
+    DWORD dwData;
+    int iString;
+} TBBUTTON;
+
+/* A tip's text asked of a tool's owner (TTN_NEEDTEXTA, COMCTL32 4.00's TOOLTIPTEXTA). */
+#define TTN_NEEDTEXTA ((UINT) 0xFFFFFDF8UL)
+
+typedef struct
+{
+    NMHDR hdr;
+    char *lpszText;
+    char szText[80];
+    HINSTANCE hinst;
+    UINT uFlags;
+} NMTTDISPINFOA;
 
 /* msctls_statusbar32: COMCTL32 4.00's numbers. */
 #define SBARS_SIZEGRIP 0x0100UL
@@ -296,6 +344,18 @@ HWND tips_make(HINSTANCE instance);
 void tips_show(HWND tip, const char *text, int x, int tool_top);
 
 void tips_hide(HWND tip);
+
+/** @brief A tip with its top left at a point, as a toolbar's goes below the pointer */
+void tips_show_below(HWND tip, const char *text, int x, int top);
+
+/**
+ * @brief A toolbar across @p parent's top, hidden until shown, its pictures the 16x16 ones of the
+ *        program's BITMAP @p strip (0 for none); buttons go in with TB_ADDBUTTONSA
+ */
+HWND toolbar_make(HWND parent, UINT id, HINSTANCE instance, UINT strip);
+
+/** @brief How high a toolbar is */
+int toolbar_height(void);
 
 /** @brief A status bar along @p parent's bottom, with its size grip; its parent sends it WM_SIZE */
 HWND status_make(HWND parent, UINT id, HINSTANCE instance);

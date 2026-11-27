@@ -17,3 +17,4 @@ BitBlt@36
 TextOutA@20
 CreateSolidBrush@4
 GetObjectA@12
+SetDIBitsToDevice@48

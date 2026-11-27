@@ -12,3 +12,4 @@ SetBkMode@8
 SetPixel@16
 SetTextColor@8
 TextOutA@20
+SetDIBitsToDevice@48
