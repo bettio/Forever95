@@ -88,6 +88,22 @@ WORD WINAPI sh32_ArrangeWindows(DWORD hwndParent, DWORD wFlags, DWORD lpRect, DW
  *
  * @return Above 32 when started, else SE_ERR_FNF, SE_ERR_PNF, SE_ERR_NOASSOC or SE_ERR_OOM
  */
+/*
+ * What the kernel sends the shell's desktop as WM_COPYDATA, after the tray's
+ * kinds 0 and 1 (ADR-217, ADR-228): a folder to open, as the show command and
+ * the path; a change SHChangeNotify was told of.
+ */
+#define SHELL32_SHELL_OPEN_FOLDER 2U
+#define SHELL32_SHELL_CHANGE 3U
+
+/**
+ * @brief Send @p size bytes to the shell's desktop, the window of class Progman,
+ *        as WM_COPYDATA of @p kind
+ *
+ * @return true when a shell took it, answering other than 0
+ */
+bool shell32_tell_shell(uint32_t kind, const void *bytes, uint32_t size);
+
 uint32_t shell32_execute(const char *verb, const char *file, const char *parameters,
                          const char *directory, uint32_t show);
 

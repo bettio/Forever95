@@ -282,6 +282,50 @@ static uint32_t answer_of(DWORD error)
     }
 }
 
+/* What WM_COPYDATA carries between processes, less the show command before the path. */
+#define FOLDER_PATH_MAX 240U
+
+/*
+ * A folder, or a drive's root, is the shell's to open (ADR-228): it answers at
+ * once and the window comes afterwards, as Explorer's did (SV4:5-117,
+ * SV5:6-23). The path goes made full, or in its 8.3 form when that is too
+ * long to carry; true when a shell took it.
+ */
+static bool open_folder(const char *full, uint32_t show)
+{
+    struct
+    {
+        uint32_t show;
+        char path[FOLDER_PATH_MAX];
+    } request;
+    static char long_form[FILE_PATH_MAX];
+    static char short_form[FILE_PATH_MAX];
+    const char *path = full;
+
+    if (strlen(path) >= FOLDER_PATH_MAX) {
+        if (kernel32_path_forms(full, long_form, short_form) != ERROR_SUCCESS ||
+            strlen(short_form) >= FOLDER_PATH_MAX) {
+            return false;
+        }
+        path = short_form;
+    }
+    request.show = show;
+    memcpy(request.path, path, strlen(path) + 1);
+
+    return shell32_tell_shell(SHELL32_SHELL_OPEN_FOLDER, &request,
+                              (uint32_t) (sizeof(request.show) + strlen(path) + 1));
+}
+
+/* A served folder, or a drive's root, by its full path. */
+static bool is_folder(const char *full)
+{
+    uint32_t attributes = 0;
+
+    return volume_exists((uint8_t) full[0]) &&
+           kernel32_served_attributes(full, &attributes) == ERROR_SUCCESS &&
+           (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+
 /*
  * A program is started with its parameters (k32_start_program); any other
  * file is opened with the command the registry names for its extension's
@@ -302,6 +346,17 @@ uint32_t shell32_execute(const char *verb, const char *file, const char *paramet
 
     if (file[0] == '\0') {
         return SE_ERR_FNF;
+    }
+
+    /*
+     * Windows 95's answer for a folder, 7207 every time, is no start's; ours
+     * is a start's (PROVISIONAL). With no shell, or one that does not take it,
+     * a folder is answered as before (PROVISIONAL: Windows 95 starts its
+     * Explorer.exe then).
+     */
+    if (libk_strcasecmp(verb, "open") == 0 && process_path_full(file, full, &part) == FilePathOk &&
+        is_folder(full) && open_folder(full, show)) {
+        return SHELL_STARTED;
     }
 
     for (const char *at = file; *at != '\0'; at++) {

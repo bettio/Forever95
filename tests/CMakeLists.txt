@@ -13196,6 +13196,39 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # What SHELL32 tells a shell's desktop (ADR-228), to a Progman window of
+    # the fixture's own: ShellExecuteA on a folder sends it the folder and
+    # answers at once; no desktop, or one that does not take it, leaves a
+    # folder answered as before.
+    forever95_build_pe_fixture(
+        NAME app_gui_shell_folders
+        SOURCE app_gui_shell_folders.c
+        DEF kernel32_gui_shell_folders.def
+        LIBRARIES user32_gui_shell_folders.def shell32_gui_shell_folders.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_shell_folders_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.shell_folders
+        APP "${gui_shell_folders_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${shell_test_disk}"
+        LABELS "gui;component"
+        EXPECT
+            "TEST_BEGIN: gui.shell_folders"
+            "CHECK: shell_folders_sent PASS"
+            "CHECK: shell_folders_refused PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # SHELL.EXE's desktop with the desktop folder's files: shown, renamed with
     # F2, a new folder made and renamed, one sent to the Recycle Bin, Auto
     # Arrange set (ADR-220).

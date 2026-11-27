@@ -1483,6 +1483,11 @@
 #define APP_DEFAULT_PLACE_PLACES 0x0001
 #define APP_DEFAULT_PLACE_BOX 0x0002
 
+/* gui.shell_folders, one bit per check of what SHELL32 tells a desktop of the program's own
+ * (ADR-228). */
+#define APP_SHELL_FOLDERS_SENT 0x0001
+#define APP_SHELL_FOLDERS_REFUSED 0x0002
+
 /*
  * dll.system_ordinals, one bit per check the program importing the other system DLLs by
  * Windows 95's ordinals makes (ADR-164).
