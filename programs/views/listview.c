@@ -356,6 +356,70 @@ static void update_scroll_across(ListView *list, int client_width)
  * a row as its width holds, without it (a folder: style 0x52200240, SV4:29),
  * moved up by the scroll.
  */
+/*
+ * Whether @p a comes before @p b in screen order, the one LVM_ARRANGE goes by:
+ * by the grid's row each one's icon is in, then from the left; by column, then
+ * from the top, when they are lined up by columns. An item with no place yet
+ * comes after those with one, in list order.
+ */
+static BOOL screen_before(const ListItem *a, const ListItem *b, BOOL columns)
+{
+    int band_a;
+    int band_b;
+
+    if (!a->placed || !b->placed) {
+        return a->placed && !b->placed;
+    }
+    band_a = columns ? (a->at_x + ICON_LAYOUT_SLOT_X) / ICON_LAYOUT_GRID
+                     : (a->at_y + ICON_LAYOUT_SLOT_Y) / ICON_LAYOUT_GRID;
+    band_b = columns ? (b->at_x + ICON_LAYOUT_SLOT_X) / ICON_LAYOUT_GRID
+                     : (b->at_y + ICON_LAYOUT_SLOT_Y) / ICON_LAYOUT_GRID;
+    if (band_a != band_b) {
+        return band_a < band_b;
+    }
+
+    return columns ? a->at_y < b->at_y : a->at_x < b->at_x;
+}
+
+/*
+ * Every item to a cell of the grid in screen order: Auto Arrange took
+ * Echo, Bravo, Charlie, Alpha and Delta as they stood, and put an item made
+ * after them last (SW17:21-36).
+ */
+static void arrange_in_screen_order(ListView *list, const RECT *client)
+{
+    BOOL columns = (GetWindowLongA(list->window, -16) & LVS_ALIGNLEFT) != 0;
+    int *order = list->count > 0 ? HeapAlloc(GetProcessHeap(), 0, list->count * sizeof(*order)) : 0;
+
+    if (order == 0) {
+        return;
+    }
+    for (int index = 0; index < list->count; index++) {
+        int at = index;
+
+        while (at > 0 && screen_before(&list->items[index], &list->items[order[at - 1]], columns)) {
+            order[at] = order[at - 1];
+            at--;
+        }
+        order[at] = index;
+    }
+    for (int rank = 0; rank < list->count; rank++) {
+        ListItem *item = &list->items[order[rank]];
+        int32_t x;
+        int32_t y;
+
+        if (columns) {
+            icon_layout_grid((DWORD) rank, client->bottom - client->top, &x, &y);
+        } else {
+            icon_layout_rows((DWORD) rank, client->right - client->left, &x, &y);
+        }
+        item->placed = TRUE;
+        item->at_x = x;
+        item->at_y = y;
+    }
+    HeapFree(GetProcessHeap(), 0, order);
+}
+
 static void lay_out(ListView *list)
 {
     RECT client;
@@ -368,6 +432,11 @@ static void lay_out(ListView *list)
     list->height = 0;
     list->width = 0;
     list->flow_width = client.right - client.left;
+    /* Auto Arrange keeps the icons arranged, in screen order, through every change. */
+    if ((view == LVS_ICON || view == LVS_SMALLICON) &&
+        (GetWindowLongA(list->window, -16) & LVS_AUTOARRANGE) != 0) {
+        arrange_in_screen_order(list, &client);
+    }
     for (int index = 0; index < list->count; index++) {
         ListItem *item = &list->items[index];
         int x;
@@ -397,7 +466,7 @@ static void lay_out(ListView *list)
             icon_layout_list_grid((DWORD) index, client.bottom - client.top, column, &x, &y);
             icon_layout_place_small(x, y, item->line_width, &item->place);
         } else {
-            if (item->placed && (GetWindowLongA(list->window, -16) & LVS_AUTOARRANGE) == 0) {
+            if (item->placed) {
                 x = item->at_x;
                 y = item->at_y;
             } else if (columns) {
@@ -1020,9 +1089,9 @@ static BOOL any_placed(const ListView *list)
 }
 
 /*
- * LVM_ARRANGE: every item back in grid order (Arrange Icons, after the
- * owner's sort: SW9:12-23), or each snapped to its nearest slot (Line up
- * Icons: SD5, SW17).
+ * LVM_ARRANGE: every item to the grid in screen order (Auto Arrange: SW17;
+ * Arrange Icons, after the owner's sort has laid them in its order:
+ * SW9:12-23), or each snapped to its nearest slot (Line up Icons: SD5, SW17).
  */
 static void arrange(ListView *list, UINT how)
 {
@@ -1046,6 +1115,11 @@ static void arrange(ListView *list, UINT how)
             list->items[index].at_y = lined[index].y - ICON_LAYOUT_SLOT_Y;
         }
         HeapFree(GetProcessHeap(), 0, corners);
+    } else if (view_of(list) == LVS_ICON || view_of(list) == LVS_SMALLICON) {
+        RECT client;
+
+        GetClientRect(list->window, &client);
+        arrange_in_screen_order(list, &client);
     } else {
         for (int index = 0; index < list->count; index++) {
             list->items[index].placed = FALSE;
@@ -1359,6 +1433,10 @@ static void sort_items(ListView *list, LPARAM sort, PFNLVCOMPARE compare)
     for (int index = 0; index < list->count; index++) {
         if ((list->items[index].state & LVIS_FOCUSED) != 0) {
             list->focused = index;
+        }
+        /* As COMCTL32 does, a sort lays the icon views out again in its order. */
+        if (view_of(list) == LVS_ICON || view_of(list) == LVS_SMALLICON) {
+            list->items[index].placed = FALSE;
         }
     }
     lay_out(list);

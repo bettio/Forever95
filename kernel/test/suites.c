@@ -4941,6 +4941,8 @@ static void run_views_arrange_checks(const SuiteContext *context)
         {"views_arrange_lined", APP_VIEWS_ARRANGE_LINED},
         {"views_arrange_new", APP_VIEWS_ARRANGE_NEW},
         {"views_arrange_grid", APP_VIEWS_ARRANGE_GRID},
+        {"views_arrange_auto", APP_VIEWS_ARRANGE_AUTO},
+        {"views_arrange_sorted", APP_VIEWS_ARRANGE_SORTED},
     };
 
     run_self_checking_application(context, views_checks,

@@ -12552,6 +12552,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: views_arrange_lined PASS"
             "CHECK: views_arrange_new PASS"
             "CHECK: views_arrange_grid PASS"
+            "CHECK: views_arrange_auto PASS"
+            "CHECK: views_arrange_sorted PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

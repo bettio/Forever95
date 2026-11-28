@@ -556,7 +556,10 @@ static BOOL corner_is(HWND list, int item, int x, int y)
 /*
  * Arranging (SD5, SW9, SW17): icons put at the places SHOTSD5 moved them to,
  * lined up as Windows 95 lined them; an item made then taking the first free
- * cell; Arrange putting every item back in grid order.
+ * cell; Arrange putting every item to the grid in screen order, by column in
+ * a desktop's columns; Auto Arrange keeping them so, an item moved away
+ * taking its new place in that order and an item made going last (SW17);
+ * and a sort laying them out in its order.
  */
 /*
  * A status bar as a folder window's (SHOTSW6): along its parent's bottom, 19
@@ -893,9 +896,27 @@ static void arranging(HINSTANCE instance, HWND frame)
     if (listview_add(list, "New", icon, 6) == 6 && corner_is(list, 6, 21, 2)) {
         checks |= APP_VIEWS_ARRANGE_NEW;
     }
+    /* New, in the first column, comes first; I5, in the eighth, last. */
     SendMessageA(list, LVM_ARRANGE, LVA_DEFAULT, 0);
-    if (corner_is(list, 0, 21, 2) && corner_is(list, 1, 21, 77) && corner_is(list, 6, 96, 2)) {
+    if (corner_is(list, 6, 21, 2) && corner_is(list, 0, 21, 77) && corner_is(list, 5, 96, 2)) {
         checks |= APP_VIEWS_ARRANGE_GRID;
+    }
+    /*
+     * I0 moved to the far right goes last when Auto Arrange comes on, New staying first, though
+     * the list's order has I0 first; Auto, made after, goes after it.
+     */
+    SendMessageA(list, LVM_SETITEMPOSITION, 0, at_point(551, 307));
+    SetWindowLongA(list, -16, (LONG) (DESKTOP_STYLE | LVS_AUTOARRANGE));
+    if (corner_is(list, 6, 21, 2) && corner_is(list, 1, 21, 77) && corner_is(list, 0, 96, 2) &&
+        listview_add(list, "Auto", icon, 7) == 7 && corner_is(list, 7, 96, 77)) {
+        checks |= APP_VIEWS_ARRANGE_AUTO;
+    }
+
+    /* Auto Arrange off, a sort still lays the icons out in its own order, as COMCTL32's does. */
+    SetWindowLongA(list, -16, (LONG) DESKTOP_STYLE);
+    if (SendMessageA(list, LVM_SORTITEMS, 0, (LPARAM) by_value_descending) &&
+        listview_data(list, 0) == 7 && corner_is(list, 0, 21, 2) && corner_is(list, 7, 96, 77)) {
+        checks |= APP_VIEWS_ARRANGE_SORTED;
     }
 
     DestroyWindow(frame);

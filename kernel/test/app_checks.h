@@ -1422,11 +1422,13 @@
 #define APP_VIEWS_ACROSS_LIST 0x0002
 #define APP_VIEWS_ACROSS_CHANGED 0x0004
 
-/* gui.views_arrange: places given, Line up, a new item's cell, Arrange (ADR-219). */
+/* gui.views_arrange: places given, Line up, a new cell, Arrange, Auto Arrange, a sort (ADR-219). */
 #define APP_VIEWS_ARRANGE_PLACED 0x0001
 #define APP_VIEWS_ARRANGE_LINED 0x0002
 #define APP_VIEWS_ARRANGE_NEW 0x0004
 #define APP_VIEWS_ARRANGE_GRID 0x0008
+#define APP_VIEWS_ARRANGE_AUTO 0x0010
+#define APP_VIEWS_ARRANGE_SORTED 0x0020
 
 /* gui.views_modes: small icons and list, by style (ADR-219). */
 #define APP_VIEWS_MODES_SMALL 0x0001
