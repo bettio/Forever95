@@ -1584,6 +1584,7 @@
 #define APP_FOLDER_FILES_INVERTED 0x0040
 #define APP_FOLDER_FILES_CASE 0x0080
 #define APP_FOLDER_FILES_NUMBERED 0x0100
+#define APP_FOLDER_FILES_FOCUSED_FIRST 0x0200
 
 /* gui.folder_refresh, one bit per check of the folder windows and desktop keeping current. */
 #define APP_FOLDER_REFRESH_NAMES 0x0001

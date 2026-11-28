@@ -1803,14 +1803,23 @@ static void forget(Folder *folder, int index)
     }
 }
 
+static BOOL is_selected(const Folder *folder, int index)
+{
+    return (SendMessageA(folder->list, LVM_GETITEMSTATE, (WPARAM) index, LVIS_SELECTED) &
+            LVIS_SELECTED) != 0;
+}
+
 /*
  * Delete and Shift+Del: the selection into the Recycle Bin or gone, as
- * SHFileOperationA does it and asks first (SW22:14-24); what went leaves
- * the list.
+ * SHFileOperationA does it and asks first (SW22:14-24), the focused item
+ * first and then the others in the list's order, as Explorer's view hands a
+ * selection over (SHOTSB5: Tool.exe, clicked last, went to the bin before
+ * ReadOnly.txt); what went leaves the list.
  */
 static void delete_selected(Folder *folder, BOOL for_good)
 {
     int items = (int) SendMessageA(folder->list, LVM_GETITEMCOUNT, 0, 0);
+    int focused = listview_focused(folder->list);
     const char **names;
     int count = 0;
 
@@ -1818,12 +1827,14 @@ static void delete_selected(Folder *folder, BOOL for_good)
         (names = HeapAlloc(GetProcessHeap(), 0, (DWORD) items * sizeof(char *))) == 0) {
         return;
     }
+    if (focused >= 0 && focused < items && is_selected(folder, focused) &&
+        listview_data(folder->list, focused) != 0) {
+        names[count++] = ((const FolderItem *) listview_data(folder->list, focused))->name;
+    }
     for (int index = 0; index < items; index++) {
         const FolderItem *item = (const FolderItem *) listview_data(folder->list, index);
 
-        if (item != 0 && (SendMessageA(folder->list, LVM_GETITEMSTATE, (WPARAM) index,
-                                       LVIS_SELECTED) &
-                          LVIS_SELECTED) != 0) {
+        if (item != 0 && index != focused && is_selected(folder, index)) {
             names[count++] = item->name;
         }
     }

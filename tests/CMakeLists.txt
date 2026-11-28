@@ -13766,6 +13766,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: folder_files_inverted PASS"
             "CHECK: folder_files_case PASS"
             "CHECK: folder_files_numbered PASS"
+            "CHECK: folder_files_focused_first PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"

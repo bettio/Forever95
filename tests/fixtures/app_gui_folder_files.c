@@ -100,6 +100,7 @@ __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOp
                                                    const char *lpFile, const char *lpParameters,
                                                    const char *lpDirectory, int nShowCmd);
 
+#define FILE_ATTRIBUTE_READONLY 0x01UL
 #define SW_SHOWNORMAL 1
 #define WM_SETTEXT 0x000CU
 #define WM_KEYDOWN 0x0100U
@@ -447,6 +448,38 @@ static unsigned long check_new_and_delete(void *window, void *list)
     return checks;
 }
 
+/*
+ * Two read-only files deleted, Big chosen and NoTeS then added, focused: the
+ * focused one is asked about and goes first, as Explorer does with a selection
+ * (SHOTSB5: Tool.exe, clicked last, before ReadOnly.txt).
+ */
+static unsigned long check_focused_first(void *window, void *list)
+{
+    long big = index_of(list, "Big");
+    long notes = index_of(list, "NoTeS");
+
+    if (big < 0 || notes < 0 ||
+        !SetFileAttributesA("C:\\FOLD\\BIG.TXT", FILE_ATTRIBUTE_READONLY) ||
+        !SetFileAttributesA("C:\\FOLD\\NoTeS.TXT", FILE_ATTRIBUTE_READONLY)) {
+        return 0;
+    }
+    choose(list, big);
+    page[3] = LVIS_FOCUSED | LVIS_SELECTED;
+    page[4] = LVIS_FOCUSED | LVIS_SELECTED;
+    SendMessageA(list, LVM_SETITEMSTATE, (unsigned int) notes, (long) page);
+    SetForegroundWindow(window);
+    Sleep(SETTLE_MS);
+    key(VK_DELETE);
+
+    int asked = box_answered("Confirm Multiple File Delete", 0);
+    int notes_first = asked && box_answered("Confirm File Delete", "'NoTeS' is a read-only");
+    int big_next = notes_first && box_answered("Confirm File Delete", "'B");
+
+    return big_next && becomes("C:\\FOLD\\NoTeS.TXT", 0) && becomes("C:\\FOLD\\BIG.TXT", 0)
+               ? APP_FOLDER_FILES_FOCUSED_FIRST
+               : 0;
+}
+
 /* N05 with F01 hidden: Select All asks first, then selects the four; Invert none. */
 static unsigned long check_selection(void)
 {
@@ -508,6 +541,7 @@ void mainCRTStartup(void)
     if (list != 0) {
         checks |= check_renames(window, list);
         checks |= check_new_and_delete(window, list);
+        checks |= check_focused_first(window, list);
     }
     checks |= check_selection();
 
