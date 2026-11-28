@@ -70,6 +70,8 @@ typedef struct
 
 /* A tip's text asked of a tool's owner (TTN_NEEDTEXTA, COMCTL32 4.00's TOOLTIPTEXTA). */
 #define TTN_NEEDTEXTA ((UINT) 0xFFFFFDF8UL)
+/* The tool asked about is a window, its handle the notice's idFrom. */
+#define TTF_IDISHWND 0x0001U
 
 typedef struct
 {
@@ -352,6 +354,15 @@ void tips_hide(HWND tip);
 
 /** @brief A tip with its top left at a point, as a toolbar's goes below the pointer */
 void tips_show_below(HWND tip, const char *text, int x, int top);
+
+/** @brief A tip centred on @p centre with its top at @p top, as one under a window tool goes */
+void tips_show_centred(HWND tip, const char *text, int centre, int top);
+
+/**
+ * @brief @p child, a window of @p toolbar's own, made a tool its tip is asked for with
+ *        TTF_IDISHWND, shown centred under it (Explorer's address box)
+ */
+void toolbar_tip_child(HWND toolbar, HWND child);
 
 /**
  * @brief A toolbar across @p parent's top, hidden until shown, its pictures the 16x16 ones of the

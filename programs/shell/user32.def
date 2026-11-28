@@ -87,3 +87,4 @@ GetWindowPlacement@8
 GetKeyState@4
 PackDDElParam@12
 GetWindowDC@4
+ClientToScreen@8

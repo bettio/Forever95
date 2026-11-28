@@ -78,6 +78,8 @@
 #define ADDRESS_TOP 2
 #define ADDRESS_DROPPED 240
 #define ADDRESS_INDENT 10
+/* The address box's tip (SHOTSW14 b00). */
+#define ADDRESS_TIP "Go to a different folder"
 #define SEPARATOR_WIDTH 8
 /*
  * Explorer makes a folder window at CW_USEDEFAULT's 480 wide, the toolbar as
@@ -1197,9 +1199,11 @@ static BOOL make_toolbar(Folder *folder, HINSTANCE instance)
                                       0, ADDRESS_TOP, ADDRESS_WIDTH, ADDRESS_DROPPED,
                                       folder->toolbar, (HMENU) ADDRESS_ID, instance, 0);
     for (int index = 0; folder->address != 0 && index < folder->place_count; index++) {
-        SendMessageA(folder->address, CB_ADDSTRING, 0, (LPARAM) index);
+        /* Each item's data its place, none null, as none of Explorer's is (SW5 f4). */
+        SendMessageA(folder->address, CB_ADDSTRING, 0, (LPARAM) &folder->places[index]);
     }
     SendMessageA(folder->address, CB_SETCURSEL, (WPARAM) folder->place_current, 0);
+    toolbar_tip_child(folder->toolbar, folder->address);
     if ((folder->bars & FOLDER_BAR_TOOLBAR) != 0) {
         ShowWindow(folder->toolbar, SW_SHOW);
     }
@@ -2335,7 +2339,10 @@ static LRESULT WINAPI folder_procedure(HWND window, UINT message, WPARAM wparam,
     case WM_NOTIFY: {
         NMTTDISPINFOA *asked = (NMTTDISPINFOA *) lparam;
 
-        if (asked->hdr.code == TTN_NEEDTEXTA) {
+        if (asked->hdr.code == TTN_NEEDTEXTA && (asked->uFlags & TTF_IDISHWND) != 0) {
+            asked->lpszText =
+                (HWND) asked->hdr.idFrom == folder->address ? (char *) ADDRESS_TIP : (char *) "";
+        } else if (asked->hdr.code == TTN_NEEDTEXTA) {
             asked->lpszText = (char *) tip_of((UINT) asked->hdr.idFrom);
         }
         return 0;

@@ -16,7 +16,8 @@
  * dropping it and a pick opening that place's window; an item's context menu
  * with its own verbs' ids and the background's with View first, its New
  * holding Folder, a grayed Shortcut and Text Document (SV2 V09); a menu row's
- * help in the status bar's simple part; and the toolbar kept for the next
+ * help in the status bar's simple part; the address box's tip, centred under it
+ * and quick to come once a button's tip has shown; and the toolbar kept for the next
  * open. The bars are COMCTL32's as Explorer makes them (run 11's SHOTS
  * shotc, shotcs, shotbi): the status bar draws its own grip, which answers
  * HTBOTTOMRIGHT, with no window there; the toolbar, CCS_TOP and a tool
@@ -81,6 +82,7 @@ __declspec(dllimport) int __stdcall TerminateProcess(void *hProcess, unsigned in
 __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
                                                                  unsigned long dwMilliseconds);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
+__declspec(dllimport) unsigned long __stdcall GetTickCount(void);
 __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 __declspec(dllimport) void *__stdcall CreateFileMappingA(void *hFile, void *lpAttributes,
@@ -128,6 +130,7 @@ __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOp
                                                    const char *lpFile, const char *lpParameters,
                                                    const char *lpDirectory, int nShowCmd);
 
+#define CB_GETITEMDATA 0x0150U
 #define COMMAND_NEW_FOLDER 30793U
 #define COMMAND_NEW_TEXT 30794U
 #define MF_BYPOSITION 0x0400U
@@ -435,12 +438,41 @@ void mainCRTStartup(void)
         if (tipped) {
             checks |= APP_FOLDER_BARS_TIP;
         }
+
+        /*
+         * The address box's tip, centred under it, and soon, as a tip has shown (SHOTSW14 b00:
+         * 111 wide at 134 under a box from 92 to 284).
+         */
+        RECT box;
+        RECT tip_rect;
+        int centred = 0;
+        unsigned long moved_at;
+
+        if (tipped && address != 0 && GetWindowRect(address, &box)) {
+            move_to((box.left + box.right) / 2, (box.top + box.bottom) / 2);
+            moved_at = GetTickCount();
+            for (unsigned long waited = 0; waited < WAIT_MS && !centred; waited += POLL_MS) {
+                text[0] = '\0';
+                centred = IsWindowVisible(tip) && GetWindowTextA(tip, text, 32) > 0 &&
+                          same(text, "Go to a different folder") && GetWindowRect(tip, &tip_rect) &&
+                          tip_rect.top == box.bottom &&
+                          tip_rect.left == (box.left + box.right) / 2 -
+                                               (tip_rect.right - tip_rect.left - 3) / 2;
+                if (!centred) {
+                    Sleep(POLL_MS);
+                }
+            }
+            if (centred && GetTickCount() - moved_at < 450) {
+                checks |= APP_FOLDER_BARS_ADDRESS_TIP;
+            }
+        }
         move_to(600, 200);
     }
 
     /*
      * The address box: 192 wide, 4 below the toolbar's top, 2 in its client below the divider
-     * (SHOTSW14); Desktop, My Computer, (C:), Fold, the bin.
+     * (SHOTSW14); Desktop, My Computer, (C:), Fold, the bin, each with data, Desktop's too
+     * (SHOTSW5 f4: d=set).
      */
     RECT bar;
     RECT box;
@@ -450,7 +482,8 @@ void mainCRTStartup(void)
     if (below_top &&
         (child_at(toolbar, address, 0, 2, 192, 22) || child_at(toolbar, address, 0, 2, 192, 21))) {
         if (SendMessageA(address, CB_GETCOUNT, 0, 0) == 5 &&
-            SendMessageA(address, CB_GETCURSEL, 0, 0) == 3) {
+            SendMessageA(address, CB_GETCURSEL, 0, 0) == 3 &&
+            SendMessageA(address, CB_GETITEMDATA, 0, 0) != 0) {
             checks |= APP_FOLDER_BARS_ADDRESS;
         }
     }

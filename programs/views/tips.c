@@ -120,13 +120,13 @@ void tips_show(HWND tip, const char *text, int x, int tool_top)
  * A toolbar's tip, 17 high and the text and 6 wide, its top left where it is
  * put, pulled in to end at 639 at the screen's edge (SW14:90-91, 153-154).
  */
-void tips_show_below(HWND tip, const char *text, int x, int top)
+/* The tip given @p text, and how wide its text is. */
+static int text_width_of(HWND tip, const char *text)
 {
     HDC dc = GetDC(tip);
     HGDIOBJ old = SelectObject(dc, GetStockObject(DEFAULT_GUI_FONT));
     int length = text_length(text);
     SIZE size;
-    int width;
 
     SetWindowTextA(tip, text);
     size.cx = 0;
@@ -135,12 +135,33 @@ void tips_show_below(HWND tip, const char *text, int x, int top)
     SelectObject(dc, old);
     ReleaseDC(tip, dc);
 
-    width = (int) size.cx + TIP_EXTRA_WIDTH;
+    return (int) size.cx;
+}
+
+static void show_at(HWND tip, int x, int top, int width)
+{
     if (x + width > TIP_RIGHT_MOST) {
         x = TIP_RIGHT_MOST - width;
     }
     SetWindowPos(tip, HWND_TOPMOST, x, top, width, TIP_HEIGHT, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     InvalidateRect(tip, 0, TRUE);
+}
+
+void tips_show_below(HWND tip, const char *text, int x, int top)
+{
+    show_at(tip, x, top, text_width_of(tip, text) + TIP_EXTRA_WIDTH);
+}
+
+/*
+ * Under the address box, 92 to 284, "Go to a different folder" came 111 wide
+ * at 134: half of its text and 3 left of the middle (SHOTSW14 b00;
+ * PROVISIONAL, one tip measured).
+ */
+void tips_show_centred(HWND tip, const char *text, int centre, int top)
+{
+    int width = text_width_of(tip, text);
+
+    show_at(tip, centre - (width + 3) / 2, top, width + TIP_EXTRA_WIDTH);
 }
 
 void tips_hide(HWND tip)

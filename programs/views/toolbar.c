@@ -22,7 +22,11 @@
  * (K01). A click tells the parent WM_COMMAND with the button's command. Its
  * tips are asked of the parent with TTN_NEEDTEXTA and shown 17 high, the text
  * and 6 wide, at the pointer and 18 below it, pulled in to end at 639
- * (SW14:32-154), half a second after the pointer rests on a button. It answers
+ * (SW14:32-154), half a second after the pointer rests on a button, and a
+ * tenth of one once a tip has shown, until the pointer leaves the toolbar
+ * (SHOTSW14: each button's tip read a tick after the pointer came, the
+ * separators' none). A window of its own made a tool, the address box, has
+ * its tip centred under it (SHOTSW14 b00). It answers
  * COMCTL32's TB_ messages, a probe's pointers into the shared mapping
  * included.
  */
@@ -51,6 +55,9 @@
 #define PICTURE_WHITE 0xFFFFFFUL
 /* How long the pointer rests on a button before its tip shows, and the tip below it. */
 #define TIP_DELAY_MS 500
+#define TIP_RESHOW_MS 100
+/* What the pointer rests on when it is the window made a tool, not a button. */
+#define RESTING_CHILD (-2)
 #define TIP_TIMER 1
 #define TIP_POLL_MS 100
 #define TIP_BELOW 18
@@ -97,6 +104,11 @@ typedef struct
     int resting;
     DWORD rested_at;
     BOOL tip_shown;
+    /* A tip has shown since the pointer came into the toolbar: the next comes sooner. */
+    BOOL reshowing;
+    /* The window made a tool, and its procedure before the toolbar listened to it. */
+    HWND child_tool;
+    WNDPROC child_procedure;
 } Toolbar;
 
 static Toolbar *toolbar_of(HWND window)
@@ -287,23 +299,36 @@ static void show_tip(Toolbar *toolbar)
     POINT pointer;
     char *fill = (char *) &info;
 
-    if (toolbar->resting < 0 || toolbar->tip == 0) {
+    if (toolbar->resting == -1 || toolbar->tip == 0) {
         return;
     }
     for (unsigned index = 0; index < sizeof(info); index++) {
         fill[index] = 0;
     }
     info.hdr.hwndFrom = toolbar->window;
-    info.hdr.idFrom = (UINT) toolbar->buttons[toolbar->resting].command;
     info.hdr.code = TTN_NEEDTEXTA;
     info.lpszText = info.szText;
+    if (toolbar->resting == RESTING_CHILD) {
+        info.hdr.idFrom = (UINT) toolbar->child_tool;
+        info.uFlags = TTF_IDISHWND;
+    } else {
+        info.hdr.idFrom = (UINT) toolbar->buttons[toolbar->resting].command;
+    }
     SendMessageA(GetParent(toolbar->window), WM_NOTIFY, info.hdr.idFrom, (LPARAM) &info);
     if (info.lpszText == 0 || info.lpszText[0] == '\0') {
         return;
     }
-    GetCursorPos(&pointer);
-    tips_show_below(toolbar->tip, info.lpszText, pointer.x, pointer.y + TIP_BELOW);
+    if (toolbar->resting == RESTING_CHILD) {
+        RECT tool;
+
+        GetWindowRect(toolbar->child_tool, &tool);
+        tips_show_centred(toolbar->tip, info.lpszText, (tool.left + tool.right) / 2, tool.bottom);
+    } else {
+        GetCursorPos(&pointer);
+        tips_show_below(toolbar->tip, info.lpszText, pointer.x, pointer.y + TIP_BELOW);
+    }
     toolbar->tip_shown = TRUE;
+    toolbar->reshowing = TRUE;
 }
 
 static void rest_on(Toolbar *toolbar, int index)
@@ -317,11 +342,59 @@ static void rest_on(Toolbar *toolbar, int index)
         tips_hide(toolbar->tip);
         toolbar->tip_shown = FALSE;
     }
-    if (index >= 0) {
+    /* The pointer is watched while it rests on a tool, or until it leaves after a tip. */
+    if (index != -1 || toolbar->reshowing) {
         SetTimer(toolbar->window, TIP_TIMER, TIP_POLL_MS, 0);
     } else {
         KillTimer(toolbar->window, TIP_TIMER);
     }
+}
+
+/* What the pointer is on, in the toolbar's client: the window made a tool, a button, or -1. */
+static int tool_at(Toolbar *toolbar, POINT pointer)
+{
+    if (toolbar->child_tool != 0 && IsWindowVisible(toolbar->child_tool)) {
+        RECT tool;
+        POINT on = pointer;
+
+        ClientToScreen(toolbar->window, &on);
+        GetWindowRect(toolbar->child_tool, &tool);
+        if (on.x >= tool.left && on.x < tool.right && on.y >= tool.top && on.y < tool.bottom) {
+            return RESTING_CHILD;
+        }
+    }
+
+    return item_at(toolbar, pointer.x, pointer.y);
+}
+
+/* The window made a tool tells the toolbar where the pointer is, then goes on as it would. */
+static LRESULT WINAPI child_tool_procedure(HWND child, UINT msg, WPARAM wparam, LPARAM lparam)
+{
+    Toolbar *toolbar = toolbar_of(GetParent(child));
+    WNDPROC original = toolbar != 0 ? toolbar->child_procedure : 0;
+
+    if (original == 0) {
+        return DefWindowProcA(child, msg, wparam, lparam);
+    }
+    if (msg == WM_MOUSEMOVE && toolbar->pressed < 0) {
+        rest_on(toolbar, RESTING_CHILD);
+    } else if (msg == WM_LBUTTONDOWN) {
+        rest_on(toolbar, -1);
+    }
+
+    return CallWindowProcA(original, child, msg, wparam, lparam);
+}
+
+void toolbar_tip_child(HWND window, HWND child)
+{
+    Toolbar *toolbar = toolbar_of(window);
+
+    if (toolbar == 0 || child == 0 || toolbar->child_tool != 0) {
+        return;
+    }
+    toolbar->child_tool = child;
+    toolbar->child_procedure = (WNDPROC) GetWindowLongA(child, GWL_WNDPROC);
+    SetWindowLongA(child, GWL_WNDPROC, (LONG) child_tool_procedure);
 }
 
 static void press(Toolbar *toolbar, int x, int y)
@@ -501,6 +574,10 @@ static LRESULT WINAPI toolbar_procedure(HWND window, UINT msg, WPARAM wparam, LP
 
     switch (msg) {
     case WM_DESTROY:
+        /* Its children go after it: the tool gets its own procedure back for its last messages. */
+        if (toolbar->child_tool != 0) {
+            SetWindowLongA(toolbar->child_tool, GWL_WNDPROC, (LONG) toolbar->child_procedure);
+        }
         if (toolbar->tip != 0) {
             DestroyWindow(toolbar->tip);
         }
@@ -534,9 +611,16 @@ static LRESULT WINAPI toolbar_procedure(HWND window, UINT msg, WPARAM wparam, LP
         ScreenToClient(window, &pointer);
         GetClientRect(window, &client);
         if (pointer.x < 0 || pointer.y < 0 || pointer.x >= client.right ||
-            pointer.y >= client.bottom || item_at(toolbar, pointer.x, pointer.y) < 0) {
+            pointer.y >= client.bottom) {
+            toolbar->reshowing = FALSE;
             rest_on(toolbar, -1);
-        } else if (!toolbar->tip_shown && GetTickCount() - toolbar->rested_at >= TIP_DELAY_MS) {
+            KillTimer(window, TIP_TIMER);
+            return 0;
+        }
+        rest_on(toolbar, tool_at(toolbar, pointer));
+        if (toolbar->resting != -1 && !toolbar->tip_shown &&
+            GetTickCount() - toolbar->rested_at >=
+                (DWORD) (toolbar->reshowing ? TIP_RESHOW_MS : TIP_DELAY_MS)) {
             show_tip(toolbar);
         }
         return 0;
