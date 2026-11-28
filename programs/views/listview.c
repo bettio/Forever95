@@ -1918,6 +1918,45 @@ void listview_set_icon(HWND window, int item, HICON icon)
     redraw_item(list, item);
 }
 
+/*
+ * The label's edit opened again on @p text, as after a refused name: on the
+ * label box that text would have under the item, grown as at the start, not
+ * yet wrapped as typing wraps it (SW7:73, 137; SHOTSW7: "Alpha" 37 wide,
+ * "Bad:name" 58).
+ */
+HWND listview_edit_with(HWND window, int index, const char *text)
+{
+    ListView *list = list_of(window);
+    HWND edit = list != 0 ? begin_edit(list, index) : 0;
+
+    if (edit == 0) {
+        return 0;
+    }
+
+    static ListItem probe;
+    const ListItem *item = &list->items[index];
+    UINT view = view_of(list);
+    RECT label = rect_of(item->place.label);
+
+    copy_text(probe.text, text, LIST_TEXT);
+    measure(list, &probe);
+    if (view == LVS_ICON) {
+        icon_layout_place(item->place.cell.left - ICON_LAYOUT_CELL_LEFT, item->place.cell.top,
+                          probe.text_width, (DWORD) probe.lines, &probe.place);
+        label = rect_of(probe.place.label);
+    } else if (view == LVS_SMALLICON || view == LVS_LIST) {
+        icon_layout_place_small(item->place.cell.left, item->place.cell.top, probe.line_width,
+                                &probe.place);
+        label = rect_of(probe.place.label);
+    }
+    MoveWindow(edit, label.left - 2, label.top - 1, label.right - label.left + 6,
+               label.bottom - label.top + 2, TRUE);
+    SetWindowTextA(edit, text);
+    SendMessageA(edit, EM_SETSEL, 0, -1);
+
+    return edit;
+}
+
 BOOL listview_label_rect(HWND window, int item, RECT *rect)
 {
     ListView *list = list_of(window);

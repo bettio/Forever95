@@ -2424,13 +2424,7 @@ static LRESULT WINAPI folder_procedure(HWND window, UINT message, WPARAM wparam,
         return 0;
     case WM_EDIT_AGAIN:
         if (folder->typed_item >= 0) {
-            HWND edit = (HWND) SendMessageA(folder->list, LVM_EDITLABELA,
-                                            (WPARAM) folder->typed_item, 0);
-
-            if (edit != 0) {
-                SetWindowTextA(edit, folder->typed_again);
-                SendMessageA(edit, EM_SETSEL, 0, -1);
-            }
+            listview_edit_with(folder->list, folder->typed_item, folder->typed_again);
             folder->typed_item = -1;
         }
         return 0;

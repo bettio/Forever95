@@ -502,6 +502,31 @@ static void labels(HINSTANCE instance, HWND frame)
         checks |= APP_VIEWS_LABEL_ESCAPE;
     }
 
+    /* Opened again on a typed name, the edit is on the label box that name would have (SW7). */
+    static char typed[] = "Typed far wider";
+    DWORD named[8] = {0};
+    RECT wider;
+
+    named[2] = 0;
+    named[5] = (DWORD) typed;
+    SendMessageA(list, LVM_SETITEMTEXTA, 1, (LPARAM) named);
+    wider.left = LVIR_LABEL;
+    SendMessageA(list, LVM_GETITEMRECT, 1, (LPARAM) &wider);
+    named[5] = (DWORD) "Beta";
+    SendMessageA(list, LVM_SETITEMTEXTA, 1, (LPARAM) named);
+    edit = listview_edit_with(list, 1, typed);
+    text[0] = '\0';
+    if (edit != 0) {
+        GetWindowTextA(edit, text, sizeof(text));
+    }
+    if (edit != 0 && same_words(text, typed) &&
+        window_is(edit, wider.left - 2, wider.top - 1, wider.right + 4, wider.bottom + 1)) {
+        checks |= APP_VIEWS_LABEL_AGAIN;
+    }
+    if (edit != 0) {
+        SendMessageA(edit, WM_KEYDOWN, VK_ESCAPE, 1);
+    }
+
     DestroyWindow(frame);
     ExitProcess(APP_CHECKS_STATUS(checks));
 }

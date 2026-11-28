@@ -344,6 +344,9 @@ void listview_set_icon(HWND list, int item, HICON icon);
 /** @brief An item's label box, in the list's client, for an edit put over it */
 BOOL listview_label_rect(HWND list, int item, RECT *rect);
 
+/** @brief The label's edit opened again on @p text, on the label box that text would have */
+HWND listview_edit_with(HWND list, int item, const char *text);
+
 /** @brief A hidden tooltip window, owned by nobody */
 HWND tips_make(HINSTANCE instance);
 
