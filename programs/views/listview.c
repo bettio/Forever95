@@ -1345,10 +1345,15 @@ static LRESULT answer(ListView *list, UINT message, WPARAM wparam, LPARAM lparam
         }
 
         const IconLayoutPlace *place = &list->items[item].place;
+        LONG code = rect->left;
 
-        *rect = rect->left == LVIR_ICON    ? rect_of(place->cell)
-                : rect->left == LVIR_LABEL ? rect_of(place->label)
-                                           : rect_of(place->bounds);
+        *rect = code == LVIR_ICON    ? rect_of(place->cell)
+                : code == LVIR_LABEL ? rect_of(place->label)
+                                     : rect_of(place->bounds);
+        /* In list view an item's bounds and label run to its column's right (SW13 W20). */
+        if (view_of(list) == LVS_LIST && code != LVIR_ICON) {
+            rect->right = place->bounds.left + list_column(list);
+        }
         return TRUE;
     }
     case LVM_GETITEMPOSITION: {

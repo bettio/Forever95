@@ -285,9 +285,15 @@ static void modes(HINSTANCE instance, HWND frame)
         checks |= APP_VIEWS_MODES_SMALL;
     }
     SetWindowLongA(list, -16, (LONG) ((FOLDER_STYLE & ~LVS_TYPEMASK) | LVS_LIST));
-    /* 271 holds 15 rows: the 17th item heads the second column's second row. */
+    /*
+     * 271 holds 15 rows: the 17th item heads the second column's second row. An item's bounds
+     * and label run to its column's right (SW13 W20).
+     */
     if (rect_is(list, 4, LVIR_ICON, 0, 68, 16, 85) &&
-        rect_is(list, 16, LVIR_ICON, widest + 28, 17, widest + 28 + 16, 34)) {
+        rect_is(list, 4, LVIR_BOUNDS, 0, 68, widest + 28, 85) &&
+        rect_is(list, 4, LVIR_LABEL, 16, 68, widest + 28, 85) &&
+        rect_is(list, 16, LVIR_ICON, widest + 28, 17, widest + 28 + 16, 34) &&
+        rect_is(list, 16, LVIR_BOUNDS, widest + 28, 17, 2 * (widest + 28), 34)) {
         checks |= APP_VIEWS_MODES_LIST;
     }
     SetWindowLongA(list, -16, (LONG) FOLDER_STYLE);
