@@ -475,8 +475,9 @@ static void labels(HINSTANCE instance, HWND frame)
         checks |= APP_VIEWS_LABEL_BEGIN;
     }
     SendMessageA(edit, WM_CHAR, 'T', 1);
-    /* Item 0's icon cell runs 13 to 61, its middle 37. */
-    if (window_is(edit, 37 - 14, label.top - 3, 37 + 14, label.top - 3 + 21)) {
+    /* Item 0's icon cell runs 13 to 61, its middle 37: the edit a pixel right of centre, id 1. */
+    if (window_is(edit, 37 - 13, label.top - 3, 37 + 15, label.top - 3 + 21) &&
+        GetDlgCtrlID(edit) == 1) {
         checks |= APP_VIEWS_LABEL_WRAP;
     }
     SetWindowTextA(edit, "Gamma");

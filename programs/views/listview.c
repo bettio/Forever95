@@ -48,7 +48,10 @@
  * The label's edit (SW15:12-16; SW16:11; SW7:75): 0x540000C5, at first on the
  * label box grown 2, 1, 4, 1; from the first key the text wrapped like a
  * label, its widest line and 10 wide, at least 28, 13 a line and 8 high, its
- * top 3 above the label's and centred on the item.
+ * top 3 above the label's and centred on the item a pixel right ("T" at 24
+ * and "Typed name" at 4 for a cell from 13 to 61: SW15:13-16). Its id is
+ * its item's place and 1 (SHOTSW15's W37 and W38: 1 and 2; PROVISIONAL, a
+ * count of the list's edits would answer the same).
  */
 #define EDIT_STYLE 0x540000C5UL
 #define WM_MOUSEMOVE 0x0200U
@@ -1249,7 +1252,7 @@ static void relay_edit(ListView *list)
     GetWindowTextA(list->edit, text, LIST_TEXT);
     wrap_text(list, text, &widest, &lines);
     width = widest + EDIT_PAD > EDIT_MIN_WIDTH ? widest + EDIT_PAD : EDIT_MIN_WIDTH;
-    MoveWindow(list->edit, middle - width / 2, place->label.top - EDIT_ABOVE, width,
+    MoveWindow(list->edit, middle - width / 2 + 1, place->label.top - EDIT_ABOVE, width,
                lines * EDIT_LINE + EDIT_EXTRA, TRUE);
 }
 
@@ -1334,7 +1337,8 @@ static HWND begin_edit(ListView *list, int index)
     list->edit =
         CreateWindowExA(0, "EDIT", list->items[index].text, EDIT_STYLE, label.left - 2,
                         label.top - 1, label.right - label.left + 6, label.bottom - label.top + 2,
-                        list->window, 0, (HINSTANCE) GetWindowLongA(list->window, -6), 0);
+                        list->window, (HMENU) (DWORD) (index + 1),
+                        (HINSTANCE) GetWindowLongA(list->window, -6), 0);
     if (list->edit == 0) {
         return 0;
     }
