@@ -6,10 +6,13 @@
 
 A manifest makes a disk of the guest's shape whose pages are the ones
 holding anything, whose entries mtools reads back, and whose bytes are the
-same each time; each malformed manifest is refused for its own reason.
+same each time; the stamps, attribute bytes and contents its entries give
+come back slot for slot (tools/fat_entries.py); each malformed manifest is
+refused for its own reason.
 
   test_disk_image.py TOOLS_DIR
 """
+import calendar
 import contextlib
 import importlib.util
 import io
@@ -54,6 +57,96 @@ def write(path, text):
 def mtools(arguments):
     environment = dict(os.environ, MTOOLS_SKIP_CHECK="1", MTOOLSRC=os.devnull)
     return subprocess.run(arguments, env=environment, capture_output=True, text=True)
+
+
+def short_line(lines, name):
+    """The slot line of the short entry named @p name, its 11 bytes."""
+    found = [line for line in lines if ' short "%s"' % name in line]
+    return found[0] if len(found) == 1 else "(%d entries %s)" % (len(found), name)
+
+
+def copied_out(raw, path):
+    """A file's bytes as the disk holds them, copied out by mtools; None if it cannot be."""
+    with tempfile.TemporaryDirectory() as out:
+        copy = os.path.join(out, "copy")
+        if mtools(["mcopy", "-i", raw + "@@32256", path, copy]).returncode != 0:
+            return None
+        with open(copy, "rb") as handle:
+            return handle.read()
+
+
+def stamps(tool, fat, work):
+    """Stamps, exact attributes and made contents, read back slot by slot (folders3)."""
+    manifest = os.path.join(work, "stamped.txt")
+    write(manifest,
+          "dir FOLD time=2026-11-19T09:01\n"
+          "file FOLD\\Readme.txt rev.txt time=1996-08-24T10:30\n"
+          "fill FOLD\\BIG.TXT 200 x64 time=1996-08-24T10:30 attr=H\n"
+          "fill FOLD\\EMPTY.TXT 0 zero\n"
+          "bytes FOLD\\INFO 000000000400000007000000 attr=HA\n"
+          "file FOLD\\ReadOnly.txt rev.txt time=1996-08-24T10:30:08 attr=R\n"
+          "link \"FOLD\\Shortcut to Readme.lnk\" FOLD\\Readme.txt time=1996-08-24T10:30\n"
+          "dir RECYCLED attr=HS\n")
+    image = os.path.join(work, "STAMPED.IMG")
+    made = tool.main(["--fat12", manifest, image]) == 0
+    expect(made, "a manifest with stamps and attributes")
+    if not made:
+        return
+    volume = fat.open_volume(image + "@@32256")
+    root = fat.describe(fat.directory(volume, ""))
+    fold = fat.describe(fat.directory(volume, "FOLD"))
+    stamp = "c=1996-08-24 10:30:00+00ms a=1996-08-24 w=1996-08-24 10:30:00"
+    fixed = "c=1996-01-01 12:00:00+00ms a=1996-01-01 w=1996-01-01 12:00:00"
+    expect("attr=0x10 case=0x00 c=2026-11-19 09:01:00+00ms a=2026-11-19 w=2026-11-19 09:01:00"
+           in short_line(root, "FOLD       "),
+           "a directory keeps its stamp past the files made in it: %s" %
+           short_line(root, "FOLD       "))
+    expect("attr=0x16 case=0x00 " + fixed in short_line(root, "RECYCLED   "),
+           "a directory hidden and system: %s" % short_line(root, "RECYCLED   "))
+    for name, attributes, when, size in (("README  TXT", 0x20, stamp, 9),
+                                         ("BIG     TXT", 0x02, stamp, 200),
+                                         ("EMPTY   TXT", 0x20, fixed, 0),
+                                         ("INFO       ", 0x22, fixed, 12),
+                                         ("READONLYTXT", 0x01, stamp.replace(":00", ":08"), 9),
+                                         ("SHORTC~1LNK", 0x20, stamp, None)):
+        line = short_line(fold, name)
+        expect("attr=0x%02X case=0x00 %s " % (attributes, when) in line and
+               (size is None or line.endswith(" size=%d" % size)),
+               "%s: attributes 0x%02X, its stamps and size: %s" % (name, attributes, line))
+    expect(copied_out(image, "::/FOLD/BIG.TXT") == (b"x" * 62 + b"\r\n") * 3 + b"x" * 8,
+           "a fill is 'x' with CR LF ending every 64 bytes")
+    expect(copied_out(image, "::/FOLD/INFO") == bytes.fromhex("000000000400000007000000"),
+           "bytes are written as given")
+    shortcut = copied_out(image, "::/FOLD/Shortcut to Readme.lnk") or bytes(0x40)
+    target = (calendar.timegm((1996, 8, 24, 10, 30, 0)) + 11644473600) * 10000000
+    expect(struct.unpack("<QQQI", shortcut[0x1C:0x38]) == (target, target, target, 9),
+           "a link records its target's stamps and size: %r" % (shortcut[0x1C:0x38],))
+
+    # A manifest that includes it stamps its directory again and replaces a file of it.
+    again = os.path.join(work, "restamped.txt")
+    write(again, "include stamped.txt\ndir FOLD time=2026-11-19T09:05\nfill FOLD\\Readme.txt 5 x64\n")
+    other = os.path.join(work, "RESTAMP.IMG")
+    made = tool.main(["--fat12", again, other]) == 0
+    expect(made, "a manifest that stamps an included one's")
+    if not made:
+        return
+    volume = fat.open_volume(other + "@@32256")
+    root = fat.describe(fat.directory(volume, ""))
+    fold = fat.describe(fat.directory(volume, "FOLD"))
+    expect("w=2026-11-19 09:05:00" in short_line(root, "FOLD       "),
+           "the later line's stamp: %s" % short_line(root, "FOLD       "))
+    expect("attr=0x20 case=0x00 %s " % fixed in short_line(fold, "README  TXT") and
+           short_line(fold, "README  TXT").endswith(" size=5"),
+           "the later line's file, once: %s" % short_line(fold, "README  TXT"))
+
+    # FAT32 takes the same attributes.
+    raw = os.path.join(work, "stamped.img")
+    expect(tool.main([manifest, os.path.join(work, "STAMPED.DSK"), "--raw", raw]) == 0,
+           "the same manifest on the guest's FAT32 shape")
+    for path, letters in (("::/FOLD/BIG.TXT", ["H"]), ("::/RECYCLED", ["SH"]),
+                          ("::/FOLD/Readme.txt", ["A"])):
+        shown = mtools(["mattrib", "-i", raw + "@@32256", path]).stdout
+        expect(shown.split("::")[0].split() == letters, "%s on FAT32: %r" % (path, shown))
 
 
 def main():
@@ -181,6 +274,8 @@ def main():
                and b"..\\REV.TXT" in shortcut,
                "the link names its target and reaches it from its folder: %r" % shortcut)
 
+        stamps(tool, load(sys.argv[1], "fat_entries"), work)
+
         bad = os.path.join(work, "bad.txt")
         write(bad, "dir W95T\nlink W95T\\A.LNK W95T\\NONE.TXT\n")
         refused(tool, bad, out, "which no file before it is", "a link to nothing on the disk")
@@ -189,7 +284,25 @@ def main():
         write(bad, "dir W95T\nfile W95T\\A.TXT missing.txt\n")
         refused(tool, bad, out, "no file", "a missing source")
         write(bad, "dir W95T extra\n")
+        refused(tool, bad, out, "is not time= or attr=", "a field past an entry's own")
+        write(bad, "dir W95T\nfill W95T\\A.TXT 12\n")
         refused(tool, bad, out, "an entry is", "a malformed entry")
+        write(bad, "dir W95T\nfill W95T\\A.TXT 12 dots\n")
+        refused(tool, bad, out, "a fill is", "a fill of no pattern")
+        write(bad, "dir W95T\nbytes W95T\\INFO 0G\n")
+        refused(tool, bad, out, "is not bytes in hexadecimal", "bytes that are not hexadecimal")
+        write(bad, "dir W95T time=yesterday\n")
+        refused(tool, bad, out, "a time is", "a time of another form")
+        write(bad, "dir W95T time=1996-13-01T00:00\n")
+        refused(tool, bad, out, "is no time", "a month that is none")
+        write(bad, "dir W95T time=1979-12-31T23:59\n")
+        refused(tool, bad, out, "keeps the years", "a year before FAT's")
+        write(bad, "dir W95T attr=X\n")
+        refused(tool, bad, out, "attributes are", "an attribute that is none")
+        write(bad, "dir W95T attr=HH\n")
+        refused(tool, bad, out, "attributes are", "an attribute twice")
+        write(bad, "dir W95T\nfile W95T rev.txt\n")
+        refused(tool, bad, out, "is a directory already", "a directory named again as a file")
         write(bad, "file W95T\\REV.TXT rev.txt\n")
         refused(tool, bad, out, "comes before its directory", "a file before its directory")
         write(bad, "dir W95T\ndir W95T\\..\\X\n")

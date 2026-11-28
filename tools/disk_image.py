@@ -23,15 +23,35 @@ The manifest says what the disk holds, one entry a line:
 
   dir  W95T\\TMP          a directory, its parents first
   file W95T\\REV.TXT rev.txt   a file, copied from beside the manifest
+  fill W95T\\S1M.TXT 1048576 x64
+                          a file of that many bytes: x64 is SHOTS' 'x' with
+                          CR LF ending every 64, zero is zeros
+  bytes W95T\\INFO 0000000001000000
+                          a file of exactly those bytes, in hexadecimal
   link "WINDOWS\\Start Menu\\Programs\\Calculator.lnk" WINDOWS\\CALC.EXE
                           a shortcut to a file the disk holds, as Windows 95's
                           shell writes one (tools/shell_link.py, ADR-221)
+  include ../w95t.txt     another manifest's entries, in this place
 
-A name with a space in it is written in double quotes.
+A name with a space in it is written in double quotes. After its own fields
+an entry other than include may take
+
+  time=1996-08-24T10:30[:SS]   its stamps, creation, access and write, as a
+                          FAT entry keeps them (local time); a link records
+                          its target's and its folders' stamps
+  attr=RH                 its attribute byte exactly, from A (archive), H
+                          (hidden), R (read-only) and S (system); attr= alone
+                          is none of them. Without it a file is archive, as
+                          mcopy makes it, and a directory has nothing more.
+
+A line for a path an earlier line named takes that line's place, so a
+manifest that includes another can stamp or replace what the other made;
+a directory stays a directory.
 
 mtools writes the volume (it is on the PATH through tools/env.sh), with
-every time it writes fixed by SOURCE_DATE_EPOCH, and the volume's serial
-fixed, so the same manifest always makes the same disk.
+every time it writes fixed by SOURCE_DATE_EPOCH unless an entry gives its
+own, and the volume's serial fixed, so the same manifest always makes the
+same disk.
 
 With --ide, the same files also go on a disk for an IDE drive (ADR-194): a
 raw file of 64 MiB, small enough to copy, one FAT32 partition at sector 63
@@ -50,8 +70,10 @@ label W95TFLOP and the serial 1995-0824.
 """
 
 import argparse
+import calendar
+import datetime
 import os
-import shutil
+import re
 import struct
 import subprocess
 import sys
@@ -123,6 +145,112 @@ def split_fields(text):
     return fields
 
 
+# The entries that take a file's place, and how many fields each has before its options.
+FILE_KINDS = {"file": 2, "fill": 3, "bytes": 2, "link": 2}
+FILL_PATTERNS = ("x64", "zero")
+ATTRIBUTE_LETTERS = "AHRS"
+TIME_FORMAT = re.compile(r"^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)(?::(\d\d))?$")
+# The years a FAT entry's date can hold.
+FIRST_YEAR = 1980
+LAST_YEAR = 2107
+
+
+class Entry:
+    """One thing the disk holds, as its manifest line named it."""
+
+    def __init__(self, kind, name, where):
+        self.kind = kind
+        self.name = name
+        self.where = where
+        # file: the file copied; link: the DOS path of the file it reaches.
+        self.source = None
+        self.size = 0
+        self.pattern = None
+        self.data = b""
+        # Seconds since 1970 of the local time FAT keeps; None for the fixed one.
+        self.time = None
+        # The attribute letters to set exactly; None for what mtools makes.
+        self.attributes = None
+
+    def stamp(self):
+        return EPOCH if self.time is None else self.time
+
+    def length(self):
+        if self.kind == "file":
+            return os.path.getsize(self.source)
+        if self.kind == "fill":
+            return self.size
+        return len(self.data)
+
+
+def read_time(text, where):
+    match = TIME_FORMAT.match(text)
+    if match is None:
+        raise DiskError("%s: a time is YYYY-MM-DDTHH:MM or YYYY-MM-DDTHH:MM:SS, not %s" %
+                        (where, text))
+    numbers = [int(part or 0) for part in match.groups()]
+    try:
+        when = datetime.datetime(*numbers)
+    except ValueError:
+        raise DiskError("%s: %s is no time" % (where, text))
+    if not FIRST_YEAR <= when.year <= LAST_YEAR:
+        raise DiskError("%s: a FAT entry keeps the years %d to %d, not %d" %
+                        (where, FIRST_YEAR, LAST_YEAR, when.year))
+    return calendar.timegm(when.timetuple())
+
+
+def read_attributes(text, where):
+    letters = text.upper()
+    unknown = any(letter not in ATTRIBUTE_LETTERS for letter in letters)
+    if unknown or len(set(letters)) != len(letters):
+        raise DiskError("%s: attributes are each of A, H, R and S at most once, not %s" %
+                        (where, text))
+    return letters
+
+
+def read_options(entry, options, where):
+    for option in options:
+        key, equals, value = option.partition("=")
+        if not equals or key not in ("time", "attr"):
+            raise DiskError("%s: %s is not time= or attr=" % (where, option))
+        if key == "time":
+            entry.time = read_time(value, where)
+        else:
+            entry.attributes = read_attributes(value, where)
+
+
+def read_entry(fields, base, where):
+    """The entry a line's fields name, its source found beside its manifest."""
+    kind = fields[0]
+    count = 1 if kind == "dir" else FILE_KINDS.get(kind)
+    if count is None or len(fields) < 1 + count:
+        raise DiskError("%s: an entry is \"dir PATH\", \"file PATH SOURCE\", "
+                        "\"fill PATH SIZE x64|zero\", \"bytes PATH HEX\", \"link PATH TARGET\" "
+                        "or \"include MANIFEST\", then time= and attr=" % where)
+    entry = Entry(kind, fields[1], where)
+    if kind == "file":
+        entry.source = os.path.join(base, fields[2])
+        if not os.path.isfile(entry.source):
+            raise DiskError("%s: no file %s" % (where, entry.source))
+    elif kind == "fill":
+        if not fields[2].isdigit() or fields[3] not in FILL_PATTERNS:
+            raise DiskError("%s: a fill is a size in bytes and x64 or zero" % where)
+        entry.size = int(fields[2])
+        entry.pattern = fields[3]
+    elif kind == "bytes":
+        try:
+            entry.data = bytes.fromhex(fields[2])
+        except ValueError:
+            raise DiskError("%s: %s is not bytes in hexadecimal" % (where, fields[2]))
+    elif kind == "link":
+        entry.source = fields[2]
+    read_options(entry, fields[1 + count:], where)
+    name = entry.name
+    if name.startswith("\\") or "/" in name or ".." in name.split("\\"):
+        raise DiskError("%s: %s is not a path below the root" % (where, name))
+    return entry
+
+
 def read_entries(path, including):
     """A manifest's entries, each included manifest's in its place; @p including holds the chain."""
     entries = []
@@ -144,44 +272,46 @@ def read_entries(path, including):
                     raise DiskError("%s: no manifest %s" % (where, included))
                 entries.extend(read_entries(included, including + (included,)))
                 continue
-            if fields[0] == "dir" and len(fields) == 2:
-                entries.append(("dir", fields[1], None))
-            elif fields[0] == "file" and len(fields) == 3:
-                source = os.path.join(base, fields[2])
-                if not os.path.isfile(source):
-                    raise DiskError("%s: no file %s" % (where, source))
-                entries.append(("file", fields[1], source))
-            elif fields[0] == "link" and len(fields) == 3:
-                entries.append(("link", fields[1], fields[2]))
-            else:
-                raise DiskError("%s: an entry is \"dir PATH\", \"file PATH SOURCE\", "
-                                "\"link PATH TARGET\" or \"include MANIFEST\"" % where)
-            name = fields[1]
-            if name.startswith("\\") or "/" in name or ".." in name.split("\\"):
-                raise DiskError("%s: %s is not a path below the root" % (where, name))
+            entries.append(read_entry(fields, base, where))
     return entries
 
 
 def read_manifest(path):
-    """[(kind, dos path, source path or None)], with every directory before what it holds.
+    """[Entry], each path once, with every directory before what it holds.
 
     "include MANIFEST" puts another manifest's entries in its place, each source
     found beside the manifest that names it: a test's disk is a shared one and
-    its own files (forever95_add_w95t_test's DISK).
+    its own files (forever95_add_w95t_test's DISK). A later line for a path
+    takes the earlier line's place, where the path was first named.
     """
-    entries = read_entries(path, (os.path.abspath(path),))
+    entries = []
+    places = {}
+    for entry in read_entries(path, (os.path.abspath(path),)):
+        key = entry.name.upper()
+        if key not in places:
+            places[key] = len(entries)
+            entries.append(entry)
+            continue
+        earlier = entries[places[key]]
+        if (earlier.kind == "dir") != (entry.kind == "dir"):
+            raise DiskError("%s: %s is a %s already (%s)" % (
+                entry.where, entry.name, "directory" if earlier.kind == "dir" else "file",
+                earlier.where))
+        entries[places[key]] = entry
     made = set()
     files = set()
-    for kind, name, source in entries:
+    for entry in entries:
+        name = entry.name
         parent = name.rsplit("\\", 1)[0] if "\\" in name else ""
         if parent and parent.upper() not in made:
             raise DiskError("%s: %s comes before its directory %s" % (path, name, parent))
-        if kind == "dir":
+        if entry.kind == "dir":
             made.add(name.upper())
-        elif kind == "file":
+        elif entry.kind != "link":
             files.add(name.upper())
-        elif source.upper() not in files:
-            raise DiskError("%s: %s links to %s, which no file before it is" % (path, name, source))
+        elif entry.source.upper() not in files:
+            raise DiskError("%s: %s links to %s, which no file before it is" %
+                            (path, name, entry.source))
     return entries
 
 
@@ -192,23 +322,43 @@ def dos_stamp(seconds):
     return date, (when.tm_hour << 11) | (when.tm_min << 5) | (when.tm_sec // 2)
 
 
-def link_for(entries, name, target):
-    """The bytes of a link at @p name to the file @p target, both as the disk holds them.
+def link_for(entries, link):
+    """The bytes of @p link to the file it names, both as the disk holds them.
 
-    Every folder and file on the way has the fixed time mtools gives the disk, and the link
+    Every folder and file on the way carries the stamps the disk gives it, and the link
     reaches the 8.3 names, which all of the disks' programs have (PROVISIONAL for others).
     """
-    sizes = {entry_name.upper(): os.path.getsize(source)
-             for kind, entry_name, source in entries if kind == "file"}
-    date, clock = dos_stamp(EPOCH)
-    parts = target.split("\\")
-    components = [(part, 0, date, clock, True) for part in parts[:-1]]
-    components.append((parts[-1], sizes[target.upper()], date, clock, False))
-    folder = "C:\\" + name.rsplit("\\", 1)[0] if "\\" in name else "C:\\"
-    stamp = (EPOCH + 11644473600) * 10000000
-    whole = "C:\\" + target.upper()
+    named = {entry.name.upper(): entry for entry in entries}
+    target = named[link.source.upper()]
+    parts = link.source.split("\\")
+    components = []
+    for depth, part in enumerate(parts[:-1]):
+        folder = named.get("\\".join(parts[:depth + 1]).upper())
+        date, clock = dos_stamp(folder.stamp() if folder is not None else EPOCH)
+        components.append((part, 0, date, clock, True))
+    size = target.length()
+    date, clock = dos_stamp(target.stamp())
+    components.append((parts[-1], size, date, clock, False))
+    folder = "C:\\" + link.name.rsplit("\\", 1)[0] if "\\" in link.name else "C:\\"
+    stamp = (target.stamp() + 11644473600) * 10000000
+    whole = "C:\\" + link.source.upper()
     return shell_link.link_bytes(whole, components, folder, whole.rsplit("\\", 1)[0],
-                                 int(SERIAL, 16), (stamp, stamp, stamp), sizes[target.upper()])
+                                 int(SERIAL, 16), (stamp, stamp, stamp), size)
+
+
+def contents(entries, entry):
+    """The bytes a file entry puts on the disk."""
+    if entry.kind == "file":
+        with open(entry.source, "rb") as handle:
+            return handle.read()
+    if entry.kind == "fill":
+        if entry.pattern == "zero":
+            return bytes(entry.size)
+        line = b"x" * 62 + b"\r\n"
+        return (line * (entry.size // len(line) + 1))[:entry.size]
+    if entry.kind == "bytes":
+        return entry.data
+    return link_for(entries, entry)
 
 
 def master_boot_record():
@@ -258,6 +408,35 @@ def run(arguments, environment):
         raise DiskError("%s failed: %s" % (" ".join(arguments), result.stderr.strip()))
 
 
+def set_attributes(volume, entry, environment):
+    """The entry's attribute byte exactly as its manifest gave it, archive included."""
+    if entry.attributes is None:
+        return
+    flags = [("+" if letter in entry.attributes else "-") + letter.lower()
+             for letter in ATTRIBUTE_LETTERS]
+    run(["mattrib", "-i", volume] + flags + ["::/" + entry.name.replace("\\", "/")], environment)
+
+
+def folder_of(entry):
+    return entry.name.rsplit("\\", 1)[0] if "\\" in entry.name else ""
+
+
+def batches(entries):
+    """A directory alone, and each run of file entries in a row into one directory together."""
+    run_of = []
+    for entry in entries:
+        moved = run_of and folder_of(entry).upper() != folder_of(run_of[0]).upper()
+        if run_of and (entry.kind == "dir" or moved):
+            yield run_of
+            run_of = []
+        if entry.kind == "dir":
+            yield [entry]
+        else:
+            run_of.append(entry)
+    if run_of:
+        yield run_of
+
+
 def write_volume(raw, entries, work, ide=False, fat12=False):
     environment = dict(os.environ)
     environment.update({"MTOOLS_SKIP_CHECK": "1", "MTOOLSRC": os.devnull,
@@ -279,20 +458,34 @@ def write_volume(raw, entries, work, ide=False, fat12=False):
                    ["-h", str(HEADS), "-s", str(TRACK_SECTORS), "-H", str(PARTITION_START),
                     "-N", SERIAL, "::"])
     run(command, environment)
-    for index, (kind, name, source) in enumerate(entries):
-        target = "::/" + name.replace("\\", "/")
-        if kind == "dir":
-            run(["mmd", "-i", volume, target], environment)
+    # A disk and its IDE twin are written in one work directory: each stages apart.
+    work = tempfile.mkdtemp(dir=work)
+    for number, batch in enumerate(batches(entries)):
+        first = batch[0]
+        if first.kind == "dir":
+            # mmd stamps a directory, and its . and .., with SOURCE_DATE_EPOCH.
+            stamped = dict(environment, SOURCE_DATE_EPOCH=str(first.stamp()))
+            run(["mmd", "-i", volume, "::/" + first.name.replace("\\", "/")], stamped)
+            set_attributes(volume, first, environment)
             continue
-        # mcopy -m keeps the source's time: a copy of it carries the fixed one.
-        staged = os.path.join(work, "%d" % index)
-        if kind == "link":
-            with open(staged, "wb") as handle:
-                handle.write(link_for(entries, name, source))
+        # mcopy -m keeps each source's time: the staged copies carry the stamps.
+        stage = os.path.join(work, "batch%d" % number)
+        os.mkdir(stage)
+        staged = []
+        for entry in batch:
+            path = os.path.join(stage, entry.name.rsplit("\\", 1)[-1])
+            with open(path, "wb") as handle:
+                handle.write(contents(entries, entry))
+            os.utime(path, (entry.stamp(), entry.stamp()))
+            staged.append(path)
+        folder = folder_of(first).replace("\\", "/")
+        if len(staged) == 1:
+            target = "::/" + first.name.replace("\\", "/")
         else:
-            shutil.copyfile(source, staged)
-        os.utime(staged, (EPOCH, EPOCH))
-        run(["mcopy", "-m", "-i", volume, staged, target], environment)
+            target = "::/" + folder + ("/" if folder else "")
+        run(["mcopy", "-m", "-i", volume] + staged + [target], environment)
+        for entry in batch:
+            set_attributes(volume, entry, environment)
 
 
 def kept_pages(raw):
