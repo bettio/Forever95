@@ -314,6 +314,25 @@ static int WINAPI by_value_descending(LPARAM first, LPARAM second, LPARAM sort)
     return first < second ? 1 : first > second ? -1 : 0;
 }
 
+static int selected_count(HWND list)
+{
+    int count = 0;
+
+    for (int index = (int) SendMessageA(list, LVM_GETNEXTITEM, (WPARAM) -1, LVNI_SELECTED);
+         index >= 0;
+         index = (int) SendMessageA(list, LVM_GETNEXTITEM, (WPARAM) index, LVNI_SELECTED)) {
+        count++;
+    }
+
+    return count;
+}
+
+static BOOL selected(HWND list, int item)
+{
+    return (SendMessageA(list, LVM_GETITEMSTATE, (WPARAM) item, LVIS_SELECTED) & LVIS_SELECTED) !=
+           0;
+}
+
 /*
  * Details (SW2, SW4, SW13): the header over rows 17 high, the icon at 2 and
  * the name from 18, a row's bounds the columns' sum; a column's width set;
@@ -387,6 +406,23 @@ static void details(HINSTANCE instance, HWND frame)
         listview_data(list, 0) == 4 && listview_data(list, 4) == 0 && listview_focused(list) == 3) {
         checks |= APP_VIEWS_DETAILS_SORT;
     }
+
+    /*
+     * A band from below the rows up to the right of Delta's, Beta's and
+     * Alpha's names takes only the row whose name's text it reaches, the rest
+     * of the Name column not counting (SHOTSW10's W51).
+     */
+    int past = label_width(list, names[0]);
+
+    past = label_width(list, names[1]) > past ? label_width(list, names[1]) : past;
+    past = label_width(list, names[3]) > past ? label_width(list, names[3]) : past;
+    past += 18 + 4 + 2;
+    SendMessageA(list, WM_LBUTTONDOWN, 1, at_point(300, 110));
+    SendMessageA(list, WM_MOUSEMOVE, 1, at_point(past, 40));
+    if (past < 18 + label_width(list, names[2]) && selected(list, 2) && selected_count(list) == 1) {
+        checks |= APP_VIEWS_DETAILS_BAND;
+    }
+    SendMessageA(list, WM_LBUTTONUP, 0, at_point(past, 40));
 
     DestroyWindow(frame);
     ExitProcess(APP_CHECKS_STATUS(checks));
@@ -467,25 +503,6 @@ static void labels(HINSTANCE instance, HWND frame)
 
     DestroyWindow(frame);
     ExitProcess(APP_CHECKS_STATUS(checks));
-}
-
-static int selected_count(HWND list)
-{
-    int count = 0;
-
-    for (int index = (int) SendMessageA(list, LVM_GETNEXTITEM, (WPARAM) -1, LVNI_SELECTED);
-         index >= 0;
-         index = (int) SendMessageA(list, LVM_GETNEXTITEM, (WPARAM) index, LVNI_SELECTED)) {
-        count++;
-    }
-
-    return count;
-}
-
-static BOOL selected(HWND list, int item)
-{
-    return (SendMessageA(list, LVM_GETITEMSTATE, (WPARAM) item, LVIS_SELECTED) & LVIS_SELECTED) !=
-           0;
 }
 
 /*

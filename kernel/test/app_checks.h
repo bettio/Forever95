@@ -1389,6 +1389,7 @@
 #define APP_VIEWS_DETAILS_CLICK 0x0004
 #define APP_VIEWS_DETAILS_FIT 0x0008
 #define APP_VIEWS_DETAILS_SORT 0x0010
+#define APP_VIEWS_DETAILS_BAND 0x0020
 
 /* gui.views_label: a label's edit, Enter and Esc (ADR-219). */
 #define APP_VIEWS_LABEL_BEGIN 0x0001

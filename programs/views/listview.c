@@ -959,13 +959,21 @@ static BOOL meets(const IconLayoutRect *part, const RECT *band)
 /*
  * The band's items selected while it is dragged, those it no longer touches
  * cleared unless Ctrl kept them; an item counts by its icon or its label, in
- * details its icon or its name alone, not its row (SW10:7-9, 238-296).
+ * details its icon or its name's text alone, not the rest of its Name column
+ * or its row (SW10:7-9, 238-296; SHOTSW10's W51).
  */
 static void band_select(ListView *list)
 {
     for (int index = 0; index < list->count; index++) {
-        const IconLayoutPlace *place = &list->items[index].place;
-        BOOL touched = meets(&place->cell, &list->band) || meets(&place->label, &list->band);
+        const ListItem *item = &list->items[index];
+        const IconLayoutPlace *place = &item->place;
+        IconLayoutRect label = place->label;
+
+        if (view_of(list) == LVS_REPORT &&
+            label.left + item->line_width + ICON_LAYOUT_SMALL_LABEL_PAD < label.right) {
+            label.right = label.left + item->line_width + ICON_LAYOUT_SMALL_LABEL_PAD;
+        }
+        BOOL touched = meets(&place->cell, &list->band) || meets(&label, &list->band);
 
         if (touched) {
             set_state(list, index, LVIS_SELECTED, LVIS_SELECTED);
