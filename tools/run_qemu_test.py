@@ -46,6 +46,11 @@ INPUT_READY_MARKER = "INPUT_READY:"
 INPUT_PACING_SECONDS = 0.03
 EVENT_PREFIX = "INPUT_EVENT: "
 
+# SHOTS' photographs (PROBESH): a probe's line saying it has just taken one, and its name.
+# The screen stays as photographed until the probe's next step, so a screendump taken when
+# the line comes shows what the probe saw (ADR-231).
+SHOT_LINE = re.compile(r"^APP_STDOUT: [A-Z0-9]+\|shot\|f=([A-Za-z0-9]{1,8})\|")
+
 
 def build_command(args):
     command = [
@@ -148,6 +153,38 @@ def take_screendump(process, qmp_socket, path, deadline):
     process.stdin.flush()
 
 
+def shot_path(directory, stem, name):
+    """Where the screendump of a test's shot goes."""
+    return Path(directory) / f"{stem}.{name}.ppm"
+
+
+def clear_shots(directory, stem):
+    """Take away the dumps an earlier run of the same test left, and only those."""
+    for path in Path(directory).glob(f"{stem}.*.ppm"):
+        path.unlink()
+
+
+class ShotDumper:
+    """A screendump at each of SHOTS' shots, over one QMP connection kept for the run."""
+
+    def __init__(self, qmp_socket, directory, stem, deadline):
+        self.qmp_socket = qmp_socket
+        self.directory = directory
+        self.stem = stem
+        self.deadline = deadline
+        self.qmp = None
+
+    def __call__(self, name):
+        if self.qmp is None:
+            self.qmp = Qmp(self.qmp_socket, self.deadline)
+        self.qmp.execute("screendump", {"filename": str(shot_path(self.directory, self.stem,
+                                                                   name))})
+
+    def close(self):
+        if self.qmp is not None:
+            self.qmp.close()
+
+
 def key_event(qcode, down):
     return {"type": "key", "data": {"down": down, "key": {"type": "qcode", "data": qcode}}}
 
@@ -228,13 +265,15 @@ def until_line(output, until, prefix=STDOUT_PREFIX):
 
 
 def run_guest(command, timeout, screendump=None, qmp_socket=None, input_batches=None,
-              input_ready=INPUT_READY_MARKER, until=None):
+              input_ready=INPUT_READY_MARKER, until=None, shot_dump=None):
     """Return (output, timed_out, screendump_error).
 
     Output is drained on a helper thread so that a guest which never terminates
     still leaves behind everything it managed to print before being killed.
     With @p until, the guest is ended once a whole program line holding it has
-    come: what it does after that is not looked at.
+    come: what it does after that is not looked at. With @p shot_dump, each
+    whole line saying SHOTS took a shot calls it with the shot's name, as the
+    line comes.
     """
     deadline = time.monotonic() + timeout
     process = subprocess.Popen(
@@ -247,11 +286,25 @@ def run_guest(command, timeout, screendump=None, qmp_socket=None, input_batches=
     chunks = []
     screendump_errors = []
 
+    def dump_shots(lines):
+        for line in lines:
+            shot = SHOT_LINE.match(line.decode("utf-8", errors="replace").rstrip("\r"))
+            if shot is None:
+                continue
+            try:
+                shot_dump(shot.group(1))
+            except (OSError, RuntimeError, ValueError) as error:
+                screendump_errors.append(f"shot {shot.group(1)}: screendump failed: {error}")
+
     def drain():
         captured = False
         injected = False
+        partial = b""
         for chunk in iter(lambda: process.stdout.read1(4096), b""):
             chunks.append(chunk)
+            if shot_dump is not None:
+                *lines, partial = (partial + chunk).split(b"\n")
+                dump_shots(lines)
             if until is not None and b"\n" in chunk and until_line(
                     b"".join(chunks).decode("utf-8", errors="replace"), until):
                 process.kill()
@@ -602,6 +655,10 @@ def main():
                              "a kernel without the test controller says it its own way")
     parser.add_argument("--events-exact", metavar="FILE",
                         help="the guest's INPUT_EVENT lines, in order and nothing else")
+    parser.add_argument("--shot-dumps", metavar="DIR",
+                        help="take a screendump into DIR, as <log's name>.<shot>.ppm, at each "
+                             "line saying SHOTS took a shot (ADR-231); FOREVER95_SHOT_DUMPS in "
+                             "the environment does the same beside the log")
     parser.add_argument("--done-marker", default=PASS_MARKER,
                         help="what the guest prints when it has finished well; a "
                              "kernel without the test controller has no verdict "
@@ -617,6 +674,14 @@ def main():
     if args.boots < 1 or (args.boots > 1 and (not args.drive or args.screendump or
                                               args.input_script or args.stdout_exact)):
         parser.error("--boots past 1 needs --drive, and takes no screendump, input or stdout file")
+    explicit_dumps = args.shot_dumps is not None
+    if not explicit_dumps and os.environ.get("FOREVER95_SHOT_DUMPS"):
+        args.shot_dumps = str(Path(args.log).parent)
+    if args.shot_dumps and (args.screendump or args.input_script or args.boots > 1):
+        if explicit_dumps:
+            parser.error("--shot-dumps takes no --screendump, --input-script or --boots: "
+                         "each needs QMP for itself")
+        args.shot_dumps = None
     try:
         args.expect_boot = [(int(number), marker) for number, marker in args.expect_boot]
     except ValueError:
@@ -644,7 +709,7 @@ def main():
 
     socket_dir = None
     args.qmp_socket = None
-    if args.screendump or input_batches is not None:
+    if args.screendump or input_batches is not None or args.shot_dumps:
         # A Unix socket path is short, which a build tree's path may not be.
         socket_dir = tempfile.mkdtemp(prefix="f95-qmp-")
         args.qmp_socket = os.path.join(socket_dir, "qmp.sock")
@@ -653,15 +718,26 @@ def main():
         screendump.parent.mkdir(parents=True, exist_ok=True)
         screendump.unlink(missing_ok=True)
 
+    shot_dumper = None
+    if args.shot_dumps:
+        Path(args.shot_dumps).mkdir(parents=True, exist_ok=True)
+        stem = Path(args.log).stem
+        clear_shots(args.shot_dumps, stem)
+        shot_dumper = ShotDumper(args.qmp_socket, args.shot_dumps, stem,
+                                 time.monotonic() + args.timeout)
+
     command = build_command(args)
     try:
         if args.boots == 1:
             output, timed_out, failures = run_guest(command, args.timeout, args.screendump,
                                                     args.qmp_socket, input_batches,
-                                                    args.input_ready, args.stdout_until)
+                                                    args.input_ready, args.stdout_until,
+                                                    shot_dumper)
         else:
             output, timed_out, failures = run_boots(args, command)
     finally:
+        if shot_dumper is not None:
+            shot_dumper.close()
         if socket_dir:
             for name in os.listdir(socket_dir):
                 os.unlink(os.path.join(socket_dir, name))

@@ -20,6 +20,12 @@ place against the lines no stream holds, still count. Each allowed fault lets
 exactly one USER_EXCEPTION line through, and has to be used. An input script's
 wait is a pause between its steps, in milliseconds.
 
+A guest that photographs as SHOTS does (--shot-dumps) gets a screendump at
+each whole line saying it took a shot, in order and as the line comes, a
+line cut in two only once whole, and none for a line that is no shot; a
+dump that fails is a failure. An earlier run's dumps go before a run,
+another test's stay, and --shot-dumps refuses what needs QMP for itself.
+
 Booted several times, a guest that counts its boots in a file finds each time
 what the boot before it wrote. Each boot is held as a run of its own, with the
 markers given its number and the markers rejected, and one that runs out of
@@ -30,8 +36,10 @@ time ends the series.
 import argparse
 import importlib.util
 import os
+import subprocess
 import sys
 import time
+from pathlib import Path
 
 sys.dont_write_bytecode = True
 
@@ -55,6 +63,23 @@ out.flush()
 time.sleep(0.3)
 out.write("IFY\\r\\n")
 out.write("APP_STDOUT: P|after|the cut\\r\\n")
+out.flush()
+time.sleep(60)
+"""
+
+# A guest that photographs as SHOTS does: whole shot lines, one cut in two, and lines that
+# are no shot (a window's readout, a name too long, a line not the program's).
+SHOTS = """
+import sys, time
+out = sys.stdout
+out.write("APP_STDOUT: SHOTSW19|shot|f=V17|file=0|crc=0x7C147F41\\r\\n")
+out.write("APP_STDOUT: SHOTSW19|shotz|f=V17|i=0|c=Shell_TrayWnd|crc=0x22A9E0C2\\r\\n")
+out.write("APP_STDOUT: SHOTSW19|shot|f=NINECHARS|file=0|crc=0x00000001\\r\\n")
+out.write("SHOTSW19|shot|f=V19|file=0|crc=0x00000001\\r\\n")
+out.write("APP_STDOUT: SHOTSW19|shot|f=V1")
+out.flush()
+time.sleep(0.3)
+out.write("8|file=0|crc=0x7C147F41\\r\\nAPP_STDOUT: SHOTSW19|done|\\r\\n")
 out.flush()
 time.sleep(60)
 """
@@ -179,6 +204,45 @@ def main():
         expect("a wait needs milliseconds", False)
     except ValueError:
         pass
+
+    taken = []
+
+    def note(name):
+        taken.append((name, time.monotonic()))
+
+    _, _, errors = harness.run_guest([sys.executable, "-c", SHOTS], 30, until="SHOTSW19|done|",
+                                     shot_dump=note)
+    expect("a dump at each whole shot line, in order, none at what is no shot",
+           [name for name, _ in taken] == ["V17", "V18"] and errors == [])
+    expect("a shot line cut in two is dumped once whole",
+           len(taken) == 2 and taken[1][1] - taken[0][1] >= 0.25)
+
+    def broken(name):
+        raise OSError("no display")
+
+    _, _, errors = harness.run_guest([sys.executable, "-c", SHOTS], 30, until="SHOTSW19|done|",
+                                     shot_dump=broken)
+    expect("a dump that fails is a failure",
+           errors == ["shot V17: screendump failed: no display",
+                      "shot V18: screendump failed: no display"])
+
+    shots = os.path.join(work, "shots")
+    os.makedirs(shots, exist_ok=True)
+    for name in ("w95t.shotsw19.V17.ppm", "w95t.shotsw19.V18.ppm", "w95t.shotsw1.W13.ppm",
+                 "w95t.shotsw19.log"):
+        Path(shots, name).write_bytes(b"")
+    harness.clear_shots(shots, "w95t.shotsw19")
+    expect("an earlier run's dumps go, another test's stay",
+           sorted(os.listdir(shots)) == ["w95t.shotsw1.W13.ppm", "w95t.shotsw19.log"])
+    expect("a shot's dump is named after the test and the shot",
+           harness.shot_path(shots, "w95t.shotsw19", "V17") ==
+           Path(shots, "w95t.shotsw19.V17.ppm"))
+    refusal = subprocess.run(
+        [sys.executable, os.path.join(tools, "run_qemu_test.py"), "--kernel", "k", "--log",
+         os.path.join(work, "refused.log"), "--shot-dumps", shots, "--boots", "2", "--drive",
+         reference], capture_output=True, text=True)
+    expect("--shot-dumps refuses --boots, which needs QMP for itself",
+           refusal.returncode == 2 and "--shot-dumps takes no" in refusal.stderr)
 
     count = os.path.join(work, "boots.txt")
 
