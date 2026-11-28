@@ -11,3 +11,7 @@ DefWindowProcA@16
 PostMessageA@16
 BeginPaint@8
 EndPaint@8
+RegisterWindowMessageA@4
+SystemParametersInfoA@16
+SetForegroundWindow@4
+GetForegroundWindow@0

@@ -12218,14 +12218,16 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:")
 
     # A thread's message queue and windows end with the thread while its
-    # process goes on (ADR-226): forty threads in turn, each with a window and
-    # a message, where the queues ran out at the sixteenth; a thread that ends
-    # with its window shown takes it away, and what it covered is repainted.
+    # process goes on (ADR-226): seventy threads in turn, each with a window
+    # and a message, past the sixty-four queues, where they ran out at the
+    # sixteenth; a thread that ends with its window shown and active takes it
+    # away, what it covered is repainted, a taskbar's listener is told, and
+    # the window is no longer the active one.
     forever95_build_pe_fixture(
         NAME app_gui_thread_queues
         SOURCE app_gui_thread_queues.c
         DEF kernel32_gui_thread_queues.def
-        LIBRARIES user32_gui_thread_queues.def
+        LIBRARIES user32_gui_thread_queues.def shell32_gui_shell_hook.def
         PROFILE minimal
         GUI
         OUT_VARIABLE gui_thread_queues_fixture)
@@ -12240,6 +12242,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: thread_queues_in_turn PASS"
             "CHECK: thread_queues_left PASS"
             "CHECK: thread_queues_uncovered PASS"
+            "CHECK: thread_queues_told PASS"
+            "CHECK: thread_queues_active PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
@@ -13436,8 +13440,9 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # The Recycle Bin's verbs a shell reaches through private calls (ADR-229):
     # files listed, put back into a folder made again and onto a taken name,
-    # deleted for good, and the bin emptied, each box answered Yes; an open
-    # file that cannot go leaves an empty bin empty, its icon too.
+    # deleted for good, and the bin emptied, each box answered Yes and
+    # counted; an open file that cannot go is not counted and leaves an empty
+    # bin empty, its icon too; an Empty of one file names it in its box.
     forever95_build_pe_fixture(
         NAME app_shell_bin_verbs
         SOURCE app_shell_bin_verbs.c
@@ -13462,6 +13467,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: bin_verbs_delete PASS"
             "CHECK: bin_verbs_empty PASS"
             "CHECK: bin_verbs_kept_empty PASS"
+            "CHECK: bin_verbs_refused PASS"
+            "CHECK: bin_verbs_one PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"
@@ -13654,6 +13661,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: folder_files_for_good PASS"
             "CHECK: folder_files_select_all PASS"
             "CHECK: folder_files_inverted PASS"
+            "CHECK: folder_files_case PASS"
+            "CHECK: folder_files_numbered PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"
@@ -13729,6 +13738,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: recycle_window_restored PASS"
             "CHECK: recycle_window_deleted PASS"
             "CHECK: recycle_window_emptied PASS"
+            "CHECK: recycle_window_followed PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"

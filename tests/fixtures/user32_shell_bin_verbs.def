@@ -4,3 +4,4 @@ FindWindowA@8
 IsWindowVisible@4
 SetForegroundWindow@4
 keybd_event@16
+GetDlgItemTextA@16

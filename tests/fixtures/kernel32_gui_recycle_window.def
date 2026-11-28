@@ -10,3 +10,4 @@ CreateFileMappingA@24
 MapViewOfFile@20
 UnmapViewOfFile@4
 GetFileAttributesA@4
+CreateFileA@28

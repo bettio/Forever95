@@ -10,7 +10,8 @@
  * What SHELL32 tells a shell's desktop (ADR-228), told here to a window of
  * class Progman of the program's own: ShellExecuteA on a folder, spelt three
  * ways and as a drive's root, sends WM_COPYDATA of kind 2 with the show
- * command and the full path, and answers 33 at once with the last error 0; a
+ * command and the full path, or its 8.3 form when the full one is too long to
+ * carry, and answers 33 at once with the last error 0; a
  * desktop that does not take it, and no desktop at all, leave a folder
  * answered as before, 31 with the error 1155. SHChangeNotify sends kind 3:
  * the event, the flags, then two paths, a list's path, or two values; and
@@ -70,6 +71,11 @@ __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
                                                      int nWidth, int nHeight, void *hWndParent,
                                                      void *hMenu, void *hInstance, void *lpParam);
 __declspec(dllimport) int __stdcall DestroyWindow(void *hWnd);
+__declspec(dllimport) int __stdcall CreateDirectoryA(const char *lpPathName,
+                                                     void *lpSecurityAttributes);
+__declspec(dllimport) unsigned long __stdcall GetShortPathNameA(const char *lpszLongPath,
+                                                                char *lpszShortPath,
+                                                                unsigned long cchBuffer);
 __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg,
                                                    unsigned int wParam, long lParam);
 __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOperation,
@@ -157,6 +163,36 @@ static int sent(const char *verb, const char *file, int show, const char *path)
 
     return answer == 33 && GetLastError() == 0 && told == 1 && told_kind == SHELL_OPEN_FOLDER &&
            told_word(0) == (unsigned long) show && same((const char *) told_bytes + 4, path);
+}
+
+/*
+ * A folder whose path is too long to carry goes in its 8.3 form: C:\SHELL and
+ * two names of 118 letters, 246 characters in all.
+ */
+static int long_sent(void)
+{
+    static char path[260];
+    static char short_path[260];
+    int at = 0;
+
+    for (const char *head = "C:\\SHELL\\"; *head != '\0'; head++) {
+        path[at++] = *head;
+    }
+    for (int index = 0; index < 118; index++) {
+        path[at++] = 'A';
+    }
+    path[at] = '\0';
+    if (!CreateDirectoryA(path, 0)) {
+        return 0;
+    }
+    path[at++] = '\\';
+    for (int index = 0; index < 118; index++) {
+        path[at++] = 'B';
+    }
+    path[at] = '\0';
+
+    return CreateDirectoryA(path, 0) && GetShortPathNameA(path, short_path, sizeof(short_path)) != 0 &&
+           sent("open", path, SW_SHOWNORMAL, short_path);
 }
 
 /* A change told with two paths: kind 3, the event, the flags, the paths one after the other. */
@@ -251,7 +287,7 @@ void mainCRTStartup(void)
     if (sent("open", "C:\\SHELL", SW_SHOWNORMAL, "C:\\SHELL") &&
         sent(0, "c:\\shell", SW_SHOWMINIMIZED, "c:\\shell") &&
         sent("open", "C:\\SHELL\\", SW_SHOWNORMAL, "C:\\SHELL\\") &&
-        sent("open", "C:\\", SW_SHOWNORMAL, "C:\\")) {
+        sent("open", "C:\\", SW_SHOWNORMAL, "C:\\") && long_sent()) {
         checks |= APP_SHELL_FOLDERS_SENT;
     }
 

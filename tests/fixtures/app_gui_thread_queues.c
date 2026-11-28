@@ -8,11 +8,13 @@
  * the API it calls.
  *
  * A thread's message queue and windows end with the thread, its process going
- * on (ADR-226): forty threads in turn each make a window, take a message posted
- * to it and end, where queues kept until the process ended ran out at the
- * sixteenth; a thread that ends with its window shown takes the window away,
- * and the window under it is repainted where it was. It reports what it found
- * in its exit status (ADR-029).
+ * on (ADR-226): seventy threads in turn each make a window, take a message
+ * posted to it and end, past the sixty-four queues there are, where queues
+ * kept until the process ended ran out at the sixteenth; a thread that ends
+ * with its window shown and active takes the window away, the window under it
+ * is repainted where it was, a taskbar's listener is told the window went, and
+ * the window is no longer the active one. It reports what it found in its exit
+ * status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -50,6 +52,15 @@ typedef struct
     long right;
     long bottom;
 } RECT;
+
+typedef struct
+{
+    unsigned int cbSize;
+    int iWidth;
+    int iHorzGap;
+    int iVertGap;
+    int iArrange;
+} MINIMIZEDMETRICS;
 
 typedef struct
 {
@@ -95,6 +106,12 @@ __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg
                                                    unsigned int wParam, long lParam);
 __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
                                                  long lParam);
+__declspec(dllimport) long __stdcall RegisterShellHook(void *hwnd, unsigned long fn);
+__declspec(dllimport) unsigned int __stdcall RegisterWindowMessageA(const char *lpString);
+__declspec(dllimport) int __stdcall SystemParametersInfoA(unsigned int uiAction, unsigned int uiParam,
+                                                          void *pvParam, unsigned int fWinIni);
+__declspec(dllimport) int __stdcall SetForegroundWindow(void *hWnd);
+__declspec(dllimport) void *__stdcall GetForegroundWindow(void);
 __declspec(dllimport) void *__stdcall BeginPaint(void *hWnd, PAINTSTRUCT *lpPaint);
 __declspec(dllimport) int __stdcall EndPaint(void *hWnd, const PAINTSTRUCT *lpPaint);
 
@@ -104,11 +121,16 @@ __declspec(dllimport) int __stdcall EndPaint(void *hWnd, const PAINTSTRUCT *lpPa
 #define WS_VISIBLE 0x10000000UL
 #define COLOR_WINDOW 5
 #define PM_REMOVE 0x0001U
+#define SPI_SETMINIMIZEDMETRICS 0x002CU
+#define ARW_HIDE 0x0008
+#define SHELL_HOOK_TASKMAN 3UL
+#define HSHELL_WINDOWCREATED 1U
+#define HSHELL_WINDOWDESTROYED 2U
 
 #define TAKEN (WM_USER + 1)
 
-/* More threads than the sixteen queues a process's threads kept until it ended. */
-#define THREADS_IN_TURN 40
+/* More threads than the sixty-four queues there are, each given back as its thread ends. */
+#define THREADS_IN_TURN 70
 #define WAIT_MS 5000UL
 
 /* The thread's window over the main one, which it uncovers as it goes. */
@@ -122,9 +144,19 @@ static void *left_ready;
 static void *left_go;
 static volatile long main_paints;
 static RECT main_painted;
+static unsigned int shellhook;
+static volatile int left_created;
+static volatile int left_destroyed;
 
 static long __stdcall main_proc(void *hwnd, unsigned int message, unsigned int wparam, long lparam)
 {
+    if (message == shellhook && shellhook != 0) {
+        if ((void *) lparam == window_left && window_left != 0) {
+            left_created = left_created || wparam == HSHELL_WINDOWCREATED;
+            left_destroyed = left_destroyed || wparam == HSHELL_WINDOWDESTROYED;
+        }
+        return 0;
+    }
     if (message == WM_PAINT) {
         PAINTSTRUCT paint;
 
@@ -192,12 +224,13 @@ static unsigned long __stdcall turn_thread(void *parameter)
     return 1;
 }
 
-/* A window shown over the main one, painted, and left behind as the thread ends. */
+/* A window shown over the main one, painted, made active, and left behind as the thread ends. */
 static unsigned long __stdcall left_thread(void *parameter)
 {
     (void) parameter;
     window_left = CreateWindowExA(0, "F95_TQ_THREAD", "left", WS_POPUP | WS_VISIBLE, LEFT_X,
                                   LEFT_Y, LEFT_SIZE, LEFT_SIZE, 0, 0, GetModuleHandleA(0), 0);
+    SetForegroundWindow(window_left);
     pump();
     SetEvent(left_ready);
     WaitForSingleObject(left_go, WAIT_MS);
@@ -228,12 +261,26 @@ static unsigned long check_in_turn(void)
     return APP_THREAD_QUEUES_IN_TURN;
 }
 
+/* Minimized windows hidden, as a taskbar asks, so that its listener is told (Q84HOOK 19-24). */
+static void listen_as_taskbar(void)
+{
+    MINIMIZEDMETRICS metrics = {0};
+
+    metrics.cbSize = sizeof(metrics);
+    metrics.iWidth = 154;
+    metrics.iArrange = ARW_HIDE;
+    SystemParametersInfoA(SPI_SETMINIMIZEDMETRICS, sizeof(metrics), &metrics, 0);
+    shellhook = RegisterWindowMessageA("SHELLHOOK");
+    RegisterShellHook(window_main, SHELL_HOOK_TASKMAN);
+}
+
 static unsigned long check_left(void)
 {
     unsigned long checks = 0;
     unsigned long id = 0;
     void *thread;
 
+    listen_as_taskbar();
     left_ready = CreateEventA(0, 1, 0, 0);
     left_go = CreateEventA(0, 1, 0, 0);
     thread = CreateThread(0, 0, left_thread, 0, 0, &id);
@@ -243,6 +290,10 @@ static unsigned long check_left(void)
 
     /* Covering a window paints nothing in it; its going does. */
     pump();
+
+    int was_active = GetForegroundWindow() == window_left;
+    int was_told = left_created;
+
     main_paints = 0;
     SetEvent(left_go);
     WaitForSingleObject(thread, WAIT_MS);
@@ -257,6 +308,12 @@ static unsigned long check_left(void)
     if (main_paints != 0 && main_painted.left <= LEFT_X && main_painted.top <= LEFT_Y &&
         main_painted.right >= LEFT_X + LEFT_SIZE && main_painted.bottom >= LEFT_Y + LEFT_SIZE) {
         checks |= APP_THREAD_QUEUES_UNCOVERED;
+    }
+    if (was_told && left_destroyed) {
+        checks |= APP_THREAD_QUEUES_TOLD;
+    }
+    if (was_active && GetForegroundWindow() != window_left) {
+        checks |= APP_THREAD_QUEUES_ACTIVE;
     }
 
     CloseHandle(thread);

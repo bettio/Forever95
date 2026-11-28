@@ -1498,6 +1498,8 @@
 #define APP_THREAD_QUEUES_IN_TURN 0x0001
 #define APP_THREAD_QUEUES_LEFT 0x0002
 #define APP_THREAD_QUEUES_UNCOVERED 0x0004
+#define APP_THREAD_QUEUES_TOLD 0x0008
+#define APP_THREAD_QUEUES_ACTIVE 0x0010
 
 /* gui.default_place, one bit per check the CW_USEDEFAULT and MessageBoxA program makes (R11 C1). */
 #define APP_DEFAULT_PLACE_PLACES 0x0001
@@ -1559,6 +1561,8 @@
 #define APP_FOLDER_FILES_FOR_GOOD 0x0010
 #define APP_FOLDER_FILES_SELECT_ALL 0x0020
 #define APP_FOLDER_FILES_INVERTED 0x0040
+#define APP_FOLDER_FILES_CASE 0x0080
+#define APP_FOLDER_FILES_NUMBERED 0x0100
 
 /* gui.folder_refresh, one bit per check of the folder windows and desktop keeping current. */
 #define APP_FOLDER_REFRESH_NAMES 0x0001
@@ -1575,6 +1579,7 @@
 #define APP_RECYCLE_WINDOW_RESTORED 0x0008
 #define APP_RECYCLE_WINDOW_DELETED 0x0010
 #define APP_RECYCLE_WINDOW_EMPTIED 0x0020
+#define APP_RECYCLE_WINDOW_FOLLOWED 0x0040
 
 /* gui.progman, one bit per check of SHELL.EXE's Program Manager DDE (ADR-230). */
 #define APP_PROGMAN_CONNECTED 0x0001
@@ -1590,6 +1595,8 @@
 #define APP_BIN_VERBS_DELETE 0x0004
 #define APP_BIN_VERBS_EMPTY 0x0008
 #define APP_BIN_VERBS_KEPT_EMPTY 0x0010
+#define APP_BIN_VERBS_REFUSED 0x0020
+#define APP_BIN_VERBS_ONE 0x0040
 
 /*
  * dll.system_ordinals, one bit per check the program importing the other system DLLs by

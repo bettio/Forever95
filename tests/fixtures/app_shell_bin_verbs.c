@@ -13,8 +13,10 @@
  * again, another onto a name that is taken, after its replace box says Yes;
  * one is deleted for good after its box; and an Empty, after its box, leaves
  * the bin with nothing, desktop.ini kept, its icon the empty one, and the next
- * file numbered 0 again; a file that cannot go, being open, leaves an empty
- * bin empty. Each box is answered with Enter from another thread.
+ * file numbered 0 again. A file that cannot go, being open, is not counted:
+ * the next one is numbered as if it had not been tried, and an empty bin stays
+ * empty, its icon too; an Empty of one file names it in its box. Each box is
+ * answered with Enter from another thread, which counts them.
  * It reports what it found in its exit status (ADR-029).
  */
 
@@ -86,6 +88,8 @@ __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 __declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName,
                                                  const char *lpWindowName);
 __declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
+__declspec(dllimport) unsigned int __stdcall GetDlgItemTextA(void *hDlg, int nIDDlgItem,
+                                                             char *lpString, int nMaxCount);
 __declspec(dllimport) int __stdcall SetForegroundWindow(void *hWnd);
 __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned char bScan,
                                                  unsigned long dwFlags,
@@ -116,6 +120,8 @@ __declspec(dllimport) long __stdcall RegCloseKey(void *hKey);
 #define SHELL_BIN_RESTORE 0xF01AUL
 #define SHELL_BIN_DELETE 0xF01BUL
 #define SHELL_BIN_EMPTY 0xF01CUL
+/* The static that holds a confirmation box's question. */
+#define BOX_TEXT 12291
 
 #define DRIVE_C 2UL
 
@@ -199,16 +205,28 @@ static int icon_is(char last)
     return right;
 }
 
-/* Each box the calls ask is answered with Enter, its default Yes, as the keyboard gives it. */
+/*
+ * Each box the calls ask is answered with Enter, its default Yes, as the
+ * keyboard gives it; each is counted once, and its question kept.
+ */
 static volatile int answering = 1;
+static volatile int answered;
+static char answered_text[160];
 
 static unsigned long __stdcall answerer(void *parameter)
 {
+    void *last = 0;
+
     (void) parameter;
     while (answering) {
         void *box = FindWindowA("#32770", 0);
 
         if (box != 0 && IsWindowVisible(box)) {
+            if (box != last) {
+                last = box;
+                GetDlgItemTextA(box, BOX_TEXT, answered_text, sizeof(answered_text));
+                answered++;
+            }
             SetForegroundWindow(box);
             Sleep(100);
             keybd_event(VK_RETURN, 0, 0, 0);
@@ -231,6 +249,23 @@ static const BinItem *item_named(unsigned long count, const char *path)
     for (unsigned long index = 0; index < count && index < 8; index++) {
         if (same(items[index].path, path)) {
             return &items[index];
+        }
+    }
+
+    return 0;
+}
+
+/* Whether @p text holds @p part. */
+static int holds(const char *text, const char *part)
+{
+    for (; *text != '\0'; text++) {
+        int at = 0;
+
+        while (part[at] != '\0' && text[at] == part[at]) {
+            at++;
+        }
+        if (part[at] == '\0') {
+            return 1;
         }
     }
 
@@ -285,9 +320,12 @@ void mainCRTStartup(void)
 
     RemoveDirectoryA("C:\\BIN\\SUB");
     make_file("C:\\BIN\\ONE.TXT", 3);
+
+    int boxes_before = answered;
+
     if (pick(SHELL_BIN_RESTORE, &kept_two) == 0 && size_of("C:\\BIN\\SUB\\TWO.TXT") == 20 &&
         pick(SHELL_BIN_RESTORE, &kept_one) == 0 && size_of("C:\\BIN\\ONE.TXT") == 10 &&
-        list() == 1) {
+        list() == 1 && answered == boxes_before + 1) {
         checks |= APP_BIN_VERBS_RESTORE;
     }
 
@@ -309,11 +347,39 @@ void mainCRTStartup(void)
         checks |= APP_BIN_VERBS_EMPTY;
     }
 
-    /* Emptied again, then an open file that cannot move: the bin and its icon stay empty. */
+    /* An open file cannot move: nothing is counted, and the next file is numbered on. */
+    void *held = 0;
+
+    if (make_file("C:\\BIN\\FIVE.TXT", 5)) {
+        held = CreateFileA("C:\\BIN\\FIVE.TXT", GENERIC_READ, 0, 0, OPEN_EXISTING, 0, 0);
+    }
+
+    int refused = held != 0 && held != (void *) -1 && !recycle("C:\\BIN\\FIVE.TXT\0") &&
+                  list() == 1 && icon_is('2');
+
+    if (held != 0 && held != (void *) -1) {
+        CloseHandle(held);
+    }
+    if (refused && recycle("C:\\BIN\\FIVE.TXT\0") && list() == 2 &&
+        GetFileAttributesA("C:\\RECYCLED\\DC1.TXT") != NO_FILE) {
+        checks |= APP_BIN_VERBS_REFUSED;
+    }
+
+    /* FIVE for good, then an Empty of FOUR alone: its box names it. */
+    const BinItem *five = item_named(list(), "C:\\BIN\\FIVE.TXT");
+
+    if (five != 0 && pick(SHELL_BIN_DELETE, five) == 0 && list() == 1) {
+        answered_text[0] = '\0';
+        if (private_call(SHELL_BIN_EMPTY, 0, 0) == 0 && list() == 0 && icon_is('1') &&
+            holds(answered_text, "FOUR")) {
+            checks |= APP_BIN_VERBS_ONE;
+        }
+    }
+
+    /* Then an open file that cannot move: the bin and its icon stay empty. */
     void *open = 0;
 
-    if (private_call(SHELL_BIN_EMPTY, 0, 0) == 0 && list() == 0 && icon_is('1') &&
-        make_file("C:\\BIN\\SIX.TXT", 6)) {
+    if (list() == 0 && make_file("C:\\BIN\\SIX.TXT", 6)) {
         open = CreateFileA("C:\\BIN\\SIX.TXT", GENERIC_READ, 0, 0, OPEN_EXISTING, 0, 0);
     }
     if (open != 0 && open != (void *) -1 && !recycle("C:\\BIN\\SIX.TXT\0") && list() == 0 &&

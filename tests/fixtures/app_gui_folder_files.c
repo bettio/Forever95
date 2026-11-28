@@ -9,10 +9,11 @@
  *
  * Changing a folder's files in SHELL.EXE's folder windows (ADR-227; run 11's
  * SHOTSW7, SHOTSW15, SHOTSW16, SHOTSW22, SHOTSB3): F2 then Enter renames
- * Readme to Notes, its hidden .TXT put back; a taken name, a forbidden
- * character and an empty name each bring Windows 95's box, and the edit back
- * after it; New makes "New Folder" and "New Text Document.txt", each in its
- * rename; Delete moves a file into the Recycle Bin after its box, Shift+Del
+ * Readme to Notes, its hidden .TXT put back, and Notes to NoTeS, its own name
+ * in another case; a taken name, a forbidden character and an empty name each
+ * bring Windows 95's box, and the edit back after it; New makes "New Folder"
+ * and "New Text Document.txt", each in its rename, and a second folder "New
+ * Folder (2)"; Delete moves a file into the Recycle Bin after its box, Shift+Del
  * deletes one for good, the bin unchanged; Select All asks first in a folder
  * with a hidden file and then selects the items shown; Invert Selection
  * turns them all off. The windows are asked with pointers into a shared
@@ -219,6 +220,18 @@ static long index_of(void *list, const char *name)
     return -1;
 }
 
+static int listed_as(void *list, const char *name)
+{
+    for (unsigned long waited = 0; waited < WAIT_MS; waited += POLL_MS) {
+        if (index_of(list, name) >= 0) {
+            return 1;
+        }
+        Sleep(POLL_MS);
+    }
+
+    return 0;
+}
+
 /* An item focused and selected alone, as a click would leave it. */
 static void choose(void *list, long item)
 {
@@ -335,6 +348,14 @@ static unsigned long check_renames(void *window, void *list)
         checks |= APP_FOLDER_FILES_RENAMED;
     }
 
+    /* The case alone changed: the name is its own, not one taken (a long name, NoTeS.TXT). */
+    choose(list, index_of(list, "Notes"));
+    SetForegroundWindow(window);
+    PostMessageA(list, WM_KEYDOWN, VK_F2, 0);
+    if (type_name(list, 0, "NoTeS") != 0 && edit_closed(list) && listed_as(list, "NoTeS")) {
+        checks |= APP_FOLDER_FILES_CASE;
+    }
+
     /* A taken name, a forbidden character, an empty one: a box each, the edit back after. */
     long big = index_of(list, "Big");
     void *edit = 0;
@@ -384,6 +405,18 @@ static unsigned long check_new_and_delete(void *window, void *list)
         exists("C:\\FOLD\\New Text Document.txt") &&
         SendMessageA(list, LVM_GETITEMCOUNT, 0, 0) == before + 2) {
         checks |= APP_FOLDER_FILES_NEW;
+    }
+
+    /* A second folder takes the next free name (SW16:40). */
+    SendMessageA(window, WM_COMMAND, COMMAND_NEW_FOLDER, 0);
+
+    void *second_edit = edit_of(list);
+
+    PostMessageA(second_edit, WM_KEYDOWN, VK_ESCAPE, 0);
+    edit_closed(list);
+    if (second_edit != 0 && exists("C:\\FOLD\\New Folder (2)") &&
+        SendMessageA(list, LVM_GETITEMCOUNT, 0, 0) == before + 3) {
+        checks |= APP_FOLDER_FILES_NUMBERED;
     }
 
     /* Delete: the box, Yes, the file into the bin and out of the list. */

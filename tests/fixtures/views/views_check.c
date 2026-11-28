@@ -599,7 +599,8 @@ static void status_check(HINSTANCE instance, HWND frame)
  * Explorer's toolbar (SHOTSW5, SHOTSW14): twenty entries, buttons 23x22 at
  * y 2 to 24 and separators as wide as they say, 539 in all; a button checked
  * and one grayed, read back; a click telling the parent its command, none
- * from the grayed one; the tip asked of the parent half a second after the
+ * from the grayed one, and a check button's click taking its check off; the
+ * tip asked of the parent half a second after the
  * pointer rests on Delete, shown with its top left 18 below the pointer.
  */
 static void toolbar_check(HINSTANCE instance, HWND frame)
@@ -621,7 +622,7 @@ static void toolbar_check(HINSTANCE instance, HWND frame)
         {5, 28689, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
         {10, 28691, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
         {0, 0, TBSTATE_ENABLED, TBSTYLE_SEP, {0, 0}, 0, 0},
-        {15, 28713, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+        {15, 28713, TBSTATE_ENABLED, TBSTYLE_CHECK, {0, 0}, 0, 0},
         {16, 28714, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
         {17, 28715, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
         {18, 28716, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
@@ -661,7 +662,14 @@ static void toolbar_check(HINSTANCE instance, HWND frame)
     heard_command = 0;
     SendMessageA(toolbar, WM_LBUTTONDOWN, MK_LBUTTON, at_point(296, 13));
     SendMessageA(toolbar, WM_LBUTTONUP, 0, at_point(296, 13));
-    if (clicked && heard_command == 0) {
+
+    int grayed_quiet = heard_command == 0;
+
+    /* Large Icons, a check button checked above, at 447..470: a click unchecks it. */
+    SendMessageA(toolbar, WM_LBUTTONDOWN, MK_LBUTTON, at_point(458, 13));
+    SendMessageA(toolbar, WM_LBUTTONUP, 0, at_point(458, 13));
+    if (clicked && grayed_quiet && heard_command == 28713 &&
+        !SendMessageA(toolbar, TB_ISBUTTONCHECKED, 28713, 0)) {
         checks |= APP_VIEWS_TOOLBAR_CLICK;
     }
 

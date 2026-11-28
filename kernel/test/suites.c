@@ -4473,6 +4473,8 @@ static void run_thread_queues_checks(const SuiteContext *context)
         {"thread_queues_in_turn", APP_THREAD_QUEUES_IN_TURN},
         {"thread_queues_left", APP_THREAD_QUEUES_LEFT},
         {"thread_queues_uncovered", APP_THREAD_QUEUES_UNCOVERED},
+        {"thread_queues_told", APP_THREAD_QUEUES_TOLD},
+        {"thread_queues_active", APP_THREAD_QUEUES_ACTIVE},
     };
 
     run_self_checking_application(context, queue_checks,
@@ -4524,6 +4526,8 @@ static void run_bin_verbs_checks(const SuiteContext *context)
         {"bin_verbs_delete", APP_BIN_VERBS_DELETE},
         {"bin_verbs_empty", APP_BIN_VERBS_EMPTY},
         {"bin_verbs_kept_empty", APP_BIN_VERBS_KEPT_EMPTY},
+        {"bin_verbs_refused", APP_BIN_VERBS_REFUSED},
+        {"bin_verbs_one", APP_BIN_VERBS_ONE},
     };
 
     run_volume_checks(context, bin_checks, sizeof(bin_checks) / sizeof(bin_checks[0]), 2, false);
@@ -4600,6 +4604,8 @@ static void run_folder_files_checks(const SuiteContext *context)
         {"folder_files_for_good", APP_FOLDER_FILES_FOR_GOOD},
         {"folder_files_select_all", APP_FOLDER_FILES_SELECT_ALL},
         {"folder_files_inverted", APP_FOLDER_FILES_INVERTED},
+        {"folder_files_case", APP_FOLDER_FILES_CASE},
+        {"folder_files_numbered", APP_FOLDER_FILES_NUMBERED},
     };
 
     run_volume_checks(context, files_checks, sizeof(files_checks) / sizeof(files_checks[0]), 2,
@@ -4630,6 +4636,7 @@ static void run_recycle_window_checks(const SuiteContext *context)
         {"recycle_window_restored", APP_RECYCLE_WINDOW_RESTORED},
         {"recycle_window_deleted", APP_RECYCLE_WINDOW_DELETED},
         {"recycle_window_emptied", APP_RECYCLE_WINDOW_EMPTIED},
+        {"recycle_window_followed", APP_RECYCLE_WINDOW_FOLLOWED},
     };
 
     run_volume_checks(context, bin_checks, sizeof(bin_checks) / sizeof(bin_checks[0]), 2, false);

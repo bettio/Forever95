@@ -161,8 +161,9 @@ static int check_free_space(void)
 
 /*
  * GetDiskFreeSpaceExA, which OSR2 added: the 4 GiB volume in bytes, past the
- * cap, in whole 4 KiB clusters, and what the caller may use all that is free
- * (SHOTSW6 freeex); a folder of the drive names it as its root does.
+ * cap, in whole 4 KiB clusters, less of it free than in all (the disk holds
+ * files), and what the caller may use all that is free (SHOTSW6 freeex); a
+ * folder of the drive names it as its root does.
  */
 static int free_space_uncapped(const char *name)
 {
@@ -175,7 +176,7 @@ static int free_space_uncapped(const char *name)
 
     return done && available[0] == left[0] && available[1] == left[1] &&
            (total[1] != 0 || total[0] > CAPPED_BYTES) && (total[0] & 4095UL) == 0 &&
-           (left[1] < total[1] || (left[1] == total[1] && left[0] <= total[0]));
+           (left[1] < total[1] || (left[1] == total[1] && left[0] < total[0]));
 }
 
 /* A name that is no drive's, or a drive nobody serves: FALSE, the error, nothing written. */

@@ -11,7 +11,9 @@
  * SHOTSB5, SHOTSW12): opened from the desktop, in Details with Name 120,
  * Original Location 120, Date Deleted 108, Type 120 and Size 48; two files
  * deleted into the bin while it is open come within seconds, by name, with
- * their folder, date, type and size, and the status bar counts them; Restore
+ * their folder, date, type and size, and the status bar counts them; opened
+ * again on the full bin, a third, which turns nothing full, comes as the
+ * window follows RECYCLED itself; Restore
  * puts one back; Delete removes the other for good after its box; Empty
  * Recycle Bin empties a new one after its box; and the desktop's bin offers
  * Empty only while the bin holds something. It reports what it found in its
@@ -80,6 +82,12 @@ __declspec(dllimport) int __stdcall TerminateProcess(void *hProcess, unsigned in
 __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
                                                                  unsigned long dwMilliseconds);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
+__declspec(dllimport) void *__stdcall CreateFileA(const char *lpFileName,
+                                                 unsigned long dwDesiredAccess,
+                                                 unsigned long dwShareMode, void *lpSecurityAttributes,
+                                                 unsigned long dwCreationDisposition,
+                                                 unsigned long dwFlagsAndAttributes,
+                                                 void *hTemplateFile);
 __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 __declspec(dllimport) void *__stdcall CreateFileMappingA(void *hFile, void *lpAttributes,
@@ -102,6 +110,7 @@ __declspec(dllimport) void *__stdcall FindWindowExA(void *hwndParent, void *hwnd
                                                    const char *lpszClass,
                                                    const char *lpszWindow);
 __declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
+__declspec(dllimport) int __stdcall IsWindow(void *hWnd);
 __declspec(dllimport) long __stdcall GetWindowLongA(void *hWnd, int nIndex);
 __declspec(dllimport) int __stdcall ClientToScreen(void *hWnd, POINT *lpPoint);
 __declspec(dllimport) int __stdcall SetWindowPos(void *hWnd, void *hWndInsertAfter, int X, int Y,
@@ -123,6 +132,7 @@ __declspec(dllimport) int __stdcall SHFileOperationA(SHFILEOPSTRUCTA *lpFileOp);
 #define GWL_STYLE (-16)
 #define SWP_NOSIZE 0x0001U
 #define SWP_NOZORDER 0x0004U
+#define WM_CLOSE 0x0010U
 #define WM_KEYDOWN 0x0100U
 #define WM_COMMAND 0x0111U
 #define MN_GETHMENU 0x01E1U
@@ -133,6 +143,8 @@ __declspec(dllimport) int __stdcall SHFileOperationA(SHFILEOPSTRUCTA *lpFileOp);
 #define PAGE_READWRITE 0x04UL
 #define FILE_MAP_WRITE 0x0002UL
 #define NO_FILE 0xFFFFFFFFUL
+#define GENERIC_WRITE 0x40000000UL
+#define CREATE_ALWAYS 2UL
 #define FO_DELETE 3U
 #define FOF_NOCONFIRMATION 0x0010U
 #define FOF_ALLOWUNDO 0x0040U
@@ -274,6 +286,18 @@ static int box_said_yes(void)
     return 0;
 }
 
+static int made(const char *path)
+{
+    void *file = CreateFileA(path, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0);
+
+    if (file == (void *) -1) {
+        return 0;
+    }
+    CloseHandle(file);
+
+    return 1;
+}
+
 static int recycled(const char *from)
 {
     char names[64];
@@ -395,6 +419,32 @@ void mainCRTStartup(void)
     if (empty_grayed && desktop_offers_empty(desktop) == 1) {
         checks |= APP_RECYCLE_WINDOW_DESKTOP;
     }
+
+    /*
+     * Opened again on the full bin, RECYCLED there already, then a third,
+     * which tells the desktop nothing: the window follows RECYCLED itself.
+     * Put back at once (More sorts second).
+     */
+    PostMessageA(window, WM_CLOSE, 0, 0);
+    for (unsigned long waited = 0; waited < WAIT_MS && IsWindow(window); waited += POLL_MS) {
+        Sleep(POLL_MS);
+    }
+    choose(desktop, 1);
+    PostMessageA(desktop, WM_KEYDOWN, VK_RETURN, 0);
+    window = shown("Recycle Bin");
+    list = list_of(window);
+    if (list == 0) {
+        TerminateProcess(shell.hProcess, 0);
+        ExitProcess(APP_CHECKS_STATUS(checks));
+    }
+    SetWindowPos(window, 0, 300, 120, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
+    if (count_becomes(list, 2) && made("C:\\FOLD\\MORE.TXT") && recycled("C:\\FOLD\\MORE.TXT") &&
+        count_becomes(list, 3)) {
+        checks |= APP_RECYCLE_WINDOW_FOLLOWED;
+    }
+    choose(list, 1);
+    SendMessageA(window, WM_COMMAND, COMMAND_RESTORE, 0);
+    count_becomes(list, 2);
 
     /* Restore: README.TXT back in FOLD, one left. */
     choose(list, 1);
