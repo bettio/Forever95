@@ -1852,8 +1852,14 @@ const uint8_t *user32_resource_bytes_named(uint32_t instance, uint16_t type,
 /* A menu loaded from the module at @p instance for the caller's process, or 0. */
 uint32_t user32_load_menu(const GuiCall *call, uint32_t instance, const PeResourceName *name);
 
-/* A window's client rectangle for a window rectangle: inside the frame, below any menu bar. */
+/*
+ * A window's client rectangle for a window rectangle: inside the frame, below
+ * any menu bar, inside the frame its procedure keeps of its own.
+ */
 RECT user32_client_of(const GuiWindow *window, RECT placed);
+
+/* What the window's styles, menu bar and scroll bars leave: DefWindowProcA's WM_NCCALCSIZE. */
+RECT user32_styled_client_of(const GuiWindow *window, RECT placed);
 
 /*
  * What a window is made from. The names CREATESTRUCTA points at are the

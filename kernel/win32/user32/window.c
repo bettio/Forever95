@@ -175,7 +175,7 @@ bool user32_send_with(const GuiCall *call, uint32_t hwnd, uint32_t message, uint
                         result_out);
 }
 
-RECT user32_client_of(const GuiWindow *window, RECT placed)
+RECT user32_styled_client_of(const GuiWindow *window, RECT placed)
 {
     RECT client = gui_frame_client_ex(window->style, window->ex_style, placed);
 
@@ -200,6 +200,49 @@ RECT user32_client_of(const GuiWindow *window, RECT placed)
     }
 
     return client;
+}
+
+RECT user32_client_of(const GuiWindow *window, RECT placed)
+{
+    RECT client = user32_styled_client_of(window, placed);
+
+    client.left += window->frame_own.left;
+    client.top += window->frame_own.top;
+    client.right -= window->frame_own.right;
+    client.bottom -= window->frame_own.bottom;
+    if (client.right < client.left) {
+        client.right = client.left;
+    }
+    if (client.bottom < client.top) {
+        client.bottom = client.top;
+    }
+
+    return client;
+}
+
+/*
+ * The frame a window's procedure keeps of its own: what it answered
+ * WM_NCCALCSIZE with for @p placed, at @p address in its memory, against
+ * what its styles leave. A side it gives back to the client keeps none, so
+ * the frame its styles draw stays outside the client (PROVISIONAL).
+ */
+static void keep_own_frame(uint32_t hwnd, uint32_t address, RECT placed)
+{
+    GuiWindow *window = user32_window(hwnd);
+    RECT answered;
+
+    if (window == NULL || address == 0 ||
+        !process_copy_in(&answered, (const void *) (uintptr_t) address, sizeof(answered))) {
+        return;
+    }
+
+    RECT styled = user32_styled_client_of(window, placed);
+
+    window->frame_own.left = answered.left > styled.left ? answered.left - styled.left : 0;
+    window->frame_own.top = answered.top > styled.top ? answered.top - styled.top : 0;
+    window->frame_own.right = answered.right < styled.right ? styled.right - answered.right : 0;
+    window->frame_own.bottom =
+        answered.bottom < styled.bottom ? styled.bottom - answered.bottom : 0;
 }
 
 /* A child's place is given in its parent's client coordinates, as Win32 does. */
@@ -2229,9 +2272,16 @@ uint32_t user32_create_window(const GuiCall *call, const User32Create *request)
 
     window = user32_window(hwnd);
     if (window != NULL) {
+        uint32_t answer = 0;
+
         window->client = user32_client_of(window, window->window);
-        created_client = window->client;
-        user32_send_with(call, hwnd, WM_NCCALCSIZE, 0, &proposed, sizeof(proposed), NULL, NULL);
+        user32_send_with(call, hwnd, WM_NCCALCSIZE, 0, &proposed, sizeof(proposed), &answer, NULL);
+        keep_own_frame(hwnd, answer, proposed);
+        window = user32_window(hwnd);
+        if (window != NULL) {
+            window->client = user32_client_of(window, window->window);
+            created_client = window->client;
+        }
     }
 
     if (user32_window(hwnd) != NULL &&
@@ -3514,8 +3564,10 @@ static void ask_move(const GuiCall *call, Placement *placement)
         NCCALCSIZE_PARAMS sizes = {{as_placed(window, placed), as_placed(window, old),
                                     as_placed(window, placement->old_client)},
                                    0};
+        uint32_t answer = 0;
 
-        user32_send_with(call, hwnd, WM_NCCALCSIZE, TRUE, &sizes, sizeof(sizes), NULL, NULL);
+        user32_send_with(call, hwnd, WM_NCCALCSIZE, TRUE, &sizes, sizeof(sizes), &answer, NULL);
+        keep_own_frame(hwnd, answer, sizes.rgrc[0]);
     }
 
     /*

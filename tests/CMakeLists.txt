@@ -12312,6 +12312,37 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A frame a window's WM_NCCALCSIZE keeps of its own, inside what its styles
+    # take, as COMCTL32's toolbar keeps its divider (run 11's SHOTSW14): the
+    # client a pop-up and a child are made with, moved and sized, and painted.
+    forever95_build_pe_fixture(
+        NAME app_gui_own_frame
+        SOURCE app_gui_own_frame.c
+        DEF kernel32_gui_own_frame.def
+        LIBRARIES user32_gui_own_frame.def gdi32_gui_own_frame.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_own_frame_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.own_frame
+        APP "${gui_own_frame_fixture}"
+        LABELS "gui"
+        EXPECT
+            "TEST_BEGIN: gui.own_frame"
+            "CHECK: own_frame_made PASS"
+            "CHECK: own_frame_child PASS"
+            "CHECK: own_frame_moved PASS"
+            "CHECK: own_frame_painted PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Who takes the activation when the active window goes, as Q83ACT
     # measured it: the window active before it, and never the topmost tool
     # window above everything (ADR-215).

@@ -132,6 +132,13 @@ typedef struct GuiWindow
     /* Both in screen coordinates, a child's too. */
     RECT window;
     RECT client;
+    /*
+     * What the window's procedure keeps for a frame of its own, inside what
+     * its styles take, as it last answered WM_NCCALCSIZE: each side's
+     * pixels, as COMCTL32's toolbar keeps 2 at its top for its divider
+     * (run 11's SHOTSW14).
+     */
+    RECT frame_own;
     char title[GUI_WINDOW_TITLE_SIZE];
     /* WS_VISIBLE: a child is seen only while every window above it is too. */
     bool visible;

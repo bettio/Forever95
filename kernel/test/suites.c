@@ -177,6 +177,7 @@
 #define USER_SEND_THREADS_SUITE "user.send_threads"
 #define USER_THREAD_QUEUES_SUITE "user.thread_queues"
 #define GUI_DEFAULT_PLACE_SUITE "gui.default_place"
+#define GUI_OWN_FRAME_SUITE "gui.own_frame"
 #define GUI_FIND_WINDOW_EX_SUITE "gui.find_window_ex"
 #define GUI_SHELL_FOLDERS_SUITE "gui.shell_folders"
 #define SHELL_BIN_VERBS_SUITE "shell.bin_verbs"
@@ -4492,6 +4493,19 @@ static void run_default_place_checks(const SuiteContext *context)
 
     run_self_checking_application(context, place_checks,
                                   sizeof(place_checks) / sizeof(place_checks[0]));
+}
+
+static void run_own_frame_checks(const SuiteContext *context)
+{
+    static const AppCheck frame_checks[] = {
+        {"own_frame_made", APP_OWN_FRAME_MADE},
+        {"own_frame_child", APP_OWN_FRAME_CHILD},
+        {"own_frame_moved", APP_OWN_FRAME_MOVED},
+        {"own_frame_painted", APP_OWN_FRAME_PAINTED},
+    };
+
+    run_self_checking_application(context, frame_checks,
+                                  sizeof(frame_checks) / sizeof(frame_checks[0]));
 }
 
 static void run_find_window_ex_checks(const SuiteContext *context)
@@ -10205,6 +10219,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_find_window_ex_checks(context);
     } else if (strcmp(name, GUI_DEFAULT_PLACE_SUITE) == 0) {
         run_default_place_checks(context);
+    } else if (strcmp(name, GUI_OWN_FRAME_SUITE) == 0) {
+        run_own_frame_checks(context);
     } else if (strcmp(name, GUI_SHELL_FOLDERS_SUITE) == 0) {
         run_shell_folders_checks(context);
     } else if (strcmp(name, SHELL_BIN_VERBS_SUITE) == 0) {

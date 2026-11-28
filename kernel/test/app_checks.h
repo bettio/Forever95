@@ -1510,6 +1510,12 @@
 #define APP_DEFAULT_PLACE_BOX 0x0002
 #define APP_DEFAULT_PLACE_DIALOG 0x0004
 
+/* gui.own_frame, one bit per check of a frame a window's WM_NCCALCSIZE keeps (ADR-235). */
+#define APP_OWN_FRAME_MADE 0x0001
+#define APP_OWN_FRAME_CHILD 0x0002
+#define APP_OWN_FRAME_MOVED 0x0004
+#define APP_OWN_FRAME_PAINTED 0x0008
+
 /* gui.find_window_ex, one bit per check of FindWindowExA. */
 #define APP_FIND_WINDOW_EX_TOP 0x0001
 #define APP_FIND_WINDOW_EX_CHILDREN 0x0002
