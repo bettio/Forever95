@@ -27,6 +27,8 @@
 #include "icon_layout.h"
 
 /* Items are kept in the process heap, grown this many at a time. */
+#define VK_END 0x23
+#define VK_HOME 0x24
 #define LIST_GROWTH 32
 #define LIST_TEXT 64
 /* Details' columns past the first, and each one's text. */
@@ -1684,6 +1686,10 @@ static LRESULT WINAPI list_procedure(HWND window, UINT message, WPARAM wparam, L
             if (list->focused >= 0) {
                 ensure_visible(list, list->focused);
             }
+        } else if ((wparam == VK_HOME || wparam == VK_END) && list->count > 0) {
+            /* The first item and the last, chosen as an arrow chooses (SW8 starts each try with Home). */
+            choose(list, wparam == VK_HOME ? 0 : list->count - 1);
+            ensure_visible(list, list->focused);
         } else if (wparam == VK_RETURN) {
             notify(list, NM_RETURN);
         } else {

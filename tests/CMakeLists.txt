@@ -13285,6 +13285,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: folder_keys_delete PASS"
             "CHECK: folder_keys_open PASS"
             "CHECK: folder_keys_program PASS"
+            "CHECK: folder_keys_select PASS"
             "LOADED: C:\\TOOLS\\FILESKID.EXE"
             "CHECK: folder_keys_closed PASS"
             "CHECK: volume_after_run PASS"

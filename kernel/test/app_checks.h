@@ -1886,6 +1886,7 @@
 #define APP_FOLDER_KEYS_OPEN 0x0008
 #define APP_FOLDER_KEYS_CLOSED 0x0010
 #define APP_FOLDER_KEYS_PROGRAM 0x0020
+#define APP_FOLDER_KEYS_SELECT 0x0040
 
 /* k32.load_library_ex, one bit per check the data-load program makes (Q82RISK). */
 #define APP_LOAD_DATA_ODD 0x0001

@@ -16,7 +16,9 @@
  * it; the letters choose an item, and Enter on a text document opens it with
  * the command the registry names, which this program makes its own copy; up
  * again, into C:\TOOLS, Enter on FILESKID.EXE starts that program, a copy of
- * this one only the disk holds (ADR-200); File, Close closes the window.
+ * this one only the disk holds (ADR-200); in C:\'s window End chooses the
+ * last item, Home the first, and Ctrl+A every one (SW6, SW8); File, Close
+ * closes the window.
  * Started with /child, it is the registry's copy: a window titled with what
  * it was started with. Started from a drive, it is FILESKID.EXE: a window
  * titled with its own path. It reports in its exit status (ADR-029).
@@ -144,6 +146,14 @@ __declspec(dllimport) long __stdcall RegSetValueA(void *hKey, const char *lpSubK
 #define VK_MENU 0x12
 #define VK_DOWN 0x28
 #define VK_DELETE 0x2E
+#define VK_CONTROL 0x11
+#define VK_END 0x23
+#define VK_HOME 0x24
+#define LVM_GETITEMCOUNT 0x1004U
+#define LVM_GETITEMSTATE 0x102CU
+#define LVM_GETSELECTEDCOUNT 0x1032U
+#define LVIS_FOCUSED 0x0001UL
+#define LVIS_SELECTED 0x0002UL
 #define REG_SZ 1UL
 #define HKEY_CLASSES_ROOT ((void *) 0x80000000UL)
 #define INVALID_FILE_ATTRIBUTES 0xFFFFFFFFUL
@@ -229,6 +239,43 @@ static void menu(unsigned char top, unsigned char item)
 }
 
 /* The folder window captioned @p title, once it is the one in front. */
+__declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
+                                                 long lParam);
+__declspec(dllimport) void *__stdcall FindWindowExA(void *hwndParent, void *hwndChildAfter,
+                                                   const char *lpszClass, const char *lpszWindow);
+
+static unsigned long state_of(void *list, unsigned long item)
+{
+    return (unsigned long) SendMessageA(list, LVM_GETITEMSTATE, item, LVIS_FOCUSED | LVIS_SELECTED);
+}
+
+/* End chooses the last item, Home the first, Ctrl+A every one, in the window titled so. */
+static int choosing_right(const char *title)
+{
+    void *window = FindWindowA(CABINET, title);
+    void *view = window != 0 ? FindWindowExA(window, 0, "SHELLDLL_DefView", 0) : 0;
+    void *list = view != 0 ? FindWindowExA(view, 0, "SysListView32", 0) : 0;
+    unsigned long count = list != 0 ? (unsigned long) SendMessageA(list, LVM_GETITEMCOUNT, 0, 0) : 0;
+    int right;
+
+    if (count < 3) {
+        return 0;
+    }
+    tap(VK_END);
+    Sleep(SETTLE_MS);
+    right = state_of(list, count - 1) == (LVIS_FOCUSED | LVIS_SELECTED) && state_of(list, 0) == 0;
+    tap(VK_HOME);
+    Sleep(SETTLE_MS);
+    right = right && state_of(list, 0) == (LVIS_FOCUSED | LVIS_SELECTED) &&
+            state_of(list, count - 1) == 0;
+    keybd_event(VK_CONTROL, 0, 0, 0);
+    tap('A');
+    keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYUP, 0);
+    Sleep(SETTLE_MS);
+
+    return right && (unsigned long) SendMessageA(list, LVM_GETSELECTEDCOUNT, 0, 0) == count;
+}
+
 static int titled(const char *title)
 {
     for (unsigned long waited = 0; waited < FOUND_MS; waited += STEP_MS) {
@@ -345,6 +392,9 @@ static unsigned long use_folders(void)
     Sleep(SETTLE_MS);
     tap(VK_BACK);
     if (titled(" (C:)")) {
+        if (choosing_right(" (C:)")) {
+            checks |= APP_FOLDER_KEYS_SELECT;
+        }
         tap('T');
         tap(VK_RETURN);
         if (titled("Tools")) {

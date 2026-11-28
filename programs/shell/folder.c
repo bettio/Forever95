@@ -2224,6 +2224,9 @@ static LRESULT list_told(Folder *folder, const NMHDR *header)
             /* F4 drops the address box (SW5:321). */
             SetFocus(folder->address);
             SendMessageA(folder->address, CB_SHOWDROPDOWN, TRUE, 0);
+        } else if (key == 'A' && GetKeyState(VK_CONTROL) < 0) {
+            /* Edit's Select All, Ctrl+A as its row says (SW6:184-187). */
+            command(folder, COMMAND_SELECT_ALL);
         }
     } else if (header->code == LVN_COLUMNCLICK) {
         sort_by(folder, ((const NM_LISTVIEW *) header)->iSubItem, TRUE);

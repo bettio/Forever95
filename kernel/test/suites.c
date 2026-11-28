@@ -4411,6 +4411,7 @@ static void run_folder_keys_checks(const SuiteContext *context)
         {"folder_keys_delete", APP_FOLDER_KEYS_DELETE},
         {"folder_keys_open", APP_FOLDER_KEYS_OPEN},
         {"folder_keys_program", APP_FOLDER_KEYS_PROGRAM},
+        {"folder_keys_select", APP_FOLDER_KEYS_SELECT},
         {"folder_keys_closed", APP_FOLDER_KEYS_CLOSED},
     };
 
