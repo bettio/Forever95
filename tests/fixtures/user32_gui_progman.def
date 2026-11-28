@@ -12,3 +12,4 @@ DdeFreeDataHandle@4
 DdeDisconnect@4
 DdeUninitialize@4
 DdeGetLastError@4
+SendMessageA@16

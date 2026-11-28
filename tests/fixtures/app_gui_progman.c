@@ -10,7 +10,8 @@
  * SHELL.EXE's Program Manager DDE (ADR-230; win95-winrar-measured.md §10),
  * spoken to as an installer speaks: DdeConnect to PROGMAN; CreateGroup of a
  * new group makes its Start menu folder and its window before the answer, of
- * an existing one no second window; AddItem writes the shortcut with its
+ * an existing one no second window, and the window shows what comes in the
+ * folder after; AddItem writes the shortcut with its
  * arguments, folder and hot key, and ten arguments are refused whole; a
  * command line in quotes is the target whole, one without them its first word;
  * REQUEST "Groups" lists the group, and the group itself its line and its
@@ -62,6 +63,8 @@ __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
                                                                  unsigned long dwMilliseconds);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
+__declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
+                                                 long lParam);
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 __declspec(dllimport) unsigned long __stdcall GetFileAttributesA(const char *lpFileName);
 __declspec(dllimport) int __stdcall CreateDirectoryA(const char *lpPathName,
@@ -119,6 +122,7 @@ __declspec(dllimport) unsigned int __stdcall DdeGetLastError(unsigned long idIns
 #define NO_FILE 0xFFFFFFFFUL
 #define WAIT_MS 5000UL
 #define POLL_MS 20UL
+#define LVM_GETITEMCOUNT 0x1004U
 #define CABINET "CabinetWClass"
 #define GROUP "C:\\WINDOWS\\Start Menu\\Programs\\Forever Tools"
 #define LINK GROUP "\\Notes.lnk"
@@ -256,6 +260,20 @@ static unsigned long check_server(void)
 
     if (executed("[AddItem(C:\\WINDOWS\\NOTEPAD.EXE C:\\README.TXT,Notes,,,,,C:\\WINDOWS,1601,1)]")) {
         size = read_link(LINK);
+    }
+    /* The group's window, open since CreateGroup, follows its folder: the shortcut comes in it. */
+    void *view = FindWindowExA(FindWindowA(CABINET, "Forever Tools"), 0, "SHELLDLL_DefView", 0);
+    void *list = view != 0 ? FindWindowExA(view, 0, "SysListView32", 0) : 0;
+    int shown = 0;
+
+    for (unsigned long waited = 0; list != 0 && waited < WAIT_MS && !shown; waited += POLL_MS) {
+        shown = SendMessageA(list, LVM_GETITEMCOUNT, 0, 0) == 1;
+        if (!shown) {
+            Sleep(POLL_MS);
+        }
+    }
+    if (shown) {
+        checks |= APP_PROGMAN_FOLLOWED;
     }
     if (size > 0x4C && (bytes[0x14] & 0x20) != 0 && bytes[0x3C] == 7 && bytes[0x40] == 0x41 &&
         bytes[0x41] == 0x06 &&

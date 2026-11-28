@@ -682,6 +682,20 @@ DWORD kernel32_file_store(const char *full, const uint8_t *bytes, uint32_t lengt
     }
     kernel32_file_forget(file);
 
+    /*
+     * Watches hear what the system writes as they hear a program's writes
+     * (ADR-224): a new name, then the size and the time (a shortcut AddItem
+     * or SHAddToRecentDocs writes into an open folder window's folder).
+     */
+    if (kernel32_changes_watched()) {
+        ChangePlace place;
+
+        kernel32_change_place(full, &place);
+        kernel32_change_signal(&place,
+                               (existed_out != NULL && *existed_out ? 0U : CHANGE_FILE_NAME) |
+                                   CHANGE_SIZE | CHANGE_LAST_WRITE);
+    }
+
     return error;
 }
 

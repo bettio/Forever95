@@ -13779,6 +13779,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: progman_requested PASS"
             "CHECK: progman_deleted PASS"
             "CHECK: progman_quoted PASS"
+            "CHECK: progman_followed PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"
