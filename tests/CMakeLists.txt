@@ -9056,13 +9056,15 @@ if(FOREVER95_GUI)
         TIMEOUT 120
         ALSO_CPU 486)
 
-    # MessageBoxA (Q21MBOX). Every box's place, size and controls are Windows 95's, and so
-    # are its pixels but for its caption, which this kernel draws in another face; in the
-    # committed tree the buttons' labels are Wine's glyphs too. Handles are Windows 95's own
-    # there. Also left out: the pointer, which Windows 95 told the owner of again, by a
-    # move, once a box closed by a key had gone (settle), and the HTERROR cursor questions
-    # it asked a disabled owner from a record still pending after a click (mb_calc), so the
-    # indices with them.
+    # MessageBoxA (Q21MBOX). Every box's place, size and controls are Windows
+    # 95's, and so are its pixels but for its caption, which this kernel draws
+    # in another face; in the committed tree the buttons' labels are Wine's
+    # glyphs too. Handles are Windows 95's own there; each box makes as many
+    # windows as Windows 95's, its icon a static of its own, so ours stay 10
+    # below from the first box on. Also left out: the pointer, which Windows 95
+    # told the owner of again, by a move, once a box closed by a key had gone
+    # (settle), and the HTERROR cursor questions it asked a disabled owner from
+    # a record still pending after a click (mb_calc), so the indices with them.
     set(q21mbox_skip "\\|settle\\|[0-9]+\\|[SGDR]\\|(NCHITTEST|SETCURSOR|NCMOUSEMOVE|MOUSEMOVE)\\|"
         "\\|mb_[a-z_]+\\|[0-9]+\\|S\\|SETCURSOR\\|a\\|w=a\\|hit=-2\\|msg=MOUSEMOVE"
         "\\|mb_[a-z_]+\\|[0-9]+\\|R\\|SETCURSOR\\|")
@@ -9077,9 +9079,9 @@ if(FOREVER95_GUI)
                 "after=other|pos=40,40|size=360,240|flags=0x00001847"
                 "after=null|pos=40,40|size=360,240|flags=0x00001847" "|l=tid" "|l=0"
                 "l=0x00000290" "l=0x00000286" "l=0x0000029C" "l=0x00000292"
-                "l=0x000002B0" "l=0x000002A2" "l=0x000002C0" "l=0x000002AE"
-                "l=0x000002D4" "l=0x000002BE" "l=0x000002E0" "l=0x000002CA"
-                "l=0x000002EC" "l=0x000002D6"
+                "l=0x000002B0" "l=0x000002A6" "l=0x000002C0" "l=0x000002B6"
+                "l=0x000002D4" "l=0x000002CA" "l=0x000002E0" "l=0x000002D6"
+                "l=0x000002EC" "l=0x000002E2"
         SKIP ${q21mbox_skip}
         ALSO_CPU 486)
 

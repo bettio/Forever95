@@ -77,14 +77,24 @@
 #define WS_CAPTION 0x00C00000U
 #define WS_SYSMENU 0x00080000U
 #define WS_TABSTOP 0x00010000U
+#define WS_GROUP 0x00020000U
+#define DS_ABSALIGN 0x0001U
+#define DS_3DLOOK 0x0004U
+#define DS_SETFONT 0x0040U
 #define DS_MODALFRAME 0x0080U
+#define DS_NOIDLEMSG 0x0100U
+#define DS_SETFOREGROUND 0x0200U
+#define MB_SETFOREGROUND 0x00010000U
 #define WS_EX_CONTROLPARENT 0x00010000U
 #define STM_SETICON 0x0170U
 #define SS_LEFT 0x0000U
+#define SS_ICON 0x0003U
 #define SS_NOPREFIX 0x0080U
+#define SS_EDITCONTROL 0x2000U
 
-/* The text's control id, and the icon's, as Windows 95 numbers them (Q21MBOX). */
+/* The text's control id, and the icon's, as Windows 95 numbers them (Q21MBOX; Q86BARE). */
 #define MESSAGE_BOX_TEXT_ID 0xFFFFU
+#define MESSAGE_BOX_ICON_ID 10U
 
 /* The layout, in dialog units (create_box). */
 #define BOX_MARGIN 7
@@ -207,20 +217,20 @@ static void buttons_of(MessageBoxState *state, uint32_t type)
     state->default_id = state->ids[default_index < state->count ? default_index : 0];
 }
 
-/* The picture an MB_ICON* asks for; a kind Windows 95 has none for draws none. */
-static const GfxIconImage *icon_of(uint32_t type)
+/* The picture an MB_ICON* asks for, a gfx_icon_id_t; -1 for a kind Windows 95 has none for. */
+static int32_t picture_of(uint32_t type)
 {
     switch (type & MB_ICONMASK) {
     case MB_ICONHAND:
-        return gfx_icon_system(GfxIconHand, 32);
+        return GfxIconHand;
     case MB_ICONQUESTION:
-        return gfx_icon_system(GfxIconQuestion, 32);
+        return GfxIconQuestion;
     case MB_ICONEXCLAMATION:
-        return gfx_icon_system(GfxIconExclamation, 32);
+        return GfxIconExclamation;
     case MB_ICONASTERISK:
-        return gfx_icon_system(GfxIconAsterisk, 32);
+        return GfxIconAsterisk;
     default:
-        return NULL;
+        return -1;
     }
 }
 
@@ -334,10 +344,12 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, uint32_t
     GfxFace face = user32_font_face(gui_gdi_stock(GUI_STOCK_DEFAULT_GUI_FONT));
     int32_t base_x = gui_font_base_width(&face);
     int32_t base_y = gfx_face_height(&face);
+    int32_t picture = picture_of(type);
     bool icon = (type & MB_ICONMASK) != 0;
     uint32_t length = (uint32_t) strlen(text);
 
-    state->icon = icon_of(type);
+    /* The icon is a control of the box's, not painted by it. */
+    state->icon = NULL;
     if (length >= sizeof(state->text)) {
         length = sizeof(state->text) - 1U;
     }
@@ -389,12 +401,17 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, uint32_t
     int32_t width = outer.right - outer.left;
     int32_t height = outer.bottom - outer.top;
 
-    /* A modal frame, whose caption has no icon (Q21MBOX). */
+    /*
+     * A modal frame, whose caption has no icon (Q21MBOX), with a dialog's
+     * styles and DS_SETFOREGROUND when MB_SETFOREGROUND asks for it
+     * (Q86BARE: 0x94C801C5 and 0x00010101; SHOTSW15's W38: 0x94C803C5).
+     */
     User32Create request = {
-        .ex_style = WS_EX_DLGMODALFRAME,
+        .ex_style = WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT,
         .window_class =
             gui_class_find(&user32_desktop()->classes, call->context.pid, USER32_DIALOG_CLASS),
-        .style = style,
+        .style = style | DS_ABSALIGN | DS_3DLOOK | DS_SETFONT | DS_NOIDLEMSG |
+                 ((type & MB_SETFOREGROUND) != 0 ? DS_SETFOREGROUND : 0U),
         .x = gui_dialog_x((screen_x - centred) / 2, base_x),
         .y = gui_dialog_y((2 * middle - cy) / 2 + BOX_LOWER, base_y),
         .width = width,
@@ -417,12 +434,13 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, uint32_t
     int32_t top = gui_dialog_y(text_y, base_y);
     RECT text_rect = {left, top, left + gui_dialog_x(cx - text_x - text_right, base_x),
                       top + gui_dialog_y(text_cy, base_y)};
-
-    (void) create_child(call, box, "STATIC", WS_VISIBLE | SS_LEFT | SS_NOPREFIX, text_rect,
-                        MESSAGE_BOX_TEXT_ID, state->text);
-
     int32_t button_x = (centred - buttons) / 2;
 
+    /*
+     * Its controls in Windows 95's order: the buttons, the first of them
+     * starting a group; the icon, a static of its own; the text (Q86BARE,
+     * SHOTSB3's B13).
+     */
     for (uint32_t index = 0; index < state->count; index++) {
         uint32_t id = state->ids[index];
         int32_t x = gui_dialog_x(button_x, base_x);
@@ -431,11 +449,27 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, uint32_t
                        y + gui_dialog_y(BOX_BUTTON_HEIGHT, base_y)};
 
         (void) create_child(call, box, "BUTTON",
-                            WS_VISIBLE | WS_TABSTOP |
+                            WS_VISIBLE | WS_TABSTOP | (index == 0 ? WS_GROUP : 0U) |
                                 (id == state->default_id ? BS_DEFPUSHBUTTON : BS_PUSHBUTTON),
                             button, id, state->lone_ok ? "OK" : button_text(id));
         button_x += BOX_BUTTON_WIDTH + BOX_BUTTON_GAP;
     }
+    if (picture >= 0) {
+        int32_t margin_x = gui_dialog_x(BOX_MARGIN, base_x);
+        int32_t margin_y = gui_dialog_y(BOX_MARGIN, base_y);
+        RECT icon_rect = {margin_x, margin_y, margin_x + 32, margin_y + 32};
+        uint32_t shown = create_child(call, box, "STATIC", WS_VISIBLE | WS_GROUP | SS_ICON,
+                                      icon_rect, MESSAGE_BOX_ICON_ID, "");
+
+        if (shown != 0) {
+            (void) user32_send(call, shown, STM_SETICON,
+                               user32_icon_from_system_picture(call, (uint32_t) picture, 32), 0,
+                               NULL);
+        }
+    }
+    (void) create_child(call, box, "STATIC",
+                        WS_VISIBLE | WS_GROUP | SS_EDITCONTROL | SS_LEFT | SS_NOPREFIX, text_rect,
+                        MESSAGE_BOX_TEXT_ID, state->text);
 
     return box;
 }

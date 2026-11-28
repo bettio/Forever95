@@ -19,15 +19,16 @@
  * line as Notepad's are, is laid out over several lines: the owner's timer,
  * which the box's loop dispatches, measures the box's text control while it is
  * up, reads its last line's pixels for ink and its icon's middle and corner,
- * and then answers it. A message box shows its text's ampersands as they are,
- * with no mnemonic underlined, and a text too long for one line is broken at
- * Windows 95's widest line: the box made for the longest text SHOTSU showed
- * has the very rectangle Windows 95 gave it, and so has Notepad's save prompt,
- * whose three buttons are as wide as its text. With no help engine, WinHelpA
- * closes and places its help quietly and TRUE, and for a command that would
- * show something puts up a box over the caller instead, TRUE once it is
- * answered. One bit per rule that held, with the app_checks signature
- * (ADR-029).
+ * and its controls, the button, the icon a static of its own and the text, in
+ * Windows 95's order and styles (Q86BARE), and then answers it. A message box
+ * shows its text's ampersands as they are, with no mnemonic underlined, and a
+ * text too long for one line is broken at Windows 95's widest line: the box
+ * made for the longest text SHOTSU showed has the very rectangle Windows 95
+ * gave it, and so has Notepad's save prompt, whose three buttons are as wide
+ * as its text. With no help engine, WinHelpA closes and places its help
+ * quietly and TRUE, and for a command that would show something puts up a box
+ * over the caller instead, TRUE once it is answered. One bit per rule that
+ * held, with the app_checks signature (ADR-029).
  */
 
 #include "app_checks.h"
@@ -46,6 +47,10 @@ typedef struct
     const char *lpszClassName;
 } WNDCLASSA;
 
+#define GW_HWNDNEXT 2
+#define GW_CHILD 5
+#define GWL_STYLE (-16)
+#define GWL_EXSTYLE (-20)
 #define GW_OWNER 4U
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define SW_SHOW 5
@@ -161,6 +166,8 @@ __declspec(dllimport) int __stdcall KillTimer(void *hWnd, unsigned int uIDEvent)
 __declspec(dllimport) void *__stdcall GetDlgItem(void *hDlg, int nIDDlgItem);
 __declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
 __declspec(dllimport) void *__stdcall GetDC(void *hWnd);
+__declspec(dllimport) int __stdcall GetDlgCtrlID(void *hWnd);
+__declspec(dllimport) long __stdcall GetWindowLongA(void *hWnd, int nIndex);
 __declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
 __declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
 __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int x, int y);
@@ -242,6 +249,26 @@ static int text_ends_with(void *control, const char *tail, int tail_length)
     int length = control != 0 ? GetWindowTextA(control, text, sizeof(text)) : 0;
 
     return length >= tail_length && same(text + length - tail_length, tail);
+}
+
+/*
+ * Its controls as Windows 95's (Q86BARE, SHOTSB3's B13): OK first, starting a
+ * group; the icon a static of its own, id 10; then the text; the box a
+ * dialog with DS_ styles 0x1C5 and WS_EX_CONTROLPARENT.
+ */
+static int controls_right(void *box)
+{
+    void *button = GetWindow(box, GW_CHILD);
+    void *icon = button != 0 ? GetWindow(button, GW_HWNDNEXT) : 0;
+    void *text = icon != 0 ? GetWindow(icon, GW_HWNDNEXT) : 0;
+
+    return button != 0 && GetDlgCtrlID(button) == 2 &&
+           (GetWindowLongA(button, GWL_STYLE) & 0x00030001UL) == 0x00030001UL && icon != 0 &&
+           GetDlgCtrlID(icon) == 10 && (GetWindowLongA(icon, GWL_STYLE) & 0x0FUL) == 0x03UL &&
+           text != 0 && GetDlgCtrlID(text) == 0xFFFF &&
+           (GetWindowLongA(text, GWL_STYLE) & 0x2080UL) == 0x2080UL &&
+           (GetWindowLongA(box, GWL_STYLE) & 0x3FFUL) == 0x1C5UL &&
+           (GetWindowLongA(box, GWL_EXSTYLE) & 0x10000UL) != 0;
 }
 
 /* The icon's middle is drawn and its corner shows the box through it. */
@@ -381,7 +408,7 @@ static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int
             long_text_last_ink =
                 last_line_ink(text, rect.right - rect.left, rect.bottom - rect.top);
         }
-        icon_drawn = icon_shown(box);
+        icon_drawn = icon_shown(box) && controls_right(box);
         /* Owned by the window it was asked for, its text control answering all of its text. */
         long_box_owned = GetWindow(box, GW_OWNER) == hwnd;
         long_box_whole = whole_text(text);
