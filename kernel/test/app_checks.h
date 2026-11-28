@@ -1838,6 +1838,7 @@
 #define APP_SHELL_BAND 0x0040
 #define APP_SHELL_TIPS 0x0080
 #define APP_SHELL_START_KEYS 0x0100
+#define APP_SHELL_TREE 0x0200
 
 /* gui.topmost: the topmost band (ADR-187). */
 #define APP_TOPMOST_CREATE 0x0001

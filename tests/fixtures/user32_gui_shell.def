@@ -24,3 +24,7 @@ SetForegroundWindow@4
 WindowFromPoint@8
 GetParent@4
 ShowWindow@8
+GetWindow@8
+GetClassNameA@12
+GetWindowTextLengthA@4
+SendMessageA@16

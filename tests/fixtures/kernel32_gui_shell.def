@@ -8,3 +8,5 @@ WaitForSingleObject@8
 GetExitCodeProcess@8
 CloseHandle@4
 Sleep@4
+CreateFileMappingA@24
+MapViewOfFile@20

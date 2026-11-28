@@ -23,8 +23,10 @@
  * the shell, which gives minimized windows their desktop place back. Four buttons share the bar,
  * each in the order its window came; a hidden window, an untitled one and
  * an owned one, made first, get none. Started as CHILD.EXE, it is that
- * second copy: a window that waits to be closed. It reports in its exit
- * status (ADR-029).
+ * second copy: a window that waits to be closed. The bar's children come
+ * in Explorer's order, the Start button with no text of its own, and a
+ * task button holds no text either (run 11's SHOTS shotc, shotti). It
+ * reports in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -150,6 +152,21 @@ __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned
                                                  unsigned long dwExtraInfo);
 __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned char bScan,
                                                  unsigned long dwFlags, unsigned long dwExtraInfo);
+__declspec(dllimport) void *__stdcall GetWindow(void *hWnd, unsigned int uCmd);
+__declspec(dllimport) int __stdcall GetClassNameA(void *hWnd, char *lpClassName, int nMaxCount);
+__declspec(dllimport) int __stdcall GetWindowTextLengthA(void *hWnd);
+__declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
+                                                 long lParam);
+__declspec(dllimport) void *__stdcall CreateFileMappingA(void *hFile, void *lpAttributes,
+                                                        unsigned long flProtect,
+                                                        unsigned long dwMaximumSizeHigh,
+                                                        unsigned long dwMaximumSizeLow,
+                                                        const char *lpName);
+__declspec(dllimport) void *__stdcall MapViewOfFile(void *hFileMappingObject,
+                                                   unsigned long dwDesiredAccess,
+                                                   unsigned long dwFileOffsetHigh,
+                                                   unsigned long dwFileOffsetLow,
+                                                   unsigned long dwNumberOfBytesToMap);
 
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define WS_VISIBLE 0x10000000UL
@@ -177,6 +194,12 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
 #define GWL_EXSTYLE (-20)
 #define WS_EX_TOPMOST 0x00000008UL
 #define SM_ARRANGE 56
+#define GW_HWNDNEXT 2
+#define GW_CHILD 5
+#define TCM_GETITEMA 0x1305U
+#define TCIF_TEXT 0x0001UL
+#define PAGE_READWRITE 0x04UL
+#define FILE_MAP_WRITE 0x0002UL
 #define ARW_HIDE 8
 #define HIDDEN_PLACE 3000
 #define CHILD_X 260
@@ -493,6 +516,54 @@ static void run_child(void)
     ExitProcess(0);
 }
 
+static int class_is(void *window, const char *name)
+{
+    char found[32];
+    int at = 0;
+
+    if (window == 0 || GetClassNameA(window, found, sizeof(found)) == 0) {
+        return 0;
+    }
+    for (; name[at] != '\0' && found[at] == name[at]; at++) {
+    }
+
+    return name[at] == '\0' && found[at] == '\0';
+}
+
+/*
+ * Explorer's order of the bar's children: the Start button, no text of its
+ * own, the notification area with its clock, the task band with its tabs;
+ * and the first task button's item holds no text (run 11's SHOTS shotc,
+ * shotcs, shotti). The item is read through a page another process can
+ * write, as SHOTS reads it.
+ */
+static int tree_right(void *bar)
+{
+    void *mapping = CreateFileMappingA((void *) -1, 0, PAGE_READWRITE, 0, 4096, 0);
+    unsigned long *page = mapping != 0 ? MapViewOfFile(mapping, FILE_MAP_WRITE, 0, 0, 0) : 0;
+    void *start = bar != 0 ? GetWindow(bar, GW_CHILD) : 0;
+    void *notify = start != 0 ? GetWindow(start, GW_HWNDNEXT) : 0;
+    void *band = notify != 0 ? GetWindow(notify, GW_HWNDNEXT) : 0;
+    void *tabs = band != 0 ? GetWindow(band, GW_CHILD) : 0;
+    char *text = page != 0 ? (char *) (page + 16) : 0;
+
+    if (page == 0 || !class_is(start, "Button") || GetWindowTextLengthA(start) != 0 ||
+        !class_is(notify, "TrayNotifyWnd") ||
+        !class_is(GetWindow(notify, GW_CHILD), "TrayClockWClass") ||
+        !class_is(band, "MSTaskSwWClass") || !class_is(tabs, "SysTabControl32") ||
+        GetWindow(band, GW_HWNDNEXT) != 0) {
+        return 0;
+    }
+    /* TC_ITEM: mask, two reserved, pszText at 12, cchTextMax at 16. */
+    page[0] = TCIF_TEXT;
+    page[3] = (unsigned long) text;
+    page[4] = 64;
+    text[0] = 'X';
+    text[1] = '\0';
+
+    return SendMessageA(tabs, TCM_GETITEMA, 0, (long) page) != 0 && text[0] == '\0';
+}
+
 static unsigned long use_shell(void *shell_process)
 {
     unsigned long checks = 0;
@@ -505,6 +576,9 @@ static unsigned long use_shell(void *shell_process)
     if (bar != 0 && GetWindowRect(bar, &placed) && rect_is(&placed, -2, BAR_TOP, 642, 482) &&
         SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0) && rect_is(&work, 0, 0, 640, BAR_TOP)) {
         checks |= APP_SHELL_BAR;
+    }
+    if (tree_right(bar)) {
+        checks |= APP_SHELL_TREE;
     }
 
     wait_pumping(POLL_WAIT_MS);

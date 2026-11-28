@@ -196,16 +196,13 @@ static BOOL deserves_button(HWND window)
 
 static void add_button(HWND window)
 {
-    char title[TITLE_SIZE];
     TC_ITEM item;
 
     if (tab_of(window) >= 0 || !deserves_button(window)) {
         return;
     }
-    GetWindowTextA(window, title, sizeof(title));
-    item.mask = TCIF_TEXT | TCIF_PARAM;
-    item.pszText = title;
-    item.cchTextMax = sizeof(title);
+    /* A button holds no text of its own: it draws its window's (SHOTS' shotti). */
+    item.mask = TCIF_PARAM;
     item.lParam = (LPARAM) window;
     SendMessageA(tabs, TCM_INSERTITEMA, (WPARAM) SendMessageA(tabs, TCM_GETITEMCOUNT, 0, 0),
                  (LPARAM) &item);
@@ -230,18 +227,12 @@ static void show_active(HWND window)
 
 static void retitle(HWND window)
 {
-    char title[TITLE_SIZE];
-    TC_ITEM item;
+    RECT button;
     int index = tab_of(window);
 
-    if (index < 0) {
-        return;
+    if (index >= 0 && SendMessageA(tabs, TCM_GETITEMRECT, (WPARAM) index, (LPARAM) &button)) {
+        InvalidateRect(tabs, &button, FALSE);
     }
-    GetWindowTextA(window, title, sizeof(title));
-    item.mask = TCIF_TEXT;
-    item.pszText = title;
-    item.cchTextMax = sizeof(title);
-    SendMessageA(tabs, TCM_SETITEMA, (WPARAM) index, (LPARAM) &item);
 }
 
 /* What the task list hears of the windows (ADR-216). */
@@ -570,7 +561,7 @@ static void draw_button(const DRAWITEMSTRUCT *draw)
     if (icon == 0) {
         icon = tray_shell->application;
     }
-    tabs_item_text(tabs, (int) draw->itemID, title, sizeof(title));
+    GetWindowTextA(window, title, sizeof(title));
 
     DrawFrameControl(draw->hDC, &box, DFC_BUTTON, DFCS_BUTTONPUSH | (pushed ? DFCS_PUSHED : 0));
     if (pushed && dither != 0) {
@@ -845,18 +836,23 @@ BOOL shell_tray_make(Shell *shell)
         return FALSE;
     }
     shell->bar = tray;
-    start = CreateWindowExA(0, "Button", "Start", START_STYLE, START_X, 0, START_WIDTH, ROW_HEIGHT,
-                            tray, (HMENU) START_ID, instance, 0);
-    band = CreateWindowExA(0, "MSTaskSwWClass", "", BAND_STYLE, BAND_X, 0, BAND_WIDTH, ROW_HEIGHT,
-                           tray, 0, instance, 0);
-    tabs = CreateWindowExA(0, "SysTabControl32", "", TABS_STYLE, 0, 0, 0, 0, band, (HMENU) TABS_ID,
-                           instance, 0);
+    /*
+     * Explorer's order, which a program walking the bar's children sees: the
+     * Start button, with no text of its own (its face is a picture), the
+     * notification area and its clock, then the task band (SHOTS' shotc).
+     */
+    start = CreateWindowExA(0, "Button", "", START_STYLE, START_X, 0, START_WIDTH, ROW_HEIGHT, tray,
+                            (HMENU) START_ID, instance, 0);
     notify_area = CreateWindowExA(NOTIFY_EX_STYLE, "TrayNotifyWnd", "", NOTIFY_STYLE, NOTIFY_X, 0,
                                   NOTIFY_WIDTH, ROW_HEIGHT, tray, (HMENU) NOTIFY_ID, instance,
                                   0);
     clock = CreateWindowExA(0, "TrayClockWClass", "", CLOCK_STYLE, CLOCK_INSET, CLOCK_INSET,
                             CLOCK_WIDTH, CLOCK_HEIGHT, notify_area,
                             (HMENU) NOTIFY_ID, instance, 0);
+    band = CreateWindowExA(0, "MSTaskSwWClass", "", BAND_STYLE, BAND_X, 0, BAND_WIDTH, ROW_HEIGHT,
+                           tray, 0, instance, 0);
+    tabs = CreateWindowExA(0, "SysTabControl32", "", TABS_STYLE, 0, 0, 0, 0, band, (HMENU) TABS_ID,
+                           instance, 0);
     if (start == 0 || band == 0 || tabs == 0 || notify_area == 0 || clock == 0) {
         return FALSE;
     }
