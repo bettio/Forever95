@@ -438,8 +438,17 @@ void mainCRTStartup(void)
         move_to(600, 200);
     }
 
-    /* The address box: 192 wide, 4 down; Desktop, My Computer, (C:), Fold, the bin. */
-    if (child_at(toolbar, address, 0, 4, 192, 22) || child_at(toolbar, address, 0, 4, 192, 21)) {
+    /*
+     * The address box: 192 wide, 4 below the toolbar's top, 2 in its client below the divider
+     * (SHOTSW14); Desktop, My Computer, (C:), Fold, the bin.
+     */
+    RECT bar;
+    RECT box;
+    int below_top = GetWindowRect(toolbar, &bar) && GetWindowRect(address, &box) &&
+                    box.top - bar.top == 4;
+
+    if (below_top &&
+        (child_at(toolbar, address, 0, 2, 192, 22) || child_at(toolbar, address, 0, 2, 192, 21))) {
         if (SendMessageA(address, CB_GETCOUNT, 0, 0) == 5 &&
             SendMessageA(address, CB_GETCURSEL, 0, 0) == 3) {
             checks |= APP_FOLDER_BARS_ADDRESS;

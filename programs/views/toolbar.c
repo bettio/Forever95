@@ -10,7 +10,10 @@
 
 /*
  * ToolbarWindow32 as a folder window shows it (run 11's SHOTSW5, SHOTSW14,
- * pictures W22-W30): 28 high, buttons 23x22 at y 2 to 24, each a raised face
+ * pictures W22-W30): 28 high, an etched divider along its top outside its
+ * client unless CCS_NODIVIDER, so that a point COMCTL32's TB_GETITEMRECT
+ * gives lands 2 lower (SHOTSW14's pointer at 145, the window at 130), and
+ * buttons 23x22 at client y 2 to 24, each a raised face
  * with its 16x16 picture, a separator as wide as its iBitmap says (8 when 0),
  * so that Explorer's twenty entries take 539. A child of the program's, the
  * address box, sits in the first separator's place. A grayed button's picture
@@ -27,6 +30,10 @@
 #include "views.h"
 
 #define CCS_TOP_STYLE 0x00000001UL
+#define CCS_NODIVIDER_STYLE 0x00000040UL
+#define DIVIDER_HEIGHT 2
+#define WM_NCCALCSIZE 0x0083U
+#define WM_NCPAINT 0x0085U
 #define WS_EX_TOOLWINDOW_STYLE 0x00000080UL
 #define TOOLBAR_BUTTONS 32
 #define WINDOW_TOOLBAR_STATE 0
@@ -422,11 +429,52 @@ static LRESULT button_message(Toolbar *toolbar, UINT msg, WPARAM wparam, LPARAM 
     }
 }
 
+/* The divider: a line in shadow, then one in white, as EDGE_ETCHED draws a top. */
+static void paint_divider(HWND window)
+{
+    HDC dc = GetWindowDC(window);
+    RECT whole;
+    RECT line;
+
+    if (dc == 0) {
+        return;
+    }
+    GetWindowRect(window, &whole);
+    line.left = 0;
+    line.right = whole.right - whole.left;
+    line.top = 0;
+    line.bottom = 1;
+    FillRect(dc, &line, GetSysColorBrush(COLOR_3DSHADOW));
+    line.top = 1;
+    line.bottom = DIVIDER_HEIGHT;
+    FillRect(dc, &line, GetSysColorBrush(COLOR_3DHILIGHT));
+    ReleaseDC(window, dc);
+}
+
 static LRESULT WINAPI toolbar_procedure(HWND window, UINT msg, WPARAM wparam, LPARAM lparam)
 {
     Toolbar *toolbar = toolbar_of(window);
     int x = (short) (lparam & 0xFFFF);
     int y = (short) ((lparam >> 16) & 0xFFFF);
+    BOOL divided = (GetWindowLongA(window, -16) & CCS_NODIVIDER_STYLE) == 0;
+
+    /* Asked before WM_CREATE, so answered whatever the state. */
+    if (msg == WM_NCCALCSIZE) {
+        LRESULT result = DefWindowProcA(window, msg, wparam, lparam);
+
+        if (divided) {
+            ((RECT *) lparam)->top += DIVIDER_HEIGHT;
+        }
+        return result;
+    }
+    if (msg == WM_NCPAINT) {
+        LRESULT result = DefWindowProcA(window, msg, wparam, lparam);
+
+        if (divided) {
+            paint_divider(window);
+        }
+        return result;
+    }
 
     if (msg == WM_CREATE) {
         Toolbar *made = HeapAlloc(GetProcessHeap(), 0, sizeof(Toolbar));

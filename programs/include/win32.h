@@ -753,6 +753,7 @@ __declspec(dllimport) BOOL WINAPI CheckDlgButton(HWND hDlg, int nIDButton, UINT 
 __declspec(dllimport) UINT WINAPI IsDlgButtonChecked(HWND hDlg, int nIDButton);
 __declspec(dllimport) HWND WINAPI GetFocus(void);
 __declspec(dllimport) HDC WINAPI GetDC(HWND hWnd);
+__declspec(dllimport) HDC WINAPI GetWindowDC(HWND hWnd);
 __declspec(dllimport) int WINAPI ReleaseDC(HWND hWnd, HDC hDC);
 __declspec(dllimport) BOOL WINAPI DrawFocusRect(HDC hDC, const RECT *lprc);
 __declspec(dllimport) char *WINAPI CharLowerA(char *lpsz);

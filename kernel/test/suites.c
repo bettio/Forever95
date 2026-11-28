@@ -4931,6 +4931,7 @@ static void run_views_toolbar_checks(const SuiteContext *context)
         {"views_toolbar_states", APP_VIEWS_TOOLBAR_STATES},
         {"views_toolbar_click", APP_VIEWS_TOOLBAR_CLICK},
         {"views_toolbar_tip", APP_VIEWS_TOOLBAR_TIP},
+        {"views_toolbar_divider", APP_VIEWS_TOOLBAR_DIVIDER},
     };
 
     run_self_checking_application(context, toolbar_checks,

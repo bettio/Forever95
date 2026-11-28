@@ -74,7 +74,8 @@
 /* The address box in the toolbar's first separator, 192 wide, 4 down (SW:23-34; SW5:9). */
 #define ADDRESS_ID 40962
 #define ADDRESS_WIDTH 192
-#define ADDRESS_TOP 4
+/* 4 below the toolbar's top: 2 in its client, below its divider. */
+#define ADDRESS_TOP 2
 #define ADDRESS_DROPPED 240
 #define ADDRESS_INDENT 10
 #define SEPARATOR_WIDTH 8

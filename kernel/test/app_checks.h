@@ -1417,6 +1417,7 @@
 #define APP_VIEWS_TOOLBAR_STATES 0x0002
 #define APP_VIEWS_TOOLBAR_CLICK 0x0004
 #define APP_VIEWS_TOOLBAR_TIP 0x0008
+#define APP_VIEWS_TOOLBAR_DIVIDER 0x0010
 
 /* gui.views_across: the list's horizontal bar, its change notices and selected count (ADR-219). */
 #define APP_VIEWS_ACROSS_DETAILS 0x0001

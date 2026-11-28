@@ -49,3 +49,6 @@ SetCursorPos@8
 PeekMessageA@20
 DispatchMessageA@4
 DrawFrameControl@16
+GetWindowDC@4
+ClientToScreen@8
+UpdateWindow@4

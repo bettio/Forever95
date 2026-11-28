@@ -724,6 +724,25 @@ static void toolbar_check(HINSTANCE instance, HWND frame)
         tip_rect.bottom - tip_rect.top == 17 && GetWindowTextA(tip, text, sizeof(text)) == 6) {
         checks |= APP_VIEWS_TOOLBAR_TIP;
     }
+
+    /* 28 high, its client the 26 below a divider in shadow and white (SHOTSW14). */
+    POINT origin = {0, 0};
+    RECT client;
+
+    UpdateWindow(toolbar);
+
+    HDC window_dc = GetWindowDC(toolbar);
+    DWORD shadow = GetPixel(window_dc, 100, 0);
+    DWORD white = GetPixel(window_dc, 100, 1);
+
+    ReleaseDC(toolbar, window_dc);
+    if (GetWindowRect(toolbar, &rect) && ClientToScreen(toolbar, &origin) &&
+        GetClientRect(toolbar, &client) && rect.bottom - rect.top == 28 &&
+        origin.y == rect.top + 2 && client.bottom == 26 &&
+        shadow == (GetSysColor(COLOR_3DSHADOW) & 0xFFFFFFUL) &&
+        white == (GetSysColor(COLOR_3DHILIGHT) & 0xFFFFFFUL)) {
+        checks |= APP_VIEWS_TOOLBAR_DIVIDER;
+    }
     DestroyWindow(frame);
     ExitProcess(APP_CHECKS_STATUS(checks));
 }
