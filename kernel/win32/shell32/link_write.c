@@ -12,6 +12,7 @@
 #define HAS_LINK_INFO 0x02U
 #define HAS_RELATIVE_PATH 0x08U
 #define HAS_WORKING_DIR 0x10U
+#define HAS_ARGUMENTS 0x20U
 #define HAS_ICON_LOCATION 0x40U
 
 /* LinkInfo's fixed part, and its volume: a fixed disk with no label. */
@@ -140,6 +141,9 @@ uint32_t link_write(const LinkSpec *spec, uint8_t *out, uint32_t capacity)
     uint32_t info_size = INFO_HEADER + VOLUME_SIZE + path_size + 1;
     uint32_t at = LINK_HEADER_SIZE;
 
+    if (spec->arguments != NULL) {
+        flags |= HAS_ARGUMENTS;
+    }
     if (spec->icon_location != NULL) {
         flags |= HAS_ICON_LOCATION;
     }
@@ -162,6 +166,7 @@ uint32_t link_write(const LinkSpec *spec, uint8_t *out, uint32_t capacity)
     put32(out + 0x34, spec->size);
     put32(out + 0x38, (uint32_t) spec->icon_index);
     put32(out + 0x3C, spec->show);
+    put16(out + 0x40, spec->hot_key);
 
     put16(out + at, spec->id_list_size);
     memcpy(out + at + 2, spec->id_list, spec->id_list_size);
@@ -191,6 +196,9 @@ uint32_t link_write(const LinkSpec *spec, uint8_t *out, uint32_t capacity)
     at = put_counted(relative, out, at, capacity);
     if (at != 0) {
         at = put_counted(spec->working_directory, out, at, capacity);
+    }
+    if (at != 0 && spec->arguments != NULL) {
+        at = put_counted(spec->arguments, out, at, capacity);
     }
     if (at != 0 && spec->icon_location != NULL) {
         at = put_counted(spec->icon_location, out, at, capacity);

@@ -227,6 +227,48 @@ static void test_write_document(void)
                 size == sizeof(document_link) && memcmp(out, document_link, size) == 0);
 }
 
+/*
+ * AddItem's link (98P2:30-45): the command line's rest as arguments, after
+ * the working directory and before the icon location (flag 0x20), the
+ * show command 7 for "minimized" and hot key 1601 kept as 0x0641.
+ */
+static void test_write_arguments(void)
+{
+    static const IdListEntry entries[2] = {
+        {"WINDOWS", "", 0, 0x5D35, 0x65B6, 0x10, true},
+        {"NOTEPAD.EXE", "", 34304, 0x2165, 0x6000, 0x20, false},
+    };
+    static const char words[] = "C:\\README.TXT";
+    uint8_t list[256];
+    uint8_t out[512];
+    LinkSpec spec;
+
+    memset(&spec, 0, sizeof(spec));
+    spec.id_list = list;
+    spec.id_list_size = idlist_build('C', entries, 2, IdListNamesShown, list, sizeof(list));
+    spec.target = "C:\\WINDOWS\\NOTEPAD.EXE";
+    spec.link_folder = "C:\\WINDOWS\\Start Menu\\Programs\\Group";
+    spec.working_directory = "C:\\WINDOWS";
+    spec.arguments = words;
+    spec.icon_location = "C:\\WINDOWS\\NOTEPAD.EXE";
+    spec.show = 7;
+    spec.hot_key = 0x0641;
+
+    uint32_t size = link_write(&spec, out, sizeof(out));
+    uint32_t flags = out[0x14] | (uint32_t) out[0x15] << 8;
+    /* The strings' tail: working directory, arguments, icon location, each counted. */
+    uint32_t icon_at = size - 2 - 22;
+    uint32_t words_at = icon_at - 2 - (sizeof(words) - 1);
+
+    host_expect("an AddItem link is written", size != 0);
+    host_expect_u32("arguments and an icon location flagged", flags & 0x60U, 0x60U);
+    host_expect_u32("minimized: show 7", out[0x3C], 7);
+    host_expect_u32("hot key 1601 kept as 0x0641", out[0x40] | (uint32_t) out[0x41] << 8, 0x0641);
+    host_expect("the arguments before the icon location",
+                size > words_at + 2 && out[words_at] == sizeof(words) - 1 &&
+                    memcmp(out + words_at + 2, words, sizeof(words) - 1) == 0);
+}
+
 static void test_relative(void)
 {
     char out[64];
@@ -299,6 +341,7 @@ void test_shell_link(void)
     test_refused();
     test_write_programs();
     test_write_document();
+    test_write_arguments();
     test_relative();
     test_idlists();
 }
