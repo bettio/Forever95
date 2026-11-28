@@ -173,6 +173,7 @@ DWORD shell32_bin_list(DWORD buffer, DWORD capacity);
 DWORD shell32_bin_restore(DWORD request);
 DWORD shell32_bin_delete(DWORD request);
 DWORD shell32_bin_empty(DWORD owner);
+DWORD shell32_item_link(DWORD request);
 
 /**
  * @brief Tell the shell that the Recycle Bin's icon changed, its DefaultIcon now

@@ -30,6 +30,8 @@ typedef struct ShellLink
     char icon_file[LINK_PATH_SIZE];
     int32_t icon_index;
     uint32_t show;
+    /* HOTKEYF_ flags over the virtual key, 0 for none. */
+    uint32_t hot_key;
 } ShellLink;
 
 /** @brief Read a .LNK file's bytes; false when they are not a shell link it can read */

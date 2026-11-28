@@ -121,6 +121,10 @@ void shell_desktop_watch(void);
 BOOL shell_folders_watch(const char *path, HWND window, UINT message, HANDLE *change);
 void shell_folders_unwatch(HANDLE change);
 
+/* Program Manager's DDE server (progman.c, ADR-230): its class, and a partner's WM_DDE_INITIATE. */
+BOOL shell_progman_start(HINSTANCE instance);
+void shell_progman_initiate(HWND desktop, HWND client, LPARAM names);
+
 BOOL shell_folders_start(HINSTANCE instance);
 /* A folder's window opened, or brought up; wait for the window to be there first. */
 BOOL shell_folders_open(const char *path, int show, BOOL wait);

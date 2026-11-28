@@ -1576,6 +1576,13 @@
 #define APP_RECYCLE_WINDOW_DELETED 0x0010
 #define APP_RECYCLE_WINDOW_EMPTIED 0x0020
 
+/* gui.progman, one bit per check of SHELL.EXE's Program Manager DDE (ADR-230). */
+#define APP_PROGMAN_CONNECTED 0x0001
+#define APP_PROGMAN_GROUP 0x0002
+#define APP_PROGMAN_ITEM 0x0004
+#define APP_PROGMAN_REQUESTED 0x0008
+#define APP_PROGMAN_DELETED 0x0010
+
 /* shell.bin_verbs, one bit per check of the Recycle Bin's private calls (ADR-229). */
 #define APP_BIN_VERBS_LIST 0x0001
 #define APP_BIN_VERBS_RESTORE 0x0002

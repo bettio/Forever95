@@ -270,6 +270,15 @@ extern "C" {
 #define SYSCALL_SHELL_BIN_DELETE 0xF01B
 #define SYSCALL_SHELL_BIN_EMPTY 0xF01C
 
+/*
+ * SHELL.EXE's PROGMAN server's AddItem (ADR-230): ECX points at the link's
+ * path, its target, arguments, working directory and icon (260 bytes each),
+ * then the icon's index, the show command and the hot key; the link is
+ * written with the target's facts as SHAddToRecentDocs gathers them. EAX
+ * comes back as 0 or the error the target or the file met.
+ */
+#define SYSCALL_SHELL_ITEM_LINK 0xF01D
+
 #ifdef __cplusplus
 }
 #endif

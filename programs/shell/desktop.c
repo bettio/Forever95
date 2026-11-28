@@ -723,6 +723,11 @@ static LRESULT WINAPI desktop_procedure(HWND hwnd, UINT message, WPARAM wparam, 
         SetForegroundWindow(hwnd);
         return 0;
     }
+    /* Program Manager's DDE, which installers start with a broadcast (ADR-230). */
+    if (message == WM_DDE_INITIATE) {
+        shell_progman_initiate(hwnd, (HWND) wparam, lparam);
+        return 0;
+    }
     if (message == WM_DESKTOP_CHANGED) {
         if (!merge_due) {
             merge_due = TRUE;

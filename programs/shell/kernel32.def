@@ -40,3 +40,10 @@ FindFirstChangeNotificationA@12
 FindNextChangeNotification@4
 FindCloseChangeNotification@4
 WaitForMultipleObjects@16
+DeleteFileA@4
+GlobalAddAtomA@4
+GlobalAlloc@8
+GlobalGetAtomNameA@12
+GlobalLock@4
+GlobalUnlock@4
+RemoveDirectoryA@4

@@ -356,6 +356,9 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         frame->eax = user32_console_key(frame->ecx, frame->edx);
         return;
 
+    case SYSCALL_SHELL_ITEM_LINK:
+        frame->eax = shell32_item_link(frame->ecx);
+        return;
     case SYSCALL_SHELL_BIN_LIST:
     case SYSCALL_SHELL_BIN_RESTORE:
     case SYSCALL_SHELL_BIN_DELETE:

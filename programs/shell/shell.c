@@ -57,7 +57,8 @@ void WinMainCRTStartup(void)
     /* What a maximized window fills stops above the bar (ADR-185). */
     SystemParametersInfoA(SPI_SETWORKAREA, 0, &work, 0);
     arrange_minimized(ARW_HIDE);
-    if (!shell_folders_start(shell.instance) || !shell_desktop_make(shell.instance, &work) ||
+    if (!shell_folders_start(shell.instance) || !shell_progman_start(shell.instance) ||
+        !shell_desktop_make(shell.instance, &work) ||
         !shell_tray_make(&shell)) {
         ExitProcess(EXIT_NO_WINDOW);
     }

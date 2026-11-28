@@ -977,6 +977,24 @@ typedef struct
     DWORD dwExStyle;
 } CREATESTRUCTA;
 
+/* Program Manager's DDE, which the shell serves (ADR-230). */
+#define WM_DDE_INITIATE 0x03E0U
+#define WM_DDE_TERMINATE 0x03E1U
+#define WM_DDE_ACK 0x03E4U
+#define WM_DDE_DATA 0x03E5U
+#define WM_DDE_REQUEST 0x03E6U
+#define WM_DDE_EXECUTE 0x03E8U
+#define DDE_FACK 0x8000U
+#define GMEM_MOVEABLE 0x0002U
+#define GMEM_DDESHARE 0x2000U
+#define CF_TEXT 1U
+#define SW_SHOWMINNOACTIVE 7
+
+__declspec(dllimport) HANDLE WINAPI GlobalAlloc(UINT uFlags, DWORD dwBytes);
+__declspec(dllimport) WORD WINAPI GlobalAddAtomA(const char *lpString);
+__declspec(dllimport) UINT WINAPI GlobalGetAtomNameA(WORD nAtom, char *lpBuffer, int nSize);
+__declspec(dllimport) LPARAM WINAPI PackDDElParam(UINT msg, UINT uiLo, UINT uiHi);
+
 /* What keeps the folder windows and the desktop current (ADR-227). */
 #define FILE_NOTIFY_CHANGE_FILE_NAME 0x00000001UL
 #define FILE_NOTIFY_CHANGE_DIR_NAME 0x00000002UL

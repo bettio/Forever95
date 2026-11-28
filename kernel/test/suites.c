@@ -187,6 +187,7 @@
 #define GUI_FOLDER_FILES_SUITE "gui.folder_files"
 #define GUI_FOLDER_REFRESH_SUITE "gui.folder_refresh"
 #define GUI_RECYCLE_WINDOW_SUITE "gui.recycle_window"
+#define GUI_PROGMAN_SUITE "gui.progman"
 #define GUI_CLOSE_WINDOW_SUITE "gui.close_window"
 #define GUI_ACTIVATION_SUITE "gui.activation"
 #define GUI_SHELL_HOOK_SUITE "gui.shell_hook"
@@ -4631,6 +4632,18 @@ static void run_recycle_window_checks(const SuiteContext *context)
     };
 
     run_volume_checks(context, bin_checks, sizeof(bin_checks) / sizeof(bin_checks[0]), 2, false);
+}
+
+static void run_progman_checks(const SuiteContext *context)
+{
+    static const AppCheck progman_checks[] = {
+        {"progman_connected", APP_PROGMAN_CONNECTED}, {"progman_group", APP_PROGMAN_GROUP},
+        {"progman_item", APP_PROGMAN_ITEM},           {"progman_requested", APP_PROGMAN_REQUESTED},
+        {"progman_deleted", APP_PROGMAN_DELETED},
+    };
+
+    run_volume_checks(context, progman_checks, sizeof(progman_checks) / sizeof(progman_checks[0]),
+                      2, false);
 }
 
 static void run_activation_checks(const SuiteContext *context)
@@ -10190,6 +10203,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_folder_refresh_checks(context);
     } else if (strcmp(name, GUI_RECYCLE_WINDOW_SUITE) == 0) {
         run_recycle_window_checks(context);
+    } else if (strcmp(name, GUI_PROGMAN_SUITE) == 0) {
+        run_progman_checks(context);
     } else if (strcmp(name, GUI_CLOSE_WINDOW_SUITE) == 0) {
         run_close_window_checks(context);
     } else if (strcmp(name, GUI_ACTIVATION_SUITE) == 0) {

@@ -11,6 +11,7 @@
 #define LINK_FLAGS 0x14U
 #define LINK_ICON_INDEX 0x38U
 #define LINK_SHOW 0x3CU
+#define LINK_HOT_KEY 0x40U
 
 #define HAS_ID_LIST 0x01U
 #define HAS_LINK_INFO 0x02U
@@ -107,6 +108,7 @@ bool link_read(const uint8_t *bytes, size_t size, ShellLink *out)
     }
     out->icon_index = (int32_t) read32(bytes + LINK_ICON_INDEX);
     out->show = read32(bytes + LINK_SHOW);
+    out->hot_key = read32(bytes + LINK_HOT_KEY) & 0xFFFFU;
 
     if ((flags & HAS_ID_LIST) != 0) {
         if (at + 2 > size) {

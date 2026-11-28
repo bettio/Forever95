@@ -85,3 +85,4 @@ EnableMenuItem@12
 CreateMenu@0
 GetWindowPlacement@8
 GetKeyState@4
+PackDDElParam@12
