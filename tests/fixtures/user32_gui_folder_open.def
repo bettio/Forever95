@@ -11,3 +11,4 @@ GetForegroundWindow@0
 SetForegroundWindow@4
 PostMessageA@16
 keybd_event@16
+SendMessageA@16

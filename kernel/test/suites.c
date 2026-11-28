@@ -4542,6 +4542,8 @@ static void run_folder_open_checks(const SuiteContext *context)
         {"folder_open_restored", APP_FOLDER_OPEN_RESTORED},
         {"folder_open_parent", APP_FOLDER_OPEN_PARENT},
         {"folder_open_closed", APP_FOLDER_OPEN_CLOSED},
+        {"folder_open_focus", APP_FOLDER_OPEN_FOCUS},
+        {"folder_open_later", APP_FOLDER_OPEN_LATER},
     };
 
     run_volume_checks(context, open_checks, sizeof(open_checks) / sizeof(open_checks[0]), 2, false);

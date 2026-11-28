@@ -14,8 +14,12 @@
  * CW_USEDEFAULT's five places under the taskbar; the same folder spelt
  * otherwise makes no second window but brings the first up, restored if
  * minimized; C:\ is " (C:)"; Backspace brings up the parent's window; closed,
- * every window goes, and the folders open again on new threads. It reports
- * what it found in its exit status (ADR-029).
+ * every window goes, and the folders open again on new threads. The shell's
+ * desktop takes the foreground as it starts (run 11's Q95PEERA), and a new
+ * window's first item has the focus, unselected (SHOTSW19); ShellExecuteA on
+ * a folder already open returns with the foreground as it was, the window
+ * coming up after (SV4, SHOTSW19 exec). It reports what it found in its exit
+ * status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -78,6 +82,8 @@ __declspec(dllimport) void *__stdcall FindWindowExA(void *hwndParent, void *hwnd
                                                    const char *lpszClass,
                                                    const char *lpszWindow);
 __declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
+__declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
+                                                 long lParam);
 __declspec(dllimport) int __stdcall IsIconic(void *hWnd);
 __declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
 __declspec(dllimport) unsigned long __stdcall GetWindowThreadProcessId(void *hWnd,
@@ -94,6 +100,9 @@ __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOp
                                                    const char *lpDirectory, int nShowCmd);
 
 #define SW_SHOWNORMAL 1
+#define LVM_GETITEMSTATE 0x102CU
+#define LVIS_FOCUSED 0x0001UL
+#define LVIS_SELECTED 0x0002UL
 #define WM_CLOSE 0x0010U
 #define WM_SYSCOMMAND 0x0112U
 #define SC_MINIMIZE 0xF020U
@@ -196,6 +205,7 @@ void mainCRTStartup(void)
         Sleep(POLL_MS);
     }
     desktop_thread = GetWindowThreadProcessId(FindWindowA("Progman", 0), 0);
+    int desktop_first = foreground_is(FindWindowA("Progman", 0));
 
     /* Each its own window on a thread of its own, at the five places, sized as it shows. */
     for (int index = 0; index < 6; index++) {
@@ -214,15 +224,33 @@ void mainCRTStartup(void)
     if (threads_own && placed(windows[0], 0, 0, 210, 219) && cabinets() == 6) {
         checks |= APP_FOLDER_OPEN_ONE;
     }
+    /* N05's first item: focused, not selected (SW19 shotli s=0x1). */
+    void *view = windows[2] != 0 ? FindWindowExA(windows[2], 0, "SHELLDLL_DefView", 0) : 0;
+    void *list = view != 0 ? FindWindowExA(view, 0, "SysListView32", 0) : 0;
+
+    if (desktop_first && list != 0 &&
+        (unsigned long) SendMessageA(list, LVM_GETITEMSTATE, 0, LVIS_FOCUSED | LVIS_SELECTED) ==
+            LVIS_FOCUSED &&
+        (unsigned long) SendMessageA(list, LVM_GETITEMSTATE, 1, LVIS_FOCUSED | LVIS_SELECTED) ==
+            0) {
+        checks |= APP_FOLDER_OPEN_FOCUS;
+    }
     if (placed(windows[1], 22, 22, 210, 201) && placed(windows[2], 44, 44, 265, 219) &&
         placed(windows[3], 66, 66, 340, 340) && placed(windows[4], 88, 88, 424, 340) &&
         placed(windows[5], 0, 0, 265, 219)) {
         checks |= APP_FOLDER_OPEN_SIZES;
     }
 
-    /* Spelt otherwise: no second window, the first brought up (SW19). */
+    /* Spelt otherwise: no second window, the first brought up (SW19), after the call returns. */
+    int before = GetForegroundWindow() == windows[5];
+
     ShellExecuteA(0, "open", "c:\\fold", 0, 0, SW_SHOWNORMAL);
+    int unchanged = before && GetForegroundWindow() == windows[5];
     int lower = foreground_is(windows[0]);
+
+    if (unchanged && lower) {
+        checks |= APP_FOLDER_OPEN_LATER;
+    }
 
     SetForegroundWindow(windows[4]);
     ShellExecuteA(0, "open", "C:\\FOLD\\", 0, 0, SW_SHOWNORMAL);

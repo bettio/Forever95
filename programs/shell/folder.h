@@ -75,6 +75,13 @@ void folder_window_told(HWND window, const FolderChange *change);
 /* @p window's folder read again within the two seconds its own changes take, from any thread. */
 void folder_window_reread(HWND window);
 
+/*
+ * @p window to the front, restored if minimized, and active, by its own
+ * thread once the caller has gone on: ShellExecuteA returns before the
+ * window it names comes up, the foreground as it was (SV4:5-117; SW19 exec).
+ */
+void folder_window_raise(HWND window);
+
 /* What a folder window's SHELLDLL_DefView hears, the desktop's procedure handing it over. */
 LRESULT folder_view_message(HWND view, UINT message, WPARAM wparam, LPARAM lparam);
 

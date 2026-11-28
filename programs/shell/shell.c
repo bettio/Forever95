@@ -63,6 +63,8 @@ void WinMainCRTStartup(void)
         ExitProcess(EXIT_NO_WINDOW);
     }
     shell_desktop_watch();
+    /* Explorer's desktop takes the foreground as it appears (run 11's Q95PEERA fgc). */
+    SetForegroundWindow(shell_desktop());
 
     while (GetMessageA(&message, 0, 0, 0) > 0) {
         TranslateMessage(&message);

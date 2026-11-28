@@ -208,11 +208,16 @@ enum
 #define WM_FOLDER_DISK (WM_USER + 2)
 /* SHChangeNotify's change, a FolderChange in the heap the window frees. */
 #define WM_FOLDER_TOLD (WM_USER + 3)
+/* Brought up by its own thread, once whoever asked has gone on. */
+#define WM_FOLDER_RAISE (WM_USER + 4)
 /* A merge 2 s after the first change (98N1:10-15), and a look each second at the folder itself. */
 #define MERGE_TIMER 1
 #define MERGE_MS 2000
 #define GONE_TIMER 2
 #define GONE_MS 1000
+/* Windows 95's Explorer brought a window up 12-65 ms after ShellExecuteA had returned (SV4). */
+#define RAISE_TIMER 3
+#define RAISE_MS 20
 #define REREAD_MAX 16
 #define SHCNE_UPDATEDIR 0x00001000UL
 #define SHCNE_UPDATEITEM 0x00002000UL
@@ -2286,6 +2291,12 @@ static LRESULT WINAPI folder_procedure(HWND window, UINT message, WPARAM wparam,
         if (made->sort_column != COLUMN_NAME || made->sort_reversed) {
             SendMessageA(made->list, LVM_SORTITEMS, (WPARAM) made, (LPARAM) compare_items);
         }
+        /* The first item has the focus, unselected, and keeps it through a sort (SW19, SW4). */
+        if (SendMessageA(made->list, LVM_GETITEMCOUNT, 0, 0) > 0) {
+            DWORD first[5] = {0, 0, 0, LVIS_FOCUSED, LVIS_FOCUSED};
+
+            SendMessageA(made->list, LVM_SETITEMSTATE, 0, (LPARAM) first);
+        }
         show_status(made);
         made->change = INVALID_HANDLE_VALUE;
         if (made->kind != FolderDrives) {
@@ -2358,7 +2369,18 @@ static LRESULT WINAPI folder_procedure(HWND window, UINT message, WPARAM wparam,
         told(folder, (const FolderChange *) lparam);
         HeapFree(GetProcessHeap(), 0, (void *) lparam);
         return 0;
+    case WM_FOLDER_RAISE:
+        SetTimer(window, RAISE_TIMER, RAISE_MS, 0);
+        return 0;
     case WM_TIMER:
+        if (wparam == RAISE_TIMER) {
+            KillTimer(window, RAISE_TIMER);
+            if (IsIconic(window)) {
+                ShowWindow(window, SW_RESTORE);
+            }
+            SetForegroundWindow(window);
+            return 0;
+        }
         if (wparam == MERGE_TIMER) {
             KillTimer(window, MERGE_TIMER);
             folder->merge_due = FALSE;
@@ -2537,6 +2559,11 @@ HWND folder_window_make(HINSTANCE instance, const FolderOpen *open)
     UpdateWindow(window);
 
     return window;
+}
+
+void folder_window_raise(HWND window)
+{
+    PostMessageA(window, WM_FOLDER_RAISE, 0, 0);
 }
 
 /* The thread's messages until WM_QUIT; its folder's changes come as messages too. */

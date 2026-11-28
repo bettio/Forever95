@@ -13509,6 +13509,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: folder_open_restored PASS"
             "CHECK: folder_open_parent PASS"
             "CHECK: folder_open_closed PASS"
+            "CHECK: folder_open_focus PASS"
+            "CHECK: folder_open_later PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"

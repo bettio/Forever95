@@ -226,8 +226,10 @@ BOOL shell_folders_open(const char *path, int show, BOOL wait)
         HWND window = slot->window;
 
         LeaveCriticalSection(&lock);
-        if (window != 0) {
+        if (window != 0 && wait) {
             bring_up(window);
+        } else if (window != 0) {
+            folder_window_raise(window);
         }
         return TRUE;
     }

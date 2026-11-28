@@ -1526,6 +1526,8 @@
 #define APP_FOLDER_OPEN_RESTORED 0x0008
 #define APP_FOLDER_OPEN_PARENT 0x0010
 #define APP_FOLDER_OPEN_CLOSED 0x0020
+#define APP_FOLDER_OPEN_FOCUS 0x0040
+#define APP_FOLDER_OPEN_LATER 0x0080
 
 /* gui.folder_views, one bit per check of what SHELL.EXE's folder windows show (ADR-227). */
 #define APP_FOLDER_VIEWS_COLUMNS 0x0001
