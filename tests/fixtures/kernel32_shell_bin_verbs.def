@@ -11,3 +11,4 @@ GetFileSize@8
 CreateThread@24
 WaitForSingleObject@8
 Sleep@4
+SetFileAttributesA@8

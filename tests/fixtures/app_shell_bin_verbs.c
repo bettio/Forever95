@@ -19,9 +19,11 @@
  * nothing, desktop.ini kept, its icon the empty one, and the next file
  * numbered 0 again. A file that cannot go, being open, is not counted: the
  * next one is numbered as if it had not been tried, and an empty bin stays
- * empty, its icon too; an Empty of one file names it in its box. Each box is
- * answered with Enter from another thread, which counts them. It reports what
- * it found in its exit status (ADR-029).
+ * empty, its icon too; an Empty of one file names it in its box. A read-only
+ * file goes into the bin without its read-only bit and gains no archive bit
+ * (run 11's SHOTSB5: DC4.TXT 0x00). Each box is answered with Enter from
+ * another thread, which counts them. It reports what it found in its exit
+ * status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -87,6 +89,8 @@ __declspec(dllimport) int __stdcall WriteFile(void *hFile, const void *lpBuffer,
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) int __stdcall CreateDirectoryA(const char *lpPathName, void *lpSecurity);
 __declspec(dllimport) int __stdcall RemoveDirectoryA(const char *lpPathName);
+__declspec(dllimport) int __stdcall SetFileAttributesA(const char *lpFileName,
+                                                      unsigned long dwFileAttributes);
 __declspec(dllimport) unsigned long __stdcall GetFileAttributesA(const char *lpFileName);
 __declspec(dllimport) unsigned long __stdcall GetFileSize(void *hFile, unsigned long *lpHigh);
 __declspec(dllimport) void *__stdcall CreateThread(void *lpThreadAttributes,
@@ -120,6 +124,8 @@ __declspec(dllimport) long __stdcall RegQueryValueExA(void *hKey, const char *lp
                                                      unsigned long *lpcbData);
 __declspec(dllimport) long __stdcall RegCloseKey(void *hKey);
 
+#define FILE_ATTRIBUTE_READONLY 0x01UL
+#define FILE_ATTRIBUTE_ARCHIVE 0x20UL
 #define GENERIC_READ 0x80000000UL
 #define GENERIC_WRITE 0x40000000UL
 #define CREATE_ALWAYS 2UL
@@ -474,6 +480,36 @@ void mainCRTStartup(void)
     }
     if (open != 0 && open != (void *) -1) {
         CloseHandle(open);
+    }
+
+    /* A read-only file: its copy in the bin neither read-only nor marked for archiving. */
+    if (make_file("C:\\BIN\\SEVEN.TXT", 7) &&
+        SetFileAttributesA("C:\\BIN\\SEVEN.TXT", FILE_ATTRIBUTE_READONLY) &&
+        recycle("C:\\BIN\\SEVEN.TXT\0")) {
+        static const char start[] = "C:\\RECYCLED\\DC";
+        const BinItem *seven = item_named(list(), "C:\\BIN\\SEVEN.TXT");
+        char copy[32];
+        unsigned long at = 0;
+
+        while (start[at] != '\0') {
+            copy[at] = start[at];
+            at++;
+        }
+        if (seven != 0 && seven->index < 10) {
+            copy[at++] = (char) ('0' + seven->index);
+            copy[at++] = '.';
+            copy[at++] = 'T';
+            copy[at++] = 'X';
+            copy[at++] = 'T';
+            copy[at] = '\0';
+
+            unsigned long attributes = GetFileAttributesA(copy);
+
+            if (attributes != NO_FILE &&
+                (attributes & (FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_ARCHIVE)) == 0) {
+                checks |= APP_BIN_VERBS_READ_ONLY;
+            }
+        }
     }
 
     answering = 0;

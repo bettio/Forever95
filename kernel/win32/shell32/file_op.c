@@ -619,8 +619,9 @@ static void info_take(char letter)
 
 /*
  * One file into its drive's bin: renamed into RECYCLED as D<drive><n>,
- * recorded at INFO's end, its read-only bit lost (SHOTSB5). The bin's icon
- * turns full when the first file comes into an empty bin.
+ * recorded at INFO's end, its read-only bit lost and its other bits kept
+ * (SHOTSB5: ReadOnly.txt's copy 0x00, Tool.exe's 0x20). The bin's icon turns
+ * full when the first file comes into an empty bin.
  */
 static DWORD recycle_one(const char *full)
 {
@@ -661,7 +662,13 @@ static DWORD recycle_one(const char *full)
     DWORD error = ERROR_FILENAME_EXCED_RANGE;
 
     if (join(target, bin, name)) {
-        (void) kernel32_named(FS_OP_SET_ATTRIBUTES, full, NULL, FILE_ATTRIBUTE_ARCHIVE);
+        uint32_t attributes = 0;
+
+        if (kernel32_served_attributes(full, &attributes) == ERROR_SUCCESS &&
+            (attributes & FILE_ATTRIBUTE_READONLY) != 0) {
+            (void) kernel32_named(FS_OP_SET_ATTRIBUTES, full, NULL,
+                                  attributes & ~FILE_ATTRIBUTE_READONLY);
+        }
         error = kernel32_named(FS_OP_MOVE, full, target, 0);
     }
     if (error == ERROR_SUCCESS) {
