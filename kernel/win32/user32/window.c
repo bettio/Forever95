@@ -845,6 +845,16 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how)
     }
 
     /*
+     * The shell's desktop is activated where it is, at the bottom, as a click
+     * on it leaves every window over it (Q83TRAY 40-41: Explorer's Progman
+     * active under every other window).
+     */
+    if (user32_shell_is_desktop(hwnd)) {
+        hand_over(call, hwnd, later, previous, previous_tid, how);
+        return;
+    }
+
+    /*
      * An owner under its own windows stays where it is: it is told it goes
      * behind the one above, and nothing is asked, drawn or told after
      * (Q24FIND, owner).

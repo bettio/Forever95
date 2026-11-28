@@ -10,7 +10,8 @@
  * message a listening window is posted, only while minimized windows are
  * hidden as a taskbar asks: a window shown, activated, retitled and hidden
  * tells 1, 4, 6 and 2 in that order; an owned window and a tool window tell
- * nothing; a forgotten listener hears nothing more.
+ * nothing; a forgotten listener hears nothing more. And the shell's desktop,
+ * which a click activates where it is: a window over it stays over it.
  */
 
 #include "app_checks.h"
@@ -50,6 +51,12 @@ typedef struct
     int iArrange;
 } MINIMIZEDMETRICS;
 
+typedef struct
+{
+    long x;
+    long y;
+} POINT;
+
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
 __declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
 __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
@@ -70,6 +77,12 @@ __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
 __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg,
                                                     unsigned int wParam, long lParam);
 __declspec(dllimport) long __stdcall RegisterShellHook(void *hwnd, unsigned long fn);
+__declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned long dx,
+                                                unsigned long dy, unsigned long dwData,
+                                                unsigned long dwExtraInfo);
+__declspec(dllimport) void *__stdcall WindowFromPoint(POINT Point);
+__declspec(dllimport) void *__stdcall GetForegroundWindow(void);
+__declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 
 #define WS_POPUP 0x80000000UL
 #define WS_VISIBLE 0x10000000UL
@@ -77,6 +90,11 @@ __declspec(dllimport) long __stdcall RegisterShellHook(void *hwnd, unsigned long
 #define WS_EX_TOOLWINDOW 0x00000080UL
 #define SW_HIDE 0
 #define SW_SHOW 5
+#define SW_SHOWNOACTIVATE 4
+#define MOUSEEVENTF_MOVE 0x0001UL
+#define MOUSEEVENTF_LEFTDOWN 0x0002UL
+#define MOUSEEVENTF_LEFTUP 0x0004UL
+#define MOUSEEVENTF_ABSOLUTE 0x8000UL
 #define PM_REMOVE 0x0001U
 #define SPI_SETMINIMIZEDMETRICS 0x002CU
 #define ARW_HIDE 8
@@ -214,6 +232,30 @@ void mainCRTStartup(void)
     if (heard_count == 0) {
         checks |= APP_SHELL_HOOK_FORGOTTEN;
     }
+
+    /*
+     * A click on the shell's desktop activates it where it is, at the bottom:
+     * a window over it stays over it (Q83TRAY 40-41).
+     */
+    ShowWindow(desktop, SW_SHOWNOACTIVATE);
+
+    void *over = CreateWindowExA(0, "F95_SHELL_HOOK", "over", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 100,
+                                 100, 200, 120, 0, 0, GetModuleHandleA(0), 0);
+    POINT middle = {200, 160};
+
+    pump();
+    mouse_event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE, 500UL * 65536UL / 640UL,
+                400UL * 65536UL / 480UL, 0, 0);
+    mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
+    mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+    for (int round = 0; round < 10 && GetForegroundWindow() != desktop; round++) {
+        Sleep(20);
+        pump();
+    }
+    if (over != 0 && GetForegroundWindow() == desktop && WindowFromPoint(middle) == over) {
+        checks |= APP_SHELL_HOOK_UNDER;
+    }
+    DestroyWindow(over);
 
     arrange(0);
     RegisterShellHook(desktop, 0);

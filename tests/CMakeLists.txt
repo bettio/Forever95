@@ -12351,7 +12351,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # What a shell hears: RegisterShellHook's answers, and the "SHELLHOOK"
     # messages a listener is posted while minimized windows are hidden
-    # (ADR-216).
+    # (ADR-216); and its desktop, which a click activates where it is, under
+    # every other window.
     forever95_build_pe_fixture(
         NAME app_gui_shell_hook
         SOURCE app_gui_shell_hook.c
@@ -12373,6 +12374,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: shell_hook_told PASS"
             "CHECK: shell_hook_silent PASS"
             "CHECK: shell_hook_forgotten PASS"
+            "CHECK: shell_hook_under PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
