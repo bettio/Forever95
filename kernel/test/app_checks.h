@@ -1506,6 +1506,10 @@
 #define APP_THREAD_QUEUES_TOLD 0x0008
 #define APP_THREAD_QUEUES_ACTIVE 0x0010
 
+/* user.msgwait_send, one bit per check of a send to a thread in MsgWaitForMultipleObjects. */
+#define APP_MSGWAIT_SEND_AT_ONCE 0x0001
+#define APP_MSGWAIT_SEND_EVENT 0x0002
+
 /* gui.default_place, one bit per check the CW_USEDEFAULT and MessageBoxA program makes (R11 C1). */
 #define APP_DEFAULT_PLACE_PLACES 0x0001
 #define APP_DEFAULT_PLACE_BOX 0x0002

@@ -12246,6 +12246,34 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Sends to a thread waiting in MsgWaitForMultipleObjects for QS_SENDMESSAGE,
+    # answered as they come, not at its next look a tick later; its event
+    # still ends the wait.
+    forever95_build_pe_fixture(
+        NAME app_user_msgwait_send
+        SOURCE app_user_msgwait_send.c
+        DEF kernel32_user_msgwait_send.def
+        LIBRARIES user32_user_msgwait_send.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE user_msgwait_send_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.msgwait_send
+        APP "${user_msgwait_send_fixture}"
+        LABELS "gui;thread"
+        EXPECT
+            "TEST_BEGIN: user.msgwait_send"
+            "CHECK: msgwait_send_at_once PASS"
+            "CHECK: msgwait_send_event PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A thread's message queue and windows end with the thread while its
     # process goes on (ADR-226): seventy threads in turn, each with a window
     # and a message, past the sixty-four queues, where they ran out at the

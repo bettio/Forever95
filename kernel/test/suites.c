@@ -177,6 +177,7 @@
 #define DLL_SYSTEM_ORDINALS_SUITE "dll.system_ordinals"
 #define USER_SEND_THREADS_SUITE "user.send_threads"
 #define USER_THREAD_QUEUES_SUITE "user.thread_queues"
+#define USER_MSGWAIT_SEND_SUITE "user.msgwait_send"
 #define GUI_DEFAULT_PLACE_SUITE "gui.default_place"
 #define GUI_OWN_FRAME_SUITE "gui.own_frame"
 #define GUI_FIND_WINDOW_EX_SUITE "gui.find_window_ex"
@@ -4476,6 +4477,17 @@ static void run_send_threads_checks(const SuiteContext *context)
         {"send_dead", APP_SEND_DEAD},
         {"send_stack_balance", APP_SEND_STACK_BALANCE},
         {"send_nested", APP_SEND_NESTED},
+    };
+
+    run_self_checking_application(context, send_checks,
+                                  sizeof(send_checks) / sizeof(send_checks[0]));
+}
+
+static void run_msgwait_send_checks(const SuiteContext *context)
+{
+    static const AppCheck send_checks[] = {
+        {"msgwait_send_at_once", APP_MSGWAIT_SEND_AT_ONCE},
+        {"msgwait_send_event", APP_MSGWAIT_SEND_EVENT},
     };
 
     run_self_checking_application(context, send_checks,
@@ -10233,6 +10245,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_send_threads_checks(context);
     } else if (strcmp(name, USER_THREAD_QUEUES_SUITE) == 0) {
         run_thread_queues_checks(context);
+    } else if (strcmp(name, USER_MSGWAIT_SEND_SUITE) == 0) {
+        run_msgwait_send_checks(context);
     } else if (strcmp(name, GUI_FIND_WINDOW_EX_SUITE) == 0) {
         run_find_window_ex_checks(context);
     } else if (strcmp(name, GUI_DEFAULT_PLACE_SUITE) == 0) {

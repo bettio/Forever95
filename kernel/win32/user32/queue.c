@@ -1542,7 +1542,25 @@ DWORD WINAPI u32_MsgWaitForMultipleObjects(DWORD nCount, const DWORD *pHandles, 
             answer = WAIT_TIMEOUT;
             break;
         }
-        gui_gateway_sleep(&call, 1);
+        if (queue == NULL) {
+            gui_gateway_sleep(&call, 1);
+            continue;
+        }
+
+        /*
+         * What comes to the queue, a send among it, wakes the thread at once,
+         * as it wakes one in GetMessageA; the objects are looked at again a
+         * tick later, as they were (Q98WAIT2's times).
+         */
+        ThreadWait *wait = &call.context.thread->wait;
+
+        wait_queue_push(&waiting[queue - queues], call.context.thread);
+        wait->kind = ThreadWaitMessage;
+        wait->target = 0;
+        wait->timed_out = false;
+        wait->has_deadline = true;
+        wait->deadline = scheduler_ticks() + 1U;
+        gui_gateway_block(&call);
     }
 
     gui_gateway_leave(&call);
