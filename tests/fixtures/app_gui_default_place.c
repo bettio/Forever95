@@ -11,9 +11,11 @@
  * leaves the other windows 640x452 (run 11's SHOTSV4, SHOTSV5 and Q98SHLE):
  * 480 wide and three quarters of the work area less 18 high, 321; five
  * places, 0 to 88, then 0 again; a box of one line at 272,198,376,298 and of
- * four at 272,179,376,318, centred on the work area's middle. With the whole
- * screen again the windows are 342 high and the box sits at 211, as before.
- * It reports what it found in its exit status (ADR-029).
+ * four at 272,179,376,318, centred on the work area's middle; a DS_CENTER
+ * dialog in the work area's middle (SHOTSB4's restore box at (452 - 254) / 2).
+ * With the whole screen again the windows are 342 high, the box sits at 211,
+ * as before, and the dialog in the screen's middle. It reports what it found
+ * in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -73,6 +75,10 @@ __declspec(dllimport) int __stdcall MessageBoxA(void *hWnd, const char *lpText,
 __declspec(dllimport) int __stdcall SystemParametersInfoA(unsigned int uiAction,
                                                          unsigned int uiParam, void *pvParam,
                                                          unsigned int fWinIni);
+__declspec(dllimport) int __stdcall DialogBoxIndirectParamA(
+    void *hInstance, const void *hDialogTemplate, void *hWndParent,
+    long(__stdcall *lpDialogFunc)(void *, unsigned int, unsigned int, long), long dwInitParam);
+__declspec(dllimport) int __stdcall EndDialog(void *hDlg, int nResult);
 
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define CW_USEDEFAULT ((int) 0x80000000)
@@ -87,6 +93,13 @@ __declspec(dllimport) int __stdcall SystemParametersInfoA(unsigned int uiAction,
 #define POLL_MS 20UL
 
 static const RECT taskbar_work = {0, 0, 640, 452};
+
+/*
+ * A DLGTEMPLATE of no items: DS_CENTER | DS_MODALFRAME | WS_POPUP | WS_CAPTION |
+ * WS_SYSMENU, 200x100 units, no menu, the dialog class, captioned as the box.
+ */
+static const unsigned short center_template[] __attribute__((aligned(4))) = {
+    0x0880, 0x80C8, 0, 0, 0, 0, 0, 200, 100, 0, 0, 'Q', '9', '8', ' ', 'b', 'o', 'x', 0};
 static volatile RECT box_seen;
 static volatile int box_found;
 
@@ -146,6 +159,38 @@ static RECT box_rect(void *owner, const char *text)
     return seen;
 }
 
+static long __stdcall center_proc(void *dialog, unsigned int message, unsigned int wparam,
+                                  long lparam)
+{
+    (void) wparam;
+    (void) lparam;
+    if (message == WM_CLOSE) {
+        EndDialog(dialog, 0);
+        return 1;
+    }
+
+    return 0;
+}
+
+/* The DS_CENTER dialog's place, in the middle of what is left of the screen of @p height. */
+static int dialog_centred(void *owner, long height)
+{
+    unsigned long id = 0;
+    void *reader;
+
+    box_found = 0;
+    reader = CreateThread(0, 0, box_reader, 0, 0, &id);
+    DialogBoxIndirectParamA(GetModuleHandleA(0), center_template, owner, center_proc, 0);
+    WaitForSingleObject(reader, WAIT_MS);
+    CloseHandle(reader);
+
+    long width = box_seen.right - box_seen.left;
+    long tall = box_seen.bottom - box_seen.top;
+
+    return box_found && width > 0 && box_seen.left == (640 - width) / 2 &&
+           box_seen.top == (height - tall) / 2;
+}
+
 /* Six windows: five places 22 apart, the sixth back at 0,0; each 480x321. */
 static int taskbar_places(void)
 {
@@ -187,7 +232,7 @@ static int taskbar_boxes(void *owner)
  * Back to the whole screen: a window 342 high again, and a box of one line
  * where Q97USER3 had it, at 211 (Q97USER3 own).
  */
-static unsigned long check_whole_screen(void *owner, int places, int boxes)
+static unsigned long check_whole_screen(void *owner, int places, int boxes, int dialog)
 {
     void *window;
     RECT rect = {0, 0, 0, 0};
@@ -206,6 +251,9 @@ static unsigned long check_whole_screen(void *owner, int places, int boxes)
     }
     if (boxes && is_rect(box, 272, 211, 376, 311)) {
         checks |= APP_DEFAULT_PLACE_BOX;
+    }
+    if (dialog && dialog_centred(owner, 480)) {
+        checks |= APP_DEFAULT_PLACE_DIALOG;
     }
 
     return checks;
@@ -230,8 +278,9 @@ void mainCRTStartup(void)
 
     int places = taskbar_places();
     int boxes = taskbar_boxes(owner);
+    int dialog = dialog_centred(owner, 452);
 
-    checks |= check_whole_screen(owner, places, boxes);
+    checks |= check_whole_screen(owner, places, boxes, dialog);
 
     DestroyWindow(owner);
     ExitProcess(APP_CHECKS_STATUS(checks));

@@ -10,3 +10,5 @@ PostMessageA@16
 IsWindowVisible@4
 MessageBoxA@16
 SystemParametersInfoA@16
+DialogBoxIndirectParamA@20
+EndDialog@8

@@ -4486,6 +4486,7 @@ static void run_default_place_checks(const SuiteContext *context)
     static const AppCheck place_checks[] = {
         {"default_place_places", APP_DEFAULT_PLACE_PLACES},
         {"default_place_box", APP_DEFAULT_PLACE_BOX},
+        {"default_place_dialog", APP_DEFAULT_PLACE_DIALOG},
     };
 
     run_self_checking_application(context, place_checks,

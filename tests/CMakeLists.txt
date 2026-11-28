@@ -12302,6 +12302,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_BEGIN: gui.default_place"
             "CHECK: default_place_places PASS"
             "CHECK: default_place_box PASS"
+            "CHECK: default_place_dialog PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

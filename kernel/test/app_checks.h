@@ -1505,6 +1505,7 @@
 /* gui.default_place, one bit per check the CW_USEDEFAULT and MessageBoxA program makes (R11 C1). */
 #define APP_DEFAULT_PLACE_PLACES 0x0001
 #define APP_DEFAULT_PLACE_BOX 0x0002
+#define APP_DEFAULT_PLACE_DIALOG 0x0004
 
 /* gui.find_window_ex, one bit per check of FindWindowExA. */
 #define APP_FIND_WINDOW_EX_TOP 0x0001

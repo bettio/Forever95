@@ -334,11 +334,14 @@ static uint32_t make_window(const GuiCall *call, const DialogRequest *request, c
     /*
      * An owned dialog is placed from its owner's client (Q28DLG, Q28B);
      * DS_CENTER puts one in the middle of the work area, owned or not
-     * (Q31DLGX, center), which is the whole screen here, with no taskbar.
+     * (Q31DLGX, center): above a taskbar, SHELL32's restore box came at
+     * (452 - 254) / 2 (run 11's SHOTSB4).
      */
     if ((style & (DS_CENTER | WS_CHILD)) == DS_CENTER) {
-        x = (GUI_SCREEN_WIDTH - (outer.right - outer.left)) / 2;
-        y = (GUI_SCREEN_HEIGHT - (outer.bottom - outer.top)) / 2;
+        RECT work = user32_desktop()->work_area;
+
+        x = work.left + (work.right - work.left - (outer.right - outer.left)) / 2;
+        y = work.top + (work.bottom - work.top - (outer.bottom - outer.top)) / 2;
     } else if (parent != NULL && x != GUI_USE_DEFAULT && (style & (WS_CHILD | DS_ABSALIGN)) == 0) {
         x += parent->client.left;
         y += parent->client.top;
