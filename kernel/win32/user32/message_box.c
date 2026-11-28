@@ -271,7 +271,7 @@ static uint32_t create_child(const GuiCall *call, uint32_t box, const char *clas
     User32Create request = {
         .ex_style = WS_EX_NOPARENTNOTIFY,
         .window_class = gui_class_find(&user32_desktop()->classes, call->context.pid, class_name),
-        .style = WS_CHILD | WS_VISIBLE | style,
+        .style = WS_CHILD | style,
         .x = rect.left,
         .y = rect.top,
         .width = rect.right - rect.left,
@@ -417,8 +417,8 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, uint32_t
     RECT text_rect = {left, top, left + gui_dialog_x(cx - text_x - text_right, base_x),
                       top + gui_dialog_y(text_cy, base_y)};
 
-    (void) create_child(call, box, "STATIC", SS_LEFT | SS_NOPREFIX, text_rect, MESSAGE_BOX_TEXT_ID,
-                        state->text);
+    (void) create_child(call, box, "STATIC", WS_VISIBLE | SS_LEFT | SS_NOPREFIX, text_rect,
+                        MESSAGE_BOX_TEXT_ID, state->text);
 
     int32_t button_x = (centred - buttons) / 2;
 
@@ -430,7 +430,7 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, uint32_t
                        y + gui_dialog_y(BOX_BUTTON_HEIGHT, base_y)};
 
         (void) create_child(call, box, "BUTTON",
-                            WS_TABSTOP |
+                            WS_VISIBLE | WS_TABSTOP |
                                 (id == state->default_id ? BS_DEFPUSHBUTTON : BS_PUSHBUTTON),
                             button, id, state->lone_ok ? "OK" : button_text(id));
         button_x += BOX_BUTTON_WIDTH + BOX_BUTTON_GAP;
@@ -648,8 +648,9 @@ static uint32_t create_from_template(const GuiCall *call, uint32_t owner, const 
         int32_t top = gui_dialog_y(item->y, base_y);
         RECT rect = {left, top, left + gui_dialog_x(item->cx, base_x),
                      top + gui_dialog_y(item->cy, base_y)};
-        uint32_t control =
-            create_child(call, box, item->class_name, item->style, rect, item->id, item->text);
+        uint32_t control = create_child(call, box, item->class_name,
+                                        item->style | (item->hidden ? 0U : WS_VISIBLE), rect,
+                                        item->id, item->text);
 
         if (index == layout->icon_item) {
             picture = control;
@@ -690,6 +691,7 @@ uint32_t user32_system_box(GuiCall *call, uint32_t owner, const User32Box *layou
     }
     state->default_id = layout->default_id != 0 ? layout->default_id : IDOK;
     state->focus_id = layout->focus_id;
+    state->icon = layout->painted;
     state->handler = layout->handler;
     state->context = layout->context;
     owner = owner_of(call, owner);

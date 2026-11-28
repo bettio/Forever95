@@ -12,6 +12,7 @@
 
 #include "address_space.h"
 #include "gui_gateway.h"
+#include "icon.h"
 #include "libk.h"
 #include "phys.h"
 #include "process.h"
@@ -21,10 +22,12 @@
  * ShellAboutA's box (ADR-155), laid out as Windows 95's, with the program's
  * icon and name, the system and its copyright, what the program adds, whom the
  * system is licensed to, a line, and the memory and resources the system has
- * (run 3's shots N13 and C09, About Notepad and About Calculator). What it
- * says is this system's; a build made with Windows 95's assets says what
- * Windows 95's SHELL32 and its registry say instead (FOREVER95_WIN95_ABOUT,
- * tools/shell32_about.py).
+ * (run 3's shots N13 and C09, About Notepad and About Calculator). Given no
+ * icon, its icon's control is hidden and empty, where Windows 95 paints its
+ * own logo (run 11's SHOTSW12 W62, Explorer's About Windows 95), and the box
+ * paints the system's logo icon there itself. What it says is this system's; a
+ * build made with Windows 95's assets says what Windows 95's SHELL32 and its
+ * registry say instead (FOREVER95_WIN95_ABOUT, tools/shell32_about.py).
  */
 #ifdef FOREVER95_WIN95_ABOUT
 #include "shell32_about.inc"
@@ -71,9 +74,6 @@
 #define ID_RESOURCES 13572U
 /* The two labels that are never changed. */
 #define ID_LABEL 0xFFFFU
-
-/* IDI_WINLOGO, the icon a program that gives none gets (PROVISIONAL: not measured). */
-#define ABOUT_DEFAULT_ICON "#32517"
 
 #define ABOUT_NAME_SIZE 64U
 #define ABOUT_TEXT_SIZE 128U
@@ -153,8 +153,7 @@ static uint32_t resources_free(uint32_t box_windows)
 
 /*
  * A name with a '#' gives the title before it and the first line after, as
- * ShellAboutA reads it; no icon is the system's. The answer is TRUE once the
- * box is closed.
+ * ShellAboutA reads it. The answer is TRUE once the box is closed.
  */
 LONG WINAPI sh32_ShellAboutA(DWORD hWnd, const char *szApp, const char *szOtherStuff, DWORD hIcon)
 {
@@ -199,7 +198,8 @@ LONG WINAPI sh32_ShellAboutA(DWORD hWnd, const char *szApp, const char *szOtherS
 
     /* The box, in dialog units of MS Sans Serif 8. */
     const User32BoxItem items[] = {
-        {"STATIC", ID_ICON, 7, 7, 18, 20, SS_ICON, ""},
+        {"STATIC", ID_ICON, 7, 7, hIcon != 0 ? 18 : 0, hIcon != 0 ? 20 : 0, SS_ICON, "",
+         hIcon == 0},
         {"STATIC", ID_PRODUCT, 52, 11, 165, 10, ABOUT_LINE, product},
         {"STATIC", ID_SYSTEM, 52, 21, 100, 10, ABOUT_LINE, ABOUT_SYSTEM},
         {"STATIC", ID_LABEL, 52, 31, 145, 10, SS_NOPREFIX, ABOUT_COPYRIGHT},
@@ -228,7 +228,8 @@ LONG WINAPI sh32_ShellAboutA(DWORD hWnd, const char *szApp, const char *szOtherS
         .items = items,
         .count = count,
         .icon_item = 0,
-        .icon = hIcon != 0 ? hIcon : user32_static_icon(&call, 0, ABOUT_DEFAULT_ICON),
+        .icon = hIcon,
+        .painted = hIcon != 0 ? NULL : gfx_icon_system(GfxIconWinLogo, 32),
     };
 
     shown = user32_system_box(&call, hWnd, &layout) != 0 ? TRUE : FALSE;

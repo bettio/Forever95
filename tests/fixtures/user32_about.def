@@ -20,3 +20,4 @@ SendMessageA@16
 ClientToScreen@8
 GetWindowTextA@12
 GetWindow@8
+IsWindowVisible@4

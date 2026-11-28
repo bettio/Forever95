@@ -1377,6 +1377,8 @@ typedef struct User32BoxItem
     /* Its style, WS_CHILD and WS_VISIBLE aside. */
     uint32_t style;
     const char *text;
+    /* Made without WS_VISIBLE. */
+    bool hidden;
 } User32BoxItem;
 
 /*
@@ -1409,6 +1411,8 @@ typedef struct User32Box
     /* The item told STM_SETICON, by its place among the items, and the icon; 0 for none. */
     uint32_t icon_item;
     uint32_t icon;
+    /* A picture the box paints itself where a message box paints its icon, or NULL. */
+    const GfxIconImage *painted;
     /* The button Enter presses and the control first focused; OK when 0. */
     uint32_t default_id;
     uint32_t focus_id;

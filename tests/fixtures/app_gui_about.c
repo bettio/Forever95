@@ -11,21 +11,23 @@
  * queued before its box is up, and reaches the box's button once the box has
  * the focus. ShellAboutA answers TRUE once closed, its box laid out as Windows
  * 95's: where and how big, its title, the program's name and words in their
- * places, and an icon; Esc ends it too. A message box's Esc answers IDCANCEL,
- * Enter the default button, and the owner has the foreground back afterwards.
- * The boxes' class, #32770, answers to its atom, 32770, as Windows 95's does.
- * A text longer than a window title, one line as Notepad's are, is laid out
- * over several lines: the owner's timer, which the box's loop dispatches,
- * measures the box's text control while it is up, reads its last line's pixels
- * for ink and its icon's middle and corner, and then answers it. A message box
- * shows its text's ampersands as they are, with no mnemonic underlined, and a
- * text too long for one line is broken at Windows 95's widest line: the box
- * made for the longest text SHOTSU showed has the very rectangle Windows 95
- * gave it, and so has Notepad's save prompt, whose three buttons are as wide
- * as its text. With no help engine, WinHelpA closes and places its help
- * quietly and TRUE, and for a command that would show something puts up a box
- * over the caller instead, TRUE once it is answered. One bit per rule that
- * held, with the app_checks signature (ADR-029).
+ * places, and, given no icon, its icon's control hidden and empty with the
+ * system's logo painted there (run 11's SHOTSW12 W62); Esc ends it too. A
+ * message box's Esc answers IDCANCEL, Enter the default button, and the owner
+ * has the foreground back afterwards. The boxes' class, #32770, answers to its
+ * atom, 32770, as Windows 95's does. A text longer than a window title, one
+ * line as Notepad's are, is laid out over several lines: the owner's timer,
+ * which the box's loop dispatches, measures the box's text control while it is
+ * up, reads its last line's pixels for ink and its icon's middle and corner,
+ * and then answers it. A message box shows its text's ampersands as they are,
+ * with no mnemonic underlined, and a text too long for one line is broken at
+ * Windows 95's widest line: the box made for the longest text SHOTSU showed
+ * has the very rectangle Windows 95 gave it, and so has Notepad's save prompt,
+ * whose three buttons are as wide as its text. With no help engine, WinHelpA
+ * closes and places its help quietly and TRUE, and for a command that would
+ * show something puts up a box over the caller instead, TRUE once it is
+ * answered. One bit per rule that held, with the app_checks signature
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -159,6 +161,7 @@ __declspec(dllimport) int __stdcall KillTimer(void *hWnd, unsigned int uIDEvent)
 __declspec(dllimport) void *__stdcall GetDlgItem(void *hDlg, int nIDDlgItem);
 __declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
 __declspec(dllimport) void *__stdcall GetDC(void *hWnd);
+__declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
 __declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
 __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int x, int y);
 __declspec(dllimport) void *__stdcall SelectObject(void *hdc, void *h);
@@ -347,9 +350,9 @@ static int about_box(void *owner, void *box)
     if (GetWindowTextA(box, text, sizeof(text)) == 0 || !same(text, "About Fixture")) {
         return 0;
     }
-    if (icon == 0 || SendMessageA(icon, STM_GETICON, 0, 0) == 0 ||
-        !GetWindowRect(icon, &icon_rect) || icon_rect.right - icon_rect.left != ICON_SIZE ||
-        icon_rect.bottom - icon_rect.top != ICON_SIZE) {
+    if (icon == 0 || IsWindowVisible(icon) || SendMessageA(icon, STM_GETICON, 0, 0) != 0 ||
+        !GetWindowRect(icon, &icon_rect) || icon_rect.right != icon_rect.left ||
+        icon_rect.bottom != icon_rect.top || !icon_shown(box)) {
         return 0;
     }
 
