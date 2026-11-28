@@ -12,6 +12,7 @@
 #include "process.h"
 #include "shared_objects.h"
 #include "thread.h"
+#include "toolhelp.h"
 
 static bool names_object(win32_handle_type_t type)
 {
@@ -43,6 +44,9 @@ static void release_console(const Win32HandleEntry *entry)
     }
     if (entry->type == Win32HandleFind) {
         file_object_release(entry->object);
+    }
+    if (entry->type == Win32HandleSnapshot) {
+        toolhelp_release(entry->object);
     }
 }
 
@@ -285,12 +289,13 @@ static void hold_entry(const Win32HandleEntry *entry)
  * Only what any process may hold is copied: a standard device is the
  * process's own, so a value naming one is refused rather than handed to a
  * table that would outlive it (PROVISIONAL). A console's handles are copied
- * as any object's (PROVISIONAL). A search is no object of the system's and
- * is never copied (PROVISIONAL).
+ * as any object's (PROVISIONAL). A search, and a Toolhelp snapshot, are no
+ * objects of the system's and are never copied (PROVISIONAL).
  */
 static bool shareable(const Win32HandleEntry *entry)
 {
-    return !names_device(entry->type) && entry->type != Win32HandleFind;
+    return !names_device(entry->type) && entry->type != Win32HandleFind &&
+           entry->type != Win32HandleSnapshot;
 }
 
 uint32_t handle_table_duplicate(ProcessHandles *handles, uint32_t handle)

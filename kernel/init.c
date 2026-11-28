@@ -43,6 +43,7 @@
 #include "syscall.h"
 #include "system_dlls.h"
 #include "thread.h"
+#include "toolhelp.h"
 #include "tss.h"
 
 /* Long enough for a host path on QEMU's direct path plus a few words. */
@@ -362,7 +363,7 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
     if (!shared_objects_boot(&boot->allocator, kernel32_mapping_teardown) ||
         !atoms_boot(&boot->allocator) || !thread_sections_boot(&boot->allocator) ||
         !consoles_boot(&boot->allocator) || !components_boot(&boot->allocator) ||
-        !process_paths_boot(&boot->allocator)) {
+        !process_paths_boot(&boot->allocator) || !toolhelp_boot(&boot->allocator)) {
         panic("the machine's object table could not be made");
     }
     report("registry", registry_boot(&boot->allocator));

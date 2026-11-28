@@ -553,6 +553,7 @@ static process_spawn_error_t build_child(const ProcessChildRequest *request,
     }
 
     process_set_program_made(child);
+    process_set_parent(child, parent);
     process_set_error_mode_of(child, request->error_mode);
     process_start_in_directories(child,
                                  request->directory != NULL ? request->directory

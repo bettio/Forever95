@@ -359,7 +359,10 @@ extern "C" {
     X(FindFirstChangeNotificationA, 12, 248)                                                       \
     X(FindNextChangeNotification, 4, 252)                                                          \
     X(FindCloseChangeNotification, 4, 247)                                                         \
-    X(GetDiskFreeSpaceExA, 16, 316)
+    X(GetDiskFreeSpaceExA, 16, 316)                                                                \
+    X(CreateToolhelp32Snapshot, 8, 179)                                                            \
+    X(Process32First, 8, 557)                                                                      \
+    X(Process32Next, 8, 558)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

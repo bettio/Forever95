@@ -130,6 +130,11 @@ Win32Process *process_find_running(uint32_t pid);
  */
 void process_set_program_made(Win32Process *process);
 
+/**
+ * @brief Remember which process started this one, for Toolhelp's snapshot
+ */
+void process_set_parent(Win32Process *process, const Win32Process *parent);
+
 struct FileObject;
 
 /* The program's file and each static DLL's: the program and PE_MAX_IMPORT_DLLS more. */
@@ -261,6 +266,26 @@ size_t process_count(void);
  * @brief How many processes have not ended yet
  */
 size_t process_running_count(void);
+
+/* What Toolhelp's snapshot keeps of a running program (ADR-232). */
+typedef struct
+{
+    uint32_t pid;
+    uint32_t parent_pid;
+    uint32_t threads;
+    uint32_t priority_class;
+    uint32_t image_base;
+    char path[FILE_PATH_MAX];
+} ProcessFacts;
+
+/**
+ * @brief The running programs, components left out, in the pool's order
+ *
+ * @param facts Where each program's facts go
+ * @param capacity How many fit there
+ * @return How many were written
+ */
+size_t process_list_programs(ProcessFacts *facts, size_t capacity);
 
 /*
  * The accessors without a process argument are for the current process

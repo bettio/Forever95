@@ -222,6 +222,9 @@ BOOL WINAPI k32_GetDiskFreeSpaceA(const char *lpRootPathName, DWORD *lpSectorsPe
 
 BOOL WINAPI k32_GetDiskFreeSpaceExA(const char *lpDirectoryName, void *lpFreeBytesAvailableToCaller,
                                     void *lpTotalNumberOfBytes, void *lpTotalNumberOfFreeBytes);
+DWORD WINAPI k32_CreateToolhelp32Snapshot(DWORD dwFlags, DWORD th32ProcessID);
+BOOL WINAPI k32_Process32First(DWORD hSnapshot, void *lppe);
+BOOL WINAPI k32_Process32Next(DWORD hSnapshot, void *lppe);
 
 DWORD WINAPI k32_GetLogicalDrives(void);
 

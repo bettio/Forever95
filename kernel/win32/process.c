@@ -54,6 +54,8 @@ struct Win32Process
      * controller reaps what it started itself, after reading it (ADR-168).
      */
     bool program_made;
+    /* The process that started it, 0 for one the kernel did. */
+    uint32_t parent_pid;
     /* Its threads, space and handles are gone; the slot stays while anything names it. */
     bool released;
     uint32_t exit_code;
@@ -601,6 +603,37 @@ size_t process_running_count(void)
         if (process_pool.slots[i].state != ProcessSlotFree && processes[i].running) {
             count++;
         }
+    }
+
+    return count;
+}
+
+size_t process_list_programs(ProcessFacts *facts, size_t capacity)
+{
+    size_t count = 0;
+
+    for (size_t i = 0; i < PROCESS_POOL_SIZE && count < capacity; i++) {
+        Win32Process *process = &processes[i];
+
+        if (process_pool.slots[i].state == ProcessSlotFree || !process->running ||
+            process->component != NULL) {
+            continue;
+        }
+
+        ProcessFacts *fact = &facts[count++];
+        const char *path = process_env_module_path(process_env_of(process));
+        size_t length = strlen(path);
+
+        fact->pid = process_id(process);
+        fact->parent_pid = process->parent_pid;
+        fact->threads = thread_count_of(process);
+        fact->priority_class = process->priority_class;
+        fact->image_base = process->image_base;
+        if (length >= sizeof(fact->path)) {
+            length = sizeof(fact->path) - 1;
+        }
+        memcpy(fact->path, path, length);
+        fact->path[length] = '\0';
     }
 
     return count;
@@ -1403,6 +1436,11 @@ Win32Process *process_find_running(uint32_t pid)
 void process_set_program_made(Win32Process *process)
 {
     process->program_made = true;
+}
+
+void process_set_parent(Win32Process *process, const Win32Process *parent)
+{
+    process->parent_pid = process_id(parent);
 }
 
 /*

@@ -95,9 +95,10 @@ static void test_valid_image(void)
  * GetVolumeInformationA, GetShortPathNameA and CopyFileA, the profile
  * calls' sections and GetWindowsDirectoryA, _hread, _hwrite and
  * GetSystemDirectoryA, the temporary files' calls, SearchPathA and OpenFile,
- * FormatMessageA, GetComputerNameA and the four priority calls.
+ * FormatMessageA, GetComputerNameA, the four priority calls and Toolhelp's
+ * process snapshot.
  */
-#define K32_IMAGE_SHA256 "507900d60dd446ab0020acbda750015189f86ae4e8b3bdf4b7b866d0155e8ea5"
+#define K32_IMAGE_SHA256 "01e4d4a1d0ee18a5f6d60d7aa2c6fd701c4ff47f298a71e2410d542681665cea"
 
 static void test_bytes_pinned(void)
 {

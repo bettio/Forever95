@@ -4067,6 +4067,37 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "FAIL_REASON:"
             "PANIC:")
 
+    # Toolhelp's process snapshot (ADR-232), as SHOTSV5 reads it: the program
+    # itself, a child it started, a snapshot frozen at its call, the entry's
+    # sizes as Windows 95's Process32First takes them, the walk's end, and a
+    # closed snapshot.
+    forever95_build_pe_fixture(
+        NAME app_k32_toolhelp
+        SOURCE app_k32_toolhelp.c
+        DEF kernel32_k32_toolhelp.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_K32_TOOLHELP_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.toolhelp
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_K32_TOOLHELP_FIXTURE}"
+        LABELS "win32;process"
+        TIMEOUT 30
+        EXPECT
+            "TEST_BEGIN: k32.toolhelp"
+            "CHECK: toolhelp_self PASS"
+            "CHECK: toolhelp_child PASS"
+            "CHECK: toolhelp_frozen PASS"
+            "CHECK: toolhelp_sizes PASS"
+            "CHECK: toolhelp_end PASS"
+            "CHECK: toolhelp_closed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
     # C1: anonymous file mappings in the shared arena, as Q42SYS saw Windows 95
     # place, count and refuse them.
     forever95_build_pe_fixture(

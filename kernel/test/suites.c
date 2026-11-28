@@ -150,6 +150,7 @@
 #define K32_PROCSETUP_SUITE "k32.procsetup"
 #define K32_SYSMISC_SUITE "k32.sysmisc"
 #define K32_EVENTS_SUITE "k32.events"
+#define K32_TOOLHELP_SUITE "k32.toolhelp"
 #define K32_MAPPING_SUITE "k32.mapping"
 #define K32_ATOMS_SUITE "k32.atoms"
 #define K32_ORDINALS_SUITE "k32.ordinals"
@@ -4200,6 +4201,18 @@ static void run_events_checks(const SuiteContext *context)
 
     run_self_checking_application(context, events_checks,
                                   sizeof(events_checks) / sizeof(events_checks[0]));
+}
+
+static void run_toolhelp_checks(const SuiteContext *context)
+{
+    static const AppCheck toolhelp_checks[] = {
+        {"toolhelp_self", APP_K32_TOOLHELP_SELF},     {"toolhelp_child", APP_K32_TOOLHELP_CHILD},
+        {"toolhelp_frozen", APP_K32_TOOLHELP_FROZEN}, {"toolhelp_sizes", APP_K32_TOOLHELP_SIZES},
+        {"toolhelp_end", APP_K32_TOOLHELP_END},       {"toolhelp_closed", APP_K32_TOOLHELP_CLOSED},
+    };
+
+    run_self_checking_application(context, toolhelp_checks,
+                                  sizeof(toolhelp_checks) / sizeof(toolhelp_checks[0]));
 }
 
 static void run_mapping_checks(const SuiteContext *context)
@@ -10086,6 +10099,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_sysmisc_checks(context);
     } else if (strcmp(name, K32_EVENTS_SUITE) == 0) {
         run_events_checks(context);
+    } else if (strcmp(name, K32_TOOLHELP_SUITE) == 0) {
+        run_toolhelp_checks(context);
     } else if (strcmp(name, K32_MAPPING_SUITE) == 0) {
         run_mapping_checks(context);
     } else if (strcmp(name, K32_ATOMS_SUITE) == 0) {

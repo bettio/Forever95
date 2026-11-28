@@ -63,7 +63,9 @@ typedef enum
     Win32HandleMutex,
     Win32HandleSemaphore,
     /* A watch on a folder (ADR-224). */
-    Win32HandleChange
+    Win32HandleChange,
+    /* Toolhelp's snapshot of the running programs (ADR-232), which no other handle names. */
+    Win32HandleSnapshot
 } win32_handle_type_t;
 
 typedef struct

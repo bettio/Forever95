@@ -290,6 +290,7 @@ add_library(forever95_core OBJECT
     kernel/win32/kernel32/thread.c
     kernel/win32/kernel32/wait_many.c
     kernel/win32/kernel32/change.c
+    kernel/win32/kernel32/toolhelp.c
     kernel/win32/change_watch.c
     kernel/win32/kernel32/time.c
     kernel/win32/kernel32/disk.c

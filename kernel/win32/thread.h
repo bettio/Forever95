@@ -234,6 +234,11 @@ __attribute__((noreturn)) void thread_return(uint32_t exit_code);
  */
 bool thread_others_live(const Win32Process *process, const Thread *thread);
 
+/**
+ * @brief How many of a process's threads have not ended, blocked and parked ones included
+ */
+uint32_t thread_count_of(const Win32Process *process);
+
 /* The wait thread_wait_for_end makes when it is given no deadline. */
 #define THREAD_NO_DEADLINE 0U
 

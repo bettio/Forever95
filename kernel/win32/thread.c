@@ -521,6 +521,22 @@ bool thread_others_live(const Win32Process *process, const Thread *thread)
     return false;
 }
 
+uint32_t thread_count_of(const Win32Process *process)
+{
+    uint32_t count = 0;
+
+    for (size_t i = 0; i < THREAD_POOL_SIZE; i++) {
+        const Thread *thread = &thread_pool.threads[i];
+
+        if (thread->process == process && thread->state != ThreadFree &&
+            thread->state != ThreadTerminated) {
+            count++;
+        }
+    }
+
+    return count;
+}
+
 bool thread_wait_for_end(Thread *target, uint32_t ticks)
 {
     ThreadWait *wait = &current_thread->wait;
