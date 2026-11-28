@@ -72,6 +72,9 @@ void folder_window_loop(HWND window);
  */
 void folder_window_told(HWND window, const FolderChange *change);
 
+/* @p window's folder read again within the two seconds its own changes take, from any thread. */
+void folder_window_reread(HWND window);
+
 /* What a folder window's SHELLDLL_DefView hears, the desktop's procedure handing it over. */
 LRESULT folder_view_message(HWND view, UINT message, WPARAM wparam, LPARAM lparam);
 

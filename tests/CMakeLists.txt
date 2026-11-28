@@ -13670,6 +13670,43 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The Recycle Bin's window (ADR-227, ADR-229): Details with its five
+    # columns, items deleted meanwhile, Restore, Delete and Empty with their
+    # boxes, and the desktop's bin offering Empty only while full.
+    forever95_build_pe_fixture(
+        NAME app_gui_recycle_window
+        SOURCE app_gui_recycle_window.c
+        DEF kernel32_gui_recycle_window.def
+        LIBRARIES user32_gui_recycle_window.def shell32_gui_recycle_window.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_recycle_window_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.recycle_window
+        APP "${gui_recycle_window_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_SHELL_PROGRAM}" "${folders_test_disk}"
+        TIMEOUT 120
+        LABELS "gui;component"
+        EXPECT
+            "TEST_BEGIN: gui.recycle_window"
+            "CHECK: recycle_window_opened PASS"
+            "CHECK: recycle_window_listed PASS"
+            "CHECK: recycle_window_desktop PASS"
+            "CHECK: recycle_window_restored PASS"
+            "CHECK: recycle_window_deleted PASS"
+            "CHECK: recycle_window_emptied PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # SHELL.EXE's desktop with the desktop folder's files: shown, renamed with
     # F2, a new folder made and renamed, one sent to the Recycle Bin, Auto
     # Arrange set (ADR-220).

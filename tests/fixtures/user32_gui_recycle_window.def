@@ -1,0 +1,14 @@
+LIBRARY USER32.dll
+EXPORTS
+WaitForInputIdle@8
+FindWindowA@8
+FindWindowExA@16
+IsWindowVisible@4
+GetWindowLongA@8
+ClientToScreen@8
+SendMessageA@16
+PostMessageA@16
+GetMenuState@12
+mouse_event@20
+keybd_event@16
+SetWindowPos@28

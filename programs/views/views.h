@@ -336,6 +336,9 @@ void listview_choose(HWND list, int item);
 /** @brief An item's label replaced, laid out and drawn again */
 void listview_set_text(HWND list, int item, const char *text);
 
+/** @brief An item's icon replaced and drawn again, as the desktop's bin turns full or empty */
+void listview_set_icon(HWND list, int item, HICON icon);
+
 /** @brief An item's label box, in the list's client, for an edit put over it */
 BOOL listview_label_rect(HWND list, int item, RECT *rect);
 

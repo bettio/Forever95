@@ -57,8 +57,20 @@ enum
     MENU_DELETE,
     MENU_NEW_FOLDER,
     MENU_NEW_TEXT,
-    MENU_AUTO_ARRANGE
+    MENU_AUTO_ARRANGE,
+    MENU_EMPTY_BIN
 };
+
+/* The bin's DefaultIcon, ",32" full and ",31" empty, as the kernel's SHELL32 keeps it (ADR-229). */
+#define BIN_ICON_KEY "CLSID\\{645FF040-5081-101B-9F08-00AA002F954E}\\DefaultIcon"
+#define BIN_FULL_INDEX 32UL
+#define SHELL_BIN_EMPTY 0xF01CUL
+#define HKEY_CLASSES_ROOT ((HKEY) 0x80000000UL)
+#define REG_SZ 1UL
+/* What SHELL32 tells the shell (ADR-228): SHChangeNotify's change, its event first. */
+#define COPYDATA_CHANGE 3UL
+#define SHCNE_UPDATEIMAGE 0x00008000UL
+#define SHCNF_DWORD 0x0003UL
 /* A refused name's edit opened again, after its box (SW7:73, 137). */
 #define WM_EDIT_AGAIN (WM_USER + 1)
 #define WM_USER 0x0400U
@@ -114,6 +126,8 @@ typedef struct
 static HWND desktop;
 static HWND view;
 static HWND list;
+static HINSTANCE desktop_instance;
+static BOOL bin_full;
 static BOOL merge_due;
 static UINT activate_shell;
 
@@ -234,6 +248,8 @@ static void open_item(int item)
 
     if (listview_data(list, item) == DESKTOP_COMPUTER) {
         shell_folders_open(FOLDER_DRIVES, SW_SHOWNORMAL, FALSE);
+    } else if (listview_data(list, item) == DESKTOP_BIN) {
+        shell_folders_open(FOLDER_BIN, SW_SHOWNORMAL, FALSE);
     } else if (file != 0 && file->folder && file_path(file, path)) {
         shell_folders_open(path, SW_SHOWNORMAL, FALSE);
     } else if (file != 0 && file_path(file, path)) {
@@ -360,6 +376,58 @@ static int WINAPI compare_items(LPARAM first, LPARAM second, LPARAM how)
     return order != 0 ? order : compare_names(a, b);
 }
 
+static DWORD private_call(DWORD id, DWORD first, DWORD second)
+{
+    __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(first), "+d"(second) : : "memory");
+
+    return id;
+}
+
+/* The bin's item drawn full or empty. */
+static void show_bin(BOOL full)
+{
+    int items = (int) SendMessageA(list, LVM_GETITEMCOUNT, 0, 0);
+
+    bin_full = full;
+    for (int index = 0; index < items; index++) {
+        if (listview_data(list, index) == DESKTOP_BIN) {
+            listview_set_icon(list, index,
+                              LoadIconA(desktop_instance, MAKEINTRESOURCEA(full ? SHELL_ICON_BIN_FULL
+                                                                                : SHELL_ICON_BIN)));
+        }
+    }
+}
+
+/* Whether the bin is full, by its DefaultIcon's index (Q98SHL3 dicon). */
+static BOOL bin_holds_something(void)
+{
+    char value[MAX_PATH];
+    DWORD type = 0;
+    DWORD size = sizeof(value);
+    HKEY key;
+    int length;
+    BOOL full = FALSE;
+
+    if (RegOpenKeyA(HKEY_CLASSES_ROOT, BIN_ICON_KEY, &key) != 0) {
+        return FALSE;
+    }
+    if (RegQueryValueExA(key, "", 0, &type, (BYTE *) value, &size) == 0 && type == REG_SZ) {
+        length = text_length(value);
+        full = length >= 3 && value[length - 3] == ',' && value[length - 2] == '3' &&
+               value[length - 1] == '2';
+    }
+    RegCloseKey(key);
+
+    return full;
+}
+
+/* Empty Recycle Bin, as the bin's own (ADR-229): its box owned by the desktop. */
+static void empty_bin(void)
+{
+    private_call(SHELL_BIN_EMPTY, (DWORD) desktop, 0);
+    show_bin(bin_holds_something());
+}
+
 static void command(UINT chosen, int item)
 {
     LONG style = GetWindowLongA(list, -16);
@@ -394,6 +462,9 @@ static void command(UINT chosen, int item)
         break;
     case MENU_AUTO_ARRANGE:
         SetWindowLongA(list, -16, style ^ (LONG) LVS_AUTOARRANGE);
+        break;
+    case MENU_EMPTY_BIN:
+        empty_bin();
         break;
     default:
         break;
@@ -431,9 +502,10 @@ static HMENU item_menu(int item)
         AppendMenuA(menu, ROW_UNBUILT, MENU_UNBUILT, "Create &Shortcut");
         AppendMenuA(menu, ROW_UNBUILT, MENU_UNBUILT, "Rena&me");
     } else {
-        AppendMenuA(menu, ROW_UNBUILT, MENU_OPEN, "&Open");
+        /* Empty Recycle Bin is grayed while the bin is empty (SD:194-201). */
+        AppendMenuA(menu, MF_STRING, MENU_OPEN, "&Open");
         AppendMenuA(menu, ROW_UNBUILT, MENU_UNBUILT, "&Explore");
-        AppendMenuA(menu, ROW_UNBUILT, MENU_UNBUILT, "Empty Recycle &Bin");
+        AppendMenuA(menu, bin_full ? MF_STRING : ROW_UNBUILT, MENU_EMPTY_BIN, "Empty Recycle &Bin");
         AppendMenuA(menu, MF_SEPARATOR, 0, 0);
         AppendMenuA(menu, ROW_UNBUILT, MENU_UNBUILT, "Create &Shortcut");
     }
@@ -666,7 +738,21 @@ static LRESULT WINAPI desktop_procedure(HWND hwnd, UINT message, WPARAM wparam, 
     }
     /* A folder ShellExecuteA opens, which the kernel's SHELL32 hands over (ADR-228). */
     if (message == WM_COPYDATA) {
-        return shell_folders_copydata((const COPYDATASTRUCT *) lparam);
+        const COPYDATASTRUCT *copy = (const COPYDATASTRUCT *) lparam;
+        const DWORD *words = (const DWORD *) copy->lpData;
+
+        /* The bin turned full or empty: its DefaultIcon's index (SHCNE_UPDATEIMAGE). */
+        if (copy->dwData == COPYDATA_CHANGE && copy->cbData >= 3 * sizeof(DWORD) &&
+            words[0] == SHCNE_UPDATEIMAGE && (words[1] & 0xFFUL) == SHCNF_DWORD) {
+            HWND bin = shell_folders_window(FOLDER_BIN);
+
+            show_bin(words[2] == BIN_FULL_INDEX);
+            if (bin != 0) {
+                folder_window_reread(bin);
+            }
+            return TRUE;
+        }
+        return shell_folders_copydata(copy);
     }
 
     return DefWindowProcA(hwnd, message, wparam, lparam);
@@ -727,8 +813,10 @@ BOOL shell_desktop_make(HINSTANCE instance, const RECT *work)
 
     listview_add(list, "My Computer", LoadIconA(instance, MAKEINTRESOURCEA(SHELL_ICON_COMPUTER)),
                  DESKTOP_COMPUTER);
+    desktop_instance = instance;
     listview_add(list, "Recycle Bin", LoadIconA(instance, MAKEINTRESOURCEA(SHELL_ICON_BIN)),
                  DESKTOP_BIN);
+    show_bin(bin_holds_something());
     add_folder_files();
     /* At rest My Computer has the focus, not the selection (SD:27). */
     SendMessageA(list, LVM_SETITEMSTATE, 0, (LPARAM) focus);

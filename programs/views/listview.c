@@ -1762,6 +1762,17 @@ void listview_set_text(HWND window, int item, const char *text)
     redraw_item(list, item);
 }
 
+void listview_set_icon(HWND window, int item, HICON icon)
+{
+    ListView *list = list_of(window);
+
+    if (list == 0 || item < 0 || item >= list->count) {
+        return;
+    }
+    list->items[item].icon = icon;
+    redraw_item(list, item);
+}
+
 BOOL listview_label_rect(HWND window, int item, RECT *rect)
 {
     ListView *list = list_of(window);

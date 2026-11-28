@@ -171,7 +171,7 @@ if(FOREVER95_WIN95_ASSETS AND EXISTS "${shell_win95}/MANIFEST")
     set(shell_rc_lines)
     foreach(picture IN ITEMS "1:computer" "2:computer" "3:bin" "4:programs" "5:documents"
                              "6:settings" "7:help" "8:run" "9:shutdown" "10:folder"
-                             "11:document" "12:taskbar")
+                             "11:document" "12:taskbar" "13:binfull")
         string(REPLACE ":" ";" parts "${picture}")
         list(GET parts 0 number)
         list(GET parts 1 name)
@@ -186,7 +186,8 @@ else()
     set(shell_rc_lines "1 ICON \"${shell_icon}\"\n")
     foreach(picture IN ITEMS "2:computer:shell" "3:bin:shell" "4:folder:files" "5:document:files"
                              "6:shell:shell" "7:document:files" "8:shell:shell" "9:computer:shell"
-                             "10:folder:files" "11:document:files" "12:shell:shell")
+                             "10:folder:files" "11:document:files" "12:shell:shell"
+                             "13:binfull:shell")
         string(REPLACE ":" ";" parts "${picture}")
         list(GET parts 0 number)
         list(GET parts 1 art_name)

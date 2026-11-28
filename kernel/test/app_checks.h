@@ -1568,6 +1568,14 @@
 #define APP_FOLDER_REFRESH_DESKTOP 0x0010
 #define APP_FOLDER_REFRESH_PROMPT 0x0020
 
+/* gui.recycle_window, one bit per check of the Recycle Bin's window and the desktop's bin. */
+#define APP_RECYCLE_WINDOW_OPENED 0x0001
+#define APP_RECYCLE_WINDOW_LISTED 0x0002
+#define APP_RECYCLE_WINDOW_DESKTOP 0x0004
+#define APP_RECYCLE_WINDOW_RESTORED 0x0008
+#define APP_RECYCLE_WINDOW_DELETED 0x0010
+#define APP_RECYCLE_WINDOW_EMPTIED 0x0020
+
 /* shell.bin_verbs, one bit per check of the Recycle Bin's private calls (ADR-229). */
 #define APP_BIN_VERBS_LIST 0x0001
 #define APP_BIN_VERBS_RESTORE 0x0002

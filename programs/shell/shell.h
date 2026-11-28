@@ -63,6 +63,8 @@ typedef struct
 #define SHELL_ICON_FOLDER 10
 #define SHELL_ICON_DOCUMENT 11
 #define SHELL_ICON_TASKBAR 12
+/* The Recycle Bin with something in it. */
+#define SHELL_ICON_BIN_FULL 13
 
 /* Windows 95's Start logo and banner, which only a build with its assets holds. */
 #define SHELL_BITMAP_LOGO 1

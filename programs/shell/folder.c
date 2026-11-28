@@ -42,6 +42,13 @@
  * tells of them, at the same pace; F5 reads the folder again at once; and a
  * window whose folder goes closes itself (98N1-98N4).
  *
+ * The Recycle Bin's window lists what the kernel's SHELL32 keeps there
+ * (ADR-229), in Details by name: Name, Original Location, Date Deleted, Type
+ * and Size in whole KB of the file itself (R11 C2 §8, §12). Restore puts an
+ * item back, Delete removes it for good and Empty Recycle Bin all of them,
+ * each asking as Windows 95 asks; it follows C:\RECYCLED as a folder window
+ * its folder.
+ *
  * Closed, it keeps its place, view, sort and status bar in its stream, and
  * a file folder's column widths in DirectoryCols (streams.c); it opens
  * again so. A folder with nothing kept opens in large icons with its status
@@ -90,6 +97,42 @@
 /* The Recycle Bin's window opens 210x201 whatever it holds (SB2:37). */
 #define BIN_WIDTH 210
 #define BIN_HEIGHT 201
+
+/* The Recycle Bin's private calls (ADR-229), and what they take and give. */
+#define SHELL_BIN_LIST 0xF019UL
+#define SHELL_BIN_RESTORE 0xF01AUL
+#define SHELL_BIN_DELETE 0xF01BUL
+#define SHELL_BIN_EMPTY 0xF01CUL
+#define BIN_ITEMS_MAX 64
+#define BIN_FOLDER "C:\\RECYCLED"
+#define COMMAND_EMPTY_BIN 29298
+/* Restore's id was not measured (PROVISIONAL). */
+#define COMMAND_RESTORE 29299
+#define COMMAND_BY_ORIGIN 29239
+#define COMMAND_BY_DELETED 29240
+
+typedef struct
+{
+    char path[MAX_PATH];
+    DWORD drive;
+    DWORD index;
+    DWORD time_low;
+    DWORD time_high;
+    DWORD size;
+} BinItem;
+
+typedef struct
+{
+    DWORD drive;
+    DWORD index;
+} BinPick;
+
+typedef struct
+{
+    HWND owner;
+    DWORD count;
+    BinPick picks[BIN_ITEMS_MAX];
+} BinRequest;
 
 /* The commands Explorer's menus and toolbar give (SW11, SW12; R11 C1 §11-12). */
 #define COMMAND_LARGE_ICONS 28713
@@ -194,6 +237,10 @@ typedef struct
     char type[80];
     /* Found again by the last merge. */
     BOOL seen;
+    /* A bin item's: the folder it came from, and its drive and number in the bin. */
+    char origin[MAX_PATH];
+    DWORD bin_drive;
+    DWORD bin_index;
     /* Whether its type is registered: an unregistered one opens with Open With... (SW11). */
     BOOL registered;
     /* A drive's room, in all and free (GetDiskFreeSpaceExA, SW6:69-72). */
@@ -260,6 +307,7 @@ typedef struct
 
 static void lay_out(Folder *folder);
 static void open_item(Folder *folder, int index);
+static const char *extension_of(const char *name);
 
 static Folder *folder_of(HWND window)
 {
@@ -469,6 +517,81 @@ static void sort_items(Folder *folder)
     }
 }
 
+static DWORD private_call(DWORD id, DWORD first, DWORD second)
+{
+    __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(first), "+d"(second) : : "memory");
+
+    return id;
+}
+
+/*
+ * The bin's items (SHOTSB5:item|f=bin): named as SHELL32 names a file of that
+ * name, typed as its type, pictured as its copy in the bin, sized as it is.
+ */
+static void fill_bin(Folder *folder)
+{
+    BinItem *listed = HeapAlloc(GetProcessHeap(), 0, BIN_ITEMS_MAX * sizeof(BinItem));
+    DWORD count = listed != 0 ? private_call(SHELL_BIN_LIST, (DWORD) listed,
+                                             BIN_ITEMS_MAX * sizeof(BinItem))
+                              : 0;
+
+    for (DWORD index = 0; index < count && index < BIN_ITEMS_MAX; index++) {
+        const BinItem *kept = &listed[index];
+        FolderItem *item = HeapAlloc(GetProcessHeap(), 0, sizeof(FolderItem));
+        const char *name = kept->path;
+        const char *extension;
+        char copy[MAX_PATH];
+        SHFILEINFOA info;
+        int length;
+
+        if (item == 0) {
+            continue;
+        }
+        for (const char *at = kept->path; *at != '\0'; at++) {
+            if (*at == '\\') {
+                name = at + 1;
+            }
+        }
+        lstrcpynA(item->name, name, MAX_PATH);
+        lstrcpynA(item->origin, kept->path, MAX_PATH);
+        length = (int) (name - kept->path);
+        item->origin[length > 3 ? length - 1 : length] = '\0';
+        info.szDisplayName[0] = '\0';
+        info.szTypeName[0] = '\0';
+        SHGetFileInfoA(kept->path, FILE_ATTRIBUTE_NORMAL, &info, sizeof(info),
+                       SHGFI_USEFILEATTRIBUTES | SHGFI_DISPLAYNAME | SHGFI_TYPENAME);
+        lstrcpynA(item->shown, info.szDisplayName[0] != '\0' ? info.szDisplayName : name,
+                  MAX_PATH);
+        lstrcpynA(item->type, info.szTypeName, sizeof(item->type));
+        item->registered = info.szTypeName[0] != '\0' &&
+                           info.szTypeName[text_length(info.szTypeName) - 1] != ' ';
+        type_shown(item->type);
+        item->folder = FALSE;
+        item->attributes = FILE_ATTRIBUTE_NORMAL;
+        item->size_low = kept->size;
+        item->size_high = 0;
+        item->written.dwLowDateTime = kept->time_low;
+        item->written.dwHighDateTime = kept->time_high;
+        item->total_low = 0;
+        item->total_high = 0;
+        item->free_low = 0;
+        item->free_high = 0;
+        item->bin_drive = kept->drive;
+        item->bin_index = kept->index;
+        extension = extension_of(name);
+        wsprintfA(copy, "%c:\\RECYCLED\\D%c%u%s", (char) ('A' + kept->drive),
+                  (char) ('A' + kept->drive), kept->index, extension != 0 ? extension : "");
+        item->icon = shell_icon_of(copy);
+        add_size(folder, kept->size, 0);
+        if (!hold(folder, item)) {
+            HeapFree(GetProcessHeap(), 0, item);
+        }
+    }
+    if (listed != 0) {
+        HeapFree(GetProcessHeap(), 0, listed);
+    }
+}
+
 static void fill(Folder *folder)
 {
     folder->count = 0;
@@ -479,8 +602,10 @@ static void fill(Folder *folder)
         fill_drives(folder);
     } else if (folder->kind == FolderFiles) {
         fill_files(folder);
+    } else {
+        fill_bin(folder);
     }
-    if (folder->kind == FolderFiles) {
+    if (folder->kind != FolderDrives) {
         sort_items(folder);
     }
 }
@@ -498,7 +623,10 @@ static void free_items(Folder *folder)
     folder->capacity = 0;
 }
 
-/* The status bar: its objects and, for files, their bytes, hidden ones included (SW6). */
+/*
+ * The status bar: its objects and, for files and the bin's, their bytes,
+ * hidden ones included (SW6; the bin's "14.0KB", B18).
+ */
 static void show_status(Folder *folder)
 {
     char text[FOLDER_TEXT_SIZE];
@@ -506,7 +634,7 @@ static void show_status(Folder *folder)
     folder_text_objects((DWORD) folder->count, (DWORD) folder->hidden, FALSE, text);
     SendMessageA(folder->status, SB_SETTEXTA, 0, (LPARAM) text);
     text[0] = '\0';
-    if (folder->kind == FolderFiles) {
+    if (folder->kind != FolderDrives) {
         folder_text_size(folder->total_low, folder->total_high, text);
     }
     SendMessageA(folder->status, SB_SETTEXTA, 1, (LPARAM) text);
@@ -524,14 +652,23 @@ static const FolderColumn file_columns[] = {
     {"Name", 120, FALSE}, {"Size", 60, TRUE}, {"Type", 120, FALSE}, {"Modified", 120, FALSE}};
 static const FolderColumn drive_columns[] = {
     {"Name", 120, FALSE}, {"Type", 150, FALSE}, {"Total Size", 90, TRUE}, {"Free Space", 90, TRUE}};
+/* The bin's (SHOTSB5:shothi|f=bin). */
+static const FolderColumn bin_columns[] = {{"Name", 120, FALSE},
+                                           {"Original Location", 120, FALSE},
+                                           {"Date Deleted", 108, FALSE},
+                                           {"Type", 120, FALSE},
+                                           {"Size", 48, TRUE}};
 
 static void add_columns(Folder *folder)
 {
-    const FolderColumn *columns = folder->kind == FolderDrives ? drive_columns : file_columns;
+    const FolderColumn *columns = folder->kind == FolderDrives ? drive_columns
+                                  : folder->kind == FolderBin  ? bin_columns
+                                                               : file_columns;
+    int count = folder->kind == FolderBin ? 5 : FOLDER_COLUMNS;
     int widths[FOLDER_COLUMNS];
     BOOL shared = folder->kind == FolderFiles && folder_columns_read(widths);
 
-    for (int index = 0; index < FOLDER_COLUMNS; index++) {
+    for (int index = 0; index < count; index++) {
         LV_COLUMN column;
 
         column.mask = LVCF_FMT | LVCF_WIDTH | LVCF_TEXT | LVCF_SUBITEM;
@@ -565,6 +702,19 @@ static void sub_texts(Folder *folder, int index, const FolderItem *item)
         set_text(folder->list, index, 2, text);
         folder_text_size(item->free_low, item->free_high, text);
         set_text(folder->list, index, 3, text);
+        return;
+    }
+    if (folder->kind == FolderBin) {
+        set_text(folder->list, index, 1, item->origin);
+        text[0] = '\0';
+        if (FileTimeToLocalFileTime(&item->written, &local) &&
+            FileTimeToSystemTime(&local, &when)) {
+            folder_text_date(when.wYear, when.wMonth, when.wDay, when.wHour, when.wMinute, text);
+        }
+        set_text(folder->list, index, 2, text);
+        set_text(folder->list, index, 3, item->type);
+        folder_text_kilobytes(item->size_low, item->size_high, text);
+        set_text(folder->list, index, 4, text);
         return;
     }
     text[0] = '\0';
@@ -615,6 +765,19 @@ static int WINAPI compare_items(LPARAM first, LPARAM second, LPARAM context)
 
     if (a->folder != b->folder) {
         order = a->folder ? -1 : 1;
+    } else if (folder->kind == FolderBin) {
+        /* Name, Original Location, Date Deleted (newest first by Arrange), Type, Size. */
+        if (folder->sort_column == 1) {
+            order = lstrcmpiA(a->origin, b->origin);
+        } else if (folder->sort_column == 2) {
+            order = compare_sizes(a->written.dwLowDateTime, a->written.dwHighDateTime,
+                                  b->written.dwLowDateTime, b->written.dwHighDateTime);
+            order = folder->sort_newest ? -order : order;
+        } else if (folder->sort_column == 3) {
+            order = lstrcmpiA(a->type, b->type);
+        } else if (folder->sort_column == 4) {
+            order = compare_sizes(a->size_low, a->size_high, b->size_low, b->size_high);
+        }
     } else if (folder->kind == FolderDrives) {
         if (folder->sort_column == 2) {
             order = compare_sizes(a->total_low, a->total_high, b->total_low, b->total_high);
@@ -648,7 +811,7 @@ static void sort_by(Folder *folder, int column, BOOL click)
         folder->sort_newest = FALSE;
     } else {
         folder->sort_reversed = FALSE;
-        folder->sort_newest = column == COLUMN_MODIFIED;
+        folder->sort_newest = column == (folder->kind == FolderBin ? 2 : COLUMN_MODIFIED);
     }
     folder->sort_column = column;
     SendMessageA(folder->list, LVM_SORTITEMS, (WPARAM) folder, (LPARAM) compare_items);
@@ -657,6 +820,10 @@ static void sort_by(Folder *folder, int column, BOOL click)
 /* The folder read again and shown anew, in the order it was in (View > Refresh). */
 static void reload(Folder *folder)
 {
+    /* The bin's folder comes with its first delete: watched from the first re-read after. */
+    if (folder->kind == FolderBin && folder->change == INVALID_HANDLE_VALUE) {
+        shell_folders_watch(BIN_FOLDER, folder->window, WM_FOLDER_DISK, &folder->change);
+    }
     int items = (int) SendMessageA(folder->list, LVM_GETITEMCOUNT, 0, 0);
 
     while (items-- > 0) {
@@ -1032,7 +1199,14 @@ static HMENU arrange_menu(const Folder *folder)
 {
     HMENU arrange = CreatePopupMenu();
 
-    if (folder->kind == FolderDrives) {
+    if (folder->kind == FolderBin) {
+        /* SHOTSW12 binarr. */
+        AppendMenuA(arrange, MF_STRING, COMMAND_ARRANGE_FIRST, "by &Name");
+        AppendMenuA(arrange, MF_STRING, COMMAND_BY_ORIGIN, "by &Origin");
+        AppendMenuA(arrange, MF_STRING, COMMAND_BY_DELETED, "by &Delete Date");
+        AppendMenuA(arrange, MF_STRING, COMMAND_ARRANGE_FIRST + COLUMN_TYPE, "by &Type");
+        AppendMenuA(arrange, MF_STRING, COMMAND_ARRANGE_FIRST + COLUMN_SIZE, "by &Size");
+    } else if (folder->kind == FolderDrives) {
         AppendMenuA(arrange, MF_STRING, COMMAND_ARRANGE_FIRST, "by &Drive Letter");
         AppendMenuA(arrange, MF_STRING, COMMAND_ARRANGE_FIRST + 1, "by &Type");
         AppendMenuA(arrange, MF_STRING, COMMAND_ARRANGE_FIRST + 2, "by &Size");
@@ -1232,6 +1406,95 @@ static HMENU new_menu(void)
  * item's verbs; Send To, or a drive's Format...; New in a file folder; the
  * rows every folder has; Close.
  */
+/* The column an Arrange Icons row sorts by: the bin's own five, else the id's place. */
+static int arranged_column(const Folder *folder, UINT id)
+{
+    if (folder->kind == FolderBin) {
+        return id == COMMAND_BY_ORIGIN    ? 1
+               : id == COMMAND_BY_DELETED ? 2
+               : id == COMMAND_ARRANGE_FIRST + COLUMN_TYPE ? 3
+               : id == COMMAND_ARRANGE_FIRST + COLUMN_SIZE ? 4
+                                                            : 0;
+    }
+
+    return (int) (id - COMMAND_ARRANGE_FIRST);
+}
+
+/*
+ * The bin's File (SHOTSW12 binfile): a selection's Restore, Empty Recycle
+ * Bin, grayed while the bin is empty, Delete for a selection, Close.
+ */
+static void fill_bin_menu(const Folder *folder, HMENU file)
+{
+    DWORD low;
+    DWORD high;
+    int count = selected(folder, &low, &high);
+
+    empty_menu(file);
+    if (count != 0) {
+        AppendMenuA(file, MF_STRING, COMMAND_RESTORE, "R&estore");
+        AppendMenuA(file, MF_SEPARATOR, SEPARATOR_ZERO, 0);
+    }
+    AppendMenuA(file, folder->count != 0 ? MF_STRING : ROW_UNBUILT, COMMAND_EMPTY_BIN,
+                "Empty Recycle &Bin");
+    AppendMenuA(file, MF_SEPARATOR, SEPARATOR_ZERO, 0);
+    AppendMenuA(file, ROW_UNBUILT, COMMAND_CREATE_SHORTCUT, "Create &Shortcut");
+    AppendMenuA(file, count != 0 ? MF_STRING : ROW_UNBUILT, COMMAND_DELETE, "&Delete");
+    AppendMenuA(file, ROW_UNBUILT, COMMAND_RENAME, "Rena&me");
+    AppendMenuA(file, ROW_UNBUILT, COMMAND_PROPERTIES, "P&roperties");
+    AppendMenuA(file, MF_SEPARATOR, SEPARATOR_ZERO, 0);
+    AppendMenuA(file, MF_STRING, COMMAND_CLOSE, "&Close");
+}
+
+/* A bin item's menu: Restore, Cut, Delete, Properties (unmeasured ids: the bar's). */
+static HMENU bin_item_menu(void)
+{
+    HMENU menu = CreatePopupMenu();
+
+    AppendMenuA(menu, MF_STRING, COMMAND_RESTORE, "R&estore");
+    AppendMenuA(menu, MF_SEPARATOR, SEPARATOR_ZERO, 0);
+    AppendMenuA(menu, ROW_UNBUILT, COMMAND_CUT, "Cu&t");
+    AppendMenuA(menu, MF_SEPARATOR, SEPARATOR_ZERO, 0);
+    AppendMenuA(menu, MF_STRING, COMMAND_DELETE, "&Delete");
+    AppendMenuA(menu, MF_SEPARATOR, SEPARATOR_ZERO, 0);
+    AppendMenuA(menu, ROW_UNBUILT, COMMAND_PROPERTIES, "P&roperties");
+    SetMenuDefaultItem(menu, 0, TRUE);
+
+    return menu;
+}
+
+/*
+ * The selection handed to a bin call, which asks its box owned by this window
+ * (SB4:112): Restore, Delete for good; then the bin read again.
+ */
+static void bin_call(Folder *folder, DWORD call)
+{
+    BinRequest *request = HeapAlloc(GetProcessHeap(), 0, sizeof(BinRequest));
+    int items = (int) SendMessageA(folder->list, LVM_GETITEMCOUNT, 0, 0);
+
+    if (request == 0) {
+        return;
+    }
+    request->owner = folder->window;
+    request->count = 0;
+    for (int index = 0; index < items && request->count < BIN_ITEMS_MAX; index++) {
+        const FolderItem *item = (const FolderItem *) listview_data(folder->list, index);
+
+        if (item != 0 &&
+            (SendMessageA(folder->list, LVM_GETITEMSTATE, (WPARAM) index, LVIS_SELECTED) &
+             LVIS_SELECTED) != 0) {
+            request->picks[request->count].drive = item->bin_drive;
+            request->picks[request->count].index = item->bin_index;
+            request->count++;
+        }
+    }
+    if (call == SHELL_BIN_EMPTY || request->count != 0) {
+        private_call(call, call == SHELL_BIN_EMPTY ? (DWORD) folder->window : (DWORD) request, 0);
+        reload(folder);
+    }
+    HeapFree(GetProcessHeap(), 0, request);
+}
+
 static void fill_file_menu(const Folder *folder, HMENU file)
 {
     const FolderItem *item = focused_item(folder);
@@ -1346,8 +1609,9 @@ static void context_menu(Folder *folder)
     inside = pointer;
     ScreenToClient(folder->list, &inside);
     item = listview_hit(folder->list, inside.x, inside.y);
-    menu = item >= 0 ? item_menu(folder, (const FolderItem *) listview_data(folder->list, item))
-                     : background_menu(folder);
+    menu = item >= 0 && folder->kind == FolderBin ? bin_item_menu()
+           : item >= 0 ? item_menu(folder, (const FolderItem *) listview_data(folder->list, item))
+                       : background_menu(folder);
     chosen = (UINT) TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_RIGHTBUTTON | TPM_RETURNCMD, pointer.x,
                                    pointer.y, 0, folder->window, 0);
     DestroyMenu(menu);
@@ -1716,6 +1980,11 @@ static void told(Folder *folder, const FolderChange *change)
     merge_soon(folder);
 }
 
+void folder_window_reread(HWND window)
+{
+    PostMessageA(window, WM_FOLDER_DISK, 0, 0);
+}
+
 void folder_window_told(HWND window, const FolderChange *change)
 {
     FolderChange *copy = HeapAlloc(GetProcessHeap(), 0, sizeof(FolderChange));
@@ -1789,7 +2058,17 @@ static BOOL command(Folder *folder, UINT id)
         return TRUE;
     case COMMAND_DELETE:
     case CONTEXT_DELETE:
-        delete_selected(folder, FALSE);
+        if (folder->kind == FolderBin) {
+            bin_call(folder, SHELL_BIN_DELETE);
+        } else {
+            delete_selected(folder, FALSE);
+        }
+        return TRUE;
+    case COMMAND_RESTORE:
+        bin_call(folder, SHELL_BIN_RESTORE);
+        return TRUE;
+    case COMMAND_EMPTY_BIN:
+        bin_call(folder, SHELL_BIN_EMPTY);
         return TRUE;
     case COMMAND_SELECT_ALL:
         if (select_all_asked(folder)) {
@@ -1829,7 +2108,7 @@ static BOOL command(Folder *folder, UINT id)
         return TRUE;
     }
     if (id >= COMMAND_ARRANGE_FIRST && id <= COMMAND_ARRANGE_LAST) {
-        sort_by(folder, (int) (id - COMMAND_ARRANGE_FIRST), FALSE);
+        sort_by(folder, arranged_column(folder, id), FALSE);
         SendMessageA(folder->list, LVM_ARRANGE, LVA_DEFAULT, 0);
         return TRUE;
     }
@@ -1920,6 +2199,8 @@ static LRESULT list_told(Folder *folder, const NMHDR *header)
         } else if (key == VK_F5) {
             /* F5 reads the folder again at once (98N1:18). */
             reload(folder);
+        } else if (key == VK_DELETE && folder->kind == FolderBin) {
+            bin_call(folder, SHELL_BIN_DELETE);
         } else if (key == VK_DELETE) {
             delete_selected(folder, GetKeyState(VK_SHIFT) < 0);
         } else if (key == VK_F4 && IsWindowVisible(folder->toolbar)) {
@@ -1994,8 +2275,11 @@ static LRESULT WINAPI folder_procedure(HWND window, UINT message, WPARAM wparam,
         }
         show_status(made);
         made->change = INVALID_HANDLE_VALUE;
+        if (made->kind != FolderDrives) {
+            shell_folders_watch(made->kind == FolderBin ? BIN_FOLDER : made->path, window,
+                                WM_FOLDER_DISK, &made->change);
+        }
         if (made->kind == FolderFiles) {
-            shell_folders_watch(made->path, window, WM_FOLDER_DISK, &made->change);
             SetTimer(window, GONE_TIMER, GONE_MS, 0);
         }
         return 0;
@@ -2037,7 +2321,9 @@ static LRESULT WINAPI folder_procedure(HWND window, UINT message, WPARAM wparam,
         }
         break;
     case WM_INITMENUPOPUP:
-        if ((HMENU) wparam == folder->file_menu) {
+        if ((HMENU) wparam == folder->file_menu && folder->kind == FolderBin) {
+            fill_bin_menu(folder, folder->file_menu);
+        } else if ((HMENU) wparam == folder->file_menu) {
             fill_file_menu(folder, folder->file_menu);
         } else if ((HMENU) wparam == folder->view_menu) {
             fill_view_menu(folder, folder->view_menu);
@@ -2063,7 +2349,11 @@ static LRESULT WINAPI folder_procedure(HWND window, UINT message, WPARAM wparam,
         if (wparam == MERGE_TIMER) {
             KillTimer(window, MERGE_TIMER);
             folder->merge_due = FALSE;
-            merge(folder);
+            if (folder->kind == FolderBin) {
+                reload(folder);
+            } else {
+                merge(folder);
+            }
         } else if (wparam == GONE_TIMER && GetFileAttributesA(folder->path) == 0xFFFFFFFFUL) {
             /* Its folder renamed or removed under it, the window closes (98N4:11-13). */
             DestroyWindow(window);
@@ -2181,7 +2471,7 @@ HWND folder_window_make(HINSTANCE instance, const FolderOpen *open)
     }
     lstrcpynA(folder->key, open->key, MAX_PATH);
     folder->typed_item = -1;
-    folder->list_view = LVS_ICON;
+    folder->list_view = lstrcmpiA(open->key, FOLDER_BIN) == 0 ? LVS_REPORT : LVS_ICON;
     folder->bars = FOLDER_BAR_STATUS;
     folder->kind = lstrcmpiA(open->key, FOLDER_DRIVES) == 0 ? FolderDrives
                    : lstrcmpiA(open->key, FOLDER_BIN) == 0  ? FolderBin

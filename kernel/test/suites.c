@@ -186,6 +186,7 @@
 #define GUI_FOLDER_BARS_SUITE "gui.folder_bars"
 #define GUI_FOLDER_FILES_SUITE "gui.folder_files"
 #define GUI_FOLDER_REFRESH_SUITE "gui.folder_refresh"
+#define GUI_RECYCLE_WINDOW_SUITE "gui.recycle_window"
 #define GUI_CLOSE_WINDOW_SUITE "gui.close_window"
 #define GUI_ACTIVATION_SUITE "gui.activation"
 #define GUI_SHELL_HOOK_SUITE "gui.shell_hook"
@@ -4614,6 +4615,20 @@ static void run_folder_refresh_checks(const SuiteContext *context)
 
     run_volume_checks(context, refresh_checks, sizeof(refresh_checks) / sizeof(refresh_checks[0]),
                       2, false);
+}
+
+static void run_recycle_window_checks(const SuiteContext *context)
+{
+    static const AppCheck bin_checks[] = {
+        {"recycle_window_opened", APP_RECYCLE_WINDOW_OPENED},
+        {"recycle_window_listed", APP_RECYCLE_WINDOW_LISTED},
+        {"recycle_window_desktop", APP_RECYCLE_WINDOW_DESKTOP},
+        {"recycle_window_restored", APP_RECYCLE_WINDOW_RESTORED},
+        {"recycle_window_deleted", APP_RECYCLE_WINDOW_DELETED},
+        {"recycle_window_emptied", APP_RECYCLE_WINDOW_EMPTIED},
+    };
+
+    run_volume_checks(context, bin_checks, sizeof(bin_checks) / sizeof(bin_checks[0]), 2, false);
 }
 
 static void run_activation_checks(const SuiteContext *context)
@@ -10171,6 +10186,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_folder_files_checks(context);
     } else if (strcmp(name, GUI_FOLDER_REFRESH_SUITE) == 0) {
         run_folder_refresh_checks(context);
+    } else if (strcmp(name, GUI_RECYCLE_WINDOW_SUITE) == 0) {
+        run_recycle_window_checks(context);
     } else if (strcmp(name, GUI_CLOSE_WINDOW_SUITE) == 0) {
         run_close_window_checks(context);
     } else if (strcmp(name, GUI_ACTIVATION_SUITE) == 0) {
