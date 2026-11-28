@@ -1582,6 +1582,7 @@
 #define APP_PROGMAN_ITEM 0x0004
 #define APP_PROGMAN_REQUESTED 0x0008
 #define APP_PROGMAN_DELETED 0x0010
+#define APP_PROGMAN_QUOTED 0x0020
 
 /* shell.bin_verbs, one bit per check of the Recycle Bin's private calls (ADR-229). */
 #define APP_BIN_VERBS_LIST 0x0001

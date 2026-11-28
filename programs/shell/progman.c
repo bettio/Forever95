@@ -159,26 +159,31 @@ static BOOL show_group(Conversation *talk)
     return TRUE;
 }
 
-/* The command line's first word, quoted or not, and the rest (98P2:30-45, 145-162). */
-static void split_command(const char *line, char *target, char *rest)
+/*
+ * The command line's target and arguments: in quotes, all of it is the target
+ * (98P2:145-162, "Q98 Long"); else its first word, the rest the arguments,
+ * even when that cuts a long path at its first space ("Q98 Long2").
+ */
+static void split_command(const char *line, BOOL quoted, char *target, char *rest)
 {
     int at = 0;
     int length = 0;
-    BOOL quoted;
 
+    if (quoted) {
+        lstrcpynA(target, line, MAX_PATH);
+        rest[0] = '\0';
+        return;
+    }
     while (line[at] == ' ') {
         at++;
     }
-    quoted = line[at] == '"';
-    at += quoted ? 1 : 0;
-    while (line[at] != '\0' && (quoted ? line[at] != '"' : line[at] != ' ')) {
+    while (line[at] != '\0' && line[at] != ' ') {
         if (length + 1 < MAX_PATH) {
             target[length++] = line[at];
         }
         at++;
     }
     target[length] = '\0';
-    at += quoted && line[at] == '"' ? 1 : 0;
     while (line[at] == ' ') {
         at++;
     }
@@ -223,7 +228,7 @@ static BOOL add_item(Conversation *talk)
     for (unsigned at = 0; at < sizeof(request); at++) {
         fill[at] = 0;
     }
-    split_command(command.arguments[0], request.target, request.arguments);
+    split_command(command.arguments[0], command.quoted[0], request.target, request.arguments);
     if (command.count >= 2 && command.given[1]) {
         lstrcpynA(name, command.arguments[1], MAX_PATH);
     } else {
@@ -289,7 +294,10 @@ static BOOL delete_group(void)
     return RemoveDirectoryA(folder);
 }
 
-/* Each command in turn; the first one refused stops the rest, and the answer says so. */
+/*
+ * Each command in turn; the first one refused stops the rest, and the answer
+ * says so (PROVISIONAL: each of run 11's executes held a single command).
+ */
 static BOOL execute(Conversation *talk, const char *text)
 {
     uint32_t at = 0;

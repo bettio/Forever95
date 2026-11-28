@@ -41,7 +41,9 @@ static void test_arguments(void)
     host_expect_u32("three arguments", parsed.count, 3);
     host_expect_string("quoted, its comma kept", parsed.arguments[0],
                        "C:\\Program Files\\A.EXE, B");
+    host_expect("the first in quotes", parsed.quoted[0]);
     host_expect_string("trimmed", parsed.arguments[1], "Name");
+    host_expect("the second not", !parsed.quoted[1]);
     host_expect_u32("a number", (uint32_t) progman_number(&parsed, 2, -1), 7);
     host_expect_u32("not a number: the fallback", (uint32_t) progman_number(&parsed, 1, 99), 99);
     host_expect_u32("past the last: the fallback", (uint32_t) progman_number(&parsed, 5, 42), 42);

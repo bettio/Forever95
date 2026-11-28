@@ -13741,7 +13741,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # SHELL.EXE's Program Manager DDE (ADR-230), as an installer speaks it:
     # a group made with its window, an item's shortcut written, ten
-    # arguments refused, the requests, and the deletes.
+    # arguments refused, a command line in quotes kept whole, the requests,
+    # and the deletes.
     forever95_build_pe_fixture(
         NAME app_gui_progman
         SOURCE app_gui_progman.c
@@ -13765,6 +13766,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: progman_item PASS"
             "CHECK: progman_requested PASS"
             "CHECK: progman_deleted PASS"
+            "CHECK: progman_quoted PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"

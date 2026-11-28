@@ -29,6 +29,8 @@ typedef struct
     char arguments[PROGMAN_ARGUMENTS_MAX][PROGMAN_ARGUMENT_SIZE];
     /* Whether each argument was given at all: "AddItem(a,,b)" has an empty second one. */
     bool given[PROGMAN_ARGUMENTS_MAX];
+    /* Whether each was in quotes, which AddItem's command line keeps whole (98P2:145-162). */
+    bool quoted[PROGMAN_ARGUMENTS_MAX];
 } ProgmanCommand;
 
 /**

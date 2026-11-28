@@ -11,7 +11,8 @@
  * spoken to as an installer speaks: DdeConnect to PROGMAN; CreateGroup of a
  * new group makes its Start menu folder and its window before the answer, of
  * an existing one no second window; AddItem writes the shortcut with its
- * arguments, folder and hot key, and ten arguments are refused whole;
+ * arguments, folder and hot key, and ten arguments are refused whole; a
+ * command line in quotes is the target whole, one without them its first word;
  * REQUEST "Groups" lists the group, and the group itself its line and its
  * item; DeleteItem removes the shortcut, DeleteGroup the folder, Reload is
  * refused and ExitProgman acknowledged. It reports what it found in its exit
@@ -63,6 +64,8 @@ __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 __declspec(dllimport) unsigned long __stdcall GetFileAttributesA(const char *lpFileName);
+__declspec(dllimport) int __stdcall CreateDirectoryA(const char *lpPathName,
+                                                     void *lpSecurityAttributes);
 __declspec(dllimport) void *__stdcall CreateFileA(const char *lpFileName,
                                                  unsigned long dwDesiredAccess,
                                                  unsigned long dwShareMode, void *lpAttributes,
@@ -111,6 +114,8 @@ __declspec(dllimport) unsigned int __stdcall DdeGetLastError(unsigned long idIns
 #define DMLERR_NOTPROCESSED 0x4009U
 #define GENERIC_READ 0x80000000UL
 #define OPEN_EXISTING 3UL
+#define GENERIC_WRITE 0x40000000UL
+#define CREATE_ALWAYS 2UL
 #define NO_FILE 0xFFFFFFFFUL
 #define WAIT_MS 5000UL
 #define POLL_MS 20UL
@@ -267,6 +272,26 @@ static unsigned long check_server(void)
         holds(group, ",1,1\r\n\"Notes\",\"C:\\WINDOWS\\NOTEPAD.EXE C:\\README.TXT\",") &&
         holds(group, ",C:\\WINDOWS,C:\\WINDOWS\\NOTEPAD.EXE,32,32,0,1601,1\r\n")) {
         checks |= APP_PROGMAN_REQUESTED;
+    }
+
+    /*
+     * A command line in quotes is the target whole, with no arguments; without
+     * them, a long path is cut at its first space (98P2:145-162).
+     */
+    void *target = 0;
+
+    if (CreateDirectoryA("C:\\Long Folder Name", 0)) {
+        target = CreateFileA("C:\\Long Folder Name\\A long target name.txt", GENERIC_WRITE, 0, 0,
+                             CREATE_ALWAYS, 0, 0);
+    }
+    if (target != 0 && target != (void *) -1) {
+        CloseHandle(target);
+        if (executed("[AddItem(\"C:\\Long Folder Name\\A long target name.txt\",Long)]") &&
+            read_link(GROUP "\\Long.lnk") > 0x4C && (bytes[0x14] & 0x20) == 0 &&
+            executed("[AddItem(C:\\Long Folder Name\\A long target name.txt,Long2)]") &&
+            read_link(GROUP "\\Long2.lnk") > 0x4C && (bytes[0x14] & 0x20) != 0) {
+            checks |= APP_PROGMAN_QUOTED;
+        }
     }
 
     /* DeleteItem, Reload refused, ExitProgman acknowledged, DeleteGroup (98P2:207-283). */

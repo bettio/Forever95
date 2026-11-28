@@ -4640,7 +4640,7 @@ static void run_progman_checks(const SuiteContext *context)
     static const AppCheck progman_checks[] = {
         {"progman_connected", APP_PROGMAN_CONNECTED}, {"progman_group", APP_PROGMAN_GROUP},
         {"progman_item", APP_PROGMAN_ITEM},           {"progman_requested", APP_PROGMAN_REQUESTED},
-        {"progman_deleted", APP_PROGMAN_DELETED},
+        {"progman_deleted", APP_PROGMAN_DELETED},     {"progman_quoted", APP_PROGMAN_QUOTED},
     };
 
     run_volume_checks(context, progman_checks, sizeof(progman_checks) / sizeof(progman_checks[0]),

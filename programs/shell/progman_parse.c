@@ -26,15 +26,14 @@ static uint32_t skip_spaces(const char *text, uint32_t at)
 }
 
 /* One argument, quoted or not, up to its comma or the closing parenthesis; its end, or 0. */
-static uint32_t read_argument(const char *text, uint32_t at, char *out, bool *given)
+static uint32_t read_argument(const char *text, uint32_t at, char *out, bool *given, bool *quoted)
 {
     uint32_t length = 0;
-    bool quoted;
 
     at = skip_spaces(text, at);
-    quoted = text[at] == '"';
+    *quoted = text[at] == '"';
     *given = text[at] != ',' && text[at] != ')';
-    if (quoted) {
+    if (*quoted) {
         at++;
         while (text[at] != '\0' && text[at] != '"') {
             if (length + 1 < PROGMAN_ARGUMENT_SIZE) {
@@ -87,15 +86,17 @@ bool progman_parse_next(const char *text, uint32_t *at, ProgmanCommand *command)
         for (;;) {
             char ignored[PROGMAN_ARGUMENT_SIZE];
             bool given;
+            bool quoted;
             uint32_t slot = command->count;
             char *out = slot < PROGMAN_ARGUMENTS_MAX ? command->arguments[slot] : ignored;
 
-            here = read_argument(text, here, out, &given);
+            here = read_argument(text, here, out, &given, &quoted);
             if (here == 0) {
                 return false;
             }
             if (slot < PROGMAN_ARGUMENTS_MAX) {
                 command->given[slot] = given;
+                command->quoted[slot] = quoted;
             }
             command->count++;
             if (text[here] == ')') {
