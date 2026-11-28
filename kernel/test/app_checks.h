@@ -1554,6 +1554,7 @@
 #define APP_FOLDER_BARS_MENUS 0x0020
 #define APP_FOLDER_BARS_HELP 0x0040
 #define APP_FOLDER_BARS_KEPT 0x0080
+#define APP_FOLDER_BARS_TREE 0x0100
 
 /* gui.folder_files, one bit per check of changing files in SHELL.EXE's folder windows. */
 #define APP_FOLDER_FILES_RENAMED 0x0001

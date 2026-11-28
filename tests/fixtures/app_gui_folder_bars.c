@@ -16,7 +16,12 @@
  * dropping it and a pick opening that place's window; an item's context menu
  * with its own verbs' ids and the background's with View first; a menu row's
  * help in the status bar's simple part; and the toolbar kept for the next
- * open. It reports what it found in its exit status (ADR-029).
+ * open. The bars are COMCTL32's as Explorer makes them (run 11's SHOTS
+ * shotc, shotcs, shotbi): the status bar draws its own grip, which answers
+ * HTBOTTOMRIGHT, with no window there; the toolbar, CCS_TOP and a tool
+ * window's, keeps the 472 it was made with while hidden; its separators,
+ * and the address box's place, are enabled, a separator 8 wide. It reports
+ * what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -98,6 +103,7 @@ __declspec(dllimport) void *__stdcall FindWindowExA(void *hwndParent, void *hwnd
 __declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
 __declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
 __declspec(dllimport) int __stdcall GetClientRect(void *hWnd, RECT *lpRect);
+__declspec(dllimport) long __stdcall GetWindowLongA(void *hWnd, int nIndex);
 __declspec(dllimport) int __stdcall ClientToScreen(void *hWnd, POINT *lpPoint);
 __declspec(dllimport) int __stdcall GetWindowTextA(void *hWnd, char *lpString, int nMaxCount);
 __declspec(dllimport) int __stdcall SetWindowPos(void *hWnd, void *hWndInsertAfter, int X, int Y,
@@ -148,6 +154,13 @@ __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOp
 #define CB_GETCURSEL 0x0147U
 #define CB_GETDROPPEDSTATE 0x0157U
 #define SB_GETTEXTA 0x0402U
+#define TB_GETBUTTON 0x0417U
+#define TBSTATE_ENABLED 0x04U
+#define WM_NCHITTEST 0x0084U
+#define HTCLIENT 1
+#define HTBOTTOMRIGHT 17
+#define GWL_STYLE (-16)
+#define GWL_EXSTYLE (-20)
 #define COMMAND_TOOLBAR 41058U
 #define COMMAND_LARGE_ICONS 28713U
 #define COMMAND_DETAILS 28716U
@@ -334,6 +347,36 @@ void mainCRTStartup(void)
     if (list == 0 || toolbar == 0 || status == 0 || address == 0) {
         TerminateProcess(shell.hProcess, 0);
         ExitProcess(APP_CHECKS_STATUS(0));
+    }
+
+    /*
+     * As COMCTL32's (shotc, shotcs, shotbi): no window in the grip, which answers HTBOTTOMRIGHT
+     * and the part beside it HTCLIENT; 0x54000100 and 0x44000101 with WS_EX_TOOLWINDOW; the
+     * hidden toolbar 472 wide; a separator 8 and enabled, the address box's place too.
+     */
+    RECT status_at;
+    RECT toolbar_at;
+    unsigned char *button = (unsigned char *) page;
+    int tree = FindWindowExA(window, 0, "ScrollBar", 0) == 0 &&
+               FindWindowExA(status, 0, "ScrollBar", 0) == 0 && GetWindowRect(status, &status_at) &&
+               GetWindowRect(toolbar, &toolbar_at) &&
+               (unsigned long) GetWindowLongA(status, GWL_STYLE) == 0x54000100UL &&
+               (unsigned long) GetWindowLongA(toolbar, GWL_STYLE) == 0x44000101UL &&
+               (unsigned long) GetWindowLongA(toolbar, GWL_EXSTYLE) == 0x00000080UL &&
+               toolbar_at.right - toolbar_at.left == 472 &&
+               SendMessageA(status, WM_NCHITTEST, 0,
+                            (long) (((status_at.bottom - 2) << 16) | (status_at.right - 2))) ==
+                   HTBOTTOMRIGHT &&
+               SendMessageA(status, WM_NCHITTEST, 0,
+                            (long) (((status_at.bottom - 2) << 16) | (status_at.right - 20))) ==
+                   HTCLIENT;
+
+    /* TBBUTTON: iBitmap, idCommand, fsState at 8. */
+    tree = tree && SendMessageA(toolbar, TB_GETBUTTON, 1, (long) page) && page[0] == 8 &&
+           button[8] == TBSTATE_ENABLED && SendMessageA(toolbar, TB_GETBUTTON, 0, (long) page) &&
+           page[0] == 192 && button[8] == TBSTATE_ENABLED;
+    if (tree) {
+        checks |= APP_FOLDER_BARS_TREE;
     }
 
     /* Hidden at first; View's Toolbar shows it 28 high over the view, twenty entries to 539. */

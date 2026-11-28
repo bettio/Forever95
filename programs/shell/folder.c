@@ -77,6 +77,13 @@
 #define ADDRESS_TOP 4
 #define ADDRESS_DROPPED 240
 #define ADDRESS_INDENT 10
+#define SEPARATOR_WIDTH 8
+/*
+ * Explorer makes a folder window at CW_USEDEFAULT's 480 wide, the toolbar as
+ * wide as that client, and only then sizes the window for its folder; a
+ * hidden toolbar keeps that width (SV4:35), a shown one spans the client.
+ */
+#define TOOLBAR_FIRST_WIDTH 472
 #define PLACES_MAX 24
 #define CB_SHOWDROPDOWN 0x014FU
 #define CB_GETDROPPEDSTATE 0x0157U
@@ -980,23 +987,24 @@ static void set_view(Folder *folder, DWORD view)
  * the four views, with COMCTL32's pictures. What has nothing behind it here
  * is grayed, as the menus' rows are; Windows 95 keeps every one enabled.
  */
+/* Separators and the address box's place as Explorer adds them: enabled, a separator 8 wide (SW14). */
 static const TBBUTTON toolbar_entries[] = {
-    {ADDRESS_WIDTH, ADDRESS_ID, 0, TBSTYLE_SEP, {0, 0}, 0, 0},
-    {0, 0, 0, TBSTYLE_SEP, {0, 0}, 0, 0},
+    {ADDRESS_WIDTH, ADDRESS_ID, TBSTATE_ENABLED, TBSTYLE_SEP, {0, 0}, 0, 0},
+    {SEPARATOR_WIDTH, 0, TBSTATE_ENABLED, TBSTYLE_SEP, {0, 0}, 0, 0},
     {23, COMMAND_UP, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
-    {0, 0, 0, TBSTYLE_SEP, {0, 0}, 0, 0},
+    {SEPARATOR_WIDTH, 0, TBSTATE_ENABLED, TBSTYLE_SEP, {0, 0}, 0, 0},
     {24, COMMAND_MAP_DRIVE, 0, TBSTYLE_BUTTON, {0, 0}, 0, 0},
     {25, COMMAND_DISCONNECT, 0, TBSTYLE_BUTTON, {0, 0}, 0, 0},
-    {0, 0, 0, TBSTYLE_SEP, {0, 0}, 0, 0},
+    {SEPARATOR_WIDTH, 0, TBSTATE_ENABLED, TBSTYLE_SEP, {0, 0}, 0, 0},
     {0, COMMAND_CUT, 0, TBSTYLE_BUTTON, {0, 0}, 0, 0},
     {1, COMMAND_COPY, 0, TBSTYLE_BUTTON, {0, 0}, 0, 0},
     {2, COMMAND_PASTE, 0, TBSTYLE_BUTTON, {0, 0}, 0, 0},
-    {0, 0, 0, TBSTYLE_SEP, {0, 0}, 0, 0},
+    {SEPARATOR_WIDTH, 0, TBSTATE_ENABLED, TBSTYLE_SEP, {0, 0}, 0, 0},
     {3, COMMAND_UNDO, 0, TBSTYLE_BUTTON, {0, 0}, 0, 0},
-    {0, 0, 0, TBSTYLE_SEP, {0, 0}, 0, 0},
+    {SEPARATOR_WIDTH, 0, TBSTATE_ENABLED, TBSTYLE_SEP, {0, 0}, 0, 0},
     {5, COMMAND_DELETE, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
     {10, COMMAND_PROPERTIES, 0, TBSTYLE_BUTTON, {0, 0}, 0, 0},
-    {0, 0, 0, TBSTYLE_SEP, {0, 0}, 0, 0},
+    {SEPARATOR_WIDTH, 0, TBSTATE_ENABLED, TBSTYLE_SEP, {0, 0}, 0, 0},
     {15, COMMAND_LARGE_ICONS, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
     {16, COMMAND_SMALL_ICONS, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
     {17, COMMAND_LIST, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
@@ -1167,6 +1175,7 @@ static BOOL make_toolbar(Folder *folder, HINSTANCE instance)
     if (folder->toolbar == 0) {
         return FALSE;
     }
+    MoveWindow(folder->toolbar, 0, 0, TOOLBAR_FIRST_WIDTH, toolbar_height(), FALSE);
     SendMessageA(folder->toolbar, TB_ADDBUTTONSA,
                  sizeof(toolbar_entries) / sizeof(toolbar_entries[0]), (LPARAM) toolbar_entries);
     if (folder->kind != FolderFiles) {
@@ -2125,7 +2134,9 @@ static void lay_out(Folder *folder)
 
     GetClientRect(folder->window, &client);
     SendMessageA(folder->status, WM_SIZE, 0, 0);
-    SendMessageA(folder->toolbar, TB_AUTOSIZE, 0, 0);
+    if (IsWindowVisible(folder->toolbar)) {
+        SendMessageA(folder->toolbar, TB_AUTOSIZE, 0, 0);
+    }
     GetWindowRect(folder->status, &status);
 
     /* The toolbar takes 28 off the view's top, the status bar its height off the bottom. */

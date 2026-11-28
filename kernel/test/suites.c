@@ -4590,6 +4590,7 @@ static void run_folder_bars_checks(const SuiteContext *context)
         {"folder_bars_menus", APP_FOLDER_BARS_MENUS},
         {"folder_bars_help", APP_FOLDER_BARS_HELP},
         {"folder_bars_kept", APP_FOLDER_BARS_KEPT},
+        {"folder_bars_tree", APP_FOLDER_BARS_TREE},
     };
 
     run_volume_checks(context, bars_checks, sizeof(bars_checks) / sizeof(bars_checks[0]), 2, false);

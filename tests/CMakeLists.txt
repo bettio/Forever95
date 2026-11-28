@@ -13625,6 +13625,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: folder_bars_menus PASS"
             "CHECK: folder_bars_help PASS"
             "CHECK: folder_bars_kept PASS"
+            "CHECK: folder_bars_tree PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"

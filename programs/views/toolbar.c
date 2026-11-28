@@ -26,6 +26,8 @@
 
 #include "views.h"
 
+#define CCS_TOP_STYLE 0x00000001UL
+#define WS_EX_TOOLWINDOW_STYLE 0x00000080UL
 #define TOOLBAR_BUTTONS 32
 #define WINDOW_TOOLBAR_STATE 0
 #define TOOLBAR_HEIGHT 28
@@ -562,9 +564,10 @@ HWND toolbar_make(HWND parent, UINT id, HINSTANCE instance, UINT strip)
     HWND window;
 
     GetClientRect(parent, &client);
-    window = CreateWindowExA(0, "ToolbarWindow32", "",
-                             WS_CHILD | WS_CLIPSIBLINGS | TBSTYLE_TOOLTIPS, 0, 0, client.right,
-                             TOOLBAR_HEIGHT, parent, (HMENU) (DWORD) id, instance, 0);
+    /* Explorer's toolbar: CCS_TOP and a tool window's (run 11's SHOTS shotcs: 0x44000101, 0x80). */
+    window = CreateWindowExA(WS_EX_TOOLWINDOW_STYLE, "ToolbarWindow32", "",
+                             WS_CHILD | WS_CLIPSIBLINGS | TBSTYLE_TOOLTIPS | CCS_TOP_STYLE, 0, 0,
+                             client.right, TOOLBAR_HEIGHT, parent, (HMENU) (DWORD) id, instance, 0);
     if (window != 0) {
         read_pictures(toolbar_of(window), instance, strip);
     }

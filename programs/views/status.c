@@ -12,8 +12,10 @@
  * msctls_statusbar32 as a folder window shows it (run 11's SHOTSW6, pictures
  * W5, W15, W17): 19 high along its parent's bottom, each part a sunken box
  * from the last one's right and 2 on, its text 4 in and 4 down; SBARS_SIZEGRIP
- * puts a size box at its right end, the kernel's own, which sizes the window
- * it is in. SB_SIMPLE shows one flat part instead, a menu item's help while a
+ * draws a size grip at its right end, which answers HTBOTTOMRIGHT, so a press
+ * there sizes the window it is in, and which is no window of its own, as
+ * COMCTL32's is none (run 11's SHOTS shotc), nor drawn while that window is
+ * maximized. SB_SIMPLE shows one flat part instead, a menu item's help while a
  * menu is open (pix W01-W06). It answers COMCTL32's SB_ messages, a probe's
  * pointers into the shared mapping included (Q98NOT3's SB_GETPARTS and
  * SB_GETTEXTA), and its parent places it by sending it WM_SIZE.
@@ -39,8 +41,12 @@
 #define COLOR_BTNTEXT 18
 #define WM_CREATE 0x0001U
 #define WM_ERASEBKGND 0x0014U
-#define SBS_SIZEGRIP 0x0010UL
-#define SBS_SIZEBOXBOTTOMRIGHTALIGN 0x0004UL
+#define WS_CLIPSIBLINGS 0x04000000UL
+#define WM_NCHITTEST 0x0084U
+#define HTBOTTOMRIGHT 17
+#define DFC_SCROLL 3U
+#define DFCS_SCROLLSIZEGRIP 0x0008U
+#define WS_MAXIMIZE_STYLE 0x01000000UL
 #define BDR_SUNKENOUTER 0x0002U
 #define BF_RECT 0x000FU
 #define DT_SINGLELINE 0x0020U
@@ -57,7 +63,7 @@ typedef struct
 typedef struct
 {
     HWND window;
-    HWND grip;
+    BOOL grip;
     int count;
     BOOL simple;
     StatusPart parts[STATUS_PARTS];
@@ -100,7 +106,7 @@ static RECT part_rect(const StatusBar *status, int part)
     int end;
 
     GetClientRect(status->window, &client);
-    end = status->grip != 0 ? client.right - STATUS_GRIP : client.right;
+    end = status->grip ? client.right - STATUS_GRIP : client.right;
     rect.left = part == 0 ? 0 : status->parts[part - 1].right + STATUS_GAP;
     rect.right = status->parts[part].right < 0 || status->parts[part].right > end
                      ? end
@@ -124,6 +130,20 @@ static void paint_part(HDC dc, RECT rect, const StatusPart *part, BOOL sunken)
               DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
 }
 
+/* The grip's corner, while the window it sizes is not maximized; FALSE when there is none. */
+static BOOL grip_rect(const StatusBar *status, RECT *rect)
+{
+    GetClientRect(status->window, rect);
+    if (!status->grip ||
+        (GetWindowLongA(GetParent(status->window), -16) & WS_MAXIMIZE_STYLE) != 0) {
+        return FALSE;
+    }
+    rect->left = rect->right - STATUS_GRIP;
+    rect->top = rect->bottom - STATUS_GRIP;
+
+    return TRUE;
+}
+
 static void paint(StatusBar *status)
 {
     PAINTSTRUCT paint;
@@ -145,24 +165,37 @@ static void paint(StatusBar *status)
             paint_part(dc, part_rect(status, part), &status->parts[part], TRUE);
         }
     }
+    RECT grip;
+
+    if (grip_rect(status, &grip)) {
+        DrawFrameControl(dc, &grip, DFC_SCROLL, DFCS_SCROLLSIZEGRIP);
+    }
     SelectObject(dc, old);
     EndPaint(status->window, &paint);
 }
 
-/* Along the parent's bottom, as wide as its client, the grip at the right end. */
+/* Along the parent's bottom, as wide as its client. */
 static void place(StatusBar *status)
 {
     RECT parent;
-    RECT client;
 
     GetClientRect(GetParent(status->window), &parent);
     MoveWindow(status->window, 0, parent.bottom - STATUS_HEIGHT, parent.right, STATUS_HEIGHT,
                TRUE);
-    GetClientRect(status->window, &client);
-    if (status->grip != 0) {
-        MoveWindow(status->grip, client.right - STATUS_GRIP, client.bottom - STATUS_GRIP,
-                   STATUS_GRIP, STATUS_GRIP, TRUE);
+}
+
+static LRESULT hit_test(StatusBar *status, LPARAM lparam)
+{
+    POINT point = {(short) LOWORD(lparam), (short) HIWORD(lparam)};
+    RECT grip;
+
+    ScreenToClient(status->window, &point);
+    if (grip_rect(status, &grip) && point.x >= grip.left && point.y >= grip.top &&
+        point.x < grip.right && point.y < grip.bottom) {
+        return HTBOTTOMRIGHT;
     }
+
+    return DefWindowProcA(status->window, WM_NCHITTEST, 0, lparam);
 }
 
 /* SB_GETTEXTA's and SB_GETTEXTLENGTHA's answer: the length, the flags above it. */
@@ -272,13 +305,7 @@ static LRESULT WINAPI status_procedure(HWND window, UINT msg, WPARAM wparam, LPA
         made->count = 1;
         made->parts[0].right = -1;
         SetWindowLongA(window, WINDOW_STATUS_STATE, (LONG) made);
-        if ((GetWindowLongA(window, -16) & SBARS_SIZEGRIP) != 0) {
-            made->grip = CreateWindowExA(0, "SCROLLBAR", "",
-                                         WS_CHILD | WS_VISIBLE | SBS_SIZEGRIP |
-                                             SBS_SIZEBOXBOTTOMRIGHTALIGN,
-                                         0, 0, STATUS_GRIP, STATUS_GRIP, window, 0,
-                                         (HINSTANCE) GetWindowLongA(window, -6), 0);
-        }
+        made->grip = (GetWindowLongA(window, -16) & SBARS_SIZEGRIP) != 0;
         place(made);
         return 0;
     }
@@ -299,6 +326,8 @@ static LRESULT WINAPI status_procedure(HWND window, UINT msg, WPARAM wparam, LPA
         return 0;
     case WM_ERASEBKGND:
         return 1;
+    case WM_NCHITTEST:
+        return hit_test(status, lparam);
     default: {
         LRESULT answer = message(status, msg, wparam, lparam);
 
@@ -326,8 +355,9 @@ BOOL views_register_status(HINSTANCE instance)
 
 HWND status_make(HWND parent, UINT id, HINSTANCE instance)
 {
-    return CreateWindowExA(0, "msctls_statusbar32", "", WS_CHILD | WS_VISIBLE | SBARS_SIZEGRIP,
-                           0, 0, 0, 0, parent, (HMENU) (DWORD) id, instance, 0);
+    return CreateWindowExA(0, "msctls_statusbar32", "",
+                           WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | SBARS_SIZEGRIP, 0, 0, 0, 0,
+                           parent, (HMENU) (DWORD) id, instance, 0);
 }
 
 int status_height(void)

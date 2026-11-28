@@ -21,6 +21,8 @@
 #include "app_checks.h"
 
 /* A folder window's list (SV4:29) and the desktop's (SD:24). */
+#define WM_NCHITTEST 0x0084U
+#define HTBOTTOMRIGHT 17
 #define FOLDER_STYLE 0x52200240UL
 #define DESKTOP_STYLE 0x52002A40UL
 #define ITEMS 100
@@ -549,7 +551,9 @@ static BOOL corner_is(HWND list, int item, int x, int y)
  */
 /*
  * A status bar as a folder window's (SHOTSW6): along its parent's bottom, 19
- * high, a size grip at its right end; parts set and read back, texts with
+ * high, a size grip at its right end, which is no window, as COMCTL32's is
+ * none, and answers HTBOTTOMRIGHT (run 11's SHOTS shotc); parts set and read
+ * back, texts with
  * their lengths, SB_SIMPLE's one part, and each part's rectangle, the second
  * from the first's right and 2 on, ending at the grip.
  */
@@ -567,7 +571,9 @@ static void status_check(HINSTANCE instance, HWND frame)
     GetClientRect(frame, &client);
     if (status != 0 && GetWindowRect(status, &bar) && bar.left == 0 && bar.right == client.right &&
         bar.bottom == client.bottom && bar.bottom - bar.top == 19 && status_height() == 19 &&
-        GetWindow(status, GW_CHILD) != 0) {
+        GetWindow(status, GW_CHILD) == 0 &&
+        SendMessageA(status, WM_NCHITTEST, 0,
+                     (LPARAM) (((bar.bottom - 2) << 16) | (bar.right - 2))) == HTBOTTOMRIGHT) {
         checks |= APP_VIEWS_STATUS_PLACED;
     }
     if (SendMessageA(status, SB_SETPARTS, 2, (LPARAM) rights) &&
