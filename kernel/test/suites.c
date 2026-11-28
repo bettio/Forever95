@@ -4558,6 +4558,7 @@ static void run_folder_views_checks(const SuiteContext *context)
         {"folder_views_status", APP_FOLDER_VIEWS_STATUS},
         {"folder_views_refresh", APP_FOLDER_VIEWS_REFRESH},
         {"folder_views_drives", APP_FOLDER_VIEWS_DRIVES},
+        {"folder_views_styles", APP_FOLDER_VIEWS_STYLES},
     };
 
     run_volume_checks(context, views_checks, sizeof(views_checks) / sizeof(views_checks[0]), 2,

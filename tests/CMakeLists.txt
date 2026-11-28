@@ -13549,6 +13549,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: folder_views_status PASS"
             "CHECK: folder_views_refresh PASS"
             "CHECK: folder_views_drives PASS"
+            "CHECK: folder_views_styles PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"

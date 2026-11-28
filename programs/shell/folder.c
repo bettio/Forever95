@@ -65,6 +65,7 @@
 #define CABINET_STYLE 0x06CF0000UL
 #define CABINET_EX_STYLE 0x00000100UL
 #define VIEW_STYLE 0x56010000UL
+/* A file folder's list; My Computer's and the bin's take no names typed in place (SW6, SB5). */
 #define LIST_STYLE 0x52200240UL
 #define LIST_EX_STYLE 0x00000200UL
 #define LIST_ID 1
@@ -2250,12 +2251,13 @@ static LRESULT WINAPI folder_procedure(HWND window, UINT message, WPARAM wparam,
         Folder *made = (Folder *) create->lpCreateParams;
         HINSTANCE instance = create->hInstance;
         int parts[2] = {STATUS_FIRST_PART, -1};
+        DWORD list_style = made->kind == FolderFiles ? LIST_STYLE : LIST_STYLE & ~LVS_EDITLABELS;
 
         made->window = window;
         SetWindowLongA(window, WINDOW_FOLDER_STATE, (LONG) made);
         made->view = CreateWindowExA(0, "SHELLDLL_DefView", "", VIEW_STYLE, 0, 0, 0, 0, window, 0,
                                      instance, 0);
-        made->list = CreateWindowExA(LIST_EX_STYLE, "SysListView32", "", LIST_STYLE, 0, 0, 0, 0,
+        made->list = CreateWindowExA(LIST_EX_STYLE, "SysListView32", "", list_style, 0, 0, 0, 0,
                                      made->view, (HMENU) LIST_ID, instance, 0);
         made->status = status_make(window, STATUS_ID, instance);
         if (made->view == 0 || made->list == 0 || made->status == 0 ||

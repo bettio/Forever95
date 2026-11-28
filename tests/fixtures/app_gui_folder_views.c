@@ -138,6 +138,7 @@ __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOp
 #define LVS_LIST 0x0003UL
 #define LVS_TYPEMASK 0x0003UL
 #define LVS_AUTOARRANGE 0x0100UL
+#define LVS_EDITLABELS 0x0200UL
 #define SB_GETTEXTA 0x0402U
 /* The commands of a folder window's View menu (SW12). */
 #define COMMAND_LARGE_ICONS 28713U
@@ -445,6 +446,33 @@ static unsigned long check_drives(void)
     return 0;
 }
 
+/*
+ * Only a file folder's items take names typed in place: a file folder's list is 0x52200240,
+ * My Computer's 0x52000040 and the bin's 0x52000041, no LVS_EDITLABELS (SW6, SW12, SB5).
+ */
+static unsigned long check_styles(void)
+{
+    void *desktop = list_of(FindWindowA("Progman", 0));
+    void *fold = list_of(FindWindowA(CABINET, "Fold"));
+    void *computer = list_of(FindWindowA(CABINET, "My Computer"));
+    void *bin;
+
+    if (desktop == 0 || fold == 0 || computer == 0) {
+        return 0;
+    }
+    choose(desktop, 1);
+    PostMessageA(desktop, WM_KEYDOWN, VK_RETURN, 0);
+    if ((bin = list_of(shown("Recycle Bin"))) == 0) {
+        return 0;
+    }
+    if ((style_of(fold) & LVS_EDITLABELS) != 0 && (style_of(computer) & LVS_EDITLABELS) == 0 &&
+        (style_of(bin) & LVS_EDITLABELS) == 0) {
+        return APP_FOLDER_VIEWS_STYLES;
+    }
+
+    return 0;
+}
+
 void mainCRTStartup(void)
 {
     static char command[] = "SHELL.EXE";
@@ -466,6 +494,7 @@ void mainCRTStartup(void)
 
     checks |= check_fold();
     checks |= check_drives();
+    checks |= check_styles();
 
     TerminateProcess(shell.hProcess, 0);
     WaitForSingleObject(shell.hProcess, WAIT_MS);

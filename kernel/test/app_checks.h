@@ -1536,6 +1536,7 @@
 #define APP_FOLDER_VIEWS_STATUS 0x0020
 #define APP_FOLDER_VIEWS_REFRESH 0x0040
 #define APP_FOLDER_VIEWS_DRIVES 0x0080
+#define APP_FOLDER_VIEWS_STYLES 0x0100
 
 /* gui.folder_streams, one bit per check of what SHELL.EXE's folder windows keep (ADR-227). */
 #define APP_FOLDER_STREAMS_KEPT 0x0001
