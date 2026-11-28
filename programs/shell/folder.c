@@ -2498,7 +2498,10 @@ HWND folder_window_make(HINSTANCE instance, const FolderOpen *open)
         y = stream.normal.top;
         width = stream.normal.right - stream.normal.left;
         height = stream.normal.bottom - stream.normal.top;
-        show = stream.show == SW_SHOWMAXIMIZED ? SW_SHOWMAXIMIZED : show;
+        /* Kept maximized, it comes back so when opened plainly, not when told otherwise. */
+        if (stream.show == SW_SHOWMAXIMIZED && (show == SW_SHOWNORMAL || show == SW_SHOW)) {
+            show = SW_SHOWMAXIMIZED;
+        }
         folder->list_view = list_view_of(stream.view);
         folder->bars = stream.bars;
         folder->sort_column = stream.sort_column;

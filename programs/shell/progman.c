@@ -17,8 +17,8 @@
  *
  * Executes: CreateGroup makes the group's folder and opens its window before
  * answering, an existing one nothing; ShowGroup opens it as its show command
- * says (0 hidden, 1 normal, 2 and 7 minimized in front, 6 minimized behind,
- * 3 maximized; 4, 5 and 8 nothing, PROVISIONAL); AddItem, nine arguments at
+ * says (0 hidden, 1 normal, 2 and 7 minimized, 3 maximized, each in front; 6
+ * minimized behind; 4, 5 and 8 nothing, PROVISIONAL); AddItem, nine arguments at
  * most, writes its shortcut in the last group named, through the kernel's
  * private call (the command line's first word the target, its rest the
  * arguments, the icon, the folder, the hot key, show 7 for "minimized");
@@ -145,8 +145,18 @@ static BOOL show_group(Conversation *talk)
     if (show == 4 || show == 5 || show == 8) {
         return TRUE;
     }
+    if (!shell_folders_open(folder, show, TRUE)) {
+        return FALSE;
+    }
 
-    return shell_folders_open(folder, show, FALSE);
+    /* In front even hidden or minimized, but for 6, whose minimizing hands it on (98P3:8-28). */
+    HWND window = shell_folders_window(folder);
+
+    if (window != 0 && show != 6) {
+        SetForegroundWindow(window);
+    }
+
+    return TRUE;
 }
 
 /* The command line's first word, quoted or not, and the rest (98P2:30-45, 145-162). */
