@@ -430,7 +430,13 @@ static DWORD info_flush(void)
         kernel32_file_forget(&file);
         (void) kernel32_named(FS_OP_SET_ATTRIBUTES, path, NULL, RECYCLE_FILE_ATTRIBUTES);
     }
-    if (info_was_empty) {
+    /*
+     * Full only once a record is in it: a delete that failed into an empty bin
+     * (an open file) leaves it empty (PROVISIONAL: Windows 95 not asked).
+     */
+    RecycleHeader header;
+
+    if (info_was_empty && recycle_header_read(work.info, info_size, &header) && header.count != 0) {
         bin_icon(true);
         bin_turned_full = true;
     }

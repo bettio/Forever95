@@ -4523,6 +4523,7 @@ static void run_bin_verbs_checks(const SuiteContext *context)
         {"bin_verbs_restore", APP_BIN_VERBS_RESTORE},
         {"bin_verbs_delete", APP_BIN_VERBS_DELETE},
         {"bin_verbs_empty", APP_BIN_VERBS_EMPTY},
+        {"bin_verbs_kept_empty", APP_BIN_VERBS_KEPT_EMPTY},
     };
 
     run_volume_checks(context, bin_checks, sizeof(bin_checks) / sizeof(bin_checks[0]), 2, false);

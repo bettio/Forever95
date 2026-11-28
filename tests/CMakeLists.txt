@@ -13436,7 +13436,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # The Recycle Bin's verbs a shell reaches through private calls (ADR-229):
     # files listed, put back into a folder made again and onto a taken name,
-    # deleted for good, and the bin emptied, each box answered Yes.
+    # deleted for good, and the bin emptied, each box answered Yes; an open
+    # file that cannot go leaves an empty bin empty, its icon too.
     forever95_build_pe_fixture(
         NAME app_shell_bin_verbs
         SOURCE app_shell_bin_verbs.c
@@ -13460,6 +13461,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: bin_verbs_restore PASS"
             "CHECK: bin_verbs_delete PASS"
             "CHECK: bin_verbs_empty PASS"
+            "CHECK: bin_verbs_kept_empty PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"

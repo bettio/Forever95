@@ -13,7 +13,8 @@
  * again, another onto a name that is taken, after its replace box says Yes;
  * one is deleted for good after its box; and an Empty, after its box, leaves
  * the bin with nothing, desktop.ini kept, its icon the empty one, and the next
- * file numbered 0 again. Each box is answered with Enter from another thread.
+ * file numbered 0 again; a file that cannot go, being open, leaves an empty
+ * bin empty. Each box is answered with Enter from another thread.
  * It reports what it found in its exit status (ADR-029).
  */
 
@@ -306,6 +307,21 @@ void mainCRTStartup(void)
         make_file("C:\\BIN\\FOUR.TXT", 4) && recycle("C:\\BIN\\FOUR.TXT\0") &&
         GetFileAttributesA("C:\\RECYCLED\\DC0.TXT") != NO_FILE) {
         checks |= APP_BIN_VERBS_EMPTY;
+    }
+
+    /* Emptied again, then an open file that cannot move: the bin and its icon stay empty. */
+    void *open = 0;
+
+    if (private_call(SHELL_BIN_EMPTY, 0, 0) == 0 && list() == 0 && icon_is('1') &&
+        make_file("C:\\BIN\\SIX.TXT", 6)) {
+        open = CreateFileA("C:\\BIN\\SIX.TXT", GENERIC_READ, 0, 0, OPEN_EXISTING, 0, 0);
+    }
+    if (open != 0 && open != (void *) -1 && !recycle("C:\\BIN\\SIX.TXT\0") && list() == 0 &&
+        icon_is('1') && GetFileAttributesA("C:\\BIN\\SIX.TXT") != NO_FILE) {
+        checks |= APP_BIN_VERBS_KEPT_EMPTY;
+    }
+    if (open != 0 && open != (void *) -1) {
+        CloseHandle(open);
     }
 
     answering = 0;

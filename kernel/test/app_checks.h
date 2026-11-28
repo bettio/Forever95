@@ -1588,6 +1588,7 @@
 #define APP_BIN_VERBS_RESTORE 0x0002
 #define APP_BIN_VERBS_DELETE 0x0004
 #define APP_BIN_VERBS_EMPTY 0x0008
+#define APP_BIN_VERBS_KEPT_EMPTY 0x0010
 
 /*
  * dll.system_ordinals, one bit per check the program importing the other system DLLs by
