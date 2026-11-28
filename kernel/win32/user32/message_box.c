@@ -47,6 +47,7 @@
  */
 
 #define MB_TYPEMASK 0x000FU
+#define DS_CENTER 0x0800U
 #define MB_ICONMASK 0x00F0U
 #define MB_DEFMASK 0x0F00U
 
@@ -609,9 +610,18 @@ static uint32_t create_from_template(const GuiCall *call, uint32_t owner, const 
     int32_t x = gui_dialog_x(layout->x, base_x);
     int32_t y = gui_dialog_y(layout->y, base_y);
 
+    /*
+     * DS_CENTER takes the middle of the work area (SHOTSB4: the replace box at
+     * (452 - 254) / 2 above a taskbar); a box SHELL32 centres itself over its
+     * dimmed screen, Shut Down's, takes the screen's (146,129).
+     */
     if (layout->centred) {
-        x = (GUI_SCREEN_WIDTH - (outer.right - outer.left)) / 2;
-        y = (GUI_SCREEN_HEIGHT - (outer.bottom - outer.top)) / 2;
+        RECT area = (layout->style & DS_CENTER) != 0
+                        ? user32_desktop()->work_area
+                        : (RECT) {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
+
+        x = area.left + (area.right - area.left - (outer.right - outer.left)) / 2;
+        y = area.top + (area.bottom - area.top - (outer.bottom - outer.top)) / 2;
     } else if (owner_window != NULL) {
         x += owner_window->client.left;
         y += owner_window->client.top;

@@ -5,3 +5,7 @@ IsWindowVisible@4
 SetForegroundWindow@4
 keybd_event@16
 GetDlgItemTextA@16
+GetDlgItem@8
+GetWindowRect@8
+GetWindowTextA@12
+SystemParametersInfoA@16

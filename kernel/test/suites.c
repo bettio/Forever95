@@ -4557,6 +4557,7 @@ static void run_bin_verbs_checks(const SuiteContext *context)
         {"bin_verbs_kept_empty", APP_BIN_VERBS_KEPT_EMPTY},
         {"bin_verbs_refused", APP_BIN_VERBS_REFUSED},
         {"bin_verbs_one", APP_BIN_VERBS_ONE},
+        {"bin_verbs_replace_box", APP_BIN_VERBS_REPLACE_BOX},
     };
 
     run_volume_checks(context, bin_checks, sizeof(bin_checks) / sizeof(bin_checks[0]), 2, false);

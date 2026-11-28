@@ -16,6 +16,7 @@
 #include "icon.h"
 #include "kernel32.h"
 #include "libk.h"
+#include "locale.h"
 #include "phys.h"
 #include "physmap.h"
 #include "process.h"
@@ -36,6 +37,8 @@
 #define FOF_FILESONLY 0x0080U
 
 #define FILE_ATTRIBUTE_READONLY 0x01U
+#define FILE_ATTRIBUTE_SYSTEM 0x04U
+#define STM_SETICON 0x0170U
 #define FILE_ATTRIBUTE_ARCHIVE 0x20U
 
 #define ERROR_DISK_FULL 112U
@@ -224,21 +227,173 @@ static void append_number(char *out, size_t size, uint32_t value)
     }
 }
 
+/* A size as the replace box shows it: its bytes, grouped by thousands (PROVISIONAL past 999). */
+static void append_grouped(char *out, size_t size, uint32_t value)
+{
+    char digits[16];
+    uint32_t count = 0;
+
+    do {
+        if (count % 4 == 3) {
+            digits[count++] = ',';
+        }
+        digits[count++] = (char) ('0' + value % 10);
+        value /= 10;
+    } while (value != 0);
+    while (count != 0 && strlen(out) + 1 < size) {
+        char one[2] = {digits[--count], '\0'};
+
+        append_text(out, size, one);
+    }
+}
+
+/*
+ * The words of the replace box, mine in the committed build (PROVISIONAL:
+ * Windows 95's for the assets build, as the about box's): its headline for a
+ * file, a read-only one and a system one, and the lines about the two files.
+ */
+#define REPLACE_FILE "This folder already holds a file called '"
+#define REPLACE_READ_ONLY "This folder already holds a read-only file called '"
+#define REPLACE_SYSTEM "This folder already holds a system file called '"
+#define REPLACE_THERE "Replace the file that is there now"
+#define REPLACE_WITH "with this one?"
+#define REPLACE_BYTES " bytes\nlast changed "
+
+/* A file's size, then its write time's long date and time, on a line below (SB4 B15). */
+static void describe_file(const FsFindEntry *entry, char *out, size_t size)
+{
+    LocaleTime when = {
+        .year = (uint16_t) (1980U + (entry->written_date >> 9)),
+        .month = (uint16_t) ((entry->written_date >> 5) & 0x0FU),
+        .day = (uint16_t) (entry->written_date & 0x1FU),
+        .hour = (uint16_t) (entry->written_time >> 11),
+        .minute = (uint16_t) ((entry->written_time >> 5) & 0x3FU),
+        .second = (uint16_t) ((entry->written_time & 0x1FU) * 2U),
+    };
+    char date[64] = "";
+    char time[32] = "";
+    uint32_t length = 0;
+
+    (void) locale_format_date(&when, DATE_LONGDATE, NULL, date, sizeof(date), &length);
+    (void) locale_format_time(&when, 0, NULL, time, sizeof(time), &length);
+    out[0] = '\0';
+    append_grouped(out, size, entry->size);
+    append_text(out, size, REPLACE_BYTES);
+    append_text(out, size, date);
+    append_text(out, size, ", ");
+    append_text(out, size, time);
+}
+
+/* The two files' icons, which a box's own icon cannot carry. */
+static void replace_made(const GuiCall *call, uint32_t box, void *context)
+{
+    uint32_t icon = *(const uint32_t *) context;
+
+    (void) user32_send(call, user32_dialog_item(box, 12300U), STM_SETICON, icon, 0, NULL);
+    (void) user32_send(call, user32_dialog_item(box, 12301U), STM_SETICON, icon, 0, NULL);
+}
+
+static const User32BoxHandler replace_handler = {replace_made, NULL};
+
+/*
+ * The replace box as Windows 95 shows it for one file (SB4:111-154; run 11's
+ * SHOTSB4 B15): the headline for what the file @p there is, a system or a
+ * read-only file's own; that file's icon, size and time, then those of the one
+ * @p coming; Yes in No's place and No in Cancel's, Yes to All and Cancel
+ * hidden; centred on the work area. Both files show a document's icon
+ * (PROVISIONAL: Windows 95 shows each its type's).
+ */
+static uint32_t confirm_replace(const OpState *state, const char *there, const char *coming)
+{
+    FsFindEntry old_entry;
+    FsFindEntry new_entry;
+    char name[FILE_PATH_MAX];
+    char headlines[3][FILE_PATH_MAX + 64];
+    char old_text[128];
+    char new_text[128];
+    static const char *const starts[3] = {REPLACE_FILE, REPLACE_READ_ONLY, REPLACE_SYSTEM};
+
+    memset(&old_entry, 0, sizeof(old_entry));
+    memset(&new_entry, 0, sizeof(new_entry));
+    (void) kernel32_entry_of(there, &old_entry);
+    (void) kernel32_entry_of(coming, &new_entry);
+    shown_name(there, name, sizeof(name));
+    for (uint32_t kind = 0; kind < 3; kind++) {
+        headlines[kind][0] = '\0';
+        append_text(headlines[kind], sizeof(headlines[kind]), starts[kind]);
+        append_text(headlines[kind], sizeof(headlines[kind]), name);
+        append_text(headlines[kind], sizeof(headlines[kind]), "'.");
+    }
+
+    uint32_t shown = (old_entry.attributes & FILE_ATTRIBUTE_SYSTEM) != 0     ? 2U
+                     : (old_entry.attributes & FILE_ATTRIBUTE_READONLY) != 0 ? 1U
+                                                                             : 0U;
+
+    describe_file(&old_entry, old_text, sizeof(old_text));
+    describe_file(&new_entry, new_text, sizeof(new_text));
+
+    /* clang-format off: one control a line, in the template's order. */
+    const User32BoxItem items[] = {
+        {"BUTTON", IDYES, 161, 120, 53, 14, 0x00010001U, "&Yes", false},
+        {"BUTTON", ID_YES_TO_ALL, 104, 120, 53, 14, 0x00010000U, "Yes to &All", true},
+        {"BUTTON", IDNO, 219, 120, 53, 14, 0x00010000U, "&No", false},
+        {"BUTTON", IDCANCEL, 219, 120, 53, 14, 0x00010000U, "Cancel", true},
+        {"STATIC", 0xFFFFU, 10, 10, 18, 20, 0x0003U, "", false},
+        {"STATIC", 12291U, 41, 10, 222, 22, 0x00020080U, headlines[0], shown != 0},
+        {"STATIC", 12292U, 41, 10, 222, 22, 0x00020080U, headlines[1], shown != 1},
+        {"STATIC", 12293U, 41, 10, 222, 22, 0x00020080U, headlines[2], shown != 2},
+        {"STATIC", 0xFFFFU, 41, 35, 180, 10, 0x00020080U, REPLACE_THERE, false},
+        {"STATIC", 12302U, 79, 51, 194, 18, 0x00020080U, old_text, false},
+        {"STATIC", 12300U, 51, 49, 18, 20, 0x0003U, "", false},
+        {"STATIC", 0xFFFFU, 41, 75, 180, 10, 0x00020080U, REPLACE_WITH, false},
+        {"STATIC", 12303U, 79, 91, 194, 18, 0x00020080U, new_text, false},
+        {"STATIC", 12301U, 51, 89, 18, 20, 0x0003U, "", false},
+    };
+    /* clang-format on */
+
+    GuiCall gateway;
+    const GuiCall *call = &gateway;
+
+    gui_gateway_enter(&gateway, GuiOpMessageBox);
+
+    uint32_t document = user32_icon_from_system_picture(call, GfxIconDocument, 32);
+    User32Box layout = {
+        .caption = "Confirm File Replace",
+        .cx = 280,
+        .cy = 141,
+        .centred = true,
+        .style = 0x90C80AC4U,
+        .items = items,
+        .count = (uint32_t) (sizeof(items) / sizeof(items[0])),
+        .icon_item = 4,
+        .icon = document,
+        .default_id = IDYES,
+        .focus_id = IDYES,
+        .handler = &replace_handler,
+        .context = &document,
+    };
+    DWORD owner = user32_window(state->owner) != NULL ? state->owner : 0;
+    uint32_t answer = user32_system_box(call, owner, &layout);
+
+    gui_gateway_leave(&gateway);
+
+    return answer;
+}
+
 typedef enum
 {
     BoxFile,
     BoxFolder,
     BoxMany,
     BoxProgram,
-    BoxReadOnly,
-    BoxReplace
+    BoxReadOnly
 } op_box_t;
 
 /*
- * The confirmation boxes as Windows 95 lays them out: centred on the screen,
- * Yes the default, the buttons shown taking the last places. The words are
- * mine in the committed build (PROVISIONAL: Windows 95's for the assets build,
- * as the about box's).
+ * The delete boxes as Windows 95 lays them out: centred on the screen, Yes the
+ * default, the buttons shown taking the last places. The words are mine in the
+ * committed build (PROVISIONAL: Windows 95's for the assets build, as the
+ * about box's).
  */
 static uint32_t confirm(const OpState *state, op_box_t kind, bool recycle, const char *name,
                         uint32_t count)
@@ -279,13 +434,6 @@ static uint32_t confirm(const OpState *state, op_box_t kind, bool recycle, const
         append_text(text, sizeof(text),
                     "' is a read-only file. Move it to the Recycle Bin all the same?");
         break;
-    case BoxReplace:
-        caption = "Confirm File Replace";
-        cy = 141;
-        append_text(text, sizeof(text), "This folder already holds a file called '");
-        append_text(text, sizeof(text), name);
-        append_text(text, sizeof(text), "'. Replace it with this one?");
-        break;
     case BoxFile:
     default:
         append_text(text, sizeof(text), recycle ? "Move '" : "Delete '");
@@ -294,8 +442,8 @@ static uint32_t confirm(const OpState *state, op_box_t kind, bool recycle, const
         break;
     }
 
-    int16_t buttons_y = kind == BoxMany ? 43 : (kind == BoxReplace ? 120 : 64);
-    int16_t width = kind == BoxReplace ? 280 : 275;
+    int16_t buttons_y = kind == BoxMany ? 43 : 64;
+    int16_t width = 275;
     User32BoxItem items[6];
     uint32_t count_items = 0;
 
@@ -313,8 +461,8 @@ static uint32_t confirm(const OpState *state, op_box_t kind, bool recycle, const
         items[count_items++] =
             (User32BoxItem) {"BUTTON", IDCANCEL, 215, buttons_y, 53, 14, 0x00010000U, "Cancel"};
     } else {
-        int16_t yes_x = kind == BoxMany ? 147 : (kind == BoxReplace ? 161 : 157);
-        int16_t no_x = kind == BoxMany ? 210 : (kind == BoxReplace ? 219 : 215);
+        int16_t yes_x = kind == BoxMany ? 147 : 157;
+        int16_t no_x = kind == BoxMany ? 210 : 215;
         int16_t button = kind == BoxMany ? 58 : 53;
 
         items[count_items++] =
@@ -694,11 +842,8 @@ static DWORD op_transfer(OpState *state, const OpNames *from, const OpNames *to,
         }
         if (kernel32_served_attributes(target, &attributes) == ERROR_SUCCESS &&
             (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0 && function != FO_RENAME) {
-            char name[FILE_PATH_MAX];
-
-            shown_name(target, name, sizeof(name));
             if ((flags & FOF_NOCONFIRMATION) == 0 &&
-                confirm(state, BoxReplace, false, last_name(target), 1) != IDYES) {
+                confirm_replace(state, target, from->full[i]) != IDYES) {
                 state->aborted = true;
                 continue;
             }
@@ -1049,7 +1194,7 @@ DWORD shell32_bin_restore(DWORD pointer)
         }
         make_folders_of(record.path);
         if (kernel32_served_attributes(record.path, &attributes) == ERROR_SUCCESS) {
-            if (confirm(&state, BoxReplace, false, last_name(record.path), 1) != IDYES) {
+            if (confirm_replace(&state, record.path, file) != IDYES) {
                 continue;
             }
             (void) kernel32_named(FS_OP_SET_ATTRIBUTES, record.path, NULL, FILE_ATTRIBUTE_ARCHIVE);

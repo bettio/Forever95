@@ -10,18 +10,30 @@
  * The Recycle Bin's verbs a shell reaches through SHELL32's private calls
  * (ADR-229): three files sent to the bin are listed with their paths, places
  * and own sizes; one is put back into a folder that has gone, which is made
- * again, another onto a name that is taken, after its replace box says Yes;
- * one is deleted for good after its box; and an Empty, after its box, leaves
- * the bin with nothing, desktop.ini kept, its icon the empty one, and the next
- * file numbered 0 again. A file that cannot go, being open, is not counted:
- * the next one is numbered as if it had not been tried, and an empty bin stays
+ * again, another onto a name that is taken, after its replace box says Yes,
+ * that box laid out as Windows 95 shows it for one file (run 11's SHOTSB4
+ * B15): the headline for a plain file, the file there and the one coming each
+ * with its size and time, Yes and No in the last two places, Yes to All and
+ * Cancel hidden, centred on a work area left by a taskbar; one is deleted for
+ * good after its box; and an Empty, after its box, leaves the bin with
+ * nothing, desktop.ini kept, its icon the empty one, and the next file
+ * numbered 0 again. A file that cannot go, being open, is not counted: the
+ * next one is numbered as if it had not been tried, and an empty bin stays
  * empty, its icon too; an Empty of one file names it in its box. Each box is
- * answered with Enter from another thread, which counts them.
- * It reports what it found in its exit status (ADR-029).
+ * answered with Enter from another thread, which counts them. It reports what
+ * it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
 #include "app_support.h"
+
+typedef struct
+{
+    long left;
+    long top;
+    long right;
+    long bottom;
+} BOX_RECT;
 
 #pragma pack(push, 1)
 typedef struct
@@ -88,6 +100,12 @@ __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 __declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName,
                                                  const char *lpWindowName);
 __declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
+__declspec(dllimport) void *__stdcall GetDlgItem(void *hDlg, int nIDDlgItem);
+__declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, BOX_RECT *lpRect);
+__declspec(dllimport) int __stdcall GetWindowTextA(void *hWnd, char *lpString, int nMaxCount);
+__declspec(dllimport) int __stdcall SystemParametersInfoA(unsigned int uiAction,
+                                                         unsigned int uiParam, void *pvParam,
+                                                         unsigned int fWinIni);
 __declspec(dllimport) unsigned int __stdcall GetDlgItemTextA(void *hDlg, int nIDDlgItem,
                                                              char *lpString, int nMaxCount);
 __declspec(dllimport) int __stdcall SetForegroundWindow(void *hWnd);
@@ -212,6 +230,58 @@ static int icon_is(char last)
 static volatile int answering = 1;
 static volatile int answered;
 static char answered_text[160];
+static volatile int replace_seen;
+static volatile int replace_right;
+
+#define SPI_SETWORKAREA 47U
+#define REPLACE_HEIGHT 254L
+#define WORK_HEIGHT 452L
+
+static int shown(void *box, int id)
+{
+    void *control = GetDlgItem(box, id);
+
+    return control != 0 && IsWindowVisible(control);
+}
+
+static int begins(const char *text, const char *start)
+{
+    while (*start != '\0' && *text == *start) {
+        text++;
+        start++;
+    }
+
+    return *start == '\0';
+}
+
+/*
+ * The replace box for ONE.TXT, 3 bytes there and 10 coming, laid out as
+ * Windows 95 shows one file.
+ */
+static int replace_laid_out(void *box)
+{
+    char there[96];
+    char coming[96];
+    BOX_RECT frame;
+    BOX_RECT yes;
+    BOX_RECT all;
+    BOX_RECT no;
+    BOX_RECT cancel;
+
+    there[0] = '\0';
+    coming[0] = '\0';
+    GetDlgItemTextA(box, 12302, there, sizeof(there));
+    GetDlgItemTextA(box, 12303, coming, sizeof(coming));
+
+    return begins(there, "3 bytes\n") && begins(coming, "10 bytes\n") && shown(box, 12291) &&
+           !shown(box, 12292) && !shown(box, 12293) && shown(box, 6) && !shown(box, 12807) &&
+           shown(box, 7) && !shown(box, 2) && GetWindowRect(GetDlgItem(box, 6), &yes) &&
+           GetWindowRect(GetDlgItem(box, 12807), &all) && GetWindowRect(GetDlgItem(box, 7), &no) &&
+           GetWindowRect(GetDlgItem(box, 2), &cancel) && yes.left > all.left &&
+           no.left == cancel.left && no.top == cancel.top && GetWindowRect(box, &frame) &&
+           frame.bottom - frame.top == REPLACE_HEIGHT &&
+           frame.top == (WORK_HEIGHT - REPLACE_HEIGHT) / 2;
+}
 
 static unsigned long __stdcall answerer(void *parameter)
 {
@@ -223,8 +293,16 @@ static unsigned long __stdcall answerer(void *parameter)
 
         if (box != 0 && IsWindowVisible(box)) {
             if (box != last) {
+                char caption[32];
+
+                caption[0] = '\0';
                 last = box;
                 GetDlgItemTextA(box, BOX_TEXT, answered_text, sizeof(answered_text));
+                GetWindowTextA(box, caption, sizeof(caption));
+                if (begins(caption, "Confirm File Replace")) {
+                    replace_seen++;
+                    replace_right = replace_laid_out(box);
+                }
                 answered++;
             }
             SetForegroundWindow(box);
@@ -322,11 +400,19 @@ void mainCRTStartup(void)
     make_file("C:\\BIN\\ONE.TXT", 3);
 
     int boxes_before = answered;
+    BOX_RECT work = {0, 0, 640, WORK_HEIGHT};
+    BOX_RECT whole = {0, 0, 640, 480};
+
+    SystemParametersInfoA(SPI_SETWORKAREA, 0, &work, 0);
 
     if (pick(SHELL_BIN_RESTORE, &kept_two) == 0 && size_of("C:\\BIN\\SUB\\TWO.TXT") == 20 &&
         pick(SHELL_BIN_RESTORE, &kept_one) == 0 && size_of("C:\\BIN\\ONE.TXT") == 10 &&
         list() == 1 && answered == boxes_before + 1) {
         checks |= APP_BIN_VERBS_RESTORE;
+    }
+    SystemParametersInfoA(SPI_SETWORKAREA, 0, &whole, 0);
+    if (replace_seen == 1 && replace_right) {
+        checks |= APP_BIN_VERBS_REPLACE_BOX;
     }
 
     /* For good, after its box: the bin is empty again, and so is its icon. */
