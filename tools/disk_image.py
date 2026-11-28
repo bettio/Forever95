@@ -32,6 +32,9 @@ The manifest says what the disk holds, one entry a line:
                           a shortcut to a file the disk holds, as Windows 95's
                           shell writes one (tools/shell_link.py, ADR-221)
   include ../w95t.txt     another manifest's entries, in this place
+  drop W95T\\BIN\\A.TXT     a file an earlier line made taken out again, so that a
+                          later line makes it anew after the others: a folder's
+                          entries in the order a session left them (SHOTSW22)
 
 A name with a space in it is written in double quotes. After its own fields
 an entry other than include may take
@@ -46,7 +49,8 @@ an entry other than include may take
 
 A line for a path an earlier line named takes that line's place, so a
 manifest that includes another can stamp or replace what the other made;
-a directory stays a directory.
+a directory stays a directory. A file dropped is made again only by a
+line after the drop, in that line's place.
 
 mtools writes the volume (it is on the PATH through tools/env.sh), with
 every time it writes fixed by SOURCE_DATE_EPOCH unless an entry gives its
@@ -225,8 +229,8 @@ def read_entry(fields, base, where):
     count = 1 if kind == "dir" else FILE_KINDS.get(kind)
     if count is None or len(fields) < 1 + count:
         raise DiskError("%s: an entry is \"dir PATH\", \"file PATH SOURCE\", "
-                        "\"fill PATH SIZE x64|zero\", \"bytes PATH HEX\", \"link PATH TARGET\" "
-                        "or \"include MANIFEST\", then time= and attr=" % where)
+                        "\"fill PATH SIZE x64|zero\", \"bytes PATH HEX\", \"link PATH TARGET\", "
+                        "\"drop PATH\" or \"include MANIFEST\", then time= and attr=" % where)
     entry = Entry(kind, fields[1], where)
     if kind == "file":
         entry.source = os.path.join(base, fields[2])
@@ -264,6 +268,9 @@ def read_entries(path, including):
                 raise DiskError("%s: %s" % (where, error))
             if not fields:
                 continue
+            if fields[0] == "drop" and len(fields) == 2:
+                entries.append(Entry("drop", fields[1], where))
+                continue
             if fields[0] == "include" and len(fields) == 2:
                 included = os.path.abspath(os.path.join(base, fields[1]))
                 if included in including:
@@ -288,6 +295,11 @@ def read_manifest(path):
     places = {}
     for entry in read_entries(path, (os.path.abspath(path),)):
         key = entry.name.upper()
+        if entry.kind == "drop":
+            if key not in places or entries[places[key]].kind == "dir":
+                raise DiskError("%s: %s is no file a line before made" % (entry.where, entry.name))
+            entries[places.pop(key)] = None
+            continue
         if key not in places:
             places[key] = len(entries)
             entries.append(entry)
@@ -298,6 +310,7 @@ def read_manifest(path):
                 entry.where, entry.name, "directory" if earlier.kind == "dir" else "file",
                 earlier.where))
         entries[places[key]] = entry
+    entries = [entry for entry in entries if entry is not None]
     made = set()
     files = set()
     for entry in entries:

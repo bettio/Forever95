@@ -122,9 +122,11 @@ def stamps(tool, fat, work):
     expect(struct.unpack("<QQQI", shortcut[0x1C:0x38]) == (target, target, target, 9),
            "a link records its target's stamps and size: %r" % (shortcut[0x1C:0x38],))
 
-    # A manifest that includes it stamps its directory again and replaces a file of it.
+    # A manifest that includes it stamps its directory again and replaces a file of it, and
+    # drops one to make it again after the others.
     again = os.path.join(work, "restamped.txt")
-    write(again, "include stamped.txt\ndir FOLD time=2026-11-19T09:05\nfill FOLD\\Readme.txt 5 x64\n")
+    write(again, "include stamped.txt\ndir FOLD time=2026-11-19T09:05\nfill FOLD\\Readme.txt 5 x64\n"
+          "drop FOLD\\BIG.TXT\nfill FOLD\\BIG.TXT 7 zero\n")
     other = os.path.join(work, "RESTAMP.IMG")
     made = tool.main(["--fat12", again, other]) == 0
     expect(made, "a manifest that stamps an included one's")
@@ -138,6 +140,10 @@ def stamps(tool, fat, work):
     expect("attr=0x20 case=0x00 %s " % fixed in short_line(fold, "README  TXT") and
            short_line(fold, "README  TXT").endswith(" size=5"),
            "the later line's file, once: %s" % short_line(fold, "README  TXT"))
+    order = [line for line in fold if ' short "BIG     TXT"' in line or
+             ' short "SHORTC~1LNK"' in line]
+    expect(len(order) == 2 and "BIG     TXT" in order[1] and order[1].endswith(" size=7"),
+           "a file dropped and made again comes after the others: %r" % order)
 
     # FAT32 takes the same attributes.
     raw = os.path.join(work, "stamped.img")
@@ -305,6 +311,10 @@ def main():
         refused(tool, bad, out, "is a directory already", "a directory named again as a file")
         write(bad, "file W95T\\REV.TXT rev.txt\n")
         refused(tool, bad, out, "comes before its directory", "a file before its directory")
+        write(bad, "fill A.TXT 1 x64\ndrop B.TXT\n")
+        refused(tool, bad, out, "is no file a line before made", "a drop of nothing")
+        write(bad, "dir A\ndrop A\n")
+        refused(tool, bad, out, "is no file a line before made", "a drop of a directory")
         write(bad, "dir W95T\ndir W95T\\..\\X\n")
         refused(tool, bad, out, "is not a path below the root", "a path climbing out")
         write(bad, "dir \\W95T\n")
