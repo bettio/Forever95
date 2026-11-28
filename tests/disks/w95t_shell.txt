@@ -1,14 +1,6 @@
 # The disk the probes of the reference's copy B run on under our shell
 # (forever95_add_w95t_test's SHELL, ADR-222): copy B's W95T with its marker,
-# and the folders SHELL.EXE reads, where Windows 95's Explorer keeps them.
+# and the folders the shell reads, where Windows 95's Explorer keeps them.
 include w95t_copyb.txt
 dir W95T\TMP
-dir WINDOWS
-dir WINDOWS\SYSTEM
-dir WINDOWS\TEMP
-dir "WINDOWS\Start Menu"
-dir "WINDOWS\Start Menu\Programs"
-dir "WINDOWS\Start Menu\Programs\Accessories"
-dir "WINDOWS\Start Menu\Programs\StartUp"
-dir WINDOWS\Recent
-dir WINDOWS\Desktop
+include w95t_shell_folders.txt

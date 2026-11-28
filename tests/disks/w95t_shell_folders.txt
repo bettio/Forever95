@@ -1,0 +1,11 @@
+# The folders SHELL.EXE reads, where Windows 95's Explorer keeps them: the
+# shell runner's disks hold them (ADR-222, ADR-231).
+dir WINDOWS
+dir WINDOWS\SYSTEM
+dir WINDOWS\TEMP
+dir "WINDOWS\Start Menu"
+dir "WINDOWS\Start Menu\Programs"
+dir "WINDOWS\Start Menu\Programs\Accessories"
+dir "WINDOWS\Start Menu\Programs\StartUp"
+dir WINDOWS\Recent
+dir WINDOWS\Desktop

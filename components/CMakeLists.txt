@@ -175,7 +175,29 @@ forever95_build_disk(
     FILES "${CMAKE_SOURCE_DIR}/tests/disks/w95t_copyb.txt"
           "${CMAKE_SOURCE_DIR}/tests/disks/w95t.txt"
           "${CMAKE_SOURCE_DIR}/tests/disks/w95t_rev.txt"
+          "${CMAKE_SOURCE_DIR}/tests/disks/w95t_shell_folders.txt"
     OUT_VARIABLE w95t_shell_disk)
+# SHOTS' folder modes under our shell (ADR-231): copy B as run 11's third boot
+# found it, with its fixtures, and the Recycle Bin as two of the bin modes found it.
+set(w95t_shots_files
+    "${CMAKE_SOURCE_DIR}/tests/disks/w95t_copyb.txt"
+    "${CMAKE_SOURCE_DIR}/tests/disks/w95t.txt"
+    "${CMAKE_SOURCE_DIR}/tests/disks/w95t_rev.txt"
+    "${CMAKE_SOURCE_DIR}/tests/disks/w95t_shell_folders.txt"
+    "${CMAKE_SOURCE_DIR}/tests/disks/w95t_shots_picture.bmp"
+    "${CMAKE_SOURCE_DIR}/w95tests/REF/OSR2/BIN/Q05TIMER.EXE")
+forever95_build_disk(
+    NAME w95t_shots
+    MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/w95t_shots.txt"
+    FILES ${w95t_shots_files}
+    OUT_VARIABLE w95t_shots_disk)
+foreach(bin_mode IN ITEMS b5 w22)
+    forever95_build_disk(
+        NAME w95t_shots_${bin_mode}
+        MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/w95t_shots_${bin_mode}.txt"
+        FILES "${CMAKE_SOURCE_DIR}/tests/disks/w95t_shots.txt" ${w95t_shots_files}
+        OUT_VARIABLE w95t_shots_${bin_mode}_disk)
+endforeach()
 # The disk gui.notepad_file opens and saves a file on.
 forever95_build_disk(
     NAME notepad

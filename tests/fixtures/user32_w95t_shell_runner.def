@@ -4,3 +4,5 @@ WaitForInputIdle@8
 FindWindowA@8
 IsWindowVisible@4
 PostMessageA@16
+CreateWindowExA@48
+DestroyWindow@4

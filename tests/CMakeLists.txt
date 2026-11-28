@@ -8716,8 +8716,9 @@ if(FOREVER95_GUI)
     # and nothing going (Q98PMX); ShowGroup's show commands each bringing the
     # group's window or none (Q98PM3). Windows 95's group window came at the
     # second of CW_USEDEFAULT's places, its first taken by an earlier window of
-    # that session; here it is the first. An execute's time is masked: ours
-    # waits for CreateGroup's window, as Windows 95's does, a tick longer.
+    # that session, which the runner uses up first (CASCADE, ADR-231). An
+    # execute's time is masked: ours waits for CreateGroup's window, as
+    # Windows 95's does, a tick longer.
     forever95_add_w95t_test(Q98PMX
         "7290121d28cb918e0d9001adb0aecf3da8adcf48c849498e6516a90cdd08cab7"
         SHELL
@@ -8729,11 +8730,8 @@ if(FOREVER95_GUI)
         "7290121d28cb918e0d9001adb0aecf3da8adcf48c849498e6516a90cdd08cab7"
         SHELL
         DISK w95t_shell
+        CASCADE 1
         SKIP "\\|env2?\\|" "\\|time\\|p=" "\\|ord\\|" "\\|bind\\|"
-        REPLACE "Q98PM3|gw|c=cg|w=1|v=1|ic=0|zm=0|fg=1|rc=22,22,232,223"
-                "Q98PM3|gw|c=cg|w=1|v=1|ic=0|zm=0|fg=1|rc=0,0,210,201"
-                "Q98PM3|gw|c=s0|w=1|v=0|ic=0|zm=0|fg=1|rc=22,22,232,223"
-                "Q98PM3|gw|c=s0|w=1|v=0|ic=0|zm=0|fg=1|rc=0,0,210,201"
         MASK "(\\|px\\|c=[a-z0-9]+\\|r=0x[0-9A-F]+\\|le=0x[0-9A-F]+\\|res=0x[0-9A-F]+\\|el=)[0-9]+$"
              "\\1any"
         TIMEOUT 90

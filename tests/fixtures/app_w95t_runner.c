@@ -20,7 +20,9 @@
  * the reference's copy B ran under Explorer (ADR-222): SHELL.EXE starts first
  * and is waited for until its taskbar and desktop show, and it is ended after
  * the probe with the WM_QUIT its own Shut Down gives, or for good after five
- * seconds.
+ * seconds. A line "cascade N" uses up N of CW_USEDEFAULT's places once the
+ * shell is up, as the windows of the session before had there (ADR-231): a
+ * probe's first window then takes the place it took on Windows 95.
  */
 
 typedef struct
@@ -95,6 +97,11 @@ __declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName,
 __declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
 __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
                                                  long lParam);
+__declspec(dllimport) void *__stdcall CreateWindowExA(
+    unsigned long dwExStyle, const char *lpClassName, const char *lpWindowName,
+    unsigned long dwStyle, int X, int Y, int nWidth, int nHeight, void *hWndParent, void *hMenu,
+    void *hInstance, void *lpParam);
+__declspec(dllimport) int __stdcall DestroyWindow(void *hWnd);
 #endif
 
 typedef long(__stdcall *RegCreateKeyAFn)(void *hKey, const char *lpSubKey, void **phkResult);
@@ -128,8 +135,13 @@ static const char root[] = "C:\\W95T";
 #define SHELL_END_MS 5000UL
 /* What the runner ends with when the shell does not come up. */
 #define RUNNER_NO_SHELL 0xF9520000UL
+/* And when a place cannot be used up: how many were. */
+#define RUNNER_NO_PLACE 0xF9530000UL
+#define CW_USEDEFAULT ((int) 0x80000000)
+#define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 
 static PROCESS_INFORMATION shell;
+static unsigned long places_used;
 
 static int shown(const char *class_name)
 {
@@ -162,6 +174,26 @@ static void start_shell(void)
     WaitForInputIdle(shell.hProcess, SHELL_WAIT_MS);
     if (!shown("Shell_TrayWnd") || !shown("Progman")) {
         ExitProcess(RUNNER_NO_SHELL);
+    }
+}
+
+/*
+ * Every top-level window made at CW_USEDEFAULT takes the next place, shown or
+ * not, and the shell's own windows keep the places counting (ADR-226), so a
+ * window made and destroyed uses one up and leaves nothing behind.
+ */
+static void use_places(void)
+{
+    unsigned long used;
+
+    for (used = 0; used < places_used; used++) {
+        void *window = CreateWindowExA(0, "STATIC", "", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, 0,
+                                       CW_USEDEFAULT, 0, 0, 0, 0, 0);
+
+        if (window == 0) {
+            ExitProcess(RUNNER_NO_PLACE | used);
+        }
+        DestroyWindow(window);
     }
 }
 
@@ -335,6 +367,16 @@ void mainCRTStartup(void)
                 ExitProcess(RUNNER_NO_PRESET | number);
             }
         }
+#ifdef RUNNER_SHELL
+        if (c[0] == 'c' && c[1] == 'a' && c[2] == 's' && c[3] == 'c' && c[4] == 'a' &&
+            c[5] == 'd' && c[6] == 'e' && c[7] == ' ') {
+            const char *digit;
+
+            for (digit = c + 8; *digit >= '0' && *digit <= '9'; digit++) {
+                places_used = places_used * 10 + (unsigned long) (*digit - '0');
+            }
+        }
+#endif
     }
 
     /* INPUT: "-" is NUL, as TSTRUN opens it; any other is a file in the root. */
@@ -371,6 +413,7 @@ void mainCRTStartup(void)
 
 #ifdef RUNNER_SHELL
     start_shell();
+    use_places();
 #endif
     if (!CreateProcessA(module, full, 0, 0, 1, 0, 0, root, &startup, &process)) {
         ExitProcess(RUNNER_NO_START | GetLastError());

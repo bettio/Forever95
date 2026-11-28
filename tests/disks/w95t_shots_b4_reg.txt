@@ -1,0 +1,9 @@
+# Copy B's registry where run 11's folder modes read it (ADR-231): Explorer's two
+# values (SHOTSW4's keysave|existed=1|n=2: Details' columns as first made, 120, 60,
+# 120 and 120), and the Recycle Bin's icons as an empty bin has them (SHOTSW22's kv).
+# No Streams key: SHOTSB4 found none to drop (keydrop|ok=0).
+CU|Software\Microsoft\Windows\CurrentVersion\Explorer|CheckAssociations|3|00000000
+CU|Software\Microsoft\Windows\CurrentVersion\Explorer|DirectoryCols|3|78003C0078007800
+CR|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\DefaultIcon||1|433A5C57494E444F57535C53595354454D5C7368656C6C33322E646C6C2C333100
+CR|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\DefaultIcon|Empty|1|433A5C57494E444F57535C53595354454D5C7368656C6C33322E646C6C2C333100
+CR|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\DefaultIcon|Full|1|433A5C57494E444F57535C53595354454D5C7368656C6C33322E646C6C2C333200

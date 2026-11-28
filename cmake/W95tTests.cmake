@@ -47,6 +47,13 @@ set(FOREVER95_W95T_REJECT
 #   MEMORY guest RAM in MiB, as for forever95_add_qemu_test.
 #   ALSO_CPU a second CPU model to run on, as for forever95_add_qemu_test.
 #   TIMEOUT seconds, as for forever95_add_qemu_test.
+#   RTC    the moment the guest's clock starts at, as for
+#          forever95_add_qemu_test: the reference machine's date and time
+#          when the probe ran, for what it reads of them.
+#   CASCADE how many of CW_USEDEFAULT's places the windows of the session
+#          before had used up when the probe ran on Windows 95: the shell
+#          runner uses that many up first, so the probe's first window takes
+#          the place it took there (ADR-231). Needs SHELL.
 #   LIBRARIES pairs of a DLL's file name in REF's BIN and its SHA-256.
 #   LOCAL_LIBRARIES pairs of a DLL's path under local/ and its SHA-256: a DLL
 #          that is not ours to publish, which only a local copy holds.
@@ -128,7 +135,7 @@ set(FOREVER95_W95T_OPEN_BRACKET "<F95-OPEN-BRACKET>")
 set(FOREVER95_W95T_CLOSE_BRACKET "<F95-CLOSE-BRACKET>")
 
 function(forever95_add_w95t_test id expected_sha256)
-    cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW;SHELL" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT;DISK;SLAVE_DRIVE;REGISTRY"
+    cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW;SHELL" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT;RTC;CASCADE;DISK;SLAVE_DRIVE;REGISTRY"
         "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES;LOCAL_LIBRARIES;LOCAL_WINDOWS;LABELS;DROP_SPANS;DROP_AFTER;INTERLEAVED;FAILED_CHECK;FAULTS"
         ${ARGN})
 
@@ -473,6 +480,9 @@ function(forever95_add_w95t_test id expected_sha256)
     if(DEFINED W95T_TIMEOUT)
         list(APPEND test_arguments TIMEOUT "${W95T_TIMEOUT}")
     endif()
+    if(DEFINED W95T_RTC)
+        list(APPEND test_arguments RTC "${W95T_RTC}")
+    endif()
 
     set(probe_libraries)
     # LIBRARIES pairs a DLL's file name in REF's BIN with its SHA-256, pinned
@@ -515,6 +525,10 @@ function(forever95_add_w95t_test id expected_sha256)
     if(W95T_SHELL AND NOT DEFINED W95T_DISK)
         message(FATAL_ERROR "W95T ${id}: SHELL needs DISK, the folders the shell reads")
     endif()
+    # Without the shell's windows the places start again at each first window (ADR-078).
+    if(DEFINED W95T_CASCADE AND NOT W95T_SHELL)
+        message(FATAL_ERROR "W95T ${id}: CASCADE needs SHELL, whose windows keep the places")
+    endif()
     if(DEFINED W95T_DISK)
         get_property(base_disk GLOBAL PROPERTY FOREVER95_DISK_${W95T_DISK})
         if(base_disk STREQUAL "")
@@ -547,6 +561,9 @@ function(forever95_add_w95t_test id expected_sha256)
                 endif()
             endforeach()
             set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${W95T_REGISTRY}")
+        endif()
+        if(DEFINED W95T_CASCADE)
+            string(APPEND run_text "cascade ${W95T_CASCADE}\r\n")
         endif()
         file(CONFIGURE OUTPUT "${probe_directory}/RUN.TXT" CONTENT "${run_text}" @ONLY)
         string(TOLOWER "w95t_${id}" disk_name)
