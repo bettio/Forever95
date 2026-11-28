@@ -301,6 +301,7 @@ typedef struct
 #define MF_STRING 0x0000U
 #define MF_BYCOMMAND 0x0000U
 #define MF_GRAYED 0x0001U
+#define MF_DISABLED 0x0002U
 #define MF_CHECKED 0x0008U
 #define MF_POPUP 0x0010U
 #define MF_SEPARATOR 0x0800U

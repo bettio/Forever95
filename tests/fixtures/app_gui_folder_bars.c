@@ -15,7 +15,9 @@
  * down, holding the folder's chain and the bin with the folder chosen, F4
  * dropping it and a pick opening that place's window; an item's context menu
  * with its own verbs' ids and the background's with View first, its New
- * holding Folder, a grayed Shortcut and Text Document (SV2 V09); a menu row's
+ * holding Folder, a grayed Shortcut and Text Document (SV2 V09), and the
+ * bar's Edit with Paste and Paste Shortcut grayed and disabled (SW11 menui
+ * st=3), Cut grayed alone; a menu row's
  * help in the status bar's simple part; the address box's tip, centred under it
  * and quick to come once a button's tip has shown; and the toolbar kept for the next
  * open. The bars are COMCTL32's as Explorer makes them (run 11's SHOTS
@@ -117,6 +119,7 @@ __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, u
                                                  long lParam);
 __declspec(dllimport) int __stdcall GetMenuItemCount(void *hMenu);
 __declspec(dllimport) unsigned int __stdcall GetMenuItemID(void *hMenu, int nPos);
+__declspec(dllimport) void *__stdcall GetMenu(void *hWnd);
 __declspec(dllimport) void *__stdcall GetSubMenu(void *hMenu, int nPos);
 __declspec(dllimport) unsigned int __stdcall GetMenuState(void *hMenu, unsigned int uId,
                                                          unsigned int uFlags);
@@ -131,6 +134,10 @@ __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOp
                                                    const char *lpDirectory, int nShowCmd);
 
 #define CB_GETITEMDATA 0x0150U
+#define COMMAND_PASTE 28698U
+#define COMMAND_PASTE_SHORTCUT 28700U
+#define COMMAND_CUT 28696U
+#define MF_DISABLED 0x0002U
 #define COMMAND_NEW_FOLDER 30793U
 #define COMMAND_NEW_TEXT 30794U
 #define MF_BYPOSITION 0x0400U
@@ -537,7 +544,14 @@ void mainCRTStartup(void)
         key(VK_ESCAPE);
         menu_closed();
     }
-    if (item_right && background_right) {
+    void *bar_edit = GetSubMenu(GetMenu(window), 1);
+    int edit_right = bar_edit != 0 &&
+                     (GetMenuState(bar_edit, COMMAND_PASTE, 0) & 3U) == (MF_GRAYED | MF_DISABLED) &&
+                     (GetMenuState(bar_edit, COMMAND_PASTE_SHORTCUT, 0) & 3U) ==
+                         (MF_GRAYED | MF_DISABLED) &&
+                     (GetMenuState(bar_edit, COMMAND_CUT, 0) & 3U) == MF_GRAYED;
+
+    if (item_right && background_right && edit_right) {
         checks |= APP_FOLDER_BARS_MENUS;
     }
 

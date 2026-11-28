@@ -193,6 +193,8 @@ typedef struct
 #define SEPARATOR_VIEW 32897U
 /* Grayed as Explorer grays a row with nothing behind it: MF_GRAYED alone (st=0x1, SW12). */
 #define ROW_UNBUILT (MF_STRING | MF_GRAYED)
+/* Edit's Paste rows, grayed and disabled too, as Explorer's bar has them (SW11, SW12 menui). */
+#define ROW_UNBUILT_DISABLED (MF_STRING | MF_GRAYED | MF_DISABLED)
 /* Arrange Icons by a column: by Name 29232, Size 29233, Type 29234 (SW12 binarr), Date 29235. */
 #define COMMAND_ARRANGE_FIRST 29232
 #define COMMAND_ARRANGE_LAST 29240
@@ -1259,8 +1261,8 @@ static HMENU make_menu(Folder *folder)
     AppendMenuA(edit, MF_SEPARATOR, SEPARATOR_FFFF, 0);
     AppendMenuA(edit, ROW_UNBUILT, COMMAND_CUT, "Cu&t\tCtrl+X");
     AppendMenuA(edit, ROW_UNBUILT, COMMAND_COPY, "&Copy\tCtrl+C");
-    AppendMenuA(edit, ROW_UNBUILT, COMMAND_PASTE, "&Paste\tCtrl+V");
-    AppendMenuA(edit, ROW_UNBUILT, COMMAND_PASTE_SHORTCUT, "Paste &Shortcut");
+    AppendMenuA(edit, ROW_UNBUILT_DISABLED, COMMAND_PASTE, "&Paste\tCtrl+V");
+    AppendMenuA(edit, ROW_UNBUILT_DISABLED, COMMAND_PASTE_SHORTCUT, "Paste &Shortcut");
     AppendMenuA(edit, MF_SEPARATOR, SEPARATOR_FFFF, 0);
     AppendMenuA(edit, MF_STRING, COMMAND_SELECT_ALL, "Select &All\tCtrl+A");
     AppendMenuA(edit, MF_STRING, COMMAND_INVERT, "&Invert Selection");
