@@ -255,7 +255,8 @@ static BOOL rect_is(HWND list, int item, int part, int left, int top, int right,
 
 /*
  * The other views, by style as COMCTL32 4.00 changes them: small icons in the
- * large icons' places scaled to 112 by 17, a list in columns as wide as the
+ * large icons' places scaled to 112 by 17, those places the ones the items
+ * took before the list grew (SHOTSW4), a list in columns as wide as the
  * widest name and 28, and back.
  */
 static void modes(HINSTANCE instance, HWND frame)
@@ -278,6 +279,8 @@ static void modes(HINSTANCE instance, HWND frame)
         }
     }
 
+    /* Grown to 600, the icons stay four a row, as they flowed at 328 (SW4: FOLD at 600 wide). */
+    MoveWindow(list, 0, 0, 600, HEIGHT, TRUE);
     SetWindowLongA(list, -16, (LONG) ((FOLDER_STYLE & ~LVS_TYPEMASK) | LVS_SMALLICON));
     if (rect_is(list, 1, LVIR_BOUNDS, 112, 0, 112 + 16 + label_width(list, names[1]) + 4, 17) &&
         rect_is(list, 4, LVIR_ICON, 0, 17, 16, 34) &&

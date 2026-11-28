@@ -122,6 +122,8 @@ typedef struct
     /* In list and details, how far they are scrolled left, and how wide they reach. */
     int scroll_x;
     int width;
+    /* The client's width the items last flowed across. */
+    int flow_width;
     ListItem *items;
     /* The header details shows, hidden in the other views (SD:24-25). */
     HWND header;
@@ -363,6 +365,7 @@ static void lay_out(ListView *list)
     place_header(list, &client);
     list->height = 0;
     list->width = 0;
+    list->flow_width = client.right - client.left;
     for (int index = 0; index < list->count; index++) {
         ListItem *item = &list->items[index];
         int x;
@@ -380,7 +383,13 @@ static void lay_out(ListView *list)
                                              top + REPORT_ROW};
             place->bounds = (IconLayoutRect) {0, top, columns_wide(list), top + REPORT_ROW};
         } else if (view == LVS_SMALLICON) {
-            icon_layout_small_grid((DWORD) index, client.right - client.left, &x, &y);
+            /* Small icons sit in the large icons' places, scaled (SW4:10, 49-64). */
+            if (item->placed) {
+                x = item->at_x / ICON_LAYOUT_GRID * ICON_LAYOUT_SMALL_COLUMN;
+                y = item->at_y / ICON_LAYOUT_GRID * ICON_LAYOUT_SMALL_ROW;
+            } else {
+                icon_layout_small_grid((DWORD) index, client.right - client.left, &x, &y);
+            }
             icon_layout_place_small(x, y, item->line_width, &item->place);
         } else if (view == LVS_LIST) {
             icon_layout_list_grid((DWORD) index, client.bottom - client.top, column, &x, &y);
@@ -963,6 +972,40 @@ static void type_ahead(ListView *list, char key)
     }
 }
 
+/*
+ * A folder's icons keep the places they flowed into when the window grows
+ * or shrinks: FOLD, first opened three a row, is still three a row 600 wide,
+ * in small icons too (SW4:10, 49-64; SW5's F03). The desktop's, lined up by
+ * columns, and an auto-arranged list flow again; so does a list resized in
+ * another view (PROVISIONAL).
+ */
+static void keep_places(ListView *list)
+{
+    LONG style = GetWindowLongA(list->window, -16);
+    UINT view = view_of(list);
+    RECT client;
+
+    GetClientRect(list->window, &client);
+    if ((view != LVS_ICON && view != LVS_SMALLICON) ||
+        (style & (LVS_ALIGNLEFT | LVS_AUTOARRANGE)) != 0 || list->flow_width <= 0 ||
+        client.right - client.left == list->flow_width) {
+        return;
+    }
+    for (int index = 0; index < list->count; index++) {
+        ListItem *item = &list->items[index];
+
+        if (!item->placed) {
+            int x;
+            int y;
+
+            icon_layout_rows((DWORD) index, list->flow_width, &x, &y);
+            item->placed = TRUE;
+            item->at_x = x;
+            item->at_y = y;
+        }
+    }
+}
+
 static BOOL any_placed(const ListView *list)
 {
     for (int index = 0; index < list->count; index++) {
@@ -1537,6 +1580,7 @@ static LRESULT WINAPI list_procedure(HWND window, UINT message, WPARAM wparam, L
         HeapFree(GetProcessHeap(), 0, list);
         return 0;
     case WM_SIZE:
+        keep_places(list);
         lay_out(list);
         return 0;
     case WM_STYLECHANGED:
