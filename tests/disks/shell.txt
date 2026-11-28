@@ -1,4 +1,4 @@
-# The disk runtime.shell, gui.files and gui.shell_execute share: a text
+# The disk runtime.shell, gui.folder_keys and gui.shell_execute share: a text
 # document in a folder of its own, which the last two open.
 dir SHELL
 file SHELL\START.TXT shell_start.txt

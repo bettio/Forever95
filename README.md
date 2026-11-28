@@ -128,13 +128,15 @@ common controls, one of this project's own test programs, run with Windows 95's 
 own shell (`programs/`), in place of a program: a taskbar that stays above every window, with a
 Start menu that starts them, each shown with its own icon, a button for each window, which brings
 it to the front, minimizes it when it is in front and restores it when it is minimized, and a
-clock. The first item, Files, is `FILES.EXE`, Forever95's own file browser: it lists the drives,
-then a folder at a time, opens a folder in its window and anything else as Windows does, a text
-file with Notepad, and makes, renames and deletes folders and files. The image's programs are not
-boot modules: they are files on C:, each in a folder as Windows 95 keeps them, Calculator and
-Notepad in `C:\WINDOWS`, the games with their DLLs in `C:\GAMES`, the gallery in `C:\GALLERY`
-with `COMCTL32.DLL` in `C:\WINDOWS\SYSTEM`, and they start from there, from the Start menu or from
-Files. The last item, Task Manager, is Windows 95's own `TASKMAN.EXE`, in `C:\WINDOWS`: it lists
+clock. My Computer on its desktop opens folder windows as Windows 95's Explorer shows them, one a
+folder: the drives, then each folder in its own window, with its toolbar, status bar and four views,
+which opens a folder in its window and anything else as Windows does, a text file with Notepad,
+makes, renames and deletes folders and files, keeps up with the disk, and remembers each window's
+place and view; deleted files go to the Recycle Bin, whose window restores them or empties it. The
+image's programs are not boot modules: they are files on C:, each in a folder as Windows 95 keeps
+them, Calculator and Notepad in `C:\WINDOWS`, the games with their DLLs in `C:\GAMES`, the gallery
+in `C:\GALLERY` with `COMCTL32.DLL` in `C:\WINDOWS\SYSTEM`, and they start from there, from the
+Start menu or from their folders' windows. The last item, Task Manager, is Windows 95's own `TASKMAN.EXE`, in `C:\WINDOWS`: it lists
 the windows, and cascades, tiles, arranges, minimizes and switches to them, opens the Run box, and
 from its File menu's Shutdown Windows ends the session as Windows 95 does: shut down, restart, or
 close every program and start the shell again. Each program or DLL started from a drive is named

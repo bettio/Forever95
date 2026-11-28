@@ -220,7 +220,7 @@
 #define GUI_TASKMAN_SUITE "gui.taskman"
 #define USER_END_SESSION_SUITE "user.end_session"
 #define GUI_SHELL_EXECUTE_SUITE "gui.shell_execute"
-#define GUI_FILES_SUITE "gui.files"
+#define GUI_FOLDER_KEYS_SUITE "gui.folder_keys"
 #define CONSOLE_WINDOW_SUITE "console.window"
 #define CONSOLE_GLYPHS_SUITE "console.glyphs"
 #define CONSOLE_GLYPHS_SCREENDUMP_SUITE "console.glyphs_screendump"
@@ -4401,17 +4401,19 @@ static void run_gui_keybd_wake_checks(const SuiteContext *context)
 }
 
 /* A shell's work area, and a window maximized into it (ADR-185). */
-/* FILES.EXE on the shell's disk, worked by a program that reads what it did (ADR-190). */
-static void run_gui_files_checks(const SuiteContext *context)
+/* SHELL.EXE's folder windows on the shell's disk, worked by a program that reads what it did. */
+static void run_folder_keys_checks(const SuiteContext *context)
 {
-    static const AppCheck files_checks[] = {
-        {"gui_files_browse", APP_GUI_FILES_BROWSE},   {"gui_files_make", APP_GUI_FILES_MAKE},
-        {"gui_files_delete", APP_GUI_FILES_DELETE},   {"gui_files_open", APP_GUI_FILES_OPEN},
-        {"gui_files_program", APP_GUI_FILES_PROGRAM}, {"gui_files_ended", APP_GUI_FILES_CLOSED},
+    static const AppCheck keys_checks[] = {
+        {"folder_keys_browse", APP_FOLDER_KEYS_BROWSE},
+        {"folder_keys_make", APP_FOLDER_KEYS_MAKE},
+        {"folder_keys_delete", APP_FOLDER_KEYS_DELETE},
+        {"folder_keys_open", APP_FOLDER_KEYS_OPEN},
+        {"folder_keys_program", APP_FOLDER_KEYS_PROGRAM},
+        {"folder_keys_closed", APP_FOLDER_KEYS_CLOSED},
     };
 
-    run_volume_checks(context, files_checks, sizeof(files_checks) / sizeof(files_checks[0]), 2,
-                      false);
+    run_volume_checks(context, keys_checks, sizeof(keys_checks) / sizeof(keys_checks[0]), 2, false);
 }
 
 /* On the shell's disk, whose list is a text document to open (ADR-190). */
@@ -10254,8 +10256,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_end_session_checks(context);
     } else if (strcmp(name, GUI_SHELL_EXECUTE_SUITE) == 0) {
         run_gui_shell_execute_checks(context);
-    } else if (strcmp(name, GUI_FILES_SUITE) == 0) {
-        run_gui_files_checks(context);
+    } else if (strcmp(name, GUI_FOLDER_KEYS_SUITE) == 0) {
+        run_folder_keys_checks(context);
     } else if (strcmp(name, GUI_TASKBAR_SUITE) == 0) {
         run_gui_taskbar_checks(context);
     } else if (strcmp(name, CONSOLE_VIEW_SUITE) == 0) {

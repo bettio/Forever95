@@ -10,3 +10,5 @@ PostMessageA@16
 FindWindowA@8
 IsWindowVisible@4
 keybd_event@16
+GetForegroundWindow@0
+WaitForInputIdle@8

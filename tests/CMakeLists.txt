@@ -7246,8 +7246,7 @@ if(FOREVER95_GUI)
     # COMCTL32.DLL in its SYSTEM, the games with their DLLs in C:\GAMES, and
     # GALLERY in C:\GALLERY. Its Start menu shows those this tree has through
     # shortcuts in C:\WINDOWS\Start Menu, as Windows 95 keeps them (ADR-221).
-    # FILES.EXE is a boot module, as init and the shell are. The other images
-    # keep their one program as a module, and no shell.
+    # The other images keep their one program as a module, and no shell.
     set(shell_dir "${CMAKE_CURRENT_BINARY_DIR}/hand_shell")
     file(MAKE_DIRECTORY "${shell_dir}")
     # The Start menu's folders and shortcuts, as Windows 95's Start Menu holds
@@ -7343,7 +7342,6 @@ if(FOREVER95_GUI)
     forever95_add_hand_image(
         NAME hand.shell
         APP "${FOREVER95_SHELL_PROGRAM}"
-        LIBRARIES "${FOREVER95_FILES_PROGRAM}"
         DISK hand_shell
         INIT)
 
@@ -13197,16 +13195,18 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         GUI
         OUT_VARIABLE gui_shell_execute_fixture)
 
-    # FILES.EXE worked with the keys: browsing, a folder made, renamed and
-    # deleted, a document opened, and closing (ADR-190).
+    # SHELL.EXE's folder windows worked with the keys, as FILES.EXE was:
+    # browsing, a folder made, renamed and deleted, a document opened, a
+    # program started from a drive, and closing (ADR-227).
     forever95_build_pe_fixture(
-        NAME app_gui_files
-        SOURCE app_gui_files.c
-        DEF kernel32_gui_files.def
-        LIBRARIES user32_gui_files.def advapi32_gui_files.def
+        NAME app_gui_folder_keys
+        SOURCE app_gui_folder_keys.c
+        DEF kernel32_gui_folder_keys.def
+        LIBRARIES user32_gui_folder_keys.def advapi32_gui_folder_keys.def
+                  shell32_gui_folder_keys.def
         PROFILE minimal
         GUI
-        OUT_VARIABLE gui_files_fixture)
+        OUT_VARIABLE gui_folder_keys_fixture)
 
     # SHELL.EXE used as a person would (ADR-186): its taskbar and work area,
     # a program started from its Start menu, each window brought to the
@@ -13221,37 +13221,37 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE gui_shell_fixture)
 
     get_property(shell_disk GLOBAL PROPERTY FOREVER95_DISK_shell)
-    # gui.files' C:: the shell disk, and C:\TOOLS holding a copy of the
-    # fixture as FILESKID.EXE, a program only the disk has, which the browser
-    # starts from there (ADR-200).
+    # gui.folder_keys' C:: the shell disk, and C:\TOOLS holding a copy of the
+    # fixture as FILESKID.EXE, a program only the disk has, which a folder
+    # window starts from there (ADR-200).
     get_property(shell_manifest GLOBAL PROPERTY FOREVER95_DISK_MANIFEST_shell)
     get_property(shell_disk_sources GLOBAL PROPERTY FOREVER95_DISK_FILES_shell)
-    file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/files.txt"
-        CONTENT "include ${shell_manifest}\ndir TOOLS\nfile TOOLS\\FILESKID.EXE ${gui_files_fixture}\n"
+    file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/folder_keys.txt"
+        CONTENT "include ${shell_manifest}\ndir TOOLS\nfile TOOLS\\FILESKID.EXE ${gui_folder_keys_fixture}\n"
         @ONLY)
     forever95_build_disk(
-        NAME files
-        MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/files.txt"
-        FILES "${shell_manifest}" ${shell_disk_sources} "${gui_files_fixture}"
-        OUT_VARIABLE files_disk)
+        NAME folder_keys
+        MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/folder_keys.txt"
+        FILES "${shell_manifest}" ${shell_disk_sources} "${gui_folder_keys_fixture}"
+        OUT_VARIABLE folder_keys_disk)
     forever95_add_qemu_test(
-        NAME gui.files
-        APP "${gui_files_fixture}"
+        NAME gui.folder_keys
+        APP "${gui_folder_keys_fixture}"
         SYSTEM c_drive
-        LIBRARIES "${FOREVER95_FILES_PROGRAM}" "${files_disk}"
-        TIMEOUT 60
+        LIBRARIES "${FOREVER95_SHELL_PROGRAM}" "${folder_keys_disk}"
+        TIMEOUT 90
         LABELS "gui;input;component"
         EXPECT
-            "TEST_BEGIN: gui.files"
+            "TEST_BEGIN: gui.folder_keys"
             "COMPONENT: fat ready"
             "CHECK: volume_offered PASS"
-            "CHECK: gui_files_browse PASS"
-            "CHECK: gui_files_make PASS"
-            "CHECK: gui_files_delete PASS"
-            "CHECK: gui_files_open PASS"
-            "CHECK: gui_files_program PASS"
+            "CHECK: folder_keys_browse PASS"
+            "CHECK: folder_keys_make PASS"
+            "CHECK: folder_keys_delete PASS"
+            "CHECK: folder_keys_open PASS"
+            "CHECK: folder_keys_program PASS"
             "LOADED: C:\\TOOLS\\FILESKID.EXE"
-            "CHECK: gui_files_ended PASS"
+            "CHECK: folder_keys_closed PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"

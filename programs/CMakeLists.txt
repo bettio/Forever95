@@ -23,13 +23,13 @@ endif()
 # COMDLG32.DLL, ours, in ring 3 at Windows 95's base and with its ordinals
 # (ADR-209). The kernel carries it in its image and puts it in every boot's
 # catalog, as the system DLL it replaces was in every boot. Its old-style
-# Open box draws the file browser's folder and drive, and an open folder of
-# its own; its template is laid out as Windows 95's measured (86R): the
+# Open box draws the shell's folder and drive, and an open folder of its
+# own; its template is laid out as Windows 95's measured (86R): the
 # controls' numbers are styles, each in Windows 95's measured form once the
 # dialog manager has turned a border into a client edge.
 set(comdlg32_made "${CMAKE_CURRENT_BINARY_DIR}/comdlg32")
 set(comdlg32_icons)
-foreach(picture IN ITEMS "comdlg32:folder_open" "files:folder" "files:drive")
+foreach(picture IN ITEMS "comdlg32:folder_open" "shell:folder" "shell:drive")
     string(REPLACE ":" ";" parts "${picture}")
     list(GET parts 0 art_dir)
     list(GET parts 1 art_name)
@@ -184,9 +184,9 @@ if(FOREVER95_WIN95_ASSETS AND EXISTS "${shell_win95}/MANIFEST")
 else()
     set(shell_icons "${shell_icon}")
     set(shell_rc_lines "1 ICON \"${shell_icon}\"\n")
-    foreach(picture IN ITEMS "2:computer:shell" "3:bin:shell" "4:folder:files" "5:document:files"
-                             "6:shell:shell" "7:document:files" "8:shell:shell" "9:computer:shell"
-                             "10:folder:files" "11:document:files" "12:shell:shell"
+    foreach(picture IN ITEMS "2:computer:shell" "3:bin:shell" "4:folder:shell" "5:document:shell"
+                             "6:shell:shell" "7:document:shell" "8:shell:shell" "9:computer:shell"
+                             "10:folder:shell" "11:document:shell" "12:shell:shell"
                              "13:binfull:shell")
         string(REPLACE ":" ";" parts "${picture}")
         list(GET parts 0 number)
@@ -245,52 +245,3 @@ forever95_build_program(
     RESOURCE_INPUTS ${shell_icons}
     OUT_VARIABLE program)
 set(FOREVER95_SHELL_PROGRAM "${program}" PARENT_SCOPE)
-
-# FILES.EXE, our file browser (ADR-190): the drives, then a folder at a
-# time, opened with ShellExecuteA. Its icons, its own and those it shows
-# for a folder, a document and a drive, are drawn here as character art;
-# its dialog asks a folder's or a file's new name.
-set(files_made "${CMAKE_CURRENT_BINARY_DIR}/files")
-set(files_art "${CMAKE_CURRENT_SOURCE_DIR}/files/art")
-set(files_icons)
-foreach(picture IN ITEMS files folder document drive)
-    set(icon "${files_made}/${picture}.ico")
-    add_custom_command(
-        OUTPUT "${icon}"
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${files_made}"
-        COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/program_art.py" ico
-                "${files_art}/${picture}.txt" "${files_art}/${picture}16.txt" "${icon}"
-        DEPENDS "${CMAKE_SOURCE_DIR}/tools/program_art.py" "${CMAKE_SOURCE_DIR}/tools/icon_gen.py"
-                "${files_art}/${picture}.txt" "${files_art}/${picture}16.txt"
-        COMMENT "Drawing the file browser's ${picture} icon"
-        VERBATIM)
-    list(APPEND files_icons "${icon}")
-endforeach()
-set(files_resources "${files_made}/files.rc")
-# The dialog's styles are numbers: WS_POPUP | WS_CAPTION | WS_SYSMENU |
-# DS_MODALFRAME, and ES_AUTOHSCROLL for its edit.
-file(WRITE "${files_resources}"
-    "1 ICON \"${files_made}/files.ico\"\n"
-    "2 ICON \"${files_made}/folder.ico\"\n"
-    "3 ICON \"${files_made}/document.ico\"\n"
-    "4 ICON \"${files_made}/drive.ico\"\n"
-    "200 DIALOG 0, 0, 186, 50\n"
-    "STYLE 0x80C80080\n"
-    "CAPTION \"Name\"\n"
-    "FONT 8, \"MS Sans Serif\"\n"
-    "BEGIN\n"
-    "    LTEXT \"&Name:\", -1, 7, 9, 26, 8\n"
-    "    EDITTEXT 201, 36, 7, 143, 12, 0x0080\n"
-    "    DEFPUSHBUTTON \"OK\", 1, 74, 29, 50, 14\n"
-    "    PUSHBUTTON \"Cancel\", 2, 129, 29, 50, 14\n"
-    "END\n")
-
-forever95_build_program(
-    NAME FILES.EXE
-    DIRECTORY files
-    SOURCES files.c view.c
-    IMPORTS kernel32.def user32.def gdi32.def shell32.def
-    RESOURCES "${files_resources}"
-    RESOURCE_INPUTS ${files_icons}
-    OUT_VARIABLE program)
-set(FOREVER95_FILES_PROGRAM "${program}" PARENT_SCOPE)

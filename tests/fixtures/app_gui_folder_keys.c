@@ -7,14 +7,16 @@
  * different compiler for a different target and keeps the Windows spelling of
  * the API it calls.
  *
- * FILES.EXE's user (ADR-190): it starts the browser on C:\SHELL and works
- * it with the keys, reading what happened from its title and from the
- * disk: Backspace goes up to C:\ and up again to the drives, and Enter opens
- * C:\ again; File, New Folder makes a folder, which is then the row
- * selected, File, Rename renames it, and Delete, answered Yes, deletes it; Enter on a text document opens it with
- * the command the registry names, which this program makes its own copy;
- * up again, into C:\TOOLS, Enter on FILESKID.EXE starts that program, a copy
- * of this one only the disk holds (ADR-200); File, Close ends the browser.
+ * SHELL.EXE's folder windows worked with the keys (ADR-227), as FILES.EXE's
+ * user once worked that browser (ADR-190): it opens C:\SHELL's window and
+ * reads what happened from the windows in front and from the disk:
+ * Backspace brings up C:\'s window and again My Computer's, where Down and
+ * Enter bring C:\'s to the front; File, New, Folder makes a folder in its
+ * rename, typed and renamed again with F2, and Delete, answered Yes, deletes
+ * it; the letters choose an item, and Enter on a text document opens it with
+ * the command the registry names, which this program makes its own copy; up
+ * again, into C:\TOOLS, Enter on FILESKID.EXE starts that program, a copy of
+ * this one only the disk holds (ADR-200); File, Close closes the window.
  * Started with /child, it is the registry's copy: a window titled with what
  * it was started with. Started from a drive, it is FILESKID.EXE: a window
  * titled with its own path. It reports in its exit status (ADR-029).
@@ -119,6 +121,13 @@ __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, u
 __declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName,
                                                  const char *lpWindowName);
 __declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
+__declspec(dllimport) void *__stdcall GetForegroundWindow(void);
+__declspec(dllimport) unsigned long __stdcall WaitForInputIdle(void *hProcess,
+                                                              unsigned long dwMilliseconds);
+__declspec(dllimport) int __stdcall TerminateProcess(void *hProcess, unsigned int uExitCode);
+__declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOperation,
+                                                   const char *lpFile, const char *lpParameters,
+                                                   const char *lpDirectory, int nShowCmd);
 __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned char bScan,
                                                 unsigned long dwFlags, unsigned long dwExtraInfo);
 __declspec(dllimport) long __stdcall RegSetValueA(void *hKey, const char *lpSubKey,
@@ -144,7 +153,9 @@ __declspec(dllimport) long __stdcall RegSetValueA(void *hKey, const char *lpSubK
 #define CREATE_ALWAYS 2UL
 #define INVALID_HANDLE_VALUE ((void *) -1)
 
-#define FILES_CLASS "F95Files"
+#define CABINET "CabinetWClass"
+#define VK_F2 0x71
+#define SW_SHOWNORMAL 1
 #define TEXT_COMMAND "txtfile\\shell\\open\\command"
 #define CHILD_COMMAND "APP.EXE /child %1"
 #define OPENED_TITLE "/child C:\\SHELL\\START.TXT"
@@ -217,13 +228,26 @@ static void menu(unsigned char top, unsigned char item)
     Sleep(SETTLE_MS);
 }
 
-/* The browser's window once its title says @p title. */
+/* The folder window captioned @p title, once it is the one in front. */
 static int titled(const char *title)
 {
     for (unsigned long waited = 0; waited < FOUND_MS; waited += STEP_MS) {
-        void *window = FindWindowA(FILES_CLASS, title);
+        void *window = FindWindowA(CABINET, title);
 
-        if (window != 0 && IsWindowVisible(window)) {
+        if (window != 0 && IsWindowVisible(window) && GetForegroundWindow() == window) {
+            Sleep(SETTLE_MS);
+            return 1;
+        }
+        Sleep(STEP_MS);
+    }
+
+    return 0;
+}
+
+static int closed(const char *title)
+{
+    for (unsigned long waited = 0; waited < FOUND_MS; waited += STEP_MS) {
+        if (FindWindowA(CABINET, title) == 0) {
             return 1;
         }
         Sleep(STEP_MS);
@@ -248,58 +272,68 @@ static int folder_is(const char *path, int there)
     return 0;
 }
 
-static unsigned long use_files(void *files)
+static unsigned long use_folders(void)
 {
     unsigned long checks = 0;
     void *opened;
 
-    if (titled("C:\\SHELL")) {
+    /* Backspace: C:\'s window, then My Computer's; Down and Enter bring C:\'s back (SW20). */
+    if (titled("Shell")) {
         tap(VK_BACK);
-        if (titled("C:\\")) {
+        if (titled(" (C:)")) {
             tap(VK_BACK);
             if (titled("My Computer")) {
+                tap(VK_DOWN);
                 tap(VK_RETURN);
-                if (titled("C:\\")) {
-                    checks |= APP_GUI_FILES_BROWSE;
+                if (titled(" (C:)")) {
+                    checks |= APP_FOLDER_KEYS_BROWSE;
                 }
             }
         }
     }
 
-    /* A folder just made, or renamed, is the row selected. */
-    menu('F', 'F');
+    /* File, New, Folder: in its rename, typed; F2 and a new name; Delete, Yes (SW16:11, 66). */
+    keybd_event(VK_MENU, 0, 0, 0);
+    tap('F');
+    keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0);
+    Sleep(SETTLE_MS);
+    tap('W');
+    Sleep(SETTLE_MS);
+    tap('F');
+    Sleep(SETTLE_MS);
     type("NEW");
     tap(VK_RETURN);
     if (folder_is("C:\\NEW", 1)) {
         Sleep(SETTLE_MS);
-        menu('F', 'M');
+        tap(VK_F2);
+        Sleep(SETTLE_MS);
         type("OLD");
         tap(VK_RETURN);
         if (folder_is("C:\\OLD", 1) && folder_is("C:\\NEW", 0)) {
-            checks |= APP_GUI_FILES_MAKE;
+            checks |= APP_FOLDER_KEYS_MAKE;
             Sleep(SETTLE_MS);
             tap(VK_DELETE);
             Sleep(SETTLE_MS);
             tap('Y');
             if (folder_is("C:\\OLD", 0)) {
-                checks |= APP_GUI_FILES_DELETE;
+                checks |= APP_FOLDER_KEYS_DELETE;
             }
         }
     }
 
-    /* Into SHELL, the folder after "..", before AAA.TXT, and its list, its first file. */
+    /* S chooses Shell, whose window comes to the front; S there chooses Start, a document. */
     Sleep(SETTLE_MS);
-    tap(VK_DOWN);
+    tap('S');
     tap(VK_RETURN);
-    if (titled("C:\\SHELL") &&
+    if (titled("Shell") &&
         RegSetValueA(HKEY_CLASSES_ROOT, TEXT_COMMAND, REG_SZ, CHILD_COMMAND,
                      sizeof(CHILD_COMMAND)) == 0) {
-        tap(VK_DOWN);
+        tap('S');
         tap(VK_RETURN);
         for (unsigned long waited = 0; waited < FOUND_MS; waited += STEP_MS) {
             opened = FindWindowA("FilesUser", OPENED_TITLE);
             if (opened != 0 && IsWindowVisible(opened)) {
-                checks |= APP_GUI_FILES_OPEN;
+                checks |= APP_FOLDER_KEYS_OPEN;
                 PostMessageA(opened, WM_CLOSE, 0, 0);
                 break;
             }
@@ -307,20 +341,19 @@ static unsigned long use_files(void *files)
         }
     }
 
-    /* Up to C:\, into TOOLS, the folder after SHELL, and its program, its first row. */
+    /* Up to C:\, T for Tools, and F there for its program, FILESKID.EXE (ADR-200). */
     Sleep(SETTLE_MS);
     tap(VK_BACK);
-    if (titled("C:\\")) {
-        tap(VK_DOWN);
-        tap(VK_DOWN);
+    if (titled(" (C:)")) {
+        tap('T');
         tap(VK_RETURN);
-        if (titled("C:\\TOOLS")) {
-            tap(VK_DOWN);
+        if (titled("Tools")) {
+            tap('F');
             tap(VK_RETURN);
             for (unsigned long waited = 0; waited < FOUND_MS; waited += STEP_MS) {
                 opened = FindWindowA("FilesUser", PROGRAM_TITLE);
                 if (opened != 0 && IsWindowVisible(opened)) {
-                    checks |= APP_GUI_FILES_PROGRAM;
+                    checks |= APP_FOLDER_KEYS_PROGRAM;
                     PostMessageA(opened, WM_CLOSE, 0, 0);
                     break;
                 }
@@ -329,10 +362,13 @@ static unsigned long use_files(void *files)
         }
     }
 
+    /* File, Close: Tools' window, in front again, goes. */
     Sleep(SETTLE_MS);
-    menu('F', 'C');
-    if (WaitForSingleObject(files, FOUND_MS) == WAIT_OBJECT_0) {
-        checks |= APP_GUI_FILES_CLOSED;
+    if (titled("Tools")) {
+        menu('F', 'C');
+        if (closed("Tools")) {
+            checks |= APP_FOLDER_KEYS_CLOSED;
+        }
     }
 
     return checks;
@@ -341,9 +377,9 @@ static unsigned long use_files(void *files)
 void mainCRTStartup(void)
 {
     static STARTUPINFOA startup;
-    static char command[] = "FILES.EXE C:\\SHELL";
+    static char command[] = "SHELL.EXE";
     WNDCLASSA class_info = {0, (void *) procedure, 0, 0, 0, 0, 0, 0, 0, "FilesUser"};
-    PROCESS_INFORMATION files;
+    PROCESS_INFORMATION shell;
     unsigned long checks = 0;
 
     class_info.hInstance = GetModuleHandleA(0);
@@ -367,10 +403,18 @@ void mainCRTStartup(void)
     }
 
     startup.cb = sizeof(startup);
-    if (CreateProcessA(0, command, 0, 0, 0, 0, 0, 0, &startup, &files)) {
-        checks |= use_files(files.hProcess);
-        CloseHandle(files.hThread);
-        CloseHandle(files.hProcess);
+    if (CreateProcessA(0, command, 0, 0, 0, 0, 0, 0, &startup, &shell)) {
+        WaitForInputIdle(shell.hProcess, FOUND_MS);
+        for (unsigned long waited = 0; waited < FOUND_MS && FindWindowA("Shell_TrayWnd", 0) == 0;
+             waited += STEP_MS) {
+            Sleep(STEP_MS);
+        }
+        ShellExecuteA(0, "open", "C:\\SHELL", 0, 0, SW_SHOWNORMAL);
+        checks |= use_folders();
+        TerminateProcess(shell.hProcess, 0);
+        WaitForSingleObject(shell.hProcess, FOUND_MS);
+        CloseHandle(shell.hThread);
+        CloseHandle(shell.hProcess);
     }
 
     ExitProcess(APP_CHECKS_STATUS(checks));

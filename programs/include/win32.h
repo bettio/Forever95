@@ -530,7 +530,7 @@ __declspec(dllimport) BOOL WINAPI SetCaretPos(int X, int Y);
 __declspec(dllimport) BOOL WINAPI ShowCaret(HWND hWnd);
 __declspec(dllimport) BOOL WINAPI HideCaret(HWND hWnd);
 
-/* FILES.EXE's: files and folders, its list box, its menu and its name dialog (ADR-190). */
+/* Files and folders, list boxes, menus and dialogs, as FILES.EXE first called them (ADR-190). */
 #define MAX_PATH 260
 #define FILE_ATTRIBUTE_DIRECTORY 0x00000010UL
 

@@ -1855,13 +1855,13 @@
 #define APP_SHELLEXEC_NO_DIRECTORY 0x0010
 #define APP_SHELLEXEC_ERRORS 0x0020
 
-/* gui.files: FILES.EXE worked with the keys (ADR-190). */
-#define APP_GUI_FILES_BROWSE 0x0001
-#define APP_GUI_FILES_MAKE 0x0002
-#define APP_GUI_FILES_DELETE 0x0004
-#define APP_GUI_FILES_OPEN 0x0008
-#define APP_GUI_FILES_CLOSED 0x0010
-#define APP_GUI_FILES_PROGRAM 0x0020
+/* gui.folder_keys: SHELL.EXE's folder windows worked with the keys (ADR-227). */
+#define APP_FOLDER_KEYS_BROWSE 0x0001
+#define APP_FOLDER_KEYS_MAKE 0x0002
+#define APP_FOLDER_KEYS_DELETE 0x0004
+#define APP_FOLDER_KEYS_OPEN 0x0008
+#define APP_FOLDER_KEYS_CLOSED 0x0010
+#define APP_FOLDER_KEYS_PROGRAM 0x0020
 
 /* k32.load_library_ex, one bit per check the data-load program makes (Q82RISK). */
 #define APP_LOAD_DATA_ODD 0x0001

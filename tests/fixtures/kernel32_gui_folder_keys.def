@@ -10,3 +10,4 @@ WaitForSingleObject@8
 CloseHandle@4
 CreateFileA@28
 GetModuleFileNameA@12
+TerminateProcess@8
