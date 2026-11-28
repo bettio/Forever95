@@ -14,7 +14,8 @@
  * pointer; the address box in the first separator's place, 192 wide and 4
  * down, holding the folder's chain and the bin with the folder chosen, F4
  * dropping it and a pick opening that place's window; an item's context menu
- * with its own verbs' ids and the background's with View first; a menu row's
+ * with its own verbs' ids and the background's with View first, its New
+ * holding Folder, a grayed Shortcut and Text Document (SV2 V09); a menu row's
  * help in the status bar's simple part; and the toolbar kept for the next
  * open. The bars are COMCTL32's as Explorer makes them (run 11's SHOTS
  * shotc, shotcs, shotbi): the status bar draws its own grip, which answers
@@ -115,6 +116,8 @@ __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, u
 __declspec(dllimport) int __stdcall GetMenuItemCount(void *hMenu);
 __declspec(dllimport) unsigned int __stdcall GetMenuItemID(void *hMenu, int nPos);
 __declspec(dllimport) void *__stdcall GetSubMenu(void *hMenu, int nPos);
+__declspec(dllimport) unsigned int __stdcall GetMenuState(void *hMenu, unsigned int uId,
+                                                         unsigned int uFlags);
 __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned long dx,
                                                  unsigned long dy, unsigned long dwData,
                                                  unsigned long dwExtraInfo);
@@ -125,6 +128,10 @@ __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOp
                                                    const char *lpFile, const char *lpParameters,
                                                    const char *lpDirectory, int nShowCmd);
 
+#define COMMAND_NEW_FOLDER 30793U
+#define COMMAND_NEW_TEXT 30794U
+#define MF_BYPOSITION 0x0400U
+#define MF_GRAYED 0x0001U
 #define SW_SHOWNORMAL 1
 #define WM_CLOSE 0x0010U
 #define WM_KEYDOWN 0x0100U
@@ -268,6 +275,15 @@ static void *menu_shown(void)
     }
 
     return 0;
+}
+
+/* New: Folder, Shortcut grayed, a separator and Text Document (SV2 V09, V10). */
+static int new_right(void *made)
+{
+    return made != 0 && GetMenuItemCount(made) == 4 &&
+           GetMenuItemID(made, 0) == COMMAND_NEW_FOLDER &&
+           (GetMenuState(made, 1, MF_BYPOSITION) & MF_GRAYED) != 0 &&
+           GetMenuItemID(made, 3) == COMMAND_NEW_TEXT;
 }
 
 static int menu_closed(void)
@@ -474,7 +490,8 @@ void mainCRTStartup(void)
         right_click(corner.x + 60, corner.y + 150);
         background = menu_shown();
         background_right = background != 0 && GetSubMenu(background, 0) != 0 &&
-                           GetMenuItemCount(background) == 11;
+                           GetMenuItemCount(background) == 11 &&
+                           new_right(GetSubMenu(background, 8));
         key(VK_ESCAPE);
         menu_closed();
     }

@@ -170,6 +170,8 @@ typedef struct
 /* New's rows in a folder window (unmeasured: the desktop's). */
 #define COMMAND_NEW_FOLDER 30793
 #define COMMAND_NEW_TEXT 30794
+/* New > Shortcut, grayed as the desktop's: no trace gives Explorer's id (PROVISIONAL). */
+#define COMMAND_NEW_SHORTCUT 30795
 /* The rows an item's context menu adds to its verbs (SW11:9-23; SW18:9-22, 243-251). */
 #define CONTEXT_CREATE_SHORTCUT 30736
 #define CONTEXT_DELETE 30737
@@ -1409,7 +1411,9 @@ static HMENU new_menu(void)
 {
     HMENU added = CreatePopupMenu();
 
+    /* Folder and Shortcut, then the registered types (SV2 V09, V10). */
     AppendMenuA(added, MF_STRING, COMMAND_NEW_FOLDER, "&Folder");
+    AppendMenuA(added, ROW_UNBUILT, COMMAND_NEW_SHORTCUT, "&Shortcut");
     AppendMenuA(added, MF_SEPARATOR, SEPARATOR_ZERO, 0);
     AppendMenuA(added, MF_STRING, COMMAND_NEW_TEXT, "Text Document");
 

@@ -17,3 +17,4 @@ mouse_event@20
 keybd_event@16
 SetWindowPos@28
 GetWindowLongA@8
+GetMenuState@12
