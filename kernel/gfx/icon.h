@@ -54,6 +54,8 @@ typedef enum gfx_icon_id_t
     GfxIconFolderOpen,
     GfxIconDrive,
     GfxIconDocument,
+    /* The arrow SHGetFileInfoA lays over a shortcut's picture, at its bottom left. */
+    GfxIconLink,
     GfxIconCount
 } gfx_icon_id_t;
 
@@ -213,6 +215,16 @@ gfx_icon_status_t gfx_icon_dib_decode(gfx_icon_read_t read, void *context, uint3
  * halves rounded up (5,7 at 32 is 3,4 at 16).
  */
 void gfx_icon_resize(const GfxIconImage *from, GfxIconImage *to, bool cursor);
+
+/**
+ * @brief Lay @p over on @p picture from their top left corners: where @p over
+ *        is opaque its colour replaces the picture's, opaque; elsewhere the
+ *        picture stays as it was
+ *
+ * SHGetFileInfoA lays SHELL32's arrow over a shortcut's picture so, the arrow
+ * at its bottom left (Q85SHL2). @p picture is a colour one.
+ */
+void gfx_icon_overlay(GfxIconImage *picture, const GfxIconImage *over);
 
 /* DrawIconEx's DI_MASK and DI_IMAGE. */
 #define GFX_ICON_DRAW_MASK 0x0001U

@@ -1,0 +1,7 @@
+LIBRARY USER32.dll
+EXPORTS
+GetDC@4
+ReleaseDC@8
+DrawIcon@16
+DestroyIcon@4
+FillRect@12

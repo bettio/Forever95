@@ -1,0 +1,4 @@
+# The disk shell.link_icon runs on: a document and a shortcut to it.
+dir LINKS
+file LINKS\README.TXT shell_start.txt
+link LINKS\Readme.lnk LINKS\README.TXT

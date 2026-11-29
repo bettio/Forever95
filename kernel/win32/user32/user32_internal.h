@@ -1848,6 +1848,12 @@ uint32_t user32_icon_from_file(const GuiCall *call, const PeResourceSource *sour
  */
 uint32_t user32_icon_from_system_picture(const GuiCall *call, uint32_t picture, uint32_t size);
 
+/**
+ * @brief A copy of icon @p base with system picture @p picture laid over it,
+ *        @p base given back; @p base itself when either cannot be had
+ */
+uint32_t user32_icon_overlaid(const GuiCall *call, uint32_t base, uint32_t picture);
+
 /* A resource name a program passed: a number, or a string copied in. */
 bool user32_resource_name(const char *pointer, PeResourceName *name_out);
 

@@ -183,6 +183,7 @@
 #define GUI_FIND_WINDOW_EX_SUITE "gui.find_window_ex"
 #define GUI_SHELL_FOLDERS_SUITE "gui.shell_folders"
 #define SHELL_BIN_VERBS_SUITE "shell.bin_verbs"
+#define SHELL_LINK_ICON_SUITE "shell.link_icon"
 #define GUI_FOLDER_OPEN_SUITE "gui.folder_open"
 #define GUI_FOLDER_VIEWS_SUITE "gui.folder_views"
 #define GUI_FOLDER_STREAMS_SUITE "gui.folder_streams"
@@ -4558,6 +4559,17 @@ static void run_shell_folders_checks(const SuiteContext *context)
 
     run_volume_checks(context, folder_checks, sizeof(folder_checks) / sizeof(folder_checks[0]), 2,
                       false);
+}
+
+static void run_link_icon_checks(const SuiteContext *context)
+{
+    static const AppCheck link_icon_checks[] = {
+        {"shell_link_icon_picture", APP_SHELL_LINK_ICON_PICTURE},
+        {"shell_link_icon_flag", APP_SHELL_LINK_ICON_FLAG},
+    };
+
+    run_volume_checks(context, link_icon_checks,
+                      sizeof(link_icon_checks) / sizeof(link_icon_checks[0]), 2, false);
 }
 
 static void run_bin_verbs_checks(const SuiteContext *context)
@@ -10282,6 +10294,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_shell_folders_checks(context);
     } else if (strcmp(name, SHELL_BIN_VERBS_SUITE) == 0) {
         run_bin_verbs_checks(context);
+    } else if (strcmp(name, SHELL_LINK_ICON_SUITE) == 0) {
+        run_link_icon_checks(context);
     } else if (strcmp(name, GUI_FOLDER_OPEN_SUITE) == 0) {
         run_folder_open_checks(context);
     } else if (strcmp(name, GUI_FOLDER_VIEWS_SUITE) == 0) {

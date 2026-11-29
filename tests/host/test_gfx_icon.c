@@ -77,6 +77,35 @@ static void test_converted(void)
     host_expect("no size but 32 and 16", gfx_icon_system(GfxIconHand, 24) == NULL);
 }
 
+/*
+ * A shortcut's arrow laid over a picture: its opaque pixels replace the
+ * picture's, its transparent ones leave them, and the picture keeps its own
+ * transparency elsewhere.
+ */
+static void test_overlay(void)
+{
+    static uint8_t storage[2048];
+    GfxIconImage picture;
+    const GfxIconImage *arrow = gfx_icon_system(GfxIconLink, 16);
+
+    gfx_icon_layout(&picture, 16, 16, false, storage);
+    for (uint32_t y = 0; y < 16; y++) {
+        for (uint32_t x = 0; x < 16; x++) {
+            gfx_icon_set(&picture, x, y, x == 15 && y == 0, 0xFF0000U);
+        }
+    }
+    host_expect("the arrow has a small picture", arrow != NULL);
+    if (arrow == NULL) {
+        return;
+    }
+    gfx_icon_overlay(&picture, arrow);
+    host_expect("the arrow's frame laid over, opaque",
+                !gfx_icon_masked(&picture, 0, 15) && gfx_icon_xor(&picture, 0, 15) == 0x000000U);
+    host_expect("the picture kept where the arrow is clear",
+                !gfx_icon_masked(&picture, 12, 3) && gfx_icon_xor(&picture, 12, 3) == 0xFF0000U);
+    host_expect("and its own clear corner", gfx_icon_masked(&picture, 15, 0));
+}
+
 /* Every cursor is a 32x32 monochrome picture with Windows 95's hot spot (Q37ICON system). */
 static void test_cursors(void)
 {
@@ -790,6 +819,7 @@ void test_gfx_icon(void)
     test_drawn();
     test_stretch_span();
     test_freecell_small();
+    test_overlay();
 
     load_trace();
     host_expect("Q37ICON's trace is read", trace_count > 400);

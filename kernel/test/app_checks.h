@@ -1638,6 +1638,10 @@
 #define APP_BIN_VERBS_READ_ONLY 0x0100
 #define APP_BIN_VERBS_SPECIAL_BOX 0x0200
 
+/* shell.link_icon: a shortcut's picture, and SHGFI_LINKOVERLAY's. */
+#define APP_SHELL_LINK_ICON_PICTURE 0x0001
+#define APP_SHELL_LINK_ICON_FLAG 0x0002
+
 /*
  * dll.system_ordinals, one bit per check the program importing the other system DLLs by
  * Windows 95's ordinals makes (ADR-164).

@@ -217,6 +217,12 @@ forever95_build_disk(
     FILES "${CMAKE_SOURCE_DIR}/tests/disks/shell.txt"
           "${CMAKE_SOURCE_DIR}/tests/disks/shell_start.txt"
     OUT_VARIABLE desktop_files_disk)
+# shell.link_icon's: a document and a shortcut to it.
+forever95_build_disk(
+    NAME link_icon
+    MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/link_icon.txt"
+    FILES "${CMAKE_SOURCE_DIR}/tests/disks/shell_start.txt"
+    OUT_VARIABLE link_icon_disk)
 # The folder windows' tests' disk (ADR-227): the shell's folders, and folders of
 # 0, 5, 13 and 40 files as run 11's FIX11 held them.
 forever95_build_disk(

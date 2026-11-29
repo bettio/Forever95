@@ -107,13 +107,14 @@ python3 -I "$root/tools/ne_resources.py" icons "$out/console/WINOA386.MOD" 2 \
 # The shell's pictures (programs/shell): My Computer's, Explorer's first
 # icon group (100); SHELL32's for the Recycle Bin, empty (32) and full (33), the Start
 # menu's rows (20-22, 24, 25, 28), the folders and documents of its cascades
-# (4, 1) and Settings' Taskbar (40); and Explorer's Start button logo and
-# Start menu banner, BITMAPs 143 and 157 (tools/pe_resources.py).
+# (4, 1), Settings' Taskbar (40) and the arrow a shortcut's picture has (30); and
+# Explorer's Start button logo and Start menu banner, BITMAPs 143 and 157
+# (tools/pe_resources.py).
 mkdir -p "$out/shell"
 MTOOLS_SKIP_CHECK=1 mcopy -o -n -i "$image@@32256" ::/WINDOWS/EXPLORER.EXE "$out/shell/EXPLORER.EXE"
 python3 -I "$root/tools/pe_resources.py" icons "$out/shell/EXPLORER.EXE" 100 "$out/shell/computer.ico"
 shell_icons="bin:32 programs:20 documents:21 settings:22 help:24 run:25 shutdown:28 folder:4"
-shell_icons="$shell_icons document:1 taskbar:40 binfull:33"
+shell_icons="$shell_icons document:1 taskbar:40 binfull:33 link:30"
 for pair in $shell_icons; do
     python3 -I "$root/tools/pe_resources.py" icons "$out/shell32/SHELL32.DLL" "${pair#*:}" \
         "$out/shell/${pair%%:*}.ico"

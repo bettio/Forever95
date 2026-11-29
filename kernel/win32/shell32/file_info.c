@@ -16,6 +16,7 @@
 #include "icon.h"
 #include "kernel32.h"
 #include "libk.h"
+#include "link_read.h"
 #include "process.h"
 #include "registry.h"
 #include "user32_internal.h"
@@ -33,6 +34,7 @@
 #define SHGFI_ICONLOCATION 0x00001000U
 #define SHGFI_EXETYPE 0x00002000U
 #define SHGFI_SYSICONINDEX 0x00004000U
+#define SHGFI_LINKOVERLAY 0x00008000U
 
 /* The SHGFI_ flags that ask for something; the others only say how. */
 #define SHGFI_ASKS                                                                                 \
@@ -308,6 +310,46 @@ static bool is_link(const InfoTarget *target)
     return target->kind == InfoFile && strcmp(target->class_name, "lnkfile") == 0;
 }
 
+static bool find_target(const char *path, uint32_t given_attributes, bool use_given, bool names,
+                        InfoTarget *target);
+
+/*
+ * A shortcut's picture: the icon it names, else its target's own or the
+ * shell's for its target (a folder's, a document's), its target read from
+ * the file before the gateway. False for the shell's, which *picture_out and
+ * *index_out then name.
+ */
+static bool link_icon_place(const InfoTarget *link_target, uint32_t flags, char *file,
+                            int32_t *index_out, uint32_t *picture_out, int32_t *shell_out)
+{
+    ShellLink link;
+    InfoTarget pointed;
+    ExtractRead read;
+    bool read_whole;
+
+    shell32_extract_read(link_target->full, &read);
+    read_whole = read.bytes != NULL && link_read(read.bytes, read.size, &link);
+    shell32_extract_done(&read);
+    if (!read_whole) {
+        return false;
+    }
+    if (link.icon_file[0] != '\0') {
+        memcpy(file, link.icon_file, strlen(link.icon_file) + 1);
+        *index_out = link.icon_index;
+        return true;
+    }
+    if (link.target[0] == '\0' || !find_target(link.target, 0, false, false, &pointed)) {
+        return false;
+    }
+    *shell_out = shell_index(&pointed, flags, picture_out);
+    if (pointed.kind == InfoFile && is_program(&pointed)) {
+        *picture_out = GfxIconApplication;
+        *shell_out = SHELL_INDEX_PROGRAM;
+    }
+
+    return pointed.kind == InfoFile && file_icon_place(&pointed, file, index_out);
+}
+
 /* Where the target is and what it is, looked up on its drive unless the caller said. */
 static bool find_target(const char *path, uint32_t given_attributes, bool use_given, bool names,
                         InfoTarget *target)
@@ -441,11 +483,14 @@ static DWORD exe_type(const ExtractRead *read)
  * NULL path answers 0 with the last error 0; a missing file 0 with 2, hIcon
  * and the names written. The last error is otherwise left alone.
  *
+ * A shortcut's picture is the icon it names, else its target's, with
+ * SHELL32's arrow at its bottom left, and SHGFI_LINKOVERLAY lays the arrow
+ * over any picture (85:258-259, 334-335, 373-374).
+ *
  * Not built (PROVISIONAL): SHGFI_SYSICONINDEX, whose answer is the system
  * image list, COMCTL32's, which this kernel's SHELL32 does not make: it
- * answers 0, as Windows 95 does with no structure; the selected blend and
- * the link overlay on the picture; a volume's label in a drive's name;
- * SHGFI_PIDL.
+ * answers 0, as Windows 95 does with no structure; the selected blend; a
+ * volume's label in a drive's name; SHGFI_PIDL.
  */
 DWORD WINAPI sh32_SHGetFileInfoA(const char *pszPath, DWORD dwFileAttributes, void *psfi,
                                  UINT cbFileInfo, UINT uFlags)
@@ -506,9 +551,13 @@ DWORD WINAPI sh32_SHGetFileInfoA(const char *pszPath, DWORD dwFileAttributes, vo
 
     uint32_t picture = GfxIconDocument;
     int32_t index = shell_index(&target, uFlags, &picture);
+    bool linked = (uFlags & SHGFI_ICON) != 0 && !use_given && is_link(&target);
 
     if (target.kind == InfoFile && !use_given) {
         own_icon = file_icon_place(&target, icon_file, &icon_index);
+    }
+    if (linked) {
+        own_icon = link_icon_place(&target, uFlags, icon_file, &icon_index, &picture, &index);
     }
     if (target.kind == InfoFile && is_program(&target) && use_given) {
         picture = GfxIconApplication;
@@ -535,6 +584,9 @@ DWORD WINAPI sh32_SHGetFileInfoA(const char *pszPath, DWORD dwFileAttributes, vo
         }
         if (info.hIcon == 0) {
             info.hIcon = user32_icon_from_system_picture(&call, picture, size);
+        }
+        if (info.hIcon != 0 && (linked || (uFlags & SHGFI_LINKOVERLAY) != 0)) {
+            info.hIcon = user32_icon_overlaid(&call, info.hIcon, GfxIconLink);
         }
         info.iIcon = own_icon ? icon_index : index;
     }

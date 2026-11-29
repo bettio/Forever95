@@ -13771,6 +13771,39 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A shortcut's picture: its target's icon with SHELL32's arrow over its
+    # bottom left, and SHGFI_LINKOVERLAY laying the arrow over any (Q85SHL2).
+    forever95_build_pe_fixture(
+        NAME app_shell_link_icon
+        SOURCE app_shell_link_icon.c
+        DEF kernel32_shell_link_icon.def
+        LIBRARIES user32_shell_link_icon.def gdi32_shell_link_icon.def
+                  shell32_shell_link_icon.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE shell_link_icon_fixture)
+
+    get_property(link_icon_test_disk GLOBAL PROPERTY FOREVER95_DISK_link_icon)
+    forever95_add_qemu_test(
+        NAME shell.link_icon
+        APP "${shell_link_icon_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${link_icon_test_disk}"
+        TIMEOUT 60
+        LABELS "gui;component"
+        EXPECT
+            "TEST_BEGIN: shell.link_icon"
+            "CHECK: volume_offered PASS"
+            "CHECK: shell_link_icon_picture PASS"
+            "CHECK: shell_link_icon_flag PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # SHELL.EXE's folder windows as they open (ADR-227): one a folder, each on a
     # thread of its own, sized and placed as run 11 measured, found again in
     # any spelling and restored, Backspace bringing up the parent's, and every

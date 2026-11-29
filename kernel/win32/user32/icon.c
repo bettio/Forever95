@@ -64,6 +64,9 @@ typedef struct IconPixels
 } IconPixels;
 
 /* One per icon slot, taken at boot with the desktop's tables. */
+/* A picture made by laying one over another is at least the 16 colours of both. */
+#define OVERLAID_BITS 4U
+
 static IconPixels *stores;
 
 bool user32_icon_stores_boot(PhysAllocator *allocator)
@@ -493,6 +496,38 @@ uint32_t user32_icon_from_system_picture(const GuiCall *call, uint32_t picture, 
     }
     icon->width = size;
     icon->height = size;
+
+    return icon->handle;
+}
+
+/*
+ * A copy of @p base with system picture @p picture laid over it, in colour,
+ * @p base given back (SHGetFileInfoA's shortcuts, Q85SHL2); @p base itself
+ * when either cannot be had.
+ */
+uint32_t user32_icon_overlaid(const GuiCall *call, uint32_t base, uint32_t picture)
+{
+    const GfxIconImage *under = user32_icon_image(base);
+    const GfxIconImage *over = under != NULL && picture < GfxIconCount
+                                   ? gfx_icon_system((gfx_icon_id_t) picture, under->width)
+                                   : NULL;
+    GfxIconImage *to;
+
+    if (over == NULL) {
+        return base;
+    }
+
+    GuiIcon *icon = icon_make(call->context.pid, under->width, under->height, false, &to);
+
+    if (icon == NULL) {
+        return base;
+    }
+    gfx_icon_resize(under, to, false);
+    gfx_icon_overlay(to, over);
+    to->bits = under->bits > OVERLAID_BITS ? under->bits : OVERLAID_BITS;
+    icon->width = under->width;
+    icon->height = under->height;
+    icon_destroy(base);
 
     return icon->handle;
 }

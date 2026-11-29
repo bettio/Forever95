@@ -410,6 +410,20 @@ static int32_t scaled_hot(int32_t hot, uint32_t to, uint32_t from)
     return (int32_t) (((uint32_t) hot * to + from / 2U) / from);
 }
 
+void gfx_icon_overlay(GfxIconImage *picture, const GfxIconImage *over)
+{
+    uint32_t width = picture->width < over->width ? picture->width : over->width;
+    uint32_t height = picture->height < over->height ? picture->height : over->height;
+
+    for (uint32_t y = 0; y < height; y++) {
+        for (uint32_t x = 0; x < width; x++) {
+            if (!gfx_icon_masked(over, x, y)) {
+                gfx_icon_set(picture, x, y, false, gfx_icon_xor(over, x, y));
+            }
+        }
+    }
+}
+
 void gfx_icon_resize(const GfxIconImage *from, GfxIconImage *to, bool cursor)
 {
     bool box = !from->mono && from->width % to->width == 0 && from->height % to->height == 0;
