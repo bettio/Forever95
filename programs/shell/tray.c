@@ -542,9 +542,9 @@ static void bring_up(HWND window)
 
 /*
  * A button drawn as Explorer draws it (pix A02, A03): raised, its icon at
- * 4,3 and the title 3 after it; pushed, a sunken frame over a face dithered
- * white and grey, the icon at 4,4 and the title bold. A long title is cut
- * with "...".
+ * 4,3 and the title 3 after it; pushed, a sunken frame over a white row and
+ * a face dithered white and grey, the icon at 4,4 and the title bold. A long
+ * title is cut with "...".
  */
 static void draw_button(const DRAWITEMSTRUCT *draw)
 {
@@ -565,8 +565,11 @@ static void draw_button(const DRAWITEMSTRUCT *draw)
 
     DrawFrameControl(draw->hDC, &box, DFC_BUTTON, DFCS_BUTTONPUSH | (pushed ? DFCS_PUSHED : 0));
     if (pushed && dither != 0) {
-        RECT face = {box.left + 2, box.top + 2, box.right - 2, box.bottom - 2};
+        /* A white row under the sunken frame's top, the dither below it (run 11's W22). */
+        RECT top = {box.left + 2, box.top + 2, box.right - 2, box.top + 3};
+        RECT face = {box.left + 2, box.top + 3, box.right - 2, box.bottom - 2};
 
+        FillRect(draw->hDC, &top, GetSysColorBrush(COLOR_3DHILIGHT));
         FillRect(draw->hDC, &face, dither);
     }
     DrawIconEx(draw->hDC, box.left + 4, box.top + (pushed ? 4 : 3), icon, BUTTON_ICON, BUTTON_ICON,
