@@ -5,17 +5,18 @@
  */
 
 /*
- * What SHELL.EXE reads of a shortcut, a .LNK file as Windows 95's shell
- * writes it (run 10's Q94PM: its two links, byte for byte): the program it
- * starts, in which folder and with which arguments, the icon it shows and
- * how its window opens. Pure, so the host tests it on Q94PM's links.
+ * What SHELL.EXE and SHELL32 read of a shortcut, a .LNK file as Windows 95's
+ * shell writes it (run 10's Q94PM: its two links, byte for byte): the
+ * program it starts, in which folder and with which arguments, the icon it
+ * shows and how its window opens. Pure, so the host tests it on Q94PM's
+ * links, and built into both.
  */
 
-#ifndef LINK_H
-#define LINK_H
+#ifndef _LINK_READ_H_
+#define _LINK_READ_H_
 
-#include <stdbool.h>
 #include <stddef.h>
+#include <stdbool.h>
 #include <stdint.h>
 
 #define LINK_PATH_SIZE 260
@@ -37,4 +38,4 @@ typedef struct ShellLink
 /** @brief Read a .LNK file's bytes; false when they are not a shell link it can read */
 bool link_read(const uint8_t *bytes, size_t size, ShellLink *out);
 
-#endif
+#endif /* _LINK_READ_H_ */

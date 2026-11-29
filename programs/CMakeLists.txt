@@ -234,13 +234,13 @@ set(views_dir "${CMAKE_CURRENT_SOURCE_DIR}/views")
 forever95_build_program(
     NAME SHELL.EXE
     DIRECTORY shell
-    SOURCES shell.c start.c tray.c notify.c desktop.c banner.c link.c folders.c folder.c icons.c
+    SOURCES shell.c start.c tray.c notify.c desktop.c banner.c folders.c folder.c icons.c
             folder_text.c streams.c fileops.c progman.c progman_parse.c ../views/views.c
             ../views/listview.c ../views/header.c ../views/tabs.c ../views/tips.c ../views/status.c
-            ../views/toolbar.c ../views/icon_layout.c
+            ../views/toolbar.c ../views/icon_layout.c ../../kernel/win32/shell32/link_read.c
     IMPORTS kernel32.def user32.def gdi32.def shell32.def advapi32.def
     HEADERS "${views_dir}/views.h" "${views_dir}/icon_layout.h"
-            "${CMAKE_CURRENT_SOURCE_DIR}/shell/link.h"
+            "${CMAKE_SOURCE_DIR}/kernel/win32/shell32/link_read.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/shell/progman_parse.h"
     RESOURCES "${shell_resources}"
     RESOURCE_INPUTS ${shell_icons}

@@ -9,7 +9,7 @@
 #include <string.h>
 
 #include "idlist.h"
-#include "link.h"
+#include "link_read.h"
 #include "link_write.h"
 
 /* The two shortcuts Windows 95 made for PROGMAN's AddItem, as run 10's Q94PM read them. */

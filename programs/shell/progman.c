@@ -32,7 +32,7 @@
 
 #include "fileops.h"
 #include "folder.h"
-#include "link.h"
+#include "link_read.h"
 #include "progman_parse.h"
 
 #define PROGMAN_CLASS "ProgmanDdeServer"

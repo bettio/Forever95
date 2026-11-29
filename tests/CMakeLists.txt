@@ -305,7 +305,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_change_watch.c"
         "${CMAKE_SOURCE_DIR}/programs/views/icon_layout.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_icon_layout.c"
-        "${CMAKE_SOURCE_DIR}/programs/shell/link.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/shell32/link_read.c"
         "${CMAKE_SOURCE_DIR}/programs/shell/folder_text.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_folder_text.c"
         "${CMAKE_SOURCE_DIR}/programs/shell/progman_parse.c"

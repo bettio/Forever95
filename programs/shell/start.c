@@ -21,7 +21,7 @@
 
 #include "shell.h"
 
-#include "link.h"
+#include "link_read.h"
 
 #define START_MENU_FOLDER "C:\\WINDOWS\\Start Menu"
 #define PROGRAMS_FOLDER START_MENU_FOLDER "\\Programs"

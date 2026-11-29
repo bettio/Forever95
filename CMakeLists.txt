@@ -425,6 +425,7 @@ if(FOREVER95_GUI)
         kernel/win32/shell32/file_op.c
         kernel/win32/shell32/recycle.c
         kernel/win32/shell32/idlist.c
+        kernel/win32/shell32/link_read.c
         kernel/win32/shell32/link_write.c
         kernel/win32/shell32/special.c
         kernel/win32/shell32/recent.c

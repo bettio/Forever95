@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
  */
 
-#include "link.h"
+#include "link_read.h"
 
 /* The header: its size and CLSID, then the flags and the fields read here. */
 #define LINK_HEADER_SIZE 0x4CU
@@ -136,8 +136,7 @@ bool link_read(const uint8_t *bytes, size_t size, ShellLink *out)
     }
     if (((flags & HAS_NAME) != 0 && !counted(bytes, size, &at, ignored)) ||
         ((flags & HAS_RELATIVE_PATH) != 0 && !counted(bytes, size, &at, relative)) ||
-        ((flags & HAS_WORKING_DIR) != 0 &&
-         !counted(bytes, size, &at, out->working_directory)) ||
+        ((flags & HAS_WORKING_DIR) != 0 && !counted(bytes, size, &at, out->working_directory)) ||
         ((flags & HAS_ARGUMENTS) != 0 && !counted(bytes, size, &at, out->arguments)) ||
         ((flags & HAS_ICON_LOCATION) != 0 && !counted(bytes, size, &at, out->icon_file))) {
         return false;
