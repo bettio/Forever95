@@ -8,11 +8,16 @@ Writes BMPs of my own, bottom-up and top-down, and reads them back; compares
 frames that differ in known pixels inside and outside the shot's areas and
 masks; groups the differences into regions with their colour pairs; and lets
 a fake driver whose frames change a set number of times settle, then keeps the
-frames a blinking caret needs.
+frames a blinking caret needs. Then a probe's own shots: a trace, a picture
+and a dump of my own, with differences put under windows that overlap, under
+the clock and the pointer, and past the screen's edge; the windows' parts,
+the CRCs (against a CRC-32 computed bit by bit here), the budgets recorded
+and held, and a stale picture, a changed window and a missing dump refused.
 
   test_shots_compare.py TOOLS_DIR
 """
 import struct
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -147,9 +152,131 @@ def test_steps_and_budgets():
         expect("no budgets file is no budgets", shots.read_budgets(Path(work) / "none") == {})
 
 
+def crc32_bits(crc, data):
+    crc ^= 0xFFFFFFFF
+    for byte in data:
+        crc ^= byte
+        for _ in range(8):
+            crc = (crc >> 1) ^ 0xEDB88320 if crc & 1 else crc >> 1
+    return crc ^ 0xFFFFFFFF
+
+
+def screen_crc(pixels, rect):
+    """PROBESH's CRC of @p rect of 640-wide RGB rows: their BGR bytes, top to bottom."""
+    crc = 0
+    for y in range(rect[1], rect[3]):
+        row = pixels[(y * 640 + rect[0]) * 3:(y * 640 + rect[2]) * 3]
+        crc = crc32_bits(crc, b"".join(bytes(reversed(row[i:i + 3]))
+                                       for i in range(0, len(row), 3)))
+    return crc
+
+
+def screen(changes=()):
+    pixels = bytearray(b"\x00\x80\x80" * 640 * 480)
+    for left, top, right, bottom, colour in [(100, 100, 200, 200, b"\xFF\xFF\xFF"),
+                                             (150, 150, 640, 300, b"\xC0\xC0\xC0")]:
+        for y in range(top, bottom):
+            pixels[(y * 640 + left) * 3:(y * 640 + right) * 3] = colour * (right - left)
+    for x, y in changes:
+        pixels[(y * 640 + x) * 3:(y * 640 + x) * 3 + 3] = b"\x12\x34\x56"
+    return bytes(pixels)
+
+
+def test_parts():
+    seen = shots.visible_parts([(1, "B", (5, 5, 15, 15), None), (0, "A", (0, 0, 10, 10), None),
+                                (2, "C", (-5, 470, 700, 490), None)])
+    area = {name: sum((p[2] - p[0]) * (p[3] - p[1]) for p in parts) for _, name, parts in seen}
+    expect("a window's part is what the windows above leave of it, on the screen",
+           area == {"A": 100, "B": 75, "C": 640 * 10} and [n for _, n, _ in seen] == ["A", "B", "C"])
+
+
+def test_trace():
+    # Window 0's differences, three alone and five where window 1 is below it;
+    # window 1's ten, its part past the screen's edge left out; the desktop's
+    # seven; and differences under the clock, where the pointer was put and
+    # where it is parked, which no window counts.
+    counted = [(110, 110), (111, 110), (112, 110)] + [(160 + i, 160) for i in range(5)] + \
+        [(250 + i, 250) for i in range(10)] + [(10 + i, 10) for i in range(7)]
+    left_out = [(600, 470), (55, 65), (639, 250)]
+    reference = screen()
+    ours = screen(counted + left_out)
+    with tempfile.TemporaryDirectory() as work:
+        work = Path(work)
+        (work / "shots").mkdir()
+        (work / "dumps").mkdir()
+        rows = [reference[y * 1920:(y + 1) * 1920] for y in range(480)]
+        bgr = b"".join(b"".join(bytes(reversed(r[i:i + 3])) for i in range(0, 1920, 3))
+                       for r in reversed(rows))
+        (work / "shots" / "S1.BMP").write_bytes(
+            struct.pack("<2sIHHI", b"BM", 54 + len(bgr), 0, 0, 54) +
+            struct.pack("<IiiHHIIiiII", 40, 640, 480, 1, 24, 0, len(bgr), 0, 0, 0, 0) + bgr)
+        dump = work / "dumps" / "w95t.x.S1.ppm"
+        dump.write_bytes(b"P6\n640 480\n255\n" + ours)
+        tops = [("TopWnd", (100, 100, 200, 200)), ("#32768", (150, 150, 700, 300)),
+                ("Progman", (0, 0, 640, 480))]
+
+        def trace(crc, our_crcs=None):
+            lines = ["SHOTSX|at|want=50,60|got=50,60", "SHOTSX|shot|f=S1|file=1|crc=0x%08X" % crc]
+            for index, (name, rect) in enumerate(tops):
+                value = our_crcs[index] if our_crcs else 0
+                lines.append("SHOTSX|shotz|f=S1|i=%d|c=%s|p=e|r=%d,%d,%d,%d|crc=0x%08X"
+                             % ((index, name) + rect + (value,)))
+            lines.append("SHOTSX|shotc|f=S1|t=0|i=2|c=TrayClockWClass|id=303|r=577,458,638,478|v=1")
+            lines += ["SHOTSX|shot|f=S2|file=1|crc=0x00000000", "SHOTSX|cut here",
+                      "SHOTSX|shot|f=S3|file=1|crc=0x00000000"]
+            return "\n".join(lines) + "\n"
+
+        right = trace(screen_crc(reference, (0, 0, 640, 480)))
+        clipped = [(100, 100, 200, 200), (150, 150, 640, 300), (0, 0, 640, 480)]
+        mine = "".join("APP_STDOUT: " + line + "\n" for line in
+                       trace(0, [screen_crc(ours, rect) for rect in clipped]).splitlines())
+        (work / "ref.txt").write_text(right, encoding="latin-1")
+        (work / "serial.log").write_text(mine, encoding="latin-1")
+        budgets = work / "x.budgets"
+
+        def compare(*extra, reference_trace="ref.txt", log="serial.log"):
+            done = subprocess.run(
+                [sys.executable, "-I", str(Path(sys.argv[1]) / "shots_compare.py"),
+                 "--trace", str(work / reference_trace), "--log", str(work / log),
+                 "--dumps", str(work / "dumps"), "--stem", "w95t.x",
+                 "--shots", str(work / "shots"), "--budgets", str(budgets),
+                 "--out", str(work / "out"), "--until", "|cut here"] + list(extra),
+                capture_output=True, text=True)
+            return done.returncode, done.stdout
+
+        code, out = compare("--record")
+        expect("recording passes and says S2 has no picture",
+               code == 0 and "SHOT_ABSENT: S2" in out and "S3" not in out)
+        expect("each window counts its own part's differences, none masked",
+               shots.read_budgets(budgets) == {"S1.0": 8, "S1.1": 10, "S1.2": 7})
+        expect("a report is drawn", (work / "out" / "S1.png").exists())
+        code, out = compare()
+        expect("the recorded budgets hold", code == 0 and "SHOT: S1.1 #32768 PASS" in out)
+        budgets.write_text("S1.0 8\nS1.1 9\nS1.2 7\n", encoding="utf-8")
+        code, out = compare()
+        expect("a window past its budget fails", code == 1 and "SHOT: S1.1 #32768 FAIL" in out)
+        budgets.write_text("S1.0 8\nS1.1 10\nS1.2 7\n", encoding="utf-8")
+        (work / "stale.txt").write_text(trace(screen_crc(reference, (0, 0, 640, 480)) ^ 1),
+                                        encoding="latin-1")
+        code, out = compare(reference_trace="stale.txt")
+        expect("a picture that is not the trace's fails", code == 1 and "SHOT_STALE: S1" in out)
+        (work / "moved.log").write_text(mine.replace(
+            "c=TopWnd|p=e|r=100,100,200,200|crc=0x%08X" % screen_crc(ours, clipped[0]),
+            "c=TopWnd|p=e|r=100,100,200,200|crc=0x%08X" % (screen_crc(ours, clipped[0]) ^ 1)),
+            encoding="latin-1")
+        code, out = compare(log="moved.log")
+        expect("a window that changed after its shot fails",
+               code == 1 and "SHOT_UNSTABLE: S1: window 0 TopWnd" in out)
+        dump.unlink()
+        code, out = compare()
+        expect("a missing dump fails", code == 1 and "SHOT_MISSING: S1" in out)
+
+
 test_bmp()
 test_differing()
 test_settle()
 test_steps_and_budgets()
+test_parts()
+test_trace()
 print("shots_compare: " + ("FAIL" if failures else "PASS"))
 sys.exit(1 if failures else 0)

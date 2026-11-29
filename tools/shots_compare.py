@@ -3,11 +3,15 @@
 #
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 """Replay a program's captured states on a runtime image and compare each with
-Windows 95's screenshot of the same state, pixel for pixel.
+Windows 95's screenshot of the same state, pixel for pixel; or compare the
+shots a probe took here with the ones it took on Windows 95.
 
   shots_compare.py --iso IMAGE --steps FILE --shots DIR [--shots DIR...]
                    --budgets FILE --out DIR [--qemu PATH] [--rtc WHEN]
                    [--timeout SECONDS] [--record]
+  shots_compare.py --trace REFERENCE --log LOG --dumps DIR --stem STEM
+                   --shots DIR [--shots DIR...] --budgets FILE --out DIR
+                   [--until TEXT] [--record]
 
 The image runs the runtime kernel, which prints "RUN: waiting for input" once
 the program waits; the steps then drive it through QMP. A step file is one
@@ -39,15 +43,32 @@ reference was taken with the caret shown. A shot passes when it differs in no
 more pixels than BUDGETS says ("ID count" lines); with --record the file is
 rewritten with this run's counts instead. Each shot leaves OUT/ID.png:
 reference, this system and the differing pixels, side by side.
+
+With --trace, nothing is run: SHOTS' trace REFERENCE from Windows 95 names
+its shots ("|shot|f=ID|...|crc=" lines, up to the first holding --until's
+TEXT), and the harness kept a screendump at each of them here
+(DIR/STEM.ID.ppm, run_qemu_test.py's --shot-dumps). Each shot is compared
+window by window: a top-level window's part that no window above it covers
+in Windows 95's shot ("|shotz|" lines, i=0 the topmost), clipped to the
+screen; its budget is "ID.i count". Left out of every shot: the clock, and
+the pointer's box where the trace last put it and where SHOTS parks it, as
+Windows 95's pictures have no pointer. A reference whose rows do not hash
+to its shot's CRC (a chained CRC-32 over its BGR rows, top to bottom, as
+PROBESH computes it) is stale, and fails; so does a dump in which a window
+the pointer does not touch hashes to anything but this run's own CRC for it
+in LOG, which would not be the state SHOTS photographed. A missing dump
+fails; a missing reference is SHOT_ABSENT.
 """
 import argparse
 import os
+import re
 import shutil
 import struct
 import subprocess
 import sys
 import tempfile
 import time
+import zlib
 from pathlib import Path
 
 # Nothing is written beside the sources when this module is imported from there.
@@ -385,18 +406,191 @@ def run(args):
     return 1 if failed else 0
 
 
+# ---- a probe's own shots (ADR-234) --------------------------------------------------------
+
+SHOT_LINE = re.compile(r"\|shot\|f=([A-Za-z0-9]{1,8})\|file=[^|]*\|crc=0x([0-9A-Fa-f]{8})$")
+TOP_LINE = re.compile(r"\|shotz\|f=([A-Za-z0-9]{1,8})\|i=(\d+)\|c=([^|]*)\|p=[^|]*\|"
+                      r"r=(-?\d+),(-?\d+),(-?\d+),(-?\d+)\|crc=(0x[0-9A-Fa-f]{8}|off)$")
+CLOCK_LINE = re.compile(r"\|shotc\|f=([A-Za-z0-9]{1,8})\|.*\|c=TrayClockWClass\|.*"
+                        r"\|r=(-?\d+),(-?\d+),(-?\d+),(-?\d+)\|")
+AT_LINE = re.compile(r"\|at\|want=-?\d+,-?\d+\|got=(-?\d+),(-?\d+)$")
+SCREEN = (0, 0, 640, 480)
+# Where SHOTS parks the pointer in Explorer's session, and how far a pointer
+# drawn from its hot spot reaches.
+PARK = (639, 240)
+POINTER_REACH = 32
+
+
+class Shot:
+    def __init__(self, name, crc, pointer):
+        self.name, self.crc, self.pointer = name, crc, pointer
+        self.tops = []
+        self.clock = None
+
+
+def read_trace(path, until=None):
+    """A SHOTS trace's shots, in order, with their windows, clock and last pointer place."""
+    shots = {}
+    pointer = None
+    for raw in Path(path).read_text(encoding="latin-1").splitlines():
+        line = raw.rstrip()
+        if until is not None and until in line:
+            break
+        found = AT_LINE.search(line)
+        if found:
+            pointer = (int(found[1]), int(found[2]))
+            continue
+        found = SHOT_LINE.search(line)
+        if found:
+            shots[found[1]] = Shot(found[1], int(found[2], 16), pointer)
+            continue
+        found = TOP_LINE.search(line)
+        if found and found[1] in shots:
+            crc = None if found[8] == "off" else int(found[8], 16)
+            shots[found[1]].tops.append((int(found[2]), found[3],
+                                         tuple(int(v) for v in found.group(4, 5, 6, 7)), crc))
+            continue
+        found = CLOCK_LINE.search(line)
+        if found and found[1] in shots:
+            shots[found[1]].clock = tuple(int(v) for v in found.group(2, 3, 4, 5))
+    return list(shots.values())
+
+
+def clipped(rect, to=SCREEN):
+    left, top = max(rect[0], to[0]), max(rect[1], to[1])
+    right, bottom = min(rect[2], to[2]), min(rect[3], to[3])
+    return (left, top, right, bottom) if left < right and top < bottom else None
+
+
+def without(rect, cut):
+    """The parts of @p rect outside @p cut, as at most four rectangles."""
+    inside = clipped(cut, rect)
+    if inside is None:
+        return [rect]
+    left, top, right, bottom = rect
+    parts = [(left, top, right, inside[1]), (left, inside[3], right, bottom),
+             (left, inside[1], inside[0], inside[3]), (inside[2], inside[1], right, inside[3])]
+    return [part for part in parts if part[0] < part[2] and part[1] < part[3]]
+
+
+def visible_parts(tops):
+    """Each window's (index, class, parts no window above it covers), topmost first."""
+    seen = []
+    above = []
+    for index, name, rect, _ in sorted(tops):
+        parts = [part for part in [clipped(rect)] if part is not None]
+        for cover in above:
+            parts = [piece for part in parts for piece in without(part, cover)]
+        seen.append((index, name, parts))
+        above.append(rect)
+    return seen
+
+
+def rect_crc(frame, rect):
+    """PROBESH's CRC of a rectangle: CRC-32 chained over its BGR rows, top to bottom."""
+    crc = 0
+    for y in range(rect[1], rect[3]):
+        row = frame.pixels[(y * frame.width + rect[0]) * 3:(y * frame.width + rect[2]) * 3]
+        bgr = bytearray(len(row))
+        bgr[0::3], bgr[1::3], bgr[2::3] = row[2::3], row[1::3], row[0::3]
+        crc = zlib.crc32(bytes(bgr), crc)
+    return crc
+
+
+def pointer_boxes(shot):
+    places = [PARK] + ([shot.pointer] if shot.pointer is not None else [])
+    return [(x - 1, y - 1, x + POINTER_REACH + 1, y + POINTER_REACH + 1) for x, y in places]
+
+
+def compare_trace(args):
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    budgets = read_budgets(args.budgets)
+    ours_by_name = {shot.name: shot for shot in read_trace(args.log)}
+    recorded = []
+    failed = False
+    for shot in read_trace(args.trace, args.until):
+        reference_path = next((Path(d) / f"{shot.name}.BMP" for d in args.shots
+                               if (Path(d) / f"{shot.name}.BMP").exists()), None)
+        if reference_path is None:
+            print(f"SHOT_ABSENT: {shot.name}")
+            continue
+        reference = Frame(*read_bmp(reference_path))
+        if rect_crc(reference, SCREEN) != shot.crc:
+            print(f"SHOT_STALE: {shot.name}: {reference_path} is not the shot of the trace")
+            failed = True
+            continue
+        dump = Path(args.dumps) / f"{args.stem}.{shot.name}.ppm"
+        if not dump.exists():
+            print(f"SHOT_MISSING: {shot.name}: no {dump}")
+            failed = True
+            continue
+        ours = Frame(*harness.read_ppm(dump))
+        boxes = pointer_boxes(shot)
+        here = ours_by_name.get(shot.name)
+        for index, name, rect, crc in (here.tops if here is not None else []):
+            part = clipped(rect)
+            if part is None or crc is None or any(clipped(box, part) for box in boxes):
+                continue
+            if rect_crc(ours, part) != crc:
+                print(f"SHOT_UNSTABLE: {shot.name}: window {index} {name} changed after its shot")
+                failed = True
+        masks = boxes + ([shot.clock] if shot.clock is not None else [])
+        every = []
+        all_parts = []
+        for index, name, parts in visible_parts(shot.tops):
+            if not parts:
+                continue
+            points = differing(reference, ours, parts, masks)
+            every += points
+            all_parts += parts
+            key = f"{shot.name}.{index}"
+            budget = budgets.get(key)
+            verdict = "PASS" if budget is not None and len(points) <= budget else "FAIL"
+            if args.record:
+                verdict = "RECORDED"
+            elif budget is not None and len(points) < budget:
+                print(f"SHOT_BETTER: {key} {len(points)} < {budget}")
+            print(f"SHOT: {key} {name} {verdict} differ={len(points)} budget={budget}")
+            for box in regions(points, reference, ours):
+                pairs = " ".join(f"{a}>{b}x{n}" for (a, b), n in box[5])
+                print(f"  region {box[0]},{box[1]},{box[2]},{box[3]} px={box[4]} {pairs}")
+            recorded.append((key, len(points), name))
+            failed |= verdict == "FAIL"
+        if all_parts:
+            write_report(out / f"{shot.name}.png", reference, ours, all_parts, every)
+    if args.record:
+        Path(args.budgets).write_text("".join(f"{key} {count}  # {name}\n"
+                                              for key, count, name in recorded),
+                                      encoding="utf-8")
+    print("SHOTS: " + ("FAIL" if failed else "PASS"))
+    return 1 if failed else 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--qemu", default="qemu-system-i386")
-    parser.add_argument("--iso", required=True)
-    parser.add_argument("--steps", required=True)
+    parser.add_argument("--iso")
+    parser.add_argument("--steps")
+    parser.add_argument("--trace")
+    parser.add_argument("--log")
+    parser.add_argument("--dumps")
+    parser.add_argument("--stem")
+    parser.add_argument("--until")
     parser.add_argument("--shots", action="append", required=True)
     parser.add_argument("--budgets", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--rtc")
     parser.add_argument("--timeout", type=float, default=180.0)
     parser.add_argument("--record", action="store_true")
-    return run(parser.parse_args())
+    args = parser.parse_args()
+    if args.trace is not None:
+        if args.log is None or args.dumps is None or args.stem is None:
+            parser.error("--trace takes --log, --dumps and --stem")
+        return compare_trace(args)
+    if args.iso is None or args.steps is None:
+        parser.error("--iso and --steps are needed without --trace")
+    return run(args)
 
 
 if __name__ == "__main__":
