@@ -126,7 +126,7 @@ def main():
     expected = "\n".join([
         '#define ABOUT_CAPTION "About %s"',
         '#define ABOUT_PRODUCT "Made by %s"',
-        '#define ABOUT_SYSTEM "System 9"',
+        '#define ABOUT_SYSTEM "System 9 []"',
         '#define ABOUT_COPYRIGHT "Copyright \\xA9" "2026 \\"Me\\""',
         '#define ABOUT_LICENSED "Licensed to:"',
         '#define ABOUT_USER "Somebody"',
@@ -160,7 +160,7 @@ def main():
         def path(name):
             return os.path.join(scratch, name)
 
-        table = strings({14: "%s KiB", 15: "%d%% left"})
+        table = strings({12: "%s [%s]", 14: "%s KiB", 15: "%d%% left"})
         completing = {4: table, 5: strings({0: "%s\nchanged %s, %s", 1: "Delete it?",
                                             2: "all inside?", 3: "Bin it?", 4: "bin all inside?"}),
                       258: strings({1: "%s B"})}

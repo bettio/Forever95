@@ -8856,7 +8856,7 @@ if(FOREVER95_GUI)
     if(NOT FOREVER95_WIN95_ABOUT)
         set(shots_about_words
             "|i=6|st=0x5000008C|ex=0x00000004|tx=Microsoft Windows"
-            "|i=6|st=0x5000008C|ex=0x00000004|tx=Windows 95"
+            "|i=6|st=0x5000008C|ex=0x00000004|tx=Windows"
             "|i=7|st=0x5000008C|ex=0x00000004|tx=Windows 95 "
             "|i=7|st=0x5000008C|ex=0x00000004|tx=Forever95"
             "|i=8|st=0x50000080|ex=0x00000004|tx=Copyright ? 1981-1996 Mi"

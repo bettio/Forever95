@@ -9,8 +9,9 @@
 
 ShellAboutA's box is SHELL32's DIALOG 14352. Its labels are the template's
 own texts, its numbers are formatted by the strings 62 and 63 of the same
-DLL, and the system's name and whom it is licensed to come from the
-registry's HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Windows\\CurrentVersion
+DLL, the system's line by string 60 (the name, then what a debugging build
+adds, nothing in a retail one), and the system's name and whom it is
+licensed to come from the registry's HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Windows\\CurrentVersion
 (Version, RegisteredOwner, RegisteredOrganization).
 
 SHFileOperationA's confirmation boxes are DIALOGs 1011-1014: their
@@ -32,6 +33,7 @@ ABOUT_DIALOG = 14352
 # would put Windows 95's texts in the wrong places.
 ABOUT_IDS = [12297, 13568, 13579, 0xFFFF, 13581, 0xFFFF, 13575, 13576, 13095,
              13570, 13571, 13580, 13572, 1]
+STRING_SYSTEM = 60
 STRING_KB = 62
 STRING_FREE = 63
 REGISTRY_VALUES = ["Version", "RegisteredOwner", "RegisteredOrganization"]
@@ -268,7 +270,8 @@ def write_include(shell32, registry, out):
     macros = [
         ("ABOUT_CAPTION", title),
         ("ABOUT_PRODUCT", texts[1]),
-        ("ABOUT_SYSTEM", values["Version"]),
+        ("ABOUT_SYSTEM", string(image, STRING_SYSTEM).replace("%s", values["Version"], 1)
+         .replace("%s", "", 1)),
         ("ABOUT_COPYRIGHT", texts[3]),
         ("ABOUT_LICENSED", texts[5]),
         ("ABOUT_USER", values["RegisteredOwner"]),

@@ -2153,7 +2153,8 @@ static BOOL command(Folder *folder, UINT id)
         WinHelpA(folder->window, "WINDOWS.HLP", HELP_FINDER, 0);
         return TRUE;
     case COMMAND_ABOUT:
-        ShellAboutA(folder->window, "Windows 95", "", 0);
+        /* Explorer's own name for the system: "About Windows", "Microsoft Windows" (pix W62). */
+        ShellAboutA(folder->window, "Windows", "", 0);
         return TRUE;
     case COMMAND_REFRESH:
         reload(folder);
