@@ -334,20 +334,20 @@ static uint32_t confirm_replace(const OpState *state, const char *there, const c
 
     /* clang-format off: one control a line, in the template's order. */
     const User32BoxItem items[] = {
-        {"BUTTON", IDYES, 161, 120, 53, 14, 0x00010001U, "&Yes", false},
-        {"BUTTON", ID_YES_TO_ALL, 104, 120, 53, 14, 0x00010000U, "Yes to &All", true},
-        {"BUTTON", IDNO, 219, 120, 53, 14, 0x00010000U, "&No", false},
-        {"BUTTON", IDCANCEL, 219, 120, 53, 14, 0x00010000U, "Cancel", true},
-        {"STATIC", 0xFFFFU, 10, 10, 18, 20, 0x0003U, "", false},
-        {"STATIC", 12291U, 41, 10, 222, 22, 0x00020080U, headlines[0], shown != 0},
-        {"STATIC", 12292U, 41, 10, 222, 22, 0x00020080U, headlines[1], shown != 1},
-        {"STATIC", 12293U, 41, 10, 222, 22, 0x00020080U, headlines[2], shown != 2},
-        {"STATIC", 0xFFFFU, 41, 35, 180, 10, 0x00020080U, REPLACE_THERE, false},
-        {"STATIC", 12302U, 79, 51, 194, 18, 0x00020080U, old_text, false},
-        {"STATIC", 12300U, 51, 49, 18, 20, 0x0003U, "", false},
-        {"STATIC", 0xFFFFU, 41, 75, 180, 10, 0x00020080U, REPLACE_WITH, false},
-        {"STATIC", 12303U, 79, 91, 194, 18, 0x00020080U, new_text, false},
-        {"STATIC", 12301U, 51, 89, 18, 20, 0x0003U, "", false},
+        {"BUTTON", IDYES, 161, 120, 53, 14, 0x00010001U, "&Yes"},
+        {"BUTTON", ID_YES_TO_ALL, 104, 120, 53, 14, 0x00010000U, "Yes to &All"},
+        {"BUTTON", IDNO, 219, 120, 53, 14, 0x00010000U, "&No"},
+        {"BUTTON", IDCANCEL, 219, 120, 53, 14, 0x00010000U, "Cancel"},
+        {"STATIC", 0xFFFFU, 10, 10, 18, 20, 0x0003U, ""},
+        {"STATIC", 12291U, 41, 10, 222, 22, 0x00020080U, headlines[0]},
+        {"STATIC", 12292U, 41, 10, 222, 22, 0x00020080U, headlines[1]},
+        {"STATIC", 12293U, 41, 10, 222, 22, 0x00020080U, headlines[2]},
+        {"STATIC", 0xFFFFU, 41, 35, 180, 10, 0x00020080U, REPLACE_THERE},
+        {"STATIC", 12302U, 79, 51, 194, 18, 0x00020080U, old_text},
+        {"STATIC", 12300U, 51, 49, 18, 20, 0x0003U, ""},
+        {"STATIC", 0xFFFFU, 41, 75, 180, 10, 0x00020080U, REPLACE_WITH},
+        {"STATIC", 12303U, 79, 91, 194, 18, 0x00020080U, new_text},
+        {"STATIC", 12301U, 51, 89, 18, 20, 0x0003U, ""},
     };
     /* clang-format on */
 
@@ -357,6 +357,13 @@ static uint32_t confirm_replace(const OpState *state, const char *there, const c
     gui_gateway_enter(&gateway, GuiOpMessageBox);
 
     uint32_t document = user32_icon_from_system_picture(call, GfxIconDocument, 32);
+    /* Yes to All and Cancel stay hidden, and the headlines but the one that applies. */
+    uint32_t hidden = 1U << 1 | 1U << 3;
+
+    for (uint32_t line = 0; line < 3; line++) {
+        hidden |= line != shown ? 1U << (5 + line) : 0U;
+    }
+
     User32Box layout = {
         .caption = "Confirm File Replace",
         .cx = 280,
@@ -365,6 +372,7 @@ static uint32_t confirm_replace(const OpState *state, const char *there, const c
         .style = 0x90C80AC4U,
         .items = items,
         .count = (uint32_t) (sizeof(items) / sizeof(items[0])),
+        .hidden = hidden,
         .icon_item = 4,
         .icon = document,
         .default_id = IDYES,

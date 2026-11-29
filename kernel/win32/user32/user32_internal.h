@@ -1394,8 +1394,6 @@ typedef struct User32BoxItem
     /* Its style, WS_CHILD and WS_VISIBLE aside. */
     uint32_t style;
     const char *text;
-    /* Made without WS_VISIBLE. */
-    bool hidden;
 } User32BoxItem;
 
 /*
@@ -1425,6 +1423,8 @@ typedef struct User32Box
     uint32_t ex_style;
     const User32BoxItem *items;
     uint32_t count;
+    /* A bit for each item made without WS_VISIBLE, by its place among the items. */
+    uint32_t hidden;
     /* The item told STM_SETICON, by its place among the items, and the icon; 0 for none. */
     uint32_t icon_item;
     uint32_t icon;

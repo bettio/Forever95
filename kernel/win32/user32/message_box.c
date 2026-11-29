@@ -703,8 +703,8 @@ static uint32_t create_from_template(const GuiCall *call, uint32_t owner, const 
         int32_t top = gui_dialog_y(item->y, base_y);
         RECT rect = {left, top, left + gui_dialog_x(item->cx, base_x),
                      top + gui_dialog_y(item->cy, base_y)};
-        uint32_t control = create_child(call, box, item->class_name,
-                                        item->style | (item->hidden ? 0U : WS_VISIBLE), rect,
+        uint32_t shown = (layout->hidden >> index & 1U) != 0 ? 0U : WS_VISIBLE;
+        uint32_t control = create_child(call, box, item->class_name, item->style | shown, rect,
                                         item->id, item->text);
 
         if (index == layout->icon_item) {

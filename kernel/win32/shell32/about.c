@@ -198,8 +198,7 @@ LONG WINAPI sh32_ShellAboutA(DWORD hWnd, const char *szApp, const char *szOtherS
 
     /* The box, in dialog units of MS Sans Serif 8. */
     const User32BoxItem items[] = {
-        {"STATIC", ID_ICON, 7, 7, hIcon != 0 ? 18 : 0, hIcon != 0 ? 20 : 0, SS_ICON, "",
-         hIcon == 0},
+        {"STATIC", ID_ICON, 7, 7, hIcon != 0 ? 18 : 0, hIcon != 0 ? 20 : 0, SS_ICON, ""},
         {"STATIC", ID_PRODUCT, 52, 11, 165, 10, ABOUT_LINE, product},
         {"STATIC", ID_SYSTEM, 52, 21, 100, 10, ABOUT_LINE, ABOUT_SYSTEM},
         {"STATIC", ID_LABEL, 52, 31, 145, 10, SS_NOPREFIX, ABOUT_COPYRIGHT},
@@ -227,6 +226,7 @@ LONG WINAPI sh32_ShellAboutA(DWORD hWnd, const char *szApp, const char *szOtherS
         .style = ABOUT_STYLE,
         .items = items,
         .count = count,
+        .hidden = hIcon == 0 ? 1U : 0U,
         .icon_item = 0,
         .icon = hIcon,
         .painted = hIcon != 0 ? NULL : gfx_icon_system(GfxIconWinLogo, 32),
