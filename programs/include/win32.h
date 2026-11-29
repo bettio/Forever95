@@ -461,6 +461,7 @@ __declspec(dllimport) UINT WINAPI SetTimer(HWND hWnd, UINT nIDEvent, UINT uElaps
                                            void *lpTimerFunc);
 __declspec(dllimport) BOOL WINAPI EnumWindows(WNDENUMPROC lpEnumFunc, LPARAM lParam);
 __declspec(dllimport) HWND WINAPI GetWindow(HWND hWnd, UINT uCmd);
+__declspec(dllimport) BOOL WINAPI IsWindow(HWND hWnd);
 __declspec(dllimport) BOOL WINAPI IsWindowVisible(HWND hWnd);
 __declspec(dllimport) LONG WINAPI GetWindowLongA(HWND hWnd, int nIndex);
 __declspec(dllimport) int WINAPI GetWindowTextA(HWND hWnd, char *lpString, int nMaxCount);

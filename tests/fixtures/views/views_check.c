@@ -49,6 +49,9 @@ static int heard_divider_item = -1;
 static int heard_column = -1;
 static int heard_begin_item = -1;
 static int heard_end_null;
+/* The edit being closed, and whether it was still shown while its owner was told. */
+static HWND ending_edit;
+static int heard_end_shown;
 static char heard_end_text[16];
 
 #define MK_LBUTTON 0x0001U
@@ -120,6 +123,7 @@ static LRESULT WINAPI frame_procedure(HWND window, UINT message, WPARAM wparam, 
             int index = 0;
 
             heard_end_null = text == 0;
+            heard_end_shown = ending_edit != 0 && IsWindowVisible(ending_edit);
             for (; text != 0 && text[index] != '\0' && index < 15; index++) {
                 heard_end_text[index] = text[index];
             }
@@ -474,8 +478,8 @@ static BOOL window_is(HWND window, int left, int top, int right, int bottom)
  * Label editing (SW15, SW16, SW7): the edit on the label box grown 2, 1, 4,
  * 1; from the first key the text wrapped like a label, 28 wide at least and
  * 21 high for a line, 3 above the label and centred on the item; Enter told
- * as LVN_ENDLABELEDITA with the text, which the label takes when the owner
- * answers TRUE; Esc told with none.
+ * as LVN_ENDLABELEDITA with the text, the edit still shown, which the label
+ * takes when the owner answers TRUE; Esc told with none.
  */
 static void labels(HINSTANCE instance, HWND frame)
 {
@@ -506,7 +510,13 @@ static void labels(HINSTANCE instance, HWND frame)
         checks |= APP_VIEWS_LABEL_WRAP;
     }
     SetWindowTextA(edit, "Gamma");
+    ending_edit = edit;
     SendMessageA(edit, WM_KEYDOWN, VK_RETURN, 1);
+    /* Still shown while its owner was told, gone once the owner has answered (W34). */
+    if (heard_end_shown && !IsWindow(edit)) {
+        checks |= APP_VIEWS_LABEL_KEPT;
+    }
+    ending_edit = 0;
     for (int slot = 0; slot < 8; slot++) {
         item[slot] = 0;
     }

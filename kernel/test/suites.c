@@ -4914,6 +4914,7 @@ static void run_views_label_checks(const SuiteContext *context)
         {"views_label_enter", APP_VIEWS_LABEL_ENTER},
         {"views_label_escape", APP_VIEWS_LABEL_ESCAPE},
         {"views_label_again", APP_VIEWS_LABEL_AGAIN},
+        {"views_label_kept", APP_VIEWS_LABEL_KEPT},
     };
 
     run_self_checking_application(context, views_checks,

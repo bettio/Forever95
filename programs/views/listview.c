@@ -133,10 +133,14 @@ typedef struct
     ListItem *items;
     /* The header details shows, hidden in the other views (SD:24-25). */
     HWND header;
-    /* The label's edit while one is open, its item and the EDIT class's own procedure. */
+    /*
+     * The label's edit while one is open, its item and the EDIT class's own
+     * procedure; and an edit being closed, kept while its owner answers.
+     */
     HWND edit;
     int editing;
     WNDPROC edit_procedure;
+    HWND ending;
     /* A rubber band being dragged: where it began, where it reaches, and Ctrl held at the press. */
     BOOL banding;
     BOOL band_keeps;
@@ -1276,13 +1280,16 @@ static void relay_edit(ListView *list)
 
 /*
  * The edit closed: its text to the owner in LVN_ENDLABELEDITA, NULL when
- * cancelled, and the label taking it when the owner answers TRUE.
+ * cancelled, and the label taking it when the owner answers TRUE. The edit
+ * stays on the screen until the owner has answered: a box the owner shows
+ * meanwhile comes up over it (SHOTSW7's W34, a name already taken).
  */
 static void end_edit(ListView *list, BOOL keep)
 {
     char text[LIST_TEXT];
     int index = list->editing;
     HWND edit = list->edit;
+    LRESULT answer = 0;
 
     if (edit == 0) {
         return;
@@ -1291,11 +1298,16 @@ static void end_edit(ListView *list, BOOL keep)
     GetWindowTextA(edit, text, LIST_TEXT);
     list->edit = 0;
     list->editing = -1;
+    list->ending = edit;
+    if (index >= 0 && index < list->count) {
+        answer = label_notice(list, LVN_ENDLABELEDITA, index, keep ? text : 0);
+    }
+    list->ending = 0;
     DestroyWindow(edit);
     if (index < 0 || index >= list->count) {
         return;
     }
-    if (label_notice(list, LVN_ENDLABELEDITA, index, keep ? text : 0) != 0 && keep) {
+    if (answer != 0 && keep) {
         copy_text(list->items[index].text, text, LIST_TEXT);
         measure(list, &list->items[index]);
         lay_out(list);
@@ -1303,12 +1315,12 @@ static void end_edit(ListView *list, BOOL keep)
     }
 }
 
-/* The list whose label @p edit is: its parent's. */
+/* The list whose label @p edit is, open or being closed: its parent's. */
 static ListView *list_editing(HWND edit)
 {
     ListView *list = list_of(GetParent(edit));
 
-    return list != 0 && list->edit == edit ? list : 0;
+    return list != 0 && (list->edit == edit || list->ending == edit) ? list : 0;
 }
 
 /* The edit's keys: Enter keeps the text, Esc drops it; leaving it keeps it. */
@@ -1320,6 +1332,10 @@ static LRESULT WINAPI edit_procedure(HWND edit, UINT message, WPARAM wparam, LPA
 
     if (list == 0 || original == 0) {
         return DefWindowProcA(edit, message, wparam, lparam);
+    }
+    /* Being closed, it is still an edit, but no key or focus of its ends it again. */
+    if (list->edit != edit) {
+        return CallWindowProcA(original, edit, message, wparam, lparam);
     }
     if (message == WM_KEYDOWN && (wparam == VK_RETURN || wparam == VK_ESCAPE)) {
         end_edit(list, wparam == VK_RETURN);

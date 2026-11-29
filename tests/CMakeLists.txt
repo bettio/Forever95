@@ -12611,6 +12611,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: views_label_enter PASS"
             "CHECK: views_label_escape PASS"
             "CHECK: views_label_again PASS"
+            "CHECK: views_label_kept PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
