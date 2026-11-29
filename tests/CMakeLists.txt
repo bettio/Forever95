@@ -8969,7 +8969,8 @@ if(FOREVER95_GUI)
     # that waited took, since Windows 95 rounds a timeout up to its 55 ms grid
     # and this kernel to its 10 ms ticks; and the whole time of mixed_all, whose
     # child Windows 95 had not yet ended, and of the counts' child, which may
-    # cross a tick here.
+    # cross a tick here. A wait that answers at once may cross one of those
+    # ticks too: 10 there is read as 0.
     forever95_add_w95t_test(Q98WAIT2
         "9fba220e1b8ce4f5e1ad27c8674f1224e3879cf68355053e4c2f3f9c7b6f49e0"
         DISK w95t
@@ -8980,6 +8981,7 @@ if(FOREVER95_GUI)
                 "Q98WAIT2|mw|c=mn63|r=62|e=0|el=0" "Q98WAIT2|mw|c=mn63|r=62|e=k|el=0"
         MASK "(\\|wm\\|c=mixed_all\\|r=0\\|e=k\\|el=)[0-9]+$" "\\1any"
              "(\\|mw\\|c=mn6[345]\\|r=[-0-9]+\\|e=[0-9k]+\\|el=)[0-9]+$" "\\1any"
+             "(\\|(wm|mw)\\|c=[a-z0-9_]+\\|r=[-0-9]+\\|e=[0-9k]+\\|el=)1(0)($|\\|)" "\\1\\3\\4"
              "(\\|wm\\|c=[a-z0-9_]+\\|r=[-0-9]+\\|e=[0-9k]+\\|el=)[1-9][0-9]*$" "\\1waited"
              "(\\|mw\\|c=[a-z0-9_]+\\|r=[-0-9]+\\|e=[0-9k]+\\|el=)[1-9][0-9]*\\|" "\\1waited|"
         TIMEOUT 60
@@ -9244,6 +9246,7 @@ if(FOREVER95_GUI)
                 "l=0x000002D4" "l=0x000002CA" "l=0x000002E0" "l=0x000002D6"
                 "l=0x000002EC" "l=0x000002E2"
         SKIP ${q21mbox_skip}
+        TIMEOUT 30
         ALSO_CPU 486)
 
     # Q23SCROL: a window's own scroll bars, their calls, their pixels, their
