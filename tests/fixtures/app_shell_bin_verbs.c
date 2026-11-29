@@ -277,14 +277,18 @@ static int begins(const char *text, const char *start)
     return *start == '\0';
 }
 
+/* The boxes' words are SHELL32's in a build with its assets: they are held by parts. */
+static int holds(const char *text, const char *part);
+
 /*
  * The replace box for ONE.TXT, 3 bytes there and 10 coming, laid out as
- * Windows 95 shows one file.
+ * Windows 95 shows one file, its headline naming the file.
  */
 static int replace_laid_out(void *box)
 {
     char there[96];
     char coming[96];
+    char headline[160];
     BOX_RECT frame;
     BOX_RECT yes;
     BOX_RECT all;
@@ -293,10 +297,13 @@ static int replace_laid_out(void *box)
 
     there[0] = '\0';
     coming[0] = '\0';
+    headline[0] = '\0';
     GetDlgItemTextA(box, 12302, there, sizeof(there));
     GetDlgItemTextA(box, 12303, coming, sizeof(coming));
+    GetDlgItemTextA(box, 12291, headline, sizeof(headline));
 
-    return begins(there, "3 bytes\n") && begins(coming, "10 bytes\n") && shown(box, 12291) &&
+    return begins(there, "3 bytes\n") && begins(coming, "10 bytes\n") &&
+           holds(headline, "'ONE'.") && shown(box, 12291) &&
            !shown(box, 12292) && !shown(box, 12293) && shown(box, 6) && !shown(box, 12807) &&
            shown(box, 7) && !shown(box, 2) && GetWindowRect(GetDlgItem(box, 6), &yes) &&
            GetWindowRect(GetDlgItem(box, 12807), &all) && GetWindowRect(GetDlgItem(box, 7), &no) &&
@@ -308,17 +315,27 @@ static int replace_laid_out(void *box)
 
 /*
  * A read-only file's box as Windows 95 lays it out (SHOTSB5 B17): its buttons
- * first, then the icon 12304 and five headlines, the read-only one shown; the
- * buttons 12 below it and the box 87 higher than it.
+ * first, then the icon 12304 and five headlines, the read-only one shown, its
+ * question about the Recycle Bin filled in, and the others with their places
+ * unfilled; the buttons 12 below it and the box 87 higher than it.
  */
 static int special_laid_out(void *box)
 {
     void *first = GetWindow(box, GW_CHILD);
+    char shown_text[200];
+    char hidden_text[200];
     BOX_RECT line;
     BOX_RECT yes;
     BOX_RECT frame;
 
-    return first != 0 && GetDlgCtrlID(first) == 6 && GetDlgItem(box, 12304) != 0 &&
+    shown_text[0] = '\0';
+    hidden_text[0] = '\0';
+    GetDlgItemTextA(box, 12292, shown_text, sizeof(shown_text));
+    GetDlgItemTextA(box, 12295, hidden_text, sizeof(hidden_text));
+
+    return holds(shown_text, "Recycle Bin") && !holds(shown_text, "%") &&
+           holds(hidden_text, "%1") && first != 0 && GetDlgCtrlID(first) == 6 &&
+           GetDlgItem(box, 12304) != 0 &&
            GetDlgItem(box, 12291) != 0 && !shown(box, 12291) && shown(box, 12292) &&
            GetDlgItem(box, 12293) != 0 && !shown(box, 12293) && GetDlgItem(box, 12294) != 0 &&
            !shown(box, 12294) && GetDlgItem(box, 12295) != 0 && !shown(box, 12295) &&

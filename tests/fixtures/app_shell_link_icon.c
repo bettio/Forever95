@@ -8,8 +8,9 @@
  * A shortcut's picture (Q85SHL2): SHGetFileInfoA answers for C:\LINKS\Readme.lnk
  * the icon of the document it points to with SHELL32's arrow laid over its
  * bottom left corner, and SHGFI_LINKOVERLAY lays the arrow over the
- * document's own icon the same way. Each icon is drawn on a filled square
- * and read back pixel by pixel.
+ * document's own icon the same way. A link to a program is the program's
+ * picture with the arrow, not a document's. Each icon is drawn on a filled
+ * square and read back pixel by pixel.
  */
 
 #include "app_checks.h"
@@ -55,7 +56,7 @@ __declspec(dllimport) int __stdcall DeleteObject(void *ho);
 __declspec(dllimport) void *__stdcall CreateSolidBrush(unsigned long color);
 __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int x, int y);
 
-static unsigned long pixels[3][SIDE * SIDE];
+static unsigned long pixels[5][SIDE * SIDE];
 
 /* The icon of @p path, with @p flags, drawn on the background and read back into @p out. */
 static int drawn(const char *path, unsigned int flags, unsigned long *out)
@@ -98,6 +99,10 @@ void mainCRTStartup(void)
     int link = drawn("C:\\LINKS\\Readme.lnk", 0, pixels[0]);
     int document = drawn("C:\\LINKS\\README.TXT", 0, pixels[1]);
     int overlaid = drawn("C:\\LINKS\\README.TXT", SHGFI_LINKOVERLAY, pixels[2]);
+    int tool_link = drawn("C:\\LINKS\\Tool.lnk", 0, pixels[3]);
+    int tool = drawn("C:\\LINKS\\TOOL.EXE", SHGFI_LINKOVERLAY, pixels[4]);
+    int tool_same = 1;
+    int tool_differs = 0;
     int same_above = 1;
     int arrow_differs = 0;
     int flag_same = 1;
@@ -113,6 +118,8 @@ void mainCRTStartup(void)
                 arrow_differs = 1;
             }
             flag_same = flag_same && here == pixels[2][y * SIDE + x];
+            tool_same = tool_same && pixels[3][y * SIDE + x] == pixels[4][y * SIDE + x];
+            tool_differs = tool_differs || pixels[3][y * SIDE + x] != here;
         }
     }
     if (link && document && same_above && arrow_differs) {
@@ -121,6 +128,10 @@ void mainCRTStartup(void)
     /* The document's own icon with SHGFI_LINKOVERLAY: the link's, arrow and all. */
     if (link && overlaid && flag_same && arrow_differs) {
         checks |= APP_SHELL_LINK_ICON_FLAG;
+    }
+
+    if (tool_link && tool && tool_same && tool_differs) {
+        checks |= APP_SHELL_LINK_ICON_TARGET;
     }
 
     ExitProcess(APP_CHECKS_STATUS(checks));

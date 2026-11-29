@@ -13810,6 +13810,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: volume_offered PASS"
             "CHECK: shell_link_icon_picture PASS"
             "CHECK: shell_link_icon_flag PASS"
+            "CHECK: shell_link_icon_target PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

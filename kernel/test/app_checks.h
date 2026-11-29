@@ -1642,6 +1642,7 @@
 /* shell.link_icon: a shortcut's picture, and SHGFI_LINKOVERLAY's. */
 #define APP_SHELL_LINK_ICON_PICTURE 0x0001
 #define APP_SHELL_LINK_ICON_FLAG 0x0002
+#define APP_SHELL_LINK_ICON_TARGET 0x0004
 
 /*
  * dll.system_ordinals, one bit per check the program importing the other system DLLs by

@@ -4566,6 +4566,7 @@ static void run_link_icon_checks(const SuiteContext *context)
     static const AppCheck link_icon_checks[] = {
         {"shell_link_icon_picture", APP_SHELL_LINK_ICON_PICTURE},
         {"shell_link_icon_flag", APP_SHELL_LINK_ICON_FLAG},
+        {"shell_link_icon_target", APP_SHELL_LINK_ICON_TARGET},
     };
 
     run_volume_checks(context, link_icon_checks,

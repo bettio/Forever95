@@ -104,6 +104,23 @@ static void test_overlay(void)
     host_expect("the picture kept where the arrow is clear",
                 !gfx_icon_masked(&picture, 12, 3) && gfx_icon_xor(&picture, 12, 3) == 0xFF0000U);
     host_expect("and its own clear corner", gfx_icon_masked(&picture, 15, 0));
+
+    /* An overlay's last column and row are laid over too. */
+    static uint8_t corner_storage[2048];
+    GfxIconImage corner;
+
+    gfx_icon_layout(&picture, 16, 16, false, storage);
+    gfx_icon_layout(&corner, 16, 16, false, corner_storage);
+    for (uint32_t y = 0; y < 16; y++) {
+        for (uint32_t x = 0; x < 16; x++) {
+            gfx_icon_set(&picture, x, y, false, 0xFF0000U);
+            gfx_icon_set(&corner, x, y, x != 15 || y != 15, 0x0000FFU);
+        }
+    }
+    gfx_icon_overlay(&picture, &corner);
+    host_expect("an overlay's bottom right pixel laid over",
+                !gfx_icon_masked(&picture, 15, 15) && gfx_icon_xor(&picture, 15, 15) == 0x0000FFU &&
+                    gfx_icon_xor(&picture, 14, 15) == 0xFF0000U);
 }
 
 /* Every cursor is a 32x32 monochrome picture with Windows 95's hot spot (Q37ICON system). */

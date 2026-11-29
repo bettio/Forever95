@@ -2,3 +2,5 @@
 dir LINKS
 file LINKS\README.TXT shell_start.txt
 link LINKS\Readme.lnk LINKS\README.TXT
+fill LINKS\TOOL.EXE 64 zero
+link LINKS\Tool.lnk LINKS\TOOL.EXE
