@@ -98,6 +98,13 @@ static void test_wrap(void)
                 laid.line_count == 3 && laid.lines[0].width == width_of(&varied, "aaa") &&
                     laid.lines[1].width == width_of(&varied, "  ") &&
                     laid.lines[2].width == width_of(&varied, "bbb") && laid.answer == 48);
+    lay(&varied, "aaa bbb ccc\nddd", GUI_DT_WORDBREAK, two + 1, 100);
+    host_expect("a line broken at a space is marked, one a line end ends is not",
+                laid.line_count == 3 && laid.lines[0].broken && !laid.lines[1].broken &&
+                    !laid.lines[2].broken);
+    lay(&varied, "aaaaaaaa bb", GUI_DT_WORDBREAK, width_of(&varied, "aaaa"), 100);
+    host_expect("so is a long word's line, broken at the space after it",
+                laid.line_count == 2 && laid.lines[0].broken && !laid.lines[1].broken);
     lay(&varied, "aaa bbb ", GUI_DT_WORDBREAK, 200, 100);
     host_expect("spaces after the last word stay on its line", laid.line_count == 1);
     lay(&varied, "aaa bbb ccc", GUI_DT_WORDBREAK | GUI_DT_SINGLELINE, 10, 100);

@@ -81,6 +81,8 @@ typedef struct GuiDrawTextLine
     /* The prefixed character's place and width, or a width of 0 for none. */
     int32_t underline_x;
     int32_t underline_width;
+    /* DT_WORDBREAK ended it at a space, which the next line does not start with. */
+    bool broken;
 } GuiDrawTextLine;
 
 typedef struct GuiDrawText

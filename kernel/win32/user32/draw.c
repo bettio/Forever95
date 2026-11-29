@@ -471,6 +471,30 @@ RECT user32_text_rect_face(const GfxFace *face, RECT rect, const char *text, uin
     return label_laid.calc;
 }
 
+int32_t user32_text_widest_broken(const GfxFace *face, RECT rect, const char *text, uint32_t length,
+                                  uint32_t format)
+{
+    GfxFace measured = *face;
+    GuiTextMetrics metrics = face_metrics(&measured);
+    int32_t space = metrics.width(" ", 1, metrics.context);
+    int32_t widest = 0;
+
+    if (length > GUI_DRAW_TEXT_SIZE) {
+        length = GUI_DRAW_TEXT_SIZE;
+    }
+    gui_draw_text_layout(text, length, format | GUI_DT_CALCRECT, rect, &metrics, &label_laid);
+    for (uint32_t index = 0; index < label_laid.line_count; index++) {
+        const GuiDrawTextLine *line = &label_laid.lines[index];
+        int32_t width = line->width + (line->broken ? space : 0);
+
+        if (width > widest) {
+            widest = width;
+        }
+    }
+
+    return widest;
+}
+
 void user32_draw_text_face(GfxSurface *surface, const GuiRegion *visible, const GfxFace *face,
                            RECT rect, const char *text, uint32_t length, uint32_t format,
                            GfxColor color)

@@ -114,6 +114,7 @@ typedef struct
 #define WIDEST_TOP 205
 #define WIDEST_RIGHT 519
 #define WIDEST_BOTTOM 318
+#define MB_ICONSTOP 0x0010U
 /* Where Windows 95 put Notepad's save prompt (shot N12): 266 by 126. */
 #define SAVE_LEFT 191
 #define SAVE_TOP 198
@@ -194,6 +195,35 @@ static const char widest_text[] =
     "This message is long enough to be broken over several lines by the message box, "
     "which chooses where each line ends and how wide the box becomes.";
 
+/*
+ * Broken texts beside an icon, as Explorer's boxes showed them: a name
+ * already taken (run 11's W34) and Select All's warning (SHOTSB3's B13).
+ * Each box's left, width and height, and its text control's place in it and
+ * size: the widest line and the space it broke at, the limit the two bound,
+ * two lines 2 units below the margin and four at it.
+ */
+static const char taken_text[] = "Cannot rename Beta: A file with the name you specified already "
+                                 "exists. Specify a different filename.";
+static const char hidden_text[] =
+    "This folder contains 1 hidden file(s).\nIf you want to select these files as well,\nuse "
+    "the Options command on the View menu to turn on the Show All Files option.";
+
+typedef struct
+{
+    long left;
+    long width;
+    long height;
+    long text_x;
+    long text_y;
+    long text_width;
+    long text_height;
+} BoxShape;
+
+static const BoxShape broken_shapes[2] = {
+    {135, 375, 119, 62, 37, 302, 28},
+    {123, 399, 139, 62, 33, 326, 54},
+};
+
 static const char ampersands[] = "&&&&";
 
 /* Notepad's own question before New drops changed text. */
@@ -207,6 +237,8 @@ static volatile int long_box_whole;
 static volatile int help_box_up;
 static volatile int ampersands_drawn;
 static volatile int widest_placed;
+static volatile int broken_placed;
+static int broken_step;
 static volatile int save_placed;
 static volatile int about_laid_out;
 static volatile int about_stuck;
@@ -345,6 +377,19 @@ static int ampersands_shown(void *text)
     return last >= three.cx;
 }
 
+static int broken_box(void *box, const BoxShape *shape)
+{
+    RECT rect;
+    RECT text;
+
+    return GetWindowRect(box, &rect) != 0 &&
+           GetWindowRect(GetDlgItem(box, MESSAGE_BOX_TEXT_ID), &text) != 0 &&
+           rect.left == shape->left && rect.right - rect.left == shape->width &&
+           rect.bottom - rect.top == shape->height && text.left - rect.left == shape->text_x &&
+           text.top - rect.top == shape->text_y && text.right - text.left == shape->text_width &&
+           text.bottom - text.top == shape->text_height;
+}
+
 static int widest_box(void *box)
 {
     RECT rect;
@@ -427,7 +472,11 @@ static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int
 
     if (message == WM_TIMER && wparam == WIDEST_TIMER) {
         KillTimer(hwnd, WIDEST_TIMER);
-        widest_placed = widest_box(GetActiveWindow());
+        if (broken_step == 0) {
+            widest_placed = widest_box(GetActiveWindow());
+        } else {
+            broken_placed += broken_box(GetActiveWindow(), &broken_shapes[broken_step - 1]);
+        }
         press(VK_RETURN, SCAN_RETURN);
         return 0;
     }
@@ -545,8 +594,17 @@ void mainCRTStartup(void)
         }
 
         SetTimer(window, WIDEST_TIMER, 10, 0);
+        broken_step = 0;
         if (MessageBoxA(window, widest_text, "Box 5", MB_OK) == 1 && widest_placed) {
-            bits |= APP_GUI_ABOUT_WIDEST;
+            broken_step = 1;
+            SetTimer(window, WIDEST_TIMER, 10, 0);
+            MessageBoxA(window, taken_text, "Error Renaming File", MB_OK | MB_ICONSTOP);
+            broken_step = 2;
+            SetTimer(window, WIDEST_TIMER, 10, 0);
+            MessageBoxA(window, hidden_text, "Select All", MB_OKCANCEL | MB_ICONEXCLAMATION);
+            if (broken_placed == 2) {
+                bits |= APP_GUI_ABOUT_WIDEST;
+            }
         }
 
         SetTimer(window, SAVE_TIMER, 10, 0);

@@ -108,8 +108,13 @@
 #define BOX_BUTTON_HEIGHT 14
 #define BOX_BUTTON_GAP 4
 #define BOX_BUTTONS_SIDES 15
-/* The widest a text's control is, which a text broken at words takes (PROVISIONAL: SHOTSU U0E). */
+/*
+ * The widest a text's lines may be before they are broken at words: 244
+ * units without an icon (SHOTSU's U0E); beside one, run 11's W34 and
+ * SHOTSB3's B13 put it between 215 and 219 (PROVISIONAL: 217).
+ */
 #define BOX_TEXT_MOST 244
+#define BOX_ICON_TEXT_MOST 217
 /*
  * How far below the middle of the work area the box goes, in dialog units:
  * the same 5 under Program Manager's whole screen and under Explorer's
@@ -358,23 +363,29 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, uint32_t
 
     int32_t text_x = icon ? BOX_ICON_TEXT_LEFT : BOX_MARGIN;
     int32_t text_right = icon ? BOX_ICON_TEXT_RIGHT : BOX_TEXT_RIGHT;
-    int32_t most = BOX_TEXT_MOST - (text_x - BOX_MARGIN);
+    int32_t most = icon ? BOX_ICON_TEXT_MOST : BOX_TEXT_MOST;
     RECT limit = {0, 0, gui_dialog_x(most, base_x) - 1, 0};
     RECT laid = user32_text_rect_face(&face, limit, state->text, length,
                                       DT_WORDBREAK | DT_EXPANDTABS | DT_NOPREFIX);
-    RECT whole =
-        user32_text_rect_face(&face, limit, state->text, length, DT_EXPANDTABS | DT_NOPREFIX);
     int32_t lines = (laid.bottom - laid.top) / base_y;
-    int32_t text_cx = (4 * (laid.right - laid.left + 1) + base_x - 1) / base_x;
-    int32_t text_wide = (4 * (laid.right - laid.left + 2) + base_x - 1) / base_x;
-
-    if (whole.right - whole.left > limit.right) {
-        text_cx = most;
-        text_wide = most;
-    }
+    /*
+     * The text's control is as wide as its widest line and a pixel, rounded
+     * up to units, a line broken at a word counting the space it broke at
+     * (U0E, W34, B13).
+     */
+    int32_t widest = user32_text_widest_broken(&face, limit, state->text, length,
+                                               DT_WORDBREAK | DT_EXPANDTABS | DT_NOPREFIX);
+    int32_t text_cx = (4 * (widest + 1) + base_x - 1) / base_x;
+    int32_t text_wide = (4 * (widest + 2) + base_x - 1) / base_x;
     int32_t text_cy = (lines > 0 ? lines : 1) * BOX_LINE + 1;
-    int32_t text_y =
-        icon && text_cy < BOX_ICON - 1 ? BOX_MARGIN + (BOX_ICON - 1 - text_cy) / 2 : BOX_MARGIN;
+    /*
+     * Beside the icon, a line of text is centred on it (Q21MBOX, SHOTSU), two
+     * start 2 units below the margin (W34, W35) and more at the margin (B13)
+     * (PROVISIONAL: no box of three lines measured).
+     */
+    int32_t text_y = icon && text_cy < BOX_ICON - 1
+                         ? BOX_MARGIN + (BOX_ICON - text_cy - (lines <= 1 ? 1 : 0)) / 2
+                         : BOX_MARGIN;
     int32_t count = (int32_t) state->count;
     int32_t buttons = count * BOX_BUTTON_WIDTH + (count - 1) * BOX_BUTTON_GAP;
     int32_t cx = text_x + text_cx + text_right;

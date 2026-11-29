@@ -186,6 +186,7 @@ static void add_line(Layout *layout, const char *shown, uint32_t length, uint32_
     out->shown_length += length;
     line->y = y;
     line->first_run = out->run_count;
+    line->broken = false;
     for (uint32_t index = 0; index <= length; index++) {
         bool tab = index < length && shown[index] == '\t' && layout->tab_width > 0;
 
@@ -272,8 +273,12 @@ static int32_t place_hard_line(Layout *layout, Source line, int32_t y, int32_t l
         uint32_t next;
         uint32_t end = start + word_break(layout, shown + start, length - start, &next);
         uint32_t marked = underline >= start && underline < end ? underline - start : NO_UNDERLINE;
+        uint32_t before = layout->out->line_count;
 
         add_line(layout, shown + start, end - start, marked, y);
+        if (layout->out->line_count > before) {
+            layout->out->lines[before].broken = start + next < length && shown[end] == ' ';
+        }
         y += line_height;
         start += next;
     } while (start < length);
