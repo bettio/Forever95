@@ -49,6 +49,14 @@ void folder_text_objects(uint32_t count, uint32_t hidden, bool selected,
 void folder_text_first_size(uint32_t items, int32_t *width, int32_t *height);
 
 /**
+ * @brief Whether a folder window leaves a file out and counts it as hidden: one
+ *        with FILE_ATTRIBUTE_HIDDEN, or a file of the types Explorer hides while
+ *        Show All Files is off, dll, sys, vxd, 386 and drv (run 11's SHOTSW20
+ *        lists C:\ without CONFIG.SYS); a folder only by its attribute
+ */
+bool folder_text_hidden(const char *name, uint32_t attributes);
+
+/**
  * @brief The status bar's line for a menu row while the pointer is on it, by the row's command
  *        id; "" for a row with none, and for an item's verbs, whose ids depend on the item. Our
  *        own words (Windows 95's are in the assets build only).

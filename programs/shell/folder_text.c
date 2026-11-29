@@ -16,6 +16,8 @@
 #define FIRST_MAX_HEIGHT 340
 
 /* Where the next unit starts: 1000 of the one before, as "0.97KB" for 1000 bytes shows. */
+#define ATTRIBUTE_HIDDEN 0x02U
+#define ATTRIBUTE_DIRECTORY 0x10U
 #define UNIT_STEP 1000U
 #define UNIT_SIZE 1024U
 
@@ -164,6 +166,36 @@ void folder_text_first_size(uint32_t items, int32_t *width, int32_t *height)
                    FIRST_MAX_WIDTH);
     *height = clamp((int32_t) (FIRST_CELL * rows + FIRST_EXTRA_HEIGHT), FIRST_MIN_HEIGHT,
                     FIRST_MAX_HEIGHT);
+}
+
+bool folder_text_hidden(const char *name, uint32_t attributes)
+{
+    static const char *const types[] = {"dll", "sys", "vxd", "386", "drv"};
+    const char *dot = 0;
+
+    if ((attributes & ATTRIBUTE_HIDDEN) != 0) {
+        return true;
+    }
+    if ((attributes & ATTRIBUTE_DIRECTORY) != 0) {
+        return false;
+    }
+    for (const char *at = name; *at != '\0'; at++) {
+        if (*at == '.') {
+            dot = at;
+        }
+    }
+    for (uint32_t type = 0; dot != 0 && type < sizeof(types) / sizeof(types[0]); type++) {
+        uint32_t index = 0;
+
+        while (index < 3 && (dot[1 + index] | 0x20) == types[type][index]) {
+            index++;
+        }
+        if (index == 3 && dot[4] == '\0') {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 typedef struct

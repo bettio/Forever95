@@ -28,6 +28,7 @@
 
 #include "fileops.h"
 #include "folder.h"
+#include "folder_text.h"
 #include "views.h"
 
 #define DESKTOP_STYLE 0x96000000UL
@@ -230,7 +231,8 @@ static void add_folder_files(void)
         return;
     }
     do {
-        if (found.cFileName[0] != '.' && (found.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN) == 0) {
+        if (found.cFileName[0] != '.' &&
+            !folder_text_hidden(found.cFileName, found.dwFileAttributes)) {
             add_file(found.cFileName);
         }
     } while (FindNextFileA(search, &found));
@@ -658,7 +660,8 @@ static void merge_files(void)
     while (search != INVALID_HANDLE_VALUE) {
         int slot = 0;
 
-        if (found.cFileName[0] != '.' && (found.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN) == 0) {
+        if (found.cFileName[0] != '.' &&
+            !folder_text_hidden(found.cFileName, found.dwFileAttributes)) {
             while (slot < DESKTOP_FILES &&
                    (!files[slot].used || lstrcmpiA(files[slot].name, found.cFileName) != 0)) {
                 slot++;

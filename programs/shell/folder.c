@@ -501,7 +501,7 @@ static void fill_files(Folder *folder)
         if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
             add_size(folder, found.nFileSizeLow, found.nFileSizeHigh);
         }
-        if ((found.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN) != 0) {
+        if (folder_text_hidden(found.cFileName, found.dwFileAttributes)) {
             folder->hidden++;
             continue;
         }
@@ -1926,7 +1926,7 @@ static void merge(Folder *folder)
         BOOL dots = found.cFileName[0] == '.' &&
                     (found.cFileName[1] == '\0' ||
                      (found.cFileName[1] == '.' && found.cFileName[2] == '\0'));
-        BOOL hidden = (found.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN) != 0;
+        BOOL hidden = folder_text_hidden(found.cFileName, found.dwFileAttributes);
         int at = dots ? -1 : index_named(folder, found.cFileName);
 
         if (!dots && (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {

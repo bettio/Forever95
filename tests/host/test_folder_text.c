@@ -127,6 +127,20 @@ static void test_help(void)
     host_expect_string("Close", folder_text_help(40993), "Closes the window.");
 }
 
+static void test_hidden(void)
+{
+    host_expect("a file with the hidden attribute", folder_text_hidden("README", 0x22U));
+    host_expect("a system type, whatever its case",
+                folder_text_hidden("CONFIG.SYS", 0x20U) && folder_text_hidden("x.Dll", 0x20U) &&
+                    folder_text_hidden("a.vxd", 0x20U) && folder_text_hidden("b.386", 0x20U) &&
+                    folder_text_hidden("c.drv", 0x20U));
+    host_expect("other types, a longer one and none shown",
+                !folder_text_hidden("Config.win", 0x20U) && !folder_text_hidden("a.drvx", 0x20U) &&
+                    !folder_text_hidden("sys", 0x20U) && !folder_text_hidden("a.sy", 0x20U));
+    host_expect("a folder only by its attribute",
+                !folder_text_hidden("Sub.dll", 0x10U) && folder_text_hidden("Sub", 0x12U));
+}
+
 void test_folder_text(void)
 {
     test_sizes();
@@ -135,4 +149,5 @@ void test_folder_text(void)
     test_objects();
     test_first_size();
     test_help();
+    test_hidden();
 }
