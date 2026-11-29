@@ -664,6 +664,32 @@ static BOOL corner_is(HWND list, int item, int x, int y)
  * their lengths, SB_SIMPLE's one part, and each part's rectangle, the second
  * from the first's right and 2 on, ending at the grip.
  */
+/*
+ * The task band's buttons (SHOTSA, SHOTSW20): four in a band 511 wide are
+ * floor(511 / 4) - 3 = 124 wide, 3 apart.
+ */
+static void tabs_check(HINSTANCE instance, HWND frame)
+{
+    unsigned long checks = 0;
+    HWND tabs = CreateWindowExA(0, "SysTabControl32", "", 0x5400A700UL, 0, 0, 511, 22, frame,
+                                (HMENU) 1, instance, 0);
+    DWORD item[7] = {0};
+    RECT first;
+    RECT second;
+
+    for (int index = 0; index < 4; index++) {
+        SendMessageA(tabs, TCM_INSERTITEMA, (WPARAM) index, (LPARAM) item);
+    }
+    if (SendMessageA(tabs, TCM_GETITEMRECT, 0, (LPARAM) &first) &&
+        SendMessageA(tabs, TCM_GETITEMRECT, 1, (LPARAM) &second) &&
+        first.right - first.left == 124 && second.left == first.right + 3) {
+        checks |= APP_VIEWS_TABS_WIDTH;
+    }
+
+    DestroyWindow(frame);
+    ExitProcess(APP_CHECKS_STATUS(checks));
+}
+
 static void status_check(HINSTANCE instance, HWND frame)
 {
     unsigned long checks = 0;
@@ -1110,6 +1136,9 @@ void WinMainCRTStartup(void)
     }
     if (has_word("/status")) {
         status_check(instance, frame);
+    }
+    if (has_word("/tabs")) {
+        tabs_check(instance, frame);
     }
     if (has_word("/toolbar")) {
         toolbar_check(instance, frame);

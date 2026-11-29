@@ -207,6 +207,7 @@
 #define GUI_VIEWS_STATUS_SUITE "gui.views_status"
 #define GUI_VIEWS_TOOLBAR_SUITE "gui.views_toolbar"
 #define GUI_VIEWS_ACROSS_SUITE "gui.views_across"
+#define GUI_VIEWS_TABS_SUITE "gui.views_tabs"
 #define GUI_DESKTOP_FILES_SUITE "gui.desktop_files"
 #define GUI_TRAY_PROTOCOL_SUITE "gui.tray_protocol"
 #define GUI_MIN_RECT_SUITE "gui.min_rect"
@@ -4984,6 +4985,16 @@ static void run_views_across_checks(const SuiteContext *context)
 
     run_self_checking_application(context, across_checks,
                                   sizeof(across_checks) / sizeof(across_checks[0]));
+}
+
+static void run_views_tabs_checks(const SuiteContext *context)
+{
+    static const AppCheck tabs_checks[] = {
+        {"views_tabs_width", APP_VIEWS_TABS_WIDTH},
+    };
+
+    run_self_checking_application(context, tabs_checks,
+                                  sizeof(tabs_checks) / sizeof(tabs_checks[0]));
 }
 
 static void run_views_arrange_checks(const SuiteContext *context)
@@ -10314,6 +10325,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_views_status_checks(context);
     } else if (strcmp(name, GUI_VIEWS_TOOLBAR_SUITE) == 0) {
         run_views_toolbar_checks(context);
+    } else if (strcmp(name, GUI_VIEWS_TABS_SUITE) == 0) {
+        run_views_tabs_checks(context);
     } else if (strcmp(name, GUI_VIEWS_ACROSS_SUITE) == 0) {
         run_views_across_checks(context);
     } else if (strcmp(name, GUI_DESKTOP_FILES_SUITE) == 0) {

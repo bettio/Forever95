@@ -1431,6 +1431,9 @@
 #define APP_VIEWS_ACROSS_LIST 0x0002
 #define APP_VIEWS_ACROSS_CHANGED 0x0004
 
+/* The gui.views_tabs test: the task band's buttons' width. */
+#define APP_VIEWS_TABS_WIDTH 0x0001
+
 /* gui.views_arrange: places given, Line up, a new cell, Arrange, Auto Arrange, a sort (ADR-219). */
 #define APP_VIEWS_ARRANGE_PLACED 0x0001
 #define APP_VIEWS_ARRANGE_LINED 0x0002

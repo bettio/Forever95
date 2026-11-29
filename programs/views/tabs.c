@@ -11,7 +11,8 @@
 /*
  * SysTabControl32 as Explorer's task band uses it (run 9's SHOTSA, A01-A05;
  * 0x5400A700: buttons, owner-drawn, fixed width, never the focus): a row of
- * buttons, floor((width + 3) / n) - 3 pixels wide and at most 160, 3 apart,
+ * buttons, floor(width / n) - 3 pixels wide and at most 160, 3 apart (511
+ * wide: 6, 13 and 17 buttons in SHOTSA, 4 in run 11's SHOTSW20, at 124),
  * as high as the control, in the order they were inserted. The parent draws
  * each from WM_DRAWITEM, the current one selected. A press on a button makes
  * it the current one and says so with TCN_SELCHANGE, or with NM_CLICK when
@@ -97,7 +98,7 @@ static int button_width(const TabControl *control)
     if (control->count == 0) {
         return TAB_WIDTH_MAX;
     }
-    width = (client.right - client.left + TAB_GAP) / control->count - TAB_GAP;
+    width = (client.right - client.left) / control->count - TAB_GAP;
 
     return width < TAB_WIDTH_MAX ? width : TAB_WIDTH_MAX;
 }

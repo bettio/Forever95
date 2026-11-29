@@ -12745,6 +12745,23 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The task band's buttons: floor(width / n) - 3 wide, 3 apart (SHOTSW20).
+    forever95_add_qemu_test(
+        NAME gui.views_tabs
+        APP "${views_check_program}"
+        ARGS /tabs
+        LABELS "gui"
+        EXPECT
+            "TEST_BEGIN: gui.views_tabs"
+            "CHECK: views_tabs_width PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # DDE between processes: an execute's command and a request's answer
     # carried in blocks between a DDEML client and a raw server in another
     # process, and the acknowledgement naming the client's own block (ADR-208).
