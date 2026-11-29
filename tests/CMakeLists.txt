@@ -12716,6 +12716,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: views_toolbar_click PASS"
             "CHECK: views_toolbar_tip PASS"
             "CHECK: views_toolbar_divider PASS"
+            "CHECK: views_toolbar_owned PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

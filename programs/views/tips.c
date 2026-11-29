@@ -22,6 +22,8 @@
 
 #define TIP_STYLE 0x84800000UL
 #define TIP_EX_STYLE 0x00000088UL
+/* A window's own tip, under its owner's topmost peers: a tool window only (SHOTSW14 W29). */
+#define TIP_OWNED_EX_STYLE 0x00000080UL
 #define TIP_TEXT 128
 #define TIP_HEIGHT 17
 #define TIP_EXTRA_WIDTH 6
@@ -86,10 +88,16 @@ BOOL views_register_tips(HINSTANCE instance)
     return RegisterClassA(&window_class) != 0;
 }
 
-HWND tips_make(HINSTANCE instance)
+HWND tips_make(HINSTANCE instance, HWND owner)
 {
-    return CreateWindowExA(TIP_EX_STYLE, "tooltips_class32", "", TIP_STYLE, 0, 0, 0, 0, 0, 0,
-                           instance, 0);
+    return CreateWindowExA(owner != 0 ? TIP_OWNED_EX_STYLE : TIP_EX_STYLE, "tooltips_class32", "",
+                           TIP_STYLE, 0, 0, 0, 0, owner, 0, instance, 0);
+}
+
+/* Where a tip goes as it shows: over every window, unless a window owns it. */
+static HWND tip_place(HWND tip)
+{
+    return GetWindow(tip, GW_OWNER) != 0 ? HWND_TOP : HWND_TOPMOST;
 }
 
 void tips_show(HWND tip, const char *text, int x, int tool_top)
@@ -111,7 +119,7 @@ void tips_show(HWND tip, const char *text, int x, int tool_top)
     if (x + width > TIP_RIGHT_MOST) {
         x = TIP_RIGHT_MOST - width;
     }
-    SetWindowPos(tip, HWND_TOPMOST, x, tool_top - TIP_HEIGHT, width, TIP_HEIGHT,
+    SetWindowPos(tip, tip_place(tip), x, tool_top - TIP_HEIGHT, width, TIP_HEIGHT,
                  SWP_NOACTIVATE | SWP_SHOWWINDOW);
     InvalidateRect(tip, 0, TRUE);
 }
@@ -143,7 +151,7 @@ static void show_at(HWND tip, int x, int top, int width)
     if (x + width > TIP_RIGHT_MOST) {
         x = TIP_RIGHT_MOST - width;
     }
-    SetWindowPos(tip, HWND_TOPMOST, x, top, width, TIP_HEIGHT, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    SetWindowPos(tip, tip_place(tip), x, top, width, TIP_HEIGHT, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     InvalidateRect(tip, 0, TRUE);
 }
 

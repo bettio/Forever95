@@ -564,7 +564,7 @@ static LRESULT WINAPI toolbar_procedure(HWND window, UINT msg, WPARAM wparam, LP
         made->resting = -1;
         SetWindowLongA(window, WINDOW_TOOLBAR_STATE, (LONG) made);
         if ((GetWindowLongA(window, -16) & TBSTYLE_TOOLTIPS) != 0) {
-            made->tip = tips_make((HINSTANCE) GetWindowLongA(window, -6));
+            made->tip = tips_make((HINSTANCE) GetWindowLongA(window, -6), GetParent(window));
         }
         return 0;
     }

@@ -347,8 +347,12 @@ BOOL listview_label_rect(HWND list, int item, RECT *rect);
 /** @brief The label's edit opened again on @p text, on the label box that text would have */
 HWND listview_edit_with(HWND list, int item, const char *text);
 
-/** @brief A hidden tooltip window, owned by nobody */
-HWND tips_make(HINSTANCE instance);
+/**
+ * @brief A hidden tooltip window: owned by @p owner and under its topmost
+ *        peers, as a folder window's toolbar tip is (SHOTSW14 W29), or, with
+ *        no owner, topmost, as the taskbar's are (SHOTSA2)
+ */
+HWND tips_make(HINSTANCE instance, HWND owner);
 
 /** @brief @p text shown with its left at @p x and its bottom at @p tool_top */
 void tips_show(HWND tip, const char *text, int x, int tool_top);

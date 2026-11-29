@@ -857,7 +857,7 @@ BOOL shell_tray_make(Shell *shell)
         return FALSE;
     }
 
-    tip = tips_make(instance);
+    tip = tips_make(instance, 0);
     shell_start_prepare(shell);
     start_picture = make_start_picture();
     dither = make_dither();

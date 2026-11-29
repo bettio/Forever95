@@ -802,6 +802,11 @@ static void toolbar_check(HINSTANCE instance, HWND frame)
         tip_rect.bottom - tip_rect.top == 17 && GetWindowTextA(tip, text, sizeof(text)) == 6) {
         checks |= APP_VIEWS_TOOLBAR_TIP;
     }
+    /* Owned by the toolbar's window, a tool window not topmost (SHOTSW14 W29: 0x80, own). */
+    if (tip != 0 && GetWindow(tip, GW_OWNER) == frame &&
+        (GetWindowLongA(tip, GWL_EXSTYLE) & 0x0088UL) == 0x0080UL) {
+        checks |= APP_VIEWS_TOOLBAR_OWNED;
+    }
 
     /* 28 high, its client the 26 below a divider in shadow and white (SHOTSW14). */
     POINT origin = {0, 0};
