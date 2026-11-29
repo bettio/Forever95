@@ -14,9 +14,12 @@
  * it after it kept them ("shown"), and one whose paint was still owed when it
  * kept them ("owed"), as the shell's group window was under WinRAR's
  * installer's last box. A window that did not change under it gets its
- * pixels back and paints nothing ("kept"). Each window draws its red in
- * WM_PAINT, with no background of its own. It reports what it found in its
- * exit status (ADR-029).
+ * pixels back and paints nothing ("kept"). Each way of painting counts on
+ * its own: a paint whose update lies all under the pop-up, so that it draws
+ * nothing ("painted"); a background its window's class draws, the window
+ * validating its paint without drawing ("erased"); a caption, all that a
+ * window shows under it ("frame"); and the desktop, where a window under it
+ * went ("desktop"). It reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -88,6 +91,8 @@ __declspec(dllimport) void *__stdcall BeginPaint(void *hWnd, PAINTSTRUCT *lpPain
 __declspec(dllimport) int __stdcall EndPaint(void *hWnd, const PAINTSTRUCT *lpPaint);
 __declspec(dllimport) int __stdcall FillRect(void *hDC, const RECT *lprc, void *hbr);
 __declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
+__declspec(dllimport) int __stdcall InvalidateRect(void *hWnd, const RECT *lpRect, int bErase);
+__declspec(dllimport) int __stdcall ValidateRect(void *hWnd, const RECT *lpRect);
 __declspec(dllimport) void *__stdcall CreateSolidBrush(unsigned long crColor);
 __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int x, int y);
 
@@ -96,12 +101,15 @@ __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int x, int y);
 #define WS_VISIBLE 0x10000000UL
 #define WS_CLIPCHILDREN 0x02000000UL
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
+#define WS_CAPTION 0x00C00000UL
 #define WS_EX_TOPMOST 0x00000008UL
 #define CS_SAVEBITS 0x0800U
 #define WM_PAINT 0x000FU
 #define PM_REMOVE 0x0001U
 #define RED 0x000000FFUL
+#define GREEN 0x0000FF00UL
 #define BLUE 0x00FF0000UL
+#define YELLOW 0x0000FFFFUL
 
 /*
  * The frame at 100,100, 300x200, all its client one child; the pop-up from
@@ -115,7 +123,8 @@ __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int x, int y);
 #define UNDER_Y 200
 #define POLL_MS 20UL
 
-static void *red;
+/* What the painted windows fill their paint with: red, then green. */
+static void *ink;
 static int paints;
 
 static long __stdcall painted_procedure(void *hwnd, unsigned int message, unsigned int wParam,
@@ -126,10 +135,22 @@ static long __stdcall painted_procedure(void *hwnd, unsigned int message, unsign
         void *dc = BeginPaint(hwnd, &paint);
 
         if (dc != 0) {
-            FillRect(dc, &paint.rcPaint, red);
+            FillRect(dc, &paint.rcPaint, ink);
             EndPaint(hwnd, &paint);
         }
         paints++;
+        return 0;
+    }
+
+    return DefWindowProcA(hwnd, message, wParam, lParam);
+}
+
+/* Its class's yellow background is all it shows: its paint is validated, not drawn. */
+static long __stdcall erased_procedure(void *hwnd, unsigned int message, unsigned int wParam,
+                                       long lParam)
+{
+    if (message == WM_PAINT) {
+        ValidateRect(hwnd, 0);
         return 0;
     }
 
@@ -184,18 +205,30 @@ static void *frame(void **child)
     return made;
 }
 
-/* What the screen shows under where the pop-up was, read through the child. */
-static unsigned long under(void *child)
+/* What the screen shows at a point. */
+static unsigned long screen(int x, int y)
 {
-    RECT place;
-    void *dc = GetDC(child);
-    unsigned long colour;
+    void *dc = GetDC(0);
+    unsigned long colour = GetPixel(dc, x, y);
 
-    GetWindowRect(child, &place);
-    colour = GetPixel(dc, UNDER_X - (int) place.left, UNDER_Y - (int) place.top);
-    ReleaseDC(child, dc);
+    ReleaseDC(0, dc);
 
     return colour;
+}
+
+/* The pop-up keeping bits while each case changes what lies under it. */
+static void *keeping;
+
+static void box_up(void)
+{
+    keeping = box();
+    pump(200);
+}
+
+static void box_gone(void)
+{
+    DestroyWindow(keeping);
+    pump(300);
 }
 
 void mainCRTStartup(void);
@@ -205,22 +238,22 @@ void mainCRTStartup(void)
     unsigned long checks = 0;
     void *child;
     void *made;
-    void *keeping;
+    void *other;
     int before;
+    RECT spot;
 
-    red = CreateSolidBrush(RED);
+    ink = CreateSolidBrush(RED);
     register_class("StaleBox", CS_SAVEBITS, DefWindowProcA, CreateSolidBrush(BLUE));
     register_class("StaleFrame", 0, DefWindowProcA, CreateSolidBrush(0x00C0C0C0UL));
     register_class("StalePainted", 0, painted_procedure, 0);
+    register_class("StaleErased", 0, erased_procedure, CreateSolidBrush(YELLOW));
 
     /* Shown under the pop-up after it kept the bits. */
-    keeping = box();
-    pump(100);
+    box_up();
     made = frame(&child);
     pump(200);
-    DestroyWindow(keeping);
-    pump(300);
-    if (under(child) == RED) {
+    box_gone();
+    if (screen(UNDER_X, UNDER_Y) == RED) {
         checks |= APP_SAVED_BITS_STALE_SHOWN;
     }
     DestroyWindow(made);
@@ -228,11 +261,9 @@ void mainCRTStartup(void)
 
     /* Shown first, but painted only once the pop-up kept the bits. */
     made = frame(&child);
-    keeping = box();
-    pump(200);
-    DestroyWindow(keeping);
-    pump(300);
-    if (under(child) == RED) {
+    box_up();
+    box_gone();
+    if (screen(UNDER_X, UNDER_Y) == RED) {
         checks |= APP_SAVED_BITS_STALE_OWED;
     }
     DestroyWindow(made);
@@ -242,14 +273,68 @@ void mainCRTStartup(void)
     made = frame(&child);
     pump(200);
     before = paints;
-    keeping = box();
-    pump(200);
-    DestroyWindow(keeping);
-    pump(300);
-    if (paints == before && under(child) == RED) {
+    box_up();
+    box_gone();
+    if (paints == before && screen(UNDER_X, UNDER_Y) == RED) {
         checks |= APP_SAVED_BITS_STALE_KEPT;
     }
+
+    /*
+     * The child turned green and asked to paint only under the pop-up, with
+     * no erase: its paint draws nothing, the update all covered.
+     */
+    box_up();
+    GetWindowRect(child, &spot);
+    spot = (RECT) {UNDER_X - 10 - spot.left, UNDER_Y - 10 - spot.top, UNDER_X + 10 - spot.left,
+                   UNDER_Y + 10 - spot.top};
+    ink = CreateSolidBrush(GREEN);
+    InvalidateRect(child, &spot, 0);
+    pump(200);
+    box_gone();
+    if (screen(UNDER_X, UNDER_Y) == GREEN) {
+        checks |= APP_SAVED_BITS_STALE_PAINTED;
+    }
+
+    /* A window that shows only its class's background, shown under the pop-up. */
+    box_up();
+    other = CreateWindowExA(0, "StaleErased", "", WS_POPUP | WS_VISIBLE, 280, 170, 100, 60, 0, 0,
+                            GetModuleHandleA(0), 0);
+    pump(200);
+    box_gone();
+    if (screen(UNDER_X - 10, UNDER_Y) == YELLOW) {
+        checks |= APP_SAVED_BITS_STALE_ERASED;
+    }
+    DestroyWindow(other);
+    pump(100);
+
+    /*
+     * A captioned window whose client starts where the pop-up ends, so that
+     * only its caption shows under it: the caption under it as beside it.
+     */
+    box_up();
+    other = CreateWindowExA(0, "StaleFrame", "", WS_POPUP | WS_CAPTION | WS_VISIBLE, 160, 230, 150,
+                            100, 0, 0, GetModuleHandleA(0), 0);
+    pump(200);
+    box_gone();
+    if (screen(305, 240) == screen(250, 240) && screen(305, 240) != RED &&
+        screen(305, 240) != GREEN) {
+        checks |= APP_SAVED_BITS_STALE_FRAME;
+    }
+    DestroyWindow(other);
     DestroyWindow(made);
+    pump(100);
+
+    /* A window under the pop-up gone while it is up: the desktop there, as elsewhere. */
+    other = CreateWindowExA(0, "StaleErased", "", WS_POPUP | WS_VISIBLE, 280, 160, 100, 80, 0, 0,
+                            GetModuleHandleA(0), 0);
+    pump(200);
+    box_up();
+    DestroyWindow(other);
+    pump(200);
+    box_gone();
+    if (screen(UNDER_X - 10, UNDER_Y) == screen(5, 5) && screen(5, 5) != YELLOW) {
+        checks |= APP_SAVED_BITS_STALE_DESKTOP;
+    }
 
     ExitProcess(APP_CHECKS_STATUS(checks));
 }

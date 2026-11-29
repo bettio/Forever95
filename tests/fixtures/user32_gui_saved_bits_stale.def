@@ -13,3 +13,5 @@ BeginPaint@8
 EndPaint@8
 FillRect@12
 GetWindowRect@8
+InvalidateRect@12
+ValidateRect@8

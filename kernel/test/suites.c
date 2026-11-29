@@ -4542,6 +4542,10 @@ static void run_saved_bits_stale_checks(const SuiteContext *context)
         {"saved_bits_stale_shown", APP_SAVED_BITS_STALE_SHOWN},
         {"saved_bits_stale_owed", APP_SAVED_BITS_STALE_OWED},
         {"saved_bits_stale_kept", APP_SAVED_BITS_STALE_KEPT},
+        {"saved_bits_stale_painted", APP_SAVED_BITS_STALE_PAINTED},
+        {"saved_bits_stale_erased", APP_SAVED_BITS_STALE_ERASED},
+        {"saved_bits_stale_frame", APP_SAVED_BITS_STALE_FRAME},
+        {"saved_bits_stale_desktop", APP_SAVED_BITS_STALE_DESKTOP},
     };
 
     run_self_checking_application(context, stale_checks,
