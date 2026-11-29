@@ -923,8 +923,11 @@ static void paint(ListView *list)
         }
         text.left += ICON_LAYOUT_LABEL_PAD;
         text.right -= ICON_LAYOUT_LABEL_PAD;
-        text.top += 1;
-        /* Each line centred, a word wider than one cut with "..." (R11 §8: "Supercalifrag..."). */
+        /*
+         * Each line centred from the label's top (run 11's W22: F02's ink at
+         * rows 178-186 in Windows 95's font), a word wider than one cut with
+         * "..." (R11 §8: "Supercalifrag...").
+         */
         for (int line = 0; line < item->lines; line++) {
             text.bottom = text.top + ICON_LAYOUT_LINE_HEIGHT;
             DrawTextA(dc, item->text + item->wrapped[line].start, (int) item->wrapped[line].length,
