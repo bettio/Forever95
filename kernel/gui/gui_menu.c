@@ -969,6 +969,25 @@ int32_t gui_menu_accelerator_width(const char *text, const GfxFace *face)
                : 0;
 }
 
+/*
+ * An item's label as wide as it is drawn: a default item bold, a pixel wider
+ * a character, and one more for the emboldening's overhang (Q95ACT3: a
+ * minimized window's system menu, Restore its default, 2 wider than a normal
+ * one's, whose default Close stays narrower than Maximize; SHOTSB2's B09).
+ */
+static int32_t drawn_label_width(const GuiMenuItem *item, const GfxFace *face)
+{
+    if ((item->flags & GUI_MF_DEFAULT) == 0) {
+        return gui_menu_label_width(item->text, face);
+    }
+
+    GfxFace bold = *face;
+
+    bold.bold = true;
+
+    return gui_menu_label_width(item->text, &bold) + 1;
+}
+
 /* The widest label of a menu's items, and the widest accelerator. */
 static void widest(const GuiMenu *menu, const GfxFace *face, int32_t *label_out,
                    int32_t *accelerator_out)
@@ -981,7 +1000,7 @@ static void widest(const GuiMenu *menu, const GfxFace *face, int32_t *label_out,
             continue;
         }
 
-        int32_t item_label = gui_menu_label_width(menu->items[position].text, face);
+        int32_t item_label = drawn_label_width(&menu->items[position], face);
         int32_t item_accelerator = gui_menu_accelerator_width(menu->items[position].text, face);
 
         label = item_label > label ? item_label : label;
@@ -1002,7 +1021,7 @@ int32_t gui_menu_accelerator_left_at(const GuiMenu *menu, uint32_t position, con
 
     for (uint32_t index = first; index < end && index < menu->count; index++) {
         if (!gui_menu_owner_drawn(&menu->items[index])) {
-            int32_t width = gui_menu_label_width(menu->items[index].text, face);
+            int32_t width = drawn_label_width(&menu->items[index], face);
 
             label = width > label ? width : label;
         }
@@ -1168,7 +1187,7 @@ static int32_t column_width(const GuiMenu *menu, uint32_t first, uint32_t end, c
         }
         written = written || (item->flags & GUI_MF_SEPARATOR) == 0;
 
-        int32_t item_label = gui_menu_label_width(item->text, face);
+        int32_t item_label = drawn_label_width(item, face);
         int32_t item_accelerator = gui_menu_accelerator_width(item->text, face);
 
         label = item_label > label ? item_label : label;

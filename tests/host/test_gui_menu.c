@@ -649,9 +649,14 @@ static void test_geometry(void)
     int32_t width = 0;
     int32_t height = 0;
 
-    /* Its Close is the default item, drawn bold but measured as the others. */
+    /* Its Close is the default item, measured bold, still narrower than Maximize. */
     gui_menu_popup_size(gui_menu_find(&menus, system), &face, &width, &height);
     host_expect("the system menu, 127 by 117", width == 127 && height == 117);
+    /* Restore the default, as a minimized window's: measured bold, 2 wider (Q95ACT3 m_min). */
+    gui_menu_set_default((GuiMenuPlace) {gui_menu_find(&menus, system), 0});
+    gui_menu_popup_size(gui_menu_find(&menus, system), &face, &width, &height);
+    host_expect("Restore its default, 129 wide", width == 129);
+    gui_menu_set_default((GuiMenuPlace) {gui_menu_find(&menus, system), 6});
     host_expect_u32("its accelerator 72 into an item",
                     (uint32_t) gui_menu_accelerator_left(gui_menu_find(&menus, system), &face), 72);
     (void) gui_menu_destroy(&menus, outer);
