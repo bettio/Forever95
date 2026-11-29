@@ -51,6 +51,10 @@ typedef struct
 #define WS_CHILD 0x40000000UL
 #define WS_VISIBLE 0x10000000UL
 #define LBS_NOTIFY 0x0001UL
+#define CBS_DROPDOWNLIST 0x0003UL
+#define WS_VSCROLL_LIST 0x00200000UL
+/* More combo boxes and list boxes at once than the sixteen of each the kernel once kept. */
+#define MANY_BOXES 24
 #define SW_SHOW 5
 #define SW_HIDE 0
 #define COLOR_WINDOW 5
@@ -229,6 +233,34 @@ static unsigned long check_lists(void *window)
     }
 
     return made == 6 ? APP_GUI_CONTROLS_LISTS : 0;
+}
+
+/*
+ * Many combo boxes and list boxes alive at once: seventeen folder windows
+ * hold an address box each, a combo box and its list (SHOTSV5).
+ */
+static unsigned long check_many(void *window)
+{
+    static void *made[2 * MANY_BOXES];
+    int count = 0;
+    int index;
+
+    for (index = 0; index < MANY_BOXES; index++) {
+        made[2 * index] =
+            CreateWindowExA(0, "ComboBox", "", WS_CHILD | WS_VSCROLL_LIST | CBS_DROPDOWNLIST, 120,
+                            10, 100, 80, window, (void *) (200 + index), GetModuleHandleA(0), 0);
+        made[2 * index + 1] =
+            CreateWindowExA(0, "ListBox", "", WS_CHILD | LBS_NOTIFY, 10, 10, 100, 60, window,
+                            (void *) (300 + index), GetModuleHandleA(0), 0);
+        count += (made[2 * index] != 0) + (made[2 * index + 1] != 0);
+    }
+    for (index = 0; index < 2 * MANY_BOXES; index++) {
+        if (made[index] != 0) {
+            DestroyWindow(made[index]);
+        }
+    }
+
+    return count == 2 * MANY_BOXES ? APP_GUI_CONTROLS_MANY : 0;
 }
 
 static unsigned long check_template(void *window)
@@ -664,6 +696,7 @@ void mainCRTStartup(void)
         UpdateWindow(window);
         bits |= check_bits(window);
         bits |= check_lists(window);
+        bits |= check_many(window);
         bits |= check_template(window);
         bits |= check_focus(window);
         bits |= check_grip();

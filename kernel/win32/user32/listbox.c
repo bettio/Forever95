@@ -72,11 +72,12 @@
  * ctlm).
  *
  * A box's items live in two frames of their own, taken when it is made and
- * given back when it goes, so that sixteen boxes at once, a combo box's
- * lists among them, cost the kernel's image nothing (ADR-138).
+ * given back when it goes, so that the boxes alive at once, a combo box's
+ * lists among them, cost the kernel's image nothing (ADR-138). Sixty-four
+ * are kept: seventeen folder windows hold an address box each (SHOTSV5).
  */
 
-#define LISTBOX_CAPACITY 16U
+#define LISTBOX_CAPACITY 64U
 #define LISTBOX_TEXT_SIZE 256U
 /* Where an item's text starts in its row (PROVISIONAL: Q28DLG's font decides). */
 #define LISTBOX_TEXT_X 2

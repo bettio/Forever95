@@ -41,7 +41,8 @@
  * from the box itself for CBS_DROPDOWNLIST.
  */
 
-#define COMBO_CAPACITY 16U
+/* The boxes alive at once: seventeen folder windows hold an address box each (SHOTSV5). */
+#define COMBO_CAPACITY 64U
 #define COMBO_LIST_ID 1000U
 #define COMBO_EDIT_ID 1001U
 #define COMBO_TEXT_SIZE 256U
