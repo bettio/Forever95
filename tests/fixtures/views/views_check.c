@@ -522,6 +522,14 @@ static void labels(HINSTANCE instance, HWND frame)
         GetDlgCtrlID(edit) == 1) {
         checks |= APP_VIEWS_LABEL_WRAP;
     }
+    /* Every change lays it out again, a deletion's too: emptied, 28 by 21 (SHOTSW15 W38). */
+    SetWindowTextA(edit, "A far wider name");
+    SendMessageA(edit, WM_CHAR, 's', 1);
+    SendMessageA(edit, EM_SETSEL, 0, -1);
+    SendMessageA(edit, WM_KEYDOWN, VK_DELETE, 1);
+    if (window_is(edit, 37 - 13, label.top - 3, 37 + 15, label.top - 3 + 21)) {
+        checks |= APP_VIEWS_LABEL_EMPTIED;
+    }
     SetWindowTextA(edit, "Gamma");
     ending_edit = edit;
     /* Enter's character, as TranslateMessage posts it before the key is dispatched. */

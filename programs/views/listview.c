@@ -1356,12 +1356,7 @@ static LRESULT WINAPI edit_procedure(HWND edit, UINT message, WPARAM wparam, LPA
         end_edit(list, TRUE);
         return result;
     }
-    result = CallWindowProcA(original, edit, message, wparam, lparam);
-    if (message == WM_CHAR && list->edit == edit) {
-        relay_edit(list);
-    }
-
-    return result;
+    return CallWindowProcA(original, edit, message, wparam, lparam);
 }
 
 /* LVM_EDITLABELA: the owner asked first, then the edit on the label box grown 2, 1, 4, 1. */
@@ -1817,6 +1812,12 @@ static LRESULT WINAPI list_procedure(HWND window, UINT message, WPARAM wparam, L
     case WM_LBUTTONDBLCLK:
         if (hit(list, (short) (lparam & 0xFFFF), (short) ((lparam >> 16) & 0xFFFF)) >= 0) {
             notify(list, NM_DBLCLK);
+        }
+        return 0;
+    case WM_COMMAND:
+        /* Every change to the label's text lays its edit out again, a deletion's too (SW15 W38). */
+        if (list->edit != 0 && (HWND) lparam == list->edit && (wparam >> 16) == EN_CHANGE) {
+            relay_edit(list);
         }
         return 0;
     case WM_KEYDOWN:

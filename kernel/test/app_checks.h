@@ -1401,6 +1401,7 @@
 #define APP_VIEWS_LABEL_ESCAPE 0x0008
 #define APP_VIEWS_LABEL_AGAIN 0x0010
 #define APP_VIEWS_LABEL_KEPT 0x0020
+#define APP_VIEWS_LABEL_EMPTIED 0x0040
 
 /* gui.views_select: Ctrl+click, the rubber band and type-ahead (ADR-219). */
 #define APP_VIEWS_SELECT_CONTROL 0x0001
