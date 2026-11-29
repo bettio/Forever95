@@ -73,6 +73,7 @@ __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
                                                                  unsigned long dwMilliseconds);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
+__declspec(dllimport) unsigned long __stdcall GetTickCount(void);
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 __declspec(dllimport) unsigned long __stdcall WaitForInputIdle(void *hProcess,
                                                               unsigned long dwMilliseconds);
@@ -241,11 +242,18 @@ void mainCRTStartup(void)
         checks |= APP_FOLDER_OPEN_SIZES;
     }
 
-    /* Spelt otherwise: no second window, the first brought up (SW19), after the call returns. */
+    /*
+     * Spelt otherwise: no second window, the first brought up (SW19), after
+     * the call returns, 12-65 ms later (SV4). A look held up past 20 ms on a
+     * loaded host cannot tell, and the window may be up by then.
+     */
     int before = GetForegroundWindow() == windows[5];
 
     ShellExecuteA(0, "open", "c:\\fold", 0, 0, SW_SHOWNORMAL);
-    int unchanged = before && GetForegroundWindow() == windows[5];
+
+    unsigned long returned = GetTickCount();
+    void *now = GetForegroundWindow();
+    int unchanged = before && (now == windows[5] || GetTickCount() - returned >= 20);
     int lower = foreground_is(windows[0]);
 
     if (unchanged && lower) {

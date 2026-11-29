@@ -6,3 +6,4 @@ WaitForSingleObject@8
 CloseHandle@4
 Sleep@4
 ExitProcess@4
+GetTickCount@0
