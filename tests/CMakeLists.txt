@@ -8906,14 +8906,20 @@ if(FOREVER95_GUI)
     # special files' boxes, their words ours, and INFO, whose records are listed
     # and stamped as this run made them (B5); Shift+Del from the bin,
     # desktop.ini as ours writes it (W22; Windows 95 rewrites it, 69 bytes and
-    # hidden only).
+    # hidden only). B17's list is read after the window trees, a second after
+    # Yes to All sent Tool to the bin, and the view's merge of that change comes
+    # 2 s after it (98N1): on a loaded host the reading takes longer than the
+    # second, and Tool has gone from the list. Its count, its focus and Tool's
+    # lines are left out; the other three items are held.
     shots_hold(B4 0 10:20 shots
         REGISTRY w95t_shots_b4_reg.txt
         REPLACE ${shots_replace_words})
     shots_hold(B5 1 10:21 shots_b5
         SKIP "\\|binf\\|n=INFO\\|"
+             "\\|shotl[it]\\|f=B17\\|l=0\\|i=3\\|"
         REPLACE ${shots_special_words}
-        MASK "(\\|bytesb\\|f=info\\|at=[0-9]+\\|b=)[0-9A-F]+" "\\1*")
+        MASK "(\\|bytesb\\|f=info\\|at=[0-9]+\\|b=)[0-9A-F]+" "\\1*"
+             "(\\|shotl\\|f=B17\\|l=0\\|n=)[34](\\|v=0\\|fo=)(3|-1)$" "\\1*\\2*")
     shots_hold(W22 3 10:22 shots_w22
         SKIP "\\|binf\\|n=INFO\\|"
         REPLACE "|binf|n=desktop.ini|a=0x00000002|sz=69" "|binf|n=desktop.ini|a=0x00000022|sz=65")
