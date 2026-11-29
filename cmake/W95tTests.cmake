@@ -135,7 +135,7 @@ set(FOREVER95_W95T_OPEN_BRACKET "<F95-OPEN-BRACKET>")
 set(FOREVER95_W95T_CLOSE_BRACKET "<F95-CLOSE-BRACKET>")
 
 function(forever95_add_w95t_test id expected_sha256)
-    cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW;SHELL" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT;RTC;CASCADE;DISK;SLAVE_DRIVE;REGISTRY"
+    cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW;SHELL;PIXELS" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT;RTC;CASCADE;DISK;SLAVE_DRIVE;REGISTRY"
         "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES;LOCAL_LIBRARIES;LOCAL_WINDOWS;LABELS;DROP_SPANS;DROP_AFTER;INTERLEAVED;FAILED_CHECK;FAULTS"
         ${ARGN})
 
@@ -587,6 +587,7 @@ function(forever95_add_w95t_test id expected_sha256)
         list(APPEND expect "CHECK: volume_offered PASS")
     endif()
 
+    set(twin_arguments ${test_arguments})
     list(APPEND test_arguments STDOUT_EXACT "${stdout_file}")
     if(DEFINED W95T_UNTIL_LINE)
         list(APPEND test_arguments STDOUT_UNTIL "${W95T_UNTIL_LINE}")
@@ -620,4 +621,43 @@ function(forever95_add_w95t_test id expected_sha256)
         LABELS w95t historical ${W95T_LABELS}
         EXPECT ${expect}
         REJECT ${reject})
+
+    # PIXELS, in a build with Windows 95's pictures and run 11's shots of
+    # Explorer at hand (ADR-234): a twin of the run, held to no line, keeps a
+    # screendump at each of the probe's shots, and shots.folders_<mode>
+    # compares them with Windows 95's, window by window, within the budgets
+    # of tests/shots/folders_<mode>.budgets, up to the UNTIL_LINE if there is
+    # one. A red line hold so never hides the pixels' verdict.
+    if(W95T_PIXELS AND FOREVER95_WIN95_FONTS AND EXISTS "${FOREVER95_SHOTS_DIR}/run11-explorer")
+        string(TOLOWER "${id}" mode)
+        string(REGEX REPLACE "^shots" "" mode "${mode}")
+        set(run_name "shots.folders_${mode}.run")
+        set(logs "${CMAKE_BINARY_DIR}/tests/logs")
+        set(twin_expect ${expect})
+        list(FILTER twin_expect EXCLUDE REGEX "^APP_STDOUT: ")
+        forever95_add_qemu_test(
+            NAME "${run_name}"
+            SUITE w95t.run
+            APP "${program}"
+            ${twin_arguments}
+            SHOT_DUMPS "${logs}"
+            LABELS shots local ${W95T_LABELS}
+            EXPECT ${twin_expect}
+            REJECT ${reject})
+        set_tests_properties("${run_name}" PROPERTIES FIXTURES_SETUP "folders_${mode}")
+        set(until)
+        if(DEFINED W95T_UNTIL_LINE)
+            set(until --until "${W95T_UNTIL_LINE}")
+        endif()
+        add_test(NAME "shots.folders_${mode}"
+            COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/shots_compare.py"
+                    --trace "${output_file}" --log "${logs}/${run_name}.log" --dumps "${logs}"
+                    --stem "${run_name}" --shots "${FOREVER95_SHOTS_DIR}/run11-explorer"
+                    --budgets "${CMAKE_SOURCE_DIR}/tests/shots/folders_${mode}.budgets"
+                    --out "${logs}/shots.folders_${mode}" ${until})
+        set_tests_properties("shots.folders_${mode}" PROPERTIES
+            FIXTURES_REQUIRED "folders_${mode}"
+            LABELS "shots;local"
+            PASS_REGULAR_EXPRESSION "SHOTS: PASS")
+    endif()
 endfunction()

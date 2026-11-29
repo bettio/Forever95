@@ -66,6 +66,9 @@
 # serial line (ADR-081); INPUT_READY names another line to wait for, for a
 # kernel with no test controller. EVENTS_EXACT holds the guest's INPUT_EVENT
 # lines to a file of them, in order, as STDOUT_EXACT does for program output.
+#
+# SHOT_DUMPS names a directory where the harness keeps a screendump at each
+# shot a SHOTS probe says it took, as <log's name>.<shot>.ppm (ADR-231).
 
 # SYSTEM names a start list forever95_build_system made (ADR-177): its
 # START.LST and the component images go in as further modules, each named
@@ -176,7 +179,7 @@ function(forever95_build_boot_image)
 endfunction()
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;DRIVE;SLAVE_DRIVE;BOOTS"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS"
         "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK;STDOUT_INTERLEAVED;ALLOW_FAULTS;BOOT_EXPECT" ${ARGN})
 
     if(NOT TEST_NAME)
@@ -258,6 +261,9 @@ function(forever95_add_qemu_test)
     endif()
     if(TEST_RTC)
         list(APPEND harness_args --rtc "${TEST_RTC}")
+    endif()
+    if(TEST_SHOT_DUMPS)
+        list(APPEND harness_args --shot-dumps "${TEST_SHOT_DUMPS}")
     endif()
     # DRIVE puts the IDE disk forever95_build_disk made under that name in the
     # primary master (ADR-194); the harness gives each run a fresh copy.

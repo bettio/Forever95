@@ -8797,6 +8797,7 @@ if(FOREVER95_GUI)
         endif()
         forever95_add_w95t_test(SHOTS${mode} "${shots_id}"
             SHELL
+            PIXELS
             DISK w95t_${disk}
             REGISTRY "${preset}"
             CASCADE ${places}
