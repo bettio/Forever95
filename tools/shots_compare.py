@@ -57,7 +57,9 @@ to its shot's CRC (a chained CRC-32 over its BGR rows, top to bottom, as
 PROBESH computes it) is stale, and fails; so does a dump in which a window
 the pointer does not touch hashes to anything but this run's own CRC for it
 in LOG, which would not be the state SHOTS photographed. A missing dump
-fails; a missing reference is SHOT_ABSENT.
+fails; a missing reference is SHOT_ABSENT. Each dump compared is moved into
+OUT, but with --record, so that no later comparison reads it again: a run
+that took no dumps leaves none behind to pass for its own.
 """
 import argparse
 import os
@@ -559,6 +561,8 @@ def compare_trace(args):
             failed |= verdict == "FAIL"
         if all_parts:
             write_report(out / f"{shot.name}.png", reference, ours, all_parts, every)
+        if not args.record:
+            dump.replace(out / f"{shot.name}.ppm")
     if args.record:
         Path(args.budgets).write_text("".join(f"{key} {count}  # {name}\n"
                                               for key, count, name in recorded),

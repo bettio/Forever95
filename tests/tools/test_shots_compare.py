@@ -12,7 +12,8 @@ frames a blinking caret needs. Then a probe's own shots: a trace, a picture
 and a dump of my own, with differences put under windows that overlap, under
 the clock and the pointer, and past the screen's edge; the windows' parts,
 the CRCs (against a CRC-32 computed bit by bit here), the budgets recorded
-and held, and a stale picture, a changed window and a missing dump refused.
+and held, a dump taken away once compared, and a stale picture, a changed
+window and a missing dump refused.
 
   test_shots_compare.py TOOLS_DIR
 """
@@ -211,7 +212,8 @@ def test_trace():
             struct.pack("<2sIHHI", b"BM", 54 + len(bgr), 0, 0, 54) +
             struct.pack("<IiiHHIIiiII", 40, 640, 480, 1, 24, 0, len(bgr), 0, 0, 0, 0) + bgr)
         dump = work / "dumps" / "w95t.x.S1.ppm"
-        dump.write_bytes(b"P6\n640 480\n255\n" + ours)
+        dumped = b"P6\n640 480\n255\n" + ours
+        dump.write_bytes(dumped)
         tops = [("TopWnd", (100, 100, 200, 200)), ("#32768", (150, 150, 700, 300)),
                 ("Progman", (0, 0, 640, 480))]
 
@@ -234,7 +236,9 @@ def test_trace():
         (work / "serial.log").write_text(mine, encoding="latin-1")
         budgets = work / "x.budgets"
 
-        def compare(*extra, reference_trace="ref.txt", log="serial.log"):
+        def compare(*extra, reference_trace="ref.txt", log="serial.log", fresh=True):
+            if fresh:
+                dump.write_bytes(dumped)
             done = subprocess.run(
                 [sys.executable, "-I", str(Path(sys.argv[1]) / "shots_compare.py"),
                  "--trace", str(work / reference_trace), "--log", str(work / log),
@@ -252,6 +256,10 @@ def test_trace():
         expect("a report is drawn", (work / "out" / "S1.png").exists())
         code, out = compare()
         expect("the recorded budgets hold", code == 0 and "SHOT: S1.1 #32768 PASS" in out)
+        expect("a dump compared is taken into the report's place",
+               not dump.exists() and (work / "out" / "S1.ppm").exists())
+        code, out = compare(fresh=False)
+        expect("a dump compared once is not compared again", code == 1 and "SHOT_MISSING: S1" in out)
         budgets.write_text("S1.0 8\nS1.1 9\nS1.2 7\n", encoding="utf-8")
         code, out = compare()
         expect("a window past its budget fails", code == 1 and "SHOT: S1.1 #32768 FAIL" in out)
@@ -267,8 +275,8 @@ def test_trace():
         code, out = compare(log="moved.log")
         expect("a window that changed after its shot fails",
                code == 1 and "SHOT_UNSTABLE: S1: window 0 TopWnd" in out)
-        dump.unlink()
-        code, out = compare()
+        dump.unlink(missing_ok=True)
+        code, out = compare(fresh=False)
         expect("a missing dump fails", code == 1 and "SHOT_MISSING: S1" in out)
 
 
