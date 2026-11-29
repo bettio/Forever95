@@ -41,9 +41,6 @@
 #define DT_VCENTER 0x0004U
 #define DT_END_ELLIPSIS 0x8000U
 #define DT_NOPREFIX 0x0800U
-#define EDGE_RAISED 0x0005U
-#define BF_RECT 0x000FU
-#define BF_SOFT 0x1000U
 
 typedef struct
 {
