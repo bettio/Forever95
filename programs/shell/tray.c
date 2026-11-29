@@ -777,6 +777,11 @@ static HGDIOBJ make_start_picture(void)
     return picture;
 }
 
+/*
+ * The pushed button's face: grey where x+y from the band's corner is even,
+ * white where it is odd, as the brush lays it from the band's origin (run
+ * 11's SHOTSW5 W22: the band at 60,456, its face white at odd x+y).
+ */
 static HBRUSH make_dither(void)
 {
     HDC screen = GetDC(0);
@@ -787,7 +792,7 @@ static HBRUSH make_dither(void)
 
     for (int y = 0; y < 8; y++) {
         for (int x = 0; x < 8; x++) {
-            SetPixel(dc, x, y, ((x + y) & 1) == 0 ? 0x00FFFFFFUL : 0x00C0C0C0UL);
+            SetPixel(dc, x, y, ((x + y) & 1) == 0 ? 0x00C0C0C0UL : 0x00FFFFFFUL);
         }
     }
     SelectObject(dc, old);
