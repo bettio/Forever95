@@ -30,6 +30,8 @@
 #define DESKTOP_STYLE 0x52002A40UL
 #define ITEMS 100
 #define GW_CHILD 5
+#define WM_RBUTTONDOWN 0x0204U
+#define WM_RBUTTONUP 0x0205U
 #define MK_CONTROL 0x0008U
 #define WM_MOUSEMOVE 0x0200U
 #define WM_LBUTTONUP 0x0202U
@@ -568,6 +570,8 @@ static void labels(HINSTANCE instance, HWND frame)
 
 /*
  * Selection (SW8, SW10): Ctrl+click toggles an item and keeps the others; a
+ * right press on a selected item keeps them all, on another selects it alone
+ * (SHOTSW18 W57); a
  * band dragged from the background selects what it touches while it is
  * dragged; type-ahead moves to the next item starting with the key, extends
  * within the time-out, starts again after it, and stays put on a miss.
@@ -593,6 +597,19 @@ static void selection(HINSTANCE instance, HWND frame)
         SendMessageA(list, WM_LBUTTONUP, MK_CONTROL, at_point(30, 20));
         if (!selected(list, 0) && selected(list, 1) && selected_count(list) == 1) {
             checks |= APP_VIEWS_SELECT_CONTROL;
+        }
+    }
+    listview_choose(list, 0);
+    SendMessageA(list, WM_LBUTTONDOWN, MK_CONTROL | 1, at_point(100, 20));
+    SendMessageA(list, WM_LBUTTONUP, MK_CONTROL, at_point(100, 20));
+    SendMessageA(list, WM_RBUTTONDOWN, 2, at_point(30, 20));
+    SendMessageA(list, WM_RBUTTONUP, 0, at_point(30, 20));
+    if (selected(list, 0) && selected(list, 1) && selected_count(list) == 2 &&
+        listview_focused(list) == 0) {
+        SendMessageA(list, WM_RBUTTONDOWN, 2, at_point(175, 20));
+        SendMessageA(list, WM_RBUTTONUP, 0, at_point(175, 20));
+        if (selected(list, 2) && selected_count(list) == 1 && listview_focused(list) == 2) {
+            checks |= APP_VIEWS_SELECT_RIGHT;
         }
     }
     SendMessageA(list, WM_LBUTTONDOWN, 1, at_point(5, 70));

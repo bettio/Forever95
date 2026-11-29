@@ -1753,6 +1753,14 @@ static LRESULT WINAPI list_procedure(HWND window, UINT message, WPARAM wparam, L
             set_state(list, index, (list->items[index].state & LVIS_SELECTED) ^ LVIS_SELECTED,
                       LVIS_SELECTED);
             set_state(list, index, LVIS_FOCUSED, LVIS_FOCUSED);
+        } else if (index >= 0 && message == WM_RBUTTONDOWN &&
+                   (list->items[index].state & LVIS_SELECTED) != 0) {
+            /*
+             * A right press on a selected item keeps the selection, the item
+             * focused, for a menu of them all (SHOTSW18's W57; SHOTSB5's
+             * Restore of four).
+             */
+            set_state(list, index, LVIS_FOCUSED, LVIS_FOCUSED);
         } else if (index >= 0) {
             choose(list, index);
         } else {

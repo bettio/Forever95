@@ -4929,6 +4929,7 @@ static void run_views_select_checks(const SuiteContext *context)
         {"views_select_band", APP_VIEWS_SELECT_BAND},
         {"views_select_typed", APP_VIEWS_SELECT_TYPED},
         {"views_select_again", APP_VIEWS_SELECT_AGAIN},
+        {"views_select_right", APP_VIEWS_SELECT_RIGHT},
     };
 
     run_self_checking_application(context, views_checks,

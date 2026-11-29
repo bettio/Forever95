@@ -1407,6 +1407,7 @@
 #define APP_VIEWS_SELECT_BAND 0x0002
 #define APP_VIEWS_SELECT_TYPED 0x0004
 #define APP_VIEWS_SELECT_AGAIN 0x0008
+#define APP_VIEWS_SELECT_RIGHT 0x0010
 
 /* gui.views_threads: lists on several threads at once (ADR-219, folders2). */
 #define APP_VIEWS_THREADS_LISTS 0x0001

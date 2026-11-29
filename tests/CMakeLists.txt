@@ -12632,6 +12632,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: views_select_band PASS"
             "CHECK: views_select_typed PASS"
             "CHECK: views_select_again PASS"
+            "CHECK: views_select_right PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
