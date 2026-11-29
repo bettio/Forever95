@@ -11411,6 +11411,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: user_menu_cascade_mouse_choose PASS"
             "CHECK: user_menu_cascade_hover PASS"
             "CHECK: user_menu_cascade_params PASS"
+            "CHECK: user_menu_cascade_keyed_hover PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

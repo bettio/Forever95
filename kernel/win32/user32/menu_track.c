@@ -1125,12 +1125,20 @@ static menu_outcome_t on_pointer(MenuLoop *loop, const GuiInputRecord *record, b
 
             const GuiMenuItem *item = popup_item(loop, position);
 
-            /* A popup item the pointer comes to opens once it has rested there. */
+            /*
+             * A popup item the pointer comes to opens once it has rested
+             * there, and so does one the keyboard had selected already
+             * (SHOTSW16: Alt+F selects New, the pointer resting on it
+             * opens its level).
+             */
             if (loop->selected != before && loop->hover != HoverClose) {
                 loop->hover = HoverNone;
                 if (item != NULL && item->submenu != 0) {
                     wait_hover(loop, HoverOpen, loop->depth);
                 }
+            } else if (loop->hover == HoverNone && item != NULL && item->submenu != 0 && !press &&
+                       !release) {
+                wait_hover(loop, HoverOpen, loop->depth);
             }
 
             /* A press on a popup item opens it at once, nothing selected (82:372-375). */

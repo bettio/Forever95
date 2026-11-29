@@ -21,3 +21,5 @@ GetWindowRect@8
 keybd_event@16
 mouse_event@20
 TrackPopupMenuEx@24
+SetTimer@16
+KillTimer@8

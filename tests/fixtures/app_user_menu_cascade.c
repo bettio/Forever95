@@ -16,7 +16,9 @@
  * WM_ENTERIDLE names a level only from then on, the parent's while the new
  * level has nothing selected; a click on the new level's item chooses it, and the last error reads 0. The pointer resting on a
  * popup item opens its level by itself once 8 steps of 55 ms have passed
- * (82D:86-92). A TPMPARAMS of another size than its own is refused with no
+ * (82D:86-92), and so does one the keyboard had selected already: File
+ * opened from the keyboard, Open first and selected, the pointer resting on
+ * it (SHOTSW16). A TPMPARAMS of another size than its own is refused with no
  * loop and the last error kept (82:847-858). Each step is taken from the
  * owner's WM_ENTERIDLE. It reports what it found in its exit status
  * (ADR-029).
@@ -85,6 +87,9 @@ __declspec(dllimport) int __stdcall AppendMenuA(void *hMenu, unsigned int uFlags
                                                unsigned int uIDNewItem, const char *lpNewItem);
 __declspec(dllimport) int __stdcall SetMenu(void *hWnd, void *hMenu);
 __declspec(dllimport) int __stdcall DestroyMenu(void *hMenu);
+__declspec(dllimport) unsigned int __stdcall SetTimer(void *hWnd, unsigned int nIDEvent, unsigned int uElapse,
+                                                    void *lpTimerFunc);
+__declspec(dllimport) int __stdcall KillTimer(void *hWnd, unsigned int uIDEvent);
 __declspec(dllimport) int __stdcall TrackPopupMenu(void *hMenu, unsigned int uFlags, int x, int y,
                                                   int nReserved, void *hWnd,
                                                   const void *prcRect);
@@ -102,6 +107,8 @@ __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned
                                                 unsigned long dy, unsigned long dwData,
                                                 unsigned long dwExtraInfo);
 
+#define KEYED_TIMER 7U
+#define WM_TIMER 0x0113U
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define SW_SHOW 5
 #define COLOR_WINDOW 5
@@ -150,6 +157,8 @@ static int opened_open;
 static int announced;
 static int left_pressed;
 static int hover_step = -1;
+static int keyed_step = -1;
+static void *keyed_file;
 static unsigned long hover_start;
 static void *hover_system;
 
@@ -258,8 +267,46 @@ static void hover_idle(void)
     }
 }
 
+/* The pointer moved onto File's Open, which the keyboard selected; its level opens by itself. */
+static void keyed_idle(void *named)
+{
+    RECT popup;
+    void *top = FindWindowA("#32768", 0);
+
+    if (keyed_step == 0 && named != 0 && GetWindowRect(named, &popup)) {
+        keyed_step = 1;
+        keyed_file = named;
+        mouse_event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE,
+                    (unsigned long) (popup.left + 20) * 65536UL / 640UL + 51,
+                    (unsigned long) (popup.top + 11) * 65536UL / 480UL + 68, 0, 0);
+        return;
+    }
+    if (keyed_step == 1 && top != keyed_file && level_shown(top, window_m, open_menu)) {
+        keyed_step = 2;
+        checks |= APP_USER_MENU_CASCADE_KEYED_HOVER;
+        tap(VK_ESCAPE, SCAN_ESCAPE, 0);
+        tap(VK_ESCAPE, SCAN_ESCAPE, 0);
+        tap(VK_ESCAPE, SCAN_ESCAPE, 0);
+    }
+}
+
 static long __stdcall m_proc(void *hwnd, unsigned int message, unsigned int wparam, long lparam)
 {
+    if (message == WM_ENTERIDLE && keyed_step >= 0) {
+        keyed_idle((void *) lparam);
+        return 0;
+    }
+    /* A level that never opens ends the step: the menu is closed for good. */
+    if (message == WM_TIMER && wparam == KEYED_TIMER) {
+        KillTimer(hwnd, KEYED_TIMER);
+        if (keyed_step == 1) {
+            keyed_step = 3;
+            tap(VK_ESCAPE, SCAN_ESCAPE, 0);
+            tap(VK_ESCAPE, SCAN_ESCAPE, 0);
+            tap(VK_ESCAPE, SCAN_ESCAPE, 0);
+        }
+        return 0;
+    }
     if (message == WM_ENTERIDLE && hover_step >= 0) {
         hover_idle();
         return 0;
@@ -349,6 +396,14 @@ void mainCRTStartup(void)
             checks |= APP_USER_MENU_CASCADE_PARAMS;
         }
     }
+
+    /* File from the keyboard again, Open selected, and the pointer resting on it. */
+    SetMenu(window_m, bar);
+    keyed_step = 0;
+    SetTimer(window_m, KEYED_TIMER, 2000, 0);
+    SendMessageA(window_m, WM_SYSCOMMAND, SC_KEYMENU, 'f');
+    keyed_step = -1;
+    KillTimer(window_m, KEYED_TIMER);
 
     DestroyMenu(alone);
     DestroyWindow(window_m);
