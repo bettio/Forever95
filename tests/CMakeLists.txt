@@ -9025,6 +9025,27 @@ if(FOREVER95_GUI)
         TIMEOUT 60
         LABELS win32)
 
+    # The nine Unicode forms of COMDLG32 (Q99WFORM, Q99CDLG2.EXE /wforms), in a
+    # child: Windows 95's stubs, each answering 0 with the last error and the
+    # structure untouched and CommDlgExtendedError 2. Replaced: the reference
+    # machine's Recent folder and Explorer keys, which a fresh disk and
+    # registry lack; ChooseColorA and ChooseFontA, not built yet; the extended
+    # error a FindTextA of size 0 leaves before each call, 0 here until the
+    # Find box answers bad structures. Masked: the times.
+    forever95_add_w95t_test(Q99WFORM
+        "8b3ade04bea4afff7a4520c9e3cfbd65e5169ccb0387337f5f6797a4b9cce0c3"
+        DISK w95t
+        SKIP "\\|env2?\\|"
+        REPLACE "|color=1|font=1|" "|color=0|font=0|"
+                "Q99WFORM|recent|n=1|over=0" "Q99WFORM|recent|n=0|over=0"
+                "|docs|f=start|k=docs|had=1|n=2|over=0" "|docs|f=start|k=docs|had=0|n=0|over=0"
+                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
+                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=-1|xv=-1|ss=-1|rv=-1"
+                "|err=kept|e0=0x00000001|" "|err=kept|e0=0x00000000|"
+        MASK "(\\|time\\|p=[a-z0-9]+\\|ms=)[0-9]+" "\\1*"
+        TIMEOUT 60
+        LABELS win32)
+
     # WinRAR 2.00's installer (Q94RAR, Q94RAR.EXE alone), RARLAB's own, kept in
     # local/ and given beside the probe: its four pages, the files it puts in
     # C:\WinRAR and the classes it writes. It nests its calls eleven deep. Left

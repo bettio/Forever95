@@ -75,6 +75,83 @@ DWORD WINAPI CommDlgExtendedError(void)
     return comdlg32_error;
 }
 
+/*
+ * The Unicode forms are Windows 95's stubs: each answers 0 and leaves the
+ * structure and the last error alone, and CommDlgExtendedError then answers
+ * CDERR_INITIALIZATION, whatever structure it was given (99W:14-40).
+ */
+static DWORD wide_refused(void)
+{
+    comdlg32_error = CDERR_INITIALIZATION;
+
+    return 0;
+}
+
+BOOL WINAPI ChooseColorW(void *lpcc)
+{
+    (void) lpcc;
+
+    return (BOOL) wide_refused();
+}
+
+BOOL WINAPI ChooseFontW(void *lpcf)
+{
+    (void) lpcf;
+
+    return (BOOL) wide_refused();
+}
+
+HWND WINAPI FindTextW(void *lpfr)
+{
+    (void) lpfr;
+
+    return (HWND) wide_refused();
+}
+
+short WINAPI GetFileTitleW(const WORD *lpszFile, WORD *lpszTitle, WORD cbBuf)
+{
+    (void) lpszFile;
+    (void) lpszTitle;
+    (void) cbBuf;
+
+    return (short) wide_refused();
+}
+
+BOOL WINAPI GetOpenFileNameW(void *lpofn)
+{
+    (void) lpofn;
+
+    return (BOOL) wide_refused();
+}
+
+BOOL WINAPI GetSaveFileNameW(void *lpofn)
+{
+    (void) lpofn;
+
+    return (BOOL) wide_refused();
+}
+
+BOOL WINAPI PageSetupDlgW(void *lppsd)
+{
+    (void) lppsd;
+
+    return (BOOL) wide_refused();
+}
+
+BOOL WINAPI PrintDlgW(void *lppd)
+{
+    (void) lppd;
+
+    return (BOOL) wide_refused();
+}
+
+HWND WINAPI ReplaceTextW(void *lpfr)
+{
+    (void) lpfr;
+
+    return (HWND) wide_refused();
+}
+
 int __stdcall DllMain(void *instance, unsigned long reason, void *reserved)
 {
     (void) reserved;

@@ -1,9 +1,18 @@
 LIBRARY COMDLG32.DLL
 EXPORTS
+ChooseColorW@4 @2
+ChooseFontW@4 @4
 CommDlgExtendedError@0 @5
 FindTextA@4 @6
+FindTextW@4 @7
 GetFileTitleA@12 @8
+GetFileTitleW@12 @9
 GetOpenFileNameA@4 @10
+GetOpenFileNameW@4 @11
 GetSaveFileNameA@4 @12
+GetSaveFileNameW@4 @13
 PageSetupDlgA@4 @14
+PageSetupDlgW@4 @15
+PrintDlgW@4 @17
+ReplaceTextW@4 @19
 WEP = GetFileTitleA@12 @20
