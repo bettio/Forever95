@@ -59,7 +59,7 @@
 /* The Start button's picture: the 16x16 logo, and the word 19 pixels in (pix D01). */
 #define START_PICTURE_WIDTH 45
 #define START_PICTURE_HEIGHT 16
-#define START_WORD_X 19
+#define START_WORD_X 18
 
 #define WM_CREATE 0x0001U
 #define BN_CLICKED 0
@@ -739,7 +739,8 @@ static LRESULT WINAPI tray_procedure(HWND hwnd, UINT message, WPARAM wparam, LPA
 /*
  * The Start button's face: the logo and "Start" in bold, a bitmap as
  * Explorer's is (pix D01: the logo's ink from 6 and the word's from 25 to
- * 50 of the screen, the button at 2).
+ * 50 of the screen, the button at 2), the word's cell at the picture's top
+ * (run 11's W22 in Windows 95's font: its ink from row 462 with the logo's).
  */
 static HGDIOBJ make_start_picture(void)
 {
@@ -769,7 +770,7 @@ static HGDIOBJ make_start_picture(void)
     SetBkMode(dc, TRANSPARENT);
     SetTextColor(dc, GetSysColor(COLOR_BTNTEXT));
     SelectObject(dc, tray_shell->bold);
-    DrawTextA(dc, "Start", 5, &words, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    DrawTextA(dc, "Start", 5, &words, DT_LEFT | DT_SINGLELINE);
     SelectObject(dc, old);
     DeleteDC(dc);
     ReleaseDC(tray, screen);
