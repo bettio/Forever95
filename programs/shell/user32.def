@@ -11,6 +11,7 @@ DefWindowProcA@16
 PostQuitMessage@4
 LoadCursorA@8
 LoadIconA@8
+LoadStringA@16
 BeginPaint@8
 EndPaint@8
 InvalidateRect@12

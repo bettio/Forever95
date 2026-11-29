@@ -13954,6 +13954,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: folder_bars_kept PASS"
             "CHECK: folder_bars_tree PASS"
             "CHECK: folder_bars_address_tip PASS"
+            "CHECK: folder_bars_verb_help PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"
@@ -14501,6 +14502,15 @@ set_tests_properties(tools.console_font PROPERTIES
 
 # The about box's path (ADR-155), held without Windows 95: a template, a
 # string table and a registry of my own come back as the include's words.
+# The folder windows' menu help as SHELL.EXE's strings (tools/shell_helps.py):
+# the shell's own words for every row, and Windows 95's from images of my own.
+add_test(NAME tools.shell_helps
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_shell_helps.py"
+            "${CMAKE_SOURCE_DIR}/tools" "${CMAKE_SOURCE_DIR}/programs/shell/helps.txt")
+set_tests_properties(tools.shell_helps PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "shell_helps: PASS")
+
 add_test(NAME tools.shell32_about
     COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_shell32_about.py"
             "${CMAKE_SOURCE_DIR}/tools")
@@ -15976,4 +15986,16 @@ if(FOREVER95_WIN95_ABOUT)
     set_tests_properties(tools.win95_about PROPERTIES
         LABELS "host;local"
         PASS_REGULAR_EXPRESSION "win95_about: PASS")
+    if(EXISTS "${FOREVER95_WIN95_ASSETS}/shell/EXPLORER.EXE")
+        # The folder windows' help in Windows 95's words: every string helps.txt
+        # names is in SHELL32 or Explorer.
+        add_test(NAME tools.win95_shell_words
+            COMMAND sh -c "cd \"$0\" && (cd shell32 && sha256sum --quiet -c MANIFEST) && (cd shell && sha256sum --quiet -c MANIFEST) && \"$1\" -I \"$2\" rc \"$3\" /dev/null shell32/SHELL32.DLL shell/EXPLORER.EXE && echo win95_shell_words: PASS"
+                    "${FOREVER95_WIN95_ASSETS}" "${Python3_EXECUTABLE}"
+                    "${CMAKE_SOURCE_DIR}/tools/shell_helps.py"
+                    "${CMAKE_SOURCE_DIR}/programs/shell/helps.txt")
+        set_tests_properties(tools.win95_shell_words PROPERTIES
+            LABELS "host;local"
+            PASS_REGULAR_EXPRESSION "win95_shell_words: PASS")
+    endif()
 endif()

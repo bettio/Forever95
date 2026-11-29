@@ -1,0 +1,66 @@
+# The folder windows' menu help (folder.c, menu_help), made into SHELL.EXE's
+# STRINGTABLE by tools/shell_helps.py. A line is the string's id, where
+# Windows 95 keeps the words (DLL:string, or - where neither SHELL32 nor
+# EXPLORER holds them) and the words the committed build carries; the assets
+# build carries Windows 95's where a line names them.
+#
+# A command's string is its own id. Below 16: the bar's four menus, New's and
+# Arrange Icons' menus, and the two verbs SHELL32 adds itself; the verbs the
+# registry names show their own word instead (folder.c).
+1 EXPLORER:800 Commands for the selected items and the folder.
+2 EXPLORER:864 Commands for selecting items.
+3 EXPLORER:928 Commands for how the window shows its items.
+4 EXPLORER:1056 Commands for Help.
+5 SHELL32:4704 Makes a new item in the folder.
+6 SHELL32:4353 Commands for arranging the icons.
+7 SHELL32:8516 Shows the selected file without its program.
+8 SHELL32:8515 Opens the selected file with a program of your choice.
+# The view's commands: SHELL32's string is the command less 24320, Arrange's
+# less 24576.
+28688 SHELL32:4368 Makes a shortcut to the selected item.
+28689 SHELL32:4369 Moves the selected items to the Recycle Bin.
+28690 SHELL32:4370 Gives the selected item a new name.
+28691 SHELL32:4371 Shows the selected item's properties.
+28696 SHELL32:4376 Takes the selected items away, to be pasted elsewhere.
+28697 SHELL32:4377 Copies the selected items, to be pasted elsewhere.
+28698 SHELL32:4378 Puts here what was cut or copied.
+28699 SHELL32:4379 Takes back the last change.
+28700 SHELL32:4380 Puts here shortcuts to what was copied.
+28705 SHELL32:4385 Selects every item in the window.
+28706 SHELL32:4386 Selects the items not selected, and only those.
+28713 SHELL32:4393 Shows the items as large icons.
+28714 SHELL32:4394 Shows the items as small icons.
+28715 SHELL32:4395 Shows the items in columns of names.
+28716 SHELL32:4396 Shows each item's name, size, type and date.
+28721 SHELL32:4401 Keeps the icons arranged.
+28722 SHELL32:4402 Puts each icon on the nearest place of the grid.
+28737 SHELL32:4417 Opens Help.
+29232 SHELL32:4656 Arranges the icons by their names.
+29233 SHELL32:4657 Arranges the icons by their sizes.
+29234 SHELL32:4658 Arranges the icons by their types.
+29235 SHELL32:4659 Arranges the icons by their dates.
+29239 SHELL32:4663 Arranges the icons by where they were deleted from.
+29240 SHELL32:4664 Arranges the icons by when they were deleted.
+# The Recycle Bin's own (PROVISIONAL: no picture shows their help yet).
+29298 SHELL32:4722 Deletes everything in the Recycle Bin for good.
+29299 SHELL32:4720 Puts the selected items back where they were.
+# An item's context menu takes the view's words (PROVISIONAL).
+30728 SHELL32:4616 Formats the selected disk.
+30736 SHELL32:4368 Makes a shortcut to the selected item.
+30737 SHELL32:4369 Moves the selected items to the Recycle Bin.
+30738 SHELL32:4370 Gives the selected item a new name.
+30739 SHELL32:4371 Shows the selected item's properties.
+30744 SHELL32:4376 Takes the selected items away, to be pasted elsewhere.
+30745 SHELL32:4377 Copies the selected items, to be pasted elsewhere.
+30755 SHELL32:4616 Formats the selected disk.
+# New's rows: a text document's line is in neither DLL (PROVISIONAL).
+30793 SHELL32:4705 Makes a new folder here.
+30794 - Makes a new, empty text document here.
+30795 SHELL32:4706 Makes a new shortcut here.
+# The window's own: EXPLORER's string is the command less 31968.
+40993 EXPLORER:9025 Closes the window.
+41058 EXPLORER:9090 Shows or hides the toolbar.
+41059 EXPLORER:9091 Shows or hides the status bar.
+41060 EXPLORER:9092 Changes how the window shows things.
+41061 EXPLORER:9093 Reads the folder again.
+41218 EXPLORER:9250 Shows the version of Windows.

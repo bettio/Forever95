@@ -151,6 +151,7 @@ __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOp
 #define SWP_NOZORDER 0x0004U
 #define VK_RETURN 0x0D
 #define VK_ESCAPE 0x1B
+#define VK_HOME 0x24
 #define VK_UP 0x26
 #define VK_MENU 0x12
 #define VK_F4 0x73
@@ -570,6 +571,24 @@ void mainCRTStartup(void)
     key(VK_ESCAPE);
     if (helped) {
         checks |= APP_FOLDER_BARS_HELP;
+    }
+
+    /* Home, then Alt, F: Sub Folder's verbs first, Open's help its own word (pix W55, W56). */
+    key(VK_HOME);
+    keybd_event(VK_MENU, 0, 0, 0);
+    keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0);
+    key('F');
+
+    int verb_helped = 0;
+
+    for (unsigned long waited = 0; waited < WAIT_MS && !verb_helped; waited += POLL_MS) {
+        verb_helped = same(status_text(status, 255), "Open");
+        Sleep(POLL_MS);
+    }
+    key(VK_ESCAPE);
+    key(VK_ESCAPE);
+    if (verb_helped) {
+        checks |= APP_FOLDER_BARS_VERB_HELP;
     }
 
     /* Closed with its toolbar shown, it opens with it again (SHOTSV6:128). */

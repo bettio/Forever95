@@ -193,6 +193,13 @@ typedef struct
 /* Edit's Paste rows, grayed and disabled too, as Explorer's bar has them (SW11, SW12 menui). */
 #define ROW_UNBUILT_DISABLED (MF_STRING | MF_GRAYED | MF_DISABLED)
 /* Arrange Icons by a column: by Name 29232, Size 29233, Type 29234 (SW12 binarr), Date 29235. */
+/* The strings helps.txt gives the menus and verbs that have no command of their own. */
+#define HELP_FILE 1
+#define HELP_NEW 5
+#define HELP_ARRANGE 6
+#define HELP_QUICK_VIEW 7
+#define HELP_OPEN_WITH 8
+
 #define COMMAND_ARRANGE_FIRST 29232
 #define COMMAND_ARRANGE_LAST 29240
 
@@ -322,6 +329,8 @@ typedef struct
     /* As it opens: its list's view (LVS_'s) and its bars, kept or new. */
     DWORD list_view;
     DWORD bars;
+    /* The menu row's help the status bar shows. */
+    char help[128];
 } Folder;
 
 static void lay_out(Folder *folder);
@@ -1674,40 +1683,38 @@ static void context_menu(Folder *folder)
     }
 }
 
-/* A row's help line: a command's, or a menu's own when the row opens one. */
-static const char *menu_help(const Folder *folder, WPARAM wparam, HMENU menu)
+/*
+ * A row's help line, from the strings helps.txt makes: a command's own; a
+ * menu's when the row opens one; a verb the registry names shows its own
+ * word, as Open does (pix W55, W56; Explore's and Print's PROVISIONAL).
+ */
+static const char *menu_help(Folder *folder, WPARAM wparam, HMENU menu)
 {
-    static const char *const bar[] = {
-        "Commands for the selected items and the folder.",
-        "Commands for selecting items.",
-        "Commands for how the window shows its items.",
-        "Commands for Help.",
-    };
-
-    static const char *const verbs[] = {
-        "Opens what is selected.",
-        "Shows the selected folder beside the folders around it.",
-        "Prints the selected document.",
-        "Shows the selected file without its program.",
-        "Opens the selected file with a program of your choice.",
-    };
+    static const char *const plain[] = {"Open", "Explore", "Print"};
     verb_t verb = verb_in(folder, LOWORD(wparam), menu == folder->file_menu,
                           menu != folder->file_menu);
+    UINT id = 0;
 
     if ((HIWORD(wparam) & MF_POPUP) == 0 && verb != VerbNone) {
-        return verbs[verb];
+        if (verb <= VerbPrint) {
+            return plain[verb];
+        }
+        id = verb == VerbQuickView ? HELP_QUICK_VIEW : HELP_OPEN_WITH;
+    } else if ((HIWORD(wparam) & MF_POPUP) == 0 || HIWORD(wparam) == 0xFFFF) {
+        id = LOWORD(wparam);
+    } else if (menu == folder->file_menu) {
+        id = HELP_NEW;
+    } else if (menu == folder->view_menu) {
+        id = HELP_ARRANGE;
+    } else if (LOWORD(wparam) < 4) {
+        id = HELP_FILE + LOWORD(wparam);
     }
-    if ((HIWORD(wparam) & MF_POPUP) == 0 || HIWORD(wparam) == 0xFFFF) {
-        return folder_text_help(LOWORD(wparam));
-    }
-    if (menu == folder->file_menu) {
-        return "Makes a new item in the folder.";
-    }
-    if (menu == folder->view_menu) {
-        return "Commands for arranging the icons.";
+    folder->help[0] = '\0';
+    if (id != 0) {
+        LoadStringA(GetModuleHandleA(0), id, folder->help, sizeof(folder->help));
     }
 
-    return LOWORD(wparam) < 4 ? bar[LOWORD(wparam)] : "";
+    return folder->help;
 }
 
 /* View's radio item and check marks, as the window is now (SW12:85-98, 175-182). */

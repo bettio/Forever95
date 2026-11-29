@@ -332,6 +332,8 @@ __declspec(dllimport) HCURSOR WINAPI LoadCursorA(HINSTANCE hInstance, const char
 __declspec(dllimport) HMENU WINAPI GetSystemMenu(HWND hWnd, BOOL bRevert);
 __declspec(dllimport) DWORD WINAPI CheckMenuItem(HMENU hMenu, UINT uIDCheckItem, UINT uCheck);
 __declspec(dllimport) HICON WINAPI LoadIconA(HINSTANCE hInstance, const char *lpIconName);
+__declspec(dllimport) int WINAPI LoadStringA(HINSTANCE hInstance, UINT uID, char *lpBuffer,
+                                             int nBufferMax);
 __declspec(dllimport) LRESULT WINAPI SendMessageA(HWND hWnd, UINT Msg, WPARAM wParam,
                                                   LPARAM lParam);
 __declspec(dllimport) BOOL WINAPI GetWindowRect(HWND hWnd, RECT *lpRect);

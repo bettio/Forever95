@@ -226,6 +226,29 @@ add_custom_command(
     VERBATIM)
 list(APPEND shell_icons "${toolbar_strip}")
 string(APPEND shell_rc_lines "3 BITMAP \"${toolbar_strip}\"\n")
+# The folder windows' menu help (helps.txt): the shell's own words, or, in a
+# local build with Windows 95's assets, SHELL32's and Explorer's.
+set(shell_helps "${CMAKE_CURRENT_SOURCE_DIR}/shell/helps.txt")
+set(shell_helps_rc "${shell_made}/helps.rc")
+set(shell_helps_from)
+if(FOREVER95_WIN95_ASSETS AND EXISTS "${FOREVER95_WIN95_ASSETS}/shell32/SHELL32.DLL"
+   AND EXISTS "${shell_win95}/EXPLORER.EXE")
+    set(shell_helps_from "${FOREVER95_WIN95_ASSETS}/shell32/SHELL32.DLL"
+                         "${shell_win95}/EXPLORER.EXE")
+endif()
+file(MAKE_DIRECTORY "${shell_made}")
+execute_process(
+    COMMAND "${Python3_EXECUTABLE}" -I "${CMAKE_SOURCE_DIR}/tools/shell_helps.py" rc
+            "${shell_helps}" "${shell_helps_rc}" ${shell_helps_from}
+    RESULT_VARIABLE shell_helps_result)
+if(NOT shell_helps_result EQUAL 0)
+    message(FATAL_ERROR "the folder windows' menu help could not be made")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${shell_helps}"
+             "${CMAKE_SOURCE_DIR}/tools/shell_helps.py" "${CMAKE_SOURCE_DIR}/tools/shell32_about.py"
+             ${shell_helps_from})
+file(READ "${shell_helps_rc}" shell_helps_lines)
+string(APPEND shell_rc_lines "${shell_helps_lines}")
 set(shell_resources "${shell_made}/shell.rc")
 file(WRITE "${shell_resources}" "${shell_rc_lines}")
 

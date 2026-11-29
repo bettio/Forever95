@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+# Copyright 2026 Davide Bettio <davide@uninstall.it>
+#
+# SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+"""The folder windows' menu help, made into a STRINGTABLE without Windows 95.
+
+From the shell's own helps.txt, every row of the bar's menus has its words,
+and nothing else that a menu sends has any. From a helps file of my own and
+a SHELL32 and an EXPLORER of my own (PE32s whose string tables hold texts of
+my own), the lines that name a string take those texts, the others keep
+their own, and a quote survives the resource script. A string either image
+lacks, and lines that are not 'id source words', must be refused.
+
+  test_shell_helps.py TOOLS_DIR HELPS
+"""
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from test_shell32_about import pe_of, strings  # noqa: E402
+
+# The bar's menus' rows (SW11, SW12, SW18) and New's.
+BAR_ROWS = [28688, 28689, 28690, 28691, 28696, 28697, 28698, 28699, 28700, 28705, 28706, 28713,
+            28714, 28715, 28716, 28721, 28722, 28737, 29232, 29233, 29234, 29235, 30793, 30794,
+            30795, 40993, 41058, 41059, 41060, 41061, 41218]
+
+
+def run(tool, *arguments):
+    return subprocess.run([sys.executable, "-I", tool] + list(arguments),
+                          capture_output=True).returncode
+
+
+def table(path):
+    """The STRINGTABLE's entries, by id."""
+    with open(path, encoding="ascii") as handle:
+        text = handle.read()
+    if "STRINGTABLE\nBEGIN\n" not in text or not text.endswith("END\n"):
+        return None
+    return {int(number): words.replace('""', '"')
+            for number, words in re.findall(r'^    (\d+), "((?:[^"]|"")*)"$', text, re.M)}
+
+
+def main():
+    tool = os.path.join(sys.argv[1], "shell_helps.py")
+    failures = []
+    with tempfile.TemporaryDirectory() as scratch:
+        out = os.path.join(scratch, "helps.rc")
+        ours = table(out) if run(tool, "rc", sys.argv[2], out) == 0 else None
+        if ours is None:
+            failures.append("the shell's own helps made no table")
+        else:
+            missing = [row for row in BAR_ROWS if not ours.get(row)]
+            if missing:
+                failures.append("rows without words: %s" % missing)
+            if any(number in ours for number in (0, 30787, 65535)):
+                failures.append("words for no command, a verb's id or a separator")
+            if ours.get(40993) != "Closes the window.":
+                failures.append("Close's words: %r" % ours.get(40993))
+
+        helps = os.path.join(scratch, "helps.txt")
+        with open(helps, "w", encoding="ascii") as handle:
+            handle.write("# mine\n1 EXPLORER:800 First of mine.\n"
+                         "28689 SHELL32:4369 Second of mine.\n"
+                         "30794 - Third, \"quoted\", of mine.\n")
+        shell32 = os.path.join(scratch, "SHELL32.DLL")
+        explorer = os.path.join(scratch, "EXPLORER.EXE")
+        with open(shell32, "wb") as handle:
+            handle.write(pe_of({6: {274: strings({1: "Deletes them."})}}))
+        with open(explorer, "wb") as handle:
+            handle.write(pe_of({6: {51: strings({0: "Holds \"them\"."})}}))
+        made = run(tool, "rc", helps, out, shell32, explorer) == 0
+        theirs = table(out) if made else None
+        if theirs != {1: "Holds \"them\".", 28689: "Deletes them.",
+                      30794: "Third, \"quoted\", of mine."}:
+            failures.append("Windows 95's words: %r" % theirs)
+        if run(tool, "rc", helps, out, explorer, explorer) == 0:
+            failures.append("a SHELL32 without string 4369's block was taken")
+        with open(shell32, "wb") as handle:
+            handle.write(pe_of({6: {274: strings({2: "Another."})}}))
+        if run(tool, "rc", helps, out, shell32, explorer) == 0:
+            failures.append("a SHELL32 without string 4369 was taken")
+        for bad in ("1 EXPLORER:800\n", "1 - Mine.\n1 - Again.\n", "1 OTHER:800 Mine.\n",
+                    "0 - Mine.\n", "x - Mine.\n", "2 - Tab\there.\n"):
+            with open(helps, "w", encoding="ascii") as handle:
+                handle.write(bad)
+            if run(tool, "rc", helps, out) == 0:
+                failures.append("taken: %r" % bad)
+
+    for failure in failures:
+        print("shell_helps: " + failure)
+    print("shell_helps: " + ("FAIL" if failures else "PASS"))
+    sys.exit(1 if failures else 0)
+
+
+if __name__ == "__main__":
+    main()
