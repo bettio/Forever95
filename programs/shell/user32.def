@@ -88,3 +88,4 @@ GetKeyState@4
 PackDDElParam@12
 GetWindowDC@4
 ClientToScreen@8
+GetSystemMetrics@4

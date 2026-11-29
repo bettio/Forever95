@@ -20,9 +20,12 @@
 
 #include "app_checks.h"
 
-/* A folder window's list (SV4:29) and the desktop's (SD:24). */
 #define WM_NCHITTEST 0x0084U
 #define HTBOTTOMRIGHT 17
+#define WS_HSCROLL 0x00100000UL
+#define SM_CXVSCROLL 2
+
+/* A folder window's list (SV4:29) and the desktop's (SD:24). */
 #define FOLDER_STYLE 0x52200240UL
 #define DESKTOP_STYLE 0x52002A40UL
 #define ITEMS 100
@@ -304,6 +307,17 @@ static void modes(HINSTANCE instance, HWND frame)
         checks |= APP_VIEWS_MODES_BACK;
     }
 
+    /* Small icons in a list 200 wide: two columns of 112 pass it, and it scrolls across (W48). */
+    HWND narrow = CreateWindowExA(0, "SysListView32", "", (FOLDER_STYLE & ~LVS_TYPEMASK) | LVS_SMALLICON,
+                                  0, 0, 200, HEIGHT, frame, (HMENU) 9, instance, 0);
+
+    for (int index = 0; index < 5; index++) {
+        listview_add(narrow, names[index], icon, index);
+    }
+    if ((GetWindowLongA(narrow, -16) & WS_HSCROLL) != 0) {
+        checks |= APP_VIEWS_MODES_ACROSS;
+    }
+
     DestroyWindow(frame);
     ExitProcess(APP_CHECKS_STATUS(checks));
 }
@@ -423,6 +437,17 @@ static void details(HINSTANCE instance, HWND frame)
         checks |= APP_VIEWS_DETAILS_BAND;
     }
     SendMessageA(list, WM_LBUTTONUP, 0, at_point(past, 40));
+
+    /* Short enough for a vertical bar, the header still reaches under it (SHOTSW13 W21: 403). */
+    RECT inner;
+    RECT across;
+
+    MoveWindow(list, 0, 0, 500, 90, TRUE);
+    GetClientRect(list, &inner);
+    if ((GetWindowLongA(list, -16) & WS_VSCROLL) != 0 && GetWindowRect(header, &across) &&
+        across.right - across.left == inner.right + GetSystemMetrics(SM_CXVSCROLL)) {
+        checks |= APP_VIEWS_DETAILS_OVERHANG;
+    }
 
     DestroyWindow(frame);
     ExitProcess(APP_CHECKS_STATUS(checks));

@@ -26,9 +26,10 @@
 
 #include "icon_layout.h"
 
-/* Items are kept in the process heap, grown this many at a time. */
+#define SM_CXVSCROLL 2
 #define VK_END 0x23
 #define VK_HOME 0x24
+/* Items are kept in the process heap, grown this many at a time. */
 #define LIST_GROWTH 32
 #define LIST_TEXT 64
 /* Details' columns past the first, and each one's text. */
@@ -271,6 +272,13 @@ static int columns_wide(const ListView *list)
     return count > 0 ? left + width : 0;
 }
 
+/* How far the header reaches past the client: under the vertical scroll bar while it shows. */
+static int header_overhang(const ListView *list)
+{
+    return (GetWindowLongA(list->window, -16) & WS_VSCROLL) != 0 ? GetSystemMetrics(SM_CXVSCROLL)
+                                                                  : 0;
+}
+
 /* The header over the details' rows, or hidden in the other views. */
 static void place_header(ListView *list, const RECT *client)
 {
@@ -282,6 +290,8 @@ static void place_header(ListView *list, const RECT *client)
         ShowWindow(list->header, SW_HIDE);
         return;
     }
+    /* As wide as the list inside its edge, under the vertical bar too (SHOTSW13 W21: 403). */
+    area.right += header_overhang(list);
     layout.prc = &area;
     layout.pwpos = &place;
     if (SendMessageA(list->header, HDM_LAYOUT, 0, (LPARAM) &layout)) {
@@ -320,12 +330,16 @@ static void update_scroll(ListView *list, int client_height)
     SetScrollInfo(list->window, SB_VERT, &info, TRUE);
 }
 
-/* List and details scroll across too, the columns or the row past the client's width. */
+/*
+ * List and details scroll across too, the columns or the row past the
+ * client's width, and so do small icons, their columns 112 wide past it
+ * (SHOTSW13 W19, SHOTSW10 W48: WS_HSCROLL with two columns in 198).
+ */
 static BOOL scrolls_across(const ListView *list)
 {
     UINT view = view_of(list);
 
-    return scrolls(list) && (view == LVS_LIST || view == LVS_REPORT);
+    return scrolls(list) && (view == LVS_LIST || view == LVS_REPORT || view == LVS_SMALLICON);
 }
 
 static void update_scroll_across(ListView *list, int client_width)
@@ -485,6 +499,9 @@ static void lay_out(ListView *list)
         if (item->place.bounds.right > list->width) {
             list->width = item->place.bounds.right;
         }
+        if (view == LVS_SMALLICON && item->place.cell.left + ICON_LAYOUT_SMALL_COLUMN > list->width) {
+            list->width = item->place.cell.left + ICON_LAYOUT_SMALL_COLUMN;
+        }
     }
     if (view == LVS_REPORT && columns_wide(list) > list->width) {
         list->width = columns_wide(list);
@@ -495,7 +512,8 @@ static void lay_out(ListView *list)
         RECT header;
 
         GetWindowRect(list->header, &header);
-        SetWindowPos(list->header, 0, -list->scroll_x, 0, client.right + list->scroll_x,
+        SetWindowPos(list->header, 0, -list->scroll_x, 0,
+                     client.right + list->scroll_x + header_overhang(list),
                      header.bottom - header.top, SWP_NOZORDER | SWP_NOACTIVATE);
     }
     for (int index = 0; index < list->count; index++) {

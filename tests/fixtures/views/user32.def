@@ -52,3 +52,4 @@ DrawFrameControl@16
 GetWindowDC@4
 ClientToScreen@8
 UpdateWindow@4
+GetSystemMetrics@4

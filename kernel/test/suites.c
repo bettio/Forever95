@@ -4869,6 +4869,7 @@ static void run_views_modes_checks(const SuiteContext *context)
         {"views_small", APP_VIEWS_MODES_SMALL},
         {"views_list", APP_VIEWS_MODES_LIST},
         {"views_back", APP_VIEWS_MODES_BACK},
+        {"views_across", APP_VIEWS_MODES_ACROSS},
     };
 
     run_self_checking_application(context, views_checks,
@@ -4898,6 +4899,7 @@ static void run_views_details_checks(const SuiteContext *context)
         {"views_details_fit", APP_VIEWS_DETAILS_FIT},
         {"views_details_sort", APP_VIEWS_DETAILS_SORT},
         {"views_details_band", APP_VIEWS_DETAILS_BAND},
+        {"views_details_overhang", APP_VIEWS_DETAILS_OVERHANG},
     };
 
     run_self_checking_application(context, views_checks,

@@ -1390,6 +1390,7 @@
 #define APP_VIEWS_DETAILS_FIT 0x0008
 #define APP_VIEWS_DETAILS_SORT 0x0010
 #define APP_VIEWS_DETAILS_BAND 0x0020
+#define APP_VIEWS_DETAILS_OVERHANG 0x0040
 
 /* gui.views_label: a label's edit, Enter and Esc (ADR-219). */
 #define APP_VIEWS_LABEL_BEGIN 0x0001
@@ -1437,6 +1438,7 @@
 #define APP_VIEWS_MODES_SMALL 0x0001
 #define APP_VIEWS_MODES_LIST 0x0002
 #define APP_VIEWS_MODES_BACK 0x0004
+#define APP_VIEWS_MODES_ACROSS 0x0008
 
 /* gui.dde_carry, one bit per check of DDE between processes (ADR-208). */
 #define APP_DDE_CARRY_EXECUTED 0x0001
