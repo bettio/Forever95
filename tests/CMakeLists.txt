@@ -12584,6 +12584,38 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Saved bits a window under them made stale: one shown under the pop-up
+    # that kept them, and one whose paint was owed as it kept them, are
+    # painted again where it was; one that did not change gets its pixels back
+    # and paints nothing (hand.shell: WinRAR's installer's last box over the
+    # group window the shell made).
+    forever95_build_pe_fixture(
+        NAME app_gui_saved_bits_stale
+        SOURCE app_gui_saved_bits_stale.c
+        DEF kernel32_gui_saved_bits_stale.def
+        LIBRARIES user32_gui_saved_bits_stale.def gdi32_gui_saved_bits_stale.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_saved_bits_stale_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.saved_bits_stale
+        APP "${gui_saved_bits_stale_fixture}"
+        LABELS "gui"
+        EXPECT
+            "TEST_BEGIN: gui.saved_bits_stale"
+            "CHECK: saved_bits_stale_shown PASS"
+            "CHECK: saved_bits_stale_owed PASS"
+            "CHECK: saved_bits_stale_kept PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Who takes the activation when the active window goes, as Q83ACT
     # measured it: the window active before it, and never the topmost tool
     # window above everything (ADR-215).

@@ -1553,9 +1553,11 @@ void user32_save_bits(GuiWindow *window);
 
 /**
  * @brief Put back what a window kept under it; false when it kept nothing,
- *        or moved since, and what it covered has to be painted again
+ *        or moved since. @p owed is what is still to be painted again: the
+ *        whole window when false, else the part windows under it painted
+ *        meanwhile, or nothing
  */
-bool user32_restore_bits(const GuiWindow *window);
+bool user32_restore_bits(const GuiWindow *window, RECT *owed);
 
 /**
  * @brief Take the pixels CS_SAVEBITS windows and menu popups keep from

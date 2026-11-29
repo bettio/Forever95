@@ -1941,4 +1941,9 @@
 #define APP_K32_TOOLHELP_END 0x0010
 #define APP_K32_TOOLHELP_CLOSED 0x0020
 
+/* gui.saved_bits_stale: saved bits a window under them made stale (ADR-107). */
+#define APP_SAVED_BITS_STALE_SHOWN 0x0001
+#define APP_SAVED_BITS_STALE_OWED 0x0002
+#define APP_SAVED_BITS_STALE_KEPT 0x0004
+
 #endif /* _APP_CHECKS_H_ */

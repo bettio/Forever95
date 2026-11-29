@@ -180,6 +180,7 @@
 #define USER_MSGWAIT_SEND_SUITE "user.msgwait_send"
 #define GUI_DEFAULT_PLACE_SUITE "gui.default_place"
 #define GUI_OWN_FRAME_SUITE "gui.own_frame"
+#define GUI_SAVED_BITS_STALE_SUITE "gui.saved_bits_stale"
 #define GUI_FIND_WINDOW_EX_SUITE "gui.find_window_ex"
 #define GUI_SHELL_FOLDERS_SUITE "gui.shell_folders"
 #define SHELL_BIN_VERBS_SUITE "shell.bin_verbs"
@@ -4533,6 +4534,18 @@ static void run_own_frame_checks(const SuiteContext *context)
 
     run_self_checking_application(context, frame_checks,
                                   sizeof(frame_checks) / sizeof(frame_checks[0]));
+}
+
+static void run_saved_bits_stale_checks(const SuiteContext *context)
+{
+    static const AppCheck stale_checks[] = {
+        {"saved_bits_stale_shown", APP_SAVED_BITS_STALE_SHOWN},
+        {"saved_bits_stale_owed", APP_SAVED_BITS_STALE_OWED},
+        {"saved_bits_stale_kept", APP_SAVED_BITS_STALE_KEPT},
+    };
+
+    run_self_checking_application(context, stale_checks,
+                                  sizeof(stale_checks) / sizeof(stale_checks[0]));
 }
 
 static void run_find_window_ex_checks(const SuiteContext *context)
@@ -10292,6 +10305,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_default_place_checks(context);
     } else if (strcmp(name, GUI_OWN_FRAME_SUITE) == 0) {
         run_own_frame_checks(context);
+    } else if (strcmp(name, GUI_SAVED_BITS_STALE_SUITE) == 0) {
+        run_saved_bits_stale_checks(context);
     } else if (strcmp(name, GUI_SHELL_FOLDERS_SUITE) == 0) {
         run_shell_folders_checks(context);
     } else if (strcmp(name, SHELL_BIN_VERBS_SUITE) == 0) {

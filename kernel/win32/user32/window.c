@@ -1440,8 +1440,13 @@ static void hide_with(const GuiCall *call, uint32_t hwnd, bool tell, uint32_t ch
         user32_shell_tell_listed(HSHELL_WINDOWDESTROYED, window);
     }
     window->visible = false;
-    if (was_shown && !user32_restore_bits(window)) {
-        user32_uncover(call, window->window, hwnd);
+    if (was_shown) {
+        RECT owed;
+
+        (void) user32_restore_bits(window, &owed);
+        if (!gui_rect_is_empty(owed)) {
+            user32_uncover(call, owed, hwnd);
+        }
     }
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, changed);
     hand_on_foreground(call, hwnd);
@@ -1735,8 +1740,13 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
 
             user32_shell_tell_listed(HSHELL_WINDOWDESTROYED, window);
             window->visible = false;
-            if (was_shown && !user32_restore_bits(window)) {
-                user32_uncover(call, window->window, hwnd);
+            if (was_shown) {
+                RECT owed;
+
+                (void) user32_restore_bits(window, &owed);
+                if (!gui_rect_is_empty(owed)) {
+                    user32_uncover(call, owed, hwnd);
+                }
             }
         }
 
@@ -3931,8 +3941,15 @@ static void make_shown(const GuiCall *call, const Placement *placement, User32Re
         } else {
             draw_placed(call, placement->hwnd, 1, false, paints_later(window), repairs);
         }
-    } else if (!is_dropped_list(window) || !user32_restore_bits(window)) {
-        user32_uncover_into(call, window->window, placement->hwnd, repairs);
+    } else {
+        RECT owed = window->window;
+
+        if (is_dropped_list(window)) {
+            (void) user32_restore_bits(window, &owed);
+        }
+        if (!gui_rect_is_empty(owed)) {
+            user32_uncover_into(call, owed, placement->hwnd, repairs);
+        }
     }
 }
 
