@@ -8743,6 +8743,141 @@ if(FOREVER95_GUI)
         set_tests_properties(w95t.q98not${mode} PROPERTIES RUN_SERIAL TRUE)
     endforeach()
 
+    # SHOTS' run 11 folder modes under the shell (ADR-231). Each mode runs alone,
+    # on copy B's disk with what Windows 95's session had carried into it made
+    # again: the CW_USEDEFAULT places its earlier windows had used (CASCADE), its
+    # clock (RTC) and Explorer's registry values (the preset); and each is held
+    # to that mode's trace. Left out everywhere: the environment lines, which
+    # name the reference's display, and the pointer's moves. Masked everywhere:
+    # - the windows' and the screen's CRCs (shots.folders compares the pixels,
+    #   ADR-234), and whether SHOTS could write its BMPs;
+    # - ShellExecuteA's answer for a folder, 7207 there and 33 here (ADR-228),
+    #   and how long it took;
+    # - the type-ahead's laps, counted in Windows 95's 55 ms ticks there;
+    # - an owner-drawn address box's item data, read as text, a pointer in the
+    #   shell's own memory, and a label's edit's text, which another process
+    #   reads as the edit's own here (ADR-097);
+    # - the session's selection on the desktop: My Computer's icon until
+    #   SHOTSW12, the Recycle Bin's after it;
+    # - the rows and buttons with nothing behind them, grayed here ("Keep them
+    #   grayed"), and New's and Send To's popups, which Windows 95 fills only as
+    #   they open, so that GetMenuState counts its placeholders.
+    # Replaced or masked everywhere: the Undo Rename the session had left, and
+    # the text an icon's control in a message box or a template's box has there.
+    set(shots_id "4d71d62fbaca6f6698e6421ff71908b8f67fcea69912e8a4d1cc40daed877ee2")
+    set(shots_skip "\\|env2?\\|" "\\|mouse\\|")
+    set(shots_masks
+        "(crc=)0x[0-9A-F]+" "\\1*"
+        "(\\|file=)[01]" "\\1*"
+        "(\\|exec\\|f=[^|]*\\|r=)(7207|33)\\|ms=[0-9]+" "\\1ok|ms=*"
+        "(\\|lap\\|f=[a-z0-9]+\\|k=[A-Z0-9]\\|ms=)[0-9]+" "\\1*"
+        "(\\|comboi\\|f=[a-z0-9]+\\|i=[0-9]+\\|len=4\\|d=set\\|tx=).*$" "\\1*"
+        "(\\|shotcs\\|f=[A-Z0-9]+\\|i=[0-9]+\\|st=0x540000C5\\|ex=0x00000000\\|tx=).*$" "\\1*"
+        "(\\|st=0x50020003\\|ex=0x00000004\\|tx=).*$" "\\1*"
+        "(\\|shotli\\|f=[A-Z0-9]+\\|l=[0-9]+\\|i=[01]\\|b=(4,0,70,53|7,75,68,128)\\|ic=13,(0,61,36|75,61,111)\\|s=0x0000000)[0-3]$"
+        "\\1*"
+        "(\\|shotl\\|f=[A-Z0-9]+\\|l=[0-9]+\\|n=2\\|v=0\\|fo=)[01]$" "\\1*"
+        "(\\|shotbi\\|f=[a-z0-9]+\\|i=[0-9]+\\|ok=1\\|cmd=(28726|28727|28696|28697|28698|28699|28691)\\|bm=[0-9]+\\|st=)0x0000000[04]"
+        "\\1*"
+        "(\\|(menui|shotmi)\\|f=[A-Za-z0-9]+\\|m=[0-9]+\\|i=[0-9]+\\|(id=-?[0-9]+|r=[0-9,]+\\|how=[0-9]+)\\|st=)0x[0-9A-F]+(\\|tx=(&Print|&Quick View|Cu&t|&Copy|Create &Shortcut|P&roperties|&Explore|For&mat\\.\\.\\.|&Options\\.\\.\\.|Cu&t_Ctrl\\+X|&Copy_Ctrl\\+C|&Paste_Ctrl\\+V|Paste &Shortcut|Se&nd To|Ne&w)$)"
+        "\\1*\\4")
+    set(shots_replace
+        "|st=0x00000080|tx=&Undo Rename" "|st=0x00000081|tx=&Undo"
+        "|st=0x50000003|ex=0x00000004|tx=??" "|st=0x50000003|ex=0x00000004|tx=")
+
+    function(shots_hold mode places minute disk)
+        cmake_parse_arguments(HOLD "" "UNTIL_LINE;REGISTRY" "SKIP;REPLACE;MASK" ${ARGN})
+        set(preset "${CMAKE_SOURCE_DIR}/tests/disks/w95t_shots_reg.txt")
+        if(HOLD_REGISTRY)
+            set(preset "${CMAKE_SOURCE_DIR}/tests/disks/${HOLD_REGISTRY}")
+        endif()
+        set(until)
+        if(HOLD_UNTIL_LINE)
+            set(until UNTIL_LINE "${HOLD_UNTIL_LINE}")
+        endif()
+        forever95_add_w95t_test(SHOTS${mode} "${shots_id}"
+            SHELL
+            DISK w95t_${disk}
+            REGISTRY "${preset}"
+            CASCADE ${places}
+            RTC "2026-11-19T${minute}:00"
+            ${until}
+            SKIP ${shots_skip} ${HOLD_SKIP}
+            REPLACE ${shots_replace} ${HOLD_REPLACE}
+            MASK ${shots_masks} ${HOLD_MASK}
+            TIMEOUT 150
+            LABELS gui)
+    endfunction()
+
+    # The first window, its views, and Notepad's tail left for CS_BYTEALIGNCLIENT
+    # (V4: NOTEPAD.EXE is a local file); the views and their streams (W4, W13).
+    shots_hold(V4 2 10:02 shots UNTIL_LINE "NOTEPAD.EXE")
+    shots_hold(W4 1 10:03 shots)
+    shots_hold(W13 2 10:04 shots)
+    # The toolbar's views and the address box, up to its pick, which Windows 95's
+    # click left without a second window (PROVISIONAL, run 12): F02 back where its
+    # view round trip leaves it there (PROVISIONAL).
+    shots_hold(W5 3 10:04 shots
+        UNTIL_LINE "|wins|f=picked|"
+        REPLACE "|i=1|b=196,0,244,53|ic=196,0,244,36|s=0x00000000"
+                "|i=1|b=88,0,136,53|ic=88,0,136,36|s=0x00000000"
+                "|i=1|lb=209,38,231,53|len=3|tx=F02" "|i=1|lb=101,38,123,53|len=3|tx=F02")
+    shots_hold(W14 4 10:04 shots)
+    # Sizes and the drive's free space, which our test volume decides.
+    shots_hold(W6 0 10:05 shots
+        MASK "(\\|freeex\\|found=1\\|ok=1\\|akb=)[0-9]+(\\|tkb=[0-9]+\\|fkb=)[0-9]+" "\\1*\\2*"
+             "(Free Space: )[0-9.]+GB" "\\1*GB"
+             "(\\|sub\\|f=computer\\|i=0\\|s=3\\|len=6\\|tx=)[0-9.]+GB" "\\1*GB")
+    # Renaming: refused names, a name that grows, an emptied one.
+    shots_hold(W7 2 10:06 shots)
+    shots_hold(W15 3 10:06 shots)
+    # New's rows: Windows 95 draws Text Document's owner-drawn with its icon, 17
+    # further across where SHOTS clicks it, and its rename edits came with ids 0
+    # (both PROVISIONAL).
+    shots_hold(W16 4 10:07 shots
+        REPLACE "|at|want=285,183|got=285,183" "|at|want=268,183|got=268,183"
+                "|at|want=285,226|got=285,226" "|at|want=268,226|got=268,226"
+                "|at|want=285,209|got=285,209" "|at|want=268,209|got=268,209"
+                "|c=Edit|id=0|r=178,169,237,199|" "|c=Edit|id=2|r=178,169,237,199|"
+                "|c=Edit|id=0|r=168,244,247,261|" "|c=Edit|id=4|r=168,244,247,261|")
+    # Type-ahead, arranging, Auto Arrange, the rubber band.
+    shots_hold(W8 0 10:08 shots)
+    shots_hold(W9 1 10:08 shots)
+    shots_hold(W17 2 10:08 shots)
+    shots_hold(W10 3 10:09 shots)
+    # The selection's menus and the bar's.
+    shots_hold(W11 4 10:09 shots)
+    shots_hold(W18 0 10:10 shots)
+    # The bin's menus and the about box: its words are ours (Forever95, the
+    # copyright and the licence), its memory and resources this machine's, and
+    # its etched line has no WS_EX_STATICEDGE here (PROVISIONAL).
+    shots_hold(W12 2 10:11 shots
+        REPLACE "|i=5|st=0x40000003|ex=0x00000004|tx=?" "|i=5|st=0x40000003|ex=0x00000004|tx="
+                "|i=6|st=0x5000008C|ex=0x00000004|tx=Microsoft Windows"
+                "|i=6|st=0x5000008C|ex=0x00000004|tx=Windows 95"
+                "|i=7|st=0x5000008C|ex=0x00000004|tx=Windows 95 "
+                "|i=7|st=0x5000008C|ex=0x00000004|tx=Forever95"
+                "|i=8|st=0x50000080|ex=0x00000004|tx=Copyright ? 1981-1996 Mi"
+                "|i=8|st=0x50000080|ex=0x00000004|tx=Copyright ? 2026 Davide "
+                "|i=11|st=0x50000080|ex=0x00000004|tx=User95"
+                "|i=11|st=0x50000080|ex=0x00000004|tx=Apache-2.0 OR LGPL-2.1-o"
+                "|i=13|st=0x50000010|ex=0x00020004|tx=" "|i=13|st=0x50000010|ex=0x00000004|tx="
+        MASK "(\\|shotcs\\|f=W62\\|i=1[57]\\|st=0x50000080\\|ex=0x00000004\\|tx=).*$" "\\1*")
+    # Seventeen windows (V5): the processes are ours, SHELL.EXE in Explorer's
+    # place with a thread fewer before and after, one a window as Explorer's.
+    shots_hold(V5 3 10:11 shots
+        REPLACE "procs|f=before|ok=1|n=7|expl=1|th=3" "procs|f=before|ok=1|n=3|expl=0|th=2"
+                "procs|f=all|ok=1|n=7|expl=1|th=20" "procs|f=all|ok=1|n=3|expl=0|th=19"
+                "procs|f=after|ok=1|n=7|expl=1|th=3" "procs|f=after|ok=1|n=3|expl=0|th=2")
+    shots_hold(W19 0 10:11 shots)
+    shots_hold(W20 2 10:12 shots)
+    # Streams (V6): StreamMRU's slots are ours, and the padding of Explorer's
+    # records its memory's (PROVISIONAL).
+    shots_hold(V6 0 10:13 shots
+        SKIP "\\|kvb\\|f=streams\\|at=60\\|"
+        MASK "(\\|kv\\|f=streams\\|k=)[0-9]+" "\\1*"
+             "(\\|kvb\\|f=streams\\|at=0\\|b=1C00)[0-9A-F][0-9A-F][0-9A-F][0-9A-F]" "\\1****")
+
     # Program Manager's DDE under the shell (ADR-230): ExitProgman(1) answered
     # and nothing going (Q98PMX); ShowGroup's show commands each bringing the
     # group's window or none (Q98PM3). Windows 95's group window came at the
