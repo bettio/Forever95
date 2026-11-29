@@ -1573,6 +1573,7 @@
 #define APP_FOLDER_STREAMS_AGAIN 0x0004
 #define APP_FOLDER_STREAMS_NEW 0x0008
 #define APP_FOLDER_STREAMS_CAP 0x0010
+#define APP_FOLDER_STREAMS_BARS_FIRST 0x0020
 
 /* gui.folder_bars, one bit per check of SHELL.EXE's folder windows' bars and menus (ADR-227). */
 #define APP_FOLDER_BARS_TOOLBAR 0x0001

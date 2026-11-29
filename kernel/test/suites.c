@@ -4619,6 +4619,7 @@ static void run_folder_streams_checks(const SuiteContext *context)
         {"folder_streams_again", APP_FOLDER_STREAMS_AGAIN},
         {"folder_streams_new", APP_FOLDER_STREAMS_NEW},
         {"folder_streams_cap", APP_FOLDER_STREAMS_CAP},
+        {"folder_streams_bars_first", APP_FOLDER_STREAMS_BARS_FIRST},
     };
 
     run_volume_checks(context, streams_checks, sizeof(streams_checks) / sizeof(streams_checks[0]),

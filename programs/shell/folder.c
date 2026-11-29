@@ -310,6 +310,8 @@ typedef struct
     /* The column the last header click or Arrange sorted by, and whether turned round. */
     int sort_column;
     BOOL sort_reversed;
+    /* Opened from its stream: its bars are made before its view (SHOTSV6 V22). */
+    BOOL streamed;
     BOOL sort_newest;
     /* The folder's names watched (FindFirstChangeNotificationA), and a merge to come. */
     HANDLE change;
@@ -2297,13 +2299,28 @@ static LRESULT WINAPI folder_procedure(HWND window, UINT message, WPARAM wparam,
 
         made->window = window;
         SetWindowLongA(window, WINDOW_FOLDER_STATE, (LONG) made);
+        BOOL barred = TRUE;
+
+        /*
+         * A window opened from its stream makes its bars before its view, as
+         * Explorer's do, the status bar its first child (SHOTSV6's V22;
+         * SHOTSV2, SHOTSV3, SHOTSB), and any other its view first
+         * (PROVISIONAL: which of a stream's settings decides it).
+         */
+        if (made->streamed) {
+            made->status = status_make(window, STATUS_ID, instance);
+            barred = made->status != 0 && make_toolbar(made, instance);
+        }
         made->view = CreateWindowExA(0, "SHELLDLL_DefView", "", VIEW_STYLE, 0, 0, 0, 0, window, 0,
                                      instance, 0);
         made->list = CreateWindowExA(LIST_EX_STYLE, "SysListView32", "", list_style, 0, 0, 0, 0,
                                      made->view, (HMENU) LIST_ID, instance, 0);
-        made->status = status_make(window, STATUS_ID, instance);
-        if (made->view == 0 || made->list == 0 || made->status == 0 ||
-            !make_toolbar(made, instance)) {
+        if (!made->streamed) {
+            made->status = status_make(window, STATUS_ID, instance);
+            barred = made->view != 0 && made->list != 0 && made->status != 0 &&
+                     make_toolbar(made, instance);
+        }
+        if (made->view == 0 || made->list == 0 || made->status == 0 || !barred) {
             return -1;
         }
         SendMessageA(made->status, SB_SETPARTS, 2, (LPARAM) parts);
@@ -2562,6 +2579,7 @@ HWND folder_window_make(HINSTANCE instance, const FolderOpen *open)
         }
         folder->list_view = list_view_of(stream.view);
         folder->bars = stream.bars;
+        folder->streamed = TRUE;
         folder->sort_column = stream.sort_column;
         folder->sort_reversed = stream.sort_direction < 0;
     }

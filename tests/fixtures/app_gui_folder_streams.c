@@ -58,6 +58,9 @@ typedef struct
     long bottom;
 } RECT;
 
+#define GW_CHILD 5U
+__declspec(dllimport) void *__stdcall GetWindow(void *hWnd, unsigned int uCmd);
+__declspec(dllimport) int __stdcall GetClassNameA(void *hWnd, char *lpClassName, int nMaxCount);
 __declspec(dllimport) int __stdcall CreateProcessA(
     const char *lpApplicationName, char *lpCommandLine, void *lpProcessAttributes,
     void *lpThreadAttributes, int bInheritHandles, unsigned long dwCreationFlags,
@@ -141,6 +144,14 @@ static int same(const char *a, const char *b)
     }
 
     return *a == *b;
+}
+
+static int class_is(void *window, const char *name)
+{
+    char text[32];
+
+    text[0] = '\0';
+    return window != 0 && GetClassNameA(window, text, sizeof(text)) != 0 && same(text, name);
 }
 
 static void *shown(const char *caption)
@@ -400,6 +411,10 @@ void mainCRTStartup(void)
         same(item_text(list, 0), by_size[0]) && same(item_text(list, 1), by_size[1]) &&
         same(item_text(list, 2), by_size[2]) && same(item_text(list, 3), by_size[3])) {
         checks |= APP_FOLDER_STREAMS_AGAIN;
+    }
+    /* Opened from its stream, its bars came before its view: the status bar first (SHOTSV6 V22). */
+    if (window != 0 && class_is(GetWindow(window, GW_CHILD), "msctls_statusbar32")) {
+        checks |= APP_FOLDER_STREAMS_BARS_FIRST;
     }
     close_folder(window, "Fold");
 

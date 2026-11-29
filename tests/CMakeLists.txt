@@ -13714,6 +13714,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: folder_streams_again PASS"
             "CHECK: folder_streams_new PASS"
             "CHECK: folder_streams_cap PASS"
+            "CHECK: folder_streams_bars_first PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"
