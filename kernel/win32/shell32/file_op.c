@@ -252,16 +252,57 @@ static void append_grouped(char *out, size_t size, uint32_t value)
 }
 
 /*
- * The words of the replace box, mine in the committed build (PROVISIONAL:
- * Windows 95's for the assets build, as the about box's): its headline for a
- * file, a read-only one and a system one, and the lines about the two files.
+ * The confirmation boxes' words: %1 a name or a count, %2 the name in the
+ * replace box, %3 the question a special file's or a folder's headline ends
+ * with, each %s the next value. Mine in the committed build; a build made with
+ * Windows 95's assets says what Windows 95's boxes say (FOREVER95_WIN95_ABOUT,
+ * tools/shell32_about.py).
  */
-#define REPLACE_FILE "This folder already holds a file called '"
-#define REPLACE_READ_ONLY "This folder already holds a read-only file called '"
-#define REPLACE_SYSTEM "This folder already holds a system file called '"
+#ifdef FOREVER95_WIN95_ABOUT
+#include "shell32_about.inc"
+#else
+#define CONFIRM_RECYCLE_ONE "Move '%1' to the Recycle Bin?"
+#define CONFIRM_DELETE_ONE "Delete '%1'?"
+#define CONFIRM_READ_ONLY "'%1' is a read-only file. %3"
+#define CONFIRM_SYSTEM "'%1' is a system file. Without it, Windows or a program may not work. %3"
+#define CONFIRM_PROGRAM                                                                            \
+    "'%1' is a program. Without it, it cannot be run, and some documents may not open. %3"
+#define CONFIRM_DELETE_IT "Delete it all the same?"
+#define CONFIRM_RECYCLE_IT "Move it to the Recycle Bin all the same?"
+#define CONFIRM_FOLDER "Remove the folder '%1' and %3"
+#define CONFIRM_FOLDER_DELETE "everything in it?"
+#define CONFIRM_FOLDER_RECYCLE "move everything in it to the Recycle Bin?"
+#define CONFIRM_RECYCLE_MANY "Move these %1 items to the Recycle Bin?"
+#define CONFIRM_DELETE_MANY "Delete these %1 items?"
+#define REPLACE_FILE "This folder already holds a file called '%2'."
+#define REPLACE_READ_ONLY "This folder already holds a read-only file called '%2'."
+#define REPLACE_SYSTEM "This folder already holds a system file called '%2'."
 #define REPLACE_THERE "Replace the file that is there now"
 #define REPLACE_WITH "with this one?"
-#define REPLACE_BYTES " bytes\nlast changed "
+#define REPLACE_BYTES "%s bytes"
+#define REPLACE_DESCRIBED "%s\nlast changed %s, %s"
+#endif
+
+/* @p form with its places filled from @p values: %1 to %3 by number, each %s the next in turn. */
+static void fill(char *out, size_t size, const char *form, const char *const values[3])
+{
+    uint32_t next = 0;
+
+    out[0] = '\0';
+    for (const char *at = form; *at != '\0'; at++) {
+        char one[2] = {*at, '\0'};
+        const char *value = one;
+
+        if (at[0] == '%' && at[1] >= '1' && at[1] <= '3') {
+            value = values[at[1] - '1'];
+            at++;
+        } else if (at[0] == '%' && at[1] == 's') {
+            value = next < 3 ? values[next++] : NULL;
+            at++;
+        }
+        append_text(out, size, value != NULL ? value : "");
+    }
+}
 
 /* A file's size, then its write time's long date and time, on a line below (SB4 B15). */
 static void describe_file(const FsFindEntry *entry, char *out, size_t size)
@@ -276,16 +317,15 @@ static void describe_file(const FsFindEntry *entry, char *out, size_t size)
     };
     char date[64] = "";
     char time[32] = "";
+    char grouped[16] = "";
+    char bytes[32];
     uint32_t length = 0;
 
     (void) locale_format_date(&when, DATE_LONGDATE, NULL, date, sizeof(date), &length);
     (void) locale_format_time(&when, 0, NULL, time, sizeof(time), &length);
-    out[0] = '\0';
-    append_grouped(out, size, entry->size);
-    append_text(out, size, REPLACE_BYTES);
-    append_text(out, size, date);
-    append_text(out, size, ", ");
-    append_text(out, size, time);
+    append_grouped(grouped, sizeof(grouped), entry->size);
+    fill(bytes, sizeof(bytes), REPLACE_BYTES, (const char *const[3]) {grouped, NULL, NULL});
+    fill(out, size, REPLACE_DESCRIBED, (const char *const[3]) {bytes, date, time});
 }
 
 /* The two files' icons, which a box's own icon cannot carry. */
@@ -323,10 +363,8 @@ static uint32_t confirm_replace(const OpState *state, const char *there, const c
     (void) kernel32_entry_of(coming, &new_entry);
     shown_name(there, name, sizeof(name));
     for (uint32_t kind = 0; kind < 3; kind++) {
-        headlines[kind][0] = '\0';
-        append_text(headlines[kind], sizeof(headlines[kind]), starts[kind]);
-        append_text(headlines[kind], sizeof(headlines[kind]), name);
-        append_text(headlines[kind], sizeof(headlines[kind]), "'.");
+        fill(headlines[kind], sizeof(headlines[kind]), starts[kind],
+             (const char *const[3]) {NULL, name, NULL});
     }
 
     uint32_t shown = (old_entry.attributes & FILE_ATTRIBUTE_SYSTEM) != 0     ? 2U
@@ -456,9 +494,7 @@ static const User32BoxHandler special_handler = {special_made, NULL};
 
 /*
  * The delete boxes as Windows 95 lays them out: centred on the screen, Yes the
- * default, the buttons shown taking the last places. The words are mine in the
- * committed build (PROVISIONAL: Windows 95's for the assets build, as the
- * about box's).
+ * default, the buttons shown taking the last places, in the words above.
  */
 static uint32_t confirm(const OpState *state, op_box_t kind, bool recycle, const char *name,
                         uint32_t count)
@@ -469,41 +505,34 @@ static uint32_t confirm(const OpState *state, op_box_t kind, bool recycle, const
     uint32_t picture = GfxIconDocument;
     bool four = kind == BoxProgram || kind == BoxReadOnly;
 
+    char number[12] = "";
+    const char *const question = recycle ? CONFIRM_RECYCLE_IT : CONFIRM_DELETE_IT;
+
+    append_number(number, sizeof(number), count);
     switch (kind) {
     case BoxFolder:
         caption = "Confirm Folder Delete";
         picture = GfxIconFolder;
-        append_text(text, sizeof(text), recycle ? "Move the folder '" : "Delete the folder '");
-        append_text(text, sizeof(text), name);
-        append_text(text, sizeof(text),
-                    recycle ? "' and everything in it to the Recycle Bin?"
-                            : "' and everything in it?");
+        fill(text, sizeof(text), CONFIRM_FOLDER,
+             (const char *const[3]) {name, NULL,
+                                     recycle ? CONFIRM_FOLDER_RECYCLE : CONFIRM_FOLDER_DELETE});
         break;
     case BoxMany:
         caption = "Confirm Multiple File Delete";
         cy = 65;
-        append_text(text, sizeof(text), recycle ? "Move these " : "Delete these ");
-        append_number(text, sizeof(text), count);
-        append_text(text, sizeof(text), recycle ? " items to the Recycle Bin?" : " items?");
+        fill(text, sizeof(text), recycle ? CONFIRM_RECYCLE_MANY : CONFIRM_DELETE_MANY,
+             (const char *const[3]) {number, NULL, NULL});
         break;
     case BoxProgram:
-        append_text(text, sizeof(text), "'");
-        append_text(text, sizeof(text), name);
-        append_text(text, sizeof(text),
-                    "' is a program. Without it, it cannot be run, and some documents may not "
-                    "open. Move it to the Recycle Bin all the same?");
+        fill(text, sizeof(text), CONFIRM_PROGRAM, (const char *const[3]) {name, NULL, question});
         break;
     case BoxReadOnly:
-        append_text(text, sizeof(text), "'");
-        append_text(text, sizeof(text), name);
-        append_text(text, sizeof(text),
-                    "' is a read-only file. Move it to the Recycle Bin all the same?");
+        fill(text, sizeof(text), CONFIRM_READ_ONLY, (const char *const[3]) {name, NULL, question});
         break;
     case BoxFile:
     default:
-        append_text(text, sizeof(text), recycle ? "Move '" : "Delete '");
-        append_text(text, sizeof(text), name);
-        append_text(text, sizeof(text), recycle ? "' to the Recycle Bin?" : "'?");
+        fill(text, sizeof(text), recycle ? CONFIRM_RECYCLE_ONE : CONFIRM_DELETE_ONE,
+             (const char *const[3]) {name, NULL, NULL});
         break;
     }
 
@@ -518,9 +547,9 @@ static uint32_t confirm(const OpState *state, op_box_t kind, bool recycle, const
     if (four) {
         /*
          * A program's or a read-only file's box: the buttons first, the icon,
-         * then five headlines of which only the file's own shows (SHOTSB5 B16,
-         * B17); the others keep words of their own, a name's place left in
-         * them.
+         * then five headlines of which only the file's own shows, filled
+         * (SHOTSB5 B16, B17); the others keep their words, their places
+         * unfilled.
          */
         items[count_items++] =
             (User32BoxItem) {"BUTTON", IDYES, 41, buttons_y, 53, 14, 0x00010001U, "&Yes"};
@@ -533,42 +562,23 @@ static uint32_t confirm(const OpState *state, op_box_t kind, bool recycle, const
         icon_item = count_items;
         items[count_items++] =
             (User32BoxItem) {"STATIC", SPECIAL_ICON, 10, 10, 18, 20, 0x0003U, ""};
-        items[count_items++] = (User32BoxItem) {"STATIC",    SPECIAL_DELETE, 41, 10, 220, 28,
-                                                0x00020080U, "Delete '%1'?"};
-        items[count_items++] = (User32BoxItem) {
-            "STATIC",
-            SPECIAL_READ_ONLY,
-            41,
-            10,
-            220,
-            40,
-            0x00020080U,
-            headline == SPECIAL_READ_ONLY ? text
-                                          : "'%1' is a read-only file. Delete it all the same?"};
-        items[count_items++] = (User32BoxItem) {"STATIC",
-                                                SPECIAL_SYSTEM,
-                                                41,
-                                                10,
-                                                220,
-                                                52,
+        /* One control a statement, in the template's order. */
+        /* clang-format off */
+        items[count_items++] = (User32BoxItem) {"STATIC", SPECIAL_DELETE, 41, 10, 220, 28,
+                                                0x00020080U, CONFIRM_DELETE_ONE};
+        items[count_items++] = (User32BoxItem) {"STATIC", SPECIAL_READ_ONLY, 41, 10, 220, 40,
                                                 0x00020080U,
-                                                "'%1' is a system file. Without it, Windows or a "
-                                                "program may not work. Delete it all the same?"};
-        items[count_items++] = (User32BoxItem) {
-            "STATIC",
-            SPECIAL_PROGRAM,
-            41,
-            10,
-            220,
-            52,
-            0x00020080U,
-            headline == SPECIAL_PROGRAM ? text
-                                        : "'%1' is a program. Without it, it cannot be run, and "
-                                          "some documents may not open. Delete it all the same?"};
-        items[count_items++] = (User32BoxItem) {"STATIC",    SPECIAL_RECYCLE,
-                                                41,          10,
-                                                220,         28,
-                                                0x00020080U, "Move '%1' to the Recycle Bin?"};
+                                                headline == SPECIAL_READ_ONLY ? text
+                                                                              : CONFIRM_READ_ONLY};
+        items[count_items++] = (User32BoxItem) {"STATIC", SPECIAL_SYSTEM, 41, 10, 220, 52,
+                                                0x00020080U, CONFIRM_SYSTEM};
+        items[count_items++] = (User32BoxItem) {"STATIC", SPECIAL_PROGRAM, 41, 10, 220, 52,
+                                                0x00020080U,
+                                                headline == SPECIAL_PROGRAM ? text
+                                                                            : CONFIRM_PROGRAM};
+        items[count_items++] = (User32BoxItem) {"STATIC", SPECIAL_RECYCLE, 41, 10, 220, 28,
+                                                0x00020080U, CONFIRM_RECYCLE_ONE};
+        /* clang-format on */
         for (uint32_t index = icon_item + 1; index < count_items; index++) {
             hidden |= items[index].id != headline ? 1U << index : 0U;
         }

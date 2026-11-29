@@ -8848,19 +8848,43 @@ if(FOREVER95_GUI)
     # The selection's menus and the bar's.
     shots_hold(W11 4 10:09 shots)
     shots_hold(W18 0 10:10 shots)
+    # Our words where SHELL32's are, in the about box and the confirmation
+    # boxes, but in a build that carries Windows 95's (FOREVER95_WIN95_ABOUT).
+    set(shots_about_words)
+    set(shots_replace_words)
+    set(shots_special_words)
+    if(NOT FOREVER95_WIN95_ABOUT)
+        set(shots_about_words
+            "|i=6|st=0x5000008C|ex=0x00000004|tx=Microsoft Windows"
+            "|i=6|st=0x5000008C|ex=0x00000004|tx=Windows 95"
+            "|i=7|st=0x5000008C|ex=0x00000004|tx=Windows 95 "
+            "|i=7|st=0x5000008C|ex=0x00000004|tx=Forever95"
+            "|i=8|st=0x50000080|ex=0x00000004|tx=Copyright ? 1981-1996 Mi"
+            "|i=8|st=0x50000080|ex=0x00000004|tx=Copyright ? 2026 Davide "
+            "|i=11|st=0x50000080|ex=0x00000004|tx=User95"
+            "|i=11|st=0x50000080|ex=0x00000004|tx=Apache-2.0 OR LGPL-2.1-o")
+        set(shots_replace_words
+            "|tx=This folder already cont" "|tx=This folder already hold"
+            "|tx=Would you like to replac" "|tx=Replace the file that is"
+            "|tx=5 bytes_modified on Frid" "|tx=5 bytes_last changed Fri"
+            "|tx=20 bytes_modified on Fri" "|tx=20 bytes_last changed Fr")
+        set(shots_special_words
+            "|i=10|st=0x40020080|ex=0x00000004|tx=Are you sure you want to"
+            "|i=10|st=0x40020080|ex=0x00000004|tx=Delete '%1'?"
+            "|i=14|st=0x40020080|ex=0x00000004|tx=Are you sure you want to"
+            "|i=14|st=0x40020080|ex=0x00000004|tx=Move '%1' to the Recycle"
+            "|tx=The file '%1' is a read-" "|tx='%1' is a read-only file"
+            "|tx=The file '%1' is a syste" "|tx='%1' is a system file. W"
+            "|tx=The file 'Tool' is a pro" "|tx='Tool' is a program. Wit"
+            "|tx=The file 'ReadOnly' is a" "|tx='ReadOnly' is a read-onl"
+            "|tx=The file '%1' is a progr" "|tx='%1' is a program. Witho")
+    endif()
     # The bin's menus and the about box: its words are ours (Forever95, the
     # copyright and the licence), its memory and resources this machine's, and
     # its etched line has no WS_EX_STATICEDGE here (PROVISIONAL).
     shots_hold(W12 2 10:11 shots
         REPLACE "|i=5|st=0x40000003|ex=0x00000004|tx=?" "|i=5|st=0x40000003|ex=0x00000004|tx="
-                "|i=6|st=0x5000008C|ex=0x00000004|tx=Microsoft Windows"
-                "|i=6|st=0x5000008C|ex=0x00000004|tx=Windows 95"
-                "|i=7|st=0x5000008C|ex=0x00000004|tx=Windows 95 "
-                "|i=7|st=0x5000008C|ex=0x00000004|tx=Forever95"
-                "|i=8|st=0x50000080|ex=0x00000004|tx=Copyright ? 1981-1996 Mi"
-                "|i=8|st=0x50000080|ex=0x00000004|tx=Copyright ? 2026 Davide "
-                "|i=11|st=0x50000080|ex=0x00000004|tx=User95"
-                "|i=11|st=0x50000080|ex=0x00000004|tx=Apache-2.0 OR LGPL-2.1-o"
+                ${shots_about_words}
                 "|i=13|st=0x50000010|ex=0x00020004|tx=" "|i=13|st=0x50000010|ex=0x00000004|tx="
         MASK "(\\|shotcs\\|f=W62\\|i=1[57]\\|st=0x50000080\\|ex=0x00000004\\|tx=).*$" "\\1*")
     # Seventeen windows (V5): the processes are ours, SHELL.EXE in Explorer's
@@ -8884,21 +8908,10 @@ if(FOREVER95_GUI)
     # hidden only).
     shots_hold(B4 0 10:20 shots
         REGISTRY w95t_shots_b4_reg.txt
-        REPLACE "|tx=This folder already cont" "|tx=This folder already hold"
-                "|tx=Would you like to replac" "|tx=Replace the file that is"
-                "|tx=5 bytes_modified on Frid" "|tx=5 bytes_last changed Fri"
-                "|tx=20 bytes_modified on Fri" "|tx=20 bytes_last changed Fr")
+        REPLACE ${shots_replace_words})
     shots_hold(B5 1 10:21 shots_b5
         SKIP "\\|binf\\|n=INFO\\|"
-        REPLACE "|i=10|st=0x40020080|ex=0x00000004|tx=Are you sure you want to"
-                "|i=10|st=0x40020080|ex=0x00000004|tx=Delete '%1'?"
-                "|i=14|st=0x40020080|ex=0x00000004|tx=Are you sure you want to"
-                "|i=14|st=0x40020080|ex=0x00000004|tx=Move '%1' to the Recycle"
-                "|tx=The file '%1' is a read-" "|tx='%1' is a read-only file"
-                "|tx=The file '%1' is a syste" "|tx='%1' is a system file. W"
-                "|tx=The file 'Tool' is a pro" "|tx='Tool' is a program. Wit"
-                "|tx=The file 'ReadOnly' is a" "|tx='ReadOnly' is a read-onl"
-                "|tx=The file '%1' is a progr" "|tx='%1' is a program. Witho"
+        REPLACE ${shots_special_words}
         MASK "(\\|bytesb\\|f=info\\|at=[0-9]+\\|b=)[0-9A-F]+" "\\1*")
     shots_hold(W22 3 10:22 shots_w22
         SKIP "\\|binf\\|n=INFO\\|"

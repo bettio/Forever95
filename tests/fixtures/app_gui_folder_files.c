@@ -158,6 +158,18 @@ static int starts(const char *text, const char *start)
     return *start == '\0';
 }
 
+/* Whether @p text holds @p part anywhere: a box's words are SHELL32's in a build with its assets. */
+static int holds(const char *text, const char *part)
+{
+    do {
+        if (starts(text, part)) {
+            return 1;
+        }
+    } while (*text++ != '\0');
+
+    return 0;
+}
+
 static void *shown(const char *class_name, const char *caption)
 {
     for (unsigned long waited = 0; waited < WAIT_MS; waited += POLL_MS) {
@@ -317,11 +329,11 @@ static void *type_name(void *list, void *gone, const char *typed)
 static int boxes_answered;
 static int boxes_foreground;
 
-static int box_answered(const char *caption, const char *text_start)
+static int box_answered(const char *caption, const char *text_part)
 {
     void *box = shown("#32770", caption);
     void *child = 0;
-    int said = text_start == 0;
+    int said = text_part == 0;
     char text[160];
 
     if (box != 0) {
@@ -332,7 +344,7 @@ static int box_answered(const char *caption, const char *text_start)
     while (box != 0 && !said && (child = FindWindowExA(box, child, 0, 0)) != 0) {
         text[0] = '\0';
         GetWindowTextA(child, text, sizeof(text));
-        said = starts(text, text_start);
+        said = holds(text, text_part);
     }
     if (box == 0) {
         return 0;

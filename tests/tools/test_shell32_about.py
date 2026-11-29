@@ -135,6 +135,25 @@ def main():
         '#define ABOUT_RESOURCES "Tables:"',
         '#define ABOUT_KB "%s KiB"',
         '#define ABOUT_FREE "%d%% left"',
+        '#define CONFIRM_RECYCLE_ONE "Bin \'%1\'?"',
+        '#define CONFIRM_READ_ONLY "RO \'%1\'. %3"',
+        '#define CONFIRM_SYSTEM "Sys \'%1\'.\\x0A%3"',
+        '#define CONFIRM_PROGRAM "Prog \'%1\'. %3"',
+        '#define CONFIRM_DELETE_ONE "Del \'%1\'?"',
+        '#define CONFIRM_FOLDER "Folder \'%1\' and %3"',
+        '#define CONFIRM_RECYCLE_MANY "Bin %1?"',
+        '#define CONFIRM_DELETE_MANY "Del %1?"',
+        '#define REPLACE_FILE "Has \'%2\'."',
+        '#define REPLACE_READ_ONLY "Has RO \'%2\'."',
+        '#define REPLACE_SYSTEM "Has sys \'%2\'."',
+        '#define REPLACE_THERE "Swap this"',
+        '#define REPLACE_WITH "for that?"',
+        '#define REPLACE_DESCRIBED "%s\\x0A" "changed %s, %s"',
+        '#define CONFIRM_DELETE_IT "Delete it?"',
+        '#define CONFIRM_FOLDER_DELETE "all inside?"',
+        '#define CONFIRM_RECYCLE_IT "Bin it?"',
+        '#define CONFIRM_FOLDER_RECYCLE "bin all inside?"',
+        '#define REPLACE_BYTES "%s B"',
     ])
 
     with tempfile.TemporaryDirectory() as scratch:
@@ -142,10 +161,33 @@ def main():
             return os.path.join(scratch, name)
 
         table = strings({14: "%s KiB", 15: "%d%% left"})
+        completing = {4: table, 5: strings({0: "%s\nchanged %s, %s", 1: "Delete it?",
+                                            2: "all inside?", 3: "Bin it?", 4: "bin all inside?"}),
+                      258: strings({1: "%s B"})}
+        buttons = ([6, 12807, 7, 2], ["&Yes", "Yes to &All", "&No", "Cancel"])
+        confirms = {
+            1011: dialog(buttons[0] + [12291, 12292, 12293, 12294, 12295],
+                         buttons[1] + ["Bin '%1'?", "RO '%1'. %3", "Sys '%1'.\n%3",
+                                       "Prog '%1'. %3", "Del '%1'?"]),
+            1012: dialog(buttons[0] + [12291], buttons[1] + ["Folder '%1' and %3"]),
+            1013: dialog([6, 7, 12291, 12295], ["&Yes", "&No", "Bin %1?", "Del %1?"]),
+            1014: dialog(buttons[0] + [12291, 12292, 12293, 0xFFFF, 0xFFFF, 0xFFFF],
+                         buttons[1] + ["Has '%2'.", "Has RO '%2'.", "Has sys '%2'.", "",
+                                       "Swap this", "for that?"]),
+        }
         with open(path("SHELL32.DLL"), "wb") as out:
-            out.write(pe_of({5: {14352: dialog(IDS, TEXTS)}, 6: {4: table}}))
+            out.write(pe_of({5: {14352: dialog(IDS, TEXTS), **confirms}, 6: completing}))
         with open(path("OTHER.DLL"), "wb") as out:
-            out.write(pe_of({5: {14352: dialog(IDS[1:], TEXTS[1:])}, 6: {4: table}}))
+            out.write(pe_of({5: {14352: dialog(IDS[1:], TEXTS[1:]), **confirms},
+                             6: completing}))
+        one_line = dict(confirms)
+        one_line[1014] = dialog([12291, 12292, 12293, 0xFFFF], ["A", "B", "C", "Swap this"])
+        with open(path("ONELINE.DLL"), "wb") as out:
+            out.write(pe_of({5: {14352: dialog(IDS, TEXTS), **one_line}, 6: completing}))
+        no_program = dict(confirms)
+        no_program[1011] = dialog([12291, 12292, 12293, 12295], ["A", "B", "C", "E"])
+        with open(path("NOPROG.DLL"), "wb") as out:
+            out.write(pe_of({5: {14352: dialog(IDS, TEXTS), **no_program}, 6: completing}))
         with open(path("SYSTEM.DAT"), "wb") as out:
             out.write(registry())
 
@@ -163,6 +205,10 @@ def main():
                 failures.append("the include does not say the template's, the table's and the registry's texts")
         if run(tool, "include", path("OTHER.DLL"), path("REGISTRY"), path("other.inc")) == 0:
             failures.append("a template with other controls was accepted")
+        if run(tool, "include", path("ONELINE.DLL"), path("REGISTRY"), path("other.inc")) == 0:
+            failures.append("a replace box with one line of its own was accepted")
+        if run(tool, "include", path("NOPROG.DLL"), path("REGISTRY"), path("other.inc")) == 0:
+            failures.append("a delete box without a program's headline was accepted")
         if run(tool, "registry", path("OTHER.DLL"), path("x")) == 0:
             failures.append("a file that is not a registry was accepted")
 
