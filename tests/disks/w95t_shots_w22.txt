@@ -2,3 +2,14 @@
 # INFO's header left, the next file DC7 (its crc in the trace's first bininfo line).
 include w95t_shots.txt
 bytes RECYCLED\INFO 0000000000000000070000001801000000000000 time=2026-11-19T10:22 attr=AH
+
+# FIX11\BIN as SHOTSW22 listed it: Long.ABCD, Noext, ReadOnly.txt with no attribute left, then
+# Tool.exe, each made again in that order (a directory keeps its files in the order made).
+drop W95T\FIX11\BIN\ReadOnly.txt
+drop W95T\FIX11\BIN\Tool.exe
+drop W95T\FIX11\BIN\Noext
+drop W95T\FIX11\BIN\Long.ABCD
+fill W95T\FIX11\BIN\Long.ABCD 15 x64 time=1996-08-24T10:30
+fill W95T\FIX11\BIN\Noext 15 x64 time=1996-08-24T10:30
+fill W95T\FIX11\BIN\ReadOnly.txt 15 x64 time=1996-08-24T10:30 attr=
+file W95T\FIX11\BIN\Tool.exe ../../w95tests/REF/OSR2/BIN/Q05TIMER.EXE time=1996-08-24T10:30

@@ -105,9 +105,6 @@
 #define TPM_RIGHTBUTTON 0x0002U
 /* The status bar's first part ends at 144, the second runs to the grip (SW6:shotsbi). */
 #define STATUS_FIRST_PART 144
-/* The Recycle Bin's window opens 210x201 whatever it holds (SB2:37). */
-#define BIN_WIDTH 210
-#define BIN_HEIGHT 201
 
 /* The Recycle Bin's private calls (ADR-229), and what they take and give. */
 #define SHELL_BIN_LIST 0xF019UL
@@ -839,7 +836,21 @@ static void sort_by(Folder *folder, int column, BOOL click)
     SendMessageA(folder->list, LVM_SORTITEMS, (WPARAM) folder, (LPARAM) compare_items);
 }
 
-/* The folder read again and shown anew, in the order it was in (View > Refresh). */
+/* The first item focused, unselected, as a new window's view has it (SW19, SW4). */
+static void focus_first(const Folder *folder)
+{
+    if (SendMessageA(folder->list, LVM_GETITEMCOUNT, 0, 0) > 0) {
+        DWORD first[5] = {0, 0, 0, LVIS_FOCUSED, LVIS_FOCUSED};
+
+        SendMessageA(folder->list, LVM_SETITEMSTATE, 0, (LPARAM) first);
+    }
+}
+
+/*
+ * The folder read again and shown anew, in the order it was in (View >
+ * Refresh), its first item focused again (SHOTSB4 B14, the bin after a
+ * Restore; PROVISIONAL, one item left there).
+ */
 static void reload(Folder *folder)
 {
     /* The bin's folder comes with its first delete: watched from the first re-read after. */
@@ -857,6 +868,7 @@ static void reload(Folder *folder)
     if (folder->sort_column != COLUMN_NAME || folder->sort_reversed) {
         SendMessageA(folder->list, LVM_SORTITEMS, (WPARAM) folder, (LPARAM) compare_items);
     }
+    focus_first(folder);
     show_status(folder);
 }
 
@@ -1474,7 +1486,11 @@ static void fill_bin_menu(const Folder *folder, HMENU file)
     AppendMenuA(file, MF_STRING, COMMAND_CLOSE, "&Close");
 }
 
-/* A bin item's menu: Restore, Cut, Delete, Properties (unmeasured ids: the bar's). */
+/*
+ * A bin item's menu: Restore, Cut, Delete, Properties, Properties the default
+ * and so drawn bold, which makes the menu 106 wide (SHOTSB2's B09; run 11's
+ * SHOTSB4 and SHOTSB5 click Restore at its middle). Unmeasured ids: the bar's.
+ */
 static HMENU bin_item_menu(void)
 {
     HMENU menu = CreatePopupMenu();
@@ -1486,9 +1502,15 @@ static HMENU bin_item_menu(void)
     AppendMenuA(menu, MF_STRING, COMMAND_DELETE, "&Delete");
     AppendMenuA(menu, MF_SEPARATOR, SEPARATOR_ZERO, 0);
     AppendMenuA(menu, ROW_UNBUILT, COMMAND_PROPERTIES, "P&roperties");
-    SetMenuDefaultItem(menu, 0, TRUE);
+    SetMenuDefaultItem(menu, 6, TRUE);
 
     return menu;
+}
+
+static BOOL is_selected(const Folder *folder, int index)
+{
+    return (SendMessageA(folder->list, LVM_GETITEMSTATE, (WPARAM) index, LVIS_SELECTED) &
+            LVIS_SELECTED) != 0;
 }
 
 /*
@@ -1505,12 +1527,16 @@ static void bin_call(Folder *folder, DWORD call)
     }
     request->owner = folder->window;
     request->count = 0;
-    for (int index = 0; index < items && request->count < BIN_ITEMS_MAX; index++) {
-        const FolderItem *item = (const FolderItem *) listview_data(folder->list, index);
+    /* The focused item first, then the others in the list's order (SHOTSB5 back). */
+    int focused = listview_focused(folder->list);
 
-        if (item != 0 &&
-            (SendMessageA(folder->list, LVM_GETITEMSTATE, (WPARAM) index, LVIS_SELECTED) &
-             LVIS_SELECTED) != 0) {
+    for (int pass = 0; pass < 2; pass++) {
+        for (int index = 0; index < items && request->count < BIN_ITEMS_MAX; index++) {
+            const FolderItem *item = (const FolderItem *) listview_data(folder->list, index);
+
+            if (item == 0 || (pass == 0) != (index == focused) || !is_selected(folder, index)) {
+                continue;
+            }
             request->picks[request->count].drive = item->bin_drive;
             request->picks[request->count].index = item->bin_index;
             request->count++;
@@ -1803,12 +1829,6 @@ static void forget(Folder *folder, int index)
             break;
         }
     }
-}
-
-static BOOL is_selected(const Folder *folder, int index)
-{
-    return (SendMessageA(folder->list, LVM_GETITEMSTATE, (WPARAM) index, LVIS_SELECTED) &
-            LVIS_SELECTED) != 0;
 }
 
 /*
@@ -2335,11 +2355,7 @@ static LRESULT WINAPI folder_procedure(HWND window, UINT message, WPARAM wparam,
             SendMessageA(made->list, LVM_SORTITEMS, (WPARAM) made, (LPARAM) compare_items);
         }
         /* The first item has the focus, unselected, and keeps it through a sort (SW19, SW4). */
-        if (SendMessageA(made->list, LVM_GETITEMCOUNT, 0, 0) > 0) {
-            DWORD first[5] = {0, 0, 0, LVIS_FOCUSED, LVIS_FOCUSED};
-
-            SendMessageA(made->list, LVM_SETITEMSTATE, 0, (LPARAM) first);
-        }
+        focus_first(made);
         show_status(made);
         made->change = INVALID_HANDLE_VALUE;
         if (made->kind != FolderDrives) {
@@ -2530,8 +2546,8 @@ HWND folder_window_make(HINSTANCE instance, const FolderOpen *open)
 {
     Folder *folder = HeapAlloc(GetProcessHeap(), 0, sizeof(Folder));
     char *fill_state = (char *) folder;
-    int32_t width = BIN_WIDTH;
-    int32_t height = BIN_HEIGHT;
+    int32_t width = 0;
+    int32_t height = 0;
     int x = CW_USEDEFAULT;
     int y = 0;
     int show = open->show;
@@ -2564,9 +2580,8 @@ HWND folder_window_make(HINSTANCE instance, const FolderOpen *open)
     }
     name_folder(instance, folder);
     fill(folder);
-    if (folder->kind != FolderBin) {
-        folder_text_first_size((DWORD) folder->count, &width, &height);
-    }
+    /* The bin too: three items opened it 210x219, two 210x201 (SHOTSB4 B14; SB2:37). */
+    folder_text_first_size((DWORD) folder->count, &width, &height);
     if (folder_stream_read(folder->key, &stream) && stream.normal.right > stream.normal.left &&
         stream.normal.bottom > stream.normal.top) {
         x = stream.normal.left;

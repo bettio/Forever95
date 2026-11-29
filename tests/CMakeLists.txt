@@ -8877,6 +8877,32 @@ if(FOREVER95_GUI)
         SKIP "\\|kvb\\|f=streams\\|at=60\\|"
         MASK "(\\|kv\\|f=streams\\|k=)[0-9]+" "\\1*"
              "(\\|kvb\\|f=streams\\|at=0\\|b=1C00)[0-9A-F][0-9A-F][0-9A-F][0-9A-F]" "\\1****")
+    # The bin: a restore onto a taken name, the replace box's words ours (B4);
+    # special files' boxes, their words ours, and INFO, whose records are listed
+    # and stamped as this run made them (B5); Shift+Del from the bin,
+    # desktop.ini as ours writes it (W22; Windows 95 rewrites it, 69 bytes and
+    # hidden only).
+    shots_hold(B4 0 10:20 shots
+        REGISTRY w95t_shots_b4_reg.txt
+        REPLACE "|tx=This folder already cont" "|tx=This folder already hold"
+                "|tx=Would you like to replac" "|tx=Replace the file that is"
+                "|tx=5 bytes_modified on Frid" "|tx=5 bytes_last changed Fri"
+                "|tx=20 bytes_modified on Fri" "|tx=20 bytes_last changed Fr")
+    shots_hold(B5 1 10:21 shots_b5
+        SKIP "\\|binf\\|n=INFO\\|"
+        REPLACE "|i=10|st=0x40020080|ex=0x00000004|tx=Are you sure you want to"
+                "|i=10|st=0x40020080|ex=0x00000004|tx=Delete '%1'?"
+                "|i=14|st=0x40020080|ex=0x00000004|tx=Are you sure you want to"
+                "|i=14|st=0x40020080|ex=0x00000004|tx=Move '%1' to the Recycle"
+                "|tx=The file '%1' is a read-" "|tx='%1' is a read-only file"
+                "|tx=The file '%1' is a syste" "|tx='%1' is a system file. W"
+                "|tx=The file 'Tool' is a pro" "|tx='Tool' is a program. Wit"
+                "|tx=The file 'ReadOnly' is a" "|tx='ReadOnly' is a read-onl"
+                "|tx=The file '%1' is a progr" "|tx='%1' is a program. Witho"
+        MASK "(\\|bytesb\\|f=info\\|at=[0-9]+\\|b=)[0-9A-F]+" "\\1*")
+    shots_hold(W22 3 10:22 shots_w22
+        SKIP "\\|binf\\|n=INFO\\|"
+        REPLACE "|binf|n=desktop.ini|a=0x00000002|sz=69" "|binf|n=desktop.ini|a=0x00000022|sz=65")
 
     # Program Manager's DDE under the shell (ADR-230): ExitProgman(1) answered
     # and nothing going (Q98PMX); ShowGroup's show commands each bringing the
