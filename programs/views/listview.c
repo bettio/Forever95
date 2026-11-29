@@ -1333,8 +1333,15 @@ static LRESULT WINAPI edit_procedure(HWND edit, UINT message, WPARAM wparam, LPA
     if (list == 0 || original == 0) {
         return DefWindowProcA(edit, message, wparam, lparam);
     }
-    /* Being closed, it is still an edit, but no key or focus of its ends it again. */
+    /*
+     * Being closed, it is still an edit, but no key or focus of its ends it
+     * again, and the character Enter or Esc made as it ended it, dispatched
+     * by a box its owner shows meanwhile, is not typed into it.
+     */
     if (list->edit != edit) {
+        if (message == WM_CHAR && (wparam == VK_RETURN || wparam == VK_ESCAPE)) {
+            return 0;
+        }
         return CallWindowProcA(original, edit, message, wparam, lparam);
     }
     if (message == WM_KEYDOWN && (wparam == VK_RETURN || wparam == VK_ESCAPE)) {

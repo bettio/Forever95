@@ -54,6 +54,8 @@ static int heard_end_null;
 /* The edit being closed, and whether it was still shown while its owner was told. */
 static HWND ending_edit;
 static int heard_end_shown;
+/* What the closing edit said once the messages posted to it were dispatched. */
+static char heard_end_kept[16];
 static char heard_end_text[16];
 
 #define MK_LBUTTON 0x0001U
@@ -126,6 +128,15 @@ static LRESULT WINAPI frame_procedure(HWND window, UINT message, WPARAM wparam, 
 
             heard_end_null = text == 0;
             heard_end_shown = ending_edit != 0 && IsWindowVisible(ending_edit);
+            if (ending_edit != 0) {
+                MSG posted;
+
+                while (PeekMessageA(&posted, ending_edit, 0, 0, PM_REMOVE)) {
+                    DispatchMessageA(&posted);
+                }
+                heard_end_kept[0] = '\0';
+                GetWindowTextA(ending_edit, heard_end_kept, sizeof(heard_end_kept));
+            }
             for (; text != 0 && text[index] != '\0' && index < 15; index++) {
                 heard_end_text[index] = text[index];
             }
@@ -513,9 +524,14 @@ static void labels(HINSTANCE instance, HWND frame)
     }
     SetWindowTextA(edit, "Gamma");
     ending_edit = edit;
+    /* Enter's character, as TranslateMessage posts it before the key is dispatched. */
+    PostMessageA(edit, WM_CHAR, VK_RETURN, 1);
     SendMessageA(edit, WM_KEYDOWN, VK_RETURN, 1);
-    /* Still shown while its owner was told, gone once the owner has answered (W34). */
-    if (heard_end_shown && !IsWindow(edit)) {
+    /*
+     * Still shown while its owner was told, Enter's character kept out of it,
+     * gone once the owner has answered (W34).
+     */
+    if (heard_end_shown && same_words(heard_end_kept, "Gamma") && !IsWindow(edit)) {
         checks |= APP_VIEWS_LABEL_KEPT;
     }
     ending_edit = 0;
