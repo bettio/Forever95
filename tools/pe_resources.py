@@ -6,12 +6,16 @@
 
   pe_resources.py icons FILE GROUP_ID OUT.ico
   pe_resources.py bitmap FILE BITMAP_ID OUT.bmp
+  pe_resources.py strip FILE OUT.bmp BITMAP_ID...
 
 An icon group becomes an .ico holding every picture the group lists, for
 LoadImageA to choose among. A bitmap becomes a .bmp whose RLE4 or RLE8 runs
 are decoded into plain rows: Windows 95's shell keeps its banner and its
 pictures compressed, and the resource compiler and the kernel take them
-plain.
+plain. A strip lays bitmaps of one height side by side, in the order
+given, as one 8-bit .bmp whose palette holds the colours of all of them:
+COMCTL32's two toolbar strips, whose palettes differ, as a folder window
+lines its buttons' pictures up.
 """
 
 import os
@@ -129,7 +133,53 @@ def bitmap_file(image, number):
         palette + pixels
 
 
+def strip_file(image, numbers):
+    """Bitmaps @p numbers side by side, as one 8-bit .bmp whose palette holds both of theirs."""
+    rows = None
+    palette = []
+    for number in numbers:
+        plain = bitmap_file(image, number)
+        start = struct.unpack_from("<I", plain, 10)[0]
+        size, width, height, _, bits = struct.unpack_from("<IiiHH", plain, 14)
+        if bits not in (4, 8) or height <= 0:
+            fail("bitmap %d: a strip joins 4- and 8-bit pictures kept bottom-up" % number)
+        colours = plain[14 + size:start]
+        if rows is None:
+            rows = [bytearray() for _ in range(height)]
+        elif height != len(rows):
+            fail("bitmap %d: not the first one's height" % number)
+        stride = ((width * bits + 31) // 32) * 4
+        for y, row in enumerate(rows):
+            packed = plain[start + y * stride:start + (y + 1) * stride]
+            for x in range(width):
+                if bits == 8:
+                    value = packed[x]
+                else:
+                    value = packed[x // 2] >> 4 if x % 2 == 0 else packed[x // 2] & 0x0F
+                if 4 * value + 4 > len(colours):
+                    fail("bitmap %d: colour %d past its palette" % (number, value))
+                colour = bytes(colours[4 * value:4 * value + 3]) + b"\0"
+                if colour not in palette:
+                    palette.append(colour)
+                row.append(palette.index(colour))
+    width = len(rows[0])
+    stride = (width + 3) & ~3
+    pixels = b"".join(bytes(row) + bytes(stride - len(row)) for row in rows)
+    header = struct.pack("<IiiHHIIiiII", 40, width, len(rows), 1, 8, BI_RGB, len(pixels), 0, 0,
+                         len(palette), 0)
+    start = 14 + len(header) + 4 * len(palette)
+    return b"BM" + struct.pack("<IHHI", start + len(pixels), 0, 0, start) + header + \
+        b"".join(palette) + pixels
+
+
 def main():
+    if len(sys.argv) >= 5 and sys.argv[1] == "strip":
+        with open(sys.argv[2], "rb") as source:
+            image = shell32_about.Image(source.read())
+        made = strip_file(image, [int(number) for number in sys.argv[4:]])
+        with open(sys.argv[3], "wb") as target:
+            target.write(made)
+        return
     if len(sys.argv) != 5 or sys.argv[1] not in ("icons", "bitmap"):
         print(__doc__, file=sys.stderr)
         sys.exit(2)

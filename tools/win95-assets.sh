@@ -109,7 +109,8 @@ python3 -I "$root/tools/ne_resources.py" icons "$out/console/WINOA386.MOD" 2 \
 # menu's rows (20-22, 24, 25, 28), the folders and documents of its cascades
 # (4, 1), Settings' Taskbar (40) and the arrow a shortcut's picture has (30); and
 # Explorer's Start button logo and Start menu banner, BITMAPs 143 and 157
-# (tools/pe_resources.py).
+# (tools/pe_resources.py); and the folder windows' toolbar pictures, COMCTL32's
+# standard and view strips (BITMAPs 120 and 124) side by side.
 mkdir -p "$out/shell"
 MTOOLS_SKIP_CHECK=1 mcopy -o -n -i "$image@@32256" ::/WINDOWS/EXPLORER.EXE "$out/shell/EXPLORER.EXE"
 python3 -I "$root/tools/pe_resources.py" icons "$out/shell/EXPLORER.EXE" 100 "$out/shell/computer.ico"
@@ -121,11 +122,15 @@ for pair in $shell_icons; do
 done
 python3 -I "$root/tools/pe_resources.py" bitmap "$out/shell/EXPLORER.EXE" 143 "$out/shell/logo.bmp"
 python3 -I "$root/tools/pe_resources.py" bitmap "$out/shell/EXPLORER.EXE" 157 "$out/shell/banner.bmp"
+MTOOLS_SKIP_CHECK=1 mcopy -o -n -i "$image@@32256" ::/WINDOWS/SYSTEM/COMCTL32.DLL \
+    "$registry/COMCTL32.DLL"
+python3 -I "$root/tools/pe_resources.py" strip "$registry/COMCTL32.DLL" "$out/shell/toolbar.bmp" \
+    120 124
 (
     cd "$out/shell"
     sha256sum EXPLORER.EXE computer.ico
     for pair in $shell_icons; do sha256sum "${pair%%:*}.ico"; done
-    sha256sum logo.bmp banner.bmp
+    sha256sum logo.bmp banner.bmp toolbar.bmp
 ) >"$out/shell/MANIFEST"
 
 echo "win95-assets: wrote $out"

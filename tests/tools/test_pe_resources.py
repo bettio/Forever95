@@ -4,7 +4,8 @@
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 """Holds tools/pe_resources.py to an executable made here: an icon group of two
 pictures, written out as an .ico, and a bitmap whose RLE4 runs use every kind
-of run, written out plain.
+of run, written out plain; then that bitmap and a plain one of another
+palette side by side as an 8-bit strip, and one of another height refused.
 
   test_pe_resources.py TOOLS_DIR
 """
@@ -49,6 +50,29 @@ def bitmap():
     return header + palette + RUNS
 
 
+def other(height):
+    """A plain 2-pixel-wide 4-bit bitmap, indexes 1 and 2 on every row, its palette reversed."""
+    header = struct.pack("<IiiHHIIiiII", 40, 2, height, 1, 4, 0, 4 * height, 0, 0, 0, 0)
+    return header + bytes(255 - value for value in range(64)) + bytes([0x12, 0, 0, 0]) * height
+
+
+def colour(palette, index):
+    return bytes(palette[4 * index:4 * index + 3])
+
+
+def strip_rows():
+    """The strip of bitmaps 7 and 8 as 24-bit rows, bottom row first."""
+    first = bytes(range(64))
+    second = bytes(255 - value for value in range(64))
+    rows = []
+    for packed in (PLAIN[0:3], PLAIN[4:7], PLAIN[8:11]):
+        indexes = [nibble for byte in packed for nibble in (byte >> 4, byte & 0x0F)]
+        row = b"".join(colour(first, index) for index in indexes)
+        row += colour(second, 1) + colour(second, 2)
+        rows.append(row)
+    return b"".join(rows)
+
+
 def run(tool, *arguments):
     return subprocess.run([sys.executable, "-I", tool] + list(arguments),
                           capture_output=True).returncode
@@ -57,8 +81,8 @@ def run(tool, *arguments):
 def main():
     tool = os.path.join(sys.argv[1], "pe_resources.py")
     failed = []
-    resources = {RT_BITMAP: {7: bitmap()}, RT_ICON: {1: SMALL, 2: LARGE},
-                 RT_GROUP_ICON: {5: group()}}
+    resources = {RT_BITMAP: {7: bitmap(), 8: other(3), 9: other(2)},
+                 RT_ICON: {1: SMALL, 2: LARGE}, RT_GROUP_ICON: {5: group()}}
     with tempfile.TemporaryDirectory() as directory:
         image = os.path.join(directory, "TEST.DLL")
         with open(image, "wb") as out:
@@ -91,6 +115,23 @@ def main():
                 failed.append("the .bmp's palette")
             if data[start:] != PLAIN:
                 failed.append("the runs decoded: %s" % data[start:].hex())
+
+        if run(tool, "strip", image, picture, "7", "8") != 0:
+            failed.append("the strip was not written")
+        else:
+            data = open(picture, "rb").read()
+            start = struct.unpack_from("<I", data, 10)[0]
+            width, height, _, bits = struct.unpack_from("<iiHH", data, 18)
+            used = struct.unpack_from("<I", data, 46)[0]
+            if (width, height, bits) != (8, 3, 8) or start != 54 + 4 * used:
+                failed.append("the strip's headers")
+            palette = data[54:start]
+            shown = b"".join(colour(palette, index) for index in data[start:])
+            if shown != strip_rows():
+                failed.append("the strip's pixels: %s" % shown.hex())
+
+        if run(tool, "strip", image, picture, "7", "9") == 0:
+            failed.append("bitmaps of two heights were joined")
 
         if run(tool, "icons", image, "6", icon) == 0:
             failed.append("a group that is not there was written")
