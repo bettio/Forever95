@@ -75,6 +75,8 @@ typedef struct
     BinPick picks[4];
 } BinRequest;
 
+__declspec(dllimport) int __stdcall GetDlgCtrlID(void *hWnd);
+__declspec(dllimport) void *__stdcall GetWindow(void *hWnd, unsigned int uCmd);
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 __declspec(dllimport) void *__stdcall CreateFileA(const char *lpFileName,
                                                  unsigned long dwDesiredAccess,
@@ -124,6 +126,7 @@ __declspec(dllimport) long __stdcall RegQueryValueExA(void *hKey, const char *lp
                                                      unsigned long *lpcbData);
 __declspec(dllimport) long __stdcall RegCloseKey(void *hKey);
 
+#define GW_CHILD 5U
 #define FILE_ATTRIBUTE_READONLY 0x01UL
 #define FILE_ATTRIBUTE_ARCHIVE 0x20UL
 #define GENERIC_READ 0x80000000UL
@@ -197,6 +200,18 @@ static unsigned long size_of(const char *path)
     return size;
 }
 
+/* Recycled with SHELL32's confirmations, which the answerer answers. */
+static int recycle_asked(const char *path)
+{
+    SHFILEOPSTRUCTA operation = {0};
+
+    operation.wFunc = FO_DELETE;
+    operation.pFrom = path;
+    operation.fFlags = FOF_ALLOWUNDO;
+
+    return SHFileOperationA(&operation) == 0;
+}
+
 static int recycle(const char *path)
 {
     SHFILEOPSTRUCTA operation = {0};
@@ -237,6 +252,8 @@ static volatile int answering = 1;
 static volatile int answered;
 static char answered_text[160];
 static volatile int replace_seen;
+static volatile int special_seen;
+static volatile int special_right;
 static volatile int replace_right;
 
 #define SPI_SETWORKAREA 47U
@@ -289,6 +306,27 @@ static int replace_laid_out(void *box)
            frame.top == (WORK_HEIGHT - REPLACE_HEIGHT) / 2;
 }
 
+/*
+ * A read-only file's box as Windows 95 lays it out (SHOTSB5 B17): its buttons
+ * first, then the icon 12304 and five headlines, the read-only one shown; the
+ * buttons 12 below it and the box 87 higher than it.
+ */
+static int special_laid_out(void *box)
+{
+    void *first = GetWindow(box, GW_CHILD);
+    BOX_RECT line;
+    BOX_RECT yes;
+    BOX_RECT frame;
+
+    return first != 0 && GetDlgCtrlID(first) == 6 && GetDlgItem(box, 12304) != 0 &&
+           GetDlgItem(box, 12291) != 0 && !shown(box, 12291) && shown(box, 12292) &&
+           GetDlgItem(box, 12293) != 0 && !shown(box, 12293) && GetDlgItem(box, 12294) != 0 &&
+           !shown(box, 12294) && GetDlgItem(box, 12295) != 0 && !shown(box, 12295) &&
+           GetWindowRect(GetDlgItem(box, 12292), &line) &&
+           GetWindowRect(GetDlgItem(box, 6), &yes) && GetWindowRect(box, &frame) &&
+           yes.top == line.bottom + 12 && frame.bottom - frame.top == line.bottom - line.top + 87;
+}
+
 static unsigned long __stdcall answerer(void *parameter)
 {
     void *last = 0;
@@ -308,6 +346,10 @@ static unsigned long __stdcall answerer(void *parameter)
                 if (begins(caption, "Confirm File Replace")) {
                     replace_seen++;
                     replace_right = replace_laid_out(box);
+                }
+                if (begins(caption, "Confirm File Delete") && GetDlgItem(box, 12292) != 0) {
+                    special_seen++;
+                    special_right = special_laid_out(box);
                 }
                 answered++;
             }
@@ -510,6 +552,13 @@ void mainCRTStartup(void)
                 checks |= APP_BIN_VERBS_READ_ONLY;
             }
         }
+    }
+
+    /* A read-only file recycled with the confirmations: its box laid out as Windows 95's. */
+    if (make_file("C:\\BIN\\EIGHT.TXT", 8) &&
+        SetFileAttributesA("C:\\BIN\\EIGHT.TXT", FILE_ATTRIBUTE_READONLY) &&
+        recycle_asked("C:\\BIN\\EIGHT.TXT\0") && special_seen == 1 && special_right) {
+        checks |= APP_BIN_VERBS_SPECIAL_BOX;
     }
 
     answering = 0;

@@ -37,6 +37,10 @@
 #define FOF_FILESONLY 0x0080U
 
 #define FILE_ATTRIBUTE_READONLY 0x01U
+#define SWP_NOSIZE 0x0001U
+#define SWP_NOMOVE 0x0002U
+#define SWP_NOZORDER 0x0004U
+#define SWP_NOACTIVATE 0x0010U
 #define FILE_ATTRIBUTE_SYSTEM 0x04U
 #define STM_SETICON 0x0170U
 #define FILE_ATTRIBUTE_ARCHIVE 0x20U
@@ -397,6 +401,59 @@ typedef enum
     BoxReadOnly
 } op_box_t;
 
+/* The headlines a program's or a read-only file's box has, one shown (SHOTSB5 B16, B17). */
+#define SPECIAL_DELETE 12291U
+#define SPECIAL_READ_ONLY 12292U
+#define SPECIAL_SYSTEM 12293U
+#define SPECIAL_PROGRAM 12294U
+#define SPECIAL_RECYCLE 12295U
+#define SPECIAL_ICON 12304U
+/* Its buttons go this far below the headline shown, and the box ends this far below them. */
+#define SPECIAL_BUTTONS_BELOW 12
+#define SPECIAL_BOTTOM_BELOW 11
+
+/*
+ * Once made: its buttons under the headline shown and the box ended under
+ * them, in pixels, its top where DS_CENTER put it for the template's height
+ * (SHOTSB5: B16's program headline 85 high, buttons at 113, the box 172;
+ * B17's read-only one 65, 93, 152).
+ */
+static void special_made(const GuiCall *call, uint32_t box, void *context)
+{
+    static const uint32_t buttons[4] = {IDYES, ID_YES_TO_ALL, IDNO, IDCANCEL};
+    const GuiWindow *frame = user32_window(box);
+    const GuiWindow *line = user32_window(user32_dialog_item(box, *(const uint32_t *) context));
+    int32_t height = 0;
+
+    if (frame == NULL || line == NULL) {
+        return;
+    }
+
+    int32_t top = line->window.bottom - frame->client.top + SPECIAL_BUTTONS_BELOW;
+
+    for (uint32_t index = 0; index < 4; index++) {
+        uint32_t button = user32_dialog_item(box, buttons[index]);
+        const GuiWindow *window = user32_window(button);
+
+        if (window == NULL) {
+            continue;
+        }
+        height = window->window.bottom - window->window.top;
+        (void) user32_set_window_pos(call, button, 0, window->window.left - frame->client.left, top,
+                                     0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+    frame = user32_window(box);
+    if (frame != NULL) {
+        int32_t outer = (frame->client.top - frame->window.top) + top + height +
+                        SPECIAL_BOTTOM_BELOW + (frame->window.bottom - frame->client.bottom);
+
+        (void) user32_set_window_pos(call, box, 0, 0, 0, frame->window.right - frame->window.left,
+                                     outer, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+}
+
+static const User32BoxHandler special_handler = {special_made, NULL};
+
 /*
  * The delete boxes as Windows 95 lays them out: centred on the screen, Yes the
  * default, the buttons shown taking the last places. The words are mine in the
@@ -452,14 +509,19 @@ static uint32_t confirm(const OpState *state, op_box_t kind, bool recycle, const
 
     int16_t buttons_y = kind == BoxMany ? 43 : 64;
     int16_t width = 275;
-    User32BoxItem items[6];
+    User32BoxItem items[10];
     uint32_t count_items = 0;
+    uint32_t hidden = 0;
+    uint32_t icon_item = 0;
+    uint32_t headline = kind == BoxProgram ? SPECIAL_PROGRAM : SPECIAL_READ_ONLY;
 
-    items[count_items++] = (User32BoxItem) {"STATIC", 0xFFFFU, 10, 10, 18, 20, 0x0003U, ""};
-    items[count_items++] = (User32BoxItem) {
-        "STATIC", 12291U, 41, kind == BoxMany ? 14 : 10, 220, kind == BoxMany ? 24 : 40,
-        0x0080U,  text};
     if (four) {
+        /*
+         * A program's or a read-only file's box: the buttons first, the icon,
+         * then five headlines of which only the file's own shows (SHOTSB5 B16,
+         * B17); the others keep words of their own, a name's place left in
+         * them.
+         */
         items[count_items++] =
             (User32BoxItem) {"BUTTON", IDYES, 41, buttons_y, 53, 14, 0x00010001U, "&Yes"};
         items[count_items++] = (User32BoxItem) {"BUTTON",    ID_YES_TO_ALL, 99, buttons_y, 53, 14,
@@ -468,7 +530,53 @@ static uint32_t confirm(const OpState *state, op_box_t kind, bool recycle, const
             (User32BoxItem) {"BUTTON", IDNO, 157, buttons_y, 53, 14, 0x00010000U, "&No"};
         items[count_items++] =
             (User32BoxItem) {"BUTTON", IDCANCEL, 215, buttons_y, 53, 14, 0x00010000U, "Cancel"};
+        icon_item = count_items;
+        items[count_items++] =
+            (User32BoxItem) {"STATIC", SPECIAL_ICON, 10, 10, 18, 20, 0x0003U, ""};
+        items[count_items++] = (User32BoxItem) {"STATIC",    SPECIAL_DELETE, 41, 10, 220, 28,
+                                                0x00020080U, "Delete '%1'?"};
+        items[count_items++] = (User32BoxItem) {
+            "STATIC",
+            SPECIAL_READ_ONLY,
+            41,
+            10,
+            220,
+            40,
+            0x00020080U,
+            headline == SPECIAL_READ_ONLY ? text
+                                          : "'%1' is a read-only file. Delete it all the same?"};
+        items[count_items++] = (User32BoxItem) {"STATIC",
+                                                SPECIAL_SYSTEM,
+                                                41,
+                                                10,
+                                                220,
+                                                52,
+                                                0x00020080U,
+                                                "'%1' is a system file. Without it, Windows or a "
+                                                "program may not work. Delete it all the same?"};
+        items[count_items++] = (User32BoxItem) {
+            "STATIC",
+            SPECIAL_PROGRAM,
+            41,
+            10,
+            220,
+            52,
+            0x00020080U,
+            headline == SPECIAL_PROGRAM ? text
+                                        : "'%1' is a program. Without it, it cannot be run, and "
+                                          "some documents may not open. Delete it all the same?"};
+        items[count_items++] = (User32BoxItem) {"STATIC",    SPECIAL_RECYCLE,
+                                                41,          10,
+                                                220,         28,
+                                                0x00020080U, "Move '%1' to the Recycle Bin?"};
+        for (uint32_t index = icon_item + 1; index < count_items; index++) {
+            hidden |= items[index].id != headline ? 1U << index : 0U;
+        }
     } else {
+        items[count_items++] = (User32BoxItem) {"STATIC", 0xFFFFU, 10, 10, 18, 20, 0x0003U, ""};
+        items[count_items++] = (User32BoxItem) {
+            "STATIC", 12291U, 41, kind == BoxMany ? 14 : 10, 220, kind == BoxMany ? 24 : 40,
+            0x0080U,  text};
         int16_t yes_x = kind == BoxMany ? 147 : 157;
         int16_t no_x = kind == BoxMany ? 210 : 215;
         int16_t button = kind == BoxMany ? 58 : 53;
@@ -492,10 +600,13 @@ static uint32_t confirm(const OpState *state, op_box_t kind, bool recycle, const
         .style = 0x90C80AC4U,
         .items = items,
         .count = count_items,
-        .icon_item = 0,
+        .hidden = hidden,
+        .icon_item = icon_item,
         .icon = user32_icon_from_system_picture(call, picture, 32),
         .default_id = IDYES,
         .focus_id = IDYES,
+        .handler = four ? &special_handler : NULL,
+        .context = &headline,
     };
 
     DWORD owner = user32_window(state->owner) != NULL ? state->owner : 0;

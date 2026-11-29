@@ -1636,6 +1636,7 @@
 #define APP_BIN_VERBS_ONE 0x0040
 #define APP_BIN_VERBS_REPLACE_BOX 0x0080
 #define APP_BIN_VERBS_READ_ONLY 0x0100
+#define APP_BIN_VERBS_SPECIAL_BOX 0x0200
 
 /*
  * dll.system_ordinals, one bit per check the program importing the other system DLLs by

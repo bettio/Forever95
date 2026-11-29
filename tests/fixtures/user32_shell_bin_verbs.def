@@ -9,3 +9,5 @@ GetDlgItem@8
 GetWindowRect@8
 GetWindowTextA@12
 SystemParametersInfoA@16
+GetWindow@8
+GetDlgCtrlID@4

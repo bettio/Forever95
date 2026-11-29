@@ -13596,6 +13596,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: bin_verbs_one PASS"
             "CHECK: bin_verbs_replace_box PASS"
             "CHECK: bin_verbs_read_only PASS"
+            "CHECK: bin_verbs_special_box PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"
