@@ -743,6 +743,16 @@
 #define APP_GUI_CURSORS 0x1000
 
 /*
+ * The gui.class_module test (comdlg32): a local class is its module's, so a
+ * DLL may register a name its program registered too, and a global class of
+ * the name serves a module that registered none (ADR-236).
+ */
+#define APP_CLASS_MODULE_BOTH 0x0001
+#define APP_CLASS_MODULE_OWN 0x0002
+#define APP_CLASS_MODULE_INFO 0x0004
+#define APP_CLASS_MODULE_GLOBAL 0x0008
+
+/*
  * The gui.messages test (TG22): messages come out in Windows 95's order, and
  * timers, TIMERPROCs and a post from another thread behave as it measured
  * (Q04QUIT, Q05TIMER).

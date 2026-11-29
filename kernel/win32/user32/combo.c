@@ -324,7 +324,8 @@ static uint32_t create_part(const GuiCall *call, uint32_t hwnd, const char *clas
 {
     User32Create request = {
         .ex_style = ex_style,
-        .window_class = gui_class_find(&user32_desktop()->classes, call->context.pid, class_name),
+        .window_class =
+            gui_class_find(&user32_desktop()->classes, call->context.pid, class_name, 0),
         .style = style,
         .x = rect.left,
         .y = rect.top,

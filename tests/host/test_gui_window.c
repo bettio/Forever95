@@ -52,19 +52,20 @@ static void test_class_scope(void)
 
     host_expect_u32("a new name gets the first atom no class holds", own, atom + 1U);
 
-    const GuiClass *found = gui_class_find(&classes, PID_A, "w95T_u09");
+    const GuiClass *found = gui_class_find(&classes, PID_A, "w95T_u09", 0);
 
     host_expect("found in any case", found != NULL && found->wndproc == 0x401000 &&
                                          found->owner_pid == PID_A && found->atom == atom);
-    host_expect("by its atom", gui_class_find_atom(&classes, PID_A, atom) == found);
-    host_expect("not by another process's atom", gui_class_find_atom(&classes, PID_A, own) == NULL);
-    host_expect("a name nobody registered", gui_class_find(&classes, PID_A, "OTHER") == NULL);
+    host_expect("by its atom", gui_class_find_atom(&classes, PID_A, atom, 0) == found);
+    host_expect("not by another process's atom",
+                gui_class_find_atom(&classes, PID_A, own, 0) == NULL);
+    host_expect("a name nobody registered", gui_class_find(&classes, PID_A, "OTHER", 0) == NULL);
     host_expect_u32("an empty name is refused", gui_class_register(&classes, PID_A, "", &entry), 0);
 
     host_expect_u32("three live", gui_class_live(&classes), 3);
     host_expect_u32("the process's one goes", gui_class_release_owner(&classes, PID_A), 1);
-    host_expect("and only it", gui_class_find(&classes, PID_A, "W95T_U09") == NULL &&
-                                   gui_class_find(&classes, PID_B, "W95T_U09") != NULL);
+    host_expect("and only it", gui_class_find(&classes, PID_A, "W95T_U09", 0) == NULL &&
+                                   gui_class_find(&classes, PID_B, "W95T_U09", 0) != NULL);
     host_expect_u32("a new name never takes an atom a live class holds",
                     gui_class_register(&classes, PID_A, "OTHER", &entry), atom + 2U);
     host_expect_u32("the name is free again, with the atom it still has",
@@ -83,20 +84,73 @@ static void test_system_classes(void)
 
     host_expect("the system registers BUTTON", button != 0);
     host_expect("any process finds it, in any case",
-                gui_class_find(&classes, PID_A, "button") != NULL &&
-                    gui_class_find(&classes, PID_B, "Button")->wndproc == 0xBFF60100);
-    host_expect("by its atom too", gui_class_find_atom(&classes, PID_A, button) != NULL);
+                gui_class_find(&classes, PID_A, "button", 0) != NULL &&
+                    gui_class_find(&classes, PID_B, "Button", 0)->wndproc == 0xBFF60100);
+    host_expect("by its atom too", gui_class_find_atom(&classes, PID_A, button, 0) != NULL);
     host_expect_u32("it is not a process's", gui_class_live(&classes), 0);
 
     host_expect("a process may register the name",
                 gui_class_register(&classes, PID_A, "BUTTON", &own) != 0);
-    host_expect("and gets its own", gui_class_find(&classes, PID_A, "BUTTON")->wndproc == 0x401000);
+    host_expect("and gets its own",
+                gui_class_find(&classes, PID_A, "BUTTON", 0)->wndproc == 0x401000);
     host_expect("while others keep the system's",
-                gui_class_find(&classes, PID_B, "BUTTON")->wndproc == 0xBFF60100);
+                gui_class_find(&classes, PID_B, "BUTTON", 0)->wndproc == 0xBFF60100);
 
     gui_class_release_owner(&classes, PID_A);
     host_expect("the system's outlives the process",
-                gui_class_find(&classes, PID_A, "BUTTON")->wndproc == 0xBFF60100);
+                gui_class_find(&classes, PID_A, "BUTTON", 0)->wndproc == 0xBFF60100);
+}
+
+/*
+ * Within a process a local class is its module's: COMDLG32 and the program
+ * may each register SysListView32, beside COMCTL32's global one.
+ */
+static void test_class_modules(void)
+{
+    GuiClass program = describe(0x401000);
+    GuiClass comdlg32 = describe(0x7FE91000);
+    GuiClass comctl32 = describe(0xBF701000);
+
+    program.instance = 0x00400000;
+    comdlg32.instance = 0x7FE90000;
+    comctl32.instance = 0xBF700000;
+    comctl32.style = GUI_CLASS_GLOBAL;
+
+    memset(&classes, 0, sizeof(classes));
+
+    uint16_t atom = gui_class_register(&classes, PID_A, "SysListView32", &program);
+
+    host_expect("the program's class registers", atom != 0);
+    host_expect_u32("a DLL of the process registers the name for itself, under the same atom",
+                    gui_class_register(&classes, PID_A, "SYSLISTVIEW32", &comdlg32), atom);
+    host_expect_u32("the same module twice is refused",
+                    gui_class_register(&classes, PID_A, "SysListView32", &comdlg32), 0);
+    host_expect_u32("a global class of the name registers beside them",
+                    gui_class_register(&classes, PID_A, "SysListView32", &comctl32), atom);
+    GuiClass second_global = comctl32;
+
+    second_global.instance = 0x20000000;
+    host_expect_u32("a second global one is refused, whatever its module",
+                    gui_class_register(&classes, PID_A, "SysListView32", &second_global), 0);
+
+    host_expect("each module finds its own",
+                gui_class_find(&classes, PID_A, "syslistview32", 0x00400000)->wndproc == 0x401000 &&
+                    gui_class_find(&classes, PID_A, "SysListView32", 0x7FE90000)->wndproc ==
+                        0x7FE91000);
+    host_expect("by the atom too",
+                gui_class_find_atom(&classes, PID_A, atom, 0x7FE90000)->wndproc == 0x7FE91000);
+    host_expect("another module gets the global one",
+                gui_class_find(&classes, PID_A, "SysListView32", 0x10000000)->wndproc ==
+                    0xBF701000);
+    host_expect("a class to change is the module's",
+                gui_class_owned(&classes, PID_A, atom, 0x7FE90000)->wndproc == 0x7FE91000);
+    host_expect("not another process's",
+                gui_class_find(&classes, PID_B, "SysListView32", 0x00400000) == NULL);
+
+    memset(&classes, 0, sizeof(classes));
+    (void) gui_class_register(&classes, PID_A, "SysListView32", &comdlg32);
+    host_expect("with no global one, another module finds a local one (PROVISIONAL)",
+                gui_class_find(&classes, PID_A, "SysListView32", 0)->wndproc == 0x7FE91000);
 }
 
 static void test_class_full(void)
@@ -900,6 +954,7 @@ void test_gui_window(void)
 {
     test_class_scope();
     test_system_classes();
+    test_class_modules();
     test_class_full();
     test_window_handles();
     test_slot_reuse();

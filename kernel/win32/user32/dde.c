@@ -130,7 +130,8 @@ static uint32_t make_window(const GuiCall *call, const char *class_name, uint32_
                             uint32_t parent)
 {
     User32Create request = {
-        .window_class = gui_class_find(&user32_desktop()->classes, call->context.pid, class_name),
+        .window_class = gui_class_find(&user32_desktop()->classes, call->context.pid, class_name,
+                                       USER32_IMAGE_BASE),
         .style = style,
         .parent = parent,
         .instance = USER32_IMAGE_BASE,

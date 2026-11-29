@@ -146,8 +146,8 @@ static bool class_matches(const GuiWindow *window, const FindClass *wanted)
         return window->class_atom == wanted->atom;
     }
 
-    const GuiClass *window_class =
-        gui_class_find_atom(&user32_desktop()->classes, window->owner_pid, window->class_atom);
+    const GuiClass *window_class = gui_class_find_atom(
+        &user32_desktop()->classes, window->owner_pid, window->class_atom, window->class_instance);
 
     return window_class != NULL && same_text(window_class->name, wanted->name);
 }
@@ -664,7 +664,8 @@ BOOL WINAPI u32_EnumThreadWindows(DWORD dwThreadId, DWORD lpfn, LONG lParam)
 
 static const GuiClass *class_of(const GuiWindow *window)
 {
-    return gui_class_find_atom(&user32_desktop()->classes, window->owner_pid, window->class_atom);
+    return gui_class_find_atom(&user32_desktop()->classes, window->owner_pid, window->class_atom,
+                               window->class_instance);
 }
 
 /* Where in a class a GCL_ index's value is kept, or GCL_NONE. */
@@ -786,9 +787,10 @@ DWORD WINAPI u32_SetClassLongA(DWORD hWnd, LONG nIndex, LONG dwNewLong)
     gui_gateway_enter(&call, GuiOpWindowLong);
 
     const GuiWindow *window = user32_window(hWnd);
-    GuiClass *window_class = window != NULL ? gui_class_owned(&user32_desktop()->classes,
-                                                              call.context.pid, window->class_atom)
-                                            : NULL;
+    GuiClass *window_class = window != NULL
+                                 ? gui_class_owned(&user32_desktop()->classes, call.context.pid,
+                                                   window->class_atom, window->class_instance)
+                                 : NULL;
     size_t offset = class_long_offset(nIndex);
 
     bool mine = window != NULL && window_class != NULL && window->owner_pid == call.context.pid;

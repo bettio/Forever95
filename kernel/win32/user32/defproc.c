@@ -959,7 +959,8 @@ static uint32_t on_setcursor(const GuiCall *call, const GuiWindow *window, uint3
     }
     if (hit == HTCLIENT) {
         const GuiClass *window_class =
-            gui_class_find_atom(&user32_desktop()->classes, window->owner_pid, window->class_atom);
+            gui_class_find_atom(&user32_desktop()->classes, window->owner_pid, window->class_atom,
+                                window->class_instance);
 
         if (wparam == window->hwnd && window_class != NULL && window_class->cursor != 0) {
             user32_set_cursor(call, window_class->cursor);

@@ -1,0 +1,5 @@
+LIBRARY CLSMOD.DLL
+EXPORTS
+ClassModuleRegister@0
+ClassModuleWindow@0
+ClassModuleProcedure@0

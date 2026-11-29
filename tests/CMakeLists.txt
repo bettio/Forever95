@@ -9883,6 +9883,41 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A local class is its module's (ADR-236): the program and CLSMOD.DLL each
+    # register SAMECLASS and get their own; a global one serves the others.
+    forever95_build_pe_library(
+        NAME CLSMOD.DLL
+        SOURCE lib_class_module.c
+        EXPORTS lib_class_module.def
+        DEF kernel32_class_module_lib.def
+        LIBRARIES user32_class_module_lib.def
+        OUT_VARIABLE class_module_library)
+    forever95_build_pe_fixture(
+        NAME app_class_module
+        SOURCE app_class_module.c
+        DEF kernel32_class_module.def
+        LIBRARIES user32_class_module.def lib_class_module_app.def
+        PROFILE minimal
+        OUT_VARIABLE class_module_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.class_module
+        APP "${class_module_fixture}"
+        LIBRARIES "${class_module_library}"
+        LABELS "gui;win32;dll"
+        EXPECT
+            "TEST_BEGIN: gui.class_module"
+            "CHECK: class_module_both PASS"
+            "CHECK: class_module_own PASS"
+            "CHECK: class_module_info PASS"
+            "CHECK: class_module_global PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Messages come out in Windows 95's order, timers fire and coalesce, and
     # a thread waiting in GetMessageA wakes for another thread's post.
     forever95_build_pe_fixture(

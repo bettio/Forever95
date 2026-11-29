@@ -367,7 +367,7 @@ static uint32_t create_control(const GuiCall *call, uint32_t box, const FindCont
     User32Create request = {
         .ex_style = WS_EX_NOPARENTNOTIFY | (control->id == ID_EDIT ? WS_EX_CLIENTEDGE : 0),
         .window_class =
-            gui_class_find(&user32_desktop()->classes, call->context.pid, control->class_name),
+            gui_class_find(&user32_desktop()->classes, call->context.pid, control->class_name, 0),
         .style = WS_CHILD | control->style,
         .x = control->rect.left,
         .y = control->rect.top,
@@ -401,7 +401,7 @@ static uint32_t create_box(const GuiCall *call, uint32_t owner, const char *text
     User32Create request = {
         .ex_style = BOX_EX_STYLE,
         .window_class =
-            gui_class_find(&user32_desktop()->classes, call->context.pid, USER32_DIALOG_CLASS),
+            gui_class_find(&user32_desktop()->classes, call->context.pid, USER32_DIALOG_CLASS, 0),
         .style = BOX_STYLE,
         .x = owner_window->client.left + BOX_FROM_OWNER_X,
         .y = owner_window->client.top + BOX_FROM_OWNER_Y,

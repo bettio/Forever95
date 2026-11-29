@@ -1968,20 +1968,21 @@ DWORD WINAPI u32_RegisterClassExA(const WNDCLASSEXA *lpWndClass)
     return atom;
 }
 
-static const GuiClass *find_class(const GuiCall *call, const char *class_name)
+static const GuiClass *find_class(const GuiCall *call, const char *class_name, uint32_t instance)
 {
     const GuiClassTable *classes = &user32_desktop()->classes;
     char name[GUI_CLASS_NAME_SIZE];
 
     if (is_atom(class_name)) {
-        return gui_class_find_atom(classes, call->context.pid, (uint16_t) (uintptr_t) class_name);
+        return gui_class_find_atom(classes, call->context.pid, (uint16_t) (uintptr_t) class_name,
+                                   instance);
     }
 
     if (!copy_name(name, sizeof(name), class_name)) {
         return NULL;
     }
 
-    return gui_class_find(classes, call->context.pid, name);
+    return gui_class_find(classes, call->context.pid, name, instance);
 }
 
 /*
@@ -2209,6 +2210,7 @@ uint32_t user32_create_window(const GuiCall *call, const User32Create *request)
     }
 
     window->class_atom = window_class->atom;
+    window->class_instance = window_class->instance;
     window->class_style = window_class->style;
     window->wndproc = window_class->wndproc;
     window->background = window_class->background;
@@ -2327,7 +2329,7 @@ DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const
 
     User32Create request = {
         .ex_style = dwExStyle,
-        .window_class = find_class(&call, lpClassName),
+        .window_class = find_class(&call, lpClassName, hInstance),
         .style = dwStyle,
         .x = X,
         .y = Y,
@@ -2861,9 +2863,9 @@ LONG WINAPI u32_GetClassNameA(DWORD hWnd, char *lpClassName, LONG nMaxCount)
 
     const GuiWindow *window = user32_window(hWnd);
     const GuiClass *window_class =
-        window != NULL
-            ? gui_class_find_atom(&user32_desktop()->classes, window->owner_pid, window->class_atom)
-            : NULL;
+        window != NULL ? gui_class_find_atom(&user32_desktop()->classes, window->owner_pid,
+                                             window->class_atom, window->class_instance)
+                       : NULL;
 
     if (window_class != NULL && nMaxCount > 0) {
         char name[GUI_CLASS_NAME_SIZE];
@@ -4792,8 +4794,8 @@ BOOL WINAPI u32_ScreenToClient(DWORD hWnd, POINT *lpPoint)
 
 /*
  * The class as it was registered, the system's included (Q12BUTN reads
- * BUTTON's to superclass it). The instance is not compared: a program's
- * class is found by its name alone (PROVISIONAL).
+ * BUTTON's to superclass it), as the module hInstance would find it to make a
+ * window.
  */
 BOOL WINAPI u32_GetClassInfoA(DWORD hInstance, const char *lpClassName, WNDCLASSA *lpWndClass)
 {
@@ -4801,11 +4803,9 @@ BOOL WINAPI u32_GetClassInfoA(DWORD hInstance, const char *lpClassName, WNDCLASS
     BOOL result = FALSE;
     WNDCLASSA description;
 
-    (void) hInstance;
-
     gui_gateway_enter(&call, GuiOpQuery);
 
-    const GuiClass *found = find_class(&call, lpClassName);
+    const GuiClass *found = find_class(&call, lpClassName, hInstance);
 
     if (found != NULL) {
         memset(&description, 0, sizeof(description));

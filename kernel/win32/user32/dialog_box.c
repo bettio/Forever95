@@ -150,7 +150,7 @@ static bool create_controls(const GuiCall *call, uint32_t dialog, uint32_t insta
         User32Create request = {
             .ex_style = ex_style,
             .window_class =
-                gui_class_find(&user32_desktop()->classes, call->context.pid, class_name),
+                gui_class_find(&user32_desktop()->classes, call->context.pid, class_name, instance),
             .style = style,
             .x = gui_dialog_x(control.x, base_x),
             .y = gui_dialog_y(control.y, base_y),
@@ -358,7 +358,8 @@ static uint32_t make_window(const GuiCall *call, const DialogRequest *request, c
 
     User32Create create = {
         .ex_style = ex_style,
-        .window_class = gui_class_find(&user32_desktop()->classes, call->context.pid, class_name),
+        .window_class = gui_class_find(&user32_desktop()->classes, call->context.pid, class_name,
+                                       request->instance),
         .style = style & ~WS_VISIBLE,
         .x = x,
         .y = y,

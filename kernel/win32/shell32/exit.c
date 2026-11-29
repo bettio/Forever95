@@ -89,7 +89,8 @@ static bool fake_desktop_up(void)
         }
 
         const GuiClass *window_class =
-            gui_class_find_atom(&user32_desktop()->classes, window->owner_pid, window->class_atom);
+            gui_class_find_atom(&user32_desktop()->classes, window->owner_pid, window->class_atom,
+                                window->class_instance);
 
         if (window_class != NULL && libk_strcasecmp(window_class->name, FAKE_DESKTOP_CLASS) == 0) {
             return true;
@@ -132,8 +133,8 @@ static uint32_t fake_desktop(GuiCall *call)
 
     User32Create request = {
         .ex_style = FAKE_DESKTOP_EX_STYLE,
-        .window_class =
-            gui_class_find(&user32_desktop()->classes, call->context.pid, FAKE_DESKTOP_CLASS),
+        .window_class = gui_class_find(&user32_desktop()->classes, call->context.pid,
+                                       FAKE_DESKTOP_CLASS, SHELL32_IMAGE_BASE),
         .style = WS_POPUP,
         .x = 0,
         .y = 0,

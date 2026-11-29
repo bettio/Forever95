@@ -71,7 +71,7 @@ static GuiWindow *switch_window(void)
     window = gui_window_create_switch(&state->windows);
 
     const GuiClass *switch_class =
-        gui_class_find_atom(&state->classes, GUI_CLASS_SYSTEM, USER32_SWITCH_ATOM);
+        gui_class_find_atom(&state->classes, GUI_CLASS_SYSTEM, USER32_SWITCH_ATOM, 0);
 
     if (window == NULL) {
         return NULL;
@@ -125,9 +125,9 @@ static const GfxIconImage *icon_of(uint32_t hwnd)
 {
     const GuiWindow *window = user32_window(hwnd);
     const GuiClass *window_class =
-        window != NULL
-            ? gui_class_find_atom(&user32_desktop()->classes, window->owner_pid, window->class_atom)
-            : NULL;
+        window != NULL ? gui_class_find_atom(&user32_desktop()->classes, window->owner_pid,
+                                             window->class_atom, window->class_instance)
+                       : NULL;
     const GfxIconImage *image =
         window != NULL && window->icon_big != 0 ? user32_icon_image(window->icon_big) : NULL;
 

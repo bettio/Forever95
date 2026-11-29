@@ -59,32 +59,77 @@ static uint16_t atom_for(const GuiClassTable *table, uint32_t owner_pid, const c
     return 0;
 }
 
-static const GuiClass *find_owned(const GuiClassTable *table, uint32_t owner_pid, const char *name)
+/* A class by its name, or, with no name, by its atom. */
+typedef struct ClassKey
 {
-    for (uint32_t slot = 0; slot < GUI_CLASS_CAPACITY; slot++) {
-        const GuiClass *entry = &table->classes[slot];
+    const char *name;
+    uint16_t atom;
+} ClassKey;
 
-        if (entry->used && entry->owner_pid == owner_pid &&
-            libk_strcasecmp(entry->name, name) == 0) {
-            return entry;
-        }
-    }
-
-    return NULL;
+static bool is_global(const GuiClass *entry)
+{
+    return (entry->style & GUI_CLASS_GLOBAL) != 0;
 }
 
-static const GuiClass *find_owned_atom(const GuiClassTable *table, uint32_t owner_pid,
-                                       uint16_t atom)
+static bool key_matches(const GuiClass *entry, const ClassKey *key)
+{
+    return key->name != NULL ? libk_strcasecmp(entry->name, key->name) == 0
+                             : entry->atom == key->atom;
+}
+
+/*
+ * The module's own local class, then the process's global one, then a local
+ * class another module registered. Windows 95's answer to a module that
+ * registered no class of the name is not measured; finding the other
+ * module's keeps every program that names another instance working as it
+ * did when classes had no module (PROVISIONAL).
+ */
+static const GuiClass *find_keyed(const GuiClassTable *table, uint32_t owner_pid,
+                                  const ClassKey *key, uint32_t instance)
+{
+    const GuiClass *global = NULL;
+    const GuiClass *other = NULL;
+
+    for (uint32_t slot = 0; slot < GUI_CLASS_CAPACITY; slot++) {
+        const GuiClass *entry = &table->classes[slot];
+
+        if (!entry->used || entry->owner_pid != owner_pid || !key_matches(entry, key)) {
+            continue;
+        }
+
+        if (is_global(entry)) {
+            global = global != NULL ? global : entry;
+        } else if (entry->instance == instance) {
+            return entry;
+        } else {
+            other = other != NULL ? other : entry;
+        }
+    }
+
+    return global != NULL ? global : other;
+}
+
+/*
+ * A global class clashes with the process's global class of its name, a local
+ * one with its local class of that name and module.
+ */
+static bool clashes(const GuiClassTable *table, uint32_t owner_pid, const char *name,
+                    const GuiClass *description)
 {
     for (uint32_t slot = 0; slot < GUI_CLASS_CAPACITY; slot++) {
         const GuiClass *entry = &table->classes[slot];
 
-        if (entry->used && entry->owner_pid == owner_pid && entry->atom == atom) {
-            return entry;
+        if (!entry->used || entry->owner_pid != owner_pid ||
+            libk_strcasecmp(entry->name, name) != 0 || is_global(entry) != is_global(description)) {
+            continue;
+        }
+
+        if (is_global(entry) || entry->instance == description->instance) {
+            return true;
         }
     }
 
-    return NULL;
+    return false;
 }
 
 uint16_t gui_class_register_atom(GuiClassTable *table, uint32_t owner_pid, const char *name,
@@ -93,7 +138,7 @@ uint16_t gui_class_register_atom(GuiClassTable *table, uint32_t owner_pid, const
     size_t length = strlen(name);
 
     if (length == 0 || length >= GUI_CLASS_NAME_SIZE ||
-        find_owned(table, owner_pid, name) != NULL) {
+        clashes(table, owner_pid, name, description)) {
         return 0;
     }
 
@@ -122,7 +167,7 @@ uint16_t gui_class_register(GuiClassTable *table, uint32_t owner_pid, const char
     size_t length = strlen(name);
 
     if (length == 0 || length >= GUI_CLASS_NAME_SIZE ||
-        find_owned(table, owner_pid, name) != NULL) {
+        clashes(table, owner_pid, name, description)) {
         return 0;
     }
 
@@ -147,31 +192,44 @@ uint16_t gui_class_register(GuiClassTable *table, uint32_t owner_pid, const char
     return 0;
 }
 
-const GuiClass *gui_class_find(const GuiClassTable *table, uint32_t owner_pid, const char *name)
+const GuiClass *gui_class_find(const GuiClassTable *table, uint32_t owner_pid, const char *name,
+                               uint32_t instance)
 {
-    const GuiClass *entry = find_owned(table, owner_pid, name);
+    ClassKey key = {.name = name};
+    const GuiClass *entry = find_keyed(table, owner_pid, &key, instance);
 
-    return entry != NULL ? entry : find_owned(table, GUI_CLASS_SYSTEM, name);
+    return entry != NULL ? entry : find_keyed(table, GUI_CLASS_SYSTEM, &key, instance);
 }
 
-const GuiClass *gui_class_find_atom(const GuiClassTable *table, uint32_t owner_pid, uint16_t atom)
+const GuiClass *gui_class_find_atom(const GuiClassTable *table, uint32_t owner_pid, uint16_t atom,
+                                    uint32_t instance)
 {
-    const GuiClass *entry = find_owned_atom(table, owner_pid, atom);
+    ClassKey key = {.atom = atom};
+    const GuiClass *entry = find_keyed(table, owner_pid, &key, instance);
 
-    return entry != NULL ? entry : find_owned_atom(table, GUI_CLASS_SYSTEM, atom);
+    return entry != NULL ? entry : find_keyed(table, GUI_CLASS_SYSTEM, &key, instance);
 }
 
-GuiClass *gui_class_owned(GuiClassTable *table, uint32_t owner_pid, uint16_t atom)
+GuiClass *gui_class_owned(GuiClassTable *table, uint32_t owner_pid, uint16_t atom,
+                          uint32_t instance)
 {
+    GuiClass *first = NULL;
+
     for (uint32_t slot = 0; slot < GUI_CLASS_CAPACITY; slot++) {
         GuiClass *entry = &table->classes[slot];
 
-        if (entry->used && entry->owner_pid == owner_pid && entry->atom == atom) {
+        if (!entry->used || entry->owner_pid != owner_pid || entry->atom != atom) {
+            continue;
+        }
+
+        if (entry->instance == instance) {
             return entry;
         }
+
+        first = first != NULL ? first : entry;
     }
 
-    return NULL;
+    return first;
 }
 
 uint32_t gui_class_release_owner(GuiClassTable *table, uint32_t owner_pid)

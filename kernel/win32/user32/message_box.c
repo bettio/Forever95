@@ -286,7 +286,8 @@ static uint32_t create_child(const GuiCall *call, uint32_t box, const char *clas
 {
     User32Create request = {
         .ex_style = WS_EX_NOPARENTNOTIFY,
-        .window_class = gui_class_find(&user32_desktop()->classes, call->context.pid, class_name),
+        .window_class =
+            gui_class_find(&user32_desktop()->classes, call->context.pid, class_name, 0),
         .style = WS_CHILD | style,
         .x = rect.left,
         .y = rect.top,
@@ -420,7 +421,7 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, uint32_t
     User32Create request = {
         .ex_style = WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT,
         .window_class =
-            gui_class_find(&user32_desktop()->classes, call->context.pid, USER32_DIALOG_CLASS),
+            gui_class_find(&user32_desktop()->classes, call->context.pid, USER32_DIALOG_CLASS, 0),
         .style = style | DS_ABSALIGN | DS_3DLOOK | DS_SETFONT | DS_NOIDLEMSG |
                  ((type & MB_SETFOREGROUND) != 0 ? DS_SETFOREGROUND : 0U),
         .x = gui_dialog_x((screen_x - centred) / 2, base_x),
@@ -675,7 +676,7 @@ static uint32_t create_from_template(const GuiCall *call, uint32_t owner, const 
     User32Create request = {
         .ex_style = ex_style,
         .window_class =
-            gui_class_find(&user32_desktop()->classes, call->context.pid, USER32_DIALOG_CLASS),
+            gui_class_find(&user32_desktop()->classes, call->context.pid, USER32_DIALOG_CLASS, 0),
         .style = layout->style & ~WS_VISIBLE,
         .x = x,
         .y = y,

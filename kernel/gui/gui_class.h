@@ -21,6 +21,11 @@ extern "C" {
  * (Q07HANDL). The system's own classes, BUTTON and STATIC, sit beside these
  * with no owner: every process can create their windows, and a class a
  * process registers under one of their names is the one it gets.
+ *
+ * Within a process a class belongs to the module that registered it, its
+ * instance, unless it is CS_GLOBALCLASS: two DLLs of one process may each
+ * register SysListView32 (Windows 95's COMCTL32, globally, and our COMDLG32,
+ * for itself), and each module's windows are made from the class it means.
  */
 #define GUI_CLASS_CAPACITY 128U
 #define GUI_CLASS_NAME_SIZE 64U
@@ -32,6 +37,9 @@ extern "C" {
 
 /* The owner of a system class. */
 #define GUI_CLASS_SYSTEM 0U
+
+/* CS_GLOBALCLASS: the class serves every module of its process. */
+#define GUI_CLASS_GLOBAL 0x4000U
 
 typedef struct GuiClass
 {
@@ -79,27 +87,42 @@ uint16_t gui_class_register_atom(GuiClassTable *table, uint32_t owner_pid, const
 /**
  * @brief Register a class for a process
  *
- * @param description Everything but the owner, name and atom, which are set here
- * @return The class's atom, or 0 when the process already has a class of that
- * name, the name is empty or too long, or the table is full
+ * @param description Everything but the owner, name and atom, which are set
+ * here; its style and instance say whose class it is
+ * @return The class's atom, or 0 when the process already has that class (a
+ * global one of that name for a global class, a local one of that name and
+ * instance for a local class), the name is empty or too long, or the table is
+ * full
  */
 uint16_t gui_class_register(GuiClassTable *table, uint32_t owner_pid, const char *name,
                             const GuiClass *description);
 
 /**
- * @brief The process's class of that name, or else the system's, or NULL
+ * @brief The class a module of the process means by that name, or NULL
+ *
+ * Its own local class first, then the process's global one, then a local
+ * class of that name another of its modules registered, then the system's.
+ *
+ * @param instance The module asking: CreateWindowExA's hInstance, a dialog's
  */
-const GuiClass *gui_class_find(const GuiClassTable *table, uint32_t owner_pid, const char *name);
+const GuiClass *gui_class_find(const GuiClassTable *table, uint32_t owner_pid, const char *name,
+                               uint32_t instance);
 
 /**
- * @brief The process's class with that atom, or else the system's, or NULL
+ * @brief As gui_class_find, by the class's atom
+ *
+ * Names share their atom, so a window's class is found by its atom and the
+ * instance of the class it was made from.
  */
-const GuiClass *gui_class_find_atom(const GuiClassTable *table, uint32_t owner_pid, uint16_t atom);
+const GuiClass *gui_class_find_atom(const GuiClassTable *table, uint32_t owner_pid, uint16_t atom,
+                                    uint32_t instance);
 
 /**
- * @brief The class with that atom that the process itself registered, to change, or NULL
+ * @brief The class with that atom and instance that the process itself
+ * registered, to change, or else its first class with that atom, or NULL
  */
-GuiClass *gui_class_owned(GuiClassTable *table, uint32_t owner_pid, uint16_t atom);
+GuiClass *gui_class_owned(GuiClassTable *table, uint32_t owner_pid, uint16_t atom,
+                          uint32_t instance);
 
 /**
  * @brief Forget every class a process registered

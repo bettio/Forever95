@@ -52,7 +52,7 @@ static GuiWindows *windows(void)
 static void dress(GuiWindow *window)
 {
     const GuiClass *menu_class =
-        gui_class_find_atom(&user32_desktop()->classes, GUI_CLASS_SYSTEM, USER32_MENU_ATOM);
+        gui_class_find_atom(&user32_desktop()->classes, GUI_CLASS_SYSTEM, USER32_MENU_ATOM, 0);
 
     if (menu_class != NULL) {
         window->class_atom = menu_class->atom;

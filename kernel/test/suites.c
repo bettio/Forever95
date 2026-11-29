@@ -294,6 +294,7 @@
 #define W95T_RUN_SUITE "w95t.run"
 #define GUI_CLASS_PROBE_SUITE "gui.class_probe"
 #define GUI_CREATE_SUITE "gui.create"
+#define GUI_CLASS_MODULE_SUITE "gui.class_module"
 #define GUI_MESSAGES_SUITE "gui.messages"
 #define GUI_FRAME_SUITE "gui.frame"
 #define GUI_EDGES_SUITE "gui.edges"
@@ -8025,6 +8026,16 @@ static const StatusCheck gui_create_checks[] = {
 
 #define GUI_CREATE_CHECKS_LEN (sizeof(gui_create_checks) / sizeof(gui_create_checks[0]))
 
+static const StatusCheck gui_class_module_checks[] = {
+    {"class_module_both", APP_CLASS_MODULE_BOTH},
+    {"class_module_own", APP_CLASS_MODULE_OWN},
+    {"class_module_info", APP_CLASS_MODULE_INFO},
+    {"class_module_global", APP_CLASS_MODULE_GLOBAL},
+};
+
+#define GUI_CLASS_MODULE_CHECKS_LEN                                                                \
+    (sizeof(gui_class_module_checks) / sizeof(gui_class_module_checks[0]))
+
 static const StatusCheck gui_message_checks[] = {
     {"gui_timer_ids", APP_GUI_TIMER_IDS},
     {"gui_posted_then_quit", APP_GUI_POSTED_THEN_QUIT},
@@ -10432,6 +10443,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_class_probe_checks(context);
     } else if (strcmp(name, GUI_CREATE_SUITE) == 0) {
         run_gui_status_checks(context, gui_create_checks, GUI_CREATE_CHECKS_LEN);
+    } else if (strcmp(name, GUI_CLASS_MODULE_SUITE) == 0) {
+        run_gui_status_checks(context, gui_class_module_checks, GUI_CLASS_MODULE_CHECKS_LEN);
     } else if (strcmp(name, GUI_MESSAGES_SUITE) == 0) {
         run_gui_status_checks(context, gui_message_checks, GUI_MESSAGE_CHECKS_LEN);
     } else if (strcmp(name, GUI_EDGES_SUITE) == 0) {
