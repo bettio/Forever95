@@ -54,6 +54,7 @@ typedef struct
     unsigned long dwThreadId;
 } PROCESS_INFORMATION;
 
+__declspec(dllimport) long __stdcall GetWindowLongA(void *hWnd, int nIndex);
 __declspec(dllimport) int __stdcall CreateProcessA(
     const char *lpApplicationName, char *lpCommandLine, void *lpProcessAttributes,
     void *lpThreadAttributes, int bInheritHandles, unsigned long dwCreationFlags,
@@ -100,6 +101,8 @@ __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOp
                                                    const char *lpFile, const char *lpParameters,
                                                    const char *lpDirectory, int nShowCmd);
 
+#define GWL_STYLE (-16)
+#define DS_SETFOREGROUND 0x0200UL
 #define FILE_ATTRIBUTE_READONLY 0x01UL
 #define SW_SHOWNORMAL 1
 #define WM_SETTEXT 0x000CU
@@ -310,12 +313,21 @@ static void *type_name(void *list, void *gone, const char *typed)
  * A box of this caption, its text starting so, answered with Enter on its
  * default button, as a person answers it, once it is gone; 0 when none came.
  */
+/* Every box answered came to the foreground as Explorer's do (DS_SETFOREGROUND). */
+static int boxes_answered;
+static int boxes_foreground;
+
 static int box_answered(const char *caption, const char *text_start)
 {
     void *box = shown("#32770", caption);
     void *child = 0;
     int said = text_start == 0;
     char text[160];
+
+    if (box != 0) {
+        boxes_answered++;
+        boxes_foreground += (GetWindowLongA(box, GWL_STYLE) & DS_SETFOREGROUND) != 0;
+    }
 
     while (box != 0 && !said && (child = FindWindowExA(box, child, 0, 0)) != 0) {
         text[0] = '\0';
@@ -542,6 +554,9 @@ void mainCRTStartup(void)
         checks |= check_renames(window, list);
         checks |= check_new_and_delete(window, list);
         checks |= check_focused_first(window, list);
+        if (boxes_answered > 0 && boxes_foreground == boxes_answered) {
+            checks |= APP_FOLDER_FILES_FOREGROUND;
+        }
     }
     checks |= check_selection();
 

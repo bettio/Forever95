@@ -1867,7 +1867,8 @@ static BOOL select_all_asked(Folder *folder)
               "shown.",
               folder->hidden);
 
-    return MessageBoxA(folder->window, text, "Select All", MB_OKCANCEL | MB_ICONEXCLAMATION) == IDOK;
+    return MessageBoxA(folder->window, text, "Select All",
+                       MB_OKCANCEL | MB_ICONEXCLAMATION | MB_SETFOREGROUND) == IDOK;
 }
 
 /* The list's index of the item named so, or -1. */

@@ -4655,6 +4655,7 @@ static void run_folder_files_checks(const SuiteContext *context)
         {"folder_files_case", APP_FOLDER_FILES_CASE},
         {"folder_files_numbered", APP_FOLDER_FILES_NUMBERED},
         {"folder_files_focused_first", APP_FOLDER_FILES_FOCUSED_FIRST},
+        {"folder_files_foreground", APP_FOLDER_FILES_FOREGROUND},
     };
 
     run_volume_checks(context, files_checks, sizeof(files_checks) / sizeof(files_checks[0]), 2,

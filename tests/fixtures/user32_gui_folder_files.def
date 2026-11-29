@@ -9,3 +9,4 @@ GetWindowTextA@12
 SendMessageA@16
 PostMessageA@16
 keybd_event@16
+GetWindowLongA@8

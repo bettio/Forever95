@@ -100,8 +100,10 @@ fileops_rename_t fileops_rename(HWND owner, const char *folder, const char *name
     char to[MAX_PATH];
     char text[MAX_PATH + 160];
 
+    /* Explorer's boxes come to the foreground (SHOTSW7's W34, W35; SHOTSW15's W38). */
     if (typed[0] == '\0') {
-        MessageBoxA(owner, "You must type a filename.", "Rename", MB_OK | MB_ICONSTOP);
+        MessageBoxA(owner, "You must type a filename.", "Rename",
+                    MB_OK | MB_ICONSTOP | MB_SETFOREGROUND);
         return FileopsRefused;
     }
     for (int index = 0; typed[index] != '\0'; index++) {
@@ -110,7 +112,7 @@ fileops_rename_t fileops_rename(HWND owner, const char *folder, const char *name
                 MessageBoxA(owner,
                             "A filename cannot contain any of the following characters:\n"
                             "\t\\ / : * ? \" < > |",
-                            "Rename", MB_OK | MB_ICONSTOP);
+                            "Rename", MB_OK | MB_ICONSTOP | MB_SETFOREGROUND);
                 return FileopsRefused;
             }
         }
@@ -129,7 +131,7 @@ fileops_rename_t fileops_rename(HWND owner, const char *folder, const char *name
                   "Cannot rename %s: A file with the name you specified already exists. Specify "
                   "a different filename.",
                   shown);
-        MessageBoxA(owner, text, "Error Renaming File", MB_OK | MB_ICONSTOP);
+        MessageBoxA(owner, text, "Error Renaming File", MB_OK | MB_ICONSTOP | MB_SETFOREGROUND);
         return FileopsRefused;
     }
 
