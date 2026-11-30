@@ -84,6 +84,8 @@ LONG WINAPI adv32_RegNotifyChangeKeyValue(DWORD hKey, BOOL bWatchSubtree, DWORD 
 LONG WINAPI adv32_RegQueryMultipleValuesA(DWORD hKey, VALENTA *val_list, DWORD num_vals,
                                           char *lpValueBuf, DWORD *ldwTotsize);
 
+LONG WINAPI adv32_RegConnectRegistryA(const char *lpMachineName, DWORD hKey, DWORD *phkResult);
+
 #ifdef __cplusplus
 }
 #endif

@@ -8697,6 +8697,27 @@ if(FOREVER95_GUI)
         TIMEOUT 60
         LABELS win32)
 
+    # SHELL32's folder box and ADVAPI32's RegConnectRegistryA, each case in a
+    # child of its own (Q85RISK, Q85SHL2.EXE /risky): RegConnectRegistryA for
+    # this machine, its roots, a key that is none, no place for the result, and
+    # any machine named, this one too. Left out until it is built:
+    # SHBrowseForFolderA's two children, their lines and their ends. Replaced:
+    # COMCTL32, which SHELL32 had loaded there, and the calls the probe finds
+    # missing; the length of the reference machine's name, which REGEDIT asks
+    # for (ours is FOREVER95). Masked: how long each child took.
+    forever95_add_w95t_test(Q85RISK
+        "53df9b4f342c4f3fec07b879248c248e2a82e4e4700cd2ba6c0fd56d13e93307"
+        DISK w95t
+        SKIP "\\|env2?\\|" "\\|time\\|p=" "\\|ord\\|"
+             "\\|(bfa|bfm|dlg|dlgo|ctl|ctlx|ctlt|tv|tvi|tvt|shot|shotw|bfr|bfo|bfs)\\|"
+             "\\|kid\\|c=bf"
+        REPLACE "Q85RISK|bind|shell=s|comctl=s|found=10|miss=0|first=-"
+                "Q85RISK|bind|shell=s|comctl=0|found=8|miss=2|first=SHGetMalloc"
+                "Q85RISK|rcm|r=1|n=6" "Q85RISK|rcm|r=1|n=9"
+        MASK "(\\|kid\\|.*\\|el=)[0-9]+" "\\1*"
+        TIMEOUT 90
+        LABELS win32)
+
     # SHAddToRecentDocs (Q98SHL4, Q98SHL3.EXE /recent): a Readme.txt from two
     # folders, documents of five classes the probe makes (an open verb, a
     # print verb only, no verb, no class, a class never made), twenty-five

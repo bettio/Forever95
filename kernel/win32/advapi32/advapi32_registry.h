@@ -18,7 +18,8 @@ extern "C" {
  * ADVAPI32's exports, listed as the other system DLLs' are: append only,
  * each name's place being its syscall ID within ADVAPI32's namespace. Only
  * what a measured program calls is here: the registry calls Windows 95's
- * COMCTL32, Q42SYS and Q58REG make, two of them by GetProcAddress.
+ * COMCTL32, Q42SYS and Q58REG make, two of them by GetProcAddress, and
+ * REGEDIT's RegConnectRegistryA.
  */
 #define ADVAPI32_EXPORTS(X)                                                                        \
     X(RegCloseKey, 4, 151)                                                                         \
@@ -38,7 +39,8 @@ extern "C" {
     X(RegSetValueA, 20, 193)                                                                       \
     X(RegSetValueExA, 24, 194)                                                                     \
     X(RegNotifyChangeKeyValue, 20, 172)                                                            \
-    X(RegQueryMultipleValuesA, 20, 179)
+    X(RegQueryMultipleValuesA, 20, 179)                                                            \
+    X(RegConnectRegistryA, 12, 152)
 
 /*
  * Where ADVAPI32 sits: Windows 95's own place, 0xBFEC0000, which is inside

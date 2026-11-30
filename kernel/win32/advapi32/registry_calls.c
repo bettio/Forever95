@@ -541,6 +541,37 @@ LONG WINAPI adv32_RegQueryInfoKeyA(DWORD hKey, char *lpClass, DWORD *lpcClass, D
 }
 
 /*
+ * This machine's registry, for no machine named, is the predefined key
+ * itself; any machine named, this one's own included, fails at once as on a
+ * machine with no network: 1114, the last error 1157 (85R:99-120). A key
+ * that is no root is 6 and no place for the result 87 (PROVISIONAL: which of
+ * the two comes first).
+ */
+LONG WINAPI adv32_RegConnectRegistryA(const char *lpMachineName, DWORD hKey, DWORD *phkResult)
+{
+    char first = '\0';
+
+    if (lpMachineName != NULL && !process_copy_in(&first, lpMachineName, 1)) {
+        return ERROR_INVALID_PARAMETER;
+    }
+    if (first != '\0') {
+        thread_set_last_error(ERROR_DLL_NOT_FOUND);
+        return ERROR_DLL_INIT_FAILED;
+    }
+    if (phkResult == NULL) {
+        return ERROR_INVALID_PARAMETER;
+    }
+    if (hKey < REGISTRY_CLASSES_ROOT || hKey > REGISTRY_DYN_DATA) {
+        return ERROR_INVALID_HANDLE;
+    }
+    if (!process_copy_out(phkResult, &hKey, sizeof(hKey))) {
+        return ERROR_INVALID_PARAMETER;
+    }
+
+    return ERROR_SUCCESS;
+}
+
+/*
  * A live key flushes: init's keeper is asked to write the registry now, and
  * the call does not wait for it (ADR-192, PROVISIONAL: B4).
  */
