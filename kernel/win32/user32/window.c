@@ -3307,6 +3307,30 @@ static bool client_grew(const GuiWindow *window, RECT old_client)
            window->client.bottom - window->client.top > old_client.bottom - old_client.top;
 }
 
+/*
+ * A parent's background erased now behind a child whose frame changed in
+ * place, the parent left owing what it owed before, and with @p keep_paint
+ * what was erased too.
+ */
+static void erase_behind(const GuiCall *call, GuiWindow *window, GuiWindow *behind, bool keep_paint)
+{
+    uint32_t parent = behind->hwnd;
+    uint32_t owed = user32_update_copy(behind);
+    bool owed_erase = behind->update_erase;
+
+    user32_invalidate(behind, window->window, true, false);
+    (void) user32_erase(call, parent);
+    behind = user32_window(parent);
+    if (behind != NULL) {
+        behind->update_erase = owed_erase;
+        if (!keep_paint) {
+            user32_update_set(behind, owed);
+            owed = 0;
+        }
+    }
+    user32_region_free(owed);
+}
+
 /* What a client grew by, to its right and below, is left to paint, erased first. */
 static void invalidate_gained(GuiWindow *window, RECT old_client)
 {
@@ -3742,6 +3766,18 @@ static void ask_placed(const GuiCall *call, Placement *placement)
  * client to erase (Q15NCWIN, size_corner); one shown or raised only when it
  * owes it.
  */
+/* A placement owes a frame by region, however much of the client it invalidated. */
+static void owe_frame(GuiWindow *window, bool whole)
+{
+    if (whole) {
+        window->frame_whole = true;
+    } else {
+        window->frame_whole = false;
+        window->frame_dirty = true;
+        window->frame_area = gui_rect_union(window->frame_area, window->window);
+    }
+}
+
 static void draw_placed(const GuiCall *call, uint32_t hwnd, uint32_t region, bool always_erase,
                         bool later, User32Repairs *repairs)
 {
@@ -3760,14 +3796,7 @@ static void draw_placed(const GuiCall *call, uint32_t hwnd, uint32_t region, boo
         user32_queue_changed(window->owner_tid);
     }
     if (later) {
-        /* A placement owes a frame by region, however much of the client it invalidated. */
-        if (region == 1) {
-            window->frame_whole = true;
-        } else {
-            window->frame_whole = false;
-            window->frame_dirty = true;
-            window->frame_area = gui_rect_union(window->frame_area, window->window);
-        }
+        owe_frame(window, region == 1);
         if (!gui_rect_is_empty(window->update)) {
             owe_parent(call, window,
                        gui_rect_offset(window->update, window->client.left, window->client.top),
@@ -3852,10 +3881,27 @@ static void make_move(const GuiCall *call, const Placement *placement, User32Rep
         bool whole = (reframed && !in_place) || redraws_whole(window, old_client);
         bool whole_frame = whole && !in_place;
         /*
-         * A frame changed in place is drawn now, a child's too: a list box
-         * whose bar came leaves nothing to paint (Q28DLG, list_fill).
+         * A child's frame changed in place, as a scroll bar coming or going
+         * changes it, leaves its parent's background erased behind it now and
+         * itself owing its frame and its client, erased, and its children's,
+         * to its next paint (Q38LBOX n_geom: ERASEBKGND m between NCCALCSIZE
+         * and WINDOWPOSCHANGED; Q81CCE make and lv_delall: a list view's
+         * bar, its header painted in its paint; toggle2 and ensure: a tree's,
+         * its frame by region). A bar that
+         * went leaves the parent a WM_PAINT too, and so does one that came
+         * in a parent that is no dialog (Q28DLG: ins_tail and list_fill leave
+         * none, del0 does; Q38LBOX n_geom, Q81CCE ensure: the window's paint).
+         * A top-level window's frame changed in place is drawn now.
          */
-        bool later = paints_later(window) && !in_place;
+        GuiWindow *behind = user32_window(window->parent);
+        bool behind_first = in_place && behind != NULL;
+        bool later = (paints_later(window) && !in_place) || behind_first;
+
+        if (behind_first) {
+            erase_behind(call, window, behind,
+                         client_grew(window, old_client) ||
+                             behind->class_atom != USER32_DIALOG_ATOM);
+        }
 
         /*
          * A child resized inside a parent that clips it, and left owing any
@@ -3900,6 +3946,8 @@ static void make_move(const GuiCall *call, const Placement *placement, User32Rep
             carry_client(window, old_client, &shown_before);
         } else if (whole) {
             user32_invalidate(window, window->window, erases, false);
+        } else if (behind_first) {
+            user32_invalidate(window, window->client, true, true);
         } else {
             invalidate_gained(window, old_client);
         }
@@ -3907,6 +3955,10 @@ static void make_move(const GuiCall *call, const Placement *placement, User32Rep
             window->update_erase = true;
             draw_after_parent(call, window, gui_rect_union(old, placed), whole_frame || owed_whole,
                               repairs);
+        } else if (behind_first) {
+            /* By region, unless its whole frame is owed already (Q81CCE make: a new list view). */
+            window->frame_dirty = true;
+            window->frame_area = gui_rect_union(window->frame_area, window->window);
         } else if (!told_nothing) {
             draw_placed(call, hwnd, whole_frame && !later ? 1 : USER32_NCPAINT_PART_REGION, erases,
                         later, repairs);

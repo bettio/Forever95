@@ -785,8 +785,6 @@ static void update_bar(const GuiCall *call, uint32_t hwnd)
         mask |= GUI_SIF_DISABLENOSCROLL;
     }
 
-    uint32_t bar_before = window->style & (WS_VSCROLL | WS_HSCROLL);
-    uint32_t parent = window->parent;
     bool columns = box->list->columns;
 
     /* An LBS_MULTICOLUMN box scrolls across only. */
@@ -813,45 +811,12 @@ static void update_bar(const GuiCall *call, uint32_t hwnd)
     }
 
     /*
-     * A bar that comes or goes changes the box's frame, and the parent behind
-     * it is erased at once; one that goes also leaves the parent a WM_PAINT
-     * (Q28DLG: ins_tail and list_fill leave none, del0 does). PROVISIONAL:
-     * in a window that is not a dialog, one that comes leaves a WM_PAINT too
-     * (Q38LBOX, n_geom; Q39ODRAW, lf_fill), which nothing here explains yet.
+     * A bar that comes or goes changes the box's frame, which erases the
+     * parent behind it at once and leaves the box its paint (the placement's
+     * in-place frame change). PROVISIONAL: in a window that is not a dialog,
+     * one that comes leaves a WM_PAINT too (Q38LBOX, n_geom; Q39ODRAW,
+     * lf_fill), which nothing here explains yet.
      */
-    window = user32_window(hwnd);
-    GuiWindow *behind = user32_window(parent);
-
-    if (window != NULL && behind != NULL &&
-        (window->style & (WS_VSCROLL | WS_HSCROLL)) != bar_before &&
-        gui_window_shown(&user32_desktop()->windows, window)) {
-        bool shown = (bar_before & ~window->style) == 0;
-        uint32_t owed = user32_update_copy(behind);
-        bool owed_erase = behind->update_erase;
-
-        user32_invalidate(behind, window->window, true, false);
-        (void) user32_erase(call, parent);
-        behind = user32_window(parent);
-        if (behind != NULL) {
-            behind->update_erase = owed_erase;
-            if (shown) {
-                user32_update_set(behind, owed);
-                owed = 0;
-            }
-        }
-        user32_region_free(owed);
-
-        /*
-         * The box itself is erased only when it next paints, its erase asking
-         * then (Q39ODRAW, lf_fill: G PAINT lf asks twice): here its frame
-         * change erased it at once, quietly, so it owes the erase again.
-         */
-        GuiWindow *box_window = user32_window(hwnd);
-
-        if (box_window != NULL) {
-            user32_invalidate(box_window, box_window->client, true, false);
-        }
-    }
 }
 
 /*

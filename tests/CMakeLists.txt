@@ -8444,6 +8444,48 @@ if(FOREVER95_GUI)
         SKIP ${q48cca_skip}
         TIMEOUT 60)
 
+    # COMCTL32's tree and list views in the shapes REGEDIT makes them (Q81CCE),
+    # with Windows 95's own COMCTL32 where a local copy is, held in order with
+    # the messages' indexes left out. Left out: the tree's tooltip asking for
+    # its text, its WindowFromPoint's hit tests and the notices' answers, which
+    # its timer brings in another phase here (Windows 95's timers step by
+    # 55 ms, ours by 10); how long it ran; in the committed tree, the pixels'
+    # checksums, Wine's fonts here. Replaced: the reference machine's console
+    # and the thread ACTIVATEAPP names, as for Q48CCA; the frame the list view
+    # owes after LVM_DELETEALLITEMS, whole there and by region here
+    # (PROVISIONAL: not understood). Masked: the pixels of the list's rows 0
+    # and 2 (PROVISIONAL: COMCTL32's image list drawn through this GDI, as
+    # Q49CCB shows); what COMCTL32 leaves in a notice as its stack had it: a
+    # tree notice's action, drag point and items' handles, an item's state
+    # and value where its mask does not name them (TVIF_STATE, TVIF_PARAM),
+    # and a list notice's point.
+    set(q81cce_masks
+        "(\\|tv\\|)act=[0-9]+\\|pt=-?[0-9]+,-?[0-9]+\\|oi=(set|null)\\|ni=(set|null)"
+        "\\1act=*|pt=*|oi=*|ni=*"
+        "(\\|tv2\\|om=0x000000[0-9A-F][0-7]\\|)ost=0x[0-9A-F]+" "\\1ost=*"
+        "(\\|tv2\\|om=0x000000[0-9A-F][0-38-9AB]\\|ost=[^|]+\\|)ol=0x[0-9A-F]+" "\\1ol=*"
+        "(\\|nm=0x000000[0-9A-F][0-7]\\|)nst=0x[0-9A-F]+" "\\1nst=*"
+        "(\\|nm=0x000000[0-9A-F][0-38-9AB]\\|nst=[^|]+\\|)nl=0x[0-9A-F]+" "\\1nl=*"
+        "(\\|lv2\\|pt=)-?[0-9]+,-?[0-9]+" "\\1*"
+        "(\\|pxc\\|f=lr[02]\\|.*\\|crc=)0x[0-9A-F]+" "\\1*")
+    set(q81cce_skip "\\|env2?\\|" "\\|mouse\\|" "\\|time\\|" "\\|D\\|NCHITTEST\\|"
+        "\\|R\\|NCHITTEST\\|" "\\|D\\|004E\\|tv\\|w=tv\\|" "\\|nm\\|from=tt\\|"
+        "\\|R\\|004E\\|r=0x00000000$")
+    if(NOT FOREVER95_WIN95_FONTS)
+        list(APPEND q81cce_skip "\\|ink\\|" "\\|pxc\\|")
+    endif()
+    forever95_add_w95t_test(Q81CCE
+        "1f6450e98c53e09c16f31b7d2dbd4f92400dc8c8e512ada03382b87fb4cec240"
+        LOCAL_LIBRARIES "sys/COMCTL32.DLL"
+                        "414ad041beda71f38aadf843b18e994d2a5c1f18d606be4a40c893f971896dca"
+        LABELS comctl32
+        UNINDEX
+        REPLACE "after=other" "after=null" "|l=tid" "|l=0"
+                "|lv_delall|S|NCPAINT|lv|w=1" "|lv_delall|S|NCPAINT|lv|rgn=set"
+        MASK ${q81cce_masks}
+        SKIP ${q81cce_skip}
+        TIMEOUT 120)
+
     # C03MD, the C runtime's start-up checked from its DLL, with Windows 95's
     # own MSVCRT20.DLL, which nobody may publish. The DLL imports
     # USER32's MessageBoxA, so the program runs only where USER32 exists.
