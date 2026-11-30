@@ -9048,10 +9048,8 @@ if(FOREVER95_GUI)
     # under the shell, as copy B ran under Explorer: FALSE and
     # PDERR_NODEFAULTPRN, and the box unless PD_NOWARNING or PSD_NOWARNING.
     # Replaced: the box's words, ours where Windows 95's are, but in a build
-    # that carries its own (FOREVER95_WIN95_COMDLG32); MessageBoxA's default
-    # button and font, which ours do not answer as Windows 95's yet. Masked:
-    # its icon's text, likewise; the pictures; how many ticks of the probe's
-    # timer the box was up for, and the times.
+    # that carries its own (FOREVER95_WIN95_COMDLG32). Masked: the pictures;
+    # how many ticks of the probe's timer the box was up for, and the times.
     set(q99bare2_words)
     if(NOT FOREVER95_WIN95_COMDLG32)
         set(q99bare2_words
@@ -9067,10 +9065,7 @@ if(FOREVER95_GUI)
         DISK w95t_shell
         SKIP "\\|env2?\\|"
         REPLACE ${q99bare2_words}
-                "|foc=2|fc=Button|def=0x534B0001" "|foc=2|fc=Button|def=0x534B0002"
-                "|font=set|face=MS Sans Serif|h=-11|w=400" "|font=null"
-        MASK "(\\|cts\\|f=[a-z0-9]+\\|d=0\\|i=1\\|ex=0x00000004\\|v=1\\|e=1\\|)n=.*$" "\\1icon"
-             "(\\|shot\\|f=Q99P[16]\\|)file=[01]\\|crc=0x[0-9A-F]+" "\\1*"
+        MASK "(\\|shot\\|f=Q99P[16]\\|)file=[01]\\|crc=0x[0-9A-F]+" "\\1*"
              "(\\|shotw\\|f=Q99P[16]\\|c=[^|]+\\|r=[0-9,]+\\|crc=)0x[0-9A-F]+" "\\1*"
              "(\\|kret\\|f=[a-z0-9]+\\|.*\\|pt=)[0-9]+" "\\1*"
              "(\\|time\\|p=[a-z0-9]+\\|ms=)[0-9]+" "\\1*"

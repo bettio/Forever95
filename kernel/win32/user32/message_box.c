@@ -89,6 +89,10 @@
 #define STM_SETICON 0x0170U
 #define SS_LEFT 0x0000U
 #define SS_ICON 0x0003U
+#define IDI_HAND 32513U
+#define IDI_QUESTION 32514U
+#define IDI_EXCLAMATION 32515U
+#define IDI_ASTERISK 32516U
 #define SS_NOPREFIX 0x0080U
 #define SS_EDITCONTROL 0x2000U
 
@@ -139,7 +143,11 @@ typedef struct MessageBoxState
     uint32_t ids[MESSAGE_BOX_BUTTONS];
     uint32_t count;
     uint32_t default_id;
-    /* A box with only OK numbers it IDCANCEL, and answers IDOK for it (Q21MBOX, mb_ok). */
+    /*
+     * A box with only OK numbers it IDCANCEL, and answers IDOK for it
+     * (Q21MBOX, mb_ok); its default stays IDOK, the button no button has
+     * (Q86ERR, Q99BARE2: def=0x534B0001 with the focus on button 2).
+     */
     bool lone_ok;
     /* The icon drawn, or NULL for none. */
     const GfxIconImage *icon;
@@ -236,6 +244,21 @@ static int32_t picture_of(uint32_t type)
         return GfxIconAsterisk;
     default:
         return -1;
+    }
+}
+
+/* The IDI_ resource an MB_ICON* names, which a picture_of picture has. */
+static uint32_t icon_id_of(uint32_t type)
+{
+    switch (type & MB_ICONMASK) {
+    case MB_ICONHAND:
+        return IDI_HAND;
+    case MB_ICONQUESTION:
+        return IDI_QUESTION;
+    case MB_ICONEXCLAMATION:
+        return IDI_EXCLAMATION;
+    default:
+        return IDI_ASTERISK;
     }
 }
 
@@ -441,6 +464,8 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, uint32_t
     }
     window->dialog_base_x = base_x;
     window->dialog_base_y = base_y;
+    /* The box answers WM_GETFONT with the font its controls are told (Q99BARE2 dlgf). */
+    window->font = gui_gdi_stock(GUI_STOCK_DEFAULT_GUI_FONT);
 
     int32_t left = gui_dialog_x(text_x, base_x);
     int32_t top = gui_dialog_y(text_y, base_y);
@@ -470,8 +495,15 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, uint32_t
         int32_t margin_x = gui_dialog_x(BOX_MARGIN, base_x);
         int32_t margin_y = gui_dialog_y(BOX_MARGIN, base_y);
         RECT icon_rect = {margin_x, margin_y, margin_x + 32, margin_y + 32};
+        /*
+         * The icon's static is named as a template names a resource by
+         * number, 0xFF and the id's two bytes (Q99BARE2: "\xFF\x03\x7F" for
+         * IDI_EXCLAMATION), and is then given the picture.
+         */
+        uint32_t named = icon_id_of(type);
+        char name[4] = {(char) 0xFF, (char) (named & 0xFFU), (char) (named >> 8), '\0'};
         uint32_t shown = create_child(call, box, "STATIC", WS_VISIBLE | WS_GROUP | SS_ICON,
-                                      icon_rect, MESSAGE_BOX_ICON_ID, "");
+                                      icon_rect, MESSAGE_BOX_ICON_ID, name);
 
         if (shown != 0) {
             (void) user32_send(call, shown, STM_SETICON,
@@ -513,7 +545,8 @@ uint32_t user32_message_box_procedure(const GuiCall *call, uint32_t hwnd, uint32
             state->handler->command(call, hwnd, wparam & 0xFFFFU, wparam >> 16, state->context)) {
             return 0;
         }
-        if (state != NULL && has_button(state, wparam & 0xFFFFU)) {
+        if (state != NULL && (has_button(state, wparam & 0xFFFFU) ||
+                              (state->lone_ok && (wparam & 0xFFFFU) == IDOK))) {
             state->answer = state->lone_ok ? IDOK : (wparam & 0xFFFFU);
             state->done = true;
         }
@@ -525,7 +558,10 @@ uint32_t user32_message_box_procedure(const GuiCall *call, uint32_t hwnd, uint32
         }
         return user32_def_window_proc(call, hwnd, message, wparam, lparam);
     case DM_GETDEFID:
-        return state != NULL ? state->default_id | (DC_HASDEFID << 16) : 0;
+        return state != NULL ? (state->lone_ok ? IDOK : state->default_id) | (DC_HASDEFID << 16)
+                             : 0;
+    case WM_GETFONT:
+        return user32_window_font(hwnd);
     case WM_CLOSE:
         if (state != NULL && has_button(state, IDCANCEL)) {
             state->answer = state->lone_ok ? IDOK : IDCANCEL;
@@ -695,6 +731,8 @@ static uint32_t create_from_template(const GuiCall *call, uint32_t owner, const 
     }
     window->dialog_base_x = base_x;
     window->dialog_base_y = base_y;
+    /* The box answers WM_GETFONT with the font its controls are told (Q99BARE2 dlgf). */
+    window->font = gui_gdi_stock(GUI_STOCK_DEFAULT_GUI_FONT);
 
     uint32_t picture = 0;
 
