@@ -9049,24 +9049,30 @@ if(FOREVER95_GUI)
         LABELS win32)
 
     # What REGEDIT and the shell's folders lean on (Q98REG, Q98REG.EXE /reg):
-    # the seven WM_CTLCOLOR answers of DefWindowProcA and DefDlgProcA, with and
-    # without DS_3DLOOK, each a system colour's brush; DragQueryFileA,
-    # DragQueryPoint and DragFinish on DROPFILES blocks of either layout, in
-    # fixed, moveable and shared memory; FindExecutableA(""), on a disk with a
-    # COMMAND.COM in C:\WINDOWS, under the reference machine's PATH, with its
-    # Folder class's open command. Left out until it is built:
-    # LockWindowUpdate and the DCs while a window is locked (its lines up to
-    # the first time line). Replaced: the calls the probe finds missing,
-    # LockWindowUpdate and SHBrowseForFolderA.
+    # LockWindowUpdate, the DCs a lock refuses and lets through, the paint of a
+    # locked window and what the unlock owes again; the seven WM_CTLCOLOR
+    # answers of DefWindowProcA and DefDlgProcA, with and without DS_3DLOOK,
+    # each a system colour's brush; DragQueryFileA, DragQueryPoint and
+    # DragFinish on DROPFILES blocks of either layout, in fixed, moveable and
+    # shared memory; FindExecutableA(""), on a disk with a COMMAND.COM in
+    # C:\WINDOWS, under the reference machine's PATH, with its Folder class's
+    # open command. Replaced: SHBrowseForFolderA, which the probe finds
+    # missing; the last error a second thread's LockWindowUpdate left, 0 on
+    # Windows 95, kept here; and, with its line left out, the paint L owes here
+    # under its child once the child shows, where Windows 95 only erases it.
+    # Masked: what FillRect answers, a number of no evident meaning there.
     forever95_add_w95t_test(Q98REG
         "78c01b4364256e04770785dc9cc0380fa75809db1a7e37219769e94888313340"
         DISK w95t_command
         REGISTRY "${CMAKE_SOURCE_DIR}/tests/disks/w95t_folder_reg.txt"
         ENVIRONMENT "${CMAKE_SOURCE_DIR}/tests/disks/w95t_path.txt"
         SKIP "\\|env2?\\|" "\\|time\\|p="
-             "\\|(pts|pt|px|px2|lk|dc|inv|up|lkd|lkt|absent)\\|"
+             "\\|pt\\|s=made\\|w=L\\|lk=0\\|rp=100,60,140,90\\|"
         REPLACE "Q98REG|bind|lock=s|shell=s|found=7|miss=0|first=-"
-                "Q98REG|bind|lock=0|shell=s|found=6|miss=1|first=SHBrowseForFolderA"
+                "Q98REG|bind|lock=s|shell=s|found=6|miss=1|first=SHBrowseForFolderA"
+                "Q98REG|lkt|other=0|eo=0|" "Q98REG|lkt|other=0|eo=k|"
+                "Q98REG|pts|s=made|n=3|" "Q98REG|pts|s=made|n=4|"
+        MASK "(\\|dc\\|.*\\|fr=)-?[0-9]+" "\\1*"
         TIMEOUT 60
         LABELS win32)
 

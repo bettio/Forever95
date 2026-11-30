@@ -134,6 +134,15 @@ typedef struct User32Desktop
     User32Switch switching;
     /* The processes WaitForInputIdle finds idle, by PID, 0 for a free entry. */
     uint32_t idle_pids[PROCESS_POOL_SIZE];
+    /*
+     * LockWindowUpdate's window, or the desktop's handle, and the thread that
+     * locked it; 0 for none. What drawing touched of it while it was locked,
+     * a region in screen coordinates, is owed to it again at the unlock.
+     */
+    uint32_t lock_hwnd;
+    uint32_t lock_tid;
+    uint32_t lock_pid;
+    uint32_t lock_spots;
 } User32Desktop;
 
 /* A window minimized in the foreground hands it on (ADR-188). */
@@ -629,6 +638,19 @@ uint32_t user32_shell_live(void);
  * clip; false when its window is gone.
  */
 bool user32_dc_visible(const GuiDc *dc, RECT limit, GuiRegion *region_out);
+
+/*
+ * A drawing through @p dc is about to touch @p bounds, in screen coordinates:
+ * while a window is locked, what it touches of the locked window is kept for
+ * the unlock (Q98REG). Drawing paths call it; reads do not.
+ */
+void user32_dc_drawing(const GuiDc *dc, RECT bounds);
+
+/* The window LockWindowUpdate locked is going: the lock goes with it (Q98REG lkd). */
+void user32_lock_forget(uint32_t hwnd);
+
+/* A process or a thread ends: a lock it held, or on a window of the process, goes. */
+void user32_lock_release(uint32_t pid, uint32_t tid);
 
 /*
  * Around every drawing: the cursor is taken off the screen where the drawing

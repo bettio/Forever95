@@ -63,13 +63,180 @@ void user32_visible_whole(const GuiWindow *window, RECT limit, GuiRegion *region
 }
 
 /*
+ * LockWindowUpdate (Q98REG lk, dc, up, pt, px): one window of the desktop,
+ * or the desktop itself, locked by one thread. While it is, a DC of it or of
+ * a window on it draws nothing unless GetDCEx gave it DCX_LOCKWINDOWUPDATE.
+ * What such a DC would have drawn, what other DCs drew over the locked
+ * window, and what its paints were owed are kept, and owed again, erased,
+ * at the unlock; what lock-proof DCs drew is left as it is.
+ */
+
+static RECT to_screen(const GuiWindow *window, RECT rect);
+
+/* Whether @p hwnd is the locked window or sits on it; the desktop's lock holds every window. */
+static bool lock_holds(uint32_t hwnd)
+{
+    const User32Desktop *desktop = user32_desktop();
+
+    if (desktop->lock_hwnd == 0 || hwnd == 0) {
+        return false;
+    }
+    if (desktop->lock_hwnd == USER32_DESKTOP_WINDOW) {
+        return true;
+    }
+    for (const GuiWindow *window = user32_window(hwnd); window != NULL;
+         window = user32_window(window->parent)) {
+        if (window->hwnd == desktop->lock_hwnd) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static bool lock_refuses(const GuiDc *dc)
+{
+    return !dc->lock_proof && !dc->memory && lock_holds(dc->hwnd);
+}
+
+/* @p area, in screen coordinates, owed again at the unlock. */
+static void lock_keep(RECT area)
+{
+    const User32Desktop *desktop = user32_desktop();
+
+    if (desktop->lock_spots != 0 && !gui_rect_is_empty(area)) {
+        (void) user32_region_combine_rect(desktop->lock_spots, area, GUI_RGN_OR);
+    }
+}
+
+/* What the locked window covers of the screen; all of it for the desktop's lock. */
+static RECT lock_area(void)
+{
+    const User32Desktop *desktop = user32_desktop();
+    const GuiWindow *window = user32_window(desktop->lock_hwnd);
+    GfxSurface *surface = user32_surface();
+
+    if (desktop->lock_hwnd == USER32_DESKTOP_WINDOW && surface != NULL) {
+        return screen_rect(surface);
+    }
+
+    return window != NULL ? window->window : (RECT) {0, 0, 0, 0};
+}
+
+void user32_dc_drawing(const GuiDc *dc, RECT bounds)
+{
+    const User32Desktop *desktop = user32_desktop();
+
+    if (desktop->lock_hwnd == 0 || dc->lock_proof || dc->memory || dc->information) {
+        return;
+    }
+
+    RECT touched = gui_rect_intersect(bounds, dc->clip);
+
+    lock_keep(lock_refuses(dc) ? touched : gui_rect_intersect(touched, lock_area()));
+}
+
+/* What a locked window was owed, kept for the unlock; it is owed nothing now, nor an erase. */
+static void lock_keep_owed(GuiWindow *window)
+{
+    uint32_t owed = user32_update_take(window);
+    const GuiRgn *rects = owed != 0 ? user32_region(owed) : NULL;
+
+    if (rects != NULL) {
+        for (uint32_t index = 0; index < rects->count; index++) {
+            lock_keep(to_screen(window, rects->rects[index]));
+        }
+    } else {
+        lock_keep(to_screen(window, window->update));
+    }
+    user32_region_free(owed);
+    window->update_erase = false;
+    user32_update_clear(window);
+}
+
+static void lock_clear(void)
+{
+    User32Desktop *desktop = user32_desktop();
+
+    desktop->lock_hwnd = 0;
+    desktop->lock_tid = 0;
+    desktop->lock_pid = 0;
+    user32_region_free(desktop->lock_spots);
+    desktop->lock_spots = 0;
+}
+
+/* @p area owed again, erased, to @p window and those on it, its thread told to look. */
+static void owe_again(GuiWindow *window, RECT area)
+{
+    user32_invalidate(window, area, true, true);
+    user32_queue_changed(window->owner_tid);
+}
+
+/* The unlock: every spot kept is owed again (Q98REG up, unlocked). */
+static void lock_release(void)
+{
+    User32Desktop *desktop = user32_desktop();
+    const GuiRgn *spots = desktop->lock_spots != 0 ? user32_region(desktop->lock_spots) : NULL;
+    uint32_t locked = desktop->lock_hwnd;
+
+    for (uint32_t index = 0; spots != NULL && index < spots->count; index++) {
+        RECT spot = spots->rects[index];
+
+        if (locked != USER32_DESKTOP_WINDOW) {
+            GuiWindow *window = user32_window(locked);
+
+            if (window != NULL) {
+                owe_again(window, spot);
+            }
+            continue;
+        }
+
+        /* The desktop's lock: every top-level window under the spot (PROVISIONAL). */
+        uint32_t cursor = 0;
+
+        for (GuiWindow *window = gui_window_next(&desktop->windows, &cursor); window != NULL;
+             window = gui_window_next(&desktop->windows, &cursor)) {
+            if (window->parent == 0 && window->visible &&
+                !gui_rect_is_empty(gui_rect_intersect(spot, window->window))) {
+                owe_again(window, spot);
+            }
+        }
+    }
+    lock_clear();
+}
+
+void user32_lock_forget(uint32_t hwnd)
+{
+    if (hwnd != 0 && user32_desktop()->lock_hwnd == hwnd) {
+        lock_clear();
+    }
+}
+
+void user32_lock_release(uint32_t pid, uint32_t tid)
+{
+    const User32Desktop *desktop = user32_desktop();
+    const GuiWindow *window = user32_window(desktop->lock_hwnd);
+
+    if (desktop->lock_hwnd != 0 && ((tid != 0 && desktop->lock_tid == tid) ||
+                                    (pid != 0 && (desktop->lock_pid == pid ||
+                                                  (window != NULL && window->owner_pid == pid))))) {
+        lock_clear();
+    }
+}
+
+/*
  * A DC's visible region is its window's, or with DCX_PARENTCLIP its
- * parent's, clipped by the window's styles or by the flags GetDCEx was given.
+ * parent's, clipped by the window's styles or by the flags GetDCEx was given;
+ * nothing for a DC LockWindowUpdate refuses.
  */
 bool user32_dc_visible(const GuiDc *dc, RECT limit, GuiRegion *region_out)
 {
     if (dc->hwnd == 0) {
         gui_region_init(region_out, gui_rect_intersect(dc->clip, limit));
+        return true;
+    }
+    if (lock_refuses(dc)) {
+        gui_region_init(region_out, (RECT) {0, 0, 0, 0});
         return true;
     }
 
@@ -1003,6 +1170,15 @@ uint32_t user32_begin_paint(const GuiCall *call, uint32_t hwnd, PAINTSTRUCT *pai
     }
 
     /*
+     * A locked window, or one on it, is painted nothing: what it is owed is
+     * kept for the unlock, it is erased nothing, and its rcPaint and clip are
+     * empty (Q98REG whilelocked).
+     */
+    if (lock_holds(hwnd)) {
+        lock_keep_owed(window);
+    }
+
+    /*
      * What is painted is what needs it and can be seen: none of a window whose
      * update lies under another has nothing erased and an empty rcPaint, and
      * is validated all the same (Q19DRAW, swp_child).
@@ -1799,6 +1975,7 @@ DWORD WINAPI u32_GetWindowDC(DWORD hWnd)
 #define DCX_PARENTCLIP 0x00000020U
 #define DCX_EXCLUDERGN 0x00000040U
 #define DCX_INTERSECTRGN 0x00000080U
+#define DCX_LOCKWINDOWUPDATE 0x00000400U
 
 _Static_assert(DCX_CLIPCHILDREN == GUI_VISIBLE_CHILDREN && DCX_CLIPSIBLINGS == GUI_VISIBLE_SIBLINGS,
                "GetDCEx's clipping flags are the visible region's");
@@ -1848,8 +2025,11 @@ static uint32_t dc_ex_region(const GuiCall *call, const GuiDc *dc, DWORD hrgnCli
  * not the window's styles: DCX_CLIPCHILDREN, DCX_CLIPSIBLINGS, and
  * DCX_PARENTCLIP, which gives the parent's whole client seen from the
  * child. DCX_INTERSECTRGN and DCX_EXCLUDERGN take a region in screen
- * coordinates. The update flags changed nothing measured and are not
- * read (PROVISIONAL). As for GetDC, only the caller's own windows.
+ * coordinates. DCX_LOCKWINDOWUPDATE draws whatever window is locked; the
+ * other update flags changed nothing measured and are not read
+ * (PROVISIONAL). As for GetDC, only the caller's own windows, and the
+ * desktop's, which is the screen's DC (Q98REG desklock: COMCTL32's drag
+ * image draws there).
  */
 DWORD WINAPI u32_GetDCEx(DWORD hWnd, DWORD hrgnClip, DWORD flags)
 {
@@ -1861,7 +2041,16 @@ DWORD WINAPI u32_GetDCEx(DWORD hWnd, DWORD hrgnClip, DWORD flags)
     GuiWindow *window = user32_window(hWnd);
     GfxSurface *surface = user32_surface();
 
-    if ((flags & DCX_CACHE) != 0 && window != NULL && window->owner_tid == call.context.tid) {
+    if ((flags & DCX_CACHE) != 0 && hWnd == USER32_DESKTOP_WINDOW && surface != NULL) {
+        GuiDc *dc = gui_dc_create(&user32_desktop()->dcs, call.context.pid, call.context.tid, 0, 0,
+                                  0, screen_rect(surface));
+
+        if (dc != NULL) {
+            dc->lock_proof = (flags & DCX_LOCKWINDOWUPDATE) != 0;
+            hdc = dc->hdc;
+        }
+    } else if ((flags & DCX_CACHE) != 0 && window != NULL &&
+               window->owner_tid == call.context.tid) {
         bool whole = (flags & DCX_WINDOW) != 0;
         RECT clip = whole ? window->window : window->client;
         int32_t origin_x = whole ? window->window.left : window->client.left;
@@ -1884,6 +2073,7 @@ DWORD WINAPI u32_GetDCEx(DWORD hWnd, DWORD hrgnClip, DWORD flags)
             dc->visible_flags =
                 GUI_VISIBLE_EXPLICIT | (flags & (DCX_CLIPCHILDREN | DCX_CLIPSIBLINGS));
             dc->visible_hwnd = parent != NULL ? parent->hwnd : 0U;
+            dc->lock_proof = (flags & DCX_LOCKWINDOWUPDATE) != 0;
             if ((flags & (DCX_INTERSECTRGN | DCX_EXCLUDERGN)) != 0 && hrgnClip != 0) {
                 dc->meta_region = dc_ex_region(&call, dc, hrgnClip, (flags & DCX_EXCLUDERGN) != 0);
             }
@@ -1894,6 +2084,41 @@ DWORD WINAPI u32_GetDCEx(DWORD hWnd, DWORD hrgnClip, DWORD flags)
     gui_gateway_leave(&call);
 
     return hdc;
+}
+
+/*
+ * One lock for the desktop (Q98REG lk, lkt): a window, or the desktop
+ * itself, is locked when nothing is, by the calling thread, which alone
+ * unlocks it with NULL; a second lock, a handle naming nothing, and an
+ * unlock with nothing locked or from another thread answer FALSE. The last
+ * error is left alone.
+ */
+BOOL WINAPI u32_LockWindowUpdate(DWORD hWndLock)
+{
+    GuiCall call;
+    BOOL answer = FALSE;
+
+    gui_gateway_enter(&call, GuiOpInvalidate);
+
+    User32Desktop *desktop = user32_desktop();
+
+    if (hWndLock == 0) {
+        if (desktop->lock_hwnd != 0 && desktop->lock_tid == call.context.tid) {
+            lock_release();
+            answer = TRUE;
+        }
+    } else if (desktop->lock_hwnd == 0 &&
+               (hWndLock == USER32_DESKTOP_WINDOW || user32_window(hWndLock) != NULL)) {
+        desktop->lock_hwnd = hWndLock;
+        desktop->lock_tid = call.context.tid;
+        desktop->lock_pid = call.context.pid;
+        desktop->lock_spots = user32_region_new();
+        answer = TRUE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return answer;
 }
 
 LONG WINAPI u32_ReleaseDC(DWORD hWnd, DWORD hDC)

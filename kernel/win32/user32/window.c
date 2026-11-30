@@ -1669,6 +1669,7 @@ static void free_family(const GuiCall *call, uint32_t hwnd, bool tell)
     if (state->previous_active == hwnd) {
         state->previous_active = 0;
     }
+    user32_lock_forget(hwnd);
     user32_switch_forget(hwnd);
     user32_shell_forget(hwnd);
 
@@ -2654,6 +2655,7 @@ void user32_release_process(uint32_t pid)
         }
     }
 
+    user32_lock_release(pid, 0);
     user32_saved_bits_release(pid);
     gui_dc_release_owner(&state->dcs, pid);
     gui_defers_release(&state->defers, pid);
@@ -2707,6 +2709,8 @@ void user32_release_thread(uint32_t tid)
         state->active = 0;
         user32_shell_activate_desktop();
     }
+
+    user32_lock_release(0, tid);
 
     uint32_t *held[] = {&state->focus, &state->capture, &state->previous_active};
 

@@ -116,6 +116,8 @@ typedef struct GuiDc
      */
     uint32_t visible_flags;
     uint32_t visible_hwnd;
+    /* GetDCEx's DCX_LOCKWINDOWUPDATE: it draws whatever window is locked. */
+    bool lock_proof;
 } GuiDc;
 
 /* A state SaveDC kept: its DC, which level it is, and the DC as it was. */

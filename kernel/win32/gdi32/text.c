@@ -125,6 +125,7 @@ static void text_out(GuiDc *dc, int32_t x, int32_t y, uint32_t options, const RE
     if (rect != NULL && (options & ETO_OPAQUE) != 0) {
         RECT fill = gui_dc_screen_rect(dc, *rect);
 
+        user32_dc_drawing(dc, gui_rect_intersect(limit, fill));
         if (user32_dc_visible(dc, gui_rect_intersect(limit, fill), &visible)) {
             user32_dc_begin(dc, &visible);
             user32_parts_begin(&parts, dc, &visible);
@@ -138,6 +139,9 @@ static void text_out(GuiDc *dc, int32_t x, int32_t y, uint32_t options, const RE
         RECT within = gui_dc_screen_rect(dc, *rect);
 
         limit = gui_rect_intersect(limit, within);
+    }
+    if (length != 0) {
+        user32_dc_drawing(dc, limit);
     }
     if (length != 0 && user32_dc_visible(dc, limit, &visible)) {
         const GfxColor *background =

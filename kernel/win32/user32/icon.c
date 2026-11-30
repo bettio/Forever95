@@ -1210,12 +1210,14 @@ static BOOL draw_icon(const GuiCall *call, DWORD hdc, LONG x, LONG y, DWORD icon
         height =
             (flags & DI_DEFAULTSIZE) != 0 ? (uint32_t) gui_metric(GUI_SM_CYICON) : image->height;
     }
+    int32_t left = gui_dc_screen_x(dc, x);
+    int32_t top = gui_dc_screen_y(dc, y);
+
+    user32_dc_drawing(dc, (RECT) {left, top, left + (int32_t) width, top + (int32_t) height});
     if (surface == NULL || !user32_dc_visible(dc, dc->clip, &visible)) {
         return TRUE;
     }
 
-    int32_t left = gui_dc_screen_x(dc, x);
-    int32_t top = gui_dc_screen_y(dc, y);
     bool mono = mono_destination(dc);
     uint32_t parts_drawn = (flags & DI_MASK) != 0 ? GFX_ICON_DRAW_MASK : 0U;
 

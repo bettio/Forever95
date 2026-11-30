@@ -364,6 +364,7 @@ static bool target_open(GuiDc *dc, RECT area, Target *out)
     GfxSurface *surface = user32_dc_surface(dc);
     GuiGdiObject object;
 
+    user32_dc_drawing(dc, area);
     if (surface == NULL || !user32_dc_visible(dc, area, &out->visible)) {
         return false;
     }
@@ -803,6 +804,7 @@ DWORD WINAPI g32_SetPixel(DWORD hdc, LONG X, LONG Y, DWORD crColor)
         RECT point = {x, y, x + 1, y + 1};
         GuiRegion visible;
 
+        user32_dc_drawing(dc, point);
         if (user32_dc_visible(dc, point, &visible) && visible.count != 0 &&
             user32_dc_clip_holds(dc, x, y)) {
             user32_dc_begin(dc, &visible);

@@ -51,6 +51,7 @@ static void fill_screen(const GuiDc *dc, RECT area, GfxColor color)
     User32Parts parts;
     const GuiRegion *part;
 
+    user32_dc_drawing(dc, area);
     if (surface == NULL || !user32_dc_visible(dc, dc->clip, &visible)) {
         return;
     }
@@ -138,6 +139,9 @@ static BOOL draw_shape(shape_kind_t kind, DWORD hdc, RECT *lprc, uint32_t first,
     if (dc != NULL && process_copy_in(&rect, lprc, sizeof(rect))) {
         RECT screen = gui_dc_screen_rect(dc, rect);
         RECT moved = screen;
+
+        user32_dc_drawing(dc, screen);
+
         bool shown =
             surface != NULL && user32_dc_visible(dc, dc->clip, &visible) && visible.count != 0;
 
@@ -438,6 +442,7 @@ static void draw_text_lines(const GuiDc *dc, const GfxFace *face, const GuiDrawT
     const GfxColor *background =
         dc->background_mode == GUI_BK_OPAQUE ? &dc->background_color : NULL;
 
+    user32_dc_drawing(dc, limit);
     if (surface == NULL || !user32_dc_visible(dc, limit, &visible)) {
         return;
     }
@@ -812,6 +817,7 @@ static void outline_screen(const GuiDc *dc, outline_kind_t kind, RECT area, GfxC
     uint32_t count = outline_pieces(kind, area, pieces);
     uint32_t phase = ((uint32_t) (dc->origin_x + dc->origin_y) + 1U) & 1U;
 
+    user32_dc_drawing(dc, area);
     if (surface == NULL || count == 0 || !user32_dc_visible(dc, dc->clip, &visible)) {
         return;
     }

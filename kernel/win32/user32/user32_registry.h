@@ -311,7 +311,8 @@ extern "C" {
     X(MsgWaitForMultipleObjects, 20, 397)                                                          \
     X(DdeGetData, 16, 103)                                                                         \
     X(SetDoubleClickTime, 4, 474)                                                                  \
-    X(FindWindowExA, 16, 198)
+    X(FindWindowExA, 16, 198)                                                                      \
+    X(LockWindowUpdate, 4, 376)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U
