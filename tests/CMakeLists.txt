@@ -9077,6 +9077,8 @@ if(FOREVER95_GUI)
         TIMEOUT 60
         LABELS win32)
 
+
+
     # Q86RISK, the boxes a program could hang in, each run by a child of its
     # own (Q86CDLG.EXE /risk): the old-style Open box with a hook, ChooseColorA
     # folded and opened, ChooseFontA with its effects. Held up to the print
@@ -9127,22 +9129,62 @@ if(FOREVER95_GUI)
         TIMEOUT 120
         LABELS win32)
 
+    # The old-style Open box (Q99OPEN.EXE): its lists, the names it shows and
+    # picks, folders opened and lpstrInitialDir in each spelling (Q99OPEN2); a
+    # template handed over as a handle of each kind (Q99OPEN4). Held up to the
+    # cases this machine cannot run as the reference ran them: its prompts,
+    # whose words are others here (queued), and a drive with no disc. Replaced:
+    # the reference's D: and E:, and the Network... button its network gave the
+    # box; Recent of a machine that had been used. Masked: the last error a box
+    # leaves when cancelled, 18 there from its last folder's listing and 0
+    # here, where Q93OPEN's boxes, which differ only in their flags, measured 0
+    # (PROVISIONAL); the probe's text drawn in our MS Sans Serif, whose
+    # capitals are Wine's clone's; the timer ticks, the pictures and the times.
+    set(q99open_replace
+        "|drives|mask=0x0000001C|d=D|e=E|u=F" "|drives|mask=0x00000004|d=-|e=-|u=D"
+        "|recent|n=1|over=0" "|recent|n=0|over=0"
+        "|n=3|sel=0|t=c: " "|n=1|sel=0|t=c: ")
+    set(q99open_masks
+        "(\\|(hk|hki|hkn|hkx|hky|hkr|fr|own)\\|c=[a-z0-9]+\\|i=)[0-9]+" "\\1*"
+        "(\\|m=NCACTIVATE\\|w=[01]\\|l=)[0-9]+" "\\1*"
+        "(\\|ret\\|c=[a-z0-9]+\\|r=0\\|err=)(18|0)\\|" "\\1*|"
+        "(\\|inkc?\\|c=[a-z0-9]+\\|i=[0-9]+\\|.*\\|crc=)0x[0-9A-F]+" "\\1*"
+        "(\\|shot\\|f=[A-Z0-9]+\\|)file=[01]\\|crc=0x[0-9A-F]+" "\\1*"
+        "(\\|shotw\\|f=[A-Z0-9]+\\|c=[^|]+\\|r=[0-9,]+\\|crc=)0x[0-9A-F]+" "\\1*"
+        "(\\|time\\|c=[a-z0-9]+\\|ms=)[0-9]+" "\\1*"
+        "(\\|pd=)(D:.*|-)$" "\\1*")
+    forever95_add_w95t_test(Q99OPEN2
+        "f361b9100efa13f37fb0ea2071f3ef8a6dbe531fd1c5b19d7b9c9c35907ea951"
+        DISK w95t_cdlg
+        UNTIL_LINE "Q99OPEN2|case|c=fme|"
+        SKIP "\\|env2?\\|" "\\|docs\\|" "\\|ctl\\|c=[a-z0-9]+\\|id=1037\\|"
+        REPLACE ${q99open_replace}
+        MASK ${q99open_masks}
+        TIMEOUT 120
+        LABELS win32)
+    forever95_add_w95t_test(Q99OPEN4
+        "f361b9100efa13f37fb0ea2071f3ef8a6dbe531fd1c5b19d7b9c9c35907ea951"
+        DISK w95t_cdlg
+        UNTIL_LINE "|c=e2|"
+        SKIP "\\|env2?\\|" "\\|docs\\|" "\\|ctl\\|c=[a-z0-9]+\\|id=1037\\|"
+        REPLACE ${q99open_replace}
+        MASK ${q99open_masks}
+        TIMEOUT 120
+        LABELS win32)
+
     # ChooseColorA and ChooseFontA (Q99COLOR, Q99CDLG2.EXE /colors): the basic
     # colours' focus moved by the arrows, Define Custom Colors, the numbers
     # typed and Add to Custom Colors; a font chosen, CF_LIMITSIZE's sizes and
     # its refusal, CF_TTONLY and CF_FIXEDPITCHONLY. Replaced: the reference
-    # machine's TrueType faces, which our font table has not, so that the
-    # Arial asked for is not found and MS Sans Serif stays, and the lists hold
-    # what the table has; the size refusal's words, ours where Windows 95's
-    # are, but in a build that carries its own; the registry and Recent of a
-    # machine that had been used. Masked: the stack address COLOROKSTRING
-    # names, the probe's timer ticks, the pictures and the times.
-    set(q99color_words)
-    if(NOT FOREVER95_WIN95_COMDLG32)
-        set(q99color_words
-            "|n=37|t0=Size must be between 8 a" "|n=40|t0=A size must be from 8 to"
-            "|p=1|t1=nd 12 points." "|p=1|t1= 12 points only.")
-    endif()
+    # machine's TrueType faces, which our font table has not, so that the Arial
+    # asked for is not found and MS Sans Serif stays, and the lists hold what
+    # the table has; the size refusal's words, ours in every build; the
+    # registry and Recent of a machine that had been used. Masked: the stack
+    # address COLOROKSTRING names, the probe's timer ticks, the pictures and
+    # the times.
+    set(q99color_words
+        "|n=37|t0=Size must be between 8 a" "|n=40|t0=A size must be from 8 to"
+        "|p=1|t1=nd 12 points." "|p=1|t1= 12 points only.")
     forever95_add_w95t_test(Q99COLOR
         "8b3ade04bea4afff7a4520c9e3cfbd65e5169ccb0387337f5f6797a4b9cce0c3"
         DISK w95t_cdlg

@@ -107,13 +107,20 @@ file_path_error_t file_path_full_from(const char *current, const char *started, 
         if (is_separator(name[2])) {
             name += 3;
         } else {
-            /* Relative to the drive: its directory, the current one's or the start's. */
+            /*
+             * Relative to the drive: its directory, the current one's or the
+             * start's, spelled as that is, its letter too (99O2:216: "C:" is
+             * c:\w95t\tmp\q99o\mixedcase\ in a folder set so).
+             */
             const char *directory = on_drive(current, name[0])   ? current
                                     : on_drive(started, name[0]) ? started
                                                                  : NULL;
 
-            if (directory != NULL && !append_all(out, size, &length, root, directory + root)) {
-                return FilePathTooLong;
+            if (directory != NULL) {
+                out[0] = directory[0];
+                if (!append_all(out, size, &length, root, directory + root)) {
+                    return FilePathTooLong;
+                }
             }
             name += 2;
         }

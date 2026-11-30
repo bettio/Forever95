@@ -13,7 +13,6 @@ FindClose@4
 SetLastError@4
 GetLastError@0
 GlobalLock@4
-GlobalUnlock@4
 GetCurrentThreadId@0
 InitializeCriticalSection@4
 EnterCriticalSection@4

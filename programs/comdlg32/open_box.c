@@ -111,19 +111,62 @@ static BOOL is_dot_name(const char *name)
 
 /*
  * A name stored all in capitals is drawn in lower case, one with a small
- * letter as it is (Q93OPEN std: A.TXT drawn a.txt, mixed.Txt as it is).
- * PROVISIONAL: only ASCII's small letters were seen.
+ * letter as it is (Q93OPEN std: A.TXT drawn a.txt, mixed.Txt as it is), and
+ * one with a letter past ASCII as it is too (99O2:54, 58: \311T\311.TXT and
+ * CAF\351.TXT drawn as stored).
  */
 static void lower_if_capitals(char *text)
 {
     const char *at;
 
     for (at = text; *at != '\0'; at++) {
-        if (*at >= 'a' && *at <= 'z') {
+        if ((*at >= 'a' && *at <= 'z') || (unsigned char) *at >= 0x80) {
             return;
         }
     }
     CharLowerA(text);
+}
+
+/*
+ * The order in which Windows 95's old-style lists have their names: capitals
+ * and small letters alike, a character past ASCII before every ASCII one
+ * (99O2:30-33: \311T\311.TXT before A.TXT, CAF\351.TXT after B.DAT).
+ * PROVISIONAL: whether every sorted list of Windows 95's does so was not
+ * measured, only the old box's.
+ */
+static int listed_order(const char *left, const char *right)
+{
+    for (;; left++, right++) {
+        int a = (unsigned char) *left;
+        int b = (unsigned char) *right;
+
+        a = a >= 'a' && a <= 'z' ? a - 'a' + 'A' : a;
+        b = b >= 'a' && b <= 'z' ? b - 'a' + 'A' : b;
+        a = (signed char) a;
+        b = (signed char) b;
+        if (a != b || a == 0) {
+            return a - b;
+        }
+    }
+}
+
+/* A name put in its place in a list kept in that order. */
+static void list_in_order(HWND list, const char *name)
+{
+    LRESULT count = SendMessageA(list, LB_GETCOUNT, 0, 0);
+    LRESULT at;
+    char item[BOX_PATH];
+
+    for (at = 0; at < count; at++) {
+        item[0] = '\0';
+        if (SendMessageA(list, LB_GETTEXTLEN, (WPARAM) at, 0) < BOX_PATH) {
+            SendMessageA(list, LB_GETTEXT, (WPARAM) at, (LPARAM) item);
+        }
+        if (listed_order(name, item) < 0) {
+            break;
+        }
+    }
+    SendMessageA(list, LB_INSERTSTRING, (WPARAM) at, (LPARAM) name);
 }
 
 static void shown_name(const char *name, char *shown, int size)
@@ -365,7 +408,7 @@ static void box_files(OpenBox *box)
                         0 &&
                     SendMessageA(list, LB_FINDSTRINGEXACT, (WPARAM) -1, (LPARAM) found.cFileName) ==
                         LB_ERR) {
-                    SendMessageA(list, LB_ADDSTRING, 0, (LPARAM) found.cFileName);
+                    list_in_order(list, found.cFileName);
                 }
             } while (FindNextFileA(search, &found));
             FindClose(search);
@@ -379,50 +422,68 @@ static void box_files(OpenBox *box)
 }
 
 /*
- * The current folder spelled as the drive stores its names, each read from
- * its folder's entry, and in lower case when that leaves no small letter:
- * Windows 95's box showed C:\WinRAR as the installer made it (Q94XTRC) and
- * C:\W95T\TMP\Q93 as c:\w95t\tmp\q93 (Q93OPEN). PROVISIONAL: both folders
- * were set in their stored spelling already, WinRAR's from its command line
- * and Q93's in capitals, so neither trace tells the stored names from the
- * spelling a folder was set with.
+ * The current folder spelled as it was set, a short name kept short, and in
+ * lower case when that leaves no small letter: lpstrInitialDir given as
+ * c:\...\mixedcase, MIXEDC~1 or Upper shows so (99O2:214-283), C:\WinRAR
+ * as the installer named it (Q94XTRC), C:\W95T\TMP\Q93 as c:\w95t\tmp\q93
+ * (Q93OPEN).
  */
 static void shown_folder(char *path, int size)
 {
-    char built[BOX_PATH];
-    WIN32_FIND_DATAA found;
-    int length;
-    int at;
-
     path[0] = '\0';
     GetCurrentDirectoryA((DWORD) size, path);
-    length = lstrlenA(path);
-    if (length >= 3 && path[1] == ':' && path[2] == '\\') {
-        lstrcpynA(built, path, 4);
-        for (at = 3; at < length;) {
-            int start = lstrlenA(built);
-            int used = start;
-            HANDLE search;
-
-            while (at < length && path[at] != '\\' && used < BOX_PATH - 2) {
-                built[used++] = path[at++];
-            }
-            built[used] = '\0';
-            search = FindFirstFileA(built, &found);
-            if (search != INVALID_HANDLE_VALUE) {
-                if (start + lstrlenA(found.cFileName) < BOX_PATH - 2) {
-                    lstrcpyA(built + start, found.cFileName);
-                }
-                FindClose(search);
-            }
-            if (at < length) {
-                lstrcatA(built, "\\");
-                at++;
-            }
-        }
-        lstrcpynA(path, built, size);
-    }
     lower_if_capitals(path);
+}
+
+/*
+ * stc1 shows the folder whole when it fits, or with the folders just above
+ * the last left out for "...", as few as make it fit (99O2:122:
+ * C:\W95T\TMP\Q99O\MixedCase is C:\W95T\TMP\...\MixedCase).
+ */
+static void show_folder_line(const OpenBox *box, const char *path)
+{
+    HWND line = GetDlgItem(box->hwnd, STC1);
+    char shown[BOX_PATH];
+    const char *last = path;
+    const char *at;
+    RECT room;
+    HDC dc;
+    HGDIOBJ old;
+    int cut;
+
+    if (line == NULL) {
+        return;
+    }
+    for (at = path; *at != '\0'; at++) {
+        if (*at == '\\' && at[1] != '\0') {
+            last = at;
+        }
+    }
+    GetClientRect(line, &room);
+    dc = GetDC(line);
+    old = SelectObject(dc, (HGDIOBJ) SendMessageA(line, WM_GETFONT, 0, 0));
+    lstrcpynA(shown, path, sizeof(shown));
+    /* Cut at each \ before the last folder's, from the right, until it fits. */
+    for (cut = (int) (last - path); cut > 2; cut--) {
+        SIZE extent;
+
+        if (!GetTextExtentPoint32A(dc, shown, lstrlenA(shown), &extent) ||
+            extent.cx <= room.right - room.left) {
+            break;
+        }
+        while (cut > 2 && path[cut - 1] != '\\') {
+            cut--;
+        }
+        if (cut < 3 || lstrlenA(last) + cut + 4 >= BOX_PATH) {
+            break;
+        }
+        lstrcpynA(shown, path, cut + 1);
+        lstrcatA(shown, "...");
+        lstrcatA(shown, last);
+    }
+    SelectObject(dc, old);
+    ReleaseDC(line, dc);
+    SetWindowTextA(line, shown);
 }
 
 /*
@@ -443,7 +504,7 @@ static void box_folders(OpenBox *box)
     int at;
 
     shown_folder(path, sizeof(path));
-    SetDlgItemTextA(box->hwnd, STC1, path);
+    show_folder_line(box, path);
     box->depth = 0;
     if (list != NULL) {
         SendMessageA(list, WM_SETREDRAW, FALSE, 0);
@@ -454,7 +515,7 @@ static void box_folders(OpenBox *box)
                 if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0 &&
                     (found.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN) == 0 &&
                     !is_dot_name(found.cFileName)) {
-                    SendMessageA(list, LB_ADDSTRING, 0, (LPARAM) found.cFileName);
+                    list_in_order(list, found.cFileName);
                 }
             } while (FindNextFileA(search, &found));
             FindClose(search);
@@ -670,7 +731,7 @@ static void box_drive_chosen(OpenBox *box)
     box_notify(box, CMB2, (int) index);
 }
 
-/* PROVISIONAL: a file chosen in lst1 goes to edt1 as it is drawn; not measured. */
+/* A file chosen in lst1 goes to edt1 as it is drawn, chosen whole (99O2:69-70: sel=0,5). */
 static void box_file_chosen(OpenBox *box)
 {
     HWND list = GetDlgItem(box->hwnd, LST1);
@@ -684,6 +745,7 @@ static void box_file_chosen(OpenBox *box)
     SendMessageA(list, LB_GETTEXT, (WPARAM) index, (LPARAM) name);
     shown_name(name, shown, sizeof(shown));
     SetDlgItemTextA(box->hwnd, EDT1, shown);
+    SendDlgItemMessageA(box->hwnd, EDT1, EM_SETSEL, 0, -1);
     box_notify(box, LST1, (int) index);
 }
 
@@ -996,7 +1058,6 @@ BOOL open_box_run(OPENFILENAMEA *ofn)
                                                COMDLG32_ICON_DRIVE};
     OpenBox box;
     const void *layout = NULL;
-    BOOL locked = FALSE;
     int answer;
     int at;
 
@@ -1037,17 +1098,17 @@ BOOL open_box_run(OPENFILENAMEA *ofn)
     if (!box_add(&box)) {
         answer = -1;
     } else if ((ofn->Flags & OFN_ENABLETEMPLATEHANDLE) != 0) {
-        /* PROVISIONAL: a handle that does not lock is taken as the template's address. */
+        /*
+         * PROVISIONAL: a handle that does not lock is taken as the template's
+         * address. One that does is left locked, as Windows 95's box leaves a
+         * moveable one (99O4:68: GlobalFlags 2 after the caller's own lock).
+         */
         layout = GlobalLock(ofn->hInstance);
-        locked = layout != NULL;
-        if (!locked) {
+        if (layout == NULL) {
             layout = ofn->hInstance;
         }
         answer =
             DialogBoxIndirectParamA(comdlg32_instance, layout, ofn->hwndOwner, open_procedure, 0);
-        if (locked) {
-            GlobalUnlock(ofn->hInstance);
-        }
     } else if ((ofn->Flags & OFN_ENABLETEMPLATE) != 0) {
         answer =
             DialogBoxParamA(ofn->hInstance, ofn->lpTemplateName, ofn->hwndOwner, open_procedure, 0);

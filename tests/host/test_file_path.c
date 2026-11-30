@@ -166,6 +166,8 @@ static void test_other_drives(void)
     expect_from("full_cx", "D:\\SUB", "C:\\W95T", "C:X", "C:\\W95T\\X");
     expect_from("C: alone from D:", "D:\\SUB", "C:\\W95T", "C:", "C:\\W95T");
     expect_from("in either case", "d:\\SUB", "c:\\W95T", "c:x", "c:\\W95T\\x");
+    expect_from("the directory's spelling", "c:\\w95t\\sub", "C:\\W95T", "C:", "c:\\w95t\\sub");
+    expect_from("the start's spelling", "D:\\SUB", "c:\\w95t", "C:X", "c:\\w95t\\X");
     expect_from("back_on_c D:X", "C:\\W95T", "C:\\W95T", "D:X", "D:\\X");
     expect_from("back_on_c D:", "C:\\W95T", "C:\\W95T", "D:", "D:\\");
     expect_from("on_a D:X", "D:\\SUB", "C:\\W95T", "D:X", "D:\\SUB\\X");
