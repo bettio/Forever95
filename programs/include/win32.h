@@ -631,6 +631,17 @@ __declspec(dllimport) BOOL WINAPI EndDialog(HWND hDlg, int nResult);
 __declspec(dllimport) UINT WINAPI GetDlgItemTextA(HWND hDlg, int nIDDlgItem, char *lpString,
                                                   int cchMax);
 __declspec(dllimport) BOOL WINAPI SetDlgItemTextA(HWND hDlg, int nIDDlgItem, const char *lpString);
+__declspec(dllimport) HWND WINAPI CreateDialogIndirectParamA(HINSTANCE hInstance,
+                                                             const void *lpTemplate,
+                                                             HWND hWndParent,
+                                                             DLGPROC lpDialogFunc,
+                                                             LPARAM dwInitParam);
+__declspec(dllimport) BOOL WINAPI IsWindowEnabled(HWND hWnd);
+__declspec(dllimport) BOOL WINAPI RedrawWindow(HWND hWnd, const RECT *lprcUpdate, HANDLE hrgnUpdate,
+                                               UINT flags);
+#define RDW_UPDATENOW 0x0100U
+#define RDW_ALLCHILDREN 0x0080U
+#define RT_DIALOG MAKEINTRESOURCEA(5)
 __declspec(dllimport) LRESULT WINAPI SendDlgItemMessageA(HWND hDlg, int nIDDlgItem, UINT Msg,
                                                          WPARAM wParam, LPARAM lParam);
 __declspec(dllimport) HINSTANCE WINAPI ShellExecuteA(HWND hwnd, const char *lpOperation,

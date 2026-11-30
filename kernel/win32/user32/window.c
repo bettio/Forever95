@@ -1232,6 +1232,21 @@ static void tell_owner_moved(const GuiCall *call, uint32_t hwnd, uint32_t owner_
         SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE, hwnd);
 }
 
+/* Whether @p hwnd is @p family or one of its windows, however deep. */
+static bool within(uint32_t family, uint32_t hwnd)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+
+    for (const GuiWindow *at = user32_window(hwnd); at != NULL;
+         at = gui_window_parent(windows, at)) {
+        if (at->hwnd == family) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 static void show_made(const GuiCall *call, uint32_t hwnd, bool made_visible)
 {
     User32Desktop *state = user32_desktop();
@@ -1267,19 +1282,47 @@ static void show_made(const GuiCall *call, uint32_t hwnd, bool made_visible)
      */
     bool inert = shown != NULL && styled_child(shown);
     bool already_active = state->active == hwnd || inert;
+    /*
+     * A dialog the dialog manager never gave a focus, because its procedure
+     * answered WM_INITDIALOG with FALSE, is activated first, raised, and
+     * given the focus itself, which its procedure hands to a control; then
+     * it is shown as an active one is (86F:37-46: SHOWWINDOW, then
+     * WINDOWPOSCHANGING 0x3, NCACTIVATE, ACTIVATE and SETFOCUS, then 0x57).
+     */
+    bool activate_first = !already_active && shown != NULL &&
+                          shown->class_atom == USER32_DIALOG_ATOM && !made_visible &&
+                          (shown->style & WS_DISABLED) == 0;
     bool keeps_place =
-        already_active && shown != NULL &&
+        (already_active || activate_first) && shown != NULL &&
         (shown->owner_hwnd == 0 || shown->class_atom == USER32_DIALOG_ATOM || made_visible);
     uint32_t quiet = keeps_place ? SWP_NOACTIVATE | SWP_NOZORDER : 0;
 
     user32_send(call, hwnd, WM_SHOWWINDOW, TRUE, 0, NULL);
+    if (activate_first && user32_window(hwnd) != NULL) {
+        uint32_t before = state->active;
+        uint32_t before_tid = owner_tid_of(before);
+
+        send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_NOSIZE | SWP_NOMOVE);
+        if (before != 0 && before != hwnd) {
+            lose_foreground(call, before, hwnd);
+        }
+        /* Its owner hears it once (Q24FIND, create: WINDOWPOSCHANGING 0x13). */
+        tell_owner_behind(call, hwnd);
+        if (user32_window(hwnd) != NULL) {
+            gain_foreground(call, hwnd, before, before_tid, WA_ACTIVE);
+        }
+        if (user32_window(hwnd) != NULL && !within(hwnd, state->focus)) {
+            user32_set_focus(call, hwnd);
+        }
+        already_active = true;
+    }
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_FIRST | quiet);
 
     /*
      * An owned window not yet active puts its owner behind it twice (Q29BASE
      * popup). A dialog is active before it is shown on Windows 95, its first
-     * control having taken the focus, and its owner hears it once (Q24FIND,
-     * create); the Find box is not made that way here, so it is left out.
+     * control having taken the focus or the activation above given it, and
+     * its owner hears it once (Q24FIND, create).
      */
     if (!already_active && shown != NULL && shown->class_atom != USER32_DIALOG_ATOM) {
         tell_owner_behind(call, hwnd);
@@ -1346,6 +1389,8 @@ static void show_made(const GuiCall *call, uint32_t hwnd, bool made_visible)
     if (owner != NULL) {
         tell_owner_moved(call, hwnd, owner_hwnd, owner_above);
     }
+    /* What is under the pointer may have changed, so it moves over it again (Q24FIND, second). */
+    user32_pointer_moved_under();
 
     window = user32_window(hwnd);
     if (window == NULL || window->size_told) {
@@ -1731,12 +1776,16 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
         }
     }
 
+    bool top_level_went = false;
+
     if (window->visible) {
         send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_DESTROYING);
 
         window = user32_window(hwnd);
         if (window != NULL) {
             bool was_shown = gui_window_shown(&user32_desktop()->windows, window);
+
+            top_level_went = was_shown && !is_child(window);
 
             user32_shell_tell_listed(HSHELL_WINDOWDESTROYED, window);
             window->visible = false;
@@ -1758,11 +1807,13 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
 
     /*
      * The window the pointer was last over going moves the pointer again
-     * over what is now under it; another window under the pointer going does
-     * not, as COMCTL32's status bar whose grip handed the pointer to its
-     * parent does not (Q48CCA, track_vert and status_grip).
+     * over what is now under it, and so does a top-level window that was
+     * shown going, wherever the pointer is (Q24FIND, cancel: the Find box);
+     * another child under the pointer going does not, as COMCTL32's status
+     * bar whose grip handed the pointer to its parent does not (Q48CCA,
+     * track_vert and status_grip).
      */
-    bool pointer_went = holds_pointer(hwnd);
+    bool pointer_went = holds_pointer(hwnd) || top_level_went;
 
     free_family(call, hwnd, true);
     if (pointer_went) {

@@ -10,7 +10,8 @@
  * The common dialogs program: Notepad's six COMDLG32 calls and PrintDlgA.
  * Open and Save As are cancelled with no error, which is what keeps Notepad
  * from asking again; Page Setup and Print, told not to warn, answer that
- * there is no printer; a Find structure that names no owner gets no box; and
+ * there is no printer; a Find structure of another size or naming no owner
+ * gets no box; and
  * GetFileTitleA reads a path as Windows 95 did. It reports what it found in
  * its exit status (ADR-029).
  */
@@ -98,17 +99,23 @@ static int check_no_printer(void)
            extended == CDERR_STRUCTSIZE;
 }
 
+#define CDERR_DIALOGFAILURE 0xFFFFUL
+
+/* A Find structure of another size, or naming no owner, gets no box (86F:266-277). */
 static int check_find(void)
 {
-    void *box;
-    unsigned long error;
+    void *box[2];
+    unsigned long error[2];
 
     app_fill(structure, 0, sizeof(structure));
+    CALL(box[0] = FindTextA(structure));
+    CALL(error[0] = CommDlgExtendedError());
     structure[0] = 40;
-    CALL(box = FindTextA(structure));
-    CALL(error = CommDlgExtendedError());
+    CALL(box[1] = FindTextA(structure));
+    CALL(error[1] = CommDlgExtendedError());
 
-    return box == 0 && error == 0;
+    return box[0] == 0 && error[0] == CDERR_STRUCTSIZE && box[1] == 0 &&
+           error[1] == CDERR_DIALOGFAILURE;
 }
 
 static int check_title(void)

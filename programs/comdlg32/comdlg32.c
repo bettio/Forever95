@@ -6,9 +6,9 @@
 
 /*
  * COMDLG32.DLL, our own, in ring 3 as Windows 95's is (ADR-209), at Windows
- * 95's base and with its ordinals. The old-style Open box is built here; the
- * Find box and GetFileTitleA are still the kernel's, entered by their numbers
- * as the synthetic DLL's thunks did.
+ * 95's base and with its ordinals. The old-style Open box and the Find and
+ * Replace boxes are built here; GetFileTitleA is still the kernel's, entered
+ * by its number as the synthetic DLL's thunk did.
  */
 
 #include "comdlg32.h"
@@ -25,10 +25,8 @@ DWORD comdlg32_error;
             "int $0x30\n\t"                                                                        \
             "ret $" #bytes "\n");
 
-HWND WINAPI kernel_find_text(void *lpfr);
 LONG WINAPI GetFileTitleA(const char *lpszFile, char *lpszTitle, DWORD cbBuf);
 
-COMDLG32_KERNEL_CALL(kernel_find_text, 0x4003, 4)
 COMDLG32_KERNEL_CALL(GetFileTitleA, 0x4005, 12)
 
 /*
@@ -52,13 +50,6 @@ BOOL WINAPI GetSaveFileNameA(OPENFILENAMEA *lpofn)
     comdlg32_error = 0;
 
     return FALSE;
-}
-
-HWND WINAPI FindTextA(void *lpfr)
-{
-    comdlg32_error = 0;
-
-    return kernel_find_text(lpfr);
 }
 
 DWORD WINAPI CommDlgExtendedError(void)
@@ -150,6 +141,7 @@ int __stdcall DllMain(void *instance, unsigned long reason, void *reserved)
     if (reason == 1) {
         comdlg32_instance = (HINSTANCE) instance;
         open_box_start();
+        find_start();
     }
 
     return 1;

@@ -28,3 +28,11 @@ DestroyIcon@4
 CharLowerA@4
 MessageBoxA@16
 LoadStringA@16
+CreateDialogIndirectParamA@20
+DestroyWindow@4
+IsWindow@4
+IsWindowEnabled@4
+RedrawWindow@16
+SendDlgItemMessageA@20
+GetParent@4
+SetFocus@4

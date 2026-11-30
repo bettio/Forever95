@@ -730,7 +730,9 @@ static long __stdcall holder_proc(void *hwnd, unsigned int message, unsigned int
 /*
  * The child the pointer's messages went to goes, and the pointer moves
  * again over the window now under it, which is told so though nothing
- * moved (Q48CCA, track_vert: the vertical trackbar destroyed).
+ * moved (Q48CCA, track_vert: the vertical trackbar destroyed). The holder
+ * may have heard the pointer as it was shown under it; what counts is a move
+ * after the child went.
  */
 static unsigned long check_destroy_moves(void)
 {
@@ -760,7 +762,7 @@ static unsigned long check_destroy_moves(void)
     pump();
     DestroyWindow(holder);
 
-    return before == 0 && holder_moves >= 1 ? APP_GUI_CTLMSG_DESTROY_MOVES : 0;
+    return holder_moves > before ? APP_GUI_CTLMSG_DESTROY_MOVES : 0;
 }
 
 void mainCRTStartup(void)

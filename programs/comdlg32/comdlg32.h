@@ -65,8 +65,10 @@ typedef struct
 #define CMB2 0x0471
 #define EDT1 0x0480
 
-/* The box's own template and pictures in this DLL's resources. */
+/* The boxes' own templates and pictures in this DLL's resources. */
 #define FILEOPENORD 1536
+#define FINDDLGORD 1540
+#define REPLACEDLGORD 1541
 #define COMDLG32_ICON_FOLDER_OPEN 1
 #define COMDLG32_ICON_FOLDER 2
 #define COMDLG32_ICON_DRIVE 3
@@ -92,6 +94,8 @@ extern HINSTANCE comdlg32_instance;
 extern DWORD comdlg32_error;
 
 void open_box_start(void);
+
+void find_start(void);
 
 BOOL open_box_wanted(const OPENFILENAMEA *ofn);
 

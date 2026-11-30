@@ -44,6 +44,8 @@
 #define DS_NOIDLEMSG 0x0100U
 #define DS_CONTROL 0x0400U
 #define DS_CENTER 0x0800U
+#define DS_CONTEXTHELP 0x2000U
+#define WS_EX_CONTEXTHELP 0x00000400U
 
 #define DWL_MSGRESULT 0U
 #define DWL_DLGPROC 4U
@@ -317,6 +319,10 @@ static uint32_t make_window(const GuiCall *call, const DialogRequest *request, c
 
     if ((style & DS_MODALFRAME) != 0) {
         ex_style |= WS_EX_DLGMODALFRAME;
+    }
+    /* DS_CONTEXTHELP asks for the caption's question mark (86F: the Find box's 0x00010501). */
+    if ((style & DS_CONTEXTHELP) != 0) {
+        ex_style |= WS_EX_CONTEXTHELP;
     }
     /* A dialog made to be a control has no caption and no frame of its own (Q31DLGX, control). */
     if ((style & DS_CONTROL) != 0) {

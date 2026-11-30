@@ -70,6 +70,40 @@ file(WRITE "${comdlg32_resources}"
     "    CONTROL \"Cancel\", 2, \"Button\", 0x50030000, 212, 24, 50, 14\n"
     "    CONTROL \"&Help\", 1038, \"Button\", 0x50030000, 212, 43, 50, 14\n"
     "    CONTROL \"&Read only\", 1040, \"Button\", 0x50030003, 212, 63, 50, 12\n"
+    "END\n"
+    # The Find and Replace boxes, laid out as Windows 95's (86F; Q24FIND).
+    "1540 DIALOG 30, 73, 236, 62\n"
+    "STYLE 0x80C820C4\n"
+    "CAPTION \"Find\"\n"
+    "FONT 8, \"MS Sans Serif\"\n"
+    "BEGIN\n"
+    "    CONTROL \"Fi&nd what:\", -1, \"Static\", 0x50000000, 4, 8, 42, 8\n"
+    "    CONTROL \"\", 1152, \"Edit\", 0x50830080, 47, 7, 128, 12\n"
+    "    CONTROL \"Match &whole word only\", 1040, \"Button\", 0x50030003, 4, 26, 100, 12\n"
+    "    CONTROL \"Match &case\", 1041, \"Button\", 0x50010003, 4, 42, 64, 12\n"
+    "    CONTROL \"Direction\", 1072, \"Button\", 0x50000007, 107, 26, 68, 28\n"
+    "    CONTROL \"&Up\", 1056, \"Button\", 0x50030009, 111, 38, 25, 12\n"
+    "    CONTROL \"&Down\", 1057, \"Button\", 0x50010009, 138, 38, 35, 12\n"
+    "    CONTROL \"&Find Next\", 1, \"Button\", 0x50030001, 182, 5, 50, 14\n"
+    "    CONTROL \"Cancel\", 2, \"Button\", 0x50030000, 182, 23, 50, 14\n"
+    "    CONTROL \"&Help\", 1038, \"Button\", 0x50030000, 182, 45, 50, 14\n"
+    "END\n"
+    "1541 DIALOG 36, 44, 230, 94\n"
+    "STYLE 0x80C820C4\n"
+    "CAPTION \"Replace\"\n"
+    "FONT 8, \"MS Sans Serif\"\n"
+    "BEGIN\n"
+    "    CONTROL \"Fi&nd what:\", -1, \"Static\", 0x50000000, 4, 9, 48, 8\n"
+    "    CONTROL \"\", 1152, \"Edit\", 0x50830080, 54, 7, 114, 12\n"
+    "    CONTROL \"Re&place with:\", -1, \"Static\", 0x50000000, 4, 26, 48, 8\n"
+    "    CONTROL \"\", 1153, \"Edit\", 0x50830080, 54, 24, 114, 12\n"
+    "    CONTROL \"Match &whole word only\", 1040, \"Button\", 0x50030003, 5, 46, 104, 12\n"
+    "    CONTROL \"Match &case\", 1041, \"Button\", 0x50010003, 5, 62, 59, 12\n"
+    "    CONTROL \"&Find Next\", 1, \"Button\", 0x50030001, 174, 4, 50, 14\n"
+    "    CONTROL \"&Replace\", 1024, \"Button\", 0x50030000, 174, 21, 50, 14\n"
+    "    CONTROL \"Replace &All\", 1025, \"Button\", 0x50030000, 174, 38, 50, 14\n"
+    "    CONTROL \"Cancel\", 2, \"Button\", 0x50030000, 174, 55, 50, 14\n"
+    "    CONTROL \"&Help\", 1038, \"Button\", 0x50030000, 174, 75, 50, 14\n"
     "END\n")
 
 # COMDLG32's sentences (strings.txt): its own words, or, in a local build
@@ -105,7 +139,7 @@ forever95_build_program(
     EXPORTS comdlg32.def
     IMAGE_BASE 0x7FE90000
     ENTRY _DllMain@12
-    SOURCES comdlg32.c open_box.c print.c
+    SOURCES comdlg32.c open_box.c print.c find.c
     IMPORTS kernel32.def user32.def gdi32.def
     RESOURCES "${comdlg32_resources}"
     RESOURCE_INPUTS ${comdlg32_icons}
