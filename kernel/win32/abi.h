@@ -536,6 +536,7 @@ _Static_assert(sizeof(TIME_ZONE_INFORMATION) == 172, "the Win32 structure is 172
 
 #define INVALID_FILE_ATTRIBUTES 0xFFFFFFFFU
 
+#define FILE_ATTRIBUTE_HIDDEN 0x00000002U
 #define FILE_ATTRIBUTE_DIRECTORY 0x00000010U
 /* What a search finds a device with (Q69NAME dvn). */
 #define FILE_ATTRIBUTE_DEVICE 0x00000040U

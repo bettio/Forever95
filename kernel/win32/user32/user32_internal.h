@@ -1489,6 +1489,12 @@ typedef struct User32BoxHandler
      */
     bool (*message)(const GuiCall *call, uint32_t box, uint32_t message, uint32_t wparam,
                     uint32_t lparam, void *context, uint32_t *result_out);
+    /*
+     * The same message, before any gateway: what it needs read from a drive
+     * is read here, as LB_DIR reads one first (the folder box's folders).
+     */
+    void (*prepare)(uint32_t box, uint32_t message, uint32_t wparam, uint32_t lparam,
+                    void *context);
 } User32BoxHandler;
 
 /* Such a box: its frame, its controls, and a picture for one of them. */
@@ -1524,6 +1530,14 @@ typedef struct User32Box
  * @brief End a system box with @p answer, as its OK or Cancel would
  */
 void user32_box_end(uint32_t box, uint32_t answer);
+
+/**
+ * @brief A message to a system box, before any gateway: its handler's
+ *        prepare, if it has one
+ *
+ * @param arguments hwnd, message, wParam, lParam, as the class procedure got them
+ */
+void user32_message_box_prepare(const uint32_t arguments[4]);
 
 /**
  * @brief End the session as ExitWindowsEx does (ADR-203)

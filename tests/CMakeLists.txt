@@ -8702,12 +8702,12 @@ if(FOREVER95_GUI)
     # with Entire Network under it, My Briefcase and Online Services. Replaced:
     # COMCTL32, which SHELL32 had loaded there; REGEDIT's form as Windows 95
     # shows it with no network (NoNetHood, R47: one item with no label and
-    # nothing under it); the folder form's count and the Recycle Bin's place;
-    # the pictures the probe could write there; the length of the reference
-    # machine's name, which REGEDIT asks for (ours is FOREVER95). Masked: the
-    # pictures' checksums, held in the assets tree; the last error the box
-    # leaves, the probe's own failed picture's here; how long each box was up
-    # and each child took.
+    # nothing under it); the folder form's count, and the Recycle Bin's place
+    # and its picture, full there; the pictures the probe could write there;
+    # the length of the reference machine's name, which REGEDIT asks for (ours
+    # is FOREVER95). Masked: the pictures' checksums, held in the assets tree;
+    # the last error the box leaves, the probe's own failed picture's here; how
+    # long each box was up and each child took.
     forever95_add_w95t_test(Q85RISK
         "53df9b4f342c4f3fec07b879248c248e2a82e4e4700cd2ba6c0fd56d13e93307"
         DISK w95t
@@ -8720,7 +8720,8 @@ if(FOREVER95_GUI)
                 "|tvi|f=bfn|i=0|d=0|st=0x00000062|" "|tvi|f=bfn|i=0|d=0|st=0x00000042|"
                 "|tvt|f=bfn|n=20|t0=Network Neighborhood" "|tvt|f=bfn|n=0|t0=-"
                 "|tv|f=bfd|n=12|" "|tv|f=bfd|n=4|"
-                "|tvi|f=bfd|i=9|d=1|" "|tvi|f=bfd|i=3|d=1|"
+                "|tvi|f=bfd|i=9|d=1|st=0x00000000|ch=0|cur=0|sii=32|ssi=32"
+                "|tvi|f=bfd|i=3|d=1|st=0x00000000|ch=0|cur=0|sii=31|ssi=31"
                 "|file=1|" "|file=0|"
                 "Q85RISK|rcm|r=1|n=6" "Q85RISK|rcm|r=1|n=9"
         MASK "(\\|shotw?\\|f=BF0[12]\\|.*crc=)0x[0-9A-F]+" "\\1*"
@@ -9089,6 +9090,34 @@ if(FOREVER95_GUI)
                 "Q98REG|pts|s=made|n=3|" "Q98REG|pts|s=made|n=4|"
         MASK "(\\|dc\\|.*\\|fr=)-?[0-9]+" "\\1*"
         TIMEOUT 60
+        LABELS win32)
+
+    # SHBrowseForFolderA's folder form (Q98BFF, Q98REG.EXE /bff), each case in a
+    # child of its own: the box under an owner at 0,0 (twice), 60,40 and
+    # 400,300 and with none, its place and the callback's order; the status
+    # line set while hidden; BIF_STATUSTEXT with BFFM_ENABLEOK both ways and
+    # BFFM_SETSELECTIONA to a folder that is not there and to C:\WINDOWS, the
+    # caret's line of parents after each; and OK on C:\W95T selected from
+    # BFFM_INITIALIZED: the list's bytes, the display name, iImage and the
+    # path. Replaced: how many items the tree held, the reference machine's
+    # folders being more. Masked: the pictures' checksums, held in the assets
+    # tree, and where the probe could write them; the last error a cancelled
+    # box leaves; the folder's date and time in its list; how long each box
+    # was up and each child took.
+    forever95_add_w95t_test(Q98BFF
+        "78c01b4364256e04770785dc9cc0380fa75809db1a7e37219769e94888313340"
+        DISK w95t_windows
+        SKIP "\\|env2?\\|" "\\|time\\|p="
+        REPLACE "|bft|k=6|s=up|n=26" "|bft|k=6|s=up|n=7"
+                "|bft|k=7|s=selmiss|n=18" "|bft|k=7|s=selmiss|n=6"
+                "|bft|k=7|s=selwin|n=35" "|bft|k=7|s=selwin|n=8"
+                "|file=1|" "|file=0|"
+        MASK "(\\|shotw?\\|f=BF0[34]\\|.*crc=)0x[0-9A-F]+" "\\1*"
+             "(\\|bfr\\|k=[0-9]+\\|r=0\\|e=)[0-9k]+" "\\1*"
+             "(\\|bfr\\|.*\\|el=)[0-9]+" "\\1*"
+             "(\\|bfi\\|i=2\\|.*\\|dt=)0x[0-9A-F]+" "\\1*"
+             "(\\|kid\\|.*\\|el=)[0-9]+" "\\1*"
+        TIMEOUT 120
         LABELS win32)
 
     # The old-style Open box (Q93OPEN, Q93WRAR.EXE /oldopen), COMDLG32.DLL's in

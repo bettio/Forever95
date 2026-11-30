@@ -25,10 +25,10 @@ import sys
 ICONS = ("application", "hand", "question", "exclamation", "asterisk", "winlogo")
 # The shell's own pictures after them, which no IDI_ number names: SHGetFileInfoA's folder, open
 # folder, drive and document, the arrow it lays over a shortcut's, and the folder box's My
-# Computer, Recycle Bin, Desktop and Network Neighborhood. Windows 95's come from the assets'
-# shell directory where it has them, the project's otherwise.
+# Computer, Recycle Bin, Desktop, Network Neighborhood and full Recycle Bin. Windows 95's come
+# from the assets' shell directory where it has them, the project's otherwise.
 SHELL_ICONS = ("folder", "folder_open", "drive", "document", "link", "computer", "bin", "desktop",
-               "network")
+               "network", "binfull")
 # In LoadCursorA's order, without IDC_SIZE and IDC_ICON, which Windows 95 answers NULL for.
 CURSORS = ("arrow", "ibeam", "wait", "cross", "up", "sizenwse", "sizenesw", "sizewe", "sizens",
            "sizeall", "no", "appstart", "help")

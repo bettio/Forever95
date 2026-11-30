@@ -19,6 +19,7 @@
 #include "libk.h"
 #include "process.h"
 #include "text.h"
+#include "thread.h"
 #include "user32_internal.h"
 
 /*
@@ -811,6 +812,20 @@ uint32_t user32_system_box(GuiCall *call, uint32_t owner, const User32Box *layou
     memset(state, 0, sizeof(*state));
 
     return 0;
+}
+
+/* Only the box's own thread prepares, as only it runs the box's procedure. */
+void user32_message_box_prepare(const uint32_t arguments[4])
+{
+    const MessageBoxState *state = state_of(arguments[0]);
+    const GuiWindow *window = user32_window(arguments[0]);
+    const Thread *thread = thread_current();
+
+    if (state != NULL && window != NULL && thread != NULL && window->owner_tid == thread->tid &&
+        state->handler != NULL && state->handler->prepare != NULL) {
+        state->handler->prepare(arguments[0], arguments[1], arguments[2], arguments[3],
+                                state->context);
+    }
 }
 
 void user32_box_end(uint32_t box, uint32_t answer)

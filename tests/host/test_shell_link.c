@@ -317,6 +317,13 @@ static void test_idlists(void)
     host_expect("the drive alone", idlist_path(list, size, path, sizeof(path)));
     host_expect_string("is its root", path, "C:\\");
 
+    static const IdListEntry w95t[1] = {{"W95T", "", 0, 0, 0, 0x10, true}};
+
+    size = idlist_build('C', w95t, 1, IdListNamesShown, list, sizeof(list));
+    host_expect_u32("a folder's list as shown: 67 bytes (98F:69)", size, 67);
+    host_expect("its path", idlist_path(list, size, path, sizeof(path)));
+    host_expect_string("an 8.3 name back in capitals (98F:74)", path, "C:\\W95T");
+
     char name[32];
     uint8_t item[64];
 

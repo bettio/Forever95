@@ -220,7 +220,7 @@ static bool exit_command(const GuiCall *call, uint32_t box, uint32_t id, uint32_
     return true;
 }
 
-static const User32BoxHandler exit_handler = {exit_made, exit_command, NULL};
+static const User32BoxHandler exit_handler = {exit_made, exit_command, NULL, NULL};
 
 /*
  * A call made while a fake desktop is up answers 0 at once (80R:109). The box

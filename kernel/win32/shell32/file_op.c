@@ -337,7 +337,7 @@ static void replace_made(const GuiCall *call, uint32_t box, void *context)
     (void) user32_send(call, user32_dialog_item(box, 12301U), STM_SETICON, icon, 0, NULL);
 }
 
-static const User32BoxHandler replace_handler = {replace_made, NULL, NULL};
+static const User32BoxHandler replace_handler = {replace_made, NULL, NULL, NULL};
 
 /*
  * The replace box as Windows 95 shows it for one file (SB4:111-154; run 11's
@@ -494,7 +494,7 @@ static void special_made(const GuiCall *call, uint32_t box, void *context)
     }
 }
 
-static const User32BoxHandler special_handler = {special_made, NULL, NULL};
+static const User32BoxHandler special_handler = {special_made, NULL, NULL, NULL};
 
 /*
  * The delete boxes as Windows 95 lays them out: centred on the screen, Yes the

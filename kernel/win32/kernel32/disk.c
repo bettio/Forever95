@@ -1762,6 +1762,173 @@ DWORD kernel32_list_entries(const char *full, Kernel32ListEntry *entries, uint32
     return error == ERROR_NO_MORE_FILES || error == ERROR_FILE_NOT_FOUND ? ERROR_SUCCESS : error;
 }
 
+/*
+ * A search of a pattern on a served drive, each entry handed to @p take until
+ * it answers false; the search closed whichever way it ends. ERROR_SUCCESS
+ * when nothing matched, as at the end of what did.
+ */
+static DWORD each_entry(const char *pattern, bool (*take)(const FsFindEntry *entry, void *context),
+                        void *context)
+{
+    volume_result_t result;
+    uint8_t letter = (uint8_t) pattern[0];
+    size_t length = strlen(pattern);
+
+    if (!volume_exists(letter)) {
+        return ERROR_SUCCESS;
+    }
+    if (length < 3 || length - 2 >= FS_NAME_SIZE) {
+        return ERROR_PATH_NOT_FOUND;
+    }
+
+    FsSlot *slot = volume_begin(letter, &result);
+
+    if (slot == NULL) {
+        return ERROR_NOT_READY;
+    }
+    slot->op = FS_OP_FIND_FIRST;
+    memcpy(slot->name, pattern + 2, length - 1);
+
+    DWORD error = volume_ask(slot) == VolumeAnswered ? slot->error : ERROR_NOT_READY;
+    uint32_t search = slot->results[0];
+    bool open = error == ERROR_SUCCESS;
+
+    while (error == ERROR_SUCCESS && found_entry(slot)) {
+        FsFindEntry entry;
+
+        memcpy(&entry, slot->data, sizeof(entry));
+        volume_end(slot);
+        slot = NULL;
+        if (!take(&entry, context)) {
+            break;
+        }
+        slot = volume_begin(letter, &result);
+        if (slot == NULL) {
+            error = ERROR_NOT_READY;
+            break;
+        }
+        slot->op = FS_OP_FIND_NEXT;
+        slot->arguments[0] = search;
+        error = volume_ask(slot) == VolumeAnswered ? slot->error : ERROR_NOT_READY;
+    }
+    if (slot != NULL) {
+        volume_end(slot);
+    }
+    if (open) {
+        volume_tell(letter, FS_OP_FIND_CLOSE, search);
+    }
+
+    return error == ERROR_NO_MORE_FILES || error == ERROR_FILE_NOT_FOUND ? ERROR_SUCCESS : error;
+}
+
+static bool is_listed_folder(const FsFindEntry *entry)
+{
+    return (entry->attributes & FILE_ATTRIBUTE_DIRECTORY) != 0 &&
+           (entry->attributes & FILE_ATTRIBUTE_HIDDEN) == 0 && strcmp(entry->name, ".") != 0 &&
+           strcmp(entry->name, "..") != 0;
+}
+
+typedef struct
+{
+    Kernel32Folder *folders;
+    uint32_t capacity;
+    char *names;
+    uint32_t names_size;
+    uint32_t used;
+    uint32_t count;
+} FolderList;
+
+static bool take_folder(const FsFindEntry *entry, void *context)
+{
+    FolderList *list = context;
+    size_t length = strlen(entry->name);
+
+    if (!is_listed_folder(entry)) {
+        return true;
+    }
+    if (list->count == list->capacity || list->used + length + 1 > list->names_size) {
+        return false;
+    }
+
+    Kernel32Folder *folder = &list->folders[list->count];
+
+    memset(folder, 0, sizeof(*folder));
+    folder->name_offset = (uint16_t) list->used;
+    folder->name_length = (uint16_t) length;
+    copy_entry_name(folder->alias, sizeof(folder->alias), entry->alias);
+    folder->written_date = entry->written_date;
+    folder->written_time = entry->written_time;
+    folder->attributes = entry->attributes;
+    memcpy(list->names + list->used, entry->name, length + 1);
+    list->used += (uint32_t) length + 1U;
+    list->count++;
+
+    return true;
+}
+
+/* Stops at the first folder found. */
+static bool find_folder(const FsFindEntry *entry, void *context)
+{
+    bool *found = context;
+
+    *found = is_listed_folder(entry);
+
+    return !*found;
+}
+
+/* "C:\" for a root, the path and a backslash for any other, then @p name. */
+static bool join_pattern(const char *full, const char *name, char *out, size_t size)
+{
+    size_t length = strlen(full);
+    size_t name_length = strlen(name);
+    bool root = length == 3;
+
+    if (length + (root ? 0U : 1U) + name_length + 1 > size) {
+        return false;
+    }
+    memcpy(out, full, length);
+    if (!root) {
+        out[length++] = '\\';
+    }
+    memcpy(out + length, name, name_length + 1);
+
+    return true;
+}
+
+DWORD kernel32_list_folders(const char *full, Kernel32Folder *folders, uint32_t capacity,
+                            char *names, uint32_t names_size, uint32_t *names_used,
+                            uint32_t *count_out)
+{
+    FolderList list = {folders, capacity, names, names_size, *names_used, 0};
+    char pattern[FILE_PATH_MAX];
+    char inner[FILE_PATH_MAX];
+
+    *count_out = 0;
+    if (!join_pattern(full, "*.*", pattern, sizeof(pattern))) {
+        return ERROR_PATH_NOT_FOUND;
+    }
+
+    DWORD error = each_entry(pattern, take_folder, &list);
+
+    if (error != ERROR_SUCCESS) {
+        return error;
+    }
+    for (uint32_t index = 0; index < list.count; index++) {
+        char folder[FILE_PATH_MAX];
+        bool found = false;
+
+        if (join_pattern(full, names + folders[index].name_offset, folder, sizeof(folder)) &&
+            join_pattern(folder, "*.*", inner, sizeof(inner)) &&
+            each_entry(inner, find_folder, &found) == ERROR_SUCCESS) {
+            folders[index].has_folders = found;
+        }
+    }
+    *count_out = list.count;
+    *names_used = list.used;
+
+    return ERROR_SUCCESS;
+}
+
 static DWORD short_name_of(const char *full, char *out, uint32_t size)
 {
     return entry_names_of(full, NULL, 0, out, size);

@@ -269,11 +269,25 @@ bool idlist_path(const uint8_t *list, uint32_t list_size, char *out, size_t size
             }
         } else {
             char name[260];
+            size_t name_length = 0;
 
             if ((item[2] != KIND_FOLDER && item[2] != KIND_FILE) ||
-                !idlist_item_name(item, item_size, name, sizeof(name)) ||
-                (index > 2 && !append(out, size, &length, "\\", 1)) ||
-                !append(out, size, &length, name, strlen(name))) {
+                !idlist_item_name(item, item_size, name, sizeof(name))) {
+                return false;
+            }
+            name_length = strlen(name);
+            /*
+             * A name with no alias after it is an 8.3 entry's, kept in capitals
+             * whatever the item shows (98F:56-74: "W95t" names C:\W95T).
+             */
+            if (IDLIST_ITEM_HEADER + name_length + 1 < item_size &&
+                item[IDLIST_ITEM_HEADER + name_length + 1] == 0) {
+                for (size_t i = 0; i < name_length; i++) {
+                    name[i] = capital(name[i]);
+                }
+            }
+            if ((index > 2 && !append(out, size, &length, "\\", 1)) ||
+                !append(out, size, &length, name, name_length)) {
                 return false;
             }
         }

@@ -1582,6 +1582,10 @@ uint32_t user32_class_procedure(uint32_t class_id, uint32_t arguments_address)
     if (class_id == USER32_CLASS_LISTBOX && arguments[1] == CONTROLS_LB_DIR) {
         return user32_list_directory(arguments);
     }
+    /* So may a system box, for what its message will show (the folder box's folders). */
+    if (class_id == USER32_CLASS_DIALOG) {
+        user32_message_box_prepare(arguments);
+    }
 
     gui_gateway_enter(&call, gui_op_for_procedure(arguments[1], class_id == USER32_CLASS_SCROLLBAR,
                                                   GuiOpClassProcedure));

@@ -840,6 +840,38 @@ typedef struct
 DWORD kernel32_list_entries(const char *full, Kernel32ListEntry *entries, uint32_t capacity,
                             uint32_t *count_out);
 
+/* A folder a search found in another, for SHBrowseForFolderA's tree. */
+typedef struct
+{
+    /* Its long name in the caller's pool, terminated, and its alias, empty when that is its only
+     * one. */
+    uint16_t name_offset;
+    uint16_t name_length;
+    char alias[FS_ALIAS_SIZE];
+    uint16_t written_date;
+    uint16_t written_time;
+    uint32_t attributes;
+    /* Whether a folder is in it in turn. */
+    bool has_folders;
+} Kernel32Folder;
+
+/**
+ * @brief The folders in a folder on a served drive, in the order the server
+ *        found them, "." and ".." and the hidden ones left out, each with
+ *        whether it holds a folder in turn; before any gateway
+ *
+ * @param full The folder: a drive's root, "C:\", or a full path with no
+ *        backslash at its end
+ * @param names A pool of @p names_size bytes the long names go in, from
+ *        @p names_used on, which grows past them
+ * @param[out] count_out How many were put in @p folders, at most @p capacity
+ * @return ERROR_SUCCESS, also for a folder with none; the search's error when
+ *         the folder is not there, or ERROR_NOT_READY
+ */
+DWORD kernel32_list_folders(const char *full, Kernel32Folder *folders, uint32_t capacity,
+                            char *names, uint32_t names_size, uint32_t *names_used,
+                            uint32_t *count_out);
+
 /**
  * @brief SetCurrentDirectoryA's change for a name the kernel holds
  *

@@ -115,8 +115,8 @@
 #define IMAGE_DRIVE 8
 #define IMAGE_CD 11
 #define IMAGE_NETWORK 17
-#define IMAGE_BIN_FULL 31
-#define IMAGE_BIN 32
+#define IMAGE_BIN 31
+#define IMAGE_BIN_FULL 32
 #define IMAGE_DESKTOP 34
 #define IMAGE_COMPUTER 48
 
@@ -622,8 +622,9 @@ static const GfxIconImage *picture_of(int32_t image)
     case IMAGE_NETWORK:
         return gfx_icon_system(GfxIconNetwork, TREE_IMAGE);
     case IMAGE_BIN:
-    case IMAGE_BIN_FULL:
         return gfx_icon_system(GfxIconBin, TREE_IMAGE);
+    case IMAGE_BIN_FULL:
+        return gfx_icon_system(GfxIconBinFull, TREE_IMAGE);
     case IMAGE_DESKTOP:
         return gfx_icon_system(GfxIconDesktop, TREE_IMAGE);
     case IMAGE_COMPUTER:

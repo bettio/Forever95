@@ -384,7 +384,7 @@ static bool run_command(const GuiCall *call, uint32_t box, uint32_t id, uint32_t
     return true;
 }
 
-static const User32BoxHandler run_handler = {run_made, run_command, NULL};
+static const User32BoxHandler run_handler = {run_made, run_command, NULL, NULL};
 
 /*
  * The box at the owner's client's corner, or the screen's with no owner: its

@@ -61,6 +61,8 @@ typedef enum gfx_icon_id_t
     GfxIconBin,
     GfxIconDesktop,
     GfxIconNetwork,
+    /* The Recycle Bin with something in it. */
+    GfxIconBinFull,
     GfxIconCount
 } gfx_icon_id_t;
 
