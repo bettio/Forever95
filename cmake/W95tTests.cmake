@@ -118,6 +118,9 @@ set(FOREVER95_W95T_REJECT
 #          purpose, as Windows 95 ended it silently with the fault box off.
 #   CONSOLE_VIEW for a probe that makes itself a console: CONSOLE.EXE goes in
 #          the boot, so that the console has its window (ADR-171).
+#   SHOTS_RUNS the runs under local/shots whose pictures a PIXELS twin
+#          compares with, run11-explorer when none is named: for a probe's
+#          own shots, the run that took the reference's (ADR-234).
 
 # The value of @p field in @p line with its toggle bit, the lowest, flipped.
 function(forever95_w95t_flip_toggle line_variable field)
@@ -142,7 +145,7 @@ set(FOREVER95_W95T_CLOSE_BRACKET "<F95-CLOSE-BRACKET>")
 
 function(forever95_add_w95t_test id expected_sha256)
     cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW;SHELL;PIXELS" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT;RTC;CASCADE;DISK;SLAVE_DRIVE;REGISTRY;ENVIRONMENT"
-        "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES;LOCAL_LIBRARIES;LOCAL_WINDOWS;LABELS;DROP_SPANS;DROP_AFTER;INTERLEAVED;FAILED_CHECK;FAULTS"
+        "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES;LOCAL_LIBRARIES;LOCAL_WINDOWS;LABELS;DROP_SPANS;DROP_AFTER;INTERLEAVED;FAILED_CHECK;FAULTS;SHOTS_RUNS"
         ${ARGN})
 
     if(DEFINED W95T_FAILED_CHECK)
@@ -643,16 +646,36 @@ function(forever95_add_w95t_test id expected_sha256)
         EXPECT ${expect}
         REJECT ${reject})
 
-    # PIXELS, in a build with Windows 95's pictures and run 11's shots of
-    # Explorer at hand (ADR-234): a twin of the run, held to no line, keeps a
-    # screendump at each of the probe's shots, and shots.folders_<mode>
-    # compares them with Windows 95's, window by window, within the budgets
-    # of tests/shots/folders_<mode>.budgets, up to the UNTIL_LINE if there is
-    # one. A red line hold so never hides the pixels' verdict.
-    if(W95T_PIXELS AND FOREVER95_WIN95_FONTS AND EXISTS "${FOREVER95_SHOTS_DIR}/run11-explorer")
+    # PIXELS, in a build with Windows 95's pictures and the runs' shots at
+    # hand (ADR-234): a twin of the run, held to no line, keeps a screendump
+    # at each of the probe's shots, and shots.folders_<mode> compares them
+    # with Windows 95's, window by window, within the budgets of
+    # tests/shots/folders_<mode>.budgets, up to the UNTIL_LINE if there is
+    # one. A red line hold so never hides the pixels' verdict. SHOTS' own
+    # modes take run 11's shots of Explorer; a probe's own shots name the
+    # runs that took theirs (SHOTS_RUNS), and are shots.<id> with
+    # tests/shots/<id>.budgets.
+    set(shots_runs run11-explorer)
+    if(DEFINED W95T_SHOTS_RUNS)
+        set(shots_runs ${W95T_SHOTS_RUNS})
+    endif()
+    set(shots_dirs)
+    set(shots_there TRUE)
+    foreach(run IN LISTS shots_runs)
+        list(APPEND shots_dirs --shots "${FOREVER95_SHOTS_DIR}/${run}")
+        if(NOT EXISTS "${FOREVER95_SHOTS_DIR}/${run}")
+            set(shots_there FALSE)
+        endif()
+    endforeach()
+    if(W95T_PIXELS AND FOREVER95_WIN95_FONTS AND shots_there)
         string(TOLOWER "${id}" mode)
-        string(REGEX REPLACE "^shots" "" mode "${mode}")
-        set(run_name "shots.folders_${mode}.run")
+        if(mode MATCHES "^shots")
+            string(REGEX REPLACE "^shots" "" mode "${mode}")
+            set(pixels_name "folders_${mode}")
+        else()
+            set(pixels_name "${mode}")
+        endif()
+        set(run_name "shots.${pixels_name}.run")
         set(logs "${CMAKE_BINARY_DIR}/tests/logs")
         set(twin_expect ${expect})
         list(FILTER twin_expect EXCLUDE REGEX "^APP_STDOUT: ")
@@ -665,19 +688,19 @@ function(forever95_add_w95t_test id expected_sha256)
             LABELS shots local ${W95T_LABELS}
             EXPECT ${twin_expect}
             REJECT ${reject})
-        set_tests_properties("${run_name}" PROPERTIES FIXTURES_SETUP "folders_${mode}")
+        set_tests_properties("${run_name}" PROPERTIES FIXTURES_SETUP "${pixels_name}")
         set(until)
         if(DEFINED W95T_UNTIL_LINE)
             set(until --until "${W95T_UNTIL_LINE}")
         endif()
-        add_test(NAME "shots.folders_${mode}"
+        add_test(NAME "shots.${pixels_name}"
             COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/shots_compare.py"
                     --trace "${output_file}" --log "${logs}/${run_name}.log" --dumps "${logs}"
-                    --stem "${run_name}" --shots "${FOREVER95_SHOTS_DIR}/run11-explorer"
-                    --budgets "${CMAKE_SOURCE_DIR}/tests/shots/folders_${mode}.budgets"
-                    --out "${logs}/shots.folders_${mode}" ${until})
-        set_tests_properties("shots.folders_${mode}" PROPERTIES
-            FIXTURES_REQUIRED "folders_${mode}"
+                    --stem "${run_name}" ${shots_dirs}
+                    --budgets "${CMAKE_SOURCE_DIR}/tests/shots/${pixels_name}.budgets"
+                    --out "${logs}/shots.${pixels_name}" ${until})
+        set_tests_properties("shots.${pixels_name}" PROPERTIES
+            FIXTURES_REQUIRED "${pixels_name}"
             LABELS "shots;local"
             PASS_REGULAR_EXPRESSION "SHOTS: PASS")
     endif()

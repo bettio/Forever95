@@ -191,6 +191,23 @@ def test_parts():
            area == {"A": 100, "B": 75, "C": 640 * 10} and [n for _, n, _ in seen] == ["A", "B", "C"])
 
 
+def test_probe_windows():
+    # A probe's own shot (probe_shot) lists its windows as EnumWindows gives
+    # them, the topmost first, each its place and its checksum or "off".
+    with tempfile.TemporaryDirectory() as work:
+        trace = Path(work) / "probe.txt"
+        trace.write_text("Q85RISK|shot|f=BF01|file=1|crc=0x0000000A\n"
+                         "Q85RISK|shotw|f=BF01|c=#32770|r=273,145,597,476|crc=0x0000000B\n"
+                         "Q85RISK|shotw|f=BF01|c=W95T_Q85O|r=-20,150,440,270|crc=off\n"
+                         "Q85RISK|shotw|f=BF09|c=Gone|r=0,0,1,1|crc=0x00000001\n",
+                         encoding="latin-1")
+        read = shots.read_trace(trace)
+        expect("a probe's windows are its shot's, the topmost first",
+               len(read) == 1 and read[0].name == "BF01" and read[0].tops == [
+                   (0, "#32770", (273, 145, 597, 476), 0x0B),
+                   (1, "W95T_Q85O", (-20, 150, 440, 270), None)])
+
+
 def test_trace():
     # Window 0's differences, three alone and five where window 1 is below it;
     # window 1's ten, its part past the screen's edge left out; the desktop's
@@ -285,6 +302,7 @@ test_differing()
 test_settle()
 test_steps_and_budgets()
 test_parts()
+test_probe_windows()
 test_trace()
 print("shots_compare: " + ("FAIL" if failures else "PASS"))
 sys.exit(1 if failures else 0)

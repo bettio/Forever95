@@ -8707,10 +8707,14 @@ if(FOREVER95_GUI)
     # the length of the reference machine's name, which REGEDIT asks for (ours
     # is FOREVER95). Masked: the pictures' checksums, held in the assets tree;
     # the last error the box leaves, the probe's own failed picture's here; how
-    # long each box was up and each child took.
+    # long each box was up and each child took. Its pictures, run 9's BF01 and
+    # BF02, differ in the namespace above, the caption's "?" and the OK button,
+    # which draws no disabled state here.
     forever95_add_w95t_test(Q85RISK
         "53df9b4f342c4f3fec07b879248c248e2a82e4e4700cd2ba6c0fd56d13e93307"
         DISK w95t
+        PIXELS
+        SHOTS_RUNS run9
         SKIP "\\|env2?\\|" "\\|time\\|p="
              "\\|tvi\\|f=bfn\\|i=1\\|" "\\|tvt\\|f=bfn\\|n=14\\|t0=Entire Network$"
              "\\|tvi\\|f=bfd\\|i=3\\|d=2\\|" "\\|tvi\\|f=bfd\\|i=([4-8]|1[01])\\|"
@@ -9099,19 +9103,25 @@ if(FOREVER95_GUI)
     # BFFM_SETSELECTIONA to a folder that is not there and to C:\WINDOWS, the
     # caret's line of parents after each; and OK on C:\W95T selected from
     # BFFM_INITIALIZED: the list's bytes, the display name, iImage and the
-    # path. Replaced: how many items the tree held, the reference machine's
-    # folders being more. Masked: the pictures' checksums, held in the assets
-    # tree, and where the probe could write them; the last error a cancelled
-    # box leaves; the folder's date and time in its list; how long each box
-    # was up and each child took.
+    # path. The disk holds the reference machine's folders (w95t_bff).
+    # Replaced: how many items the tree held, eight fewer here: the reference
+    # machine's D: and E:, Control Panel, Printers, Dial-Up Networking,
+    # Network Neighborhood and its desktop's two folders. Masked: the
+    # pictures' checksums, held in the assets tree; the last error a
+    # cancelled box leaves; the folder's date and time in its list; how long
+    # each box was up and each child took. Its pictures, run 11's BF03 and
+    # BF04, differ only in the caption's "?", the scroll bar's thumb and the
+    # line beside My Computer's drives (those eight items), and History's
+    # picture of its own there.
     forever95_add_w95t_test(Q98BFF
         "78c01b4364256e04770785dc9cc0380fa75809db1a7e37219769e94888313340"
-        DISK w95t_windows
+        DISK w95t_bff
+        PIXELS
+        SHOTS_RUNS run11-a2
         SKIP "\\|env2?\\|" "\\|time\\|p="
-        REPLACE "|bft|k=6|s=up|n=26" "|bft|k=6|s=up|n=7"
-                "|bft|k=7|s=selmiss|n=18" "|bft|k=7|s=selmiss|n=6"
-                "|bft|k=7|s=selwin|n=35" "|bft|k=7|s=selwin|n=8"
-                "|file=1|" "|file=0|"
+        REPLACE "|bft|k=6|s=up|n=26" "|bft|k=6|s=up|n=18"
+                "|bft|k=7|s=selmiss|n=18" "|bft|k=7|s=selmiss|n=10"
+                "|bft|k=7|s=selwin|n=35" "|bft|k=7|s=selwin|n=27"
         MASK "(\\|shotw?\\|f=BF0[34]\\|.*crc=)0x[0-9A-F]+" "\\1*"
              "(\\|bfr\\|k=[0-9]+\\|r=0\\|e=)[0-9k]+" "\\1*"
              "(\\|bfr\\|.*\\|el=)[0-9]+" "\\1*"

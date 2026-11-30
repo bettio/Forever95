@@ -160,6 +160,14 @@ forever95_build_disk(
           "${CMAKE_SOURCE_DIR}/tests/disks/w95t_rev.txt"
           "${CMAKE_SOURCE_DIR}/tests/disks/w95t_standin.txt"
     OUT_VARIABLE w95t_command_disk)
+# SHBrowseForFolderA's probe: that disk with the reference machine's folders.
+forever95_build_disk(
+    NAME w95t_bff
+    MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/w95t_bff.txt"
+    FILES "${CMAKE_SOURCE_DIR}/tests/disks/w95t_windows.txt"
+          "${CMAKE_SOURCE_DIR}/tests/disks/w95t_rev.txt"
+          "${CMAKE_SOURCE_DIR}/tests/disks/w95t_standin.txt"
+    OUT_VARIABLE w95t_bff_disk)
 # The probes of SHAddToRecentDocs's: that disk with a Recent folder of one shortcut.
 forever95_build_disk(
     NAME w95t_recent

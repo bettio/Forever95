@@ -29,6 +29,10 @@
  *   colours, its focus rectangle's dots alternately the highlight inverted
  *   and black, as DrawFocusRect leaves them over text drawn in those colours.
  *
+ * A selection, an expansion or a scroll is painted at once, before the
+ * parent is told (BF04: a BFFM_SETSELECTIONA and the picture taken in one
+ * WM_TIMER show the item selected and its folders under it).
+ *
  * Its pictures are the system image list's numbers, which SHELL32 gives each
  * item (PROVISIONAL: drawn from the system's own pictures, by number, while
  * no image list is built).
@@ -397,6 +401,7 @@ static void scroll_to(const GuiCall *call, uint32_t hwnd, int32_t top)
     if ((uint32_t) top != view->tree->top) {
         view->tree->top = (uint32_t) top;
         changed(call, hwnd);
+        user32_update_family(call, hwnd);
     }
 }
 
@@ -478,6 +483,7 @@ static bool select_as(const GuiCall *call, uint32_t hwnd, uint32_t handle, uint3
         (void) gui_tree_ensure_visible(view->tree, handle, shown > 0 ? (uint32_t) shown : 1U);
     }
     changed(call, hwnd);
+    user32_update_family(call, hwnd);
     (void) tell(call, hwnd, TVN_SELCHANGEDA, action, old, handle);
 
     return true;
@@ -523,6 +529,7 @@ static bool expand_as(const GuiCall *call, uint32_t hwnd, uint32_t handle, uint3
     if (moved && expanding) {
         show_children(call, hwnd, handle);
     }
+    user32_update_family(call, hwnd);
     if (!quiet) {
         (void) tell(call, hwnd, TVN_ITEMEXPANDEDA, told, 0, handle);
     }

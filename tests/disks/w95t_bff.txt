@@ -1,0 +1,52 @@
+# The disk SHBrowseForFolderA's probe runs on (Q98BFF): the W95T disk with
+# its C:\WINDOWS, and the folders run 11's reference machine had under C:\,
+# C:\W95T and C:\WINDOWS, its hidden ones hidden, with the first folder of
+# each that had any, so that the tree lists, marks and opens them as Windows
+# 95's did (BF03, BF04). C:\WINDOWS\DESKTOP is there too, which the tree
+# leaves out as the Desktop's own folder.
+include w95t_windows.txt
+dir F95EXE
+dir MSVC20
+dir MSVC20\BIN
+dir "Program Files"
+dir "Program Files\Accessories"
+dir W95T\COMMON
+dir W95T\DATA
+dir W95T\LISTS
+dir W95T\OUT\OBJ
+dir W95T\RESULTS
+dir W95T\RESULTS\AUTO
+dir W95T\SHOTS
+dir W95T\SRC
+dir W95T\SRC\IN
+dir W95T\TOOLS
+dir WIN95
+dir WINDOWS\COMMAND
+dir WINDOWS\CONFIG
+dir WINDOWS\Cookies
+dir WINDOWS\CURSORS
+dir WINDOWS\DESKTOP
+dir WINDOWS\FONTS attr=S
+dir WINDOWS\FORMS
+dir WINDOWS\FORMS\CONFIGS
+dir WINDOWS\HELP
+dir WINDOWS\History attr=R
+dir WINDOWS\INF attr=H
+dir WINDOWS\JAVA
+dir WINDOWS\JAVA\CLASSES
+dir WINDOWS\MEDIA
+dir WINDOWS\NetHood attr=H
+dir WINDOWS\OPTIONS
+dir WINDOWS\OPTIONS\CABS
+dir WINDOWS\PIF attr=H
+dir WINDOWS\Recent attr=H
+dir WINDOWS\SendTo
+dir WINDOWS\ShellNew attr=H
+dir WINDOWS\SPOOL attr=H
+dir "WINDOWS\Start Menu"
+dir "WINDOWS\Start Menu\Programs"
+dir WINDOWS\SYSBCKUP attr=H
+dir WINDOWS\SYSTEM\VMM32
+dir "WINDOWS\Temporary Internet Files" attr=R
+dir "WINDOWS\Temporary Internet Files\cache1" attr=H
+dir WINDOWS\WANGSAMP

@@ -78,6 +78,7 @@
 
 #define CSIDL_DESKTOP 0x00U
 #define CSIDL_BITBUCKET 0x0AU
+#define CSIDL_DESKTOPDIRECTORY 0x10U
 #define CSIDL_DRIVES 0x11U
 #define CSIDL_NETWORK 0x12U
 
@@ -557,6 +558,25 @@ static void forget_read(Browse *browse)
     browse->read_used = 0;
 }
 
+/* A folder's full path: its parent's, a backslash but after a root's, then its name. */
+static bool join_path(const char *parent, const char *name, char *out, size_t size)
+{
+    size_t length = strlen(parent);
+    size_t name_length = strlen(name);
+    bool root = length == 3;
+
+    if (length + (root ? 0U : 1U) + name_length + 1 > size) {
+        return false;
+    }
+    memcpy(out, parent, length);
+    if (!root) {
+        out[length++] = '\\';
+    }
+    memcpy(out + length, name, name_length + 1);
+
+    return true;
+}
+
 /*
  * A drive's or folder's folders put under it from what was read, sorted as
  * Explorer sorts them, each with a + while a folder is in it in turn (BF04:
@@ -577,12 +597,23 @@ static bool fill(const GuiCall *call, Browse *browse, BrowseNode *node)
 
     uint32_t parent = (uint32_t) (node - browse->nodes) + 1U;
     uint32_t under = node->item;
+    char desktop[FILE_PATH_MAX];
+    char folder_path[FILE_PATH_MAX];
 
+    if (!shell32_special_path(CSIDL_DESKTOPDIRECTORY, desktop)) {
+        desktop[0] = '\0';
+    }
     for (uint32_t index = 0; index < level->count; index++) {
         const Kernel32Folder *found = &browse->read[level->first + index];
 
         if (browse->names_used + found->name_length + 1 > sizeof(browse->names)) {
             break;
+        }
+        /* The Desktop's own folder is the Desktop, not one of its parent's (98F: 17 of 18). */
+        if (join_path(path, &browse->read_names[found->name_offset], folder_path,
+                      sizeof(folder_path)) &&
+            libk_strcasecmp(folder_path, desktop) == 0) {
+            continue;
         }
 
         BrowseNode *folder = new_node(browse, BrowseFolder, 0, parent);

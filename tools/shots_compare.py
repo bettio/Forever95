@@ -49,7 +49,8 @@ its shots ("|shot|f=ID|...|crc=" lines, up to the first holding --until's
 TEXT), and the harness kept a screendump at each of them here
 (DIR/STEM.ID.ppm, run_qemu_test.py's --shot-dumps). Each shot is compared
 window by window: a top-level window's part that no window above it covers
-in Windows 95's shot ("|shotz|" lines, i=0 the topmost), clipped to the
+in Windows 95's shot ("|shotz|" lines, i=0 the topmost; or a probe's own
+windows, "|shotw|" lines in EnumWindows' order), clipped to the
 screen; its budget is "ID.i count". Left out of every shot: the clock, and
 the pointer's box where the trace last put it and where SHOTS parks it, as
 Windows 95's pictures have no pointer. A reference whose rows do not hash
@@ -413,6 +414,9 @@ def run(args):
 SHOT_LINE = re.compile(r"\|shot\|f=([A-Za-z0-9]{1,8})\|file=[^|]*\|crc=0x([0-9A-Fa-f]{8})$")
 TOP_LINE = re.compile(r"\|shotz\|f=([A-Za-z0-9]{1,8})\|i=(\d+)\|c=([^|]*)\|p=[^|]*\|"
                       r"r=(-?\d+),(-?\d+),(-?\d+),(-?\d+)\|crc=(0x[0-9A-Fa-f]{8}|off)$")
+# A probe's own windows (probe_shot), in EnumWindows' order: the topmost first.
+WINDOW_LINE = re.compile(r"\|shotw\|f=([A-Za-z0-9]{1,8})\|c=([^|]*)\|"
+                         r"r=(-?\d+),(-?\d+),(-?\d+),(-?\d+)\|crc=(0x[0-9A-Fa-f]{8}|off)$")
 CLOCK_LINE = re.compile(r"\|shotc\|f=([A-Za-z0-9]{1,8})\|.*\|c=TrayClockWClass\|.*"
                         r"\|r=(-?\d+),(-?\d+),(-?\d+),(-?\d+)\|")
 AT_LINE = re.compile(r"\|at\|want=-?\d+,-?\d+\|got=(-?\d+),(-?\d+)$")
@@ -451,6 +455,12 @@ def read_trace(path, until=None):
             crc = None if found[8] == "off" else int(found[8], 16)
             shots[found[1]].tops.append((int(found[2]), found[3],
                                          tuple(int(v) for v in found.group(4, 5, 6, 7)), crc))
+            continue
+        found = WINDOW_LINE.search(line)
+        if found and found[1] in shots:
+            crc = None if found[7] == "off" else int(found[7], 16)
+            tops = shots[found[1]].tops
+            tops.append((len(tops), found[2], tuple(int(v) for v in found.group(3, 4, 5, 6)), crc))
             continue
         found = CLOCK_LINE.search(line)
         if found and found[1] in shots:
