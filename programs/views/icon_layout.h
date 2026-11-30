@@ -133,6 +133,12 @@ void icon_layout_rows(uint32_t index, int32_t width, int32_t *x_out, int32_t *y_
  */
 #define ICON_LAYOUT_SMALL_COLUMN 112
 #define ICON_LAYOUT_SMALL_ROW 17
+/*
+ * The list view's columns leave room for its horizontal scroll bar, shown or
+ * not: the Open box's 134-pixel list holds 6 rows (99F:745-760, its shot
+ * Q99F03 without a scroll bar), a folder window's 271 holds 15.
+ */
+#define ICON_LAYOUT_LIST_SCROLL 16
 #define ICON_LAYOUT_SMALL_ICON 16
 #define ICON_LAYOUT_SMALL_LABEL_PAD 4
 #define ICON_LAYOUT_LIST_EXTRA 28

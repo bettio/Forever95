@@ -8,6 +8,7 @@
 257 COMDLG32:257 %s\nA file has this name.\n\nSave it over that one?
 391 COMDLG32:391 %s\nNo such file was found.\nSee that the folder and the file name you gave are right.
 392 COMDLG32:392 %s\nNo folder has this name.\nCheck that the folder you named is right.
+393 COMDLG32:393 %s\nThe name is not allowed.
 394 COMDLG32:394 %s\nAnother program is using this file.\nGive a new name, or close the file in whichever program has it.
 402 COMDLG32:402 %s\nNo such file exists yet.\nDo you want a new one?
 #

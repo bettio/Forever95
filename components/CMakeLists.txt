@@ -177,6 +177,17 @@ forever95_build_disk(
           "${CMAKE_SOURCE_DIR}/tests/disks/w95t_rev.txt"
           "${CMAKE_SOURCE_DIR}/tests/disks/w95t_shell_folders.txt"
     OUT_VARIABLE w95t_shell_disk)
+# COMDLG32's probes of copy B (Q99FLAGS): the shell's disk with a shortcut to Notepad.
+forever95_build_disk(
+    NAME w95t_cdlg
+    MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/w95t_cdlg.txt"
+    FILES "${CMAKE_SOURCE_DIR}/tests/disks/w95t_shell.txt"
+          "${CMAKE_SOURCE_DIR}/tests/disks/w95t_copyb.txt"
+          "${CMAKE_SOURCE_DIR}/tests/disks/w95t.txt"
+          "${CMAKE_SOURCE_DIR}/tests/disks/w95t_rev.txt"
+          "${CMAKE_SOURCE_DIR}/tests/disks/w95t_shell_folders.txt"
+          "${CMAKE_SOURCE_DIR}/tests/disks/w95t_standin.txt"
+    OUT_VARIABLE w95t_cdlg_disk)
 # SHOTS' folder modes under our shell (ADR-231): copy B as run 11's third boot
 # found it, with its fixtures, and the Recycle Bin as two of the bin modes found it.
 set(w95t_shots_files

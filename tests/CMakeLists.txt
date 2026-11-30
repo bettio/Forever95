@@ -9082,6 +9082,114 @@ if(FOREVER95_GUI)
         TIMEOUT 60
         LABELS win32)
 
+    # The Explorer box with the caller's template and with more than one name
+    # (Q86TMPL, Q86CDLG.EXE /tmpl): REGEDIT's Export template with and
+    # without its stc32 static, multiple selection, a typed path, a folder
+    # typed, the read-only box, and the default extension. Replaced: the
+    # registry and Recent of a machine that had been used; ChooseColorA and
+    # ChooseFontA, not built yet. Left out: RecentDocs' values. Masked: the
+    # flags of the SetWindowPos that sizes the hook's dialog, whose
+    # HWND_BOTTOM we do not tell a child (PROVISIONAL); the stack addresses
+    # Windows 95 answered, the probe's timer ticks and its count of paint
+    # and pointer messages, the pictures and the times.
+    forever95_add_w95t_test(Q86TMPL
+        "eddebcff466b86ab9fe7ad9af9ab9dbcacd38928c5702bc3ec89ffb2d0a75a87"
+        DISK w95t_shell
+        SKIP "\\|env2?\\|" "\\|docs\\|"
+        REPLACE "|color=1|font=1|" "|color=0|font=0|"
+                "Q86TMPL|recent|n=1|over=0" "Q86TMPL|recent|n=0|over=0"
+                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
+                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=0|xv=0|ss=-1|rv=-1"
+        MASK "(\\|(hk|hki|hkn|hkx|hky|hkr|hkf|fr|own)\\|c=[a-z0-9]+\\|i=)[0-9]+" "\\1*"
+             "(\\|m=NCACTIVATE\\|w=[01]\\|l=)[0-9]+" "\\1*"
+             "(\\|m=WINDOWPOSCHANGING\\|pos=0,0\\|size=[0-9]+,[0-9]+\\|fl=)0x0000000[04]" "\\1*"
+             "(\\|name\\|f=[a-z0-9]+\\|r=)[0-9]+" "\\1*"
+             "(\\|hkr\\|c=[a-z0-9]+\\|i=\\*\\|m=FILEOK\\|w=0x00000000\\|l=)0x[0-9A-F]+" "\\1*"
+             "(\\|ret\\|f=[a-z0-9]+\\|.*\\|ht=)[0-9]+(\\|gd=[0-9]+\\|nz=)[0-9]+" "\\1*\\2*"
+             "(\\|shot\\|f=CD[0-9A-Z]+\\|)file=[01]\\|crc=0x[0-9A-F]+" "\\1*"
+             "(\\|shotw\\|f=CD[0-9A-Z]+\\|c=[^|]+\\|r=[0-9,]+\\|crc=)0x[0-9A-F]+" "\\1*"
+             "(\\|time\\|p=[a-z0-9]+\\|ms=)[0-9]+" "\\1*"
+        TIMEOUT 60
+        LABELS win32)
+
+    # The Explorer box's Look In and the print boxes with no printer
+    # (Q86BARE, Q86CDLG.EXE /bare), under the shell, as copy B ran under
+    # Explorer: Look In dropped and closed on its own folder, the box opened
+    # at C:\, and PrintDlgA's and PageSetupDlgA's refusals. Replaced: the
+    # no-printer box's words, ours where Windows 95's are, but in a build
+    # that carries its own; the registry and Recent of a machine that had
+    # been used; ChooseColorA and ChooseFontA, not built yet. Left out: the
+    # reference's own C:\, which held other folders. Masked: the probe's
+    # timer ticks and its count of paint and pointer messages, the pictures
+    # and the times.
+    set(q86bare_words)
+    if(NOT FOREVER95_WIN95_COMDLG32)
+        set(q86bare_words
+            "|n=163|t0=There is no default prin" "|n=148|t0=No printer is the defaul"
+            "|t1=ter.?To install and sele|t2=ct a default printer, cl|t3=ick the Start button, po"
+            "|t1=t.?To add one, open the |t2=Start menu, then Setting|t3=s, click Printers, and t"
+            "|t1=int to Settings, click P|t2=rinters, and then double|t3=-click Add Printer."
+            "|t1=hen double-click Add Pri|t2=nter. Then follow its st|t3=eps.")
+    endif()
+    forever95_add_w95t_test(Q86BARE
+        "eddebcff466b86ab9fe7ad9af9ab9dbcacd38928c5702bc3ec89ffb2d0a75a87"
+        SHELL
+        DISK w95t_shell
+        SKIP "\\|env2?\\|" "\\|docs\\|" "\\|lv[ni]\\|f=lr\\|"
+        REPLACE "|color=1|font=1|" "|color=0|font=0|"
+                "Q86BARE|recent|n=2|over=0" "Q86BARE|recent|n=0|over=0"
+                "|regw|when=before|xs=13|xv=2|ss=5|rv=3" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
+                "|regw|when=after|xs=13|xv=2|ss=5|rv=3" "|regw|when=after|xs=-1|xv=-1|ss=-1|rv=-1"
+                ${q86bare_words}
+        MASK "(\\|(hk|hki|hkn|hkx|hky|hkr|hkf|fr|own)\\|c=[a-z0-9]+\\|i=)[0-9]+" "\\1*"
+             "(\\|m=NCACTIVATE\\|w=[01]\\|l=)[0-9]+" "\\1*"
+             "(\\|m=WINDOWPOSCHANGING\\|pos=0,0\\|size=[0-9]+,[0-9]+\\|fl=)0x0000000[04]" "\\1*"
+             "(\\|k?ret\\|f=[a-zA-Z0-9]+\\|.*\\|ht=)[0-9]+(\\|gd=[0-9]+\\|nz=)[0-9]+" "\\1*\\2*"
+             "(\\|shot\\|f=CD[0-9A-Z]+\\|)file=[01]\\|crc=0x[0-9A-F]+" "\\1*"
+             "(\\|shotw\\|f=CD[0-9A-Z]+\\|c=[^|]+\\|r=[0-9,]+\\|crc=)0x[0-9A-F]+" "\\1*"
+             "(\\|time\\|p=[a-zA-Z0-9]+\\|ms=)[0-9]+" "\\1*"
+        TIMEOUT 60
+        LABELS win32)
+
+    # The Explorer box's flags (Q99FLAGS, Q99CDLG2.EXE /flags): the read-only
+    # box in a Save As, shortcuts typed and chosen with and without
+    # OFN_NODEREFERENCELINKS, an invalid name with and without
+    # OFN_NOVALIDATE, the test file a Save As makes, lpstrInitialDir NULL
+    # with and without a path in lpstrFile, and the filters missing, custom
+    # or past the end. On the shell's disk with a shortcut to a stand-in
+    # Notepad where Windows 95's Start menu keeps it. Replaced: the invalid
+    # name's words, ours where Windows 95's are, but in a build that carries
+    # its own; the registry and Recent of a machine that had been used;
+    # ChooseColorA and ChooseFontA, not built yet. Left out: RecentDocs' values,
+    # which the reference machine had and the disk has not. Masked: the
+    # probe's timer ticks, the pictures and the times.
+    set(q99flags_words)
+    if(NOT FOREVER95_WIN95_COMDLG32)
+        set(q99flags_words
+            "|n=43|t0=c:\\w95t\\q99\\a<b?This fil" "|n=40|t0=c:\\w95t\\q99\\a<b?The name"
+            "|p=1|t1=ename is not valid." "|p=1|t1= is not allowed.")
+    endif()
+    forever95_add_w95t_test(Q99FLAGS
+        "8b3ade04bea4afff7a4520c9e3cfbd65e5169ccb0387337f5f6797a4b9cce0c3"
+        DISK w95t_cdlg
+        SKIP "\\|env2?\\|" "\\|docs\\|"
+        REPLACE "|color=1|font=1|" "|color=0|font=0|"
+                "Q99FLAGS|recent|n=1|over=0" "Q99FLAGS|recent|n=0|over=0"
+                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
+                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=0|xv=0|ss=-1|rv=-1"
+                ${q99flags_words}
+        MASK "(\\|(hk|hki|hkn|hkx|hky|hkr|hkt|fr|own)\\|c=[a-z0-9]+\\|i=)[0-9]+" "\\1*"
+             "(\\|m=NCACTIVATE\\|w=[01]\\|l=)[0-9]+" "\\1*"
+             "(\\|m=WINDOWPOSCHANGING\\|pos=0,0\\|size=[0-9]+,[0-9]+\\|fl=)0x0000000[04]" "\\1*"
+             "(\\|name\\|f=[a-z0-9]+\\|r=)[0-9]+" "\\1*"
+             "(\\|hkr\\|c=[a-z0-9]+\\|i=\\*\\|m=FILEOK\\|w=0x00000000\\|l=)0x[0-9A-F]+" "\\1*"
+             "(\\|ret\\|f=[a-z0-9]+\\|.*\\|ht=)[0-9]+" "\\1*"
+             "(\\|shot\\|f=Q99F[0-9]+\\|)file=[01]\\|crc=0x[0-9A-F]+" "\\1*"
+             "(\\|shotw\\|f=Q99F[0-9]+\\|c=[^|]+\\|r=[0-9,]+\\|crc=)0x[0-9A-F]+" "\\1*"
+             "(\\|time\\|p=[a-z0-9]+\\|ms=)[0-9]+" "\\1*"
+        TIMEOUT 90
+        LABELS win32)
+
     # The Explorer box's prompts (Q86ERR): a file or a folder missing, a file
     # to make, one to replace, one another holder keeps, a buffer too small,
     # and the arguments refused. Replaced: the prompts' words, ours where

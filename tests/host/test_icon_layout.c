@@ -89,6 +89,9 @@ static void test_small(void)
     host_expect("small: the label from 16, its text + 4", same(place.label, 16, 17, 60, 34));
     icon_layout_list_grid(16, 271, 152, &x, &y);
     host_expect("list: 15 rows in 271, the 17th second in column 2", x == 152 && y == 17);
+    icon_layout_list_grid(6, 134, 112, &x, &y);
+    host_expect("list: 6 rows in 134, the scroll bar's room kept, the 7th in column 2",
+                x == 112 && y == 0);
 }
 
 /*

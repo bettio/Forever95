@@ -1,0 +1,7 @@
+# The disk COMDLG32's probes of copy B run on (Q99FLAGS): the shell's disk,
+# and a shortcut to Notepad where Windows 95's Start menu keeps one, which
+# the probe copies into its fixture. Its target is a stand-in: the Open box
+# only checks that it is there.
+include w95t_shell.txt
+file WINDOWS\NOTEPAD.EXE w95t_standin.txt
+link "WINDOWS\Start Menu\Programs\Accessories\Notepad.lnk" WINDOWS\NOTEPAD.EXE

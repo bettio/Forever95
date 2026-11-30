@@ -34,3 +34,6 @@ HeapReAlloc@16
 lstrcmpA@8
 CreateFileA@28
 CloseHandle@4
+ReadFile@20
+lstrcmpiA@8
+DeleteFileA@4

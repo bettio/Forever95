@@ -21,6 +21,7 @@
 
 #include "comdlg32.h"
 
+#include "link_read.h"
 #include "views.h"
 
 #define WM_USER 0x0400
@@ -41,7 +42,13 @@
 #define CSIDL_DRIVES_LIST 0x0011
 #define SHARD_PATH 2
 
+/* The static a template marks the standard controls' place with. */
+#define STC32_ID 1119
+#define GW_HWNDNEXT 2
+#define GW_CHILD 5
+
 #define BOX_PATH 260
+#define PICKED_MAX 64
 #define BOX_LIST_GROWTH 32
 #define BOX_FILTERS 32
 #define BOX_CHAIN 32
@@ -218,6 +225,15 @@ typedef struct
     BOOL ready;
     BOOL accepted;
     BOOL selection_owed;
+    /* The items selected, the last one first, as a multiple selection names them. */
+    int picked[PICKED_MAX];
+    int picked_count;
+    /* What the edit shows for a name, and the name it stands for ("A" for A.txt). */
+    char edit_shown[BOX_PATH];
+    char edit_spec[BOX_PATH];
+    /* lpstrFile's name, put in the edit at the first move, and its folder. */
+    BOOL first_name;
+    char first_folder[BOX_PATH];
     OPENFILENAMEA told_copy;
 } ExplorerBox;
 
@@ -579,6 +595,7 @@ static void fill_view(ExplorerBox *state)
 {
     SendMessageA(state->list, WM_SETREDRAW, FALSE, 0);
     SendMessageA(state->list, LVM_DELETEALLITEMS, 0, 0);
+    state->picked_count = 0;
     forget_items(state);
     if (state->place == PLACE_DESKTOP) {
         fill_desktop(state);
@@ -639,28 +656,23 @@ static void fill_look_in(ExplorerBox *state)
     if (state->place != PLACE_DESKTOP) {
         add_chain(state, PLACE_COMPUTER, "My Computer", "", 1);
     }
+    /* The drive, a root folder too (86B:144-150: " (C:)" for C:\), then each folder down. */
     if (state->place == PLACE_FOLDER) {
         char part[BOX_PATH];
         char shown[BOX_PATH];
         int length = lstrlenA(state->folder);
         DWORD depth = 2;
 
-        for (int at = 3; at <= length; at++) {
-            if (at != 3 && state->folder[at] != '\\' && state->folder[at] != '\0') {
+        lstrcpynA(part, state->folder, 4);
+        shown_name(part, shown);
+        add_chain(state, PLACE_FOLDER, shown, part, depth++);
+        for (int at = 4; at <= length; at++) {
+            if (state->folder[at] != '\\' && state->folder[at] != '\0') {
                 continue;
             }
-            if (at == length && at == 3) {
-                break;
-            }
             lstrcpynA(part, state->folder, at + 1);
-            if (at == 3) {
-                part[3] = '\0';
-            }
             shown_name(part, shown);
             add_chain(state, PLACE_FOLDER, shown, part, depth++);
-            if (at == 3 && length == 3) {
-                break;
-            }
         }
     }
 
@@ -774,6 +786,10 @@ static void move_to(ExplorerBox *state, int place, const char *folder)
     }
     if (state->ready) {
         tell_hook(state, CDN_FOLDERCHANGE);
+        if (state->first_name) {
+            state->first_name = FALSE;
+            SetDlgItemTextA(state->box, EDT1_ID, state->edit_shown);
+        }
         if (state->count > 0) {
             tell_hook(state, CDN_SELCHANGE);
         }
@@ -836,12 +852,87 @@ static int selected_item(const ExplorerBox *state)
     return (int) SendMessageA(state->list, LVM_GETNEXTITEM, (WPARAM) -1, LVNI_SELECTED);
 }
 
-/* A selection's name goes into the edit, a folder's does not (99K:133-135, 154). */
+/* An item picked goes first in the order the edit names them in; one given up leaves it. */
+static void note_pick(ExplorerBox *state, int item, BOOL picked)
+{
+    int kept = 0;
+
+    for (int at = 0; at < state->picked_count; at++) {
+        if (state->picked[at] != item) {
+            state->picked[kept++] = state->picked[at];
+        }
+    }
+    state->picked_count = kept;
+    if (picked && item >= 0) {
+        if (state->picked_count == PICKED_MAX) {
+            state->picked_count--;
+        }
+        for (int at = state->picked_count; at > 0; at--) {
+            state->picked[at] = state->picked[at - 1];
+        }
+        state->picked[0] = item;
+        state->picked_count++;
+    }
+}
+
+/* A file's name as a selection gives it: as shown, with its extension in small letters. */
+static void spec_of(const BoxItem *item, char *out)
+{
+    const char *dot = NULL;
+
+    for (const char *at = item->name; *at != '\0'; at++) {
+        if (*at == '.') {
+            dot = at;
+        }
+    }
+    copy_text(out, item->shown, BOX_PATH);
+    if (dot != NULL && lstrlenA(out) + lstrlenA(dot) < BOX_PATH) {
+        char lowered[BOX_TEXT];
+
+        copy_text(lowered, dot, BOX_TEXT);
+        CharLowerA(lowered);
+        lstrcatA(out, lowered);
+    }
+}
+
+/*
+ * A selection's name goes into the edit, a folder's does not (99K:133-135,
+ * 154); a multiple selection's files go in quoted, the last picked first,
+ * each followed by a space (86T:263-266).
+ */
 static void selection_changed(ExplorerBox *state)
 {
+    char text[BOX_PATH];
+    char spec[BOX_PATH];
+    int files = 0;
     int index = selected_item(state);
 
-    if (index >= 0 && index < state->count && state->items[index].kind == ITEM_FILE) {
+    text[0] = '\0';
+    for (int at = 0; at < state->picked_count; at++) {
+        const BoxItem *item;
+
+        if (state->picked[at] < 0 || state->picked[at] >= state->count) {
+            continue;
+        }
+        item = &state->items[state->picked[at]];
+        if (item->kind != ITEM_FILE) {
+            continue;
+        }
+        spec_of(item, spec);
+        if (lstrlenA(text) + lstrlenA(spec) + 4 < BOX_PATH) {
+            lstrcatA(text, "\"");
+            lstrcatA(text, spec);
+            lstrcatA(text, "\" ");
+        }
+        files++;
+    }
+    if (files > 1) {
+        copy_text(state->edit_shown, text, BOX_PATH);
+        copy_text(state->edit_spec, text, BOX_PATH);
+        SetDlgItemTextA(state->box, EDT1_ID, text);
+    } else if (index >= 0 && index < state->count && state->items[index].kind == ITEM_FILE) {
+        copy_text(state->edit_shown, state->items[index].shown, BOX_PATH);
+        spec_of(&state->items[index], state->edit_spec);
         SetDlgItemTextA(state->box, EDT1_ID, state->items[index].shown);
     }
     tell_hook(state, CDN_SELCHANGE);
@@ -858,9 +949,12 @@ static LRESULT WINAPI view_procedure(HWND view, UINT message, WPARAM wparam, LPA
             ExplorerBox *state = box_of(box);
 
             if (((changed->uNewState ^ changed->uOldState) & LVIS_SELECTED) != 0 &&
-                state != NULL && !state->selection_owed) {
-                state->selection_owed = TRUE;
-                PostMessageA(box, WM_BOX_SELECTED, 0, 0);
+                state != NULL) {
+                note_pick(state, changed->iItem, (changed->uNewState & LVIS_SELECTED) != 0);
+                if (!state->selection_owed) {
+                    state->selection_owed = TRUE;
+                    PostMessageA(box, WM_BOX_SELECTED, 0, 0);
+                }
             }
             return 0;
         }
@@ -1079,6 +1173,9 @@ static HWND make_child(ExplorerBox *state)
 
 /* ---- OK ----------------------------------------------------------------------------------- */
 
+static void current_spec(const ExplorerBox *state, char *out);
+static void first_name(ExplorerBox *state);
+
 static void folder_path(const ExplorerBox *state, char *out)
 {
     if (state->place == PLACE_FOLDER) {
@@ -1219,6 +1316,12 @@ static BOOL answer(ExplorerBox *state, const char *path)
         return FALSE;
     }
     lstrcpyA(caller->lpstrFile, path);
+    /* An extension other than lpstrDefExt's, case aside, is told (86T:630; 99F:70). */
+    caller->Flags &= ~OFN_EXTENSIONDIFFERENT;
+    if (caller->lpstrDefExt != NULL &&
+        lstrcmpiA(extension != 0 ? path + extension : "", caller->lpstrDefExt) != 0) {
+        caller->Flags |= OFN_EXTENSIONDIFFERENT;
+    }
     if (IsDlgButtonChecked(state->box, CHX1_ID) == BST_CHECKED) {
         caller->Flags |= OFN_READONLY;
     } else {
@@ -1336,16 +1439,260 @@ static BOOL name_passes(ExplorerBox *state, char *path)
     return TRUE;
 }
 
+/*
+ * Whether the name the path ends in holds a character no file name takes
+ * (99F:366: "A<B"; which characters is PROVISIONAL).
+ */
+static BOOL name_invalid(const char *path)
+{
+    const char *name = path;
+
+    for (const char *at = path; *at != '\0'; at++) {
+        if (*at == '\\' || *at == '/' || (*at == ':' && at == path + 1)) {
+            name = at + 1;
+        }
+    }
+    for (const char *at = name; *at != '\0'; at++) {
+        BYTE letter = (BYTE) *at;
+
+        if (letter < 0x20 || letter == '<' || letter == '>' || letter == '|' || letter == '"' ||
+            letter == ':') {
+            return TRUE;
+        }
+    }
+
+    return FALSE;
+}
+
+/*
+ * OFN_NOVALIDATE takes an invalid name as it is: no offset, the extension's
+ * at the end, no title (99F:464-466).
+ */
+static void answer_unchecked(ExplorerBox *state, const char *path)
+{
+    OPENFILENAMEA *caller = state->caller;
+    int length = lstrlenA(path);
+
+    caller->nFileOffset = 0xFFFB;
+    caller->nFileExtension = (WORD) length;
+    if (caller->lpstrFileTitle != NULL && caller->nMaxFileTitle > 0) {
+        caller->lpstrFileTitle[0] = '\0';
+    }
+    if (caller->lpstrFile != NULL && (DWORD) length + 1 <= caller->nMaxFile) {
+        lstrcpyA(caller->lpstrFile, path);
+    }
+}
+
+/* A shortcut's file is read whole, as SHELL32 reads one; larger ones are not followed. */
+#define LINK_FILE_MAX 4096
+
+/*
+ * A shortcut chosen or typed answers its target, and the current folder
+ * becomes the target's (99F:129-132, 250). FALSE when @p path is no
+ * shortcut this can read, left as it is.
+ */
+static BOOL follow_link(char *path)
+{
+    static BYTE bytes[LINK_FILE_MAX];
+    ShellLink link;
+    char folder[BOX_PATH];
+    DWORD read = 0;
+    int length = lstrlenA(path);
+    HANDLE file;
+    BOOL ok;
+
+    if (length < 4 || lstrcmpiA(path + length - 4, ".lnk") != 0) {
+        return FALSE;
+    }
+    file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+                       OPEN_EXISTING, 0, NULL);
+    if (file == INVALID_HANDLE_VALUE) {
+        return FALSE;
+    }
+    ok = ReadFile(file, bytes, sizeof(bytes), &read, NULL);
+    CloseHandle(file);
+    if (!ok || !link_read(bytes, read, &link) || link.target[0] == '\0') {
+        return FALSE;
+    }
+    copy_text(path, link.target, BOX_PATH);
+    copy_text(folder, link.target, BOX_PATH);
+    for (int at = lstrlenA(folder); at > 0; at--) {
+        if (folder[at - 1] == '\\') {
+            folder[at - 1 == 2 ? at : at - 1] = '\0';
+            SetCurrentDirectoryA(folder);
+            break;
+        }
+    }
+
+    return TRUE;
+}
+
+/* Whether the view lists the file a path names. */
+static BOOL listed(const ExplorerBox *state, const char *path)
+{
+    for (int index = 0; index < state->count; index++) {
+        if (state->items[index].kind == ITEM_FILE &&
+            lstrcmpiA(state->items[index].path, path) == 0) {
+            return TRUE;
+        }
+    }
+
+    return FALSE;
+}
+
+/*
+ * A Save As makes the file and removes it again, to be sure the name can be
+ * made, unless OFN_NOTESTFILECREATE (99F:520-524: the folder's change
+ * notification fires; 583-587: it does not). What a failure would say is
+ * not measured: the name is taken all the same (PROVISIONAL).
+ */
+static void try_name(const char *path)
+{
+    HANDLE file;
+
+    if (file_exists(path)) {
+        return;
+    }
+    file = CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file != INVALID_HANDLE_VALUE) {
+        CloseHandle(file);
+        DeleteFileA(path);
+    }
+}
+
+/*
+ * The name answered: CDN_FILEOK, which may keep the box up, then
+ * FILEOKSTRING, and the document in Recent unless OFN_NOVALIDATE let an
+ * invalid name through (99F:464-468: no shortcut for "A<B").
+ */
+static void finish(ExplorerBox *state, const char *path, BOOL recent)
+{
+    if (state->child != 0) {
+        if (ask_hook(state, CDN_FILEOK, NULL) != 0) {
+            return;
+        }
+        /* FILEOKSTRING names a copy of the structure, not the caller's (86:172-176). */
+        copy_bytes(&state->told_copy, state->caller, sizeof(state->told_copy));
+        SendMessageA(state->child, state->fileok_message, 0, (LPARAM) &state->told_copy);
+    }
+    /* A registered type's document goes to Recent, the Save As's yet to be made too (86:347-348). */
+    if (recent) {
+        SHAddToRecentDocs(SHARD_PATH, path);
+    }
+    state->accepted = TRUE;
+    EndDialog(state->box, TRUE);
+}
+
+/* The names a text holds, each quoted or a word of its own; how many. */
+static int quoted_names(const char *text, char (*names)[BOX_PATH], int most)
+{
+    int count = 0;
+    const char *at = text;
+
+    while (count < most) {
+        int length = 0;
+        char end = ' ';
+
+        while (*at == ' ') {
+            at++;
+        }
+        if (*at == '\0') {
+            break;
+        }
+        if (*at == '"') {
+            end = '"';
+            at++;
+        }
+        while (*at != '\0' && *at != end) {
+            if (length < BOX_PATH - 1) {
+                names[count][length++] = *at;
+            }
+            at++;
+        }
+        if (*at == end) {
+            at++;
+        }
+        names[count][length] = '\0';
+        if (length > 0) {
+            count++;
+        }
+    }
+
+    return count;
+}
+
+/*
+ * A multiple selection answered: the folder, then each name as it was
+ * quoted, each with its NUL and one more after the last; nFileOffset the
+ * first name's, no extension's offset, no title, and nothing added to
+ * Recent (86T:294-300).
+ */
+static void answer_many(ExplorerBox *state, char (*names)[BOX_PATH], int count)
+{
+    OPENFILENAMEA *caller = state->caller;
+    char folder[BOX_PATH];
+    char path[BOX_PATH];
+    DWORD needed;
+    DWORD at;
+
+    folder_path(state, folder);
+    for (int index = 0; index < count; index++) {
+        join(path, folder, names[index]);
+        if ((caller->Flags & OFN_FILEMUSTEXIST) != 0 && !file_exists(path)) {
+            prompt(state, COMDLG32_STRING_NO_FILE, path, MB_OK | MB_ICONEXCLAMATION);
+            return;
+        }
+    }
+    needed = (DWORD) lstrlenA(folder) + 2;
+    for (int index = 0; index < count; index++) {
+        needed += (DWORD) lstrlenA(names[index]) + 1;
+    }
+    caller->nFileOffset = (WORD) (lstrlenA(folder) + 1);
+    caller->nFileExtension = 0;
+    if (caller->lpstrFileTitle != NULL && caller->nMaxFileTitle > 0) {
+        caller->lpstrFileTitle[0] = '\0';
+    }
+    if (caller->lpstrFile == NULL || needed > caller->nMaxFile) {
+        if (caller->lpstrFile != NULL && caller->nMaxFile >= 2) {
+            *(WORD *) caller->lpstrFile = (WORD) needed;
+        }
+        comdlg32_error = FNERR_BUFFERTOOSMALL;
+        state->accepted = FALSE;
+        EndDialog(state->box, FALSE);
+        return;
+    }
+    lstrcpyA(caller->lpstrFile, folder);
+    at = (DWORD) lstrlenA(folder) + 1;
+    for (int index = 0; index < count; index++) {
+        lstrcpyA(caller->lpstrFile + at, names[index]);
+        at += (DWORD) lstrlenA(names[index]) + 1;
+    }
+    caller->lpstrFile[at] = '\0';
+    finish(state, folder, FALSE);
+}
+
 /* OK pressed: a folder opened, a pattern taken, or a file answered. */
 static void ok_pressed(ExplorerBox *state)
 {
     char typed[BOX_PATH];
     char path[BOX_PATH];
     OPENFILENAMEA *caller = state->caller;
+    BOOL followed = FALSE;
     int index;
 
-    typed[0] = '\0';
-    GetDlgItemTextA(state->box, EDT1_ID, typed, sizeof(typed));
+    current_spec(state, typed);
+    if (typed[0] == '"') {
+        static char names[PICKED_MAX][BOX_PATH];
+        int count = quoted_names(typed, names, PICKED_MAX);
+
+        if (count > 1 && (caller->Flags & OFN_ALLOWMULTISELECT) != 0) {
+            answer_many(state, names, count);
+            return;
+        }
+        if (count == 1) {
+            copy_text(typed, names[0], BOX_PATH);
+        }
+    }
     if (typed[0] == '\0') {
         index = selected_item(state);
         if (index < 0 || index >= state->count) {
@@ -1359,7 +1706,7 @@ static void ok_pressed(ExplorerBox *state)
             move_to(state, PLACE_FOLDER, state->items[index].path);
             return;
         }
-        copy_text(typed, state->items[index].shown, BOX_PATH);
+        spec_of(&state->items[index], typed);
     }
     if (has_wildcards(typed)) {
         copy_text(state->pattern, typed, BOX_PATH);
@@ -1368,16 +1715,42 @@ static void ok_pressed(ExplorerBox *state)
         return;
     }
     full_path(state, typed, path);
+    if (name_invalid(path)) {
+        if ((caller->Flags & OFN_NOVALIDATE) == 0) {
+            prompt(state, COMDLG32_STRING_BAD_NAME, path, MB_OK | MB_ICONEXCLAMATION);
+            return;
+        }
+        answer_unchecked(state, path);
+        finish(state, path, FALSE);
+        return;
+    }
     if (is_folder(path)) {
         move_to(state, PLACE_FOLDER, path);
         SendDlgItemMessageA(state->box, EDT1_ID, EM_SETSEL, 0, -1);
         return;
     }
-    if (!file_exists(path)) {
+    /*
+     * A file typed that the view does not list, its type filtered out, has the
+     * folder told again before anything else; one the default extension
+     * completes does not (86T:612-616: "C.DAT" under *.txt; 86:158-170: "C"
+     * made C.DAT; PROVISIONAL as to why).
+     */
+    if (file_exists(path)) {
+        if (!listed(state, path)) {
+            tell_hook(state, CDN_FOLDERCHANGE);
+        }
+    } else {
         add_default_extension(state, path);
+    }
+    /* A shortcut's target gets no shortcut in Recent (99R:617). */
+    if ((caller->Flags & OFN_NODEREFERENCELINKS) == 0 && follow_link(path)) {
+        followed = TRUE;
     }
     if (!name_passes(state, path)) {
         return;
+    }
+    if (state->save && (caller->Flags & OFN_NOTESTFILECREATE) == 0) {
+        try_name(path);
     }
     if (!answer(state, path)) {
         /* Even a buffer too small adds the document to Recent (86E:386-387). */
@@ -1386,18 +1759,7 @@ static void ok_pressed(ExplorerBox *state)
         EndDialog(state->box, FALSE);
         return;
     }
-    if (state->hook != NULL || state->child != 0) {
-        if (ask_hook(state, CDN_FILEOK, NULL) != 0) {
-            return;
-        }
-        /* FILEOKSTRING names a copy of the structure, not the caller's (86:172-176). */
-        copy_bytes(&state->told_copy, caller, sizeof(state->told_copy));
-        SendMessageA(state->child, state->fileok_message, 0, (LPARAM) &state->told_copy);
-    }
-    /* A registered type's document goes to Recent, the Save As's yet to be made too (86:347-348). */
-    SHAddToRecentDocs(SHARD_PATH, path);
-    state->accepted = TRUE;
-    EndDialog(state->box, TRUE);
+    finish(state, path, !followed);
 }
 
 /* ---- CDM_ --------------------------------------------------------------------------------- */
@@ -1414,29 +1776,17 @@ static LRESULT give_text(const char *text, char *to, int size)
     return length + 1;
 }
 
+/*
+ * The name the edit stands for: what it shows, or the name that showing
+ * stands for while it is unchanged ("A.txt" for "A", 86:106-107; "a.txt" for
+ * lpstrFile's "a", 99F:662).
+ */
 static void current_spec(const ExplorerBox *state, char *out)
 {
-    int index = selected_item(state);
-
     out[0] = '\0';
     GetDlgItemTextA(state->box, EDT1_ID, out, BOX_PATH);
-    if (index >= 0 && index < state->count && state->items[index].kind == ITEM_FILE) {
-        const BoxItem *item = &state->items[index];
-        const char *dot = NULL;
-
-        for (const char *at = item->name; *at != '\0'; at++) {
-            if (*at == '.') {
-                dot = at;
-            }
-        }
-        copy_text(out, item->shown, BOX_PATH);
-        if (dot != NULL && lstrlenA(out) + lstrlenA(dot) < BOX_PATH) {
-            char lowered[BOX_TEXT];
-
-            copy_text(lowered, dot, BOX_TEXT);
-            CharLowerA(lowered);
-            lstrcatA(out, lowered);
-        }
+    if (out[0] != '\0' && lstrcmpiA(out, state->edit_shown) == 0) {
+        copy_text(out, state->edit_spec, BOX_PATH);
     }
 }
 
@@ -1551,12 +1901,55 @@ static void set_up(ExplorerBox *state)
     make_view(state);
     fill_types(state);
     choose_default_extension(state);
-    if (caller->lpstrFile != NULL && caller->lpstrFile[0] != '\0') {
-        SetDlgItemTextA(box, EDT1_ID, caller->lpstrFile);
+    first_name(state);
+}
+
+/*
+ * lpstrFile's name, for the edit at the first move. A path names the folder
+ * the box opens in when lpstrInitialDir does not, and is lowered in the
+ * caller's own buffer, which keeps its folder and the name as the edit shows
+ * it, a registered extension cut (99F:601, 656-699: "C:\W95T\Q99\A.TXT"
+ * shows "a", stands for "a.txt", and is left "c:\w95t\q99\a").
+ */
+static void first_name(ExplorerBox *state)
+{
+    OPENFILENAMEA *caller = state->caller;
+    SHFILEINFOA info;
+    char *name;
+    int length;
+
+    if (caller->lpstrFile == NULL || caller->lpstrFile[0] == '\0') {
+        return;
+    }
+    state->first_name = TRUE;
+    name = caller->lpstrFile;
+    for (char *at = caller->lpstrFile; *at != '\0'; at++) {
+        if (*at == '\\' || (*at == ':' && at == caller->lpstrFile + 1)) {
+            name = at + 1;
+        }
+    }
+    if (name == caller->lpstrFile) {
+        copy_text(state->edit_shown, caller->lpstrFile, BOX_PATH);
+        copy_text(state->edit_spec, caller->lpstrFile, BOX_PATH);
+        return;
+    }
+    length = (int) (name - caller->lpstrFile);
+    lstrcpynA(state->first_folder, caller->lpstrFile, length > 3 ? length : length + 1);
+    if (length == 3) {
+        state->first_folder[3] = '\0';
+    }
+    CharLowerA(caller->lpstrFile);
+    copy_text(state->edit_spec, name, BOX_PATH);
+    copy_text(state->edit_shown, name, BOX_PATH);
+    if (SHGetFileInfoA(caller->lpstrFile, FILE_ATTRIBUTE_NORMAL, &info, sizeof(info),
+                       SHGFI_USEFILEATTRIBUTES | SHGFI_DISPLAYNAME) != 0 &&
+        info.szDisplayName[0] != '\0' && lstrlenA(info.szDisplayName) <= lstrlenA(name)) {
+        copy_text(state->edit_shown, info.szDisplayName, BOX_PATH);
+        lstrcpyA(name, info.szDisplayName);
     }
 }
 
-/* Where the box opens: lpstrInitialDir, else the current folder (99F:601-699). */
+/* Where the box opens: lpstrInitialDir, else lpstrFile's folder, else the current one (99F:601-699). */
 static void start_place(ExplorerBox *state, char *folder)
 {
     OPENFILENAMEA *caller = state->caller;
@@ -1570,9 +1963,107 @@ static void start_place(ExplorerBox *state, char *folder)
             folder[0] = '\0';
         }
     }
+    if (folder[0] == '\0' && state->first_folder[0] != '\0' && is_folder(state->first_folder)) {
+        copy_text(folder, state->first_folder, BOX_PATH);
+    }
     if (folder[0] == '\0') {
         GetCurrentDirectoryA(BOX_PATH, folder);
     }
+}
+
+/* A window's rectangle in its parent's client. */
+static void rect_in_parent(HWND window, RECT *out)
+{
+    GetWindowRect(window, out);
+    MapWindowPoints(0, GetParent(window), (POINT *) out, 2);
+}
+
+/*
+ * The caller's template beside the box's own controls (86T:31-32, 92-103,
+ * 121-138). With a stc32 static it is stretched over the standard controls'
+ * area and the template's controls past it move as far right and down as it
+ * grew; without one the whole template goes below the area, at the
+ * template's own width. The box grows to hold the child. A stc32 anywhere
+ * but the template's corner moving the standard controls with it is
+ * PROVISIONAL. The hook's empty child is as high as the box and 0 wide.
+ */
+static void lay_out_child(ExplorerBox *state, SIZE *size)
+{
+    RECT client;
+    RECT child;
+    RECT box;
+    HWND spot_window;
+    HWND control;
+    int width;
+    int height;
+
+    GetClientRect(state->box, &client);
+    if ((state->caller->Flags & (OFN_ENABLETEMPLATE | OFN_ENABLETEMPLATEHANDLE)) == 0) {
+        size->cx = 0;
+        size->cy = client.bottom;
+        return;
+    }
+    GetWindowRect(state->child, &child);
+    width = child.right - child.left;
+    height = child.bottom - child.top;
+    spot_window = GetDlgItem(state->child, STC32_ID);
+    if (spot_window != 0) {
+        RECT spot;
+        int grow_x;
+        int grow_y;
+
+        rect_in_parent(spot_window, &spot);
+        grow_x = client.right - (spot.right - spot.left);
+        grow_y = client.bottom - (spot.bottom - spot.top);
+        for (control = GetWindow(state->child, GW_CHILD); control != 0;
+             control = GetWindow(control, GW_HWNDNEXT)) {
+            RECT at;
+
+            if (control == spot_window) {
+                continue;
+            }
+            rect_in_parent(control, &at);
+            if (at.left >= spot.right || at.top >= spot.bottom) {
+                SetWindowPos(control, 0, at.left + (at.left >= spot.right ? grow_x : 0),
+                             at.top + (at.top >= spot.bottom ? grow_y : 0), 0, 0,
+                             SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+        }
+        SetWindowPos(spot_window, 0, 0, 0, client.right, client.bottom,
+                     SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        if (spot.left != 0 || spot.top != 0) {
+            for (control = GetWindow(state->box, GW_CHILD); control != 0;
+                 control = GetWindow(control, GW_HWNDNEXT)) {
+                RECT at;
+
+                if (control == state->child) {
+                    continue;
+                }
+                rect_in_parent(control, &at);
+                SetWindowPos(control, 0, at.left + spot.left, at.top + spot.top, 0, 0,
+                             SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+        }
+        width += grow_x;
+        height += grow_y;
+    } else {
+        for (control = GetWindow(state->child, GW_CHILD); control != 0;
+             control = GetWindow(control, GW_HWNDNEXT)) {
+            RECT at;
+
+            rect_in_parent(control, &at);
+            SetWindowPos(control, 0, at.left, at.top + client.bottom, 0, 0,
+                         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        height += client.bottom;
+    }
+    GetWindowRect(state->box, &box);
+    SetWindowPos(state->box, 0, 0, 0,
+                 box.right - box.left + (width > client.right ? width - client.right : 0),
+                 box.bottom - box.top + (height > client.bottom ? height - client.bottom : 0),
+                 SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    size->cx = width;
+    size->cy = height;
 }
 
 static BOOL WINAPI box_procedure(HWND box, UINT message, WPARAM wparam, LPARAM lparam)
@@ -1590,11 +2081,11 @@ static BOOL WINAPI box_procedure(HWND box, UINT message, WPARAM wparam, LPARAM l
         state->child = make_child(state);
         shrink(state);
         if (state->child != 0) {
-            RECT client;
+            SIZE size;
 
-            GetClientRect(box, &client);
+            lay_out_child(state, &size);
             ShowWindow(state->child, SW_SHOW);
-            SetWindowPos(state->child, HWND_BOTTOM_PLACE, 0, 0, 0, client.bottom, 0);
+            SetWindowPos(state->child, HWND_BOTTOM_PLACE, 0, 0, size.cx, size.cy, 0);
         }
         tell_hook(state, CDN_INITDONE);
         state->ready = TRUE;
@@ -1637,7 +2128,10 @@ static BOOL WINAPI box_procedure(HWND box, UINT message, WPARAM wparam, LPARAM l
         } else if (id == CMB2_ID && code == CBN_CLOSEUP) {
             int chosen = (int) SendDlgItemMessageA(box, CMB2_ID, CB_GETCURSEL, 0, 0);
 
-            if (chosen >= 0 && chosen < state->chain) {
+            if (chosen == state->chain - 1) {
+                /* The place shown chosen again is only told again (86B:94-104). */
+                tell_hook(state, CDN_FOLDERCHANGE);
+            } else if (chosen >= 0 && chosen < state->chain) {
                 const LookInItem *item = &state->chain_items[chosen];
 
                 move_to(state, item->place, item->path_text);

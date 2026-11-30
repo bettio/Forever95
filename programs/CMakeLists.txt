@@ -182,10 +182,12 @@ forever95_build_program(
     SOURCES comdlg32.c open_box.c print.c find.c file_title.c explorer.c ../views/views.c
             ../views/listview.c ../views/header.c ../views/tabs.c ../views/tips.c
             ../views/status.c ../views/toolbar.c ../views/icon_layout.c
+            ../../kernel/win32/shell32/link_read.c
     IMPORTS kernel32.def user32.def gdi32.def shell32.def
     HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/comdlg32/file_title.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/views/views.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/views/icon_layout.h"
+            "${CMAKE_SOURCE_DIR}/kernel/win32/shell32/link_read.h"
     RESOURCES "${comdlg32_resources}"
     RESOURCE_INPUTS ${comdlg32_icons}
     OUT_VARIABLE comdlg32_library)
