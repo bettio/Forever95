@@ -8795,7 +8795,8 @@ if(FOREVER95_GUI)
         "|st=0x50000003|ex=0x00000004|tx=??" "|st=0x50000003|ex=0x00000004|tx=")
 
     function(shots_hold mode places minute disk)
-        cmake_parse_arguments(HOLD "" "UNTIL_LINE;REGISTRY" "SKIP;REPLACE;MASK" ${ARGN})
+        cmake_parse_arguments(HOLD "" "UNTIL_LINE;REGISTRY" "SKIP;REPLACE;MASK;LOCAL_WINDOWS"
+                              ${ARGN})
         set(preset "${CMAKE_SOURCE_DIR}/tests/disks/w95t_shots_reg.txt")
         if(HOLD_REGISTRY)
             set(preset "${CMAKE_SOURCE_DIR}/tests/disks/${HOLD_REGISTRY}")
@@ -8804,10 +8805,15 @@ if(FOREVER95_GUI)
         if(HOLD_UNTIL_LINE)
             set(until UNTIL_LINE "${HOLD_UNTIL_LINE}")
         endif()
+        set(windows)
+        if(HOLD_LOCAL_WINDOWS)
+            set(windows LOCAL_WINDOWS ${HOLD_LOCAL_WINDOWS})
+        endif()
         forever95_add_w95t_test(SHOTS${mode} "${shots_id}"
             SHELL
             PIXELS
             DISK w95t_${disk}
+            ${windows}
             REGISTRY "${preset}"
             CASCADE ${places}
             RTC "2026-11-19T${minute}:00"
@@ -8905,6 +8911,12 @@ if(FOREVER95_GUI)
                 "procs|f=after|ok=1|n=7|expl=1|th=3" "procs|f=after|ok=1|n=3|expl=0|th=2")
     shots_hold(W19 0 10:11 shots)
     shots_hold(W20 2 10:12 shots)
+    # Notepad's Open box in Details (E7; NOTEPAD.EXE a local file): the header,
+    # the columns' texts, the header's sort by size, and Details not kept for
+    # the next box. Up to the box a new Notepad opens in C:\WINDOWS, whose
+    # folder holds the reference's own files.
+    set(shots_notepad "NOTEPAD.EXE" "6bcd5e9cbe1605fa2f36ad0f5a6d65bff016c52806afa44adde7d0932839b324")
+    shots_hold(E7 0 10:12 shots LOCAL_WINDOWS ${shots_notepad} UNTIL_LINE "|items|f=next|")
     # Streams (V6): StreamMRU's slots are ours, and the padding of Explorer's
     # records its memory's (PROVISIONAL).
     shots_hold(V6 0 10:13 shots
@@ -9076,6 +9088,27 @@ if(FOREVER95_GUI)
              "(\\|time\\|p=[a-z0-9]+\\|ms=)[0-9]+" "\\1*"
         TIMEOUT 60
         LABELS win32)
+
+    # Notepad's own Open and Save As (Q99CDLG3, Q99CDLG2.EXE /notepad; its
+    # NOTEPAD.EXE a local file): each path typed into the box, OK, and
+    # Notepad's title after, its file's name as the shell shows it; Save As
+    # with a long name and with none, the default extension added; Recent's
+    # shortcuts for the registered types. Replaced: the place Notepad opened
+    # at in the reference's session, and so its boxes'; the registry and
+    # Recent of a machine that had been used, where README.TXT's shortcut was
+    # there before the run. Left out: RecentDocs' values.
+    forever95_add_w95t_test(Q99CDLG3
+        "8b3ade04bea4afff7a4520c9e3cfbd65e5169ccb0387337f5f6797a4b9cce0c3"
+        DISK w95t_shell
+        LOCAL_WINDOWS "NOTEPAD.EXE" "6bcd5e9cbe1605fa2f36ad0f5a6d65bff016c52806afa44adde7d0932839b324"
+        SKIP "\\|env2?\\|" "\\|docs\\|" "\\|rec\\|f=npx\\|del=1\\|n=10\\|t0=Readme\\.lnk$"
+        REPLACE "Q99CDLG3|recent|n=1|over=0" "Q99CDLG3|recent|n=0|over=0"
+                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
+                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=0|xv=0|ss=-1|rv=-1"
+                "|rc=8,42,434,306|" "|rc=26,64,452,328|"
+        MASK "(\\|time\\|p=[a-zA-Z0-9]+\\|ms=)[0-9]+" "\\1*"
+        TIMEOUT 120
+        LABELS "win32;local")
 
 
 

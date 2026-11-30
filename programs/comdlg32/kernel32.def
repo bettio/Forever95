@@ -38,3 +38,5 @@ lstrcmpiA@8
 DeleteFileA@4
 MoveFileA@8
 CreateDirectoryA@8
+FileTimeToLocalFileTime@8
+FileTimeToSystemTime@8

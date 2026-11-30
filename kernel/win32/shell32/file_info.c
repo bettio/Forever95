@@ -197,11 +197,15 @@ static void display_name(const InfoTarget *target, char *out)
 
     size_t length = strlen(target->name);
 
+    /*
+     * The extension goes first, then the rest is shown so: SAVEDNX.txt is
+     * "Savednx" (99C3:67: Notepad's title after a Save As that added .txt).
+     */
     memcpy(out, target->name, length + 1);
-    pretty(out);
     if (target->kind == InfoFile && target->extension != NULL && extension_hidden(target)) {
         out[target->extension - target->name] = '\0';
     }
+    pretty(out);
 }
 
 /*

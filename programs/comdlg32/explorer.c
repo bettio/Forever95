@@ -21,6 +21,7 @@
 
 #include "comdlg32.h"
 
+#include "folder_text.h"
 #include "link_read.h"
 #include "views.h"
 
@@ -181,6 +182,8 @@ typedef struct
     char path[BOX_PATH];
     char name[BOX_PATH];
     char shown[BOX_PATH];
+    /* Its type as Details' Type column says it. */
+    char type[80];
 } BoxItem;
 
 /*
@@ -224,6 +227,9 @@ typedef struct
     BoxItem *items;
     int count;
     int capacity;
+    /* The column Details last sorted by: 0 the names, 1 the sizes, 2 the types, 3 the times. */
+    int sort_column;
+    BOOL columns_made;
     /* The type list's patterns, each with its offset in lpstrFilter. */
     int filters;
     char filter_pattern[BOX_FILTERS][BOX_TEXT];
@@ -431,11 +437,29 @@ static void shown_name(const char *path, char *shown)
     copy_text(shown, info.szDisplayName, BOX_PATH);
 }
 
-/* Folders first, then files, each by the name the shell shows (86:58-63). */
-static int item_before(const BoxItem *a, const BoxItem *b)
+/* Two times' order, the earlier first. */
+static int compare_times(const FILETIME *a, const FILETIME *b)
+{
+    if (a->dwHighDateTime != b->dwHighDateTime) {
+        return a->dwHighDateTime < b->dwHighDateTime ? -1 : 1;
+    }
+    if (a->dwLowDateTime != b->dwLowDateTime) {
+        return a->dwLowDateTime < b->dwLowDateTime ? -1 : 1;
+    }
+
+    return 0;
+}
+
+/*
+ * Folders first, then files, each by the name the shell shows (86:58-63),
+ * or by the column Details' header was clicked on, the smallest first, the
+ * name deciding between equals (SE7:59-87: by size, S1023 to S1m).
+ */
+static int item_before(const BoxItem *a, const BoxItem *b, int column)
 {
     BOOL a_folder = a->kind != ITEM_FILE;
     BOOL b_folder = b->kind != ITEM_FILE;
+    int order = 0;
 
     if (a_folder != b_folder) {
         return a_folder ? -1 : 1;
@@ -443,8 +467,15 @@ static int item_before(const BoxItem *a, const BoxItem *b)
     if (a->kind == ITEM_DRIVE && b->kind == ITEM_DRIVE) {
         return compare_folded(a->path, b->path);
     }
+    if (column == 1 && a->size != b->size) {
+        order = a->size < b->size ? -1 : 1;
+    } else if (column == 2) {
+        order = compare_folded(a->type, b->type);
+    } else if (column == 3) {
+        order = compare_times(&a->written, &b->written);
+    }
 
-    return compare_folded(a->shown, b->shown);
+    return order != 0 ? order : compare_folded(a->shown, b->shown);
 }
 
 static void copy_item(BoxItem *to, const BoxItem *from)
@@ -465,7 +496,7 @@ static void sort_items(ExplorerBox *state)
         int at = index;
 
         copy_item(&moving, &state->items[index]);
-        while (at > 0 && item_before(&moving, &state->items[at - 1]) < 0) {
+        while (at > 0 && item_before(&moving, &state->items[at - 1], state->sort_column) < 0) {
             copy_item(&state->items[at], &state->items[at - 1]);
             at--;
         }
@@ -580,18 +611,59 @@ static void fill_desktop(ExplorerBox *state)
     }
 }
 
-static HICON small_icon(const BoxItem *item)
+/* An item's small icon, and its type with it. */
+static HICON small_icon(BoxItem *item)
 {
     SHFILEINFOA info;
 
     info.hIcon = 0;
+    info.szTypeName[0] = '\0';
+    item->type[0] = '\0';
     if (item->kind == ITEM_COMPUTER) {
         return (HICON) LoadImageA(comdlg32_instance, MAKEINTRESOURCEA(COMDLG32_ICON_COMPUTER),
                                   IMAGE_ICON, 16, 16, 0);
     }
-    SHGetFileInfoA(item->path, 0, &info, sizeof(info), SHGFI_ICON | SHGFI_SMALLICON);
+    SHGetFileInfoA(item->path, 0, &info, sizeof(info),
+                   SHGFI_ICON | SHGFI_SMALLICON | SHGFI_TYPENAME);
+    copy_text(item->type, info.szTypeName, sizeof(item->type));
 
     return info.hIcon;
+}
+
+static void set_column_text(HWND list, int index, int column, const char *text)
+{
+    LV_ITEM item;
+
+    zero_bytes(&item, sizeof(item));
+    item.iItem = index;
+    item.iSubItem = column;
+    item.pszText = (char *) text;
+    SendMessageA(list, LVM_SETITEMTEXTA, (WPARAM) index, (LPARAM) &item);
+}
+
+/*
+ * An item's columns past its name, as Details writes them: the size in
+ * whole KB rounded up, none for a folder; the type; the time it was last
+ * written, "8/24/96 10:30 AM" (SE7:12-41).
+ */
+static void column_texts(const ExplorerBox *state, int index, const BoxItem *item)
+{
+    char text[FOLDER_TEXT_SIZE];
+    FILETIME local;
+    SYSTEMTIME when;
+
+    text[0] = '\0';
+    if (item->kind == ITEM_FILE) {
+        folder_text_kilobytes(item->size, 0, text);
+    }
+    set_column_text(state->list, index, 1, text);
+    set_column_text(state->list, index, 2, item->type);
+    text[0] = '\0';
+    if ((item->kind == ITEM_FILE || item->kind == ITEM_FOLDER) &&
+        FileTimeToLocalFileTime(&item->written, &local) && FileTimeToSystemTime(&local, &when)) {
+        folder_text_date(when.wYear, when.wMonth, when.wDay, when.wHour, when.wMinute, text);
+    }
+    set_column_text(state->list, index, 3, text);
 }
 
 static void forget_items(ExplorerBox *state)
@@ -602,6 +674,45 @@ static void forget_items(ExplorerBox *state)
         }
     }
     state->count = 0;
+}
+
+/*
+ * List or Details, from the toolbar's check group or the menu's View. The
+ * columns are made the first time: Name 120, Size 60 at the right, Type 120
+ * and Modified 120 (SE7:12-16). Details is not kept: each box opens in List
+ * (SE7:403-414).
+ */
+static void set_box_view(ExplorerBox *state, BOOL details)
+{
+    static const struct
+    {
+        const char *title;
+        int width;
+        int format;
+    } columns[] = {{"Name", 120, LVCFMT_LEFT},
+                   {"Size", 60, LVCFMT_RIGHT},
+                   {"Type", 120, LVCFMT_LEFT},
+                   {"Modified", 120, LVCFMT_LEFT}};
+    LONG style = GetWindowLongA(state->list, GWL_STYLE);
+
+    if (details && !state->columns_made) {
+        for (int index = 0; index < 4; index++) {
+            LV_COLUMN column;
+
+            zero_bytes(&column, sizeof(column));
+            column.mask = LVCF_FMT | LVCF_WIDTH | LVCF_TEXT | LVCF_SUBITEM;
+            column.fmt = columns[index].format;
+            column.cx = columns[index].width;
+            column.pszText = (char *) columns[index].title;
+            column.iSubItem = index;
+            SendMessageA(state->list, LVM_INSERTCOLUMNA, (WPARAM) index, (LPARAM) &column);
+        }
+        state->columns_made = TRUE;
+    }
+    SetWindowLongA(state->list, GWL_STYLE,
+                   (LONG) (((DWORD) style & ~LVS_TYPEMASK) | (details ? LVS_REPORT : LVS_LIST)));
+    SendMessageA(state->toolbar, TB_CHECKBUTTON, COMMAND_LIST, !details);
+    SendMessageA(state->toolbar, TB_CHECKBUTTON, COMMAND_DETAILS, details);
 }
 
 /* The view filled again from the place, the first item focused and none selected (86:58-63). */
@@ -620,9 +731,14 @@ static void fill_view(ExplorerBox *state)
     }
     sort_items(state);
     for (int index = 0; index < state->count; index++) {
+        int at;
+
         state->items[index].icon = small_icon(&state->items[index]);
-        listview_add(state->list, state->items[index].shown, state->items[index].icon,
-                     (LPARAM) index);
+        at = listview_add(state->list, state->items[index].shown, state->items[index].icon,
+                          (LPARAM) index);
+        if (at >= 0) {
+            column_texts(state, at, &state->items[index]);
+        }
     }
     if (state->count > 0) {
         LV_ITEM focus;
@@ -1911,11 +2027,25 @@ static void ok_pressed(ExplorerBox *state)
         finish(state, path, FALSE);
         return;
     }
+    /*
+     * A folder typed opens, the focus back in the edit: a name stays there,
+     * chosen whole (99K:105-113: "sub"); a path is taken away (SE7:47-60:
+     * C:\W95T\FIX11\SIZES; PROVISIONAL which of the two decides).
+     */
     if (is_folder(path)) {
+        BOOL named = TRUE;
+
+        for (const char *at = typed; *at != '\0'; at++) {
+            named = named && *at != '\\' && *at != ':';
+        }
         spelled(path);
         move_to(state, PLACE_FOLDER, path);
         SetFocus(GetDlgItem(state->box, EDT1_ID));
-        SendDlgItemMessageA(state->box, EDT1_ID, EM_SETSEL, 0, -1);
+        if (named) {
+            SendDlgItemMessageA(state->box, EDT1_ID, EM_SETSEL, 0, -1);
+        } else {
+            SetDlgItemTextA(state->box, EDT1_ID, "");
+        }
         return;
     }
     /*
@@ -2502,7 +2632,12 @@ static void first_name(ExplorerBox *state)
     char *name;
     int length;
 
-    if (caller->lpstrFile == NULL || caller->lpstrFile[0] == '\0') {
+    /*
+     * A pattern there, as Notepad's "*.txt", leaves the edit empty (SE7:402,
+     * SW21's every box; PROVISIONAL: whether it filters the list was not seen).
+     */
+    if (caller->lpstrFile == NULL || caller->lpstrFile[0] == '\0' ||
+        has_wildcards(caller->lpstrFile)) {
         return;
     }
     state->first_name = TRUE;
@@ -2694,6 +2829,8 @@ static BOOL WINAPI box_procedure(HWND box, UINT message, WPARAM wparam, LPARAM l
             go_up(state);
         } else if (id == COMMAND_NEW_FOLDER) {
             new_folder(state);
+        } else if (id == COMMAND_LIST || id == COMMAND_DETAILS) {
+            set_box_view(state, id == COMMAND_DETAILS);
         } else if (id == COMMAND_DROP_LOOK_IN) {
             SendDlgItemMessageA(box, CMB2_ID, CB_SHOWDROPDOWN, TRUE, 0);
         } else if (id == CMB2_ID && code == CBN_CLOSEUP) {
@@ -2739,6 +2876,12 @@ static BOOL WINAPI box_procedure(HWND box, UINT message, WPARAM wparam, LPARAM l
         }
         if (told->code == LVN_KEYDOWN) {
             list_key(state, ((const LV_KEYDOWN *) lparam)->wVKey);
+            return TRUE;
+        }
+        /* A column's header sorts the items by it, the same view filled again (SE7:59-87). */
+        if (told->code == LVN_COLUMNCLICK) {
+            state->sort_column = ((const NM_LISTVIEW *) lparam)->iSubItem;
+            fill_view(state);
             return TRUE;
         }
         if (told->code == LVN_ENDLABELEDITA) {
