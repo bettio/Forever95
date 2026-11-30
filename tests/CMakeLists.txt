@@ -9035,21 +9035,21 @@ if(FOREVER95_GUI)
 
     # What REGEDIT and the shell's folders lean on (Q98REG, Q98REG.EXE /reg):
     # the seven WM_CTLCOLOR answers of DefWindowProcA and DefDlgProcA, with and
-    # without DS_3DLOOK, each a system colour's brush. Left out until they are
-    # built: LockWindowUpdate and the DCs while a window is locked (its lines
-    # up to the first time line), DragQueryFileA, DragQueryPoint and DragFinish
-    # on DROPFILES blocks, and FindExecutableA(""), which reads the folders of
-    # the reference machine's PATH. Replaced: the calls the probe finds
-    # missing, LockWindowUpdate, DragQueryPoint and SHBrowseForFolderA.
+    # without DS_3DLOOK, each a system colour's brush; DragQueryFileA,
+    # DragQueryPoint and DragFinish on DROPFILES blocks of either layout, in
+    # fixed, moveable and shared memory. Left out until they are built:
+    # LockWindowUpdate and the DCs while a window is locked (its lines up to
+    # the first time line), and FindExecutableA(""), which reads the folders
+    # of the reference machine's PATH. Replaced: the calls the probe finds
+    # missing, LockWindowUpdate and SHBrowseForFolderA.
     forever95_add_w95t_test(Q98REG
         "78c01b4364256e04770785dc9cc0380fa75809db1a7e37219769e94888313340"
         DISK w95t
         SKIP "\\|env2?\\|" "\\|time\\|p="
              "\\|(pts|pt|px|px2|lk|dc|inv|up|lkd|lkt|absent)\\|"
-             "\\|(dq|dqt|dqs|dqp|dqf)\\|"
              "\\|(fenv|fx|fxr)\\|"
         REPLACE "Q98REG|bind|lock=s|shell=s|found=7|miss=0|first=-"
-                "Q98REG|bind|lock=0|shell=s|found=5|miss=2|first=DragQueryPoint"
+                "Q98REG|bind|lock=0|shell=s|found=6|miss=1|first=SHBrowseForFolderA"
         TIMEOUT 60
         LABELS win32)
 

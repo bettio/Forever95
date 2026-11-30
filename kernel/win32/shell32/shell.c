@@ -473,18 +473,164 @@ void WINAPI sh32_DragAcceptFiles(DWORD hWnd, BOOL fAccept)
     gui_gateway_leave(&call);
 }
 
-/* Nothing was ever dropped, so no drop handle names any files. */
-UINT WINAPI sh32_DragQueryFileA(DWORD hDrop, UINT iFile, char *lpszFile, UINT cch)
-{
-    (void) hDrop;
-    (void) iFile;
-    (void) lpszFile;
-    (void) cch;
+/*
+ * A drop is a DROPFILES block in the program's global memory: the names from
+ * pFiles on, each with its NUL, the list ending in an empty one. A pFiles
+ * whose low word is 8 is Windows 3.1's layout, a WORD point and a WORD fNC
+ * before the names; fWide is never read, so a wide list reads as one-letter
+ * names (Q98REG's dq lines).
+ */
+#define DROP_OLD_LAYOUT 8U
 
-    return 0;
+typedef struct
+{
+    uint32_t base;
+    uint32_t size;
+    uint32_t names;
+} DropBlock;
+
+/* The block locked, whatever it is (PROVISIONAL). */
+static bool drop_open(uint32_t handle, DropBlock *drop)
+{
+    GlobalMemory *global = process_global_memory();
+    uint32_t files;
+
+    if (global == NULL || global_lock(global, handle, &drop->base) != GlobalOk || drop->base == 0) {
+        return false;
+    }
+    if (global_size(global, handle, &drop->size) != GlobalOk ||
+        !process_copy_in(&files, (const void *) (uintptr_t) drop->base, sizeof(files))) {
+        drop->size = 0;
+        files = 0;
+    }
+    drop->names = (files & 0xFFFFU) == DROP_OLD_LAYOUT ? DROP_OLD_LAYOUT : files;
+
+    return true;
 }
 
+static void drop_close(uint32_t handle)
+{
+    GlobalMemory *global = process_global_memory();
+    bool locked;
+
+    if (global != NULL) {
+        (void) global_unlock(global, handle, &locked);
+    }
+}
+
+/* The length of the name at @p at; false past the block or without its NUL there. */
+static bool drop_name(const DropBlock *drop, uint32_t at, uint32_t *length_out)
+{
+    char chunk[32];
+
+    for (uint32_t length = 0; at < drop->size && length < drop->size - at;) {
+        uint32_t want = drop->size - at - length;
+
+        if (want > sizeof(chunk)) {
+            want = sizeof(chunk);
+        }
+        if (!process_copy_in(chunk, (const void *) (uintptr_t) (drop->base + at + length), want)) {
+            return false;
+        }
+        for (uint32_t index = 0; index < want; index++) {
+            if (chunk[index] == '\0') {
+                *length_out = length + index;
+                return true;
+            }
+        }
+        length += want;
+    }
+
+    return false;
+}
+
+/* Copy @p length bytes of the name at @p at, cut to @p cch with its NUL, as the program asked. */
+static void drop_copy(const DropBlock *drop, uint32_t at, uint32_t length, char *buffer, UINT cch)
+{
+    char chunk[32];
+    uint32_t copied = 0;
+
+    if (cch == 0) {
+        return;
+    }
+    if (length > cch - 1U) {
+        length = cch - 1U;
+    }
+    while (copied < length) {
+        uint32_t piece = length - copied < sizeof(chunk) ? length - copied : sizeof(chunk);
+
+        if (!process_copy_in(chunk, (const void *) (uintptr_t) (drop->base + at + copied), piece) ||
+            !process_copy_out(buffer + copied, chunk, piece)) {
+            return;
+        }
+        copied += piece;
+    }
+    (void) process_copy_out(buffer + copied, "", 1);
+}
+
+/*
+ * The count for 0xFFFFFFFF; a name's whole length without its NUL, copied
+ * as far as cch allows when there is a buffer; 0 past the last name.
+ */
+UINT WINAPI sh32_DragQueryFileA(DWORD hDrop, UINT iFile, char *lpszFile, UINT cch)
+{
+    DropBlock drop;
+    uint32_t at;
+    uint32_t length;
+    UINT index = 0;
+    UINT answer = 0;
+
+    if (!drop_open(hDrop, &drop)) {
+        return 0;
+    }
+    for (at = drop.names; drop_name(&drop, at, &length) && length != 0; at += length + 1U) {
+        if (index == iFile) {
+            if (lpszFile != NULL) {
+                drop_copy(&drop, at, length, lpszFile, cch);
+            }
+            answer = length;
+            break;
+        }
+        index++;
+    }
+    if (iFile == 0xFFFFFFFFU) {
+        answer = index;
+    }
+    drop_close(hDrop);
+
+    return answer;
+}
+
+/* Where the drop was let go, as stored, and whether in the client area (not fNC). */
+BOOL WINAPI sh32_DragQueryPoint(DWORD hDrop, void *lppt)
+{
+    DropBlock drop;
+    uint8_t header[16] = {0};
+    POINT point;
+    uint32_t outside;
+
+    if (!drop_open(hDrop, &drop)) {
+        return FALSE;
+    }
+    (void) process_copy_in(header, (const void *) (uintptr_t) drop.base,
+                           drop.size < sizeof(header) ? drop.size : sizeof(header));
+    drop_close(hDrop);
+    if (drop.names == DROP_OLD_LAYOUT) {
+        point.x = (int16_t) (header[2] | (header[3] << 8));
+        point.y = (int16_t) (header[4] | (header[5] << 8));
+        outside = (uint32_t) header[6] | ((uint32_t) header[7] << 8);
+    } else {
+        memcpy(&point.x, header + 4, sizeof(point.x));
+        memcpy(&point.y, header + 8, sizeof(point.y));
+        memcpy(&outside, header + 12, sizeof(outside));
+    }
+    (void) process_copy_out(lppt, &point, sizeof(point));
+
+    return outside == 0 ? TRUE : FALSE;
+}
+
+/* The block that carried the names is freed. */
 void WINAPI sh32_DragFinish(DWORD hDrop)
 {
-    (void) hDrop;
+    (void) k32_GlobalFree(hDrop);
 }

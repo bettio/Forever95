@@ -41,7 +41,8 @@ extern "C" {
     X(SHGetPathFromIDListA)                                                                        \
     X(SHAddToRecentDocs)                                                                           \
     X(SHChangeNotify)                                                                              \
-    X(ILCreateFromPath)
+    X(ILCreateFromPath)                                                                            \
+    X(DragQueryPoint)
 
 /* A file read for its icons before the gateway, as ExtractIconA reads one (ADR-189). */
 typedef struct
@@ -128,6 +129,8 @@ void WINAPI sh32_DragAcceptFiles(DWORD hWnd, BOOL fAccept);
 UINT WINAPI sh32_DragQueryFileA(DWORD hDrop, UINT iFile, char *lpszFile, UINT cch);
 
 void WINAPI sh32_DragFinish(DWORD hDrop);
+
+BOOL WINAPI sh32_DragQueryPoint(DWORD hDrop, void *lppt);
 
 DWORD WINAPI sh32_ExtractIconA(DWORD hInst, const char *lpszExeFileName, UINT nIconIndex);
 

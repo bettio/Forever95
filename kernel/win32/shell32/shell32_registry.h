@@ -46,7 +46,8 @@ extern "C" {
     X(SHGetPathFromIDListA, 8, 222)                                                                \
     X(SHAddToRecentDocs, 8, 206)                                                                   \
     X(SHChangeNotify, 16, 210)                                                                     \
-    X(ILCreateFromPath, 4, 157 | SHELL32_ORDINAL_NO_NAME)
+    X(ILCreateFromPath, 4, 157 | SHELL32_ORDINAL_NO_NAME)                                          \
+    X(DragQueryPoint, 8, 76)
 
 /*
  * Where SHELL32 sits: in the system DLLs' range, clear of the others. Windows
