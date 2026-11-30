@@ -93,6 +93,9 @@
 #define CDN_SELCHANGE (CDN_FIRST - 1U)
 #define CDN_FOLDERCHANGE (CDN_FIRST - 2U)
 #define CDN_SHAREVIOLATION (CDN_FIRST - 3U)
+#define OFN_SHAREFALLTHROUGH 2
+#define OFN_SHARENOWARN 1
+#define ERROR_SHARING_VIOLATION 32UL
 #define CDN_HELP (CDN_FIRST - 4U)
 #define CDN_FILEOK (CDN_FIRST - 5U)
 #define CDN_TYPECHANGE (CDN_FIRST - 6U)
@@ -728,6 +731,29 @@ static LRESULT tell_hook(ExplorerBox *state, UINT code)
     return SendMessageA(state->child, WM_NOTIFY, 0, (LPARAM) &told);
 }
 
+/*
+ * A notice the hook answers in its DWL_MSGRESULT, naming a file for
+ * CDN_SHAREVIOLATION (86E:440); 0 with no hook.
+ */
+static LRESULT ask_hook(ExplorerBox *state, UINT code, char *file)
+{
+    OFNOTIFYA told;
+
+    if (state->child == 0) {
+        return 0;
+    }
+    zero_bytes(&told, sizeof(told));
+    told.hdr.hwndFrom = state->box;
+    told.hdr.idFrom = 0;
+    told.hdr.code = code;
+    told.lpOFN = state->caller;
+    told.pszFile = file;
+    SetWindowLongA(state->child, DWL_MSGRESULT, 0);
+    SendMessageA(state->child, WM_NOTIFY, 0, (LPARAM) &told);
+
+    return GetWindowLongA(state->child, DWL_MSGRESULT);
+}
+
 /* The box moved to a place: the view filled again, and the hook told (86:127-133). */
 static void move_to(ExplorerBox *state, int place, const char *folder)
 {
@@ -1040,9 +1066,10 @@ static HWND make_child(ExplorerBox *state)
 
         dialog = loaded != 0 ? LockResource(loaded) : NULL;
         instance = caller->hInstance;
-    } else if (state->hook == NULL) {
+    } else if ((caller->Flags & OFN_ENABLEHOOK) == 0) {
         return 0;
     }
+    /* OFN_ENABLEHOOK with no hook still makes the empty child (86E:530-546, role 0xE). */
     if (dialog == NULL) {
         return 0;
     }
@@ -1201,17 +1228,112 @@ static BOOL answer(ExplorerBox *state, const char *path)
     return TRUE;
 }
 
-static void prompt(ExplorerBox *state, UINT string, const char *path, UINT type)
+/*
+ * A prompt in MessageBoxA's box, captioned as the box is. A warning names
+ * the path in small letters, a question as it was typed (86E:69, 152 against
+ * 228, 314; PROVISIONAL: run 11 measured no other case).
+ */
+static int prompt(ExplorerBox *state, UINT string, const char *path, UINT type)
 {
     char words[512];
+    char named[BOX_PATH];
     char text[BOX_PATH + 512];
     char title[BOX_TEXT];
 
+    copy_text(named, path, BOX_PATH);
+    if ((type & (MB_YESNO | MB_OKCANCEL)) == 0) {
+        CharLowerA(named);
+    }
     words[0] = '\0';
     LoadStringA(comdlg32_instance, string, words, sizeof(words));
-    wsprintfA(text, words, path);
+    wsprintfA(text, words, named);
     GetWindowTextA(state->box, title, sizeof(title));
-    MessageBoxA(state->box, text, title, type);
+
+    return MessageBoxA(state->box, text, title, type);
+}
+
+/* Whether the folder a full path's last name is in is there. */
+static BOOL folder_of_exists(const char *path)
+{
+    char folder[BOX_PATH];
+    int cut = -1;
+
+    copy_text(folder, path, BOX_PATH);
+    for (int at = 0; folder[at] != '\0'; at++) {
+        if (folder[at] == '\\') {
+            cut = at;
+        }
+    }
+    if (cut < 0) {
+        return FALSE;
+    }
+    folder[cut == 2 ? 3 : cut] = '\0';
+
+    return is_folder(folder);
+}
+
+/* Whether a holder's sharing keeps the file from being opened (86E:437-456: LOCK.TXT). */
+static BOOL held_elsewhere(const char *path)
+{
+    HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+                              OPEN_EXISTING, 0, NULL);
+
+    if (file != INVALID_HANDLE_VALUE) {
+        CloseHandle(file);
+        return FALSE;
+    }
+
+    return GetLastError() == ERROR_SHARING_VIOLATION;
+}
+
+/*
+ * What the checks of a name the box will answer say: the path, the file and
+ * its sharing, and the overwrite, each with its prompt, all before
+ * CDN_FILEOK (86E). FALSE keeps the box.
+ */
+static BOOL name_passes(ExplorerBox *state, char *path)
+{
+    const OPENFILENAMEA *caller = state->caller;
+
+    if ((caller->Flags & OFN_PATHMUSTEXIST) != 0 && !folder_of_exists(path)) {
+        prompt(state, COMDLG32_STRING_NO_PATH, path, MB_OK | MB_ICONEXCLAMATION);
+        return FALSE;
+    }
+    if (!file_exists(path)) {
+        /* A create prompt comes first, though OFN_CREATEPROMPT implies OFN_FILEMUSTEXIST (86E:228). */
+        if ((caller->Flags & OFN_CREATEPROMPT) != 0) {
+            return prompt(state, COMDLG32_STRING_CREATE, path, MB_YESNO | MB_ICONQUESTION) == IDYES;
+        }
+        if ((caller->Flags & OFN_FILEMUSTEXIST) != 0) {
+            prompt(state, COMDLG32_STRING_NO_FILE, path, MB_OK | MB_ICONEXCLAMATION);
+            return FALSE;
+        }
+        return TRUE;
+    }
+
+    /*
+     * Without OFN_SHAREAWARE a file another holder keeps is the hook's to
+     * decide: OFN_SHAREFALLTHROUGH takes it, OFN_SHARENOWARN keeps the box,
+     * anything else keeps it with the warning (86E:439-456).
+     */
+    if ((caller->Flags & OFN_SHAREAWARE) == 0 && held_elsewhere(path)) {
+        LRESULT said = ask_hook(state, CDN_SHAREVIOLATION, path);
+
+        if (said == OFN_SHARENOWARN) {
+            return FALSE;
+        }
+        if (said != OFN_SHAREFALLTHROUGH) {
+            prompt(state, COMDLG32_STRING_IN_USE, path, MB_OK | MB_ICONEXCLAMATION);
+            return FALSE;
+        }
+    }
+    if (state->save && (caller->Flags & OFN_OVERWRITEPROMPT) != 0 &&
+        prompt(state, COMDLG32_STRING_REPLACE, path,
+               MB_YESNO | MB_ICONEXCLAMATION | MB_DEFBUTTON2) != IDYES) {
+        return FALSE;
+    }
+
+    return TRUE;
 }
 
 /* OK pressed: a folder opened, a pattern taken, or a file answered. */
@@ -1254,23 +1376,8 @@ static void ok_pressed(ExplorerBox *state)
     if (!file_exists(path)) {
         add_default_extension(state, path);
     }
-    if ((caller->Flags & OFN_FILEMUSTEXIST) != 0 && !file_exists(path)) {
-        prompt(state, COMDLG32_STRING_NO_FILE, path, MB_OK | MB_ICONEXCLAMATION);
+    if (!name_passes(state, path)) {
         return;
-    }
-    if (state->save && (caller->Flags & OFN_OVERWRITEPROMPT) != 0 && file_exists(path)) {
-        char title[BOX_TEXT];
-        char words[512];
-        char text[BOX_PATH + 512];
-
-        words[0] = '\0';
-        LoadStringA(comdlg32_instance, COMDLG32_STRING_REPLACE, words, sizeof(words));
-        wsprintfA(text, words, path);
-        GetWindowTextA(state->box, title, sizeof(title));
-        if (MessageBoxA(state->box, text, title, MB_YESNO | MB_ICONEXCLAMATION | MB_DEFBUTTON2) !=
-            IDYES) {
-            return;
-        }
     }
     if (!answer(state, path)) {
         /* Even a buffer too small adds the document to Recent (86E:386-387). */
@@ -1280,12 +1387,7 @@ static void ok_pressed(ExplorerBox *state)
         return;
     }
     if (state->hook != NULL || state->child != 0) {
-        LRESULT refused;
-
-        SetWindowLongA(state->child, DWL_MSGRESULT, 0);
-        tell_hook(state, CDN_FILEOK);
-        refused = GetWindowLongA(state->child, DWL_MSGRESULT);
-        if (refused != 0) {
+        if (ask_hook(state, CDN_FILEOK, NULL) != 0) {
             return;
         }
         /* FILEOKSTRING names a copy of the structure, not the caller's (86:172-176). */
@@ -1612,16 +1714,17 @@ BOOL explorer_box_run(OPENFILENAMEA *ofn, BOOL save)
         comdlg32_error = CDERR_STRUCTSIZE;
         return FALSE;
     }
-    if ((ofn->Flags & OFN_ENABLETEMPLATEHANDLE) != 0 && ofn->hInstance == 0) {
-        comdlg32_error = CDERR_LOADRESFAILURE;
-        SetLastError(126);
-        return FALSE;
-    }
+    /* The flags a flag implies are the caller's before anything can fail (86E:562: role 0xF). */
     if ((ofn->Flags & OFN_CREATEPROMPT) != 0) {
         ofn->Flags |= OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
     }
     if ((ofn->Flags & OFN_FILEMUSTEXIST) != 0) {
         ofn->Flags |= OFN_PATHMUSTEXIST;
+    }
+    if ((ofn->Flags & OFN_ENABLETEMPLATEHANDLE) != 0 && ofn->hInstance == 0) {
+        comdlg32_error = CDERR_LOADRESFAILURE;
+        SetLastError(126);
+        return FALSE;
     }
 
     register_view();

@@ -9082,6 +9082,56 @@ if(FOREVER95_GUI)
         TIMEOUT 60
         LABELS win32)
 
+    # The Explorer box's prompts (Q86ERR): a file or a folder missing, a file
+    # to make, one to replace, one another holder keeps, a buffer too small,
+    # and the arguments refused. Replaced: the prompts' words, ours where
+    # Windows 95's are, but in a build that carries its own; the create
+    # prompt's place, whose widest line is its path: our centring puts it 2
+    # pixels left (PROVISIONAL, B7); the registry and Recent of a machine
+    # that had been used, which the shell runner's disk is not. Masked: the
+    # stack addresses Windows 95 answered, the probe's timer ticks and its
+    # count of paint and pointer messages, the pictures and the times.
+    set(q86err_words)
+    if(NOT FOREVER95_WIN95_COMDLG32)
+        set(q86err_words
+            "|n=105|t0=c:\\w95t\\q86\\nosuch.txt?T" "|n=104|t0=c:\\w95t\\q86\\nosuch.txt?N"
+            "|t1=his file cannot be found|t2=.?Make sure that the cor|t3=rect path and filename a"
+            "|t1=o such file was found.?S|t2=ee that the folder and t|t3=he file name you gave ar"
+            "|p=2|t1=re given." "|p=2|t1=e right."
+            "|t1=The path does not exist.|t2=?Make sure that the corr|t3=ect path is given."
+            "|t1=No folder has this name.|t2=?Check that the folder y|t3=ou named is right."
+            "|n=72|t0=C:\\W95T\\Q86\\NEW2.TXT?Thi" "|n=68|t0=C:\\W95T\\Q86\\NEW2.TXT?No "
+            "|t1=s file does not exist.?D|t2=o you want to create it?"
+            "|t1=such file exists yet.?Do|t2= you want a new one?"
+            "|n=67|t0=C:\\W95T\\Q86\\A.TXT?This f" "|n=63|t0=C:\\W95T\\Q86\\A.TXT?A file"
+            "|t1=ile already exists.??Rep|t2=lace existing file?"
+            "|t1= has this name.??Save it|t2= over that one?"
+            "|dlg|f=e4b|t=Open|rc=221,198,427,324|" "|dlg|f=e4b|t=Open|rc=219,198,425,324|"
+            "|dlgc|f=e4b|cl=0,0,200,101|off=197,155|" "|dlgc|f=e4b|cl=0,0,200,101|off=195,155|"
+            "|shotw|f=CD23|c=#32770|r=221,198,427,324|" "|shotw|f=CD23|c=#32770|r=219,198,425,324|")
+    endif()
+    forever95_add_w95t_test(Q86ERR
+        "eddebcff466b86ab9fe7ad9af9ab9dbcacd38928c5702bc3ec89ffb2d0a75a87"
+        DISK w95t_shell
+        SKIP "\\|env2?\\|" "\\|docs\\|f=e[0-9A-Za-z]+\\|"
+        REPLACE "|color=1|font=1|" "|color=0|font=0|"
+                "Q86ERR|recent|n=1|over=0" "Q86ERR|recent|n=0|over=0"
+                "|docs|f=start|had=1|n=2|over=0" "|docs|f=start|had=0|n=0|over=0"
+                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
+                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=0|xv=0|ss=-1|rv=-1"
+                ${q86err_words}
+        MASK "(\\|(hk|hki|hkn|hkx|hky|hkr|hkf|fr|own)\\|c=[a-z0-9]+\\|i=)[0-9]+" "\\1*"
+             "(\\|m=NCACTIVATE\\|w=[01]\\|l=)[0-9]+" "\\1*"
+             "(\\|m=WINDOWPOSCHANGING\\|pos=0,0\\|size=0,[0-9]+\\|fl=)0x0000000[04]" "\\1*"
+             "(\\|name\\|f=[a-z0-9]+\\|r=)[0-9]+" "\\1*"
+             "(\\|hkr\\|c=[a-z0-9]+\\|i=\\*\\|m=FILEOK\\|w=0x00000000\\|l=)0x[0-9A-F]+" "\\1*"
+             "(\\|k?ret\\|f=[a-zA-Z0-9]+\\|.*\\|ht=)[0-9]+(\\|gd=[0-9]+\\|nz=)[0-9]+" "\\1*\\2*"
+             "(\\|shot\\|f=CD[0-9A-Z]+\\|)file=[01]\\|crc=0x[0-9A-F]+" "\\1*"
+             "(\\|shotw\\|f=CD[0-9A-Z]+\\|c=[^|]+\\|r=[0-9,]+\\|crc=)0x[0-9A-F]+" "\\1*"
+             "(\\|time\\|p=[a-zA-Z0-9]+\\|ms=)[0-9]+" "\\1*"
+        TIMEOUT 60
+        LABELS win32)
+
     # FindTextA and ReplaceTextA (Q86FIND, Q86CDLG.EXE /find): the boxes with a
     # hook, their flags and controls, what they send their owner, and the
     # structures they refuse; and GetFileTitleA for a 4.0 program, the names

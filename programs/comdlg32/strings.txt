@@ -3,9 +3,13 @@
 # keeps the words (COMDLG32:n); and the words the committed build carries, \n
 # a line's end. The assets build carries Windows 95's.
 #
-# The Open and Save As boxes' prompts (explorer.c), %s the path.
-257 COMDLG32:257 %s\nA file of this name is already here.\n\nDo you want to replace it?
-391 COMDLG32:391 %s\nNo file of this name was found.\nCheck that the folder and the name are right.
+# The Open and Save As boxes' prompts (explorer.c), %s the path: each as many
+# lines as Windows 95's, its widest as wide, so that the box is as large.
+257 COMDLG32:257 %s\nA file has this name.\n\nSave it over that one?
+391 COMDLG32:391 %s\nNo such file was found.\nSee that the folder and the file name you gave are right.
+392 COMDLG32:392 %s\nNo folder has this name.\nCheck that the folder you named is right.
+394 COMDLG32:394 %s\nAnother program is using this file.\nGive a new name, or close the file in whichever program has it.
+402 COMDLG32:402 %s\nNo such file exists yet.\nDo you want a new one?
 #
 # PrintDlgA's and PageSetupDlgA's box on a machine with no printer (print.c):
 # its lines as wide as Windows 95's and as many, so that the box is as large.
