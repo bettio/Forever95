@@ -15,3 +15,7 @@
 # PrintDlgA's and PageSetupDlgA's box on a machine with no printer (print.c):
 # its lines as wide as Windows 95's and as many, so that the box is as large.
 1111 COMDLG32:1111 No printer is the default.\nTo add one, open the Start menu, then Settings, click Printers, and then double-click Add Printer. Then follow its steps.
+#
+# ChooseFontA's refusal of a size outside CF_LIMITSIZE's range (font.c), its
+# line as wide as Windows 95's for 8 and 12; these words in every build.
+1099 - A size must be from %d to %d points only.

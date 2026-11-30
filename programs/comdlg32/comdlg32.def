@@ -1,6 +1,8 @@
 LIBRARY COMDLG32.DLL
 EXPORTS
+ChooseColorA@4 @1
 ChooseColorW@4 @2
+ChooseFontA@4 @3
 ChooseFontW@4 @4
 CommDlgExtendedError@0 @5
 FindTextA@4 @6

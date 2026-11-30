@@ -1892,6 +1892,9 @@ uint32_t user32_create_window(const GuiCall *call, const User32Create *request);
 /* Show a window as ShowWindow does, for the caller's own window. */
 void user32_show_window(const GuiCall *call, uint32_t hwnd);
 
+/* DialogBoxParamA's box shown by its loop: activated, but not given the focus itself. */
+void user32_show_dialog_modal(const GuiCall *call, uint32_t hwnd);
+
 /**
  * @brief A dialog shown and painted as its making ends, its template having asked for WS_VISIBLE
  */

@@ -273,6 +273,7 @@ typedef struct
 #define CB_SETCURSEL 0x014E
 #define CB_SETITEMHEIGHT 0x0153
 #define WM_SETFONT 0x0030
+#define WM_GETFONT 0x0031
 #define SW_HIDE 0
 #define SW_SHOW 5
 #define SWP_NOSIZE 0x0001U
@@ -953,6 +954,24 @@ typedef struct
 #define CSIDL_DESKTOPDIRECTORY 0x0010
 
 __declspec(dllimport) void WINAPI SHAddToRecentDocs(UINT uFlags, const void *pv);
+
+/* ChooseColorA's box: its window's state as a property, its numbers and its grids. */
+typedef DWORD COLORREF;
+
+#define RGB(r, g, b) ((COLORREF) (((BYTE) (r)) | ((WORD) ((BYTE) (g)) << 8) | (((DWORD) (BYTE) (b)) << 16)))
+#define GetRValue(rgb) ((BYTE) (rgb))
+#define GetGValue(rgb) ((BYTE) (((WORD) (rgb)) >> 8))
+#define GetBValue(rgb) ((BYTE) ((rgb) >> 16))
+
+__declspec(dllimport) BOOL WINAPI SetPropA(HWND hWnd, const char *lpString, HANDLE hData);
+__declspec(dllimport) HANDLE WINAPI GetPropA(HWND hWnd, const char *lpString);
+__declspec(dllimport) HANDLE WINAPI RemovePropA(HWND hWnd, const char *lpString);
+__declspec(dllimport) BOOL WINAPI SetDlgItemInt(HWND hDlg, int nIDDlgItem, UINT uValue,
+                                                BOOL bSigned);
+__declspec(dllimport) UINT WINAPI GetDlgItemInt(HWND hDlg, int nIDDlgItem, BOOL *lpTranslated,
+                                                BOOL bSigned);
+__declspec(dllimport) BOOL WINAPI PtInRect(const RECT *lprc, POINT pt);
+__declspec(dllimport) int WINAPI FrameRect(HDC hDC, const RECT *lprc, HBRUSH hbr);
 
 /* The message filters COMDLG32's Open box watches F4 with. */
 typedef HANDLE HHOOK;

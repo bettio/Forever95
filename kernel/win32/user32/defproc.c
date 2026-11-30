@@ -720,7 +720,8 @@ static void on_syskeydown(const GuiCall *call, const GuiWindow *window, uint32_t
  * sizes the program answers: ArrangeWindows placed Q80SHL's a1 20 high, and
  * it came out 27, the least a window can be tracked to (80:264); a minimized
  * one keeps its bar (80:141). Other windows are not held to them
- * (PROVISIONAL).
+ * (PROVISIONAL). A popup without a sizing frame is not asked either: the
+ * Color box folded to its half hears no WM_GETMINMAXINFO (86R:130-133).
  */
 static void on_windowposchanging(const GuiCall *call, const GuiWindow *window, uint32_t hwnd,
                                  uint32_t lparam)
@@ -729,6 +730,7 @@ static void on_windowposchanging(const GuiCall *call, const GuiWindow *window, u
     uint32_t address = 0;
 
     if (window->parent != 0 || (window->style & WS_CHILD) != 0 ||
+        (window->style & (WS_POPUP | WS_THICKFRAME)) == WS_POPUP ||
         !process_copy_in(&position, (const void *) (uintptr_t) lparam, sizeof(position)) ||
         (position.flags & SWP_NOSIZE) != 0) {
         return;

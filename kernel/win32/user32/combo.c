@@ -254,6 +254,9 @@ static GuiComboLayout layout_of(const Combo *combo, const GuiWindow *window)
 }
 
 /* CBS_SIMPLE's list, under the field, as tall as the box's list is (it fits itself to its rows). */
+/* A CBS_SIMPLE box's list's sunken frame, top and bottom (WS_EX_CLIENTEDGE). */
+#define SIMPLE_LIST_FRAME 4
+
 static RECT simple_list_rect(const Combo *combo, const GuiWindow *window)
 {
     int32_t top = closed_height(combo);
@@ -354,9 +357,16 @@ static uint32_t on_nccreate(const GuiCall *call, uint32_t hwnd, uint32_t wparam,
 {
     GuiWindow *window = user32_window(hwnd);
 
+    /*
+     * Nor a sunken edge: the client edge a DS_3DLOOK dialog makes of a box's
+     * WS_BORDER is taken off too, the box drawing its own (86R:80, 87, 433, 460:
+     * the Open box's types and drives, the Font box's colours and scripts,
+     * ex 0x4).
+     */
     if (window != NULL) {
         window->control_state = window->style & COMBO_FRAME_BITS;
         window->style &= ~COMBO_FRAME_BITS;
+        window->ex_style &= ~WS_EX_CLIENTEDGE;
         window->client = user32_client_of(window, window->window);
     }
 
@@ -452,6 +462,33 @@ static uint32_t on_create(const GuiCall *call, uint32_t hwnd)
     }
     combo->dropped_index = -1;
 
+    /*
+     * An owner-drawn CBS_SIMPLE box whose rows are of one height is cut, as
+     * it is made, to its field and its list's whole rows, the list's frame
+     * counted: the Font box's families and sizes, made 124 high, are 116,
+     * seven rows of 13, while its styles, drawn by the box, stay 124
+     * (86R:380, 399, 408; PROVISIONAL past it).
+     */
+    bool cut = (style & CBS_OWNERDRAWFIXED) != 0 && combo->kind == GUI_CBS_SIMPLE &&
+               (style & CBS_NOINTEGRALHEIGHT) == 0 && row_height > 0 &&
+               combo->list_height > SIMPLE_LIST_FRAME + row_height;
+
+    if (cut) {
+        int32_t rows = (combo->list_height - SIMPLE_LIST_FRAME) / row_height;
+        RECT placed = window->window;
+
+        combo->list_height = SIMPLE_LIST_FRAME + rows * row_height;
+        placed.bottom = placed.top + closed_height(combo) + combo->list_height;
+        if (placed.bottom != window->window.bottom) {
+            user32_place_window(call, hwnd, placed, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+            window = user32_window(hwnd);
+            combo = combo_of(hwnd);
+            if (window == NULL || combo == NULL) {
+                return 0xFFFFFFFFU;
+            }
+        }
+    }
+
     uint32_t list_style = LBS_NOTIFY | LBS_COMBOBOX | (style & WS_VSCROLL) |
                           (style & (CBS_OWNERDRAWFIXED | CBS_OWNERDRAWVARIABLE)) |
                           ((style & CBS_HASSTRINGS) != 0 ? LBS_HASSTRINGS : 0) |
@@ -485,6 +522,12 @@ static uint32_t on_create(const GuiCall *call, uint32_t hwnd)
     user32_listbox_attach(list, hwnd);
     if ((style & CBS_OWNERDRAWFIXED) != 0) {
         user32_listbox_set_row_height(list, row_height);
+    }
+    /* Cut in the font it was made with, the list takes its rows' height back. */
+    window = user32_window(hwnd);
+    if (cut && window != NULL) {
+        user32_place_window(call, list, on_screen(window, simple_list_rect(combo, window)),
+                            SWP_NOZORDER | SWP_NOACTIVATE);
     }
 
     window = user32_window(hwnd);

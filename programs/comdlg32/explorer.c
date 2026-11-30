@@ -95,7 +95,6 @@
 /* List view's narrowest column in the box (86:58-63; 99R: C:\'s and My Computer's 112). */
 #define LIST_MINIMUM 112
 
-#define OFN_CREATEPROMPT 0x00002000UL
 #define OFN_SHAREAWARE 0x00004000UL
 #define OFN_NOREADONLYRETURN 0x00008000UL
 #define OFN_NOTESTFILECREATE 0x00010000UL

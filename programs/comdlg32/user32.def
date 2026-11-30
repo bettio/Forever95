@@ -79,3 +79,11 @@ SetMenuDefaultItem@12
 TrackPopupMenu@28
 DestroyMenu@4
 GetKeyState@4
+GetPropA@8
+SetPropA@12
+RemovePropA@8
+SetDlgItemInt@16
+GetDlgItemInt@16
+InflateRect@12
+PtInRect@12
+FrameRect@12

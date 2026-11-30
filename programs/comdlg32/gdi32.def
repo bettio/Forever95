@@ -14,3 +14,6 @@ GetPixel@12
 GetStockObject@4
 SetDIBitsToDevice@48
 SetPixel@16
+CreateSolidBrush@4
+EnumFontFamiliesA@16
+CreateFontIndirectA@4

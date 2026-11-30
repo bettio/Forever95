@@ -1006,6 +1006,13 @@ BOOL open_box_run(OPENFILENAMEA *ofn)
         comdlg32_error = CDERR_STRUCTSIZE;
         return FALSE;
     }
+    /* The flags a flag implies are the caller's, as the Explorer box makes them (86R:123). */
+    if ((ofn->Flags & OFN_CREATEPROMPT) != 0) {
+        ofn->Flags |= OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
+    }
+    if ((ofn->Flags & OFN_FILEMUSTEXIST) != 0) {
+        ofn->Flags |= OFN_PATHMUSTEXIST;
+    }
     if ((ofn->Flags & OFN_ENABLEHOOK) != 0 && ofn->lpfnHook == NULL) {
         comdlg32_error = CDERR_NOHOOK;
         return FALSE;

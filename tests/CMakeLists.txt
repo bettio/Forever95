@@ -8400,17 +8400,17 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|"
         TIMEOUT 60)
 
-    # Q80SHL, SHELL32's unnamed functions and the calls TASKMAN and REGEDIT make
-    # (run 8), with Windows 95's own COMCTL32, held line for line. Replaced, as the
-    # reference machine's own: the exports C3 brings (SHELL32 #2, #209
-    # SHBrowseForFolderA, #252, #1217 and SHGetMalloc's block; COMDLG32 #1
-    # ChooseColorA), the printer PrintDlgA found there, where this machine has none,
-    # its SYSTEM.INI naming Program Manager, whose icon takes the first minimized
-    # place, so every bar here is one place earlier, TSTRUN's console and Program
-    # Manager among the top-level windows, TASKMAN's and REGEDIT's keys from its
-    # history, its six-character computer name (ours is FOREVER95), and what #181
-    # answered for a NULL window. Masked: where each export is in Windows 95's own
-    # DLLs, and the times.
+    # Q80SHL, SHELL32's unnamed functions and the calls TASKMAN and REGEDIT
+    # make (run 8), with Windows 95's own COMCTL32, held line for line.
+    # Replaced, as the reference machine's own: the exports C3 brings (SHELL32
+    # #2, #209 SHBrowseForFolderA, #252, #1217 and SHGetMalloc's block), the
+    # printer PrintDlgA found there, where this machine has none, its
+    # SYSTEM.INI naming Program Manager, whose icon takes the first minimized
+    # place, so every bar here is one place earlier, TSTRUN's console and
+    # Program Manager among the top-level windows, TASKMAN's and REGEDIT's keys
+    # from its history, its six-character computer name (ours is FOREVER95),
+    # and what #181 answered for a NULL window. Masked: where each export is in
+    # Windows 95's own DLLs, and the times.
     set(q80shl_replace
         "found=17|miss=0|first=-" "found=16|miss=1|first=SHGetMalloc"
         "|o=2|r=0x0000CBEA|err=kept" "|o=2|r=null|err=127"
@@ -8418,8 +8418,6 @@ if(FOREVER95_GUI)
         "|o=252|r=0x0006802C|err=kept" "|o=252|r=null|err=127"
         "|o=1217|r=0x0000B407|err=kept" "|o=1217|r=null|err=127"
         "|n=SHBrowseForFolderA|r=0x0005786C|err=kept" "|n=SHBrowseForFolderA|r=null|err=127"
-        "|d=cd|o=1|r=0x00005F59|err=kept" "|d=cd|o=1|r=null|err=127"
-        "|n=ChooseColorA|r=0x00005F59|err=kept" "|n=ChooseColorA|r=null|err=127"
         "|boot|r=11|v=progman.exe" "|boot|r=1|v=-"
         "|rkey|k=tm|r=0" "|rkey|k=tm|r=2"
         "|rkey|k=rg|r=0" "|rkey|k=rg|r=2"
@@ -9036,18 +9034,16 @@ if(FOREVER95_GUI)
         TIMEOUT 60
         LABELS win32)
 
-    # The nine Unicode forms of COMDLG32 (Q99WFORM, Q99CDLG2.EXE /wforms), in a
-    # child: Windows 95's stubs, each answering 0 with the last error and the
-    # structure untouched and CommDlgExtendedError 2. Replaced: the reference
-    # machine's Recent folder and Explorer keys, which a fresh disk and
-    # registry lack; ChooseColorA and ChooseFontA, not built yet. Masked: the
-    # times.
+    # The nine Unicode forms of COMDLG32 (Q99WFORM, Q99CDLG2.EXE /wforms), in
+    # a child: Windows 95's stubs, each answering 0 with the last error and
+    # the structure untouched and CommDlgExtendedError 2. Replaced: the
+    # reference machine's Recent folder and Explorer keys, which a fresh disk
+    # and registry lack. Masked: the times.
     forever95_add_w95t_test(Q99WFORM
         "8b3ade04bea4afff7a4520c9e3cfbd65e5169ccb0387337f5f6797a4b9cce0c3"
         DISK w95t
         SKIP "\\|env2?\\|"
-        REPLACE "|color=1|font=1|" "|color=0|font=0|"
-                "Q99WFORM|recent|n=1|over=0" "Q99WFORM|recent|n=0|over=0"
+        REPLACE "Q99WFORM|recent|n=1|over=0" "Q99WFORM|recent|n=0|over=0"
                 "|docs|f=start|k=docs|had=1|n=2|over=0" "|docs|f=start|k=docs|had=0|n=0|over=0"
                 "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
                 "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=-1|xv=-1|ss=-1|rv=-1"
@@ -9063,8 +9059,7 @@ if(FOREVER95_GUI)
         "eddebcff466b86ab9fe7ad9af9ab9dbcacd38928c5702bc3ec89ffb2d0a75a87"
         DISK w95t_shell
         SKIP "\\|env2?\\|"
-        REPLACE "|color=1|font=1|" "|color=0|font=0|"
-                "Q86CDLG|recent|n=1|over=0" "Q86CDLG|recent|n=0|over=0"
+        REPLACE "Q86CDLG|recent|n=1|over=0" "Q86CDLG|recent|n=0|over=0"
                 "|docs|f=start|had=1|n=2|over=0" "|docs|f=start|had=0|n=0|over=0"
                 "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
                 "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=0|xv=0|ss=-1|rv=-1"
@@ -9082,23 +9077,118 @@ if(FOREVER95_GUI)
         TIMEOUT 60
         LABELS win32)
 
+    # Q86RISK, the boxes a program could hang in, each run by a child of its
+    # own (Q86CDLG.EXE /risk): the old-style Open box with a hook, ChooseColorA
+    # folded and opened, ChooseFontA with its effects. Held up to the print
+    # boxes, which found the reference machine's printer where this machine has
+    # none (Q86BARE and Q99BARE2 hold PrintDlgA and PageSetupDlgA without one).
+    # Replaced, as the reference machine's own: its drives D: and E: and its
+    # network, whose Network... button the old box adds; its TrueType faces, MS
+    # Serif, Modern and MS Sans Serif's sizes past 12, which our font table has
+    # not; the registry and Recent of a machine that had been used. Left out:
+    # the lists' items drawn and told deleted where the lists differ so, and
+    # one family told deleted as the Font box fills its list there, which ours
+    # never does; the styles' items' fonts, which a program cannot read there
+    # and can here, in its own heap; the old box's WM_GETFONT as it measures
+    # its first row, which the 16-bit box asks once a Windows session (run 9's
+    # first box was this one; Q93OPEN's boxes, later in theirs, ask nothing).
+    # Masked: the timer ticks, the pictures and the times.
+    forever95_add_w95t_test(Q86RISK
+        "eddebcff466b86ab9fe7ad9af9ab9dbcacd38928c5702bc3ec89ffb2d0a75a87"
+        DISK w95t_shell
+        UNTIL_LINE "Q86RISK|kidgo|f=r5|"
+        SKIP "\\|env2?\\|"
+             "\\|hk\\|c=r1\\|i=[0-9]+\\|m=PARENTNOTIFY\\|w=0x00000001\\|"
+             "\\|hk\\|c=r1\\|i=2\\|m=GETFONT\\|"
+             "\\|hk\\|c=r1\\|i=[0-9]+\\|m=0x0000002D\\|w=0x00000471\\|"
+             "\\|hk\\|c=r4\\|i=[0-9]+\\|m=0x0000002[BD]\\|w=0x0000047[02]\\|"
+             "\\|cbi\\|f=r10\\|id=1137\\|i=[12]\\|"
+             "\\|cbi\\|f=r40\\|id=1136\\|"
+             "\\|cbi\\|f=r40\\|id=1138\\|i=[345]\\|"
+             "\\|cbd\\|f=r40\\|id=1137\\|"
+             "\\|ctl\\|f=r10\\|d=0\\|i=12\\|c=Button\\|id=1037\\|"
+             "\\|cts\\|f=r10\\|d=0\\|i=12\\|.*\\|t0=N&etwork"
+             "\\|docs\\|"
+        REPLACE "Q86RISK|recent|n=1|over=0" "Q86RISK|recent|n=0|over=0"
+                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
+                "|cbn|f=r10|id=1137|n=3|" "|cbn|f=r10|id=1137|n=1|"
+                "|ctl|f=r10|d=0|i=13|" "|ctl|f=r10|d=0|i=12|"
+                "|cts|f=r10|d=0|i=13|" "|cts|f=r10|d=0|i=12|"
+                "|ctl|f=r10|d=0|i=14|" "|ctl|f=r10|d=0|i=13|"
+                "|cts|f=r10|d=0|i=14|" "|cts|f=r10|d=0|i=13|"
+                "|cbn|f=r40|id=1136|n=14|sel=6|" "|cbn|f=r40|id=1136|n=6|sel=2|"
+                "|cbn|f=r40|id=1138|n=6|" "|cbn|f=r40|id=1138|n=3|"
+        MASK "(\\|(hk|hki|hkn|hkx|hky|hkr|fr|own)\\|c=[a-z0-9]+\\|i=)[0-9]+" "\\1*"
+             "(\\|m=NCACTIVATE\\|w=[01]\\|l=)[0-9]+" "\\1*"
+             "(\\|kret\\|f=[a-z0-9]+\\|.*\\|ht=)[0-9]+(\\|gd=[0-9]+\\|nz=)[0-9]+" "\\1*\\2*"
+             "(\\|shot\\|f=[A-Z0-9]+\\|)file=[01]\\|crc=0x[0-9A-F]+" "\\1*"
+             "(\\|shotw\\|f=[A-Z0-9]+\\|c=[^|]+\\|r=[0-9,]+\\|crc=)0x[0-9A-F]+" "\\1*"
+             "(\\|time\\|p=[a-zA-Z0-9]+\\|ms=)[0-9]+" "\\1*"
+        TIMEOUT 120
+        LABELS win32)
+
+    # ChooseColorA and ChooseFontA (Q99COLOR, Q99CDLG2.EXE /colors): the basic
+    # colours' focus moved by the arrows, Define Custom Colors, the numbers
+    # typed and Add to Custom Colors; a font chosen, CF_LIMITSIZE's sizes and
+    # its refusal, CF_TTONLY and CF_FIXEDPITCHONLY. Replaced: the reference
+    # machine's TrueType faces, which our font table has not, so that the
+    # Arial asked for is not found and MS Sans Serif stays, and the lists hold
+    # what the table has; the size refusal's words, ours where Windows 95's
+    # are, but in a build that carries its own; the registry and Recent of a
+    # machine that had been used. Masked: the stack address COLOROKSTRING
+    # names, the probe's timer ticks, the pictures and the times.
+    set(q99color_words)
+    if(NOT FOREVER95_WIN95_COMDLG32)
+        set(q99color_words
+            "|n=37|t0=Size must be between 8 a" "|n=40|t0=A size must be from 8 to"
+            "|p=1|t1=nd 12 points." "|p=1|t1= 12 points only.")
+    endif()
+    forever95_add_w95t_test(Q99COLOR
+        "8b3ade04bea4afff7a4520c9e3cfbd65e5169ccb0387337f5f6797a4b9cce0c3"
+        DISK w95t_cdlg
+        SKIP "\\|env2?\\|" "\\|docs\\|"
+             "\\|cbi\\|f=c[56]\\|id=1136\\|i=[0-9]+\\|d=0x00002004\\|"
+        REPLACE "Q99COLOR|recent|n=1|over=0" "Q99COLOR|recent|n=0|over=0"
+                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
+                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=-1|xv=-1|ss=-1|rv=-1"
+                "|cbs|f=c3|id=1136|t=Arial|r=0|now=Arial" "|cbs|f=c3|id=1136|t=Arial|r=-1|now=MS Sans Serif"
+                "|cbs|f=c3|id=1138|t=12|r=4|now=12" "|cbs|f=c3|id=1138|t=12|r=2|now=12"
+                "|fnts|f=c3|fa=Arial|" "|fnts|f=c3|fa=MS Sans Serif|"
+                "|cs=0|face=Arial" "|cs=0|face=MS Sans Serif"
+                "|ft=0x00002104|fl=0x20000149" "|ft=0x00002101|fl=0x20000149"
+                "|kcf2|f=c3|face=Arial|" "|kcf2|f=c3|face=MS Sans Serif|"
+                "|cbn|f=c5|id=1136|n=6|" "|cbn|f=c5|id=1136|n=0|"
+                "|cbn|f=c6|id=1136|n=4|" "|cbn|f=c6|id=1136|n=3|"
+                "|cbi|f=c6|id=1136|i=2|d=0x00002001|len=8|n=8|t0=Fixedsys"
+                "|cbi|f=c6|id=1136|i=1|d=0x00002001|len=8|n=8|t0=Fixedsys"
+                "|cbi|f=c6|id=1136|i=3|d=0x00002001|len=8|n=8|t0=Terminal"
+                "|cbi|f=c6|id=1136|i=2|d=0x00002001|len=8|n=8|t0=Terminal"
+                ${q99color_words}
+        MASK "(\\|(hk|hki|hkn|hkx|hky|hkr|hkt|fr|own)\\|c=[a-z0-9]+\\|i=)[0-9]+" "\\1*"
+             "(\\|m=NCACTIVATE\\|w=[01]\\|l=)[0-9]+" "\\1*"
+             "(\\|hkr\\|c=[a-z0-9]+\\|i=\\*\\|m=COLOROK\\|w=0x00000000\\|l=)0x[0-9A-F]+" "\\1*"
+             "(\\|kret\\|f=[a-z0-9]+\\|.*\\|ht=)[0-9]+" "\\1*"
+             "(\\|shot\\|f=Q99C[0-9]+\\|)file=[01]\\|crc=0x[0-9A-F]+" "\\1*"
+             "(\\|shotw\\|f=Q99C[0-9]+\\|c=[^|]+\\|r=[0-9,]+\\|crc=)0x[0-9A-F]+" "\\1*"
+             "(\\|time\\|p=[a-z0-9]+\\|ms=)[0-9]+" "\\1*"
+        TIMEOUT 90
+        LABELS win32)
+
     # The Explorer box's rules (Q99CDLG2, Q99CDLG2.EXE /rules1): Look In
     # through every place, My Computer and the Desktop with their CDM_
     # answers, and the default extension under each kind of filter, a type
     # change, NULL and "", a trailing dot and an unknown extension. Replaced:
     # how many items the Desktop and My Computer held, and the registry and
-    # Recent of a machine that had been used; ChooseColorA and ChooseFontA,
-    # not built yet. Left out: the views' items in Look In's walk, which
-    # were the reference's own C:\, D: and E:, and the Desktop's Network
-    # Neighborhood, My Briefcase and Online Services, which our shell does
-    # not show; RecentDocs' values. Masked: the probe's timer ticks, the
-    # pictures and the times.
+    # Recent of a machine that had been used. Left out: the views' items in
+    # Look In's walk, which were the reference's own C:\, D: and E:, and the
+    # Desktop's Network Neighborhood, My Briefcase and Online Services, which
+    # our shell does not show; RecentDocs' values. Masked: the probe's timer
+    # ticks, the pictures and the times.
     forever95_add_w95t_test(Q99CDLG2
         "8b3ade04bea4afff7a4520c9e3cfbd65e5169ccb0387337f5f6797a4b9cce0c3"
         DISK w95t_cdlg
         SKIP "\\|env2?\\|" "\\|docs\\|" "\\|lv[ni]\\|f=lk\\|"
-        REPLACE "|color=1|font=1|" "|color=0|font=0|"
-                "Q99CDLG2|recent|n=1|over=0" "Q99CDLG2|recent|n=0|over=0"
+        REPLACE "Q99CDLG2|recent|n=1|over=0" "Q99CDLG2|recent|n=0|over=0"
                 "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
                 "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=0|xv=0|ss=-1|rv=-1"
                 "|sel|f=lk|nm=My Computer|lv=set|i=0|cnt=4|" "|sel|f=lk|nm=My Computer|lv=set|i=0|cnt=1|"
@@ -9115,23 +9205,21 @@ if(FOREVER95_GUI)
         TIMEOUT 90
         LABELS win32)
 
-    # The Explorer box's keys (Q99KEYS, Q99CDLG2.EXE /keys): Tab through
-    # every control, the mnemonics, a folder typed, Backspace, the arrows,
-    # Home and End, Enter on a folder, F2, Delete through SHELL32's box, F5,
-    # the type-ahead and Shift+F10's context menu. Left out: the delete box's
+    # The Explorer box's keys (Q99KEYS, Q99CDLG2.EXE /keys): Tab through every
+    # control, the mnemonics, a folder typed, Backspace, the arrows, Home and
+    # End, Enter on a folder, F2, Delete through SHELL32's box, F5, the
+    # type-ahead and Shift+F10's context menu. Left out: the delete box's
     # statics' words, ours or Windows 95's (its controls, places and
-    # visibility are held), and RecentDocs' values. Replaced: the registry
-    # and Recent of a machine that had been used; ChooseColorA and
-    # ChooseFontA, not built yet. Masked: the context menu's rows with
-    # nothing behind them yet, grayed as our shell grays them; the probe's
-    # timer ticks and its count of paint and pointer messages, the pictures
-    # and the times.
+    # visibility are held), and RecentDocs' values. Replaced: the registry and
+    # Recent of a machine that had been used. Masked: the context menu's rows
+    # with nothing behind them yet, grayed as our shell grays them; the
+    # probe's timer ticks and its count of paint and pointer messages, the
+    # pictures and the times.
     forever95_add_w95t_test(Q99KEYS
         "8b3ade04bea4afff7a4520c9e3cfbd65e5169ccb0387337f5f6797a4b9cce0c3"
         DISK w95t_cdlg
         SKIP "\\|env2?\\|" "\\|docs\\|" "\\|tx\\|f=k1d\\|" "\\|cts\\|f=k1d\\|d=0\\|i=[4-9]\\|"
-        REPLACE "|color=1|font=1|" "|color=0|font=0|"
-                "Q99KEYS|recent|n=1|over=0" "Q99KEYS|recent|n=0|over=0"
+        REPLACE "Q99KEYS|recent|n=1|over=0" "Q99KEYS|recent|n=0|over=0"
                 "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
                 "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=-1|xv=-1|ss=-1|rv=-1"
         MASK "(\\|(hk|hki|hkn|hkx|hky|hkr|hkt|fr|own)\\|c=[a-z0-9]+\\|i=)[0-9]+" "\\1*"
@@ -9151,17 +9239,15 @@ if(FOREVER95_GUI)
     # Look In's and Files of type's keys (Q99KEYS2, Q99CDLG2.EXE /lookkeys):
     # Up and Down with each list up and down, F4 from either, Enter, a path
     # and a pattern typed; held until "d:" is typed, which went to the
-    # reference machine's second disk. Left out: RecentDocs' values.
-    # Replaced: the registry and Recent of a machine that had been used;
-    # ChooseColorA and ChooseFontA, not built yet. Masked: the probe's timer
-    # ticks, the pictures and the times.
+    # reference machine's second disk. Left out: RecentDocs' values. Replaced:
+    # the registry and Recent of a machine that had been used. Masked: the
+    # probe's timer ticks, the pictures and the times.
     forever95_add_w95t_test(Q99KEYS2
         "8b3ade04bea4afff7a4520c9e3cfbd65e5169ccb0387337f5f6797a4b9cce0c3"
         DISK w95t_cdlg
         UNTIL_LINE "Q99KEYS2|key|f=k2|k=enter-d"
         SKIP "\\|env2?\\|" "\\|docs\\|"
-        REPLACE "|color=1|font=1|" "|color=0|font=0|"
-                "Q99KEYS2|recent|n=1|over=0" "Q99KEYS2|recent|n=0|over=0"
+        REPLACE "Q99KEYS2|recent|n=1|over=0" "Q99KEYS2|recent|n=0|over=0"
                 "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
         MASK "(\\|(hk|hki|hkn|hkx|hky|hkr|hkt|fr|own)\\|c=[a-z0-9]+\\|i=)[0-9]+" "\\1*"
              "(\\|m=NCACTIVATE\\|w=[01]\\|l=)[0-9]+" "\\1*"
@@ -9174,21 +9260,19 @@ if(FOREVER95_GUI)
         LABELS win32)
 
     # The Explorer box with the caller's template and with more than one name
-    # (Q86TMPL, Q86CDLG.EXE /tmpl): REGEDIT's Export template with and
-    # without its stc32 static, multiple selection, a typed path, a folder
-    # typed, the read-only box, and the default extension. Replaced: the
-    # registry and Recent of a machine that had been used; ChooseColorA and
-    # ChooseFontA, not built yet. Left out: RecentDocs' values. Masked: the
-    # flags of the SetWindowPos that sizes the hook's dialog, whose
-    # HWND_BOTTOM we do not tell a child (PROVISIONAL); the stack addresses
-    # Windows 95 answered, the probe's timer ticks and its count of paint
-    # and pointer messages, the pictures and the times.
+    # (Q86TMPL, Q86CDLG.EXE /tmpl): REGEDIT's Export template with and without
+    # its stc32 static, multiple selection, a typed path, a folder typed, the
+    # read-only box, and the default extension. Replaced: the registry and
+    # Recent of a machine that had been used. Left out: RecentDocs' values.
+    # Masked: the flags of the SetWindowPos that sizes the hook's dialog,
+    # whose HWND_BOTTOM we do not tell a child (PROVISIONAL); the stack
+    # addresses Windows 95 answered, the probe's timer ticks and its count of
+    # paint and pointer messages, the pictures and the times.
     forever95_add_w95t_test(Q86TMPL
         "eddebcff466b86ab9fe7ad9af9ab9dbcacd38928c5702bc3ec89ffb2d0a75a87"
         DISK w95t_shell
         SKIP "\\|env2?\\|" "\\|docs\\|"
-        REPLACE "|color=1|font=1|" "|color=0|font=0|"
-                "Q86TMPL|recent|n=1|over=0" "Q86TMPL|recent|n=0|over=0"
+        REPLACE "Q86TMPL|recent|n=1|over=0" "Q86TMPL|recent|n=0|over=0"
                 "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
                 "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=0|xv=0|ss=-1|rv=-1"
         MASK "(\\|(hk|hki|hkn|hkx|hky|hkr|hkf|fr|own)\\|c=[a-z0-9]+\\|i=)[0-9]+" "\\1*"
@@ -9203,16 +9287,15 @@ if(FOREVER95_GUI)
         TIMEOUT 60
         LABELS win32)
 
-    # The Explorer box's Look In and the print boxes with no printer
-    # (Q86BARE, Q86CDLG.EXE /bare), under the shell, as copy B ran under
-    # Explorer: Look In dropped and closed on its own folder, the box opened
-    # at C:\, and PrintDlgA's and PageSetupDlgA's refusals. Replaced: the
-    # no-printer box's words, ours where Windows 95's are, but in a build
-    # that carries its own; the registry and Recent of a machine that had
-    # been used; ChooseColorA and ChooseFontA, not built yet. Left out: the
-    # reference's own C:\, which held other folders. Masked: the probe's
-    # timer ticks and its count of paint and pointer messages, the pictures
-    # and the times.
+    # The Explorer box's Look In and the print boxes with no printer (Q86BARE,
+    # Q86CDLG.EXE /bare), under the shell, as copy B ran under Explorer: Look
+    # In dropped and closed on its own folder, the box opened at C:\, and
+    # PrintDlgA's and PageSetupDlgA's refusals. Replaced: the no-printer box's
+    # words, ours where Windows 95's are, but in a build that carries its own;
+    # the registry and Recent of a machine that had been used. Left out: the
+    # reference's own C:\, which held other folders. Masked: the probe's timer
+    # ticks and its count of paint and pointer messages, the pictures and the
+    # times.
     set(q86bare_words)
     if(NOT FOREVER95_WIN95_COMDLG32)
         set(q86bare_words
@@ -9227,8 +9310,7 @@ if(FOREVER95_GUI)
         SHELL
         DISK w95t_shell
         SKIP "\\|env2?\\|" "\\|docs\\|" "\\|lv[ni]\\|f=lr\\|"
-        REPLACE "|color=1|font=1|" "|color=0|font=0|"
-                "Q86BARE|recent|n=2|over=0" "Q86BARE|recent|n=0|over=0"
+        REPLACE "Q86BARE|recent|n=2|over=0" "Q86BARE|recent|n=0|over=0"
                 "|regw|when=before|xs=13|xv=2|ss=5|rv=3" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
                 "|regw|when=after|xs=13|xv=2|ss=5|rv=3" "|regw|when=after|xs=-1|xv=-1|ss=-1|rv=-1"
                 ${q86bare_words}
@@ -9244,14 +9326,13 @@ if(FOREVER95_GUI)
 
     # The Explorer box's flags (Q99FLAGS, Q99CDLG2.EXE /flags): the read-only
     # box in a Save As, shortcuts typed and chosen with and without
-    # OFN_NODEREFERENCELINKS, an invalid name with and without
-    # OFN_NOVALIDATE, the test file a Save As makes, lpstrInitialDir NULL
-    # with and without a path in lpstrFile, and the filters missing, custom
-    # or past the end. On the shell's disk with a shortcut to a stand-in
-    # Notepad where Windows 95's Start menu keeps it. Replaced: the invalid
-    # name's words, ours where Windows 95's are, but in a build that carries
-    # its own; the registry and Recent of a machine that had been used;
-    # ChooseColorA and ChooseFontA, not built yet. Left out: RecentDocs' values,
+    # OFN_NODEREFERENCELINKS, an invalid name with and without OFN_NOVALIDATE,
+    # the test file a Save As makes, lpstrInitialDir NULL with and without a
+    # path in lpstrFile, and the filters missing, custom or past the end. On
+    # the shell's disk with a shortcut to a stand-in Notepad where Windows
+    # 95's Start menu keeps it. Replaced: the invalid name's words, ours where
+    # Windows 95's are, but in a build that carries its own; the registry and
+    # Recent of a machine that had been used. Left out: RecentDocs' values,
     # which the reference machine had and the disk has not. Masked: the
     # probe's timer ticks, the pictures and the times.
     set(q99flags_words)
@@ -9264,8 +9345,7 @@ if(FOREVER95_GUI)
         "8b3ade04bea4afff7a4520c9e3cfbd65e5169ccb0387337f5f6797a4b9cce0c3"
         DISK w95t_cdlg
         SKIP "\\|env2?\\|" "\\|docs\\|"
-        REPLACE "|color=1|font=1|" "|color=0|font=0|"
-                "Q99FLAGS|recent|n=1|over=0" "Q99FLAGS|recent|n=0|over=0"
+        REPLACE "Q99FLAGS|recent|n=1|over=0" "Q99FLAGS|recent|n=0|over=0"
                 "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
                 "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=0|xv=0|ss=-1|rv=-1"
                 ${q99flags_words}
@@ -9313,8 +9393,7 @@ if(FOREVER95_GUI)
         "eddebcff466b86ab9fe7ad9af9ab9dbcacd38928c5702bc3ec89ffb2d0a75a87"
         DISK w95t_shell
         SKIP "\\|env2?\\|" "\\|docs\\|f=e[0-9A-Za-z]+\\|"
-        REPLACE "|color=1|font=1|" "|color=0|font=0|"
-                "Q86ERR|recent|n=1|over=0" "Q86ERR|recent|n=0|over=0"
+        REPLACE "Q86ERR|recent|n=1|over=0" "Q86ERR|recent|n=0|over=0"
                 "|docs|f=start|had=1|n=2|over=0" "|docs|f=start|had=0|n=0|over=0"
                 "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
                 "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=0|xv=0|ss=-1|rv=-1"
@@ -9331,22 +9410,21 @@ if(FOREVER95_GUI)
         TIMEOUT 60
         LABELS win32)
 
-    # FindTextA and ReplaceTextA (Q86FIND, Q86CDLG.EXE /find): the boxes with a
-    # hook, their flags and controls, what they send their owner, and the
+    # FindTextA and ReplaceTextA (Q86FIND, Q86CDLG.EXE /find): the boxes with
+    # a hook, their flags and controls, what they send their owner, and the
     # structures they refuse; and GetFileTitleA for a 4.0 program, the names
     # the shell shows. Replaced: the reference machine's Recent folder and
-    # Explorer keys, which a fresh disk and registry lack; ChooseColorA and
-    # ChooseFontA, not built yet. Left out: a DM_GETDEFID Windows 95 sends the
-    # box inside FindTextA once it is shown, from a part the hook does not
-    # trace (PROVISIONAL), with the program's own readout of it. Masked: the
-    # hook's count of the messages, which the left-out ones shift; the handle
-    # WM_NCACTIVATE names; the pictures and the times.
+    # Explorer keys, which a fresh disk and registry lack. Left out: a
+    # DM_GETDEFID Windows 95 sends the box inside FindTextA once it is shown,
+    # from a part the hook does not trace (PROVISIONAL), with the program's
+    # own readout of it. Masked: the hook's count of the messages, which the
+    # left-out ones shift; the handle WM_NCACTIVATE names; the pictures and
+    # the times.
     forever95_add_w95t_test(Q86FIND
         "eddebcff466b86ab9fe7ad9af9ab9dbcacd38928c5702bc3ec89ffb2d0a75a87"
         DISK w95t
         SKIP "\\|env2?\\|" "\\|hk\\|c=[a-z0-9]+\\|i=[0-9]+\\|m=0x00000400\\|"
-        REPLACE "|color=1|font=1|" "|color=0|font=0|"
-                "Q86FIND|recent|n=1|over=0" "Q86FIND|recent|n=0|over=0"
+        REPLACE "Q86FIND|recent|n=1|over=0" "Q86FIND|recent|n=0|over=0"
                 "|docs|f=start|had=1|n=2|over=0" "|docs|f=start|had=0|n=0|over=0"
                 "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
                 "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=-1|xv=-1|ss=-1|rv=-1"

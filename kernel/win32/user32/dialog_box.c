@@ -899,8 +899,21 @@ static uint32_t run_dialog(GuiCall *call, const DialogRequest *asked)
         }
         return 0xFFFFFFFFU;
     }
+    /*
+     * A box its procedure gave no focus is shown, then its first control
+     * takes the focus as the dialog manager gives it, the default button
+     * asked after: the Color box, which answers WM_INITDIALOG with FALSE, is
+     * activated after WM_SHOWWINDOW and hears no WM_SETFOCUS, and DM_GETDEFID
+     * follows WM_WINDOWPOSCHANGED (86R:135-142; PROVISIONAL past it).
+     */
     if ((window->dialog_flags & GUI_DIALOG_ENDED) == 0 && !window->visible) {
-        user32_show_window(call, hwnd);
+        user32_show_dialog_modal(call, hwnd);
+        window = user32_window(hwnd);
+        if (window != NULL && (window->dialog_flags & GUI_DIALOG_ENDED) == 0 &&
+            user32_desktop()->active == hwnd && user32_desktop()->focus != hwnd &&
+            !is_control_of(hwnd, user32_desktop()->focus)) {
+            focus_control(call, hwnd, user32_next_tab_stop(hwnd, 0, false));
+        }
     }
 
     bool told_idle = false;

@@ -1261,7 +1261,7 @@ static bool within(uint32_t family, uint32_t hwnd)
     return false;
 }
 
-static void show_made(const GuiCall *call, uint32_t hwnd, bool made_visible)
+static void show_made(const GuiCall *call, uint32_t hwnd, bool made_visible, bool modal)
 {
     User32Desktop *state = user32_desktop();
     const GuiWindow *shown = user32_window(hwnd);
@@ -1302,6 +1302,8 @@ static void show_made(const GuiCall *call, uint32_t hwnd, bool made_visible)
      * given the focus itself, which its procedure hands to a control; then
      * it is shown as an active one is (86F:37-46: SHOWWINDOW, then
      * WINDOWPOSCHANGING 0x3, NCACTIVATE, ACTIVATE and SETFOCUS, then 0x57).
+     * DialogBoxParamA's own box is not given the focus there: its loop gives
+     * it to the first control once it is shown (86R:135-142, the Color box).
      */
     bool activate_first = !already_active && shown != NULL &&
                           shown->class_atom == USER32_DIALOG_ATOM && !made_visible &&
@@ -1325,7 +1327,7 @@ static void show_made(const GuiCall *call, uint32_t hwnd, bool made_visible)
         if (user32_window(hwnd) != NULL) {
             gain_foreground(call, hwnd, before, before_tid, WA_ACTIVE);
         }
-        if (user32_window(hwnd) != NULL && !within(hwnd, state->focus)) {
+        if (user32_window(hwnd) != NULL && !within(hwnd, state->focus) && !modal) {
             user32_set_focus(call, hwnd);
         }
         already_active = true;
@@ -1422,7 +1424,7 @@ static void show_made(const GuiCall *call, uint32_t hwnd, bool made_visible)
 
 static void show(const GuiCall *call, uint32_t hwnd)
 {
-    show_made(call, hwnd, false);
+    show_made(call, hwnd, false, false);
 }
 
 /*
@@ -2419,6 +2421,11 @@ void user32_show_window(const GuiCall *call, uint32_t hwnd)
     show(call, hwnd);
 }
 
+void user32_show_dialog_modal(const GuiCall *call, uint32_t hwnd)
+{
+    show_made(call, hwnd, false, true);
+}
+
 /*
  * A dialog whose template asked for WS_VISIBLE is shown as its making ends,
  * and painted, its controls with it, before the call returns (Q31DLGX,
@@ -2431,7 +2438,7 @@ void user32_show_window_made(const GuiCall *call, uint32_t hwnd)
     if (window != NULL && is_child(window)) {
         show_child(call, hwnd);
     } else {
-        show_made(call, hwnd, true);
+        show_made(call, hwnd, true, false);
     }
     if (user32_window(hwnd) != NULL) {
         user32_update_family(call, hwnd);
