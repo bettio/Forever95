@@ -8,8 +8,9 @@
  * the API it calls.
  *
  * The common dialogs program: Notepad's six COMDLG32 calls and PrintDlgA.
- * Open and Save As are cancelled with no error, which is what keeps Notepad
- * from asking again; Page Setup and Print, told not to warn, answer that
+ * Open and Save As, cancelled by a hook as their boxes come up, answer FALSE
+ * with no error, which is what keeps Notepad from asking again; Page Setup
+ * and Print, told not to warn, answer that
  * there is no printer; a Find structure of another size or naming no owner
  * gets no box; and
  * GetFileTitleA reads a path as Windows 95 did. It reports what it found in
@@ -39,6 +40,30 @@ static int stack_balanced = 1;
 
 static unsigned long structure[32];
 
+__declspec(dllimport) void *__stdcall GetParent(void *hWnd);
+__declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
+                                                 long lParam);
+
+#define WM_NOTIFY 0x004EU
+#define WM_COMMAND 0x0111U
+#define IDCANCEL 2U
+#define CDN_INITDONE ((unsigned long) -601L)
+#define OFN_ENABLEHOOK 0x00000020UL
+#define OFN_EXPLORER 0x00080000UL
+
+/* The hook cancels the box as soon as it is up: its parent is the box. */
+static unsigned int __stdcall cancel_hook(void *child, unsigned int message, unsigned int wparam,
+                                          long lparam)
+{
+    (void) wparam;
+
+    if (message == WM_NOTIFY && ((const unsigned long *) lparam)[2] == CDN_INITDONE) {
+        PostMessageA(GetParent(child), WM_COMMAND, IDCANCEL, 0);
+    }
+
+    return 0;
+}
+
 static int check_cancelled(void)
 {
     int answer[2];
@@ -46,6 +71,8 @@ static int check_cancelled(void)
 
     app_fill(structure, 0, sizeof(structure));
     structure[0] = 76;
+    structure[13] = OFN_EXPLORER | OFN_ENABLEHOOK;
+    structure[17] = (unsigned long) cancel_hook;
     CALL(answer[0] = GetOpenFileNameA(structure));
     CALL(error[0] = CommDlgExtendedError());
     CALL(answer[1] = GetSaveFileNameA(structure));

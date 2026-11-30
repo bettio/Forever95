@@ -1,0 +1,1675 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * The Explorer-style Open and Save As box, as Windows 95 shows it to a program
+ * whose call names no old-style hook or template (86:29-95; 86T; 86E; 99K;
+ * 99R; 99F). It is laid out as Windows 95's; in lst1's place a
+ * SHELLDLL_DefView holds a SysListView32 in List view, our own views'
+ * (ADR-238), with the folder's items: its folders first, then the files the
+ * type takes, each by the name the shell shows. Look In holds the folder's
+ * chain from the Desktop down; the toolbar goes up a level, makes a folder and
+ * switches the view.
+ *
+ * A hook, or a caller's template, is a child dialog of the box's, which is
+ * told what happens by WM_NOTIFY (CDN_ codes) and may ask the box with CDM_
+ * messages, as Windows 95's is.
+ */
+
+#include "comdlg32.h"
+
+#include "views.h"
+
+#define WM_USER 0x0400
+#define WS_CLIPSIBLINGS 0x04000000UL
+#define WS_CLIPCHILDREN 0x02000000UL
+#define WS_TABSTOP 0x00010000UL
+#define DS_3DLOOK 0x0004UL
+#define DS_SETFONT 0x0040UL
+#define DS_CONTROL 0x0400UL
+#define LVS_SINGLESEL 0x0004UL
+#define DT_NOPREFIX 0x0800U
+#define MB_DEFBUTTON2 0x0100U
+
+/* SetWindowPos's HWND_BOTTOM: the hook's dialog stays last in the box's order (86:94). */
+#define HWND_BOTTOM_PLACE ((HWND) 1)
+
+#define CSIDL_DESKTOP_LIST 0x0000
+#define CSIDL_DRIVES_LIST 0x0011
+#define SHARD_PATH 2
+
+#define BOX_PATH 260
+#define BOX_LIST_GROWTH 32
+#define BOX_FILTERS 32
+#define BOX_CHAIN 32
+#define BOX_TEXT 64
+
+/* The template and the controls, as dlgs.h numbers them. */
+#define NEWFILEOPENORD 1547
+#define STC1 0x0440
+#define STC2 0x0441
+#define STC3 0x0442
+#define STC4 0x0443
+#define CHX1_ID 0x0410
+#define PSH_HELP 0x040E
+#define LST1_ID 0x0460
+#define LST2_ID 0x0461
+#define CMB1_ID 0x0470
+#define CMB2_ID 0x0471
+#define EDT1_ID 0x0480
+#define STC32 0x045F
+#define VIEW_LIST_ID 1
+#define TOOLBAR_ID 1
+
+/* The toolbar's commands and the box's keys, Windows 95's. */
+#define COMMAND_UP 40961
+#define COMMAND_NEW_FOLDER 40962
+#define COMMAND_LIST 40963
+#define COMMAND_DETAILS 40964
+#define COMMAND_DROP_LOOK_IN 40965
+
+/* The view's pictures in this DLL's strip: COMCTL32's view strip's own order. */
+#define PICTURE_LIST 2
+#define PICTURE_DETAILS 3
+#define PICTURE_PARENT 8
+#define PICTURE_NEW_FOLDER 11
+/* WS_CHILD, WS_VISIBLE, TBSTYLE_TOOLTIPS, CCS_NODIVIDER, CCS_NORESIZE, CCS_TOP (86:85). */
+#define TOOLBAR_STYLE 0x50000145UL
+/* List view's narrowest column in the box (86:58-63; 99R: C:\'s and My Computer's 112). */
+#define LIST_MINIMUM 112
+
+#define OFN_CREATEPROMPT 0x00002000UL
+#define OFN_SHAREAWARE 0x00004000UL
+#define OFN_NOREADONLYRETURN 0x00008000UL
+#define OFN_NOTESTFILECREATE 0x00010000UL
+#define OFN_NODEREFERENCELINKS 0x00100000UL
+#define OFN_OVERWRITEPROMPT 0x00000002UL
+
+#define CDN_FIRST (0U - 601U)
+#define CDN_INITDONE (CDN_FIRST - 0U)
+#define CDN_SELCHANGE (CDN_FIRST - 1U)
+#define CDN_FOLDERCHANGE (CDN_FIRST - 2U)
+#define CDN_SHAREVIOLATION (CDN_FIRST - 3U)
+#define CDN_HELP (CDN_FIRST - 4U)
+#define CDN_FILEOK (CDN_FIRST - 5U)
+#define CDN_TYPECHANGE (CDN_FIRST - 6U)
+
+#define CDM_FIRST (WM_USER + 100)
+#define CDM_GETSPEC (CDM_FIRST + 0)
+#define CDM_GETFILEPATH (CDM_FIRST + 1)
+#define CDM_GETFOLDERPATH (CDM_FIRST + 2)
+#define CDM_GETFOLDERIDLIST (CDM_FIRST + 3)
+#define CDM_SETCONTROLTEXT (CDM_FIRST + 4)
+#define CDM_HIDECONTROL (CDM_FIRST + 5)
+#define CDM_SETDEFEXT (CDM_FIRST + 6)
+
+/*
+ * The view tells the box of a new selection later, from its queue, once for
+ * any number of changes, as Windows 95's does (86:104-106: the edit still
+ * empty right after LVM_SETITEMSTATE, one CDN_SELCHANGE after).
+ */
+#define WM_BOX_SELECTED (WM_USER + 0x0200)
+
+#define DWL_MSGRESULT 0
+#define CB_GETLBTEXT 0x0148
+#define CB_GETCOUNT 0x0146
+#define CB_RESETCONTENT 0x014B
+#define CB_GETITEMDATA 0x0150
+#define CB_SETITEMHEIGHT 0x0153
+#define CB_SHOWDROPDOWN 0x014F
+#define CBN_DROPDOWN 7
+#define CBN_CLOSEUP 8
+#define LB_SETITEMHEIGHT 0x01A0
+#define EM_SETSEL_ALL (-1)
+#define ODT_COMBOBOX 3
+#define ODS_COMBOBOXEDIT_FLAG 0x1000U
+#define NM_DBLCLK_CODE ((UINT) -3)
+#define NM_RETURN_CODE ((UINT) -4)
+#define VK_BACK 0x08
+#define VK_F5 0x74
+
+/* The kinds of place the box shows, and of item in it. */
+#define PLACE_DESKTOP 0
+#define PLACE_COMPUTER 1
+#define PLACE_FOLDER 2
+
+#define ITEM_FILE 0
+#define ITEM_FOLDER 1
+#define ITEM_DRIVE 2
+#define ITEM_COMPUTER 3
+
+typedef struct
+{
+    NMHDR hdr;
+    OPENFILENAMEA *lpOFN;
+    char *pszFile;
+} OFNOTIFYA;
+
+typedef struct
+{
+    int kind;
+    DWORD attributes;
+    DWORD size;
+    FILETIME written;
+    HICON icon;
+    /* Its full path, empty for My Computer; the name the disk has; the name the shell shows. */
+    char path[BOX_PATH];
+    char name[BOX_PATH];
+    char shown[BOX_PATH];
+} BoxItem;
+
+/*
+ * Look In's item data: Windows 95's points at a structure whose fifth word
+ * is the item's depth and sixth 1 for the Desktop, 2 below it (86:38-48);
+ * the first and third and fourth are pointers there too.
+ */
+typedef struct
+{
+    const char *shown;
+    DWORD reserved;
+    const char *path;
+    const void *self;
+    DWORD depth;
+    DWORD kind;
+    HICON icon;
+    int place;
+    char shown_text[BOX_PATH];
+    char path_text[BOX_PATH];
+} LookInItem;
+
+typedef struct
+{
+    OPENFILENAMEA *caller;
+    BOOL save;
+    HWND box;
+    HWND view;
+    HWND list;
+    HWND toolbar;
+    HWND child;
+    LPOFNHOOKPROC hook;
+    UINT fileok_message;
+    UINT share_message;
+    UINT help_message;
+    UINT lbselch_message;
+    /* Where the box is, and the pattern its type takes. */
+    int place;
+    char folder[BOX_PATH];
+    char pattern[BOX_PATH];
+    /* What the view shows, in its order. */
+    BoxItem *items;
+    int count;
+    int capacity;
+    /* The type list's patterns, each with its offset in lpstrFilter. */
+    int filters;
+    char filter_pattern[BOX_FILTERS][BOX_TEXT];
+    BOOL custom_first;
+    /* Look In's chain. */
+    int chain;
+    LookInItem chain_items[BOX_CHAIN];
+    /* The folder the caller had, put back with OFN_NOCHANGEDIR. */
+    char start[BOX_PATH];
+    char default_extension[BOX_TEXT];
+    BOOL ready;
+    BOOL accepted;
+    BOOL selection_owed;
+    OPENFILENAMEA told_copy;
+} ExplorerBox;
+
+static ExplorerBox *making;
+static CRITICAL_SECTION boxes_lock;
+
+#define BOXES 4
+static ExplorerBox *boxes[BOXES];
+
+void explorer_box_start(void)
+{
+    InitializeCriticalSection(&boxes_lock);
+}
+
+static void zero_bytes(void *to, DWORD size)
+{
+    BYTE *at = (BYTE *) to;
+
+    while (size-- != 0) {
+        *at++ = 0;
+    }
+}
+
+static void copy_bytes(void *to, const void *from, DWORD size)
+{
+    const BYTE *source = (const BYTE *) from;
+    BYTE *at = (BYTE *) to;
+
+    while (size-- != 0) {
+        *at++ = *source++;
+    }
+}
+
+static void copy_text(char *to, const char *from, int size)
+{
+    lstrcpynA(to, from != NULL ? from : "", size);
+}
+
+static ExplorerBox *box_of(HWND window)
+{
+    ExplorerBox *found = NULL;
+
+    EnterCriticalSection(&boxes_lock);
+    for (int index = 0; index < BOXES; index++) {
+        if (boxes[index] != NULL && boxes[index]->box == window) {
+            found = boxes[index];
+        }
+    }
+    if (found == NULL && making != NULL && making->box == 0) {
+        making->box = window;
+        found = making;
+        for (int index = 0; index < BOXES; index++) {
+            if (boxes[index] == NULL) {
+                boxes[index] = making;
+                break;
+            }
+        }
+    }
+    LeaveCriticalSection(&boxes_lock);
+
+    return found;
+}
+
+static void forget(ExplorerBox *state)
+{
+    EnterCriticalSection(&boxes_lock);
+    for (int index = 0; index < BOXES; index++) {
+        if (boxes[index] == state) {
+            boxes[index] = NULL;
+        }
+    }
+    LeaveCriticalSection(&boxes_lock);
+}
+
+static BOOL has_wildcards(const char *text)
+{
+    for (; *text != '\0'; text++) {
+        if (*text == '*' || *text == '?') {
+            return TRUE;
+        }
+    }
+
+    return FALSE;
+}
+
+static char folded(char c)
+{
+    return c >= 'a' && c <= 'z' ? (char) (c - 'a' + 'A') : c;
+}
+
+static int compare_folded(const char *a, const char *b)
+{
+    while (*a != '\0' && folded(*a) == folded(*b)) {
+        a++;
+        b++;
+    }
+
+    return (int) (BYTE) folded(*a) - (int) (BYTE) folded(*b);
+}
+
+/* Whether @p name matches one pattern, '*' any run and '?' any one, case ignored. */
+static BOOL matches(const char *pattern, const char *name)
+{
+    if (*pattern == '\0') {
+        return *name == '\0';
+    }
+    if (*pattern == '*') {
+        for (const char *at = name;; at++) {
+            if (matches(pattern + 1, at)) {
+                return TRUE;
+            }
+            if (*at == '\0') {
+                return FALSE;
+            }
+        }
+    }
+    if (*name == '\0') {
+        /* "*.*" takes a name with no dot, as FindFirstFile's does. */
+        return pattern[0] == '.' && pattern[1] == '*' && pattern[2] == '\0';
+    }
+    if (*pattern == '?' || folded(*pattern) == folded(*name)) {
+        return matches(pattern + 1, name + 1);
+    }
+
+    return FALSE;
+}
+
+/* Whether @p name matches any of a type's patterns, which ';' parts. */
+static BOOL takes(const char *patterns, const char *name)
+{
+    char one[BOX_TEXT];
+    int length = 0;
+
+    for (const char *at = patterns;; at++) {
+        if (*at == ';' || *at == '\0') {
+            one[length] = '\0';
+            if (length > 0 && matches(one, name)) {
+                return TRUE;
+            }
+            length = 0;
+            if (*at == '\0') {
+                return patterns[0] == '\0';
+            }
+        } else if (length < BOX_TEXT - 1) {
+            one[length++] = *at;
+        }
+    }
+}
+
+/* ---- the items ---------------------------------------------------------------------------- */
+
+static BoxItem *add_item(ExplorerBox *state)
+{
+    if (state->count == state->capacity) {
+        int capacity = state->capacity + BOX_LIST_GROWTH;
+        HANDLE heap = GetProcessHeap();
+        BoxItem *grown = state->items == NULL
+                             ? (BoxItem *) HeapAlloc(heap, 0, capacity * sizeof(BoxItem))
+                             : (BoxItem *) HeapReAlloc(heap, 0, state->items,
+                                                       capacity * sizeof(BoxItem));
+
+        if (grown == NULL) {
+            return NULL;
+        }
+        state->items = grown;
+        state->capacity = capacity;
+    }
+
+    BoxItem *item = &state->items[state->count++];
+
+    zero_bytes(item, sizeof(*item));
+    return item;
+}
+
+static void shown_name(const char *path, char *shown)
+{
+    SHFILEINFOA info;
+
+    info.szDisplayName[0] = '\0';
+    SHGetFileInfoA(path, 0, &info, sizeof(info), SHGFI_DISPLAYNAME);
+    copy_text(shown, info.szDisplayName, BOX_PATH);
+}
+
+/* Folders first, then files, each by the name the shell shows (86:58-63). */
+static int item_before(const BoxItem *a, const BoxItem *b)
+{
+    BOOL a_folder = a->kind != ITEM_FILE;
+    BOOL b_folder = b->kind != ITEM_FILE;
+
+    if (a_folder != b_folder) {
+        return a_folder ? -1 : 1;
+    }
+    if (a->kind == ITEM_DRIVE && b->kind == ITEM_DRIVE) {
+        return compare_folded(a->path, b->path);
+    }
+
+    return compare_folded(a->shown, b->shown);
+}
+
+static void copy_item(BoxItem *to, const BoxItem *from)
+{
+    const BYTE *source = (const BYTE *) from;
+    BYTE *at = (BYTE *) to;
+
+    for (DWORD left = sizeof(BoxItem); left != 0; left--) {
+        *at++ = *source++;
+    }
+}
+
+static void sort_items(ExplorerBox *state)
+{
+    static BoxItem moving;
+
+    for (int index = 1; index < state->count; index++) {
+        int at = index;
+
+        copy_item(&moving, &state->items[index]);
+        while (at > 0 && item_before(&moving, &state->items[at - 1]) < 0) {
+            copy_item(&state->items[at], &state->items[at - 1]);
+            at--;
+        }
+        copy_item(&state->items[at], &moving);
+    }
+}
+
+static void join(char *to, const char *folder, const char *name)
+{
+    int length;
+
+    copy_text(to, folder, BOX_PATH);
+    length = lstrlenA(to);
+    if (length > 0 && to[length - 1] != '\\' && length < BOX_PATH - 1) {
+        to[length++] = '\\';
+        to[length] = '\0';
+    }
+    lstrcpynA(to + length, name, BOX_PATH - length);
+}
+
+/* The folder's own items: its folders, and its files the type takes; hidden ones are not shown. */
+static void fill_folder(ExplorerBox *state, const char *folder)
+{
+    char search[BOX_PATH];
+    WIN32_FIND_DATAA found;
+    HANDLE finding;
+
+    join(search, folder, "*.*");
+    finding = FindFirstFileA(search, &found);
+    if (finding == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    do {
+        BOOL directory = (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+        BoxItem *item;
+
+        if ((found.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN) != 0 ||
+            lstrcmpA(found.cFileName, ".") == 0 || lstrcmpA(found.cFileName, "..") == 0) {
+            continue;
+        }
+        if (!directory && !takes(state->pattern, found.cFileName)) {
+            continue;
+        }
+        item = add_item(state);
+        if (item == NULL) {
+            break;
+        }
+        item->kind = directory ? ITEM_FOLDER : ITEM_FILE;
+        item->attributes = found.dwFileAttributes;
+        item->size = found.nFileSizeLow;
+        item->written = found.ftLastWriteTime;
+        copy_text(item->name, found.cFileName, BOX_PATH);
+        join(item->path, folder, found.cFileName);
+        shown_name(item->path, item->shown);
+    } while (FindNextFileA(finding, &found));
+    FindClose(finding);
+}
+
+/* My Computer's drives (99R:60-80). */
+static void fill_computer(ExplorerBox *state)
+{
+    DWORD drives = GetLogicalDrives();
+
+    for (int letter = 0; letter < 26; letter++) {
+        BoxItem *item;
+
+        if ((drives & (1UL << letter)) == 0) {
+            continue;
+        }
+        item = add_item(state);
+        if (item == NULL) {
+            return;
+        }
+        item->kind = ITEM_DRIVE;
+        item->path[0] = (char) ('A' + letter);
+        item->path[1] = ':';
+        item->path[2] = '\\';
+        item->path[3] = '\0';
+        copy_text(item->name, item->path, BOX_PATH);
+        shown_name(item->path, item->shown);
+    }
+}
+
+/*
+ * The Desktop's folder, as its own empty list names it: the path the
+ * registry spells (86:21: "C:\WINDOWS\DESKTOP" at CDN_INITDONE).
+ */
+static void desktop_folder(char *path)
+{
+    void *list = NULL;
+
+    path[0] = '\0';
+    if (SHGetSpecialFolderLocation(0, CSIDL_DESKTOP_LIST, &list) == 0 && list != NULL) {
+        SHGetPathFromIDListA(list, path);
+        SHFree(list);
+    }
+}
+
+static void fill_desktop(ExplorerBox *state)
+{
+    char desktop[BOX_PATH];
+    BoxItem *item = add_item(state);
+
+    if (item != NULL) {
+        item->kind = ITEM_COMPUTER;
+        copy_text(item->shown, "My Computer", BOX_PATH);
+        copy_text(item->name, "My Computer", BOX_PATH);
+    }
+    desktop_folder(desktop);
+    if (desktop[0] != '\0') {
+        fill_folder(state, desktop);
+    }
+}
+
+static HICON small_icon(const BoxItem *item)
+{
+    SHFILEINFOA info;
+
+    info.hIcon = 0;
+    if (item->kind == ITEM_COMPUTER) {
+        return (HICON) LoadImageA(comdlg32_instance, MAKEINTRESOURCEA(COMDLG32_ICON_COMPUTER),
+                                  IMAGE_ICON, 16, 16, 0);
+    }
+    SHGetFileInfoA(item->path, 0, &info, sizeof(info), SHGFI_ICON | SHGFI_SMALLICON);
+
+    return info.hIcon;
+}
+
+static void forget_items(ExplorerBox *state)
+{
+    for (int index = 0; index < state->count; index++) {
+        if (state->items[index].icon != 0) {
+            DestroyIcon(state->items[index].icon);
+        }
+    }
+    state->count = 0;
+}
+
+/* The view filled again from the place, the first item focused and none selected (86:58-63). */
+static void fill_view(ExplorerBox *state)
+{
+    SendMessageA(state->list, WM_SETREDRAW, FALSE, 0);
+    SendMessageA(state->list, LVM_DELETEALLITEMS, 0, 0);
+    forget_items(state);
+    if (state->place == PLACE_DESKTOP) {
+        fill_desktop(state);
+    } else if (state->place == PLACE_COMPUTER) {
+        fill_computer(state);
+    } else {
+        fill_folder(state, state->folder);
+    }
+    sort_items(state);
+    for (int index = 0; index < state->count; index++) {
+        state->items[index].icon = small_icon(&state->items[index]);
+        listview_add(state->list, state->items[index].shown, state->items[index].icon,
+                     (LPARAM) index);
+    }
+    if (state->count > 0) {
+        LV_ITEM focus;
+
+        zero_bytes(&focus, sizeof(focus));
+        focus.state = LVIS_FOCUSED;
+        focus.stateMask = LVIS_FOCUSED | LVIS_SELECTED;
+        SendMessageA(state->list, LVM_SETITEMSTATE, 0, (LPARAM) &focus);
+    }
+    SendMessageA(state->list, WM_SETREDRAW, TRUE, 0);
+    InvalidateRect(state->list, NULL, TRUE);
+}
+
+/* ---- Look In ------------------------------------------------------------------------------ */
+
+static void add_chain(ExplorerBox *state, int place, const char *shown, const char *path,
+                      DWORD depth)
+{
+    LookInItem *item;
+
+    if (state->chain >= BOX_CHAIN) {
+        return;
+    }
+    item = &state->chain_items[state->chain++];
+    zero_bytes(item, sizeof(*item));
+    copy_text(item->shown_text, shown, BOX_PATH);
+    copy_text(item->path_text, path, BOX_PATH);
+    item->shown = item->shown_text;
+    item->path = item->path_text;
+    item->self = item;
+    item->depth = depth;
+    item->kind = depth == 0 ? 1 : 2;
+    item->place = place;
+}
+
+/* The chain from the Desktop down to where the box is (86:38-48; 86B:99-103). */
+static void fill_look_in(ExplorerBox *state)
+{
+    HWND combo = GetDlgItem(state->box, CMB2_ID);
+    char desktop[BOX_PATH];
+
+    state->chain = 0;
+    desktop_folder(desktop);
+    add_chain(state, PLACE_DESKTOP, "Desktop", desktop, 0);
+    if (state->place != PLACE_DESKTOP) {
+        add_chain(state, PLACE_COMPUTER, "My Computer", "", 1);
+    }
+    if (state->place == PLACE_FOLDER) {
+        char part[BOX_PATH];
+        char shown[BOX_PATH];
+        int length = lstrlenA(state->folder);
+        DWORD depth = 2;
+
+        for (int at = 3; at <= length; at++) {
+            if (at != 3 && state->folder[at] != '\\' && state->folder[at] != '\0') {
+                continue;
+            }
+            if (at == length && at == 3) {
+                break;
+            }
+            lstrcpynA(part, state->folder, at + 1);
+            if (at == 3) {
+                part[3] = '\0';
+            }
+            shown_name(part, shown);
+            add_chain(state, PLACE_FOLDER, shown, part, depth++);
+            if (at == 3 && length == 3) {
+                break;
+            }
+        }
+    }
+
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    for (int index = 0; index < state->chain; index++) {
+        SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM) state->chain_items[index].shown_text);
+        SendMessageA(combo, CB_SETITEMDATA, (WPARAM) index, (LPARAM) &state->chain_items[index]);
+    }
+    SendMessageA(combo, CB_SETCURSEL, (WPARAM) (state->chain - 1), 0);
+}
+
+/* An item drawn: its icon, indented by its depth in the list, not in the box itself. */
+static void draw_look_in(ExplorerBox *state, const DRAWITEMSTRUCT *draw)
+{
+    const LookInItem *item;
+    BOOL chosen = (draw->itemState & ODS_SELECTED) != 0;
+    int indent;
+    RECT text;
+    HICON icon = 0;
+    SHFILEINFOA info;
+
+    if ((int) draw->itemID < 0 || (int) draw->itemID >= state->chain) {
+        return;
+    }
+    item = &state->chain_items[draw->itemID];
+    indent = (draw->itemState & ODS_COMBOBOXEDIT) != 0 ? 0 : (int) item->depth * 10;
+    FillRect(draw->hDC, &draw->rcItem, GetSysColorBrush(COLOR_WINDOW));
+    if (item->place == PLACE_COMPUTER) {
+        icon = (HICON) LoadImageA(comdlg32_instance, MAKEINTRESOURCEA(COMDLG32_ICON_COMPUTER),
+                                  IMAGE_ICON, 16, 16, 0);
+    } else if (item->path_text[0] != '\0') {
+        info.hIcon = 0;
+        SHGetFileInfoA(item->path_text, 0, &info, sizeof(info), SHGFI_ICON | SHGFI_SMALLICON);
+        icon = info.hIcon;
+    }
+    if (icon != 0) {
+        DrawIconEx(draw->hDC, draw->rcItem.left + 2 + indent, draw->rcItem.top, icon, 16, 16, 0, 0,
+                   DI_NORMAL);
+        DestroyIcon(icon);
+    }
+    text = draw->rcItem;
+    text.left += 2 + indent + 18;
+    if (chosen) {
+        FillRect(draw->hDC, &text, GetSysColorBrush(COLOR_HIGHLIGHT));
+    }
+    text.left += 2;
+    SetBkMode(draw->hDC, TRANSPARENT);
+    SetTextColor(draw->hDC, GetSysColor(chosen ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT));
+    DrawTextA(draw->hDC, item->shown_text, -1, &text,
+              DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+}
+
+/* ---- the hook ----------------------------------------------------------------------------- */
+
+static LRESULT tell_hook(ExplorerBox *state, UINT code)
+{
+    OFNOTIFYA told;
+
+    if (state->child == 0) {
+        return 0;
+    }
+    zero_bytes(&told, sizeof(told));
+    told.hdr.hwndFrom = state->box;
+    told.hdr.idFrom = 0;
+    told.hdr.code = code;
+    told.lpOFN = state->caller;
+
+    return SendMessageA(state->child, WM_NOTIFY, 0, (LPARAM) &told);
+}
+
+/* The box moved to a place: the view filled again, and the hook told (86:127-133). */
+static void move_to(ExplorerBox *state, int place, const char *folder)
+{
+    state->place = place;
+    copy_text(state->folder, place == PLACE_FOLDER ? folder : "", BOX_PATH);
+    if (place == PLACE_FOLDER) {
+        SetCurrentDirectoryA(state->folder);
+    }
+    if (state->child != 0) {
+        SendMessageA(state->child, WM_SETREDRAW, FALSE, 0);
+    }
+    fill_view(state);
+    fill_look_in(state);
+    SendMessageA(state->toolbar, TB_ENABLEBUTTON, COMMAND_UP, place != PLACE_DESKTOP);
+    SendMessageA(state->toolbar, TB_ENABLEBUTTON, COMMAND_NEW_FOLDER, place == PLACE_FOLDER);
+    if (state->child != 0) {
+        SendMessageA(state->child, WM_SETREDRAW, TRUE, 0);
+    }
+    if (state->ready) {
+        tell_hook(state, CDN_FOLDERCHANGE);
+        if (state->count > 0) {
+            tell_hook(state, CDN_SELCHANGE);
+        }
+    }
+}
+
+/* ---- the types ---------------------------------------------------------------------------- */
+
+/* The type list from lpstrFilter, the custom filter first where it is chosen (99F:787-991). */
+static void fill_types(ExplorerBox *state)
+{
+    HWND combo = GetDlgItem(state->box, CMB1_ID);
+    OPENFILENAMEA *caller = state->caller;
+    const char *at = caller->lpstrFilter;
+    DWORD chosen = caller->nFilterIndex;
+
+    state->filters = 0;
+    state->custom_first = chosen == 0 && caller->lpstrCustomFilter != NULL &&
+                          caller->lpstrCustomFilter[0] != '\0';
+    if (state->custom_first) {
+        const char *pattern = caller->lpstrCustomFilter + lstrlenA(caller->lpstrCustomFilter) + 1;
+
+        SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM) caller->lpstrCustomFilter);
+        SendMessageA(combo, CB_SETITEMDATA, (WPARAM) state->filters,
+                     (LPARAM) state->filter_pattern[state->filters]);
+        copy_text(state->filter_pattern[state->filters++], pattern, BOX_TEXT);
+    }
+    while (at != NULL && *at != '\0' && state->filters < BOX_FILTERS) {
+        const char *pattern = at + lstrlenA(at) + 1;
+
+        SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM) at);
+        SendMessageA(combo, CB_SETITEMDATA, (WPARAM) state->filters,
+                     (LPARAM) state->filter_pattern[state->filters]);
+        copy_text(state->filter_pattern[state->filters++], pattern, BOX_TEXT);
+        at = pattern + lstrlenA(pattern) + 1;
+    }
+
+    int index = 0;
+
+    if (!state->custom_first && caller->lpstrFilter != NULL) {
+        if (chosen == 0 || chosen > (DWORD) state->filters) {
+            caller->nFilterIndex = 1;
+            chosen = 1;
+        }
+        index = (int) chosen - 1;
+    }
+    if (state->filters > 0) {
+        SendMessageA(combo, CB_SETCURSEL, (WPARAM) index, 0);
+        copy_text(state->pattern, state->filter_pattern[index], BOX_PATH);
+    } else {
+        caller->nFilterIndex = 0;
+        state->pattern[0] = '\0';
+    }
+}
+
+/* ---- the view ----------------------------------------------------------------------------- */
+
+static int selected_item(const ExplorerBox *state)
+{
+    return (int) SendMessageA(state->list, LVM_GETNEXTITEM, (WPARAM) -1, LVNI_SELECTED);
+}
+
+/* A selection's name goes into the edit, a folder's does not (99K:133-135, 154). */
+static void selection_changed(ExplorerBox *state)
+{
+    int index = selected_item(state);
+
+    if (index >= 0 && index < state->count && state->items[index].kind == ITEM_FILE) {
+        SetDlgItemTextA(state->box, EDT1_ID, state->items[index].shown);
+    }
+    tell_hook(state, CDN_SELCHANGE);
+}
+
+static LRESULT WINAPI view_procedure(HWND view, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    if (message == WM_NOTIFY) {
+        const NMHDR *told = (const NMHDR *) lparam;
+        HWND box = GetParent(view);
+
+        if (told->code == LVN_ITEMCHANGED) {
+            const NM_LISTVIEW *changed = (const NM_LISTVIEW *) lparam;
+            ExplorerBox *state = box_of(box);
+
+            if (((changed->uNewState ^ changed->uOldState) & LVIS_SELECTED) != 0 &&
+                state != NULL && !state->selection_owed) {
+                state->selection_owed = TRUE;
+                PostMessageA(box, WM_BOX_SELECTED, 0, 0);
+            }
+            return 0;
+        }
+
+        return SendMessageA(box, WM_NOTIFY, wparam, lparam);
+    }
+    if (message == WM_SIZE) {
+        HWND list = GetDlgItem(view, VIEW_LIST_ID);
+
+        if (list != 0) {
+            MoveWindow(list, 0, 0, (int) (lparam & 0xFFFF), (int) (lparam >> 16), TRUE);
+        }
+    }
+
+    return DefWindowProcA(view, message, wparam, lparam);
+}
+
+static BOOL view_registered;
+
+static BOOL register_view(void)
+{
+    WNDCLASSA view_class;
+
+    if (view_registered) {
+        return TRUE;
+    }
+    zero_bytes(&view_class, sizeof(view_class));
+    view_class.lpfnWndProc = view_procedure;
+    view_class.hInstance = comdlg32_instance;
+    view_class.hCursor = LoadCursorA(0, MAKEINTRESOURCEA(32512));
+    view_class.lpszClassName = "SHELLDLL_DefView";
+    view_registered = RegisterClassA(&view_class) != 0;
+
+    return view_registered;
+}
+
+/*
+ * The view, which this DLL's template puts after lst1 in lst1's place, as
+ * Windows 95's box has it (86:46-52), and the list in it.
+ */
+static BOOL make_view(ExplorerBox *state)
+{
+    RECT rect;
+    DWORD style = WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | LVS_LIST | LVS_SHAREIMAGELISTS;
+
+    state->view = GetDlgItem(state->box, LST2_ID);
+    if (state->view == 0) {
+        return FALSE;
+    }
+    /* Made by the box, not by its template: it tells its parent of its children (86:47). */
+    SetWindowLongA(state->view, GWL_EXSTYLE, 0);
+    GetClientRect(state->view, &rect);
+    if ((state->caller->Flags & OFN_ALLOWMULTISELECT) == 0) {
+        style |= LVS_SINGLESEL;
+    }
+    style |= LVS_EDITLABELS;
+    state->list = CreateWindowExA(WS_EX_CLIENTEDGE, "SysListView32", "", style, 0, 0, rect.right,
+                                  rect.bottom, state->view, (HMENU) VIEW_LIST_ID,
+                                  comdlg32_instance, 0);
+    if (state->list != 0) {
+        listview_set_list_minimum(state->list, LIST_MINIMUM);
+    }
+
+    return state->list != 0;
+}
+
+/* The toolbar in stc1's place, last in the order (86:85-92). */
+static const TBBUTTON toolbar_buttons[] = {
+    {PICTURE_PARENT, 0, 0, TBSTYLE_SEP, {0, 0}, 0, 0},
+    {PICTURE_PARENT, COMMAND_UP, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+    {PICTURE_PARENT, 0, 0, TBSTYLE_SEP, {0, 0}, 0, 0},
+    {PICTURE_NEW_FOLDER, COMMAND_NEW_FOLDER, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0, 0}, 0, 0},
+    {PICTURE_PARENT, 0, 0, TBSTYLE_SEP, {0, 0}, 0, 0},
+    {PICTURE_LIST, COMMAND_LIST, TBSTATE_ENABLED | TBSTATE_CHECKED, TBSTYLE_CHECK | TBSTYLE_GROUP,
+     {0, 0}, 0, 0},
+    {PICTURE_DETAILS, COMMAND_DETAILS, TBSTATE_ENABLED, TBSTYLE_CHECK | TBSTYLE_GROUP, {0, 0}, 0,
+     0},
+};
+
+static BOOL make_toolbar(ExplorerBox *state)
+{
+    HWND placeholder = GetDlgItem(state->box, STC1);
+    RECT rect;
+
+    if (placeholder == 0) {
+        return FALSE;
+    }
+    GetWindowRect(placeholder, &rect);
+    MapWindowPoints(0, state->box, (POINT *) &rect, 2);
+    state->toolbar = CreateWindowExA(0, "ToolbarWindow32", "", TOOLBAR_STYLE, rect.left, rect.top,
+                                     rect.right - rect.left, rect.bottom - rect.top, state->box,
+                                     (HMENU) TOOLBAR_ID, comdlg32_instance, 0);
+    if (state->toolbar == 0) {
+        return FALSE;
+    }
+    toolbar_take_pictures(state->toolbar, comdlg32_instance, COMDLG32_BITMAP_VIEW);
+    SendMessageA(state->toolbar, TB_ADDBUTTONSA,
+                 sizeof(toolbar_buttons) / sizeof(toolbar_buttons[0]), (LPARAM) toolbar_buttons);
+
+    return TRUE;
+}
+
+/* ---- the box's size ----------------------------------------------------------------------- */
+
+/*
+ * The client as tall as its lowest visible control and 8: 267 with Help and
+ * the read-only box, 260 with the box alone, 239 with neither (86:30, 194,
+ * 261; 86T:457).
+ */
+static void shrink(ExplorerBox *state)
+{
+    static const int ids[] = {EDT1_ID, CMB1_ID, CHX1_ID, IDOK, IDCANCEL, PSH_HELP};
+    int lowest = 0;
+    RECT window;
+    RECT client;
+
+    for (unsigned index = 0; index < sizeof(ids) / sizeof(ids[0]); index++) {
+        HWND control = GetDlgItem(state->box, ids[index]);
+        RECT rect;
+
+        if (control == 0 || (GetWindowLongA(control, GWL_STYLE) & WS_VISIBLE) == 0) {
+            continue;
+        }
+        GetWindowRect(control, &rect);
+        MapWindowPoints(0, state->box, (POINT *) &rect, 2);
+        if (rect.bottom > lowest) {
+            lowest = rect.bottom;
+        }
+    }
+    GetWindowRect(state->box, &window);
+    GetClientRect(state->box, &client);
+    SetWindowPos(state->box, 0, 0, 0, window.right - window.left,
+                 (window.bottom - window.top) - client.bottom + lowest + 8,
+                 SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+static void hide(HWND box, int id)
+{
+    HWND control = GetDlgItem(box, id);
+
+    if (control != 0) {
+        EnableWindow(control, FALSE);
+        ShowWindow(control, SW_HIDE);
+    }
+}
+
+/* ---- the child ---------------------------------------------------------------------------- */
+
+/* A hook with no template of its own gets an empty dialog to be the procedure of (86:12-18). */
+static const struct
+{
+    DWORD style;
+    DWORD ex_style;
+    WORD items;
+    short x;
+    short y;
+    short cx;
+    short cy;
+    WORD menu;
+    WORD window_class;
+    WORD title;
+    WORD points;
+    WORD face[14];
+} empty_child = {
+    WS_CHILD | DS_3DLOOK | DS_CONTROL | DS_SETFONT,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    8,
+    {'M', 'S', ' ', 'S', 'a', 'n', 's', ' ', 'S', 'e', 'r', 'i', 'f', 0},
+};
+
+static BOOL WINAPI no_hook_procedure(HWND child, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    (void) child;
+    (void) message;
+    (void) wparam;
+    (void) lparam;
+
+    return FALSE;
+}
+
+static HWND make_child(ExplorerBox *state)
+{
+    OPENFILENAMEA *caller = state->caller;
+    DLGPROC procedure =
+        state->hook != NULL ? (DLGPROC) (void *) state->hook : no_hook_procedure;
+    const void *dialog = &empty_child;
+    HINSTANCE instance = comdlg32_instance;
+
+    if ((caller->Flags & OFN_ENABLETEMPLATEHANDLE) != 0) {
+        dialog = (const void *) caller->hInstance;
+        instance = 0;
+    } else if ((caller->Flags & OFN_ENABLETEMPLATE) != 0) {
+        HANDLE found = FindResourceA(caller->hInstance, caller->lpTemplateName, RT_DIALOG);
+        HANDLE loaded = found != 0 ? LoadResource(caller->hInstance, found) : 0;
+
+        dialog = loaded != 0 ? LockResource(loaded) : NULL;
+        instance = caller->hInstance;
+    } else if (state->hook == NULL) {
+        return 0;
+    }
+    if (dialog == NULL) {
+        return 0;
+    }
+
+    return CreateDialogIndirectParamA(instance, dialog, state->box, procedure, (LPARAM) caller);
+}
+
+/* ---- OK ----------------------------------------------------------------------------------- */
+
+static void folder_path(const ExplorerBox *state, char *out)
+{
+    if (state->place == PLACE_FOLDER) {
+        copy_text(out, state->folder, BOX_PATH);
+    } else if (state->place == PLACE_DESKTOP) {
+        desktop_folder(out);
+    } else {
+        out[0] = '\0';
+    }
+}
+
+/* Whether @p path is a folder there is, a drive's root included. */
+static BOOL is_folder(const char *path)
+{
+    DWORD attributes = GetFileAttributesA(path);
+
+    return attributes != 0xFFFFFFFFUL && (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+
+static BOOL file_exists(const char *path)
+{
+    DWORD attributes = GetFileAttributesA(path);
+
+    return attributes != 0xFFFFFFFFUL && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
+}
+
+/* The full path the edit names, relative to the box's folder. */
+static void full_path(const ExplorerBox *state, const char *typed, char *out)
+{
+    char base[BOX_PATH];
+    char *part;
+    char joined[BOX_PATH];
+
+    folder_path(state, base);
+    if ((typed[0] != '\0' && typed[1] == ':') || typed[0] == '\\') {
+        copy_text(joined, typed, BOX_PATH);
+    } else {
+        join(joined, base, typed);
+    }
+    if (GetFullPathNameA(joined, BOX_PATH, out, &part) == 0) {
+        copy_text(out, joined, BOX_PATH);
+    }
+}
+
+/* Where the name starts and its extension's dot, as nFileOffset and nFileExtension say. */
+static void offsets(const char *path, WORD *offset, WORD *extension)
+{
+    int name = 0;
+    int dot = -1;
+
+    for (int at = 0; path[at] != '\0'; at++) {
+        if (path[at] == '\\' || path[at] == ':') {
+            name = at + 1;
+            dot = -1;
+        } else if (path[at] == '.') {
+            dot = at;
+        }
+    }
+    *offset = (WORD) name;
+    *extension = (WORD) (dot >= 0 ? dot + 1 : lstrlenA(path));
+}
+
+/* The default extension at the start and at each type change (99R:249-792). */
+static void choose_default_extension(ExplorerBox *state)
+{
+    const char *caller_extension = state->caller->lpstrDefExt;
+    int index = (int) SendDlgItemMessageA(state->box, CMB1_ID, CB_GETCURSEL, 0, 0);
+    const char *pattern = index >= 0 && index < state->filters ? state->filter_pattern[index] : "";
+    char first[BOX_TEXT];
+    int length = 0;
+
+    state->default_extension[0] = '\0';
+    if (caller_extension == NULL) {
+        return;
+    }
+    while (pattern[length] != '\0' && pattern[length] != ';' && length < BOX_TEXT - 1) {
+        first[length] = pattern[length];
+        length++;
+    }
+    first[length] = '\0';
+
+    const char *dot = NULL;
+
+    for (const char *at = first; *at != '\0'; at++) {
+        if (*at == '.') {
+            dot = at;
+        }
+    }
+    if (dot != NULL && !has_wildcards(dot + 1) && dot[1] != '\0') {
+        copy_text(state->default_extension, dot + 1, BOX_TEXT);
+    } else {
+        copy_text(state->default_extension, caller_extension, BOX_TEXT);
+    }
+}
+
+static void add_default_extension(const ExplorerBox *state, char *path)
+{
+    WORD offset;
+    WORD extension;
+    int length = lstrlenA(path);
+
+    if (state->default_extension[0] == '\0') {
+        return;
+    }
+    offsets(path, &offset, &extension);
+    if (extension < length) {
+        return;
+    }
+    if (length + 1 + lstrlenA(state->default_extension) >= BOX_PATH) {
+        return;
+    }
+    path[length] = '.';
+    lstrcpyA(path + length + 1, state->default_extension);
+}
+
+/* The answer written into the caller's structure (86:177-180; 86T:294-300). */
+static BOOL answer(ExplorerBox *state, const char *path)
+{
+    OPENFILENAMEA *caller = state->caller;
+    WORD offset;
+    WORD extension;
+    int length = lstrlenA(path);
+
+    offsets(path, &offset, &extension);
+    caller->nFileOffset = offset;
+    caller->nFileExtension = extension;
+    if (caller->lpstrFileTitle != NULL && caller->nMaxFileTitle > 0) {
+        lstrcpynA(caller->lpstrFileTitle, path + offset, (int) caller->nMaxFileTitle);
+    }
+    if (caller->lpstrFile == NULL || (DWORD) length + 1 > caller->nMaxFile) {
+        if (caller->lpstrFile != NULL && caller->nMaxFile >= 2) {
+            *(WORD *) caller->lpstrFile = (WORD) (length + 1);
+            if (caller->nMaxFile >= 3) {
+                caller->lpstrFile[2] = '\0';
+            }
+        }
+        comdlg32_error = FNERR_BUFFERTOOSMALL;
+        return FALSE;
+    }
+    lstrcpyA(caller->lpstrFile, path);
+    if (IsDlgButtonChecked(state->box, CHX1_ID) == BST_CHECKED) {
+        caller->Flags |= OFN_READONLY;
+    } else {
+        caller->Flags &= ~OFN_READONLY;
+    }
+
+    return TRUE;
+}
+
+static void prompt(ExplorerBox *state, UINT string, const char *path, UINT type)
+{
+    char words[512];
+    char text[BOX_PATH + 512];
+    char title[BOX_TEXT];
+
+    words[0] = '\0';
+    LoadStringA(comdlg32_instance, string, words, sizeof(words));
+    wsprintfA(text, words, path);
+    GetWindowTextA(state->box, title, sizeof(title));
+    MessageBoxA(state->box, text, title, type);
+}
+
+/* OK pressed: a folder opened, a pattern taken, or a file answered. */
+static void ok_pressed(ExplorerBox *state)
+{
+    char typed[BOX_PATH];
+    char path[BOX_PATH];
+    OPENFILENAMEA *caller = state->caller;
+    int index;
+
+    typed[0] = '\0';
+    GetDlgItemTextA(state->box, EDT1_ID, typed, sizeof(typed));
+    if (typed[0] == '\0') {
+        index = selected_item(state);
+        if (index < 0 || index >= state->count) {
+            return;
+        }
+        if (state->items[index].kind == ITEM_COMPUTER) {
+            move_to(state, PLACE_COMPUTER, "");
+            return;
+        }
+        if (state->items[index].kind != ITEM_FILE) {
+            move_to(state, PLACE_FOLDER, state->items[index].path);
+            return;
+        }
+        copy_text(typed, state->items[index].shown, BOX_PATH);
+    }
+    if (has_wildcards(typed)) {
+        copy_text(state->pattern, typed, BOX_PATH);
+        fill_view(state);
+        SendDlgItemMessageA(state->box, EDT1_ID, EM_SETSEL, 0, -1);
+        return;
+    }
+    full_path(state, typed, path);
+    if (is_folder(path)) {
+        move_to(state, PLACE_FOLDER, path);
+        SendDlgItemMessageA(state->box, EDT1_ID, EM_SETSEL, 0, -1);
+        return;
+    }
+    if (!file_exists(path)) {
+        add_default_extension(state, path);
+    }
+    if ((caller->Flags & OFN_FILEMUSTEXIST) != 0 && !file_exists(path)) {
+        prompt(state, COMDLG32_STRING_NO_FILE, path, MB_OK | MB_ICONEXCLAMATION);
+        return;
+    }
+    if (state->save && (caller->Flags & OFN_OVERWRITEPROMPT) != 0 && file_exists(path)) {
+        char title[BOX_TEXT];
+        char words[512];
+        char text[BOX_PATH + 512];
+
+        words[0] = '\0';
+        LoadStringA(comdlg32_instance, COMDLG32_STRING_REPLACE, words, sizeof(words));
+        wsprintfA(text, words, path);
+        GetWindowTextA(state->box, title, sizeof(title));
+        if (MessageBoxA(state->box, text, title, MB_YESNO | MB_ICONEXCLAMATION | MB_DEFBUTTON2) !=
+            IDYES) {
+            return;
+        }
+    }
+    if (!answer(state, path)) {
+        /* Even a buffer too small adds the document to Recent (86E:386-387). */
+        SHAddToRecentDocs(SHARD_PATH, path);
+        state->accepted = FALSE;
+        EndDialog(state->box, FALSE);
+        return;
+    }
+    if (state->hook != NULL || state->child != 0) {
+        LRESULT refused;
+
+        SetWindowLongA(state->child, DWL_MSGRESULT, 0);
+        tell_hook(state, CDN_FILEOK);
+        refused = GetWindowLongA(state->child, DWL_MSGRESULT);
+        if (refused != 0) {
+            return;
+        }
+        /* FILEOKSTRING names a copy of the structure, not the caller's (86:172-176). */
+        copy_bytes(&state->told_copy, caller, sizeof(state->told_copy));
+        SendMessageA(state->child, state->fileok_message, 0, (LPARAM) &state->told_copy);
+    }
+    /* A registered type's document goes to Recent, the Save As's yet to be made too (86:347-348). */
+    SHAddToRecentDocs(SHARD_PATH, path);
+    state->accepted = TRUE;
+    EndDialog(state->box, TRUE);
+}
+
+/* ---- CDM_ --------------------------------------------------------------------------------- */
+
+/* A text answered as Windows 95's are: the size needed with the NUL, as much as fits copied. */
+static LRESULT give_text(const char *text, char *to, int size)
+{
+    int length = lstrlenA(text);
+
+    if (to != NULL && size > 0) {
+        lstrcpynA(to, text, size);
+    }
+
+    return length + 1;
+}
+
+static void current_spec(const ExplorerBox *state, char *out)
+{
+    int index = selected_item(state);
+
+    out[0] = '\0';
+    GetDlgItemTextA(state->box, EDT1_ID, out, BOX_PATH);
+    if (index >= 0 && index < state->count && state->items[index].kind == ITEM_FILE) {
+        const BoxItem *item = &state->items[index];
+        const char *dot = NULL;
+
+        for (const char *at = item->name; *at != '\0'; at++) {
+            if (*at == '.') {
+                dot = at;
+            }
+        }
+        copy_text(out, item->shown, BOX_PATH);
+        if (dot != NULL && lstrlenA(out) + lstrlenA(dot) < BOX_PATH) {
+            char lowered[BOX_TEXT];
+
+            copy_text(lowered, dot, BOX_TEXT);
+            CharLowerA(lowered);
+            lstrcatA(out, lowered);
+        }
+    }
+}
+
+/*
+ * The folder's item ID list, copied when it fits; its size either way (86:99:
+ * 86 for C:\W95T\Q86). The Desktop's is the empty list, My Computer's its
+ * item alone; the copy refused for a list too long is PROVISIONAL.
+ */
+static LRESULT give_folder_list(const ExplorerBox *state, BYTE *to, int size)
+{
+    char folder[BOX_PATH];
+    void *list = NULL;
+    int length = 0;
+
+    if (state->place == PLACE_DESKTOP) {
+        SHGetSpecialFolderLocation(0, CSIDL_DESKTOP_LIST, &list);
+    } else if (state->place == PLACE_COMPUTER) {
+        SHGetSpecialFolderLocation(0, CSIDL_DRIVES_LIST, &list);
+    } else {
+        folder_path(state, folder);
+        list = ILCreateFromPath(folder);
+    }
+    if (list == NULL) {
+        return 0;
+    }
+    for (const BYTE *at = (const BYTE *) list;; ) {
+        int item = at[0] | (at[1] << 8);
+
+        length += item != 0 ? item : 2;
+        if (item == 0) {
+            break;
+        }
+        at += item;
+    }
+    if (to != NULL && length <= size) {
+        copy_bytes(to, list, (DWORD) length);
+    }
+    SHFree(list);
+
+    return length;
+}
+
+static LRESULT box_message(ExplorerBox *state, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    char text[BOX_PATH];
+    char folder[BOX_PATH];
+
+    switch (message) {
+    case CDM_GETSPEC:
+        current_spec(state, text);
+        return give_text(text, (char *) lparam, (int) wparam);
+    case CDM_GETFILEPATH:
+        if (state->place == PLACE_COMPUTER) {
+            return -1;
+        }
+        current_spec(state, text);
+        folder_path(state, folder);
+        if (text[0] != '\0') {
+            join(folder, folder, text);
+        }
+        return give_text(folder, (char *) lparam, (int) wparam);
+    case CDM_GETFOLDERPATH:
+        if (state->place == PLACE_COMPUTER) {
+            return -1;
+        }
+        folder_path(state, folder);
+        return give_text(folder, (char *) lparam, (int) wparam);
+    case CDM_GETFOLDERIDLIST:
+        return give_folder_list(state, (BYTE *) lparam, (int) wparam);
+    case CDM_SETCONTROLTEXT:
+        SetDlgItemTextA(state->box, (int) wparam, (const char *) lparam);
+        return 0;
+    case CDM_HIDECONTROL:
+        hide(state->box, (int) wparam);
+        return 0;
+    case CDM_SETDEFEXT:
+        copy_text(state->default_extension, lparam != 0 ? (const char *) lparam : "", BOX_TEXT);
+        return 0;
+    default:
+        return 0;
+    }
+}
+
+/* ---- the box's procedure ------------------------------------------------------------------ */
+
+static void set_up(ExplorerBox *state)
+{
+    OPENFILENAMEA *caller = state->caller;
+    HWND box = state->box;
+
+    if (caller->lpstrTitle != NULL) {
+        SetWindowTextA(box, caller->lpstrTitle);
+    } else if (state->save) {
+        SetWindowTextA(box, "Save As");
+    }
+    if (state->save) {
+        SetDlgItemTextA(box, STC4, "Save &in:");
+        SetDlgItemTextA(box, STC2, "Save as &type:");
+        SetDlgItemTextA(box, IDOK, "&Save");
+    }
+    if ((caller->Flags & OFN_HIDEREADONLY) != 0) {
+        hide(box, CHX1_ID);
+    } else if ((caller->Flags & OFN_READONLY) != 0) {
+        CheckDlgButton(box, CHX1_ID, BST_CHECKED);
+    }
+    if ((caller->Flags & OFN_SHOWHELP) == 0) {
+        hide(box, PSH_HELP);
+    }
+    SendDlgItemMessageA(box, CMB2_ID, CB_SETITEMHEIGHT, (WPARAM) -1, 16);
+    SendDlgItemMessageA(box, CMB2_ID, CB_SETITEMHEIGHT, 0, 16);
+    make_toolbar(state);
+    make_view(state);
+    fill_types(state);
+    choose_default_extension(state);
+    if (caller->lpstrFile != NULL && caller->lpstrFile[0] != '\0') {
+        SetDlgItemTextA(box, EDT1_ID, caller->lpstrFile);
+    }
+}
+
+/* Where the box opens: lpstrInitialDir, else the current folder (99F:601-699). */
+static void start_place(ExplorerBox *state, char *folder)
+{
+    OPENFILENAMEA *caller = state->caller;
+
+    folder[0] = '\0';
+    if (caller->lpstrInitialDir != NULL && caller->lpstrInitialDir[0] != '\0') {
+        char *part;
+
+        if (GetFullPathNameA(caller->lpstrInitialDir, BOX_PATH, folder, &part) == 0 ||
+            !is_folder(folder)) {
+            folder[0] = '\0';
+        }
+    }
+    if (folder[0] == '\0') {
+        GetCurrentDirectoryA(BOX_PATH, folder);
+    }
+}
+
+static BOOL WINAPI box_procedure(HWND box, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    ExplorerBox *state = box_of(box);
+    char folder[BOX_PATH];
+
+    if (state == NULL) {
+        return FALSE;
+    }
+
+    switch (message) {
+    case WM_INITDIALOG:
+        set_up(state);
+        state->child = make_child(state);
+        shrink(state);
+        if (state->child != 0) {
+            RECT client;
+
+            GetClientRect(box, &client);
+            ShowWindow(state->child, SW_SHOW);
+            SetWindowPos(state->child, HWND_BOTTOM_PLACE, 0, 0, 0, client.bottom, 0);
+        }
+        tell_hook(state, CDN_INITDONE);
+        state->ready = TRUE;
+        start_place(state, folder);
+        move_to(state, PLACE_FOLDER, folder);
+        SetFocus(GetDlgItem(box, EDT1_ID));
+        return FALSE;
+    case WM_COMMAND: {
+        int id = (int) (wparam & 0xFFFF);
+        int code = (int) (wparam >> 16);
+
+        if (id == IDOK) {
+            ok_pressed(state);
+        } else if (id == IDCANCEL) {
+            state->accepted = FALSE;
+            EndDialog(box, FALSE);
+        } else if (id == PSH_HELP) {
+            tell_hook(state, CDN_HELP);
+            SendMessageA(state->caller->hwndOwner, state->help_message, (WPARAM) box,
+                         (LPARAM) state->caller);
+        } else if (id == COMMAND_UP) {
+            if (state->place == PLACE_FOLDER && lstrlenA(state->folder) > 3) {
+                char up[BOX_PATH];
+                int length;
+
+                copy_text(up, state->folder, BOX_PATH);
+                length = lstrlenA(up);
+                while (length > 3 && up[length - 1] != '\\') {
+                    length--;
+                }
+                up[length > 3 ? length - 1 : 3] = '\0';
+                move_to(state, PLACE_FOLDER, up);
+            } else if (state->place == PLACE_FOLDER) {
+                move_to(state, PLACE_COMPUTER, "");
+            } else if (state->place == PLACE_COMPUTER) {
+                move_to(state, PLACE_DESKTOP, "");
+            }
+        } else if (id == COMMAND_DROP_LOOK_IN) {
+            SendDlgItemMessageA(box, CMB2_ID, CB_SHOWDROPDOWN, TRUE, 0);
+        } else if (id == CMB2_ID && code == CBN_CLOSEUP) {
+            int chosen = (int) SendDlgItemMessageA(box, CMB2_ID, CB_GETCURSEL, 0, 0);
+
+            if (chosen >= 0 && chosen < state->chain) {
+                const LookInItem *item = &state->chain_items[chosen];
+
+                move_to(state, item->place, item->path_text);
+            }
+        } else if (id == CMB1_ID && code == CBN_CLOSEUP) {
+            int chosen = (int) SendDlgItemMessageA(box, CMB1_ID, CB_GETCURSEL, 0, 0);
+
+            if (chosen >= 0 && chosen < state->filters) {
+                state->caller->nFilterIndex = (DWORD) (state->custom_first ? chosen : chosen + 1);
+                copy_text(state->pattern, state->filter_pattern[chosen], BOX_PATH);
+                choose_default_extension(state);
+                tell_hook(state, CDN_TYPECHANGE);
+                SendMessageA(state->child, state->lbselch_message, CMB1_ID, chosen);
+                fill_view(state);
+                tell_hook(state, CDN_SELCHANGE);
+            }
+        }
+        return TRUE;
+    }
+    case WM_NOTIFY: {
+        const NMHDR *told = (const NMHDR *) lparam;
+
+        if (told->code == NM_DBLCLK_CODE || told->code == NM_RETURN_CODE) {
+            int index = selected_item(state);
+
+            if (index >= 0 && index < state->count) {
+                if (state->items[index].kind == ITEM_FILE) {
+                    ok_pressed(state);
+                } else if (state->items[index].kind == ITEM_COMPUTER) {
+                    move_to(state, PLACE_COMPUTER, "");
+                } else {
+                    move_to(state, PLACE_FOLDER, state->items[index].path);
+                }
+            }
+        }
+        return TRUE;
+    }
+    case WM_BOX_SELECTED:
+        state->selection_owed = FALSE;
+        selection_changed(state);
+        return TRUE;
+    case WM_DRAWITEM:
+        if (wparam == CMB2_ID) {
+            draw_look_in(state, (const DRAWITEMSTRUCT *) lparam);
+            return TRUE;
+        }
+        return FALSE;
+    case WM_MEASUREITEM:
+        if (wparam == CMB2_ID) {
+            ((MEASUREITEMSTRUCT *) lparam)->itemHeight = 16;
+            return TRUE;
+        }
+        return FALSE;
+    default:
+        if (message >= CDM_FIRST && message <= CDM_SETDEFEXT) {
+            SetWindowLongA(box, DWL_MSGRESULT, (LONG) box_message(state, message, wparam, lparam));
+            return TRUE;
+        }
+        return FALSE;
+    }
+}
+
+/* ---- the call ----------------------------------------------------------------------------- */
+
+BOOL explorer_box_run(OPENFILENAMEA *ofn, BOOL save)
+{
+    ExplorerBox *state;
+    HANDLE found;
+    HANDLE loaded;
+    const void *dialog;
+    int result;
+
+    if (ofn == NULL || ofn->lStructSize != sizeof(OPENFILENAMEA)) {
+        comdlg32_error = CDERR_STRUCTSIZE;
+        return FALSE;
+    }
+    if ((ofn->Flags & OFN_ENABLETEMPLATEHANDLE) != 0 && ofn->hInstance == 0) {
+        comdlg32_error = CDERR_LOADRESFAILURE;
+        SetLastError(126);
+        return FALSE;
+    }
+    if ((ofn->Flags & OFN_CREATEPROMPT) != 0) {
+        ofn->Flags |= OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
+    }
+    if ((ofn->Flags & OFN_FILEMUSTEXIST) != 0) {
+        ofn->Flags |= OFN_PATHMUSTEXIST;
+    }
+
+    register_view();
+    found = FindResourceA(comdlg32_instance, MAKEINTRESOURCEA(NEWFILEOPENORD), RT_DIALOG);
+    loaded = found != 0 ? LoadResource(comdlg32_instance, found) : 0;
+    dialog = loaded != 0 ? LockResource(loaded) : NULL;
+    state = (ExplorerBox *) HeapAlloc(GetProcessHeap(), 0, sizeof(ExplorerBox));
+    if (dialog == NULL || state == NULL) {
+        if (state != NULL) {
+            HeapFree(GetProcessHeap(), 0, state);
+        }
+        comdlg32_error = CDERR_DIALOGFAILURE;
+        return FALSE;
+    }
+    zero_bytes(state, sizeof(*state));
+    state->caller = ofn;
+    state->save = save;
+    state->hook = (ofn->Flags & OFN_ENABLEHOOK) != 0 ? ofn->lpfnHook : NULL;
+    state->fileok_message = RegisterWindowMessageA("commdlg_FileNameOK");
+    state->share_message = RegisterWindowMessageA("commdlg_ShareViolation");
+    state->help_message = RegisterWindowMessageA("commdlg_help");
+    state->lbselch_message = RegisterWindowMessageA("commdlg_LBSelChangedNotify");
+    GetCurrentDirectoryA(BOX_PATH, state->start);
+
+    comdlg32_error = 0;
+    EnterCriticalSection(&boxes_lock);
+    making = state;
+    LeaveCriticalSection(&boxes_lock);
+    result = DialogBoxIndirectParamA(comdlg32_instance, dialog, ofn->hwndOwner, box_procedure,
+                                     (LPARAM) ofn);
+    EnterCriticalSection(&boxes_lock);
+    if (making == state) {
+        making = NULL;
+    }
+    LeaveCriticalSection(&boxes_lock);
+    forget(state);
+
+    if ((ofn->Flags & OFN_NOCHANGEDIR) != 0) {
+        SetCurrentDirectoryA(state->start);
+    }
+    forget_items(state);
+    if (state->items != NULL) {
+        HeapFree(GetProcessHeap(), 0, state->items);
+    }
+    BOOL accepted = result > 0 && state->accepted;
+
+    HeapFree(GetProcessHeap(), 0, state);
+    SetLastError(0);
+
+    return accepted;
+}

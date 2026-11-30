@@ -1,6 +1,6 @@
 # Windows 95's Notepad asked for a new document with text in it: File > New
 # asks whether to save; Escape cancels and nothing changes; Yes asks for a
-# name, which the cancelled Save As box does not give, so nothing changes
+# name, and Escape cancels the Save As box without one, so nothing changes
 # either; "1" is typed after the text kept. File is at 21,31 on the menu
 # bar and New at 40,51 in its popup. From the middle of the screen,
 # 320,240.
@@ -18,4 +18,5 @@ click left
 move 19 20
 click left
 tap spc
+tap esc
 tap 1

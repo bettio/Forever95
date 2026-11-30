@@ -1,3 +1,8 @@
 LIBRARY SHELL32.dll
 EXPORTS
 SHGetFileInfoA@20
+SHFree@4 @195 NONAME
+SHGetPathFromIDListA@8
+SHGetSpecialFolderLocation@12
+SHAddToRecentDocs@8
+ILCreateFromPath@4 @157 NONAME

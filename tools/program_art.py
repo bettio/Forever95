@@ -7,6 +7,7 @@
 
   program_art.py ico ART32 ART16 OUT.ico   an icon of two pictures, 32 and 16 pixels
   program_art.py bmp ART OUT.bmp           a 16-colour bitmap, every pixel drawn
+  program_art.py bmp ART OUT.bmp FIRST N   N of a strip's square pictures from FIRST on
 
 The art is icon_gen.py's: rows of letters, each naming one of Windows' 16
 standard colours, and '.' where an icon is clear. Both files keep the
@@ -105,8 +106,16 @@ def ico(art32, art16, out):
     Path(out).write_bytes(bytes(data))
 
 
-def bmp(art, out):
+def bmp(art, out, first=None, count=None):
     rows = read_art(art, False)
+    if first is not None:
+        side = len(rows)
+        start, end = int(first) * side, (int(first) + int(count)) * side
+        if int(count) <= 0 or end > len(rows[0]):
+            print("program_art: no pictures %s..%s in %s" % (first, end // side - 1, art),
+                  file=sys.stderr)
+            sys.exit(1)
+        rows = [row[start:end] for row in rows]
     bits = plane4(rows)
     header = info_header(len(rows[0]), len(rows), len(bits))
     start = 14 + len(header) + 64
@@ -117,8 +126,8 @@ def bmp(art, out):
 def main():
     if len(sys.argv) == 5 and sys.argv[1] == "ico":
         ico(*sys.argv[2:5])
-    elif len(sys.argv) == 4 and sys.argv[1] == "bmp":
-        bmp(*sys.argv[2:4])
+    elif len(sys.argv) in (4, 6) and sys.argv[1] == "bmp":
+        bmp(*sys.argv[2:])
     else:
         print(__doc__, file=sys.stderr)
         sys.exit(2)

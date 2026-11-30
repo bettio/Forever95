@@ -9055,6 +9055,33 @@ if(FOREVER95_GUI)
         TIMEOUT 60
         LABELS win32)
 
+    # The Explorer-style Open and Save As boxes (Q86CDLG, Q86CDLG.EXE alone):
+    # with a hook, an owner and without, the hook's every message, the CDN_
+    # order, the CDM_ answers, a selection, a type change, Help, two folder
+    # changes and CDN_FILEOK refused once; then Notepad's own flags.
+    forever95_add_w95t_test(Q86CDLG
+        "eddebcff466b86ab9fe7ad9af9ab9dbcacd38928c5702bc3ec89ffb2d0a75a87"
+        DISK w95t_shell
+        SKIP "\\|env2?\\|"
+        REPLACE "|color=1|font=1|" "|color=0|font=0|"
+                "Q86CDLG|recent|n=1|over=0" "Q86CDLG|recent|n=0|over=0"
+                "|docs|f=start|had=1|n=2|over=0" "|docs|f=start|had=0|n=0|over=0"
+                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
+                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=0|xv=0|ss=-1|rv=-1"
+                "|docs|f=s1|added=1|chg=1" "|docs|f=s1|made=1|del=1"
+        MASK "(\\|(hk|hki|hkn|hkx|hky|hkr|fr|own)\\|c=[a-z0-9]+\\|i=)[0-9]+" "\\1*"
+             "(\\|m=NCACTIVATE\\|w=[01]\\|l=)[0-9]+" "\\1*"
+             "(\\|m=WINDOWPOSCHANGING\\|pos=0,0\\|size=0,[0-9]+\\|fl=)0x0000000[04]" "\\1*"
+             "(\\|name\\|f=[a-z0-9]+\\|r=)[0-9]+" "\\1*"
+             "(\\|ctls\\|f=[a-z0-9]+\\|ok=)[0-9]+\\|nm=[0-9]+\\|hide=[0-9]+\\|ext=[0-9]+" "\\1*"
+             "(\\|hkr\\|c=[a-z0-9]+\\|i=\\*\\|m=FILEOK\\|w=0x00000000\\|l=)0x[0-9A-F]+" "\\1*"
+             "(\\|ret\\|f=[a-z0-9]+\\|.*\\|ht=)[0-9]+" "\\1*"
+             "(\\|shot\\|f=CD[0-9]+\\|)file=[01]\\|crc=0x[0-9A-F]+" "\\1*"
+             "(\\|shotw\\|f=CD[0-9]+\\|c=[^|]+\\|r=[0-9,]+\\|crc=)0x[0-9A-F]+" "\\1*"
+             "(\\|time\\|p=[a-z0-9]+\\|ms=)[0-9]+" "\\1*"
+        TIMEOUT 60
+        LABELS win32)
+
     # FindTextA and ReplaceTextA (Q86FIND, Q86CDLG.EXE /find): the boxes with a
     # hook, their flags and controls, what they send their owner, and the
     # structures they refuse; and GetFileTitleA for a 4.0 program, the names
@@ -11000,7 +11027,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME app_comdlg
         SOURCE app_comdlg.c
         DEF kernel32_comdlg.def
-        LIBRARIES comdlg32_notepad.def
+        LIBRARIES comdlg32_notepad.def user32_comdlg.def
         PROFILE minimal
         OUT_VARIABLE comdlg_fixture)
 

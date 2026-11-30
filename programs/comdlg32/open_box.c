@@ -975,14 +975,14 @@ static BOOL WINAPI open_procedure(HWND hwnd, UINT message, WPARAM wparam, LPARAM
 }
 
 /*
- * Windows 95 shows the old-style box for a hook or a template without
- * OFN_EXPLORER (86R, Q93OPEN). PROVISIONAL: a multiple selection without
- * either is not offered.
+ * Windows 95 shows the old-style box for a hook, a template or a multiple
+ * selection without OFN_EXPLORER (86R, Q93OPEN; 99O3:438-450).
  */
 BOOL open_box_wanted(const OPENFILENAMEA *ofn)
 {
     return ofn != NULL && (ofn->Flags & OFN_EXPLORER) == 0 &&
-           (ofn->Flags & (OFN_ENABLEHOOK | OFN_ENABLETEMPLATE | OFN_ENABLETEMPLATEHANDLE)) != 0;
+           (ofn->Flags & (OFN_ENABLEHOOK | OFN_ENABLETEMPLATE | OFN_ENABLETEMPLATEHANDLE |
+                          OFN_ALLOWMULTISELECT)) != 0;
 }
 
 /*

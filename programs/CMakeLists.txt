@@ -29,7 +29,7 @@ endif()
 # dialog manager has turned a border into a client edge.
 set(comdlg32_made "${CMAKE_CURRENT_BINARY_DIR}/comdlg32")
 set(comdlg32_icons)
-foreach(picture IN ITEMS "comdlg32:folder_open" "shell:folder" "shell:drive")
+foreach(picture IN ITEMS "comdlg32:folder_open" "shell:folder" "shell:drive" "shell:computer")
     string(REPLACE ":" ";" parts "${picture}")
     list(GET parts 0 art_dir)
     list(GET parts 1 art_name)
@@ -46,11 +46,31 @@ foreach(picture IN ITEMS "comdlg32:folder_open" "shell:folder" "shell:drive")
         VERBATIM)
     list(APPEND comdlg32_icons "${icon}")
 endforeach()
+# The Open box's toolbar pictures: COMCTL32's view strip, ours drawn as the
+# folder windows' are (their strip's last twelve), or, in a local build with
+# Windows 95's assets, COMCTL32's own (win95-assets.sh).
+if(FOREVER95_WIN95_ASSETS AND EXISTS "${FOREVER95_WIN95_ASSETS}/comdlg32/toolbar.bmp")
+    set(comdlg32_view_strip "${FOREVER95_WIN95_ASSETS}/comdlg32/toolbar.bmp")
+else()
+    set(comdlg32_view_strip "${comdlg32_made}/view.bmp")
+    add_custom_command(
+        OUTPUT "${comdlg32_view_strip}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${comdlg32_made}"
+        COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/program_art.py" bmp
+                "${CMAKE_CURRENT_SOURCE_DIR}/shell/art/toolbar.txt" "${comdlg32_view_strip}" 15 12
+        DEPENDS "${CMAKE_SOURCE_DIR}/tools/program_art.py" "${CMAKE_SOURCE_DIR}/tools/icon_gen.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/shell/art/toolbar.txt"
+        COMMENT "Drawing the Open box's toolbar"
+        VERBATIM)
+endif()
+list(APPEND comdlg32_icons "${comdlg32_view_strip}")
 set(comdlg32_resources "${comdlg32_made}/comdlg32.rc")
 file(WRITE "${comdlg32_resources}"
     "1 ICON \"${comdlg32_made}/folder_open.ico\"\n"
     "2 ICON \"${comdlg32_made}/folder.ico\"\n"
     "3 ICON \"${comdlg32_made}/drive.ico\"\n"
+    "4 ICON \"${comdlg32_made}/computer.ico\"\n"
+    "1 BITMAP \"${comdlg32_view_strip}\"\n"
     "1536 DIALOG 36, 24, 268, 134\n"
     "STYLE 0x80C86084\n"
     "CAPTION \"Open\"\n"
@@ -104,6 +124,26 @@ file(WRITE "${comdlg32_resources}"
     "    CONTROL \"Replace &All\", 1025, \"Button\", 0x50030000, 174, 38, 50, 14\n"
     "    CONTROL \"Cancel\", 2, \"Button\", 0x50030000, 174, 55, 50, 14\n"
     "    CONTROL \"&Help\", 1038, \"Button\", 0x50030000, 174, 75, 50, 14\n"
+    "END\n"
+    # The Explorer-style Open and Save As box, laid out as Windows 95's (86:34-95).
+    "1547 DIALOG 0, 0, 280, 164\n"
+    "STYLE 0x92C820C4\n"
+    "CAPTION \"Open\"\n"
+    "FONT 8, \"MS Sans Serif\"\n"
+    "BEGIN\n"
+    "    CONTROL \"Look &in:\", 1091, \"Static\", 0x50020100, 7, 6, 41, 8\n"
+    "    CONTROL \"\", 1137, \"ComboBox\", 0x50210213, 50, 3, 138, 100\n"
+    "    CONTROL \"\", 1088, \"Static\", 0x40000000 | NOT 0x10000000, 188, 2, 82, 17\n"
+    "    CONTROL \"\", 1120, \"ListBox\", 0x40900303 | NOT 0x10000000, 4, 20, 272, 85\n"
+    "    CONTROL \"\", 1121, \"SHELLDLL_DefView\", 0x56010000, 4, 20, 272, 85\n"
+    "    CONTROL \"File &name:\", 1090, \"Static\", 0x50020100, 5, 112, 36, 8\n"
+    "    CONTROL \"\", 1152, \"Edit\", 0x50810080, 54, 110, 155, 12\n"
+    "    CONTROL \"Files of &type:\", 1089, \"Static\", 0x50020100, 5, 128, 46, 8\n"
+    "    CONTROL \"\", 1136, \"ComboBox\", 0x50210003, 54, 126, 155, 100\n"
+    "    CONTROL \"Open as &read-only\", 1040, \"Button\", 0x50010003, 54, 145, 74, 10\n"
+    "    CONTROL \"&Open\", 1, \"Button\", 0x50010001, 222, 110, 50, 14\n"
+    "    CONTROL \"Cancel\", 2, \"Button\", 0x50010000, 222, 128, 50, 14\n"
+    "    CONTROL \"&Help\", 1038, \"Button\", 0x50010000, 222, 145, 50, 14\n"
     "END\n")
 
 # COMDLG32's sentences (strings.txt): its own words, or, in a local build
@@ -139,9 +179,13 @@ forever95_build_program(
     EXPORTS comdlg32.def
     IMAGE_BASE 0x7FE90000
     ENTRY _DllMain@12
-    SOURCES comdlg32.c open_box.c print.c find.c file_title.c
+    SOURCES comdlg32.c open_box.c print.c find.c file_title.c explorer.c ../views/views.c
+            ../views/listview.c ../views/header.c ../views/tabs.c ../views/tips.c
+            ../views/status.c ../views/toolbar.c ../views/icon_layout.c
     IMPORTS kernel32.def user32.def gdi32.def shell32.def
     HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/comdlg32/file_title.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/views/views.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/views/icon_layout.h"
     RESOURCES "${comdlg32_resources}"
     RESOURCE_INPUTS ${comdlg32_icons}
     OUT_VARIABLE comdlg32_library)

@@ -136,11 +136,14 @@ python3 -I "$root/tools/pe_resources.py" strip "$registry/COMCTL32.DLL" "$out/sh
 ) >"$out/shell/MANIFEST"
 
 # COMDLG32's sentences (programs/comdlg32/strings.txt), which a local build
-# takes from the string table of Windows 95's own (tools/shell_helps.py).
+# takes from the string table of Windows 95's own (tools/shell_helps.py), and
+# the Open box's toolbar pictures, COMCTL32's view strip (BITMAP 124).
 mkdir -p "$out/comdlg32"
 MTOOLS_SKIP_CHECK=1 mcopy -o -n -i "$image@@32256" ::/WINDOWS/SYSTEM/COMDLG32.DLL \
     "$out/comdlg32/COMDLG32.DLL"
-(cd "$out/comdlg32" && sha256sum COMDLG32.DLL) >"$out/comdlg32/MANIFEST"
+python3 -I "$root/tools/pe_resources.py" strip "$registry/COMCTL32.DLL" \
+    "$out/comdlg32/toolbar.bmp" 124
+(cd "$out/comdlg32" && sha256sum COMDLG32.DLL toolbar.bmp) >"$out/comdlg32/MANIFEST"
 
 echo "win95-assets: wrote $out"
 cat "$out/MANIFEST" "$out/fonts/MANIFEST" "$out/shell32/MANIFEST" "$out/console/MANIFEST" \

@@ -1147,10 +1147,24 @@ static void show_child(const GuiCall *call, uint32_t hwnd)
     User32Repairs repairs = {.count = 0};
 
     user32_send(call, hwnd, WM_SHOWWINDOW, TRUE, 0, NULL);
-    send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_FIRST);
 
     GuiWindow *window = user32_window(hwnd);
+    const GuiWindow *parent = window != NULL ? gui_window_parent(windows, window) : NULL;
 
+    /*
+     * A child whose parent is not shown is only marked shown: nothing is
+     * placed, and it is told no more (86:12-18: the Open box's hook dialog,
+     * shown inside the box's WM_INITDIALOG, hears SHOWWINDOW and then only
+     * the SetWindowPos that sizes it, and is never painted, 0 wide).
+     */
+    if (window != NULL && parent != NULL && !gui_window_shown(windows, parent)) {
+        window->visible = true;
+        user32_invalidate(window, window->window, true, true);
+        return;
+    }
+    send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_FIRST);
+
+    window = user32_window(hwnd);
     if (window == NULL) {
         return;
     }

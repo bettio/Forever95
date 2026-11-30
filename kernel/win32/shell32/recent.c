@@ -205,6 +205,40 @@ static bool join(char *out, const char *folder, const char *name)
     return true;
 }
 
+/*
+ * A short name as Explorer shows it with its extension hidden: the capital
+ * rule decided on the name without it, the extension kept as it is for
+ * link_name_of to drop (86:347: "NEW.txt", a Save As's, is "New.lnk").
+ */
+static void shown_base(const char *name, char *out, size_t size)
+{
+    size_t length = strlen(name);
+    size_t base = length;
+
+    for (size_t at = length; at > 0; at--) {
+        if (name[at - 1] == '.') {
+            base = at - 1;
+            break;
+        }
+    }
+    if (base == 0 || base >= size) {
+        idlist_shown_name(name, out, size);
+        return;
+    }
+
+    char part[FILE_PATH_MAX];
+
+    memcpy(part, name, base);
+    part[base] = '\0';
+    idlist_shown_name(part, out, size);
+
+    size_t shown = strlen(out);
+
+    if (shown + (length - base) + 1 <= size) {
+        memcpy(out + shown, name + base, length - base + 1);
+    }
+}
+
 /* The shortcut's name: the document's name as Explorer shows it, ".lnk" for its extension. */
 static void link_name_of(const char *shown, char *out, size_t size)
 {
@@ -346,7 +380,7 @@ static void add_path(const char *given)
     if (found && entry.alias[0] != '\0') {
         memcpy(shown, entry.name, strlen(entry.name) + 1);
     } else {
-        idlist_shown_name(found ? entry.name : document, shown, sizeof(shown));
+        shown_base(found ? entry.name : document, shown, sizeof(shown));
     }
     link_name_of(shown, link_name, sizeof(link_name));
 

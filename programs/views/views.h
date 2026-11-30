@@ -107,6 +107,7 @@ typedef struct
 
 #define LVM_GETITEMCOUNT 0x1004U
 #define LVM_DELETEITEM 0x1008U
+#define LVM_DELETEALLITEMS 0x1009U
 #define LVM_GETNEXTITEM 0x100CU
 #define LVM_GETITEMRECT 0x100EU
 #define LVM_SETITEMPOSITION 0x100FU
@@ -341,6 +342,12 @@ void listview_set_text(HWND list, int item, const char *text);
 /** @brief An item's icon replaced and drawn again, as the desktop's bin turns full or empty */
 void listview_set_icon(HWND list, int item, HICON icon);
 
+/**
+ * @brief List view's columns made at least @p width wide, as the Open box's
+ *        are (86:58-63: 112 for names a narrower column would hold)
+ */
+void listview_set_list_minimum(HWND list, int width);
+
 /** @brief An item's label box, in the list's client, for an edit put over it */
 BOOL listview_label_rect(HWND list, int item, RECT *rect);
 
@@ -379,6 +386,12 @@ HWND toolbar_make(HWND parent, UINT id, HINSTANCE instance, UINT strip);
 
 /** @brief How high a toolbar is */
 int toolbar_height(void);
+
+/**
+ * @brief A toolbar made by its owner, as COMDLG32 makes the Open box's with
+ *        COMCTL32's styles, given its pictures: the 16x16 ones of BITMAP @p strip
+ */
+void toolbar_take_pictures(HWND toolbar, HINSTANCE instance, UINT strip);
 
 /** @brief A status bar along @p parent's bottom, with its size grip; its parent sends it WM_SIZE */
 HWND status_make(HWND parent, UINT id, HINSTANCE instance);

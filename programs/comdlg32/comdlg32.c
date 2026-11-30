@@ -13,6 +13,7 @@
 #include "comdlg32.h"
 
 #include "file_title.h"
+#include "views.h"
 
 HINSTANCE comdlg32_instance;
 DWORD comdlg32_error;
@@ -73,26 +74,28 @@ short WINAPI GetFileTitleA(const char *lpszFile, char *lpszTitle, WORD cbBuf)
 }
 
 /*
- * The old-style box for what asks for it; the Explorer-style box is not built
- * yet, so every other call answers FALSE with no error, as the synthetic DLL's
- * did.
+ * The old-style box for what asks for it, without OFN_EXPLORER and with a
+ * hook, a template or multi-select; the Explorer-style box for every other
+ * call (86:409, 484; 99O3:438-450).
  */
 BOOL WINAPI GetOpenFileNameA(OPENFILENAMEA *lpofn)
 {
     if (open_box_wanted(lpofn)) {
         return open_box_run(lpofn);
     }
-    comdlg32_error = 0;
 
-    return FALSE;
+    return explorer_box_run(lpofn, FALSE);
 }
 
+/* An old-style Save As is not built: such a call answers FALSE with no error (PROVISIONAL). */
 BOOL WINAPI GetSaveFileNameA(OPENFILENAMEA *lpofn)
 {
-    (void) lpofn;
-    comdlg32_error = 0;
+    if (open_box_wanted(lpofn)) {
+        comdlg32_error = 0;
+        return FALSE;
+    }
 
-    return FALSE;
+    return explorer_box_run(lpofn, TRUE);
 }
 
 DWORD WINAPI CommDlgExtendedError(void)
@@ -185,6 +188,8 @@ int __stdcall DllMain(void *instance, unsigned long reason, void *reserved)
         comdlg32_instance = (HINSTANCE) instance;
         open_box_start();
         find_start();
+        explorer_box_start();
+        views_register(comdlg32_instance);
     }
 
     return 1;

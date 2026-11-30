@@ -6,3 +6,11 @@ SetTextColor@8
 TextOutA@20
 GetTextMetricsA@8
 GetTextExtentPoint32A@16
+CreateCompatibleBitmap@12
+CreateCompatibleDC@4
+DeleteDC@4
+DeleteObject@4
+GetPixel@12
+GetStockObject@4
+SetDIBitsToDevice@48
+SetPixel@16

@@ -40,7 +40,8 @@ extern "C" {
     X(SHGetSpecialFolderLocation)                                                                  \
     X(SHGetPathFromIDListA)                                                                        \
     X(SHAddToRecentDocs)                                                                           \
-    X(SHChangeNotify)
+    X(SHChangeNotify)                                                                              \
+    X(ILCreateFromPath)
 
 /* A file read for its icons before the gateway, as ExtractIconA reads one (ADR-189). */
 typedef struct
@@ -185,6 +186,7 @@ DWORD WINAPI sh32_SHGetSpecialFolderLocation(DWORD hwndOwner, DWORD nFolder, DWO
 BOOL WINAPI sh32_SHGetPathFromIDListA(DWORD pidl, char *pszPath);
 void WINAPI sh32_SHAddToRecentDocs(UINT uFlags, DWORD pv);
 void WINAPI sh32_SHChangeNotify(LONG wEventId, UINT uFlags, DWORD dwItem1, DWORD dwItem2);
+DWORD WINAPI sh32_ILCreateFromPath(const char *pszPath);
 
 #ifdef __cplusplus
 }

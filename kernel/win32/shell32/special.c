@@ -352,6 +352,37 @@ DWORD WINAPI sh32_SHGetSpecialFolderLocation(DWORD hwndOwner, DWORD nFolder, DWO
     return answer;
 }
 
+/*
+ * #157: the list of a file or a folder that is there, as
+ * SHGetSpecialFolderLocation names one, in a block SHFree frees; NULL for a
+ * path that is not. The Open box answers CDM_GETFOLDERIDLIST with it (86:99:
+ * 86 bytes for C:\W95T\Q86, which SHGetPathFromIDListA reads back).
+ */
+DWORD WINAPI sh32_ILCreateFromPath(const char *pszPath)
+{
+    char given[FILE_PATH_MAX];
+    char full[FILE_PATH_MAX];
+    uint8_t list[LIST_MAX];
+    DWORD error;
+    int32_t part;
+
+    if (process_user_string(given, sizeof(given), pszPath) != UserAccessOk ||
+        process_path_full(given, full, &part) != FilePathOk) {
+        return 0;
+    }
+
+    size_t length = strlen(full);
+
+    /* "C:\W95T\" names its folder: the list ends at its last name. */
+    if (length > 3 && full[length - 1] == '\\') {
+        full[length - 1] = '\0';
+    }
+
+    uint32_t size = shell32_path_list(full, IdListNamesFound, list, sizeof(list), &error);
+
+    return size != 0 ? give_list(list, size) : 0;
+}
+
 uint32_t shell32_read_list(DWORD pidl, uint8_t *out, uint32_t capacity)
 {
     uint32_t at = 0;

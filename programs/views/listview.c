@@ -150,6 +150,8 @@ typedef struct
     char typed[TYPE_AHEAD_TEXT];
     int typed_length;
     DWORD typed_at;
+    /* List view's narrowest column, 0 for none. */
+    int list_minimum;
 } ListView;
 
 /*
@@ -237,7 +239,8 @@ static int list_column(const ListView *list)
         }
     }
 
-    return widest + ICON_LAYOUT_LIST_EXTRA;
+    return widest + ICON_LAYOUT_LIST_EXTRA > list->list_minimum ? widest + ICON_LAYOUT_LIST_EXTRA
+                                                                : list->list_minimum;
 }
 
 /* Details' column @p column: its left, its width, and how its text is aligned. */
@@ -1541,6 +1544,13 @@ static LRESULT answer(ListView *list, UINT message, WPARAM wparam, LPARAM lparam
         point->y = list->items[item].place.icon.top;
         return TRUE;
     }
+    case LVM_DELETEALLITEMS:
+        end_edit(list, FALSE);
+        list->count = 0;
+        list->focused = -1;
+        lay_out(list);
+        InvalidateRect(list->window, 0, TRUE);
+        return TRUE;
     case LVM_DELETEITEM:
         if (item < 0 || item >= list->count) {
             return FALSE;
@@ -2008,6 +2018,17 @@ HWND listview_edit_with(HWND window, int index, const char *text)
     SendMessageA(edit, EM_SETSEL, 0, -1);
 
     return edit;
+}
+
+void listview_set_list_minimum(HWND window, int width)
+{
+    ListView *list = list_of(window);
+
+    if (list != 0) {
+        list->list_minimum = width;
+        lay_out(list);
+        InvalidateRect(window, 0, TRUE);
+    }
 }
 
 BOOL listview_label_rect(HWND window, int item, RECT *rect)

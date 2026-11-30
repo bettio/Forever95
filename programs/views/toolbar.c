@@ -702,6 +702,15 @@ HWND toolbar_make(HWND parent, UINT id, HINSTANCE instance, UINT strip)
     return window;
 }
 
+void toolbar_take_pictures(HWND window, HINSTANCE instance, UINT strip)
+{
+    Toolbar *toolbar = toolbar_of(window);
+
+    if (toolbar != 0) {
+        read_pictures(toolbar, instance, strip);
+    }
+}
+
 int toolbar_height(void)
 {
     return TOOLBAR_HEIGHT;

@@ -1,6 +1,6 @@
 # Windows 95's Notepad asked to exit with text in it: File > Exit asks
-# whether to save; Yes asks for a name, which the cancelled Save As box
-# does not give, so Notepad stays; File > Exit again, Tab to No and Space,
+# whether to save; Yes asks for a name, and Escape cancels the Save As box
+# without one, so Notepad stays; File > Exit again, Tab to No and Space,
 # and it ends. File is at 21,31 on the menu bar and Exit at 40,171 in its
 # popup. From the middle of the screen, 320,240.
 tap x
@@ -9,6 +9,7 @@ click left
 move 19 140
 click left
 tap spc
+tap esc
 move -19 -140
 click left
 move 19 140

@@ -72,14 +72,21 @@ typedef struct
 #define COMDLG32_ICON_FOLDER_OPEN 1
 #define COMDLG32_ICON_FOLDER 2
 #define COMDLG32_ICON_DRIVE 3
+#define COMDLG32_ICON_COMPUTER 4
+
+/* The Open box's toolbar pictures, COMCTL32's view strip's. */
+#define COMDLG32_BITMAP_VIEW 1
 
 /* The DLL's sentences (strings.txt). */
+#define COMDLG32_STRING_REPLACE 257
+#define COMDLG32_STRING_NO_FILE 391
 #define COMDLG32_STRING_NO_PRINTER 1111
 
 #define CDERR_STRUCTSIZE 0x0001UL
 #define CDERR_INITIALIZATION 0x0002UL
 #define CDERR_NOHINSTANCE 0x0004UL
 #define CDERR_FINDRESFAILURE 0x0006UL
+#define CDERR_LOADRESFAILURE 0x0007UL
 #define CDERR_NOHOOK 0x000BUL
 #define CDERR_DIALOGFAILURE 0xFFFFUL
 #define FNERR_BUFFERTOOSMALL 0x3003UL
@@ -96,6 +103,11 @@ extern DWORD comdlg32_error;
 void open_box_start(void);
 
 void find_start(void);
+
+void explorer_box_start(void);
+
+/** @brief The Explorer-style box for a call the old-style box does not take */
+BOOL explorer_box_run(OPENFILENAMEA *ofn, BOOL save);
 
 BOOL open_box_wanted(const OPENFILENAMEA *ofn);
 

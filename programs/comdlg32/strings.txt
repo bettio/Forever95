@@ -3,6 +3,10 @@
 # keeps the words (COMDLG32:n); and the words the committed build carries, \n
 # a line's end. The assets build carries Windows 95's.
 #
+# The Open and Save As boxes' prompts (explorer.c), %s the path.
+257 COMDLG32:257 %s\nA file of this name is already here.\n\nDo you want to replace it?
+391 COMDLG32:391 %s\nNo file of this name was found.\nCheck that the folder and the name are right.
+#
 # PrintDlgA's and PageSetupDlgA's box on a machine with no printer (print.c):
 # its lines as wide as Windows 95's and as many, so that the box is as large.
 1111 COMDLG32:1111 No printer is the default.\nTo add one, open the Start menu, then Settings, click Printers, and then double-click Add Printer. Then follow its steps.

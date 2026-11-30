@@ -637,6 +637,8 @@ __declspec(dllimport) HWND WINAPI CreateDialogIndirectParamA(HINSTANCE hInstance
                                                              DLGPROC lpDialogFunc,
                                                              LPARAM dwInitParam);
 __declspec(dllimport) BOOL WINAPI IsWindowEnabled(HWND hWnd);
+__declspec(dllimport) int WINAPI MapWindowPoints(HWND hWndFrom, HWND hWndTo, POINT *lpPoints,
+                                                 UINT cPoints);
 __declspec(dllimport) BOOL WINAPI RedrawWindow(HWND hWnd, const RECT *lprcUpdate, HANDLE hrgnUpdate,
                                                UINT flags);
 #define RDW_UPDATENOW 0x0100U
@@ -950,6 +952,8 @@ typedef struct
 
 #define CSIDL_DESKTOPDIRECTORY 0x0010
 
+__declspec(dllimport) void WINAPI SHAddToRecentDocs(UINT uFlags, const void *pv);
+__declspec(dllimport) void *WINAPI ILCreateFromPath(const char *pszPath);
 __declspec(dllimport) DWORD WINAPI SHGetFileInfoA(const char *pszPath, DWORD dwFileAttributes,
                                                   SHFILEINFOA *psfi, UINT cbFileInfo,
                                                   UINT uFlags);
