@@ -16,6 +16,7 @@
 
 #ifdef CONFIG_GUI
 #include "gdi32_registry.h"
+#include "shell32_code.h"
 #include "shell32_registry.h"
 #include "user32_registry.h"
 #endif
@@ -26,6 +27,22 @@ extern const uint8_t user_startup_code_end[];
 #ifdef CONFIG_GUI
 extern const uint8_t user32_code[];
 extern const uint8_t user32_code_end[];
+extern const uint8_t shell32_code[];
+extern const uint8_t shell32_code_end[];
+
+/* SHELL32's code's words that hold offsets into it: the IMalloc's pointer and its table. */
+static const uint32_t shell32_code_relocs[SHELL32_CODE_RELOC_COUNT] = {
+    SHELL32_CODE_MALLOC,
+    SHELL32_CODE_MALLOC_TABLE,
+    SHELL32_CODE_MALLOC_TABLE + 4,
+    SHELL32_CODE_MALLOC_TABLE + 8,
+    SHELL32_CODE_MALLOC_TABLE + 12,
+    SHELL32_CODE_MALLOC_TABLE + 16,
+    SHELL32_CODE_MALLOC_TABLE + 20,
+    SHELL32_CODE_MALLOC_TABLE + 24,
+    SHELL32_CODE_MALLOC_TABLE + 28,
+    SHELL32_CODE_MALLOC_TABLE + 32,
+};
 #endif
 
 typedef enum
@@ -94,6 +111,10 @@ static void describe(void)
         .named = shell32_registry_named,
         .ordinals = SHELL32_REGISTRY_ORDINALS,
         .ordinal_base = SHELL32_REGISTRY_ORDINAL_BASE,
+        .user_code = shell32_code,
+        .user_code_size = (uint32_t) (shell32_code_end - shell32_code),
+        .user_code_relocs = shell32_code_relocs,
+        .user_code_reloc_count = SHELL32_CODE_RELOC_COUNT,
     };
     dlls[SystemDllShell32].aliases = shell32_registry_aliases(&dlls[SystemDllShell32].alias_count);
 #endif

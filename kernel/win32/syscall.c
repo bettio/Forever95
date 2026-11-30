@@ -251,6 +251,28 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         frame->eax = scheduler_ticks();
         return;
 
+#ifdef CONFIG_GUI
+    case SYSCALL_SHELL_MALLOC_ALLOC:
+        frame->eax = shell32_malloc_alloc(frame->ecx);
+        return;
+
+    case SYSCALL_SHELL_MALLOC_REALLOC:
+        frame->eax = shell32_malloc_realloc(frame->ecx, frame->edx);
+        return;
+
+    case SYSCALL_SHELL_MALLOC_FREE:
+        shell32_malloc_free(frame->ecx);
+        return;
+
+    case SYSCALL_SHELL_MALLOC_SIZE:
+        frame->eax = shell32_malloc_size(frame->ecx);
+        return;
+
+    case SYSCALL_SHELL_MALLOC_QUERY:
+        frame->eax = shell32_malloc_query(frame->ecx, frame->edx);
+        return;
+#endif
+
     case SYSCALL_WAIT_THREAD:
         frame->eax = thread_wait(frame->ecx);
         return;

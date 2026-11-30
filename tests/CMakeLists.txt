@@ -8405,19 +8405,18 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|"
         TIMEOUT 60)
 
-    # Q80SHL, SHELL32's unnamed functions and the calls TASKMAN and REGEDIT
-    # make (run 8), with Windows 95's own COMCTL32, held line for line.
-    # Replaced, as the reference machine's own: the exports C3 brings (SHELL32
-    # #2, #209 SHBrowseForFolderA, #252, #1217 and SHGetMalloc's block), the
-    # printer PrintDlgA found there, where this machine has none, its
-    # SYSTEM.INI naming Program Manager, whose icon takes the first minimized
-    # place, so every bar here is one place earlier, TSTRUN's console and
-    # Program Manager among the top-level windows, TASKMAN's and REGEDIT's keys
-    # from its history, its six-character computer name (ours is FOREVER95),
-    # and what #181 answered for a NULL window. Masked: where each export is in
-    # Windows 95's own DLLs, and the times.
+    # Q80SHL, SHELL32's unnamed functions and the calls TASKMAN and REGEDIT make
+    # (run 8), with Windows 95's own COMCTL32, held line for line. Replaced, as
+    # the reference machine's own: SHELL32 #2, #252 and #1217, which REGEDIT
+    # does not call, and #209 SHBrowseForFolderA, not built yet; the printer
+    # PrintDlgA found there, where this machine has none, its SYSTEM.INI naming
+    # Program Manager, whose icon takes the first minimized place, so every bar
+    # here is one place earlier, TSTRUN's console and Program Manager among the
+    # top-level windows, TASKMAN's and REGEDIT's keys from its history, its
+    # six-character computer name (ours is FOREVER95), and what #181 answered
+    # for a NULL window. Masked: where each export is in Windows 95's own DLLs,
+    # and the times.
     set(q80shl_replace
-        "found=17|miss=0|first=-" "found=16|miss=1|first=SHGetMalloc"
         "|o=2|r=0x0000CBEA|err=kept" "|o=2|r=null|err=127"
         "|o=209|r=0x0005786C|err=kept" "|o=209|r=null|err=127"
         "|o=252|r=0x0006802C|err=kept" "|o=252|r=null|err=127"
@@ -8441,7 +8440,6 @@ if(FOREVER95_GUI)
         "|aroi|f=list|n=1|" "|aroi|f=list|n=0|"
         "|aroi|f=kids|n=1|" "|aroi|f=kids|n=0|"
         "|hkreg|f=null|t=1|r=31720|" "|hkreg|f=null|t=1|r=-4|"
-        "|shm|r=0x00000000|m=set" "|shm|missing=SHGetMalloc"
         "|out=6|chg=7|" "|out=9|chg=10|"
         "|pdl|f=quiet|sz=66|fl=0x00000480|r=1|ext=0x00000000|dm=set|dn=set|dc=null"
         "|pdl|f=quiet|sz=66|fl=0x00000480|r=0|ext=0x00001008|dm=null|dn=null|dc=null")
@@ -8454,8 +8452,6 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|"
              "\\|top\\|"
              "\\|(rv|rvc|rvb|rend)\\|k=(tm|rg)\\|"
-             "\\|(sha|shr)\\|"
-             "\\|shf\\|f=block\\|"
              "\\|pdn\\|"
         MASK "(\\|ordn?\\|d=[a-z]+\\|[on]=[^|]+\\|r=)0x[0-9A-F]+" "\\1*"
              "(\\|time\\|p=[a-z0-9]+\\|ms=)[0-9]+" "\\1*"
@@ -8463,16 +8459,14 @@ if(FOREVER95_GUI)
 
     # Q80RISK, the same program's risky cases: the Run box, the Shut Down box,
     # ArrangeIconicWindows on the desktop and PrintDlgA's default printer.
-    # Replaced: our words in both boxes, at Windows 95's lengths; RunMRU,
-    # which the reference machine had from an earlier run of TASKMAN's Run
-    # box (SHOTST) and a fresh registry here lacks; the exports C3 brings; the
-    # screenshots' files, which need a file system; and the default printer
-    # the reference machine had, where this one has none. Left out: the
-    # desktop's ArrangeIconicWindows, which the probe skipped where Program
-    # Manager was minimized and runs here (B5). Masked: the screenshots'
-    # checksums and the times.
+    # Replaced: our words in both boxes, at Windows 95's lengths; RunMRU, which
+    # the reference machine had from an earlier run of TASKMAN's Run box
+    # (SHOTST) and a fresh registry here lacks; the screenshots' files, which
+    # need a file system; and the default printer the reference machine had,
+    # where this one has none. Left out: the desktop's ArrangeIconicWindows,
+    # which the probe skipped where Program Manager was minimized and runs here
+    # (B5). Masked: the screenshots' checksums and the times.
     set(q80risk_replace
-        "found=17|miss=0|first=-" "found=16|miss=1|first=SHGetMalloc"
         "|rkey|k=before|r=0" "|rkey|k=before|r=2"
         "|t1=am, folder, or document,|t2= and Windows will open i"
         "|t1=am, a folder or a docume|t2=nt, and it will be opene"
@@ -8712,7 +8706,7 @@ if(FOREVER95_GUI)
              "\\|(bfa|bfm|dlg|dlgo|ctl|ctlx|ctlt|tv|tvi|tvt|shot|shotw|bfr|bfo|bfs)\\|"
              "\\|kid\\|c=bf"
         REPLACE "Q85RISK|bind|shell=s|comctl=s|found=10|miss=0|first=-"
-                "Q85RISK|bind|shell=s|comctl=0|found=8|miss=2|first=SHGetMalloc"
+                "Q85RISK|bind|shell=s|comctl=0|found=9|miss=1|first=SHBrowseForFolderA"
                 "Q85RISK|rcm|r=1|n=6" "Q85RISK|rcm|r=1|n=9"
         MASK "(\\|kid\\|.*\\|el=)[0-9]+" "\\1*"
         TIMEOUT 90

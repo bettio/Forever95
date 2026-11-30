@@ -99,6 +99,12 @@ typedef struct SysDllImage
     /* Code placed right after the thunks, not exported by name. */
     const uint8_t *user_code;
     uint32_t user_code_size;
+    /*
+     * The offsets of the words in that code that hold offsets into it, made
+     * addresses as the image is laid out; NULL for none.
+     */
+    const uint32_t *user_code_relocs;
+    uint32_t user_code_reloc_count;
     /* NULL when ordinals follow the registry; then the fields after it are not read. */
     uint32_t (*ordinal)(uint32_t index);
     bool (*named)(uint32_t index);

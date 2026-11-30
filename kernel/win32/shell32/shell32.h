@@ -42,7 +42,8 @@ extern "C" {
     X(SHAddToRecentDocs)                                                                           \
     X(SHChangeNotify)                                                                              \
     X(ILCreateFromPath)                                                                            \
-    X(DragQueryPoint)
+    X(DragQueryPoint)                                                                              \
+    X(SHGetMalloc)
 
 /* A file read for its icons before the gateway, as ExtractIconA reads one (ADR-189). */
 typedef struct
@@ -131,6 +132,18 @@ UINT WINAPI sh32_DragQueryFileA(DWORD hDrop, UINT iFile, char *lpszFile, UINT cc
 void WINAPI sh32_DragFinish(DWORD hDrop);
 
 BOOL WINAPI sh32_DragQueryPoint(DWORD hDrop, void *lppt);
+
+DWORD WINAPI sh32_SHGetMalloc(DWORD *ppMalloc);
+
+/*
+ * The IMalloc's methods SHELL32's code enters (ADR-241): each its private
+ * call's answer, on the process heap.
+ */
+uint32_t shell32_malloc_alloc(uint32_t size);
+uint32_t shell32_malloc_realloc(uint32_t block, uint32_t size);
+void shell32_malloc_free(uint32_t block);
+uint32_t shell32_malloc_size(uint32_t block);
+uint32_t shell32_malloc_query(uint32_t riid, uint32_t ppv);
 
 DWORD WINAPI sh32_ExtractIconA(DWORD hInst, const char *lpszExeFileName, UINT nIconIndex);
 

@@ -340,6 +340,14 @@ sysdll_image_error_t sysdll_image_build(const SysDllImage *dll, uint8_t *image, 
     }
 
     memcpy(image + layout.user_code, dll->user_code, dll->user_code_size);
+    for (uint32_t index = 0; index < dll->user_code_reloc_count; index++) {
+        uint32_t at = layout.user_code + dll->user_code_relocs[index];
+        uint32_t word;
+
+        memcpy(&word, image + at, sizeof(word));
+        word += dll->base + layout.user_code;
+        memcpy(image + at, &word, sizeof(word));
+    }
 
     write_exports(dll, image, &layout);
     *size_out = size_of_image;

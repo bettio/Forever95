@@ -279,6 +279,18 @@ extern "C" {
  */
 #define SYSCALL_SHELL_ITEM_LINK 0xF01D
 
+/*
+ * The methods of the IMalloc SHGetMalloc gives (ADR-241), from SHELL32's own
+ * code: ECX the block (or Alloc's size), EDX Realloc's size or the place
+ * QueryInterface writes; EAX comes back as the method's answer. The process
+ * heap is the allocator's, as #195 SHFree's.
+ */
+#define SYSCALL_SHELL_MALLOC_ALLOC 0xF01E
+#define SYSCALL_SHELL_MALLOC_REALLOC 0xF01F
+#define SYSCALL_SHELL_MALLOC_FREE 0xF020
+#define SYSCALL_SHELL_MALLOC_SIZE 0xF021
+#define SYSCALL_SHELL_MALLOC_QUERY 0xF022
+
 #ifdef __cplusplus
 }
 #endif
