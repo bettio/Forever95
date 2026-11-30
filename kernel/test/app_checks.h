@@ -1298,6 +1298,17 @@
 #define APP_TASKMAN_BOXES 0x0020
 #define APP_TASKMAN_KEPT 0x0040
 
+/* gui.regedit, one bit per check the program working Windows 95's REGEDIT makes. */
+#define APP_REGEDIT_STARTED 0x0001
+#define APP_REGEDIT_OPENED 0x0002
+#define APP_REGEDIT_MADE 0x0004
+#define APP_REGEDIT_MODIFIED 0x0008
+#define APP_REGEDIT_EXPORTED 0x0010
+#define APP_REGEDIT_IMPORTED 0x0020
+#define APP_REGEDIT_CONNECT 0x0040
+#define APP_REGEDIT_PRINT 0x0080
+#define APP_REGEDIT_CLOSED 0x0100
+
 /* gui.cut_brush, one bit per check the program handing back its brush cut to a word makes. */
 #define APP_CUT_BRUSH_NAMED 0x0001
 #define APP_CUT_BRUSH_DRAWN 0x0002

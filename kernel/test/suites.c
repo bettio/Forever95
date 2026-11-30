@@ -225,6 +225,7 @@
 #define GUI_ANIMATED_RECTS_SUITE "gui.animated_rects"
 #define GUI_CUT_BRUSH_SUITE "gui.cut_brush"
 #define GUI_TASKMAN_SUITE "gui.taskman"
+#define GUI_REGEDIT_SUITE "gui.regedit"
 #define USER_END_SESSION_SUITE "user.end_session"
 #define GUI_SHELL_EXECUTE_SUITE "gui.shell_execute"
 #define GUI_FOLDER_KEYS_SUITE "gui.folder_keys"
@@ -4437,6 +4438,21 @@ static void run_folder_keys_checks(const SuiteContext *context)
     };
 
     run_volume_checks(context, keys_checks, sizeof(keys_checks) / sizeof(keys_checks[0]), 2, false);
+}
+
+/* Windows 95's REGEDIT from C:\WINDOWS, its files written and read on C:. */
+static void run_gui_regedit_checks(const SuiteContext *context)
+{
+    static const AppCheck regedit_checks[] = {
+        {"regedit_started", APP_REGEDIT_STARTED},   {"regedit_opened", APP_REGEDIT_OPENED},
+        {"regedit_made", APP_REGEDIT_MADE},         {"regedit_modified", APP_REGEDIT_MODIFIED},
+        {"regedit_exported", APP_REGEDIT_EXPORTED}, {"regedit_imported", APP_REGEDIT_IMPORTED},
+        {"regedit_connect", APP_REGEDIT_CONNECT},   {"regedit_print", APP_REGEDIT_PRINT},
+        {"regedit_closed", APP_REGEDIT_CLOSED},
+    };
+
+    run_volume_checks(context, regedit_checks, sizeof(regedit_checks) / sizeof(regedit_checks[0]),
+                      2, false);
 }
 
 /* On the shell's disk, whose list is a text document to open (ADR-190). */
@@ -10415,6 +10431,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_taskman_checks(context);
     } else if (strcmp(name, USER_END_SESSION_SUITE) == 0) {
         run_end_session_checks(context);
+    } else if (strcmp(name, GUI_REGEDIT_SUITE) == 0) {
+        run_gui_regedit_checks(context);
     } else if (strcmp(name, GUI_SHELL_EXECUTE_SUITE) == 0) {
         run_gui_shell_execute_checks(context);
     } else if (strcmp(name, GUI_FOLDER_KEYS_SUITE) == 0) {

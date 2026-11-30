@@ -7362,6 +7362,14 @@ if(FOREVER95_GUI)
         string(APPEND shell_disk_entries "file WINDOWS\\TASKMAN.EXE ${taskman_exe}\n")
         list(APPEND shell_disk_files "${taskman_exe}")
     endif()
+    # Windows 95's Registry Editor, in C:\WINDOWS as there, where Start >
+    # Run finds "regedit" by its bare name, with the COMCTL32 it imports.
+    set(regedit_sha256 "a8411f1d924e7535ae4fffe7aec05947439c0c64653044e03131f29a3e666ade")
+    forever95_local_binary(regedit_exe "apps/REGEDIT.EXE" "${regedit_sha256}")
+    if(regedit_exe AND gallery_comctl32)
+        string(APPEND shell_disk_entries "file WINDOWS\\REGEDIT.EXE ${regedit_exe}\n")
+        list(APPEND shell_disk_files "${regedit_exe}")
+    endif()
     # WinRAR 2.00's installer, in C:\SETUP, which installs WinRAR into
     # C:\WinRAR; WinRAR itself is started from Files there until the shell
     # answers Program Manager's DDE and makes the group the installer asks for.
@@ -7399,6 +7407,62 @@ if(FOREVER95_GUI)
         APP "${FOREVER95_SHELL_PROGRAM}"
         DISK hand_shell
         INIT)
+
+    # Windows 95's REGEDIT.EXE from C:\WINDOWS with its COMCTL32 (local
+    # copies only, each held to its bytes), worked as a user works it:
+    # HKEY_CURRENT_USER opened, a string value made, named and given its
+    # data, the branch exported to C:\X.REG and imported back through our
+    # COMDLG32, Connect and Print refused, and the value kept at its end.
+    if(regedit_exe AND gallery_comctl32)
+        forever95_build_pe_fixture(
+            NAME app_gui_regedit
+            SOURCE app_gui_regedit.c
+            DEF kernel32_gui_regedit.def
+            LIBRARIES user32_gui_regedit.def advapi32_gui_regedit.def
+            PROFILE minimal
+            GUI
+            OUT_VARIABLE gui_regedit_fixture)
+        file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/regedit.txt"
+            CONTENT "dir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\REGEDIT.EXE @regedit_exe@\nfile WINDOWS\\SYSTEM\\COMCTL32.DLL @gallery_comctl32@\n"
+            @ONLY)
+        forever95_build_disk(
+            NAME regedit
+            MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/regedit.txt"
+            FILES "${regedit_exe}" "${gallery_comctl32}"
+            OUT_VARIABLE regedit_disk)
+        forever95_add_qemu_test(
+            NAME gui.regedit
+            APP "${gui_regedit_fixture}"
+            SYSTEM c_drive
+            LIBRARIES "${regedit_disk}"
+            TIMEOUT 120
+            LABELS "gui;comctl32;local;component"
+            EXPECT
+                "TEST_BEGIN: gui.regedit"
+                "COMPONENT: fat ready"
+                "CHECK: volume_offered PASS"
+                "LOADED: C:\\WINDOWS\\REGEDIT.EXE"
+                "LOADED: C:\\WINDOWS\\SYSTEM\\COMCTL32.DLL"
+                "CHECK: regedit_started PASS"
+                "CHECK: regedit_opened PASS"
+                "CHECK: regedit_made PASS"
+                "CHECK: regedit_modified PASS"
+                "CHECK: regedit_exported PASS"
+                "CHECK: regedit_imported PASS"
+                "CHECK: regedit_connect PASS"
+                "CHECK: regedit_print PASS"
+                "CHECK: regedit_closed PASS"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "FAIL_REASON:"
+                "PANIC:"
+                "USER_EXCEPTION:")
+    endif()
 
     # Init starts SHELL.EXE as its shell; Shut Down..., chosen from its Start
     # menu with the mouse and the keys, opens SHELL32's Shut Down box, whose
@@ -7775,7 +7839,7 @@ if(FOREVER95_GUI)
     set(q82_ex_masks
         "(\\|dfi\\|f=d\\.pos4\\|p=0x00000004\\|e=kept\\|c=)0x[0-9A-F]+" "\\1*"
         "(\\|rct\\|f=nowin\\|r=0\\|e=kept\\|rc=)[-0-9,]+" "\\1*")
-    set(q82_regedit_sha256 "a8411f1d924e7535ae4fffe7aec05947439c0c64653044e03131f29a3e666ade")
+    set(q82_regedit_sha256 "${regedit_sha256}")
     forever95_local_binary(q82_regedit "apps/REGEDIT.EXE" "${q82_regedit_sha256}")
     if(q82_regedit STREQUAL "")
         forever95_add_w95t_test(Q82MEX "${q82_id}"

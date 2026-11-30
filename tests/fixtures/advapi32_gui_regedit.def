@@ -1,0 +1,4 @@
+LIBRARY ADVAPI32.dll
+EXPORTS
+RegQueryValueExA@24
+RegDeleteValueA@8

@@ -40,6 +40,7 @@ yourself.
 | `COMCTL32.DLL` | Windows 95, `C:\WINDOWS\SYSTEM` | `local/sys/COMCTL32.DLL` |
 | `MSVCRT20.DLL` | Windows 95, `C:\WINDOWS\SYSTEM` | `local/sys/MSVCRT20.DLL` |
 | `TASKMAN.EXE` | Windows 95, `C:\WINDOWS` | `local/apps/TASKMAN.EXE` |
+| `REGEDIT.EXE` | Windows 95, `C:\WINDOWS` | `local/apps/REGEDIT.EXE` |
 | `WINMINE.EXE`, `FREECELL.EXE`, `SOL.EXE`, `CARDS.DLL` | Windows NT 4.0, `C:\WINNT\SYSTEM32` | `local/apps/nt4/` |
 | `winrar200.exe` | WinRAR 2.00's installer (RARLAB, 1996) | `local/apps/archivers/dl/winrar200.exe` |
 | `C01ML.EXE` and 13 more, listed in `cmake/HistoricalBinaries.cmake` | W95T programs that Visual C++ 2.0 linked with its C runtime, which is Microsoft's. A rebuild differs in its time stamp, so only a copy of the captured files will do | `local/apps/w95t/` |
@@ -48,8 +49,8 @@ The three games also need Windows 95's `MSVCRT40.DLL`. It is given to them
 under the name they import, `MSVCRT.DLL`. Windows 95's own `COMCTL32.DLL`
 (4.70) is loaded unchanged by the tests of the common controls, and its
 `MSVCRT20.DLL` by the test of C03MD, the one W95T program built against that
-C runtime. Windows 95's Task Manager, `TASKMAN.EXE`, runs unchanged with that
-`COMCTL32.DLL`, which it imports. WinRAR 2.00's installer installs WinRAR
+C runtime. Windows 95's Task Manager, `TASKMAN.EXE`, and its Registry Editor,
+`REGEDIT.EXE`, run unchanged with that `COMCTL32.DLL`, which they import. WinRAR 2.00's installer installs WinRAR
 into `C:\WinRAR` on the shell's image, from its Start menu. Names are upper
 case but the installer's, which keeps the name it is distributed under. Take
 only the files you need: an image is built for each program whose files are
@@ -70,7 +71,7 @@ W95=win95.img@@32256
 mcopy -n -i $W95 ::/WINDOWS/CALC.EXE ::/WINDOWS/NOTEPAD.EXE local/
 mcopy -n -i $W95 ::/WINDOWS/SYSTEM/MSVCRT40.DLL ::/WINDOWS/SYSTEM/COMCTL32.DLL local/sys/
 mcopy -n -i $W95 ::/WINDOWS/SYSTEM/MSVCRT20.DLL local/sys/
-mcopy -n -i $W95 ::/WINDOWS/TASKMAN.EXE local/apps/
+mcopy -n -i $W95 ::/WINDOWS/TASKMAN.EXE ::/WINDOWS/REGEDIT.EXE local/apps/
 
 NT4=winnt4.img@@32256
 for f in WINMINE.EXE FREECELL.EXE SOL.EXE CARDS.DLL; do
@@ -89,6 +90,7 @@ cab2e499b7ca8b3afc1901b6647dc39f5f98d33a100d10e14db72363e8c37997  MSVCRT40.DLL
 414ad041beda71f38aadf843b18e994d2a5c1f18d606be4a40c893f971896dca  COMCTL32.DLL
 4b3b86420b99341d00b2e55c6273f54e40595978c0c671c8d2f9430a075634ee  MSVCRT20.DLL
 3bd6d97b7df988e52fccc0e66cabeb16b6c84cbbe1bcf6fd935ca0109d926b63  TASKMAN.EXE
+a8411f1d924e7535ae4fffe7aec05947439c0c64653044e03131f29a3e666ade  REGEDIT.EXE
 aa265efd40fe8ebfa74aa9fa216d1de759acb959948ceb25326f5ab33f3ccc99  winrar200.exe
 cdee67d4fa86aa54fec0d15f48534b163986b522e0cb825995abedd085bccf9f  WINMINE.EXE
 1ce59d35ba547c1f42b941edb5ddb6d7a4370e6ab0dd98ae23a1d983f87eb8b0  FREECELL.EXE
@@ -96,7 +98,7 @@ cdee67d4fa86aa54fec0d15f48534b163986b522e0cb825995abedd085bccf9f  WINMINE.EXE
 7b11db2e994b4a548d8e2e9420d2a9e62bab3838dff413f5c1675d422128d372  CARDS.DLL
 ```
 
-COMCTL32.DLL, MSVCRT20.DLL, TASKMAN.EXE and winrar200.exe are the exceptions:
+COMCTL32.DLL, MSVCRT20.DLL, TASKMAN.EXE, REGEDIT.EXE and winrar200.exe are the exceptions:
 their tests are held to those bytes, and with any others configuring warns and
 leaves them out.
 
@@ -139,7 +141,11 @@ in `C:\GALLERY` with `COMCTL32.DLL` in `C:\WINDOWS\SYSTEM`, and they start from 
 Start menu or from their folders' windows. The last item, Task Manager, is Windows 95's own `TASKMAN.EXE`, in `C:\WINDOWS`: it lists
 the windows, and cascades, tiles, arranges, minimizes and switches to them, opens the Run box, and
 from its File menu's Shutdown Windows ends the session as Windows 95 does: shut down, restart, or
-close every program and start the shell again. Each program or DLL started from a drive is named
+close every program and start the shell again. Windows 95's Registry Editor, `REGEDIT.EXE`, is in
+`C:\WINDOWS` too, started by typing `regedit` in the Start menu's Run box: it shows and edits the
+registry, exports and imports `.REG` files through Forever95's own Open and Save boxes, and
+finds, as Windows 95 does with no network, no computer to connect to and no printer to print
+on. Each program or DLL started from a drive is named
 in the kernel's log, which init's console window shows, as a `LOADED:` line with its path. Shut
 Down, at the bottom of the Start menu, ends the shell, and init then asks as it does when a
 program ends.
