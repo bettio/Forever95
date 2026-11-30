@@ -67,6 +67,12 @@ typedef struct GuiClass
     int32_t window_extra;
     /* The class extra bytes, which SetClassLongA writes from index 0. */
     uint8_t extra[GUI_CLASS_EXTRA_SIZE];
+    /*
+     * A system class no program finds by its name or atom: the window system
+     * makes its windows itself, and they answer to their class's name as any
+     * window does (ADR-240: SHELL32's tree, which only COMCTL32 gives programs).
+     */
+    bool unnamed;
 } GuiClass;
 
 typedef struct GuiClassTable
@@ -107,6 +113,12 @@ uint16_t gui_class_register(GuiClassTable *table, uint32_t owner_pid, const char
  */
 const GuiClass *gui_class_find(const GuiClassTable *table, uint32_t owner_pid, const char *name,
                                uint32_t instance);
+
+/**
+ * @brief A system class by its name, an unnamed one too: for the window
+ *        system's own windows, whatever classes the program registered
+ */
+const GuiClass *gui_class_find_system(const GuiClassTable *table, const char *name);
 
 /**
  * @brief As gui_class_find, by the class's atom

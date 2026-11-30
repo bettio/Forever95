@@ -2042,8 +2042,10 @@ static const GuiClass *find_class(const GuiCall *call, const char *class_name, u
     char name[GUI_CLASS_NAME_SIZE];
 
     if (is_atom(class_name)) {
-        return gui_class_find_atom(classes, call->context.pid, (uint16_t) (uintptr_t) class_name,
-                                   instance);
+        const GuiClass *found = gui_class_find_atom(classes, call->context.pid,
+                                                    (uint16_t) (uintptr_t) class_name, instance);
+
+        return found != NULL && !found->unnamed ? found : NULL;
     }
 
     if (!copy_name(name, sizeof(name), class_name)) {

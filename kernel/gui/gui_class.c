@@ -71,9 +71,10 @@ static bool is_global(const GuiClass *entry)
     return (entry->style & GUI_CLASS_GLOBAL) != 0;
 }
 
+/* An unnamed class is never found by its name, only by the atom its windows carry. */
 static bool key_matches(const GuiClass *entry, const ClassKey *key)
 {
-    return key->name != NULL ? libk_strcasecmp(entry->name, key->name) == 0
+    return key->name != NULL ? !entry->unnamed && libk_strcasecmp(entry->name, key->name) == 0
                              : entry->atom == key->atom;
 }
 
@@ -199,6 +200,20 @@ const GuiClass *gui_class_find(const GuiClassTable *table, uint32_t owner_pid, c
     const GuiClass *entry = find_keyed(table, owner_pid, &key, instance);
 
     return entry != NULL ? entry : find_keyed(table, GUI_CLASS_SYSTEM, &key, instance);
+}
+
+const GuiClass *gui_class_find_system(const GuiClassTable *table, const char *name)
+{
+    for (uint32_t slot = 0; slot < GUI_CLASS_CAPACITY; slot++) {
+        const GuiClass *entry = &table->classes[slot];
+
+        if (entry->used && entry->owner_pid == GUI_CLASS_SYSTEM &&
+            libk_strcasecmp(entry->name, name) == 0) {
+            return entry;
+        }
+    }
+
+    return NULL;
 }
 
 const GuiClass *gui_class_find_atom(const GuiClassTable *table, uint32_t owner_pid, uint16_t atom,

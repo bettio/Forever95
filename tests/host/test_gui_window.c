@@ -102,6 +102,43 @@ static void test_system_classes(void)
 }
 
 /*
+ * SHELL32's tree is a system class no program finds (ADR-240): not by its
+ * name, nor its atom given to CreateWindowExA, while COMCTL32's global
+ * SysTreeView32 is found as any program's class is, under an atom of its own.
+ */
+static void test_unnamed_class(void)
+{
+    GuiClass system = describe(0xBFF60160);
+    GuiClass comctl32 = describe(0x40712345);
+
+    memset(&classes, 0, sizeof(classes));
+    system.unnamed = true;
+    comctl32.style = GUI_CLASS_GLOBAL;
+    comctl32.instance = 0x40700000;
+
+    uint16_t tree =
+        gui_class_register_atom(&classes, GUI_CLASS_SYSTEM, "SysTreeView32", &system, 0x0089);
+
+    host_expect_u32("the system registers it at its atom", tree, 0x0089);
+    host_expect("no process finds it by name",
+                gui_class_find(&classes, PID_A, "SysTreeView32", 0) == NULL);
+    host_expect("its windows find it by their atom",
+                gui_class_find_atom(&classes, PID_A, tree, 0) != NULL);
+    host_expect("the window system finds it by name",
+                gui_class_find_system(&classes, "systreeview32") != NULL &&
+                    gui_class_find_system(&classes, "systreeview32")->wndproc == 0xBFF60160);
+
+    uint16_t global = gui_class_register(&classes, PID_A, "SysTreeView32", &comctl32);
+
+    host_expect("COMCTL32's registers beside it", global != 0 && global != tree);
+    host_expect("and is the one the process finds by name",
+                gui_class_find(&classes, PID_A, "SysTreeView32", 0) != NULL &&
+                    gui_class_find(&classes, PID_A, "SysTreeView32", 0)->wndproc == 0x40712345);
+    host_expect("while the window system keeps its own",
+                gui_class_find_system(&classes, "SysTreeView32")->wndproc == 0xBFF60160);
+}
+
+/*
  * Within a process a local class is its module's: COMDLG32 and the program
  * may each register SysListView32, beside COMCTL32's global one.
  */
@@ -954,6 +991,7 @@ void test_gui_window(void)
 {
     test_class_scope();
     test_system_classes();
+    test_unnamed_class();
     test_class_modules();
     test_class_full();
     test_window_handles();

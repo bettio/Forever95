@@ -309,8 +309,7 @@ static uint32_t create_child(const GuiCall *call, uint32_t box, const char *clas
 {
     User32Create request = {
         .ex_style = WS_EX_NOPARENTNOTIFY,
-        .window_class =
-            gui_class_find(&user32_desktop()->classes, call->context.pid, class_name, 0),
+        .window_class = gui_class_find_system(&user32_desktop()->classes, class_name),
         .style = WS_CHILD | style,
         .x = rect.left,
         .y = rect.top,
