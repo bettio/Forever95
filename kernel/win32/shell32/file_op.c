@@ -337,7 +337,7 @@ static void replace_made(const GuiCall *call, uint32_t box, void *context)
     (void) user32_send(call, user32_dialog_item(box, 12301U), STM_SETICON, icon, 0, NULL);
 }
 
-static const User32BoxHandler replace_handler = {replace_made, NULL};
+static const User32BoxHandler replace_handler = {replace_made, NULL, NULL};
 
 /*
  * The replace box as Windows 95 shows it for one file (SB4:111-154; run 11's
@@ -376,20 +376,20 @@ static uint32_t confirm_replace(const OpState *state, const char *there, const c
 
     /* clang-format off: one control a line, in the template's order. */
     const User32BoxItem items[] = {
-        {"BUTTON", IDYES, 161, 120, 53, 14, 0x00010001U, "&Yes"},
-        {"BUTTON", ID_YES_TO_ALL, 104, 120, 53, 14, 0x00010000U, "Yes to &All"},
-        {"BUTTON", IDNO, 219, 120, 53, 14, 0x00010000U, "&No"},
-        {"BUTTON", IDCANCEL, 219, 120, 53, 14, 0x00010000U, "Cancel"},
-        {"STATIC", 0xFFFFU, 10, 10, 18, 20, 0x0003U, ""},
-        {"STATIC", 12291U, 41, 10, 222, 22, 0x00020080U, headlines[0]},
-        {"STATIC", 12292U, 41, 10, 222, 22, 0x00020080U, headlines[1]},
-        {"STATIC", 12293U, 41, 10, 222, 22, 0x00020080U, headlines[2]},
-        {"STATIC", 0xFFFFU, 41, 35, 180, 10, 0x00020080U, REPLACE_THERE},
-        {"STATIC", 12302U, 79, 51, 194, 18, 0x00020080U, old_text},
-        {"STATIC", 12300U, 51, 49, 18, 20, 0x0003U, ""},
-        {"STATIC", 0xFFFFU, 41, 75, 180, 10, 0x00020080U, REPLACE_WITH},
-        {"STATIC", 12303U, 79, 91, 194, 18, 0x00020080U, new_text},
-        {"STATIC", 12301U, 51, 89, 18, 20, 0x0003U, ""},
+        {"BUTTON", IDYES, 161, 120, 53, 14, 0x00010001U, "&Yes", 0},
+        {"BUTTON", ID_YES_TO_ALL, 104, 120, 53, 14, 0x00010000U, "Yes to &All", 0},
+        {"BUTTON", IDNO, 219, 120, 53, 14, 0x00010000U, "&No", 0},
+        {"BUTTON", IDCANCEL, 219, 120, 53, 14, 0x00010000U, "Cancel", 0},
+        {"STATIC", 0xFFFFU, 10, 10, 18, 20, 0x0003U, "", 0},
+        {"STATIC", 12291U, 41, 10, 222, 22, 0x00020080U, headlines[0], 0},
+        {"STATIC", 12292U, 41, 10, 222, 22, 0x00020080U, headlines[1], 0},
+        {"STATIC", 12293U, 41, 10, 222, 22, 0x00020080U, headlines[2], 0},
+        {"STATIC", 0xFFFFU, 41, 35, 180, 10, 0x00020080U, REPLACE_THERE, 0},
+        {"STATIC", 12302U, 79, 51, 194, 18, 0x00020080U, old_text, 0},
+        {"STATIC", 12300U, 51, 49, 18, 20, 0x0003U, "", 0},
+        {"STATIC", 0xFFFFU, 41, 75, 180, 10, 0x00020080U, REPLACE_WITH, 0},
+        {"STATIC", 12303U, 79, 91, 194, 18, 0x00020080U, new_text, 0},
+        {"STATIC", 12301U, 51, 89, 18, 20, 0x0003U, "", 0},
     };
     /* clang-format on */
 
@@ -494,7 +494,7 @@ static void special_made(const GuiCall *call, uint32_t box, void *context)
     }
 }
 
-static const User32BoxHandler special_handler = {special_made, NULL};
+static const User32BoxHandler special_handler = {special_made, NULL, NULL};
 
 /*
  * The delete boxes as Windows 95 lays them out: centred on the screen, Yes the
@@ -560,57 +560,57 @@ static uint32_t confirm(const OpState *state, op_box_t kind, bool recycle, const
          * shows Yes and No only, in the last two places, Yes to All and Cancel
          * hidden where they stand (99K:198-219).
          */
-        items[count_items++] = (User32BoxItem) {"BUTTON", IDYES, four ? 41 : 157, buttons_y,
-                                                53,       14,    0x00010001U,     "&Yes"};
+        items[count_items++] = (User32BoxItem) {
+            "BUTTON", IDYES, four ? 41 : 157, buttons_y, 53, 14, 0x00010001U, "&Yes", 0};
         items[count_items++] = (User32BoxItem) {"BUTTON",    ID_YES_TO_ALL, 99, buttons_y, 53, 14,
-                                                0x00010000U, "Yes to &All"};
-        items[count_items++] = (User32BoxItem) {"BUTTON", IDNO, four ? 157 : 215, buttons_y,
-                                                53,       14,   0x00010000U,      "&No"};
+                                                0x00010000U, "Yes to &All", 0};
+        items[count_items++] = (User32BoxItem) {
+            "BUTTON", IDNO, four ? 157 : 215, buttons_y, 53, 14, 0x00010000U, "&No", 0};
         items[count_items++] =
-            (User32BoxItem) {"BUTTON", IDCANCEL, 215, buttons_y, 53, 14, 0x00010000U, "Cancel"};
+            (User32BoxItem) {"BUTTON", IDCANCEL, 215, buttons_y, 53, 14, 0x00010000U, "Cancel", 0};
         if (!four) {
             hidden |= (1U << 1) | (1U << 3);
         }
         icon_item = count_items;
         items[count_items++] =
-            (User32BoxItem) {"STATIC", SPECIAL_ICON, 10, 10, 18, 20, 0x0003U, ""};
+            (User32BoxItem) {"STATIC", SPECIAL_ICON, 10, 10, 18, 20, 0x0003U, "", 0};
         /* One control a statement, in the template's order. */
         /* clang-format off */
         items[count_items++] = (User32BoxItem) {"STATIC", SPECIAL_RECYCLE, 41, 10, 220, 28,
                                                 0x00020080U,
                                                 headline == SPECIAL_RECYCLE ? text
-                                                                            : CONFIRM_RECYCLE_ONE};
+                                                                            : CONFIRM_RECYCLE_ONE, 0};
         items[count_items++] = (User32BoxItem) {"STATIC", SPECIAL_READ_ONLY, 41, 10, 220, 40,
                                                 0x00020080U,
                                                 headline == SPECIAL_READ_ONLY ? text
-                                                                              : CONFIRM_READ_ONLY};
+                                                                              : CONFIRM_READ_ONLY, 0};
         items[count_items++] = (User32BoxItem) {"STATIC", SPECIAL_SYSTEM, 41, 10, 220, 52,
-                                                0x00020080U, CONFIRM_SYSTEM};
+                                                0x00020080U, CONFIRM_SYSTEM, 0};
         items[count_items++] = (User32BoxItem) {"STATIC", SPECIAL_PROGRAM, 41, 10, 220, 52,
                                                 0x00020080U,
                                                 headline == SPECIAL_PROGRAM ? text
-                                                                            : CONFIRM_PROGRAM};
+                                                                            : CONFIRM_PROGRAM, 0};
         items[count_items++] = (User32BoxItem) {"STATIC", SPECIAL_DELETE, 41, 10, 220, 28,
                                                 0x00020080U,
                                                 headline == SPECIAL_DELETE ? text
-                                                                           : CONFIRM_DELETE_ONE};
+                                                                           : CONFIRM_DELETE_ONE, 0};
         /* clang-format on */
         for (uint32_t index = icon_item + 1; index < count_items; index++) {
             hidden |= items[index].id != headline ? 1U << index : 0U;
         }
     } else {
-        items[count_items++] = (User32BoxItem) {"STATIC", 0xFFFFU, 10, 10, 18, 20, 0x0003U, ""};
+        items[count_items++] = (User32BoxItem) {"STATIC", 0xFFFFU, 10, 10, 18, 20, 0x0003U, "", 0};
         items[count_items++] = (User32BoxItem) {
             "STATIC", 12291U, 41, kind == BoxMany ? 14 : 10, 220, kind == BoxMany ? 24 : 40,
-            0x0080U,  text};
+            0x0080U,  text,   0};
         int16_t yes_x = kind == BoxMany ? 147 : 157;
         int16_t no_x = kind == BoxMany ? 210 : 215;
         int16_t button = kind == BoxMany ? 58 : 53;
 
         items[count_items++] =
-            (User32BoxItem) {"BUTTON", IDYES, yes_x, buttons_y, button, 14, 0x00010001U, "&Yes"};
+            (User32BoxItem) {"BUTTON", IDYES, yes_x, buttons_y, button, 14, 0x00010001U, "&Yes", 0};
         items[count_items++] =
-            (User32BoxItem) {"BUTTON", IDNO, no_x, buttons_y, button, 14, 0x00010000U, "&No"};
+            (User32BoxItem) {"BUTTON", IDNO, no_x, buttons_y, button, 14, 0x00010000U, "&No", 0};
     }
 
     GuiCall gateway;

@@ -1690,6 +1690,7 @@ static void free_family(const GuiCall *call, uint32_t hwnd, bool tell)
 
     user32_memo_forget(hwnd);
     user32_listbox_forget(hwnd);
+    user32_tree_forget(hwnd);
     user32_combo_forget(hwnd);
     user32_clipboard_forget(hwnd);
     user32_caret_forget(hwnd);
@@ -2067,6 +2068,7 @@ static void abandon(const GuiCall *call, uint32_t hwnd, bool created)
     user32_send(call, hwnd, WM_NCDESTROY, 0, 0, NULL);
     user32_memo_forget(hwnd);
     user32_listbox_forget(hwnd);
+    user32_tree_forget(hwnd);
     user32_combo_forget(hwnd);
     user32_clipboard_forget(hwnd);
     gui_props_release_window(&user32_desktop()->props, hwnd, user32_release_property_atom);
@@ -2668,6 +2670,7 @@ void user32_release_process(uint32_t pid)
     gui_menu_release_owner(&state->menus, pid);
     user32_memo_release_owner(pid);
     user32_listbox_release_owner(pid);
+    user32_tree_release_owner(pid);
     user32_combo_release_owner(pid);
     user32_clipboard_release_owner(pid);
     user32_update_release_owner(pid);
@@ -2779,10 +2782,10 @@ uint32_t user32_live_objects(void)
            gui_dc_live(&state->dcs) + gui_gdi_live(&state->gdi) +
            gui_resources_live(&state->resources) + gui_icons_live(&state->icons) +
            gui_menu_live(&state->menus) + user32_live_queues() + user32_memo_live() +
-           user32_listbox_live() + user32_combo_live() + user32_saved_bits_live() +
-           gui_props_count(&state->props) + gui_defers_live(&state->defers) +
-           gui_hooks_live(&state->hooks) + user32_regions_held() + user32_dde_live() +
-           user32_shell_live();
+           user32_listbox_live() + user32_tree_live() + user32_combo_live() +
+           user32_saved_bits_live() + gui_props_count(&state->props) +
+           gui_defers_live(&state->defers) + gui_hooks_live(&state->hooks) + user32_regions_held() +
+           user32_dde_live() + user32_shell_live();
 }
 
 /*

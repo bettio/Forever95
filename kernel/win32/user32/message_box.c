@@ -305,10 +305,11 @@ const char *user32_message_box_text(uint32_t hwnd)
 }
 
 static uint32_t create_child(const GuiCall *call, uint32_t box, const char *class_name,
-                             uint32_t style, RECT rect, uint32_t id, const char *text)
+                             uint32_t style, uint32_t ex_style, RECT rect, uint32_t id,
+                             const char *text)
 {
     User32Create request = {
-        .ex_style = WS_EX_NOPARENTNOTIFY,
+        .ex_style = WS_EX_NOPARENTNOTIFY | ex_style,
         .window_class = gui_class_find_system(&user32_desktop()->classes, class_name),
         .style = WS_CHILD | style,
         .x = rect.left,
@@ -487,7 +488,7 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, uint32_t
         (void) create_child(call, box, "BUTTON",
                             WS_VISIBLE | WS_TABSTOP | (index == 0 ? WS_GROUP : 0U) |
                                 (id == state->default_id ? BS_DEFPUSHBUTTON : BS_PUSHBUTTON),
-                            button, id, state->lone_ok ? "OK" : button_text(id));
+                            0, button, id, state->lone_ok ? "OK" : button_text(id));
         button_x += BOX_BUTTON_WIDTH + BOX_BUTTON_GAP;
     }
     if (picture >= 0) {
@@ -501,7 +502,7 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, uint32_t
          */
         uint32_t named = icon_id_of(type);
         char name[4] = {(char) 0xFF, (char) (named & 0xFFU), (char) (named >> 8), '\0'};
-        uint32_t shown = create_child(call, box, "STATIC", WS_VISIBLE | WS_GROUP | SS_ICON,
+        uint32_t shown = create_child(call, box, "STATIC", WS_VISIBLE | WS_GROUP | SS_ICON, 0,
                                       icon_rect, MESSAGE_BOX_ICON_ID, name);
 
         if (shown != 0) {
@@ -511,8 +512,8 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, uint32_t
         }
     }
     (void) create_child(call, box, "STATIC",
-                        WS_VISIBLE | WS_GROUP | SS_EDITCONTROL | SS_LEFT | SS_NOPREFIX, text_rect,
-                        MESSAGE_BOX_TEXT_ID, state->text);
+                        WS_VISIBLE | WS_GROUP | SS_EDITCONTROL | SS_LEFT | SS_NOPREFIX, 0,
+                        text_rect, MESSAGE_BOX_TEXT_ID, state->text);
 
     return box;
 }
@@ -537,6 +538,13 @@ uint32_t user32_message_box_procedure(const GuiCall *call, uint32_t hwnd, uint32
                                       uint32_t wparam, uint32_t lparam)
 {
     MessageBoxState *state = state_of(hwnd);
+    uint32_t answer = 0;
+
+    if (state != NULL && state->handler != NULL && state->handler->message != NULL &&
+        state->handler->message(call, hwnd, message, wparam, lparam, state->context, &answer)) {
+        return answer;
+    }
+    state = state_of(hwnd);
 
     switch (message) {
     case WM_COMMAND:
@@ -742,8 +750,8 @@ static uint32_t create_from_template(const GuiCall *call, uint32_t owner, const 
         RECT rect = {left, top, left + gui_dialog_x(item->cx, base_x),
                      top + gui_dialog_y(item->cy, base_y)};
         uint32_t shown = (layout->hidden >> index & 1U) != 0 ? 0U : WS_VISIBLE;
-        uint32_t control = create_child(call, box, item->class_name, item->style | shown, rect,
-                                        item->id, item->text);
+        uint32_t control = create_child(call, box, item->class_name, item->style | shown,
+                                        item->ex_style, rect, item->id, item->text);
 
         if (index == layout->icon_item) {
             picture = control;
@@ -791,11 +799,18 @@ uint32_t user32_system_box(GuiCall *call, uint32_t owner, const User32Box *layou
 
     uint32_t box = create_from_template(call, owner, layout);
 
+    /* Its controls may tell it of their first states while it is made (a tree's selection). */
+    state->box = box;
     if (box != 0 && layout->handler != NULL && layout->handler->made != NULL) {
         layout->handler->made(call, box, layout->context);
     }
 
-    return box != 0 && user32_window(box) != NULL ? run_box(call, state, box, owner) : 0;
+    if (box != 0 && user32_window(box) != NULL) {
+        return run_box(call, state, box, owner);
+    }
+    memset(state, 0, sizeof(*state));
+
+    return 0;
 }
 
 void user32_box_end(uint32_t box, uint32_t answer)

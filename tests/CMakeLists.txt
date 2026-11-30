@@ -62,6 +62,7 @@ set(FOREVER95_SCENE_OWNER_DRAW_SHA256 "57c0f53471ee9e47edb2e3c37ce8b769e0e305c68
 set(FOREVER95_SCENE_TOOL_WINDOW_SHA256 "ab425168e05feaafae80cd23bc31ea6edb6f07f15931fb3404ea802336f31597")
 # ShellAboutA's box over its owner, looked at as a PNG before it was pinned.
 set(FOREVER95_SCENE_ABOUT_BOX_SHA256 "5119d65e75fc2b3fd28aecd9f17cec30fa6d640e8a1998000f593f49aa539a64")
+set(FOREVER95_SCENE_BROWSE_BOX_SHA256 "8eeefbc8e4351ec0376ee5393ffc0cd9d882802419e3f02227aacf74c376dc55")
 # A window sized by the size box between its child's bars, looked at as a PNG
 # before it was pinned.
 set(FOREVER95_SCENE_GRIP_SHA256 "b4e2f3e1797cc639673afeba61e11797478366efe234545610692c5f4f0c900a")
@@ -8410,20 +8411,17 @@ if(FOREVER95_GUI)
     # Q80SHL, SHELL32's unnamed functions and the calls TASKMAN and REGEDIT make
     # (run 8), with Windows 95's own COMCTL32, held line for line. Replaced, as
     # the reference machine's own: SHELL32 #2, #252 and #1217, which REGEDIT
-    # does not call, and #209 SHBrowseForFolderA, not built yet; the printer
-    # PrintDlgA found there, where this machine has none, its SYSTEM.INI naming
-    # Program Manager, whose icon takes the first minimized place, so every bar
-    # here is one place earlier, TSTRUN's console and Program Manager among the
-    # top-level windows, TASKMAN's and REGEDIT's keys from its history, its
-    # six-character computer name (ours is FOREVER95), and what #181 answered
-    # for a NULL window. Masked: where each export is in Windows 95's own DLLs,
-    # and the times.
+    # does not call; the printer PrintDlgA found there, where this machine has
+    # none, its SYSTEM.INI naming Program Manager, whose icon takes the first
+    # minimized place, so every bar here is one place earlier, TSTRUN's console
+    # and Program Manager among the top-level windows, TASKMAN's and REGEDIT's
+    # keys from its history, its six-character computer name (ours is
+    # FOREVER95), and what #181 answered for a NULL window. Masked: where each
+    # export is in Windows 95's own DLLs, and the times.
     set(q80shl_replace
         "|o=2|r=0x0000CBEA|err=kept" "|o=2|r=null|err=127"
-        "|o=209|r=0x0005786C|err=kept" "|o=209|r=null|err=127"
         "|o=252|r=0x0006802C|err=kept" "|o=252|r=null|err=127"
         "|o=1217|r=0x0000B407|err=kept" "|o=1217|r=null|err=127"
-        "|n=SHBrowseForFolderA|r=0x0005786C|err=kept" "|n=SHBrowseForFolderA|r=null|err=127"
         "|boot|r=11|v=progman.exe" "|boot|r=1|v=-"
         "|rkey|k=tm|r=0" "|rkey|k=tm|r=2"
         "|rkey|k=rg|r=0" "|rkey|k=rg|r=2"
@@ -8694,23 +8692,40 @@ if(FOREVER95_GUI)
         LABELS win32)
 
     # SHELL32's folder box and ADVAPI32's RegConnectRegistryA, each case in a
-    # child of its own (Q85RISK, Q85SHL2.EXE /risky): RegConnectRegistryA for
-    # this machine, its roots, a key that is none, no place for the result, and
-    # any machine named, this one too. Left out until it is built:
-    # SHBrowseForFolderA's two children, their lines and their ends. Replaced:
-    # COMCTL32, which SHELL32 had loaded there, and the calls the probe finds
-    # missing; the length of the reference machine's name, which REGEDIT asks
-    # for (ours is FOREVER95). Masked: how long each child took.
+    # child of its own (Q85RISK, Q85SHL2.EXE /risky): SHBrowseForFolderA in
+    # REGEDIT's form and in the folder form, the box, its controls, its tree
+    # item by item and the callback's order, each cancelled; then
+    # RegConnectRegistryA for this machine, its roots, a key that is none, no
+    # place for the result, and any machine named, this one too. Left out: the
+    # reference machine's items this machine does not show, its D: and E:
+    # drives, Control Panel, Printers, Dial-Up Networking, Network Neighborhood
+    # with Entire Network under it, My Briefcase and Online Services. Replaced:
+    # COMCTL32, which SHELL32 had loaded there; REGEDIT's form as Windows 95
+    # shows it with no network (NoNetHood, R47: one item with no label and
+    # nothing under it); the folder form's count and the Recycle Bin's place;
+    # the pictures the probe could write there; the length of the reference
+    # machine's name, which REGEDIT asks for (ours is FOREVER95). Masked: the
+    # pictures' checksums, held in the assets tree; the last error the box
+    # leaves, the probe's own failed picture's here; how long each box was up
+    # and each child took.
     forever95_add_w95t_test(Q85RISK
         "53df9b4f342c4f3fec07b879248c248e2a82e4e4700cd2ba6c0fd56d13e93307"
         DISK w95t
-        SKIP "\\|env2?\\|" "\\|time\\|p=" "\\|ord\\|"
-             "\\|(bfa|bfm|dlg|dlgo|ctl|ctlx|ctlt|tv|tvi|tvt|shot|shotw|bfr|bfo|bfs)\\|"
-             "\\|kid\\|c=bf"
-        REPLACE "Q85RISK|bind|shell=s|comctl=s|found=10|miss=0|first=-"
-                "Q85RISK|bind|shell=s|comctl=0|found=9|miss=1|first=SHBrowseForFolderA"
+        SKIP "\\|env2?\\|" "\\|time\\|p="
+             "\\|tvi\\|f=bfn\\|i=1\\|" "\\|tvt\\|f=bfn\\|n=14\\|t0=Entire Network$"
+             "\\|tvi\\|f=bfd\\|i=3\\|d=2\\|" "\\|tvi\\|f=bfd\\|i=([4-8]|1[01])\\|"
+             "\\|tvt\\|f=bfd\\|n=[0-9]+\\|t0=(W95tflop \\(D:\\)| \\(E:\\)|Control Panel|Printers|Dial-Up Networking|Network Neighborhood|My Briefcase|Online Services)$"
+        REPLACE "Q85RISK|bind|shell=s|comctl=s|" "Q85RISK|bind|shell=s|comctl=0|"
+                "|tv|f=bfn|n=2|" "|tv|f=bfn|n=1|"
+                "|tvi|f=bfn|i=0|d=0|st=0x00000062|" "|tvi|f=bfn|i=0|d=0|st=0x00000042|"
+                "|tvt|f=bfn|n=20|t0=Network Neighborhood" "|tvt|f=bfn|n=0|t0=-"
+                "|tv|f=bfd|n=12|" "|tv|f=bfd|n=4|"
+                "|tvi|f=bfd|i=9|d=1|" "|tvi|f=bfd|i=3|d=1|"
+                "|file=1|" "|file=0|"
                 "Q85RISK|rcm|r=1|n=6" "Q85RISK|rcm|r=1|n=9"
-        MASK "(\\|kid\\|.*\\|el=)[0-9]+" "\\1*"
+        MASK "(\\|shotw?\\|f=BF0[12]\\|.*crc=)0x[0-9A-F]+" "\\1*"
+             "(\\|bfr\\|f=bf[nd]\\|r=0\\|e=)[0-9k]+(\\|el=)[0-9]+" "\\1*\\2*"
+             "(\\|kid\\|.*\\|el=)[0-9]+" "\\1*"
         TIMEOUT 90
         LABELS win32)
 
@@ -9058,11 +9073,11 @@ if(FOREVER95_GUI)
     # DragFinish on DROPFILES blocks of either layout, in fixed, moveable and
     # shared memory; FindExecutableA(""), on a disk with a COMMAND.COM in
     # C:\WINDOWS, under the reference machine's PATH, with its Folder class's
-    # open command. Replaced: SHBrowseForFolderA, which the probe finds
-    # missing; the last error a second thread's LockWindowUpdate left, 0 on
-    # Windows 95, kept here; and, with its line left out, the paint L owes here
-    # under its child once the child shows, where Windows 95 only erases it.
-    # Masked: what FillRect answers, a number of no evident meaning there.
+    # open command. Replaced: the last error a second thread's LockWindowUpdate
+    # left, 0 on Windows 95, kept here; and, with its line left out, the paint
+    # L owes here under its child once the child shows, where Windows 95 only
+    # erases it. Masked: what FillRect answers, a number of no evident meaning
+    # there.
     forever95_add_w95t_test(Q98REG
         "78c01b4364256e04770785dc9cc0380fa75809db1a7e37219769e94888313340"
         DISK w95t_command
@@ -9070,9 +9085,7 @@ if(FOREVER95_GUI)
         ENVIRONMENT "${CMAKE_SOURCE_DIR}/tests/disks/w95t_path.txt"
         SKIP "\\|env2?\\|" "\\|time\\|p="
              "\\|pt\\|s=made\\|w=L\\|lk=0\\|rp=100,60,140,90\\|"
-        REPLACE "Q98REG|bind|lock=s|shell=s|found=7|miss=0|first=-"
-                "Q98REG|bind|lock=s|shell=s|found=6|miss=1|first=SHBrowseForFolderA"
-                "Q98REG|lkt|other=0|eo=0|" "Q98REG|lkt|other=0|eo=k|"
+        REPLACE "Q98REG|lkt|other=0|eo=0|" "Q98REG|lkt|other=0|eo=k|"
                 "Q98REG|pts|s=made|n=3|" "Q98REG|pts|s=made|n=4|"
         MASK "(\\|dc\\|.*\\|fr=)-?[0-9]+" "\\1*"
         TIMEOUT 60
@@ -10208,6 +10221,44 @@ if(FOREVER95_GUI)
             "GUI_FRAME_READY: scene=about_box"
             "APP_EXIT: 0"
             "GUI_FRAME_HASH: scene=about_box fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_ABOUT_BOX_SHA256}"
+            "CHECK: frame_captured PASS"
+            "TEST_RESULT: PASS"
+        REJECT "APP: fault" "PANIC:" "USER_EXCEPTION:")
+
+    # SHBrowseForFolderA's folder form over a window, the tree drawn as
+    # COMCTL32 4.70 draws one (ADR-240): its lines, buttons, pictures and the
+    # selected label, on the 486 too, and on the screen GRUB set up.
+    forever95_build_pe_fixture(
+        NAME app_gui_browse_scene
+        SOURCE app_gui_browse_scene.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_browse_scene.def shell32_browse.def
+        PROFILE minimal
+        OUT_VARIABLE gui_browse_scene_fixture)
+    forever95_add_qemu_test(
+        NAME gui.browse_box
+        DIRECT
+        ALSO_CPU 486
+        APP "${gui_browse_scene_fixture}"
+        LABELS "gui;gfx"
+        EXPECT
+            "APP_EXIT: 0"
+            "GUI_FRAME_HASH: scene=browse_box fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_BROWSE_BOX_SHA256}"
+            "CHECK: frame_captured PASS"
+            "CHECK: process_exited PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT "APP: fault" "PANIC:" "USER_EXCEPTION:")
+    forever95_add_qemu_test(
+        NAME gui.browse_box_screendump
+        APP "${gui_browse_scene_fixture}"
+        SCREENDUMP "${FOREVER95_SCENE_BROWSE_BOX_SHA256}"
+        LABELS "gui;gfx"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            "GUI_FRAME_READY: scene=browse_box"
+            "APP_EXIT: 0"
+            "GUI_FRAME_HASH: scene=browse_box fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_BROWSE_BOX_SHA256}"
             "CHECK: frame_captured PASS"
             "TEST_RESULT: PASS"
         REJECT "APP: fault" "PANIC:" "USER_EXCEPTION:")

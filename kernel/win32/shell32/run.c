@@ -384,7 +384,7 @@ static bool run_command(const GuiCall *call, uint32_t box, uint32_t id, uint32_t
     return true;
 }
 
-static const User32BoxHandler run_handler = {run_made, run_command};
+static const User32BoxHandler run_handler = {run_made, run_command, NULL};
 
 /*
  * The box at the owner's client's corner, or the screen's with no owner: its
@@ -422,13 +422,13 @@ DWORD WINAPI sh32_RunFileDlg(DWORD hwndOwner, DWORD hIcon, const char *lpszDir,
 
     /* The box, in dialog units of MS Sans Serif 8. */
     const User32BoxItem items[] = {
-        {"STATIC", ID_ICON, 7, 11, 18, 20, SS_ICON, RUN_ICON_TITLE},
-        {"STATIC", ID_TEXT, 36, 11, 182, 18, WS_GROUP, text},
-        {"STATIC", ID_LABEL, 7, 39, 24, 10, WS_GROUP, RUN_LABEL},
-        {"COMBOBOX", ID_COMMAND, 36, 37, 183, 100, RUN_COMBO, ""},
-        {"BUTTON", IDOK, 62, 63, 50, 14, WS_TABSTOP | BS_DEFPUSHBUTTON, "OK"},
-        {"BUTTON", IDCANCEL, 116, 63, 50, 14, WS_TABSTOP, "Cancel"},
-        {"BUTTON", ID_BROWSE, 170, 63, 50, 14, WS_TABSTOP, RUN_BROWSE},
+        {"STATIC", ID_ICON, 7, 11, 18, 20, SS_ICON, RUN_ICON_TITLE, 0},
+        {"STATIC", ID_TEXT, 36, 11, 182, 18, WS_GROUP, text, 0},
+        {"STATIC", ID_LABEL, 7, 39, 24, 10, WS_GROUP, RUN_LABEL, 0},
+        {"COMBOBOX", ID_COMMAND, 36, 37, 183, 100, RUN_COMBO, "", 0},
+        {"BUTTON", IDOK, 62, 63, 50, 14, WS_TABSTOP | BS_DEFPUSHBUTTON, "OK", 0},
+        {"BUTTON", IDCANCEL, 116, 63, 50, 14, WS_TABSTOP, "Cancel", 0},
+        {"BUTTON", ID_BROWSE, 170, 63, 50, 14, WS_TABSTOP, RUN_BROWSE, 0},
     };
     User32Box layout = {
         .caption = title,

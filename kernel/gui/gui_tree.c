@@ -12,23 +12,13 @@
 
 #include "libk.h"
 
-/* The keys the tree answers, as WM_KEYDOWN gives them. */
-#define VK_BACK 0x08U
-#define VK_PRIOR 0x21U
-#define VK_NEXT 0x22U
-#define VK_END 0x23U
-#define VK_HOME 0x24U
-#define VK_LEFT 0x25U
-#define VK_UP 0x26U
-#define VK_RIGHT 0x27U
-#define VK_DOWN 0x28U
-#define VK_MULTIPLY 0x6AU
-#define VK_ADD 0x6BU
-#define VK_SUBTRACT 0x6DU
-
-/* The space between an item's picture and its label, and the label's own margins. */
+/*
+ * The space between an item's picture and its label, and what the label adds
+ * to its text's width, two on each side (BF03: "W95t", 26 wide, in a label of
+ * 30; R47: an empty one 4 wide).
+ */
 #define LABEL_GAP 3
-#define LABEL_MARGINS 6
+#define LABEL_MARGINS 4
 
 static int32_t slot_of(const GuiTree *tree, uint32_t handle)
 {

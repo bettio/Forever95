@@ -43,7 +43,8 @@ extern "C" {
     X(SHChangeNotify)                                                                              \
     X(ILCreateFromPath)                                                                            \
     X(DragQueryPoint)                                                                              \
-    X(SHGetMalloc)
+    X(SHGetMalloc)                                                                                 \
+    X(SHBrowseForFolderA)
 
 /* A file read for its icons before the gateway, as ExtractIconA reads one (ADR-189). */
 typedef struct
@@ -135,6 +136,8 @@ BOOL WINAPI sh32_DragQueryPoint(DWORD hDrop, void *lppt);
 
 DWORD WINAPI sh32_SHGetMalloc(DWORD *ppMalloc);
 
+DWORD WINAPI sh32_SHBrowseForFolderA(const void *lpbi);
+
 /*
  * The IMalloc's methods SHELL32's code enters (ADR-241): each its private
  * call's answer, on the process heap.
@@ -176,6 +179,20 @@ uint32_t shell32_path_list_with(const char *folder, const char *name, idlist_nam
  * @brief A list from the program's memory, item by item; its size, or 0
  */
 uint32_t shell32_read_list(DWORD pidl, uint8_t *out, uint32_t capacity);
+
+/**
+ * @brief The list a CSIDL names into @p out, read before any gateway for a
+ *        folder of the file system
+ *
+ * @return its HRESULT, as SHGetSpecialFolderLocation answers it
+ */
+DWORD shell32_special_list(uint32_t csidl, uint8_t *out, uint32_t capacity, uint32_t *size_out);
+
+/**
+ * @brief A list copied into the program's process heap, a block SHFree frees; 0 when none
+ *        can be had
+ */
+DWORD shell32_give_list(const uint8_t *list, uint32_t size);
 
 /**
  * @brief The file-system path a program's ID list names, the desktop's folder for

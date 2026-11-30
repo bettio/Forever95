@@ -40,7 +40,8 @@
  * image is in every process, so the pointer reads alike in each.
  */
 #define USER32_CODE_SETTINGS_TEXT 0x140
-#define USER32_CODE_SIZE 0x150
+#define USER32_CODE_TREE_PROC 0x150
+#define USER32_CODE_SIZE 0x160
 
 /* wvsprintfA's syscall, which wsprintfA's code enters by number (checked in system.c). */
 #define USER32_SYSCALL_WVSPRINTFA 0x1059
@@ -55,6 +56,7 @@
 #define USER32_CLASS_COMBOBOX 7
 #define USER32_CLASS_DDE 8
 #define USER32_CLASS_MENU 9
+#define USER32_CLASS_TREE 10
 
 /* The one message DispatchMessageA looks at itself. */
 #define USER32_WM_TIMER 0x0113

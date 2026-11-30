@@ -130,14 +130,15 @@ static void test_tree_texts(void)
 /*
  * Where things are, with a 16-pixel picture, rows of 16 and an indent of 19,
  * and the root's lines and buttons: a root's label at 38 (SHOTSR7, "My
- * Computer" 38,0,104,16 with its 60 pixels of text).
+ * Computer" 38,0,104,16 with its 62 pixels of text; R47, an empty label
+ * 38,0,42,16).
  */
 static void test_tree_places(void)
 {
     GuiTreeMetrics metrics = {.row_height = 16, .indent = 19, .image_width = 16};
     uint32_t style = GUI_TVS_HASBUTTONS | GUI_TVS_HASLINES | GUI_TVS_LINESATROOT;
     RECT client = {0, 0, 296, 206};
-    int32_t widths[3] = {60, 40, 30};
+    int32_t widths[3] = {62, 40, 30};
     RECT label;
     uint32_t flags = 0;
 
@@ -149,8 +150,10 @@ static void test_tree_places(void)
 
     (void) gui_tree_expand(&tree, computer, GUI_TVE_EXPAND);
     host_expect("the root's label",
-                gui_tree_label_rect(&tree, &metrics, style, computer, 60, &label) &&
+                gui_tree_label_rect(&tree, &metrics, style, computer, 62, &label) &&
                     label.left == 38 && label.top == 0 && label.right == 104 && label.bottom == 16);
+    host_expect("an empty one", gui_tree_label_rect(&tree, &metrics, style, computer, 0, &label) &&
+                                    label.left == 38 && label.right == 42);
     host_expect("a level deeper, a row lower",
                 gui_tree_label_rect(&tree, &metrics, style, drive, 40, &label) &&
                     label.left == 57 && label.top == 16);

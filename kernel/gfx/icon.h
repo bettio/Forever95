@@ -56,6 +56,11 @@ typedef enum gfx_icon_id_t
     GfxIconDocument,
     /* The arrow SHGetFileInfoA lays over a shortcut's picture, at its bottom left. */
     GfxIconLink,
+    /* My Computer, the Recycle Bin, the Desktop and Network Neighborhood (SHBrowseForFolderA). */
+    GfxIconComputer,
+    GfxIconBin,
+    GfxIconDesktop,
+    GfxIconNetwork,
     GfxIconCount
 } gfx_icon_id_t;
 

@@ -360,6 +360,8 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define WM_CONTEXTMENU 0x007BU
 #define WM_STYLECHANGING 0x007CU
 #define WM_STYLECHANGED 0x007DU
+/* What a common control tells its parent, an NMHDR first. */
+#define WM_NOTIFY 0x004EU
 /* What a 4.70 common control asks its parent at creation, and the answer of an ANSI window. */
 #define WM_NOTIFYFORMAT 0x0055U
 #define NF_QUERY 3U

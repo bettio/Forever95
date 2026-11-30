@@ -32,6 +32,7 @@ extern "C" {
 #include "gui_rgn.h"
 #include "gui_shell_hook.h"
 #include "gui_switch.h"
+#include "gui_tree.h"
 #include "gui_window.h"
 #include "icon.h"
 #include "phys.h"
@@ -1149,6 +1150,50 @@ uint32_t user32_listbox_live(void);
 /** @brief A list box made a combo box's list: it tells the combo box, which tells its parent */
 void user32_listbox_attach(uint32_t hwnd, uint32_t combo);
 
+/**
+ * @brief SHELL32's folder tree's procedure (ADR-240, tree.c)
+ */
+uint32_t user32_tree_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
+                               uint32_t wparam, uint32_t lparam);
+
+/**
+ * @brief A tree's items go with its window, or with its process
+ */
+void user32_tree_forget(uint32_t hwnd);
+void user32_tree_release_owner(uint32_t pid);
+uint32_t user32_tree_live(void);
+
+/**
+ * @brief TVM_INSERTITEMA from the kernel: an item under @p parent after
+ *        @p after, as gui_tree_insert takes them
+ *
+ * @return Its handle, or 0
+ */
+uint32_t user32_tree_insert(const GuiCall *call, uint32_t hwnd, uint32_t parent, uint32_t after,
+                            const GuiTreeNew *item);
+
+/**
+ * @brief TVM_SELECTITEM's caret from the kernel, its parent told as a
+ *        program's TVM_SELECTITEM tells it
+ */
+bool user32_tree_select(const GuiCall *call, uint32_t hwnd, uint32_t item);
+
+/**
+ * @brief TVM_EXPAND from the kernel, its parent told as a program's
+ *        TVM_EXPAND tells it
+ */
+bool user32_tree_expand(const GuiCall *call, uint32_t hwnd, uint32_t item, uint32_t action);
+
+/**
+ * @brief TVM_GETNEXTITEM from the kernel
+ */
+uint32_t user32_tree_next(uint32_t hwnd, uint32_t item, uint32_t relation);
+
+/**
+ * @brief An item's value (its TVITEM lParam), or 0 for an item that is none
+ */
+bool user32_tree_param(uint32_t hwnd, uint32_t item, uint32_t *param_out);
+
 /* What a combo box reads of its list without sending it anything. */
 int32_t user32_listbox_selection(uint32_t hwnd);
 uint32_t user32_listbox_count(uint32_t hwnd);
@@ -1285,6 +1330,13 @@ uint32_t user32_dialog_key(const GuiCall *call, uint32_t dialog, const MSG *mess
 /* Alt+Tab's window's class, likewise (Q84SWCH, Q92END). */
 #define USER32_SWITCH_CLASS "#32771"
 #define USER32_SWITCH_ATOM 32771U
+/*
+ * SHELL32's folder tree (ADR-240): COMCTL32's class name, which a program
+ * never finds, under an atom of its own (PROVISIONAL: COMCTL32's is a
+ * global class's, 0xC000 and up).
+ */
+#define USER32_TREE_CLASS "SysTreeView32"
+#define USER32_TREE_ATOM 0x0089U
 
 /** @brief Take the memory under Alt+Tab's box, at boot (ADR-218) */
 bool user32_switch_boot(PhysAllocator *allocator);
@@ -1416,11 +1468,13 @@ typedef struct User32BoxItem
     /* Its style, WS_CHILD and WS_VISIBLE aside. */
     uint32_t style;
     const char *text;
+    /* Its extended style, WS_EX_NOPARENTNOTIFY aside. */
+    uint32_t ex_style;
 } User32BoxItem;
 
 /*
- * What a system box does beyond OK and Cancel ending it: SHELL32's Run and
- * Shut Down boxes, whose controls answer as Windows 95's do.
+ * What a system box does beyond OK and Cancel ending it: SHELL32's Run, Shut
+ * Down and folder boxes, whose controls answer as Windows 95's do.
  */
 typedef struct User32BoxHandler
 {
@@ -1428,6 +1482,13 @@ typedef struct User32BoxHandler
     void (*made)(const GuiCall *call, uint32_t box, void *context);
     /* A WM_COMMAND; true when the handler took it (user32_box_end ends the box). */
     bool (*command)(const GuiCall *call, uint32_t box, uint32_t id, uint32_t code, void *context);
+    /*
+     * Any message before the box's own handling: true, with what it answers,
+     * when the handler took it (a control's WM_NOTIFY, a program's own
+     * messages to the box).
+     */
+    bool (*message)(const GuiCall *call, uint32_t box, uint32_t message, uint32_t wparam,
+                    uint32_t lparam, void *context, uint32_t *result_out);
 } User32BoxHandler;
 
 /* Such a box: its frame, its controls, and a picture for one of them. */

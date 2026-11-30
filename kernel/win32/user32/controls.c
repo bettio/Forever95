@@ -248,6 +248,16 @@ void user32_register_system_classes(GuiClassTable *classes)
     entry.style = CS_SAVEBITS;
     (void) gui_class_register_atom(classes, GUI_CLASS_SYSTEM, USER32_SWITCH_CLASS, &entry,
                                    USER32_SWITCH_ATOM);
+
+    /*
+     * SHELL32's folder tree, which only the system's boxes make: COMCTL32
+     * 4.70's class style, double-clicks expanding (PROVISIONAL: not measured).
+     */
+    entry.style = CS_DBLCLKS;
+    entry.wndproc = procedure_address(USER32_CODE_TREE_PROC);
+    entry.unnamed = true;
+    (void) gui_class_register_atom(classes, GUI_CLASS_SYSTEM, USER32_TREE_CLASS, &entry,
+                                   USER32_TREE_ATOM);
 }
 
 /* How wide a label's text is in a face: each '&' that marks a mnemonic, or doubles one, is not. */
@@ -1611,6 +1621,10 @@ uint32_t user32_class_procedure(uint32_t class_id, uint32_t arguments_address)
         case USER32_CLASS_MENU:
             result = user32_menu_window_procedure(&call, arguments[0], arguments[1], arguments[2],
                                                   arguments[3]);
+            break;
+        case USER32_CLASS_TREE:
+            result = user32_tree_procedure(&call, arguments[0], arguments[1], arguments[2],
+                                           arguments[3]);
             break;
         case USER32_CLASS_DIALOG:
             if (user32_is_message_box(arguments[0])) {

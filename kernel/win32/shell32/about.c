@@ -198,20 +198,20 @@ LONG WINAPI sh32_ShellAboutA(DWORD hWnd, const char *szApp, const char *szOtherS
 
     /* The box, in dialog units of MS Sans Serif 8. */
     const User32BoxItem items[] = {
-        {"STATIC", ID_ICON, 7, 7, hIcon != 0 ? 18 : 0, hIcon != 0 ? 20 : 0, SS_ICON, ""},
-        {"STATIC", ID_PRODUCT, 52, 11, 165, 10, ABOUT_LINE, product},
-        {"STATIC", ID_SYSTEM, 52, 21, 100, 10, ABOUT_LINE, ABOUT_SYSTEM},
-        {"STATIC", ID_LABEL, 52, 31, 145, 10, SS_NOPREFIX, ABOUT_COPYRIGHT},
-        {"STATIC", ID_OTHER, 52, 41, 145, 20, SS_NOPREFIX, other},
-        {"STATIC", ID_LABEL, 52, 61, 145, 10, SS_NOPREFIX, ABOUT_LICENSED},
-        {"STATIC", ID_USER, 52, 71, 145, 10, SS_NOPREFIX, ABOUT_USER},
-        {"STATIC", ID_ORGANIZATION, 52, 81, 145, 10, SS_NOPREFIX, ABOUT_ORGANIZATION},
-        {"STATIC", ID_LINE, 52, 97, 168, 1, SS_ETCHEDHORZ, ""},
-        {"STATIC", ID_MEMORY_LABEL, 52, 104, 130, 10, SS_NOPREFIX, ABOUT_MEMORY},
-        {"STATIC", ID_MEMORY, 184, 104, 74, 10, SS_NOPREFIX, memory},
-        {"STATIC", ID_RESOURCES_LABEL, 52, 117, 70, 10, SS_NOPREFIX, ABOUT_RESOURCES},
-        {"STATIC", ID_RESOURCES, 184, 117, 65, 10, SS_NOPREFIX, resources},
-        {"BUTTON", IDOK, 170, 138, 50, 14, WS_TABSTOP | BS_DEFPUSHBUTTON, "OK"},
+        {"STATIC", ID_ICON, 7, 7, hIcon != 0 ? 18 : 0, hIcon != 0 ? 20 : 0, SS_ICON, "", 0},
+        {"STATIC", ID_PRODUCT, 52, 11, 165, 10, ABOUT_LINE, product, 0},
+        {"STATIC", ID_SYSTEM, 52, 21, 100, 10, ABOUT_LINE, ABOUT_SYSTEM, 0},
+        {"STATIC", ID_LABEL, 52, 31, 145, 10, SS_NOPREFIX, ABOUT_COPYRIGHT, 0},
+        {"STATIC", ID_OTHER, 52, 41, 145, 20, SS_NOPREFIX, other, 0},
+        {"STATIC", ID_LABEL, 52, 61, 145, 10, SS_NOPREFIX, ABOUT_LICENSED, 0},
+        {"STATIC", ID_USER, 52, 71, 145, 10, SS_NOPREFIX, ABOUT_USER, 0},
+        {"STATIC", ID_ORGANIZATION, 52, 81, 145, 10, SS_NOPREFIX, ABOUT_ORGANIZATION, 0},
+        {"STATIC", ID_LINE, 52, 97, 168, 1, SS_ETCHEDHORZ, "", 0},
+        {"STATIC", ID_MEMORY_LABEL, 52, 104, 130, 10, SS_NOPREFIX, ABOUT_MEMORY, 0},
+        {"STATIC", ID_MEMORY, 184, 104, 74, 10, SS_NOPREFIX, memory, 0},
+        {"STATIC", ID_RESOURCES_LABEL, 52, 117, 70, 10, SS_NOPREFIX, ABOUT_RESOURCES, 0},
+        {"STATIC", ID_RESOURCES, 184, 117, 65, 10, SS_NOPREFIX, resources, 0},
+        {"BUTTON", IDOK, 170, 138, 50, 14, WS_TABSTOP | BS_DEFPUSHBUTTON, "OK", 0},
     };
     uint32_t count = (uint32_t) (sizeof(items) / sizeof(items[0]));
 

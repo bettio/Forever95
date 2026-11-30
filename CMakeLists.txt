@@ -113,7 +113,7 @@ set(FOREVER95_ICON_ART
     "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/winlogo16.txt")
 # The shell's pictures, which a local build takes from the assets' shell
 # directory where it has them (tools/icon_gen.py).
-foreach(name IN ITEMS folder folder_open drive document link)
+foreach(name IN ITEMS folder folder_open drive document link computer bin desktop network)
     list(APPEND FOREVER95_ICON_ART "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/${name}.txt"
          "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/${name}16.txt")
 endforeach()
@@ -444,6 +444,7 @@ if(FOREVER95_GUI)
         kernel/win32/shell32/shell32_code.S
         kernel/win32/shell32/run.c
         kernel/win32/shell32/exit.c
+        kernel/win32/shell32/browse.c
         kernel/win32/user32/bitmap.c
         kernel/win32/user32/region.c
         kernel/win32/user32/update.c
@@ -462,6 +463,7 @@ if(FOREVER95_GUI)
         kernel/win32/user32/dialog.c
         kernel/win32/user32/dialog_box.c
         kernel/win32/user32/listbox.c
+        kernel/win32/user32/tree.c
         kernel/win32/user32/owner_draw.c
         kernel/win32/user32/scrollbar.c
         kernel/win32/user32/combo.c

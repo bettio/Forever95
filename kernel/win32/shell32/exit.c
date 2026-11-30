@@ -220,7 +220,7 @@ static bool exit_command(const GuiCall *call, uint32_t box, uint32_t id, uint32_
     return true;
 }
 
-static const User32BoxHandler exit_handler = {exit_made, exit_command};
+static const User32BoxHandler exit_handler = {exit_made, exit_command, NULL};
 
 /*
  * A call made while a fake desktop is up answers 0 at once (80R:109). The box
@@ -249,15 +249,15 @@ DWORD WINAPI sh32_ExitWindowsDialog(DWORD hwndOwner)
     if (fake != 0) {
         /* The box, in dialog units of MS Sans Serif 8. */
         const User32BoxItem items[] = {
-            {"STATIC", ID_LABEL, 38, 11, 151, 10, WS_GROUP, EXIT_QUESTION},
-            {"BUTTON", ID_SHUT_DOWN, 38, 27, 155, 10, BS_AUTORADIOBUTTON, EXIT_SHUT_DOWN},
-            {"BUTTON", ID_RESTART, 38, 40, 155, 10, BS_AUTORADIOBUTTON, EXIT_RESTART},
-            {"BUTTON", ID_DOS, 38, 53, 175, 10, BS_AUTORADIOBUTTON, EXIT_DOS},
-            {"BUTTON", ID_LOG_OFF, 38, 66, 175, 10, BS_AUTORADIOBUTTON, EXIT_LOG_OFF},
-            {"STATIC", ID_LABEL, 7, 11, 18, 20, SS_ICON, EXIT_ICON_TITLE},
-            {"BUTTON", IDOK, 56, 99, 52, 14, WS_TABSTOP | BS_DEFPUSHBUTTON, "&Yes"},
-            {"BUTTON", IDCANCEL, 112, 99, 52, 14, WS_TABSTOP, "&No"},
-            {"BUTTON", ID_HELP, 168, 99, 52, 14, WS_TABSTOP, "&Help"},
+            {"STATIC", ID_LABEL, 38, 11, 151, 10, WS_GROUP, EXIT_QUESTION, 0},
+            {"BUTTON", ID_SHUT_DOWN, 38, 27, 155, 10, BS_AUTORADIOBUTTON, EXIT_SHUT_DOWN, 0},
+            {"BUTTON", ID_RESTART, 38, 40, 155, 10, BS_AUTORADIOBUTTON, EXIT_RESTART, 0},
+            {"BUTTON", ID_DOS, 38, 53, 175, 10, BS_AUTORADIOBUTTON, EXIT_DOS, 0},
+            {"BUTTON", ID_LOG_OFF, 38, 66, 175, 10, BS_AUTORADIOBUTTON, EXIT_LOG_OFF, 0},
+            {"STATIC", ID_LABEL, 7, 11, 18, 20, SS_ICON, EXIT_ICON_TITLE, 0},
+            {"BUTTON", IDOK, 56, 99, 52, 14, WS_TABSTOP | BS_DEFPUSHBUTTON, "&Yes", 0},
+            {"BUTTON", IDCANCEL, 112, 99, 52, 14, WS_TABSTOP, "&No", 0},
+            {"BUTTON", ID_HELP, 168, 99, 52, 14, WS_TABSTOP, "&Help", 0},
         };
         User32Box layout = {
             .caption = EXIT_CAPTION,

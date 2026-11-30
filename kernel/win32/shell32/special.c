@@ -238,8 +238,7 @@ uint32_t shell32_path_list_with(const char *folder, const char *name, idlist_nam
     return size + item_size;
 }
 
-/* A list in the program's process heap, copied there; 0 when none can be had. */
-static DWORD give_list(const uint8_t *list, uint32_t size)
+DWORD shell32_give_list(const uint8_t *list, uint32_t size)
 {
     Heap *heap = process_heap_named(process_heap_handle());
     uint32_t address = 0;
@@ -255,8 +254,7 @@ static DWORD give_list(const uint8_t *list, uint32_t size)
     return address;
 }
 
-/* The list a CSIDL names into @p out; its HRESULT. */
-static DWORD special_list(uint32_t csidl, uint8_t *out, uint32_t capacity, uint32_t *size_out)
+DWORD shell32_special_list(uint32_t csidl, uint8_t *out, uint32_t capacity, uint32_t *size_out)
 {
     char path[FILE_PATH_MAX];
     const uint8_t *item = NULL;
@@ -336,11 +334,11 @@ DWORD WINAPI sh32_SHGetSpecialFolderLocation(DWORD hwndOwner, DWORD nFolder, DWO
 
     (void) hwndOwner;
 
-    DWORD answer = special_list(nFolder, list, sizeof(list), &size);
+    DWORD answer = shell32_special_list(nFolder, list, sizeof(list), &size);
     DWORD given = 0;
 
     if (answer == S_OK) {
-        given = give_list(list, size);
+        given = shell32_give_list(list, size);
         if (given == 0) {
             answer = E_OUTOFMEMORY;
         }
@@ -380,7 +378,7 @@ DWORD WINAPI sh32_ILCreateFromPath(const char *pszPath)
 
     uint32_t size = shell32_path_list(full, IdListNamesFound, list, sizeof(list), &error);
 
-    return size != 0 ? give_list(list, size) : 0;
+    return size != 0 ? shell32_give_list(list, size) : 0;
 }
 
 uint32_t shell32_read_list(DWORD pidl, uint8_t *out, uint32_t capacity)

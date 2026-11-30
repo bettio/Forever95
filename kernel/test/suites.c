@@ -337,6 +337,8 @@
 #define GUI_TOOL_WINDOW_SCREENDUMP_SUITE "gui.tool_window_screendump"
 #define GUI_ABOUT_BOX_SUITE "gui.about_box"
 #define GUI_ABOUT_BOX_SCREENDUMP_SUITE "gui.about_box_screendump"
+#define GUI_BROWSE_BOX_SUITE "gui.browse_box"
+#define GUI_BROWSE_BOX_SCREENDUMP_SUITE "gui.browse_box_screendump"
 #define GUI_UNCOVER_SUITE "gui.uncover"
 #define GUI_MVP2_SUITE "gui.mvp2"
 #define GUI_FOREIGN_WINDOW_SUITE "gui.foreign_window"
@@ -8617,6 +8619,7 @@ static void run_gui_uncover_checks(const SuiteContext *context)
 #define GUI_OWNER_DRAW_SCENE "owner_draw"
 #define GUI_TOOL_WINDOW_SCENE "tool_window"
 #define GUI_ABOUT_BOX_SCENE "about_box"
+#define GUI_BROWSE_BOX_SCENE "browse_box"
 
 static const char *frame_scene;
 static bool frame_captured;
@@ -10549,6 +10552,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_frame_checks(context, GUI_ABOUT_BOX_SCENE, false);
     } else if (strcmp(name, GUI_ABOUT_BOX_SCREENDUMP_SUITE) == 0) {
         run_gui_frame_checks(context, GUI_ABOUT_BOX_SCENE, true);
+    } else if (strcmp(name, GUI_BROWSE_BOX_SUITE) == 0) {
+        run_gui_frame_checks(context, GUI_BROWSE_BOX_SCENE, false);
+    } else if (strcmp(name, GUI_BROWSE_BOX_SCREENDUMP_SUITE) == 0) {
+        run_gui_frame_checks(context, GUI_BROWSE_BOX_SCENE, true);
     } else if (strcmp(name, GUI_MOUSE_EVENT_SUITE) == 0) {
         run_gui_status_checks(context, gui_mouse_checks, GUI_MOUSE_CHECKS_LEN);
     } else if (strcmp(name, GUI_KEYBOARD_SUITE) == 0) {
