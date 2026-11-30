@@ -65,6 +65,7 @@ __declspec(dllimport) int __stdcall PeekMessageA(MSG *lpMsg, void *hWnd, unsigne
                                                  unsigned int wRemoveMsg);
 __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
 __declspec(dllimport) int __stdcall IsWindow(void *hWnd);
+__declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
 __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned char bScan,
                                                  unsigned long dwFlags, unsigned long dwExtraInfo);
 
@@ -152,10 +153,15 @@ static int regedit_gone(void)
 
 static const char *box_title;
 
+/*
+ * A box is up once it is shown: it exists, findable, while its controls
+ * and a template's own dialog inside it are still being made, until its
+ * WM_INITDIALOG has returned.
+ */
 static int box_up(void)
 {
     box = FindWindowA("#32770", box_title);
-    return box != 0;
+    return box != 0 && IsWindowVisible(box);
 }
 
 static int box_gone(void)

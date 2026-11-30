@@ -8,4 +8,5 @@ PostMessageA@16
 PeekMessageA@20
 DispatchMessageA@4
 IsWindow@4
+IsWindowVisible@4
 keybd_event@16
