@@ -7369,6 +7369,11 @@ if(FOREVER95_GUI)
             "file SETUP\\WINRAR20.EXE ${winrar_setup}\n")
         list(APPEND shell_disk_files "${winrar_setup}")
     endif()
+    # COMDLG32.DLL in its SYSTEM, as Windows 95 keeps it: the drive's copy is
+    # the one a program loads (ADR-200), whatever the kernel carries.
+    string(APPEND shell_disk_entries
+        "file WINDOWS\\SYSTEM\\COMDLG32.DLL ${FOREVER95_COMDLG32_LIBRARY}\n")
+    list(APPEND shell_disk_files "${FOREVER95_COMDLG32_LIBRARY}")
     configure_file("${CMAKE_CURRENT_SOURCE_DIR}/disks/hand_readme.txt"
         "${shell_dir}/hand_readme.txt" COPYONLY)
     file(WRITE "${shell_dir}/disk.txt"
@@ -9128,6 +9133,12 @@ if(FOREVER95_GUI)
     # its first row, which the 16-bit box asks once a Windows session (run 9's
     # first box was this one; Q93OPEN's boxes, later in theirs, ask nothing).
     # Masked: the timer ticks, the pictures and the times.
+    if(FOREVER95_WIN95_FONTS)
+        set(q86risk_fonts "|cbn|f=r40|id=1136|n=14|sel=6|" "|cbn|f=r40|id=1136|n=8|sel=2|")
+    else()
+        set(q86risk_fonts "|cbn|f=r40|id=1136|n=14|sel=6|" "|cbn|f=r40|id=1136|n=6|sel=2|"
+                          "|cbn|f=r40|id=1138|n=6|" "|cbn|f=r40|id=1138|n=3|")
+    endif()
     forever95_add_w95t_test(Q86RISK
         "eddebcff466b86ab9fe7ad9af9ab9dbcacd38928c5702bc3ec89ffb2d0a75a87"
         DISK w95t_shell
@@ -9151,8 +9162,7 @@ if(FOREVER95_GUI)
                 "|cts|f=r10|d=0|i=13|" "|cts|f=r10|d=0|i=12|"
                 "|ctl|f=r10|d=0|i=14|" "|ctl|f=r10|d=0|i=13|"
                 "|cts|f=r10|d=0|i=14|" "|cts|f=r10|d=0|i=13|"
-                "|cbn|f=r40|id=1136|n=14|sel=6|" "|cbn|f=r40|id=1136|n=6|sel=2|"
-                "|cbn|f=r40|id=1138|n=6|" "|cbn|f=r40|id=1138|n=3|"
+                ${q86risk_fonts}
         MASK "(\\|(hk|hki|hkn|hkx|hky|hkr|fr|own)\\|c=[a-z0-9]+\\|i=)[0-9]+" "\\1*"
              "(\\|m=NCACTIVATE\\|w=[01]\\|l=)[0-9]+" "\\1*"
              "(\\|kret\\|f=[a-z0-9]+\\|.*\\|ht=)[0-9]+(\\|gd=[0-9]+\\|nz=)[0-9]+" "\\1*\\2*"
@@ -9436,15 +9446,16 @@ if(FOREVER95_GUI)
         TIMEOUT 90
         LABELS win32)
 
-    # The Explorer box's prompts (Q86ERR): a file or a folder missing, a file
-    # to make, one to replace, one another holder keeps, a buffer too small,
-    # and the arguments refused. Replaced: the prompts' words, ours where
-    # Windows 95's are, but in a build that carries its own; the create
-    # prompt's place, whose widest line is its path: our centring puts it 2
-    # pixels left (PROVISIONAL, B7); the registry and Recent of a machine
-    # that had been used, which the shell runner's disk is not. Masked: the
-    # stack addresses Windows 95 answered, the probe's timer ticks and its
-    # count of paint and pointer messages, the pictures and the times.
+    # The Explorer box's prompts (Q86ERR): a file or a folder missing, a file to
+    # make, one to replace, one another holder keeps, a buffer too small, and
+    # the arguments refused. Replaced: the prompts' words, ours where Windows
+    # 95's are, but in a build that carries its own; the create prompt's place,
+    # whose widest line is its path, and with Windows 95's words the missing
+    # file's too: our centring puts them 2 pixels left, and that one's OK a
+    # pixel right (PROVISIONAL, B7); the registry and Recent of a machine that
+    # had been used, which the shell runner's disk is not. Masked: the stack
+    # addresses Windows 95 answered, the probe's timer ticks and its count of
+    # paint and pointer messages, the pictures and the times.
     set(q86err_words)
     if(NOT FOREVER95_WIN95_COMDLG32)
         set(q86err_words
@@ -9459,11 +9470,19 @@ if(FOREVER95_GUI)
             "|t1=such file exists yet.?Do|t2= you want a new one?"
             "|n=67|t0=C:\\W95T\\Q86\\A.TXT?This f" "|n=63|t0=C:\\W95T\\Q86\\A.TXT?A file"
             "|t1=ile already exists.??Rep|t2=lace existing file?"
-            "|t1= has this name.??Save it|t2= over that one?"
-            "|dlg|f=e4b|t=Open|rc=221,198,427,324|" "|dlg|f=e4b|t=Open|rc=219,198,425,324|"
-            "|dlgc|f=e4b|cl=0,0,200,101|off=197,155|" "|dlgc|f=e4b|cl=0,0,200,101|off=195,155|"
-            "|shotw|f=CD23|c=#32770|r=221,198,427,324|" "|shotw|f=CD23|c=#32770|r=219,198,425,324|")
+            "|t1= has this name.??Save it|t2= over that one?")
+    else()
+        set(q86err_words
+            "|dlg|f=e3b|t=Open|rc=191,198,457,324|" "|dlg|f=e3b|t=Open|rc=189,198,455,324|"
+            "|dlgc|f=e3b|cl=0,0,260,101|off=167,155|" "|dlgc|f=e3b|cl=0,0,260,101|off=165,155|"
+            "|ctl|f=e3b|d=0|i=0|c=Button|id=2|st=0x50030001|rc=92,67,167,90"
+            "|ctl|f=e3b|d=0|i=0|c=Button|id=2|st=0x50030001|rc=93,67,168,90"
+            "|shotw|f=CD22|c=#32770|r=191,198,457,324|" "|shotw|f=CD22|c=#32770|r=189,198,455,324|")
     endif()
+    list(APPEND q86err_words
+        "|dlg|f=e4b|t=Open|rc=221,198,427,324|" "|dlg|f=e4b|t=Open|rc=219,198,425,324|"
+        "|dlgc|f=e4b|cl=0,0,200,101|off=197,155|" "|dlgc|f=e4b|cl=0,0,200,101|off=195,155|"
+        "|shotw|f=CD23|c=#32770|r=221,198,427,324|" "|shotw|f=CD23|c=#32770|r=219,198,425,324|")
     forever95_add_w95t_test(Q86ERR
         "eddebcff466b86ab9fe7ad9af9ab9dbcacd38928c5702bc3ec89ffb2d0a75a87"
         DISK w95t_shell
