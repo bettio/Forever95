@@ -196,6 +196,13 @@ if(FOREVER95_WIN95_ASSETS AND EXISTS "${FOREVER95_WIN95_ASSETS}/shell32/MANIFEST
     message(STATUS "the about box says what Windows 95's does, from ${FOREVER95_WIN95_ASSETS}/shell32")
 endif()
 
+# A local build's COMDLG32 says what Windows 95's does, from its COMDLG32.DLL
+# where the assets directory has it (programs/comdlg32/strings.txt).
+set(FOREVER95_WIN95_COMDLG32 OFF)
+if(FOREVER95_WIN95_ASSETS AND EXISTS "${FOREVER95_WIN95_ASSETS}/comdlg32/COMDLG32.DLL")
+    set(FOREVER95_WIN95_COMDLG32 ON)
+endif()
+
 # Everything but an entry point. The test kernel adds the controller and its
 # suites to it; the plain kernel adds only the code that runs APP.EXE once.
 add_library(forever95_core OBJECT

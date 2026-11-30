@@ -17,8 +17,9 @@
 # raster font files Windows 95 loads and their own MANIFEST; shell32/:
 # SHELL32.DLL and REGISTRY, what the about box says, and theirs; console/:
 # WINOA386.MOD, the console window's toolbar pictures and icon taken from it,
-# and theirs; and shell/: EXPLORER.EXE and the shell's pictures taken from it
-# and from SHELL32.DLL, and theirs.
+# and theirs; shell/: EXPLORER.EXE and the shell's pictures taken from it and
+# from SHELL32.DLL, and theirs; and comdlg32/: COMDLG32.DLL, whose sentences
+# our COMDLG32 shows, and its.
 set -eu
 
 if [ $# -lt 1 ] || [ $# -gt 2 ]; then
@@ -134,6 +135,13 @@ python3 -I "$root/tools/pe_resources.py" strip "$registry/COMCTL32.DLL" "$out/sh
     sha256sum logo.bmp banner.bmp toolbar.bmp
 ) >"$out/shell/MANIFEST"
 
+# COMDLG32's sentences (programs/comdlg32/strings.txt), which a local build
+# takes from the string table of Windows 95's own (tools/shell_helps.py).
+mkdir -p "$out/comdlg32"
+MTOOLS_SKIP_CHECK=1 mcopy -o -n -i "$image@@32256" ::/WINDOWS/SYSTEM/COMDLG32.DLL \
+    "$out/comdlg32/COMDLG32.DLL"
+(cd "$out/comdlg32" && sha256sum COMDLG32.DLL) >"$out/comdlg32/MANIFEST"
+
 echo "win95-assets: wrote $out"
 cat "$out/MANIFEST" "$out/fonts/MANIFEST" "$out/shell32/MANIFEST" "$out/console/MANIFEST" \
-    "$out/shell/MANIFEST"
+    "$out/shell/MANIFEST" "$out/comdlg32/MANIFEST"

@@ -13,6 +13,7 @@ GetSaveFileNameA@4 @12
 GetSaveFileNameW@4 @13
 PageSetupDlgA@4 @14
 PageSetupDlgW@4 @15
+PrintDlgA@4 @16
 PrintDlgW@4 @17
 ReplaceTextW@4 @19
 WEP = GetFileTitleA@12 @20

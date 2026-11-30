@@ -72,6 +72,32 @@ file(WRITE "${comdlg32_resources}"
     "    CONTROL \"&Read only\", 1040, \"Button\", 0x50030003, 212, 63, 50, 12\n"
     "END\n")
 
+# COMDLG32's sentences (strings.txt): its own words, or, in a local build
+# with Windows 95's assets, its COMDLG32.DLL's (tools/shell_helps.py).
+set(comdlg32_strings "${CMAKE_CURRENT_SOURCE_DIR}/comdlg32/strings.txt")
+set(comdlg32_strings_rc "${comdlg32_made}/strings.rc")
+set(comdlg32_strings_from)
+if(FOREVER95_WIN95_COMDLG32)
+    set(comdlg32_strings_from "COMDLG32=${FOREVER95_WIN95_ASSETS}/comdlg32/COMDLG32.DLL")
+endif()
+file(MAKE_DIRECTORY "${comdlg32_made}")
+execute_process(
+    COMMAND "${Python3_EXECUTABLE}" -I "${CMAKE_SOURCE_DIR}/tools/shell_helps.py" rc
+            "${comdlg32_strings}" "${comdlg32_strings_rc}" ${comdlg32_strings_from}
+    RESULT_VARIABLE comdlg32_strings_result)
+if(NOT comdlg32_strings_result EQUAL 0)
+    message(FATAL_ERROR "COMDLG32's sentences could not be made")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${comdlg32_strings}"
+             "${CMAKE_SOURCE_DIR}/tools/shell_helps.py"
+             "${CMAKE_SOURCE_DIR}/tools/shell32_about.py")
+if(comdlg32_strings_from)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+                 "${FOREVER95_WIN95_ASSETS}/comdlg32/COMDLG32.DLL")
+endif()
+file(READ "${comdlg32_strings_rc}" comdlg32_strings_lines)
+file(APPEND "${comdlg32_resources}" "${comdlg32_strings_lines}")
+
 forever95_build_program(
     NAME COMDLG32.DLL
     DIRECTORY comdlg32
@@ -79,7 +105,7 @@ forever95_build_program(
     EXPORTS comdlg32.def
     IMAGE_BASE 0x7FE90000
     ENTRY _DllMain@12
-    SOURCES comdlg32.c open_box.c
+    SOURCES comdlg32.c open_box.c print.c
     IMPORTS kernel32.def user32.def gdi32.def
     RESOURCES "${comdlg32_resources}"
     RESOURCE_INPUTS ${comdlg32_icons}

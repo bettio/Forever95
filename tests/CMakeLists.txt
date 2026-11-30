@@ -8387,28 +8387,26 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|"
         TIMEOUT 60)
 
-    # Q80SHL, SHELL32's unnamed functions and the calls TASKMAN and REGEDIT
-    # make (run 8), with Windows 95's own COMCTL32, held line for line.
-    # Replaced, as the reference machine's own: the exports C3 brings (SHELL32
-    # #2, #209 SHBrowseForFolderA, #252, #1217 and SHGetMalloc's block;
-    # COMDLG32 #1 ChooseColorA and #16 PrintDlgA, with the printer it found),
-    # its SYSTEM.INI naming Program Manager, whose icon takes the first
-    # minimized place, so every bar here is one place earlier, TSTRUN's console
-    # and Program Manager among the top-level windows, TASKMAN's and REGEDIT's
-    # keys from its history, its six-character computer name (ours is
-    # FOREVER95), and what #181 answered for a NULL window. Masked: where each
-    # export is in Windows 95's own DLLs, and the times.
+    # Q80SHL, SHELL32's unnamed functions and the calls TASKMAN and REGEDIT make
+    # (run 8), with Windows 95's own COMCTL32, held line for line. Replaced, as the
+    # reference machine's own: the exports C3 brings (SHELL32 #2, #209
+    # SHBrowseForFolderA, #252, #1217 and SHGetMalloc's block; COMDLG32 #1
+    # ChooseColorA), the printer PrintDlgA found there, where this machine has none,
+    # its SYSTEM.INI naming Program Manager, whose icon takes the first minimized
+    # place, so every bar here is one place earlier, TSTRUN's console and Program
+    # Manager among the top-level windows, TASKMAN's and REGEDIT's keys from its
+    # history, its six-character computer name (ours is FOREVER95), and what #181
+    # answered for a NULL window. Masked: where each export is in Windows 95's own
+    # DLLs, and the times.
     set(q80shl_replace
-        "found=17|miss=0|first=-" "found=15|miss=2|first=PrintDlgA"
+        "found=17|miss=0|first=-" "found=16|miss=1|first=SHGetMalloc"
         "|o=2|r=0x0000CBEA|err=kept" "|o=2|r=null|err=127"
         "|o=209|r=0x0005786C|err=kept" "|o=209|r=null|err=127"
         "|o=252|r=0x0006802C|err=kept" "|o=252|r=null|err=127"
         "|o=1217|r=0x0000B407|err=kept" "|o=1217|r=null|err=127"
         "|n=SHBrowseForFolderA|r=0x0005786C|err=kept" "|n=SHBrowseForFolderA|r=null|err=127"
         "|d=cd|o=1|r=0x00005F59|err=kept" "|d=cd|o=1|r=null|err=127"
-        "|d=cd|o=16|r=0x00001298|err=kept" "|d=cd|o=16|r=null|err=127"
         "|n=ChooseColorA|r=0x00005F59|err=kept" "|n=ChooseColorA|r=null|err=127"
-        "|n=PrintDlgA|r=0x00001298|err=kept" "|n=PrintDlgA|r=null|err=127"
         "|boot|r=11|v=progman.exe" "|boot|r=1|v=-"
         "|rkey|k=tm|r=0" "|rkey|k=tm|r=2"
         "|rkey|k=rg|r=0" "|rkey|k=rg|r=2"
@@ -8430,7 +8428,7 @@ if(FOREVER95_GUI)
         "|shm|r=0x00000000|m=set" "|shm|missing=SHGetMalloc"
         "|out=6|chg=7|" "|out=9|chg=10|"
         "|pdl|f=quiet|sz=66|fl=0x00000480|r=1|ext=0x00000000|dm=set|dn=set|dc=null"
-        "|pdl|missing=PrintDlgA")
+        "|pdl|f=quiet|sz=66|fl=0x00000480|r=0|ext=0x00001008|dm=null|dn=null|dc=null")
     forever95_add_w95t_test(Q80SHL
         "1bcf68543a429f44c63a84c8d77e43b3f06e42f3db525327e39b7e811a2b1b6e"
         LOCAL_LIBRARIES "sys/COMCTL32.DLL"
@@ -8451,13 +8449,14 @@ if(FOREVER95_GUI)
     # ArrangeIconicWindows on the desktop and PrintDlgA's default printer.
     # Replaced: our words in both boxes, at Windows 95's lengths; RunMRU,
     # which the reference machine had from an earlier run of TASKMAN's Run
-    # box (SHOTST) and a fresh registry here lacks; the exports C3 brings; and
-    # the screenshots' files, which need a file system. Left out: the
+    # box (SHOTST) and a fresh registry here lacks; the exports C3 brings; the
+    # screenshots' files, which need a file system; and the default printer
+    # the reference machine had, where this one has none. Left out: the
     # desktop's ArrangeIconicWindows, which the probe skipped where Program
-    # Manager was minimized and runs here (B5), and PrintDlgA's lines.
-    # Masked: the screenshots' checksums and the times.
+    # Manager was minimized and runs here (B5). Masked: the screenshots'
+    # checksums and the times.
     set(q80risk_replace
-        "found=17|miss=0|first=-" "found=15|miss=2|first=PrintDlgA"
+        "found=17|miss=0|first=-" "found=16|miss=1|first=SHGetMalloc"
         "|rkey|k=before|r=0" "|rkey|k=before|r=2"
         "|t1=am, folder, or document,|t2= and Windows will open i"
         "|t1=am, a folder or a docume|t2=nt, and it will be opene"
@@ -8468,7 +8467,9 @@ if(FOREVER95_GUI)
         "|t0=Restart the computer in |t1=&MS-DOS mode?"
         "|t0=Restart this computer in|t1= &MS-DOS mode"
         "|t1=log on as a different us|t2=er?" "|t1=start a fresh session ag|t2=ain"
-        "|file=1|" "|file=0|")
+        "|file=1|" "|file=0|"
+        "|ret|f=pd|r=0x00000001|err=kept|" "|ret|f=pd|r=0x00000000|err=kept|"
+        "|pdr|ext=0x00000000|dm=set|dn=set" "|pdr|ext=0x00001008|dm=null|dn=null")
     forever95_add_w95t_test(Q80RISK
         "1bcf68543a429f44c63a84c8d77e43b3f06e42f3db525327e39b7e811a2b1b6e"
         LOCAL_LIBRARIES "sys/COMCTL32.DLL"
@@ -8478,9 +8479,6 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|"
              "\\|rend\\|k=before\\|"
              "\\|aic(w|skip)?\\|"
-             "\\|ret\\|f=pd\\|"
-             "\\|pdr\\|"
-             "\\|pdef\\|missing="
         MASK "(\\|shotw?\\|f=Q80[A-Z0-9]+\\|.*crc=)0x[0-9A-F]+" "\\1*"
              "(\\|time\\|p=[a-z0-9]+\\|ms=)[0-9]+" "\\1*"
              # ExitWindowsDialog's whole call in 500 ms steps: under TCG ours, which dims
@@ -9045,6 +9043,39 @@ if(FOREVER95_GUI)
         MASK "(\\|time\\|p=[a-z0-9]+\\|ms=)[0-9]+" "\\1*"
         TIMEOUT 60
         LABELS win32)
+
+    # PrintDlgA and PageSetupDlgA with no printer (Q99BARE2), each in a child,
+    # under the shell, as copy B ran under Explorer: FALSE and
+    # PDERR_NODEFAULTPRN, and the box unless PD_NOWARNING or PSD_NOWARNING.
+    # Replaced: the box's words, ours where Windows 95's are, but in a build
+    # that carries its own (FOREVER95_WIN95_COMDLG32); MessageBoxA's default
+    # button and font, which ours do not answer as Windows 95's yet. Masked:
+    # its icon's text, likewise; the pictures; how many ticks of the probe's
+    # timer the box was up for, and the times.
+    set(q99bare2_words)
+    if(NOT FOREVER95_WIN95_COMDLG32)
+        set(q99bare2_words
+            "|n=163|t0=There is no default prin" "|n=148|t0=No printer is the defaul"
+            "|t1=ter.?To install and sele|t2=ct a default printer, cl|t3=ick the Start button, po"
+            "|t1=t.?To add one, open the |t2=Start menu, then Setting|t3=s, click Printers, and t"
+            "|t1=int to Settings, click P|t2=rinters, and then double|t3=-click Add Printer."
+            "|t1=hen double-click Add Pri|t2=nter. Then follow its st|t3=eps.")
+    endif()
+    forever95_add_w95t_test(Q99BARE2
+        "3a3b3bc03a946eeb80c15cb5141f98fbdca8915f2f0a248835177f8c63900c41"
+        SHELL
+        DISK w95t_shell
+        SKIP "\\|env2?\\|"
+        REPLACE ${q99bare2_words}
+                "|foc=2|fc=Button|def=0x534B0001" "|foc=2|fc=Button|def=0x534B0002"
+                "|font=set|face=MS Sans Serif|h=-11|w=400" "|font=null"
+        MASK "(\\|cts\\|f=[a-z0-9]+\\|d=0\\|i=1\\|ex=0x00000004\\|v=1\\|e=1\\|)n=.*$" "\\1icon"
+             "(\\|shot\\|f=Q99P[16]\\|)file=[01]\\|crc=0x[0-9A-F]+" "\\1*"
+             "(\\|shotw\\|f=Q99P[16]\\|c=[^|]+\\|r=[0-9,]+\\|crc=)0x[0-9A-F]+" "\\1*"
+             "(\\|kret\\|f=[a-z0-9]+\\|.*\\|pt=)[0-9]+" "\\1*"
+             "(\\|time\\|p=[a-z0-9]+\\|ms=)[0-9]+" "\\1*"
+        TIMEOUT 60
+        LABELS gui)
 
     # WinRAR 2.00's installer (Q94RAR, Q94RAR.EXE alone), RARLAB's own, kept in
     # local/ and given beside the probe: its four pages, the files it puts in
@@ -10935,7 +10966,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     forever95_build_pe_fixture(
         NAME app_comdlg
         SOURCE app_comdlg.c
-        DEF kernel32_exit.def
+        DEF kernel32_comdlg.def
         LIBRARIES comdlg32_notepad.def
         PROFILE minimal
         OUT_VARIABLE comdlg_fixture)
@@ -10952,6 +10983,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: comdlg_find PASS"
             "CHECK: comdlg_title PASS"
             "CHECK: comdlg_stack_balance PASS"
+            "CHECK: comdlg_no_printer PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

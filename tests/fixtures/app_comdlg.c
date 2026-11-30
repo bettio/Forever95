@@ -7,10 +7,12 @@
  * different compiler for a different target and keeps the Windows spelling of
  * the API it calls.
  *
- * The common dialogs program: Notepad's six COMDLG32 calls. Open, Save As and
- * Page Setup are cancelled with no error, which is what keeps Notepad from
- * asking again; a Find structure that names no owner gets no box; and
- * GetFileTitleA reads a path as Windows 95 did. It reports what it found in its exit status (ADR-029).
+ * The common dialogs program: Notepad's six COMDLG32 calls and PrintDlgA.
+ * Open and Save As are cancelled with no error, which is what keeps Notepad
+ * from asking again; Page Setup and Print, told not to warn, answer that
+ * there is no printer; a Find structure that names no owner gets no box; and
+ * GetFileTitleA reads a path as Windows 95 did. It reports what it found in
+ * its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -19,6 +21,9 @@
 __declspec(dllimport) int __stdcall GetOpenFileNameA(void *lpofn);
 __declspec(dllimport) int __stdcall GetSaveFileNameA(void *lpofn);
 __declspec(dllimport) int __stdcall PageSetupDlgA(void *lppsd);
+__declspec(dllimport) int __stdcall PrintDlgA(void *lppd);
+__declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
+__declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void *__stdcall FindTextA(void *lpfr);
 __declspec(dllimport) unsigned long __stdcall CommDlgExtendedError(void);
 __declspec(dllimport) short __stdcall GetFileTitleA(const char *lpszFile, char *lpszTitle,
@@ -35,8 +40,8 @@ static unsigned long structure[32];
 
 static int check_cancelled(void)
 {
-    int answer[3];
-    unsigned long error[3];
+    int answer[2];
+    unsigned long error[2];
 
     app_fill(structure, 0, sizeof(structure));
     structure[0] = 76;
@@ -44,12 +49,53 @@ static int check_cancelled(void)
     CALL(error[0] = CommDlgExtendedError());
     CALL(answer[1] = GetSaveFileNameA(structure));
     CALL(error[1] = CommDlgExtendedError());
-    structure[0] = 84;
-    CALL(answer[2] = PageSetupDlgA(structure));
-    CALL(error[2] = CommDlgExtendedError());
 
-    return !answer[0] && !answer[1] && !answer[2] && error[0] == 0 && error[1] == 0 &&
-           error[2] == 0;
+    return !answer[0] && !answer[1] && error[0] == 0 && error[1] == 0;
+}
+
+#define PD_NOWARNING 0x00000080UL
+#define PD_RETURNDEFAULT 0x00000400UL
+#define PSD_NOWARNING 0x00000080UL
+#define PSD_RETURNDEFAULT 0x00000400UL
+#define PDERR_NODEFAULTPRN 0x1008UL
+#define CDERR_STRUCTSIZE 0x0001UL
+
+/* One no-printer call: FALSE, PDERR_NODEFAULTPRN and the last error it leaves. */
+static int no_printer(int print, unsigned long flags, unsigned long left)
+{
+    int answer;
+    unsigned long error;
+    unsigned long extended;
+
+    app_fill(structure, 0, sizeof(structure));
+    structure[0] = print ? 66 : 84;
+    structure[print ? 5 : 4] = flags;
+    SetLastError(0x1234);
+    CALL(answer = print ? PrintDlgA(structure) : PageSetupDlgA(structure));
+    CALL(error = GetLastError());
+    CALL(extended = CommDlgExtendedError());
+
+    return !answer && error == left && extended == PDERR_NODEFAULTPRN;
+}
+
+/*
+ * No printer (86B, 99B): PrintDlgA asking for the default's handles alone
+ * keeps the last error; every other call, here told not to warn, leaves 0,
+ * PSD_RETURNDEFAULT included; a structure of another size is refused.
+ */
+static int check_no_printer(void)
+{
+    int answer;
+    unsigned long extended;
+
+    app_fill(structure, 0, sizeof(structure));
+    CALL(answer = PageSetupDlgA(structure));
+    CALL(extended = CommDlgExtendedError());
+
+    return no_printer(1, PD_RETURNDEFAULT, 0x1234) && no_printer(1, PD_NOWARNING, 0) &&
+           no_printer(0, PSD_NOWARNING, 0) &&
+           no_printer(0, PSD_NOWARNING | PSD_RETURNDEFAULT, 0) && !answer &&
+           extended == CDERR_STRUCTSIZE;
 }
 
 static int check_find(void)
@@ -88,6 +134,9 @@ void mainCRTStartup(void)
 
     if (check_cancelled()) {
         bits |= APP_COMDLG_CANCELLED;
+    }
+    if (check_no_printer()) {
+        bits |= APP_COMDLG_NO_PRINTER;
     }
     if (check_find()) {
         bits |= APP_COMDLG_FIND;

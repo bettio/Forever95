@@ -54,15 +54,6 @@ BOOL WINAPI GetSaveFileNameA(OPENFILENAMEA *lpofn)
     return FALSE;
 }
 
-/* Notepad reads FALSE with no error as a cancelled Page Setup. */
-BOOL WINAPI PageSetupDlgA(void *lppsd)
-{
-    (void) lppsd;
-    comdlg32_error = 0;
-
-    return FALSE;
-}
-
 HWND WINAPI FindTextA(void *lpfr)
 {
     comdlg32_error = 0;

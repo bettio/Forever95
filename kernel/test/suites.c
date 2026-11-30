@@ -8292,6 +8292,7 @@ static const StatusCheck gui_comdlg_checks[] = {
     {"comdlg_find", APP_COMDLG_FIND},
     {"comdlg_title", APP_COMDLG_TITLE},
     {"comdlg_stack_balance", APP_COMDLG_STACK_BALANCE},
+    {"comdlg_no_printer", APP_COMDLG_NO_PRINTER},
 };
 
 #define GUI_COMDLG_CHECKS_LEN (sizeof(gui_comdlg_checks) / sizeof(gui_comdlg_checks[0]))

@@ -27,3 +27,4 @@ LoadImageA@24
 DestroyIcon@4
 CharLowerA@4
 MessageBoxA@16
+LoadStringA@16

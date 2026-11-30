@@ -9,7 +9,9 @@ and nothing else that a menu sends has any. From a helps file of my own and
 a SHELL32 and an EXPLORER of my own (PE32s whose string tables hold texts of
 my own), the lines that name a string take those texts, the others keep
 their own, and a quote survives the resource script. A string either image
-lacks, and lines that are not 'id source words', must be refused.
+lacks, and lines that are not 'id source words', must be refused. A
+COMDLG32 of my own, named as NAME=FILE, gives its sentences their line ends,
+which the words of my own write \n.
 
   test_shell_helps.py TOOLS_DIR HELPS
 """
@@ -84,6 +86,22 @@ def main():
             handle.write(pe_of({6: {274: strings({2: "Another."})}}))
         if run(tool, "rc", helps, out, shell32, explorer) == 0:
             failures.append("a SHELL32 without string 4369 was taken")
+        # COMDLG32's sentences: a line's end written \n, a file named by its source.
+        comdlg32 = os.path.join(scratch, "COMDLG32.DLL")
+        with open(comdlg32, "wb") as handle:
+            handle.write(pe_of({6: {70: strings({7: "There is none.\nInstall one."})}}))
+        with open(helps, "w", encoding="ascii") as handle:
+            handle.write("1111 COMDLG32:1111 No printer.\\nAdd one.\n"
+                         "1112 - Mine, \\ kept.\n")
+        ours = table(out) if run(tool, "rc", helps, out) == 0 else None
+        if ours != {1111: "No printer.\\nAdd one.", 1112: "Mine, \\\\ kept."}:
+            failures.append("our sentences: %r" % ours)
+        made = run(tool, "rc", helps, out, "COMDLG32=" + comdlg32) == 0
+        theirs = table(out) if made else None
+        if theirs != {1111: "There is none.\\nInstall one.", 1112: "Mine, \\\\ kept."}:
+            failures.append("COMDLG32's sentences: %r" % theirs)
+        if run(tool, "rc", helps, out, "OTHER=" + comdlg32) == 0:
+            failures.append("a file of no source was taken")
         for bad in ("1 EXPLORER:800\n", "1 - Mine.\n1 - Again.\n", "1 OTHER:800 Mine.\n",
                     "0 - Mine.\n", "x - Mine.\n", "2 - Tab\there.\n"):
             with open(helps, "w", encoding="ascii") as handle:
