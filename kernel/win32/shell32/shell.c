@@ -222,14 +222,17 @@ static bool program_in(const char *folder, const char *name, char *result, uint3
     return program_at(base, result, missed);
 }
 
-/* @p name as a program in @p folder, then in each folder PATH names, in its order. */
-static bool search_program(const char *folder, const char *name, char *result, uint32_t *missed)
+/* @p name as a program in each of @p folders, then in each folder PATH names, in its order. */
+static bool search_program(const char *const *folders, uint32_t count, const char *name,
+                           char *result, uint32_t *missed)
 {
     static char path[SEARCH_PATH_MAX];
     static char entry[FILE_PATH_MAX];
 
-    if (program_in(folder, name, result, missed)) {
-        return true;
+    for (uint32_t index = 0; index < count; index++) {
+        if (program_in(folders[index], name, result, missed)) {
+            return true;
+        }
     }
     if (!kernel32_environment_value("PATH", path, sizeof(path))) {
         return false;
@@ -279,7 +282,9 @@ static uint32_t find_for_empty(const char *directory, char *result)
         thread_set_last_error(ERROR_FILE_NOT_FOUND);
         return SE_ERR_FNF;
     }
-    if (search_program(folder, "", result, &missed)) {
+    const char *const folders[] = {folder};
+
+    if (search_program(folders, 1, "", result, &missed)) {
         thread_set_last_error(missed == 0 ? ERROR_BAD_PATHNAME : ERROR_FILE_NOT_FOUND);
         return FOUND_EXECUTABLE;
     }
@@ -473,6 +478,31 @@ static bool is_folder(const char *full)
  * below a directory that is not there too (missing_dir), SE_ERR_NOASSOC for
  * a file no class takes and a verb its class lacks (noclass, noverb).
  */
+/*
+ * A program named with no extension, the program extensions added in their
+ * order: a name with a folder in that folder alone; a bare name in
+ * lpDirectory or else the current folder, then the system and Windows
+ * folders and PATH's, where CreateProcessA looks for a bare name
+ * (73:4-27). PROVISIONAL: ShellExecuteA's own search was not measured, only
+ * FindExecutableA's extensions (Q98REG), that Windows 95's Run starts
+ * "regedit", and that a bare name it cannot find fails as a missing program
+ * does (97R).
+ */
+static bool shell_program(const char *name, const char *directory, char *result)
+{
+    const char *const folders[] = {directory[0] != '\0' ? directory : process_current_directory(),
+                                   K32_SYSTEM_DIRECTORY, K32_WINDOWS_DIRECTORY};
+    uint32_t missed = 0;
+
+    for (const char *at = name; *at != '\0'; at++) {
+        if (*at == '\\' || *at == '/' || *at == ':') {
+            return program_at(name, result, &missed);
+        }
+    }
+
+    return search_program(folders, sizeof(folders) / sizeof(folders[0]), name, result, &missed);
+}
+
 uint32_t shell32_execute(const char *verb, const char *file, const char *parameters,
                          const char *directory, uint32_t show)
 {
@@ -511,11 +541,28 @@ uint32_t shell32_execute(const char *verb, const char *file, const char *paramet
         return answer_of(k32_start_program(file, parameters, directory, (UINT) show));
     }
 
-    if (extension == NULL || process_path_full(file, full, &part) != FilePathOk) {
+    uint32_t attributes = 0;
+
+    if (extension == NULL) {
+        static char program[FILE_PATH_MAX];
+
+        /* A file of that very name is a document no class takes, as before. */
+        if (process_path_full(file, full, &part) == FilePathOk &&
+            volume_exists((uint8_t) full[0]) &&
+            kernel32_served_attributes(full, &attributes) == ERROR_SUCCESS) {
+            return SE_ERR_NOASSOC;
+        }
+        if (!shell_program(file, directory, program)) {
+            return SE_ERR_FNF;
+        }
+        if (libk_strcasecmp(verb, "open") != 0) {
+            return SE_ERR_NOASSOC;
+        }
+        return answer_of(k32_start_program(program, parameters, directory, (UINT) show));
+    }
+    if (process_path_full(file, full, &part) != FilePathOk) {
         return SE_ERR_NOASSOC;
     }
-
-    uint32_t attributes = 0;
 
     if (volume_exists((uint8_t) full[0]) &&
         kernel32_served_attributes(full, &attributes) != ERROR_SUCCESS) {

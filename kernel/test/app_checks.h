@@ -1928,6 +1928,7 @@
 #define APP_SHELLEXEC_QUOTED 0x0008
 #define APP_SHELLEXEC_NO_DIRECTORY 0x0010
 #define APP_SHELLEXEC_ERRORS 0x0020
+#define APP_SHELLEXEC_BARE 0x0040
 
 /* gui.folder_keys: SHELL.EXE's folder windows worked with the keys (ADR-227). */
 #define APP_FOLDER_KEYS_BROWSE 0x0001

@@ -14232,11 +14232,21 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # gui.shell_execute's C:: the shell disk, and a copy of the fixture in
+    # C:\WINDOWS that a name alone starts.
+    file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/shell_execute.txt"
+        CONTENT "include ${shell_manifest}\ndir WINDOWS\nfile WINDOWS\\SHELLKID.EXE ${gui_shell_execute_fixture}\n"
+        @ONLY)
+    forever95_build_disk(
+        NAME shell_execute
+        MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/shell_execute.txt"
+        FILES "${shell_manifest}" ${shell_disk_sources} "${gui_shell_execute_fixture}"
+        OUT_VARIABLE shell_execute_disk)
     forever95_add_qemu_test(
         NAME gui.shell_execute
         APP "${gui_shell_execute_fixture}"
         SYSTEM c_drive
-        LIBRARIES "${shell_disk}"
+        LIBRARIES "${shell_execute_disk}"
         TIMEOUT 30
         LABELS "gui;component"
         EXPECT
@@ -14249,6 +14259,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: shellexec_quoted PASS"
             "CHECK: shellexec_no_directory PASS"
             "CHECK: shellexec_errors PASS"
+            "CHECK: shellexec_bare PASS"
+            "LOADED: C:\\WINDOWS\\SHELLKID.EXE"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"

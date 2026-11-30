@@ -14,7 +14,9 @@
  * document that is not there, a file no class takes, and a verb a program
  * has not, each with the last error Q79SHEX saw; a copy is given its own
  * path in quotes, and one asked to start in a directory that is not there
- * starts in C:\. Started with /child, it is one of those copies: a window
+ * starts in C:\. A copy in C:\WINDOWS starts by its name alone, with no
+ * extension, as Run starts "regedit", and a name alone that no folder has
+ * is not found. Started with /child, it is one of those copies: a window
  * titled with what it was started with, or its whole command line for
  * /child whole, and where, waiting to be closed. It reports in its exit
  * status (ADR-029).
@@ -255,6 +257,13 @@ void mainCRTStartup(void)
         answer("open", UNTAKEN, 0, 0) == SE_ERR_NOASSOC &&
         answer("print", "APP.EXE", 0, 0) == SE_ERR_NOASSOC) {
         checks |= APP_SHELLEXEC_REFUSED;
+    }
+
+    /* A name alone, as Run gives it: the copy in C:\WINDOWS, its .exe added. */
+    title_of("/child bare", directory, expected);
+    if (answer("open", "shellkid", "/child bare", 0) > STARTED_ABOVE &&
+        came_and_closed(expected) && answer("open", "nosuchkid", 0, 0) == SE_ERR_FNF) {
+        checks |= APP_SHELLEXEC_BARE;
     }
 
     /* Q79SHEX exe: the program's own path in quotes, then the parameters, and 0 left. */
