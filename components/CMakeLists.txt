@@ -152,6 +152,14 @@ forever95_build_disk(
     FILES "${CMAKE_SOURCE_DIR}/tests/disks/w95t_rev.txt"
           "${CMAKE_SOURCE_DIR}/tests/disks/w95t_standin.txt"
     OUT_VARIABLE w95t_windows_disk)
+# FindExecutableA's probe: that disk with a COMMAND.COM in C:\WINDOWS.
+forever95_build_disk(
+    NAME w95t_command
+    MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/w95t_command.txt"
+    FILES "${CMAKE_SOURCE_DIR}/tests/disks/w95t_windows.txt"
+          "${CMAKE_SOURCE_DIR}/tests/disks/w95t_rev.txt"
+          "${CMAKE_SOURCE_DIR}/tests/disks/w95t_standin.txt"
+    OUT_VARIABLE w95t_command_disk)
 # The probes of SHAddToRecentDocs's: that disk with a Recent folder of one shortcut.
 forever95_build_disk(
     NAME w95t_recent

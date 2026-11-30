@@ -1,0 +1,4 @@
+# The Folder class's open command as the reference machine held it, which
+# FindExecutableA("") names when no program is found (Q98REG's nopath; the
+# command as Q98SHL3's rvt lines read it).
+CR|Folder\shell\open\command||1|433A5C57494E444F57535C4578706C6F7265722E657865202F69646C6973742C25492C254C00

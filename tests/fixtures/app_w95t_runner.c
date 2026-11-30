@@ -15,6 +15,8 @@
  * Lines after the first set registry values before the probe starts, the
  * state the reference machine was in when the probe ran there:
  * "reg ROOT|KEY|NAME|TYPE|HEX", ROOT one of CU, LM and CR, HEX the data.
+ * Lines "env NAME=VALUE" set variables in this program's own environment,
+ * which the probe inherits as it inherited TSTRUN's there.
  *
  * Built with RUNNER_SHELL it runs the probe under our shell, as the probes of
  * the reference's copy B ran under Explorer (ADR-222): SHELL.EXE starts first
@@ -86,6 +88,8 @@ __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 __declspec(dllimport) void *__stdcall LoadLibraryA(const char *lpLibFileName);
 __declspec(dllimport) void *__stdcall GetProcAddress(void *hModule, const char *lpProcName);
+__declspec(dllimport) int __stdcall SetEnvironmentVariableA(const char *lpName,
+                                                          const char *lpValue);
 
 #ifdef RUNNER_SHELL
 __declspec(dllimport) int __stdcall TerminateProcess(void *hProcess, unsigned int uExitCode);
@@ -123,7 +127,7 @@ typedef long(__stdcall *RegCloseKeyFn)(void *hKey);
 
 /* What the runner ends with when it cannot start the probe: the error, marked. */
 #define RUNNER_NO_START 0xF9500000UL
-/* And when a registry line cannot be set: its number, marked. */
+/* And when a registry or environment line cannot be set: its number, marked. */
 #define RUNNER_NO_PRESET 0xF9510000UL
 
 static const char root[] = "C:\\W95T";
@@ -359,11 +363,26 @@ void mainCRTStartup(void)
         }
     }
 
-    /* The registry lines, each after the NUL that ended the one before. */
+    /* The registry and environment lines, each after the NUL that ended the one before. */
     for (c = text + strlen_of(text) + 1; c < text + got; c += strlen_of(c) + 1) {
         if (c[0] == 'r' && c[1] == 'e' && c[2] == 'g' && c[3] == ' ') {
             number++;
             if (!set_value(c + 4)) {
+                ExitProcess(RUNNER_NO_PRESET | number);
+            }
+        }
+        if (c[0] == 'e' && c[1] == 'n' && c[2] == 'v' && c[3] == ' ') {
+            char *value = c + 4;
+
+            while (*value != '\0' && *value != '=') {
+                value++;
+            }
+            number++;
+            if (*value != '=') {
+                ExitProcess(RUNNER_NO_PRESET | number);
+            }
+            *value++ = '\0';
+            if (!SetEnvironmentVariableA(c + 4, value)) {
                 ExitProcess(RUNNER_NO_PRESET | number);
             }
         }

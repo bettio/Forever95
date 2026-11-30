@@ -11,3 +11,4 @@ GetLastError@0
 ExitProcess@4
 LoadLibraryA@4
 GetProcAddress@8
+SetEnvironmentVariableA@8

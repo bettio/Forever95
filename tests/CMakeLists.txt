@@ -9037,17 +9037,19 @@ if(FOREVER95_GUI)
     # the seven WM_CTLCOLOR answers of DefWindowProcA and DefDlgProcA, with and
     # without DS_3DLOOK, each a system colour's brush; DragQueryFileA,
     # DragQueryPoint and DragFinish on DROPFILES blocks of either layout, in
-    # fixed, moveable and shared memory. Left out until they are built:
+    # fixed, moveable and shared memory; FindExecutableA(""), on a disk with a
+    # COMMAND.COM in C:\WINDOWS, under the reference machine's PATH, with its
+    # Folder class's open command. Left out until it is built:
     # LockWindowUpdate and the DCs while a window is locked (its lines up to
-    # the first time line), and FindExecutableA(""), which reads the folders
-    # of the reference machine's PATH. Replaced: the calls the probe finds
-    # missing, LockWindowUpdate and SHBrowseForFolderA.
+    # the first time line). Replaced: the calls the probe finds missing,
+    # LockWindowUpdate and SHBrowseForFolderA.
     forever95_add_w95t_test(Q98REG
         "78c01b4364256e04770785dc9cc0380fa75809db1a7e37219769e94888313340"
-        DISK w95t
+        DISK w95t_command
+        REGISTRY "${CMAKE_SOURCE_DIR}/tests/disks/w95t_folder_reg.txt"
+        ENVIRONMENT "${CMAKE_SOURCE_DIR}/tests/disks/w95t_path.txt"
         SKIP "\\|env2?\\|" "\\|time\\|p="
              "\\|(pts|pt|px|px2|lk|dc|inv|up|lkd|lkt|absent)\\|"
-             "\\|(fenv|fx|fxr)\\|"
         REPLACE "Q98REG|bind|lock=s|shell=s|found=7|miss=0|first=-"
                 "Q98REG|bind|lock=0|shell=s|found=6|miss=1|first=SHBrowseForFolderA"
         TIMEOUT 60

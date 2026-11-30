@@ -39,6 +39,7 @@
 #define KEY_PATH_MAX 160U
 #define COMMAND_MAX PROCESS_COMMAND_LINE_SIZE
 #define ERROR_NO_ASSOCIATION 1155U
+#define ERROR_BAD_PATHNAME 161U
 
 /* Where Windows 95 keeps HKEY_CLASSES_ROOT: under HKEY_LOCAL_MACHINE. */
 #define CLASSES "SOFTWARE\\Classes\\"
@@ -163,6 +164,139 @@ static bool runs_itself(const char *extension)
     return false;
 }
 
+/* The program extensions, in the order Windows 95's shell tries them (Q98REG's fx lines). */
+static const char *const program_extensions[] = {".pif", ".com", ".exe", ".bat"};
+
+/* What PATH may hold that the search reads; a longer one is read no further. */
+#define SEARCH_PATH_MAX 512U
+
+/*
+ * @p base with each program extension added in turn, the first that is a
+ * file; @p missed counts the tries that found nothing.
+ */
+static bool program_at(const char *base, char *result, uint32_t *missed)
+{
+    static char candidate[FILE_PATH_MAX];
+    static char full[FILE_PATH_MAX];
+    int32_t part;
+
+    for (uint32_t index = 0; index < sizeof(program_extensions) / sizeof(program_extensions[0]);
+         index++) {
+        uint32_t attributes = 0;
+
+        candidate[0] = '\0';
+        if (!append(candidate, sizeof(candidate), base) ||
+            !append(candidate, sizeof(candidate), program_extensions[index])) {
+            return false;
+        }
+        if (process_path_full(candidate, full, &part) == FilePathOk &&
+            volume_exists((uint8_t) full[0]) &&
+            kernel32_served_attributes(full, &attributes) == ERROR_SUCCESS &&
+            (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+            result[0] = '\0';
+            (void) append(result, FILE_PATH_MAX, candidate);
+            return true;
+        }
+        (*missed)++;
+    }
+
+    return false;
+}
+
+/* @p name in @p folder, or the folder's own name for an empty one, as a program. */
+static bool program_in(const char *folder, const char *name, char *result, uint32_t *missed)
+{
+    static char base[FILE_PATH_MAX];
+    size_t length = strlen(folder);
+
+    base[0] = '\0';
+    if (!append(base, sizeof(base), folder)) {
+        return false;
+    }
+    if (name[0] != '\0' &&
+        ((length != 0 && folder[length - 1] != '\\' && !append(base, sizeof(base), "\\")) ||
+         !append(base, sizeof(base), name))) {
+        return false;
+    }
+
+    return program_at(base, result, missed);
+}
+
+/* @p name as a program in @p folder, then in each folder PATH names, in its order. */
+static bool search_program(const char *folder, const char *name, char *result, uint32_t *missed)
+{
+    static char path[SEARCH_PATH_MAX];
+    static char entry[FILE_PATH_MAX];
+
+    if (program_in(folder, name, result, missed)) {
+        return true;
+    }
+    if (!kernel32_environment_value("PATH", path, sizeof(path))) {
+        return false;
+    }
+    for (const char *at = path; *at != '\0';) {
+        size_t length = 0;
+
+        while (at[length] != '\0' && at[length] != ';') {
+            length++;
+        }
+        if (length != 0 && length < sizeof(entry)) {
+            memcpy(entry, at, length);
+            entry[length] = '\0';
+            if (program_in(entry, name, result, missed)) {
+                return true;
+            }
+        }
+        at += length;
+        if (*at == ';') {
+            at++;
+        }
+    }
+
+    return false;
+}
+
+/*
+ * FindExecutableA("") names a folder's own program (Q98REG's fx lines): the
+ * folder lpDirectory names when it is given, else the current one, then each
+ * PATH entry, each tried with the program extensions added to its own name,
+ * so C:\WINDOWS\COMMAND on the path gives C:\WINDOWS\COMMAND.com. With none
+ * of them, the program the Folder class opens folders with. The last error is
+ * what the search leaves: 161, the empty name's own, when the first try finds
+ * a program; 2 after a try that missed; 126 after the Folder class
+ * (PROVISIONAL: why 126).
+ */
+static uint32_t find_for_empty(const char *directory, char *result)
+{
+    static char folder[FILE_PATH_MAX];
+    static char path[KEY_PATH_MAX];
+    static char template_text[COMMAND_MAX];
+    uint32_t missed = 0;
+
+    folder[0] = '\0';
+    if (!append(folder, sizeof(folder),
+                directory[0] != '\0' ? directory : process_current_directory())) {
+        thread_set_last_error(ERROR_FILE_NOT_FOUND);
+        return SE_ERR_FNF;
+    }
+    if (search_program(folder, "", result, &missed)) {
+        thread_set_last_error(missed == 0 ? ERROR_BAD_PATHNAME : ERROR_FILE_NOT_FOUND);
+        return FOUND_EXECUTABLE;
+    }
+    path[0] = '\0';
+    if (!append(path, sizeof(path), CLASSES) ||
+        !append(path, sizeof(path), "Folder\\shell\\open\\command") ||
+        !class_value(path, template_text, sizeof(template_text))) {
+        result[0] = '\0';
+        thread_set_last_error(ERROR_FILE_NOT_FOUND);
+        return SE_ERR_NOASSOC;
+    }
+    command_program(template_text, result, FILE_PATH_MAX);
+    thread_set_last_error(ERROR_MOD_NOT_FOUND);
+
+    return FOUND_EXECUTABLE;
+}
+
 /*
  * Q93FEXE: the name, found in lpDirectory when one is given and in the
  * current folder otherwise, must be there: 2 with the error 2 when it or its
@@ -170,8 +304,8 @@ static bool runs_itself(const char *extension)
  * path in short form; a document 42 with the program its class's open command
  * starts, as the registry spells it, and the last error 0; a name with no
  * extension 31 with the error 2, and one no class takes 31. The result is
- * emptied for any answer but 42. PROVISIONAL: an empty name, which Windows 95
- * answered with 42 and its COMMAND.COM.
+ * emptied for any answer but 42. An empty name is the folder's own
+ * (find_for_empty).
  */
 static uint32_t find_executable(const char *file, const char *directory, char *result)
 {
@@ -186,6 +320,9 @@ static uint32_t find_executable(const char *file, const char *directory, char *r
     int32_t part;
 
     result[0] = '\0';
+    if (file[0] == '\0') {
+        return find_for_empty(directory, result);
+    }
     joined[0] = '\0';
     if (directory[0] != '\0' && !(file[0] != '\0' && (file[1] == ':' || file[0] == '\\'))) {
         if (!append(joined, sizeof(joined), directory) ||

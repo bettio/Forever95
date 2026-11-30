@@ -69,6 +69,12 @@ set(FOREVER95_W95T_REJECT
 #          starts a comment): the state the reference machine's registry was
 #          in, which the probe reads (RecentDocs' values for Q98SHL4). Needs
 #          DISK.
+#   ENVIRONMENT a file of variables the runner sets in its own environment
+#          before the probe starts, each line "NAME=VALUE" ('#' starts a
+#          comment), so the probe inherits them as it did TSTRUN's on the
+#          guest: Windows 95's PATH for Q98REG's FindExecutableA. The file is
+#          read whole, as a PATH's semicolons would split a CMake list. Needs
+#          DISK.
 #   MASK   pairs of a regular expression and text: on both sides, in every
 #          line, what the expression matches becomes the text, after REPLACE.
 #          For a value no rule decides, such as a field Windows 95 left as its
@@ -135,7 +141,7 @@ set(FOREVER95_W95T_OPEN_BRACKET "<F95-OPEN-BRACKET>")
 set(FOREVER95_W95T_CLOSE_BRACKET "<F95-CLOSE-BRACKET>")
 
 function(forever95_add_w95t_test id expected_sha256)
-    cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW;SHELL;PIXELS" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT;RTC;CASCADE;DISK;SLAVE_DRIVE;REGISTRY"
+    cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW;SHELL;PIXELS" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT;RTC;CASCADE;DISK;SLAVE_DRIVE;REGISTRY;ENVIRONMENT"
         "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES;LOCAL_LIBRARIES;LOCAL_WINDOWS;LABELS;DROP_SPANS;DROP_AFTER;INTERLEAVED;FAILED_CHECK;FAULTS"
         ${ARGN})
 
@@ -517,6 +523,9 @@ function(forever95_add_w95t_test id expected_sha256)
     if(DEFINED W95T_REGISTRY AND NOT DEFINED W95T_DISK)
         message(FATAL_ERROR "W95T ${id}: REGISTRY needs DISK, whose runner sets the values")
     endif()
+    if(DEFINED W95T_ENVIRONMENT AND NOT DEFINED W95T_DISK)
+        message(FATAL_ERROR "W95T ${id}: ENVIRONMENT needs DISK, whose runner sets the variables")
+    endif()
     if(DEFINED W95T_SLAVE_DRIVE AND NOT DEFINED W95T_DISK)
         message(FATAL_ERROR "W95T ${id}: SLAVE_DRIVE needs DISK, the C: beside it")
     endif()
@@ -564,6 +573,18 @@ function(forever95_add_w95t_test id expected_sha256)
         endif()
         if(DEFINED W95T_CASCADE)
             string(APPEND run_text "cascade ${W95T_CASCADE}\r\n")
+        endif()
+        if(DEFINED W95T_ENVIRONMENT)
+            file(READ "${W95T_ENVIRONMENT}" environment_text)
+            string(REGEX REPLACE "\r" "" environment_text "${environment_text}")
+            string(REGEX REPLACE "(^|\n)#[^\n]*" "\\1" environment_text "${environment_text}")
+            string(REGEX REPLACE "\n\n+" "\n" environment_text "${environment_text}")
+            string(REGEX REPLACE "^\n+|\n+$" "" environment_text "${environment_text}")
+            if(NOT environment_text STREQUAL "")
+                string(REPLACE "\n" "\r\nenv " environment_text "${environment_text}")
+                string(APPEND run_text "env ${environment_text}\r\n")
+            endif()
+            set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${W95T_ENVIRONMENT}")
         endif()
         file(CONFIGURE OUTPUT "${probe_directory}/RUN.TXT" CONTENT "${run_text}" @ONLY)
         string(TOLOWER "w95t_${id}" disk_name)

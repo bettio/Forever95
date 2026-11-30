@@ -1,0 +1,3 @@
+# The reference machine's PATH, as its AUTOEXEC.BAT left it and TSTRUN
+# passed it on (Q98REG's fenv line).
+PATH=C:\WINDOWS;C:\WINDOWS\COMMAND

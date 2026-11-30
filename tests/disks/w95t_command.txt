@@ -1,0 +1,5 @@
+# The disk FindExecutableA's probe runs on (Q98REG): the W95T disk with its
+# C:\WINDOWS, and a COMMAND.COM there, which a search along the reference
+# machine's PATH finds as C:\WINDOWS\COMMAND with .com added.
+include w95t_windows.txt
+file WINDOWS\COMMAND.COM w95t_standin.txt
