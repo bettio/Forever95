@@ -786,6 +786,11 @@ static BOOL WINAPI color_procedure(HWND box, UINT message, WPARAM wparam, LPARAM
             open_up(state, TRUE);
             SetFocus(GetDlgItem(box, ID_HUE));
         } else if (id == ID_ADD) {
+            /*
+             * The first slot takes the first colour added (99C:94, 105); the
+             * next one each after it, round to the first (PROVISIONAL: no
+             * box added two).
+             */
             state->custom[state->custom_next] = state->current;
             state->custom_next = (state->custom_next + 1) % CUSTOM_COUNT;
             redraw(state, ID_CUSTOM);
