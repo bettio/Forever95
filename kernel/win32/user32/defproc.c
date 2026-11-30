@@ -221,12 +221,10 @@ static uint32_t on_settext(const GuiCall *call, GuiWindow *window, uint32_t hwnd
 /*
  * A control asks its parent how to colour itself, and a parent that does not
  * say gets the 3-D face with window text on it, or the window colour for an
- * edit or a list box. The brush is a system colour's, named as a class brush
- * names one (FOREVER95_CHOICE: there are no GDI brushes yet). A scroll bar
- * gets the halftone brush with the 3-D face and highlight as the DC's
- * colours, the checkerboard a window's own bars have (Wine's rule, which
- * holds while the highlight is the window colour; PROVISIONAL until
- * Q32SBAR).
+ * edit or a list box: the brush GetSysColorBrush answers for that colour,
+ * DefDlgProcA's answer too (Q98REG's cc lines). A scroll bar gets the
+ * halftone brush with the 3-D face and highlight as the DC's colours, the
+ * checkerboard a window's own bars have.
  */
 static uint32_t on_ctlcolor(const GuiCall *call, uint32_t message, uint32_t hdc)
 {
@@ -240,7 +238,7 @@ static uint32_t on_ctlcolor(const GuiCall *call, uint32_t message, uint32_t hdc)
         dc->background_color = gui_system_color(scroll_bar ? GUI_COLOR_BTNHIGHLIGHT : face);
     }
 
-    return scroll_bar ? GUI_HALFTONE_BRUSH : face + 1;
+    return scroll_bar ? GUI_HALFTONE_BRUSH : gui_gdi_system_brush(face);
 }
 
 /*
