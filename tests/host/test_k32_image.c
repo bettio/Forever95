@@ -10,7 +10,6 @@
 #include <string.h>
 
 #include "advapi32_registry.h"
-#include "comdlg32_registry.h"
 #include "format.h"
 #include "gdi32_registry.h"
 #include "k32_image.h"
@@ -269,18 +268,16 @@ static void test_gui_dlls(void)
         "Windows 95's tables: USER32 580 from #1, GDI32 335 from #100, SHELL32 1216 from #2",
         USER32_REGISTRY_ORDINALS == 580 && GDI32_REGISTRY_ORDINAL_BASE == 100 &&
             GDI32_REGISTRY_ORDINALS == 335 && SHELL32_REGISTRY_ORDINAL_BASE == 2 &&
-            SHELL32_REGISTRY_ORDINALS == 1216 && COMDLG32_REGISTRY_ORDINALS == 20 &&
-            ADVAPI32_REGISTRY_ORDINALS == 224);
+            SHELL32_REGISTRY_ORDINALS == 1216 && ADVAPI32_REGISTRY_ORDINALS == 224);
     host_expect("SHELL32's ArrangeWindows is #184 and has no name",
                 shell32_registry_ordinal(Shell32IndexArrangeWindows) == 184 &&
                     !shell32_registry_named(Shell32IndexArrangeWindows) &&
                     shell32_registry_named(Shell32IndexShellAboutA));
     host_expect("GetSystemMetrics is USER32 #289, GetStockObject GDI32 #294, ShellAboutA "
-                "SHELL32 #243, GetFileTitleA COMDLG32 #8, RegCloseKey ADVAPI32 #151",
+                "SHELL32 #243, RegCloseKey ADVAPI32 #151",
                 user32_registry_ordinal(User32IndexGetSystemMetrics) == 289 &&
                     gdi32_registry_ordinal(Gdi32IndexGetStockObject) == 294 &&
                     shell32_registry_ordinal(Shell32IndexShellAboutA) == 243 &&
-                    comdlg32_registry_ordinal(Comdlg32IndexGetFileTitleA) == 8 &&
                     advapi32_registry_ordinal(Advapi32IndexRegCloseKey) == 151);
     host_expect("DispatchMessageA is the one export that is code",
                 user32_registry_user_entry(User32IndexDispatchMessageA) ==

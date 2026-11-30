@@ -25,7 +25,6 @@
 #include "user_startup.h"
 
 #ifdef CONFIG_GUI
-#include "comdlg32.h"
 #include "gdi32.h"
 #include "shell32.h"
 #include "user32.h"
@@ -74,28 +73,29 @@ typedef struct
 #define USER32_BODY(name) [User32Index##name] = (SyscallBody) u32_##name,
 #define GDI32_BODY(name) [Gdi32Index##name] = (SyscallBody) g32_##name,
 #define SHELL32_BODY(name) [Shell32Index##name] = (SyscallBody) sh32_##name,
-#define COMDLG32_BODY(name) [Comdlg32Index##name] = (SyscallBody) cd32_##name,
 
 static const SyscallBody user32_bodies[User32IndexCount] = {USER32_BODIES(USER32_BODY)};
 static const SyscallBody gdi32_bodies[Gdi32IndexCount] = {GDI32_BODIES(GDI32_BODY)};
 static const SyscallBody shell32_bodies[Shell32IndexCount] = {SHELL32_BODIES(SHELL32_BODY)};
-static const SyscallBody comdlg32_bodies[Comdlg32IndexCount] = {COMDLG32_BODIES(COMDLG32_BODY)};
 #endif
 
-/* Without the GUI, the GUI's DLLs hold their IDs but nothing answers to them. */
+/*
+ * Without the GUI, the GUI's DLLs hold their IDs but nothing answers to them;
+ * COMDLG32's never answer.
+ */
 static const SyscallNamespace namespaces[] = {
     {kernel32_bodies, KERNEL32_BODIES_LEN, k32_registry_arg_bytes},
 #ifdef CONFIG_GUI
     {user32_bodies, User32IndexCount, user32_registry_arg_bytes},
     {gdi32_bodies, Gdi32IndexCount, gdi32_registry_arg_bytes},
     {shell32_bodies, Shell32IndexCount, shell32_registry_arg_bytes},
-    {comdlg32_bodies, Comdlg32IndexCount, comdlg32_registry_arg_bytes},
 #else
     {NULL, 0, NULL},
     {NULL, 0, NULL},
     {NULL, 0, NULL},
-    {NULL, 0, NULL},
 #endif
+    /* COMDLG32's, empty for good: its DLL is ring 3 code that enters no body (ADR-237). */
+    {NULL, 0, NULL},
     {advapi32_bodies, Advapi32IndexCount, advapi32_registry_arg_bytes},
 };
 

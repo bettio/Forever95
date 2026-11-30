@@ -1473,35 +1473,6 @@ void user32_update_family(const GuiCall *call, uint32_t hwnd);
  */
 uint32_t user32_register_message(const char *name);
 
-/* What FindTextA keeps of the program's FINDREPLACEA, at the offsets it has there. */
-typedef struct User32FindRequest
-{
-    uint32_t owner;
-    uint32_t flags;
-    uint32_t find_what;
-    uint32_t find_what_length;
-} User32FindRequest;
-
-/**
- * @brief FindTextA's box: made, shown and active, owned by @p request's owner
- *
- * @param address The program's FINDREPLACEA, which every action is written
- *                back into and named by FINDMSGSTRING
- * @return The box, or 0
- */
-uint32_t user32_find_box(const GuiCall *call, uint32_t address, const User32FindRequest *request);
-
-/**
- * @brief Whether a window of the dialog class is a Find box
- */
-bool user32_is_find_box(uint32_t hwnd);
-
-/**
- * @brief The Find box's procedure, a dialog's of the system's own
- */
-uint32_t user32_find_box_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
-                                   uint32_t wparam, uint32_t lparam);
-
 /**
  * @brief The whole text a message box's text control draws, past its title's
  *        128 bytes.

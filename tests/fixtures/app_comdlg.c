@@ -118,6 +118,11 @@ static int check_find(void)
            error[1] == CDERR_DIALOGFAILURE;
 }
 
+/*
+ * This program is a 4.0 one, so its titles are the names the shell shows:
+ * FILE.TXT is "File", its extension registered (86F:11-29); a folder's path
+ * has none, and the 3.x parse refuses it.
+ */
 static int check_title(void)
 {
     char title[16];
@@ -125,14 +130,14 @@ static int check_title(void)
 
     app_fill(title, 'X', sizeof(title));
     CALL(answer[0] = GetFileTitleA("C:\\DIR\\FILE.TXT", title, sizeof(title)));
-    int copied = answer[0] == 0 && app_text_equal(title, "FILE.TXT");
+    int copied = answer[0] == 0 && app_text_equal(title, "File");
 
     app_fill(title, 'X', sizeof(title));
     CALL(answer[1] = GetFileTitleA("C:\\DIR\\FILE.TXT", title, 4));
     CALL(answer[2] = GetFileTitleA("C:\\DIR\\", title, sizeof(title)));
     CALL(answer[3] = GetFileTitleA("C:\\DIR\\FILE.TXT", 0, 0));
 
-    return copied && answer[1] == 9 && title[0] == 'X' && answer[2] == -1 && answer[3] == 9;
+    return copied && answer[1] == 5 && title[0] == 'X' && answer[2] == -1 && answer[3] == 5;
 }
 
 void mainCRTStartup(void)

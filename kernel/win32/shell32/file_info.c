@@ -90,6 +90,8 @@ typedef struct
     /* A file that is there, given as a folder with SHGFI_USEFILEATTRIBUTES; one not there. */
     bool given_mismatch;
     bool missing;
+    /* Given its attributes, a path whose last element is no name: it shows none. */
+    bool nameless;
 } InfoTarget;
 
 static bool class_value(const char *path, const char *value_name, char *out, size_t size,
@@ -178,6 +180,10 @@ static bool extension_hidden(const InfoTarget *target)
 
 static void display_name(const InfoTarget *target, char *out)
 {
+    if (target->nameless) {
+        out[0] = '\0';
+        return;
+    }
     if (target->kind == InfoDrive) {
         /* No label is read here: " (C:)" with its leading space (PROVISIONAL past C:). */
         out[0] = ' ';
@@ -362,6 +368,28 @@ static bool find_target(const char *path, uint32_t given_attributes, bool use_gi
     target->missing = false;
     char longer[FILE_PATH_MAX];
 
+    /*
+     * Given its attributes, a path is named by its last element as it was
+     * given, after its last backslash, a trailing dot or a slash in it kept;
+     * only "." and ".." are named by the folder they mean. A last element
+     * that is empty or holds a colon, a drive's or a root's, names nothing
+     * (86F:11-29, as GetFileTitleA reads it: "C:" and "C:\" have no name,
+     * "X." is "X.", "A\B/C.TXT" is "B/c", "A:B:C.TXT" none).
+     */
+    const char *given = path + strlen(path);
+
+    while (given != path && given[-1] != '\\') {
+        given--;
+    }
+    bool dots = strcmp(given, ".") == 0 || strcmp(given, "..") == 0;
+
+    bool colon = false;
+
+    for (const char *at = given; *at != '\0'; at++) {
+        colon = colon || *at == ':';
+    }
+    target->nameless = use_given && (given[0] == '\0' || colon);
+
     if (process_path_full(path, target->full, &part) != FilePathOk) {
         thread_set_last_error(ERROR_PATH_NOT_FOUND);
         return false;
@@ -414,6 +442,9 @@ static bool find_target(const char *path, uint32_t given_attributes, bool use_gi
 
     while (last != target->full && last[-1] != '\\') {
         last--;
+    }
+    if (use_given && !dots && !target->nameless && strlen(given) < sizeof(target->name)) {
+        last = given;
     }
     memcpy(target->name, last, strlen(last) + 1);
 

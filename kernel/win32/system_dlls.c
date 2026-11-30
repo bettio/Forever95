@@ -15,7 +15,6 @@
 #include "user_startup.h"
 
 #ifdef CONFIG_GUI
-#include "comdlg32_registry.h"
 #include "gdi32_registry.h"
 #include "shell32_registry.h"
 #include "user32_registry.h"

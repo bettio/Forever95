@@ -177,9 +177,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/win32/user32/user32_registry.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/gdi32/gdi32_registry.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/shell32/shell32_registry.c"
-        "${CMAKE_SOURCE_DIR}/kernel/win32/comdlg32/comdlg32_registry.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/advapi32/advapi32_registry.c"
-        "${CMAKE_SOURCE_DIR}/kernel/win32/comdlg32/file_title.c"
+        "${CMAKE_SOURCE_DIR}/programs/comdlg32/file_title.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_file_title.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/file_path.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_file_path.c"
@@ -339,6 +338,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/components/fat/match.h"
         "${CMAKE_SOURCE_DIR}/programs/init/hive.h"
         "${CMAKE_SOURCE_DIR}/programs/views/icon_layout.h"
+        "${CMAKE_SOURCE_DIR}/programs/comdlg32/file_title.h"
         "${CMAKE_SOURCE_DIR}/programs/shell/link.h"
         "${CMAKE_SOURCE_DIR}/programs/shell/folder_text.h"
         "${CMAKE_SOURCE_DIR}/programs/shell/progman_parse.h"
@@ -373,7 +373,7 @@ if(FOREVER95_HOST_CC)
                 -I "${CMAKE_SOURCE_DIR}/kernel/win32/user32"
                 -I "${CMAKE_SOURCE_DIR}/kernel/win32/gdi32"
                 -I "${CMAKE_SOURCE_DIR}/kernel/win32/shell32"
-                -I "${CMAKE_SOURCE_DIR}/kernel/win32/comdlg32"
+                -I "${CMAKE_SOURCE_DIR}/programs/comdlg32"
                 -I "${CMAKE_SOURCE_DIR}/kernel/win32/advapi32"
                 -I "${CMAKE_SOURCE_DIR}/kernel/io"
                 -I "${CMAKE_SOURCE_DIR}/kernel/component"
@@ -1337,6 +1337,14 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE FOREVER95_APP_SYSCALL_BAD_NAMESPACE_FIXTURE)
 
     forever95_build_pe_fixture(
+        NAME app_syscall_retired_namespace
+        SOURCE app_syscall_bad.c
+        DEF kernel32_exit.def
+        PROFILE minimal
+        DEFINES BAD_SYSCALL_ID=0x4003
+        OUT_VARIABLE FOREVER95_APP_SYSCALL_RETIRED_NAMESPACE_FIXTURE)
+
+    forever95_build_pe_fixture(
         NAME app_syscall_component_call
         SOURCE app_syscall_bad.c
         DEF kernel32_exit.def
@@ -2161,12 +2169,14 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # An ID nothing answers to stops the program, whether it is past the end
     # of KERNEL32's functions or in a namespace with none (0x6000: USER32,
-    # GDI32, SHELL32, COMDLG32 and ADVAPI32 own the five before it). So does the startup
+    # GDI32, SHELL32, COMDLG32 and ADVAPI32 own the five before it), COMDLG32's
+    # included, which its synthetic DLL's FindTextA once entered at 0x4003 and
+    # nothing does since the DLL is ring 3 code (ADR-237). So does the startup
     # code's callback return when the kernel made no call into the program:
     # there is nothing to go back to. So does a native component's call
     # (0xE000, ADR-176), which no Win32 program may make. Returning from the
-    # gate would let the program exit normally, so APP_EXIT: fails all four.
-    foreach(variant IN ITEMS bad_id bad_namespace stray_return component_call)
+    # gate would let the program exit normally, so APP_EXIT: fails all five.
+    foreach(variant IN ITEMS bad_id bad_namespace retired_namespace stray_return component_call)
         if(variant STREQUAL "bad_id")
             set(fixture "${FOREVER95_APP_SYSCALL_BAD_ID_FIXTURE}")
             set(reason "APP: fault syscall 00000FFF")
@@ -2176,6 +2186,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         elseif(variant STREQUAL "component_call")
             set(fixture "${FOREVER95_APP_SYSCALL_COMPONENT_CALL_FIXTURE}")
             set(reason "APP: fault syscall 0000E000")
+        elseif(variant STREQUAL "retired_namespace")
+            set(fixture "${FOREVER95_APP_SYSCALL_RETIRED_NAMESPACE_FIXTURE}")
+            set(reason "APP: fault syscall 00004003")
         else()
             set(fixture "${FOREVER95_APP_SYSCALL_BAD_NAMESPACE_FIXTURE}")
             set(reason "APP: fault syscall 00006000")
@@ -9044,19 +9057,18 @@ if(FOREVER95_GUI)
 
     # FindTextA and ReplaceTextA (Q86FIND, Q86CDLG.EXE /find): the boxes with a
     # hook, their flags and controls, what they send their owner, and the
-    # structures they refuse; and GetFileTitleA for a 4.0 program. Replaced:
-    # the reference machine's Recent folder and Explorer keys, which a fresh
-    # disk and registry lack; ChooseColorA and ChooseFontA, not built yet.
-    # Left out: GetFileTitleA's lines, still the kernel's 3.x parse; a
-    # DM_GETDEFID Windows 95 sends the box inside FindTextA once it is shown,
-    # from a part the hook does not trace (PROVISIONAL), with the program's own
-    # readout of it. Masked: the hook's count of the messages, which the
-    # left-out ones shift; the handle WM_NCACTIVATE names; the pictures and
-    # the times.
+    # structures they refuse; and GetFileTitleA for a 4.0 program, the names
+    # the shell shows. Replaced: the reference machine's Recent folder and
+    # Explorer keys, which a fresh disk and registry lack; ChooseColorA and
+    # ChooseFontA, not built yet. Left out: a DM_GETDEFID Windows 95 sends the
+    # box inside FindTextA once it is shown, from a part the hook does not
+    # trace (PROVISIONAL), with the program's own readout of it. Masked: the
+    # hook's count of the messages, which the left-out ones shift; the handle
+    # WM_NCACTIVATE names; the pictures and the times.
     forever95_add_w95t_test(Q86FIND
         "eddebcff466b86ab9fe7ad9af9ab9dbcacd38928c5702bc3ec89ffb2d0a75a87"
         DISK w95t
-        SKIP "\\|env2?\\|" "\\|gft\\|" "\\|hk\\|c=[a-z0-9]+\\|i=[0-9]+\\|m=0x00000400\\|"
+        SKIP "\\|env2?\\|" "\\|hk\\|c=[a-z0-9]+\\|i=[0-9]+\\|m=0x00000400\\|"
         REPLACE "|color=1|font=1|" "|color=0|font=0|"
                 "Q86FIND|recent|n=1|over=0" "Q86FIND|recent|n=0|over=0"
                 "|docs|f=start|had=1|n=2|over=0" "|docs|f=start|had=0|n=0|over=0"

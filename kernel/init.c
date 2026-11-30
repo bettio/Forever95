@@ -28,7 +28,7 @@
 #include "multiboot1.h"
 #include "paging.h"
 #ifdef CONFIG_GUI
-#include "comdlg32.h"
+#include "comdlg32_image.h"
 #endif
 #include "panic.h"
 #include "physmap.h"

@@ -442,9 +442,6 @@ if(FOREVER95_GUI)
         kernel/win32/shell32/unnamed.c
         kernel/win32/shell32/run.c
         kernel/win32/shell32/exit.c
-        kernel/win32/comdlg32/comdlg32_registry.c
-        kernel/win32/comdlg32/dialogs.c
-        kernel/win32/comdlg32/file_title.c
         kernel/win32/user32/bitmap.c
         kernel/win32/user32/region.c
         kernel/win32/user32/update.c
@@ -470,7 +467,6 @@ if(FOREVER95_GUI)
         kernel/win32/user32/menu_window.c
         kernel/win32/user32/menu_info.c
         kernel/win32/user32/edit_menu.c
-        kernel/win32/user32/find_box.c
         kernel/win32/user32/message_box.c
         kernel/win32/user32/message.c
         kernel/win32/user32/paint.c
@@ -508,7 +504,6 @@ if(FOREVER95_GUI)
         kernel/input
         kernel/win32/gdi32
         kernel/win32/shell32
-        kernel/win32/comdlg32
         kernel/win32/user32
         "${FOREVER95_GENERATED_DIR}")
     add_dependencies(forever95_core gfx_font gfx_icons)

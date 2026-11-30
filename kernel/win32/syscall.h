@@ -21,7 +21,9 @@ extern "C" {
  * (PRABI-1 §14): KERNEL32 from 0x0000, USER32 from 0x1000, GDI32 from
  * 0x2000, SHELL32 from 0x3000, COMDLG32 from 0x4000 and ADVAPI32 from
  * 0x5000. A build without the GUI answers KERNEL32's and ADVAPI32's; the
- * other four keep their IDs, with nothing behind them.
+ * other four keep their IDs, with nothing behind them. COMDLG32's is empty
+ * in every build, and never given to anything else: the DLL is ring 3 code
+ * (ADR-237).
  */
 #define SYSCALL_NAMESPACE_SIZE 0x1000U
 

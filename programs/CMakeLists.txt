@@ -139,8 +139,9 @@ forever95_build_program(
     EXPORTS comdlg32.def
     IMAGE_BASE 0x7FE90000
     ENTRY _DllMain@12
-    SOURCES comdlg32.c open_box.c print.c find.c
-    IMPORTS kernel32.def user32.def gdi32.def
+    SOURCES comdlg32.c open_box.c print.c find.c file_title.c
+    IMPORTS kernel32.def user32.def gdi32.def shell32.def
+    HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/comdlg32/file_title.h"
     RESOURCES "${comdlg32_resources}"
     RESOURCE_INPUTS ${comdlg32_icons}
     OUT_VARIABLE comdlg32_library)

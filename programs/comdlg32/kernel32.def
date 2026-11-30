@@ -25,3 +25,4 @@ lstrlenA@4
 FindResourceA@12
 LoadResource@8
 LockResource@4
+GetModuleHandleA@4
