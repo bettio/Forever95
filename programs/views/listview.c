@@ -92,6 +92,7 @@
 #define WM_RBUTTONDOWN 0x0204U
 #define WM_RBUTTONUP 0x0205U
 #define DLGC_WANTARROWS 0x0001U
+#define DLGC_WANTCHARS 0x0080U
 #define VK_LEFT 0x25U
 #define VK_UP 0x26U
 #define VK_RIGHT 0x27U
@@ -1055,13 +1056,17 @@ static BOOL starts_with(const char *text, const char *start, int length)
  * A typed key: a first one finds the next item after the focused one that
  * starts with it ("F" from F01 to F02); one within the time-out extends the
  * search from the focused item ("F2" to F20); one that finds nothing leaves
- * the selection where it is (SW8:8-19).
+ * the selection where it is (SW8:8-19). The same letter again within the
+ * time-out goes on to the next item it starts (99K:244-252: "l", "l" from
+ * Lock to Long File Name).
  */
 static void type_ahead(ListView *list, char key)
 {
     DWORD now = GetTickCount();
     BOOL extending = list->typed_length > 0 && now - list->typed_at < TYPE_AHEAD_MS &&
                      list->typed_length < TYPE_AHEAD_TEXT - 1;
+    BOOL repeated = TRUE;
+    int length;
     int from;
 
     if (!extending) {
@@ -1070,11 +1075,15 @@ static void type_ahead(ListView *list, char key)
     list->typed[list->typed_length++] = key;
     list->typed[list->typed_length] = '\0';
     list->typed_at = now;
-    from = list->focused < 0 ? 0 : extending ? list->focused : list->focused + 1;
+    for (int at = 1; at < list->typed_length; at++) {
+        repeated = repeated && (list->typed[at] | 0x20) == (list->typed[0] | 0x20);
+    }
+    length = extending && repeated ? 1 : list->typed_length;
+    from = list->focused < 0 ? 0 : extending && !repeated ? list->focused : list->focused + 1;
     for (int step = 0; step < list->count; step++) {
         int index = (from + step) % list->count;
 
-        if (starts_with(list->items[index].text, list->typed, list->typed_length)) {
+        if (starts_with(list->items[index].text, list->typed, length)) {
             choose(list, index);
             ensure_visible(list, index);
             return;
@@ -1753,8 +1762,9 @@ static LRESULT WINAPI list_procedure(HWND window, UINT message, WPARAM wparam, L
             }
         }
         return 0;
+    /* Typed letters too, for the type-ahead, inside a dialog (99K:229-252: the Open box's list). */
     case WM_GETDLGCODE:
-        return DLGC_WANTARROWS;
+        return DLGC_WANTARROWS | DLGC_WANTCHARS;
     case WM_LBUTTONDOWN:
     case WM_RBUTTONDOWN: {
         int x = (short) (lparam & 0xFFFF);

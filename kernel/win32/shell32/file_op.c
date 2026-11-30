@@ -439,12 +439,16 @@ typedef enum
     BoxReadOnly
 } op_box_t;
 
-/* The headlines a program's or a read-only file's box has, one shown (SHOTSB5 B16, B17). */
-#define SPECIAL_DELETE 12291U
+/*
+ * The headlines a file's box has, one shown: a file sent to the Recycle Bin, a
+ * read-only file, a system file, a program, a file deleted (SHOTSB5 B16, B17;
+ * 99K:198-219, the Open box's Delete: 12291 is the Recycle Bin's).
+ */
+#define SPECIAL_RECYCLE 12291U
 #define SPECIAL_READ_ONLY 12292U
 #define SPECIAL_SYSTEM 12293U
 #define SPECIAL_PROGRAM 12294U
-#define SPECIAL_RECYCLE 12295U
+#define SPECIAL_DELETE 12295U
 #define SPECIAL_ICON 12304U
 /* Its buttons go this far below the headline shown, and the box ends this far below them. */
 #define SPECIAL_BUTTONS_BELOW 12
@@ -504,6 +508,7 @@ static uint32_t confirm(const OpState *state, op_box_t kind, bool recycle, const
     int16_t cy = 85;
     uint32_t picture = GfxIconDocument;
     bool four = kind == BoxProgram || kind == BoxReadOnly;
+    bool template_1011 = four || kind == BoxFile;
 
     char number[12] = "";
     const char *const question = recycle ? CONFIRM_RECYCLE_IT : CONFIRM_DELETE_IT;
@@ -542,30 +547,39 @@ static uint32_t confirm(const OpState *state, op_box_t kind, bool recycle, const
     uint32_t count_items = 0;
     uint32_t hidden = 0;
     uint32_t icon_item = 0;
-    uint32_t headline = kind == BoxProgram ? SPECIAL_PROGRAM : SPECIAL_READ_ONLY;
+    uint32_t headline = kind == BoxProgram    ? SPECIAL_PROGRAM
+                        : kind == BoxReadOnly ? SPECIAL_READ_ONLY
+                        : recycle             ? SPECIAL_RECYCLE
+                                              : SPECIAL_DELETE;
 
-    if (four) {
+    if (template_1011) {
         /*
-         * A program's or a read-only file's box: the buttons first, the icon,
-         * then five headlines of which only the file's own shows, filled
-         * (SHOTSB5 B16, B17); the others keep their words, their places
-         * unfilled.
+         * A file's box: the buttons first, the icon, then five headlines of
+         * which only the file's own shows, filled (SHOTSB5 B16, B17); the
+         * others keep their words, their places unfilled. A plain file's box
+         * shows Yes and No only, in the last two places, Yes to All and Cancel
+         * hidden where they stand (99K:198-219).
          */
-        items[count_items++] =
-            (User32BoxItem) {"BUTTON", IDYES, 41, buttons_y, 53, 14, 0x00010001U, "&Yes"};
+        items[count_items++] = (User32BoxItem) {"BUTTON", IDYES, four ? 41 : 157, buttons_y,
+                                                53,       14,    0x00010001U,     "&Yes"};
         items[count_items++] = (User32BoxItem) {"BUTTON",    ID_YES_TO_ALL, 99, buttons_y, 53, 14,
                                                 0x00010000U, "Yes to &All"};
-        items[count_items++] =
-            (User32BoxItem) {"BUTTON", IDNO, 157, buttons_y, 53, 14, 0x00010000U, "&No"};
+        items[count_items++] = (User32BoxItem) {"BUTTON", IDNO, four ? 157 : 215, buttons_y,
+                                                53,       14,   0x00010000U,      "&No"};
         items[count_items++] =
             (User32BoxItem) {"BUTTON", IDCANCEL, 215, buttons_y, 53, 14, 0x00010000U, "Cancel"};
+        if (!four) {
+            hidden |= (1U << 1) | (1U << 3);
+        }
         icon_item = count_items;
         items[count_items++] =
             (User32BoxItem) {"STATIC", SPECIAL_ICON, 10, 10, 18, 20, 0x0003U, ""};
         /* One control a statement, in the template's order. */
         /* clang-format off */
-        items[count_items++] = (User32BoxItem) {"STATIC", SPECIAL_DELETE, 41, 10, 220, 28,
-                                                0x00020080U, CONFIRM_DELETE_ONE};
+        items[count_items++] = (User32BoxItem) {"STATIC", SPECIAL_RECYCLE, 41, 10, 220, 28,
+                                                0x00020080U,
+                                                headline == SPECIAL_RECYCLE ? text
+                                                                            : CONFIRM_RECYCLE_ONE};
         items[count_items++] = (User32BoxItem) {"STATIC", SPECIAL_READ_ONLY, 41, 10, 220, 40,
                                                 0x00020080U,
                                                 headline == SPECIAL_READ_ONLY ? text
@@ -576,8 +590,10 @@ static uint32_t confirm(const OpState *state, op_box_t kind, bool recycle, const
                                                 0x00020080U,
                                                 headline == SPECIAL_PROGRAM ? text
                                                                             : CONFIRM_PROGRAM};
-        items[count_items++] = (User32BoxItem) {"STATIC", SPECIAL_RECYCLE, 41, 10, 220, 28,
-                                                0x00020080U, CONFIRM_RECYCLE_ONE};
+        items[count_items++] = (User32BoxItem) {"STATIC", SPECIAL_DELETE, 41, 10, 220, 28,
+                                                0x00020080U,
+                                                headline == SPECIAL_DELETE ? text
+                                                                           : CONFIRM_DELETE_ONE};
         /* clang-format on */
         for (uint32_t index = icon_item + 1; index < count_items; index++) {
             hidden |= items[index].id != headline ? 1U << index : 0U;
@@ -615,7 +631,7 @@ static uint32_t confirm(const OpState *state, op_box_t kind, bool recycle, const
         .icon = user32_icon_from_system_picture(call, picture, 32),
         .default_id = IDYES,
         .focus_id = IDYES,
-        .handler = four ? &special_handler : NULL,
+        .handler = template_1011 ? &special_handler : NULL,
         .context = &headline,
     };
 

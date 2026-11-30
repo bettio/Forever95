@@ -74,6 +74,10 @@ static void test_keys(void)
                 gui_combo_list_key(VK_DOWN, false, true) == GuiComboKeyFlip);
     host_expect("but moves it while down",
                 gui_combo_list_key(VK_DOWN, true, true) == GuiComboKeyMove);
+    host_expect("the extended interface's Up does nothing while the list is not down",
+                gui_combo_list_key(VK_UP, false, true) == GuiComboKeyNone);
+    host_expect("and moves the selection once it is down",
+                gui_combo_list_key(VK_UP, true, true) == GuiComboKeyMove);
     host_expect("End moves it too", gui_combo_list_key(VK_END, false, false) == GuiComboKeyMove);
     host_expect("a letter is not a key", gui_combo_list_key('B', false, false) == GuiComboKeyPass);
     host_expect("nor is Enter", gui_combo_list_key(VK_RETURN, true, false) == GuiComboKeyPass);

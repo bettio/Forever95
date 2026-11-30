@@ -4460,21 +4460,6 @@ BOOL WINAPI u32_SetWindowPos(DWORD hWnd, DWORD hWndInsertAfter, LONG X, LONG Y, 
  * and takes the capture back from it; enabling it only tells it. A disabled child lets the pointer
  * through to its parent, and a disabled top-level window gets none (input.c).
  */
-/* Whether the focus is on the window or one of its children. */
-static bool holds_focus(uint32_t hwnd)
-{
-    GuiWindows *windows = &user32_desktop()->windows;
-
-    for (const GuiWindow *window = user32_window(user32_desktop()->focus); window != NULL;
-         window = gui_window_parent(windows, window)) {
-        if (window->hwnd == hwnd) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
 bool user32_enable_window(const GuiCall *call, uint32_t hwnd, bool enable)
 {
     GuiWindow *window = user32_window(hwnd);
@@ -4489,10 +4474,12 @@ bool user32_enable_window(const GuiCall *call, uint32_t hwnd, bool enable)
     if (!enable) {
         /*
          * Disabling again cancels any mode again, and tells nothing more
-         * (Q19DRAW); the focus leaves a window as it is disabled (Q21MBOX).
+         * (Q19DRAW); the focus leaves a window as it is disabled (Q21MBOX),
+         * but not a control of it: the Open box's list keeps it while
+         * SHELL32's box asks, and has it again after (99K:198-228).
          */
         user32_send(call, hwnd, WM_CANCELMODE, 0, 0, NULL);
-        if (!was_disabled && holds_focus(hwnd)) {
+        if (!was_disabled && state->focus == hwnd) {
             user32_set_focus(call, 0);
         }
         window = user32_window(hwnd);

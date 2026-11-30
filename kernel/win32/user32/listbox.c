@@ -2377,10 +2377,16 @@ static uint32_t on_key_down(const GuiCall *call, uint32_t hwnd, uint32_t vk)
     if (box == NULL) {
         return 0;
     }
-    if (box->combo != 0 &&
-        gui_combo_list_key(vk, user32_combo_dropped(box->combo),
-                           user32_combo_extended_ui(box->combo)) == GuiComboKeyFlip) {
+    gui_combo_key_t combo_key = box->combo != 0
+                                    ? gui_combo_list_key(vk, user32_combo_dropped(box->combo),
+                                                         user32_combo_extended_ui(box->combo))
+                                    : GuiComboKeyPass;
+
+    if (combo_key == GuiComboKeyFlip) {
         user32_combo_flip(call, box->combo);
+        return 0;
+    }
+    if (combo_key == GuiComboKeyNone) {
         return 0;
     }
 

@@ -54,7 +54,9 @@ typedef enum
     /* The list drops, or goes up chosen. */
     GuiComboKeyFlip,
     /* The list's selection moves. */
-    GuiComboKeyMove
+    GuiComboKeyMove,
+    /* Nothing at all: Up on a box with the extended interface, its list not down (99K2:57). */
+    GuiComboKeyNone
 } gui_combo_key_t;
 
 /**

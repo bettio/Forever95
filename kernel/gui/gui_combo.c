@@ -65,6 +65,9 @@ gui_combo_key_t gui_combo_list_key(uint32_t vk, bool dropped, bool extended_ui)
     if (vk == VK_F4 || (extended_ui && !dropped && vk == VK_DOWN)) {
         return GuiComboKeyFlip;
     }
+    if (extended_ui && !dropped && vk == VK_UP) {
+        return GuiComboKeyNone;
+    }
 
     return moves_selection(vk) ? GuiComboKeyMove : GuiComboKeyPass;
 }

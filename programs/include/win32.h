@@ -953,6 +953,16 @@ typedef struct
 #define CSIDL_DESKTOPDIRECTORY 0x0010
 
 __declspec(dllimport) void WINAPI SHAddToRecentDocs(UINT uFlags, const void *pv);
+
+/* The message filters COMDLG32's Open box watches F4 with. */
+typedef HANDLE HHOOK;
+typedef LRESULT(WINAPI *HOOKPROC)(int code, WPARAM wParam, LPARAM lParam);
+
+__declspec(dllimport) HHOOK WINAPI SetWindowsHookExA(int idHook, HOOKPROC lpfn, HINSTANCE hmod,
+                                                      DWORD dwThreadId);
+__declspec(dllimport) BOOL WINAPI UnhookWindowsHookEx(HHOOK hhk);
+__declspec(dllimport) LRESULT WINAPI CallNextHookEx(HHOOK hhk, int nCode, WPARAM wParam,
+                                                    LPARAM lParam);
 __declspec(dllimport) void *WINAPI ILCreateFromPath(const char *pszPath);
 __declspec(dllimport) DWORD WINAPI SHGetFileInfoA(const char *pszPath, DWORD dwFileAttributes,
                                                   SHFILEINFOA *psfi, UINT cbFileInfo,

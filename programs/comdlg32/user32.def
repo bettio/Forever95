@@ -70,3 +70,6 @@ SetWindowLongA@12
 SetWindowPos@28
 MapWindowPoints@16
 wsprintfA
+SetWindowsHookExA@16
+UnhookWindowsHookEx@4
+CallNextHookEx@16

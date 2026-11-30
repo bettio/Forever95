@@ -8882,9 +8882,9 @@ if(FOREVER95_GUI)
             "|tx=20 bytes_modified on Fri" "|tx=20 bytes_last changed Fr")
         set(shots_special_words
             "|i=10|st=0x40020080|ex=0x00000004|tx=Are you sure you want to"
-            "|i=10|st=0x40020080|ex=0x00000004|tx=Delete '%1'?"
+            "|i=10|st=0x40020080|ex=0x00000004|tx=Move '%1' to the Recycle"
             "|i=14|st=0x40020080|ex=0x00000004|tx=Are you sure you want to"
-            "|i=14|st=0x40020080|ex=0x00000004|tx=Move '%1' to the Recycle"
+            "|i=14|st=0x40020080|ex=0x00000004|tx=Delete '%1'?"
             "|tx=The file '%1' is a read-" "|tx='%1' is a read-only file"
             "|tx=The file '%1' is a syste" "|tx='%1' is a system file. W"
             "|tx=The file 'Tool' is a pro" "|tx='Tool' is a program. Wit"
@@ -9080,6 +9080,92 @@ if(FOREVER95_GUI)
              "(\\|shotw\\|f=CD[0-9]+\\|c=[^|]+\\|r=[0-9,]+\\|crc=)0x[0-9A-F]+" "\\1*"
              "(\\|time\\|p=[a-z0-9]+\\|ms=)[0-9]+" "\\1*"
         TIMEOUT 60
+        LABELS win32)
+
+    # The Explorer box's rules (Q99CDLG2, Q99CDLG2.EXE /rules1): Look In
+    # through every place, My Computer and the Desktop with their CDM_
+    # answers, and the default extension under each kind of filter, a type
+    # change, NULL and "", a trailing dot and an unknown extension. Replaced:
+    # how many items the Desktop and My Computer held, and the registry and
+    # Recent of a machine that had been used; ChooseColorA and ChooseFontA,
+    # not built yet. Left out: the views' items in Look In's walk, which
+    # were the reference's own C:\, D: and E:, and the Desktop's Network
+    # Neighborhood, My Briefcase and Online Services, which our shell does
+    # not show; RecentDocs' values. Masked: the probe's timer ticks, the
+    # pictures and the times.
+    forever95_add_w95t_test(Q99CDLG2
+        "8b3ade04bea4afff7a4520c9e3cfbd65e5169ccb0387337f5f6797a4b9cce0c3"
+        DISK w95t_cdlg
+        SKIP "\\|env2?\\|" "\\|docs\\|" "\\|lv[ni]\\|f=lk\\|"
+        REPLACE "|color=1|font=1|" "|color=0|font=0|"
+                "Q99CDLG2|recent|n=1|over=0" "Q99CDLG2|recent|n=0|over=0"
+                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
+                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=0|xv=0|ss=-1|rv=-1"
+                "|sel|f=lk|nm=My Computer|lv=set|i=0|cnt=4|" "|sel|f=lk|nm=My Computer|lv=set|i=0|cnt=1|"
+                "|sel|f=lk|nm=(C:)|lv=set|i=0|cnt=3|" "|sel|f=lk|nm=(C:)|lv=set|i=0|cnt=1|"
+        MASK "(\\|(hk|hki|hkn|hkx|hky|hkr|hkt|fr|own)\\|c=[a-z0-9]+\\|i=)[0-9]+" "\\1*"
+             "(\\|m=NCACTIVATE\\|w=[01]\\|l=)[0-9]+" "\\1*"
+             "(\\|m=WINDOWPOSCHANGING\\|pos=0,0\\|size=[0-9]+,[0-9]+\\|fl=)0x0000000[04]" "\\1*"
+             "(\\|name\\|f=[a-z0-9]+\\|r=)[0-9]+" "\\1*"
+             "(\\|hkr\\|c=[a-z0-9]+\\|i=\\*\\|m=FILEOK\\|w=0x00000000\\|l=)0x[0-9A-F]+" "\\1*"
+             "(\\|ret\\|f=[a-z0-9]+\\|.*\\|ht=)[0-9]+" "\\1*"
+             "(\\|shot\\|f=Q99R[0-9]+\\|)file=[01]\\|crc=0x[0-9A-F]+" "\\1*"
+             "(\\|shotw\\|f=Q99R[0-9]+\\|c=[^|]+\\|r=[0-9,]+\\|crc=)0x[0-9A-F]+" "\\1*"
+             "(\\|time\\|p=[a-z0-9]+\\|ms=)[0-9]+" "\\1*"
+        TIMEOUT 90
+        LABELS win32)
+
+    # The Explorer box's keys (Q99KEYS, Q99CDLG2.EXE /keys): Tab through
+    # every control, the mnemonics, a folder typed, Backspace, the arrows,
+    # Home and End, Enter on a folder, F2, Delete through SHELL32's box, F5
+    # and the type-ahead; held until Shift+F10, whose context menu is not
+    # built yet. Left out: the delete box's statics' words, ours or Windows
+    # 95's (its controls, places and visibility are held), and RecentDocs'
+    # values. Replaced: the registry and Recent of a machine that had been
+    # used; ChooseColorA and ChooseFontA, not built yet. Masked: the probe's
+    # timer ticks, the pictures and the times.
+    forever95_add_w95t_test(Q99KEYS
+        "8b3ade04bea4afff7a4520c9e3cfbd65e5169ccb0387337f5f6797a4b9cce0c3"
+        DISK w95t_cdlg
+        UNTIL_LINE "Q99KEYS|key|f=k1|k=s-f10"
+        SKIP "\\|env2?\\|" "\\|docs\\|" "\\|tx\\|f=k1d\\|" "\\|cts\\|f=k1d\\|d=0\\|i=[4-9]\\|"
+        REPLACE "|color=1|font=1|" "|color=0|font=0|"
+                "Q99KEYS|recent|n=1|over=0" "Q99KEYS|recent|n=0|over=0"
+                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
+        MASK "(\\|(hk|hki|hkn|hkx|hky|hkr|hkt|fr|own)\\|c=[a-z0-9]+\\|i=)[0-9]+" "\\1*"
+             "(\\|m=NCACTIVATE\\|w=[01]\\|l=)[0-9]+" "\\1*"
+             "(\\|m=WINDOWPOSCHANGING\\|pos=0,0\\|size=[0-9]+,[0-9]+\\|fl=)0x0000000[04]" "\\1*"
+             "(\\|name\\|f=[a-z0-9]+\\|r=)[0-9]+" "\\1*"
+             "(\\|ret\\|f=[a-z0-9]+\\|.*\\|ht=)[0-9]+" "\\1*"
+             "(\\|shot\\|f=Q99K[0-9]+\\|)file=[01]\\|crc=0x[0-9A-F]+" "\\1*"
+             "(\\|shotw\\|f=Q99K[0-9]+\\|c=[^|]+\\|r=[0-9,]+\\|crc=)0x[0-9A-F]+" "\\1*"
+             "(\\|time\\|p=[a-z0-9]+\\|ms=)[0-9]+" "\\1*"
+        TIMEOUT 90
+        LABELS win32)
+
+    # Look In's and Files of type's keys (Q99KEYS2, Q99CDLG2.EXE /lookkeys):
+    # Up and Down with each list up and down, F4 from either, Enter, a path
+    # and a pattern typed; held until "d:" is typed, which went to the
+    # reference machine's second disk. Left out: RecentDocs' values.
+    # Replaced: the registry and Recent of a machine that had been used;
+    # ChooseColorA and ChooseFontA, not built yet. Masked: the probe's timer
+    # ticks, the pictures and the times.
+    forever95_add_w95t_test(Q99KEYS2
+        "8b3ade04bea4afff7a4520c9e3cfbd65e5169ccb0387337f5f6797a4b9cce0c3"
+        DISK w95t_cdlg
+        UNTIL_LINE "Q99KEYS2|key|f=k2|k=enter-d"
+        SKIP "\\|env2?\\|" "\\|docs\\|"
+        REPLACE "|color=1|font=1|" "|color=0|font=0|"
+                "Q99KEYS2|recent|n=1|over=0" "Q99KEYS2|recent|n=0|over=0"
+                "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
+        MASK "(\\|(hk|hki|hkn|hkx|hky|hkr|hkt|fr|own)\\|c=[a-z0-9]+\\|i=)[0-9]+" "\\1*"
+             "(\\|m=NCACTIVATE\\|w=[01]\\|l=)[0-9]+" "\\1*"
+             "(\\|m=WINDOWPOSCHANGING\\|pos=0,0\\|size=[0-9]+,[0-9]+\\|fl=)0x0000000[04]" "\\1*"
+             "(\\|name\\|f=[a-z0-9]+\\|r=)[0-9]+" "\\1*"
+             "(\\|shot\\|f=Q99L[0-9]+\\|)file=[01]\\|crc=0x[0-9A-F]+" "\\1*"
+             "(\\|shotw\\|f=Q99L[0-9]+\\|c=[^|]+\\|r=[0-9,]+\\|crc=)0x[0-9A-F]+" "\\1*"
+             "(\\|time\\|p=[a-z0-9]+\\|ms=)[0-9]+" "\\1*"
+        TIMEOUT 90
         LABELS win32)
 
     # The Explorer box with the caller's template and with more than one name

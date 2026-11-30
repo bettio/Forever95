@@ -149,6 +149,7 @@ __declspec(dllimport) long __stdcall RegCloseKey(void *hKey);
 #define SHELL_BIN_EMPTY 0xF01CUL
 /* The static that holds a confirmation box's question. */
 #define BOX_TEXT 12291
+#define BOX_DELETE_TEXT 12295
 
 #define DRIVE_C 2UL
 
@@ -358,13 +359,15 @@ static unsigned long __stdcall answerer(void *parameter)
 
                 caption[0] = '\0';
                 last = box;
-                GetDlgItemTextA(box, BOX_TEXT, answered_text, sizeof(answered_text));
+                /* A file deleted for good is named by its box's last headline. */
+                GetDlgItemTextA(box, shown(box, BOX_DELETE_TEXT) ? BOX_DELETE_TEXT : BOX_TEXT,
+                                answered_text, sizeof(answered_text));
                 GetWindowTextA(box, caption, sizeof(caption));
                 if (begins(caption, "Confirm File Replace")) {
                     replace_seen++;
                     replace_right = replace_laid_out(box);
                 }
-                if (begins(caption, "Confirm File Delete") && GetDlgItem(box, 12292) != 0) {
+                if (begins(caption, "Confirm File Delete") && shown(box, 12292)) {
                     special_seen++;
                     special_right = special_laid_out(box);
                 }
