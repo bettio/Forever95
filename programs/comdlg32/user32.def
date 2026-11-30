@@ -73,3 +73,9 @@ wsprintfA
 SetWindowsHookExA@16
 UnhookWindowsHookEx@4
 CallNextHookEx@16
+CreatePopupMenu@0
+AppendMenuA@16
+SetMenuDefaultItem@12
+TrackPopupMenu@28
+DestroyMenu@4
+GetKeyState@4

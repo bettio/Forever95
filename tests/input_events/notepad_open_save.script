@@ -1,0 +1,39 @@
+# Windows 95's Notepad started with no file opens C:\NOTE.TXT through File,
+# Open's Explorer-style box (Alt+F, O; the name typed; Enter), takes "ok"
+# at its start, and saves it over itself through File, Save As (Alt+F, A;
+# the name typed; Enter; Y to the replace prompt); the test then closes it,
+# and the program run after it reads the file back.
+down alt
+tap f
+up alt
+tap o
+wait 3000
+tap n
+tap o
+tap t
+tap e
+tap dot
+tap t
+tap x
+tap t
+tap ret
+wait 3000
+tap o
+tap k
+down alt
+tap f
+up alt
+tap a
+wait 3000
+tap n
+tap o
+tap t
+tap e
+tap dot
+tap t
+tap x
+tap t
+tap ret
+wait 2000
+tap y
+wait 2000

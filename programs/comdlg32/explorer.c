@@ -147,6 +147,10 @@
 #define ODS_COMBOBOXEDIT_FLAG 0x1000U
 #define NM_DBLCLK_CODE ((UINT) -3)
 #define NM_RETURN_CODE ((UINT) -4)
+#define NM_RCLICK_CODE ((UINT) -5)
+#define WM_CONTEXTMENU_MESSAGE 0x007B
+#define TPM_RIGHTBUTTON 0x0002U
+#define VK_SHIFT_KEY 0x10
 #define VK_BACK 0x08
 #define VK_F5 0x74
 
@@ -811,9 +815,11 @@ static void move_to(ExplorerBox *state, int place, const char *folder)
     }
     if (state->ready) {
         tell_hook(state, CDN_FOLDERCHANGE);
+        /* Selected whole, as the dialog's focus selects an edit, so that typing replaces it. */
         if (state->first_name) {
             state->first_name = FALSE;
             SetDlgItemTextA(state->box, EDT1_ID, state->edit_shown);
+            SendDlgItemMessageA(state->box, EDT1_ID, EM_SETSEL, 0, -1);
         }
         /*
          * CDN_SELCHANGE comes from the queue, after whatever moved the box has
@@ -969,6 +975,8 @@ static void selection_changed(ExplorerBox *state)
     tell_hook(state, CDN_SELCHANGE);
 }
 
+static void context_menu(ExplorerBox *state, BOOL keyboard);
+
 static LRESULT WINAPI view_procedure(HWND view, UINT message, WPARAM wparam, LPARAM lparam)
 {
     if (message == WM_NOTIFY) {
@@ -988,6 +996,14 @@ static LRESULT WINAPI view_procedure(HWND view, UINT message, WPARAM wparam, LPA
         }
 
         return SendMessageA(box, WM_NOTIFY, wparam, lparam);
+    }
+    if (message == WM_CONTEXTMENU_MESSAGE) {
+        ExplorerBox *state = box_of(GetParent(view));
+
+        if (state != NULL) {
+            context_menu(state, lparam == (LPARAM) -1);
+        }
+        return 0;
     }
     /* The view hands the focus on to its list (99K:75: Tab lands on SysListView32). */
     if (message == WM_SETFOCUS) {
@@ -2046,6 +2062,196 @@ static BOOL renamed(ExplorerBox *state, const LV_DISPINFO *edited)
     return TRUE;
 }
 
+/* ---- the context menus ---------------------------------------------------------------------- */
+
+/* The item menu's ids, as Windows 95's DefView numbers them (SHOTSE6 E24). */
+#define MENU_SELECT 30719
+#define MENU_OPEN 30814
+#define MENU_PRINT 30815
+#define MENU_QUICK_VIEW 30813
+#define MENU_OPEN_WITH 30812
+#define MENU_CUT 30744
+#define MENU_COPY 30745
+#define MENU_SHORTCUT 30736
+#define MENU_DELETE 30737
+#define MENU_RENAME 30738
+#define MENU_PROPERTIES 30739
+/* The background menu's (unmeasured ids but New ▸ Folder's). */
+#define MENU_REFRESH 30720
+#define MENU_PASTE 30721
+#define MENU_PASTE_SHORTCUT 30722
+#define MENU_NEW_FOLDER 30723
+#define MENU_BACK_PROPERTIES 30724
+#define MENU_LINE_UP 30725
+/* What nothing is behind yet is grayed, as our shell grays it. */
+#define MENU_UNBUILT (MF_STRING | MF_GRAYED)
+
+/*
+ * A file's or a folder's menu (SHOTSE6 E24; 99K:255-275 with Shift: Open
+ * With... too): Select, the default; the verbs; Send To; Cut and Copy;
+ * Create Shortcut, Delete and Rename; Properties.
+ */
+static HMENU item_menu(const BoxItem *item, BOOL shifted)
+{
+    HMENU menu = CreatePopupMenu();
+
+    AppendMenuA(menu, MF_STRING, MENU_SELECT, "Se&lect");
+    SetMenuDefaultItem(menu, MENU_SELECT, FALSE);
+    AppendMenuA(menu, MF_SEPARATOR, 0, 0);
+    AppendMenuA(menu, item->kind == ITEM_FILE ? MF_STRING : MENU_UNBUILT, MENU_OPEN, "&Open");
+    if (item->kind == ITEM_FILE) {
+        AppendMenuA(menu, MENU_UNBUILT, MENU_PRINT, "&Print");
+        if (shifted) {
+            AppendMenuA(menu, MENU_UNBUILT, MENU_OPEN_WITH, "Op&en With...");
+        }
+        AppendMenuA(menu, MENU_UNBUILT, MENU_QUICK_VIEW, "&Quick View");
+    }
+    AppendMenuA(menu, MF_SEPARATOR, 0xFFFF, 0);
+    AppendMenuA(menu, MF_POPUP | MF_GRAYED, (UINT) (DWORD) CreatePopupMenu(), "Se&nd To");
+    AppendMenuA(menu, MF_SEPARATOR, 0, 0);
+    AppendMenuA(menu, MENU_UNBUILT, MENU_CUT, "Cu&t");
+    AppendMenuA(menu, MENU_UNBUILT, MENU_COPY, "&Copy");
+    AppendMenuA(menu, MF_SEPARATOR, 0xFFFF, 0);
+    AppendMenuA(menu, MENU_UNBUILT, MENU_SHORTCUT, "Create &Shortcut");
+    AppendMenuA(menu, MF_STRING, MENU_DELETE, "&Delete");
+    AppendMenuA(menu, MF_STRING, MENU_RENAME, "Rena&me");
+    AppendMenuA(menu, MF_SEPARATOR, 0xFFFF, 0);
+    AppendMenuA(menu, MENU_UNBUILT, MENU_PROPERTIES, "P&roperties");
+
+    return menu;
+}
+
+/*
+ * The list's background (SHOTSE6 E25): View, Arrange Icons and Line up
+ * Icons; Paste and Paste Shortcut; New, Folder there; Properties.
+ */
+static HMENU background_menu(const ExplorerBox *state)
+{
+    HMENU menu = CreatePopupMenu();
+    HMENU views = CreatePopupMenu();
+    HMENU arrange = CreatePopupMenu();
+    HMENU fresh = CreatePopupMenu();
+    BOOL details = (GetWindowLongA(state->list, GWL_STYLE) & LVS_TYPEMASK) == LVS_REPORT;
+
+    AppendMenuA(views, MENU_UNBUILT, 0, "Lar&ge Icons");
+    AppendMenuA(views, MENU_UNBUILT, 0, "S&mall Icons");
+    AppendMenuA(views, MF_STRING | (details ? 0 : MF_CHECKED), COMMAND_LIST, "&List");
+    AppendMenuA(views, MF_STRING | (details ? MF_CHECKED : 0), COMMAND_DETAILS, "&Details");
+    AppendMenuA(menu, MF_POPUP, (UINT) (DWORD) views, "&View");
+    AppendMenuA(menu, MF_SEPARATOR, 0, 0);
+    AppendMenuA(arrange, MENU_UNBUILT, 0, "by &Name");
+    AppendMenuA(menu, MF_POPUP | MF_GRAYED, (UINT) (DWORD) arrange, "Arrange &Icons");
+    AppendMenuA(menu, MENU_UNBUILT, MENU_LINE_UP, "Lin&e up Icons");
+    AppendMenuA(menu, MF_SEPARATOR, 0, 0);
+    AppendMenuA(menu, MENU_UNBUILT, MENU_PASTE, "&Paste");
+    AppendMenuA(menu, MENU_UNBUILT, MENU_PASTE_SHORTCUT, "Paste &Shortcut");
+    AppendMenuA(menu, MF_SEPARATOR, 0, 0);
+    AppendMenuA(fresh, state->place == PLACE_FOLDER ? MF_STRING : MENU_UNBUILT, MENU_NEW_FOLDER,
+                "&Folder");
+    AppendMenuA(menu, MF_POPUP, (UINT) (DWORD) fresh, "Ne&w");
+    AppendMenuA(menu, MF_SEPARATOR, 0, 0);
+    AppendMenuA(menu, MENU_UNBUILT, MENU_BACK_PROPERTIES, "P&roperties");
+
+    return menu;
+}
+
+/*
+ * A new folder, "New Folder" or the first of "New Folder (2)" and on that
+ * is free, listed and its name opened for editing (the toolbar's button and
+ * New > Folder; PROVISIONAL: appended last, as the SHOTSE6 trace saw it).
+ */
+static void new_folder(ExplorerBox *state)
+{
+    char path[BOX_PATH];
+    char name[BOX_TEXT];
+
+    if (state->place != PLACE_FOLDER) {
+        return;
+    }
+    for (int number = 1; number < 100; number++) {
+        if (number == 1) {
+            lstrcpyA(name, "New Folder");
+        } else {
+            wsprintfA(name, "New Folder (%d)", number);
+        }
+        join(path, state->folder, name);
+        if (GetFileAttributesA(path) == 0xFFFFFFFFUL) {
+            break;
+        }
+    }
+    if (!CreateDirectoryA(path, NULL)) {
+        return;
+    }
+    fill_view(state);
+    for (int index = 0; index < state->count; index++) {
+        if (lstrcmpiA(state->items[index].path, path) == 0) {
+            SetFocus(state->list);
+            SendMessageA(state->list, LVM_EDITLABELA, (WPARAM) index, 0);
+            break;
+        }
+    }
+}
+
+/*
+ * A context menu: the selected item's, or the background's, at the pointer
+ * or, from the keyboard, at the focused item's icon's middle (99K:257:
+ * 43,176 for the item at 34,167).
+ */
+static void context_menu(ExplorerBox *state, BOOL keyboard)
+{
+    int index = selected_item(state);
+    POINT at;
+    HMENU menu;
+    int command;
+
+    if (keyboard) {
+        RECT item = {0, 0, 0, 0};
+        int focused = (int) SendMessageA(state->list, LVM_GETNEXTITEM, (WPARAM) -1, LVNI_FOCUSED);
+
+        item.left = LVIR_BOUNDS;
+        if (focused >= 0) {
+            SendMessageA(state->list, LVM_GETITEMRECT, (WPARAM) focused, (LPARAM) &item);
+        }
+        at.x = item.left + 8;
+        at.y = item.top + 8;
+        ClientToScreen(state->list, &at);
+    } else {
+        GetCursorPos(&at);
+    }
+    menu = index >= 0 && index < state->count
+               ? item_menu(&state->items[index], GetKeyState(VK_SHIFT_KEY) < 0)
+               : background_menu(state);
+    command = (int) TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_RIGHTBUTTON | TPM_RETURNCMD, at.x,
+                                   at.y, 0, state->box, NULL);
+    DestroyMenu(menu);
+    switch (command) {
+    case MENU_SELECT:
+        ok_pressed(state);
+        break;
+    case MENU_OPEN:
+        if (index >= 0 && index < state->count) {
+            ShellExecuteA(state->box, "open", state->items[index].path, NULL, state->folder,
+                          SW_SHOWNORMAL);
+        }
+        break;
+    case MENU_DELETE:
+        delete_selection(state);
+        break;
+    case MENU_RENAME:
+        list_key(state, VK_F2);
+        break;
+    case MENU_NEW_FOLDER:
+        new_folder(state);
+        break;
+    case COMMAND_LIST:
+    case COMMAND_DETAILS:
+        SendMessageA(state->box, WM_COMMAND, (WPARAM) command, 0);
+        break;
+    default:
+        break;
+    }
+}
+
 /* ---- CDM_ --------------------------------------------------------------------------------- */
 
 /* A text answered as Windows 95's are: the size needed with the NUL, as much as fits copied. */
@@ -2487,6 +2693,8 @@ static BOOL WINAPI box_procedure(HWND box, UINT message, WPARAM wparam, LPARAM l
                          (LPARAM) state->caller);
         } else if (id == COMMAND_UP) {
             go_up(state);
+        } else if (id == COMMAND_NEW_FOLDER) {
+            new_folder(state);
         } else if (id == COMMAND_DROP_LOOK_IN) {
             SendDlgItemMessageA(box, CMB2_ID, CB_SHOWDROPDOWN, TRUE, 0);
         } else if (id == CMB2_ID && code == CBN_CLOSEUP) {
@@ -2524,6 +2732,10 @@ static BOOL WINAPI box_procedure(HWND box, UINT message, WPARAM wparam, LPARAM l
         if (told->code == LVN_BEGINLABELEDITA) {
             owe_selection(state);
             SetWindowLongA(box, DWL_MSGRESULT, FALSE);
+            return TRUE;
+        }
+        if (told->code == NM_RCLICK_CODE) {
+            context_menu(state, FALSE);
             return TRUE;
         }
         if (told->code == LVN_KEYDOWN) {

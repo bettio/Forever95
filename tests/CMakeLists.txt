@@ -9117,29 +9117,34 @@ if(FOREVER95_GUI)
 
     # The Explorer box's keys (Q99KEYS, Q99CDLG2.EXE /keys): Tab through
     # every control, the mnemonics, a folder typed, Backspace, the arrows,
-    # Home and End, Enter on a folder, F2, Delete through SHELL32's box, F5
-    # and the type-ahead; held until Shift+F10, whose context menu is not
-    # built yet. Left out: the delete box's statics' words, ours or Windows
-    # 95's (its controls, places and visibility are held), and RecentDocs'
-    # values. Replaced: the registry and Recent of a machine that had been
-    # used; ChooseColorA and ChooseFontA, not built yet. Masked: the probe's
-    # timer ticks, the pictures and the times.
+    # Home and End, Enter on a folder, F2, Delete through SHELL32's box, F5,
+    # the type-ahead and Shift+F10's context menu. Left out: the delete box's
+    # statics' words, ours or Windows 95's (its controls, places and
+    # visibility are held), and RecentDocs' values. Replaced: the registry
+    # and Recent of a machine that had been used; ChooseColorA and
+    # ChooseFontA, not built yet. Masked: the context menu's rows with
+    # nothing behind them yet, grayed as our shell grays them; the probe's
+    # timer ticks and its count of paint and pointer messages, the pictures
+    # and the times.
     forever95_add_w95t_test(Q99KEYS
         "8b3ade04bea4afff7a4520c9e3cfbd65e5169ccb0387337f5f6797a4b9cce0c3"
         DISK w95t_cdlg
-        UNTIL_LINE "Q99KEYS|key|f=k1|k=s-f10"
         SKIP "\\|env2?\\|" "\\|docs\\|" "\\|tx\\|f=k1d\\|" "\\|cts\\|f=k1d\\|d=0\\|i=[4-9]\\|"
         REPLACE "|color=1|font=1|" "|color=0|font=0|"
                 "Q99KEYS|recent|n=1|over=0" "Q99KEYS|recent|n=0|over=0"
                 "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
+                "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=-1|xv=-1|ss=-1|rv=-1"
         MASK "(\\|(hk|hki|hkn|hkx|hky|hkr|hkt|fr|own)\\|c=[a-z0-9]+\\|i=)[0-9]+" "\\1*"
              "(\\|m=NCACTIVATE\\|w=[01]\\|l=)[0-9]+" "\\1*"
              "(\\|m=WINDOWPOSCHANGING\\|pos=0,0\\|size=[0-9]+,[0-9]+\\|fl=)0x0000000[04]" "\\1*"
              "(\\|name\\|f=[a-z0-9]+\\|r=)[0-9]+" "\\1*"
              "(\\|ret\\|f=[a-z0-9]+\\|.*\\|ht=)[0-9]+" "\\1*"
+             "(\\|keys\\|f=k1\\|watch=0\\|stray=0\\|nz=)[0-9]+" "\\1*"
              "(\\|shot\\|f=Q99K[0-9]+\\|)file=[01]\\|crc=0x[0-9A-F]+" "\\1*"
              "(\\|shotw\\|f=Q99K[0-9]+\\|c=[^|]+\\|r=[0-9,]+\\|crc=)0x[0-9A-F]+" "\\1*"
              "(\\|time\\|p=[a-z0-9]+\\|ms=)[0-9]+" "\\1*"
+             "(\\|shotmi\\|f=Q99K03\\|m=0\\|i=[0-9]+\\|r=[0-9,]+\\|how=2\\|st=)0x[0-9A-F]+(\\|tx=(&Print|Op&en With\\.\\.\\.|&Quick View|Se&nd To|Cu&t|&Copy|Create &Shortcut|P&roperties)$)"
+             "\\1*\\2"
         TIMEOUT 90
         LABELS win32)
 
@@ -15888,6 +15893,34 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: note_stack_balance PASS"
                 "CHECK: volumes_released PASS"
                 "CHECK: thread_frames PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT ${FOREVER95_W95T_REJECT})
+
+        # Notepad's Open and Save As through COMDLG32's Explorer-style box:
+        # started with no file, it opens C:\NOTE.TXT from the box, takes "ok"
+        # and saves it over itself, the replace prompt answered Yes; the
+        # program run after it reads the file back.
+        forever95_add_qemu_test(
+            NAME gui.notepad_open_save
+            SUITE gui.notepad_file
+            DIRECT
+            APP "${FOREVER95_NOTEPAD_EXE}"
+            NEXT_APP "${FOREVER95_APP_NOTE_CHECK_FIXTURE}"
+            SYSTEM c_drive
+            LIBRARIES "${notepad_disk}"
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/notepad_open_save.script"
+            TIMEOUT 60
+            LABELS "gui;input;notepad;component"
+            EXPECT
+                "COMPONENT: fat ready"
+                "CHECK: volume_offered PASS"
+                "INPUT_READY:"
+                "CHECK: notepad_close_requested PASS"
+                "CHECK: notepad_exited PASS"
+                "CHECK: note_saved PASS"
+                "CHECK: note_stack_balance PASS"
+                "CHECK: volumes_released PASS"
                 "CHECK: gui_released PASS"
                 "TEST_RESULT: PASS"
             REJECT ${FOREVER95_W95T_REJECT})

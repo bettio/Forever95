@@ -7,3 +7,4 @@ SHGetSpecialFolderLocation@12
 SHAddToRecentDocs@8
 ILCreateFromPath@4 @157 NONAME
 SHFileOperationA@4
+ShellExecuteA@24

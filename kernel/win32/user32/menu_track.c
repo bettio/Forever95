@@ -1595,9 +1595,14 @@ static bool send_due_timers(const MenuLoop *loop)
     MSG timer;
     bool sent = false;
 
+    /*
+     * Dispatched as DispatchMessageA would, so that a timer with a TIMERPROC
+     * has it called (99K:255-276: the probe's ticks went on while the Open
+     * box's context menu was up).
+     */
     while (user32_take_due_timer(loop->call, &timer)) {
-        if (timer.hwnd != 0) {
-            user32_send(loop->call, timer.hwnd, WM_TIMER, timer.wParam, timer.lParam, NULL);
+        if (timer.hwnd != 0 || timer.lParam != 0) {
+            (void) user32_dispatch(loop->call, &timer);
             sent = true;
         }
     }
