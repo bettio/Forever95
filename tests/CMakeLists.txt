@@ -16959,6 +16959,17 @@ set_tests_properties(tools.shots_compare PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "shots_compare: PASS")
 
+# The Open box's toolbar in the committed build: every picture its buttons
+# name is drawn in our view strip, the folder windows' strip from picture 15
+# on (programs/CMakeLists.txt cuts it there).
+add_test(NAME tools.open_box_pictures
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_open_box_pictures.py"
+            "${CMAKE_SOURCE_DIR}/programs/shell/art/toolbar.txt" 15
+            "${CMAKE_SOURCE_DIR}/programs/comdlg32/explorer.c")
+set_tests_properties(tools.open_box_pictures PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "open_box_pictures: PASS")
+
 # Where Windows 95's icons and cursors were extracted on this machine, they
 # are checked against their manifest and read as the build will read them.
 if(FOREVER95_WIN95_ASSETS)
