@@ -740,11 +740,24 @@ uint32_t user32_clipboard_owner(void);
  */
 bool user32_clipboard_open(void);
 
+/** @brief How many kinds of window-system object user32_live_kinds names */
+#define USER32_LIVE_KINDS 19
+
+/** @brief One kind of window-system object, and how many of it exist */
+typedef struct User32LiveKind
+{
+    const char *name;
+    uint32_t count;
+} User32LiveKind;
+
 /**
- * @brief How many windows, classes and message queues exist, which an empty
- * desktop has none of
+ * @brief Name every kind of window-system object and how many of it exist,
+ * which an empty desktop has none of
+ *
+ * @param kinds filled with USER32_LIVE_KINDS entries
+ * @return USER32_LIVE_KINDS
  */
-uint32_t user32_live_objects(void);
+size_t user32_live_kinds(User32LiveKind kinds[USER32_LIVE_KINDS]);
 
 /**
  * @brief Call hook each time the desktop has settled, until it returns true

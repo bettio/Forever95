@@ -4403,6 +4403,29 @@ static void run_console_shown_checks(const SuiteContext *context, bool input_fil
 
 #ifdef CONFIG_GUI
 /*
+ * Whether the window system holds nothing. Each kind it still holds is named
+ * first, so that a leak seen once in a loaded run says what leaked.
+ */
+static bool gui_nothing_live(void)
+{
+    User32LiveKind kinds[USER32_LIVE_KINDS];
+    size_t count = user32_live_kinds(kinds);
+    bool nothing = true;
+
+    for (size_t index = 0; index < count; index++) {
+        if (kinds[index].count != 0) {
+            serial_write("GUI_LIVE: ");
+            serial_write(kinds[index].name);
+            serial_write(" ");
+            serial_write_dec(kinds[index].count);
+            serial_putc('\n');
+            nothing = false;
+        }
+    }
+    return nothing;
+}
+
+/*
  * A console's view ends with the console and the program it was made for,
  * as soon as both have gone: nothing else of the run is left to end it.
  */
@@ -6550,7 +6573,7 @@ static void run_fault_then_run_checks(const SuiteContext *context)
 
 #ifdef CONFIG_GUI
     /* A faulted program's windows, classes and queues went with it, unasked. */
-    qemu_test_check("fault_gui_released", user32_live_objects() == 0);
+    qemu_test_check("fault_gui_released", gui_nothing_live());
 #endif
 
     if (next == NULL) {
@@ -8584,7 +8607,7 @@ static void run_gui_status_checks(const SuiteContext *context, const StatusCheck
         check_reaped(context, &process, 1, baseline);
     }
 
-    qemu_test_check("gui_released", user32_live_objects() == 0);
+    qemu_test_check("gui_released", gui_nothing_live());
 }
 
 /*
@@ -8816,7 +8839,7 @@ static void run_gui_foreign_checks(const SuiteContext *context, bool held)
                          sizeof(foreign_owner_checks) / sizeof(foreign_owner_checks[0]),
                          process_exit_code_of(owner));
     check_reaped(context, &owner, 1, baseline);
-    qemu_test_check("gui_released", user32_live_objects() == 0);
+    qemu_test_check("gui_released", gui_nothing_live());
 }
 
 /*
@@ -8870,7 +8893,7 @@ static void run_gui_foreign_stay_checks(const SuiteContext *context, bool held)
     Win32Process *both[] = {mover, owner};
 
     check_reaped(context, both, 2, baseline);
-    qemu_test_check("gui_released", user32_live_objects() == 0);
+    qemu_test_check("gui_released", gui_nothing_live());
 }
 
 /* The boot's program on a console it shows, with its view, run until neither can go on. */
@@ -8933,7 +8956,7 @@ static void finish_shown_program(const SuiteContext *context, Win32Process *prog
     process_end_others(program);
     check_reaped(context, &program, 1, baseline);
     qemu_test_check("objects_released", consoles_live() == 0);
-    qemu_test_check("gui_released", user32_live_objects() == 0);
+    qemu_test_check("gui_released", gui_nothing_live());
 }
 
 /*
@@ -9072,7 +9095,7 @@ static void run_gui_mvp2_checks(const SuiteContext *context, const Mvp2Variant *
     qemu_test_check("mvp2_lower_exited", process_outcome(lower) == ProcessExited);
     report_mvp2_process(lower, overlap_lower_checks, OVERLAP_LOWER_CHECKS_LEN, "mvp2_lower_exit");
     check_reaped(context, &lower, 1, baseline);
-    qemu_test_check("gui_released", user32_live_objects() == 0);
+    qemu_test_check("gui_released", gui_nothing_live());
 }
 
 static const Mvp2Variant mvp2_fixtures = {"mvp2_c", "mvp2_d", 2, false, true, false};
@@ -9207,7 +9230,7 @@ static void run_gui_input_answered(const SuiteContext *context, const char *scen
     qemu_test_check("click_program_exited", process_outcome(process) == ProcessExited);
     process_report_exit(process);
     check_reaped(context, &process, 1, baseline);
-    qemu_test_check("gui_released", user32_live_objects() == 0);
+    qemu_test_check("gui_released", gui_nothing_live());
 }
 
 static void run_gui_input_checks(const SuiteContext *context, const char *scene, bool held,
@@ -9316,7 +9339,7 @@ static void run_gui_notepad_file_checks(const SuiteContext *context)
     process_end_others(NULL);
     qemu_test_check("volumes_released", volumes_live() == 0 && components_live() == 0);
     check_reaped(context, processes, processes[1] != NULL ? 2 : 1, baseline);
-    qemu_test_check("gui_released", user32_live_objects() == 0);
+    qemu_test_check("gui_released", gui_nothing_live());
 }
 
 /*
@@ -9386,7 +9409,7 @@ static void run_gui_notepad_calc_checks(const SuiteContext *context)
     process_report_exit(processes[0]);
     process_report_exit(processes[1]);
     check_reaped(context, processes, 2, baseline);
-    qemu_test_check("gui_released", user32_live_objects() == 0);
+    qemu_test_check("gui_released", gui_nothing_live());
 }
 
 /*
@@ -9419,7 +9442,7 @@ static void run_gui_close_checks(const SuiteContext *context)
     qemu_test_check("close_no_window_left", user32_visible_windows() == 0);
     process_report_exit(process);
     check_reaped(context, &process, 1, baseline);
-    qemu_test_check("gui_released", user32_live_objects() == 0);
+    qemu_test_check("gui_released", gui_nothing_live());
 }
 
 static const StatusCheck click_lower_checks[] = {
@@ -9497,7 +9520,7 @@ static void run_gui_click_activate_checks(const SuiteContext *context, bool held
     report_status_checks(click_upper_checks, CLICK_UPPER_CHECKS_LEN,
                          process_exit_code_of(processes[1]));
     check_reaped(context, processes, 2, baseline);
-    qemu_test_check("gui_released", user32_live_objects() == 0);
+    qemu_test_check("gui_released", gui_nothing_live());
 }
 
 static const StatusCheck clip_first_checks[] = {
@@ -9573,7 +9596,7 @@ static void run_gui_controls_checks(const SuiteContext *context)
     report_status_checks(controls_second_checks, CONTROLS_SECOND_CHECKS_LEN,
                          process_exit_code_of(processes[1]));
     check_reaped(context, processes, 2, baseline);
-    qemu_test_check("gui_released", user32_live_objects() == 0);
+    qemu_test_check("gui_released", gui_nothing_live());
 }
 
 static void run_gui_clipboard_checks(const SuiteContext *context)
@@ -9604,7 +9627,7 @@ static void run_gui_clipboard_checks(const SuiteContext *context)
                          process_exit_code_of(processes[1]));
     check_reaped(context, processes, 2, baseline);
     qemu_test_check("clip_released", user32_clipboard_owner() == 0 && !user32_clipboard_open());
-    qemu_test_check("gui_released", user32_live_objects() == 0);
+    qemu_test_check("gui_released", gui_nothing_live());
 }
 
 /*
@@ -10042,7 +10065,7 @@ static void finish_program(const SuiteContext *context)
 
 #ifdef CONFIG_GUI
     /* Whatever the program left in the window system went with it (ADR-073). */
-    qemu_test_check("gui_released", user32_live_objects() == 0);
+    qemu_test_check("gui_released", gui_nothing_live());
 #endif
 }
 

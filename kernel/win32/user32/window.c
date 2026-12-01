@@ -2743,18 +2743,38 @@ void user32_release_thread(uint32_t tid)
     user32_release_thread_queue(tid);
 }
 
-uint32_t user32_live_objects(void)
+size_t user32_live_kinds(User32LiveKind kinds[USER32_LIVE_KINDS])
 {
     User32Desktop *state = user32_desktop();
+    /* clang-format off: one kind a line, in the order a leak report names them. */
+    const User32LiveKind all[] = {
+        {"windows", gui_window_live(&state->windows)},
+        {"classes", gui_class_live(&state->classes)},
+        {"dcs", gui_dc_live(&state->dcs)},
+        {"gdi", gui_gdi_live(&state->gdi)},
+        {"resources", gui_resources_live(&state->resources)},
+        {"icons", gui_icons_live(&state->icons)},
+        {"menus", gui_menu_live(&state->menus)},
+        {"queues", user32_live_queues()},
+        {"memos", user32_memo_live()},
+        {"listboxes", user32_listbox_live()},
+        {"trees", user32_tree_live()},
+        {"combos", user32_combo_live()},
+        {"saved_bits", user32_saved_bits_live()},
+        {"props", gui_props_count(&state->props)},
+        {"defers", gui_defers_live(&state->defers)},
+        {"hooks", gui_hooks_live(&state->hooks)},
+        {"regions", user32_regions_held()},
+        {"dde", user32_dde_live()},
+        {"shell", user32_shell_live()},
+    };
+    /* clang-format on */
+    _Static_assert(sizeof(all) / sizeof(all[0]) == USER32_LIVE_KINDS, "every kind is named");
 
-    return gui_window_live(&state->windows) + gui_class_live(&state->classes) +
-           gui_dc_live(&state->dcs) + gui_gdi_live(&state->gdi) +
-           gui_resources_live(&state->resources) + gui_icons_live(&state->icons) +
-           gui_menu_live(&state->menus) + user32_live_queues() + user32_memo_live() +
-           user32_listbox_live() + user32_tree_live() + user32_combo_live() +
-           user32_saved_bits_live() + gui_props_count(&state->props) +
-           gui_defers_live(&state->defers) + gui_hooks_live(&state->hooks) + user32_regions_held() +
-           user32_dde_live() + user32_shell_live();
+    for (size_t index = 0; index < USER32_LIVE_KINDS; index++) {
+        kinds[index] = all[index];
+    }
+    return USER32_LIVE_KINDS;
 }
 
 /*
