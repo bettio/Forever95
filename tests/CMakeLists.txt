@@ -8536,16 +8536,15 @@ if(FOREVER95_GUI)
     # Masked: the rectangle of the toolbar's custom draw at prepaint, which
     # COMCTL32 leaves as its stack had it, and the toolbar's checksum, which
     # differs between Windows 95's own runs (run 6's is another). Left out
-    # until they are built: an image list's strip made as a DIB section and
-    # what it blends, and the toolbar's silent show; and, not understood
-    # yet, the mouse move Windows 95 sends as one tip goes and the pointer
-    # stays on the next tool, the parent erased as the toolbar shrinks
-    # (resize), and three tips' ink. In the committed tree the ink, Wine's
-    # fonts here.
+    # until it is built: an image list's strip made as a DIB section and
+    # what it blends; and, not understood yet, the mouse move Windows 95
+    # sends as one tip goes and the pointer stays on the next tool, the
+    # parent's paint here after the toolbar's making (tbmake: erased, never
+    # painted there), the parent erased as the toolbar shrinks (resize), and
+    # three tips' ink. In the committed tree the ink, Wine's fonts here.
     set(q49ccb_skip "\\|env2?\\|" "\\|mouse\\|"
         "\\|ilbm\\|f=0x000000[0-2][0-9]\\|" "\\|pxk?\\|f=(b25|b50|sel|foc|xgrn|xb25)\\|"
-        "\\|t[bs]make\\|[0-9]+\\|[SGDR]\\|"
-        "\\|tt_st\\|0[5-7]\\|[SGR]\\|(SETCURSOR|MOUSEMOVE)\\|"
+        "\\|tt_st\\|0[5-7]\\|[SGR]\\|(SETCURSOR|MOUSEMOVE)\\|" "\\|tbmake\\|2[0-2]\\|[GDR]\\|PAINT\\|"
         "\\|resize\\|[0-9]+\\|[SGDR]\\|(ERASEBKGND|PAINT)\\|" "\\|ink\\|f=(tn1i|ttr|ttl)\\|")
     if(NOT FOREVER95_WIN95_FONTS)
         list(APPEND q49ccb_skip "\\|ink\\|")
@@ -8569,12 +8568,10 @@ if(FOREVER95_GUI)
     # and the thread ACTIVATEAPP names, as for Q48CCA, and the bit 27 its keys
     # carried (rsv=4), as for Q31DLGX. Masked: the rectangles of custom draw
     # at prepaint, which COMCTL32 leaves as its stack had it, all zero here.
-    # Left out until it is built: the tab controls' silent show; and, not
-    # understood yet, the sheet's tab control painted as a page changes (stc
-    # there, other here) and the sheet's parent repainted as it goes
-    # (ps_ok). In the committed tree the ink, Wine's fonts here.
+    # Left out, not understood yet: the sheet's tab control painted as a
+    # page changes (stc there, other here) and the sheet's parent repainted
+    # as it goes (ps_ok). In the committed tree the ink, Wine's fonts here.
     set(q50ccc_skip "\\|env2?\\|" "\\|mouse\\|"
-        "\\|tc_(make|btn|multi|super)\\|[0-9]+\\|[SGDR]\\|"
         "\\|ps_(ctab|cstab|setc)\\|[0-9]+\\|G\\|PAINT\\|(stc|other)\\|"
         "\\|ps_ok\\|[0-9]+\\|[SGDR]\\|(NCPAINT|ERASEBKGND|PAINT)\\|" "\\|ps_ok\\|[0-9]+\\|[SR]\\|GETTEXT\\|")
     if(NOT FOREVER95_WIN95_FONTS)

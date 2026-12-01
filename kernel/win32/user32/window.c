@@ -2347,7 +2347,9 @@ uint32_t user32_create_window(const GuiCall *call, const User32Create *request)
     }
 
     result = 0;
-    if (user32_window(hwnd) != NULL) {
+    window = user32_window(hwnd);
+    if (window != NULL) {
+        window->creating = true;
         user32_send_with(call, hwnd, WM_NCCREATE, 0, &payload, payload_size, NULL, &result);
     }
 
@@ -2388,15 +2390,24 @@ uint32_t user32_create_window(const GuiCall *call, const User32Create *request)
         tell_size(call, hwnd);
     }
 
-    if (user32_window(hwnd) != NULL && (dwStyle & WS_VISIBLE) != 0) {
+    /*
+     * A child that made itself visible while it was made, by its style, is
+     * shown already, and nothing more is told or drawn (the silent show).
+     */
+    window = user32_window(hwnd);
+    if (window != NULL && (dwStyle & WS_VISIBLE) != 0 && !window->visible) {
         if (parent != NULL) {
             show_new_child(call, hwnd);
         } else {
             show(call, hwnd);
         }
     }
+    window = user32_window(hwnd);
+    if (window != NULL) {
+        window->creating = false;
+    }
 
-    return user32_window(hwnd) != NULL ? hwnd : 0;
+    return window != NULL ? hwnd : 0;
 }
 
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -5139,6 +5150,19 @@ static uint32_t set_style(uint32_t hwnd, LONG index, uint32_t value)
             uint32_t style = change.styleNew & ~WS_VISIBLE;
 
             window->style = (style & WS_CHILD) != 0 ? style : style | WS_CLIPSIBLINGS;
+            /*
+             * The silent show (ADR-243): a child that gives itself WS_VISIBLE
+             * while it is made is visible from then on, with nothing told,
+             * invalidated or drawn, and CreateWindowExA shows it no more.
+             * COMCTL32's toolbar does in WM_NCCREATE and its tab control in
+             * WM_CREATE, and Windows 95 erases nothing under them (Q49CCB
+             * tsmake, Q50CCC tc_make). PROVISIONAL outside its making, and for
+             * a top-level window: never measured.
+             */
+            if (window->creating && (style & WS_CHILD) != 0 &&
+                (change.styleNew & WS_VISIBLE) != 0 && !window->visible) {
+                window->visible = true;
+            }
         } else {
             /*
              * Only SetWindowPos moves a window in or out of the topmost band,

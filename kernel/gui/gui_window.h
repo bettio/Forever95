@@ -143,6 +143,8 @@ typedef struct GuiWindow
     char title[GUI_WINDOW_TITLE_SIZE];
     /* WS_VISIBLE: a child is seen only while every window above it is too. */
     bool visible;
+    /* Between its WM_NCCREATE and CreateWindowExA's return (the silent show, ADR-243). */
+    bool creating;
     /* Whether its caption is drawn active: what WM_NCACTIVATE last said. */
     bool active;
     /* A pop-up is told WM_SIZE and WM_MOVE as it is made, not when first shown (Q28DLG, Q28B). */
