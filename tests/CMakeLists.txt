@@ -6855,10 +6855,7 @@ if(FOREVER95_GUI)
 
     # GALLERY, the common controls' gallery, for a person to try, with
     # Windows 95's own COMCTL32 (a local copy only, held to its bytes as
-    # w95t.q48cca has it): its progress and sliders pages are the controls
-    # this kernel holds, its later pages the ones still to come. Two more
-    # images run its own script and stop at checkpoint 1 or 2 (/hold), for
-    # the shots of those pages.
+    # w95t.q48cca has it).
     forever95_local_binary(gallery_comctl32 "sys/COMCTL32.DLL"
         "414ad041beda71f38aadf843b18e994d2a5c1f18d606be4a40c893f971896dca")
     if(gallery_comctl32)
@@ -6869,18 +6866,6 @@ if(FOREVER95_GUI)
             APP "${gallery_exe}"
             LIBRARIES "${gallery_comctl32}"
             INIT)
-        if(shots_runs)
-            foreach(checkpoint IN ITEMS 1 2)
-                forever95_add_hand_image(
-                    NAME hand.gallery_g0${checkpoint}
-                    APP "${gallery_exe}"
-                    ARGS "/auto /hold ${checkpoint}"
-                    LIBRARIES "${gallery_comctl32}"
-                    SYSTEM c_drive)
-                forever95_add_shots_test(NAME gallery_g0${checkpoint}
-                    IMAGE hand.gallery_g0${checkpoint} ${shots_runs})
-            endforeach()
-        endif()
     endif()
 
     # Windows 95's own Notepad, copied by hand into local/ and never
@@ -8602,19 +8587,24 @@ if(FOREVER95_GUI)
 
     # GALLERY, the common controls' gallery, with Windows 95's own COMCTL32 as
     # for Q48CCA: every page, held line for line to its end. Replaced: a
-    # screenshot's file, which needs a file system. Masked: the screenshots'
-    # checksums, which its pixel twin holds in the assets tree, and the
-    # notices' leftovers, as for Q81CCE. Left out until it is built: where
-    # MessageBoxA puts GALLERY's About box (G08).
+    # screenshot's file, which needs a file system; where MessageBoxA puts
+    # GALLERY's About box (G08), two pixels left of Windows 95's (PROVISIONAL:
+    # its centring rule, refitted when REGEDIT's two boxes are measured too).
+    # Masked: the screenshots' checksums, and the notices' leftovers, as for
+    # Q81CCE. Its eight shots are compared with run 3's pictures, which are
+    # Windows 95's own (their CRCs are REF's), in the assets tree
+    # (shots.gallery).
     forever95_add_w95t_test(GALLERY
         "0224a7b4dfb6a9edad0c253726a7e3200c7b0f72f3a5b40c145e25069d65c9e1"
         LOCAL_LIBRARIES "sys/COMCTL32.DLL"
                         "414ad041beda71f38aadf843b18e994d2a5c1f18d606be4a40c893f971896dca"
         LABELS comctl32
         REPLACE "|file=1|" "|file=0|"
+                "|shotw|f=G08|c=#32770|r=164,198,484,324|" "|shotw|f=G08|c=#32770|r=162,198,482,324|"
         MASK ${cc470_notice_masks} "(\\|shotw?\\|f=G0[1-8]\\|.*crc=)0x[0-9A-F]+" "\\1*"
         SKIP "\\|env2?\\|"
-             "\\|shotw\\|f=G08\\|c=#32770\\|"
+        PIXELS
+        SHOTS_RUNS run3
         TIMEOUT 60)
 
     # Q80SHL, SHELL32's unnamed functions and the calls TASKMAN and REGEDIT make
