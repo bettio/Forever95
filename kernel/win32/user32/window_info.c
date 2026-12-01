@@ -526,6 +526,7 @@ DWORD WINAPI u32_SetActiveWindow(DWORD hWnd)
     if (window != NULL && window->owner_tid == call.context.tid && !is_child(window) &&
         hWnd != state->active) {
         user32_activate(&call, hWnd, WA_ACTIVE);
+        user32_focus_activated(&call, hWnd);
     }
 
     gui_gateway_leave(&call);

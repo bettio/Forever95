@@ -5227,6 +5227,23 @@ void WINAPI u32_SwitchToThisWindow(DWORD hWnd, BOOL fAltTab)
     (void) u32_SetForegroundWindow(hWnd);
 }
 
+/*
+ * A window activated by a call takes the focus itself when the focus is not
+ * inside it already: COMCTL32's property sheet, still hidden, takes it
+ * before its first page is made (Q50CCC ps_make: KILLFOCUS p w=s), as
+ * DefDlgProcA gives back only a control the dialog had. PROVISIONAL for a
+ * visible window, and for SetActiveWindow.
+ */
+void user32_focus_activated(const GuiCall *call, uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL && window->owner_tid == call->context.tid &&
+        !within(hwnd, user32_desktop()->focus)) {
+        user32_set_focus(call, hwnd);
+    }
+}
+
 BOOL WINAPI u32_SetForegroundWindow(DWORD hWnd)
 {
     GuiCall call;
@@ -5245,7 +5262,10 @@ BOOL WINAPI u32_SetForegroundWindow(DWORD hWnd)
         const GuiWindow *top = gui_window_root(&user32_desktop()->windows, window);
 
         if (top->hwnd != user32_desktop()->active) {
-            user32_activate(&call, top->hwnd, WA_ACTIVE);
+            uint32_t activated_hwnd = top->hwnd;
+
+            user32_activate(&call, activated_hwnd, WA_ACTIVE);
+            user32_focus_activated(&call, activated_hwnd);
         }
         activated = TRUE;
     }

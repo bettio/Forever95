@@ -571,6 +571,12 @@ bool user32_scroll_track(const GuiCall *call, uint32_t hwnd, uint32_t command, P
 /* Give the keyboard focus to a window of the calling thread. */
 void user32_set_focus(const GuiCall *call, uint32_t hwnd);
 
+/*
+ * Give the focus to a window SetForegroundWindow or SetActiveWindow
+ * activated, when it is the calling thread's and holds no focus yet.
+ */
+void user32_focus_activated(const GuiCall *call, uint32_t hwnd);
+
 /* Take the front of the system's input, if it is for one of the caller's windows. */
 void user32_claim_input(const GuiCall *call, GuiQueue *queue);
 
