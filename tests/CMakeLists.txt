@@ -7786,7 +7786,8 @@ if(FOREVER95_GUI)
     # The menu bar's loop and TrackPopupMenuEx (Q20MENU). Menu handles and the
     # menu window's are Windows 95's own there; one line prints what
     # GetWindowRect(NULL) left on the probe's stack. In the committed tree the
-    # menus' pixel rows are left out: their text is Wine's glyphs.
+    # menus' pixel rows are left out: their text is Wine's glyphs. Its run
+    # takes 7 to 9 seconds, so it has more than the default 10.
     set(q20menu_skip "\\|popup\\|f=edit\\|w=null\\|")
     if(NOT FOREVER95_WIN95_FONTS)
         list(APPEND q20menu_skip "\\|px\\|")
@@ -7798,6 +7799,7 @@ if(FOREVER95_GUI)
                 "0x00000160" "0x00002011" "0x00000154" "0x00002005"
                 "l=0x00000088" "l=0x0000037E"
         SKIP ${q20menu_skip}
+        TIMEOUT 30
         ALSO_CPU 486)
 
     # Menus by level (Q82MENU, run 9): one binary, four entries. What no rule

@@ -8,7 +8,7 @@ Writes BMPs of my own, bottom-up and top-down, and reads them back; compares
 frames that differ in known pixels inside and outside the shot's areas and
 masks; groups the differences into regions with their colour pairs; and lets
 a fake driver whose frames change a set number of times settle, then keeps the
-frames a blinking caret needs. Then a probe's own shots: a trace, a picture
+frames a blinking caret needs, and wait for a pixel's colour. Then a probe's own shots: a trace, a picture
 and a dump of my own, with differences put under windows that overlap, under
 the clock and the pointer, and past the screen's edge; the windows' parts,
 the CRCs (against a CRC-32 computed bit by bit here), the budgets recorded
@@ -136,6 +136,18 @@ def test_settle():
     driver = MaskedDriver(0)
     shots.settled_frames(driver, [(0, 0, 8, 8)], [(0, 0, 1, 1)], keep=False)
     expect("a change under a mask does not keep it waiting", driver.taken == 2)
+
+
+def test_wait_for_pixel():
+    shots.SETTLE_POLL_SECONDS = 0.001
+    driver = FakeDriver(2)
+    expect("a pixel is waited for until it shows its colour",
+           shots.wait_for_pixel(driver, 0, 0, bytes((3, 0, 0)), shots.time.monotonic() + 5)
+           and driver.taken == 3)
+    driver = FakeDriver(2)
+    expect("a colour that never shows ends the wait at the deadline",
+           not shots.wait_for_pixel(driver, 0, 0, bytes((9, 0, 0)),
+                                    shots.time.monotonic() + 0.05))
 
 
 def test_steps_and_budgets():
@@ -300,6 +312,7 @@ def test_trace():
 test_bmp()
 test_differing()
 test_settle()
+test_wait_for_pixel()
 test_steps_and_budgets()
 test_parts()
 test_probe_windows()

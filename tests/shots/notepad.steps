@@ -2,6 +2,7 @@
 # 0,0 and is dragged by its caption to 40,40 and by its corner to 520x360,
 # as SHOTS placed and sized it.
 always 639 479 640 480   # this system's pointer, one pixel there
+until 200 10 000080      # Notepad's caption, active, before it is dragged
 at 200 10
 press
 at 240 50

@@ -282,6 +282,15 @@ class Driver:
         return Frame(*harness.read_ppm(self.screendump_path))
 
 
+def wait_for_pixel(driver, x, y, colour, deadline):
+    """Whether the pixel at @p x, @p y shows @p colour (RGB bytes) before @p deadline."""
+    while driver.frame().pixel(x, y) != colour:
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(SETTLE_POLL_SECONDS)
+    return True
+
+
 def settled_frames(driver, areas, masks, keep=True):
     """Frames once two in a row agree outside the masks, then the caret's window."""
     previous = driver.frame()
@@ -359,6 +368,11 @@ def run(args):
                 driver.type_text(words)
             elif verb == "wait":
                 time.sleep(float(words[0]))
+            elif verb == "until":
+                if not wait_for_pixel(driver, int(words[0]), int(words[1]),
+                                      bytes.fromhex(words[2]), deadline):
+                    print(f"SHOTS_ERROR: line {number}: {words[0]},{words[1]} never {words[2]}")
+                    return 1
             elif verb in ("always", "mask"):
                 (always if verb == "always" else masks).append(tuple(int(w) for w in words))
             elif verb == "shot":
