@@ -8532,11 +8532,11 @@ if(FOREVER95_GUI)
     # runs (run 6's is another). Left out, not understood yet: the mouse move
     # Windows 95 sends as one tip goes and the pointer stays on the next tool,
     # the parent's paint here after the toolbar's making (tbmake: erased, never
-    # painted there), the parent erased as the toolbar shrinks (resize), and
-    # three tips' ink. In the committed tree the ink, Wine's fonts here.
+    # painted there), and the parent erased as the toolbar shrinks (resize). In
+    # the committed tree the ink, Wine's fonts here.
     set(q49ccb_skip "\\|env2?\\|" "\\|mouse\\|"
         "\\|tt_st\\|0[5-7]\\|[SGR]\\|(SETCURSOR|MOUSEMOVE)\\|" "\\|tbmake\\|2[0-2]\\|[GDR]\\|PAINT\\|"
-        "\\|resize\\|[0-9]+\\|[SGDR]\\|(ERASEBKGND|PAINT)\\|" "\\|ink\\|f=(tn1i|ttr|ttl)\\|")
+        "\\|resize\\|[0-9]+\\|[SGDR]\\|(ERASEBKGND|PAINT)\\|")
     if(NOT FOREVER95_WIN95_FONTS)
         list(APPEND q49ccb_skip "\\|ink\\|")
     endif()
