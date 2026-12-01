@@ -930,9 +930,55 @@ static void device_info(GuiGdiBitmapInfo *info, uint32_t width, uint32_t height,
 }
 
 /*
+ * A DIB section of @p like's format, rows, depth, colour table and masks,
+ * its bits zero in the caller's memory: what a bitmap compatible with a
+ * memory DC holding a section is (COMCTL32's image lists grow their strips
+ * so, and read them through bmBits: Q49CCB ilbm).
+ */
+static DWORD section_like(const GuiCall *call, uint32_t like, const GuiGdiBitmapInfo *format,
+                          uint32_t width, uint32_t height)
+{
+    uint32_t stride = gfx_dib_stride(width, format->section_bpp);
+    uint32_t address = 0;
+
+    if (stride > DIB_ROW_MAX || !user32_bitmap_section_memory(stride * height, &address)) {
+        return 0;
+    }
+
+    GuiGdiBitmapInfo info;
+
+    memset(&info, 0, sizeof(info));
+    info.width = width;
+    info.height = height;
+    info.planes = 1;
+    info.bits = format->section_bpp;
+    info.section = true;
+    info.section_bits = address;
+    info.section_height = format->section_height < 0 ? -(int32_t) height : (int32_t) height;
+    info.section_bpp = format->section_bpp;
+    info.section_colors = format->section_colors;
+    info.section_fields = format->section_fields;
+
+    DWORD made = user32_bitmap_create(call->context.pid, &info);
+    const GfxColor *from = user32_bitmap_table(like);
+    GfxColor *table = made != 0 ? user32_bitmap_table(made) : NULL;
+
+    for (uint32_t index = 0; table != NULL && from != NULL && index < info.section_colors;
+         index++) {
+        table[index] = from[index];
+    }
+    if (made == 0) {
+        address_space_release(process_address_space(), address);
+    }
+
+    return made;
+}
+
+/*
  * Compatible with the screen: the screen's depth; with a memory DC: its
  * bitmap's, which is monochrome until something else is selected (Q34BMP
- * cc_mem). A zero size is the 1x1 default bitmap; a negative one nothing.
+ * cc_mem), and a DIB section of the same format when one is selected. A
+ * zero size is the 1x1 default bitmap; a negative one nothing.
  */
 DWORD WINAPI g32_CreateCompatibleBitmap(DWORD hdc, LONG nWidth, LONG nHeight)
 {
@@ -947,10 +993,14 @@ DWORD WINAPI g32_CreateCompatibleBitmap(DWORD hdc, LONG nWidth, LONG nHeight)
         nHeight <= BITMAP_SIDE_MAX) {
         GuiGdiObject selected;
         GuiGdiBitmapInfo info;
-        bool mono = dc->memory && bitmap_info(dc->bitmap, &selected) && is_mono(&selected.bitmap);
+        bool held = dc->memory && bitmap_info(dc->bitmap, &selected);
+        bool mono = held && is_mono(&selected.bitmap);
 
         if (nWidth == 0 || nHeight == 0) {
             made = GUI_DEFAULT_BITMAP;
+        } else if (held && selected.bitmap.section) {
+            made = section_like(&call, dc->bitmap, &selected.bitmap, (uint32_t) nWidth,
+                                (uint32_t) nHeight);
         } else {
             device_info(&info, (uint32_t) nWidth, (uint32_t) nHeight, mono);
             made = user32_bitmap_create(call.context.pid, &info);

@@ -8532,18 +8532,18 @@ if(FOREVER95_GUI)
     # own COMCTL32 where a local copy is, held in order with the messages'
     # indexes left out. Replaced: the reference machine's console and the
     # thread ACTIVATEAPP names, as for Q48CCA, and its 24-bit screen, which an
-    # ILC_COLORDDB list's bitmap and an icon's colour bitmap are made at.
-    # Masked: the rectangle of the toolbar's custom draw at prepaint, which
-    # COMCTL32 leaves as its stack had it, and the toolbar's checksum, which
-    # differs between Windows 95's own runs (run 6's is another). Left out
-    # until it is built: an image list's strip made as a DIB section and
-    # what it blends; and, not understood yet, the mouse move Windows 95
-    # sends as one tip goes and the pointer stays on the next tool, the
-    # parent's paint here after the toolbar's making (tbmake: erased, never
+    # ILC_COLORDDB list's bitmap and an icon's colour bitmap are made at; an
+    # ILC_COLOR8 list's depth, 8 there and 4 here, as COMCTL32 asks
+    # CreateHalftonePalette(NULL), which answers nothing here (PROVISIONAL:
+    # what it answers there is unmeasured). Masked: the rectangle of the
+    # toolbar's custom draw at prepaint, which COMCTL32 leaves as its stack had
+    # it, and the toolbar's checksum, which differs between Windows 95's own
+    # runs (run 6's is another). Left out, not understood yet: the mouse move
+    # Windows 95 sends as one tip goes and the pointer stays on the next tool,
+    # the parent's paint here after the toolbar's making (tbmake: erased, never
     # painted there), the parent erased as the toolbar shrinks (resize), and
     # three tips' ink. In the committed tree the ink, Wine's fonts here.
     set(q49ccb_skip "\\|env2?\\|" "\\|mouse\\|"
-        "\\|ilbm\\|f=0x000000[0-2][0-9]\\|" "\\|pxk?\\|f=(b25|b50|sel|foc|xgrn|xb25)\\|"
         "\\|tt_st\\|0[5-7]\\|[SGR]\\|(SETCURSOR|MOUSEMOVE)\\|" "\\|tbmake\\|2[0-2]\\|[GDR]\\|PAINT\\|"
         "\\|resize\\|[0-9]+\\|[SGDR]\\|(ERASEBKGND|PAINT)\\|" "\\|ink\\|f=(tn1i|ttr|ttl)\\|")
     if(NOT FOREVER95_WIN95_FONTS)
@@ -8557,6 +8557,8 @@ if(FOREVER95_GUI)
         UNINDEX
         REPLACE "after=other" "after=null" "|l=tid" "|l=0"
                 "|ib=24|ix=null" "|ib=32|ix=null" "|cp=1|cb=24|" "|cp=1|cb=32|"
+                "|f=0x00000009|ok=1|rc=0,0,16,16|img=64,64|ip=1|ib=8|ix=set"
+                "|f=0x00000009|ok=1|rc=0,0,16,16|img=64,64|ip=1|ib=4|ix=set"
         MASK "(\\|cd2\\|rc=)-?[0-9]+,[0-9][0-9][0-9][0-9]+,-?[0-9]+,-?[0-9]+$" "\\1*"
              "(\\|crc\\|f=t1\\|sz=592,26\\|crc=)0x[0-9A-F]+" "\\1*"
         SKIP ${q49ccb_skip}
