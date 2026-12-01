@@ -8444,33 +8444,38 @@ if(FOREVER95_GUI)
         SKIP ${q48cca_skip}
         TIMEOUT 60)
 
-    # COMCTL32's tree and list views in the shapes REGEDIT makes them (Q81CCE),
-    # with Windows 95's own COMCTL32 where a local copy is, held in order with
-    # the messages' indexes left out. Left out: the tree's tooltip asking for
-    # its text, its WindowFromPoint's hit tests and the notices' answers, which
-    # its timer brings in another phase here (Windows 95's timers step by
-    # 55 ms, ours by 10); how long it ran; in the committed tree, the pixels'
-    # checksums, Wine's fonts here. Replaced: the reference machine's console
-    # and the thread ACTIVATEAPP names, as for Q48CCA; the frame the list view
-    # owes after LVM_DELETEALLITEMS, whole there and by region here
-    # (PROVISIONAL: not understood). Masked: the pixels of the list's rows 0
-    # and 2 (PROVISIONAL: COMCTL32's image list drawn through this GDI, as
-    # Q49CCB shows); what COMCTL32 leaves in a notice as its stack had it: a
-    # tree notice's action, drag point and items' handles, an item's state
-    # and value where its mask does not name them (TVIF_STATE, TVIF_PARAM),
-    # and a list notice's point.
-    set(q81cce_masks
+    # What COMCTL32 4.70 leaves in its notices as its stack had it, which the
+    # probes of its tree and list views mask (Q81CCE, Q51CCD): a tree
+    # notice's action, drag point and items' handles, an item's state and
+    # value where its mask does not name them (TVIF_STATE, TVIF_PARAM), and a
+    # list notice's point. And what its tree's tooltip asks, which they leave
+    # out: its timer brings it in another phase here (Windows 95's timers step
+    # by 55 ms, ours by 10), so the tooltip's WindowFromPoint's hit tests, the
+    # tree's TTN_NEEDTEXT relayed, and the notices' answers.
+    set(cc470_notice_masks
         "(\\|tv\\|)act=[0-9]+\\|pt=-?[0-9]+,-?[0-9]+\\|oi=(set|null)\\|ni=(set|null)"
         "\\1act=*|pt=*|oi=*|ni=*"
         "(\\|tv2\\|om=0x000000[0-9A-F][0-7]\\|)ost=0x[0-9A-F]+" "\\1ost=*"
         "(\\|tv2\\|om=0x000000[0-9A-F][0-38-9AB]\\|ost=[^|]+\\|)ol=0x[0-9A-F]+" "\\1ol=*"
         "(\\|nm=0x000000[0-9A-F][0-7]\\|)nst=0x[0-9A-F]+" "\\1nst=*"
         "(\\|nm=0x000000[0-9A-F][0-38-9AB]\\|nst=[^|]+\\|)nl=0x[0-9A-F]+" "\\1nl=*"
-        "(\\|lv2\\|pt=)-?[0-9]+,-?[0-9]+" "\\1*"
-        "(\\|pxc\\|f=lr[02]\\|.*\\|crc=)0x[0-9A-F]+" "\\1*")
-    set(q81cce_skip "\\|env2?\\|" "\\|mouse\\|" "\\|time\\|" "\\|D\\|NCHITTEST\\|"
-        "\\|R\\|NCHITTEST\\|" "\\|D\\|004E\\|tv\\|w=tv\\|" "\\|nm\\|from=tt\\|"
+        "(\\|lv2\\|pt=)-?[0-9]+,-?[0-9]+" "\\1*")
+    set(cc470_tip_skip "\\|D\\|NCHITTEST\\|" "\\|R\\|NCHITTEST\\|" "\\|D\\|004E\\|tv\\|w=tv\\|"
         "\\|R\\|004E\\|r=0x00000000$")
+
+    # COMCTL32's tree and list views in the shapes REGEDIT makes them (Q81CCE),
+    # with Windows 95's own COMCTL32 where a local copy is, held in order with
+    # the messages' indexes left out. Left out: the tooltip's lines (above);
+    # how long it ran; in the committed tree, the pixels' checksums, Wine's
+    # fonts here. Replaced: the reference machine's console and the thread
+    # ACTIVATEAPP names, as for Q48CCA; the frame the list view owes after
+    # LVM_DELETEALLITEMS, whole there and by region here (PROVISIONAL: not
+    # understood). Masked: the notices' leftovers (above); the pixels of the
+    # list's rows 0 and 2 (PROVISIONAL: COMCTL32's image list drawn through
+    # this GDI, as Q49CCB shows).
+    set(q81cce_masks ${cc470_notice_masks} "(\\|pxc\\|f=lr[02]\\|.*\\|crc=)0x[0-9A-F]+" "\\1*")
+    set(q81cce_skip "\\|env2?\\|" "\\|mouse\\|" "\\|time\\|" ${cc470_tip_skip}
+        "\\|nm\\|from=tt\\|")
     if(NOT FOREVER95_WIN95_FONTS)
         list(APPEND q81cce_skip "\\|ink\\|" "\\|pxc\\|")
     endif()
@@ -8484,6 +8489,43 @@ if(FOREVER95_GUI)
                 "|lv_delall|S|NCPAINT|lv|w=1" "|lv_delall|S|NCPAINT|lv|rgn=set"
         MASK ${q81cce_masks}
         SKIP ${q81cce_skip}
+        TIMEOUT 120)
+
+    # COMCTL32's list and tree views (Q51CCD): their notices, keys, label
+    # edits, drags, custom draw and pixels, with Windows 95's own COMCTL32
+    # where a local copy is, held in order with the messages' indexes left
+    # out. Left out: the tooltip's lines, as for Q81CCE, its window unnamed
+    # here; how long it ran; in the committed tree, the ink, Wine's fonts
+    # here. Replaced: the reference machine's console and the thread
+    # ACTIVATEAPP names, as for Q48CCA; the frame a view owes, whole or by
+    # region, where the two differ: a list view made and filled, made small
+    # icons, and one shown (PROVISIONAL: not understood, as Q81CCE's
+    # lv_delall). Masked: the notices' leftovers, as for Q81CCE; the
+    # rectangle of a custom draw's prepaint and of a list view's items,
+    # which COMCTL32 leaves as its stack had it; an item's state where its
+    # mask holds none (TVIF_STATE). Not yet: the list view shown with its
+    # header (ls_show), and its grid lines' pixels (lv_bar, lv_grid).
+    set(q51ccd_skip "\\|env2?\\|" "\\|mouse\\|" "\\|time\\|" ${cc470_tip_skip}
+        "\\|nm\\|from=other\\|id=[0-9]+\\|code=-520$" "\\|ls_show\\|"
+        "\\|px\\|f=lv_(bar|grid)\\|")
+    if(NOT FOREVER95_WIN95_FONTS)
+        list(APPEND q51ccd_skip "\\|ink\\|")
+    endif()
+    forever95_add_w95t_test(Q51CCD
+        "3c06ce6dde8f87d605cf6e0dce8f2d8da84daba4f6e22a6f0313a54188c3799e"
+        LOCAL_LIBRARIES "sys/COMCTL32.DLL"
+                        "414ad041beda71f38aadf843b18e994d2a5c1f18d606be4a40c893f971896dca"
+        LABELS comctl32
+        UNINDEX
+        REPLACE "after=other" "after=null" "|l=tid" "|l=0"
+                "|lv_make|S|NCPAINT|lv|rgn=set" "|lv_make|S|NCPAINT|lv|w=1"
+                "|lv_small|S|NCPAINT|lv|w=1" "|lv_small|S|NCPAINT|lv|rgn=set"
+                "|ls_show|S|NCPAINT|ls|rgn=set" "|ls_show|S|NCPAINT|ls|w=1"
+        MASK ${cc470_notice_masks}
+             "(\\|cd2\\|rc=)-?[0-9]+,-?[0-9]+,-?[0-9]+,-?[0-9]+(\\|l=0x0000006[4-9AB])" "\\1*\\2"
+             "(\\|cd2\\|rc=)-?[0-9]+,-?[0-9]+,-?[0-9]+,-?[0-9]+$" "\\1*"
+             "(\\|tvd\\|mask=0x000000[0-9A-F][0-7]\\|)st=0x[0-9A-F]+" "\\1st=*"
+        SKIP ${q51ccd_skip}
         TIMEOUT 120)
 
     # C03MD, the C runtime's start-up checked from its DLL, with Windows 95's

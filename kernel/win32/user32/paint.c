@@ -1387,6 +1387,31 @@ void user32_uncover_lowered_into(const GuiCall *call, RECT area, uint32_t gone,
     uncover_into(call, area, gone, true, repairs);
 }
 
+/*
+ * A child that clips its siblings was never seen under those above it, so
+ * what it uncovers leaves them out (Q51CCD lv_edit1: a list view's label
+ * edit, grown two pixels over the header's bottom, uncovers nothing of the
+ * header).
+ */
+static void leave_out_siblings_above(GuiWindows *windows, const GuiWindow *gone, GuiRegion *region)
+{
+    const GuiWindow *parent = gui_window_parent(windows, gone);
+
+    if (parent == NULL || (gone->style & WS_CLIPSIBLINGS) == 0) {
+        return;
+    }
+    for (uint32_t depth = 0;; depth++) {
+        const GuiWindow *sibling = gui_window_child_at(windows, parent, depth);
+
+        if (sibling == NULL || sibling == gone) {
+            return;
+        }
+        if (sibling->visible) {
+            gui_region_subtract(region, sibling->window);
+        }
+    }
+}
+
 static void uncover_into(const GuiCall *call, RECT area, uint32_t gone, bool lowered,
                          User32Repairs *repairs)
 {
@@ -1397,6 +1422,14 @@ static void uncover_into(const GuiCall *call, RECT area, uint32_t gone, bool low
                               ? gui_window_depth(windows, gui_window_root(windows, gone_window))
                               : 0;
     bool top_went = gone_window != NULL && gone_window->parent == 0;
+    /*
+     * A child that went uncovered its parent and the windows on it alone:
+     * the windows its parent sits on are never told, even one that does not
+     * clip its children, and a parent that is itself a child is erased at
+     * once, its frame untouched (Q51CCD lv_edit1: a list view's label edit
+     * grown and destroyed erases the list view, not the window under it).
+     */
+    const GuiWindow *gone_parent = gone_window != NULL ? user32_window(gone_window->parent) : NULL;
 
     /*
      * A child was only ever seen inside its parents' clients, so a larger one
@@ -1418,11 +1451,16 @@ static void uncover_into(const GuiCall *call, RECT area, uint32_t gone, bool low
 
         /* A window above the one that went was never covered by it (Q11CLICK, destroy). */
         if (gui_window_depth(windows, gui_window_root(windows, window)) < gone_depth ||
-            (gone != 0 && within(windows, window, gone))) {
+            (gone != 0 && within(windows, window, gone)) ||
+            (gone_parent != NULL && window != gone_parent &&
+             within(windows, gone_parent, window->hwnd))) {
             continue;
         }
 
         user32_visible(window, area, &shown);
+        if (gone_window != NULL) {
+            leave_out_siblings_above(windows, gone_window, &shown);
+        }
         if (gui_region_is_empty(&shown)) {
             continue;
         }
@@ -1442,7 +1480,8 @@ static void uncover_into(const GuiCall *call, RECT area, uint32_t gone, bool low
             held.top == window->window.top && held.right == window->window.right &&
             held.bottom == window->window.bottom) {
             window->frame_whole = true;
-        } else if (!gui_region_is_empty(&frame) || window->parent != 0 || top_went) {
+        } else if (!gui_region_is_empty(&frame) || (window->parent != 0 && window != gone_parent) ||
+                   top_went) {
             /*
              * Any other hears of its frame by part when its frame shows
              * there, when it is a child, even one with none (Q19DRAW,
@@ -1480,9 +1519,11 @@ static void uncover_into(const GuiCall *call, RECT area, uint32_t gone, bool low
          * even the caller's (Q19DRAW, swp_move and swp_hide), unless the
          * windows it sits on clip their children: then it is repaired now,
          * after them, as its top-level window is (Q48CCA, updown_wrap: the
-         * up-down its buddy's going uncovered; Q44PLACE, t_hide).
+         * up-down its buddy's going uncovered; Q44PLACE, t_hide). The
+         * parent of a child that went is repaired now whatever it sits on.
          */
-        if (call != NULL && window->owner_tid == call->context.tid && drawn_with_parents(window)) {
+        if (call != NULL && window->owner_tid == call->context.tid &&
+            (window == gone_parent || drawn_with_parents(window))) {
             user32_repairs_add(repairs, window->hwnd);
         } else {
             user32_queue_changed(window->owner_tid);

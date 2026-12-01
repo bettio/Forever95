@@ -1553,49 +1553,18 @@ void user32_hide_quietly(const GuiCall *call, uint32_t hwnd)
 }
 
 /*
- * A child tells its parent it was created or is going, and so does each
- * parent above it that is itself a child, until one asks not to
- * (WS_EX_NOPARENTNOTIFY) or the top-level window has been told
- * (PROVISIONAL until measured). A window without WS_CHILD inside another
- * tells nothing (Q43USER, end_m).
- */
-static void notify_parents_above(const GuiCall *call, uint32_t hwnd, uint32_t wparam,
-                                 uint32_t lparam)
-{
-    GuiWindows *windows = &user32_desktop()->windows;
-    const GuiWindow *window = user32_window(hwnd);
-
-    while (window != NULL && is_child(window) && styled_child(window) &&
-           (window->ex_style & WS_EX_NOPARENTNOTIFY) == 0) {
-        const GuiWindow *parent = gui_window_parent(windows, window);
-
-        if (parent == NULL) {
-            return;
-        }
-
-        uint32_t parent_hwnd = parent->hwnd;
-
-        user32_send(call, parent_hwnd, WM_PARENTNOTIFY, wparam, lparam, NULL);
-        window = user32_window(parent_hwnd);
-    }
-}
-
-/*
- * A child's creation or destruction, which names the child. A creation is
- * told to the parent alone, not to the parents above it (Q29BASE create, a
- * grandchild); a destruction goes up as far as a press does (PROVISIONAL).
+ * A child's creation or destruction, which names the child, is told to its
+ * parent alone, not to the parents above it as a press is (Q29BASE create,
+ * a grandchild; Q51CCD lv_edit1, a list view's label edit destroyed),
+ * unless the child asks not to (WS_EX_NOPARENTNOTIFY). A window without
+ * WS_CHILD inside another tells nothing (Q43USER, end_m).
  */
 static void notify_parents(const GuiCall *call, uint32_t hwnd, uint32_t event)
 {
     const GuiWindow *window = user32_window(hwnd);
 
-    if (window == NULL) {
-        return;
-    }
-    if (event != WM_CREATE) {
-        notify_parents_above(call, hwnd, event | (window->id << 16), hwnd);
-    } else if (is_child(window) && styled_child(window) &&
-               (window->ex_style & WS_EX_NOPARENTNOTIFY) == 0) {
+    if (window != NULL && is_child(window) && styled_child(window) &&
+        (window->ex_style & WS_EX_NOPARENTNOTIFY) == 0) {
         user32_send(call, window->parent, WM_PARENTNOTIFY, event | (window->id << 16), hwnd, NULL);
     }
 }
