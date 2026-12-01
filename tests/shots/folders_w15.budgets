@@ -2,7 +2,7 @@ W37.0 368  # Shell_TrayWnd
 W37.1 2129  # CabinetWClass
 W37.2 156  # Progman
 W38.0 368  # Shell_TrayWnd
-W38.1 40  # #32770
+W38.1 0  # #32770
 W38.2 1402  # CabinetWClass
 W38.3 156  # Progman
 W39.0 368  # Shell_TrayWnd

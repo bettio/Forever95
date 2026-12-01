@@ -8917,8 +8917,7 @@ if(FOREVER95_GUI)
     # is FOREVER95). Masked: the pictures' checksums, held in the assets tree;
     # the last error the box leaves, the probe's own failed picture's here; how
     # long each box was up and each child took. Its pictures, run 9's BF01 and
-    # BF02, differ in the namespace above, the caption's "?" and the OK button,
-    # which draws no disabled state here.
+    # BF02, differ in the namespace above.
     forever95_add_w95t_test(Q85RISK
         "53df9b4f342c4f3fec07b879248c248e2a82e4e4700cd2ba6c0fd56d13e93307"
         DISK w95t
@@ -9391,9 +9390,9 @@ if(FOREVER95_GUI)
     # pictures' checksums, held in the assets tree; the last error a
     # cancelled box leaves; the folder's date and time in its list; how long
     # each box was up and each child took. Its pictures, run 11's BF03 and
-    # BF04, differ only in the caption's "?", the scroll bar's thumb and the
-    # line beside My Computer's drives (those eight items), and History's
-    # picture of its own there.
+    # BF04, differ only in the scroll bar's thumb and the line beside My
+    # Computer's drives (those eight items), and History's picture of its own
+    # there.
     forever95_add_w95t_test(Q98BFF
         "78c01b4364256e04770785dc9cc0380fa75809db1a7e37219769e94888313340"
         DISK w95t_bff

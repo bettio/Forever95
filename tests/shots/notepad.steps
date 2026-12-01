@@ -44,8 +44,6 @@ key esc
 key esc
 chord alt s
 key f
-mask 408 204 428 222     # the Find box's "?" button: left as it is
-mask 378 235 428 250     # Find Next grayed while empty there: left as it is
 shot N08 89 201 449 327  40 40 560 400
 key esc
 chord alt e
