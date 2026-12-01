@@ -652,8 +652,9 @@ function(forever95_add_w95t_test id expected_sha256)
     # with Windows 95's, window by window, within the budgets of
     # tests/shots/folders_<mode>.budgets, up to the UNTIL_LINE if there is
     # one. A red line hold so never hides the pixels' verdict. SHOTS' own
-    # modes take run 11's shots of Explorer; a probe's own shots name the
-    # runs that took theirs (SHOTS_RUNS), and are shots.<id> with
+    # modes take run 11's shots of Explorer, its Registry Editor modes
+    # (SHOTSR*) being shots.regedit_<mode> instead; a probe's own shots name
+    # the runs that took theirs (SHOTS_RUNS), and are shots.<id> with
     # tests/shots/<id>.budgets.
     set(shots_runs run11-explorer)
     if(DEFINED W95T_SHOTS_RUNS)
@@ -669,7 +670,10 @@ function(forever95_add_w95t_test id expected_sha256)
     endforeach()
     if(W95T_PIXELS AND FOREVER95_WIN95_FONTS AND shots_there)
         string(TOLOWER "${id}" mode)
-        if(mode MATCHES "^shots")
+        if(mode MATCHES "^shotsr[0-9]*$")
+            string(REGEX REPLACE "^shots" "" mode "${mode}")
+            set(pixels_name "regedit_${mode}")
+        elseif(mode MATCHES "^shots")
             string(REGEX REPLACE "^shots" "" mode "${mode}")
             set(pixels_name "folders_${mode}")
         else()

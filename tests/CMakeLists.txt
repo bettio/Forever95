@@ -9133,6 +9133,33 @@ if(FOREVER95_GUI)
         SKIP "\\|binf\\|n=INFO\\|"
         REPLACE "|binf|n=desktop.ini|a=0x00000002|sz=69" "|binf|n=desktop.ini|a=0x00000022|sz=65")
 
+    # SHOTS's modes that photograph the Registry Editor, which ran under
+    # Program Manager, so on the plain runner: REGEDIT.EXE and Windows 95's
+    # COMCTL32 in C:\WINDOWS where local copies are, and REGEDIT's own key as
+    # the reference machine had it. Each is held to its trace, the shots' CRCs
+    # and whether SHOTS could write its BMPs masked, and its pixels in the
+    # assets tree within budgets (shots.regedit_<mode>, ADR-234).
+    forever95_local_binary(shots_regedit "apps/REGEDIT.EXE" "${regedit_sha256}")
+    function(regedit_hold mode run)
+        cmake_parse_arguments(HOLD "" "" "SKIP;REPLACE;MASK" ${ARGN})
+        forever95_add_w95t_test(SHOTS${mode} "${shots_id}"
+            PIXELS
+            SHOTS_RUNS ${run}
+            DISK w95t_windows
+            LOCAL_WINDOWS "apps/REGEDIT.EXE" "${regedit_sha256}"
+                          "sys/COMCTL32.DLL"
+                          "414ad041beda71f38aadf843b18e994d2a5c1f18d606be4a40c893f971896dca"
+            REGISTRY "${CMAKE_SOURCE_DIR}/tests/disks/w95t_regedit_reg.txt"
+            SKIP ${shots_skip} ${HOLD_SKIP}
+            REPLACE ${HOLD_REPLACE}
+            MASK "(crc=)0x[0-9A-F]+" "\\1*" "(\\|file=)[01]" "\\1*" ${HOLD_MASK}
+            TIMEOUT 150
+            LABELS "gui;local")
+    endfunction()
+    if(NOT shots_regedit STREQUAL "")
+        regedit_hold(R run9)
+    endif()
+
     # Program Manager's DDE under the shell (ADR-230): ExitProgman(1) answered
     # and nothing going (Q98PMX); ShowGroup's show commands each bringing the
     # group's window or none (Q98PM3). Windows 95's group window came at the

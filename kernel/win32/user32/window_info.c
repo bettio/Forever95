@@ -982,7 +982,11 @@ BOOL WINAPI u32_GetWindowPlacement(DWORD hWnd, WINDOWPLACEMENT *lpwndpl)
 /*
  * The normal rectangle is where the window goes, or where a maximized or
  * minimized one goes back to; SW_SHOWMAXIMIZED maximizes it and
- * SW_SHOWMINIMIZED minimizes it (PROVISIONAL: never measured).
+ * SW_SHOWMINIMIZED minimizes it (PROVISIONAL: never measured). A hidden
+ * window is then shown as ShowWindow shows one: REGEDIT shows its main
+ * window by SetWindowPlacement alone when it finds its View value (SHOTSR's
+ * R01; PROVISIONAL: SW_HIDE on a shown window, and the other commands'
+ * activation).
  */
 BOOL WINAPI u32_SetWindowPlacement(DWORD hWnd, const WINDOWPLACEMENT *lpwndpl)
 {
@@ -1030,6 +1034,10 @@ BOOL WINAPI u32_SetWindowPlacement(DWORD hWnd, const WINDOWPLACEMENT *lpwndpl)
             } else if (place.showCmd == SW_SHOWMINIMIZED) {
                 user32_minimize_window(&call, hWnd);
             }
+        }
+        window = user32_window(hWnd);
+        if (window != NULL && !window->visible && place.showCmd != SW_HIDE) {
+            user32_show_window(&call, hWnd);
         }
         answer = TRUE;
     }

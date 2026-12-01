@@ -1,0 +1,6 @@
+# REGEDIT's own key as the reference machine had it when SHOTS's Registry Editor
+# modes ran (SHOTSR's keysave|existed=1|n=2), with the values Q80SHL read there: View,
+# a window's placement (rcNormal 22,22,502,364) and its panes' widths, and FindFlags.
+# Each mode writes its own View before REGEDIT starts, and puts these back after.
+CU|Software\Microsoft\Windows\CurrentVersion\Applets\Regedit|View|3|2C0000000000000001000000FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF1600000016000000F60100006C010000D8000000780000002001000001000000
+CU|Software\Microsoft\Windows\CurrentVersion\Applets\Regedit|FindFlags|4|0E000000

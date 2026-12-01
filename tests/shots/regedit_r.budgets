@@ -1,0 +1,15 @@
+# SHOTSR (run 9): the Registry Editor at 40,40, 560 by 380.
+# Held within budgets (ADR-234): in REGEDIT's window, HKEY_CURRENT_USER's keys, the
+# reference's own (Environment; keyboard layout and Network with keys under them)
+# where ours are HKEY_USERS\.Default's (RemoteAccess), and their + boxes (34); in a
+# box, the caption's "?" button, which no box draws here (224), and a disabled
+# button's embossed text, which no push button draws here (40).
+R01.0 0  # RegEdit_RegEdit
+R02.0 0  # RegEdit_RegEdit
+R03.0 715  # RegEdit_RegEdit
+R04.0 715  # RegEdit_RegEdit
+R05.0 715  # RegEdit_RegEdit
+R06.0 0  # #32768
+R06.1 715  # RegEdit_RegEdit
+R07.0 0  # #32768
+R07.1 227  # RegEdit_RegEdit
