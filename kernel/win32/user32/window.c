@@ -4040,6 +4040,14 @@ static void make_shown(const GuiCall *call, const Placement *placement, User32Re
     window->visible = showing;
     if (window->visible) {
         user32_invalidate(window, window->window, true, true);
+        /*
+         * A child shown under a parent not shown itself is only marked
+         * shown, as ShowWindow's is (Q51CCD ls_show: a list view's header
+         * shown inside the list view's WM_SHOWWINDOW draws nothing).
+         */
+        if (!gui_window_shown(&user32_desktop()->windows, window)) {
+            return;
+        }
         if (window->parent != 0 && !paints_later(window)) {
             draw_after_parent(call, window, window->window, true, repairs);
         } else {

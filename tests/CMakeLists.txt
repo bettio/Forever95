@@ -8503,11 +8503,10 @@ if(FOREVER95_GUI)
     # lv_delall). Masked: the notices' leftovers, as for Q81CCE; the
     # rectangle of a custom draw's prepaint and of a list view's items,
     # which COMCTL32 leaves as its stack had it; an item's state where its
-    # mask holds none (TVIF_STATE). Not yet: the list view shown with its
-    # header (ls_show), and its grid lines' pixels (lv_bar, lv_grid).
+    # mask holds none (TVIF_STATE). Not yet: its grid lines' pixels (lv_bar,
+    # lv_grid).
     set(q51ccd_skip "\\|env2?\\|" "\\|mouse\\|" "\\|time\\|" ${cc470_tip_skip}
-        "\\|nm\\|from=other\\|id=[0-9]+\\|code=-520$" "\\|ls_show\\|"
-        "\\|px\\|f=lv_(bar|grid)\\|")
+        "\\|nm\\|from=other\\|id=[0-9]+\\|code=-520$" "\\|px\\|f=lv_(bar|grid)\\|")
     if(NOT FOREVER95_WIN95_FONTS)
         list(APPEND q51ccd_skip "\\|ink\\|")
     endif()
