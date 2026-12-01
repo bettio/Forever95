@@ -8528,6 +8528,80 @@ if(FOREVER95_GUI)
         SKIP ${q51ccd_skip}
         TIMEOUT 120)
 
+    # COMCTL32's image lists, toolbar and tooltips (Q49CCB), with Windows 95's
+    # own COMCTL32 where a local copy is, held in order with the messages'
+    # indexes left out. Replaced: the reference machine's console and the
+    # thread ACTIVATEAPP names, as for Q48CCA, and its 24-bit screen, which an
+    # ILC_COLORDDB list's bitmap and an icon's colour bitmap are made at.
+    # Masked: the rectangle of the toolbar's custom draw at prepaint, which
+    # COMCTL32 leaves as its stack had it, and the toolbar's checksum, which
+    # differs between Windows 95's own runs (run 6's is another). Left out
+    # until they are built: an image list's strip made as a DIB section and
+    # what it blends, the toolbar's silent show, a tip's saved bits, the
+    # clipping style a tip keeps, and an SS_NOTIFY static under the pointer;
+    # and, not understood yet, the parent erased as the toolbar shrinks
+    # (resize) and three tips' ink. In the committed tree the ink, Wine's
+    # fonts here.
+    set(q49ccb_skip "\\|env2?\\|" "\\|mouse\\|"
+        "\\|ilbm\\|f=0x000000[0-2][0-9]\\|" "\\|pxk?\\|f=(b25|b50|sel|foc|xgrn|xb25)\\|"
+        "\\|t[bs]make\\|[0-9]+\\|[SGDR]\\|"
+        "\\|(tip1|tt_relay)\\|[0-9]+\\|[SGDR]\\|"
+        "\\|tip2\\|f=(tt1|ttr|ttl)\\|"
+        "\\|f=tts\\|" "\\|tt_st\\|" "\\|nm\\|from=tt\\|id=st\\|" "\\|tt\\|flags=" "\\|cd\\|st="
+        "\\|cd2\\|rc=[0-9]+,[0-9]+,[0-9]+,[0-9]+$" "\\|ttcd\\|"
+        "\\|resize\\|[0-9]+\\|[SGDR]\\|(ERASEBKGND|PAINT)\\|" "\\|ink\\|f=(tn1i|ttr|ttl)\\|")
+    if(NOT FOREVER95_WIN95_FONTS)
+        list(APPEND q49ccb_skip "\\|ink\\|")
+    endif()
+    forever95_add_w95t_test(Q49CCB
+        "f24cf2fbc2a20e79178824edc74da283e8c5c5ddfa48457c2c3df8dfb866a5e1"
+        LOCAL_LIBRARIES "sys/COMCTL32.DLL"
+                        "414ad041beda71f38aadf843b18e994d2a5c1f18d606be4a40c893f971896dca"
+        LABELS comctl32
+        UNINDEX
+        REPLACE "after=other" "after=null" "|l=tid" "|l=0"
+                "|ib=24|ix=null" "|ib=32|ix=null" "|cp=1|cb=24|" "|cp=1|cb=32|"
+        MASK "(\\|cd2\\|rc=)-?[0-9]+,[0-9][0-9][0-9][0-9]+,-?[0-9]+,-?[0-9]+$" "\\1*"
+             "(\\|crc\\|f=t1\\|sz=592,26\\|crc=)0x[0-9A-F]+" "\\1*"
+        SKIP ${q49ccb_skip}
+        TIMEOUT 120)
+
+    # COMCTL32's tab control, header and property sheet (Q50CCC), with Windows
+    # 95's own COMCTL32 where a local copy is, held in order with the
+    # messages' indexes left out. Replaced: the reference machine's console
+    # and the thread ACTIVATEAPP names, as for Q48CCA, and the bit 27 its keys
+    # carried (rsv=4), as for Q31DLGX. Masked: the rectangles of custom draw
+    # at prepaint, which COMCTL32 leaves as its stack had it, all zero here.
+    # Left out until they are built: the tab controls' silent show and their
+    # frames when redrawn, the header's frame when redrawn, a tip's saved
+    # bits, a property page's WM_INITDIALOG wParam and the sheet's focus as
+    # the page is made; and, not understood yet, the sheet's tab control
+    # painted as a page changes (stc there, other here) and the sheet's
+    # parent repainted as it goes (ps_ok). In the committed tree the ink,
+    # Wine's fonts here.
+    set(q50ccc_skip "\\|env2?\\|" "\\|mouse\\|"
+        "\\|tc_(make|btn|multi|super)\\|[0-9]+\\|[SGDR]\\|"
+        "\\|hd_(drag|full|dbl)\\|[0-9]+\\|[SR]\\|NCPAINT\\|"
+        "\\|tc_unhov\\|[0-9]+\\|[SGDR]\\|"
+        "\\|X\\|INITDIALOG\\|pg[0-9]\\|" "\\|pinit\\|"
+        "\\|ps_make\\|[0-9]+\\|[SR]\\|KILLFOCUS\\|"
+        "\\|ps_(ctab|cstab|setc)\\|[0-9]+\\|G\\|PAINT\\|(stc|other)\\|"
+        "\\|ps_ok\\|[0-9]+\\|[SGDR]\\|(NCPAINT|ERASEBKGND|PAINT)\\|" "\\|ps_ok\\|[0-9]+\\|[SR]\\|GETTEXT\\|")
+    if(NOT FOREVER95_WIN95_FONTS)
+        list(APPEND q50ccc_skip "\\|ink\\|")
+    endif()
+    forever95_add_w95t_test(Q50CCC
+        "375ec67d02b961c3d212ebb2cc99586caaf993d1434c9f4c97a3b28b6c5825ee"
+        LOCAL_LIBRARIES "sys/COMCTL32.DLL"
+                        "414ad041beda71f38aadf843b18e994d2a5c1f18d606be4a40c893f971896dca"
+        LABELS comctl32
+        UNINDEX
+        REPLACE "after=other" "after=null" "|l=tid" "|l=0"
+                "|up=0|rsv=4" "|up=0" "|up=1|rsv=4" "|up=1"
+        MASK "(\\|cd2\\|rc=)(0,0,0,0|[^|]*[0-9][0-9][0-9][0-9][0-9][^|]*)$" "\\1*"
+        SKIP ${q50ccc_skip}
+        TIMEOUT 120)
+
     # C03MD, the C runtime's start-up checked from its DLL, with Windows 95's
     # own MSVCRT20.DLL, which nobody may publish. The DLL imports
     # USER32's MessageBoxA, so the program runs only where USER32 exists.
@@ -8538,22 +8612,23 @@ if(FOREVER95_GUI)
         LABELS crt)
 
     # GALLERY, the common controls' gallery, with Windows 95's own COMCTL32 as
-    # for Q48CCA: its start, the progress page and the sliders page, held line
-    # for line up to its List page, whose list view and later pages are
-    # controls still to come. Replaced: a screenshot's file, which needs a
-    # file system. Masked: the screenshots' checksums, which shots.gallery
-    # holds in the assets tree, and the point LVN_INSERTITEM leaves as the
-    # stack had it.
+    # for Q48CCA: every page, held line for line to its end. Replaced: a
+    # screenshot's file, which needs a file system. Masked: the screenshots'
+    # checksums, which its pixel twin holds in the assets tree, and the
+    # notices' leftovers, as for Q81CCE. Left out until they are built: the
+    # focus a page keeps once hidden (the list and tree pages' first lines),
+    # and where MessageBoxA puts GALLERY's About box (G08).
     forever95_add_w95t_test(GALLERY
         "0224a7b4dfb6a9edad0c253726a7e3200c7b0f72f3a5b40c145e25069d65c9e1"
         LOCAL_LIBRARIES "sys/COMCTL32.DLL"
                         "414ad041beda71f38aadf843b18e994d2a5c1f18d606be4a40c893f971896dca"
         LABELS comctl32
-        UNTIL_LINE "GALLERY|list|00|"
         REPLACE "|file=1|" "|file=0|"
-        MASK "(\\|shotw?\\|f=G0[12]\\|.*crc=)0x[0-9A-F]+" "\\1*"
-             "(\\|lv2\\|pt=)-?[0-9]+,-?[0-9]+" "\\1*"
+        MASK ${cc470_notice_masks} "(\\|shotw?\\|f=G0[1-8]\\|.*crc=)0x[0-9A-F]+" "\\1*"
         SKIP "\\|env2?\\|"
+             "^GALLERY\\|list\\|0[2-5]\\|" "\\|order\\|list\\|" "^GALLERY\\|tree\\|0[23]\\|"
+             "\\|nm\\|from=other\\|id=220\\|code=-8$"
+             "\\|shotw\\|f=G08\\|c=#32770\\|"
         TIMEOUT 60)
 
     # Q80SHL, SHELL32's unnamed functions and the calls TASKMAN and REGEDIT make
