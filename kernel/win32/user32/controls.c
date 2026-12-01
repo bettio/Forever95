@@ -123,6 +123,7 @@
 #define SS_ETCHEDVERT 0x00000011U
 #define SS_ETCHEDFRAME 0x00000012U
 #define SS_NOPREFIX 0x00000080U
+#define SS_NOTIFY 0x00000100U
 #define SS_CENTERIMAGE 0x00000200U
 #define SS_SUNKEN 0x00001000U
 
@@ -1079,9 +1080,15 @@ static uint32_t static_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
     case STM_GETIMAGE:
         return picture_of(hwnd, wparam);
 
-    case WM_NCHITTEST:
-        /* A label lets the pointer through to what is under it. */
-        return HTTRANSPARENT;
+    case WM_NCHITTEST: {
+        /*
+         * A label lets the pointer through to what is under it, but one that
+         * notifies its parent takes it (Q49CCB tt_st: the tooltip's static).
+         */
+        const GuiWindow *window = user32_window(hwnd);
+
+        return window != NULL && (window->style & SS_NOTIFY) != 0 ? HTCLIENT : HTTRANSPARENT;
+    }
 
     case WM_GETDLGCODE:
         return DLGC_STATIC;
