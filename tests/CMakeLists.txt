@@ -8983,11 +8983,14 @@ if(FOREVER95_GUI)
         "|st=0x50000003|ex=0x00000004|tx=??" "|st=0x50000003|ex=0x00000004|tx=")
 
     function(shots_hold mode places minute disk)
-        cmake_parse_arguments(HOLD "" "UNTIL_LINE;REGISTRY" "SKIP;REPLACE;MASK;LOCAL_WINDOWS"
+        cmake_parse_arguments(HOLD "" "UNTIL_LINE" "SKIP;REPLACE;MASK;LOCAL_WINDOWS;REGISTRY"
                               ${ARGN})
         set(preset "${CMAKE_SOURCE_DIR}/tests/disks/w95t_shots_reg.txt")
         if(HOLD_REGISTRY)
-            set(preset "${CMAKE_SOURCE_DIR}/tests/disks/${HOLD_REGISTRY}")
+            set(preset)
+            foreach(file IN LISTS HOLD_REGISTRY)
+                list(APPEND preset "${CMAKE_SOURCE_DIR}/tests/disks/${file}")
+            endforeach()
         endif()
         set(until)
         if(HOLD_UNTIL_LINE)
@@ -9002,7 +9005,7 @@ if(FOREVER95_GUI)
             PIXELS
             DISK w95t_${disk}
             ${windows}
-            REGISTRY "${preset}"
+            REGISTRY ${preset}
             CASCADE ${places}
             RTC "2026-11-19T${minute}:00"
             ${until}
@@ -9193,6 +9196,13 @@ if(FOREVER95_GUI)
         regedit_hold(R13 run11
             REPLACE "|f=R43|c=#32770|r=185,202,463,321|" "|f=R43|c=#32770|r=183,202,461,321|")
         regedit_hold(R14 run11)
+        # The one under Explorer: REGEDIT's Browse for Computer from Connect,
+        # the computer's name typed (R47, R48).
+        shots_hold(R12 0 10:14 shots
+            LOCAL_WINDOWS "apps/REGEDIT.EXE" "${regedit_sha256}"
+                          "sys/COMCTL32.DLL"
+                          "414ad041beda71f38aadf843b18e994d2a5c1f18d606be4a40c893f971896dca"
+            REGISTRY w95t_shots_reg.txt w95t_regedit_reg.txt)
     endif()
 
     # Program Manager's DDE under the shell (ADR-230): ExitProgman(1) answered

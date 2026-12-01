@@ -1,0 +1,13 @@
+# SHOTSR12 (run 11 under Explorer): Browse for Computer from Connect, over REGEDIT.
+# Held within budgets (ADR-234): the taskbar's Start button and REGEDIT's button, their
+# pictures and words a pixel or two apart, as in the folder modes' shots; in a box, the
+# caption's "?" button, which no box draws here (224); the desktop, a few pixels.
+R47.0 567  # Shell_TrayWnd
+R47.1 296  # #32770: Browse for Computer, under NoNetHood in both
+R47.2 0  # #32770
+R47.3 0  # RegEdit_RegEdit
+R47.4 40  # Progman
+R48.0 567  # Shell_TrayWnd
+R48.1 224  # #32770
+R48.2 0  # RegEdit_RegEdit
+R48.3 40  # Progman
