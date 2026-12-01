@@ -251,6 +251,9 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         frame->eax = scheduler_ticks();
         return;
 
+    case SYSCALL_SEH_UNHANDLED:
+        process_raise(frame->ecx);
+
 #ifdef CONFIG_GUI
     case SYSCALL_SHELL_MALLOC_ALLOC:
         frame->eax = shell32_malloc_alloc(frame->ecx);

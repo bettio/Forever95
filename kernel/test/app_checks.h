@@ -78,6 +78,17 @@
 #define APP_SEH_UNHANDLED_FILTER 0x0020
 #define APP_SEH_STACK_BALANCE 0x0040
 
+/* k32.seh_dispatch, one bit per check the dispatch program makes (ADR-247). */
+#define APP_SEHD_RECORD 0x0001
+#define APP_SEHD_CONTEXT 0x0002
+#define APP_SEHD_RETURN 0x0004
+#define APP_SEHD_RESUME 0x0008
+#define APP_SEHD_SEARCH_ORDER 0x0010
+#define APP_SEHD_NESTED 0x0020
+#define APP_SEHD_ARGUMENTS 0x0040
+#define APP_SEHD_CHAIN_KEPT 0x0080
+#define APP_SEHD_STACK_BALANCE 0x0100
+
 /* pe.reloc, one bit per check the M17 program makes. */
 #define APP_RELOC_CODE 0x0001
 #define APP_RELOC_DATA 0x0002

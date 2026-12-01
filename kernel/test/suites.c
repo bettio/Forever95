@@ -134,6 +134,7 @@
 #define K32_SYSINFO_SUITE "k32.sysinfo"
 
 #define K32_SEH_SUITE "k32.seh"
+#define K32_SEH_DISPATCH_SUITE "k32.seh_dispatch"
 
 #define K32_SYSCALL_SUITE "k32.syscall"
 #define K32_RING3_SUITE "k32.ring3"
@@ -3488,6 +3489,27 @@ static void run_seh_checks(const SuiteContext *context)
     const size_t seh_checks_len = sizeof(seh_checks) / sizeof(seh_checks[0]);
 
     run_self_checking_application(context, seh_checks, seh_checks_len);
+}
+
+/*
+ * ADR-247: RaiseException's dispatch through the program's own frames. Only
+ * the program sees what its handlers were handed, so the checks are its own.
+ */
+static void run_seh_dispatch_checks(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"record", APP_SEHD_RECORD},
+        {"context", APP_SEHD_CONTEXT},
+        {"return", APP_SEHD_RETURN},
+        {"resume", APP_SEHD_RESUME},
+        {"search_order", APP_SEHD_SEARCH_ORDER},
+        {"nested", APP_SEHD_NESTED},
+        {"arguments", APP_SEHD_ARGUMENTS},
+        {"chain_kept", APP_SEHD_CHAIN_KEPT},
+        {"stack_balance", APP_SEHD_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
 }
 
 /*
@@ -10151,6 +10173,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_vprotect_checks(context);
     } else if (strcmp(name, K32_SEH_SUITE) == 0) {
         run_seh_checks(context);
+    } else if (strcmp(name, K32_SEH_DISPATCH_SUITE) == 0) {
+        run_seh_dispatch_checks(context);
     } else if (strcmp(name, K32_RING3_SUITE) == 0) {
         run_ring3_checks(context);
     } else if (strcmp(name, PROCESS_ISOLATION_SUITE) == 0) {

@@ -74,7 +74,68 @@ extern "C" {
  * (GenerateConsoleCtrlEvent, Ctrl+C on its console).
  */
 #define USER_STARTUP_CTRL 0x180
-#define USER_STARTUP_CODE_SIZE 0x1C0
+
+/*
+ * RaiseException, as KERNEL32's own code: an exception is offered to the
+ * frames the thread registered at FS:[0] in its own ring, as Windows 95
+ * offers it, since a handler that takes one may never return to whoever
+ * called it (ADR-247).
+ */
+#define USER_STARTUP_RAISE_EXCEPTION 0x1C0
+#define USER_STARTUP_CODE_SIZE 0x600
+
+/* The thread block's fields the dispatch reads (kernel-abi.md section 11). */
+#define SEH_TIB_EXCEPTION_LIST 0x00
+
+/* Win32's i386 EXCEPTION_RECORD, as abi.h declares it. */
+#define SEH_RECORD_CODE 0x00
+#define SEH_RECORD_FLAGS 0x04
+#define SEH_RECORD_RECORD 0x08
+#define SEH_RECORD_ADDRESS 0x0C
+#define SEH_RECORD_PARAMETERS 0x10
+#define SEH_RECORD_INFORMATION 0x14
+#define SEH_RECORD_SIZE 0x50
+#define SEH_RECORD_MAX_PARAMETERS 15
+
+/* Win32's i386 CONTEXT, the 0xCC bytes Windows 95's headers declare. */
+#define SEH_CONTEXT_FLAGS 0x00
+#define SEH_CONTEXT_SEG_GS 0x8C
+#define SEH_CONTEXT_SEG_FS 0x90
+#define SEH_CONTEXT_SEG_ES 0x94
+#define SEH_CONTEXT_SEG_DS 0x98
+#define SEH_CONTEXT_EDI 0x9C
+#define SEH_CONTEXT_ESI 0xA0
+#define SEH_CONTEXT_EBX 0xA4
+#define SEH_CONTEXT_EDX 0xA8
+#define SEH_CONTEXT_ECX 0xAC
+#define SEH_CONTEXT_EAX 0xB0
+#define SEH_CONTEXT_EBP 0xB4
+#define SEH_CONTEXT_EIP 0xB8
+#define SEH_CONTEXT_SEG_CS 0xBC
+#define SEH_CONTEXT_EFLAGS 0xC0
+#define SEH_CONTEXT_ESP 0xC4
+#define SEH_CONTEXT_SEG_SS 0xC8
+#define SEH_CONTEXT_SIZE 0xCC
+
+/* CONTEXT_i386 with its control, integer and segment registers. */
+#define SEH_CONTEXT_FULL 0x00010007
+
+#define SEH_CHAIN_END 0xFFFFFFFF
+
+/* ExceptionFlags. */
+#define SEH_NONCONTINUABLE 0x01
+#define SEH_UNWINDING 0x02
+#define SEH_EXIT_UNWIND 0x04
+#define SEH_NESTED_CALL 0x10
+
+/* What a handler answers (EXCEPTION_DISPOSITION). */
+#define SEH_CONTINUE_EXECUTION 0
+#define SEH_CONTINUE_SEARCH 1
+#define SEH_NESTED_EXCEPTION 2
+
+/* The exceptions the dispatch raises itself, over the one a handler mishandled. */
+#define SEH_STATUS_NONCONTINUABLE_EXCEPTION 0xC0000025
+#define SEH_STATUS_INVALID_DISPOSITION 0xC0000026
 
 /*
  * Calls into the kernel that no DLL exports: IDs in a namespace of their own
@@ -290,6 +351,13 @@ extern "C" {
 #define SYSCALL_SHELL_MALLOC_FREE 0xF020
 #define SYSCALL_SHELL_MALLOC_SIZE 0xF021
 #define SYSCALL_SHELL_MALLOC_QUERY 0xF022
+
+/*
+ * The end of an exception no frame took, the code in ECX: the process ends
+ * as it ended before there was a dispatch, with USER_EXCEPTION's line
+ * (ADR-247).
+ */
+#define SYSCALL_SEH_UNHANDLED 0xF023
 
 #ifdef __cplusplus
 }

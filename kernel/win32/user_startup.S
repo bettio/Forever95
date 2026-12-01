@@ -1,7 +1,11 @@
 /*
  * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ * Copyright 1999 Alexandre Julliard (functions marked "From Wine")
  *
- * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ * SPDX-License-Identifier: LGPL-2.1-or-later
+ *
+ * Everything except the functions marked "From Wine" may also be used under
+ * Apache-2.0.
  */
 
 /*
@@ -175,6 +179,272 @@ user_startup_code:
 2:
     pushl $USER_STARTUP_CTRL_EXIT
     call *USER_STARTUP_BLOCK + USER_STARTUP_EXIT_PROCESS
+
+/*
+ * RaiseException(code, flags, count, arguments). The caller's registers are
+ * taken first, before anything here changes them: they are the CONTEXT a
+ * handler sees and the one execution continues from, which is the return
+ * to the caller with its arguments gone. The record says where the caller
+ * continues as the exception's address (PROVISIONAL until B7's Q100SEH).
+ * Only EXCEPTION_NONCONTINUABLE of the flags is kept, and at most fifteen
+ * arguments, none without an array to read them from, as Windows NT keeps.
+ */
+#define RAISE_RECORD (-SEH_RECORD_SIZE)
+#define RAISE_CONTEXT (RAISE_RECORD - SEH_CONTEXT_SIZE)
+
+.org USER_STARTUP_RAISE_EXCEPTION, 0xCC
+    pushfl
+    pushl %ebp
+    movl %esp, %ebp
+    subl $(SEH_RECORD_SIZE + SEH_CONTEXT_SIZE), %esp
+
+    pushl %edi
+    pushl %ecx
+    pushl %eax
+    leal RAISE_CONTEXT(%ebp), %edi
+    movl $((SEH_RECORD_SIZE + SEH_CONTEXT_SIZE) >> 2), %ecx
+    xorl %eax, %eax
+    cld
+    rep stosl
+    popl %eax
+    popl %ecx
+    popl %edi
+
+    movl %edi, RAISE_CONTEXT + SEH_CONTEXT_EDI(%ebp)
+    movl %esi, RAISE_CONTEXT + SEH_CONTEXT_ESI(%ebp)
+    movl %ebx, RAISE_CONTEXT + SEH_CONTEXT_EBX(%ebp)
+    movl %edx, RAISE_CONTEXT + SEH_CONTEXT_EDX(%ebp)
+    movl %ecx, RAISE_CONTEXT + SEH_CONTEXT_ECX(%ebp)
+    movl %eax, RAISE_CONTEXT + SEH_CONTEXT_EAX(%ebp)
+    movl 0(%ebp), %eax
+    movl %eax, RAISE_CONTEXT + SEH_CONTEXT_EBP(%ebp)
+    movl 4(%ebp), %eax
+    movl %eax, RAISE_CONTEXT + SEH_CONTEXT_EFLAGS(%ebp)
+    movl 8(%ebp), %eax
+    movl %eax, RAISE_CONTEXT + SEH_CONTEXT_EIP(%ebp)
+    movl %eax, RAISE_RECORD + SEH_RECORD_ADDRESS(%ebp)
+    leal 28(%ebp), %eax
+    movl %eax, RAISE_CONTEXT + SEH_CONTEXT_ESP(%ebp)
+    xorl %eax, %eax
+    movw %cs, %ax
+    movl %eax, RAISE_CONTEXT + SEH_CONTEXT_SEG_CS(%ebp)
+    movw %ss, %ax
+    movl %eax, RAISE_CONTEXT + SEH_CONTEXT_SEG_SS(%ebp)
+    movw %ds, %ax
+    movl %eax, RAISE_CONTEXT + SEH_CONTEXT_SEG_DS(%ebp)
+    movw %es, %ax
+    movl %eax, RAISE_CONTEXT + SEH_CONTEXT_SEG_ES(%ebp)
+    movw %fs, %ax
+    movl %eax, RAISE_CONTEXT + SEH_CONTEXT_SEG_FS(%ebp)
+    movw %gs, %ax
+    movl %eax, RAISE_CONTEXT + SEH_CONTEXT_SEG_GS(%ebp)
+    movl $SEH_CONTEXT_FULL, RAISE_CONTEXT + SEH_CONTEXT_FLAGS(%ebp)
+
+    movl 12(%ebp), %eax
+    movl %eax, RAISE_RECORD + SEH_RECORD_CODE(%ebp)
+    movl 16(%ebp), %eax
+    andl $SEH_NONCONTINUABLE, %eax
+    movl %eax, RAISE_RECORD + SEH_RECORD_FLAGS(%ebp)
+    movl 24(%ebp), %esi
+    testl %esi, %esi
+    jz 1f
+    movl 20(%ebp), %ecx
+    cmpl $SEH_RECORD_MAX_PARAMETERS, %ecx
+    jbe 2f
+    movl $SEH_RECORD_MAX_PARAMETERS, %ecx
+2:  movl %ecx, RAISE_RECORD + SEH_RECORD_PARAMETERS(%ebp)
+    leal RAISE_RECORD + SEH_RECORD_INFORMATION(%ebp), %edi
+    rep movsl
+1:
+    leal RAISE_CONTEXT(%ebp), %eax
+    pushl %eax
+    leal RAISE_RECORD(%ebp), %eax
+    pushl %eax
+    call seh_dispatch
+    call seh_unhandled
+
+/*
+ * seh_dispatch(record, context), cdecl: the exception is offered to each
+ * frame of the chain, newest first, as Windows NT's RtlDispatchException
+ * offers it. It comes back only when no frame took it; a frame that answers
+ * "continue execution" resumes the context and never comes back here.
+ *
+ * Each handler is called under a frame of the dispatch's own, so that an
+ * exception raised while a handler runs is known as nested: that frame
+ * answers for it with the frame whose handler was running, and every frame
+ * up to that one sees EXCEPTION_NESTED_CALL. The stack pointer is put back
+ * after each call, whatever the handler's convention removed.
+ *
+ * Locals: -4 the nested frame, -8 the dispatcher context a nested frame is
+ * written to, -12 the frame being offered; at -24 the dispatch's own frame:
+ * its link, its handler, and the frame whose handler it guards.
+ */
+#define DISPATCH_NESTED (-4)
+#define DISPATCH_CONTEXT (-8)
+#define DISPATCH_FRAME (-12)
+#define DISPATCH_GUARD (-24)
+#define DISPATCH_GUARDED (-16)
+#define DISPATCH_LOCALS 24
+
+/* From Wine's call_seh_handlers (ntdll/signal_i386.c), changed December 2026. */
+seh_dispatch:
+    pushl %ebp
+    movl %esp, %ebp
+    subl $DISPATCH_LOCALS, %esp
+    pushl %ebx
+    pushl %esi
+    pushl %edi
+    movl $0, DISPATCH_NESTED(%ebp)
+    movl %fs:SEH_TIB_EXCEPTION_LIST, %eax
+    movl %eax, DISPATCH_FRAME(%ebp)
+
+dispatch_next:
+    movl DISPATCH_FRAME(%ebp), %ebx
+    cmpl $SEH_CHAIN_END, %ebx
+    je dispatch_unhandled
+
+    movl $0, DISPATCH_CONTEXT(%ebp)
+    movl %ebx, DISPATCH_GUARDED(%ebp)
+    call 1f
+1:  popl %eax
+    addl $(seh_nested_guard - 1b), %eax
+    movl %eax, DISPATCH_GUARD + 4(%ebp)
+    movl %fs:SEH_TIB_EXCEPTION_LIST, %eax
+    movl %eax, DISPATCH_GUARD(%ebp)
+    leal DISPATCH_GUARD(%ebp), %eax
+    movl %eax, %fs:SEH_TIB_EXCEPTION_LIST
+
+    cld
+    leal DISPATCH_CONTEXT(%ebp), %eax
+    pushl %eax
+    pushl 12(%ebp)
+    pushl %ebx
+    pushl 8(%ebp)
+    call *4(%ebx)
+    leal -(DISPATCH_LOCALS + 12)(%ebp), %esp
+
+    movl DISPATCH_GUARD(%ebp), %ecx
+    movl %ecx, %fs:SEH_TIB_EXCEPTION_LIST
+    movl DISPATCH_FRAME(%ebp), %ebx
+    movl 8(%ebp), %esi
+
+    cmpl DISPATCH_NESTED(%ebp), %ebx
+    jne 2f
+    andl $~SEH_NESTED_CALL, SEH_RECORD_FLAGS(%esi)
+    movl $0, DISPATCH_NESTED(%ebp)
+2:
+    cmpl $SEH_CONTINUE_SEARCH, %eax
+    je dispatch_search
+    cmpl $SEH_CONTINUE_EXECUTION, %eax
+    je dispatch_continue
+    cmpl $SEH_NESTED_EXCEPTION, %eax
+    je dispatch_nested
+    movl $SEH_STATUS_INVALID_DISPOSITION, %eax
+    jmp dispatch_raise_status
+
+dispatch_continue:
+    testl $SEH_NONCONTINUABLE, SEH_RECORD_FLAGS(%esi)
+    jz 3f
+    movl $SEH_STATUS_NONCONTINUABLE_EXCEPTION, %eax
+    jmp dispatch_raise_status
+3:  movl 12(%ebp), %ecx
+    jmp seh_restore_context
+
+dispatch_nested:
+    orl $SEH_NESTED_CALL, SEH_RECORD_FLAGS(%esi)
+    movl DISPATCH_CONTEXT(%ebp), %eax
+    cmpl DISPATCH_NESTED(%ebp), %eax
+    jbe dispatch_search
+    movl %eax, DISPATCH_NESTED(%ebp)
+
+dispatch_search:
+    movl (%ebx), %eax
+    movl %eax, DISPATCH_FRAME(%ebp)
+    jmp dispatch_next
+
+dispatch_unhandled:
+    popl %edi
+    popl %esi
+    popl %ebx
+    leave
+    ret
+
+/*
+ * A handler's answer the exception cannot take raises a new exception, never
+ * continuable, whose record names this one, offered from the top again with
+ * the same context.
+ */
+dispatch_raise_status:
+    subl $SEH_RECORD_SIZE, %esp
+    movl %esp, %edi
+    pushl %eax
+    movl $(SEH_RECORD_SIZE >> 2), %ecx
+    xorl %eax, %eax
+    rep stosl
+    popl %eax
+    movl %eax, SEH_RECORD_CODE(%esp)
+    movl $SEH_NONCONTINUABLE, SEH_RECORD_FLAGS(%esp)
+    movl %esi, SEH_RECORD_RECORD(%esp)
+    movl SEH_RECORD_ADDRESS(%esi), %eax
+    movl %eax, SEH_RECORD_ADDRESS(%esp)
+    movl %esp, %edi
+    pushl 12(%ebp)
+    pushl %edi
+    call seh_dispatch
+    call seh_unhandled
+
+/*
+ * The dispatch's own frame: an exception raised while a handler runs is a
+ * nested one, and the frame whose handler was running is what it answers
+ * with. An unwind passing through is no exception of its own.
+ */
+/* From Wine's raise_handler (ntdll/signal_i386.c), changed December 2026. */
+seh_nested_guard:
+    movl 4(%esp), %eax
+    testl $(SEH_UNWINDING | SEH_EXIT_UNWIND), SEH_RECORD_FLAGS(%eax)
+    jnz 1f
+    movl 8(%esp), %eax
+    movl 8(%eax), %eax
+    movl 16(%esp), %ecx
+    movl %eax, (%ecx)
+    movl $SEH_NESTED_EXCEPTION, %eax
+    ret
+1:  movl $SEH_CONTINUE_SEARCH, %eax
+    ret
+
+/*
+ * Execution goes on from the CONTEXT ECX points at. Its EFLAGS and EIP are
+ * put just below its ESP, where the restored stack pops them from; nothing
+ * else uses a thread's stack below its pointer, since interrupts take the
+ * kernel's.
+ */
+seh_restore_context:
+    movl SEH_CONTEXT_ESP(%ecx), %eax
+    subl $8, %eax
+    movl SEH_CONTEXT_EIP(%ecx), %edx
+    movl %edx, 4(%eax)
+    movl SEH_CONTEXT_EFLAGS(%ecx), %edx
+    movl %edx, (%eax)
+    movl SEH_CONTEXT_EDI(%ecx), %edi
+    movl SEH_CONTEXT_ESI(%ecx), %esi
+    movl SEH_CONTEXT_EBX(%ecx), %ebx
+    movl SEH_CONTEXT_EBP(%ecx), %ebp
+    movl SEH_CONTEXT_EDX(%ecx), %edx
+    movl %eax, %esp
+    movl SEH_CONTEXT_EAX(%ecx), %eax
+    movl SEH_CONTEXT_ECX(%ecx), %ecx
+    popfl
+    ret
+
+/*
+ * seh_unhandled(record, context), cdecl: no frame took the exception, so
+ * the process ends as it did before any dispatch existed.
+ */
+seh_unhandled:
+    movl 4(%esp), %eax
+    movl SEH_RECORD_CODE(%eax), %ecx
+    movl $SYSCALL_SEH_UNHANDLED, %eax
+    int $IDT_SYSCALL_VECTOR
 
 .org USER_STARTUP_CODE_SIZE, 0xCC
 .globl user_startup_code_end

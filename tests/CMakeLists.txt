@@ -1427,6 +1427,20 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE FOREVER95_APP_SEH_FIXTURE)
 
     forever95_build_pe_fixture(
+        NAME app_seh_dispatch
+        SOURCE app_seh_dispatch.c
+        DEF kernel32_seh_dispatch.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_SEH_DISPATCH_FIXTURE)
+
+    forever95_build_pe_fixture(
+        NAME app_seh_unhandled
+        SOURCE app_seh_unhandled.c
+        DEF kernel32_seh_unhandled.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_SEH_UNHANDLED_FIXTURE)
+
+    forever95_build_pe_fixture(
         NAME app_hist
         SOURCE app_hist.c
         DEF kernel32_historical.def
@@ -2134,6 +2148,57 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "K32_UNIMPLEMENTED:"
             "APP: fault"
             "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # ADR-247: RaiseException offered to the program's own frames in its ring.
+    # What each handler was handed, where execution goes on, the order frames
+    # are asked in and a nested exception are the program's own checks.
+    forever95_add_qemu_test(
+        NAME k32.seh_dispatch
+        APP "${FOREVER95_APP_SEH_DISPATCH_FIXTURE}"
+        LABELS "win32"
+        ALSO_CPU 486
+        EXPECT
+            "APP: entered"
+            "CHECK: record PASS"
+            "CHECK: context PASS"
+            "CHECK: return PASS"
+            "CHECK: resume PASS"
+            "CHECK: search_order PASS"
+            "CHECK: nested PASS"
+            "CHECK: arguments PASS"
+            "CHECK: chain_kept PASS"
+            "CHECK: stack_balance PASS"
+            "CHECK: kernel_stack_restored PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "K32_UNIMPLEMENTED:"
+            "USER_EXCEPTION:"
+            "APP: fault"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # ADR-247: every frame passes the exception on, each heard newest first,
+    # and the process then ends as unhandled with the code it raised.
+    forever95_add_qemu_test(
+        NAME k32.seh_unhandled
+        SUITE k32.exitprocess
+        APP "${FOREVER95_APP_SEH_UNHANDLED_FIXTURE}"
+        LABELS "win32;negative"
+        EXPECT_FAILURE
+        EXPECT
+            "APP: entered"
+            "APP_STDOUT: OFFERED=inner"
+            "APP_STDOUT: OFFERED=outer"
+            "USER_EXCEPTION: pid=1 tid="
+            " raised code=E0005EB7"
+            "PROCESS_EXIT: pid=1 reason=exception code=E0005EB7"
+            "CHECK: exit_code FAIL"
+        REJECT
+            "TEST_RESULT: PASS"
+            "APP_EXIT:"
             "PANIC:"
             "CPU_EXCEPTION:")
 

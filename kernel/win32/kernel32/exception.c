@@ -53,10 +53,11 @@ LONG WINAPI k32_UnhandledExceptionFilter(EXCEPTION_POINTERS *ExceptionInfo)
 }
 
 /*
- * The program's own exception, as the C runtime raises one for a floating
- * point error it has unmasked. No handler of the program's is asked first
- * (there is no SEH dispatch), so it ends the process as unhandled; the
- * arguments are not read.
+ * RaiseException's export is KERNEL32's own code, which offers the exception
+ * to the program's frames in its ring and ends the process through
+ * SYSCALL_SEH_UNHANDLED when none takes it (ADR-247). This body is the gate's
+ * ID only: a program that calls the ID itself ends as unhandled, with the
+ * arguments not read.
  */
 void WINAPI k32_RaiseException(DWORD dwExceptionCode, DWORD dwExceptionFlags,
                                DWORD nNumberOfArguments, const DWORD *lpArguments)

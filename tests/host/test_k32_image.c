@@ -66,9 +66,9 @@ static void test_valid_image(void)
     host_expect("built", build(sizeof(image), &size) == K32ImageOk);
     /*
      * The names and the thunks passed a page with the file calls (NP1), another with C1's, and
-     * another with OpenProcess.
+     * another with OpenProcess; the exception dispatch's code took one more (ADR-247).
      */
-    host_expect_u32("headers and a section of thunks and names", size, 0x5000);
+    host_expect_u32("headers and a section of thunks and names", size, 0x6000);
     host_expect("accepted as a DLL, read as its own file",
                 pe_validate(image, size, PeImageLibrary, &headers) == PeOk);
     host_expect_u32("at KERNEL32's address", headers.image_base, 0xBFF70000U);
@@ -94,10 +94,10 @@ static void test_valid_image(void)
  * GetVolumeInformationA, GetShortPathNameA and CopyFileA, the profile
  * calls' sections and GetWindowsDirectoryA, _hread, _hwrite and
  * GetSystemDirectoryA, the temporary files' calls, SearchPathA and OpenFile,
- * FormatMessageA, GetComputerNameA, the four priority calls and Toolhelp's
- * process snapshot.
+ * FormatMessageA, GetComputerNameA, the four priority calls, Toolhelp's
+ * process snapshot and RaiseException as KERNEL32's own code.
  */
-#define K32_IMAGE_SHA256 "01e4d4a1d0ee18a5f6d60d7aa2c6fd701c4ff47f298a71e2410d542681665cea"
+#define K32_IMAGE_SHA256 "45ca6388f9d1605a468971b9e86be27fb72a049e5c6b59eb5813c6d938b7aef8"
 
 static void test_bytes_pinned(void)
 {
