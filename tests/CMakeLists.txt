@@ -8537,15 +8537,15 @@ if(FOREVER95_GUI)
     # COMCTL32 leaves as its stack had it, and the toolbar's checksum, which
     # differs between Windows 95's own runs (run 6's is another). Left out
     # until they are built: an image list's strip made as a DIB section and
-    # what it blends, the toolbar's silent show, and a tip's saved bits with
-    # the move Windows 95 sends as a tip goes from under the pointer; and,
-    # not understood yet, the parent erased as the toolbar shrinks (resize)
-    # and three tips' ink. In the committed tree the ink, Wine's fonts here.
+    # what it blends, and the toolbar's silent show; and, not understood
+    # yet, the mouse move Windows 95 sends as one tip goes and the pointer
+    # stays on the next tool, the parent erased as the toolbar shrinks
+    # (resize), and three tips' ink. In the committed tree the ink, Wine's
+    # fonts here.
     set(q49ccb_skip "\\|env2?\\|" "\\|mouse\\|"
         "\\|ilbm\\|f=0x000000[0-2][0-9]\\|" "\\|pxk?\\|f=(b25|b50|sel|foc|xgrn|xb25)\\|"
         "\\|t[bs]make\\|[0-9]+\\|[SGDR]\\|"
-        "\\|(tip1|tt_relay)\\|[0-9]+\\|[SGDR]\\|" "\\|tt_st\\|0[5-7]\\|"
-        "\\|tt_st\\|[0-9]+\\|[SGDR]\\|(NCPAINT|GETTEXT|ERASEBKGND|PAINT|CTLCOLORSTATIC)\\|"
+        "\\|tt_st\\|0[5-7]\\|[SGR]\\|(SETCURSOR|MOUSEMOVE)\\|"
         "\\|resize\\|[0-9]+\\|[SGDR]\\|(ERASEBKGND|PAINT)\\|" "\\|ink\\|f=(tn1i|ttr|ttl)\\|")
     if(NOT FOREVER95_WIN95_FONTS)
         list(APPEND q49ccb_skip "\\|ink\\|")
@@ -8570,14 +8570,13 @@ if(FOREVER95_GUI)
     # carried (rsv=4), as for Q31DLGX. Masked: the rectangles of custom draw
     # at prepaint, which COMCTL32 leaves as its stack had it, all zero here.
     # Left out until they are built: the tab controls' silent show and their
-    # frames when redrawn, the header's frame when redrawn, and a tip's saved
-    # bits; and, not understood yet, the sheet's tab control painted as a
-    # page changes (stc there, other here) and the sheet's parent repainted
-    # as it goes (ps_ok). In the committed tree the ink, Wine's fonts here.
+    # frames when redrawn, and the header's frame when redrawn; and, not
+    # understood yet, the sheet's tab control painted as a page changes (stc
+    # there, other here) and the sheet's parent repainted as it goes
+    # (ps_ok). In the committed tree the ink, Wine's fonts here.
     set(q50ccc_skip "\\|env2?\\|" "\\|mouse\\|"
         "\\|tc_(make|btn|multi|super)\\|[0-9]+\\|[SGDR]\\|"
         "\\|hd_(drag|full|dbl)\\|[0-9]+\\|[SR]\\|NCPAINT\\|"
-        "\\|tc_unhov\\|[0-9]+\\|[SGDR]\\|"
         "\\|ps_(ctab|cstab|setc)\\|[0-9]+\\|G\\|PAINT\\|(stc|other)\\|"
         "\\|ps_ok\\|[0-9]+\\|[SGDR]\\|(NCPAINT|ERASEBKGND|PAINT)\\|" "\\|ps_ok\\|[0-9]+\\|[SR]\\|GETTEXT\\|")
     if(NOT FOREVER95_WIN95_FONTS)
@@ -13583,7 +13582,10 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # that kept them, and one whose paint was owed as it kept them, are
     # painted again where it was; one that did not change gets its pixels back
     # and paints nothing (hand.shell: WinRAR's installer's last box over the
-    # group window the shell made).
+    # group window the shell made). A pop-up shown or hidden by SetWindowPos
+    # keeps and gives back as ShowWindow's does; drawing through GetDC and a
+    # window moved under it make the bits stale; one moved itself gives its
+    # slot back; a window above it keeps its own pixels.
     forever95_build_pe_fixture(
         NAME app_gui_saved_bits_stale
         SOURCE app_gui_saved_bits_stale.c
@@ -13606,6 +13608,12 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: saved_bits_stale_erased PASS"
             "CHECK: saved_bits_stale_frame PASS"
             "CHECK: saved_bits_stale_desktop PASS"
+            "CHECK: saved_bits_stale_swp PASS"
+            "CHECK: saved_bits_stale_swp_hide PASS"
+            "CHECK: saved_bits_stale_getdc PASS"
+            "CHECK: saved_bits_stale_moved PASS"
+            "CHECK: saved_bits_stale_above PASS"
+            "CHECK: saved_bits_stale_carried PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
@@ -13613,7 +13621,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "FAIL_REASON:"
             "PANIC:"
-            "USER_EXCEPTION:")
+            "USER_EXCEPTION:"
+        TIMEOUT 30)
 
     # Who takes the activation when the active window goes, as Q83ACT
     # measured it: the window active before it, and never the topmost tool

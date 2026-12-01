@@ -4589,6 +4589,12 @@ static void run_saved_bits_stale_checks(const SuiteContext *context)
         {"saved_bits_stale_erased", APP_SAVED_BITS_STALE_ERASED},
         {"saved_bits_stale_frame", APP_SAVED_BITS_STALE_FRAME},
         {"saved_bits_stale_desktop", APP_SAVED_BITS_STALE_DESKTOP},
+        {"saved_bits_stale_swp", APP_SAVED_BITS_STALE_SWP},
+        {"saved_bits_stale_swp_hide", APP_SAVED_BITS_STALE_SWP_HIDE},
+        {"saved_bits_stale_getdc", APP_SAVED_BITS_STALE_GETDC},
+        {"saved_bits_stale_moved", APP_SAVED_BITS_STALE_MOVED},
+        {"saved_bits_stale_above", APP_SAVED_BITS_STALE_ABOVE},
+        {"saved_bits_stale_carried", APP_SAVED_BITS_STALE_CARRIED},
     };
 
     run_self_checking_application(context, stale_checks,

@@ -1626,12 +1626,25 @@ void user32_system_menu_at(const GuiCall *call, uint32_t hwnd, int32_t x, int32_
 void user32_save_bits(GuiWindow *window);
 
 /**
- * @brief Put back what a window kept under it; false when it kept nothing,
- *        or moved since. @p owed is what is still to be painted again: the
- *        whole window when false, else the part windows under it painted
- *        meanwhile, or nothing
+ * @brief Put back what a window kept under it, where @p seen (what showed of
+ *        it, taken before it was hidden) says it showed; false when it kept
+ *        nothing, or moved since. @p owed is what is still to be painted
+ *        again: the whole window when false, else the part windows under it
+ *        changed meanwhile, or nothing
  */
-bool user32_restore_bits(const GuiWindow *window, RECT *owed);
+bool user32_restore_bits(const GuiWindow *window, const GuiRegion *seen, RECT *owed);
+
+/**
+ * @brief Mark @p area of the screen, which @p window changed, stale in what a
+ *        pop-up above it keeps; NULL for the desktop
+ */
+void user32_saved_bits_touched(const GuiWindow *window, RECT area);
+
+/**
+ * @brief A window placed anew, from @p old: a pop-up keeping bits gives its
+ *        slot back, any other window marks where it was and is stale
+ */
+void user32_saved_bits_placed(GuiWindow *window, RECT old);
 
 /**
  * @brief Take the pixels CS_SAVEBITS windows and menu popups keep from

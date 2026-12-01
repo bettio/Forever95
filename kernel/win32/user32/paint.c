@@ -19,8 +19,6 @@
 /* What WM_GETTEXT is sent with when the frame needs the title. */
 #define CAPTION_TEXT_SIZE 256U
 
-static void saved_bits_touched(const GuiWindow *window, RECT area);
-
 GfxSurface *user32_surface(void)
 {
     return display_desktop();
@@ -127,11 +125,24 @@ void user32_dc_drawing(const GuiDc *dc, RECT bounds)
 {
     const User32Desktop *desktop = user32_desktop();
 
-    if (desktop->lock_hwnd == 0 || dc->lock_proof || dc->memory || dc->information) {
+    if (dc->memory || dc->information) {
         return;
     }
 
     RECT touched = gui_rect_intersect(bounds, dc->clip);
+    const GuiWindow *window = dc->hwnd != 0 ? user32_window(dc->hwnd) : NULL;
+
+    /*
+     * A window under a pop-up keeping bits that draws, inside a paint or
+     * outside one, leaves what lies under the pop-up other than what it kept,
+     * though the pop-up clipped the drawing there (ADR-107).
+     */
+    if (window != NULL) {
+        user32_saved_bits_touched(window, touched);
+    }
+    if (desktop->lock_hwnd == 0 || dc->lock_proof) {
+        return;
+    }
 
     lock_keep(lock_refuses(dc) ? touched : gui_rect_intersect(touched, lock_area()));
 }
@@ -402,7 +413,7 @@ void user32_paint_desktop(RECT area)
         return;
     }
 
-    saved_bits_touched(NULL, area);
+    user32_saved_bits_touched(NULL, area);
     gui_window_desktop_region(&user32_desktop()->windows, area, screen_rect(surface), &shown);
     user32_draw_begin(&shown);
     gui_paint_desktop(surface, &shown);
@@ -690,7 +701,7 @@ void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_onl
     };
 
     for (uint32_t band = 0; band < (caption_only ? 1U : 4U); band++) {
-        saved_bits_touched(window, bands[band]);
+        user32_saved_bits_touched(window, bands[band]);
     }
     user32_visible(window, window->window, &visible);
 
@@ -780,7 +791,7 @@ static void copy_bits(RECT rect, bool restore)
  * desktop did (@p window NULL): the keeper, its own windows and those above
  * it cover nothing it keeps.
  */
-static void saved_bits_touched(const GuiWindow *window, RECT area)
+void user32_saved_bits_touched(const GuiWindow *window, RECT area)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     const GuiWindow *keeper = user32_window(saved_bits_owner);
@@ -880,7 +891,7 @@ void user32_save_bits(GuiWindow *window)
     window->bits_saved = true;
 }
 
-bool user32_restore_bits(const GuiWindow *window, RECT *owed)
+bool user32_restore_bits(const GuiWindow *window, const GuiRegion *seen, RECT *owed)
 {
     *owed = window->window;
     if (dropped_bits.owner != 0 && dropped_bits.owner == window->hwnd) {
@@ -895,11 +906,14 @@ bool user32_restore_bits(const GuiWindow *window, RECT *owed)
     }
 
     saved_bits_owner = 0;
-    if (!gui_rect_equal(saved_bits_rect, window->window)) {
+    if (!gui_rect_equal(saved_bits_rect, window->window) || seen->dropped != 0) {
         return false;
     }
 
-    /* All but the stale part, in the bands above, below and beside it. */
+    /*
+     * All but the stale part, in the bands above, below and beside it, and
+     * only where the window was seen: a window above it keeps its own pixels.
+     */
     RECT kept = saved_bits_rect;
     RECT stale = gui_rect_intersect(saved_bits_stale, kept);
     RECT bands[4] = {
@@ -910,17 +924,37 @@ bool user32_restore_bits(const GuiWindow *window, RECT *owed)
     };
 
     if (gui_rect_is_empty(stale)) {
-        copy_bits(kept, true);
-    } else {
+        bands[0] = kept;
+        bands[1] = bands[2] = bands[3] = (RECT) {0, 0, 0, 0};
+    }
+    for (uint32_t piece = 0; piece < seen->count; piece++) {
         for (uint32_t band = 0; band < 4U; band++) {
-            if (!gui_rect_is_empty(bands[band])) {
-                copy_bits_with(kept, bands[band], saved_bits, SAVED_BITS_WIDTH, true);
+            RECT part = gui_rect_intersect(bands[band], seen->rects[piece]);
+
+            if (!gui_rect_is_empty(part)) {
+                copy_bits_with(kept, part, saved_bits, SAVED_BITS_WIDTH, true);
             }
         }
     }
     *owed = stale;
 
     return true;
+}
+
+/*
+ * A window placed anew: a pop-up keeping bits keeps nothing that lies under
+ * it now, and gives its slot back; any other window under one changes what
+ * lies under it where it was and where it is (ADR-107).
+ */
+void user32_saved_bits_placed(GuiWindow *window, RECT old)
+{
+    if (saved_bits_owner != 0 && window->hwnd == saved_bits_owner) {
+        saved_bits_owner = 0;
+        window->bits_saved = false;
+        return;
+    }
+    user32_saved_bits_touched(window, old);
+    user32_saved_bits_touched(window, window->window);
 }
 
 /*
@@ -1081,7 +1115,7 @@ bool user32_erase(const GuiCall *call, uint32_t hwnd)
     if (window == NULL) {
         return false;
     }
-    saved_bits_touched(window, to_screen(window, window->update));
+    user32_saved_bits_touched(window, to_screen(window, window->update));
 
     GuiDc *dc = paint_dc(call, window, window->update);
 
@@ -1185,7 +1219,7 @@ uint32_t user32_begin_paint(const GuiCall *call, uint32_t hwnd, PAINTSTRUCT *pai
      */
     GuiRegion seen;
 
-    saved_bits_touched(window, to_screen(window, window->update));
+    user32_saved_bits_touched(window, to_screen(window, window->update));
     user32_visible(window, to_screen(window, window->update), &seen);
     if (gui_region_is_empty(&seen)) {
         window->update_erase = false;

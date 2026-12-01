@@ -1496,7 +1496,11 @@ static void hide_with(const GuiCall *call, uint32_t hwnd, bool tell, uint32_t ch
     }
 
     bool was_shown = gui_window_shown(&user32_desktop()->windows, window);
+    GuiRegion seen;
 
+    if (was_shown) {
+        user32_visible(window, window->window, &seen);
+    }
     if (window->visible) {
         user32_shell_tell_listed(HSHELL_WINDOWDESTROYED, window);
     }
@@ -1504,7 +1508,7 @@ static void hide_with(const GuiCall *call, uint32_t hwnd, bool tell, uint32_t ch
     if (was_shown) {
         RECT owed;
 
-        (void) user32_restore_bits(window, &owed);
+        (void) user32_restore_bits(window, &seen, &owed);
         if (!gui_rect_is_empty(owed)) {
             user32_uncover(call, owed, hwnd);
         }
@@ -1786,15 +1790,19 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
         window = user32_window(hwnd);
         if (window != NULL) {
             bool was_shown = gui_window_shown(&user32_desktop()->windows, window);
+            GuiRegion seen;
 
             top_level_went = was_shown && !is_child(window);
+            if (was_shown) {
+                user32_visible(window, window->window, &seen);
+            }
 
             user32_shell_tell_listed(HSHELL_WINDOWDESTROYED, window);
             window->visible = false;
             if (was_shown) {
                 RECT owed;
 
-                (void) user32_restore_bits(window, &owed);
+                (void) user32_restore_bits(window, &seen, &owed);
                 if (!gui_rect_is_empty(owed)) {
                     user32_uncover(call, owed, hwnd);
                 }
@@ -3860,6 +3868,9 @@ static void make_move(const GuiCall *call, const Placement *placement, User32Rep
     carry_children(window, window->client.left - old_client.left,
                    window->client.top - old_client.top);
     clip_update(window);
+    if (moved || sized) {
+        user32_saved_bits_placed(window, old);
+    }
     if (placement->raised) {
         gui_window_raise(windows, window);
     } else if (placement->to_bottom) {
@@ -4066,8 +4077,20 @@ static void make_shown(const GuiCall *call, const Placement *placement, User32Re
     if (showing && (placement->flags & SWP_NOZORDER) == 0 && window->parent == 0) {
         gui_window_raise(&user32_desktop()->windows, window);
     }
-    if (showing && is_dropped_list(window)) {
+    /*
+     * A window SetWindowPos shows keeps what it covers as ShowWindow's does,
+     * and gives it back as it is hidden: COMCTL32's tooltips come and go so
+     * with nothing under them painted (Q49CCB tip1, Q50CCC tc_unhov).
+     */
+    if (showing && !window->visible) {
         user32_save_bits(window);
+    }
+
+    GuiRegion seen;
+    bool hiding_shown = !showing && gui_window_shown(&user32_desktop()->windows, window);
+
+    if (hiding_shown) {
+        user32_visible(window, window->window, &seen);
     }
     if (showing != window->visible) {
         user32_shell_tell_listed(showing ? HSHELL_WINDOWCREATED : HSHELL_WINDOWDESTROYED, window);
@@ -4091,8 +4114,8 @@ static void make_shown(const GuiCall *call, const Placement *placement, User32Re
     } else {
         RECT owed = window->window;
 
-        if (is_dropped_list(window)) {
-            (void) user32_restore_bits(window, &owed);
+        if (hiding_shown) {
+            (void) user32_restore_bits(window, &seen, &owed);
         }
         if (!gui_rect_is_empty(owed)) {
             user32_uncover_into(call, owed, placement->hwnd, repairs);

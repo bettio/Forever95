@@ -19,7 +19,15 @@
  * nothing ("painted"); a background its window's class draws, the window
  * validating its paint without drawing ("erased"); a caption, all that a
  * window shows under it ("frame"); and the desktop, where a window under it
- * went ("desktop"). It reports what it found in its exit status (ADR-029).
+ * went ("desktop"). A pop-up SetWindowPos shows keeps its bits and gives them
+ * back as it hides it ("swp"), as COMCTL32's tooltips come and go, and one
+ * ShowWindow showed gives them back to SetWindowPos's hide, its slot free
+ * again ("swp_hide"). What a window draws through GetDC under the pop-up,
+ * which clips it there ("getdc"), and a window moved further under it
+ * ("carried") make the bits stale; a pop-up moved while it keeps them gives
+ * its slot back ("moved"); and a
+ * window above the pop-up keeps its pixels as the pop-up goes ("above"). It
+ * reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -95,6 +103,8 @@ __declspec(dllimport) int __stdcall InvalidateRect(void *hWnd, const RECT *lpRec
 __declspec(dllimport) int __stdcall ValidateRect(void *hWnd, const RECT *lpRect);
 __declspec(dllimport) void *__stdcall CreateSolidBrush(unsigned long crColor);
 __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int x, int y);
+__declspec(dllimport) int __stdcall SetWindowPos(void *hWnd, void *hWndInsertAfter, int X, int Y,
+                                                 int cx, int cy, unsigned int uFlags);
 
 #define WS_POPUP 0x80000000UL
 #define WS_CHILD 0x40000000UL
@@ -105,6 +115,14 @@ __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int x, int y);
 #define WS_EX_TOPMOST 0x00000008UL
 #define CS_SAVEBITS 0x0800U
 #define WM_PAINT 0x000FU
+#define SWP_NOSIZE 0x0001U
+#define SWP_NOMOVE 0x0002U
+#define SWP_NOZORDER 0x0004U
+#define SWP_NOACTIVATE 0x0010U
+#define SWP_SHOWWINDOW 0x0040U
+#define SWP_HIDEWINDOW 0x0080U
+#define SWP_IN_PLACE (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE)
+#define SWP_MOVE_ONLY (SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)
 #define PM_REMOVE 0x0001U
 #define RED 0x000000FFUL
 #define GREEN 0x0000FF00UL
@@ -241,6 +259,7 @@ void mainCRTStartup(void)
     void *other;
     int before;
     RECT spot;
+    void *dc;
 
     ink = CreateSolidBrush(RED);
     register_class("StaleBox", CS_SAVEBITS, DefWindowProcA, CreateSolidBrush(BLUE));
@@ -335,6 +354,99 @@ void mainCRTStartup(void)
     if (screen(UNDER_X - 10, UNDER_Y) == screen(5, 5) && screen(5, 5) != YELLOW) {
         checks |= APP_SAVED_BITS_STALE_DESKTOP;
     }
+
+    /* A frame of its own for the rest, its child red to start with. */
+    ink = CreateSolidBrush(RED);
+    made = frame(&child);
+    pump(200);
+
+    /* The child, turned green through GetDC all under the pop-up, which clipped it. */
+    box_up();
+    ink = CreateSolidBrush(GREEN);
+    GetWindowRect(child, &spot);
+    spot = (RECT) {UNDER_X - 20 - spot.left, UNDER_Y - 20 - spot.top, UNDER_X + 20 - spot.left,
+                   UNDER_Y + 20 - spot.top};
+    dc = GetDC(child);
+    FillRect(dc, &spot, ink);
+    ReleaseDC(child, dc);
+    pump(100);
+    box_gone();
+    if (screen(UNDER_X, UNDER_Y) == GREEN) {
+        checks |= APP_SAVED_BITS_STALE_GETDC;
+    }
+
+    /* A window shown above the pop-up keeps its own pixels as the pop-up goes. */
+    box_up();
+    other = CreateWindowExA(WS_EX_TOPMOST, "StaleErased", "", WS_POPUP | WS_VISIBLE, UNDER_X - 20,
+                            UNDER_Y - 20, 40, 40, 0, 0, GetModuleHandleA(0), 0);
+    pump(200);
+    box_gone();
+    if (screen(UNDER_X, UNDER_Y) == YELLOW) {
+        checks |= APP_SAVED_BITS_STALE_ABOVE;
+    }
+    DestroyWindow(other);
+    pump(200);
+
+    /* A window under the pop-up moved further under it: it shows where it went. */
+    box_up();
+    other = CreateWindowExA(0, "StaleErased", "", WS_POPUP | WS_VISIBLE, BOX_X - 50, UNDER_Y - 20,
+                            80, 40, 0, 0, GetModuleHandleA(0), 0);
+    pump(200);
+    SetWindowPos(other, 0, UNDER_X - 30, UNDER_Y - 20, 0, 0, SWP_MOVE_ONLY);
+    pump(200);
+    box_gone();
+    if (screen(UNDER_X, UNDER_Y) == YELLOW) {
+        checks |= APP_SAVED_BITS_STALE_CARRIED;
+    }
+    DestroyWindow(other);
+    pump(200);
+
+    /* Shown and hidden by SetWindowPos: kept, given back, and nothing paints. */
+    before = paints;
+    keeping = CreateWindowExA(WS_EX_TOPMOST, "StaleBox", "", WS_POPUP, BOX_X, BOX_Y, 150, 100, 0, 0,
+                              GetModuleHandleA(0), 0);
+    SetWindowPos(keeping, 0, 0, 0, 0, 0, SWP_IN_PLACE | SWP_SHOWWINDOW);
+    pump(200);
+    SetWindowPos(keeping, 0, 0, 0, 0, 0, SWP_IN_PLACE | SWP_HIDEWINDOW);
+    pump(300);
+    if (paints == before && screen(UNDER_X, UNDER_Y) == GREEN) {
+        checks |= APP_SAVED_BITS_STALE_SWP;
+    }
+    DestroyWindow(keeping);
+    pump(100);
+
+    /* A pop-up keeping bits, moved: the next pop-up keeps them, and nothing paints. */
+    other = CreateWindowExA(WS_EX_TOPMOST, "StaleBox", "", WS_POPUP | WS_VISIBLE, 120, 130, 60, 40,
+                            0, 0, GetModuleHandleA(0), 0);
+    UpdateWindow(other);
+    pump(200);
+    SetWindowPos(other, 0, 140, 130, 0, 0, SWP_MOVE_ONLY);
+    pump(200);
+    before = paints;
+    box_up();
+    box_gone();
+    if (paints == before && screen(UNDER_X, UNDER_Y) == GREEN) {
+        checks |= APP_SAVED_BITS_STALE_MOVED;
+    }
+    DestroyWindow(other);
+    pump(200);
+
+    /*
+     * Shown by ShowWindow, hidden by SetWindowPos: given back, and its slot
+     * free again for the next. Last, as a slot not freed stays taken.
+     */
+    before = paints;
+    box_up();
+    SetWindowPos(keeping, 0, 0, 0, 0, 0, SWP_IN_PLACE | SWP_HIDEWINDOW);
+    pump(300);
+    DestroyWindow(keeping);
+    box_up();
+    box_gone();
+    if (paints == before && screen(UNDER_X, UNDER_Y) == GREEN) {
+        checks |= APP_SAVED_BITS_STALE_SWP_HIDE;
+    }
+    DestroyWindow(made);
+    pump(100);
 
     ExitProcess(APP_CHECKS_STATUS(checks));
 }
