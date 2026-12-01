@@ -418,6 +418,11 @@ static bool fits(const Browse *browse, const BrowseNode *node)
         /* No computer and no printer is ever shown here. */
         return false;
     }
+    /*
+     * The file system's folders only: the Desktop, drives and folders; My
+     * Computer and the Recycle Bin are not (PROVISIONAL for the bin: 98F
+     * never selected it).
+     */
     if ((flags & BIF_RETURNONLYFSDIRS) != 0) {
         return node->kind == BrowseDesktop || node->kind == BrowseDrive ||
                node->kind == BrowseFolder;

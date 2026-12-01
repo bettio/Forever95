@@ -492,8 +492,10 @@ static bool select_as(const GuiCall *call, uint32_t hwnd, uint32_t handle, uint3
 /*
  * TVN_ITEMEXPANDINGA, which may refuse, then the change and
  * TVN_ITEMEXPANDEDA. A program's TVM_EXPAND tells nothing once the item has
- * been expanded before (TVIS_EXPANDEDONCE), as COMCTL32's does; the user's
- * clicks and keys always tell.
+ * been expanded before (TVIS_EXPANDEDONCE), as COMCTL32's does (Q81CCE);
+ * the user's clicks and keys always tell. Only SHELL32's own boxes hear
+ * this tree's notices, and fill an item once, so nothing a program sees
+ * holds the quiet case here (PROVISIONAL).
  */
 static bool expand_as(const GuiCall *call, uint32_t hwnd, uint32_t handle, uint32_t action,
                       bool always_tell)
