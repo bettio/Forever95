@@ -215,6 +215,11 @@ static const char *const restore_rows[] = {
     "K....KKK", "K....K..", "K....K..", "KKKKKK..",
 };
 
+/* WS_EX_CONTEXTHELP's question mark (run 3's N08, run 9's BF01, run 8's R12). */
+static const char *const help_rows[] = {
+    ".KKKK.", "KK..KK", "KK..KK", "...KK.", "..KK..", "..KK..", "......", "..KK..", "..KK..",
+};
+
 /* A small caption's close box is 11 pixels square, its cross smaller (U06). */
 static const char *const small_close_rows[] = {
     "KK..KK", ".KKKK.", "..KK..", ".KKKK.", "KK..KK",
@@ -225,6 +230,7 @@ static const GuiGlyph small_close_glyph = {2, 3, {6, 5, small_close_rows}};
 static const GuiGlyph minimize_glyph = {4, 9, {6, 2, minimize_rows}};
 static const GuiGlyph maximize_glyph = {3, 2, {9, 9, maximize_rows}};
 static const GuiGlyph restore_glyph = {3, 2, {8, 9, restore_rows}};
+static const GuiGlyph help_glyph = {5, 2, {6, 9, help_rows}};
 
 static void edge_in(GfxSurface *surface, const GfxRect *clip, GfxRect rect, uint32_t edge,
                     uint32_t flags);
@@ -292,6 +298,10 @@ static void caption_buttons_in(GfxSurface *surface, const GuiWindow *window, con
                           window->caption_pushed == HTMAXBUTTON,
                           (window->style & WS_MAXIMIZEBOX) != 0);
     }
+    if (!gui_rect_is_empty(buttons.help)) {
+        caption_button_in(surface, limit, gui_rect_offset(buttons.help, x, y), &help_glyph,
+                          window->caption_pushed == HTHELP, true);
+    }
     if (!gui_rect_is_empty(buttons.close)) {
         caption_button_in(surface, limit, gui_rect_offset(buttons.close, x, y), close,
                           window->caption_pushed == HTCLOSE, true);
@@ -302,7 +312,8 @@ static void caption_buttons_in(GfxSurface *surface, const GuiWindow *window, con
  * Where the title must end: a zone and a pixel short of the caption's end for
  * the close box, and two zones more for the minimize and maximize buttons
  * (Minesweeper's caption, run 4's shot M01: "Minesweeper" would end at 98,
- * the title stops at 96, and "Mineswee..." is what Windows 95 drew). The
+ * the title stops at 96, and "Mineswee..." is what Windows 95 drew), and
+ * one more for a "?" button (PROVISIONAL: no title measured that long). The
  * close box's extra pixel is Wine's: M01 holds for a stop at 96 or 97
  * alike (PROVISIONAL).
  */
@@ -320,6 +331,9 @@ static int32_t title_right(const GuiWindow *window, RECT caption)
     }
     if (!gui_rect_is_empty(buttons.minimize)) {
         right -= 2 * GUI_CAPTION_ZONE;
+    }
+    if (!gui_rect_is_empty(buttons.help)) {
+        right -= GUI_CAPTION_ZONE;
     }
 
     return right;

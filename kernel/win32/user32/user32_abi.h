@@ -560,6 +560,7 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define HTBOTTOMRIGHT 17U
 #define HTBORDER 18U
 #define HTCLOSE 20U
+#define HTHELP 21U
 
 /* What WM_MOUSEACTIVATE answers. */
 #define MA_ACTIVATE 1U
@@ -698,6 +699,7 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define WS_EX_STATICEDGE 0x00020000U
 #define WS_EX_TOPMOST 0x00000008U
 #define WS_EX_TOOLWINDOW 0x00000080U
+#define WS_EX_CONTEXTHELP 0x00000400U
 
 /* The stock cursors a program may ask for with no instance. */
 #define IDC_ARROW 32512U

@@ -652,6 +652,13 @@ void user32_caption_pressed(const GuiCall *call, uint32_t hwnd, uint32_t hit, ui
         user32_send(call, hwnd, WM_SYSCOMMAND, SC_MOVE | HTCAPTION, lparam, NULL);
     } else if (hit >= HTLEFT && hit <= HTBOTTOMRIGHT && !maximized) {
         user32_send(call, hwnd, WM_SYSCOMMAND, SC_SIZE | (hit - HTLEFT + WMSZ_LEFT), lparam, NULL);
+    } else if (hit == HTHELP && gui_op_may_block(call->op)) {
+        /*
+         * The "?" button is pushed and let go as the others are; what its
+         * press then asks for, the help mode, was never measured, and
+         * nothing is sent (PROVISIONAL).
+         */
+        (void) track_caption_button(call, hwnd, hit);
     } else if ((hit == HTCLOSE || (hit == HTMAXBUTTON && (window->style & WS_MAXIMIZEBOX) != 0) ||
                 (hit == HTMINBUTTON && (window->style & WS_MINIMIZEBOX) != 0)) &&
                gui_op_may_block(call->op) && track_caption_button(call, hwnd, hit)) {

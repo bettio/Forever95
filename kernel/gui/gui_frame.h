@@ -170,6 +170,8 @@ typedef struct GuiCaptionButtons
     RECT close;
     RECT maximize;
     RECT minimize;
+    /* WS_EX_CONTEXTHELP's "?" button, where a maximize button would be. */
+    RECT help;
 } GuiCaptionButtons;
 
 /**

@@ -62,7 +62,7 @@ set(FOREVER95_SCENE_OWNER_DRAW_SHA256 "57c0f53471ee9e47edb2e3c37ce8b769e0e305c68
 set(FOREVER95_SCENE_TOOL_WINDOW_SHA256 "ab425168e05feaafae80cd23bc31ea6edb6f07f15931fb3404ea802336f31597")
 # ShellAboutA's box over its owner, looked at as a PNG before it was pinned.
 set(FOREVER95_SCENE_ABOUT_BOX_SHA256 "5119d65e75fc2b3fd28aecd9f17cec30fa6d640e8a1998000f593f49aa539a64")
-set(FOREVER95_SCENE_BROWSE_BOX_SHA256 "292d2f437d5dec8f76177c943f3e6bf023972b74daae329499278eb30b7ae30c")
+set(FOREVER95_SCENE_BROWSE_BOX_SHA256 "676a99386577e9e24a5dda84941e9082f75fb84b6bfbaba6c5dc9dd1b52b0776")
 # A window sized by the size box between its child's bars, looked at as a PNG
 # before it was pinned.
 set(FOREVER95_SCENE_GRIP_SHA256 "b4e2f3e1797cc639673afeba61e11797478366efe234545610692c5f4f0c900a")
@@ -7013,7 +7013,7 @@ if(FOREVER95_GUI)
         # looked at before it was pinned. Closing Notepad then takes the box
         # with it.
         set(FOREVER95_SCENE_NOTEPAD_FIND_SHA256
-            "ad54442c74fd686a4dcbf23f2a8343b12a5df92cc0fcc5fe54be2f2bc7050915")
+            "02db703b830cdb8db9b2e0d575c392e911e049f7f566d39a1704864962cf24e2")
         forever95_add_qemu_test(
             NAME gui.notepad_find_box
             SUITE gui.notepad_find_box

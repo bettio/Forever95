@@ -259,6 +259,36 @@ static void test_caption_disabled_button(void)
 }
 
 /*
+ * WS_EX_CONTEXTHELP's "?" button, as Notepad's Find box shows it (run 3's
+ * N08): a caption button with the question mark's 22 black pixels, its top
+ * five in from the button's left and two down.
+ */
+static void test_caption_help_button(void)
+{
+    GuiWindow window;
+    RECT placed = {40, 40, 300, 200};
+    GuiRegion whole;
+
+    memset(&window, 0, sizeof(window));
+    window.style = WS_OVERLAPPED_CAPTION | WS_SYSMENU;
+    window.ex_style = WS_EX_DLGMODALFRAME | WS_EX_CONTEXTHELP;
+    window.window = placed;
+    window.client = gui_frame_client(window.style, window.ex_style, placed);
+
+    GuiCaptionButtons buttons =
+        gui_frame_caption_buttons(window.style, window.ex_style, window.window);
+    RECT help = gui_rect_offset(buttons.help, placed.left, placed.top);
+
+    reset();
+    gui_region_init(&whole, window.window);
+    gui_paint_caption(&surface, &window, "Find", true, caption_icon(), &whole);
+    host_expect_u32("the question mark's pixels", inside_button(help, BLACK), 22);
+    expect_pixel("its top row starts six in", help.left + 6, help.top + 2, BLACK);
+    expect_pixel("not five", help.left + 5, help.top + 2, LIGHT);
+    expect_pixel("its dot", help.left + 7, help.top + 10, BLACK);
+}
+
+/*
  * A disabled check box and radio button: the inside in the button face's
  * colour and the mark in the shadow's (Solitaire's Keep score and CALC's
  * Dec, run 4's shots L07 and C15).
@@ -669,6 +699,7 @@ void test_gui_paint(void)
     test_caption();
     test_caption_ellipsis();
     test_caption_disabled_button();
+    test_caption_help_button();
     test_check_mark_disabled();
     test_menu_submenu_arrow();
     test_covered();

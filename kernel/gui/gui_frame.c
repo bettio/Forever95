@@ -192,6 +192,17 @@ static RECT button_left_of(int32_t right, int32_t top)
     return button;
 }
 
+/*
+ * WS_EX_CONTEXTHELP's "?" button, left of the close box where a maximize
+ * button would be (Notepad's Find box, run 3's N08; the folder box, run 9's
+ * BF01). Windows documents it with neither a minimize nor a maximize box,
+ * and a small caption has none (PROVISIONAL: neither measured).
+ */
+static bool has_help(uint32_t ex_style)
+{
+    return (ex_style & WS_EX_CONTEXTHELP) != 0;
+}
+
 GuiCaptionButtons gui_frame_caption_buttons(uint32_t style, uint32_t ex_style, RECT window)
 {
     GuiCaptionButtons buttons;
@@ -218,6 +229,8 @@ GuiCaptionButtons gui_frame_caption_buttons(uint32_t style, uint32_t ex_style, R
     if (has_min_max(style)) {
         buttons.maximize = button_left_of(buttons.close.left - GUI_CAPTION_BUTTON_INSET, top);
         buttons.minimize = button_left_of(buttons.maximize.left, top);
+    } else if (has_help(ex_style)) {
+        buttons.help = button_left_of(buttons.close.left - GUI_CAPTION_BUTTON_INSET, top);
     }
 
     return buttons;
@@ -279,6 +292,9 @@ static uint32_t caption_hit(uint32_t style, uint32_t ex_style, RECT window, int3
     }
     if (has_min_max(style) && from_right <= 2 * GUI_CAPTION_ZONE) {
         return HTMAXBUTTON;
+    }
+    if (!has_min_max(style) && has_help(ex_style) && from_right <= 2 * GUI_CAPTION_ZONE) {
+        return HTHELP;
     }
     if (has_min_max(style) && from_right <= 3 * GUI_CAPTION_ZONE) {
         return HTMINBUTTON;

@@ -386,6 +386,44 @@ static void test_modal_frame(void)
 }
 
 /*
+ * WS_EX_CONTEXTHELP's "?" button sits where a maximize button would, two
+ * pixels left of the close box, and is hit across the zone there (Notepad's
+ * Find box, run 3's N08); a caption with minimize and maximize buttons, or
+ * without the style, has none.
+ */
+static void test_context_help(void)
+{
+    RECT window = {0, 0, 200, 100};
+    uint32_t style = WS_CAPTION | WS_SYSMENU;
+    uint32_t ex_style = WS_EX_DLGMODALFRAME | WS_EX_CONTEXTHELP;
+    RECT client = gui_frame_client(style, ex_style, window);
+    GuiCaptionButtons buttons = gui_frame_caption_buttons(style, ex_style, window);
+
+    host_expect_u32("the ? button ends two pixels left of the close box",
+                    (uint32_t) buttons.help.right, (uint32_t) (buttons.close.left - 2));
+    host_expect_u32("it is a button's width", (uint32_t) (buttons.help.right - buttons.help.left),
+                    16);
+    host_expect_u32("level with the close box", (uint32_t) buttons.help.top,
+                    (uint32_t) buttons.close.top);
+    host_expect_u32("it is hit as HTHELP",
+                    gui_frame_hit_test(style, ex_style, window, client, buttons.help.left + 4, 10),
+                    HTHELP);
+    host_expect_u32("the close box beside it stays HTCLOSE",
+                    gui_frame_hit_test(style, ex_style, window, client, buttons.close.left + 4, 10),
+                    HTCLOSE);
+    host_expect_u32("left of its zone the caption",
+                    gui_frame_hit_test(style, ex_style, window, client, buttons.help.left - 8, 10),
+                    HTCAPTION);
+    host_expect("none with minimize and maximize buttons",
+                gui_rect_is_empty(gui_frame_caption_buttons(style | WS_MINIMIZEBOX | WS_MAXIMIZEBOX,
+                                                            ex_style, window)
+                                      .help));
+    host_expect(
+        "none without the style",
+        gui_rect_is_empty(gui_frame_caption_buttons(style, WS_EX_DLGMODALFRAME, window).help));
+}
+
+/*
  * A static edge is one pixel inside the frame and outside a client edge, a
  * sunken line all round (Q39ODRAW kinds: SS_SUNKEN's 156 pixels round 50x30).
  */
@@ -444,6 +482,7 @@ void test_gui_frame(void)
     }
     test_no_system_menu();
     test_modal_frame();
+    test_context_help();
     test_static_edge();
     test_minmax_work_area();
 }
