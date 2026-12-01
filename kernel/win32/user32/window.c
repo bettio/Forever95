@@ -5404,8 +5404,13 @@ DWORD WINAPI u32_GetSystemMenu(DWORD hWnd, BOOL bRevert)
                 gui_menu_destroy(&state->menus, window->system_menu);
                 window->system_menu = 0;
             }
-            /* The fresh copy's Close is enabled, and so is the close box (Q27KMENU revert_now). */
-            user32_gray_close(window, false);
+            /*
+             * The fresh copy's Close is enabled, and so is the close box from
+             * its next paint: the revert draws nothing, and the grayed box
+             * stays on the screen meanwhile (Q27KMENU revert_now and
+             * revert_later).
+             */
+            window->close_grayed = false;
         } else {
             if (window->system_menu == 0) {
                 window->system_menu = gui_menu_system_create(&state->menus, window->owner_pid);

@@ -7889,10 +7889,16 @@ if(FOREVER95_GUI)
     # one's pointer, left where the loop put it, then hovers over is held. Also
     # left out: the frame and background window b had repainted as it rose from
     # under another program's window (kbd_size), and the pixel rows of the
-    # caption's icon, Windows 95's logo there, of the close box, which it
-    # grayed with the system menu's Close, and of what showed below b's popup,
-    # b itself there and the desktop here (in the committed tree the menus'
-    # text is Wine's glyphs too).
+    # caption's icon, Windows 95's logo there, and of what showed below b's
+    # popup, b itself there and the desktop here (in the committed tree the
+    # menus' text is Wine's glyphs too). With Windows 95's pictures and fonts,
+    # the rows of the close box grayed with the system menu's Close, and given
+    # back by GetSystemMenu(TRUE), are held.
+    set(q27kmenu_px_skip "\\|px\\|" "\\|pxq\\|")
+    if(FOREVER95_WIN95_FONTS)
+        set(q27kmenu_px_skip
+            "\\|pxq?\\|f=(armed|b_armed|b_down|down|escaped|f10|file|gray|icon|left2|left3|max|right|system)\\|")
+    endif()
     forever95_add_w95t_test(Q27KMENU
         "aef3d5651ec1946373bb613eadf4419a2714c245eb66c26c8b065fdfbc1a7635"
         UNINDEX
@@ -7910,7 +7916,7 @@ if(FOREVER95_GUI)
                 "w=0x00000025|l=0x0063F74C" "w=0x00000025|l=0x0055FEA0"
                 "sys_max|S|NCPAINT|a|rgn=set" "sys_max|S|NCPAINT|a|w=1"
                 "max_dump|S|NCPAINT|a|rgn=set" "max_dump|S|NCPAINT|a|w=1"
-        SKIP "\\|px\\|" "\\|pxq\\|"
+        SKIP ${q27kmenu_px_skip}
              "\\|cursor\\|at=exit\\|"
              "\\|kbd_move(_esc)?\\|[0-9]+\\|[SGDR]\\|NCMOUSEMOVE\\|"
              "\\|kbd_move(_esc)?\\|[0-9]+\\|R\\|(NCHITTEST|SETCURSOR)\\|"
