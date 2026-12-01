@@ -8571,16 +8571,14 @@ if(FOREVER95_GUI)
     # at prepaint, which COMCTL32 leaves as its stack had it, all zero here.
     # Left out until they are built: the tab controls' silent show and their
     # frames when redrawn, the header's frame when redrawn, a tip's saved
-    # bits, a property page's WM_INITDIALOG wParam and the sheet's focus as
-    # the page is made; and, not understood yet, the sheet's tab control
-    # painted as a page changes (stc there, other here) and the sheet's
-    # parent repainted as it goes (ps_ok). In the committed tree the ink,
-    # Wine's fonts here.
+    # bits, and the sheet's focus as a page is made; and, not understood
+    # yet, the sheet's tab control painted as a page changes (stc there,
+    # other here) and the sheet's parent repainted as it goes (ps_ok). In
+    # the committed tree the ink, Wine's fonts here.
     set(q50ccc_skip "\\|env2?\\|" "\\|mouse\\|"
         "\\|tc_(make|btn|multi|super)\\|[0-9]+\\|[SGDR]\\|"
         "\\|hd_(drag|full|dbl)\\|[0-9]+\\|[SR]\\|NCPAINT\\|"
         "\\|tc_unhov\\|[0-9]+\\|[SGDR]\\|"
-        "\\|X\\|INITDIALOG\\|pg[0-9]\\|" "\\|pinit\\|"
         "\\|ps_make\\|[0-9]+\\|[SR]\\|KILLFOCUS\\|"
         "\\|ps_(ctab|cstab|setc)\\|[0-9]+\\|G\\|PAINT\\|(stc|other)\\|"
         "\\|ps_ok\\|[0-9]+\\|[SGDR]\\|(NCPAINT|ERASEBKGND|PAINT)\\|" "\\|ps_ok\\|[0-9]+\\|[SR]\\|GETTEXT\\|")

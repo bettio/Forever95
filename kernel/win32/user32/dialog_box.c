@@ -510,7 +510,16 @@ static uint32_t create_dialog(const GuiCall *call, const DialogRequest *request)
 
     if (request->dlgproc != 0) {
         uint32_t before = user32_desktop()->focus;
-        uint32_t first = user32_next_tab_stop(hwnd, 0, false);
+        /*
+         * A DS_CONTROL dialog, a child put inside another, is given no focus
+         * whatever it answers, WS_VISIBLE or not (86T:12-20: the Open box's
+         * template child, 0x54000444, hears no BN_CLICKED from its first
+         * radio button, and no DM_GETDEFID). Nor is it told a first control:
+         * a property page's WM_INITDIALOG carries 0 (Q50CCC pinit; PROVISIONAL:
+         * DS_CONTROL decides it, not WS_CHILD or a hidden parent).
+         */
+        bool inside = (header.style & DS_CONTROL) != 0;
+        uint32_t first = inside ? 0 : user32_next_tab_stop(hwnd, 0, false);
         uint32_t answer = 0;
 
         /*
@@ -521,14 +530,6 @@ static uint32_t create_dialog(const GuiCall *call, const DialogRequest *request)
          */
         user32_send(call, hwnd, WM_INITDIALOG, first, request->param, &answer);
         window = user32_window(hwnd);
-
-        /*
-         * A DS_CONTROL dialog, a child put inside another, is given no focus
-         * whatever it answers, WS_VISIBLE or not (86T:12-20: the Open box's
-         * template child, 0x54000444, hears no BN_CLICKED from its first
-         * radio button, and no DM_GETDEFID).
-         */
-        bool inside = (header.style & DS_CONTROL) != 0;
 
         if (window != NULL && answer != 0 && !inside &&
             (window->dialog_flags & GUI_DIALOG_ENDED) == 0 && user32_desktop()->focus == before) {
