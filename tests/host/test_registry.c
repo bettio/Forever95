@@ -511,6 +511,32 @@ static void registry_snapshot_rules(void)
     expect_key(&at, size, REGISTRY_RECORD_ROOT_MACHINE, "After");
 }
 
+/* A REGEDIT4 file of two thousand keys, two values each, imported whole (REGEDIT on hand.shell). */
+static void registry_room_rules(void)
+{
+    char path[48];
+    uint32_t key = 0;
+    bool made = true;
+    RegistryValueView value;
+
+    fresh();
+    for (uint32_t index = 0; index < 2000U && made; index++) {
+        uint8_t data[4] = {(uint8_t) index, (uint8_t) (index >> 8), 0, 0};
+
+        snprintf(path, sizeof(path), "Software\\Import\\K%04u", (unsigned) index);
+        made = registry_open(&registry, HKCU, path, true, &key, NULL) == RegistryOk &&
+               registry_set(&registry, key, "a", REG_BINARY, data, sizeof(data)) == RegistryOk &&
+               registry_set(&registry, key, "b", REG_BINARY, data, sizeof(data)) == RegistryOk &&
+               registry_close(&registry, key) == RegistryOk;
+    }
+    host_expect("two thousand keys and four thousand values are made", made);
+    key = open_key(HKCU, "Software\\Import\\K1999", false);
+    host_expect("the last is read back",
+                key != 0 && registry_query(&registry, key, "b", &value) == RegistryOk &&
+                    value.data_length == 4 && value.data[0] == (uint8_t) 1999 &&
+                    value.data[1] == (uint8_t) (1999 >> 8));
+}
+
 void test_registry(void)
 {
     registry_handles_rules();
@@ -520,4 +546,5 @@ void test_registry(void)
     registry_limits_from_trace();
     registry_generation_rules();
     registry_snapshot_rules();
+    registry_room_rules();
 }

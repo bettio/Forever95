@@ -36,8 +36,12 @@ extern "C" {
  * and data, so the machine's registry is taken whole at boot.
  */
 
-#define REGISTRY_KEY_CAPACITY 512U
-#define REGISTRY_VALUE_CAPACITY 1024U
+/*
+ * Room for a REGEDIT4 file of a few thousand keys imported (REGEDIT on the
+ * shell's image); the links are 16 bits, REGISTRY_NONE apart.
+ */
+#define REGISTRY_KEY_CAPACITY 2048U
+#define REGISTRY_VALUE_CAPACITY 4096U
 #define REGISTRY_ARENA_SIZE 0x80000U
 
 /* The longest key or value name (Q58REG kname, vname: 255 kept, 256 refused). */
