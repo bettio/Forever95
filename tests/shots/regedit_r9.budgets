@@ -1,0 +1,11 @@
+# SHOTSR9 (run 11): Import.
+# Held within budgets (ADR-234): in REGEDIT's window, HKEY_CURRENT_USER's keys, the
+# reference's own (Environment; keyboard layout and Network with keys under them)
+# where ours are HKEY_USERS\.Default's (RemoteAccess), and their + boxes (34); in a
+# box, the caption's "?" button, which no box draws here (224), and a disabled
+# button's embossed text, which no push button draws here (40).
+R36.0 40  # #32770
+R36.1 0  # RegEdit_RegEdit
+R37.0 3380  # #32770: the message box 3 pixels wider here (PROVISIONAL: MessageBoxA's width)
+R37.1 357  # RegEdit_RegEdit
+R38.0 3380  # #32770: the message box 3 pixels wider here (PROVISIONAL: MessageBoxA's width)

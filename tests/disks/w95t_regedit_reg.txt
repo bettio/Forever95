@@ -2,5 +2,10 @@
 # modes ran (SHOTSR's keysave|existed=1|n=2), with the values Q80SHL read there: View,
 # a window's placement (rcNormal 22,22,502,364) and its panes' widths, and FindFlags.
 # Each mode writes its own View before REGEDIT starts, and puts these back after.
+# And .REG as Windows 95 registers it, its documents opened by REGEDIT, which
+# puts an exported or imported file in Recent (SHOTSR8, SHOTSR9: recnew).
 CU|Software\Microsoft\Windows\CurrentVersion\Applets\Regedit|View|3|2C0000000000000001000000FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF1600000016000000F60100006C010000D8000000780000002001000001000000
 CU|Software\Microsoft\Windows\CurrentVersion\Applets\Regedit|FindFlags|4|0E000000
+CR|.reg||1|72656766696C6500
+CR|regfile||1|526567697374726174696F6E20456E747269657300
+CR|regfile\shell\open\command||1|726567656469742E657865202225312200

@@ -1,0 +1,15 @@
+# SHOTSR3 (run 9): the value editors.
+# Held within budgets (ADR-234): in REGEDIT's window, HKEY_CURRENT_USER's keys, the
+# reference's own (Environment; keyboard layout and Network with keys under them)
+# where ours are HKEY_USERS\.Default's (RemoteAccess), and their + boxes (34); in a
+# box, the caption's "?" button, which no box draws here (224), and a disabled
+# button's embossed text, which no push button draws here (40).
+R08.0 5887  # #32770: and the value's name, read-only, white here
+R08.1 34  # RegEdit_RegEdit
+R09.0 4920  # #32770: and the value's name, read-only, white here
+R09.1 34  # RegEdit_RegEdit
+R21.0 4920  # #32770: and the value's name, read-only, white here
+R21.1 34  # RegEdit_RegEdit
+R10.0 5555  # #32770: and the value's name, read-only, white here
+R10.1 34  # RegEdit_RegEdit
+R11.0 715  # RegEdit_RegEdit

@@ -1,0 +1,13 @@
+# SHOTSR7 (run 11): Connect and Browse for Computer.
+# Held within budgets (ADR-234): in REGEDIT's window, HKEY_CURRENT_USER's keys, the
+# reference's own (Environment; keyboard layout and Network with keys under them)
+# where ours are HKEY_USERS\.Default's (RemoteAccess), and their + boxes (34); in a
+# box, the caption's "?" button, which no box draws here (224), and a disabled
+# button's embossed text, which no push button draws here (40).
+R32.0 40  # #32770
+R32.1 0  # RegEdit_RegEdit
+R33.0 40  # #32770
+R33.1 0  # RegEdit_RegEdit
+R34.0 2139  # #32770: the reference had a network: Browse for Computer under NoNetHood here
+R34.1 199  # #32770
+R34.2 0  # RegEdit_RegEdit

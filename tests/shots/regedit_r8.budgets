@@ -1,0 +1,8 @@
+# SHOTSR8 (run 11): Export.
+# Held within budgets (ADR-234): in REGEDIT's window, HKEY_CURRENT_USER's keys, the
+# reference's own (Environment; keyboard layout and Network with keys under them)
+# where ours are HKEY_USERS\.Default's (RemoteAccess), and their + boxes (34); in a
+# box, the caption's "?" button, which no box draws here (224), and a disabled
+# button's embossed text, which no push button draws here (40).
+R35.0 15811  # #32770: the Save box with REGEDIT's part: ours against Windows 95's
+R35.1 0  # RegEdit_RegEdit

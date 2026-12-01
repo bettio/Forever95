@@ -1,0 +1,13 @@
+# SHOTSR4 (run 9): a new key, renamed and deleted.
+# Held within budgets (ADR-234): in REGEDIT's window, HKEY_CURRENT_USER's keys, the
+# reference's own (Environment; keyboard layout and Network with keys under them)
+# where ours are HKEY_USERS\.Default's (RemoteAccess), and their + boxes (34); in a
+# box, the caption's "?" button, which no box draws here (224), and a disabled
+# button's embossed text, which no push button draws here (40).
+R22.0 715  # RegEdit_RegEdit
+R23.0 0  # #32768
+R23.1 0  # #32768
+R23.2 50  # RegEdit_RegEdit
+R24.0 715  # RegEdit_RegEdit
+R25.0 592  # #32770: a disabled button's text, and the default button's frame
+R25.1 697  # RegEdit_RegEdit

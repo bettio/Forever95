@@ -64,11 +64,11 @@ set(FOREVER95_W95T_REJECT
 #          the DISK's C: (REGEDIT.EXE for Q82MEX's menus). Needs DISK; without
 #          the file, or with other bytes, the test is not added.
 #   LABELS more labels for the test, beside w95t and historical.
-#   REGISTRY a file of registry values the runner sets before the probe
-#          starts, each line "ROOT|KEY|NAME|TYPE|HEX" (ROOT CU, LM or CR; '#'
-#          starts a comment): the state the reference machine's registry was
-#          in, which the probe reads (RecentDocs' values for Q98SHL4). Needs
-#          DISK.
+#   REGISTRY files of registry values the runner sets before the probe
+#          starts, in order, each line "ROOT|KEY|NAME|TYPE|HEX" (ROOT CU, LM or
+#          CR; '#' starts a comment): the state the reference machine's
+#          registry was in, which the probe reads (RecentDocs' values for
+#          Q98SHL4). Needs DISK.
 #   ENVIRONMENT a file of variables the runner sets in its own environment
 #          before the probe starts, each line "NAME=VALUE" ('#' starts a
 #          comment), so the probe inherits them as it did TSTRUN's on the
@@ -144,8 +144,8 @@ set(FOREVER95_W95T_OPEN_BRACKET "<F95-OPEN-BRACKET>")
 set(FOREVER95_W95T_CLOSE_BRACKET "<F95-CLOSE-BRACKET>")
 
 function(forever95_add_w95t_test id expected_sha256)
-    cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW;SHELL;PIXELS" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT;RTC;CASCADE;DISK;SLAVE_DRIVE;REGISTRY;ENVIRONMENT"
-        "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES;LOCAL_LIBRARIES;LOCAL_WINDOWS;LABELS;DROP_SPANS;DROP_AFTER;INTERLEAVED;FAILED_CHECK;FAULTS;SHOTS_RUNS"
+    cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW;SHELL;PIXELS" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT;RTC;CASCADE;DISK;SLAVE_DRIVE;ENVIRONMENT"
+        "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES;LOCAL_LIBRARIES;LOCAL_WINDOWS;LABELS;DROP_SPANS;DROP_AFTER;INTERLEAVED;FAILED_CHECK;FAULTS;SHOTS_RUNS;REGISTRY"
         ${ARGN})
 
     if(DEFINED W95T_FAILED_CHECK)
@@ -565,15 +565,15 @@ function(forever95_add_w95t_test id expected_sha256)
         file(CONFIGURE OUTPUT "${probe_directory}/disk.txt" CONTENT "${manifest_text}" @ONLY)
         string(STRIP "${input} ${command} ${arguments}" run_line)
         set(run_text "${run_line}\r\n")
-        if(DEFINED W95T_REGISTRY)
-            file(STRINGS "${W95T_REGISTRY}" registry_lines)
+        foreach(registry_file IN LISTS W95T_REGISTRY)
+            file(STRINGS "${registry_file}" registry_lines)
             foreach(registry_line IN LISTS registry_lines)
                 if(NOT registry_line STREQUAL "" AND NOT registry_line MATCHES "^#")
                     string(APPEND run_text "reg ${registry_line}\r\n")
                 endif()
             endforeach()
-            set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${W95T_REGISTRY}")
-        endif()
+            set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${registry_file}")
+        endforeach()
         if(DEFINED W95T_CASCADE)
             string(APPEND run_text "cascade ${W95T_CASCADE}\r\n")
         endif()

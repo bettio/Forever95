@@ -9139,17 +9139,32 @@ if(FOREVER95_GUI)
     # the reference machine had it. Each is held to its trace, the shots' CRCs
     # and whether SHOTS could write its BMPs masked, and its pixels in the
     # assets tree within budgets (shots.regedit_<mode>, ADR-234).
+    # Replaced: what the reference machine had and this one has not, by choice:
+    # a printer (R29: Print's own box there, the no-printer box here), a
+    # network (R34: Browse for Computer under NoNetHood, ADR-240), and its
+    # name, 6 letters there; a message box's place and width (R37, R38, R43;
+    # PROVISIONAL: MessageBoxA's layout was fitted to thirteen boxes before
+    # them). Export and Import run on the disk whose Recent the reference's
+    # was, with its RecentDocs.
     forever95_local_binary(shots_regedit "apps/REGEDIT.EXE" "${regedit_sha256}")
     function(regedit_hold mode run)
-        cmake_parse_arguments(HOLD "" "" "SKIP;REPLACE;MASK" ${ARGN})
+        cmake_parse_arguments(HOLD "" "DISK" "SKIP;REPLACE;MASK;REGISTRY" ${ARGN})
+        set(disk windows)
+        if(HOLD_DISK)
+            set(disk ${HOLD_DISK})
+        endif()
+        set(presets "${CMAKE_SOURCE_DIR}/tests/disks/w95t_regedit_reg.txt")
+        foreach(extra IN LISTS HOLD_REGISTRY)
+            list(APPEND presets "${CMAKE_SOURCE_DIR}/tests/disks/${extra}")
+        endforeach()
         forever95_add_w95t_test(SHOTS${mode} "${shots_id}"
             PIXELS
             SHOTS_RUNS ${run}
-            DISK w95t_windows
+            DISK w95t_${disk}
             LOCAL_WINDOWS "apps/REGEDIT.EXE" "${regedit_sha256}"
                           "sys/COMCTL32.DLL"
                           "414ad041beda71f38aadf843b18e994d2a5c1f18d606be4a40c893f971896dca"
-            REGISTRY "${CMAKE_SOURCE_DIR}/tests/disks/w95t_regedit_reg.txt"
+            REGISTRY ${presets}
             SKIP ${shots_skip} ${HOLD_SKIP}
             REPLACE ${HOLD_REPLACE}
             MASK "(crc=)0x[0-9A-F]+" "\\1*" "(\\|file=)[01]" "\\1*" ${HOLD_MASK}
@@ -9158,6 +9173,26 @@ if(FOREVER95_GUI)
     endfunction()
     if(NOT shots_regedit STREQUAL "")
         regedit_hold(R run9)
+        regedit_hold(R2 run8)
+        regedit_hold(R3 run9)
+        regedit_hold(R4 run9)
+        regedit_hold(R5 run9
+            REPLACE "|f=R29|c=#32770|r=92,134,530,448|" "|f=R29|c=#32770|r=126,198,519,324|")
+        regedit_hold(R6 run9)
+        regedit_hold(R7 run11
+            SKIP "\\|shotvi\\|f=R34\\|i=1\\|"
+            REPLACE "|typename|len=6" "|typename|len=9"
+                    "|shotv|f=R34|found=1|n=2|v=1" "|shotv|f=R34|found=1|n=1|v=1"
+                    "|shotvi|f=R34|i=0|s=0x00000062|ch=1|c=1|r=38,0,152,16|tx=Network Neighborhood"
+                    "|shotvi|f=R34|i=0|s=0x00000042|ch=1|c=1|r=38,0,42,16|tx=")
+        regedit_hold(R8 run11 DISK recent REGISTRY w95t_recent_docs.txt)
+        regedit_hold(R9 run11 DISK recent REGISTRY w95t_recent_docs.txt
+            REPLACE "|c=#32770|r=123,202,524,321|" "|c=#32770|r=122,202,526,321|")
+        regedit_hold(R10 run11)
+        regedit_hold(R11 run11)
+        regedit_hold(R13 run11
+            REPLACE "|f=R43|c=#32770|r=185,202,463,321|" "|f=R43|c=#32770|r=183,202,461,321|")
+        regedit_hold(R14 run11)
     endif()
 
     # Program Manager's DDE under the shell (ADR-230): ExitProgman(1) answered
