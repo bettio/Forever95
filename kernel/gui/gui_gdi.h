@@ -177,8 +177,9 @@ typedef struct GuiGdiObject
     GuiGdiBitmapInfo bitmap;
     /*
      * A brush is realized when it is selected with no realization left:
-     * the DC's brush origin then is where its pattern is laid from, until
-     * UnrealizeObject (Q34BMP org35, org35u).
+     * the DC's brush origin then, on that DC's surface, is where its
+     * pattern is laid from in any DC, until UnrealizeObject (Q34BMP org35,
+     * org35u; the halftone brush, Q51CCD lv_strip).
      */
     bool realized;
     int32_t origin_x;

@@ -277,9 +277,10 @@ static bool dib_surface(const Dib *source, const void *bits, uint32_t first, uin
  * The DC's brush as a blit lays it: solid, hatched over the background
  * colour (also in TRANSPARENT mode, Q34BMP hatch_t), or a pattern whose
  * monochrome bits take the DC's text colour for 0 and background colour for
- * 1 (Q34BMP mpat). The origin is the one the brush was realized with, or the
- * DC's own for a brush never selected, in device coordinates: a window DC's
- * count from its client's corner (Q52BMP2 origin window).
+ * 1 (Q34BMP mpat). The origin is where the brush was realized, on the
+ * surface of the DC it was realized in, or the DC's own for a brush never
+ * selected, in device coordinates: a window DC's count from its client's
+ * corner (Q52BMP2 origin window).
  */
 bool gdi32_brush(const GuiDc *dc, uint32_t handle, GfxBrush *brush_out)
 {
@@ -329,8 +330,8 @@ bool gdi32_brush(const GuiDc *dc, uint32_t handle, GfxBrush *brush_out)
         gfx_brush_solid(brush_out, object.color);
     }
 
-    brush_out->origin_x = dc->origin_x + (object.realized ? object.origin_x : dc->brush_origin_x);
-    brush_out->origin_y = dc->origin_y + (object.realized ? object.origin_y : dc->brush_origin_y);
+    brush_out->origin_x = object.realized ? object.origin_x : dc->origin_x + dc->brush_origin_x;
+    brush_out->origin_y = object.realized ? object.origin_y : dc->origin_y + dc->brush_origin_y;
 
     return true;
 }

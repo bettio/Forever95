@@ -118,10 +118,14 @@ static DWORD select_bitmap(GuiDc *dc, DWORD bitmap, const GuiGdiObject *object)
 
 /*
  * A brush is realized as it is selected, unless it still is: the DC's brush
- * origin of that moment is the one it draws from. Q34BMP showed a new origin
- * waiting for UnrealizeObject and a selection (org35, org35u); that selecting
- * the brush again without UnrealizeObject keeps the old origin is the SDK's
- * account of Windows 95, not measured (PROVISIONAL).
+ * origin of that moment, where that DC lies on its surface, is where its
+ * pattern is laid from in any DC after, until UnrealizeObject. Q34BMP showed
+ * a new origin waiting for UnrealizeObject and a selection (org35, org35u),
+ * and Q51CCD the halftone brush, realized at the screen's corner, laid from
+ * there in a window (gui_gdi.c). That a program's own brush laid in another
+ * DC keeps where it was realized, and that selecting it again in the same
+ * DC without UnrealizeObject keeps the old origin, is the SDK's account of
+ * Windows 95, not measured (PROVISIONAL).
  */
 static void realize(const GuiDc *dc, DWORD brush)
 {
@@ -129,8 +133,8 @@ static void realize(const GuiDc *dc, DWORD brush)
 
     if (object != NULL && object->kind == GuiGdiBrush && !object->realized) {
         object->realized = true;
-        object->origin_x = dc->brush_origin_x;
-        object->origin_y = dc->brush_origin_y;
+        object->origin_x = dc->origin_x + dc->brush_origin_x;
+        object->origin_y = dc->origin_y + dc->brush_origin_y;
     }
 }
 

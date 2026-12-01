@@ -218,9 +218,21 @@ static bool fixed_of(uint32_t handle, GuiGdiObject *object_out)
         *object_out = brush;
         return true;
     }
+    /*
+     * The halftone brush is one object for everybody, realized once at the
+     * screen's corner and never again here: a program that lays it with PatBlt
+     * gets its checkerboard where the screen has it, whatever its DC's origin
+     * (Q51CCD lv_strip: COMCTL32's dotted grid lines in a list view whose
+     * client starts at an odd place). The scroll bars lay it from their own
+     * DC's origin (Q32SBAR); that a program's use after a scroll bar's then
+     * follows that scroll bar is not modelled (PROVISIONAL).
+     */
     if (handle == GUI_HALFTONE_BRUSH) {
-        GuiGdiObject brush = {
-            .handle = handle, .kind = GuiGdiBrush, .visible = true, .pattern = true};
+        GuiGdiObject brush = {.handle = handle,
+                              .kind = GuiGdiBrush,
+                              .visible = true,
+                              .pattern = true,
+                              .realized = true};
 
         brush.style = GUI_BS_PATTERN;
         *object_out = brush;
