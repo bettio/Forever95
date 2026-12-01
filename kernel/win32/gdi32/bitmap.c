@@ -933,7 +933,8 @@ static void device_info(GuiGdiBitmapInfo *info, uint32_t width, uint32_t height,
  * A DIB section of @p like's format, rows, depth, colour table and masks,
  * its bits zero in the caller's memory: what a bitmap compatible with a
  * memory DC holding a section is (COMCTL32's image lists grow their strips
- * so, and read them through bmBits: Q49CCB ilbm).
+ * so, and read them through bmBits: Q49CCB ilbm). The rows' order and the
+ * masks are PROVISIONAL: no probe reads them back.
  */
 static DWORD section_like(const GuiCall *call, uint32_t like, const GuiGdiBitmapInfo *format,
                           uint32_t width, uint32_t height)

@@ -1145,7 +1145,8 @@ static bool clipped_away(const GuiWindow *window)
  * A child shown with nothing to it, 0 by 0, is drawn nothing and owes its
  * whole frame to the first paint it gets, whatever sizes it before then
  * (Q50CCC hd_make: a header made empty, then placed by HDM_LAYOUT, is sent
- * NCPAINT 1).
+ * NCPAINT 1). Its parent is not repaired for it either (PROVISIONAL: the
+ * parents there owed nothing then).
  */
 static void owe_first_frame(GuiWindow *window)
 {
