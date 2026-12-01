@@ -289,6 +289,36 @@ static void test_caption_help_button(void)
 }
 
 /*
+ * A close box grayed with its system menu's Close, as a message box with OK
+ * alone shows it (run 11's Q97U1): embossed as a maximize button the style
+ * does not ask for is.
+ */
+static void test_caption_grayed_close(void)
+{
+    GuiWindow window;
+    RECT placed = {40, 40, 300, 200};
+    GuiRegion whole;
+
+    memset(&window, 0, sizeof(window));
+    window.style = WS_OVERLAPPED_CAPTION | WS_SYSMENU;
+    window.ex_style = WS_EX_DLGMODALFRAME;
+    window.window = placed;
+    window.client = gui_frame_client(window.style, window.ex_style, placed);
+    window.close_grayed = true;
+
+    GuiCaptionButtons buttons =
+        gui_frame_caption_buttons(window.style, window.ex_style, window.window);
+    RECT close = gui_rect_offset(buttons.close, placed.left, placed.top);
+
+    reset();
+    gui_region_init(&whole, window.window);
+    gui_paint_caption(&surface, &window, "Box", true, caption_icon(), &whole);
+    host_expect("the grayed cross has no black", inside_button(close, BLACK) == 0);
+    host_expect("it is in the shadow colour", inside_button(close, SHADOW) > 0);
+    host_expect("over a highlight copy", inside_button(close, WHITE) > 0);
+}
+
+/*
  * A disabled check box and radio button: the inside in the button face's
  * colour and the mark in the shadow's (Solitaire's Keep score and CALC's
  * Dec, run 4's shots L07 and C15).
@@ -700,6 +730,7 @@ void test_gui_paint(void)
     test_caption_ellipsis();
     test_caption_disabled_button();
     test_caption_help_button();
+    test_caption_grayed_close();
     test_check_mark_disabled();
     test_menu_submenu_arrow();
     test_covered();

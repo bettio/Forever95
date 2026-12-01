@@ -304,7 +304,7 @@ static void caption_buttons_in(GfxSurface *surface, const GuiWindow *window, con
     }
     if (!gui_rect_is_empty(buttons.close)) {
         caption_button_in(surface, limit, gui_rect_offset(buttons.close, x, y), close,
-                          window->caption_pushed == HTCLOSE, true);
+                          window->caption_pushed == HTCLOSE, !window->close_grayed);
     }
 }
 

@@ -4,7 +4,7 @@
 # where ours are HKEY_USERS\.Default's (RemoteAccess), and their + boxes (34); in a
 # box, the caption's "?" button, which no box draws here (224), and a disabled
 # button's embossed text, which no push button draws here (40).
-R29.0 85870  # #32770: the reference had a printer: Print's own box there, the no-printer box here
+R29.0 85885  # #32770: the reference had a printer: Print's own box there, the no-printer box here
 R29.1 0  # RegEdit_RegEdit
 R30.0 224  # #32770
 R30.1 0  # RegEdit_RegEdit

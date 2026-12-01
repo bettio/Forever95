@@ -410,7 +410,23 @@ BOOL WINAPI u32_EnableMenuItem(DWORD hMenu, DWORD uIDEnableItem, DWORD uEnable)
 
     gui_gateway_enter(&call, GuiOpMenu);
 
-    uint32_t before = gui_menu_enable(&user32_desktop()->menus, hMenu, uIDEnableItem, uEnable);
+    GuiMenus *menus = &user32_desktop()->menus;
+    uint32_t before = gui_menu_enable(menus, hMenu, uIDEnableItem, uEnable);
+    /*
+     * A window's close box shows its system menu's Close, grayed with it at
+     * once (Q27KMENU gray_now). Close named by its place is not followed
+     * (PROVISIONAL).
+     */
+    GuiWindow *window = before != GUI_MENU_NO_ITEM && uIDEnableItem == SC_CLOSE &&
+                                (uEnable & GUI_MF_BYPOSITION) == 0
+                            ? user32_system_menu_window(hMenu)
+                            : NULL;
+
+    if (window != NULL) {
+        uint32_t now = gui_menu_state(menus, hMenu, SC_CLOSE, 0);
+
+        user32_gray_close(window, now != GUI_MENU_NO_ITEM && (now & GUI_MF_ENABLE_MASK) != 0);
+    }
 
     gui_gateway_leave(&call);
 

@@ -871,6 +871,12 @@ void user32_zoom(const GuiCall *call, const RECT *from, const RECT *to);
 /* Draw a window's caption buttons again, as they are held down or not. */
 void user32_paint_caption_buttons(uint32_t hwnd);
 
+/** @brief The window whose system menu's popup is @p popup, as GetSystemMenu gave it, or NULL */
+GuiWindow *user32_system_menu_window(uint32_t popup);
+
+/** @brief Gray a window's close box, or ungray it, and draw it again if that changed it */
+void user32_gray_close(GuiWindow *window, bool grayed);
+
 /*
  * DefWindowProcA's WM_SYSCOMMAND for what a modal loop does; false when it
  * is not one, or cannot be run from @p call's operation.

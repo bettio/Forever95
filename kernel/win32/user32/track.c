@@ -636,7 +636,8 @@ static uint32_t button_command(const GuiWindow *window, uint32_t hit)
  * pressed and let go over it asks for what it is for, with the point it
  * was let go at (close, maximize, restore). A minimize or maximize button
  * the style does not ask for, drawn embossed, takes no press, as Wine's
- * NC_TrackMinMaxBox ignores one (PROVISIONAL: not measured).
+ * NC_TrackMinMaxBox ignores one, and neither does a grayed close box
+ * (PROVISIONAL: neither measured).
  */
 void user32_caption_pressed(const GuiCall *call, uint32_t hwnd, uint32_t hit, uint32_t lparam)
 {
@@ -659,7 +660,8 @@ void user32_caption_pressed(const GuiCall *call, uint32_t hwnd, uint32_t hit, ui
          * nothing is sent (PROVISIONAL).
          */
         (void) track_caption_button(call, hwnd, hit);
-    } else if ((hit == HTCLOSE || (hit == HTMAXBUTTON && (window->style & WS_MAXIMIZEBOX) != 0) ||
+    } else if (((hit == HTCLOSE && !window->close_grayed) ||
+                (hit == HTMAXBUTTON && (window->style & WS_MAXIMIZEBOX) != 0) ||
                 (hit == HTMINBUTTON && (window->style & WS_MINIMIZEBOX) != 0)) &&
                gui_op_may_block(call->op) && track_caption_button(call, hwnd, hit)) {
         window = user32_window(hwnd);

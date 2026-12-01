@@ -145,6 +145,8 @@ typedef struct GuiWindow
     bool visible;
     /* Between its WM_NCCREATE and CreateWindowExA's return (the silent show, ADR-243). */
     bool creating;
+    /* Its system menu's Close is grayed: so is its close box, which takes no press. */
+    bool close_grayed;
     /* Whether its caption is drawn active: what WM_NCACTIVATE last said. */
     bool active;
     /* A pop-up is told WM_SIZE and WM_MOVE as it is made, not when first shown (Q28DLG, Q28B). */

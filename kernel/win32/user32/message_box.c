@@ -465,6 +465,15 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, uint32_t
     }
     window->dialog_base_x = base_x;
     window->dialog_base_y = base_y;
+    /*
+     * MB_OK's and MB_YESNO's boxes show their close box grayed (run 11's
+     * Q97U1 and Q97U2; REGEDIT's, R25 and R32), and MB_ABORTRETRYIGNORE's
+     * is taken to (PROVISIONAL: never seen); MB_YESNOCANCEL's is not
+     * (Notepad's save prompt, run 3's shots).
+     */
+    uint32_t kind = (type & MB_TYPEMASK) > MB_RETRYCANCEL ? MB_OK : type & MB_TYPEMASK;
+
+    window->close_grayed = kind == MB_OK || kind == MB_YESNO || kind == MB_ABORTRETRYIGNORE;
     /* The box answers WM_GETFONT with the font its controls are told (Q99BARE2 dlgf). */
     window->font = gui_gdi_stock(GUI_STOCK_DEFAULT_GUI_FONT);
 

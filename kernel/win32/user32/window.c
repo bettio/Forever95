@@ -5366,6 +5366,28 @@ BOOL WINAPI u32_SetForegroundWindow(DWORD hWnd)
  * answers 0, and the next call makes a fresh one (Q27KMENU, revert). A
  * window without WS_SYSMENU has none.
  */
+GuiWindow *user32_system_menu_window(uint32_t popup)
+{
+    User32Desktop *state = user32_desktop();
+
+    for (uint32_t depth = 0;; depth++) {
+        GuiWindow *window = gui_window_at_depth(&state->windows, depth);
+
+        if (window == NULL || (window->system_menu != 0 &&
+                               gui_menu_submenu(&state->menus, window->system_menu, 0) == popup)) {
+            return window;
+        }
+    }
+}
+
+void user32_gray_close(GuiWindow *window, bool grayed)
+{
+    if (window->close_grayed != grayed) {
+        window->close_grayed = grayed;
+        user32_paint_caption_buttons(window->hwnd);
+    }
+}
+
 DWORD WINAPI u32_GetSystemMenu(DWORD hWnd, BOOL bRevert)
 {
     GuiCall call;
@@ -5382,6 +5404,8 @@ DWORD WINAPI u32_GetSystemMenu(DWORD hWnd, BOOL bRevert)
                 gui_menu_destroy(&state->menus, window->system_menu);
                 window->system_menu = 0;
             }
+            /* The fresh copy's Close is enabled, and so is the close box (Q27KMENU revert_now). */
+            user32_gray_close(window, false);
         } else {
             if (window->system_menu == 0) {
                 window->system_menu = gui_menu_system_create(&state->menus, window->owner_pid);
