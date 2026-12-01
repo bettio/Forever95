@@ -577,8 +577,19 @@ void gui_paint_label(GfxSurface *surface, const GuiRegion *clip, int32_t x, int3
     }
 }
 
+/* A push button's label at @p x, @p y in @p color, its mnemonic underlined. */
+static void button_label_in(GfxSurface *surface, const GfxRect *limit, const GfxFace *face,
+                            int32_t x, int32_t y, const char *shown, uint32_t length,
+                            int32_t mnemonic, GfxColor color)
+{
+    gfx_draw_text(surface, limit, x, y, face, shown, length, NULL, color, NULL);
+    if (mnemonic >= 0) {
+        gfx_fill_rect(surface, limit, underline_of(face, x, y, shown, mnemonic), color);
+    }
+}
+
 static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, const GfxFace *face,
-                      const char *label, bool pushed, bool focused, bool is_default)
+                      const char *label, bool pushed, bool focused, bool is_default, bool disabled)
 {
     GfxRect limit = to_gfx(gui_rect_intersect(limit_rect, rect));
     GfxRect whole = to_gfx(rect);
@@ -604,12 +615,14 @@ static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, const Gfx
     gfx_fill_rect(surface, &limit, outer, gui_system_color(GUI_COLOR_BTNFACE));
     edge_in(surface, &limit, outer, pushed ? GUI_EDGE_SUNKEN : GUI_EDGE_RAISED, GUI_BF_SOFT);
 
-    gfx_draw_text(surface, &limit, text_x + shift, text_y + shift, face, shown, length, NULL,
-                  gui_system_color(GUI_COLOR_BTNTEXT), NULL);
-    if (mnemonic >= 0) {
-        gfx_fill_rect(surface, &limit,
-                      underline_of(face, text_x + shift, text_y + shift, shown, mnemonic),
-                      gui_system_color(GUI_COLOR_BTNTEXT));
+    if (disabled) {
+        button_label_in(surface, &limit, face, text_x + shift + 1, text_y + shift + 1, shown,
+                        length, mnemonic, gui_system_color(GUI_COLOR_BTNHIGHLIGHT));
+        button_label_in(surface, &limit, face, text_x + shift, text_y + shift, shown, length,
+                        mnemonic, gui_system_color(GUI_COLOR_BTNSHADOW));
+    } else {
+        button_label_in(surface, &limit, face, text_x + shift, text_y + shift, shown, length,
+                        mnemonic, gui_system_color(GUI_COLOR_BTNTEXT));
     }
 
     if (focused) {
@@ -623,11 +636,11 @@ static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, const Gfx
 }
 
 void gui_paint_button(GfxSurface *surface, const GuiRegion *visible, RECT rect, const GfxFace *face,
-                      const char *label, bool pushed, bool focused, bool is_default)
+                      const char *label, bool pushed, bool focused, bool is_default, bool disabled)
 {
     for (uint32_t index = 0; index < visible->count; index++) {
         button_in(surface, gui_rect_intersect(visible->rects[index], screen_of(surface)), rect,
-                  face, label, pushed, focused, is_default);
+                  face, label, pushed, focused, is_default, disabled);
     }
 }
 

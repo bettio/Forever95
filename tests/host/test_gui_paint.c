@@ -470,7 +470,7 @@ static void test_button(void)
 
     reset();
     gui_region_init(&visible, rect);
-    gui_paint_button(&surface, &visible, rect, &face, "OK", false, false, false);
+    gui_paint_button(&surface, &visible, rect, &face, "OK", false, false, false, false);
 
     expect_pixel("the outer edge's top left is white", 100, 100, WHITE);
     expect_pixel("its bottom right is black", 239, 131, BLACK);
@@ -494,7 +494,7 @@ static void test_button(void)
     host_expect("in the middle", first_x > 160 && first_x < 170);
 
     reset();
-    gui_paint_button(&surface, &visible, rect, &face, "OK", true, false, false);
+    gui_paint_button(&surface, &visible, rect, &face, "OK", true, false, false, false);
     expect_pixel("pushed, the outer top left is black", 100, 100, BLACK);
     expect_pixel("and its bottom right white", 239, 131, WHITE);
     expect_pixel("the inner top left shadow", 101, 101, SHADOW);
@@ -512,7 +512,7 @@ static void test_button(void)
     host_expect_u32("the label moves right by one", (uint32_t) (pushed_first_x - first_x), 1);
 
     reset();
-    gui_paint_button(&surface, &visible, rect, &face, "", false, true, false);
+    gui_paint_button(&surface, &visible, rect, &face, "", false, true, false, false);
     expect_pixel("the focus rectangle is three in, a dot where x+y is odd", 104, 103, BLACK);
     expect_pixel("dotted", 105, 103, LIGHT);
     expect_pixel("down its left side too", 103, 104, BLACK);
@@ -522,16 +522,42 @@ static void test_button(void)
     expect_pixel("not a column before", 104, 128, LIGHT);
 
     reset();
-    gui_paint_button(&surface, &visible, rect, &face, "", false, true, true);
+    gui_paint_button(&surface, &visible, rect, &face, "", false, true, true, false);
     expect_pixel("a default button's is four in, dotted the same way", 105, 104, BLACK);
     expect_pixel("dotted", 106, 104, LIGHT);
     expect_pixel("down its left side", 104, 105, BLACK);
+
+    /* Disabled, the label is embossed: its shape in the shadow over the highlight. */
+    uint32_t shadowed = 0;
+    uint32_t still_black = 0;
+    int32_t last_x = 0;
+    int32_t last_y = 0;
+
+    reset();
+    gui_paint_button(&surface, &visible, rect, &face, "OK", false, false, false, true);
+    for (int32_t y = 102; y < 130; y++) {
+        for (int32_t x = 102; x < 238; x++) {
+            uint32_t color = gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y);
+
+            still_black += color == BLACK ? 1U : 0U;
+            if (color == SHADOW) {
+                shadowed++;
+                if (x + y > last_x + last_y) {
+                    last_x = x;
+                    last_y = y;
+                }
+            }
+        }
+    }
+    host_expect("disabled, nothing of the label is in the text colour", still_black == 0);
+    host_expect_u32("the label's shape is in the shadow colour", shadowed, inked);
+    expect_pixel("with the highlight a pixel down and right of it", last_x + 1, last_y + 1, WHITE);
 
     GuiRegion corner;
 
     reset();
     gui_region_init(&corner, (RECT) {100, 100, 120, 110});
-    gui_paint_button(&surface, &corner, rect, &face, "OK", false, false, false);
+    gui_paint_button(&surface, &corner, rect, &face, "OK", false, false, false, false);
     expect_pixel("drawn inside the region", 110, 105, LIGHT);
     expect_pixel("and nowhere else", 130, 115, SENTINEL);
 }
@@ -556,10 +582,10 @@ static void check_button_mnemonic(const GfxFace *face)
 
     gui_region_init(&visible, rect);
     reset();
-    gui_paint_button(&surface, &visible, rect, face, "Yes", false, false, false);
+    gui_paint_button(&surface, &visible, rect, face, "Yes", false, false, false, false);
     memcpy(plain, storage, sizeof(plain));
     reset();
-    gui_paint_button(&surface, &visible, rect, face, "&Yes", false, false, false);
+    gui_paint_button(&surface, &visible, rect, face, "&Yes", false, false, false, false);
 
     for (int32_t y = 0; y < HEIGHT; y++) {
         for (int32_t x = 0; x < WIDTH; x++) {
@@ -584,10 +610,10 @@ static void check_button_mnemonic(const GfxFace *face)
                     (uint32_t) (rect.left + (75 - gfx_text_width(face, "Yes", 3, NULL)) / 2));
 
     reset();
-    gui_paint_button(&surface, &visible, rect, face, "A&&B", false, false, false);
+    gui_paint_button(&surface, &visible, rect, face, "A&&B", false, false, false, false);
     memcpy(plain, storage, sizeof(plain));
     reset();
-    gui_paint_button(&surface, &visible, rect, face, "A&B", false, false, false);
+    gui_paint_button(&surface, &visible, rect, face, "A&B", false, false, false, false);
     host_expect("a doubled '&' is one, not underlining",
                 memcmp(plain, storage, sizeof(plain)) != 0);
 }

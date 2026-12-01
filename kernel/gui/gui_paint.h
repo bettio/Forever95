@@ -199,10 +199,13 @@ void gui_paint_caption_buttons(GfxSurface *surface, const GuiWindow *window,
  * label moves a pixel down and right. The focus rectangle is three pixels
  * in (Q10CHILD, Q12BUTN). The default button has a black frame around all
  * of that, and its focus rectangle is solid, four pixels in (Q16EDIT). The
- * label is centred by its extent and height in @p face.
+ * label is centred by its extent and height in @p face. A disabled one's
+ * label is embossed as a disabled check box's is, the highlight a pixel down
+ * and right and the shadow over it (Notepad's Find Next, run 3's N08; the
+ * folder box's OK, run 9's BF01).
  */
 void gui_paint_button(GfxSurface *surface, const GuiRegion *visible, RECT rect, const GfxFace *face,
-                      const char *label, bool pushed, bool focused, bool is_default);
+                      const char *label, bool pushed, bool focused, bool is_default, bool disabled);
 
 /** @brief A push button's focus rectangle alone, where gui_paint_button draws it */
 void gui_paint_button_focus(GfxSurface *surface, const GuiRegion *visible, RECT rect,

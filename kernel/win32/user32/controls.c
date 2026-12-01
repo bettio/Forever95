@@ -864,11 +864,12 @@ static void draw_button_as(const GuiCall *call, uint32_t hwnd, uint32_t hdc, uin
     bool focused = (window->control_state & BST_FOCUS) != 0;
     bool is_default = (window->style & BUTTON_TYPE_MASK) == BS_DEFPUSHBUTTON;
     bool pictured = (window->style & (BS_ICON | BS_BITMAP)) != 0 && window->image != 0;
+    bool disabled = (window->style & WS_DISABLED) != 0;
 
     user32_visible(window, dc->clip, &visible);
     user32_draw_begin(&visible);
     gui_paint_button(surface, &visible, window->window, &face, pictured ? "" : window->title,
-                     pushed, focused && !pictured, is_default);
+                     pushed, focused && !pictured, is_default, disabled);
     if (pictured) {
         draw_button_picture(surface, &visible, window, dc, pushed);
         if (focused) {
