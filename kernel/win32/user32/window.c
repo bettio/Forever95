@@ -5406,9 +5406,9 @@ DWORD WINAPI u32_GetSystemMenu(DWORD hWnd, BOOL bRevert)
             }
             /*
              * The fresh copy's Close is enabled, and so is the close box from
-             * its next paint: the revert draws nothing, and the grayed box
-             * stays on the screen meanwhile (Q27KMENU revert_now and
-             * revert_later).
+             * its next paint (PROVISIONAL: no paint after a revert measured):
+             * the revert draws nothing, and the grayed box stays on the
+             * screen meanwhile (Q27KMENU revert_now and revert_later).
              */
             window->close_grayed = false;
         } else {

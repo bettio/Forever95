@@ -36,3 +36,5 @@ EnableMenuItem@12
 EnumChildWindows@12
 SetPropA@12
 GetPropA@8
+GetWindowDC@4
+RedrawWindow@16

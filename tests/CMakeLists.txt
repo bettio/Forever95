@@ -11384,7 +11384,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME app_user_windows
         SOURCE app_user_windows.c
         DEF kernel32_gui_errors.def
-        LIBRARIES user32_windows.def
+        LIBRARIES user32_windows.def gdi32_windows.def
         PROFILE minimal
         OUT_VARIABLE user_windows_fixture)
 

@@ -129,6 +129,10 @@ __declspec(dllimport) int __stdcall EnumChildWindows(void *hWndParent,
                                                      long lParam);
 __declspec(dllimport) int __stdcall SetPropA(void *hWnd, const char *lpString, void *hData);
 __declspec(dllimport) void *__stdcall GetPropA(void *hWnd, const char *lpString);
+__declspec(dllimport) void *__stdcall GetWindowDC(void *hWnd);
+__declspec(dllimport) int __stdcall RedrawWindow(void *hWnd, const RECT *lprcUpdate, void *hrgnUpdate,
+                                                 unsigned int flags);
+__declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int nXPos, int nYPos);
 
 static void *window;
 static void *edit;
@@ -368,15 +372,38 @@ static int check_owned(void)
 #define MF_BYPOSITION 0x0400U
 #define MF_GRAYED 0x0001U
 #define SC_CLOSE 0xF060U
+#define RDW_INVALIDATE 0x0001U
+#define RDW_UPDATENOW 0x0100U
+#define RDW_FRAME 0x0400U
+
+/* The caption's right end around the close box, as the screen shows it. */
+static unsigned long close_box_pixels(void)
+{
+    void *dc = GetWindowDC(window);
+    unsigned long sum = 0;
+    int x;
+    int y;
+
+    for (y = 4; y < 22; y++) {
+        for (x = 320 - 26; x < 320 - 4; x++) {
+            sum = sum * 31 + GetPixel(dc, x, y);
+        }
+    }
+    ReleaseDC(window, dc);
+    return sum;
+}
 
 /*
  * The system menu as Windows 95 makes it (Q27KMENU): seven items, every one
  * enabled until it first opens, the same copy each time it is asked for, a
- * change that stays, and a fresh copy once reverted. A child has none.
+ * change that stays, and a fresh copy once reverted. A child has none. The
+ * close box grays with Close at once, stays so through the revert, which
+ * draws nothing, and is drawn enabled by the frame's next paint.
  */
 static int check_system_menu(void)
 {
     char text[24];
+    unsigned long enabled_box = close_box_pixels();
     void *menu = GetSystemMenu(window, 0);
     int count = GetMenuItemCount(menu);
     unsigned int close_id = GetMenuItemID(menu, 6);
@@ -385,15 +412,21 @@ static int check_system_menu(void)
     int short_length = GetMenuStringA(menu, 0, text, 4, MF_BYPOSITION);
     void *again = GetSystemMenu(window, 0);
     unsigned int before = EnableMenuItem(menu, SC_CLOSE, MF_GRAYED);
+    unsigned long grayed_box = close_box_pixels();
     unsigned int grayed = GetMenuState(again, SC_CLOSE, 0);
     void *reverted = GetSystemMenu(window, 1);
+    unsigned long reverted_box = close_box_pixels();
     void *fresh = GetSystemMenu(window, 0);
+    int redrawn = RedrawWindow(window, 0, 0, RDW_FRAME | RDW_INVALIDATE | RDW_UPDATENOW);
+    unsigned long repainted_box = close_box_pixels();
 
     return menu != 0 && count == 7 && close_id == SC_CLOSE && separator == 0x803 &&
            length == 13 && short_length == 3 && text[0] == '&' && text[1] == 'R' &&
            text[3] == '\0' && again == menu && before == 0 && grayed == MF_GRAYED &&
            reverted == 0 && fresh != 0 && GetMenuState(fresh, SC_CLOSE, 0) == 0 &&
-           GetMenuItemCount(menu) == -1 && GetSystemMenu(edit, 0) == 0;
+           GetMenuItemCount(menu) == -1 && GetSystemMenu(edit, 0) == 0 &&
+           grayed_box != enabled_box && reverted_box == grayed_box && redrawn &&
+           repainted_box == enabled_box;
 }
 
 static void *walked[3];
