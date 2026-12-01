@@ -617,6 +617,7 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define ES_AUTOVSCROLL 0x00000040U
 #define ES_AUTOHSCROLL 0x00000080U
 #define ES_NOHIDESEL 0x00000100U
+#define ES_READONLY 0x00000800U
 /* A combo box's edit: Windows 95's own bit, named as in Wine's winuser.h (Q33COMBO, kid st=). */
 #define ES_COMBO 0x00000200U
 

@@ -126,18 +126,26 @@ static void notify(const GuiCall *call, uint32_t hwnd, uint32_t code)
     }
 }
 
-/* The brush the parent answers WM_CTLCOLOREDIT with, as a colour. */
+/*
+ * The brush the parent answers WM_CTLCOLOREDIT with, as a colour; a
+ * read-only or disabled box asks WM_CTLCOLORSTATIC instead, and is the
+ * button face a dialog answers that with (SHOTSR3's R08: REGEDIT's Edit
+ * String box, its value's name read-only; the SDK's account for a disabled
+ * one, PROVISIONAL).
+ */
 static GfxColor ask_colours(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 {
     const GuiWindow *window = user32_window(hwnd);
+    bool inert = window != NULL && (window->style & (ES_READONLY | WS_DISABLED)) != 0;
     uint32_t brush = 0;
     GfxColor fill;
 
     if (window != NULL && window->parent != 0) {
-        user32_send(call, window->parent, WM_CTLCOLOREDIT, hdc, hwnd, &brush);
+        user32_send(call, window->parent, inert ? WM_CTLCOLORSTATIC : WM_CTLCOLOREDIT, hdc, hwnd,
+                    &brush);
     }
     if (!user32_brush_color(brush, &fill)) {
-        fill = gui_system_color(GUI_COLOR_WINDOW);
+        fill = gui_system_color(inert ? GUI_COLOR_BTNFACE : GUI_COLOR_WINDOW);
     }
 
     return fill;
