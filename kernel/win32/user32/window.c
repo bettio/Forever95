@@ -685,11 +685,11 @@ static bool focus_within(uint32_t hwnd, uint32_t focus)
 }
 
 /*
- * A child going with the focus in it hands the focus to its parent, which
- * is told WM_SETFOCUS naming the child. A parent that gives it straight
- * back (Notepad's does, to the box it is replacing) gets it again, three
- * rounds in all, after which the focus is dropped with nobody told
- * (Q22MEMO, wrap_command).
+ * A child destroyed with the focus in it, or hidden holding it itself
+ * (hide_with), hands the focus to its parent, which is told WM_SETFOCUS
+ * naming the child. A parent that gives it straight back (Notepad's does,
+ * to the box it is replacing) gets it again, three rounds in all, after
+ * which the focus is dropped with nobody told (Q22MEMO, wrap_command).
  */
 #define FOCUS_HAND_BACK_ROUNDS 3U
 
@@ -1510,7 +1510,22 @@ static void hide_with(const GuiCall *call, uint32_t hwnd, bool tell, uint32_t ch
         }
     }
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, changed);
-    hand_on_foreground(call, hwnd);
+    /*
+     * A hidden window that holds the focus itself hands it to its parent at
+     * once (Q51CCD tv_edit1: a tree's label edit hidden, EN_KILLFOCUS before
+     * TVN_ENDLABELEDIT), but one holding the window with the focus leaves
+     * the focus there until something else takes it: GALLERY's pages, hidden
+     * by ShowWindow, keep their edit's and their list view's focus until the
+     * next click (list|05, tree|03). The active window hands the foreground,
+     * and the focus with it, on.
+     */
+    User32Desktop *state = user32_desktop();
+
+    if (state->active == hwnd) {
+        hand_on_foreground(call, hwnd);
+    } else if (state->focus == hwnd) {
+        hand_on_focus(call, hwnd);
+    }
 }
 
 /*

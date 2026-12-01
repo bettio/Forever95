@@ -8608,9 +8608,8 @@ if(FOREVER95_GUI)
     # for Q48CCA: every page, held line for line to its end. Replaced: a
     # screenshot's file, which needs a file system. Masked: the screenshots'
     # checksums, which its pixel twin holds in the assets tree, and the
-    # notices' leftovers, as for Q81CCE. Left out until they are built: the
-    # focus a page keeps once hidden (the list and tree pages' first lines),
-    # and where MessageBoxA puts GALLERY's About box (G08).
+    # notices' leftovers, as for Q81CCE. Left out until it is built: where
+    # MessageBoxA puts GALLERY's About box (G08).
     forever95_add_w95t_test(GALLERY
         "0224a7b4dfb6a9edad0c253726a7e3200c7b0f72f3a5b40c145e25069d65c9e1"
         LOCAL_LIBRARIES "sys/COMCTL32.DLL"
@@ -8619,8 +8618,6 @@ if(FOREVER95_GUI)
         REPLACE "|file=1|" "|file=0|"
         MASK ${cc470_notice_masks} "(\\|shotw?\\|f=G0[1-8]\\|.*crc=)0x[0-9A-F]+" "\\1*"
         SKIP "\\|env2?\\|"
-             "^GALLERY\\|list\\|0[2-5]\\|" "\\|order\\|list\\|" "^GALLERY\\|tree\\|0[23]\\|"
-             "\\|nm\\|from=other\\|id=220\\|code=-8$"
              "\\|shotw\\|f=G08\\|c=#32770\\|"
         TIMEOUT 60)
 
