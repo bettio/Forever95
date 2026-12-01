@@ -5071,7 +5071,14 @@ static uint32_t set_style(uint32_t hwnd, LONG index, uint32_t value)
     window = user32_window(hwnd);
     if (window != NULL) {
         if (index == GWL_STYLE) {
-            window->style = change.styleNew & ~WS_VISIBLE;
+            /*
+             * A top-level window clips its siblings whatever style it is
+             * given, as at its creation: a tooltip that sets 0x80800000 reads
+             * 0x94800000 back (Q49CCB tip2).
+             */
+            uint32_t style = change.styleNew & ~WS_VISIBLE;
+
+            window->style = (style & WS_CHILD) != 0 ? style : style | WS_CLIPSIBLINGS;
         } else {
             /*
              * Only SetWindowPos moves a window in or out of the topmost band,

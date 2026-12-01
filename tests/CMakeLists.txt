@@ -8537,16 +8537,14 @@ if(FOREVER95_GUI)
     # COMCTL32 leaves as its stack had it, and the toolbar's checksum, which
     # differs between Windows 95's own runs (run 6's is another). Left out
     # until they are built: an image list's strip made as a DIB section and
-    # what it blends, the toolbar's silent show, a tip's saved bits, the
-    # clipping style a tip keeps, and an SS_NOTIFY static under the pointer;
-    # and, not understood yet, the parent erased as the toolbar shrinks
-    # (resize) and three tips' ink. In the committed tree the ink, Wine's
-    # fonts here.
+    # what it blends, the toolbar's silent show, a tip's saved bits, and an
+    # SS_NOTIFY static under the pointer; and, not understood yet, the parent
+    # erased as the toolbar shrinks (resize) and three tips' ink. In the
+    # committed tree the ink, Wine's fonts here.
     set(q49ccb_skip "\\|env2?\\|" "\\|mouse\\|"
         "\\|ilbm\\|f=0x000000[0-2][0-9]\\|" "\\|pxk?\\|f=(b25|b50|sel|foc|xgrn|xb25)\\|"
         "\\|t[bs]make\\|[0-9]+\\|[SGDR]\\|"
         "\\|(tip1|tt_relay)\\|[0-9]+\\|[SGDR]\\|"
-        "\\|tip2\\|f=(tt1|ttr|ttl)\\|"
         "\\|f=tts\\|" "\\|tt_st\\|" "\\|nm\\|from=tt\\|id=st\\|" "\\|tt\\|flags=" "\\|cd\\|st="
         "\\|cd2\\|rc=[0-9]+,[0-9]+,[0-9]+,[0-9]+$" "\\|ttcd\\|"
         "\\|resize\\|[0-9]+\\|[SGDR]\\|(ERASEBKGND|PAINT)\\|" "\\|ink\\|f=(tn1i|ttr|ttl)\\|")
