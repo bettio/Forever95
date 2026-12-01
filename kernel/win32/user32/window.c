@@ -1141,6 +1141,19 @@ static bool clipped_away(const GuiWindow *window)
     return gui_rect_is_empty(area);
 }
 
+/*
+ * A child shown with nothing to it, 0 by 0, is drawn nothing and owes its
+ * whole frame to the first paint it gets, whatever sizes it before then
+ * (Q50CCC hd_make: a header made empty, then placed by HDM_LAYOUT, is sent
+ * NCPAINT 1).
+ */
+static void owe_first_frame(GuiWindow *window)
+{
+    if (gui_rect_is_empty(window->window)) {
+        window->frame_whole = true;
+    }
+}
+
 static void show_child(const GuiCall *call, uint32_t hwnd)
 {
     GuiWindows *windows = &user32_desktop()->windows;
@@ -1160,6 +1173,7 @@ static void show_child(const GuiCall *call, uint32_t hwnd)
     if (window != NULL && parent != NULL && !gui_window_shown(windows, parent)) {
         window->visible = true;
         user32_invalidate(window, window->window, true, true);
+        owe_first_frame(window);
         return;
     }
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_FIRST);
@@ -1171,7 +1185,9 @@ static void show_child(const GuiCall *call, uint32_t hwnd)
 
     window->visible = true;
     user32_invalidate(window, window->window, true, true);
-    if (gui_window_shown(windows, window) && !clipped_away(window)) {
+    owe_first_frame(window);
+    if (gui_window_shown(windows, window) && !clipped_away(window) &&
+        !gui_rect_is_empty(window->window)) {
         /*
          * Drawn now, it is drawn after its parent's background under it
          * (Q32SBAR, showbar), and its children with it when it clips them,
@@ -3975,8 +3991,14 @@ static void make_move(const GuiCall *call, const Placement *placement, User32Rep
             window->frame_dirty = true;
             window->frame_area = gui_rect_union(window->frame_area, window->window);
         } else if (!told_nothing) {
-            draw_placed(call, hwnd, whole_frame && !later ? 1 : USER32_NCPAINT_PART_REGION, erases,
-                        later, repairs);
+            /*
+             * By region if it paints later, unless its whole frame was owed
+             * already (Q50CCC hd_make: a header made empty, never painted,
+             * then placed: NCPAINT 1 in its first paint).
+             */
+            draw_placed(call, hwnd,
+                        (whole_frame && !later) || owed_whole ? 1 : USER32_NCPAINT_PART_REGION,
+                        erases, later, repairs);
         }
     }
 

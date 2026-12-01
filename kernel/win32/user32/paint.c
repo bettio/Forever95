@@ -1145,7 +1145,8 @@ bool user32_erase(const GuiCall *call, uint32_t hwnd)
  * A child that owes its frame and gets no WM_PAINT of its own is told from
  * its parent's BeginPaint, after the parent's own frame and background
  * (Q30DRAW, rdw_frame_val), even one WM_SETREDRAW made unseen
- * (setredraw_off).
+ * (setredraw_off); but not one with nothing to it, which is never painted
+ * (86:12-18: the Open box's hook dialog, 0 wide, hears no WM_NCPAINT).
  */
 static void tell_children_frames(const GuiCall *call, uint32_t hwnd)
 {
@@ -1160,7 +1161,8 @@ static void tell_children_frames(const GuiCall *call, uint32_t hwnd)
         if (child == NULL) {
             break;
         }
-        if ((child->frame_whole || child->frame_dirty) && !gui_paint_wanted(child)) {
+        if ((child->frame_whole || child->frame_dirty) && !gui_paint_wanted(child) &&
+            !gui_rect_is_empty(child->window)) {
             gui_window_list_add(windows, &told, child);
         }
     }
@@ -1290,6 +1292,14 @@ void user32_repair_now(const GuiCall *call, uint32_t hwnd)
 
     if (window != NULL && window->owner_tid != call->context.tid) {
         user32_queue_changed(window->owner_tid);
+        return;
+    }
+    /*
+     * A window with nothing to it is repaired nothing, and keeps what it
+     * owes (86:12-18: the Open box's hook dialog, 0 wide, hears no
+     * WM_NCPAINT).
+     */
+    if (window != NULL && gui_rect_is_empty(window->window)) {
         return;
     }
 
@@ -1830,7 +1840,12 @@ static void set_internal_paint(GuiWindow *window, bool wanted, bool children)
 static void redraw_family(GuiWindow *window, RECT area, uint32_t flags, bool children)
 {
     if ((flags & RDW_INVALIDATE) != 0) {
-        user32_invalidate(window, area, (flags & RDW_ERASE) != 0, children);
+        /*
+         * Only RDW_FRAME owes the window its frame, even one with none whose
+         * whole client is asked for: COMCTL32's tab controls and headers
+         * redraw so and are sent no WM_NCPAINT (Q50CCC tc_multi, hd_drag).
+         */
+        user32_invalidate_client(window, area, (flags & RDW_ERASE) != 0, children);
         if ((flags & RDW_FRAME) != 0) {
             window->frame_whole = true;
         }
