@@ -250,9 +250,28 @@ static bool dc_face(DWORD hdc, GfxFace *face_out, GuiFontRequest *request_out)
  * if there were none (PROVISIONAL: not measured). The answer is the extent:
  * the width in the low word, the face's height in the high.
  */
+static DWORD tabbed_text(DWORD hDC, LONG X, LONG Y, const char *lpString, LONG nCount,
+                         LONG nTabPositions, const LONG *lpnTabStopPositions, LONG nTabOrigin,
+                         bool draws);
+
 DWORD WINAPI u32_TabbedTextOutA(DWORD hDC, LONG X, LONG Y, const char *lpString, LONG nCount,
                                 LONG nTabPositions, const LONG *lpnTabStopPositions,
                                 LONG nTabOrigin)
+{
+    return tabbed_text(hDC, X, Y, lpString, nCount, nTabPositions, lpnTabStopPositions, nTabOrigin,
+                       true);
+}
+
+/* TabbedTextOutA's extent, from the origin, with nothing drawn. */
+DWORD WINAPI u32_GetTabbedTextExtentA(DWORD hDC, const char *lpString, LONG nCount,
+                                      LONG nTabPositions, const LONG *lpnTabStopPositions)
+{
+    return tabbed_text(hDC, 0, 0, lpString, nCount, nTabPositions, lpnTabStopPositions, 0, false);
+}
+
+static DWORD tabbed_text(DWORD hDC, LONG X, LONG Y, const char *lpString, LONG nCount,
+                         LONG nTabPositions, const LONG *lpnTabStopPositions, LONG nTabOrigin,
+                         bool draws)
 {
     static char text[TABBED_TEXT_LIMIT];
     LONG stops[TABBED_STOP_LIMIT];
@@ -284,7 +303,7 @@ DWORD WINAPI u32_TabbedTextOutA(DWORD hDC, LONG X, LONG Y, const char *lpString,
         if (index != length && text[index] != '\t') {
             continue;
         }
-        if (index > start &&
+        if (draws && index > start &&
             g32_TextOutA(hDC, x, Y, lpString + start, (LONG) (index - start)) == FALSE) {
             return 0;
         }

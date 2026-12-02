@@ -358,6 +358,7 @@
 #define GUI_DRAWTEXTEX_SUITE "gui.drawtextex"
 #define GUI_HOOKS_SUITE "gui.hooks"
 #define GUI_HOOKS_CBT_SUITE "gui.hooks_cbt"
+#define GUI_USER_TEXT_SUITE "gui.user_text"
 #define GUI_GRAY_SUITE "gui.gray"
 #define GUI_HIDE_RULES_SUITE "gui.hide_rules"
 #define GUI_ARC_SUITE "gui.arc"
@@ -8525,6 +8526,16 @@ static const StatusCheck gui_hooks_cbt_checks[] = {
 
 #define GUI_HOOKS_CBT_CHECKS_LEN (sizeof(gui_hooks_cbt_checks) / sizeof(gui_hooks_cbt_checks[0]))
 
+static const StatusCheck gui_user_text_checks[] = {
+    {"gui_utext_lower_buff", APP_GUI_UTEXT_LOWER_BUFF},
+    {"gui_utext_oem_to_char", APP_GUI_UTEXT_OEM_TO_CHAR},
+    {"gui_utext_tabbed_extent", APP_GUI_UTEXT_TABBED_EXTENT},
+    {"gui_utext_copy_table", APP_GUI_UTEXT_COPY_TABLE},
+    {"gui_utext_stack_balance", APP_GUI_UTEXT_STACK_BALANCE},
+};
+
+#define GUI_USER_TEXT_CHECKS_LEN (sizeof(gui_user_text_checks) / sizeof(gui_user_text_checks[0]))
+
 static const StatusCheck gui_gray_checks[] = {
     {"gui_gray_measured", APP_GUI_GRAY_MEASURED},
     {"gui_gray_brush", APP_GUI_GRAY_BRUSH},
@@ -10682,6 +10693,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_hooks_checks, GUI_HOOKS_CHECKS_LEN);
     } else if (strcmp(name, GUI_HOOKS_CBT_SUITE) == 0) {
         run_gui_status_checks(context, gui_hooks_cbt_checks, GUI_HOOKS_CBT_CHECKS_LEN);
+    } else if (strcmp(name, GUI_USER_TEXT_SUITE) == 0) {
+        run_gui_status_checks(context, gui_user_text_checks, GUI_USER_TEXT_CHECKS_LEN);
     } else if (strcmp(name, GUI_GRAY_SUITE) == 0) {
         run_gui_status_checks(context, gui_gray_checks, GUI_GRAY_CHECKS_LEN);
     } else if (strcmp(name, GUI_HIDE_RULES_SUITE) == 0) {

@@ -1198,6 +1198,13 @@
 #define APP_GUI_CBT_SYSCOMMAND 0x1000
 #define APP_GUI_CBT_MOVESIZE 0x2000
 
+/* gui.user_text, one bit per check the program of MFC's text and table calls makes. */
+#define APP_GUI_UTEXT_LOWER_BUFF 0x0001
+#define APP_GUI_UTEXT_OEM_TO_CHAR 0x0002
+#define APP_GUI_UTEXT_TABBED_EXTENT 0x0004
+#define APP_GUI_UTEXT_COPY_TABLE 0x0008
+#define APP_GUI_UTEXT_STACK_BALANCE 0x0010
+
 /* gui.gray, one bit per check the GrayStringA program makes (C1, Q43USER's answers). */
 #define APP_GUI_GRAY_MEASURED 0x0001
 #define APP_GUI_GRAY_BRUSH 0x0002

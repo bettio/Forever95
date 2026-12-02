@@ -242,6 +242,51 @@ DWORD WINAPI u32_LoadAcceleratorsA(DWORD hInstance, const char *lpTableName)
     return handle;
 }
 
+/* An ACCEL as a program sees one: fVirt, a byte of padding, key and cmd. */
+typedef struct
+{
+    uint8_t fVirt;
+    uint8_t padding;
+    uint16_t key;
+    uint16_t cmd;
+} ACCEL;
+
+/*
+ * With no array, how many entries the table has; with one, as many as fit,
+ * without the mark of the last (PROVISIONAL: Win32's documentation, Q100USR
+ * in B7). A handle that names no table answers 0.
+ */
+LONG WINAPI u32_CopyAcceleratorTableA(DWORD hAccelSrc, void *lpAccelDst, LONG cAccelEntries)
+{
+    GuiCall call;
+    LONG copied = 0;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiAccelTable *table = gui_accel_find(&user32_desktop()->resources, hAccelSrc);
+
+    if (table != NULL && lpAccelDst == NULL) {
+        copied = (LONG) table->count;
+    } else if (table != NULL) {
+        uint32_t wanted = cAccelEntries < 0 ? 0 : (uint32_t) cAccelEntries;
+
+        for (uint32_t index = 0; index < wanted && index < table->count; index++) {
+            ACCEL entry = {(uint8_t) (table->entries[index].flags & ~GUI_ACCEL_LAST), 0,
+                           table->entries[index].key, table->entries[index].command};
+
+            if (!process_copy_out((uint8_t *) lpAccelDst + index * sizeof(entry), &entry,
+                                  sizeof(entry))) {
+                break;
+            }
+            copied++;
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return copied;
+}
+
 static bool key_down(const User32Desktop *state, uint32_t vk)
 {
     return (state->key_state[vk] & GUI_KEY_DOWN) != 0;

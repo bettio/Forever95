@@ -120,8 +120,28 @@ DWORD WINAPI u32_CharUpperBuffA(char *lpsz, DWORD cchLength)
     return done;
 }
 
+/* CharUpperBuffA's rules, each byte to its small letter (PROVISIONAL: Q100USR in B7). */
+DWORD WINAPI u32_CharLowerBuffA(char *lpsz, DWORD cchLength)
+{
+    DWORD done = 0;
+    uint8_t byte;
+
+    while (done < cchLength && process_copy_in(&byte, lpsz + done, 1)) {
+        byte = codepage_lower_1252(byte);
+        if (!process_copy_out(lpsz + done, &byte, 1)) {
+            break;
+        }
+        done++;
+    }
+
+    return done;
+}
+
 /* What a pass of CharToOemA reads and writes at once, within the kernel stack's budget. */
 #define OEM_WINDOW_SIZE 128U
+
+static BOOL convert_string(const char *lpszSrc, char *lpszDst, uint8_t (*table)(uint8_t),
+                           const char *name);
 
 /*
  * NULL for either string is FALSE with the last error left alone; a source
@@ -137,6 +157,18 @@ DWORD WINAPI u32_CharUpperBuffA(char *lpsz, DWORD cchLength)
  * string.
  */
 BOOL WINAPI u32_CharToOemA(const char *lpszSrc, char *lpszDst)
+{
+    return convert_string(lpszSrc, lpszDst, codepage_ansi_to_oem, "CharToOemA");
+}
+
+/* CharToOemA's rules, the other way (PROVISIONAL: Q100USR in B7). */
+BOOL WINAPI u32_OemToCharA(const char *lpszSrc, char *lpszDst)
+{
+    return convert_string(lpszSrc, lpszDst, codepage_oem_to_ansi, "OemToCharA");
+}
+
+static BOOL convert_string(const char *lpszSrc, char *lpszDst, uint8_t (*table)(uint8_t),
+                           const char *name)
 {
     uint8_t window[OEM_WINDOW_SIZE];
     uint32_t length = 0;
@@ -161,20 +193,20 @@ BOOL WINAPI u32_CharToOemA(const char *lpszSrc, char *lpszDst)
         uint32_t chunk = length - done < OEM_WINDOW_SIZE ? length - done : OEM_WINDOW_SIZE;
 
         if (!process_copy_in(window, lpszSrc + done, chunk)) {
-            process_abort("CharToOemA");
+            process_abort(name);
         }
         for (uint32_t index = 0; index < chunk; index++) {
-            window[index] = codepage_ansi_to_oem(window[index]);
+            window[index] = table(window[index]);
         }
         if (!process_copy_out(lpszDst + done, window, chunk)) {
-            process_abort("CharToOemA");
+            process_abort(name);
         }
         done += chunk;
     }
 
     byte = 0;
     if (!process_copy_out(lpszDst + length, &byte, 1)) {
-        process_abort("CharToOemA");
+        process_abort(name);
     }
 
     return TRUE;

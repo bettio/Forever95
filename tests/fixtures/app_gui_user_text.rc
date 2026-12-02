@@ -1,0 +1,6 @@
+KEYS ACCELERATORS
+BEGIN
+    0x74, 101, VIRTKEY
+    "x", 103, ALT
+    "y", 104
+END

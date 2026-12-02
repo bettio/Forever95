@@ -157,6 +157,27 @@ uint8_t codepage_ansi_to_oem(uint8_t byte)
     return byte < CODEPAGE_ASCII_END ? byte : codepage_oem_best_fit[byte - CODEPAGE_ASCII_END];
 }
 
+uint8_t codepage_oem_to_ansi(uint8_t byte)
+{
+    uint16_t character;
+    uint8_t ansi;
+
+    if (byte < CODEPAGE_ASCII_END) {
+        return byte;
+    }
+    if (codepage_to_unicode(CODEPAGE_OEM, byte, &character) &&
+        codepage_from_unicode(CODEPAGE_ANSI, character, &ansi)) {
+        return ansi;
+    }
+    for (uint32_t candidate = CODEPAGE_ASCII_END; candidate <= 0xFFU; candidate++) {
+        if (codepage_ansi_to_oem((uint8_t) candidate) == byte) {
+            return (uint8_t) candidate;
+        }
+    }
+
+    return '?';
+}
+
 uint8_t codepage_upper_1252(uint8_t byte)
 {
     if ((byte >= 'a' && byte <= 'z') || (byte >= 0xE0 && byte <= 0xFE && byte != 0xF7)) {

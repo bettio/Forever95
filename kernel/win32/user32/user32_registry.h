@@ -312,7 +312,11 @@ extern "C" {
     X(DdeGetData, 16, 103)                                                                         \
     X(SetDoubleClickTime, 4, 474)                                                                  \
     X(FindWindowExA, 16, 198)                                                                      \
-    X(LockWindowUpdate, 4, 376)
+    X(LockWindowUpdate, 4, 376)                                                                    \
+    X(CharLowerBuffA, 8, 28)                                                                       \
+    X(OemToCharA, 8, 399)                                                                          \
+    X(GetTabbedTextExtentA, 20, 290)                                                               \
+    X(CopyAcceleratorTableA, 12, 60)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

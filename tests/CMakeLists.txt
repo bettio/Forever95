@@ -12427,6 +12427,35 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # MFC's DLLs import these four for text and tables: CharLowerBuffA,
+    # OemToCharA, GetTabbedTextExtentA and CopyAcceleratorTableA.
+    forever95_build_pe_fixture(
+        NAME app_gui_user_text
+        SOURCE app_gui_user_text.c
+        DEF kernel32_gui_user_text.def
+        LIBRARIES user32_gui_user_text.def
+        RESOURCES app_gui_user_text.rc
+        PROFILE minimal
+        OUT_VARIABLE gui_user_text_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.user_text
+        APP "${gui_user_text_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.user_text"
+            "CHECK: gui_utext_lower_buff PASS"
+            "CHECK: gui_utext_oem_to_char PASS"
+            "CHECK: gui_utext_tabbed_extent PASS"
+            "CHECK: gui_utext_copy_table PASS"
+            "CHECK: gui_utext_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A hook type that is not built ends the program that asks for it, as
     # ADR-026's traps do: it must never come back as if it had worked.
     forever95_build_pe_fixture(
