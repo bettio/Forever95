@@ -7464,6 +7464,33 @@ if(FOREVER95_GUI)
                 "USER_EXCEPTION:")
     endif()
 
+    # Windows 95's Paint and MFC 3.0's DLLs (local copies only, each held to
+    # its bytes), in the folders Windows 95 keeps them in, with our OLE DLLs,
+    # WINSPOOL.DRV and COMDLG32.DLL beside MFC's (ADR-251).
+    forever95_local_binary(mspaint_exe "apps/MSPAINT.EXE"
+        "86fc83f836b745566df3c509b7210f1201e2b6bb2e09367260e7cdc800186d55")
+    forever95_local_binary(mfc30_dll "sys/MFC30.DLL"
+        "4adcdda8035a13b8a942c8d6d65709707e1c36033006c25b7352ff0f9cbe9d82")
+    forever95_local_binary(mfco30_dll "sys/MFCO30.DLL"
+        "51f197a23106b3ebac9c3f1d08336dde95b1280ee571b412338fc5efdffe99ed")
+    forever95_local_binary(mfcans32_dll "sys/MFCANS32.DLL"
+        "5f996964faa7fa750b07f32c11f40546a2d9130d82cdfcb3b3d5455017b88685")
+    forever95_local_binary(mfcuia32_dll "sys/MFCUIA32.DLL"
+        "8a6ba8b4eb27f3f4072ce8b98718597700c8843921886a0d18e4746ed1f5e37d")
+    forever95_local_binary(mspaint_msvcrt20 "sys/MSVCRT20.DLL"
+        "4b3b86420b99341d00b2e55c6273f54e40595978c0c671c8d2f9430a075634ee")
+    set(mspaint_ready FALSE)
+    if(mspaint_exe AND mfc30_dll AND mfco30_dll AND mfcans32_dll AND mfcuia32_dll AND
+       mspaint_msvcrt20)
+        set(mspaint_ready TRUE)
+        # What Paint loads from C:\WINDOWS\SYSTEM, COMDLG32.DLL apart.
+        set(mspaint_libraries
+            "${mfc30_dll}" "${mfco30_dll}" "${mfcans32_dll}" "${mfcuia32_dll}"
+            "${mspaint_msvcrt20}" "${FOREVER95_OLE32_LIBRARY}" "${FOREVER95_OLEAUT32_LIBRARY}"
+            "${FOREVER95_OLEDLG_LIBRARY}" "${FOREVER95_WINSPOOL_LIBRARY}")
+        set(mspaint_system_files ${mspaint_libraries} "${FOREVER95_COMDLG32_LIBRARY}")
+    endif()
+
     # SHELL.EXE as the shell of an image that carries every program the
     # others carry one at a time (ADR-186), so that they can be tried
     # together, each in a folder of its C: as Windows 95 keeps them, and
@@ -7634,6 +7661,66 @@ if(FOREVER95_GUI)
                 "TEST_RESULT: PASS"
             REJECT
                 "APP: fault"
+                "FAIL_REASON:"
+                "PANIC:"
+                "USER_EXCEPTION:")
+    endif()
+
+    if(mspaint_ready)
+        string(CONCAT mspaint_disk_entries
+            "dir \"Program Files\"\n"
+            "dir \"Program Files\\Accessories\"\n"
+            "file \"Program Files\\Accessories\\MSPAINT.EXE\" ${mspaint_exe}\n"
+            "dir WINDOWS\ndir WINDOWS\\SYSTEM\n")
+        foreach(system_file IN LISTS mspaint_system_files)
+            get_filename_component(system_name "${system_file}" NAME)
+            string(TOUPPER "${system_name}" system_name)
+            string(APPEND mspaint_disk_entries
+                "file WINDOWS\\SYSTEM\\${system_name} ${system_file}\n")
+        endforeach()
+        file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/disks/mspaint.txt" "${mspaint_disk_entries}")
+        forever95_build_disk(
+            NAME mspaint
+            MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/mspaint.txt"
+            FILES "${mspaint_exe}" ${mspaint_system_files}
+            OUT_VARIABLE mspaint_disk)
+
+        # Paint from its folder on C:, its frame up with an untitled picture,
+        # then closed, its process ending with 0.
+        forever95_build_pe_fixture(
+            NAME app_gui_mspaint
+            SOURCE app_gui_mspaint.c
+            DEF kernel32_gui_mspaint.def
+            LIBRARIES user32_gui_mspaint.def
+            PROFILE minimal
+            GUI
+            OUT_VARIABLE gui_mspaint_fixture)
+        forever95_add_qemu_test(
+            NAME gui.mspaint_start
+            APP "${gui_mspaint_fixture}"
+            SYSTEM c_drive
+            LIBRARIES "${mspaint_disk}"
+            TIMEOUT 240
+            LABELS "gui;mspaint;ole;local;component"
+            EXPECT
+                "TEST_BEGIN: gui.mspaint_start"
+                "COMPONENT: fat ready"
+                "CHECK: volume_offered PASS"
+                "LOADED: C:\\PROGRAM FILES\\ACCESSORIES\\MSPAINT.EXE"
+                "LOADED: C:\\WINDOWS\\SYSTEM\\MFC30.DLL"
+                "LOADED: C:\\WINDOWS\\SYSTEM\\OLE32.DLL"
+                "CHECK: mspaint_started PASS"
+                "CHECK: mspaint_untitled PASS"
+                "CHECK: mspaint_closed PASS"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "DLL_STUB:"
+                "K32_UNIMPLEMENTED:"
                 "FAIL_REASON:"
                 "PANIC:"
                 "USER_EXCEPTION:")

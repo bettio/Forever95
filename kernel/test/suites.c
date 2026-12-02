@@ -242,6 +242,7 @@
 #define GUI_PLACEMENT_SUITE "gui.placement"
 #define GUI_DIB_RLE_SUITE "gui.dib_rle"
 #define GUI_END_DIALOG_OWNER_SUITE "gui.end_dialog_owner"
+#define GUI_MSPAINT_START_SUITE "gui.mspaint_start"
 #define USER_END_SESSION_SUITE "user.end_session"
 #define GUI_SHELL_EXECUTE_SUITE "gui.shell_execute"
 #define GUI_FOLDER_KEYS_SUITE "gui.folder_keys"
@@ -4731,6 +4732,19 @@ static void run_gui_destroy_family_checks(const SuiteContext *context)
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+}
+
+/* Windows 95's Paint started from C: and closed again (ADR-251). */
+static void run_gui_mspaint_start_checks(const SuiteContext *context)
+{
+    static const AppCheck mspaint_checks[] = {
+        {"mspaint_started", APP_MSPAINT_STARTED},
+        {"mspaint_untitled", APP_MSPAINT_UNTITLED},
+        {"mspaint_closed", APP_MSPAINT_CLOSED},
+    };
+
+    run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),
+                      2, false);
 }
 
 /* On the shell's disk, whose list is a text document to open (ADR-190). */
@@ -10945,6 +10959,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_dib_rle_checks(context);
     } else if (strcmp(name, GUI_END_DIALOG_OWNER_SUITE) == 0) {
         run_gui_end_dialog_owner_checks(context);
+    } else if (strcmp(name, GUI_MSPAINT_START_SUITE) == 0) {
+        run_gui_mspaint_start_checks(context);
     } else if (strcmp(name, GUI_SHELL_EXECUTE_SUITE) == 0) {
         run_gui_shell_execute_checks(context);
     } else if (strcmp(name, GUI_FOLDER_KEYS_SUITE) == 0) {

@@ -214,6 +214,11 @@
 #define APP_GUI_END_OWNER_RAN 0x0001
 #define APP_GUI_END_OWNER_ACTIVE 0x0002
 
+/* gui.mspaint_start: Windows 95's Paint from C:, over our OLE DLLs (ADR-251). */
+#define APP_MSPAINT_STARTED 0x0001
+#define APP_MSPAINT_UNTITLED 0x0002
+#define APP_MSPAINT_CLOSED 0x0004
+
 /* pe.reloc, one bit per check the M17 program makes. */
 #define APP_RELOC_CODE 0x0001
 #define APP_RELOC_DATA 0x0002
