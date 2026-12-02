@@ -447,6 +447,42 @@ void user32_tell_owned_popups(const GuiCall *call, uint32_t hwnd, bool opening)
 }
 
 /*
+ * MDI is not built: no window here is an MDI frame's client or an MDI
+ * child, so these are only for the programs that import them, as MFC30
+ * does for its MDI frames. Reached, each ends the program, as ADR-026's
+ * traps do, until a program needs MDI.
+ */
+LONG WINAPI u32_DefFrameProcA(DWORD hWnd, DWORD hWndMDIClient, DWORD uMsg, DWORD wParam,
+                              LONG lParam)
+{
+    (void) hWnd;
+    (void) hWndMDIClient;
+    (void) uMsg;
+    (void) wParam;
+    (void) lParam;
+
+    process_unimplemented("DefFrameProcA");
+}
+
+LONG WINAPI u32_DefMDIChildProcA(DWORD hWnd, DWORD uMsg, DWORD wParam, LONG lParam)
+{
+    (void) hWnd;
+    (void) uMsg;
+    (void) wParam;
+    (void) lParam;
+
+    process_unimplemented("DefMDIChildProcA");
+}
+
+BOOL WINAPI u32_TranslateMDISysAccel(DWORD hWndClient, const MSG *lpMsg)
+{
+    (void) hWndClient;
+    (void) lpMsg;
+
+    process_unimplemented("TranslateMDISysAccel");
+}
+
+/*
  * ShowOwnedPopups: the popups the window owns are told it closes or opens,
  * and DefWindowProcA hides or shows them as minimizing and restoring do
  * (PROVISIONAL: Q100USR in B7).

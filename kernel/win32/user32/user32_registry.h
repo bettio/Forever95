@@ -322,7 +322,10 @@ extern "C" {
     X(SetMessageQueue, 4, 488)                                                                     \
     X(ReuseDDElParam, 20, 442)                                                                     \
     X(ShowOwnedPopups, 8, 523)                                                                     \
-    X(ClipCursor, 4, 55)
+    X(ClipCursor, 4, 55)                                                                           \
+    X(DefFrameProcA, 20, 122)                                                                      \
+    X(DefMDIChildProcA, 16, 124)                                                                   \
+    X(TranslateMDISysAccel, 8, 546)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

@@ -309,7 +309,10 @@ extern "C" {
     X(SetMessageQueue)                                                                             \
     X(ReuseDDElParam)                                                                              \
     X(ShowOwnedPopups)                                                                             \
-    X(ClipCursor)
+    X(ClipCursor)                                                                                  \
+    X(DefFrameProcA)                                                                               \
+    X(DefMDIChildProcA)                                                                            \
+    X(TranslateMDISysAccel)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -477,6 +480,10 @@ BOOL WINAPI u32_SetMessageQueue(LONG cMessagesMax);
 DWORD WINAPI u32_ReuseDDElParam(DWORD lParam, DWORD msgIn, DWORD msgOut, DWORD uiLo, DWORD uiHi);
 BOOL WINAPI u32_ShowOwnedPopups(DWORD hWnd, BOOL fShow);
 BOOL WINAPI u32_ClipCursor(const RECT *lpRect);
+LONG WINAPI u32_DefFrameProcA(DWORD hWnd, DWORD hWndMDIClient, DWORD uMsg, DWORD wParam,
+                              LONG lParam);
+LONG WINAPI u32_DefMDIChildProcA(DWORD hWnd, DWORD uMsg, DWORD wParam, LONG lParam);
+BOOL WINAPI u32_TranslateMDISysAccel(DWORD hWndClient, const MSG *lpMsg);
 DWORD WINAPI u32_GetParent(DWORD hWnd);
 BOOL WINAPI u32_IsChild(DWORD hWndParent, DWORD hWnd);
 LONG WINAPI u32_GetWindowTextLengthA(DWORD hWnd);

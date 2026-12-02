@@ -12510,6 +12510,29 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # MDI is not built: its three calls are traps until a program needs them
+    # (ADR-026), here TranslateMDISysAccel.
+    forever95_build_pe_fixture(
+        NAME app_mdi_trap
+        SOURCE app_mdi_trap.c
+        LIBRARIES user32_mdi_trap.def
+        PROFILE minimal
+        OUT_VARIABLE mdi_trap_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.mdi_trap
+        SUITE k32.exitprocess
+        APP "${mdi_trap_fixture}"
+        LABELS "gui;win32;negative"
+        EXPECT_FAILURE
+        EXPECT
+            "APP: entered"
+            "K32_UNIMPLEMENTED: TranslateMDISysAccel"
+            "CHECK: exit_code FAIL"
+        REJECT
+            "TEST_RESULT: PASS"
+            "APP_EXIT:")
+
     # A hook type that is not built ends the program that asks for it, as
     # ADR-026's traps do: it must never come back as if it had worked.
     forever95_build_pe_fixture(
