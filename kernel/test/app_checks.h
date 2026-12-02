@@ -195,6 +195,11 @@
 #define APP_OLE_DIALOGS_ORDINALS 0x0001
 #define APP_OLE_DIALOGS_CANCELLED 0x0002
 
+/* gui.destroy_family: a child destroyed from its parent's WM_DESTROY. */
+#define APP_GUI_FAMILY_INSIDE 0x0001
+#define APP_GUI_FAMILY_ORDER 0x0002
+#define APP_GUI_FAMILY_GONE 0x0004
+
 /* pe.reloc, one bit per check the M17 program makes. */
 #define APP_RELOC_CODE 0x0001
 #define APP_RELOC_DATA 0x0002

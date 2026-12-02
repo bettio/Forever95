@@ -1781,11 +1781,23 @@ static bool holds_pointer(uint32_t hwnd)
     return false;
 }
 
+/*
+ * Whether DestroyWindow may take the window now: not when it was taken
+ * already, or was told WM_DESTROY as its family went. A child of a window
+ * being destroyed may still be destroyed on its own before that, as MFC
+ * destroys its control bars from its frame's WM_DESTROY (PROVISIONAL:
+ * Windows allows it; the order of its messages is unmeasured).
+ */
+static bool destroyable(const GuiWindow *window)
+{
+    return window != NULL && !window->destroy_started && !window->destroy_told;
+}
+
 bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
 {
     GuiWindow *window = user32_window(hwnd);
 
-    if (window == NULL || window->owner_tid != call->context.tid || window->destroying) {
+    if (!destroyable(window) || window->owner_tid != call->context.tid) {
         return false;
     }
 
@@ -1794,21 +1806,22 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
         return false;
     }
     window = user32_window(hwnd);
-    if (window == NULL || window->destroying) {
+    if (!destroyable(window)) {
         return false;
     }
+    window->destroy_started = true;
 
     destroy_owned(call, hwnd);
 
     window = user32_window(hwnd);
-    if (window == NULL || window->destroying) {
+    if (window == NULL) {
         return false;
     }
 
     notify_parents(call, hwnd, WM_DESTROY);
 
     window = user32_window(hwnd);
-    if (window == NULL || window->destroying) {
+    if (window == NULL) {
         return false;
     }
 

@@ -10969,6 +10969,33 @@ endif()
 
 # The window system (ADR-072 onwards): only a GUI build has one.
 if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
+    # A child destroyed from its parent's WM_DESTROY goes at once, its own
+    # child with it, as MFC's frames destroy their control bars; the parent's
+    # other children go after, and the parent cannot be destroyed twice.
+    forever95_build_pe_fixture(
+        NAME app_gui_destroy_family
+        SOURCE app_gui_destroy_family.c
+        DEF kernel32_gui_destroy_family.def
+        LIBRARIES user32_gui_destroy_family.def
+        PROFILE minimal
+        OUT_VARIABLE gui_destroy_family_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.destroy_family
+        APP "${gui_destroy_family_fixture}"
+        LABELS "gui;win32"
+        ALSO_CPU 486
+        EXPECT
+            "APP: entered"
+            "CHECK: family_destroyed_inside PASS"
+            "CHECK: family_order PASS"
+            "CHECK: family_gone PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Our OLE DLLs in ring 3 (ADR-251), on GUI kernels only: OLE32 imports USER32.
     forever95_build_pe_fixture(
         NAME app_ole_init

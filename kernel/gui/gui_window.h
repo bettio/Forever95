@@ -151,7 +151,13 @@ typedef struct GuiWindow
     bool active;
     /* A pop-up is told WM_SIZE and WM_MOVE as it is made, not when first shown (Q28DLG, Q28B). */
     bool size_told;
+    /* Its family is going: set on a window and its children when DestroyWindow takes it. */
     bool destroying;
+    /*
+     * DestroyWindow took this very window; a child its parent's call marked
+     * destroying may still be destroyed on its own until it is told WM_DESTROY.
+     */
+    bool destroy_started;
     /* Told WM_DESTROY: from then on it is not placed any more. */
     bool destroy_told;
     /*

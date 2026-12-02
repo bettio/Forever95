@@ -238,6 +238,7 @@
 #define GUI_CUT_BRUSH_SUITE "gui.cut_brush"
 #define GUI_TASKMAN_SUITE "gui.taskman"
 #define GUI_REGEDIT_SUITE "gui.regedit"
+#define GUI_DESTROY_FAMILY_SUITE "gui.destroy_family"
 #define USER_END_SESSION_SUITE "user.end_session"
 #define GUI_SHELL_EXECUTE_SUITE "gui.shell_execute"
 #define GUI_FOLDER_KEYS_SUITE "gui.folder_keys"
@@ -4679,6 +4680,18 @@ static void run_gui_regedit_checks(const SuiteContext *context)
 
     run_volume_checks(context, regedit_checks, sizeof(regedit_checks) / sizeof(regedit_checks[0]),
                       2, false);
+}
+
+/* A child destroyed from its parent's WM_DESTROY, as MFC's frames destroy their bars. */
+static void run_gui_destroy_family_checks(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"family_destroyed_inside", APP_GUI_FAMILY_INSIDE},
+        {"family_order", APP_GUI_FAMILY_ORDER},
+        {"family_gone", APP_GUI_FAMILY_GONE},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
 }
 
 /* On the shell's disk, whose list is a text document to open (ADR-190). */
@@ -10870,6 +10883,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_end_session_checks(context);
     } else if (strcmp(name, GUI_REGEDIT_SUITE) == 0) {
         run_gui_regedit_checks(context);
+    } else if (strcmp(name, GUI_DESTROY_FAMILY_SUITE) == 0) {
+        run_gui_destroy_family_checks(context);
     } else if (strcmp(name, GUI_SHELL_EXECUTE_SUITE) == 0) {
         run_gui_shell_execute_checks(context);
     } else if (strcmp(name, GUI_FOLDER_KEYS_SUITE) == 0) {
