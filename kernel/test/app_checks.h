@@ -210,6 +210,10 @@
 #define APP_GUI_RLE_STRETCH 0x0002
 #define APP_GUI_RLE_NO_SECTION 0x0004
 
+/* gui.end_dialog_owner: a modal dialog's disabled owner active again at its end. */
+#define APP_GUI_END_OWNER_RAN 0x0001
+#define APP_GUI_END_OWNER_ACTIVE 0x0002
+
 /* pe.reloc, one bit per check the M17 program makes. */
 #define APP_RELOC_CODE 0x0001
 #define APP_RELOC_DATA 0x0002

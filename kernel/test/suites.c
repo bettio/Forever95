@@ -241,6 +241,7 @@
 #define GUI_DESTROY_FAMILY_SUITE "gui.destroy_family"
 #define GUI_PLACEMENT_SUITE "gui.placement"
 #define GUI_DIB_RLE_SUITE "gui.dib_rle"
+#define GUI_END_DIALOG_OWNER_SUITE "gui.end_dialog_owner"
 #define USER_END_SESSION_SUITE "user.end_session"
 #define GUI_SHELL_EXECUTE_SUITE "gui.shell_execute"
 #define GUI_FOLDER_KEYS_SUITE "gui.folder_keys"
@@ -4682,6 +4683,17 @@ static void run_gui_regedit_checks(const SuiteContext *context)
 
     run_volume_checks(context, regedit_checks, sizeof(regedit_checks) / sizeof(regedit_checks[0]),
                       2, false);
+}
+
+/* A modal dialog's owner, disabled by its caller, active again when the dialog ends. */
+static void run_gui_end_dialog_owner_checks(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"end_owner_ran", APP_GUI_END_OWNER_RAN},
+        {"end_owner_active", APP_GUI_END_OWNER_ACTIVE},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
 }
 
 /* Compressed DIBs, RLE8 and RLE4, as Paint's tool strip is one. */
@@ -10915,6 +10927,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_placement_checks(context);
     } else if (strcmp(name, GUI_DIB_RLE_SUITE) == 0) {
         run_gui_dib_rle_checks(context);
+    } else if (strcmp(name, GUI_END_DIALOG_OWNER_SUITE) == 0) {
+        run_gui_end_dialog_owner_checks(context);
     } else if (strcmp(name, GUI_SHELL_EXECUTE_SUITE) == 0) {
         run_gui_shell_execute_checks(context);
     } else if (strcmp(name, GUI_FOLDER_KEYS_SUITE) == 0) {

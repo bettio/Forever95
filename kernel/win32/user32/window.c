@@ -588,6 +588,18 @@ static bool can_take_foreground(const GuiWindow *window, uint32_t leaving)
  * one's own thread's first: that is PROVISIONAL, as the window active before
  * was there in every case run 9 measured.
  */
+/*
+ * An ended dialog hands the foreground to its owner even while the owner is
+ * still disabled, as MFC keeps its frame through GetSaveFileNameA until the
+ * call returns: EndDialog brings the owner forward whatever its state
+ * (PROVISIONAL: Wine's EndDialog; Q28DLG's owner was enabled).
+ */
+static bool ended_dialog_owner(const GuiWindow *going, const GuiWindow *owner)
+{
+    return (going->dialog_flags & GUI_DIALOG_ENDED) != 0 && owner->visible && !is_child(owner) &&
+           (owner->style & WS_MINIMIZE) == 0;
+}
+
 static uint32_t next_active(uint32_t leaving)
 {
     User32Desktop *state = user32_desktop();
@@ -597,7 +609,8 @@ static uint32_t next_active(uint32_t leaving)
     if (going != NULL) {
         const GuiWindow *owner = user32_window(going->owner_hwnd);
 
-        if (owner != NULL && can_take_foreground(owner, leaving)) {
+        if (owner != NULL &&
+            (can_take_foreground(owner, leaving) || ended_dialog_owner(going, owner))) {
             return owner->hwnd;
         }
     }

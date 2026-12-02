@@ -11046,6 +11046,31 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A modal dialog whose owner its caller disabled, as MFC disables its frame
+    # around GetSaveFileNameA, hands the activation back to that owner at its
+    # end, not to another window of the program.
+    forever95_build_pe_fixture(
+        NAME app_gui_end_dialog_owner
+        SOURCE app_gui_end_dialog_owner.c
+        DEF kernel32_gui_end_dialog_owner.def
+        LIBRARIES user32_gui_end_dialog_owner.def
+        PROFILE minimal
+        OUT_VARIABLE gui_end_dialog_owner_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.end_dialog_owner
+        APP "${gui_end_dialog_owner_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "APP: entered"
+            "CHECK: end_owner_ran PASS"
+            "CHECK: end_owner_active PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Our OLE DLLs in ring 3 (ADR-251), on GUI kernels only: OLE32 imports USER32.
     forever95_build_pe_fixture(
         NAME app_ole_init
