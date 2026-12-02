@@ -289,6 +289,156 @@ BOOL WINAPI g32_Polygon(DWORD hdc, const POINT *lpPoints, LONG nCount)
     return draw_points(ShapePolygon, hdc, lpPoints, nCount, false);
 }
 
+/* A Bezier's points in sixteenths of a pixel, as the halving keeps them exact. */
+#define BEZIER_SHIFT 4
+#define BEZIER_DEPTH_MAX 6
+/* A curve is halved until each piece's control polygon is this short, in sixteenths. */
+#define BEZIER_PIECE (4 << BEZIER_SHIFT)
+
+typedef struct BezierPoints
+{
+    GfxPoint *points;
+    uint32_t count;
+    uint32_t capacity;
+} BezierPoints;
+
+static int32_t abs_of(int32_t value)
+{
+    return value < 0 ? -value : value;
+}
+
+static int32_t control_length(const GfxPoint p[4])
+{
+    int32_t length = 0;
+
+    for (uint32_t index = 0; index < 3; index++) {
+        length += abs_of(p[index + 1].x - p[index].x) + abs_of(p[index + 1].y - p[index].y);
+    }
+
+    return length;
+}
+
+/* The curve halved at its middle, de Casteljau's way, until @p depth runs out; each end kept. */
+static void halve(BezierPoints *out, const GfxPoint p[4], uint32_t depth)
+{
+    if (depth == 0) {
+        if (out->count < out->capacity) {
+            out->points[out->count++] =
+                (GfxPoint) {(p[3].x + (1 << (BEZIER_SHIFT - 1))) >> BEZIER_SHIFT,
+                            (p[3].y + (1 << (BEZIER_SHIFT - 1))) >> BEZIER_SHIFT};
+        }
+        return;
+    }
+
+    GfxPoint ab = {(p[0].x + p[1].x) / 2, (p[0].y + p[1].y) / 2};
+    GfxPoint bc = {(p[1].x + p[2].x) / 2, (p[1].y + p[2].y) / 2};
+    GfxPoint cd = {(p[2].x + p[3].x) / 2, (p[2].y + p[3].y) / 2};
+    GfxPoint abc = {(ab.x + bc.x) / 2, (ab.y + bc.y) / 2};
+    GfxPoint bcd = {(bc.x + cd.x) / 2, (bc.y + cd.y) / 2};
+    GfxPoint middle = {(abc.x + bcd.x) / 2, (abc.y + bcd.y) / 2};
+    GfxPoint first[4] = {p[0], ab, abc, middle};
+    GfxPoint second[4] = {middle, bcd, cd, p[3]};
+
+    halve(out, first, depth - 1);
+    halve(out, second, depth - 1);
+}
+
+/*
+ * The curves through the points, each from the end of the one before by two
+ * control points to its own end, as lines through points along each: halved
+ * until a piece's control polygon is four pixels or less, six times at most
+ * (ADR-250, PROVISIONAL: Windows 95's own flattening, Q100GDI).
+ */
+static uint32_t flatten(const POINT *given, uint32_t count, GfxPoint *points, uint32_t capacity)
+{
+    BezierPoints out = {points, 0, capacity};
+
+    if (count == 0 || capacity == 0) {
+        return 0;
+    }
+    out.points[out.count++] = (GfxPoint) {given[0].x, given[0].y};
+    for (uint32_t index = 0; index + 3U < count; index += 3U) {
+        GfxPoint curve[4];
+
+        for (uint32_t corner = 0; corner < 4; corner++) {
+            curve[corner] = (GfxPoint) {given[index + corner].x << BEZIER_SHIFT,
+                                        given[index + corner].y << BEZIER_SHIFT};
+        }
+
+        uint32_t depth = 0;
+        int32_t length = control_length(curve);
+
+        while (depth < BEZIER_DEPTH_MAX && (length >> depth) > BEZIER_PIECE) {
+            depth++;
+        }
+        halve(&out, curve, depth);
+    }
+
+    return out.count;
+}
+
+/*
+ * Beziers drawn as the lines through their flattened points, from the DC's
+ * position when @p from_position, which then moves to the last point. The
+ * count has to be one more than three curves' (three without the position);
+ * anything else, or points it cannot read, answers FALSE.
+ */
+static BOOL draw_beziers(DWORD hdc, const POINT *lpPoints, LONG nCount, bool from_position)
+{
+    GuiCall call;
+    BOOL drawn = FALSE;
+    uint32_t first = from_position ? 1U : 0U;
+    uint32_t given = nCount < 1 ? 0 : (uint32_t) nCount;
+    uint32_t count = given + first;
+
+    if (count < 4 || (count - 1U) % 3U != 0 || count > GFX_POLYGON_MAX_POINTS) {
+        return FALSE;
+    }
+
+    gui_gateway_enter(&call, GuiOpDraw);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL && !dc->information &&
+        process_copy_in(polygon_given + first, lpPoints, given * sizeof(POINT))) {
+        if (from_position) {
+            polygon_given[0] = (POINT) {dc->position_x, dc->position_y};
+        }
+        for (uint32_t index = 0; index < count; index++) {
+            polygon_given[index].x = gui_dc_screen_x(dc, polygon_given[index].x);
+            polygon_given[index].y = gui_dc_screen_y(dc, polygon_given[index].y);
+        }
+
+        uint32_t flat = flatten(polygon_given, count, polygon_points, GFX_POLYGON_MAX_POINTS);
+
+        if (flat >= 2) {
+            Shape shape = {ShapePolyline, box_of(polygon_points, flat), style_of(dc),
+                           polygon_points, flat};
+
+            draw(dc, &shape);
+        }
+        if (from_position) {
+            dc->position_x = dc->position_x + (polygon_given[count - 1U].x - polygon_given[0].x);
+            dc->position_y = dc->position_y + (polygon_given[count - 1U].y - polygon_given[0].y);
+        }
+        drawn = TRUE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return drawn;
+}
+
+BOOL WINAPI g32_PolyBezier(DWORD hdc, const POINT *lppt, LONG cPoints)
+{
+    return draw_beziers(hdc, lppt, cPoints, false);
+}
+
+BOOL WINAPI g32_PolyBezierTo(DWORD hdc, const POINT *lppt, LONG cCount)
+{
+    return draw_beziers(hdc, lppt, cCount, true);
+}
+
 /* Each segment as LineTo draws it; the position is neither used nor moved. */
 BOOL WINAPI g32_Polyline(DWORD hdc, const POINT *lpPoints, LONG nCount)
 {

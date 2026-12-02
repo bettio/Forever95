@@ -12566,6 +12566,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_gdip_polygon_region PASS"
             "CHECK: gui_gdip_ext_clip PASS"
             "CHECK: gui_gdip_round_rect PASS"
+            "CHECK: gui_gdip_bezier PASS"
+            "CHECK: gui_gdip_bezier_to PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

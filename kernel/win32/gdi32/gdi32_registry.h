@@ -147,7 +147,9 @@ extern "C" {
     X(CreatePolygonRgn, 12, 163)                                                                   \
     X(FillRgn, 12, 207)                                                                            \
     X(ExtSelectClipRgn, 12, 203)                                                                   \
-    X(RoundRect, 28, 362)
+    X(RoundRect, 28, 362)                                                                          \
+    X(PolyBezier, 12, 340)                                                                         \
+    X(PolyBezierTo, 12, 341)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

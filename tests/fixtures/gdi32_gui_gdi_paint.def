@@ -23,3 +23,5 @@ CreateRectRgn@16
 SelectClipRgn@8
 ExtSelectClipRgn@12
 RoundRect@28
+PolyBezier@12
+PolyBezierTo@12

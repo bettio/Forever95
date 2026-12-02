@@ -80,6 +80,8 @@ __declspec(dllimport) int __stdcall SelectClipRgn(void *hdc, void *hrgn);
 __declspec(dllimport) int __stdcall ExtSelectClipRgn(void *hdc, void *hrgn, int fnMode);
 __declspec(dllimport) int __stdcall RoundRect(void *hdc, int nLeftRect, int nTopRect, int nRightRect,
                                               int nBottomRect, int nWidth, int nHeight);
+__declspec(dllimport) int __stdcall PolyBezier(void *hdc, const POINT *lppt, unsigned long cPoints);
+__declspec(dllimport) int __stdcall PolyBezierTo(void *hdc, const POINT *lppt, unsigned long cCount);
 
 #define CBM_INIT 0x04UL
 #define WHITENESS 0x00FF0062UL
@@ -309,9 +311,42 @@ static void check_round_rect(void)
     canvas_close();
 }
 
+/* A curve from its first point towards its last, through near the middle of its controls. */
+static int black_near(int x, int y)
+{
+    return black_at(x, y) || black_at(x, y - 1) || black_at(x, y + 1);
+}
+
+static void check_bezier(void)
+{
+    static const POINT arch[4] = {{2, 30}, {2, 18}, {22, 18}, {22, 30}};
+    static const POINT bad[5] = {{0, 0}, {1, 1}, {2, 2}, {3, 3}, {4, 4}};
+    static const POINT onward[3] = {{10, 36}, {20, 36}, {30, 30}};
+    int drawn;
+    int refused;
+    int drawn_to;
+
+    canvas_open();
+    CALL(drawn = PolyBezier(canvas, arch, 4));
+    CALL(refused = PolyBezier(canvas, bad, 5));
+    if (drawn && !refused && black_at(2, 30) && black_near(12, 21) && !black_at(12, 26)) {
+        checks |= APP_GUI_GDIP_BEZIER;
+    }
+
+    MoveToEx(canvas, 2, 36, 0);
+    CALL(drawn_to = PolyBezierTo(canvas, onward, 3));
+    LineTo(canvas, 30, 38);
+    if (drawn_to && black_at(2, 36) && black_at(30, 31) && black_at(30, 37)) {
+        checks |= APP_GUI_GDIP_BEZIER_TO;
+    }
+    canvas_close();
+}
+
 void mainCRTStartup(void)
 {
     CALL(screen = GetDC(0));
+
+    check_bezier();
 
     check_round_rect();
 
