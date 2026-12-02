@@ -1545,6 +1545,46 @@ BOOL WINAPI g32_GdiFlush(void)
  * and white, and Windows 95 draws them red. Only black then white makes a
  * monochrome bitmap, as Wine decides (PROVISIONAL for white then black).
  */
+/* fdwInit's one flag: the bits are set from the DIB given. */
+#define CBM_INIT 0x04U
+
+/*
+ * A bitmap compatible with the DC, as CreateCompatibleBitmap makes one: in a
+ * memory DC that still has its first bitmap, a monochrome one. Its size is
+ * the header's, a BITMAPCOREHEADER's or a BITMAPINFOHEADER's, upside down or
+ * not; with CBM_INIT its rows are set from the bits as SetDIBits sets them.
+ * A header that cannot be read answers 0 (PROVISIONAL: Q100GDI).
+ */
+DWORD WINAPI g32_CreateDIBitmap(DWORD hdc, const void *lpbmih, DWORD fdwInit, const void *lpbInit,
+                                const void *lpbmi, DWORD fuUsage)
+{
+    uint32_t header[3];
+    LONG width;
+    LONG height;
+
+    if (!process_copy_in(header, lpbmih, sizeof(header))) {
+        return 0;
+    }
+    if (header[0] == 12U) {
+        width = (LONG) (header[1] & 0xFFFFU);
+        height = (LONG) (header[1] >> 16);
+    } else {
+        width = (LONG) header[1];
+        height = (LONG) header[2];
+    }
+    if (height < 0) {
+        height = -height;
+    }
+
+    DWORD bitmap = g32_CreateCompatibleBitmap(hdc, width, height);
+
+    if (bitmap != 0 && (fdwInit & CBM_INIT) != 0 && lpbInit != NULL && lpbmi != NULL) {
+        (void) g32_SetDIBits(hdc, bitmap, 0, (DWORD) height, lpbInit, lpbmi, fuUsage);
+    }
+
+    return bitmap;
+}
+
 uint32_t gdi32_bitmap_from_packed(uint32_t pid, const void *packed)
 {
     GfxSurface surface;

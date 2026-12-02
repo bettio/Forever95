@@ -362,6 +362,7 @@
 #define GUI_USER_QUEUE_SUITE "gui.user_queue"
 #define GUI_USER_WINDOWS_SUITE "gui.user_windows"
 #define GUI_PALETTE_SUITE "gui.palette"
+#define GUI_GDI_PAINT_SUITE "gui.gdi_paint"
 #define GUI_GRAY_SUITE "gui.gray"
 #define GUI_HIDE_RULES_SUITE "gui.hide_rules"
 #define GUI_ARC_SUITE "gui.arc"
@@ -8569,6 +8570,14 @@ static const StatusCheck gui_palette_checks[] = {
 
 #define GUI_PALETTE_CHECKS_LEN (sizeof(gui_palette_checks) / sizeof(gui_palette_checks[0]))
 
+static const StatusCheck gui_gdi_paint_checks[] = {
+    {"gui_gdip_stack_balance", APP_GUI_GDIP_STACK_BALANCE},
+    {"gui_gdip_dibitmap", APP_GUI_GDIP_DIBITMAP},
+    {"gui_gdip_dibitmap_mono", APP_GUI_GDIP_DIBITMAP_MONO},
+};
+
+#define GUI_GDI_PAINT_CHECKS_LEN (sizeof(gui_gdi_paint_checks) / sizeof(gui_gdi_paint_checks[0]))
+
 static const StatusCheck gui_gray_checks[] = {
     {"gui_gray_measured", APP_GUI_GRAY_MEASURED},
     {"gui_gray_brush", APP_GUI_GRAY_BRUSH},
@@ -10734,6 +10743,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_user_windows_checks, GUI_USER_WINDOWS_CHECKS_LEN);
     } else if (strcmp(name, GUI_PALETTE_SUITE) == 0) {
         run_gui_status_checks(context, gui_palette_checks, GUI_PALETTE_CHECKS_LEN);
+    } else if (strcmp(name, GUI_GDI_PAINT_SUITE) == 0) {
+        run_gui_status_checks(context, gui_gdi_paint_checks, GUI_GDI_PAINT_CHECKS_LEN);
     } else if (strcmp(name, GUI_GRAY_SUITE) == 0) {
         run_gui_status_checks(context, gui_gray_checks, GUI_GRAY_CHECKS_LEN);
     } else if (strcmp(name, GUI_HIDE_RULES_SUITE) == 0) {

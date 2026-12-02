@@ -263,7 +263,8 @@ _Static_assert(sizeof(BITMAPCOREHEADER) == 12, "BITMAPCOREHEADER is 12 bytes");
     X(CreatePalette)                                                                               \
     X(SetPaletteEntries)                                                                           \
     X(ResizePalette)                                                                               \
-    X(GetNearestPaletteIndex)
+    X(GetNearestPaletteIndex)                                                                      \
+    X(CreateDIBitmap)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -334,6 +335,8 @@ LONG WINAPI g32_GetDIBits(DWORD hdc, DWORD hbmp, DWORD uStartScan, DWORD cScanLi
                           void *lpbi, DWORD uUsage);
 LONG WINAPI g32_SetDIBits(DWORD hdc, DWORD hbmp, DWORD uStartScan, DWORD cScanLines,
                           const void *lpvBits, const void *lpbmi, DWORD fuColorUse);
+DWORD WINAPI g32_CreateDIBitmap(DWORD hdc, const void *lpbmih, DWORD fdwInit, const void *lpbInit,
+                                const void *lpbmi, DWORD fuUsage);
 LONG WINAPI g32_SetDIBitsToDevice(DWORD hdc, LONG XDest, LONG YDest, DWORD dwWidth, DWORD dwHeight,
                                   LONG XSrc, LONG YSrc, DWORD uStartScan, DWORD cScanLines,
                                   const void *lpvBits, const void *lpbmi, DWORD fuColorUse);

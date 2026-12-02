@@ -12539,6 +12539,32 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # ADR-250: the GDI32 calls Paint and MFC import that were missing, each
+    # drawn into a memory DC and read back.
+    forever95_build_pe_fixture(
+        NAME app_gui_gdi_paint
+        SOURCE app_gui_gdi_paint.c
+        DEF kernel32_gui_gdi_paint.def
+        LIBRARIES user32_gui_gdi_paint.def gdi32_gui_gdi_paint.def
+        PROFILE minimal
+        OUT_VARIABLE gui_gdi_paint_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.gdi_paint
+        APP "${gui_gdi_paint_fixture}"
+        LABELS "gui;gfx;win32"
+        EXPECT
+            "TEST_BEGIN: gui.gdi_paint"
+            "CHECK: gui_gdip_stack_balance PASS"
+            "CHECK: gui_gdip_dibitmap PASS"
+            "CHECK: gui_gdip_dibitmap_mono PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # MDI is not built: its three calls are traps until a program needs them
     # (ADR-026), here TranslateMDISysAccel.
     forever95_build_pe_fixture(
