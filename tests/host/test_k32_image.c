@@ -80,25 +80,25 @@ static void test_valid_image(void)
 }
 
 /*
- * The builder became generic in TG22 without KERNEL32 changing by a byte:
- * this was then the image the KERNEL32-only builder made from the same
- * registry and the same stand-in startup code. A registry change moves it on
- * purpose, as the heap group's names, the time and lstr ones and the profile
- * calls did, and so do GetLocalTime, the locale calls, lstrcmpiA/lstrcpynA,
- * the file calls, GetCurrentProcessId and the calls COMCTL32 needs,
- * Windows 95's ordinals, which give the function table a slot for each, and
- * the flat thunks' calls, five of them code of KERNEL32's own and one with
- * no name, WinExec and OpenProcess, the wide console calls Windows 95 only
- * stubs, the console's screen, buffer and input calls and its life, the
- * control events' thread, the FAT time conversions, GetFileTime,
- * GetVolumeInformationA, GetShortPathNameA and CopyFileA, the profile
- * calls' sections and GetWindowsDirectoryA, _hread, _hwrite and
- * GetSystemDirectoryA, the temporary files' calls, SearchPathA and OpenFile,
- * FormatMessageA, GetComputerNameA, the four priority calls, Toolhelp's
- * process snapshot, RaiseException and RtlUnwind as KERNEL32's own code, and
- * the top-level filter they read.
+ * The builder became generic in TG22 without KERNEL32 changing by a byte: this
+ * was then the image the KERNEL32-only builder made from the same registry and
+ * the same stand-in startup code. A registry change moves it on purpose, as
+ * the heap group's names, the time and lstr ones and the profile calls did,
+ * and so do GetLocalTime, the locale calls, lstrcmpiA/lstrcpynA, the file
+ * calls, GetCurrentProcessId and the calls COMCTL32 needs, Windows 95's
+ * ordinals, which give the function table a slot for each, and the flat
+ * thunks' calls, five of them code of KERNEL32's own and one with no name,
+ * WinExec and OpenProcess, the wide console calls Windows 95 only stubs, the
+ * console's screen, buffer and input calls and its life, the control events'
+ * thread, the FAT time conversions, GetFileTime, GetVolumeInformationA,
+ * GetShortPathNameA and CopyFileA, the profile calls' sections and
+ * GetWindowsDirectoryA, _hread, _hwrite and GetSystemDirectoryA, the temporary
+ * files' calls, SearchPathA and OpenFile, FormatMessageA, GetComputerNameA,
+ * the four priority calls, Toolhelp's process snapshot, RaiseException and
+ * RtlUnwind as KERNEL32's own code, the top-level filter they read, and
+ * IsBadStringPtrW.
  */
-#define K32_IMAGE_SHA256 "bcd010231725279e77467d16aaff86e1ca628632eed62f7d37b60a1eeb28ea1f"
+#define K32_IMAGE_SHA256 "5401206056e14b5413a7fa50f628fbc6da2e85d41d4d63261b3094c5d1e8bc60"
 
 static void test_bytes_pinned(void)
 {

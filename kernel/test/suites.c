@@ -4189,6 +4189,7 @@ static void run_sysmisc_checks(const SuiteContext *context)
         {"sysmisc_locale", APP_SYSMISC_LOCALE},
         {"sysmisc_dbcs", APP_SYSMISC_DBCS},
         {"sysmisc_string_pointer", APP_SYSMISC_STRING_POINTER},
+        {"sysmisc_string_pointer_w", APP_SYSMISC_STRING_POINTER_W},
         {"sysmisc_file_size", APP_SYSMISC_FILE_SIZE},
         {"sysmisc_stack_balance", APP_SYSMISC_STACK_BALANCE},
     };

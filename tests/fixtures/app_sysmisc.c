@@ -32,6 +32,8 @@ __declspec(dllimport) unsigned short __stdcall GetSystemDefaultLangID(void);
 __declspec(dllimport) int __stdcall IsDBCSLeadByte(unsigned char TestChar);
 __declspec(dllimport) int __stdcall IsDBCSLeadByteEx(unsigned int CodePage, unsigned char TestChar);
 __declspec(dllimport) int __stdcall IsBadStringPtrA(const char *lpsz, unsigned int ucchMax);
+__declspec(dllimport) int __stdcall IsBadStringPtrW(const unsigned short *lpsz,
+                                                    unsigned int ucchMax);
 __declspec(dllimport) unsigned long __stdcall GetFileSize(void *hFile,
                                                           unsigned long *lpFileSizeHigh);
 __declspec(dllimport) void *__stdcall VirtualAlloc(void *lpAddress, unsigned long dwSize,
@@ -219,6 +221,25 @@ static int string_pointer_right(void)
     return !good && !ending && running && !limited && null && !null_empty;
 }
 
+/*
+ * To Windows 95's IsBadStringPtrW no string is bad, not even one at no address
+ * or on no page, and the last error stays.
+ */
+static int string_pointer_w_right(void)
+{
+    static const unsigned short text[] = {'t', 'e', 'x', 't', 0};
+    int good;
+    int null;
+    int nowhere;
+
+    SetLastError(KEPT);
+    CALL(good = IsBadStringPtrW(text, 100));
+    CALL(null = IsBadStringPtrW(0, 4));
+    CALL(nowhere = IsBadStringPtrW((const unsigned short *) 0x10, 8));
+
+    return !good && !null && !nowhere && GetLastError() == KEPT;
+}
+
 static int file_size_right(void)
 {
     unsigned long high = KEPT;
@@ -259,6 +280,9 @@ void mainCRTStartup(void)
     }
     if (string_pointer_right()) {
         checks |= APP_SYSMISC_STRING_POINTER;
+    }
+    if (string_pointer_w_right()) {
+        checks |= APP_SYSMISC_STRING_POINTER_W;
     }
     if (file_size_right()) {
         checks |= APP_SYSMISC_FILE_SIZE;

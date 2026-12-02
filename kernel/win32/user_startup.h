@@ -95,7 +95,13 @@ extern "C" {
  * than the target hears it is being unwound and leaves the chain (ADR-247).
  */
 #define USER_STARTUP_RTL_UNWIND 0x460
-#define USER_STARTUP_CODE_SIZE 0x600
+
+/*
+ * IsBadStringPtrW, which says no string is bad, as Windows 95's does, and
+ * leaves the last error as it was.
+ */
+#define USER_STARTUP_IS_BAD_STRING_PTR_W 0x600
+#define USER_STARTUP_CODE_SIZE 0x700
 
 /* The thread block's fields the dispatch reads (kernel-abi.md section 11). */
 #define SEH_TIB_EXCEPTION_LIST 0x00

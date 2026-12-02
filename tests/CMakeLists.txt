@@ -4042,6 +4042,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: sysmisc_locale PASS"
             "CHECK: sysmisc_dbcs PASS"
             "CHECK: sysmisc_string_pointer PASS"
+            "CHECK: sysmisc_string_pointer_w PASS"
             "CHECK: sysmisc_file_size PASS"
             "CHECK: sysmisc_stack_balance PASS"
             "CHECK: via_syscall_gate PASS"

@@ -1709,6 +1709,7 @@
 #define APP_SYSMISC_STRING_POINTER 0x0020
 #define APP_SYSMISC_FILE_SIZE 0x0040
 #define APP_SYSMISC_STACK_BALANCE 0x0080
+#define APP_SYSMISC_STRING_POINTER_W 0x0100
 
 /* k32.events, one bit per check the events program makes (C1). */
 #define APP_EVENTS_UNNAMED 0x0001

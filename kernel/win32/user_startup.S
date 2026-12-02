@@ -649,6 +649,10 @@ seh_unwind_guard:
 1:  movl $SEH_CONTINUE_SEARCH, %eax
     ret
 
+.org USER_STARTUP_IS_BAD_STRING_PTR_W, 0xCC
+    xorl %eax, %eax
+    ret $8
+
 .org USER_STARTUP_CODE_SIZE, 0xCC
 .globl user_startup_code_end
 user_startup_code_end:

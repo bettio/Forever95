@@ -366,16 +366,18 @@ extern "C" {
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since
- * their values come and go in registers (ADR-165). They have no syscall
- * bodies, and as they come after every extension their places may move as
- * the extensions grow; nothing holds their IDs.
+ * their values come and go in registers (ADR-165), or since they have nothing
+ * to ask the kernel (IsBadStringPtrW). They have no syscall bodies, and as
+ * they come after every extension their places may move as the extensions
+ * grow; nothing holds their IDs.
  */
 #define KERNEL32_CODE(X)                                                                           \
     X(SMapLS, 0, 594)                                                                              \
     X(SMapLS_IP_EBP_12, 0, 595)                                                                    \
     X(SUnMapLS, 0, 604)                                                                            \
     X(SUnMapLS_IP_EBP_12, 0, 605)                                                                  \
-    X(UnMapSLFixArray, 8, 703)
+    X(UnMapSLFixArray, 8, 703)                                                                     \
+    X(IsBadStringPtrW, 8, 484)
 
 /* The exports with bodies behind the gate, in syscall ID order. */
 #define KERNEL32_GATED(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
