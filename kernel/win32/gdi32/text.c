@@ -754,11 +754,16 @@ LONG WINAPI g32_EnumFontFamiliesExA(DWORD hdc, const void *lpLogfont, DWORD lpEn
     return answer;
 }
 
+#define SCREEN_DRIVER_VERSION 0x400
+#define MILLIMETRES_PER_TEN_INCHES 254U
+
 /*
  * What the screen is, for any DC on it, a memory DC included: its size, its
  * depth, one plane and 96 dots per inch (Q06METR; the reference machine's
- * depth was 8, this one's is 32). NUMCOLORS is -1 above 8 bits, as Win32
- * says. RASTERCAPS is what Windows 95's True Color screen answered, a
+ * depth was 8, this one's is 32), and its size in millimetres at that, cut
+ * short (Q53GAME iccap: 169 by 127 at 640 by 480), which Paint divides by.
+ * The driver's version is 0x400 (Q53GAME). NUMCOLORS is -1 above 8 bits, as
+ * Win32 says. RASTERCAPS is what Windows 95's True Color screen answered, a
  * 16-bit value widened with its sign, without RC_PALETTE; it had no palette
  * and no colour resolution either (Q34BMP caps). Anything else was not
  * measured and answers 0 (PROVISIONAL).
@@ -774,8 +779,17 @@ LONG WINAPI g32_GetDeviceCaps(DWORD hdc, LONG nIndex)
 
     if (gdi32_own_dc(&call, hdc) != NULL && surface != NULL) {
         switch (nIndex) {
+        case DRIVERVERSION:
+            answer = SCREEN_DRIVER_VERSION;
+            break;
         case TECHNOLOGY:
             answer = DT_RASDISPLAY;
+            break;
+        case HORZSIZE:
+            answer = (LONG) (surface->width * MILLIMETRES_PER_TEN_INCHES / (SCREEN_DPI * 10U));
+            break;
+        case VERTSIZE:
+            answer = (LONG) (surface->height * MILLIMETRES_PER_TEN_INCHES / (SCREEN_DPI * 10U));
             break;
         case HORZRES:
             answer = (LONG) surface->width;

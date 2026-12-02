@@ -137,6 +137,9 @@ __declspec(dllimport) long __stdcall CallWindowProcA(WNDPROC lpPrevWndFunc, void
 #define SM_CXSCREEN 0
 #define SM_CYCAPTION 4
 #define COLOR_BTNFACE 15
+#define DRIVERVERSION 0
+#define HORZSIZE 4
+#define VERTSIZE 6
 #define BITSPIXEL 12
 #define LOGPIXELSY 90
 #define WHITE_BRUSH 0
@@ -291,6 +294,9 @@ static unsigned long check_gdi(void *window)
     ok = ok && AdjustWindowRect(&rect, WS_OVERLAPPEDWINDOW, 0) && rect.left == -4 &&
          rect.top == -23 && rect.right == 324 && rect.bottom == 244;
     ok = ok && GetDeviceCaps(dc, BITSPIXEL) == 32 && GetDeviceCaps(dc, LOGPIXELSY) == 96;
+    /* Q53GAME's: the screen's millimetres at 96 dots per inch, and the driver's version. */
+    ok = ok && GetDeviceCaps(dc, HORZSIZE) == 169 && GetDeviceCaps(dc, VERTSIZE) == 127 &&
+         GetDeviceCaps(dc, DRIVERVERSION) == 0x400;
     /* The System font: a and b are 8 pixels wide, c 7 (Q35FONT widths). */
     ok = ok && GetTextExtentPointA(dc, "abc", 3, &extent) && extent.x == 23 && extent.y == 16;
     ok = ok && SelectObject(dc, face) == GetStockObject(WHITE_BRUSH) && DeleteObject(face) &&

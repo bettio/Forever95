@@ -66,7 +66,10 @@ _Static_assert(sizeof(TEXTMETRICA) == 56, "TEXTMETRICA is 53 bytes padded to 56"
 #define ETO_CLIPPED 4U
 
 /* GetDeviceCaps's indexes that have an answer, and its one technology. */
+#define DRIVERVERSION 0
 #define TECHNOLOGY 2
+#define HORZSIZE 4
+#define VERTSIZE 6
 #define HORZRES 8
 #define VERTRES 10
 #define BITSPIXEL 12
