@@ -183,6 +183,13 @@
 #define APP_OLE_OBJECTS_DROP_TARGET 0x0020
 #define APP_OLE_OBJECTS_RUNNING_STATE 0x0040
 
+/* ole.automation: our OLEAUT32.DLL's BSTRs, VARIANTs and error objects (ADR-251). */
+#define APP_OLE_AUTO_BSTR 0x0001
+#define APP_OLE_AUTO_VARIANT 0x0002
+#define APP_OLE_AUTO_BY_REFERENCE 0x0004
+#define APP_OLE_AUTO_ERROR_INFO 0x0008
+#define APP_OLE_AUTO_STUB 0x0010
+
 /* pe.reloc, one bit per check the M17 program makes. */
 #define APP_RELOC_CODE 0x0001
 #define APP_RELOC_DATA 0x0002

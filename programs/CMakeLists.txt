@@ -286,6 +286,21 @@ forever95_build_program(
     OUT_VARIABLE ole32_library)
 set(FOREVER95_OLE32_LIBRARY "${ole32_library}" PARENT_SCOPE)
 
+# OLEAUT32.DLL, ours, in ring 3 (ADR-251): BSTRs, VARIANTs and error objects
+# at Windows 95's ordinals, which MFC's ANSI layer imports by number; what
+# only automation reaches says so.
+forever95_build_program(
+    NAME OLEAUT32.DLL
+    DIRECTORY oleaut32
+    LIBRARY
+    EXPORTS oleaut32.def
+    IMAGE_BASE 0x7FE50000
+    ENTRY _DllMain@12
+    SOURCES oleaut32.c stubs.c
+    IMPORTS kernel32.def ole32.def
+    OUT_VARIABLE oleaut32_library)
+set(FOREVER95_OLEAUT32_LIBRARY "${oleaut32_library}" PARENT_SCOPE)
+
 # The console window draws its own glyphs: Spleen's through code page 437,
 # and drawings of the bytes whose characters Spleen lacks.
 set(console_glyphs "${CMAKE_CURRENT_BINARY_DIR}/console/console_glyphs.h")

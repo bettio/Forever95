@@ -144,6 +144,7 @@
 #define OLE_DATA_SUITE "ole.data"
 #define OLE_STORAGE_SUITE "ole.storage"
 #define OLE_OBJECTS_SUITE "ole.objects"
+#define OLE_AUTOMATION_SUITE "ole.automation"
 
 #define K32_SYSCALL_SUITE "k32.syscall"
 #define K32_RING3_SUITE "k32.ring3"
@@ -3525,6 +3526,20 @@ static void run_seh_dispatch_checks(const SuiteContext *context)
         {"arguments", APP_SEHD_ARGUMENTS},
         {"chain_kept", APP_SEHD_CHAIN_KEPT},
         {"stack_balance", APP_SEHD_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+}
+
+/* ADR-251: our OLEAUT32.DLL's BSTRs, VARIANTs and error objects. */
+static void run_ole_automation_checks(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"bstr", APP_OLE_AUTO_BSTR},
+        {"variant", APP_OLE_AUTO_VARIANT},
+        {"variant_by_reference", APP_OLE_AUTO_BY_REFERENCE},
+        {"error_info", APP_OLE_AUTO_ERROR_INFO},
+        {"automation_stub", APP_OLE_AUTO_STUB},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
@@ -10527,6 +10542,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_ole_storage_checks(context);
     } else if (strcmp(name, OLE_OBJECTS_SUITE) == 0) {
         run_ole_objects_checks(context);
+    } else if (strcmp(name, OLE_AUTOMATION_SUITE) == 0) {
+        run_ole_automation_checks(context);
     } else if (strcmp(name, K32_RING3_SUITE) == 0) {
         run_ring3_checks(context);
     } else if (strcmp(name, PROCESS_ISOLATION_SUITE) == 0) {

@@ -11250,6 +11250,36 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    forever95_build_pe_fixture(
+        NAME app_ole_automation
+        SOURCE app_ole_automation.c
+        DEF kernel32_ole_automation.def
+        LIBRARIES oleaut32_ole_automation.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_OLE_AUTOMATION_FIXTURE)
+
+    # ADR-251: our OLEAUT32.DLL, over our OLE32.DLL: BSTRs, VARIANTs copied
+    # by value and by reference, a thread's error object, and a stub of what
+    # only automation reaches.
+    forever95_add_qemu_test(
+        NAME ole.automation
+        APP "${FOREVER95_APP_OLE_AUTOMATION_FIXTURE}"
+        LIBRARIES "${FOREVER95_OLE32_LIBRARY}" "${FOREVER95_OLEAUT32_LIBRARY}"
+        LABELS "ole;dll;win32"
+        EXPECT
+            "APP: entered"
+            "CHECK: bstr PASS"
+            "CHECK: variant PASS"
+            "CHECK: variant_by_reference PASS"
+            "CHECK: error_info PASS"
+            "CHECK: automation_stub PASS"
+            "DLL_STUB: OLEAUT32!SafeArrayCreate"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     # Every GUI operation declares the synchronization classes it may use,
     # and the gateway stops the kernel when one does something else: here a
     # query that blocks.

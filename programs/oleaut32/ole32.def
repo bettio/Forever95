@@ -1,0 +1,4 @@
+LIBRARY OLE32.DLL
+EXPORTS
+CoTaskMemAlloc@4
+CoTaskMemFree@4
