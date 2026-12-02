@@ -8,17 +8,16 @@
  * of the API it calls.
  *
  * A program whose only import resolves but must never run, so that resolving
- * a name and implementing it stay visibly separate. RtlUnwind is that name for
- * good: pretending an unwind succeeded would corrupt the caller's control flow,
- * so it traps rather than acquiring a body. It imports nothing else, not even
+ * a name and implementing it stay visibly separate. QT_Thunk is that name for
+ * good: it would call 16-bit code, and there is none here (ADR-165), so it
+ * traps rather than acquiring a body. It imports nothing else, not even
  * ExitProcess: a program that cannot terminate itself cannot produce an exit
  * code, so any APP_EXIT: at all means the call it makes was not trapped.
  */
 
-__declspec(dllimport) void __stdcall RtlUnwind(void *TargetFrame, void *TargetIp,
-                                               void *ExceptionRecord, void *ReturnValue);
+__declspec(dllimport) void __stdcall QT_Thunk(void);
 
 void mainCRTStartup(void)
 {
-    RtlUnwind(0, 0, 0, 0);
+    QT_Thunk();
 }

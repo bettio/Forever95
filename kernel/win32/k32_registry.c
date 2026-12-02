@@ -121,6 +121,8 @@ uint32_t k32_registry_user_entry(uint32_t id)
         return USER_STARTUP_UNMAPSLFIXARRAY;
     case K32IndexRaiseException:
         return USER_STARTUP_RAISE_EXCEPTION;
+    case K32IndexRtlUnwind:
+        return USER_STARTUP_RTL_UNWIND;
     default:
         return SYSDLL_IMAGE_THUNKED;
     }

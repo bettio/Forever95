@@ -1,0 +1,5 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+RaiseException@16
+RtlUnwind@16
+ExitProcess@4

@@ -446,6 +446,178 @@ seh_unhandled:
     movl $SYSCALL_SEH_UNHANDLED, %eax
     int $IDT_SYSCALL_VECTOR
 
+/*
+ * RtlUnwind(target frame, target IP, record, return value): every frame
+ * newer than the target is told it is being unwound and taken off the
+ * chain, newest first, and the call returns to its caller with the return
+ * value in EAX, as Wine's does for Windows NT's; the target IP is not used,
+ * as it is not on i386. With no record, one of STATUS_UNWIND is made; with
+ * no target frame every frame is unwound and EXCEPTION_EXIT_UNWIND is set.
+ * A target newer than a frame on the chain raises
+ * STATUS_INVALID_UNWIND_TARGET instead.
+ *
+ * Each handler is called under a frame of the unwind's own: an unwind that
+ * reaches it from inside the handler has collided with this one, and is
+ * sent on from the frame this one was unwinding.
+ *
+ * Locals: -4 the dispatcher context, -16 the unwind's own frame (link,
+ * handler, guarded frame), the record made when none is given, and the
+ * CONTEXT the handlers are handed.
+ */
+#define UNWIND_DISPATCHER (-4)
+#define UNWIND_GUARD (-16)
+#define UNWIND_GUARDED (-8)
+#define UNWIND_RECORD (UNWIND_GUARD - SEH_RECORD_SIZE)
+#define UNWIND_CONTEXT (UNWIND_RECORD - SEH_CONTEXT_SIZE)
+#define UNWIND_LOCALS (16 + SEH_RECORD_SIZE + SEH_CONTEXT_SIZE)
+
+/* From Wine's RtlUnwind (ntdll/signal_i386.c), changed December 2026. */
+.org USER_STARTUP_RTL_UNWIND, 0xCC
+    pushl %ebp
+    movl %esp, %ebp
+    subl $UNWIND_LOCALS, %esp
+    pushl %ebx
+    pushl %esi
+    pushl %edi
+
+    leal UNWIND_CONTEXT(%ebp), %edi
+    movl $((SEH_RECORD_SIZE + SEH_CONTEXT_SIZE) >> 2), %ecx
+    xorl %eax, %eax
+    cld
+    rep stosl
+    movl $SEH_CONTEXT_FULL, UNWIND_CONTEXT + SEH_CONTEXT_FLAGS(%ebp)
+    movl -4 - UNWIND_LOCALS(%ebp), %eax
+    movl %eax, UNWIND_CONTEXT + SEH_CONTEXT_EBX(%ebp)
+    movl -8 - UNWIND_LOCALS(%ebp), %eax
+    movl %eax, UNWIND_CONTEXT + SEH_CONTEXT_ESI(%ebp)
+    movl -12 - UNWIND_LOCALS(%ebp), %eax
+    movl %eax, UNWIND_CONTEXT + SEH_CONTEXT_EDI(%ebp)
+    movl 0(%ebp), %eax
+    movl %eax, UNWIND_CONTEXT + SEH_CONTEXT_EBP(%ebp)
+    movl 4(%ebp), %eax
+    movl %eax, UNWIND_CONTEXT + SEH_CONTEXT_EIP(%ebp)
+    leal 24(%ebp), %eax
+    movl %eax, UNWIND_CONTEXT + SEH_CONTEXT_ESP(%ebp)
+    movl 20(%ebp), %eax
+    movl %eax, UNWIND_CONTEXT + SEH_CONTEXT_EAX(%ebp)
+
+    movl 16(%ebp), %esi
+    testl %esi, %esi
+    jnz 1f
+    leal UNWIND_RECORD(%ebp), %esi
+    movl $SEH_STATUS_UNWIND, SEH_RECORD_CODE(%esi)
+    movl 4(%ebp), %eax
+    movl %eax, SEH_RECORD_ADDRESS(%esi)
+1:
+    orl $SEH_UNWINDING, SEH_RECORD_FLAGS(%esi)
+    cmpl $0, 8(%ebp)
+    jne 2f
+    orl $SEH_EXIT_UNWIND, SEH_RECORD_FLAGS(%esi)
+2:
+    movl %fs:SEH_TIB_EXCEPTION_LIST, %ebx
+
+unwind_next:
+    cmpl $SEH_CHAIN_END, %ebx
+    je unwind_done
+    cmpl 8(%ebp), %ebx
+    je unwind_done
+    movl 8(%ebp), %eax
+    testl %eax, %eax
+    jz 3f
+    cmpl %eax, %ebx
+    jbe 3f
+    movl $SEH_STATUS_INVALID_UNWIND_TARGET, %eax
+    jmp unwind_raise_status
+3:
+    movl $0, UNWIND_DISPATCHER(%ebp)
+    movl %ebx, UNWIND_GUARDED(%ebp)
+    call 4f
+4:  popl %eax
+    addl $(seh_unwind_guard - 4b), %eax
+    movl %eax, UNWIND_GUARD + 4(%ebp)
+    movl %fs:SEH_TIB_EXCEPTION_LIST, %eax
+    movl %eax, UNWIND_GUARD(%ebp)
+    leal UNWIND_GUARD(%ebp), %eax
+    movl %eax, %fs:SEH_TIB_EXCEPTION_LIST
+
+    cld
+    leal UNWIND_DISPATCHER(%ebp), %eax
+    pushl %eax
+    leal UNWIND_CONTEXT(%ebp), %eax
+    pushl %eax
+    pushl %ebx
+    pushl %esi
+    call *4(%ebx)
+    leal -(UNWIND_LOCALS + 12)(%ebp), %esp
+
+    movl UNWIND_GUARD(%ebp), %ecx
+    movl %ecx, %fs:SEH_TIB_EXCEPTION_LIST
+    movl UNWIND_GUARDED(%ebp), %ebx
+    movl 16(%ebp), %esi
+    testl %esi, %esi
+    jnz 5f
+    leal UNWIND_RECORD(%ebp), %esi
+5:
+    cmpl $SEH_CONTINUE_SEARCH, %eax
+    je 6f
+    cmpl $SEH_COLLIDED_UNWIND, %eax
+    jne 7f
+    movl UNWIND_DISPATCHER(%ebp), %ebx
+6:
+    movl (%ebx), %ebx
+    movl %ebx, %fs:SEH_TIB_EXCEPTION_LIST
+    jmp unwind_next
+7:
+    movl $SEH_STATUS_INVALID_DISPOSITION, %eax
+
+/* As the dispatch's: a new noncontinuable exception naming the record. */
+unwind_raise_status:
+    subl $SEH_RECORD_SIZE, %esp
+    movl %esp, %edi
+    pushl %eax
+    movl $(SEH_RECORD_SIZE >> 2), %ecx
+    xorl %eax, %eax
+    rep stosl
+    popl %eax
+    movl %eax, SEH_RECORD_CODE(%esp)
+    movl $SEH_NONCONTINUABLE, SEH_RECORD_FLAGS(%esp)
+    movl %esi, SEH_RECORD_RECORD(%esp)
+    movl SEH_RECORD_ADDRESS(%esi), %eax
+    movl %eax, SEH_RECORD_ADDRESS(%esp)
+    movl %esp, %edi
+    leal UNWIND_CONTEXT(%ebp), %eax
+    pushl %eax
+    pushl %edi
+    call seh_dispatch
+    call seh_unhandled
+
+unwind_done:
+    movl 20(%ebp), %eax
+    popl %edi
+    popl %esi
+    popl %ebx
+    leave
+    ret $16
+
+/*
+ * The unwind's own frame: another unwind reaching it has collided with
+ * this one, and goes on from the frame this one was unwinding. An
+ * exception passing is no business of it.
+ */
+/* From Wine's unwind_handler (ntdll/signal_i386.c), changed December 2026. */
+seh_unwind_guard:
+    movl 4(%esp), %eax
+    testl $(SEH_UNWINDING | SEH_EXIT_UNWIND), SEH_RECORD_FLAGS(%eax)
+    jz 1f
+    movl 8(%esp), %eax
+    movl 8(%eax), %eax
+    movl 16(%esp), %ecx
+    movl %eax, (%ecx)
+    movl $SEH_COLLIDED_UNWIND, %eax
+    ret
+1:  movl $SEH_CONTINUE_SEARCH, %eax
+    ret
+
 .org USER_STARTUP_CODE_SIZE, 0xCC
 .globl user_startup_code_end
 user_startup_code_end:

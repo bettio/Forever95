@@ -1441,6 +1441,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE FOREVER95_APP_SEH_UNHANDLED_FIXTURE)
 
     forever95_build_pe_fixture(
+        NAME app_seh_unwind
+        SOURCE app_seh_unwind.c
+        DEF kernel32_seh_unwind.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_SEH_UNWIND_FIXTURE)
+
+    forever95_build_pe_fixture(
         NAME app_hist
         SOURCE app_hist.c
         DEF kernel32_historical.def
@@ -1624,9 +1631,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # The fixture whose imports resolve but whose first call has no body. This
     # is what proves the registered names are more than a loader formality. It
-    # names RtlUnwind because that one never acquires a body: a name that did
-    # would leave the test passing on the strength of a program that simply
-    # ran.
+    # names QT_Thunk because that one never acquires a body (there is no 16-bit
+    # code to call, ADR-165): a name that did would leave the test passing on
+    # the strength of a program that simply ran.
     forever95_add_qemu_test(
         NAME k32.unimplemented
         SUITE k32.exitprocess
@@ -1635,7 +1642,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         EXPECT_FAILURE
         EXPECT
             "APP: entered"
-            "K32_UNIMPLEMENTED: RtlUnwind"
+            "K32_UNIMPLEMENTED: QT_Thunk"
             "CHECK: kernel_stack_restored PASS"
             "CHECK: exit_code FAIL"
         REJECT
@@ -2168,6 +2175,38 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: search_order PASS"
             "CHECK: nested PASS"
             "CHECK: arguments PASS"
+            "CHECK: chain_kept PASS"
+            "CHECK: stack_balance PASS"
+            "CHECK: kernel_stack_restored PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "K32_UNIMPLEMENTED:"
+            "USER_EXCEPTION:"
+            "APP: fault"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # ADR-247: RtlUnwind as __except calls it, through a frame that takes the
+    # exception and goes on in its own function, and called directly: the
+    # order frames hear the unwind in, its record and answer, an exit unwind,
+    # the status codes a handler's mistakes raise, a collided unwind and a bad
+    # target.
+    forever95_add_qemu_test(
+        NAME k32.seh_unwind
+        APP "${FOREVER95_APP_SEH_UNWIND_FIXTURE}"
+        LABELS "win32"
+        ALSO_CPU 486
+        EXPECT
+            "APP: entered"
+            "CHECK: order PASS"
+            "CHECK: record PASS"
+            "CHECK: return PASS"
+            "CHECK: exit_unwind PASS"
+            "CHECK: noncontinuable PASS"
+            "CHECK: disposition PASS"
+            "CHECK: collided PASS"
+            "CHECK: target PASS"
             "CHECK: chain_kept PASS"
             "CHECK: stack_balance PASS"
             "CHECK: kernel_stack_restored PASS"

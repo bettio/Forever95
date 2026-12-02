@@ -135,6 +135,7 @@
 
 #define K32_SEH_SUITE "k32.seh"
 #define K32_SEH_DISPATCH_SUITE "k32.seh_dispatch"
+#define K32_SEH_UNWIND_SUITE "k32.seh_unwind"
 
 #define K32_SYSCALL_SUITE "k32.syscall"
 #define K32_RING3_SUITE "k32.ring3"
@@ -3507,6 +3508,25 @@ static void run_seh_dispatch_checks(const SuiteContext *context)
         {"arguments", APP_SEHD_ARGUMENTS},
         {"chain_kept", APP_SEHD_CHAIN_KEPT},
         {"stack_balance", APP_SEHD_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+}
+
+/* ADR-247: RtlUnwind, as a compiler's __except calls it and called directly. */
+static void run_seh_unwind_checks(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"order", APP_SEHU_ORDER},
+        {"record", APP_SEHU_RECORD},
+        {"return", APP_SEHU_RETURN},
+        {"exit_unwind", APP_SEHU_EXIT},
+        {"noncontinuable", APP_SEHU_NONCONTINUABLE},
+        {"disposition", APP_SEHU_DISPOSITION},
+        {"collided", APP_SEHU_COLLIDED},
+        {"target", APP_SEHU_TARGET},
+        {"chain_kept", APP_SEHU_CHAIN_KEPT},
+        {"stack_balance", APP_SEHU_STACK_BALANCE},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
@@ -10175,6 +10195,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_seh_checks(context);
     } else if (strcmp(name, K32_SEH_DISPATCH_SUITE) == 0) {
         run_seh_dispatch_checks(context);
+    } else if (strcmp(name, K32_SEH_UNWIND_SUITE) == 0) {
+        run_seh_unwind_checks(context);
     } else if (strcmp(name, K32_RING3_SUITE) == 0) {
         run_ring3_checks(context);
     } else if (strcmp(name, PROCESS_ISOLATION_SUITE) == 0) {

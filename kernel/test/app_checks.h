@@ -89,6 +89,18 @@
 #define APP_SEHD_CHAIN_KEPT 0x0080
 #define APP_SEHD_STACK_BALANCE 0x0100
 
+/* k32.seh_unwind, one bit per check the unwind program makes (ADR-247). */
+#define APP_SEHU_ORDER 0x0001
+#define APP_SEHU_RECORD 0x0002
+#define APP_SEHU_RETURN 0x0004
+#define APP_SEHU_EXIT 0x0008
+#define APP_SEHU_NONCONTINUABLE 0x0010
+#define APP_SEHU_DISPOSITION 0x0020
+#define APP_SEHU_COLLIDED 0x0040
+#define APP_SEHU_TARGET 0x0080
+#define APP_SEHU_CHAIN_KEPT 0x0100
+#define APP_SEHU_STACK_BALANCE 0x0200
+
 /* pe.reloc, one bit per check the M17 program makes. */
 #define APP_RELOC_CODE 0x0001
 #define APP_RELOC_DATA 0x0002

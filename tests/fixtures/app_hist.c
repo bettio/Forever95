@@ -14,8 +14,7 @@
  * needs a real one.
  *
  * Every entry is read out of the IAT, so the linker has to keep all seventeen,
- * and none of them is called except ExitProcess. RtlUnwind in particular must
- * resolve and must never be reached.
+ * and none of them is called except ExitProcess.
  */
 
 __declspec(dllimport) int __stdcall GetCPInfo(unsigned int CodePage, void *lpCPInfo);

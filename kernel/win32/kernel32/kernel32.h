@@ -21,11 +21,10 @@ extern "C" {
 #define K32_DATA_MODULE 0x1U
 
 /*
- * RtlUnwind stays here for good. Pretending an unwind succeeded would corrupt
- * the caller's control flow, so a program that reaches it is stopped rather
- * than answered (kernel32-api-contract.md section 23). The calls that would
- * run 16-bit code stay too: there is no Win16 here, so there is nothing for
- * them to call or free (ADR-165).
+ * The calls that would run 16-bit code stay here: there is no Win16 here, so
+ * there is nothing for them to call or free (ADR-165). RtlUnwind's export is
+ * KERNEL32's own code, which unwinds in the program's ring (ADR-247); its
+ * gate ID keeps this body, so a program that calls the ID itself is stopped.
  */
 #define KERNEL32_STUBS(X)                                                                          \
     X(RtlUnwind)                                                                                   \

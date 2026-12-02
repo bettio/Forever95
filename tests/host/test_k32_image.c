@@ -95,9 +95,9 @@ static void test_valid_image(void)
  * calls' sections and GetWindowsDirectoryA, _hread, _hwrite and
  * GetSystemDirectoryA, the temporary files' calls, SearchPathA and OpenFile,
  * FormatMessageA, GetComputerNameA, the four priority calls, Toolhelp's
- * process snapshot and RaiseException as KERNEL32's own code.
+ * process snapshot, and RaiseException and RtlUnwind as KERNEL32's own code.
  */
-#define K32_IMAGE_SHA256 "45ca6388f9d1605a468971b9e86be27fb72a049e5c6b59eb5813c6d938b7aef8"
+#define K32_IMAGE_SHA256 "dffd0e11eaa4ae9553337926b29e006cf531bfb4a8790c7d4a36822b973265ce"
 
 static void test_bytes_pinned(void)
 {

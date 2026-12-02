@@ -82,6 +82,12 @@ extern "C" {
  * called it (ADR-247).
  */
 #define USER_STARTUP_RAISE_EXCEPTION 0x1C0
+
+/*
+ * RtlUnwind, as KERNEL32's own code for the same reason: every frame newer
+ * than the target hears it is being unwound and leaves the chain (ADR-247).
+ */
+#define USER_STARTUP_RTL_UNWIND 0x420
 #define USER_STARTUP_CODE_SIZE 0x600
 
 /* The thread block's fields the dispatch reads (kernel-abi.md section 11). */
@@ -132,10 +138,13 @@ extern "C" {
 #define SEH_CONTINUE_EXECUTION 0
 #define SEH_CONTINUE_SEARCH 1
 #define SEH_NESTED_EXCEPTION 2
+#define SEH_COLLIDED_UNWIND 3
 
 /* The exceptions the dispatch raises itself, over the one a handler mishandled. */
 #define SEH_STATUS_NONCONTINUABLE_EXCEPTION 0xC0000025
 #define SEH_STATUS_INVALID_DISPOSITION 0xC0000026
+#define SEH_STATUS_UNWIND 0xC0000027
+#define SEH_STATUS_INVALID_UNWIND_TARGET 0xC0000029
 
 /*
  * Calls into the kernel that no DLL exports: IDs in a namespace of their own
