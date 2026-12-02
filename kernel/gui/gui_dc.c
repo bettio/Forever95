@@ -94,6 +94,7 @@ GuiDc *gui_dc_create(GuiDcs *dcs, uint32_t owner_pid, uint32_t owner_tid, uint32
     dc->viewport_y = 0;
     dc->rop2 = GUI_R2_COPYPEN;
     dc->poly_fill_mode = GUI_ALTERNATE;
+    dc->arc_direction = GUI_AD_COUNTERCLOCKWISE;
     dc->saved_levels = 0;
     dc->clip_region = 0;
     dc->meta_region = 0;

@@ -9,6 +9,7 @@
 #include "gdi32_internal.h"
 #include "gui_gateway.h"
 #include "process.h"
+#include "thread.h"
 #include "user32_internal.h"
 
 #define PS_NULL 5U
@@ -59,6 +60,43 @@ DWORD WINAPI g32_CreatePen(LONG fnPenStyle, LONG nWidth, DWORD crColor)
     DWORD pen =
         gui_gdi_create_pen(&user32_desktop()->gdi, call.context.pid, (DWORD) fnPenStyle != PS_NULL,
                            nWidth > 0 ? (DWORD) nWidth : 1, gdi32_color(crColor));
+
+    gui_gateway_leave(&call);
+
+    return pen;
+}
+
+/* ExtCreatePen's style bits. */
+#define PS_STYLE_MASK 0x0000000FU
+#define PS_TYPE_MASK 0x000F0000U
+#define PS_GEOMETRIC 0x00010000U
+
+/*
+ * A cosmetic pen is one pixel wide; a geometric one is as wide as asked, its
+ * ends and joins those of every wide pen here (PROVISIONAL); PS_NULL draws
+ * nothing, and every other style is solid, as CreatePen's are. The colour is
+ * the LOGBRUSH's. A cosmetic pen wider than one, or a brush that cannot be
+ * read, answers 0 (PROVISIONAL: Q100GDI).
+ */
+DWORD WINAPI g32_ExtCreatePen(DWORD dwPenStyle, DWORD dwWidth, const void *lplb, DWORD dwStyleCount,
+                              const DWORD *lpStyle)
+{
+    GuiCall call;
+    DWORD brush[3];
+    bool geometric = (dwPenStyle & PS_TYPE_MASK) == PS_GEOMETRIC;
+
+    (void) dwStyleCount;
+    (void) lpStyle;
+    if (!process_copy_in(brush, lplb, sizeof(brush)) || (!geometric && dwWidth != 1)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return 0;
+    }
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    DWORD pen = gui_gdi_create_pen(&user32_desktop()->gdi, call.context.pid,
+                                   (dwPenStyle & PS_STYLE_MASK) != PS_NULL,
+                                   geometric && dwWidth > 0 ? dwWidth : 1, gdi32_color(brush[1]));
 
     gui_gateway_leave(&call);
 

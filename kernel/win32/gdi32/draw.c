@@ -650,10 +650,10 @@ BOOL WINAPI g32_Arc(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect, L
     GuiDc *dc = gdi32_own_dc(&call, hdc);
 
     if (dc != NULL && !dc->information) {
-        GfxPoint radials[2] = {
-            {gui_dc_screen_x(dc, nXStartArc), gui_dc_screen_y(dc, nYStartArc)},
-            {gui_dc_screen_x(dc, nXEndArc), gui_dc_screen_y(dc, nYEndArc)},
-        };
+        GfxPoint start = {gui_dc_screen_x(dc, nXStartArc), gui_dc_screen_y(dc, nYStartArc)};
+        GfxPoint end = {gui_dc_screen_x(dc, nXEndArc), gui_dc_screen_y(dc, nYEndArc)};
+        bool clockwise = dc->arc_direction == GUI_AD_CLOCKWISE;
+        GfxPoint radials[2] = {clockwise ? end : start, clockwise ? start : end};
         Shape shape = {ShapeArc,
                        gfx_rect(gui_dc_screen_x(dc, nLeftRect), gui_dc_screen_y(dc, nTopRect),
                                 gui_dc_screen_x(dc, nRightRect), gui_dc_screen_y(dc, nBottomRect)),

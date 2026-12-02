@@ -1,0 +1,18 @@
+LIBRARY GDI32.dll
+EXPORTS
+CreateCompatibleDC@4
+DeleteDC@4
+CreateCompatibleBitmap@12
+SelectObject@8
+DeleteObject@4
+PatBlt@24
+GetPixel@12
+MoveToEx@16
+LineTo@12
+Arc@36
+ExtCreatePen@20
+SetArcDirection@8
+ArcTo@36
+PolyDraw@16
+SetColorAdjustment@8
+SelectClipPath@8

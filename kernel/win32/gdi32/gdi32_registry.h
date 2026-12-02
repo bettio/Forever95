@@ -150,7 +150,13 @@ extern "C" {
     X(RoundRect, 28, 362)                                                                          \
     X(PolyBezier, 12, 340)                                                                         \
     X(PolyBezierTo, 12, 341)                                                                       \
-    X(ExtFloodFill, 20, 202)
+    X(ExtFloodFill, 20, 202)                                                                       \
+    X(ExtCreatePen, 20, 199)                                                                       \
+    X(SetArcDirection, 8, 371)                                                                     \
+    X(ArcTo, 36, 112)                                                                              \
+    X(PolyDraw, 16, 342)                                                                           \
+    X(SetColorAdjustment, 8, 378)                                                                  \
+    X(SelectClipPath, 8, 366)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

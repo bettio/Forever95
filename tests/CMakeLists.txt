@@ -12577,6 +12577,34 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # ADR-250: GDI32's pens, arcs, state and font calls Paint and MFC import
+    # that were missing: their answers and the pixels they leave.
+    forever95_build_pe_fixture(
+        NAME app_gui_gdi_state
+        SOURCE app_gui_gdi_state.c
+        DEF kernel32_gui_gdi_state.def
+        LIBRARIES user32_gui_gdi_state.def gdi32_gui_gdi_state.def
+        PROFILE minimal
+        OUT_VARIABLE gui_gdi_state_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.gdi_state
+        APP "${gui_gdi_state_fixture}"
+        LABELS "gui;gfx;win32"
+        EXPECT
+            "TEST_BEGIN: gui.gdi_state"
+            "CHECK: gui_gdis_stack_balance PASS"
+            "CHECK: gui_gdis_ext_pen PASS"
+            "CHECK: gui_gdis_arc_direction PASS"
+            "CHECK: gui_gdis_stubs PASS"
+            "CHECK: gui_gdis_clip_path PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # MDI is not built: its three calls are traps until a program needs them
     # (ADR-026), here TranslateMDISysAccel.
     forever95_build_pe_fixture(

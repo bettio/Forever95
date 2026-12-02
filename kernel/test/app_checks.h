@@ -1242,6 +1242,13 @@
 #define APP_GUI_GDIP_FLOOD_SURFACE 0x2000
 #define APP_GUI_GDIP_FLOOD_BORDER 0x4000
 
+/* gui.gdi_state, one bit per check the program of Paint's GDI state calls makes (ADR-250). */
+#define APP_GUI_GDIS_STACK_BALANCE 0x0001
+#define APP_GUI_GDIS_EXT_PEN 0x0002
+#define APP_GUI_GDIS_ARC_DIRECTION 0x0004
+#define APP_GUI_GDIS_STUBS 0x0008
+#define APP_GUI_GDIS_CLIP_PATH 0x0010
+
 /* gui.gray, one bit per check the GrayStringA program makes (C1, Q43USER's answers). */
 #define APP_GUI_GRAY_MEASURED 0x0001
 #define APP_GUI_GRAY_BRUSH 0x0002

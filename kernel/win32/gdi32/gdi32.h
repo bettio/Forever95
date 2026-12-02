@@ -275,7 +275,13 @@ _Static_assert(sizeof(BITMAPCOREHEADER) == 12, "BITMAPCOREHEADER is 12 bytes");
     X(RoundRect)                                                                                   \
     X(PolyBezier)                                                                                  \
     X(PolyBezierTo)                                                                                \
-    X(ExtFloodFill)
+    X(ExtFloodFill)                                                                                \
+    X(ExtCreatePen)                                                                                \
+    X(SetArcDirection)                                                                             \
+    X(ArcTo)                                                                                       \
+    X(PolyDraw)                                                                                    \
+    X(SetColorAdjustment)                                                                          \
+    X(SelectClipPath)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -361,6 +367,14 @@ BOOL WINAPI g32_PolyBezier(DWORD hdc, const POINT *lppt, LONG cPoints);
 BOOL WINAPI g32_PolyBezierTo(DWORD hdc, const POINT *lppt, LONG cCount);
 BOOL WINAPI g32_ExtFloodFill(DWORD hdc, LONG nXStart, LONG nYStart, DWORD crColor,
                              DWORD fuFillType);
+DWORD WINAPI g32_ExtCreatePen(DWORD dwPenStyle, DWORD dwWidth, const void *lplb, DWORD dwStyleCount,
+                              const DWORD *lpStyle);
+LONG WINAPI g32_SetArcDirection(DWORD hdc, LONG ArcDirection);
+BOOL WINAPI g32_ArcTo(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect, LONG nBottomRect,
+                      LONG nXRadial1, LONG nYRadial1, LONG nXRadial2, LONG nYRadial2);
+BOOL WINAPI g32_PolyDraw(DWORD hdc, const POINT *lppt, const BYTE *lpbTypes, LONG cCount);
+BOOL WINAPI g32_SetColorAdjustment(DWORD hdc, const void *lpca);
+BOOL WINAPI g32_SelectClipPath(DWORD hdc, LONG iMode);
 LONG WINAPI g32_SetDIBitsToDevice(DWORD hdc, LONG XDest, LONG YDest, DWORD dwWidth, DWORD dwHeight,
                                   LONG XSrc, LONG YSrc, DWORD uStartScan, DWORD cScanLines,
                                   const void *lpvBits, const void *lpbmi, DWORD fuColorUse);

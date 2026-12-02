@@ -37,6 +37,10 @@ extern "C" {
 /* SetPolyFillMode's modes. */
 #define GUI_ALTERNATE 1U
 #define GUI_WINDING 2U
+
+/* SetArcDirection's directions. */
+#define GUI_AD_COUNTERCLOCKWISE 1U
+#define GUI_AD_CLOCKWISE 2U
 #define GUI_R2_LAST 16U
 
 #define GUI_OBJECT_DC 2U
@@ -103,6 +107,8 @@ typedef struct GuiDc
     uint32_t rop2;
     /* SetPolyFillMode's mode, as given: WINDING (2) fills by winding, any other alternately. */
     uint32_t poly_fill_mode;
+    /* SetArcDirection's: AD_COUNTERCLOCKWISE (1) or AD_CLOCKWISE (2). */
+    uint32_t arc_direction;
     /* How many states SaveDC holds for the DC. */
     uint32_t saved_levels;
     /*

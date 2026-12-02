@@ -10,6 +10,7 @@
 #include "gui_dc.h"
 #include "gui_gateway.h"
 #include "process.h"
+#include "thread.h"
 #include "user32_internal.h"
 
 /*
@@ -97,6 +98,82 @@ LONG WINAPI g32_SetROP2(DWORD hdc, LONG fnDrawMode)
     gui_gateway_leave(&call);
 
     return previous;
+}
+
+/*
+ * AD_COUNTERCLOCKWISE or AD_CLOCKWISE, which Arc then draws by; the one before
+ * is answered, and any other is refused with 0 (PROVISIONAL: Q100GDI).
+ */
+LONG WINAPI g32_SetArcDirection(DWORD hdc, LONG ArcDirection)
+{
+    GuiCall call;
+    LONG previous = 0;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL && (ArcDirection == (LONG) GUI_AD_COUNTERCLOCKWISE ||
+                       ArcDirection == (LONG) GUI_AD_CLOCKWISE)) {
+        previous = (LONG) dc->arc_direction;
+        dc->arc_direction = (uint32_t) ArcDirection;
+    } else {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+    }
+
+    gui_gateway_leave(&call);
+
+    return previous;
+}
+
+/* Windows 95's own failing stubs: 0, and ERROR_CALL_NOT_IMPLEMENTED. */
+BOOL WINAPI g32_ArcTo(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect, LONG nBottomRect,
+                      LONG nXRadial1, LONG nYRadial1, LONG nXRadial2, LONG nYRadial2)
+{
+    (void) hdc;
+    (void) nLeftRect;
+    (void) nTopRect;
+    (void) nRightRect;
+    (void) nBottomRect;
+    (void) nXRadial1;
+    (void) nYRadial1;
+    (void) nXRadial2;
+    (void) nYRadial2;
+    thread_set_last_error(ERROR_CALL_NOT_IMPLEMENTED);
+
+    return FALSE;
+}
+
+BOOL WINAPI g32_PolyDraw(DWORD hdc, const POINT *lppt, const BYTE *lpbTypes, LONG cCount)
+{
+    (void) hdc;
+    (void) lppt;
+    (void) lpbTypes;
+    (void) cCount;
+    thread_set_last_error(ERROR_CALL_NOT_IMPLEMENTED);
+
+    return FALSE;
+}
+
+BOOL WINAPI g32_SetColorAdjustment(DWORD hdc, const void *lpca)
+{
+    (void) hdc;
+    (void) lpca;
+    thread_set_last_error(ERROR_CALL_NOT_IMPLEMENTED);
+
+    return FALSE;
+}
+
+/*
+ * There are no paths here (BeginPath is not built), so no DC has one to clip
+ * by: FALSE, the clip left as it is (PROVISIONAL: the last error).
+ */
+BOOL WINAPI g32_SelectClipPath(DWORD hdc, LONG iMode)
+{
+    (void) hdc;
+    (void) iMode;
+
+    return FALSE;
 }
 
 /*
