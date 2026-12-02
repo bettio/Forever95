@@ -1771,6 +1771,15 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
         return false;
     }
 
+    /* The thread's WH_CBT hook may refuse it, before anything is said (ADR-248). */
+    if (user32_cbt(call, USER32_HCBT_DESTROYWND, hwnd, 0, NULL, 0) != 0) {
+        return false;
+    }
+    window = user32_window(hwnd);
+    if (window == NULL || window->destroying) {
+        return false;
+    }
+
     destroy_owned(call, hwnd);
 
     window = user32_window(hwnd);
@@ -2065,16 +2074,9 @@ static const GuiClass *find_class(const GuiCall *call, const char *class_name, u
     return gui_class_find(classes, call->context.pid, name, instance);
 }
 
-/*
- * Tells the window it is gone when creation failed after WM_NCCREATE: a
- * WM_CREATE that answered -1 gets WM_DESTROY too (Q02CFAIL).
- */
-static void abandon(const GuiCall *call, uint32_t hwnd, bool created)
+/* A window that is no more, freed with everything kept for it. */
+static void discard(uint32_t hwnd)
 {
-    if (created) {
-        user32_send(call, hwnd, WM_DESTROY, 0, 0, NULL);
-    }
-    user32_send(call, hwnd, WM_NCDESTROY, 0, 0, NULL);
     user32_memo_forget(hwnd);
     user32_listbox_forget(hwnd);
     user32_tree_forget(hwnd);
@@ -2089,6 +2091,30 @@ static void abandon(const GuiCall *call, uint32_t hwnd, bool created)
     }
     gui_window_free(&user32_desktop()->windows, hwnd);
 }
+
+/*
+ * Tells the window it is gone when creation failed after WM_NCCREATE: a
+ * WM_CREATE that answered -1 gets WM_DESTROY too (Q02CFAIL).
+ */
+static void abandon(const GuiCall *call, uint32_t hwnd, bool created)
+{
+    if (created) {
+        user32_send(call, hwnd, WM_DESTROY, 0, 0, NULL);
+    }
+    user32_send(call, hwnd, WM_NCDESTROY, 0, 0, NULL);
+    discard(hwnd);
+}
+
+/*
+ * HCBT_CREATEWND's CBT_CREATEWNDA, then the CREATESTRUCTA it points at, and
+ * a dialog's names after them, laid out for where the call puts them.
+ */
+typedef struct CbtCreatePayload
+{
+    CBT_CREATEWNDA cbt;
+    CREATESTRUCTA create;
+    char names[2 * GUI_WINDOW_TITLE_SIZE];
+} CbtCreatePayload;
 
 /*
  * The parent a new window will have: a WS_CHILD window needs one, of the
@@ -2209,6 +2235,34 @@ static uint32_t lay_out_names(CreatePayload *payload, const User32Create *reques
     payload->create.lpszClass = address + sizeof(CREATESTRUCTA) + name_length;
 
     return size;
+}
+
+/*
+ * The thread's WH_CBT hook hears of the window before the window itself
+ * hears anything, with the CREATESTRUCTA the window will be handed, and may
+ * refuse it (ADR-248). It may subclass the window there, as MFC does, so
+ * the window's first message goes to the procedure it set. Insert-after is
+ * HWND_TOP, and what the hook writes into the structure is not read back
+ * (PROVISIONAL: Q100CBT in B7).
+ */
+static bool cbt_refuses(const GuiCall *call, uint32_t hwnd, const CreatePayload *creation,
+                        uint32_t creation_size)
+{
+    CbtCreatePayload payload;
+    uint32_t size = (uint32_t) sizeof(CBT_CREATEWNDA) + creation_size;
+    uint32_t address = process_call_user_payload_address(size);
+
+    memset(&payload, 0, sizeof(payload));
+    memcpy(&payload.create, creation, creation_size);
+    payload.cbt.lpcs = address + sizeof(CBT_CREATEWNDA);
+    if (creation_size > sizeof(CREATESTRUCTA)) {
+        uint32_t moved = payload.cbt.lpcs - process_call_user_payload_address(creation_size);
+
+        payload.create.lpszName += moved;
+        payload.create.lpszClass += moved;
+    }
+
+    return user32_cbt(call, USER32_HCBT_CREATEWND, hwnd, 0, &payload, size) != 0;
 }
 
 /*
@@ -2339,6 +2393,18 @@ uint32_t user32_create_window(const GuiCall *call, const User32Create *request)
     payload.create.dwExStyle = window->ex_style;
 
     uint32_t payload_size = lay_out_names(&payload, request);
+
+    if (cbt_refuses(call, hwnd, &payload, payload_size)) {
+        if (user32_window(hwnd) != NULL) {
+            discard(hwnd);
+        }
+        return 0;
+    }
+    window = user32_window(hwnd);
+    if (window == NULL) {
+        return 0;
+    }
+
     MINMAXINFO limits = gui_frame_minmax(window->style, user32_desktop()->work_area);
     RECT proposed = placed;
 

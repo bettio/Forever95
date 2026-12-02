@@ -12385,8 +12385,44 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # ADR-248: WH_CBT on the program's own thread, as MFC sets it: the hook
+    # hears of a window before the window does, with its CREATESTRUCTA, may
+    # subclass it there and may refuse it; it hears of DestroyWindow first and
+    # may refuse that; a chain; every thread needs a module.
+    forever95_build_pe_fixture(
+        NAME app_gui_cbt
+        SOURCE app_gui_cbt.c
+        DEF kernel32_gui_cbt.def
+        LIBRARIES user32_gui_cbt.def
+        PROFILE minimal
+        OUT_VARIABLE gui_cbt_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.hooks_cbt
+        ALSO_CPU 486
+        APP "${gui_cbt_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.hooks_cbt"
+            "CHECK: gui_cbt_create_first PASS"
+            "CHECK: gui_cbt_create_struct PASS"
+            "CHECK: gui_cbt_destroy PASS"
+            "CHECK: gui_cbt_subclass PASS"
+            "CHECK: gui_cbt_create_refused PASS"
+            "CHECK: gui_cbt_destroy_refused PASS"
+            "CHECK: gui_cbt_chain PASS"
+            "CHECK: gui_cbt_every_thread PASS"
+            "CHECK: gui_cbt_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "K32_UNIMPLEMENTED:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A hook type that is not built ends the program that asks for it, as
-    # RtlUnwind does: it must never come back as if it had worked.
+    # ADR-026's traps do: it must never come back as if it had worked.
     forever95_build_pe_fixture(
         NAME app_hook_trap
         SOURCE app_hook_trap.c

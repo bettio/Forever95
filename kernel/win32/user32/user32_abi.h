@@ -127,6 +127,13 @@ typedef struct
     uint32_t dwExStyle;
 } CREATESTRUCTA;
 
+/* What a WH_CBT hook is handed with HCBT_CREATEWND, the CREATESTRUCTA after it here. */
+typedef struct
+{
+    uint32_t lpcs;
+    uint32_t hwndInsertAfter;
+} CBT_CREATEWNDA;
+
 typedef struct
 {
     uint32_t hdc;

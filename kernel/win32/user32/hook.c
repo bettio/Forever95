@@ -16,10 +16,12 @@
 /*
  * Hooks. The message filters are built: WH_MSGFILTER on one thread's chain
  * or every thread's, and WH_SYSMSGFILTER on every thread's, which
- * CallMsgFilterA calls and the window system's own modal loops will. Any
- * other type Windows 95 has ends the program that asks for it, as RtlUnwind
- * does (ADR-026): a program that sets a hook counts on it being called, and
- * one never called would fail it later and somewhere else. Each type is
+ * CallMsgFilterA calls and the window system's own modal loops will. WH_CBT
+ * is built on a thread of the caller's own process, which MFC sets on each
+ * of its threads (ADR-248). Any other type Windows 95 has, and a WH_CBT hook
+ * on another process's thread or on every thread, ends the program that asks
+ * for it (ADR-026): a program that sets a hook counts on it being called,
+ * and one never called would fail it later and somewhere else. Each type is
  * built, measured first, with the program that needs it.
  */
 
@@ -30,6 +32,7 @@
 #define ERROR_INVALID_HOOK_HANDLE 1404U
 #define ERROR_INVALID_HOOK_FILTER 1426U
 #define ERROR_INVALID_FILTER_PROC 1427U
+#define ERROR_HOOK_NEEDS_HMOD 1428U
 
 /* Each type from WH_JOURNALRECORD on, as the trap names it; NULL for one that is built. */
 static const char *const unbuilt[] = {
@@ -38,7 +41,7 @@ static const char *const unbuilt[] = {
     "SetWindowsHookExA WH_KEYBOARD",
     "SetWindowsHookExA WH_GETMESSAGE",
     "SetWindowsHookExA WH_CALLWNDPROC",
-    "SetWindowsHookExA WH_CBT",
+    NULL,
     NULL,
     "SetWindowsHookExA WH_MOUSE",
     "SetWindowsHookExA WH_HARDWARE",
@@ -74,6 +77,19 @@ DWORD WINAPI u32_SetWindowsHookExA(LONG idHook, DWORD lpfn, DWORD hMod, DWORD dw
     if (dwThreadId != 0 && thread_find(dwThreadId) == NULL) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
         return 0;
+    }
+    /*
+     * Every thread's WH_CBT needs the module its procedure is in, as Win32
+     * documents (PROVISIONAL for Windows 95); with one, it would need that
+     * module in every process, which nothing here does yet.
+     */
+    if (idHook == GUI_WH_CBT && dwThreadId == 0 && hMod == 0) {
+        thread_set_last_error(ERROR_HOOK_NEEDS_HMOD);
+        return 0;
+    }
+    if (idHook == GUI_WH_CBT &&
+        (dwThreadId == 0 || thread_find(dwThreadId)->process != process_current())) {
+        process_unimplemented("SetWindowsHookExA WH_CBT on another process's thread");
     }
 
     gui_gateway_enter(&call, GuiOpHook);
@@ -141,6 +157,30 @@ static uint32_t call_hook(const GuiCall *call, const GuiHook *hook, uint32_t cod
                           uint32_t lparam)
 {
     return call_hook_with(call, hook, code, wparam, lparam, NULL);
+}
+
+uint32_t user32_cbt(const GuiCall *call, uint32_t code, uint32_t wparam, uint32_t lparam,
+                    const void *payload, uint32_t payload_size)
+{
+    const GuiHook *head = gui_hooks_first(&user32_desktop()->hooks, GUI_WH_CBT, call->context.tid);
+    uint32_t arguments[3] = {code, wparam, lparam};
+    uint32_t result = 0;
+    bool called;
+
+    if (head == NULL) {
+        return 0;
+    }
+    if (payload != NULL) {
+        called = gui_gateway_call_procedure_with(call, head->procedure, arguments, 3, payload,
+                                                 payload_size, 2, &result);
+    } else {
+        called = gui_gateway_call_procedure(call, head->procedure, arguments, 3, &result);
+    }
+    if (!called) {
+        process_abort("hook depth");
+    }
+
+    return result;
 }
 
 bool user32_filter_message(const GuiCall *call, const MSG *message, uint32_t code)

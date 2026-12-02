@@ -1182,6 +1182,17 @@
 #define APP_GUI_HOOKS_REFUSED 0x0010
 #define APP_GUI_HOOKS_STACK_BALANCE 0x0020
 
+/* gui.hooks_cbt, one bit per check the WH_CBT program makes (ADR-248). */
+#define APP_GUI_CBT_CREATE_FIRST 0x0001
+#define APP_GUI_CBT_CREATE_STRUCT 0x0002
+#define APP_GUI_CBT_DESTROY 0x0004
+#define APP_GUI_CBT_SUBCLASS 0x0008
+#define APP_GUI_CBT_CREATE_REFUSED 0x0010
+#define APP_GUI_CBT_DESTROY_REFUSED 0x0020
+#define APP_GUI_CBT_CHAIN 0x0040
+#define APP_GUI_CBT_EVERY_THREAD 0x0080
+#define APP_GUI_CBT_STACK_BALANCE 0x0100
+
 /* gui.gray, one bit per check the GrayStringA program makes (C1, Q43USER's answers). */
 #define APP_GUI_GRAY_MEASURED 0x0001
 #define APP_GUI_GRAY_BRUSH 0x0002

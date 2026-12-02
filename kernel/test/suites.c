@@ -357,6 +357,7 @@
 #define GUI_NOTIFY_SUITE "gui.notify"
 #define GUI_DRAWTEXTEX_SUITE "gui.drawtextex"
 #define GUI_HOOKS_SUITE "gui.hooks"
+#define GUI_HOOKS_CBT_SUITE "gui.hooks_cbt"
 #define GUI_GRAY_SUITE "gui.gray"
 #define GUI_HIDE_RULES_SUITE "gui.hide_rules"
 #define GUI_ARC_SUITE "gui.arc"
@@ -8505,6 +8506,20 @@ static const StatusCheck gui_hooks_checks[] = {
 
 #define GUI_HOOKS_CHECKS_LEN (sizeof(gui_hooks_checks) / sizeof(gui_hooks_checks[0]))
 
+static const StatusCheck gui_hooks_cbt_checks[] = {
+    {"gui_cbt_create_first", APP_GUI_CBT_CREATE_FIRST},
+    {"gui_cbt_create_struct", APP_GUI_CBT_CREATE_STRUCT},
+    {"gui_cbt_destroy", APP_GUI_CBT_DESTROY},
+    {"gui_cbt_subclass", APP_GUI_CBT_SUBCLASS},
+    {"gui_cbt_create_refused", APP_GUI_CBT_CREATE_REFUSED},
+    {"gui_cbt_destroy_refused", APP_GUI_CBT_DESTROY_REFUSED},
+    {"gui_cbt_chain", APP_GUI_CBT_CHAIN},
+    {"gui_cbt_every_thread", APP_GUI_CBT_EVERY_THREAD},
+    {"gui_cbt_stack_balance", APP_GUI_CBT_STACK_BALANCE},
+};
+
+#define GUI_HOOKS_CBT_CHECKS_LEN (sizeof(gui_hooks_cbt_checks) / sizeof(gui_hooks_cbt_checks[0]))
+
 static const StatusCheck gui_gray_checks[] = {
     {"gui_gray_measured", APP_GUI_GRAY_MEASURED},
     {"gui_gray_brush", APP_GUI_GRAY_BRUSH},
@@ -10660,6 +10675,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_drawtextex_checks, GUI_DRAWTEXTEX_CHECKS_LEN);
     } else if (strcmp(name, GUI_HOOKS_SUITE) == 0) {
         run_gui_status_checks(context, gui_hooks_checks, GUI_HOOKS_CHECKS_LEN);
+    } else if (strcmp(name, GUI_HOOKS_CBT_SUITE) == 0) {
+        run_gui_status_checks(context, gui_hooks_cbt_checks, GUI_HOOKS_CBT_CHECKS_LEN);
     } else if (strcmp(name, GUI_GRAY_SUITE) == 0) {
         run_gui_status_checks(context, gui_gray_checks, GUI_GRAY_CHECKS_LEN);
     } else if (strcmp(name, GUI_HIDE_RULES_SUITE) == 0) {

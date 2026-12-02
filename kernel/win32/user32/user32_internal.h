@@ -200,6 +200,28 @@ bool user32_call_msg_filter(const GuiCall *call, uint32_t message_address, uint3
  */
 bool user32_filter_message(const GuiCall *call, const MSG *message, uint32_t code);
 
+/* The codes a WH_CBT hook hears (ADR-248). */
+#define USER32_HCBT_MOVESIZE 0U
+#define USER32_HCBT_MINMAX 1U
+#define USER32_HCBT_CREATEWND 3U
+#define USER32_HCBT_DESTROYWND 4U
+#define USER32_HCBT_ACTIVATE 5U
+#define USER32_HCBT_SYSCOMMAND 8U
+#define USER32_HCBT_SETFOCUS 9U
+
+/**
+ * @brief Ask the calling thread's WH_CBT chain about what the window system
+ *        is about to do, a structure placed on the program's stack for the
+ *        call as lParam when there is one
+ *
+ * With no hook on the thread's chain nothing is called and the answer is 0.
+ *
+ * @param payload What lParam points at, or NULL to hand @p lparam as it is
+ * @return The hook's answer: other than 0 refuses what was about to be done
+ */
+uint32_t user32_cbt(const GuiCall *call, uint32_t code, uint32_t wparam, uint32_t lparam,
+                    const void *payload, uint32_t payload_size);
+
 /** @brief The MSG an input record makes for a loop's window, the pointer's in screen terms */
 void user32_message_of_record(const GuiInputRecord *record, uint32_t hwnd, MSG *message_out);
 

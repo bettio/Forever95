@@ -24,8 +24,10 @@ extern "C" {
  */
 #define GUI_HOOK_CAPACITY 32U
 
-/* The two hook types built: the message filters. */
+/* The hook types built: the message filters, and WH_CBT on a thread of the caller's own (ADR-248).
+ */
 #define GUI_WH_MSGFILTER (-1)
+#define GUI_WH_CBT 5
 #define GUI_WH_SYSMSGFILTER 6
 
 typedef struct GuiHook
