@@ -419,6 +419,8 @@ static int32_t ceil_ratio(int32_t numerator, int32_t denominator)
 
 /* Where each row's top meets the edges, pixel by pixel: the first column at or after it. */
 static int32_t polygon_crossings[GFX_POLYGON_MAX_POINTS];
+/* Each crossing's edge: 1 going down the screen, -1 going up. */
+static int32_t polygon_directions[GFX_POLYGON_MAX_POINTS];
 
 static void fill_polygon(GfxSurface *surface, const GfxRect *clip, const GfxPoint *points,
                          uint32_t count, const GfxShapeStyle *style)
@@ -444,6 +446,7 @@ static void fill_polygon(GfxSurface *surface, const GfxRect *clip, const GfxPoin
 
             int32_t rise = to.y - from.y;
             int32_t numerator = from.x * rise + (y - from.y) * (to.x - from.x);
+            int32_t direction = rise > 0 ? 1 : -1;
 
             if (rise < 0) {
                 rise = -rise;
@@ -455,16 +458,55 @@ static void fill_polygon(GfxSurface *surface, const GfxRect *clip, const GfxPoin
 
             while (at > 0 && polygon_crossings[at - 1U] > column) {
                 polygon_crossings[at] = polygon_crossings[at - 1U];
+                polygon_directions[at] = polygon_directions[at - 1U];
                 at--;
             }
             polygon_crossings[at] = column;
+            polygon_directions[at] = direction;
         }
 
-        for (uint32_t index = 0; index + 1U < crossings; index += 2U) {
-            if (polygon_crossings[index] < polygon_crossings[index + 1U]) {
-                brush_run(surface, clip, polygon_crossings[index],
-                          polygon_crossings[index + 1U] - 1, y, style);
+        if (!style->winding) {
+            for (uint32_t index = 0; index + 1U < crossings; index += 2U) {
+                if (polygon_crossings[index] < polygon_crossings[index + 1U]) {
+                    brush_run(surface, clip, polygon_crossings[index],
+                              polygon_crossings[index + 1U] - 1, y, style);
+                }
             }
+            continue;
+        }
+
+        int32_t winding = 0;
+        int32_t start = 0;
+
+        for (uint32_t index = 0; index < crossings; index++) {
+            int32_t before = winding;
+
+            winding += polygon_directions[index];
+            if (before == 0 && winding != 0) {
+                start = polygon_crossings[index];
+            } else if (before != 0 && winding == 0 && start < polygon_crossings[index]) {
+                brush_run(surface, clip, start, polygon_crossings[index] - 1, y, style);
+            }
+        }
+    }
+}
+
+void gfx_draw_polyline(GfxSurface *surface, const GfxRect *clip, const GfxPoint *points,
+                       uint32_t count, const GfxShapeStyle *style)
+{
+    if (count < 2U || count > GFX_POLYGON_MAX_POINTS || style->pen_width == 0) {
+        return;
+    }
+
+    for (uint32_t index = 0; index + 1U < count; index++) {
+        GfxPoint from = points[index];
+        GfxPoint to = points[index + 1U];
+
+        if (style->pen_width == 1) {
+            gfx_draw_line(surface, clip, from.x, from.y, to.x, to.y, style->pen, style->mix);
+        } else {
+            gfx_draw_wide_line(surface, clip, from.x, from.y, to.x, to.y, style->pen_width,
+                               style->pen, style->mix);
         }
     }
 }

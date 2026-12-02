@@ -33,6 +33,10 @@ extern "C" {
 /* SetROP2's mixes, R2_BLACK to R2_WHITE; R2_COPYPEN is where every DC starts (Q36RGN start). */
 #define GUI_R2_FIRST 1U
 #define GUI_R2_COPYPEN 13U
+
+/* SetPolyFillMode's modes. */
+#define GUI_ALTERNATE 1U
+#define GUI_WINDING 2U
 #define GUI_R2_LAST 16U
 
 #define GUI_OBJECT_DC 2U
@@ -97,6 +101,8 @@ typedef struct GuiDc
     int32_t viewport_y;
     /* SetROP2's mix. */
     uint32_t rop2;
+    /* SetPolyFillMode's mode, as given: WINDING (2) fills by winding, any other alternately. */
+    uint32_t poly_fill_mode;
     /* How many states SaveDC holds for the DC. */
     uint32_t saved_levels;
     /*

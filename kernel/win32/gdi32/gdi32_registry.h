@@ -139,7 +139,11 @@ extern "C" {
     X(SetPaletteEntries, 16, 396)                                                                  \
     X(ResizePalette, 8, 360)                                                                       \
     X(GetNearestPaletteIndex, 8, 278)                                                              \
-    X(CreateDIBitmap, 24, 142)
+    X(CreateDIBitmap, 24, 142)                                                                     \
+    X(Polyline, 12, 348)                                                                           \
+    X(PolylineTo, 12, 349)                                                                         \
+    X(SetPolyFillMode, 8, 400)                                                                     \
+    X(GetPolyFillMode, 4, 288)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

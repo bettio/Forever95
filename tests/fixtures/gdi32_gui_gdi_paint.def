@@ -7,3 +7,13 @@ DeleteObject@4
 GetObjectA@12
 GetPixel@12
 CreateDIBitmap@24
+CreateCompatibleBitmap@12
+GetStockObject@4
+PatBlt@24
+MoveToEx@16
+LineTo@12
+Polyline@12
+PolylineTo@12
+Polygon@12
+SetPolyFillMode@8
+GetPolyFillMode@4

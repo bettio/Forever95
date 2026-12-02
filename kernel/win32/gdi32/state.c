@@ -99,6 +99,44 @@ LONG WINAPI g32_SetROP2(DWORD hdc, LONG fnDrawMode)
     return previous;
 }
 
+/*
+ * Any mode is kept and read back as given, the one before answered (Q66GDI
+ * fill: get0=1, setw=1, getw=2, seta=2, set3=1, get3=3); only WINDING fills
+ * by winding.
+ */
+LONG WINAPI g32_SetPolyFillMode(DWORD hdc, LONG iPolyFillMode)
+{
+    GuiCall call;
+    LONG previous = 0;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL) {
+        previous = (LONG) dc->poly_fill_mode;
+        dc->poly_fill_mode = (uint32_t) iPolyFillMode;
+    }
+
+    gui_gateway_leave(&call);
+
+    return previous;
+}
+
+LONG WINAPI g32_GetPolyFillMode(DWORD hdc)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiDc *dc = gdi32_own_dc(&call, hdc);
+    LONG mode = dc != NULL ? (LONG) dc->poly_fill_mode : 0;
+
+    gui_gateway_leave(&call);
+
+    return mode;
+}
+
 LONG WINAPI g32_GetROP2(DWORD hdc)
 {
     GuiCall call;

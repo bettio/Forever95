@@ -34,6 +34,12 @@ typedef struct
 
 typedef struct
 {
+    long x;
+    long y;
+} POINT;
+
+typedef struct
+{
     long bmType;
     long bmWidth;
     long bmHeight;
@@ -54,8 +60,26 @@ __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int nXPos, int
 __declspec(dllimport) void *__stdcall CreateDIBitmap(void *hdc, const BITMAPINFOHEADER *lpbmih,
                                                     unsigned long fdwInit, const void *lpbInit,
                                                     const void *lpbmi, unsigned int fuUsage);
+__declspec(dllimport) void *__stdcall CreateCompatibleBitmap(void *hdc, int nWidth, int nHeight);
+__declspec(dllimport) void *__stdcall GetStockObject(int fnObject);
+__declspec(dllimport) int __stdcall PatBlt(void *hdc, int nXLeft, int nYLeft, int nWidth, int nHeight,
+                                           unsigned long dwRop);
+__declspec(dllimport) int __stdcall MoveToEx(void *hdc, int X, int Y, POINT *lpPoint);
+__declspec(dllimport) int __stdcall LineTo(void *hdc, int nXEnd, int nYEnd);
+__declspec(dllimport) int __stdcall Polyline(void *hdc, const POINT *lppt, int cPoints);
+__declspec(dllimport) int __stdcall PolylineTo(void *hdc, const POINT *lppt, unsigned long cCount);
+__declspec(dllimport) int __stdcall Polygon(void *hdc, const POINT *lpPoints, int nCount);
+__declspec(dllimport) int __stdcall SetPolyFillMode(void *hdc, int iPolyFillMode);
+__declspec(dllimport) int __stdcall GetPolyFillMode(void *hdc);
 
 #define CBM_INIT 0x04UL
+#define WHITENESS 0x00FF0062UL
+#define BLACK_BRUSH 4
+#define NULL_PEN 8
+#define ALTERNATE 1
+#define WINDING 2
+#define BLACK 0x000000UL
+#define WHITE 0xFFFFFFUL
 #define DIB_RGB_COLORS 0
 #define RGB(r, g, b) ((unsigned long) (r) | ((unsigned long) (g) << 8) | ((unsigned long) (b) << 16))
 
@@ -110,11 +134,120 @@ static void check_dibitmap(void)
     DeleteObject(mono);
 }
 
+/* A white 40x40 canvas in a memory DC of its own, the stock black pen in it. */
+static void *canvas;
+static void *canvas_bitmap;
+
+static void canvas_open(void)
+{
+    canvas = CreateCompatibleDC(screen);
+    canvas_bitmap = CreateCompatibleBitmap(screen, 40, 40);
+    SelectObject(canvas, canvas_bitmap);
+    PatBlt(canvas, 0, 0, 40, 40, WHITENESS);
+}
+
+static void canvas_close(void)
+{
+    DeleteDC(canvas);
+    DeleteObject(canvas_bitmap);
+}
+
+static int black_at(int x, int y)
+{
+    return GetPixel(canvas, x, y) == BLACK;
+}
+
+/*
+ * Polyline joins the points as LineTo would, the last left out, and moves
+ * nothing; PolylineTo starts at the position and leaves it at its last
+ * point. Two hundred points are drawn, past the old limit of 128.
+ */
+static void check_polyline(void)
+{
+    static const POINT corner[3] = {{2, 2}, {10, 2}, {10, 10}};
+    static const POINT across[1] = {{8, 15}};
+    static POINT zigzag[200];
+    int drawn;
+    int drawn_to;
+    int drawn_many;
+
+    canvas_open();
+    MoveToEx(canvas, 30, 30, 0);
+    CALL(drawn = Polyline(canvas, corner, 3));
+    LineTo(canvas, 30, 35);
+    if (drawn && black_at(2, 2) && black_at(9, 2) && black_at(10, 2) && black_at(10, 9) &&
+        !black_at(10, 10) && black_at(30, 30) && black_at(30, 34)) {
+        checks |= APP_GUI_GDIP_POLYLINE;
+    }
+
+    MoveToEx(canvas, 2, 15, 0);
+    CALL(drawn_to = PolylineTo(canvas, across, 1));
+    LineTo(canvas, 8, 18);
+    if (drawn_to && black_at(2, 15) && black_at(7, 15) && black_at(8, 15) && black_at(8, 17) &&
+        !black_at(1, 15)) {
+        checks |= APP_GUI_GDIP_POLYLINE_TO;
+    }
+
+    for (int index = 0; index < 200; index++) {
+        zigzag[index].x = 20 + (index % 2) * 10;
+        zigzag[index].y = 20 + index / 20;
+    }
+    CALL(drawn_many = Polyline(canvas, zigzag, 200));
+    if (drawn_many && black_at(25, 29)) {
+        checks |= APP_GUI_GDIP_POLYLINE_MANY;
+    }
+    canvas_close();
+}
+
+/*
+ * The fill mode is kept as given and answered back (Q66GDI fill); a star
+ * filled by winding fills its middle, which alternately is left out.
+ */
+static void check_fill_mode(void)
+{
+    static const POINT star[5] = {{16, 2}, {8, 27}, {29, 12}, {3, 12}, {24, 27}};
+    int got0;
+    int setw;
+    int getw;
+    int seta;
+    int set3;
+    int get3;
+    int alternate_middle;
+    int winding_middle;
+
+    canvas_open();
+    CALL(got0 = GetPolyFillMode(canvas));
+    CALL(setw = SetPolyFillMode(canvas, WINDING));
+    CALL(getw = GetPolyFillMode(canvas));
+    CALL(seta = SetPolyFillMode(canvas, ALTERNATE));
+    CALL(set3 = SetPolyFillMode(canvas, 3));
+    CALL(get3 = GetPolyFillMode(canvas));
+    if (got0 == 1 && setw == 1 && getw == 2 && seta == 2 && set3 == 1 && get3 == 3) {
+        checks |= APP_GUI_GDIP_FILL_MODE;
+    }
+
+    SelectObject(canvas, GetStockObject(NULL_PEN));
+    SelectObject(canvas, GetStockObject(BLACK_BRUSH));
+    SetPolyFillMode(canvas, ALTERNATE);
+    CALL(Polygon(canvas, star, 5));
+    alternate_middle = black_at(16, 17);
+    PatBlt(canvas, 0, 0, 40, 40, WHITENESS);
+    SetPolyFillMode(canvas, WINDING);
+    CALL(Polygon(canvas, star, 5));
+    winding_middle = black_at(16, 17);
+    if (!alternate_middle && winding_middle && black_at(16, 6) && black_at(5, 12)) {
+        checks |= APP_GUI_GDIP_WINDING;
+    }
+    canvas_close();
+}
+
 void mainCRTStartup(void)
 {
     CALL(screen = GetDC(0));
 
     check_dibitmap();
+    check_polyline();
+    check_fill_mode();
 
     ReleaseDC(0, screen);
     if (stack_balanced) {

@@ -46,6 +46,8 @@ typedef struct GfxShapeStyle
     uint32_t mix;
     /* A hatched or patterned brush: its cell at each pixel, in place of the one colour. */
     const GfxBrush *pattern;
+    /* A polygon filled by its winding number, as WINDING fills, rather than alternately. */
+    bool winding;
 } GfxShapeStyle;
 
 /**
@@ -88,8 +90,8 @@ void gfx_draw_rectangle(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
 void gfx_draw_ellipse(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
                       const GfxShapeStyle *style);
 
-/* The most points a polygon takes (PROVISIONAL). */
-#define GFX_POLYGON_MAX_POINTS 128U
+/* The most points a polygon or a line through points takes (PROVISIONAL). */
+#define GFX_POLYGON_MAX_POINTS 1024U
 
 typedef struct GfxPoint
 {
@@ -103,12 +105,23 @@ typedef struct GfxPoint
  * Each edge is drawn as LineTo draws it, and the inside is filled
  * alternately: on each row, a pixel whose left edge lies at or after one
  * crossing of the edges with the row's top and before the next, taking the
- * crossings in pairs (Q52BMP2, poly_h: all 256 pixels). ALTERNATE is the
- * only mode; fewer than two points or more than GFX_POLYGON_MAX_POINTS draw
- * nothing.
+ * crossings in pairs (Q52BMP2, poly_h: all 256 pixels). With the style's
+ * winding set, a pixel is filled where the edges crossed so far, each
+ * downward one counting one and each upward one minus one, do not sum to
+ * none (WINDING, PROVISIONAL: Q66GDI's star). Fewer than two points or more
+ * than GFX_POLYGON_MAX_POINTS draw nothing.
  */
 void gfx_draw_polygon(GfxSurface *surface, const GfxRect *clip, const GfxPoint *points,
                       uint32_t count, const GfxShapeStyle *style);
+
+/**
+ * @brief Polyline: the points joined in order, not back to the first
+ *
+ * Each segment is drawn as LineTo draws it, so the last point is left out.
+ * Fewer than two points or more than GFX_POLYGON_MAX_POINTS draw nothing.
+ */
+void gfx_draw_polyline(GfxSurface *surface, const GfxRect *clip, const GfxPoint *points,
+                       uint32_t count, const GfxShapeStyle *style);
 
 /**
  * @brief Arc: the ellipse's outline from one radial counterclockwise to another

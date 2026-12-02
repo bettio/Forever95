@@ -8574,6 +8574,11 @@ static const StatusCheck gui_gdi_paint_checks[] = {
     {"gui_gdip_stack_balance", APP_GUI_GDIP_STACK_BALANCE},
     {"gui_gdip_dibitmap", APP_GUI_GDIP_DIBITMAP},
     {"gui_gdip_dibitmap_mono", APP_GUI_GDIP_DIBITMAP_MONO},
+    {"gui_gdip_polyline", APP_GUI_GDIP_POLYLINE},
+    {"gui_gdip_polyline_to", APP_GUI_GDIP_POLYLINE_TO},
+    {"gui_gdip_polyline_many", APP_GUI_GDIP_POLYLINE_MANY},
+    {"gui_gdip_fill_mode", APP_GUI_GDIP_FILL_MODE},
+    {"gui_gdip_winding", APP_GUI_GDIP_WINDING},
 };
 
 #define GUI_GDI_PAINT_CHECKS_LEN (sizeof(gui_gdi_paint_checks) / sizeof(gui_gdi_paint_checks[0]))

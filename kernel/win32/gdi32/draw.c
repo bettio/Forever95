@@ -18,6 +18,7 @@ typedef enum
     ShapeRectangle,
     ShapeEllipse,
     ShapePolygon,
+    ShapePolyline,
     ShapeArc
 } shape_kind_t;
 
@@ -51,7 +52,7 @@ static GfxBrush shape_brush;
  */
 static GfxShapeStyle style_of(const GuiDc *dc)
 {
-    GfxShapeStyle style = {0, 0, false, 0, dc->rop2, NULL};
+    GfxShapeStyle style = {0, 0, false, 0, dc->rop2, NULL, dc->poly_fill_mode == GUI_WINDING};
     GuiGdiObject object;
     GuiGdiObjects *gdi = &user32_desktop()->gdi;
 
@@ -110,6 +111,9 @@ static void draw(const GuiDc *dc, const Shape *shape)
                 break;
             case ShapePolygon:
                 gfx_draw_polygon(surface, &limit, shape->points, shape->count, &shape->style);
+                break;
+            case ShapePolyline:
+                gfx_draw_polyline(surface, &limit, shape->points, shape->count, &shape->style);
                 break;
             case ShapeArc:
                 gfx_draw_arc(surface, &limit, shape->box, shape->points[0], shape->points[1],
@@ -187,37 +191,82 @@ BOOL WINAPI g32_Ellipse(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRec
     return draw_box(ShapeEllipse, hdc, nLeftRect, nTopRect, nRightRect, nBottomRect);
 }
 
+/* The box the points span, for what is told of the drawing (saved bits, a locked window). */
+static GfxRect box_of(const GfxPoint *points, uint32_t count)
+{
+    GfxRect box = gfx_rect(points[0].x, points[0].y, points[0].x + 1, points[0].y + 1);
+
+    for (uint32_t index = 1; index < count; index++) {
+        box.left = points[index].x < box.left ? points[index].x : box.left;
+        box.top = points[index].y < box.top ? points[index].y : box.top;
+        box.right = points[index].x + 1 > box.right ? points[index].x + 1 : box.right;
+        box.bottom = points[index].y + 1 > box.bottom ? points[index].y + 1 : box.bottom;
+    }
+
+    return box;
+}
+
 /*
- * The points are read before anything is drawn; fewer than two, more than
- * this draws, or points it cannot read answer FALSE (PROVISIONAL).
+ * Points read before anything is drawn, from the DC's position first when
+ * @p from_position: fewer than two, more than GFX_POLYGON_MAX_POINTS, or
+ * points it cannot read draw nothing and answer FALSE (PROVISIONAL).
  */
-BOOL WINAPI g32_Polygon(DWORD hdc, const POINT *lpPoints, LONG nCount)
+static BOOL draw_points(shape_kind_t kind, DWORD hdc, const POINT *lpPoints, LONG nCount,
+                        bool from_position)
 {
     GuiCall call;
     BOOL drawn = FALSE;
+    uint32_t first = from_position ? 1U : 0U;
 
     gui_gateway_enter(&call, GuiOpDraw);
 
     GuiDc *dc = gdi32_own_dc(&call, hdc);
-    uint32_t count =
-        nCount < 2 || (uint32_t) nCount > GFX_POLYGON_MAX_POINTS ? 0 : (uint32_t) nCount;
+    uint32_t given = nCount < 1 ? 0 : (uint32_t) nCount;
+    uint32_t count = given + first;
 
+    if (count < 2 || count > GFX_POLYGON_MAX_POINTS) {
+        count = 0;
+    }
     if (dc != NULL && !dc->information && count != 0 &&
-        process_copy_in(polygon_given, lpPoints, count * sizeof(POINT))) {
+        process_copy_in(polygon_given + first, lpPoints, given * sizeof(POINT))) {
+        if (from_position) {
+            polygon_given[0] = (POINT) {dc->position_x, dc->position_y};
+        }
         for (uint32_t index = 0; index < count; index++) {
             polygon_points[index].x = gui_dc_screen_x(dc, polygon_given[index].x);
             polygon_points[index].y = gui_dc_screen_y(dc, polygon_given[index].y);
         }
 
-        Shape shape = {ShapePolygon, gfx_rect(0, 0, 0, 0), style_of(dc), polygon_points, count};
+        Shape shape = {kind, box_of(polygon_points, count), style_of(dc), polygon_points, count};
 
         draw(dc, &shape);
+        if (from_position) {
+            dc->position_x = polygon_given[count - 1U].x;
+            dc->position_y = polygon_given[count - 1U].y;
+        }
         drawn = TRUE;
     }
 
     gui_gateway_leave(&call);
 
     return drawn;
+}
+
+BOOL WINAPI g32_Polygon(DWORD hdc, const POINT *lpPoints, LONG nCount)
+{
+    return draw_points(ShapePolygon, hdc, lpPoints, nCount, false);
+}
+
+/* Each segment as LineTo draws it; the position is neither used nor moved. */
+BOOL WINAPI g32_Polyline(DWORD hdc, const POINT *lpPoints, LONG nCount)
+{
+    return draw_points(ShapePolyline, hdc, lpPoints, nCount, false);
+}
+
+/* From the position through the points, which the last becomes. */
+BOOL WINAPI g32_PolylineTo(DWORD hdc, const POINT *lpPoints, LONG nCount)
+{
+    return draw_points(ShapePolyline, hdc, lpPoints, nCount, true);
 }
 
 BOOL WINAPI g32_Arc(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect, LONG nBottomRect,
