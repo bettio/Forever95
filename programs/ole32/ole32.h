@@ -31,6 +31,12 @@ void *WINAPI CoTaskMemAlloc(ULONG cb);
 void WINAPI CoTaskMemFree(void *pv);
 HRESULT WINAPI CLSIDFromProgID(const OLECHAR *lpszProgID, CLSID *lpclsid);
 
+extern const IID ole32_iid_unknown;
+extern const IID ole32_iid_class_factory;
+
+/** @brief Whether the calling thread's OleInitialize calls outnumber its OleUninitialize calls */
+BOOL ole32_initialized(void);
+
 /** @brief Reads a GUID's braced text; FALSE unless it is exactly that */
 BOOL ole32_guid_from_text(const char *text, GUID *out);
 

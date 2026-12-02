@@ -13,3 +13,4 @@ MultiByteToWideChar@24
 WideCharToMultiByte@32
 lstrlenA@4
 lstrcpyA@8
+LoadLibraryA@4

@@ -85,6 +85,34 @@ struct IMalloc
     const IMallocVtbl *lpVtbl;
 };
 
+typedef struct IClassFactory IClassFactory;
+
+typedef struct IClassFactoryVtbl
+{
+    HRESULT(WINAPI *QueryInterface)(IClassFactory *This, REFIID riid, void **ppvObject);
+    ULONG(WINAPI *AddRef)(IClassFactory *This);
+    ULONG(WINAPI *Release)(IClassFactory *This);
+    HRESULT(WINAPI *CreateInstance)(IClassFactory *This, IUnknown *pUnkOuter, REFIID riid,
+                                    void **ppvObject);
+    HRESULT(WINAPI *LockServer)(IClassFactory *This, BOOL fLock);
+} IClassFactoryVtbl;
+
+struct IClassFactory
+{
+    const IClassFactoryVtbl *lpVtbl;
+};
+
+#define CLSCTX_INPROC_SERVER 0x1UL
+#define CLSCTX_INPROC_HANDLER 0x2UL
+#define CLSCTX_LOCAL_SERVER 0x4UL
+
+#define REGCLS_SINGLEUSE 0UL
+#define REGCLS_MULTIPLEUSE 1UL
+#define REGCLS_MULTI_SEPARATE 2UL
+
+#define CO_E_NOTINITIALIZED ((HRESULT) 0x800401F0UL)
+#define CO_E_OBJNOTREG ((HRESULT) 0x800401FBUL)
+
 static inline BOOL ole_guid_equal(const GUID *left, const GUID *right)
 {
     const BYTE *a = (const BYTE *) left;

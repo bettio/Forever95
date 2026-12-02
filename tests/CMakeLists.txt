@@ -11033,6 +11033,43 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    forever95_build_pe_fixture(
+        NAME app_ole_classes
+        SOURCE app_ole_classes.c
+        DEF kernel32_ole_classes.def
+        LIBRARIES user32_ole_classes.def ole32_ole_classes.def
+        RESOURCES app_ole_classes.rc
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_OLE_CLASSES_FIXTURE)
+
+    # ADR-251: our OLE32.DLL's class objects within one process: a factory
+    # of the program's own registered before and after OleInitialize, found,
+    # used and revoked, a single-use one handed out once, external locks and
+    # a disconnection, the thread's message filter, CoLoadLibrary, and
+    # IsAccelerator over the program's own table.
+    forever95_add_qemu_test(
+        NAME ole.classes
+        APP "${FOREVER95_APP_OLE_CLASSES_FIXTURE}"
+        LIBRARIES "${FOREVER95_OLE32_LIBRARY}"
+        LABELS "ole;dll;win32"
+        EXPECT
+            "APP: entered"
+            "CHECK: registered PASS"
+            "CHECK: found PASS"
+            "CHECK: created PASS"
+            "CHECK: single_use PASS"
+            "CHECK: revoked PASS"
+            "CHECK: external_locks PASS"
+            "CHECK: message_filter PASS"
+            "CHECK: load_library PASS"
+            "CHECK: is_accelerator PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "DLL_STUB:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     # Every GUI operation declares the synchronization classes it may use,
     # and the gateway stops the kernel when one does something else: here a
     # query that blocks.

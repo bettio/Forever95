@@ -22,15 +22,7 @@
 /* clang-format off: the list keeps one call to a line, in the order of the names. */
 #define OLE32_STUBS(X)                                                                             \
     X(BindMoniker, 4, E_NOTIMPL)                                                                   \
-    X(CoCreateInstance, 5, E_NOTIMPL)                                                              \
-    X(CoDisconnectObject, 2, E_NOTIMPL)                                                            \
-    X(CoGetClassObject, 5, E_NOTIMPL)                                                              \
-    X(CoLoadLibrary, 2, 0)                                                                         \
-    X(CoLockObjectExternal, 3, E_NOTIMPL)                                                          \
     X(CoMarshalInterface, 6, E_NOTIMPL)                                                            \
-    X(CoRegisterClassObject, 5, E_NOTIMPL)                                                         \
-    X(CoRegisterMessageFilter, 2, E_NOTIMPL)                                                       \
-    X(CoRevokeClassObject, 1, E_NOTIMPL)                                                           \
     X(CoUnmarshalInterface, 3, E_NOTIMPL)                                                          \
     X(CreateAntiMoniker, 1, E_NOTIMPL)                                                             \
     X(CreateBindCtx, 2, E_NOTIMPL)                                                                 \
@@ -49,7 +41,6 @@
     X(GetHGlobalFromILockBytes, 2, E_NOTIMPL)                                                      \
     X(GetHGlobalFromStream, 2, E_NOTIMPL)                                                          \
     X(GetRunningObjectTable, 2, E_NOTIMPL)                                                         \
-    X(IsAccelerator, 4, 0)                                                                         \
     X(MkParseDisplayName, 4, E_NOTIMPL)                                                            \
     X(MonikerCommonPrefixWith, 3, E_NOTIMPL)                                                       \
     X(MonikerRelativePathTo, 4, E_NOTIMPL)                                                         \

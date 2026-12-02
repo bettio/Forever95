@@ -123,6 +123,17 @@
 #define APP_OLE_GUIDS_MISC_STATUS 0x0020
 #define APP_OLE_GUIDS_TREAT_AS 0x0040
 
+/* ole.classes: OLE32's class objects, locks, message filter and accelerators (ADR-251). */
+#define APP_OLE_CLASSES_REGISTERED 0x0001
+#define APP_OLE_CLASSES_FOUND 0x0002
+#define APP_OLE_CLASSES_CREATED 0x0004
+#define APP_OLE_CLASSES_SINGLE_USE 0x0008
+#define APP_OLE_CLASSES_REVOKED 0x0010
+#define APP_OLE_CLASSES_LOCKS 0x0020
+#define APP_OLE_CLASSES_FILTER 0x0040
+#define APP_OLE_CLASSES_LIBRARY 0x0080
+#define APP_OLE_CLASSES_ACCELERATOR 0x0100
+
 /* pe.reloc, one bit per check the M17 program makes. */
 #define APP_RELOC_CODE 0x0001
 #define APP_RELOC_DATA 0x0002

@@ -1,0 +1,13 @@
+LIBRARY OLE32.DLL
+EXPORTS
+OleInitialize@4
+OleUninitialize@0
+CoRegisterClassObject@20
+CoRevokeClassObject@4
+CoGetClassObject@20
+CoCreateInstance@20
+CoLockObjectExternal@12
+CoDisconnectObject@8
+CoRegisterMessageFilter@8
+CoLoadLibrary@8
+IsAccelerator@16

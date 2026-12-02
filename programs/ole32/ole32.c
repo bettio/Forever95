@@ -18,13 +18,16 @@
 
 #include "ole32.h"
 
-static const IID iid_unknown = {0x00000000, 0x0000, 0x0000,
-                                {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+const IID ole32_iid_unknown = {0x00000000, 0x0000, 0x0000,
+                               {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+const IID ole32_iid_class_factory = {0x00000001, 0x0000, 0x0000,
+                                     {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
 static const IID iid_malloc = {0x00000002, 0x0000, 0x0000,
                                {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
 
-/* Each thread's count of OleInitialize calls not yet undone, in this slot. */
+/* Each thread's count of OleInitialize calls not yet undone, and its message filter. */
 static DWORD init_slot = TLS_OUT_OF_INDEXES;
+static DWORD filter_slot = TLS_OUT_OF_INDEXES;
 
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, void *reserved)
 {
@@ -33,10 +36,12 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, void *reserved)
 
     if (reason == DLL_PROCESS_ATTACH) {
         init_slot = TlsAlloc();
-        return init_slot != TLS_OUT_OF_INDEXES;
+        filter_slot = TlsAlloc();
+        return init_slot != TLS_OUT_OF_INDEXES && filter_slot != TLS_OUT_OF_INDEXES;
     }
-    if (reason == DLL_PROCESS_DETACH && init_slot != TLS_OUT_OF_INDEXES) {
+    if (reason == DLL_PROCESS_DETACH) {
         (void) TlsFree(init_slot);
+        (void) TlsFree(filter_slot);
     }
 
     return TRUE;
@@ -48,7 +53,7 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, void *reserved)
  */
 static HRESULT WINAPI malloc_query(IMalloc *This, REFIID riid, void **ppvObject)
 {
-    if (ole_guid_equal(riid, &iid_unknown) || ole_guid_equal(riid, &iid_malloc)) {
+    if (ole_guid_equal(riid, &ole32_iid_unknown) || ole_guid_equal(riid, &iid_malloc)) {
         *ppvObject = This;
         return S_OK;
     }
@@ -175,4 +180,31 @@ void WINAPI OleUninitialize(void)
 /* No library is ever loaded on a class's behalf, so none is ever unused. */
 void WINAPI CoFreeUnusedLibraries(void)
 {
+}
+
+BOOL ole32_initialized(void)
+{
+    return TlsGetValue(init_slot) != 0;
+}
+
+/*
+ * The thread's message filter, which is never asked anything: no call ever
+ * comes from another apartment or process. The old one is handed back with
+ * its reference, or released when nobody takes it.
+ */
+HRESULT WINAPI CoRegisterMessageFilter(IUnknown *lpMessageFilter, IUnknown **lplpMessageFilter)
+{
+    IUnknown *old = TlsGetValue(filter_slot);
+
+    if (lpMessageFilter != 0) {
+        (void) lpMessageFilter->lpVtbl->AddRef(lpMessageFilter);
+    }
+    (void) TlsSetValue(filter_slot, lpMessageFilter);
+    if (lplpMessageFilter != 0) {
+        *lplpMessageFilter = old;
+    } else if (old != 0) {
+        (void) old->lpVtbl->Release(old);
+    }
+
+    return S_OK;
 }

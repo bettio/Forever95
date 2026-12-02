@@ -139,6 +139,7 @@
 #define DLL_WINSPOOL_SUITE "dll.winspool"
 #define OLE_INIT_SUITE "ole.init"
 #define OLE_GUIDS_SUITE "ole.guids"
+#define OLE_CLASSES_SUITE "ole.classes"
 
 #define K32_SYSCALL_SUITE "k32.syscall"
 #define K32_RING3_SUITE "k32.ring3"
@@ -3519,6 +3520,24 @@ static void run_seh_dispatch_checks(const SuiteContext *context)
         {"arguments", APP_SEHD_ARGUMENTS},
         {"chain_kept", APP_SEHD_CHAIN_KEPT},
         {"stack_balance", APP_SEHD_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+}
+
+/* ADR-251: our OLE32.DLL's class objects within one process. */
+static void run_ole_classes_checks(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"registered", APP_OLE_CLASSES_REGISTERED},
+        {"found", APP_OLE_CLASSES_FOUND},
+        {"created", APP_OLE_CLASSES_CREATED},
+        {"single_use", APP_OLE_CLASSES_SINGLE_USE},
+        {"revoked", APP_OLE_CLASSES_REVOKED},
+        {"external_locks", APP_OLE_CLASSES_LOCKS},
+        {"message_filter", APP_OLE_CLASSES_FILTER},
+        {"load_library", APP_OLE_CLASSES_LIBRARY},
+        {"is_accelerator", APP_OLE_CLASSES_ACCELERATOR},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
@@ -10389,6 +10408,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_ole_init_checks(context);
     } else if (strcmp(name, OLE_GUIDS_SUITE) == 0) {
         run_ole_guids_checks(context);
+    } else if (strcmp(name, OLE_CLASSES_SUITE) == 0) {
+        run_ole_classes_checks(context);
     } else if (strcmp(name, K32_RING3_SUITE) == 0) {
         run_ring3_checks(context);
     } else if (strcmp(name, PROCESS_ISOLATION_SUITE) == 0) {
