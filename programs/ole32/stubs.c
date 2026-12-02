@@ -22,8 +22,6 @@
 /* clang-format off: the list keeps one call to a line, in the order of the names. */
 #define OLE32_STUBS(X)                                                                             \
     X(BindMoniker, 4, E_NOTIMPL)                                                                   \
-    X(CLSIDFromProgID, 2, E_NOTIMPL)                                                               \
-    X(CLSIDFromString, 2, E_NOTIMPL)                                                               \
     X(CoCreateInstance, 5, E_NOTIMPL)                                                              \
     X(CoDisconnectObject, 2, E_NOTIMPL)                                                            \
     X(CoGetClassObject, 5, E_NOTIMPL)                                                              \
@@ -33,7 +31,6 @@
     X(CoRegisterClassObject, 5, E_NOTIMPL)                                                         \
     X(CoRegisterMessageFilter, 2, E_NOTIMPL)                                                       \
     X(CoRevokeClassObject, 1, E_NOTIMPL)                                                           \
-    X(CoTreatAsClass, 2, E_NOTIMPL)                                                                \
     X(CoUnmarshalInterface, 3, E_NOTIMPL)                                                          \
     X(CreateAntiMoniker, 1, E_NOTIMPL)                                                             \
     X(CreateBindCtx, 2, E_NOTIMPL)                                                                 \
@@ -52,7 +49,6 @@
     X(GetHGlobalFromILockBytes, 2, E_NOTIMPL)                                                      \
     X(GetHGlobalFromStream, 2, E_NOTIMPL)                                                          \
     X(GetRunningObjectTable, 2, E_NOTIMPL)                                                         \
-    X(IIDFromString, 2, E_NOTIMPL)                                                                 \
     X(IsAccelerator, 4, 0)                                                                         \
     X(MkParseDisplayName, 4, E_NOTIMPL)                                                            \
     X(MonikerCommonPrefixWith, 3, E_NOTIMPL)                                                       \
@@ -87,8 +83,6 @@
     X(OleQueryLinkFromData, 1, E_NOTIMPL)                                                          \
     X(OleRegEnumFormatEtc, 3, E_NOTIMPL)                                                           \
     X(OleRegEnumVerbs, 2, E_NOTIMPL)                                                               \
-    X(OleRegGetMiscStatus, 3, E_NOTIMPL)                                                           \
-    X(OleRegGetUserType, 3, E_NOTIMPL)                                                             \
     X(OleRun, 1, E_NOTIMPL)                                                                        \
     X(OleSave, 3, E_NOTIMPL)                                                                       \
     X(OleSaveToStream, 2, E_NOTIMPL)                                                               \
@@ -96,7 +90,6 @@
     X(OleSetContainedObject, 2, E_NOTIMPL)                                                         \
     X(OleSetMenuDescriptor, 5, E_NOTIMPL)                                                          \
     X(OleTranslateAccelerator, 3, E_NOTIMPL)                                                       \
-    X(ProgIDFromCLSID, 2, E_NOTIMPL)                                                               \
     X(ReadClassStg, 2, E_NOTIMPL)                                                                  \
     X(ReadClassStm, 2, E_NOTIMPL)                                                                  \
     X(ReadFmtUserTypeStg, 3, E_NOTIMPL)                                                            \
@@ -111,9 +104,6 @@
     X(StgOpenStorage, 6, E_NOTIMPL)                                                                \
     X(StgOpenStorageOnILockBytes, 6, E_NOTIMPL)                                                    \
     X(StgSetTimes, 4, E_NOTIMPL)                                                                   \
-    X(StringFromCLSID, 2, E_NOTIMPL)                                                               \
-    X(StringFromGUID2, 3, 0)                                                                       \
-    X(StringFromIID, 2, E_NOTIMPL)                                                                 \
     X(WriteClassStg, 2, E_NOTIMPL)                                                                 \
     X(WriteClassStm, 2, E_NOTIMPL)                                                                 \
     X(WriteFmtUserTypeStg, 3, E_NOTIMPL)

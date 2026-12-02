@@ -1,0 +1,13 @@
+LIBRARY OLE32.DLL
+EXPORTS
+StringFromGUID2@12
+StringFromCLSID@8
+StringFromIID@8
+CLSIDFromString@8
+IIDFromString@8
+CLSIDFromProgID@8
+ProgIDFromCLSID@8
+OleRegGetUserType@12
+OleRegGetMiscStatus@12
+CoTreatAsClass@8
+CoTaskMemFree@4

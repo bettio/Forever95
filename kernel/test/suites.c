@@ -138,6 +138,7 @@
 #define K32_SEH_UNWIND_SUITE "k32.seh_unwind"
 #define DLL_WINSPOOL_SUITE "dll.winspool"
 #define OLE_INIT_SUITE "ole.init"
+#define OLE_GUIDS_SUITE "ole.guids"
 
 #define K32_SYSCALL_SUITE "k32.syscall"
 #define K32_RING3_SUITE "k32.ring3"
@@ -3518,6 +3519,19 @@ static void run_seh_dispatch_checks(const SuiteContext *context)
         {"arguments", APP_SEHD_ARGUMENTS},
         {"chain_kept", APP_SEHD_CHAIN_KEPT},
         {"stack_balance", APP_SEHD_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+}
+
+/* ADR-251: our OLE32.DLL's GUIDs as text, and classes in the registry. */
+static void run_ole_guids_checks(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"guids_written", APP_OLE_GUIDS_WRITTEN}, {"guids_read", APP_OLE_GUIDS_READ},
+        {"guids_refused", APP_OLE_GUIDS_REFUSED}, {"prog_id", APP_OLE_GUIDS_PROG_ID},
+        {"user_type", APP_OLE_GUIDS_USER_TYPE},   {"misc_status", APP_OLE_GUIDS_MISC_STATUS},
+        {"treat_as", APP_OLE_GUIDS_TREAT_AS},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
@@ -10373,6 +10387,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_winspool_checks(context);
     } else if (strcmp(name, OLE_INIT_SUITE) == 0) {
         run_ole_init_checks(context);
+    } else if (strcmp(name, OLE_GUIDS_SUITE) == 0) {
+        run_ole_guids_checks(context);
     } else if (strcmp(name, K32_RING3_SUITE) == 0) {
         run_ring3_checks(context);
     } else if (strcmp(name, PROCESS_ISOLATION_SUITE) == 0) {

@@ -9,3 +9,7 @@ TlsAlloc@0
 TlsGetValue@4
 TlsSetValue@8
 TlsFree@4
+MultiByteToWideChar@24
+WideCharToMultiByte@32
+lstrlenA@4
+lstrcpyA@8

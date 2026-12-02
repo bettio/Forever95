@@ -33,9 +33,7 @@
 #define CAB_VIEW_SIZE 64
 #define VIEW_VIEW_SIZE 28
 #define COLUMNS_SIZE 8
-#define REG_SZ 1UL
 #define REG_BINARY 3UL
-#define ERROR_SUCCESS 0L
 /* CabView's offsets (SHOTSV6:97-102). */
 #define CAB_SHOW 8
 #define CAB_MINIMIZED 12

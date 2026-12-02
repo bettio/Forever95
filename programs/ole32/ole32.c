@@ -16,7 +16,7 @@
  * in stubs.c, each saying so once on the serial line.
  */
 
-#include "ole.h"
+#include "ole32.h"
 
 static const IID iid_unknown = {0x00000000, 0x0000, 0x0000,
                                 {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};

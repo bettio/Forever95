@@ -10978,6 +10978,14 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         PROFILE minimal
         OUT_VARIABLE FOREVER95_APP_OLE_INIT_FIXTURE)
 
+    forever95_build_pe_fixture(
+        NAME app_ole_guids
+        SOURCE app_ole_guids.c
+        DEF kernel32_ole_guids.def
+        LIBRARIES advapi32_ole_guids.def ole32_ole_guids.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_OLE_GUIDS_FIXTURE)
+
     # ADR-251: our OLE32.DLL's start: OleInitialize counted per thread, the
     # task allocator over the process heap, and a stub reached twice, which
     # says so once and answers E_NOTIMPL.
@@ -10998,6 +11006,30 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_RESULT: PASS"
         REJECT
             "PE_ERROR:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # ADR-251: our OLE32.DLL's GUIDs as text both ways and their refusals,
+    # then a class the program registers: its ProgID both ways, its user
+    # type's forms, its misc status by aspect, and TreatAs.
+    forever95_add_qemu_test(
+        NAME ole.guids
+        APP "${FOREVER95_APP_OLE_GUIDS_FIXTURE}"
+        LIBRARIES "${FOREVER95_OLE32_LIBRARY}"
+        LABELS "ole;dll;win32"
+        EXPECT
+            "APP: entered"
+            "CHECK: guids_written PASS"
+            "CHECK: guids_read PASS"
+            "CHECK: guids_refused PASS"
+            "CHECK: prog_id PASS"
+            "CHECK: user_type PASS"
+            "CHECK: misc_status PASS"
+            "CHECK: treat_as PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "DLL_STUB:"
             "PANIC:"
             "CPU_EXCEPTION:")
 

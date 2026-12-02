@@ -1121,4 +1121,22 @@ __declspec(dllimport) LONG WINAPI RegQueryValueExA(HKEY hKey, const char *lpValu
                                                    DWORD *lpcbData);
 __declspec(dllimport) BOOL WINAPI GetWindowPlacement(HWND hWnd, WINDOWPLACEMENT *lpwndpl);
 
+/* What our OLE32.DLL keeps of classes, in the registry, and its wide strings. */
+#define HKEY_CLASSES_ROOT ((HKEY) 0x80000000UL)
+#define ERROR_SUCCESS 0L
+#define REG_SZ 1UL
+#define CP_ACP 0U
+__declspec(dllimport) LONG WINAPI RegQueryValueA(HKEY hKey, const char *lpSubKey, char *lpValue,
+                                                 LONG *lpcbValue);
+__declspec(dllimport) LONG WINAPI RegSetValueA(HKEY hKey, const char *lpSubKey, DWORD dwType,
+                                               const char *lpData, DWORD cbData);
+__declspec(dllimport) int WINAPI MultiByteToWideChar(UINT CodePage, DWORD dwFlags,
+                                                     const char *lpMultiByteStr, int cbMultiByte,
+                                                     unsigned short *lpWideCharStr, int cchWideChar);
+__declspec(dllimport) int WINAPI WideCharToMultiByte(UINT CodePage, DWORD dwFlags,
+                                                     const unsigned short *lpWideCharStr,
+                                                     int cchWideChar, char *lpMultiByteStr,
+                                                     int cbMultiByte, const char *lpDefaultChar,
+                                                     BOOL *lpUsedDefaultChar);
+
 #endif /* _WIN32_H_ */

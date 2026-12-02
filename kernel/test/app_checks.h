@@ -114,6 +114,15 @@
 #define APP_OLE_INIT_STUB 0x0010
 #define APP_OLE_INIT_STACK_BALANCE 0x0020
 
+/* ole.guids: OLE32's GUIDs as text and what the registry says of a class (ADR-251). */
+#define APP_OLE_GUIDS_WRITTEN 0x0001
+#define APP_OLE_GUIDS_READ 0x0002
+#define APP_OLE_GUIDS_REFUSED 0x0004
+#define APP_OLE_GUIDS_PROG_ID 0x0008
+#define APP_OLE_GUIDS_USER_TYPE 0x0010
+#define APP_OLE_GUIDS_MISC_STATUS 0x0020
+#define APP_OLE_GUIDS_TREAT_AS 0x0040
+
 /* pe.reloc, one bit per check the M17 program makes. */
 #define APP_RELOC_CODE 0x0001
 #define APP_RELOC_DATA 0x0002
