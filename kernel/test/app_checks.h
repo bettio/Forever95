@@ -200,6 +200,11 @@
 #define APP_GUI_FAMILY_ORDER 0x0002
 #define APP_GUI_FAMILY_GONE 0x0004
 
+/* gui.placement: SetWindowPlacement with a normal rectangle off the work area. */
+#define APP_GUI_PLACEMENT_DEFAULT 0x0001
+#define APP_GUI_PLACEMENT_FAR 0x0002
+#define APP_GUI_PLACEMENT_KEPT 0x0004
+
 /* pe.reloc, one bit per check the M17 program makes. */
 #define APP_RELOC_CODE 0x0001
 #define APP_RELOC_DATA 0x0002

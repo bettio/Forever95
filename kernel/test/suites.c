@@ -239,6 +239,7 @@
 #define GUI_TASKMAN_SUITE "gui.taskman"
 #define GUI_REGEDIT_SUITE "gui.regedit"
 #define GUI_DESTROY_FAMILY_SUITE "gui.destroy_family"
+#define GUI_PLACEMENT_SUITE "gui.placement"
 #define USER_END_SESSION_SUITE "user.end_session"
 #define GUI_SHELL_EXECUTE_SUITE "gui.shell_execute"
 #define GUI_FOLDER_KEYS_SUITE "gui.folder_keys"
@@ -4680,6 +4681,18 @@ static void run_gui_regedit_checks(const SuiteContext *context)
 
     run_volume_checks(context, regedit_checks, sizeof(regedit_checks) / sizeof(regedit_checks[0]),
                       2, false);
+}
+
+/* SetWindowPlacement with a normal rectangle off the work area, as Paint places its frame. */
+static void run_gui_placement_checks(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"placement_default", APP_GUI_PLACEMENT_DEFAULT},
+        {"placement_far", APP_GUI_PLACEMENT_FAR},
+        {"placement_kept", APP_GUI_PLACEMENT_KEPT},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
 }
 
 /* A child destroyed from its parent's WM_DESTROY, as MFC's frames destroy their bars. */
@@ -10885,6 +10898,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_regedit_checks(context);
     } else if (strcmp(name, GUI_DESTROY_FAMILY_SUITE) == 0) {
         run_gui_destroy_family_checks(context);
+    } else if (strcmp(name, GUI_PLACEMENT_SUITE) == 0) {
+        run_gui_placement_checks(context);
     } else if (strcmp(name, GUI_SHELL_EXECUTE_SUITE) == 0) {
         run_gui_shell_execute_checks(context);
     } else if (strcmp(name, GUI_FOLDER_KEYS_SUITE) == 0) {

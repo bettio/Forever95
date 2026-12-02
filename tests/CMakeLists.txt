@@ -10996,6 +10996,31 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # SetWindowPlacement with a normal rectangle wholly off the work area slides
+    # it back, as Paint's first placement at CW_USEDEFAULT's coordinates needs.
+    forever95_build_pe_fixture(
+        NAME app_gui_placement
+        SOURCE app_gui_placement.c
+        DEF kernel32_gui_placement.def
+        LIBRARIES user32_gui_placement.def
+        PROFILE minimal
+        OUT_VARIABLE gui_placement_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.placement
+        APP "${gui_placement_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "APP: entered"
+            "CHECK: placement_default PASS"
+            "CHECK: placement_far PASS"
+            "CHECK: placement_kept PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Our OLE DLLs in ring 3 (ADR-251), on GUI kernels only: OLE32 imports USER32.
     forever95_build_pe_fixture(
         NAME app_ole_init

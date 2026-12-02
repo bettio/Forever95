@@ -1,7 +1,11 @@
 /*
  * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ * Copyright 1993, 1994 Alexandre Julliard (functions marked "From Wine")
  *
- * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ * SPDX-License-Identifier: LGPL-2.1-or-later
+ *
+ * Everything except the functions marked "From Wine" may also be used under
+ * Apache-2.0.
  */
 
 /*
@@ -989,6 +993,36 @@ BOOL WINAPI u32_GetWindowPlacement(DWORD hWnd, WINDOWPLACEMENT *lpwndpl)
  * R01; PROVISIONAL: SW_HIDE on a shown window, and the other commands'
  * activation).
  */
+/*
+ * A top-level window's normal rectangle that would leave it wholly off the
+ * work area across or down is slid back to the work area's near edge, its
+ * size kept: Paint places its frame at CW_USEDEFAULT's coordinates the
+ * first time (PROVISIONAL: Wine's rule; Windows 95's is unmeasured).
+ */
+/* From Wine's make_rect_onscreen (win32u/window.c), changed December 2026. */
+static RECT onto_work_area(RECT rect, RECT work)
+{
+    int32_t width = rect.right - rect.left;
+    int32_t height = rect.bottom - rect.top;
+
+    if (rect.right <= work.left) {
+        rect.left = work.left;
+        rect.right = work.left + width;
+    } else if (rect.left >= work.right) {
+        rect.right = work.right;
+        rect.left = work.right - width;
+    }
+    if (rect.bottom <= work.top) {
+        rect.top = work.top;
+        rect.bottom = work.top + height;
+    } else if (rect.top >= work.bottom) {
+        rect.bottom = work.bottom;
+        rect.top = work.bottom - height;
+    }
+
+    return rect;
+}
+
 BOOL WINAPI u32_SetWindowPlacement(DWORD hWnd, const WINDOWPLACEMENT *lpwndpl)
 {
     GuiCall call;
@@ -1011,6 +1045,8 @@ BOOL WINAPI u32_SetWindowPlacement(DWORD hWnd, const WINDOWPLACEMENT *lpwndpl)
 
         if (parent != NULL) {
             normal = gui_rect_offset(normal, parent->client.left, parent->client.top);
+        } else {
+            normal = onto_work_area(normal, user32_desktop()->work_area);
         }
         if ((window->style & WS_MINIMIZE) != 0) {
             window->restored = normal;
