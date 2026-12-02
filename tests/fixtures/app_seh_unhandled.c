@@ -8,7 +8,8 @@
  * the API it calls.
  *
  * An exception every frame passes on: each handler is asked, newest first,
- * and says so on its output, and then the process ends as unhandled, with
+ * and says so on its output, then the filter SetUnhandledExceptionFilter
+ * set, which passes it on too, and then the process ends as unhandled, with
  * the code it raised (ADR-247). Reaching the ExitProcess below is the
  * failure.
  */
@@ -19,6 +20,8 @@ __declspec(dllimport) void __stdcall RaiseException(unsigned long dwExceptionCod
                                                     unsigned long dwExceptionFlags,
                                                     unsigned long nNumberOfArguments,
                                                     const unsigned long *lpArguments);
+
+__declspec(dllimport) void *__stdcall SetUnhandledExceptionFilter(void *lpTopLevelExceptionFilter);
 
 typedef struct Frame
 {
@@ -66,12 +69,23 @@ static unsigned long __cdecl outer_handler(void *record, Frame *frame, void *con
     return CONTINUE_SEARCH;
 }
 
+/* EXCEPTION_CONTINUE_SEARCH. */
+static long __stdcall passing_filter(void *pointers)
+{
+    (void) pointers;
+
+    app_report(out, "OFFERED=", "filter");
+
+    return 0;
+}
+
 void mainCRTStartup(void)
 {
     Frame outer;
     Frame inner;
 
     out = GetStdHandle(STD_OUTPUT_HANDLE);
+    SetUnhandledExceptionFilter(passing_filter);
     push_frame(&outer, outer_handler);
     push_frame(&inner, inner_handler);
     RaiseException(0xE0005EB7UL, 0, 0, 0);

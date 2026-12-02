@@ -1,6 +1,7 @@
 LIBRARY KERNEL32.dll
 EXPORTS
 RaiseException@16
+SetUnhandledExceptionFilter@4
 GetStdHandle@4
 WriteFile@20
 ExitProcess@4

@@ -1448,6 +1448,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE FOREVER95_APP_SEH_UNWIND_FIXTURE)
 
     forever95_build_pe_fixture(
+        NAME app_seh_filter
+        SOURCE app_seh_filter.c
+        DEF kernel32_seh_filter.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_SEH_FILTER_FIXTURE)
+
+    forever95_build_pe_fixture(
         NAME app_hist
         SOURCE app_hist.c
         DEF kernel32_historical.def
@@ -2219,8 +2226,32 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    # ADR-247: the top-level filter shown an exception no frame took: continued
+    # from where the context says, then "execute handler", which ends the
+    # process through ExitProcess with the exception's code (3758120642 is
+    # E0005EC2), an ordinary end.
+    forever95_add_qemu_test(
+        NAME k32.seh_filter
+        SUITE k32.exitprocess
+        APP "${FOREVER95_APP_SEH_FILTER_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "APP: entered"
+            "APP_STDOUT: FILTER=continued"
+            "APP_STDOUT: PREVIOUS=continuing"
+            "APP_STDOUT: FILTER=ending"
+            "APP_EXIT: 3758120642"
+            "CHECK: exit_code PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP_STDOUT: FILTER=not-ended"
+            "USER_EXCEPTION:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     # ADR-247: every frame passes the exception on, each heard newest first,
-    # and the process then ends as unhandled with the code it raised.
+    # then the top-level filter, and the process then ends as unhandled with
+    # the code it raised.
     forever95_add_qemu_test(
         NAME k32.seh_unhandled
         SUITE k32.exitprocess
@@ -2231,6 +2262,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: entered"
             "APP_STDOUT: OFFERED=inner"
             "APP_STDOUT: OFFERED=outer"
+            "APP_STDOUT: OFFERED=filter"
             "USER_EXCEPTION: pid=1 tid="
             " raised code=E0005EB7"
             "PROCESS_EXIT: pid=1 reason=exception code=E0005EB7"

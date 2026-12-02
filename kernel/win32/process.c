@@ -350,6 +350,7 @@ static void fill_startup_block(Win32Process *process, uint32_t entry)
     put_startup_word(process, USER_STARTUP_ATTACH_COUNT, process->attach_len);
     put_startup_word(process, USER_STARTUP_DETACH_COUNT, 0);
     put_startup_word(process, USER_STARTUP_CTRL_COUNT, process->ctrl_handler_count);
+    put_startup_word(process, USER_STARTUP_TOP_FILTER, process->exception_filter);
 }
 
 pe_error_t process_load_library(const char *name, bool fresh, uint32_t *handle_out)
@@ -914,12 +915,14 @@ bool process_any_current_directory(const char *path)
     return false;
 }
 
+/* Kept where the program's own dispatch reads it too (ADR-247). */
 uint32_t process_swap_exception_filter(uint32_t filter)
 {
     Win32Process *process = current();
     uint32_t previous = process->exception_filter;
 
     process->exception_filter = filter;
+    put_startup_word(process, USER_STARTUP_TOP_FILTER, filter);
 
     return previous;
 }

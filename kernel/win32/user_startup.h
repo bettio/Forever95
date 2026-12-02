@@ -45,6 +45,13 @@ extern "C" {
 #define USER_STARTUP_CTRL_LIST (USER_STARTUP_CTRL_COUNT + 4)
 #define USER_STARTUP_CTRL_LEN 16
 
+/*
+ * After the control handlers, the filter SetUnhandledExceptionFilter keeps,
+ * which an exception no frame took is shown to before the process ends
+ * (ADR-247).
+ */
+#define USER_STARTUP_TOP_FILTER (USER_STARTUP_CTRL_LIST + USER_STARTUP_CTRL_LEN * 4)
+
 /* How a process ends when no handler takes an event: Windows NT's code (PROVISIONAL). */
 #define USER_STARTUP_CTRL_EXIT 0xC000013A
 
@@ -87,7 +94,7 @@ extern "C" {
  * RtlUnwind, as KERNEL32's own code for the same reason: every frame newer
  * than the target hears it is being unwound and leaves the chain (ADR-247).
  */
-#define USER_STARTUP_RTL_UNWIND 0x420
+#define USER_STARTUP_RTL_UNWIND 0x460
 #define USER_STARTUP_CODE_SIZE 0x600
 
 /* The thread block's fields the dispatch reads (kernel-abi.md section 11). */

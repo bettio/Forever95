@@ -437,11 +437,42 @@ seh_restore_context:
     ret
 
 /*
- * seh_unhandled(record, context), cdecl: no frame took the exception, so
- * the process ends as it did before any dispatch existed.
+ * seh_unhandled(record, context), cdecl: no frame took the exception. The
+ * filter SetUnhandledExceptionFilter keeps is shown it first, as its
+ * EXCEPTION_POINTERS: "execute handler" ends the process with the
+ * exception's code through ExitProcess, as Windows NT's outermost frame does
+ * (PROVISIONAL), and "continue execution" resumes the context unless the
+ * exception cannot be continued. Anything else, or no filter, ends the
+ * process as it ended before any dispatch existed.
  */
 seh_unhandled:
-    movl 4(%esp), %eax
+    pushl %ebp
+    movl %esp, %ebp
+    movl USER_STARTUP_BLOCK + USER_STARTUP_TOP_FILTER, %eax
+    testl %eax, %eax
+    jz 3f
+    pushl 12(%ebp)
+    pushl 8(%ebp)
+    movl %esp, %ecx
+    cld
+    pushl %ecx
+    call *%eax
+    movl %ebp, %esp
+    cmpl $1, %eax
+    je 2f
+    cmpl $-1, %eax
+    jne 3f
+    movl 8(%ebp), %ecx
+    testl $SEH_NONCONTINUABLE, SEH_RECORD_FLAGS(%ecx)
+    jnz 3f
+    movl 12(%ebp), %ecx
+    jmp seh_restore_context
+2:
+    movl 8(%ebp), %eax
+    pushl SEH_RECORD_CODE(%eax)
+    call *USER_STARTUP_BLOCK + USER_STARTUP_EXIT_PROCESS
+3:
+    movl 8(%ebp), %eax
     movl SEH_RECORD_CODE(%eax), %ecx
     movl $SYSCALL_SEH_UNHANDLED, %eax
     int $IDT_SYSCALL_VECTOR
