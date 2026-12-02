@@ -12510,6 +12510,35 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # ADR-250: palettes a program makes keep their entries, as Paint's colour
+    # box needs, and PALETTEINDEX draws through the DC's palette.
+    forever95_build_pe_fixture(
+        NAME app_gui_palette
+        SOURCE app_gui_palette.c
+        DEF kernel32_gui_palette.def
+        LIBRARIES user32_gui_palette.def gdi32_gui_palette.def
+        PROFILE minimal
+        OUT_VARIABLE gui_palette_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.palette
+        APP "${gui_palette_fixture}"
+        LABELS "gui;gfx;win32"
+        EXPECT
+            "TEST_BEGIN: gui.palette"
+            "CHECK: gui_pal_create PASS"
+            "CHECK: gui_pal_set PASS"
+            "CHECK: gui_pal_resize PASS"
+            "CHECK: gui_pal_nearest PASS"
+            "CHECK: gui_pal_index_color PASS"
+            "CHECK: gui_pal_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # MDI is not built: its three calls are traps until a program needs them
     # (ADR-026), here TranslateMDISysAccel.
     forever95_build_pe_fixture(

@@ -134,7 +134,11 @@ extern "C" {
     X(LineDDA, 24, 322)                                                                            \
     X(Polygon, 12, 347)                                                                            \
     X(Arc, 36, 111)                                                                                \
-    X(SetObjectOwner, 8, 395)
+    X(SetObjectOwner, 8, 395)                                                                      \
+    X(CreatePalette, 4, 158)                                                                       \
+    X(SetPaletteEntries, 16, 396)                                                                  \
+    X(ResizePalette, 8, 360)                                                                       \
+    X(GetNearestPaletteIndex, 8, 278)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

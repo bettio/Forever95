@@ -810,7 +810,7 @@ DWORD WINAPI g32_SetPixel(DWORD hdc, LONG X, LONG Y, DWORD crColor)
             user32_dc_clip_holds(dc, x, y)) {
             user32_dc_begin(dc, &visible);
             gfx_surface_row(surface, (uint32_t) y)[x] =
-                gfx_surface_pack(surface, gdi32_color(crColor));
+                gfx_surface_pack(surface, gdi32_dc_color(dc, crColor));
             user32_dc_end(dc, &visible);
             set = gdi32_colorref(gfx_surface_read(surface, (uint32_t) x, (uint32_t) y));
         }

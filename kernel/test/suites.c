@@ -361,6 +361,7 @@
 #define GUI_USER_TEXT_SUITE "gui.user_text"
 #define GUI_USER_QUEUE_SUITE "gui.user_queue"
 #define GUI_USER_WINDOWS_SUITE "gui.user_windows"
+#define GUI_PALETTE_SUITE "gui.palette"
 #define GUI_GRAY_SUITE "gui.gray"
 #define GUI_HIDE_RULES_SUITE "gui.hide_rules"
 #define GUI_ARC_SUITE "gui.arc"
@@ -8557,6 +8558,17 @@ static const StatusCheck gui_user_windows_checks[] = {
 #define GUI_USER_WINDOWS_CHECKS_LEN                                                                \
     (sizeof(gui_user_windows_checks) / sizeof(gui_user_windows_checks[0]))
 
+static const StatusCheck gui_palette_checks[] = {
+    {"gui_pal_create", APP_GUI_PAL_CREATE},
+    {"gui_pal_set", APP_GUI_PAL_SET},
+    {"gui_pal_resize", APP_GUI_PAL_RESIZE},
+    {"gui_pal_nearest", APP_GUI_PAL_NEAREST},
+    {"gui_pal_index_color", APP_GUI_PAL_INDEX_COLOR},
+    {"gui_pal_stack_balance", APP_GUI_PAL_STACK_BALANCE},
+};
+
+#define GUI_PALETTE_CHECKS_LEN (sizeof(gui_palette_checks) / sizeof(gui_palette_checks[0]))
+
 static const StatusCheck gui_gray_checks[] = {
     {"gui_gray_measured", APP_GUI_GRAY_MEASURED},
     {"gui_gray_brush", APP_GUI_GRAY_BRUSH},
@@ -10720,6 +10732,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_user_queue_checks, GUI_USER_QUEUE_CHECKS_LEN);
     } else if (strcmp(name, GUI_USER_WINDOWS_SUITE) == 0) {
         run_gui_status_checks(context, gui_user_windows_checks, GUI_USER_WINDOWS_CHECKS_LEN);
+    } else if (strcmp(name, GUI_PALETTE_SUITE) == 0) {
+        run_gui_status_checks(context, gui_palette_checks, GUI_PALETTE_CHECKS_LEN);
     } else if (strcmp(name, GUI_GRAY_SUITE) == 0) {
         run_gui_status_checks(context, gui_gray_checks, GUI_GRAY_CHECKS_LEN);
     } else if (strcmp(name, GUI_HIDE_RULES_SUITE) == 0) {

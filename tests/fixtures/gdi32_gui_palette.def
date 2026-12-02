@@ -1,0 +1,18 @@
+LIBRARY GDI32.dll
+EXPORTS
+CreatePalette@4
+GetPaletteEntries@16
+SetPaletteEntries@16
+ResizePalette@8
+GetNearestPaletteIndex@8
+GetStockObject@4
+DeleteObject@4
+CreateCompatibleDC@4
+DeleteDC@4
+CreateCompatibleBitmap@12
+SelectObject@8
+SelectPalette@12
+SetPixel@16
+GetPixel@12
+SetTextColor@8
+GetTextColor@4

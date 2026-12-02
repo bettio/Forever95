@@ -259,7 +259,11 @@ _Static_assert(sizeof(BITMAPCOREHEADER) == 12, "BITMAPCOREHEADER is 12 bytes");
     X(LineDDA)                                                                                     \
     X(Polygon)                                                                                     \
     X(Arc)                                                                                         \
-    X(SetObjectOwner)
+    X(SetObjectOwner)                                                                              \
+    X(CreatePalette)                                                                               \
+    X(SetPaletteEntries)                                                                           \
+    X(ResizePalette)                                                                               \
+    X(GetNearestPaletteIndex)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -361,6 +365,10 @@ DWORD WINAPI g32_CreateHalftonePalette(DWORD hdc);
 DWORD WINAPI g32_SelectPalette(DWORD hdc, DWORD hpal, BOOL bForceBackground);
 DWORD WINAPI g32_RealizePalette(DWORD hdc);
 DWORD WINAPI g32_GetPaletteEntries(DWORD hpal, DWORD iStartIndex, DWORD nEntries, void *lppe);
+DWORD WINAPI g32_CreatePalette(const void *plpal);
+DWORD WINAPI g32_SetPaletteEntries(DWORD hpal, DWORD iStart, DWORD cEntries, const void *lppe);
+BOOL WINAPI g32_ResizePalette(DWORD hpal, DWORD nEntries);
+DWORD WINAPI g32_GetNearestPaletteIndex(DWORD hpal, DWORD crColor);
 DWORD WINAPI g32_GetSystemPaletteEntries(DWORD hdc, DWORD iStartIndex, DWORD nEntries, void *lppe);
 DWORD WINAPI g32_GetNearestColor(DWORD hdc, DWORD crColor);
 DWORD WINAPI g32_CreateFontIndirectA(const void *lplf);

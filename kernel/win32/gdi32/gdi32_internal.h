@@ -16,6 +16,7 @@ extern "C" {
 #include "gui_dc.h"
 #include "gui_font.h"
 #include "gui_gateway.h"
+#include "gui_gdi.h"
 #include "surface.h"
 #include "text.h"
 
@@ -28,6 +29,21 @@ extern "C" {
 
 /* A COLORREF (0x00BBGGRR) as a colour, and back. */
 GfxColor gdi32_color(DWORD colorref);
+
+/**
+ * @brief A COLORREF as a DC draws it: PALETTEINDEX(n) is entry n of the DC's
+ *        palette, anything else its red, green and blue (ADR-250)
+ */
+GfxColor gdi32_dc_color(const GuiDc *dc, DWORD colorref);
+
+/** @brief The palette's entry @p index as a colour, black past its end */
+GfxColor gdi32_palette_color(DWORD hpal, uint32_t index);
+
+/** @brief Take the table of palettes' entry stores, one per GDI slot, at boot */
+bool gdi32_palette_stores_boot(PhysAllocator *allocator);
+
+/** @brief A GDI object is gone: a palette's entries go with it */
+void gdi32_palette_freed(const GuiGdiObject *object, uint32_t slot);
 DWORD gdi32_colorref(GfxColor color);
 
 /* The caller's own DC an HDC names, or NULL: a DC belongs to the thread that got it. */

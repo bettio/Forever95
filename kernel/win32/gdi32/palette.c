@@ -10,15 +10,214 @@
 #include "gdi32_internal.h"
 #include "gui_gateway.h"
 #include "gui_gdi.h"
+#include "libk.h"
+#include "phys.h"
+#include "physmap.h"
 #include "process.h"
 #include "user32_internal.h"
 
 /*
- * Palettes on a screen that has none (Q34BMP palette, nearest). Every
- * palette here holds the twenty static colours: the default one, and a
- * halftone one, which on Windows 95's True Color screen was those twenty
- * too. Realizing changes nothing, and a colour is its own nearest.
+ * Palettes on a screen that has none (Q34BMP palette, nearest). The default
+ * palette and a halftone one hold the twenty static colours, as a halftone
+ * palette did on Windows 95's True Color screen; a palette a program makes
+ * keeps the entries it is given, in a frame of its maker's memory as a
+ * bitmap's pixels are (ADR-250). Realizing changes nothing, and a colour is
+ * its own nearest.
  */
+
+static bool is_palette(DWORD handle, GuiGdiObject *object_out);
+
+/* The most entries a palette is made with or resized to (PROVISIONAL). */
+#define PALETTE_ENTRIES_MAX 1024U
+#define PALETTE_ENTRY_SIZE 4U
+
+typedef struct PaletteEntries
+{
+    bool held;
+    PhysAllocator *allocator;
+    PhysRange range;
+} PaletteEntries;
+
+/* One per GDI slot, taken at boot with the desktop's tables. */
+static PaletteEntries *palette_stores;
+
+bool gdi32_palette_stores_boot(PhysAllocator *allocator)
+{
+    palette_stores = user32_take_zeroed(allocator, GUI_GDI_CAPACITY * sizeof(*palette_stores));
+
+    return palette_stores != NULL;
+}
+
+/* A made palette's PALETTEENTRY array, or NULL for the default and halftone ones. */
+static uint8_t *entries_of(DWORD hpal)
+{
+    uint32_t slot;
+
+    if (!gui_gdi_slot(&user32_desktop()->gdi, hpal, &slot) || !palette_stores[slot].held) {
+        return NULL;
+    }
+
+    return phys_to_virt(palette_stores[slot].range.base);
+}
+
+GfxColor gdi32_palette_color(DWORD hpal, uint32_t index)
+{
+    GuiGdiObject object;
+    const uint8_t *entries = entries_of(hpal);
+
+    if (entries != NULL && gui_gdi_find(&user32_desktop()->gdi, hpal, &object) &&
+        index < object.colors) {
+        const uint8_t *entry = entries + index * PALETTE_ENTRY_SIZE;
+
+        return GFX_RGB(entry[0], entry[1], entry[2]);
+    }
+
+    return index < GUI_PALETTE_STATIC ? gui_gdi_default_palette()[index] : GFX_RGB(0, 0, 0);
+}
+
+void gdi32_palette_freed(const GuiGdiObject *object, uint32_t slot)
+{
+    if (object->kind != GuiGdiPalette || !palette_stores[slot].held) {
+        return;
+    }
+    phys_release_range(palette_stores[slot].allocator, palette_stores[slot].range);
+    memset(&palette_stores[slot], 0, sizeof(palette_stores[slot]));
+}
+
+/*
+ * A LOGPALETTE's entries, kept as given (PROVISIONAL: the version is not
+ * looked at, and none or more than PALETTE_ENTRIES_MAX answer 0).
+ */
+DWORD WINAPI g32_CreatePalette(const void *plpal)
+{
+    GuiCall call;
+    uint16_t header[2];
+    DWORD palette = 0;
+    uint32_t slot;
+
+    if (!process_copy_in(header, plpal, sizeof(header)) || header[1] == 0 ||
+        header[1] > PALETTE_ENTRIES_MAX) {
+        return 0;
+    }
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    User32Desktop *state = user32_desktop();
+    VmSpace *space = process_space();
+
+    palette = gui_gdi_create_palette(&state->gdi, call.context.pid, header[1]);
+    if (palette != 0 && gui_gdi_slot(&state->gdi, palette, &slot)) {
+        PaletteEntries *store = &palette_stores[slot];
+
+        if (space == NULL ||
+            phys_allocate_aligned_range(space->allocator, PALETTE_ENTRIES_MAX * PALETTE_ENTRY_SIZE,
+                                        PHYS_FRAME_SIZE, &store->range) != PhysOk) {
+            gui_gdi_delete(&state->gdi, palette, false, user32_gdi_freed, NULL);
+            palette = 0;
+        } else {
+            store->held = true;
+            store->allocator = space->allocator;
+            memset(phys_to_virt(store->range.base), 0, PALETTE_ENTRIES_MAX * PALETTE_ENTRY_SIZE);
+            if (!process_copy_in(phys_to_virt(store->range.base), (const uint8_t *) plpal + 4,
+                                 header[1] * PALETTE_ENTRY_SIZE)) {
+                gui_gdi_delete(&state->gdi, palette, false, user32_gdi_freed, NULL);
+                palette = 0;
+            }
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return palette;
+}
+
+/* Entries from @p iStart, as many as there are; the default and halftone palettes take none. */
+DWORD WINAPI g32_SetPaletteEntries(DWORD hpal, DWORD iStart, DWORD cEntries, const void *lppe)
+{
+    GuiCall call;
+    GuiGdiObject object;
+    DWORD set = 0;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    uint8_t *entries = entries_of(hpal);
+
+    if (entries != NULL && is_palette(hpal, &object) && iStart < object.colors) {
+        uint32_t count = cEntries < object.colors - iStart ? cEntries : object.colors - iStart;
+
+        if (process_copy_in(entries + iStart * PALETTE_ENTRY_SIZE, lppe,
+                            count * PALETTE_ENTRY_SIZE)) {
+            set = count;
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return set;
+}
+
+/* New entries are black; the default and halftone palettes keep their size (PROVISIONAL). */
+BOOL WINAPI g32_ResizePalette(DWORD hpal, DWORD nEntries)
+{
+    GuiCall call;
+    GuiGdiObject object;
+    BOOL resized = FALSE;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    uint8_t *entries = entries_of(hpal);
+    GuiGdiObject *palette = gui_gdi_get(&user32_desktop()->gdi, hpal);
+
+    if (entries != NULL && palette != NULL && is_palette(hpal, &object) && nEntries != 0 &&
+        nEntries <= PALETTE_ENTRIES_MAX) {
+        if (nEntries > object.colors) {
+            memset(entries + object.colors * PALETTE_ENTRY_SIZE, 0,
+                   (nEntries - object.colors) * PALETTE_ENTRY_SIZE);
+        }
+        palette->colors = nEntries;
+        resized = TRUE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return resized;
+}
+
+/*
+ * The entry nearest the colour, the first of equals: the least sum of the
+ * squared differences of red, green and blue (PROVISIONAL: Q100GDI);
+ * a handle that is no palette answers CLR_INVALID.
+ */
+DWORD WINAPI g32_GetNearestPaletteIndex(DWORD hpal, DWORD crColor)
+{
+    GuiCall call;
+    GuiGdiObject object;
+    DWORD nearest = CLR_INVALID;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    if (is_palette(hpal, &object)) {
+        GfxColor color = gdi32_color(crColor);
+        uint32_t best = 0xFFFFFFFFU;
+
+        for (uint32_t index = 0; index < object.colors; index++) {
+            GfxColor entry = gdi32_palette_color(hpal, index);
+            int32_t red = (int32_t) GFX_COLOR_RED(entry) - (int32_t) GFX_COLOR_RED(color);
+            int32_t green = (int32_t) GFX_COLOR_GREEN(entry) - (int32_t) GFX_COLOR_GREEN(color);
+            int32_t blue = (int32_t) GFX_COLOR_BLUE(entry) - (int32_t) GFX_COLOR_BLUE(color);
+            uint32_t distance = (uint32_t) (red * red + green * green + blue * blue);
+
+            if (distance < best) {
+                best = distance;
+                nearest = index;
+            }
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return nearest;
+}
 
 /* What GetSystemPaletteEntries answers on such a screen (Q34BMP sys=256). */
 #define SYSTEM_PALETTE_SIZE 256U
@@ -107,7 +306,7 @@ DWORD WINAPI g32_GetPaletteEntries(DWORD hpal, DWORD iStartIndex, DWORD nEntries
         }
         for (uint32_t index = iStartIndex;
              lppe != NULL && index < object.colors && index < iStartIndex + nEntries; index++) {
-            if (!write_entry(lppe, index - iStartIndex, gui_gdi_default_palette()[index])) {
+            if (!write_entry(lppe, index - iStartIndex, gdi32_palette_color(hpal, index))) {
                 break;
             }
             copied++;
@@ -173,7 +372,7 @@ DWORD WINAPI g32_GetNearestColor(DWORD hdc, DWORD crColor)
     const GuiDc *dc = gdi32_own_dc(&call, hdc);
 
     if (dc != NULL) {
-        GfxColor color = gdi32_color(crColor);
+        GfxColor color = gdi32_dc_color(dc, crColor);
         bool mono = dc->memory && gui_gdi_find(&user32_desktop()->gdi, dc->bitmap, &object) &&
                     object.kind == GuiGdiBitmap &&
                     (object.bitmap.section ? object.bitmap.section_bpp

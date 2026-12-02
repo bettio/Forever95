@@ -1217,6 +1217,14 @@
 #define APP_GUI_UWIN_CLIP_CURSOR 0x0002
 #define APP_GUI_UWIN_STACK_BALANCE 0x0004
 
+/* gui.palette, one bit per check the program of made palettes makes (ADR-250). */
+#define APP_GUI_PAL_CREATE 0x0001
+#define APP_GUI_PAL_SET 0x0002
+#define APP_GUI_PAL_RESIZE 0x0004
+#define APP_GUI_PAL_NEAREST 0x0008
+#define APP_GUI_PAL_INDEX_COLOR 0x0010
+#define APP_GUI_PAL_STACK_BALANCE 0x0020
+
 /* gui.gray, one bit per check the GrayStringA program makes (C1, Q43USER's answers). */
 #define APP_GUI_GRAY_MEASURED 0x0001
 #define APP_GUI_GRAY_BRUSH 0x0002

@@ -13,6 +13,7 @@
  * with twice the room.
  */
 
+#include "gdi32_internal.h"
 #include "user32_internal.h"
 
 #include "gui_rgn.h"
@@ -284,6 +285,7 @@ uint32_t user32_region_object(uint32_t hrgn)
 void user32_gdi_freed(void *context, const GuiGdiObject *object, uint32_t slot)
 {
     user32_bitmap_freed(context, object, slot);
+    gdi32_palette_freed(object, slot);
     if (object->kind == GuiGdiRegion) {
         user32_region_free(object->region);
     }

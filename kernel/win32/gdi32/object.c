@@ -21,6 +21,18 @@ GfxColor gdi32_color(DWORD colorref)
     return GFX_RGB(colorref & 0xFFU, (colorref >> 8) & 0xFFU, (colorref >> 16) & 0xFFU);
 }
 
+/* A colour PALETTEINDEX names: the high byte 1, the index in the low word. */
+#define PALETTE_INDEX_FLAG 0x01000000U
+
+GfxColor gdi32_dc_color(const GuiDc *dc, DWORD colorref)
+{
+    if ((colorref & 0xFF000000U) == PALETTE_INDEX_FLAG) {
+        return gdi32_palette_color(dc->palette, colorref & 0xFFFFU);
+    }
+
+    return gdi32_color(colorref);
+}
+
 DWORD gdi32_colorref(GfxColor color)
 {
     return GFX_COLOR_RED(color) | (GFX_COLOR_GREEN(color) << 8) | (GFX_COLOR_BLUE(color) << 16);
@@ -234,7 +246,7 @@ DWORD WINAPI g32_SetTextColor(DWORD hdc, DWORD crColor)
 
     if (dc != NULL) {
         previous = gdi32_colorref(dc->text_color);
-        dc->text_color = gdi32_color(crColor);
+        dc->text_color = gdi32_dc_color(dc, crColor);
     }
 
     gui_gateway_leave(&call);
@@ -310,7 +322,7 @@ DWORD WINAPI g32_SetBkColor(DWORD hdc, DWORD crColor)
 
     if (dc != NULL) {
         previous = gdi32_colorref(dc->background_color);
-        dc->background_color = gdi32_color(crColor);
+        dc->background_color = gdi32_dc_color(dc, crColor);
     }
 
     gui_gateway_leave(&call);
