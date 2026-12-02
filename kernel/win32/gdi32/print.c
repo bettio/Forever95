@@ -144,6 +144,68 @@ BOOL WINAPI g32_SetViewportExtEx(DWORD hdc, LONG nXExtent, LONG nYExtent, SIZE *
     return set_extent(hdc, lpSize);
 }
 
+/*
+ * Metafiles are not built yet. These are for the programs that import them, as
+ * MFC30 and Paint do: reached, each ends the program, as ADR-026's traps do.
+ */
+DWORD WINAPI g32_CreateMetaFileA(const char *lpszFile)
+{
+    (void) lpszFile;
+
+    process_unimplemented("CreateMetaFileA");
+}
+
+DWORD WINAPI g32_CloseMetaFile(DWORD hdc)
+{
+    (void) hdc;
+
+    process_unimplemented("CloseMetaFile");
+}
+
+DWORD WINAPI g32_CopyMetaFileA(DWORD hmfSrc, const char *lpszFile)
+{
+    (void) hmfSrc;
+    (void) lpszFile;
+
+    process_unimplemented("CopyMetaFileA");
+}
+
+BOOL WINAPI g32_DeleteMetaFile(DWORD hmf)
+{
+    (void) hmf;
+
+    process_unimplemented("DeleteMetaFile");
+}
+
+BOOL WINAPI g32_EnumMetaFile(DWORD hdc, DWORD hmf, DWORD lpMetaFunc, LONG lParam)
+{
+    (void) hdc;
+    (void) hmf;
+    (void) lpMetaFunc;
+    (void) lParam;
+
+    process_unimplemented("EnumMetaFile");
+}
+
+BOOL WINAPI g32_PlayMetaFile(DWORD hdc, DWORD hmf)
+{
+    (void) hdc;
+    (void) hmf;
+
+    process_unimplemented("PlayMetaFile");
+}
+
+BOOL WINAPI g32_PlayMetaFileRecord(DWORD hdc, void *lpHandletable, const void *lpMetaRecord,
+                                   DWORD nHandles)
+{
+    (void) hdc;
+    (void) lpHandletable;
+    (void) lpMetaRecord;
+    (void) nHandles;
+
+    process_unimplemented("PlayMetaFileRecord");
+}
+
 /* Escape's query of the others. */
 #define QUERYESCSUPPORT 8
 

@@ -167,7 +167,14 @@ extern "C" {
     X(SetTextJustification, 12, 408)                                                               \
     X(SetMapperFlags, 8, 391)                                                                      \
     X(Escape, 20, 197)                                                                             \
-    X(EnumFontFamiliesExA, 20, 187)
+    X(EnumFontFamiliesExA, 20, 187)                                                                \
+    X(CreateMetaFileA, 4, 156)                                                                     \
+    X(CloseMetaFile, 4, 122)                                                                       \
+    X(CopyMetaFileA, 8, 128)                                                                       \
+    X(DeleteMetaFile, 4, 174)                                                                      \
+    X(EnumMetaFile, 16, 194)                                                                       \
+    X(PlayMetaFile, 8, 337)                                                                        \
+    X(PlayMetaFileRecord, 16, 338)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

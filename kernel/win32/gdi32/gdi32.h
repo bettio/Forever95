@@ -292,7 +292,14 @@ _Static_assert(sizeof(BITMAPCOREHEADER) == 12, "BITMAPCOREHEADER is 12 bytes");
     X(SetTextJustification)                                                                        \
     X(SetMapperFlags)                                                                              \
     X(Escape)                                                                                      \
-    X(EnumFontFamiliesExA)
+    X(EnumFontFamiliesExA)                                                                         \
+    X(CreateMetaFileA)                                                                             \
+    X(CloseMetaFile)                                                                               \
+    X(CopyMetaFileA)                                                                               \
+    X(DeleteMetaFile)                                                                              \
+    X(EnumMetaFile)                                                                                \
+    X(PlayMetaFile)                                                                                \
+    X(PlayMetaFileRecord)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -401,6 +408,14 @@ LONG WINAPI g32_Escape(DWORD hdc, LONG nEscape, LONG cbInput, const void *lpvInD
                        void *lpvOutData);
 LONG WINAPI g32_EnumFontFamiliesExA(DWORD hdc, const void *lpLogfont, DWORD lpEnumFontFamExProc,
                                     LONG lParam, DWORD dwFlags);
+DWORD WINAPI g32_CreateMetaFileA(const char *lpszFile);
+DWORD WINAPI g32_CloseMetaFile(DWORD hdc);
+DWORD WINAPI g32_CopyMetaFileA(DWORD hmfSrc, const char *lpszFile);
+BOOL WINAPI g32_DeleteMetaFile(DWORD hmf);
+BOOL WINAPI g32_EnumMetaFile(DWORD hdc, DWORD hmf, DWORD lpMetaFunc, LONG lParam);
+BOOL WINAPI g32_PlayMetaFile(DWORD hdc, DWORD hmf);
+BOOL WINAPI g32_PlayMetaFileRecord(DWORD hdc, void *lpHandletable, const void *lpMetaRecord,
+                                   DWORD nHandles);
 LONG WINAPI g32_SetDIBitsToDevice(DWORD hdc, LONG XDest, LONG YDest, DWORD dwWidth, DWORD dwHeight,
                                   LONG XSrc, LONG YSrc, DWORD uStartScan, DWORD cScanLines,
                                   const void *lpvBits, const void *lpbmi, DWORD fuColorUse);

@@ -12610,6 +12610,29 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Metafiles are not built: their seven calls are traps until a program
+    # needs them (ADR-026), here CreateMetaFileA.
+    forever95_build_pe_fixture(
+        NAME app_metafile_trap
+        SOURCE app_metafile_trap.c
+        LIBRARIES gdi32_metafile_trap.def
+        PROFILE minimal
+        OUT_VARIABLE metafile_trap_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.metafile_trap
+        SUITE k32.exitprocess
+        APP "${metafile_trap_fixture}"
+        LABELS "gui;win32;negative"
+        EXPECT_FAILURE
+        EXPECT
+            "APP: entered"
+            "K32_UNIMPLEMENTED: CreateMetaFileA"
+            "CHECK: exit_code FAIL"
+        REJECT
+            "TEST_RESULT: PASS"
+            "APP_EXIT:")
+
     # MDI is not built: its three calls are traps until a program needs them
     # (ADR-026), here TranslateMDISysAccel.
     forever95_build_pe_fixture(
