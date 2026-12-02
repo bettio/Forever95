@@ -31,6 +31,10 @@ void *WINAPI CoTaskMemAlloc(ULONG cb);
 void WINAPI CoTaskMemFree(void *pv);
 HRESULT WINAPI CLSIDFromProgID(const OLECHAR *lpszProgID, CLSID *lpclsid);
 HRESULT WINAPI ProgIDFromCLSID(REFCLSID clsid, OLECHAR **lplpszProgID);
+HRESULT WINAPI CreateGenericComposite(IMoniker *pmkFirst, IMoniker *pmkRest,
+                                      IMoniker **ppmkComposite);
+HRESULT WINAPI GetRunningObjectTable(DWORD reserved, IRunningObjectTable **pprot);
+HRESULT WINAPI CoLockObjectExternal(IUnknown *pUnk, BOOL fLock, BOOL fLastUnlockReleases);
 
 extern const IID ole32_iid_unknown;
 extern const IID ole32_iid_class_factory;

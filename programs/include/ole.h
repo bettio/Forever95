@@ -376,6 +376,141 @@ struct IDataObject
     const IDataObjectVtbl *lpVtbl;
 };
 
+typedef struct IMoniker IMoniker;
+typedef struct IBindCtx IBindCtx;
+typedef struct IEnumMoniker IEnumMoniker;
+typedef struct IRunningObjectTable IRunningObjectTable;
+
+typedef struct IMonikerVtbl
+{
+    HRESULT(WINAPI *QueryInterface)(IMoniker *This, REFIID riid, void **ppvObject);
+    ULONG(WINAPI *AddRef)(IMoniker *This);
+    ULONG(WINAPI *Release)(IMoniker *This);
+    HRESULT(WINAPI *GetClassID)(IMoniker *This, CLSID *pClassID);
+    HRESULT(WINAPI *IsDirty)(IMoniker *This);
+    HRESULT(WINAPI *Load)(IMoniker *This, IStream *pStm);
+    HRESULT(WINAPI *Save)(IMoniker *This, IStream *pStm, BOOL fClearDirty);
+    HRESULT(WINAPI *GetSizeMax)(IMoniker *This, ULONGLONG *pcbSize);
+    HRESULT(WINAPI *BindToObject)(IMoniker *This, IBindCtx *pbc, IMoniker *pmkToLeft,
+                                  REFIID riidResult, void **ppvResult);
+    HRESULT(WINAPI *BindToStorage)(IMoniker *This, IBindCtx *pbc, IMoniker *pmkToLeft,
+                                   REFIID riid, void **ppvObj);
+    HRESULT(WINAPI *Reduce)(IMoniker *This, IBindCtx *pbc, DWORD dwReduceHowFar,
+                            IMoniker **ppmkToLeft, IMoniker **ppmkReduced);
+    HRESULT(WINAPI *ComposeWith)(IMoniker *This, IMoniker *pmkRight, BOOL fOnlyIfNotGeneric,
+                                 IMoniker **ppmkComposite);
+    HRESULT(WINAPI *Enum)(IMoniker *This, BOOL fForward, IEnumMoniker **ppenumMoniker);
+    HRESULT(WINAPI *IsEqual)(IMoniker *This, IMoniker *pmkOtherMoniker);
+    HRESULT(WINAPI *Hash)(IMoniker *This, DWORD *pdwHash);
+    HRESULT(WINAPI *IsRunning)(IMoniker *This, IBindCtx *pbc, IMoniker *pmkToLeft,
+                               IMoniker *pmkNewlyRunning);
+    HRESULT(WINAPI *GetTimeOfLastChange)(IMoniker *This, IBindCtx *pbc, IMoniker *pmkToLeft,
+                                         FILETIME *pFileTime);
+    HRESULT(WINAPI *Inverse)(IMoniker *This, IMoniker **ppmk);
+    HRESULT(WINAPI *CommonPrefixWith)(IMoniker *This, IMoniker *pmkOther, IMoniker **ppmkPrefix);
+    HRESULT(WINAPI *RelativePathTo)(IMoniker *This, IMoniker *pmkOther, IMoniker **ppmkRelPath);
+    HRESULT(WINAPI *GetDisplayName)(IMoniker *This, IBindCtx *pbc, IMoniker *pmkToLeft,
+                                    OLECHAR **ppszDisplayName);
+    HRESULT(WINAPI *ParseDisplayName)(IMoniker *This, IBindCtx *pbc, IMoniker *pmkToLeft,
+                                      OLECHAR *pszDisplayName, ULONG *pchEaten,
+                                      IMoniker **ppmkOut);
+    HRESULT(WINAPI *IsSystemMoniker)(IMoniker *This, DWORD *pdwMksys);
+} IMonikerVtbl;
+
+struct IMoniker
+{
+    const IMonikerVtbl *lpVtbl;
+};
+
+typedef struct IEnumMonikerVtbl
+{
+    HRESULT(WINAPI *QueryInterface)(IEnumMoniker *This, REFIID riid, void **ppvObject);
+    ULONG(WINAPI *AddRef)(IEnumMoniker *This);
+    ULONG(WINAPI *Release)(IEnumMoniker *This);
+    HRESULT(WINAPI *Next)(IEnumMoniker *This, ULONG celt, IMoniker **rgelt, ULONG *pceltFetched);
+    HRESULT(WINAPI *Skip)(IEnumMoniker *This, ULONG celt);
+    HRESULT(WINAPI *Reset)(IEnumMoniker *This);
+    HRESULT(WINAPI *Clone)(IEnumMoniker *This, IEnumMoniker **ppenum);
+} IEnumMonikerVtbl;
+
+struct IEnumMoniker
+{
+    const IEnumMonikerVtbl *lpVtbl;
+};
+
+typedef struct IRunningObjectTableVtbl
+{
+    HRESULT(WINAPI *QueryInterface)(IRunningObjectTable *This, REFIID riid, void **ppvObject);
+    ULONG(WINAPI *AddRef)(IRunningObjectTable *This);
+    ULONG(WINAPI *Release)(IRunningObjectTable *This);
+    HRESULT(WINAPI *Register)(IRunningObjectTable *This, DWORD grfFlags, IUnknown *punkObject,
+                              IMoniker *pmkObjectName, DWORD *pdwRegister);
+    HRESULT(WINAPI *Revoke)(IRunningObjectTable *This, DWORD dwRegister);
+    HRESULT(WINAPI *IsRunning)(IRunningObjectTable *This, IMoniker *pmkObjectName);
+    HRESULT(WINAPI *GetObject)(IRunningObjectTable *This, IMoniker *pmkObjectName,
+                               IUnknown **ppunkObject);
+    HRESULT(WINAPI *NoteChangeTime)(IRunningObjectTable *This, DWORD dwRegister,
+                                    FILETIME *pfiletime);
+    HRESULT(WINAPI *GetTimeOfLastChange)(IRunningObjectTable *This, IMoniker *pmkObjectName,
+                                         FILETIME *pfiletime);
+    HRESULT(WINAPI *EnumRunning)(IRunningObjectTable *This, IEnumMoniker **ppenumMoniker);
+} IRunningObjectTableVtbl;
+
+struct IRunningObjectTable
+{
+    const IRunningObjectTableVtbl *lpVtbl;
+};
+
+typedef struct BIND_OPTS
+{
+    DWORD cbStruct;
+    DWORD grfFlags;
+    DWORD grfMode;
+    DWORD dwTickCountDeadline;
+} BIND_OPTS;
+
+typedef struct IBindCtxVtbl
+{
+    HRESULT(WINAPI *QueryInterface)(IBindCtx *This, REFIID riid, void **ppvObject);
+    ULONG(WINAPI *AddRef)(IBindCtx *This);
+    ULONG(WINAPI *Release)(IBindCtx *This);
+    HRESULT(WINAPI *RegisterObjectBound)(IBindCtx *This, IUnknown *punk);
+    HRESULT(WINAPI *RevokeObjectBound)(IBindCtx *This, IUnknown *punk);
+    HRESULT(WINAPI *ReleaseBoundObjects)(IBindCtx *This);
+    HRESULT(WINAPI *SetBindOptions)(IBindCtx *This, BIND_OPTS *pbindopts);
+    HRESULT(WINAPI *GetBindOptions)(IBindCtx *This, BIND_OPTS *pbindopts);
+    HRESULT(WINAPI *GetRunningObjectTable)(IBindCtx *This, IRunningObjectTable **pprot);
+    HRESULT(WINAPI *RegisterObjectParam)(IBindCtx *This, OLECHAR *pszKey, IUnknown *punk);
+    HRESULT(WINAPI *GetObjectParam)(IBindCtx *This, OLECHAR *pszKey, IUnknown **ppunk);
+    HRESULT(WINAPI *EnumObjectParam)(IBindCtx *This, IUnknown **ppenum);
+    HRESULT(WINAPI *RevokeObjectParam)(IBindCtx *This, OLECHAR *pszKey);
+} IBindCtxVtbl;
+
+struct IBindCtx
+{
+    const IBindCtxVtbl *lpVtbl;
+};
+
+#define MKSYS_NONE 0UL
+#define MKSYS_GENERICCOMPOSITE 1UL
+#define MKSYS_FILEMONIKER 2UL
+#define MKSYS_ITEMMONIKER 4UL
+
+#define MK_S_REDUCED_TO_SELF ((HRESULT) 0x000401E2UL)
+#define MK_S_MONIKERALREADYREGISTERED ((HRESULT) 0x000401E7UL)
+#define MK_E_UNAVAILABLE ((HRESULT) 0x800401E3UL)
+#define MK_E_NOINVERSE ((HRESULT) 0x800401ECUL)
+#define MK_E_NOSTORAGE ((HRESULT) 0x800401EDUL)
+#define MK_E_NOPREFIX ((HRESULT) 0x800401EEUL)
+#define MK_E_SYNTAX ((HRESULT) 0x800401E4UL)
+#define MK_E_NOTBINDABLE ((HRESULT) 0x800401E8UL)
+#define MK_E_NEEDGENERIC ((HRESULT) 0x80040002UL)
+
+#define DRAGDROP_S_CANCEL ((HRESULT) 0x00040101UL)
+#define DRAGDROP_E_NOTREGISTERED ((HRESULT) 0x80040100UL)
+#define DRAGDROP_E_ALREADYREGISTERED ((HRESULT) 0x80040101UL)
+#define DRAGDROP_E_INVALIDHWND ((HRESULT) 0x80040102UL)
+
 static inline BOOL ole_guid_equal(const GUID *left, const GUID *right)
 {
     const BYTE *a = (const BYTE *) left;

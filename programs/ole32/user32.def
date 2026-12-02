@@ -16,3 +16,7 @@ RegisterClassA@4
 CreateWindowExA@48
 DestroyWindow@4
 DefWindowProcA@16
+IsWindow@4
+SetPropA@12
+GetPropA@8
+RemovePropA@8

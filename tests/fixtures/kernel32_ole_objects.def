@@ -1,0 +1,5 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+GlobalAlloc@8
+GetModuleHandleA@4
+ExitProcess@4

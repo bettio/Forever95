@@ -143,6 +143,7 @@
 #define OLE_MEMORY_SUITE "ole.memory"
 #define OLE_DATA_SUITE "ole.data"
 #define OLE_STORAGE_SUITE "ole.storage"
+#define OLE_OBJECTS_SUITE "ole.objects"
 
 #define K32_SYSCALL_SUITE "k32.syscall"
 #define K32_RING3_SUITE "k32.ring3"
@@ -3524,6 +3525,22 @@ static void run_seh_dispatch_checks(const SuiteContext *context)
         {"arguments", APP_SEHD_ARGUMENTS},
         {"chain_kept", APP_SEHD_CHAIN_KEPT},
         {"stack_balance", APP_SEHD_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+}
+
+/* ADR-251: monikers, the running object table, advise holders and drop targets. */
+static void run_ole_objects_checks(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"monikers", APP_OLE_OBJECTS_MONIKERS},
+        {"running_table", APP_OLE_OBJECTS_RUNNING_TABLE},
+        {"bind_context", APP_OLE_OBJECTS_BIND_CONTEXT},
+        {"ole_advise_holder", APP_OLE_OBJECTS_OLE_HOLDER},
+        {"data_advise_holder", APP_OLE_OBJECTS_DATA_HOLDER},
+        {"drop_target", APP_OLE_OBJECTS_DROP_TARGET},
+        {"running_state", APP_OLE_OBJECTS_RUNNING_STATE},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
@@ -10508,6 +10525,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_ole_data_checks(context);
     } else if (strcmp(name, OLE_STORAGE_SUITE) == 0) {
         run_ole_storage_checks(context);
+    } else if (strcmp(name, OLE_OBJECTS_SUITE) == 0) {
+        run_ole_objects_checks(context);
     } else if (strcmp(name, K32_RING3_SUITE) == 0) {
         run_ring3_checks(context);
     } else if (strcmp(name, PROCESS_ISOLATION_SUITE) == 0) {

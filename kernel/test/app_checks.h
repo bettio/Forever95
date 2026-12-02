@@ -174,6 +174,15 @@
 
 #define APP_OLE_CLIPS_READ 0x0001
 
+/* ole.objects: what OLE32 lends a server, monikers to running state (ADR-251). */
+#define APP_OLE_OBJECTS_MONIKERS 0x0001
+#define APP_OLE_OBJECTS_RUNNING_TABLE 0x0002
+#define APP_OLE_OBJECTS_BIND_CONTEXT 0x0004
+#define APP_OLE_OBJECTS_OLE_HOLDER 0x0008
+#define APP_OLE_OBJECTS_DATA_HOLDER 0x0010
+#define APP_OLE_OBJECTS_DROP_TARGET 0x0020
+#define APP_OLE_OBJECTS_RUNNING_STATE 0x0040
+
 /* pe.reloc, one bit per check the M17 program makes. */
 #define APP_RELOC_CODE 0x0001
 #define APP_RELOC_DATA 0x0002

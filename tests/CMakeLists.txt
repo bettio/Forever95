@@ -11216,6 +11216,40 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    forever95_build_pe_fixture(
+        NAME app_ole_objects
+        SOURCE app_ole_objects.c
+        DEF kernel32_ole_objects.def
+        LIBRARIES user32_ole_objects.def ole32_ole_objects.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_OLE_OBJECTS_FIXTURE)
+
+    # ADR-251: what OLE32 lends a server: file, item and composite monikers;
+    # the running object table, as MFC registers a document's file in it; a
+    # bind context; the two advise holders; a window's drop target; the
+    # running-state calls with and without IRunnableObject. DoDragDrop is a
+    # stub: it says so once and answers DRAGDROP_S_CANCEL.
+    forever95_add_qemu_test(
+        NAME ole.objects
+        APP "${FOREVER95_APP_OLE_OBJECTS_FIXTURE}"
+        LIBRARIES "${FOREVER95_OLE32_LIBRARY}"
+        LABELS "ole;dll;win32"
+        EXPECT
+            "APP: entered"
+            "CHECK: monikers PASS"
+            "CHECK: running_table PASS"
+            "CHECK: bind_context PASS"
+            "CHECK: ole_advise_holder PASS"
+            "CHECK: data_advise_holder PASS"
+            "CHECK: drop_target PASS"
+            "CHECK: running_state PASS"
+            "DLL_STUB: OLE32!DoDragDrop"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     # Every GUI operation declares the synchronization classes it may use,
     # and the gateway stops the kernel when one does something else: here a
     # query that blocks.

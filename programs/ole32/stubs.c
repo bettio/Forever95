@@ -25,17 +25,10 @@
     X(CoMarshalInterface, 6, E_NOTIMPL)                                                            \
     X(CoUnmarshalInterface, 3, E_NOTIMPL)                                                          \
     X(CreateAntiMoniker, 1, E_NOTIMPL)                                                             \
-    X(CreateBindCtx, 2, E_NOTIMPL)                                                                 \
-    X(CreateDataAdviseHolder, 1, E_NOTIMPL)                                                        \
     X(CreateDataCache, 4, E_NOTIMPL)                                                               \
-    X(CreateFileMoniker, 2, E_NOTIMPL)                                                             \
-    X(CreateGenericComposite, 3, E_NOTIMPL)                                                        \
-    X(CreateItemMoniker, 3, E_NOTIMPL)                                                             \
-    X(CreateOleAdviseHolder, 1, E_NOTIMPL)                                                         \
     X(CreatePointerMoniker, 2, E_NOTIMPL)                                                          \
-    X(DoDragDrop, 4, E_NOTIMPL)                                                                    \
+    X(DoDragDrop, 4, DRAGDROP_S_CANCEL)                                                            \
     X(GetClassFile, 2, E_NOTIMPL)                                                                  \
-    X(GetRunningObjectTable, 2, E_NOTIMPL)                                                         \
     X(MkParseDisplayName, 4, E_NOTIMPL)                                                            \
     X(MonikerCommonPrefixWith, 3, E_NOTIMPL)                                                       \
     X(MonikerRelativePathTo, 4, E_NOTIMPL)                                                         \
@@ -55,24 +48,17 @@
     X(OleDraw, 4, E_NOTIMPL)                                                                       \
     X(OleGetIconOfClass, 3, 0)                                                                     \
     X(OleGetIconOfFile, 2, 0)                                                                      \
-    X(OleIsRunning, 1, 0)                                                                          \
     X(OleLoad, 4, E_NOTIMPL)                                                                       \
     X(OleLoadFromStream, 3, E_NOTIMPL)                                                             \
-    X(OleLockRunning, 3, E_NOTIMPL)                                                                \
     X(OleMetafilePictFromIconAndLabel, 4, 0)                                                       \
-    X(OleNoteObjectVisible, 2, E_NOTIMPL)                                                          \
     X(OleQueryCreateFromData, 1, E_NOTIMPL)                                                        \
     X(OleQueryLinkFromData, 1, E_NOTIMPL)                                                          \
     X(OleRegEnumFormatEtc, 3, E_NOTIMPL)                                                           \
     X(OleRegEnumVerbs, 2, E_NOTIMPL)                                                               \
-    X(OleRun, 1, E_NOTIMPL)                                                                        \
     X(OleSave, 3, E_NOTIMPL)                                                                       \
     X(OleSaveToStream, 2, E_NOTIMPL)                                                               \
-    X(OleSetContainedObject, 2, E_NOTIMPL)                                                         \
     X(OleSetMenuDescriptor, 5, E_NOTIMPL)                                                          \
     X(OleTranslateAccelerator, 3, E_NOTIMPL)                                                       \
-    X(RegisterDragDrop, 2, E_NOTIMPL)                                                              \
-    X(RevokeDragDrop, 1, E_NOTIMPL)                                                                \
     X(StgCreateDocfile, 4, E_NOTIMPL)                                                              \
     X(StgIsStorageFile, 1, E_NOTIMPL)                                                              \
     X(StgOpenStorage, 6, E_NOTIMPL)                                                                \

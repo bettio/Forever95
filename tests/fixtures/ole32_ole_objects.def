@@ -1,0 +1,20 @@
+LIBRARY OLE32.DLL
+EXPORTS
+OleInitialize@4
+OleUninitialize@0
+CoTaskMemFree@4
+CreateFileMoniker@8
+CreateItemMoniker@12
+CreateGenericComposite@12
+GetRunningObjectTable@8
+CreateBindCtx@8
+CreateOleAdviseHolder@4
+CreateDataAdviseHolder@4
+RegisterDragDrop@8
+RevokeDragDrop@4
+DoDragDrop@16
+OleIsRunning@4
+OleRun@4
+OleLockRunning@12
+OleSetContainedObject@8
+OleNoteObjectVisible@8
