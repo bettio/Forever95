@@ -81,6 +81,8 @@ __declspec(dllimport) int __stdcall SetTextJustification(void *hdc, int nBreakEx
 __declspec(dllimport) unsigned long __stdcall SetMapperFlags(void *hdc, unsigned long dwFlag);
 __declspec(dllimport) int __stdcall Escape(void *hdc, int nEscape, int cbInput, const void *lpvInData,
                                            void *lpvOutData);
+__declspec(dllimport) int __stdcall EnumFontFamiliesExA(void *hdc, const void *lpLogfont, void *proc,
+                                                        long lParam, unsigned long dwFlags);
 
 #define WHITENESS 0x00FF0062UL
 #define BLACK 0x000000UL
@@ -273,9 +275,87 @@ static void check_text_space(void)
     canvas_close();
 }
 
+/* An ENUMLOGFONTEXA: the LOGFONTA, then the full name, style and script. */
+typedef struct
+{
+    unsigned char logfont[60];
+    char full_name[64];
+    char style[32];
+    char script[32];
+} ENUMLOGFONTEXA;
+
+static unsigned long fonts_heard;
+static unsigned long fonts_wrong;
+static unsigned long western_heard;
+
+static int __stdcall font_heard(const ENUMLOGFONTEXA *font, const void *metric,
+                                unsigned long type, long wanted)
+{
+    (void) metric;
+    (void) type;
+
+    fonts_heard++;
+    if (wanted >= 0 && font->logfont[23] != (unsigned char) wanted) {
+        fonts_wrong++;
+    }
+    if (font->logfont[23] == 0 && app_text_equal(font->script, "Western")) {
+        western_heard++;
+    }
+
+    return 1;
+}
+
+static int __stdcall font_first(const ENUMLOGFONTEXA *font, const void *metric,
+                                unsigned long type, long wanted)
+{
+    (void) font;
+    (void) metric;
+    (void) type;
+    (void) wanted;
+
+    fonts_heard++;
+
+    return 0;
+}
+
+/*
+ * Every face in every character set with DEFAULT_CHARSET, the ANSI ones
+ * named Western; only the OEM faces with OEM_CHARSET; a callback answering 0
+ * stops it.
+ */
+static void check_enum_fonts(void)
+{
+    static unsigned char logfont[60];
+    unsigned long every;
+    int stopped;
+
+    canvas_open();
+    logfont[23] = 1;
+    fonts_heard = fonts_wrong = western_heard = 0;
+    CALL(EnumFontFamiliesExA(canvas, logfont, (void *) font_heard, -1, 0));
+    every = fonts_heard;
+
+    logfont[23] = 255;
+    fonts_heard = fonts_wrong = 0;
+    CALL(EnumFontFamiliesExA(canvas, logfont, (void *) font_heard, 255, 0));
+
+    if (every >= 2 && western_heard >= 1 && fonts_heard >= 1 && fonts_heard < every &&
+        fonts_wrong == 0) {
+        logfont[23] = 1;
+        fonts_heard = 0;
+        CALL(stopped = EnumFontFamiliesExA(canvas, logfont, (void *) font_first, 0, 0));
+        if (stopped == 0 && fonts_heard == 1) {
+            checks |= APP_GUI_GDIS_ENUM_FONTS;
+        }
+    }
+    canvas_close();
+}
+
 void mainCRTStartup(void)
 {
     CALL(screen = GetDC(0));
+
+    check_enum_fonts();
 
     check_mapping();
     check_text_space();

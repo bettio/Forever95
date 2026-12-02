@@ -291,7 +291,8 @@ _Static_assert(sizeof(BITMAPCOREHEADER) == 12, "BITMAPCOREHEADER is 12 bytes");
     X(SetTextCharacterExtra)                                                                       \
     X(SetTextJustification)                                                                        \
     X(SetMapperFlags)                                                                              \
-    X(Escape)
+    X(Escape)                                                                                      \
+    X(EnumFontFamiliesExA)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -398,6 +399,8 @@ BOOL WINAPI g32_SetTextJustification(DWORD hdc, LONG nBreakExtra, LONG nBreakCou
 DWORD WINAPI g32_SetMapperFlags(DWORD hdc, DWORD dwFlag);
 LONG WINAPI g32_Escape(DWORD hdc, LONG nEscape, LONG cbInput, const void *lpvInData,
                        void *lpvOutData);
+LONG WINAPI g32_EnumFontFamiliesExA(DWORD hdc, const void *lpLogfont, DWORD lpEnumFontFamExProc,
+                                    LONG lParam, DWORD dwFlags);
 LONG WINAPI g32_SetDIBitsToDevice(DWORD hdc, LONG XDest, LONG YDest, DWORD dwWidth, DWORD dwHeight,
                                   LONG XSrc, LONG YSrc, DWORD uStartScan, DWORD cScanLines,
                                   const void *lpvBits, const void *lpbmi, DWORD fuColorUse);

@@ -211,7 +211,7 @@ bool process_call_user_with(uint32_t eip, const uint32_t *arguments, size_t coun
         panic("a call into the program was due outside the syscall gate");
     }
 
-    if (count > PROCESS_CALL_USER_ARGUMENTS || payload_size > PROCESS_CALL_USER_PAYLOAD ||
+    if (count > PROCESS_CALL_USER_ARGUMENTS || payload_size > PROCESS_CALL_USER_PAYLOAD_MAX ||
         (payload != NULL && payload_argument >= count)) {
         panic("a call into the program was given too much to pass");
     }

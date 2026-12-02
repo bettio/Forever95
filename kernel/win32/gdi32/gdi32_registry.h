@@ -166,7 +166,8 @@ extern "C" {
     X(SetTextCharacterExtra, 8, 406)                                                               \
     X(SetTextJustification, 12, 408)                                                               \
     X(SetMapperFlags, 8, 391)                                                                      \
-    X(Escape, 20, 197)
+    X(Escape, 20, 197)                                                                             \
+    X(EnumFontFamiliesExA, 20, 187)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

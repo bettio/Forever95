@@ -12602,6 +12602,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_gdis_char_extra PASS"
             "CHECK: gui_gdis_justification PASS"
             "CHECK: gui_gdis_mapper_escape PASS"
+            "CHECK: gui_gdis_enum_fonts PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

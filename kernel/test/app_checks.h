@@ -1252,6 +1252,7 @@
 #define APP_GUI_GDIS_CHAR_EXTRA 0x0040
 #define APP_GUI_GDIS_JUSTIFICATION 0x0080
 #define APP_GUI_GDIS_MAPPER_ESCAPE 0x0100
+#define APP_GUI_GDIS_ENUM_FONTS 0x0200
 
 /* gui.gray, one bit per check the GrayStringA program makes (C1, Q43USER's answers). */
 #define APP_GUI_GRAY_MEASURED 0x0001

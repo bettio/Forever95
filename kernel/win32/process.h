@@ -616,11 +616,14 @@ bool process_copy_out(void *pointer, const void *src, uint32_t size);
 /* The most arguments process_call_user passes: DllMain's three, or a WndProc's four. */
 #define PROCESS_CALL_USER_ARGUMENTS 8
 
+/* The text buffer WM_GETTEXT is sent with, and the longest text passed so. */
+#define PROCESS_CALL_USER_PAYLOAD 256U
+
 /*
  * The largest structure process_call_user_with places on the program's stack:
- * the 256-byte text buffer WM_GETTEXT is sent with.
+ * EnumFontFamiliesExA's ENUMLOGFONTEXA and NEWTEXTMETRICEXA take 284 bytes.
  */
-#define PROCESS_CALL_USER_PAYLOAD 256U
+#define PROCESS_CALL_USER_PAYLOAD_MAX 512U
 
 /**
  * @brief Call a __stdcall function of the program from inside the gate
@@ -646,7 +649,7 @@ bool process_call_user(uint32_t eip, const uint32_t *arguments, size_t count, ui
  * the program sees it at. The copy is the caller's to read back, through that
  * address, until it next calls into the program (documents/02 §13).
  *
- * @param payload The structure, at most PROCESS_CALL_USER_PAYLOAD bytes
+ * @param payload The structure, at most PROCESS_CALL_USER_PAYLOAD_MAX bytes
  * @param payload_size Its size
  * @param payload_argument Which argument becomes its address
  * @param[out] payload_address_out Receives that address, or may be NULL

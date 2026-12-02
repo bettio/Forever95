@@ -28,3 +28,4 @@ SetTextCharacterExtra@8
 SetTextJustification@12
 SetMapperFlags@8
 Escape@20
+EnumFontFamiliesExA@20

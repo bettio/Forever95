@@ -661,6 +661,99 @@ LONG WINAPI g32_EnumFontFamiliesA(DWORD hdc, const char *lpszFamily, DWORD lpEnu
     return answer;
 }
 
+/* What EnumFontFamiliesExA hands each callback: an ENUMLOGFONTEXA, then a NEWTEXTMETRICEXA. */
+#define ENUM_LOGFONT_EX_SIZE 188U
+#define ENUM_SCRIPT_OFFSET 156U
+#define NEW_TEXT_METRIC_EX_SIZE 96U
+#define DEFAULT_CHARSET 1U
+#define OEM_CHARSET 255U
+#define SYMBOL_CHARSET 2U
+
+static uint8_t enum_ex_payload[ENUM_LOGFONT_EX_SIZE + NEW_TEXT_METRIC_EX_SIZE];
+
+/* elfScript's name for a character set (PROVISIONAL: Windows 95's words, Q100GDI). */
+static const char *script_of(uint8_t charset)
+{
+    if (charset == OEM_CHARSET) {
+        return "OEM/DOS";
+    }
+    if (charset == SYMBOL_CHARSET) {
+        return "Symbol";
+    }
+
+    return "Western";
+}
+
+/*
+ * EnumFontFamiliesA's walk with the LOGFONTA's character set as a filter,
+ * DEFAULT_CHARSET for every one, and the longer ENUMLOGFONTEXA, its script
+ * named, and NEWTEXTMETRICEXA, an empty signature after it, for raster faces
+ * (ADR-250, PROVISIONAL: Q100GDI). The flags are reserved.
+ */
+LONG WINAPI g32_EnumFontFamiliesExA(DWORD hdc, const void *lpLogfont, DWORD lpEnumFontFamExProc,
+                                    LONG lParam, DWORD dwFlags)
+{
+    GuiCall call;
+    uint8_t asked[GUI_LOGFONT_SIZE];
+    char family[GUI_FONT_FACE_SIZE];
+    LONG answer = 1;
+
+    (void) dwFlags;
+    if (!process_copy_in(asked, lpLogfont, sizeof(asked))) {
+        return 0;
+    }
+    memcpy(family, asked + 28, sizeof(family) < 32U ? sizeof(family) : 32U);
+    family[sizeof(family) - 1U] = '\0';
+
+    bool named = family[0] != '\0';
+    uint8_t charset = asked[23];
+
+    gui_gateway_enter(&call, GuiOpEnumFonts);
+
+    if (gdi32_own_dc(&call, hdc) == NULL) {
+        gui_gateway_leave(&call);
+        return 0;
+    }
+
+    for (uint32_t index = 0; index < gfx_font_count(); index++) {
+        const GfxFont *font = gfx_font_at(index);
+        bool earlier = false;
+
+        for (uint32_t before = 0; !named && before < index; before++) {
+            earlier = earlier || face_is(gfx_font_at(before), font->face);
+        }
+        if ((named ? !face_is(font, family) : earlier) ||
+            (charset != DEFAULT_CHARSET && font->charset != charset)) {
+            continue;
+        }
+
+        uint32_t address = process_call_user_payload_address(sizeof(enum_ex_payload));
+        uint32_t arguments[4] = {0, address + ENUM_LOGFONT_EX_SIZE, RASTER_FONTTYPE,
+                                 (uint32_t) lParam};
+        uint32_t result = 0;
+        const char *script = script_of(font->charset);
+
+        describe_strike(font);
+        memset(enum_ex_payload, 0, sizeof(enum_ex_payload));
+        memcpy(enum_ex_payload, enum_payload, ENUM_LOGFONT_SIZE);
+        memcpy(enum_ex_payload + ENUM_SCRIPT_OFFSET, script, strlen(script));
+        memcpy(enum_ex_payload + ENUM_LOGFONT_EX_SIZE, enum_payload + ENUM_LOGFONT_SIZE,
+               NEW_TEXT_METRIC_SIZE);
+        if (!gui_gateway_call_back(&call, lpEnumFontFamExProc, arguments, enum_ex_payload,
+                                   sizeof(enum_ex_payload), 0, NULL, &result)) {
+            process_abort("font enumeration depth");
+        }
+        answer = (LONG) result;
+        if (result == 0) {
+            break;
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return answer;
+}
+
 /*
  * What the screen is, for any DC on it, a memory DC included: its size, its
  * depth, one plane and 96 dots per inch (Q06METR; the reference machine's
