@@ -11021,6 +11021,31 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Compressed DIBs, as Paint's tool strip is one: RLE8 through SetDIBits and
+    # RLE4 through StretchDIBits, read back; no DIB section takes either.
+    forever95_build_pe_fixture(
+        NAME app_gui_dib_rle
+        SOURCE app_gui_dib_rle.c
+        DEF kernel32_gui_dib_rle.def
+        LIBRARIES user32_gui_dib_rle.def gdi32_gui_dib_rle.def
+        PROFILE minimal
+        OUT_VARIABLE gui_dib_rle_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.dib_rle
+        APP "${gui_dib_rle_fixture}"
+        LABELS "gui;gfx;win32"
+        EXPECT
+            "APP: entered"
+            "CHECK: rle_set_dibits PASS"
+            "CHECK: rle_stretch PASS"
+            "CHECK: rle_no_section PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Our OLE DLLs in ring 3 (ADR-251), on GUI kernels only: OLE32 imports USER32.
     forever95_build_pe_fixture(
         NAME app_ole_init

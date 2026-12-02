@@ -848,8 +848,34 @@ static void test_card_back_span(void)
     host_expect("and its rows 96 to 62", rows_match && covered == 96);
 }
 
+/* RLE8 and RLE4 streams: runs, absolute runs and their padding, the escapes, the clipping. */
+static void test_rle(void)
+{
+    static const uint8_t stream8[] = {3, 5, 0, 0, 0, 3, 1, 2, 3, 0, 0, 2, 0, 1, 2, 7, 0, 1};
+    static const uint8_t rows8[] = {5, 5, 5, 0, 1, 2, 3, 0, 0, 0, 0, 7};
+    static const uint8_t stream4[] = {5, 0x12, 0, 0, 0, 3, 0x34, 0x50, 0, 1};
+    static const uint8_t rows4[] = {0x12, 0x12, 0x10, 0x00, 0x34, 0x50, 0x00, 0x00};
+    static const uint8_t cut_run[] = {3};
+    static const uint8_t cut_absolute[] = {0, 5, 1, 2};
+    uint8_t out[12];
+
+    memset(out, 0, sizeof(out));
+    host_expect("RLE8 decodes", gfx_rle_decode(stream8, sizeof(stream8), 8, 4, 3, out, 4));
+    host_expect("RLE8's rows, bottom first", memcmp(out, rows8, sizeof(rows8)) == 0);
+
+    memset(out, 0, sizeof(out));
+    host_expect("RLE4 decodes", gfx_rle_decode(stream4, sizeof(stream4), 4, 5, 2, out, 4));
+    host_expect("RLE4's rows, high nibble first", memcmp(out, rows4, sizeof(rows4)) == 0);
+
+    host_expect("a stream cut inside a run is refused",
+                !gfx_rle_decode(cut_run, sizeof(cut_run), 8, 4, 3, out, 4));
+    host_expect("one cut inside an absolute run too",
+                !gfx_rle_decode(cut_absolute, sizeof(cut_absolute), 8, 4, 3, out, 4));
+}
+
 void test_gfx_bitmap(void)
 {
+    test_rle();
     load_trace();
     host_expect("Q34BMP's trace is there", trace_count > 400);
     if (trace_count == 0) {

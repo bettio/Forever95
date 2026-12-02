@@ -240,6 +240,7 @@
 #define GUI_REGEDIT_SUITE "gui.regedit"
 #define GUI_DESTROY_FAMILY_SUITE "gui.destroy_family"
 #define GUI_PLACEMENT_SUITE "gui.placement"
+#define GUI_DIB_RLE_SUITE "gui.dib_rle"
 #define USER_END_SESSION_SUITE "user.end_session"
 #define GUI_SHELL_EXECUTE_SUITE "gui.shell_execute"
 #define GUI_FOLDER_KEYS_SUITE "gui.folder_keys"
@@ -4681,6 +4682,18 @@ static void run_gui_regedit_checks(const SuiteContext *context)
 
     run_volume_checks(context, regedit_checks, sizeof(regedit_checks) / sizeof(regedit_checks[0]),
                       2, false);
+}
+
+/* Compressed DIBs, RLE8 and RLE4, as Paint's tool strip is one. */
+static void run_gui_dib_rle_checks(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"rle_set_dibits", APP_GUI_RLE_SET_DIBITS},
+        {"rle_stretch", APP_GUI_RLE_STRETCH},
+        {"rle_no_section", APP_GUI_RLE_NO_SECTION},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
 }
 
 /* SetWindowPlacement with a normal rectangle off the work area, as Paint places its frame. */
@@ -10900,6 +10913,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_destroy_family_checks(context);
     } else if (strcmp(name, GUI_PLACEMENT_SUITE) == 0) {
         run_gui_placement_checks(context);
+    } else if (strcmp(name, GUI_DIB_RLE_SUITE) == 0) {
+        run_gui_dib_rle_checks(context);
     } else if (strcmp(name, GUI_SHELL_EXECUTE_SUITE) == 0) {
         run_gui_shell_execute_checks(context);
     } else if (strcmp(name, GUI_FOLDER_KEYS_SUITE) == 0) {

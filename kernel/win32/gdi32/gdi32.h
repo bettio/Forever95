@@ -133,6 +133,8 @@ typedef struct
 _Static_assert(sizeof(BITMAPCOREHEADER) == 12, "BITMAPCOREHEADER is 12 bytes");
 
 #define BI_RGB 0U
+#define BI_RLE8 1U
+#define BI_RLE4 2U
 #define BI_BITFIELDS 3U
 #define DIB_RGB_COLORS 0U
 #define DIB_PAL_COLORS 1U

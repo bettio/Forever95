@@ -1,0 +1,11 @@
+LIBRARY GDI32.dll
+EXPORTS
+CreateCompatibleDC@4
+CreateCompatibleBitmap@12
+SelectObject@8
+GetPixel@12
+DeleteDC@4
+DeleteObject@4
+SetDIBits@28
+StretchDIBits@52
+CreateDIBSection@24

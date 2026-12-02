@@ -13,6 +13,8 @@
 #include "gui_region.h"
 #include "irq.h"
 #include "libk.h"
+#include "phys.h"
+#include "physmap.h"
 #include "process.h"
 #include "user32_internal.h"
 
@@ -38,6 +40,9 @@ typedef struct Dib
     uint32_t stride;
     uint32_t colors;
     gfx_fields_t fields;
+    /* BI_RLE8 or BI_RLE4 for a compressed DIB, whose stream is image_size bytes; else BI_RGB. */
+    uint32_t compression;
+    uint32_t image_size;
     /* Where the colour table ends, which is where a packed DIB's bits start. */
     uint32_t header_bytes;
     GfxColor table[GFX_DIB_TABLE_MAX];
@@ -45,6 +50,10 @@ typedef struct Dib
 
 static Dib dib;
 static uint8_t row[DIB_ROW_MAX];
+
+/* A compressed DIB's rows, decoded once for the call that reads them (dib_unpack, dib_done). */
+static PhysRange unpacked_range;
+static const uint8_t *unpacked;
 
 static GuiGdiObjects *objects(void)
 {
@@ -153,6 +162,7 @@ static bool dib_read_core(const void *info, uint32_t usage, Dib *out)
     }
 
     out->fields = GfxFieldsNone;
+    out->compression = BI_RGB;
     out->width = core.bcWidth;
     out->top_down = false;
     out->height = core.bcHeight;
@@ -189,10 +199,19 @@ static bool dib_read(const void *info, uint32_t usage, Dib *out)
     }
 
     out->fields = GfxFieldsNone;
+    out->compression = BI_RGB;
     if (header.biCompression == BI_BITFIELDS) {
         if (!dib_fields(info, header.biSize, header.biBitCount, &out->fields)) {
             return false;
         }
+    } else if ((header.biCompression == BI_RLE8 && header.biBitCount == 8U) ||
+               (header.biCompression == BI_RLE4 && header.biBitCount == 4U)) {
+        /* A compressed DIB is bottom up, and says how long its stream is. */
+        if (header.biHeight < 0 || header.biSizeImage == 0) {
+            return false;
+        }
+        out->compression = header.biCompression;
+        out->image_size = header.biSizeImage;
     } else if (header.biCompression != BI_RGB) {
         return false;
     }
@@ -229,9 +248,67 @@ static GfxRowFormat dib_format(const Dib *source)
     return format;
 }
 
+/*
+ * A compressed DIB's stream read in and decoded into rows as BI_RGB holds
+ * them, in frames taken until dib_done; nothing to do for any other DIB. A
+ * stream that cannot be read, or that ends inside a run, answers false
+ * (PROVISIONAL: Windows 95 may draw what it decoded until then).
+ */
+static bool dib_unpack(const Dib *source, const void *bits)
+{
+    VmSpace *space = process_space();
+    uint32_t rows_size = source->stride * source->height;
+
+    if (source->compression == BI_RGB) {
+        return true;
+    }
+    if (space == NULL || source->image_size > UINT32_MAX - rows_size ||
+        phys_allocate_aligned_range(space->allocator, rows_size + source->image_size,
+                                    PHYS_FRAME_SIZE, &unpacked_range) != PhysOk) {
+        return false;
+    }
+
+    uint8_t *rows = phys_to_virt(unpacked_range.base);
+    uint8_t *stream = rows + rows_size;
+    bool decoded = process_copy_in(stream, bits, source->image_size);
+
+    if (decoded) {
+        irq_window_enter();
+        memset(rows, 0, rows_size);
+        decoded = gfx_rle_decode(stream, source->image_size, source->bits, source->width,
+                                 source->height, rows, source->stride);
+        irq_window_leave();
+    }
+    if (!decoded) {
+        phys_release_range(space->allocator, unpacked_range);
+        return false;
+    }
+    unpacked = rows;
+
+    return true;
+}
+
+static void dib_done(void)
+{
+    VmSpace *space = process_space();
+
+    if (unpacked != NULL && space != NULL) {
+        phys_release_range(space->allocator, unpacked_range);
+    }
+    unpacked = NULL;
+}
+
 /* Scan @p scan of a DIB's bits, which counts up from the bottom row of a bottom-up one. */
 static bool dib_scan(const Dib *source, const void *bits, uint32_t scan)
 {
+    if (source->compression != BI_RGB) {
+        if (unpacked == NULL) {
+            return false;
+        }
+        memcpy(row, unpacked + scan * source->stride, source->stride);
+        return true;
+    }
+
     return process_copy_in(row, (const uint8_t *) bits + scan * source->stride, source->stride);
 }
 
@@ -250,7 +327,11 @@ static bool dib_surface(const Dib *source, const void *bits, uint32_t first, uin
 {
     GfxRowFormat format = dib_format(source);
 
+    if (!dib_unpack(source, bits)) {
+        return false;
+    }
     if (!user32_scratch(source->width, source->height, range_out, surface_out)) {
+        dib_done();
         return false;
     }
     irq_window_enter();
@@ -267,6 +348,7 @@ static bool dib_surface(const Dib *source, const void *bits, uint32_t first, uin
         }
     }
     irq_window_leave();
+    dib_done();
 
     return true;
 }
@@ -1130,7 +1212,7 @@ DWORD WINAPI g32_CreateDIBSection(DWORD hdc, const void *pbmi, DWORD iUsage, DWO
     gui_gateway_enter(&call, GuiOpGdiObject);
 
     if ((hdc == 0 || gdi32_own_dc(&call, hdc) != NULL) && hSection == 0 &&
-        dib_read(pbmi, iUsage, &dib) &&
+        dib_read(pbmi, iUsage, &dib) && dib.compression == BI_RGB &&
         user32_bitmap_section_memory(dib.stride * dib.height, &address)) {
         GuiGdiBitmapInfo info;
 
@@ -1334,7 +1416,7 @@ LONG WINAPI g32_SetDIBits(DWORD hdc, DWORD hbmp, DWORD uStartScan, DWORD cScanLi
 
     if (bitmap_info(hbmp, &object) && user32_bitmap_surface(hbmp, &surface) &&
         dib_read(lpbmi, fuColorUse, &dib) && dib.width == object.bitmap.width &&
-        dib.height <= object.bitmap.height) {
+        dib.height <= object.bitmap.height && dib_unpack(&dib, lpvBits)) {
         const GuiGdiBitmapInfo *info = &object.bitmap;
         GfxRowFormat format = dib_format(&dib);
         uint32_t top = info->height;
@@ -1359,6 +1441,7 @@ LONG WINAPI g32_SetDIBits(DWORD hdc, DWORD hbmp, DWORD uStartScan, DWORD cScanLi
             user32_bitmap_settle(
                 hbmp, gfx_rect(0, (int32_t) top, (int32_t) info->width, (int32_t) bottom));
         }
+        dib_done();
     }
 
     gui_gateway_leave(&call);
@@ -1634,7 +1717,8 @@ uint32_t gdi32_bitmap_from_packed(uint32_t pid, const void *packed)
     GfxSurface surface;
     GuiGdiBitmapInfo info;
 
-    if (!dib_read(packed, DIB_RGB_COLORS, &dib)) {
+    if (!dib_read(packed, DIB_RGB_COLORS, &dib) ||
+        !dib_unpack(&dib, (const uint8_t *) packed + dib.header_bytes)) {
         return 0;
     }
     bool black_and_white = dib.bits == 1U && dib.colors >= 2U && dib.table[0] == GFX_RGB(0, 0, 0) &&
@@ -1647,6 +1731,7 @@ uint32_t gdi32_bitmap_from_packed(uint32_t pid, const void *packed)
     GfxRowFormat format = dib_format(&dib);
 
     if (handle == 0 || !user32_bitmap_surface(handle, &surface)) {
+        dib_done();
         return handle;
     }
     for (uint32_t scan = 0; scan < dib.height; scan++) {
@@ -1661,6 +1746,7 @@ uint32_t gdi32_bitmap_from_packed(uint32_t pid, const void *packed)
         }
     }
     user32_bitmap_settle(handle, gfx_surface_bounds(&surface));
+    dib_done();
 
     return handle;
 }

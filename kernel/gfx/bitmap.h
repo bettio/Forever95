@@ -229,6 +229,20 @@ uint32_t gfx_ddb_stride(uint32_t width, uint32_t bits);
  */
 uint32_t gfx_dib_stride(uint32_t width, uint32_t bits);
 
+/**
+ * @brief A BI_RLE8 (@p bits 8) or BI_RLE4 (@p bits 4) stream decoded into a
+ *        DIB's rows, bottom row first, @p stride bytes each, as BI_RGB holds them
+ *
+ * Runs of one index (two, alternating, for RLE4), runs of indexes given one
+ * by one and padded to a WORD, and the escapes: end of line, end of bitmap,
+ * and a move right and up. Pixels past the width or rows past the height
+ * are dropped; what the stream never sets is left as @p out holds it.
+ *
+ * @return false when the stream ends inside a run or an escape
+ */
+bool gfx_rle_decode(const uint8_t *in, uint32_t in_size, uint32_t bits, uint32_t width,
+                    uint32_t height, uint8_t *out, uint32_t stride);
+
 /*
  * The channel masks a BI_BITFIELDS DIB may give: Windows 95 takes 5-6-5 and
  * 5-5-5 at 16 bits and 8-8-8 at 32 (red highest), and refuses any other

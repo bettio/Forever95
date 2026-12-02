@@ -402,6 +402,77 @@ uint32_t gfx_dib_stride(uint32_t width, uint32_t bits)
     return ((width * bits + 31U) / 32U) * 4U;
 }
 
+/* A pixel set in a decoded RLE row, if it is inside the bitmap. */
+static void rle_put(uint8_t *out, uint32_t stride, uint32_t bits, uint32_t width, uint32_t height,
+                    uint32_t x, uint32_t y, uint32_t index)
+{
+    uint8_t *at;
+
+    if (x >= width || y >= height) {
+        return;
+    }
+    if (bits == 8U) {
+        out[y * stride + x] = (uint8_t) index;
+        return;
+    }
+    at = &out[y * stride + x / 2U];
+    *at = (x & 1U) == 0 ? (uint8_t) ((*at & 0x0FU) | (index << 4))
+                        : (uint8_t) ((*at & 0xF0U) | (index & 0x0FU));
+}
+
+bool gfx_rle_decode(const uint8_t *in, uint32_t in_size, uint32_t bits, uint32_t width,
+                    uint32_t height, uint8_t *out, uint32_t stride)
+{
+    uint32_t at = 0;
+    uint32_t x = 0;
+    uint32_t y = 0;
+
+    while (at + 2U <= in_size) {
+        uint32_t count = in[at];
+        uint32_t value = in[at + 1U];
+
+        at += 2U;
+        if (count != 0) {
+            for (uint32_t index = 0; index < count; index++) {
+                uint32_t pixel = bits == 8U          ? value
+                                 : (index & 1U) == 0 ? value >> 4
+                                                     : value & 0x0FU;
+
+                rle_put(out, stride, bits, width, height, x++, y, pixel);
+            }
+        } else if (value == 0) {
+            x = 0;
+            y++;
+        } else if (value == 1) {
+            return true;
+        } else if (value == 2) {
+            if (at + 2U > in_size) {
+                return false;
+            }
+            x += in[at];
+            y += in[at + 1U];
+            at += 2U;
+        } else {
+            uint32_t bytes = bits == 8U ? value : (value + 1U) / 2U;
+
+            if (at + bytes > in_size) {
+                return false;
+            }
+            for (uint32_t index = 0; index < value; index++) {
+                uint32_t pixel = bits == 8U          ? in[at + index]
+                                 : (index & 1U) == 0 ? in[at + index / 2U] >> 4
+                                                     : in[at + index / 2U] & 0x0FU;
+
+                rle_put(out, stride, bits, width, height, x++, y, pixel);
+            }
+            at += (bytes + 1U) & ~1U;
+        }
+    }
+
+    /* A stream may end with its last line rather than an end of bitmap. */
+    return at == in_size;
+}
+
 static uint32_t expand_five(uint32_t value)
 {
     return value == 31U ? 255U : value << 3;

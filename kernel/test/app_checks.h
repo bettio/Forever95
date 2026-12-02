@@ -205,6 +205,11 @@
 #define APP_GUI_PLACEMENT_FAR 0x0002
 #define APP_GUI_PLACEMENT_KEPT 0x0004
 
+/* gui.dib_rle: compressed DIBs, as Paint's tool strip is one. */
+#define APP_GUI_RLE_SET_DIBITS 0x0001
+#define APP_GUI_RLE_STRETCH 0x0002
+#define APP_GUI_RLE_NO_SECTION 0x0004
+
 /* pe.reloc, one bit per check the M17 program makes. */
 #define APP_RELOC_CODE 0x0001
 #define APP_RELOC_DATA 0x0002
