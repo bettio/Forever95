@@ -115,6 +115,15 @@ void gfx_draw_polygon(GfxSurface *surface, const GfxRect *clip, const GfxPoint *
                       uint32_t count, const GfxShapeStyle *style);
 
 /**
+ * @brief The runs of pixels a polygon's inside fills, row by row from the
+ *        top, each as @p emit hears it: its row and its first and last
+ *        column, as gfx_draw_polygon fills them
+ */
+void gfx_polygon_runs(const GfxPoint *points, uint32_t count, bool winding,
+                      void (*emit)(void *context, int32_t y, int32_t left, int32_t right),
+                      void *context);
+
+/**
  * @brief Polyline: the points joined in order, not back to the first
  *
  * Each segment is drawn as LineTo draws it, so the last point is left out.

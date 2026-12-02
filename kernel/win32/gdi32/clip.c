@@ -158,6 +158,39 @@ LONG WINAPI g32_SelectClipRgn(DWORD hdc, DWORD hrgn)
     return answer;
 }
 
+/*
+ * RGN_COPY is SelectClipRgn's; any other mode combines the clip, the whole
+ * DC when it has none, with the region, which then has to exist
+ * (PROVISIONAL: Q100GDI).
+ */
+LONG WINAPI g32_ExtSelectClipRgn(DWORD hdc, DWORD hrgn, LONG fnMode)
+{
+    if (fnMode == (LONG) GUI_RGN_COPY) {
+        return g32_SelectClipRgn(hdc, hrgn);
+    }
+
+    GuiCall call;
+    LONG answer = (LONG) GUI_RGN_ERROR;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+    uint32_t region = region_of(hrgn);
+
+    if (dc != NULL && region != 0 && fnMode >= (LONG) GUI_RGN_AND &&
+        fnMode <= (LONG) GUI_RGN_DIFF) {
+        uint32_t clip = own_clip(dc);
+
+        if (clip != 0 && user32_region_combine(clip, clip, region, (uint32_t) fnMode)) {
+            answer = (LONG) drawable_type(dc, NULL);
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return answer;
+}
+
 /* 1 with the clip copied into @p hrgn; 0 for a DC with none, every window system DC included. */
 LONG WINAPI g32_GetClipRgn(DWORD hdc, DWORD hrgn)
 {

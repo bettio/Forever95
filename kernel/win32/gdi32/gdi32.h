@@ -268,7 +268,10 @@ _Static_assert(sizeof(BITMAPCOREHEADER) == 12, "BITMAPCOREHEADER is 12 bytes");
     X(Polyline)                                                                                    \
     X(PolylineTo)                                                                                  \
     X(SetPolyFillMode)                                                                             \
-    X(GetPolyFillMode)
+    X(GetPolyFillMode)                                                                             \
+    X(CreatePolygonRgn)                                                                            \
+    X(FillRgn)                                                                                     \
+    X(ExtSelectClipRgn)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -345,6 +348,9 @@ BOOL WINAPI g32_Polyline(DWORD hdc, const POINT *lpPoints, LONG nCount);
 BOOL WINAPI g32_PolylineTo(DWORD hdc, const POINT *lpPoints, LONG nCount);
 LONG WINAPI g32_SetPolyFillMode(DWORD hdc, LONG iPolyFillMode);
 LONG WINAPI g32_GetPolyFillMode(DWORD hdc);
+DWORD WINAPI g32_CreatePolygonRgn(const POINT *lppt, LONG cPoints, LONG fnPolyFillMode);
+BOOL WINAPI g32_FillRgn(DWORD hdc, DWORD hrgn, DWORD hbr);
+LONG WINAPI g32_ExtSelectClipRgn(DWORD hdc, DWORD hrgn, LONG fnMode);
 LONG WINAPI g32_SetDIBitsToDevice(DWORD hdc, LONG XDest, LONG YDest, DWORD dwWidth, DWORD dwHeight,
                                   LONG XSrc, LONG YSrc, DWORD uStartScan, DWORD cScanLines,
                                   const void *lpvBits, const void *lpbmi, DWORD fuColorUse);

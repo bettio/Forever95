@@ -11,6 +11,7 @@
 #include "gui_gdi.h"
 #include "gui_rgn.h"
 #include "process.h"
+#include "shape.h"
 #include "user32_internal.h"
 
 /*
@@ -126,6 +127,88 @@ DWORD WINAPI g32_CreateEllipticRgn(LONG nLeftRect, LONG nTopRect, LONG nRightRec
     gui_gateway_leave(&call);
 
     return handle;
+}
+
+/* A polygon's points as CreatePolygonRgn reads them, kept off the kernel's stack. */
+static POINT polygon_given[GFX_POLYGON_MAX_POINTS];
+static GfxPoint polygon_points[GFX_POLYGON_MAX_POINTS];
+
+typedef struct PolygonRegion
+{
+    uint32_t region;
+    bool held;
+} PolygonRegion;
+
+static void add_run(void *context, int32_t y, int32_t left, int32_t right)
+{
+    PolygonRegion *building = context;
+    RECT run = {left, y, right + 1, y + 1};
+
+    if (building->held && !user32_region_combine_rect(building->region, run, GUI_RGN_OR)) {
+        building->held = false;
+    }
+}
+
+/*
+ * The pixels Polygon fills with the points and that fill mode, ALTERNATE or
+ * WINDING (any other is ALTERNATE), and nothing of its outline
+ * (PROVISIONAL: Q100GDI). Fewer than three points, more than
+ * GFX_POLYGON_MAX_POINTS, or points that cannot be read answer 0.
+ */
+DWORD WINAPI g32_CreatePolygonRgn(const POINT *lppt, LONG cPoints, LONG fnPolyFillMode)
+{
+    GuiCall call;
+    uint32_t count = cPoints < 3 || (uint32_t) cPoints > GFX_POLYGON_MAX_POINTS ? 0 : cPoints;
+
+    if (count == 0 || !process_copy_in(polygon_given, lppt, count * sizeof(POINT))) {
+        return 0;
+    }
+    for (uint32_t index = 0; index < count; index++) {
+        polygon_points[index] = (GfxPoint) {polygon_given[index].x, polygon_given[index].y};
+    }
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    PolygonRegion building = {0, true};
+    DWORD handle = new_region(call.context.pid, &building.region);
+
+    if (handle != 0) {
+        gfx_polygon_runs(polygon_points, count, fnPolyFillMode == GUI_WINDING, add_run, &building);
+        if (!building.held) {
+            drop_region(call.context.pid, handle);
+            handle = 0;
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return handle;
+}
+
+/* Every rectangle of the region, in the DC's logical units, filled with the brush as PATCOPY. */
+BOOL WINAPI g32_FillRgn(DWORD hdc, DWORD hrgn, DWORD hbr)
+{
+    GuiCall call;
+    BOOL filled = FALSE;
+
+    gui_gateway_enter(&call, GuiOpDraw);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+    uint32_t region = region_of(hrgn);
+    const GuiRgn *rgn = region != 0 ? user32_region(region) : NULL;
+    GuiGdiObject brush;
+
+    if (dc != NULL && !dc->information && rgn != NULL &&
+        gui_gdi_find(&user32_desktop()->gdi, hbr, &brush) && brush.kind == GuiGdiBrush) {
+        for (uint32_t index = 0; index < rgn->count; index++) {
+            gdi32_fill_with_brush(dc, gui_dc_screen_rect(dc, rgn->rects[index]), hbr);
+        }
+        filled = TRUE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return filled;
 }
 
 /*

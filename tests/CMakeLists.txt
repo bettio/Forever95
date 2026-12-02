@@ -12563,6 +12563,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_gdip_polyline_many PASS"
             "CHECK: gui_gdip_fill_mode PASS"
             "CHECK: gui_gdip_winding PASS"
+            "CHECK: gui_gdip_polygon_region PASS"
+            "CHECK: gui_gdip_ext_clip PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

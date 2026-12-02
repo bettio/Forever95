@@ -71,9 +71,19 @@ __declspec(dllimport) int __stdcall PolylineTo(void *hdc, const POINT *lppt, uns
 __declspec(dllimport) int __stdcall Polygon(void *hdc, const POINT *lpPoints, int nCount);
 __declspec(dllimport) int __stdcall SetPolyFillMode(void *hdc, int iPolyFillMode);
 __declspec(dllimport) int __stdcall GetPolyFillMode(void *hdc);
+__declspec(dllimport) void *__stdcall CreatePolygonRgn(const POINT *lppt, int cPoints,
+                                                      int fnPolyFillMode);
+__declspec(dllimport) int __stdcall FillRgn(void *hdc, void *hrgn, void *hbr);
+__declspec(dllimport) void *__stdcall CreateRectRgn(int nLeftRect, int nTopRect, int nRightRect,
+                                                   int nBottomRect);
+__declspec(dllimport) int __stdcall SelectClipRgn(void *hdc, void *hrgn);
+__declspec(dllimport) int __stdcall ExtSelectClipRgn(void *hdc, void *hrgn, int fnMode);
 
 #define CBM_INIT 0x04UL
 #define WHITENESS 0x00FF0062UL
+#define BLACKNESS 0x00000042UL
+#define RGN_AND 1
+#define RGN_COPY 5
 #define BLACK_BRUSH 4
 #define NULL_PEN 8
 #define ALTERNATE 1
@@ -241,9 +251,53 @@ static void check_fill_mode(void)
     canvas_close();
 }
 
+/*
+ * A polygon's region holds the pixels its fill would, FillRgn brushes
+ * them; ExtSelectClipRgn cuts the clip by a region, and RGN_COPY with none
+ * takes the clip away.
+ */
+static void check_regions(void)
+{
+    static const POINT triangle[3] = {{2, 2}, {14, 2}, {2, 14}};
+    void *polygon;
+    void *left;
+    void *right;
+    int filled;
+    int cut;
+    int freed;
+
+    canvas_open();
+    CALL(polygon = CreatePolygonRgn(triangle, 3, ALTERNATE));
+    CALL(filled = FillRgn(canvas, polygon, GetStockObject(BLACK_BRUSH)));
+    if (polygon != 0 && filled && black_at(2, 2) && black_at(3, 3) && black_at(7, 7) &&
+        !black_at(12, 12) && !black_at(20, 20)) {
+        checks |= APP_GUI_GDIP_POLYGON_REGION;
+    }
+    DeleteObject(polygon);
+
+    PatBlt(canvas, 0, 0, 40, 40, WHITENESS);
+    left = CreateRectRgn(0, 0, 20, 20);
+    right = CreateRectRgn(10, 0, 40, 40);
+    SelectClipRgn(canvas, left);
+    CALL(cut = ExtSelectClipRgn(canvas, right, RGN_AND));
+    PatBlt(canvas, 0, 0, 40, 40, BLACKNESS);
+    if (cut != 0 && black_at(15, 5) && !black_at(5, 5) && !black_at(25, 5) && !black_at(15, 25)) {
+        CALL(freed = ExtSelectClipRgn(canvas, 0, RGN_COPY));
+        PatBlt(canvas, 0, 0, 40, 40, BLACKNESS);
+        if (freed != 0 && black_at(5, 5) && black_at(25, 25)) {
+            checks |= APP_GUI_GDIP_EXT_CLIP;
+        }
+    }
+    DeleteObject(left);
+    DeleteObject(right);
+    canvas_close();
+}
+
 void mainCRTStartup(void)
 {
     CALL(screen = GetDC(0));
+
+    check_regions();
 
     check_dibitmap();
     check_polyline();

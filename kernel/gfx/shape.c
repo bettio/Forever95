@@ -422,8 +422,9 @@ static int32_t polygon_crossings[GFX_POLYGON_MAX_POINTS];
 /* Each crossing's edge: 1 going down the screen, -1 going up. */
 static int32_t polygon_directions[GFX_POLYGON_MAX_POINTS];
 
-static void fill_polygon(GfxSurface *surface, const GfxRect *clip, const GfxPoint *points,
-                         uint32_t count, const GfxShapeStyle *style)
+void gfx_polygon_runs(const GfxPoint *points, uint32_t count, bool winding,
+                      void (*emit)(void *context, int32_t y, int32_t left, int32_t right),
+                      void *context)
 {
     int32_t top = points[0].y;
     int32_t bottom = points[0].y;
@@ -465,30 +466,52 @@ static void fill_polygon(GfxSurface *surface, const GfxRect *clip, const GfxPoin
             polygon_directions[at] = direction;
         }
 
-        if (!style->winding) {
+        if (!winding) {
             for (uint32_t index = 0; index + 1U < crossings; index += 2U) {
                 if (polygon_crossings[index] < polygon_crossings[index + 1U]) {
-                    brush_run(surface, clip, polygon_crossings[index],
-                              polygon_crossings[index + 1U] - 1, y, style);
+                    emit(context, y, polygon_crossings[index], polygon_crossings[index + 1U] - 1);
                 }
             }
             continue;
         }
 
-        int32_t winding = 0;
+        int32_t around = 0;
         int32_t start = 0;
 
         for (uint32_t index = 0; index < crossings; index++) {
-            int32_t before = winding;
+            int32_t before = around;
 
-            winding += polygon_directions[index];
-            if (before == 0 && winding != 0) {
+            around += polygon_directions[index];
+            if (before == 0 && around != 0) {
                 start = polygon_crossings[index];
-            } else if (before != 0 && winding == 0 && start < polygon_crossings[index]) {
-                brush_run(surface, clip, start, polygon_crossings[index] - 1, y, style);
+            } else if (before != 0 && around == 0 && start < polygon_crossings[index]) {
+                emit(context, y, start, polygon_crossings[index] - 1);
             }
         }
     }
+}
+
+/* What a fill's runs are brushed into. */
+typedef struct PolygonFill
+{
+    GfxSurface *surface;
+    const GfxRect *clip;
+    const GfxShapeStyle *style;
+} PolygonFill;
+
+static void fill_run(void *context, int32_t y, int32_t left, int32_t right)
+{
+    const PolygonFill *fill = context;
+
+    brush_run(fill->surface, fill->clip, left, right, y, fill->style);
+}
+
+static void fill_polygon(GfxSurface *surface, const GfxRect *clip, const GfxPoint *points,
+                         uint32_t count, const GfxShapeStyle *style)
+{
+    PolygonFill fill = {surface, clip, style};
+
+    gfx_polygon_runs(points, count, style->winding, fill_run, &fill);
 }
 
 void gfx_draw_polyline(GfxSurface *surface, const GfxRect *clip, const GfxPoint *points,
