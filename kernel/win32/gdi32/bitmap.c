@@ -659,7 +659,24 @@ static void blit(GuiDc *dc, GfxRect rect, const Origin *source, int32_t source_x
     }
 }
 
-/* One StretchBlt or StretchDIBits, in the destination DC's stretching mode. */
+static bool overlap(GfxRect one, GfxRect other)
+{
+    return one.left < other.right && other.left < one.right && one.top < other.bottom &&
+           other.top < one.bottom;
+}
+
+static bool inside(GfxRect one, GfxRect other)
+{
+    return one.left >= other.left && one.top >= other.top && one.right <= other.right &&
+           one.bottom <= other.bottom;
+}
+
+/*
+ * One StretchBlt or StretchDIBits, in the destination DC's stretching mode.
+ * A source on the destination's own surface, under it, is read whole first,
+ * as Windows reads it: stretched or mirrored in place, as Paint flips its
+ * picture, it would otherwise read pixels it has already written.
+ */
 static void stretch(GuiDc *dc, int32_t x, int32_t y, int32_t width, int32_t height,
                     const Origin *source, int32_t source_x, int32_t source_y, int32_t source_width,
                     int32_t source_height, DWORD rop)
@@ -670,6 +687,10 @@ static void stretch(GuiDc *dc, int32_t x, int32_t y, int32_t width, int32_t heig
     bool has_brush = gfx_rop3_uses_pattern(index) && gdi32_brush(dc, dc->brush, &brush);
     bool reads = gfx_rop3_uses_source(index) && source != NULL;
     GfxRect cover = stretch_cover(x, y, width, height);
+    GfxRect read = stretch_cover(source_x, source_y, source_width, source_height);
+    PhysRange scratch_range;
+    bool scratch = false;
+    Origin copy;
 
     if ((gfx_rop3_uses_pattern(index) && !has_brush) || width == 0 || height == 0) {
         return;
@@ -678,12 +699,42 @@ static void stretch(GuiDc *dc, int32_t x, int32_t y, int32_t width, int32_t heig
         return;
     }
 
-    RECT source_area = rect_of(stretch_cover(source_x, source_y, source_width, source_height));
+    RECT source_area = rect_of(read);
 
     bracket_begin(&target, reads && source->screen ? &source_area : NULL);
 
-    GfxSource source_rules = {reads ? &source->surface : NULL, reads && source->mono,
-                              dc->text_color, dc->background_color, reads ? source->key : 0};
+    const Origin *from = reads ? source : NULL;
+
+    /* A source partly off the surface keeps the pixels it lacks unread, as before. */
+    if (reads && source->surface.pixels == target.surface.pixels && overlap(read, cover) &&
+        inside(read, gfx_surface_bounds(&source->surface))) {
+        GfxSurface aside;
+
+        scratch = user32_scratch((uint32_t) (read.right - read.left),
+                                 (uint32_t) (read.bottom - read.top), &scratch_range, &aside);
+        if (scratch) {
+            GfxSource raw = {&source->surface, false, 0, 0, 0};
+            GfxBlt save = {&aside,
+                           false,
+                           gfx_surface_bounds(&aside),
+                           gfx_surface_bounds(&aside),
+                           &raw,
+                           read.left,
+                           read.top,
+                           NULL,
+                           0xCC};
+
+            gfx_blt(&save);
+            copy = *source;
+            copy.surface = aside;
+            from = &copy;
+            source_x = source_width < 0 ? (read.right - read.left) - 1 : 0;
+            source_y = source_height < 0 ? (read.bottom - read.top) - 1 : 0;
+        }
+    }
+
+    GfxSource source_rules = {from != NULL ? &from->surface : NULL, from != NULL && from->mono,
+                              dc->text_color, dc->background_color, from != NULL ? from->key : 0};
 
     User32Parts parts;
     const GuiRegion *part;
@@ -714,6 +765,9 @@ static void stretch(GuiDc *dc, int32_t x, int32_t y, int32_t width, int32_t heig
     irq_window_leave();
 
     bracket_end(&target);
+    if (scratch) {
+        user32_scratch_release(scratch_range);
+    }
 }
 
 /* A DC's source side: its device's pixels, moved to device coordinates. */

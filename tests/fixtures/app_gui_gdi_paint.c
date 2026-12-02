@@ -62,6 +62,10 @@ __declspec(dllimport) void *__stdcall CreateDIBitmap(void *hdc, const BITMAPINFO
                                                     const void *lpbmi, unsigned int fuUsage);
 __declspec(dllimport) void *__stdcall CreateCompatibleBitmap(void *hdc, int nWidth, int nHeight);
 __declspec(dllimport) void *__stdcall GetStockObject(int fnObject);
+__declspec(dllimport) int __stdcall StretchBlt(void *hdcDest, int nXOriginDest, int nYOriginDest,
+                                               int nWidthDest, int nHeightDest, void *hdcSrc,
+                                               int nXOriginSrc, int nYOriginSrc, int nWidthSrc,
+                                               int nHeightSrc, unsigned long dwRop);
 __declspec(dllimport) int __stdcall PatBlt(void *hdc, int nXLeft, int nYLeft, int nWidth, int nHeight,
                                            unsigned long dwRop);
 __declspec(dllimport) int __stdcall MoveToEx(void *hdc, int X, int Y, POINT *lpPoint);
@@ -89,6 +93,7 @@ __declspec(dllimport) int __stdcall ExtFloodFill(void *hdc, int nXStart, int nYS
 
 #define CBM_INIT 0x04UL
 #define WHITENESS 0x00FF0062UL
+#define SRCCOPY 0x00CC0020UL
 #define BLACKNESS 0x00000042UL
 #define RGN_AND 1
 #define RGN_COPY 5
@@ -355,6 +360,25 @@ static void check_bezier(void)
  * FLOODFILLBORDER fills out to the colour; a start that cannot be filled is
  * FALSE.
  */
+/*
+ * A DC stretched onto itself, mirrored left to right as Paint flips its
+ * picture: the source is read whole before anything is written, so a mark
+ * near the left edge ends near the right and the left is left white.
+ */
+static void check_stretch_in_place(void)
+{
+    int mirrored;
+
+    canvas_open();
+    PatBlt(canvas, 2, 5, 3, 4, BLACKNESS);
+    CALL(mirrored = StretchBlt(canvas, 0, 0, 40, 40, canvas, 39, 0, -40, 40, SRCCOPY));
+    if (mirrored && black_at(37, 5) && black_at(35, 8) && GetPixel(canvas, 2, 5) == WHITE &&
+        GetPixel(canvas, 34, 5) == WHITE && GetPixel(canvas, 37, 9) == WHITE) {
+        checks |= APP_GUI_GDIP_STRETCH_IN_PLACE;
+    }
+    canvas_close();
+}
+
 static void check_flood(void)
 {
     int inside;
@@ -387,6 +411,7 @@ void mainCRTStartup(void)
 {
     CALL(screen = GetDC(0));
 
+    check_stretch_in_place();
     check_flood();
 
     check_bezier();

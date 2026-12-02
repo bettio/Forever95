@@ -1374,6 +1374,7 @@
 #define APP_GUI_GDIP_BEZIER_TO 0x1000
 #define APP_GUI_GDIP_FLOOD_SURFACE 0x2000
 #define APP_GUI_GDIP_FLOOD_BORDER 0x4000
+#define APP_GUI_GDIP_STRETCH_IN_PLACE 0x8000
 
 /* gui.gdi_state, one bit per check the program of Paint's GDI state calls makes (ADR-250). */
 #define APP_GUI_GDIS_STACK_BALANCE 0x0001
