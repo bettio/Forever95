@@ -140,6 +140,7 @@
 #define OLE_INIT_SUITE "ole.init"
 #define OLE_GUIDS_SUITE "ole.guids"
 #define OLE_CLASSES_SUITE "ole.classes"
+#define OLE_MEMORY_SUITE "ole.memory"
 
 #define K32_SYSCALL_SUITE "k32.syscall"
 #define K32_RING3_SUITE "k32.ring3"
@@ -3520,6 +3521,19 @@ static void run_seh_dispatch_checks(const SuiteContext *context)
         {"arguments", APP_SEHD_ARGUMENTS},
         {"chain_kept", APP_SEHD_CHAIN_KEPT},
         {"stack_balance", APP_SEHD_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+}
+
+/* ADR-251: our OLE32.DLL's streams and lock bytes over Global memory. */
+static void run_ole_memory_checks(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"stream_written", APP_OLE_MEMORY_WRITTEN}, {"stream_read", APP_OLE_MEMORY_READ},
+        {"stream_resized", APP_OLE_MEMORY_RESIZED}, {"stream_cloned", APP_OLE_MEMORY_CLONED},
+        {"own_block", APP_OLE_MEMORY_OWN_BLOCK},    {"copied_to", APP_OLE_MEMORY_COPIED},
+        {"own_block_left", APP_OLE_MEMORY_LEFT},    {"lock_bytes", APP_OLE_MEMORY_LOCK_BYTES},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
@@ -10410,6 +10424,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_ole_guids_checks(context);
     } else if (strcmp(name, OLE_CLASSES_SUITE) == 0) {
         run_ole_classes_checks(context);
+    } else if (strcmp(name, OLE_MEMORY_SUITE) == 0) {
+        run_ole_memory_checks(context);
     } else if (strcmp(name, K32_RING3_SUITE) == 0) {
         run_ring3_checks(context);
     } else if (strcmp(name, PROCESS_ISOLATION_SUITE) == 0) {

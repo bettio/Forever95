@@ -1121,6 +1121,12 @@ __declspec(dllimport) LONG WINAPI RegQueryValueExA(HKEY hKey, const char *lpValu
                                                    DWORD *lpcbData);
 __declspec(dllimport) BOOL WINAPI GetWindowPlacement(HWND hWnd, WINDOWPLACEMENT *lpwndpl);
 
+/* The blocks OLE32's streams and lock bytes keep their bytes in. */
+#define GMEM_SHARE 0x2000U
+__declspec(dllimport) HANDLE WINAPI GlobalReAlloc(HANDLE hMem, DWORD dwBytes, UINT uFlags);
+__declspec(dllimport) DWORD WINAPI GlobalSize(HANDLE hMem);
+__declspec(dllimport) HANDLE WINAPI GlobalFree(HANDLE hMem);
+
 /* What our OLE32.DLL keeps of classes, in the registry, and its wide strings. */
 #define HKEY_CLASSES_ROOT ((HKEY) 0x80000000UL)
 #define ERROR_SUCCESS 0L

@@ -30,16 +30,12 @@
     X(CreateDataCache, 4, E_NOTIMPL)                                                               \
     X(CreateFileMoniker, 2, E_NOTIMPL)                                                             \
     X(CreateGenericComposite, 3, E_NOTIMPL)                                                        \
-    X(CreateILockBytesOnHGlobal, 3, E_NOTIMPL)                                                     \
     X(CreateItemMoniker, 3, E_NOTIMPL)                                                             \
     X(CreateOleAdviseHolder, 1, E_NOTIMPL)                                                         \
     X(CreatePointerMoniker, 2, E_NOTIMPL)                                                          \
-    X(CreateStreamOnHGlobal, 3, E_NOTIMPL)                                                         \
     X(DoDragDrop, 4, E_NOTIMPL)                                                                    \
     X(GetClassFile, 2, E_NOTIMPL)                                                                  \
     X(GetConvertStg, 1, E_NOTIMPL)                                                                 \
-    X(GetHGlobalFromILockBytes, 2, E_NOTIMPL)                                                      \
-    X(GetHGlobalFromStream, 2, E_NOTIMPL)                                                          \
     X(GetRunningObjectTable, 2, E_NOTIMPL)                                                         \
     X(MkParseDisplayName, 4, E_NOTIMPL)                                                            \
     X(MonikerCommonPrefixWith, 3, E_NOTIMPL)                                                       \

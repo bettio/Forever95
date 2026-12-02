@@ -14,3 +14,9 @@ WideCharToMultiByte@32
 lstrlenA@4
 lstrcpyA@8
 LoadLibraryA@4
+GlobalAlloc@8
+GlobalReAlloc@12
+GlobalSize@4
+GlobalFree@4
+GlobalLock@4
+GlobalUnlock@4

@@ -113,6 +113,105 @@ struct IClassFactory
 #define CO_E_NOTINITIALIZED ((HRESULT) 0x800401F0UL)
 #define CO_E_OBJNOTREG ((HRESULT) 0x800401FBUL)
 
+/*
+ * A LONGLONG or ULONGLONG passed by value is the 8 bytes of a
+ * 64-bit integer on the stack, so OLE's are written as these.
+ */
+typedef unsigned long long ULONGLONG;
+typedef long long LONGLONG;
+
+typedef struct STATSTG
+{
+    OLECHAR *pwcsName;
+    DWORD type;
+    ULONGLONG cbSize;
+    FILETIME mtime;
+    FILETIME ctime;
+    FILETIME atime;
+    DWORD grfMode;
+    DWORD grfLocksSupported;
+    CLSID clsid;
+    DWORD grfStateBits;
+    DWORD reserved;
+} STATSTG;
+
+#define STGTY_STORAGE 1UL
+#define STGTY_STREAM 2UL
+#define STGTY_LOCKBYTES 3UL
+
+#define STATFLAG_DEFAULT 0UL
+#define STATFLAG_NONAME 1UL
+
+#define STREAM_SEEK_SET 0UL
+#define STREAM_SEEK_CUR 1UL
+#define STREAM_SEEK_END 2UL
+
+#define STG_E_INVALIDFUNCTION ((HRESULT) 0x80030001UL)
+#define STG_E_FILENOTFOUND ((HRESULT) 0x80030002UL)
+#define STG_E_ACCESSDENIED ((HRESULT) 0x80030005UL)
+#define STG_E_INSUFFICIENTMEMORY ((HRESULT) 0x80030008UL)
+#define STG_E_INVALIDPOINTER ((HRESULT) 0x80030009UL)
+#define STG_E_FILEALREADYEXISTS ((HRESULT) 0x80030050UL)
+#define STG_E_INVALIDPARAMETER ((HRESULT) 0x80030057UL)
+#define STG_E_MEDIUMFULL ((HRESULT) 0x80030070UL)
+#define STG_E_INVALIDNAME ((HRESULT) 0x800300FCUL)
+#define STG_E_INVALIDFLAG ((HRESULT) 0x800300FFUL)
+#define STG_E_REVERTED ((HRESULT) 0x80030102UL)
+
+typedef struct IStream IStream;
+
+typedef struct IStreamVtbl
+{
+    HRESULT(WINAPI *QueryInterface)(IStream *This, REFIID riid, void **ppvObject);
+    ULONG(WINAPI *AddRef)(IStream *This);
+    ULONG(WINAPI *Release)(IStream *This);
+    HRESULT(WINAPI *Read)(IStream *This, void *pv, ULONG cb, ULONG *pcbRead);
+    HRESULT(WINAPI *Write)(IStream *This, const void *pv, ULONG cb, ULONG *pcbWritten);
+    HRESULT(WINAPI *Seek)(IStream *This, LONGLONG dlibMove, DWORD dwOrigin,
+                          ULONGLONG *plibNewPosition);
+    HRESULT(WINAPI *SetSize)(IStream *This, ULONGLONG libNewSize);
+    HRESULT(WINAPI *CopyTo)(IStream *This, IStream *pstm, ULONGLONG cb,
+                            ULONGLONG *pcbRead, ULONGLONG *pcbWritten);
+    HRESULT(WINAPI *Commit)(IStream *This, DWORD grfCommitFlags);
+    HRESULT(WINAPI *Revert)(IStream *This);
+    HRESULT(WINAPI *LockRegion)(IStream *This, ULONGLONG libOffset, ULONGLONG cb,
+                                DWORD dwLockType);
+    HRESULT(WINAPI *UnlockRegion)(IStream *This, ULONGLONG libOffset, ULONGLONG cb,
+                                  DWORD dwLockType);
+    HRESULT(WINAPI *Stat)(IStream *This, STATSTG *pstatstg, DWORD grfStatFlag);
+    HRESULT(WINAPI *Clone)(IStream *This, IStream **ppstm);
+} IStreamVtbl;
+
+struct IStream
+{
+    const IStreamVtbl *lpVtbl;
+};
+
+typedef struct ILockBytes ILockBytes;
+
+typedef struct ILockBytesVtbl
+{
+    HRESULT(WINAPI *QueryInterface)(ILockBytes *This, REFIID riid, void **ppvObject);
+    ULONG(WINAPI *AddRef)(ILockBytes *This);
+    ULONG(WINAPI *Release)(ILockBytes *This);
+    HRESULT(WINAPI *ReadAt)(ILockBytes *This, ULONGLONG ulOffset, void *pv, ULONG cb,
+                            ULONG *pcbRead);
+    HRESULT(WINAPI *WriteAt)(ILockBytes *This, ULONGLONG ulOffset, const void *pv,
+                             ULONG cb, ULONG *pcbWritten);
+    HRESULT(WINAPI *Flush)(ILockBytes *This);
+    HRESULT(WINAPI *SetSize)(ILockBytes *This, ULONGLONG cb);
+    HRESULT(WINAPI *LockRegion)(ILockBytes *This, ULONGLONG libOffset, ULONGLONG cb,
+                                DWORD dwLockType);
+    HRESULT(WINAPI *UnlockRegion)(ILockBytes *This, ULONGLONG libOffset,
+                                  ULONGLONG cb, DWORD dwLockType);
+    HRESULT(WINAPI *Stat)(ILockBytes *This, STATSTG *pstatstg, DWORD grfStatFlag);
+} ILockBytesVtbl;
+
+struct ILockBytes
+{
+    const ILockBytesVtbl *lpVtbl;
+};
+
 static inline BOOL ole_guid_equal(const GUID *left, const GUID *right)
 {
     const BYTE *a = (const BYTE *) left;

@@ -1,0 +1,6 @@
+LIBRARY OLE32.DLL
+EXPORTS
+CreateStreamOnHGlobal@12
+GetHGlobalFromStream@8
+CreateILockBytesOnHGlobal@12
+GetHGlobalFromILockBytes@8

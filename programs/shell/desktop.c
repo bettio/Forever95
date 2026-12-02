@@ -66,8 +66,6 @@ enum
 #define BIN_ICON_KEY "CLSID\\{645FF040-5081-101B-9F08-00AA002F954E}\\DefaultIcon"
 #define BIN_FULL_INDEX 32UL
 #define SHELL_BIN_EMPTY 0xF01CUL
-#define HKEY_CLASSES_ROOT ((HKEY) 0x80000000UL)
-#define REG_SZ 1UL
 /* What SHELL32 tells the shell (ADR-228): SHChangeNotify's change, its event first. */
 #define COPYDATA_CHANGE 3UL
 #define SHCNE_UPDATEIMAGE 0x00008000UL

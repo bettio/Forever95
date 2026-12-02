@@ -11070,6 +11070,40 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    forever95_build_pe_fixture(
+        NAME app_ole_memory
+        SOURCE app_ole_memory.c
+        DEF kernel32_ole_memory.def
+        LIBRARIES ole32_ole_memory.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_OLE_MEMORY_FIXTURE)
+
+    # ADR-251: our OLE32.DLL's streams and lock bytes over Global memory: a
+    # stream written, read, sought, cut and cloned, the block freed with the
+    # last clone; a block of the program's own read and left to it; CopyTo;
+    # lock bytes written past their end, read and cut.
+    forever95_add_qemu_test(
+        NAME ole.memory
+        APP "${FOREVER95_APP_OLE_MEMORY_FIXTURE}"
+        LIBRARIES "${FOREVER95_OLE32_LIBRARY}"
+        LABELS "ole;dll;win32"
+        EXPECT
+            "APP: entered"
+            "CHECK: stream_written PASS"
+            "CHECK: stream_read PASS"
+            "CHECK: stream_resized PASS"
+            "CHECK: stream_cloned PASS"
+            "CHECK: own_block PASS"
+            "CHECK: copied_to PASS"
+            "CHECK: own_block_left PASS"
+            "CHECK: lock_bytes PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "DLL_STUB:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     # Every GUI operation declares the synchronization classes it may use,
     # and the gateway stops the kernel when one does something else: here a
     # query that blocks.
