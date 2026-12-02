@@ -189,6 +189,11 @@
 #define APP_OLE_AUTO_BY_REFERENCE 0x0004
 #define APP_OLE_AUTO_ERROR_INFO 0x0008
 #define APP_OLE_AUTO_STUB 0x0010
+#define APP_OLE_AUTO_ORDINALS 0x0020
+
+/* ole.dialogs: our OLEDLG.DLL's ordinals and its boxes, none built (ADR-251). */
+#define APP_OLE_DIALOGS_ORDINALS 0x0001
+#define APP_OLE_DIALOGS_CANCELLED 0x0002
 
 /* pe.reloc, one bit per check the M17 program makes. */
 #define APP_RELOC_CODE 0x0001

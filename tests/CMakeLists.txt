@@ -11273,7 +11273,37 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: variant_by_reference PASS"
             "CHECK: error_info PASS"
             "CHECK: automation_stub PASS"
+            "CHECK: automation_ordinals PASS"
             "DLL_STUB: OLEAUT32!SafeArrayCreate"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    forever95_build_pe_fixture(
+        NAME app_ole_dialogs
+        SOURCE app_ole_dialogs.c
+        DEF kernel32_ole_dialogs.def
+        LIBRARIES oledlg_ole_dialogs.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_OLE_DIALOGS_FIXTURE)
+
+    # ADR-251: our OLEDLG.DLL, its twelve exports at Windows 95's ordinals, as
+    # MFC's dialog layer imports them, and its boxes, none built, answering
+    # as if cancelled; each says so once.
+    forever95_add_qemu_test(
+        NAME ole.dialogs
+        APP "${FOREVER95_APP_OLE_DIALOGS_FIXTURE}"
+        LIBRARIES "${FOREVER95_OLEDLG_LIBRARY}"
+        LABELS "ole;dll;win32"
+        EXPECT
+            "APP: entered"
+            "CHECK: dialogs_ordinals PASS"
+            "CHECK: dialogs_cancelled PASS"
+            "DLL_STUB: OLEDLG!OleUIBusyA"
+            "DLL_STUB: OLEDLG!OleUIAddVerbMenuA"
+            "DLL_STUB: OLEDLG!OleUIPromptUserA"
             "TEST_RESULT: PASS"
         REJECT
             "PE_ERROR:"

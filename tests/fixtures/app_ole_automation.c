@@ -74,6 +74,8 @@ __declspec(dllimport) long __stdcall SetErrorInfo(unsigned long dwReserved, void
 __declspec(dllimport) long __stdcall GetErrorInfo(unsigned long dwReserved, void **pperrinfo);
 __declspec(dllimport) void *__stdcall SafeArrayCreate(unsigned short vt, unsigned int cDims,
                                                       void *rgsabound);
+__declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
+__declspec(dllimport) void *__stdcall GetProcAddress(void *hModule, const char *lpProcName);
 
 #define VT_EMPTY 0
 #define VT_I4 3
@@ -220,9 +222,38 @@ static void error_checks(void)
     }
 }
 
+/* A few of the 72 MFC's ANSI layer imports by number, against their names. */
+static void ordinal_checks(void)
+{
+    static const struct
+    {
+        unsigned int ordinal;
+        const char *name;
+    } ordinals[] = {
+        {2, "SysAllocString"}, {6, "SysFreeString"},    {8, "VariantInit"},
+        {9, "VariantClear"},   {15, "SafeArrayCreate"}, {150, "SysAllocStringByteLen"},
+        {161, "LoadTypeLib"},  {200, "GetErrorInfo"},   {202, "CreateErrorInfo"},
+    };
+    void *oleaut32 = GetModuleHandleA("OLEAUT32.DLL");
+    int every = oleaut32 != 0;
+
+    for (unsigned int index = 0; index < sizeof(ordinals) / sizeof(ordinals[0]); index++) {
+        void *by_number =
+            GetProcAddress(oleaut32, (const char *) (unsigned long) ordinals[index].ordinal);
+
+        every = every && by_number != 0 &&
+                by_number == GetProcAddress(oleaut32, ordinals[index].name);
+    }
+    if (every) {
+        checks |= APP_OLE_AUTO_ORDINALS;
+    }
+}
+
 void mainCRTStartup(void)
 {
     unsigned long bounds[2] = {4, 0};
+
+    ordinal_checks();
 
     bstr_checks();
     variant_checks();

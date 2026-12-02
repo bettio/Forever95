@@ -1,0 +1,14 @@
+LIBRARY OLEDLG.DLL
+EXPORTS
+OleUIAddVerbMenuA@36 @1
+OleUICanConvertOrActivateAs@12 @2
+OleUIInsertObjectA@4 @3
+OleUIPasteSpecialA@4 @4
+OleUIEditLinksA@4 @5
+OleUIChangeIconA@4 @6
+OleUIConvertA@4 @7
+OleUIBusyA@4 @8
+OleUIUpdateLinksA@16 @9
+OleUIPromptUserA @10
+OleUIObjectPropertiesA@4 @11
+OleUIChangeSourceA@4 @12

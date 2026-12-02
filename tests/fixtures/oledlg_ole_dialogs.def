@@ -1,0 +1,5 @@
+LIBRARY OLEDLG.DLL
+EXPORTS
+OleUIBusyA@4
+OleUIAddVerbMenuA@36
+OleUIPromptUserA

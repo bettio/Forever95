@@ -301,6 +301,19 @@ forever95_build_program(
     OUT_VARIABLE oleaut32_library)
 set(FOREVER95_OLEAUT32_LIBRARY "${oleaut32_library}" PARENT_SCOPE)
 
+# OLEDLG.DLL, ours, in ring 3 (ADR-251): OLE's standard boxes at Windows 95's
+# ordinals, none of them built; each says so and answers as if cancelled.
+forever95_build_program(
+    NAME OLEDLG.DLL
+    DIRECTORY oledlg
+    LIBRARY
+    EXPORTS oledlg.def
+    IMAGE_BASE 0x7FE70000
+    ENTRY _DllMain@12
+    SOURCES oledlg.c stubs.c
+    OUT_VARIABLE oledlg_library)
+set(FOREVER95_OLEDLG_LIBRARY "${oledlg_library}" PARENT_SCOPE)
+
 # The console window draws its own glyphs: Spleen's through code page 437,
 # and drawings of the bytes whose characters Spleen lacks.
 set(console_glyphs "${CMAKE_CURRENT_BINARY_DIR}/console/console_glyphs.h")
