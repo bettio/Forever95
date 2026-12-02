@@ -62,8 +62,61 @@ uint32_t gdi32_palette_logpalette(DWORD hpal, uint8_t *out, uint32_t capacity);
 uint32_t gdi32_pack_bitmap(DWORD bitmap, uint8_t *out, uint32_t capacity);
 DWORD gdi32_colorref(GfxColor color);
 
-/* The caller's own DC an HDC names, or NULL: a DC belongs to the thread that got it. */
+/*
+ * The caller's own DC an HDC names, or NULL: a DC belongs to the thread that
+ * got it. A metafile DC of the caller's ends the program here, as a call it
+ * does not record (metafile.c).
+ */
 GuiDc *gdi32_own_dc(const GuiCall *call, DWORD hdc);
+
+/* The metafile records kept (metafile.c), by the SDK's names. */
+#define META_EOF 0x0000U
+#define META_SETMAPMODE 0x0103U
+#define META_SETWINDOWORG 0x020BU
+#define META_SETWINDOWEXT 0x020CU
+#define META_SETVIEWPORTORG 0x020DU
+#define META_SETVIEWPORTEXT 0x020EU
+#define META_PATBLT 0x061DU
+#define META_DIBBITBLT 0x0940U
+#define META_DIBSTRETCHBLT 0x0B41U
+
+/* A BitBlt or StretchBlt as a metafile DC records it. */
+typedef struct Gdi32Blt
+{
+    LONG x;
+    LONG y;
+    LONG width;
+    LONG height;
+    DWORD source;
+    LONG source_x;
+    LONG source_y;
+    LONG source_width;
+    LONG source_height;
+    DWORD rop;
+    bool stretch;
+} Gdi32Blt;
+
+/**
+ * @brief Record a call of @p count parameters, given last argument first, if
+ *        @p hdc is a metafile DC of the caller's
+ *
+ * @param[out] done_out The call's answer when it was recorded
+ * @return false when @p hdc is no metafile DC, and the call goes on as usual
+ */
+bool gdi32_metafile_record(DWORD hdc, uint32_t function, const uint32_t *parameters, uint32_t count,
+                           BOOL *done_out);
+
+/** @brief gdi32_metafile_record for a blt, its source bitmap recorded with it */
+bool gdi32_metafile_blt(DWORD hdc, const Gdi32Blt *blt, BOOL *done_out);
+
+/** @brief DeleteDC's work on a metafile DC of the caller's, its records dropped */
+bool gdi32_metafile_delete_dc(DWORD hdc, BOOL *done_out);
+
+/** @brief Whether an object is a metafile DC or a metafile, which DeleteObject refuses */
+bool gdi32_metafile_kind(const GuiGdiObject *object);
+
+/** @brief End the program if @p hdc is a metafile DC of the caller's: its call is not recorded */
+void gdi32_metafile_refuse(const GuiCall *call, DWORD hdc);
 
 /*
  * The face a DC's selected font maps to (ADR-145), and what was asked of the

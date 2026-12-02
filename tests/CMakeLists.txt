@@ -13153,11 +13153,45 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
-    # Metafiles are not built: their seven calls are traps until a program
-    # needs them (ADR-026), here CreateMetaFileA.
+    # ADR-250: metafiles in memory, as MFC30 makes one when Paint copies: what
+    # a metafile DC records, enumerated, played, copied and played record by
+    # record.
+    forever95_build_pe_fixture(
+        NAME app_gui_metafile
+        SOURCE app_gui_metafile.c
+        DEF kernel32_gui_metafile.def
+        LIBRARIES user32_gui_metafile.def gdi32_gui_metafile.def
+        PROFILE minimal
+        OUT_VARIABLE gui_metafile_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.metafile
+        APP "${gui_metafile_fixture}"
+        LABELS "gui;gfx;win32"
+        EXPECT
+            "TEST_BEGIN: gui.metafile"
+            "CHECK: gui_meta_stack_balance PASS"
+            "CHECK: gui_meta_recorded PASS"
+            "CHECK: gui_meta_closed PASS"
+            "CHECK: gui_meta_enumerated PASS"
+            "CHECK: gui_meta_stopped PASS"
+            "CHECK: gui_meta_played PASS"
+            "CHECK: gui_meta_copied PASS"
+            "CHECK: gui_meta_record PASS"
+            "CHECK: gui_meta_dropped PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # What metafiles do not do yet is a trap until a program needs it
+    # (ADR-026): a call a metafile DC does not record, and a metafile on disk.
     forever95_build_pe_fixture(
         NAME app_metafile_trap
         SOURCE app_metafile_trap.c
+        DEF kernel32_metafile_trap.def
         LIBRARIES gdi32_metafile_trap.def
         PROFILE minimal
         OUT_VARIABLE metafile_trap_fixture)
@@ -13170,7 +13204,22 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         EXPECT_FAILURE
         EXPECT
             "APP: entered"
-            "K32_UNIMPLEMENTED: CreateMetaFileA"
+            "K32_UNIMPLEMENTED: LineTo on a metafile DC"
+            "CHECK: exit_code FAIL"
+        REJECT
+            "TEST_RESULT: PASS"
+            "APP_EXIT:")
+
+    forever95_add_qemu_test(
+        NAME gui.metafile_trap_file
+        SUITE k32.exitprocess
+        APP "${metafile_trap_fixture}"
+        ARGS "/file"
+        LABELS "gui;win32;negative"
+        EXPECT_FAILURE
+        EXPECT
+            "APP: entered"
+            "K32_UNIMPLEMENTED: CreateMetaFileA to a file"
             "CHECK: exit_code FAIL"
         REJECT
             "TEST_RESULT: PASS"

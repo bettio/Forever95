@@ -256,6 +256,13 @@ static BOOL set_origin(DWORD hdc, bool window, bool relative, LONG x, LONG y, PO
 
 BOOL WINAPI g32_SetWindowOrgEx(DWORD hdc, LONG X, LONG Y, POINT *lpPoint)
 {
+    const uint32_t origin[] = {(uint32_t) Y, (uint32_t) X};
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, META_SETWINDOWORG, origin, 2, &recorded)) {
+        return recorded;
+    }
+
     return set_origin(hdc, true, false, X, Y, lpPoint);
 }
 
@@ -266,6 +273,13 @@ BOOL WINAPI g32_OffsetWindowOrgEx(DWORD hdc, LONG nXOffset, LONG nYOffset, POINT
 
 BOOL WINAPI g32_SetViewportOrgEx(DWORD hdc, LONG X, LONG Y, POINT *lpPoint)
 {
+    const uint32_t origin[] = {(uint32_t) Y, (uint32_t) X};
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, META_SETVIEWPORTORG, origin, 2, &recorded)) {
+        return recorded;
+    }
+
     return set_origin(hdc, false, false, X, Y, lpPoint);
 }
 

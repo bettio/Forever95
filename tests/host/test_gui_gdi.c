@@ -664,6 +664,35 @@ static void test_memory_dc(void)
     host_expect("a window DC is no memory DC", window != NULL && !window->memory);
 }
 
+/* A metafile DC and a metafile: their types, their records kept, nothing to describe. */
+static void test_metafiles(void)
+{
+    GuiGdiObject object;
+    GuiGdiMetafileInfo records = {.block = 0x1234, .size = 18, .largest = 3};
+    uint8_t described[GUI_GDI_DESCRIPTION_SIZE];
+
+    gui_gdi_init(&objects);
+    uint32_t recording = gui_gdi_create_metafile(&objects, PID, false, records);
+    uint32_t closed = gui_gdi_create_metafile(&objects, PID, true, records);
+
+    host_expect("a metafile DC has a handle", recording != 0 && closed != 0 && recording != closed);
+    host_expect_u32("  OBJ_METADC", gui_gdi_object_type(&objects, recording), GUI_OBJ_METADC);
+    host_expect_u32("a metafile is OBJ_METAFILE", gui_gdi_object_type(&objects, closed),
+                    GUI_OBJ_METAFILE);
+    host_expect("its records are kept",
+                gui_gdi_find(&objects, closed, &object) && object.metafile.block == 0x1234 &&
+                    object.metafile.size == 18 && object.metafile.largest == 3);
+    host_expect_u32("  nothing describes it", gui_gdi_describe(&objects, closed, described), 0);
+    host_expect("its owner gets it by its kind",
+                gui_gdi_get_owned(&objects, closed, GuiGdiMetafile, PID) != NULL);
+    host_expect("  another process does not",
+                gui_gdi_get_owned(&objects, closed, GuiGdiMetafile, OTHER_PID) == NULL);
+    host_expect("  nor is a metafile DC a metafile",
+                gui_gdi_get_owned(&objects, recording, GuiGdiMetafile, PID) == NULL);
+    host_expect_u32("both go with their process", gui_gdi_release_owner(&objects, PID, NULL, NULL),
+                    2);
+}
+
 void test_gui_gdi(void)
 {
     test_stock();
@@ -681,4 +710,5 @@ void test_gui_gdi(void)
     test_bitmaps();
     test_brushes();
     test_memory_dc();
+    test_metafiles();
 }

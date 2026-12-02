@@ -418,6 +418,7 @@ if(FOREVER95_GUI)
         kernel/win32/gdi32/gdi32_registry.c
         kernel/win32/gdi32/text.c
         kernel/win32/gdi32/object.c
+        kernel/win32/gdi32/metafile.c
         kernel/win32/gdi32/print.c
         kernel/win32/gdi32/draw.c
         kernel/win32/gdi32/bitmap.c

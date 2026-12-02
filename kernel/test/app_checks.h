@@ -1388,6 +1388,17 @@
 #define APP_GUI_GDIS_MAPPER_ESCAPE 0x0100
 #define APP_GUI_GDIS_ENUM_FONTS 0x0200
 
+/* gui.metafile, one bit per check the program of metafiles in memory makes (ADR-250). */
+#define APP_GUI_META_STACK_BALANCE 0x0001
+#define APP_GUI_META_RECORDED 0x0002
+#define APP_GUI_META_CLOSED 0x0004
+#define APP_GUI_META_ENUMERATED 0x0008
+#define APP_GUI_META_STOPPED 0x0010
+#define APP_GUI_META_PLAYED 0x0020
+#define APP_GUI_META_COPIED 0x0040
+#define APP_GUI_META_RECORD 0x0080
+#define APP_GUI_META_DROPPED 0x0100
+
 /* gui.gray, one bit per check the GrayStringA program makes (C1, Q43USER's answers). */
 #define APP_GUI_GRAY_MEASURED 0x0001
 #define APP_GUI_GRAY_BRUSH 0x0002

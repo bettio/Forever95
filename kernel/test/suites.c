@@ -380,6 +380,7 @@
 #define GUI_PALETTE_SUITE "gui.palette"
 #define GUI_GDI_PAINT_SUITE "gui.gdi_paint"
 #define GUI_GDI_STATE_SUITE "gui.gdi_state"
+#define GUI_METAFILE_SUITE "gui.metafile"
 #define GUI_GRAY_SUITE "gui.gray"
 #define GUI_HIDE_RULES_SUITE "gui.hide_rules"
 #define GUI_ARC_SUITE "gui.arc"
@@ -8811,6 +8812,20 @@ static const StatusCheck gui_gdi_state_checks[] = {
 
 #define GUI_GDI_STATE_CHECKS_LEN (sizeof(gui_gdi_state_checks) / sizeof(gui_gdi_state_checks[0]))
 
+static const StatusCheck gui_metafile_checks[] = {
+    {"gui_meta_stack_balance", APP_GUI_META_STACK_BALANCE},
+    {"gui_meta_recorded", APP_GUI_META_RECORDED},
+    {"gui_meta_closed", APP_GUI_META_CLOSED},
+    {"gui_meta_enumerated", APP_GUI_META_ENUMERATED},
+    {"gui_meta_stopped", APP_GUI_META_STOPPED},
+    {"gui_meta_played", APP_GUI_META_PLAYED},
+    {"gui_meta_copied", APP_GUI_META_COPIED},
+    {"gui_meta_record", APP_GUI_META_RECORD},
+    {"gui_meta_dropped", APP_GUI_META_DROPPED},
+};
+
+#define GUI_METAFILE_CHECKS_LEN (sizeof(gui_metafile_checks) / sizeof(gui_metafile_checks[0]))
+
 static const StatusCheck gui_gray_checks[] = {
     {"gui_gray_measured", APP_GUI_GRAY_MEASURED},
     {"gui_gray_brush", APP_GUI_GRAY_BRUSH},
@@ -11097,6 +11112,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_palette_checks, GUI_PALETTE_CHECKS_LEN);
     } else if (strcmp(name, GUI_GDI_PAINT_SUITE) == 0) {
         run_gui_status_checks(context, gui_gdi_paint_checks, GUI_GDI_PAINT_CHECKS_LEN);
+    } else if (strcmp(name, GUI_METAFILE_SUITE) == 0) {
+        run_gui_status_checks(context, gui_metafile_checks, GUI_METAFILE_CHECKS_LEN);
     } else if (strcmp(name, GUI_GDI_STATE_SUITE) == 0) {
         run_gui_status_checks(context, gui_gdi_state_checks, GUI_GDI_STATE_CHECKS_LEN);
     } else if (strcmp(name, GUI_GRAY_SUITE) == 0) {

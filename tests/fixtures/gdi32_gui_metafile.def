@@ -1,0 +1,25 @@
+LIBRARY GDI32.dll
+EXPORTS
+CreateCompatibleDC@4
+DeleteDC@4
+CreateCompatibleBitmap@12
+SelectObject@8
+DeleteObject@4
+GetObjectType@4
+GetPixel@12
+SetPixel@16
+PatBlt@24
+BitBlt@36
+StretchBlt@44
+SetMapMode@8
+SetWindowExtEx@16
+SetWindowOrgEx@16
+SetViewportExtEx@16
+SetViewportOrgEx@16
+CreateMetaFileA@4
+CloseMetaFile@4
+CopyMetaFileA@8
+DeleteMetaFile@4
+PlayMetaFile@8
+EnumMetaFile@16
+PlayMetaFileRecord@16

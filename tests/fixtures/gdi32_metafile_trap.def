@@ -1,3 +1,4 @@
 LIBRARY GDI32.dll
 EXPORTS
 CreateMetaFileA@4
+LineTo@12

@@ -790,6 +790,12 @@ BOOL WINAPI g32_BitBlt(DWORD hdcDest, LONG nXDest, LONG nYDest, LONG nWidth, LON
 {
     GuiCall call;
     BOOL done = FALSE;
+    const Gdi32Blt recorded = {nXDest, nYDest, nWidth,  nHeight, hdcSrc, nXSrc,
+                               nYSrc,  nWidth, nHeight, dwRop,   false};
+
+    if (gdi32_metafile_blt(hdcDest, &recorded, &done)) {
+        return done;
+    }
 
     gui_gateway_enter(&call, GuiOpDraw);
 
@@ -822,6 +828,13 @@ BOOL WINAPI g32_StretchBlt(DWORD hdcDest, LONG nXOriginDest, LONG nYOriginDest, 
 {
     GuiCall call;
     BOOL done = FALSE;
+    const Gdi32Blt recorded = {nXOriginDest, nYOriginDest, nWidthDest,  nHeightDest,
+                               hdcSrc,       nXOriginSrc,  nYOriginSrc, nWidthSrc,
+                               nHeightSrc,   dwRop,        true};
+
+    if (gdi32_metafile_blt(hdcDest, &recorded, &done)) {
+        return done;
+    }
 
     gui_gateway_enter(&call, GuiOpDraw);
 
@@ -849,6 +862,12 @@ BOOL WINAPI g32_PatBlt(DWORD hdc, LONG nXLeft, LONG nYLeft, LONG nWidth, LONG nH
 {
     GuiCall call;
     BOOL done = FALSE;
+    const uint32_t recorded[] = {dwRop & 0xFFFFU,   dwRop >> 16,       (uint32_t) nHeight,
+                                 (uint32_t) nWidth, (uint32_t) nYLeft, (uint32_t) nXLeft};
+
+    if (gdi32_metafile_record(hdc, META_PATBLT, recorded, 6, &done)) {
+        return done;
+    }
 
     gui_gateway_enter(&call, GuiOpDraw);
 

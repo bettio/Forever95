@@ -43,6 +43,10 @@ GuiDc *gdi32_own_dc(const GuiCall *call, DWORD hdc)
 {
     GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
 
+    if (dc == NULL) {
+        gdi32_metafile_refuse(call, hdc);
+    }
+
     return dc != NULL && dc->owner_tid == call->context.tid ? dc : NULL;
 }
 
@@ -235,10 +239,14 @@ DWORD WINAPI g32_DeleteObject(DWORD hObject)
 
     User32Desktop *state = user32_desktop();
     uint32_t deleting = call.context.pid;
-    BOOL deleted = gui_gdi_delete(&state->gdi, hObject, gui_dc_selects(&state->dcs, hObject),
-                                  user32_gdi_freed, &deleting)
-                       ? TRUE
-                       : FALSE;
+    GuiGdiObject object;
+    /* A metafile DC or a metafile has calls of its own to end it (PROVISIONAL). */
+    bool metafile = gui_gdi_find(&state->gdi, hObject, &object) && gdi32_metafile_kind(&object);
+    BOOL deleted =
+        !metafile && gui_gdi_delete(&state->gdi, hObject, gui_dc_selects(&state->dcs, hObject),
+                                    user32_gdi_freed, &deleting)
+            ? TRUE
+            : FALSE;
 
     gui_gateway_leave(&call);
 

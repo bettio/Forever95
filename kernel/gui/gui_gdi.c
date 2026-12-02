@@ -289,6 +289,10 @@ static uint32_t pool_type(gui_gdi_kind_t kind)
         return GUI_OBJECT_FONT;
     case GuiGdiRegion:
         return GUI_OBJECT_REGION;
+    case GuiGdiMetafileDc:
+        return GUI_OBJECT_METADC;
+    case GuiGdiMetafile:
+        return GUI_OBJECT_METAFILE;
     default:
         return GUI_OBJECT_BRUSH;
     }
@@ -330,6 +334,18 @@ bool gui_gdi_find(const GuiGdiObjects *objects, uint32_t handle, GuiGdiObject *o
 GuiGdiObject *gui_gdi_get(GuiGdiObjects *objects, uint32_t handle)
 {
     return created_of(objects, handle);
+}
+
+GuiGdiObject *gui_gdi_get_owned(GuiGdiObjects *objects, uint32_t handle, gui_gdi_kind_t kind,
+                                uint32_t owner_pid)
+{
+    ObjectPoolRef ref;
+
+    if (!live_ref(objects, handle, &ref)) {
+        return NULL;
+    }
+
+    return object_pool_find(&objects->pool, ref, pool_type(kind), owner_pid);
 }
 
 static uint32_t create(GuiGdiObjects *objects, uint32_t owner_pid, const GuiGdiObject *model)
@@ -417,6 +433,15 @@ uint32_t gui_gdi_create_palette(GuiGdiObjects *objects, uint32_t owner_pid, uint
 uint32_t gui_gdi_create_region(GuiGdiObjects *objects, uint32_t owner_pid, uint32_t region)
 {
     GuiGdiObject model = {.kind = GuiGdiRegion, .visible = true, .region = region};
+
+    return create(objects, owner_pid, &model);
+}
+
+uint32_t gui_gdi_create_metafile(GuiGdiObjects *objects, uint32_t owner_pid, bool closed,
+                                 GuiGdiMetafileInfo records)
+{
+    GuiGdiObject model = {
+        .kind = closed ? GuiGdiMetafile : GuiGdiMetafileDc, .visible = true, .metafile = records};
 
     return create(objects, owner_pid, &model);
 }
@@ -558,6 +583,10 @@ uint32_t gui_gdi_object_type(const GuiGdiObjects *objects, uint32_t handle)
         return GUI_OBJ_PAL;
     case GuiGdiRegion:
         return GUI_OBJ_REGION;
+    case GuiGdiMetafileDc:
+        return GUI_OBJ_METADC;
+    case GuiGdiMetafile:
+        return GUI_OBJ_METAFILE;
     default:
         return 0;
     }

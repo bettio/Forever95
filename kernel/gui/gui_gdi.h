@@ -41,15 +41,19 @@ extern "C" {
 #define GUI_OBJECT_PALETTE 6U
 #define GUI_OBJECT_FONT 7U
 #define GUI_OBJECT_REGION 8U
+#define GUI_OBJECT_METADC 9U
+#define GUI_OBJECT_METAFILE 10U
 
 /* GetObjectType's answers (Q34BMP caps, default, limits). */
 #define GUI_OBJ_PEN 1U
 #define GUI_OBJ_BRUSH 2U
 #define GUI_OBJ_DC 3U
+#define GUI_OBJ_METADC 4U
 #define GUI_OBJ_PAL 5U
 #define GUI_OBJ_FONT 6U
 #define GUI_OBJ_BITMAP 7U
 #define GUI_OBJ_REGION 8U
+#define GUI_OBJ_METAFILE 9U
 #define GUI_OBJ_MEMDC 10U
 
 /* GetStockObject's indexes this module knows, and their handles. */
@@ -120,7 +124,11 @@ typedef enum
     GuiGdiBitmap,
     GuiGdiPalette,
     /* A region: its rectangles are kept by the window system, as a bitmap's pixels are. */
-    GuiGdiRegion
+    GuiGdiRegion,
+    /* A metafile DC, recording what is drawn on it (ADR-250). */
+    GuiGdiMetafileDc,
+    /* A metafile CloseMetaFile made, its records kept. */
+    GuiGdiMetafile
 } gui_gdi_kind_t;
 
 /* A brush's LOGBRUSH style. */
@@ -150,6 +158,20 @@ typedef struct GuiGdiBitmapInfo
     /* A BI_BITFIELDS section's masks (a gfx_fields_t), GfxFieldsNone for BI_RGB. */
     uint32_t section_fields;
 } GuiGdiBitmapInfo;
+
+/*
+ * A metafile's records, in a block of its owner's Global memory: a
+ * METAHEADER, then each record as Windows lays it out.
+ */
+typedef struct GuiGdiMetafileInfo
+{
+    /* The block's Global handle in the owner's memory. */
+    uint32_t block;
+    /* The bytes written, the header's included. */
+    uint32_t size;
+    /* The largest record so far, in words, as the header's mtMaxRecord. */
+    uint32_t largest;
+} GuiGdiMetafileInfo;
 
 /* GetObjectA's answers, laid out as LOGPEN, LOGBRUSH and LOGFONTA are. */
 #define GUI_LOGPEN_SIZE 16U
@@ -188,6 +210,8 @@ typedef struct GuiGdiObject
     uint8_t logfont[GUI_LOGFONT_SIZE];
     /* A region's rectangles, by the window system's name for them. */
     uint32_t region;
+    /* A metafile DC's or a metafile's records. */
+    GuiGdiMetafileInfo metafile;
 } GuiGdiObject;
 
 typedef struct GuiGdiObjects
@@ -218,6 +242,12 @@ bool gui_gdi_find(const GuiGdiObjects *objects, uint32_t handle, GuiGdiObject *o
  * @brief A created object to change, or NULL for a stock object or a stale handle
  */
 GuiGdiObject *gui_gdi_get(GuiGdiObjects *objects, uint32_t handle);
+
+/**
+ * @brief A created object of @p kind that @p owner_pid made, to change; NULL otherwise
+ */
+GuiGdiObject *gui_gdi_get_owned(GuiGdiObjects *objects, uint32_t handle, gui_gdi_kind_t kind,
+                                uint32_t owner_pid);
 
 /**
  * @brief A new pen: @p width 0 is a one-pixel pen, and a PS_NULL one draws nothing
@@ -269,6 +299,15 @@ uint32_t gui_gdi_create_palette(GuiGdiObjects *objects, uint32_t owner_pid, uint
  * @brief A region object whose rectangles the window system keeps as @p region; 0 when full
  */
 uint32_t gui_gdi_create_region(GuiGdiObjects *objects, uint32_t owner_pid, uint32_t region);
+
+/**
+ * @brief A metafile DC still recording, or with @p closed a metafile, holding @p records
+ *
+ * GetObjectType answers OBJ_METADC or OBJ_METAFILE for it; nothing selects
+ * or describes it. 0 when the table is full.
+ */
+uint32_t gui_gdi_create_metafile(GuiGdiObjects *objects, uint32_t owner_pid, bool closed,
+                                 GuiGdiMetafileInfo records);
 
 /**
  * @brief A font made from a LOGFONTA, which is kept as it was given

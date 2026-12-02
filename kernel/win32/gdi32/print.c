@@ -97,6 +97,12 @@ LONG WINAPI g32_GetTextCharset(DWORD hdc)
 LONG WINAPI g32_SetMapMode(DWORD hdc, LONG fnMapMode)
 {
     GuiCall call;
+    const uint32_t mode[] = {(uint32_t) fnMapMode};
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, META_SETMAPMODE, mode, 1, &recorded)) {
+        return recorded;
+    }
 
     gui_gateway_enter(&call, GuiOpQuery);
 
@@ -130,80 +136,26 @@ static BOOL set_extent(DWORD hdc, SIZE *lpSize)
 
 BOOL WINAPI g32_SetWindowExtEx(DWORD hdc, LONG nXExtent, LONG nYExtent, SIZE *lpSize)
 {
-    (void) nXExtent;
-    (void) nYExtent;
+    const uint32_t extent[] = {(uint32_t) nYExtent, (uint32_t) nXExtent};
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, META_SETWINDOWEXT, extent, 2, &recorded)) {
+        return recorded;
+    }
 
     return set_extent(hdc, lpSize);
 }
 
 BOOL WINAPI g32_SetViewportExtEx(DWORD hdc, LONG nXExtent, LONG nYExtent, SIZE *lpSize)
 {
-    (void) nXExtent;
-    (void) nYExtent;
+    const uint32_t extent[] = {(uint32_t) nYExtent, (uint32_t) nXExtent};
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, META_SETVIEWPORTEXT, extent, 2, &recorded)) {
+        return recorded;
+    }
 
     return set_extent(hdc, lpSize);
-}
-
-/*
- * Metafiles are not built yet. These are for the programs that import them, as
- * MFC30 and Paint do: reached, each ends the program, as ADR-026's traps do.
- */
-DWORD WINAPI g32_CreateMetaFileA(const char *lpszFile)
-{
-    (void) lpszFile;
-
-    process_unimplemented("CreateMetaFileA");
-}
-
-DWORD WINAPI g32_CloseMetaFile(DWORD hdc)
-{
-    (void) hdc;
-
-    process_unimplemented("CloseMetaFile");
-}
-
-DWORD WINAPI g32_CopyMetaFileA(DWORD hmfSrc, const char *lpszFile)
-{
-    (void) hmfSrc;
-    (void) lpszFile;
-
-    process_unimplemented("CopyMetaFileA");
-}
-
-BOOL WINAPI g32_DeleteMetaFile(DWORD hmf)
-{
-    (void) hmf;
-
-    process_unimplemented("DeleteMetaFile");
-}
-
-BOOL WINAPI g32_EnumMetaFile(DWORD hdc, DWORD hmf, DWORD lpMetaFunc, LONG lParam)
-{
-    (void) hdc;
-    (void) hmf;
-    (void) lpMetaFunc;
-    (void) lParam;
-
-    process_unimplemented("EnumMetaFile");
-}
-
-BOOL WINAPI g32_PlayMetaFile(DWORD hdc, DWORD hmf)
-{
-    (void) hdc;
-    (void) hmf;
-
-    process_unimplemented("PlayMetaFile");
-}
-
-BOOL WINAPI g32_PlayMetaFileRecord(DWORD hdc, void *lpHandletable, const void *lpMetaRecord,
-                                   DWORD nHandles)
-{
-    (void) hdc;
-    (void) lpHandletable;
-    (void) lpMetaRecord;
-    (void) nHandles;
-
-    process_unimplemented("PlayMetaFileRecord");
 }
 
 /* Escape's query of the others. */
@@ -247,10 +199,18 @@ DWORD WINAPI g32_CreateDCA(const char *lpszDriver, const char *lpszDevice, const
     return 0;
 }
 
-/* A memory DC goes; a printer DC never existed, and a window's is ReleaseDC's. */
+/*
+ * A memory DC goes, and a metafile DC with its records; a printer DC never
+ * existed, and a window's is ReleaseDC's.
+ */
 BOOL WINAPI g32_DeleteDC(DWORD hdc)
 {
     GuiCall call;
+    BOOL dropped;
+
+    if (gdi32_metafile_delete_dc(hdc, &dropped)) {
+        return dropped;
+    }
 
     gui_gateway_enter(&call, GuiOpGdiObject);
 
