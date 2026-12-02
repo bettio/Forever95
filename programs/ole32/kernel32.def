@@ -20,3 +20,5 @@ GlobalSize@4
 GlobalFree@4
 GlobalLock@4
 GlobalUnlock@4
+DeleteFileA@4
+GetCurrentThreadId@0

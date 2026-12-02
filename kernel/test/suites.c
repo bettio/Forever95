@@ -141,6 +141,7 @@
 #define OLE_GUIDS_SUITE "ole.guids"
 #define OLE_CLASSES_SUITE "ole.classes"
 #define OLE_MEMORY_SUITE "ole.memory"
+#define OLE_DATA_SUITE "ole.data"
 #define OLE_STORAGE_SUITE "ole.storage"
 
 #define K32_SYSCALL_SUITE "k32.syscall"
@@ -311,6 +312,7 @@
 #define GUI_SCROLL_API_SUITE "gui.scroll_api"
 #define GUI_CLIPBOARD_SUITE "gui.clipboard"
 #define GUI_CLIP_FORMATS_SUITE "gui.clipboard_formats"
+#define OLE_CLIPBOARD_SUITE "ole.clipboard"
 #define GUI_CONTROLS_SUITE "gui.controls"
 #define GUI_STRINGS_SUITE "gui.strings"
 #define GUI_WINDOWS_SUITE "gui.windows"
@@ -3554,6 +3556,18 @@ static void run_ole_memory_checks(const SuiteContext *context)
         {"stream_resized", APP_OLE_MEMORY_RESIZED}, {"stream_cloned", APP_OLE_MEMORY_CLONED},
         {"own_block", APP_OLE_MEMORY_OWN_BLOCK},    {"copied_to", APP_OLE_MEMORY_COPIED},
         {"own_block_left", APP_OLE_MEMORY_LEFT},    {"lock_bytes", APP_OLE_MEMORY_LOCK_BYTES},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+}
+
+/* ADR-251: our OLE32.DLL's data copied by its format and media freed by their kind. */
+static void run_ole_data_checks(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"data_block", APP_OLE_DATA_BLOCK},       {"data_bitmap", APP_OLE_DATA_BITMAP},
+        {"data_palette", APP_OLE_DATA_PALETTE},   {"data_picture", APP_OLE_DATA_PICTURE},
+        {"data_released", APP_OLE_DATA_RELEASED}, {"data_held", APP_OLE_DATA_HELD},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
@@ -9856,6 +9870,50 @@ static const StatusCheck clip_formats_second_checks[] = {
     {"formats_emptied", APP_CLIPS_EMPTIED}, {"formats_read_names", APP_CLIPS_NAMES},
 };
 
+static const StatusCheck ole_clipboard_first_checks[] = {
+    {"ole_clip_set", APP_OLE_CLIPF_SET},
+    {"ole_clip_rendered", APP_OLE_CLIPF_RENDERED},
+    {"ole_clip_read_back", APP_OLE_CLIPF_READ_BACK},
+    {"ole_clip_emptied_elsewhere", APP_OLE_CLIPF_EMPTIED_ELSEWHERE},
+    {"ole_clip_flushed", APP_OLE_CLIPF_FLUSHED},
+    {"ole_clip_uninitialized", APP_OLE_CLIPF_UNINITIALIZED},
+};
+
+static const StatusCheck ole_clipboard_second_checks[] = {
+    {"ole_clip_read", APP_OLE_CLIPS_READ},
+};
+
+/* ADR-251: OLE's clipboard set by one program and read by the next. */
+static void run_ole_clipboard_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Win32Process *processes[2] = {NULL, NULL};
+
+    processes[0] = spawn_named(context, first_program);
+    if (processes[0] != NULL) {
+        (void) process_start(processes[0]);
+        processes[1] = spawn_named(context, second_program);
+    }
+    if (processes[1] == NULL) {
+        qemu_test_check("ole_clip_spawned", false);
+        return;
+    }
+
+    (void) process_start(processes[1]);
+    qemu_test_check("ole_clip_programs_exited", process_outcome(processes[0]) == ProcessExited &&
+                                                    process_outcome(processes[1]) == ProcessExited);
+    report_status_checks(ole_clipboard_first_checks,
+                         sizeof(ole_clipboard_first_checks) / sizeof(ole_clipboard_first_checks[0]),
+                         process_exit_code_of(processes[0]));
+    report_status_checks(ole_clipboard_second_checks,
+                         sizeof(ole_clipboard_second_checks) /
+                             sizeof(ole_clipboard_second_checks[0]),
+                         process_exit_code_of(processes[1]));
+    check_reaped(context, processes, 2, baseline);
+    qemu_test_check("clip_released", user32_clipboard_owner() == 0 && !user32_clipboard_open());
+    qemu_test_check("gui_released", gui_nothing_live());
+}
+
 /* ADR-249: the formats one program leaves there, read by the next. */
 static void run_gui_clip_formats_checks(const SuiteContext *context)
 {
@@ -10446,6 +10504,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_ole_classes_checks(context);
     } else if (strcmp(name, OLE_MEMORY_SUITE) == 0) {
         run_ole_memory_checks(context);
+    } else if (strcmp(name, OLE_DATA_SUITE) == 0) {
+        run_ole_data_checks(context);
     } else if (strcmp(name, OLE_STORAGE_SUITE) == 0) {
         run_ole_storage_checks(context);
     } else if (strcmp(name, K32_RING3_SUITE) == 0) {
@@ -10804,6 +10864,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_clipboard_checks(context);
     } else if (strcmp(name, GUI_CLIP_FORMATS_SUITE) == 0) {
         run_gui_clip_formats_checks(context);
+    } else if (strcmp(name, OLE_CLIPBOARD_SUITE) == 0) {
+        run_ole_clipboard_checks(context);
     } else if (strcmp(name, GUI_CONTROLS_SUITE) == 0) {
         run_gui_controls_checks(context);
     } else if (strcmp(name, GUI_SCROLL_API_SUITE) == 0) {

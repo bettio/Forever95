@@ -280,8 +280,9 @@ forever95_build_program(
     EXPORTS ole32.def
     IMAGE_BASE 0x7FDC0000
     ENTRY _DllMain@12
-    SOURCES ole32.c guid.c registry.c classes.c memory.c storage.c compobj.c stubs.c
-    IMPORTS kernel32.def advapi32.def user32.def
+    SOURCES ole32.c guid.c registry.c classes.c memory.c storage.c compobj.c data.c
+            clipboard.c stubs.c
+    IMPORTS kernel32.def advapi32.def user32.def gdi32.def
     OUT_VARIABLE ole32_library)
 set(FOREVER95_OLE32_LIBRARY "${ole32_library}" PARENT_SCOPE)
 

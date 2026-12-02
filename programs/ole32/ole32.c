@@ -29,12 +29,14 @@ static const IID iid_malloc = {0x00000002, 0x0000, 0x0000,
 static DWORD init_slot = TLS_OUT_OF_INDEXES;
 static DWORD filter_slot = TLS_OUT_OF_INDEXES;
 
+HINSTANCE ole32_instance;
+
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, void *reserved)
 {
-    (void) instance;
     (void) reserved;
 
     if (reason == DLL_PROCESS_ATTACH) {
+        ole32_instance = instance;
         init_slot = TlsAlloc();
         filter_slot = TlsAlloc();
         return init_slot != TLS_OUT_OF_INDEXES && filter_slot != TLS_OUT_OF_INDEXES;
@@ -167,14 +169,21 @@ HRESULT WINAPI OleInitialize(void *pvReserved)
     return count == 0 ? S_OK : S_FALSE;
 }
 
-/* Undoes one OleInitialize of the thread's; one too many does nothing. */
+/*
+ * Undoes one OleInitialize of the thread's; one too many does nothing. The
+ * last one flushes the clipboard, if the thread set it.
+ */
 void WINAPI OleUninitialize(void)
 {
     DWORD count = (DWORD) TlsGetValue(init_slot);
 
-    if (count != 0) {
-        (void) TlsSetValue(init_slot, (void *) (count - 1));
+    if (count == 0) {
+        return;
     }
+    if (count == 1) {
+        ole32_clipboard_thread_ends();
+    }
+    (void) TlsSetValue(init_slot, (void *) (count - 1));
 }
 
 /* No library is ever loaded on a class's behalf, so none is ever unused. */

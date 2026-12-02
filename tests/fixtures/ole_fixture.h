@@ -153,6 +153,77 @@ struct IStorage
     const IStorageVtbl *lpVtbl;
 };
 
+typedef struct
+{
+    unsigned short cfFormat;
+    void *ptd;
+    unsigned long dwAspect;
+    long lindex;
+    unsigned long tymed;
+} FORMATETC;
+
+typedef struct
+{
+    unsigned long tymed;
+    void *handle;
+    void *pUnkForRelease;
+} STGMEDIUM;
+
+typedef struct IEnumFORMATETC IEnumFORMATETC;
+
+typedef struct
+{
+    long(__stdcall *QueryInterface)(IEnumFORMATETC *This, const GUID *riid, void **ppvObject);
+    unsigned long(__stdcall *AddRef)(IEnumFORMATETC *This);
+    unsigned long(__stdcall *Release)(IEnumFORMATETC *This);
+    long(__stdcall *Next)(IEnumFORMATETC *This, unsigned long celt, FORMATETC *rgelt,
+                          unsigned long *pceltFetched);
+    long(__stdcall *Skip)(IEnumFORMATETC *This, unsigned long celt);
+    long(__stdcall *Reset)(IEnumFORMATETC *This);
+    long(__stdcall *Clone)(IEnumFORMATETC *This, IEnumFORMATETC **ppenum);
+} IEnumFORMATETCVtbl;
+
+struct IEnumFORMATETC
+{
+    const IEnumFORMATETCVtbl *lpVtbl;
+};
+
+typedef struct IDataObject IDataObject;
+
+typedef struct
+{
+    long(__stdcall *QueryInterface)(IDataObject *This, const GUID *riid, void **ppvObject);
+    unsigned long(__stdcall *AddRef)(IDataObject *This);
+    unsigned long(__stdcall *Release)(IDataObject *This);
+    long(__stdcall *GetData)(IDataObject *This, FORMATETC *pformatetcIn, STGMEDIUM *pmedium);
+    long(__stdcall *GetDataHere)(IDataObject *This, FORMATETC *pformatetc, STGMEDIUM *pmedium);
+    long(__stdcall *QueryGetData)(IDataObject *This, FORMATETC *pformatetc);
+    long(__stdcall *GetCanonicalFormatEtc)(IDataObject *This, FORMATETC *pformatectIn,
+                                           FORMATETC *pformatetcOut);
+    long(__stdcall *SetData)(IDataObject *This, FORMATETC *pformatetc, STGMEDIUM *pmedium,
+                             int fRelease);
+    long(__stdcall *EnumFormatEtc)(IDataObject *This, unsigned long dwDirection,
+                                   IEnumFORMATETC **ppenumFormatEtc);
+    long(__stdcall *DAdvise)(IDataObject *This, FORMATETC *pformatetc, unsigned long advf,
+                             void *pAdvSink, unsigned long *pdwConnection);
+    long(__stdcall *DUnadvise)(IDataObject *This, unsigned long dwConnection);
+    long(__stdcall *EnumDAdvise)(IDataObject *This, void **ppenumAdvise);
+} IDataObjectVtbl;
+
+struct IDataObject
+{
+    const IDataObjectVtbl *lpVtbl;
+};
+
+#define TYMED_NULL 0UL
+#define TYMED_HGLOBAL 1UL
+#define TYMED_ISTORAGE 8UL
+#define TYMED_GDI 16UL
+#define TYMED_MFPICT 32UL
+#define DV_E_FORMATETC ((long) 0x80040064UL)
+#define DV_E_TYMED ((long) 0x80040069UL)
+#define CO_E_NOTINITIALIZED ((long) 0x800401F0UL)
+
 #define S_OK 0L
 #define S_FALSE 1L
 #define E_NOTIMPL ((long) 0x80004001UL)

@@ -11105,6 +11105,37 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CPU_EXCEPTION:")
 
     forever95_build_pe_fixture(
+        NAME app_ole_data
+        SOURCE app_ole_data.c
+        DEF kernel32_ole_data.def
+        LIBRARIES user32_ole_data.def gdi32_ole_data.def ole32_ole_data.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_OLE_DATA_FIXTURE)
+
+    # ADR-251: our OLE32.DLL's data copied by its format, a block, a bitmap and
+    # a palette, and media freed by their kind or left to their releasing
+    # object.
+    forever95_add_qemu_test(
+        NAME ole.data
+        APP "${FOREVER95_APP_OLE_DATA_FIXTURE}"
+        LIBRARIES "${FOREVER95_OLE32_LIBRARY}"
+        LABELS "ole;dll;win32"
+        EXPECT
+            "APP: entered"
+            "CHECK: data_block PASS"
+            "CHECK: data_bitmap PASS"
+            "CHECK: data_palette PASS"
+            "CHECK: data_picture PASS"
+            "CHECK: data_released PASS"
+            "CHECK: data_held PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "DLL_STUB:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    forever95_build_pe_fixture(
         NAME app_ole_storage
         SOURCE app_ole_storage.c
         DEF kernel32_ole_storage.def
@@ -11140,6 +11171,50 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "DLL_STUB:"
             "PANIC:"
             "CPU_EXCEPTION:")
+
+    foreach(role 1 2)
+        forever95_build_pe_fixture(
+            NAME app_ole_clipboard_${role}
+            SOURCE app_ole_clipboard.c
+            DEF kernel32_ole_clipboard_${role}.def
+            LIBRARIES user32_ole_clipboard_${role}.def gdi32_ole_clipboard_${role}.def
+                      ole32_ole_clipboard_${role}.def
+            DEFINES ROLE=${role}
+            PROFILE minimal
+            OUT_VARIABLE ole_clipboard_fixture_${role})
+    endforeach()
+
+    # ADR-251: OLE's clipboard over USER32's, between two processes. The
+    # first sets a data object of its own, whose blocks and bitmap are put on
+    # USER32's clipboard at once and whose metafile and storage are never
+    # asked for; it reads them back, and lets its object go when another
+    # thread empties the clipboard, when it flushes it, and at its last
+    # OleUninitialize, the data staying. The second reads what was left.
+    forever95_add_qemu_test(
+        NAME ole.clipboard
+        APP "${ole_clipboard_fixture_1}"
+        NEXT_APP "${ole_clipboard_fixture_2}"
+        LIBRARIES "${FOREVER95_OLE32_LIBRARY}"
+        LABELS "ole;gui;win32"
+        EXPECT
+            "TEST_BEGIN: ole.clipboard"
+            "CHECK: ole_clip_programs_exited PASS"
+            "CHECK: ole_clip_set PASS"
+            "CHECK: ole_clip_rendered PASS"
+            "CHECK: ole_clip_read_back PASS"
+            "CHECK: ole_clip_emptied_elsewhere PASS"
+            "CHECK: ole_clip_flushed PASS"
+            "CHECK: ole_clip_uninitialized PASS"
+            "CHECK: ole_clip_read PASS"
+            "CHECK: clip_released PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "DLL_STUB:"
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
 
     # Every GUI operation declares the synchronization classes it may use,
     # and the gateway stops the kernel when one does something else: here a

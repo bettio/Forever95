@@ -70,6 +70,18 @@ void *ole32_lock_bytes_tree(ILockBytes *lock_bytes);
  */
 BOOL ole32_lock_bytes_keep_tree(ILockBytes *lock_bytes, void *tree, void (*drop_tree)(void *tree));
 
+/* OLE32's own module, for the windows it makes. */
+extern HINSTANCE ole32_instance;
+
+/** @brief The thread's last OleUninitialize: OLE's clipboard window goes, if it is the thread's */
+void ole32_clipboard_thread_ends(void);
+
+/** @brief An enumerator over a copy of the formats (data.c) */
+HRESULT ole32_format_list(const FORMATETC *formats, ULONG count, IEnumFORMATETC **out);
+
+HANDLE WINAPI OleDuplicateData(HANDLE hSrc, CLIPFORMAT cfFormat, UINT uiFlags);
+void WINAPI ReleaseStgMedium(STGMEDIUM *pmedium);
+
 /** @brief Reads a GUID's braced text; FALSE unless it is exactly that */
 BOOL ole32_guid_from_text(const char *text, GUID *out);
 

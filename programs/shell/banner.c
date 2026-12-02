@@ -25,7 +25,6 @@
 #define BANNER_SECOND 0x00FFFFFFUL
 #define BANNER_MARGIN 7
 #define BANNER_FONT_HEIGHT (-16)
-#define SRCCOPY 0x00CC0020UL
 #define IMAGE_BITMAP 0
 
 static HGDIOBJ banner_of(HGDIOBJ picture, int width, int height)

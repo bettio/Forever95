@@ -1,0 +1,6 @@
+LIBRARY GDI32.dll
+EXPORTS
+CreateCompatibleDC@4
+SelectObject@8
+GetPixel@12
+DeleteDC@4

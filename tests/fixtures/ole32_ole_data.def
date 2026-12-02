@@ -1,0 +1,4 @@
+LIBRARY OLE32.dll
+EXPORTS
+OleDuplicateData@12
+ReleaseStgMedium@4

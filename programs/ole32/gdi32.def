@@ -1,0 +1,11 @@
+LIBRARY GDI32.dll
+EXPORTS
+GetObjectA@12
+CreateBitmap@20
+CreateCompatibleDC@4
+SelectObject@8
+BitBlt@36
+DeleteDC@4
+DeleteObject@4
+GetPaletteEntries@16
+CreatePalette@4

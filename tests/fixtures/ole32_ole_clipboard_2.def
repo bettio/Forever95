@@ -1,0 +1,7 @@
+LIBRARY OLE32.DLL
+EXPORTS
+OleInitialize@4
+OleUninitialize@0
+OleGetClipboard@4
+OleIsCurrentClipboard@4
+ReleaseStgMedium@4

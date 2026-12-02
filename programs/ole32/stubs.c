@@ -53,12 +53,8 @@
     X(OleDestroyMenuDescriptor, 1, E_NOTIMPL)                                                      \
     X(OleDoAutoConvert, 2, E_NOTIMPL)                                                              \
     X(OleDraw, 4, E_NOTIMPL)                                                                       \
-    X(OleDuplicateData, 3, 0)                                                                      \
-    X(OleFlushClipboard, 0, E_NOTIMPL)                                                             \
-    X(OleGetClipboard, 1, E_NOTIMPL)                                                               \
     X(OleGetIconOfClass, 3, 0)                                                                     \
     X(OleGetIconOfFile, 2, 0)                                                                      \
-    X(OleIsCurrentClipboard, 1, E_NOTIMPL)                                                         \
     X(OleIsRunning, 1, 0)                                                                          \
     X(OleLoad, 4, E_NOTIMPL)                                                                       \
     X(OleLoadFromStream, 3, E_NOTIMPL)                                                             \
@@ -72,12 +68,10 @@
     X(OleRun, 1, E_NOTIMPL)                                                                        \
     X(OleSave, 3, E_NOTIMPL)                                                                       \
     X(OleSaveToStream, 2, E_NOTIMPL)                                                               \
-    X(OleSetClipboard, 1, E_NOTIMPL)                                                               \
     X(OleSetContainedObject, 2, E_NOTIMPL)                                                         \
     X(OleSetMenuDescriptor, 5, E_NOTIMPL)                                                          \
     X(OleTranslateAccelerator, 3, E_NOTIMPL)                                                       \
     X(RegisterDragDrop, 2, E_NOTIMPL)                                                              \
-    X(ReleaseStgMedium, 1, 0)                                                                      \
     X(RevokeDragDrop, 1, E_NOTIMPL)                                                                \
     X(StgCreateDocfile, 4, E_NOTIMPL)                                                              \
     X(StgIsStorageFile, 1, E_NOTIMPL)                                                              \

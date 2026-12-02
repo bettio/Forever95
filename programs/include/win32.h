@@ -1127,6 +1127,27 @@ __declspec(dllimport) HANDLE WINAPI GlobalReAlloc(HANDLE hMem, DWORD dwBytes, UI
 __declspec(dllimport) DWORD WINAPI GlobalSize(HANDLE hMem);
 __declspec(dllimport) HANDLE WINAPI GlobalFree(HANDLE hMem);
 
+/* What OLE32's data objects and clipboard handle. */
+#define CF_BITMAP 2U
+#define CF_METAFILEPICT 3U
+#define CF_PALETTE 9U
+#define CF_ENHMETAFILE 14U
+#define WM_DESTROYCLIPBOARD 0x0307U
+#define SRCCOPY 0x00CC0020UL
+__declspec(dllimport) HANDLE WINAPI CreateBitmap(int nWidth, int nHeight, UINT nPlanes,
+                                                 UINT nBitCount, const void *lpBits);
+__declspec(dllimport) UINT WINAPI GetPaletteEntries(HANDLE hpal, UINT iStart, UINT cEntries,
+                                                    void *pPalEntries);
+__declspec(dllimport) HANDLE WINAPI CreatePalette(const void *plpal);
+__declspec(dllimport) BOOL WINAPI OpenClipboard(HWND hWndNewOwner);
+__declspec(dllimport) BOOL WINAPI CloseClipboard(void);
+__declspec(dllimport) BOOL WINAPI EmptyClipboard(void);
+__declspec(dllimport) HANDLE WINAPI SetClipboardData(UINT uFormat, HANDLE hMem);
+__declspec(dllimport) HANDLE WINAPI GetClipboardData(UINT uFormat);
+__declspec(dllimport) UINT WINAPI EnumClipboardFormats(UINT format);
+__declspec(dllimport) BOOL WINAPI IsClipboardFormatAvailable(UINT format);
+__declspec(dllimport) HWND WINAPI GetClipboardOwner(void);
+
 /* What our OLE32.DLL keeps of classes, in the registry, and its wide strings. */
 #define HKEY_CLASSES_ROOT ((HKEY) 0x80000000UL)
 #define ERROR_SUCCESS 0L

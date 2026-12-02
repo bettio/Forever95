@@ -282,6 +282,100 @@ struct IStorage
     const IStorageVtbl *lpVtbl;
 };
 
+typedef WORD CLIPFORMAT;
+
+typedef struct FORMATETC
+{
+    CLIPFORMAT cfFormat;
+    void *ptd;
+    DWORD dwAspect;
+    LONG lindex;
+    DWORD tymed;
+} FORMATETC;
+
+typedef struct STGMEDIUM
+{
+    DWORD tymed;
+    union
+    {
+        HANDLE hBitmap;
+        HANDLE hMetaFilePict;
+        HANDLE hEnhMetaFile;
+        HANDLE hGlobal;
+        OLECHAR *lpszFileName;
+        IStream *pstm;
+        IStorage *pstg;
+    } u;
+    IUnknown *pUnkForRelease;
+} STGMEDIUM;
+
+#define TYMED_NULL 0UL
+#define TYMED_HGLOBAL 1UL
+#define TYMED_FILE 2UL
+#define TYMED_ISTREAM 4UL
+#define TYMED_ISTORAGE 8UL
+#define TYMED_GDI 16UL
+#define TYMED_MFPICT 32UL
+#define TYMED_ENHMF 64UL
+
+#define DVASPECT_CONTENT 1UL
+#define DATADIR_GET 1UL
+
+#define DV_E_FORMATETC ((HRESULT) 0x80040064UL)
+#define DV_E_TYMED ((HRESULT) 0x80040069UL)
+#define DATA_S_SAMEFORMATETC ((HRESULT) 0x00040130UL)
+#define OLE_E_ADVISENOTSUPPORTED ((HRESULT) 0x80040003UL)
+#define CLIPBRD_E_CANT_OPEN ((HRESULT) 0x800401D0UL)
+#define CLIPBRD_E_CANT_EMPTY ((HRESULT) 0x800401D1UL)
+#define CLIPBRD_E_CANT_SET ((HRESULT) 0x800401D2UL)
+#define CLIPBRD_E_CANT_CLOSE ((HRESULT) 0x800401D4UL)
+
+typedef struct IEnumFORMATETC IEnumFORMATETC;
+
+typedef struct IEnumFORMATETCVtbl
+{
+    HRESULT(WINAPI *QueryInterface)(IEnumFORMATETC *This, REFIID riid, void **ppvObject);
+    ULONG(WINAPI *AddRef)(IEnumFORMATETC *This);
+    ULONG(WINAPI *Release)(IEnumFORMATETC *This);
+    HRESULT(WINAPI *Next)(IEnumFORMATETC *This, ULONG celt, FORMATETC *rgelt,
+                          ULONG *pceltFetched);
+    HRESULT(WINAPI *Skip)(IEnumFORMATETC *This, ULONG celt);
+    HRESULT(WINAPI *Reset)(IEnumFORMATETC *This);
+    HRESULT(WINAPI *Clone)(IEnumFORMATETC *This, IEnumFORMATETC **ppenum);
+} IEnumFORMATETCVtbl;
+
+struct IEnumFORMATETC
+{
+    const IEnumFORMATETCVtbl *lpVtbl;
+};
+
+typedef struct IDataObject IDataObject;
+
+typedef struct IDataObjectVtbl
+{
+    HRESULT(WINAPI *QueryInterface)(IDataObject *This, REFIID riid, void **ppvObject);
+    ULONG(WINAPI *AddRef)(IDataObject *This);
+    ULONG(WINAPI *Release)(IDataObject *This);
+    HRESULT(WINAPI *GetData)(IDataObject *This, FORMATETC *pformatetcIn, STGMEDIUM *pmedium);
+    HRESULT(WINAPI *GetDataHere)(IDataObject *This, FORMATETC *pformatetc, STGMEDIUM *pmedium);
+    HRESULT(WINAPI *QueryGetData)(IDataObject *This, FORMATETC *pformatetc);
+    HRESULT(WINAPI *GetCanonicalFormatEtc)(IDataObject *This, FORMATETC *pformatectIn,
+                                           FORMATETC *pformatetcOut);
+    HRESULT(WINAPI *SetData)(IDataObject *This, FORMATETC *pformatetc, STGMEDIUM *pmedium,
+                             BOOL fRelease);
+    HRESULT(WINAPI *EnumFormatEtc)(IDataObject *This, DWORD dwDirection,
+                                   IEnumFORMATETC **ppenumFormatEtc);
+    HRESULT(WINAPI *DAdvise)(IDataObject *This, FORMATETC *pformatetc, DWORD advf,
+                             IUnknown *pAdvSink, DWORD *pdwConnection);
+    HRESULT(WINAPI *DUnadvise)(IDataObject *This, DWORD dwConnection);
+    HRESULT(WINAPI *EnumDAdvise)(IDataObject *This, IUnknown **ppenumAdvise);
+} IDataObjectVtbl;
+
+struct IDataObject
+{
+    const IDataObjectVtbl *lpVtbl;
+};
+
 static inline BOOL ole_guid_equal(const GUID *left, const GUID *right)
 {
     const BYTE *a = (const BYTE *) left;

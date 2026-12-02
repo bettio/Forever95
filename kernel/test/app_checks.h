@@ -144,6 +144,14 @@
 #define APP_OLE_MEMORY_LEFT 0x0040
 #define APP_OLE_MEMORY_LOCK_BYTES 0x0080
 
+/* ole.data: OleDuplicateData and ReleaseStgMedium (ADR-251). */
+#define APP_OLE_DATA_BLOCK 0x0001
+#define APP_OLE_DATA_BITMAP 0x0002
+#define APP_OLE_DATA_PALETTE 0x0004
+#define APP_OLE_DATA_PICTURE 0x0008
+#define APP_OLE_DATA_RELEASED 0x0010
+#define APP_OLE_DATA_HELD 0x0020
+
 /* ole.storage: OLE32's storages in memory and what OLE keeps in them (ADR-251). */
 #define APP_OLE_STORAGE_MADE 0x0001
 #define APP_OLE_STORAGE_NAMES 0x0002
@@ -155,6 +163,16 @@
 #define APP_OLE_STORAGE_COPIED 0x0080
 #define APP_OLE_STORAGE_MOVED 0x0100
 #define APP_OLE_STORAGE_REOPENED 0x0200
+
+/* ole.clipboard (ADR-251): the first program sets OLE's clipboard, the second reads it. */
+#define APP_OLE_CLIPF_SET 0x0001
+#define APP_OLE_CLIPF_RENDERED 0x0002
+#define APP_OLE_CLIPF_READ_BACK 0x0004
+#define APP_OLE_CLIPF_EMPTIED_ELSEWHERE 0x0008
+#define APP_OLE_CLIPF_FLUSHED 0x0010
+#define APP_OLE_CLIPF_UNINITIALIZED 0x0020
+
+#define APP_OLE_CLIPS_READ 0x0001
 
 /* pe.reloc, one bit per check the M17 program makes. */
 #define APP_RELOC_CODE 0x0001
