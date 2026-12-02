@@ -281,7 +281,17 @@ _Static_assert(sizeof(BITMAPCOREHEADER) == 12, "BITMAPCOREHEADER is 12 bytes");
     X(ArcTo)                                                                                       \
     X(PolyDraw)                                                                                    \
     X(SetColorAdjustment)                                                                          \
-    X(SelectClipPath)
+    X(SelectClipPath)                                                                              \
+    X(GetViewportOrgEx)                                                                            \
+    X(OffsetViewportOrgEx)                                                                         \
+    X(GetViewportExtEx)                                                                            \
+    X(GetWindowExtEx)                                                                              \
+    X(ScaleViewportExtEx)                                                                          \
+    X(ScaleWindowExtEx)                                                                            \
+    X(SetTextCharacterExtra)                                                                       \
+    X(SetTextJustification)                                                                        \
+    X(SetMapperFlags)                                                                              \
+    X(Escape)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -375,6 +385,19 @@ BOOL WINAPI g32_ArcTo(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect,
 BOOL WINAPI g32_PolyDraw(DWORD hdc, const POINT *lppt, const BYTE *lpbTypes, LONG cCount);
 BOOL WINAPI g32_SetColorAdjustment(DWORD hdc, const void *lpca);
 BOOL WINAPI g32_SelectClipPath(DWORD hdc, LONG iMode);
+BOOL WINAPI g32_GetViewportOrgEx(DWORD hdc, POINT *lpPoint);
+BOOL WINAPI g32_OffsetViewportOrgEx(DWORD hdc, LONG nXOffset, LONG nYOffset, POINT *lpPoint);
+BOOL WINAPI g32_GetViewportExtEx(DWORD hdc, SIZE *lpSize);
+BOOL WINAPI g32_GetWindowExtEx(DWORD hdc, SIZE *lpSize);
+BOOL WINAPI g32_ScaleViewportExtEx(DWORD hdc, LONG Xnum, LONG Xdenom, LONG Ynum, LONG Ydenom,
+                                   SIZE *lpSize);
+BOOL WINAPI g32_ScaleWindowExtEx(DWORD hdc, LONG Xnum, LONG Xdenom, LONG Ynum, LONG Ydenom,
+                                 SIZE *lpSize);
+LONG WINAPI g32_SetTextCharacterExtra(DWORD hdc, LONG nCharExtra);
+BOOL WINAPI g32_SetTextJustification(DWORD hdc, LONG nBreakExtra, LONG nBreakCount);
+DWORD WINAPI g32_SetMapperFlags(DWORD hdc, DWORD dwFlag);
+LONG WINAPI g32_Escape(DWORD hdc, LONG nEscape, LONG cbInput, const void *lpvInData,
+                       void *lpvOutData);
 LONG WINAPI g32_SetDIBitsToDevice(DWORD hdc, LONG XDest, LONG YDest, DWORD dwWidth, DWORD dwHeight,
                                   LONG XSrc, LONG YSrc, DWORD uStartScan, DWORD cScanLines,
                                   const void *lpvBits, const void *lpbmi, DWORD fuColorUse);

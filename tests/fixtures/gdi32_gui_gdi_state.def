@@ -16,3 +16,15 @@ ArcTo@36
 PolyDraw@16
 SetColorAdjustment@8
 SelectClipPath@8
+SetViewportOrgEx@16
+GetViewportOrgEx@8
+OffsetViewportOrgEx@16
+GetViewportExtEx@8
+GetWindowExtEx@8
+ScaleViewportExtEx@24
+ScaleWindowExtEx@24
+GetTextExtentPoint32A@16
+SetTextCharacterExtra@8
+SetTextJustification@12
+SetMapperFlags@8
+Escape@20

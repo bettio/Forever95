@@ -8597,6 +8597,10 @@ static const StatusCheck gui_gdi_state_checks[] = {
     {"gui_gdis_arc_direction", APP_GUI_GDIS_ARC_DIRECTION},
     {"gui_gdis_stubs", APP_GUI_GDIS_STUBS},
     {"gui_gdis_clip_path", APP_GUI_GDIS_CLIP_PATH},
+    {"gui_gdis_mapping", APP_GUI_GDIS_MAPPING},
+    {"gui_gdis_char_extra", APP_GUI_GDIS_CHAR_EXTRA},
+    {"gui_gdis_justification", APP_GUI_GDIS_JUSTIFICATION},
+    {"gui_gdis_mapper_escape", APP_GUI_GDIS_MAPPER_ESCAPE},
 };
 
 #define GUI_GDI_STATE_CHECKS_LEN (sizeof(gui_gdi_state_checks) / sizeof(gui_gdi_state_checks[0]))

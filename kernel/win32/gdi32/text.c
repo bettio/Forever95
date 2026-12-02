@@ -101,6 +101,41 @@ static void place(GuiDc *dc, const GfxFace *face, int32_t width, int32_t *x, int
 }
 
 /*
+ * The advances of a run the DC adds space to, SetTextCharacterExtra's after
+ * each character and SetTextJustification's shared among the break
+ * characters, the first ones taking what does not share evenly (ADR-250,
+ * PROVISIONAL: Q100GDI); NULL when it adds none.
+ */
+static int32_t spaced[TEXT_LIMIT];
+
+static const int32_t *added_space(const GuiDc *dc, const GfxFace *face, uint32_t length,
+                                  const int32_t *dx)
+{
+    GuiFontMetrics metrics;
+    GuiFontRequest request;
+    uint32_t seen = 0;
+
+    if (dx != NULL || (dc->char_extra == 0 && (dc->break_extra == 0 || dc->break_count <= 0))) {
+        return dx;
+    }
+    memset(&request, 0, sizeof(request));
+    gui_font_metrics(face, &request, &metrics);
+    for (uint32_t index = 0; index < length; index++) {
+        spaced[index] = gui_font_char_width(face, (uint8_t) text[index]) + dc->char_extra;
+        if ((uint8_t) text[index] == metrics.break_char && dc->break_count > 0 &&
+            dc->break_extra != 0) {
+            int32_t share = dc->break_extra / dc->break_count;
+            int32_t left = dc->break_extra % dc->break_count;
+
+            spaced[index] += share + ((int32_t) seen < left ? 1 : 0);
+            seen++;
+        }
+    }
+
+    return spaced;
+}
+
+/*
  * One run of text into a DC: ETO_OPAQUE fills @p rect with the background
  * colour first, ETO_CLIPPED keeps the text inside it, and the text's own
  * cells are filled too unless the background mode is TRANSPARENT (Q35FONT
@@ -118,6 +153,7 @@ static void text_out(GuiDc *dc, int32_t x, int32_t y, uint32_t options, const RE
     const GuiRegion *part;
 
     gdi32_dc_face(dc, &face, NULL);
+    dx = added_space(dc, &face, length, dx);
     place(dc, &face, gfx_text_width(&face, text, length, dx), &x, &y);
     if (surface == NULL) {
         return;
@@ -277,7 +313,8 @@ static BOOL extent(DWORD hdc, const char *lpString, LONG cbString, SIZE *lpSize)
 
         gdi32_dc_face(dc, &face, NULL);
         if (length != 0) {
-            size.cx = gfx_text_width(&face, text, length, NULL) + gfx_face_overhang(&face);
+            size.cx = gfx_text_width(&face, text, length, added_space(dc, &face, length, NULL)) +
+                      gfx_face_overhang(&face);
             size.cy = gfx_face_height(&face);
         }
         answered = process_copy_out(lpSize, &size, sizeof(size)) ? TRUE : FALSE;
@@ -420,6 +457,70 @@ DWORD WINAPI g32_CreateFontIndirectA(const void *lplf)
     gui_gateway_leave(&call);
 
     return made;
+}
+
+/* The extra space after each character; the one before is answered (0x80000000 for no DC). */
+LONG WINAPI g32_SetTextCharacterExtra(DWORD hdc, LONG nCharExtra)
+{
+    GuiCall call;
+    LONG previous = (LONG) 0x80000000U;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL) {
+        previous = dc->char_extra;
+        dc->char_extra = nCharExtra;
+    }
+
+    gui_gateway_leave(&call);
+
+    return previous;
+}
+
+/* The pixels each later run shares among that many break characters; 0, 0 stops it. */
+BOOL WINAPI g32_SetTextJustification(DWORD hdc, LONG nBreakExtra, LONG nBreakCount)
+{
+    GuiCall call;
+    BOOL set = FALSE;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL) {
+        dc->break_extra = nBreakExtra;
+        dc->break_count = nBreakCount;
+        set = TRUE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return set;
+}
+
+/*
+ * Kept and the one before answered; every face here has the screen's
+ * aspect, so ASPECT_FILTERING chooses no other (GDI_ERROR for no DC).
+ */
+DWORD WINAPI g32_SetMapperFlags(DWORD hdc, DWORD dwFlag)
+{
+    GuiCall call;
+    DWORD previous = GDI_ERROR;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL) {
+        previous = dc->mapper_flags;
+        dc->mapper_flags = dwFlag;
+    }
+
+    gui_gateway_leave(&call);
+
+    return previous;
 }
 
 /* What EnumFontFamiliesA hands each callback: an ENUMLOGFONTA, then a NEWTEXTMETRICA. */

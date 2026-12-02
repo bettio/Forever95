@@ -287,6 +287,82 @@ BOOL WINAPI g32_GetWindowOrgEx(DWORD hdc, POINT *lpPoint)
     return done;
 }
 
+BOOL WINAPI g32_GetViewportOrgEx(DWORD hdc, POINT *lpPoint)
+{
+    GuiCall call;
+    BOOL done = FALSE;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL && lpPoint != NULL) {
+        done = put_point(lpPoint, dc->viewport_x, dc->viewport_y);
+    }
+
+    gui_gateway_leave(&call);
+
+    return done;
+}
+
+BOOL WINAPI g32_OffsetViewportOrgEx(DWORD hdc, LONG nXOffset, LONG nYOffset, POINT *lpPoint)
+{
+    return set_origin(hdc, false, true, nXOffset, nYOffset, lpPoint);
+}
+
+/*
+ * Every DC draws in MM_TEXT (print.c): its extents are one by one, and
+ * scaling them changes nothing; each answers them, TRUE (PROVISIONAL).
+ */
+static BOOL one_by_one(DWORD hdc, SIZE *lpSize)
+{
+    GuiCall call;
+    BOOL done = FALSE;
+    SIZE extent = {1, 1};
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    if (gdi32_own_dc(&call, hdc) != NULL) {
+        done = lpSize == NULL || process_copy_out(lpSize, &extent, sizeof(extent)) ? TRUE : FALSE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return done;
+}
+
+BOOL WINAPI g32_GetViewportExtEx(DWORD hdc, SIZE *lpSize)
+{
+    return lpSize != NULL ? one_by_one(hdc, lpSize) : FALSE;
+}
+
+BOOL WINAPI g32_GetWindowExtEx(DWORD hdc, SIZE *lpSize)
+{
+    return lpSize != NULL ? one_by_one(hdc, lpSize) : FALSE;
+}
+
+BOOL WINAPI g32_ScaleViewportExtEx(DWORD hdc, LONG Xnum, LONG Xdenom, LONG Ynum, LONG Ydenom,
+                                   SIZE *lpSize)
+{
+    (void) Xnum;
+    (void) Xdenom;
+    (void) Ynum;
+    (void) Ydenom;
+
+    return one_by_one(hdc, lpSize);
+}
+
+BOOL WINAPI g32_ScaleWindowExtEx(DWORD hdc, LONG Xnum, LONG Xdenom, LONG Ynum, LONG Ydenom,
+                                 SIZE *lpSize)
+{
+    (void) Xnum;
+    (void) Xdenom;
+    (void) Ynum;
+    (void) Ydenom;
+
+    return one_by_one(hdc, lpSize);
+}
+
 /* Every point of the program's array through one direction of MM_TEXT's mapping. */
 static BOOL convert(DWORD hdc, POINT *lpPoints, LONG nCount, bool to_device)
 {

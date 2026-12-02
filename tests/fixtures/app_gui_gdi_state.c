@@ -24,6 +24,12 @@ typedef struct
 
 typedef struct
 {
+    long cx;
+    long cy;
+} SIZE;
+
+typedef struct
+{
     unsigned int lbStyle;
     unsigned long lbColor;
     long lbHatch;
@@ -57,6 +63,24 @@ __declspec(dllimport) int __stdcall PolyDraw(void *hdc, const POINT *lppt, const
                                              int cCount);
 __declspec(dllimport) int __stdcall SetColorAdjustment(void *hdc, const void *lpca);
 __declspec(dllimport) int __stdcall SelectClipPath(void *hdc, int iMode);
+__declspec(dllimport) int __stdcall SetViewportOrgEx(void *hdc, int X, int Y, POINT *lpPoint);
+__declspec(dllimport) int __stdcall GetViewportOrgEx(void *hdc, POINT *lpPoint);
+__declspec(dllimport) int __stdcall OffsetViewportOrgEx(void *hdc, int nXOffset, int nYOffset,
+                                                        POINT *lpPoint);
+__declspec(dllimport) int __stdcall GetViewportExtEx(void *hdc, SIZE *lpSize);
+__declspec(dllimport) int __stdcall GetWindowExtEx(void *hdc, SIZE *lpSize);
+__declspec(dllimport) int __stdcall ScaleViewportExtEx(void *hdc, int Xnum, int Xdenom, int Ynum,
+                                                       int Ydenom, SIZE *lpSize);
+__declspec(dllimport) int __stdcall ScaleWindowExtEx(void *hdc, int Xnum, int Xdenom, int Ynum,
+                                                     int Ydenom, SIZE *lpSize);
+__declspec(dllimport) int __stdcall GetTextExtentPoint32A(void *hdc, const char *lpString, int c,
+                                                          SIZE *lpSize);
+__declspec(dllimport) int __stdcall SetTextCharacterExtra(void *hdc, int nCharExtra);
+__declspec(dllimport) int __stdcall SetTextJustification(void *hdc, int nBreakExtra,
+                                                         int nBreakCount);
+__declspec(dllimport) unsigned long __stdcall SetMapperFlags(void *hdc, unsigned long dwFlag);
+__declspec(dllimport) int __stdcall Escape(void *hdc, int nEscape, int cbInput, const void *lpvInData,
+                                           void *lpvOutData);
 
 #define WHITENESS 0x00FF0062UL
 #define BLACK 0x000000UL
@@ -182,9 +206,79 @@ static void check_stubs(void)
     canvas_close();
 }
 
+/* MM_TEXT's extents are one by one, and scaling them changes nothing; the viewport's origin moves. */
+static void check_mapping(void)
+{
+    SIZE viewport = {0, 0};
+    SIZE window = {0, 0};
+    SIZE scaled = {0, 0};
+    SIZE scaled_window = {0, 0};
+    POINT origin = {0, 0};
+    POINT before = {0, 0};
+    POINT after = {0, 0};
+    int answers;
+
+    canvas_open();
+    CALL(answers = GetViewportExtEx(canvas, &viewport) && GetWindowExtEx(canvas, &window));
+    SetViewportOrgEx(canvas, 5, 6, 0);
+    CALL(GetViewportOrgEx(canvas, &origin));
+    CALL(OffsetViewportOrgEx(canvas, 2, 3, &before));
+    GetViewportOrgEx(canvas, &after);
+    CALL(answers = answers && ScaleViewportExtEx(canvas, 2, 1, 2, 1, &scaled) &&
+                   ScaleWindowExtEx(canvas, 3, 1, 3, 1, &scaled_window));
+    if (answers && viewport.cx == 1 && viewport.cy == 1 && window.cx == 1 && window.cy == 1 &&
+        origin.x == 5 && origin.y == 6 && before.x == 5 && before.y == 6 && after.x == 7 &&
+        after.y == 9 && scaled.cx == 1 && scaled_window.cy == 1) {
+        checks |= APP_GUI_GDIS_MAPPING;
+    }
+    canvas_close();
+}
+
+/* Extra space after each character, then shared among the spaces, as the extents show. */
+static void check_text_space(void)
+{
+    SIZE plain;
+    SIZE extra;
+    SIZE plain_spaced;
+    SIZE justified;
+    int previous;
+    unsigned long flags_before;
+    unsigned long flags_after;
+    int escaped;
+    static const int escape = 4;
+
+    canvas_open();
+    GetTextExtentPoint32A(canvas, "ab", 2, &plain);
+    CALL(previous = SetTextCharacterExtra(canvas, 3));
+    GetTextExtentPoint32A(canvas, "ab", 2, &extra);
+    SetTextCharacterExtra(canvas, 0);
+    if (previous == 0 && extra.cx == plain.cx + 6 && extra.cy == plain.cy) {
+        checks |= APP_GUI_GDIS_CHAR_EXTRA;
+    }
+
+    GetTextExtentPoint32A(canvas, "a b", 3, &plain_spaced);
+    CALL(SetTextJustification(canvas, 10, 1));
+    GetTextExtentPoint32A(canvas, "a b", 3, &justified);
+    SetTextJustification(canvas, 0, 0);
+    if (justified.cx == plain_spaced.cx + 10) {
+        checks |= APP_GUI_GDIS_JUSTIFICATION;
+    }
+
+    CALL(flags_before = SetMapperFlags(canvas, 1));
+    CALL(flags_after = SetMapperFlags(canvas, 0));
+    CALL(escaped = Escape(canvas, 8, sizeof(escape), &escape, 0));
+    if (flags_before == 0 && flags_after == 1 && escaped == 0) {
+        checks |= APP_GUI_GDIS_MAPPER_ESCAPE;
+    }
+    canvas_close();
+}
+
 void mainCRTStartup(void)
 {
     CALL(screen = GetDC(0));
+
+    check_mapping();
+    check_text_space();
 
     check_ext_pen();
     check_arc_direction();

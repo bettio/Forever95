@@ -12598,6 +12598,10 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_gdis_arc_direction PASS"
             "CHECK: gui_gdis_stubs PASS"
             "CHECK: gui_gdis_clip_path PASS"
+            "CHECK: gui_gdis_mapping PASS"
+            "CHECK: gui_gdis_char_extra PASS"
+            "CHECK: gui_gdis_justification PASS"
+            "CHECK: gui_gdis_mapper_escape PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

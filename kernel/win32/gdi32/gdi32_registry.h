@@ -156,7 +156,17 @@ extern "C" {
     X(ArcTo, 36, 112)                                                                              \
     X(PolyDraw, 16, 342)                                                                           \
     X(SetColorAdjustment, 8, 378)                                                                  \
-    X(SelectClipPath, 8, 366)
+    X(SelectClipPath, 8, 366)                                                                      \
+    X(GetViewportOrgEx, 8, 314)                                                                    \
+    X(OffsetViewportOrgEx, 16, 329)                                                                \
+    X(GetViewportExtEx, 8, 313)                                                                    \
+    X(GetWindowExtEx, 8, 316)                                                                      \
+    X(ScaleViewportExtEx, 24, 364)                                                                 \
+    X(ScaleWindowExtEx, 24, 365)                                                                   \
+    X(SetTextCharacterExtra, 8, 406)                                                               \
+    X(SetTextJustification, 12, 408)                                                               \
+    X(SetMapperFlags, 8, 391)                                                                      \
+    X(Escape, 20, 197)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

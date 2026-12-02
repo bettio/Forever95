@@ -144,6 +144,31 @@ BOOL WINAPI g32_SetViewportExtEx(DWORD hdc, LONG nXExtent, LONG nYExtent, SIZE *
     return set_extent(hdc, lpSize);
 }
 
+/* Escape's query of the others. */
+#define QUERYESCSUPPORT 8
+
+/*
+ * The screen's driver here takes no escape: QUERYESCSUPPORT answers 0 for
+ * every one asked about, and any other answers 0, as one not supported does
+ * (PROVISIONAL: Q100PRN). A DC that is not the caller's answers 0 too.
+ */
+LONG WINAPI g32_Escape(DWORD hdc, LONG nEscape, LONG cbInput, const void *lpvInData,
+                       void *lpvOutData)
+{
+    GuiCall call;
+
+    (void) nEscape;
+    (void) cbInput;
+    (void) lpvInData;
+    (void) lpvOutData;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+    (void) gdi32_own_dc(&call, hdc);
+    gui_gateway_leave(&call);
+
+    return 0;
+}
+
 /*
  * There is no printer (PROVISIONAL, until there is one): no DC can be made
  * for one, so there is none to delete, and every document call fails, as a

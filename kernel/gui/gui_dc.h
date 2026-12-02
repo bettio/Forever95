@@ -109,6 +109,13 @@ typedef struct GuiDc
     uint32_t poly_fill_mode;
     /* SetArcDirection's: AD_COUNTERCLOCKWISE (1) or AD_CLOCKWISE (2). */
     uint32_t arc_direction;
+    /* SetTextCharacterExtra's pixels after each character. */
+    int32_t char_extra;
+    /* SetTextJustification's pixels, shared among that many break characters of each run. */
+    int32_t break_extra;
+    int32_t break_count;
+    /* SetMapperFlags', kept and read back: every face here has the screen's aspect. */
+    uint32_t mapper_flags;
     /* How many states SaveDC holds for the DC. */
     uint32_t saved_levels;
     /*
