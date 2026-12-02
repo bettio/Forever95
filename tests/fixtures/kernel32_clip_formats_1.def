@@ -1,0 +1,7 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+GlobalAlloc@8
+GlobalLock@4
+GlobalUnlock@4
+GlobalSize@4
+ExitProcess@4

@@ -48,3 +48,12 @@ uint16_t gui_atom_add(GuiAtomTable *table, const char *name)
 
     return (uint16_t) (GUI_ATOM_FIRST + table->count++);
 }
+
+const char *gui_atom_name(const GuiAtomTable *table, uint32_t atom)
+{
+    if (atom < GUI_ATOM_FIRST || atom - GUI_ATOM_FIRST >= table->count) {
+        return NULL;
+    }
+
+    return table->names[atom - GUI_ATOM_FIRST];
+}

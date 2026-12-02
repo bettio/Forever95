@@ -325,7 +325,8 @@ extern "C" {
     X(ClipCursor, 4, 55)                                                                           \
     X(DefFrameProcA, 20, 122)                                                                      \
     X(DefMDIChildProcA, 16, 124)                                                                   \
-    X(TranslateMDISysAccel, 8, 546)
+    X(TranslateMDISysAccel, 8, 546)                                                                \
+    X(GetClipboardFormatNameA, 12, 221)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

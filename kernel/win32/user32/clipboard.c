@@ -6,6 +6,7 @@
 
 #include "user32.h"
 
+#include "gdi32_internal.h"
 #include "global_memory.h"
 #include "gui_clipboard.h"
 #include "libk.h"
@@ -15,10 +16,12 @@
 /*
  * The clipboard, as Q22MEMO measured it on Windows 95. Its state is
  * gui_clipboard's and lives in the kernel image, so what one program puts
- * there outlives it and every other program reads it. Only CF_TEXT is kept,
- * CF_LOCALE and CF_OEMTEXT are made from it, and SetClipboardData takes
- * nothing else: no other format and no delayed rendering (PROVISIONAL, as
- * nothing measured needs them).
+ * there outlives it and every other program reads it. CF_TEXT is kept as
+ * text, CF_LOCALE and CF_OEMTEXT made from it. Every other format is kept as
+ * bytes in a store taken at boot (ADR-249): a block's as they are, a bitmap
+ * as its packed DIB, a palette as its LOGPALETTE; the program's own block or
+ * object is left to it (PROVISIONAL). Metafiles are not kept, and nothing is
+ * rendered later: SetClipboardData with no data answers NULL.
  *
  * What GetClipboardData answers is a block of the caller's own Global
  * memory, which the clipboard owns: Windows 95 answered a handle other than
@@ -37,6 +40,9 @@
 
 #define COPY_CHUNK 256U
 
+/* The store for the formats other than text (PROVISIONAL: a 640x480 24-bit DIB and more). */
+#define CLIPBOARD_STORE_SIZE (1536U * 1024U)
+
 typedef struct HandedBlock
 {
     bool used;
@@ -44,10 +50,21 @@ typedef struct HandedBlock
     uint32_t format;
     uint32_t generation;
     uint32_t handle;
+    /* A bitmap or palette made for the reader, rather than a block of its memory. */
+    bool object;
 } HandedBlock;
 
 static GuiClipboard clipboard;
 static HandedBlock handed[HANDED_CAPACITY];
+
+bool user32_clipboard_boot(PhysAllocator *allocator)
+{
+    uint8_t *store = user32_take_zeroed(allocator, CLIPBOARD_STORE_SIZE);
+
+    gui_clipboard_set_store(&clipboard, store, store != NULL ? CLIPBOARD_STORE_SIZE : 0);
+
+    return store != NULL;
+}
 
 static uint32_t opener_window(DWORD hwnd)
 {
@@ -146,19 +163,73 @@ static bool take_text(const GuiCall *call, uint32_t block)
     return copied;
 }
 
+/* A block of the caller's Global memory, all of its bytes, as the format's. */
+static bool take_block(const GuiCall *call, uint32_t format, uint32_t block)
+{
+    GlobalMemory *global = process_global_memory();
+    uint32_t pointer;
+    uint32_t size;
+    bool locked;
+
+    if (global == NULL || global_size(global, block, &size) != GlobalOk ||
+        global_lock(global, block, &pointer) != GlobalOk) {
+        return false;
+    }
+
+    uint8_t *bytes =
+        gui_clipboard_begin_bytes(&clipboard, call->context.pid, call->context.tid, format, size);
+    bool copied = bytes != NULL && pointer != 0 &&
+                  process_copy_in(bytes, (const void *) (uintptr_t) pointer, size);
+
+    (void) global_unlock(global, block, &locked);
+    if (copied) {
+        gui_clipboard_end_bytes(&clipboard, format, size);
+    }
+
+    return copied;
+}
+
+/* A bitmap's pixels as a packed DIB, or a palette's entries as its LOGPALETTE. */
+static bool take_object(const GuiCall *call, uint32_t format, uint32_t object)
+{
+    uint32_t size = format == GUI_CF_BITMAP ? gdi32_pack_bitmap(object, NULL, 0)
+                                            : gdi32_palette_logpalette(object, NULL, 0);
+    uint8_t *bytes = size != 0 ? gui_clipboard_begin_bytes(&clipboard, call->context.pid,
+                                                           call->context.tid, format, size)
+                               : NULL;
+
+    if (bytes == NULL) {
+        return false;
+    }
+    if (format == GUI_CF_BITMAP) {
+        (void) gdi32_pack_bitmap(object, bytes, size);
+    } else {
+        (void) gdi32_palette_logpalette(object, bytes, size);
+    }
+    gui_clipboard_end_bytes(&clipboard, format, size);
+
+    return true;
+}
+
 DWORD WINAPI u32_SetClipboardData(DWORD uFormat, DWORD hMem)
 {
     GuiCall call;
-    DWORD answer = 0;
+    bool taken = false;
 
     gui_gateway_enter(&call, GuiOpClipboard);
-    /* The program's block is left to it, though it is the clipboard's now (PROVISIONAL). */
-    if (uFormat == GUI_CF_TEXT && hMem != 0 && take_text(&call, hMem)) {
-        answer = hMem;
+    /* The program's block or object is left to it, though it is the clipboard's now (PROVISIONAL).
+     */
+    if (hMem != 0 && uFormat == GUI_CF_TEXT) {
+        taken = take_text(&call, hMem);
+    } else if (hMem != 0 && (uFormat == GUI_CF_BITMAP || uFormat == GUI_CF_PALETTE)) {
+        taken = take_object(&call, uFormat, hMem);
+    } else if (hMem != 0 && uFormat != GUI_CF_METAFILEPICT && uFormat != GUI_CF_ENHMETAFILE &&
+               uFormat != GUI_CF_OEMTEXT && uFormat != GUI_CF_LOCALE) {
+        taken = take_block(&call, uFormat, hMem);
     }
     gui_gateway_leave(&call);
 
-    return answer;
+    return taken ? hMem : 0;
 }
 
 static HandedBlock *handed_of(uint32_t pid, uint32_t format)
@@ -216,6 +287,52 @@ static uint32_t hand_out(uint32_t format)
     return handle;
 }
 
+/* A handed block or object the data has moved past, given back. */
+static void hand_back(HandedBlock *block)
+{
+    GlobalMemory *global = process_global_memory();
+
+    if (block->used && block->object) {
+        User32Desktop *state = user32_desktop();
+        uint32_t deleting = block->pid;
+
+        /* One the reader still has selected is left to it, and goes with its process. */
+        (void) gui_gdi_delete(&state->gdi, block->handle,
+                              gui_dc_selects(&state->dcs, block->handle), user32_gdi_freed,
+                              &deleting);
+    } else if (block->used && global != NULL) {
+        (void) global_free(global, block->handle);
+    }
+    block->used = false;
+}
+
+/*
+ * A bitmap or palette of the caller's made from the format's bytes, which go
+ * to its memory first, since that is where a DIB or a LOGPALETTE is read
+ * from.
+ */
+static uint32_t hand_out_object(const GuiCall *call, uint32_t format)
+{
+    GlobalMemory *global = process_global_memory();
+    uint32_t block = hand_out(format == GUI_CF_BITMAP ? GUI_CF_DIB : format);
+    uint32_t pointer = 0;
+    uint32_t made = 0;
+    bool locked;
+
+    if (block == 0 || global == NULL) {
+        return 0;
+    }
+    if (global_lock(global, block, &pointer) == GlobalOk && pointer != 0) {
+        made = format == GUI_CF_BITMAP
+                   ? gdi32_bitmap_from_packed(call->context.pid, (const void *) (uintptr_t) pointer)
+                   : gdi32_palette_create(call->context.pid, (const void *) (uintptr_t) pointer);
+        (void) global_unlock(global, block, &locked);
+    }
+    (void) global_free(global, block);
+
+    return made;
+}
+
 DWORD WINAPI u32_GetClipboardData(DWORD uFormat)
 {
     GuiCall call;
@@ -230,17 +347,13 @@ DWORD WINAPI u32_GetClipboardData(DWORD uFormat)
         if (block->used && block->generation == clipboard.generation) {
             answer = block->handle;
         } else {
-            GlobalMemory *global = process_global_memory();
+            bool object = uFormat == GUI_CF_BITMAP || uFormat == GUI_CF_PALETTE;
 
-            if (block->used && global != NULL) {
-                (void) global_free(global, block->handle);
-            }
-            block->used = false;
-
-            answer = hand_out(uFormat);
+            hand_back(block);
+            answer = object ? hand_out_object(&call, uFormat) : hand_out(uFormat);
             if (answer != 0) {
-                *block =
-                    (HandedBlock) {true, call.context.pid, uFormat, clipboard.generation, answer};
+                *block = (HandedBlock) {
+                    true, call.context.pid, uFormat, clipboard.generation, answer, object};
             }
         }
     }

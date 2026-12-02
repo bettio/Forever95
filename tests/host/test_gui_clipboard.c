@@ -9,7 +9,9 @@
  * is owned by the box; the probe's own text makes its window the owner; an
  * empty clipboard offers nothing and still has an owner, which hears of every
  * emptying. Then what Q22 could not show: one opener at a time, and the data
- * outliving its owner and an opener whose process ended.
+ * outliving its owner and an opener whose process ended; and the formats kept
+ * as bytes (ADR-249): their order after the text's, a packed DIB offered as
+ * its twin, a format put twice, a store that is full, and an emptying.
  */
 
 #include "host_test.h"
@@ -141,9 +143,83 @@ static void test_openers(void)
     host_expect("but its thread still has it open", clipboard.open);
 }
 
+#define PRIVATE_FORMAT 0xC123U
+
+static uint8_t store[64];
+static const char filler[60];
+
+static bool put_bytes(uint32_t format, const char *bytes, uint32_t length)
+{
+    uint8_t *place = gui_clipboard_begin_bytes(&clipboard, 1, 1, format, length);
+
+    if (place == NULL) {
+        return false;
+    }
+    memcpy(place, bytes, length);
+    gui_clipboard_end_bytes(&clipboard, format, length);
+
+    return true;
+}
+
+static void test_bytes(void)
+{
+    uint32_t old = 0;
+    uint32_t length = 0;
+    char out[8];
+
+    gui_clipboard_init(&clipboard);
+    gui_clipboard_set_store(&clipboard, store, sizeof(store));
+    host_expect("not open: no place", gui_clipboard_begin_bytes(&clipboard, 1, 1, 8, 4) == NULL);
+    host_expect("opened", gui_clipboard_open(&clipboard, BOX, 1, 1));
+    host_expect("emptied", gui_clipboard_empty(&clipboard, 1, 1, &old));
+    host_expect("another thread: no place",
+                gui_clipboard_begin_bytes(&clipboard, 2, 3, GUI_CF_DIB, 4) == NULL);
+
+    host_expect("a private format", put_bytes(PRIVATE_FORMAT, "abc", 3));
+    host_expect("a DIB", put_bytes(GUI_CF_DIB, "dib!", 4));
+    put(1, 1, "T", 1);
+    host_expect_u32("text, its two, the formats, the twin", gui_clipboard_count(&clipboard), 6);
+    host_expect_u32("the text first", gui_clipboard_next_format(&clipboard, 0), GUI_CF_TEXT);
+    host_expect_u32("then the formats in order",
+                    gui_clipboard_next_format(&clipboard, GUI_CF_OEMTEXT), PRIVATE_FORMAT);
+    host_expect_u32("the DIB", gui_clipboard_next_format(&clipboard, PRIVATE_FORMAT), GUI_CF_DIB);
+    host_expect_u32("its bitmap last", gui_clipboard_next_format(&clipboard, GUI_CF_DIB),
+                    GUI_CF_BITMAP);
+    host_expect_u32("the end", gui_clipboard_next_format(&clipboard, GUI_CF_BITMAP), 0);
+    host_expect("the bitmap offered", gui_clipboard_available(&clipboard, GUI_CF_BITMAP));
+    host_expect("no palette", !gui_clipboard_available(&clipboard, GUI_CF_PALETTE));
+    host_expect_u32("the private size", gui_clipboard_size(&clipboard, PRIVATE_FORMAT), 3);
+    host_expect_u32("the bitmap reads as the DIB", gui_clipboard_size(&clipboard, GUI_CF_BITMAP),
+                    4);
+    host_expect_u32("rendered from an offset",
+                    gui_clipboard_render(&clipboard, GUI_CF_BITMAP, 1, out, sizeof(out)), 3);
+    host_expect("the DIB's bytes", memcmp(out, "ib!", 3) == 0);
+    host_expect_u32("the text kept apart", gui_clipboard_size(&clipboard, GUI_CF_TEXT), 2);
+
+    host_expect("put again", put_bytes(PRIVATE_FORMAT, "wxyz", 4));
+    host_expect_u32("still in its place", gui_clipboard_next_format(&clipboard, GUI_CF_OEMTEXT),
+                    PRIVATE_FORMAT);
+    host_expect("the new bytes",
+                gui_clipboard_bytes(&clipboard, PRIVATE_FORMAT, &length) != NULL && length == 4);
+    host_expect("a block that does not fit", !put_bytes(GUI_CF_PALETTE, filler, sizeof(filler)));
+    host_expect("nothing put", !gui_clipboard_available(&clipboard, GUI_CF_PALETTE));
+
+    uint32_t generation = clipboard.generation;
+
+    host_expect("emptied again", gui_clipboard_empty(&clipboard, 1, 1, &old));
+    host_expect_u32("nothing offered", gui_clipboard_count(&clipboard), 0);
+    host_expect("a new generation", clipboard.generation != generation);
+    host_expect("the store is free again", put_bytes(GUI_CF_PALETTE, filler, sizeof(filler)));
+    host_expect("a bitmap", put_bytes(GUI_CF_BITMAP, "bm", 2));
+    host_expect_u32("its DIB offered after it",
+                    gui_clipboard_next_format(&clipboard, GUI_CF_BITMAP), GUI_CF_DIB);
+    host_expect_u32("and nothing after that", gui_clipboard_next_format(&clipboard, GUI_CF_DIB), 0);
+}
+
 void test_gui_clipboard(void)
 {
     test_copy();
     test_own_text();
     test_openers();
+    test_bytes();
 }

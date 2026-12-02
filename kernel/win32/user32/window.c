@@ -83,10 +83,11 @@ bool user32_desktop_boot(PhysAllocator *allocator)
 
     return desktop != NULL && menu_store.slots != NULL && menu_store.storage != NULL &&
            menu_store.items != NULL && user32_bitmap_stores_boot(allocator) &&
-           gdi32_palette_stores_boot(allocator) && user32_icon_stores_boot(allocator) &&
-           user32_message_names_boot(allocator) && user32_switch_boot(allocator) &&
-           user32_dde_boot(allocator) && user32_queues_boot(allocator) &&
-           user32_carets_boot(allocator) && shell32_file_op_boot(allocator);
+           gdi32_palette_stores_boot(allocator) && user32_clipboard_boot(allocator) &&
+           user32_icon_stores_boot(allocator) && user32_message_names_boot(allocator) &&
+           user32_switch_boot(allocator) && user32_dde_boot(allocator) &&
+           user32_queues_boot(allocator) && user32_carets_boot(allocator) &&
+           shell32_file_op_boot(allocator);
 }
 
 /*

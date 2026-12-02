@@ -1545,6 +1545,50 @@ BOOL WINAPI g32_GdiFlush(void)
  * and white, and Windows 95 draws them red. Only black then white makes a
  * monochrome bitmap, as Wine decides (PROVISIONAL for white then black).
  */
+static void put_u32_at(uint8_t *out, uint32_t offset, uint32_t value)
+{
+    out[offset] = (uint8_t) value;
+    out[offset + 1U] = (uint8_t) (value >> 8);
+    out[offset + 2U] = (uint8_t) (value >> 16);
+    out[offset + 3U] = (uint8_t) (value >> 24);
+}
+
+uint32_t gdi32_pack_bitmap(DWORD bitmap, uint8_t *out, uint32_t capacity)
+{
+    GfxSurface surface;
+
+    if (!user32_bitmap_surface(bitmap, &surface)) {
+        return 0;
+    }
+
+    uint32_t stride = (surface.width * 3U + 3U) & ~3U;
+    uint32_t size = 40U + stride * surface.height;
+
+    if (out == NULL || size > capacity) {
+        return size;
+    }
+    memset(out, 0, size);
+    put_u32_at(out, 0, 40U);
+    put_u32_at(out, 4, surface.width);
+    put_u32_at(out, 8, surface.height);
+    out[12] = 1;
+    out[14] = 24;
+    put_u32_at(out, 20, stride * surface.height);
+    for (uint32_t y = 0; y < surface.height; y++) {
+        uint8_t *row = out + 40U + (surface.height - 1U - y) * stride;
+
+        for (uint32_t x = 0; x < surface.width; x++) {
+            GfxColor color = gfx_surface_read(&surface, x, y);
+
+            row[x * 3U] = (uint8_t) GFX_COLOR_BLUE(color);
+            row[x * 3U + 1U] = (uint8_t) GFX_COLOR_GREEN(color);
+            row[x * 3U + 2U] = (uint8_t) GFX_COLOR_RED(color);
+        }
+    }
+
+    return size;
+}
+
 /* fdwInit's one flag: the bits are set from the DIB given. */
 #define CBM_INIT 0x04U
 

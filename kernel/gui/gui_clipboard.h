@@ -16,12 +16,18 @@ extern "C" {
 
 /*
  * The one clipboard of the machine: who has it open, which window owns it,
- * and the text it holds. Pure, so the host tests it against Q22MEMO's trace.
+ * and what it holds. Pure, so the host tests it against Q22MEMO's trace.
  *
- * It holds CF_TEXT only. CF_LOCALE and CF_OEMTEXT are offered beside any text,
+ * Text is kept apart: CF_LOCALE and CF_OEMTEXT are offered beside any text,
  * in the order Windows 95 enumerated them (1, 16, 7), and are made from it
  * when asked for, as Windows 95 synthesized them. CF_UNICODETEXT was not
  * offered there, and is not here.
+ *
+ * Every other format is kept as bytes, in a store the window system takes at
+ * boot, in the order it was put there, after the text's (ADR-249): a block's
+ * bytes as they were, a bitmap as the packed DIB of its pixels, a palette as
+ * its LOGPALETTE. A packed DIB is both CF_DIB and CF_BITMAP, so either one
+ * offers the other after the formats put there (PROVISIONAL: Q100CLIP).
  *
  * Opening is per thread: the window named at OpenClipboard becomes the owner
  * only when that thread empties the clipboard, and the owner is told
@@ -29,8 +35,23 @@ extern "C" {
  */
 
 #define GUI_CF_TEXT 1U
+#define GUI_CF_BITMAP 2U
+#define GUI_CF_METAFILEPICT 3U
 #define GUI_CF_OEMTEXT 7U
+#define GUI_CF_DIB 8U
+#define GUI_CF_PALETTE 9U
 #define GUI_CF_LOCALE 16U
+#define GUI_CF_ENHMETAFILE 14U
+
+/* How many formats besides the text it holds at once (PROVISIONAL). */
+#define GUI_CLIPBOARD_FORMATS 16U
+
+typedef struct GuiClipboardFormat
+{
+    uint32_t format;
+    uint32_t offset;
+    uint32_t length;
+} GuiClipboardFormat;
 
 /* The locale a synthesized CF_LOCALE names: U.S. English, the only one. */
 #define GUI_CLIPBOARD_LOCALE 0x0409U
@@ -49,9 +70,37 @@ typedef struct GuiClipboard
     /* Changes whenever the data does, so a block handed out can be known stale. */
     uint32_t generation;
     char text[GUI_CLIPBOARD_TEXT_SIZE];
+    /* The other formats, in the order they were put there, their bytes in the store. */
+    GuiClipboardFormat formats[GUI_CLIPBOARD_FORMATS];
+    uint32_t format_count;
+    uint8_t *store;
+    uint32_t store_size;
+    uint32_t store_used;
 } GuiClipboard;
 
 void gui_clipboard_init(GuiClipboard *clipboard);
+
+/** @brief Where the formats' bytes go, taken by the window system at boot */
+void gui_clipboard_set_store(GuiClipboard *clipboard, uint8_t *store, uint32_t size);
+
+/**
+ * @brief Where the opener writes a format's @p length bytes, which
+ *        gui_clipboard_end_bytes then takes; it replaces the format's old ones
+ *
+ * @return NULL unless the thread has it open and they fit
+ */
+uint8_t *gui_clipboard_begin_bytes(GuiClipboard *clipboard, uint32_t pid, uint32_t tid,
+                                   uint32_t format, uint32_t length);
+
+/** @brief Takes the bytes gui_clipboard_begin_bytes gave a place to */
+void gui_clipboard_end_bytes(GuiClipboard *clipboard, uint32_t format, uint32_t length);
+
+/**
+ * @brief A format's bytes in the store, a synthesized one's included (CF_DIB
+ *        from CF_BITMAP's and back), or NULL when it is not held
+ */
+const uint8_t *gui_clipboard_bytes(const GuiClipboard *clipboard, uint32_t format,
+                                   uint32_t *length_out);
 
 /**
  * @brief Opens it for a thread; FALSE while another thread has it open

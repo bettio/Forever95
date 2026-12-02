@@ -305,6 +305,7 @@
 #define GUI_QUERIES_SUITE "gui.queries"
 #define GUI_SCROLL_API_SUITE "gui.scroll_api"
 #define GUI_CLIPBOARD_SUITE "gui.clipboard"
+#define GUI_CLIP_FORMATS_SUITE "gui.clipboard_formats"
 #define GUI_CONTROLS_SUITE "gui.controls"
 #define GUI_STRINGS_SUITE "gui.strings"
 #define GUI_WINDOWS_SUITE "gui.windows"
@@ -9762,6 +9763,49 @@ static void run_gui_controls_checks(const SuiteContext *context)
     qemu_test_check("gui_released", gui_nothing_live());
 }
 
+static const StatusCheck clip_formats_first_checks[] = {
+    {"formats_set", APP_CLIPF_SET},       {"formats_refused", APP_CLIPF_REFUSED},
+    {"formats_order", APP_CLIPF_ORDER},   {"formats_bytes", APP_CLIPF_BYTES},
+    {"formats_bitmap", APP_CLIPF_BITMAP}, {"formats_names", APP_CLIPF_NAMES},
+};
+
+static const StatusCheck clip_formats_second_checks[] = {
+    {"formats_kept", APP_CLIPS_KEPT},       {"formats_read_bytes", APP_CLIPS_BYTES},
+    {"formats_palette", APP_CLIPS_PALETTE}, {"formats_read_bitmap", APP_CLIPS_BITMAP},
+    {"formats_dib", APP_CLIPS_DIB},         {"formats_from_bitmap", APP_CLIPS_FROM_BITMAP},
+    {"formats_emptied", APP_CLIPS_EMPTIED}, {"formats_read_names", APP_CLIPS_NAMES},
+};
+
+/* ADR-249: the formats one program leaves there, read by the next. */
+static void run_gui_clip_formats_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Win32Process *processes[2] = {NULL, NULL};
+
+    processes[0] = spawn_named(context, first_program);
+    if (processes[0] != NULL) {
+        (void) process_start(processes[0]);
+        processes[1] = spawn_named(context, second_program);
+    }
+    if (processes[1] == NULL) {
+        qemu_test_check("formats_spawned", false);
+        return;
+    }
+
+    (void) process_start(processes[1]);
+    qemu_test_check("formats_programs_exited", process_outcome(processes[0]) == ProcessExited &&
+                                                   process_outcome(processes[1]) == ProcessExited);
+    report_status_checks(clip_formats_first_checks,
+                         sizeof(clip_formats_first_checks) / sizeof(clip_formats_first_checks[0]),
+                         process_exit_code_of(processes[0]));
+    report_status_checks(clip_formats_second_checks,
+                         sizeof(clip_formats_second_checks) / sizeof(clip_formats_second_checks[0]),
+                         process_exit_code_of(processes[1]));
+    check_reaped(context, processes, 2, baseline);
+    qemu_test_check("clip_released", user32_clipboard_owner() == 0 && !user32_clipboard_open());
+    qemu_test_check("gui_released", gui_nothing_live());
+}
+
 static void run_gui_clipboard_checks(const SuiteContext *context)
 {
     PhysSnapshot baseline = phys_snapshot(context->allocator);
@@ -10668,6 +10712,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_query_checks, GUI_QUERY_CHECKS_LEN);
     } else if (strcmp(name, GUI_CLIPBOARD_SUITE) == 0) {
         run_gui_clipboard_checks(context);
+    } else if (strcmp(name, GUI_CLIP_FORMATS_SUITE) == 0) {
+        run_gui_clip_formats_checks(context);
     } else if (strcmp(name, GUI_CONTROLS_SUITE) == 0) {
         run_gui_controls_checks(context);
     } else if (strcmp(name, GUI_SCROLL_API_SUITE) == 0) {

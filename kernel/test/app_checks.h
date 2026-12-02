@@ -879,6 +879,26 @@
 #define APP_GUI_CLIP_BOX 0x0010
 #define APP_GUI_CLIP_LEFT 0x0020
 
+/*
+ * gui.clipboard_formats (ADR-249): the first program puts a format of its own,
+ * a DIB and a palette; the second reads them and puts a bitmap.
+ */
+#define APP_CLIPF_SET 0x0001
+#define APP_CLIPF_REFUSED 0x0002
+#define APP_CLIPF_ORDER 0x0004
+#define APP_CLIPF_BYTES 0x0008
+#define APP_CLIPF_BITMAP 0x0010
+#define APP_CLIPF_NAMES 0x0020
+
+#define APP_CLIPS_KEPT 0x0001
+#define APP_CLIPS_BYTES 0x0002
+#define APP_CLIPS_PALETTE 0x0004
+#define APP_CLIPS_BITMAP 0x0008
+#define APP_CLIPS_DIB 0x0010
+#define APP_CLIPS_FROM_BITMAP 0x0020
+#define APP_CLIPS_EMPTIED 0x0040
+#define APP_CLIPS_NAMES 0x0080
+
 /* gui.gdi_print, one bit per check the GDI32 printing program makes (NP1). */
 /* The right button program (gui.right_click). */
 #define APP_RIGHT_CLICK_RIGHT 0x0001

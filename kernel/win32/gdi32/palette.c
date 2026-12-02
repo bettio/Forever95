@@ -91,6 +91,18 @@ void gdi32_palette_freed(const GuiGdiObject *object, uint32_t slot)
 DWORD WINAPI g32_CreatePalette(const void *plpal)
 {
     GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    DWORD palette = gdi32_palette_create(call.context.pid, plpal);
+
+    gui_gateway_leave(&call);
+
+    return palette;
+}
+
+uint32_t gdi32_palette_create(uint32_t pid, const void *plpal)
+{
     uint16_t header[2];
     DWORD palette = 0;
     uint32_t slot;
@@ -100,12 +112,10 @@ DWORD WINAPI g32_CreatePalette(const void *plpal)
         return 0;
     }
 
-    gui_gateway_enter(&call, GuiOpGdiObject);
-
     User32Desktop *state = user32_desktop();
     VmSpace *space = process_space();
 
-    palette = gui_gdi_create_palette(&state->gdi, call.context.pid, header[1]);
+    palette = gui_gdi_create_palette(&state->gdi, pid, header[1]);
     if (palette != 0 && gui_gdi_slot(&state->gdi, palette, &slot)) {
         PaletteEntries *store = &palette_stores[slot];
 
@@ -126,9 +136,40 @@ DWORD WINAPI g32_CreatePalette(const void *plpal)
         }
     }
 
-    gui_gateway_leave(&call);
-
     return palette;
+}
+
+uint32_t gdi32_palette_logpalette(DWORD hpal, uint8_t *out, uint32_t capacity)
+{
+    GuiGdiObject object;
+    uint32_t size;
+
+    if (!is_palette(hpal, &object)) {
+        return 0;
+    }
+    size = 4U + object.colors * PALETTE_ENTRY_SIZE;
+    if (out == NULL || size > capacity) {
+        return size;
+    }
+    out[0] = 0x00;
+    out[1] = 0x03;
+    out[2] = (uint8_t) object.colors;
+    out[3] = (uint8_t) (object.colors >> 8);
+
+    const uint8_t *entries = entries_of(hpal);
+
+    /* A palette's entries keep their flags; the stock one has none to keep. */
+    for (uint32_t index = 0; index < object.colors; index++) {
+        GfxColor color = gdi32_palette_color(hpal, index);
+        uint8_t *entry = out + 4U + index * PALETTE_ENTRY_SIZE;
+
+        entry[0] = (uint8_t) GFX_COLOR_RED(color);
+        entry[1] = (uint8_t) GFX_COLOR_GREEN(color);
+        entry[2] = (uint8_t) GFX_COLOR_BLUE(color);
+        entry[3] = entries != NULL ? entries[index * PALETTE_ENTRY_SIZE + 3U] : 0;
+    }
+
+    return size;
 }
 
 /* Entries from @p iStart, as many as there are; the default and halftone palettes take none. */

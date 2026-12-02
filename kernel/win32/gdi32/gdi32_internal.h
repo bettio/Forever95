@@ -44,6 +44,22 @@ bool gdi32_palette_stores_boot(PhysAllocator *allocator);
 
 /** @brief A GDI object is gone: a palette's entries go with it */
 void gdi32_palette_freed(const GuiGdiObject *object, uint32_t slot);
+
+/** @brief CreatePalette's work, its LOGPALETTE read from the program, inside a gateway call */
+uint32_t gdi32_palette_create(uint32_t pid, const void *plpal);
+
+/**
+ * @brief A palette as its LOGPALETTE, the version 0x300; the bytes it needs,
+ *        written when @p capacity holds them, or 0 for no palette
+ */
+uint32_t gdi32_palette_logpalette(DWORD hpal, uint8_t *out, uint32_t capacity);
+
+/**
+ * @brief A bitmap as a packed DIB, a BITMAPINFOHEADER and 24-bit rows from the
+ *        bottom up; the bytes it needs, written when @p capacity holds them, or
+ *        0 for no bitmap
+ */
+uint32_t gdi32_pack_bitmap(DWORD bitmap, uint8_t *out, uint32_t capacity);
 DWORD gdi32_colorref(GfxColor color);
 
 /* The caller's own DC an HDC names, or NULL: a DC belongs to the thread that got it. */

@@ -1704,6 +1704,9 @@ bool user32_desktop_boot(PhysAllocator *allocator);
 void *user32_take_zeroed(PhysAllocator *allocator, size_t size);
 
 bool user32_bitmap_stores_boot(PhysAllocator *allocator);
+
+/** @brief Takes the clipboard's store for the formats other than text (ADR-249) */
+bool user32_clipboard_boot(PhysAllocator *allocator);
 bool user32_icon_stores_boot(PhysAllocator *allocator);
 bool user32_message_names_boot(PhysAllocator *allocator);
 

@@ -395,6 +395,35 @@ UINT WINAPI u32_RegisterClipboardFormatA(const char *lpszFormat)
     return user32_register_message(name);
 }
 
+/*
+ * A registered format's name as it was registered, cut to the room given
+ * with its NUL; 0 for a format nobody registered, the predefined ones
+ * included (PROVISIONAL: the last error).
+ */
+int WINAPI u32_GetClipboardFormatNameA(UINT format, char *lpszFormatName, int cchMaxCount)
+{
+    const char *name = message_names_ready ? gui_atom_name(message_names, format) : NULL;
+    size_t length;
+
+    if (name == NULL || cchMaxCount <= 0) {
+        return 0;
+    }
+    length = strlen(name);
+    if (length > (size_t) cchMaxCount - 1) {
+        length = (size_t) cchMaxCount - 1;
+    }
+
+    char copy[GUI_ATOM_NAME_SIZE];
+
+    memcpy(copy, name, length);
+    copy[length] = '\0';
+    if (!process_copy_out(lpszFormatName, copy, length + 1)) {
+        return 0;
+    }
+
+    return (int) length;
+}
+
 static bool read_argument(void *context, uint32_t index, uint32_t *value_out)
 {
     const DWORD *arguments = context;

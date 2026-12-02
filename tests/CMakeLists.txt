@@ -11485,6 +11485,52 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # ADR-249: the formats other than text, between two processes. The first
+    # puts a format of its own, a DIB and a palette, and reads its bytes and
+    # the DIB's bitmap back; the second reads each into its own memory and
+    # objects, then puts a bitmap, which is offered as a DIB after it.
+    foreach(role 1 2)
+        forever95_build_pe_fixture(
+            NAME app_clip_formats_${role}
+            SOURCE app_clip_formats.c
+            DEF kernel32_clip_formats_${role}.def
+            LIBRARIES user32_clip_formats.def gdi32_clip_formats_${role}.def
+            DEFINES ROLE=${role}
+            PROFILE minimal
+            OUT_VARIABLE clip_formats_fixture_${role})
+    endforeach()
+
+    forever95_add_qemu_test(
+        NAME gui.clipboard_formats
+        ALSO_CPU 486
+        APP "${clip_formats_fixture_1}"
+        NEXT_APP "${clip_formats_fixture_2}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.clipboard_formats"
+            "CHECK: formats_programs_exited PASS"
+            "CHECK: formats_set PASS"
+            "CHECK: formats_refused PASS"
+            "CHECK: formats_order PASS"
+            "CHECK: formats_bytes PASS"
+            "CHECK: formats_bitmap PASS"
+            "CHECK: formats_names PASS"
+            "CHECK: formats_kept PASS"
+            "CHECK: formats_read_bytes PASS"
+            "CHECK: formats_palette PASS"
+            "CHECK: formats_read_bitmap PASS"
+            "CHECK: formats_dib PASS"
+            "CHECK: formats_from_bitmap PASS"
+            "CHECK: formats_emptied PASS"
+            "CHECK: formats_read_names PASS"
+            "CHECK: clip_released PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # The scroll bar and the combo box's needs of the rest of the window system,
     # in two processes: a dialog left up by a program that ended keeps no slot
     # for its pixels; six list boxes at once; a template naming the scroll bar

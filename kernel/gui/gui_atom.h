@@ -45,6 +45,12 @@ void gui_atom_init(GuiAtomTable *table);
  */
 uint16_t gui_atom_add(GuiAtomTable *table, const char *name);
 
+/**
+ * @brief The name a number was given, as it was first given, or NULL for a
+ *        number the table never gave
+ */
+const char *gui_atom_name(const GuiAtomTable *table, uint32_t atom);
+
 #ifdef __cplusplus
 }
 #endif

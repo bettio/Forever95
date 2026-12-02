@@ -312,7 +312,8 @@ extern "C" {
     X(ClipCursor)                                                                                  \
     X(DefFrameProcA)                                                                               \
     X(DefMDIChildProcA)                                                                            \
-    X(TranslateMDISysAccel)
+    X(TranslateMDISysAccel)                                                                        \
+    X(GetClipboardFormatNameA)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -603,6 +604,7 @@ BOOL WINAPI u32_SystemParametersInfoA(DWORD uiAction, DWORD uiParam, void *pvPar
 void WINAPI u32_SwitchToThisWindow(DWORD hWnd, BOOL fAltTab);
 BOOL WINAPI u32_SetCursorPos(LONG X, LONG Y);
 UINT WINAPI u32_RegisterClipboardFormatA(const char *lpszFormat);
+int WINAPI u32_GetClipboardFormatNameA(UINT format, char *lpszFormatName, int cchMaxCount);
 LONG WINAPI u32_SetScrollInfo(DWORD hWnd, LONG fnBar, const SCROLLINFO *lpsi, BOOL fRedraw);
 BOOL WINAPI u32_GetScrollInfo(DWORD hWnd, LONG fnBar, SCROLLINFO *lpsi);
 LONG WINAPI u32_SetScrollPos(DWORD hWnd, LONG nBar, LONG nPos, BOOL bRedraw);
