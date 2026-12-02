@@ -553,6 +553,18 @@ bool user32_track_system_command(const GuiCall *call, uint32_t hwnd, uint32_t co
     if (!gui_op_may_block(call->op) || (which != SC_MOVE && which != SC_SIZE)) {
         return false;
     }
+
+    /*
+     * The thread's WH_CBT hook may refuse the move or size, handed the
+     * window's rectangle on the screen as it is before (ADR-248; Windows
+     * NT asks once the loop knows where the window goes, PROVISIONAL).
+     */
+    const GuiWindow *window = user32_window(hwnd);
+    RECT before = window != NULL ? window->window : (RECT) {0, 0, 0, 0};
+
+    if (user32_cbt(call, USER32_HCBT_MOVESIZE, hwnd, 0, &before, sizeof(before)) != 0) {
+        return true;
+    }
     if (source == 0) {
         if (which == SC_MOVE) {
             key_move(call, hwnd);

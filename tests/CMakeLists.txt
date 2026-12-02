@@ -12388,7 +12388,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # ADR-248: WH_CBT on the program's own thread, as MFC sets it: the hook
     # hears of a window before the window does, with its CREATESTRUCTA, may
     # subclass it there and may refuse it; it hears of DestroyWindow first and
-    # may refuse that; a chain; every thread needs a module.
+    # may refuse that; activation, the focus, minimizing, a system command and
+    # a move are each its to refuse; a chain; every thread needs a module.
     forever95_build_pe_fixture(
         NAME app_gui_cbt
         SOURCE app_gui_cbt.c
@@ -12413,6 +12414,11 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_cbt_chain PASS"
             "CHECK: gui_cbt_every_thread PASS"
             "CHECK: gui_cbt_stack_balance PASS"
+            "CHECK: gui_cbt_activate PASS"
+            "CHECK: gui_cbt_focus PASS"
+            "CHECK: gui_cbt_minmax PASS"
+            "CHECK: gui_cbt_syscommand PASS"
+            "CHECK: gui_cbt_movesize PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

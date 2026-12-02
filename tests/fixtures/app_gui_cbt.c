@@ -11,9 +11,10 @@
  * (ADR-248): the hook hears of a window before the window hears anything, and
  * is handed the CREATESTRUCTA the window will be; it may subclass the window
  * there, and refuse it; it hears of DestroyWindow before anything is said,
- * and may refuse that too. Two hooks make a chain the newest heads. A hook on
- * every thread with no module is refused. It reports through its exit status
- * (ADR-029).
+ * and may refuse that too. Activation, the focus, minimizing, a system
+ * command and a move are each the hook's to refuse first. Two hooks make a
+ * chain the newest heads. A hook on every thread with no module is refused.
+ * It reports through its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -55,6 +56,23 @@ typedef struct
     void *hwndInsertAfter;
 } CBT_CREATEWNDA;
 
+typedef struct
+{
+    int fMouse;
+    void *hWndActive;
+} CBTACTIVATESTRUCT;
+
+typedef struct
+{
+    void *hwnd;
+    unsigned int message;
+    unsigned int wParam;
+    long lParam;
+    unsigned long time;
+    long x;
+    long y;
+} MSG;
+
 typedef long(__stdcall *HOOKPROC)(int code, unsigned int wParam, long lParam);
 typedef long(__stdcall *WNDPROC)(void *hwnd, unsigned int message, unsigned int wParam,
                                  long lParam);
@@ -80,12 +98,39 @@ __declspec(dllimport) void *__stdcall SetWindowsHookExA(int idHook, HOOKPROC lpf
 __declspec(dllimport) int __stdcall UnhookWindowsHookEx(void *hhk);
 __declspec(dllimport) long __stdcall CallNextHookEx(void *hhk, int nCode, unsigned int wParam,
                                                     long lParam);
+__declspec(dllimport) int __stdcall ShowWindow(void *hWnd, int nCmdShow);
+__declspec(dllimport) void *__stdcall SetActiveWindow(void *hWnd);
+__declspec(dllimport) void *__stdcall GetActiveWindow(void);
+__declspec(dllimport) void *__stdcall SetFocus(void *hWnd);
+__declspec(dllimport) void *__stdcall GetFocus(void);
+__declspec(dllimport) int __stdcall IsIconic(void *hWnd);
+__declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
+                                                  long lParam);
+__declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
+                                                 long lParam);
+__declspec(dllimport) int __stdcall PeekMessageA(MSG *lpMsg, void *hWnd, unsigned int wMsgFilterMin,
+                                                 unsigned int wMsgFilterMax, unsigned int wRemoveMsg);
+__declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
 
 #define WH_CBT 5
+#define HCBT_MOVESIZE 0
+#define HCBT_MINMAX 1
 #define HCBT_CREATEWND 3
 #define HCBT_DESTROYWND 4
+#define HCBT_ACTIVATE 5
+#define HCBT_SYSCOMMAND 8
+#define HCBT_SETFOCUS 9
 #define GWL_WNDPROC (-4)
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
+#define WS_CHILD 0x40000000UL
+#define WS_VISIBLE 0x10000000UL
+#define SW_SHOWNORMAL 1
+#define SW_MINIMIZE 6
+#define SW_RESTORE 9
+#define WM_SYSCOMMAND 0x0112U
+#define SC_MOVE 0xF010U
+#define SC_MINIMIZE 0xF020U
+#define PM_REMOVE 1
 #define WM_DESTROY 0x0002U
 #define WM_NCCREATE 0x0081U
 #define WM_GETMINMAXINFO 0x0024U
@@ -114,8 +159,14 @@ static void note(unsigned long event)
 static void *hook;
 static void *hooked_window;
 static long hook_answer;
+static int refuse_code = -1;
 static int struct_right;
 static int subclass_in_hook;
+
+/* What the hook was handed for the codes beyond creation and destruction. */
+static unsigned long heard_wparam[16];
+static long heard_lparam[16];
+static CBTACTIVATESTRUCT heard_activate;
 
 static long __stdcall plain_proc(void *hwnd, unsigned int message, unsigned int wparam,
                                  long lparam)
@@ -136,6 +187,17 @@ static long __stdcall other_proc(void *hwnd, unsigned int message, unsigned int 
 static long __stdcall cbt_hook(int code, unsigned int wparam, long lparam)
 {
     note(0xC000 | (unsigned long) code);
+
+    if (code >= 0 && code < 16) {
+        heard_wparam[code] = wparam;
+        heard_lparam[code] = lparam;
+    }
+    if (code == HCBT_ACTIVATE) {
+        heard_activate = *(const CBTACTIVATESTRUCT *) lparam;
+    }
+    if (code == refuse_code) {
+        return 1;
+    }
 
     if (code == HCBT_CREATEWND) {
         const CBT_CREATEWNDA *cbt = (const CBT_CREATEWNDA *) lparam;
@@ -239,6 +301,117 @@ static void check_refused(void)
     CALL(DestroyWindow(kept));
 }
 
+static void *make_shown(const char *title, unsigned long style, void *parent)
+{
+    void *window = CreateWindowExA(0, "CbtClass", title, style, 40, 40, 200, 150, parent, 0,
+                                   GetModuleHandleA(0), 0);
+
+    ShowWindow(window, SW_SHOWNORMAL);
+
+    return window;
+}
+
+/* Every message the thread has, dispatched. */
+static void pump(void)
+{
+    MSG message;
+
+    while (PeekMessageA(&message, 0, 0, 0, PM_REMOVE)) {
+        DispatchMessageA(&message);
+    }
+}
+
+static int heard(unsigned long code)
+{
+    for (unsigned long index = 0; index < event_count && index < 32; index++) {
+        if (events[index] == (0xC000 | code)) {
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+/*
+ * Activation, with the window active before and how; the focus, with the
+ * window losing it; minimizing, with the command; a system command, and the
+ * minimize it makes; a move. Each is asked, then refused.
+ */
+static void check_the_rest(void)
+{
+    void *a;
+    void *b;
+    void *c;
+
+    hook_answer = 0;
+    refuse_code = -1;
+    CALL(a = make_shown("A", WS_OVERLAPPEDWINDOW, 0));
+    CALL(b = make_shown("B", WS_OVERLAPPEDWINDOW, 0));
+    CALL(c = make_shown("C", WS_CHILD | WS_VISIBLE, a));
+
+    event_count = 0;
+    CALL(SetActiveWindow(a));
+    if (heard(HCBT_ACTIVATE) && heard_wparam[HCBT_ACTIVATE] == (unsigned long) a &&
+        heard_activate.hWndActive == b && heard_activate.fMouse == 0 && GetActiveWindow() == a) {
+        refuse_code = HCBT_ACTIVATE;
+        CALL(SetActiveWindow(b));
+        refuse_code = -1;
+        if (GetActiveWindow() == a) {
+            checks |= APP_GUI_CBT_ACTIVATE;
+        }
+    }
+
+    event_count = 0;
+    CALL(SetFocus(a));
+    CALL(SetFocus(c));
+    if (heard(HCBT_SETFOCUS) && heard_wparam[HCBT_SETFOCUS] == (unsigned long) c &&
+        heard_lparam[HCBT_SETFOCUS] == (long) a && GetFocus() == c) {
+        refuse_code = HCBT_SETFOCUS;
+        CALL(SetFocus(a));
+        refuse_code = -1;
+        if (GetFocus() == c) {
+            checks |= APP_GUI_CBT_FOCUS;
+        }
+    }
+
+    event_count = 0;
+    refuse_code = HCBT_MINMAX;
+    CALL(ShowWindow(a, SW_MINIMIZE));
+    refuse_code = -1;
+    if (heard(HCBT_MINMAX) && heard_wparam[HCBT_MINMAX] == (unsigned long) a &&
+        heard_lparam[HCBT_MINMAX] == SW_MINIMIZE && !IsIconic(a)) {
+        checks |= APP_GUI_CBT_MINMAX;
+    }
+
+    event_count = 0;
+    refuse_code = HCBT_SYSCOMMAND;
+    CALL(SendMessageA(a, WM_SYSCOMMAND, SC_MINIMIZE, 0));
+    refuse_code = -1;
+    if (heard(HCBT_SYSCOMMAND) && !heard(HCBT_MINMAX) && !IsIconic(a) &&
+        heard_wparam[HCBT_SYSCOMMAND] == SC_MINIMIZE) {
+        event_count = 0;
+        CALL(SendMessageA(a, WM_SYSCOMMAND, SC_MINIMIZE, 0));
+        if (heard(HCBT_SYSCOMMAND) && heard(HCBT_MINMAX) && IsIconic(a)) {
+            checks |= APP_GUI_CBT_SYSCOMMAND;
+        }
+        CALL(ShowWindow(a, SW_RESTORE));
+    }
+
+    /* Refused, the keyboard's move loop never starts: the pump would wait in it for keys. */
+    event_count = 0;
+    refuse_code = HCBT_MOVESIZE;
+    CALL(PostMessageA(a, WM_SYSCOMMAND, SC_MOVE, 0));
+    pump();
+    refuse_code = -1;
+    if (heard(HCBT_SYSCOMMAND) && heard(HCBT_MOVESIZE) &&
+        heard_wparam[HCBT_MOVESIZE] == (unsigned long) a) {
+        checks |= APP_GUI_CBT_MOVESIZE;
+    }
+
+    CALL(DestroyWindow(b));
+    CALL(DestroyWindow(a));
+}
+
 /* Two hooks: the newer first, passing on to the older with the same structure. */
 static void *older;
 static void *older_seen;
@@ -289,6 +462,7 @@ void mainCRTStartup(void)
     check_create();
     check_subclass();
     check_refused();
+    check_the_rest();
     CALL(UnhookWindowsHookEx(hook));
     check_chain();
 

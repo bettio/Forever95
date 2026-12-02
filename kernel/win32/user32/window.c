@@ -843,6 +843,17 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how)
         return;
     }
 
+    /* The thread's WH_CBT hook may refuse it, before anything is said (ADR-248). */
+    CBTACTIVATESTRUCT asked = {how == WA_CLICKACTIVE ? 1 : 0, state->active};
+
+    if (user32_cbt(call, USER32_HCBT_ACTIVATE, hwnd, 0, &asked, sizeof(asked)) != 0) {
+        return;
+    }
+    window = user32_window(hwnd);
+    if (window == NULL || state->active == hwnd) {
+        return;
+    }
+
     uint32_t previous = state->active;
     uint32_t previous_tid = owner_tid_of(previous);
     /*
@@ -1005,6 +1016,11 @@ void user32_set_focus(const GuiCall *call, uint32_t hwnd)
     const GuiWindow *taking = user32_window(hwnd);
 
     if (state->focus == hwnd || (taking != NULL && (taking->style & WS_DISABLED) != 0)) {
+        return;
+    }
+    /* The thread's WH_CBT hook may refuse it, with the window losing it (ADR-248). */
+    if (user32_cbt(call, USER32_HCBT_SETFOCUS, hwnd, state->focus, NULL, 0) != 0 ||
+        state->focus == hwnd) {
         return;
     }
 
@@ -2602,6 +2618,23 @@ BOOL WINAPI u32_ShowWindow(DWORD hWnd, LONG nCmdShow)
     gui_gateway_enter(&call, show_operation(nCmdShow));
 
     GuiWindow *window = user32_window(hWnd);
+
+    /*
+     * A command that minimizes, maximizes or restores is the thread's WH_CBT
+     * hook's to refuse first (ADR-248; which of SW_SHOWNORMAL's are asked is
+     * PROVISIONAL).
+     */
+    bool changes_size = nCmdShow == SW_MINIMIZE || nCmdShow == SW_SHOWMINNOACTIVE ||
+                        nCmdShow == SW_SHOWMINIMIZED || nCmdShow == SW_SHOWMAXIMIZED ||
+                        nCmdShow == SW_RESTORE;
+
+    if (window != NULL && changes_size &&
+        user32_cbt(&call, USER32_HCBT_MINMAX, hWnd, (uint32_t) nCmdShow, NULL, 0) != 0) {
+        was_visible = window->visible ? SHOW_WAS_VISIBLE : FALSE;
+        gui_gateway_leave(&call);
+        return was_visible;
+    }
+    window = user32_window(hWnd);
 
     if (window != NULL && (window->owner_tid == call.context.tid || window->parent == 0)) {
         was_visible = window->visible ? SHOW_WAS_VISIBLE : FALSE;

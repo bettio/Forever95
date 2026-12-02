@@ -618,18 +618,32 @@ void user32_restore_window(const GuiCall *call, uint32_t hwnd)
  */
 static void on_syscommand(const GuiCall *call, uint32_t hwnd, uint32_t wparam, uint32_t lparam)
 {
+    /*
+     * The thread's WH_CBT hook may refuse the command, then the size change
+     * it makes (ADR-248).
+     */
+    if (user32_cbt(call, USER32_HCBT_SYSCOMMAND, wparam, lparam, NULL, 0) != 0) {
+        return;
+    }
+
     switch (wparam & SC_COMMAND_MASK) {
     case SC_CLOSE:
         user32_send(call, hwnd, WM_CLOSE, 0, 0, NULL);
         break;
     case SC_MAXIMIZE:
-        user32_maximize_window(call, hwnd);
+        if (user32_cbt(call, USER32_HCBT_MINMAX, hwnd, SW_SHOWMAXIMIZED, NULL, 0) == 0) {
+            user32_maximize_window(call, hwnd);
+        }
         break;
     case SC_MINIMIZE:
-        user32_minimize_window(call, hwnd);
+        if (user32_cbt(call, USER32_HCBT_MINMAX, hwnd, SW_MINIMIZE, NULL, 0) == 0) {
+            user32_minimize_window(call, hwnd);
+        }
         break;
     case SC_RESTORE:
-        user32_restore_window(call, hwnd);
+        if (user32_cbt(call, USER32_HCBT_MINMAX, hwnd, SW_RESTORE, NULL, 0) == 0) {
+            user32_restore_window(call, hwnd);
+        }
         break;
     case SC_MOUSEMENU:
         user32_menu_bar_track(call, hwnd, wparam, lparam);

@@ -1192,6 +1192,11 @@
 #define APP_GUI_CBT_CHAIN 0x0040
 #define APP_GUI_CBT_EVERY_THREAD 0x0080
 #define APP_GUI_CBT_STACK_BALANCE 0x0100
+#define APP_GUI_CBT_ACTIVATE 0x0200
+#define APP_GUI_CBT_FOCUS 0x0400
+#define APP_GUI_CBT_MINMAX 0x0800
+#define APP_GUI_CBT_SYSCOMMAND 0x1000
+#define APP_GUI_CBT_MOVESIZE 0x2000
 
 /* gui.gray, one bit per check the GrayStringA program makes (C1, Q43USER's answers). */
 #define APP_GUI_GRAY_MEASURED 0x0001

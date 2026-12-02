@@ -8516,6 +8516,11 @@ static const StatusCheck gui_hooks_cbt_checks[] = {
     {"gui_cbt_chain", APP_GUI_CBT_CHAIN},
     {"gui_cbt_every_thread", APP_GUI_CBT_EVERY_THREAD},
     {"gui_cbt_stack_balance", APP_GUI_CBT_STACK_BALANCE},
+    {"gui_cbt_activate", APP_GUI_CBT_ACTIVATE},
+    {"gui_cbt_focus", APP_GUI_CBT_FOCUS},
+    {"gui_cbt_minmax", APP_GUI_CBT_MINMAX},
+    {"gui_cbt_syscommand", APP_GUI_CBT_SYSCOMMAND},
+    {"gui_cbt_movesize", APP_GUI_CBT_MOVESIZE},
 };
 
 #define GUI_HOOKS_CBT_CHECKS_LEN (sizeof(gui_hooks_cbt_checks) / sizeof(gui_hooks_cbt_checks[0]))

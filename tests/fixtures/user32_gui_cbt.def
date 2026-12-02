@@ -9,3 +9,13 @@ DefWindowProcA@16
 SetWindowsHookExA@16
 UnhookWindowsHookEx@4
 CallNextHookEx@16
+ShowWindow@8
+SetActiveWindow@4
+GetActiveWindow@0
+SetFocus@4
+GetFocus@0
+IsIconic@4
+SendMessageA@16
+PostMessageA@16
+PeekMessageA@20
+DispatchMessageA@4

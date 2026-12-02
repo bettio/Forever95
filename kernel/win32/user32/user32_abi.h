@@ -134,6 +134,13 @@ typedef struct
     uint32_t hwndInsertAfter;
 } CBT_CREATEWNDA;
 
+/* What a WH_CBT hook is handed with HCBT_ACTIVATE. */
+typedef struct
+{
+    int32_t fMouse;
+    uint32_t hWndActive;
+} CBTACTIVATESTRUCT;
+
 typedef struct
 {
     uint32_t hdc;
