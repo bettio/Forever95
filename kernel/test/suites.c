@@ -238,6 +238,9 @@
 #define GUI_CUT_BRUSH_SUITE "gui.cut_brush"
 #define GUI_TASKMAN_SUITE "gui.taskman"
 #define GUI_REGEDIT_SUITE "gui.regedit"
+#define GUI_MSPAINT_TOOLS_SUITE "gui.mspaint_tools"
+#define GUI_MSPAINT_FILES_SUITE "gui.mspaint_files"
+#define GUI_MSPAINT_EDIT_SUITE "gui.mspaint_edit"
 #define GUI_DESTROY_FAMILY_SUITE "gui.destroy_family"
 #define GUI_PLACEMENT_SUITE "gui.placement"
 #define GUI_DIB_RLE_SUITE "gui.dib_rle"
@@ -4741,6 +4744,58 @@ static void run_gui_mspaint_start_checks(const SuiteContext *context)
         {"mspaint_started", APP_MSPAINT_STARTED},
         {"mspaint_untitled", APP_MSPAINT_UNTITLED},
         {"mspaint_closed", APP_MSPAINT_CLOSED},
+    };
+
+    run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),
+                      2, false);
+}
+
+/* Paint's tools drawn with the mouse, and their pixels in the picture saved (ADR-251). */
+static void run_gui_mspaint_tools_checks(const SuiteContext *context)
+{
+    static const AppCheck mspaint_checks[] = {
+        {"mspaint_started", APP_MSPAINT_USE_STARTED},
+        {"tools_saved", APP_MSPAINT_TOOLS_SAVED},
+        {"tools_pencil", APP_MSPAINT_TOOLS_PENCIL},
+        {"tools_line", APP_MSPAINT_TOOLS_LINE},
+        {"tools_rectangle", APP_MSPAINT_TOOLS_RECTANGLE},
+        {"tools_ellipse", APP_MSPAINT_TOOLS_ELLIPSE},
+        {"tools_fill", APP_MSPAINT_TOOLS_FILL},
+        {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
+    };
+
+    run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),
+                      2, false);
+}
+
+/* Paint's pictures saved, opened, changed and saved again on C: (ADR-251). */
+static void run_gui_mspaint_files_checks(const SuiteContext *context)
+{
+    static const AppCheck mspaint_checks[] = {
+        {"mspaint_started", APP_MSPAINT_USE_STARTED}, {"files_saved", APP_MSPAINT_FILES_SAVED},
+        {"files_new", APP_MSPAINT_FILES_NEW},         {"files_opened", APP_MSPAINT_FILES_OPENED},
+        {"files_resaved", APP_MSPAINT_FILES_RESAVED}, {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
+    };
+
+    run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),
+                      2, false);
+}
+
+/* Paint's Edit and Image menus, Edit Colors and Zoom, through OLE where Paint goes (ADR-251). */
+static void run_gui_mspaint_edit_checks(const SuiteContext *context)
+{
+    static const AppCheck mspaint_checks[] = {
+        {"mspaint_started", APP_MSPAINT_USE_STARTED},
+        {"edit_copied", APP_MSPAINT_EDIT_COPIED},
+        {"edit_pasted", APP_MSPAINT_EDIT_PASTED},
+        {"edit_undone", APP_MSPAINT_EDIT_UNDONE},
+        {"edit_inverted", APP_MSPAINT_EDIT_INVERTED},
+        {"edit_flipped", APP_MSPAINT_EDIT_FLIPPED},
+        {"edit_stretched", APP_MSPAINT_EDIT_STRETCHED},
+        {"edit_attributes", APP_MSPAINT_EDIT_ATTRIBUTES},
+        {"edit_colors", APP_MSPAINT_EDIT_COLORS},
+        {"edit_zoomed", APP_MSPAINT_EDIT_ZOOMED},
+        {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
     };
 
     run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),
@@ -10951,6 +11006,12 @@ void suites_run(const char *name, const SuiteContext *context)
         run_end_session_checks(context);
     } else if (strcmp(name, GUI_REGEDIT_SUITE) == 0) {
         run_gui_regedit_checks(context);
+    } else if (strcmp(name, GUI_MSPAINT_TOOLS_SUITE) == 0) {
+        run_gui_mspaint_tools_checks(context);
+    } else if (strcmp(name, GUI_MSPAINT_FILES_SUITE) == 0) {
+        run_gui_mspaint_files_checks(context);
+    } else if (strcmp(name, GUI_MSPAINT_EDIT_SUITE) == 0) {
+        run_gui_mspaint_edit_checks(context);
     } else if (strcmp(name, GUI_DESTROY_FAMILY_SUITE) == 0) {
         run_gui_destroy_family_checks(context);
     } else if (strcmp(name, GUI_PLACEMENT_SUITE) == 0) {

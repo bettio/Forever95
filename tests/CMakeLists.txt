@@ -7724,6 +7724,108 @@ if(FOREVER95_GUI)
                 "FAIL_REASON:"
                 "PANIC:"
                 "USER_EXCEPTION:")
+
+        # Paint used with the mouse, its menus and its boxes, each role's
+        # results read back from the pictures it saves on C: (ADR-251).
+        forever95_build_pe_fixture(
+            NAME app_gui_mspaint_use
+            SOURCE app_gui_mspaint_use.c
+            DEF kernel32_gui_mspaint_use.def
+            LIBRARIES user32_gui_mspaint_use.def
+            PROFILE minimal
+            GUI
+            OUT_VARIABLE gui_mspaint_use_fixture)
+        forever95_add_qemu_test(
+            NAME gui.mspaint_tools
+            APP "${gui_mspaint_use_fixture}"
+            ARGS "/tools"
+            SYSTEM c_drive
+            LIBRARIES "${mspaint_disk}"
+            TIMEOUT 300
+            LABELS "gui;mspaint;ole;local;component"
+            EXPECT
+                "TEST_BEGIN: gui.mspaint_tools"
+                "CHECK: mspaint_started PASS"
+                "CHECK: tools_saved PASS"
+                "CHECK: tools_pencil PASS"
+                "CHECK: tools_line PASS"
+                "CHECK: tools_rectangle PASS"
+                "CHECK: tools_ellipse PASS"
+                "CHECK: tools_fill PASS"
+                "CHECK: mspaint_closed PASS"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "DLL_STUB:"
+                "K32_UNIMPLEMENTED:"
+                "FAIL_REASON:"
+                "PANIC:"
+                "USER_EXCEPTION:")
+        forever95_add_qemu_test(
+            NAME gui.mspaint_files
+            APP "${gui_mspaint_use_fixture}"
+            ARGS "/files"
+            SYSTEM c_drive
+            LIBRARIES "${mspaint_disk}"
+            TIMEOUT 300
+            LABELS "gui;mspaint;ole;local;component"
+            EXPECT
+                "TEST_BEGIN: gui.mspaint_files"
+                "CHECK: mspaint_started PASS"
+                "CHECK: files_saved PASS"
+                "CHECK: files_new PASS"
+                "CHECK: files_opened PASS"
+                "CHECK: files_resaved PASS"
+                "CHECK: mspaint_closed PASS"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "DLL_STUB:"
+                "K32_UNIMPLEMENTED:"
+                "FAIL_REASON:"
+                "PANIC:"
+                "USER_EXCEPTION:")
+        forever95_add_qemu_test(
+            NAME gui.mspaint_edit
+            APP "${gui_mspaint_use_fixture}"
+            ARGS "/edit"
+            SYSTEM c_drive
+            LIBRARIES "${mspaint_disk}"
+            TIMEOUT 300
+            LABELS "gui;mspaint;ole;local;component"
+            EXPECT
+                "TEST_BEGIN: gui.mspaint_edit"
+                "CHECK: mspaint_started PASS"
+                "CHECK: edit_copied PASS"
+                "CHECK: edit_pasted PASS"
+                "CHECK: edit_undone PASS"
+                "CHECK: edit_inverted PASS"
+                "CHECK: edit_flipped PASS"
+                "CHECK: edit_stretched PASS"
+                "CHECK: edit_attributes PASS"
+                "CHECK: edit_colors PASS"
+                "CHECK: edit_zoomed PASS"
+                "CHECK: mspaint_closed PASS"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "DLL_STUB:"
+                "K32_UNIMPLEMENTED:"
+                "FAIL_REASON:"
+                "PANIC:"
+                "USER_EXCEPTION:")
     endif()
 
     # Init starts SHELL.EXE as its shell; Shut Down..., chosen from its Start

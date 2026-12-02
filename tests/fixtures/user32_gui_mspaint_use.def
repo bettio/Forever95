@@ -1,0 +1,17 @@
+LIBRARY USER32.dll
+EXPORTS
+FindWindowA@8
+GetWindowTextA@12
+IsWindowVisible@4
+IsWindow@4
+PostMessageA@16
+PeekMessageA@20
+DispatchMessageA@4
+GetDlgItem@8
+GetWindow@8
+GetWindowRect@8
+SendMessageA@16
+mouse_event@20
+OpenClipboard@4
+CloseClipboard@0
+IsClipboardFormatAvailable@4
