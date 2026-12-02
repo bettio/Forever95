@@ -872,6 +872,17 @@ __declspec(dllimport) void *WINAPI HeapAlloc(HANDLE hHeap, DWORD dwFlags, DWORD 
 __declspec(dllimport) void *WINAPI HeapReAlloc(HANDLE hHeap, DWORD dwFlags, void *lpMem,
                                                DWORD dwBytes);
 __declspec(dllimport) BOOL WINAPI HeapFree(HANDLE hHeap, DWORD dwFlags, void *lpMem);
+__declspec(dllimport) DWORD WINAPI HeapSize(HANDLE hHeap, DWORD dwFlags, const void *lpMem);
+
+/* A DLL's own word per thread. */
+#define TLS_OUT_OF_INDEXES 0xFFFFFFFFUL
+__declspec(dllimport) DWORD WINAPI TlsAlloc(void);
+__declspec(dllimport) void *WINAPI TlsGetValue(DWORD dwTlsIndex);
+__declspec(dllimport) BOOL WINAPI TlsSetValue(DWORD dwTlsIndex, void *lpTlsValue);
+__declspec(dllimport) BOOL WINAPI TlsFree(DWORD dwTlsIndex);
+
+#define DLL_PROCESS_DETACH 0UL
+#define DLL_PROCESS_ATTACH 1UL
 
 /* Scroll bars of a window's own. */
 typedef struct

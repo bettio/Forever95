@@ -271,6 +271,20 @@ forever95_build_program(
     OUT_VARIABLE comdlg32_library)
 set(FOREVER95_COMDLG32_LIBRARY "${comdlg32_library}" PARENT_SCOPE)
 
+# OLE32.DLL, ours, in ring 3 (ADR-251): COM and OLE 2 within one process, as
+# much of them as Paint and MFC 3.0 reach; the rest are stubs that say so.
+forever95_build_program(
+    NAME OLE32.DLL
+    DIRECTORY ole32
+    LIBRARY
+    EXPORTS ole32.def
+    IMAGE_BASE 0x7FDC0000
+    ENTRY _DllMain@12
+    SOURCES ole32.c stubs.c
+    IMPORTS kernel32.def
+    OUT_VARIABLE ole32_library)
+set(FOREVER95_OLE32_LIBRARY "${ole32_library}" PARENT_SCOPE)
+
 # The console window draws its own glyphs: Spleen's through code page 437,
 # and drawings of the bytes whose characters Spleen lacks.
 set(console_glyphs "${CMAKE_CURRENT_BINARY_DIR}/console/console_glyphs.h")

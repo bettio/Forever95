@@ -106,6 +106,14 @@
 #define APP_WINSPOOL_CLOSE_PROPERTIES 0x0002
 #define APP_WINSPOOL_STACK_BALANCE 0x0004
 
+/* ole.init, one bit per check the program of our OLE32.DLL's start makes (ADR-251). */
+#define APP_OLE_INIT_COUNTS 0x0001
+#define APP_OLE_INIT_THREAD 0x0002
+#define APP_OLE_INIT_MALLOC 0x0004
+#define APP_OLE_INIT_TASK_MEMORY 0x0008
+#define APP_OLE_INIT_STUB 0x0010
+#define APP_OLE_INIT_STACK_BALANCE 0x0020
+
 /* pe.reloc, one bit per check the M17 program makes. */
 #define APP_RELOC_CODE 0x0001
 #define APP_RELOC_DATA 0x0002

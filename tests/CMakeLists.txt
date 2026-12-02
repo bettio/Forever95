@@ -10969,6 +10969,38 @@ endif()
 
 # The window system (ADR-072 onwards): only a GUI build has one.
 if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
+    # Our OLE DLLs in ring 3 (ADR-251), on GUI kernels only: OLE32 imports USER32.
+    forever95_build_pe_fixture(
+        NAME app_ole_init
+        SOURCE app_ole_init.c
+        DEF kernel32_ole_init.def
+        LIBRARIES ole32_ole_init.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_OLE_INIT_FIXTURE)
+
+    # ADR-251: our OLE32.DLL's start: OleInitialize counted per thread, the
+    # task allocator over the process heap, and a stub reached twice, which
+    # says so once and answers E_NOTIMPL.
+    forever95_add_qemu_test(
+        NAME ole.init
+        APP "${FOREVER95_APP_OLE_INIT_FIXTURE}"
+        LIBRARIES "${FOREVER95_OLE32_LIBRARY}"
+        LABELS "ole;dll;win32"
+        EXPECT
+            "APP: entered"
+            "CHECK: init_counts PASS"
+            "CHECK: init_thread PASS"
+            "CHECK: task_malloc PASS"
+            "CHECK: task_memory PASS"
+            "CHECK: stub_answer PASS"
+            "CHECK: stack_balance PASS"
+            "DLL_STUB: OLE32!StgIsStorageFile"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     # Every GUI operation declares the synchronization classes it may use,
     # and the gateway stops the kernel when one does something else: here a
     # query that blocks.

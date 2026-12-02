@@ -1,0 +1,11 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+GetProcessHeap@0
+HeapAlloc@12
+HeapReAlloc@16
+HeapFree@12
+HeapSize@12
+TlsAlloc@0
+TlsGetValue@4
+TlsSetValue@8
+TlsFree@4

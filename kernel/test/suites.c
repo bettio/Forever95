@@ -137,6 +137,7 @@
 #define K32_SEH_DISPATCH_SUITE "k32.seh_dispatch"
 #define K32_SEH_UNWIND_SUITE "k32.seh_unwind"
 #define DLL_WINSPOOL_SUITE "dll.winspool"
+#define OLE_INIT_SUITE "ole.init"
 
 #define K32_SYSCALL_SUITE "k32.syscall"
 #define K32_RING3_SUITE "k32.ring3"
@@ -3517,6 +3518,18 @@ static void run_seh_dispatch_checks(const SuiteContext *context)
         {"arguments", APP_SEHD_ARGUMENTS},
         {"chain_kept", APP_SEHD_CHAIN_KEPT},
         {"stack_balance", APP_SEHD_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+}
+
+/* ADR-251: our OLE32.DLL's start, its task allocator and a stub. */
+static void run_ole_init_checks(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"init_counts", APP_OLE_INIT_COUNTS}, {"init_thread", APP_OLE_INIT_THREAD},
+        {"task_malloc", APP_OLE_INIT_MALLOC}, {"task_memory", APP_OLE_INIT_TASK_MEMORY},
+        {"stub_answer", APP_OLE_INIT_STUB},   {"stack_balance", APP_OLE_INIT_STACK_BALANCE},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
@@ -10358,6 +10371,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_seh_unwind_checks(context);
     } else if (strcmp(name, DLL_WINSPOOL_SUITE) == 0) {
         run_winspool_checks(context);
+    } else if (strcmp(name, OLE_INIT_SUITE) == 0) {
+        run_ole_init_checks(context);
     } else if (strcmp(name, K32_RING3_SUITE) == 0) {
         run_ring3_checks(context);
     } else if (strcmp(name, PROCESS_ISOLATION_SUITE) == 0) {

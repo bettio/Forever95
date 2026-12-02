@@ -1,0 +1,8 @@
+LIBRARY OLE32.DLL
+EXPORTS
+OleInitialize@4
+OleUninitialize@0
+CoGetMalloc@8
+CoTaskMemAlloc@4
+CoTaskMemFree@4
+StgIsStorageFile@4
