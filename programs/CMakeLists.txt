@@ -16,6 +16,22 @@ forever95_build_program(
     OUT_VARIABLE init_program)
 set(FOREVER95_INIT_PROGRAM "${init_program}" PARENT_SCOPE)
 
+# WINSPOOL.DRV, ours, in ring 3: the calls MFC30 imports, as Windows 95 answers
+# them with no printer (ADR-251). Carried as a file on C: and as a boot
+# module, never in the kernel's image. It needs only KERNEL32, so both trees
+# build it.
+forever95_build_program(
+    NAME WINSPOOL.DRV
+    DIRECTORY winspool
+    LIBRARY
+    EXPORTS winspool.def
+    IMAGE_BASE 0x7FE80000
+    ENTRY _DllMain@12
+    SOURCES winspool.c
+    IMPORTS kernel32.def
+    OUT_VARIABLE winspool_library)
+set(FOREVER95_WINSPOOL_LIBRARY "${winspool_library}" PARENT_SCOPE)
+
 if(NOT FOREVER95_GUI)
     return()
 endif()

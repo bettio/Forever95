@@ -1,0 +1,5 @@
+LIBRARY WINSPOOL.DRV
+EXPORTS
+OpenPrinterA@12
+ClosePrinter@4
+DocumentPropertiesA@24

@@ -136,6 +136,7 @@
 #define K32_SEH_SUITE "k32.seh"
 #define K32_SEH_DISPATCH_SUITE "k32.seh_dispatch"
 #define K32_SEH_UNWIND_SUITE "k32.seh_unwind"
+#define DLL_WINSPOOL_SUITE "dll.winspool"
 
 #define K32_SYSCALL_SUITE "k32.syscall"
 #define K32_RING3_SUITE "k32.ring3"
@@ -3515,6 +3516,18 @@ static void run_seh_dispatch_checks(const SuiteContext *context)
         {"arguments", APP_SEHD_ARGUMENTS},
         {"chain_kept", APP_SEHD_CHAIN_KEPT},
         {"stack_balance", APP_SEHD_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+}
+
+/* ADR-251: our WINSPOOL.DRV, loaded from its file, answering with no printer. */
+static void run_winspool_checks(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"open", APP_WINSPOOL_OPEN},
+        {"close_properties", APP_WINSPOOL_CLOSE_PROPERTIES},
+        {"stack_balance", APP_WINSPOOL_STACK_BALANCE},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
@@ -10299,6 +10312,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_seh_dispatch_checks(context);
     } else if (strcmp(name, K32_SEH_UNWIND_SUITE) == 0) {
         run_seh_unwind_checks(context);
+    } else if (strcmp(name, DLL_WINSPOOL_SUITE) == 0) {
+        run_winspool_checks(context);
     } else if (strcmp(name, K32_RING3_SUITE) == 0) {
         run_ring3_checks(context);
     } else if (strcmp(name, PROCESS_ISOLATION_SUITE) == 0) {

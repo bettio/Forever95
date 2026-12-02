@@ -1448,6 +1448,14 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE FOREVER95_APP_SEH_UNWIND_FIXTURE)
 
     forever95_build_pe_fixture(
+        NAME app_winspool
+        SOURCE app_winspool.c
+        DEF kernel32_winspool.def
+        LIBRARIES winspool_winspool.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_WINSPOOL_FIXTURE)
+
+    forever95_build_pe_fixture(
         NAME app_dll_stub
         SOURCE app_dll_stub.c
         DEF kernel32_dll_stub.def
@@ -2253,6 +2261,25 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         REJECT
             "APP_STDOUT: FILTER=not-ended"
             "USER_EXCEPTION:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # ADR-251: our WINSPOOL.DRV, a boot module loaded as a program's DLL,
+    # answering each of MFC30's calls as Windows 95 does with no printer.
+    forever95_add_qemu_test(
+        NAME dll.winspool
+        APP "${FOREVER95_APP_WINSPOOL_FIXTURE}"
+        LIBRARIES "${FOREVER95_WINSPOOL_LIBRARY}"
+        LABELS "dll;win32"
+        EXPECT
+            "APP: entered"
+            "CHECK: open PASS"
+            "CHECK: close_properties PASS"
+            "CHECK: stack_balance PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "DLL_STUB:"
             "PANIC:"
             "CPU_EXCEPTION:")
 
