@@ -303,7 +303,11 @@ extern "C" {
     X(CharLowerBuffA)                                                                              \
     X(OemToCharA)                                                                                  \
     X(GetTabbedTextExtentA)                                                                        \
-    X(CopyAcceleratorTableA)
+    X(CopyAcceleratorTableA)                                                                       \
+    X(PostThreadMessageA)                                                                          \
+    X(WaitMessage)                                                                                 \
+    X(SetMessageQueue)                                                                             \
+    X(ReuseDDElParam)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -465,6 +469,10 @@ BOOL WINAPI u32_OemToCharA(const char *lpszSrc, char *lpszDst);
 DWORD WINAPI u32_GetTabbedTextExtentA(DWORD hDC, const char *lpString, LONG nCount,
                                       LONG nTabPositions, const LONG *lpnTabStopPositions);
 LONG WINAPI u32_CopyAcceleratorTableA(DWORD hAccelSrc, void *lpAccelDst, LONG cAccelEntries);
+BOOL WINAPI u32_PostThreadMessageA(DWORD idThread, DWORD Msg, DWORD wParam, DWORD lParam);
+BOOL WINAPI u32_WaitMessage(void);
+BOOL WINAPI u32_SetMessageQueue(LONG cMessagesMax);
+DWORD WINAPI u32_ReuseDDElParam(DWORD lParam, DWORD msgIn, DWORD msgOut, DWORD uiLo, DWORD uiHi);
 DWORD WINAPI u32_GetParent(DWORD hWnd);
 BOOL WINAPI u32_IsChild(DWORD hWndParent, DWORD hWnd);
 LONG WINAPI u32_GetWindowTextLengthA(DWORD hWnd);

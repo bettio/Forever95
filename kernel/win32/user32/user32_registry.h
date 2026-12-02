@@ -316,7 +316,11 @@ extern "C" {
     X(CharLowerBuffA, 8, 28)                                                                       \
     X(OemToCharA, 8, 399)                                                                          \
     X(GetTabbedTextExtentA, 20, 290)                                                               \
-    X(CopyAcceleratorTableA, 12, 60)
+    X(CopyAcceleratorTableA, 12, 60)                                                               \
+    X(PostThreadMessageA, 16, 419)                                                                 \
+    X(WaitMessage, 0, 568)                                                                         \
+    X(SetMessageQueue, 4, 488)                                                                     \
+    X(ReuseDDElParam, 20, 442)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

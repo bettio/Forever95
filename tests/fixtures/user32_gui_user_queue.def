@@ -1,0 +1,10 @@
+LIBRARY USER32.dll
+EXPORTS
+PostThreadMessageA@16
+WaitMessage@0
+SetMessageQueue@4
+PeekMessageA@20
+GetMessageA@16
+PackDDElParam@12
+UnpackDDElParam@16
+ReuseDDElParam@20

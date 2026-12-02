@@ -1225,6 +1225,65 @@ BOOL WINAPI u32_PostMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam)
     return posted;
 }
 
+/*
+ * A message with no window, to a thread of any process, which takes it as
+ * GetMessageA or PeekMessageA's hwnd NULL; its parameters are not carried
+ * as a window's DDE ones are. The thread's queue is made if it has none
+ * yet; a thread that does not exist, or has ended, answers FALSE with
+ * ERROR_INVALID_THREAD_ID (PROVISIONAL: Windows 95 refuses a thread with no
+ * queue; Q100USR in B7).
+ */
+#define ERROR_INVALID_THREAD_ID 1444U
+
+BOOL WINAPI u32_PostThreadMessageA(DWORD idThread, DWORD Msg, DWORD wParam, DWORD lParam)
+{
+    GuiCall call;
+    MSG message = {0, Msg, wParam, lParam, message_time(), pointer_now()};
+    const Thread *target = thread_find(idThread);
+    bool posted = false;
+
+    if (target == NULL || target->state == ThreadTerminated) {
+        thread_set_last_error(ERROR_INVALID_THREAD_ID);
+        return FALSE;
+    }
+
+    gui_gateway_enter(&call, GuiOpPostMessage);
+
+    GuiQueue *queue = queue_of(process_id(target->process), idThread, true);
+
+    if (queue != NULL) {
+        gui_lock();
+        posted = gui_queue_post(queue, &message);
+        gui_unlock();
+        if (posted) {
+            wake(queue);
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return posted ? TRUE : FALSE;
+}
+
+/*
+ * Until something comes to the queue that the thread has not looked at yet,
+ * as MsgWaitForMultipleObjects waits with no objects for every kind.
+ */
+BOOL WINAPI u32_WaitMessage(void)
+{
+    (void) u32_MsgWaitForMultipleObjects(0, NULL, FALSE, INFINITE, QS_ALLINPUT);
+
+    return TRUE;
+}
+
+/* Queues grow as they need, so there is nothing to set (PROVISIONAL: TRUE, Q100USR in B7). */
+BOOL WINAPI u32_SetMessageQueue(LONG cMessagesMax)
+{
+    (void) cMessagesMax;
+
+    return TRUE;
+}
+
 bool user32_post_window(uint32_t hwnd, uint32_t message, uint32_t wparam, uint32_t lparam)
 {
     MSG posted = {hwnd, message, wparam, lparam, message_time(), pointer_now()};

@@ -1205,6 +1205,13 @@
 #define APP_GUI_UTEXT_COPY_TABLE 0x0008
 #define APP_GUI_UTEXT_STACK_BALANCE 0x0010
 
+/* gui.user_queue, one bit per check the program of MFC's queue and DDE calls makes. */
+#define APP_GUI_UQUEUE_POST_THREAD 0x0001
+#define APP_GUI_UQUEUE_WAIT_MESSAGE 0x0002
+#define APP_GUI_UQUEUE_SET_QUEUE 0x0004
+#define APP_GUI_UQUEUE_DDE_REUSE 0x0008
+#define APP_GUI_UQUEUE_STACK_BALANCE 0x0010
+
 /* gui.gray, one bit per check the GrayStringA program makes (C1, Q43USER's answers). */
 #define APP_GUI_GRAY_MEASURED 0x0001
 #define APP_GUI_GRAY_BRUSH 0x0002

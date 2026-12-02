@@ -1065,6 +1065,18 @@ BOOL WINAPI u32_UnpackDDElParam(DWORD msg, DWORD lParam, DWORD *puiLo, DWORD *pu
     return TRUE;
 }
 
+/*
+ * Packing allocates nothing (Q97DDE2), so nothing is reused or freed: the
+ * answer is the outgoing message's own packing.
+ */
+DWORD WINAPI u32_ReuseDDElParam(DWORD lParam, DWORD msgIn, DWORD msgOut, DWORD uiLo, DWORD uiHi)
+{
+    (void) lParam;
+    (void) msgIn;
+
+    return u32_PackDDElParam(msgOut, uiLo, uiHi);
+}
+
 /* Packing allocates nothing, so nothing is freed (Q97DDE2 pack: alive=1). */
 BOOL WINAPI u32_FreeDDElParam(DWORD msg, DWORD lParam)
 {

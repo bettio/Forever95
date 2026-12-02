@@ -1,0 +1,12 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+GetCurrentThreadId@0
+GetLastError@0
+CreateThread@24
+WaitForSingleObject@8
+CreateEventA@16
+SetEvent@4
+CloseHandle@4
+Sleep@4
+GlobalAlloc@8
+ExitProcess@4

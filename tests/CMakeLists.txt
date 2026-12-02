@@ -12456,6 +12456,34 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # MFC's DLLs import these for queues and DDE: PostThreadMessageA to this
+    # thread and another, WaitMessage, SetMessageQueue and ReuseDDElParam.
+    forever95_build_pe_fixture(
+        NAME app_gui_user_queue
+        SOURCE app_gui_user_queue.c
+        DEF kernel32_gui_user_queue.def
+        LIBRARIES user32_gui_user_queue.def
+        PROFILE minimal
+        OUT_VARIABLE gui_user_queue_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.user_queue
+        APP "${gui_user_queue_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.user_queue"
+            "CHECK: gui_uqueue_post_thread PASS"
+            "CHECK: gui_uqueue_wait_message PASS"
+            "CHECK: gui_uqueue_set_queue PASS"
+            "CHECK: gui_uqueue_dde_reuse PASS"
+            "CHECK: gui_uqueue_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A hook type that is not built ends the program that asks for it, as
     # ADR-026's traps do: it must never come back as if it had worked.
     forever95_build_pe_fixture(
