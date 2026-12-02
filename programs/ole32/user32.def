@@ -2,3 +2,5 @@ LIBRARY USER32.dll
 EXPORTS
 CopyAcceleratorTableA@12
 GetKeyState@4
+GetClipboardFormatNameA@12
+RegisterClipboardFormatA@4

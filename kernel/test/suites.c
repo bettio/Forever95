@@ -141,6 +141,7 @@
 #define OLE_GUIDS_SUITE "ole.guids"
 #define OLE_CLASSES_SUITE "ole.classes"
 #define OLE_MEMORY_SUITE "ole.memory"
+#define OLE_STORAGE_SUITE "ole.storage"
 
 #define K32_SYSCALL_SUITE "k32.syscall"
 #define K32_RING3_SUITE "k32.ring3"
@@ -3521,6 +3522,25 @@ static void run_seh_dispatch_checks(const SuiteContext *context)
         {"arguments", APP_SEHD_ARGUMENTS},
         {"chain_kept", APP_SEHD_CHAIN_KEPT},
         {"stack_balance", APP_SEHD_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+}
+
+/* ADR-251: our OLE32.DLL's storages in memory. */
+static void run_ole_storage_checks(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"storage_made", APP_OLE_STORAGE_MADE},
+        {"storage_names", APP_OLE_STORAGE_NAMES},
+        {"storage_enumerated", APP_OLE_STORAGE_ENUMERATED},
+        {"storage_renamed", APP_OLE_STORAGE_RENAMED},
+        {"storage_class", APP_OLE_STORAGE_CLASS},
+        {"storage_user_type", APP_OLE_STORAGE_USER_TYPE},
+        {"storage_convert", APP_OLE_STORAGE_CONVERT},
+        {"storage_copied", APP_OLE_STORAGE_COPIED},
+        {"storage_moved", APP_OLE_STORAGE_MOVED},
+        {"storage_reopened", APP_OLE_STORAGE_REOPENED},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
@@ -10426,6 +10446,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_ole_classes_checks(context);
     } else if (strcmp(name, OLE_MEMORY_SUITE) == 0) {
         run_ole_memory_checks(context);
+    } else if (strcmp(name, OLE_STORAGE_SUITE) == 0) {
+        run_ole_storage_checks(context);
     } else if (strcmp(name, K32_RING3_SUITE) == 0) {
         run_ring3_checks(context);
     } else if (strcmp(name, PROCESS_ISOLATION_SUITE) == 0) {

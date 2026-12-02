@@ -15,6 +15,11 @@
  * GlobalSize. Clones share the block and keep their own place. The block is
  * freed with the last object on it when asked to be. Neither kind locks a
  * region (STG_E_INVALIDFUNCTION), as Windows' do not.
+ *
+ * A storage's streams are these streams too, over blocks the storage keeps,
+ * with an owner that names them and is told when the last one goes; they
+ * have no block to give GetHGlobalFromStream. Lock bytes of ours keep the
+ * storage built on them, so that it can be opened again.
  */
 
 #include "ole32.h"
@@ -23,13 +28,15 @@ static const IID iid_stream = {0x0000000C, 0, 0, {0xC0, 0, 0, 0, 0, 0, 0, 0x46}}
 static const IID iid_lock_bytes = {0x0000000A, 0, 0, {0xC0, 0, 0, 0, 0, 0, 0, 0x46}};
 
 /* The block, shared by a stream and its clones. */
-typedef struct Block
+struct Ole32Block
 {
     HANDLE handle;
     ULONG size;
     BOOL delete_on_release;
     LONG references;
-} Block;
+};
+
+typedef struct Ole32Block Block;
 
 typedef struct Stream
 {
@@ -37,6 +44,8 @@ typedef struct Stream
     LONG references;
     Block *block;
     ULONG position;
+    const Ole32StreamOwner *owner;
+    void *element;
 } Stream;
 
 typedef struct LockBytes
@@ -44,7 +53,12 @@ typedef struct LockBytes
     ILockBytes lock_bytes;
     LONG references;
     Block *block;
+    void *tree;
+    void (*drop_tree)(void *tree);
 } LockBytes;
+
+static Block *block_new(HANDLE handle, BOOL delete_on_release);
+static void block_release(Block *block);
 
 static void *allocate(ULONG size)
 {
@@ -64,6 +78,21 @@ static void copy_bytes(void *to, const void *from, ULONG count)
     while (count-- != 0) {
         *out++ = *in++;
     }
+}
+
+Ole32Block *ole32_block_new(void)
+{
+    return block_new(0, TRUE);
+}
+
+void ole32_block_add_ref(Ole32Block *block)
+{
+    block->references++;
+}
+
+ULONG ole32_block_size(const Ole32Block *block)
+{
+    return block->size;
 }
 
 static Block *block_new(HANDLE handle, BOOL delete_on_release)
@@ -88,6 +117,11 @@ static Block *block_new(HANDLE handle, BOOL delete_on_release)
     block->references = 1;
 
     return block;
+}
+
+void ole32_block_release(Ole32Block *block)
+{
+    block_release(block);
 }
 
 static void block_release(Block *block)
@@ -165,6 +199,18 @@ static HRESULT block_write(Block *block, ULONG offset, const void *in, ULONG cou
     return S_OK;
 }
 
+ULONG ole32_block_read(const Ole32Block *block, ULONG offset, void *out, ULONG count)
+{
+    return block_read(block, offset, out, count);
+}
+
+HRESULT ole32_block_write(Ole32Block *block, ULONG offset, const void *in, ULONG count)
+{
+    ULONG written;
+
+    return block_write(block, offset, in, count, &written);
+}
+
 static HRESULT block_set_size(Block *block, ULONGLONG size)
 {
     if ((size >> 32) != 0) {
@@ -214,6 +260,9 @@ static ULONG WINAPI stream_release(IStream *This)
 
     if (left == 0) {
         block_release(stream->block);
+        if (stream->owner != 0) {
+            stream->owner->release(stream->element);
+        }
         release(stream);
     }
 
@@ -348,11 +397,15 @@ static HRESULT WINAPI stream_lock_region(IStream *This, ULONGLONG libOffset,
 
 static HRESULT WINAPI stream_stat(IStream *This, STATSTG *pstatstg, DWORD grfStatFlag)
 {
-    (void) grfStatFlag;
+    Stream *stream = stream_of(This);
+
     if (pstatstg == 0) {
         return STG_E_INVALIDPOINTER;
     }
-    block_stat(stream_of(This)->block, STGTY_STREAM, pstatstg);
+    block_stat(stream->block, STGTY_STREAM, pstatstg);
+    if (stream->owner != 0) {
+        return stream->owner->stat(stream->element, pstatstg, grfStatFlag);
+    }
 
     return S_OK;
 }
@@ -377,8 +430,26 @@ static IStream *stream_new(Block *block, ULONG position)
     stream->references = 1;
     stream->block = block;
     stream->position = position;
+    stream->owner = 0;
+    stream->element = 0;
 
     return &stream->stream;
+}
+
+IStream *ole32_stream_on_block(Ole32Block *block, const Ole32StreamOwner *owner, void *element)
+{
+    IStream *made = stream_new(block, 0);
+
+    if (made != 0) {
+        Stream *stream = stream_of(made);
+
+        block->references++;
+        stream->owner = owner;
+        stream->element = element;
+        owner->add_ref(element);
+    }
+
+    return made;
 }
 
 static HRESULT WINAPI stream_clone(IStream *This, IStream **ppstm)
@@ -395,6 +466,11 @@ static HRESULT WINAPI stream_clone(IStream *This, IStream **ppstm)
         return E_OUTOFMEMORY;
     }
     stream->block->references++;
+    if (stream->owner != 0) {
+        stream_of(clone)->owner = stream->owner;
+        stream_of(clone)->element = stream->element;
+        stream->owner->add_ref(stream->element);
+    }
 
     return S_OK;
 }
@@ -421,10 +497,11 @@ HRESULT WINAPI CreateStreamOnHGlobal(HANDLE hGlobal, BOOL fDeleteOnRelease, IStr
     return S_OK;
 }
 
-/* Only a stream of ours has a block to give. */
+/* Only a stream of ours, and not a storage's, has a block to give. */
 HRESULT WINAPI GetHGlobalFromStream(IStream *pstm, HANDLE *phglobal)
 {
-    if (pstm == 0 || phglobal == 0 || pstm->lpVtbl != &stream_methods) {
+    if (pstm == 0 || phglobal == 0 || pstm->lpVtbl != &stream_methods ||
+        stream_of(pstm)->owner != 0) {
         return E_INVALIDARG;
     }
     *phglobal = stream_of(pstm)->block->handle;
@@ -460,6 +537,9 @@ static ULONG WINAPI lock_bytes_release(ILockBytes *This)
     LONG left = --lock_bytes->references;
 
     if (left == 0) {
+        if (lock_bytes->drop_tree != 0) {
+            lock_bytes->drop_tree(lock_bytes->tree);
+        }
         block_release(lock_bytes->block);
         release(lock_bytes);
     }
@@ -559,6 +639,8 @@ HRESULT WINAPI CreateILockBytesOnHGlobal(HANDLE hGlobal, BOOL fDeleteOnRelease,
     lock_bytes->lock_bytes.lpVtbl = &lock_bytes_methods;
     lock_bytes->references = 1;
     lock_bytes->block = block;
+    lock_bytes->tree = 0;
+    lock_bytes->drop_tree = 0;
     *pplkbyt = &lock_bytes->lock_bytes;
 
     return S_OK;
@@ -572,4 +654,30 @@ HRESULT WINAPI GetHGlobalFromILockBytes(ILockBytes *plkbyt, HANDLE *phglobal)
     *phglobal = lock_bytes_of(plkbyt)->block->handle;
 
     return S_OK;
+}
+
+void *ole32_lock_bytes_tree(ILockBytes *lock_bytes)
+{
+    if (lock_bytes == 0 || lock_bytes->lpVtbl != &lock_bytes_methods) {
+        return 0;
+    }
+
+    return lock_bytes_of(lock_bytes)->tree;
+}
+
+BOOL ole32_lock_bytes_keep_tree(ILockBytes *lock_bytes, void *tree, void (*drop_tree)(void *tree))
+{
+    LockBytes *ours;
+
+    if (lock_bytes == 0 || lock_bytes->lpVtbl != &lock_bytes_methods) {
+        return FALSE;
+    }
+    ours = lock_bytes_of(lock_bytes);
+    if (ours->drop_tree != 0 && ours->tree != tree) {
+        ours->drop_tree(ours->tree);
+    }
+    ours->tree = tree;
+    ours->drop_tree = drop_tree;
+
+    return TRUE;
 }

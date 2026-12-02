@@ -35,7 +35,6 @@
     X(CreatePointerMoniker, 2, E_NOTIMPL)                                                          \
     X(DoDragDrop, 4, E_NOTIMPL)                                                                    \
     X(GetClassFile, 2, E_NOTIMPL)                                                                  \
-    X(GetConvertStg, 1, E_NOTIMPL)                                                                 \
     X(GetRunningObjectTable, 2, E_NOTIMPL)                                                         \
     X(MkParseDisplayName, 4, E_NOTIMPL)                                                            \
     X(MonikerCommonPrefixWith, 3, E_NOTIMPL)                                                       \
@@ -77,23 +76,13 @@
     X(OleSetContainedObject, 2, E_NOTIMPL)                                                         \
     X(OleSetMenuDescriptor, 5, E_NOTIMPL)                                                          \
     X(OleTranslateAccelerator, 3, E_NOTIMPL)                                                       \
-    X(ReadClassStg, 2, E_NOTIMPL)                                                                  \
-    X(ReadClassStm, 2, E_NOTIMPL)                                                                  \
-    X(ReadFmtUserTypeStg, 3, E_NOTIMPL)                                                            \
     X(RegisterDragDrop, 2, E_NOTIMPL)                                                              \
     X(ReleaseStgMedium, 1, 0)                                                                      \
     X(RevokeDragDrop, 1, E_NOTIMPL)                                                                \
-    X(SetConvertStg, 2, E_NOTIMPL)                                                                 \
     X(StgCreateDocfile, 4, E_NOTIMPL)                                                              \
-    X(StgCreateDocfileOnILockBytes, 4, E_NOTIMPL)                                                  \
     X(StgIsStorageFile, 1, E_NOTIMPL)                                                              \
-    X(StgIsStorageILockBytes, 1, E_NOTIMPL)                                                        \
     X(StgOpenStorage, 6, E_NOTIMPL)                                                                \
-    X(StgOpenStorageOnILockBytes, 6, E_NOTIMPL)                                                    \
-    X(StgSetTimes, 4, E_NOTIMPL)                                                                   \
-    X(WriteClassStg, 2, E_NOTIMPL)                                                                 \
-    X(WriteClassStm, 2, E_NOTIMPL)                                                                 \
-    X(WriteFmtUserTypeStg, 3, E_NOTIMPL)
+    X(StgSetTimes, 4, E_NOTIMPL)
 /* clang-format on */
 
 enum

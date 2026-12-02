@@ -30,12 +30,45 @@ extern const GUID ole32_guid_null;
 void *WINAPI CoTaskMemAlloc(ULONG cb);
 void WINAPI CoTaskMemFree(void *pv);
 HRESULT WINAPI CLSIDFromProgID(const OLECHAR *lpszProgID, CLSID *lpclsid);
+HRESULT WINAPI ProgIDFromCLSID(REFCLSID clsid, OLECHAR **lplpszProgID);
 
 extern const IID ole32_iid_unknown;
 extern const IID ole32_iid_class_factory;
 
 /** @brief Whether the calling thread's OleInitialize calls outnumber its OleUninitialize calls */
 BOOL ole32_initialized(void);
+
+/* A block of Global memory with its size, which streams over it share (memory.c). */
+typedef struct Ole32Block Ole32Block;
+
+/* What a storage's stream asks of the element it is (storage.c). */
+typedef struct Ole32StreamOwner
+{
+    void (*add_ref)(void *element);
+    void (*release)(void *element);
+    /** @brief Fills in the element's name, mode and times over the block's own STATSTG */
+    HRESULT (*stat)(void *element, STATSTG *out, DWORD flags);
+} Ole32StreamOwner;
+
+/** @brief A new empty block, freed with its last holder */
+Ole32Block *ole32_block_new(void);
+void ole32_block_add_ref(Ole32Block *block);
+void ole32_block_release(Ole32Block *block);
+ULONG ole32_block_size(const Ole32Block *block);
+ULONG ole32_block_read(const Ole32Block *block, ULONG offset, void *out, ULONG count);
+HRESULT ole32_block_write(Ole32Block *block, ULONG offset, const void *in, ULONG count);
+
+/** @brief A stream over a storage's block, which holds the element while it is open */
+IStream *ole32_stream_on_block(Ole32Block *block, const Ole32StreamOwner *owner, void *element);
+
+/** @brief The storage tree lock bytes of ours keep, or NULL */
+void *ole32_lock_bytes_tree(ILockBytes *lock_bytes);
+
+/**
+ * @brief Gives lock bytes of ours a tree to keep, dropping the one they had;
+ *        FALSE for lock bytes that are not ours
+ */
+BOOL ole32_lock_bytes_keep_tree(ILockBytes *lock_bytes, void *tree, void (*drop_tree)(void *tree));
 
 /** @brief Reads a GUID's braced text; FALSE unless it is exactly that */
 BOOL ole32_guid_from_text(const char *text, GUID *out);

@@ -1,0 +1,16 @@
+LIBRARY OLE32.DLL
+EXPORTS
+CreateILockBytesOnHGlobal@12
+CreateStreamOnHGlobal@12
+StgCreateDocfileOnILockBytes@16
+StgOpenStorageOnILockBytes@24
+StgIsStorageILockBytes@4
+WriteClassStg@8
+ReadClassStg@8
+WriteClassStm@8
+ReadClassStm@8
+WriteFmtUserTypeStg@12
+ReadFmtUserTypeStg@12
+GetConvertStg@4
+SetConvertStg@8
+CoTaskMemFree@4

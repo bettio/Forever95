@@ -212,6 +212,76 @@ struct ILockBytes
     const ILockBytesVtbl *lpVtbl;
 };
 
+#define STGM_READ 0x00000000UL
+#define STGM_WRITE 0x00000001UL
+#define STGM_READWRITE 0x00000002UL
+#define STGM_SHARE_EXCLUSIVE 0x00000010UL
+#define STGM_CREATE 0x00001000UL
+
+#define STGMOVE_MOVE 0UL
+#define STGMOVE_COPY 1UL
+
+#define STG_E_READFAULT ((HRESULT) 0x8003001EUL)
+
+typedef OLECHAR **SNB;
+
+typedef struct IEnumSTATSTG IEnumSTATSTG;
+
+typedef struct IEnumSTATSTGVtbl
+{
+    HRESULT(WINAPI *QueryInterface)(IEnumSTATSTG *This, REFIID riid, void **ppvObject);
+    ULONG(WINAPI *AddRef)(IEnumSTATSTG *This);
+    ULONG(WINAPI *Release)(IEnumSTATSTG *This);
+    HRESULT(WINAPI *Next)(IEnumSTATSTG *This, ULONG celt, STATSTG *rgelt, ULONG *pceltFetched);
+    HRESULT(WINAPI *Skip)(IEnumSTATSTG *This, ULONG celt);
+    HRESULT(WINAPI *Reset)(IEnumSTATSTG *This);
+    HRESULT(WINAPI *Clone)(IEnumSTATSTG *This, IEnumSTATSTG **ppenum);
+} IEnumSTATSTGVtbl;
+
+struct IEnumSTATSTG
+{
+    const IEnumSTATSTGVtbl *lpVtbl;
+};
+
+typedef struct IStorage IStorage;
+
+typedef struct IStorageVtbl
+{
+    HRESULT(WINAPI *QueryInterface)(IStorage *This, REFIID riid, void **ppvObject);
+    ULONG(WINAPI *AddRef)(IStorage *This);
+    ULONG(WINAPI *Release)(IStorage *This);
+    HRESULT(WINAPI *CreateStream)(IStorage *This, const OLECHAR *pwcsName, DWORD grfMode,
+                                  DWORD reserved1, DWORD reserved2, IStream **ppstm);
+    HRESULT(WINAPI *OpenStream)(IStorage *This, const OLECHAR *pwcsName, void *reserved1,
+                                DWORD grfMode, DWORD reserved2, IStream **ppstm);
+    HRESULT(WINAPI *CreateStorage)(IStorage *This, const OLECHAR *pwcsName, DWORD grfMode,
+                                   DWORD dwStgFmt, DWORD reserved2, IStorage **ppstg);
+    HRESULT(WINAPI *OpenStorage)(IStorage *This, const OLECHAR *pwcsName, IStorage *pstgPriority,
+                                 DWORD grfMode, SNB snbExclude, DWORD reserved, IStorage **ppstg);
+    HRESULT(WINAPI *CopyTo)(IStorage *This, DWORD ciidExclude, const IID *rgiidExclude,
+                            SNB snbExclude, IStorage *pstgDest);
+    HRESULT(WINAPI *MoveElementTo)(IStorage *This, const OLECHAR *pwcsName, IStorage *pstgDest,
+                                   const OLECHAR *pwcsNewName, DWORD grfFlags);
+    HRESULT(WINAPI *Commit)(IStorage *This, DWORD grfCommitFlags);
+    HRESULT(WINAPI *Revert)(IStorage *This);
+    HRESULT(WINAPI *EnumElements)(IStorage *This, DWORD reserved1, void *reserved2,
+                                  DWORD reserved3, IEnumSTATSTG **ppenum);
+    HRESULT(WINAPI *DestroyElement)(IStorage *This, const OLECHAR *pwcsName);
+    HRESULT(WINAPI *RenameElement)(IStorage *This, const OLECHAR *pwcsOldName,
+                                   const OLECHAR *pwcsNewName);
+    HRESULT(WINAPI *SetElementTimes)(IStorage *This, const OLECHAR *pwcsName,
+                                     const FILETIME *pctime, const FILETIME *patime,
+                                     const FILETIME *pmtime);
+    HRESULT(WINAPI *SetClass)(IStorage *This, REFCLSID clsid);
+    HRESULT(WINAPI *SetStateBits)(IStorage *This, DWORD grfStateBits, DWORD grfMask);
+    HRESULT(WINAPI *Stat)(IStorage *This, STATSTG *pstatstg, DWORD grfStatFlag);
+} IStorageVtbl;
+
+struct IStorage
+{
+    const IStorageVtbl *lpVtbl;
+};
+
 static inline BOOL ole_guid_equal(const GUID *left, const GUID *right)
 {
     const BYTE *a = (const BYTE *) left;
