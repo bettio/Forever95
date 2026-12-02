@@ -12484,6 +12484,32 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # MFC's DLLs import these for windows and the pointer: ShowOwnedPopups
+    # and ClipCursor.
+    forever95_build_pe_fixture(
+        NAME app_gui_user_windows
+        SOURCE app_gui_user_windows.c
+        DEF kernel32_gui_user_windows.def
+        LIBRARIES user32_gui_user_windows.def
+        PROFILE minimal
+        OUT_VARIABLE gui_user_windows_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.user_windows
+        APP "${gui_user_windows_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.user_windows"
+            "CHECK: gui_uwin_owned_popups PASS"
+            "CHECK: gui_uwin_clip_cursor PASS"
+            "CHECK: gui_uwin_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A hook type that is not built ends the program that asks for it, as
     # ADR-026's traps do: it must never come back as if it had worked.
     forever95_build_pe_fixture(

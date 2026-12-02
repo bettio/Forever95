@@ -90,6 +90,9 @@ typedef struct User32Desktop
     /* The window every pointer message goes to while it holds it, or 0. */
     uint32_t capture;
     GuiPointer pointer;
+    /* Where ClipCursor keeps the pointer, when it does. */
+    RECT cursor_clip;
+    bool cursor_clipped;
     /*
      * The window the last pointer message went to. When it goes, the pointer
      * moves again over whatever is under it (Q48CCA, track_vert).
@@ -221,6 +224,14 @@ bool user32_filter_message(const GuiCall *call, const MSG *message, uint32_t cod
  */
 uint32_t user32_cbt(const GuiCall *call, uint32_t code, uint32_t wparam, uint32_t lparam,
                     const void *payload, uint32_t payload_size);
+
+/**
+ * @brief Tell the popups a window owns that it closes or opens, as minimizing
+ *        and restoring it do and ShowOwnedPopups does: WM_SHOWWINDOW with
+ *        SW_PARENTCLOSING to the visible ones, or SW_PARENTOPENING to the
+ *        ones hidden so, from the top down
+ */
+void user32_tell_owned_popups(const GuiCall *call, uint32_t hwnd, bool opening);
 
 /** @brief The MSG an input record makes for a loop's window, the pointer's in screen terms */
 void user32_message_of_record(const GuiInputRecord *record, uint32_t hwnd, MSG *message_out);

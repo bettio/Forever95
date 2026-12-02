@@ -424,7 +424,7 @@ static void on_showwindow(const GuiCall *call, GuiWindow *window, uint32_t hwnd,
  * (Q83ACT n_own: the first thing the minimize does; the restore's is
  * PROVISIONAL).
  */
-static void tell_owned_popups(const GuiCall *call, uint32_t hwnd, bool opening)
+void user32_tell_owned_popups(const GuiCall *call, uint32_t hwnd, bool opening)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     GuiWindowList owned;
@@ -444,6 +444,28 @@ static void tell_owned_popups(const GuiCall *call, uint32_t hwnd, bool opening)
         user32_send(call, gui_window_list_hwnd(windows, &owned, index), WM_SHOWWINDOW,
                     opening ? TRUE : FALSE, opening ? SW_PARENTOPENING : SW_PARENTCLOSING, NULL);
     }
+}
+
+/*
+ * ShowOwnedPopups: the popups the window owns are told it closes or opens,
+ * and DefWindowProcA hides or shows them as minimizing and restoring do
+ * (PROVISIONAL: Q100USR in B7).
+ */
+BOOL WINAPI u32_ShowOwnedPopups(DWORD hWnd, BOOL fShow)
+{
+    GuiCall call;
+    BOOL known = FALSE;
+
+    gui_gateway_enter(&call, GuiOpShowWindow);
+
+    if (user32_window(hWnd) != NULL) {
+        user32_tell_owned_popups(&call, hWnd, fShow != FALSE);
+        known = TRUE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return known;
 }
 
 /*
@@ -503,7 +525,7 @@ void user32_minimize_window(const GuiCall *call, uint32_t hwnd)
         return;
     }
 
-    tell_owned_popups(call, hwnd, false);
+    user32_tell_owned_popups(call, hwnd, false);
     window = user32_window(hwnd);
     if (window == NULL || (window->style & WS_MINIMIZE) != 0) {
         return;
@@ -592,7 +614,7 @@ void user32_restore_window(const GuiCall *call, uint32_t hwnd)
         if (window != NULL) {
             user32_place_window_active(call, hwnd, window->restored, SWP_OPENING);
         }
-        tell_owned_popups(call, hwnd, true);
+        user32_tell_owned_popups(call, hwnd, true);
         return;
     }
 

@@ -8,6 +8,7 @@
 
 #include "gui_frame.h"
 #include "gui_metrics.h"
+#include "gui_region.h"
 #include "input_ring.h"
 #include "input_system.h"
 #include "libk.h"
@@ -163,6 +164,26 @@ static void route_key(const InputEvent *event)
     (void) gui_input_queue_push(&state->input, &record);
 }
 
+/* The pointer moved inside ClipCursor's rectangle, while there is one. */
+static void keep_inside_clip(User32Desktop *state)
+{
+    if (!state->cursor_clipped) {
+        return;
+    }
+    if (state->pointer.x < state->cursor_clip.left) {
+        state->pointer.x = state->cursor_clip.left;
+    }
+    if (state->pointer.x >= state->cursor_clip.right) {
+        state->pointer.x = state->cursor_clip.right - 1;
+    }
+    if (state->pointer.y < state->cursor_clip.top) {
+        state->pointer.y = state->cursor_clip.top;
+    }
+    if (state->pointer.y >= state->cursor_clip.bottom) {
+        state->pointer.y = state->cursor_clip.bottom - 1;
+    }
+}
+
 void user32_route_input(void)
 {
     User32Desktop *state = user32_desktop();
@@ -175,7 +196,13 @@ void user32_route_input(void)
             continue;
         }
 
-        gui_pointer_change_t change = gui_pointer_apply(&state->pointer, &event, screen);
+        /* A move stops at ClipCursor's edge; an absolute place is the screen's, then kept inside.
+         */
+        RECT bounds =
+            state->cursor_clipped && event.type == InputPointerMove ? state->cursor_clip : screen;
+        gui_pointer_change_t change = gui_pointer_apply(&state->pointer, &event, bounds);
+
+        keep_inside_clip(state);
         uint32_t message = gui_pointer_message(change, state->pointer.button);
 
         follow_buttons(state);
@@ -833,6 +860,43 @@ BOOL WINAPI u32_SetCursorPos(LONG X, LONG Y)
     gui_gateway_leave(&call);
 
     return TRUE;
+}
+
+/*
+ * The pointer kept inside a rectangle of the screen, and moved into it at
+ * once; NULL lets it go anywhere again. A rectangle that is not readable
+ * answers FALSE (PROVISIONAL: Q100USR in B7).
+ */
+BOOL WINAPI u32_ClipCursor(const RECT *lpRect)
+{
+    GuiCall call;
+    RECT asked;
+    BOOL done = TRUE;
+
+    gui_gateway_enter(&call, GuiOpMouseEvent);
+
+    User32Desktop *state = user32_desktop();
+
+    if (lpRect == NULL) {
+        state->cursor_clipped = false;
+    } else if (!process_copy_in(&asked, lpRect, sizeof(asked))) {
+        done = FALSE;
+    } else {
+        RECT screen = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
+
+        state->cursor_clip = gui_rect_intersect(asked, screen);
+        if (state->cursor_clip.right <= state->cursor_clip.left ||
+            state->cursor_clip.bottom <= state->cursor_clip.top) {
+            state->cursor_clip = (RECT) {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
+        }
+        state->cursor_clipped = true;
+        keep_inside_clip(state);
+        user32_move_cursor();
+    }
+
+    gui_gateway_leave(&call);
+
+    return done;
 }
 
 /* Where the pointer is now, in screen coordinates, as the devices last moved it. */

@@ -320,7 +320,9 @@ extern "C" {
     X(PostThreadMessageA, 16, 419)                                                                 \
     X(WaitMessage, 0, 568)                                                                         \
     X(SetMessageQueue, 4, 488)                                                                     \
-    X(ReuseDDElParam, 20, 442)
+    X(ReuseDDElParam, 20, 442)                                                                     \
+    X(ShowOwnedPopups, 8, 523)                                                                     \
+    X(ClipCursor, 4, 55)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

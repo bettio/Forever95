@@ -1212,6 +1212,11 @@
 #define APP_GUI_UQUEUE_DDE_REUSE 0x0008
 #define APP_GUI_UQUEUE_STACK_BALANCE 0x0010
 
+/* gui.user_windows, one bit per check the program of MFC's window and pointer calls makes. */
+#define APP_GUI_UWIN_OWNED_POPUPS 0x0001
+#define APP_GUI_UWIN_CLIP_CURSOR 0x0002
+#define APP_GUI_UWIN_STACK_BALANCE 0x0004
+
 /* gui.gray, one bit per check the GrayStringA program makes (C1, Q43USER's answers). */
 #define APP_GUI_GRAY_MEASURED 0x0001
 #define APP_GUI_GRAY_BRUSH 0x0002
