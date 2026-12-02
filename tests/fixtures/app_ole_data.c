@@ -8,8 +8,9 @@
  * the API it calls.
  *
  * Our OLE32.DLL's data as OLE hands it about (ADR-251): OleDuplicateData
- * copying a block, a bitmap and a palette, and refusing nothing to copy;
- * ReleaseStgMedium freeing a medium by its kind, or leaving it to the object
+ * copying a block, a bitmap, a palette and a metafile picture with its
+ * metafile, and refusing nothing to copy; ReleaseStgMedium freeing a medium
+ * by its kind, a picture's metafile with it, or leaving it to the object
  * that is to release it. It reports through its exit status (ADR-029).
  */
 
@@ -50,6 +51,14 @@ typedef struct
 
 typedef struct
 {
+    long mm;
+    long xExt;
+    long yExt;
+    void *hMF;
+} METAFILEPICT;
+
+typedef struct
+{
     unsigned short palVersion;
     unsigned short palNumEntries;
     unsigned char palPalEntry[3][4];
@@ -75,6 +84,11 @@ __declspec(dllimport) void *__stdcall CreatePalette(const void *lplgpl);
 __declspec(dllimport) unsigned int __stdcall GetPaletteEntries(void *hpal, unsigned int iStartIndex,
                                                               unsigned int nEntries,
                                                               void *lppe);
+__declspec(dllimport) void *__stdcall CreateMetaFileA(const char *lpszFile);
+__declspec(dllimport) int __stdcall DeleteMetaFile(void *hmf);
+__declspec(dllimport) void *__stdcall CloseMetaFile(void *hdc);
+__declspec(dllimport) int __stdcall PatBlt(void *hdc, int nXLeft, int nYLeft, int nWidth, int nHeight,
+                                           unsigned long dwRop);
 __declspec(dllimport) void *__stdcall OleDuplicateData(void *hSrc, unsigned short cfFormat,
                                                        unsigned int uiFlags);
 __declspec(dllimport) void __stdcall ReleaseStgMedium(STGMEDIUM *pmedium);
@@ -89,6 +103,9 @@ __declspec(dllimport) void __stdcall ReleaseStgMedium(STGMEDIUM *pmedium);
 #define TYMED_GDI 16UL
 #define TYMED_MFPICT 32UL
 #define OBJ_BITMAP 7
+#define OBJ_METAFILE 9
+#define MM_ANISOTROPIC 8
+#define BLACKNESS 0x00000042UL
 #define RGB(r, g, b) ((unsigned long) (r) | ((unsigned long) (g) << 8) | ((unsigned long) (b) << 16))
 
 static unsigned long checks;
@@ -205,14 +222,46 @@ static void check_palette(void)
     DeleteObject(palette);
 }
 
-/* A metafile picture has no metafile here to copy (ADR-251). */
+/* A metafile picture's block of its own, holding a metafile of one PatBlt. */
+static void *picture_of(void **metafile_out)
+{
+    void *meta = CreateMetaFileA(0);
+    void *picture = GlobalAlloc(GMEM_MOVEABLE, sizeof(METAFILEPICT));
+    METAFILEPICT *fields = GlobalLock(picture);
+
+    PatBlt(meta, 0, 0, 4, 4, BLACKNESS);
+    *metafile_out = CloseMetaFile(meta);
+    if (fields != 0) {
+        fields->mm = MM_ANISOTROPIC;
+        fields->xExt = 100;
+        fields->yExt = 50;
+        fields->hMF = *metafile_out;
+    }
+    GlobalUnlock(picture);
+
+    return picture;
+}
+
+/* A picture's copy holds a metafile of its own; the original keeps its own. */
 static void check_picture(void)
 {
-    void *picture = block_of("0123456789ABCDEF", 16);
+    void *metafile;
+    void *picture = picture_of(&metafile);
+    void *copy = OleDuplicateData(picture, CF_METAFILEPICT, 0);
+    METAFILEPICT *fields = copy != 0 ? GlobalLock(copy) : 0;
+    void *copied = fields != 0 ? fields->hMF : 0;
 
-    if (OleDuplicateData(picture, CF_METAFILEPICT, 0) == 0) {
+    if (metafile != 0 && copy != 0 && copy != picture && fields != 0 && fields->mm == MM_ANISOTROPIC &&
+        fields->xExt == 100 && fields->yExt == 50 && copied != 0 && copied != metafile &&
+        GetObjectType(copied) == OBJ_METAFILE && GetObjectType(metafile) == OBJ_METAFILE) {
         checks |= APP_OLE_DATA_PICTURE;
     }
+    if (copy != 0) {
+        GlobalUnlock(copy);
+    }
+    DeleteMetaFile(copied);
+    DeleteMetaFile(metafile);
+    GlobalFree(copy);
     GlobalFree(picture);
 }
 
@@ -224,7 +273,8 @@ static void check_release(void)
 {
     STGMEDIUM global = {TYMED_HGLOBAL, block_of("abc", 3), 0};
     STGMEDIUM bitmap = {TYMED_GDI, CreateCompatibleBitmap(screen, 2, 2), 0};
-    STGMEDIUM picture = {TYMED_MFPICT, block_of("0123456789ABCDEF", 16), 0};
+    void *metafile;
+    STGMEDIUM picture = {TYMED_MFPICT, picture_of(&metafile), 0};
     STGMEDIUM held = {TYMED_HGLOBAL, block_of("abc", 3), &holder};
     void *global_block = global.handle;
     void *bitmap_handle = bitmap.handle;
@@ -237,7 +287,8 @@ static void check_release(void)
     ReleaseStgMedium(&held);
     if (global.tymed == TYMED_NULL && bitmap.tymed == TYMED_NULL &&
         picture.tymed == TYMED_NULL && GlobalSize(global_block) == 0 &&
-        GetObjectType(bitmap_handle) == 0 && GlobalSize(picture_block) == 0) {
+        GetObjectType(bitmap_handle) == 0 && GlobalSize(picture_block) == 0 &&
+        GetObjectType(metafile) == 0) {
         checks |= APP_OLE_DATA_RELEASED;
     }
     if (held.tymed == TYMED_NULL && held.pUnkForRelease == 0 && releases == 1 &&

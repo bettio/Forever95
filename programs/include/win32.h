@@ -1139,6 +1139,17 @@ __declspec(dllimport) HANDLE WINAPI CreateBitmap(int nWidth, int nHeight, UINT n
 __declspec(dllimport) UINT WINAPI GetPaletteEntries(HANDLE hpal, UINT iStart, UINT cEntries,
                                                     void *pPalEntries);
 __declspec(dllimport) HANDLE WINAPI CreatePalette(const void *plpal);
+
+/* A metafile picture's block: its mapping mode, its size, and the metafile. */
+typedef struct
+{
+    LONG mm;
+    LONG xExt;
+    LONG yExt;
+    HANDLE hMF;
+} METAFILEPICT;
+__declspec(dllimport) HANDLE WINAPI CopyMetaFileA(HANDLE hmfSrc, const char *lpszFile);
+__declspec(dllimport) BOOL WINAPI DeleteMetaFile(HANDLE hmf);
 __declspec(dllimport) BOOL WINAPI OpenClipboard(HWND hWndNewOwner);
 __declspec(dllimport) BOOL WINAPI CloseClipboard(void);
 __declspec(dllimport) BOOL WINAPI EmptyClipboard(void);

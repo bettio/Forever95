@@ -9,3 +9,5 @@ DeleteDC@4
 DeleteObject@4
 GetPaletteEntries@16
 CreatePalette@4
+CopyMetaFileA@8
+DeleteMetaFile@4

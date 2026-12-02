@@ -10,9 +10,9 @@
 
 /*
  * Data as OLE hands it about (ADR-251): a medium freed by its kind, data
- * copied by its format, and a list of formats enumerated. No metafile can be
- * made here (ADR-026's traps), so a medium of one frees only its block, and
- * copying one answers NULL (PROVISIONAL).
+ * copied by its format, and a list of formats enumerated. A metafile
+ * picture's metafile goes with its block, and is copied with it; there are
+ * no enhanced metafiles here, so copying one answers NULL (PROVISIONAL).
  */
 
 #include "ole32.h"
@@ -30,8 +30,18 @@ void WINAPI ReleaseStgMedium(STGMEDIUM *pmedium)
     release_with = pmedium->pUnkForRelease;
     owned = release_with == 0;
     switch (pmedium->tymed) {
-    case TYMED_HGLOBAL:
     case TYMED_MFPICT:
+        if (owned && pmedium->u.hGlobal != 0) {
+            METAFILEPICT *picture = GlobalLock(pmedium->u.hGlobal);
+
+            if (picture != 0) {
+                (void) DeleteMetaFile(picture->hMF);
+                (void) GlobalUnlock(pmedium->u.hGlobal);
+            }
+            (void) GlobalFree(pmedium->u.hGlobal);
+        }
+        break;
+    case TYMED_HGLOBAL:
         if (owned && pmedium->u.hGlobal != 0) {
             (void) GlobalFree(pmedium->u.hGlobal);
         }
@@ -163,6 +173,26 @@ static HANDLE duplicate_block(HANDLE block, UINT flags)
     return copy;
 }
 
+/* A metafile picture's block copied, with a copy of its metafile in it. */
+static HANDLE duplicate_picture(HANDLE picture, UINT flags)
+{
+    HANDLE copy = duplicate_block(picture, flags);
+    METAFILEPICT *copied = copy != 0 ? GlobalLock(copy) : 0;
+    HANDLE metafile = 0;
+
+    if (copied != 0) {
+        metafile = CopyMetaFileA(copied->hMF, 0);
+        copied->hMF = metafile;
+        (void) GlobalUnlock(copy);
+    }
+    if (copy != 0 && metafile == 0) {
+        (void) GlobalFree(copy);
+        return 0;
+    }
+
+    return copy;
+}
+
 HANDLE WINAPI OleDuplicateData(HANDLE hSrc, CLIPFORMAT cfFormat, UINT uiFlags)
 {
     if (hSrc == 0) {
@@ -174,6 +204,7 @@ HANDLE WINAPI OleDuplicateData(HANDLE hSrc, CLIPFORMAT cfFormat, UINT uiFlags)
     case CF_PALETTE:
         return duplicate_palette(hSrc);
     case CF_METAFILEPICT:
+        return duplicate_picture(hSrc, uiFlags);
     case CF_ENHMETAFILE:
         return 0;
     default:

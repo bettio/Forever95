@@ -11,3 +11,7 @@ SetPixel@16
 GetPixel@12
 CreatePalette@4
 GetPaletteEntries@16
+CreateMetaFileA@4
+CloseMetaFile@4
+DeleteMetaFile@4
+PatBlt@24
