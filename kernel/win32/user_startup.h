@@ -381,6 +381,13 @@ extern "C" {
  */
 #define SYSCALL_SEH_UNHANDLED 0xF023
 
+/*
+ * A system DLL of our own in ring 3 reached a stub, the "DLL!name" in ECX
+ * (ADR-251): the kernel logs `DLL_STUB: DLL!name`, and the stub answers its
+ * failure. Any process may say so; the DLL says it once per name.
+ */
+#define SYSCALL_DLL_STUB 0xF024
+
 #ifdef __cplusplus
 }
 #endif

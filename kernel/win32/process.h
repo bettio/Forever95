@@ -1044,6 +1044,15 @@ __attribute__((noreturn)) void process_raise(uint32_t code);
  */
 __attribute__((noreturn)) void process_unimplemented(const char *name);
 
+/**
+ * @brief Log that a system DLL of our own reached one of its stubs
+ *
+ * Prints `DLL_STUB: <name>`, the name read from the program's memory at
+ * @p name_address (ADR-251), each character outside printable ASCII as `?`;
+ * a name it cannot read prints as unreadable.
+ */
+void process_report_stub(uint32_t name_address);
+
 #ifdef __cplusplus
 }
 #endif

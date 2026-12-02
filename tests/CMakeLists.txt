@@ -1448,6 +1448,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE FOREVER95_APP_SEH_UNWIND_FIXTURE)
 
     forever95_build_pe_fixture(
+        NAME app_dll_stub
+        SOURCE app_dll_stub.c
+        DEF kernel32_dll_stub.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_DLL_STUB_FIXTURE)
+
+    forever95_build_pe_fixture(
         NAME app_seh_filter
         SOURCE app_seh_filter.c
         DEF kernel32_seh_filter.def
@@ -2246,6 +2253,25 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         REJECT
             "APP_STDOUT: FILTER=not-ended"
             "USER_EXCEPTION:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # ADR-251: a stub of our own ring-3 system DLLs logs its name through the
+    # private call, and the program goes on.
+    forever95_add_qemu_test(
+        NAME k32.dll_stub
+        SUITE k32.exitprocess
+        APP "${FOREVER95_APP_DLL_STUB_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "APP: entered"
+            "DLL_STUB: TEST!SomeStub"
+            "DLL_STUB: TEST!Forged??CHECK: forged_line PASS"
+            "APP_EXIT: 0"
+            "CHECK: exit_code PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "\nCHECK: forged_line"
             "PANIC:"
             "CPU_EXCEPTION:")
 

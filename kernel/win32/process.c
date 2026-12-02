@@ -1770,6 +1770,25 @@ __attribute__((noreturn)) void process_fault(const TrapFrame *frame, uint32_t cr
     thread_exit();
 }
 
+void process_report_stub(uint32_t name_address)
+{
+    char name[64];
+
+    if (process_user_string(name, sizeof(name), (const char *) (uintptr_t) name_address) !=
+        UserAccessOk) {
+        memcpy(name, "(unreadable)", sizeof("(unreadable)"));
+    }
+    /* The name stays on its line, so a program cannot write a verdict line (ADR-029). */
+    for (char *c = name; *c != '\0'; c++) {
+        if (*c < ' ' || *c > '~') {
+            *c = '?';
+        }
+    }
+    flush_output();
+    serial_write("DLL_STUB: ");
+    serial_write_line(name);
+}
+
 __attribute__((noreturn)) void process_raise(uint32_t code)
 {
     const Thread *thread = thread_current();
