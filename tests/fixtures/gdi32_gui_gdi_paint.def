@@ -25,3 +25,5 @@ ExtSelectClipRgn@12
 RoundRect@28
 PolyBezier@12
 PolyBezierTo@12
+Rectangle@20
+ExtFloodFill@20

@@ -274,7 +274,8 @@ _Static_assert(sizeof(BITMAPCOREHEADER) == 12, "BITMAPCOREHEADER is 12 bytes");
     X(ExtSelectClipRgn)                                                                            \
     X(RoundRect)                                                                                   \
     X(PolyBezier)                                                                                  \
-    X(PolyBezierTo)
+    X(PolyBezierTo)                                                                                \
+    X(ExtFloodFill)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -358,6 +359,8 @@ BOOL WINAPI g32_RoundRect(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightR
                           LONG nBottomRect, LONG nWidth, LONG nHeight);
 BOOL WINAPI g32_PolyBezier(DWORD hdc, const POINT *lppt, LONG cPoints);
 BOOL WINAPI g32_PolyBezierTo(DWORD hdc, const POINT *lppt, LONG cCount);
+BOOL WINAPI g32_ExtFloodFill(DWORD hdc, LONG nXStart, LONG nYStart, DWORD crColor,
+                             DWORD fuFillType);
 LONG WINAPI g32_SetDIBitsToDevice(DWORD hdc, LONG XDest, LONG YDest, DWORD dwWidth, DWORD dwHeight,
                                   LONG XSrc, LONG YSrc, DWORD uStartScan, DWORD cScanLines,
                                   const void *lpvBits, const void *lpbmi, DWORD fuColorUse);

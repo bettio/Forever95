@@ -1239,6 +1239,8 @@
 #define APP_GUI_GDIP_ROUND_RECT 0x0400
 #define APP_GUI_GDIP_BEZIER 0x0800
 #define APP_GUI_GDIP_BEZIER_TO 0x1000
+#define APP_GUI_GDIP_FLOOD_SURFACE 0x2000
+#define APP_GUI_GDIP_FLOOD_BORDER 0x4000
 
 /* gui.gray, one bit per check the GrayStringA program makes (C1, Q43USER's answers). */
 #define APP_GUI_GRAY_MEASURED 0x0001

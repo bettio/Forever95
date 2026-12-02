@@ -149,7 +149,8 @@ extern "C" {
     X(ExtSelectClipRgn, 12, 203)                                                                   \
     X(RoundRect, 28, 362)                                                                          \
     X(PolyBezier, 12, 340)                                                                         \
-    X(PolyBezierTo, 12, 341)
+    X(PolyBezierTo, 12, 341)                                                                       \
+    X(ExtFloodFill, 20, 202)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

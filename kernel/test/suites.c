@@ -8584,6 +8584,8 @@ static const StatusCheck gui_gdi_paint_checks[] = {
     {"gui_gdip_round_rect", APP_GUI_GDIP_ROUND_RECT},
     {"gui_gdip_bezier", APP_GUI_GDIP_BEZIER},
     {"gui_gdip_bezier_to", APP_GUI_GDIP_BEZIER_TO},
+    {"gui_gdip_flood_surface", APP_GUI_GDIP_FLOOD_SURFACE},
+    {"gui_gdip_flood_border", APP_GUI_GDIP_FLOOD_BORDER},
 };
 
 #define GUI_GDI_PAINT_CHECKS_LEN (sizeof(gui_gdi_paint_checks) / sizeof(gui_gdi_paint_checks[0]))

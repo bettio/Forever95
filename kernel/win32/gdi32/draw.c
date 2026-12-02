@@ -8,6 +8,9 @@
 
 #include "gdi32_internal.h"
 #include "gui_gateway.h"
+#include "libk.h"
+#include "phys.h"
+#include "physmap.h"
 #include "process.h"
 #include "shape.h"
 #include "user32_internal.h"
@@ -449,6 +452,191 @@ BOOL WINAPI g32_Polyline(DWORD hdc, const POINT *lpPoints, LONG nCount)
 BOOL WINAPI g32_PolylineTo(DWORD hdc, const POINT *lpPoints, LONG nCount)
 {
     return draw_points(ShapePolyline, hdc, lpPoints, nCount, true);
+}
+
+/* ExtFloodFill's two kinds. */
+#define FLOODFILLBORDER 0U
+#define FLOODFILLSURFACE 1U
+
+/* The runs a fill may hold waiting, eight bytes each (PROVISIONAL: past them it stops). */
+#define FLOOD_SPANS 8192U
+
+typedef struct FloodSpan
+{
+    int16_t left;
+    int16_t right;
+    int16_t y;
+    int16_t unused;
+} FloodSpan;
+
+/* What a fill reads and keeps, for one call. */
+typedef struct Flood
+{
+    const GuiDc *dc;
+    GfxSurface *surface;
+    const GuiRegion *visible;
+    uint32_t colour;
+    bool surface_kind;
+    uint8_t *taken;
+    FloodSpan *waiting;
+    uint32_t waiting_count;
+    FloodSpan *found;
+    uint32_t found_count;
+} Flood;
+
+static bool visible_at(const GuiRegion *visible, int32_t x, int32_t y)
+{
+    for (uint32_t index = 0; index < visible->count; index++) {
+        RECT rect = visible->rects[index];
+
+        if (x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/* A pixel the fill takes: visible, inside the clip, not taken yet, and the colour it fills. */
+static bool flood_takes(const Flood *flood, int32_t x, int32_t y)
+{
+    if (x < 0 || y < 0 || (uint32_t) x >= flood->surface->width ||
+        (uint32_t) y >= flood->surface->height) {
+        return false;
+    }
+
+    uint32_t bit = (uint32_t) y * flood->surface->width + (uint32_t) x;
+
+    if ((flood->taken[bit / 8U] & (1U << (bit % 8U))) != 0 || !visible_at(flood->visible, x, y) ||
+        !user32_dc_clip_holds(flood->dc, x, y)) {
+        return false;
+    }
+
+    uint32_t pixel = gfx_surface_row(flood->surface, (uint32_t) y)[x];
+
+    return flood->surface_kind ? pixel == flood->colour : pixel != flood->colour;
+}
+
+static void flood_take(Flood *flood, int32_t x, int32_t y)
+{
+    uint32_t bit = (uint32_t) y * flood->surface->width + (uint32_t) x;
+
+    flood->taken[bit / 8U] |= (uint8_t) (1U << (bit % 8U));
+}
+
+static void flood_wait(Flood *flood, int32_t x, int32_t y)
+{
+    if (flood->waiting_count < FLOOD_SPANS) {
+        flood->waiting[flood->waiting_count++] =
+            (FloodSpan) {(int16_t) x, (int16_t) x, (int16_t) y, 0};
+    }
+}
+
+/*
+ * The four-connected runs of the colour from the start, row by row, each run
+ * taken whole and the rows above and below it seeded from it.
+ */
+static void flood_walk(Flood *flood, int32_t x, int32_t y)
+{
+    flood_wait(flood, x, y);
+    while (flood->waiting_count > 0) {
+        FloodSpan seed = flood->waiting[--flood->waiting_count];
+
+        if (!flood_takes(flood, seed.left, seed.y)) {
+            continue;
+        }
+
+        int32_t left = seed.left;
+        int32_t right = seed.left;
+
+        while (flood_takes(flood, left - 1, seed.y)) {
+            left--;
+        }
+        while (flood_takes(flood, right + 1, seed.y)) {
+            right++;
+        }
+        for (int32_t at = left; at <= right; at++) {
+            flood_take(flood, at, seed.y);
+        }
+        if (flood->found_count < FLOOD_SPANS) {
+            flood->found[flood->found_count++] =
+                (FloodSpan) {(int16_t) left, (int16_t) right, seed.y, 0};
+        }
+        for (int32_t at = left; at <= right; at++) {
+            if (flood_takes(flood, at, seed.y - 1)) {
+                flood_wait(flood, at, seed.y - 1);
+            }
+            if (flood_takes(flood, at, seed.y + 1)) {
+                flood_wait(flood, at, seed.y + 1);
+            }
+        }
+    }
+}
+
+/*
+ * The colour's four-connected pixels from the start (FLOODFILLSURFACE), or
+ * every pixel out to the colour (FLOODFILLBORDER), as they are on the DC's
+ * surface where the DC can draw, then brushed with the DC's brush as
+ * PATCOPY (ADR-250, PROVISIONAL: Q100GDI). A start the DC cannot
+ * draw on, or that is (SURFACE) not or (BORDER) already the colour, answers
+ * FALSE and fills nothing.
+ */
+BOOL WINAPI g32_ExtFloodFill(DWORD hdc, LONG nXStart, LONG nYStart, DWORD crColor, DWORD fuFillType)
+{
+    GuiCall call;
+    BOOL filled = FALSE;
+    VmSpace *space = process_space();
+
+    gui_gateway_enter(&call, GuiOpDraw);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+    GfxSurface *surface = dc != NULL && !dc->information ? user32_dc_surface(dc) : NULL;
+    GuiRegion visible;
+    PhysRange range;
+
+    if (surface != NULL && space != NULL && fuFillType <= FLOODFILLSURFACE &&
+        user32_dc_visible(dc, dc->clip, &visible)) {
+        uint32_t bits = (surface->width * surface->height + 7U) / 8U;
+        uint32_t bytes = bits + 2U * FLOOD_SPANS * sizeof(FloodSpan);
+        Flood flood = {
+            .dc = dc,
+            .surface = surface,
+            .visible = &visible,
+            .colour = gfx_surface_pack(surface, gdi32_dc_color(dc, crColor)),
+            .surface_kind = fuFillType == FLOODFILLSURFACE,
+        };
+        int32_t x = gui_dc_screen_x(dc, nXStart);
+        int32_t y = gui_dc_screen_y(dc, nYStart);
+
+        if (phys_allocate_aligned_range(space->allocator, bytes, PHYS_FRAME_SIZE, &range) ==
+            PhysOk) {
+            uint8_t *memory = phys_to_virt(range.base);
+
+            memset(memory, 0, bits);
+            flood.taken = memory;
+            flood.waiting = (FloodSpan *) (memory + ((bits + 7U) & ~7U));
+            flood.found = flood.waiting + FLOOD_SPANS;
+
+            user32_dc_read_begin(dc, &visible);
+            if (flood_takes(&flood, x, y)) {
+                flood_walk(&flood, x, y);
+                filled = TRUE;
+            }
+            user32_dc_read_end(dc);
+
+            for (uint32_t index = 0; index < flood.found_count; index++) {
+                FloodSpan span = flood.found[index];
+
+                gdi32_fill_with_brush(dc, (RECT) {span.left, span.y, span.right + 1, span.y + 1},
+                                      dc->brush);
+            }
+            phys_release_range(space->allocator, range);
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return filled;
 }
 
 BOOL WINAPI g32_Arc(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect, LONG nBottomRect,

@@ -82,6 +82,10 @@ __declspec(dllimport) int __stdcall RoundRect(void *hdc, int nLeftRect, int nTop
                                               int nBottomRect, int nWidth, int nHeight);
 __declspec(dllimport) int __stdcall PolyBezier(void *hdc, const POINT *lppt, unsigned long cPoints);
 __declspec(dllimport) int __stdcall PolyBezierTo(void *hdc, const POINT *lppt, unsigned long cCount);
+__declspec(dllimport) int __stdcall Rectangle(void *hdc, int nLeftRect, int nTopRect, int nRightRect,
+                                              int nBottomRect);
+__declspec(dllimport) int __stdcall ExtFloodFill(void *hdc, int nXStart, int nYStart,
+                                                 unsigned long crColor, unsigned int fuFillType);
 
 #define CBM_INIT 0x04UL
 #define WHITENESS 0x00FF0062UL
@@ -89,6 +93,10 @@ __declspec(dllimport) int __stdcall PolyBezierTo(void *hdc, const POINT *lppt, u
 #define RGN_AND 1
 #define RGN_COPY 5
 #define BLACK_BRUSH 4
+#define GRAY_BRUSH 2
+#define FLOODFILLBORDER 0
+#define FLOODFILLSURFACE 1
+#define GRAY 0x808080UL
 #define NULL_PEN 8
 #define ALTERNATE 1
 #define WINDING 2
@@ -342,9 +350,44 @@ static void check_bezier(void)
     canvas_close();
 }
 
+/*
+ * FLOODFILLSURFACE fills the start's colour as far as it reaches, four ways;
+ * FLOODFILLBORDER fills out to the colour; a start that cannot be filled is
+ * FALSE.
+ */
+static void check_flood(void)
+{
+    int inside;
+    int refused;
+    int outside;
+
+    canvas_open();
+    Rectangle(canvas, 5, 5, 20, 20);
+    SelectObject(canvas, GetStockObject(BLACK_BRUSH));
+    CALL(inside = ExtFloodFill(canvas, 10, 10, WHITE, FLOODFILLSURFACE));
+    CALL(refused = ExtFloodFill(canvas, 5, 5, WHITE, FLOODFILLSURFACE));
+    if (inside && !refused && black_at(10, 10) && black_at(6, 6) && black_at(18, 18) &&
+        !black_at(2, 2) && !black_at(25, 10)) {
+        checks |= APP_GUI_GDIP_FLOOD_SURFACE;
+    }
+    canvas_close();
+
+    canvas_open();
+    Rectangle(canvas, 5, 5, 20, 20);
+    SelectObject(canvas, GetStockObject(GRAY_BRUSH));
+    CALL(outside = ExtFloodFill(canvas, 2, 2, BLACK, FLOODFILLBORDER));
+    if (outside && GetPixel(canvas, 2, 2) == GRAY && GetPixel(canvas, 39, 39) == GRAY &&
+        GetPixel(canvas, 10, 10) == WHITE && black_at(5, 5)) {
+        checks |= APP_GUI_GDIP_FLOOD_BORDER;
+    }
+    canvas_close();
+}
+
 void mainCRTStartup(void)
 {
     CALL(screen = GetDC(0));
+
+    check_flood();
 
     check_bezier();
 
