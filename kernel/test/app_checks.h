@@ -1236,6 +1236,7 @@
 #define APP_GUI_GDIP_WINDING 0x0080
 #define APP_GUI_GDIP_POLYGON_REGION 0x0100
 #define APP_GUI_GDIP_EXT_CLIP 0x0200
+#define APP_GUI_GDIP_ROUND_RECT 0x0400
 
 /* gui.gray, one bit per check the GrayStringA program makes (C1, Q43USER's answers). */
 #define APP_GUI_GRAY_MEASURED 0x0001

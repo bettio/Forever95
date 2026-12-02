@@ -17,6 +17,7 @@ typedef enum
     ShapeLine,
     ShapeRectangle,
     ShapeEllipse,
+    ShapeRoundRect,
     ShapePolygon,
     ShapePolyline,
     ShapeArc
@@ -108,6 +109,10 @@ static void draw(const GuiDc *dc, const Shape *shape)
                 break;
             case ShapeEllipse:
                 gfx_draw_ellipse(surface, &limit, shape->box, &shape->style);
+                break;
+            case ShapeRoundRect:
+                gfx_draw_round_rect(surface, &limit, shape->box, shape->points[0].x,
+                                    shape->points[0].y, &shape->style);
                 break;
             case ShapePolygon:
                 gfx_draw_polygon(surface, &limit, shape->points, shape->count, &shape->style);
@@ -204,6 +209,33 @@ static GfxRect box_of(const GfxPoint *points, uint32_t count)
     }
 
     return box;
+}
+
+/* An ellipse's rules, its corners an ellipse of nWidth by nHeight (ADR-250, PROVISIONAL). */
+BOOL WINAPI g32_RoundRect(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect,
+                          LONG nBottomRect, LONG nWidth, LONG nHeight)
+{
+    GuiCall call;
+    BOOL drawn = FALSE;
+
+    gui_gateway_enter(&call, GuiOpDraw);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL && !dc->information) {
+        GfxPoint corner[1] = {{nWidth, nHeight}};
+        Shape shape = {ShapeRoundRect,
+                       gfx_rect(gui_dc_screen_x(dc, nLeftRect), gui_dc_screen_y(dc, nTopRect),
+                                gui_dc_screen_x(dc, nRightRect), gui_dc_screen_y(dc, nBottomRect)),
+                       style_of(dc), corner, 1};
+
+        draw(dc, &shape);
+        drawn = TRUE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return drawn;
 }
 
 /*

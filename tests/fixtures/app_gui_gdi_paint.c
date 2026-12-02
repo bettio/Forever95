@@ -78,6 +78,8 @@ __declspec(dllimport) void *__stdcall CreateRectRgn(int nLeftRect, int nTopRect,
                                                    int nBottomRect);
 __declspec(dllimport) int __stdcall SelectClipRgn(void *hdc, void *hrgn);
 __declspec(dllimport) int __stdcall ExtSelectClipRgn(void *hdc, void *hrgn, int fnMode);
+__declspec(dllimport) int __stdcall RoundRect(void *hdc, int nLeftRect, int nTopRect, int nRightRect,
+                                              int nBottomRect, int nWidth, int nHeight);
 
 #define CBM_INIT 0x04UL
 #define WHITENESS 0x00FF0062UL
@@ -293,9 +295,25 @@ static void check_regions(void)
     canvas_close();
 }
 
+/* A rectangle with its corners an ellipse's quarters: the edges drawn, the corners not. */
+static void check_round_rect(void)
+{
+    int drawn;
+
+    canvas_open();
+    CALL(drawn = RoundRect(canvas, 2, 2, 23, 23, 8, 8));
+    if (drawn && !black_at(2, 2) && !black_at(22, 22) && black_at(12, 2) && black_at(2, 12) &&
+        black_at(22, 12) && black_at(12, 22) && !black_at(12, 12)) {
+        checks |= APP_GUI_GDIP_ROUND_RECT;
+    }
+    canvas_close();
+}
+
 void mainCRTStartup(void)
 {
     CALL(screen = GetDC(0));
+
+    check_round_rect();
 
     check_regions();
 

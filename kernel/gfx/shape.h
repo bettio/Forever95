@@ -90,6 +90,15 @@ void gfx_draw_rectangle(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
 void gfx_draw_ellipse(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
                       const GfxShapeStyle *style);
 
+/**
+ * @brief RoundRect(left, top, right, bottom, width, height), normalised first
+ *
+ * The ellipse's rules, its corners an ellipse of width by height, no wider
+ * or taller than the box (PROVISIONAL).
+ */
+void gfx_draw_round_rect(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
+                         int32_t corner_width, int32_t corner_height, const GfxShapeStyle *style);
+
 /* The most points a polygon or a line through points takes (PROVISIONAL). */
 #define GFX_POLYGON_MAX_POINTS 1024U
 

@@ -8581,6 +8581,7 @@ static const StatusCheck gui_gdi_paint_checks[] = {
     {"gui_gdip_winding", APP_GUI_GDIP_WINDING},
     {"gui_gdip_polygon_region", APP_GUI_GDIP_POLYGON_REGION},
     {"gui_gdip_ext_clip", APP_GUI_GDIP_EXT_CLIP},
+    {"gui_gdip_round_rect", APP_GUI_GDIP_ROUND_RECT},
 };
 
 #define GUI_GDI_PAINT_CHECKS_LEN (sizeof(gui_gdi_paint_checks) / sizeof(gui_gdi_paint_checks[0]))

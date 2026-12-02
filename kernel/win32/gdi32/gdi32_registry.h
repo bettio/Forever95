@@ -146,7 +146,8 @@ extern "C" {
     X(GetPolyFillMode, 4, 288)                                                                     \
     X(CreatePolygonRgn, 12, 163)                                                                   \
     X(FillRgn, 12, 207)                                                                            \
-    X(ExtSelectClipRgn, 12, 203)
+    X(ExtSelectClipRgn, 12, 203)                                                                   \
+    X(RoundRect, 28, 362)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

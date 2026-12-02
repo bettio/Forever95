@@ -336,20 +336,68 @@ typedef struct Span
     int32_t right;
 } Span;
 
-static Span ellipse_row(GfxRect box, int32_t row)
+/*
+ * A row of a box whose corners are an ellipse of corner_width by
+ * corner_height cut in four, its halves at the box's top and bottom: the
+ * ellipse's own row there, the whole width between. An ellipse is the box
+ * whose corner is the box itself.
+ */
+static Span rounded_row(GfxRect box, int32_t corner_width, int32_t corner_height, int32_t row)
 {
-    int32_t width = box.right - box.left;
     int32_t height = box.bottom - box.top;
-    int32_t inset = gfx_ellipse_inset(width, height, row);
+    int32_t inset = 0;
+
+    if (corner_width >= 2 && corner_height >= 2) {
+        if (row < corner_height / 2) {
+            inset = gfx_ellipse_inset(corner_width, corner_height, row);
+        } else if (row >= height - (corner_height - corner_height / 2)) {
+            inset = gfx_ellipse_inset(corner_width, corner_height, row - (height - corner_height));
+        }
+    }
+
     Span span = {box.left + inset, box.right - 1 - inset};
 
     return span;
+}
+
+static void draw_rounded(GfxSurface *surface, const GfxRect *clip, GfxRect box,
+                         int32_t corner_width, int32_t corner_height, const GfxShapeStyle *style);
+
+/* A row of an ellipse: the box whose corner is the box itself. */
+static Span ellipse_row(GfxRect box, int32_t row)
+{
+    return rounded_row(box, box.right - box.left, box.bottom - box.top, row);
 }
 
 void gfx_draw_ellipse(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
                       const GfxShapeStyle *style)
 {
     GfxRect box = normalised(rect);
+
+    draw_rounded(surface, clip, box, box.right - box.left, box.bottom - box.top, style);
+}
+
+/*
+ * PROVISIONAL (ADR-250): the ellipse's rules with the corner ellipse in
+ * place of the whole box, which is no wider or taller than the box; one
+ * RoundRect of Q52BMP2 (rrect_h) is the only one Windows 95 was seen to draw.
+ */
+void gfx_draw_round_rect(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
+                         int32_t corner_width, int32_t corner_height, const GfxShapeStyle *style)
+{
+    GfxRect box = normalised(rect);
+    int32_t width = box.right - box.left;
+    int32_t height = box.bottom - box.top;
+
+    corner_width = abs_i32(corner_width);
+    corner_height = abs_i32(corner_height);
+    draw_rounded(surface, clip, box, corner_width < width ? corner_width : width,
+                 corner_height < height ? corner_height : height, style);
+}
+
+static void draw_rounded(GfxSurface *surface, const GfxRect *clip, GfxRect box,
+                         int32_t corner_width, int32_t corner_height, const GfxShapeStyle *style)
+{
     int32_t height = box.bottom - box.top;
 
     /* A box under 2 by 2 draws nothing (e_1). */
@@ -361,7 +409,7 @@ void gfx_draw_ellipse(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
     if (style->pen_width == 0) {
         if (style->has_brush) {
             for (int32_t row = 0; row < height - 1; row++) {
-                Span span = ellipse_row(box, row);
+                Span span = rounded_row(box, corner_width, corner_height, row);
 
                 brush_run(surface, clip, span.left, span.right - 1, box.top + row, style);
             }
@@ -374,14 +422,14 @@ void gfx_draw_ellipse(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
      * them, above, below or beside; the brush has the rest (e_10, e_gray).
      */
     for (int32_t row = 0; row < height; row++) {
-        Span span = ellipse_row(box, row);
+        Span span = rounded_row(box, corner_width, corner_height, row);
         int32_t y = box.top + row;
         int32_t inside_left = span.right + 1;
         int32_t inside_right = span.right;
 
         if (row > 0 && row < height - 1) {
-            Span above = ellipse_row(box, row - 1);
-            Span below = ellipse_row(box, row + 1);
+            Span above = rounded_row(box, corner_width, corner_height, row - 1);
+            Span below = rounded_row(box, corner_width, corner_height, row + 1);
 
             inside_left = max_i32(span.left + 1, max_i32(above.left, below.left));
             inside_right = min_i32(span.right - 1, min_i32(above.right, below.right));
