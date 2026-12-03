@@ -97,6 +97,7 @@ __declspec(dllimport) int __stdcall ExtFloodFill(void *hdc, int nXStart, int nYS
 #define BLACKNESS 0x00000042UL
 #define RGN_AND 1
 #define RGN_COPY 5
+#define RGN_DIFF 4
 #define BLACK_BRUSH 4
 #define GRAY_BRUSH 2
 #define FLOODFILLBORDER 0
@@ -233,6 +234,7 @@ static void check_polyline(void)
 static void check_fill_mode(void)
 {
     static const POINT star[5] = {{16, 2}, {8, 27}, {29, 12}, {3, 12}, {24, 27}};
+    static const POINT box[4] = {{5, 30}, {15, 30}, {15, 36}, {5, 36}};
     int got0;
     int setw;
     int getw;
@@ -262,7 +264,10 @@ static void check_fill_mode(void)
     SetPolyFillMode(canvas, WINDING);
     CALL(Polygon(canvas, star, 5));
     winding_middle = black_at(16, 17);
-    if (!alternate_middle && winding_middle && black_at(16, 6) && black_at(5, 12)) {
+    /* Each run of a winding fill ends where an alternate one does: the last pixel before the edge. */
+    CALL(Polygon(canvas, box, 4));
+    if (!alternate_middle && winding_middle && black_at(16, 6) && black_at(5, 12) &&
+        black_at(5, 33) && black_at(14, 33) && !black_at(15, 33)) {
         checks |= APP_GUI_GDIP_WINDING;
     }
     canvas_close();
@@ -302,7 +307,14 @@ static void check_regions(void)
         CALL(freed = ExtSelectClipRgn(canvas, 0, RGN_COPY));
         PatBlt(canvas, 0, 0, 40, 40, BLACKNESS);
         if (freed != 0 && black_at(5, 5) && black_at(25, 25)) {
-            checks |= APP_GUI_GDIP_EXT_CLIP;
+            /* The clip less a region: what is outside it is drawn, what is inside is not. */
+            PatBlt(canvas, 0, 0, 40, 40, WHITENESS);
+            CALL(cut = ExtSelectClipRgn(canvas, left, RGN_DIFF));
+            PatBlt(canvas, 0, 0, 40, 40, BLACKNESS);
+            if (cut != 0 && !black_at(5, 5) && black_at(25, 25) && black_at(5, 25)) {
+                checks |= APP_GUI_GDIP_EXT_CLIP;
+            }
+            ExtSelectClipRgn(canvas, 0, RGN_COPY);
         }
     }
     DeleteObject(left);

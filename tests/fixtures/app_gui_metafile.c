@@ -88,13 +88,15 @@ __declspec(dllimport) int __stdcall PlayMetaFileRecord(void *hdc, void *lpHandle
 #define META_PATBLT 0x061D
 #define META_DIBSTRETCHBLT 0x0B41
 #define META_DIBBITBLT 0x0940
-#define RECORDS 8
+#define RECORDS 9
 
 static const unsigned short functions[RECORDS] = {
     META_SETMAPMODE, META_SETWINDOWEXT, META_SETWINDOWORG,  META_SETVIEWPORTEXT,
-    META_SETVIEWPORTORG, META_PATBLT,   META_DIBSTRETCHBLT, META_DIBBITBLT};
+    META_SETVIEWPORTORG, META_PATBLT,   META_DIBSTRETCHBLT, META_DIBBITBLT,
+    META_DIBSTRETCHBLT};
 /* A 4x2 source as a 24-bit DIB: 20 words of header, two rows of 12 bytes. */
-static const unsigned long sizes[RECORDS] = {4, 5, 5, 5, 5, 9, 3 + 10 + 20 + 12, 3 + 8 + 20 + 12};
+static const unsigned long sizes[RECORDS] = {4, 5, 5, 5, 5, 9, 3 + 10 + 20 + 12, 3 + 8 + 20 + 12,
+                                             3 + 10 + 20 + 12};
 
 static unsigned long checks;
 static unsigned long before_call;
@@ -155,7 +157,8 @@ static void canvas_close(void *canvas, void *bitmap)
 /*
  * What the metafile draws, played into a white canvas: a black PatBlt at
  * (1,1) 3x2, the source, red, green, white and blue on its top row and blue
- * on its second, stretched twice over at (4,4), and as it is at (0,12).
+ * on its second, stretched twice over at (4,4), as it is at (0,12), and the
+ * end of its second row at (12,0).
  */
 static int drew_it(void *canvas)
 {
@@ -165,7 +168,8 @@ static int drew_it(void *canvas)
            GetPixel(canvas, 10, 4) == BLUE && GetPixel(canvas, 11, 7) == BLUE &&
            GetPixel(canvas, 12, 4) == WHITE && GetPixel(canvas, 0, 12) == RED &&
            GetPixel(canvas, 1, 12) == GREEN && GetPixel(canvas, 3, 13) == BLUE &&
-           GetPixel(canvas, 4, 12) == WHITE;
+           GetPixel(canvas, 4, 12) == WHITE && GetPixel(canvas, 12, 0) == BLACK &&
+           GetPixel(canvas, 13, 0) == BLUE && GetPixel(canvas, 14, 0) == WHITE;
 }
 
 static void *record_metafile(void)
@@ -200,6 +204,8 @@ static void *record_metafile(void)
     CALL(blts = PatBlt(meta, 1, 1, 3, 2, BLACKNESS));
     CALL(blts = blts && StretchBlt(meta, 4, 4, 8, 4, source, 0, 0, 4, 2, SRCCOPY));
     CALL(blts = blts && BitBlt(meta, 0, 12, 4, 2, source, 0, 0, SRCCOPY));
+    /* Part of the source, its second row's last two pixels, black and blue. */
+    CALL(blts = blts && StretchBlt(meta, 12, 0, 2, 1, source, 2, 1, 2, 1, SRCCOPY));
     /* A window's DC holds no bitmap to record. */
     CALL(from_window = StretchBlt(meta, 0, 0, 4, 4, screen, 0, 0, 4, 4, SRCCOPY));
     if (meta != 0 && GetObjectType(meta) == OBJ_METADC && mode != 0 && extents && origins &&

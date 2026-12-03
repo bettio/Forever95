@@ -131,11 +131,13 @@ static int read_back(IDataObject *data, unsigned int cf, unsigned long tymed, ST
 
 #if ROLE == 1
 
+#define OFFERED 6
+
 typedef struct
 {
     const IDataObjectVtbl *lpVtbl;
     long references;
-    unsigned long asked[5];
+    unsigned long asked[OFFERED];
 } Source;
 
 typedef struct
@@ -145,12 +147,14 @@ typedef struct
     unsigned long position;
 } Formats;
 
-static FORMATETC offered[5] = {
+/* The text is offered twice: only its first offer is rendered. */
+static FORMATETC offered[OFFERED] = {
     {CF_TEXT, 0, DVASPECT_CONTENT, -1, TYMED_HGLOBAL},
     {0, 0, DVASPECT_CONTENT, -1, TYMED_HGLOBAL},
     {CF_BITMAP, 0, DVASPECT_CONTENT, -1, TYMED_GDI},
     {CF_METAFILEPICT, 0, DVASPECT_CONTENT, -1, TYMED_MFPICT},
     {0, 0, DVASPECT_CONTENT, -1, TYMED_ISTORAGE},
+    {CF_TEXT, 0, DVASPECT_CONTENT, -1, TYMED_HGLOBAL},
 };
 
 static long __stdcall formats_query(IEnumFORMATETC *This, const GUID *riid, void **ppvObject)
@@ -178,7 +182,7 @@ static long __stdcall formats_next(IEnumFORMATETC *This, unsigned long celt, FOR
     Formats *formats = (Formats *) This;
     unsigned long fetched = 0;
 
-    while (fetched < celt && formats->position < 5) {
+    while (fetched < celt && formats->position < OFFERED) {
         rgelt[fetched++] = offered[formats->position++];
     }
     if (pceltFetched != 0) {
@@ -272,7 +276,7 @@ static long __stdcall source_get_data(IDataObject *This, FORMATETC *pformatetcIn
 {
     Source *source = (Source *) This;
 
-    for (int index = 0; index < 5; index++) {
+    for (int index = 0; index < OFFERED; index++) {
         if (offered[index].cfFormat == pformatetcIn->cfFormat) {
             source->asked[index]++;
         }

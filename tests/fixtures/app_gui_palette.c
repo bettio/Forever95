@@ -77,6 +77,10 @@ static int entry_is(const PALETTEENTRY *entry, int r, int g, int b)
 
 void mainCRTStartup(void)
 {
+    static const LOGPALETTE3 twin_entries = {
+        0x300, 3, {{10, 20, 30, 0}, {10, 20, 30, 0}, {200, 0, 0, 0}}};
+    void *twins;
+    unsigned int tie;
     static const LOGPALETTE3 logical = {0x300, 3, {{200, 0, 0, 0}, {0, 150, 0, 0}, {0, 0, 100, 0}}};
     static const PALETTEENTRY fresh[2] = {{10, 20, 30, 0}, {40, 50, 60, 0}};
     PALETTEENTRY read[6];
@@ -127,7 +131,11 @@ void mainCRTStartup(void)
 
     CALL(nearest = GetNearestPaletteIndex(palette, RGB(12, 22, 28)));
     CALL(nowhere = GetNearestPaletteIndex((void *) 0x1234, RGB(0, 0, 0)));
-    if (nearest == 1 && nowhere == CLR_INVALID) {
+    /* Two entries as near: the first is the answer (PROVISIONAL: Q100GDI). */
+    CALL(twins = CreatePalette(&twin_entries));
+    CALL(tie = GetNearestPaletteIndex(twins, RGB(10, 20, 30)));
+    DeleteObject(twins);
+    if (nearest == 1 && nowhere == CLR_INVALID && tie == 0) {
         checks |= APP_GUI_PAL_NEAREST;
     }
 

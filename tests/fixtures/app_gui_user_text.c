@@ -93,13 +93,19 @@ static int tabbed_extent_right(void)
     return extent != 0 && extent == (unsigned long) drawn && (extent & 0xFFFF) > 0;
 }
 
-/* How many entries, then as many as fit, each as the resource has it. */
+/*
+ * How many entries, then as many as fit, each as the resource has it but
+ * for the end mark (0x80) on the last, which a copy leaves out
+ * (PROVISIONAL: Q100USR).
+ */
 static int copy_table_right(void)
 {
     ACCEL entries[4];
+    ACCEL whole[3];
     void *table;
     int count;
     int copied;
+    int all;
     int none;
 
     app_fill(entries, 0x55, sizeof(entries));
@@ -107,8 +113,10 @@ static int copy_table_right(void)
     CALL(count = CopyAcceleratorTableA(table, 0, 0));
     CALL(copied = CopyAcceleratorTableA(table, entries, 2));
     CALL(none = CopyAcceleratorTableA((void *) 0x1234, entries, 2));
+    CALL(all = CopyAcceleratorTableA(table, whole, 3));
 
-    return table != 0 && count == 3 && copied == 2 && none == 0 &&
+    return table != 0 && count == 3 && copied == 2 && none == 0 && all == 3 &&
+           (whole[2].fVirt & 0x80) == 0 && whole[2].cmd != 0 &&
            entries[0].fVirt == FVIRTKEY && entries[0].key == 0x74 && entries[0].cmd == 101 &&
            entries[1].key == 'x' && (entries[1].fVirt & FALT) != 0 && entries[1].cmd == 103 &&
            entries[2].key == 0x5555;
