@@ -10,7 +10,7 @@
  * Metafiles in memory (ADR-250), as MFC30 makes one when Paint copies: the
  * calls a metafile DC records, the records as EnumMetaFile hands them out,
  * and the pixels PlayMetaFile, a copy and a single record draw. Its layout
- * and answers are PROVISIONAL until B7's Q100GDI. It reports through its
+ * and answers are PROVISIONAL until Q100GDI. It reports through its
  * exit status (ADR-029).
  */
 

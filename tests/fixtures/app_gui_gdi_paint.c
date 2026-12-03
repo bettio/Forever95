@@ -10,7 +10,7 @@
  * GDI32's calls Paint and MFC import that GDI here lacked (ADR-250), each
  * drawn into a memory DC and read back pixel by pixel. The rules no probe
  * measured yet are PROVISIONAL, so these checks hold what the rules say, not
- * Windows 95's pixels; B7's Q100GDI measures those. It reports through its
+ * Windows 95's pixels; Q100GDI measures those. It reports through its
  * exit status (ADR-029).
  */
 

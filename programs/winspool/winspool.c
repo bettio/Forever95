@@ -7,7 +7,7 @@
 /*
  * WINSPOOL.DRV, our own, in ring 3 (ADR-251), with Windows 95's ordinals for
  * the calls MFC30 imports. There is no printer here, so each answers as
- * Windows 95 answers when it has none (PROVISIONAL: B7's Q100PRN).
+ * Windows 95 answers when it has none (PROVISIONAL: Q100PRN).
  */
 
 #include "win32.h"

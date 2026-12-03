@@ -15,7 +15,7 @@
  *   /edit   Select All, Copy and Paste through OLE, Undo of a drawing, Invert Colors,
  *           Flip, Stretch, Attributes, Edit Colors and Zoom.
  * The pixels are Paint's, drawn by our GDI, so each check reads a pixel well
- * inside a shape or on its edge, give or take one (PROVISIONAL until B7's
+ * inside a shape or on its edge, give or take one (PROVISIONAL until
  * SHOTSM). It reports through its exit status (ADR-029).
  */
 

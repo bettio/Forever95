@@ -185,7 +185,7 @@ user_startup_code:
  * taken first, before anything here changes them: they are the CONTEXT a
  * handler sees and the one execution continues from, which is the return
  * to the caller with its arguments gone. The record says where the caller
- * continues as the exception's address (PROVISIONAL until B7's Q100SEH).
+ * continues as the exception's address (PROVISIONAL until Q100SEH).
  * Only EXCEPTION_NONCONTINUABLE of the flags is kept, and at most fifteen
  * arguments, none without an array to read them from, as Windows NT keeps.
  */

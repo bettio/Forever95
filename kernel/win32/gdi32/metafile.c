@@ -19,7 +19,7 @@
  * ones MFC30 records when Paint copies: the mapping mode, the window's and
  * viewport's origins and extents, PatBlt, BitBlt and StretchBlt, whose
  * source bitmap goes in whole as a 24-bit DIB, as Wine records one
- * (PROVISIONAL: B7's Q100GDI). A recorded call answers TRUE and writes
+ * (PROVISIONAL: Q100GDI). A recorded call answers TRUE and writes
  * nothing back, as a metafile DC keeps no state. Any other call on a
  * metafile DC, and a metafile on disk, are traps as ADR-026's are, until a
  * program needs them.
