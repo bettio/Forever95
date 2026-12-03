@@ -7860,6 +7860,66 @@ if(FOREVER95_GUI)
                 "FAIL_REASON:"
                 "PANIC:"
                 "USER_EXCEPTION:")
+        forever95_add_qemu_test(
+            NAME gui.mspaint_formats
+            APP "${gui_mspaint_use_fixture}"
+            ARGS "/formats"
+            SYSTEM c_drive
+            LIBRARIES "${mspaint_disk}"
+            TIMEOUT 300
+            LABELS "gui;mspaint;ole;local;component"
+            EXPECT
+                "TEST_BEGIN: gui.mspaint_formats"
+                "CHECK: mspaint_started PASS"
+                "CHECK: formats_24 PASS"
+                "CHECK: formats_256 PASS"
+                "CHECK: formats_16 PASS"
+                "CHECK: formats_mono PASS"
+                "CHECK: formats_kept PASS"
+                "CHECK: formats_opened PASS"
+                "CHECK: formats_palette PASS"
+                "CHECK: mspaint_closed PASS"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "DLL_STUB:"
+                "K32_UNIMPLEMENTED:"
+                "FAIL_REASON:"
+                "PANIC:"
+                "USER_EXCEPTION:")
+        forever95_add_qemu_test(
+            NAME gui.mspaint_view
+            APP "${gui_mspaint_use_fixture}"
+            ARGS "/view"
+            SYSTEM c_drive
+            LIBRARIES "${mspaint_disk}"
+            TIMEOUT 300
+            LABELS "gui;mspaint;ole;local;component"
+            EXPECT
+                "TEST_BEGIN: gui.mspaint_view"
+                "CHECK: mspaint_started PASS"
+                "CHECK: view_colors PASS"
+                "CHECK: view_bars PASS"
+                "CHECK: view_thumbnail PASS"
+                "CHECK: view_bitmap PASS"
+                "CHECK: view_zoom PASS"
+                "CHECK: mspaint_closed PASS"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "DLL_STUB:"
+                "K32_UNIMPLEMENTED:"
+                "FAIL_REASON:"
+                "PANIC:"
+                "USER_EXCEPTION:")
     endif()
 
     # Init starts SHELL.EXE as its shell; Shut Down..., chosen from its Start

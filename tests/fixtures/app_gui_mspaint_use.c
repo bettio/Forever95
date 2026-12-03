@@ -13,7 +13,13 @@
  *   /files  a picture saved, a new one, the saved one opened, changed and
  *           saved again;
  *   /edit   Select All, Copy and Paste through OLE, Undo of a drawing, Invert Colors,
- *           Flip, Stretch, Attributes, Edit Colors and Zoom.
+ *           Flip, Stretch, Attributes, Edit Colors and Zoom;
+ *   /formats the picture saved in each of Save As's four types, each read back,
+ *           the monochrome one still shown, one opened again, and the colours
+ *           saved to a palette file and got back;
+ *   /view   the colour box, the tool box and the status bar hidden and shown
+ *           again, the picture magnified with its thumbnail, View Bitmap and
+ *           Custom Zoom.
  * The pixels are Paint's, drawn by our GDI, so each check reads a pixel well
  * inside a shape or on its edge, give or take one (PROVISIONAL until
  * SHOTSM). It reports through its exit status (ADR-029).
@@ -159,9 +165,18 @@ __declspec(dllimport) int __stdcall IsClipboardFormatAvailable(unsigned int form
 #define ID_IMAGE_INVERT 37682
 #define ID_IMAGE_ATTRIBUTES 37683
 #define ID_OPTIONS_EDIT_COLORS 6869
+#define ID_OPTIONS_GET_COLORS 6870
+#define ID_OPTIONS_SAVE_COLORS 6871
+#define ID_VIEW_TOOL_BOX 59415
+#define ID_VIEW_COLOR_BOX 59416
+#define ID_VIEW_STATUS_BAR 59393
+#define ID_VIEW_ZOOM_CUSTOM 37672
+#define ID_VIEW_THUMBNAIL 37676
+#define ID_VIEW_BITMAP 37673
 
 /* Its windows: the view's image window, the tool box and the colour box, in their bars. */
 #define PANE_VIEW 59648
+#define STATUS_BAR 59393
 #define BAR_TOOLS 59420
 #define TOOLS 59415
 #define BAR_COLORS 59422
@@ -177,8 +192,17 @@ __declspec(dllimport) int __stdcall IsClipboardFormatAvailable(unsigned int form
 #define SWATCH_WHITE 0, 1, WHITE
 #define SWATCH_RED 2, 1, RED
 
-/* The boxes' controls: the file name, and Paint's own boxes' edits. */
+/* The boxes' controls: the file name and the type list, and Paint's own boxes' edits. */
 #define EDT1 0x0480
+#define CMB1 0x0470
+#define CB_SETCURSEL 0x014E
+#define CBN_SELENDOK 9
+
+/* Save As's types, in its list's order. */
+#define TYPE_MONO 0
+#define TYPE_16 1
+#define TYPE_256 2
+#define TYPE_24 3
 #define STRETCH_HORIZONTAL 1019
 #define ATTRIBUTES_WIDTH 264
 #define ATTRIBUTES_HEIGHT 266
@@ -449,6 +473,35 @@ static int through_box(unsigned int id, const char *title, const char *path)
     return 1;
 }
 
+/*
+ * Save As with a type chosen in the box's list as its keys choose one, which
+ * tells the box CBN_SELENDOK, and its name typed.
+ */
+static int save_as_type(const char *path, int type)
+{
+    void *box;
+    void *types;
+
+    settle();
+    (void) PostMessageA(paint, WM_COMMAND, ID_FILE_SAVE_AS, 0);
+    box = wait_window("#32770", "Save As", WAIT_MS);
+    if (box == 0) {
+        return 0;
+    }
+    types = GetDlgItem(box, CMB1);
+    (void) SendMessageA(types, CB_SETCURSEL, (unsigned int) type, 0);
+    (void) SendMessageA(box, WM_COMMAND, ((unsigned int) CBN_SELENDOK << 16) | CMB1,
+                        (long) types);
+    type_into(box, EDT1, path);
+    (void) PostMessageA(box, WM_COMMAND, IDOK, 0);
+    if (!gone(box)) {
+        return 0;
+    }
+    pump(SETTLE_MS);
+
+    return 1;
+}
+
 /* Paint asking whether to save, answered No, if it asks within a while. */
 static void decline_saving(void)
 {
@@ -498,6 +551,77 @@ static unsigned long pixel_of(const char *path, long x, long y, long *width_out,
     (void) CloseHandle(file);
 
     return answer;
+}
+
+/*
+ * A BMP's depth, and the colour its pixel (x, y) from the top stands for, at
+ * 24 bits or through its table at 1, 4 or 8, or NO_PIXEL.
+ */
+static unsigned long stored(const char *path, long x, long y, unsigned int *bits_out)
+{
+    unsigned char header[54];
+    unsigned char bytes[4];
+    unsigned long got = 0;
+    unsigned long answer = NO_PIXEL;
+    void *file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
+
+    *bits_out = 0;
+    if (file == INVALID_HANDLE_VALUE) {
+        return NO_PIXEL;
+    }
+    if (ReadFile(file, header, sizeof(header), &got, 0) && got == sizeof(header) &&
+        header[0] == 'B' && header[1] == 'M') {
+        unsigned int bits = header[28];
+        long width = (long) little(header + 18);
+        long height = (long) little(header + 22);
+        long stride = ((width * (long) bits + 31) / 32) * 4;
+        unsigned long row = little(header + 10) + (unsigned long) ((height - 1 - y) * stride);
+        unsigned long table = 14UL + little(header + 14);
+
+        *bits_out = bits;
+        if (x >= 0 && x < width && y >= 0 && y < height && bits == 24 &&
+            SetFilePointer(file, (long) (row + (unsigned long) x * 3UL), 0, FILE_BEGIN) !=
+                0xFFFFFFFFUL &&
+            ReadFile(file, bytes, 3, &got, 0) && got == 3) {
+            answer = RGB(bytes[2], bytes[1], bytes[0]);
+        } else if (x >= 0 && x < width && y >= 0 && y < height &&
+                   (bits == 1 || bits == 4 || bits == 8) &&
+                   SetFilePointer(file, (long) (row + (unsigned long) x * bits / 8UL), 0,
+                                  FILE_BEGIN) != 0xFFFFFFFFUL &&
+                   ReadFile(file, bytes, 1, &got, 0) && got == 1) {
+            unsigned int index = bits == 8   ? bytes[0]
+                                 : bits == 4 ? (x % 2 != 0 ? bytes[0] & 15U : bytes[0] >> 4)
+                                             : (bytes[0] >> (7 - x % 8)) & 1U;
+
+            if (SetFilePointer(file, (long) (table + index * 4UL), 0, FILE_BEGIN) !=
+                    0xFFFFFFFFUL &&
+                ReadFile(file, bytes, 4, &got, 0) && got == 4) {
+                answer = RGB(bytes[2], bytes[1], bytes[0]);
+            }
+        }
+    }
+    (void) CloseHandle(file);
+
+    return answer;
+}
+
+/* Whether a file is a RIFF palette, as Save Colors writes one. */
+static int riff_palette(const char *path)
+{
+    unsigned char header[12];
+    unsigned long got = 0;
+    void *file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
+    int palette;
+
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    palette = ReadFile(file, header, sizeof(header), &got, 0) && got == sizeof(header) &&
+              header[0] == 'R' && header[1] == 'I' && header[2] == 'F' && header[3] == 'F' &&
+              header[8] == 'P' && header[9] == 'A' && header[10] == 'L' && header[11] == ' ';
+    (void) CloseHandle(file);
+
+    return palette;
 }
 
 static unsigned long pixel(const char *path, long x, long y)
@@ -753,6 +877,145 @@ static void use_edit(void)
     }
 }
 
+/*
+ * The picture red, saved in Save As's 24-bit, 256- and 16-colour types, then
+ * black, saved as monochrome; each file's depth and colour read back. Paint
+ * puts the monochrome picture back on its canvas: it stays black. The 16-
+ * colour file opened again shows red. First, while the picture is Paint's
+ * new 24-bit one, the colours saved to a palette file are got back from it.
+ */
+static void use_formats(void)
+{
+    unsigned int bits = 0;
+
+    /* Get Colors takes a palette into a 24-bit picture only, as Paint's new one is. */
+    if (through_box(ID_OPTIONS_SAVE_COLORS, "Save Colors", "C:\\TEST.PAL") &&
+        riff_palette("C:\\TEST.PAL") &&
+        through_box(ID_OPTIONS_GET_COLORS, "Get Colors", "C:\\TEST.PAL") &&
+        wait_window("#32770", "Paint", ASK_MS) == 0) {
+        checks |= APP_MSPAINT_FORMATS_PALETTE;
+    }
+    swatch(SWATCH_RED);
+    tool(TOOL_FILL);
+    canvas_click(5, 5);
+    (void) canvas_shows(5, 5, RED);
+    if (save_as_type("C:\\F24.BMP", TYPE_24) && stored("C:\\F24.BMP", 100, 100, &bits) == RED &&
+        bits == 24) {
+        checks |= APP_MSPAINT_FORMATS_24;
+    }
+    if (save_as_type("C:\\F256.BMP", TYPE_256) &&
+        stored("C:\\F256.BMP", 100, 100, &bits) == RED && bits == 8) {
+        checks |= APP_MSPAINT_FORMATS_256;
+    }
+    if (save_as_type("C:\\F16.BMP", TYPE_16) && stored("C:\\F16.BMP", 100, 100, &bits) == RED &&
+        bits == 4) {
+        checks |= APP_MSPAINT_FORMATS_16;
+    }
+    swatch(SWATCH_BLACK);
+    tool(TOOL_FILL);
+    canvas_click(5, 5);
+    (void) canvas_shows(5, 5, BLACK);
+    if (save_as_type("C:\\F1.BMP", TYPE_MONO) && stored("C:\\F1.BMP", 100, 100, &bits) == BLACK &&
+        bits == 1) {
+        checks |= APP_MSPAINT_FORMATS_MONO;
+    }
+    if (canvas_shows(100, 100, BLACK) && canvas_shows(5, 5, BLACK)) {
+        checks |= APP_MSPAINT_FORMATS_KEPT;
+    }
+    if (through_box(ID_FILE_OPEN, "Open", "C:\\F16.BMP") && titled("f16") &&
+        canvas_shows(100, 100, RED)) {
+        checks |= APP_MSPAINT_FORMATS_OPENED;
+    }
+}
+
+/*
+ * A bar hidden or shown: sent without settling first, which picks colours in
+ * the colour box, as it may be hidden; nothing is pending from the pointer.
+ */
+static void toggle(unsigned int id)
+{
+    (void) SendMessageA(paint, WM_COMMAND, id, 0);
+    pump(SETTLE_MS);
+}
+
+/* Whether a window of Paint's by its bar's id and its own shows. */
+static int bar_shows(int bar, int id)
+{
+    return IsWindowVisible(GetDlgItem(GetDlgItem(paint, bar), id));
+}
+
+/*
+ * The picture red; the colour box hidden and shown again, its square for
+ * the left button red at once; the tool box and the status bar hidden and
+ * shown again; the picture magnified, its thumbnail, shown with it or then,
+ * showing red at once;
+ * View Bitmap showing the picture at the screen's corner until a click; and
+ * Custom Zoom's box up and closed.
+ */
+static void use_view(void)
+{
+    void *thumbnail;
+    RECT view;
+    int hidden;
+
+    swatch(SWATCH_RED);
+    tool(TOOL_FILL);
+    canvas_click(5, 5);
+    (void) canvas_shows(5, 5, RED);
+
+    toggle(ID_VIEW_COLOR_BOX);
+    hidden = !bar_shows(BAR_COLORS, COLORS);
+    toggle(ID_VIEW_COLOR_BOX);
+    if (hidden && bar_shows(BAR_COLORS, COLORS) && colour_box_shows(RED, 5000)) {
+        checks |= APP_MSPAINT_VIEW_COLORS;
+    }
+    toggle(ID_VIEW_TOOL_BOX);
+    hidden = !bar_shows(BAR_TOOLS, TOOLS);
+    toggle(ID_VIEW_TOOL_BOX);
+    if (hidden && bar_shows(BAR_TOOLS, TOOLS)) {
+        toggle(ID_VIEW_STATUS_BAR);
+        hidden = !IsWindowVisible(GetDlgItem(paint, STATUS_BAR));
+        toggle(ID_VIEW_STATUS_BAR);
+        if (hidden && IsWindowVisible(GetDlgItem(paint, STATUS_BAR))) {
+            checks |= APP_MSPAINT_VIEW_BARS;
+        }
+    }
+
+    done(ID_VIEW_ZOOM_LARGE);
+    thumbnail = wait_window(0, "Thumbnail", ASK_MS);
+    if (thumbnail == 0) {
+        done(ID_VIEW_THUMBNAIL);
+        thumbnail = wait_window(0, "Thumbnail", WAIT_MS);
+    }
+    if (thumbnail != 0 && GetWindowRect(GetWindow(thumbnail, GW_CHILD), &view)) {
+        void *screen = GetDC(0);
+
+        if (GetPixel(screen, (int) (view.left + view.right) / 2,
+                     (int) (view.top + view.bottom) / 2) == RED) {
+            checks |= APP_MSPAINT_VIEW_THUMBNAIL;
+        }
+        (void) ReleaseDC(0, screen);
+    }
+    done(ID_VIEW_ZOOM_NORMAL);
+
+    command(ID_VIEW_BITMAP);
+    {
+        void *screen = GetDC(0);
+        int shown = GetPixel(screen, 5, 5) == RED && GetPixel(screen, 200, 200) == RED;
+
+        (void) ReleaseDC(0, screen);
+        click_at(320, 240);
+        pump(SETTLE_MS);
+        if (shown && IsWindowVisible(paint)) {
+            checks |= APP_MSPAINT_VIEW_BITMAP;
+        }
+    }
+
+    if (paint_box(ID_VIEW_ZOOM_CUSTOM, "Custom Zoom", 0, 0, 0, 0)) {
+        checks |= APP_MSPAINT_VIEW_ZOOM;
+    }
+}
+
 static int asked_for(const char *word)
 {
     const char *line = GetCommandLineA();
@@ -791,6 +1054,10 @@ void mainCRTStartup(void)
             use_files();
         } else if (asked_for("/edit")) {
             use_edit();
+        } else if (asked_for("/formats")) {
+            use_formats();
+        } else if (asked_for("/view")) {
+            use_view();
         }
         settle();
         (void) PostMessageA(paint, WM_CLOSE, 0, 0);

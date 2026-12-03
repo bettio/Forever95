@@ -241,6 +241,8 @@
 #define GUI_MSPAINT_TOOLS_SUITE "gui.mspaint_tools"
 #define GUI_MSPAINT_FILES_SUITE "gui.mspaint_files"
 #define GUI_MSPAINT_EDIT_SUITE "gui.mspaint_edit"
+#define GUI_MSPAINT_FORMATS_SUITE "gui.mspaint_formats"
+#define GUI_MSPAINT_VIEW_SUITE "gui.mspaint_view"
 #define GUI_DESTROY_FAMILY_SUITE "gui.destroy_family"
 #define GUI_PLACEMENT_SUITE "gui.placement"
 #define GUI_DIB_RLE_SUITE "gui.dib_rle"
@@ -4821,6 +4823,40 @@ static void run_gui_mspaint_edit_checks(const SuiteContext *context)
         {"edit_attributes", APP_MSPAINT_EDIT_ATTRIBUTES},
         {"edit_colors", APP_MSPAINT_EDIT_COLORS},
         {"edit_zoomed", APP_MSPAINT_EDIT_ZOOMED},
+        {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
+    };
+
+    run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),
+                      2, false);
+}
+
+static void run_gui_mspaint_formats_checks(const SuiteContext *context)
+{
+    static const AppCheck mspaint_checks[] = {
+        {"mspaint_started", APP_MSPAINT_USE_STARTED},
+        {"formats_24", APP_MSPAINT_FORMATS_24},
+        {"formats_256", APP_MSPAINT_FORMATS_256},
+        {"formats_16", APP_MSPAINT_FORMATS_16},
+        {"formats_mono", APP_MSPAINT_FORMATS_MONO},
+        {"formats_kept", APP_MSPAINT_FORMATS_KEPT},
+        {"formats_opened", APP_MSPAINT_FORMATS_OPENED},
+        {"formats_palette", APP_MSPAINT_FORMATS_PALETTE},
+        {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
+    };
+
+    run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),
+                      2, false);
+}
+
+static void run_gui_mspaint_view_checks(const SuiteContext *context)
+{
+    static const AppCheck mspaint_checks[] = {
+        {"mspaint_started", APP_MSPAINT_USE_STARTED},
+        {"view_colors", APP_MSPAINT_VIEW_COLORS},
+        {"view_bars", APP_MSPAINT_VIEW_BARS},
+        {"view_thumbnail", APP_MSPAINT_VIEW_THUMBNAIL},
+        {"view_bitmap", APP_MSPAINT_VIEW_BITMAP},
+        {"view_zoom", APP_MSPAINT_VIEW_ZOOM},
         {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
     };
 
@@ -11119,6 +11155,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_mspaint_files_checks(context);
     } else if (strcmp(name, GUI_MSPAINT_EDIT_SUITE) == 0) {
         run_gui_mspaint_edit_checks(context);
+    } else if (strcmp(name, GUI_MSPAINT_FORMATS_SUITE) == 0) {
+        run_gui_mspaint_formats_checks(context);
+    } else if (strcmp(name, GUI_MSPAINT_VIEW_SUITE) == 0) {
+        run_gui_mspaint_view_checks(context);
     } else if (strcmp(name, GUI_DESTROY_FAMILY_SUITE) == 0) {
         run_gui_destroy_family_checks(context);
     } else if (strcmp(name, GUI_PLACEMENT_SUITE) == 0) {

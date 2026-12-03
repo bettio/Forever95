@@ -196,8 +196,9 @@
 #define APP_OLE_DIALOGS_CANCELLED 0x0002
 
 /*
- * gui.mspaint_tools, gui.mspaint_files and gui.mspaint_edit: Paint used, its
- * pictures read back (ADR-251). Each role's bits follow the two they share.
+ * gui.mspaint_tools, gui.mspaint_files, gui.mspaint_edit and the roles after
+ * them: Paint used, its pictures read back (ADR-251). Each role's bits follow
+ * the two they share.
  */
 #define APP_MSPAINT_USE_STARTED 0x0001
 #define APP_MSPAINT_USE_CLOSED 0x0002
@@ -220,6 +221,18 @@
 #define APP_MSPAINT_EDIT_ATTRIBUTES 0x0100
 #define APP_MSPAINT_EDIT_COLORS 0x0200
 #define APP_MSPAINT_EDIT_ZOOMED 0x0400
+#define APP_MSPAINT_FORMATS_24 0x0004
+#define APP_MSPAINT_FORMATS_256 0x0008
+#define APP_MSPAINT_FORMATS_16 0x0010
+#define APP_MSPAINT_FORMATS_MONO 0x0020
+#define APP_MSPAINT_FORMATS_KEPT 0x0040
+#define APP_MSPAINT_FORMATS_OPENED 0x0080
+#define APP_MSPAINT_FORMATS_PALETTE 0x0100
+#define APP_MSPAINT_VIEW_COLORS 0x0004
+#define APP_MSPAINT_VIEW_BARS 0x0008
+#define APP_MSPAINT_VIEW_THUMBNAIL 0x0010
+#define APP_MSPAINT_VIEW_BITMAP 0x0020
+#define APP_MSPAINT_VIEW_ZOOM 0x0040
 
 /* gui.destroy_family: a child destroyed from its parent's WM_DESTROY. */
 #define APP_GUI_FAMILY_INSIDE 0x0001
