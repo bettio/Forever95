@@ -2271,6 +2271,11 @@
 #define APP_SAVED_BITS_STALE_ABOVE 0x0800
 #define APP_SAVED_BITS_STALE_CARRIED 0x1000
 
+/* gui.edit_hollow: an edit its parent answers with the hollow brush fills nothing. */
+#define APP_GUI_HOLLOW_SINGLE 0x0001
+#define APP_GUI_HOLLOW_MULTI 0x0002
+#define APP_GUI_HOLLOW_BRUSH 0x0004
+
 /* gui.box_face: a box's face round a dozen controls, joined to fit a visible region. */
 #define APP_GUI_BOX_FACE_ENDED 0x0001
 #define APP_GUI_BOX_FACE_GAP 0x0002

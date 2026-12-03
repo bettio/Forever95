@@ -43,6 +43,25 @@ bool user32_brush_color(uint32_t brush, GfxColor *color_out)
     return true;
 }
 
+/*
+ * A hollow brush fills nothing: an edit its parent answers so shows what
+ * lies under it, as Paint's text tool asks for transparent text
+ * (PROVISIONAL: no probe answered WM_CTLCOLOREDIT with one).
+ */
+User32Fill user32_control_fill(uint32_t brush, uint32_t system_index)
+{
+    User32Fill fill = {gui_system_color(system_index), false};
+    GuiGdiObject object;
+
+    if (user32_brush_color(brush, &fill.color)) {
+        return fill;
+    }
+    fill.hollow = gui_gdi_find(&user32_desktop()->gdi, brush, &object) &&
+                  object.kind == GuiGdiBrush && !object.visible;
+
+    return fill;
+}
+
 /* Every piece of what is visible of the DC's window, in screen coordinates, filled. */
 static void fill_screen(const GuiDc *dc, RECT area, GfxColor color)
 {

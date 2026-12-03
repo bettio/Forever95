@@ -13746,6 +13746,33 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # An edit whose parent answers WM_CTLCOLOREDIT with the hollow brush fills
+    # nothing, single-line and multi-line, and still writes its text.
+    forever95_build_pe_fixture(
+        NAME app_gui_edit_hollow
+        SOURCE app_gui_edit_hollow.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_edit_hollow.def gdi32_edit_hollow.def
+        PROFILE minimal
+        OUT_VARIABLE gui_edit_hollow_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.edit_hollow
+        ALSO_CPU 486
+        APP "${gui_edit_hollow_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.edit_hollow"
+            "CHECK: gui_hollow_single PASS"
+            "CHECK: gui_hollow_multi PASS"
+            "CHECK: gui_hollow_brush PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A box laid out as our Save As box, over a red window: its face round a
     # dozen controls is painted whole, the gaps between them included.
     forever95_build_pe_fixture(

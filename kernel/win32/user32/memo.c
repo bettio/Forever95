@@ -273,21 +273,17 @@ static void notify(const GuiCall *call, uint32_t hwnd, uint32_t code)
     }
 }
 
-/* The brush the parent answers WM_CTLCOLOREDIT with, as a colour. */
-static GfxColor ask_colours(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
+/* The brush the parent answers WM_CTLCOLOREDIT with, as what the box fills itself with. */
+static User32Fill ask_colours(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 {
     const GuiWindow *window = user32_window(hwnd);
     uint32_t brush = 0;
-    GfxColor fill;
 
     if (window != NULL && window->parent != 0) {
         user32_send(call, window->parent, WM_CTLCOLOREDIT, hdc, hwnd, &brush);
     }
-    if (!user32_brush_color(brush, &fill)) {
-        fill = gui_system_color(GUI_COLOR_WINDOW);
-    }
 
-    return fill;
+    return user32_control_fill(brush, GUI_COLOR_WINDOW);
 }
 
 /* The caret where its index is, or parked when that is out of view. */
@@ -392,7 +388,7 @@ static void draw(const GuiCall *call, uint32_t hwnd, uint32_t hdc, bool whole)
     const GuiWindow *window = user32_window(hwnd);
     const Memo *memo = memo_of(hwnd);
     bool blank = whole && window != NULL && memo != NULL && blank_below(window, memo);
-    GfxColor fill = ask_colours(call, hwnd, hdc);
+    User32Fill fill = ask_colours(call, hwnd, hdc);
 
     if (blank) {
         (void) ask_colours(call, hwnd, hdc);
@@ -425,7 +421,9 @@ static void draw(const GuiCall *call, uint32_t hwnd, uint32_t hdc, bool whole)
     gui_region_intersect(&lines, screen);
 
     user32_draw_begin(&visible);
-    gui_paint_fill(surface, &visible, window->client, fill);
+    if (!fill.hollow) {
+        gui_paint_fill(surface, &visible, window->client, fill.color);
+    }
     user32_edit_draw_border(surface, &visible, window);
     if (gui_text_line_at(&memo->text, &layout, memo->first_line, &line) == memo->first_line) {
         for (uint32_t row = 0; row < shown; row++) {

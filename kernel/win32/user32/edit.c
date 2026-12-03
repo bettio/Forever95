@@ -133,22 +133,18 @@ static void notify(const GuiCall *call, uint32_t hwnd, uint32_t code)
  * String box, its value's name read-only; the SDK's account for a disabled
  * one, PROVISIONAL).
  */
-static GfxColor ask_colours(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
+static User32Fill ask_colours(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 {
     const GuiWindow *window = user32_window(hwnd);
     bool inert = window != NULL && (window->style & (ES_READONLY | WS_DISABLED)) != 0;
     uint32_t brush = 0;
-    GfxColor fill;
 
     if (window != NULL && window->parent != 0) {
         user32_send(call, window->parent, inert ? WM_CTLCOLORSTATIC : WM_CTLCOLOREDIT, hdc, hwnd,
                     &brush);
     }
-    if (!user32_brush_color(brush, &fill)) {
-        fill = gui_system_color(inert ? GUI_COLOR_BTNFACE : GUI_COLOR_WINDOW);
-    }
 
-    return fill;
+    return user32_control_fill(brush, inert ? GUI_COLOR_BTNFACE : GUI_COLOR_WINDOW);
 }
 
 /* The selection shows while the box has the focus, or always with ES_NOHIDESEL. */
@@ -164,7 +160,7 @@ static bool selection_shows(uint32_t hwnd, const GuiWindow *window)
  * selection is drawn: what turns selected is written in the highlight
  * colours, which need nothing from the parent.
  */
-static void draw_runs(uint32_t hwnd, uint32_t hdc, GfxColor fill, bool whole)
+static void draw_runs(uint32_t hwnd, uint32_t hdc, User32Fill fill, bool whole)
 {
     const GuiWindow *window = user32_window(hwnd);
     const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
@@ -186,7 +182,9 @@ static void draw_runs(uint32_t hwnd, uint32_t hdc, GfxColor fill, bool whole)
     user32_visible(window, dc->clip, &visible);
     user32_draw_begin(&visible);
     if (whole) {
-        gui_paint_fill(surface, &visible, window->client, fill);
+        if (!fill.hollow) {
+            gui_paint_fill(surface, &visible, window->client, fill.color);
+        }
         user32_edit_draw_border(surface, &visible, window);
         gui_paint_text(surface, &visible, x, y, &face, window->title, length, dc->text_color, NULL);
     }
@@ -234,7 +232,7 @@ static void paint(const GuiCall *call, uint32_t hwnd)
     if (hdc != 0) {
         const GuiWindow *window = user32_window(hwnd);
         uint32_t asks = 2;
-        GfxColor fill = gui_system_color(GUI_COLOR_WINDOW);
+        User32Fill fill = {gui_system_color(GUI_COLOR_WINDOW), false};
 
         /*
          * The colours are asked for once for the background, then once for
@@ -738,7 +736,7 @@ static uint32_t on_set_selection(const GuiCall *call, uint32_t hwnd, uint32_t st
         return TRUE;
     }
 
-    GfxColor fill = gui_system_color(GUI_COLOR_WINDOW);
+    User32Fill fill = {gui_system_color(GUI_COLOR_WINDOW), false};
 
     for (uint32_t ask = 0; ask < asks; ask++) {
         fill = ask_colours(call, hwnd, hdc);

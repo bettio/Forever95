@@ -1798,6 +1798,19 @@ uint32_t user32_edit_context_menu(const GuiCall *call, uint32_t hwnd, uint32_t l
  */
 bool user32_brush_color(uint32_t brush, GfxColor *color_out);
 
+/*
+ * What a control fills its client with, as its parent answered WM_CTLCOLOR*:
+ * the brush's colour, the system colour that stands for no brush, or
+ * nothing at all for a hollow brush.
+ */
+typedef struct
+{
+    GfxColor color;
+    bool hollow;
+} User32Fill;
+
+User32Fill user32_control_fill(uint32_t brush, uint32_t system_index);
+
 /* The arrow's cursor handle, as LoadCursorA(NULL, IDC_ARROW) answers it. */
 uint32_t user32_arrow_cursor(void);
 
