@@ -67,7 +67,7 @@ static void fill_screen(const GuiDc *dc, RECT area, GfxColor color)
                           color);
         }
     }
-    user32_dc_end(dc, &visible);
+    user32_dc_end(dc, &visible, area);
 }
 
 /* A hatch or pattern brush a program made, which a fill lays as PatBlt would. */
@@ -165,7 +165,7 @@ static BOOL draw_shape(shape_kind_t kind, DWORD hdc, RECT *lprc, uint32_t first,
                     worked = true;
                 }
             }
-            user32_dc_end(dc, &visible);
+            user32_dc_end(dc, &visible, screen);
         }
         /* With nothing drawn the figure is still worked out, for its answer and rectangle. */
         if (!worked) {
@@ -475,7 +475,7 @@ static void draw_text_lines(const GuiDc *dc, const GfxFace *face, const GuiDrawT
         paint_laid(surface, part, face, laid, gui_dc_screen_x(dc, rect.left),
                    gui_dc_screen_y(dc, rect.top), dc->text_color, background);
     }
-    user32_dc_end(dc, &visible);
+    user32_dc_end(dc, &visible, limit);
 }
 
 /* A control's text and what it is laid out as, apart from DrawTextA's. */
@@ -866,7 +866,7 @@ static void outline_screen(const GuiDc *dc, outline_kind_t kind, RECT area, GfxC
             }
         }
     }
-    user32_dc_end(dc, &visible);
+    user32_dc_end(dc, &visible, area);
 }
 
 /*

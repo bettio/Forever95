@@ -804,6 +804,21 @@ void user32_on_settled(bool (*hook)(void));
  */
 uint32_t user32_visible_windows(void);
 
+/*
+ * What keeping DIB sections in step with their owners' bytes has cost since
+ * the last reset: the read-ins that copied anything, and the rows copied in
+ * and written back. The test kernel's checks read it (ADR-253).
+ */
+typedef struct
+{
+    uint32_t reads;
+    uint32_t rows_read;
+    uint32_t rows_written;
+} User32SectionStats;
+
+const User32SectionStats *user32_section_stats(void);
+void user32_section_stats_reset(void);
+
 /**
  * @brief Post WM_CLOSE to every visible top-level window of a process that
  *        no other window owns

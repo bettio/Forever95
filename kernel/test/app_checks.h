@@ -1421,6 +1421,14 @@
 #define APP_GUI_GDIS_ENUM_FONTS 0x0200
 #define APP_GUI_GDIS_FILL_SECTION 0x0400
 
+/* gui.section and gui.section_cost, one bit per check the DIB section program makes (ADR-253). */
+#define APP_GUI_SECTION_STACK_BALANCE 0x0001
+#define APP_GUI_SECTION_WHITE 0x0002
+#define APP_GUI_SECTION_LINES 0x0004
+#define APP_GUI_SECTION_SET 0x0008
+#define APP_GUI_SECTION_SEEN 0x0010
+#define APP_GUI_SECTION_SWEEP 0x0020
+
 /* gui.metafile, one bit per check the program of metafiles in memory makes (ADR-250). */
 #define APP_GUI_META_STACK_BALANCE 0x0001
 #define APP_GUI_META_RECORDED 0x0002

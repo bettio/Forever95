@@ -384,6 +384,8 @@
 #define GUI_PALETTE_SUITE "gui.palette"
 #define GUI_GDI_PAINT_SUITE "gui.gdi_paint"
 #define GUI_GDI_STATE_SUITE "gui.gdi_state"
+#define GUI_SECTION_SUITE "gui.section"
+#define GUI_SECTION_COST_SUITE "gui.section_cost"
 #define GUI_METAFILE_SUITE "gui.metafile"
 #define GUI_GRAY_SUITE "gui.gray"
 #define GUI_HIDE_RULES_SUITE "gui.hide_rules"
@@ -8903,6 +8905,24 @@ static const StatusCheck gui_gdi_state_checks[] = {
 
 #define GUI_GDI_STATE_CHECKS_LEN (sizeof(gui_gdi_state_checks) / sizeof(gui_gdi_state_checks[0]))
 
+static const StatusCheck gui_section_checks[] = {
+    {"gui_section_stack_balance", APP_GUI_SECTION_STACK_BALANCE},
+    {"gui_section_sweep", APP_GUI_SECTION_SWEEP},
+};
+
+#define GUI_SECTION_CHECKS_LEN (sizeof(gui_section_checks) / sizeof(gui_section_checks[0]))
+
+static const StatusCheck gui_section_cost_checks[] = {
+    {"gui_section_stack_balance", APP_GUI_SECTION_STACK_BALANCE},
+    {"gui_section_white", APP_GUI_SECTION_WHITE},
+    {"gui_section_lines", APP_GUI_SECTION_LINES},
+    {"gui_section_set", APP_GUI_SECTION_SET},
+    {"gui_section_seen", APP_GUI_SECTION_SEEN},
+};
+
+#define GUI_SECTION_COST_CHECKS_LEN                                                                \
+    (sizeof(gui_section_cost_checks) / sizeof(gui_section_cost_checks[0]))
+
 static const StatusCheck gui_metafile_checks[] = {
     {"gui_meta_stack_balance", APP_GUI_META_STACK_BALANCE},
     {"gui_meta_recorded", APP_GUI_META_RECORDED},
@@ -9069,6 +9089,30 @@ static void run_gui_status_checks(const SuiteContext *context, const StatusCheck
     }
 
     qemu_test_check("gui_released", gui_nothing_live());
+}
+
+/*
+ * The DIB section program's fixed run, and what reading the section in and
+ * writing it back cost: a call that draws a few pixels writes back the rows
+ * it drew, not the whole picture (ADR-253). Before, the run wrote back about
+ * 5,300 rows.
+ */
+static void run_gui_section_cost(const SuiteContext *context)
+{
+    user32_section_stats_reset();
+    run_gui_status_checks(context, gui_section_cost_checks, GUI_SECTION_COST_CHECKS_LEN);
+
+    const User32SectionStats *stats = user32_section_stats();
+
+    serial_write("DEBUG: section reads=");
+    serial_write_dec(stats->reads);
+    serial_write(" rows_read=");
+    serial_write_dec(stats->rows_read);
+    serial_write(" rows_written=");
+    serial_write_dec(stats->rows_written);
+    serial_putc('\n');
+    qemu_test_check("gui_section_writes_drawn",
+                    stats->rows_written != 0 && stats->rows_written <= 1000U);
 }
 
 /*
@@ -11215,6 +11259,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_metafile_checks, GUI_METAFILE_CHECKS_LEN);
     } else if (strcmp(name, GUI_GDI_STATE_SUITE) == 0) {
         run_gui_status_checks(context, gui_gdi_state_checks, GUI_GDI_STATE_CHECKS_LEN);
+    } else if (strcmp(name, GUI_SECTION_SUITE) == 0) {
+        run_gui_status_checks(context, gui_section_checks, GUI_SECTION_CHECKS_LEN);
+    } else if (strcmp(name, GUI_SECTION_COST_SUITE) == 0) {
+        run_gui_section_cost(context);
     } else if (strcmp(name, GUI_GRAY_SUITE) == 0) {
         run_gui_status_checks(context, gui_gray_checks, GUI_GRAY_CHECKS_LEN);
     } else if (strcmp(name, GUI_HIDE_RULES_SUITE) == 0) {

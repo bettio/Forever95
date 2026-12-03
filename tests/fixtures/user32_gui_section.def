@@ -1,0 +1,12 @@
+LIBRARY USER32.dll
+EXPORTS
+GetDC@4
+ReleaseDC@8
+FillRect@12
+FrameRect@12
+InvertRect@8
+DrawFocusRect@8
+DrawEdge@16
+DrawTextA@20
+LoadIconA@8
+DrawIconEx@36

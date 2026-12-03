@@ -13379,6 +13379,55 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # ADR-253: Paint's picture, a DIB section, kept in step with its bytes at
+    # less cost: every drawing call's pixels in the bytes, compared whole with
+    # a bitmap of the screen's depth; and a fixed run whose rows read and
+    # written the test kernel counts.
+    forever95_build_pe_fixture(
+        NAME app_gui_section
+        SOURCE app_gui_section.c
+        DEF kernel32_gui_section.def
+        LIBRARIES user32_gui_section.def gdi32_gui_section.def
+        PROFILE minimal
+        OUT_VARIABLE gui_section_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.section
+        APP "${gui_section_fixture}"
+        LABELS "gui;gfx;win32"
+        TIMEOUT 60
+        EXPECT
+            "TEST_BEGIN: gui.section"
+            "CHECK: gui_section_stack_balance PASS"
+            "CHECK: gui_section_sweep PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    forever95_add_qemu_test(
+        NAME gui.section_cost
+        APP "${gui_section_fixture}"
+        ARGS "/cost"
+        LABELS "gui;gfx;win32"
+        TIMEOUT 60
+        EXPECT
+            "TEST_BEGIN: gui.section_cost"
+            "CHECK: gui_section_stack_balance PASS"
+            "CHECK: gui_section_white PASS"
+            "CHECK: gui_section_lines PASS"
+            "CHECK: gui_section_set PASS"
+            "CHECK: gui_section_seen PASS"
+            "CHECK: gui_section_writes_drawn PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # ADR-250: metafiles in memory, as MFC30 makes one when Paint copies: what
     # a metafile DC records, enumerated, played, copied and played record by
     # record.

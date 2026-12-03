@@ -1212,8 +1212,9 @@ static BOOL draw_icon(const GuiCall *call, DWORD hdc, LONG x, LONG y, DWORD icon
     }
     int32_t left = gui_dc_screen_x(dc, x);
     int32_t top = gui_dc_screen_y(dc, y);
+    RECT area = {left, top, left + (int32_t) width, top + (int32_t) height};
 
-    user32_dc_drawing(dc, (RECT) {left, top, left + (int32_t) width, top + (int32_t) height});
+    user32_dc_drawing(dc, area);
     if (surface == NULL || !user32_dc_visible(dc, dc->clip, &visible)) {
         return TRUE;
     }
@@ -1235,7 +1236,7 @@ static BOOL draw_icon(const GuiCall *call, DWORD hdc, LONG x, LONG y, DWORD icon
                           grounded ? &ground : NULL, mono);
         }
     }
-    user32_dc_end(dc, &visible);
+    user32_dc_end(dc, &visible, area);
 
     return TRUE;
 }

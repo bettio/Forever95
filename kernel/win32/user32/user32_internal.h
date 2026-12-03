@@ -849,11 +849,13 @@ void user32_region_offset(uint32_t region, int32_t dx, int32_t dy);
 /*
  * Where a DC draws: the screen, or a memory DC's bitmap. The pair around a
  * drawing brackets the cursor and carets on the screen, and pulls and
- * settles a memory DC's bitmap.
+ * settles a memory DC's bitmap: what the drawing reached of it, @p drawn
+ * (the area user32_dc_drawing is told, in the same coordinates), is all
+ * that is stored back (ADR-253).
  */
 GfxSurface *user32_dc_surface(const GuiDc *dc);
 void user32_dc_begin(const GuiDc *dc, const GuiRegion *region);
-void user32_dc_end(const GuiDc *dc, const GuiRegion *region);
+void user32_dc_end(const GuiDc *dc, const GuiRegion *region, RECT drawn);
 void user32_dc_read_begin(const GuiDc *dc, const GuiRegion *region);
 void user32_dc_read_end(const GuiDc *dc);
 

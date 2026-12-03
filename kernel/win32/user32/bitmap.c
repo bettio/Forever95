@@ -65,6 +65,18 @@ static bool held_read;
 /* What user32_dc_surface answers for a memory DC, valid until the next call. */
 static GfxSurface dc_surface;
 
+static User32SectionStats section_stats;
+
+const User32SectionStats *user32_section_stats(void)
+{
+    return &section_stats;
+}
+
+void user32_section_stats_reset(void)
+{
+    memset(&section_stats, 0, sizeof(section_stats));
+}
+
 static bool bitmap_of(uint32_t bitmap, GuiGdiObject *object_out)
 {
     return gui_gdi_find(&user32_desktop()->gdi, bitmap, object_out) &&
@@ -208,6 +220,7 @@ void user32_bitmap_pull(uint32_t bitmap)
     if (stride > ROW_BYTES) {
         return;
     }
+    section_stats.reads++;
     irq_window_enter();
     for (uint32_t y = 0; y < info->height; y++) {
         uint32_t scan = info->section_height < 0 ? y : info->height - 1U - y;
@@ -217,6 +230,7 @@ void user32_bitmap_pull(uint32_t bitmap)
             break;
         }
         gfx_row_read_run(row_buffer, 0, info->width, &format, gfx_surface_row(&surface, y));
+        section_stats.rows_read++;
     }
     irq_window_leave();
 }
@@ -299,6 +313,7 @@ void user32_bitmap_settle(uint32_t bitmap, GfxRect rect)
         if (!process_copy_out(bytes, row_buffer, stride)) {
             break;
         }
+        section_stats.rows_written++;
     }
     irq_window_leave();
 }
@@ -401,14 +416,14 @@ void user32_dc_begin(const GuiDc *dc, const GuiRegion *region)
     user32_bitmap_pull(dc->bitmap);
 }
 
-void user32_dc_end(const GuiDc *dc, const GuiRegion *region)
+void user32_dc_end(const GuiDc *dc, const GuiRegion *region, RECT drawn)
 {
     if (!dc->memory) {
         user32_draw_end();
         return;
     }
 
-    RECT bounds = gui_region_bounds(region);
+    RECT bounds = gui_rect_intersect(gui_region_bounds(region), drawn);
 
     user32_bitmap_settle(dc->bitmap,
                          gfx_rect(bounds.left, bounds.top, bounds.right, bounds.bottom));

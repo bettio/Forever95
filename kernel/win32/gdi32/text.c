@@ -142,6 +142,28 @@ static const int32_t *added_space(const GuiDc *dc, const GfxFace *face, uint32_t
  * eo, ec, edx, enull). Only where the DC may draw and no window above covers
  * it (ADR-076).
  */
+/*
+ * Every pixel a run of text can reach from its cell's top left: its width, an
+ * italic's lean and a bold's overhang past it, the strike's height. A run
+ * whose characters were placed one by one may go back on itself: all of the
+ * DC's clip, then.
+ */
+static RECT text_reach(const GuiDc *dc, const GfxFace *face, int32_t x, int32_t y, uint32_t length,
+                       const int32_t *dx)
+{
+    int32_t left = gui_dc_screen_x(dc, x);
+    int32_t top = gui_dc_screen_y(dc, y);
+    int32_t height = gfx_face_height(face);
+    int32_t lean = gfx_face_overhang(face) + height;
+
+    if (dx != NULL) {
+        return dc->clip;
+    }
+
+    return (RECT) {left - lean, top - 1, left + gfx_text_width(face, text, length, NULL) + lean + 1,
+                   top + height + 1};
+}
+
 static void text_out(GuiDc *dc, int32_t x, int32_t y, uint32_t options, const RECT *rect,
                      uint32_t length, const int32_t *dx)
 {
@@ -168,7 +190,7 @@ static void text_out(GuiDc *dc, int32_t x, int32_t y, uint32_t options, const RE
             while ((part = user32_parts_next(&parts)) != NULL) {
                 gui_paint_fill(surface, part, fill, dc->background_color);
             }
-            user32_dc_end(dc, &visible);
+            user32_dc_end(dc, &visible, fill);
         }
     }
     if (rect != NULL && (options & ETO_CLIPPED) != 0) {
@@ -189,7 +211,7 @@ static void text_out(GuiDc *dc, int32_t x, int32_t y, uint32_t options, const RE
             gui_paint_text_face(surface, part, gui_dc_screen_x(dc, x), gui_dc_screen_y(dc, y),
                                 &face, text, length, dx, dc->text_color, background);
         }
-        user32_dc_end(dc, &visible);
+        user32_dc_end(dc, &visible, text_reach(dc, &face, x, y, length, dx));
     }
 }
 

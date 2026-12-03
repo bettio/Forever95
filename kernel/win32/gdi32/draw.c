@@ -77,6 +77,21 @@ static GfxShapeStyle style_of(const GuiDc *dc)
 }
 
 /*
+ * Every pixel a shape can reach: its box in order (a line's runs from its
+ * start to its end, either way), and its pen's width around it.
+ */
+static RECT reach_of(const Shape *shape)
+{
+    int32_t pen = (int32_t) shape->style.pen_width + 1;
+    int32_t left = shape->box.left < shape->box.right ? shape->box.left : shape->box.right;
+    int32_t right = shape->box.left < shape->box.right ? shape->box.right : shape->box.left;
+    int32_t top = shape->box.top < shape->box.bottom ? shape->box.top : shape->box.bottom;
+    int32_t bottom = shape->box.top < shape->box.bottom ? shape->box.bottom : shape->box.top;
+
+    return (RECT) {left - pen, top - pen, right + pen + 1, bottom + pen + 1};
+}
+
+/*
  * What is visible of the DC's window at this moment, as every drawing call
  * clips to, and what its clip allows of it.
  */
@@ -130,7 +145,7 @@ static void draw(const GuiDc *dc, const Shape *shape)
             }
         }
     }
-    user32_dc_end(dc, &visible);
+    user32_dc_end(dc, &visible, reach_of(shape));
 }
 
 /* The position moves to the end even when the pen draws nothing. */
