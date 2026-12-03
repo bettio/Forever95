@@ -398,6 +398,7 @@
 #define USER_MENU_CASCADE_SUITE "user.menu_cascade"
 #define USER_MENU_SENDS_SUITE "user.menu_sends"
 #define GUI_CLIP_PAINT_SUITE "gui.clip_paint"
+#define GUI_BOX_FACE_SUITE "gui.box_face"
 #define GUI_CLICK_SCREENDUMP_SUITE "gui.click_screendump"
 #define GUI_CLICK_ACTIVATE_SUITE "gui.click_activate"
 #define GUI_CLICK_ACTIVATE_SCREENDUMP_SUITE "gui.click_activate_screendump"
@@ -9019,6 +9020,15 @@ static const StatusCheck gui_clip_paint_checks[] = {
 
 #define GUI_CLIP_PAINT_CHECKS_LEN (sizeof(gui_clip_paint_checks) / sizeof(gui_clip_paint_checks[0]))
 
+static const StatusCheck gui_box_face_checks[] = {
+    {"gui_box_face_ended", APP_GUI_BOX_FACE_ENDED},
+    {"gui_box_face_gap", APP_GUI_BOX_FACE_GAP},
+    {"gui_box_face_right", APP_GUI_BOX_FACE_RIGHT},
+    {"gui_box_face_left", APP_GUI_BOX_FACE_LEFT},
+};
+
+#define GUI_BOX_FACE_CHECKS_LEN (sizeof(gui_box_face_checks) / sizeof(gui_box_face_checks[0]))
+
 static const StatusCheck gui_menu_timers_checks[] = {
     {"gui_menu_timers_inside", APP_GUI_MENU_TIMERS_INSIDE},
     {"gui_menu_timers_idle", APP_GUI_MENU_TIMERS_IDLE},
@@ -11299,6 +11309,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, user_menu_sends_checks, USER_MENU_SENDS_CHECKS_LEN);
     } else if (strcmp(name, GUI_CLIP_PAINT_SUITE) == 0) {
         run_gui_status_checks(context, gui_clip_paint_checks, GUI_CLIP_PAINT_CHECKS_LEN);
+    } else if (strcmp(name, GUI_BOX_FACE_SUITE) == 0) {
+        run_gui_status_checks(context, gui_box_face_checks, GUI_BOX_FACE_CHECKS_LEN);
     } else if (strcmp(name, GUI_CLICK_ACTIVATE_SUITE) == 0) {
         run_gui_click_activate_checks(context, false);
     } else if (strcmp(name, GUI_CLICK_ACTIVATE_SCREENDUMP_SUITE) == 0) {

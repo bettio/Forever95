@@ -13746,6 +13746,34 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A box laid out as our Save As box, over a red window: its face round a
+    # dozen controls is painted whole, the gaps between them included.
+    forever95_build_pe_fixture(
+        NAME app_gui_box_face
+        SOURCE app_gui_box_face.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_box_face.def gdi32_box_face.def
+        PROFILE minimal
+        OUT_VARIABLE gui_box_face_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.box_face
+        ALSO_CPU 486
+        APP "${gui_box_face_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.box_face"
+            "CHECK: gui_box_face_ended PASS"
+            "CHECK: gui_box_face_gap PASS"
+            "CHECK: gui_box_face_right PASS"
+            "CHECK: gui_box_face_left PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A popup menu's loop hands the program its timers while it runs, and a
     # timer chooses an item with the keyboard from inside TrackPopupMenu.
     forever95_build_pe_fixture(

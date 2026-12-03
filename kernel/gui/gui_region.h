@@ -20,7 +20,8 @@ extern "C" {
  * A visible region: the part of a window no window above it covers, as a
  * list of rectangles that never overlap. It is what drawing is clipped to,
  * so it must never claim a pixel it does not own. When a subtraction would
- * need more rectangles than there is room for, the pieces that do not fit
+ * need more rectangles than there is room for, the pieces kept so far are
+ * joined where two make one rectangle, and the pieces that still do not fit
  * are dropped: the region shrinks, it never widens (documents/01 A10,
  * documents/08). What was dropped is counted, so a test can see it happen.
  *

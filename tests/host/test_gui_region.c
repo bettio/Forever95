@@ -124,6 +124,48 @@ static void test_fragmented(void)
     host_expect("but still holds something", kept > 0);
 }
 
+/*
+ * Our Save As box as Paint shows it, on the screen: its face round its ten
+ * visible controls, cut in the order they sit in, takes more pieces than a
+ * region holds until they are joined. Every pixel of the face stays, the
+ * gaps beside the file name and to the right of the list and the buttons
+ * among them, and no control's.
+ */
+static void test_box_face(void)
+{
+    static const RECT controls[] = {
+        {14, 100, 76, 113},   {78, 95, 285, 117},  {9, 123, 417, 261},  {11, 272, 65, 285},
+        {84, 269, 317, 289},  {11, 298, 80, 311},  {84, 295, 317, 316}, {336, 269, 411, 292},
+        {336, 298, 411, 321}, {285, 93, 408, 121},
+    };
+    RECT client = {3, 90, 423, 329};
+    GuiRegion region;
+    bool whole = true;
+
+    gui_region_init(&region, client);
+    for (uint32_t index = 0; index < sizeof(controls) / sizeof(controls[0]); index++) {
+        gui_region_subtract(&region, controls[index]);
+    }
+    for (int32_t y = client.top; y < client.bottom; y++) {
+        for (int32_t x = client.left; x < client.right; x++) {
+            bool under = false;
+
+            for (uint32_t index = 0; index < sizeof(controls) / sizeof(controls[0]); index++) {
+                RECT control = controls[index];
+
+                under = under || (x >= control.left && x < control.right && y >= control.top &&
+                                  y < control.bottom);
+            }
+            whole = whole && gui_region_contains(&region, x, y) == !under;
+        }
+    }
+
+    host_expect("the face round the controls, nothing dropped", region.dropped == 0);
+    host_expect("every pixel of the face and none of a control's", whole);
+    host_expect("the gap beside the file name", gui_region_contains(&region, 320, 275));
+    host_expect("its pieces never overlap", !rects_overlap(&region));
+}
+
 static bool same(RECT rect, int32_t left, int32_t top, int32_t right, int32_t bottom)
 {
     return rect.left == left && rect.top == top && rect.right == right && rect.bottom == bottom;
@@ -191,6 +233,7 @@ void test_gui_region(void)
     test_rects();
     test_subtract();
     test_fragmented();
+    test_box_face();
     test_rect_subtract();
     test_add();
 }

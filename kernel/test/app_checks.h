@@ -2271,4 +2271,10 @@
 #define APP_SAVED_BITS_STALE_ABOVE 0x0800
 #define APP_SAVED_BITS_STALE_CARRIED 0x1000
 
+/* gui.box_face: a box's face round a dozen controls, joined to fit a visible region. */
+#define APP_GUI_BOX_FACE_ENDED 0x0001
+#define APP_GUI_BOX_FACE_GAP 0x0002
+#define APP_GUI_BOX_FACE_RIGHT 0x0004
+#define APP_GUI_BOX_FACE_LEFT 0x0008
+
 #endif /* _APP_CHECKS_H_ */

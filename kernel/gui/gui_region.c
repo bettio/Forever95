@@ -126,10 +126,57 @@ void gui_region_intersect(GuiRegion *region, RECT rect)
     region->count = kept;
 }
 
+/* Whether two pieces make one rectangle: side by side in one band, or one over the other. */
+static bool joined(RECT a, RECT b, RECT *out)
+{
+    if (a.top == b.top && a.bottom == b.bottom && (a.right == b.left || b.right == a.left)) {
+        *out = (RECT) {a.left < b.left ? a.left : b.left, a.top,
+                       a.right > b.right ? a.right : b.right, a.bottom};
+        return true;
+    }
+    if (a.left == b.left && a.right == b.right && (a.bottom == b.top || b.bottom == a.top)) {
+        *out = (RECT) {a.left, a.top < b.top ? a.top : b.top, a.right,
+                       a.bottom > b.bottom ? a.bottom : b.bottom};
+        return true;
+    }
+
+    return false;
+}
+
+/* The same pixels in fewer pieces: every two that make one rectangle made one. */
+static void coalesce(RECT *pieces, uint32_t *count)
+{
+    bool merged = true;
+
+    while (merged) {
+        merged = false;
+        for (uint32_t first = 0; first < *count && !merged; first++) {
+            for (uint32_t second = first + 1; second < *count && !merged; second++) {
+                RECT both;
+
+                if (joined(pieces[first], pieces[second], &both)) {
+                    pieces[first] = both;
+                    pieces[second] = pieces[--*count];
+                    merged = true;
+                }
+            }
+        }
+    }
+}
+
+/*
+ * A piece kept, or dropped when even the pieces kept so far, joined where
+ * they can be, leave no room: a dialog's face round a dozen controls needs
+ * more than its room only as the cuts leave it (Paint's Save As box, its
+ * gaps unpainted until its pieces were joined).
+ */
 static void keep(RECT *pieces, uint32_t *count, uint32_t capacity, uint32_t *dropped, RECT piece)
 {
     if (gui_rect_is_empty(piece)) {
         return;
+    }
+    if (*count == capacity) {
+        coalesce(pieces, count);
     }
     if (*count == capacity) {
         (*dropped)++;
