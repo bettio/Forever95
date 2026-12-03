@@ -41,6 +41,8 @@ yourself.
 | `MSVCRT20.DLL` | Windows 95, `C:\WINDOWS\SYSTEM` | `local/sys/MSVCRT20.DLL` |
 | `TASKMAN.EXE` | Windows 95, `C:\WINDOWS` | `local/apps/TASKMAN.EXE` |
 | `REGEDIT.EXE` | Windows 95, `C:\WINDOWS` | `local/apps/REGEDIT.EXE` |
+| `MSPAINT.EXE` | Windows 95, `C:\Program Files\Accessories` | `local/apps/MSPAINT.EXE` |
+| `MFC30.DLL`, `MFCO30.DLL`, `MFCANS32.DLL`, `MFCUIA32.DLL` | Windows 95, `C:\WINDOWS\SYSTEM` | `local/sys/` |
 | `WINMINE.EXE`, `FREECELL.EXE`, `SOL.EXE`, `CARDS.DLL` | Windows NT 4.0, `C:\WINNT\SYSTEM32` | `local/apps/nt4/` |
 | `winrar200.exe` | WinRAR 2.00's installer (RARLAB, 1996) | `local/apps/archivers/dl/winrar200.exe` |
 | `C01ML.EXE` and 13 more, listed in `cmake/HistoricalBinaries.cmake` | W95T programs that Visual C++ 2.0 linked with its C runtime, which is Microsoft's. A rebuild differs in its time stamp, so only a copy of the captured files will do | `local/apps/w95t/` |
@@ -50,7 +52,10 @@ under the name they import, `MSVCRT.DLL`. Windows 95's own `COMCTL32.DLL`
 (4.70) is loaded unchanged by the tests of the common controls, and its
 `MSVCRT20.DLL` by the test of C03MD, the one W95T program built against that
 C runtime. Windows 95's Task Manager, `TASKMAN.EXE`, and its Registry Editor,
-`REGEDIT.EXE`, run unchanged with that `COMCTL32.DLL`, which they import. WinRAR 2.00's installer installs WinRAR
+`REGEDIT.EXE`, run unchanged with that `COMCTL32.DLL`, which they import. Windows 95's Paint,
+`MSPAINT.EXE`, runs unchanged with the four DLLs of MFC 3.0 it was built with and that
+`MSVCRT20.DLL`; the OLE DLLs and `WINSPOOL.DRV` it reaches through them are Forever95's own
+(`programs/`). WinRAR 2.00's installer installs WinRAR
 into `C:\WinRAR` on the shell's image, from its Start menu. Names are upper
 case but the installer's, which keeps the name it is distributed under. Take
 only the files you need: an image is built for each program whose files are
@@ -72,6 +77,10 @@ mcopy -n -i $W95 ::/WINDOWS/CALC.EXE ::/WINDOWS/NOTEPAD.EXE local/
 mcopy -n -i $W95 ::/WINDOWS/SYSTEM/MSVCRT40.DLL ::/WINDOWS/SYSTEM/COMCTL32.DLL local/sys/
 mcopy -n -i $W95 ::/WINDOWS/SYSTEM/MSVCRT20.DLL local/sys/
 mcopy -n -i $W95 ::/WINDOWS/TASKMAN.EXE ::/WINDOWS/REGEDIT.EXE local/apps/
+mcopy -n -i $W95 "::/Program Files/Accessories/MSPAINT.EXE" local/apps/
+for f in MFC30.DLL MFCO30.DLL MFCANS32.DLL MFCUIA32.DLL; do
+    mcopy -n -i $W95 ::/WINDOWS/SYSTEM/$f local/sys/
+done
 
 NT4=winnt4.img@@32256
 for f in WINMINE.EXE FREECELL.EXE SOL.EXE CARDS.DLL; do
@@ -91,6 +100,11 @@ cab2e499b7ca8b3afc1901b6647dc39f5f98d33a100d10e14db72363e8c37997  MSVCRT40.DLL
 4b3b86420b99341d00b2e55c6273f54e40595978c0c671c8d2f9430a075634ee  MSVCRT20.DLL
 3bd6d97b7df988e52fccc0e66cabeb16b6c84cbbe1bcf6fd935ca0109d926b63  TASKMAN.EXE
 a8411f1d924e7535ae4fffe7aec05947439c0c64653044e03131f29a3e666ade  REGEDIT.EXE
+86fc83f836b745566df3c509b7210f1201e2b6bb2e09367260e7cdc800186d55  MSPAINT.EXE
+4adcdda8035a13b8a942c8d6d65709707e1c36033006c25b7352ff0f9cbe9d82  MFC30.DLL
+51f197a23106b3ebac9c3f1d08336dde95b1280ee571b412338fc5efdffe99ed  MFCO30.DLL
+5f996964faa7fa750b07f32c11f40546a2d9130d82cdfcb3b3d5455017b88685  MFCANS32.DLL
+8a6ba8b4eb27f3f4072ce8b98718597700c8843921886a0d18e4746ed1f5e37d  MFCUIA32.DLL
 aa265efd40fe8ebfa74aa9fa216d1de759acb959948ceb25326f5ab33f3ccc99  winrar200.exe
 cdee67d4fa86aa54fec0d15f48534b163986b522e0cb825995abedd085bccf9f  WINMINE.EXE
 1ce59d35ba547c1f42b941edb5ddb6d7a4370e6ab0dd98ae23a1d983f87eb8b0  FREECELL.EXE
@@ -98,7 +112,8 @@ cdee67d4fa86aa54fec0d15f48534b163986b522e0cb825995abedd085bccf9f  WINMINE.EXE
 7b11db2e994b4a548d8e2e9420d2a9e62bab3838dff413f5c1675d422128d372  CARDS.DLL
 ```
 
-COMCTL32.DLL, MSVCRT20.DLL, TASKMAN.EXE, REGEDIT.EXE and winrar200.exe are the exceptions:
+COMCTL32.DLL, MSVCRT20.DLL, TASKMAN.EXE, REGEDIT.EXE, MSPAINT.EXE, the four MFC DLLs and
+winrar200.exe are the exceptions:
 their tests are held to those bytes, and with any others configuring warns and
 leaves them out.
 
@@ -107,7 +122,7 @@ leaves them out.
 ```sh
 . ./tools/env.sh
 cmake --preset dev-gui
-for name in calc notepad winmine freecell solitaire gallery console shell; do
+for name in calc notepad winmine freecell solitaire gallery mspaint console shell; do
     cmake --build build-dev-gui --target tests/hand.$name.iso tests/hand.$name.img
 done
 ```
@@ -126,6 +141,9 @@ memory, and every boot starts from that copy again. The build writes the `.img` 
 disk changes: keep the copy you use elsewhere, as you would the ISO. `hand.notepad` opens
 `C:\README.TXT` on it: change it and save it with File, Save. `hand.gallery` is a gallery of the
 common controls, one of this project's own test programs, run with Windows 95's `COMCTL32.DLL`.
+`hand.mspaint` is Windows 95's Paint over MFC 3.0's DLLs and Forever95's OLE: draw, copy and
+paste, and save and open pictures as `.BMP` files on C: through Forever95's own Open and Save As
+boxes.
 `hand.shell` carries all of those programs that were found at once, with `SHELL.EXE`, Forever95's
 own shell (`programs/`), in place of a program: a taskbar that stays above every window, with a
 Start menu that starts them, each shown with its own icon, a button for each window, which brings
@@ -145,7 +163,9 @@ close every program and start the shell again. Windows 95's Registry Editor, `RE
 `C:\WINDOWS` too, started by typing `regedit` in the Start menu's Run box: it shows and edits the
 registry, exports and imports `.REG` files through Forever95's own Open and Save boxes, and
 finds, as Windows 95 does with no network, no computer to connect to and no printer to print
-on. Each program or DLL started from a drive is named
+on. Paint is in `C:\Program Files\Accessories`, as Windows 95 installs it, with its MFC DLLs in
+`C:\WINDOWS\SYSTEM`, and in the Start menu's Accessories beside Calculator and Notepad. Each
+program or DLL started from a drive is named
 in the kernel's log, which init's console window shows, as a `LOADED:` line with its path. Shut
 Down, at the bottom of the Start menu, ends the shell, and init then asks as it does when a
 program ends.

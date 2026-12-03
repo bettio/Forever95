@@ -7491,6 +7491,16 @@ if(FOREVER95_GUI)
         set(mspaint_system_files ${mspaint_libraries} "${FOREVER95_COMDLG32_LIBRARY}")
     endif()
 
+    # Windows 95's Paint over MFC 3.0's DLLs and our OLE DLLs, every one a
+    # module, as GALLERY's image carries COMCTL32 (local copies only).
+    if(mspaint_ready)
+        forever95_add_hand_image(
+            NAME hand.mspaint
+            APP "${mspaint_exe}"
+            LIBRARIES ${mspaint_libraries}
+            INIT)
+    endif()
+
     # SHELL.EXE as the shell of an image that carries every program the
     # others carry one at a time (ADR-186), so that they can be tried
     # together, each in a folder of its C: as Windows 95 keeps them, and
@@ -7544,6 +7554,22 @@ if(FOREVER95_GUI)
             get_filename_component(library_name "${library}" NAME)
             string(TOUPPER "${library_name}" library_name)
             string(APPEND shell_disk_entries "file GAMES\\${library_name} ${library}\n")
+            list(APPEND shell_disk_files "${library}")
+        endforeach()
+    endif()
+    # Paint in C:\Program Files\Accessories as Windows 95 installs it, its
+    # shortcut beside Calculator's and Notepad's, MFC's DLLs and ours in SYSTEM.
+    if(mspaint_ready)
+        string(APPEND shell_links "link \"${programs_folder}\\Accessories\\Paint.lnk\" "
+            "\"Program Files\\Accessories\\MSPAINT.EXE\"\n")
+        string(APPEND shell_disk_entries "dir \"Program Files\"\n"
+            "dir \"Program Files\\Accessories\"\n"
+            "file \"Program Files\\Accessories\\MSPAINT.EXE\" ${mspaint_exe}\n")
+        list(APPEND shell_disk_files "${mspaint_exe}")
+        foreach(library IN LISTS mspaint_libraries)
+            get_filename_component(library_name "${library}" NAME)
+            string(TOUPPER "${library_name}" library_name)
+            string(APPEND shell_disk_entries "file WINDOWS\\SYSTEM\\${library_name} ${library}\n")
             list(APPEND shell_disk_files "${library}")
         endforeach()
     endif()
