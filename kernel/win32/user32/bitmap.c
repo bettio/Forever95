@@ -58,6 +58,10 @@ static uint32_t default_pixel;
 
 static uint8_t row_buffer[ROW_BYTES];
 
+/* The bitmap a call holds, and whether its bytes were read in since it took hold. */
+static uint32_t held_bitmap;
+static bool held_read;
+
 /* What user32_dc_surface answers for a memory DC, valid until the next call. */
 static GfxSurface dc_surface;
 
@@ -183,6 +187,13 @@ void user32_bitmap_pull(uint32_t bitmap)
     GfxSurface surface;
     Win32Process *process = process_current();
 
+    if (bitmap != 0 && bitmap == held_bitmap) {
+        if (held_read) {
+            return;
+        }
+        held_read = true;
+    }
+
     if (!bitmap_of(bitmap, &object) || !object.bitmap.section || process == NULL ||
         store_of(bitmap)->owner_pid != process_id(process) ||
         !user32_bitmap_surface(bitmap, &surface)) {
@@ -210,6 +221,23 @@ void user32_bitmap_pull(uint32_t bitmap)
         }
     }
     irq_window_leave();
+}
+
+/*
+ * Each read is the whole picture: a fill of all of a 640x480 DIB section
+ * read it once a row, 480 times, and took about 20 s under QEMU, with
+ * nothing else running.
+ */
+void user32_bitmap_hold(uint32_t bitmap)
+{
+    held_bitmap = bitmap;
+    held_read = false;
+}
+
+void user32_bitmap_release(void)
+{
+    held_bitmap = 0;
+    held_read = false;
 }
 
 /*

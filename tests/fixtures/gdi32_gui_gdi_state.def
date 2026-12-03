@@ -29,3 +29,9 @@ SetTextJustification@12
 SetMapperFlags@8
 Escape@20
 EnumFontFamiliesExA@20
+CreateDIBSection@24
+CreateSolidBrush@4
+GetStockObject@4
+ExtFloodFill@20
+CreatePolygonRgn@12
+FillRgn@12

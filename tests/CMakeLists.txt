@@ -13349,6 +13349,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME gui.gdi_state
         APP "${gui_gdi_state_fixture}"
         LABELS "gui;gfx;win32"
+        TIMEOUT 30
         EXPECT
             "TEST_BEGIN: gui.gdi_state"
             "CHECK: gui_gdis_stack_balance PASS"
@@ -13361,6 +13362,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_gdis_justification PASS"
             "CHECK: gui_gdis_mapper_escape PASS"
             "CHECK: gui_gdis_enum_fonts PASS"
+            "CHECK: gui_gdis_fill_section PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

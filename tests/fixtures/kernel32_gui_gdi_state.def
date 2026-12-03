@@ -3,3 +3,4 @@ EXPORTS
 GetLastError@0
 SetLastError@4
 ExitProcess@4
+GetTickCount@0

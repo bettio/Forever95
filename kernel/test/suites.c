@@ -8877,6 +8877,7 @@ static const StatusCheck gui_gdi_state_checks[] = {
     {"gui_gdis_justification", APP_GUI_GDIS_JUSTIFICATION},
     {"gui_gdis_mapper_escape", APP_GUI_GDIS_MAPPER_ESCAPE},
     {"gui_gdis_enum_fonts", APP_GUI_GDIS_ENUM_FONTS},
+    {"gui_gdis_fill_section", APP_GUI_GDIS_FILL_SECTION},
 };
 
 #define GUI_GDI_STATE_CHECKS_LEN (sizeof(gui_gdi_state_checks) / sizeof(gui_gdi_state_checks[0]))

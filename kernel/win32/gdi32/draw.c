@@ -617,6 +617,7 @@ BOOL WINAPI g32_ExtFloodFill(DWORD hdc, LONG nXStart, LONG nYStart, DWORD crColo
             flood.waiting = (FloodSpan *) (memory + ((bits + 7U) & ~7U));
             flood.found = flood.waiting + FLOOD_SPANS;
 
+            user32_bitmap_hold(dc->memory ? dc->bitmap : 0U);
             user32_dc_read_begin(dc, &visible);
             if (flood_takes(&flood, x, y)) {
                 flood_walk(&flood, x, y);
@@ -630,6 +631,7 @@ BOOL WINAPI g32_ExtFloodFill(DWORD hdc, LONG nXStart, LONG nYStart, DWORD crColo
                 gdi32_fill_with_brush(dc, (RECT) {span.left, span.y, span.right + 1, span.y + 1},
                                       dc->brush);
             }
+            user32_bitmap_release();
             phys_release_range(space->allocator, range);
         }
     }

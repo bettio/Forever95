@@ -9,8 +9,9 @@
  *
  * GDI32's pens, arcs, state and font calls MFC and Paint import that GDI here
  * lacked (ADR-250): what each answers and, where it draws, the pixels it
- * leaves in a memory DC. The rules no probe measured yet are PROVISIONAL.
- * It reports through its exit status (ADR-029).
+ * leaves in a memory DC; and a fill of Paint's picture, a DIB section, in
+ * good time. The rules no probe measured yet are PROVISIONAL. It reports
+ * through its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -27,6 +28,21 @@ typedef struct
     long cx;
     long cy;
 } SIZE;
+
+typedef struct
+{
+    unsigned long biSize;
+    long biWidth;
+    long biHeight;
+    unsigned short biPlanes;
+    unsigned short biBitCount;
+    unsigned long biCompression;
+    unsigned long biSizeImage;
+    long biXPelsPerMeter;
+    long biYPelsPerMeter;
+    unsigned long biClrUsed;
+    unsigned long biClrImportant;
+} BITMAPINFOHEADER;
 
 typedef struct
 {
@@ -84,7 +100,25 @@ __declspec(dllimport) int __stdcall Escape(void *hdc, int nEscape, int cbInput, 
 __declspec(dllimport) int __stdcall EnumFontFamiliesExA(void *hdc, const void *lpLogfont, void *proc,
                                                         long lParam, unsigned long dwFlags);
 
+__declspec(dllimport) void *__stdcall CreateDIBSection(void *hdc, const BITMAPINFOHEADER *pbmi,
+                                                       unsigned int iUsage, void **ppvBits,
+                                                       void *hSection, unsigned long dwOffset);
+__declspec(dllimport) void *__stdcall CreateSolidBrush(unsigned long crColor);
+__declspec(dllimport) void *__stdcall GetStockObject(int fnObject);
+__declspec(dllimport) int __stdcall ExtFloodFill(void *hdc, int nXStart, int nYStart,
+                                                 unsigned long crColor, unsigned int fuFillType);
+__declspec(dllimport) void *__stdcall CreatePolygonRgn(const POINT *lppt, int cPoints,
+                                                       int fnPolyFillMode);
+__declspec(dllimport) int __stdcall FillRgn(void *hdc, void *hrgn, void *hbr);
+__declspec(dllimport) unsigned long __stdcall GetTickCount(void);
+
 #define WHITENESS 0x00FF0062UL
+#define WHITE 0xFFFFFFUL
+#define BLACK_BRUSH 4
+#define FLOODFILLSURFACE 1
+#define ALTERNATE 1
+#define DIB_RGB_COLORS 0
+#define RGB(r, g, b) ((unsigned long) (r) | ((unsigned long) (g) << 8) | ((unsigned long) (b) << 16))
 #define BLACK 0x000000UL
 #define PS_SOLID 0UL
 #define PS_GEOMETRIC 0x00010000UL
@@ -351,9 +385,74 @@ static void check_enum_fonts(void)
     canvas_close();
 }
 
+/* A pixel of a bottom-up 640x480 24-bit DIB section, as its bytes hold it. */
+static unsigned long section_pixel(const unsigned char *bits, long x, long y)
+{
+    const unsigned char *at = bits + (479 - y) * 1920L + x * 3L;
+
+    return RGB(at[2], at[1], at[0]);
+}
+
+/*
+ * A whole 640x480 DIB section, as Paint keeps its picture, filled by
+ * ExtFloodFill, then a region over all its rows by FillRgn: each into the
+ * program's own bytes, and each well inside the five seconds allowed. The
+ * bytes are read in once a call; read once a part instead (each part
+ * reading all of them), a whole fill took about 20 s.
+ */
+static void check_fill_section(void)
+{
+    static const BITMAPINFOHEADER header = {40, 640, 480, 1, 24, 0, 0, 0, 0, 0, 0};
+    static const POINT wedge[3] = {{0, 0}, {640, 0}, {0, 480}};
+    unsigned char *bits = 0;
+    void *memory;
+    void *section;
+    void *red;
+    void *blue;
+    void *region;
+    unsigned long start;
+    unsigned long fill_ms;
+    unsigned long region_ms;
+    int filled = 0;
+    int brushed = 0;
+
+    CALL(memory = CreateCompatibleDC(screen));
+    CALL(section = CreateDIBSection(memory, &header, DIB_RGB_COLORS, (void **) &bits, 0, 0));
+    CALL(red = CreateSolidBrush(RGB(0xFF, 0, 0)));
+    CALL(blue = CreateSolidBrush(RGB(0, 0, 0xFF)));
+    CALL(region = CreatePolygonRgn(wedge, 3, ALTERNATE));
+    if (memory != 0 && section != 0 && bits != 0 && red != 0 && blue != 0 && region != 0) {
+        SelectObject(memory, section);
+        PatBlt(memory, 0, 0, 640, 480, WHITENESS);
+        SelectObject(memory, red);
+        start = GetTickCount();
+        CALL(filled = ExtFloodFill(memory, 5, 5, WHITE, FLOODFILLSURFACE));
+        fill_ms = GetTickCount() - start;
+        filled = filled && section_pixel(bits, 0, 0) == RGB(0xFF, 0, 0) &&
+                 section_pixel(bits, 639, 479) == RGB(0xFF, 0, 0);
+        start = GetTickCount();
+        CALL(brushed = FillRgn(memory, region, blue));
+        region_ms = GetTickCount() - start;
+        brushed = brushed && section_pixel(bits, 0, 0) == RGB(0, 0, 0xFF) &&
+                  section_pixel(bits, 2, 470) == RGB(0, 0, 0xFF) &&
+                  section_pixel(bits, 639, 479) == RGB(0xFF, 0, 0);
+        if (filled && brushed && fill_ms < 5000 && region_ms < 5000) {
+            checks |= APP_GUI_GDIS_FILL_SECTION;
+        }
+        SelectObject(memory, GetStockObject(BLACK_BRUSH));
+    }
+    DeleteObject(region);
+    DeleteObject(blue);
+    DeleteObject(red);
+    DeleteDC(memory);
+    DeleteObject(section);
+}
+
 void mainCRTStartup(void)
 {
     CALL(screen = GetDC(0));
+
+    check_fill_section();
 
     check_enum_fonts();
 

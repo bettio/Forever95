@@ -200,9 +200,11 @@ BOOL WINAPI g32_FillRgn(DWORD hdc, DWORD hrgn, DWORD hbr)
 
     if (dc != NULL && !dc->information && rgn != NULL &&
         gui_gdi_find(&user32_desktop()->gdi, hbr, &brush) && brush.kind == GuiGdiBrush) {
+        user32_bitmap_hold(dc->memory ? dc->bitmap : 0U);
         for (uint32_t index = 0; index < rgn->count; index++) {
             gdi32_fill_with_brush(dc, gui_dc_screen_rect(dc, rgn->rects[index]), hbr);
         }
+        user32_bitmap_release();
         filled = TRUE;
     }
 

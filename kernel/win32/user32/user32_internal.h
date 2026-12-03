@@ -717,6 +717,16 @@ GfxColor *user32_bitmap_table(uint32_t bitmap);
 void user32_bitmap_pull(uint32_t bitmap);
 void user32_bitmap_settle(uint32_t bitmap, GfxRect rect);
 
+/*
+ * Around a call that draws a bitmap in many parts, a fill's runs or a
+ * region's rectangles: a DIB section's bytes are read in once for all of
+ * them, not before each part. Nothing else runs while the call does, so the
+ * program cannot change them meanwhile; a call that runs program code must
+ * not hold.
+ */
+void user32_bitmap_hold(uint32_t bitmap);
+void user32_bitmap_release(void);
+
 /* LoadBitmapA(NULL, OBM_...): a new bitmap of the caller's, or 0 for an id that names none. */
 uint32_t user32_system_bitmap(uint32_t pid, uint32_t id);
 
