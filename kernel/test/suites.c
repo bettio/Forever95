@@ -4696,6 +4696,7 @@ static void run_gui_end_dialog_owner_checks(const SuiteContext *context)
     static const AppCheck checks[] = {
         {"end_owner_ran", APP_GUI_END_OWNER_RAN},
         {"end_owner_active", APP_GUI_END_OWNER_ACTIVE},
+        {"end_owner_box", APP_GUI_END_OWNER_BOX},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));

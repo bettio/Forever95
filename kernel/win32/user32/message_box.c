@@ -662,7 +662,18 @@ static uint32_t run_box(GuiCall *call, MessageBoxState *state, uint32_t box, uin
     if (owner != 0 && !owner_was_disabled) {
         (void) user32_enable_window(call, owner, true);
     }
-    if (user32_window(box) != NULL) {
+
+    GuiWindow *ended = user32_window(box);
+
+    /*
+     * The box ends as a dialog does: the foreground goes back to its owner
+     * even while the owner is still disabled, as MFC keeps its frame around
+     * its "Save changes?" box. Otherwise the window active before took it and
+     * rose over the owner, and hiding the owner then repainted nothing it had
+     * covered.
+     */
+    if (ended != NULL) {
+        ended->dialog_flags |= GUI_DIALOG_ENDED;
         user32_destroy_window(call, box);
     }
     memset(state, 0, sizeof(*state));

@@ -239,6 +239,7 @@
 /* gui.end_dialog_owner: a modal dialog's disabled owner active again at its end. */
 #define APP_GUI_END_OWNER_RAN 0x0001
 #define APP_GUI_END_OWNER_ACTIVE 0x0002
+#define APP_GUI_END_OWNER_BOX 0x0004
 
 /* gui.mspaint_start: Windows 95's Paint from C:, over our OLE DLLs (ADR-251). */
 #define APP_MSPAINT_STARTED 0x0001

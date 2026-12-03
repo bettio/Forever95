@@ -10,3 +10,5 @@ GetActiveWindow@0
 PostMessageA@16
 EndDialog@8
 DialogBoxIndirectParamA@20
+MessageBoxA@16
+FindWindowA@8

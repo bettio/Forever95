@@ -11280,6 +11280,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: entered"
             "CHECK: end_owner_ran PASS"
             "CHECK: end_owner_active PASS"
+            "CHECK: end_owner_box PASS"
             "TEST_RESULT: PASS"
         REJECT
             "APP: fault"
