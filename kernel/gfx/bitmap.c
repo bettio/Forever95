@@ -632,6 +632,42 @@ void gfx_row_write(uint8_t *row, uint32_t x, const GfxRowFormat *format, GfxColo
     }
 }
 
+void gfx_row_read_run(const uint8_t *row, uint32_t first, uint32_t count,
+                      const GfxRowFormat *format, GfxColor *out)
+{
+    if (format->bits == 24 || format->bits == 32) {
+        uint32_t step = format->bits / 8U;
+        const uint8_t *in = row + first * step;
+
+        for (uint32_t i = 0; i < count; i++, in += step) {
+            out[i] = (GfxColor) in[0] | ((GfxColor) in[1] << 8) | ((GfxColor) in[2] << 16);
+        }
+        return;
+    }
+    for (uint32_t i = 0; i < count; i++) {
+        out[i] = gfx_row_read(row, first + i, format);
+    }
+}
+
+void gfx_row_write_run(uint8_t *row, uint32_t first, uint32_t count, const GfxRowFormat *format,
+                       const GfxColor *colors)
+{
+    if (format->bits == 24 || format->bits == 32) {
+        uint32_t step = format->bits / 8U;
+        uint8_t *out = row + first * step;
+
+        for (uint32_t i = 0; i < count; i++, out += step) {
+            out[0] = (uint8_t) colors[i];
+            out[1] = (uint8_t) (colors[i] >> 8);
+            out[2] = (uint8_t) (colors[i] >> 16);
+        }
+        return;
+    }
+    for (uint32_t i = 0; i < count; i++) {
+        gfx_row_write(row, first + i, format, colors[i]);
+    }
+}
+
 /* The cube's red and green levels: i * 0x20, the top one pushed to 0xFF. */
 static uint32_t cube_level(uint32_t level)
 {

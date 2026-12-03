@@ -11,14 +11,26 @@
 
 #include "libk.h"
 
+#include <stdint.h>
+
+/*
+ * Copies and fills go a word at a time with the string instructions, which a
+ * 386 has: a byte at a time, reading a 640x480 picture in took most of its
+ * 37 ms under QEMU (ADR-253). The direction flag is clear between calls, as
+ * the C calling convention keeps it.
+ */
+static void copy_forward(void *dest, const void *src, size_t n)
+{
+    size_t words = n / 4U;
+    size_t bytes = n % 4U;
+
+    __asm__ volatile("rep movsl" : "+D"(dest), "+S"(src), "+c"(words) : : "memory");
+    __asm__ volatile("rep movsb" : "+D"(dest), "+S"(src), "+c"(bytes) : : "memory");
+}
+
 void *memcpy(void *dest, const void *src, size_t n)
 {
-    unsigned char *d = dest;
-    const unsigned char *s = src;
-
-    for (size_t i = 0; i < n; i++) {
-        d[i] = s[i];
-    }
+    copy_forward(dest, src, n);
 
     return dest;
 }
@@ -32,10 +44,8 @@ void *memmove(void *dest, const void *src, size_t n)
         return dest;
     }
 
-    if (d < s) {
-        for (size_t i = 0; i < n; i++) {
-            d[i] = s[i];
-        }
+    if (d < s || d >= s + n) {
+        copy_forward(dest, src, n);
     } else {
         for (size_t i = n; i > 0; i--) {
             d[i - 1] = s[i - 1];
@@ -47,11 +57,13 @@ void *memmove(void *dest, const void *src, size_t n)
 
 void *memset(void *s, int c, size_t n)
 {
-    unsigned char *p = s;
+    void *p = s;
+    uint32_t word = (uint32_t) (unsigned char) c * 0x01010101U;
+    size_t words = n / 4U;
+    size_t bytes = n % 4U;
 
-    for (size_t i = 0; i < n; i++) {
-        p[i] = (unsigned char) c;
-    }
+    __asm__ volatile("rep stosl" : "+D"(p), "+c"(words) : "a"(word) : "memory");
+    __asm__ volatile("rep stosb" : "+D"(p), "+c"(bytes) : "a"(word) : "memory");
 
     return s;
 }

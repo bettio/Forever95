@@ -873,6 +873,60 @@ static void test_rle(void)
                 !gfx_rle_decode(cut_absolute, sizeof(cut_absolute), 8, 4, 3, out, 4));
 }
 
+/*
+ * A run of a row is read and written as its pixels are one at a time, at
+ * every depth a DIB section has, from a pixel that is not the row's first.
+ */
+static void test_row_runs(void)
+{
+    static const GfxColor table[4] = {GFX_RGB(0, 0, 0), GFX_RGB(255, 255, 255), GFX_RGB(255, 0, 0),
+                                      GFX_RGB(0, 0, 255)};
+    static const GfxRowFormat formats[] = {
+        {1, table, 2, GfxFieldsNone}, {4, table, 4, GfxFieldsNone}, {8, table, 4, GfxFieldsNone},
+        {16, NULL, 0, GfxFieldsNone}, {16, NULL, 0, GfxFields555},  {16, NULL, 0, GfxFields565},
+        {24, NULL, 0, GfxFieldsNone}, {32, NULL, 0, GfxFieldsNone}, {32, NULL, 0, GfxFields888},
+    };
+    enum
+    {
+        WIDTH = 21,
+        FIRST = 3,
+        COUNT = 15
+    };
+
+    for (size_t f = 0; f < sizeof(formats) / sizeof(formats[0]); f++) {
+        const GfxRowFormat *format = &formats[f];
+        uint8_t one[WIDTH * 4];
+        uint8_t run[WIDTH * 4];
+        GfxColor colors[COUNT];
+        GfxColor read[COUNT];
+        char label[64];
+        bool same;
+
+        for (uint32_t i = 0; i < sizeof(one); i++) {
+            one[i] = (uint8_t) (i * 37U + 11U);
+        }
+        memcpy(run, one, sizeof(run));
+        for (uint32_t i = 0; i < COUNT; i++) {
+            colors[i] = GFX_RGB(i * 17U, 255U - i * 13U, i * 101U);
+            gfx_row_write(one, FIRST + i, format, colors[i]);
+        }
+        gfx_row_write_run(run, FIRST, COUNT, format, colors);
+        same = memcmp(one, run, sizeof(one)) == 0;
+
+        for (uint32_t i = 0; i < sizeof(one); i++) {
+            one[i] = (uint8_t) (i * 53U + 7U);
+        }
+        gfx_row_read_run(one, FIRST, COUNT, format, read);
+        for (uint32_t i = 0; i < COUNT; i++) {
+            same = same && read[i] == gfx_row_read(one, FIRST + i, format);
+        }
+
+        snprintf(label, sizeof(label), "row runs: %u bits, fields %u, as pixel by pixel",
+                 (unsigned) format->bits, (unsigned) format->fields);
+        host_expect(label, same);
+    }
+}
+
 void test_gfx_bitmap(void)
 {
     test_rle();
@@ -889,5 +943,6 @@ void test_gfx_bitmap(void)
     test_getdib();
     test_dib_blits();
     test_rows();
+    test_row_runs();
     test_obm();
 }

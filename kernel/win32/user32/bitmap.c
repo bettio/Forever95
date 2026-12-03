@@ -216,9 +216,7 @@ void user32_bitmap_pull(uint32_t bitmap)
         if (!process_copy_in(row_buffer, source, stride)) {
             break;
         }
-        for (uint32_t x = 0; x < info->width; x++) {
-            gfx_surface_row(&surface, y)[x] = gfx_row_read(row_buffer, x, &format);
-        }
+        gfx_row_read_run(row_buffer, 0, info->width, &format, gfx_surface_row(&surface, y));
     }
     irq_window_leave();
 }
@@ -261,16 +259,20 @@ void user32_bitmap_settle(uint32_t bitmap, GfxRect rect)
 
     const GuiGdiBitmapInfo *info = &object.bitmap;
     const GfxColor *table = user32_bitmap_table(bitmap);
+    uint32_t depth = info->section ? info->section_bpp : info->planes * info->bits;
 
-    irq_window_enter();
-    for (int32_t y = rect.top; y < rect.bottom; y++) {
-        uint32_t *row = gfx_surface_row(&surface, (uint32_t) y);
+    /* At 24 bits and more every colour is kept as it is. */
+    if (depth < 24) {
+        irq_window_enter();
+        for (int32_t y = rect.top; y < rect.bottom; y++) {
+            uint32_t *row = gfx_surface_row(&surface, (uint32_t) y);
 
-        for (int32_t x = rect.left; x < rect.right; x++) {
-            row[x] = settled(info, table, row[x]);
+            for (int32_t x = rect.left; x < rect.right; x++) {
+                row[x] = settled(info, table, row[x]);
+            }
         }
+        irq_window_leave();
     }
-    irq_window_leave();
 
     Win32Process *process = process_current();
 
@@ -292,10 +294,8 @@ void user32_bitmap_settle(uint32_t bitmap, GfxRect rect)
         if (!process_copy_in(row_buffer, bytes, stride)) {
             break;
         }
-        for (int32_t x = rect.left; x < rect.right; x++) {
-            gfx_row_write(row_buffer, (uint32_t) x, &format,
-                          gfx_surface_row(&surface, (uint32_t) y)[x]);
-        }
+        gfx_row_write_run(row_buffer, (uint32_t) rect.left, (uint32_t) (rect.right - rect.left),
+                          &format, gfx_surface_row(&surface, (uint32_t) y) + rect.left);
         if (!process_copy_out(bytes, row_buffer, stride)) {
             break;
         }

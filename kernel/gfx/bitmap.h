@@ -295,6 +295,23 @@ GfxColor gfx_row_read(const uint8_t *row, uint32_t x, const GfxRowFormat *format
 void gfx_row_write(uint8_t *row, uint32_t x, const GfxRowFormat *format, GfxColor color);
 
 /**
+ * @brief The colours of @p count pixels of a row, from pixel @p first on
+ *
+ * What gfx_row_read gives one pixel at a time, in one pass: a DIB section's
+ * rows are read whole at every GDI call on it.
+ */
+void gfx_row_read_run(const uint8_t *row, uint32_t first, uint32_t count,
+                      const GfxRowFormat *format, GfxColor *out);
+
+/**
+ * @brief Store @p count colours as the pixels of a row from @p first on
+ *
+ * What gfx_row_write does one pixel at a time, in one pass.
+ */
+void gfx_row_write_run(uint8_t *row, uint32_t first, uint32_t count, const GfxRowFormat *format,
+                       const GfxColor *colors);
+
+/**
  * @brief The table index a colour is stored as
  *
  * The colour itself when the table has it; for a black and white table, the
