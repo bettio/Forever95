@@ -167,15 +167,15 @@ __declspec(dllimport) int __stdcall IsClipboardFormatAvailable(unsigned int form
 #define BAR_COLORS 59422
 #define COLORS 59416
 
-/* The tool box's buttons, two to a row, and the colour box's swatches, two rows. */
+/* The tool box's buttons, two to a row, and the colour box's swatches, two rows, with their colours. */
 #define TOOL_FILL 1, 1
 #define TOOL_PENCIL 0, 3
 #define TOOL_LINE 0, 5
 #define TOOL_RECTANGLE 0, 6
 #define TOOL_ELLIPSE 0, 7
-#define SWATCH_BLACK 0, 0
-#define SWATCH_WHITE 0, 1
-#define SWATCH_RED 2, 1
+#define SWATCH_BLACK 0, 0, BLACK
+#define SWATCH_WHITE 0, 1, WHITE
+#define SWATCH_RED 2, 1, RED
 
 /* The boxes' controls: the file name, and Paint's own boxes' edits. */
 #define EDT1 0x0480
@@ -197,6 +197,11 @@ __declspec(dllimport) int __stdcall IsClipboardFormatAvailable(unsigned int form
 
 static void *paint;
 static unsigned long checks;
+
+/* The left button's colour, black when Paint starts. */
+static int chosen_column;
+static int chosen_row;
+static unsigned long chosen = BLACK;
 
 /* Its own queue answered while it waits, so nothing sent here waits on it. */
 static void pump(unsigned long ms)
@@ -243,20 +248,6 @@ static int gone(void *window)
     return 1;
 }
 
-/* A command that may open a box or ask: posted, so the box can be driven from here. */
-static void command(unsigned int id)
-{
-    (void) PostMessageA(paint, WM_COMMAND, id, 0);
-    pump(SETTLE_MS);
-}
-
-/* A command that opens nothing: sent, so it is done, a picture saved, when the send returns. */
-static void done(unsigned int id)
-{
-    (void) SendMessageA(paint, WM_COMMAND, id, 0);
-    pump(STEP_MS);
-}
-
 static void pointer_to(long x, long y, unsigned long buttons)
 {
     unsigned long dx = ((unsigned long) x * 65536UL + 639UL) / 640UL;
@@ -290,11 +281,77 @@ static void tool(int column, int row)
     click_at(tools.left + 18 + 25 * column, tools.top + 12 + 25 * row);
 }
 
-static void swatch(int column, int row)
+/* Until the colour box's square for the left button, at its top left, shows a colour. */
+static int colour_box_shows(unsigned long colour, unsigned long ms)
+{
+    RECT colors = rect_of(BAR_COLORS, COLORS);
+    unsigned long start = GetTickCount();
+    void *screen = GetDC(0);
+    int shown;
+
+    while (!(shown = GetPixel(screen, colors.left + 13, colors.top + 21) == colour) &&
+           GetTickCount() - start < ms) {
+        pump(STEP_MS);
+    }
+    (void) ReleaseDC(0, screen);
+
+    return shown;
+}
+
+/*
+ * A colour for the left button, picked when the colour box shows it. A
+ * swatch already chosen is not clicked: a second click on it soon after the
+ * first would be a double-click, which opens Edit Colors.
+ */
+static void swatch(int column, int row, unsigned long colour)
 {
     RECT colors = rect_of(BAR_COLORS, COLORS);
 
-    click_at(colors.left + 40 + 16 * column, colors.top + 16 + 16 * row);
+    if (!colour_box_shows(colour, 0)) {
+        click_at(colors.left + 40 + 16 * column, colors.top + 16 + 16 * row);
+        (void) colour_box_shows(colour, WAIT_MS);
+    }
+    chosen_column = column;
+    chosen_row = row;
+    chosen = colour;
+}
+
+/*
+ * Until Paint has taken every pointer event sent so far, before a command
+ * reaches it. Paint answers a sent message, and takes a posted one, before
+ * input still queued, so a fill whose button-up was still queued had Save
+ * As run inside its drag, and the picture saved white. Paint takes its input
+ * in order, so a colour picked now shows only after the events before it:
+ * another colour, then the chosen one again.
+ */
+static void settle(void)
+{
+    int column = chosen_column;
+    int row = chosen_row;
+    unsigned long colour = chosen;
+
+    if (colour == BLACK) {
+        swatch(SWATCH_WHITE);
+    } else {
+        swatch(SWATCH_BLACK);
+    }
+    swatch(column, row, colour);
+}
+
+/* A command that may open a box or ask: posted, so the box can be driven from here. */
+static void command(unsigned int id)
+{
+    settle();
+    (void) PostMessageA(paint, WM_COMMAND, id, 0);
+    pump(SETTLE_MS);
+}
+
+/* A command that opens nothing: sent, so it is done, a picture saved, when the send returns. */
+static void done(unsigned int id)
+{
+    settle();
+    (void) SendMessageA(paint, WM_COMMAND, id, 0);
+    pump(STEP_MS);
 }
 
 /* Where the picture's corner is on the screen: Paint leaves three pixels round it. */
@@ -376,6 +433,7 @@ static int through_box(unsigned int id, const char *title, const char *path)
 {
     void *box;
 
+    settle();
     (void) PostMessageA(paint, WM_COMMAND, id, 0);
     box = wait_window("#32770", title, WAIT_MS);
     if (box == 0) {
@@ -565,6 +623,7 @@ static int paint_box(unsigned int id, const char *title, int edit, const char *t
 {
     void *box;
 
+    settle();
     (void) PostMessageA(paint, WM_COMMAND, id, 0);
     box = wait_window("#32770", title, WAIT_MS);
     if (box == 0) {
@@ -678,6 +737,7 @@ static void use_edit(void)
         }
     }
 
+    settle();
     (void) PostMessageA(paint, WM_COMMAND, ID_OPTIONS_EDIT_COLORS, 0);
     colors = wait_window("#32770", "Edit Colors", WAIT_MS);
     if (colors != 0) {
@@ -732,6 +792,7 @@ void mainCRTStartup(void)
         } else if (asked_for("/edit")) {
             use_edit();
         }
+        settle();
         (void) PostMessageA(paint, WM_CLOSE, 0, 0);
         decline_saving();
     }
