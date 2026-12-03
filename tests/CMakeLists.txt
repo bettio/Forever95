@@ -12779,6 +12779,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: comdlg_title PASS"
             "CHECK: comdlg_stack_balance PASS"
             "CHECK: comdlg_no_printer PASS"
+            "CHECK: comdlg_type_keys PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

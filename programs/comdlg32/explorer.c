@@ -141,6 +141,7 @@
 #define CB_SETEXTENDEDUI 0x0155
 #define CBN_DROPDOWN 7
 #define CBN_CLOSEUP 8
+#define CBN_SELENDOK 9
 #define LB_SETITEMHEIGHT 0x01A0
 #define EM_SETSEL_ALL (-1)
 #define ODT_COMBOBOX 3
@@ -2844,10 +2845,15 @@ static BOOL WINAPI box_procedure(HWND box, UINT message, WPARAM wparam, LPARAM l
 
                 move_to(state, item->place, item->path_text);
             }
-        } else if (id == CMB1_ID && code == CBN_CLOSEUP) {
+        } else if (id == CMB1_ID && (code == CBN_CLOSEUP || code == CBN_SELENDOK)) {
             int chosen = (int) SendDlgItemMessageA(box, CMB1_ID, CB_GETCURSEL, 0, 0);
 
-            /* The type list put up on the type shown changes nothing (99K2:116-128). */
+            /*
+             * The type list put up on the type shown changes nothing (99K2:116-128); a
+             * key that moves the closed list's choice ends it chosen with CBN_SELENDOK,
+             * and no CBN_CLOSEUP comes (PROVISIONAL: run 9 measured only that
+             * CBN_SELCHANGE alone changes nothing).
+             */
             if (chosen >= 0 && chosen < state->filters && chosen != state->type_shown) {
                 state->type_shown = chosen;
                 state->caller->nFilterIndex = (DWORD) (state->custom_first ? chosen : chosen + 1);

@@ -43,11 +43,18 @@ static unsigned long structure[32];
 __declspec(dllimport) void *__stdcall GetParent(void *hWnd);
 __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
                                                  long lParam);
+__declspec(dllimport) void *__stdcall GetDlgItem(void *hDlg, int nIDDlgItem);
+__declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
+                                                 long lParam);
 
 #define WM_NOTIFY 0x004EU
 #define WM_COMMAND 0x0111U
 #define IDCANCEL 2U
 #define CDN_INITDONE ((unsigned long) -601L)
+#define CDN_TYPECHANGE ((unsigned long) -607L)
+#define WM_KEYDOWN 0x0100U
+#define VK_END 0x23U
+#define CMB1 0x0470
 #define OFN_ENABLEHOOK 0x00000020UL
 #define OFN_EXPLORER 0x00080000UL
 
@@ -79,6 +86,53 @@ static int check_cancelled(void)
     CALL(error[1] = CommDlgExtendedError());
 
     return !answer[0] && !answer[1] && error[0] == 0 && error[1] == 0;
+}
+
+/* nFilterIndex as CDN_TYPECHANGE told it, 0 while none came. */
+static unsigned long type_told;
+
+/*
+ * End moves the box's closed type list to its last type (Down would open the
+ * list: the box gives it the extended UI), then the box is cancelled: the box
+ * takes the new type as chosen, as a person picking it with the keys expects
+ * (Paint's Save As saved in the type shown before).
+ */
+static unsigned int __stdcall type_hook(void *child, unsigned int message, unsigned int wparam,
+                                        long lparam)
+{
+    (void) wparam;
+
+    if (message == WM_NOTIFY) {
+        const unsigned long *notice = (const unsigned long *) lparam;
+        void *box = GetParent(child);
+
+        if (notice[2] == CDN_INITDONE) {
+            SendMessageA(GetDlgItem(box, CMB1), WM_KEYDOWN, VK_END, 0);
+            PostMessageA(box, WM_COMMAND, IDCANCEL, 0);
+        } else if (notice[2] == CDN_TYPECHANGE) {
+            type_told = ((const unsigned long *) notice[3])[6];
+        }
+    }
+
+    return 0;
+}
+
+static int check_type_keys(void)
+{
+    static char name[260];
+    int answer;
+
+    app_fill(structure, 0, sizeof(structure));
+    structure[0] = 76;
+    structure[3] = (unsigned long) "First\0*.bmp\0Second\0*.pcx\0";
+    structure[6] = 1;
+    structure[7] = (unsigned long) name;
+    structure[8] = sizeof(name);
+    structure[13] = OFN_EXPLORER | OFN_ENABLEHOOK;
+    structure[17] = (unsigned long) type_hook;
+    CALL(answer = GetSaveFileNameA(structure));
+
+    return !answer && type_told == 2;
 }
 
 #define PD_NOWARNING 0x00000080UL
@@ -182,6 +236,9 @@ void mainCRTStartup(void)
     }
     if (check_title()) {
         bits |= APP_COMDLG_TITLE;
+    }
+    if (check_type_keys()) {
+        bits |= APP_COMDLG_TYPE_KEYS;
     }
     if (stack_balanced) {
         bits |= APP_COMDLG_STACK_BALANCE;
