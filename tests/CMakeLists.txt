@@ -13746,6 +13746,33 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A control bar hidden and shown again as MFC's RecalcLayout does it, its
+    # dock given its height back as the tool dock beside gives back the room
+    # it took: the bar is painted whole where the tool dock had been too.
+    forever95_build_pe_fixture(
+        NAME app_gui_bar_shown
+        SOURCE app_gui_bar_shown.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_bar_shown.def gdi32_bar_shown.def
+        PROFILE minimal
+        OUT_VARIABLE gui_bar_shown_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.bar_shown
+        ALSO_CPU 486
+        APP "${gui_bar_shown_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.bar_shown"
+            "CHECK: gui_bar_first PASS"
+            "CHECK: gui_bar_shown PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # An edit whose parent answers WM_CTLCOLOREDIT with the hollow brush fills
     # nothing, single-line and multi-line, and still writes its text.
     forever95_build_pe_fixture(

@@ -2271,6 +2271,10 @@
 #define APP_SAVED_BITS_STALE_ABOVE 0x0800
 #define APP_SAVED_BITS_STALE_CARRIED 0x1000
 
+/* gui.bar_shown: a control bar hidden and shown again as MFC lays its bars out. */
+#define APP_GUI_BAR_FIRST 0x0001
+#define APP_GUI_BAR_SHOWN 0x0002
+
 /* gui.edit_hollow: an edit its parent answers with the hollow brush fills nothing. */
 #define APP_GUI_HOLLOW_SINGLE 0x0001
 #define APP_GUI_HOLLOW_MULTI 0x0002

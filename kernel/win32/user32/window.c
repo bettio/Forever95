@@ -3475,6 +3475,39 @@ static void retell_children_owed(const GuiCall *call, GuiWindow *window, User32R
     }
 }
 
+/*
+ * A window whose client moved, its pixels not carried with it, left its
+ * children's pixels behind as well: each child showing owes all of itself,
+ * frame and background, where it shows now, and its own children with it,
+ * drawn now under a window drawn now that clips them (Paint's colour box,
+ * shown again in its dock as the dock came back from nothing high, was
+ * drawn only where another window's going uncovered it; PROVISIONAL: no
+ * probe moved a window with children so).
+ */
+static void owe_children_left(const GuiCall *call, GuiWindow *window, bool now,
+                              User32Repairs *repairs)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+
+    for (uint32_t depth = 0;; depth++) {
+        GuiWindow *child = gui_window_child_at(windows, window, depth);
+
+        if (child == NULL) {
+            return;
+        }
+        if (!child->visible) {
+            continue;
+        }
+        owe_frame_too(child, child->window);
+        if (child->owner_tid != call->context.tid) {
+            user32_queue_changed(child->owner_tid);
+        } else if (now) {
+            user32_repairs_add(repairs, child->hwnd);
+        }
+        owe_children_left(call, child, now && (child->style & WS_CLIPCHILDREN) != 0, repairs);
+    }
+}
+
 /* Whether a client is wider or taller than it was. */
 static bool client_grew(const GuiWindow *window, RECT old_client)
 {
@@ -4124,6 +4157,10 @@ static void make_move(const GuiCall *call, const Placement *placement, User32Rep
             carry_client(window, old_client, &shown_before);
         } else if (whole) {
             user32_invalidate(window, window->window, erases, false);
+            if (window->client.left != old_client.left || window->client.top != old_client.top) {
+                owe_children_left(call, window, !later && (window->style & WS_CLIPCHILDREN) != 0,
+                                  repairs);
+            }
         } else if (behind_first) {
             user32_invalidate(window, window->client, true, true);
         } else {
