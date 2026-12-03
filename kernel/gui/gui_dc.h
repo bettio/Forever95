@@ -81,6 +81,11 @@ typedef struct GuiDc
      * nowhere to draw (Q53GAME icdraw).
      */
     bool information;
+    /*
+     * A DC of the whole screen CreateDCA made for the display: DeleteDC's to
+     * free, as a memory DC is, where GetDC's is ReleaseDC's.
+     */
+    bool created;
     uint32_t bitmap;
     uint32_t palette;
     /* SetStretchBltMode's; BLACKONWHITE to start with (Q34BMP stretch prev=1). */

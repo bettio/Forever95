@@ -2003,6 +2003,16 @@ BOOL WINAPI u32_GetClientRect(DWORD hWnd, RECT *lpRect)
  * Q12BUTN read pixels through it). Another thread's window is refused
  * (PROVISIONAL).
  */
+uint32_t user32_screen_dc(const GuiCall *call)
+{
+    GfxSurface *surface = user32_surface();
+    GuiDc *dc = surface != NULL ? gui_dc_create(&user32_desktop()->dcs, call->context.pid,
+                                                call->context.tid, 0, 0, 0, screen_rect(surface))
+                                : NULL;
+
+    return dc != NULL ? dc->hdc : 0;
+}
+
 DWORD WINAPI u32_GetDC(DWORD hWnd)
 {
     GuiCall call;
@@ -2010,15 +2020,10 @@ DWORD WINAPI u32_GetDC(DWORD hWnd)
 
     gui_gateway_enter(&call, GuiOpGetDC);
 
-    GfxSurface *surface = user32_surface();
-
     if (hWnd != 0) {
         hdc = user32_window_dc(&call, hWnd);
-    } else if (surface != NULL) {
-        GuiDc *dc = gui_dc_create(&user32_desktop()->dcs, call.context.pid, call.context.tid, 0, 0,
-                                  0, screen_rect(surface));
-
-        hdc = dc != NULL ? dc->hdc : 0;
+    } else {
+        hdc = user32_screen_dc(&call);
     }
 
     gui_gateway_leave(&call);

@@ -1063,12 +1063,13 @@ BOOL WINAPI g32_GetDCOrgEx(DWORD hdc, POINT *lpPoint)
 }
 
 /* A memory DC goes, and its bitmap is selected nowhere any more; so does an
-   information context; any other DC stays. */
+   information context, and a display's DC CreateDCA made; any other DC stays. */
 BOOL gdi32_delete_memory_dc(const GuiCall *call, DWORD hdc)
 {
     const GuiDc *dc = gdi32_own_dc(call, hdc);
 
-    return dc != NULL && (dc->memory || dc->information) && gui_dc_free(&user32_desktop()->dcs, hdc)
+    return dc != NULL && (dc->memory || dc->information || dc->created) &&
+                   gui_dc_free(&user32_desktop()->dcs, hdc)
                ? TRUE
                : FALSE;
 }

@@ -275,6 +275,9 @@ void user32_end_paint(const GuiCall *call, uint32_t hdc);
  */
 uint32_t user32_window_dc(const GuiCall *call, uint32_t hwnd);
 
+/* A new DC of the whole screen, as GetDC(NULL) makes one; 0 when there is no screen. */
+uint32_t user32_screen_dc(const GuiCall *call);
+
 /**
  * @brief Repaint what a window leaves showing where it was
  *

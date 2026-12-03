@@ -184,19 +184,42 @@ LONG WINAPI g32_Escape(DWORD hdc, LONG nEscape, LONG cbInput, const void *lpvInD
 }
 
 /*
- * There is no printer (PROVISIONAL, until there is one): no DC can be made
- * for one, so there is none to delete, and every document call fails, as a
- * printer that stopped would make it.
+ * The display's driver makes a DC of the whole screen, as GetDC(NULL)'s,
+ * which DeleteDC frees (MFCO30 asks for one when Paint copies). There is no
+ * printer (PROVISIONAL, until there is one): no DC can be made for one, so
+ * there is none to delete, and every document call fails, as a printer that
+ * stopped would make it.
  */
 DWORD WINAPI g32_CreateDCA(const char *lpszDriver, const char *lpszDevice, const char *lpszOutput,
                            const void *lpInitData)
 {
-    (void) lpszDriver;
+    GuiCall call;
+    char driver[32];
+    DWORD made = 0;
+
     (void) lpszDevice;
     (void) lpszOutput;
     (void) lpInitData;
 
-    return 0;
+    if (lpszDriver == NULL ||
+        process_user_string(driver, sizeof(driver), lpszDriver) != UserAccessOk ||
+        libk_strcasecmp(driver, "DISPLAY") != 0) {
+        return 0;
+    }
+
+    gui_gateway_enter(&call, GuiOpGetDC);
+
+    made = user32_screen_dc(&call);
+
+    GuiDc *dc = made != 0 ? gui_dc_find(&user32_desktop()->dcs, made) : NULL;
+
+    if (dc != NULL) {
+        dc->created = true;
+    }
+
+    gui_gateway_leave(&call);
+
+    return made;
 }
 
 /*

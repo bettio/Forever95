@@ -35,3 +35,6 @@ GetStockObject@4
 ExtFloodFill@20
 CreatePolygonRgn@12
 FillRgn@12
+CreateDCA@16
+GetDeviceCaps@8
+SetPixel@16

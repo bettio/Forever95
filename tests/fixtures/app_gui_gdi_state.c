@@ -111,6 +111,11 @@ __declspec(dllimport) void *__stdcall CreatePolygonRgn(const POINT *lppt, int cP
                                                        int fnPolyFillMode);
 __declspec(dllimport) int __stdcall FillRgn(void *hdc, void *hrgn, void *hbr);
 __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
+__declspec(dllimport) void *__stdcall CreateDCA(const char *lpszDriver, const char *lpszDevice,
+                                               const char *lpszOutput, const void *lpInitData);
+__declspec(dllimport) int __stdcall GetDeviceCaps(void *hdc, int nIndex);
+__declspec(dllimport) unsigned long __stdcall SetPixel(void *hdc, int X, int Y,
+                                                       unsigned long crColor);
 
 #define WHITENESS 0x00FF0062UL
 #define WHITE 0xFFFFFFUL
@@ -385,6 +390,34 @@ static void check_enum_fonts(void)
     canvas_close();
 }
 
+#define HORZRES 8
+
+/*
+ * CreateDCA for the display makes a DC of the whole screen, which draws
+ * where the screen's own DC reads and which DeleteDC frees; for any other
+ * driver, a printer's, it makes none (there is no printer).
+ */
+static void check_display_dc(void)
+{
+    void *display;
+    void *printer;
+    int wide = 0;
+    int drawn = 0;
+    int deleted = 0;
+
+    CALL(display = CreateDCA("DISPLAY", 0, 0, 0));
+    CALL(printer = CreateDCA("WINSPOOL", "Printer", 0, 0));
+    if (display != 0) {
+        CALL(wide = GetDeviceCaps(display, HORZRES));
+        SetPixel(display, 630, 470, RGB(0xFF, 0, 0));
+        drawn = GetPixel(screen, 630, 470) == RGB(0xFF, 0, 0);
+        CALL(deleted = DeleteDC(display));
+    }
+    if (wide == 640 && drawn && deleted && printer == 0) {
+        checks |= APP_GUI_GDIS_DISPLAY_DC;
+    }
+}
+
 /* A pixel of a bottom-up 640x480 24-bit DIB section, as its bytes hold it. */
 static unsigned long section_pixel(const unsigned char *bits, long x, long y)
 {
@@ -453,6 +486,7 @@ void mainCRTStartup(void)
     CALL(screen = GetDC(0));
 
     check_fill_section();
+    check_display_dc();
 
     check_enum_fonts();
 
