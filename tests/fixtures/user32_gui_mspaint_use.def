@@ -13,4 +13,5 @@ GetWindowRect@8
 SendMessageA@16
 mouse_event@20
 IsClipboardFormatAvailable@4
-WaitForInputIdle@8
+GetDC@4
+ReleaseDC@8

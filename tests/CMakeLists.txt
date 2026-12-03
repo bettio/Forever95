@@ -7731,7 +7731,7 @@ if(FOREVER95_GUI)
             NAME app_gui_mspaint_use
             SOURCE app_gui_mspaint_use.c
             DEF kernel32_gui_mspaint_use.def
-            LIBRARIES user32_gui_mspaint_use.def
+            LIBRARIES user32_gui_mspaint_use.def gdi32_gui_mspaint_use.def
             PROFILE minimal
             GUI
             OUT_VARIABLE gui_mspaint_use_fixture)

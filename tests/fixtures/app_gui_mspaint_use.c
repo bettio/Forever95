@@ -114,8 +114,9 @@ __declspec(dllimport) void *__stdcall GetWindow(void *hWnd, unsigned int uCmd);
 __declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
 __declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
                                                  long lParam);
-__declspec(dllimport) unsigned long __stdcall WaitForInputIdle(void *hProcess,
-                                                               unsigned long dwMilliseconds);
+__declspec(dllimport) void *__stdcall GetDC(void *hWnd);
+__declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
+__declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int nXPos, int nYPos);
 __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned long dx,
                                                  unsigned long dy, unsigned long dwData,
                                                  unsigned long dwExtraInfo);
@@ -195,7 +196,6 @@ __declspec(dllimport) int __stdcall IsClipboardFormatAvailable(unsigned int form
 #define SETTLE_MS 1500UL
 
 static void *paint;
-static void *paint_process;
 static unsigned long checks;
 
 /* Its own queue answered while it waits, so nothing sent here waits on it. */
@@ -264,8 +264,6 @@ static void pointer_to(long x, long y, unsigned long buttons)
 
     mouse_event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | buttons, dx, dy, 0, 0);
     pump(STEP_MS);
-    /* Taken and handled before anything sent overtakes it. */
-    (void) WaitForInputIdle(paint_process, WAIT_MS);
 }
 
 static void click_at(long x, long y)
@@ -307,6 +305,36 @@ static void canvas_origin(long *x_out, long *y_out)
     (void) GetWindowRect(GetWindow(GetDlgItem(paint, PANE_VIEW), GW_CHILD), &image);
     *x_out = image.left + 3;
     *y_out = image.top + 3;
+}
+
+/*
+ * Until the canvas shows a colour at a picture point, or one of its eight
+ * neighbours does, on the screen: what was drawn there with the mouse is
+ * drawn before anything sent to Paint can overtake the input. The point is
+ * in the part of the picture the window shows, its first 200 pixels across.
+ */
+static int canvas_shows(long x, long y, unsigned long colour)
+{
+    unsigned long start = GetTickCount();
+    void *screen = GetDC(0);
+    long left;
+    long top;
+    int shown = 0;
+
+    canvas_origin(&left, &top);
+    do {
+        for (long dy = -1; dy <= 1 && !shown; dy++) {
+            for (long dx = -1; dx <= 1 && !shown; dx++) {
+                shown = GetPixel(screen, left + x + dx, top + y + dy) == colour;
+            }
+        }
+        if (!shown) {
+            pump(100);
+        }
+    } while (!shown && GetTickCount() - start < WAIT_MS);
+    (void) ReleaseDC(0, screen);
+
+    return shown;
 }
 
 static void canvas_click(long x, long y)
@@ -468,15 +496,20 @@ static void use_tools(void)
 
     tool(TOOL_PENCIL);
     canvas_drag(10, 10, 30, 10);
+    (void) canvas_shows(20, 10, BLACK);
     tool(TOOL_LINE);
     canvas_drag(10, 30, 60, 30);
+    (void) canvas_shows(35, 30, BLACK);
     tool(TOOL_RECTANGLE);
     canvas_drag(10, 50, 50, 80);
+    (void) canvas_shows(30, 50, BLACK);
     tool(TOOL_ELLIPSE);
     canvas_drag(70, 50, 110, 80);
+    (void) canvas_shows(90, 50, BLACK);
     swatch(SWATCH_RED);
     tool(TOOL_FILL);
     canvas_click(30, 65);
+    (void) canvas_shows(30, 65, RED);
     if (through_box(ID_FILE_SAVE_AS, "Save As", path) && sized(path, 640, 480)) {
         checks |= APP_MSPAINT_TOOLS_SAVED;
     }
@@ -506,6 +539,7 @@ static void use_files(void)
     swatch(SWATCH_RED);
     tool(TOOL_FILL);
     canvas_click(5, 5);
+    (void) canvas_shows(5, 5, RED);
     if (through_box(ID_FILE_SAVE_AS, "Save As", path) && sized(path, 640, 480) &&
         pixel(path, 0, 0) == RED && pixel(path, 639, 479) == RED) {
         checks |= APP_MSPAINT_FILES_SAVED;
@@ -577,9 +611,11 @@ static void use_edit(void)
     swatch(SWATCH_RED);
     tool(TOOL_FILL);
     canvas_click(5, 5);
+    (void) canvas_shows(5, 5, RED);
     swatch(SWATCH_BLACK);
     tool(TOOL_RECTANGLE);
     canvas_drag(20, 20, 60, 50);
+    (void) canvas_shows(40, 20, BLACK);
     done(ID_EDIT_SELECT_ALL);
     done(ID_EDIT_COPY);
     copied = picture_copied();
@@ -600,13 +636,15 @@ static void use_edit(void)
      */
     tool(TOOL_RECTANGLE);
     canvas_drag(100, 100, 140, 140);
+    (void) canvas_shows(120, 100, BLACK);
     done(ID_FILE_SAVE);
     drawn = near(path, 120, 100, BLACK);
-    canvas_drag(200, 100, 240, 140);
+    canvas_drag(150, 150, 190, 190);
+    (void) canvas_shows(170, 150, BLACK);
     done(ID_EDIT_UNDO);
     done(ID_FILE_SAVE);
-    if (drawn && near(path, 120, 100, BLACK) && pixel(path, 220, 100) == RED &&
-        pixel(path, 200, 120) == RED) {
+    if (drawn && near(path, 120, 100, BLACK) && pixel(path, 170, 150) == RED &&
+        pixel(path, 150, 170) == RED) {
         checks |= APP_MSPAINT_EDIT_UNDONE;
     }
     done(ID_IMAGE_INVERT);
@@ -619,6 +657,7 @@ static void use_edit(void)
     swatch(SWATCH_WHITE);
     tool(TOOL_RECTANGLE);
     canvas_drag(10, 10, 20, 20);
+    (void) canvas_shows(15, 10, WHITE);
     if (paint_box(ID_IMAGE_FLIP, "Flip and Rotate", 0, 0, 0, 0)) {
         done(ID_FILE_SAVE);
         if (near(path, 629, 15, WHITE) && pixel(path, 10, 15) == CYAN) {
@@ -682,7 +721,6 @@ void mainCRTStartup(void)
     if (!CreateProcessA(0, command_line, 0, 0, 0, 0, 0, 0, &startup, &started)) {
         ExitProcess(APP_CHECKS_STATUS(checks));
     }
-    paint_process = started.hProcess;
     paint = wait_window(PAINT_CLASS, 0, WAIT_MS);
     if (paint != 0) {
         checks |= APP_MSPAINT_USE_STARTED;
