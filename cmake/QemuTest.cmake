@@ -128,6 +128,12 @@ function(forever95_build_boot_image)
         string(APPEND FOREVER95_MODULE_LINE
             "    module /boot/${library_name} ${library_name}\n")
     endforeach()
+    # A GUI boot's COMDLG32.DLL, the catalog's built-in library: the word
+    # BUILTIN keeps its module apart from the boot's own (ADR-252).
+    if(FOREVER95_COMDLG32_LIBRARY)
+        string(APPEND FOREVER95_MODULE_LINE
+            "    module /boot/builtin.dll BUILTIN COMDLG32.DLL\n")
+    endif()
     configure_file("${CMAKE_SOURCE_DIR}/grub/grub.cfg.in"
         "${iso_root}/boot/grub/grub.cfg" @ONLY)
 
@@ -156,6 +162,12 @@ function(forever95_build_boot_image)
             COMMAND ${CMAKE_COMMAND} -E copy "${library}" "${iso_root}/boot/${library_name}")
         list(APPEND iso_inputs "${library}")
     endforeach()
+    if(FOREVER95_COMDLG32_LIBRARY)
+        list(APPEND copy_library_commands
+            COMMAND ${CMAKE_COMMAND} -E copy "${FOREVER95_COMDLG32_LIBRARY}"
+                    "${iso_root}/boot/builtin.dll")
+        list(APPEND iso_inputs "${FOREVER95_COMDLG32_LIBRARY}")
+    endif()
 
     add_custom_command(
         OUTPUT "${iso_file}"
@@ -407,6 +419,13 @@ function(forever95_add_qemu_test)
         foreach(library library_name IN ZIP_LISTS TEST_LIBRARIES library_names)
             string(APPEND initrd ",${library} ${library_name}")
         endforeach()
+        # The built-in library's module, as forever95_build_boot_image adds it.
+        if(FOREVER95_COMDLG32_LIBRARY)
+            if(initrd)
+                string(APPEND initrd ",")
+            endif()
+            string(APPEND initrd "${FOREVER95_COMDLG32_LIBRARY} BUILTIN COMDLG32.DLL")
+        endif()
         if(initrd)
             list(APPEND harness_args --initrd "${initrd}")
         endif()

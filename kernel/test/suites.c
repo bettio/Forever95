@@ -1589,6 +1589,26 @@ static void run_boot_objects_checks(const SuiteContext *context)
                         boot_objects_find(catalog, "lib002.dll") != NULL &&
                         boot_objects_find(catalog, "MISSING.DLL") == NULL);
     qemu_test_check("boot_objects_intact", boot_objects_intact(catalog));
+#ifdef CONFIG_GUI
+    /*
+     * A GUI boot's COMDLG32.DLL comes from its own module, kept apart from the
+     * objects in the same reservation, and the module is given back (ADR-252).
+     */
+    PhysRange builtin = {info->builtin.start, boot_module_size(&info->builtin)};
+    char builtin_name[BOOT_MODULE_NAME_SIZE];
+
+    qemu_test_check(
+        "builtin_catalogued",
+        info->has_builtin && catalog->has_builtin && builtin.size != 0 &&
+            catalog->builtin.bytes.size == builtin.size &&
+            is_range_inside(catalog->builtin.bytes, storage) &&
+            memcmp(boot_object_data(&catalog->builtin), phys_to_virt(builtin.base), builtin.size) ==
+                0 &&
+            phys_is_range_available(context->allocator, builtin) &&
+            boot_object_file_name(&catalog->builtin, builtin_name, sizeof(builtin_name)) &&
+            strcmp(builtin_name, "COMDLG32.DLL") == 0 &&
+            boot_objects_find(catalog, "COMDLG32.DLL") == NULL);
+#endif
 }
 
 static void report_pe_error(pe_error_t error)

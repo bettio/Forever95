@@ -40,6 +40,21 @@ static bool ranges_overlap(PhysRange a, PhysRange b)
     return a.size != 0 && b.size != 0 && a.base < b.base + b.size && b.base < a.base + a.size;
 }
 
+/* An object's own copy of its module, at next in the storage; returns where the next one goes. */
+static uint32_t copy_object(BootObject *object, const BootModule *module, uint32_t next)
+{
+    uint32_t size = boot_module_size(module);
+
+    memcpy(object->name, module->name, sizeof(object->name));
+    object->bytes.base = next;
+    object->bytes.size = size;
+
+    memcpy(phys_to_virt(next), phys_to_virt(module->start), size);
+    object->checksum = boot_objects_checksum(boot_object_data(object), size);
+
+    return next + align_up(size, BOOT_OBJECT_ALIGNMENT);
+}
+
 boot_objects_error_t boot_objects_build(BootObjectCatalog *catalog, const BootInfo *info,
                                         PhysAllocator *allocator, PhysRange kernel)
 {
@@ -49,6 +64,15 @@ boot_objects_error_t boot_objects_build(BootObjectCatalog *catalog, const BootIn
 
     for (size_t i = 0; i < info->modules_len; i++) {
         PhysRange module = module_range(&info->modules[i]);
+
+        if (ranges_overlap(module, kernel)) {
+            return BootObjectsKernelOverlap;
+        }
+
+        total += align_up(module.size, BOOT_OBJECT_ALIGNMENT);
+    }
+    if (info->has_builtin) {
+        PhysRange module = module_range(&info->builtin);
 
         if (ranges_overlap(module, kernel)) {
             return BootObjectsKernelOverlap;
@@ -69,14 +93,8 @@ boot_objects_error_t boot_objects_build(BootObjectCatalog *catalog, const BootIn
     for (size_t i = 0; i < info->modules_len; i++) {
         const BootModule *module = &info->modules[i];
         BootObject *object = &catalog->objects[i];
-        uint32_t size = boot_module_size(module);
 
-        memcpy(object->name, module->name, sizeof(object->name));
-        object->bytes.base = next;
-        object->bytes.size = size;
-
-        memcpy(phys_to_virt(next), phys_to_virt(module->start), size);
-        object->checksum = boot_objects_checksum(boot_object_data(object), size);
+        next = copy_object(object, module, next);
 
         if (module == application) {
             object->flags |= BOOT_OBJECT_APPLICATION;
@@ -84,11 +102,13 @@ boot_objects_error_t boot_objects_build(BootObjectCatalog *catalog, const BootIn
         if (module == input) {
             object->flags |= BOOT_OBJECT_INPUT;
         }
-
-        next += align_up(size, BOOT_OBJECT_ALIGNMENT);
     }
 
     catalog->objects_len = info->modules_len;
+    if (info->has_builtin) {
+        (void) copy_object(&catalog->builtin, &info->builtin, next);
+        catalog->has_builtin = true;
+    }
 
     /*
      * Only now, with every byte copied. A module the bootloader happened to put
@@ -102,30 +122,13 @@ boot_objects_error_t boot_objects_build(BootObjectCatalog *catalog, const BootIn
             phys_release_range(allocator, module);
         }
     }
+    if (info->has_builtin) {
+        PhysRange module = module_range(&info->builtin);
 
-    return BootObjectsOk;
-}
-
-boot_objects_error_t boot_objects_add_builtin(BootObjectCatalog *catalog, const char *name,
-                                              const uint8_t *bytes, uint32_t size,
-                                              PhysAllocator *allocator)
-{
-    BootObject *object = &catalog->builtin;
-    PhysRange range;
-    size_t length = strlen(name);
-
-    if (length >= sizeof(object->name) ||
-        phys_allocate_aligned_range(allocator, align_up(size, BOOT_OBJECT_ALIGNMENT),
-                                    STORAGE_ALIGNMENT, &range) != PhysOk) {
-        return BootObjectsNoMemory;
+        if (module.size != 0) {
+            phys_release_range(allocator, module);
+        }
     }
-    memset(object, 0, sizeof(*object));
-    memcpy(object->name, name, length + 1);
-    object->bytes.base = range.base;
-    object->bytes.size = size;
-    memcpy(phys_to_virt(range.base), bytes, size);
-    object->checksum = boot_objects_checksum(boot_object_data(object), size);
-    catalog->has_builtin = true;
 
     return BootObjectsOk;
 }

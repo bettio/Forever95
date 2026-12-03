@@ -746,6 +746,12 @@ forever95_add_qemu_test(
         "PANIC:"
         "CPU_EXCEPTION:")
 
+# A GUI boot also brings COMDLG32.DLL as the built-in library, apart from the
+# four modules counted (ADR-252).
+set(boot_objects_builtin "")
+if(FOREVER95_GUI)
+    set(boot_objects_builtin "CHECK: builtin_catalogued PASS")
+endif()
 forever95_add_qemu_test(
     NAME boot.objects
     APP "${FOREVER95_MODULE_PROBE}"
@@ -761,6 +767,7 @@ forever95_add_qemu_test(
         "CHECK: modules_released PASS"
         "CHECK: object_lookup PASS"
         "CHECK: boot_objects_intact PASS"
+        ${boot_objects_builtin}
         "TEST_RESULT: PASS"
     REJECT
         "PANIC:"
@@ -7483,7 +7490,8 @@ if(FOREVER95_GUI)
     if(mspaint_exe AND mfc30_dll AND mfco30_dll AND mfcans32_dll AND mfcuia32_dll AND
        mspaint_msvcrt20)
         set(mspaint_ready TRUE)
-        # What Paint loads from C:\WINDOWS\SYSTEM, COMDLG32.DLL apart.
+        # What Paint loads from C:\WINDOWS\SYSTEM, COMDLG32.DLL apart: every GUI
+        # boot carries that one as the built-in library (ADR-252).
         set(mspaint_libraries
             "${mfc30_dll}" "${mfco30_dll}" "${mfcans32_dll}" "${mfcuia32_dll}"
             "${mspaint_msvcrt20}" "${FOREVER95_OLE32_LIBRARY}" "${FOREVER95_OLEAUT32_LIBRARY}"
@@ -7609,7 +7617,7 @@ if(FOREVER95_GUI)
         list(APPEND shell_disk_files "${winrar_setup}")
     endif()
     # COMDLG32.DLL in its SYSTEM, as Windows 95 keeps it: the drive's copy is
-    # the one a program loads (ADR-200), whatever the kernel carries.
+    # the one a program loads (ADR-200), before the boot's built-in.
     string(APPEND shell_disk_entries
         "file WINDOWS\\SYSTEM\\COMDLG32.DLL ${FOREVER95_COMDLG32_LIBRARY}\n")
     list(APPEND shell_disk_files "${FOREVER95_COMDLG32_LIBRARY}")

@@ -37,8 +37,9 @@ if(NOT FOREVER95_GUI)
 endif()
 
 # COMDLG32.DLL, ours, in ring 3 at Windows 95's base and with its ordinals
-# (ADR-209). The kernel carries it in its image and puts it in every boot's
-# catalog, as the system DLL it replaces was in every boot. Its old-style
+# (ADR-209). Every GUI boot carries it as the catalog's built-in library, a
+# module that counts as none (ADR-252), as the system DLL it replaces was in
+# every boot. Its old-style
 # Open box draws the shell's folder and drive, and an open folder of its
 # own; its template is laid out as Windows 95's measured (86R): the
 # controls' numbers are styles, each in Windows 95's measured form once the

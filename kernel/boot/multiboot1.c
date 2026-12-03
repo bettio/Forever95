@@ -127,11 +127,14 @@ static void record_bootloader_range(BootInfo *out, uint32_t base, uint32_t size)
  * Returns false when the bootloader passed more modules than fit. The ones that
  * fit are still collected, but a module left out would surface much later as
  * a library that was never packaged, so the caller refuses the boot instead.
+ * The built-in library's module is kept apart and counts against nothing
+ * (ADR-252).
  */
 static bool collect_modules(uint32_t info_addr, BootInfo *out)
 {
     uint32_t count = read_u32(info_addr + INFO_MODULES_COUNT_OFFSET);
     uint32_t table = read_u32(info_addr + INFO_MODULES_ADDR_OFFSET);
+    bool all_kept = true;
 
     if (table == 0) {
         return true;
@@ -139,18 +142,25 @@ static bool collect_modules(uint32_t info_addr, BootInfo *out)
 
     record_bootloader_range(out, table, count * MODULE_RECORD_SIZE);
 
-    for (uint32_t i = 0; i < count && out->modules_len < BOOT_INFO_MODULES_CAPACITY; i++) {
+    for (uint32_t i = 0; i < count; i++) {
         uint32_t record = table + (i * MODULE_RECORD_SIZE);
-        BootModule *module = &out->modules[out->modules_len];
+        BootModule module;
 
-        module->start = read_u32(record + MODULE_START_OFFSET);
-        module->end = read_u32(record + MODULE_END_OFFSET);
-        copy_string(read_u32(record + MODULE_STRING_OFFSET), module->name, BOOT_MODULE_NAME_SIZE);
+        module.start = read_u32(record + MODULE_START_OFFSET);
+        module.end = read_u32(record + MODULE_END_OFFSET);
+        copy_string(read_u32(record + MODULE_STRING_OFFSET), module.name, BOOT_MODULE_NAME_SIZE);
 
-        out->modules_len++;
+        if (!out->has_builtin && boot_command_names(module.name, BOOT_BUILTIN_MODULE_WORD)) {
+            out->builtin = module;
+            out->has_builtin = true;
+        } else if (out->modules_len < BOOT_INFO_MODULES_CAPACITY) {
+            out->modules[out->modules_len++] = module;
+        } else {
+            all_kept = false;
+        }
     }
 
-    return count <= BOOT_INFO_MODULES_CAPACITY;
+    return all_kept;
 }
 
 static void collect_memory_map(uint32_t info_addr, BootInfo *out)

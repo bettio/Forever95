@@ -37,6 +37,15 @@ extern "C" {
  */
 #define BOOT_ARGUMENTS_SEPARATOR "--"
 
+/*
+ * A word on a module's command line that makes the module the library the
+ * catalog keeps apart from its objects, after them in every search: COMDLG32.DLL
+ * in a GUI build (ADR-252). It is not one of the boot's modules: it is not
+ * counted, it never makes a lone module two, and it takes no place among the
+ * 128. Its file name is the line's last name, as any module's is.
+ */
+#define BOOT_BUILTIN_MODULE_WORD "BUILTIN"
+
 /** File name the application module is expected to carry. */
 #define BOOT_APPLICATION_MODULE_NAME "APP.EXE"
 #define BOOT_INPUT_MODULE_NAME "STDIN.TXT"
@@ -107,6 +116,9 @@ typedef struct
     size_t modules_len;
     size_t bootloader_ranges_len;
     bool has_memory_map;
+    /* The first module named BOOT_BUILTIN_MODULE_WORD, kept out of modules. */
+    BootModule builtin;
+    bool has_builtin;
 #ifdef CONFIG_GUI
     BootFramebuffer framebuffer;
     bool has_framebuffer;

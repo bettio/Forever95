@@ -27,9 +27,6 @@
 #include "libk.h"
 #include "multiboot1.h"
 #include "paging.h"
-#ifdef CONFIG_GUI
-#include "comdlg32_image.h"
-#endif
 #include "panic.h"
 #include "physmap.h"
 #include "pic.h"
@@ -326,13 +323,6 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
     irq_window_enter();
     boot_objects_error_t objects = boot_objects_build(&boot->catalog, &boot->boot_info,
                                                       &boot->allocator, boot_memory_kernel_range());
-#ifdef CONFIG_GUI
-    if (objects == BootObjectsOk) {
-        objects = boot_objects_add_builtin(&boot->catalog, COMDLG32_LIBRARY_NAME, comdlg32_image,
-                                           (uint32_t) (comdlg32_image_end - comdlg32_image),
-                                           &boot->allocator);
-    }
-#endif
     irq_window_leave();
     report("boot_objects", objects == BootObjectsOk);
 
