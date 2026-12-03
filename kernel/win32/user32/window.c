@@ -2287,7 +2287,7 @@ static uint32_t lay_out_names(CreatePayload *payload, const User32Create *reques
  * refuse it (ADR-248). It may subclass the window there, as MFC does, so
  * the window's first message goes to the procedure it set. Insert-after is
  * HWND_TOP, and what the hook writes into the structure is not read back
- * (PROVISIONAL: Q100CBT in B7).
+ * (PROVISIONAL: Q100CBT).
  */
 static bool cbt_refuses(const GuiCall *call, uint32_t hwnd, const CreatePayload *creation,
                         uint32_t creation_size)

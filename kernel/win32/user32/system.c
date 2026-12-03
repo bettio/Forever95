@@ -120,7 +120,7 @@ DWORD WINAPI u32_CharUpperBuffA(char *lpsz, DWORD cchLength)
     return done;
 }
 
-/* CharUpperBuffA's rules, each byte to its small letter (PROVISIONAL: Q100USR in B7). */
+/* CharUpperBuffA's rules, each byte to its small letter (PROVISIONAL: Q100USR). */
 DWORD WINAPI u32_CharLowerBuffA(char *lpsz, DWORD cchLength)
 {
     DWORD done = 0;
@@ -161,7 +161,7 @@ BOOL WINAPI u32_CharToOemA(const char *lpszSrc, char *lpszDst)
     return convert_string(lpszSrc, lpszDst, codepage_ansi_to_oem, "CharToOemA");
 }
 
-/* CharToOemA's rules, the other way (PROVISIONAL: Q100USR in B7). */
+/* CharToOemA's rules, the other way (PROVISIONAL: Q100USR). */
 BOOL WINAPI u32_OemToCharA(const char *lpszSrc, char *lpszDst)
 {
     return convert_string(lpszSrc, lpszDst, codepage_oem_to_ansi, "OemToCharA");

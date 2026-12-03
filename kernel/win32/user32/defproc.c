@@ -485,7 +485,7 @@ BOOL WINAPI u32_TranslateMDISysAccel(DWORD hWndClient, const MSG *lpMsg)
 /*
  * ShowOwnedPopups: the popups the window owns are told it closes or opens,
  * and DefWindowProcA hides or shows them as minimizing and restoring do
- * (PROVISIONAL: Q100USR in B7).
+ * (PROVISIONAL: Q100USR).
  */
 BOOL WINAPI u32_ShowOwnedPopups(DWORD hWnd, BOOL fShow)
 {

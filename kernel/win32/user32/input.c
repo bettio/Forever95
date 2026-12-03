@@ -865,7 +865,7 @@ BOOL WINAPI u32_SetCursorPos(LONG X, LONG Y)
 /*
  * The pointer kept inside a rectangle of the screen, and moved into it at
  * once; NULL lets it go anywhere again. A rectangle that is not readable
- * answers FALSE (PROVISIONAL: Q100USR in B7).
+ * answers FALSE (PROVISIONAL: Q100USR).
  */
 BOOL WINAPI u32_ClipCursor(const RECT *lpRect)
 {

@@ -76,7 +76,7 @@ uint8_t codepage_ansi_to_oem(uint8_t byte);
 /**
  * @brief OemToCharA's byte for a 437 byte: 1252's own where it has the
  *        character, else the first 1252 byte CharToOemA makes this one from,
- *        else '?' (PROVISIONAL: Windows 95's table, Q100USR in B7)
+ *        else '?' (PROVISIONAL: Windows 95's table, Q100USR)
  */
 uint8_t codepage_oem_to_ansi(uint8_t byte);
 

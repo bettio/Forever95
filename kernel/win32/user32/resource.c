@@ -253,8 +253,8 @@ typedef struct
 
 /*
  * With no array, how many entries the table has; with one, as many as fit,
- * without the mark of the last (PROVISIONAL: Win32's documentation, Q100USR
- * in B7). A handle that names no table answers 0.
+ * without the mark of the last (PROVISIONAL: Win32's documentation, Q100USR).
+ * A handle that names no table answers 0.
  */
 LONG WINAPI u32_CopyAcceleratorTableA(DWORD hAccelSrc, void *lpAccelDst, LONG cAccelEntries)
 {

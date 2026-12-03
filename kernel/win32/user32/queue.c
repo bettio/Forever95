@@ -1231,7 +1231,7 @@ BOOL WINAPI u32_PostMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam)
  * as a window's DDE ones are. The thread's queue is made if it has none
  * yet; a thread that does not exist, or has ended, answers FALSE with
  * ERROR_INVALID_THREAD_ID (PROVISIONAL: Windows 95 refuses a thread with no
- * queue; Q100USR in B7).
+ * queue; Q100USR).
  */
 #define ERROR_INVALID_THREAD_ID 1444U
 
@@ -1276,7 +1276,7 @@ BOOL WINAPI u32_WaitMessage(void)
     return TRUE;
 }
 
-/* Queues grow as they need, so there is nothing to set (PROVISIONAL: TRUE, Q100USR in B7). */
+/* Queues grow as they need, so there is nothing to set (PROVISIONAL: TRUE, Q100USR). */
 BOOL WINAPI u32_SetMessageQueue(LONG cMessagesMax)
 {
     (void) cMessagesMax;
