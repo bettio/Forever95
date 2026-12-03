@@ -114,11 +114,11 @@ __declspec(dllimport) void *__stdcall GetWindow(void *hWnd, unsigned int uCmd);
 __declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
 __declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
                                                  long lParam);
+__declspec(dllimport) unsigned long __stdcall WaitForInputIdle(void *hProcess,
+                                                               unsigned long dwMilliseconds);
 __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned long dx,
                                                  unsigned long dy, unsigned long dwData,
                                                  unsigned long dwExtraInfo);
-__declspec(dllimport) int __stdcall OpenClipboard(void *hWndNewOwner);
-__declspec(dllimport) int __stdcall CloseClipboard(void);
 __declspec(dllimport) int __stdcall IsClipboardFormatAvailable(unsigned int format);
 
 #define PAINT_CLASS "MSPaintApp"
@@ -190,10 +190,12 @@ __declspec(dllimport) int __stdcall IsClipboardFormatAvailable(unsigned int form
 #define NO_PIXEL 0xFFFFFFFFUL
 
 #define WAIT_MS 120000UL
+#define ASK_MS 10000UL
 #define STEP_MS 60UL
 #define SETTLE_MS 1500UL
 
 static void *paint;
+static void *paint_process;
 static unsigned long checks;
 
 /* Its own queue answered while it waits, so nothing sent here waits on it. */
@@ -241,10 +243,18 @@ static int gone(void *window)
     return 1;
 }
 
+/* A command that may open a box or ask: posted, so the box can be driven from here. */
 static void command(unsigned int id)
 {
     (void) PostMessageA(paint, WM_COMMAND, id, 0);
     pump(SETTLE_MS);
+}
+
+/* A command that opens nothing: sent, so it is done, a picture saved, when the send returns. */
+static void done(unsigned int id)
+{
+    (void) SendMessageA(paint, WM_COMMAND, id, 0);
+    pump(STEP_MS);
 }
 
 static void pointer_to(long x, long y, unsigned long buttons)
@@ -254,6 +264,8 @@ static void pointer_to(long x, long y, unsigned long buttons)
 
     mouse_event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | buttons, dx, dy, 0, 0);
     pump(STEP_MS);
+    /* Taken and handled before anything sent overtakes it. */
+    (void) WaitForInputIdle(paint_process, WAIT_MS);
 }
 
 static void click_at(long x, long y)
@@ -351,10 +363,10 @@ static int through_box(unsigned int id, const char *title, const char *path)
     return 1;
 }
 
-/* Paint asking whether to save, answered No, if it asks. */
+/* Paint asking whether to save, answered No, if it asks within a while. */
 static void decline_saving(void)
 {
-    void *asked = wait_window("#32770", "Paint", 3000);
+    void *asked = wait_window("#32770", "Paint", ASK_MS);
 
     if (asked != 0) {
         (void) PostMessageA(asked, WM_COMMAND, IDNO, 0);
@@ -506,8 +518,8 @@ static void use_files(void)
     if (through_box(ID_FILE_OPEN, "Open", path) && titled("test")) {
         checks |= APP_MSPAINT_FILES_OPENED;
     }
-    command(ID_IMAGE_INVERT);
-    command(ID_FILE_SAVE);
+    done(ID_IMAGE_INVERT);
+    done(ID_FILE_SAVE);
     if (pixel(path, 0, 0) == CYAN && pixel(path, 639, 479) == CYAN) {
         checks |= APP_MSPAINT_FILES_RESAVED;
     }
@@ -539,6 +551,21 @@ static int paint_box(unsigned int id, const char *title, int edit, const char *t
     return 1;
 }
 
+/* The picture on the clipboard, as a DIB or a bitmap, once Paint has put it there. */
+static int picture_copied(void)
+{
+    unsigned long start = GetTickCount();
+
+    do {
+        if (IsClipboardFormatAvailable(CF_DIB) || IsClipboardFormatAvailable(CF_BITMAP)) {
+            return 1;
+        }
+        pump(100);
+    } while (GetTickCount() - start < WAIT_MS);
+
+    return 0;
+}
+
 /* The Edit menu's commands through OLE's clipboard, then the Image menu's, Edit Colors and Zoom. */
 static void use_edit(void)
 {
@@ -553,18 +580,16 @@ static void use_edit(void)
     swatch(SWATCH_BLACK);
     tool(TOOL_RECTANGLE);
     canvas_drag(20, 20, 60, 50);
-    command(ID_EDIT_SELECT_ALL);
-    command(ID_EDIT_COPY);
-    copied = OpenClipboard(0) &&
-             (IsClipboardFormatAvailable(CF_DIB) || IsClipboardFormatAvailable(CF_BITMAP));
-    (void) CloseClipboard();
+    done(ID_EDIT_SELECT_ALL);
+    done(ID_EDIT_COPY);
+    copied = picture_copied();
     if (copied) {
         checks |= APP_MSPAINT_EDIT_COPIED;
     }
 
     command(ID_FILE_NEW);
     decline_saving();
-    command(ID_EDIT_PASTE);
+    done(ID_EDIT_PASTE);
     if (through_box(ID_FILE_SAVE_AS, "Save As", path) && pixel(path, 5, 5) == RED &&
         near(path, 40, 20, BLACK)) {
         checks |= APP_MSPAINT_EDIT_PASTED;
@@ -575,17 +600,17 @@ static void use_edit(void)
      */
     tool(TOOL_RECTANGLE);
     canvas_drag(100, 100, 140, 140);
-    command(ID_FILE_SAVE);
+    done(ID_FILE_SAVE);
     drawn = near(path, 120, 100, BLACK);
     canvas_drag(200, 100, 240, 140);
-    command(ID_EDIT_UNDO);
-    command(ID_FILE_SAVE);
+    done(ID_EDIT_UNDO);
+    done(ID_FILE_SAVE);
     if (drawn && near(path, 120, 100, BLACK) && pixel(path, 220, 100) == RED &&
         pixel(path, 200, 120) == RED) {
         checks |= APP_MSPAINT_EDIT_UNDONE;
     }
-    command(ID_IMAGE_INVERT);
-    command(ID_FILE_SAVE);
+    done(ID_IMAGE_INVERT);
+    done(ID_FILE_SAVE);
     if (pixel(path, 5, 5) == CYAN && near(path, 40, 20, WHITE)) {
         checks |= APP_MSPAINT_EDIT_INVERTED;
     }
@@ -595,20 +620,20 @@ static void use_edit(void)
     tool(TOOL_RECTANGLE);
     canvas_drag(10, 10, 20, 20);
     if (paint_box(ID_IMAGE_FLIP, "Flip and Rotate", 0, 0, 0, 0)) {
-        command(ID_FILE_SAVE);
+        done(ID_FILE_SAVE);
         if (near(path, 629, 15, WHITE) && pixel(path, 10, 15) == CYAN) {
             checks |= APP_MSPAINT_EDIT_FLIPPED;
         }
     }
     if (paint_box(ID_IMAGE_STRETCH, "Stretch and Skew", STRETCH_HORIZONTAL, "50", 0, 0)) {
-        command(ID_FILE_SAVE);
+        done(ID_FILE_SAVE);
         if (sized(path, 320, 480)) {
             checks |= APP_MSPAINT_EDIT_STRETCHED;
         }
     }
     if (paint_box(ID_IMAGE_ATTRIBUTES, "Attributes", ATTRIBUTES_WIDTH, "100", ATTRIBUTES_HEIGHT,
                   "80")) {
-        command(ID_FILE_SAVE);
+        done(ID_FILE_SAVE);
         if (sized(path, 100, 80)) {
             checks |= APP_MSPAINT_EDIT_ATTRIBUTES;
         }
@@ -622,8 +647,8 @@ static void use_edit(void)
             checks |= APP_MSPAINT_EDIT_COLORS;
         }
     }
-    command(ID_VIEW_ZOOM_LARGE);
-    command(ID_VIEW_ZOOM_NORMAL);
+    done(ID_VIEW_ZOOM_LARGE);
+    done(ID_VIEW_ZOOM_NORMAL);
     if (IsWindowVisible(paint) && titled("edit")) {
         checks |= APP_MSPAINT_EDIT_ZOOMED;
     }
@@ -657,6 +682,7 @@ void mainCRTStartup(void)
     if (!CreateProcessA(0, command_line, 0, 0, 0, 0, 0, 0, &startup, &started)) {
         ExitProcess(APP_CHECKS_STATUS(checks));
     }
+    paint_process = started.hProcess;
     paint = wait_window(PAINT_CLASS, 0, WAIT_MS);
     if (paint != 0) {
         checks |= APP_MSPAINT_USE_STARTED;
