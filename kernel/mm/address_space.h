@@ -30,6 +30,12 @@ typedef struct
     PhysAllocator *allocator;
     VmSpace vm;
     RegionMap regions;
+    /*
+     * Counts the changes that drop pages' marks or their frames: a page's
+     * flags rewritten, pages decommitted or released. A DIB section read in
+     * before a change cannot trust its pages' dirty marks after it (ADR-253).
+     */
+    uint32_t changes;
 } AddressSpace;
 
 /**

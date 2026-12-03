@@ -10,3 +10,4 @@ DrawEdge@16
 DrawTextA@20
 LoadIconA@8
 DrawIconEx@36
+GrayStringA@36

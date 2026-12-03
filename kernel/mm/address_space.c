@@ -122,6 +122,7 @@ static void undo_refused_commit(AddressSpace *space, uint32_t address, uint32_t 
 bool address_space_create(AddressSpace *space, PhysAllocator *allocator, const VmSpace *kernel)
 {
     space->allocator = allocator;
+    space->changes = 0;
     regions_init(&space->regions, VM_USER_BASE, VM_SHARED_BASE);
 
     return vm_space_create(&space->vm, allocator, kernel) == VmOk;
@@ -147,10 +148,14 @@ regions_error_t address_space_reserve(AddressSpace *space, uint32_t address, uin
     return regions_reserve(&space->regions, address, size, kind, protection, base_out);
 }
 
-/* Only the pages that differ are touched, since every change reloads CR3. */
+/*
+ * Only the pages that differ are touched, since every change reloads CR3. A
+ * page touched loses its marks, which the space counts as a change.
+ */
 static void protect_pages(AddressSpace *space, uint32_t address, uint32_t size, uint32_t page_flags)
 {
     uint64_t end = (uint64_t) address + size;
+    bool changed = false;
 
     for (uint64_t page = address & ~(VM_PAGE_SIZE - 1); page < end; page += VM_PAGE_SIZE) {
         uint32_t flags = 0;
@@ -158,7 +163,11 @@ static void protect_pages(AddressSpace *space, uint32_t address, uint32_t size, 
         vm_lookup(&space->vm, (uint32_t) page, NULL, &flags);
         if ((flags & ~(uint32_t) VmPagePresent) != (page_flags & ~(uint32_t) VmPagePresent)) {
             vm_protect_page(&space->vm, (uint32_t) page, page_flags);
+            changed = true;
         }
+    }
+    if (changed) {
+        space->changes++;
     }
 }
 
@@ -197,11 +206,15 @@ regions_error_t address_space_protect(AddressSpace *space, uint32_t address, uin
 
 regions_error_t address_space_decommit(AddressSpace *space, uint32_t address, uint32_t size)
 {
+    space->changes++;
+
     return regions_decommit(&space->regions, address, size, decommit_pages, space);
 }
 
 regions_error_t address_space_release(AddressSpace *space, uint32_t base)
 {
+    space->changes++;
+
     return regions_release(&space->regions, base, decommit_for(space, base), space);
 }
 

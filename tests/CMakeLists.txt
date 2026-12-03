@@ -13400,6 +13400,12 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_BEGIN: gui.section"
             "CHECK: gui_section_stack_balance PASS"
             "CHECK: gui_section_sweep PASS"
+            "CHECK: gui_section_loop PASS"
+            "CHECK: gui_section_after_draw PASS"
+            "CHECK: gui_section_protect PASS"
+            "CHECK: gui_section_gray PASS"
+            "CHECK: gui_section_table0 PASS"
+            "CHECK: gui_section_table_change PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT
@@ -13421,6 +13427,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_section_set PASS"
             "CHECK: gui_section_seen PASS"
             "CHECK: gui_section_writes_drawn PASS"
+            "CHECK: gui_section_reads_written PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

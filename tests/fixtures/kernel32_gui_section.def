@@ -2,3 +2,4 @@ LIBRARY KERNEL32.dll
 EXPORTS
 GetCommandLineA@0
 ExitProcess@4
+VirtualProtect@16

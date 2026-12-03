@@ -231,6 +231,26 @@ void vm_mark_used(const VmSpace *space, uint32_t va, bool written);
 void vm_clear_dirty(VmSpace *space, uint32_t va);
 
 /**
+ * @brief Which pages of a range a write marked dirty
+ *
+ * Bit i of @p map (byte i / 8, bit i % 8) is the range's i-th page counted
+ * from the one holding @p va; pages past @p map_pages are not looked at.
+ *
+ * @return How many of the pages looked at are dirty
+ */
+uint32_t vm_dirty_pages(const VmSpace *space, uint32_t va, uint32_t size, uint8_t *map,
+                        uint32_t map_pages);
+
+/**
+ * @brief Clear the dirty mark of every page of a range, with one TLB flush
+ *
+ * A DIB section's bytes are asked once a call whether its owner wrote them
+ * since they were last read in; one flush for the whole range keeps that
+ * cheap (ADR-253). No flush when no page was dirty.
+ */
+void vm_clear_dirty_range(VmSpace *space, uint32_t va, uint32_t size);
+
+/**
  * @brief The flags of the directory entry covering an address
  *
  * @return The entry's vm_page_flag_t bits, zero when it has no table

@@ -1679,7 +1679,11 @@ DWORD WINAPI g32_SetDIBColorTable(DWORD hdc, DWORD uStartIndex, DWORD cEntries, 
         set++;
     }
     if (set != 0) {
-        user32_bitmap_pull(gdi32_own_dc(&call, hdc)->bitmap);
+        uint32_t bitmap = gdi32_own_dc(&call, hdc)->bitmap;
+
+        /* Every byte may now stand for another colour: all of them are read again. */
+        user32_bitmap_stale(bitmap);
+        user32_bitmap_pull(bitmap);
     }
 
     gui_gateway_leave(&call);

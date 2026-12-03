@@ -202,6 +202,8 @@ static bool take_object(const GuiCall *call, uint32_t format, uint32_t object)
         return false;
     }
     if (format == GUI_CF_BITMAP) {
+        /* A DIB section's pixels as its program's bytes hold them now. */
+        user32_bitmap_pull(object);
         (void) gdi32_pack_bitmap(object, bytes, size);
     } else {
         (void) gdi32_palette_logpalette(object, bytes, size);

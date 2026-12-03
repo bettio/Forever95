@@ -438,6 +438,48 @@ static void test_marks(void)
     physmap_set_offset(0);
 }
 
+/*
+ * A range's dirty pages, one bit each from the page holding its start, and
+ * every mark of the range cleared with one flush (ADR-253).
+ */
+static void test_dirty_range(void)
+{
+    VmSpace space;
+    uint8_t map[2];
+
+    with_space(&space);
+    for (uint32_t page = 0; page < 4; page++) {
+        vm_map_page(&space, USER_PAGE + page * VM_PAGE_SIZE, 0x00123000U + page * VM_PAGE_SIZE,
+                    VmPageWritable | VmPageUser);
+    }
+    vm_mark_used(&space, USER_PAGE + VM_PAGE_SIZE, true);
+    vm_mark_used(&space, USER_PAGE + 3U * VM_PAGE_SIZE + 0x20U, true);
+    vm_mark_used(&space, USER_PAGE + 2U * VM_PAGE_SIZE, false);
+
+    host_expect_u32("a range from inside its first page counts its dirty pages",
+                    vm_dirty_pages(&space, USER_PAGE + 0x100U, 3U * VM_PAGE_SIZE + 0x10U, map, 16),
+                    2);
+    host_expect_u32("one bit a page, counted from the first", map[0], 0x0AU);
+    host_expect_u32("a page only read is not dirty",
+                    vm_dirty_pages(&space, USER_PAGE + 2U * VM_PAGE_SIZE, VM_PAGE_SIZE, map, 16),
+                    0);
+    host_expect_u32("pages past the map are not looked at",
+                    vm_dirty_pages(&space, USER_PAGE, 4U * VM_PAGE_SIZE, map, 2), 1);
+    host_expect_u32("an empty range has none", vm_dirty_pages(&space, USER_PAGE, 0, map, 16), 0);
+
+    invalidations = 0;
+    vm_clear_dirty_range(&space, USER_PAGE, 4U * VM_PAGE_SIZE);
+    host_expect_u32("clearing a range flushes once", invalidations, 1);
+    host_expect_u32("and leaves no page dirty",
+                    vm_dirty_pages(&space, USER_PAGE, 4U * VM_PAGE_SIZE, map, 16), 0);
+    host_expect_u32("a page cleared stays accessed", vm_marks(&space, USER_PAGE + VM_PAGE_SIZE),
+                    VmMarkAccessed);
+    vm_clear_dirty_range(&space, USER_PAGE, 4U * VM_PAGE_SIZE);
+    host_expect_u32("a clean range needs no flush", invalidations, 1);
+
+    physmap_set_offset(0);
+}
+
 static void test_arena_names(void)
 {
     host_expect_string("page 0", vm_arena_name(0x00000010U), "null");
@@ -471,4 +513,5 @@ void test_vm(void)
     test_destroy_clean_space();
     test_no_access();
     test_marks();
+    test_dirty_range();
 }

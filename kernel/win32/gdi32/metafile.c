@@ -239,12 +239,16 @@ static bool put_row(const GfxSurface *surface, uint32_t y, uint32_t address, uin
     return filled == 0 || process_copy_out((void *) (uintptr_t) (address + done), chunk, filled);
 }
 
-/* A blt's record with its source bitmap, all of it, as a 24-bit DIB. */
+/*
+ * A blt's record with its source bitmap, all of it, as a 24-bit DIB: a DIB
+ * section's as its program's bytes hold it now.
+ */
 static bool append_with_dib(GlobalMemory *global, GuiGdiMetafileInfo *records, uint32_t function,
                             const uint32_t *parameters, uint32_t count, DWORD bitmap)
 {
     GfxSurface surface;
 
+    user32_bitmap_pull(bitmap);
     if (!user32_bitmap_surface(bitmap, &surface)) {
         return false;
     }

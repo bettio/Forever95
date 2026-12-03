@@ -8908,6 +8908,12 @@ static const StatusCheck gui_gdi_state_checks[] = {
 static const StatusCheck gui_section_checks[] = {
     {"gui_section_stack_balance", APP_GUI_SECTION_STACK_BALANCE},
     {"gui_section_sweep", APP_GUI_SECTION_SWEEP},
+    {"gui_section_loop", APP_GUI_SECTION_LOOP},
+    {"gui_section_after_draw", APP_GUI_SECTION_AFTER_DRAW},
+    {"gui_section_protect", APP_GUI_SECTION_PROTECT},
+    {"gui_section_gray", APP_GUI_SECTION_GRAY},
+    {"gui_section_table0", APP_GUI_SECTION_TABLE0},
+    {"gui_section_table_change", APP_GUI_SECTION_TABLE_CHANGE},
 };
 
 #define GUI_SECTION_CHECKS_LEN (sizeof(gui_section_checks) / sizeof(gui_section_checks[0]))
@@ -9093,9 +9099,10 @@ static void run_gui_status_checks(const SuiteContext *context, const StatusCheck
 
 /*
  * The DIB section program's fixed run, and what reading the section in and
- * writing it back cost: a call that draws a few pixels writes back the rows
- * it drew, not the whole picture (ADR-253). Before, the run wrote back about
- * 5,300 rows.
+ * writing it back cost: a call reads in only the rows on pages the program
+ * wrote since, and one that draws a few pixels writes back the rows it drew,
+ * not the whole picture (ADR-253). Before, the run read about 20,000 rows
+ * and wrote back about 5,300.
  */
 static void run_gui_section_cost(const SuiteContext *context)
 {
@@ -9113,6 +9120,8 @@ static void run_gui_section_cost(const SuiteContext *context)
     serial_putc('\n');
     qemu_test_check("gui_section_writes_drawn",
                     stats->rows_written != 0 && stats->rows_written <= 1000U);
+    qemu_test_check("gui_section_reads_written",
+                    stats->reads != 0 && stats->rows_read != 0 && stats->rows_read <= 100U);
 }
 
 /*

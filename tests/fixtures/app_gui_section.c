@@ -13,7 +13,11 @@
  *           test kernel counts;
  *   (none)  every drawing call, each on the section and on a bitmap of the
  *           screen's depth: the section's bytes have to hold all of the
- *           drawing, as the other bitmap's read out whole does.
+ *           drawing, as the other bitmap's read out whole does; then what the
+ *           program writes in its bytes, seen by the next call however the
+ *           bytes were changed: after a read, after a drawing, around a
+ *           change of the page's protection, through a call that runs the
+ *           program's code; and an 8-bit section's colour table.
  * It reports through its exit status (ADR-029).
  */
 
@@ -49,7 +53,24 @@ typedef struct
     unsigned long biClrImportant;
 } BITMAPINFOHEADER;
 
+typedef struct
+{
+    BITMAPINFOHEADER bmiHeader;
+    unsigned char bmiColors[256 * 4];
+} BITMAPINFO256;
+
+typedef int(__stdcall *GRAYSTRINGPROC)(void *hdc, long lpData, int cchData);
+
 __declspec(dllimport) const char *__stdcall GetCommandLineA(void);
+__declspec(dllimport) int __stdcall VirtualProtect(void *lpAddress, unsigned long dwSize,
+                                                   unsigned long flNewProtect,
+                                                   unsigned long *lpflOldProtect);
+__declspec(dllimport) int __stdcall GrayStringA(void *hDC, void *hBrush, GRAYSTRINGPROC lpOutputFunc,
+                                                long lpData, int nCount, int X, int Y, int nWidth,
+                                                int nHeight);
+__declspec(dllimport) unsigned int __stdcall SetDIBColorTable(void *hdc, unsigned int uStartIndex,
+                                                              unsigned int cEntries,
+                                                              const unsigned char *pColors);
 __declspec(dllimport) void *__stdcall GetDC(void *hWnd);
 __declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
 __declspec(dllimport) int __stdcall FillRect(void *hDC, const RECT *lprc, void *hbr);
@@ -138,6 +159,8 @@ __declspec(dllimport) int __stdcall ExtTextOutA(void *hdc, int X, int Y, unsigne
 #define DI_NORMAL 0x0003
 #define FW_BOLD 700
 #define IDI_APPLICATION ((const char *) 32512)
+#define PAGE_READONLY 0x02UL
+#define PAGE_READWRITE 0x04UL
 #define RGB(r, g, b) ((unsigned long) (r) | ((unsigned long) (g) << 8) | ((unsigned long) (b) << 16))
 #define WHITE RGB(0xFF, 0xFF, 0xFF)
 #define BLACK RGB(0, 0, 0)
@@ -433,6 +456,107 @@ static void draw_primitive(void *dc, int which)
 }
 
 /*
+ * What the program writes in the section's bytes shows at the next call,
+ * however its pages were used since: ten times after a read; after a line
+ * drawn on the same page; after its page was made read-only and writable
+ * again, which takes the processor's marks off it.
+ */
+static void run_writes(void)
+{
+    unsigned long old;
+    int seen = 1;
+    int i;
+
+    PatBlt(canvas, 0, 0, WIDTH, HEIGHT, WHITENESS);
+    for (i = 0; i < 10; i++) {
+        unsigned long colour = RGB(10 * i, 255 - 10 * i, 5 * i);
+
+        (void) GetPixel(canvas, 10 + i, 10);
+        set_pixel_of(bits, 10 + i, 10, colour);
+        seen = seen && GetPixel(canvas, 10 + i, 10) == colour;
+    }
+    if (seen) {
+        checks |= APP_GUI_SECTION_LOOP;
+    }
+
+    SelectObject(canvas, GetStockObject(7 /* BLACK_PEN */));
+    MoveToEx(canvas, 0, 100, 0);
+    LineTo(canvas, 50, 100);
+    set_pixel_of(bits, 60, 100, RGB(0xFF, 0, 0));
+    if (GetPixel(canvas, 60, 100) == RGB(0xFF, 0, 0) && GetPixel(canvas, 25, 100) == BLACK) {
+        checks |= APP_GUI_SECTION_AFTER_DRAW;
+    }
+
+    set_pixel_of(bits, 200, 300, RGB(0, 0xFF, 0));
+    {
+        unsigned long at = (unsigned long) (bits + (HEIGHT - 1 - 300) * (long) STRIDE + 200 * 3L);
+        void *page = (void *) (at & ~0xFFFUL);
+
+        if (VirtualProtect(page, 4096, PAGE_READONLY, &old) &&
+            VirtualProtect(page, 4096, PAGE_READWRITE, &old) &&
+            GetPixel(canvas, 200, 300) == RGB(0, 0xFF, 0)) {
+            checks |= APP_GUI_SECTION_PROTECT;
+        }
+    }
+}
+
+/* GrayStringA calls the program while it draws: it writes the section's bytes meanwhile. */
+static int __stdcall gray_output(void *hdc, long lpData, int cchData)
+{
+    (void) lpData;
+    (void) cchData;
+    set_pixel_of(bits, 600, 450, RGB(0xFF, 0xFF, 0));
+    TextOutA(hdc, 0, 0, "Gray", 4);
+
+    return 1;
+}
+
+static void run_gray(void)
+{
+    PatBlt(canvas, 0, 0, WIDTH, HEIGHT, WHITENESS);
+    (void) GetPixel(canvas, 600, 450);
+    CALL(GrayStringA(canvas, 0, gray_output, 0, 4, 20, 20, 60, 20));
+    if (GetPixel(canvas, 600, 450) == RGB(0xFF, 0xFF, 0) && GetPixel(canvas, 601, 450) == WHITE) {
+        checks |= APP_GUI_SECTION_GRAY;
+    }
+}
+
+/*
+ * An 8-bit section's bytes start as index 0, its table's first colour, not
+ * black; and every byte stands for its new colour once the table changes.
+ */
+static void run_table(void)
+{
+    static BITMAPINFO256 info;
+    static const unsigned char blue[4] = {0xFF, 0, 0, 0};
+    unsigned char *index_bits = 0;
+    void *dc;
+    void *eight;
+
+    info.bmiHeader = header;
+    info.bmiHeader.biBitCount = 8;
+    info.bmiHeader.biClrUsed = 256;
+    info.bmiColors[0] = 0;
+    info.bmiColors[1] = 0;
+    info.bmiColors[2] = 0xFF;
+    CALL(dc = CreateCompatibleDC(screen));
+    CALL(eight = CreateDIBSection(dc, &info.bmiHeader, DIB_RGB_COLORS, (void **) &index_bits, 0, 0));
+    if (dc == 0 || eight == 0 || index_bits == 0) {
+        return;
+    }
+    SelectObject(dc, eight);
+    if (GetPixel(dc, 5, 5) == RGB(0xFF, 0, 0)) {
+        checks |= APP_GUI_SECTION_TABLE0;
+    }
+    if (SetDIBColorTable(dc, 0, 1, blue) == 1 && GetPixel(dc, 5, 5) == RGB(0, 0, 0xFF)) {
+        checks |= APP_GUI_SECTION_TABLE_CHANGE;
+    }
+    SelectObject(dc, GetStockObject(BLACK_BRUSH));
+    DeleteDC(dc);
+    DeleteObject(eight);
+}
+
+/*
  * Each drawing call on the section and on a bitmap of the screen's depth,
  * then the section's bytes against the other's read out whole: what a call
  * drew outside what it wrote back would be missing from the bytes.
@@ -484,6 +608,9 @@ void mainCRTStartup(void)
             run_cost();
         } else {
             run_sweep();
+            run_writes();
+            run_gray();
+            run_table();
         }
         section_close();
     }

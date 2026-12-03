@@ -327,6 +327,61 @@ void vm_clear_dirty(VmSpace *space, uint32_t va)
     }
 }
 
+/* How many pages [va, va + size) spans; 0 for an empty range. */
+static uint32_t pages_spanned(uint32_t va, uint32_t size)
+{
+    uint32_t first = va & ~(VM_PAGE_SIZE - 1U);
+    uint64_t end = (uint64_t) va + size;
+
+    if (size == 0) {
+        return 0;
+    }
+
+    return (uint32_t) ((end - first + VM_PAGE_SIZE - 1U) / VM_PAGE_SIZE);
+}
+
+uint32_t vm_dirty_pages(const VmSpace *space, uint32_t va, uint32_t size, uint8_t *map,
+                        uint32_t map_pages)
+{
+    uint32_t pages = pages_spanned(va, size);
+    uint32_t first = va & ~(VM_PAGE_SIZE - 1U);
+    uint32_t dirty = 0;
+
+    if (pages > map_pages) {
+        pages = map_pages;
+    }
+    for (uint32_t byte = 0; byte < (map_pages + 7U) / 8U; byte++) {
+        map[byte] = 0;
+    }
+    for (uint32_t index = 0; index < pages; index++) {
+        if ((vm_marks(space, first + index * VM_PAGE_SIZE) & VmMarkDirty) != 0) {
+            map[index / 8U] |= (uint8_t) (1U << (index % 8U));
+            dirty++;
+        }
+    }
+
+    return dirty;
+}
+
+void vm_clear_dirty_range(VmSpace *space, uint32_t va, uint32_t size)
+{
+    uint32_t pages = pages_spanned(va, size);
+    uint32_t first = va & ~(VM_PAGE_SIZE - 1U);
+    bool cleared = false;
+
+    for (uint32_t index = 0; index < pages; index++) {
+        uint32_t *entry = find_entry(space, first + index * VM_PAGE_SIZE);
+
+        if (entry != NULL && (*entry & VmMarkDirty) != 0) {
+            *entry &= ~(uint32_t) VmMarkDirty;
+            cleared = true;
+        }
+    }
+    if (cleared) {
+        invalidate(space);
+    }
+}
+
 uint32_t vm_directory_flags(const VmSpace *space, uint32_t va)
 {
     return entries(space->directory)[directory_index(va)] & PAGE_FLAGS_MASK;

@@ -176,6 +176,39 @@ static void test_protect(void)
 }
 
 /*
+ * What drops a page's marks counts as a change: its flags rewritten, the page
+ * decommitted or released. Committing fresh pages, or protecting a page as it
+ * already is, does not (ADR-253).
+ */
+static void test_changes(void)
+{
+    AddressSpace space;
+    uint32_t old = 0;
+
+    with_kernel();
+    address_space_create(&space, &allocator, &kernel);
+    host_expect_u32("a new space has seen no change", space.changes, 0);
+
+    uint32_t base = reserve(&space, 4 * PAGE);
+
+    address_space_commit(&space, base, 2 * PAGE, PROTECT_RW, USER_RW);
+    host_expect_u32("fresh pages are no change", space.changes, 0);
+    address_space_protect(&space, base, PAGE, PROTECT_RW, USER_RW, &old);
+    host_expect_u32("the same flags again are none", space.changes, 0);
+    address_space_protect(&space, base, PAGE, PROTECT_RO, VmPageUser, &old);
+    host_expect_u32("a page's flags rewritten is one", space.changes, 1);
+    address_space_commit(&space, base, 3 * PAGE, PROTECT_RW, USER_RW);
+    host_expect_u32("a commit over a page with other flags is one", space.changes, 2);
+    address_space_decommit(&space, base + PAGE, PAGE);
+    host_expect_u32("a decommit is one", space.changes, 3);
+    address_space_release(&space, base);
+    host_expect_u32("a release is one", space.changes, 4);
+
+    address_space_destroy(&space);
+    physmap_set_offset(0);
+}
+
+/*
  * The frames run out part way through: the commit fails, and none of the pages
  * it had already mapped stays mapped or keeps its frame.
  */
@@ -295,6 +328,7 @@ void test_address_space(void)
     test_commit_backs_each_page();
     test_no_access_commit();
     test_protect();
+    test_changes();
     test_refused_commit();
     test_destroy_frees_everything();
     test_share_keeps_its_frames();

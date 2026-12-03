@@ -41,6 +41,12 @@ typedef struct BitmapPixels
     uint32_t owner_pid;
     PhysAllocator *allocator;
     PhysRange range;
+    /*
+     * A DIB section's: whether its bytes are to be read in whole at the next
+     * read-in, and its owner's space's changes when they last were (ADR-253).
+     */
+    bool stale;
+    uint32_t changes;
 } BitmapPixels;
 
 /* One per GDI slot, taken at boot with the desktop's tables. */
@@ -57,6 +63,12 @@ bool user32_bitmap_stores_boot(PhysAllocator *allocator)
 static uint32_t default_pixel;
 
 static uint8_t row_buffer[ROW_BYTES];
+
+/* One bit a page of a section's bytes, as vm_dirty_pages fills it; a page past it counts as dirty.
+ */
+#define DIRTY_MAP_PAGES (BITMAP_BYTES_MAX / PAGE_SIZE + 2U)
+
+static uint8_t dirty_map[(DIRTY_MAP_PAGES + 7U) / 8U];
 
 /* The bitmap a call holds, and whether its bytes were read in since it took hold. */
 static uint32_t held_bitmap;
@@ -122,6 +134,12 @@ uint32_t user32_bitmap_create(uint32_t pid, const GuiGdiBitmapInfo *info)
     store->held = true;
     store->owner_pid = pid;
     store->allocator = space->allocator;
+    /*
+     * A section's bytes start zeroed, as its pixels do: black at 16 bits and
+     * more, but its table's first colour at 8 or fewer, so those are read in.
+     */
+    store->stale = info->section && info->section_bpp <= 8U;
+    store->changes = info->section ? process_address_space()->changes : 0U;
 
     irq_window_enter();
     memset(phys_to_virt(store->range.base), 0, (size_t) bytes);
@@ -188,10 +206,37 @@ static GfxColor settled(const GuiGdiBitmapInfo *info, const GfxColor *table, Gfx
     return gfx_row_read(row, 0, &format);
 }
 
+/* Whether a row's bytes lie on a page dirty_map marks, counted from the page at first. */
+static bool row_dirty(uint32_t first, uint32_t row, uint32_t stride)
+{
+    uint32_t last_page = (row + stride - 1U - first) / PAGE_SIZE;
+
+    for (uint32_t page = (row - first) / PAGE_SIZE; page <= last_page; page++) {
+        if (page >= DIRTY_MAP_PAGES || (dirty_map[page / 8U] & (1U << (page % 8U))) != 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void user32_bitmap_stale(uint32_t bitmap)
+{
+    BitmapPixels *store = store_of(bitmap);
+
+    if (store != NULL) {
+        store->stale = true;
+    }
+}
+
 /*
  * The program's bytes of a DIB section copied into its pixels: what it wrote
  * there itself shows from the next GDI call on (Q34BMP dibpx). Only its own
- * process can be read, through its own page tables (ADR-065).
+ * process can be read, through its own page tables (ADR-065). Only the rows
+ * on pages it wrote since they were last read in or written back are read,
+ * as its pages' dirty marks tell (ADR-253): a whole 640x480 picture took 37
+ * ms under QEMU, at every call on it. Every row is read when the space's
+ * pages may have lost their marks since, or the section is stale.
  */
 void user32_bitmap_pull(uint32_t bitmap)
 {
@@ -214,25 +259,39 @@ void user32_bitmap_pull(uint32_t bitmap)
 
     const GuiGdiBitmapInfo *info = &object.bitmap;
     uint32_t stride = gfx_dib_stride(info->width, info->section_bpp);
+    uint32_t size = stride * info->height;
+    uint32_t first = info->section_bits & ~(PAGE_SIZE - 1U);
     GfxRowFormat format = {info->section_bpp, user32_bitmap_table(bitmap), info->section_colors,
                            info->section_fields};
+    BitmapPixels *store = store_of(bitmap);
+    AddressSpace *space = process_address_space();
+    bool whole = store->stale || store->changes != space->changes;
+    bool failed = false;
 
-    if (stride > ROW_BYTES) {
+    if (stride > ROW_BYTES || (!whole && vm_dirty_pages(&space->vm, info->section_bits, size,
+                                                        dirty_map, DIRTY_MAP_PAGES) == 0)) {
         return;
     }
     section_stats.reads++;
     irq_window_enter();
     for (uint32_t y = 0; y < info->height; y++) {
         uint32_t scan = info->section_height < 0 ? y : info->height - 1U - y;
-        const void *source = (const void *) (uintptr_t) (info->section_bits + scan * stride);
+        uint32_t row = info->section_bits + scan * stride;
 
-        if (!process_copy_in(row_buffer, source, stride)) {
+        if (!whole && !row_dirty(first, row, stride)) {
+            continue;
+        }
+        if (!process_copy_in(row_buffer, (const void *) (uintptr_t) row, stride)) {
+            failed = true;
             break;
         }
         gfx_row_read_run(row_buffer, 0, info->width, &format, gfx_surface_row(&surface, y));
         section_stats.rows_read++;
     }
+    vm_clear_dirty_range(&space->vm, info->section_bits, size);
     irq_window_leave();
+    store->stale = failed;
+    store->changes = space->changes;
 }
 
 /*
@@ -300,21 +359,42 @@ void user32_bitmap_settle(uint32_t bitmap, GfxRect rect)
     if (stride > ROW_BYTES) {
         return;
     }
+
+    /*
+     * The rows written, as their bytes lie: from the lowest scan to the
+     * highest. A page of them the program wrote since the last read-in
+     * (only a call that runs its code can let it) keeps the section stale:
+     * what it wrote beside the drawing is not in the pixels yet.
+     */
+    uint32_t top_scan =
+        info->section_height < 0 ? (uint32_t) rect.top : info->height - (uint32_t) rect.bottom;
+    uint32_t written = info->section_bits + top_scan * stride;
+    uint32_t written_size = (uint32_t) (rect.bottom - rect.top) * stride;
+    AddressSpace *space = process_address_space();
+    BitmapPixels *store = store_of(bitmap);
+
+    if (vm_dirty_pages(&space->vm, written, written_size, dirty_map, DIRTY_MAP_PAGES) != 0) {
+        store->stale = true;
+    }
     irq_window_enter();
     for (int32_t y = rect.top; y < rect.bottom; y++) {
         uint32_t scan = info->section_height < 0 ? (uint32_t) y : info->height - 1U - (uint32_t) y;
         void *bytes = (void *) (uintptr_t) (info->section_bits + scan * stride);
 
         if (!process_copy_in(row_buffer, bytes, stride)) {
+            store->stale = true;
             break;
         }
         gfx_row_write_run(row_buffer, (uint32_t) rect.left, (uint32_t) (rect.right - rect.left),
                           &format, gfx_surface_row(&surface, (uint32_t) y) + rect.left);
         if (!process_copy_out(bytes, row_buffer, stride)) {
+            store->stale = true;
             break;
         }
         section_stats.rows_written++;
     }
+    /* The program's bytes now hold the pixels: what it writes next marks them again. */
+    vm_clear_dirty_range(&space->vm, written, written_size);
     irq_window_leave();
 }
 

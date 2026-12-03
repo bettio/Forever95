@@ -727,6 +727,9 @@ void user32_bitmap_settle(uint32_t bitmap, GfxRect rect);
 void user32_bitmap_hold(uint32_t bitmap);
 void user32_bitmap_release(void);
 
+/* A DIB section's bytes stand for other colours now: the next read-in reads all of them. */
+void user32_bitmap_stale(uint32_t bitmap);
+
 /* LoadBitmapA(NULL, OBM_...): a new bitmap of the caller's, or 0 for an id that names none. */
 uint32_t user32_system_bitmap(uint32_t pid, uint32_t id);
 
