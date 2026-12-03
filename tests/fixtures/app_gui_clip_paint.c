@@ -19,7 +19,8 @@
  * child drawn after its parent is drawn again with it. Every window is told
  * in painting order, a parent before its children and the sibling on top
  * first. A clipping child shown is drawn with its children inside
- * ShowWindow. It reports what it found in its exit status (ADR-029).
+ * ShowWindow. A popup shown without the activation is erased inside
+ * ShowWindow too. It reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -81,6 +82,8 @@ __declspec(dllimport) int __stdcall PeekMessageA(MSG *lpMsg, void *hWnd,
 __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
 
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
+#define WS_POPUP 0x80000000UL
+#define WS_CAPTION 0x00C00000UL
 #define WS_CLIPCHILDREN 0x02000000UL
 #define WS_CHILD 0x40000000UL
 #define WS_VISIBLE 0x10000000UL
@@ -93,6 +96,7 @@ __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
 #define SWP_NOACTIVATE 0x0010U
 #define PM_REMOVE 0x0001U
 #define SW_SHOW 5
+#define SW_SHOWNOACTIVATE 4
 #define COLOR_WINDOW 5
 
 #define TOLD_MAX 16
@@ -101,7 +105,13 @@ __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
 #define NC_PART 2
 #define ERASED 3
 
-/* What one window was told: which window (0 the parent, a child by its id), and what. */
+/* The popup check_shown_inactive shows, told apart by this id, as it has none. */
+#define POPUP_ID 20
+
+/*
+ * What one window was told: which window (0 the parent, the popup by
+ * POPUP_ID, a child by its id), and what.
+ */
 typedef struct
 {
     long id;
@@ -109,6 +119,7 @@ typedef struct
 } Told;
 
 static void *parent;
+static void *popup;
 static int telling;
 static Told told[TOLD_MAX];
 static unsigned int told_count;
@@ -125,7 +136,9 @@ static void note(void *hwnd, unsigned int message, unsigned int wparam)
     } else {
         return;
     }
-    told[told_count].id = hwnd == parent ? 0 : GetWindowLongA(hwnd, GWL_ID);
+    told[told_count].id = hwnd == parent  ? 0
+                          : hwnd == popup ? POPUP_ID
+                                          : GetWindowLongA(hwnd, GWL_ID);
     told_count++;
 }
 
@@ -339,6 +352,35 @@ static unsigned long check_shown_page(void)
     return inner != 0 && told_exactly(expected, 5) ? APP_GUI_CLIP_SHOWN : 0;
 }
 
+/*
+ * A hidden popup that does not clip its children, with a visible child,
+ * shown without the activation: its frame and its background drawn inside
+ * ShowWindow, as a shown window's are, and its child left to its own
+ * paint. Paint's thumbnail is such a popup: its view draws from
+ * UpdateWindow, and the popup's erase must not wait for its WM_PAINT, over
+ * the view.
+ */
+static unsigned long check_shown_inactive(void)
+{
+    static const long expected[] = {POPUP_ID, NC_WHOLE, POPUP_ID, ERASED};
+    void *inner;
+
+    popup = CreateWindowExA(0, "F95_CLIP_K", "popup", WS_POPUP | WS_CAPTION, 60, 360, 120, 80,
+                            parent, 0, GetModuleHandleA(0), 0);
+    inner = popup != 0 ? CreateWindowExA(0, "F95_CLIP_K", "", WS_CHILD | WS_VISIBLE, 0, 0, 60, 30,
+                                         popup, (void *) 21, GetModuleHandleA(0), 0)
+                       : 0;
+
+    pump();
+    listen();
+    ShowWindow(popup, SW_SHOWNOACTIVATE);
+
+    unsigned long found = inner != 0 && told_exactly(expected, 2) ? APP_GUI_CLIP_SHOWN_INACTIVE : 0;
+
+    DestroyWindow(popup);
+    return found;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -365,6 +407,7 @@ void mainCRTStartup(void)
     checks |= check_sibling();
     checks |= check_paint_order();
     checks |= check_shown_page();
+    checks |= check_shown_inactive();
 
     DestroyWindow(parent);
     ExitProcess(APP_CHECKS_STATUS(checks));

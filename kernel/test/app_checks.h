@@ -1500,6 +1500,7 @@
 #define APP_GUI_CLIP_SIBLING 0x0040
 #define APP_GUI_CLIP_ORDER 0x0080
 #define APP_GUI_CLIP_SHOWN 0x0100
+#define APP_GUI_CLIP_SHOWN_INACTIVE 0x0200
 
 /* gui.menu_timers, one bit per check the menu-loop timers program makes (C2, Q48CCA). */
 #define APP_GUI_MENU_TIMERS_INSIDE 0x0001

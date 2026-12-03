@@ -1149,6 +1149,36 @@ static void draw_placed(const GuiCall *call, uint32_t hwnd, uint32_t region, boo
                         bool later, User32Repairs *repairs);
 
 /*
+ * A window ShowWindow shows has its frame and background drawn now, from
+ * inside the call (Q01CREAT), with the children it clips, whether it took
+ * the activation or not; a window with no frame is not told again from its
+ * BeginPaint (Q43USER, setparent0). Shown without the activation, it is
+ * erased now too (PROVISIONAL: no probe traced such a show's messages).
+ * Paint's thumbnail, a popup whose child view draws from UpdateWindow
+ * before the popup's own WM_PAINT, was erased over that view when its erase
+ * waited for the paint.
+ */
+static void draw_shown(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindow *window;
+
+    user32_send(call, hwnd, WM_NCPAINT, 1, 0, NULL);
+    window = user32_window(hwnd);
+    if (window != NULL) {
+        window->frame_whole = false;
+    }
+
+    window = user32_window(hwnd);
+    if (window != NULL && window->update_erase && user32_erase(call, hwnd)) {
+        window = user32_window(hwnd);
+        if (window != NULL) {
+            window->update_erase = false;
+        }
+    }
+    repair_clipped_children(call, hwnd);
+}
+
+/*
  * A child is shown in place, with no activation. Under a parent on the
  * screen that does not clip its children, the parent's background is drawn
  * under it now and the child is drawn, frame and background, from its own
@@ -1429,25 +1459,7 @@ static void show_made(const GuiCall *call, uint32_t hwnd, bool made_visible, boo
         gain_foreground(call, hwnd, previous, previous_tid, WA_ACTIVE);
     }
 
-    /*
-     * The frame and the background are drawn now, from inside ShowWindow
-     * (Q01CREAT); a window with no frame is not told again from its
-     * BeginPaint (Q43USER, setparent0).
-     */
-    user32_send(call, hwnd, WM_NCPAINT, 1, 0, NULL);
-    window = user32_window(hwnd);
-    if (window != NULL) {
-        window->frame_whole = false;
-    }
-
-    window = user32_window(hwnd);
-    if (window != NULL && window->update_erase && user32_erase(call, hwnd)) {
-        window = user32_window(hwnd);
-        if (window != NULL) {
-            window->update_erase = false;
-        }
-    }
-    repair_clipped_children(call, hwnd);
+    draw_shown(call, hwnd);
 
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, shown_flags | (quiet & SWP_NOACTIVATE));
     if (owner != NULL) {
@@ -1521,11 +1533,7 @@ static void show_inactive(const GuiCall *call, uint32_t hwnd)
     window->visible = true;
     user32_invalidate(window, window->window, true, true);
     user32_shell_tell_listed(HSHELL_WINDOWCREATED, window);
-    user32_send(call, hwnd, WM_NCPAINT, 1, 0, NULL);
-    window = user32_window(hwnd);
-    if (window != NULL) {
-        window->frame_whole = false;
-    }
+    draw_shown(call, hwnd);
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_SHOWN | SWP_NOACTIVATE);
 }
 

@@ -13738,6 +13738,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_clip_sibling PASS"
             "CHECK: gui_clip_order PASS"
             "CHECK: gui_clip_shown PASS"
+            "CHECK: gui_clip_shown_inactive PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT
