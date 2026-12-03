@@ -212,7 +212,7 @@ global_error_t global_alloc(GlobalMemory *global, uint32_t flags, uint32_t size,
                                     handle_out));
     }
 
-    SlotRef ref;
+    SlotRef ref = {0, 0};
     global_error_t error = take_slot(global, &ref);
     if (error != GlobalOk) {
         return error;

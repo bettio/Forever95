@@ -37,8 +37,14 @@ message(STATUS "Forever95 GUI: ${FOREVER95_GUI}")
 # the stack boundary options restore the 4-byte alignment of the pre-SSE ABI
 # that Windows 95 era binaries were built against. -mno-80387 keeps kernel C
 # off the x87, which holds the running program's state between two thread
-# switches (ADR-061).
+# switches (ADR-061). -O2 is kept from assuming that pointers of two types
+# never alias and that a pointer once used cannot be NULL: kernel code reads
+# the same bytes through several types, and page 0 is not to be trusted
+# either way (ADR-255).
 set(FOREVER95_KERNEL_FLAGS
+    -O2
+    -fno-strict-aliasing
+    -fno-delete-null-pointer-checks
     -ffreestanding
     -fno-stack-protector
     -fno-pic
