@@ -38,3 +38,5 @@ FillRgn@12
 CreateDCA@16
 GetDeviceCaps@8
 SetPixel@16
+StretchDIBits@52
+SetDIBitsToDevice@48

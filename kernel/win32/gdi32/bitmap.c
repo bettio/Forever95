@@ -442,6 +442,18 @@ typedef struct Origin
     GfxColor key;
 } Origin;
 
+/*
+ * A DIB drawn by SetDIBitsToDevice or StretchDIBits has no DC of its own: a
+ * monochrome destination turns white where its colours equal the
+ * destination DC's background colour, as a blit's source DC's would
+ * (PROVISIONAL: no probe drew a DIB into one; Paint's monochrome save draws
+ * its black picture so, and took black for the key, which turned it white).
+ */
+static GfxColor dib_key(const GuiDc *dc)
+{
+    return dc->background_color;
+}
+
 static bool target_open(GuiDc *dc, RECT area, Target *out)
 {
     GfxSurface *surface = user32_dc_surface(dc);
@@ -1569,7 +1581,7 @@ LONG WINAPI g32_SetDIBitsToDevice(DWORD hdc, LONG XDest, LONG YDest, DWORD dwWid
         }
         source.screen = false;
         source.mono = false;
-        source.key = 0;
+        source.key = dib_key(dc);
         if (cScanLines != 0 && !gfx_rect_is_empty(rect)) {
             blit(dc, rect, &source, XSrc, top, 0x00CC0020U, NULL);
         }
@@ -1604,7 +1616,7 @@ LONG WINAPI g32_StretchDIBits(DWORD hdc, LONG XDest, LONG YDest, LONG nDestWidth
         dib_surface(&dib, lpBits, 0, dib.height, &range, &source.surface)) {
         source.screen = false;
         source.mono = false;
-        source.key = 0;
+        source.key = dib_key(dc);
         stretch(dc, gui_dc_screen_x(dc, XDest), gui_dc_screen_y(dc, YDest), nDestWidth, nDestHeight,
                 &source, XSrc, dib_top(&dib, YSrc, nSrcHeight), nSrcWidth, nSrcHeight, dwRop);
         user32_scratch_release(range);

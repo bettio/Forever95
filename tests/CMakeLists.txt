@@ -13374,6 +13374,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_gdis_enum_fonts PASS"
             "CHECK: gui_gdis_fill_section PASS"
             "CHECK: gui_gdis_display_dc PASS"
+            "CHECK: gui_gdis_dib_into_mono PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

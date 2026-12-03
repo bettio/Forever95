@@ -8903,6 +8903,7 @@ static const StatusCheck gui_gdi_state_checks[] = {
     {"gui_gdis_enum_fonts", APP_GUI_GDIS_ENUM_FONTS},
     {"gui_gdis_fill_section", APP_GUI_GDIS_FILL_SECTION},
     {"gui_gdis_display_dc", APP_GUI_GDIS_DISPLAY_DC},
+    {"gui_gdis_dib_into_mono", APP_GUI_GDIS_DIB_INTO_MONO},
 };
 
 #define GUI_GDI_STATE_CHECKS_LEN (sizeof(gui_gdi_state_checks) / sizeof(gui_gdi_state_checks[0]))

@@ -114,6 +114,16 @@ __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
 __declspec(dllimport) void *__stdcall CreateDCA(const char *lpszDriver, const char *lpszDevice,
                                                const char *lpszOutput, const void *lpInitData);
 __declspec(dllimport) int __stdcall GetDeviceCaps(void *hdc, int nIndex);
+__declspec(dllimport) int __stdcall StretchDIBits(void *hdc, int XDest, int YDest, int nDestWidth,
+                                                  int nDestHeight, int XSrc, int YSrc,
+                                                  int nSrcWidth, int nSrcHeight,
+                                                  const void *lpBits, const void *lpBitsInfo,
+                                                  unsigned int iUsage, unsigned long dwRop);
+__declspec(dllimport) int __stdcall SetDIBitsToDevice(void *hdc, int XDest, int YDest,
+                                                      unsigned long dwWidth, unsigned long dwHeight,
+                                                      int XSrc, int YSrc, unsigned int uStartScan,
+                                                      unsigned int cScanLines, const void *lpvBits,
+                                                      const void *lpbmi, unsigned int fuColorUse);
 __declspec(dllimport) unsigned long __stdcall SetPixel(void *hdc, int X, int Y,
                                                        unsigned long crColor);
 
@@ -418,6 +428,48 @@ static void check_display_dc(void)
     }
 }
 
+#define SRCCOPY 0x00CC0020UL
+
+/*
+ * A 1-bit DIB of black drawn into a 1-bit DIB section made white, by
+ * StretchDIBits and by SetDIBitsToDevice, over the section's left half: the
+ * black shows there and the white stays beside it, as Paint's monochrome
+ * save draws its picture back into such a section.
+ */
+static void check_dib_into_mono(void)
+{
+    static const struct
+    {
+        BITMAPINFOHEADER header;
+        unsigned long colors[2];
+    } mono = {{40, 64, 8, 1, 1, 0, 0, 0, 0, 2, 0}, {0x000000UL, 0xFFFFFFUL}};
+    static const unsigned char black[8 * 8];
+    unsigned char *bits = 0;
+    void *memory;
+    void *section;
+    int stretched = 0;
+    int set = 0;
+
+    CALL(memory = CreateCompatibleDC(screen));
+    CALL(section = CreateDIBSection(memory, &mono.header, DIB_RGB_COLORS, (void **) &bits, 0, 0));
+    if (memory != 0 && section != 0 && bits != 0) {
+        SelectObject(memory, section);
+        PatBlt(memory, 0, 0, 64, 8, WHITENESS);
+        CALL(StretchDIBits(memory, 0, 0, 32, 8, 0, 0, 32, 8, black, &mono, DIB_RGB_COLORS, SRCCOPY));
+        stretched = GetPixel(memory, 5, 3) == BLACK && GetPixel(memory, 40, 3) == WHITE &&
+                    bits[3 * 8] == 0x00 && bits[3 * 8 + 4] == 0xFF;
+        PatBlt(memory, 0, 0, 64, 8, WHITENESS);
+        CALL(SetDIBitsToDevice(memory, 0, 0, 32, 8, 0, 0, 0, 8, black, &mono, DIB_RGB_COLORS));
+        set = GetPixel(memory, 5, 3) == BLACK && GetPixel(memory, 40, 3) == WHITE;
+        SelectObject(memory, GetStockObject(BLACK_BRUSH));
+    }
+    if (stretched && set) {
+        checks |= APP_GUI_GDIS_DIB_INTO_MONO;
+    }
+    DeleteDC(memory);
+    DeleteObject(section);
+}
+
 /* A pixel of a bottom-up 640x480 24-bit DIB section, as its bytes hold it. */
 static unsigned long section_pixel(const unsigned char *bits, long x, long y)
 {
@@ -487,6 +539,7 @@ void mainCRTStartup(void)
 
     check_fill_section();
     check_display_dc();
+    check_dib_into_mono();
 
     check_enum_fonts();
 

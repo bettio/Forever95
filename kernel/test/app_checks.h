@@ -1422,6 +1422,7 @@
 #define APP_GUI_GDIS_ENUM_FONTS 0x0200
 #define APP_GUI_GDIS_FILL_SECTION 0x0400
 #define APP_GUI_GDIS_DISPLAY_DC 0x0800
+#define APP_GUI_GDIS_DIB_INTO_MONO 0x1000
 
 /* gui.section and gui.section_cost, one bit per check the DIB section program makes (ADR-253). */
 #define APP_GUI_SECTION_STACK_BALANCE 0x0001
