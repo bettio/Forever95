@@ -409,6 +409,7 @@
 #define GUI_BOX_FACE_SUITE "gui.box_face"
 #define GUI_EDIT_HOLLOW_SUITE "gui.edit_hollow"
 #define GUI_BAR_SHOWN_SUITE "gui.bar_shown"
+#define GUI_RAISE_ACROSS_SUITE "gui.raise_across"
 #define GUI_CLICK_SCREENDUMP_SUITE "gui.click_screendump"
 #define GUI_CLICK_ACTIVATE_SUITE "gui.click_activate"
 #define GUI_CLICK_ACTIVATE_SCREENDUMP_SUITE "gui.click_activate_screendump"
@@ -9173,6 +9174,15 @@ static const StatusCheck gui_box_face_checks[] = {
 
 #define GUI_BOX_FACE_CHECKS_LEN (sizeof(gui_box_face_checks) / sizeof(gui_box_face_checks[0]))
 
+static const StatusCheck gui_raise_across_checks[] = {
+    {"gui_raise_active", APP_GUI_RAISE_ACTIVE},
+    {"gui_raise_repainted", APP_GUI_RAISE_REPAINTED},
+    {"gui_raise_ended", APP_GUI_RAISE_ENDED},
+};
+
+#define GUI_RAISE_ACROSS_CHECKS_LEN                                                                \
+    (sizeof(gui_raise_across_checks) / sizeof(gui_raise_across_checks[0]))
+
 static const StatusCheck gui_bar_shown_checks[] = {
     {"gui_bar_first", APP_GUI_BAR_FIRST},
     {"gui_bar_shown", APP_GUI_BAR_SHOWN},
@@ -11488,6 +11498,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_clip_paint_checks, GUI_CLIP_PAINT_CHECKS_LEN);
     } else if (strcmp(name, GUI_BOX_FACE_SUITE) == 0) {
         run_gui_status_checks(context, gui_box_face_checks, GUI_BOX_FACE_CHECKS_LEN);
+    } else if (strcmp(name, GUI_RAISE_ACROSS_SUITE) == 0) {
+        run_gui_status_checks(context, gui_raise_across_checks, GUI_RAISE_ACROSS_CHECKS_LEN);
     } else if (strcmp(name, GUI_BAR_SHOWN_SUITE) == 0) {
         run_gui_status_checks(context, gui_bar_shown_checks, GUI_BAR_SHOWN_CHECKS_LEN);
     } else if (strcmp(name, GUI_EDIT_HOLLOW_SUITE) == 0) {

@@ -516,6 +516,8 @@ static void lose_foreground(const GuiCall *call, uint32_t hwnd, uint32_t next)
  * WM_ACTIVATE then gives it the focus. @p how is WA_ACTIVE, or WA_CLICKACTIVE
  * when a click did it, as Win32 tells the two apart.
  */
+static RECT covered_bounds(const GuiWindow *window);
+
 static void gain_foreground(const GuiCall *call, uint32_t hwnd, uint32_t previous,
                             uint32_t previous_tid, uint32_t how)
 {
@@ -539,8 +541,25 @@ static void gain_foreground(const GuiCall *call, uint32_t hwnd, uint32_t previou
      * (Q83TRAY 40-41: Explorer's Progman active under every other window;
      * PROVISIONAL: why Windows 95 leaves it there was not seen).
      */
+    /*
+     * Another thread's window raised from here, as when the window active
+     * before takes the foreground back from one that went, owes what it was
+     * covered by, frame and background, for its own paint, and its thread is
+     * told to look, as an activation by call raises one (ADR-077): owing
+     * nothing, it left another process's window showing over it
+     * (PROVISIONAL: no probe raised another thread's window so).
+     */
     if (!user32_shell_is_desktop(hwnd)) {
+        RECT covered =
+            window->owner_tid != call->context.tid ? covered_bounds(window) : (RECT) {0, 0, 0, 0};
+
         gui_window_raise(&state->windows, window);
+        if (!gui_rect_is_empty(covered)) {
+            window->active = true;
+            user32_invalidate(window, covered, true, true);
+            window->frame_whole = true;
+            user32_queue_changed(window->owner_tid);
+        }
     }
     user32_shell_tell_listed(HSHELL_WINDOWACTIVATED, window);
 

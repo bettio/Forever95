@@ -2318,6 +2318,11 @@
 #define APP_SAVED_BITS_STALE_CARRIED 0x1000
 #define APP_SAVED_BITS_STALE_REVERSED 0x2000
 
+/* gui.raise_across: a window another process gives the foreground back to, repainted. */
+#define APP_GUI_RAISE_ACTIVE 0x0001
+#define APP_GUI_RAISE_REPAINTED 0x0002
+#define APP_GUI_RAISE_ENDED 0x0004
+
 /* gui.bar_shown: a control bar hidden and shown again as MFC lays its bars out. */
 #define APP_GUI_BAR_FIRST 0x0001
 #define APP_GUI_BAR_SHOWN 0x0002

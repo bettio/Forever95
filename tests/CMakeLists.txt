@@ -13983,6 +13983,34 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A window another process gives the foreground back to, as its own active
+    # window goes, is raised over that process's other window and repainted
+    # where it lay under it.
+    forever95_build_pe_fixture(
+        NAME app_gui_raise_across
+        SOURCE app_gui_raise_across.c
+        DEF kernel32_gui_raise_across.def
+        LIBRARIES user32_gui_raise_across.def gdi32_gui_raise_across.def
+        PROFILE minimal
+        OUT_VARIABLE gui_raise_across_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.raise_across
+        APP "${gui_raise_across_fixture}"
+        LABELS "gui;win32"
+        TIMEOUT 60
+        EXPECT
+            "TEST_BEGIN: gui.raise_across"
+            "CHECK: gui_raise_active PASS"
+            "CHECK: gui_raise_repainted PASS"
+            "CHECK: gui_raise_ended PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A control bar hidden and shown again as MFC's RecalcLayout does it, its
     # dock given its height back as the tool dock beside gives back the room
     # it took: the bar is painted whole where the tool dock had been too.
