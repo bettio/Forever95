@@ -31,7 +31,9 @@
  *   /image  Flip and Rotate's right angle, Stretch and Skew's skew, Invert
  *           twice, three Undos, Clear Image, Attributes' black and white;
  *   /boxes  the boxes that only answer: printing's three, Help Topics,
- *           About, and Set As Wallpaper before the picture is saved.
+ *           About, and Set As Wallpaper before the picture is saved;
+ *   /wallpaper a small picture saved and set as the desktop's wallpaper,
+ *           tiled then centred, read on the desktop and in the registry.
  * The pixels are Paint's, drawn by our GDI, so each check reads a pixel well
  * inside a shape or on its edge, give or take one (PROVISIONAL until
  * SHOTSM). It reports through its exit status (ADR-029).
@@ -139,6 +141,14 @@ __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned
                                                  unsigned long dy, unsigned long dwData,
                                                  unsigned long dwExtraInfo);
 __declspec(dllimport) int __stdcall IsClipboardFormatAvailable(unsigned int format);
+__declspec(dllimport) long __stdcall RegOpenKeyExA(void *hKey, const char *lpSubKey,
+                                                  unsigned long ulOptions, unsigned long samDesired,
+                                                  void **phkResult);
+__declspec(dllimport) long __stdcall RegQueryValueExA(void *hKey, const char *lpValueName,
+                                                     unsigned long *lpReserved,
+                                                     unsigned long *lpType, unsigned char *lpData,
+                                                     unsigned long *lpcbData);
+__declspec(dllimport) long __stdcall RegCloseKey(void *hKey);
 __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned char bScan,
                                                  unsigned long dwFlags, unsigned long dwExtraInfo);
 
@@ -186,6 +196,7 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
 #define ID_FILE_PAGE_SETUP 57605
 #define ID_FILE_PRINT_PREVIEW 57608
 #define ID_FILE_WALLPAPER_TILED 57677
+#define ID_FILE_WALLPAPER_CENTERED 57675
 #define ID_HELP_TOPICS 57669
 #define ID_APP_ABOUT 57664
 #define ID_IMAGE_CLEAR 37684
@@ -231,6 +242,7 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
 #define SWATCH_BLACK 0, 0, BLACK
 #define SWATCH_WHITE 0, 1, WHITE
 #define SWATCH_RED 2, 1, RED
+#define SWATCH_BLUE 6, 1, BLUE
 
 /* The boxes' controls: the file name and the type list, and Paint's own boxes' edits. */
 #define EDT1 0x0480
@@ -255,6 +267,10 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
 #define WHITE RGB(0xFF, 0xFF, 0xFF)
 #define RED RGB(0xFF, 0, 0)
 #define CYAN RGB(0, 0xFF, 0xFF)
+#define BLUE RGB(0, 0, 0xFF)
+#define TEAL RGB(0, 0x80, 0x80)
+#define HKEY_CURRENT_USER ((void *) 0x80000001UL)
+#define KEY_READ 0x00020019UL
 #define NO_PIXEL 0xFFFFFFFFUL
 
 #define WAIT_MS 120000UL
@@ -1553,6 +1569,96 @@ static void use_boxes(void)
     }
 }
 
+/* Until the screen shows a colour at a point, or a while has gone. */
+static int screen_shows(long x, long y, unsigned long colour)
+{
+    unsigned long start = GetTickCount();
+    void *screen = GetDC(0);
+    int shown;
+
+    while (!(shown = GetPixel(screen, (int) x, (int) y) == colour) &&
+           GetTickCount() - start < ASK_MS) {
+        pump(100);
+    }
+    (void) ReleaseDC(0, screen);
+
+    return shown;
+}
+
+/* Whether the Desktop key's value is @p expected, letters compared without case. */
+static int desktop_value(const char *name, const char *expected)
+{
+    char value[64];
+    unsigned long size = sizeof(value);
+    void *key;
+    long found;
+    int index = 0;
+
+    if (RegOpenKeyExA(HKEY_CURRENT_USER, "Control Panel\\Desktop", 0, KEY_READ, &key) != 0) {
+        return 0;
+    }
+    found = RegQueryValueExA(key, name, 0, 0, (unsigned char *) value, &size);
+    (void) RegCloseKey(key);
+    if (found != 0) {
+        return 0;
+    }
+    for (; expected[index] != 0; index++) {
+        char letter = value[index];
+
+        if (letter >= 'a' && letter <= 'z') {
+            letter = (char) (letter - 'a' + 'A');
+        }
+        if (letter != expected[index]) {
+            return 0;
+        }
+    }
+
+    return value[index] == 0;
+}
+
+/*
+ * A picture made 100 by 80, red with a blue square near its corner, saved,
+ * then set as the wallpaper: tiled, its tiles on the desktop where no window
+ * lies, the Desktop key holding its path and TileWallpaper "1"; centred, the
+ * picture in the screen's middle, the desktop's colour round it, and
+ * TileWallpaper "0".
+ */
+static void use_wallpaper(void)
+{
+    static const char *const path = "C:\\WALL.BMP";
+
+    if (!paint_box(ID_IMAGE_ATTRIBUTES, "Attributes", ATTRIBUTES_WIDTH, "100", ATTRIBUTES_HEIGHT,
+                   "80")) {
+        return;
+    }
+    swatch(SWATCH_RED);
+    tool(TOOL_FILL);
+    canvas_click(50, 50);
+    (void) canvas_shows(50, 50, RED);
+    swatch(SWATCH_BLUE);
+    tool(TOOL_RECTANGLE);
+    canvas_drag(2, 2, 20, 20);
+    tool(TOOL_FILL);
+    canvas_click(10, 10);
+    (void) canvas_shows(10, 10, BLUE);
+    if (!through_box(ID_FILE_SAVE_AS, "Save As", path)) {
+        return;
+    }
+    command(ID_FILE_WALLPAPER_TILED);
+    if (screen_shows(610, 410, BLUE) && screen_shows(630, 450, RED) &&
+        screen_shows(510, 330, BLUE)) {
+        checks |= APP_MSPAINT_WALLPAPER_TILED;
+    }
+    if (desktop_value("Wallpaper", "C:\\WALL.BMP") && desktop_value("TileWallpaper", "1")) {
+        checks |= APP_MSPAINT_WALLPAPER_KEPT;
+    }
+    command(ID_FILE_WALLPAPER_CENTERED);
+    if (screen_shows(300, 250, RED) && screen_shows(610, 410, TEAL) &&
+        desktop_value("TileWallpaper", "0")) {
+        checks |= APP_MSPAINT_WALLPAPER_CENTRED;
+    }
+}
+
 static int asked_for(const char *word)
 {
     const char *line = GetCommandLineA();
@@ -1607,6 +1713,8 @@ void mainCRTStartup(void)
             use_image();
         } else if (asked_for("/boxes")) {
             use_boxes();
+        } else if (asked_for("/wallpaper")) {
+            use_wallpaper();
         }
         settle();
         (void) PostMessageA(paint, WM_CLOSE, 0, 0);

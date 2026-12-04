@@ -7767,6 +7767,7 @@ if(FOREVER95_GUI)
             SOURCE app_gui_mspaint_use.c
             DEF kernel32_gui_mspaint_use.def
             LIBRARIES user32_gui_mspaint_use.def gdi32_gui_mspaint_use.def
+                      advapi32_gui_mspaint_use.def
             PROFILE minimal
             GUI
             OUT_VARIABLE gui_mspaint_use_fixture)
@@ -8084,6 +8085,33 @@ if(FOREVER95_GUI)
                 "CHECK: boxes_help PASS"
                 "CHECK: boxes_about PASS"
                 "CHECK: boxes_wallpaper PASS"
+                "CHECK: mspaint_closed PASS"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "DLL_STUB:"
+                "K32_UNIMPLEMENTED:"
+                "FAIL_REASON:"
+                "PANIC:"
+                "USER_EXCEPTION:")
+        forever95_add_qemu_test(
+            NAME gui.mspaint_wallpaper
+            APP "${gui_mspaint_use_fixture}"
+            ARGS "/wallpaper"
+            SYSTEM c_drive
+            LIBRARIES "${mspaint_disk}"
+            TIMEOUT 300
+            LABELS "gui;mspaint;ole;local;component"
+            EXPECT
+                "TEST_BEGIN: gui.mspaint_wallpaper"
+                "CHECK: mspaint_started PASS"
+                "CHECK: wallpaper_tiled PASS"
+                "CHECK: wallpaper_kept PASS"
+                "CHECK: wallpaper_centred PASS"
                 "CHECK: mspaint_closed PASS"
                 "CHECK: volume_after_run PASS"
                 "CHECK: files_closed PASS"

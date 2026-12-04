@@ -249,6 +249,7 @@
 #define GUI_MSPAINT_SELECT_SUITE "gui.mspaint_select"
 #define GUI_MSPAINT_IMAGE_SUITE "gui.mspaint_image"
 #define GUI_MSPAINT_BOXES_SUITE "gui.mspaint_boxes"
+#define GUI_MSPAINT_WALLPAPER_SUITE "gui.mspaint_wallpaper"
 #define GUI_DESTROY_FAMILY_SUITE "gui.destroy_family"
 #define GUI_PLACEMENT_SUITE "gui.placement"
 #define GUI_DIB_RLE_SUITE "gui.dib_rle"
@@ -4978,6 +4979,20 @@ static void run_gui_mspaint_boxes_checks(const SuiteContext *context)
         {"boxes_help", APP_MSPAINT_BOXES_HELP},
         {"boxes_about", APP_MSPAINT_BOXES_ABOUT},
         {"boxes_wallpaper", APP_MSPAINT_BOXES_WALLPAPER},
+        {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
+    };
+
+    run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),
+                      2, false);
+}
+
+static void run_gui_mspaint_wallpaper_checks(const SuiteContext *context)
+{
+    static const AppCheck mspaint_checks[] = {
+        {"mspaint_started", APP_MSPAINT_USE_STARTED},
+        {"wallpaper_tiled", APP_MSPAINT_WALLPAPER_TILED},
+        {"wallpaper_kept", APP_MSPAINT_WALLPAPER_KEPT},
+        {"wallpaper_centred", APP_MSPAINT_WALLPAPER_CENTRED},
         {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
     };
 
@@ -11312,6 +11327,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_mspaint_image_checks(context);
     } else if (strcmp(name, GUI_MSPAINT_BOXES_SUITE) == 0) {
         run_gui_mspaint_boxes_checks(context);
+    } else if (strcmp(name, GUI_MSPAINT_WALLPAPER_SUITE) == 0) {
+        run_gui_mspaint_wallpaper_checks(context);
     } else if (strcmp(name, GUI_DESTROY_FAMILY_SUITE) == 0) {
         run_gui_destroy_family_checks(context);
     } else if (strcmp(name, GUI_PLACEMENT_SUITE) == 0) {
