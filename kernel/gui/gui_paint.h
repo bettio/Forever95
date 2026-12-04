@@ -79,13 +79,24 @@ GfxColor gui_system_color(uint32_t index);
  */
 bool gui_brush_color(uint32_t brush, GfxColor *color_out);
 
+/*
+ * The desktop's wallpaper (ADR-254): a picture at most the screen's size,
+ * repeated from the screen's top left, or once in its middle.
+ */
+typedef struct
+{
+    const GfxSurface *picture;
+    bool tiled;
+} GuiWallpaper;
+
 /**
- * @brief Fill part of the desktop with its colour
+ * @brief Fill part of the desktop with its colour, and its wallpaper over it
  *
  * @param area What of the desktop shows there: the caller has taken out
  *             every window above it
+ * @param wallpaper The wallpaper, or NULL, or one with no picture, for none
  */
-void gui_paint_desktop(GfxSurface *surface, const GuiRegion *area);
+void gui_paint_desktop(GfxSurface *surface, const GuiRegion *area, const GuiWallpaper *wallpaper);
 
 /**
  * @brief Draw one of a window's scroll bars again, as a change to it or a

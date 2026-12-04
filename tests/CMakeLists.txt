@@ -13653,6 +13653,41 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # ADR-254: the desktop's wallpaper set as Paint sets it, from a bitmap file
+    # the program writes to C:: tiled, centred, a missing file refused and the
+    # wallpaper taken away, each change told and the path kept.
+    forever95_build_pe_fixture(
+        NAME app_gui_wallpaper
+        SOURCE app_gui_wallpaper.c
+        DEF kernel32_gui_wallpaper.def
+        LIBRARIES advapi32_gui_wallpaper.def user32_gui_wallpaper.def gdi32_gui_wallpaper.def
+        PROFILE minimal
+        OUT_VARIABLE gui_wallpaper_fixture)
+    get_property(wallpaper_disk GLOBAL PROPERTY FOREVER95_DISK_hand)
+
+    forever95_add_qemu_test(
+        NAME gui.wallpaper
+        APP "${gui_wallpaper_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${wallpaper_disk}"
+        LABELS "gui;win32;component"
+        TIMEOUT 60
+        EXPECT
+            "TEST_BEGIN: gui.wallpaper"
+            "COMPONENT: fat ready"
+            "CHECK: gui_wall_tiled PASS"
+            "CHECK: gui_wall_told PASS"
+            "CHECK: gui_wall_kept PASS"
+            "CHECK: gui_wall_centred PASS"
+            "CHECK: gui_wall_missing PASS"
+            "CHECK: gui_wall_removed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # ADR-202: another process's dialog told through the dialog item calls and
     # SetWindowTextA, as SendMessageA tells it, and read back from there.
     forever95_build_pe_fixture(

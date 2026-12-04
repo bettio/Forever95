@@ -131,6 +131,7 @@ BOOL WINAPI u32_AdjustWindowRectEx(RECT *lpRect, DWORD dwStyle, BOOL bMenu, DWOR
 #define SPIF_SENDCHANGE 0x0002U
 #define WM_SETTINGCHANGE 0x001AU
 #define SPI_GETWORKAREA 48U
+#define SPI_SETDESKWALLPAPER 20U
 
 #define LOGFONT_SIZE 60U
 #define NONCLIENTMETRICS_SIZE 340U
@@ -396,6 +397,19 @@ BOOL WINAPI u32_SystemParametersInfoA(DWORD uiAction, DWORD uiParam, void *pvPar
     }
     if (uiAction == SPI_SETMINIMIZEDMETRICS) {
         return set_minimized_metrics(uiParam, pvParam);
+    }
+    /*
+     * The wallpaper, told of with SPIF_SENDWININICHANGE as the work area is
+     * (ADR-254; PROVISIONAL: Paint asks with both flags, so no probe split
+     * them). uiParam is not read: Paint passes whether it tiles there.
+     */
+    if (uiAction == SPI_SETDESKWALLPAPER) {
+        BOOL set = user32_set_wallpaper((const char *) pvParam, fWinIni) ? TRUE : FALSE;
+
+        if (set && (fWinIni & SPIF_SENDCHANGE) != 0) {
+            tell_settings(uiAction);
+        }
+        return set;
     }
 
     gui_gateway_enter(&call, GuiOpQuery);

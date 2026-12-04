@@ -416,7 +416,7 @@ void user32_paint_desktop(RECT area)
     user32_saved_bits_touched(NULL, area);
     gui_window_desktop_region(&user32_desktop()->windows, area, screen_rect(surface), &shown);
     user32_draw_begin(&shown);
-    gui_paint_desktop(surface, &shown);
+    gui_paint_desktop(surface, &shown, user32_wallpaper());
     user32_draw_end();
 }
 

@@ -395,6 +395,7 @@
 #define GUI_SECTION_SUITE "gui.section"
 #define GUI_SECTION_COST_SUITE "gui.section_cost"
 #define GUI_ITEMS_ACROSS_SUITE "gui.items_across"
+#define GUI_WALLPAPER_SUITE "gui.wallpaper"
 #define GUI_METAFILE_SUITE "gui.metafile"
 #define GUI_GRAY_SUITE "gui.gray"
 #define GUI_HIDE_RULES_SUITE "gui.hide_rules"
@@ -4775,6 +4776,19 @@ static void run_gui_destroy_family_checks(const SuiteContext *context)
 }
 
 /* Windows 95's Paint started from C: and closed again (ADR-251). */
+/* The desktop's wallpaper set from a bitmap file on C: (ADR-254). */
+static void run_gui_wallpaper_checks(const SuiteContext *context)
+{
+    static const AppCheck wallpaper_checks[] = {
+        {"gui_wall_tiled", APP_GUI_WALL_TILED},     {"gui_wall_told", APP_GUI_WALL_TOLD},
+        {"gui_wall_kept", APP_GUI_WALL_KEPT},       {"gui_wall_centred", APP_GUI_WALL_CENTRED},
+        {"gui_wall_missing", APP_GUI_WALL_MISSING}, {"gui_wall_removed", APP_GUI_WALL_REMOVED},
+    };
+
+    run_volume_checks(context, wallpaper_checks,
+                      sizeof(wallpaper_checks) / sizeof(wallpaper_checks[0]), 2, false);
+}
+
 static void run_gui_mspaint_start_checks(const SuiteContext *context)
 {
     static const AppCheck mspaint_checks[] = {
@@ -11485,6 +11499,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_section_cost(context);
     } else if (strcmp(name, GUI_ITEMS_ACROSS_SUITE) == 0) {
         run_gui_status_checks(context, gui_items_across_checks, GUI_ITEMS_ACROSS_CHECKS_LEN);
+    } else if (strcmp(name, GUI_WALLPAPER_SUITE) == 0) {
+        run_gui_wallpaper_checks(context);
     } else if (strcmp(name, GUI_GRAY_SUITE) == 0) {
         run_gui_status_checks(context, gui_gray_checks, GUI_GRAY_CHECKS_LEN);
     } else if (strcmp(name, GUI_HIDE_RULES_SUITE) == 0) {

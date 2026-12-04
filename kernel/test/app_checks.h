@@ -1491,6 +1491,14 @@
 #define APP_GUI_ITEMS_TITLE 0x0008
 #define APP_GUI_ITEMS_CLOSED 0x0010
 
+/* gui.wallpaper, one bit per check the program setting the desktop's wallpaper makes (ADR-254). */
+#define APP_GUI_WALL_TILED 0x0001
+#define APP_GUI_WALL_TOLD 0x0002
+#define APP_GUI_WALL_KEPT 0x0004
+#define APP_GUI_WALL_CENTRED 0x0008
+#define APP_GUI_WALL_MISSING 0x0010
+#define APP_GUI_WALL_REMOVED 0x0020
+
 /* gui.metafile, one bit per check the program of metafiles in memory makes (ADR-250). */
 #define APP_GUI_META_STACK_BALANCE 0x0001
 #define APP_GUI_META_RECORDED 0x0002

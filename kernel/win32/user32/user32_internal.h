@@ -26,6 +26,7 @@ extern "C" {
 #include "gui_input.h"
 #include "gui_keyboard.h"
 #include "gui_menu.h"
+#include "gui_paint.h"
 #include "gui_prop.h"
 #include "gui_queue.h"
 #include "gui_resource.h"
@@ -1731,6 +1732,21 @@ bool user32_desktop_boot(PhysAllocator *allocator);
 void *user32_take_zeroed(PhysAllocator *allocator, size_t size);
 
 bool user32_bitmap_stores_boot(PhysAllocator *allocator);
+
+/** @brief Takes the frames the wallpaper's picture is kept in, as big as the screen (ADR-254) */
+bool user32_wallpaper_boot(PhysAllocator *allocator);
+
+/** @brief The desktop's wallpaper: its picture NULL while there is none */
+const GuiWallpaper *user32_wallpaper(void);
+
+/**
+ * @brief SPI_SETDESKWALLPAPER: a bitmap file's picture as the wallpaper, or none
+ *
+ * @param path_pointer The program's path, "" or "(None)" for none
+ * @param flags fWinIni: SPIF_UPDATEINIFILE keeps the path (ADR-254)
+ * @return false, the wallpaper unchanged, when the file is not a bitmap
+ */
+bool user32_set_wallpaper(const char *path_pointer, uint32_t flags);
 
 /** @brief Takes the clipboard's store for the formats other than text (ADR-249) */
 bool user32_clipboard_boot(PhysAllocator *allocator);

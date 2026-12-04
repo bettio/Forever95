@@ -8,6 +8,7 @@
 
 #include <stddef.h>
 
+#include "bitmap.h"
 #include "draw.h"
 #include "gui_edge.h"
 #include "gui_font.h"
@@ -97,12 +98,57 @@ void gui_paint_text(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32
     gui_paint_text_face(surface, clip, x, y, face, text, length, NULL, foreground, background);
 }
 
-void gui_paint_desktop(GfxSurface *surface, const GuiRegion *area)
+/* SRCCOPY's operation index, the high word's low byte of its ROP code 0x00CC0020. */
+#define SRCCOPY_INDEX 0xCCU
+
+/* One copy of the wallpaper's picture with its top left at @p x, @p y, inside @p clip. */
+static void paint_tile(GfxSurface *surface, const GfxSurface *picture, int32_t x, int32_t y,
+                       RECT clip)
+{
+    GfxSource source = {picture, false, 0, 0, 0};
+    GfxBlt blt = {surface,
+                  false,
+                  gfx_rect(x, y, x + (int32_t) picture->width, y + (int32_t) picture->height),
+                  gfx_rect(clip.left, clip.top, clip.right, clip.bottom),
+                  &source,
+                  -x,
+                  -y,
+                  NULL,
+                  SRCCOPY_INDEX};
+
+    gfx_blt(&blt);
+}
+
+void gui_paint_desktop(GfxSurface *surface, const GuiRegion *area, const GuiWallpaper *wallpaper)
 {
     GuiRegion visible = *area;
+    RECT screen = screen_of(surface);
 
-    gui_region_intersect(&visible, screen_of(surface));
-    gui_paint_fill(surface, &visible, screen_of(surface), gui_system_color(GUI_COLOR_BACKGROUND));
+    gui_region_intersect(&visible, screen);
+    gui_paint_fill(surface, &visible, screen, gui_system_color(GUI_COLOR_BACKGROUND));
+    if (wallpaper == NULL || wallpaper->picture == NULL || wallpaper->picture->width == 0 ||
+        wallpaper->picture->height == 0) {
+        return;
+    }
+
+    const GfxSurface *picture = wallpaper->picture;
+    int32_t width = (int32_t) picture->width;
+    int32_t height = (int32_t) picture->height;
+
+    for (uint32_t index = 0; index < visible.count; index++) {
+        RECT part = visible.rects[index];
+
+        if (!wallpaper->tiled) {
+            paint_tile(surface, picture, (screen.right - width) / 2, (screen.bottom - height) / 2,
+                       part);
+            continue;
+        }
+        for (int32_t y = part.top - part.top % height; y < part.bottom; y += height) {
+            for (int32_t x = part.left - part.left % width; x < part.right; x += width) {
+                paint_tile(surface, picture, x, y, part);
+            }
+        }
+    }
 }
 
 static int32_t frame_width(const GuiWindow *window)
