@@ -542,10 +542,7 @@ static void red_with_square(long left, long top, long right, long bottom)
     (void) canvas_shows((left + right) / 2, (top + bottom) / 2, BLACK);
 }
 
-/*
- * A box's edit given its text. SetDlgItemTextA would do here on Windows 95,
- * but ours sends only to the caller's own windows.
- */
+/* A box's edit given its text, by the WM_SETTEXT SetDlgItemTextA would send it. */
 static void type_into(void *box, int id, const char *text)
 {
     (void) SendMessageA(GetDlgItem(box, id), WM_SETTEXT, 0, (long) text);

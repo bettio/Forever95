@@ -1662,8 +1662,9 @@ uint32_t user32_class_procedure(uint32_t class_id, uint32_t arguments_address)
 /*
  * The window is sent WM_SETTEXT with the program's own string. Windows 95's
  * DefWindowProcA answers that with 0 (Q10CHILD), so the answer here is
- * whether the window was told at all. Only the caller's own windows can be
- * (PROVISIONAL: Windows 95 sends to another thread's).
+ * whether the window was told at all. Another thread's window is sent it as
+ * SendMessageA sends, waited for, the text carried to another process
+ * (ADR-202).
  */
 BOOL WINAPI u32_SetWindowTextA(DWORD hWnd, const char *lpString)
 {
@@ -1671,7 +1672,7 @@ BOOL WINAPI u32_SetWindowTextA(DWORD hWnd, const char *lpString)
 
     gui_gateway_enter(&call, GuiOpSetWindowText);
 
-    BOOL told = user32_send(&call, hWnd, WM_SETTEXT, 0, (uint32_t) (uintptr_t) lpString, NULL)
+    BOOL told = user32_send_any(&call, hWnd, WM_SETTEXT, 0, (uint32_t) (uintptr_t) lpString, NULL)
                     ? TRUE
                     : FALSE;
 

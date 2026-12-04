@@ -1484,6 +1484,13 @@
 #define APP_GUI_SECTION_TABLE0 0x0400
 #define APP_GUI_SECTION_TABLE_CHANGE 0x0800
 
+/* gui.items_across, one bit per check the program driving another's dialog makes (ADR-202). */
+#define APP_GUI_ITEMS_TEXT 0x0001
+#define APP_GUI_ITEMS_CHECK 0x0002
+#define APP_GUI_ITEMS_SEND 0x0004
+#define APP_GUI_ITEMS_TITLE 0x0008
+#define APP_GUI_ITEMS_CLOSED 0x0010
+
 /* gui.metafile, one bit per check the program of metafiles in memory makes (ADR-250). */
 #define APP_GUI_META_STACK_BALANCE 0x0001
 #define APP_GUI_META_RECORDED 0x0002

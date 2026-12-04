@@ -649,24 +649,33 @@ uint32_t user32_dialog_message(uint32_t dialog, uint32_t message_address)
  * however long that takes (ADR-202, Q63WIN serve). A window that is no
  * window, or whose thread has ended, answers 0.
  */
+bool user32_send_any(GuiCall *call, uint32_t hwnd, uint32_t message, uint32_t wparam,
+                     uint32_t lparam, uint32_t *result_out)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    uint32_t result = 0;
+    bool answered;
+
+    if (window != NULL && window->owner_tid != call->context.tid) {
+        answered = user32_send_between(call, window, message, wparam, lparam, SMTO_NORMAL, false, 0,
+                                       &result);
+    } else {
+        answered = user32_send(call, hwnd, message, wparam, lparam, &result);
+    }
+    if (result_out != NULL) {
+        *result_out = answered ? result : 0;
+    }
+
+    return answered;
+}
+
 DWORD WINAPI u32_SendMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam)
 {
     GuiCall call;
     uint32_t result = 0;
 
     gui_gateway_enter(&call, GuiOpSendMessage);
-
-    const GuiWindow *window = user32_window(hWnd);
-
-    if (window != NULL && window->owner_tid != call.context.tid) {
-        if (!user32_send_between(&call, window, Msg, wParam, lParam, SMTO_NORMAL, false, 0,
-                                 &result)) {
-            result = 0;
-        }
-    } else if (!user32_send(&call, hWnd, Msg, wParam, lParam, &result)) {
-        result = 0;
-    }
-
+    (void) user32_send_any(&call, hWnd, Msg, wParam, lParam, &result);
     gui_gateway_leave(&call);
 
     return result;
@@ -841,6 +850,7 @@ DWORD WINAPI u32_GetDlgItem(DWORD hDlg, LONG nIDDlgItem)
     return hwnd;
 }
 
+/* Another thread's dialog's item too, as SendMessageA would tell it (ADR-202). */
 BOOL WINAPI u32_SetDlgItemTextA(DWORD hDlg, LONG nIDDlgItem, const char *lpString)
 {
     GuiCall call;
@@ -848,10 +858,10 @@ BOOL WINAPI u32_SetDlgItemTextA(DWORD hDlg, LONG nIDDlgItem, const char *lpStrin
     gui_gateway_enter(&call, GuiOpDialogItem);
 
     uint32_t hwnd = user32_dialog_item(hDlg, (uint32_t) nIDDlgItem & 0xFFFFU);
-    BOOL told =
-        hwnd != 0 && user32_send(&call, hwnd, WM_SETTEXT, 0, (uint32_t) (uintptr_t) lpString, NULL)
-            ? TRUE
-            : FALSE;
+    BOOL told = hwnd != 0 && user32_send_any(&call, hwnd, WM_SETTEXT, 0,
+                                             (uint32_t) (uintptr_t) lpString, NULL)
+                    ? TRUE
+                    : FALSE;
 
     gui_gateway_leave(&call);
 
@@ -897,7 +907,7 @@ BOOL WINAPI u32_CheckDlgButton(DWORD hDlg, LONG nIDButton, DWORD uCheck)
     uint32_t hwnd = user32_dialog_item(hDlg, (uint32_t) nIDButton & 0xFFFFU);
 
     if (hwnd != 0) {
-        user32_send(&call, hwnd, BM_SETCHECK, uCheck, 0, NULL);
+        (void) user32_send_any(&call, hwnd, BM_SETCHECK, uCheck, 0, NULL);
     }
 
     gui_gateway_leave(&call);
@@ -916,7 +926,7 @@ DWORD WINAPI u32_SendDlgItemMessageA(DWORD hDlg, LONG nIDDlgItem, DWORD Msg, DWO
 
     uint32_t hwnd = user32_dialog_item(hDlg, (uint32_t) nIDDlgItem & 0xFFFFU);
 
-    if (hwnd == 0 || !user32_send(&call, hwnd, Msg, wParam, lParam, &result)) {
+    if (hwnd == 0 || !user32_send_any(&call, hwnd, Msg, wParam, lParam, &result)) {
         result = 0;
     }
 

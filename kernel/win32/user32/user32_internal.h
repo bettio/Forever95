@@ -420,6 +420,15 @@ bool user32_send_between(GuiCall *call, const GuiWindow *window, uint32_t messag
                          uint32_t lparam, uint32_t flags, bool timed, uint32_t deadline,
                          uint32_t *result_out);
 
+/*
+ * A message sent as SendMessageA sends one: a window of the caller's own
+ * thread answers at once, another thread's through user32_send_between,
+ * waited for, its text carried to another process (ADR-202). False, with a
+ * 0 result, when it was not answered.
+ */
+bool user32_send_any(GuiCall *call, uint32_t hwnd, uint32_t message, uint32_t wparam,
+                     uint32_t lparam, uint32_t *result_out);
+
 /**
  * @brief WM_COPYDATA built in the kernel, @p size bytes of @p kind, sent to a
  *        window of any thread and waited for (ADR-217)

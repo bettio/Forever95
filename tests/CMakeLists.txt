@@ -13653,6 +13653,35 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # ADR-202: another process's dialog told through the dialog item calls and
+    # SetWindowTextA, as SendMessageA tells it, and read back from there.
+    forever95_build_pe_fixture(
+        NAME app_gui_items_across
+        SOURCE app_gui_items_across.c
+        DEF kernel32_gui_items_across.def
+        LIBRARIES user32_gui_items_across.def
+        PROFILE minimal
+        OUT_VARIABLE gui_items_across_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.items_across
+        APP "${gui_items_across_fixture}"
+        LABELS "gui;win32"
+        TIMEOUT 60
+        EXPECT
+            "TEST_BEGIN: gui.items_across"
+            "CHECK: gui_items_text PASS"
+            "CHECK: gui_items_check PASS"
+            "CHECK: gui_items_send PASS"
+            "CHECK: gui_items_title PASS"
+            "CHECK: gui_items_closed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     forever95_add_qemu_test(
         NAME gui.section_cost
         APP "${gui_section_fixture}"

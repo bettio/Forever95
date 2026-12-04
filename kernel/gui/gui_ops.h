@@ -60,7 +60,7 @@ typedef enum
     X(GuiOpGetWindowRect, GuiClassSyncQuery)                                                       \
     X(GuiOpGetTopWindow, GuiClassSyncQuery)                                                        \
     X(GuiOpMoveWindow, GuiClassSyncMutation | GuiClassClientCallback)                              \
-    X(GuiOpSetWindowText, GuiClassSyncMutation | GuiClassClientCallback)                           \
+    X(GuiOpSetWindowText, GuiClassSyncMutation | GuiClassBlockingWait | GuiClassClientCallback)    \
     X(GuiOpClassProcedure, GuiClassSyncMutation | GuiClassClientCallback)                          \
     X(GuiOpMouseEvent, GuiClassAsyncPost)                                                          \
     X(GuiOpGetFocus, GuiClassSyncQuery)                                                            \
@@ -83,7 +83,7 @@ typedef enum
     X(GuiOpTranslateAccelerator, GuiClassSyncQuery | GuiClassClientCallback)                       \
     X(GuiOpMenu, GuiClassSyncMutation)                                                             \
     X(GuiOpCreateDialog, GuiClassSyncMutation | GuiClassClientCallback)                            \
-    X(GuiOpDialogItem, GuiClassSyncMutation | GuiClassClientCallback)                              \
+    X(GuiOpDialogItem, GuiClassSyncMutation | GuiClassBlockingWait | GuiClassClientCallback)       \
     X(GuiOpCursor, GuiClassSyncMutation)                                                           \
     X(GuiOpEnableWindow, GuiClassSyncMutation | GuiClassClientCallback)                            \
     X(GuiOpMessageBox,                                                                             \

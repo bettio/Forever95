@@ -394,6 +394,7 @@
 #define GUI_GDI_STATE_SUITE "gui.gdi_state"
 #define GUI_SECTION_SUITE "gui.section"
 #define GUI_SECTION_COST_SUITE "gui.section_cost"
+#define GUI_ITEMS_ACROSS_SUITE "gui.items_across"
 #define GUI_METAFILE_SUITE "gui.metafile"
 #define GUI_GRAY_SUITE "gui.gray"
 #define GUI_HIDE_RULES_SUITE "gui.hide_rules"
@@ -9067,6 +9068,15 @@ static const StatusCheck gui_section_checks[] = {
 
 #define GUI_SECTION_CHECKS_LEN (sizeof(gui_section_checks) / sizeof(gui_section_checks[0]))
 
+static const StatusCheck gui_items_across_checks[] = {
+    {"gui_items_text", APP_GUI_ITEMS_TEXT},     {"gui_items_check", APP_GUI_ITEMS_CHECK},
+    {"gui_items_send", APP_GUI_ITEMS_SEND},     {"gui_items_title", APP_GUI_ITEMS_TITLE},
+    {"gui_items_closed", APP_GUI_ITEMS_CLOSED},
+};
+
+#define GUI_ITEMS_ACROSS_CHECKS_LEN                                                                \
+    (sizeof(gui_items_across_checks) / sizeof(gui_items_across_checks[0]))
+
 static const StatusCheck gui_section_cost_checks[] = {
     {"gui_section_stack_balance", APP_GUI_SECTION_STACK_BALANCE},
     {"gui_section_white", APP_GUI_SECTION_WHITE},
@@ -11473,6 +11483,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_section_checks, GUI_SECTION_CHECKS_LEN);
     } else if (strcmp(name, GUI_SECTION_COST_SUITE) == 0) {
         run_gui_section_cost(context);
+    } else if (strcmp(name, GUI_ITEMS_ACROSS_SUITE) == 0) {
+        run_gui_status_checks(context, gui_items_across_checks, GUI_ITEMS_ACROSS_CHECKS_LEN);
     } else if (strcmp(name, GUI_GRAY_SUITE) == 0) {
         run_gui_status_checks(context, gui_gray_checks, GUI_GRAY_CHECKS_LEN);
     } else if (strcmp(name, GUI_HIDE_RULES_SUITE) == 0) {
