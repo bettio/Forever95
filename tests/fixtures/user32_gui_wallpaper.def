@@ -7,3 +7,9 @@ DefWindowProcA@16
 SystemParametersInfoA@16
 GetDC@4
 ReleaseDC@8
+BeginPaint@8
+EndPaint@8
+InvalidateRect@12
+UpdateWindow@4
+PaintDesktop@4
+FillRect@12

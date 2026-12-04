@@ -265,10 +265,21 @@ BOOL WINAPI u32_PaintDesktop(DWORD hdc)
 
     if (surface != NULL && user32_dc_visible(dc, dc->clip, &visible)) {
         RECT bounds = gui_region_bounds(&visible);
+        User32Parts parts;
+        const GuiRegion *part;
 
         user32_dc_drawing(dc, bounds);
         user32_dc_begin(dc, &visible);
-        gui_paint_desktop(surface, &visible, user32_wallpaper());
+        /*
+         * Through the DC's own clip, as every drawing call: a paint DC's clip
+         * box covers more than its update region when that is not one
+         * rectangle, and the desktop laid over the whole box covered icons
+         * SHELL.EXE's repaint did not draw again.
+         */
+        user32_parts_begin(&parts, dc, &visible);
+        while ((part = user32_parts_next(&parts)) != NULL) {
+            gui_paint_desktop(surface, part, user32_wallpaper());
+        }
         user32_dc_end(dc, &visible, bounds);
         painted = TRUE;
     }

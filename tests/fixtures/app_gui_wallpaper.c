@@ -14,7 +14,8 @@
  * tiles, then the picture centred once TileWallpaper is "0", then the
  * desktop's colour once "" takes it away; a missing file changes nothing.
  * The program's hidden window is told each change, and the path is kept in
- * the Desktop key. It reports through its exit status (ADR-029).
+ * the Desktop key. PaintDesktop into a window lays the tiles too, only where
+ * its DC draws. It reports through its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -33,6 +34,24 @@ typedef struct
     const char *lpszMenuName;
     const char *lpszClassName;
 } WNDCLASSA;
+
+typedef struct
+{
+    long left;
+    long top;
+    long right;
+    long bottom;
+} RECT;
+
+typedef struct
+{
+    void *hdc;
+    int fErase;
+    RECT rcPaint;
+    int fRestore;
+    int fIncUpdate;
+    unsigned char rgbReserved[32];
+} PAINTSTRUCT;
 
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
 __declspec(dllimport) void *__stdcall CreateFileA(const char *lpFileName,
@@ -74,6 +93,16 @@ __declspec(dllimport) int __stdcall SystemParametersInfoA(unsigned int uiAction,
 __declspec(dllimport) void *__stdcall GetDC(void *hWnd);
 __declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
 __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int nXPos, int nYPos);
+__declspec(dllimport) void *__stdcall BeginPaint(void *hWnd, PAINTSTRUCT *lpPaint);
+__declspec(dllimport) int __stdcall EndPaint(void *hWnd, const PAINTSTRUCT *lpPaint);
+__declspec(dllimport) int __stdcall InvalidateRect(void *hWnd, const RECT *lpRect, int bErase);
+__declspec(dllimport) int __stdcall UpdateWindow(void *hWnd);
+__declspec(dllimport) int __stdcall PaintDesktop(void *hdc);
+__declspec(dllimport) int __stdcall FillRect(void *hDC, const RECT *lprc, void *hbr);
+__declspec(dllimport) void *__stdcall CreateSolidBrush(unsigned long crColor);
+__declspec(dllimport) int __stdcall DeleteObject(void *hObject);
+__declspec(dllimport) int __stdcall ExcludeClipRect(void *hdc, int nLeftRect, int nTopRect,
+                                                    int nRightRect, int nBottomRect);
 
 #define GENERIC_WRITE 0x40000000UL
 #define CREATE_ALWAYS 2UL
@@ -81,6 +110,8 @@ __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int nXPos, int
 #define HKEY_CURRENT_USER ((void *) 0x80000001UL)
 #define REG_SZ 1UL
 #define WS_POPUP 0x80000000UL
+#define WS_VISIBLE 0x10000000UL
+#define WM_PAINT 0x000FU
 #define WM_SETTINGCHANGE 0x001AU
 #define SPI_SETDESKWALLPAPER 20U
 #define SPIF_UPDATEINIFILE 0x0001U
@@ -89,11 +120,14 @@ __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int nXPos, int
 #define BLUE RGB(0, 0, 0xFF)
 #define RED RGB(0xFF, 0, 0)
 #define TEAL RGB(0, 0x80, 0x80)
+#define GREEN RGB(0, 0xFF, 0)
 
 #define PATH "C:\\WALL.BMP"
 
 static unsigned long checks;
 static int told;
+static int desktop_painting;
+static int desktop_painted;
 
 /*
  * The file: BITMAPFILEHEADER, BITMAPINFOHEADER (4x2, 24 bits, BI_RGB) and
@@ -115,6 +149,24 @@ static long __stdcall window_proc(void *window, unsigned int message, unsigned i
 {
     if (message == WM_SETTINGCHANGE && wparam == SPI_SETDESKWALLPAPER) {
         told++;
+    }
+
+    return DefWindowProcA(window, message, wparam, lparam);
+}
+
+/* A window whose paint lays the desktop under it, as SHELL.EXE's desktop list does. */
+static long __stdcall over_proc(void *window, unsigned int message, unsigned int wparam,
+                                long lparam)
+{
+    if (message == WM_PAINT && desktop_painting) {
+        PAINTSTRUCT paint;
+        void *dc = BeginPaint(window, &paint);
+
+        if (dc != 0 && PaintDesktop(dc)) {
+            desktop_painted++;
+        }
+        EndPaint(window, &paint);
+        return 0;
     }
 
     return DefWindowProcA(window, message, wparam, lparam);
@@ -174,14 +226,68 @@ static int set(const char *path)
                                  SPIF_UPDATEINIFILE | SPIF_SENDWININICHANGE);
 }
 
+static void fill_green(void *over)
+{
+    static const RECT whole = {0, 0, 40, 20};
+    void *green = CreateSolidBrush(GREEN);
+    void *dc = GetDC(over);
+
+    FillRect(dc, &whole, green);
+    ReleaseDC(over, dc);
+    DeleteObject(green);
+}
+
+/*
+ * A green 40x20 window at (100,100) over the tiles, blue where both x is a
+ * multiple of 4 and y of 2 and red elsewhere: a paint owing its two far
+ * corners, then a DC with the middle excluded, each with PaintDesktop.
+ */
+static void paint_over(void *screen, void *instance)
+{
+    static const RECT first = {0, 0, 8, 10};
+    static const RECT second = {32, 10, 40, 20};
+    void *over = CreateWindowExA(0, "Over", "Over", WS_POPUP | WS_VISIBLE, 100, 100, 40, 20, 0,
+                                 0, instance, 0);
+    void *dc;
+
+    if (over == 0) {
+        return;
+    }
+    UpdateWindow(over);
+    fill_green(over);
+    desktop_painting = 1;
+    InvalidateRect(over, &first, 0);
+    InvalidateRect(over, &second, 0);
+    UpdateWindow(over);
+    desktop_painting = 0;
+    if (desktop_painted == 1 && GetPixel(screen, 100, 100) == BLUE &&
+        GetPixel(screen, 101, 100) == RED && GetPixel(screen, 132, 110) == BLUE &&
+        GetPixel(screen, 120, 104) == GREEN && GetPixel(screen, 110, 110) == GREEN) {
+        checks |= APP_GUI_WALL_PAINTED;
+    }
+
+    fill_green(over);
+    dc = GetDC(over);
+    ExcludeClipRect(dc, 8, 0, 32, 20);
+    if (PaintDesktop(dc) && GetPixel(screen, 104, 102) == BLUE &&
+        GetPixel(screen, 120, 104) == GREEN && GetPixel(screen, 136, 110) == BLUE) {
+        checks |= APP_GUI_WALL_CLIPPED;
+    }
+    ReleaseDC(over, dc);
+    DestroyWindow(over);
+}
+
 void mainCRTStartup(void)
 {
     WNDCLASSA window_class = {0, (void *) window_proc, 0, 0, 0, 0, 0, 0, 0, "Wall"};
+    WNDCLASSA over_class = {0, (void *) over_proc, 0, 0, 0, 0, 0, 0, 0, "Over"};
     void *window;
     void *screen;
 
     window_class.hInstance = GetModuleHandleA(0);
+    over_class.hInstance = window_class.hInstance;
     RegisterClassA(&window_class);
+    RegisterClassA(&over_class);
     window = CreateWindowExA(0, "Wall", "Wall", WS_POPUP, 0, 0, 10, 10, 0, 0,
                              window_class.hInstance, 0);
     screen = GetDC(0);
@@ -201,6 +307,7 @@ void mainCRTStartup(void)
     if (kept(PATH)) {
         checks |= APP_GUI_WALL_KEPT;
     }
+    paint_over(screen, window_class.hInstance);
 
     tile("0");
     if (set(PATH) && GetPixel(screen, 318, 239) == BLUE && GetPixel(screen, 321, 240) == RED &&
