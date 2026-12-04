@@ -13854,6 +13854,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_hollow_single PASS"
             "CHECK: gui_hollow_multi PASS"
             "CHECK: gui_hollow_brush PASS"
+            "CHECK: gui_hollow_printed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

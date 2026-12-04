@@ -439,6 +439,64 @@ static void draw(const GuiCall *call, uint32_t hwnd, uint32_t hdc, bool whole)
     place_caret(hwnd);
 }
 
+/*
+ * WM_PAINT with a DC in its wParam: the box drawn into that DC as into its
+ * client, from the DC's origin, its colours asked with it, its lines in its
+ * own face; nothing validated, no frame and no caret. Paint sets its text
+ * down so: its text box draws into a memory DC that Paint then copies into
+ * the picture (PROVISIONAL: no probe had a box draw into another DC).
+ */
+static void print_into(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
+{
+    User32Fill fill = ask_colours(call, hwnd, hdc);
+    const GuiWindow *window = user32_window(hwnd);
+    const Memo *memo = memo_of(hwnd);
+    const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
+    GfxSurface *surface = dc != NULL ? user32_dc_surface(dc) : NULL;
+
+    if (window == NULL || memo == NULL || surface == NULL) {
+        return;
+    }
+
+    int32_t left = gui_dc_screen_x(dc, 0);
+    int32_t top = gui_dc_screen_y(dc, 0);
+    RECT client = {left, top, left + (window->client.right - window->client.left),
+                   top + (window->client.bottom - window->client.top)};
+    GuiTextLayout layout = layout_of(window, memo);
+    RECT rect = format_rect(window, memo);
+    RECT screen = {left + rect.left, top + rect.top, left + rect.right, top + rect.bottom};
+    bool show_selection = focused(hwnd) || (window->style & ES_NOHIDESEL) != 0;
+    uint32_t from = show_selection ? selection_start(window) : 0;
+    uint32_t to = show_selection ? selection_end(window) : 0;
+    RECT limit = gui_rect_intersect(dc->clip, client);
+    GuiRegion visible;
+    GuiRegion lines;
+    GuiTextLine line;
+    uint32_t shown = visible_lines(window, memo);
+
+    user32_dc_drawing(dc, limit);
+    if (!user32_dc_visible(dc, limit, &visible)) {
+        return;
+    }
+    lines = visible;
+    gui_region_intersect(&lines, screen);
+
+    user32_dc_begin(dc, &visible);
+    if (!fill.hollow) {
+        gui_paint_fill(surface, &visible, client, fill.color);
+    }
+    if (gui_text_line_at(&memo->text, &layout, memo->first_line, &line) == memo->first_line) {
+        for (uint32_t row = 0; row < shown; row++) {
+            draw_line(surface, &lines, memo, &layout, &line, screen.left - memo->x_offset,
+                      screen.top + (int32_t) row * line_height(memo), from, to, dc->text_color);
+            if (!gui_text_next_line(&memo->text, &layout, &line)) {
+                break;
+            }
+        }
+    }
+    user32_dc_end(dc, &visible, limit);
+}
+
 /* The box drawn at once through a DC of its own, unless WM_SETREDRAW turned drawing off. */
 static void draw_now(const GuiCall *call, uint32_t hwnd, bool whole)
 {
@@ -1888,8 +1946,13 @@ static uint32_t handle_message(const GuiCall *call, uint32_t hwnd, uint32_t mess
         return TRUE;
     case WM_PAINT: {
         PAINTSTRUCT painted;
-        uint32_t hdc = user32_begin_paint(call, hwnd, &painted);
+        uint32_t hdc;
 
+        if (wparam != 0) {
+            print_into(call, hwnd, wparam);
+            return 0;
+        }
+        hdc = user32_begin_paint(call, hwnd, &painted);
         if (hdc != 0) {
             draw(call, hwnd, hdc, true);
             user32_end_paint(call, hdc);

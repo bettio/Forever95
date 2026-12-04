@@ -11,8 +11,10 @@
  * with the hollow brush and a transparent background, as Paint's text tool
  * asks for transparent text: the box fills nothing, so the parent's red
  * shows inside it, and its text is still written. A parent that answers
- * with a brush of its own has the box filled with it. It reports through
- * its exit status (ADR-029).
+ * with a brush of its own has the box filled with it. The multi-line box
+ * sent WM_PAINT with a memory DC in its wParam, the DC's origin moved,
+ * writes its text into that DC there, as Paint's text tool sets its text
+ * down. It reports through its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -77,6 +79,15 @@ __declspec(dllimport) void *__stdcall CreateSolidBrush(unsigned long crColor);
 __declspec(dllimport) int __stdcall DeleteObject(void *hObject);
 __declspec(dllimport) void *__stdcall GetStockObject(int fnObject);
 __declspec(dllimport) int __stdcall SetBkMode(void *hdc, int iBkMode);
+__declspec(dllimport) void *__stdcall CreateCompatibleDC(void *hdc);
+__declspec(dllimport) void *__stdcall CreateCompatibleBitmap(void *hdc, int nWidth, int nHeight);
+__declspec(dllimport) void *__stdcall SelectObject(void *hdc, void *hgdiobj);
+__declspec(dllimport) int __stdcall PatBlt(void *hdc, int nXLeft, int nYLeft, int nWidth,
+                                           int nHeight, unsigned long dwRop);
+__declspec(dllimport) int __stdcall SetViewportOrgEx(void *hdc, int X, int Y, void *lpPoint);
+__declspec(dllimport) int __stdcall DeleteDC(void *hdc);
+__declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
+                                                 long lParam);
 
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define WS_CHILD 0x40000000UL
@@ -89,6 +100,9 @@ __declspec(dllimport) int __stdcall SetBkMode(void *hdc, int iBkMode);
 #define TRANSPARENT 1
 #define RED 0x000000FFUL
 #define BLUE 0x00FF0000UL
+#define WHITE 0x00FFFFFFUL
+#define WM_PAINT 0x000FU
+#define WHITENESS 0x00FF0062UL
 
 static void *single;
 static void *multi;
@@ -180,6 +194,34 @@ void mainCRTStartup(void)
     }
     if (inside(screen, multi) == RED && written(screen, multi)) {
         checks |= APP_GUI_HOLLOW_MULTI;
+    }
+
+    {
+        void *memory = CreateCompatibleDC(screen);
+        void *bitmap = CreateCompatibleBitmap(screen, 120, 60);
+        int written_there = 0;
+        int untouched = 1;
+
+        if (memory != 0 && bitmap != 0) {
+            SelectObject(memory, bitmap);
+            PatBlt(memory, 0, 0, 120, 60, WHITENESS);
+            SetViewportOrgEx(memory, 20, 10, 0);
+            SendMessageA(multi, WM_PAINT, (unsigned int) memory, 0);
+            SetViewportOrgEx(memory, 0, 0, 0);
+            for (int y = 10; y < 30; y++) {
+                for (int x = 20; x < 60; x++) {
+                    written_there = written_there || GetPixel(memory, x, y) != WHITE;
+                }
+            }
+            for (int x = 0; x < 120; x++) {
+                untouched = untouched && GetPixel(memory, x, 5) == WHITE;
+            }
+        }
+        if (written_there && untouched) {
+            checks |= APP_GUI_HOLLOW_PRINTED;
+        }
+        DeleteDC(memory);
+        DeleteObject(bitmap);
     }
 
     hollow = 0;

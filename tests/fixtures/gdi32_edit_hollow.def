@@ -5,3 +5,9 @@ CreateSolidBrush@4
 DeleteObject@4
 GetStockObject@4
 SetBkMode@8
+CreateCompatibleDC@4
+CreateCompatibleBitmap@12
+SelectObject@8
+PatBlt@24
+SetViewportOrgEx@16
+DeleteDC@4

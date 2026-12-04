@@ -9079,6 +9079,7 @@ static const StatusCheck gui_edit_hollow_checks[] = {
     {"gui_hollow_single", APP_GUI_HOLLOW_SINGLE},
     {"gui_hollow_multi", APP_GUI_HOLLOW_MULTI},
     {"gui_hollow_brush", APP_GUI_HOLLOW_BRUSH},
+    {"gui_hollow_printed", APP_GUI_HOLLOW_PRINTED},
 };
 
 #define GUI_EDIT_HOLLOW_CHECKS_LEN                                                                 \

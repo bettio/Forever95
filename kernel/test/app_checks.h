@@ -2293,6 +2293,7 @@
 #define APP_GUI_HOLLOW_SINGLE 0x0001
 #define APP_GUI_HOLLOW_MULTI 0x0002
 #define APP_GUI_HOLLOW_BRUSH 0x0004
+#define APP_GUI_HOLLOW_PRINTED 0x0008
 
 /* gui.box_face: a box's face round a dozen controls, joined to fit a visible region. */
 #define APP_GUI_BOX_FACE_ENDED 0x0001
