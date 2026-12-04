@@ -351,6 +351,7 @@ __declspec(dllimport) BOOL WINAPI ModifyMenuA(HMENU hMnu, UINT uPosition, UINT u
 __declspec(dllimport) HDC WINAPI BeginPaint(HWND hWnd, PAINTSTRUCT *lpPaint);
 __declspec(dllimport) BOOL WINAPI EndPaint(HWND hWnd, const PAINTSTRUCT *lpPaint);
 __declspec(dllimport) int WINAPI FillRect(HDC hDC, const RECT *lprc, HBRUSH hbr);
+__declspec(dllimport) BOOL WINAPI PaintDesktop(HDC hdc);
 __declspec(dllimport) BOOL WINAPI DrawEdge(HDC hdc, RECT *qrc, UINT edge, UINT grfFlags);
 __declspec(dllimport) HGDIOBJ WINAPI GetStockObject(int fnObject);
 __declspec(dllimport) int WINAPI SetDIBitsToDevice(HDC hdc, int XDest, int YDest, DWORD dwWidth,
@@ -404,6 +405,7 @@ typedef struct
 #define MB_ICONSTOP 0x0010U
 #define MB_SETFOREGROUND 0x00010000U
 #define SPI_SETWORKAREA 47U
+#define SPI_SETDESKWALLPAPER 20U
 #define SPI_SETMINIMIZEDMETRICS 44U
 #define ARW_BOTTOMLEFT 0
 #define ARW_HIDE 8
@@ -842,6 +844,7 @@ __declspec(dllimport) void WINAPI ExitWindowsDialog(HWND hwndOwner);
 #define COLOR_BTNHIGHLIGHT 20
 
 #define WM_COPYDATA 0x004AU
+#define WM_SETTINGCHANGE 0x001AU
 
 /* What WM_COPYDATA's lParam points at. */
 typedef struct

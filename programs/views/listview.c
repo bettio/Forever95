@@ -899,7 +899,12 @@ static void paint(ListView *list)
     BOOL desktop = (style & LVS_NOSCROLL) != 0;
     HGDIOBJ old = SelectObject(dc, GetStockObject(DEFAULT_GUI_FONT));
 
-    FillRect(dc, &paint.rcPaint, GetSysColorBrush(desktop ? COLOR_BACKGROUND : COLOR_WINDOW));
+    /* The desktop's list shows the desktop under it, its colour and its wallpaper (ADR-254). */
+    if (desktop) {
+        PaintDesktop(dc);
+    } else {
+        FillRect(dc, &paint.rcPaint, GetSysColorBrush(COLOR_WINDOW));
+    }
     SetBkMode(dc, TRANSPARENT);
     for (int index = 0; index < list->count; index++) {
         ListItem *item = &list->items[index];
@@ -922,7 +927,14 @@ static void paint(ListView *list)
         } else {
             DrawIconEx(dc, item->place.icon.left, item->place.icon.top, item->icon,
                        ICON_LAYOUT_ICON_SIZE, ICON_LAYOUT_ICON_SIZE, 0, 0, DI_NORMAL);
-            /* The desktop's labels are white on its colour (D01); a folder's the window's text. */
+            /*
+             * The desktop's labels are white on its colour (D01), a box of it over a
+             * wallpaper too, as Windows 95 without its Plus! pack draws them
+             * (PROVISIONAL); a folder's are the window's text.
+             */
+            if (desktop) {
+                FillRect(dc, &label, GetSysColorBrush(COLOR_BACKGROUND));
+            }
             SetTextColor(dc, desktop ? 0x00FFFFFFUL : GetSysColor(COLOR_WINDOWTEXT));
         }
         text.left += ICON_LAYOUT_LABEL_PAD;
