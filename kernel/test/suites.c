@@ -5086,6 +5086,7 @@ static void run_saved_bits_stale_checks(const SuiteContext *context)
         {"saved_bits_stale_moved", APP_SAVED_BITS_STALE_MOVED},
         {"saved_bits_stale_above", APP_SAVED_BITS_STALE_ABOVE},
         {"saved_bits_stale_carried", APP_SAVED_BITS_STALE_CARRIED},
+        {"saved_bits_stale_reversed", APP_SAVED_BITS_STALE_REVERSED},
     };
 
     run_self_checking_application(context, stale_checks,

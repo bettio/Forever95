@@ -15212,6 +15212,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: saved_bits_stale_moved PASS"
             "CHECK: saved_bits_stale_above PASS"
             "CHECK: saved_bits_stale_carried PASS"
+            "CHECK: saved_bits_stale_reversed PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

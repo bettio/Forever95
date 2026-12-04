@@ -102,10 +102,7 @@ static void draw(const GuiDc *dc, const Shape *shape)
     User32Parts parts;
     const GuiRegion *part;
 
-    int32_t pen = (int32_t) shape->style.pen_width + 1;
-
-    user32_dc_drawing(dc, (RECT) {shape->box.left - pen, shape->box.top - pen,
-                                  shape->box.right + pen, shape->box.bottom + pen});
+    user32_dc_drawing(dc, reach_of(shape));
     if (surface == NULL || !user32_dc_visible(dc, dc->clip, &visible)) {
         return;
     }

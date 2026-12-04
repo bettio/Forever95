@@ -101,6 +101,8 @@ __declspec(dllimport) int __stdcall FillRect(void *hDC, const RECT *lprc, void *
 __declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
 __declspec(dllimport) int __stdcall InvalidateRect(void *hWnd, const RECT *lpRect, int bErase);
 __declspec(dllimport) int __stdcall ValidateRect(void *hWnd, const RECT *lpRect);
+__declspec(dllimport) int __stdcall MoveToEx(void *hdc, int X, int Y, void *lpPoint);
+__declspec(dllimport) int __stdcall LineTo(void *hdc, int nXEnd, int nYEnd);
 __declspec(dllimport) void *__stdcall CreateSolidBrush(unsigned long crColor);
 __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int x, int y);
 __declspec(dllimport) int __stdcall SetWindowPos(void *hWnd, void *hWndInsertAfter, int X, int Y,
@@ -374,6 +376,28 @@ void mainCRTStartup(void)
     if (screen(UNDER_X, UNDER_Y) == GREEN) {
         checks |= APP_SAVED_BITS_STALE_GETDC;
     }
+
+    /*
+     * A line drawn through GetDC from right to left, all under the pop-up,
+     * which clipped it: what lies under the pop-up there is stale, painted
+     * again as the pop-up goes, in the child's colour of then, and not put
+     * back as it was kept.
+     */
+    box_up();
+    GetWindowRect(child, &spot);
+    dc = GetDC(child);
+    MoveToEx(dc, UNDER_X + 15 - spot.left, UNDER_Y + 10 - spot.top, 0);
+    LineTo(dc, UNDER_X - 15 - spot.left, UNDER_Y + 10 - spot.top);
+    ReleaseDC(child, dc);
+    ink = CreateSolidBrush(BLUE);
+    pump(100);
+    box_gone();
+    for (int below = 4; below <= 16; below++) {
+        if (screen(UNDER_X, UNDER_Y + below) == BLUE) {
+            checks |= APP_SAVED_BITS_STALE_REVERSED;
+        }
+    }
+    ink = CreateSolidBrush(GREEN);
 
     /* A window shown above the pop-up keeps its own pixels as the pop-up goes. */
     box_up();

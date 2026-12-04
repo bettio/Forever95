@@ -2316,6 +2316,7 @@
 #define APP_SAVED_BITS_STALE_MOVED 0x0400
 #define APP_SAVED_BITS_STALE_ABOVE 0x0800
 #define APP_SAVED_BITS_STALE_CARRIED 0x1000
+#define APP_SAVED_BITS_STALE_REVERSED 0x2000
 
 /* gui.bar_shown: a control bar hidden and shown again as MFC lays its bars out. */
 #define APP_GUI_BAR_FIRST 0x0001
