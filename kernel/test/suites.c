@@ -4776,7 +4776,6 @@ static void run_gui_destroy_family_checks(const SuiteContext *context)
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
 }
 
-/* Windows 95's Paint started from C: and closed again (ADR-251). */
 /* The desktop's wallpaper set from a bitmap file on C: (ADR-254). */
 static void run_gui_wallpaper_checks(const SuiteContext *context)
 {
@@ -4791,6 +4790,7 @@ static void run_gui_wallpaper_checks(const SuiteContext *context)
                       sizeof(wallpaper_checks) / sizeof(wallpaper_checks[0]), 2, false);
 }
 
+/* Windows 95's Paint started from C: and closed again (ADR-251). */
 static void run_gui_mspaint_start_checks(const SuiteContext *context)
 {
     static const AppCheck mspaint_checks[] = {
