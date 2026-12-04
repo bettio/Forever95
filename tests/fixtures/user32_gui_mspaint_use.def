@@ -12,6 +12,7 @@ GetWindow@8
 GetWindowRect@8
 SendMessageA@16
 mouse_event@20
+keybd_event@16
 IsClipboardFormatAvailable@4
 GetDC@4
 ReleaseDC@8

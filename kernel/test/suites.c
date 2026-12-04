@@ -243,6 +243,12 @@
 #define GUI_MSPAINT_EDIT_SUITE "gui.mspaint_edit"
 #define GUI_MSPAINT_FORMATS_SUITE "gui.mspaint_formats"
 #define GUI_MSPAINT_VIEW_SUITE "gui.mspaint_view"
+#define GUI_MSPAINT_SPRAY_SUITE "gui.mspaint_spray"
+#define GUI_MSPAINT_TEXT_SUITE "gui.mspaint_text"
+#define GUI_MSPAINT_SHAPES_SUITE "gui.mspaint_shapes"
+#define GUI_MSPAINT_SELECT_SUITE "gui.mspaint_select"
+#define GUI_MSPAINT_IMAGE_SUITE "gui.mspaint_image"
+#define GUI_MSPAINT_BOXES_SUITE "gui.mspaint_boxes"
 #define GUI_DESTROY_FAMILY_SUITE "gui.destroy_family"
 #define GUI_PLACEMENT_SUITE "gui.placement"
 #define GUI_DIB_RLE_SUITE "gui.dib_rle"
@@ -4858,6 +4864,104 @@ static void run_gui_mspaint_view_checks(const SuiteContext *context)
         {"view_thumbnail", APP_MSPAINT_VIEW_THUMBNAIL},
         {"view_bitmap", APP_MSPAINT_VIEW_BITMAP},
         {"view_zoom", APP_MSPAINT_VIEW_ZOOM},
+        {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
+    };
+
+    run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),
+                      2, false);
+}
+
+static void run_gui_mspaint_spray_checks(const SuiteContext *context)
+{
+    static const AppCheck mspaint_checks[] = {
+        {"mspaint_started", APP_MSPAINT_USE_STARTED},
+        {"spray_airbrush", APP_MSPAINT_SPRAY_AIRBRUSH},
+        {"spray_erased", APP_MSPAINT_SPRAY_ERASED},
+        {"spray_color_erased", APP_MSPAINT_SPRAY_COLOR_ERASED},
+        {"spray_picked", APP_MSPAINT_SPRAY_PICKED},
+        {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
+    };
+
+    run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),
+                      2, false);
+}
+
+static void run_gui_mspaint_text_checks(const SuiteContext *context)
+{
+    static const AppCheck mspaint_checks[] = {
+        {"mspaint_started", APP_MSPAINT_USE_STARTED},
+        {"text_fonts", APP_MSPAINT_TEXT_FONTS},
+        {"text_opaque", APP_MSPAINT_TEXT_OPAQUE},
+        {"text_transparent", APP_MSPAINT_TEXT_TRANSPARENT},
+        {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
+    };
+
+    run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),
+                      2, false);
+}
+
+static void run_gui_mspaint_shapes_checks(const SuiteContext *context)
+{
+    static const AppCheck mspaint_checks[] = {
+        {"mspaint_started", APP_MSPAINT_USE_STARTED},
+        {"shapes_curve", APP_MSPAINT_SHAPES_CURVE},
+        {"shapes_polygon", APP_MSPAINT_SHAPES_POLYGON},
+        {"shapes_rounded", APP_MSPAINT_SHAPES_ROUNDED},
+        {"shapes_brush", APP_MSPAINT_SHAPES_BRUSH},
+        {"shapes_wide", APP_MSPAINT_SHAPES_WIDE},
+        {"shapes_right", APP_MSPAINT_SHAPES_RIGHT},
+        {"shapes_filled", APP_MSPAINT_SHAPES_FILLED},
+        {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
+    };
+
+    run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),
+                      2, false);
+}
+
+static void run_gui_mspaint_select_checks(const SuiteContext *context)
+{
+    static const AppCheck mspaint_checks[] = {
+        {"mspaint_started", APP_MSPAINT_USE_STARTED},
+        {"select_moved", APP_MSPAINT_SELECT_MOVED},
+        {"select_copied", APP_MSPAINT_SELECT_COPIED},
+        {"select_cleared", APP_MSPAINT_SELECT_CLEARED},
+        {"select_cut", APP_MSPAINT_SELECT_CUT},
+        {"select_copy_to", APP_MSPAINT_SELECT_COPY_TO},
+        {"select_pasted", APP_MSPAINT_SELECT_PASTED},
+        {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
+    };
+
+    run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),
+                      2, false);
+}
+
+static void run_gui_mspaint_image_checks(const SuiteContext *context)
+{
+    static const AppCheck mspaint_checks[] = {
+        {"mspaint_started", APP_MSPAINT_USE_STARTED},
+        {"image_rotated", APP_MSPAINT_IMAGE_ROTATED},
+        {"image_skewed", APP_MSPAINT_IMAGE_SKEWED},
+        {"image_inverted", APP_MSPAINT_IMAGE_INVERTED},
+        {"image_undone", APP_MSPAINT_IMAGE_UNDONE},
+        {"image_cleared", APP_MSPAINT_IMAGE_CLEARED},
+        {"image_black_white", APP_MSPAINT_IMAGE_BLACK_WHITE},
+        {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
+    };
+
+    run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),
+                      2, false);
+}
+
+static void run_gui_mspaint_boxes_checks(const SuiteContext *context)
+{
+    static const AppCheck mspaint_checks[] = {
+        {"mspaint_started", APP_MSPAINT_USE_STARTED},
+        {"boxes_print", APP_MSPAINT_BOXES_PRINT},
+        {"boxes_page_setup", APP_MSPAINT_BOXES_PAGE_SETUP},
+        {"boxes_preview", APP_MSPAINT_BOXES_PREVIEW},
+        {"boxes_help", APP_MSPAINT_BOXES_HELP},
+        {"boxes_about", APP_MSPAINT_BOXES_ABOUT},
+        {"boxes_wallpaper", APP_MSPAINT_BOXES_WALLPAPER},
         {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
     };
 
@@ -11161,6 +11265,18 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_mspaint_formats_checks(context);
     } else if (strcmp(name, GUI_MSPAINT_VIEW_SUITE) == 0) {
         run_gui_mspaint_view_checks(context);
+    } else if (strcmp(name, GUI_MSPAINT_SPRAY_SUITE) == 0) {
+        run_gui_mspaint_spray_checks(context);
+    } else if (strcmp(name, GUI_MSPAINT_TEXT_SUITE) == 0) {
+        run_gui_mspaint_text_checks(context);
+    } else if (strcmp(name, GUI_MSPAINT_SHAPES_SUITE) == 0) {
+        run_gui_mspaint_shapes_checks(context);
+    } else if (strcmp(name, GUI_MSPAINT_SELECT_SUITE) == 0) {
+        run_gui_mspaint_select_checks(context);
+    } else if (strcmp(name, GUI_MSPAINT_IMAGE_SUITE) == 0) {
+        run_gui_mspaint_image_checks(context);
+    } else if (strcmp(name, GUI_MSPAINT_BOXES_SUITE) == 0) {
+        run_gui_mspaint_boxes_checks(context);
     } else if (strcmp(name, GUI_DESTROY_FAMILY_SUITE) == 0) {
         run_gui_destroy_family_checks(context);
     } else if (strcmp(name, GUI_PLACEMENT_SUITE) == 0) {

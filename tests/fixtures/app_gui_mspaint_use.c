@@ -19,7 +19,19 @@
  *           saved to a palette file and got back;
  *   /view   the colour box, the tool box and the status bar hidden and shown
  *           again, the picture magnified with its thumbnail, View Bitmap and
- *           Custom Zoom.
+ *           Custom Zoom;
+ *   /spray  the airbrush held still, the eraser with each button, the picker;
+ *   /text   transparent and opaque text typed into the text tool's boxes;
+ *   /shapes the curve, the polygon, the rounded rectangle, the brush, the
+ *           widest line, a rectangle filled without its outline and a line
+ *           drawn with the right button;
+ *   /select a selection moved and set down, one cleared with Del, one
+ *           copied with Ctrl held, one cut, one copied to a file and pasted
+ *           back from it;
+ *   /image  Flip and Rotate's right angle, Stretch and Skew's skew, Invert
+ *           twice, three Undos, Clear Image, Attributes' black and white;
+ *   /boxes  the boxes that only answer: printing's three, Help Topics,
+ *           About, and Set As Wallpaper before the picture is saved.
  * The pixels are Paint's, drawn by our GDI, so each check reads a pixel well
  * inside a shape or on its edge, give or take one (PROVISIONAL until
  * SHOTSM). It reports through its exit status (ADR-029).
@@ -127,6 +139,8 @@ __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned
                                                  unsigned long dy, unsigned long dwData,
                                                  unsigned long dwExtraInfo);
 __declspec(dllimport) int __stdcall IsClipboardFormatAvailable(unsigned int format);
+__declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned char bScan,
+                                                 unsigned long dwFlags, unsigned long dwExtraInfo);
 
 #define PAINT_CLASS "MSPaintApp"
 #define WM_SETTEXT 0x000C
@@ -140,6 +154,13 @@ __declspec(dllimport) int __stdcall IsClipboardFormatAvailable(unsigned int form
 #define MOUSEEVENTF_MOVE 0x0001UL
 #define MOUSEEVENTF_LEFTDOWN 0x0002UL
 #define MOUSEEVENTF_LEFTUP 0x0004UL
+#define MOUSEEVENTF_RIGHTDOWN 0x0008UL
+#define MOUSEEVENTF_RIGHTUP 0x0010UL
+#define KEYEVENTF_KEYUP 0x0002UL
+#define VK_CONTROL 0x11
+#define VK_DELETE 0x2E
+#define BM_CLICK 0x00F5
+#define IDYES 6
 #define MOUSEEVENTF_ABSOLUTE 0x8000UL
 #define GENERIC_READ 0x80000000UL
 #define FILE_SHARE_READ 0x00000001UL
@@ -158,6 +179,16 @@ __declspec(dllimport) int __stdcall IsClipboardFormatAvailable(unsigned int form
 #define ID_EDIT_PASTE 57637
 #define ID_EDIT_SELECT_ALL 57642
 #define ID_EDIT_UNDO 57643
+#define ID_EDIT_CUT 57635
+#define ID_EDIT_COPY_TO 37663
+#define ID_EDIT_PASTE_FROM 37664
+#define ID_FILE_PRINT 57607
+#define ID_FILE_PAGE_SETUP 57605
+#define ID_FILE_PRINT_PREVIEW 57608
+#define ID_FILE_WALLPAPER_TILED 57677
+#define ID_HELP_TOPICS 57669
+#define ID_APP_ABOUT 57664
+#define ID_IMAGE_CLEAR 37684
 #define ID_VIEW_ZOOM_NORMAL 37670
 #define ID_VIEW_ZOOM_LARGE 37671
 #define ID_IMAGE_FLIP 37680
@@ -188,6 +219,15 @@ __declspec(dllimport) int __stdcall IsClipboardFormatAvailable(unsigned int form
 #define TOOL_LINE 0, 5
 #define TOOL_RECTANGLE 0, 6
 #define TOOL_ELLIPSE 0, 7
+#define TOOL_SELECT 1, 0
+#define TOOL_ERASER 0, 1
+#define TOOL_PICKER 0, 2
+#define TOOL_BRUSH 1, 3
+#define TOOL_AIRBRUSH 0, 4
+#define TOOL_TEXT 1, 4
+#define TOOL_CURVE 1, 5
+#define TOOL_POLYGON 1, 6
+#define TOOL_ROUNDED 1, 7
 #define SWATCH_BLACK 0, 0, BLACK
 #define SWATCH_WHITE 0, 1, WHITE
 #define SWATCH_RED 2, 1, RED
@@ -206,6 +246,9 @@ __declspec(dllimport) int __stdcall IsClipboardFormatAvailable(unsigned int form
 #define STRETCH_HORIZONTAL 1019
 #define ATTRIBUTES_WIDTH 264
 #define ATTRIBUTES_HEIGHT 266
+#define ATTRIBUTES_BLACK_WHITE 1079
+#define FLIP_ROTATE_ANGLE 1089
+#define SKEW_HORIZONTAL 1021
 
 #define RGB(r, g, b) ((unsigned long) (r) | ((unsigned long) (g) << 8) | ((unsigned long) (b) << 16))
 #define BLACK RGB(0, 0, 0)
@@ -427,20 +470,76 @@ static void canvas_click(long x, long y)
     click_at(left + x, top + y);
 }
 
-/* A drag on the canvas from one picture point to another, in eight steps. */
-static void canvas_drag(long x0, long y0, long x1, long y1)
+/* A drag on the canvas from one picture point to another, in eight steps, with a button. */
+static void canvas_drag_with(long x0, long y0, long x1, long y1, unsigned long down,
+                             unsigned long up)
 {
     long left;
     long top;
 
     canvas_origin(&left, &top);
     pointer_to(left + x0, top + y0, 0);
-    pointer_to(left + x0, top + y0, MOUSEEVENTF_LEFTDOWN);
+    pointer_to(left + x0, top + y0, down);
     for (long step = 1; step <= 8; step++) {
         pointer_to(left + x0 + (x1 - x0) * step / 8, top + y0 + (y1 - y0) * step / 8, 0);
     }
-    pointer_to(left + x1, top + y1, MOUSEEVENTF_LEFTUP);
+    pointer_to(left + x1, top + y1, up);
     pump(SETTLE_MS);
+}
+
+static void canvas_drag(long x0, long y0, long x1, long y1)
+{
+    canvas_drag_with(x0, y0, x1, y1, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP);
+}
+
+/* The left button held still at a picture point for @p ms. */
+static void canvas_hold(long x, long y, unsigned long ms)
+{
+    long left;
+    long top;
+
+    canvas_origin(&left, &top);
+    pointer_to(left + x, top + y, 0);
+    pointer_to(left + x, top + y, MOUSEEVENTF_LEFTDOWN);
+    pump(ms);
+    pointer_to(left + x, top + y, MOUSEEVENTF_LEFTUP);
+    pump(SETTLE_MS);
+}
+
+/* A key pressed and let go, as the keyboard sends it to the window with the focus. */
+static void key(unsigned char vk)
+{
+    keybd_event(vk, 0, 0, 0);
+    pump(STEP_MS);
+    keybd_event(vk, 0, KEYEVENTF_KEYUP, 0);
+    pump(STEP_MS);
+}
+
+/*
+ * One of the current tool's options, @p row of @p rows, in the box the tool
+ * box keeps under its buttons, 64 pixels high from 204 down.
+ */
+static void option(int row, int rows)
+{
+    RECT tools = rect_of(BAR_TOOLS, TOOLS);
+
+    click_at(tools.left + 30, tools.top + 204 + (64 * (2 * row + 1)) / (2 * rows));
+}
+
+/* The picture red, and a black square on it, its outline drawn and filled. */
+static void red_with_square(long left, long top, long right, long bottom)
+{
+    swatch(SWATCH_RED);
+    tool(TOOL_FILL);
+    canvas_click(5, 5);
+    (void) canvas_shows(5, 5, RED);
+    swatch(SWATCH_BLACK);
+    tool(TOOL_RECTANGLE);
+    canvas_drag(left, top, right, bottom);
+    (void) canvas_shows((left + right) / 2, top, BLACK);
+    tool(TOOL_FILL);
+    canvas_click((left + right) / 2, (top + bottom) / 2);
+    (void) canvas_shows((left + right) / 2, (top + bottom) / 2, BLACK);
 }
 
 /*
@@ -1016,6 +1115,447 @@ static void use_view(void)
     }
 }
 
+/*
+ * How many pixels of a 24-bit BMP's rectangle, from the top, are @p colour:
+ * each row's run read at once.
+ */
+static int count_in(const char *path, long left, long top, long right, long bottom,
+                    unsigned long colour)
+{
+    unsigned char header[54];
+    unsigned char run[3 * 256];
+    unsigned long got = 0;
+    int count = 0;
+    void *file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
+
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    if (ReadFile(file, header, sizeof(header), &got, 0) && got == sizeof(header) &&
+        header[28] == 24 && right - left <= 256) {
+        long width = (long) little(header + 18);
+        long height = (long) little(header + 22);
+        long stride = (width * 3 + 3) & ~3L;
+
+        for (long y = top; y < bottom && y < height; y++) {
+            unsigned long at = little(header + 10) + (unsigned long) ((height - 1 - y) * stride) +
+                               (unsigned long) left * 3UL;
+
+            if (SetFilePointer(file, (long) at, 0, FILE_BEGIN) == 0xFFFFFFFFUL ||
+                !ReadFile(file, run, (unsigned long) (right - left) * 3UL, &got, 0)) {
+                break;
+            }
+            for (long x = 0; x < right - left && (unsigned long) x * 3UL + 2UL < got; x++) {
+                count += RGB(run[x * 3 + 2], run[x * 3 + 1], run[x * 3]) == colour;
+            }
+        }
+    }
+    (void) CloseHandle(file);
+
+    return count;
+}
+
+/*
+ * The airbrush held still on red: its dots round the point, none past its
+ * reach. The eraser dragged with the left button leaves white; with the
+ * right, across a black square and the red beside it, it turns the black it
+ * passes white and leaves the red. The picker takes red from the picture,
+ * which a pencil stroke then draws.
+ */
+static void use_spray(void)
+{
+    static const char *const path = "C:\\SPRAY.BMP";
+    int picked;
+
+    red_with_square(120, 20, 160, 60);
+    tool(TOOL_AIRBRUSH);
+    canvas_hold(60, 60, 1500);
+    tool(TOOL_ERASER);
+    canvas_drag(20, 120, 100, 120);
+    (void) canvas_shows(80, 120, WHITE);
+    canvas_drag_with(100, 40, 180, 40, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP);
+    (void) canvas_shows(140, 40, WHITE);
+    tool(TOOL_PICKER);
+    canvas_click(60, 180);
+    picked = colour_box_shows(RED, WAIT_MS);
+    tool(TOOL_PENCIL);
+    canvas_drag(30, 120, 50, 120);
+    (void) canvas_shows(40, 120, RED);
+    if (!through_box(ID_FILE_SAVE_AS, "Save As", path)) {
+        return;
+    }
+    if (count_in(path, 56, 56, 65, 65, BLACK) >= 10 && pixel(path, 72, 60) == RED &&
+        pixel(path, 48, 60) == RED && pixel(path, 60, 72) == RED && pixel(path, 60, 48) == RED) {
+        checks |= APP_MSPAINT_SPRAY_AIRBRUSH;
+    }
+    if (pixel(path, 80, 120) == WHITE && pixel(path, 80, 132) == RED) {
+        checks |= APP_MSPAINT_SPRAY_ERASED;
+    }
+    if (pixel(path, 140, 40) == WHITE && pixel(path, 110, 40) == RED &&
+        pixel(path, 140, 56) == BLACK) {
+        checks |= APP_MSPAINT_SPRAY_COLOR_ERASED;
+    }
+    if (picked && near(path, 40, 120, RED)) {
+        checks |= APP_MSPAINT_SPRAY_PICKED;
+    }
+}
+
+/*
+ * The text tool's box dragged on red with each of its options, opaque then
+ * transparent, two letters typed into each in black and set down by
+ * choosing another tool: letters in both, the box's ground white in the
+ * first and red in the second. The Fonts toolbar shows with the first box.
+ */
+static void use_text(void)
+{
+    static const char *const path = "C:\\TEXT.BMP";
+    int fonts;
+
+    swatch(SWATCH_RED);
+    tool(TOOL_FILL);
+    canvas_click(5, 5);
+    (void) canvas_shows(5, 5, RED);
+    swatch(SWATCH_BLACK);
+    tool(TOOL_TEXT);
+    option(0, 2);
+    canvas_drag(20, 20, 180, 70);
+    fonts = wait_window(0, "Fonts", WAIT_MS) != 0;
+    key('W');
+    key('W');
+    tool(TOOL_PENCIL);
+    tool(TOOL_TEXT);
+    option(1, 2);
+    canvas_drag(20, 120, 180, 170);
+    key('W');
+    key('W');
+    tool(TOOL_PENCIL);
+    if (!through_box(ID_FILE_SAVE_AS, "Save As", path)) {
+        return;
+    }
+    if (fonts) {
+        checks |= APP_MSPAINT_TEXT_FONTS;
+    }
+    if (count_in(path, 20, 20, 70, 50, BLACK) > 0 && pixel(path, 170, 62) == WHITE) {
+        checks |= APP_MSPAINT_TEXT_OPAQUE;
+    }
+    if (count_in(path, 20, 120, 70, 150, BLACK) > 0 && pixel(path, 170, 162) == RED) {
+        checks |= APP_MSPAINT_TEXT_TRANSPARENT;
+    }
+}
+
+/*
+ * On red, in black: a curve bent once through its middle, a triangle closed
+ * with a double click, a rounded rectangle, a brush stroke, the widest line,
+ * a line in the background's white with the right button, and a rectangle
+ * filled without its outline.
+ */
+static void use_shapes(void)
+{
+    static const char *const path = "C:\\SHAPES.BMP";
+    unsigned long filled;
+
+    swatch(SWATCH_RED);
+    tool(TOOL_FILL);
+    canvas_click(5, 5);
+    (void) canvas_shows(5, 5, RED);
+    swatch(SWATCH_BLACK);
+    tool(TOOL_CURVE);
+    canvas_drag(20, 20, 120, 20);
+    canvas_drag(70, 20, 70, 60);
+    canvas_click(70, 60);
+    tool(TOOL_POLYGON);
+    canvas_drag(20, 100, 100, 100);
+    canvas_click(60, 160);
+    canvas_click(60, 160);
+    tool(TOOL_ROUNDED);
+    canvas_drag(130, 100, 190, 160);
+    tool(TOOL_BRUSH);
+    canvas_drag(130, 20, 190, 20);
+    tool(TOOL_LINE);
+    option(4, 5);
+    canvas_drag(20, 200, 120, 200);
+    option(0, 5);
+    canvas_drag_with(20, 240, 120, 240, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP);
+    tool(TOOL_RECTANGLE);
+    option(2, 3);
+    canvas_drag(130, 190, 190, 250);
+    (void) canvas_shows(160, 190, BLACK);
+    if (!through_box(ID_FILE_SAVE_AS, "Save As", path)) {
+        return;
+    }
+    if (near(path, 20, 20, BLACK) && near(path, 120, 20, BLACK) && near(path, 70, 50, BLACK) &&
+        pixel(path, 70, 20) == RED) {
+        checks |= APP_MSPAINT_SHAPES_CURVE;
+    }
+    if (near(path, 60, 100, BLACK) && near(path, 40, 130, BLACK) && near(path, 80, 130, BLACK) &&
+        pixel(path, 60, 125) == RED) {
+        checks |= APP_MSPAINT_SHAPES_POLYGON;
+    }
+    if (near(path, 160, 100, BLACK) && near(path, 130, 130, BLACK) &&
+        pixel(path, 130, 100) == RED && pixel(path, 160, 130) == RED) {
+        checks |= APP_MSPAINT_SHAPES_ROUNDED;
+    }
+    if (near(path, 160, 20, BLACK) && pixel(path, 160, 30) == RED) {
+        checks |= APP_MSPAINT_SHAPES_BRUSH;
+    }
+    if (pixel(path, 70, 199) == BLACK && pixel(path, 70, 201) == BLACK &&
+        pixel(path, 70, 207) == RED) {
+        checks |= APP_MSPAINT_SHAPES_WIDE;
+    }
+    if (near(path, 70, 240, WHITE)) {
+        checks |= APP_MSPAINT_SHAPES_RIGHT;
+    }
+    filled = pixel(path, 160, 220);
+    if (filled != RED && filled != NO_PIXEL) {
+        checks |= APP_MSPAINT_SHAPES_FILLED;
+    }
+}
+
+/*
+ * A black square on red selected and dragged 100 to the right: white where
+ * it was. Another, dragged with Ctrl held: copied. The moved one selected
+ * and cleared with Del; the first of the pair cut, the picture on the
+ * clipboard; the other copied to a file of its size and cleared, the file
+ * pasted back: at the selection's place or the picture's corner
+ * (PROVISIONAL).
+ */
+static void use_select(void)
+{
+    static const char *const path = "C:\\SELECT.BMP";
+    static const char *const piece = "C:\\PIECE.BMP";
+    long width = 0;
+    long height = 0;
+
+    red_with_square(10, 10, 50, 50);
+    tool(TOOL_RECTANGLE);
+    canvas_drag(10, 100, 50, 140);
+    tool(TOOL_FILL);
+    canvas_click(30, 120);
+    (void) canvas_shows(30, 120, BLACK);
+    tool(TOOL_SELECT);
+    canvas_drag(5, 5, 55, 55);
+    canvas_drag(30, 30, 130, 30);
+    canvas_click(30, 230);
+    (void) canvas_shows(130, 30, BLACK);
+    if (through_box(ID_FILE_SAVE_AS, "Save As", path) && pixel(path, 30, 30) == WHITE &&
+        near(path, 130, 30, BLACK)) {
+        checks |= APP_MSPAINT_SELECT_MOVED;
+    }
+    canvas_drag(5, 95, 55, 145);
+    keybd_event(VK_CONTROL, 0, 0, 0);
+    pump(STEP_MS);
+    canvas_drag(30, 120, 130, 120);
+    keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYUP, 0);
+    pump(STEP_MS);
+    canvas_click(30, 230);
+    (void) canvas_shows(130, 120, BLACK);
+    done(ID_FILE_SAVE);
+    if (near(path, 30, 120, BLACK) && near(path, 130, 120, BLACK)) {
+        checks |= APP_MSPAINT_SELECT_COPIED;
+    }
+    canvas_drag(100, 0, 160, 60);
+    key(VK_DELETE);
+    (void) canvas_shows(130, 30, WHITE);
+    canvas_click(30, 230);
+    done(ID_FILE_SAVE);
+    if (pixel(path, 130, 30) == WHITE) {
+        checks |= APP_MSPAINT_SELECT_CLEARED;
+    }
+    canvas_drag(5, 95, 55, 145);
+    done(ID_EDIT_CUT);
+    (void) canvas_shows(30, 120, WHITE);
+    canvas_click(30, 230);
+    done(ID_FILE_SAVE);
+    if (pixel(path, 30, 120) == WHITE && picture_copied()) {
+        checks |= APP_MSPAINT_SELECT_CUT;
+    }
+    canvas_drag(105, 95, 155, 145);
+    if (through_box(ID_EDIT_COPY_TO, "Copy To", piece) &&
+        pixel_of(piece, 25, 25, &width, &height) == BLACK && width >= 48 && width <= 52 &&
+        height >= 48 && height <= 52) {
+        checks |= APP_MSPAINT_SELECT_COPY_TO;
+    }
+    key(VK_DELETE);
+    canvas_click(30, 230);
+    if (through_box(ID_EDIT_PASTE_FROM, "Paste From", piece)) {
+        canvas_click(100, 230);
+        done(ID_FILE_SAVE);
+        if (near(path, 130, 120, BLACK) || near(path, 25, 25, BLACK)) {
+            checks |= APP_MSPAINT_SELECT_PASTED;
+        }
+    }
+}
+
+/* Paint asking, answered @p id, if it asks within a while. */
+static int answer_asked(unsigned int id)
+{
+    void *asked = wait_window("#32770", "Paint", ASK_MS);
+
+    if (asked == 0) {
+        return 0;
+    }
+    (void) PostMessageA(asked, WM_COMMAND, id, 0);
+
+    return gone(asked);
+}
+
+/* One of Paint's own boxes, one of its buttons clicked, then OK. */
+static int paint_box_click(unsigned int id, const char *title, int button)
+{
+    void *box;
+
+    settle();
+    (void) PostMessageA(paint, WM_COMMAND, id, 0);
+    box = wait_window("#32770", title, WAIT_MS);
+    if (box == 0) {
+        return 0;
+    }
+    (void) SendMessageA(GetDlgItem(box, button), BM_CLICK, 0, 0);
+    (void) PostMessageA(box, WM_COMMAND, IDOK, 0);
+    if (!gone(box)) {
+        return 0;
+    }
+    pump(SETTLE_MS);
+
+    return 1;
+}
+
+/*
+ * A black square on red, saved. Rotated by a right angle: 480 by 640, the
+ * square at a corner. Skewed ten degrees across: wider. Inverted, and
+ * inverted back. Three lines drawn and three Undos: the picture as it was
+ * there (the skew left white beside its rows).
+ * Clear Image: white. Red again, then Attributes' black and white, its
+ * question answered Yes: the picture black or white.
+ */
+static void use_image(void)
+{
+    static const char *const path = "C:\\IMAGE.BMP";
+    unsigned long before[3];
+    unsigned int bits = 0;
+    unsigned long colour;
+    int drawn;
+    long width = 0;
+    long height = 0;
+    void *box;
+
+    red_with_square(10, 10, 50, 50);
+    if (!through_box(ID_FILE_SAVE_AS, "Save As", path)) {
+        return;
+    }
+    if (paint_box_click(ID_IMAGE_FLIP, "Flip and Rotate", FLIP_ROTATE_ANGLE)) {
+        done(ID_FILE_SAVE);
+        if (sized(path, 480, 640) && (near(path, 449, 30, BLACK) || near(path, 30, 609, BLACK)) &&
+            pixel(path, 30, 30) == RED) {
+            checks |= APP_MSPAINT_IMAGE_ROTATED;
+        }
+    }
+    if (paint_box(ID_IMAGE_STRETCH, "Stretch and Skew", SKEW_HORIZONTAL, "10", 0, 0)) {
+        done(ID_FILE_SAVE);
+        if (pixel_of(path, 0, 0, &width, &height) != NO_PIXEL && width > 480 && height == 640) {
+            checks |= APP_MSPAINT_IMAGE_SKEWED;
+        }
+    }
+    done(ID_IMAGE_INVERT);
+    done(ID_FILE_SAVE);
+    colour = pixel(path, 240, 320);
+    done(ID_IMAGE_INVERT);
+    done(ID_FILE_SAVE);
+    if (colour == CYAN && pixel(path, 240, 320) == RED) {
+        checks |= APP_MSPAINT_IMAGE_INVERTED;
+    }
+    before[0] = pixel(path, 70, 150);
+    before[1] = pixel(path, 70, 160);
+    before[2] = pixel(path, 70, 170);
+    tool(TOOL_LINE);
+    canvas_drag(20, 150, 120, 150);
+    canvas_drag(20, 160, 120, 160);
+    canvas_drag(20, 170, 120, 170);
+    drawn = canvas_shows(70, 150, BLACK) && canvas_shows(70, 170, BLACK);
+    done(ID_EDIT_UNDO);
+    done(ID_EDIT_UNDO);
+    done(ID_EDIT_UNDO);
+    done(ID_FILE_SAVE);
+    if (drawn && before[0] != NO_PIXEL && pixel(path, 70, 150) == before[0] &&
+        pixel(path, 70, 160) == before[1] && pixel(path, 70, 170) == before[2]) {
+        checks |= APP_MSPAINT_IMAGE_UNDONE;
+    }
+    done(ID_IMAGE_CLEAR);
+    done(ID_FILE_SAVE);
+    if (pixel(path, 5, 5) == WHITE && pixel(path, 240, 320) == WHITE) {
+        checks |= APP_MSPAINT_IMAGE_CLEARED;
+    }
+    swatch(SWATCH_RED);
+    tool(TOOL_FILL);
+    canvas_click(5, 5);
+    (void) canvas_shows(5, 5, RED);
+    settle();
+    (void) PostMessageA(paint, WM_COMMAND, ID_IMAGE_ATTRIBUTES, 0);
+    box = wait_window("#32770", "Attributes", WAIT_MS);
+    if (box != 0) {
+        (void) SendMessageA(GetDlgItem(box, ATTRIBUTES_BLACK_WHITE), BM_CLICK, 0, 0);
+        (void) PostMessageA(box, WM_COMMAND, IDOK, 0);
+        if (answer_asked(IDYES) && gone(box)) {
+            pump(SETTLE_MS);
+            done(ID_FILE_SAVE);
+            colour = stored(path, 5, 5, &bits);
+            if (colour == BLACK || colour == WHITE) {
+                checks |= APP_MSPAINT_IMAGE_BLACK_WHITE;
+            }
+        }
+    }
+}
+
+/* A box Paint opens that only answers: up within a while, then dismissed, Paint still there. */
+static int answers(unsigned int id)
+{
+    void *box;
+
+    command(id);
+    box = wait_window("#32770", 0, WAIT_MS);
+    if (box == 0) {
+        return 0;
+    }
+    (void) PostMessageA(box, WM_COMMAND, IDOK, 0);
+    if (!gone(box)) {
+        return 0;
+    }
+    pump(SETTLE_MS);
+
+    return IsWindow(paint) && IsWindowVisible(paint);
+}
+
+/*
+ * Each box that only answers, one at a time, Paint still there after each.
+ * The picture is changed first: Paint offers Set As Wallpaper only for a
+ * picture with something on it, and for one never saved it says it must be.
+ */
+static void use_boxes(void)
+{
+    swatch(SWATCH_RED);
+    tool(TOOL_FILL);
+    canvas_click(5, 5);
+    (void) canvas_shows(5, 5, RED);
+    if (answers(ID_FILE_PRINT)) {
+        checks |= APP_MSPAINT_BOXES_PRINT;
+    }
+    if (answers(ID_FILE_PAGE_SETUP)) {
+        checks |= APP_MSPAINT_BOXES_PAGE_SETUP;
+    }
+    if (answers(ID_FILE_PRINT_PREVIEW)) {
+        checks |= APP_MSPAINT_BOXES_PREVIEW;
+    }
+    if (answers(ID_HELP_TOPICS)) {
+        checks |= APP_MSPAINT_BOXES_HELP;
+    }
+    if (answers(ID_APP_ABOUT)) {
+        checks |= APP_MSPAINT_BOXES_ABOUT;
+    }
+    if (answers(ID_FILE_WALLPAPER_TILED)) {
+        checks |= APP_MSPAINT_BOXES_WALLPAPER;
+    }
+}
+
 static int asked_for(const char *word)
 {
     const char *line = GetCommandLineA();
@@ -1058,6 +1598,18 @@ void mainCRTStartup(void)
             use_formats();
         } else if (asked_for("/view")) {
             use_view();
+        } else if (asked_for("/spray")) {
+            use_spray();
+        } else if (asked_for("/text")) {
+            use_text();
+        } else if (asked_for("/shapes")) {
+            use_shapes();
+        } else if (asked_for("/select")) {
+            use_select();
+        } else if (asked_for("/image")) {
+            use_image();
+        } else if (asked_for("/boxes")) {
+            use_boxes();
         }
         settle();
         (void) PostMessageA(paint, WM_CLOSE, 0, 0);

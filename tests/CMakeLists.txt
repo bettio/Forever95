@@ -7706,7 +7706,7 @@ if(FOREVER95_GUI)
             "dir \"Program Files\"\n"
             "dir \"Program Files\\Accessories\"\n"
             "file \"Program Files\\Accessories\\MSPAINT.EXE\" ${mspaint_exe}\n"
-            "dir WINDOWS\ndir WINDOWS\\SYSTEM\n")
+            "dir WINDOWS\ndir WINDOWS\\SYSTEM\ndir WINDOWS\\TEMP\n")
         foreach(system_file IN LISTS mspaint_system_files)
             get_filename_component(system_name "${system_file}" NAME)
             string(TOUPPER "${system_name}" system_name)
@@ -7908,6 +7908,182 @@ if(FOREVER95_GUI)
                 "CHECK: view_thumbnail PASS"
                 "CHECK: view_bitmap PASS"
                 "CHECK: view_zoom PASS"
+                "CHECK: mspaint_closed PASS"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "DLL_STUB:"
+                "K32_UNIMPLEMENTED:"
+                "FAIL_REASON:"
+                "PANIC:"
+                "USER_EXCEPTION:")
+        forever95_add_qemu_test(
+            NAME gui.mspaint_spray
+            APP "${gui_mspaint_use_fixture}"
+            ARGS "/spray"
+            SYSTEM c_drive
+            LIBRARIES "${mspaint_disk}"
+            TIMEOUT 300
+            LABELS "gui;mspaint;ole;local;component"
+            EXPECT
+                "TEST_BEGIN: gui.mspaint_spray"
+                "CHECK: mspaint_started PASS"
+                "CHECK: spray_airbrush PASS"
+                "CHECK: spray_erased PASS"
+                "CHECK: spray_color_erased PASS"
+                "CHECK: spray_picked PASS"
+                "CHECK: mspaint_closed PASS"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "DLL_STUB:"
+                "K32_UNIMPLEMENTED:"
+                "FAIL_REASON:"
+                "PANIC:"
+                "USER_EXCEPTION:")
+        forever95_add_qemu_test(
+            NAME gui.mspaint_text
+            APP "${gui_mspaint_use_fixture}"
+            ARGS "/text"
+            SYSTEM c_drive
+            LIBRARIES "${mspaint_disk}"
+            TIMEOUT 300
+            LABELS "gui;mspaint;ole;local;component"
+            EXPECT
+                "TEST_BEGIN: gui.mspaint_text"
+                "CHECK: mspaint_started PASS"
+                "CHECK: text_fonts PASS"
+                "CHECK: text_opaque PASS"
+                "CHECK: text_transparent PASS"
+                "CHECK: mspaint_closed PASS"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "DLL_STUB:"
+                "K32_UNIMPLEMENTED:"
+                "FAIL_REASON:"
+                "PANIC:"
+                "USER_EXCEPTION:")
+        forever95_add_qemu_test(
+            NAME gui.mspaint_shapes
+            APP "${gui_mspaint_use_fixture}"
+            ARGS "/shapes"
+            SYSTEM c_drive
+            LIBRARIES "${mspaint_disk}"
+            TIMEOUT 300
+            LABELS "gui;mspaint;ole;local;component"
+            EXPECT
+                "TEST_BEGIN: gui.mspaint_shapes"
+                "CHECK: mspaint_started PASS"
+                "CHECK: shapes_curve PASS"
+                "CHECK: shapes_polygon PASS"
+                "CHECK: shapes_rounded PASS"
+                "CHECK: shapes_brush PASS"
+                "CHECK: shapes_wide PASS"
+                "CHECK: shapes_right PASS"
+                "CHECK: shapes_filled PASS"
+                "CHECK: mspaint_closed PASS"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "DLL_STUB:"
+                "K32_UNIMPLEMENTED:"
+                "FAIL_REASON:"
+                "PANIC:"
+                "USER_EXCEPTION:")
+        forever95_add_qemu_test(
+            NAME gui.mspaint_select
+            APP "${gui_mspaint_use_fixture}"
+            ARGS "/select"
+            SYSTEM c_drive
+            LIBRARIES "${mspaint_disk}"
+            TIMEOUT 300
+            LABELS "gui;mspaint;ole;local;component"
+            EXPECT
+                "TEST_BEGIN: gui.mspaint_select"
+                "CHECK: mspaint_started PASS"
+                "CHECK: select_moved PASS"
+                "CHECK: select_copied PASS"
+                "CHECK: select_cleared PASS"
+                "CHECK: select_cut PASS"
+                "CHECK: select_copy_to PASS"
+                "CHECK: select_pasted PASS"
+                "CHECK: mspaint_closed PASS"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "DLL_STUB:"
+                "K32_UNIMPLEMENTED:"
+                "FAIL_REASON:"
+                "PANIC:"
+                "USER_EXCEPTION:")
+        forever95_add_qemu_test(
+            NAME gui.mspaint_image
+            APP "${gui_mspaint_use_fixture}"
+            ARGS "/image"
+            SYSTEM c_drive
+            LIBRARIES "${mspaint_disk}"
+            TIMEOUT 600
+            LABELS "gui;mspaint;ole;local;component"
+            EXPECT
+                "TEST_BEGIN: gui.mspaint_image"
+                "CHECK: mspaint_started PASS"
+                "CHECK: image_rotated PASS"
+                "CHECK: image_skewed PASS"
+                "CHECK: image_inverted PASS"
+                "CHECK: image_undone PASS"
+                "CHECK: image_cleared PASS"
+                "CHECK: image_black_white PASS"
+                "CHECK: mspaint_closed PASS"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "DLL_STUB:"
+                "K32_UNIMPLEMENTED:"
+                "FAIL_REASON:"
+                "PANIC:"
+                "USER_EXCEPTION:")
+        forever95_add_qemu_test(
+            NAME gui.mspaint_boxes
+            APP "${gui_mspaint_use_fixture}"
+            ARGS "/boxes"
+            SYSTEM c_drive
+            LIBRARIES "${mspaint_disk}"
+            TIMEOUT 300
+            LABELS "gui;mspaint;ole;local;component"
+            EXPECT
+                "TEST_BEGIN: gui.mspaint_boxes"
+                "CHECK: mspaint_started PASS"
+                "CHECK: boxes_print PASS"
+                "CHECK: boxes_page_setup PASS"
+                "CHECK: boxes_preview PASS"
+                "CHECK: boxes_help PASS"
+                "CHECK: boxes_about PASS"
+                "CHECK: boxes_wallpaper PASS"
                 "CHECK: mspaint_closed PASS"
                 "CHECK: volume_after_run PASS"
                 "CHECK: files_closed PASS"
