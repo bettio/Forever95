@@ -899,7 +899,11 @@ static void paint(ListView *list)
     BOOL desktop = (style & LVS_NOSCROLL) != 0;
     HGDIOBJ old = SelectObject(dc, GetStockObject(DEFAULT_GUI_FONT));
 
-    /* The desktop's list shows the desktop under it, its colour and its wallpaper (ADR-254). */
+    /*
+     * The desktop's list shows the desktop under it, its colour and its
+     * wallpaper (ADR-254; PROVISIONAL: no test reads a wallpaper under the
+     * shell's icons yet).
+     */
     if (desktop) {
         PaintDesktop(dc);
     } else {
