@@ -5,3 +5,4 @@ RegSetValueExA@24
 RegDeleteKeyA@8
 RegDeleteValueA@8
 RegCloseKey@4
+RegQueryValueExA@24

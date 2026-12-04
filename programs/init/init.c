@@ -90,6 +90,42 @@ static void run_shell(char *command_line)
     say_number("", name, " ended, exit code ", code);
 }
 
+typedef BOOL(WINAPI *SystemParametersInfoAProcedure)(UINT uiAction, UINT uiParam, void *pvParam,
+                                                     UINT fWinIni);
+
+/*
+ * The wallpaper the last session left in the Desktop key, set again before
+ * the shell starts, as Windows 95 shows it from its start (ADR-254). A boot
+ * without USER32 has none to set.
+ */
+static void restore_wallpaper(void)
+{
+    static char path[MAX_PATH];
+    DWORD size = sizeof(path);
+    DWORD type = 0;
+    HKEY key;
+    HINSTANCE user32;
+    SystemParametersInfoAProcedure set;
+
+    if (RegCreateKeyA(HKEY_CURRENT_USER, "Control Panel\\Desktop", &key) != ERROR_SUCCESS) {
+        return;
+    }
+
+    LONG found = RegQueryValueExA(key, "Wallpaper", 0, &type, (BYTE *) path, &size);
+
+    RegCloseKey(key);
+    if (found != ERROR_SUCCESS || type != REG_SZ || path[0] == '\0') {
+        return;
+    }
+    user32 = LoadLibraryA("USER32.DLL");
+    set = user32 != 0 ? (SystemParametersInfoAProcedure) GetProcAddress(user32,
+                                                                       "SystemParametersInfoA")
+                      : 0;
+    if (set != 0) {
+        set(SPI_SETDESKWALLPAPER, 0, path, 0);
+    }
+}
+
 /*
  * One key, S or, when there is a shell to start, R, read with the console's
  * line editing and echo off; any other key is not an answer. With nothing
@@ -146,6 +182,7 @@ void mainCRTStartup(void)
     }
     keep_start();
     supervise_start();
+    restore_wallpaper();
 
     GetPrivateProfileStringA("boot", "shell", "", shell, sizeof(shell), "SYSTEM.INI");
     program_name(shell, name, sizeof(name));

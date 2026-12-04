@@ -8128,6 +8128,45 @@ if(FOREVER95_GUI)
             "APP: fault"
             "PANIC:")
 
+    # A wallpaper the kept registry names shows from the session's start: init
+    # sets it before it starts the shell, which finds the desktop blue where no
+    # window lies (ADR-254).
+    if(FOREVER95_CAN_BUILD_PE_FIXTURES)
+        forever95_build_disk(
+            NAME keep_wallpaper
+            IDE
+            MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/disks/keep_wallpaper.txt"
+            FILES "${CMAKE_CURRENT_SOURCE_DIR}/disks/keep_system.reg"
+                  "${CMAKE_CURRENT_SOURCE_DIR}/disks/keep_wallpaper.reg"
+                  "${CMAKE_CURRENT_SOURCE_DIR}/disks/keep_wallpaper.bmp"
+            OUT_VARIABLE keep_wallpaper_disk)
+        forever95_build_pe_fixture(
+            NAME app_init_wallpaper
+            SOURCE app_init_wallpaper.c
+            DEF kernel32_init_wallpaper.def
+            LIBRARIES user32_init_wallpaper.def gdi32_init_wallpaper.def
+            PROFILE minimal
+            OUT_VARIABLE init_wallpaper_fixture)
+        forever95_add_runtime_test(
+            NAME runtime.wallpaper_kept
+            INIT
+            SHELL "${init_wallpaper_fixture}"
+            SYSTEM c_drive
+            LIBRARIES "${keep_wallpaper_disk}"
+            INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+            LABELS "runtime;gui;component"
+            TIMEOUT 40
+            EXPECT
+                "INIT: the registry is kept in C:\\WINDOWS"
+                "ended, exit code 0"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "could not"
+                "APP: fault"
+                "PANIC:")
+    endif()
+
     # The kernel without the test controller runs the same window program,
     # with its arguments, from the module line, and stops when it quits.
     forever95_add_runtime_test(

@@ -1,0 +1,5 @@
+# A disk whose kept registry names a wallpaper, and the bitmap it names.
+dir WINDOWS
+file WINDOWS\SYSTEM.REG keep_system.reg
+file WINDOWS\USER.REG keep_wallpaper.reg
+file WALL.BMP keep_wallpaper.bmp

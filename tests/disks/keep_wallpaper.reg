@@ -1,0 +1,6 @@
+REGEDIT4
+
+; written by hand
+[HKEY_USERS\.Default\Control Panel\Desktop]
+"Wallpaper"="C:\\WALL.BMP"
+"TileWallpaper"="1"
