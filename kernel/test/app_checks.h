@@ -68,6 +68,7 @@
 #define APP_MEM_OUT_OF_MEMORY 0x1000
 #define APP_MEM_STACK_BALANCE 0x2000
 #define APP_MEM_NOACCESS_RESERVE 0x4000
+#define APP_MEM_MANY 0x8000
 
 /* k32.seh, one bit per check the M12 program makes. */
 #define APP_SEH_FS_INITIAL 0x0001

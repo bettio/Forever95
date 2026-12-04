@@ -364,6 +364,50 @@ static int check_noaccess_reserve(void)
 }
 
 /* OR of every byte, so a single byte left dirty shows in what is printed. */
+/*
+ * Many reservations held at once, then one more committed a page at a time
+ * in alternating protections: as many regions and runs of committed pages
+ * as a program of a dozen modules, its heaps and its DIB sections holds
+ * (Paint, whose Cut was refused its stream's next page).
+ */
+#define MANY_RESERVATIONS 48
+#define MANY_PAGES 50
+
+static int check_many(void)
+{
+    void *held[MANY_RESERVATIONS];
+    unsigned char *pages = 0;
+    int all = 1;
+    int count;
+
+    for (count = 0; count < MANY_RESERVATIONS; count++) {
+        CALL(held[count] = VirtualAlloc(0, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+        if (held[count] == 0) {
+            all = 0;
+            break;
+        }
+    }
+    if (all) {
+        CALL(pages = VirtualAlloc(0, MANY_PAGES * 4096UL, MEM_RESERVE, PAGE_NOACCESS));
+        all = pages != 0;
+        for (int index = 0; all && index < MANY_PAGES; index++) {
+            void *page;
+
+            CALL(page = VirtualAlloc(pages + (unsigned long) index * 4096UL, 4096, MEM_COMMIT,
+                                     index % 2 != 0 ? PAGE_READONLY : PAGE_READWRITE));
+            all = page != 0;
+        }
+    }
+    if (pages != 0) {
+        VirtualFree(pages, 0, MEM_RELEASE);
+    }
+    for (int index = 0; index < count; index++) {
+        VirtualFree(held[index], 0, MEM_RELEASE);
+    }
+
+    return all;
+}
+
 static unsigned long residue(const unsigned char *at, unsigned long count)
 {
     unsigned long bits = 0;
@@ -426,6 +470,10 @@ void mainCRTStartup(void)
 
     if (check_noaccess_reserve()) {
         checks |= APP_MEM_NOACCESS_RESERVE;
+    }
+
+    if (check_many()) {
+        checks |= APP_MEM_MANY;
     }
 
     /*

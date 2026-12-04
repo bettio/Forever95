@@ -2036,6 +2036,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: stack_balance PASS"
             "CHECK: win32_mapped PASS"
             "CHECK: noaccess_reserve PASS"
+            "CHECK: many_regions PASS"
             "CHECK: kernel_stack_restored PASS"
             "CHECK: image_registered PASS"
             "CHECK: process_space PASS"

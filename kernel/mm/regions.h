@@ -24,17 +24,19 @@ extern "C" {
 #define REGIONS_GRANULARITY 0x10000U
 
 /*
- * Reservations, images and the stack; a VC++ 2.0 heap asks for a handful, and
- * each DLL is one more.
+ * Reservations, images and the stack; a VC++ 2.0 heap asks for a handful,
+ * each DLL is one more, and so is each DIB section. Paint, with ten DLLs, its
+ * heaps and its pictures' sections, holds 30 a few edits in.
  */
-#define REGIONS_CAPACITY 32
+#define REGIONS_CAPACITY 64
 
 /*
  * Committed pages are runs of one protection across every region, so this
  * bounds how fragmented commitment and protection can get rather than how
- * much of it there is.
+ * much of it there is. Paint holds 63 a few edits in, each of its modules'
+ * sections one.
  */
-#define REGIONS_COMMITTED_CAPACITY 64
+#define REGIONS_COMMITTED_CAPACITY 128
 
 typedef enum
 {
