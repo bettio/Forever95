@@ -1,0 +1,5 @@
+LIBRARY GDI32.dll
+EXPORTS
+GetPixel@12
+GetTextMetricsA@8
+GetTextExtentPoint32A@16

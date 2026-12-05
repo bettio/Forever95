@@ -1570,6 +1570,12 @@
 #define APP_GUI_WORDPAD_GDI_CHARSETS 0x0008
 #define APP_GUI_WORDPAD_GDI_UPDATE 0x0010
 
+/* gui.listbox_tabs, one bit per check the tabbed list boxes program makes. */
+#define APP_GUI_LISTBOX_TABS_DEFAULT 0x0001
+#define APP_GUI_LISTBOX_TABS_SET 0x0002
+#define APP_GUI_LISTBOX_TABS_PAST 0x0004
+#define APP_GUI_LISTBOX_TABS_PLAIN 0x0008
+
 /* gui.combo_owner, one bit per check the owner-drawn combo boxes program makes. */
 #define APP_GUI_COMBO_OWNER_LIST_FIELD 0x0001
 #define APP_GUI_COMBO_OWNER_EDIT_FIELD 0x0002

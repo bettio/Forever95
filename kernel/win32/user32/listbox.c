@@ -88,6 +88,7 @@
 #define LBS_WANTKEYBOARDINPUT 0x0400U
 #define LBS_COMBOBOX 0x8000U
 #define LBS_DISABLENOSCROLL 0x1000U
+#define LBS_USETABSTOPS 0x0080U
 
 #define LB_ADDSTRING 0x0180U
 #define LB_INSERTSTRING 0x0181U
@@ -124,6 +125,10 @@
 #define LB_SETCOUNT 0x01A7U
 #define LB_INITSTORAGE 0x01A8U
 #define LB_ITEMFROMPOINT 0x01A9U
+#define LB_SETTABSTOPS 0x0192U
+
+/* The most stops LB_SETTABSTOPS keeps; a longer list is refused (PROVISIONAL). */
+#define LISTBOX_TAB_LIMIT 16U
 
 /* The locale WM_COMPAREITEM names (PROVISIONAL: Q39ODRAW does not print it; US English). */
 #define LISTBOX_LOCALE 0x0409U
@@ -196,6 +201,9 @@ typedef struct ListBox
     GuiListBox *list;
     /* A combo box's list: the combo box it tells, and which tells its own parent; else 0. */
     uint32_t combo;
+    /* LB_SETTABSTOPS' stops, in quarters of the face's average width. */
+    int32_t tabs[LISTBOX_TAB_LIMIT];
+    uint32_t tab_count;
 } ListBox;
 
 static ListBox boxes[LISTBOX_CAPACITY];
@@ -394,6 +402,45 @@ static void draw_focus(GfxSurface *surface, const GuiRegion *clip, const GuiWind
     }
 }
 
+/*
+ * A row's text. An LBS_USETABSTOPS box sends each tab's run to the next stop,
+ * counted from the text's start: LB_SETTABSTOPS' in quarters of the face's
+ * average width, one every 32 until it is sent (Win32's documentation;
+ * PROVISIONAL: Q100TABS). Without the style a tab is a character as any.
+ */
+static void draw_row_text(GfxSurface *surface, const GuiRegion *clip, const GuiWindow *window,
+                          const ListBox *box, int32_t x, int32_t y, const GfxFace *face,
+                          const char *text, uint32_t length, GfxColor color,
+                          const GfxColor *background)
+{
+    LONG stops[LISTBOX_TAB_LIMIT];
+    int32_t average = gfx_face_average(face);
+    int32_t offset = 0;
+    uint32_t start = 0;
+
+    if ((window->style & LBS_USETABSTOPS) == 0) {
+        gui_paint_text(surface, clip, x, y, face, text, length, color, background);
+        return;
+    }
+    for (uint32_t index = 0; index < box->tab_count; index++) {
+        stops[index] = box->tabs[index] * average / 4;
+    }
+    for (uint32_t index = 0; index <= length; index++) {
+        if (index != length && text[index] != '\t') {
+            continue;
+        }
+        if (index > start) {
+            gui_paint_text(surface, clip, x + offset, y, face, text + start, index - start, color,
+                           background);
+        }
+        offset += gfx_text_width(face, text + start, index - start, NULL);
+        if (index != length) {
+            offset = user32_next_text_tab(offset, stops, box->tab_count, average);
+        }
+        start = index + 1;
+    }
+}
+
 /* One row, on the screen: highlighted when selected, framed when it has the caret and focus. */
 static void draw_row(GfxSurface *surface, const GuiRegion *clip, const GuiWindow *window,
                      const ListBox *box, int32_t index, GfxColor fill, GfxColor text_color)
@@ -410,9 +457,10 @@ static void draw_row(GfxSurface *surface, const GuiRegion *clip, const GuiWindow
 
     gui_paint_fill(surface, clip, row, background);
     if (text != NULL) {
-        gui_paint_text(surface, clip, row.left + LISTBOX_TEXT_X - list->left, row.top, &face, text,
-                       length, selected ? gui_system_color(GUI_COLOR_HIGHLIGHTTEXT) : text_color,
-                       &background);
+        draw_row_text(surface, clip, window, box, row.left + LISTBOX_TEXT_X - list->left, row.top,
+                      &face, text, length,
+                      selected ? gui_system_color(GUI_COLOR_HIGHLIGHTTEXT) : text_color,
+                      &background);
     }
     if ((focused(window->hwnd) || box->caret_shown) && index == list->caret) {
         draw_focus(surface, clip, window, row, selected);
@@ -2258,6 +2306,32 @@ static uint32_t on_select_string(const GuiCall *call, uint32_t hwnd, int32_t aft
     return to_result(found);
 }
 
+/*
+ * LB_SETTABSTOPS: the stops of an LBS_USETABSTOPS box, which answers TRUE; a
+ * box without the style, or a list longer than it keeps, answers FALSE and
+ * keeps what it had (Win32's documentation; PROVISIONAL: Q100TABS).
+ */
+static uint32_t on_set_tab_stops(uint32_t hwnd, uint32_t count, uint32_t address)
+{
+    ListBox *box = box_of(hwnd);
+    const GuiWindow *window = user32_window(hwnd);
+    int32_t stops[LISTBOX_TAB_LIMIT];
+
+    if (box == NULL || window == NULL || (window->style & LBS_USETABSTOPS) == 0 ||
+        count > LISTBOX_TAB_LIMIT) {
+        return 0;
+    }
+    if (count != 0 &&
+        !process_copy_in(stops, (const void *) (uintptr_t) address, count * sizeof(stops[0]))) {
+        return 0;
+    }
+    memcpy(box->tabs, stops, count * sizeof(stops[0]));
+    box->tab_count = count;
+    invalidate(hwnd);
+
+    return 1;
+}
+
 /* LB_SETITEMHEIGHT: every row the new height, the box fitted to it again. */
 static uint32_t on_set_item_height(const GuiCall *call, uint32_t hwnd, int32_t index,
                                    uint32_t height)
@@ -2695,6 +2769,8 @@ uint32_t user32_listbox_procedure(const GuiCall *call, uint32_t hwnd, uint32_t m
         return on_select_string(call, hwnd, (int32_t) wparam, lparam);
     case LB_SETITEMHEIGHT:
         return on_set_item_height(call, hwnd, (int32_t) wparam, lparam & 0xFFFFU);
+    case LB_SETTABSTOPS:
+        return on_set_tab_stops(hwnd, wparam, lparam);
     case LB_ADDSTRING:
         return on_insert(call, hwnd, -1, lparam);
     case LB_INSERTSTRING:

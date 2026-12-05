@@ -980,6 +980,13 @@ uint32_t user32_set_capture(const GuiCall *call, uint32_t hwnd);
  */
 bool user32_scroll_track_control(const GuiCall *call, uint32_t hwnd, POINT start);
 
+/**
+ * @brief The tab stop after @p position: with no stops one every 8 cells of
+ *        @p cell pixels, with one every that many pixels, with more each in
+ *        turn (TabbedTextOutA's rule, the list box's too)
+ */
+LONG user32_next_text_tab(LONG position, const LONG *stops, uint32_t count, LONG cell);
+
 /** @brief InvertRect's inversion of @p area, in screen coordinates, where the DC draws */
 void user32_invert_screen_rect(const GuiDc *dc, RECT area);
 

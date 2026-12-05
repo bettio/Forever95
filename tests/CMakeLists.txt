@@ -14280,6 +14280,35 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A list box's tab stops: LBS_USETABSTOPS draws what follows a tab at the
+    # next stop, LB_SETTABSTOPS sets them; Windows 95's OLEDLG hides a CLSID
+    # column with one past the edge.
+    forever95_build_pe_fixture(
+        NAME app_gui_listbox_tabs
+        SOURCE app_gui_listbox_tabs.c
+        DEF kernel32_listbox_tabs.def
+        LIBRARIES user32_listbox_tabs.def gdi32_listbox_tabs.def
+        PROFILE minimal
+        OUT_VARIABLE gui_listbox_tabs_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.listbox_tabs
+        ALSO_CPU 486
+        APP "${gui_listbox_tabs_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.listbox_tabs"
+            "CHECK: gui_listbox_tabs_default PASS"
+            "CHECK: gui_listbox_tabs_set PASS"
+            "CHECK: gui_listbox_tabs_past PASS"
+            "CHECK: gui_listbox_tabs_plain PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # The window system's own loops hand what they take to a message filter:
     # a popup menu's, a message box's, a keyboard move's and IsDialogMessageA's.
     forever95_build_pe_fixture(

@@ -223,8 +223,8 @@ BOOL WINAPI u32_DrawFrameControl(DWORD hdc, RECT *lprc, DWORD uType, DWORD uStat
 #define TABBED_STOP_LIMIT 64U
 #define TABBED_DEFAULT_CELLS 8
 
-/* The next stop after @p position, measured from the origin. */
-static LONG next_stop(LONG position, const LONG *stops, uint32_t count, LONG cell)
+/* The next stop after @p position, measured from the origin; the list box's tabs too. */
+LONG user32_next_text_tab(LONG position, const LONG *stops, uint32_t count, LONG cell)
 {
     LONG interval = TABBED_DEFAULT_CELLS * cell;
 
@@ -328,7 +328,8 @@ static DWORD tabbed_text(DWORD hDC, LONG X, LONG Y, const char *lpString, LONG n
         }
         x += gfx_text_width(&face, text + start, index - start, NULL);
         if (index != length) {
-            x = nTabOrigin + next_stop(x - nTabOrigin, stops, count, metrics.average_width);
+            x = nTabOrigin +
+                user32_next_text_tab(x - nTabOrigin, stops, count, metrics.average_width);
         }
         start = index + 1;
     }
