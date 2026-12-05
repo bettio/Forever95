@@ -139,6 +139,7 @@
 #define DLL_WINSPOOL_SUITE "dll.winspool"
 #define OLE_INIT_SUITE "ole.init"
 #define OLE_GUIDS_SUITE "ole.guids"
+#define OLE_WORDPAD_SUITE "ole.wordpad"
 #define OLE_CLASSES_SUITE "ole.classes"
 #define OLE_MEMORY_SUITE "ole.memory"
 #define OLE_DATA_SUITE "ole.data"
@@ -3695,6 +3696,18 @@ static void run_ole_guids_checks(const SuiteContext *context)
         {"guids_refused", APP_OLE_GUIDS_REFUSED}, {"prog_id", APP_OLE_GUIDS_PROG_ID},
         {"user_type", APP_OLE_GUIDS_USER_TYPE},   {"misc_status", APP_OLE_GUIDS_MISC_STATUS},
         {"treat_as", APP_OLE_GUIDS_TREAT_AS},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+}
+
+/* ADR-251: the OLE32 calls RICHED32 and Windows 95's OLEDLG ask, and a stub. */
+static void run_ole_wordpad_checks(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"ole_wordpad_ole1", APP_OLE_WORDPAD_OLE1},
+        {"ole_wordpad_interface", APP_OLE_WORDPAD_INTERFACE},
+        {"ole_wordpad_stub", APP_OLE_WORDPAD_STUB},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
@@ -11031,6 +11044,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_ole_init_checks(context);
     } else if (strcmp(name, OLE_GUIDS_SUITE) == 0) {
         run_ole_guids_checks(context);
+    } else if (strcmp(name, OLE_WORDPAD_SUITE) == 0) {
+        run_ole_wordpad_checks(context);
     } else if (strcmp(name, OLE_CLASSES_SUITE) == 0) {
         run_ole_classes_checks(context);
     } else if (strcmp(name, OLE_MEMORY_SUITE) == 0) {

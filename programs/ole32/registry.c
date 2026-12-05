@@ -80,6 +80,26 @@ HRESULT WINAPI CLSIDFromProgID(const OLECHAR *lpszProgID, CLSID *lpclsid)
     return S_OK;
 }
 
+/*
+ * A class of OLE 1's (PROVISIONAL): its key holds an Ole1Class key, and the
+ * CLSID is in one of the two ranges OLE 1 classes are given, {0003xxxx-...}
+ * and {0004xxxx-...}.
+ */
+BOOL WINAPI CoIsOle1Class(REFCLSID rclsid)
+{
+    char key[KEY_SIZE];
+    char value[VALUE_SIZE];
+    DWORD range;
+
+    ole32_class_key(rclsid, "Ole1Class", key, sizeof(key));
+    if (!class_value(key, value)) {
+        return FALSE;
+    }
+    range = rclsid->Data1 >> 16;
+
+    return range == 3 || range == 4;
+}
+
 HRESULT WINAPI ProgIDFromCLSID(REFCLSID clsid, OLECHAR **lplpszProgID)
 {
     HRESULT answer = class_string(clsid, "ProgID", lplpszProgID);
@@ -87,7 +107,8 @@ HRESULT WINAPI ProgIDFromCLSID(REFCLSID clsid, OLECHAR **lplpszProgID)
     return answer == REGDB_E_READREGDB ? REGDB_E_CLASSNOTREG : answer;
 }
 
-/* The full name for USERCLASSTYPE_FULL, and for the other forms when they have none of their own. */
+/* The full name for USERCLASSTYPE_FULL, and for the other forms when they have none of their own.
+ */
 HRESULT WINAPI OleRegGetUserType(REFCLSID clsid, DWORD dwFormOfType, OLECHAR **pszUserType)
 {
     if (dwFormOfType != USERCLASSTYPE_FULL) {

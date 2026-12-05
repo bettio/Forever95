@@ -85,7 +85,7 @@ static HRESULT holder_new(const void *methods, void **out)
 
 static ULONG holder_add_ref(void *This)
 {
-    return (ULONG) ++((Holder *) This)->references;
+    return (ULONG)++((Holder *) This)->references;
 }
 
 static ULONG holder_release(void *This)
@@ -174,8 +174,7 @@ static ULONG WINAPI ole_holder_release(IOleAdviseHolder *This)
     return holder_release(This);
 }
 
-static HRESULT WINAPI ole_holder_advise(IOleAdviseHolder *This, Sink *pAdvise,
-                                        DWORD *pdwConnection)
+static HRESULT WINAPI ole_holder_advise(IOleAdviseHolder *This, Sink *pAdvise, DWORD *pdwConnection)
 {
     return holder_advise((Holder *) This, pAdvise, 0, 0, pdwConnection);
 }
@@ -271,8 +270,7 @@ typedef struct IDataAdviseHolder IDataAdviseHolder;
 
 static HRESULT WINAPI data_holder_query(IDataAdviseHolder *This, REFIID riid, void **ppvObject)
 {
-    if (ole_guid_equal(riid, &ole32_iid_unknown) ||
-        ole_guid_equal(riid, &iid_data_advise_holder)) {
+    if (ole_guid_equal(riid, &ole32_iid_unknown) || ole_guid_equal(riid, &iid_data_advise_holder)) {
         *ppvObject = This;
         (void) holder_add_ref(This);
         return S_OK;
@@ -378,8 +376,8 @@ static const struct
     HRESULT(WINAPI *EnumAdvise)(IDataAdviseHolder *, IUnknown **);
     HRESULT(WINAPI *SendOnDataChange)(IDataAdviseHolder *, IDataObject *, DWORD, DWORD);
 } data_holder_methods = {
-    data_holder_query,   data_holder_add_ref, data_holder_release, data_holder_advise,
-    data_holder_unadvise, data_holder_enum,   data_holder_send,
+    data_holder_query,    data_holder_add_ref, data_holder_release, data_holder_advise,
+    data_holder_unadvise, data_holder_enum,    data_holder_send,
 };
 
 HRESULT WINAPI CreateDataAdviseHolder(void **ppDAHolder)
@@ -389,6 +387,36 @@ HRESULT WINAPI CreateDataAdviseHolder(void **ppDAHolder)
     }
 
     return holder_new(&data_holder_methods, ppDAHolder);
+}
+
+/* An object and a method table each begin with one address. */
+#define ADDRESS_BYTES 4U
+
+/* What has to be readable at the object, at its table, and where its first method's code begins. */
+static const UINT chain_bytes[] = {ADDRESS_BYTES, ADDRESS_BYTES, 1U};
+
+/*
+ * What can be told of an interface without calling it (PROVISIONAL): each
+ * place on the way to the code of its QueryInterface can be read. The table's
+ * other methods are not looked at.
+ */
+BOOL WINAPI IsValidInterface(IUnknown *punk)
+{
+    const void *object = punk;
+    const void *const *place = &object;
+
+    /*
+     * From one link before the object, every place is reached and tested in
+     * one way, and a link is followed only once it is known to be readable.
+     */
+    for (UINT i = 0U; i < sizeof(chain_bytes) / sizeof(chain_bytes[0]); i++) {
+        place = (const void *const *) *place;
+        if (IsBadReadPtr(place, chain_bytes[i])) {
+            return FALSE;
+        }
+    }
+
+    return TRUE;
 }
 
 /*

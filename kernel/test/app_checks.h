@@ -124,6 +124,11 @@
 #define APP_OLE_GUIDS_MISC_STATUS 0x0020
 #define APP_OLE_GUIDS_TREAT_AS 0x0040
 
+/* ole.wordpad, one bit per check the program of RICHED32's and OLEDLG's OLE32 calls makes. */
+#define APP_OLE_WORDPAD_OLE1 0x0001
+#define APP_OLE_WORDPAD_INTERFACE 0x0002
+#define APP_OLE_WORDPAD_STUB 0x0004
+
 /* ole.classes: OLE32's class objects, locks, message filter and accelerators (ADR-251). */
 #define APP_OLE_CLASSES_REGISTERED 0x0001
 #define APP_OLE_CLASSES_FOUND 0x0002

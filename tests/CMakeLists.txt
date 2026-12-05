@@ -11692,6 +11692,33 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    # The OLE32 calls RICHED32 and Windows 95's OLEDLG import: CoIsOle1Class and
+    # IsValidInterface (PROVISIONAL), and a stub that says so.
+    forever95_build_pe_fixture(
+        NAME app_ole_wordpad
+        SOURCE app_ole_wordpad.c
+        DEF kernel32_ole_wordpad.def
+        LIBRARIES advapi32_ole_wordpad.def ole32_ole_wordpad.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_OLE_WORDPAD_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME ole.wordpad
+        APP "${FOREVER95_APP_OLE_WORDPAD_FIXTURE}"
+        LIBRARIES "${FOREVER95_OLE32_LIBRARY}"
+        LABELS "ole;dll;win32"
+        EXPECT
+            "APP: entered"
+            "CHECK: ole_wordpad_ole1 PASS"
+            "CHECK: ole_wordpad_interface PASS"
+            "CHECK: ole_wordpad_stub PASS"
+            "DLL_STUB: OLE32!OleConvertIStorageToOLESTREAMEx"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     forever95_build_pe_fixture(
         NAME app_ole_classes
         SOURCE app_ole_classes.c

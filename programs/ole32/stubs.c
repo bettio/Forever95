@@ -33,6 +33,7 @@
     X(MonikerCommonPrefixWith, 3, E_NOTIMPL)                                                       \
     X(MonikerRelativePathTo, 4, E_NOTIMPL)                                                         \
     X(OleConvertIStorageToOLESTREAM, 2, E_NOTIMPL)                                                 \
+    X(OleConvertIStorageToOLESTREAMEx, 7, E_NOTIMPL)                                               \
     X(OleConvertOLESTREAMToIStorage, 3, E_NOTIMPL)                                                 \
     X(OleCreate, 7, E_NOTIMPL)                                                                     \
     X(OleCreateDefaultHandler, 4, E_NOTIMPL)                                                       \

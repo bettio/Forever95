@@ -636,8 +636,7 @@ __declspec(dllimport) UINT WINAPI GetDlgItemTextA(HWND hDlg, int nIDDlgItem, cha
 __declspec(dllimport) BOOL WINAPI SetDlgItemTextA(HWND hDlg, int nIDDlgItem, const char *lpString);
 __declspec(dllimport) HWND WINAPI CreateDialogIndirectParamA(HINSTANCE hInstance,
                                                              const void *lpTemplate,
-                                                             HWND hWndParent,
-                                                             DLGPROC lpDialogFunc,
+                                                             HWND hWndParent, DLGPROC lpDialogFunc,
                                                              LPARAM dwInitParam);
 __declspec(dllimport) BOOL WINAPI IsWindowEnabled(HWND hWnd);
 __declspec(dllimport) int WINAPI MapWindowPoints(HWND hWndFrom, HWND hWndTo, POINT *lpPoints,
@@ -794,6 +793,8 @@ __declspec(dllimport) void WINAPI SetLastError(DWORD dwErrCode);
 __declspec(dllimport) void *WINAPI GlobalLock(HANDLE hMem);
 __declspec(dllimport) BOOL WINAPI GlobalUnlock(HANDLE hMem);
 __declspec(dllimport) DWORD WINAPI GetCurrentThreadId(void);
+__declspec(dllimport) BOOL WINAPI IsBadReadPtr(const void *lp, UINT ucb);
+__declspec(dllimport) BOOL WINAPI IsBadCodePtr(const void *lpfn);
 __declspec(dllimport) char *WINAPI lstrcpynA(char *lpString1, const char *lpString2,
                                              int iMaxLength);
 __declspec(dllimport) DWORD WINAPI GetFullPathNameA(const char *lpFileName, DWORD nBufferLength,
@@ -972,7 +973,8 @@ __declspec(dllimport) void WINAPI SHAddToRecentDocs(UINT uFlags, const void *pv)
 /* ChooseColorA's box: its window's state as a property, its numbers and its grids. */
 typedef DWORD COLORREF;
 
-#define RGB(r, g, b) ((COLORREF) (((BYTE) (r)) | ((WORD) ((BYTE) (g)) << 8) | (((DWORD) (BYTE) (b)) << 16)))
+#define RGB(r, g, b)                                                                               \
+    ((COLORREF) (((BYTE) (r)) | ((WORD) ((BYTE) (g)) << 8) | (((DWORD) (BYTE) (b)) << 16)))
 #define GetRValue(rgb) ((BYTE) (rgb))
 #define GetGValue(rgb) ((BYTE) (((WORD) (rgb)) >> 8))
 #define GetBValue(rgb) ((BYTE) ((rgb) >> 16))
@@ -992,14 +994,13 @@ typedef HANDLE HHOOK;
 typedef LRESULT(WINAPI *HOOKPROC)(int code, WPARAM wParam, LPARAM lParam);
 
 __declspec(dllimport) HHOOK WINAPI SetWindowsHookExA(int idHook, HOOKPROC lpfn, HINSTANCE hmod,
-                                                      DWORD dwThreadId);
+                                                     DWORD dwThreadId);
 __declspec(dllimport) BOOL WINAPI UnhookWindowsHookEx(HHOOK hhk);
 __declspec(dllimport) LRESULT WINAPI CallNextHookEx(HHOOK hhk, int nCode, WPARAM wParam,
                                                     LPARAM lParam);
 __declspec(dllimport) void *WINAPI ILCreateFromPath(const char *pszPath);
 __declspec(dllimport) DWORD WINAPI SHGetFileInfoA(const char *pszPath, DWORD dwFileAttributes,
-                                                  SHFILEINFOA *psfi, UINT cbFileInfo,
-                                                  UINT uFlags);
+                                                  SHFILEINFOA *psfi, UINT cbFileInfo, UINT uFlags);
 __declspec(dllimport) int WINAPI SHFileOperationA(SHFILEOPSTRUCTA *lpFileOp);
 __declspec(dllimport) LONG WINAPI SHGetSpecialFolderLocation(HWND hwndOwner, int nFolder,
                                                              void **ppidl);
@@ -1101,8 +1102,8 @@ __declspec(dllimport) BOOL WINAPI CheckMenuRadioItem(HMENU hmenu, UINT idFirst, 
 __declspec(dllimport) BOOL WINAPI EnableMenuItem(HMENU hMenu, UINT uIDEnableItem, UINT uEnable);
 __declspec(dllimport) int WINAPI GetMenuItemCount(HMENU hMenu);
 __declspec(dllimport) BOOL WINAPI DeleteMenu(HMENU hMenu, UINT uPosition, UINT uFlags);
-__declspec(dllimport) int WINAPI ShellAboutA(HWND hWnd, const char *szApp,
-                                             const char *szOtherStuff, HICON hIcon);
+__declspec(dllimport) int WINAPI ShellAboutA(HWND hWnd, const char *szApp, const char *szOtherStuff,
+                                             HICON hIcon);
 
 /* What the folder windows keep of themselves (streams.c). */
 #define HKEY_CURRENT_USER ((HKEY) 0x80000001UL)
@@ -1173,7 +1174,8 @@ __declspec(dllimport) LONG WINAPI RegSetValueA(HKEY hKey, const char *lpSubKey, 
                                                const char *lpData, DWORD cbData);
 __declspec(dllimport) int WINAPI MultiByteToWideChar(UINT CodePage, DWORD dwFlags,
                                                      const char *lpMultiByteStr, int cbMultiByte,
-                                                     unsigned short *lpWideCharStr, int cchWideChar);
+                                                     unsigned short *lpWideCharStr,
+                                                     int cchWideChar);
 __declspec(dllimport) int WINAPI WideCharToMultiByte(UINT CodePage, DWORD dwFlags,
                                                      const unsigned short *lpWideCharStr,
                                                      int cchWideChar, char *lpMultiByteStr,

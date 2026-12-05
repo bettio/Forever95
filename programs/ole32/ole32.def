@@ -8,6 +8,7 @@ CoDisconnectObject@8 @8
 CoFreeUnusedLibraries@0 @14
 CoGetClassObject@20 @16
 CoGetMalloc@8 @20
+CoIsOle1Class@4 @29
 CoLoadLibrary@8 @30
 CoLockObjectExternal@12 @31
 CoMarshalInterface@24 @34
@@ -37,10 +38,12 @@ GetHGlobalFromStream@8 @71
 GetRunningObjectTable@8 @73
 IIDFromString@8 @74
 IsAccelerator@16 @75
+IsValidInterface@4 @78
 MkParseDisplayName@16 @81
 MonikerCommonPrefixWith@12 @82
 MonikerRelativePathTo@16 @83
 OleConvertIStorageToOLESTREAM@8 @85
+OleConvertIStorageToOLESTREAMEx@28 @86
 OleConvertOLESTREAMToIStorage@12 @87
 OleCreate@28 @89
 OleCreateDefaultHandler@16 @90
