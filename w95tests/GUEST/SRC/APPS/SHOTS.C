@@ -191,6 +191,35 @@
  *             with a four-letter extension, C:\RECYCLED's names and INFO's bytes, the bin wide
  *             in details, the files restored; Shift+Del answered Yes, the numbering after
  *             Explorer's Empty, and the bin's DefaultIcon around it.
+ * Run 12's Paint modes, from SHOTS12.EXE on copy B (Paint rewrites HKCR at every start, so
+ * never on the reference copy: without C:\W95T\COPYB.TXT they say "skip|nocopyb" and pass).
+ * Each starts "C:\Program Files\Accessories\MSPAINT.EXE" (quoted) at its first start, with
+ * Applets\Paint kept and put back after Paint's exit, the clipboard kept, emptied unless it
+ * holds text, and put back, and Recent kept where a file box is used; its frame at 20,20
+ * 560x410; it draws with the tool box, the colour box and the canvas at points of the frame's
+ * client, and its close answers Paint's "Save changes" box No. On copy B's boot M, under
+ * Program Manager:
+ *   /paintmenus (SHOTSPA): the launch between two laps, the fresh window, its six menus and
+ *             View's Zoom, a line drawn, the File menu again and Set As Wallpaper's "save
+ *             first" box answered Cancel; what Paint wrote at its exit;
+ *   /paintimage (SHOTSPA2): Attributes as it opens, then 160x120; Flip and Rotate as it
+ *             opens, applied; Stretch and Skew at 50% and 20 degrees; Black and white and
+ *             its question answered Yes;
+ *   /paintzoom (SHOTSPA3): 400% with the thumbnail at its first show, Zoom's menu there,
+ *             Custom Zoom, the grid; Invert Colors, F4, Undo and F4 again, the Edit menu
+ *             between;
+ *   /painttools (SHOTSPA4): the rounded rectangle, curve, polygon, ellipse and line; the
+ *             eraser across a filled shape and a short spray of the airbrush;
+ *   /painttext (SHOTSPA5): a text box with the Fonts toolbar and View's Text Toolbar, a second
+ *             box after Draw Opaque, the Options menu, Edit Colors folded and unfolded;
+ *   /paintformats (SHOTSPA6): an orange picture saved as 24-bit, 256 colours, 16 colours and
+ *             monochrome, each type picked from the dropped list, each file's size, CRC and
+ *             first bytes, the picture after the monochrome save;
+ *   /paintundo (SHOTSPA7): Undo after a save and F4 after it; a piece written by Copy To and
+ *             put back by Paste From, and where it lands.
+ * And on copy B's Explorer boot:
+ *   /paintbitmap (SHOTSPA8): View Bitmap with the taskbar up, for a picture as big as the
+ *             screen and for a small one.
  */
 
 #include "PROBEPX.H"
@@ -3932,6 +3961,514 @@ static const ShotsEntry shots_reg_find[] = {
     {ShotsFixtureDrop, NULL, NULL, 0, 0},
     {ShotsClip, NULL, NULL, 2, 0},
     {ShotsKeyRestore, SHOTS_REGEDIT_KEY, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * Run 12's Paint modes. Paint starts from its own folder, and only on copy B: it rewrites HKCR
+ * at every start. Each mode begins at Paint's first start, its Applets key kept in slot 0 and
+ * put back once Paint has written it at its exit. The frame goes to 20,20 560x410, clear of
+ * this program's window at 600,440 and of the parking spot; its client then starts at 24,61,
+ * where MFC lays out the tool box, the colour box and the view as hand.mspaint shows them: tool
+ * (c, r) at 16 + 25c, 13 + 25r; swatch (c, r) at 38 + 16c, 307 + 16r (58 and 42 above the
+ * client's bottom); the picture's pixel (x, y) at 62 + x, 6 + y, which is 86 + x, 67 + y on the
+ * screen. The modes that save use a folder of their own, made after Paint starts and removed
+ * after it ends.
+ */
+/*
+ * A quoted command line: Paint takes whatever follows the first space of an
+ * unquoted one for a document to open.
+ */
+#define SHOTS_PAINT_LINE "\"C:\\Program Files\\Accessories\\MSPAINT.EXE\""
+#define SHOTS_PAINT_KEY "Software\\Microsoft\\Windows\\CurrentVersion\\Applets\\Paint"
+#define SHOTS_PAINT_DIR "C:\\W95T\\PA12"
+#define SHOTS_PA_TOOL(c, r) (16 + 25 * (c)), (13 + 25 * (r))
+#define SHOTS_PA_SWATCH(c, r) (38 + 16 * (c)), (307 + 16 * (r))
+#define SHOTS_PA_AT(x, y) (62 + (x)), (6 + (y))
+#define SHOTS_PA_SCREEN(x, y) (86 + (x)), (67 + (y))
+#define SHOTS_PA_SELECT SHOTS_PA_TOOL(1, 0)
+#define SHOTS_PA_ERASER SHOTS_PA_TOOL(0, 1)
+#define SHOTS_PA_FILL SHOTS_PA_TOOL(1, 1)
+#define SHOTS_PA_PENCIL SHOTS_PA_TOOL(0, 3)
+#define SHOTS_PA_AIRBRUSH SHOTS_PA_TOOL(0, 4)
+#define SHOTS_PA_TEXT SHOTS_PA_TOOL(1, 4)
+#define SHOTS_PA_LINE SHOTS_PA_TOOL(0, 5)
+#define SHOTS_PA_CURVE SHOTS_PA_TOOL(1, 5)
+#define SHOTS_PA_RECTANGLE SHOTS_PA_TOOL(0, 6)
+#define SHOTS_PA_POLYGON SHOTS_PA_TOOL(1, 6)
+#define SHOTS_PA_ELLIPSE SHOTS_PA_TOOL(0, 7)
+#define SHOTS_PA_ROUNDED SHOTS_PA_TOOL(1, 7)
+#define SHOTS_PA_RED SHOTS_PA_SWATCH(2, 1)
+/* 255,128,64: no colour of the 16-colour table, so its save says how Paint maps it. */
+#define SHOTS_PA_ORANGE SHOTS_PA_SWATCH(13, 1)
+/* A box photographed with its controls and the texts they hold now (WM_GETTEXT). */
+#define SHOTS_PA_BOX ((int) (PROBE_SHOT_EVERY | PROBE_SHOT_KIDTEXT))
+/* Save As's type list (cmb1): Monochrome, 16 Color, 256 Color and 24-bit Bitmap, in order. */
+#define SHOTS_PA_TYPES 1136
+
+/*
+ * SHOTSPA: Paint at its first start, its launch between two laps: the fresh window, its six
+ * menus one after another (Right goes from each to the next), View's Zoom at 100%. Then a
+ * pencil line, the File menu again and Set As Wallpaper (Tiled): with the picture untitled and
+ * changed, Paint asks for a save first; its box is answered Cancel, so that no wallpaper is
+ * set. The save prompt at the close is answered No, and what Paint wrote at its exit is listed
+ * before its key is put back.
+ */
+static const ShotsEntry shots_paint_menus[] = {
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsCloseAll, "MSPaintApp", NULL, 0, 0},
+    {ShotsPrinters, NULL, NULL, 0, 0},
+    {ShotsTreeSave, SHOTS_PAINT_KEY, NULL, 1, 0},
+    {ShotsClip, NULL, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 2, 0},
+    {ShotsTypeLap, "", "start", 0, 0},
+    {ShotsLaunchLine, SHOTS_PAINT_LINE, "MSPaintApp", 0, 0},
+    {ShotsTypeLap, "", "launch", 0, 0},
+    {ShotsPlace, NULL, NULL, 20, 20},
+    {ShotsSize, NULL, NULL, 560, 410},
+    {ShotsShotWith, "PA01", "fresh", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsShotWith, "PA02", "file_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 1},
+    {ShotsShotWith, "PA03", "edit_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 1},
+    {ShotsShotWith, "PA04", "view_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 1},
+    {ShotsShotWith, "PA05", "image_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 1},
+    {ShotsShotWith, "PA06", "options_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 1},
+    {ShotsShotWith, "PA07", "help_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsKey, NULL, NULL, 'Z', 1},
+    {ShotsShotWith, "PA08", "zoom_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 3},
+    {ShotsClick, NULL, NULL, SHOTS_PA_PENCIL},
+    {ShotsPress, NULL, NULL, SHOTS_PA_AT(40, 40)},
+    {ShotsMove, NULL, NULL, SHOTS_PA_AT(200, 120)},
+    {ShotsRelease, NULL, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsShotWith, "PA09", "file_menu_drawn", 0, 0},
+    {ShotsKey, NULL, NULL, 'W', 1},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsShotWith, "PA10", "wallpaper_box", SHOTS_PA_BOX, 0},
+    {ShotsBoxText, NULL, "PA10", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsWaitFor, "#32770", NULL, 2, 0},
+    {ShotsKey, NULL, NULL, 'N', 1},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsTreeSave, SHOTS_PAINT_KEY, NULL, 1, 1},
+    {ShotsTreeRestore, SHOTS_PAINT_KEY, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 2, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSPA2: the Image menu's boxes. Attributes as it opens (the new picture's size and units),
+ * then 160x120, small enough to stay in view through what follows; a black rectangle on red;
+ * Flip and Rotate as it opens, applied as it is: Flip horizontal, the choice the box opens
+ * with; Stretch and Skew at 50% across and 20 degrees, its edits found by the texts they open
+ * with; then Black and white, whose question
+ * is photographed and answered Yes.
+ */
+static const ShotsEntry shots_paint_image[] = {
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsCloseAll, "MSPaintApp", NULL, 0, 0},
+    {ShotsPrinters, NULL, NULL, 0, 0},
+    {ShotsTreeSave, SHOTS_PAINT_KEY, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 2, 0},
+    {ShotsLaunchLine, SHOTS_PAINT_LINE, "MSPaintApp", 0, 0},
+    {ShotsPlace, NULL, NULL, 20, 20},
+    {ShotsSize, NULL, NULL, 560, 410},
+    {ShotsChord, NULL, NULL, VK_CONTROL, 'E'},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsShotWith, "PA11", "attributes", SHOTS_PA_BOX, 0},
+    {ShotsKidAt, "#32770", "Edit", SHOTS_DOUBLE, 0},
+    {ShotsType, "160\t120\r", NULL, 0, 0},
+    {ShotsClick, NULL, NULL, SHOTS_PA_RECTANGLE},
+    {ShotsPress, NULL, NULL, SHOTS_PA_AT(10, 10)},
+    {ShotsMove, NULL, NULL, SHOTS_PA_AT(70, 50)},
+    {ShotsRelease, NULL, NULL, 0, 0},
+    {ShotsClick, NULL, NULL, SHOTS_PA_RED},
+    {ShotsClick, NULL, NULL, SHOTS_PA_FILL},
+    {ShotsClick, NULL, NULL, SHOTS_PA_AT(120, 80)},
+    {ShotsShot, "PA12", "small_picture", 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, 'R'},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsShotWith, "PA13", "flip_rotate", SHOTS_PA_BOX, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsShot, "PA14", "flipped", 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, 'W'},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsKidNamed, "#32770", "100", SHOTS_DOUBLE, 0},
+    {ShotsType, "50", NULL, 0, 0},
+    {ShotsKidNamed, "#32770", "0", SHOTS_DOUBLE, 0},
+    {ShotsType, "20", NULL, 0, 0},
+    {ShotsShotWith, "PA15", "stretch_skew", SHOTS_PA_BOX, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsShot, "PA16", "stretched_skewed", 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, 'E'},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'B'},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsShotWith, "PA17", "bw_question", SHOTS_PA_BOX, 0},
+    {ShotsKey, NULL, NULL, 'Y', 1},
+    {ShotsShot, "PA18", "black_white", 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsWaitFor, "#32770", NULL, 2, 0},
+    {ShotsKey, NULL, NULL, 'N', 1},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsTreeRestore, SHOTS_PAINT_KEY, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 2, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSPA3: a black rectangle on red at 400%: the thumbnail half a second after its first show,
+ * Zoom's menu there and its Custom Zoom box, the grid. Then back at 100%, Invert Colors and the
+ * Edit menu, F4 (Repeat is Paint's redo, so it does nothing yet), Undo and the Edit menu again,
+ * and F4 once more.
+ */
+static const ShotsEntry shots_paint_zoom[] = {
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsCloseAll, "MSPaintApp", NULL, 0, 0},
+    {ShotsPrinters, NULL, NULL, 0, 0},
+    {ShotsTreeSave, SHOTS_PAINT_KEY, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 2, 0},
+    {ShotsLaunchLine, SHOTS_PAINT_LINE, "MSPaintApp", 0, 0},
+    {ShotsPlace, NULL, NULL, 20, 20},
+    {ShotsSize, NULL, NULL, 560, 410},
+    {ShotsClick, NULL, NULL, SHOTS_PA_RECTANGLE},
+    {ShotsPress, NULL, NULL, SHOTS_PA_AT(10, 10)},
+    {ShotsMove, NULL, NULL, SHOTS_PA_AT(60, 40)},
+    {ShotsRelease, NULL, NULL, 0, 0},
+    {ShotsClick, NULL, NULL, SHOTS_PA_RED},
+    {ShotsClick, NULL, NULL, SHOTS_PA_FILL},
+    {ShotsClick, NULL, NULL, SHOTS_PA_AT(200, 150)},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_NEXT},
+    {ShotsShotWith, "PA19", "thumbnail", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsKey, NULL, NULL, 'Z', 1},
+    {ShotsShotWith, "PA20", "zoom_menu_large", 0, 0},
+    {ShotsKey, NULL, NULL, 'U', 1},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsShotWith, "PA21", "custom_zoom", SHOTS_PA_BOX, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsChord, NULL, NULL, VK_CONTROL, 'G'},
+    {ShotsShot, "PA22", "grid", 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_PRIOR},
+    {ShotsChord, NULL, NULL, VK_CONTROL, 'I'},
+    {ShotsChord, NULL, NULL, VK_MENU, 'E'},
+    {ShotsShotWith, "PA23", "edit_inverted", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsKey, NULL, NULL, VK_F4, 1},
+    {ShotsShot, "PA24", "f4_inverted", 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, 'Z'},
+    {ShotsChord, NULL, NULL, VK_MENU, 'E'},
+    {ShotsShotWith, "PA25", "edit_undone", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsKey, NULL, NULL, VK_F4, 1},
+    {ShotsShot, "PA26", "f4_undone", 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsWaitFor, "#32770", NULL, 2, 0},
+    {ShotsKey, NULL, NULL, 'N', 1},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsTreeRestore, SHOTS_PAINT_KEY, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 2, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSPA4: the shape tools from scripted drags: a rounded rectangle, a curve with its two
+ * bends, a polygon closed by a double click, an ellipse and a line; then the rounded
+ * rectangle filled black, the eraser dragged across it and the airbrush held half a second.
+ * The spray's dots stay a picture for the pixel twin.
+ */
+static const ShotsEntry shots_paint_tools[] = {
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsCloseAll, "MSPaintApp", NULL, 0, 0},
+    {ShotsPrinters, NULL, NULL, 0, 0},
+    {ShotsTreeSave, SHOTS_PAINT_KEY, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 2, 0},
+    {ShotsLaunchLine, SHOTS_PAINT_LINE, "MSPaintApp", 0, 0},
+    {ShotsPlace, NULL, NULL, 20, 20},
+    {ShotsSize, NULL, NULL, 560, 410},
+    {ShotsClick, NULL, NULL, SHOTS_PA_ROUNDED},
+    {ShotsPress, NULL, NULL, SHOTS_PA_AT(20, 20)},
+    {ShotsMove, NULL, NULL, SHOTS_PA_AT(140, 90)},
+    {ShotsRelease, NULL, NULL, 0, 0},
+    {ShotsClick, NULL, NULL, SHOTS_PA_CURVE},
+    {ShotsPress, NULL, NULL, SHOTS_PA_AT(170, 80)},
+    {ShotsMove, NULL, NULL, SHOTS_PA_AT(300, 80)},
+    {ShotsRelease, NULL, NULL, 0, 0},
+    {ShotsClick, NULL, NULL, SHOTS_PA_AT(200, 20)},
+    {ShotsClick, NULL, NULL, SHOTS_PA_AT(270, 140)},
+    {ShotsClick, NULL, NULL, SHOTS_PA_POLYGON},
+    {ShotsPress, NULL, NULL, SHOTS_PA_AT(330, 30)},
+    {ShotsMove, NULL, NULL, SHOTS_PA_AT(450, 40)},
+    {ShotsRelease, NULL, NULL, 0, 0},
+    {ShotsClick, NULL, NULL, SHOTS_PA_AT(430, 120)},
+    /* Two clicks a tick apart are no double click: this one is made where the screen has it. */
+    {ShotsAt, NULL, "dbl", SHOTS_PA_SCREEN(340, 110)},
+    {ShotsClick, NULL, NULL, SHOTS_PA_ELLIPSE},
+    {ShotsPress, NULL, NULL, SHOTS_PA_AT(20, 120)},
+    {ShotsMove, NULL, NULL, SHOTS_PA_AT(140, 190)},
+    {ShotsRelease, NULL, NULL, 0, 0},
+    {ShotsClick, NULL, NULL, SHOTS_PA_LINE},
+    {ShotsPress, NULL, NULL, SHOTS_PA_AT(170, 170)},
+    {ShotsMove, NULL, NULL, SHOTS_PA_AT(300, 230)},
+    {ShotsRelease, NULL, NULL, 0, 0},
+    {ShotsShot, "PA27", "shapes", 0, 0},
+    {ShotsClick, NULL, NULL, SHOTS_PA_FILL},
+    {ShotsClick, NULL, NULL, SHOTS_PA_AT(80, 55)},
+    {ShotsClick, NULL, NULL, SHOTS_PA_ERASER},
+    {ShotsPress, NULL, NULL, SHOTS_PA_AT(10, 55)},
+    {ShotsMove, NULL, NULL, SHOTS_PA_AT(150, 60)},
+    {ShotsRelease, NULL, NULL, 0, 0},
+    {ShotsClick, NULL, NULL, SHOTS_PA_AIRBRUSH},
+    {ShotsPress, NULL, NULL, SHOTS_PA_AT(400, 190)},
+    {ShotsRelease, NULL, NULL, 0, 0},
+    {ShotsShot, "PA28", "eraser_airbrush", 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsWaitFor, "#32770", NULL, 2, 0},
+    {ShotsKey, NULL, NULL, 'N', 1},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsTreeRestore, SHOTS_PAINT_KEY, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 2, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSPA5: text over a black rectangle and beside it. A text box with the Fonts toolbar Paint
+ * shows with it, and View's Text Toolbar while the box is open; a second box after Draw
+ * Opaque (unchecked at the start) is turned on, so the two show both backgrounds; the Options
+ * menu with it checked, and Edit Colors from there, folded and with its custom colours.
+ */
+static const ShotsEntry shots_paint_text[] = {
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsCloseAll, "MSPaintApp", NULL, 0, 0},
+    {ShotsPrinters, NULL, NULL, 0, 0},
+    {ShotsTreeSave, SHOTS_PAINT_KEY, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 2, 0},
+    {ShotsLaunchLine, SHOTS_PAINT_LINE, "MSPaintApp", 0, 0},
+    {ShotsPlace, NULL, NULL, 20, 20},
+    {ShotsSize, NULL, NULL, 560, 410},
+    {ShotsClick, NULL, NULL, SHOTS_PA_RECTANGLE},
+    {ShotsPress, NULL, NULL, SHOTS_PA_AT(20, 20)},
+    {ShotsMove, NULL, NULL, SHOTS_PA_AT(160, 150)},
+    {ShotsRelease, NULL, NULL, 0, 0},
+    {ShotsClick, NULL, NULL, SHOTS_PA_FILL},
+    {ShotsClick, NULL, NULL, SHOTS_PA_AT(90, 85)},
+    {ShotsClick, NULL, NULL, SHOTS_PA_TEXT},
+    {ShotsPress, NULL, NULL, SHOTS_PA_AT(100, 40)},
+    {ShotsMove, NULL, NULL, SHOTS_PA_AT(260, 70)},
+    {ShotsRelease, NULL, NULL, 0, 0},
+    {ShotsType, "Paint text one", NULL, 0, 0},
+    {ShotsShotWith, "PA29", "text_box", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsShotWith, "PA30", "view_menu_text", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    /* Another tool ends the box (a click beside it could open the next one); the line's
+     * button is far below where the Fonts toolbar may float. */
+    {ShotsClick, NULL, NULL, SHOTS_PA_LINE},
+    {ShotsChord, NULL, NULL, VK_MENU, 'O'},
+    {ShotsKey, NULL, NULL, 'D', 1},
+    {ShotsClick, NULL, NULL, SHOTS_PA_TEXT},
+    {ShotsPress, NULL, NULL, SHOTS_PA_AT(100, 90)},
+    {ShotsMove, NULL, NULL, SHOTS_PA_AT(260, 120)},
+    {ShotsRelease, NULL, NULL, 0, 0},
+    {ShotsType, "Paint text two", NULL, 0, 0},
+    {ShotsClick, NULL, NULL, SHOTS_PA_LINE},
+    {ShotsShot, "PA31", "texts", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'O'},
+    {ShotsShotWith, "PA32", "options_opaque", 0, 0},
+    {ShotsKey, NULL, NULL, 'E', 1},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsShotWith, "PA33", "edit_colors", SHOTS_PA_BOX, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'D'},
+    {ShotsShotWith, "PA34", "edit_colors_full", SHOTS_PA_BOX, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsWaitFor, "#32770", NULL, 2, 0},
+    {ShotsKey, NULL, NULL, 'N', 1},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsTreeRestore, SHOTS_PAINT_KEY, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 2, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSPA6: the new picture filled orange and saved under four names in Save As's four types,
+ * the first in the type the box offers, each other picked from the dropped list (the box acts
+ * on its type list when the list closes); each file's size, CRC and first bytes, read once
+ * every save is done, and the picture as Paint shows it after the monochrome save.
+ */
+static const ShotsEntry shots_paint_formats[] = {
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsCloseAll, "MSPaintApp", NULL, 0, 0},
+    {ShotsPrinters, NULL, NULL, 0, 0},
+    {ShotsTreeSave, SHOTS_PAINT_KEY, NULL, 0, 0},
+    {ShotsRecentKeep, NULL, NULL, 0, 0},
+    /* Kept and put back, not emptied: no step here reads it or shows the Edit menu. */
+    {ShotsClip, NULL, NULL, 0, 0},
+    {ShotsLaunchLine, SHOTS_PAINT_LINE, "MSPaintApp", 0, 0},
+    {ShotsMkdir, SHOTS_PAINT_DIR, NULL, 0, 0},
+    {ShotsPlace, NULL, NULL, 20, 20},
+    {ShotsSize, NULL, NULL, 560, 410},
+    {ShotsClick, NULL, NULL, SHOTS_PA_ORANGE},
+    {ShotsClick, NULL, NULL, SHOTS_PA_FILL},
+    {ShotsClick, NULL, NULL, SHOTS_PA_AT(100, 100)},
+    {ShotsChord, NULL, NULL, VK_CONTROL, 'S'},
+    {ShotsWaitFor, "#32770", NULL, 6, 0},
+    {ShotsType, SHOTS_PAINT_DIR "\\F24.BMP\r", NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsKey, NULL, NULL, 'A', 1},
+    {ShotsWaitFor, "#32770", NULL, 6, 0},
+    {ShotsType, SHOTS_PAINT_DIR "\\F256.BMP", NULL, 0, 0},
+    {ShotsCombo, "#32770", "types256", SHOTS_PA_TYPES, 1},
+    {ShotsComboPick, NULL, "click", 2, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsKey, NULL, NULL, 'A', 1},
+    {ShotsWaitFor, "#32770", NULL, 6, 0},
+    {ShotsType, SHOTS_PAINT_DIR "\\F16.BMP", NULL, 0, 0},
+    {ShotsCombo, "#32770", "types16", SHOTS_PA_TYPES, 1},
+    {ShotsComboPick, NULL, "click", 1, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsKey, NULL, NULL, 'A', 1},
+    {ShotsWaitFor, "#32770", NULL, 6, 0},
+    {ShotsType, SHOTS_PAINT_DIR "\\F1.BMP", NULL, 0, 0},
+    {ShotsCombo, "#32770", "types1", SHOTS_PA_TYPES, 1},
+    {ShotsComboPick, NULL, "click", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsFileCrc, SHOTS_PAINT_DIR "\\F24.BMP", NULL, 0, 0},
+    {ShotsFileCrc, SHOTS_PAINT_DIR "\\F256.BMP", NULL, 0, 0},
+    {ShotsFileCrc, SHOTS_PAINT_DIR "\\F16.BMP", NULL, 0, 0},
+    {ShotsFileCrc, SHOTS_PAINT_DIR "\\F1.BMP", NULL, 0, 0},
+    {ShotsShot, "PA35", "after_mono_save", 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsWaitFor, "#32770", NULL, 2, 0},
+    {ShotsKey, NULL, NULL, 'N', 1},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsTreeRestore, SHOTS_PAINT_KEY, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 2, 0},
+    {ShotsRecentKeep, NULL, NULL, 1, 0},
+    {ShotsRmtree, SHOTS_PAINT_DIR, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSPA7: a pencil line saved, then the Edit menu and Undo: whether a save ends what can be
+ * undone; F4 after the Undo. A piece of the line selected away from the picture's corner,
+ * written by Copy To, the selection dropped, and the file pasted back by Paste From: where
+ * Paste From puts it. Both files' bytes are read.
+ */
+static const ShotsEntry shots_paint_undo[] = {
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsCloseAll, "MSPaintApp", NULL, 0, 0},
+    {ShotsPrinters, NULL, NULL, 0, 0},
+    {ShotsTreeSave, SHOTS_PAINT_KEY, NULL, 0, 0},
+    {ShotsRecentKeep, NULL, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 2, 0},
+    {ShotsLaunchLine, SHOTS_PAINT_LINE, "MSPaintApp", 0, 0},
+    {ShotsMkdir, SHOTS_PAINT_DIR, NULL, 0, 0},
+    {ShotsPlace, NULL, NULL, 20, 20},
+    {ShotsSize, NULL, NULL, 560, 410},
+    {ShotsClick, NULL, NULL, SHOTS_PA_PENCIL},
+    {ShotsPress, NULL, NULL, SHOTS_PA_AT(40, 40)},
+    {ShotsMove, NULL, NULL, SHOTS_PA_AT(200, 120)},
+    {ShotsRelease, NULL, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, 'S'},
+    {ShotsWaitFor, "#32770", NULL, 6, 0},
+    {ShotsType, SHOTS_PAINT_DIR "\\UNDO.BMP\r", NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'E'},
+    {ShotsShotWith, "PA36", "edit_saved", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsChord, NULL, NULL, VK_CONTROL, 'Z'},
+    {ShotsShot, "PA37", "undo_saved", 0, 0},
+    {ShotsKey, NULL, NULL, VK_F4, 1},
+    {ShotsClick, NULL, NULL, SHOTS_PA_SELECT},
+    {ShotsPress, NULL, NULL, SHOTS_PA_AT(100, 60)},
+    {ShotsMove, NULL, NULL, SHOTS_PA_AT(170, 110)},
+    {ShotsRelease, NULL, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'E'},
+    {ShotsKey, NULL, NULL, 'O', 1},
+    {ShotsWaitFor, "#32770", NULL, 6, 0},
+    {ShotsType, SHOTS_PAINT_DIR "\\PIECE.BMP\r", NULL, 0, 0},
+    {ShotsClick, NULL, NULL, SHOTS_PA_AT(300, 200)},
+    {ShotsChord, NULL, NULL, VK_MENU, 'E'},
+    {ShotsKey, NULL, NULL, 'F', 1},
+    {ShotsWaitFor, "#32770", NULL, 6, 0},
+    {ShotsType, SHOTS_PAINT_DIR "\\PIECE.BMP\r", NULL, 0, 0},
+    {ShotsFileCrc, SHOTS_PAINT_DIR "\\PIECE.BMP", NULL, 0, 0},
+    {ShotsShot, "PA38", "paste_from", 0, 0},
+    {ShotsFileCrc, SHOTS_PAINT_DIR "\\UNDO.BMP", NULL, 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsWaitFor, "#32770", NULL, 2, 0},
+    {ShotsKey, NULL, NULL, 'N', 1},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsTreeRestore, SHOTS_PAINT_KEY, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 2, 0},
+    {ShotsRecentKeep, NULL, NULL, 1, 0},
+    {ShotsRmtree, SHOTS_PAINT_DIR, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSPA8, on copy B's Explorer boot: View Bitmap with the taskbar up, for the new picture
+ * (as big as the screen) filled red and, after Attributes makes it 200x150, for a small one;
+ * a key ends each, as Paint's full-screen window ends at any key or click. Without a taskbar
+ * it says "noshell" and passes.
+ */
+static const ShotsEntry shots_paint_bitmap[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsCloseAll, "MSPaintApp", NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 2, 0},
+    {ShotsTreeSave, SHOTS_PAINT_KEY, NULL, 0, 0},
+    {ShotsLaunchLine, SHOTS_PAINT_LINE, "MSPaintApp", 0, 0},
+    {ShotsPlace, NULL, NULL, 20, 20},
+    {ShotsSize, NULL, NULL, 560, 410},
+    {ShotsClick, NULL, NULL, SHOTS_PA_RED},
+    {ShotsClick, NULL, NULL, SHOTS_PA_FILL},
+    {ShotsClick, NULL, NULL, SHOTS_PA_AT(100, 100)},
+    {ShotsChord, NULL, NULL, VK_CONTROL, 'F'},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsShot, "PA39", "view_bitmap", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsShot, "PA40", "view_bitmap_ended", 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, 'E'},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsKidAt, "#32770", "Edit", SHOTS_DOUBLE, 0},
+    {ShotsType, "200\t150\r", NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, 'F'},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsShot, "PA41", "view_bitmap_small", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsWaitFor, "#32770", NULL, 2, 0},
+    {ShotsKey, NULL, NULL, 'N', 1},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsTreeRestore, SHOTS_PAINT_KEY, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 2, 0},
     {ShotsEnd, NULL, NULL, 0, 0},
 };
 
@@ -10003,6 +10540,27 @@ void w95t_entry(void)
     } else if (probe_has_argument("/regfind")) {
         id = "SHOTSR11";
         shots_script = shots_reg_find;
+    } else if (probe_has_argument("/paintmenus")) {
+        id = "SHOTSPA";
+        shots_script = shots_paint_menus;
+    } else if (probe_has_argument("/paintimage")) {
+        id = "SHOTSPA2";
+        shots_script = shots_paint_image;
+    } else if (probe_has_argument("/paintzoom")) {
+        id = "SHOTSPA3";
+        shots_script = shots_paint_zoom;
+    } else if (probe_has_argument("/painttools")) {
+        id = "SHOTSPA4";
+        shots_script = shots_paint_tools;
+    } else if (probe_has_argument("/painttext")) {
+        id = "SHOTSPA5";
+        shots_script = shots_paint_text;
+    } else if (probe_has_argument("/paintformats")) {
+        id = "SHOTSPA6";
+        shots_script = shots_paint_formats;
+    } else if (probe_has_argument("/paintundo")) {
+        id = "SHOTSPA7";
+        shots_script = shots_paint_undo;
     } else if (probe_has_argument("/desktop4")) {
         id = "SHOTSD4";
         shots_explorer = 1;
@@ -10165,6 +10723,9 @@ void w95t_entry(void)
         } else if (probe_has_argument("/bin3")) {
             id = "SHOTSW22";
             shots_script = shots_bin3;
+        } else if (probe_has_argument("/paintbitmap")) {
+            id = "SHOTSPA8";
+            shots_script = shots_paint_bitmap;
         } else if (probe_has_argument("/startctx")) {
             id = "SHOTSD3";
             shots_script = shots_start_context;

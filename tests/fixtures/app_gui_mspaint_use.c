@@ -36,7 +36,8 @@
  *           tiled then centred, read on the desktop and in the registry.
  * The pixels are Paint's, drawn by our GDI, so each check reads a pixel well
  * inside a shape or on its edge, give or take one (PROVISIONAL until
- * SHOTSM). It reports through its exit status (ADR-029).
+ * SHOTSPA..SHOTSPA8, Paint's pictures from the twelfth guest run). It reports
+ * through its exit status (ADR-029).
  */
 
 #include "app_checks.h"
