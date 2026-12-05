@@ -1,0 +1,19 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * Q100OLE's resources: one accelerator table for IsAccelerator. Each entry is
+ * there for one of the rules Windows 95 may decide differently from ours: an
+ * Alt key, a character, and a key whose first entry has command 0, the same
+ * key's second a real one.
+ */
+
+Q100KEYS ACCELERATORS
+BEGIN
+    "A", 101, VIRTKEY
+    "B", 102, VIRTKEY, ALT
+    "c", 103, ASCII
+    "D", 0, VIRTKEY
+    "D", 104, VIRTKEY
+END
