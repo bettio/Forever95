@@ -11,8 +11,16 @@
  * boxes, over Windows 95's own RICHED32.DLL, MFC 3.0's DLLs, Windows 95's
  * OLEDLG.DLL and our OLE (ADR-256), and what it did read back from the files
  * it saved:
- *   /start  its frame up with an untitled document and its RICHEDIT view,
- *           then closed, its process ending with 0.
+ *   /start   its frame up with an untitled document and its RICHEDIT view,
+ *            then closed, its process ending with 0;
+ *   /files   "Alpha Beta" typed with Beta bold and saved as RTF, a new
+ *            document from New's box, the RTF opened again and saved as
+ *            text, and C:\README.TXT opened;
+ *   /insert  Insert's Date and Time: its list, today's short date first,
+ *            and that date inserted;
+ *   /format  bold, italic and underline, a left indent and a tab stop
+ *            through WordPad's own boxes, and bullets, each kept in the RTF
+ *            it saves.
  * It reports through its exit status (ADR-029).
  */
 
@@ -86,6 +94,25 @@ __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, u
 __declspec(dllimport) int __stdcall PeekMessageA(MSG *lpMsg, void *hWnd, unsigned int min,
                                                  unsigned int max, unsigned int remove);
 __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
+__declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
+                                                 long lParam);
+__declspec(dllimport) int __stdcall IsWindow(void *hWnd);
+__declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned char bScan,
+                                                 unsigned long dwFlags, unsigned long dwExtraInfo);
+__declspec(dllimport) void *__stdcall CreateFileA(const char *lpFileName,
+                                                 unsigned long dwDesiredAccess,
+                                                 unsigned long dwShareMode,
+                                                 void *lpSecurityAttributes,
+                                                 unsigned long dwCreationDisposition,
+                                                 unsigned long dwFlagsAndAttributes,
+                                                 void *hTemplateFile);
+__declspec(dllimport) int __stdcall ReadFile(void *hFile, void *lpBuffer,
+                                             unsigned long nNumberOfBytesToRead,
+                                             unsigned long *lpNumberOfBytesRead,
+                                             void *lpOverlapped);
+__declspec(dllimport) int __stdcall GetDateFormatA(unsigned long Locale, unsigned long dwFlags,
+                                                   const void *lpDate, const char *lpFormat,
+                                                   char *lpDateStr, int cchDate);
 
 #define WORDPAD_CLASS "WordPadClass"
 #define WORDPAD_TITLE "Document - WordPad"
@@ -96,7 +123,64 @@ __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
 /* MFC's first pane: WordPad's view, a RICHEDIT window. */
 #define PANE_VIEW 59648
 
+#define WM_SETTEXT 0x000C
+#define WM_GETTEXT 0x000D
+#define WM_GETTEXTLENGTH 0x000E
+#define WM_COMMAND 0x0111
+#define KEYEVENTF_KEYUP 0x0002UL
+#define VK_SHIFT 0x10
+#define VK_RETURN 0x0D
+#define VK_END 0x23
+#define IDOK 1
+#define IDCANCEL 2
+#define IDNO 7
+#define EDT1 0x0480
+#define CMB1 0x0470
+#define CB_SETCURSEL 0x014E
+#define CBN_SELENDOK 9
+#define LB_GETCOUNT 0x018B
+#define LB_GETTEXT 0x0189
+#define LB_GETTEXTLEN 0x018A
+#define LB_SETCURSEL 0x0186
+#define GENERIC_READ 0x80000000UL
+#define FILE_SHARE_READ 0x00000001UL
+#define OPEN_EXISTING 3UL
+#define INVALID_HANDLE_VALUE ((void *) -1)
+#define LOCALE_USER_DEFAULT 0x0400UL
+#define DATE_SHORTDATE 0x00000001UL
+
+/* WordPad's commands, as its menus send them. */
+#define ID_FILE_NEW 57600
+#define ID_FILE_OPEN 57601
+#define ID_FILE_SAVE_AS 57604
+#define ID_EDIT_SELECT_ALL 57642
+#define ID_INSERT_DATE_TIME 32778
+#define ID_FORMAT_BULLET 32777
+#define ID_FORMAT_PARAGRAPH 32780
+#define ID_FORMAT_TABS 32781
+#define ID_CHAR_BOLD 32799
+#define ID_CHAR_ITALIC 32800
+#define ID_CHAR_UNDERLINE 32802
+
+/* Controls of WordPad's own boxes: New's and Date and Time's list, Paragraph, Tabs. */
+#define LIST_CHOICES 1018
+#define PARAGRAPH_LEFT 1000
+#define TABS_POSITION 1019
+#define TABS_SET 1005
+
+/* New's Rich Text Document, Save As' Text Document: the second of each list. */
+#define NEW_RICH_TEXT 1
+#define SAVE_TEXT 1
+
+/* What WordPad saves of "Alpha Beta" as text: the characters alone, no line's end. */
+#define SAVED_TEXT "Alpha Beta"
+
+/* The fewest Date and Time lists: 4 short, 4 long and 2 time strings on a day where most agree. */
+#define DATE_TIME_LEAST 10
+
 #define WAIT_MS 120000UL
+#define ASK_MS 10000UL
+#define STEP_MS 60UL
 #define SETTLE_MS 1500UL
 
 static void *wordpad;
@@ -163,6 +247,333 @@ static int role_is(const char *role)
     return 0;
 }
 
+static char file_bytes[4096];
+static unsigned long file_length;
+static char view_text[256];
+
+/* Gone, or hidden: a box closed. */
+static int gone(void *window)
+{
+    unsigned long start = GetTickCount();
+
+    while (IsWindow(window) && IsWindowVisible(window)) {
+        if (GetTickCount() - start > WAIT_MS) {
+            return 0;
+        }
+        pump(STEP_MS);
+    }
+
+    return 1;
+}
+
+/* A command that opens nothing: sent, so it is done when the send returns. */
+static void done(unsigned int id)
+{
+    (void) SendMessageA(wordpad, WM_COMMAND, id, 0);
+    pump(STEP_MS);
+}
+
+/* A command that opens a box: posted, so the box can be driven from here. */
+static void command(unsigned int id)
+{
+    (void) PostMessageA(wordpad, WM_COMMAND, id, 0);
+    pump(STEP_MS);
+}
+
+static void key(unsigned char vk)
+{
+    keybd_event(vk, 0, 0, 0);
+    pump(STEP_MS);
+    keybd_event(vk, 0, KEYEVENTF_KEYUP, 0);
+    pump(STEP_MS);
+}
+
+/* Letters, digits and spaces typed as keys, capitals with Shift. */
+static void type(const char *text)
+{
+    for (; *text != 0; text++) {
+        char letter = *text;
+
+        if (letter >= 'A' && letter <= 'Z') {
+            keybd_event(VK_SHIFT, 0, 0, 0);
+            key((unsigned char) letter);
+            keybd_event(VK_SHIFT, 0, KEYEVENTF_KEYUP, 0);
+        } else if (letter >= 'a' && letter <= 'z') {
+            key((unsigned char) (letter - 'a' + 'A'));
+        } else {
+            key((unsigned char) letter);
+        }
+    }
+}
+
+/*
+ * The view's first 255 characters: a send into another process carries at
+ * most 256 bytes of text.
+ */
+static const char *text_now(void)
+{
+    view_text[0] = 0;
+    (void) SendMessageA(editor, WM_GETTEXT, sizeof(view_text), (long) view_text);
+
+    return view_text;
+}
+
+/* Until the view's text is @p wanted, whole: what was typed has been taken. */
+static int text_is(const char *wanted, unsigned long ms)
+{
+    unsigned long start = GetTickCount();
+
+    do {
+        if (SendMessageA(editor, WM_GETTEXTLENGTH, 0, 0) < (long) sizeof(view_text) &&
+            same(text_now(), wanted)) {
+            return 1;
+        }
+        pump(STEP_MS);
+    } while (GetTickCount() - start < ms);
+
+    return 0;
+}
+
+static int starts(const char *text, const char *wanted)
+{
+    for (; *wanted != 0; text++, wanted++) {
+        if (*text != *wanted) {
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
+/* Until WordPad's title is @p wanted: a save or an open is done. */
+static int title_is(const char *wanted, unsigned long ms)
+{
+    unsigned long start = GetTickCount();
+    char title[96];
+
+    do {
+        if (GetWindowTextA(wordpad, title, sizeof(title)) > 0 && same(title, wanted)) {
+            return 1;
+        }
+        pump(STEP_MS);
+    } while (GetTickCount() - start < ms);
+
+    return 0;
+}
+
+/* A box of ours or of WordPad's, up and visible, or 0. */
+static void *box(const char *title)
+{
+    return wait_window("#32770", title, ASK_MS);
+}
+
+/* A box's button pressed, and the box gone. */
+static int press(void *dialog, unsigned int button)
+{
+    if (dialog == 0) {
+        return 0;
+    }
+    (void) PostMessageA(dialog, WM_COMMAND, button, 0);
+
+    return gone(dialog);
+}
+
+/* The Explorer box's file name typed, and OK: the box goes. */
+static int through_box(void *dialog, const char *name)
+{
+    void *edit = dialog != 0 ? GetDlgItem(dialog, EDT1) : 0;
+
+    if (edit == 0) {
+        return 0;
+    }
+    (void) SendMessageA(edit, WM_SETTEXT, 0, (long) name);
+
+    return press(dialog, IDOK);
+}
+
+/*
+ * Save As, its type picked first unless @p type is -1, as its keys pick one,
+ * which tells the box CBN_SELENDOK; then the name typed.
+ */
+static int save_as(const char *name, int type)
+{
+    void *dialog;
+
+    command(ID_FILE_SAVE_AS);
+    dialog = box("Save As");
+    if (dialog == 0) {
+        return 0;
+    }
+    if (type >= 0) {
+        void *types = GetDlgItem(dialog, CMB1);
+
+        (void) SendMessageA(types, CB_SETCURSEL, (unsigned int) type, 0);
+        (void) SendMessageA(dialog, WM_COMMAND, (CBN_SELENDOK << 16) | CMB1, (long) types);
+    }
+
+    return through_box(dialog, name);
+}
+
+/* A saved file's bytes, at most 4 KiB of them. */
+static int read_file(const char *name)
+{
+    void *file = CreateFileA(name, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
+
+    file_length = 0;
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    (void) ReadFile(file, file_bytes, sizeof(file_bytes) - 1, &file_length, 0);
+    (void) CloseHandle(file);
+    file_bytes[file_length] = 0;
+
+    return file_length != 0;
+}
+
+/*
+ * Whether the saved file holds @p wanted; when @p control, as a whole RTF
+ * control word: not followed by a letter or a digit, so "\b" is not "\blue"
+ * or "\b0", which turns bold off.
+ */
+static int file_holds(const char *wanted, int control)
+{
+    unsigned long at;
+
+    for (at = 0; at < file_length; at++) {
+        unsigned long index = 0;
+
+        while (wanted[index] != 0 && at + index < file_length &&
+               file_bytes[at + index] == wanted[index]) {
+            index++;
+        }
+        if (wanted[index] == 0) {
+            char next = file_bytes[at + index];
+
+            if (!control || !((next >= 'a' && next <= 'z') || (next >= '0' && next <= '9'))) {
+                return 1;
+            }
+        }
+    }
+
+    return 0;
+}
+
+/*
+ * /files: "Alpha Beta" with Beta bold saved as RTF; a Rich Text Document
+ * from New's box; the RTF opened again and saved as text, which WordPad does
+ * without asking, its bold dropped; README.TXT opened as it is.
+ */
+static void use_files(void)
+{
+    void *dialog;
+
+    type("Alpha ");
+    done(ID_CHAR_BOLD);
+    type("Beta");
+    if (text_is("Alpha Beta", WAIT_MS) && save_as("C:\\TEST.RTF", -1) &&
+        title_is("Test - WordPad", WAIT_MS) && read_file("C:\\TEST.RTF") &&
+        starts(file_bytes, "{\\rtf1") && file_holds("Alpha ", 0) && file_holds("\\b Beta", 0)) {
+        checks |= APP_WORDPAD_FILES_SAVED;
+    }
+    command(ID_FILE_NEW);
+    dialog = box("New");
+    if (dialog != 0) {
+        (void) SendMessageA(GetDlgItem(dialog, LIST_CHOICES), LB_SETCURSEL, NEW_RICH_TEXT, 0);
+        if (press(dialog, IDOK) && title_is(WORDPAD_TITLE, WAIT_MS) && text_is("", WAIT_MS)) {
+            checks |= APP_WORDPAD_FILES_NEW;
+        }
+    }
+    command(ID_FILE_OPEN);
+    if (through_box(box("Open"), "C:\\TEST.RTF") && title_is("Test - WordPad", WAIT_MS) &&
+        text_is("Alpha Beta", WAIT_MS)) {
+        checks |= APP_WORDPAD_FILES_OPENED;
+    }
+    if (save_as("C:\\TEST.TXT", SAVE_TEXT) && title_is("Test - WordPad", WAIT_MS) &&
+        read_file("C:\\TEST.TXT") && file_length == sizeof(SAVED_TEXT) - 1 &&
+        same(file_bytes, SAVED_TEXT)) {
+        checks |= APP_WORDPAD_FILES_TEXT;
+    }
+    command(ID_FILE_OPEN);
+    if (through_box(box("Open"), "C:\\README.TXT") && title_is("Readme - WordPad", WAIT_MS) &&
+        starts(text_now(), "Forever95, drive C:\r\n")) {
+        checks |= APP_WORDPAD_FILES_README;
+    }
+}
+
+/*
+ * /insert: Insert's Date and Time lists today in the locale's 6 short, 4
+ * long and 4 time formats, each string once (fewer on days where two agree),
+ * the short date first and chosen; OK inserts it.
+ */
+static void use_insert(void)
+{
+    char today[32];
+    char first[64];
+    void *dialog;
+    void *list;
+
+    if (GetDateFormatA(LOCALE_USER_DEFAULT, DATE_SHORTDATE, 0, 0, today, sizeof(today)) == 0) {
+        return;
+    }
+    command(ID_INSERT_DATE_TIME);
+    dialog = box("Date and Time");
+    list = dialog != 0 ? GetDlgItem(dialog, LIST_CHOICES) : 0;
+    if (list != 0 && SendMessageA(list, LB_GETCOUNT, 0, 0) >= DATE_TIME_LEAST &&
+        SendMessageA(list, LB_GETTEXTLEN, 0, 0) < (long) sizeof(first) &&
+        SendMessageA(list, LB_GETTEXT, 0, (long) first) > 0 && same(first, today)) {
+        checks |= APP_WORDPAD_INSERT_LISTED;
+    }
+    if (press(dialog, IDOK) && text_is(today, WAIT_MS)) {
+        checks |= APP_WORDPAD_INSERT_INSERTED;
+    }
+}
+
+/*
+ * /format: bold, italic and underline, a left indent of an inch through
+ * Paragraph, a tab stop at two through Tabs, then bullets, which hang the
+ * first line a quarter inch out and push the indent in as far; each kept in
+ * the RTF.
+ */
+static void use_format(void)
+{
+    void *dialog;
+
+    done(ID_CHAR_BOLD);
+    done(ID_CHAR_ITALIC);
+    done(ID_CHAR_UNDERLINE);
+    type("Styled");
+    command(ID_FORMAT_PARAGRAPH);
+    dialog = box("Paragraph");
+    if (dialog != 0) {
+        (void) SendMessageA(GetDlgItem(dialog, PARAGRAPH_LEFT), WM_SETTEXT, 0, (long) "1\"");
+        (void) press(dialog, IDOK);
+    }
+    command(ID_FORMAT_TABS);
+    dialog = box("Tabs");
+    if (dialog != 0) {
+        (void) SendMessageA(GetDlgItem(dialog, TABS_POSITION), WM_SETTEXT, 0, (long) "2\"");
+        (void) SendMessageA(dialog, WM_COMMAND, TABS_SET, 0);
+        (void) press(dialog, IDOK);
+    }
+    done(ID_FORMAT_BULLET);
+    if (!text_is("Styled", WAIT_MS) || !save_as("C:\\FORMAT.RTF", -1) ||
+        !title_is("Format - WordPad", WAIT_MS) || !read_file("C:\\FORMAT.RTF")) {
+        return;
+    }
+    if (file_holds("\\b", 1) && file_holds("\\i", 1) && file_holds("\\ul", 1)) {
+        checks |= APP_WORDPAD_FORMAT_STYLES;
+    }
+    if (file_holds("\\li1800\\fi-360", 1)) {
+        checks |= APP_WORDPAD_FORMAT_INDENT;
+    }
+    if (file_holds("\\tx2880", 1)) {
+        checks |= APP_WORDPAD_FORMAT_TAB;
+    }
+    if (file_holds("\\pnlvlblt", 1)) {
+        checks |= APP_WORDPAD_FORMAT_BULLET;
+    }
+}
+
 /* WordPad up from its folder on C:, untitled, its view a RICHEDIT window. */
 static int start(PROCESS_INFORMATION *started)
 {
@@ -190,13 +601,22 @@ static int start(PROCESS_INFORMATION *started)
     return 1;
 }
 
-/* Closed with nothing to save, the process ends with 0. */
+/* Closed, its prompt to save answered No, and the process ends with 0. */
 static void close_wordpad(PROCESS_INFORMATION *started)
 {
+    unsigned long begin = GetTickCount();
     unsigned long code = 1;
 
     if (wordpad != 0) {
         (void) PostMessageA(wordpad, WM_CLOSE, 0, 0);
+    }
+    while (WaitForSingleObject(started->hProcess, 0) != 0 && GetTickCount() - begin < WAIT_MS) {
+        void *asked = FindWindowA("#32770", "WordPad");
+
+        if (asked != 0 && IsWindowVisible(asked)) {
+            (void) PostMessageA(asked, WM_COMMAND, IDNO, 0);
+        }
+        pump(STEP_MS);
     }
     if (WaitForSingleObject(started->hProcess, WAIT_MS) == 0 &&
         GetExitCodeProcess(started->hProcess, &code) && code == 0) {
@@ -213,7 +633,13 @@ void mainCRTStartup(void)
     if (!start(&started)) {
         ExitProcess(APP_CHECKS_STATUS(checks));
     }
-    if (role_is("/start")) {
+    if (role_is("/files")) {
+        use_files();
+    } else if (role_is("/insert")) {
+        use_insert();
+    } else if (role_is("/format")) {
+        use_format();
+    } else {
         pump(SETTLE_MS);
     }
     close_wordpad(&started);

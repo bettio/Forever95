@@ -8,3 +8,6 @@ Sleep@4
 GetTickCount@0
 GetCommandLineA@0
 ExitProcess@4
+CreateFileA@28
+ReadFile@20
+GetDateFormatA@24

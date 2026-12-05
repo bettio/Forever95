@@ -258,6 +258,9 @@
 #define GUI_END_DIALOG_OWNER_SUITE "gui.end_dialog_owner"
 #define GUI_MSPAINT_START_SUITE "gui.mspaint_start"
 #define GUI_WORDPAD_START_SUITE "gui.wordpad_start"
+#define GUI_WORDPAD_FILES_SUITE "gui.wordpad_files"
+#define GUI_WORDPAD_INSERT_SUITE "gui.wordpad_insert"
+#define GUI_WORDPAD_FORMAT_SUITE "gui.wordpad_format"
 #define USER_END_SESSION_SUITE "user.end_session"
 #define GUI_SHELL_EXECUTE_SUITE "gui.shell_execute"
 #define GUI_FOLDER_KEYS_SUITE "gui.folder_keys"
@@ -4832,6 +4835,47 @@ static void run_gui_wordpad_start_checks(const SuiteContext *context)
         {"wordpad_untitled", APP_WORDPAD_UNTITLED},
         {"wordpad_editor", APP_WORDPAD_EDITOR},
         {"wordpad_closed", APP_WORDPAD_CLOSED},
+    };
+
+    run_volume_checks(context, wordpad_checks, sizeof(wordpad_checks) / sizeof(wordpad_checks[0]),
+                      2, false);
+}
+
+/* WordPad's RTF and text saved and opened again, a new document, README.TXT opened (ADR-256). */
+static void run_gui_wordpad_files_checks(const SuiteContext *context)
+{
+    static const AppCheck wordpad_checks[] = {
+        {"wordpad_started", APP_WORDPAD_STARTED}, {"files_saved", APP_WORDPAD_FILES_SAVED},
+        {"files_new", APP_WORDPAD_FILES_NEW},     {"files_opened", APP_WORDPAD_FILES_OPENED},
+        {"files_text", APP_WORDPAD_FILES_TEXT},   {"files_readme", APP_WORDPAD_FILES_README},
+        {"wordpad_closed", APP_WORDPAD_CLOSED},
+    };
+
+    run_volume_checks(context, wordpad_checks, sizeof(wordpad_checks) / sizeof(wordpad_checks[0]),
+                      2, false);
+}
+
+/* WordPad's Date and Time: today in every format, the short date inserted (ADR-256). */
+static void run_gui_wordpad_insert_checks(const SuiteContext *context)
+{
+    static const AppCheck wordpad_checks[] = {
+        {"wordpad_started", APP_WORDPAD_STARTED},
+        {"insert_listed", APP_WORDPAD_INSERT_LISTED},
+        {"insert_inserted", APP_WORDPAD_INSERT_INSERTED},
+        {"wordpad_closed", APP_WORDPAD_CLOSED},
+    };
+
+    run_volume_checks(context, wordpad_checks, sizeof(wordpad_checks) / sizeof(wordpad_checks[0]),
+                      2, false);
+}
+
+/* WordPad's styles, Paragraph, Tabs and bullets, read back from the RTF saved (ADR-256). */
+static void run_gui_wordpad_format_checks(const SuiteContext *context)
+{
+    static const AppCheck wordpad_checks[] = {
+        {"wordpad_started", APP_WORDPAD_STARTED},     {"format_styles", APP_WORDPAD_FORMAT_STYLES},
+        {"format_indent", APP_WORDPAD_FORMAT_INDENT}, {"format_tab", APP_WORDPAD_FORMAT_TAB},
+        {"format_bullet", APP_WORDPAD_FORMAT_BULLET}, {"wordpad_closed", APP_WORDPAD_CLOSED},
     };
 
     run_volume_checks(context, wordpad_checks, sizeof(wordpad_checks) / sizeof(wordpad_checks[0]),
@@ -11443,6 +11487,12 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_end_dialog_owner_checks(context);
     } else if (strcmp(name, GUI_WORDPAD_START_SUITE) == 0) {
         run_gui_wordpad_start_checks(context);
+    } else if (strcmp(name, GUI_WORDPAD_FILES_SUITE) == 0) {
+        run_gui_wordpad_files_checks(context);
+    } else if (strcmp(name, GUI_WORDPAD_INSERT_SUITE) == 0) {
+        run_gui_wordpad_insert_checks(context);
+    } else if (strcmp(name, GUI_WORDPAD_FORMAT_SUITE) == 0) {
+        run_gui_wordpad_format_checks(context);
     } else if (strcmp(name, GUI_MSPAINT_START_SUITE) == 0) {
         run_gui_mspaint_start_checks(context);
     } else if (strcmp(name, GUI_SHELL_EXECUTE_SUITE) == 0) {

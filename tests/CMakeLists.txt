@@ -8256,6 +8256,98 @@ if(FOREVER95_GUI)
                 "FAIL_REASON:"
                 "PANIC:"
                 "USER_EXCEPTION:")
+
+        # WordPad's RTF and text saved and opened again, a new document from New's
+        # box, C:\README.TXT opened.
+        forever95_add_qemu_test(
+            NAME gui.wordpad_files
+            APP "${gui_wordpad_use_fixture}"
+            ARGS "/files"
+            SYSTEM c_drive
+            LIBRARIES "${wordpad_disk}"
+            TIMEOUT 300
+            LABELS "gui;wordpad;ole;local;component"
+            EXPECT
+                "TEST_BEGIN: gui.wordpad_files"
+                "CHECK: wordpad_started PASS"
+                "CHECK: files_saved PASS"
+                "CHECK: files_new PASS"
+                "CHECK: files_opened PASS"
+                "CHECK: files_text PASS"
+                "CHECK: files_readme PASS"
+                "CHECK: wordpad_closed PASS"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "DLL_STUB:"
+                "K32_UNIMPLEMENTED:"
+                "FAIL_REASON:"
+                "PANIC:"
+                "USER_EXCEPTION:")
+
+        # Insert's Date and Time lists today in every format, the short date
+        # first, and inserts it.
+        forever95_add_qemu_test(
+            NAME gui.wordpad_insert
+            APP "${gui_wordpad_use_fixture}"
+            ARGS "/insert"
+            SYSTEM c_drive
+            LIBRARIES "${wordpad_disk}"
+            TIMEOUT 300
+            LABELS "gui;wordpad;ole;local;component"
+            EXPECT
+                "TEST_BEGIN: gui.wordpad_insert"
+                "CHECK: wordpad_started PASS"
+                "CHECK: insert_listed PASS"
+                "CHECK: insert_inserted PASS"
+                "CHECK: wordpad_closed PASS"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "DLL_STUB:"
+                "K32_UNIMPLEMENTED:"
+                "FAIL_REASON:"
+                "PANIC:"
+                "USER_EXCEPTION:")
+
+        # Bold, italic, underline, Paragraph's indent, a tab stop and bullets,
+        # each read back from the RTF saved.
+        forever95_add_qemu_test(
+            NAME gui.wordpad_format
+            APP "${gui_wordpad_use_fixture}"
+            ARGS "/format"
+            SYSTEM c_drive
+            LIBRARIES "${wordpad_disk}"
+            TIMEOUT 300
+            LABELS "gui;wordpad;ole;local;component"
+            EXPECT
+                "TEST_BEGIN: gui.wordpad_format"
+                "CHECK: wordpad_started PASS"
+                "CHECK: format_styles PASS"
+                "CHECK: format_indent PASS"
+                "CHECK: format_tab PASS"
+                "CHECK: format_bullet PASS"
+                "CHECK: wordpad_closed PASS"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "DLL_STUB:"
+                "K32_UNIMPLEMENTED:"
+                "FAIL_REASON:"
+                "PANIC:"
+                "USER_EXCEPTION:")
     endif()
 
     # Init starts SHELL.EXE as its shell; Shut Down..., chosen from its Start

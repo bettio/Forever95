@@ -8,3 +8,6 @@ GetDlgItem@8
 PostMessageA@16
 PeekMessageA@20
 DispatchMessageA@4
+SendMessageA@16
+IsWindow@4
+keybd_event@16
