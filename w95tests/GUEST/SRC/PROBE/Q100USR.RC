@@ -1,0 +1,17 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * Q100USR's accelerator table, which CopyAcceleratorTableA copies back: RC
+ * marks its last entry, and the probe reads whether a copy keeps the mark.
+ * No header is included.
+ */
+
+Q100ACC ACCELERATORS
+BEGIN
+    "A", 101, VIRTKEY, CONTROL
+    "B", 102, VIRTKEY
+    "c", 103
+    "D", 104, VIRTKEY, SHIFT, ALT
+END
