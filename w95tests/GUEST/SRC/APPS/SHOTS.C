@@ -191,6 +191,26 @@
  *             with a four-letter extension, C:\RECYCLED's names and INFO's bytes, the bin wide
  *             in details, the files restored; Shift+Del answered Yes, the numbering after
  *             Explorer's Empty, and the bin's DefaultIcon around it.
+ * Run 12's WordPad modes, from SHOTS12.EXE on copy B's boot M (Program Manager, no printer,
+ * Paint's modes before them); without C:\W95T\COPYB.TXT each says "skip|nocopyb" and passes,
+ * since WordPad writes HKCR at every start. Each traces the printers first, closes any
+ * WordPad left over, keeps Recent, the clipboard and Applets\WordPad (the clipboard then
+ * emptied, whatever it held), starts C:\Program Files\Accessories\WORDPAD.EXE by its quoted path
+ * and puts its frame at 40,40 560x380; its tail closes WordPad (a "Save changes" box answered
+ * No), puts the key, the clipboard and Recent back, and removes the folder it saved in:
+ *   /wpmenus  (SHOTSWP): WordPad as it starts, its six menus, the Edit menu with text selected,
+ *             Exit's "Save changes" box, and what WordPad writes to its key when it ends;
+ *   /wpboxes  (SHOTSWP2): the format bar's font and size lists dropped and read, Format's Font,
+ *             Paragraph and Tabs boxes (the Tabs box empty and with a position typed), Insert's
+ *             Date and Time list read;
+ *   /wppreview (SHOTSWP3): Print Preview with no printer, and View's Options on its six tabs;
+ *   /wpobjects (SHOTSWP4): Paste Special with WordPad's own text on the clipboard, Insert
+ *             Object with Paint registered, File's New box and the Open box's types, each list
+ *             read;
+ *   /wprtf, /wptext (SHOTSWP5, WP6): "Alpha Beta" with Beta bold, a 1" indent, a 2" tab stop
+ *             and a bullet, saved as RTF; then saved as a Text Document, and saved again
+ *             through the box WordPad shows for a text document that holds formatting; each
+ *             file's bytes read.
  * Run 12's Paint modes, from SHOTS12.EXE on copy B (Paint rewrites HKCR at every start, so
  * never on the reference copy: without C:\W95T\COPYB.TXT they say "skip|nocopyb" and pass).
  * Each starts "C:\Program Files\Accessories\MSPAINT.EXE" (quoted) at its first start, with
@@ -4469,6 +4489,402 @@ static const ShotsEntry shots_paint_bitmap[] = {
     {ShotsWaitExit, NULL, NULL, 0, 0},
     {ShotsTreeRestore, SHOTS_PAINT_KEY, NULL, 0, 0},
     {ShotsClip, NULL, NULL, 2, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/* ---- run 12: WordPad (SHOTSWP..SHOTSWP6) -------------------------------------------------- */
+
+/*
+ * Windows 95's WordPad over its own RICHED32, MFC 3.0 and OLEDLG, on copy B's boot M under
+ * Program Manager with no printer, after Paint's modes: WordPad writes Applets\WordPad when it
+ * ends, and HKCR's WordPad classes at every start, so never on copy A. Its path goes quoted,
+ * as the shell gives it: CreateProcessA with no command line hands a program its path
+ * unquoted, and WordPad's argv would split that at the space and open
+ * "Files\Accessories\WORDPAD.EXE" as a document.
+ */
+#define SHOTS_WORDPAD_LINE "\"C:\\Program Files\\Accessories\\WORDPAD.EXE\""
+#define SHOTS_WORDPAD "WordPadClass"
+#define SHOTS_WORDPAD_KEY "Software\\Microsoft\\Windows\\CurrentVersion\\Applets\\WordPad"
+/* The saving modes' own folder, made and removed by each. */
+#define SHOTS_WP_DIR "C:\\W95T\\WPD"
+#define SHOTS_WP_RTF SHOTS_WP_DIR "\\WP.RTF"
+#define SHOTS_WP_TXT SHOTS_WP_DIR "\\WP.TXT"
+/*
+ * A box photographed with every list probe_shot2 keeps, its controls' texts asked with
+ * WM_GETTEXT (another process's control answers GetWindowTextA with the text it was made
+ * with): the fields' values, and the Save As and Open boxes' folder views.
+ */
+#define SHOTS_WP_BOX ((int) (PROBE_SHOT_EVERY | PROBE_SHOT_KIDTEXT))
+/* The format bar's font name and size boxes, inside the bar MFC docks at the frame's top. */
+#define SHOTS_WP_FACES 0xA5
+#define SHOTS_WP_SIZES 0xA6
+/* COMDLG32's cmb1: the Save As and Open boxes' types, the Font box's faces. */
+#define SHOTS_WP_CMB1 1136
+/* WordPad's own: New's and Date and Time's list, the Tabs box's position. */
+#define SHOTS_WP_CHOICES 1018
+#define SHOTS_WP_TAB_STOP 1019
+/* OLEDLG's: Paste Special's "As:" list and Insert Object's "Object Type:" list. */
+#define SHOTS_WP_PASTE_AS 505
+#define SHOTS_WP_OBJECTS 2103
+
+/*
+ * SHOTSWP: WordPad as it starts, then its six menus: File's opened by its key and each next
+ * one by the arrow key, so that every one shows its first item highlighted, as a menu opened
+ * from the keyboard does (Recent File grayed with an empty list, Paste grayed with an empty
+ * clipboard, the four bars checked); the Edit menu again with typed text selected; Exit's
+ * "Save changes" box, answered No. What WordPad then wrote to its key is listed before the
+ * key is put back.
+ */
+static const ShotsEntry shots_wp_menus[] = {
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsCloseAll, SHOTS_WORDPAD, NULL, 0, 0},
+    {ShotsPrinters, NULL, NULL, 0, 0},
+    {ShotsTreeSave, SHOTS_WORDPAD_KEY, NULL, 1, 0},
+    {ShotsRecentKeep, NULL, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 3, 0},
+    {ShotsLaunchLine, SHOTS_WORDPAD_LINE, SHOTS_WORDPAD, 0, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsSize, NULL, NULL, 560, 380},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsShotWith, "WP01", "fresh", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsShotWith, "WP02", "file_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 1},
+    {ShotsShotWith, "WP03", "edit_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 1},
+    {ShotsShotWith, "WP04", "view_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 1},
+    {ShotsShotWith, "WP05", "insert_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 1},
+    {ShotsShotWith, "WP06", "format_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 1},
+    {ShotsShotWith, "WP07", "help_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsType, "Alpha Beta", NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, 'A'},
+    {ShotsChord, NULL, NULL, VK_MENU, 'E'},
+    {ShotsShotWith, "WP08", "edit_selected", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsKey, NULL, NULL, 'X', 1},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsShotWith, "WP09", "exit_prompt", SHOTS_WP_BOX, 0},
+    {ShotsBoxText, NULL, "exit", 0, 0},
+    {ShotsKey, NULL, NULL, 'N', 1},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsKidNamed, "#32770", "No", SHOTS_CLICK, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsTreeSave, SHOTS_WORDPAD_KEY, NULL, 1, 1},
+    {ShotsTreeRestore, SHOTS_WORDPAD_KEY, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 2, 0},
+    {ShotsRecentKeep, NULL, NULL, 1, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSWP2: the format bar's font list dropped, with its TrueType marks, and its size list,
+ * each read and folded again; Format's Font box with its faces read, its Paragraph box, and
+ * its Tabs box empty and then with a position typed, which makes Set the default button;
+ * Insert's Date and Time list, read on the boot's fixed date. Every box is cancelled.
+ */
+static const ShotsEntry shots_wp_boxes[] = {
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsCloseAll, SHOTS_WORDPAD, NULL, 0, 0},
+    {ShotsPrinters, NULL, NULL, 0, 0},
+    {ShotsTreeSave, SHOTS_WORDPAD_KEY, NULL, 0, 0},
+    {ShotsRecentKeep, NULL, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 3, 0},
+    {ShotsLaunchLine, SHOTS_WORDPAD_LINE, SHOTS_WORDPAD, 0, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsSize, NULL, NULL, 560, 380},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsCombo, SHOTS_WORDPAD, "faces", SHOTS_WP_FACES, 1},
+    {ShotsShotWith, "WP10", "font_list", 0, 0},
+    {ShotsCombo, SHOTS_WORDPAD, "faces", SHOTS_WP_FACES, 2},
+    {ShotsCombo, SHOTS_WORDPAD, "sizes", SHOTS_WP_SIZES, 1},
+    {ShotsShotWith, "WP11", "size_list", 0, 0},
+    {ShotsCombo, SHOTS_WORDPAD, "sizes", SHOTS_WP_SIZES, 2},
+    {ShotsChord, NULL, NULL, VK_MENU, 'O'},
+    {ShotsKey, NULL, NULL, 'F', 1},
+    {ShotsWaitFor, "#32770", NULL, 6, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsShotWith, "WP12", "font_box", SHOTS_WP_BOX, 0},
+    {ShotsCombo, "#32770", "boxfaces", SHOTS_WP_CMB1, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsChord, NULL, NULL, VK_MENU, 'O'},
+    {ShotsKey, NULL, NULL, 'P', 1},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsShotWith, "WP13", "paragraph", SHOTS_WP_BOX, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsChord, NULL, NULL, VK_MENU, 'O'},
+    {ShotsKey, NULL, NULL, 'T', 1},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsShotWith, "WP14", "tabs", SHOTS_WP_BOX, 0},
+    {ShotsType, "2\"", NULL, 0, 0},
+    {ShotsShotWith, "WP15", "tabs_typed", SHOTS_WP_BOX, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsChord, NULL, NULL, VK_MENU, 'I'},
+    {ShotsKey, NULL, NULL, 'D', 1},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsShotWith, "WP16", "date_time", SHOTS_WP_BOX, 0},
+    {ShotsListText, "#32770", "datetime", SHOTS_WP_CHOICES, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsKidNamed, "#32770", "No", SHOTS_CLICK, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsTreeRestore, SHOTS_WORDPAD_KEY, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 2, 0},
+    {ShotsRecentKeep, NULL, NULL, 1, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSWP3: File's Print Preview with no printer: the box it shows over the preview's frame,
+ * read, and the window after that box's OK (a second box is answered OK too, and a preview
+ * still open is closed by its own Close button); then View's Options, MFC's own sheet, on
+ * the tab it opens with and on each of the five that Ctrl+Tab reaches from there, cancelled.
+ */
+static const ShotsEntry shots_wp_preview[] = {
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsCloseAll, SHOTS_WORDPAD, NULL, 0, 0},
+    {ShotsPrinters, NULL, NULL, 0, 0},
+    {ShotsTreeSave, SHOTS_WORDPAD_KEY, NULL, 0, 0},
+    {ShotsRecentKeep, NULL, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 3, 0},
+    {ShotsLaunchLine, SHOTS_WORDPAD_LINE, SHOTS_WORDPAD, 0, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsSize, NULL, NULL, 560, 380},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsKey, NULL, NULL, 'V', 1},
+    {ShotsWaitFor, "#32770", NULL, 6, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsShotWith, "WP17", "preview_box", SHOTS_WP_BOX, 0},
+    {ShotsBoxText, NULL, "preview", 0, 0},
+    {ShotsKidNamed, "#32770", "OK", SHOTS_CLICK, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShotWith, "WP18", "preview_after", 0, 0},
+    {ShotsKidNamed, "#32770", "OK", SHOTS_CLICK, 0},
+    {ShotsKidNamed, SHOTS_WORDPAD, "Close", SHOTS_CLICK, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsKey, NULL, NULL, 'O', 1},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsShotWith, "WP19", "options", 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_TAB},
+    {ShotsShotWith, "WP20", "options_tab2", 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_TAB},
+    {ShotsShotWith, "WP21", "options_tab3", 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_TAB},
+    {ShotsShotWith, "WP22", "options_tab4", 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_TAB},
+    {ShotsShotWith, "WP23", "options_tab5", 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_TAB},
+    {ShotsShotWith, "WP24", "options_tab6", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsKidNamed, "#32770", "No", SHOTS_CLICK, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsTreeRestore, SHOTS_WORDPAD_KEY, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 2, 0},
+    {ShotsRecentKeep, NULL, NULL, 1, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSWP4: "Alpha Beta" typed, selected and copied, the clipboard's formats read; the Edit
+ * menu then, and its Paste Special with WordPad's own data on the clipboard; Insert Object
+ * with Paint registered by the modes before; File's New box; the Open box's types, which offer
+ * Word 6 and Write only where their converters are. Each list is read and each box cancelled;
+ * the "Save changes" box at the end is answered No.
+ */
+static const ShotsEntry shots_wp_objects[] = {
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsCloseAll, SHOTS_WORDPAD, NULL, 0, 0},
+    {ShotsPrinters, NULL, NULL, 0, 0},
+    {ShotsTreeSave, SHOTS_WORDPAD_KEY, NULL, 0, 0},
+    {ShotsRecentKeep, NULL, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 3, 0},
+    {ShotsLaunchLine, SHOTS_WORDPAD_LINE, SHOTS_WORDPAD, 0, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsSize, NULL, NULL, 560, 380},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsType, "Alpha Beta", NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, 'A'},
+    {ShotsChord, NULL, NULL, VK_CONTROL, 'C'},
+    {ShotsClip, NULL, NULL, 1, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'E'},
+    {ShotsShotWith, "WP25", "edit_copied", 0, 0},
+    {ShotsKey, NULL, NULL, 'S', 1},
+    {ShotsWaitFor, "#32770", NULL, 6, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsShotWith, "WP26", "paste_special", SHOTS_WP_BOX, 0},
+    {ShotsListText, "#32770", "pasteas", SHOTS_WP_PASTE_AS, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'I'},
+    {ShotsKey, NULL, NULL, 'O', 1},
+    {ShotsWaitFor, "#32770", NULL, 10, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsShotWith, "WP27", "insert_object", SHOTS_WP_BOX, 0},
+    {ShotsListText, "#32770", "objects", SHOTS_WP_OBJECTS, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, 'N'},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsShotWith, "WP28", "new_box", SHOTS_WP_BOX, 0},
+    {ShotsListText, "#32770", "new", SHOTS_WP_CHOICES, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsChord, NULL, NULL, VK_CONTROL, 'O'},
+    {ShotsWaitFor, "#32770", NULL, 6, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsShotWith, "WP29", "open_box", SHOTS_WP_BOX, 0},
+    {ShotsCombo, "#32770", "opentypes", SHOTS_WP_CMB1, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsKidNamed, "#32770", "No", SHOTS_CLICK, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsTreeRestore, SHOTS_WORDPAD_KEY, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 2, 0},
+    {ShotsRecentKeep, NULL, NULL, 1, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSWP5: "Alpha " typed and "Beta" in bold (Ctrl+B); a left indent of 1" from the Paragraph
+ * box; a tab stop at 2" from the Tabs box, where Enter presses Set while the position field
+ * has text and Set keeps that text selected, so Del empties it before the Enter that is OK; a
+ * bullet. The document and its text, then Save, which an untitled document turns into Save
+ * As, and the RTF file's bytes.
+ */
+static const ShotsEntry shots_wp_rtf[] = {
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsCloseAll, SHOTS_WORDPAD, NULL, 0, 0},
+    {ShotsPrinters, NULL, NULL, 0, 0},
+    {ShotsTreeSave, SHOTS_WORDPAD_KEY, NULL, 0, 0},
+    {ShotsRecentKeep, NULL, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 3, 0},
+    {ShotsMkdir, SHOTS_WP_DIR, NULL, 0, 0},
+    {ShotsLaunchLine, SHOTS_WORDPAD_LINE, SHOTS_WORDPAD, 0, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsSize, NULL, NULL, 560, 380},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsType, "Alpha ", NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, 'B'},
+    {ShotsType, "Beta", NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'O'},
+    {ShotsKey, NULL, NULL, 'P', 1},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'L'},
+    {ShotsType, "1\"\r", NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'O'},
+    {ShotsKey, NULL, NULL, 'T', 1},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsType, "2\"\r", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsShotWith, "WP30", "tabs_set", SHOTS_WP_BOX, 0},
+    {ShotsCombo, "#32770", "stops", SHOTS_WP_TAB_STOP, 0},
+    {ShotsKey, NULL, NULL, VK_DELETE, 1},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsChord, NULL, NULL, VK_MENU, 'O'},
+    {ShotsKey, NULL, NULL, 'B', 1},
+    {ShotsShotWith, "WP31", "formatted", 0, 0},
+    {ShotsKidText, SHOTS_WORDPAD, "RICHEDIT", 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, 'S'},
+    {ShotsWaitFor, "#32770", NULL, 6, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsShotWith, "WP32", "save_rtf", SHOTS_WP_BOX, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'N'},
+    {ShotsType, SHOTS_WP_RTF "\r", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsFileText, SHOTS_WP_RTF, NULL, 0, 0},
+    {ShotsFileCrc, SHOTS_WP_RTF, NULL, 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsKidNamed, "#32770", "No", SHOTS_CLICK, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsTreeRestore, SHOTS_WORDPAD_KEY, NULL, 0, 0},
+    {ShotsRmtree, SHOTS_WP_DIR, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 2, 0},
+    {ShotsRecentKeep, NULL, NULL, 1, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSWP6: SHOTSWP5's document saved with Save As as a Text Document, picked in the dropped
+ * type list (read: Word 6 and Write are offered only with their converters), and its bytes;
+ * then Save again: a text document that still holds formatting gets WordPad's own box, Word
+ * 6.0 Document its default button, photographed, read and answered Text Document, and the
+ * file read again. Should the box come already at Save As, the same step answers it.
+ */
+static const ShotsEntry shots_wp_text[] = {
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsCloseAll, SHOTS_WORDPAD, NULL, 0, 0},
+    {ShotsPrinters, NULL, NULL, 0, 0},
+    {ShotsTreeSave, SHOTS_WORDPAD_KEY, NULL, 0, 0},
+    {ShotsRecentKeep, NULL, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 3, 0},
+    {ShotsMkdir, SHOTS_WP_DIR, NULL, 0, 0},
+    {ShotsLaunchLine, SHOTS_WORDPAD_LINE, SHOTS_WORDPAD, 0, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsSize, NULL, NULL, 560, 380},
+    {ShotsType, "Alpha ", NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, 'B'},
+    {ShotsType, "Beta", NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'O'},
+    {ShotsKey, NULL, NULL, 'P', 1},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsType, "1\"\r", NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'O'},
+    {ShotsKey, NULL, NULL, 'T', 1},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsType, "2\"\r", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_DELETE, 1},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsChord, NULL, NULL, VK_MENU, 'O'},
+    {ShotsKey, NULL, NULL, 'B', 1},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsKey, NULL, NULL, 'A', 1},
+    {ShotsWaitFor, "#32770", NULL, 6, 0},
+    {ShotsCombo, "#32770", "savetypes", SHOTS_WP_CMB1, 1},
+    {ShotsShotWith, "WP33", "save_types", SHOTS_WP_BOX, 0},
+    {ShotsComboPick, NULL, "click", 1, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'N'},
+    {ShotsType, SHOTS_WP_TXT "\r", NULL, 0, 0},
+    {ShotsBoxText, NULL, "astext", 0, 0},
+    {ShotsFileText, SHOTS_WP_TXT, NULL, 0, 0},
+    {ShotsFileCrc, SHOTS_WP_TXT, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, 'S'},
+    {ShotsWaitFor, "#32770", NULL, 3, 0},
+    {ShotsShotWith, "WP34", "text_only", SHOTS_WP_BOX, 0},
+    {ShotsBoxText, NULL, "textonly", 0, 0},
+    {ShotsKidNamed, "#32770", "Text Document", SHOTS_CLICK, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsFileCrc, SHOTS_WP_TXT, NULL, 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsKidNamed, "#32770", "No", SHOTS_CLICK, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsTreeRestore, SHOTS_WORDPAD_KEY, NULL, 0, 0},
+    {ShotsRmtree, SHOTS_WP_DIR, NULL, 0, 0},
+    {ShotsClip, NULL, NULL, 2, 0},
+    {ShotsRecentKeep, NULL, NULL, 1, 0},
     {ShotsEnd, NULL, NULL, 0, 0},
 };
 
@@ -10515,8 +10931,27 @@ void w95t_entry(void)
     shots_script = shots_calc;
     /* probe_has_argument matches a prefix, so /notepad2 is asked before /notepad, and run 11's
      * modes before all the older ones (/prune2, /desktop4, /startdocs2, /taskmenu2 and
-     * /taskprops2 hold an older mode's word). */
-    if (probe_has_argument("/prune2")) {
+     * /taskprops2 hold an older mode's word). Run 12's WordPad words hold no other mode's word,
+     * and no other mode's word holds one of theirs. */
+    if (probe_has_argument("/wpmenus")) {
+        id = "SHOTSWP";
+        shots_script = shots_wp_menus;
+    } else if (probe_has_argument("/wpboxes")) {
+        id = "SHOTSWP2";
+        shots_script = shots_wp_boxes;
+    } else if (probe_has_argument("/wppreview")) {
+        id = "SHOTSWP3";
+        shots_script = shots_wp_preview;
+    } else if (probe_has_argument("/wpobjects")) {
+        id = "SHOTSWP4";
+        shots_script = shots_wp_objects;
+    } else if (probe_has_argument("/wprtf")) {
+        id = "SHOTSWP5";
+        shots_script = shots_wp_rtf;
+    } else if (probe_has_argument("/wptext")) {
+        id = "SHOTSWP6";
+        shots_script = shots_wp_text;
+    } else if (probe_has_argument("/prune2")) {
         id = "SHOTSP2";
         shots_script = shots_prune2_script;
     } else if (probe_has_argument("/regconnect")) {
