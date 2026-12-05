@@ -545,6 +545,121 @@ DWORD WINAPI g32_SetMapperFlags(DWORD hdc, DWORD dwFlag)
     return previous;
 }
 
+/*
+ * TrueType's measures. Every face here is a raster one, for which Windows 95
+ * answers FALSE and 0 (PROVISIONAL: Q100TEXT).
+ */
+BOOL WINAPI g32_GetCharABCWidthsA(DWORD hdc, DWORD uFirstChar, DWORD uLastChar, void *lpabc)
+{
+    (void) hdc;
+    (void) uFirstChar;
+    (void) uLastChar;
+    (void) lpabc;
+
+    return FALSE;
+}
+
+DWORD WINAPI g32_GetOutlineTextMetricsA(DWORD hdc, DWORD cbData, void *lpOTM)
+{
+    (void) hdc;
+    (void) cbData;
+    (void) lpOTM;
+
+    return 0;
+}
+
+#define TCI_SRCCHARSET 1U
+#define TCI_SRCCODEPAGE 2U
+#define TCI_SRCFONTSIG 3U
+#define CHARSETINFO_SIZE 32U
+#define CHARSETINFO_SIGNATURE 0x18U
+
+/*
+ * Each character set, its code page and its FONTSIGNATURE bit, as Win32
+ * documents them.
+ */
+typedef struct
+{
+    uint32_t charset;
+    uint32_t code_page;
+    uint32_t signature;
+} CharsetEntry;
+
+/* clang-format off */
+static const CharsetEntry charsets[] = {
+    {0, 1252, 0x00000001},
+    {128, 932, 0x00020000},
+    {129, 949, 0x00080000},
+    {130, 1361, 0x00200000},
+    {134, 936, 0x00040000},
+    {136, 950, 0x00100000},
+    {177, 1255, 0x00000020},
+    {178, 1256, 0x00000040},
+    {161, 1253, 0x00000008},
+    {162, 1254, 0x00000010},
+    {186, 1257, 0x00000080},
+    {238, 1250, 0x00000002},
+    {204, 1251, 0x00000004},
+    {222, 874, 0x00010000},
+};
+/* clang-format on */
+
+static const CharsetEntry *charset_of(uint32_t which, uint32_t key)
+{
+    for (uint32_t index = 0; index < sizeof(charsets) / sizeof(charsets[0]); index++) {
+        uint32_t value = which == TCI_SRCCHARSET    ? charsets[index].charset
+                         : which == TCI_SRCCODEPAGE ? charsets[index].code_page
+                                                    : charsets[index].signature;
+
+        if (value == key) {
+            return &charsets[index];
+        }
+    }
+
+    return NULL;
+}
+
+/*
+ * PROVISIONAL: the CHARSETINFO must be writable, and the signature's other
+ * fields are zeroed whatever follows. The source is a character set or a code
+ * page in the pointer's own low word, or for TCI_SRCFONTSIG a FONTSIGNATURE's
+ * code page bits read through it, with nothing in their second DWORD; it is
+ * looked up in the table, the first exact match taken. Any other kind answers
+ * FALSE.
+ */
+BOOL WINAPI g32_TranslateCharsetInfo(DWORD *lpSrc, void *lpCs, DWORD dwFlags)
+{
+    static const uint8_t zeros[16];
+    uint8_t *out = lpCs;
+    uint32_t key = (uint32_t) (uintptr_t) lpSrc & 0xFFFFU;
+    const CharsetEntry *entry = NULL;
+
+    if (!process_user_writable(lpCs, CHARSETINFO_SIZE) ||
+        !process_copy_out(out + 8, zeros, sizeof(zeros)) ||
+        !process_copy_out(out + CHARSETINFO_SIGNATURE + 4U, zeros, 4)) {
+        return FALSE;
+    }
+    if (dwFlags == TCI_SRCCHARSET || dwFlags == TCI_SRCCODEPAGE) {
+        entry = charset_of(dwFlags, key);
+    } else if (dwFlags == TCI_SRCFONTSIG) {
+        DWORD signature[2];
+
+        if (process_copy_in(signature, lpSrc, sizeof(signature)) && signature[1] == 0) {
+            entry = charset_of(TCI_SRCFONTSIG, signature[0]);
+        }
+    }
+    if (entry == NULL) {
+        return FALSE;
+    }
+
+    DWORD answer[2] = {entry->charset, entry->code_page};
+
+    return process_copy_out(out, answer, sizeof(answer)) &&
+                   process_copy_out(out + CHARSETINFO_SIGNATURE, &entry->signature, 4)
+               ? TRUE
+               : FALSE;
+}
+
 /* What EnumFontFamiliesA hands each callback: an ENUMLOGFONTA, then a NEWTEXTMETRICA. */
 #define ENUM_LOGFONT_SIZE 156U
 #define NEW_TEXT_METRIC_SIZE 72U

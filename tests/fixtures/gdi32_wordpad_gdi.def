@@ -1,0 +1,22 @@
+LIBRARY GDI32.dll
+EXPORTS
+CreateCompatibleDC@4
+CreateCompatibleBitmap@12
+SelectObject@8
+DeleteObject@4
+DeleteDC@4
+PatBlt@24
+GetPixel@12
+CreateRectRgn@16
+CombineRgn@16
+InvertRgn@8
+CreateMetaFileA@4
+CloseMetaFile@4
+GetMetaFileBitsEx@12
+SetMetaFileBitsEx@8
+PlayMetaFile@8
+DeleteMetaFile@4
+GetCharABCWidthsA@16
+GetOutlineTextMetricsA@12
+TranslateCharsetInfo@12
+UpdateColors@4

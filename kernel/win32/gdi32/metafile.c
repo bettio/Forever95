@@ -44,6 +44,7 @@
 #define HEADER_SIZE 18U
 #define HEADER_WORDS 9U
 #define MEMORY_METAFILE 1U
+#define DISK_METAFILE 2U
 #define METAFILE_VERSION 0x0300U
 
 /* A record's head: its size in words, a DWORD, then its function. */
@@ -560,6 +561,119 @@ DWORD WINAPI g32_CopyMetaFileA(DWORD hmfSrc, const char *lpszFile)
             if (made == 0) {
                 (void) global_free(global, copy.block);
             }
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return made;
+}
+
+/* @p size bytes of a block of the caller's Global memory to where the program asks. */
+static bool copy_from_block(GlobalMemory *global, uint32_t from, void *to, uint32_t size)
+{
+    uint8_t chunk[COPY_CHUNK];
+    uint32_t source = 0;
+    bool locked = false;
+    bool copied = global_lock(global, from, &source) == GlobalOk && source != 0;
+
+    for (uint32_t offset = 0; copied && offset < size; offset += COPY_CHUNK) {
+        uint32_t length = size - offset < COPY_CHUNK ? size - offset : COPY_CHUNK;
+
+        copied = process_copy_in(chunk, (const void *) (uintptr_t) (source + offset), length) &&
+                 process_copy_out((uint8_t *) to + offset, chunk, length);
+    }
+    (void) global_unlock(global, from, &locked);
+
+    return copied;
+}
+
+/* And the program's bytes into a block of its Global memory. */
+static bool copy_to_block(GlobalMemory *global, const void *from, uint32_t to, uint32_t size)
+{
+    uint8_t chunk[COPY_CHUNK];
+    uint32_t target = 0;
+    bool locked = false;
+    bool copied = global_lock(global, to, &target) == GlobalOk && target != 0;
+
+    for (uint32_t offset = 0; copied && offset < size; offset += COPY_CHUNK) {
+        uint32_t length = size - offset < COPY_CHUNK ? size - offset : COPY_CHUNK;
+
+        copied = process_copy_in(chunk, (const uint8_t *) from + offset, length) &&
+                 process_copy_out((void *) (uintptr_t) (target + offset), chunk, length);
+    }
+    (void) global_unlock(global, to, &locked);
+
+    return copied;
+}
+
+/*
+ * A metafile's bytes, its header and records, as Windows 95's GDI32 hands them
+ * out (PROVISIONAL): their size for no buffer, 0 for a buffer too small,
+ * otherwise the size once they are copied.
+ */
+DWORD WINAPI g32_GetMetaFileBitsEx(DWORD hmf, DWORD nSize, void *lpvData)
+{
+    GuiCall call;
+    DWORD answer = 0;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    const GuiGdiObject *meta = metafile_of(&call, hmf);
+    GlobalMemory *global = process_global_memory();
+
+    if (meta != NULL && global != NULL) {
+        uint32_t size = meta->metafile.size;
+
+        if (lpvData == NULL) {
+            answer = size;
+        } else if (nSize >= size && copy_from_block(global, meta->metafile.block, lpvData, size)) {
+            answer = size;
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return answer;
+}
+
+/*
+ * A metafile in memory made from the program's bytes: its header must be a
+ * metafile's, nine words long, and say a size the bytes hold; the copy is
+ * marked as in memory, whatever the header said (PROVISIONAL: Q100META).
+ */
+DWORD WINAPI g32_SetMetaFileBitsEx(DWORD nSize, const void *lpData)
+{
+    GuiCall call;
+    uint8_t header[HEADER_SIZE];
+    DWORD made = 0;
+
+    if (nSize < HEADER_SIZE || !process_copy_in(header, lpData, sizeof(header))) {
+        return 0;
+    }
+
+    uint32_t type = get_u16(header, 0);
+    uint32_t size = get_u32(header, 6) * 2U;
+
+    if ((type != MEMORY_METAFILE && type != DISK_METAFILE) || get_u16(header, 2) != HEADER_WORDS ||
+        size < HEADER_SIZE || size > nSize) {
+        return 0;
+    }
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    GlobalMemory *global = process_global_memory();
+    GuiGdiMetafileInfo records = {0, size, get_u32(header, 12)};
+
+    if (global != NULL &&
+        global_alloc(global, GLOBAL_FLAG_MOVEABLE, size, &records.block) == GlobalOk) {
+        put_u16(header, 0, MEMORY_METAFILE);
+        if (copy_to_block(global, lpData, records.block, size) &&
+            write_at(global, records.block, 0, header, 2)) {
+            made = gui_gdi_create_metafile(&user32_desktop()->gdi, call.context.pid, true, records);
+        }
+        if (made == 0) {
+            (void) global_free(global, records.block);
         }
     }
 

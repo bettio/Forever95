@@ -14095,6 +14095,35 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The GDI32 calls RICHED32 imports: InvertRgn, a metafile's bits out and in,
+    # TrueType's measures on a raster face, TranslateCharsetInfo, UpdateColors.
+    forever95_build_pe_fixture(
+        NAME app_gui_wordpad_gdi
+        SOURCE app_gui_wordpad_gdi.c
+        DEF kernel32_wordpad_gdi.def
+        LIBRARIES user32_wordpad_gdi.def gdi32_wordpad_gdi.def
+        PROFILE minimal
+        OUT_VARIABLE gui_wordpad_gdi_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.wordpad_gdi
+        ALSO_CPU 486
+        APP "${gui_wordpad_gdi_fixture}"
+        LABELS "gui;win32;gfx"
+        EXPECT
+            "TEST_BEGIN: gui.wordpad_gdi"
+            "CHECK: gui_wordpad_gdi_invert PASS"
+            "CHECK: gui_wordpad_gdi_bits PASS"
+            "CHECK: gui_wordpad_gdi_measures PASS"
+            "CHECK: gui_wordpad_gdi_charsets PASS"
+            "CHECK: gui_wordpad_gdi_update PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # The window system's own loops hand what they take to a message filter:
     # a popup menu's, a message box's, a keyboard move's and IsDialogMessageA's.
     forever95_build_pe_fixture(

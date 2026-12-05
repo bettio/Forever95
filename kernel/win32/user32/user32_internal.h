@@ -980,6 +980,9 @@ uint32_t user32_set_capture(const GuiCall *call, uint32_t hwnd);
  */
 bool user32_scroll_track_control(const GuiCall *call, uint32_t hwnd, POINT start);
 
+/** @brief InvertRect's inversion of @p area, in screen coordinates, where the DC draws */
+void user32_invert_screen_rect(const GuiDc *dc, RECT area);
+
 /** @brief DrawFocusRect's dots round @p area, on the screen, in what the DC's window shows */
 void user32_draw_focus_rect(const GuiDc *dc, RECT area);
 

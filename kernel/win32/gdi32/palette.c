@@ -319,6 +319,20 @@ DWORD WINAPI g32_SelectPalette(DWORD hdc, DWORD hpal, BOOL bForceBackground)
 }
 
 /* No entry ever changes on a screen with no palette (Q34BMP real=0). */
+/* A display with no palette has no colours to bring up to date (PROVISIONAL: Q100TEXT). */
+BOOL WINAPI g32_UpdateColors(DWORD hdc)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpDraw);
+
+    BOOL known = gdi32_own_dc(&call, hdc) != NULL ? TRUE : FALSE;
+
+    gui_gateway_leave(&call);
+
+    return known;
+}
+
 DWORD WINAPI g32_RealizePalette(DWORD hdc)
 {
     GuiCall call;

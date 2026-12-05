@@ -304,7 +304,14 @@ _Static_assert(sizeof(BITMAPCOREHEADER) == 12, "BITMAPCOREHEADER is 12 bytes");
     X(DeleteMetaFile)                                                                              \
     X(EnumMetaFile)                                                                                \
     X(PlayMetaFile)                                                                                \
-    X(PlayMetaFileRecord)
+    X(PlayMetaFileRecord)                                                                          \
+    X(UpdateColors)                                                                                \
+    X(InvertRgn)                                                                                   \
+    X(SetMetaFileBitsEx)                                                                           \
+    X(GetMetaFileBitsEx)                                                                           \
+    X(GetCharABCWidthsA)                                                                           \
+    X(TranslateCharsetInfo)                                                                        \
+    X(GetOutlineTextMetricsA)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -421,6 +428,13 @@ BOOL WINAPI g32_EnumMetaFile(DWORD hdc, DWORD hmf, DWORD lpMetaFunc, LONG lParam
 BOOL WINAPI g32_PlayMetaFile(DWORD hdc, DWORD hmf);
 BOOL WINAPI g32_PlayMetaFileRecord(DWORD hdc, void *lpHandletable, const void *lpMetaRecord,
                                    DWORD nHandles);
+BOOL WINAPI g32_UpdateColors(DWORD hdc);
+BOOL WINAPI g32_InvertRgn(DWORD hdc, DWORD hrgn);
+DWORD WINAPI g32_SetMetaFileBitsEx(DWORD nSize, const void *lpData);
+DWORD WINAPI g32_GetMetaFileBitsEx(DWORD hmf, DWORD nSize, void *lpvData);
+BOOL WINAPI g32_GetCharABCWidthsA(DWORD hdc, DWORD uFirstChar, DWORD uLastChar, void *lpabc);
+BOOL WINAPI g32_TranslateCharsetInfo(DWORD *lpSrc, void *lpCs, DWORD dwFlags);
+DWORD WINAPI g32_GetOutlineTextMetricsA(DWORD hdc, DWORD cbData, void *lpOTM);
 LONG WINAPI g32_SetDIBitsToDevice(DWORD hdc, LONG XDest, LONG YDest, DWORD dwWidth, DWORD dwHeight,
                                   LONG XSrc, LONG YSrc, DWORD uStartScan, DWORD cScanLines,
                                   const void *lpvBits, const void *lpbmi, DWORD fuColorUse);

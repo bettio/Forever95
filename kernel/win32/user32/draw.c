@@ -921,6 +921,11 @@ static LONG outline(DWORD hDC, const RECT *lprc, outline_kind_t kind, DWORD hbr)
     return drawn;
 }
 
+void user32_invert_screen_rect(const GuiDc *dc, RECT area)
+{
+    outline_screen(dc, OutlineInvert, area, 0);
+}
+
 void user32_draw_focus_rect(const GuiDc *dc, RECT area)
 {
     outline_screen(dc, OutlineFocus, area, 0);

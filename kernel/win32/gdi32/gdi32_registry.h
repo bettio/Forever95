@@ -174,7 +174,14 @@ extern "C" {
     X(DeleteMetaFile, 4, 174)                                                                      \
     X(EnumMetaFile, 16, 194)                                                                       \
     X(PlayMetaFile, 8, 337)                                                                        \
-    X(PlayMetaFileRecord, 16, 338)
+    X(PlayMetaFileRecord, 16, 338)                                                                 \
+    X(UpdateColors, 4, 427)                                                                        \
+    X(InvertRgn, 8, 320)                                                                           \
+    X(SetMetaFileBitsEx, 8, 392)                                                                   \
+    X(GetMetaFileBitsEx, 12, 273)                                                                  \
+    X(GetCharABCWidthsA, 16, 227)                                                                  \
+    X(TranslateCharsetInfo, 12, 425)                                                               \
+    X(GetOutlineTextMetricsA, 12, 282)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

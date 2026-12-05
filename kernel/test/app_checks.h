@@ -1552,6 +1552,13 @@
 #define APP_GUI_CLIP_VIEWER_CHANGED 0x0002
 #define APP_GUI_CLIP_VIEWER_LEFT 0x0004
 
+/* gui.wordpad_gdi, one bit per check the program of RICHED32's GDI32 calls makes. */
+#define APP_GUI_WORDPAD_GDI_INVERT 0x0001
+#define APP_GUI_WORDPAD_GDI_BITS 0x0002
+#define APP_GUI_WORDPAD_GDI_MEASURES 0x0004
+#define APP_GUI_WORDPAD_GDI_CHARSETS 0x0008
+#define APP_GUI_WORDPAD_GDI_UPDATE 0x0010
+
 /* gui.loop_filters, one bit per loop the filter program saw call its filter (C1, PROVISIONAL). */
 #define APP_GUI_LOOPS_MENU 0x0001
 #define APP_GUI_LOOPS_MESSAGE_BOX 0x0002

@@ -214,6 +214,36 @@ BOOL WINAPI g32_FillRgn(DWORD hdc, DWORD hrgn, DWORD hbr)
 }
 
 /*
+ * Every rectangle of the region, in the DC's logical units, inverted as
+ * InvertRect inverts one: RichEdit draws its selection so (PROVISIONAL:
+ * Q100TEXT).
+ */
+BOOL WINAPI g32_InvertRgn(DWORD hdc, DWORD hrgn)
+{
+    GuiCall call;
+    BOOL inverted = FALSE;
+
+    gui_gateway_enter(&call, GuiOpDraw);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+    uint32_t region = region_of(hrgn);
+    const GuiRgn *rgn = region != 0 ? user32_region(region) : NULL;
+
+    if (dc != NULL && !dc->information && rgn != NULL) {
+        user32_bitmap_hold(dc->memory ? dc->bitmap : 0U);
+        for (uint32_t index = 0; index < rgn->count; index++) {
+            user32_invert_screen_rect(dc, gui_dc_screen_rect(dc, rgn->rects[index]));
+        }
+        user32_bitmap_release();
+        inverted = TRUE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return inverted;
+}
+
+/*
  * The region's type, or ERROR: a mode out of range, a source missing (Q36RGN
  * self bad: no second region for RGN_AND), or a result that cannot be held.
  */
