@@ -10,7 +10,8 @@
 # open.
 #
 #   PRUNE.SH <image> prune      the Start menu keeps Accessories (Calculator,
-#                               Notepad, an empty Games) and StartUp; the
+#                               Notepad, Paint, WordPad, an empty Games) and
+#                               StartUp, as hand.shell's Start menu has; the
 #                               Desktop, SendTo and Recent folders are emptied;
 #                               ShellIconCache goes; C:\GAMES gets Windows NT
 #                               4.0's games with their DLLs and C:\GALLERY the
@@ -113,7 +114,8 @@ put() {
 case "$WHAT" in
     prune)
         keep_only "WINDOWS/Start Menu/Programs" Accessories StartUp
-        keep_only "WINDOWS/Start Menu/Programs/Accessories" Calculator.lnk Notepad.lnk Games
+        keep_only "WINDOWS/Start Menu/Programs/Accessories" Calculator.lnk Notepad.lnk Paint.lnk \
+            WordPad.lnk Games
         keep_only "WINDOWS/Start Menu/Programs/Accessories/Games"
         keep_only "WINDOWS/Start Menu/Programs/StartUp"
         keep_only "WINDOWS/Desktop"

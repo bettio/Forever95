@@ -324,6 +324,14 @@ typedef enum ShotsAct
     ShotsRecycle,
     ShotsFileBytes,
     ShotsDumpKey,
+    /* Run 12's steps: Paint's and WordPad's settings, files and texts, and shots with lists. */
+    ShotsTreeSave,
+    ShotsTreeRestore,
+    ShotsFileCrc,
+    ShotsFileText,
+    ShotsListText,
+    ShotsKidText,
+    ShotsShotWith,
     ShotsEnd
 } ShotsAct;
 
@@ -8871,6 +8879,531 @@ static void shots_dump_key(const ShotsEntry *entry)
     probe_end();
 }
 
+/* ---- run 12: Paint's and WordPad's settings, files and texts ------------------------ */
+
+#define SHOTS_TREES 2
+#define SHOTS_TREE_BYTES 32768
+#define SHOTS_TREE_DEPTH 6
+#define SHOTS_TREE_PATH 400
+#define SHOTS_TREE_NAME 256
+#define SHOTS_TREE_DATA 4096
+/* Where run 12's texts live in probe_shared()'s page, past the other sections' offsets. */
+#define SHOTS_RUN12_TEXT 2400
+#define SHOTS_RUN12_TEXT_MAX 1600
+#define SHOTS_FILE_TEXT_MAX 8192
+
+/*
+ * A key kept whole, subkeys and values of any size: an MFC program writes its bars' states
+ * and its window's place into subkeys of its Applets key when it ends, past what KeySave
+ * keeps. Records follow each other in the order RegEnumKeyA and RegEnumValueA give them: a
+ * kind byte ('K' a key, 'V' a value), the key's path below the root as a length and its
+ * bytes, and for a value its name the same way, its type, its size and its data.
+ */
+typedef struct ShotsKeyTree
+{
+    BYTE *records;
+    DWORD used;
+    DWORD keys;
+    DWORD values;
+    int existed;
+    int full;
+} ShotsKeyTree;
+
+static ShotsKeyTree shots_trees[SHOTS_TREES];
+static ShotsKeyTree shots_tree_again;
+static char shots_tree_path[SHOTS_TREE_PATH];
+static char shots_tree_names[SHOTS_TREE_DEPTH + 1][SHOTS_TREE_NAME];
+static BYTE shots_tree_data[SHOTS_TREE_DATA];
+static BYTE shots_chunk[4096];
+static BYTE shots_text_file[SHOTS_FILE_TEXT_MAX];
+
+static void shots_tree_put(ShotsKeyTree *tree, const BYTE *bytes, DWORD size)
+{
+    DWORD index;
+
+    if (tree->full || tree->records == NULL || tree->used + size > SHOTS_TREE_BYTES) {
+        tree->full = 1;
+        return;
+    }
+    for (index = 0; index < size; index++) {
+        tree->records[tree->used + index] = bytes[index];
+    }
+    tree->used += size;
+}
+
+static void shots_tree_put_u32(ShotsKeyTree *tree, DWORD value)
+{
+    BYTE bytes[4];
+
+    bytes[0] = (BYTE) value;
+    bytes[1] = (BYTE) (value >> 8);
+    bytes[2] = (BYTE) (value >> 16);
+    bytes[3] = (BYTE) (value >> 24);
+    shots_tree_put(tree, bytes, 4);
+}
+
+static void shots_tree_put_text(ShotsKeyTree *tree, const char *text)
+{
+    DWORD length = (DWORD) lstrlenA(text);
+
+    shots_tree_put_u32(tree, length);
+    shots_tree_put(tree, (const BYTE *) text, length);
+}
+
+static void shots_tree_walk(ShotsKeyTree *tree, HKEY key, DWORD depth)
+{
+    DWORD length = (DWORD) lstrlenA(shots_tree_path);
+    char *name = shots_tree_names[depth];
+    BYTE kind;
+    DWORD index;
+    HKEY sub;
+
+    kind = 'K';
+    shots_tree_put(tree, &kind, 1);
+    shots_tree_put_text(tree, shots_tree_path);
+    tree->keys++;
+    for (index = 0;; index++) {
+        DWORD name_size = SHOTS_TREE_NAME;
+        DWORD data_size = SHOTS_TREE_DATA;
+        DWORD type = 0;
+        LONG result =
+            RegEnumValueA(key, index, name, &name_size, NULL, &type, shots_tree_data, &data_size);
+
+        if (result == ERROR_MORE_DATA) {
+            tree->full = 1;
+            continue;
+        }
+        if (result != ERROR_SUCCESS) {
+            break;
+        }
+        kind = 'V';
+        shots_tree_put(tree, &kind, 1);
+        shots_tree_put_text(tree, shots_tree_path);
+        shots_tree_put_text(tree, name);
+        shots_tree_put_u32(tree, type);
+        shots_tree_put_u32(tree, data_size);
+        shots_tree_put(tree, shots_tree_data, data_size);
+        tree->values++;
+    }
+    for (index = 0; RegEnumKeyA(key, index, name, SHOTS_TREE_NAME) == ERROR_SUCCESS; index++) {
+        if (depth + 1 >= SHOTS_TREE_DEPTH ||
+            length + 1 + (DWORD) lstrlenA(name) >= SHOTS_TREE_PATH) {
+            tree->full = 1;
+            continue;
+        }
+        if (length != 0) {
+            lstrcatA(shots_tree_path, "\\");
+        }
+        lstrcatA(shots_tree_path, name);
+        if (RegOpenKeyExA(key, name, 0, KEY_READ, &sub) == ERROR_SUCCESS) {
+            shots_tree_walk(tree, sub, depth + 1);
+            RegCloseKey(sub);
+        }
+        shots_tree_path[length] = '\0';
+    }
+}
+
+/* The tree of HKCU's key @p path as it is now into @p tree; answers whether the key exists. */
+static int shots_tree_read(ShotsKeyTree *tree, const char *path)
+{
+    HKEY key;
+
+    if (tree->records == NULL) {
+        tree->records = (BYTE *) HeapAlloc(GetProcessHeap(), 0, SHOTS_TREE_BYTES);
+    }
+    tree->used = 0;
+    tree->keys = 0;
+    tree->values = 0;
+    tree->full = tree->records == NULL;
+    shots_tree_path[0] = '\0';
+    if (RegOpenKeyExA(HKEY_CURRENT_USER, path, 0, KEY_READ, &key) != ERROR_SUCCESS) {
+        return 0;
+    }
+    shots_tree_walk(tree, key, 0);
+    RegCloseKey(key);
+    return 1;
+}
+
+/*
+ * A key's subkeys deleted deepest first, and its values: Windows 95's RegDeleteKeyA takes a
+ * key's subkeys along, but these steps also run where that call refuses a key with any.
+ */
+static void shots_tree_clear(HKEY key, DWORD depth)
+{
+    char *name = shots_tree_names[depth];
+    DWORD name_size;
+    HKEY sub;
+
+    while (depth < SHOTS_TREE_DEPTH &&
+           RegEnumKeyA(key, 0, name, SHOTS_TREE_NAME) == ERROR_SUCCESS) {
+        if (RegOpenKeyExA(key, name, 0, KEY_ALL_ACCESS, &sub) == ERROR_SUCCESS) {
+            shots_tree_clear(sub, depth + 1);
+            RegCloseKey(sub);
+        }
+        if (RegDeleteKeyA(key, name) != ERROR_SUCCESS) {
+            break;
+        }
+    }
+    for (;;) {
+        name_size = SHOTS_TREE_NAME;
+        if (RegEnumValueA(key, 0, name, &name_size, NULL, NULL, NULL, NULL) != ERROR_SUCCESS ||
+            RegDeleteValueA(key, name) != ERROR_SUCCESS) {
+            break;
+        }
+    }
+}
+
+static DWORD shots_tree_get_u32(const BYTE *at)
+{
+    return (DWORD) at[0] | ((DWORD) at[1] << 8) | ((DWORD) at[2] << 16) | ((DWORD) at[3] << 24);
+}
+
+/* A record's text into @p text (at most @p size bytes with its end); answers its length. */
+static DWORD shots_tree_get_text(const BYTE *at, char *text, DWORD size)
+{
+    DWORD length = shots_tree_get_u32(at);
+    DWORD index;
+
+    for (index = 0; index < length && index + 1 < size; index++) {
+        text[index] = (char) at[4 + index];
+    }
+    text[index] = '\0';
+    return length;
+}
+
+/* The saved records written back below @p root; answers how many records failed. */
+static DWORD shots_tree_replay(const ShotsKeyTree *tree, HKEY root)
+{
+    DWORD at = 0;
+    DWORD failed = 0;
+
+    while (at < tree->used) {
+        BYTE kind = tree->records[at];
+        HKEY key = root;
+        DWORD length;
+
+        at++;
+        length = shots_tree_get_text(tree->records + at, shots_tree_path, SHOTS_TREE_PATH);
+        at += 4 + length;
+        if (shots_tree_path[0] != '\0' &&
+            RegCreateKeyA(root, shots_tree_path, &key) != ERROR_SUCCESS) {
+            key = NULL;
+            failed++;
+        }
+        if (kind == 'V') {
+            char *name = shots_tree_names[0];
+            DWORD type;
+            DWORD size;
+
+            length = shots_tree_get_text(tree->records + at, name, SHOTS_TREE_NAME);
+            at += 4 + length;
+            type = shots_tree_get_u32(tree->records + at);
+            size = shots_tree_get_u32(tree->records + at + 4);
+            at += 8;
+            if (key != NULL &&
+                RegSetValueExA(key, name, 0, type, tree->records + at, size) != ERROR_SUCCESS) {
+                failed++;
+            }
+            at += size;
+        }
+        if (key != NULL && key != root) {
+            RegCloseKey(key);
+        }
+    }
+    return failed;
+}
+
+/* entry->text: HKCU's key; entry->b: the slot (two); entry->a 1 also lists each value. */
+static void shots_tree_save(const ShotsEntry *entry)
+{
+    ShotsKeyTree *tree = &shots_trees[(DWORD) entry->b % SHOTS_TREES];
+
+    tree->existed = shots_tree_read(tree, entry->text);
+    probe_start("treesave");
+    probe_u32("n", (DWORD) entry->b % SHOTS_TREES);
+    probe_short_text("k", shots_tail(entry->text, 24));
+    probe_u32("existed", (DWORD) tree->existed);
+    probe_u32("keys", tree->keys);
+    probe_u32("vals", tree->values);
+    probe_u32("sz", tree->used);
+    probe_hex("crc", probe_crc32(0, tree->records, tree->used));
+    probe_u32("full", (DWORD) tree->full);
+    probe_end();
+    if (entry->a != 0 && !tree->full) {
+        DWORD at = 0;
+
+        while (at < tree->used) {
+            BYTE kind = tree->records[at];
+            DWORD length;
+
+            at++;
+            length = shots_tree_get_u32(tree->records + at);
+            at += 4 + length;
+            if (kind == 'V') {
+                DWORD type;
+                DWORD size;
+
+                length =
+                    shots_tree_get_text(tree->records + at, shots_tree_names[0], SHOTS_TREE_NAME);
+                at += 4 + length;
+                type = shots_tree_get_u32(tree->records + at);
+                size = shots_tree_get_u32(tree->records + at + 4);
+                at += 8;
+                shots_value_line("tree", shots_tree_names[0], type, tree->records + at, size);
+                at += size;
+            }
+        }
+    }
+}
+
+/*
+ * The slot's key as shots_tree_save found it: cleared and written again, or deleted when it
+ * did not exist; nothing when the save could not hold it all. Then read again: same=1 when
+ * the records are the saved ones byte for byte.
+ */
+static void shots_tree_restore(const ShotsEntry *entry)
+{
+    ShotsKeyTree *tree = &shots_trees[(DWORD) entry->b % SHOTS_TREES];
+    HKEY key;
+    int done = 0;
+    DWORD failed = 0;
+    int now;
+
+    if (!tree->full) {
+        if (RegOpenKeyExA(HKEY_CURRENT_USER, entry->text, 0, KEY_ALL_ACCESS, &key) ==
+            ERROR_SUCCESS) {
+            shots_tree_clear(key, 0);
+            RegCloseKey(key);
+            if (!tree->existed) {
+                RegDeleteKeyA(HKEY_CURRENT_USER, entry->text);
+            }
+        }
+        if (tree->existed) {
+            if (RegCreateKeyA(HKEY_CURRENT_USER, entry->text, &key) == ERROR_SUCCESS) {
+                failed = shots_tree_replay(tree, key);
+                RegCloseKey(key);
+            } else {
+                failed = 1;
+            }
+        }
+        done = 1;
+    }
+    now = shots_tree_read(&shots_tree_again, entry->text);
+    probe_start("treerest");
+    probe_u32("n", (DWORD) entry->b % SHOTS_TREES);
+    probe_u32("existed", (DWORD) tree->existed);
+    probe_u32("done", (DWORD) done);
+    probe_u32("failed", failed);
+    probe_u32("now", (DWORD) now);
+    probe_u32("keys", shots_tree_again.keys);
+    probe_u32("vals", shots_tree_again.values);
+    probe_hex("crc", probe_crc32(0, shots_tree_again.records, shots_tree_again.used));
+    probe_u32("same", (DWORD) (now == tree->existed && shots_tree_again.used == tree->used &&
+                               probe_crc32(0, shots_tree_again.records, shots_tree_again.used) ==
+                                   probe_crc32(0, tree->records, tree->used)));
+    probe_end();
+}
+
+/* A whole file's size and CRC, read a piece at a time, then its first 64 bytes as rows. */
+static void shots_file_crc(const ShotsEntry *entry)
+{
+    HANDLE file = CreateFileA(entry->text, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+                              OPEN_EXISTING, 0, NULL);
+    BYTE head[64];
+    DWORD head_size = 0;
+    DWORD size = 0;
+    DWORD total = 0;
+    DWORD crc = 0;
+    DWORD got = 0;
+    DWORD index;
+
+    if (file != INVALID_HANDLE_VALUE) {
+        size = GetFileSize(file, NULL);
+        while (ReadFile(file, shots_chunk, sizeof(shots_chunk), &got, NULL) && got != 0) {
+            for (index = 0; index < got && head_size < sizeof(head); index++) {
+                head[head_size++] = shots_chunk[index];
+            }
+            crc = probe_crc32(crc, shots_chunk, got);
+            total += got;
+        }
+        CloseHandle(file);
+    }
+    probe_start("filecrc");
+    probe_short_text("f", shots_file_part(entry->text));
+    probe_u32("open", (DWORD) (file != INVALID_HANDLE_VALUE));
+    probe_u32("sz", size);
+    probe_u32("read", total);
+    probe_hex("crc", crc);
+    probe_end();
+    shots_hex_rows("filehd", shots_file_part(entry->text), head, head_size);
+}
+
+/*
+ * Bytes as pieces of at most 24 characters, each with its offset: '%' and what a trace line
+ * cannot carry ('|', ';', control bytes, bytes past 0x7E) as %XX, the rest as they are, so
+ * that an RTF's text and its CR LF come back byte for byte.
+ */
+static void shots_pieces(const char *tag, const BYTE *bytes, DWORD size)
+{
+    static const char digits[] = "0123456789ABCDEF";
+    char piece[28];
+    DWORD offset = 0;
+
+    while (offset < size) {
+        DWORD start = offset;
+        DWORD used = 0;
+
+        while (offset < size) {
+            BYTE value = bytes[offset];
+            int plain =
+                value >= 0x20 && value <= 0x7E && value != '|' && value != ';' && value != '%';
+
+            if (used + (plain ? 1 : 3) > 24) {
+                break;
+            }
+            if (plain) {
+                piece[used++] = (char) value;
+            } else {
+                piece[used++] = '%';
+                piece[used++] = digits[value >> 4];
+                piece[used++] = digits[value & 15];
+            }
+            offset++;
+        }
+        piece[used] = '\0';
+        probe_start(tag);
+        probe_u32("at", start);
+        probe_str("s", piece);
+        probe_end();
+    }
+}
+
+/* A text file's first entry->a bytes (8 KB when 0): its size and CRC, then its pieces. */
+static void shots_file_text(const ShotsEntry *entry)
+{
+    HANDLE file = CreateFileA(entry->text, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+                              OPEN_EXISTING, 0, NULL);
+    DWORD most = entry->a > 0 && (DWORD) entry->a < SHOTS_FILE_TEXT_MAX ? (DWORD) entry->a
+                                                                        : SHOTS_FILE_TEXT_MAX;
+    DWORD size = 0;
+    DWORD total = 0;
+    DWORD got = 0;
+
+    if (file != INVALID_HANDLE_VALUE) {
+        size = GetFileSize(file, NULL);
+        while (total < most && ReadFile(file, shots_text_file + total, most - total, &got, NULL) &&
+               got != 0) {
+            total += got;
+        }
+        CloseHandle(file);
+    }
+    probe_start("ftext");
+    probe_short_text("f", shots_file_part(entry->text));
+    probe_u32("open", (DWORD) (file != INVALID_HANDLE_VALUE));
+    probe_u32("sz", size);
+    probe_u32("read", total);
+    probe_hex("crc", probe_crc32(0, shots_text_file, total));
+    probe_end();
+    shots_pieces("ft", shots_text_file, total);
+}
+
+/*
+ * A list box by its id in the frontmost window of class entry->text (a box when NULL): its
+ * count and selection, then up to entry->b entries (32 when 0), each text in two fields,
+ * through the shared page, which another process's list can write.
+ */
+static void shots_list_text(const ShotsEntry *entry)
+{
+    HWND list =
+        shots_kid_id(shots_frontmost(entry->text != NULL ? entry->text : "#32770"), entry->a);
+    BYTE *page = probe_shared();
+    char *text = page != NULL ? (char *) (page + SHOTS_RUN12_TEXT) : NULL;
+    DWORD most = entry->b > 0 ? (DWORD) entry->b : 32;
+    int answered = 0;
+    DWORD count = 0;
+    long current = -2;
+    DWORD item;
+
+    if (list != NULL) {
+        count = shots_send(list, LB_GETCOUNT, 0, 0, &answered);
+        current = (long) shots_send(list, LB_GETCURSEL, 0, 0, &answered);
+    }
+    probe_start("list");
+    probe_short_text("f", entry->extra != NULL ? entry->extra : "");
+    probe_s32("id", entry->a);
+    probe_u32("found", (DWORD) (list != NULL));
+    probe_u32("n", answered ? count : 0);
+    probe_s32("cur", current);
+    probe_end();
+    for (item = 0; answered && text != NULL && item < count && item < most; item++) {
+        DWORD length = shots_send(list, LB_GETTEXTLEN, item, 0, &answered);
+
+        text[0] = '\0';
+        if (answered && length < SHOTS_RUN12_TEXT_MAX) {
+            shots_send(list, LB_GETTEXT, item, (LPARAM) text, &answered);
+            text[length] = '\0';
+        }
+        probe_start("listi");
+        probe_short_text("f", entry->extra != NULL ? entry->extra : "");
+        probe_u32("i", item);
+        probe_u32("len", length);
+        probe_short_text("tx", text);
+        probe_short_text("tx2", lstrlenA(text) > 24 ? text + 24 : "");
+        probe_end();
+    }
+}
+
+/*
+ * A child's whole text: the child of class entry->extra in the frontmost window of class
+ * entry->text, its length, the length WM_GETTEXT gave, its CRC and its pieces (up to
+ * entry->b characters, 1,600 at most): WordPad's RichEdit holds more than KidRect's 64.
+ */
+static void shots_kid_text(const ShotsEntry *entry)
+{
+    HWND kid = probe_kid_of(entry->text, entry->extra);
+    BYTE *page = probe_shared();
+    DWORD most = entry->b > 0 && (DWORD) entry->b < SHOTS_RUN12_TEXT_MAX ? (DWORD) entry->b
+                                                                         : SHOTS_RUN12_TEXT_MAX - 1;
+    int answered = 0;
+    DWORD length = 0;
+    DWORD got = 0;
+
+    if (kid != NULL && page != NULL) {
+        length = shots_send(kid, WM_GETTEXTLENGTH, 0, 0, &answered);
+        page[SHOTS_RUN12_TEXT] = '\0';
+        got = shots_send(kid, WM_GETTEXT, most + 1, (LPARAM) (page + SHOTS_RUN12_TEXT), &answered);
+        if (got > most) {
+            got = most;
+        }
+    }
+    probe_start("kidtext");
+    probe_short_text("c", entry->extra);
+    probe_u32("found", (DWORD) (kid != NULL));
+    probe_u32("len", length);
+    probe_u32("got", got);
+    probe_hex("crc", page != NULL ? probe_crc32(0, page + SHOTS_RUN12_TEXT, got) : 0);
+    probe_end();
+    if (page != NULL) {
+        shots_pieces("kt", page + SHOTS_RUN12_TEXT, got);
+    }
+}
+
+/*
+ * A shot with probe_shot2's lists for a mode outside the Explorer chain: entry->a names them
+ * (PROBE_SHOT_TOPS and PROBE_SHOT_MENUS when 0), so a menu's items come with their states.
+ */
+static void shots_shot_with(const ShotsEntry *entry)
+{
+    DWORD flags = entry->a != 0 ? (DWORD) entry->a : (PROBE_SHOT_TOPS | PROBE_SHOT_MENUS);
+
+    shots_park();
+    probe_start("state");
+    probe_str("f", entry->text);
+    probe_str("what", entry->extra);
+    probe_end();
+    probe_shot2(entry->text, shots_shell_pid, shots_pid, flags);
+}
+
 /* One of run 11's folder, Open box and bin steps; answers 1 when the script may go on. */
 static int shots_folder_step(const ShotsEntry *entry)
 {
@@ -9291,6 +9824,27 @@ static int shots_run(const ShotsEntry *entry)
         case ShotsFileBytes:
         case ShotsDumpKey:
             return shots_folder_step(entry);
+        case ShotsTreeSave:
+            shots_tree_save(entry);
+            return 1;
+        case ShotsTreeRestore:
+            shots_tree_restore(entry);
+            return 1;
+        case ShotsFileCrc:
+            shots_file_crc(entry);
+            return 1;
+        case ShotsFileText:
+            shots_file_text(entry);
+            return 1;
+        case ShotsListText:
+            shots_list_text(entry);
+            return 1;
+        case ShotsKidText:
+            shots_kid_text(entry);
+            return 1;
+        case ShotsShotWith:
+            shots_shot_with(entry);
+            return 1;
         case ShotsEnd:
         default:
             shots_finish();
