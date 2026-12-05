@@ -907,8 +907,10 @@ LONG WINAPI g32_EnumFontFamiliesA(DWORD hdc, const char *lpszFamily, DWORD lpEnu
             break;
         }
     }
-    /* After the raster faces, the stand-ins for Windows 95's TrueType families (STAND-IN until
-     * TrueType). */
+    /*
+     * After the raster faces, the stand-ins for Windows 95's TrueType
+     * families (STAND-IN until TrueType).
+     */
     for (uint32_t index = 0; answer != 0 && index < gui_font_stand_in_count(); index++) {
         const GfxFont *strike = gui_font_stand_in_strike(gfx_font_at(0), gfx_font_count(), index);
 

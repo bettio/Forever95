@@ -1435,8 +1435,8 @@ static void keep_selected(DWORD hdc, uint32_t kept[3])
 }
 
 /*
- * Those selected again, then the objects the metafile made and left deleted (PROVISIONAL:
- * Q100META).
+ * Those selected again, then the objects the metafile made and left deleted
+ * (PROVISIONAL: Q100META).
  *
  * From Wine's PlayMetaFile (gdi32/metafile.c), changed December 2026.
  */

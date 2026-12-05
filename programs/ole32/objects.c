@@ -520,8 +520,10 @@ static DWORD keys_with(DWORD buttons)
            (down(KEY_CONTROL) ? MK_CONTROL : 0) | (down(KEY_MENU) ? MK_ALT : 0);
 }
 
-/* The drop target under a point, its window's or a parent's, if the caller's own process registered
- * it. */
+/*
+ * The drop target under a point, its window's or a parent's, if the caller's
+ * own process registered it.
+ */
 static IDropTarget *target_at(POINT point)
 {
     HWND window = WindowFromPoint(point);
