@@ -259,6 +259,10 @@
  *   /fdcentre (SHOTSFD7): the address box's tooltip at two places, its list dropped by F4
  *             and with (C:) under the pointer, and a folder opened from Run and by
  *             ShellExecuteA, each by a path in lower case.
+ *   /dkline1, /dkline2 (SHOTSDK, SHOTSDK2): Line up Icons with two icons in each of three slots,
+ *             placed so that the later of each pair is the nearer, the higher, the righter or the
+ *             last moved in a pattern no two of those rules share, three pairs a mode: which keeps
+ *             the slot and where the other goes (icon_layout.h:82).
  */
 
 #include "PROBEPX.H"
@@ -3753,6 +3757,84 @@ static const ShotsEntry shots_desktop5[] = {
     {ShotsPause, NULL, NULL, 3, 0},
     {ShotsItemPos, NULL, "lined", 0, 0},
     {ShotsShot, "D19", "lined_up", 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsItemPos, NULL, "back", 2, 0},
+    {ShotsDeskFiles, NULL, "lineup", 0, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsItemPos, NULL, "end", 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSDK, SHOTSDK2: which of two icons rounding to one slot keeps it at Line up Icons, and
+ * where the other goes. SHOTSD5's one collision (C and D at (7,4), the right edge) had the later
+ * icon also the nearer, the higher, the righter and the last moved, so no rule could be chosen
+ * (icon_layout.h:82). Here each mode puts the desktop's six icons in three pairs, at slots (2,1),
+ * (5,1) and (2,4), away from the edges and from each other, every neighbouring slot free; each
+ * pair's offsets from its slot (22,12 against 4,3) make the later icon (by list index) the nearer
+ * or not, the higher or not, the righter or not, and SHOTSDK moves it last, SHOTSDK2 first. Over
+ * the six pairs each rule (later index, earlier index, nearer, farther, higher, lower, righter,
+ * lefter, moved last, moved first) predicts a winner pattern of its own. Offsets are from My
+ * Computer's place at rest (21,2), the grid's first slot, 75 pixels a slot.
+ *   Pair      slot   earlier icon (offset)      later icon (offset)        moved last
+ *   SHOTSDK:  (2,1)  My Computer (-22,-12)      Recycle Bin (+4,+3)        later
+ *             (5,1)  Lineup A (-4,+3)           Lineup B (+22,-12)         later
+ *             (2,4)  Lineup C (+4,-3)           Lineup D (-22,+12)         later
+ *   SHOTSDK2: (2,1)  My Computer (-22,+12)      Recycle Bin (+4,-3)        earlier
+ *             (5,1)  Lineup A (+22,-12)         Lineup B (-4,+3)           earlier
+ *             (2,4)  Lineup C (+4,+3)           Lineup D (-22,-12)         earlier
+ * The tail puts My Computer and the Recycle Bin back where they were and deletes the four others.
+ */
+static const ShotsEntry shots_dk_line1[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsItemPos, NULL, "found", 1, 0},
+    {ShotsDeskFiles, NULL, "lineup", 1, 0},
+    {ShotsPause, NULL, NULL, 5, 0},
+    {ShotsItemPos, NULL, "added", 0, 0},
+    {ShotsItemMove, "My Computer", NULL, 0, SHOTS_XY(128, 63)},
+    {ShotsItemMove, "Recycle Bin", NULL, 0, SHOTS_XY(154, 78)},
+    {ShotsItemMove, "Lineup A", NULL, 0, SHOTS_XY(371, 78)},
+    {ShotsItemMove, "Lineup B", NULL, 0, SHOTS_XY(397, 63)},
+    {ShotsItemMove, "Lineup C", NULL, 0, SHOTS_XY(154, 297)},
+    {ShotsItemMove, "Lineup D", NULL, 0, SHOTS_XY(128, 312)},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "DK01", "moved", 0, 0},
+    {ShotsAt, NULL, "right", 600, 60},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenuNamed, "Line up Icons", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsItemPos, NULL, "lined", 0, 0},
+    {ShotsShot, "DK02", "lined_up", 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsItemPos, NULL, "back", 2, 0},
+    {ShotsDeskFiles, NULL, "lineup", 0, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsItemPos, NULL, "end", 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+static const ShotsEntry shots_dk_line2[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsItemPos, NULL, "found", 1, 0},
+    {ShotsDeskFiles, NULL, "lineup", 1, 0},
+    {ShotsPause, NULL, NULL, 5, 0},
+    {ShotsItemPos, NULL, "added", 0, 0},
+    {ShotsItemMove, "Recycle Bin", NULL, 0, SHOTS_XY(154, 72)},
+    {ShotsItemMove, "My Computer", NULL, 0, SHOTS_XY(128, 87)},
+    {ShotsItemMove, "Lineup B", NULL, 0, SHOTS_XY(371, 78)},
+    {ShotsItemMove, "Lineup A", NULL, 0, SHOTS_XY(397, 63)},
+    {ShotsItemMove, "Lineup D", NULL, 0, SHOTS_XY(128, 288)},
+    {ShotsItemMove, "Lineup C", NULL, 0, SHOTS_XY(154, 303)},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShot, "DK03", "moved", 0, 0},
+    {ShotsAt, NULL, "right", 600, 60},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenuNamed, "Line up Icons", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsItemPos, NULL, "lined", 0, 0},
+    {ShotsShot, "DK04", "lined_up", 0, 0},
     {ShotsFinally, NULL, NULL, 0, 0},
     {ShotsItemPos, NULL, "back", 2, 0},
     {ShotsDeskFiles, NULL, "lineup", 0, 0},
@@ -11471,6 +11553,14 @@ void w95t_entry(void)
     } else if (probe_has_argument("/paintundo")) {
         id = "SHOTSPA7";
         shots_script = shots_paint_undo;
+    } else if (probe_has_argument("/dkline1")) {
+        id = "SHOTSDK";
+        shots_explorer = 1;
+        shots_script = shots_dk_line1;
+    } else if (probe_has_argument("/dkline2")) {
+        id = "SHOTSDK2";
+        shots_explorer = 1;
+        shots_script = shots_dk_line2;
     } else if (probe_has_argument("/desktop4")) {
         id = "SHOTSD4";
         shots_explorer = 1;
