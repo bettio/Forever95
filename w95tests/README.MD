@@ -68,7 +68,7 @@ binaries and results come back here.
    `C:\MAKEALL.BAT <list>` runs one of `LISTS\` after the build in place of
    the whole AUTO.LST, into `RESULTS\<list>.TXT`: RESUME and DISK for the sixth
    and seventh runs, RUN8 for the eighth, RUN9 for the ninth, RUN10 for the
-   tenth, RUN11 for the eleventh.
+   tenth, RUN11 for the eleventh, RUN12 for the twelfth.
 
    The ninth run also photographs Explorer, on a copy of the image made after
    RUN9 and switched to it (copy B). `HOST/PRUNE.SH prune` empties the Start
@@ -104,6 +104,26 @@ binaries and results come back here.
    "Click here to begin", the app-starting cursor and the minimize animation
    from the host; TSTRUNW then runs RUN11E. The new programs build in a group
    of their own, PROBE3.
+
+   The twelfth run's copy A (RUN12, under Program Manager, with the second disk
+   as D:) runs the Q100 probes, each entry putting back what it changes, and
+   ends with the log-offs that a window refuses. Four throwaway copies of its
+   finished image then take what no entry can put back, each copy used once and
+   deleted after: `C:\W95T\RUNAUTO.BAT RUN12S` (another menu font, the
+   double-click time and the wallpaper written to WIN.INI, ShellExecuteA on a
+   folder with no shell running, and last the log-off forced, which ends the
+   session), then on its next boot TSTRUNW, started from File > Run, runs
+   RUN12Z (a log-off that only the caller refuses); RUN12X (bad input to 16-bit
+   GDI), RUN12Y (bad input to 16-bit USER and COMMDLG) and RUN12R (the menu
+   cases Q96RISK left), one copy each. Copy B, pruned as the eleventh run's
+   was, takes RUN12P under Program Manager (SHOTS `/prune` and `/prune2` again,
+   then SHRestricted's answers) and RUN12M (printing with no printer installed,
+   Paint's and WordPad's modes, the Registry Editor's decimal DWORD, and the
+   StartUp shortcuts last); Explorer's first start runs the StartUp peers, and
+   TSTRUNW then runs RUN12E. Run 12's SHOTS modes run from SHOTS12.EXE, the
+   same SHOTS.OBJ linked a second time, so that `REF/OSR2/BIN/SHOTS.EXE` stays
+   the binary the earlier runs' traces came from. The new programs build in a
+   group of their own, PROBE4.
 
 3. **Read the results back out** into a directory of their own:
 

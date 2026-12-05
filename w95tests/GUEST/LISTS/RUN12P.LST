@@ -1,0 +1,5 @@
+; W95T list for run 12: copy B's first boot (pruned, Program Manager): SHOTS /prune and /prune2
+; again (their traces are setup, not REF's), then SHRestricted under Program Manager.
+SHOTSP 0 LINE - OUT\BIN\SHOTS.EXE /prune
+SHOTSP2 0 LINE - OUT\BIN\SHOTS.EXE /prune2
+Q100BANP 0 LINE - OUT\BIN\Q100DESK.EXE /banpm

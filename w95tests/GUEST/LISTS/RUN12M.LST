@@ -1,0 +1,19 @@
+; W95T list for run 12: copy B's second boot (Program Manager, no printer, one reboot after the
+; prune): printing, Paint's and WordPad's modes, REGEDIT's decimal DWORD, then the StartUp links
+; Explorer's first start (boot 2) runs.
+Q100PRN 0 LINE - OUT\BIN\Q100PRN.EXE
+SHOTSPA 0 LINE - OUT\BIN\SHOTS12.EXE /paintmenus
+SHOTSPA2 0 LINE - OUT\BIN\SHOTS12.EXE /paintimage
+SHOTSPA3 0 LINE - OUT\BIN\SHOTS12.EXE /paintzoom
+SHOTSPA4 0 LINE - OUT\BIN\SHOTS12.EXE /painttools
+SHOTSPA5 0 LINE - OUT\BIN\SHOTS12.EXE /painttext
+SHOTSPA6 0 LINE - OUT\BIN\SHOTS12.EXE /paintformats
+SHOTSPA7 0 LINE - OUT\BIN\SHOTS12.EXE /paintundo
+SHOTSWP 0 LINE - OUT\BIN\SHOTS12.EXE /wpmenus
+SHOTSWP2 0 LINE - OUT\BIN\SHOTS12.EXE /wpboxes
+SHOTSWP3 0 LINE - OUT\BIN\SHOTS12.EXE /wppreview
+SHOTSWP4 0 LINE - OUT\BIN\SHOTS12.EXE /wpobjects
+SHOTSWP5 0 LINE - OUT\BIN\SHOTS12.EXE /wprtf
+SHOTSWP6 0 LINE - OUT\BIN\SHOTS12.EXE /wptext
+SHOTSR15 0 LINE - OUT\BIN\SHOTS12.EXE /regdword
+Q100STUP 0 LINE - OUT\BIN\Q100DESK.EXE /startlinks

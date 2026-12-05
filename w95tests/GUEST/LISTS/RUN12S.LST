@@ -1,0 +1,9 @@
+; W95T list for run 12: copy T1's first boot (a throwaway copy of copy A's -done, Program
+; Manager), typed as RUNAUTO RUN12S: what cannot be put back byte for byte, then EWX_FORCE,
+; which ends the session.
+Q100MFNT 0 LINE - OUT\BIN\Q100MENU.EXE /mfont
+Q100DCLK 0 LINE - OUT\BIN\Q100CTL.EXE /dclk
+Q100USRS 0 LINE - OUT\BIN\Q100USR.EXE /spi
+Q100WINI 0 LINE - OUT\BIN\Q100WALL.EXE /inifile
+Q100SHLN 0 LINE - OUT\BIN\Q100SHL.EXE /noshell
+Q100ENDF 0 LINE - OUT\BIN\Q100END.EXE /endforce

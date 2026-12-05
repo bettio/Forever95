@@ -1,0 +1,6 @@
+; W95T list for run 12: copy T2 (a fresh throwaway copy of copy A's -done): bad input to 16-bit
+; GDI, each case in a child, the riskiest last.
+Q100MGON 0 LINE - OUT\BIN\Q100META.EXE /mgone
+Q100MRSK 0 LINE - OUT\BIN\Q100MRSK.EXE
+Q100PBAD 0 LINE - OUT\BIN\Q100PAL.EXE /pbad
+Q100GBAD 0 LINE - OUT\BIN\Q100GDI.EXE /gbad

@@ -1,0 +1,3 @@
+; W95T list for run 12: copy T1's second boot, started by TSTRUNW (no console window: a DOS box
+; would be asked first): the caller as the only refuser of a shutdown.
+Q100ENDZ 0 LINE - OUT\BIN\Q100END.EXE /endlast
