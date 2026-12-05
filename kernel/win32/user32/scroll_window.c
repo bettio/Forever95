@@ -18,6 +18,8 @@
 #include "user32.h"
 
 #include "draw.h"
+#include "gdi32.h"
+#include "gdi32_internal.h"
 #include "gui_gateway.h"
 #include "gui_region.h"
 #include "process.h"
@@ -269,6 +271,86 @@ static uint32_t scroll_window(const GuiCall *call, DWORD hWnd, LONG dx, LONG dy,
     }
 
     return kind;
+}
+
+/* The pieces copied on the DC's own surface, the screen's or a memory DC's bitmap. */
+static void copy_dc_pieces(const GuiDc *dc, const GuiRegion *visible, const Pieces *pieces,
+                           int32_t dx, int32_t dy, RECT reach)
+{
+    GfxSurface *surface = user32_dc_surface(dc);
+
+    user32_dc_drawing(dc, reach);
+    if (surface == NULL) {
+        return;
+    }
+    user32_dc_begin(dc, visible);
+    for (uint32_t index = 0; index < pieces->count; index++) {
+        RECT source = gui_rect_offset(pieces->pieces[index], -dx, -dy);
+
+        gfx_copy_rect(surface, gfx_rect(source.left, source.top, source.right, source.bottom), dx,
+                      dy);
+    }
+    user32_dc_end(dc, visible, reach);
+}
+
+/*
+ * ScrollWindowEx's move on a DC: what the DC can reach of the scroll
+ * rectangle inside the clip rectangle moves by dx, dy, landing only inside
+ * the clip and where the DC draws; nothing is invalidated, and what the move
+ * left uncovered is answered in the DC's own coordinates. A NULL rectangle is
+ * the DC's whole reach (PROVISIONAL: Q100SDC).
+ */
+BOOL WINAPI u32_ScrollDC(DWORD hDC, LONG dx, LONG dy, const RECT *lprcScroll, const RECT *lprcClip,
+                         DWORD hrgnUpdate, RECT *lprcUpdate)
+{
+    GuiCall call;
+    BOOL done = FALSE;
+    RECT scroll;
+    RECT clip;
+
+    gui_gateway_enter(&call, GuiOpDraw);
+
+    GuiDc *dc = gdi32_own_dc(&call, hDC);
+    GuiRegion visible;
+
+    if (dc != NULL && read_rect(lprcScroll, &scroll) && read_rect(lprcClip, &clip) &&
+        user32_dc_visible(dc, dc->clip, &visible)) {
+        RECT scroll_screen = lprcScroll != NULL ? gui_dc_screen_rect(dc, scroll) : dc->clip;
+        RECT clip_screen = gui_rect_intersect(
+            lprcClip != NULL ? gui_dc_screen_rect(dc, clip) : dc->clip, dc->clip);
+        RECT source = gui_rect_intersect(scroll_screen, clip_screen);
+        static Pieces pieces;
+        GuiRegion uncovered;
+
+        landing_pieces(&visible, source, clip_screen, dx, dy, &pieces);
+        gui_region_init(&uncovered, source);
+        if (!pieces.overflowed) {
+            sort_pieces(&pieces, dx, dy);
+            copy_dc_pieces(dc, &visible, &pieces, dx, dy,
+                           gui_rect_union(source, gui_rect_offset(source, dx, dy)));
+            for (uint32_t index = 0; index < pieces.count; index++) {
+                gui_region_subtract(&uncovered, pieces.pieces[index]);
+            }
+        }
+
+        RECT bounds = gui_region_bounds(&uncovered);
+        RECT owed =
+            gui_rect_is_empty(bounds) ? (RECT) {0, 0, 0, 0} : gui_dc_logical_rect(dc, bounds);
+        RECT zero = gui_dc_logical_rect(dc, (RECT) {0, 0, 0, 0});
+        uint32_t region = user32_region_object(hrgnUpdate);
+
+        if (lprcUpdate != NULL) {
+            (void) process_copy_out(lprcUpdate, &owed, sizeof(owed));
+        }
+        if (region != 0 && user32_region_from_pieces(region, uncovered.rects, uncovered.count)) {
+            user32_region_offset(region, zero.left, zero.top);
+        }
+        done = TRUE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return done;
 }
 
 /* A region given is made what the scroll left to paint, in client coordinates. */

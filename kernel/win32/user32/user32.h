@@ -314,7 +314,17 @@ extern "C" {
     X(DefMDIChildProcA)                                                                            \
     X(TranslateMDISysAccel)                                                                        \
     X(GetClipboardFormatNameA)                                                                     \
-    X(PaintDesktop)
+    X(PaintDesktop)                                                                                \
+    X(CharToOemBuffA)                                                                              \
+    X(OemToCharBuffA)                                                                              \
+    X(GetMessageExtraInfo)                                                                         \
+    X(SetMessageExtraInfo)                                                                         \
+    X(UnregisterClassA)                                                                            \
+    X(ScrollDC)                                                                                    \
+    X(GetWindowWord)                                                                               \
+    X(SetWindowWord)                                                                               \
+    X(ActivateKeyboardLayout)                                                                      \
+    X(GetKeyboardLayoutList)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -607,6 +617,17 @@ BOOL WINAPI u32_SetCursorPos(LONG X, LONG Y);
 UINT WINAPI u32_RegisterClipboardFormatA(const char *lpszFormat);
 int WINAPI u32_GetClipboardFormatNameA(UINT format, char *lpszFormatName, int cchMaxCount);
 BOOL WINAPI u32_PaintDesktop(DWORD hdc);
+BOOL WINAPI u32_CharToOemBuffA(const char *lpszSrc, char *lpszDst, DWORD cchDstLength);
+BOOL WINAPI u32_OemToCharBuffA(const char *lpszSrc, char *lpszDst, DWORD cchDstLength);
+DWORD WINAPI u32_GetMessageExtraInfo(void);
+DWORD WINAPI u32_SetMessageExtraInfo(DWORD lParam);
+BOOL WINAPI u32_UnregisterClassA(const char *lpClassName, DWORD hInstance);
+BOOL WINAPI u32_ScrollDC(DWORD hDC, LONG dx, LONG dy, const RECT *lprcScroll, const RECT *lprcClip,
+                         DWORD hrgnUpdate, RECT *lprcUpdate);
+DWORD WINAPI u32_GetWindowWord(DWORD hWnd, LONG nIndex);
+DWORD WINAPI u32_SetWindowWord(DWORD hWnd, LONG nIndex, DWORD wNewWord);
+DWORD WINAPI u32_ActivateKeyboardLayout(DWORD hkl, DWORD Flags);
+LONG WINAPI u32_GetKeyboardLayoutList(LONG nBuff, DWORD *lpList);
 LONG WINAPI u32_SetScrollInfo(DWORD hWnd, LONG fnBar, const SCROLLINFO *lpsi, BOOL fRedraw);
 BOOL WINAPI u32_GetScrollInfo(DWORD hWnd, LONG fnBar, SCROLLINFO *lpsi);
 LONG WINAPI u32_SetScrollPos(DWORD hWnd, LONG nBar, LONG nPos, BOOL bRedraw);

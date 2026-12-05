@@ -137,6 +137,19 @@ GuiClass *gui_class_owned(GuiClassTable *table, uint32_t owner_pid, uint16_t ato
                           uint32_t instance);
 
 /**
+ * @brief The class the process itself registered under that name, or with no
+ *        name that atom, from that module: local or global, never another
+ *        module's or the system's
+ */
+const GuiClass *gui_class_registered(const GuiClassTable *table, uint32_t owner_pid,
+                                     const char *name, uint16_t atom, uint32_t instance);
+
+/**
+ * @brief Forget one class, @p entry being gui_class_registered's answer
+ */
+void gui_class_forget(GuiClassTable *table, const GuiClass *entry);
+
+/**
  * @brief Forget every class a process registered
  *
  * @return How many there were

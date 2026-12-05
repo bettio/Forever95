@@ -1,0 +1,21 @@
+LIBRARY USER32.dll
+EXPORTS
+RegisterClassA@4
+UnregisterClassA@8
+CreateWindowExA@48
+DestroyWindow@4
+DefWindowProcA@16
+PostMessageA@16
+PeekMessageA@20
+CharToOemBuffA@12
+OemToCharBuffA@12
+GetMessageExtraInfo@0
+SetMessageExtraInfo@4
+GetWindowWord@8
+SetWindowWord@12
+GetWindowLongA@8
+GetDC@4
+ReleaseDC@8
+ScrollDC@28
+ActivateKeyboardLayout@8
+GetKeyboardLayoutList@8

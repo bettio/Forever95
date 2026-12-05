@@ -327,7 +327,17 @@ extern "C" {
     X(DefMDIChildProcA, 16, 124)                                                                   \
     X(TranslateMDISysAccel, 8, 546)                                                                \
     X(GetClipboardFormatNameA, 12, 221)                                                            \
-    X(PaintDesktop, 4, 412)
+    X(PaintDesktop, 4, 412)                                                                        \
+    X(CharToOemBuffA, 12, 40)                                                                      \
+    X(OemToCharBuffA, 12, 400)                                                                     \
+    X(GetMessageExtraInfo, 0, 267)                                                                 \
+    X(SetMessageExtraInfo, 4, 487)                                                                 \
+    X(UnregisterClassA, 8, 554)                                                                    \
+    X(ScrollDC, 28, 444)                                                                           \
+    X(GetWindowWord, 8, 312)                                                                       \
+    X(SetWindowWord, 12, 516)                                                                      \
+    X(ActivateKeyboardLayout, 8, 1)                                                                \
+    X(GetKeyboardLayoutList, 8, 248)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

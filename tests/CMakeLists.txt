@@ -14037,6 +14037,37 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The USER32 calls RICHED32 and WordPad import: the OEM buffers, the
+    # message's extra information, UnregisterClassA, a window's words, ScrollDC
+    # and the keyboard layouts.
+    forever95_build_pe_fixture(
+        NAME app_gui_wordpad_user
+        SOURCE app_gui_wordpad_user.c
+        DEF kernel32_wordpad_user.def
+        LIBRARIES user32_wordpad_user.def gdi32_wordpad_user.def
+        PROFILE minimal
+        OUT_VARIABLE gui_wordpad_user_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.wordpad_user
+        ALSO_CPU 486
+        APP "${gui_wordpad_user_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.wordpad_user"
+            "CHECK: gui_wordpad_user_oem PASS"
+            "CHECK: gui_wordpad_user_extra PASS"
+            "CHECK: gui_wordpad_user_unregister PASS"
+            "CHECK: gui_wordpad_user_words PASS"
+            "CHECK: gui_wordpad_user_scroll PASS"
+            "CHECK: gui_wordpad_user_layouts PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # The window system's own loops hand what they take to a message filter:
     # a popup menu's, a message box's, a keyboard move's and IsDialogMessageA's.
     forever95_build_pe_fixture(

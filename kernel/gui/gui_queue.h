@@ -100,6 +100,11 @@ typedef struct GuiQueue
     /* Where the pointer was and when, for the last message the thread retrieved. */
     POINT last_pt;
     uint32_t last_time;
+    /*
+     * What GetMessageExtraInfo answers: what the last input message retrieved
+     * came with, or what SetMessageExtraInfo put there since.
+     */
+    uint32_t extra_info;
     /* Windows keeps one caret per message queue. */
     GuiCaret caret;
     /* And one cursor: what SetCursor set last, which GetCursor answers (Q37ICON setcursor). */

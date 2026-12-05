@@ -2100,6 +2100,66 @@ DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass)
     return atom;
 }
 
+#define ERROR_CLASS_DOES_NOT_EXIST 1411U
+#define ERROR_CLASS_HAS_WINDOWS 1412U
+
+static bool class_has_windows(uint32_t pid, const GuiClass *entry)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    uint32_t cursor = 0;
+    const GuiWindow *window;
+
+    while ((window = gui_window_next(windows, &cursor)) != NULL) {
+        if (window->owner_pid == pid && window->class_atom == entry->atom &&
+            window->class_instance == entry->instance) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/*
+ * A class of the caller's own goes once no window made from it is left: its
+ * name, ignoring case, or its atom, and the module that registered it. The
+ * system's classes, another module's and a class with windows stay
+ * (PROVISIONAL: Q100WORD).
+ */
+BOOL WINAPI u32_UnregisterClassA(const char *lpClassName, DWORD hInstance)
+{
+    GuiCall call;
+    char name[GUI_CLASS_NAME_SIZE];
+    const GuiClass *entry = NULL;
+    BOOL gone = FALSE;
+
+    gui_gateway_enter(&call, GuiOpRegisterClass);
+
+    GuiClassTable *table = &user32_desktop()->classes;
+
+    if (is_atom(lpClassName)) {
+        entry = gui_class_registered(table, call.context.pid, NULL,
+                                     (uint16_t) (uintptr_t) lpClassName, hInstance);
+    } else if (copy_name(name, sizeof(name), lpClassName)) {
+        entry = gui_class_registered(table, call.context.pid, name, 0, hInstance);
+    }
+
+    if (entry == NULL) {
+        thread_set_last_error(ERROR_CLASS_DOES_NOT_EXIST);
+    } else if (class_has_windows(call.context.pid, entry)) {
+        thread_set_last_error(ERROR_CLASS_HAS_WINDOWS);
+    } else {
+        if (entry->icon_small_made) {
+            user32_icon_forget(entry->icon_small);
+        }
+        gui_class_forget(table, entry);
+        gone = TRUE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return gone;
+}
+
 /* A structure of any other size is refused, the last error untouched (Q18RES). */
 DWORD WINAPI u32_RegisterClassExA(const WNDCLASSEXA *lpWndClass)
 {
@@ -5403,6 +5463,85 @@ DWORD WINAPI u32_SetWindowLongA(DWORD hWnd, LONG nIndex, DWORD dwNewLong)
         memcpy(&old, kept, sizeof(old));
         if (nIndex != GWL_HWNDPARENT) {
             memcpy(kept, &dwNewLong, sizeof(dwNewLong));
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return old;
+}
+
+#define GWW_HINSTANCE (-6)
+#define GWW_HWNDPARENT (-8)
+#define GWW_ID (-12)
+
+/*
+ * A word from an extra-bytes offset whose two bytes the class's cbWndExtra
+ * holds; the negative indices are the low words of the instance, the parent
+ * and the identifier (PROVISIONAL: Q100WORD).
+ */
+static uint8_t *window_word(GuiWindow *window, LONG index)
+{
+    switch (index) {
+    case GWW_HINSTANCE:
+        return (uint8_t *) &window->instance;
+    case GWW_HWNDPARENT:
+        return (uint8_t *) &window->parent;
+    case GWW_ID:
+        return (uint8_t *) &window->id;
+    default:
+        if (index >= 0 && (uint32_t) index + sizeof(uint16_t) <= window->extra_size) {
+            return &window->extra[index];
+        }
+        return NULL;
+    }
+}
+
+DWORD WINAPI u32_GetWindowWord(DWORD hWnd, LONG nIndex)
+{
+    GuiCall call;
+    uint16_t value = 0;
+
+    gui_gateway_enter(&call, GuiOpWindowLong);
+
+    GuiWindow *window = user32_window(hWnd);
+    uint8_t *kept = window != NULL ? window_word(window, nIndex) : NULL;
+
+    if (window == NULL) {
+        thread_set_last_error(ERROR_INVALID_WINDOW_HANDLE);
+    } else if (kept == NULL) {
+        thread_set_last_error(ERROR_INVALID_INDEX);
+    } else {
+        memcpy(&value, kept, sizeof(value));
+    }
+
+    gui_gateway_leave(&call);
+
+    return value;
+}
+
+/* SetWindowLongA's rules for a word: the caller's own windows, and no new parent. */
+DWORD WINAPI u32_SetWindowWord(DWORD hWnd, LONG nIndex, DWORD wNewWord)
+{
+    GuiCall call;
+    uint16_t old = 0;
+    uint16_t word = (uint16_t) wNewWord;
+
+    gui_gateway_enter(&call, GuiOpWindowLong);
+
+    GuiWindow *window = user32_window(hWnd);
+    uint8_t *kept = window != NULL ? window_word(window, nIndex) : NULL;
+
+    if (window == NULL) {
+        thread_set_last_error(ERROR_INVALID_WINDOW_HANDLE);
+    } else if (window->owner_pid != call.context.pid) {
+        thread_set_last_error(ERROR_ACCESS_DENIED);
+    } else if (kept == NULL) {
+        thread_set_last_error(ERROR_INVALID_INDEX);
+    } else {
+        memcpy(&old, kept, sizeof(old));
+        if (nIndex != GWW_HWNDPARENT) {
+            memcpy(kept, &word, sizeof(word));
         }
     }
 

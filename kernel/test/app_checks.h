@@ -1538,6 +1538,15 @@
 #define APP_GUI_ARC_POLYGON_REFUSED 0x0002
 #define APP_GUI_ARC_OWNER 0x0004
 
+/* gui.wordpad_user, one bit per check the program of RICHED32's and WordPad's USER32 calls makes.
+ */
+#define APP_GUI_WORDPAD_USER_OEM 0x0001
+#define APP_GUI_WORDPAD_USER_EXTRA 0x0002
+#define APP_GUI_WORDPAD_USER_UNREGISTER 0x0004
+#define APP_GUI_WORDPAD_USER_WORDS 0x0008
+#define APP_GUI_WORDPAD_USER_SCROLL 0x0010
+#define APP_GUI_WORDPAD_USER_LAYOUTS 0x0020
+
 /* gui.loop_filters, one bit per loop the filter program saw call its filter (C1, PROVISIONAL). */
 #define APP_GUI_LOOPS_MENU 0x0001
 #define APP_GUI_LOOPS_MESSAGE_BOX 0x0002

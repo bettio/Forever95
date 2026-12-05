@@ -402,6 +402,7 @@
 #define GUI_GRAY_SUITE "gui.gray"
 #define GUI_HIDE_RULES_SUITE "gui.hide_rules"
 #define GUI_ARC_SUITE "gui.arc"
+#define GUI_WORDPAD_USER_SUITE "gui.wordpad_user"
 #define GUI_LOOP_FILTERS_SUITE "gui.loop_filters"
 #define GUI_CONTROL_MESSAGES_SUITE "gui.control_messages"
 #define GUI_MENU_TIMERS_SUITE "gui.menu_timers"
@@ -9172,6 +9173,18 @@ static const StatusCheck gui_arc_checks[] = {
 
 #define GUI_ARC_CHECKS_LEN (sizeof(gui_arc_checks) / sizeof(gui_arc_checks[0]))
 
+static const StatusCheck gui_wordpad_user_checks[] = {
+    {"gui_wordpad_user_oem", APP_GUI_WORDPAD_USER_OEM},
+    {"gui_wordpad_user_extra", APP_GUI_WORDPAD_USER_EXTRA},
+    {"gui_wordpad_user_unregister", APP_GUI_WORDPAD_USER_UNREGISTER},
+    {"gui_wordpad_user_words", APP_GUI_WORDPAD_USER_WORDS},
+    {"gui_wordpad_user_scroll", APP_GUI_WORDPAD_USER_SCROLL},
+    {"gui_wordpad_user_layouts", APP_GUI_WORDPAD_USER_LAYOUTS},
+};
+
+#define GUI_WORDPAD_USER_CHECKS_LEN                                                                \
+    (sizeof(gui_wordpad_user_checks) / sizeof(gui_wordpad_user_checks[0]))
+
 static const StatusCheck gui_loop_filters_checks[] = {
     {"gui_loops_menu", APP_GUI_LOOPS_MENU},
     {"gui_loops_message_box", APP_GUI_LOOPS_MESSAGE_BOX},
@@ -11542,6 +11555,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_hide_rules_checks, GUI_HIDE_RULES_CHECKS_LEN);
     } else if (strcmp(name, GUI_ARC_SUITE) == 0) {
         run_gui_status_checks(context, gui_arc_checks, GUI_ARC_CHECKS_LEN);
+    } else if (strcmp(name, GUI_WORDPAD_USER_SUITE) == 0) {
+        run_gui_status_checks(context, gui_wordpad_user_checks, GUI_WORDPAD_USER_CHECKS_LEN);
     } else if (strcmp(name, GUI_LOOP_FILTERS_SUITE) == 0) {
         run_gui_status_checks(context, gui_loop_filters_checks, GUI_LOOP_FILTERS_CHECKS_LEN);
     } else if (strcmp(name, GUI_CONTROL_MESSAGES_SUITE) == 0) {

@@ -190,6 +190,49 @@ static void test_class_modules(void)
                 gui_class_find(&classes, PID_A, "SysListView32", 0)->wndproc == 0x7FE91000);
 }
 
+/*
+ * UnregisterClassA's class: the process's own, from the module named, by its
+ * name in any case or its atom; never another module's, another process's
+ * or the system's. Once forgotten, its slot and atom are free again.
+ */
+static void test_class_forget(void)
+{
+    GuiClass program = describe(0x401000);
+    GuiClass dll = describe(0x7FB01000);
+    GuiClass system = describe(0xBFF61000);
+
+    program.instance = 0x00400000;
+    dll.instance = 0x7FB00000;
+    memset(&classes, 0, sizeof(classes));
+
+    uint16_t atom = gui_class_register(&classes, PID_A, "RICHEDIT", &dll);
+
+    (void) gui_class_register(&classes, PID_A, "RICHEDIT", &program);
+    (void) gui_class_register(&classes, GUI_CLASS_SYSTEM, "BUTTON", &system);
+
+    const GuiClass *found = gui_class_registered(&classes, PID_A, "richedit", 0, 0x7FB00000);
+
+    host_expect("the module's own, by its name in another case",
+                found != NULL && found->wndproc == 0x7FB01000);
+    host_expect("by its atom too",
+                gui_class_registered(&classes, PID_A, NULL, atom, 0x7FB00000) == found);
+    host_expect("not from another module",
+                gui_class_registered(&classes, PID_A, "RICHEDIT", 0, 0x10000000) == NULL);
+    host_expect("not another process's",
+                gui_class_registered(&classes, PID_B, "RICHEDIT", 0, 0x7FB00000) == NULL);
+    host_expect("never the system's",
+                gui_class_registered(&classes, PID_A, "BUTTON", 0, 0xBFF60000) == NULL &&
+                    gui_class_registered(&classes, GUI_CLASS_SYSTEM, "BUTTON", 0, 0) == NULL);
+
+    gui_class_forget(&classes, found);
+    host_expect("forgotten, the module's is gone",
+                gui_class_registered(&classes, PID_A, "RICHEDIT", 0, 0x7FB00000) == NULL);
+    host_expect("and the program's stays",
+                gui_class_find(&classes, PID_A, "RICHEDIT", 0x00400000)->wndproc == 0x401000);
+    host_expect_u32("the module registers it again, under the same atom",
+                    gui_class_register(&classes, PID_A, "RICHEDIT", &dll), atom);
+}
+
 static void test_class_full(void)
 {
     GuiClass entry = describe(1);
@@ -993,6 +1036,7 @@ void test_gui_window(void)
     test_system_classes();
     test_unnamed_class();
     test_class_modules();
+    test_class_forget();
     test_class_full();
     test_window_handles();
     test_slot_reuse();

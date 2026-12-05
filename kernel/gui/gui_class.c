@@ -247,6 +247,35 @@ GuiClass *gui_class_owned(GuiClassTable *table, uint32_t owner_pid, uint16_t ato
     return first;
 }
 
+const GuiClass *gui_class_registered(const GuiClassTable *table, uint32_t owner_pid,
+                                     const char *name, uint16_t atom, uint32_t instance)
+{
+    ClassKey key = {name, atom};
+
+    if (owner_pid == GUI_CLASS_SYSTEM) {
+        return NULL;
+    }
+    for (uint32_t slot = 0; slot < GUI_CLASS_CAPACITY; slot++) {
+        const GuiClass *entry = &table->classes[slot];
+
+        if (entry->used && entry->owner_pid == owner_pid && entry->instance == instance &&
+            key_matches(entry, &key)) {
+            return entry;
+        }
+    }
+
+    return NULL;
+}
+
+void gui_class_forget(GuiClassTable *table, const GuiClass *entry)
+{
+    uint32_t slot = (uint32_t) (entry - table->classes);
+
+    if (slot < GUI_CLASS_CAPACITY) {
+        memset(&table->classes[slot], 0, sizeof(table->classes[slot]));
+    }
+}
+
 uint32_t gui_class_release_owner(GuiClassTable *table, uint32_t owner_pid)
 {
     uint32_t released = 0;

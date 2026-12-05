@@ -83,6 +83,38 @@ DWORD WINAPI u32_GetKeyboardLayout(DWORD idThread)
     return GUI_KEYBOARD_LAYOUT;
 }
 
+#define HKL_PREV 0U
+#define HKL_NEXT 1U
+
+/*
+ * The one layout is always the active one: activating it, or the next or the
+ * previous, answers it as the layout before; any other is refused with 0
+ * (PROVISIONAL: Q100NLS).
+ */
+DWORD WINAPI u32_ActivateKeyboardLayout(DWORD hkl, DWORD Flags)
+{
+    (void) Flags;
+
+    return hkl == HKL_PREV || hkl == HKL_NEXT || hkl == GUI_KEYBOARD_LAYOUT ? GUI_KEYBOARD_LAYOUT
+                                                                            : 0;
+}
+
+/* The one layout, or with no room for it, how many there are (PROVISIONAL: Q100NLS). */
+LONG WINAPI u32_GetKeyboardLayoutList(LONG nBuff, DWORD *lpList)
+{
+    DWORD layout = GUI_KEYBOARD_LAYOUT;
+
+    if (nBuff <= 0) {
+        return 1;
+    }
+    if (!process_copy_out(lpList, &layout, sizeof(layout))) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return 0;
+    }
+
+    return 1;
+}
+
 BOOL WINAPI u32_GetKeyboardLayoutNameA(char *pwszKLID)
 {
     if (!process_copy_out(pwszKLID, GUI_KEYBOARD_LAYOUT_NAME, LAYOUT_NAME_SIZE)) {

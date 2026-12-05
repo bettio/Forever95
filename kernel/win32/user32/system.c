@@ -167,6 +167,55 @@ BOOL WINAPI u32_OemToCharA(const char *lpszSrc, char *lpszDst)
     return convert_string(lpszSrc, lpszDst, codepage_oem_to_ansi, "OemToCharA");
 }
 
+/*
+ * The buffer calls convert exactly the count given, NULs and all, a byte
+ * read before its place is written; a buffer either cannot reach answers
+ * FALSE with ERROR_INVALID_PARAMETER, as the string calls answer (PROVISIONAL:
+ * Q100NLS).
+ */
+static BOOL convert_buffer(const char *lpszSrc, char *lpszDst, DWORD count,
+                           uint8_t (*table)(uint8_t))
+{
+    uint8_t window[OEM_WINDOW_SIZE];
+
+    if (lpszSrc == NULL || lpszDst == NULL) {
+        return FALSE;
+    }
+    if (count != 0 &&
+        (!process_user_readable(lpszSrc, count) || !process_user_writable(lpszDst, count))) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    for (uint32_t done = 0; done < count;) {
+        uint32_t chunk = count - done < OEM_WINDOW_SIZE ? count - done : OEM_WINDOW_SIZE;
+
+        if (!process_copy_in(window, lpszSrc + done, chunk)) {
+            thread_set_last_error(ERROR_INVALID_PARAMETER);
+            return FALSE;
+        }
+        for (uint32_t index = 0; index < chunk; index++) {
+            window[index] = table(window[index]);
+        }
+        if (!process_copy_out(lpszDst + done, window, chunk)) {
+            thread_set_last_error(ERROR_INVALID_PARAMETER);
+            return FALSE;
+        }
+        done += chunk;
+    }
+
+    return TRUE;
+}
+
+BOOL WINAPI u32_CharToOemBuffA(const char *lpszSrc, char *lpszDst, DWORD cchDstLength)
+{
+    return convert_buffer(lpszSrc, lpszDst, cchDstLength, codepage_ansi_to_oem);
+}
+
+BOOL WINAPI u32_OemToCharBuffA(const char *lpszSrc, char *lpszDst, DWORD cchDstLength)
+{
+    return convert_buffer(lpszSrc, lpszDst, cchDstLength, codepage_oem_to_ansi);
+}
+
 static BOOL convert_string(const char *lpszSrc, char *lpszDst, uint8_t (*table)(uint8_t),
                            const char *name)
 {

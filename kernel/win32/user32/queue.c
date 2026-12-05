@@ -1102,11 +1102,30 @@ uint32_t user32_dispatch(const GuiCall *call, const MSG *message)
     return result;
 }
 
-/* What GetMessagePos and GetMessageTime answer until the next message is retrieved. */
+/* WM_KEYFIRST to WM_KEYLAST, WM_MOUSEFIRST to WM_MOUSELAST, and the frame's mouse messages. */
+#define INPUT_KEY_LAST 0x0108U
+#define INPUT_FRAME_LAST 0x00A9U
+
+static bool is_input(uint32_t message)
+{
+    return (message >= WM_KEYDOWN && message <= INPUT_KEY_LAST) ||
+           (message >= WM_MOUSEMOVE && message <= WM_MBUTTONDBLCLK) ||
+           (message >= WM_NCMOUSEMOVE && message <= INPUT_FRAME_LAST);
+}
+
+/*
+ * What GetMessagePos and GetMessageTime answer until the next message is
+ * retrieved, and GetMessageExtraInfo until the next input message: the
+ * extra information keybd_event and mouse_event are given does not travel
+ * with their input here, so input leaves 0 (PROVISIONAL: Q100WORD).
+ */
 static void remember(GuiQueue *queue, const MSG *message)
 {
     queue->last_pt = message->pt;
     queue->last_time = message->time;
+    if (is_input(message->message)) {
+        queue->extra_info = 0;
+    }
 }
 
 LONG WINAPI u32_GetMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD wMsgFilterMax)
@@ -1476,6 +1495,44 @@ uint32_t user32_request_close(uint32_t pid)
     }
 
     return posted;
+}
+
+/* The value is the thread's, and the setter answers the one before (PROVISIONAL). */
+DWORD WINAPI u32_GetMessageExtraInfo(void)
+{
+    GuiCall call;
+    DWORD value = 0;
+
+    gui_gateway_enter(&call, GuiOpQueueStatus);
+
+    const GuiQueue *queue = caller_queue(&call, false);
+
+    if (queue != NULL) {
+        value = queue->extra_info;
+    }
+
+    gui_gateway_leave(&call);
+
+    return value;
+}
+
+DWORD WINAPI u32_SetMessageExtraInfo(DWORD lParam)
+{
+    GuiCall call;
+    DWORD old = 0;
+
+    gui_gateway_enter(&call, GuiOpQueueStatus);
+
+    GuiQueue *queue = caller_queue(&call, true);
+
+    if (queue != NULL) {
+        old = queue->extra_info;
+        queue->extra_info = lParam;
+    }
+
+    gui_gateway_leave(&call);
+
+    return old;
 }
 
 /* The pointer's screen position packed as two signed 16-bit halves, x low. */
