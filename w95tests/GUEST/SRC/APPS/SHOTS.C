@@ -332,6 +332,7 @@ typedef enum ShotsAct
     ShotsListText,
     ShotsKidText,
     ShotsShotWith,
+    ShotsPrinters,
     ShotsEnd
 } ShotsAct;
 
@@ -5177,6 +5178,40 @@ static void shots_no_printers(void)
     }
 }
 
+/*
+ * The printers a run 12 mode's program will find, traced before it starts: EnumPrintersA's
+ * count and WIN.INI's [windows] device=, the default printer. WordPad's Print Preview and Font
+ * box, and Paint's printing, take another path with a printer than without one, and copy B
+ * loses its printers only at the boot after /prune. Nothing is changed.
+ */
+static void shots_printer_state(void)
+{
+    HMODULE spool = LoadLibraryA("WINSPOOL.DRV");
+    ShotsEnumPrinters enum_printers =
+        spool != NULL ? (ShotsEnumPrinters) GetProcAddress(spool, "EnumPrintersA") : NULL;
+    char device[128];
+    DWORD needed = 0;
+    DWORD returned = 0;
+    BOOL listed = FALSE;
+    DWORD length;
+
+    if (enum_printers != NULL) {
+        listed = enum_printers(SHOTS_PRINTER_ENUM_LOCAL, NULL, 1, shots_printers,
+                               sizeof(shots_printers), &needed, &returned);
+    }
+    device[0] = '\0';
+    length = (DWORD) GetProfileStringA("windows", "device", "", device, sizeof(device));
+    probe_start("prn");
+    probe_u32("lib", (DWORD) (spool != NULL));
+    probe_u32("ep", (DWORD) (enum_printers != NULL));
+    probe_u32("ok", (DWORD) (listed != 0));
+    probe_u32("n", returned);
+    probe_u32("need", needed);
+    probe_u32("dlen", length);
+    probe_short_text("dev", device);
+    probe_end();
+}
+
 static void shots_drop_key(HKEY root, const char *path, const char *tag)
 {
     probe_start("keydrop");
@@ -7154,7 +7189,8 @@ static void shots_recent_keep(const ShotsEntry *entry)
 
 /*
  * The clipboard's text kept (entry->a 0), read and traced (1: its length, CRC and first 48
- * characters), or put back as kept (2), emptied if it held no text.
+ * characters), put back as kept (2), emptied if it held no text, or emptied whatever it held (3),
+ * so that a run 12 mode's Paste Special always starts from the same nothing.
  */
 static void shots_clip(const ShotsEntry *entry)
 {
@@ -7168,6 +7204,18 @@ static void shots_clip(const ShotsEntry *entry)
     int done = 0;
 
     text[0] = '\0';
+    if (entry->a == 3) {
+        if (OpenClipboard(shots_timer_window)) {
+            done = EmptyClipboard() != 0;
+            formats = (DWORD) CountClipboardFormats();
+            CloseClipboard();
+        }
+        probe_start("clipempty");
+        probe_u32("ok", (DWORD) done);
+        probe_u32("n", formats);
+        probe_end();
+        return;
+    }
     if (entry->a == 2) {
         if (shots_clip_kept && OpenClipboard(shots_timer_window)) {
             EmptyClipboard();
@@ -9847,6 +9895,9 @@ static int shots_run(const ShotsEntry *entry)
             return 1;
         case ShotsShotWith:
             shots_shot_with(entry);
+            return 1;
+        case ShotsPrinters:
+            shots_printer_state();
             return 1;
         case ShotsEnd:
         default:
