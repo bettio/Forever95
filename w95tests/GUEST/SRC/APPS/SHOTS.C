@@ -151,6 +151,8 @@
  *             and REGEDIT /e; Import and REGEDIT /s; the value editors; the binary
  *             editor and the value delete box; a rename onto a taken name and New
  *             String Value; Copy Key Name, and Find run to the registry's end.
+ *   /regdword (SHOTSR15, run 12): the DWORD editor in decimal with eleven nines typed, then
+ *             4294967296, each read and photographed before Enter, the value read back after.
  * Run 11's folder, Open box and bin modes, on copy B with SHOTSP2's fixtures under
  * C:\W95T\FIX11. Each drops Explorer's Streams first, so that its folders open as they would
  * the first time, and gives the folder window the bars a fresh one has; its scratch folders it
@@ -4522,6 +4524,67 @@ static const ShotsEntry shots_reg_find[] = {
     {ShotsFixtureDrop, NULL, NULL, 0, 0},
     {ShotsClip, NULL, NULL, 2, 0},
     {ShotsKeyRestore, SHOTS_REGEDIT_KEY, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * SHOTSR15: the DWORD editor in decimal with a number past 4294967295 typed, its edit read
+ * (WM_GETTEXT) and photographed before Enter, then what Enter left: eleven nines first (run
+ * 11's R41 was taken after Enter only), then 4294967296, one past the largest DWORD. The
+ * values read back say what was kept. Its settings tree is kept whole and put back once it
+ * has exited.
+ */
+static const ShotsEntry shots_reg_decimal[] = {
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsTreeSave, SHOTS_REGEDIT_KEY, NULL, 1, 0},
+    {ShotsFixture, NULL, NULL, 0, 0},
+    {ShotsLaunch, SHOTS_REGEDIT_EXE, "RegEdit_RegEdit", 0, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsSize, NULL, NULL, 560, 380},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_HOME, 1},
+    {ShotsKey, NULL, NULL, VK_LEFT, 1},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsTree, "My Computer", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_DOWN, 2},
+    {ShotsTree, "HKEY_CURRENT_USER", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsType, "W95TREG", NULL, 0, 0},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsTree, "W95TREG", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_TAB, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsType, "D", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsWaitFor, "#32770", NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'D'},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsType, "99999999999", NULL, 0, 0},
+    {ShotsKidText, "#32770", "Edit", 1001, 0},
+    {ShotsShotWith, "RG01", "nines_typed", 0x3F, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsBoxText, NULL, "RG01", 0, 0},
+    {ShotsKeyShow, "W95TREG", "nines", 0, 0},
+    {ShotsType, "D", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsWaitFor, "#32770", NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'D'},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsType, "4294967296", NULL, 0, 0},
+    {ShotsShotWith, "RG02", "edge_typed", 0x3F, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsBoxText, NULL, "RG02", 0, 0},
+    {ShotsKeyShow, "W95TREG", "edge", 0, 0},
+    {ShotsFront, NULL, NULL, 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsFixtureDrop, NULL, NULL, 0, 0},
+    {ShotsTreeRestore, SHOTS_REGEDIT_KEY, NULL, 0, 0},
     {ShotsEnd, NULL, NULL, 0, 0},
 };
 
@@ -11532,6 +11595,9 @@ void w95t_entry(void)
     } else if (probe_has_argument("/regfind")) {
         id = "SHOTSR11";
         shots_script = shots_reg_find;
+    } else if (probe_has_argument("/regdword")) {
+        id = "SHOTSR15";
+        shots_script = shots_reg_decimal;
     } else if (probe_has_argument("/paintmenus")) {
         id = "SHOTSPA";
         shots_script = shots_paint_menus;
