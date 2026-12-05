@@ -8442,6 +8442,40 @@ if(FOREVER95_GUI)
                 "FAIL_REASON:"
                 "PANIC:"
                 "USER_EXCEPTION:")
+
+        # WordPad's boxes that only answer: Page Setup, Print and Print Preview
+        # with no printer, Options, Insert Object, About, Help Topics; then Exit
+        # with a change made, its prompt answered No.
+        forever95_add_qemu_test(
+            NAME gui.wordpad_boxes
+            APP "${gui_wordpad_use_fixture}"
+            ARGS "/boxes"
+            SYSTEM c_drive
+            LIBRARIES "${wordpad_disk}"
+            TIMEOUT 300
+            LABELS "gui;wordpad;ole;local;component"
+            EXPECT
+                "TEST_BEGIN: gui.wordpad_boxes"
+                "CHECK: wordpad_started PASS"
+                "CHECK: boxes_page_setup PASS"
+                "CHECK: boxes_print PASS"
+                "CHECK: boxes_options PASS"
+                "CHECK: boxes_insert_object PASS"
+                "CHECK: boxes_about_help PASS"
+                "CHECK: boxes_exit PASS"
+                "CHECK: wordpad_closed PASS"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "DLL_STUB:"
+                "K32_UNIMPLEMENTED:"
+                "FAIL_REASON:"
+                "PANIC:"
+                "USER_EXCEPTION:")
     endif()
 
     # Init starts SHELL.EXE as its shell; Shut Down..., chosen from its Start

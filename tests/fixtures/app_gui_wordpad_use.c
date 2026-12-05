@@ -26,7 +26,10 @@
  *   /drag    a line's word selected and dragged with the mouse before the
  *            line above it;
  *   /paste   Edit's Paste Special, Windows 95's OLEDLG box, after a Copy:
- *            the formats it offers, cancelled.
+ *            the formats it offers, cancelled;
+ *   /boxes   Page Setup, Print and Print Preview with no printer, Options,
+ *            Insert Object, About and Help Topics, each answered, then Exit
+ *            with a change made and its prompt.
  * It reports through its exit status (ADR-029).
  */
 
@@ -207,6 +210,17 @@ __declspec(dllimport) int __stdcall GetDateFormatA(unsigned long Locale, unsigne
 #define ID_EDIT_FIND 57636
 #define ID_EDIT_REPLACE 57641
 #define ID_EDIT_PASTE_SPECIAL 57639
+#define ID_FILE_PRINT 57607
+#define ID_FILE_PRINT_PREVIEW 57608
+#define ID_FILE_PAGE_SETUP 32771
+#define ID_APP_EXIT 57665
+#define ID_VIEW_OPTIONS 32776
+#define ID_INSERT_OBJECT 57856
+#define ID_HELP_TOPICS 57666
+#define ID_APP_ABOUT 57664
+
+/* The box our COMDLG32 answers a print with when no printer is the default, titled by its owner. */
+#define NO_PRINTER "Document - WordPad"
 #define ID_INSERT_DATE_TIME 32778
 #define ID_FORMAT_BULLET 32777
 #define ID_FORMAT_PARAGRAPH 32780
@@ -839,6 +853,51 @@ static void use_paste(void)
     }
 }
 
+/* A box a command opens, there, answered with @p button, and WordPad still up after it. */
+static int answers(unsigned int id, const char *title, unsigned int button)
+{
+    command(id);
+
+    return press(box(title), button) && IsWindowVisible(wordpad);
+}
+
+/*
+ * /boxes: the boxes that only answer. With no printer, Page Setup says so
+ * first and then shows WordPad's own margins; Print and Print Preview say so
+ * and do nothing more. Options is MFC 3.0's own property sheet, a window of
+ * its own class, Insert Object Windows 95's OLEDLG box, About and Help
+ * Topics our SHELL32's and USER32's.
+ * Last, Exit with a change made asks to save it, answered No.
+ */
+static void use_boxes(void)
+{
+    if (answers(ID_FILE_PAGE_SETUP, NO_PRINTER, IDOK) && press(box("Page Setup"), IDCANCEL)) {
+        checks |= APP_WORDPAD_BOXES_PAGE_SETUP;
+    }
+    if (answers(ID_FILE_PRINT, NO_PRINTER, IDOK) &&
+        answers(ID_FILE_PRINT_PREVIEW, NO_PRINTER, IDOK)) {
+        checks |= APP_WORDPAD_BOXES_PRINT;
+    }
+    command(ID_VIEW_OPTIONS);
+    if (press(wait_window(0, "Options", ASK_MS), IDCANCEL) && IsWindowVisible(wordpad)) {
+        checks |= APP_WORDPAD_BOXES_OPTIONS;
+    }
+    if (answers(ID_INSERT_OBJECT, "Insert Object", IDCANCEL)) {
+        checks |= APP_WORDPAD_BOXES_INSERT_OBJECT;
+    }
+    if (answers(ID_APP_ABOUT, "About WordPad", IDOK) && answers(ID_HELP_TOPICS, "Help", IDOK)) {
+        checks |= APP_WORDPAD_BOXES_ABOUT_HELP;
+    }
+    type("x");
+    if (text_is("x", TEXT_MS)) {
+        command(ID_APP_EXIT);
+        if (press(box("WordPad"), IDNO)) {
+            checks |= APP_WORDPAD_BOXES_EXIT;
+            wordpad = 0;
+        }
+    }
+}
+
 /* WordPad up from its folder on C:, untitled, its view a RICHEDIT window. */
 static int start(PROCESS_INFORMATION *started)
 {
@@ -910,6 +969,8 @@ void mainCRTStartup(void)
         use_drag();
     } else if (role_is("/paste")) {
         use_paste();
+    } else if (role_is("/boxes")) {
+        use_boxes();
     } else {
         pump(SETTLE_MS);
     }
