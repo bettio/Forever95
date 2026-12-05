@@ -31,7 +31,8 @@
  * units take their average), the X's width and its left bearing as TextOutA
  * draws it alone at x 0 (xw, xb), the twelve W's width, the height, and
  * GetDialogBaseUnits once. Then each set of stops is sent to l1, l2 and l3
- * alike and each box is read back as a "tab" line: LB_SETTABSTOPS' answer,
+ * alike, in a child process of its own that builds window m and its boxes
+ * afresh, and each box is read back as a "tab" line: LB_SETTABSTOPS' answer,
  * the first and last ink column of r0 (s0, e0: where the X lands with no
  * tab, the text's start plus xb) and the last ink column of every other row
  * (e1 to e7: its X's right edge, whatever text came before it). The sets:
@@ -42,8 +43,12 @@
  *   font  l2 alone: one stop of 20 set in its own face, then Courier given
  *   it by WM_SETFONT (converted when set, or when drawn?).
  * l4's line says what LB_SETTABSTOPS answers without the style and where its
- * tab and X are drawn (runs of ink in r1). Ink is anything but COLOR_WINDOW,
- * read from one BitBlt of each box's client. About 6 s.
+ * tab and X are drawn (runs of ink in r1); the font change and l4 have a
+ * child each too. A "kid" line gives each child's exit code (0xFFFFFFFF: it
+ * faulted) and whether it had to be ended: on run 12's first try the set
+ * after zero ended the whole program that way, all the sets then sharing
+ * the same three boxes. Ink is anything but COLOR_WINDOW, read from one BitBlt
+ * of each box's client. About 15 s.
  */
 
 #include "PROBEPX.H"
@@ -60,6 +65,8 @@
 #define TAB_LETTERS "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 #define TAB_WIDE "WWWWWWWWWWWW"
 #define TAB_SYSTIMER 0x0118
+#define TAB_KID "/tabk"
+#define TAB_KID_MS 8000UL
 
 /* Newer than the VC++ 2.0 headers. */
 #ifndef DEFAULT_GUI_FONT
@@ -100,6 +107,10 @@ static const TabSet tab_sets[] = {
 };
 
 #define TAB_SETS (sizeof(tab_sets) / sizeof(tab_sets[0]))
+/* A child's role: one of the sets, then the font change, then l4. */
+#define TAB_ROLE_FONT TAB_SETS
+#define TAB_ROLE_PLAIN (TAB_SETS + 1)
+#define TAB_ROLES (TAB_SETS + 2)
 
 /* One box's grab: its client in a DIB section, bottom-up rows. */
 typedef struct TabGrab
@@ -386,32 +397,22 @@ static void tab_fill(HWND list, DWORD rows)
     }
 }
 
-static void tab_sets_run(void)
+static void tab_set_run(const TabSet *set)
 {
-    DWORD set;
+    long answers[TAB_LISTS];
     DWORD index;
 
-    for (set = 0; set < TAB_SETS; set++) {
-        long answers[TAB_LISTS];
-
-        if (tab_late(tab_sets[set].name)) {
-            break;
+    probe_phase(set->name);
+    for (index = 0; index < TAB_LISTS; index++) {
+        answers[index] = tab_lists[index] != NULL ? tab_send_stops(tab_lists[index], set) : -9;
+        if (tab_lists[index] != NULL) {
+            tab_redraw(tab_lists[index]);
         }
-        probe_phase(tab_sets[set].name);
-        for (index = 0; index < TAB_LISTS; index++) {
-            answers[index] = tab_lists[index] != NULL
-                                 ? tab_send_stops(tab_lists[index], &tab_sets[set])
-                                 : -9;
-            if (tab_lists[index] != NULL) {
-                tab_redraw(tab_lists[index]);
-            }
-        }
-        tab_pump(TAB_PAINT_MS);
-        for (index = 0; index < TAB_LISTS; index++) {
-            if (tab_lists[index] != NULL) {
-                tab_read(tab_lists[index], tab_list_names[index], tab_sets[set].name,
-                         answers[index]);
-            }
+    }
+    tab_pump(TAB_PAINT_MS);
+    for (index = 0; index < TAB_LISTS; index++) {
+        if (tab_lists[index] != NULL) {
+            tab_read(tab_lists[index], tab_list_names[index], set->name, answers[index]);
         }
     }
 }
@@ -498,22 +499,12 @@ static LRESULT CALLBACK tab_proc(HWND window, UINT message, WPARAM wparam, LPARA
     return DefWindowProcA(window, message, wparam, lparam);
 }
 
-void w95t_entry(void)
+/* Window m and its four boxes, filled, each in its face, m in front; answers whether m was
+ * made. The parent and every child build the same. */
+static int tab_build(void)
 {
     WNDCLASSA wc;
     DWORD index;
-    DWORD units;
-
-    probe_no_fault_box();
-    probe_begin(TAB_ID);
-    probe_in_init(TAB_ID);
-    tab_instance = GetModuleHandleA(NULL);
-    tab_started = GetTickCount();
-    probe_env("start");
-    probe_in_park();
-    for (index = 0; index < TAB_BIG; index++) {
-        tab_stops_long[index] = (int) (4 * (index + 1));
-    }
 
     probe_zero(&wc, sizeof(wc));
     wc.lpfnWndProc = tab_proc;
@@ -529,30 +520,125 @@ void w95t_entry(void)
     tab_m = CreateWindowExA(0, TAB_CLASS, "Q100TABS", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 10, 10, 620,
                             440, NULL, NULL, tab_instance, NULL);
     probe_check(tab_m != NULL, "window");
+    if (tab_m == NULL) {
+        return 0;
+    }
+    probe_name_window(tab_m, "m");
+    tab_lists[0] = tab_make(5, 5, 132, LBS_USETABSTOPS, "l1");
+    tab_lists[1] = tab_make(5, 142, 108, LBS_USETABSTOPS, "l2");
+    tab_lists[2] = tab_make(5, 255, 108, LBS_USETABSTOPS, "l3");
+    tab_plain = tab_make(5, 368, 36, 0, "l4");
+    if (tab_lists[1] != NULL) {
+        SendMessageA(tab_lists[1], WM_SETFONT, (WPARAM) GetStockObject(DEFAULT_GUI_FONT), FALSE);
+    }
+    if (tab_lists[2] != NULL && tab_courier != NULL) {
+        SendMessageA(tab_lists[2], WM_SETFONT, (WPARAM) tab_courier, FALSE);
+    }
+    for (index = 0; index < TAB_LISTS; index++) {
+        if (tab_lists[index] != NULL) {
+            tab_fill(tab_lists[index], TAB_ROWS);
+        }
+    }
+    if (tab_plain != NULL) {
+        tab_fill(tab_plain, 2);
+    }
+    SetForegroundWindow(tab_m);
+    SetFocus(tab_m);
+    tab_pump(300);
+    return 1;
+}
+
+static void tab_unbuild(void)
+{
     if (tab_m != NULL) {
-        probe_name_window(tab_m, "m");
-        tab_lists[0] = tab_make(5, 5, 132, LBS_USETABSTOPS, "l1");
-        tab_lists[1] = tab_make(5, 142, 108, LBS_USETABSTOPS, "l2");
-        tab_lists[2] = tab_make(5, 255, 108, LBS_USETABSTOPS, "l3");
-        tab_plain = tab_make(5, 368, 36, 0, "l4");
-        if (tab_lists[1] != NULL) {
-            SendMessageA(tab_lists[1], WM_SETFONT, (WPARAM) GetStockObject(DEFAULT_GUI_FONT),
-                         FALSE);
+        DestroyWindow(tab_m);
+        tab_m = NULL;
+    }
+    tab_pump(100);
+    if (tab_courier != NULL) {
+        DeleteObject(tab_courier);
+        tab_courier = NULL;
+    }
+}
+
+/* A child: its one role on boxes of its own, then its end (1: no window m). */
+static void tab_kid(DWORD role)
+{
+    probe_begin(TAB_ID);
+    tab_started = GetTickCount();
+    if (!tab_build()) {
+        ExitProcess(1);
+    }
+    if (role < TAB_SETS) {
+        tab_set_run(&tab_sets[role]);
+    } else if (role == TAB_ROLE_FONT) {
+        tab_font_change();
+    } else if (role == TAB_ROLE_PLAIN) {
+        tab_plain_run();
+    }
+    tab_unbuild();
+    ExitProcess(0);
+}
+
+/* Each role in a child, one at a time; a child still there after TAB_KID_MS is ended. */
+static void tab_kids_run(void)
+{
+    PROCESS_INFORMATION process;
+    char arguments[32];
+    const char *name;
+    DWORD role;
+    DWORD code;
+    int killed;
+    BOOL spawned;
+
+    for (role = 0; role < TAB_ROLES; role++) {
+        name = role < TAB_SETS ? tab_sets[role].name : (role == TAB_ROLE_FONT ? "font" : "plain");
+        if (tab_late(name)) {
+            break;
         }
-        if (tab_lists[2] != NULL && tab_courier != NULL) {
-            SendMessageA(tab_lists[2], WM_SETFONT, (WPARAM) tab_courier, FALSE);
-        }
-        for (index = 0; index < TAB_LISTS; index++) {
-            if (tab_lists[index] != NULL) {
-                tab_fill(tab_lists[index], TAB_ROWS);
+        lstrcpyA(arguments, TAB_KID " ");
+        probe_format_hex(arguments, (DWORD) lstrlenA(arguments), role);
+        code = 0;
+        killed = 0;
+        spawned = probe_spawn_self(arguments, &process);
+        if (spawned) {
+            if (WaitForSingleObject(process.hProcess, TAB_KID_MS) != WAIT_OBJECT_0) {
+                TerminateProcess(process.hProcess, 0xDEAD);
+                WaitForSingleObject(process.hProcess, 3000);
+                killed = 1;
             }
+            GetExitCodeProcess(process.hProcess, &code);
+            CloseHandle(process.hThread);
+            CloseHandle(process.hProcess);
         }
-        if (tab_plain != NULL) {
-            tab_fill(tab_plain, 2);
-        }
-        SetForegroundWindow(tab_m);
-        SetFocus(tab_m);
-        tab_pump(300);
+        probe_start("kid");
+        probe_str("c", name);
+        probe_u32("spawned", (DWORD) spawned);
+        probe_hex("code", code);
+        probe_u32("killed", (DWORD) killed);
+        probe_end();
+    }
+}
+
+void w95t_entry(void)
+{
+    DWORD index;
+    DWORD units;
+
+    probe_no_fault_box();
+    tab_instance = GetModuleHandleA(NULL);
+    for (index = 0; index < TAB_BIG; index++) {
+        tab_stops_long[index] = (int) (4 * (index + 1));
+    }
+    if (probe_has_argument(TAB_KID)) {
+        tab_kid(probe_argument_hex(TAB_KID));
+    }
+    probe_begin(TAB_ID);
+    probe_in_init(TAB_ID);
+    tab_started = GetTickCount();
+    probe_env("start");
+    probe_in_park();
+    if (tab_build()) {
         units = (DWORD) GetDialogBaseUnits();
         probe_start("dbu");
         probe_u32("x", LOWORD(units));
@@ -565,18 +651,12 @@ void w95t_entry(void)
                 tab_font_line(tab_list_names[index], tab_font_of(tab_lists[index]));
             }
         }
-        tab_sets_run();
-        tab_font_change();
-        tab_plain_run();
+        /* The children's boxes take m's place on the screen: m goes first. */
+        tab_unbuild();
+        tab_kids_run();
     }
     probe_phase("end_m");
     probe_env("end");
-    if (tab_m != NULL) {
-        DestroyWindow(tab_m);
-    }
-    tab_pump(100);
-    if (tab_courier != NULL) {
-        DeleteObject(tab_courier);
-    }
+    tab_unbuild();
     probe_finish();
 }
