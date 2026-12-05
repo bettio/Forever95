@@ -14,7 +14,11 @@
  * as a compiler's __try builds them, so the dispatch measured is KERNEL32's
  * own and nothing of a runtime stands between. MFC's C++ throws go through
  * the same RaiseException, dispatch and RtlUnwind (Q100CXX holds the
- * compiler's own frames). One entry, Q100SEH:
+ * compiler's own frames). One entry, Q100SEH, every part of it in a child of
+ * its own (/q100ek N), which writes its own lines while this program waits;
+ * the three phases first, each child then saying whether the chain at FS:[0]
+ * is as it found it (on a rehearsal of run 12's list the whole program ended
+ * in a fault in search, when the phases still ran in it):
  *
  *   - rec: the record and the CONTEXT a handler is handed for RaiseException
  *     with known registers and two arguments, and where the call goes on when
@@ -26,8 +30,7 @@
  *     and going on in its own function: each handler's call, with the code
  *     and the flags it was handed, RtlUnwind's EAX, how RtlUnwind came back
  *     (a return, or a jump to TargetIp), and the record's flags after it;
- *   - kid: each case below in a child of its own (/q100ek N), which writes its
- *     own lines while this program waits, and ends:
+ *   - kid: each case below, ending:
  *       1 the flags RaiseException keeps (0x12345678, all but
  *         NONCONTINUABLE, UNWINDING alone);
  *       2 a noncontinuable exception continued: what the next frame gets;
@@ -112,7 +115,10 @@
 #define Q100E_KID_TOPM1 19
 #define Q100E_KID_TOP0 20
 #define Q100E_KID_UEF 21
-#define Q100E_KID_LAST 21
+#define Q100E_KID_REC 22
+#define Q100E_KID_SEARCH 23
+#define Q100E_KID_ORDER 24
+#define Q100E_KIDS 24
 
 /* A top-level filter's three answers. */
 #define Q100E_FILTER_EXECUTE 1L
@@ -1150,6 +1156,18 @@ static LONG WINAPI q100e_quiet_filter(EXCEPTION_POINTERS *pointers)
 }
 
 /* A child: one case, its own lines, its own end; it never writes a verdict. */
+/* One of the three phases, in a child: whether the chain is as it found it afterwards. */
+static void q100e_kid_phase(const char *name, void (*phase)(void))
+{
+    Q100EFrame *head = q100e_head();
+
+    phase();
+    probe_start("chain");
+    probe_str("c", name);
+    probe_u32("kept", (DWORD) (q100e_head() == head));
+    probe_end();
+}
+
 static void q100e_kid(DWORD role)
 {
     Q100ESetFilter set_filter =
@@ -1158,7 +1176,7 @@ static void q100e_kid(DWORD role)
 
     probe_begin(Q100E_ID);
     SetErrorMode(SEM_NOGPFAULTERRORBOX | SEM_FAILCRITICALERRORS);
-    if (set_filter != NULL && role < Q100E_KID_TOP1) {
+    if (set_filter != NULL && (role < Q100E_KID_TOP1 || role >= Q100E_KID_REC)) {
         set_filter(q100e_quiet_filter);
     }
     probe_start("kidc");
@@ -1222,15 +1240,34 @@ static void q100e_kid(DWORD role)
     case Q100E_KID_UEF:
         q100e_kid_uef();
         break;
+    case Q100E_KID_REC:
+        q100e_kid_phase("rec", q100e_rec_phase);
+        break;
+    case Q100E_KID_SEARCH:
+        q100e_kid_phase("search", q100e_search_phase);
+        break;
+    case Q100E_KID_ORDER:
+        q100e_kid_phase("order", q100e_order_phase);
+        break;
     default:
         ExitProcess(Q100E_CODE | 0xEF);
     }
     ExitProcess(Q100E_CODE | role);
 }
 
+/* The phases first, then the cases in their numbers' order. */
+static const DWORD q100e_kid_order[Q100E_KIDS] = {
+    Q100E_KID_REC,    Q100E_KID_SEARCH,  Q100E_KID_ORDER,    Q100E_KID_FLAGS,  Q100E_KID_STUCK,
+    Q100E_KID_ARGS,   Q100E_KID_DISP2,   Q100E_KID_DISP3,    Q100E_KID_DISP7,  Q100E_KID_NESTED,
+    Q100E_KID_DIRECT, Q100E_KID_EXIT,    Q100E_KID_END,      Q100E_KID_STATIC, Q100E_KID_ODDFRAME,
+    Q100E_KID_AVWRITE, Q100E_KID_AVREAD, Q100E_KID_DIVIDE,   Q100E_KID_INT3,   Q100E_KID_UD2,
+    Q100E_KID_TOP1,   Q100E_KID_TOPM1,   Q100E_KID_TOP0,     Q100E_KID_UEF,
+};
+
 static void q100e_kids_phase(void)
 {
     PROCESS_INFORMATION process;
+    DWORD index;
     char arguments[32];
     DWORD role;
     DWORD code;
@@ -1238,7 +1275,8 @@ static void q100e_kids_phase(void)
     BOOL spawned;
 
     probe_phase("kid");
-    for (role = 1; role <= Q100E_KID_LAST; role++) {
+    for (index = 0; index < Q100E_KIDS; index++) {
+        role = q100e_kid_order[index];
         if (GetTickCount() - q100e_started >= Q100E_LATE_MS) {
             probe_start("late");
             probe_u32("role", role);
@@ -1296,10 +1334,6 @@ void w95t_entry(void)
     probe_end();
     probe_check(q100e_raise != NULL && q100e_rtl_unwind != NULL, "RaiseException and RtlUnwind");
     if (q100e_raise != NULL && q100e_rtl_unwind != NULL) {
-        q100e_rec_phase();
-        q100e_search_phase();
-        q100e_order_phase();
-        probe_check(q100e_head() == head, "chain kept");
         q100e_kids_phase();
     }
     probe_env("end");
