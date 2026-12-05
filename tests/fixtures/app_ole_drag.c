@@ -79,6 +79,21 @@ __declspec(dllimport) long __stdcall RevokeDragDrop(void *hwnd);
 __declspec(dllimport) long __stdcall DoDragDrop(void *pDataObj, void *pDropSource,
                                                 unsigned long dwOKEffects, unsigned long *pdwEffect);
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
+__declspec(dllimport) int __stdcall CreateProcessA(const char *lpApplicationName,
+                                                   char *lpCommandLine, void *lpProcessAttributes,
+                                                   void *lpThreadAttributes, int bInheritHandles,
+                                                   unsigned long dwCreationFlags,
+                                                   void *lpEnvironment,
+                                                   const char *lpCurrentDirectory,
+                                                   void *lpStartupInfo,
+                                                   void *lpProcessInformation);
+__declspec(dllimport) int __stdcall GetExitCodeProcess(void *hProcess, unsigned long *lpExitCode);
+__declspec(dllimport) const char *__stdcall GetCommandLineA(void);
+__declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName,
+                                                 const char *lpWindowName);
+__declspec(dllimport) int __stdcall IsWindow(void *hWnd);
+__declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
+                                                 long lParam);
 __declspec(dllimport) void *__stdcall CreateThread(void *lpThreadAttributes,
                                                   unsigned long dwStackSize, void *lpStartAddress,
                                                   void *lpParameter, unsigned long dwCreationFlags,
@@ -108,6 +123,7 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
 __declspec(dllimport) short __stdcall GetKeyState(int nVirtKey);
 
 #define WS_POPUP 0x80000000UL
+#define WM_CLOSE 0x0010
 #define WS_VISIBLE 0x10000000UL
 #define WS_BORDER 0x00800000UL
 #define WM_LBUTTONDOWN 0x0201
@@ -134,6 +150,8 @@ __declspec(dllimport) short __stdcall GetKeyState(int nVirtKey);
 #define TARGET_X 380
 #define NOWHERE_X 260
 #define MIDDLE_Y 90
+/* The window of a second copy of this program, below the target. */
+#define OTHER_Y 300
 
 static unsigned long checks;
 
@@ -265,16 +283,17 @@ static unsigned long __stdcall hand(void *parameter)
 {
     (void) parameter;
     Sleep(300);
-    pointer_to(plan == 3 ? NOWHERE_X : TARGET_X - 10, MIDDLE_Y, 0);
+    pointer_to(plan == 3 ? NOWHERE_X : TARGET_X - 10, plan == 4 ? OTHER_Y : MIDDLE_Y, 0);
     Sleep(200);
-    pointer_to(plan == 3 ? NOWHERE_X : TARGET_X, MIDDLE_Y, 0);
+    pointer_to(plan == 3 ? NOWHERE_X : TARGET_X, plan == 4 ? OTHER_Y : MIDDLE_Y, 0);
     Sleep(300);
     if (plan == 2) {
         keybd_event(VK_ESCAPE, 0x01, 0, 0);
         keybd_event(VK_ESCAPE, 0x01, KEYEVENTF_KEYUP, 0);
         Sleep(300);
     }
-    pointer_to(plan == 3 ? NOWHERE_X : TARGET_X, MIDDLE_Y, MOUSEEVENTF_LEFTUP);
+    pointer_to(plan == 3 ? NOWHERE_X : TARGET_X, plan == 4 ? OTHER_Y : MIDDLE_Y,
+               MOUSEEVENTF_LEFTUP);
 
     return 0;
 }
@@ -323,6 +342,92 @@ static long drag(int how, unsigned long *effect)
     return answer;
 }
 
+/* Whether the command line holds @p word: this program's second copy says so. */
+static int asked(const char *word)
+{
+    const char *line;
+
+    for (line = GetCommandLineA(); *line != 0; line++) {
+        const char *at = line;
+        const char *want = word;
+
+        while (*want != 0 && *at == *want) {
+            at++;
+            want++;
+        }
+        if (*want == 0) {
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+/*
+ * The second copy: a window below the target, with this copy's own drop
+ * target registered on it, served until the first copy closes it; it ends
+ * with how often its target was told anything.
+ */
+static void serve_other(void)
+{
+    void *window = CreateWindowExA(0, "F95_DRAG", "other", WS_POPUP | WS_VISIBLE | WS_BORDER,
+                                   TARGET_X - 60, OTHER_Y - 40, 120, 80, 0, 0,
+                                   GetModuleHandleA(0), 0);
+    MSG message;
+
+    if (window == 0 || RegisterDragDrop(window, &target) != S_OK) {
+        ExitProcess(99);
+    }
+    while (IsWindow(window)) {
+        while (PeekMessageA(&message, 0, 0, 0, PM_REMOVE)) {
+            DispatchMessageA(&message);
+        }
+        Sleep(20);
+    }
+    OleUninitialize();
+    ExitProcess((unsigned int) (entered + left + dropped));
+}
+
+/*
+ * A drag let go over the second copy's window: its target is another
+ * process's, so neither copy's target is told anything and nothing drops.
+ */
+static int other_right(void)
+{
+    static char command[] = "APP.EXE /other";
+    unsigned long startup[17] = {68};
+    void *started[4] = {0, 0, 0, 0};
+    unsigned long effect = 7;
+    unsigned long code = 1;
+    void *other = 0;
+    long answer;
+    int round;
+    int right;
+
+    if (!CreateProcessA("C:\\APP.EXE", command, 0, 0, 0, 0, 0, 0, startup, started)) {
+        return 0;
+    }
+    for (round = 0; round < 250 && other == 0; round++) {
+        other = FindWindowA("F95_DRAG", "other");
+        Sleep(20);
+    }
+    entered = 0;
+    left = 0;
+    dropped = 0;
+    answer = drag(4, &effect);
+    right = other != 0 && answer == DRAGDROP_S_DROP && effect == DROPEFFECT_NONE &&
+            entered == 0 && dropped == 0;
+    if (other != 0) {
+        PostMessageA(other, WM_CLOSE, 0, 0);
+    }
+    right = right && WaitForSingleObject(started[0], 5000) == 0 &&
+            GetExitCodeProcess(started[0], &code) && code == 0;
+    CloseHandle(started[1]);
+    CloseHandle(started[0]);
+
+    return right;
+}
+
 void mainCRTStartup(void)
 {
     WNDCLASSA window_class;
@@ -343,6 +448,9 @@ void mainCRTStartup(void)
     window_class.lpszMenuName = 0;
     window_class.lpszClassName = "F95_DRAG";
     RegisterClassA(&window_class);
+    if (asked("/other")) {
+        serve_other();
+    }
     source_window = CreateWindowExA(0, "F95_DRAG", "source", WS_POPUP | WS_VISIBLE | WS_BORDER,
                                     SOURCE_X - 60, MIDDLE_Y - 40, 120, 80, 0, 0,
                                     GetModuleHandleA(0), 0);
@@ -374,6 +482,10 @@ void mainCRTStartup(void)
     answer = drag(3, &effect);
     if (answer == DRAGDROP_S_DROP && effect == DROPEFFECT_NONE && entered == 0 && dropped == 1) {
         checks |= APP_OLE_DRAG_NOWHERE;
+    }
+
+    if (other_right()) {
+        checks |= APP_OLE_DRAG_OTHER;
     }
 
     RevokeDragDrop(target_window);

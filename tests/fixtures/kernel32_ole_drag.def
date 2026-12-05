@@ -6,3 +6,6 @@ CreateThread@24
 WaitForSingleObject@8
 CloseHandle@4
 Sleep@4
+CreateProcessA@40
+GetExitCodeProcess@8
+GetCommandLineA@0

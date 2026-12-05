@@ -3632,6 +3632,7 @@ static void run_ole_drag_checks(const SuiteContext *context)
         {"drag_dropped", APP_OLE_DRAG_DROPPED},
         {"drag_cancelled", APP_OLE_DRAG_CANCELLED},
         {"drag_nowhere", APP_OLE_DRAG_NOWHERE},
+        {"drag_other", APP_OLE_DRAG_OTHER},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));

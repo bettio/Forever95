@@ -9,6 +9,8 @@ PostMessageA@16
 PeekMessageA@20
 CharToOemBuffA@12
 OemToCharBuffA@12
+ShowWindow@8
+keybd_event@16
 GetMessageExtraInfo@0
 SetMessageExtraInfo@4
 GetWindowWord@8

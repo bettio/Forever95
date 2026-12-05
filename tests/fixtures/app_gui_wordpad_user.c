@@ -72,6 +72,9 @@ __declspec(dllimport) int __stdcall CharToOemBuffA(const char *lpszSrc, char *lp
                                                    unsigned long cchDstLength);
 __declspec(dllimport) int __stdcall OemToCharBuffA(const char *lpszSrc, char *lpszDst,
                                                    unsigned long cchDstLength);
+__declspec(dllimport) int __stdcall ShowWindow(void *hWnd, int nCmdShow);
+__declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned char bScan,
+                                                 unsigned long dwFlags, unsigned long dwExtraInfo);
 __declspec(dllimport) long __stdcall GetMessageExtraInfo(void);
 __declspec(dllimport) long __stdcall SetMessageExtraInfo(long lParam);
 __declspec(dllimport) unsigned short __stdcall GetWindowWord(void *hWnd, int nIndex);
@@ -99,6 +102,11 @@ __declspec(dllimport) int __stdcall GetRgnBox(void *hrgn, RECT *lprc);
 
 #define WS_CHILD 0x40000000UL
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
+#define SW_SHOW 5
+#define WM_KEYDOWN 0x0100
+#define WM_KEYUP 0x0101
+#define VK_SHIFT 0x10
+#define KEYEVENTF_KEYUP 0x0002UL
 #define WM_USER 0x0400
 #define PM_REMOVE 1
 #define GWW_ID (-12)
@@ -146,7 +154,10 @@ static int oem_right(void)
     return right && !CharToOemBuffA(0, oem, 1) && !OemToCharBuffA(oem, 0, 1);
 }
 
-/* The queue keeps the value; a posted message leaves it, input carries its own. */
+/*
+ * The queue keeps the value; a posted message leaves it, input carries its
+ * own: none for a key keybd_event typed into the window, which has the focus.
+ */
 static int extra_right(void *window)
 {
     MSG message;
@@ -157,6 +168,12 @@ static int extra_right(void *window)
     PostMessageA(window, WM_USER, 0, 0);
     right = right && PeekMessageA(&message, window, WM_USER, WM_USER, PM_REMOVE) &&
             GetMessageExtraInfo() == 7;
+    keybd_event(VK_SHIFT, 0, 0, 0);
+    right = right && PeekMessageA(&message, window, WM_KEYDOWN, WM_KEYDOWN, PM_REMOVE) &&
+            GetMessageExtraInfo() == 0;
+    keybd_event(VK_SHIFT, 0, KEYEVENTF_KEYUP, 0);
+    while (PeekMessageA(&message, window, WM_KEYDOWN, WM_KEYUP, PM_REMOVE)) {
+    }
     SetMessageExtraInfo(0);
 
     return right;
@@ -283,6 +300,7 @@ void mainCRTStartup(void)
     if (oem_right()) {
         checks |= APP_GUI_WORDPAD_USER_OEM;
     }
+    (void) ShowWindow(window, SW_SHOW);
     if (extra_right(window)) {
         checks |= APP_GUI_WORDPAD_USER_EXTRA;
     }

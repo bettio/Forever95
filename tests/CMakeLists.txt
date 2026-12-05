@@ -12281,7 +12281,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CPU_EXCEPTION:")
 
     # ADR-258: a drag within one process through our OLE32.DLL's DoDragDrop,
-    # the mouse moved and let go by a second thread while it runs.
+    # the mouse moved and let go by a second thread while it runs; let go over
+    # a second copy's window, whose target is another process's, nothing drops.
     forever95_build_pe_fixture(
         NAME app_ole_drag
         SOURCE app_ole_drag.c
@@ -12300,6 +12301,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: drag_dropped PASS"
             "CHECK: drag_cancelled PASS"
             "CHECK: drag_nowhere PASS"
+            "CHECK: drag_other PASS"
             "TEST_RESULT: PASS"
         REJECT
             "PE_ERROR:"

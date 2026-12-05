@@ -9,3 +9,6 @@ DispatchMessageA@4
 mouse_event@20
 keybd_event@16
 GetKeyState@4
+FindWindowA@8
+IsWindow@4
+PostMessageA@16

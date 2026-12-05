@@ -300,13 +300,14 @@ static void canvas_close(void *canvas, void *bitmap)
     DeleteObject(bitmap);
 }
 
-/* Red "Hello", transparent, in a 16-pixel font at (2,2). */
+/* Red text, transparent, in a 16-pixel font: "Hello" by TextOutA at (2,2), "Hi" by ExtTextOutA at (44,2). */
 static void draw_hello(void *dc, void *font)
 {
     SetBkMode(dc, TRANSPARENT);
     SelectObject(dc, font);
     SetTextColor(dc, RED);
     TextOutA(dc, 2, 2, "Hello", 5);
+    ExtTextOutA(dc, 44, 2, 0, 0, "Hi", 2, 0);
 }
 
 static int same_canvases(void *a, void *b, int *inked)

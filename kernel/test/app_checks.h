@@ -195,6 +195,7 @@
 #define APP_OLE_DRAG_DROPPED 0x0001
 #define APP_OLE_DRAG_CANCELLED 0x0002
 #define APP_OLE_DRAG_NOWHERE 0x0004
+#define APP_OLE_DRAG_OTHER 0x0008
 
 /* ole.automation: our OLEAUT32.DLL's BSTRs, VARIANTs and error objects (ADR-251). */
 #define APP_OLE_AUTO_BSTR 0x0001
