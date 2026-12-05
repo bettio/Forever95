@@ -44,10 +44,10 @@
  *   Q100DDE (/dde3): XTYP_XACT_COMPLETE's hData, as a value, for REQUEST,
  *     POKE, ADVSTART, ADVSTOP and EXECUTE made with TIMEOUT_ASYNC, and for
  *     an EXECUTE and a POKE the server refuses and an EXECUTE it answers
- *     busy; DdeGetLastError after each, and DdeGetData on the value after;
- *     then DdeInitializeA again with CBF_SKIP_DISCONNECTS with no error left
- *     pending, and with one a failing DdeGetData left: which of the two the
- *     0x4006 Q97DDE2 read after its re-initialisation was.
+ *     busy; DdeGetLastError after each; then DdeInitializeA again with
+ *     CBF_SKIP_DISCONNECTS with no error left pending, and with one a
+ *     DdeGetData on no handle left: which of the two the 0x4006 Q97DDE2 read
+ *     after its re-initialisation was.
  *
  * Every send that crosses to another process comes from a child, as run 9's
  * Q91SEND died inside its own send. Children never write a line: they leave
@@ -1740,9 +1740,8 @@ static DdeSeen dde_seen[DDE_CALLS];
 static DWORD dde_seen_count;
 static DWORD dde_id;
 static DWORD dde_xid;
-/* The transaction in flight, and the last completion value that was no REQUEST's data. */
+/* The transaction in flight. */
 static UINT dde_type;
-static DWORD dde_bad;
 static HSZ dde_service;
 static HSZ dde_topic;
 static HSZ dde_item;
@@ -1962,9 +1961,10 @@ static void dde_pump(DWORD ms)
 }
 
 /*
- * One transaction with TIMEOUT_ASYNC; then the callback's calls, the error
- * left after them, and DdeGetData tried on the completion's hData after the
- * callback has returned, with the error it leaves.
+ * One transaction with TIMEOUT_ASYNC; then the callback's calls and the error
+ * left after them. The completion's hData is only traced: Windows 95 hands a
+ * POKE's completion a data handle, and DdeGetData on it once the callback has
+ * returned faulted the caller.
  */
 static void dde_xact(const char *tag, HCONV conversation, UINT type, const char *data)
 {
@@ -1975,8 +1975,6 @@ static void dde_xact(const char *tag, HCONV conversation, UINT type, const char 
     UINT error;
     UINT after;
     DWORD index;
-    DWORD completed = 0;
-    char buffer[16];
 
     if (send_late(tag)) {
         return;
@@ -2013,27 +2011,12 @@ static void dde_xact(const char *tag, HCONV conversation, UINT type, const char 
             probe_str("tx", seen->text);
         }
         probe_end();
-        if (seen->type == XTYP_XACT_COMPLETE) {
-            completed = seen->data;
-        }
     }
     probe_start("xe");
     probe_str("c", tag);
     probe_u32("n", dde_seen_count);
     probe_hex("e1", after);
     probe_end();
-    if (completed > 1 && type != XTYP_REQUEST) {
-        DWORD got;
-
-        dde_bad = completed;
-        buffer[0] = '\0';
-        got = dde.get_data((HDDEDATA) completed, (LPBYTE) buffer, sizeof(buffer) - 1, 0);
-        probe_start("xg");
-        probe_str("c", tag);
-        probe_hex("gd", got);
-        probe_hex("e2", dde.last_error(dde_id));
-        probe_end();
-    }
 }
 
 static void dde_reinit(const char *tag, DWORD flags)
@@ -2063,10 +2046,10 @@ static void dde_reinits(void)
     probe_end();
     dde_reinit("skip", APPCMD_CLIENTONLY | CBF_SKIP_DISCONNECTS);
     dde_reinit("back", APPCMD_CLIENTONLY);
-    /* A value DdeGetData is known to refuse cleanly: a completion's, else none. */
-    got = dde.get_data((HDDEDATA) dde_bad, buffer, sizeof(buffer), 0);
+    /* No handle: a completion's, after its callback, faulted Windows 95's caller. */
+    got = dde.get_data((HDDEDATA) 0, buffer, sizeof(buffer), 0);
     probe_start("bogus");
-    probe_str("v", dde_bad != 0 ? "xact" : "null");
+    probe_str("v", "null");
     probe_hex("gd", got);
     probe_end();
     dde_reinit("skip2", APPCMD_CLIENTONLY | CBF_SKIP_DISCONNECTS);
