@@ -295,6 +295,12 @@
 #define APP_GUI_END_OWNER_ACTIVE 0x0002
 #define APP_GUI_END_OWNER_BOX 0x0004
 
+/* gui.wordpad_*: Windows 95's WordPad from C:, over RICHED32 and Windows 95's OLEDLG (ADR-256). */
+#define APP_WORDPAD_STARTED 0x0001
+#define APP_WORDPAD_UNTITLED 0x0002
+#define APP_WORDPAD_EDITOR 0x0004
+#define APP_WORDPAD_CLOSED 0x0008
+
 /* gui.mspaint_start: Windows 95's Paint from C:, over our OLE DLLs (ADR-251). */
 #define APP_MSPAINT_STARTED 0x0001
 #define APP_MSPAINT_UNTITLED 0x0002

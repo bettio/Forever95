@@ -31,6 +31,9 @@ forever95_report_tools()
 # The GUI is optional from its first line of code: a serial build must never
 # depend on it.
 option(FOREVER95_GUI "Build the GUI subsystem into both kernels" OFF)
+# The MFC programs' OLEDLG.DLL: Windows 95's from local/, or ours (ADR-256).
+option(FOREVER95_OWN_OLEDLG "Give the MFC programs our own OLEDLG.DLL rather than Windows 95's"
+       OFF)
 message(STATUS "Forever95 GUI: ${FOREVER95_GUI}")
 
 # -march=i386 keeps the generated code inside the 80386 instruction set, and

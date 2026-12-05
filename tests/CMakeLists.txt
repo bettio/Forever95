@@ -7516,17 +7516,37 @@ if(FOREVER95_GUI)
         "8a6ba8b4eb27f3f4072ce8b98718597700c8843921886a0d18e4746ed1f5e37d")
     forever95_local_binary(mspaint_msvcrt20 "sys/MSVCRT20.DLL"
         "4b3b86420b99341d00b2e55c6273f54e40595978c0c671c8d2f9430a075634ee")
+    # The MFC programs get Windows 95's OLEDLG.DLL as it is; ours stays built and
+    # tested, the one to grow into its replacement (ADR-256).
+    if(FOREVER95_OWN_OLEDLG)
+        set(mfc_oledlg "${FOREVER95_OLEDLG_LIBRARY}")
+    else()
+        forever95_local_binary(mfc_oledlg "sys/OLEDLG.DLL"
+            "df573d03764e85f4ebc138e26599b7619eeb7515b8f05ef4ff4a630257632ef4")
+    endif()
     set(mspaint_ready FALSE)
     if(mspaint_exe AND mfc30_dll AND mfco30_dll AND mfcans32_dll AND mfcuia32_dll AND
-       mspaint_msvcrt20)
+       mspaint_msvcrt20 AND mfc_oledlg)
         set(mspaint_ready TRUE)
         # What Paint loads from C:\WINDOWS\SYSTEM, COMDLG32.DLL apart: every GUI
         # boot carries that one as the built-in library (ADR-252).
         set(mspaint_libraries
             "${mfc30_dll}" "${mfco30_dll}" "${mfcans32_dll}" "${mfcuia32_dll}"
             "${mspaint_msvcrt20}" "${FOREVER95_OLE32_LIBRARY}" "${FOREVER95_OLEAUT32_LIBRARY}"
-            "${FOREVER95_OLEDLG_LIBRARY}" "${FOREVER95_WINSPOOL_LIBRARY}")
+            "${mfc_oledlg}" "${FOREVER95_WINSPOOL_LIBRARY}")
         set(mspaint_system_files ${mspaint_libraries} "${FOREVER95_COMDLG32_LIBRARY}")
+    endif()
+
+    # Windows 95's WordPad over its own RICHED32.DLL and Paint's DLLs (ADR-256).
+    forever95_local_binary(wordpad_exe "apps/WORDPAD.EXE"
+        "75d4bf611b107df98b7ee3d15755e0b5baa10534fb5e2ac2babed05c608193ea")
+    forever95_local_binary(riched32_dll "sys/RICHED32.DLL"
+        "73d1bc415994d52c0b0f6f98f7571ac83a624b466093f730fdd80ef2020819bd")
+    set(wordpad_ready FALSE)
+    if(mspaint_ready AND wordpad_exe AND riched32_dll)
+        set(wordpad_ready TRUE)
+        set(wordpad_libraries ${mspaint_libraries} "${riched32_dll}")
+        set(wordpad_system_files ${wordpad_libraries} "${FOREVER95_COMDLG32_LIBRARY}")
     endif()
 
     # Windows 95's Paint over MFC 3.0's DLLs and our OLE DLLs, every one a
@@ -7536,6 +7556,15 @@ if(FOREVER95_GUI)
             NAME hand.mspaint
             APP "${mspaint_exe}"
             LIBRARIES ${mspaint_libraries}
+            INIT)
+    endif()
+
+    # Windows 95's WordPad, its DLLs modules as Paint's are (local copies only).
+    if(wordpad_ready)
+        forever95_add_hand_image(
+            NAME hand.wordpad
+            APP "${wordpad_exe}"
+            LIBRARIES ${wordpad_libraries}
             INIT)
     endif()
 
@@ -7610,6 +7639,15 @@ if(FOREVER95_GUI)
             string(APPEND shell_disk_entries "file WINDOWS\\SYSTEM\\${library_name} ${library}\n")
             list(APPEND shell_disk_files "${library}")
         endforeach()
+    endif()
+    # WordPad beside Paint, its shortcut with theirs, RICHED32.DLL in SYSTEM.
+    if(wordpad_ready)
+        string(APPEND shell_links "link \"${programs_folder}\\Accessories\\WordPad.lnk\" "
+            "\"Program Files\\Accessories\\WORDPAD.EXE\"\n")
+        string(APPEND shell_disk_entries
+            "file \"Program Files\\Accessories\\WORDPAD.EXE\" ${wordpad_exe}\n"
+            "file WINDOWS\\SYSTEM\\RICHED32.DLL ${riched32_dll}\n")
+        list(APPEND shell_disk_files "${wordpad_exe}" "${riched32_dll}")
     endif()
     if(gallery_comctl32)
         string(APPEND shell_links
@@ -8142,6 +8180,70 @@ if(FOREVER95_GUI)
                 "CHECK: wallpaper_kept PASS"
                 "CHECK: wallpaper_centred PASS"
                 "CHECK: mspaint_closed PASS"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "DLL_STUB:"
+                "K32_UNIMPLEMENTED:"
+                "FAIL_REASON:"
+                "PANIC:"
+                "USER_EXCEPTION:")
+    endif()
+
+    if(wordpad_ready)
+        string(CONCAT wordpad_disk_entries
+            "dir \"Program Files\"\n"
+            "dir \"Program Files\\Accessories\"\n"
+            "file \"Program Files\\Accessories\\WORDPAD.EXE\" ${wordpad_exe}\n"
+            "dir WINDOWS\ndir WINDOWS\\SYSTEM\ndir WINDOWS\\TEMP\n"
+            "file README.TXT ${CMAKE_CURRENT_SOURCE_DIR}/disks/hand_readme.txt\n")
+        foreach(system_file IN LISTS wordpad_system_files)
+            get_filename_component(system_name "${system_file}" NAME)
+            string(TOUPPER "${system_name}" system_name)
+            string(APPEND wordpad_disk_entries
+                "file WINDOWS\\SYSTEM\\${system_name} ${system_file}\n")
+        endforeach()
+        file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/disks/wordpad.txt" "${wordpad_disk_entries}")
+        forever95_build_disk(
+            NAME wordpad
+            MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/wordpad.txt"
+            FILES "${wordpad_exe}" ${wordpad_system_files}
+                "${CMAKE_CURRENT_SOURCE_DIR}/disks/hand_readme.txt"
+            OUT_VARIABLE wordpad_disk)
+
+        # WordPad used with keys, its menus and its boxes, each role's results
+        # read back from the files it saves on C: (ADR-256).
+        forever95_build_pe_fixture(
+            NAME app_gui_wordpad_use
+            SOURCE app_gui_wordpad_use.c
+            DEF kernel32_gui_wordpad_use.def
+            LIBRARIES user32_gui_wordpad_use.def
+            PROFILE minimal
+            GUI
+            OUT_VARIABLE gui_wordpad_use_fixture)
+        forever95_add_qemu_test(
+            NAME gui.wordpad_start
+            APP "${gui_wordpad_use_fixture}"
+            ARGS "/start"
+            SYSTEM c_drive
+            LIBRARIES "${wordpad_disk}"
+            TIMEOUT 240
+            LABELS "gui;wordpad;ole;local;component"
+            EXPECT
+                "TEST_BEGIN: gui.wordpad_start"
+                "COMPONENT: fat ready"
+                "CHECK: volume_offered PASS"
+                "LOADED: C:\\PROGRAM FILES\\ACCESSORIES\\WORDPAD.EXE"
+                "LOADED: C:\\WINDOWS\\SYSTEM\\RICHED32.DLL"
+                "LOADED: C:\\WINDOWS\\SYSTEM\\OLEDLG.DLL"
+                "CHECK: wordpad_started PASS"
+                "CHECK: wordpad_untitled PASS"
+                "CHECK: wordpad_editor PASS"
+                "CHECK: wordpad_closed PASS"
                 "CHECK: volume_after_run PASS"
                 "CHECK: files_closed PASS"
                 "CHECK: volumes_released PASS"

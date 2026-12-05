@@ -257,6 +257,7 @@
 #define GUI_DIB_RLE_SUITE "gui.dib_rle"
 #define GUI_END_DIALOG_OWNER_SUITE "gui.end_dialog_owner"
 #define GUI_MSPAINT_START_SUITE "gui.mspaint_start"
+#define GUI_WORDPAD_START_SUITE "gui.wordpad_start"
 #define USER_END_SESSION_SUITE "user.end_session"
 #define GUI_SHELL_EXECUTE_SUITE "gui.shell_execute"
 #define GUI_FOLDER_KEYS_SUITE "gui.folder_keys"
@@ -4820,6 +4821,20 @@ static void run_gui_wallpaper_checks(const SuiteContext *context)
 
     run_volume_checks(context, wallpaper_checks,
                       sizeof(wallpaper_checks) / sizeof(wallpaper_checks[0]), 2, false);
+}
+
+/* Windows 95's WordPad started from C: with its RICHEDIT view, and closed again (ADR-256). */
+static void run_gui_wordpad_start_checks(const SuiteContext *context)
+{
+    static const AppCheck wordpad_checks[] = {
+        {"wordpad_started", APP_WORDPAD_STARTED},
+        {"wordpad_untitled", APP_WORDPAD_UNTITLED},
+        {"wordpad_editor", APP_WORDPAD_EDITOR},
+        {"wordpad_closed", APP_WORDPAD_CLOSED},
+    };
+
+    run_volume_checks(context, wordpad_checks, sizeof(wordpad_checks) / sizeof(wordpad_checks[0]),
+                      2, false);
 }
 
 /* Windows 95's Paint started from C: and closed again (ADR-251). */
@@ -11415,6 +11430,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_dib_rle_checks(context);
     } else if (strcmp(name, GUI_END_DIALOG_OWNER_SUITE) == 0) {
         run_gui_end_dialog_owner_checks(context);
+    } else if (strcmp(name, GUI_WORDPAD_START_SUITE) == 0) {
+        run_gui_wordpad_start_checks(context);
     } else if (strcmp(name, GUI_MSPAINT_START_SUITE) == 0) {
         run_gui_mspaint_start_checks(context);
     } else if (strcmp(name, GUI_SHELL_EXECUTE_SUITE) == 0) {
