@@ -442,6 +442,24 @@ static uint32_t on_char(const GuiCall *call, uint32_t hwnd, uint32_t character)
     return 0;
 }
 
+static uint32_t on_set_selection(const GuiCall *call, uint32_t hwnd, uint32_t start, uint32_t end);
+
+/*
+ * The caret moved by a key to @p index: with Shift held the selection runs
+ * from its anchor to there, as EM_SETSEL would set it, else the caret stands
+ * alone (Win32's documentation; PROVISIONAL: Q100ESEL).
+ */
+static void move_caret(const GuiCall *call, uint32_t hwnd, uint32_t index, bool extend)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (extend && window != NULL) {
+        (void) on_set_selection(call, hwnd, window->edit_anchor, index);
+    } else {
+        place_caret(call, hwnd, index);
+    }
+}
+
 static uint32_t on_key_down(const GuiCall *call, uint32_t hwnd, uint32_t key)
 {
     GuiWindow *window = user32_window(hwnd);
@@ -452,35 +470,44 @@ static uint32_t on_key_down(const GuiCall *call, uint32_t hwnd, uint32_t key)
 
     uint32_t length = text_length(window);
     uint32_t caret = window->edit_caret;
+    bool shift = key_down(VK_SHIFT);
 
     switch (key) {
     case VK_LEFT:
-        place_caret(call, hwnd,
-                    has_selection(window) ? selection_start(window)
-                    : caret > 0           ? caret - 1
-                                          : 0);
+        if (shift) {
+            move_caret(call, hwnd, caret > 0 ? caret - 1 : 0, true);
+        } else {
+            place_caret(call, hwnd,
+                        has_selection(window) ? selection_start(window)
+                        : caret > 0           ? caret - 1
+                                              : 0);
+        }
         break;
     case VK_RIGHT:
-        place_caret(call, hwnd,
-                    has_selection(window) ? selection_end(window)
-                    : caret < length      ? caret + 1
-                                          : length);
+        if (shift) {
+            move_caret(call, hwnd, caret < length ? caret + 1 : length, true);
+        } else {
+            place_caret(call, hwnd,
+                        has_selection(window) ? selection_end(window)
+                        : caret < length      ? caret + 1
+                                              : length);
+        }
         break;
     case VK_HOME:
-        place_caret(call, hwnd, 0);
+        move_caret(call, hwnd, 0, shift);
         break;
     case VK_END:
-        place_caret(call, hwnd, length);
+        move_caret(call, hwnd, length, shift);
         break;
     case VK_DELETE:
-        if (key_down(VK_SHIFT)) {
+        if (shift) {
             cut(call, hwnd);
         } else if (delete_range(window, caret, caret + 1)) {
             changed(call, hwnd);
         }
         break;
     case VK_INSERT:
-        if (key_down(VK_SHIFT)) {
+        if (shift) {
             paste(call, hwnd);
         } else if (key_down(VK_CONTROL)) {
             (void) copy(call, hwnd);

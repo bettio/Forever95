@@ -194,7 +194,6 @@ __declspec(dllimport) int __stdcall GetDateFormatA(unsigned long Locale, unsigne
 #define LB_GETTEXT 0x0189
 #define LB_GETTEXTLEN 0x018A
 #define CB_GETCOUNT 0x0146
-#define CB_SETEDITSEL 0x0142
 #define LB_SETCURSEL 0x0186
 #define GENERIC_READ 0x80000000UL
 #define FILE_SHARE_READ 0x00000001UL
@@ -927,7 +926,10 @@ static void enter_in(void *combo, const char *text)
     pointer_to(x, y, 0);
     pointer_to(x, y, MOUSEEVENTF_LEFTDOWN);
     pointer_to(x, y, MOUSEEVENTF_LEFTUP);
-    (void) SendMessageA(combo, CB_SETEDITSEL, 0, (long) 0xFFFF0000UL);
+    key(VK_HOME);
+    keybd_event(VK_SHIFT, 0, 0, 0);
+    key(VK_END);
+    keybd_event(VK_SHIFT, 0, KEYEVENTF_KEYUP, 0);
     type(text);
     key(VK_RETURN);
     pump(SETTLE_MS);

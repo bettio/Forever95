@@ -1,0 +1,172 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: this is a Windows program, not kernel code. It is built by a
+ * different compiler for a different target and keeps the Windows spelling of
+ * the API it calls.
+ *
+ * A single-line edit selected with the keys: Home then Shift+End selects
+ * all of "hello", Shift+Left gives one back, Right alone ends at the
+ * selection's end, Shift+Home selects back to the start from there, and a
+ * letter typed replaces what is selected. It reports through its exit
+ * status (ADR-029).
+ */
+
+#include "app_checks.h"
+
+typedef struct
+{
+    unsigned long style;
+    void *lpfnWndProc;
+    int cbClsExtra;
+    int cbWndExtra;
+    void *hInstance;
+    void *hIcon;
+    void *hCursor;
+    void *hbrBackground;
+    const char *lpszMenuName;
+    const char *lpszClassName;
+} WNDCLASSA;
+
+typedef struct
+{
+    void *hwnd;
+    unsigned int message;
+    unsigned int wParam;
+    long lParam;
+    unsigned long time;
+    long x;
+    long y;
+} MSG;
+
+__declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
+__declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
+__declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
+__declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
+                                                     const char *lpClassName,
+                                                     const char *lpWindowName,
+                                                     unsigned long dwStyle, int X, int Y,
+                                                     int nWidth, int nHeight, void *hWndParent,
+                                                     void *hMenu, void *hInstance, void *lpParam);
+__declspec(dllimport) int __stdcall ShowWindow(void *hWnd, int nCmdShow);
+__declspec(dllimport) int __stdcall UpdateWindow(void *hWnd);
+__declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg,
+                                                   unsigned int wParam, long lParam);
+__declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
+                                                 long lParam);
+__declspec(dllimport) void *__stdcall SetFocus(void *hWnd);
+__declspec(dllimport) int __stdcall PeekMessageA(MSG *lpMsg, void *hWnd, unsigned int min,
+                                                 unsigned int max, unsigned int remove);
+__declspec(dllimport) int __stdcall TranslateMessage(const MSG *lpMsg);
+__declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
+__declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned char bScan,
+                                                 unsigned long dwFlags, unsigned long dwExtraInfo);
+__declspec(dllimport) int __stdcall GetWindowTextA(void *hWnd, char *lpString, int nMaxCount);
+
+#define WS_OVERLAPPEDWINDOW 0x00CF0000UL
+#define WS_CHILD 0x40000000UL
+#define WS_VISIBLE 0x10000000UL
+#define WS_BORDER 0x00800000UL
+#define ES_AUTOHSCROLL 0x0080UL
+#define SW_SHOW 5
+#define PM_REMOVE 0x0001
+#define WM_SETTEXT 0x000C
+#define EM_GETSEL 0x00B0
+#define KEYEVENTF_KEYUP 0x0002UL
+#define VK_SHIFT 0x10
+#define VK_END 0x23
+#define VK_HOME 0x24
+#define VK_LEFT 0x25
+#define VK_RIGHT 0x27
+
+static long __stdcall parent_proc(void *hwnd, unsigned int message, unsigned int wparam,
+                                  long lparam)
+{
+    return DefWindowProcA(hwnd, message, wparam, lparam);
+}
+
+/* Every message waiting taken, the keys translated into characters as a program's loop does. */
+static void pump(void)
+{
+    MSG message;
+
+    while (PeekMessageA(&message, 0, 0, 0, PM_REMOVE)) {
+        (void) TranslateMessage(&message);
+        (void) DispatchMessageA(&message);
+    }
+}
+
+static void key(unsigned char vk)
+{
+    keybd_event(vk, 0, 0, 0);
+    pump();
+    keybd_event(vk, 0, KEYEVENTF_KEYUP, 0);
+    pump();
+}
+
+static void shifted(unsigned char vk)
+{
+    keybd_event(VK_SHIFT, 0, 0, 0);
+    pump();
+    key(vk);
+    keybd_event(VK_SHIFT, 0, KEYEVENTF_KEYUP, 0);
+    pump();
+}
+
+/* EM_GETSEL's answer: the start in the low word, the end in the high. */
+static int selected(void *edit, unsigned long start, unsigned long end)
+{
+    return (unsigned long) SendMessageA(edit, EM_GETSEL, 0, 0) == ((end << 16) | start);
+}
+
+void mainCRTStartup(void)
+{
+    WNDCLASSA window_class = {0};
+    unsigned long checks = 0;
+    char text[16];
+    void *window;
+    void *edit;
+
+    window_class.lpfnWndProc = (void *) parent_proc;
+    window_class.hInstance = GetModuleHandleA(0);
+    window_class.lpszClassName = "F95_EDIT_SELECT";
+    (void) RegisterClassA(&window_class);
+    window = CreateWindowExA(0, "F95_EDIT_SELECT", "select", WS_OVERLAPPEDWINDOW, 20, 20, 320, 120,
+                             0, 0, GetModuleHandleA(0), 0);
+    if (window == 0) {
+        ExitProcess(APP_CHECKS_STATUS(0));
+    }
+    edit = CreateWindowExA(0, "EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL, 10,
+                           10, 200, 24, window, 0, GetModuleHandleA(0), 0);
+    (void) ShowWindow(window, SW_SHOW);
+    (void) UpdateWindow(window);
+    (void) SendMessageA(edit, WM_SETTEXT, 0, (long) "hello");
+    (void) SetFocus(edit);
+    pump();
+
+    key(VK_HOME);
+    shifted(VK_END);
+    if (selected(edit, 0, 5)) {
+        checks |= APP_GUI_EDIT_SELECT_END;
+    }
+    shifted(VK_LEFT);
+    if (selected(edit, 0, 4)) {
+        checks |= APP_GUI_EDIT_SELECT_LEFT;
+    }
+    key(VK_RIGHT);
+    if (selected(edit, 4, 4)) {
+        checks |= APP_GUI_EDIT_SELECT_COLLAPSE;
+    }
+    shifted(VK_HOME);
+    if (selected(edit, 0, 4)) {
+        checks |= APP_GUI_EDIT_SELECT_HOME;
+    }
+    key('X');
+    if (GetWindowTextA(edit, text, sizeof(text)) == 2 && text[0] == 'x' && text[1] == 'o') {
+        checks |= APP_GUI_EDIT_SELECT_REPLACE;
+    }
+
+    ExitProcess(APP_CHECKS_STATUS(checks));
+}

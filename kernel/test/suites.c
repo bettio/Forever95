@@ -416,6 +416,7 @@
 #define GUI_ARC_SUITE "gui.arc"
 #define GUI_COMBO_OWNER_SUITE "gui.combo_owner"
 #define GUI_LISTBOX_TABS_SUITE "gui.listbox_tabs"
+#define GUI_EDIT_SELECT_SUITE "gui.edit_select"
 #define GUI_WORDPAD_USER_SUITE "gui.wordpad_user"
 #define GUI_WORDPAD_GDI_SUITE "gui.wordpad_gdi"
 #define GUI_CLIP_VIEWER_SUITE "gui.clip_viewer"
@@ -9355,6 +9356,17 @@ static const StatusCheck gui_metafile_text_checks[] = {
 #define GUI_METAFILE_TEXT_CHECKS_LEN                                                               \
     (sizeof(gui_metafile_text_checks) / sizeof(gui_metafile_text_checks[0]))
 
+static const StatusCheck gui_edit_select_checks[] = {
+    {"gui_edit_select_end", APP_GUI_EDIT_SELECT_END},
+    {"gui_edit_select_left", APP_GUI_EDIT_SELECT_LEFT},
+    {"gui_edit_select_collapse", APP_GUI_EDIT_SELECT_COLLAPSE},
+    {"gui_edit_select_home", APP_GUI_EDIT_SELECT_HOME},
+    {"gui_edit_select_replace", APP_GUI_EDIT_SELECT_REPLACE},
+};
+
+#define GUI_EDIT_SELECT_CHECKS_LEN                                                                 \
+    (sizeof(gui_edit_select_checks) / sizeof(gui_edit_select_checks[0]))
+
 static const StatusCheck gui_listbox_tabs_checks[] = {
     {"gui_listbox_tabs_default", APP_GUI_LISTBOX_TABS_DEFAULT},
     {"gui_listbox_tabs_set", APP_GUI_LISTBOX_TABS_SET},
@@ -11804,6 +11816,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_combo_owner_checks, GUI_COMBO_OWNER_CHECKS_LEN);
     } else if (strcmp(name, GUI_LISTBOX_TABS_SUITE) == 0) {
         run_gui_status_checks(context, gui_listbox_tabs_checks, GUI_LISTBOX_TABS_CHECKS_LEN);
+    } else if (strcmp(name, GUI_EDIT_SELECT_SUITE) == 0) {
+        run_gui_status_checks(context, gui_edit_select_checks, GUI_EDIT_SELECT_CHECKS_LEN);
     } else if (strcmp(name, GUI_WORDPAD_USER_SUITE) == 0) {
         run_gui_status_checks(context, gui_wordpad_user_checks, GUI_WORDPAD_USER_CHECKS_LEN);
     } else if (strcmp(name, GUI_WORDPAD_GDI_SUITE) == 0) {

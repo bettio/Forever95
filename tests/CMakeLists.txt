@@ -14549,6 +14549,36 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A single-line edit selected by keys: Shift with End, the arrows and Home
+    # extends the selection from its anchor, an arrow alone ends at its edge,
+    # and a letter typed replaces it.
+    forever95_build_pe_fixture(
+        NAME app_gui_edit_select
+        SOURCE app_gui_edit_select.c
+        DEF kernel32_edit_select.def
+        LIBRARIES user32_edit_select.def
+        PROFILE minimal
+        OUT_VARIABLE gui_edit_select_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.edit_select
+        ALSO_CPU 486
+        APP "${gui_edit_select_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.edit_select"
+            "CHECK: gui_edit_select_end PASS"
+            "CHECK: gui_edit_select_left PASS"
+            "CHECK: gui_edit_select_collapse PASS"
+            "CHECK: gui_edit_select_home PASS"
+            "CHECK: gui_edit_select_replace PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A list box's tab stops: LBS_USETABSTOPS draws what follows a tab at the
     # next stop, LB_SETTABSTOPS sets them; Windows 95's OLEDLG hides a CLSID
     # column with one past the edge.

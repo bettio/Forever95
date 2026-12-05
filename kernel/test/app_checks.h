@@ -1605,6 +1605,13 @@
 #define APP_GUI_WORDPAD_GDI_CHARSETS 0x0008
 #define APP_GUI_WORDPAD_GDI_UPDATE 0x0010
 
+/* gui.edit_select, one bit per check the edit selected by keys makes. */
+#define APP_GUI_EDIT_SELECT_END 0x0001
+#define APP_GUI_EDIT_SELECT_LEFT 0x0002
+#define APP_GUI_EDIT_SELECT_COLLAPSE 0x0004
+#define APP_GUI_EDIT_SELECT_HOME 0x0008
+#define APP_GUI_EDIT_SELECT_REPLACE 0x0010
+
 /* gui.listbox_tabs, one bit per check the tabbed list boxes program makes. */
 #define APP_GUI_LISTBOX_TABS_DEFAULT 0x0001
 #define APP_GUI_LISTBOX_TABS_SET 0x0002
