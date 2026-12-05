@@ -1,0 +1,350 @@
+Q100TEXT|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q100TEXT|env2|when=start|tray=0|pm=1|pmicon=1|fg=none|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100TEXT|win|f=w|vis=1|r=420,340,452,356|cl=420,340|top=1
+Q100TEXT|phase|p=abc
+Q100TEXT|tm|f=mss8|fr=13|face=MS Sans Serif|h=13|as=11|il=2|ac=5|mc=11
+Q100TEXT|tm2|f=mss8|wt=400|oh=0|pf=33|cs=0|fc=32|lc=255|dc=128|bc=32|ax=96
+Q100TEXT|cw|f=mss8|r=1|w=7,7,7
+Q100TEXT|cw32|f=mss8|r=0|err=120|w=-1,-1,-1
+Q100TEXT|abc|f=mss8|w=AC|r=0|err=kept|a0=-99,65535,99|a1=0,65437,-1|a2=-99,65535,99
+Q100TEXT|abc|f=mss8|w=sp|r=0|err=kept|a0=-99,65535,99|a1=-99,99,-99|a2=-99,99,-99
+Q100TEXT|otm|f=mss8|sz=0|err=87|r100=0|upto=0
+Q100TEXT|tm|f=arial|fr=5|face=Arial|h=16|as=13|il=3|ac=6|mc=14
+Q100TEXT|tm2|f=arial|wt=400|oh=0|pf=39|cs=0|fc=31|lc=255|dc=31|bc=32|ax=96
+Q100TEXT|cw|f=arial|r=1|w=9,9,9
+Q100TEXT|cw32|f=arial|r=0|err=120|w=-1,-1,-1
+Q100TEXT|abc|f=arial|w=AC|r=1|err=kept|a0=0,9,0|a1=1,7,1|a2=1,7,1
+Q100TEXT|abc|f=arial|w=sp|r=1|err=kept|a0=0,0,4|a1=-99,99,-99|a2=-99,99,-99
+Q100TEXT|otm|f=arial|sz=277|err=kept|r100=1|upto=100
+Q100TEXT|otm1|f=arial|r=1|err=kept|os=278|em=2048|asc=9|desc=-3|gap=2|cap=7|xh=3
+Q100TEXT|otm2|f=arial|box=-1,12,13,-3|mac=12,-3,0|ppem=9|ital=0
+Q100TEXT|otm2b|f=arial|sel=0x00000040|type=0x00000000
+Q100TEXT|otm3|f=arial|sl=1,0|sub=9,8|subo=0,2|sup=9,8|supo=0,6
+Q100TEXT|otm4|f=arial|so=1,3|us=1,-1|fill=247|pan=020B0604020202020204|th=16|ta=6
+Q100TEXT|otmo|f=arial|fam=212|face=218|sty=224|full=232|crc=0x26D65ADC
+Q100TEXT|otmn|f=arial|fam=Arial|face=Arial
+Q100TEXT|otmn2|f=arial|sty=Regular|full=Monotype:Arial Regular:V
+Q100TEXT|tm|f=arialb|fr=5|face=Arial|h=16|as=13|il=3|ac=6|mc=14
+Q100TEXT|tm2|f=arialb|wt=700|oh=0|pf=39|cs=0|fc=31|lc=255|dc=31|bc=32|ax=96
+Q100TEXT|cw|f=arialb|r=1|w=9,9,9
+Q100TEXT|cw32|f=arialb|r=0|err=120|w=-1,-1,-1
+Q100TEXT|abc|f=arialb|w=AC|r=1|err=kept|a0=0,9,0|a1=1,7,1|a2=1,8,0
+Q100TEXT|abc|f=arialb|w=sp|r=1|err=kept|a0=0,0,4|a1=-99,99,-99|a2=-99,99,-99
+Q100TEXT|otm|f=arialb|sz=276|err=kept|r100=1|upto=100
+Q100TEXT|otm1|f=arialb|r=1|err=kept|os=276|em=2048|asc=9|desc=-3|gap=2|cap=7|xh=3
+Q100TEXT|otm2|f=arialb|box=-1,12,13,-3|mac=12,-3,0|ppem=9|ital=0
+Q100TEXT|otm2b|f=arialb|sel=0x00000020|type=0x00000000
+Q100TEXT|otm3|f=arialb|sl=1,0|sub=9,8|subo=0,2|sup=9,8|supo=0,6
+Q100TEXT|otm4|f=arialb|so=1,3|us=1,-1|fill=247|pan=020B0704020202020204|th=16|ta=6
+Q100TEXT|otmo|f=arialb|fam=212|face=218|sty=229|full=234|crc=0xC8D83BF0
+Q100TEXT|otmn|f=arialb|fam=Arial|face=Arial Bold
+Q100TEXT|otmn2|f=arialb|sty=Bold|full=Monotype:Arial Bold:Vers
+Q100TEXT|tm|f=cnew|fr=11|face=Courier New|h=16|as=12|il=3|ac=8|mc=8
+Q100TEXT|tm2|f=cnew|wt=400|oh=0|pf=54|cs=0|fc=31|lc=255|dc=31|bc=32|ax=96
+Q100TEXT|cw|f=cnew|r=1|w=8,8,8
+Q100TEXT|cw32|f=cnew|r=0|err=120|w=-1,-1,-1
+Q100TEXT|abc|f=cnew|w=AC|r=1|err=kept|a0=1,7,0|a1=1,6,1|a2=1,6,1
+Q100TEXT|abc|f=cnew|w=sp|r=1|err=kept|a0=0,0,8|a1=-99,99,-99|a2=-99,99,-99
+Q100TEXT|otm|f=cnew|sz=285|err=kept|r100=1|upto=100
+Q100TEXT|otm1|f=cnew|r=1|err=kept|os=286|em=2048|asc=8|desc=-2|gap=0|cap=7|xh=3
+Q100TEXT|otm2|f=cnew|box=0,11,8,-4|mac=11,-4,0|ppem=9|ital=0
+Q100TEXT|otm2b|f=cnew|sel=0x00000040|type=0x00000001
+Q100TEXT|otm3|f=cnew|sl=1,0|sub=9,8|subo=0,2|sup=9,8|supo=0,5
+Q100TEXT|otm4|f=cnew|so=1,3|us=1,-3|fill=247|pan=02070309020205020404|th=16|ta=8
+Q100TEXT|otmo|f=cnew|fam=212|face=224|sty=236|full=244|crc=0x280DD2EE
+Q100TEXT|otmn|f=cnew|fam=Courier New|face=Courier New
+Q100TEXT|otmn2|f=cnew|sty=Regular|full=Monotype:Courier New:ver
+Q100TEXT|tm|f=times|fr=15|face=Times New Roman|h=19|as=15|il=3|ac=6|mc=17
+Q100TEXT|tm2|f=times|wt=400|oh=0|pf=23|cs=0|fc=31|lc=255|dc=31|bc=32|ax=96
+Q100TEXT|cw|f=times|r=1|w=11,10,11
+Q100TEXT|cw32|f=times|r=0|err=120|w=-1,-1,-1
+Q100TEXT|abc|f=times|w=AC|r=1|err=kept|a0=0,11,0|a1=0,9,1|a2=1,9,1
+Q100TEXT|abc|f=times|w=sp|r=1|err=kept|a0=0,0,4|a1=-99,99,-99|a2=-99,99,-99
+Q100TEXT|otm|f=times|sz=307|err=kept|r100=1|upto=100
+Q100TEXT|otm1|f=times|r=1|err=kept|os=308|em=2048|asc=11|desc=-3|gap=2|cap=8|xh=4
+Q100TEXT|otm2|f=times|box=-1,14,16,-3|mac=14,-3,1|ppem=9|ital=0
+Q100TEXT|otm2b|f=times|sel=0x00000040|type=0x00000000
+Q100TEXT|otm3|f=times|sl=1,0|sub=11,10|subo=0,2|sup=11,10|supo=0,7
+Q100TEXT|otm4|f=times|so=1,4|us=1,-2|fill=247|pan=02020603050405020304|th=19|ta=6
+Q100TEXT|otmo|f=times|fam=212|face=228|sty=244|full=252|crc=0xF3B61B38
+Q100TEXT|otmn|f=times|fam=Times New Roman|face=Times New Roman
+Q100TEXT|otmn2|f=times|sty=Regular|full=Monotype:Times New Roman
+Q100TEXT|tm|f=courier|fr=7|face=Courier|h=13|as=11|il=0|ac=8|mc=8
+Q100TEXT|tm2|f=courier|wt=400|oh=0|pf=48|cs=0|fc=32|lc=255|dc=128|bc=32|ax=96
+Q100TEXT|cw|f=courier|r=1|w=8,8,8
+Q100TEXT|cw32|f=courier|r=0|err=120|w=-1,-1,-1
+Q100TEXT|abc|f=courier|w=AC|r=0|err=kept|a0=-99,65535,99|a1=0,65437,-1|a2=-99,65535,99
+Q100TEXT|abc|f=courier|w=sp|r=0|err=kept|a0=-99,65535,99|a1=-99,99,-99|a2=-99,99,-99
+Q100TEXT|otm|f=courier|sz=0|err=87|r100=0|upto=0
+Q100TEXT|tm|f=system|fr=6|face=System|h=16|as=13|il=3|ac=7|mc=14
+Q100TEXT|tm2|f=system|wt=700|oh=0|pf=33|cs=0|fc=32|lc=255|dc=128|bc=32|ax=96
+Q100TEXT|cw|f=system|r=1|w=8,10,9
+Q100TEXT|cw32|f=system|r=0|err=120|w=-1,-1,-1
+Q100TEXT|abc|f=system|w=AC|r=0|err=kept|a0=-99,65535,99|a1=0,65437,-1|a2=-99,65535,99
+Q100TEXT|abc|f=system|w=sp|r=0|err=kept|a0=-99,65535,99|a1=-99,99,-99|a2=-99,99,-99
+Q100TEXT|otm|f=system|sz=0|err=87|r100=0|upto=0
+Q100TEXT|phase|p=faces
+Q100TEXT|face|ask=Arial|r=5|got=Arial|pf=39|cs=0|h=16|ac=6
+Q100TEXT|face4|r=3|got=Ari|r0=0
+Q100TEXT|face|ask=Courier New|r=11|got=Courier New|pf=54|cs=0|h=16|ac=8
+Q100TEXT|face|ask=Times New Roman|r=15|got=Times New Roman|pf=23|cs=0|h=15|ac=5
+Q100TEXT|face|ask=MS Sans Serif|r=13|got=MS Sans Serif|pf=33|cs=0|h=16|ac=7
+Q100TEXT|face|ask=Helv|r=4|got=Helv|pf=33|cs=0|h=16|ac=7
+Q100TEXT|face|ask=Tms Rmn|r=7|got=Tms Rmn|pf=17|cs=0|h=16|ac=6
+Q100TEXT|face|ask=NoSuchFace|r=8|got=MS Serif|pf=17|cs=0|h=16|ac=6
+Q100TEXT|face|ask=-|r=8|got=MS Serif|pf=17|cs=0|h=16|ac=6
+Q100TEXT|face|ask=MS Shell Dlg|r=13|got=MS Sans Serif|pf=33|cs=0|h=16|ac=7
+Q100TEXT|face|ask=Arial Bold|r=10|got=Arial Bold|pf=39|cs=0|h=16|ac=6
+Q100TEXT|face|ask=arial|r=5|got=Arial|pf=39|cs=0|h=16|ac=6
+Q100TEXT|face|ask=Symbol|r=6|got=Symbol|pf=17|cs=2|h=16|ac=6
+Q100TEXT|face|ask=Wingdings|r=9|got=Wingdings|pf=7|cs=2|h=15|ac=12
+Q100TEXT|face|ask=Marlett|r=7|got=Marlett|pf=7|cs=2|h=13|ac=12
+Q100TEXT|face|ask=Small Fonts|r=11|got=Small Fonts|pf=33|cs=0|h=12|ac=6
+Q100TEXT|phase|p=enum
+Q100TEXT|efa|e=all|r=1|calls=15
+Q100TEXT|efa|e=none|r=1|calls=0
+Q100TEXT|fxe|e=all|r=1|err=kept|calls=15
+Q100TEXT|fo|e=all|i=0|face=System|t=1|cs=0|sty=
+Q100TEXT|fx2|i=0|full=Roman|scr=Western|fl=5
+Q100TEXT|fxl|i=0|h=16|w=7|esc=0|wt=700|it=0|op=1|cp=2|q=1|pf=34
+Q100TEXT|fxm|i=0|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|wt=700|oh=0
+Q100TEXT|fxn|i=0|ch=32,255,128|bc=32|pf=33|cs=0|ntm=0x00000000|em=0|cell=0|aw=0|dx=96,96
+Q100TEXT|fxs|i=0|u0=0x00000000|u1=0x00000000|u2=0x00000000|u3=0x00000000|c0=0x00000000|c1=0x00000000
+Q100TEXT|fo|e=all|i=1|face=Fixedsys|t=1|cs=0|sty=
+Q100TEXT|fx2|i=1|full=Roman|scr=Western|fl=5
+Q100TEXT|fxl|i=1|h=15|w=8|esc=0|wt=400|it=0|op=1|cp=2|q=1|pf=49
+Q100TEXT|fxm|i=1|th=15|as=12|de=3|il=3|el=0|ac=8|mc=8|wt=400|oh=0
+Q100TEXT|fxn|i=1|ch=32,255,128|bc=32|pf=48|cs=0|ntm=0x00000000|em=0|cell=0|aw=0|dx=96,96
+Q100TEXT|fxs|i=1|u0=0x00000000|u1=0x00000000|u2=0x00000000|u3=0x00000000|c0=0x00000000|c1=0x00000000
+Q100TEXT|fo|e=all|i=2|face=Terminal|t=1|cs=255|sty=
+Q100TEXT|fx2|i=2|full=Roman|scr=OEM/DOS|fl=5
+Q100TEXT|fxl|i=2|h=12|w=8|esc=0|wt=400|it=0|op=1|cp=2|q=1|pf=49
+Q100TEXT|fxm|i=2|th=12|as=10|de=2|il=0|el=0|ac=8|mc=8|wt=400|oh=0
+Q100TEXT|fxn|i=2|ch=1,254,32|bc=1|pf=48|cs=255|ntm=0x00000000|em=0|cell=0|aw=0|dx=96,96
+Q100TEXT|fxs|i=2|u0=0x00000000|u1=0x00000000|u2=0x00000000|u3=0x00000000|c0=0x00000000|c1=0x00000000
+Q100TEXT|fo|e=all|i=3|face=MS Serif|t=1|cs=0|sty=
+Q100TEXT|fx2|i=3|full=Roman|scr=Western|fl=5
+Q100TEXT|fxl|i=3|h=13|w=5|esc=0|wt=400|it=0|op=1|cp=2|q=1|pf=18
+Q100TEXT|fxm|i=3|th=13|as=11|de=2|il=2|el=0|ac=5|mc=11|wt=400|oh=0
+Q100TEXT|fxn|i=3|ch=32,255,128|bc=32|pf=17|cs=0|ntm=0x00000000|em=0|cell=0|aw=0|dx=96,96
+Q100TEXT|fxs|i=3|u0=0x00000000|u1=0x00000000|u2=0x00000000|u3=0x00000000|c0=0x00000000|c1=0x00000000
+Q100TEXT|fo|e=all|i=4|face=MS Sans Serif|t=1|cs=0|sty=
+Q100TEXT|fx2|i=4|full=Roman|scr=Western|fl=5
+Q100TEXT|fxl|i=4|h=13|w=5|esc=0|wt=400|it=0|op=1|cp=2|q=1|pf=34
+Q100TEXT|fxm|i=4|th=13|as=11|de=2|il=2|el=0|ac=5|mc=11|wt=400|oh=0
+Q100TEXT|fxn|i=4|ch=32,255,128|bc=32|pf=33|cs=0|ntm=0x00000000|em=0|cell=0|aw=0|dx=96,96
+Q100TEXT|fxs|i=4|u0=0x00000000|u1=0x00000000|u2=0x00000000|u3=0x00000000|c0=0x00000000|c1=0x00000000
+Q100TEXT|fo|e=all|i=5|face=Courier|t=1|cs=0|sty=
+Q100TEXT|fx2|i=5|full=Roman|scr=Western|fl=5
+Q100TEXT|fxl|i=5|h=13|w=8|esc=0|wt=400|it=0|op=1|cp=2|q=1|pf=49
+Q100TEXT|fxm|i=5|th=13|as=11|de=2|il=0|el=0|ac=8|mc=8|wt=400|oh=0
+Q100TEXT|fxn|i=5|ch=32,255,128|bc=32|pf=48|cs=0|ntm=0x00000000|em=0|cell=0|aw=0|dx=96,96
+Q100TEXT|fxs|i=5|u0=0x00000000|u1=0x00000000|u2=0x00000000|u3=0x00000000|c0=0x00000000|c1=0x00000000
+Q100TEXT|fo|e=all|i=6|face=Symbol|t=1|cs=2|sty=
+Q100TEXT|fx2|i=6|full=Roman|scr=Symbol|fl=5
+Q100TEXT|fxl|i=6|h=13|w=5|esc=0|wt=400|it=0|op=1|cp=2|q=1|pf=18
+Q100TEXT|fxm|i=6|th=13|as=11|de=2|il=2|el=0|ac=5|mc=12|wt=400|oh=0
+Q100TEXT|fxn|i=6|ch=32,254,128|bc=32|pf=17|cs=2|ntm=0x00000000|em=0|cell=0|aw=0|dx=96,96
+Q100TEXT|fxs|i=6|u0=0x00000000|u1=0x00000000|u2=0x00000000|u3=0x00000000|c0=0x00000000|c1=0x00000000
+Q100TEXT|fo|e=all|i=7|face=Small Fonts|t=1|cs=0|sty=
+Q100TEXT|fx2|i=7|full=Roman|scr=Western|fl=5
+Q100TEXT|fxl|i=7|h=3|w=1|esc=0|wt=400|it=0|op=1|cp=2|q=1|pf=34
+Q100TEXT|fxm|i=7|th=3|as=2|de=1|il=0|el=0|ac=1|mc=2|wt=400|oh=0
+Q100TEXT|fxn|i=7|ch=32,255,128|bc=32|pf=33|cs=0|ntm=0x00000000|em=0|cell=0|aw=0|dx=96,96
+Q100TEXT|fxs|i=7|u0=0x00000000|u1=0x00000000|u2=0x00000000|u3=0x00000000|c0=0x00000000|c1=0x00000000
+Q100TEXT|fo|e=all|i=8|face=Modern|t=0|cs=255|sty=
+Q100TEXT|fx2|i=8|full=Roman|scr=OEM/DOS|fl=5
+Q100TEXT|fxl|i=8|h=32|w=17|esc=0|wt=400|it=0|op=3|cp=2|q=1|pf=50
+Q100TEXT|fxm|i=8|th=32|as=25|de=7|il=4|el=2|ac=17|mc=30|wt=400|oh=0
+Q100TEXT|fxn|i=8|ch=32,255,46|bc=32|pf=51|cs=255|ntm=0x00000000|em=0|cell=0|aw=0|dx=2,3
+Q100TEXT|fxs|i=8|u0=0x00000000|u1=0x00000000|u2=0x00000000|u3=0x00000000|c0=0x00000000|c1=0x00000000
+Q100TEXT|fo|e=all|i=9|face=Marlett|t=4|cs=2|sty=Regular
+Q100TEXT|fx2|i=9|full=Marlett|scr=Symbol|fl=7
+Q100TEXT|fxl|i=9|h=32|w=31|esc=0|wt=500|it=0|op=3|cp=2|q=1|pf=2
+Q100TEXT|fxm|i=9|th=32|as=32|de=0|il=0|el=0|ac=31|mc=32|wt=500|oh=0
+Q100TEXT|fxn|i=9|ch=31,121,32|bc=33|pf=7|cs=2|ntm=0x00000000|em=2048|cell=2048|aw=1964|dx=96,96
+Q100TEXT|fxs|i=9|u0=0x00000004|u1=0x00000024|u2=0x0000000E|u3=0x00000000|c0=0x00000000|c1=0x00000190
+Q100TEXT|fo|e=all|i=10|face=Arial|t=4|cs=0|sty=Regular
+Q100TEXT|fx2|i=10|full=Arial|scr=Western|fl=5
+Q100TEXT|fxl|i=10|h=36|w=14|esc=0|wt=400|it=0|op=3|cp=2|q=1|pf=34
+Q100TEXT|fxm|i=10|th=36|as=29|de=7|il=4|el=1|ac=14|mc=33|wt=400|oh=0
+Q100TEXT|fxn|i=10|ch=31,255,32|bc=33|pf=39|cs=0|ntm=0x00000040|em=2048|cell=2288|aw=904|dx=96,96
+Q100TEXT|fxs|i=10|u0=0x00000004|u1=0x00000025|u2=0x00000013|u3=0x00000000|c0=0x00000000|c1=0x00000190
+Q100TEXT|fo|e=all|i=11|face=Courier New|t=4|cs=0|sty=Regular
+Q100TEXT|fx2|i=11|full=Courier New|scr=Western|fl=11
+Q100TEXT|fxl|i=11|h=37|w=19|esc=0|wt=400|it=0|op=3|cp=2|q=1|pf=49
+Q100TEXT|fxm|i=11|th=37|as=27|de=10|il=5|el=0|ac=19|mc=21|wt=400|oh=0
+Q100TEXT|fxn|i=11|ch=30,255,31|bc=32|pf=54|cs=0|ntm=0x00000040|em=2048|cell=2320|aw=1229|dx=96,96
+Q100TEXT|fxs|i=11|u0=0x00000004|u1=0x00000024|u2=0x0000000D|u3=0x00000000|c0=0x00000000|c1=0x00000190
+Q100TEXT|fo|e=all|i=12|face=Times New Roman|t=4|cs=0|sty=Regular
+Q100TEXT|fx2|i=12|full=Times New Roman|scr=Western|fl=15
+Q100TEXT|fxl|i=12|h=36|w=13|esc=0|wt=400|it=0|op=3|cp=2|q=1|pf=18
+Q100TEXT|fxm|i=12|th=36|as=29|de=7|il=4|el=1|ac=13|mc=35|wt=400|oh=0
+Q100TEXT|fxn|i=12|ch=31,255,32|bc=33|pf=23|cs=0|ntm=0x00000040|em=2048|cell=2268|aw=821|dx=96,96
+Q100TEXT|fxs|i=12|u0=0x00000004|u1=0x00000024|u2=0x0000001C|u3=0x00000000|c0=0x00000000|c1=0x00000190
+Q100TEXT|fo|e=all|i=13|face=Wingdings|t=4|cs=2|sty=Regular
+Q100TEXT|fx2|i=13|full=Wingdings|scr=Symbol|fl=9
+Q100TEXT|fxl|i=13|h=36|w=28|esc=0|wt=400|it=0|op=3|cp=2|q=1|pf=2
+Q100TEXT|fxm|i=13|th=36|as=29|de=7|il=4|el=0|ac=28|mc=43|wt=400|oh=0
+Q100TEXT|fxn|i=13|ch=31,255,32|bc=33|pf=7|cs=2|ntm=0x00000040|em=2048|cell=2273|aw=1822|dx=96,96
+Q100TEXT|fxs|i=13|u0=0x00000004|u1=0x00000027|u2=0x00000013|u3=0x00000000|c0=0x00000000|c1=0x00000190
+Q100TEXT|fo|e=all|i=14|face=Symbol|t=4|cs=2|sty=Regular
+Q100TEXT|fx2|i=14|full=Symbol|scr=Symbol|fl=6
+Q100TEXT|fxl|i=14|h=39|w=19|esc=0|wt=400|it=0|op=3|cp=2|q=1|pf=18
+Q100TEXT|fxm|i=14|th=39|as=32|de=7|il=7|el=0|ac=19|mc=36|wt=400|oh=0
+Q100TEXT|fxn|i=14|ch=31,255,32|bc=33|pf=23|cs=2|ntm=0x00000040|em=2048|cell=2509|aw=1191|dx=96,96
+Q100TEXT|fxs|i=14|u0=0x00000004|u1=0xFCFC3030|u2=0x30303030|u3=0x00003030|c0=0x00000000|c1=0x00000000
+Q100TEXT|fxe|e=ansi|r=1|err=kept|calls=9
+Q100TEXT|fo|e=ansi|i=0|face=System|t=1|cs=0|sty=
+Q100TEXT|fo|e=ansi|i=1|face=Fixedsys|t=1|cs=0|sty=
+Q100TEXT|fo|e=ansi|i=2|face=MS Serif|t=1|cs=0|sty=
+Q100TEXT|fo|e=ansi|i=3|face=MS Sans Serif|t=1|cs=0|sty=
+Q100TEXT|fo|e=ansi|i=4|face=Courier|t=1|cs=0|sty=
+Q100TEXT|fo|e=ansi|i=5|face=Small Fonts|t=1|cs=0|sty=
+Q100TEXT|fo|e=ansi|i=6|face=Arial|t=4|cs=0|sty=Regular
+Q100TEXT|fo|e=ansi|i=7|face=Courier New|t=4|cs=0|sty=Regular
+Q100TEXT|fo|e=ansi|i=8|face=Times New Roman|t=4|cs=0|sty=Regular
+Q100TEXT|fxe|e=symbol|r=1|err=kept|calls=4
+Q100TEXT|fo|e=symbol|i=0|face=Symbol|t=1|cs=2|sty=
+Q100TEXT|fo|e=symbol|i=1|face=Marlett|t=4|cs=2|sty=Regular
+Q100TEXT|fo|e=symbol|i=2|face=Wingdings|t=4|cs=2|sty=Regular
+Q100TEXT|fo|e=symbol|i=3|face=Symbol|t=4|cs=2|sty=Regular
+Q100TEXT|fxe|e=oem|r=1|err=kept|calls=2
+Q100TEXT|fo|e=oem|i=0|face=Terminal|t=1|cs=255|sty=
+Q100TEXT|fo|e=oem|i=1|face=Modern|t=0|cs=255|sty=
+Q100TEXT|fxe|e=arial|r=1|err=kept|calls=4
+Q100TEXT|fo|e=arial|i=0|face=Arial|t=4|cs=0|sty=Regular
+Q100TEXT|fx2|i=0|full=Arial|scr=Western|fl=5
+Q100TEXT|fxl|i=0|h=36|w=14|esc=0|wt=400|it=0|op=3|cp=2|q=1|pf=34
+Q100TEXT|fxm|i=0|th=36|as=29|de=7|il=4|el=1|ac=14|mc=33|wt=400|oh=0
+Q100TEXT|fxn|i=0|ch=31,255,32|bc=33|pf=39|cs=0|ntm=0x00000040|em=2048|cell=2288|aw=904|dx=96,96
+Q100TEXT|fxs|i=0|u0=0x00000004|u1=0x00000024|u2=0x0000000F|u3=0x00000000|c0=0x00000000|c1=0x000002BC
+Q100TEXT|fo|e=arial|i=1|face=Arial|t=4|cs=0|sty=Bold
+Q100TEXT|fx2|i=1|full=Arial Bold|scr=Western|fl=10
+Q100TEXT|fxl|i=1|h=36|w=15|esc=0|wt=700|it=0|op=3|cp=2|q=1|pf=34
+Q100TEXT|fxm|i=1|th=36|as=29|de=7|il=4|el=1|ac=15|mc=33|wt=700|oh=0
+Q100TEXT|fxn|i=1|ch=31,255,32|bc=33|pf=39|cs=0|ntm=0x00000020|em=2048|cell=2288|aw=980|dx=96,96
+Q100TEXT|fxs|i=1|u0=0x00000004|u1=0x00000024|u2=0x0000000F|u3=0x00000000|c0=0x00000000|c1=0x000002BC
+Q100TEXT|fo|e=arial|i=2|face=Arial|t=4|cs=0|sty=Bold Italic
+Q100TEXT|fx2|i=2|full=Arial Bold Italic|scr=Western|fl=17
+Q100TEXT|fxl|i=2|h=36|w=15|esc=0|wt=700|it=255|op=3|cp=2|q=1|pf=34
+Q100TEXT|fxm|i=2|th=36|as=29|de=7|il=4|el=1|ac=15|mc=38|wt=700|oh=0
+Q100TEXT|fxn|i=2|ch=31,255,32|bc=33|pf=39|cs=0|ntm=0x00000021|em=2048|cell=2288|aw=980|dx=96,96
+Q100TEXT|fxs|i=2|u0=0x00000004|u1=0x00000024|u2=0x0000000E|u3=0x00000000|c0=0x00000000|c1=0x00000190
+Q100TEXT|fo|e=arial|i=3|face=Arial|t=4|cs=0|sty=Italic
+Q100TEXT|fx2|i=3|full=Arial Italic|scr=Western|fl=12
+Q100TEXT|fxl|i=3|h=36|w=14|esc=0|wt=400|it=255|op=3|cp=2|q=1|pf=34
+Q100TEXT|fxm|i=3|th=36|as=29|de=7|il=4|el=1|ac=14|mc=38|wt=400|oh=0
+Q100TEXT|fxn|i=3|ch=31,255,32|bc=33|pf=39|cs=0|ntm=0x00000001|em=2048|cell=2288|aw=904|dx=96,96
+Q100TEXT|fxs|i=3|u0=0x00000004|u1=0x0000000D|u2=0x00000008|u3=0x00000000|c0=0x00000000|c1=0x00000190
+Q100TEXT|fxe|e=mss|r=1|err=kept|calls=1
+Q100TEXT|fo|e=mss|i=0|face=MS Sans Serif|t=1|cs=0|sty=
+Q100TEXT|fxe|e=cnew|r=1|err=kept|calls=4
+Q100TEXT|fo|e=cnew|i=0|face=Courier New|t=4|cs=0|sty=Regular
+Q100TEXT|fo|e=cnew|i=1|face=Courier New|t=4|cs=0|sty=Bold
+Q100TEXT|fo|e=cnew|i=2|face=Courier New|t=4|cs=0|sty=Bold Italic
+Q100TEXT|fo|e=cnew|i=3|face=Courier New|t=4|cs=0|sty=Italic
+Q100TEXT|fxe|e=times|r=1|err=kept|calls=4
+Q100TEXT|fo|e=times|i=0|face=Times New Roman|t=4|cs=0|sty=Regular
+Q100TEXT|fo|e=times|i=1|face=Times New Roman|t=4|cs=0|sty=Bold
+Q100TEXT|fo|e=times|i=2|face=Times New Roman|t=4|cs=0|sty=Bold Italic
+Q100TEXT|fo|e=times|i=3|face=Times New Roman|t=4|cs=0|sty=Italic
+Q100TEXT|fxe|e=nosuch|r=1|err=kept|calls=0
+Q100TEXT|fxe|e=flags1|r=1|err=kept|calls=4
+Q100TEXT|fo|e=flags1|i=0|face=Arial|t=4|cs=0|sty=Regular
+Q100TEXT|fo|e=flags1|i=1|face=Arial|t=4|cs=0|sty=Bold
+Q100TEXT|fo|e=flags1|i=2|face=Arial|t=4|cs=0|sty=Bold Italic
+Q100TEXT|fo|e=flags1|i=3|face=Arial|t=4|cs=0|sty=Italic
+Q100TEXT|fxe|e=stop3|r=0|err=kept|calls=3
+Q100TEXT|fo|e=stop3|i=0|face=System|t=1|cs=0|sty=
+Q100TEXT|fo|e=stop3|i=1|face=Fixedsys|t=1|cs=0|sty=
+Q100TEXT|fo|e=stop3|i=2|face=Terminal|t=1|cs=255|sty=
+Q100TEXT|phase|p=extra
+Q100TEXT|xget|get=0|set3=0|get3=3|setm2=3|getm2=2|set0=2
+Q100TEXT|cm|f=ex0|r=1|ink=1,38
+Q100TEXT|cm2|f=ex0|m0=7DF0FBE1F600000000000000|m1=000000000000000000000000|m2=00
+Q100TEXT|cx|f=ex0|e32=39|e16=39|dt=39
+Q100TEXT|cm|f=ex1|r=1|ink=1,45
+Q100TEXT|cm2|f=ex1|m0=7CF81F3E07CC000000000000|m1=000000000000000000000000|m2=00
+Q100TEXT|cx|f=ex1|e32=47|e16=47|dt=47
+Q100TEXT|cm|f=ex3|r=1|ink=1,59
+Q100TEXT|cm2|f=ex3|m0=7C3E007C3E007C3000000000|m1=000000000000000000000000|m2=00
+Q100TEXT|cx|f=ex3|e32=63|e16=63|dt=63
+Q100TEXT|cm|f=exm1|r=1|ink=1,30
+Q100TEXT|cm2|f=exm1|m0=7FE7FE7E0000000000000000|m1=000000000000000000000000|m2=00
+Q100TEXT|cx|f=exm1|e32=32|e16=32|dt=32
+Q100TEXT|cm|f=dt3|r=13|ink=1,59
+Q100TEXT|cm2|f=dt3|m0=7C3E007C3E007C3000000000|m1=000000000000000000000000|m2=00
+Q100TEXT|cx|f=dt3|e32=63|e16=63|dt=63
+Q100TEXT|cm|f=edx3|r=1|ink=1,86
+Q100TEXT|cm2|f=edx3|m0=7C07C00007C07C00007C0600|m1=000000000000000000000000|m2=00
+Q100TEXT|cx|f=edx3|e32=63|e16=63|dt=63
+Q100TEXT|tj|f=j10|r=1|err=kept
+Q100TEXT|cm|f=j10|r=1|ink=1,48
+Q100TEXT|cm2|f=j10|m0=7DF007DF007D800000000000|m1=000000000000000000000000|m2=00
+Q100TEXT|cx|f=j10|e32=49|e16=49|dt=49
+Q100TEXT|cm|f=j11|r=1|ink=1,49
+Q100TEXT|cm2|f=j11|m0=7DF007DF003EC00000000000|m1=000000000000000000000000|m2=00
+Q100TEXT|cx|f=j11|e32=50|e16=50|dt=50
+Q100TEXT|cm|f=j11b|r=1|ink=1,49
+Q100TEXT|cm2|f=j11b|m0=7DF007DF003EC00000000000|m1=000000000000000000000000|m2=00
+Q100TEXT|cx|f=j11b|e32=50|e16=50|dt=50
+Q100TEXT|cm|f=j11c|r=1|ink=1,45
+Q100TEXT|cm2|f=j11c|m0=7DF00FBE03EC000000000000|m1=000000000000000000000000|m2=00
+Q100TEXT|cx|f=j11c|e32=46|e16=47|dt=46
+Q100TEXT|cm|f=jneg|r=1|ink=1,34
+Q100TEXT|cm2|f=jneg|m0=7DF3EF9F6000000000000000|m1=000000000000000000000000|m2=00
+Q100TEXT|cx|f=jneg|e32=35|e16=35|dt=35
+Q100TEXT|cm|f=jext|r=1|ink=1,62
+Q100TEXT|cm2|f=jext|m0=7C7C001F1F0007C600000000|m1=000000000000000000000000|m2=00
+Q100TEXT|cx|f=jext|e32=65|e16=65|dt=65
+Q100TEXT|cm|f=jnospc|r=1|ink=1,32
+Q100TEXT|cm2|f=jnospc|m0=7DF7DF7D8000000000000000|m1=000000000000000000000000|m2=00
+Q100TEXT|cx|f=jnospc|e32=33|e16=33|dt=33
+Q100TEXT|cm|f=jdt|r=13|ink=1,48
+Q100TEXT|cm2|f=jdt|m0=7DF007DF007D800000000000|m1=000000000000000000000000|m2=00
+Q100TEXT|cx|f=jdt|e32=49|e16=49|dt=49
+Q100TEXT|cm|f=jreset|r=1|ink=1,38
+Q100TEXT|cm2|f=jreset|m0=7DF0FBE1F600000000000000|m1=000000000000000000000000|m2=00
+Q100TEXT|cx|f=jreset|e32=39|e16=39|dt=39
+Q100TEXT|phase|p=invrgn
+Q100TEXT|inv|f=mem|r=1|err=kept
+Q100TEXT|rgn|f=mem|type=3|box=2,2,30,12|n=4
+Q100TEXT|rects|f=mem|at=0|r0=2,2,10,6|r1=2,6,10,8|r2=14,6,30,8
+Q100TEXT|rects|f=mem|at=3|r0=14,8,30,12
+Q100TEXT|pic|f=mem|r=1|n=144|box=2,2,30,12|crc=0x838E13AD
+Q100TEXT|cols|f=mem|c0=FFFFFF*116|c1=000000*140|c2=FF0000*80|c3=123456*92|rest=84
+Q100TEXT|b|f=mem|x=2|y=2|0=FF00000|1=-|2=-|3=-|4=FF0FFFF|5=-|6=000FFFF
+Q100TEXT|b|f=mem|x=2|y=9|0=-|1=-|2=-
+Q100TEXT|inv|f=twice|r=1|err=kept
+Q100TEXT|pic|f=twice|r=1|n=0|box=0,0,0,0|crc=0x5E1F31C7
+Q100TEXT|cols|f=twice|c0=FFFFFF*128|c1=000000*128|c2=FF0000*128|c3=123456*128|rest=0
+Q100TEXT|inv|f=clip|r=1|err=kept
+Q100TEXT|pic|f=clip|r=1|n=60|box=2,2,16,12|crc=0x73AFA92A
+Q100TEXT|cols|f=clip|c0=FFFFFF*116|c1=000000*140|c2=FF0000*128|c3=123456*128|rest=0
+Q100TEXT|b|f=clip|x=2|y=2|0=FF00|1=-|2=-|3=-|4=FF0C|5=-|6=000C|7=-|8=-|9=-
+Q100TEXT|inv|f=org|r=1|err=kept
+Q100TEXT|pic|f=org|r=1|n=126|box=0,2,25,12|crc=0x2A06A8F3
+Q100TEXT|cols|f=org|c0=FFFFFF*140|c1=000000*116|c2=FF0000*80|c3=123456*122|rest=54
+Q100TEXT|b|f=org|x=0|y=2|0=F800000|1=-|2=-|3=-|4=F87FFF8|5=-|6=007FFF8
+Q100TEXT|b|f=org|x=0|y=9|0=-|1=-|2=-
+Q100TEXT|inv|f=empty|r=0|err=kept
+Q100TEXT|pic|f=empty|r=0|n=0|box=0,0,0,0|crc=0x5E1F31C7
+Q100TEXT|cols|f=empty|c0=FFFFFF*128|c1=000000*128|c2=FF0000*128|c3=123456*128|rest=0
+Q100TEXT|inv|f=win|r=1
+Q100TEXT|pic|f=win|r=1|n=144|box=2,2,30,12|crc=0x838E13AD
+Q100TEXT|cols|f=win|c0=FFFFFF*116|c1=000000*140|c2=FF0000*80|c3=123456*92|rest=84
+Q100TEXT|b|f=win|x=2|y=2|0=FF00000|1=-|2=-|3=-|4=FF0FFFF|5=-|6=000FFFF
+Q100TEXT|b|f=win|x=2|y=9|0=-|1=-|2=-
+Q100TEXT|phase|p=upcol
+Q100TEXT|upc|f=win|r=0|err=kept
+Q100TEXT|upcpx|before=0x00563412|after=0x00563412
+Q100TEXT|upcreal|r=0
+Q100TEXT|upc|f=winpal|r=0|err=kept
+Q100TEXT|upc|f=screen|r=0|err=kept
+Q100TEXT|upc|f=mem|r=0|err=kept
+Q100TEXT|upc|f=null|r=0|err=kept
+Q100TEXT|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q100TEXT|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100TEXT|mouse|n=0
+W95T|Q100TEXT|PASS

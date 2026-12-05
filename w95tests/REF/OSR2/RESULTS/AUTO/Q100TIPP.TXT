@@ -1,0 +1,48 @@
+Q100TIPP|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+Q100TIPP|env2|when=start|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100TIPP|bind|clk=mm|sdc=1|shell=1
+Q100TIPP|tray|found=s|tabs=1|page=1
+Q100TIPP|trr|c=start|tr=-2,452,642,482|band=60,456,571,478|tabs=60,456,571,478
+Q100TIPP|tips|n=2|dbl=500
+Q100TIPP|tb|c=setup|n=2|cur=1
+Q100TIPP|tbi|c=setup|i=0|r=60,456,220,478|w=t|tx=
+Q100TIPP|tbi|c=setup|i=1|r=223,456,383,478|w=base|tx=
+Q100TIPP|places|st=29,467|bt=140,467|gap=395,467|clk=607,468|home=314,233|btn=1
+Q100TIPP|case|c=clr1|ds=5
+Q100TIPP|tip|c=clr1|d=500|via=-2|sh=549|w=0|rc=29,439,123,456
+Q100TIPP|tipt|c=clr1|w=0|len=19|tx=Click here to begin
+Q100TIPP|tipl|c=clr1|hd=150
+Q100TIPP|case|c=btn1|ds=19
+Q100TIPP|tip|c=btn1|d=500|via=-1|sh=162|w=0|rc=29,439,123,456
+Q100TIPP|tipt|c=btn1|w=0|len=19|tx=Click here to begin
+Q100TIPP|tipl|c=btn1|hd=112
+Q100TIPP|case|c=dir1|ds=41
+Q100TIPP|tip|c=dir1|d=500|via=-1|sh=136|w=0|rc=29,439,123,456
+Q100TIPP|tipt|c=dir1|w=0|len=19|tx=Click here to begin
+Q100TIPP|tipl|c=dir1|hd=104
+Q100TIPP|case|c=thr1|ds=59
+Q100TIPP|tip|c=thr1|d=500|via=-1|sh=182|w=0|rc=29,439,123,456
+Q100TIPP|tipt|c=thr1|w=0|len=19|tx=Click here to begin
+Q100TIPP|tipl|c=thr1|hd=100
+Q100TIPP|case|c=clr2|ds=81
+Q100TIPP|tip|c=clr2|d=500|via=-2|sh=562|w=0|rc=29,439,123,456
+Q100TIPP|tipt|c=clr2|w=0|len=19|tx=Click here to begin
+Q100TIPP|tipl|c=clr2|hd=116
+Q100TIPP|case|c=btn2|ds=95
+Q100TIPP|tip|c=btn2|d=500|via=-1|sh=158|w=0|rc=29,439,123,456
+Q100TIPP|tipt|c=btn2|w=0|len=19|tx=Click here to begin
+Q100TIPP|tipl|c=btn2|hd=115
+Q100TIPP|case|c=dir2|ds=117
+Q100TIPP|tip|c=dir2|d=500|via=-1|sh=137|w=0|rc=29,439,123,456
+Q100TIPP|tipt|c=dir2|w=0|len=19|tx=Click here to begin
+Q100TIPP|tipl|c=dir2|hd=109
+Q100TIPP|case|c=thr2|ds=136
+Q100TIPP|tip|c=thr2|d=500|via=-1|sh=167|w=0|rc=29,439,123,456
+Q100TIPP|tipt|c=thr2|w=0|len=19|tx=Click here to begin
+Q100TIPP|tipl|c=thr2|hd=107
+Q100TIPP|restore|dbl=500|restored=1
+Q100TIPP|tidy|c=end|mn=0|box=0
+Q100TIPP|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+Q100TIPP|env2|when=end|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100TIPP|mouse|n=0
+W95T|Q100TIPP|PASS

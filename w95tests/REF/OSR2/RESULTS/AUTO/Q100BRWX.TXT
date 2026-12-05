@@ -1,0 +1,173 @@
+Q100BRWX|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q100BRWX|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100BRWX|bind|shell=s|comctl=s|found=5|miss=0|first=-
+Q100BRWX|phase|p=setup
+Q100BRWX|fix|tmp=1|made=19
+Q100BRWX|time|p=setup|el=0
+Q100BRWX|phase|p=boxes
+Q100BRWX|bfa|k=6|c=expand|fl=0x00000000|sel=s
+Q100BRWX|exc|k=6|t=Par
+Q100BRWX|exs|k=6|s=init|r=0|st=0x00000062|ch=1
+Q100BRWX|tvc|k=6|s=init|i=0|st=0x00000000|ch=0|ii=3|si=4|t=Old
+Q100BRWX|tvcn|k=6|s=init|n=1
+Q100BRWX|mk|k=6|r=1
+Q100BRWX|exs|k=6|s=coll|r=1|st=0x00000042|ch=1
+Q100BRWX|exs|k=6|s=reexp|r=1|st=0x00000062|ch=1
+Q100BRWX|tvc|k=6|s=reexp|i=0|st=0x00000000|ch=0|ii=3|si=4|t=Old
+Q100BRWX|tvcn|k=6|s=reexp|n=1
+Q100BRWX|exs|k=6|s=coll2|r=1|st=0x00000042|ch=1
+Q100BRWX|dbl|k=6|clk=1|fg=1
+Q100BRWX|exs|k=6|s=dbl|r=0|st=0x00000062|ch=1
+Q100BRWX|tvc|k=6|s=dbl|i=0|st=0x00000000|ch=0|ii=3|si=4|t=Old
+Q100BRWX|tvcn|k=6|s=dbl|n=1
+Q100BRWX|exs|k=6|s=reset|r=1|st=0x00000002|ch=1
+Q100BRWX|tvcn|k=6|s=reset|n=0
+Q100BRWX|exs|k=6|s=reexp2|r=1|st=0x00000062|ch=1
+Q100BRWX|tvc|k=6|s=reexp2|i=0|st=0x00000000|ch=0|ii=3|si=4|t=New1
+Q100BRWX|tvc|k=6|s=reexp2|i=1|st=0x00000000|ch=0|ii=3|si=4|t=Old
+Q100BRWX|tvcn|k=6|s=reexp2|n=2
+Q100BRWX|cst|k=6|st=0x00004008
+Q100BRWX|bfr|k=6|r=0|e=18|el=3|ord=SSIS|sel=3|gd=0|bx=0|read=1
+Q100BRWX|bfo|k=6|dn=~K|img=k
+Q100BRWX|kid|c=expand|spawned=1|code=0x10B00006|killed=0|el=4
+Q100BRWX|bfa|k=7|c=sort|fl=0x00000000|sel=s
+Q100BRWX|srtc|k=7|t=Sort
+Q100BRWX|tvc|k=7|s=box|i=0|st=0x00000000|ch=0|ii=3|si=4|t=#hash
+Q100BRWX|tvc|k=7|s=box|i=1|st=0x00000000|ch=0|ii=3|si=4|t=[brk
+Q100BRWX|tvc|k=7|s=box|i=2|st=0x00000000|ch=0|ii=3|si=4|t=_under
+Q100BRWX|tvc|k=7|s=box|i=3|st=0x00000000|ch=0|ii=3|si=4|t=~tilde
+Q100BRWX|tvc|k=7|s=box|i=4|st=0x00000000|ch=0|ii=3|si=4|t=10ten
+Q100BRWX|tvc|k=7|s=box|i=5|st=0x00000000|ch=0|ii=3|si=4|t=1one
+Q100BRWX|tvc|k=7|s=box|i=6|st=0x00000000|ch=0|ii=3|si=4|t=2two
+Q100BRWX|tvc|k=7|s=box|i=7|st=0x00000000|ch=0|ii=3|si=4|t=a b
+Q100BRWX|tvc|k=7|s=box|i=8|st=0x00000000|ch=0|ii=3|si=4|t=ab
+Q100BRWX|tvc|k=7|s=box|i=9|st=0x00000000|ch=0|ii=3|si=4|t=a-b
+Q100BRWX|tvc|k=7|s=box|i=10|st=0x00000000|ch=0|ii=3|si=4|t=alpha
+Q100BRWX|tvc|k=7|s=box|i=11|st=0x00000000|ch=0|ii=3|si=4|t=Beta
+Q100BRWX|tvc|k=7|s=box|i=12|st=0x00000000|ch=0|ii=3|si=4|t=?clair
+Q100BRWX|tvc|k=7|s=box|i=13|st=0x00000000|ch=0|ii=3|si=4|t=Zeta
+Q100BRWX|tvcn|k=7|s=box|n=14
+Q100BRWX|srt|k=7|r=1
+Q100BRWX|tvc|k=7|s=sorted|i=0|st=0x00000000|ch=0|ii=3|si=4|t=#hash
+Q100BRWX|tvc|k=7|s=sorted|i=1|st=0x00000000|ch=0|ii=3|si=4|t=[brk
+Q100BRWX|tvc|k=7|s=sorted|i=2|st=0x00000000|ch=0|ii=3|si=4|t=_under
+Q100BRWX|tvc|k=7|s=sorted|i=3|st=0x00000000|ch=0|ii=3|si=4|t=~tilde
+Q100BRWX|tvc|k=7|s=sorted|i=4|st=0x00000000|ch=0|ii=3|si=4|t=10ten
+Q100BRWX|tvc|k=7|s=sorted|i=5|st=0x00000000|ch=0|ii=3|si=4|t=1one
+Q100BRWX|tvc|k=7|s=sorted|i=6|st=0x00000000|ch=0|ii=3|si=4|t=2two
+Q100BRWX|tvc|k=7|s=sorted|i=7|st=0x00000000|ch=0|ii=3|si=4|t=a b
+Q100BRWX|tvc|k=7|s=sorted|i=8|st=0x00000000|ch=0|ii=3|si=4|t=ab
+Q100BRWX|tvc|k=7|s=sorted|i=9|st=0x00000000|ch=0|ii=3|si=4|t=a-b
+Q100BRWX|tvc|k=7|s=sorted|i=10|st=0x00000000|ch=0|ii=3|si=4|t=alpha
+Q100BRWX|tvc|k=7|s=sorted|i=11|st=0x00000000|ch=0|ii=3|si=4|t=Beta
+Q100BRWX|tvc|k=7|s=sorted|i=12|st=0x00000000|ch=0|ii=3|si=4|t=?clair
+Q100BRWX|tvc|k=7|s=sorted|i=13|st=0x00000000|ch=0|ii=3|si=4|t=Zeta
+Q100BRWX|tvcn|k=7|s=sorted|n=14
+Q100BRWX|tvc|k=7|s=parent|i=0|st=0x00000000|ch=0|ii=3|si=4|t=MiXed
+Q100BRWX|tvc|k=7|s=parent|i=1|st=0x00000000|ch=1|ii=3|si=4|t=Par
+Q100BRWX|tvc|k=7|s=parent|i=2|st=0x00000062|ch=1|ii=3|si=4|t=Sort
+Q100BRWX|tvcn|k=7|s=parent|n=3
+Q100BRWX|bfr|k=7|r=0|e=18|el=1|ord=SSIS|sel=3|gd=0|bx=0|read=1
+Q100BRWX|bfo|k=7|dn=~K|img=k
+Q100BRWX|kid|c=sort|spawned=1|code=0x10B00007|killed=0|el=2
+Q100BRWX|bfa|k=8|c=msgs|fl=0x00000000|sel=0
+Q100BRWX|tvi|k=8|s=up|i=0|d=0|st=0x00000060|ch=1|ii=34|si=34|t=Desktop
+Q100BRWX|tvi|k=8|s=up|i=1|d=1|st=0x00000062|ch=1|ii=48|si=48|t=My Computer
+Q100BRWX|tvi|k=8|s=up|i=2|d=2|st=0x00000000|ch=1|ii=8|si=8|t= (C:)
+Q100BRWX|tvi|k=8|s=up|i=3|d=2|st=0x00000000|ch=1|ii=8|si=8|t=W95tflop (D:)
+Q100BRWX|tvi|k=8|s=up|i=4|d=2|st=0x00000000|ch=1|ii=11|si=11|t= (E:)
+Q100BRWX|tvi|k=8|s=up|i=5|d=2|st=0x00000000|ch=0|ii=67|si=67|t=Control Panel
+Q100BRWX|tvi|k=8|s=up|i=6|d=2|st=0x00000000|ch=0|ii=66|si=66|t=Printers
+Q100BRWX|tvi|k=8|s=up|i=7|d=2|st=0x00000000|ch=0|ii=62|si=62|t=Dial-Up Networking
+Q100BRWX|tvi|k=8|s=up|i=8|d=1|st=0x00000000|ch=1|ii=17|si=17|t=Network Neighborhood
+Q100BRWX|tvi|k=8|s=up|i=9|d=1|st=0x00000000|ch=0|ii=32|si=32|t=Recycle Bin
+Q100BRWX|tvi|k=8|s=up|i=10|d=1|st=0x00000000|ch=0|ii=42|si=42|t=My Briefcase
+Q100BRWX|tvi|k=8|s=up|i=11|d=1|st=0x00000000|ch=0|ii=3|si=4|t=Online Services
+Q100BRWX|tvn|k=8|s=up|n=12|cnt=12
+Q100BRWX|dh|k=8|s=set|r=1|same=1|nx=s|dst=1
+Q100BRWX|dh|k=8|s=clear|r=1|nx=0|dst=0
+Q100BRWX|ed|k=8|r=0|same=0|gc=0
+Q100BRWX|ede|k=8|r=1|gone=1|t= (C:)
+Q100BRWX|di|k=8|r=s|n=1|cx=42|cy=16
+Q100BRWX|is|k=8|r=0|t=~K
+Q100BRWX|tvc|k=8|s=pc|i=0|st=0x00000000|ch=1|ii=8|si=8|t= (C:)
+Q100BRWX|tvc|k=8|s=pc|i=1|st=0x00000000|ch=1|ii=8|si=8|t=W95tflop (D:)
+Q100BRWX|tvc|k=8|s=pc|i=2|st=0x00000000|ch=1|ii=11|si=11|t= (E:)
+Q100BRWX|tvc|k=8|s=pc|i=3|st=0x00000000|ch=0|ii=67|si=67|t=Control Panel
+Q100BRWX|tvc|k=8|s=pc|i=4|st=0x00000000|ch=0|ii=66|si=66|t=Printers
+Q100BRWX|tvc|k=8|s=pc|i=5|st=0x00000000|ch=0|ii=62|si=62|t=Dial-Up Networking
+Q100BRWX|tvcn|k=8|s=pc|n=6
+Q100BRWX|srt|k=8|r=1
+Q100BRWX|tvc|k=8|s=pcsort|i=0|st=0x00000000|ch=1|ii=8|si=8|t= (C:)
+Q100BRWX|tvc|k=8|s=pcsort|i=1|st=0x00000000|ch=1|ii=11|si=11|t= (E:)
+Q100BRWX|tvc|k=8|s=pcsort|i=2|st=0x00000000|ch=0|ii=67|si=67|t=Control Panel
+Q100BRWX|tvc|k=8|s=pcsort|i=3|st=0x00000000|ch=0|ii=62|si=62|t=Dial-Up Networking
+Q100BRWX|tvc|k=8|s=pcsort|i=4|st=0x00000000|ch=0|ii=66|si=66|t=Printers
+Q100BRWX|tvc|k=8|s=pcsort|i=5|st=0x00000000|ch=1|ii=8|si=8|t=W95tflop (D:)
+Q100BRWX|tvcn|k=8|s=pcsort|n=6
+Q100BRWX|bfr|k=8|r=0|e=18|el=1|ord=SSI|sel=2|gd=0|bx=0|read=1
+Q100BRWX|bfo|k=8|dn=~K|img=k
+Q100BRWX|kid|c=msgs|spawned=1|code=0x10B00008|killed=0|el=2
+Q100BRWX|bfa|k=9|c=pick|fl=0x00000000|sel=s
+Q100BRWX|pkc|k=9|ss=0|ok=1|t=MiXed
+Q100BRWX|bfr|k=9|r=s|e=18|el=1|ord=SSIS|sel=3|gd=0|bx=0|read=1
+Q100BRWX|bfo|k=9|dn=MiXed|sii=3
+Q100BRWX|bfi|k=9|i=0|cb=20|ty=0x0000001F
+Q100BRWX|bfh|k=9|i=0|o=0|h=14001F00E04FD020EA3A6910
+Q100BRWX|bfh|k=9|i=0|o=12|h=A2D808002B30309D
+Q100BRWX|bfi|k=9|i=1|cb=25|ty=0x00000023
+Q100BRWX|bfh|k=9|i=1|o=0|h=190023433A5C000000000000
+Q100BRWX|bfh|k=9|i=1|o=12|h=000000000000000000000011
+Q100BRWX|bfh|k=9|i=1|o=24|h=EE
+Q100BRWX|bfi|k=9|i=2|cb=20|ty=0x00000031
+Q100BRWX|bfh|k=9|i=2|o=0|h=1400310000000000--------
+Q100BRWX|bfh|k=9|i=2|o=12|h=1080573935740000
+Q100BRWX|bfi|k=9|i=3|cb=19|ty=0x00000031
+Q100BRWX|bfh|k=9|i=3|o=0|h=1300310000000000--------
+Q100BRWX|bfh|k=9|i=3|o=12|h=1080546D700000
+Q100BRWX|bfi|k=9|i=4|cb=20|ty=0x00000031
+Q100BRWX|bfh|k=9|i=4|o=0|h=1400310000000000--------
+Q100BRWX|bfh|k=9|i=4|o=12|h=1080513162720000
+Q100BRWX|bfi|k=9|i=5|cb=26|ty=0x00000031
+Q100BRWX|bfh|k=9|i=5|o=0|h=1A00310000000000--------
+Q100BRWX|bfh|k=9|i=5|o=12|h=10004D69586564004D495845
+Q100BRWX|bfh|k=9|i=5|o=24|h=4400
+Q100BRWX|bfp|k=9|n=6|sz=132
+Q100BRWX|bfg|k=9|r=1|t=C:\W95T\TMP\Q1BR\MiXed
+Q100BRWX|kid|c=pick|spawned=1|code=0x10B00009|killed=0|el=2
+Q100BRWX|bfa|k=10|c=case|fl=0x00000000|sel=s
+Q100BRWX|pkc|k=10|ss=0|ok=1|t=MiXed
+Q100BRWX|bfr|k=10|r=s|e=18|el=1|ord=SSIS|sel=3|gd=0|bx=0|read=1
+Q100BRWX|bfo|k=10|dn=MiXed|sii=3
+Q100BRWX|bfi|k=10|i=0|cb=20|ty=0x0000001F
+Q100BRWX|bfh|k=10|i=0|o=0|h=14001F00E04FD020EA3A6910
+Q100BRWX|bfh|k=10|i=0|o=12|h=A2D808002B30309D
+Q100BRWX|bfi|k=10|i=1|cb=25|ty=0x00000023
+Q100BRWX|bfh|k=10|i=1|o=0|h=190023433A5C000000000000
+Q100BRWX|bfh|k=10|i=1|o=12|h=000000000000000000000011
+Q100BRWX|bfh|k=10|i=1|o=24|h=EE
+Q100BRWX|bfi|k=10|i=2|cb=20|ty=0x00000031
+Q100BRWX|bfh|k=10|i=2|o=0|h=1400310000000000--------
+Q100BRWX|bfh|k=10|i=2|o=12|h=1080573935740000
+Q100BRWX|bfi|k=10|i=3|cb=19|ty=0x00000031
+Q100BRWX|bfh|k=10|i=3|o=0|h=1300310000000000--------
+Q100BRWX|bfh|k=10|i=3|o=12|h=1080546D700000
+Q100BRWX|bfi|k=10|i=4|cb=20|ty=0x00000031
+Q100BRWX|bfh|k=10|i=4|o=0|h=1400310000000000--------
+Q100BRWX|bfh|k=10|i=4|o=12|h=1080513162720000
+Q100BRWX|bfi|k=10|i=5|cb=26|ty=0x00000031
+Q100BRWX|bfh|k=10|i=5|o=0|h=1A00310000000000--------
+Q100BRWX|bfh|k=10|i=5|o=12|h=10004D69586564004D495845
+Q100BRWX|bfh|k=10|i=5|o=24|h=4400
+Q100BRWX|bfp|k=10|n=6|sz=132
+Q100BRWX|bfg|k=10|r=1|t=C:\W95T\TMP\Q1BR\MiXed
+Q100BRWX|kid|c=case|spawned=1|code=0x10B0000A|killed=0|el=2
+Q100BRWX|time|p=boxes|el=13
+Q100BRWX|phase|p=cleanup
+Q100BRWX|fixgone|removed=20|gone=1
+Q100BRWX|end|restored=1
+Q100BRWX|time|p=cleanup|el=0
+Q100BRWX|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q100BRWX|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100BRWX|mouse|n=0
+W95T|Q100BRWX|PASS

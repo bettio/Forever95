@@ -1,0 +1,182 @@
+Q100BIN|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+Q100BIN|env2|when=start|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100BIN|bind|shell=s|found=7|miss=0|first=-|tick=0
+Q100BIN|phase|p=setup
+Q100BIN|setup|tmp=1|files=2
+Q100BIN|owner|w=s|rc=40,300,240,400|fg=ow
+Q100BIN|time|p=setup|el=0
+Q100BIN|phase|p=start
+Q100BIN|blsn|c=start|dir=0xFFFFFFFF|n=0|dn=0
+Q100BIN|dini|c=start|at=now|a=0xFFFFFFFF|sz=none
+Q100BIN|ih|c=start|at=now|sz=none
+Q100BIN|bic|c=start|ic=32
+Q100BIN|pre|dn=0|rec=0|empty=0
+Q100BIN|time|p=start|el=0
+Q100BIN|phase|p=del1
+Q100BIN|op|c=del1|fn=3|fl=0x00000054|own=ow|r=0|e=0|ab=0|nm=0|el=22
+Q100BIN|boxes|c=del1|n=0
+Q100BIN|gone|c=del1|g1=1
+Q100BIN|dini|c=del1|at=t0|a=0x00000002|sz=69|crc=0x0C480DB5|same=0
+Q100BIN|dinh|c=del1|at=t0|o=0|d0=0x34315120|d1=0x0D494447|d2=0x200A0D0A|d3=0x656D6954
+Q100BIN|dinh|c=del1|at=t0|o=16|d0=0x6D617473|d1=0x73692070|d2=0x62613620|d3=0x63656533
+Q100BIN|dinh|c=del1|at=t0|o=32|d0=0x57282032|d1=0x53206465|d2=0x32207065|d3=0x36312033
+Q100BIN|dinh|c=del1|at=t0|o=48|d0=0x3A32323A|d1=0x32203234|d2=0x29363230|d3=0x0A0D0A0D
+Q100BIN|dinh|c=del1|at=t0|o=64|d0=0x65725020|b=0x00000020
+Q100BIN|pol|c=del1|n=2|el=651|tick=0
+Q100BIN|pch|c=del1|j=0|t=0|is=none|ic=32|ds=69|da=0x00000002
+Q100BIN|pch|c=del1|j=1|t=32|is=300|ic=32|ds=69|da=0x00000002
+Q100BIN|ih|c=del1|at=poll|sz=300|n=1|nx=1|rs=0x00000118|tot=0x00008000
+Q100BIN|dini|c=del1|at=poll|a=0x00000002|sz=69|crc=0x0C480DB5|same=1
+Q100BIN|time|p=del1|el=1
+Q100BIN|phase|p=del2
+Q100BIN|op|c=del2|fn=3|fl=0x00000040|own=ow|r=0|e=0|ab=0|nm=0|el=110
+Q100BIN|box|c=del2|i=0|cl=#32770|t1=31|t2=up|pl=3|pg=0|ans=6|ta=86
+Q100BIN|boxo|c=del2|i=0|own=ow|ocl=W95T_Q1BN|op=1|ov=1
+Q100BIN|boxq|c=del2|i=0|orc=40,300,240,400
+Q100BIN|boxr|c=del2|i=0|rc=110,160,529,295|rd=110,160,529,295
+Q100BIN|boxt|c=del2|i=0|n=28|o=0|t0=Confirm Multiple File De|t1=lete
+Q100BIN|boxc|c=del2|i=0|j=0|k=B|id=6|v=1|st=0x50010001
+Q100BIN|boxx|c=del2|i=0|j=0|n=4|o=0|t0=&Yes
+Q100BIN|boxc|c=del2|i=0|j=1|k=B|id=7|v=1|st=0x50010000
+Q100BIN|boxx|c=del2|i=0|j=1|n=3|o=0|t0=&No
+Q100BIN|boxc|c=del2|i=0|j=2|k=S|id=12304|v=1|st=0x50000003|ic=1|w=32|cn=0xD7E830C9
+Q100BIN|boxc|c=del2|i=0|j=3|k=S|id=12291|v=1|st=0x50020000
+Q100BIN|boxx|c=del2|i=0|j=3|n=63|o=0|t0=Are you sure you want to|t1= send these 2 items to t
+Q100BIN|boxx|c=del2|i=0|j=3|n=63|o=48|t0=he Recycle Bin?
+Q100BIN|boxc|c=del2|i=0|j=4|k=S|id=12295|v=0|st=0x40020000
+Q100BIN|boxx|c=del2|i=0|j=4|n=47|o=0|t0=Are you sure you want to|t1= delete these %1 items?
+Q100BIN|boxk|c=del2|i=0|nk=5
+Q100BIN|boxes|c=del2|n=1
+Q100BIN|gone|c=del2|g1=1|g2=1
+Q100BIN|pol|c=del2|n=1|el=3016|tick=0
+Q100BIN|pch|c=del2|j=0|t=0|is=860|ic=32|ds=69|da=0x00000002
+Q100BIN|ih|c=del2|at=poll|sz=860|n=3|nx=3|rs=0x00000118|tot=0x00018000
+Q100BIN|time|p=del2|el=6
+Q100BIN|phase|p=del3
+Q100BIN|op|c=del3|fn=3|fl=0x00000040|own=null|r=0|e=0|ab=0|nm=0|el=100
+Q100BIN|box|c=del3|i=0|cl=#32770|t1=22|t2=up|pl=3|pg=0|ans=6|ta=79
+Q100BIN|boxo|c=del3|i=0|own=other|ocl=#32770|op=1|ov=0
+Q100BIN|boxq|c=del3|i=0|orc=30,33,411,195
+Q100BIN|boxr|c=del3|i=0|rc=110,144,529,277|rd=110,144,529,277
+Q100BIN|boxt|c=del3|i=0|n=19|o=0|t0=Confirm File Delete
+Q100BIN|boxc|c=del3|i=0|j=0|k=B|id=6|v=1|st=0x50010001
+Q100BIN|boxx|c=del3|i=0|j=0|n=4|o=0|t0=&Yes
+Q100BIN|boxc|c=del3|i=0|j=1|k=B|id=12807|v=0|st=0x40010000
+Q100BIN|boxx|c=del3|i=0|j=1|n=11|o=0|t0=Yes to &All
+Q100BIN|boxc|c=del3|i=0|j=2|k=B|id=7|v=1|st=0x50010000
+Q100BIN|boxx|c=del3|i=0|j=2|n=3|o=0|t0=&No
+Q100BIN|boxc|c=del3|i=0|j=3|k=B|id=2|v=0|st=0x40010000
+Q100BIN|boxx|c=del3|i=0|j=3|n=6|o=0|t0=Cancel
+Q100BIN|boxc|c=del3|i=0|j=4|k=S|id=12304|v=1|st=0x50000003|ic=1|w=32|cn=0xE5DDF33D
+Q100BIN|boxc|c=del3|i=0|j=5|k=S|id=12291|v=1|st=0x50020080
+Q100BIN|boxx|c=del3|i=0|j=5|n=54|o=0|t0=Are you sure you want to|t1= send 'F3' to the Recycl
+Q100BIN|boxx|c=del3|i=0|j=5|n=54|o=48|t0=e Bin?
+Q100BIN|boxc|c=del3|i=0|j=6|k=S|id=12292|v=0|st=0x40020080
+Q100BIN|boxx|c=del3|i=0|j=6|n=37|o=0|t0=The file '%1' is a read-|t1=only file. %3
+Q100BIN|boxc|c=del3|i=0|j=7|k=S|id=12293|v=0|st=0x40020080
+Q100BIN|boxx|c=del3|i=0|j=7|n=95|o=0|t0=The file '%1' is a syste|t1=m file.__If you remove i
+Q100BIN|boxx|c=del3|i=0|j=7|n=95|o=48|t0=t, your computer or one |t1=of your programs may no
+Q100BIN|boxc|c=del3|i=0|j=8|k=S|id=12294|v=0|st=0x40020080
+Q100BIN|boxx|c=del3|i=0|j=8|n=95|o=0|t0=The file '%1' is a progr|t1=am.__If you remove it, y
+Q100BIN|boxx|c=del3|i=0|j=8|n=95|o=48|t0=ou will no longer be abl|t1=e to run this program o
+Q100BIN|boxc|c=del3|i=0|j=9|k=S|id=12295|v=0|st=0x40020080
+Q100BIN|boxx|c=del3|i=0|j=9|n=37|o=0|t0=Are you sure you want to|t1= delete '%1'?
+Q100BIN|boxk|c=del3|i=0|nk=10
+Q100BIN|boxes|c=del3|n=1
+Q100BIN|gone|c=del3|g1=1
+Q100BIN|pol|c=del3|n=1|el=3019|tick=0
+Q100BIN|pch|c=del3|j=0|t=0|is=1140|ic=32|ds=69|da=0x00000002
+Q100BIN|ih|c=del3|at=poll|sz=1140|n=4|nx=4|rs=0x00000118|tot=0x00020000
+Q100BIN|time|p=del3|el=6
+Q100BIN|phase|p=flush
+Q100BIN|dini|c=flush|at=before|a=0x00000002|sz=69|crc=0x0C480DB5|same=1
+Q100BIN|fl|c=flush|r=0|e=k
+Q100BIN|dini|c=flush|at=t0|a=0x00000022|sz=65|crc=0x74221298|same=0
+Q100BIN|dinh|c=flush|at=t0|o=0|d0=0x68532E5B|d1=0x436C6C65|d2=0x7373616C|d3=0x6F666E49
+Q100BIN|dinh|c=flush|at=t0|o=16|d0=0x430A0D5D|d1=0x4449534C|d2=0x34367B3D|d3=0x30464635
+Q100BIN|dinh|c=flush|at=t0|o=32|d0=0x352D3034|d1=0x2D313830|d2=0x42313031|d3=0x3046392D
+Q100BIN|dinh|c=flush|at=t0|o=48|d0=0x30302D38|d1=0x30304141|d2=0x35394632|d3=0x0D7D4534
+Q100BIN|dinh|c=flush|at=t0|o=64|b=0x0000000A
+Q100BIN|dini|c=flush|at=t500|a=0x00000022|sz=65|crc=0x74221298|same=1
+Q100BIN|time|p=flush|el=1
+Q100BIN|phase|p=empty
+Q100BIN|bls|c=empty|n=desktop.ini|a=0x00000022|sz=65
+Q100BIN|bls|c=empty|n=DC0.TXT|a=0x00000020|sz=11
+Q100BIN|bls|c=empty|n=INFO|a=0x00000022|sz=1140
+Q100BIN|bls|c=empty|n=DC1.TXT|a=0x00000020|sz=12
+Q100BIN|bls|c=empty|n=DC2.TXT|a=0x00000020|sz=13
+Q100BIN|bls|c=empty|n=DC3.TXT|a=0x00000020|sz=14
+Q100BIN|blsn|c=empty|dir=0x00000016|n=6|dn=4
+Q100BIN|cmi|c=empty|id=142|hr=0x00000000|e=2|el=149
+Q100BIN|box|c=empty|i=0|cl=#32770|t1=31|t2=115|pl=3|pg=0|ans=6|ta=84
+Q100BIN|boxo|c=empty|i=0|own=ow|ocl=W95T_Q1BN|op=1|ov=1
+Q100BIN|boxq|c=empty|i=0|orc=40,300,240,400
+Q100BIN|boxr|c=empty|i=0|rc=110,160,529,295|rd=110,160,529,295
+Q100BIN|boxt|c=empty|i=0|n=28|o=0|t0=Confirm Multiple File De|t1=lete
+Q100BIN|boxc|c=empty|i=0|j=0|k=B|id=6|v=1|st=0x50010001
+Q100BIN|boxx|c=empty|i=0|j=0|n=4|o=0|t0=&Yes
+Q100BIN|boxc|c=empty|i=0|j=1|k=B|id=7|v=1|st=0x50010000
+Q100BIN|boxx|c=empty|i=0|j=1|n=3|o=0|t0=&No
+Q100BIN|boxc|c=empty|i=0|j=2|k=S|id=12304|v=1|st=0x50000003|ic=1|w=32|cn=0xDC806BFD
+Q100BIN|boxc|c=empty|i=0|j=3|k=S|id=12291|v=0|st=0x40020000
+Q100BIN|boxx|c=empty|i=0|j=3|n=64|o=0|t0=Are you sure you want to|t1= send these %1 items to 
+Q100BIN|boxx|c=empty|i=0|j=3|n=64|o=48|t0=the Recycle Bin?
+Q100BIN|boxc|c=empty|i=0|j=4|k=S|id=12295|v=1|st=0x50020000
+Q100BIN|boxx|c=empty|i=0|j=4|n=46|o=0|t0=Are you sure you want to|t1= delete these 4 items?
+Q100BIN|boxk|c=empty|i=0|nk=5
+Q100BIN|boxes|c=empty|n=1
+Q100BIN|cmx|c=empty|step=done
+Q100BIN|dini|c=empty|at=t0|a=0x00000002|sz=69|crc=0x92E2897D|same=0
+Q100BIN|dinh|c=empty|at=t0|o=0|d0=0x00000000|d1=0x00000004|d2=0x00000004|d3=0x00000118
+Q100BIN|dinh|c=empty|at=t0|o=16|d0=0x00020000|d1=0x575C3A43|d2=0x5C543539|d3=0x5C504D54
+Q100BIN|dinh|c=empty|at=t0|o=32|d0=0x4E423151|d1=0x2E31465C|d2=0x00545854|d3=0x00000000
+Q100BIN|dinh|c=empty|at=t0|o=48|d0=0x00000000|d1=0x00000000|d2=0x00000000|d3=0x00000000
+Q100BIN|dinh|c=empty|at=t0|o=64|d0=0x00000000|b=0x00000020
+Q100BIN|pol|c=empty|n=2|el=3000|tick=0
+Q100BIN|pch|c=empty|j=0|t=0|is=none|ic=31|ds=69|da=0x00000002
+Q100BIN|pch|c=empty|j=1|t=2410|is=none|ic=31|ds=65|da=0x00000022
+Q100BIN|dini|c=empty|at=poll|a=0x00000022|sz=65|crc=0x74221298|same=0
+Q100BIN|dinh|c=empty|at=poll|o=0|d0=0x68532E5B|d1=0x436C6C65|d2=0x7373616C|d3=0x6F666E49
+Q100BIN|dinh|c=empty|at=poll|o=16|d0=0x430A0D5D|d1=0x4449534C|d2=0x34367B3D|d3=0x30464635
+Q100BIN|dinh|c=empty|at=poll|o=32|d0=0x352D3034|d1=0x2D313830|d2=0x42313031|d3=0x3046392D
+Q100BIN|dinh|c=empty|at=poll|o=48|d0=0x30302D38|d1=0x30304141|d2=0x35394632|d3=0x0D7D4534
+Q100BIN|dinh|c=empty|at=poll|o=64|b=0x0000000A
+Q100BIN|ih|c=empty|at=poll|sz=none
+Q100BIN|fl|c=empty|r=0|e=k
+Q100BIN|dini|c=empty|at=flush|a=0x00000022|sz=65|crc=0x74221298|same=1
+Q100BIN|time|p=empty|el=6
+Q100BIN|phase|p=fail
+Q100BIN|held|h=s|ic=31
+Q100BIN|op|c=fail|fn=3|fl=0x00000050|own=ow|r=5|e=0|ab=0|nm=0|el=98
+Q100BIN|box|c=fail|i=0|cl=#32770|t1=30|t2=up|pl=3|pg=0|ans=2|ta=80
+Q100BIN|boxo|c=fail|i=0|own=ow|ocl=W95T_Q1BN|op=1|ov=1
+Q100BIN|boxq|c=fail|i=0|orc=40,300,240,400
+Q100BIN|boxr|c=fail|i=0|rc=176,179,470,318|rd=176,179,470,318
+Q100BIN|boxt|c=fail|i=0|n=19|o=0|t0=Error Deleting File
+Q100BIN|boxc|c=fail|i=0|j=0|k=B|id=2|v=1|st=0x50030001
+Q100BIN|boxx|c=fail|i=0|j=0|n=2|o=0|t0=OK
+Q100BIN|boxc|c=fail|i=0|j=1|k=S|id=10|v=1|st=0x50020003|ic=1|w=32|cn=0x8C419216
+Q100BIN|boxc|c=fail|i=0|j=2|k=S|id=65535|v=1|st=0x50022080
+Q100BIN|boxx|c=fail|i=0|j=2|n=95|o=0|t0=Cannot delete LOCK: Acce|t1=ss is denied.__Make sure
+Q100BIN|boxx|c=fail|i=0|j=2|n=95|o=48|t0= the disk is not full or|t1= write-protected_and th
+Q100BIN|boxk|c=fail|i=0|nk=3
+Q100BIN|boxes|c=fail|n=1
+Q100BIN|gone|c=fail|g1=0
+Q100BIN|pol|c=fail|n=1|el=3019|tick=0
+Q100BIN|pch|c=fail|j=0|t=0|is=none|ic=31|ds=65|da=0x00000022
+Q100BIN|ih|c=fail|at=poll|sz=none
+Q100BIN|bls|c=fail|n=desktop.ini|a=0x00000022|sz=65
+Q100BIN|blsn|c=fail|dir=0x00000016|n=1|dn=0
+Q100BIN|time|p=fail|el=6
+Q100BIN|phase|p=end
+Q100BIN|bls|c=end|n=desktop.ini|a=0x00000022|sz=65
+Q100BIN|blsn|c=end|dir=0x00000016|n=1|dn=0
+Q100BIN|dini|c=end|at=now|a=0x00000022|sz=65|crc=0x74221298|same=1
+Q100BIN|ih|c=end|at=now|sz=none
+Q100BIN|bic|c=end|ic=31
+Q100BIN|cleanup|work=1
+Q100BIN|time|p=end|el=0
+Q100BIN|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+Q100BIN|env2|when=end|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100BIN|mouse|n=0
+W95T|Q100BIN|PASS

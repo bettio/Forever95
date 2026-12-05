@@ -1,0 +1,11 @@
+Q100USRX|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q100USRX|env2|when=start|tray=0|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100USRX|bind|getclip=1
+Q100USRX|uclip|code=0xC3000001|stage=5|had=5935
+Q100USRX|uclipb|before=0,0,640,480
+Q100USRX|uclipc|c=reserved|r=0|e=kept|after=0,0,640,480
+Q100USRX|uclipc|c=straddle|r=0|e=kept|after=0,0,640,480
+Q100USRX|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q100USRX|env2|when=end|tray=0|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100USRX|mouse|n=0
+W95T|Q100USRX|PASS

@@ -1,0 +1,17 @@
+Q100WRDX|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q100WRDX|env2|when=start|tray=0|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100WRDX|wset|code=0xC2000001|stage=4|n=6
+Q100WRDX|xset|cb=6|i=5|r=0x00000000|e=kept|b=112233445566
+Q100WRDX|xset|cb=6|i=6|r=0x00000000|e=kept|b=112233445566
+Q100WRDX|xset|cb=6|i=7|r=0x00000000|e=kept|b=112233445566
+Q100WRDX|xset|cb=7|i=6|r=0x00000000|e=kept|b=11223344556677
+Q100WRDX|xset|cb=7|i=7|r=0x00000000|e=kept|b=11223344556677
+Q100WRDX|xset|cb=7|i=8|r=0x00000000|e=kept|b=11223344556677
+Q100WRDX|bkid|code=0xC2000002|stage=5
+Q100WRDX|bun|null=0|ne=kept|user=0|ue=kept|self=0|se=kept
+Q100WRDX|bthere|info=1|made=1|me=kept|edit=1
+Q100WRDX|bhere|info=1|made=1|me=kept
+Q100WRDX|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q100WRDX|env2|when=end|tray=0|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100WRDX|mouse|n=0
+W95T|Q100WRDX|PASS

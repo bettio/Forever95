@@ -1,0 +1,282 @@
+Q100BINC|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q100BINC|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100BINC|bind|shell=s|found=7|miss=0|first=-|tick=0
+Q100BINC|phase|p=setup
+Q100BINC|setup|tmp=1|made=19
+Q100BINC|owner|w=s|rc=40,300,240,400|fg=ow
+Q100BINC|time|p=setup|el=1
+Q100BINC|phase|p=icons
+Q100BINC|icn|f=stxt|ic=s|w=32|h=32|cn=0x0A406A29
+Q100BINC|icn|f=dtxt|ic=s|w=32|h=32|cn=0x0A406A29
+Q100BINC|icn|f=sbmp|ic=s|w=32|h=32|cn=0xCF990B42
+Q100BINC|icn|f=dbmp|ic=s|w=32|h=32|cn=0xCF990B42
+Q100BINC|icn|f=sexe|ic=s|w=32|h=32|cn=0xDC177DF1
+Q100BINC|icn|f=dexe|ic=s|w=32|h=32|cn=0xDC177DF1
+Q100BINC|icn|f=doc|ic=s|w=32|h=32|cn=0x51370B20
+Q100BINC|icn|f=app|ic=s|w=32|h=32|cn=0x677709DF
+Q100BINC|time|p=icons|el=0
+Q100BINC|phase|p=replace
+Q100BINC|op|c=rptxt|fn=2|fl=0x00000000|own=ow|r=0|e=126|ab=s|nm=0|el=121
+Q100BINC|box|c=rptxt|i=0|cl=#32770|t1=43|t2=up|pl=3|pg=0|ans=7|ta=100
+Q100BINC|boxo|c=rptxt|i=0|own=ow|ocl=W95T_Q1BN|op=1|ov=1
+Q100BINC|boxq|c=rptxt|i=0|orc=40,300,240,400
+Q100BINC|boxr|c=rptxt|i=0|rc=107,113,533,367|rd=107,113,533,367
+Q100BINC|boxt|c=rptxt|i=0|n=20|o=0|t0=Confirm File Replace
+Q100BINC|boxc|c=rptxt|i=0|j=0|k=B|id=6|v=1|st=0x50010001
+Q100BINC|boxx|c=rptxt|i=0|j=0|n=4|o=0|t0=&Yes
+Q100BINC|boxc|c=rptxt|i=0|j=1|k=B|id=12807|v=0|st=0x40010000
+Q100BINC|boxx|c=rptxt|i=0|j=1|n=11|o=0|t0=Yes to &All
+Q100BINC|boxc|c=rptxt|i=0|j=2|k=B|id=7|v=1|st=0x50010000
+Q100BINC|boxx|c=rptxt|i=0|j=2|n=3|o=0|t0=&No
+Q100BINC|boxc|c=rptxt|i=0|j=3|k=B|id=2|v=0|st=0x40010000
+Q100BINC|boxx|c=rptxt|i=0|j=3|n=6|o=0|t0=Cancel
+Q100BINC|boxc|c=rptxt|i=0|j=4|k=S|id=65535|v=1|st=0x50000003|ic=1|w=32|cn=0x5CC3B8D9
+Q100BINC|boxc|c=rptxt|i=0|j=5|k=S|id=12291|v=1|st=0x50020080
+Q100BINC|boxx|c=rptxt|i=0|j=5|n=47|o=0|t0=This folder already cont|t1=ains a file called 'A'.
+Q100BINC|boxc|c=rptxt|i=0|j=6|k=S|id=12292|v=0|st=0x40020080
+Q100BINC|boxx|c=rptxt|i=0|j=6|n=58|o=0|t0=This folder already cont|t1=ains a read-only file ca
+Q100BINC|boxx|c=rptxt|i=0|j=6|n=58|o=48|t0=lled '%2'.
+Q100BINC|boxc|c=rptxt|i=0|j=7|k=S|id=12293|v=0|st=0x40020080
+Q100BINC|boxx|c=rptxt|i=0|j=7|n=55|o=0|t0=This folder already cont|t1=ains a system file calle
+Q100BINC|boxx|c=rptxt|i=0|j=7|n=55|o=48|t0=d '%2'.
+Q100BINC|boxc|c=rptxt|i=0|j=8|k=S|id=65535|v=1|st=0x50020080
+Q100BINC|boxx|c=rptxt|i=0|j=8|n=43|o=0|t0=Would you like to replac|t1=e the existing file
+Q100BINC|boxc|c=rptxt|i=0|j=9|k=S|id=12302|v=1|st=0x50020080
+Q100BINC|boxx|c=rptxt|i=0|j=9|n=56|o=0|t0=1.17MB_modified on Monda|t1=y, December 07, 2026, 8:
+Q100BINC|boxx|c=rptxt|i=0|j=9|n=56|o=48|t0=11:46 AM
+Q100BINC|boxc|c=rptxt|i=0|j=10|k=S|id=12300|v=1|st=0x50000003|ic=1|w=32|cn=0x0A406A29
+Q100BINC|boxc|c=rptxt|i=0|j=11|k=S|id=65535|v=1|st=0x50020080
+Q100BINC|boxx|c=rptxt|i=0|j=11|n=14|o=0|t0=with this one?
+Q100BINC|boxc|c=rptxt|i=0|j=12|k=S|id=12303|v=1|st=0x50020080
+Q100BINC|boxx|c=rptxt|i=0|j=12|n=56|o=0|t0=1.20KB_modified on Monda|t1=y, December 07, 2026, 8:
+Q100BINC|boxx|c=rptxt|i=0|j=12|n=56|o=48|t0=11:46 AM
+Q100BINC|boxc|c=rptxt|i=0|j=13|k=S|id=12301|v=1|st=0x50000003|ic=1|w=32|cn=0x0A406A29
+Q100BINC|boxk|c=rptxt|i=0|nk=14
+Q100BINC|boxes|c=rptxt|n=1
+Q100BINC|kept|c=rptxt|before=1234567|after=1234567
+Q100BINC|op|c=rpbmp|fn=2|fl=0x00000000|own=ow|r=0|e=126|ab=s|nm=0|el=106
+Q100BINC|box|c=rpbmp|i=0|cl=#32770|t1=33|t2=up|pl=3|pg=0|ans=7|ta=90
+Q100BINC|boxo|c=rpbmp|i=0|own=ow|ocl=W95T_Q1BN|op=1|ov=1
+Q100BINC|boxq|c=rpbmp|i=0|orc=40,300,240,400
+Q100BINC|boxr|c=rpbmp|i=0|rc=107,113,533,367|rd=107,113,533,367
+Q100BINC|boxt|c=rpbmp|i=0|n=20|o=0|t0=Confirm File Replace
+Q100BINC|boxc|c=rpbmp|i=0|j=0|k=B|id=6|v=1|st=0x50010001
+Q100BINC|boxx|c=rpbmp|i=0|j=0|n=4|o=0|t0=&Yes
+Q100BINC|boxc|c=rpbmp|i=0|j=1|k=B|id=12807|v=0|st=0x40010000
+Q100BINC|boxx|c=rpbmp|i=0|j=1|n=11|o=0|t0=Yes to &All
+Q100BINC|boxc|c=rpbmp|i=0|j=2|k=B|id=7|v=1|st=0x50010000
+Q100BINC|boxx|c=rpbmp|i=0|j=2|n=3|o=0|t0=&No
+Q100BINC|boxc|c=rpbmp|i=0|j=3|k=B|id=2|v=0|st=0x40010000
+Q100BINC|boxx|c=rpbmp|i=0|j=3|n=6|o=0|t0=Cancel
+Q100BINC|boxc|c=rpbmp|i=0|j=4|k=S|id=65535|v=1|st=0x50000003|ic=1|w=32|cn=0x5CC3B8D9
+Q100BINC|boxc|c=rpbmp|i=0|j=5|k=S|id=12291|v=1|st=0x50020080
+Q100BINC|boxx|c=rpbmp|i=0|j=5|n=47|o=0|t0=This folder already cont|t1=ains a file called 'B'.
+Q100BINC|boxc|c=rpbmp|i=0|j=6|k=S|id=12292|v=0|st=0x40020080
+Q100BINC|boxx|c=rpbmp|i=0|j=6|n=58|o=0|t0=This folder already cont|t1=ains a read-only file ca
+Q100BINC|boxx|c=rpbmp|i=0|j=6|n=58|o=48|t0=lled '%2'.
+Q100BINC|boxc|c=rpbmp|i=0|j=7|k=S|id=12293|v=0|st=0x40020080
+Q100BINC|boxx|c=rpbmp|i=0|j=7|n=55|o=0|t0=This folder already cont|t1=ains a system file calle
+Q100BINC|boxx|c=rpbmp|i=0|j=7|n=55|o=48|t0=d '%2'.
+Q100BINC|boxc|c=rpbmp|i=0|j=8|k=S|id=65535|v=1|st=0x50020080
+Q100BINC|boxx|c=rpbmp|i=0|j=8|n=43|o=0|t0=Would you like to replac|t1=e the existing file
+Q100BINC|boxc|c=rpbmp|i=0|j=9|k=S|id=12302|v=1|st=0x50020080
+Q100BINC|boxx|c=rpbmp|i=0|j=9|n=56|o=0|t0=12.0KB_modified on Monda|t1=y, December 07, 2026, 8:
+Q100BINC|boxx|c=rpbmp|i=0|j=9|n=56|o=48|t0=11:46 AM
+Q100BINC|boxc|c=rpbmp|i=0|j=10|k=S|id=12300|v=1|st=0x50000003|ic=1|w=32|cn=0xCF990B42
+Q100BINC|boxc|c=rpbmp|i=0|j=11|k=S|id=65535|v=1|st=0x50020080
+Q100BINC|boxx|c=rpbmp|i=0|j=11|n=14|o=0|t0=with this one?
+Q100BINC|boxc|c=rpbmp|i=0|j=12|k=S|id=12303|v=1|st=0x50020080
+Q100BINC|boxx|c=rpbmp|i=0|j=12|n=59|o=0|t0=999 bytes_modified on Mo|t1=nday, December 07, 2026,
+Q100BINC|boxx|c=rpbmp|i=0|j=12|n=59|o=48|t0= 8:11:46 AM
+Q100BINC|boxc|c=rpbmp|i=0|j=13|k=S|id=12301|v=1|st=0x50000003|ic=1|w=32|cn=0xCF990B42
+Q100BINC|boxk|c=rpbmp|i=0|nk=14
+Q100BINC|boxes|c=rpbmp|n=1
+Q100BINC|kept|c=rpbmp|before=12345|after=12345
+Q100BINC|op|c=rpexe|fn=2|fl=0x00000000|own=ow|r=0|e=0|ab=s|nm=0|el=107
+Q100BINC|box|c=rpexe|i=0|cl=#32770|t1=35|t2=up|pl=3|pg=0|ans=7|ta=90
+Q100BINC|boxo|c=rpexe|i=0|own=ow|ocl=W95T_Q1BN|op=1|ov=1
+Q100BINC|boxq|c=rpexe|i=0|orc=40,300,240,400
+Q100BINC|boxr|c=rpexe|i=0|rc=107,113,533,367|rd=107,113,533,367
+Q100BINC|boxt|c=rpexe|i=0|n=20|o=0|t0=Confirm File Replace
+Q100BINC|boxc|c=rpexe|i=0|j=0|k=B|id=6|v=1|st=0x50010001
+Q100BINC|boxx|c=rpexe|i=0|j=0|n=4|o=0|t0=&Yes
+Q100BINC|boxc|c=rpexe|i=0|j=1|k=B|id=12807|v=0|st=0x40010000
+Q100BINC|boxx|c=rpexe|i=0|j=1|n=11|o=0|t0=Yes to &All
+Q100BINC|boxc|c=rpexe|i=0|j=2|k=B|id=7|v=1|st=0x50010000
+Q100BINC|boxx|c=rpexe|i=0|j=2|n=3|o=0|t0=&No
+Q100BINC|boxc|c=rpexe|i=0|j=3|k=B|id=2|v=0|st=0x40010000
+Q100BINC|boxx|c=rpexe|i=0|j=3|n=6|o=0|t0=Cancel
+Q100BINC|boxc|c=rpexe|i=0|j=4|k=S|id=65535|v=1|st=0x50000003|ic=1|w=32|cn=0x5CC3B8D9
+Q100BINC|boxc|c=rpexe|i=0|j=5|k=S|id=12291|v=1|st=0x50020080
+Q100BINC|boxx|c=rpexe|i=0|j=5|n=47|o=0|t0=This folder already cont|t1=ains a file called 'P'.
+Q100BINC|boxc|c=rpexe|i=0|j=6|k=S|id=12292|v=0|st=0x40020080
+Q100BINC|boxx|c=rpexe|i=0|j=6|n=58|o=0|t0=This folder already cont|t1=ains a read-only file ca
+Q100BINC|boxx|c=rpexe|i=0|j=6|n=58|o=48|t0=lled '%2'.
+Q100BINC|boxc|c=rpexe|i=0|j=7|k=S|id=12293|v=0|st=0x40020080
+Q100BINC|boxx|c=rpexe|i=0|j=7|n=55|o=0|t0=This folder already cont|t1=ains a system file calle
+Q100BINC|boxx|c=rpexe|i=0|j=7|n=55|o=48|t0=d '%2'.
+Q100BINC|boxc|c=rpexe|i=0|j=8|k=S|id=65535|v=1|st=0x50020080
+Q100BINC|boxx|c=rpexe|i=0|j=8|n=43|o=0|t0=Would you like to replac|t1=e the existing file
+Q100BINC|boxc|c=rpexe|i=0|j=9|k=S|id=12302|v=1|st=0x50020080
+Q100BINC|boxx|c=rpexe|i=0|j=9|n=56|o=0|t0=61.5KB_modified on Monda|t1=y, December 07, 2026, 8:
+Q100BINC|boxx|c=rpexe|i=0|j=9|n=56|o=48|t0=03:46 AM
+Q100BINC|boxc|c=rpexe|i=0|j=10|k=S|id=12300|v=1|st=0x50000003|ic=1|w=32|cn=0xDC177DF1
+Q100BINC|boxc|c=rpexe|i=0|j=11|k=S|id=65535|v=1|st=0x50020080
+Q100BINC|boxx|c=rpexe|i=0|j=11|n=14|o=0|t0=with this one?
+Q100BINC|boxc|c=rpexe|i=0|j=12|k=S|id=12303|v=1|st=0x50020080
+Q100BINC|boxx|c=rpexe|i=0|j=12|n=56|o=0|t0=61.5KB_modified on Monda|t1=y, December 07, 2026, 8:
+Q100BINC|boxx|c=rpexe|i=0|j=12|n=56|o=48|t0=03:46 AM
+Q100BINC|boxc|c=rpexe|i=0|j=13|k=S|id=12301|v=1|st=0x50000003|ic=1|w=32|cn=0xDC177DF1
+Q100BINC|boxk|c=rpexe|i=0|nk=14
+Q100BINC|boxes|c=rpexe|n=1
+Q100BINC|kept|c=rpexe|before=62976|after=62976
+Q100BINC|time|p=replace|el=1
+Q100BINC|phase|p=collide
+Q100BINC|op|c=coll|fn=2|fl=0x00000038|own=ow|r=0|e=0|ab=0|nm=s|el=31
+Q100BINC|boxes|c=coll|n=0
+Q100BINC|map|h=s|n=1|co=27|cn=35
+Q100BINC|mapo|n=27|t0=C:\W95T\TMP\Q1BC\SELF\S.|t1=TXT
+Q100BINC|mapn|n=35|t0=C:\W95T\TMP\Q1BC\SELF\Co|t1=py of S.TXT
+Q100BINC|dir|c=coll|d=0|n=S.TXT|a=0x00000020|sz=40
+Q100BINC|dir|c=coll|d=0|n=Copy of S.TXT|a=0x00000020|sz=40
+Q100BINC|dirn|c=coll|d=0|n=2|there=1
+Q100BINC|op|c=self|fn=2|fl=0x00000000|own=ow|r=113|e=2250|ab=0|nm=0|el=99
+Q100BINC|box|c=self|i=0|cl=#32770|t1=22|t2=up|pl=3|pg=0|ans=2|ta=78
+Q100BINC|boxo|c=self|i=0|own=ow|ocl=W95T_Q1BN|op=1|ov=1
+Q100BINC|boxq|c=self|i=0|orc=40,300,240,400
+Q100BINC|boxr|c=self|i=0|rc=126,202,521,321|rd=126,202,521,321
+Q100BINC|boxt|c=self|i=0|n=18|o=0|t0=Error Copying File
+Q100BINC|boxc|c=self|i=0|j=0|k=B|id=2|v=1|st=0x50030001
+Q100BINC|boxx|c=self|i=0|j=0|n=2|o=0|t0=OK
+Q100BINC|boxc|c=self|i=0|j=1|k=S|id=10|v=1|st=0x50020003|ic=1|w=32|cn=0x8C419216
+Q100BINC|boxc|c=self|i=0|j=2|k=S|id=65535|v=1|st=0x50022080
+Q100BINC|boxx|c=self|i=0|j=2|n=65|o=0|t0=Cannot copy S: The sourc|t1=e and destination filena
+Q100BINC|boxx|c=self|i=0|j=2|n=65|o=48|t0=mes are the same.
+Q100BINC|boxk|c=self|i=0|nk=3
+Q100BINC|boxes|c=self|n=1
+Q100BINC|dir|c=self|d=0|n=S.TXT|a=0x00000020|sz=40
+Q100BINC|dir|c=self|d=0|n=Copy of S.TXT|a=0x00000020|sz=40
+Q100BINC|dirn|c=self|d=0|n=2|there=1
+Q100BINC|time|p=collide|el=0
+Q100BINC|phase|p=tree
+Q100BINC|op|c=tree|fn=2|fl=0x00000214|own=ow|r=113|e=0|ab=0|nm=0|el=113
+Q100BINC|box|c=tree|i=0|cl=#32770|t1=36|t2=up|pl=3|pg=0|ans=2|ta=106
+Q100BINC|boxo|c=tree|i=0|own=ow|ocl=W95T_Q1BN|op=1|ov=1
+Q100BINC|boxq|c=tree|i=0|orc=40,300,240,400
+Q100BINC|boxr|c=tree|i=0|rc=126,202,521,321|rd=126,202,521,321
+Q100BINC|boxt|c=tree|i=0|n=18|o=0|t0=Error Copying File
+Q100BINC|boxc|c=tree|i=0|j=0|k=B|id=2|v=1|st=0x50030001
+Q100BINC|boxx|c=tree|i=0|j=0|n=2|o=0|t0=OK
+Q100BINC|boxc|c=tree|i=0|j=1|k=S|id=10|v=1|st=0x50020003|ic=1|w=32|cn=0x8C419216
+Q100BINC|boxc|c=tree|i=0|j=2|k=S|id=65535|v=1|st=0x50022080
+Q100BINC|boxx|c=tree|i=0|j=2|n=69|o=0|t0=Cannot copy TREE2: The s|t1=ource and destination fi
+Q100BINC|boxx|c=tree|i=0|j=2|n=69|o=48|t0=lenames are the same.
+Q100BINC|boxk|c=tree|i=0|nk=3
+Q100BINC|boxes|c=tree|n=1
+Q100BINC|dirn|c=tree|d=0|n=0|there=1
+Q100BINC|op|c=move|fn=1|fl=0x00000214|own=ow|r=0|e=2|ab=0|nm=0|el=167
+Q100BINC|boxes|c=move|n=0
+Q100BINC|gone|c=move|g1=1
+Q100BINC|dirn|c=move|d=0|n=0|there=1
+Q100BINC|time|p=tree|el=1
+Q100BINC|phase|p=missing
+Q100BINC|op|c=miss|fn=2|fl=0x00000000|own=ow|r=0|e=2|ab=0|nm=0|el=110
+Q100BINC|box|c=miss|i=0|cl=#32770|t1=43|t2=up|pl=3|pg=0|ans=2|ta=95
+Q100BINC|boxo|c=miss|i=0|own=ow|ocl=W95T_Q1BN|op=1|ov=1
+Q100BINC|boxq|c=miss|i=0|orc=40,300,240,400
+Q100BINC|boxr|c=miss|i=0|rc=161,198,487,324|rd=161,198,487,324
+Q100BINC|boxt|c=miss|i=0|n=18|o=0|t0=Error Copying File
+Q100BINC|boxc|c=miss|i=0|j=0|k=B|id=2|v=1|st=0x50030001
+Q100BINC|boxx|c=miss|i=0|j=0|n=2|o=0|t0=OK
+Q100BINC|boxc|c=miss|i=0|j=1|k=S|id=10|v=1|st=0x50020003|ic=1|w=32|cn=0x8C419216
+Q100BINC|boxc|c=miss|i=0|j=2|k=S|id=65535|v=1|st=0x50022080
+Q100BINC|boxx|c=miss|i=0|j=2|n=95|o=0|t0=Cannot copy NOSUCH: Cann|t1=ot find the specified fi
+Q100BINC|boxx|c=miss|i=0|j=2|n=95|o=48|t0=le.__Make sure you speci|t1=fy the correct path and
+Q100BINC|boxk|c=miss|i=0|nk=3
+Q100BINC|boxes|c=miss|n=1
+Q100BINC|op|c=missq|fn=2|fl=0x00000014|own=ow|r=0|e=2|ab=0|nm=0|el=83
+Q100BINC|box|c=missq|i=0|cl=#32770|t1=14|t2=up|pl=3|pg=0|ans=2|ta=65
+Q100BINC|boxo|c=missq|i=0|own=ow|ocl=W95T_Q1BN|op=1|ov=1
+Q100BINC|boxq|c=missq|i=0|orc=40,300,240,400
+Q100BINC|boxr|c=missq|i=0|rc=161,198,487,324|rd=161,198,487,324
+Q100BINC|boxt|c=missq|i=0|n=18|o=0|t0=Error Copying File
+Q100BINC|boxc|c=missq|i=0|j=0|k=B|id=2|v=1|st=0x50030001
+Q100BINC|boxx|c=missq|i=0|j=0|n=2|o=0|t0=OK
+Q100BINC|boxc|c=missq|i=0|j=1|k=S|id=10|v=1|st=0x50020003|ic=1|w=32|cn=0x8C419216
+Q100BINC|boxc|c=missq|i=0|j=2|k=S|id=65535|v=1|st=0x50022080
+Q100BINC|boxx|c=missq|i=0|j=2|n=95|o=0|t0=Cannot copy NOSUCH: Cann|t1=ot find the specified fi
+Q100BINC|boxx|c=missq|i=0|j=2|n=95|o=48|t0=le.__Make sure you speci|t1=fy the correct path and
+Q100BINC|boxk|c=missq|i=0|nk=3
+Q100BINC|boxes|c=missq|n=1
+Q100BINC|time|p=missing|el=0
+Q100BINC|phase|p=delete
+Q100BINC|op|c=shdel|fn=3|fl=0x00000000|own=null|r=0|e=126|ab=0|nm=0|el=125
+Q100BINC|box|c=shdel|i=0|cl=#32770|t1=52|t2=up|pl=3|pg=0|ans=6|ta=107
+Q100BINC|boxo|c=shdel|i=0|own=other|ocl=#32770|op=1|ov=0
+Q100BINC|boxq|c=shdel|i=0|orc=30,33,411,195
+Q100BINC|boxr|c=shdel|i=0|rc=110,158,529,291|rd=110,158,529,291
+Q100BINC|boxt|c=shdel|i=0|n=19|o=0|t0=Confirm File Delete
+Q100BINC|boxc|c=shdel|i=0|j=0|k=B|id=6|v=1|st=0x50010001
+Q100BINC|boxx|c=shdel|i=0|j=0|n=4|o=0|t0=&Yes
+Q100BINC|boxc|c=shdel|i=0|j=1|k=B|id=12807|v=0|st=0x40010000
+Q100BINC|boxx|c=shdel|i=0|j=1|n=11|o=0|t0=Yes to &All
+Q100BINC|boxc|c=shdel|i=0|j=2|k=B|id=7|v=1|st=0x50010000
+Q100BINC|boxx|c=shdel|i=0|j=2|n=3|o=0|t0=&No
+Q100BINC|boxc|c=shdel|i=0|j=3|k=B|id=2|v=0|st=0x40010000
+Q100BINC|boxx|c=shdel|i=0|j=3|n=6|o=0|t0=Cancel
+Q100BINC|boxc|c=shdel|i=0|j=4|k=S|id=12304|v=1|st=0x50000003|ic=1|w=32|cn=0xDC806BFD
+Q100BINC|boxc|c=shdel|i=0|j=5|k=S|id=12291|v=0|st=0x40020080
+Q100BINC|boxx|c=shdel|i=0|j=5|n=54|o=0|t0=Are you sure you want to|t1= send '%1' to the Recycl
+Q100BINC|boxx|c=shdel|i=0|j=5|n=54|o=48|t0=e Bin?
+Q100BINC|boxc|c=shdel|i=0|j=6|k=S|id=12292|v=0|st=0x40020080
+Q100BINC|boxx|c=shdel|i=0|j=6|n=37|o=0|t0=The file '%1' is a read-|t1=only file. %3
+Q100BINC|boxc|c=shdel|i=0|j=7|k=S|id=12293|v=0|st=0x40020080
+Q100BINC|boxx|c=shdel|i=0|j=7|n=95|o=0|t0=The file '%1' is a syste|t1=m file.__If you remove i
+Q100BINC|boxx|c=shdel|i=0|j=7|n=95|o=48|t0=t, your computer or one |t1=of your programs may no
+Q100BINC|boxc|c=shdel|i=0|j=8|k=S|id=12294|v=0|st=0x40020080
+Q100BINC|boxx|c=shdel|i=0|j=8|n=95|o=0|t0=The file '%1' is a progr|t1=am.__If you remove it, y
+Q100BINC|boxx|c=shdel|i=0|j=8|n=95|o=48|t0=ou will no longer be abl|t1=e to run this program o
+Q100BINC|boxc|c=shdel|i=0|j=9|k=S|id=12295|v=1|st=0x50020080
+Q100BINC|boxx|c=shdel|i=0|j=9|n=37|o=0|t0=Are you sure you want to|t1= delete 'D1'?
+Q100BINC|boxk|c=shdel|i=0|nk=10
+Q100BINC|boxes|c=shdel|n=1
+Q100BINC|op|c=shdel2|fn=3|fl=0x00000000|own=ow|r=0|e=126|ab=0|nm=0|el=94
+Q100BINC|box|c=shdel2|i=0|cl=#32770|t1=23|t2=up|pl=3|pg=0|ans=6|ta=77
+Q100BINC|boxo|c=shdel2|i=0|own=ow|ocl=W95T_Q1BN|op=1|ov=1
+Q100BINC|boxq|c=shdel2|i=0|orc=40,300,240,400
+Q100BINC|boxr|c=shdel2|i=0|rc=110,158,529,291|rd=110,158,529,291
+Q100BINC|boxt|c=shdel2|i=0|n=19|o=0|t0=Confirm File Delete
+Q100BINC|boxc|c=shdel2|i=0|j=0|k=B|id=6|v=1|st=0x50010001
+Q100BINC|boxx|c=shdel2|i=0|j=0|n=4|o=0|t0=&Yes
+Q100BINC|boxc|c=shdel2|i=0|j=1|k=B|id=12807|v=0|st=0x40010000
+Q100BINC|boxx|c=shdel2|i=0|j=1|n=11|o=0|t0=Yes to &All
+Q100BINC|boxc|c=shdel2|i=0|j=2|k=B|id=7|v=1|st=0x50010000
+Q100BINC|boxx|c=shdel2|i=0|j=2|n=3|o=0|t0=&No
+Q100BINC|boxc|c=shdel2|i=0|j=3|k=B|id=2|v=0|st=0x40010000
+Q100BINC|boxx|c=shdel2|i=0|j=3|n=6|o=0|t0=Cancel
+Q100BINC|boxc|c=shdel2|i=0|j=4|k=S|id=12304|v=1|st=0x50000003|ic=1|w=32|cn=0xDC806BFD
+Q100BINC|boxc|c=shdel2|i=0|j=5|k=S|id=12291|v=0|st=0x40020080
+Q100BINC|boxx|c=shdel2|i=0|j=5|n=54|o=0|t0=Are you sure you want to|t1= send '%1' to the Recycl
+Q100BINC|boxx|c=shdel2|i=0|j=5|n=54|o=48|t0=e Bin?
+Q100BINC|boxc|c=shdel2|i=0|j=6|k=S|id=12292|v=0|st=0x40020080
+Q100BINC|boxx|c=shdel2|i=0|j=6|n=37|o=0|t0=The file '%1' is a read-|t1=only file. %3
+Q100BINC|boxc|c=shdel2|i=0|j=7|k=S|id=12293|v=0|st=0x40020080
+Q100BINC|boxx|c=shdel2|i=0|j=7|n=95|o=0|t0=The file '%1' is a syste|t1=m file.__If you remove i
+Q100BINC|boxx|c=shdel2|i=0|j=7|n=95|o=48|t0=t, your computer or one |t1=of your programs may no
+Q100BINC|boxc|c=shdel2|i=0|j=8|k=S|id=12294|v=0|st=0x40020080
+Q100BINC|boxx|c=shdel2|i=0|j=8|n=95|o=0|t0=The file '%1' is a progr|t1=am.__If you remove it, y
+Q100BINC|boxx|c=shdel2|i=0|j=8|n=95|o=48|t0=ou will no longer be abl|t1=e to run this program o
+Q100BINC|boxc|c=shdel2|i=0|j=9|k=S|id=12295|v=1|st=0x50020080
+Q100BINC|boxx|c=shdel2|i=0|j=9|n=37|o=0|t0=Are you sure you want to|t1= delete 'D2'?
+Q100BINC|boxk|c=shdel2|i=0|nk=10
+Q100BINC|boxes|c=shdel2|n=1
+Q100BINC|dirn|c=del|d=0|n=0|there=1
+Q100BINC|time|p=delete|el=1
+Q100BINC|phase|p=cleanup
+Q100BINC|cleanup|work=1|bin=0
+Q100BINC|end|restored=1
+Q100BINC|time|p=cleanup|el=0
+Q100BINC|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q100BINC|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100BINC|mouse|n=0
+W95T|Q100BINC|PASS

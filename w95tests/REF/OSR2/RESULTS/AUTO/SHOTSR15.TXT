@@ -1,0 +1,151 @@
+SHOTSR15|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+SHOTSR15|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSR15|treesave|n=0|k=tVersion\Applets\Regedit|existed=1|keys=1|vals=2|sz=116|crc=0x02DACECC|full=0
+SHOTSR15|keyval|when=tree|n=View|t=3|len=60|crc=0x56154CB5
+SHOTSR15|keyval|when=tree|n=FindFlags|t=4|len=4|v=0x0000000E
+SHOTSR15|fixture|made=1
+SHOTSR15|launch|f=REGEDIT.EXE|ok=1|w=set
+SHOTSR15|place|r=40,40,520,382
+SHOTSR15|place|r=40,40,600,420
+SHOTSR15|tree|want=My Computer|got=My Computer|same=1
+SHOTSR15|tree|want=HKEY_CURRENT_USER|got=HKEY_CURRENT_USER|same=1
+SHOTSR15|tree|want=W95TREG|got=W95TREG|same=1
+SHOTSR15|kidtext|c=Edit|found=1|len=11|got=11|crc=0xF1F153CD
+SHOTSR15|kt|at=0|s=99999999999
+SHOTSR15|state|f=RG01|what=nines_typed
+SHOTSR15|shot|f=RG01|file=1|crc=0x28E8E442
+SHOTSR15|shotz|f=RG01|i=0|c=#32770|p=p|r=92,121,416,313|crc=0x89FCC014
+SHOTSR15|shotzs|f=RG01|i=0|st=0x94C821C4|ex=0x00010501|own=1
+SHOTSR15|shotz|f=RG01|i=1|c=RegEdit_RegEdit|p=p|r=40,40,600,420|crc=0x47D63EF1
+SHOTSR15|shotzs|f=RG01|i=1|st=0x1ECF0000|ex=0x00000110|own=none
+SHOTSR15|shotz|f=RG01|i=2|c=W95T_SHOTS|p=s|r=600,440,630,470|crc=0x47AC774F
+SHOTSR15|shotzs|f=RG01|i=2|st=0x94800000|ex=0x00000080|own=none
+SHOTSR15|shotz|f=RG01|i=3|c=tty|p=o|r=22,22,514,381|crc=0x51699AF1
+SHOTSR15|shotzs|f=RG01|i=3|st=0x16CF0000|ex=0x00000110|own=none
+SHOTSR15|shotz|f=RG01|i=4|c=Progman|p=o|r=0,456,160,480|crc=0xF854DB06
+SHOTSR15|shotzs|f=RG01|i=4|st=0x36CF0000|ex=0x00000100|own=none
+SHOTSR15|shotc|f=RG01|t=0|i=0|c=Static|id=65535|r=104,200,196,213|v=1
+SHOTSR15|shotcs|f=RG01|i=0|st=0x50020000|ex=0x00000004|tx=&Value data:
+SHOTSR15|shotc|f=RG01|t=0|i=1|c=Edit|id=1001|r=104,218,227,238|v=1
+SHOTSR15|shotcs|f=RG01|i=1|st=0x50010080|ex=0x00000204|tx=99999999999
+SHOTSR15|shotc|f=RG01|t=0|i=2|c=Button|id=65535|r=242,200,404,263|v=1
+SHOTSR15|shotcs|f=RG01|i=2|st=0x50000007|ex=0x00000004|tx=Base
+SHOTSR15|shotc|f=RG01|t=0|i=3|c=Button|id=1002|r=259,218,349,234|v=1
+SHOTSR15|shotcs|f=RG01|i=3|st=0x50020009|ex=0x00000004|tx=&Hexadecimal
+SHOTSR15|shotc|f=RG01|t=0|i=4|c=Button|id=1003|r=259,239,349,255|v=1
+SHOTSR15|shotcs|f=RG01|i=4|st=0x50010009|ex=0x00000004|tx=&Decimal
+SHOTSR15|shotc|f=RG01|t=0|i=5|c=Button|id=1|r=245,275,320,298|v=1
+SHOTSR15|shotcs|f=RG01|i=5|st=0x50030001|ex=0x00000004|tx=OK
+SHOTSR15|shotc|f=RG01|t=0|i=6|c=Button|id=2|r=329,275,404,298|v=1
+SHOTSR15|shotcs|f=RG01|i=6|st=0x50030000|ex=0x00000004|tx=Cancel
+SHOTSR15|shotc|f=RG01|t=0|i=7|c=Static|id=65535|r=104,153,208,166|v=1
+SHOTSR15|shotcs|f=RG01|i=7|st=0x50020000|ex=0x00000004|tx=Value &name:
+SHOTSR15|shotc|f=RG01|t=0|i=8|c=Edit|id=1000|r=104,171,404,191|v=1
+SHOTSR15|shotcs|f=RG01|i=8|st=0x50010880|ex=0x00000204|tx=Dw
+SHOTSR15|shotc|f=RG01|t=4|i=9|c=MDIClient|id=1|r=-1,455,473,732|v=1
+SHOTSR15|shotcs|f=RG01|i=9|st=0x52B00000|ex=0x00000000|tx=
+SHOTSR15|shotc|f=RG01|t=4|i=10|c=PMGroup|id=508|r=0,456,384,664|v=1
+SHOTSR15|shotcs|f=RG01|i=10|st=0x54CF0115|ex=0x00000150|tx=Main
+SHOTSR15|shotc|f=RG01|t=4|i=11|c=PMGroup|id=511|r=66,522,450,730|v=1
+SHOTSR15|shotcs|f=RG01|i=11|st=0x54CF0115|ex=0x00000150|tx=Programs
+SHOTSR15|shotc|f=RG01|t=4|i=12|c=PMGroup|id=510|r=44,500,428,708|v=1
+SHOTSR15|shotcs|f=RG01|i=12|st=0x54CF0115|ex=0x00000150|tx=Online Services
+SHOTSR15|shotc|f=RG01|t=4|i=13|c=PMGroup|id=509|r=66,522,456,715|v=1
+SHOTSR15|shotcs|f=RG01|i=13|st=0x54CF0115|ex=0x00000150|tx=Desktop
+SHOTSR15|shotc|f=RG01|t=4|i=14|c=PMGroup|id=507|r=44,500,428,708|v=1
+SHOTSR15|shotcs|f=RG01|i=14|st=0x54CF0115|ex=0x00000150|tx=Multimedia
+SHOTSR15|shotc|f=RG01|t=4|i=15|c=PMGroup|id=506|r=88,544,472,752|v=1
+SHOTSR15|shotcs|f=RG01|i=15|st=0x54CF0115|ex=0x00000150|tx=Games
+SHOTSR15|shotc|f=RG01|t=4|i=16|c=PMGroup|id=505|r=22,478,406,686|v=1
+SHOTSR15|shotcs|f=RG01|i=16|st=0x54CF0115|ex=0x00000150|tx=Internet Tools
+SHOTSR15|shotc|f=RG01|t=4|i=17|c=PMGroup|id=504|r=66,522,450,730|v=1
+SHOTSR15|shotcs|f=RG01|i=17|st=0x54CF0115|ex=0x00000150|tx=Documents
+SHOTSR15|shotc|f=RG01|t=4|i=18|c=PMGroup|id=503|r=0,456,384,664|v=1
+SHOTSR15|shotcs|f=RG01|i=18|st=0x54CF0115|ex=0x00000150|tx=System Tools
+SHOTSR15|shotc|f=RG01|t=4|i=19|c=PMGroup|id=502|r=88,544,472,752|v=1
+SHOTSR15|shotcs|f=RG01|i=19|st=0x54EF0115|ex=0x00000150|tx=Accessories
+SHOTSR15|shotc|f=RG01|t=4|i=20|c=PMGroup|id=501|r=22,478,406,686|v=1
+SHOTSR15|shotcs|f=RG01|i=20|st=0x54CF0115|ex=0x00000150|tx=Online~1
+SHOTSR15|shotc|f=RG01|t=4|i=21|c=PMGroup|id=500|r=0,456,384,664|v=1
+SHOTSR15|shotcs|f=RG01|i=21|st=0x54CF0115|ex=0x00000150|tx=Fax
+SHOTSR15|shott|f=RG01|n=none
+SHOTSR15|box|f=RG01|found=0|own=0|len=0|tx=
+SHOTSR15|keyshow|when=nines|open=1|n=4
+SHOTSR15|kv|n=Str|t=1|len=11|tx=Hello W95T
+SHOTSR15|kv|n=Bin|t=3|len=4|b=010203FE
+SHOTSR15|kv|n=Dw|t=4|len=4|v=0x0000002A
+SHOTSR15|kv|n=Empty|t=3|len=0|b=
+SHOTSR15|keysub|when=nines|i=0|k=Sub One
+SHOTSR15|keysub|when=nines|i=1|k=Sub Two
+SHOTSR15|state|f=RG02|what=edge_typed
+SHOTSR15|shot|f=RG02|file=1|crc=0x1171A63C
+SHOTSR15|shotz|f=RG02|i=0|c=#32770|p=p|r=92,121,416,313|crc=0x80733B5B
+SHOTSR15|shotzs|f=RG02|i=0|st=0x94C821C4|ex=0x00010501|own=1
+SHOTSR15|shotz|f=RG02|i=1|c=RegEdit_RegEdit|p=p|r=40,40,600,420|crc=0x9C1CFE25
+SHOTSR15|shotzs|f=RG02|i=1|st=0x1ECF0000|ex=0x00000110|own=none
+SHOTSR15|shotz|f=RG02|i=2|c=W95T_SHOTS|p=s|r=600,440,630,470|crc=0x47AC774F
+SHOTSR15|shotzs|f=RG02|i=2|st=0x94800000|ex=0x00000080|own=none
+SHOTSR15|shotz|f=RG02|i=3|c=tty|p=o|r=22,22,514,381|crc=0x1C3586F9
+SHOTSR15|shotzs|f=RG02|i=3|st=0x16CF0000|ex=0x00000110|own=none
+SHOTSR15|shotz|f=RG02|i=4|c=Progman|p=o|r=0,456,160,480|crc=0xF854DB06
+SHOTSR15|shotzs|f=RG02|i=4|st=0x36CF0000|ex=0x00000100|own=none
+SHOTSR15|shotc|f=RG02|t=0|i=0|c=Static|id=65535|r=104,200,196,213|v=1
+SHOTSR15|shotcs|f=RG02|i=0|st=0x50020000|ex=0x00000004|tx=&Value data:
+SHOTSR15|shotc|f=RG02|t=0|i=1|c=Edit|id=1001|r=104,218,227,238|v=1
+SHOTSR15|shotcs|f=RG02|i=1|st=0x50010080|ex=0x00000204|tx=4294967296
+SHOTSR15|shotc|f=RG02|t=0|i=2|c=Button|id=65535|r=242,200,404,263|v=1
+SHOTSR15|shotcs|f=RG02|i=2|st=0x50000007|ex=0x00000004|tx=Base
+SHOTSR15|shotc|f=RG02|t=0|i=3|c=Button|id=1002|r=259,218,349,234|v=1
+SHOTSR15|shotcs|f=RG02|i=3|st=0x50020009|ex=0x00000004|tx=&Hexadecimal
+SHOTSR15|shotc|f=RG02|t=0|i=4|c=Button|id=1003|r=259,239,349,255|v=1
+SHOTSR15|shotcs|f=RG02|i=4|st=0x50010009|ex=0x00000004|tx=&Decimal
+SHOTSR15|shotc|f=RG02|t=0|i=5|c=Button|id=1|r=245,275,320,298|v=1
+SHOTSR15|shotcs|f=RG02|i=5|st=0x50030001|ex=0x00000004|tx=OK
+SHOTSR15|shotc|f=RG02|t=0|i=6|c=Button|id=2|r=329,275,404,298|v=1
+SHOTSR15|shotcs|f=RG02|i=6|st=0x50030000|ex=0x00000004|tx=Cancel
+SHOTSR15|shotc|f=RG02|t=0|i=7|c=Static|id=65535|r=104,153,208,166|v=1
+SHOTSR15|shotcs|f=RG02|i=7|st=0x50020000|ex=0x00000004|tx=Value &name:
+SHOTSR15|shotc|f=RG02|t=0|i=8|c=Edit|id=1000|r=104,171,404,191|v=1
+SHOTSR15|shotcs|f=RG02|i=8|st=0x50010880|ex=0x00000204|tx=Dw
+SHOTSR15|shotc|f=RG02|t=4|i=9|c=MDIClient|id=1|r=-1,455,473,732|v=1
+SHOTSR15|shotcs|f=RG02|i=9|st=0x52B00000|ex=0x00000000|tx=
+SHOTSR15|shotc|f=RG02|t=4|i=10|c=PMGroup|id=508|r=0,456,384,664|v=1
+SHOTSR15|shotcs|f=RG02|i=10|st=0x54CF0115|ex=0x00000150|tx=Main
+SHOTSR15|shotc|f=RG02|t=4|i=11|c=PMGroup|id=511|r=66,522,450,730|v=1
+SHOTSR15|shotcs|f=RG02|i=11|st=0x54CF0115|ex=0x00000150|tx=Programs
+SHOTSR15|shotc|f=RG02|t=4|i=12|c=PMGroup|id=510|r=44,500,428,708|v=1
+SHOTSR15|shotcs|f=RG02|i=12|st=0x54CF0115|ex=0x00000150|tx=Online Services
+SHOTSR15|shotc|f=RG02|t=4|i=13|c=PMGroup|id=509|r=66,522,456,715|v=1
+SHOTSR15|shotcs|f=RG02|i=13|st=0x54CF0115|ex=0x00000150|tx=Desktop
+SHOTSR15|shotc|f=RG02|t=4|i=14|c=PMGroup|id=507|r=44,500,428,708|v=1
+SHOTSR15|shotcs|f=RG02|i=14|st=0x54CF0115|ex=0x00000150|tx=Multimedia
+SHOTSR15|shotc|f=RG02|t=4|i=15|c=PMGroup|id=506|r=88,544,472,752|v=1
+SHOTSR15|shotcs|f=RG02|i=15|st=0x54CF0115|ex=0x00000150|tx=Games
+SHOTSR15|shotc|f=RG02|t=4|i=16|c=PMGroup|id=505|r=22,478,406,686|v=1
+SHOTSR15|shotcs|f=RG02|i=16|st=0x54CF0115|ex=0x00000150|tx=Internet Tools
+SHOTSR15|shotc|f=RG02|t=4|i=17|c=PMGroup|id=504|r=66,522,450,730|v=1
+SHOTSR15|shotcs|f=RG02|i=17|st=0x54CF0115|ex=0x00000150|tx=Documents
+SHOTSR15|shotc|f=RG02|t=4|i=18|c=PMGroup|id=503|r=0,456,384,664|v=1
+SHOTSR15|shotcs|f=RG02|i=18|st=0x54CF0115|ex=0x00000150|tx=System Tools
+SHOTSR15|shotc|f=RG02|t=4|i=19|c=PMGroup|id=502|r=88,544,472,752|v=1
+SHOTSR15|shotcs|f=RG02|i=19|st=0x54EF0115|ex=0x00000150|tx=Accessories
+SHOTSR15|shotc|f=RG02|t=4|i=20|c=PMGroup|id=501|r=22,478,406,686|v=1
+SHOTSR15|shotcs|f=RG02|i=20|st=0x54CF0115|ex=0x00000150|tx=Online~1
+SHOTSR15|shotc|f=RG02|t=4|i=21|c=PMGroup|id=500|r=0,456,384,664|v=1
+SHOTSR15|shotcs|f=RG02|i=21|st=0x54CF0115|ex=0x00000150|tx=Fax
+SHOTSR15|shott|f=RG02|n=none
+SHOTSR15|box|f=RG02|found=0|own=0|len=0|tx=
+SHOTSR15|keyshow|when=edge|open=1|n=4
+SHOTSR15|kv|n=Str|t=1|len=11|tx=Hello W95T
+SHOTSR15|kv|n=Bin|t=3|len=4|b=010203FE
+SHOTSR15|kv|n=Dw|t=4|len=4|v=0x0000002A
+SHOTSR15|kv|n=Empty|t=3|len=0|b=
+SHOTSR15|keysub|when=edge|i=0|k=Sub One
+SHOTSR15|keysub|when=edge|i=1|k=Sub Two
+SHOTSR15|exit|code=0x00000000
+SHOTSR15|fixture|dropped=1
+SHOTSR15|treerest|n=0|existed=1|done=1|failed=0|now=1|keys=1|vals=2|crc=0x02DACECC|same=1
+SHOTSR15|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+SHOTSR15|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSR15|mouse|n=0
+W95T|SHOTSR15|PASS

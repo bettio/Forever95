@@ -1,0 +1,87 @@
+Q100HKEY|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q100HKEY|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100HKEY|prof|r=2|t=0|v=0|bound=1|named=1|len=6
+Q100HKEY|root|k=prof|r=2
+Q100HKEY|root|k=hku|r=0|sub=1|val=0
+Q100HKEY|sk|k=hku|i=0|n=.Default|sub=6|val=0
+Q100HKEY|root|k=hkcu|r=0|sub=6|val=0
+Q100HKEY|sk|k=hkcu|i=0|n=Control Panel|sub=5|val=0
+Q100HKEY|sk|k=hkcu|i=1|n=Software|sub=2|val=0
+Q100HKEY|sk|k=hkcu|i=2|n=AppEvents|sub=2|val=0
+Q100HKEY|sk|k=hkcu|i=3|n=keyboard layout|sub=2|val=0
+Q100HKEY|sk|k=hkcu|i=4|n=Network|sub=2|val=0
+Q100HKEY|sk|k=hkcu|i=5|n=Environment|sub=0|val=4
+Q100HKEY|root|k=hkud|r=0|sub=6|val=0
+Q100HKEY|sk|k=hkud|i=0|n=Control Panel|sub=5|val=0
+Q100HKEY|sk|k=hkud|i=1|n=Software|sub=2|val=0
+Q100HKEY|sk|k=hkud|i=2|n=AppEvents|sub=2|val=0
+Q100HKEY|sk|k=hkud|i=3|n=keyboard layout|sub=2|val=0
+Q100HKEY|sk|k=hkud|i=4|n=Network|sub=2|val=0
+Q100HKEY|sk|k=hkud|i=5|n=Environment|sub=0|val=4
+Q100HKEY|same|n1=6|n2=6|same=1|first=-1
+Q100HKEY|keep|w=start|had=1|n=2|over=0
+Q100HKEY|made|r=0|disp=1|failed=0
+Q100HKEY|vis|open=0|read=0|t=4|v=0x12345678
+Q100HKEY|run|f=hkcu|ok=1|ended=1|code=0x00000000|ms=37
+Q100HKEY|file|f=hkcu|open=1|sz=544|read=544|crc=0x55969A2B
+Q100HKEY|ft|f=hkcu|at=0|s=REGEDIT4%0D%0A%0D%0A[HKE
+Q100HKEY|ft|f=hkcu|at=16|s=Y_CURRENT_USER\Q100HKEY]
+Q100HKEY|ft|f=hkcu|at=40|s=%0D%0A"Blob"=hex:00,01,0
+Q100HKEY|ft|f=hkcu|at=60|s=2,03,04,05,06,07,08,09,0
+Q100HKEY|ft|f=hkcu|at=84|s=a,0b,0c,0d,0e,0f,10,11,1
+Q100HKEY|ft|f=hkcu|at=108|s=2,13,14,15,\%0D%0A  16,1
+Q100HKEY|ft|f=hkcu|at=128|s=7,18,19,1a,1b,1c,1d,1e,1
+Q100HKEY|ft|f=hkcu|at=152|s=f,20,21,22,23,24,25,26,2
+Q100HKEY|ft|f=hkcu|at=176|s=7,28,29,2a,2b,2c,2d,2e,\
+Q100HKEY|ft|f=hkcu|at=200|s=%0D%0A  2f,30,31,32,33,3
+Q100HKEY|ft|f=hkcu|at=220|s=4,35,36,37,38,39,3a,3b,3
+Q100HKEY|ft|f=hkcu|at=244|s=c,3d,3e,3f,40,41,42,43,4
+Q100HKEY|ft|f=hkcu|at=268|s=4,45,46,47,\%0D%0A  48,4
+Q100HKEY|ft|f=hkcu|at=288|s=9,4a,4b,4c,4d,4e,4f,50,5
+Q100HKEY|ft|f=hkcu|at=312|s=1,52,53,54,55,56,57,58,5
+Q100HKEY|ft|f=hkcu|at=336|s=9,5a,5b,5c,5d,5e,5f,60,\
+Q100HKEY|ft|f=hkcu|at=360|s=%0D%0A  61,62,63%0D%0A"S
+Q100HKEY|ft|f=hkcu|at=376|s=tr"="a\"b\\c"%0D%0A"Dw"=
+Q100HKEY|ft|f=hkcu|at=396|s=dword:12345678%0D%0A"Exp
+Q100HKEY|ft|f=hkcu|at=416|s="=hex(2):25,57,49,4e,44,
+Q100HKEY|ft|f=hkcu|at=440|s=49,52,25,5c,78,00%0D%0A"
+Q100HKEY|ft|f=hkcu|at=460|s=Zero"=hex:%0D%0A@="defau
+Q100HKEY|ft|f=hkcu|at=480|s=lt"%0D%0A%0D%0A[HKEY_CUR
+Q100HKEY|ft|f=hkcu|at=496|s=RENT_USER\Q100HKEY\Sub]
+Q100HKEY|ft|f=hkcu|at=519|s=%0D%0A"In"=dword:0000000
+Q100HKEY|ft|f=hkcu|at=539|s=1%0D%0A%0D%0A
+Q100HKEY|run|f=hkud|ok=1|ended=1|code=0x00000000|ms=22
+Q100HKEY|file|f=hkud|open=1|sz=548|read=548|crc=0x1300B0B8
+Q100HKEY|ft|f=hkud|at=0|s=REGEDIT4%0D%0A%0D%0A[HKE
+Q100HKEY|ft|f=hkud|at=16|s=Y_USERS\.Default\Q100HKE
+Q100HKEY|ft|f=hkud|at=40|s=Y]%0D%0A"Blob"=hex:00,01
+Q100HKEY|ft|f=hkud|at=60|s=,02,03,04,05,06,07,08,09
+Q100HKEY|ft|f=hkud|at=84|s=,0a,0b,0c,0d,0e,0f,10,11
+Q100HKEY|ft|f=hkud|at=108|s=,12,13,14,15,\%0D%0A  16
+Q100HKEY|ft|f=hkud|at=128|s=,17,18,19,1a,1b,1c,1d,1e
+Q100HKEY|ft|f=hkud|at=152|s=,1f,20,21,22,23,24,25,26
+Q100HKEY|ft|f=hkud|at=176|s=,27,28,29,2a,2b,2c,2d,2e
+Q100HKEY|ft|f=hkud|at=200|s=,\%0D%0A  2f,30,31,32,33
+Q100HKEY|ft|f=hkud|at=220|s=,34,35,36,37,38,39,3a,3b
+Q100HKEY|ft|f=hkud|at=244|s=,3c,3d,3e,3f,40,41,42,43
+Q100HKEY|ft|f=hkud|at=268|s=,44,45,46,47,\%0D%0A  48
+Q100HKEY|ft|f=hkud|at=288|s=,49,4a,4b,4c,4d,4e,4f,50
+Q100HKEY|ft|f=hkud|at=312|s=,51,52,53,54,55,56,57,58
+Q100HKEY|ft|f=hkud|at=336|s=,59,5a,5b,5c,5d,5e,5f,60
+Q100HKEY|ft|f=hkud|at=360|s=,\%0D%0A  61,62,63%0D%0A
+Q100HKEY|ft|f=hkud|at=376|s="Str"="a\"b\\c"%0D%0A"Dw
+Q100HKEY|ft|f=hkud|at=396|s="=dword:12345678%0D%0A"E
+Q100HKEY|ft|f=hkud|at=416|s=xp"=hex(2):25,57,49,4e,4
+Q100HKEY|ft|f=hkud|at=440|s=4,49,52,25,5c,78,00%0D
+Q100HKEY|ft|f=hkud|at=460|s=%0A"Zero"=hex:%0D%0A@="d
+Q100HKEY|ft|f=hkud|at=478|s=efault"%0D%0A%0D%0A[HKEY
+Q100HKEY|ft|f=hkud|at=494|s=_USERS\.Default\Q100HKEY
+Q100HKEY|ft|f=hkud|at=518|s=\Sub]%0D%0A"In"=dword:00
+Q100HKEY|ft|f=hkud|at=538|s=000001%0D%0A%0D%0A
+Q100HKEY|drop|sub=0|top=0|gone=1
+Q100HKEY|keep|w=end|added=0|chg=0
+Q100HKEY|restore|restored=1|key=1|files=1|keep=1
+Q100HKEY|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q100HKEY|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100HKEY|mouse|n=0
+W95T|Q100HKEY|PASS

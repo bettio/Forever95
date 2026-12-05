@@ -1,0 +1,179 @@
+SHOTSPA3|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+SHOTSPA3|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSPA3|closeall|c=MSPaintApp|n=0
+SHOTSPA3|prn|lib=1|ep=1|ok=1|n=0|need=0|dlen=0|dev=
+SHOTSPA3|treesave|n=0|k=entVersion\Applets\Paint|existed=0|keys=0|vals=0|sz=0|crc=0x00000000|full=0
+SHOTSPA3|clipkeep|n=0|text=0|len=0|crc=0x00000000
+SHOTSPA3|clipback|kept=1|text=0|restored=1
+SHOTSPA3|launch|f=MSPAINT.EXE"|ok=1|w=set
+SHOTSPA3|place|r=20,20,295,420
+SHOTSPA3|place|r=20,20,580,430
+SHOTSPA3|state|f=PA19|what=thumbnail
+SHOTSPA3|shot|f=PA19|file=1|crc=0x61E0A24E
+SHOTSPA3|shotz|f=PA19|i=0|c=Afx:8:151e:10:0|p=p|r=95,76,215,196|crc=0x4EFA2081
+SHOTSPA3|shotzs|f=PA19|i=0|st=0x94CC0000|ex=0x00000380|own=1
+SHOTSPA3|shotz|f=PA19|i=1|c=MSPaintApp|p=p|r=20,20,580,430|crc=0x91AD5A16
+SHOTSPA3|shotzs|f=PA19|i=1|st=0x14CFC000|ex=0x00000110|own=none
+SHOTSPA3|shotz|f=PA19|i=2|c=W95T_SHOTS|p=s|r=600,440,630,470|crc=0x47AC774F
+SHOTSPA3|shotzs|f=PA19|i=2|st=0x94800000|ex=0x00000080|own=none
+SHOTSPA3|shotz|f=PA19|i=3|c=tty|p=o|r=22,22,514,381|crc=0xD0FCBD0A
+SHOTSPA3|shotzs|f=PA19|i=3|st=0x16CF0000|ex=0x00000110|own=none
+SHOTSPA3|shotz|f=PA19|i=4|c=Progman|p=o|r=0,456,160,480|crc=0xF854DB06
+SHOTSPA3|shotzs|f=PA19|i=4|st=0x36CF0000|ex=0x00000100|own=none
+SHOTSPA3|state|f=PA20|what=zoom_menu_large
+SHOTSPA3|shot|f=PA20|file=1|crc=0x18E0C893
+SHOTSPA3|shotz|f=PA20|i=0|c=#32768|p=p|r=218,121,399,221|crc=0x8B77313F
+SHOTSPA3|shotzs|f=PA20|i=0|st=0x94800000|ex=0x00000189|own=3
+SHOTSPA3|shotz|f=PA20|i=1|c=#32768|p=p|r=82,61,224,178|crc=0xFE66AB05
+SHOTSPA3|shotzs|f=PA20|i=1|st=0x94800000|ex=0x00000189|own=3
+SHOTSPA3|shotz|f=PA20|i=2|c=Afx:8:151e:10:0|p=p|r=95,76,215,196|crc=0x0A35C4B1
+SHOTSPA3|shotzs|f=PA20|i=2|st=0x94CC0000|ex=0x00000380|own=3
+SHOTSPA3|shotz|f=PA20|i=3|c=MSPaintApp|p=p|r=20,20,580,430|crc=0x791532C7
+SHOTSPA3|shotzs|f=PA20|i=3|st=0x14CFC000|ex=0x00000110|own=none
+SHOTSPA3|shotz|f=PA20|i=4|c=W95T_SHOTS|p=s|r=600,440,630,470|crc=0x47AC774F
+SHOTSPA3|shotzs|f=PA20|i=4|st=0x94800000|ex=0x00000080|own=none
+SHOTSPA3|shotz|f=PA20|i=5|c=tty|p=o|r=22,22,514,381|crc=0xB7CD226D
+SHOTSPA3|shotzs|f=PA20|i=5|st=0x16CF0000|ex=0x00000110|own=none
+SHOTSPA3|shotz|f=PA20|i=6|c=Progman|p=o|r=0,456,160,480|crc=0xF854DB06
+SHOTSPA3|shotzs|f=PA20|i=6|st=0x36CF0000|ex=0x00000100|own=none
+SHOTSPA3|shotm|f=PA20|m=0|r=82,61,224,178|h=1|n=7
+SHOTSPA3|shotmi|f=PA20|m=0|i=0|r=85,64,221,81|how=2|st=0x00000008|tx=&Tool Box_Ctrl+T
+SHOTSPA3|shotmi|f=PA20|m=0|i=1|r=85,81,221,98|how=2|st=0x00000008|tx=&Color Box_Ctrl+A
+SHOTSPA3|shotmi|f=PA20|m=0|i=2|r=85,98,221,115|how=2|st=0x00000008|tx=&Status Bar
+SHOTSPA3|shotmi|f=PA20|m=0|i=3|r=85,115,221,124|how=2|st=0x00000803|tx=
+SHOTSPA3|shotmi|f=PA20|m=0|i=4|r=85,124,221,141|how=2|st=0x00000690|tx=&Zoom
+SHOTSPA3|shotmi|f=PA20|m=0|i=5|r=85,141,221,158|how=2|st=0x00000000|tx=&View Bitmap_Ctrl+F
+SHOTSPA3|shotmi|f=PA20|m=0|i=6|r=85,158,221,175|how=2|st=0x0000000B|tx=T&ext Toolbar
+SHOTSPA3|shotm|f=PA20|m=1|r=218,121,399,221|h=1|n=6
+SHOTSPA3|shotmi|f=PA20|m=1|i=0|r=221,124,396,141|how=2|st=0x00000080|tx=&Normal Size_Ctrl+PgUp
+SHOTSPA3|shotmi|f=PA20|m=1|i=1|r=221,141,396,158|how=2|st=0x00000003|tx=&Large Size_Ctrl+PgDn
+SHOTSPA3|shotmi|f=PA20|m=1|i=2|r=221,158,396,175|how=2|st=0x00000000|tx=C&ustom...
+SHOTSPA3|shotmi|f=PA20|m=1|i=3|r=221,175,396,184|how=2|st=0x00000803|tx=
+SHOTSPA3|shotmi|f=PA20|m=1|i=4|r=221,184,396,201|how=2|st=0x00000000|tx=Show &Grid_Ctrl+G
+SHOTSPA3|shotmi|f=PA20|m=1|i=5|r=221,201,396,218|how=2|st=0x00000008|tx=Show T&humbnail
+SHOTSPA3|state|f=PA21|what=custom_zoom
+SHOTSPA3|shot|f=PA21|file=1|crc=0x1A8BC17E
+SHOTSPA3|shotz|f=PA21|i=0|c=#32770|p=p|r=48,88,354,251|crc=0x2ADD6053
+SHOTSPA3|shotzs|f=PA21|i=0|st=0x94C820C4|ex=0x00010501|own=2
+SHOTSPA3|shotz|f=PA21|i=1|c=Afx:8:151e:10:0|p=p|r=95,76,215,196|crc=0x6632E4C2
+SHOTSPA3|shotzs|f=PA21|i=1|st=0x9CCC0000|ex=0x00000380|own=2
+SHOTSPA3|shotz|f=PA21|i=2|c=MSPaintApp|p=p|r=20,20,580,430|crc=0x94085723
+SHOTSPA3|shotzs|f=PA21|i=2|st=0x1CCFC000|ex=0x00000110|own=none
+SHOTSPA3|shotz|f=PA21|i=3|c=W95T_SHOTS|p=s|r=600,440,630,470|crc=0x47AC774F
+SHOTSPA3|shotzs|f=PA21|i=3|st=0x94800000|ex=0x00000080|own=none
+SHOTSPA3|shotz|f=PA21|i=4|c=tty|p=o|r=22,22,514,381|crc=0xC9D968EE
+SHOTSPA3|shotzs|f=PA21|i=4|st=0x16CF0000|ex=0x00000110|own=none
+SHOTSPA3|shotz|f=PA21|i=5|c=Progman|p=o|r=0,456,160,480|crc=0xF854DB06
+SHOTSPA3|shotzs|f=PA21|i=5|st=0x36CF0000|ex=0x00000100|own=none
+SHOTSPA3|shotc|f=PA21|t=0|i=0|c=Button|id=1082|r=71,172,115,188|v=1
+SHOTSPA3|shotcs|f=PA21|i=0|st=0x50000009|ex=0x00000004|tx=&100%
+SHOTSPA3|shotc|f=PA21|t=0|i=1|c=Button|id=1083|r=71,203,115,219|v=1
+SHOTSPA3|shotcs|f=PA21|i=1|st=0x50000009|ex=0x00000004|tx=&200%
+SHOTSPA3|shotc|f=PA21|t=0|i=2|c=Button|id=1084|r=128,172,172,188|v=1
+SHOTSPA3|shotcs|f=PA21|i=2|st=0x50010009|ex=0x00000004|tx=&400%
+SHOTSPA3|shotc|f=PA21|t=0|i=3|c=Button|id=1085|r=128,203,172,219|v=1
+SHOTSPA3|shotcs|f=PA21|i=3|st=0x50000009|ex=0x00000004|tx=&600%
+SHOTSPA3|shotc|f=PA21|t=0|i=4|c=Button|id=1086|r=185,172,229,188|v=1
+SHOTSPA3|shotcs|f=PA21|i=4|st=0x50000009|ex=0x00000004|tx=&800%
+SHOTSPA3|shotc|f=PA21|t=0|i=5|c=Button|id=1|r=264,121,339,144|v=1
+SHOTSPA3|shotcs|f=PA21|i=5|st=0x50030001|ex=0x00000004|tx=OK
+SHOTSPA3|shotc|f=PA21|t=0|i=6|c=Button|id=2|r=264,149,339,172|v=1
+SHOTSPA3|shotcs|f=PA21|i=6|st=0x50010000|ex=0x00000004|tx=Cancel
+SHOTSPA3|shotc|f=PA21|t=0|i=7|c=Static|id=1065|r=71,121,142,132|v=1
+SHOTSPA3|shotcs|f=PA21|i=7|st=0x50020000|ex=0x00000004|tx=Current zoom:
+SHOTSPA3|shotc|f=PA21|t=0|i=8|c=Static|id=1081|r=143,121,217,136|v=1
+SHOTSPA3|shotcs|f=PA21|i=8|st=0x50020002|ex=0x00000004|tx=400
+SHOTSPA3|shotc|f=PA21|t=0|i=9|c=Button|id=1066|r=62,143,253,236|v=1
+SHOTSPA3|shotcs|f=PA21|i=9|st=0x50020007|ex=0x00000004|tx=Zoom to
+SHOTSPA3|shotc|f=PA21|t=5|i=10|c=MDIClient|id=1|r=-1,455,473,732|v=1
+SHOTSPA3|shotcs|f=PA21|i=10|st=0x52B00000|ex=0x00000000|tx=
+SHOTSPA3|shotc|f=PA21|t=5|i=11|c=PMGroup|id=508|r=0,456,384,664|v=1
+SHOTSPA3|shotcs|f=PA21|i=11|st=0x54CF0115|ex=0x00000150|tx=Main
+SHOTSPA3|shotc|f=PA21|t=5|i=12|c=PMGroup|id=511|r=66,522,450,730|v=1
+SHOTSPA3|shotcs|f=PA21|i=12|st=0x54CF0115|ex=0x00000150|tx=Programs
+SHOTSPA3|shotc|f=PA21|t=5|i=13|c=PMGroup|id=510|r=44,500,428,708|v=1
+SHOTSPA3|shotcs|f=PA21|i=13|st=0x54CF0115|ex=0x00000150|tx=Online Services
+SHOTSPA3|shotc|f=PA21|t=5|i=14|c=PMGroup|id=509|r=66,522,456,715|v=1
+SHOTSPA3|shotcs|f=PA21|i=14|st=0x54CF0115|ex=0x00000150|tx=Desktop
+SHOTSPA3|shotc|f=PA21|t=5|i=15|c=PMGroup|id=507|r=44,500,428,708|v=1
+SHOTSPA3|shotcs|f=PA21|i=15|st=0x54CF0115|ex=0x00000150|tx=Multimedia
+SHOTSPA3|shotc|f=PA21|t=5|i=16|c=PMGroup|id=506|r=88,544,472,752|v=1
+SHOTSPA3|shotcs|f=PA21|i=16|st=0x54CF0115|ex=0x00000150|tx=Games
+SHOTSPA3|shotc|f=PA21|t=5|i=17|c=PMGroup|id=505|r=22,478,406,686|v=1
+SHOTSPA3|shotcs|f=PA21|i=17|st=0x54CF0115|ex=0x00000150|tx=Internet Tools
+SHOTSPA3|shotc|f=PA21|t=5|i=18|c=PMGroup|id=504|r=66,522,450,730|v=1
+SHOTSPA3|shotcs|f=PA21|i=18|st=0x54CF0115|ex=0x00000150|tx=Documents
+SHOTSPA3|shotc|f=PA21|t=5|i=19|c=PMGroup|id=503|r=0,456,384,664|v=1
+SHOTSPA3|shotcs|f=PA21|i=19|st=0x54CF0115|ex=0x00000150|tx=System Tools
+SHOTSPA3|shotc|f=PA21|t=5|i=20|c=PMGroup|id=502|r=88,544,472,752|v=1
+SHOTSPA3|shotcs|f=PA21|i=20|st=0x54EF0115|ex=0x00000150|tx=Accessories
+SHOTSPA3|shotc|f=PA21|t=5|i=21|c=PMGroup|id=501|r=22,478,406,686|v=1
+SHOTSPA3|shotcs|f=PA21|i=21|st=0x54CF0115|ex=0x00000150|tx=Online~1
+SHOTSPA3|shotc|f=PA21|t=5|i=22|c=PMGroup|id=500|r=0,456,384,664|v=1
+SHOTSPA3|shotcs|f=PA21|i=22|st=0x54CF0115|ex=0x00000150|tx=Fax
+SHOTSPA3|shott|f=PA21|n=none
+SHOTSPA3|state|f=PA22|what=grid
+SHOTSPA3|shot|f=PA22|file=1|crc=0xF467AEB6
+SHOTSPA3|shotw|f=PA22|c=Afx:8:151e:10:0|r=95,76,215,196|crc=0x4EFA2081
+SHOTSPA3|shotw|f=PA22|c=MSPaintApp|r=20,20,580,430|crc=0x8A61E127
+SHOTSPA3|state|f=PA23|what=edit_inverted
+SHOTSPA3|shot|f=PA23|file=1|crc=0x8C39AEBB
+SHOTSPA3|shotz|f=PA23|i=0|c=#32768|p=p|r=52,61,205,238|crc=0x4F9A02C5
+SHOTSPA3|shotzs|f=PA23|i=0|st=0x94800000|ex=0x00000189|own=1
+SHOTSPA3|shotz|f=PA23|i=1|c=MSPaintApp|p=p|r=20,20,580,430|crc=0xB604193A
+SHOTSPA3|shotzs|f=PA23|i=1|st=0x14CFC000|ex=0x00000110|own=none
+SHOTSPA3|shotz|f=PA23|i=2|c=W95T_SHOTS|p=s|r=600,440,630,470|crc=0x47AC774F
+SHOTSPA3|shotzs|f=PA23|i=2|st=0x94800000|ex=0x00000080|own=none
+SHOTSPA3|shotz|f=PA23|i=3|c=tty|p=o|r=22,22,514,381|crc=0x43C76BE7
+SHOTSPA3|shotzs|f=PA23|i=3|st=0x16CF0000|ex=0x00000110|own=none
+SHOTSPA3|shotz|f=PA23|i=4|c=Progman|p=o|r=0,456,160,480|crc=0xF854DB06
+SHOTSPA3|shotzs|f=PA23|i=4|st=0x36CF0000|ex=0x00000100|own=none
+SHOTSPA3|shotm|f=PA23|m=0|r=52,61,205,238|h=1|n=11
+SHOTSPA3|shotmi|f=PA23|m=0|i=0|r=55,64,202,81|how=2|st=0x00000080|tx=&Undo_Ctrl+Z
+SHOTSPA3|shotmi|f=PA23|m=0|i=1|r=55,81,202,98|how=2|st=0x00000003|tx=&Repeat_F4
+SHOTSPA3|shotmi|f=PA23|m=0|i=2|r=55,98,202,107|how=2|st=0x00000803|tx=
+SHOTSPA3|shotmi|f=PA23|m=0|i=3|r=55,107,202,124|how=2|st=0x00000003|tx=Cu&t_Ctrl+X
+SHOTSPA3|shotmi|f=PA23|m=0|i=4|r=55,124,202,141|how=2|st=0x00000003|tx=&Copy_Ctrl+C
+SHOTSPA3|shotmi|f=PA23|m=0|i=5|r=55,141,202,158|how=2|st=0x00000003|tx=&Paste_Ctrl+V
+SHOTSPA3|shotmi|f=PA23|m=0|i=6|r=55,158,202,175|how=2|st=0x00000003|tx=C&lear Selection_Del
+SHOTSPA3|shotmi|f=PA23|m=0|i=7|r=55,175,202,192|how=2|st=0x00000000|tx=Select &All_Ctrl+L
+SHOTSPA3|shotmi|f=PA23|m=0|i=8|r=55,192,202,201|how=2|st=0x00000803|tx=
+SHOTSPA3|shotmi|f=PA23|m=0|i=9|r=55,201,202,218|how=2|st=0x00000003|tx=C&opy To...
+SHOTSPA3|shotmi|f=PA23|m=0|i=10|r=55,218,202,235|how=2|st=0x00000000|tx=Paste &From...
+SHOTSPA3|state|f=PA24|what=f4_inverted
+SHOTSPA3|shot|f=PA24|file=1|crc=0x5F581BBB
+SHOTSPA3|shotw|f=PA24|c=MSPaintApp|r=20,20,580,430|crc=0x2B3F77F4
+SHOTSPA3|state|f=PA25|what=edit_undone
+SHOTSPA3|shot|f=PA25|file=1|crc=0x1AAAC3BB
+SHOTSPA3|shotz|f=PA25|i=0|c=#32768|p=p|r=52,61,205,238|crc=0xACBF13BB
+SHOTSPA3|shotzs|f=PA25|i=0|st=0x94800000|ex=0x00000189|own=1
+SHOTSPA3|shotz|f=PA25|i=1|c=MSPaintApp|p=p|r=20,20,580,430|crc=0x01ADC24A
+SHOTSPA3|shotzs|f=PA25|i=1|st=0x14CFC000|ex=0x00000110|own=none
+SHOTSPA3|shotz|f=PA25|i=2|c=W95T_SHOTS|p=s|r=600,440,630,470|crc=0x47AC774F
+SHOTSPA3|shotzs|f=PA25|i=2|st=0x94800000|ex=0x00000080|own=none
+SHOTSPA3|shotz|f=PA25|i=3|c=tty|p=o|r=22,22,514,381|crc=0x08EA1680
+SHOTSPA3|shotzs|f=PA25|i=3|st=0x16CF0000|ex=0x00000110|own=none
+SHOTSPA3|shotz|f=PA25|i=4|c=Progman|p=o|r=0,456,160,480|crc=0xF854DB06
+SHOTSPA3|shotzs|f=PA25|i=4|st=0x36CF0000|ex=0x00000100|own=none
+SHOTSPA3|shotm|f=PA25|m=0|r=52,61,205,238|h=1|n=11
+SHOTSPA3|shotmi|f=PA25|m=0|i=0|r=55,64,202,81|how=2|st=0x00000080|tx=&Undo_Ctrl+Z
+SHOTSPA3|shotmi|f=PA25|m=0|i=1|r=55,81,202,98|how=2|st=0x00000000|tx=&Repeat_F4
+SHOTSPA3|shotmi|f=PA25|m=0|i=2|r=55,98,202,107|how=2|st=0x00000803|tx=
+SHOTSPA3|shotmi|f=PA25|m=0|i=3|r=55,107,202,124|how=2|st=0x00000003|tx=Cu&t_Ctrl+X
+SHOTSPA3|shotmi|f=PA25|m=0|i=4|r=55,124,202,141|how=2|st=0x00000003|tx=&Copy_Ctrl+C
+SHOTSPA3|shotmi|f=PA25|m=0|i=5|r=55,141,202,158|how=2|st=0x00000003|tx=&Paste_Ctrl+V
+SHOTSPA3|shotmi|f=PA25|m=0|i=6|r=55,158,202,175|how=2|st=0x00000003|tx=C&lear Selection_Del
+SHOTSPA3|shotmi|f=PA25|m=0|i=7|r=55,175,202,192|how=2|st=0x00000000|tx=Select &All_Ctrl+L
+SHOTSPA3|shotmi|f=PA25|m=0|i=8|r=55,192,202,201|how=2|st=0x00000803|tx=
+SHOTSPA3|shotmi|f=PA25|m=0|i=9|r=55,201,202,218|how=2|st=0x00000003|tx=C&opy To...
+SHOTSPA3|shotmi|f=PA25|m=0|i=10|r=55,218,202,235|how=2|st=0x00000000|tx=Paste &From...
+SHOTSPA3|state|f=PA26|what=f4_undone
+SHOTSPA3|shot|f=PA26|file=1|crc=0x5F581BBB
+SHOTSPA3|shotw|f=PA26|c=MSPaintApp|r=20,20,580,430|crc=0x2B3F77F4
+SHOTSPA3|exit|code=0x00000000
+SHOTSPA3|treerest|n=0|existed=0|done=1|failed=0|now=0|keys=0|vals=0|crc=0x00000000|same=1
+SHOTSPA3|clipback|kept=1|text=0|restored=1
+SHOTSPA3|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+SHOTSPA3|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSPA3|mouse|n=0
+W95T|SHOTSPA3|PASS

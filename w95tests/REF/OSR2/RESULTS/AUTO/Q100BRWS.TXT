@@ -1,0 +1,206 @@
+Q100BRWS|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q100BRWS|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100BRWS|bind|shell=s|comctl=s|found=5|miss=0|first=-
+Q100BRWS|phase|p=setup
+Q100BRWS|desk|where=1|p=C:\WINDOWS\DESKTOP|made=1|dir=1|file=1
+Q100BRWS|time|p=setup|el=0
+Q100BRWS|phase|p=boxes
+Q100BRWS|cls|k=1|at=pre|g=1|gst=0x00004008|gm=1|gs=1|cc=s
+Q100BRWS|bfa|k=1|c=tree|fl=0x00000000|sel=0
+Q100BRWS|cls|k=1|at=box|g=1|gst=0x00004008|gm=1|gs=1|cc=s
+Q100BRWS|clw|k=1|cn=SysTreeView32|cst=0x00004008|am=0x0000C0F1|ws=0x50210007
+Q100BRWS|img|k=1|nl=s|sm=1|lg=0|sl=0|n=111|cx=16|cy=16
+Q100BRWS|tvm|k=1|ind=19|vis=12|ih=0|tt=s|ttc=tooltips_class32|ttv=0|tto=1
+Q100BRWS|rc|k=1|rl=1|tx=57,16,123,32|rr=1|rw=0,16,276,32|ht=1|hf=0x00000004
+Q100BRWS|vol|k=1|d=D|r=1|ty=3|lab=W95TFLOP
+Q100BRWS|tvi|k=1|s=up|i=0|d=0|st=0x00000060|ch=1|ii=34|si=34|t=Desktop
+Q100BRWS|tvi|k=1|s=up|i=1|d=1|st=0x00000062|ch=1|ii=48|si=48|t=My Computer
+Q100BRWS|tvi|k=1|s=up|i=2|d=2|st=0x00000000|ch=1|ii=8|si=8|t= (C:)
+Q100BRWS|tvi|k=1|s=up|i=3|d=2|st=0x00000000|ch=1|ii=8|si=8|t=W95tflop (D:)
+Q100BRWS|tvi|k=1|s=up|i=4|d=2|st=0x00000000|ch=1|ii=11|si=11|t= (E:)
+Q100BRWS|tvi|k=1|s=up|i=5|d=2|st=0x00000000|ch=0|ii=67|si=67|t=Control Panel
+Q100BRWS|tvi|k=1|s=up|i=6|d=2|st=0x00000000|ch=0|ii=66|si=66|t=Printers
+Q100BRWS|tvi|k=1|s=up|i=7|d=2|st=0x00000000|ch=0|ii=62|si=62|t=Dial-Up Networking
+Q100BRWS|tvi|k=1|s=up|i=8|d=1|st=0x00000000|ch=1|ii=17|si=17|t=Network Neighborhood
+Q100BRWS|tvi|k=1|s=up|i=9|d=1|st=0x00000000|ch=0|ii=32|si=32|t=Recycle Bin
+Q100BRWS|tvi|k=1|s=up|i=10|d=1|st=0x00000000|ch=0|ii=3|si=4|t=A Q100 Desk
+Q100BRWS|tvi|k=1|s=up|i=11|d=1|st=0x00000000|ch=0|ii=42|si=42|t=My Briefcase
+Q100BRWS|tvi|k=1|s=up|i=12|d=1|st=0x00000000|ch=0|ii=3|si=4|t=Online Services
+Q100BRWS|tvn|k=1|s=up|n=13|cnt=13
+Q100BRWS|oks|k=1|i=0|r=1|ok=1|cb=1|p=C:\WINDOWS\DESKTOP
+Q100BRWS|oks|k=1|i=1|r=1|ok=1|cb=1|p=-
+Q100BRWS|oks|k=1|i=2|r=1|ok=1|cb=1|p=C:\
+Q100BRWS|oks|k=1|i=3|r=1|ok=1|cb=1|p=D:\
+Q100BRWS|oks|k=1|i=4|r=1|ok=1|cb=1|p=E:\
+Q100BRWS|oks|k=1|i=5|r=1|ok=1|cb=1|p=-
+Q100BRWS|oks|k=1|i=6|r=1|ok=1|cb=1|p=-
+Q100BRWS|oks|k=1|i=7|r=1|ok=1|cb=1|p=-
+Q100BRWS|oks|k=1|i=8|r=1|ok=1|cb=1|p=-
+Q100BRWS|oks|k=1|i=9|r=1|ok=1|cb=1|p=-
+Q100BRWS|oks|k=1|i=10|r=1|ok=1|cb=1|p=C:\WINDOWS\DESKTOP\A Q10
+Q100BRWS|oks|k=1|i=11|r=1|ok=1|cb=1|p=C:\WINDOWS\DESKTOP\My Br
+Q100BRWS|oks|k=1|i=12|r=1|ok=1|cb=1|p=C:\WINDOWS\DESKTOP\Onlin
+Q100BRWS|bfr|k=1|r=0|e=18|el=1|ord=SSISSSSSSSSSSSSS|sel=15|gd=0|bx=0|read=1
+Q100BRWS|bfo|k=1|dn=~K|img=k
+Q100BRWS|kid|c=tree|spawned=1|code=0x10B00001|killed=0|el=2
+Q100BRWS|bfa|k=2|c=fsdirs|fl=0x00000001|sel=0
+Q100BRWS|tvi|k=2|s=up|i=0|d=0|st=0x00000060|ch=1|ii=34|si=34|t=Desktop
+Q100BRWS|tvi|k=2|s=up|i=1|d=1|st=0x00000062|ch=1|ii=48|si=48|t=My Computer
+Q100BRWS|tvi|k=2|s=up|i=2|d=2|st=0x00000000|ch=1|ii=8|si=8|t= (C:)
+Q100BRWS|tvi|k=2|s=up|i=3|d=2|st=0x00000000|ch=1|ii=8|si=8|t=W95tflop (D:)
+Q100BRWS|tvi|k=2|s=up|i=4|d=2|st=0x00000000|ch=1|ii=11|si=11|t= (E:)
+Q100BRWS|tvi|k=2|s=up|i=5|d=2|st=0x00000000|ch=0|ii=67|si=67|t=Control Panel
+Q100BRWS|tvi|k=2|s=up|i=6|d=2|st=0x00000000|ch=0|ii=66|si=66|t=Printers
+Q100BRWS|tvi|k=2|s=up|i=7|d=2|st=0x00000000|ch=0|ii=62|si=62|t=Dial-Up Networking
+Q100BRWS|tvi|k=2|s=up|i=8|d=1|st=0x00000000|ch=1|ii=17|si=17|t=Network Neighborhood
+Q100BRWS|tvi|k=2|s=up|i=9|d=1|st=0x00000000|ch=0|ii=32|si=32|t=Recycle Bin
+Q100BRWS|tvi|k=2|s=up|i=10|d=1|st=0x00000000|ch=0|ii=3|si=4|t=A Q100 Desk
+Q100BRWS|tvi|k=2|s=up|i=11|d=1|st=0x00000000|ch=0|ii=42|si=42|t=My Briefcase
+Q100BRWS|tvi|k=2|s=up|i=12|d=1|st=0x00000000|ch=0|ii=3|si=4|t=Online Services
+Q100BRWS|tvn|k=2|s=up|n=13|cnt=13
+Q100BRWS|oks|k=2|i=0|r=1|ok=1|cb=1|p=C:\WINDOWS\DESKTOP
+Q100BRWS|oks|k=2|i=1|r=1|ok=0|cb=1|p=-
+Q100BRWS|oks|k=2|i=2|r=1|ok=1|cb=1|p=C:\
+Q100BRWS|oks|k=2|i=3|r=1|ok=1|cb=1|p=D:\
+Q100BRWS|oks|k=2|i=4|r=1|ok=1|cb=1|p=E:\
+Q100BRWS|oks|k=2|i=5|r=1|ok=0|cb=1|p=-
+Q100BRWS|oks|k=2|i=6|r=1|ok=0|cb=1|p=-
+Q100BRWS|oks|k=2|i=7|r=1|ok=0|cb=1|p=-
+Q100BRWS|oks|k=2|i=8|r=1|ok=0|cb=1|p=-
+Q100BRWS|oks|k=2|i=9|r=1|ok=0|cb=1|p=-
+Q100BRWS|oks|k=2|i=10|r=1|ok=1|cb=1|p=C:\WINDOWS\DESKTOP\A Q10
+Q100BRWS|oks|k=2|i=11|r=1|ok=1|cb=1|p=C:\WINDOWS\DESKTOP\My Br
+Q100BRWS|oks|k=2|i=12|r=1|ok=1|cb=1|p=C:\WINDOWS\DESKTOP\Onlin
+Q100BRWS|bfr|k=2|r=0|e=18|el=1|ord=SSISSSSSSSSSSSSS|sel=15|gd=0|bx=0|read=1
+Q100BRWS|bfo|k=2|dn=~K|img=k
+Q100BRWS|kid|c=fsdirs|spawned=1|code=0x10B00002|killed=0|el=2
+Q100BRWS|bfa|k=3|c=ances|fl=0x00000008|sel=0
+Q100BRWS|tvi|k=3|s=up|i=0|d=0|st=0x00000060|ch=1|ii=34|si=34|t=Desktop
+Q100BRWS|tvi|k=3|s=up|i=1|d=1|st=0x00000062|ch=1|ii=48|si=48|t=My Computer
+Q100BRWS|tvi|k=3|s=up|i=2|d=2|st=0x00000000|ch=1|ii=8|si=8|t= (C:)
+Q100BRWS|tvi|k=3|s=up|i=3|d=2|st=0x00000000|ch=1|ii=8|si=8|t=W95tflop (D:)
+Q100BRWS|tvi|k=3|s=up|i=4|d=2|st=0x00000000|ch=1|ii=11|si=11|t= (E:)
+Q100BRWS|tvi|k=3|s=up|i=5|d=2|st=0x00000000|ch=0|ii=67|si=67|t=Control Panel
+Q100BRWS|tvi|k=3|s=up|i=6|d=2|st=0x00000000|ch=0|ii=66|si=66|t=Printers
+Q100BRWS|tvi|k=3|s=up|i=7|d=2|st=0x00000000|ch=0|ii=62|si=62|t=Dial-Up Networking
+Q100BRWS|tvi|k=3|s=up|i=8|d=1|st=0x00000000|ch=1|ii=17|si=17|t=Network Neighborhood
+Q100BRWS|tvi|k=3|s=up|i=9|d=1|st=0x00000000|ch=0|ii=32|si=32|t=Recycle Bin
+Q100BRWS|tvi|k=3|s=up|i=10|d=1|st=0x00000000|ch=0|ii=3|si=4|t=A Q100 Desk
+Q100BRWS|tvi|k=3|s=up|i=11|d=1|st=0x00000000|ch=0|ii=42|si=42|t=My Briefcase
+Q100BRWS|tvi|k=3|s=up|i=12|d=1|st=0x00000000|ch=0|ii=3|si=4|t=Online Services
+Q100BRWS|tvn|k=3|s=up|n=13|cnt=13
+Q100BRWS|oks|k=3|i=0|r=1|ok=0|cb=1|p=C:\WINDOWS\DESKTOP
+Q100BRWS|oks|k=3|i=1|r=1|ok=0|cb=1|p=-
+Q100BRWS|oks|k=3|i=2|r=1|ok=0|cb=1|p=C:\
+Q100BRWS|oks|k=3|i=3|r=1|ok=0|cb=1|p=D:\
+Q100BRWS|oks|k=3|i=4|r=1|ok=0|cb=1|p=E:\
+Q100BRWS|oks|k=3|i=5|r=1|ok=0|cb=1|p=-
+Q100BRWS|oks|k=3|i=6|r=1|ok=0|cb=1|p=-
+Q100BRWS|oks|k=3|i=7|r=1|ok=0|cb=1|p=-
+Q100BRWS|oks|k=3|i=8|r=1|ok=0|cb=1|p=-
+Q100BRWS|oks|k=3|i=9|r=1|ok=0|cb=1|p=-
+Q100BRWS|oks|k=3|i=10|r=1|ok=0|cb=1|p=C:\WINDOWS\DESKTOP\A Q10
+Q100BRWS|oks|k=3|i=11|r=1|ok=0|cb=1|p=C:\WINDOWS\DESKTOP\My Br
+Q100BRWS|oks|k=3|i=12|r=1|ok=0|cb=1|p=C:\WINDOWS\DESKTOP\Onlin
+Q100BRWS|bfr|k=3|r=0|e=18|el=1|ord=SSISSSSSSSSSSSSS|sel=15|gd=0|bx=0|read=1
+Q100BRWS|bfo|k=3|dn=~K|img=k
+Q100BRWS|kid|c=ances|spawned=1|code=0x10B00003|killed=0|el=2
+Q100BRWS|bfa|k=4|c=comp|fl=0x00001000|sel=0
+Q100BRWS|tvi|k=4|s=up|i=0|d=0|st=0x00000060|ch=1|ii=34|si=34|t=Desktop
+Q100BRWS|tvi|k=4|s=up|i=1|d=1|st=0x00000062|ch=1|ii=48|si=48|t=My Computer
+Q100BRWS|tvi|k=4|s=up|i=2|d=2|st=0x00000000|ch=1|ii=8|si=8|t= (C:)
+Q100BRWS|tvi|k=4|s=up|i=3|d=2|st=0x00000000|ch=1|ii=8|si=8|t=W95tflop (D:)
+Q100BRWS|tvi|k=4|s=up|i=4|d=2|st=0x00000000|ch=1|ii=11|si=11|t= (E:)
+Q100BRWS|tvi|k=4|s=up|i=5|d=2|st=0x00000000|ch=0|ii=67|si=67|t=Control Panel
+Q100BRWS|tvi|k=4|s=up|i=6|d=2|st=0x00000000|ch=0|ii=66|si=66|t=Printers
+Q100BRWS|tvi|k=4|s=up|i=7|d=2|st=0x00000000|ch=0|ii=62|si=62|t=Dial-Up Networking
+Q100BRWS|tvi|k=4|s=up|i=8|d=1|st=0x00000000|ch=1|ii=17|si=17|t=Network Neighborhood
+Q100BRWS|tvi|k=4|s=up|i=9|d=1|st=0x00000000|ch=0|ii=32|si=32|t=Recycle Bin
+Q100BRWS|tvi|k=4|s=up|i=10|d=1|st=0x00000000|ch=0|ii=3|si=4|t=A Q100 Desk
+Q100BRWS|tvi|k=4|s=up|i=11|d=1|st=0x00000000|ch=0|ii=42|si=42|t=My Briefcase
+Q100BRWS|tvi|k=4|s=up|i=12|d=1|st=0x00000000|ch=0|ii=3|si=4|t=Online Services
+Q100BRWS|tvn|k=4|s=up|n=13|cnt=13
+Q100BRWS|oks|k=4|i=0|r=1|ok=0|cb=1|p=C:\WINDOWS\DESKTOP
+Q100BRWS|oks|k=4|i=1|r=1|ok=0|cb=1|p=-
+Q100BRWS|oks|k=4|i=2|r=1|ok=0|cb=1|p=C:\
+Q100BRWS|oks|k=4|i=3|r=1|ok=0|cb=1|p=D:\
+Q100BRWS|oks|k=4|i=4|r=1|ok=0|cb=1|p=E:\
+Q100BRWS|oks|k=4|i=5|r=1|ok=0|cb=1|p=-
+Q100BRWS|oks|k=4|i=6|r=1|ok=0|cb=1|p=-
+Q100BRWS|oks|k=4|i=7|r=1|ok=0|cb=1|p=-
+Q100BRWS|oks|k=4|i=8|r=1|ok=0|cb=1|p=-
+Q100BRWS|oks|k=4|i=9|r=1|ok=0|cb=1|p=-
+Q100BRWS|oks|k=4|i=10|r=1|ok=0|cb=1|p=C:\WINDOWS\DESKTOP\A Q10
+Q100BRWS|oks|k=4|i=11|r=1|ok=0|cb=1|p=C:\WINDOWS\DESKTOP\My Br
+Q100BRWS|oks|k=4|i=12|r=1|ok=0|cb=1|p=C:\WINDOWS\DESKTOP\Onlin
+Q100BRWS|bfr|k=4|r=0|e=18|el=1|ord=SSISSSSSSSSSSSSS|sel=15|gd=0|bx=0|read=1
+Q100BRWS|bfo|k=4|dn=~K|img=k
+Q100BRWS|kid|c=comp|spawned=1|code=0x10B00004|killed=0|el=2
+Q100BRWS|bfa|k=5|c=print|fl=0x00002000|sel=0
+Q100BRWS|tvi|k=5|s=up|i=0|d=0|st=0x00000060|ch=1|ii=34|si=34|t=Desktop
+Q100BRWS|tvi|k=5|s=up|i=1|d=1|st=0x00000062|ch=1|ii=48|si=48|t=My Computer
+Q100BRWS|tvi|k=5|s=up|i=2|d=2|st=0x00000000|ch=1|ii=8|si=8|t= (C:)
+Q100BRWS|tvi|k=5|s=up|i=3|d=2|st=0x00000000|ch=1|ii=8|si=8|t=W95tflop (D:)
+Q100BRWS|tvi|k=5|s=up|i=4|d=2|st=0x00000000|ch=1|ii=11|si=11|t= (E:)
+Q100BRWS|tvi|k=5|s=up|i=5|d=2|st=0x00000000|ch=0|ii=67|si=67|t=Control Panel
+Q100BRWS|tvi|k=5|s=up|i=6|d=2|st=0x00000000|ch=0|ii=66|si=66|t=Printers
+Q100BRWS|tvi|k=5|s=up|i=7|d=2|st=0x00000000|ch=0|ii=62|si=62|t=Dial-Up Networking
+Q100BRWS|tvi|k=5|s=up|i=8|d=1|st=0x00000000|ch=1|ii=17|si=17|t=Network Neighborhood
+Q100BRWS|tvi|k=5|s=up|i=9|d=1|st=0x00000000|ch=0|ii=47|si=47|t=Inbox
+Q100BRWS|tvi|k=5|s=up|i=10|d=1|st=0x00000000|ch=0|ii=32|si=32|t=Recycle Bin
+Q100BRWS|tvi|k=5|s=up|i=11|d=1|st=0x00000000|ch=0|ii=46|si=46|t=The Internet
+Q100BRWS|tvi|k=5|s=up|i=12|d=1|st=0x00000000|ch=0|ii=3|si=4|t=A Q100 Desk
+Q100BRWS|tvi|k=5|s=up|i=13|d=1|st=0x00000000|ch=0|ii=42|si=42|t=My Briefcase
+Q100BRWS|tvi|k=5|s=up|i=14|d=1|st=0x00000000|ch=0|ii=3|si=4|t=Online Services
+Q100BRWS|tvi|k=5|s=up|i=15|d=1|st=0x00000000|ch=0|ii=55|si=55|t=Q100 Desk File
+Q100BRWS|tvi|k=5|s=up|i=16|d=1|st=0x00000000|ch=0|ii=92|si=92|t=Try The Microsoft Networ
+Q100BRWS|tvn|k=5|s=up|n=17|cnt=17
+Q100BRWS|prn|k=5|s=expand|r=0|st=0x00000000|ch=0
+Q100BRWS|tvcn|k=5|s=prn|n=0
+Q100BRWS|tvi|k=5|s=after|i=0|d=0|st=0x00000060|ch=1|ii=34|si=34|t=Desktop
+Q100BRWS|tvi|k=5|s=after|i=1|d=1|st=0x00000062|ch=1|ii=48|si=48|t=My Computer
+Q100BRWS|tvi|k=5|s=after|i=2|d=2|st=0x00000000|ch=1|ii=8|si=8|t= (C:)
+Q100BRWS|tvi|k=5|s=after|i=3|d=2|st=0x00000000|ch=1|ii=8|si=8|t=W95tflop (D:)
+Q100BRWS|tvi|k=5|s=after|i=4|d=2|st=0x00000000|ch=1|ii=11|si=11|t= (E:)
+Q100BRWS|tvi|k=5|s=after|i=5|d=2|st=0x00000000|ch=0|ii=67|si=67|t=Control Panel
+Q100BRWS|tvi|k=5|s=after|i=6|d=2|st=0x00000000|ch=0|ii=66|si=66|t=Printers
+Q100BRWS|tvi|k=5|s=after|i=7|d=2|st=0x00000000|ch=0|ii=62|si=62|t=Dial-Up Networking
+Q100BRWS|tvi|k=5|s=after|i=8|d=1|st=0x00000000|ch=1|ii=17|si=17|t=Network Neighborhood
+Q100BRWS|tvi|k=5|s=after|i=9|d=1|st=0x00000000|ch=0|ii=47|si=47|t=Inbox
+Q100BRWS|tvi|k=5|s=after|i=10|d=1|st=0x00000000|ch=0|ii=32|si=32|t=Recycle Bin
+Q100BRWS|tvi|k=5|s=after|i=11|d=1|st=0x00000000|ch=0|ii=46|si=46|t=The Internet
+Q100BRWS|tvi|k=5|s=after|i=12|d=1|st=0x00000000|ch=0|ii=3|si=4|t=A Q100 Desk
+Q100BRWS|tvi|k=5|s=after|i=13|d=1|st=0x00000000|ch=0|ii=42|si=42|t=My Briefcase
+Q100BRWS|tvi|k=5|s=after|i=14|d=1|st=0x00000000|ch=0|ii=3|si=4|t=Online Services
+Q100BRWS|tvi|k=5|s=after|i=15|d=1|st=0x00000000|ch=0|ii=55|si=55|t=Q100 Desk File
+Q100BRWS|tvi|k=5|s=after|i=16|d=1|st=0x00000000|ch=0|ii=92|si=92|t=Try The Microsoft Networ
+Q100BRWS|tvn|k=5|s=after|n=17|cnt=17
+Q100BRWS|oks|k=5|i=0|r=1|ok=0|cb=1|p=C:\WINDOWS\DESKTOP
+Q100BRWS|oks|k=5|i=1|r=1|ok=0|cb=1|p=-
+Q100BRWS|oks|k=5|i=2|r=1|ok=0|cb=1|p=C:\
+Q100BRWS|oks|k=5|i=3|r=1|ok=0|cb=1|p=D:\
+Q100BRWS|oks|k=5|i=4|r=1|ok=0|cb=1|p=E:\
+Q100BRWS|oks|k=5|i=5|r=1|ok=0|cb=1|p=-
+Q100BRWS|oks|k=5|i=6|r=1|ok=0|cb=1|p=-
+Q100BRWS|oks|k=5|i=7|r=1|ok=0|cb=1|p=-
+Q100BRWS|oks|k=5|i=8|r=1|ok=0|cb=1|p=-
+Q100BRWS|oks|k=5|i=9|r=1|ok=0|cb=1|p=-
+Q100BRWS|oks|k=5|i=10|r=1|ok=0|cb=1|p=-
+Q100BRWS|oks|k=5|i=11|r=1|ok=0|cb=1|p=-
+Q100BRWS|oks|k=5|i=12|r=1|ok=0|cb=1|p=C:\WINDOWS\DESKTOP\A Q10
+Q100BRWS|oks|k=5|i=13|r=1|ok=0|cb=1|p=C:\WINDOWS\DESKTOP\My Br
+Q100BRWS|oks|k=5|i=14|r=1|ok=0|cb=1|p=C:\WINDOWS\DESKTOP\Onlin
+Q100BRWS|oks|k=5|i=15|r=1|ok=0|cb=1|p=C:\WINDOWS\DESKTOP\Q100 
+Q100BRWS|oks|k=5|i=16|r=1|ok=0|cb=1|p=C:\WINDOWS\DESKTOP\Try T
+Q100BRWS|bfr|k=5|r=0|e=0|el=2|ord=SSISSSSSSSSSSSSSSSSS|sel=19|gd=0|bx=0|read=1
+Q100BRWS|bfo|k=5|dn=~K|img=k
+Q100BRWS|kid|c=print|spawned=1|code=0x10B00005|killed=0|el=2
+Q100BRWS|time|p=boxes|el=11
+Q100BRWS|phase|p=cleanup
+Q100BRWS|deskgone|gone=1
+Q100BRWS|end|restored=1
+Q100BRWS|time|p=cleanup|el=0
+Q100BRWS|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q100BRWS|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100BRWS|mouse|n=0
+W95T|Q100BRWS|PASS

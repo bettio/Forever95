@@ -1,0 +1,56 @@
+Q100FHIT|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+Q100FHIT|env2|when=start|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100FHIT|bind|exec=1|notify=1|info=1|tgt=1
+Q100FHIT|streams|at=start|dropped=0
+Q100FHIT|fix|f=\HITS|n=4|ok=1
+Q100FHIT|fo|c=hits|r=7207|w=1|n=4|fg=1|t=6|tt=Hits
+Q100FHIT|cols|had=1|sz=8|crc=0x2042E917
+Q100FHIT|hd|c=start|n=4|w=120,60,120,120
+Q100FHIT|hht|d=0|dx=-7|fl=0x00000004|i=0
+Q100FHIT|hht|d=0|dx=-6|fl=0x00000004|i=0
+Q100FHIT|hht|d=0|dx=-5|fl=0x00000004|i=0
+Q100FHIT|hht|d=0|dx=-4|fl=0x00000004|i=0
+Q100FHIT|hht|d=0|dx=-3|fl=0x00000004|i=0
+Q100FHIT|hht|d=0|dx=-2|fl=0x00000004|i=0
+Q100FHIT|hht|d=0|dx=-1|fl=0x00000004|i=0
+Q100FHIT|hht|d=0|dx=0|fl=0x00000004|i=0
+Q100FHIT|hht|d=0|dx=1|fl=0x00000004|i=0
+Q100FHIT|hht|d=0|dx=2|fl=0x00000004|i=0
+Q100FHIT|hht|d=0|dx=3|fl=0x00000004|i=0
+Q100FHIT|hht|d=0|dx=4|fl=0x00000004|i=0
+Q100FHIT|hht|d=0|dx=5|fl=0x00000004|i=0
+Q100FHIT|hht|d=0|dx=6|fl=0x00000004|i=0
+Q100FHIT|hht|d=0|dx=7|fl=0x00000004|i=0
+Q100FHIT|hht|d=1|dx=-7|fl=0x00000004|i=1
+Q100FHIT|hht|d=1|dx=-6|fl=0x00000004|i=1
+Q100FHIT|hht|d=1|dx=-5|fl=0x00000004|i=1
+Q100FHIT|hht|d=1|dx=-4|fl=0x00000004|i=1
+Q100FHIT|hht|d=1|dx=-3|fl=0x00000004|i=1
+Q100FHIT|hht|d=1|dx=-2|fl=0x00000004|i=1
+Q100FHIT|hht|d=1|dx=-1|fl=0x00000004|i=1
+Q100FHIT|hht|d=1|dx=0|fl=0x00000004|i=1
+Q100FHIT|hht|d=1|dx=1|fl=0x00000004|i=1
+Q100FHIT|hht|d=1|dx=2|fl=0x00000004|i=1
+Q100FHIT|hht|d=1|dx=3|fl=0x00000004|i=1
+Q100FHIT|hht|d=1|dx=4|fl=0x00000004|i=1
+Q100FHIT|hht|d=1|dx=5|fl=0x00000004|i=1
+Q100FHIT|hht|d=1|dx=6|fl=0x00000004|i=1
+Q100FHIT|hht|d=1|dx=7|fl=0x00000004|i=1
+Q100FHIT|font|lv=1|h=-8|wt=400|face=MS Sans Serif
+Q100FHIT|wid|col=0|px=103|hx=28|tx=A long name for the fit
+Q100FHIT|wid|col=1|px=20|hx=20|tx=1KB
+Q100FHIT|wid|col=2|px=73|hx=24|tx=Text Document
+Q100FHIT|wid|col=3|px=83|hx=40|tx=12/9/26 9:07 AM
+Q100FHIT|fit|col=2|was=120|now=120
+Q100FHIT|fit|col=0|was=120|now=127
+Q100FHIT|fit|col=1|was=60|now=32
+Q100FHIT|fit|col=3|was=120|now=120
+Q100FHIT|hd|c=end|n=4|w=127,32,120,120
+Q100FHIT|cols|at=end|restored=1
+Q100FHIT|closed|n=0|left=0
+Q100FHIT|streams|at=end|dropped=1
+Q100FHIT|end|restored=1
+Q100FHIT|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+Q100FHIT|env2|when=end|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100FHIT|mouse|n=0
+W95T|Q100FHIT|PASS

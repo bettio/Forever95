@@ -1,0 +1,110 @@
+SHOTSDK|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+SHOTSDK|env2|when=start|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSDK|shell|found=1
+SHOTSDK|ipos|when=found|i=0|ok=1|pt=21,2|tx=My Computer
+SHOTSDK|ipos|when=found|i=1|ok=1|pt=21,77|tx=Recycle Bin
+SHOTSDK|deskf|i=0|ok=1|w=42|tx=Lineup A
+SHOTSDK|deskf|i=1|ok=1|w=42|tx=Lineup B
+SHOTSDK|deskf|i=2|ok=1|w=42|tx=Lineup C
+SHOTSDK|deskf|i=3|ok=1|w=43|tx=Lineup D
+SHOTSDK|desk|n=4|done=4|notify=1
+SHOTSDK|ipos|when=added|i=0|ok=1|pt=21,2|tx=My Computer
+SHOTSDK|ipos|when=added|i=1|ok=1|pt=21,77|tx=Recycle Bin
+SHOTSDK|ipos|when=added|i=2|ok=1|pt=21,152|tx=Lineup A
+SHOTSDK|ipos|when=added|i=3|ok=1|pt=21,227|tx=Lineup B
+SHOTSDK|ipos|when=added|i=4|ok=1|pt=21,302|tx=Lineup C
+SHOTSDK|ipos|when=added|i=5|ok=1|pt=21,377|tx=Lineup D
+SHOTSDK|imove|tx=My Computer|i=0|want=149,65|ok=1|pt=149,65
+SHOTSDK|imove|tx=Recycle Bin|i=1|want=175,80|ok=1|pt=175,80
+SHOTSDK|imove|tx=Lineup A|i=2|want=392,80|ok=1|pt=392,80
+SHOTSDK|imove|tx=Lineup B|i=3|want=418,65|ok=1|pt=418,65
+SHOTSDK|imove|tx=Lineup C|i=4|want=175,299|ok=1|pt=175,299
+SHOTSDK|imove|tx=Lineup D|i=5|want=149,314|ok=1|pt=149,314
+SHOTSDK|state|f=DK01|what=moved
+SHOTSDK|shot|f=DK01|file=1|crc=0x0B08D789
+SHOTSDK|shotz|f=DK01|i=0|c=Shell_TrayWnd|p=e|r=-2,452,642,482|crc=0xD466A754
+SHOTSDK|shotzs|f=DK01|i=0|st=0x96840000|ex=0x00000188|own=none
+SHOTSDK|shotz|f=DK01|i=1|c=Progman|p=e|r=0,0,640,480|crc=0x0B08D789
+SHOTSDK|shotzs|f=DK01|i=1|st=0x96000000|ex=0x00000080|own=none
+SHOTSDK|shotc|f=DK01|t=0|i=0|c=Button|id=304|r=2,456,56,478|v=1
+SHOTSDK|shotcs|f=DK01|i=0|st=0x54080D80|ex=0x00000000|tx=
+SHOTSDK|shotc|f=DK01|t=0|i=1|c=TrayNotifyWnd|id=303|r=575,456,638,478|v=1
+SHOTSDK|shotcs|f=DK01|i=1|st=0x56000000|ex=0x00020000|tx=
+SHOTSDK|shotc|f=DK01|t=0|i=2|c=TrayClockWClass|id=303|r=577,458,638,478|v=1
+SHOTSDK|shotcs|f=DK01|i=2|st=0x54000000|ex=0x00000000|tx=
+SHOTSDK|shotc|f=DK01|t=0|i=3|c=MSTaskSwWClass|id=0|r=60,456,571,478|v=1
+SHOTSDK|shotcs|f=DK01|i=3|st=0x52000000|ex=0x00000000|tx=
+SHOTSDK|shotc|f=DK01|t=0|i=4|c=SysTabControl32|id=1|r=60,456,571,478|v=1
+SHOTSDK|shotcs|f=DK01|i=4|st=0x5400A700|ex=0x00000000|tx=
+SHOTSDK|shotc|f=DK01|t=1|i=5|c=SHELLDLL_DefView|id=0|r=0,0,640,452|v=1
+SHOTSDK|shotcs|f=DK01|i=5|st=0x56010000|ex=0x00000000|tx=
+SHOTSDK|shotc|f=DK01|t=1|i=6|c=SysListView32|id=1|r=0,0,640,452|v=1
+SHOTSDK|shotcs|f=DK01|i=6|st=0x52002A40|ex=0x00000000|tx=
+SHOTSDK|shotc|f=DK01|t=1|i=7|c=SysHeader32|id=0|r=0,0,0,0|v=0
+SHOTSDK|shotcs|f=DK01|i=7|st=0x400000C2|ex=0x00000000|tx=
+SHOTSDK|shotl|f=DK01|l=0|n=6|v=0|fo=0
+SHOTSDK|shotli|f=DK01|l=0|i=0|b=132,63,198,116|ic=141,63,189,99|s=0x00000001
+SHOTSDK|shotlt|f=DK01|l=0|i=0|lb=132,101,198,116|len=11|tx=My Computer
+SHOTSDK|shotli|f=DK01|l=0|i=1|b=161,78,222,131|ic=167,78,215,114|s=0x00000000
+SHOTSDK|shotlt|f=DK01|l=0|i=1|lb=161,116,222,131|len=11|tx=Recycle Bin
+SHOTSDK|shotli|f=DK01|l=0|i=2|b=384,78,432,131|ic=384,78,432,114|s=0x00000000
+SHOTSDK|shotlt|f=DK01|l=0|i=2|lb=385,116,431,131|len=8|tx=Lineup A
+SHOTSDK|shotli|f=DK01|l=0|i=3|b=410,63,458,116|ic=410,63,458,99|s=0x00000000
+SHOTSDK|shotlt|f=DK01|l=0|i=3|lb=411,101,457,116|len=8|tx=Lineup B
+SHOTSDK|shotli|f=DK01|l=0|i=4|b=167,297,215,350|ic=167,297,215,333|s=0x00000000
+SHOTSDK|shotlt|f=DK01|l=0|i=4|lb=168,335,214,350|len=8|tx=Lineup C
+SHOTSDK|shotli|f=DK01|l=0|i=5|b=141,312,189,365|ic=141,312,189,348|s=0x00000000
+SHOTSDK|shotlt|f=DK01|l=0|i=5|lb=142,350,189,365|len=8|tx=Lineup D
+SHOTSDK|shott|f=DK01|n=0|cur=-1
+SHOTSDK|at|want=600,60|got=600,60
+SHOTSDK|at|want=541,88|got=541,88
+SHOTSDK|ipos|when=lined|i=0|ok=1|pt=171,77|tx=My Computer
+SHOTSDK|ipos|when=lined|i=1|ok=1|pt=246,77|tx=Recycle Bin
+SHOTSDK|ipos|when=lined|i=2|ok=1|pt=471,77|tx=Lineup A
+SHOTSDK|ipos|when=lined|i=3|ok=1|pt=396,77|tx=Lineup B
+SHOTSDK|ipos|when=lined|i=4|ok=1|pt=246,302|tx=Lineup C
+SHOTSDK|ipos|when=lined|i=5|ok=1|pt=171,302|tx=Lineup D
+SHOTSDK|state|f=DK02|what=lined_up
+SHOTSDK|shot|f=DK02|file=1|crc=0xA2838D06
+SHOTSDK|shotz|f=DK02|i=0|c=Shell_TrayWnd|p=e|r=-2,452,642,482|crc=0xD466A754
+SHOTSDK|shotzs|f=DK02|i=0|st=0x96840000|ex=0x00000188|own=none
+SHOTSDK|shotz|f=DK02|i=1|c=Progman|p=e|r=0,0,640,480|crc=0xA2838D06
+SHOTSDK|shotzs|f=DK02|i=1|st=0x96000000|ex=0x00000080|own=none
+SHOTSDK|shotc|f=DK02|t=0|i=0|c=Button|id=304|r=2,456,56,478|v=1
+SHOTSDK|shotcs|f=DK02|i=0|st=0x54080D80|ex=0x00000000|tx=
+SHOTSDK|shotc|f=DK02|t=0|i=1|c=TrayNotifyWnd|id=303|r=575,456,638,478|v=1
+SHOTSDK|shotcs|f=DK02|i=1|st=0x56000000|ex=0x00020000|tx=
+SHOTSDK|shotc|f=DK02|t=0|i=2|c=TrayClockWClass|id=303|r=577,458,638,478|v=1
+SHOTSDK|shotcs|f=DK02|i=2|st=0x54000000|ex=0x00000000|tx=
+SHOTSDK|shotc|f=DK02|t=0|i=3|c=MSTaskSwWClass|id=0|r=60,456,571,478|v=1
+SHOTSDK|shotcs|f=DK02|i=3|st=0x52000000|ex=0x00000000|tx=
+SHOTSDK|shotc|f=DK02|t=0|i=4|c=SysTabControl32|id=1|r=60,456,571,478|v=1
+SHOTSDK|shotcs|f=DK02|i=4|st=0x5400A700|ex=0x00000000|tx=
+SHOTSDK|shotc|f=DK02|t=1|i=5|c=SHELLDLL_DefView|id=0|r=0,0,640,452|v=1
+SHOTSDK|shotcs|f=DK02|i=5|st=0x56010000|ex=0x00000000|tx=
+SHOTSDK|shotc|f=DK02|t=1|i=6|c=SysListView32|id=1|r=0,0,640,452|v=1
+SHOTSDK|shotcs|f=DK02|i=6|st=0x52002A40|ex=0x00000000|tx=
+SHOTSDK|shotc|f=DK02|t=1|i=7|c=SysHeader32|id=0|r=0,0,0,0|v=0
+SHOTSDK|shotcs|f=DK02|i=7|st=0x400000C2|ex=0x00000000|tx=
+SHOTSDK|shotl|f=DK02|l=0|n=6|v=0|fo=0
+SHOTSDK|shotli|f=DK02|l=0|i=0|b=154,75,220,128|ic=163,75,211,111|s=0x00000001
+SHOTSDK|shotlt|f=DK02|l=0|i=0|lb=154,113,220,128|len=11|tx=My Computer
+SHOTSDK|shotli|f=DK02|l=0|i=1|b=232,75,293,128|ic=238,75,286,111|s=0x00000000
+SHOTSDK|shotlt|f=DK02|l=0|i=1|lb=232,113,293,128|len=11|tx=Recycle Bin
+SHOTSDK|shotli|f=DK02|l=0|i=2|b=463,75,511,128|ic=463,75,511,111|s=0x00000000
+SHOTSDK|shotlt|f=DK02|l=0|i=2|lb=464,113,510,128|len=8|tx=Lineup A
+SHOTSDK|shotli|f=DK02|l=0|i=3|b=388,75,436,128|ic=388,75,436,111|s=0x00000000
+SHOTSDK|shotlt|f=DK02|l=0|i=3|lb=389,113,435,128|len=8|tx=Lineup B
+SHOTSDK|shotli|f=DK02|l=0|i=4|b=238,300,286,353|ic=238,300,286,336|s=0x00000000
+SHOTSDK|shotlt|f=DK02|l=0|i=4|lb=239,338,285,353|len=8|tx=Lineup C
+SHOTSDK|shotli|f=DK02|l=0|i=5|b=163,300,211,353|ic=163,300,211,336|s=0x00000000
+SHOTSDK|shotlt|f=DK02|l=0|i=5|lb=164,338,211,353|len=8|tx=Lineup D
+SHOTSDK|shott|f=DK02|n=0|cur=-1
+SHOTSDK|ipos|when=back|kept=2|moved=2|restored=1
+SHOTSDK|deskx|n=4|done=4|notify=1|left=0|restored=1
+SHOTSDK|ipos|when=end|i=0|ok=1|pt=21,2|tx=My Computer
+SHOTSDK|ipos|when=end|i=1|ok=1|pt=21,77|tx=Recycle Bin
+SHOTSDK|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+SHOTSDK|env2|when=end|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSDK|mouse|n=0
+W95T|SHOTSDK|PASS

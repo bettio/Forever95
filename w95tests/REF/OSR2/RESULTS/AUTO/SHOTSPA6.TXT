@@ -1,0 +1,77 @@
+SHOTSPA6|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+SHOTSPA6|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSPA6|closeall|c=MSPaintApp|n=0
+SHOTSPA6|prn|lib=1|ep=1|ok=1|n=0|need=0|dlen=0|dev=
+SHOTSPA6|treesave|n=0|k=entVersion\Applets\Paint|existed=0|keys=0|vals=0|sz=0|crc=0x00000000|full=0
+SHOTSPA6|reckeep|files=0|over=0|had=0|docs=0|dover=0
+SHOTSPA6|clipkeep|n=0|text=0|len=0|crc=0x00000000
+SHOTSPA6|launch|f=MSPAINT.EXE"|ok=1|w=set
+SHOTSPA6|mkdir|f=C:\W95T\PA12|ok=1|err=0
+SHOTSPA6|place|r=20,20,295,420
+SHOTSPA6|place|r=20,20,580,430
+SHOTSPA6|combo|f=types256|id=1136|found=1|n=5|cur=3|dr=1
+SHOTSPA6|comboi|f=types256|i=0|len=17|d=set|tx=Monochrome Bitmap
+SHOTSPA6|comboi|f=types256|i=1|len=15|d=set|tx=16 Color Bitmap
+SHOTSPA6|comboi|f=types256|i=2|len=16|d=set|tx=256 Color Bitmap
+SHOTSPA6|comboi|f=types256|i=3|len=13|d=set|tx=24-bit Bitmap
+SHOTSPA6|comboi|f=types256|i=4|len=9|d=set|tx=All Files
+SHOTSPA6|at|want=224,343|got=224,343
+SHOTSPA6|combo|f=types16|id=1136|found=1|n=5|cur=2|dr=1
+SHOTSPA6|comboi|f=types16|i=0|len=17|d=set|tx=Monochrome Bitmap
+SHOTSPA6|comboi|f=types16|i=1|len=15|d=set|tx=16 Color Bitmap
+SHOTSPA6|comboi|f=types16|i=2|len=16|d=set|tx=256 Color Bitmap
+SHOTSPA6|comboi|f=types16|i=3|len=13|d=set|tx=24-bit Bitmap
+SHOTSPA6|comboi|f=types16|i=4|len=9|d=set|tx=All Files
+SHOTSPA6|at|want=224,330|got=224,330
+SHOTSPA6|combo|f=types1|id=1136|found=1|n=5|cur=1|dr=1
+SHOTSPA6|comboi|f=types1|i=0|len=17|d=set|tx=Monochrome Bitmap
+SHOTSPA6|comboi|f=types1|i=1|len=15|d=set|tx=16 Color Bitmap
+SHOTSPA6|comboi|f=types1|i=2|len=16|d=set|tx=256 Color Bitmap
+SHOTSPA6|comboi|f=types1|i=3|len=13|d=set|tx=24-bit Bitmap
+SHOTSPA6|comboi|f=types1|i=4|len=9|d=set|tx=All Files
+SHOTSPA6|at|want=224,317|got=224,317
+SHOTSPA6|filecrc|f=F24.BMP|open=1|sz=921654|read=921654|crc=0xC6D31791
+SHOTSPA6|filehd|f=F24.BMP|at=0|b=424D36100E00000000003600
+SHOTSPA6|filehd|f=F24.BMP|at=12|b=00002800000080020000E001
+SHOTSPA6|filehd|f=F24.BMP|at=24|b=000001001800000000000010
+SHOTSPA6|filehd|f=F24.BMP|at=36|b=0E00CE0E0000C40E00000000
+SHOTSPA6|filehd|f=F24.BMP|at=48|b=0000000000004080FF4080FF
+SHOTSPA6|filehd|f=F24.BMP|at=60|b=4080FF40
+SHOTSPA6|filecrc|f=F256.BMP|open=1|sz=308278|read=308278|crc=0x7F0BB0FF
+SHOTSPA6|filehd|f=F256.BMP|at=0|b=424D36B40400000000003604
+SHOTSPA6|filehd|f=F256.BMP|at=12|b=00002800000080020000E001
+SHOTSPA6|filehd|f=F256.BMP|at=24|b=0000010008000000000000B0
+SHOTSPA6|filehd|f=F256.BMP|at=36|b=0400CE0E0000C40E00000000
+SHOTSPA6|filehd|f=F256.BMP|at=48|b=000000000000000000004000
+SHOTSPA6|filehd|f=F256.BMP|at=60|b=00008000
+SHOTSPA6|filecrc|f=F16.BMP|open=1|sz=153718|read=153718|crc=0x239561BC
+SHOTSPA6|filehd|f=F16.BMP|at=0|b=424D76580200000000007600
+SHOTSPA6|filehd|f=F16.BMP|at=12|b=00002800000080020000E001
+SHOTSPA6|filehd|f=F16.BMP|at=24|b=000001000400000000000058
+SHOTSPA6|filehd|f=F16.BMP|at=36|b=0200CE0E0000C40E00000000
+SHOTSPA6|filehd|f=F16.BMP|at=60|b=80000080
+SHOTSPA6|filecrc|f=F1.BMP|open=1|sz=38462|read=38462|crc=0xC20DB458
+SHOTSPA6|filehd|f=F1.BMP|at=0|b=424D3E960000000000003E00
+SHOTSPA6|filehd|f=F1.BMP|at=12|b=00002800000080020000E001
+SHOTSPA6|filehd|f=F1.BMP|at=24|b=000001000100000000000096
+SHOTSPA6|filehd|f=F1.BMP|at=36|b=0000CE0E0000C40E00000000
+SHOTSPA6|filehd|f=F1.BMP|at=48|b=00000000000000000000FFFF
+SHOTSPA6|filehd|f=F1.BMP|at=60|b=FF000000
+SHOTSPA6|state|f=PA35|what=after_mono_save
+SHOTSPA6|shot|f=PA35|file=1|crc=0x006287AC
+SHOTSPA6|shotw|f=PA35|c=MSPaintApp|r=20,20,580,430|crc=0xA1897ED2
+SHOTSPA6|waitmiss|c=#32770
+SHOTSPA6|fgmiss|entry=45
+SHOTSPA6|exit|code=0x00000000
+SHOTSPA6|treerest|n=0|existed=0|done=1|failed=0|now=0|keys=0|vals=0|crc=0x00000000|same=1
+SHOTSPA6|clipback|kept=1|text=0|restored=1
+SHOTSPA6|recnew|f=F24.lnk
+SHOTSPA6|recnew|f=F256.lnk
+SHOTSPA6|recnew|f=F16.lnk
+SHOTSPA6|recnew|f=F1.lnk
+SHOTSPA6|recback|kept=1|new=4|del=4|added=1|chg=0|restored=1
+SHOTSPA6|rmtree|f=C:\W95T\PA12|files=4|dirs=1|gone=1
+SHOTSPA6|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+SHOTSPA6|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSPA6|mouse|n=0
+W95T|SHOTSPA6|PASS

@@ -1,0 +1,27 @@
+Q100RCY1|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+Q100RCY1|env2|when=start|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100RCY1|bind|miss=0
+Q100RCY1|setup|one=1
+Q100RCY1|owner|w=1|rc=40,300,240,400|fg=1
+Q100RCY1|bdel|c=own|fl=0x00000040|own=ow|r=0|e=0|ab=0x00000001|el=461
+Q100RCY1|box|c=own|i=0|cl=#32770|own=ow|t1=29|ta=451|t2=-1
+Q100RCY1|boxr|c=own|i=0|rc=110,144,529,277|tt=Confirm File Delete
+Q100RCY1|boxes|c=own|n=1
+Q100RCY1|bdel|c=none|fl=0x00000040|own=null|r=0|e=0|ab=0x00000001|el=449
+Q100RCY1|box|c=none|i=0|cl=#32770|own=other|t1=13|ta=427|t2=442
+Q100RCY1|boxr|c=none|i=0|rc=110,144,529,277|tt=Confirm File Delete
+Q100RCY1|boxo|c=none|cl=#32770|pid=self|tid=main|v=0|oo=null
+Q100RCY1|boxo2|c=none|rc=30,33,411,195|tt=Deleting...
+Q100RCY1|boxes|c=none|n=1
+Q100RCY1|bdel|c=none2|fl=0x00000040|own=null|r=0|e=0|ab=0x00000001|el=498
+Q100RCY1|box|c=none2|i=0|cl=#32770|own=other|t1=36|ta=478|t2=497
+Q100RCY1|boxr|c=none2|i=0|rc=110,144,529,277|tt=Confirm File Delete
+Q100RCY1|boxo|c=none2|cl=#32770|pid=self|tid=main|v=0|oo=null
+Q100RCY1|boxo2|c=none2|rc=30,33,411,195|tt=Deleting...
+Q100RCY1|boxes|c=none2|n=1
+Q100RCY1|kept|one=1
+Q100RCY1|end|restored=1
+Q100RCY1|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+Q100RCY1|env2|when=end|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100RCY1|mouse|n=0
+W95T|Q100RCY1|PASS

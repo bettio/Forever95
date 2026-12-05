@@ -1,0 +1,49 @@
+Q100TIP2|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+Q100TIP2|env2|when=start|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100TIP2|bind|clk=mm|sdc=1|shell=1
+Q100TIP2|tray|found=s|tabs=1|page=1
+Q100TIP2|trr|c=start|tr=-2,452,642,482|band=60,456,571,478|tabs=60,456,571,478
+Q100TIP2|tips|n=2|dbl=500
+Q100TIP2|tb|c=setup|n=2|cur=1
+Q100TIP2|tbi|c=setup|i=0|r=60,456,220,478|w=t|tx=
+Q100TIP2|tbi|c=setup|i=1|r=223,456,383,478|w=base|tx=
+Q100TIP2|places|st=29,467|bt=140,467|gap=395,467|clk=607,468|home=314,233|btn=1
+Q100TIP2|case|c=clk1|ds=5
+Q100TIP2|tip|c=clk1|d=500|via=567|sh=581|w=0|rc=29,439,123,456
+Q100TIP2|tipt|c=clk1|w=0|len=19|tx=Click here to begin
+Q100TIP2|tipl|c=clk1|hd=213
+Q100TIP2|case|c=out1|ds=34
+Q100TIP2|tip|c=out1|d=500|via=-1|sh=142|w=0|rc=29,439,123,456
+Q100TIP2|tipt|c=out1|w=0|len=19|tx=Click here to begin
+Q100TIP2|tipl|c=out1|hd=101
+Q100TIP2|case|c=clk2|ds=65
+Q100TIP2|tip|c=clk2|d=500|via=570|sh=578|w=0|rc=29,439,123,456
+Q100TIP2|tipt|c=clk2|w=0|len=19|tx=Click here to begin
+Q100TIP2|tipl|c=clk2|hd=211
+Q100TIP2|case|c=out2|ds=94
+Q100TIP2|tip|c=out2|d=500|via=-1|sh=205|w=0|rc=29,439,123,456
+Q100TIP2|tipt|c=out2|w=0|len=19|tx=Click here to begin
+Q100TIP2|tipl|c=out2|hd=102
+Q100TIP2|dbl|found=500|now=250
+Q100TIP2|case|c=f_clr1|ds=125
+Q100TIP2|tip|c=f_clr1|d=250|via=-2|sh=288|w=0|rc=29,439,123,456
+Q100TIP2|tipt|c=f_clr1|w=0|len=19|tx=Click here to begin
+Q100TIP2|tipl|c=f_clr1|hd=158
+Q100TIP2|case|c=f_btn1|ds=137
+Q100TIP2|tip|c=f_btn1|d=250|via=-1|sh=150|w=0|rc=29,439,123,456
+Q100TIP2|tipt|c=f_btn1|w=0|len=19|tx=Click here to begin
+Q100TIP2|tipl|c=f_btn1|hd=49
+Q100TIP2|case|c=f_clr2|ds=155
+Q100TIP2|tip|c=f_clr2|d=250|via=-2|sh=386|w=0|rc=29,439,123,456
+Q100TIP2|tipt|c=f_clr2|w=0|len=19|tx=Click here to begin
+Q100TIP2|tipl|c=f_clr2|hd=117
+Q100TIP2|case|c=f_btn2|ds=168
+Q100TIP2|tip|c=f_btn2|d=250|via=-1|sh=93|w=0|rc=29,439,123,456
+Q100TIP2|tipt|c=f_btn2|w=0|len=19|tx=Click here to begin
+Q100TIP2|tipl|c=f_btn2|hd=55
+Q100TIP2|restore|dbl=500|restored=1
+Q100TIP2|tidy|c=end|mn=0|box=0
+Q100TIP2|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+Q100TIP2|env2|when=end|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100TIP2|mouse|n=0
+W95T|Q100TIP2|PASS

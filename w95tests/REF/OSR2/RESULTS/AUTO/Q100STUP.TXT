@@ -1,0 +1,28 @@
+Q100STUP|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q100STUP|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100STUP|bind|shell=1
+Q100STUP|case|c=links|ds=0
+Q100STUP|sf|src=reg|there=1
+Q100STUP|sfp|l=0|p0=C:\WINDOWS\Start Menu\Pr|p1=ograms\StartUp
+Q100STUP|sfn|c=pre|n=0
+Q100STUP|ole|lib=1|init=1|create=1
+Q100STUP|lnk|f=B|hr=0x00000000
+Q100STUP|lnkr|f=B|hr=0x00000000|show=7|size=334
+Q100STUP|lnkp|l=0|p0=C:\W95T\OUT\BIN\Q100DESK|p1=.EXE
+Q100STUP|lnka|l=0|a0=/peer B
+Q100STUP|lnkd|l=0|d0=-
+Q100STUP|lnk|f=A|hr=0x00000000
+Q100STUP|lnkr|f=A|hr=0x00000000|show=1|size=368
+Q100STUP|lnkp|l=0|p0=C:\W95T\OUT\BIN\Q100DESK|p1=.EXE
+Q100STUP|lnka|l=0|a0=/peer A one  two
+Q100STUP|lnkd|l=0|d0=C:\W95T\RESULTS\STARTUP
+Q100STUP|sfi|c=made|i=0|n=Q100 peer B.lnk|size=334
+Q100STUP|sfi|c=made|i=1|n=Q100 peer A.lnk|size=368
+Q100STUP|sfn|c=made|n=2
+Q100STUP|case|c=cal|ds=1
+Q100STUP|cal|k1=1|k2=1
+Q100STUP|procs|c=cal|n=10|exp=-1|ord=M12
+Q100STUP|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q100STUP|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100STUP|mouse|n=0
+W95T|Q100STUP|PASS

@@ -1,0 +1,189 @@
+Q100CNAM|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q100CNAM|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100CNAM|bind|cd=set|sh=set|open=1|save=1|find=1|color=1|font=1|print=1|title=1|ext=1|pidl=1|chg=1
+Q100CNAM|reg|ok=1|apart=1
+Q100CNAM|pv|v=0x00040000
+Q100CNAM|fix|d=C:\W95T\Q100D|made=9|of=9|dirs=2|ex=1
+Q100CNAM|recent|n=1|over=0
+Q100CNAM|docs|f=start|k=docs|had=1|n=2|over=0
+Q100CNAM|owner|w=set
+Q100CNAM|phase|p=s1
+Q100CNAM|hki|c=s1|i=0|l=same|ch=1|st=0x40000444|rc=0,0,0,0|pv=0|pr=24,43,450,335
+Q100CNAM|hkn|c=s1|i=1|cd=INITDONE|id=0|fr=dlg|ofn=same|ans=0
+Q100CNAM|hkx|c=s1|i=2|fi=1|sp=1|t0=
+Q100CNAM|hky|c=s1|i=3|fo=19|t0=C:\WINDOWS\DESKTOP
+Q100CNAM|hkn|c=s1|i=4|cd=FOLDERCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q100CNAM|hkx|c=s1|i=5|fi=1|sp=1|t0=
+Q100CNAM|hky|c=s1|i=6|fo=14|t0=C:\W95T\Q100D
+Q100CNAM|hkn|c=s1|i=7|cd=SELCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q100CNAM|hkx|c=s1|i=8|fi=1|sp=1|t0=
+Q100CNAM|dlg|f=s1|t=Save As|rc=24,43,450,307|st=0x96C820C4|ex=0x00010501
+Q100CNAM|dlgc|f=s1|cl=0,0,420,239|off=4,23|u=6,13
+Q100CNAM|dlgo|f=s1|own=ow|oc=W95T_Q100|fg=dlg|act=dlg
+Q100CNAM|dlgk|f=s1|foc=1152|fc=Edit|def=0x534B0001
+Q100CNAM|dlgf|f=s1|font=set|face=MS Sans Serif|h=-11|w=400
+Q100CNAM|hkn|c=s1|i=9|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=10|fi=1|sp=4|t0=A B
+Q100CNAM|hky|c=s1|i=11|fo=18|t0=C:\W95T\Q100D\A B
+Q100CNAM|nm|f=s1|i=0|c=0x00000020|r=ok|ok=1|lv=10|ed=A B|fo=13
+Q100CNAM|hkn|c=s1|i=12|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=13|fi=1|sp=4|t0=A!B
+Q100CNAM|hky|c=s1|i=14|fo=18|t0=C:\W95T\Q100D\A!B
+Q100CNAM|nm|f=s1|i=1|c=0x00000021|r=ok|ok=1|lv=10|ed=A!B|fo=13
+Q100CNAM|nm|f=s1|i=2|c=0x00000022|r=box|ok=0|lv=10|ed=A"B|fo=13
+Q100CNAM|nmb|f=s1|i=2|cap=Save As|n=45|p=c:\w95t\q100d\a"b|w=This filename is not val
+Q100CNAM|hkn|c=s1|i=15|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=16|fi=1|sp=4|t0=A#B
+Q100CNAM|hky|c=s1|i=17|fo=18|t0=C:\W95T\Q100D\A#B
+Q100CNAM|nm|f=s1|i=3|c=0x00000023|r=ok|ok=1|lv=10|ed=A#B|fo=13
+Q100CNAM|hkn|c=s1|i=18|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=19|fi=1|sp=4|t0=A$B
+Q100CNAM|hky|c=s1|i=20|fo=18|t0=C:\W95T\Q100D\A$B
+Q100CNAM|nm|f=s1|i=4|c=0x00000024|r=ok|ok=1|lv=10|ed=A$B|fo=13
+Q100CNAM|hkn|c=s1|i=21|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=22|fi=1|sp=4|t0=A%B
+Q100CNAM|hky|c=s1|i=23|fo=18|t0=C:\W95T\Q100D\A%B
+Q100CNAM|nm|f=s1|i=5|c=0x00000025|r=ok|ok=1|lv=10|ed=A%B|fo=13
+Q100CNAM|hkn|c=s1|i=24|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=25|fi=1|sp=4|t0=A&B
+Q100CNAM|hky|c=s1|i=26|fo=18|t0=C:\W95T\Q100D\A&B
+Q100CNAM|nm|f=s1|i=6|c=0x00000026|r=ok|ok=1|lv=10|ed=A&B|fo=13
+Q100CNAM|hkn|c=s1|i=27|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=28|fi=1|sp=4|t0=A'B
+Q100CNAM|hky|c=s1|i=29|fo=18|t0=C:\W95T\Q100D\A'B
+Q100CNAM|nm|f=s1|i=7|c=0x00000027|r=ok|ok=1|lv=10|ed=A'B|fo=13
+Q100CNAM|hkn|c=s1|i=30|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=31|fi=1|sp=4|t0=A(B
+Q100CNAM|hky|c=s1|i=32|fo=18|t0=C:\W95T\Q100D\A(B
+Q100CNAM|nm|f=s1|i=8|c=0x00000028|r=ok|ok=1|lv=10|ed=A(B|fo=13
+Q100CNAM|hkn|c=s1|i=33|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=34|fi=1|sp=4|t0=A)B
+Q100CNAM|hky|c=s1|i=35|fo=18|t0=C:\W95T\Q100D\A)B
+Q100CNAM|nm|f=s1|i=9|c=0x00000029|r=ok|ok=1|lv=10|ed=A)B|fo=13
+Q100CNAM|hkn|c=s1|i=36|cd=FOLDERCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q100CNAM|hkx|c=s1|i=37|fi=1|sp=4|t0=A*B
+Q100CNAM|hky|c=s1|i=38|fo=14|t0=C:\W95T\Q100D
+Q100CNAM|hkn|c=s1|i=39|cd=SELCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q100CNAM|hkx|c=s1|i=40|fi=1|sp=4|t0=A*B
+Q100CNAM|nm|f=s1|i=10|c=0x0000002A|r=none|ok=0|lv=2|ed=A*B|fo=13
+Q100CNAM|hkn|c=s1|i=41|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=42|fi=1|sp=4|t0=A+B
+Q100CNAM|hky|c=s1|i=43|fo=18|t0=C:\W95T\Q100D\A+B
+Q100CNAM|nm|f=s1|i=11|c=0x0000002B|r=ok|ok=1|lv=2|ed=A+B|fo=13
+Q100CNAM|hkn|c=s1|i=44|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=45|fi=1|sp=4|t0=A,B
+Q100CNAM|hky|c=s1|i=46|fo=18|t0=C:\W95T\Q100D\A,B
+Q100CNAM|nm|f=s1|i=12|c=0x0000002C|r=ok|ok=1|lv=2|ed=A,B|fo=13
+Q100CNAM|hkn|c=s1|i=47|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=48|fi=1|sp=4|t0=A-B
+Q100CNAM|hky|c=s1|i=49|fo=18|t0=C:\W95T\Q100D\A-B
+Q100CNAM|nm|f=s1|i=13|c=0x0000002D|r=ok|ok=1|lv=2|ed=A-B|fo=13
+Q100CNAM|hkn|c=s1|i=50|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=51|fi=1|sp=4|t0=A.B
+Q100CNAM|hky|c=s1|i=52|fo=18|t0=C:\W95T\Q100D\A.B
+Q100CNAM|nm|f=s1|i=14|c=0x0000002E|r=ok|ok=1|lv=2|ed=A.B|fo=13
+Q100CNAM|nm|f=s1|i=15|c=0x0000002F|r=box|ok=0|lv=2|ed=A/B|fo=13
+Q100CNAM|nmb|f=s1|i=15|cap=Save As|n=45|p=c:\w95t\q100d\a/b|w=This filename is not val
+Q100CNAM|nm|f=s1|i=16|c=0x0000003A|r=box|ok=0|lv=2|ed=A:B|fo=13
+Q100CNAM|nmb|f=s1|i=16|cap=Save As|n=70|p=a:b|w=The path does not exist.
+Q100CNAM|hkn|c=s1|i=53|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=54|fi=1|sp=4|t0=A?B
+Q100CNAM|hky|c=s1|i=55|fo=18|t0=C:\W95T\Q100D\A?B
+Q100CNAM|nm|f=s1|i=17|c=0x0000003B|r=ok|ok=1|lv=2|ed=A?B|fo=13
+Q100CNAM|nm|f=s1|i=18|c=0x0000003C|r=box|ok=0|lv=2|ed=A<B|fo=13
+Q100CNAM|nmb|f=s1|i=18|cap=Save As|n=45|p=c:\w95t\q100d\a<b|w=This filename is not val
+Q100CNAM|hkn|c=s1|i=56|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=57|fi=1|sp=4|t0=A=B
+Q100CNAM|hky|c=s1|i=58|fo=18|t0=C:\W95T\Q100D\A=B
+Q100CNAM|nm|f=s1|i=19|c=0x0000003D|r=ok|ok=1|lv=2|ed=A=B|fo=13
+Q100CNAM|nm|f=s1|i=20|c=0x0000003E|r=box|ok=0|lv=2|ed=A>B|fo=13
+Q100CNAM|nmb|f=s1|i=20|cap=Save As|n=45|p=c:\w95t\q100d\a>b|w=This filename is not val
+Q100CNAM|hkn|c=s1|i=59|cd=FOLDERCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q100CNAM|hkx|c=s1|i=60|fi=1|sp=4|t0=A?B
+Q100CNAM|hky|c=s1|i=61|fo=14|t0=C:\W95T\Q100D
+Q100CNAM|hkn|c=s1|i=62|cd=SELCHANGE|id=0|fr=dlg|ofn=same|ans=0
+Q100CNAM|hkx|c=s1|i=63|fi=1|sp=4|t0=A?B
+Q100CNAM|nm|f=s1|i=21|c=0x0000003F|r=none|ok=0|lv=2|ed=A?B|fo=13
+Q100CNAM|hkn|c=s1|i=64|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=65|fi=1|sp=4|t0=A@B
+Q100CNAM|hky|c=s1|i=66|fo=18|t0=C:\W95T\Q100D\A@B
+Q100CNAM|nm|f=s1|i=22|c=0x00000040|r=ok|ok=1|lv=2|ed=A@B|fo=13
+Q100CNAM|hkn|c=s1|i=67|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=68|fi=1|sp=4|t0=A[B
+Q100CNAM|hky|c=s1|i=69|fo=18|t0=C:\W95T\Q100D\A[B
+Q100CNAM|nm|f=s1|i=23|c=0x0000005B|r=ok|ok=1|lv=2|ed=A[B|fo=13
+Q100CNAM|nm|f=s1|i=24|c=0x0000005C|r=box|ok=0|lv=2|ed=A\B|fo=13
+Q100CNAM|nmb|f=s1|i=24|cap=Save As|n=84|p=c:\w95t\q100d\a\b|w=The path does not exist.
+Q100CNAM|hkn|c=s1|i=70|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=71|fi=1|sp=4|t0=A]B
+Q100CNAM|hky|c=s1|i=72|fo=18|t0=C:\W95T\Q100D\A]B
+Q100CNAM|nm|f=s1|i=25|c=0x0000005D|r=ok|ok=1|lv=2|ed=A]B|fo=13
+Q100CNAM|hkn|c=s1|i=73|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=74|fi=1|sp=4|t0=A^B
+Q100CNAM|hky|c=s1|i=75|fo=18|t0=C:\W95T\Q100D\A^B
+Q100CNAM|nm|f=s1|i=26|c=0x0000005E|r=ok|ok=1|lv=2|ed=A^B|fo=13
+Q100CNAM|hkn|c=s1|i=76|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=77|fi=1|sp=4|t0=A_B
+Q100CNAM|hky|c=s1|i=78|fo=18|t0=C:\W95T\Q100D\A_B
+Q100CNAM|nm|f=s1|i=27|c=0x0000005F|r=ok|ok=1|lv=2|ed=A_B|fo=13
+Q100CNAM|hkn|c=s1|i=79|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=80|fi=1|sp=4|t0=A`B
+Q100CNAM|hky|c=s1|i=81|fo=18|t0=C:\W95T\Q100D\A`B
+Q100CNAM|nm|f=s1|i=28|c=0x00000060|r=ok|ok=1|lv=2|ed=A`B|fo=13
+Q100CNAM|hkn|c=s1|i=82|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=83|fi=1|sp=4|t0=A{B
+Q100CNAM|hky|c=s1|i=84|fo=18|t0=C:\W95T\Q100D\A{B
+Q100CNAM|nm|f=s1|i=29|c=0x0000007B|r=ok|ok=1|lv=2|ed=A{B|fo=13
+Q100CNAM|nm|f=s1|i=30|c=0x0000007C|r=box|ok=0|lv=2|ed=A?B|fo=13
+Q100CNAM|nmb|f=s1|i=30|cap=Save As|n=45|p=c:\w95t\q100d\a?b|w=This filename is not val
+Q100CNAM|hkn|c=s1|i=85|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=86|fi=1|sp=4|t0=A}B
+Q100CNAM|hky|c=s1|i=87|fo=18|t0=C:\W95T\Q100D\A}B
+Q100CNAM|nm|f=s1|i=31|c=0x0000007D|r=ok|ok=1|lv=2|ed=A}B|fo=13
+Q100CNAM|hkn|c=s1|i=88|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=89|fi=1|sp=4|t0=A~B
+Q100CNAM|hky|c=s1|i=90|fo=18|t0=C:\W95T\Q100D\A~B
+Q100CNAM|nm|f=s1|i=32|c=0x0000007E|r=ok|ok=1|lv=2|ed=A~B|fo=13
+Q100CNAM|nm|f=s1|i=33|x=con|r=box|ok=0|lv=2|ed=con|fo=13
+Q100CNAM|nmb|f=s1|i=33|cap=Save As|n=84|p=C:\W95T\Q100D\con|w=This filename is a reser
+Q100CNAM|nm|f=s1|i=34|x=lpt1.txt|r=box|ok=0|lv=2|ed=lpt1.txt|fo=13
+Q100CNAM|nmb|f=s1|i=34|cap=Save As|n=89|p=C:\W95T\Q100D\lpt1.txt|w=This filename is a reser
+Q100CNAM|nm|f=s1|i=35|x=clock$|r=box|ok=0|lv=2|ed=clock$|fo=13
+Q100CNAM|nmb|f=s1|i=35|cap=Save As|n=87|p=C:\W95T\Q100D\clock$|w=This filename is a reser
+Q100CNAM|hkn|c=s1|i=91|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=92|fi=1|sp=5|t0=com5
+Q100CNAM|hky|c=s1|i=93|fo=19|t0=C:\W95T\Q100D\com5
+Q100CNAM|nm|f=s1|i=36|x=com5|r=ok|ok=1|lv=2|ed=com5|fo=13
+Q100CNAM|nm|f=s1|i=37|x=nul.txt|r=box|ok=0|lv=2|ed=nul.txt|fo=13
+Q100CNAM|nmb|f=s1|i=37|cap=Save As|n=88|p=C:\W95T\Q100D\nul.txt|w=This filename is a reser
+Q100CNAM|hkn|c=s1|i=94|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=95|fi=1|sp=3|t0=A 
+Q100CNAM|hky|c=s1|i=96|fo=17|t0=C:\W95T\Q100D\A 
+Q100CNAM|nm|f=s1|i=38|x=A |r=ok|ok=1|lv=2|ed=A |fo=13
+Q100CNAM|hkn|c=s1|i=97|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=98|fi=1|sp=3|t0= A
+Q100CNAM|hky|c=s1|i=99|fo=17|t0=C:\W95T\Q100D\ A
+Q100CNAM|nm|f=s1|i=39|x= A|r=ok|ok=1|lv=2|ed= A|fo=13
+Q100CNAM|hkn|c=s1|i=100|cd=FILEOK|id=0|fr=dlg|ofn=same|ans=1
+Q100CNAM|hkx|c=s1|i=101|fi=1|sp=5|t0=A..B
+Q100CNAM|hky|c=s1|i=102|fo=19|t0=C:\W95T\Q100D\A..B
+Q100CNAM|nm|f=s1|i=40|x=A..B|r=ok|ok=1|lv=2|ed=A..B|fo=13
+Q100CNAM|act|f=s1|a=cancel|r=0
+Q100CNAM|hk|c=s1|i=103|m=DESTROY
+Q100CNAM|ret|f=s1|r=0|err=0|ext=0x00000000|st=3|of=3|pt=98|ht=49|gd=0|left=0
+Q100CNAM|keys|f=s1|watch=0|stray=0|nz=11|tc=0|lb=0|fok=1
+Q100CNAM|ofn|f=s1|n=18|t0=C:\W95T\Q100D\A..B
+Q100CNAM|ofnb|f=s1|at=0|b=433A5C573935545C51313030
+Q100CNAM|ofnb|f=s1|at=12|b=445C412E2E420000
+Q100CNAM|ofn2|f=s1|off=14|ext=17|fi=1|fl=0x00090824
+Q100CNAM|ofn3|f=s1|ti=A..B
+Q100CNAM|cwd|f=s1|same=0|n=13|t0=C:\W95T\Q100D
+Q100CNAM|time|p=s1|ms=16686
+Q100CNAM|phase|p=end
+Q100CNAM|fixgone|d=C:\W95T\Q100D|r=1|left=0
+Q100CNAM|restore|f=end|restored=1|rec=0|docs=1|fix=1
+Q100CNAM|time|p=end|ms=153
+Q100CNAM|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q100CNAM|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q100CNAM|mouse|n=0
+W95T|Q100CNAM|PASS
