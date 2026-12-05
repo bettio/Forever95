@@ -14151,6 +14151,33 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Who draws an owner-drawn combo box's field: the owner a drop-down list's,
+    # the edit a drop-down's (WordPad's font box), the owner both lists' rows.
+    forever95_build_pe_fixture(
+        NAME app_gui_combo_owner
+        SOURCE app_gui_combo_owner.c
+        DEF kernel32_combo_owner.def
+        LIBRARIES user32_combo_owner.def
+        PROFILE minimal
+        OUT_VARIABLE gui_combo_owner_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.combo_owner
+        ALSO_CPU 486
+        APP "${gui_combo_owner_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.combo_owner"
+            "CHECK: gui_combo_owner_list_field PASS"
+            "CHECK: gui_combo_owner_edit_field PASS"
+            "CHECK: gui_combo_owner_rows PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # The window system's own loops hand what they take to a message filter:
     # a popup menu's, a message box's, a keyboard move's and IsDialogMessageA's.
     forever95_build_pe_fixture(

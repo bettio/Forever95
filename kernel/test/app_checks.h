@@ -1564,6 +1564,11 @@
 #define APP_GUI_WORDPAD_GDI_CHARSETS 0x0008
 #define APP_GUI_WORDPAD_GDI_UPDATE 0x0010
 
+/* gui.combo_owner, one bit per check the owner-drawn combo boxes program makes. */
+#define APP_GUI_COMBO_OWNER_LIST_FIELD 0x0001
+#define APP_GUI_COMBO_OWNER_EDIT_FIELD 0x0002
+#define APP_GUI_COMBO_OWNER_ROWS 0x0004
+
 /* gui.loop_filters, one bit per loop the filter program saw call its filter (C1, PROVISIONAL). */
 #define APP_GUI_LOOPS_MENU 0x0001
 #define APP_GUI_LOOPS_MESSAGE_BOX 0x0002

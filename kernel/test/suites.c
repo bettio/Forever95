@@ -403,6 +403,7 @@
 #define GUI_GRAY_SUITE "gui.gray"
 #define GUI_HIDE_RULES_SUITE "gui.hide_rules"
 #define GUI_ARC_SUITE "gui.arc"
+#define GUI_COMBO_OWNER_SUITE "gui.combo_owner"
 #define GUI_WORDPAD_USER_SUITE "gui.wordpad_user"
 #define GUI_WORDPAD_GDI_SUITE "gui.wordpad_gdi"
 #define GUI_CLIP_VIEWER_SUITE "gui.clip_viewer"
@@ -9188,6 +9189,15 @@ static const StatusCheck gui_arc_checks[] = {
 
 #define GUI_ARC_CHECKS_LEN (sizeof(gui_arc_checks) / sizeof(gui_arc_checks[0]))
 
+static const StatusCheck gui_combo_owner_checks[] = {
+    {"gui_combo_owner_list_field", APP_GUI_COMBO_OWNER_LIST_FIELD},
+    {"gui_combo_owner_edit_field", APP_GUI_COMBO_OWNER_EDIT_FIELD},
+    {"gui_combo_owner_rows", APP_GUI_COMBO_OWNER_ROWS},
+};
+
+#define GUI_COMBO_OWNER_CHECKS_LEN                                                                 \
+    (sizeof(gui_combo_owner_checks) / sizeof(gui_combo_owner_checks[0]))
+
 static const StatusCheck gui_wordpad_user_checks[] = {
     {"gui_wordpad_user_oem", APP_GUI_WORDPAD_USER_OEM},
     {"gui_wordpad_user_extra", APP_GUI_WORDPAD_USER_EXTRA},
@@ -11592,6 +11602,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_hide_rules_checks, GUI_HIDE_RULES_CHECKS_LEN);
     } else if (strcmp(name, GUI_ARC_SUITE) == 0) {
         run_gui_status_checks(context, gui_arc_checks, GUI_ARC_CHECKS_LEN);
+    } else if (strcmp(name, GUI_COMBO_OWNER_SUITE) == 0) {
+        run_gui_status_checks(context, gui_combo_owner_checks, GUI_COMBO_OWNER_CHECKS_LEN);
     } else if (strcmp(name, GUI_WORDPAD_USER_SUITE) == 0) {
         run_gui_status_checks(context, gui_wordpad_user_checks, GUI_WORDPAD_USER_CHECKS_LEN);
     } else if (strcmp(name, GUI_WORDPAD_GDI_SUITE) == 0) {

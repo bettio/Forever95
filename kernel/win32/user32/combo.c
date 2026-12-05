@@ -807,11 +807,14 @@ static void draw(const GuiCall *call, uint32_t hwnd, uint32_t hdc, bool from_pai
     user32_draw_end();
 
     /*
-     * An owner-drawn box's owner draws the field's item, as the field
-     * (ODS_COMBOBOXEDIT), selected and focused while it is highlighted; no
-     * item is -1 with CB_ERR's value (Q39ODRAW, show and cf_drop).
+     * An owner-drawn drop-down list's owner draws the field's item, as the
+     * field (ODS_COMBOBOXEDIT), selected and focused while it is highlighted;
+     * no item is -1 with CB_ERR's value (Q39ODRAW, show and cf_drop). A
+     * drop-down's field is its edit control, which draws itself: its owner
+     * draws only the list's rows (PROVISIONAL: Q100CBDD, Q39ODRAW measured
+     * drop-down lists alone).
      */
-    if (owner_drawn) {
+    if (owner_drawn && combo->kind == GUI_CBS_DROPDOWNLIST) {
         DRAWITEMSTRUCT drawn = {ODT_COMBOBOX,
                                 window->id & 0xFFFFU,
                                 (uint32_t) selection,
