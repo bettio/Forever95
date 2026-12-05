@@ -1547,6 +1547,11 @@
 #define APP_GUI_WORDPAD_USER_SCROLL 0x0010
 #define APP_GUI_WORDPAD_USER_LAYOUTS 0x0020
 
+/* gui.clip_viewer, one bit per check the clipboard viewer chain program makes. */
+#define APP_GUI_CLIP_VIEWER_JOINED 0x0001
+#define APP_GUI_CLIP_VIEWER_CHANGED 0x0002
+#define APP_GUI_CLIP_VIEWER_LEFT 0x0004
+
 /* gui.loop_filters, one bit per loop the filter program saw call its filter (C1, PROVISIONAL). */
 #define APP_GUI_LOOPS_MENU 0x0001
 #define APP_GUI_LOOPS_MESSAGE_BOX 0x0002

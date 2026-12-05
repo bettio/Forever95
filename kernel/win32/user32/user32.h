@@ -324,7 +324,9 @@ extern "C" {
     X(GetWindowWord)                                                                               \
     X(SetWindowWord)                                                                               \
     X(ActivateKeyboardLayout)                                                                      \
-    X(GetKeyboardLayoutList)
+    X(GetKeyboardLayoutList)                                                                       \
+    X(ChangeClipboardChain)                                                                        \
+    X(SetClipboardViewer)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -628,6 +630,8 @@ DWORD WINAPI u32_GetWindowWord(DWORD hWnd, LONG nIndex);
 DWORD WINAPI u32_SetWindowWord(DWORD hWnd, LONG nIndex, DWORD wNewWord);
 DWORD WINAPI u32_ActivateKeyboardLayout(DWORD hkl, DWORD Flags);
 LONG WINAPI u32_GetKeyboardLayoutList(LONG nBuff, DWORD *lpList);
+BOOL WINAPI u32_ChangeClipboardChain(DWORD hWndRemove, DWORD hWndNewNext);
+DWORD WINAPI u32_SetClipboardViewer(DWORD hWndNewViewer);
 LONG WINAPI u32_SetScrollInfo(DWORD hWnd, LONG fnBar, const SCROLLINFO *lpsi, BOOL fRedraw);
 BOOL WINAPI u32_GetScrollInfo(DWORD hWnd, LONG fnBar, SCROLLINFO *lpsi);
 LONG WINAPI u32_SetScrollPos(DWORD hWnd, LONG nBar, LONG nPos, BOOL bRedraw);

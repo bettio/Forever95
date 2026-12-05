@@ -14068,6 +14068,33 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The clipboard viewer chain Windows 95's OLEDLG joins in its Paste
+    # Special box: joined, told of a change, left.
+    forever95_build_pe_fixture(
+        NAME app_gui_clip_viewer
+        SOURCE app_gui_clip_viewer.c
+        DEF kernel32_clip_viewer.def
+        LIBRARIES user32_clip_viewer.def
+        PROFILE minimal
+        OUT_VARIABLE gui_clip_viewer_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.clip_viewer
+        ALSO_CPU 486
+        APP "${gui_clip_viewer_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.clip_viewer"
+            "CHECK: gui_clip_viewer_joined PASS"
+            "CHECK: gui_clip_viewer_changed PASS"
+            "CHECK: gui_clip_viewer_left PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # The window system's own loops hand what they take to a message filter:
     # a popup menu's, a message box's, a keyboard move's and IsDialogMessageA's.
     forever95_build_pe_fixture(

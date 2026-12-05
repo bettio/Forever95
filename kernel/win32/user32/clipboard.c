@@ -1,7 +1,15 @@
 /*
  * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ * Copyright 1994 Martin Ayotte (functions marked "From Wine")
+ * Copyright 1996 Alex Korobka (functions marked "From Wine")
+ * Copyright 1999 Noel Borthwick (functions marked "From Wine")
+ * Copyright 2003 Ulrich Czekalla for CodeWeavers (functions marked "From Wine")
+ * Copyright 2016 Alexandre Julliard (functions marked "From Wine")
  *
- * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ * SPDX-License-Identifier: LGPL-2.1-or-later
+ *
+ * Everything except the functions marked "From Wine" may also be used under
+ * Apache-2.0.
  */
 
 #include "user32.h"
@@ -57,6 +65,17 @@ typedef struct HandedBlock
 static GuiClipboard clipboard;
 static HandedBlock handed[HANDED_CAPACITY];
 
+#define WM_DRAWCLIPBOARD 0x0308U
+#define WM_CHANGECBCHAIN 0x030DU
+
+/*
+ * The clipboard viewer chain: its first window, which tells the next one
+ * itself; and the data's generation when the clipboard was opened, so that
+ * a close after a change tells the chain.
+ */
+static uint32_t viewer;
+static uint32_t opened_generation;
+
 bool user32_clipboard_boot(PhysAllocator *allocator)
 {
     uint8_t *store = user32_take_zeroed(allocator, CLIPBOARD_STORE_SIZE);
@@ -90,6 +109,26 @@ static void tell_destroyed(const GuiCall *call, uint32_t owner)
     }
 }
 
+/*
+ * The chain's first window hears of a change: sent from its own thread, a
+ * notice from another (ADR-202); a window gone leaves no chain (PROVISIONAL:
+ * Q100CBV).
+ */
+static void tell_viewer(const GuiCall *call)
+{
+    const GuiWindow *window = user32_window(viewer);
+
+    if (window == NULL || window->destroying) {
+        viewer = 0;
+        return;
+    }
+    if (window->owner_tid == call->context.tid) {
+        user32_send(call, viewer, WM_DRAWCLIPBOARD, 0, 0, NULL);
+    } else {
+        user32_notify(window, WM_DRAWCLIPBOARD, 0, 0);
+    }
+}
+
 static bool empty(const GuiCall *call)
 {
     uint32_t old_owner;
@@ -109,6 +148,10 @@ BOOL WINAPI u32_OpenClipboard(DWORD hWndNewOwner)
     gui_gateway_enter(&call, GuiOpClipboard);
     bool opened = gui_clipboard_open(&clipboard, opener_window(hWndNewOwner), call.context.pid,
                                      call.context.tid);
+
+    if (opened) {
+        opened_generation = clipboard.generation;
+    }
     gui_gateway_leave(&call);
 
     return opened ? TRUE : FALSE;
@@ -120,6 +163,10 @@ BOOL WINAPI u32_CloseClipboard(void)
 
     gui_gateway_enter(&call, GuiOpClipboard);
     bool closed = gui_clipboard_close(&clipboard, call.context.pid, call.context.tid);
+
+    if (closed && clipboard.generation != opened_generation) {
+        tell_viewer(&call);
+    }
     gui_gateway_leave(&call);
 
     return closed ? TRUE : FALSE;
@@ -402,6 +449,60 @@ UINT WINAPI u32_EnumClipboardFormats(DWORD format)
     return next;
 }
 
+/*
+ * The new viewer is first in the chain and hears of the clipboard at once;
+ * the one it displaced is answered, for it to tell in turn (PROVISIONAL:
+ * Q100CBV).
+ */
+DWORD WINAPI u32_SetClipboardViewer(DWORD hWndNewViewer)
+{
+    GuiCall call;
+    uint32_t old;
+
+    gui_gateway_enter(&call, GuiOpClipboard);
+
+    old = user32_window(viewer) != NULL ? viewer : 0;
+    viewer = user32_window(hWndNewViewer) != NULL ? hWndNewViewer : 0;
+    if (viewer != 0) {
+        tell_viewer(&call);
+    }
+
+    gui_gateway_leave(&call);
+
+    return old;
+}
+
+/*
+ * The first window leaving makes its next one first, and nobody is told;
+ * any other's leaving is sent to the first window, which passes it on, and
+ * its answer is the answer (PROVISIONAL: Q100CBV, Wine's order).
+ *
+ * From Wine's NtUserChangeClipboardChain (win32u/clipboard.c), changed December 2026.
+ */
+BOOL WINAPI u32_ChangeClipboardChain(DWORD hWndRemove, DWORD hWndNewNext)
+{
+    GuiCall call;
+    uint32_t answer = 0;
+
+    gui_gateway_enter(&call, GuiOpClipboard);
+
+    const GuiWindow *first = user32_window(viewer);
+
+    if (first == NULL) {
+        viewer = 0;
+    } else if (hWndRemove == viewer) {
+        viewer = user32_window(hWndNewNext) != NULL ? hWndNewNext : 0;
+    } else if (first->owner_tid == call.context.tid) {
+        user32_send(&call, viewer, WM_CHANGECBCHAIN, hWndRemove, hWndNewNext, &answer);
+    } else {
+        user32_notify(first, WM_CHANGECBCHAIN, hWndRemove, hWndNewNext);
+    }
+
+    gui_gateway_leave(&call);
+
+    return answer != 0 ? TRUE : FALSE;
+}
+
 DWORD WINAPI u32_GetClipboardOwner(void)
 {
     GuiCall call;
@@ -433,6 +534,7 @@ bool user32_clipboard_put_text(const GuiCall *call, uint32_t hwnd, const char *b
 
     if (!was_open) {
         (void) gui_clipboard_close(&clipboard, call->context.pid, call->context.tid);
+        tell_viewer(call);
     }
 
     return true;
@@ -463,6 +565,9 @@ void user32_clipboard_render_all(const GuiCall *call, uint32_t hwnd)
 void user32_clipboard_forget(uint32_t hwnd)
 {
     gui_clipboard_forget_window(&clipboard, hwnd);
+    if (hwnd == viewer) {
+        viewer = 0;
+    }
 }
 
 void user32_clipboard_release_owner(uint32_t pid)

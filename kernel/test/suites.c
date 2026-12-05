@@ -403,6 +403,7 @@
 #define GUI_HIDE_RULES_SUITE "gui.hide_rules"
 #define GUI_ARC_SUITE "gui.arc"
 #define GUI_WORDPAD_USER_SUITE "gui.wordpad_user"
+#define GUI_CLIP_VIEWER_SUITE "gui.clip_viewer"
 #define GUI_LOOP_FILTERS_SUITE "gui.loop_filters"
 #define GUI_CONTROL_MESSAGES_SUITE "gui.control_messages"
 #define GUI_MENU_TIMERS_SUITE "gui.menu_timers"
@@ -9185,6 +9186,15 @@ static const StatusCheck gui_wordpad_user_checks[] = {
 #define GUI_WORDPAD_USER_CHECKS_LEN                                                                \
     (sizeof(gui_wordpad_user_checks) / sizeof(gui_wordpad_user_checks[0]))
 
+static const StatusCheck gui_clip_viewer_checks[] = {
+    {"gui_clip_viewer_joined", APP_GUI_CLIP_VIEWER_JOINED},
+    {"gui_clip_viewer_changed", APP_GUI_CLIP_VIEWER_CHANGED},
+    {"gui_clip_viewer_left", APP_GUI_CLIP_VIEWER_LEFT},
+};
+
+#define GUI_CLIP_VIEWER_CHECKS_LEN                                                                 \
+    (sizeof(gui_clip_viewer_checks) / sizeof(gui_clip_viewer_checks[0]))
+
 static const StatusCheck gui_loop_filters_checks[] = {
     {"gui_loops_menu", APP_GUI_LOOPS_MENU},
     {"gui_loops_message_box", APP_GUI_LOOPS_MESSAGE_BOX},
@@ -11557,6 +11567,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_arc_checks, GUI_ARC_CHECKS_LEN);
     } else if (strcmp(name, GUI_WORDPAD_USER_SUITE) == 0) {
         run_gui_status_checks(context, gui_wordpad_user_checks, GUI_WORDPAD_USER_CHECKS_LEN);
+    } else if (strcmp(name, GUI_CLIP_VIEWER_SUITE) == 0) {
+        run_gui_status_checks(context, gui_clip_viewer_checks, GUI_CLIP_VIEWER_CHECKS_LEN);
     } else if (strcmp(name, GUI_LOOP_FILTERS_SUITE) == 0) {
         run_gui_status_checks(context, gui_loop_filters_checks, GUI_LOOP_FILTERS_CHECKS_LEN);
     } else if (strcmp(name, GUI_CONTROL_MESSAGES_SUITE) == 0) {

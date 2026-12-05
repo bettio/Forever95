@@ -1,0 +1,13 @@
+LIBRARY USER32.dll
+EXPORTS
+RegisterClassA@4
+CreateWindowExA@48
+DestroyWindow@4
+DefWindowProcA@16
+SendMessageA@16
+SetClipboardViewer@4
+ChangeClipboardChain@8
+OpenClipboard@4
+CloseClipboard@0
+EmptyClipboard@0
+SetClipboardData@8
