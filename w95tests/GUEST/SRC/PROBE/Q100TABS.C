@@ -45,10 +45,12 @@
  * l4's line says what LB_SETTABSTOPS answers without the style and where its
  * tab and X are drawn (runs of ink in r1); the font change and l4 have a
  * child each too. A "kid" line gives each child's exit code (0xFFFFFFFF: it
- * faulted) and whether it had to be ended: on run 12's first try the set
- * after zero ended the whole program that way, all the sets then sharing
- * the same three boxes. Ink is anything but COLOR_WINDOW, read from one BitBlt
- * of each box's client. About 15 s.
+ * faulted) and whether it had to be ended. Every send hands LB_SETTABSTOPS a
+ * fresh writable copy of its stops, and "wr" counts the stops it left
+ * changed (-1: none sent): on run 12's first copy A every set sent from this
+ * program's read-only constants faulted, Windows 95 writing into the array
+ * it is handed. Ink is anything but COLOR_WINDOW, read from one BitBlt of
+ * each box's client. About 15 s.
  */
 
 #include "PROBEPX.H"
@@ -107,6 +109,11 @@ static const TabSet tab_sets[] = {
 };
 
 #define TAB_SETS (sizeof(tab_sets) / sizeof(tab_sets[0]))
+/* The stop the font change and l4 are sent. */
+static const TabSet tab_set_f20 = {"f20", 1, tab_stop20};
+/* What each send hands over, and how many of its stops came back changed. */
+static int tab_stops_sent[TAB_BIG];
+static long tab_written;
 /* A child's role: one of the sets, then the font change, then l4. */
 #define TAB_ROLE_FONT TAB_SETS
 #define TAB_ROLE_PLAIN (TAB_SETS + 1)
@@ -316,7 +323,8 @@ static void tab_font_line(const char *name, HFONT font)
 }
 
 /* A box's client, as drawn now, with every row's ink. */
-static void tab_read(HWND list, const char *list_name, const char *set_name, long answer)
+static void tab_read(HWND list, const char *list_name, const char *set_name, long answer,
+                     long written)
 {
     static const char *const keys[TAB_ROWS] = {"e0", "e1", "e2", "e3", "e4", "e5", "e6", "e7"};
     TabGrab grab;
@@ -352,6 +360,7 @@ static void tab_read(HWND list, const char *list_name, const char *set_name, lon
     probe_str("c", set_name);
     probe_str("l", list_name);
     probe_s32("ans", answer);
+    probe_s32("wr", written);
     probe_s32("s0", first[0]);
     for (row = 0; row < TAB_ROWS; row++) {
         probe_s32(keys[row], last[row]);
@@ -367,11 +376,24 @@ static void tab_redraw(HWND list)
 
 static long tab_send_stops(HWND list, const TabSet *set)
 {
+    long answer;
+    int index;
+
+    tab_written = -1;
     if (set->count < 0) {
         return -7;
     }
+    for (index = 0; index < set->count && index < TAB_BIG; index++) {
+        tab_stops_sent[index] = set->stops[index];
+    }
     SetLastError(0);
-    return (long) SendMessageA(list, LB_SETTABSTOPS, (WPARAM) set->count, (LPARAM) set->stops);
+    answer = (long) SendMessageA(list, LB_SETTABSTOPS, (WPARAM) set->count,
+                                 set->stops != NULL ? (LPARAM) tab_stops_sent : (LPARAM) NULL);
+    tab_written = 0;
+    for (index = 0; index < set->count && index < TAB_BIG; index++) {
+        tab_written += tab_stops_sent[index] != set->stops[index];
+    }
+    return answer;
 }
 
 /* ---- the steps -------------------------------------------------------------------- */
@@ -400,19 +422,24 @@ static void tab_fill(HWND list, DWORD rows)
 static void tab_set_run(const TabSet *set)
 {
     long answers[TAB_LISTS];
+    long written[TAB_LISTS];
     DWORD index;
 
     probe_phase(set->name);
     for (index = 0; index < TAB_LISTS; index++) {
-        answers[index] = tab_lists[index] != NULL ? tab_send_stops(tab_lists[index], set) : -9;
+        answers[index] = -9;
+        written[index] = -1;
         if (tab_lists[index] != NULL) {
+            answers[index] = tab_send_stops(tab_lists[index], set);
+            written[index] = tab_written;
             tab_redraw(tab_lists[index]);
         }
     }
     tab_pump(TAB_PAINT_MS);
     for (index = 0; index < TAB_LISTS; index++) {
         if (tab_lists[index] != NULL) {
-            tab_read(tab_lists[index], tab_list_names[index], set->name, answers[index]);
+            tab_read(tab_lists[index], tab_list_names[index], set->name, answers[index],
+                     written[index]);
         }
     }
 }
@@ -429,18 +456,18 @@ static void tab_font_change(void)
         return;
     }
     own = tab_font_of(list);
-    answer = (long) SendMessageA(list, LB_SETTABSTOPS, 1, (LPARAM) tab_stop20);
+    answer = tab_send_stops(list, &tab_set_f20);
     tab_redraw(list);
     tab_pump(TAB_PAINT_MS);
-    tab_read(list, "l2", "f20own", answer);
+    tab_read(list, "l2", "f20own", answer, tab_written);
     SendMessageA(list, WM_SETFONT, (WPARAM) tab_courier, TRUE);
     tab_redraw(list);
     tab_pump(TAB_PAINT_MS);
-    tab_read(list, "l2", "f20cour", -7);
-    answer = (long) SendMessageA(list, LB_SETTABSTOPS, 1, (LPARAM) tab_stop20);
+    tab_read(list, "l2", "f20cour", -7, -1);
+    answer = tab_send_stops(list, &tab_set_f20);
     tab_redraw(list);
     tab_pump(TAB_PAINT_MS);
-    tab_read(list, "l2", "f20again", answer);
+    tab_read(list, "l2", "f20again", answer, tab_written);
     SendMessageA(list, WM_SETFONT, (WPARAM) own, TRUE);
 }
 
@@ -461,7 +488,7 @@ static void tab_plain_run(void)
     if (tab_plain == NULL || tab_late("plain")) {
         return;
     }
-    answer = (long) SendMessageA(tab_plain, LB_SETTABSTOPS, 1, (LPARAM) tab_stop20);
+    answer = tab_send_stops(tab_plain, &tab_set_f20);
     tab_redraw(tab_plain);
     tab_pump(TAB_PAINT_MS);
     for (row = 0; row < 2; row++) {
@@ -484,6 +511,7 @@ static void tab_plain_run(void)
     ReleaseDC(tab_plain, dc);
     probe_start("nost");
     probe_s32("ans", answer);
+    probe_s32("wr", tab_written);
     probe_hex("st", (DWORD) GetWindowLongA(tab_plain, GWL_STYLE));
     probe_s32("s0", first[0]);
     probe_s32("e0", last[0]);
