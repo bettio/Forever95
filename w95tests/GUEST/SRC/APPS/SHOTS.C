@@ -240,6 +240,25 @@
  * And on copy B's Explorer boot:
  *   /paintbitmap (SHOTSPA8): View Bitmap with the taskbar up, for a picture as big as the
  *             screen and for a small one.
+ * Run 12's folder modes, on copy B as run 11's, each dropping Streams first and putting
+ * back what it changed (StreamMRU too where it drops it):
+ *   /fdbars (SHOTSFD): three folders never shown since, each closed with other bars: the
+ *             toolbar on, then neither bar, then the toolbar alone; Streams read after each
+ *             close; the first two opened again from their streams; each window's children
+ *             in their order; StreamMRU at the end;
+ *   /fdflow (SHOTSFD2): N05 with F04 focused, View > Refresh; resized in details, then back
+ *             in large icons; sorted by size and then the other way, Streams read after;
+ *   /fdminmax (SHOTSFD3): N07 closed minimized, then closed maximized, Streams read after
+ *             each, and how it opens again;
+ *   /fdids (SHOTSFD4): an unregistered file's own menu and File menu, File > New, and My
+ *             Computer's toolbar with nothing and with its drive selected;
+ *   /fdbin (SHOTSFD5): three files in the bin: its toolbar, its File menu and an item's own
+ *             menu with one selected, the focus after Restore and after View > Refresh;
+ *   /fdheads (SHOTSFD6): the bin fixture's four files deleted together: every headline of
+ *             each special file's box read whole, and the window's items between the boxes;
+ *   /fdcentre (SHOTSFD7): the address box's tooltip at two places, its list dropped by F4
+ *             and with (C:) under the pointer, and a folder opened from Run and by
+ *             ShellExecuteA, each by a path in lower case.
  */
 
 #include "PROBEPX.H"
@@ -382,6 +401,7 @@ typedef enum ShotsAct
     ShotsKidText,
     ShotsShotWith,
     ShotsPrinters,
+    ShotsAttrib,
     ShotsEnd
 } ShotsAct;
 
@@ -1676,6 +1696,13 @@ static const ShotsEntry shots_views2[] = {
 #define SHOTS_ADDRESS 40962
 /* The Recycle Bin's class key, whose DefaultIcon the shell switches between full and empty. */
 #define SHOTS_BIN_ICON "CLSID\\{645FF040-5081-101B-9F08-00AA002F954E}\\DefaultIcon"
+/*
+ * Run 12's folder modes: Explorer's folder-to-stream map, which /fdbars drops
+ * and reads (values 'a' and on, each a folder's ID list, and MRUList), and
+ * View > Refresh.
+ */
+#define SHOTS_STREAM_MRU SHOTS_EXPLORER_KEY "\\StreamMRU"
+#define SHOTS_CMD_REFRESH 41061
 
 /* Twelve folders opened one after another, the largest first, while the cascade is still near
  * the top left; Notepad last, placed by the same CW_USEDEFAULT cascade. */
@@ -2997,6 +3024,438 @@ static const ShotsEntry shots_bin3[] = {
     {ShotsBars, "CabinetWClass", NULL, 0, 1},
     {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
     {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * Run 12's folder modes. A folder window keeps its bars in its stream (CabView's flags, run 11's
+ * 0xC0 with both shown), and a window opened from a stream makes its bars before its view: which
+ * bit is which bar, whether a folder never shown takes the bars of the window closed last, and
+ * which of a stream's settings puts the status bar first among the children. N01-N04 are
+ * FIX11's; Streams and StreamMRU go first, so each opens as if never shown, and again at the
+ * end, after one more window closed with a fresh window's bars.
+ */
+static const ShotsEntry shots_fd_bars[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsDropKey, SHOTS_STREAM_MRU, "StreamMRU", 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N01", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsShotWith, "FD01", "new_window", 0x07, 0},
+    {ShotsBars, "CabinetWClass", NULL, 1, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsDumpKey, SHOTS_STREAMS, "both", 1, 0},
+    /* Never shown, after a window closed with its toolbar: does it take it? */
+    {ShotsExec, SHOTS_FIX "\\N02", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsShotWith, "FD02", "after_toolbar", 0x07, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsDumpKey, SHOTS_STREAMS, "none", 1, 0},
+    /* Never shown, after a window closed with neither bar; closed with the toolbar alone. */
+    {ShotsExec, SHOTS_FIX "\\N03", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsShotWith, "FD03", "after_none", 0x07, 0},
+    {ShotsBars, "CabinetWClass", NULL, 1, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsDumpKey, SHOTS_STREAMS, "toolbar", 1, 0},
+    /* From their streams: N01 with both bars, N02 with neither. */
+    {ShotsExec, SHOTS_FIX "\\N01", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsShotWith, "FD04", "streamed_both", 0x07, 0},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsExec, SHOTS_FIX "\\N02", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsShotWith, "FD05", "streamed_none", 0x07, 0},
+    {ShotsDumpKey, SHOTS_STREAM_MRU, "mru", 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    /* One more window closed with a fresh one's bars, for whatever opens next. */
+    {ShotsExec, SHOTS_FIX "\\N04", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 3, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsDropKey, SHOTS_STREAM_MRU, "StreamMRU", 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * N05's window: F04 focused, then View > Refresh (the first item focused again?); resized to
+ * 600 wide in details and turned back to large icons (do its icons keep the places they flowed
+ * into, as they do when the window is resized in large icons?); sorted by Size, then the other
+ * way, and closed: how ViewView keeps the direction.
+ */
+static const ShotsEntry shots_fd_flow[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsKeySave, SHOTS_EXPLORER_KEY, NULL, 1, 0},
+    {ShotsExec, SHOTS_FIX "\\N05", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsItems, "CabinetWClass", "start", 5, 0},
+    {ShotsFoldNamed, "CabinetWClass", "F04", 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsListSel, "CabinetWClass", "before", 0, 0},
+    {ShotsCommand, "CabinetWClass", NULL, SHOTS_CMD_REFRESH, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsListSel, "CabinetWClass", "refresh", 0, 0},
+    {ShotsCommand, "CabinetWClass", NULL, SHOTS_VIEW_DETAILS, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsSizeOf, "CabinetWClass", NULL, 600, 260},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsCommand, "CabinetWClass", NULL, SHOTS_VIEW_LARGE, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsItems, "CabinetWClass", "flow", 5, 0},
+    {ShotsShot, "FD06", "large_after_details", 0, 0},
+    {ShotsCommand, "CabinetWClass", NULL, SHOTS_VIEW_DETAILS, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsHeadAt, "CabinetWClass", "click", 1, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsHeadAt, "CabinetWClass", "click", 1, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsHeader, "CabinetWClass", "FD07", 0, 0},
+    {ShotsItems, "CabinetWClass", "reversed", 5, 1},
+    {ShotsShot, "FD07", "size_reversed", 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsDumpKey, SHOTS_STREAMS, "sort", 1, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsKeyRestore, SHOTS_EXPLORER_KEY, NULL, 1, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/* N07's window closed minimized, then closed maximized: what CabView keeps and how it opens. */
+static const ShotsEntry shots_fd_min_max[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N07", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsWins, "CabinetWClass", "fresh", 0, 0},
+    {ShotsSysCmd, "CabinetWClass", NULL, SC_MINIMIZE, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsWins, "CabinetWClass", "min", 0, 0},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsDumpKey, SHOTS_STREAMS, "min", 1, 0},
+    {ShotsExec, SHOTS_FIX "\\N07", NULL, 0, 0},
+    {ShotsWaitCount, "CabinetWClass", NULL, 1, 6},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsWins, "CabinetWClass", "again", 0, 0},
+    {ShotsShot, "FD08", "after_minimized", 0, 0},
+    {ShotsSysCmd, "CabinetWClass", NULL, SC_RESTORE, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsSysCmd, "CabinetWClass", NULL, SC_MAXIMIZE, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsWins, "CabinetWClass", "max", 0, 0},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsDumpKey, SHOTS_STREAMS, "max", 1, 0},
+    {ShotsExec, SHOTS_FIX "\\N07", NULL, 0, 0},
+    {ShotsWaitCount, "CabinetWClass", NULL, 1, 6},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsWins, "CabinetWClass", "again2", 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsSysCmd, "CabinetWClass", NULL, SC_RESTORE, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * The commands' ids where run 11 read none: Open With... for a file of no registered type, in
+ * its own menu and in File; File > New's rows (New > Shortcut); and the toolbar's buttons in My
+ * Computer, with nothing and with its drive selected, where this project's shell grays Up and
+ * Delete.
+ */
+static const ShotsEntry shots_fd_ids[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsMkdir, SHOTS_FIX "\\FDI", NULL, 0, 0},
+    {ShotsMkfile, SHOTS_FIX "\\FDI\\Doc.txt", NULL, 10, 1},
+    {ShotsMkfile, SHOTS_FIX "\\FDI\\Odd.q1z", NULL, 10, 2},
+    {ShotsExec, SHOTS_FIX "\\FDI", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsFoldNamed, "CabinetWClass", "Odd.q1z", 0, SHOTS_RIGHT},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenus, NULL, "oddctx", 0, 0},
+    {ShotsCloseMenus, NULL, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsMenus, NULL, "oddfile", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsMenuNamed, "New", NULL, 0, SHOTS_MOVE},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenus, NULL, "new", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 3},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsListAt, "Progman", NULL, 0, SHOTS_DOUBLE},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 1, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsToolbar, "CabinetWClass", "computer", 0, 0},
+    {ShotsListAt, "CabinetWClass", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsToolbar, "CabinetWClass", "drive", 0, 0},
+    {ShotsShot, "FD09", "computer_toolbar", 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsRmtree, SHOTS_FIX "\\FDI", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsRmtree, SHOTS_FIX "\\FDI", NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * Three files of a scratch folder in the bin: the bin's toolbar with nothing and with one
+ * selected, its File menu and the item's own menu (Restore's id); the focus after that item is
+ * restored, and after View > Refresh with the last one focused; the other two restored last.
+ */
+static const ShotsEntry shots_fd_bin[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsMkdir, SHOTS_FIX "\\FDG", NULL, 0, 0},
+    {ShotsMkfile, SHOTS_FIX "\\FDG\\Rb1.txt", NULL, 10, 1},
+    {ShotsMkfile, SHOTS_FIX "\\FDG\\Rb2.txt", NULL, 20, 2},
+    {ShotsMkfile, SHOTS_FIX "\\FDG\\Rb3.txt", NULL, 30, 3},
+    {ShotsBin, NULL, NULL, 0, 0},
+    {ShotsRecycle, SHOTS_FIX "\\FDG\\Rb1.txt", NULL, 0, 0},
+    {ShotsRecycle, SHOTS_FIX "\\FDG\\Rb2.txt", NULL, 0, 0},
+    {ShotsRecycle, SHOTS_FIX "\\FDG\\Rb3.txt", NULL, 0, 0},
+    {ShotsListAt, "Progman", NULL, 1, SHOTS_DOUBLE},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 1, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsToolbar, "CabinetWClass", "bin", 0, 0},
+    {ShotsItems, "CabinetWClass", "bin", 8, 0},
+    {ShotsFoldNamed, "CabinetWClass", "Rb2", 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsToolbar, "CabinetWClass", "binitem", 0, 0},
+    {ShotsShot, "FD10", "bin_item_toolbar", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsMenus, NULL, "binfile", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsFoldNamed, "CabinetWClass", "Rb2", 0, SHOTS_RIGHT},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenus, NULL, "binctx", 0, 0},
+    {ShotsMenuNamed, "Restore", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsListSel, "CabinetWClass", "restored", 0, 0},
+    {ShotsItems, "CabinetWClass", "after", 8, 0},
+    {ShotsFoldNamed, "CabinetWClass", "Rb3", 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsCommand, "CabinetWClass", NULL, SHOTS_CMD_REFRESH, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsListSel, "CabinetWClass", "refresh", 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsFoldNamed, "CabinetWClass", "Rb1", 0, SHOTS_CLICK},
+    {ShotsDown, NULL, NULL, VK_CONTROL, 0},
+    {ShotsFoldNamed, "CabinetWClass", "Rb3", 0, SHOTS_CLICK},
+    {ShotsUp, NULL, NULL, VK_CONTROL, 0},
+    {ShotsFoldNamed, "CabinetWClass", "Rb3", 0, SHOTS_RIGHT},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenuNamed, "Restore", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsDir, SHOTS_FIX "\\FDG", "back", 0, 0},
+    {ShotsBin, NULL, NULL, 0, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsRmtree, SHOTS_FIX "\\FDG", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsRmtree, SHOTS_FIX "\\FDG", NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * The bin fixture's four files deleted together (Ctrl+A, Del, Yes): before each special file's
+ * box is answered Yes, every one of its five headlines read whole (the hidden ones' words, places
+ * filled or not) and the window's items read (does a file already sent leave the window during
+ * the operation?); then the items after it, three times. The tail restores the four from the
+ * bin's window and puts ReadOnly.txt's read-only bit back.
+ */
+static const ShotsEntry shots_fd_heads[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsBin, NULL, NULL, 0, 0},
+    {ShotsDir, SHOTS_FIX "\\BIN", "before", 0, 0},
+    {ShotsExec, SHOTS_FIX "\\BIN", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsItems, "CabinetWClass", "start", 8, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, 'A'},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsKey, NULL, NULL, VK_DELETE, 1},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBoxText, NULL, "multi", 0, 0},
+    {ShotsAnswer, NULL, NULL, 'Y', 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShotWith, "FD11", "first_special", 0x3F, 0},
+    {ShotsKidText, "#32770", "h12291", 12291, 200},
+    {ShotsKidText, "#32770", "h12292", 12292, 200},
+    {ShotsKidText, "#32770", "h12293", 12293, 200},
+    {ShotsKidText, "#32770", "h12294", 12294, 200},
+    {ShotsKidText, "#32770", "h12295", 12295, 200},
+    {ShotsItems, "CabinetWClass", "mid1", 8, 0},
+    {ShotsAnswer, NULL, NULL, 'Y', 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShotWith, "FD12", "second_special", 0x3F, 0},
+    {ShotsKidText, "#32770", "h12291", 12291, 200},
+    {ShotsKidText, "#32770", "h12292", 12292, 200},
+    {ShotsKidText, "#32770", "h12293", 12293, 200},
+    {ShotsKidText, "#32770", "h12294", 12294, 200},
+    {ShotsKidText, "#32770", "h12295", 12295, 200},
+    {ShotsItems, "CabinetWClass", "mid2", 8, 0},
+    {ShotsAnswer, NULL, NULL, 'Y', 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsItems, "CabinetWClass", "after0", 8, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsItems, "CabinetWClass", "after1", 8, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsItems, "CabinetWClass", "after2", 8, 0},
+    {ShotsBin, NULL, NULL, 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    /* Any box still up is cancelled; then the four come back from the bin's window. */
+    {ShotsAnswer, NULL, NULL, VK_ESCAPE, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsListAt, "Progman", NULL, 1, SHOTS_DOUBLE},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsFoldNamed, "CabinetWClass", "ReadOnly", 0, SHOTS_CLICK},
+    {ShotsDown, NULL, NULL, VK_CONTROL, 0},
+    {ShotsFoldNamed, "CabinetWClass", "Tool", 0, SHOTS_CLICK},
+    {ShotsFoldNamed, "CabinetWClass", "Noext", 0, SHOTS_CLICK},
+    {ShotsFoldNamed, "CabinetWClass", "Long.ABCD", 0, SHOTS_CLICK},
+    {ShotsUp, NULL, NULL, VK_CONTROL, 0},
+    {ShotsFoldNamed, "CabinetWClass", "Long.ABCD", 0, SHOTS_RIGHT},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsMenuNamed, "Restore", NULL, 0, SHOTS_CLICK},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsAttrib, SHOTS_FIX "\\BIN\\ReadOnly.txt", NULL, FILE_ATTRIBUTE_READONLY, 0},
+    {ShotsDir, SHOTS_FIX "\\BIN", "back", 0, 0},
+    {ShotsBin, NULL, NULL, 0, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * The address box's tooltip, centred under it (run 11's one sample: 111 wide, 3 left of the
+ * middle), with the window at x 100 and at x 500, where the screen's edge must pull it in; the
+ * box dropped by F4 and with (C:) under the pointer (the selection's width, the rows' icons); then
+ * N05 opened from Start > Run and N07 by ShellExecuteA, each by a path in lower case: their
+ * captions.
+ */
+static const ShotsEntry shots_fd_centre[] = {
+    {ShotsShell, NULL, NULL, 0, 0},
+    {ShotsCopyB, NULL, NULL, 0, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
+    {ShotsExec, SHOTS_FIX "\\N03", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsBars, "CabinetWClass", NULL, 1, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsPlaceOf, "CabinetWClass", NULL, 100, 40},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsToolAt, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsTips, NULL, "x100", 0, 0},
+    {ShotsHere, "FD13", "tip_at_100", 0, 0},
+    {ShotsPark, NULL, NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsPlaceOf, "CabinetWClass", NULL, 500, 40},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsToolAt, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsTips, NULL, "x500", 0, 0},
+    {ShotsPark, NULL, NULL, 0, 0},
+    {ShotsPlaceOf, "CabinetWClass", NULL, 100, 40},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsKey, NULL, NULL, VK_F4, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsCombo, "CabinetWClass", "f4", SHOTS_ADDRESS, 0},
+    {ShotsShot, "FD14", "address_f4", 0, 0},
+    {ShotsComboPick, NULL, NULL, 2, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsHere, "FD15", "address_hover_drive", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_ESCAPE},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsKey, NULL, NULL, 'R', 1},
+    {ShotsWaitFor, "#32770", NULL, 4, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsType, "c:\\w95t\\fix11\\n05\r", NULL, 0, 0},
+    {ShotsWaitCount, "CabinetWClass", NULL, 2, 6},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsWins, "CabinetWClass", "run", 0, 0},
+    {ShotsExec, "c:\\w95t\\fix11\\n07", NULL, 0, 0},
+    {ShotsWaitCount, "CabinetWClass", NULL, 3, 6},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsWins, "CabinetWClass", "exec", 0, 0},
+    {ShotsFinally, NULL, NULL, 0, 0},
+    /* The Run box, should it still be up, cancelled: only a box of the shell's takes the key. */
+    {ShotsAnswer, NULL, NULL, VK_ESCAPE, 0},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    /* N03 closed with its toolbar: one more window closed with a fresh one's bars. */
+    {ShotsExec, SHOTS_FIX "\\N04", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 3, 0},
+    {ShotsBars, "CabinetWClass", NULL, 0, 1},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsDropKey, SHOTS_STREAMS, "Streams", 0, 0},
     {ShotsEnd, NULL, NULL, 0, 0},
 };
 
@@ -10408,6 +10867,19 @@ static void shots_shot_with(const ShotsEntry *entry)
     probe_shot2(entry->text, shots_shell_pid, shots_pid, flags);
 }
 
+/* A file's attributes set to entry->a: a read-only file restored from the bin comes back
+ * without its bit. */
+static void shots_attrib(const ShotsEntry *entry)
+{
+    BOOL set = SetFileAttributesA(entry->text, (DWORD) entry->a);
+
+    probe_start("attrib");
+    probe_short_text("f", shots_tail(entry->text, 24));
+    probe_u32("ok", (DWORD) set);
+    probe_hex("a", GetFileAttributesA(entry->text));
+    probe_end();
+}
+
 /* One of run 11's folder, Open box and bin steps; answers 1 when the script may go on. */
 static int shots_folder_step(const ShotsEntry *entry)
 {
@@ -10852,6 +11324,9 @@ static int shots_run(const ShotsEntry *entry)
         case ShotsPrinters:
             shots_printer_state();
             return 1;
+        case ShotsAttrib:
+            shots_attrib(entry);
+            return 1;
         case ShotsEnd:
         default:
             shots_finish();
@@ -11158,6 +11633,27 @@ void w95t_entry(void)
         } else if (probe_has_argument("/bin3")) {
             id = "SHOTSW22";
             shots_script = shots_bin3;
+        } else if (probe_has_argument("/fdbars")) {
+            id = "SHOTSFD";
+            shots_script = shots_fd_bars;
+        } else if (probe_has_argument("/fdflow")) {
+            id = "SHOTSFD2";
+            shots_script = shots_fd_flow;
+        } else if (probe_has_argument("/fdminmax")) {
+            id = "SHOTSFD3";
+            shots_script = shots_fd_min_max;
+        } else if (probe_has_argument("/fdids")) {
+            id = "SHOTSFD4";
+            shots_script = shots_fd_ids;
+        } else if (probe_has_argument("/fdbin")) {
+            id = "SHOTSFD5";
+            shots_script = shots_fd_bin;
+        } else if (probe_has_argument("/fdheads")) {
+            id = "SHOTSFD6";
+            shots_script = shots_fd_heads;
+        } else if (probe_has_argument("/fdcentre")) {
+            id = "SHOTSFD7";
+            shots_script = shots_fd_centre;
         } else if (probe_has_argument("/paintbitmap")) {
             id = "SHOTSPA8";
             shots_script = shots_paint_bitmap;
