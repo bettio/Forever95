@@ -11,3 +11,5 @@ ExitProcess@4
 CreateFileA@28
 ReadFile@20
 GetDateFormatA@24
+GlobalLock@4
+GlobalUnlock@4

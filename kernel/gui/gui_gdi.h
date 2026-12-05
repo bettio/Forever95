@@ -171,6 +171,12 @@ typedef struct GuiGdiMetafileInfo
     uint32_t size;
     /* The largest record so far, in words, as the header's mtMaxRecord. */
     uint32_t largest;
+    /*
+     * A metafile DC's state beside its records, the Global handle of a block
+     * of the owner's memory as theirs is: the objects its records made and
+     * what is selected (gdi32's metafile.c); 0 for a metafile.
+     */
+    uint32_t state;
 } GuiGdiMetafileInfo;
 
 /* GetObjectA's answers, laid out as LOGPEN, LOGBRUSH and LOGFONTA are. */
@@ -237,6 +243,13 @@ uint32_t gui_gdi_system_brush(uint32_t index);
  * @brief The object a handle names, stock or created, or false
  */
 bool gui_gdi_find(const GuiGdiObjects *objects, uint32_t handle, GuiGdiObject *object_out);
+
+/**
+ * @brief The next created object of @p kind that @p owner_pid made, from
+ *        @p cursor on, which moves past it; NULL when there is none left
+ */
+GuiGdiObject *gui_gdi_next_owned(GuiGdiObjects *objects, uint32_t *cursor, gui_gdi_kind_t kind,
+                                 uint32_t owner_pid);
 
 /**
  * @brief A created object to change, or NULL for a stock object or a stale handle

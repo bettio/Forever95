@@ -243,6 +243,14 @@ static LONG cut_clip(DWORD hdc, LONG left, LONG top, LONG right, LONG bottom, ui
 {
     GuiCall call;
     LONG answer = (LONG) GUI_RGN_ERROR;
+    const uint32_t box[] = {(uint32_t) bottom, (uint32_t) right, (uint32_t) top, (uint32_t) left};
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc,
+                              mode == GUI_RGN_AND ? META_INTERSECTCLIPRECT : META_EXCLUDECLIPRECT,
+                              box, 4, &recorded)) {
+        return (LONG) recorded;
+    }
 
     gui_gateway_enter(&call, GuiOpGdiObject);
 

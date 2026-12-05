@@ -227,6 +227,11 @@ BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpSt
     BOOL drawn = FALSE;
     uint32_t length;
 
+    if (gdi32_metafile_text(hdc, nXStart, nYStart, 0, NULL, lpString, (DWORD) cchString, NULL,
+                            false, &drawn)) {
+        return drawn;
+    }
+
     gui_gateway_enter(&call, GuiOpTextOut);
 
     GuiDc *dc = gdi32_own_dc(&call, hdc);
@@ -249,6 +254,10 @@ BOOL WINAPI g32_ExtTextOutA(DWORD hdc, LONG X, LONG Y, DWORD fuOptions, const RE
     RECT rect;
     uint32_t length;
 
+    if (gdi32_metafile_text(hdc, X, Y, fuOptions, lprc, lpString, cbCount, lpDx, true, &drawn)) {
+        return drawn;
+    }
+
     gui_gateway_enter(&call, GuiOpTextOut);
 
     GuiDc *dc = gdi32_own_dc(&call, hdc);
@@ -267,12 +276,44 @@ BOOL WINAPI g32_ExtTextOutA(DWORD hdc, LONG X, LONG Y, DWORD fuOptions, const RE
     return drawn;
 }
 
+/*
+ * A record's text drawn as ExtTextOutA draws, for a metafile playing: the
+ * text at its program address, the rectangle and advances the kernel's own.
+ */
+BOOL gdi32_text_out_from(DWORD hdc, LONG x, LONG y, DWORD options, const RECT *rect,
+                         uint32_t string, uint32_t count, const LONG *dx)
+{
+    GuiCall call;
+    BOOL drawn = FALSE;
+    uint32_t length;
+
+    gui_gateway_enter(&call, GuiOpTextOut);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL && text_copy_in((const char *) (uintptr_t) string, (LONG) count, &length)) {
+        if (dx != NULL) {
+            memcpy(spacing, dx, length * sizeof(LONG));
+        }
+        text_out(dc, x, y, options, rect, length, dx != NULL ? spacing : NULL);
+        drawn = TRUE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return drawn;
+}
+
 /* The DC's face, as GetTextMetricsA tells it (Q35FONT tm, stocktm). */
 BOOL WINAPI g32_GetTextMetricsA(DWORD hdc, TEXTMETRICA *lptm)
 {
     GuiCall call;
     BOOL answered = FALSE;
     TEXTMETRICA metrics;
+
+    if (gdi32_metafile_dc(hdc)) {
+        return FALSE;
+    }
 
     gui_gateway_enter(&call, GuiOpQuery);
 
@@ -319,11 +360,19 @@ BOOL WINAPI g32_GetTextMetricsA(DWORD hdc, TEXTMETRICA *lptm)
  * 0 by 0 (Q35FONT ext, extent, extent0). GetTextExtentPoint32A answers the
  * same on Windows 95.
  */
+/*
+ * A metafile DC has no face to measure: the metric calls answer FALSE there,
+ * and write nothing (PROVISIONAL: Q100META).
+ */
 static BOOL extent(DWORD hdc, const char *lpString, LONG cbString, SIZE *lpSize)
 {
     GuiCall call;
     BOOL answered = FALSE;
     uint32_t length;
+
+    if (gdi32_metafile_dc(hdc)) {
+        return FALSE;
+    }
 
     gui_gateway_enter(&call, GuiOpQuery);
 
@@ -362,6 +411,10 @@ BOOL WINAPI g32_GetCharWidthA(DWORD hdc, DWORD iFirstChar, DWORD iLastChar, LONG
 {
     GuiCall call;
     BOOL answered = FALSE;
+
+    if (gdi32_metafile_dc(hdc)) {
+        return FALSE;
+    }
 
     gui_gateway_enter(&call, GuiOpQuery);
 
@@ -427,6 +480,12 @@ DWORD WINAPI g32_SetTextAlign(DWORD hdc, DWORD fMode)
 {
     GuiCall call;
     DWORD previous = GDI_ERROR;
+    const uint32_t mode[] = {fMode};
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, META_SETTEXTALIGN, mode, 1, &recorded)) {
+        return (DWORD) recorded;
+    }
 
     gui_gateway_enter(&call, GuiOpGdiObject);
 
@@ -909,6 +968,15 @@ LONG WINAPI g32_GetDeviceCaps(DWORD hdc, LONG nIndex)
 {
     GuiCall call;
     LONG answer = 0;
+
+    /*
+     * A metafile DC is a metafile's, not a device's: RichEdit asks it, and
+     * scales its text in twips for DT_METAFILE; every other index answers 0
+     * (PROVISIONAL: Q100META).
+     */
+    if (gdi32_metafile_dc(hdc)) {
+        return nIndex == TECHNOLOGY ? (LONG) DT_METAFILE : 0;
+    }
 
     gui_gateway_enter(&call, GuiOpQuery);
 

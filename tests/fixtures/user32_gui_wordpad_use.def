@@ -11,3 +11,8 @@ DispatchMessageA@4
 SendMessageA@16
 IsWindow@4
 keybd_event@16
+OpenClipboard@4
+CloseClipboard@0
+GetClipboardData@4
+IsClipboardFormatAvailable@4
+RegisterClipboardFormatA@4

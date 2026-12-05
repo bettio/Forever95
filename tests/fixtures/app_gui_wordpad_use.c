@@ -20,7 +20,9 @@
  *            and that date inserted;
  *   /format  bold, italic and underline, a left indent and a tab stop
  *            through WordPad's own boxes, and bullets, each kept in the RTF
- *            it saves.
+ *            it saves;
+ *   /edit    Select All and Copy, the text and its RTF on the clipboard,
+ *            Paste and Undo, Find, Replace All, Cut.
  * It reports through its exit status (ADR-029).
  */
 
@@ -110,6 +112,13 @@ __declspec(dllimport) int __stdcall ReadFile(void *hFile, void *lpBuffer,
                                              unsigned long nNumberOfBytesToRead,
                                              unsigned long *lpNumberOfBytesRead,
                                              void *lpOverlapped);
+__declspec(dllimport) int __stdcall OpenClipboard(void *hWndNewOwner);
+__declspec(dllimport) int __stdcall CloseClipboard(void);
+__declspec(dllimport) void *__stdcall GetClipboardData(unsigned int uFormat);
+__declspec(dllimport) int __stdcall IsClipboardFormatAvailable(unsigned int format);
+__declspec(dllimport) unsigned int __stdcall RegisterClipboardFormatA(const char *lpszFormat);
+__declspec(dllimport) void *__stdcall GlobalLock(void *hMem);
+__declspec(dllimport) int __stdcall GlobalUnlock(void *hMem);
 __declspec(dllimport) int __stdcall GetDateFormatA(unsigned long Locale, unsigned long dwFlags,
                                                    const void *lpDate, const char *lpFormat,
                                                    char *lpDateStr, int cchDate);
@@ -135,6 +144,9 @@ __declspec(dllimport) int __stdcall GetDateFormatA(unsigned long Locale, unsigne
 #define IDCANCEL 2
 #define IDNO 7
 #define EDT1 0x0480
+#define EDT2 0x0481
+#define REPLACE_ALL 0x0401
+#define CF_TEXT 1
 #define CMB1 0x0470
 #define CB_SETCURSEL 0x014E
 #define CBN_SELENDOK 9
@@ -154,6 +166,12 @@ __declspec(dllimport) int __stdcall GetDateFormatA(unsigned long Locale, unsigne
 #define ID_FILE_OPEN 57601
 #define ID_FILE_SAVE_AS 57604
 #define ID_EDIT_SELECT_ALL 57642
+#define ID_EDIT_UNDO 57643
+#define ID_EDIT_CUT 57635
+#define ID_EDIT_COPY 57634
+#define ID_EDIT_PASTE 57637
+#define ID_EDIT_FIND 57636
+#define ID_EDIT_REPLACE 57641
 #define ID_INSERT_DATE_TIME 32778
 #define ID_FORMAT_BULLET 32777
 #define ID_FORMAT_PARAGRAPH 32780
@@ -180,6 +198,12 @@ __declspec(dllimport) int __stdcall GetDateFormatA(unsigned long Locale, unsigne
 
 #define WAIT_MS 120000UL
 #define ASK_MS 10000UL
+
+/*
+ * How long a text or a title may take to show what was done: short, so that
+ * a role's misses add up to less than the suite waits for its verdict.
+ */
+#define TEXT_MS 30000UL
 #define STEP_MS 60UL
 #define SETTLE_MS 1500UL
 
@@ -470,8 +494,8 @@ static void use_files(void)
     type("Alpha ");
     done(ID_CHAR_BOLD);
     type("Beta");
-    if (text_is("Alpha Beta", WAIT_MS) && save_as("C:\\TEST.RTF", -1) &&
-        title_is("Test - WordPad", WAIT_MS) && read_file("C:\\TEST.RTF") &&
+    if (text_is("Alpha Beta", TEXT_MS) && save_as("C:\\TEST.RTF", -1) &&
+        title_is("Test - WordPad", TEXT_MS) && read_file("C:\\TEST.RTF") &&
         starts(file_bytes, "{\\rtf1") && file_holds("Alpha ", 0) && file_holds("\\b Beta", 0)) {
         checks |= APP_WORDPAD_FILES_SAVED;
     }
@@ -479,22 +503,22 @@ static void use_files(void)
     dialog = box("New");
     if (dialog != 0) {
         (void) SendMessageA(GetDlgItem(dialog, LIST_CHOICES), LB_SETCURSEL, NEW_RICH_TEXT, 0);
-        if (press(dialog, IDOK) && title_is(WORDPAD_TITLE, WAIT_MS) && text_is("", WAIT_MS)) {
+        if (press(dialog, IDOK) && title_is(WORDPAD_TITLE, TEXT_MS) && text_is("", TEXT_MS)) {
             checks |= APP_WORDPAD_FILES_NEW;
         }
     }
     command(ID_FILE_OPEN);
-    if (through_box(box("Open"), "C:\\TEST.RTF") && title_is("Test - WordPad", WAIT_MS) &&
-        text_is("Alpha Beta", WAIT_MS)) {
+    if (through_box(box("Open"), "C:\\TEST.RTF") && title_is("Test - WordPad", TEXT_MS) &&
+        text_is("Alpha Beta", TEXT_MS)) {
         checks |= APP_WORDPAD_FILES_OPENED;
     }
-    if (save_as("C:\\TEST.TXT", SAVE_TEXT) && title_is("Test - WordPad", WAIT_MS) &&
+    if (save_as("C:\\TEST.TXT", SAVE_TEXT) && title_is("Test - WordPad", TEXT_MS) &&
         read_file("C:\\TEST.TXT") && file_length == sizeof(SAVED_TEXT) - 1 &&
         same(file_bytes, SAVED_TEXT)) {
         checks |= APP_WORDPAD_FILES_TEXT;
     }
     command(ID_FILE_OPEN);
-    if (through_box(box("Open"), "C:\\README.TXT") && title_is("Readme - WordPad", WAIT_MS) &&
+    if (through_box(box("Open"), "C:\\README.TXT") && title_is("Readme - WordPad", TEXT_MS) &&
         starts(text_now(), "Forever95, drive C:\r\n")) {
         checks |= APP_WORDPAD_FILES_README;
     }
@@ -523,7 +547,7 @@ static void use_insert(void)
         SendMessageA(list, LB_GETTEXT, 0, (long) first) > 0 && same(first, today)) {
         checks |= APP_WORDPAD_INSERT_LISTED;
     }
-    if (press(dialog, IDOK) && text_is(today, WAIT_MS)) {
+    if (press(dialog, IDOK) && text_is(today, TEXT_MS)) {
         checks |= APP_WORDPAD_INSERT_INSERTED;
     }
 }
@@ -556,8 +580,8 @@ static void use_format(void)
         (void) press(dialog, IDOK);
     }
     done(ID_FORMAT_BULLET);
-    if (!text_is("Styled", WAIT_MS) || !save_as("C:\\FORMAT.RTF", -1) ||
-        !title_is("Format - WordPad", WAIT_MS) || !read_file("C:\\FORMAT.RTF")) {
+    if (!text_is("Styled", TEXT_MS) || !save_as("C:\\FORMAT.RTF", -1) ||
+        !title_is("Format - WordPad", TEXT_MS) || !read_file("C:\\FORMAT.RTF")) {
         return;
     }
     if (file_holds("\\b", 1) && file_holds("\\i", 1) && file_holds("\\ul", 1)) {
@@ -571,6 +595,88 @@ static void use_format(void)
     }
     if (file_holds("\\pnlvlblt", 1)) {
         checks |= APP_WORDPAD_FORMAT_BULLET;
+    }
+}
+
+/* The clipboard's text as another process reads it starts with @p wanted. */
+static int clipboard_starts(const char *wanted)
+{
+    int right = 0;
+
+    if (OpenClipboard(0)) {
+        void *block = GetClipboardData(CF_TEXT);
+        const char *text = block != 0 ? (const char *) GlobalLock(block) : 0;
+
+        right = text != 0 && starts(text, wanted);
+        if (text != 0) {
+            (void) GlobalUnlock(block);
+        }
+        (void) CloseClipboard();
+    }
+
+    return right;
+}
+
+/*
+ * /edit: Select All and Copy put the text and its RTF on the clipboard, the
+ * picture MFC draws of the selection recorded on the way (ADR-257); Select
+ * All takes the last paragraph's mark too, so Paste at the line's end adds a
+ * line; Undo; Find selects a word, which typing replaces; Replace All, and
+ * WordPad's box saying it finished searching; Select All and Cut.
+ */
+static void use_edit(void)
+{
+    void *dialog;
+
+    type("one two three");
+    if (!text_is("one two three", TEXT_MS)) {
+        return;
+    }
+    done(ID_EDIT_SELECT_ALL);
+    done(ID_EDIT_COPY);
+    if (clipboard_starts("one two three") &&
+        IsClipboardFormatAvailable(RegisterClipboardFormatA("Rich Text Format"))) {
+        checks |= APP_WORDPAD_EDIT_COPIED;
+    }
+    key(VK_END);
+    done(ID_EDIT_PASTE);
+    if (text_is("one two threeone two three\r\n", TEXT_MS)) {
+        done(ID_EDIT_UNDO);
+        if (text_is("one two three", TEXT_MS)) {
+            checks |= APP_WORDPAD_EDIT_PASTED;
+        }
+    }
+    command(ID_EDIT_FIND);
+    dialog = box("Find");
+    if (dialog != 0) {
+        (void) SendMessageA(GetDlgItem(dialog, EDT1), WM_SETTEXT, 0, (long) "two");
+        (void) SendMessageA(dialog, WM_COMMAND, IDOK, 0);
+        if (press(dialog, IDCANCEL)) {
+            type("2");
+            if (text_is("one 2 three", TEXT_MS)) {
+                checks |= APP_WORDPAD_EDIT_FOUND;
+            }
+        }
+    }
+    command(ID_EDIT_REPLACE);
+    dialog = box("Replace");
+    if (dialog != 0) {
+        (void) SendMessageA(GetDlgItem(dialog, EDT1), WM_SETTEXT, 0, (long) "one");
+        (void) SendMessageA(GetDlgItem(dialog, EDT2), WM_SETTEXT, 0, (long) "1");
+        /*
+         * Posted, since Replace All ends in WordPad's "finished searching" box,
+         * which waits inside the command until it is answered.
+         */
+        (void) PostMessageA(dialog, WM_COMMAND, REPLACE_ALL, 0);
+        if (press(box("WordPad"), IDOK) && press(dialog, IDCANCEL) &&
+            text_is("1 2 three", TEXT_MS)) {
+            checks |= APP_WORDPAD_EDIT_REPLACED;
+        }
+    }
+    done(ID_EDIT_SELECT_ALL);
+    done(ID_EDIT_CUT);
+    if (text_is("", TEXT_MS) && clipboard_starts("1 2 three")) {
+        checks |= APP_WORDPAD_EDIT_CUT;
     }
 }
 
@@ -639,6 +745,8 @@ void mainCRTStartup(void)
         use_insert();
     } else if (role_is("/format")) {
         use_format();
+    } else if (role_is("/edit")) {
+        use_edit();
     } else {
         pump(SETTLE_MS);
     }

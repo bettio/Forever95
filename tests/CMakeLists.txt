@@ -8348,6 +8348,38 @@ if(FOREVER95_GUI)
                 "FAIL_REASON:"
                 "PANIC:"
                 "USER_EXCEPTION:")
+
+        # Select All, Copy (MFC records the selection's picture as a metafile of
+        # text, ADR-257), Paste, Undo, Find, Replace All, Cut.
+        forever95_add_qemu_test(
+            NAME gui.wordpad_edit
+            APP "${gui_wordpad_use_fixture}"
+            ARGS "/edit"
+            SYSTEM c_drive
+            LIBRARIES "${wordpad_disk}"
+            TIMEOUT 300
+            LABELS "gui;wordpad;ole;local;component"
+            EXPECT
+                "TEST_BEGIN: gui.wordpad_edit"
+                "CHECK: wordpad_started PASS"
+                "CHECK: edit_copied PASS"
+                "CHECK: edit_pasted PASS"
+                "CHECK: edit_found PASS"
+                "CHECK: edit_replaced PASS"
+                "CHECK: edit_cut PASS"
+                "CHECK: wordpad_closed PASS"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "DLL_STUB:"
+                "K32_UNIMPLEMENTED:"
+                "FAIL_REASON:"
+                "PANIC:"
+                "USER_EXCEPTION:")
     endif()
 
     # Init starts SHELL.EXE as its shell; Shut Down..., chosen from its Start
@@ -14398,6 +14430,36 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_RESULT: PASS"
         REJECT
             "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # Text on a metafile DC as RichEdit draws WordPad's selection into the
+    # picture MFC copies (ADR-257): the DC's answers, the records, their objects'
+    # slots, and the text played back the same as drawn straight.
+    forever95_build_pe_fixture(
+        NAME app_gui_metafile_text
+        SOURCE app_gui_metafile_text.c
+        DEF kernel32_metafile_text.def
+        LIBRARIES user32_metafile_text.def gdi32_metafile_text.def
+        PROFILE minimal
+        OUT_VARIABLE gui_metafile_text_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.metafile_text
+        ALSO_CPU 486
+        APP "${gui_metafile_text_fixture}"
+        LABELS "gui;win32;gfx"
+        EXPECT
+            "TEST_BEGIN: gui.metafile_text"
+            "CHECK: gui_meta_text_records PASS"
+            "CHECK: gui_meta_text_slots PASS"
+            "CHECK: gui_meta_text_played PASS"
+            "CHECK: gui_meta_text_enumerated PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "K32_UNIMPLEMENTED:"
             "PANIC:"
             "USER_EXCEPTION:")
 

@@ -63,6 +63,11 @@
 #define DIBSTRETCHBLT_PARAMETERS 10U
 
 #define BLOCK_GRANULE 256U
+
+/* GetCurrentObject's kinds. */
+#define OBJ_PEN_TYPE 1U
+#define OBJ_BRUSH_TYPE 2U
+#define OBJ_FONT_TYPE 6U
 #define COPY_CHUNK 512U
 
 /* USER32's calls are numbered from 0x1000 and GDI32's from 0x2000 (syscall.c). */
@@ -160,7 +165,8 @@ static bool reserve(GlobalMemory *global, const GuiGdiMetafileInfo *records, uin
            handle == records->block;
 }
 
-static bool write_header(GlobalMemory *global, const GuiGdiMetafileInfo *records)
+/* @p objects is mtNoObjects: the most objects the records hold at once. */
+static bool write_header(GlobalMemory *global, const GuiGdiMetafileInfo *records, uint32_t objects)
 {
     uint8_t header[HEADER_SIZE];
 
@@ -169,10 +175,44 @@ static bool write_header(GlobalMemory *global, const GuiGdiMetafileInfo *records
     put_u16(header, 2, HEADER_WORDS);
     put_u16(header, 4, METAFILE_VERSION);
     put_u32(header, 6, records->size / 2U);
-    /* mtNoObjects stays 0: nothing recorded here makes or selects an object. */
+    put_u16(header, 10, objects);
     put_u32(header, 12, records->largest);
 
     return write_at(global, records->block, 0, header, sizeof(header));
+}
+
+/*
+ * What a metafile DC keeps beside its records, in its owner's Global memory
+ * as they are (ADR-257): the object each slot of the records' table holds,
+ * the most slots used at once (the header's mtNoObjects), and the font, pen
+ * and brush selected, which SelectObject answers (PROVISIONAL: Q100META).
+ */
+#define METAFILE_SLOTS 16U
+
+typedef struct MetafileState
+{
+    uint32_t objects[METAFILE_SLOTS];
+    uint32_t slots;
+    uint32_t font;
+    uint32_t pen;
+    uint32_t brush;
+} MetafileState;
+
+static bool state_read(GlobalMemory *global, uint32_t block, MetafileState *state)
+{
+    uint32_t pointer = 0;
+    bool locked = false;
+    bool read = global_lock(global, block, &pointer) == GlobalOk && pointer != 0 &&
+                process_copy_in(state, (const void *) (uintptr_t) pointer, sizeof(*state));
+
+    (void) global_unlock(global, block, &locked);
+
+    return read;
+}
+
+static bool state_write(GlobalMemory *global, uint32_t block, const MetafileState *state)
+{
+    return write_at(global, block, 0, state, sizeof(*state));
 }
 
 /* A record's head and its @p count parameters, laid out in @p out; its size in bytes. */
@@ -205,6 +245,30 @@ static bool append(GlobalMemory *global, GuiGdiMetafileInfo *records, uint32_t f
     (void) lay_out(bytes, function, parameters, count, size);
     if (!reserve(global, records, size) ||
         !write_at(global, records->block, records->size, bytes, size)) {
+        return false;
+    }
+    grew(records, size);
+
+    return true;
+}
+
+/* A record of any length: its head, then @p length bytes of parameters, padded to a word. */
+static bool append_bytes(GlobalMemory *global, GuiGdiMetafileInfo *records, uint32_t function,
+                         const uint8_t *parameters, uint32_t length)
+{
+    static const uint8_t zero;
+    uint8_t head[RECORD_HEAD];
+    uint32_t padded = (length + 1U) & ~1U;
+    uint32_t size = RECORD_HEAD + padded;
+
+    put_u32(head, 0, size / 2U);
+    put_u16(head, 4, function);
+    if (!reserve(global, records, size) ||
+        !write_at(global, records->block, records->size, head, sizeof(head)) ||
+        (length != 0 &&
+         !write_at(global, records->block, records->size + RECORD_HEAD, parameters, length)) ||
+        (padded != length &&
+         !write_at(global, records->block, records->size + RECORD_HEAD + length, &zero, 1))) {
         return false;
     }
     grew(records, size);
@@ -409,6 +473,7 @@ bool gdi32_metafile_delete_dc(DWORD hdc, BOOL *done_out)
 
     if (meta != NULL) {
         if (global != NULL) {
+            (void) global_free(global, meta->metafile.state);
             (void) global_free(global, meta->metafile.block);
         }
         *done_out = gui_gdi_delete(&user32_desktop()->gdi, hdc, false, NULL, NULL) ? TRUE : FALSE;
@@ -417,6 +482,273 @@ bool gdi32_metafile_delete_dc(DWORD hdc, BOOL *done_out)
     gui_gateway_leave(&call);
 
     return meta != NULL;
+}
+
+/* A LOGFONTA's fields as LOGFONT16 lays them out, the face's 32 bytes whole. */
+#define LOGFONT16_SIZE 50U
+#define LOGPEN16_SIZE 10U
+#define LOGBRUSH16_SIZE 8U
+#define PS_SOLID_STYLE 0U
+#define PS_NULL_STYLE 5U
+#define BRUSH_STYLE_SOLID 0U
+#define BRUSH_STYLE_NULL 1U
+#define BRUSH_STYLE_HATCHED 2U
+
+static uint32_t logfont16(const uint8_t *logfont, uint8_t *out)
+{
+    for (uint32_t field = 0; field < 5U; field++) {
+        put_u16(out, 2U * field, get_u32(logfont, 4U * field));
+    }
+    memcpy(out + 10U, logfont + 20U, 8U);
+    memcpy(out + 18U, logfont + 28U, 32U);
+    out[LOGFONT16_SIZE - 1U] = 0;
+
+    return LOGFONT16_SIZE;
+}
+
+/*
+ * The record that makes an object as a metafile keeps it: a font's LOGFONT16,
+ * a pen's LOGPEN16 and a solid or hatched brush's LOGBRUSH16. A pattern brush
+ * makes none here, and its selection is refused (PROVISIONAL: Q100META).
+ */
+static bool append_create(GlobalMemory *global, GuiGdiMetafileInfo *records,
+                          const GuiGdiObject *object)
+{
+    uint8_t bytes[LOGFONT16_SIZE];
+
+    memset(bytes, 0, sizeof(bytes));
+    switch (object->kind) {
+    case GuiGdiFont:
+        return append_bytes(global, records, META_CREATEFONTINDIRECT, bytes,
+                            logfont16(object->logfont, bytes));
+    case GuiGdiPen:
+        put_u16(bytes, 0, object->visible ? PS_SOLID_STYLE : PS_NULL_STYLE);
+        put_u16(bytes, 2, object->width);
+        put_u32(bytes, 6, object->color);
+        return append_bytes(global, records, META_CREATEPENINDIRECT, bytes, LOGPEN16_SIZE);
+    case GuiGdiBrush:
+        if (object->pattern || object->pattern_bitmap != 0) {
+            return false;
+        }
+        put_u16(bytes, 0, object->style);
+        put_u32(bytes, 2, object->color);
+        put_u16(bytes, 6, object->hatch);
+        return append_bytes(global, records, META_CREATEBRUSHINDIRECT, bytes, LOGBRUSH16_SIZE);
+    default:
+        return false;
+    }
+}
+
+static uint32_t *selected_of(MetafileState *state, gui_gdi_kind_t kind)
+{
+    return kind == GuiGdiFont ? &state->font : kind == GuiGdiPen ? &state->pen : &state->brush;
+}
+
+/* What a metafile DC answers for its first selection of each kind: the DC's own default's. */
+static uint32_t default_of(gui_gdi_kind_t kind)
+{
+    return gui_gdi_stock(kind == GuiGdiFont  ? GUI_STOCK_SYSTEM_FONT
+                         : kind == GuiGdiPen ? GUI_STOCK_BLACK_PEN
+                                             : GUI_STOCK_WHITE_BRUSH);
+}
+
+/*
+ * An object goes into the records' table once, in the lowest free slot, the
+ * record that makes it first, and every selection after names its slot;
+ * the answer is the object of its kind selected before (PROVISIONAL:
+ * Q100META). A bitmap, a region or a palette, and a slot more than the
+ * table holds, are refused with 0.
+ */
+bool gdi32_metafile_select(DWORD hdc, DWORD object, DWORD *answer_out)
+{
+    GuiCall call;
+    GuiGdiObject chosen;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    GuiGdiObject *meta = metafile_dc_of(&call, hdc);
+    GlobalMemory *global = process_global_memory();
+    MetafileState state;
+
+    if (meta == NULL) {
+        gui_gateway_leave(&call);
+        return false;
+    }
+    *answer_out = 0;
+    if (global != NULL && gui_gdi_find(&user32_desktop()->gdi, object, &chosen) &&
+        (chosen.kind == GuiGdiFont || chosen.kind == GuiGdiPen || chosen.kind == GuiGdiBrush) &&
+        state_read(global, meta->metafile.state, &state)) {
+        uint32_t slot = 0;
+        uint32_t free_slot = METAFILE_SLOTS;
+
+        while (slot < METAFILE_SLOTS && state.objects[slot] != object) {
+            free_slot = free_slot == METAFILE_SLOTS && state.objects[slot] == 0 ? slot : free_slot;
+            slot++;
+        }
+        bool made = slot < METAFILE_SLOTS;
+
+        if (!made && free_slot < METAFILE_SLOTS &&
+            append_create(global, &meta->metafile, &chosen)) {
+            slot = free_slot;
+            state.objects[slot] = object;
+            state.slots = slot + 1U > state.slots ? slot + 1U : state.slots;
+            made = true;
+        }
+
+        const uint32_t index[] = {slot};
+
+        if (made && append(global, &meta->metafile, META_SELECTOBJECT, index, 1)) {
+            uint32_t *selected = selected_of(&state, chosen.kind);
+
+            *answer_out = *selected != 0 ? *selected : default_of(chosen.kind);
+            *selected = object;
+            (void) state_write(global, meta->metafile.state, &state);
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return true;
+}
+
+/*
+ * An object deleted while a metafile DC's records hold it is deleted in them
+ * too, its slot free again for the next (PROVISIONAL: Q100META).
+ */
+void gdi32_metafile_forget(DWORD object)
+{
+    GuiCall call;
+    uint32_t cursor = 0;
+    GuiGdiObject *meta;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    GlobalMemory *global = process_global_memory();
+
+    while (global != NULL &&
+           (meta = gui_gdi_next_owned(&user32_desktop()->gdi, &cursor, GuiGdiMetafileDc,
+                                      call.context.pid)) != NULL) {
+        MetafileState state;
+
+        if (!state_read(global, meta->metafile.state, &state)) {
+            continue;
+        }
+        for (uint32_t slot = 0; slot < METAFILE_SLOTS; slot++) {
+            const uint32_t index[] = {slot};
+
+            if (state.objects[slot] == object &&
+                append(global, &meta->metafile, META_DELETEOBJECT, index, 1)) {
+                state.objects[slot] = 0;
+            }
+        }
+        if (state.font == object) {
+            state.font = 0;
+        }
+        if (state.pen == object) {
+            state.pen = 0;
+        }
+        if (state.brush == object) {
+            state.brush = 0;
+        }
+        (void) state_write(global, meta->metafile.state, &state);
+    }
+
+    gui_gateway_leave(&call);
+}
+
+/* The longest text a metafile DC records in one call (PROVISIONAL). */
+#define TEXT_RECORD_MOST 512U
+
+static uint8_t text_record[8U + 8U + TEXT_RECORD_MOST + 1U + 2U * TEXT_RECORD_MOST];
+static LONG text_advances[TEXT_RECORD_MOST];
+
+/*
+ * TextOutA as META_TEXTOUT lays it out: the count, the text padded to a
+ * word, y, x; ExtTextOutA as META_EXTTEXTOUT does: y, x, the count and the
+ * options, the rectangle when the options use one, the text padded to a
+ * word, and each advance as a word when there are any.
+ */
+bool gdi32_metafile_text(DWORD hdc, LONG x, LONG y, DWORD options, const RECT *rect,
+                         const char *string, DWORD count, const LONG *dx, bool extended,
+                         BOOL *done_out)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpDraw);
+
+    GuiGdiObject *meta = metafile_dc_of(&call, hdc);
+    GlobalMemory *global = process_global_memory();
+
+    if (meta == NULL) {
+        gui_gateway_leave(&call);
+        return false;
+    }
+
+    bool has_rect = extended && rect != NULL && (options & (ETO_OPAQUE | ETO_CLIPPED)) != 0;
+    uint32_t padded = (count + 1U) & ~1U;
+    uint32_t at = 0;
+    RECT box = {0, 0, 0, 0};
+
+    *done_out = FALSE;
+    if (global != NULL && count <= TEXT_RECORD_MOST &&
+        (!has_rect || process_copy_in(&box, rect, sizeof(box))) &&
+        (count == 0 || process_copy_in(text_record + (extended ? 8U + (has_rect ? 8U : 0U) : 2U),
+                                       string, count)) &&
+        (!extended || dx == NULL || count == 0 ||
+         process_copy_in(text_advances, dx, count * sizeof(LONG)))) {
+        if (extended) {
+            put_u16(text_record, 0, (uint32_t) y);
+            put_u16(text_record, 2, (uint32_t) x);
+            put_u16(text_record, 4, count);
+            put_u16(text_record, 6, options);
+            at = 8U;
+            if (has_rect) {
+                put_u16(text_record, 8, (uint32_t) box.left);
+                put_u16(text_record, 10, (uint32_t) box.top);
+                put_u16(text_record, 12, (uint32_t) box.right);
+                put_u16(text_record, 14, (uint32_t) box.bottom);
+                at += 8U;
+            }
+            if (padded != count) {
+                text_record[at + count] = 0;
+            }
+            at += padded;
+            for (uint32_t index = 0; dx != NULL && index < count; index++) {
+                put_u16(text_record, at, (uint32_t) text_advances[index]);
+                at += 2U;
+            }
+        } else {
+            put_u16(text_record, 0, count);
+            if (padded != count) {
+                text_record[2U + count] = 0;
+            }
+            at = 2U + padded;
+            put_u16(text_record, at, (uint32_t) y);
+            put_u16(text_record, at + 2U, (uint32_t) x);
+            at += 4U;
+        }
+        *done_out = append_bytes(global, &meta->metafile, extended ? META_EXTTEXTOUT : META_TEXTOUT,
+                                 text_record, at)
+                        ? TRUE
+                        : FALSE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return true;
+}
+
+bool gdi32_metafile_dc(DWORD hdc)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    bool found = metafile_dc_of(&call, hdc) != NULL;
+
+    gui_gateway_leave(&call);
+
+    return found;
 }
 
 bool gdi32_metafile_kind(const GuiGdiObject *object)
@@ -460,7 +792,7 @@ void gdi32_metafile_refuse(const GuiCall *call, DWORD hdc)
 DWORD WINAPI g32_CreateMetaFileA(const char *lpszFile)
 {
     GuiCall call;
-    GuiGdiMetafileInfo records = {0, HEADER_SIZE, 0};
+    GuiGdiMetafileInfo records = {0, HEADER_SIZE, 0, 0};
     DWORD made = 0;
 
     if (lpszFile != NULL) {
@@ -473,11 +805,16 @@ DWORD WINAPI g32_CreateMetaFileA(const char *lpszFile)
 
     if (global != NULL &&
         global_alloc(global, GLOBAL_FLAG_MOVEABLE, BLOCK_GRANULE, &records.block) == GlobalOk) {
-        if (write_header(global, &records)) {
+        if (global_alloc(global, GLOBAL_FLAG_MOVEABLE | GLOBAL_FLAG_ZEROINIT, sizeof(MetafileState),
+                         &records.state) == GlobalOk &&
+            write_header(global, &records, 0)) {
             made =
                 gui_gdi_create_metafile(&user32_desktop()->gdi, call.context.pid, false, records);
         }
         if (made == 0) {
+            if (records.state != 0) {
+                (void) global_free(global, records.state);
+            }
             (void) global_free(global, records.block);
         }
     }
@@ -500,11 +837,16 @@ DWORD WINAPI g32_CloseMetaFile(DWORD hdc)
 
     if (meta != NULL && global != NULL) {
         GuiGdiMetafileInfo records = meta->metafile;
+        MetafileState state;
 
-        if (append(global, &records, META_EOF, NULL, 0) && write_header(global, &records)) {
+        records.state = 0;
+        if (state_read(global, meta->metafile.state, &state) &&
+            append(global, &records, META_EOF, NULL, 0) &&
+            write_header(global, &records, state.slots)) {
             made = gui_gdi_create_metafile(&user32_desktop()->gdi, call.context.pid, true, records);
         }
         if (made != 0) {
+            (void) global_free(global, meta->metafile.state);
             (void) gui_gdi_delete(&user32_desktop()->gdi, hdc, false, NULL, NULL);
         }
     }
@@ -663,7 +1005,7 @@ DWORD WINAPI g32_SetMetaFileBitsEx(DWORD nSize, const void *lpData)
     gui_gateway_enter(&call, GuiOpGdiObject);
 
     GlobalMemory *global = process_global_memory();
-    GuiGdiMetafileInfo records = {0, size, get_u32(header, 12)};
+    GuiGdiMetafileInfo records = {0, size, get_u32(header, 12), 0};
 
     if (global != NULL &&
         global_alloc(global, GLOBAL_FLAG_MOVEABLE, size, &records.block) == GlobalOk) {
@@ -758,8 +1100,186 @@ static BOOL play_blt(DWORD hdc, uint32_t address, const uint8_t *record, bool st
                     &placed, rop);
 }
 
+/*
+ * The table a metafile's objects are made into as it plays: the kernel's own
+ * for PlayMetaFile and EnumMetaFile, the program's for PlayMetaFileRecord,
+ * each slot the object's handle or 0.
+ */
+typedef struct HandleTable
+{
+    uint32_t *kernel;
+    uint32_t address;
+    uint32_t count;
+} HandleTable;
+
+static uint32_t table_get(const HandleTable *table, uint32_t index)
+{
+    uint32_t handle = 0;
+
+    if (index >= table->count) {
+        return 0;
+    }
+    if (table->kernel != NULL) {
+        return table->kernel[index];
+    }
+
+    return process_copy_in(&handle, (const void *) (uintptr_t) (table->address + 4U * index),
+                           sizeof(handle))
+               ? handle
+               : 0;
+}
+
+static bool table_set(const HandleTable *table, uint32_t index, uint32_t handle)
+{
+    if (index >= table->count) {
+        return false;
+    }
+    if (table->kernel != NULL) {
+        table->kernel[index] = handle;
+        return true;
+    }
+
+    return process_copy_out((void *) (uintptr_t) (table->address + 4U * index), &handle,
+                            sizeof(handle));
+}
+
+/* A new object goes into the lowest free slot, as the records numbered it; none free, it goes. */
+static BOOL table_put(const HandleTable *table, uint32_t handle)
+{
+    for (uint32_t index = 0; handle != 0 && index < table->count; index++) {
+        if (table_get(table, index) == 0) {
+            return table_set(table, index, handle) ? TRUE : FALSE;
+        }
+    }
+    if (handle != 0) {
+        (void) g32_DeleteObject(handle);
+    }
+
+    return FALSE;
+}
+
+/* A record's LOGFONT16 made a font of the caller's. */
+static BOOL play_font(uint32_t address, uint32_t words, const HandleTable *table)
+{
+    uint8_t small[LOGFONT16_SIZE];
+    uint8_t logfont[GUI_LOGFONT_SIZE];
+    uint32_t length = 2U * (words - 3U);
+    GuiCall call;
+
+    memset(small, 0, sizeof(small));
+    memset(logfont, 0, sizeof(logfont));
+    if (length > sizeof(small)) {
+        length = sizeof(small);
+    }
+    if (length < 18U ||
+        !process_copy_in(small, (const void *) (uintptr_t) (address + RECORD_HEAD), length)) {
+        return FALSE;
+    }
+    for (uint32_t field = 0; field < 5U; field++) {
+        put_u32(logfont, 4U * field, (uint32_t) (int32_t) (int16_t) get_u16(small, 2U * field));
+    }
+    memcpy(logfont + 20U, small + 10U, 8U);
+    memcpy(logfont + 28U, small + 18U, 31U);
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+    uint32_t made = gui_gdi_create_font(&user32_desktop()->gdi, call.context.pid, logfont);
+    gui_gateway_leave(&call);
+
+    return table_put(table, made);
+}
+
+/* A record's LOGPEN16 or solid, empty or hatched LOGBRUSH16 made an object of the caller's. */
+static BOOL play_pen_or_brush(const uint8_t *record, bool pen, const HandleTable *table)
+{
+    GuiCall call;
+    uint32_t made = 0;
+    uint32_t style = get_u16(record, RECORD_HEAD);
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+    if (pen) {
+        made = gui_gdi_create_pen(&user32_desktop()->gdi, call.context.pid, style != PS_NULL_STYLE,
+                                  get_u16(record, RECORD_HEAD + 2U),
+                                  get_u32(record, RECORD_HEAD + 6U));
+    } else if (style == BRUSH_STYLE_SOLID) {
+        made = gui_gdi_create_brush(&user32_desktop()->gdi, call.context.pid,
+                                    get_u32(record, RECORD_HEAD + 2U));
+    } else if (style == BRUSH_STYLE_NULL) {
+        made = gui_gdi_stock(GUI_STOCK_NULL_BRUSH);
+    } else if (style == BRUSH_STYLE_HATCHED) {
+        made = gui_gdi_create_hatch_brush(&user32_desktop()->gdi, call.context.pid,
+                                          get_u16(record, RECORD_HEAD + 6U),
+                                          get_u32(record, RECORD_HEAD + 2U));
+    }
+    gui_gateway_leave(&call);
+
+    return table_put(table, made);
+}
+
+/* A record's text, at its own address, drawn as ExtTextOutA draws, its advances made 32 bits. */
+static BOOL play_text(DWORD hdc, uint32_t address, uint32_t words, bool extended)
+{
+    uint8_t head[16];
+    uint32_t length = 2U * (words - 3U);
+    uint32_t parameters = address + RECORD_HEAD;
+    RECT rect = {0, 0, 0, 0};
+    uint32_t count;
+    uint32_t options = 0;
+    uint32_t string;
+    LONG x;
+    LONG y;
+    bool has_rect = false;
+    bool has_dx = false;
+
+    memset(head, 0, sizeof(head));
+    if (!process_copy_in(head, (const void *) (uintptr_t) parameters,
+                         length < sizeof(head) ? length : sizeof(head))) {
+        return FALSE;
+    }
+    if (extended) {
+        y = (int16_t) get_u16(head, 0);
+        x = (int16_t) get_u16(head, 2);
+        count = get_u16(head, 4);
+        options = get_u16(head, 6);
+        has_rect = (options & (ETO_OPAQUE | ETO_CLIPPED)) != 0;
+        if (has_rect) {
+            rect = (RECT) {(int16_t) get_u16(head, 8), (int16_t) get_u16(head, 10),
+                           (int16_t) get_u16(head, 12), (int16_t) get_u16(head, 14)};
+        }
+        string = parameters + (has_rect ? 16U : 8U);
+        has_dx = (string - parameters) + ((count + 1U) & ~1U) + 2U * count <= length;
+    } else {
+        uint8_t place[4];
+
+        count = get_u16(head, 0);
+        string = parameters + 2U;
+        if (2U + ((count + 1U) & ~1U) + 4U > length ||
+            !process_copy_in(place, (const void *) (uintptr_t) (string + ((count + 1U) & ~1U)),
+                             sizeof(place))) {
+            return FALSE;
+        }
+        y = (int16_t) get_u16(place, 0);
+        x = (int16_t) get_u16(place, 2);
+    }
+    if (count > TEXT_RECORD_MOST || (string - parameters) + count > length) {
+        return FALSE;
+    }
+    for (uint32_t index = 0; has_dx && index < count; index++) {
+        uint8_t word[2];
+
+        if (!process_copy_in(
+                word, (const void *) (uintptr_t) (string + ((count + 1U) & ~1U) + 2U * index),
+                sizeof(word))) {
+            return FALSE;
+        }
+        text_advances[index] = (int16_t) get_u16(word, 0);
+    }
+
+    return gdi32_text_out_from(hdc, x, y, options, has_rect ? &rect : NULL, string, count,
+                               has_dx ? text_advances : NULL);
+}
+
 /* The record at @p address played on @p hdc: FALSE for one not known here, or broken. */
-static BOOL play(DWORD hdc, uint32_t address)
+static BOOL play(DWORD hdc, uint32_t address, const HandleTable *table)
 {
     uint8_t record[RECORD_HEAD + 2U * RECORD_MOST_PARAMETERS];
 
@@ -810,6 +1330,60 @@ static BOOL play(DWORD hdc, uint32_t address)
                               parameter(record, 8), parameter(record, 7), rop);
         }
         return words > DIBSTRETCHBLT_BARE_WORDS ? play_blt(hdc, address, record, true, rop) : FALSE;
+    case META_SETBKMODE:
+        (void) g32_SetBkMode(hdc, parameter(record, 0));
+        return TRUE;
+    case META_SETBKCOLOR:
+        (void) g32_SetBkColor(hdc, get_u32(record, RECORD_HEAD));
+        return TRUE;
+    case META_SETTEXTCOLOR:
+        (void) g32_SetTextColor(hdc, get_u32(record, RECORD_HEAD));
+        return TRUE;
+    case META_SETTEXTALIGN:
+        (void) g32_SetTextAlign(hdc, get_u16(record, RECORD_HEAD));
+        return TRUE;
+    case META_SAVEDC:
+        return g32_SaveDC(hdc) != 0 ? TRUE : FALSE;
+    case META_RESTOREDC:
+        return g32_RestoreDC(hdc, parameter(record, 0));
+    case META_INTERSECTCLIPRECT:
+        return g32_IntersectClipRect(hdc, parameter(record, 3), parameter(record, 2),
+                                     parameter(record, 1), parameter(record, 0)) != 0
+                   ? TRUE
+                   : FALSE;
+    case META_EXCLUDECLIPRECT:
+        return g32_ExcludeClipRect(hdc, parameter(record, 3), parameter(record, 2),
+                                   parameter(record, 1), parameter(record, 0)) != 0
+                   ? TRUE
+                   : FALSE;
+    case META_SCALEWINDOWEXT:
+        return g32_ScaleWindowExtEx(hdc, parameter(record, 3), parameter(record, 2),
+                                    parameter(record, 1), parameter(record, 0), NULL);
+    case META_CREATEFONTINDIRECT:
+        return play_font(address, words, table);
+    case META_CREATEPENINDIRECT:
+        return play_pen_or_brush(record, true, table);
+    case META_CREATEBRUSHINDIRECT:
+        return play_pen_or_brush(record, false, table);
+    case META_SELECTOBJECT: {
+        uint32_t object = table_get(table, get_u16(record, RECORD_HEAD));
+
+        return object != 0 && g32_SelectObject(hdc, object) != 0 ? TRUE : FALSE;
+    }
+    case META_DELETEOBJECT: {
+        uint32_t slot = get_u16(record, RECORD_HEAD);
+        uint32_t object = table_get(table, slot);
+
+        if (object != 0) {
+            (void) g32_DeleteObject(object);
+            (void) table_set(table, slot, 0);
+        }
+        return TRUE;
+    }
+    case META_TEXTOUT:
+        return play_text(hdc, address, words, false);
+    case META_EXTTEXTOUT:
+        return play_text(hdc, address, words, true);
     default:
         return FALSE;
     }
@@ -834,9 +1408,59 @@ static uint32_t record_at(uint32_t pointer, uint32_t offset, uint32_t size)
     return words;
 }
 
+/* The header's mtNoObjects, the slots a metafile's table needs, at most those kept here. */
+static uint32_t objects_of(uint32_t pointer)
+{
+    uint8_t header[HEADER_SIZE];
+    uint32_t count;
+
+    if (!process_copy_in(header, (const void *) (uintptr_t) pointer, sizeof(header))) {
+        return 0;
+    }
+    count = get_u16(header, 10);
+
+    return count < METAFILE_SLOTS ? count : METAFILE_SLOTS;
+}
+
+/*
+ * The DC's font, pen and brush before a metafile plays, which it gets back after (Wine's way).
+ *
+ * From Wine's PlayMetaFile (gdi32/metafile.c), changed December 2026.
+ */
+static void keep_selected(DWORD hdc, uint32_t kept[3])
+{
+    kept[0] = g32_GetCurrentObject(hdc, OBJ_FONT_TYPE);
+    kept[1] = g32_GetCurrentObject(hdc, OBJ_PEN_TYPE);
+    kept[2] = g32_GetCurrentObject(hdc, OBJ_BRUSH_TYPE);
+}
+
+/*
+ * Those selected again, then the objects the metafile made and left deleted (PROVISIONAL:
+ * Q100META).
+ *
+ * From Wine's PlayMetaFile (gdi32/metafile.c), changed December 2026.
+ */
+static void put_back(DWORD hdc, const uint32_t kept[3], const HandleTable *table)
+{
+    for (uint32_t index = 0; index < 3U; index++) {
+        if (kept[index] != 0) {
+            (void) g32_SelectObject(hdc, kept[index]);
+        }
+    }
+    for (uint32_t index = 0; index < table->count; index++) {
+        uint32_t object = table_get(table, index);
+
+        if (object != 0) {
+            (void) g32_DeleteObject(object);
+            (void) table_set(table, index, 0);
+        }
+    }
+}
+
 /*
  * Each record in turn, a record not known here passed over, as Wine plays
- * them (PROVISIONAL). The target may be any DC of the caller's, a metafile DC
+ * them (PROVISIONAL), the objects the records make held in a table of the
+ * header's size. The target may be any DC of the caller's, a metafile DC
  * included: it records what it keeps, and a blt's DIB, played through
  * StretchDIBits, ends the program there as any call it does not record.
  *
@@ -855,7 +1479,7 @@ BOOL WINAPI g32_PlayMetaFile(DWORD hdc, DWORD hmf)
     GlobalMemory *global = process_global_memory();
     bool target =
         (dc != NULL && dc->owner_tid == call.context.tid) || metafile_dc_of(&call, hdc) != NULL;
-    GuiGdiMetafileInfo records = {0, 0, 0};
+    GuiGdiMetafileInfo records = {0, 0, 0, 0};
 
     if (meta == NULL || global == NULL || !target ||
         global_lock(global, meta->metafile.block, &pointer) != GlobalOk || pointer == 0) {
@@ -866,12 +1490,18 @@ BOOL WINAPI g32_PlayMetaFile(DWORD hdc, DWORD hmf)
 
     gui_gateway_leave(&call);
 
+    uint32_t objects[METAFILE_SLOTS];
+    HandleTable table = {objects, 0, objects_of(pointer)};
+    uint32_t kept[3];
     uint32_t words;
 
+    memset(objects, 0, sizeof(objects));
+    keep_selected(hdc, kept);
     for (uint32_t offset = HEADER_SIZE; (words = record_at(pointer, offset, records.size)) != 0;
          offset += 2U * words) {
-        (void) play(hdc, pointer + offset);
+        (void) play(hdc, pointer + offset, &table);
     }
+    put_back(hdc, kept, &table);
     (void) global_unlock(global, records.block, &locked);
 
     return TRUE;
@@ -879,13 +1509,15 @@ BOOL WINAPI g32_PlayMetaFile(DWORD hdc, DWORD hmf)
 
 /*
  * The callback gets each record but the last, in the metafile's own memory,
- * with the handle table its objects would fill: none here. A 0 from it
- * stops the walk and answers FALSE; so does deleting the metafile inside it
- * (PROVISIONAL).
+ * with the handle table its objects fill, the header's mtNoObjects slots,
+ * which PlayMetaFileRecord makes objects into; what the callback leaves in
+ * it is kept for the next record, and what is left at the end deleted, as
+ * PlayMetaFile does. A 0 from it stops the walk and answers FALSE; so does
+ * deleting the metafile inside it (PROVISIONAL).
  */
 BOOL WINAPI g32_EnumMetaFile(DWORD hdc, DWORD hmf, DWORD lpMetaFunc, LONG lParam)
 {
-    static const uint32_t no_objects[1];
+    uint32_t objects[METAFILE_SLOTS];
     GuiCall call;
     uint32_t pointer = 0;
     bool locked = false;
@@ -903,19 +1535,24 @@ BOOL WINAPI g32_EnumMetaFile(DWORD hdc, DWORD hmf, DWORD lpMetaFunc, LONG lParam
     }
 
     GuiGdiMetafileInfo records = meta->metafile;
+    HandleTable table = {objects, 0, objects_of(pointer)};
+    uint32_t size = table.count != 0 ? 4U * table.count : 4U;
     bool kept = true;
     uint32_t words;
 
+    memset(objects, 0, sizeof(objects));
     for (uint32_t offset = HEADER_SIZE;
          kept && answer && (words = record_at(pointer, offset, records.size)) != 0;
          offset += 2U * words) {
-        uint32_t arguments[5] = {hdc, 0, pointer + offset, 0, (uint32_t) lParam};
+        uint32_t arguments[5] = {hdc, 0, pointer + offset, table.count, (uint32_t) lParam};
+        uint32_t address = process_call_user_payload_address(size);
         uint32_t result = 0;
 
-        if (!gui_gateway_call_procedure_with(&call, lpMetaFunc, arguments, 5, no_objects,
-                                             sizeof(no_objects), 1, &result)) {
+        if (!gui_gateway_call_procedure_with(&call, lpMetaFunc, arguments, 5, objects, size, 1,
+                                             &result)) {
             process_abort("metafile enumeration depth");
         }
+        (void) process_copy_in(objects, (const void *) (uintptr_t) address, 4U * table.count);
         meta = metafile_of(&call, hmf);
         kept = meta != NULL && meta->metafile.block == records.block;
         answer = result != 0 && kept ? TRUE : FALSE;
@@ -926,15 +1563,21 @@ BOOL WINAPI g32_EnumMetaFile(DWORD hdc, DWORD hmf, DWORD lpMetaFunc, LONG lParam
 
     gui_gateway_leave(&call);
 
+    for (uint32_t index = 0; index < table.count; index++) {
+        if (objects[index] != 0) {
+            (void) g32_DeleteObject(objects[index]);
+        }
+    }
+
     return answer;
 }
 
-/* No record kept here makes or selects an object, so the table is never read. */
+/* The program's own table holds the objects the records make and select. */
 BOOL WINAPI g32_PlayMetaFileRecord(DWORD hdc, void *lpHandletable, const void *lpMetaRecord,
                                    DWORD nHandles)
 {
-    (void) lpHandletable;
-    (void) nHandles;
+    HandleTable table = {NULL, (uint32_t) (uintptr_t) lpHandletable,
+                         lpHandletable != NULL ? nHandles : 0U};
 
-    return play(hdc, (uint32_t) (uintptr_t) lpMetaRecord);
+    return play(hdc, (uint32_t) (uintptr_t) lpMetaRecord, &table);
 }

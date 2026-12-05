@@ -205,6 +205,10 @@ DWORD WINAPI g32_SelectObject(DWORD hdc, DWORD hgdiobj)
     GuiGdiObject object;
     DWORD previous = 0;
 
+    if (gdi32_metafile_select(hdc, hgdiobj, &previous)) {
+        return previous;
+    }
+
     gui_gateway_enter(&call, GuiOpGdiObject);
 
     GuiDc *dc = gdi32_own_dc(&call, hdc);
@@ -234,6 +238,8 @@ DWORD WINAPI g32_SelectObject(DWORD hdc, DWORD hgdiobj)
 DWORD WINAPI g32_DeleteObject(DWORD hObject)
 {
     GuiCall call;
+
+    gdi32_metafile_forget(hObject);
 
     gui_gateway_enter(&call, GuiOpGdiObject);
 
@@ -285,6 +291,12 @@ DWORD WINAPI g32_SetTextColor(DWORD hdc, DWORD crColor)
 {
     GuiCall call;
     DWORD previous = CLR_INVALID;
+    const uint32_t colour[] = {crColor & 0xFFFFU, crColor >> 16};
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, META_SETTEXTCOLOR, colour, 2, &recorded)) {
+        return (DWORD) recorded;
+    }
 
     gui_gateway_enter(&call, GuiOpGdiObject);
 
@@ -304,6 +316,12 @@ DWORD WINAPI g32_SetBkMode(DWORD hdc, LONG iBkMode)
 {
     GuiCall call;
     DWORD previous = 0;
+    const uint32_t mode[] = {(uint32_t) iBkMode};
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, META_SETBKMODE, mode, 1, &recorded)) {
+        return (DWORD) recorded;
+    }
 
     gui_gateway_enter(&call, GuiOpGdiObject);
 
@@ -361,6 +379,12 @@ DWORD WINAPI g32_SetBkColor(DWORD hdc, DWORD crColor)
 {
     GuiCall call;
     DWORD previous = CLR_INVALID;
+    const uint32_t colour[] = {crColor & 0xFFFFU, crColor >> 16};
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, META_SETBKCOLOR, colour, 2, &recorded)) {
+        return (DWORD) recorded;
+    }
 
     gui_gateway_enter(&call, GuiOpGdiObject);
 

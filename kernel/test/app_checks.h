@@ -311,6 +311,11 @@
 #define APP_WORDPAD_FORMAT_INDENT 0x0020
 #define APP_WORDPAD_FORMAT_TAB 0x0040
 #define APP_WORDPAD_FORMAT_BULLET 0x0080
+#define APP_WORDPAD_EDIT_COPIED 0x0010
+#define APP_WORDPAD_EDIT_PASTED 0x0020
+#define APP_WORDPAD_EDIT_FOUND 0x0040
+#define APP_WORDPAD_EDIT_REPLACED 0x0080
+#define APP_WORDPAD_EDIT_CUT 0x0100
 
 /* gui.mspaint_start: Windows 95's Paint from C:, over our OLE DLLs (ADR-251). */
 #define APP_MSPAINT_STARTED 0x0001
@@ -1591,6 +1596,12 @@
 #define APP_GUI_COMBO_OWNER_LIST_FIELD 0x0001
 #define APP_GUI_COMBO_OWNER_EDIT_FIELD 0x0002
 #define APP_GUI_COMBO_OWNER_ROWS 0x0004
+
+/* gui.metafile_text, one bit per check the program of text on metafile DCs makes (ADR-257). */
+#define APP_GUI_META_TEXT_RECORDS 0x0001
+#define APP_GUI_META_TEXT_SLOTS 0x0002
+#define APP_GUI_META_TEXT_PLAYED 0x0004
+#define APP_GUI_META_TEXT_ENUMERATED 0x0008
 
 /* gui.loop_filters, one bit per loop the filter program saw call its filter (C1, PROVISIONAL). */
 #define APP_GUI_LOOPS_MENU 0x0001

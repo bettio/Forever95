@@ -261,6 +261,7 @@
 #define GUI_WORDPAD_FILES_SUITE "gui.wordpad_files"
 #define GUI_WORDPAD_INSERT_SUITE "gui.wordpad_insert"
 #define GUI_WORDPAD_FORMAT_SUITE "gui.wordpad_format"
+#define GUI_WORDPAD_EDIT_SUITE "gui.wordpad_edit"
 #define USER_END_SESSION_SUITE "user.end_session"
 #define GUI_SHELL_EXECUTE_SUITE "gui.shell_execute"
 #define GUI_FOLDER_KEYS_SUITE "gui.folder_keys"
@@ -404,6 +405,7 @@
 #define GUI_ITEMS_ACROSS_SUITE "gui.items_across"
 #define GUI_WALLPAPER_SUITE "gui.wallpaper"
 #define GUI_METAFILE_SUITE "gui.metafile"
+#define GUI_METAFILE_TEXT_SUITE "gui.metafile_text"
 #define GUI_GRAY_SUITE "gui.gray"
 #define GUI_HIDE_RULES_SUITE "gui.hide_rules"
 #define GUI_ARC_SUITE "gui.arc"
@@ -4882,6 +4884,21 @@ static void run_gui_wordpad_format_checks(const SuiteContext *context)
                       2, false);
 }
 
+/* WordPad's Edit menu: Copy, whose picture is a metafile of text (ADR-257), Paste, Find, Replace.
+ */
+static void run_gui_wordpad_edit_checks(const SuiteContext *context)
+{
+    static const AppCheck wordpad_checks[] = {
+        {"wordpad_started", APP_WORDPAD_STARTED},     {"edit_copied", APP_WORDPAD_EDIT_COPIED},
+        {"edit_pasted", APP_WORDPAD_EDIT_PASTED},     {"edit_found", APP_WORDPAD_EDIT_FOUND},
+        {"edit_replaced", APP_WORDPAD_EDIT_REPLACED}, {"edit_cut", APP_WORDPAD_EDIT_CUT},
+        {"wordpad_closed", APP_WORDPAD_CLOSED},
+    };
+
+    run_volume_checks(context, wordpad_checks, sizeof(wordpad_checks) / sizeof(wordpad_checks[0]),
+                      2, false);
+}
+
 /* Windows 95's Paint started from C: and closed again (ADR-251). */
 static void run_gui_mspaint_start_checks(const SuiteContext *context)
 {
@@ -9249,6 +9266,16 @@ static const StatusCheck gui_arc_checks[] = {
 
 #define GUI_ARC_CHECKS_LEN (sizeof(gui_arc_checks) / sizeof(gui_arc_checks[0]))
 
+static const StatusCheck gui_metafile_text_checks[] = {
+    {"gui_meta_text_records", APP_GUI_META_TEXT_RECORDS},
+    {"gui_meta_text_slots", APP_GUI_META_TEXT_SLOTS},
+    {"gui_meta_text_played", APP_GUI_META_TEXT_PLAYED},
+    {"gui_meta_text_enumerated", APP_GUI_META_TEXT_ENUMERATED},
+};
+
+#define GUI_METAFILE_TEXT_CHECKS_LEN                                                               \
+    (sizeof(gui_metafile_text_checks) / sizeof(gui_metafile_text_checks[0]))
+
 static const StatusCheck gui_listbox_tabs_checks[] = {
     {"gui_listbox_tabs_default", APP_GUI_LISTBOX_TABS_DEFAULT},
     {"gui_listbox_tabs_set", APP_GUI_LISTBOX_TABS_SET},
@@ -11493,6 +11520,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_wordpad_insert_checks(context);
     } else if (strcmp(name, GUI_WORDPAD_FORMAT_SUITE) == 0) {
         run_gui_wordpad_format_checks(context);
+    } else if (strcmp(name, GUI_WORDPAD_EDIT_SUITE) == 0) {
+        run_gui_wordpad_edit_checks(context);
     } else if (strcmp(name, GUI_MSPAINT_START_SUITE) == 0) {
         run_gui_mspaint_start_checks(context);
     } else if (strcmp(name, GUI_SHELL_EXECUTE_SUITE) == 0) {
@@ -11680,6 +11709,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_hide_rules_checks, GUI_HIDE_RULES_CHECKS_LEN);
     } else if (strcmp(name, GUI_ARC_SUITE) == 0) {
         run_gui_status_checks(context, gui_arc_checks, GUI_ARC_CHECKS_LEN);
+    } else if (strcmp(name, GUI_METAFILE_TEXT_SUITE) == 0) {
+        run_gui_status_checks(context, gui_metafile_text_checks, GUI_METAFILE_TEXT_CHECKS_LEN);
     } else if (strcmp(name, GUI_COMBO_OWNER_SUITE) == 0) {
         run_gui_status_checks(context, gui_combo_owner_checks, GUI_COMBO_OWNER_CHECKS_LEN);
     } else if (strcmp(name, GUI_LISTBOX_TABS_SUITE) == 0) {

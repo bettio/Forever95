@@ -693,6 +693,31 @@ static void test_metafiles(void)
                     2);
 }
 
+/* A walk of one kind of a process's objects: the metafile DCs a deleted font is looked for in. */
+static void test_next_owned(void)
+{
+    GuiGdiMetafileInfo records = {.block = 0x1234, .size = 18, .largest = 3, .state = 0x5678};
+    uint32_t cursor = 0;
+
+    gui_gdi_init(&objects);
+    uint32_t first = gui_gdi_create_metafile(&objects, PID, false, records);
+    (void) gui_gdi_create_metafile(&objects, OTHER_PID, false, records);
+    (void) gui_gdi_create_brush(&objects, PID, RED);
+    (void) gui_gdi_create_metafile(&objects, PID, true, records);
+    uint32_t second = gui_gdi_create_metafile(&objects, PID, false, records);
+
+    const GuiGdiObject *found = gui_gdi_next_owned(&objects, &cursor, GuiGdiMetafileDc, PID);
+
+    host_expect("the process's first metafile DC",
+                found != NULL && found->handle == first && found->metafile.state == 0x5678);
+    found = gui_gdi_next_owned(&objects, &cursor, GuiGdiMetafileDc, PID);
+    host_expect("then its second, past another process's, a brush and a metafile",
+                found != NULL && found->handle == second);
+    host_expect("then none", gui_gdi_next_owned(&objects, &cursor, GuiGdiMetafileDc, PID) == NULL);
+    (void) gui_gdi_release_owner(&objects, PID, NULL, NULL);
+    (void) gui_gdi_release_owner(&objects, OTHER_PID, NULL, NULL);
+}
+
 void test_gui_gdi(void)
 {
     test_stock();
@@ -711,4 +736,5 @@ void test_gui_gdi(void)
     test_brushes();
     test_memory_dc();
     test_metafiles();
+    test_next_owned();
 }

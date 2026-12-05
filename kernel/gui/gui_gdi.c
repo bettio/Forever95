@@ -658,6 +658,21 @@ uint32_t gui_gdi_release_owner(GuiGdiObjects *objects, uint32_t owner_pid, GuiGd
     return object_pool_release_owner(&objects->pool, owner_pid, release_one, &release);
 }
 
+GuiGdiObject *gui_gdi_next_owned(GuiGdiObjects *objects, uint32_t *cursor, gui_gdi_kind_t kind,
+                                 uint32_t owner_pid)
+{
+    while (*cursor < GUI_GDI_CAPACITY) {
+        uint32_t index = (*cursor)++;
+
+        if (objects->slots[index].used && objects->slots[index].owner == owner_pid &&
+            objects->storage[index].kind == kind) {
+            return &objects->storage[index];
+        }
+    }
+
+    return NULL;
+}
+
 uint32_t gui_gdi_live(const GuiGdiObjects *objects)
 {
     return object_pool_live(&objects->pool);

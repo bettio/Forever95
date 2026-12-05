@@ -32,6 +32,11 @@ LONG WINAPI g32_SaveDC(DWORD hdc)
 {
     GuiCall call;
     LONG level = 0;
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, META_SAVEDC, NULL, 0, &recorded)) {
+        return (LONG) recorded;
+    }
 
     gui_gateway_enter(&call, GuiOpGdiObject);
 
@@ -66,6 +71,11 @@ BOOL WINAPI g32_RestoreDC(DWORD hdc, LONG nSavedDC)
 {
     GuiCall call;
     BOOL restored = FALSE;
+    const uint32_t level[] = {(uint32_t) nSavedDC};
+
+    if (gdi32_metafile_record(hdc, META_RESTOREDC, level, 1, &restored)) {
+        return restored;
+    }
 
     gui_gateway_enter(&call, GuiOpGdiObject);
 
@@ -369,6 +379,13 @@ BOOL WINAPI g32_ScaleViewportExtEx(DWORD hdc, LONG Xnum, LONG Xdenom, LONG Ynum,
 BOOL WINAPI g32_ScaleWindowExtEx(DWORD hdc, LONG Xnum, LONG Xdenom, LONG Ynum, LONG Ydenom,
                                  SIZE *lpSize)
 {
+    const uint32_t scale[] = {(uint32_t) Ydenom, (uint32_t) Ynum, (uint32_t) Xdenom,
+                              (uint32_t) Xnum};
+    BOOL recorded;
+
+    if (gdi32_metafile_record(hdc, META_SCALEWINDOWEXT, scale, 4, &recorded)) {
+        return recorded;
+    }
     (void) Xnum;
     (void) Xdenom;
     (void) Ynum;

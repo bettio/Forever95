@@ -79,6 +79,25 @@ GuiDc *gdi32_own_dc(const GuiCall *call, DWORD hdc);
 #define META_PATBLT 0x061DU
 #define META_DIBBITBLT 0x0940U
 #define META_DIBSTRETCHBLT 0x0B41U
+#define META_SAVEDC 0x001EU
+#define META_SETBKCOLOR 0x0201U
+#define META_SETBKMODE 0x0102U
+#define META_SETTEXTALIGN 0x012EU
+#define META_SETTEXTCOLOR 0x0209U
+#define META_RESTOREDC 0x0127U
+#define META_SELECTOBJECT 0x012DU
+#define META_DELETEOBJECT 0x01F0U
+#define META_SCALEWINDOWEXT 0x0410U
+#define META_EXCLUDECLIPRECT 0x0415U
+#define META_INTERSECTCLIPRECT 0x0416U
+#define META_TEXTOUT 0x0521U
+#define META_EXTTEXTOUT 0x0A32U
+#define META_CREATEPENINDIRECT 0x02FAU
+#define META_CREATEFONTINDIRECT 0x02FBU
+#define META_CREATEBRUSHINDIRECT 0x02FCU
+
+/* GetDeviceCaps' TECHNOLOGY for a metafile DC. */
+#define DT_METAFILE 5U
 
 /* A BitBlt or StretchBlt as a metafile DC records it. */
 typedef struct Gdi32Blt
@@ -108,6 +127,40 @@ bool gdi32_metafile_record(DWORD hdc, uint32_t function, const uint32_t *paramet
 
 /** @brief gdi32_metafile_record for a blt, its source bitmap recorded with it */
 bool gdi32_metafile_blt(DWORD hdc, const Gdi32Blt *blt, BOOL *done_out);
+
+/**
+ * @brief SelectObject on a metafile DC of the caller's: a font, pen or brush
+ *        recorded, made first if its records have not made it yet
+ *
+ * @param[out] answer_out The call's answer when @p hdc is one
+ * @return false when @p hdc is no metafile DC, and the call goes on as usual
+ */
+bool gdi32_metafile_select(DWORD hdc, DWORD object, DWORD *answer_out);
+
+/** @brief DeleteObject's record in each metafile DC of the caller's whose records made the object
+ */
+void gdi32_metafile_forget(DWORD object);
+
+/**
+ * @brief TextOutA (@p extended false) or ExtTextOutA on a metafile DC of the
+ *        caller's, recorded with its text and advances
+ *
+ * @return false when @p hdc is no metafile DC
+ */
+bool gdi32_metafile_text(DWORD hdc, LONG x, LONG y, DWORD options, const RECT *rect,
+                         const char *string, DWORD count, const LONG *dx, bool extended,
+                         BOOL *done_out);
+
+/** @brief Whether @p hdc is a metafile DC of the caller's, for the calls that ask a DC and record
+ * nothing */
+bool gdi32_metafile_dc(DWORD hdc);
+
+/**
+ * @brief ExtTextOutA's drawing from a record: the text at a program address,
+ *        the rectangle and the advances already the kernel's
+ */
+BOOL gdi32_text_out_from(DWORD hdc, LONG x, LONG y, DWORD options, const RECT *rect,
+                         uint32_t string, uint32_t count, const LONG *dx);
 
 /** @brief DeleteDC's work on a metafile DC of the caller's, its records dropped */
 bool gdi32_metafile_delete_dc(DWORD hdc, BOOL *done_out);
