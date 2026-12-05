@@ -29,7 +29,9 @@
  *            the formats it offers, cancelled;
  *   /boxes   Page Setup, Print and Print Preview with no printer, Options,
  *            Insert Object, About and Help Topics, each answered, then Exit
- *            with a change made and its prompt.
+ *            with a change made and its prompt;
+ *   /fonts   the format bar's fonts, Windows 95's TrueType families, and
+ *            Courier New at 24 points entered there and saved.
  * It reports through its exit status (ADR-029).
  */
 
@@ -138,6 +140,7 @@ __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned
                                                  unsigned long dwExtraInfo);
 __declspec(dllimport) void *__stdcall FindWindowExA(void *hwndParent, void *hwndChildAfter,
                                                    const char *lpszClass, const char *lpszWindow);
+__declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
 __declspec(dllimport) int __stdcall GetClientRect(void *hWnd, RECT *lpRect);
 __declspec(dllimport) int __stdcall ClientToScreen(void *hWnd, POINT *lpPoint);
 __declspec(dllimport) void *__stdcall GetDC(void *hWnd);
@@ -190,6 +193,8 @@ __declspec(dllimport) int __stdcall GetDateFormatA(unsigned long Locale, unsigne
 #define LB_GETCOUNT 0x018B
 #define LB_GETTEXT 0x0189
 #define LB_GETTEXTLEN 0x018A
+#define CB_GETCOUNT 0x0146
+#define CB_SETEDITSEL 0x0142
 #define LB_SETCURSEL 0x0186
 #define GENERIC_READ 0x80000000UL
 #define FILE_SHARE_READ 0x00000001UL
@@ -218,6 +223,12 @@ __declspec(dllimport) int __stdcall GetDateFormatA(unsigned long Locale, unsigne
 #define ID_INSERT_OBJECT 57856
 #define ID_HELP_TOPICS 57666
 #define ID_APP_ABOUT 57664
+
+/* MFC's top dock bar, WordPad's format bar docked there, and its font name and size boxes. */
+#define DOCK_TOP 59419
+#define FORMAT_BAR 59396
+#define FONT_NAME 0x00A5
+#define FONT_SIZE 0x00A6
 
 /* The box our COMDLG32 answers a print with when no printer is the default, titled by its owner. */
 #define NO_PRINTER "Document - WordPad"
@@ -898,6 +909,58 @@ static void use_boxes(void)
     }
 }
 
+/*
+ * A format bar's box clicked, its text selected and replaced by typing @p
+ * text, and Enter, as a person enters a face or a size: typed, the edit's
+ * change clears the list's selection, so WordPad takes the text and not the
+ * face selected.
+ */
+static void enter_in(void *combo, const char *text)
+{
+    RECT area = {0, 0, 0, 0};
+    long x;
+    long y;
+
+    (void) GetWindowRect(combo, &area);
+    x = area.left + 8;
+    y = (area.top + area.bottom) / 2;
+    pointer_to(x, y, 0);
+    pointer_to(x, y, MOUSEEVENTF_LEFTDOWN);
+    pointer_to(x, y, MOUSEEVENTF_LEFTUP);
+    (void) SendMessageA(combo, CB_SETEDITSEL, 0, (long) 0xFFFF0000UL);
+    type(text);
+    key(VK_RETURN);
+    pump(SETTLE_MS);
+}
+
+/*
+ * /fonts: the format bar lists the faces that are not raster fonts, here
+ * Windows 95's three TrueType families, drawn with raster faces standing in
+ * for them (ADR-256, STAND-IN until TrueType); Courier New at 24 points
+ * entered there is the face and the size the RTF keeps.
+ */
+static void use_fonts(void)
+{
+    void *bar = GetDlgItem(GetDlgItem(wordpad, DOCK_TOP), FORMAT_BAR);
+    void *names = bar != 0 ? GetDlgItem(bar, FONT_NAME) : 0;
+    void *sizes = bar != 0 ? GetDlgItem(bar, FONT_SIZE) : 0;
+
+    if (names != 0 && SendMessageA(names, CB_GETCOUNT, 0, 0) == 3) {
+        checks |= APP_WORDPAD_FONTS_LISTED;
+    }
+    if (names == 0 || sizes == 0) {
+        return;
+    }
+    enter_in(names, "Courier New");
+    enter_in(sizes, "24");
+    type("Mono");
+    if (text_is("Mono", TEXT_MS) && save_as("C:\\FONTS.RTF", -1) &&
+        title_is("Fonts - WordPad", TEXT_MS) && read_file("C:\\FONTS.RTF") &&
+        file_holds("Courier New;", 0) && file_holds("\\fs48", 1)) {
+        checks |= APP_WORDPAD_FONTS_SAVED;
+    }
+}
+
 /* WordPad up from its folder on C:, untitled, its view a RICHEDIT window. */
 static int start(PROCESS_INFORMATION *started)
 {
@@ -971,6 +1034,8 @@ void mainCRTStartup(void)
         use_paste();
     } else if (role_is("/boxes")) {
         use_boxes();
+    } else if (role_is("/fonts")) {
+        use_fonts();
     } else {
         pump(SETTLE_MS);
     }

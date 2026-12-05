@@ -542,7 +542,8 @@ static int __stdcall stop_at_first(const ENUMLOGFONTA *font, const TEXTMETRICA *
 
 /*
  * One callback a face, then one a size of MS Sans Serif, 13, 16 and 20 first
- * (six faces and three sizes here, eight and six in Windows 95's own); a
+ * (six faces and three sizes here, eight and six in Windows 95's own, each
+ * followed by the three stand-ins for Windows 95's TrueType families); a
  * callback's 0 stops it.
  */
 static unsigned long check_enum(void)
@@ -563,7 +564,7 @@ static unsigned long check_enum(void)
     families = 0;
     CALL(answer[2] = EnumFontFamiliesA(dc, 0, stop_at_first, 0));
 
-    return answer[0] == 1 && all == (windows_faces ? 8 : 6) && face_ok && answer[1] == 1 &&
+    return answer[0] == 1 && all == (windows_faces ? 11 : 9) && face_ok && answer[1] == 1 &&
                    sans_sizes == (windows_faces ? 6 : 3) && sizes_ok && answer[2] == 0 &&
                    families == 1
                ? APP_GUI_FONTS_ENUM

@@ -91,6 +91,18 @@ const char *gui_font_substitute(const char *face);
 
 GfxFace gui_font_choose(const GfxFont *fonts, uint32_t count, const GuiFontRequest *request);
 
+/*
+ * The stand-ins for Windows 95's TrueType families (STAND-IN until
+ * TrueType): how many, each one's name and the pitch and family it is
+ * enumerated with, the strike it is described by, and the stand-in a
+ * requested face names (its own spelling), or NULL.
+ */
+uint32_t gui_font_stand_in_count(void);
+const char *gui_font_stand_in_name(uint32_t index);
+uint8_t gui_font_stand_in_family(uint32_t index);
+const GfxFont *gui_font_stand_in_strike(const GfxFont *fonts, uint32_t count, uint32_t index);
+const char *gui_font_stand_in_of(const char *face);
+
 /**
  * @brief GetTextMetricsA's answer for a face chosen for @p request
  */

@@ -8476,6 +8476,36 @@ if(FOREVER95_GUI)
                 "FAIL_REASON:"
                 "PANIC:"
                 "USER_EXCEPTION:")
+
+        # The format bar's fonts: Windows 95's three TrueType families, drawn with
+        # raster stand-ins until TrueType is drawn here, and Courier New at 24
+        # points entered there and saved as RTF.
+        forever95_add_qemu_test(
+            NAME gui.wordpad_fonts
+            APP "${gui_wordpad_use_fixture}"
+            ARGS "/fonts"
+            SYSTEM c_drive
+            LIBRARIES "${wordpad_disk}"
+            TIMEOUT 300
+            LABELS "gui;wordpad;ole;local;component"
+            EXPECT
+                "TEST_BEGIN: gui.wordpad_fonts"
+                "CHECK: wordpad_started PASS"
+                "CHECK: fonts_listed PASS"
+                "CHECK: fonts_saved PASS"
+                "CHECK: wordpad_closed PASS"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "DLL_STUB:"
+                "K32_UNIMPLEMENTED:"
+                "FAIL_REASON:"
+                "PANIC:"
+                "USER_EXCEPTION:")
     endif()
 
     # Init starts SHELL.EXE as its shell; Shut Down..., chosen from its Start
@@ -10564,20 +10594,21 @@ if(FOREVER95_GUI)
     # boxes, which found the reference machine's printer where this machine has
     # none (Q86BARE and Q99BARE2 hold PrintDlgA and PageSetupDlgA without one).
     # Replaced, as the reference machine's own: its drives D: and E: and its
-    # network, whose Network... button the old box adds; its TrueType faces, MS
-    # Serif, Modern and MS Sans Serif's sizes past 12, which our font table has
-    # not; the registry and Recent of a machine that had been used. Left out:
-    # the lists' items drawn and told deleted where the lists differ so, and
-    # one family told deleted as the Font box fills its list there, which ours
+    # network, whose Network... button the old box adds; its TrueType faces
+    # other than the three raster faces stand in for until TrueType, MS Serif,
+    # Modern and MS Sans Serif's sizes past 12, which our font table has not;
+    # the registry and Recent of a machine that had been used. Left out: the
+    # lists' items drawn and told deleted where the lists differ so, and one
+    # family told deleted as the Font box fills its list there, which ours
     # never does; the styles' items' fonts, which a program cannot read there
     # and can here, in its own heap; the old box's WM_GETFONT as it measures
     # its first row, which the 16-bit box asks once a Windows session (run 9's
     # first box was this one; Q93OPEN's boxes, later in theirs, ask nothing).
     # Masked: the timer ticks, the pictures and the times.
     if(FOREVER95_WIN95_FONTS)
-        set(q86risk_fonts "|cbn|f=r40|id=1136|n=14|sel=6|" "|cbn|f=r40|id=1136|n=8|sel=2|")
+        set(q86risk_fonts "|cbn|f=r40|id=1136|n=14|sel=6|" "|cbn|f=r40|id=1136|n=11|sel=4|")
     else()
-        set(q86risk_fonts "|cbn|f=r40|id=1136|n=14|sel=6|" "|cbn|f=r40|id=1136|n=6|sel=2|"
+        set(q86risk_fonts "|cbn|f=r40|id=1136|n=14|sel=6|" "|cbn|f=r40|id=1136|n=9|sel=4|"
                           "|cbn|f=r40|id=1138|n=6|" "|cbn|f=r40|id=1138|n=3|")
     endif()
     forever95_add_w95t_test(Q86RISK
@@ -10659,13 +10690,12 @@ if(FOREVER95_GUI)
     # ChooseColorA and ChooseFontA (Q99COLOR, Q99CDLG2.EXE /colors): the basic
     # colours' focus moved by the arrows, Define Custom Colors, the numbers
     # typed and Add to Custom Colors; a font chosen, CF_LIMITSIZE's sizes and
-    # its refusal, CF_TTONLY and CF_FIXEDPITCHONLY. Replaced: the reference
-    # machine's TrueType faces, which our font table has not, so that the Arial
-    # asked for is not found and MS Sans Serif stays, and the lists hold what
-    # the table has; the size refusal's words, ours in every build; the
-    # registry and Recent of a machine that had been used. Masked: the stack
-    # address COLOROKSTRING names, the probe's timer ticks, the pictures and
-    # the times.
+    # its refusal, CF_TTONLY and CF_FIXEDPITCHONLY. Replaced: CF_TTONLY's list,
+    # the reference machine's six TrueType faces where ours has the three that
+    # raster faces stand in for until TrueType (the faces themselves left out);
+    # the size refusal's words, ours in every build; the registry and Recent of
+    # a machine that had been used. Masked: the stack address COLOROKSTRING
+    # names, the probe's timer ticks, the pictures and the times.
     set(q99color_words
         "|n=37|t0=Size must be between 8 a" "|n=40|t0=A size must be from 8 to"
         "|p=1|t1=nd 12 points." "|p=1|t1= 12 points only.")
@@ -10677,18 +10707,7 @@ if(FOREVER95_GUI)
         REPLACE "Q99COLOR|recent|n=1|over=0" "Q99COLOR|recent|n=0|over=0"
                 "|regw|when=before|xs=13|xv=2|ss=6|rv=2" "|regw|when=before|xs=-1|xv=-1|ss=-1|rv=-1"
                 "|regw|when=after|xs=13|xv=2|ss=6|rv=2" "|regw|when=after|xs=-1|xv=-1|ss=-1|rv=-1"
-                "|cbs|f=c3|id=1136|t=Arial|r=0|now=Arial" "|cbs|f=c3|id=1136|t=Arial|r=-1|now=MS Sans Serif"
-                "|cbs|f=c3|id=1138|t=12|r=4|now=12" "|cbs|f=c3|id=1138|t=12|r=2|now=12"
-                "|fnts|f=c3|fa=Arial|" "|fnts|f=c3|fa=MS Sans Serif|"
-                "|cs=0|face=Arial" "|cs=0|face=MS Sans Serif"
-                "|ft=0x00002104|fl=0x20000149" "|ft=0x00002101|fl=0x20000149"
-                "|kcf2|f=c3|face=Arial|" "|kcf2|f=c3|face=MS Sans Serif|"
-                "|cbn|f=c5|id=1136|n=6|" "|cbn|f=c5|id=1136|n=0|"
-                "|cbn|f=c6|id=1136|n=4|" "|cbn|f=c6|id=1136|n=3|"
-                "|cbi|f=c6|id=1136|i=2|d=0x00002001|len=8|n=8|t0=Fixedsys"
-                "|cbi|f=c6|id=1136|i=1|d=0x00002001|len=8|n=8|t0=Fixedsys"
-                "|cbi|f=c6|id=1136|i=3|d=0x00002001|len=8|n=8|t0=Terminal"
-                "|cbi|f=c6|id=1136|i=2|d=0x00002001|len=8|n=8|t0=Terminal"
+                "|cbn|f=c5|id=1136|n=6|" "|cbn|f=c5|id=1136|n=3|"
                 ${q99color_words}
         MASK "(\\|(hk|hki|hkn|hkx|hky|hkr|hkt|fr|own)\\|c=[a-z0-9]+\\|i=)[0-9]+" "\\1*"
              "(\\|m=NCACTIVATE\\|w=[01]\\|l=)[0-9]+" "\\1*"
@@ -11167,16 +11186,18 @@ if(FOREVER95_GUI)
         "\\|(dlg|dlgfont)\\|f=Q35D5\\|")
     if(FOREVER95_WIN95_FONTS)
         # A local assets build has Windows 95's own raster faces: every line
-        # of theirs is held, and the Arial block is MS Serif 8's.
+        # of theirs is held, but the Arial block is MS Sans Serif 8's, the face
+        # standing in for Arial until TrueType, so that one's inked lines go
+        # with it.
         list(APPEND q35font_skip
             "\\|(tm|ext)\\|f=(10|11),((0|8|10|13|20|24|-11|-16),700|-21,[47]00)\\|"
             "\\|fam\\|face=(Modern|Marlett|Arial|Courier New|Times New Roman|Wingdings)\\|"
             "\\|fam\\|face=Symbol\\|type=4\\|" "\\|fsize\\|face=Symbol\\|th=39\\|"
             "\\|ink\\|f=([rbx]_HI|r_lI)\\|box=2,5," "\\|ink\\|f=[rus]_Hg\\|box=2,5,1[45],15\\|"
-            "\\|ink\\|f=i_lI\\|box=3,5,9,13\\|" "\\|bold\\|f=heavy\\|n=(68|73)\\|"
-            "\\|ink\\|f=r_HI\\|box=3,4,14,13\\|" "\\|ink\\|f=[bx]_HI\\|box=3,4,16,13\\|"
-            "\\|ink\\|f=r_lI\\|box=2,4,8,13\\|" "\\|ink\\|f=i_lI\\|box=4,4,13,13\\|"
-            "\\|ink\\|f=[rus]_Hg\\|box=[23],4,15,15\\|")
+            "\\|ink\\|f=i_lI\\|box=3,5,9,13\\|" "\\|bold\\|f=heavy\\|n=(57|68|73)\\|"
+            "\\|ink\\|f=r_HI\\|box=3,4,12,13\\|" "\\|ink\\|f=[bx]_HI\\|box=3,4,14,13\\|"
+            "\\|ink\\|f=r_lI\\|box=3,4,6,13\\|" "\\|ink\\|f=i_lI\\|box=4,4,11,13\\|"
+            "\\|ink\\|f=r_Hg\\|box=3,4,16,15\\|" "\\|ink\\|f=[us]_Hg\\|box=2,4,16,15\\|")
     else()
         # The committed faces are Wine's copies of Windows 95's System,
         # Fixedsys, MS Sans Serif 13, 16 and 20, Courier 13 and Small Fonts

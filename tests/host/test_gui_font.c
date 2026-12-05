@@ -268,6 +268,59 @@ static void test_substitutes(void)
                     face.scale == 1);
 }
 
+static const char *chosen_face(const GfxFont *table, uint32_t count, const char *asked)
+{
+    GuiFontRequest request;
+
+    memset(&request, 0, sizeof(request));
+    request.height = -13;
+    request.weight = 400;
+    snprintf(request.face, sizeof(request.face), "%s", asked);
+
+    return gui_font_choose(table, count, &request).font->face;
+}
+
+/*
+ * Windows 95's TrueType families stand in as the raster faces nearest in
+ * kind (STAND-IN until TrueType): Arial as MS Sans Serif, Courier New as
+ * Courier, Times New Roman as MS Serif, or MS Sans Serif where a table has
+ * no MS Serif, as the committed one has not; the substitutes lead to them.
+ */
+static void test_stand_ins(void)
+{
+    static GfxFont without_serif[FONTS_MAX];
+    uint32_t kept = 0;
+
+    host_expect_u32("three families", gui_font_stand_in_count(), 3);
+    host_expect("Arial is MS Sans Serif",
+                strcmp(chosen_face(fonts, font_count, "Arial"), "MS Sans Serif") == 0);
+    host_expect("Courier New is Courier, in any case",
+                strcmp(chosen_face(fonts, font_count, "courier new"), "Courier") == 0);
+    host_expect("Times New Roman is MS Serif",
+                strcmp(chosen_face(fonts, font_count, "Times New Roman"), "MS Serif") == 0);
+    host_expect("Times leads there",
+                strcmp(chosen_face(fonts, font_count, "Times"), "MS Serif") == 0);
+    host_expect("Helvetica leads to Arial's",
+                strcmp(chosen_face(fonts, font_count, "Helvetica"), "MS Sans Serif") == 0);
+    host_expect("a stand-in's own spelling",
+                strcmp(gui_font_stand_in_of("TIMES NEW ROMAN"), "Times New Roman") == 0 &&
+                    gui_font_stand_in_of("MS Serif") == NULL);
+    host_expect("each described by its face's first strike",
+                strcmp(gui_font_stand_in_strike(fonts, font_count, 1)->face, "Courier") == 0 &&
+                    gui_font_stand_in_strike(fonts, font_count, 3) == NULL &&
+                    gui_font_stand_in_family(2) == 0x12);
+
+    for (uint32_t index = 0; index < font_count; index++) {
+        if (strcmp(fonts[index].face, "MS Serif") != 0) {
+            without_serif[kept++] = fonts[index];
+        }
+    }
+    host_expect(
+        "with no MS Serif, Times New Roman is MS Sans Serif",
+        strcmp(chosen_face(without_serif, kept, "Times New Roman"), "MS Sans Serif") == 0 &&
+            strcmp(gui_font_stand_in_strike(without_serif, kept, 2)->face, "MS Sans Serif") == 0);
+}
+
 void test_gui_font(void)
 {
     host_expect("the Q35FONT trace can be read", load_trace());
@@ -275,4 +328,5 @@ void test_gui_font(void)
     host_expect_u32("Windows 95's raster strikes", font_count, 41);
     test_matrix();
     test_substitutes();
+    test_stand_ins();
 }

@@ -86,8 +86,98 @@ const char *gui_font_substitute(const char *face)
     return face;
 }
 
+/*
+ * STAND-IN until TrueType: Windows 95's three TrueType families, which
+ * programs name and WordPad lists only for a face that is not raster, drawn
+ * with the raster face nearest in kind that the table has, the first of its
+ * two present, scaled by whole steps as any face is. Each is enumerated with
+ * the pitch and family Windows 95 gives the family.
+ */
+typedef struct
+{
+    const char *name;
+    uint8_t pitch_and_family;
+    const char *faces[2];
+} StandIn;
+
+/* clang-format off: one family to a line. */
+static const StandIn STAND_INS[] = {
+    {"Arial", 0x22, {"MS Sans Serif", "MS Sans Serif"}},
+    {"Courier New", 0x31, {"Courier", "MS Sans Serif"}},
+    {"Times New Roman", 0x12, {"MS Serif", "MS Sans Serif"}},
+};
+/* clang-format on */
+
+#define STAND_IN_COUNT (sizeof(STAND_INS) / sizeof(STAND_INS[0]))
+
+uint32_t gui_font_stand_in_count(void)
+{
+    return STAND_IN_COUNT;
+}
+
+const char *gui_font_stand_in_name(uint32_t index)
+{
+    return index < STAND_IN_COUNT ? STAND_INS[index].name : NULL;
+}
+
+uint8_t gui_font_stand_in_family(uint32_t index)
+{
+    return index < STAND_IN_COUNT ? STAND_INS[index].pitch_and_family : 0;
+}
+
+static const GfxFont *first_of(const GfxFont *fonts, uint32_t count, const char *face)
+{
+    for (uint32_t index = 0; index < count; index++) {
+        if (same_face(fonts[index].face, face)) {
+            return &fonts[index];
+        }
+    }
+
+    return NULL;
+}
+
+const GfxFont *gui_font_stand_in_strike(const GfxFont *fonts, uint32_t count, uint32_t index)
+{
+    const GfxFont *found = NULL;
+
+    for (uint32_t face = 0; index < STAND_IN_COUNT && face < 2U && found == NULL; face++) {
+        found = first_of(fonts, count, STAND_INS[index].faces[face]);
+    }
+
+    return found;
+}
+
+const char *gui_font_stand_in_of(const char *face)
+{
+    for (uint32_t index = 0; index < STAND_IN_COUNT; index++) {
+        if (same_face(face, STAND_INS[index].name)) {
+            return STAND_INS[index].name;
+        }
+    }
+
+    return NULL;
+}
+
+/* The face the mapper looks for: a substitute's, and a stand-in's face for its family. */
+static const char *wanted_face(const GfxFont *fonts, uint32_t count, const char *requested)
+{
+    const char *face = gui_font_substitute(requested);
+
+    for (uint32_t index = 0; index < STAND_IN_COUNT; index++) {
+        const GfxFont *strike = same_face(face, STAND_INS[index].name)
+                                    ? gui_font_stand_in_strike(fonts, count, index)
+                                    : NULL;
+
+        if (strike != NULL) {
+            return strike->face;
+        }
+    }
+
+    return face;
+}
+
 static uint32_t penalty(const GfxFont *font, int32_t scale, const GuiFontRequest *request,
-                        bool *allowed)
+                        const char *wanted, bool *allowed)
 {
     int32_t character = (int32_t) font->height - (int32_t) font->internal_leading;
     int32_t target = request->height > 0   ? request->height
@@ -120,7 +210,7 @@ static uint32_t penalty(const GfxFont *font, int32_t scale, const GuiFontRequest
         total += (uint32_t) (wide < 0 ? -wide : wide) * PENALTY_WIDTH;
     }
 
-    bool named = same_face(font->face, gui_font_substitute(request->face));
+    bool named = same_face(font->face, wanted);
 
     if (!named) {
         total += PENALTY_FACE;
@@ -139,11 +229,12 @@ GfxFace gui_font_choose(const GfxFont *fonts, uint32_t count, const GuiFontReque
     const GfxFont *best = NULL;
     uint32_t best_penalty = 0;
     int32_t best_scale = 1;
+    const char *wanted = wanted_face(fonts, count, request->face);
 
     for (uint32_t index = 0; index < count; index++) {
         for (int32_t scale = 1; scale <= SCALE_MAX; scale++) {
             bool allowed;
-            uint32_t cost = penalty(&fonts[index], scale, request, &allowed);
+            uint32_t cost = penalty(&fonts[index], scale, request, wanted, &allowed);
 
             /* Strictly lower: on a tie the less scaled, then the first loaded, stays. */
             if (allowed && (best == NULL || cost < best_penalty ||

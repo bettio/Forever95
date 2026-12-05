@@ -455,16 +455,22 @@ LONG WINAPI g32_GetTextFaceA(DWORD hdc, LONG nCount, char *lpFaceName)
     if (dc != NULL) {
         GfxFace face;
 
-        gdi32_dc_face(dc, &face, NULL);
+        GuiFontRequest request;
 
-        uint32_t length = (uint32_t) strlen(face.font->face);
+        gdi32_dc_face(dc, &face, &request);
+
+        /* A stand-in answers its own name, as the TrueType face would (STAND-IN until TrueType). */
+        const char *name = gui_font_stand_in_of(request.face) != NULL
+                               ? gui_font_stand_in_of(request.face)
+                               : face.font->face;
+        uint32_t length = (uint32_t) strlen(name);
 
         if (lpFaceName == NULL) {
             answer = (LONG) length + 1;
         } else if (nCount > 0) {
             uint32_t copied = (uint32_t) nCount - 1U < length ? (uint32_t) nCount - 1U : length;
 
-            memcpy(text, face.font->face, copied);
+            memcpy(text, name, copied);
             text[copied] = '\0';
             answer = process_copy_out(lpFaceName, text, copied + 1U) ? (LONG) copied + 1 : 0;
         }
@@ -723,6 +729,13 @@ BOOL WINAPI g32_TranslateCharsetInfo(DWORD *lpSrc, void *lpCs, DWORD dwFlags)
 #define ENUM_LOGFONT_SIZE 156U
 #define NEW_TEXT_METRIC_SIZE 72U
 #define RASTER_FONTTYPE 1U
+#define TRUETYPE_FONTTYPE 4U
+#define OUT_STROKE_PRECIS 3U
+#define CLIP_STROKE_PRECIS 2U
+#define DRAFT_QUALITY 1U
+#define TMPF_FIXED_PITCH 1U
+#define TMPF_VECTOR 2U
+#define TMPF_TRUETYPE 4U
 #define FIXED_PITCH 1U
 #define VARIABLE_PITCH 2U
 #define NTM_REGULAR 0x40U
@@ -783,6 +796,49 @@ static void describe_strike(const GfxFont *font)
     tm[52] = metrics.charset;
     put_s32(tm, 56, NTM_REGULAR);
     put_s32(tm, 64, metrics.height);
+}
+
+/*
+ * A stand-in for one of Windows 95's TrueType families, described by the
+ * strike it is drawn with under its own name and family, with the precisions
+ * and quality Windows 95 enumerates a TrueType face with and its metric's
+ * TrueType bits (STAND-IN until TrueType; PROVISIONAL: Q100GDI). Its LOGFONTA
+ * keeps the strike's height; selected, it measures as that raster face.
+ */
+static void describe_stand_in(uint32_t index, const GfxFont *strike)
+{
+    const char *name = gui_font_stand_in_name(index);
+    uint32_t length = (uint32_t) strlen(name);
+    uint8_t family = gui_font_stand_in_family(index);
+
+    describe_strike(strike);
+    memset(enum_payload + 28, 0, 32);
+    memset(enum_payload + 60, 0, 64);
+    memcpy(enum_payload + 28, name, length);
+    memcpy(enum_payload + 60, name, length);
+    enum_payload[24] = OUT_STROKE_PRECIS;
+    enum_payload[25] = CLIP_STROKE_PRECIS;
+    enum_payload[26] = DRAFT_QUALITY;
+    enum_payload[27] = family;
+    enum_payload[ENUM_LOGFONT_SIZE + 51] =
+        (uint8_t) ((family & 0xF0U) | TMPF_TRUETYPE | TMPF_VECTOR |
+                   ((family & 3U) == VARIABLE_PITCH ? TMPF_FIXED_PITCH : 0U));
+}
+
+static bool name_is(const char *name, const char *family)
+{
+    for (uint32_t at = 0;; at++) {
+        char one = name[at];
+        char other = family[at];
+
+        if ((one >= 'a' && one <= 'z' ? one - 'a' + 'A' : one) !=
+            (other >= 'a' && other <= 'z' ? other - 'a' + 'A' : other)) {
+            return false;
+        }
+        if (one == '\0') {
+            return true;
+        }
+    }
 }
 
 static bool face_is(const GfxFont *font, const char *family)
@@ -851,6 +907,27 @@ LONG WINAPI g32_EnumFontFamiliesA(DWORD hdc, const char *lpszFamily, DWORD lpEnu
             break;
         }
     }
+    /* After the raster faces, the stand-ins for Windows 95's TrueType families (STAND-IN until
+     * TrueType). */
+    for (uint32_t index = 0; answer != 0 && index < gui_font_stand_in_count(); index++) {
+        const GfxFont *strike = gui_font_stand_in_strike(gfx_font_at(0), gfx_font_count(), index);
+
+        if (strike == NULL || (named && !name_is(gui_font_stand_in_name(index), family))) {
+            continue;
+        }
+
+        uint32_t address = process_call_user_payload_address(sizeof(enum_payload));
+        uint32_t arguments[4] = {0, address + ENUM_LOGFONT_SIZE, TRUETYPE_FONTTYPE,
+                                 (uint32_t) lParam};
+        uint32_t result = 0;
+
+        describe_stand_in(index, strike);
+        if (!gui_gateway_call_back(&call, lpEnumFontFamProc, arguments, enum_payload,
+                                   sizeof(enum_payload), 0, NULL, &result)) {
+            process_abort("font enumeration depth");
+        }
+        answer = (LONG) result;
+    }
 
     gui_gateway_leave(&call);
 
@@ -864,6 +941,7 @@ LONG WINAPI g32_EnumFontFamiliesA(DWORD hdc, const char *lpszFamily, DWORD lpEnu
 #define DEFAULT_CHARSET 1U
 #define OEM_CHARSET 255U
 #define SYMBOL_CHARSET 2U
+#define ANSI_CHARSET_VALUE 0U
 
 static uint8_t enum_ex_payload[ENUM_LOGFONT_EX_SIZE + NEW_TEXT_METRIC_EX_SIZE];
 
@@ -943,6 +1021,33 @@ LONG WINAPI g32_EnumFontFamiliesExA(DWORD hdc, const void *lpLogfont, DWORD lpEn
         if (result == 0) {
             break;
         }
+    }
+    /* The stand-ins, ANSI faces, after the raster ones (STAND-IN until TrueType). */
+    for (uint32_t index = 0; answer != 0 && index < gui_font_stand_in_count() &&
+                             (charset == DEFAULT_CHARSET || charset == ANSI_CHARSET_VALUE);
+         index++) {
+        const GfxFont *strike = gui_font_stand_in_strike(gfx_font_at(0), gfx_font_count(), index);
+
+        if (strike == NULL || (named && !name_is(gui_font_stand_in_name(index), family))) {
+            continue;
+        }
+
+        uint32_t address = process_call_user_payload_address(sizeof(enum_ex_payload));
+        uint32_t arguments[4] = {0, address + ENUM_LOGFONT_EX_SIZE, TRUETYPE_FONTTYPE,
+                                 (uint32_t) lParam};
+        uint32_t result = 0;
+
+        describe_stand_in(index, strike);
+        memset(enum_ex_payload, 0, sizeof(enum_ex_payload));
+        memcpy(enum_ex_payload, enum_payload, ENUM_LOGFONT_SIZE);
+        memcpy(enum_ex_payload + ENUM_SCRIPT_OFFSET, "Western", 7);
+        memcpy(enum_ex_payload + ENUM_LOGFONT_EX_SIZE, enum_payload + ENUM_LOGFONT_SIZE,
+               NEW_TEXT_METRIC_SIZE);
+        if (!gui_gateway_call_back(&call, lpEnumFontFamExProc, arguments, enum_ex_payload,
+                                   sizeof(enum_ex_payload), 0, NULL, &result)) {
+            process_abort("font enumeration depth");
+        }
+        answer = (LONG) result;
     }
 
     gui_gateway_leave(&call);

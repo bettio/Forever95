@@ -266,6 +266,7 @@
 #define GUI_WORDPAD_DRAG_SUITE "gui.wordpad_drag"
 #define GUI_WORDPAD_PASTE_SUITE "gui.wordpad_paste"
 #define GUI_WORDPAD_BOXES_SUITE "gui.wordpad_boxes"
+#define GUI_WORDPAD_FONTS_SUITE "gui.wordpad_fonts"
 #define USER_END_SESSION_SUITE "user.end_session"
 #define GUI_SHELL_EXECUTE_SUITE "gui.shell_execute"
 #define GUI_FOLDER_KEYS_SUITE "gui.folder_keys"
@@ -4956,6 +4957,20 @@ static void run_gui_wordpad_boxes_checks(const SuiteContext *context)
         {"boxes_insert_object", APP_WORDPAD_BOXES_INSERT_OBJECT},
         {"boxes_about_help", APP_WORDPAD_BOXES_ABOUT_HELP},
         {"boxes_exit", APP_WORDPAD_BOXES_EXIT},
+        {"wordpad_closed", APP_WORDPAD_CLOSED},
+    };
+
+    run_volume_checks(context, wordpad_checks, sizeof(wordpad_checks) / sizeof(wordpad_checks[0]),
+                      2, false);
+}
+
+/* WordPad's format bar's TrueType stand-ins, and one entered there and saved (ADR-256). */
+static void run_gui_wordpad_fonts_checks(const SuiteContext *context)
+{
+    static const AppCheck wordpad_checks[] = {
+        {"wordpad_started", APP_WORDPAD_STARTED},
+        {"fonts_listed", APP_WORDPAD_FONTS_LISTED},
+        {"fonts_saved", APP_WORDPAD_FONTS_SAVED},
         {"wordpad_closed", APP_WORDPAD_CLOSED},
     };
 
@@ -11594,6 +11609,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_wordpad_paste_checks(context);
     } else if (strcmp(name, GUI_WORDPAD_BOXES_SUITE) == 0) {
         run_gui_wordpad_boxes_checks(context);
+    } else if (strcmp(name, GUI_WORDPAD_FONTS_SUITE) == 0) {
+        run_gui_wordpad_fonts_checks(context);
     } else if (strcmp(name, GUI_MSPAINT_START_SUITE) == 0) {
         run_gui_mspaint_start_checks(context);
     } else if (strcmp(name, GUI_SHELL_EXECUTE_SUITE) == 0) {
