@@ -15,6 +15,7 @@
 #include "process.h"
 #include "process_env.h"
 #include "process_spawn.h"
+#include "registry.h"
 #include "scheduler.h"
 #include "thread.h"
 #include "volume.h"
@@ -38,6 +39,58 @@ void WINAPI k32_ExitProcess(UINT uExitCode)
 DWORD WINAPI k32_GetVersion(void)
 {
     return 0xC0000004;
+}
+
+#define OSVERSIONINFOA_SIZE 148U
+#define VERSION_FIELDS_OFFSET 4U
+#define CSD_VERSION_OFFSET 20U
+#define CSD_VERSION_SIZE 128U
+#define VERSION_KEY "Software\\Microsoft\\Windows\\CurrentVersion"
+#define VERSION_SUBVERSION "SubVersionNumber"
+
+/*
+ * What Windows 95 says of itself. A size other than an OSVERSIONINFOA's
+ * answers FALSE with the last error left alone; then 4.0, build 0x04000457
+ * (4.00.1111) and VER_PLATFORM_WIN32_WINDOWS; the CSD text is the registry's
+ * SubVersionNumber read into its 128 bytes, the bytes past the value left as
+ * they were, or 128 zeros when it cannot be read. A structure that cannot be
+ * read or written answers FALSE with ERROR_NOACCESS, where Windows 95 faults.
+ */
+BOOL WINAPI k32_GetVersionExA(void *lpVersionInformation)
+{
+    static const DWORD fields[4] = {4, 0, 0x04000457, 1};
+    uint8_t *structure = lpVersionInformation;
+    Registry *registry = registry_machine();
+    uint8_t csd[CSD_VERSION_SIZE];
+    uint32_t csd_length = CSD_VERSION_SIZE;
+    RegistryValueView value;
+    uint32_t key;
+    DWORD size;
+
+    if (!process_copy_in(&size, structure, sizeof(size))) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return FALSE;
+    }
+    if (size != OSVERSIONINFOA_SIZE) {
+        return FALSE;
+    }
+    memset(csd, 0, sizeof(csd));
+    if (registry_open(registry, REGISTRY_LOCAL_MACHINE, VERSION_KEY, false, &key, NULL) ==
+        RegistryOk) {
+        if (registry_query(registry, key, VERSION_SUBVERSION, &value) == RegistryOk &&
+            value.data_length <= CSD_VERSION_SIZE) {
+            memcpy(csd, value.data, value.data_length);
+            csd_length = value.data_length;
+        }
+        registry_close(registry, key);
+    }
+    if (!process_copy_out(structure + VERSION_FIELDS_OFFSET, fields, sizeof(fields)) ||
+        !process_copy_out(structure + CSD_VERSION_OFFSET, csd, csd_length)) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return FALSE;
+    }
+
+    return TRUE;
 }
 
 /*

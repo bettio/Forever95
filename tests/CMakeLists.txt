@@ -4486,6 +4486,35 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "FAIL_REASON:"
             "PANIC:")
 
+    # The KERNEL32 calls WordPad, RICHED32 and Windows 95's OLEDLG ask: the
+    # version as Windows 95 gives it, the format lists in its order, and
+    # GetNumberFormatA.
+    forever95_build_pe_fixture(
+        NAME app_k32_wordpad
+        SOURCE app_k32_wordpad.c
+        DEF kernel32_k32_wordpad.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_K32_WORDPAD_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.wordpad
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_K32_WORDPAD_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.wordpad"
+            "CHECK: k32_wordpad_version PASS"
+            "CHECK: k32_wordpad_dates PASS"
+            "CHECK: k32_wordpad_times PASS"
+            "CHECK: k32_wordpad_numbers PASS"
+            "CHECK: k32_wordpad_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
     # G1: files, directories, consoles, pipes and processes on an empty C:.
     forever95_build_pe_fixture(
         NAME app_files2

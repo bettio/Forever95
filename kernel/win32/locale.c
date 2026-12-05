@@ -461,3 +461,198 @@ locale_format_t locale_format_time(const LocaleTime *time, uint32_t flags, const
 
     return LocaleFormatOk;
 }
+
+/*
+ * Windows 95's own lists for U.S. English, in its order.
+ */
+static const char *const short_dates[] = {"M/d/yy",     "M/d/yyyy", "MM/dd/yy",
+                                          "MM/dd/yyyy", "yy/MM/dd", "dd-MMM-yy"};
+static const char *const long_dates[] = {"dddd, MMMM dd, yyyy", "MMMM dd, yyyy",
+                                         "dddd, dd MMMM, yyyy", "dd MMMM, yyyy"};
+static const char *const times[] = {"h:mm:ss tt", "hh:mm:ss tt", "H:mm:ss", "HH:mm:ss"};
+
+const char *locale_list_format(locale_list_t list, uint32_t index)
+{
+    switch (list) {
+    case LocaleListShortDate:
+        return index < sizeof(short_dates) / sizeof(short_dates[0]) ? short_dates[index] : NULL;
+
+    case LocaleListLongDate:
+        return index < sizeof(long_dates) / sizeof(long_dates[0]) ? long_dates[index] : NULL;
+
+    default:
+        return index < sizeof(times) / sizeof(times[0]) ? times[index] : NULL;
+    }
+}
+
+#define LOCALE_SDECIMAL 0x000EU
+#define LOCALE_STHOUSAND 0x000FU
+#define LOCALE_SGROUPING 0x0010U
+#define LOCALE_IDIGITS 0x0011U
+#define LOCALE_ILZERO 0x0012U
+
+/*
+ * The table has no LOCALE_INEGNUMBER; "-1.1" is U.S. English's order
+ * (PROVISIONAL: Q100NLS).
+ */
+#define NUMBER_NEGATIVE_DEFAULT 1U
+
+/*
+ * What a NUMBERFMTA may hold: LOCALE_SDECIMAL's four characters with their
+ * NUL, LOCALE_IDIGITS's one digit, a grouping of 0 to 9 and five negative
+ * orders. A value's digits are bounded too (PROVISIONAL: Q100NLS).
+ */
+#define NUMBER_SEPARATOR_MAX 3U
+#define NUMBER_DIGITS_AFTER_MAX 9U
+#define NUMBER_GROUPING_MAX 9U
+#define NUMBER_NEGATIVE_ORDER_MAX 4U
+#define NUMBER_DIGITS_MAX 128U
+
+static uint32_t leading_value(const char *text)
+{
+    uint32_t value = 0;
+
+    for (; *text >= '0' && *text <= '9'; text++) {
+        value = value * 10U + (uint32_t) (*text - '0');
+    }
+
+    return value;
+}
+
+void locale_number_format(LocaleNumberFormat *format_out)
+{
+    format_out->digits = leading_value(locale_value(LOCALE_IDIGITS, NULL));
+    format_out->leading_zero = leading_value(locale_value(LOCALE_ILZERO, NULL));
+    format_out->grouping = leading_value(locale_value(LOCALE_SGROUPING, NULL));
+    format_out->decimal = locale_value(LOCALE_SDECIMAL, NULL);
+    format_out->thousand = locale_value(LOCALE_STHOUSAND, NULL);
+    format_out->negative_order = NUMBER_NEGATIVE_DEFAULT;
+}
+
+static bool format_usable(const LocaleNumberFormat *format)
+{
+    return format->digits <= NUMBER_DIGITS_AFTER_MAX && format->grouping <= NUMBER_GROUPING_MAX &&
+           format->negative_order <= NUMBER_NEGATIVE_ORDER_MAX && format->decimal != NULL &&
+           format->thousand != NULL && strlen(format->decimal) <= NUMBER_SEPARATOR_MAX &&
+           strlen(format->thousand) <= NUMBER_SEPARATOR_MAX;
+}
+
+/*
+ * The value's digits into @p number after a leading 0 kept for a carry, the
+ * fraction cut or padded to @p after digits and rounded half up on the first
+ * digit dropped. Answers false for anything but digits, a '-' first and one
+ * '.', or for no digit at all.
+ */
+static bool number_digits(const char *value, uint32_t after, char *number, uint32_t *whole_out,
+                          bool *negative_out)
+{
+    uint32_t whole = 0;
+    uint32_t fraction = 0;
+    uint32_t count = 0;
+    bool point = false;
+    char dropped = '0';
+
+    *negative_out = *value == '-';
+    if (*negative_out) {
+        value++;
+    }
+    number[0] = '0';
+    for (; *value != '\0'; value++) {
+        if (*value == '.' && !point) {
+            point = true;
+            continue;
+        }
+        if (*value < '0' || *value > '9' || count == NUMBER_DIGITS_MAX) {
+            return false;
+        }
+        count++;
+        if (!point) {
+            number[1 + whole++] = *value;
+            continue;
+        }
+        if (fraction < after) {
+            number[1 + whole + fraction] = *value;
+        } else if (fraction == after) {
+            dropped = *value;
+        }
+        fraction++;
+    }
+    if (count == 0) {
+        return false;
+    }
+    for (; fraction < after; fraction++) {
+        number[1 + whole + fraction] = '0';
+    }
+    if (dropped >= '5') {
+        /* number[0] is a '0', so the carry stops there at the latest. */
+        for (uint32_t at = whole + after;; at--) {
+            if (number[at] != '9') {
+                number[at]++;
+                break;
+            }
+            number[at] = '0';
+        }
+    }
+    *whole_out = whole;
+
+    return true;
+}
+
+locale_format_t locale_format_number(const char *value, const LocaleNumberFormat *format, char *out,
+                                     uint32_t capacity, uint32_t *length_out)
+{
+    char number[1U + NUMBER_DIGITS_MAX + NUMBER_DIGITS_AFTER_MAX];
+    Writer writer = {out, capacity, 0};
+    uint32_t whole;
+    uint32_t first = 0;
+    bool negative;
+    bool zero = true;
+
+    if (!format_usable(format) ||
+        !number_digits(value, format->digits, number, &whole, &negative)) {
+        return LocaleFormatBadNumber;
+    }
+    for (uint32_t at = 0; at <= whole + format->digits; at++) {
+        zero = zero && number[at] == '0';
+    }
+    /* A value that rounds to nothing loses its sign (PROVISIONAL: Q100NLS). */
+    negative = negative && !zero;
+    while (first <= whole && number[first] == '0') {
+        first++;
+    }
+
+    if (negative) {
+        static const char *const before[] = {"(", "-", "- ", "", ""};
+
+        put_text(&writer, before[format->negative_order]);
+    }
+    if (first > whole) {
+        if (format->leading_zero != 0 || format->digits == 0) {
+            put(&writer, '0');
+        }
+    } else {
+        for (uint32_t at = first; at <= whole; at++) {
+            uint32_t left = whole + 1U - at;
+
+            if (at != first && format->grouping != 0 && left % format->grouping == 0) {
+                put_text(&writer, format->thousand);
+            }
+            put(&writer, number[at]);
+        }
+    }
+    if (format->digits != 0) {
+        put_text(&writer, format->decimal);
+        for (uint32_t at = 0; at < format->digits; at++) {
+            put(&writer, number[1 + whole + at]);
+        }
+    }
+    if (negative) {
+        static const char *const after[] = {")", "", "", "-", " -"};
+
+        put_text(&writer, after[format->negative_order]);
+    }
+    finish(&writer);
+    *length_out = writer.length;
+
+    return LocaleFormatOk;
+}

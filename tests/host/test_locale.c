@@ -302,6 +302,155 @@ static void test_capacity(void)
     host_expect("nothing past the capacity", out[5] == 'x');
 }
 
+/*
+ * Windows 95's lists for U.S. English, each starting with the user's format:
+ * what EnumDateFormatsA and EnumTimeFormatsA give first.
+ */
+static void test_lists(void)
+{
+    static const char *const short_dates[] = {"M/d/yy",     "M/d/yyyy", "MM/dd/yy",
+                                              "MM/dd/yyyy", "yy/MM/dd", "dd-MMM-yy"};
+    static const char *const long_dates[] = {"dddd, MMMM dd, yyyy", "MMMM dd, yyyy",
+                                             "dddd, dd MMMM, yyyy", "dd MMMM, yyyy"};
+    static const char *const times[] = {"h:mm:ss tt", "hh:mm:ss tt", "H:mm:ss", "HH:mm:ss"};
+    static const struct
+    {
+        locale_list_t list;
+        uint32_t lctype;
+        const char *const *formats;
+        uint32_t count;
+    } lists[] = {
+        {LocaleListShortDate, 0x001F, short_dates, 6},
+        {LocaleListLongDate, 0x0020, long_dates, 4},
+        {LocaleListTime, 0x1003, times, 4},
+    };
+
+    for (uint32_t which = 0; which < sizeof(lists) / sizeof(lists[0]); which++) {
+        char name[64];
+
+        for (uint32_t index = 0; index < lists[which].count; index++) {
+            const char *format = locale_list_format(lists[which].list, index);
+
+            snprintf(name, sizeof(name), "list %u format %u", which, index);
+            host_expect_string(name, format != NULL ? format : "(none)",
+                               lists[which].formats[index]);
+        }
+        snprintf(name, sizeof(name), "list %u ends", which);
+        host_expect(name, locale_list_format(lists[which].list, lists[which].count) == NULL);
+        snprintf(name, sizeof(name), "list %u starts with the user's format", which);
+        host_expect_string(name, locale_value(lists[which].lctype, NULL), lists[which].formats[0]);
+    }
+}
+
+typedef struct
+{
+    const char *value;
+    const char *expected;
+} NumberCase;
+
+static void expect_numbers(const char *what, const LocaleNumberFormat *format,
+                           const NumberCase *cases, uint32_t count)
+{
+    for (uint32_t index = 0; index < count; index++) {
+        char out[64];
+        char name[96];
+        uint32_t length = 0;
+        locale_format_t answer =
+            locale_format_number(cases[index].value, format, out, sizeof(out), &length);
+
+        snprintf(name, sizeof(name), "%s \"%s\"", what, cases[index].value);
+        if (cases[index].expected == NULL) {
+            host_expect(name, answer == LocaleFormatBadNumber);
+            continue;
+        }
+        host_expect(name, answer == LocaleFormatOk);
+        host_expect_string(name, out, cases[index].expected);
+        host_expect_u32(name, length, (uint32_t) strlen(cases[index].expected));
+    }
+}
+
+/*
+ * GetNumberFormatA's text: the locale's own format (two digits, a leading
+ * zero, groups of three, "-1.1"), rounding half up, a value that rounds to
+ * nothing losing its sign, and the values it refuses (PROVISIONAL: Q100NLS).
+ */
+static void test_numbers(void)
+{
+    static const NumberCase own[] = {
+        {"1234.5", "1,234.50"},
+        {"-1234.567", "-1,234.57"},
+        {"0.5", "0.50"},
+        {"999.999", "1,000.00"},
+        {"-0.001", "0.00"},
+        {"5", "5.00"},
+        {"0012", "12.00"},
+        {".125", "0.13"},
+        {"1234567", "1,234,567.00"},
+        {"", NULL},
+        {"-", NULL},
+        {".", NULL},
+        {"1.2.3", NULL},
+        {"12a", NULL},
+        {"--1", NULL},
+        {" 1", NULL},
+    };
+    static const NumberCase plain[] = {
+        {"-12.5", "(13)"},
+        {"0.4", "0"},
+        {"1234567", "1234567"},
+        {"-0.4", "0"},
+    };
+    static const NumberCase spaced[] = {
+        {".5", ".500"},
+        {"-1", "1.000 -"},
+        {"1234567", "1 23 45 67.000"},
+    };
+    static const NumberCase order2[] = {{"-1", "- 1.0"}};
+    static const NumberCase order3[] = {{"-1", "1.0-"}};
+    LocaleNumberFormat format;
+
+    locale_number_format(&format);
+    host_expect_u32("the locale's digits", format.digits, 2);
+    host_expect_u32("the locale's leading zero", format.leading_zero, 1);
+    host_expect_u32("the locale's grouping", format.grouping, 3);
+    host_expect_string("the locale's decimal", format.decimal, ".");
+    host_expect_string("the locale's thousand", format.thousand, ",");
+    expect_numbers("own", &format, own, sizeof(own) / sizeof(own[0]));
+
+    format = (LocaleNumberFormat) {0, 0, 0, ".", ",", 0};
+    expect_numbers("plain", &format, plain, sizeof(plain) / sizeof(plain[0]));
+    format = (LocaleNumberFormat) {3, 0, 2, ".", " ", 4};
+    expect_numbers("spaced", &format, spaced, sizeof(spaced) / sizeof(spaced[0]));
+    format = (LocaleNumberFormat) {1, 1, 3, ".", ",", 2};
+    expect_numbers("order 2", &format, order2, 1);
+    format.negative_order = 3;
+    expect_numbers("order 3", &format, order3, 1);
+
+    {
+        static const NumberCase refused[] = {{"1", NULL}};
+        static const LocaleNumberFormat bad[] = {
+            {2, 1, 10, ".", ",", 1},   {2, 1, 3, ".", ",", 5},    {10, 1, 3, ".", ",", 1},
+            {2, 1, 3, "abcd", ",", 1}, {2, 1, 3, ".", "wxyz", 1},
+        };
+
+        for (uint32_t index = 0; index < sizeof(bad) / sizeof(bad[0]); index++) {
+            expect_numbers("a format refused", &bad[index], refused, 1);
+        }
+    }
+    {
+        char out[8];
+        uint32_t length = 0;
+
+        memset(out, 'x', sizeof(out));
+        locale_number_format(&format);
+        host_expect("a long number into five bytes",
+                    locale_format_number("1234567", &format, out, 5, &length) == LocaleFormatOk);
+        host_expect_u32("its whole length all the same", length, 12);
+        host_expect_string("what fits", out, "1,23");
+        host_expect("nothing past the capacity", out[5] == 'x');
+    }
+}
+
 void test_locale(void)
 {
     host_expect("the Q25NLS trace can be read", load_trace());
@@ -309,4 +458,6 @@ void test_locale(void)
     test_dates();
     test_times();
     test_capacity();
+    test_lists();
+    test_numbers();
 }

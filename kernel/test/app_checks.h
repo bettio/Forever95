@@ -719,6 +719,13 @@
 #define APP_NLSMORE_VALID 0x0004
 #define APP_NLSMORE_STACK_BALANCE 0x0008
 
+/* k32.wordpad, one bit per check the program of WordPad's KERNEL32 calls makes. */
+#define APP_K32_WORDPAD_VERSION 0x0001
+#define APP_K32_WORDPAD_DATES 0x0002
+#define APP_K32_WORDPAD_TIMES 0x0004
+#define APP_K32_WORDPAD_NUMBERS 0x0008
+#define APP_K32_WORDPAD_STACK_BALANCE 0x0010
+
 /* k32.files2, one bit per check the disk, console and process program makes (G1). */
 #define APP_FILES2_PATHS 0x0001
 #define APP_FILES2_DISK 0x0002

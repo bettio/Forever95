@@ -172,6 +172,7 @@
 #define K32_MAPPING_SHARED_SUITE "k32.mapping_shared"
 #define K32_SYSTIME_SUITE "k32.systime"
 #define K32_NLSMORE_SUITE "k32.nlsmore"
+#define K32_WORDPAD_SUITE "k32.wordpad"
 #define K32_FILES2_SUITE "k32.files2"
 #define K32_CONSOLE_SUITE "k32.console"
 #define K32_CONSOLE_INPUT_SUITE "k32.console_input"
@@ -4547,6 +4548,20 @@ static void run_nlsmore_checks(const SuiteContext *context)
 
     run_self_checking_application(context, nlsmore_checks,
                                   sizeof(nlsmore_checks) / sizeof(nlsmore_checks[0]));
+}
+
+static void run_k32_wordpad_checks(const SuiteContext *context)
+{
+    static const AppCheck wordpad_checks[] = {
+        {"k32_wordpad_version", APP_K32_WORDPAD_VERSION},
+        {"k32_wordpad_dates", APP_K32_WORDPAD_DATES},
+        {"k32_wordpad_times", APP_K32_WORDPAD_TIMES},
+        {"k32_wordpad_numbers", APP_K32_WORDPAD_NUMBERS},
+        {"k32_wordpad_stack_balance", APP_K32_WORDPAD_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, wordpad_checks,
+                                  sizeof(wordpad_checks) / sizeof(wordpad_checks[0]));
 }
 
 static void run_files2_checks(const SuiteContext *context)
@@ -11093,6 +11108,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_systime_checks(context);
     } else if (strcmp(name, K32_NLSMORE_SUITE) == 0) {
         run_nlsmore_checks(context);
+    } else if (strcmp(name, K32_WORDPAD_SUITE) == 0) {
+        run_k32_wordpad_checks(context);
     } else if (strcmp(name, K32_FILES2_SUITE) == 0) {
         run_files2_checks(context);
     } else if (strcmp(name, K32_CONSOLE_SUITE) == 0) {

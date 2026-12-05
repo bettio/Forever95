@@ -681,6 +681,182 @@ int WINAPI k32_GetTimeFormatA(DWORD Locale, DWORD dwFlags, const SYSTEMTIME *lpT
     return format_answer(locale_format_time, Locale, dwFlags, lpTime, lpFormat, lpTimeStr, cchTime);
 }
 
+#define LOCALE_SSHORTDATE 0x001FU
+#define LOCALE_SLONGDATE 0x0020U
+#define LOCALE_STIMEFORMAT 0x1003U
+/* This flag goes with any of the others, and changes nothing here (PROVISIONAL). */
+#define LOCALE_USE_CP_ACP 0x40000000U
+
+/*
+ * One format to the program's callback; it goes on only for an answer of 1
+ * (PROVISIONAL).
+ */
+static bool call_format(DWORD procedure, const char *format)
+{
+    uint32_t argument = 0;
+    uint32_t result = 0;
+
+    if (!process_call_user_with(procedure, &argument, 1, format, (uint32_t) strlen(format) + 1U, 0,
+                                NULL, &result)) {
+        process_abort("format enumeration depth");
+    }
+
+    return result == 1;
+}
+
+/*
+ * The user's format first, then the list's others, as Windows 95 gives them
+ * (PROVISIONAL). An alternate calendar's long dates would follow, and U.S.
+ * English has none (PROVISIONAL: Q100NLS).
+ */
+static void enumerate_formats(DWORD procedure, uint32_t current_type, locale_list_t list)
+{
+    const char *current = locale_value(current_type, NULL);
+
+    if (!call_format(procedure, current)) {
+        return;
+    }
+    for (uint32_t index = 0;; index++) {
+        const char *format = locale_list_format(list, index);
+
+        if (format == NULL) {
+            return;
+        }
+        if (strcmp(format, current) != 0 && !call_format(procedure, format)) {
+            return;
+        }
+    }
+}
+
+/*
+ * The locale and the callback are checked before the flags, each refusal
+ * FALSE with its error; then TRUE however the callback ended it.
+ */
+BOOL WINAPI k32_EnumDateFormatsA(DWORD lpDateFmtEnumProc, DWORD Locale, DWORD dwFlags)
+{
+    DWORD kind = dwFlags & ~LOCALE_USE_CP_ACP;
+
+    if (!locale_known(Locale) || lpDateFmtEnumProc == 0) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return FALSE;
+    }
+    if (kind != DATE_SHORTDATE && kind != DATE_LONGDATE) {
+        thread_set_last_error(ERROR_INVALID_FLAGS);
+
+        return FALSE;
+    }
+    if (kind == DATE_SHORTDATE) {
+        enumerate_formats(lpDateFmtEnumProc, LOCALE_SSHORTDATE, LocaleListShortDate);
+    } else {
+        enumerate_formats(lpDateFmtEnumProc, LOCALE_SLONGDATE, LocaleListLongDate);
+    }
+
+    return TRUE;
+}
+
+BOOL WINAPI k32_EnumTimeFormatsA(DWORD lpTimeFmtEnumProc, DWORD Locale, DWORD dwFlags)
+{
+    if (!locale_known(Locale) || lpTimeFmtEnumProc == 0) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return FALSE;
+    }
+    if ((dwFlags & ~LOCALE_USE_CP_ACP) != 0) {
+        thread_set_last_error(ERROR_INVALID_FLAGS);
+
+        return FALSE;
+    }
+    enumerate_formats(lpTimeFmtEnumProc, LOCALE_STIMEFORMAT, LocaleListTime);
+
+    return TRUE;
+}
+
+/* A NUMBERFMTA: NumDigits, LeadingZero, Grouping, lpDecimalSep, lpThousandSep, NegativeOrder. */
+typedef struct
+{
+    DWORD digits;
+    DWORD leading_zero;
+    DWORD grouping;
+    DWORD decimal;
+    DWORD thousand;
+    DWORD negative_order;
+} NlsNumberFormat;
+
+/* Room for a separator the format can take, and for one too long to (refused after). */
+#define NLS_SEPARATOR_ROOM 8U
+
+/*
+ * The locale's own format, or the program's NUMBERFMTA, which then takes no
+ * flags. A value or a format the formatter refuses is ERROR_INVALID_PARAMETER
+ * (PROVISIONAL: Q100NLS); the answer is sized as GetDateFormatA's.
+ */
+int WINAPI k32_GetNumberFormatA(DWORD Locale, DWORD dwFlags, const char *lpValue,
+                                const void *lpFormat, char *lpNumberStr, int cchNumber)
+{
+    char value[NLS_FORMAT_CAPACITY];
+    char text[NLS_FORMAT_CAPACITY];
+    char decimal[NLS_SEPARATOR_ROOM];
+    char thousand[NLS_SEPARATOR_ROOM];
+    LocaleNumberFormat format;
+    user_access_result_t copied;
+    uint32_t length;
+
+    if (!locale_known(Locale)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return 0;
+    }
+    if (lpFormat != NULL ? dwFlags != 0 : (dwFlags & ~LOCALE_NOUSEROVERRIDE) != 0) {
+        thread_set_last_error(ERROR_INVALID_FLAGS);
+
+        return 0;
+    }
+    copied = process_user_string(value, sizeof(value), lpValue);
+    if (copied != UserAccessOk) {
+        thread_set_last_error(copied == UserAccessFault ? ERROR_NOACCESS : ERROR_INVALID_PARAMETER);
+
+        return 0;
+    }
+    if (lpFormat == NULL) {
+        locale_number_format(&format);
+    } else {
+        NlsNumberFormat given;
+
+        if (!process_copy_in(&given, lpFormat, sizeof(given))) {
+            thread_set_last_error(ERROR_NOACCESS);
+
+            return 0;
+        }
+        if (process_user_string(decimal, sizeof(decimal), (const char *) given.decimal) !=
+                UserAccessOk ||
+            process_user_string(thousand, sizeof(thousand), (const char *) given.thousand) !=
+                UserAccessOk) {
+            thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+            return 0;
+        }
+        format.digits = given.digits;
+        format.leading_zero = given.leading_zero;
+        format.grouping = given.grouping;
+        format.decimal = decimal;
+        format.thousand = thousand;
+        format.negative_order = given.negative_order;
+    }
+    if (locale_format_number(value, &format, text, sizeof(text), &length) != LocaleFormatOk) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return 0;
+    }
+    if (length >= sizeof(text)) {
+        thread_set_last_error(ERROR_INSUFFICIENT_BUFFER);
+
+        return 0;
+    }
+
+    return answer_text(text, length, lpNumberStr, cchNumber);
+}
+
 /* The longest text LCMapStringA and GetStringTypeA take at once (PROVISIONAL). */
 #define NLS_TEXT_MAX 1024U
 

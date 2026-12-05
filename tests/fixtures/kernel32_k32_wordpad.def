@@ -1,0 +1,9 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+GetVersionExA@4
+EnumDateFormatsA@12
+EnumTimeFormatsA@12
+GetNumberFormatA@24
+GetLastError@0
+SetLastError@4
+ExitProcess@4

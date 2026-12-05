@@ -362,7 +362,11 @@ extern "C" {
     X(GetDiskFreeSpaceExA, 16, 316)                                                                \
     X(CreateToolhelp32Snapshot, 8, 179)                                                            \
     X(Process32First, 8, 557)                                                                      \
-    X(Process32Next, 8, 558)
+    X(Process32Next, 8, 558)                                                                       \
+    X(GetVersionExA, 4, 430)                                                                       \
+    X(EnumDateFormatsA, 12, 198)                                                                   \
+    X(EnumTimeFormatsA, 12, 210)                                                                   \
+    X(GetNumberFormatA, 24, 357)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

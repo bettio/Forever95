@@ -431,6 +431,8 @@ void WINAPI k32_GetStartupInfoA(STARTUPINFOA *lpStartupInfo);
 
 DWORD WINAPI k32_GetVersion(void);
 
+BOOL WINAPI k32_GetVersionExA(void *lpVersionInformation);
+
 DWORD WINAPI k32_GetLastError(void);
 
 void WINAPI k32_SetLastError(DWORD dwErrCode);
@@ -703,6 +705,13 @@ int WINAPI k32_GetDateFormatA(DWORD Locale, DWORD dwFlags, const SYSTEMTIME *lpD
 
 int WINAPI k32_GetTimeFormatA(DWORD Locale, DWORD dwFlags, const SYSTEMTIME *lpTime,
                               const char *lpFormat, char *lpTimeStr, int cchTime);
+
+BOOL WINAPI k32_EnumDateFormatsA(DWORD lpDateFmtEnumProc, DWORD Locale, DWORD dwFlags);
+
+BOOL WINAPI k32_EnumTimeFormatsA(DWORD lpTimeFmtEnumProc, DWORD Locale, DWORD dwFlags);
+
+int WINAPI k32_GetNumberFormatA(DWORD Locale, DWORD dwFlags, const char *lpValue,
+                                const void *lpFormat, char *lpNumberStr, int cchNumber);
 
 /**
  * @brief The local time as GetLocalTime answers it, into kernel memory

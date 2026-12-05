@@ -44,8 +44,28 @@ typedef enum
 {
     LocaleFormatOk,
     LocaleFormatBadFlags,
-    LocaleFormatBadTime
+    LocaleFormatBadTime,
+    LocaleFormatBadNumber
 } locale_format_t;
+
+/* The format lists EnumDateFormatsA and EnumTimeFormatsA walk. */
+typedef enum
+{
+    LocaleListShortDate,
+    LocaleListLongDate,
+    LocaleListTime
+} locale_list_t;
+
+/* A NUMBERFMTA's fields, the separators as the program's own strings, copied in. */
+typedef struct LocaleNumberFormat
+{
+    uint32_t digits;
+    uint32_t leading_zero;
+    uint32_t grouping;
+    const char *decimal;
+    const char *thousand;
+    uint32_t negative_order;
+} LocaleNumberFormat;
 
 /**
  * @brief Whether a locale ID names U.S. English: the user's and the system's
@@ -78,6 +98,29 @@ locale_format_t locale_format_date(const LocaleTime *time, uint32_t flags, const
  */
 locale_format_t locale_format_time(const LocaleTime *time, uint32_t flags, const char *picture,
                                    char *out, uint32_t capacity, uint32_t *length_out);
+
+/**
+ * @brief A list's format at @p index, in Windows 95's order, or NULL past its end
+ *
+ * The user's current format, which the enumerations give first, is the one
+ * locale_value answers for the list's type.
+ */
+const char *locale_list_format(locale_list_t list, uint32_t index);
+
+/**
+ * @brief The locale's own number format, as GetNumberFormatA takes it without
+ *        a NUMBERFMTA
+ */
+void locale_number_format(LocaleNumberFormat *format_out);
+
+/**
+ * @brief GetNumberFormatA's text, written as locale_format_date writes
+ *
+ * @param value Digits, a '-' before them and a '.' among them allowed
+ * @return LocaleFormatBadNumber for a value or a format GetNumberFormatA refuses
+ */
+locale_format_t locale_format_number(const char *value, const LocaleNumberFormat *format, char *out,
+                                     uint32_t capacity, uint32_t *length_out);
 
 #ifdef __cplusplus
 }
