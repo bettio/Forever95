@@ -69,6 +69,13 @@ int probe_shot(const char *name, DWORD pid);
 #define PROBE_SHOT_TABS 0x08UL
 #define PROBE_SHOT_MENUS 0x10UL
 #define PROBE_SHOT_EVERY 0x1FUL
+/*
+ * With PROBE_SHOT_KIDS, each control's text asked with WM_GETTEXT, which is carried between
+ * processes, instead of GetWindowTextA, which answers another process's control with the text
+ * it was made with: an edit's typed text read so is always empty. Run 12 on; not in
+ * PROBE_SHOT_EVERY, so the modes before it print what they printed.
+ */
+#define PROBE_SHOT_KIDTEXT 0x20UL
 
 /**
  * @brief Capture the screen as shot @p name, as probe_shot() does, and write

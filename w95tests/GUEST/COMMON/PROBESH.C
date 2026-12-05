@@ -426,11 +426,12 @@ static void sh2_kids_walk(void)
     }
 }
 
-static void sh2_kids_lines(const char *name)
+static void sh2_kids_lines(const char *name, DWORD flags)
 {
     DWORD index;
     char class_name[32];
     char text[40];
+    DWORD length;
     RECT rect;
 
     for (index = 0; index < sh2_kid_count; index++) {
@@ -448,7 +449,14 @@ static void sh2_kids_lines(const char *name)
         probe_u32("v", (DWORD) (IsWindowVisible(kid) != 0));
         probe_end();
         text[0] = '\0';
-        GetWindowTextA(kid, text, sizeof(text));
+        if ((flags & PROBE_SHOT_KIDTEXT) != 0) {
+            length = 0;
+            SendMessageTimeoutA(kid, WM_GETTEXT, sizeof(text), (LPARAM) text, SMTO_ABORTIFHUNG,
+                                SH2_SEND_MS, &length);
+            text[sizeof(text) - 1] = '\0';
+        } else {
+            GetWindowTextA(kid, text, sizeof(text));
+        }
         probe_start("shotcs");
         probe_str("f", name);
         probe_u32("i", index);
@@ -762,7 +770,7 @@ int probe_shot2(const char *name, DWORD shell_pid, DWORD program_pid, DWORD flag
     }
     sh2_kids_walk();
     if ((flags & PROBE_SHOT_KIDS) != 0) {
-        sh2_kids_lines(name);
+        sh2_kids_lines(name, flags);
     }
     if ((flags & PROBE_SHOT_LISTS) != 0) {
         sh2_lists_lines(name);

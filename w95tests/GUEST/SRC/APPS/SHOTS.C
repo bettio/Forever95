@@ -9354,13 +9354,16 @@ static void shots_list_text(const ShotsEntry *entry)
 }
 
 /*
- * A child's whole text: the child of class entry->extra in the frontmost window of class
- * entry->text, its length, the length WM_GETTEXT gave, its CRC and its pieces (up to
- * entry->b characters, 1,600 at most): WordPad's RichEdit holds more than KidRect's 64.
+ * A child's whole text: in the frontmost window of class entry->text, the control with id
+ * entry->a at any depth, or when that is 0 the child of class entry->extra; its length, the
+ * length WM_GETTEXT gave, its CRC and its pieces (up to entry->b characters, 1,600 at most):
+ * WordPad's RichEdit holds more than KidRect's 64, and the Open box's File name edit is one of
+ * several edits.
  */
 static void shots_kid_text(const ShotsEntry *entry)
 {
-    HWND kid = probe_kid_of(entry->text, entry->extra);
+    HWND kid = entry->a != 0 ? shots_kid_id(shots_frontmost(entry->text), entry->a)
+                             : probe_kid_of(entry->text, entry->extra);
     BYTE *page = probe_shared();
     DWORD most = entry->b > 0 && (DWORD) entry->b < SHOTS_RUN12_TEXT_MAX ? (DWORD) entry->b
                                                                          : SHOTS_RUN12_TEXT_MAX - 1;
