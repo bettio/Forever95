@@ -1,3 +1,5 @@
-; W95T list for run 12: copy T3 (a fresh throwaway copy): Q96RISK's four remaining cases; a hang
+; W95T list for run 12: copy T3 (a fresh throwaway copy): WM_POPUPSYSTEMMENU from another
+; process, whose menus stayed open on the rehearsal, then Q96RISK's four remaining cases; a hang
 ; ends the boot.
+Q100SYSM 0 LINE - OUT\BIN\Q100ACT.EXE /popmenu
 Q100RISK 0 LINE - OUT\BIN\Q100RISK.EXE

@@ -33,7 +33,11 @@
  *     Notepad in front and behind. Which item is the default (run 9's A05
  *     showed Maximize, Q95ACT3's posts Close), the menu's items and place, and
  *     when the callback comes. The child reads the open menu and ends it with
- *     WM_CANCELMODE;
+ *     WM_CANCELMODE, then two posted Escapes, then Escape typed with the
+ *     menu's owner in front ("ended" 1, 2, 3; 4 still open): on run 12's
+ *     rehearsal neither of the first two ended Windows 95's menu loop, and the
+ *     probe sat in it until its deadline. Copy T3 runs it (list RUN12R),
+ *     before Q100RISK;
  *   Q100RSH (/hook3), in the very last block: RegisterShellHook (SHELL32
  *     #181) type 2's answer for Program Manager before any type-3 holder,
  *     while a child holds type 3, after that child ended holding it, and
@@ -1099,6 +1103,15 @@ static void sysm_kid_pump(void)
     }
 }
 
+/* Escape pressed and let go as the keyboard sends it. The child never calls probe_in_init, whose
+ * key helpers keep a lock. */
+static void sysm_kid_escape(void)
+{
+    keybd_event(VK_ESCAPE, 0x01, 0, 0);
+    keybd_event(VK_ESCAPE, 0x01, KEYEVENTF_KEYUP, 0);
+    Sleep(50);
+}
+
 /* The open menu, read: its window, place, items' states and texts, and its default. */
 static void sysm_kid_read(HWND menu_window, HWND target)
 {
@@ -1222,7 +1235,14 @@ static void sysm_kid(void)
                 Sleep(300);
             }
             if (IsWindowVisible(seek.found)) {
+                SetForegroundWindow(target);
+                sysm_kid_escape();
+                sysm_kid_escape();
                 act_share->menu_ended = 3;
+                Sleep(300);
+            }
+            if (IsWindowVisible(seek.found)) {
+                act_share->menu_ended = 4;
             }
         }
         began = GetTickCount();
