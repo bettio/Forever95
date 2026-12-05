@@ -8409,6 +8409,39 @@ if(FOREVER95_GUI)
                 "FAIL_REASON:"
                 "PANIC:"
                 "USER_EXCEPTION:")
+
+        # Windows 95's OLEDLG's Paste Special after a Copy: the formats it offers,
+        # cancelled. Its icon for Display As Icon is OleGetIconOfClass's, which
+        # our OLE32 does not draw: the stub's line is expected, no other.
+        forever95_add_qemu_test(
+            NAME gui.wordpad_paste
+            APP "${gui_wordpad_use_fixture}"
+            ARGS "/paste"
+            SYSTEM c_drive
+            LIBRARIES "${wordpad_disk}"
+            TIMEOUT 300
+            LABELS "gui;wordpad;ole;local;component"
+            EXPECT
+                "TEST_BEGIN: gui.wordpad_paste"
+                "CHECK: wordpad_started PASS"
+                "DLL_STUB: OLE32!OleGetIconOfClass"
+                "CHECK: paste_listed PASS"
+                "CHECK: paste_cancelled PASS"
+                "CHECK: wordpad_closed PASS"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "DLL_STUB: OLE32!OleQuery"
+                "DLL_STUB: OLE32!OleCreate"
+                "DLL_STUB: OLE32!OleMetafilePict"
+                "K32_UNIMPLEMENTED:"
+                "FAIL_REASON:"
+                "PANIC:"
+                "USER_EXCEPTION:")
     endif()
 
     # Init starts SHELL.EXE as its shell; Shut Down..., chosen from its Start
@@ -11953,7 +11986,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME app_ole_wordpad
         SOURCE app_ole_wordpad.c
         DEF kernel32_ole_wordpad.def
-        LIBRARIES advapi32_ole_wordpad.def ole32_ole_wordpad.def
+        LIBRARIES advapi32_ole_wordpad.def ole32_ole_wordpad.def user32_ole_wordpad.def
         PROFILE minimal
         OUT_VARIABLE FOREVER95_APP_OLE_WORDPAD_FIXTURE)
 
@@ -11967,6 +12000,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: ole_wordpad_ole1 PASS"
             "CHECK: ole_wordpad_interface PASS"
             "CHECK: ole_wordpad_stub PASS"
+            "CHECK: ole_wordpad_create PASS"
+            "CHECK: ole_wordpad_link PASS"
             "DLL_STUB: OLE32!OleConvertIStorageToOLESTREAMEx"
             "TEST_RESULT: PASS"
         REJECT

@@ -1,5 +1,7 @@
 LIBRARY OLE32.dll
 EXPORTS
+OleQueryCreateFromData@4
+OleQueryLinkFromData@4
 CoIsOle1Class@4
 IsValidInterface@4
 OleConvertIStorageToOLESTREAMEx@28

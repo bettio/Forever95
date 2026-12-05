@@ -264,6 +264,7 @@
 #define GUI_WORDPAD_FORMAT_SUITE "gui.wordpad_format"
 #define GUI_WORDPAD_EDIT_SUITE "gui.wordpad_edit"
 #define GUI_WORDPAD_DRAG_SUITE "gui.wordpad_drag"
+#define GUI_WORDPAD_PASTE_SUITE "gui.wordpad_paste"
 #define USER_END_SESSION_SUITE "user.end_session"
 #define GUI_SHELL_EXECUTE_SUITE "gui.shell_execute"
 #define GUI_FOLDER_KEYS_SUITE "gui.folder_keys"
@@ -3730,6 +3731,8 @@ static void run_ole_wordpad_checks(const SuiteContext *context)
         {"ole_wordpad_ole1", APP_OLE_WORDPAD_OLE1},
         {"ole_wordpad_interface", APP_OLE_WORDPAD_INTERFACE},
         {"ole_wordpad_stub", APP_OLE_WORDPAD_STUB},
+        {"ole_wordpad_create", APP_OLE_WORDPAD_CREATE},
+        {"ole_wordpad_link", APP_OLE_WORDPAD_LINK},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
@@ -4920,6 +4923,20 @@ static void run_gui_wordpad_drag_checks(const SuiteContext *context)
         {"wordpad_started", APP_WORDPAD_STARTED},
         {"drag_selected", APP_WORDPAD_DRAG_SELECTED},
         {"drag_moved", APP_WORDPAD_DRAG_MOVED},
+        {"wordpad_closed", APP_WORDPAD_CLOSED},
+    };
+
+    run_volume_checks(context, wordpad_checks, sizeof(wordpad_checks) / sizeof(wordpad_checks[0]),
+                      2, false);
+}
+
+/* Windows 95's OLEDLG's Paste Special in WordPad, its formats listed, cancelled (ADR-256). */
+static void run_gui_wordpad_paste_checks(const SuiteContext *context)
+{
+    static const AppCheck wordpad_checks[] = {
+        {"wordpad_started", APP_WORDPAD_STARTED},
+        {"paste_listed", APP_WORDPAD_PASTE_LISTED},
+        {"paste_cancelled", APP_WORDPAD_PASTE_CANCELLED},
         {"wordpad_closed", APP_WORDPAD_CLOSED},
     };
 
@@ -11554,6 +11571,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_wordpad_edit_checks(context);
     } else if (strcmp(name, GUI_WORDPAD_DRAG_SUITE) == 0) {
         run_gui_wordpad_drag_checks(context);
+    } else if (strcmp(name, GUI_WORDPAD_PASTE_SUITE) == 0) {
+        run_gui_wordpad_paste_checks(context);
     } else if (strcmp(name, GUI_MSPAINT_START_SUITE) == 0) {
         run_gui_mspaint_start_checks(context);
     } else if (strcmp(name, GUI_SHELL_EXECUTE_SUITE) == 0) {

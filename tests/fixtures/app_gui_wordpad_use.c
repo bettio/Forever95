@@ -24,7 +24,9 @@
  *   /edit    Select All and Copy, the text and its RTF on the clipboard,
  *            Paste and Undo, Find, Replace All, Cut;
  *   /drag    a line's word selected and dragged with the mouse before the
- *            line above it.
+ *            line above it;
+ *   /paste   Edit's Paste Special, Windows 95's OLEDLG box, after a Copy:
+ *            the formats it offers, cancelled.
  * It reports through its exit status (ADR-029).
  */
 
@@ -131,6 +133,8 @@ __declspec(dllimport) int __stdcall ReadFile(void *hFile, void *lpBuffer,
 __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned long dx,
                                                  unsigned long dy, unsigned long dwData,
                                                  unsigned long dwExtraInfo);
+__declspec(dllimport) void *__stdcall FindWindowExA(void *hwndParent, void *hwndChildAfter,
+                                                   const char *lpszClass, const char *lpszWindow);
 __declspec(dllimport) int __stdcall GetClientRect(void *hWnd, RECT *lpRect);
 __declspec(dllimport) int __stdcall ClientToScreen(void *hWnd, POINT *lpPoint);
 __declspec(dllimport) void *__stdcall GetDC(void *hWnd);
@@ -202,6 +206,7 @@ __declspec(dllimport) int __stdcall GetDateFormatA(unsigned long Locale, unsigne
 #define ID_EDIT_PASTE 57637
 #define ID_EDIT_FIND 57636
 #define ID_EDIT_REPLACE 57641
+#define ID_EDIT_PASTE_SPECIAL 57639
 #define ID_INSERT_DATE_TIME 32778
 #define ID_FORMAT_BULLET 32777
 #define ID_FORMAT_PARAGRAPH 32780
@@ -801,6 +806,39 @@ static void use_drag(void)
     }
 }
 
+/*
+ * /paste: Select All and Copy, then Edit's Paste Special, Windows 95's OLEDLG
+ * box over our OLE32: the copy's formatted and plain text offered, the
+ * formatted first; cancelled, nothing pasted. Our clipboard holds what can be
+ * rendered into a block, so WordPad's embedded document is not offered.
+ */
+static void use_paste(void)
+{
+    char first[64];
+    void *dialog;
+    void *list;
+
+    type("Alpha Beta");
+    if (!text_is("Alpha Beta", TEXT_MS)) {
+        return;
+    }
+    done(ID_EDIT_SELECT_ALL);
+    done(ID_EDIT_COPY);
+    key(VK_END);
+    command(ID_EDIT_PASTE_SPECIAL);
+    dialog = box("Paste Special");
+    list = dialog != 0 ? FindWindowExA(dialog, 0, "ListBox", 0) : 0;
+    if (list != 0 && SendMessageA(list, LB_GETCOUNT, 0, 0) == 2 &&
+        SendMessageA(list, LB_GETTEXTLEN, 0, 0) < (long) sizeof(first) &&
+        SendMessageA(list, LB_GETTEXT, 0, (long) first) > 0 &&
+        starts(first, "Formatted Text (RTF)")) {
+        checks |= APP_WORDPAD_PASTE_LISTED;
+    }
+    if (press(dialog, IDCANCEL) && text_is("Alpha Beta", TEXT_MS)) {
+        checks |= APP_WORDPAD_PASTE_CANCELLED;
+    }
+}
+
 /* WordPad up from its folder on C:, untitled, its view a RICHEDIT window. */
 static int start(PROCESS_INFORMATION *started)
 {
@@ -870,6 +908,8 @@ void mainCRTStartup(void)
         use_edit();
     } else if (role_is("/drag")) {
         use_drag();
+    } else if (role_is("/paste")) {
+        use_paste();
     } else {
         pump(SETTLE_MS);
     }

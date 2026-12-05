@@ -335,3 +335,70 @@ HRESULT ole32_format_list(const FORMATETC *formats, ULONG count, IEnumFORMATETC 
 
     return *out != 0 ? S_OK : E_OUTOFMEMORY;
 }
+
+/* What a data object's formats can make: an embedded object, a static picture, a link. */
+#define MAKES_OBJECT 0x1U
+#define MAKES_PICTURE 0x2U
+#define MAKES_LINK 0x4U
+
+/*
+ * What a data object can make, by its own list of formats: Embed Source,
+ * Embedded Object or a file's name an object, a metafile picture, a DIB, a
+ * bitmap or an enhanced metafile a static picture, Link Source or a file's
+ * name a link. An OLE 1 object on the clipboard is not told apart
+ * (PROVISIONAL: none is ever offered here).
+ */
+static UINT makes(IDataObject *data)
+{
+    UINT embed_source = RegisterClipboardFormatA("Embed Source");
+    UINT embedded_object = RegisterClipboardFormatA("Embedded Object");
+    UINT file_name = RegisterClipboardFormatA("FileName");
+    UINT file_name_wide = RegisterClipboardFormatA("FileNameW");
+    UINT link_source = RegisterClipboardFormatA("Link Source");
+    IEnumFORMATETC *formats = 0;
+    FORMATETC format;
+    ULONG fetched = 0;
+    UINT found = 0;
+
+    if (data == 0 || data->lpVtbl->EnumFormatEtc(data, DATADIR_GET, &formats) != S_OK ||
+        formats == 0) {
+        return 0;
+    }
+    while (formats->lpVtbl->Next(formats, 1, &format, &fetched) == S_OK && fetched == 1) {
+        UINT kind = format.cfFormat;
+
+        if (format.ptd != 0) {
+            CoTaskMemFree(format.ptd);
+        }
+        if (kind == embed_source || kind == embedded_object) {
+            found |= MAKES_OBJECT;
+        } else if (kind == file_name || kind == file_name_wide) {
+            found |= MAKES_OBJECT | MAKES_LINK;
+        } else if (kind == link_source) {
+            found |= MAKES_LINK;
+        } else if (kind == CF_METAFILEPICT || kind == CF_DIB || kind == CF_BITMAP ||
+                   kind == CF_ENHMETAFILE) {
+            found |= MAKES_PICTURE;
+        }
+    }
+    (void) formats->lpVtbl->Release(formats);
+
+    return found;
+}
+
+/* S_OK where the data makes an object, OLE_S_STATIC where only a picture, else S_FALSE. */
+HRESULT WINAPI OleQueryCreateFromData(IDataObject *pSrcDataObject)
+{
+    UINT found = makes(pSrcDataObject);
+
+    if ((found & MAKES_OBJECT) != 0) {
+        return S_OK;
+    }
+
+    return (found & MAKES_PICTURE) != 0 ? OLE_S_STATIC : S_FALSE;
+}
+
+HRESULT WINAPI OleQueryLinkFromData(IDataObject *pSrcDataObject)
+{
+    return (makes(pSrcDataObject) & MAKES_LINK) != 0 ? S_OK : S_FALSE;
+}

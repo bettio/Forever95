@@ -128,6 +128,8 @@
 #define APP_OLE_WORDPAD_OLE1 0x0001
 #define APP_OLE_WORDPAD_INTERFACE 0x0002
 #define APP_OLE_WORDPAD_STUB 0x0004
+#define APP_OLE_WORDPAD_CREATE 0x0008
+#define APP_OLE_WORDPAD_LINK 0x0010
 
 /* ole.classes: OLE32's class objects, locks, message filter and accelerators (ADR-251). */
 #define APP_OLE_CLASSES_REGISTERED 0x0001
@@ -323,6 +325,8 @@
 #define APP_WORDPAD_EDIT_CUT 0x0100
 #define APP_WORDPAD_DRAG_SELECTED 0x0010
 #define APP_WORDPAD_DRAG_MOVED 0x0020
+#define APP_WORDPAD_PASTE_LISTED 0x0010
+#define APP_WORDPAD_PASTE_CANCELLED 0x0020
 
 /* gui.mspaint_start: Windows 95's Paint from C:, over our OLE DLLs (ADR-251). */
 #define APP_MSPAINT_STARTED 0x0001

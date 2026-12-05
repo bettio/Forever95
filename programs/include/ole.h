@@ -39,6 +39,7 @@ typedef const CLSID *REFCLSID;
 
 #define S_OK ((HRESULT) 0L)
 #define S_FALSE ((HRESULT) 1L)
+#define OLE_S_STATIC ((HRESULT) 0x00040001L)
 #define E_NOTIMPL ((HRESULT) 0x80004001UL)
 #define E_NOINTERFACE ((HRESULT) 0x80004002UL)
 #define E_POINTER ((HRESULT) 0x80004003UL)
@@ -170,12 +171,11 @@ typedef struct IStreamVtbl
     HRESULT(WINAPI *Seek)(IStream *This, LONGLONG dlibMove, DWORD dwOrigin,
                           ULONGLONG *plibNewPosition);
     HRESULT(WINAPI *SetSize)(IStream *This, ULONGLONG libNewSize);
-    HRESULT(WINAPI *CopyTo)(IStream *This, IStream *pstm, ULONGLONG cb,
-                            ULONGLONG *pcbRead, ULONGLONG *pcbWritten);
+    HRESULT(WINAPI *CopyTo)(IStream *This, IStream *pstm, ULONGLONG cb, ULONGLONG *pcbRead,
+                            ULONGLONG *pcbWritten);
     HRESULT(WINAPI *Commit)(IStream *This, DWORD grfCommitFlags);
     HRESULT(WINAPI *Revert)(IStream *This);
-    HRESULT(WINAPI *LockRegion)(IStream *This, ULONGLONG libOffset, ULONGLONG cb,
-                                DWORD dwLockType);
+    HRESULT(WINAPI *LockRegion)(IStream *This, ULONGLONG libOffset, ULONGLONG cb, DWORD dwLockType);
     HRESULT(WINAPI *UnlockRegion)(IStream *This, ULONGLONG libOffset, ULONGLONG cb,
                                   DWORD dwLockType);
     HRESULT(WINAPI *Stat)(IStream *This, STATSTG *pstatstg, DWORD grfStatFlag);
@@ -196,14 +196,14 @@ typedef struct ILockBytesVtbl
     ULONG(WINAPI *Release)(ILockBytes *This);
     HRESULT(WINAPI *ReadAt)(ILockBytes *This, ULONGLONG ulOffset, void *pv, ULONG cb,
                             ULONG *pcbRead);
-    HRESULT(WINAPI *WriteAt)(ILockBytes *This, ULONGLONG ulOffset, const void *pv,
-                             ULONG cb, ULONG *pcbWritten);
+    HRESULT(WINAPI *WriteAt)(ILockBytes *This, ULONGLONG ulOffset, const void *pv, ULONG cb,
+                             ULONG *pcbWritten);
     HRESULT(WINAPI *Flush)(ILockBytes *This);
     HRESULT(WINAPI *SetSize)(ILockBytes *This, ULONGLONG cb);
     HRESULT(WINAPI *LockRegion)(ILockBytes *This, ULONGLONG libOffset, ULONGLONG cb,
                                 DWORD dwLockType);
-    HRESULT(WINAPI *UnlockRegion)(ILockBytes *This, ULONGLONG libOffset,
-                                  ULONGLONG cb, DWORD dwLockType);
+    HRESULT(WINAPI *UnlockRegion)(ILockBytes *This, ULONGLONG libOffset, ULONGLONG cb,
+                                  DWORD dwLockType);
     HRESULT(WINAPI *Stat)(ILockBytes *This, STATSTG *pstatstg, DWORD grfStatFlag);
 } ILockBytesVtbl;
 
@@ -264,8 +264,8 @@ typedef struct IStorageVtbl
                                    const OLECHAR *pwcsNewName, DWORD grfFlags);
     HRESULT(WINAPI *Commit)(IStorage *This, DWORD grfCommitFlags);
     HRESULT(WINAPI *Revert)(IStorage *This);
-    HRESULT(WINAPI *EnumElements)(IStorage *This, DWORD reserved1, void *reserved2,
-                                  DWORD reserved3, IEnumSTATSTG **ppenum);
+    HRESULT(WINAPI *EnumElements)(IStorage *This, DWORD reserved1, void *reserved2, DWORD reserved3,
+                                  IEnumSTATSTG **ppenum);
     HRESULT(WINAPI *DestroyElement)(IStorage *This, const OLECHAR *pwcsName);
     HRESULT(WINAPI *RenameElement)(IStorage *This, const OLECHAR *pwcsOldName,
                                    const OLECHAR *pwcsNewName);
@@ -337,8 +337,7 @@ typedef struct IEnumFORMATETCVtbl
     HRESULT(WINAPI *QueryInterface)(IEnumFORMATETC *This, REFIID riid, void **ppvObject);
     ULONG(WINAPI *AddRef)(IEnumFORMATETC *This);
     ULONG(WINAPI *Release)(IEnumFORMATETC *This);
-    HRESULT(WINAPI *Next)(IEnumFORMATETC *This, ULONG celt, FORMATETC *rgelt,
-                          ULONG *pceltFetched);
+    HRESULT(WINAPI *Next)(IEnumFORMATETC *This, ULONG celt, FORMATETC *rgelt, ULONG *pceltFetched);
     HRESULT(WINAPI *Skip)(IEnumFORMATETC *This, ULONG celt);
     HRESULT(WINAPI *Reset)(IEnumFORMATETC *This);
     HRESULT(WINAPI *Clone)(IEnumFORMATETC *This, IEnumFORMATETC **ppenum);
@@ -393,8 +392,8 @@ typedef struct IMonikerVtbl
     HRESULT(WINAPI *GetSizeMax)(IMoniker *This, ULONGLONG *pcbSize);
     HRESULT(WINAPI *BindToObject)(IMoniker *This, IBindCtx *pbc, IMoniker *pmkToLeft,
                                   REFIID riidResult, void **ppvResult);
-    HRESULT(WINAPI *BindToStorage)(IMoniker *This, IBindCtx *pbc, IMoniker *pmkToLeft,
-                                   REFIID riid, void **ppvObj);
+    HRESULT(WINAPI *BindToStorage)(IMoniker *This, IBindCtx *pbc, IMoniker *pmkToLeft, REFIID riid,
+                                   void **ppvObj);
     HRESULT(WINAPI *Reduce)(IMoniker *This, IBindCtx *pbc, DWORD dwReduceHowFar,
                             IMoniker **ppmkToLeft, IMoniker **ppmkReduced);
     HRESULT(WINAPI *ComposeWith)(IMoniker *This, IMoniker *pmkRight, BOOL fOnlyIfNotGeneric,
@@ -412,8 +411,7 @@ typedef struct IMonikerVtbl
     HRESULT(WINAPI *GetDisplayName)(IMoniker *This, IBindCtx *pbc, IMoniker *pmkToLeft,
                                     OLECHAR **ppszDisplayName);
     HRESULT(WINAPI *ParseDisplayName)(IMoniker *This, IBindCtx *pbc, IMoniker *pmkToLeft,
-                                      OLECHAR *pszDisplayName, ULONG *pchEaten,
-                                      IMoniker **ppmkOut);
+                                      OLECHAR *pszDisplayName, ULONG *pchEaten, IMoniker **ppmkOut);
     HRESULT(WINAPI *IsSystemMoniker)(IMoniker *This, DWORD *pdwMksys);
 } IMonikerVtbl;
 

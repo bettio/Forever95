@@ -31,7 +31,6 @@
 
 __declspec(dllimport) int WINAPI GetClipboardFormatNameA(UINT format, char *lpszFormatName,
                                                          int cchMaxCount);
-__declspec(dllimport) UINT WINAPI RegisterClipboardFormatA(const char *lpszFormat);
 
 static const OLECHAR compobj_name[] = {1, 'C', 'o', 'm', 'p', 'O', 'b', 'j', 0};
 static const OLECHAR ole_name[] = {1, 'O', 'l', 'e', 0};

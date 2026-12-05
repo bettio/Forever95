@@ -51,8 +51,6 @@
     X(OleLoad, 4, E_NOTIMPL)                                                                       \
     X(OleLoadFromStream, 3, E_NOTIMPL)                                                             \
     X(OleMetafilePictFromIconAndLabel, 4, 0)                                                       \
-    X(OleQueryCreateFromData, 1, E_NOTIMPL)                                                        \
-    X(OleQueryLinkFromData, 1, E_NOTIMPL)                                                          \
     X(OleRegEnumFormatEtc, 3, E_NOTIMPL)                                                           \
     X(OleRegEnumVerbs, 2, E_NOTIMPL)                                                               \
     X(OleSave, 3, E_NOTIMPL)                                                                       \

@@ -18,6 +18,7 @@ IsClipboardFormatAvailable@4
 RegisterClipboardFormatA@4
 mouse_event@20
 GetClientRect@8
+FindWindowExA@16
 ClientToScreen@8
 GetDC@4
 ReleaseDC@8
