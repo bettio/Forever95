@@ -19,14 +19,20 @@
  * the screen's middle is painted with PaintDesktop and read back.
  *
  *   Q100WALL (/memory), copy A (list RUN12, Program Manager): every change in
- *     memory only, no SPIF_UPDATEINIFILE. From a good 24-bit file, each other
- *     kind of file: 8-bit, top-down, RLE8, RLE4, OS/2's 12-byte header, not a
- *     bitmap, missing, "", "(None)", "(none)"; each answer, last error and
- *     what then shows (wallpaper.c:82, :195). uiParam 1 beside 0 (metrics.c:
- *     403). SPIF_SENDWININICHANGE alone against no flag: who hears what.
- *     PaintDesktop into a memory DC, a DIB section's and a compatible
- *     bitmap's, with a wallpaper and without (wallpaper.c:251). The wallpaper
- *     found is set again, and the readout compared with the first one.
+ *     memory only, no SPIF_UPDATEINIFILE. From a good 24-bit file, another
+ *     24-bit one, an 8-bit one, a missing one, "", "(None)" and "(none)";
+ *     each answer, last error and what then shows (wallpaper.c:82, :195).
+ *     uiParam 1 beside 0 (metrics.c:403). SPIF_SENDWININICHANGE alone against
+ *     no flag: who hears what. PaintDesktop into a memory DC, a DIB section's
+ *     and a compatible bitmap's, with a wallpaper and without
+ *     (wallpaper.c:251). The wallpaper found is set again, and the readout
+ *     compared with the first one.
+ *   Q100WBAD (/badfile), copy T2 (list RUN12X, last): the files USER has to
+ *     read another way, each as the cases above, the least likely to upset it
+ *     first: not a bitmap, OS/2's 12-byte header, RLE4 and RLE8. A top-down
+ *     file is not among them: on run 12's first try SPI_SETDESKWALLPAPER
+ *     answered it FALSE with the last error kept, and the PaintDesktop after
+ *     it brought Windows 95 down, every program after it with it.
  *   Q100WINI (/inifile), copy T1 (list RUN12S, Program Manager): what cannot
  *     be put back byte for byte. TileWallpaper's default and which of WIN.INI's
  *     [Desktop] and the registry's Control Panel\Desktop decides, when it is
@@ -117,18 +123,17 @@ typedef struct QwFile
 #define QW_FILE_A 0
 #define QW_FILE_B24 1
 #define QW_FILE_B8 2
-#define QW_FILE_TOP 3
-#define QW_FILE_RLE8 4
-#define QW_FILE_RLE4 5
-#define QW_FILE_OS2 6
-#define QW_FILE_TEXT 7
-#define QW_FILE_MISSING 8
-#define QW_FILES 9
+#define QW_FILE_RLE8 3
+#define QW_FILE_RLE4 4
+#define QW_FILE_OS2 5
+#define QW_FILE_TEXT 6
+#define QW_FILE_MISSING 7
+#define QW_FILES 8
 
 static const QwFile qw_files[QW_FILES] = {
-    {QW_DIR "\\W24.BMP", "a24"},    {QW_DIR "\\W24B.BMP", "b24"},  {QW_DIR "\\W8.BMP", "b8"},
-    {QW_DIR "\\WTOP.BMP", "btop"},  {QW_DIR "\\WRLE8.BMP", "rle8"}, {QW_DIR "\\WRLE4.BMP", "rle4"},
-    {QW_DIR "\\WOS2.BMP", "os2"},   {QW_DIR "\\WTXT.BMP", "text"}, {QW_DIR "\\WNONE.BMP", "miss"},
+    {QW_DIR "\\W24.BMP", "a24"},     {QW_DIR "\\W24B.BMP", "b24"},  {QW_DIR "\\W8.BMP", "b8"},
+    {QW_DIR "\\WRLE8.BMP", "rle8"},  {QW_DIR "\\WRLE4.BMP", "rle4"}, {QW_DIR "\\WOS2.BMP", "os2"},
+    {QW_DIR "\\WTXT.BMP", "text"},   {QW_DIR "\\WNONE.BMP", "miss"},
 };
 
 static BYTE qw_bytes[1400];
@@ -227,12 +232,6 @@ static DWORD qw_files_make(void)
     qw_put(0x07060504UL, 4);
     qw_put(0x03020100UL, 4);
     made += (DWORD) qw_write(qw_files[QW_FILE_B8].name, qw_bytes, qw_used);
-    /* 24-bit, top-down: a negative height, the top row first. */
-    qw_file_header(54 + 24, 54);
-    qw_info_header(-QW_PICTURE_H, 24, BI_RGB, 0);
-    qw_row24(qw_set_b, 0);
-    qw_row24(qw_set_b, 1);
-    made += (DWORD) qw_write(qw_files[QW_FILE_TOP].name, qw_bytes, qw_used);
     /* RLE8: each row an absolute run of four, then end of line; end of bitmap last. */
     qw_file_header(54 + 32 + 18, 54 + 32);
     qw_info_header(QW_PICTURE_H, 8, BI_RLE8, 8);
@@ -912,12 +911,10 @@ static int qw_unchanged(const QwKept *kept, const char *key)
 
 /* ---- Q100WALL: in memory, on copy A ---------------------------------------------------- */
 
-static void qw_memory_entry(void)
+/* The wallpaper found, kept and read; then the test files. Answers the found readout. */
+static DWORD qw_cases_begin(void)
 {
     DWORD found_crc;
-    DWORD back_crc;
-    int same_paper;
-    int same_tile;
 
     probe_env("start");
     qw_windows_make();
@@ -927,15 +924,39 @@ static void qw_memory_entry(void)
     qw_keep(&qw_kept_tile, "TileWallpaper");
     found_crc = qw_view_read("found");
     qw_files_make();
+    return found_crc;
+}
+
+/* The wallpaper found set again, and checked against what was kept and read at the start. */
+static void qw_cases_end(DWORD found_crc)
+{
+    DWORD back_crc;
+    int same_paper;
+    int same_tile;
+
+    qw_case("restore");
+    qw_set("back", 0, qw_found_paper, 0);
+    back_crc = qw_view_read("back");
+    qw_values_lines("end");
+    same_paper = qw_unchanged(&qw_kept_paper, "Wallpaper");
+    same_tile = qw_unchanged(&qw_kept_tile, "TileWallpaper");
+    probe_start("restore");
+    probe_short_text("wp", qw_found_paper);
+    probe_u32("pix", (DWORD) (back_crc == found_crc));
+    probe_u32("restored", (DWORD) (back_crc == found_crc && same_paper && same_tile));
+    probe_end();
+    qw_files_drop();
+    qw_windows_gone();
+}
+
+static void qw_memory_entry(void)
+{
+    DWORD found_crc = qw_cases_begin();
+
     qw_try("a24", 0, qw_files[QW_FILE_A].name, 0, 0);
     qw_try("a24u1", 1, qw_files[QW_FILE_A].name, 0, 0);
     qw_try("b24", 0, qw_files[QW_FILE_B24].name, 0, 1);
     qw_try("b8", 0, qw_files[QW_FILE_B8].name, 0, 1);
-    qw_try("btop", 0, qw_files[QW_FILE_TOP].name, 0, 1);
-    qw_try("rle8", 0, qw_files[QW_FILE_RLE8].name, 0, 1);
-    qw_try("rle4", 0, qw_files[QW_FILE_RLE4].name, 0, 1);
-    qw_try("os2", 0, qw_files[QW_FILE_OS2].name, 0, 1);
-    qw_try("text", 0, qw_files[QW_FILE_TEXT].name, 0, 1);
     qw_try("miss", 0, qw_files[QW_FILE_MISSING].name, 0, 1);
     qw_try("empty", 0, "", 0, 1);
     qw_try("none", 0, "(None)", 0, 1);
@@ -950,19 +971,20 @@ static void qw_memory_entry(void)
         qw_set("pre", 0, "(None)", 0);
         qw_memory_paint("mem_none");
     }
-    qw_case("restore");
-    qw_set("back", 0, qw_found_paper, 0);
-    back_crc = qw_view_read("back");
-    qw_values_lines("end");
-    same_paper = qw_unchanged(&qw_kept_paper, "Wallpaper");
-    same_tile = qw_unchanged(&qw_kept_tile, "TileWallpaper");
-    probe_start("restore");
-    probe_short_text("wp", qw_found_paper);
-    probe_u32("pix", (DWORD) (back_crc == found_crc));
-    probe_u32("restored", (DWORD) (back_crc == found_crc && same_paper && same_tile));
-    probe_end();
-    qw_files_drop();
-    qw_windows_gone();
+    qw_cases_end(found_crc);
+}
+
+/* ---- Q100WBAD: the files read another way, on copy T2 ------------------------------------ */
+
+static void qw_badfile_entry(void)
+{
+    DWORD found_crc = qw_cases_begin();
+
+    qw_try("text", 0, qw_files[QW_FILE_TEXT].name, 0, 1);
+    qw_try("os2", 0, qw_files[QW_FILE_OS2].name, 0, 1);
+    qw_try("rle4", 0, qw_files[QW_FILE_RLE4].name, 0, 1);
+    qw_try("rle8", 0, qw_files[QW_FILE_RLE8].name, 0, 1);
+    qw_cases_end(found_crc);
 }
 
 /* ---- Q100WINI: WIN.INI, the registry and SPIF_UPDATEINIFILE, on copy T1 --------------- */
@@ -1405,6 +1427,7 @@ static void qw_label_entry(void)
 /* No mode word is a substring of another, so the order they are asked in does not matter. */
 static const QwMode qw_modes[] = {
     {"/memory", "Q100WALL", qw_memory_entry},
+    {"/badfile", "Q100WBAD", qw_badfile_entry},
     {"/inifile", "Q100WINI", qw_ini_entry},
     {"/label", "Q100WLAB", qw_label_entry},
 };

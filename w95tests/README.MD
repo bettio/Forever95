@@ -114,8 +114,8 @@ binaries and results come back here.
    folder with no shell running, and last the log-off forced, which ends the
    session), then on its next boot TSTRUNW, started from File > Run, runs
    RUN12Z (a log-off that only the caller refuses); RUN12X (bad input to 16-bit
-   GDI), RUN12Y (bad input to 16-bit USER and COMMDLG) and RUN12R (the menu
-   cases Q96RISK left), one copy each. Copy B, pruned as the eleventh run's
+   GDI, and wallpaper files of the rarer kinds), RUN12Y (bad input to 16-bit
+   USER and COMMDLG) and RUN12R (the menu cases Q96RISK left), one copy each. Copy B, pruned as the eleventh run's
    was, takes RUN12P under Program Manager (SHOTS `/prune` and `/prune2` again,
    then SHRestricted's answers) and RUN12M (printing with no printer installed,
    Paint's and WordPad's modes, the Registry Editor's decimal DWORD, and the

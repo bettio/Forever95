@@ -1,6 +1,8 @@
 ; W95T list for run 12: copy T2 (a fresh throwaway copy of copy A's -done): bad input to 16-bit
-; GDI, each case in a child, the riskiest last.
+; GDI, each case in a child, the riskiest last; then wallpaper files of the rarer kinds,
+; whose top-down sibling brought run 12's first copy A down.
 Q100MGON 0 LINE - OUT\BIN\Q100META.EXE /mgone
 Q100MRSK 0 LINE - OUT\BIN\Q100MRSK.EXE
 Q100PBAD 0 LINE - OUT\BIN\Q100PAL.EXE /pbad
 Q100GBAD 0 LINE - OUT\BIN\Q100GDI.EXE /gbad
+Q100WBAD 0 LINE - OUT\BIN\Q100WALL.EXE /badfile
