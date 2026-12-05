@@ -22,4 +22,5 @@ GlobalLock@4
 GlobalUnlock@4
 DeleteFileA@4
 GetCurrentThreadId@0
+GetCurrentProcessId@0
 IsBadReadPtr@8

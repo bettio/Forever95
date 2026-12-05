@@ -545,15 +545,11 @@ static long __stdcall window_procedure(void *hwnd, unsigned int message, unsigne
 
 static void drop_checks(void *window)
 {
-    unsigned long effect = 7;
-
     if (RegisterDragDrop(window, &plain) == S_OK && plain.references == 2 &&
         RegisterDragDrop(window, &plain) == DRAGDROP_E_ALREADYREGISTERED &&
         RegisterDragDrop((void *) 0x1234, &plain) == DRAGDROP_E_INVALIDHWND &&
         RevokeDragDrop(window) == S_OK && plain.references == 1 &&
-        RevokeDragDrop(window) == DRAGDROP_E_NOTREGISTERED &&
-        DoDragDrop(&source, &plain, 1, &effect) == DRAGDROP_S_CANCEL &&
-        DoDragDrop(&source, &plain, 1, &effect) == DRAGDROP_S_CANCEL) {
+        RevokeDragDrop(window) == DRAGDROP_E_NOTREGISTERED) {
         checks |= APP_OLE_OBJECTS_DROP_TARGET;
     }
 }

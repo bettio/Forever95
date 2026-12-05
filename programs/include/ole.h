@@ -506,10 +506,67 @@ struct IBindCtx
 #define MK_E_NOTBINDABLE ((HRESULT) 0x800401E8UL)
 #define MK_E_NEEDGENERIC ((HRESULT) 0x80040002UL)
 
+#define DRAGDROP_S_DROP ((HRESULT) 0x00040100UL)
 #define DRAGDROP_S_CANCEL ((HRESULT) 0x00040101UL)
+#define DRAGDROP_S_USEDEFAULTCURSORS ((HRESULT) 0x00040102UL)
 #define DRAGDROP_E_NOTREGISTERED ((HRESULT) 0x80040100UL)
 #define DRAGDROP_E_ALREADYREGISTERED ((HRESULT) 0x80040101UL)
 #define DRAGDROP_E_INVALIDHWND ((HRESULT) 0x80040102UL)
+
+#define DROPEFFECT_NONE 0UL
+#define DROPEFFECT_COPY 1UL
+#define DROPEFFECT_MOVE 2UL
+#define DROPEFFECT_LINK 4UL
+
+/* The keys and buttons a drag reports, as the mouse messages' MK_ flags, with OLE's own MK_ALT. */
+#define MK_LBUTTON 0x0001UL
+#define MK_RBUTTON 0x0002UL
+#define MK_SHIFT 0x0004UL
+#define MK_CONTROL 0x0008UL
+#define MK_MBUTTON 0x0010UL
+#define MK_ALT 0x0020UL
+
+typedef struct
+{
+    LONG x;
+    LONG y;
+} POINTL;
+
+typedef struct IDropSource IDropSource;
+
+typedef struct IDropSourceVtbl
+{
+    HRESULT(WINAPI *QueryInterface)(IDropSource *This, REFIID riid, void **ppvObject);
+    ULONG(WINAPI *AddRef)(IDropSource *This);
+    ULONG(WINAPI *Release)(IDropSource *This);
+    HRESULT(WINAPI *QueryContinueDrag)(IDropSource *This, BOOL fEscapePressed, DWORD grfKeyState);
+    HRESULT(WINAPI *GiveFeedback)(IDropSource *This, DWORD dwEffect);
+} IDropSourceVtbl;
+
+struct IDropSource
+{
+    const IDropSourceVtbl *lpVtbl;
+};
+
+typedef struct IDropTarget IDropTarget;
+
+typedef struct IDropTargetVtbl
+{
+    HRESULT(WINAPI *QueryInterface)(IDropTarget *This, REFIID riid, void **ppvObject);
+    ULONG(WINAPI *AddRef)(IDropTarget *This);
+    ULONG(WINAPI *Release)(IDropTarget *This);
+    HRESULT(WINAPI *DragEnter)(IDropTarget *This, IDataObject *pDataObj, DWORD grfKeyState,
+                               POINTL pt, DWORD *pdwEffect);
+    HRESULT(WINAPI *DragOver)(IDropTarget *This, DWORD grfKeyState, POINTL pt, DWORD *pdwEffect);
+    HRESULT(WINAPI *DragLeave)(IDropTarget *This);
+    HRESULT(WINAPI *Drop)(IDropTarget *This, IDataObject *pDataObj, DWORD grfKeyState, POINTL pt,
+                          DWORD *pdwEffect);
+} IDropTargetVtbl;
+
+struct IDropTarget
+{
+    const IDropTargetVtbl *lpVtbl;
+};
 
 static inline BOOL ole_guid_equal(const GUID *left, const GUID *right)
 {

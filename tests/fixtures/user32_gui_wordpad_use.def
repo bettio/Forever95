@@ -16,3 +16,8 @@ CloseClipboard@0
 GetClipboardData@4
 IsClipboardFormatAvailable@4
 RegisterClipboardFormatA@4
+mouse_event@20
+GetClientRect@8
+ClientToScreen@8
+GetDC@4
+ReleaseDC@8

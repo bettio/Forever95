@@ -189,6 +189,11 @@
 #define APP_OLE_OBJECTS_DROP_TARGET 0x0020
 #define APP_OLE_OBJECTS_RUNNING_STATE 0x0040
 
+/* ole.drag, one bit per drag the program of DoDragDrop within one process makes (ADR-258). */
+#define APP_OLE_DRAG_DROPPED 0x0001
+#define APP_OLE_DRAG_CANCELLED 0x0002
+#define APP_OLE_DRAG_NOWHERE 0x0004
+
 /* ole.automation: our OLEAUT32.DLL's BSTRs, VARIANTs and error objects (ADR-251). */
 #define APP_OLE_AUTO_BSTR 0x0001
 #define APP_OLE_AUTO_VARIANT 0x0002
@@ -316,6 +321,8 @@
 #define APP_WORDPAD_EDIT_FOUND 0x0040
 #define APP_WORDPAD_EDIT_REPLACED 0x0080
 #define APP_WORDPAD_EDIT_CUT 0x0100
+#define APP_WORDPAD_DRAG_SELECTED 0x0010
+#define APP_WORDPAD_DRAG_MOVED 0x0020
 
 /* gui.mspaint_start: Windows 95's Paint from C:, over our OLE DLLs (ADR-251). */
 #define APP_MSPAINT_STARTED 0x0001

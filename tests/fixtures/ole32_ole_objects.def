@@ -12,7 +12,6 @@ CreateOleAdviseHolder@4
 CreateDataAdviseHolder@4
 RegisterDragDrop@8
 RevokeDragDrop@4
-DoDragDrop@16
 OleIsRunning@4
 OleRun@4
 OleLockRunning@12

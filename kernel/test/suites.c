@@ -145,6 +145,7 @@
 #define OLE_DATA_SUITE "ole.data"
 #define OLE_STORAGE_SUITE "ole.storage"
 #define OLE_OBJECTS_SUITE "ole.objects"
+#define OLE_DRAG_SUITE "ole.drag"
 #define OLE_AUTOMATION_SUITE "ole.automation"
 #define OLE_DIALOGS_SUITE "ole.dialogs"
 
@@ -262,6 +263,7 @@
 #define GUI_WORDPAD_INSERT_SUITE "gui.wordpad_insert"
 #define GUI_WORDPAD_FORMAT_SUITE "gui.wordpad_format"
 #define GUI_WORDPAD_EDIT_SUITE "gui.wordpad_edit"
+#define GUI_WORDPAD_DRAG_SUITE "gui.wordpad_drag"
 #define USER_END_SESSION_SUITE "user.end_session"
 #define GUI_SHELL_EXECUTE_SUITE "gui.shell_execute"
 #define GUI_FOLDER_KEYS_SUITE "gui.folder_keys"
@@ -3619,6 +3621,18 @@ static void run_ole_automation_checks(const SuiteContext *context)
 }
 
 /* ADR-251: monikers, the running object table, advise holders and drop targets. */
+/* ADR-258: a drag within one process, dropped, cancelled and let go where no target is. */
+static void run_ole_drag_checks(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"drag_dropped", APP_OLE_DRAG_DROPPED},
+        {"drag_cancelled", APP_OLE_DRAG_CANCELLED},
+        {"drag_nowhere", APP_OLE_DRAG_NOWHERE},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+}
+
 static void run_ole_objects_checks(const SuiteContext *context)
 {
     static const AppCheck checks[] = {
@@ -4892,6 +4906,20 @@ static void run_gui_wordpad_edit_checks(const SuiteContext *context)
         {"wordpad_started", APP_WORDPAD_STARTED},     {"edit_copied", APP_WORDPAD_EDIT_COPIED},
         {"edit_pasted", APP_WORDPAD_EDIT_PASTED},     {"edit_found", APP_WORDPAD_EDIT_FOUND},
         {"edit_replaced", APP_WORDPAD_EDIT_REPLACED}, {"edit_cut", APP_WORDPAD_EDIT_CUT},
+        {"wordpad_closed", APP_WORDPAD_CLOSED},
+    };
+
+    run_volume_checks(context, wordpad_checks, sizeof(wordpad_checks) / sizeof(wordpad_checks[0]),
+                      2, false);
+}
+
+/* A word dragged within WordPad by OLE's DoDragDrop to RichEdit's own drop target (ADR-258). */
+static void run_gui_wordpad_drag_checks(const SuiteContext *context)
+{
+    static const AppCheck wordpad_checks[] = {
+        {"wordpad_started", APP_WORDPAD_STARTED},
+        {"drag_selected", APP_WORDPAD_DRAG_SELECTED},
+        {"drag_moved", APP_WORDPAD_DRAG_MOVED},
         {"wordpad_closed", APP_WORDPAD_CLOSED},
     };
 
@@ -11161,6 +11189,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_ole_data_checks(context);
     } else if (strcmp(name, OLE_STORAGE_SUITE) == 0) {
         run_ole_storage_checks(context);
+    } else if (strcmp(name, OLE_DRAG_SUITE) == 0) {
+        run_ole_drag_checks(context);
     } else if (strcmp(name, OLE_OBJECTS_SUITE) == 0) {
         run_ole_objects_checks(context);
     } else if (strcmp(name, OLE_AUTOMATION_SUITE) == 0) {
@@ -11522,6 +11552,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_wordpad_format_checks(context);
     } else if (strcmp(name, GUI_WORDPAD_EDIT_SUITE) == 0) {
         run_gui_wordpad_edit_checks(context);
+    } else if (strcmp(name, GUI_WORDPAD_DRAG_SUITE) == 0) {
+        run_gui_wordpad_drag_checks(context);
     } else if (strcmp(name, GUI_MSPAINT_START_SUITE) == 0) {
         run_gui_mspaint_start_checks(context);
     } else if (strcmp(name, GUI_SHELL_EXECUTE_SUITE) == 0) {

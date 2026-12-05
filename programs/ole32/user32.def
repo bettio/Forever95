@@ -20,3 +20,14 @@ IsWindow@4
 SetPropA@12
 GetPropA@8
 RemovePropA@8
+SetCapture@4
+ReleaseCapture@0
+GetCursorPos@4
+WindowFromPoint@8
+GetParent@4
+GetWindowThreadProcessId@8
+GetMessageA@16
+DispatchMessageA@4
+PostQuitMessage@4
+LoadCursorA@8
+SetCursor@4

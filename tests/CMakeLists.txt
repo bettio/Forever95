@@ -8221,7 +8221,7 @@ if(FOREVER95_GUI)
             NAME app_gui_wordpad_use
             SOURCE app_gui_wordpad_use.c
             DEF kernel32_gui_wordpad_use.def
-            LIBRARIES user32_gui_wordpad_use.def
+            LIBRARIES user32_gui_wordpad_use.def gdi32_gui_wordpad_use.def
             PROFILE minimal
             GUI
             OUT_VARIABLE gui_wordpad_use_fixture)
@@ -8367,6 +8367,35 @@ if(FOREVER95_GUI)
                 "CHECK: edit_found PASS"
                 "CHECK: edit_replaced PASS"
                 "CHECK: edit_cut PASS"
+                "CHECK: wordpad_closed PASS"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "DLL_STUB:"
+                "K32_UNIMPLEMENTED:"
+                "FAIL_REASON:"
+                "PANIC:"
+                "USER_EXCEPTION:")
+
+        # A word selected and dragged with the mouse before the line above it,
+        # through OLE's DoDragDrop to RichEdit's own drop target (ADR-258).
+        forever95_add_qemu_test(
+            NAME gui.wordpad_drag
+            APP "${gui_wordpad_use_fixture}"
+            ARGS "/drag"
+            SYSTEM c_drive
+            LIBRARIES "${wordpad_disk}"
+            TIMEOUT 300
+            LABELS "gui;wordpad;ole;local;component"
+            EXPECT
+                "TEST_BEGIN: gui.wordpad_drag"
+                "CHECK: wordpad_started PASS"
+                "CHECK: drag_selected PASS"
+                "CHECK: drag_moved PASS"
                 "CHECK: wordpad_closed PASS"
                 "CHECK: volume_after_run PASS"
                 "CHECK: files_closed PASS"
@@ -12155,10 +12184,36 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: data_advise_holder PASS"
             "CHECK: drop_target PASS"
             "CHECK: running_state PASS"
-            "DLL_STUB: OLE32!DoDragDrop"
             "TEST_RESULT: PASS"
         REJECT
             "PE_ERROR:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # ADR-258: a drag within one process through our OLE32.DLL's DoDragDrop,
+    # the mouse moved and let go by a second thread while it runs.
+    forever95_build_pe_fixture(
+        NAME app_ole_drag
+        SOURCE app_ole_drag.c
+        DEF kernel32_ole_drag.def
+        LIBRARIES user32_ole_drag.def ole32_ole_drag.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_OLE_DRAG_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME ole.drag
+        APP "${FOREVER95_APP_OLE_DRAG_FIXTURE}"
+        LIBRARIES "${FOREVER95_OLE32_LIBRARY}"
+        LABELS "ole;dll;win32;gui"
+        EXPECT
+            "APP: entered"
+            "CHECK: drag_dropped PASS"
+            "CHECK: drag_cancelled PASS"
+            "CHECK: drag_nowhere PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "DLL_STUB:"
             "PANIC:"
             "CPU_EXCEPTION:")
 

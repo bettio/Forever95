@@ -1,0 +1,7 @@
+LIBRARY OLE32.dll
+EXPORTS
+OleInitialize@4
+OleUninitialize@0
+RegisterDragDrop@8
+RevokeDragDrop@4
+DoDragDrop@16

@@ -420,8 +420,8 @@ BOOL WINAPI IsValidInterface(IUnknown *punk)
 }
 
 /*
- * A window's drop target, held until revoked. Nothing here ever drags onto
- * it: DoDragDrop is not built (PROVISIONAL), so it is never asked anything.
+ * A window's drop target, held until revoked: DoDragDrop asks it while a
+ * drag of the same process passes over the window.
  */
 HRESULT WINAPI RegisterDragDrop(HWND hwnd, IUnknown *pDropTarget)
 {
@@ -459,6 +459,181 @@ HRESULT WINAPI RevokeDragDrop(HWND hwnd)
     (void) target->lpVtbl->Release(target);
 
     return S_OK;
+}
+
+#define TRACKER_CLASS "OleDragTracker"
+#define WM_MOUSE_FIRST 0x0200U
+#define WM_MOUSE_LAST 0x0209U
+#define WM_KEY_DOWN 0x0100U
+#define WM_KEY_UP 0x0101U
+#define WM_SYS_KEY_DOWN 0x0104U
+#define WM_SYS_KEY_UP 0x0105U
+#define KEY_ESCAPE 0x1BU
+#define KEY_SHIFT 0x10U
+#define KEY_CONTROL 0x11U
+#define KEY_MENU 0x12U
+#define KEY_LBUTTON 0x01U
+#define KEY_RBUTTON 0x02U
+#define KEY_MBUTTON 0x04U
+#define MOUSE_FLAGS (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON)
+#define CURSOR_ARROW ((const char *) 32512)
+#define CURSOR_NO ((const char *) 32648)
+
+static BOOL tracker_registered;
+
+static LRESULT WINAPI tracker_procedure(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
+{
+    return DefWindowProcA(hwnd, message, wParam, lParam);
+}
+
+/* The hidden window a drag holds the capture with, of OLE32's own class. */
+static HWND tracker_window(void)
+{
+    if (!tracker_registered) {
+        WNDCLASSA kind;
+
+        kind.style = 0;
+        kind.lpfnWndProc = tracker_procedure;
+        kind.cbClsExtra = 0;
+        kind.cbWndExtra = 0;
+        kind.hInstance = ole32_instance;
+        kind.hIcon = 0;
+        kind.hCursor = 0;
+        kind.hbrBackground = 0;
+        kind.lpszMenuName = 0;
+        kind.lpszClassName = TRACKER_CLASS;
+        tracker_registered = RegisterClassA(&kind) != 0;
+    }
+
+    return CreateWindowExA(0, TRACKER_CLASS, "", 0, 0, 0, 0, 0, 0, 0, ole32_instance, 0);
+}
+
+static BOOL down(int key)
+{
+    return GetKeyState(key) < 0;
+}
+
+/* The mouse's buttons as the last mouse message gave them, with the keys as they are now. */
+static DWORD keys_with(DWORD buttons)
+{
+    return (buttons & MOUSE_FLAGS) | (down(KEY_SHIFT) ? MK_SHIFT : 0) |
+           (down(KEY_CONTROL) ? MK_CONTROL : 0) | (down(KEY_MENU) ? MK_ALT : 0);
+}
+
+/* The drop target under a point, its window's or a parent's, if the caller's own process registered
+ * it. */
+static IDropTarget *target_at(POINT point)
+{
+    HWND window = WindowFromPoint(point);
+
+    for (; window != 0; window = GetParent(window)) {
+        IDropTarget *target = GetPropA(window, DROP_TARGET_PROPERTY);
+        DWORD process = 0;
+
+        (void) GetWindowThreadProcessId(window, &process);
+        if (target != 0 && process == GetCurrentProcessId()) {
+            return target;
+        }
+    }
+
+    return 0;
+}
+
+/*
+ * A drag within one process (ADR-258): a hidden window of OLE32's holds the
+ * capture while the source is asked, at every message that moves the
+ * pointer, presses or lets go a button or a key, whether the drag goes on;
+ * the target under the pointer, found as RegisterDragDrop kept it, only in
+ * the caller's own process, is told it entered, moved and left, and on a
+ * drop is handed the data. Paints and the rest are dispatched meanwhile, so
+ * the target can draw where the drop would go. The default cursors are the
+ * system's arrow and no-entry sign: STAND-IN until OLE32 carries its own drag
+ * cursors. A drop no target took answers DRAGDROP_S_DROP with
+ * DROPEFFECT_NONE (PROVISIONAL: Q100DRAG).
+ */
+HRESULT WINAPI DoDragDrop(IDataObject *pDataObj, IDropSource *pDropSource, DWORD dwOKEffects,
+                          DWORD *pdwEffect)
+{
+    IDropTarget *target = 0;
+    DWORD effect = DROPEFFECT_NONE;
+    DWORD buttons;
+    BOOL escape = FALSE;
+    HRESULT answer;
+    POINT point;
+    POINTL at;
+    HWND tracker;
+    MSG message;
+
+    if (pDataObj == 0 || pDropSource == 0 || pdwEffect == 0) {
+        return E_INVALIDARG;
+    }
+    tracker = tracker_window();
+    if (tracker == 0) {
+        return E_OUTOFMEMORY;
+    }
+    (void) SetCapture(tracker);
+    buttons = (down(KEY_LBUTTON) ? MK_LBUTTON : 0) | (down(KEY_RBUTTON) ? MK_RBUTTON : 0) |
+              (down(KEY_MBUTTON) ? MK_MBUTTON : 0);
+    for (;;) {
+        IDropTarget *under;
+
+        answer = pDropSource->lpVtbl->QueryContinueDrag(pDropSource, escape, keys_with(buttons));
+        if (answer != S_OK) {
+            break;
+        }
+        (void) GetCursorPos(&point);
+        at.x = point.x;
+        at.y = point.y;
+        under = target_at(point);
+        if (under != target) {
+            if (target != 0) {
+                (void) target->lpVtbl->DragLeave(target);
+            }
+            target = under;
+            effect = dwOKEffects;
+            if (target != 0 && target->lpVtbl->DragEnter(target, pDataObj, keys_with(buttons), at,
+                                                         &effect) != S_OK) {
+                target = 0;
+            }
+        } else if (target != 0) {
+            effect = dwOKEffects;
+            (void) target->lpVtbl->DragOver(target, keys_with(buttons), at, &effect);
+        }
+        effect = target != 0 ? effect & dwOKEffects : DROPEFFECT_NONE;
+        if (pDropSource->lpVtbl->GiveFeedback(pDropSource, effect) ==
+            DRAGDROP_S_USEDEFAULTCURSORS) {
+            (void) SetCursor(LoadCursorA(0, effect != DROPEFFECT_NONE ? CURSOR_ARROW : CURSOR_NO));
+        }
+        if (!GetMessageA(&message, 0, 0, 0)) {
+            PostQuitMessage((int) message.wParam);
+            answer = DRAGDROP_S_CANCEL;
+            break;
+        }
+        if (message.message >= WM_MOUSE_FIRST && message.message <= WM_MOUSE_LAST) {
+            buttons = message.wParam;
+        } else if (message.message == WM_KEY_DOWN || message.message == WM_SYS_KEY_DOWN) {
+            escape = escape || message.wParam == KEY_ESCAPE;
+        } else if (message.message != WM_KEY_UP && message.message != WM_SYS_KEY_UP) {
+            (void) DispatchMessageA(&message);
+        }
+    }
+    if (answer == DRAGDROP_S_DROP && target != 0 && effect != DROPEFFECT_NONE) {
+        effect = dwOKEffects;
+        if (target->lpVtbl->Drop(target, pDataObj, keys_with(buttons), at, &effect) != S_OK) {
+            effect = DROPEFFECT_NONE;
+        }
+        effect &= dwOKEffects;
+    } else {
+        if (target != 0) {
+            (void) target->lpVtbl->DragLeave(target);
+        }
+        effect = DROPEFFECT_NONE;
+    }
+    (void) ReleaseCapture();
+    (void) DestroyWindow(tracker);
+    *pdwEffect = effect;
+
+    return answer;
 }
 
 /* IRunnableObject, as far as these calls use it. */

@@ -27,7 +27,6 @@
     X(CreateAntiMoniker, 1, E_NOTIMPL)                                                             \
     X(CreateDataCache, 4, E_NOTIMPL)                                                               \
     X(CreatePointerMoniker, 2, E_NOTIMPL)                                                          \
-    X(DoDragDrop, 4, DRAGDROP_S_CANCEL)                                                            \
     X(GetClassFile, 2, E_NOTIMPL)                                                                  \
     X(MkParseDisplayName, 4, E_NOTIMPL)                                                            \
     X(MonikerCommonPrefixWith, 3, E_NOTIMPL)                                                       \

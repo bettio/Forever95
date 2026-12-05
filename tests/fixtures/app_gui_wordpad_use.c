@@ -22,7 +22,9 @@
  *            through WordPad's own boxes, and bullets, each kept in the RTF
  *            it saves;
  *   /edit    Select All and Copy, the text and its RTF on the clipboard,
- *            Paste and Undo, Find, Replace All, Cut.
+ *            Paste and Undo, Find, Replace All, Cut;
+ *   /drag    a line's word selected and dragged with the mouse before the
+ *            line above it.
  * It reports through its exit status (ADR-029).
  */
 
@@ -61,6 +63,20 @@ typedef struct
     void *hStdOutput;
     void *hStdError;
 } STARTUPINFOA;
+
+typedef struct
+{
+    long left;
+    long top;
+    long right;
+    long bottom;
+} RECT;
+
+typedef struct
+{
+    long x;
+    long y;
+} POINT;
 
 typedef struct
 {
@@ -112,6 +128,14 @@ __declspec(dllimport) int __stdcall ReadFile(void *hFile, void *lpBuffer,
                                              unsigned long nNumberOfBytesToRead,
                                              unsigned long *lpNumberOfBytesRead,
                                              void *lpOverlapped);
+__declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned long dx,
+                                                 unsigned long dy, unsigned long dwData,
+                                                 unsigned long dwExtraInfo);
+__declspec(dllimport) int __stdcall GetClientRect(void *hWnd, RECT *lpRect);
+__declspec(dllimport) int __stdcall ClientToScreen(void *hWnd, POINT *lpPoint);
+__declspec(dllimport) void *__stdcall GetDC(void *hWnd);
+__declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
+__declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int x, int y);
 __declspec(dllimport) int __stdcall OpenClipboard(void *hWndNewOwner);
 __declspec(dllimport) int __stdcall CloseClipboard(void);
 __declspec(dllimport) void *__stdcall GetClipboardData(unsigned int uFormat);
@@ -140,6 +164,12 @@ __declspec(dllimport) int __stdcall GetDateFormatA(unsigned long Locale, unsigne
 #define VK_SHIFT 0x10
 #define VK_RETURN 0x0D
 #define VK_END 0x23
+#define VK_HOME 0x24
+#define MOUSEEVENTF_MOVE 0x0001UL
+#define MOUSEEVENTF_LEFTDOWN 0x0002UL
+#define MOUSEEVENTF_LEFTUP 0x0004UL
+#define MOUSEEVENTF_ABSOLUTE 0x8000UL
+#define BLACK 0x000000UL
 #define IDOK 1
 #define IDCANCEL 2
 #define IDNO 7
@@ -680,6 +710,97 @@ static void use_edit(void)
     }
 }
 
+/* The pointer moved to (x, y) on the screen, the buttons' changes with it. */
+static void pointer_to(long x, long y, unsigned long buttons)
+{
+    unsigned long dx = ((unsigned long) x * 65536UL + 639UL) / 640UL;
+    unsigned long dy = ((unsigned long) y * 65536UL + 479UL) / 480UL;
+
+    mouse_event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | buttons, dx, dy, 0, 0);
+    pump(STEP_MS);
+}
+
+/*
+ * The first and last rows of the view's client, on the screen, that hold
+ * black, and the leftmost black of the first: the text's ink, and the
+ * selection, which RichEdit inverts. The client alone, since the view's
+ * sunken edge is black inside.
+ */
+static int ink_rows(long *first_out, long *last_out, long *left_out)
+{
+    void *screen = GetDC(0);
+    RECT view = {0, 0, 0, 0};
+    POINT corner = {0, 0};
+    long x;
+    long y;
+
+    *first_out = -1;
+    *last_out = -1;
+    (void) GetClientRect(editor, &view);
+    (void) ClientToScreen(editor, &corner);
+    view.left += corner.x;
+    view.right += corner.x;
+    view.top += corner.y;
+    view.bottom += corner.y;
+    *left_out = view.right;
+    for (y = view.top; y < view.bottom; y++) {
+        for (x = view.left; x < view.right; x++) {
+            if (GetPixel(screen, x, y) == BLACK) {
+                if (*first_out < 0) {
+                    *first_out = y;
+                }
+                if (*first_out == y && x < *left_out) {
+                    *left_out = x;
+                }
+                *last_out = y;
+                break;
+            }
+        }
+    }
+    (void) ReleaseDC(0, screen);
+
+    return *first_out >= 0;
+}
+
+/*
+ * /drag: "Alpha" and "Beta" on two lines, Beta selected with Shift+Home,
+ * pressed on and dragged with the left button held to the start of the
+ * first line, where RichEdit's own drop target takes it: OLE's DoDragDrop
+ * within WordPad's process (ADR-258) moves it there.
+ */
+static void use_drag(void)
+{
+    long first;
+    long last;
+    long left;
+    long step;
+
+    type("Alpha");
+    key(VK_RETURN);
+    type("Beta");
+    if (!text_is("Alpha\r\nBeta", WAIT_MS)) {
+        return;
+    }
+    keybd_event(VK_SHIFT, 0, 0, 0);
+    key(VK_HOME);
+    keybd_event(VK_SHIFT, 0, KEYEVENTF_KEYUP, 0);
+    pump(SETTLE_MS);
+    if (!ink_rows(&first, &last, &left) || last - first < 12) {
+        return;
+    }
+    checks |= APP_WORDPAD_DRAG_SELECTED;
+    pointer_to(left + 6, last - 4, 0);
+    pointer_to(left + 6, last - 4, MOUSEEVENTF_LEFTDOWN);
+    for (step = 1; step <= 8; step++) {
+        pointer_to(left + 6 - step, last - 4 - step * (last - first - 7) / 8, 0);
+    }
+    pointer_to(left - 1, first + 3, 0);
+    pointer_to(left - 1, first + 3, MOUSEEVENTF_LEFTUP);
+    if (text_is("BetaAlpha\r\n", WAIT_MS)) {
+        checks |= APP_WORDPAD_DRAG_MOVED;
+    }
+}
+
 /* WordPad up from its folder on C:, untitled, its view a RICHEDIT window. */
 static int start(PROCESS_INFORMATION *started)
 {
@@ -747,6 +868,8 @@ void mainCRTStartup(void)
         use_format();
     } else if (role_is("/edit")) {
         use_edit();
+    } else if (role_is("/drag")) {
+        use_drag();
     } else {
         pump(SETTLE_MS);
     }
