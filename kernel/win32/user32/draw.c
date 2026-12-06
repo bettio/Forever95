@@ -45,8 +45,8 @@ bool user32_brush_color(uint32_t brush, GfxColor *color_out)
 
 /*
  * A hollow brush fills nothing: an edit its parent answers so shows what
- * lies under it, as Paint's text tool asks for transparent text
- * (PROVISIONAL: no probe answered WM_CTLCOLOREDIT with one).
+ * lies under it, as Paint's text tool asks for transparent text (Q100EDIT,
+ * s1 and m1).
  */
 User32Fill user32_control_fill(uint32_t brush, uint32_t system_index)
 {

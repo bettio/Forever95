@@ -934,7 +934,7 @@ static void paint(ListView *list)
             /*
              * The desktop's labels are white on its colour (D01), a box of it over a
              * wallpaper too, as Windows 95 without its Plus! pack draws them
-             * (PROVISIONAL); a folder's are the window's text.
+             * (Q100WLAB); a folder's are the window's text.
              */
             if (desktop) {
                 FillRect(dc, &label, GetSysColorBrush(COLOR_BACKGROUND));

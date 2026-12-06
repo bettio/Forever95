@@ -811,8 +811,7 @@ static void draw(const GuiCall *call, uint32_t hwnd, uint32_t hdc, bool from_pai
      * field (ODS_COMBOBOXEDIT), selected and focused while it is highlighted;
      * no item is -1 with CB_ERR's value (Q39ODRAW, show and cf_drop). A
      * drop-down's field is its edit control, which draws itself: its owner
-     * draws only the list's rows (PROVISIONAL: Q100CBDD, Q39ODRAW measured
-     * drop-down lists alone).
+     * draws only the list's rows (Q100CBDD: no WM_DRAWITEM names its field).
      */
     if (owner_drawn && combo->kind == GUI_CBS_DROPDOWNLIST) {
         DRAWITEMSTRUCT drawn = {ODT_COMBOBOX,

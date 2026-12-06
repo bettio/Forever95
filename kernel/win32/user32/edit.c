@@ -504,7 +504,7 @@ static uint32_t on_set_selection(const GuiCall *call, uint32_t hwnd, uint32_t st
 /*
  * The caret moved by a key to @p index: with Shift held the selection runs
  * from its anchor to there, as EM_SETSEL would set it, else the caret stands
- * alone (Win32's documentation; PROVISIONAL: Q100ESEL).
+ * alone (Q100ESEL, sr1 to shome).
  */
 static void move_caret(const GuiCall *call, uint32_t hwnd, uint32_t index, bool extend)
 {
