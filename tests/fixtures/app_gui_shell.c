@@ -21,8 +21,8 @@
  * Start button and the clock where Explorer puts them, opens the Start menu
  * with Ctrl+Esc over a window of its own and starts Run... with R, and ends
  * the shell, which gives minimized windows their desktop place back. Four buttons share the bar,
- * each in the order its window came; a hidden window, an untitled one and
- * an owned one, made first, get none. Started as CHILD.EXE, it is that
+ * each in the order its window came; a hidden window, a tool window and an
+ * owned one, made first, get none. Started as CHILD.EXE, it is that
  * second copy: a window that waits to be closed. The bar's children come
  * in Explorer's order, the Start button with no text of its own, and a
  * task button holds no text either (run 11's SHOTS shotc, shotti). It
@@ -169,6 +169,7 @@ __declspec(dllimport) void *__stdcall MapViewOfFile(void *hFileMappingObject,
                                                    unsigned long dwNumberOfBytesToMap);
 
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
+#define WS_EX_TOOLWINDOW 0x00000080UL
 #define WS_VISIBLE 0x10000000UL
 #define WM_DESTROY 0x0002U
 #define WM_CLOSE 0x0010U
@@ -244,7 +245,7 @@ void mainCRTStartup(void);
 
 static void *own_window;
 static void *extra[2];
-/* Made first, these get no button: a hidden window, an untitled one and an owned one. */
+/* Made first, these get no button: a hidden window, a tool window and an owned one. */
 static void *unlisted[3];
 /* The copy started from the menu ends when its window goes. */
 static int quits_on_destroy;
@@ -684,8 +685,9 @@ void mainCRTStartup(void)
      */
     unlisted[0] = CreateWindowExA(0, "ShellUser", "SHELL HIDDEN", WS_OVERLAPPEDWINDOW, 300, 250,
                                   120, 60, 0, 0, GetModuleHandleA(0), 0);
-    unlisted[1] = CreateWindowExA(0, "ShellUser", "", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 300, 250,
-                                  120, 60, 0, 0, GetModuleHandleA(0), 0);
+    unlisted[1] = CreateWindowExA(WS_EX_TOOLWINDOW, "ShellUser", "SHELL TOOL",
+                                  WS_OVERLAPPEDWINDOW | WS_VISIBLE, 300, 250, 120, 60, 0, 0,
+                                  GetModuleHandleA(0), 0);
     unlisted[2] = CreateWindowExA(0, "ShellUser", "SHELL OWNED", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
                                   440, 250, 120, 60, unlisted[0], 0, GetModuleHandleA(0), 0);
     own_window = make_window(TASK_TITLE, 40);

@@ -188,14 +188,14 @@ static void fit_tabs(void)
 
 /*
  * A window gets a button when it is shown, owned by nobody and no tool window
- * (85T, SA), and has a title (PROVISIONAL, as the earlier shell had it).
+ * (85T, SA), with a title or none: Paint's View Bitmap got one (SHOTSPA8,
+ * PA39).
  */
 static BOOL deserves_button(HWND window)
 {
     return window != tray && window != shell_desktop() && IsWindowVisible(window) &&
            GetWindow(window, GW_OWNER) == 0 &&
-           (GetWindowLongA(window, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) == 0 &&
-           GetWindowTextLengthA(window) > 0;
+           (GetWindowLongA(window, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) == 0;
 }
 
 static void add_button(HWND window)
@@ -242,7 +242,8 @@ static void retitle(HWND window)
 /*
  * The taskbar under a window over the whole screen, as Explorer's is: at the
  * bottom, no longer topmost, and back on top once another window is active;
- * each only when that changes (SHOTSPA8, PA39).
+ * each only when that changes. The desktop stays under it: Windows 95 kept
+ * Explorer's under the taskbar (SHOTSPA8, PA39).
  */
 static void lie_under(BOOL under)
 {
@@ -250,6 +251,10 @@ static void lie_under(BOOL under)
         lowered = under;
         SetWindowPos(tray, under ? HWND_BOTTOM : HWND_TOPMOST, 0, 0, 0, 0,
                      SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
+        if (under && shell_desktop() != 0) {
+            SetWindowPos(shell_desktop(), HWND_BOTTOM, 0, 0, 0, 0,
+                         SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
+        }
     }
 }
 

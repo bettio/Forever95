@@ -10,9 +10,11 @@
  * The taskbar under a window over the whole screen, as Paint's View Bitmap
  * had it on Windows 95 (run 12's SHOTSPA8, PA39): under SHELL.EXE, a popup as
  * big as the screen with no system menu, once active, has the taskbar under
- * it, no longer topmost; a window of the usual kind made active brings the
- * taskbar back on top; a popup as big with a system menu leaves it there.
- * It reports through its exit status (ADR-029).
+ * it, no longer topmost, though still over the shell's desktop, and a
+ * button of its own on the taskbar, pushed, though it has no title; a
+ * window of the usual kind made active brings the taskbar back on top; a
+ * popup as big with a system menu leaves it there. It reports through its
+ * exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -105,6 +107,11 @@ __declspec(dllimport) int __stdcall SetForegroundWindow(void *hWnd);
 __declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName,
                                                  const char *lpWindowName);
 __declspec(dllimport) long __stdcall GetWindowLongA(void *hWnd, int nIndex);
+__declspec(dllimport) void *__stdcall GetWindow(void *hWnd, unsigned int uCmd);
+__declspec(dllimport) void *__stdcall FindWindowExA(void *hwndParent, void *hwndChildAfter,
+                                                   const char *lpszClass, const char *lpszWindow);
+__declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg,
+                                                 unsigned int wParam, long lParam);
 __declspec(dllimport) void *__stdcall WindowFromPoint(POINT Point);
 __declspec(dllimport) void *__stdcall GetParent(void *hWnd);
 __declspec(dllimport) int __stdcall PeekMessageA(MSG *lpMsg, void *hWnd, unsigned int min,
@@ -115,6 +122,9 @@ __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
 #define WS_POPUP 0x80000000UL
 #define WS_SYSMENU 0x00080000UL
 #define WS_EX_TOPMOST 0x00000008UL
+#define GW_HWNDNEXT 2U
+#define TCM_GETITEMCOUNT 0x1304U
+#define TCM_GETCURSEL 0x130BU
 #define GWL_EXSTYLE (-20)
 #define SW_SHOW 5
 #define PM_REMOVE 0x0001U
@@ -170,6 +180,41 @@ static int tray_comes(int wanted, void *in_front)
     return 0;
 }
 
+/* The taskbar's buttons, a tab control in its task band as in Explorer's (SHOTSPA8, PA39). */
+static void *task_tabs(void)
+{
+    void *band = FindWindowExA(tray, 0, "MSTaskSwWClass", 0);
+
+    return band != 0 ? FindWindowExA(band, 0, "SysTabControl32", 0) : 0;
+}
+
+static long task_buttons(void)
+{
+    void *tabs = task_tabs();
+
+    return tabs != 0 ? SendMessageA(tabs, TCM_GETITEMCOUNT, 0, 0) : -1;
+}
+
+/* Until the taskbar has @p wanted buttons, which a window's coming gives it a moment later. */
+static int buttons_come(long wanted)
+{
+    unsigned long start = GetTickCount();
+
+    do {
+        MSG message;
+
+        while (PeekMessageA(&message, 0, 0, 0, PM_REMOVE)) {
+            DispatchMessageA(&message);
+        }
+        if (task_buttons() == wanted) {
+            return 1;
+        }
+        Sleep(POLL_MS);
+    } while (GetTickCount() - start < WAIT_MS);
+
+    return 0;
+}
+
 static void *made(const char *title, unsigned long style, int x, int y, int width, int height)
 {
     void *window = CreateWindowExA(0, "FullScreen", title, style, x, y, width, height, 0, 0,
@@ -190,6 +235,7 @@ void mainCRTStartup(void)
     STARTUPINFOA startup = {0};
     PROCESS_INFORMATION shell;
     WNDCLASSA kind = {0};
+    long buttons;
     void *usual;
     void *bitmap;
     void *menued;
@@ -213,10 +259,18 @@ void mainCRTStartup(void)
         checks |= APP_FULL_SCREEN_TOPMOST;
     }
 
-    /* As View Bitmap: 0x96000000, the whole screen, no system menu. */
-    bitmap = made("Bitmap", WS_POPUP, 0, 0, 640, 480);
+    /* As View Bitmap: 0x96000000, the whole screen, no system menu, no title. */
+    buttons = buttons_come(1) ? 1 : -1;
+    bitmap = made("", WS_POPUP, 0, 0, 640, 480);
     if (bitmap != 0 && tray_comes(0, bitmap)) {
         checks |= APP_FULL_SCREEN_UNDER;
+    }
+    if (bitmap != 0 && GetWindow(tray, GW_HWNDNEXT) == FindWindowA("Progman", 0)) {
+        checks |= APP_FULL_SCREEN_OVER_DESKTOP;
+    }
+    if (bitmap != 0 && buttons >= 0 && buttons_come(buttons + 1) &&
+        SendMessageA(task_tabs(), TCM_GETCURSEL, 0, 0) == buttons) {
+        checks |= APP_FULL_SCREEN_BUTTON;
     }
 
     SetForegroundWindow(usual);

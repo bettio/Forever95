@@ -13,3 +13,6 @@ WindowFromPoint@8
 GetParent@4
 PeekMessageA@20
 DispatchMessageA@4
+GetWindow@8
+FindWindowExA@16
+SendMessageA@16

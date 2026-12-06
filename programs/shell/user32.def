@@ -21,7 +21,6 @@ GetWindow@8
 IsWindowVisible@4
 GetWindowLongA@8
 GetWindowTextA@12
-GetWindowTextLengthA@4
 GetForegroundWindow@0
 SetForegroundWindow@4
 IsIconic@4

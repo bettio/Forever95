@@ -17443,6 +17443,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: full_screen_under PASS"
             "CHECK: full_screen_back PASS"
             "CHECK: full_screen_menued PASS"
+            "CHECK: full_screen_over_desktop PASS"
+            "CHECK: full_screen_button PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"
