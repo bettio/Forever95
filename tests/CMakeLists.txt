@@ -9354,6 +9354,52 @@ if(FOREVER95_GUI)
         TIMEOUT 60
         LABELS "gui;gfx")
 
+    # DoDragDrop within one process (Q100DRAG, run 12), through our OLE32
+    # from C:\WINDOWS\SYSTEM, where the probe's LoadLibraryA finds it as it
+    # found Windows 95's (ADR-258): the rounds of QueryContinueDrag,
+    # GiveFeedback, DragEnter, DragOver, DragLeave and Drop over two targets,
+    # a child answering S_FALSE and windows with none, the poll while nothing
+    # moves, Escape heeded and ignored, the keys, a failing Drop, WM_QUIT and
+    # a target revoked in its own DragOver. Left out: the questions Windows
+    # 95 asks the data object before the first round, which marshal it for
+    # targets in other processes where ours stays in one, and so the rounds'
+    # numbers, one more there. Replaced: the clock the probe times with,
+    # WINMM's on the reference machine, which ours lacks, and OLE32's seven
+    # cursors, which ours stands in for with the system's (STAND-IN), as the
+    # cursor each round shows is masked. Masked too: how often the poll
+    # asked, and whether and how often a round repeated, which its timing
+    # decides; the times; the references the data object kept.
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/disks/w95t_ole.txt"
+        "include ${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_windows.txt\n"
+        "file WINDOWS\\SYSTEM\\OLE32.DLL ${FOREVER95_OLE32_LIBRARY}\n")
+    forever95_build_disk(
+        NAME w95t_ole
+        MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/w95t_ole.txt"
+        FILES "${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_windows.txt"
+              "${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_rev.txt"
+              "${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_standin.txt"
+              "${FOREVER95_OLE32_LIBRARY}"
+        OUT_VARIABLE w95t_ole_disk)
+    forever95_add_w95t_test(Q100DRAG
+        "3a4c9b4b2b97e7f973da5bb716285df47ba1cc848f5b8739bdda280c50acdbaf"
+        DISK w95t_ole
+        SKIP "\\|env2?\\|" "\\|ev\\|r=0\\|k=[ieq]\\|"
+        REPLACE "Q100DRAG|bind|found=7|miss=0|first=-" "Q100DRAG|bind|found=6|miss=1|first=timeGetTime"
+                "Q100DRAG|clk|src=mm" "Q100DRAG|clk|src=tick"
+                "Q100DRAG|curs|ole=1|n=7|no=1" "Q100DRAG|curs|ole=0|n=0|no=1"
+        MASK "(\\|ev\\|r=)[0-9]+" "\\1*"
+             "(\\|cur=[a-z0-9]+)\\|rep=[0-9]+" "\\1"
+             "(\\|cur=)[a-z0-9]+" "\\1*"
+             "(\\|drag\\|c=[a-z0-9]+\\|.*\\|el=)[0-9]+" "\\1*"
+             "(\\|data=)[0-9]+" "\\1*"
+             "(\\|time\\|p=[a-z0-9]+\\|el=)[0-9]+" "\\1*"
+             "(\\|sum\\|c=[a-z0-9]+\\|q=)[0-9]+(\\|f=)[0-9]+(\\|e=[0-9]+\\|o=)[0-9]+(\\|l=[0-9]+\\|d=[0-9]+\\|g=[0-9]+\\|i=)[0-9]+(\\|ev=)[0-9]+"
+             "\\1*\\2*\\3*\\4*\\5*"
+             "(\\|poll\\|c=[a-z0-9]+\\|over=[a-z0-9]+\\|span=)[0-9]+\\|n=[0-9]+\\|min=[0-9]+\\|max=[0-9]+"
+             "\\1*|n=*|min=*|max=*"
+        TIMEOUT 120
+        LABELS "gui;ole")
+
     # Regions, clipping, DC state, update regions, GetDCEx and WM_NCPAINT's
     # region (Q36RGN, ADR-147, ADR-148). Window regions are not built here:
     # the probe finds no SetWindowRgn through GetProcAddress, says so and

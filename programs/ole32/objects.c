@@ -478,6 +478,8 @@ HRESULT WINAPI RevokeDragDrop(HWND hwnd)
 #define MOUSE_FLAGS (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON)
 #define CURSOR_ARROW ((const char *) 32512)
 #define CURSOR_NO ((const char *) 32648)
+#define POLL_TIMER 1U
+#define POLL_MS 50U
 
 static BOOL tracker_registered;
 
@@ -521,48 +523,173 @@ static DWORD keys_with(DWORD buttons)
 }
 
 /*
- * The drop target under a point, its window's or a parent's, if the caller's
- * own process registered it.
+ * The window holding a drop target the caller's own process registered:
+ * @p window itself or the nearest parent with one.
  */
-static IDropTarget *target_at(POINT point)
+static HWND holder_from(HWND window)
 {
-    HWND window = WindowFromPoint(point);
-
     for (; window != 0; window = GetParent(window)) {
-        IDropTarget *target = GetPropA(window, DROP_TARGET_PROPERTY);
         DWORD process = 0;
 
         (void) GetWindowThreadProcessId(window, &process);
-        if (target != 0 && process == GetCurrentProcessId()) {
-            return target;
+        if (GetPropA(window, DROP_TARGET_PROPERTY) != 0 && process == GetCurrentProcessId()) {
+            return window;
         }
     }
 
     return 0;
 }
 
+typedef struct
+{
+    IDataObject *data;
+    IDropSource *source;
+    DWORD allowed;
+    /* The keys and buttons, and the point, the last message gave. */
+    DWORD keys;
+    POINTL at;
+    /* The window the pointer was over at the last round, once there was one. */
+    BOOL placed;
+    HWND over;
+    /*
+     * The target entered and the window holding it; a target revoked while
+     * entered is called no more, not even to leave (Q100DRAG revoke).
+     */
+    IDropTarget *target;
+    HWND holder;
+    BOOL revoked;
+} Drag;
+
+static void check_revoked(Drag *drag)
+{
+    if (drag->target != 0 && GetPropA(drag->holder, DROP_TARGET_PROPERTY) != drag->target) {
+        drag->revoked = TRUE;
+    }
+}
+
+/* The source told the effect, which a cursor of the system's shows by default. */
+static void feedback(const Drag *drag, DWORD effect)
+{
+    if (drag->source->lpVtbl->GiveFeedback(drag->source, effect) ==
+        DRAGDROP_S_USEDEFAULTCURSORS) {
+        (void) SetCursor(LoadCursorA(
+            0, (effect & ~DROPEFFECT_SCROLL) != DROPEFFECT_NONE ? CURSOR_ARROW : CURSOR_NO));
+    }
+}
+
+/* A target's answer as the source is told it: masked by what is allowed, the scroll bit kept. */
+static DWORD told(const Drag *drag, DWORD effect)
+{
+    return effect & (drag->allowed | DROPEFFECT_SCROLL);
+}
+
+static void drag_over(Drag *drag)
+{
+    DWORD effect = drag->allowed;
+
+    (void) drag->target->lpVtbl->DragOver(drag->target, drag->keys, drag->at, &effect);
+    check_revoked(drag);
+    feedback(drag, told(drag, effect));
+}
+
+/*
+ * The targets from @p holder up told the drag entered, until one takes it:
+ * one answering S_FALSE passes it on to the next window up that holds one
+ * (Q100DRAG r=9). The one that takes it is told at once where the drag is.
+ */
+static void enter(Drag *drag, HWND holder)
+{
+    for (; holder != 0; holder = holder_from(GetParent(holder))) {
+        IDropTarget *target = GetPropA(holder, DROP_TARGET_PROPERTY);
+        DWORD effect = drag->allowed;
+
+        if (target->lpVtbl->DragEnter(target, drag->data, drag->keys, drag->at, &effect) != S_OK) {
+            continue;
+        }
+        drag->target = target;
+        drag->holder = holder;
+        drag->revoked = FALSE;
+        check_revoked(drag);
+        feedback(drag, told(drag, effect));
+        if (!drag->revoked) {
+            drag_over(drag);
+        }
+        return;
+    }
+}
+
+/*
+ * A round past QueryContinueDrag (Q100DRAG): on a new target, the old one
+ * left and the new one entered; on the same one, DragOver, a window's
+ * child with no target of its own being its parent's; over a window with
+ * no target, GiveFeedback once on coming to it, then nothing; over a
+ * revoked target's window, GiveFeedback every round.
+ */
+static void drag_round(Drag *drag)
+{
+    POINT point = {drag->at.x, drag->at.y};
+    HWND over = WindowFromPoint(point);
+    HWND holder;
+
+    if (drag->placed && over == drag->over) {
+        if (drag->revoked) {
+            feedback(drag, DROPEFFECT_NONE);
+        } else if (drag->target != 0) {
+            drag_over(drag);
+        }
+        return;
+    }
+    drag->placed = TRUE;
+    drag->over = over;
+    holder = holder_from(over);
+    if (holder != 0 && !drag->revoked && drag->target != 0 &&
+        GetPropA(holder, DROP_TARGET_PROPERTY) == drag->target) {
+        drag_over(drag);
+        return;
+    }
+    if (drag->target != 0 && !drag->revoked) {
+        (void) drag->target->lpVtbl->DragLeave(drag->target);
+    }
+    drag->target = 0;
+    drag->holder = 0;
+    drag->revoked = FALSE;
+    enter(drag, holder);
+    if (drag->target == 0) {
+        feedback(drag, DROPEFFECT_NONE);
+    }
+}
+
+static void take_point(Drag *drag, POINT point)
+{
+    drag->at.x = point.x;
+    drag->at.y = point.y;
+}
+
 /*
  * A drag within one process (ADR-258): a hidden window of OLE32's holds the
- * capture while the source is asked, at every message that moves the
- * pointer, presses or lets go a button or a key, whether the drag goes on;
- * the target under the pointer, found as RegisterDragDrop kept it, only in
- * the caller's own process, is told it entered, moved and left, and on a
- * drop is handed the data. Paints and the rest are dispatched meanwhile, so
- * the target can draw where the drop would go. The default cursors are the
- * system's arrow and no-entry sign: STAND-IN until OLE32 carries its own drag
- * cursors. A drop no target took answers DRAGDROP_S_DROP with
- * DROPEFFECT_NONE (PROVISIONAL: Q100DRAG).
+ * capture while the source is asked whether the drag goes on at every
+ * message that moves the pointer, presses or lets go a button or a key, and
+ * every 50 ms while nothing comes (Q100DRAG poll), each a round of the
+ * target under the message's point, found as RegisterDragDrop kept it, only
+ * in the caller's own process. A drop calls the target entered, whatever
+ * effect it last answered, and DoDragDrop answers the effect its Drop wrote,
+ * unmasked, and its failure if it failed; a drop no target took answers
+ * DRAGDROP_S_DROP with DROPEFFECT_NONE; WM_QUIT ends the drag with E_FAIL
+ * and is posted again. Paints and the rest are dispatched meanwhile, so the
+ * target can draw where the drop would go, and the cursor the drag began
+ * with is put back at its end. The default cursors are the system's arrow
+ * and no-entry sign: STAND-IN until OLE32 carries its own drag cursors.
  */
 HRESULT WINAPI DoDragDrop(IDataObject *pDataObj, IDropSource *pDropSource, DWORD dwOKEffects,
                           DWORD *pdwEffect)
 {
-    IDropTarget *target = 0;
+    Drag drag = {0};
     DWORD effect = DROPEFFECT_NONE;
     DWORD buttons;
     BOOL escape = FALSE;
+    HCURSOR entry;
     HRESULT answer;
     POINT point;
-    POINTL at;
     HWND tracker;
     MSG message;
 
@@ -573,66 +700,63 @@ HRESULT WINAPI DoDragDrop(IDataObject *pDataObj, IDropSource *pDropSource, DWORD
     if (tracker == 0) {
         return E_OUTOFMEMORY;
     }
+    drag.data = pDataObj;
+    drag.source = pDropSource;
+    drag.allowed = dwOKEffects;
+    entry = GetCursor();
     (void) SetCapture(tracker);
+    (void) SetTimer(tracker, POLL_TIMER, POLL_MS, 0);
+    (void) GetCursorPos(&point);
+    take_point(&drag, point);
     buttons = (down(KEY_LBUTTON) ? MK_LBUTTON : 0) | (down(KEY_RBUTTON) ? MK_RBUTTON : 0) |
               (down(KEY_MBUTTON) ? MK_MBUTTON : 0);
     for (;;) {
-        IDropTarget *under;
-
-        answer = pDropSource->lpVtbl->QueryContinueDrag(pDropSource, escape, keys_with(buttons));
+        drag.keys = keys_with(buttons);
+        answer = pDropSource->lpVtbl->QueryContinueDrag(pDropSource, escape, drag.keys);
         if (answer != S_OK) {
             break;
         }
-        (void) GetCursorPos(&point);
-        at.x = point.x;
-        at.y = point.y;
-        under = target_at(point);
-        if (under != target) {
-            if (target != 0) {
-                (void) target->lpVtbl->DragLeave(target);
+        drag_round(&drag);
+        for (;;) {
+            if (!GetMessageA(&message, 0, 0, 0)) {
+                PostQuitMessage((int) message.wParam);
+                answer = E_FAIL;
+                break;
             }
-            target = under;
-            effect = dwOKEffects;
-            if (target != 0 && target->lpVtbl->DragEnter(target, pDataObj, keys_with(buttons), at,
-                                                         &effect) != S_OK) {
-                target = 0;
+            if (message.message >= WM_MOUSE_FIRST && message.message <= WM_MOUSE_LAST) {
+                buttons = message.wParam;
+                take_point(&drag, message.pt);
+                break;
             }
-        } else if (target != 0) {
-            effect = dwOKEffects;
-            (void) target->lpVtbl->DragOver(target, keys_with(buttons), at, &effect);
-        }
-        effect = target != 0 ? effect & dwOKEffects : DROPEFFECT_NONE;
-        if (pDropSource->lpVtbl->GiveFeedback(pDropSource, effect) ==
-            DRAGDROP_S_USEDEFAULTCURSORS) {
-            (void) SetCursor(LoadCursorA(0, effect != DROPEFFECT_NONE ? CURSOR_ARROW : CURSOR_NO));
-        }
-        if (!GetMessageA(&message, 0, 0, 0)) {
-            PostQuitMessage((int) message.wParam);
-            answer = DRAGDROP_S_CANCEL;
-            break;
-        }
-        if (message.message >= WM_MOUSE_FIRST && message.message <= WM_MOUSE_LAST) {
-            buttons = message.wParam;
-        } else if (message.message == WM_KEY_DOWN || message.message == WM_SYS_KEY_DOWN) {
-            escape = escape || message.wParam == KEY_ESCAPE;
-        } else if (message.message != WM_KEY_UP && message.message != WM_SYS_KEY_UP) {
+            if (message.message == WM_KEY_DOWN || message.message == WM_SYS_KEY_DOWN) {
+                escape = escape || message.wParam == KEY_ESCAPE;
+                break;
+            }
+            if (message.message == WM_KEY_UP || message.message == WM_SYS_KEY_UP ||
+                (message.message == WM_TIMER && message.hwnd == tracker)) {
+                break;
+            }
             (void) DispatchMessageA(&message);
         }
+        if (answer == E_FAIL) {
+            break;
+        }
     }
-    if (answer == DRAGDROP_S_DROP && target != 0 && effect != DROPEFFECT_NONE) {
+    if (answer == DRAGDROP_S_DROP && drag.target != 0 && !drag.revoked) {
+        HRESULT dropped;
+
         effect = dwOKEffects;
-        if (target->lpVtbl->Drop(target, pDataObj, keys_with(buttons), at, &effect) != S_OK) {
-            effect = DROPEFFECT_NONE;
+        dropped = drag.target->lpVtbl->Drop(drag.target, pDataObj, drag.keys, drag.at, &effect);
+        if (FAILED(dropped)) {
+            answer = dropped;
         }
-        effect &= dwOKEffects;
-    } else {
-        if (target != 0) {
-            (void) target->lpVtbl->DragLeave(target);
-        }
-        effect = DROPEFFECT_NONE;
+    } else if (drag.target != 0 && !drag.revoked) {
+        (void) drag.target->lpVtbl->DragLeave(drag.target);
     }
+    (void) KillTimer(tracker, POLL_TIMER);
     (void) ReleaseCapture();
     (void) DestroyWindow(tracker);
+    (void) SetCursor(entry);
     *pdwEffect = effect;
 
     return answer;

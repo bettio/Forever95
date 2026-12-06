@@ -824,6 +824,7 @@ __declspec(dllimport) BOOL WINAPI ReleaseCapture(void);
 __declspec(dllimport) DWORD WINAPI GetWindowThreadProcessId(HWND hWnd, DWORD *lpdwProcessId);
 __declspec(dllimport) DWORD WINAPI GetCurrentProcessId(void);
 __declspec(dllimport) HCURSOR WINAPI SetCursor(HCURSOR hCursor);
+__declspec(dllimport) HCURSOR WINAPI GetCursor(void);
 __declspec(dllimport) HWND WINAPI GetCapture(void);
 __declspec(dllimport) BOOL WINAPI ScreenToClient(HWND hWnd, POINT *lpPoint);
 __declspec(dllimport) BOOL WINAPI ClientToScreen(HWND hWnd, POINT *lpPoint);

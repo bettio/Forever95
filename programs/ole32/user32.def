@@ -31,3 +31,6 @@ DispatchMessageA@4
 PostQuitMessage@4
 LoadCursorA@8
 SetCursor@4
+GetCursor@0
+SetTimer@16
+KillTimer@8
