@@ -199,6 +199,7 @@
 #define GUI_FIND_WINDOW_EX_SUITE "gui.find_window_ex"
 #define GUI_SHELL_FOLDERS_SUITE "gui.shell_folders"
 #define SHELL_BIN_VERBS_SUITE "shell.bin_verbs"
+#define SHELL_COPY_SELF_SUITE "shell.copy_self"
 #define SHELL_LINK_ICON_SUITE "shell.link_icon"
 #define GUI_FOLDER_OPEN_SUITE "gui.folder_open"
 #define GUI_FOLDER_VIEWS_SUITE "gui.folder_views"
@@ -5369,6 +5370,17 @@ static void run_bin_verbs_checks(const SuiteContext *context)
     };
 
     run_volume_checks(context, bin_checks, sizeof(bin_checks) / sizeof(bin_checks[0]), 2, false);
+}
+
+static void run_copy_self_checks(const SuiteContext *context)
+{
+    static const AppCheck copy_checks[] = {
+        {"copy_self_renamed", APP_COPY_SELF_RENAMED},
+        {"copy_self_refused", APP_COPY_SELF_REFUSED},
+        {"copy_self_numbered", APP_COPY_SELF_NUMBERED},
+    };
+
+    run_volume_checks(context, copy_checks, sizeof(copy_checks) / sizeof(copy_checks[0]), 2, false);
 }
 
 static void run_folder_open_checks(const SuiteContext *context)
@@ -11488,6 +11500,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_shell_folders_checks(context);
     } else if (strcmp(name, SHELL_BIN_VERBS_SUITE) == 0) {
         run_bin_verbs_checks(context);
+    } else if (strcmp(name, SHELL_COPY_SELF_SUITE) == 0) {
+        run_copy_self_checks(context);
     } else if (strcmp(name, SHELL_LINK_ICON_SUITE) == 0) {
         run_link_icon_checks(context);
     } else if (strcmp(name, GUI_FOLDER_OPEN_SUITE) == 0) {

@@ -154,6 +154,9 @@ def main():
         '#define CONFIRM_RECYCLE_IT "Bin it?"',
         '#define CONFIRM_FOLDER_RECYCLE "bin all inside?"',
         '#define REPLACE_BYTES "%s B"',
+        '#define CANNOT_COPY "No copy of %2: %1"',
+        '#define CANNOT_MOVE "No move of %2: %1"',
+        '#define SAME_FILE "One file."',
     ])
 
     with tempfile.TemporaryDirectory() as scratch:
@@ -163,7 +166,9 @@ def main():
         table = strings({12: "%s [%s]", 14: "%s KiB", 15: "%d%% left"})
         completing = {4: table, 5: strings({0: "%s\nchanged %s, %s", 1: "Delete it?",
                                             2: "all inside?", 3: "Bin it?", 4: "bin all inside?"}),
-                      258: strings({1: "%s B"})}
+                      258: strings({1: "%s B"}),
+                      377: strings({1: "No move of %2: %1", 2: "No copy of %2: %1"}),
+                      392: strings({1: "One file."})}
         buttons = ([6, 12807, 7, 2], ["&Yes", "Yes to &All", "&No", "Cancel"])
         confirms = {
             1011: dialog(buttons[0] + [12291, 12292, 12293, 12294, 12295],

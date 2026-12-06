@@ -12,6 +12,7 @@
 
 #include "file.h"
 #include "fs_protocol.h"
+#include "global_memory.h"
 #include "gui_gateway.h"
 #include "icon.h"
 #include "kernel32.h"
@@ -32,7 +33,9 @@
 #define FO_RENAME 4U
 
 #define FOF_MULTIDESTFILES 0x0001U
+#define FOF_RENAMEONCOLLISION 0x0008U
 #define FOF_NOCONFIRMATION 0x0010U
+#define FOF_WANTMAPPINGHANDLE 0x0020U
 #define FOF_ALLOWUNDO 0x0040U
 #define FOF_FILESONLY 0x0080U
 
@@ -46,6 +49,10 @@
 #define FILE_ATTRIBUTE_ARCHIVE 0x20U
 
 #define ERROR_DISK_FULL 112U
+/* SHFileOperationA's own answer for a file copied or moved onto itself (Q100BINC). */
+#define DE_SAMEFILE 113U
+
+#define MB_ICONHAND 0x0010U
 
 #define IDYES 6U
 #define IDNO 7U
@@ -97,13 +104,22 @@ typedef struct
     bool all_read_only;
     bool cancelled;
     bool aborted;
+    uint32_t renamed;
 } OpState;
+
+/* A name a collision changed: the path the file would have had, and the one it got. */
+typedef struct
+{
+    char was[FILE_PATH_MAX];
+    char now[FILE_PATH_MAX];
+} OpRename;
 
 /* The operation's working memory, too large for a kernel stack, in frames taken at boot. */
 typedef struct
 {
     OpNames from;
     OpNames to;
+    OpRename renames[OP_NAMES_MAX];
     uint8_t info[OP_INFO_CAPACITY];
     Kernel32ListEntry entries[OP_DEPTH_MAX][OP_FOLDER_ENTRIES];
 } OpWork;
@@ -281,7 +297,18 @@ static void append_grouped(char *out, size_t size, uint32_t value)
 #define REPLACE_WITH "with this one?"
 #define REPLACE_BYTES "%s bytes"
 #define REPLACE_DESCRIBED "%s\nlast changed %s, %s"
+#define CANNOT_COPY "'%2' was not copied: %1"
+#define CANNOT_MOVE "'%2' was not moved: %1"
+#define SAME_FILE "its source and its target are one file."
 #endif
+
+/*
+ * The name a copy takes when its own is in use, as Windows 95 names one: in
+ * every build, since a program reads the names it is given.
+ */
+#define COPY_OF "Copy of "
+#define COPY_NUMBERED_BEFORE "Copy ("
+#define COPY_NUMBERED_AFTER ") of "
 
 /* @p form with its places filled from @p values: %1 to %3 by number, each %s the next in turn. */
 static void fill(char *out, size_t size, const char *form, const char *const values[3])
@@ -960,10 +987,87 @@ static DWORD op_delete(OpState *state, const OpNames *from, uint32_t flags)
     return error;
 }
 
+/* Whether @p one and @p other name one file: the short forms the file system finds the same. */
+static bool same_file(const char *one, const char *other)
+{
+    char long_form[FILE_PATH_MAX];
+    char one_short[FILE_PATH_MAX];
+    char other_short[FILE_PATH_MAX];
+
+    return kernel32_path_forms(one, long_form, one_short) == ERROR_SUCCESS &&
+           kernel32_path_forms(other, long_form, other_short) == ERROR_SUCCESS &&
+           strcmp(one_short, other_short) == 0;
+}
+
+/*
+ * The name a file takes in @p target's folder when @p target is in use:
+ * "Copy of" its name, then "Copy (2) of" it and on, the first that is free
+ * (Q100BINC measured the first; past it PROVISIONAL).
+ */
+static bool collision_name(const char *target, char *out)
+{
+    const char *name = last_name(target);
+    size_t folder_length = (size_t) (name - target);
+
+    for (uint32_t number = 1; number < 100U; number++) {
+        char prefix[16] = "";
+        uint32_t attributes;
+
+        if (number == 1) {
+            append_text(prefix, sizeof(prefix), COPY_OF);
+        } else {
+            append_text(prefix, sizeof(prefix), COPY_NUMBERED_BEFORE);
+            append_number(prefix, sizeof(prefix), number);
+            append_text(prefix, sizeof(prefix), COPY_NUMBERED_AFTER);
+        }
+        if (folder_length + strlen(prefix) + strlen(name) + 1 > FILE_PATH_MAX) {
+            return false;
+        }
+        memcpy(out, target, folder_length);
+        memcpy(out + folder_length, prefix, strlen(prefix));
+        memcpy(out + folder_length + strlen(prefix), name, strlen(name) + 1);
+        if (kernel32_served_attributes(out, &attributes) != ERROR_SUCCESS) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/*
+ * A file copied or moved onto itself: "Error Copying File" or "Error Moving
+ * File", one OK, owned by the caller's window, whatever the flags say
+ * (Q100BINC `self`: Windows 95 shows its error boxes under FOF_SILENT and
+ * FOF_NOCONFIRMATION too). The stop sign is PROVISIONAL: the trace has only
+ * the icon's CRC, the one Q100BIN's "Error Deleting File" shows.
+ */
+static void same_file_box(const OpState *state, const char *source, uint32_t function)
+{
+    char name[FILE_PATH_MAX];
+    char text[FILE_PATH_MAX + 128];
+    GuiCall gateway;
+
+    shown_name(source, name, sizeof(name));
+    fill(text, sizeof(text), function == FO_MOVE ? CANNOT_MOVE : CANNOT_COPY,
+         (const char *const[3]) {SAME_FILE, name, NULL});
+    gui_gateway_enter(&gateway, GuiOpMessageBox);
+
+    DWORD owner = user32_window(state->owner) != NULL ? state->owner : 0;
+
+    (void) user32_message_box(&gateway, owner, text,
+                              function == FO_MOVE ? "Error Moving File" : "Error Copying File",
+                              MB_ICONHAND);
+    gui_gateway_leave(&gateway);
+}
+
 /*
  * A move, a copy or a rename: each name to the one given in its place, or
  * into the folder named first; one on another drive is copied, then deleted
- * for a move. A file there already asks 1014 (SB4:111) unless told not to.
+ * for a move. A file there already asks 1014 (SB4:111) unless told not to,
+ * or, with FOF_RENAMEONCOLLISION, the one coming takes another name. A
+ * file is never put onto itself: a copy with FOF_RENAMEONCOLLISION is
+ * renamed, anything else answers DE_SAMEFILE after its box and stops there
+ * (Q100BINC; a move's rule PROVISIONAL).
  */
 static DWORD op_transfer(OpState *state, const OpNames *from, const OpNames *to, uint32_t function,
                          uint32_t flags)
@@ -992,15 +1096,33 @@ static DWORD op_transfer(OpState *state, const OpNames *from, const OpNames *to,
                 memcpy(target, to->full[0], strlen(to->full[0]) + 1);
             }
         }
+        if (function != FO_RENAME && same_file(from->full[i], target) &&
+            (function == FO_MOVE || (flags & FOF_RENAMEONCOLLISION) == 0)) {
+            same_file_box(state, from->full[i], function);
+            error = DE_SAMEFILE;
+            break;
+        }
         if (kernel32_served_attributes(target, &attributes) == ERROR_SUCCESS &&
             (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0 && function != FO_RENAME) {
-            if ((flags & FOF_NOCONFIRMATION) == 0 &&
-                confirm_replace(state, target, from->full[i]) != IDYES) {
-                state->aborted = true;
-                continue;
+            if ((flags & FOF_RENAMEONCOLLISION) != 0) {
+                OpRename *renamed = &work.renames[state->renamed];
+
+                if (!collision_name(target, renamed->now)) {
+                    error = error == ERROR_SUCCESS ? ERROR_FILENAME_EXCED_RANGE : error;
+                    continue;
+                }
+                memcpy(renamed->was, target, strlen(target) + 1);
+                memcpy(target, renamed->now, strlen(renamed->now) + 1);
+                state->renamed++;
+            } else {
+                if ((flags & FOF_NOCONFIRMATION) == 0 &&
+                    confirm_replace(state, target, from->full[i]) != IDYES) {
+                    state->aborted = true;
+                    continue;
+                }
+                (void) kernel32_named(FS_OP_SET_ATTRIBUTES, target, NULL, FILE_ATTRIBUTE_ARCHIVE);
+                (void) kernel32_named(FS_OP_DELETE, target, NULL, 0);
             }
-            (void) kernel32_named(FS_OP_SET_ATTRIBUTES, target, NULL, FILE_ATTRIBUTE_ARCHIVE);
-            (void) kernel32_named(FS_OP_DELETE, target, NULL, 0);
         }
 
         bool across = (from->full[i][0] | 0x20) != (target[0] | 0x20);
@@ -1026,16 +1148,72 @@ static DWORD op_transfer(OpState *state, const OpNames *from, const OpNames *to,
 }
 
 /*
+ * FOF_WANTMAPPINGHANDLE's answer, laid out as Windows 95's SHELL32 gives it
+ * (Q100BINC `coll`): a count and where the entries start, then each
+ * SHNAMEMAPPING (the old path, the new one, their lengths), then the paths,
+ * in one fixed Global block of the caller's that SHFreeNameMappings frees.
+ * No name changed, no handle (PROVISIONAL).
+ */
+static DWORD mappings_made(const OpState *state)
+{
+    GlobalMemory *global = process_global_memory();
+    uint32_t size = 8U + 16U * state->renamed;
+    uint32_t handle = 0;
+
+    for (uint32_t index = 0; index < state->renamed; index++) {
+        size += (uint32_t) (strlen(work.renames[index].was) + strlen(work.renames[index].now) + 2);
+    }
+    if (state->renamed == 0 || global == NULL ||
+        global_alloc(global, GLOBAL_FLAG_ZEROINIT, size, &handle) != GlobalOk) {
+        return 0;
+    }
+
+    uint32_t head[2] = {state->renamed, handle + 8U};
+    uint32_t text = handle + 8U + 16U * state->renamed;
+    bool copied = process_copy_out((void *) (uintptr_t) handle, head, sizeof(head));
+
+    for (uint32_t index = 0; copied && index < state->renamed; index++) {
+        const OpRename *renamed = &work.renames[index];
+        uint32_t was_length = (uint32_t) strlen(renamed->was);
+        uint32_t now_length = (uint32_t) strlen(renamed->now);
+        uint32_t entry[4] = {text, text + was_length + 1U, was_length, now_length};
+
+        copied = process_copy_out((void *) (uintptr_t) (handle + 8U + 16U * index), entry,
+                                  sizeof(entry)) &&
+                 process_copy_out((void *) (uintptr_t) text, renamed->was, was_length + 1U) &&
+                 process_copy_out((void *) (uintptr_t) (text + was_length + 1U), renamed->now,
+                                  now_length + 1U);
+        text += was_length + now_length + 2U;
+    }
+    if (!copied) {
+        (void) global_free(global, handle);
+        return 0;
+    }
+
+    return handle;
+}
+
+/* What FOF_WANTMAPPINGHANDLE gave, given back; 0 is nothing. */
+void WINAPI sh32_SHFreeNameMappings(DWORD hNameMappings)
+{
+    GlobalMemory *global = process_global_memory();
+
+    if (hNameMappings != 0 && global != NULL) {
+        (void) global_free(global, hNameMappings);
+    }
+}
+
+/*
  * Windows 95 answers 0 with the last error 0 whatever the boxes said, and
  * writes fAnyOperationsAborted (R9:1206-1208; R11 section 4). There is no
  * progress window: none showed for 1, 2 or 12 files (98S3:297-328). Not
- * built (PROVISIONAL): FOF_RENAMEONCOLLISION and the name mappings; copying
- * a folder; an error's box (FOF_NOERRORUI's opposite); undo.
+ * built (PROVISIONAL): copying a folder; the boxes of errors but a file
+ * onto itself (FOF_NOERRORUI's opposite); undo.
  */
 DWORD WINAPI sh32_SHFileOperationA(void *lpFileOp)
 {
     SHFILEOPSTRUCTA op;
-    OpState state = {0, false, false, false, false};
+    OpState state = {0, false, false, false, false, 0};
     DWORD error;
 
     if (lpFileOp == NULL || !process_copy_in(&op, lpFileOp, sizeof(op))) {
@@ -1066,7 +1244,7 @@ DWORD WINAPI sh32_SHFileOperationA(void *lpFileOp)
     }
 
     op.fAnyOperationsAborted = state.aborted ? TRUE : FALSE;
-    op.hNameMappings = 0;
+    op.hNameMappings = (op.fFlags & FOF_WANTMAPPINGHANDLE) != 0 ? mappings_made(&state) : 0;
     (void) process_copy_out(lpFileOp, &op, sizeof(op));
     if (error == ERROR_SUCCESS) {
         thread_set_last_error(ERROR_SUCCESS);
@@ -1322,7 +1500,7 @@ DWORD shell32_bin_list(DWORD buffer, DWORD capacity)
 DWORD shell32_bin_restore(DWORD pointer)
 {
     BinRequest request;
-    OpState state = {0, false, false, false, false};
+    OpState state = {0, false, false, false, false, 0};
     DWORD error = ERROR_SUCCESS;
 
     if (!read_request(pointer, &request)) {
@@ -1386,7 +1564,7 @@ static bool bin_confirmed(OpState *state, const BinRequest *request)
 DWORD shell32_bin_delete(DWORD pointer)
 {
     BinRequest request;
-    OpState state = {0, false, false, false, false};
+    OpState state = {0, false, false, false, false, 0};
     DWORD error = ERROR_SUCCESS;
 
     if (!read_request(pointer, &request) || request.count == 0) {
@@ -1429,7 +1607,7 @@ DWORD shell32_bin_delete(DWORD pointer)
  */
 DWORD shell32_bin_empty(DWORD owner)
 {
-    OpState state = {owner, false, false, false, false};
+    OpState state = {owner, false, false, false, false, 0};
     BinRequest only = {owner, 1, {{0, 0}}};
     uint32_t total;
 

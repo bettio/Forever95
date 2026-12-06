@@ -44,7 +44,8 @@ extern "C" {
     X(ILCreateFromPath)                                                                            \
     X(DragQueryPoint)                                                                              \
     X(SHGetMalloc)                                                                                 \
-    X(SHBrowseForFolderA)
+    X(SHBrowseForFolderA)                                                                          \
+    X(SHFreeNameMappings)
 
 /* A file read for its icons before the gateway, as ExtractIconA reads one (ADR-189). */
 typedef struct
@@ -77,6 +78,11 @@ uint32_t shell32_extract_icon(const struct GuiCall *call, const ExtractRead *rea
 bool shell32_file_op_boot(PhysAllocator *allocator);
 
 DWORD WINAPI sh32_SHFileOperationA(void *lpFileOp);
+
+/**
+ * @brief Free what FOF_WANTMAPPINGHANDLE gave a program (SHELL32 #214)
+ */
+void WINAPI sh32_SHFreeNameMappings(DWORD hNameMappings);
 
 DWORD WINAPI sh32_SHGetFileInfoA(const char *pszPath, DWORD dwFileAttributes, void *psfi,
                                  UINT cbFileInfo, UINT uFlags);

@@ -2117,6 +2117,11 @@
 #define APP_BIN_VERBS_READ_ONLY 0x0100
 #define APP_BIN_VERBS_SPECIAL_BOX 0x0200
 
+/* shell.copy_self, one bit per check of SHFileOperationA copying a file onto its own folder. */
+#define APP_COPY_SELF_RENAMED 0x0001
+#define APP_COPY_SELF_REFUSED 0x0002
+#define APP_COPY_SELF_NUMBERED 0x0004
+
 /* shell.link_icon: a shortcut's picture, and SHGFI_LINKOVERLAY's. */
 #define APP_SHELL_LINK_ICON_PICTURE 0x0001
 #define APP_SHELL_LINK_ICON_FLAG 0x0002

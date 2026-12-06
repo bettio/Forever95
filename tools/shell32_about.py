@@ -16,7 +16,8 @@ licensed to come from the registry's HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Wi
 
 SHFileOperationA's confirmation boxes are DIALOGs 1011-1014: their
 headlines are the templates' texts, with places the strings 64-68 and 4113
-complete.
+complete. Its box for a file copied or moved onto itself says the strings
+6018 or 6017, completed by 6257.
 
 "registry" takes those three values out of a Windows 95 SYSTEM.DAT into a
 small text file, so that the rest of the registry never leaves the disk
@@ -62,6 +63,10 @@ CONFIRM_STRINGS = [
     ("CONFIRM_RECYCLE_IT", 67),
     ("CONFIRM_FOLDER_RECYCLE", 68),
     ("REPLACE_BYTES", 4113),
+    # A file copied or moved onto itself: "Cannot copy %2: %1" with the reason.
+    ("CANNOT_COPY", 6018),
+    ("CANNOT_MOVE", 6017),
+    ("SAME_FILE", 6257),
 ]
 
 

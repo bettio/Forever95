@@ -17229,6 +17229,41 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # SHFileOperationA copying a file onto its own folder (Q100BINC): renamed
+    # "Copy of" with FOF_RENAMEONCOLLISION and its one mapping handed back and
+    # freed; with no flags DE_SAMEFILE after one error box, the file kept;
+    # renamed "Copy (2) of" the next time.
+    forever95_build_pe_fixture(
+        NAME app_shell_copy_self
+        SOURCE app_shell_copy_self.c
+        DEF kernel32_shell_copy_self.def
+        LIBRARIES user32_shell_copy_self.def shell32_shell_copy_self.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE shell_copy_self_fixture)
+
+    forever95_add_qemu_test(
+        NAME shell.copy_self
+        APP "${shell_copy_self_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${shell_test_disk}"
+        TIMEOUT 60
+        LABELS "gui;component"
+        EXPECT
+            "TEST_BEGIN: shell.copy_self"
+            "CHECK: copy_self_renamed PASS"
+            "CHECK: copy_self_refused PASS"
+            "CHECK: copy_self_numbered PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A shortcut's picture: its target's icon with SHELL32's arrow over its
     # bottom left, and SHGFI_LINKOVERLAY laying the arrow over any (Q85SHL2).
     forever95_build_pe_fixture(

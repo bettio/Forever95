@@ -49,7 +49,8 @@ extern "C" {
     X(ILCreateFromPath, 4, 157 | SHELL32_ORDINAL_NO_NAME)                                          \
     X(DragQueryPoint, 8, 76)                                                                       \
     X(SHGetMalloc, 4, 220)                                                                         \
-    X(SHBrowseForFolderA, 4, 209)
+    X(SHBrowseForFolderA, 4, 209)                                                                  \
+    X(SHFreeNameMappings, 4, 214)
 
 /*
  * Where SHELL32 sits: in the system DLLs' range, clear of the others. Windows
