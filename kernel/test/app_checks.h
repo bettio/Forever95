@@ -1644,6 +1644,12 @@
 #define APP_GUI_LOOPS_DIALOG 0x0008
 #define APP_GUI_LOOPS_UNHOOKED 0x0010
 
+/* gui.box_init: a message box told WM_INITDIALOG hidden, its owner disabled (SHOTSPA PA10). */
+#define APP_GUI_BOX_INIT_TOLD 0x0001
+#define APP_GUI_BOX_INIT_OWNER 0x0002
+#define APP_GUI_BOX_INIT_CENTRED 0x0004
+#define APP_GUI_BOX_INIT_ANSWERED 0x0008
+
 /* gui.control_messages, one bit per check the common-control program makes (C2, Q48CCA). */
 #define APP_GUI_CTLMSG_FORMAT_QUERY 0x0001
 #define APP_GUI_CTLMSG_FORMAT_OTHER 0x0002

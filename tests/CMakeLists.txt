@@ -14830,6 +14830,34 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A message box told WM_INITDIALOG as a dialog is, hidden and with its
+    # owner disabled, so that a CBT hook's subclass may centre it as MFC
+    # centres Paint's and WordPad's boxes (run 12's SHOTSPA, SHOTSWP).
+    forever95_build_pe_fixture(
+        NAME app_gui_box_init
+        SOURCE app_gui_box_init.c
+        DEF kernel32_gui_box_init.def
+        LIBRARIES user32_gui_box_init.def
+        PROFILE minimal
+        OUT_VARIABLE gui_box_init_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.box_init
+        APP "${gui_box_init_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.box_init"
+            "CHECK: gui_box_init_told PASS"
+            "CHECK: gui_box_init_owner PASS"
+            "CHECK: gui_box_init_centred PASS"
+            "CHECK: gui_box_init_answered PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # What Windows 95's 4.70 common controls ask of the window system, as
     # Q48CCA saw it answered: the form of their notices, the messages that
     # tell a window its style changes, properties found by atom, the frames

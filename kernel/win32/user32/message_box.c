@@ -88,6 +88,7 @@
 #define MB_SETFOREGROUND 0x00010000U
 #define WS_EX_CONTROLPARENT 0x00010000U
 #define STM_SETICON 0x0170U
+#define WM_INITDIALOG 0x0110U
 #define SS_LEFT 0x0000U
 #define SS_ICON 0x0003U
 #define IDI_HAND 32513U
@@ -614,20 +615,18 @@ static uint32_t owner_of(const GuiCall *call, uint32_t owner)
 }
 
 /*
- * The owner is told of a box coming up over it as Windows 95 tells it
- * (Q21MBOX): disabled first, which takes its focus, then deactivated as the
- * box is shown, then placed behind the box it owns. Once the box has an
- * answer the owner is enabled, and the box's going hands it the foreground
- * back.
+ * The owner, disabled already, is deactivated as the box is shown, then
+ * placed behind the box it owns (Q21MBOX). Once the box has an answer the
+ * owner is enabled, and the box's going hands it the foreground back.
  *
  * From Wine's DIALOG_DoDialogBox (user32/dialog.c), changed November 2026.
  */
-static uint32_t run_box(GuiCall *call, MessageBoxState *state, uint32_t box, uint32_t owner)
+static uint32_t run_box(GuiCall *call, MessageBoxState *state, uint32_t box, uint32_t owner,
+                        bool owner_was_disabled)
 {
     state->box = box;
     state->owner = owner;
 
-    bool owner_was_disabled = owner != 0 && user32_enable_window(call, owner, false);
     user32_show(call, box);
     user32_set_focus(
         call, user32_dialog_item(box, state->focus_id != 0 ? state->focus_id : state->default_id));
@@ -693,9 +692,29 @@ uint32_t user32_message_box(GuiCall *call, uint32_t owner, const char *text, con
     buttons_of(state, type);
     owner = owner_of(call, owner);
 
+    /*
+     * The owner is disabled first, which takes its focus (Q21MBOX), before
+     * the box is made, as a dialog's is (Q28DLG modal_ok); the box, made
+     * hidden, is told WM_INITDIALOG as a dialog is, naming its button with
+     * the focus. MFC's programs centre it over their frame then, as they
+     * would a dialog of theirs (SHOTSPA PA10, SHOTSWP WP09).
+     */
+    bool owner_was_disabled = owner != 0 && user32_enable_window(call, owner, false);
     uint32_t box = create_box(call, state, owner, text, caption, type);
 
-    return box != 0 ? run_box(call, state, box, owner) : 0;
+    if (box == 0) {
+        if (owner != 0 && !owner_was_disabled) {
+            (void) user32_enable_window(call, owner, true);
+        }
+        return 0;
+    }
+
+    uint32_t focus =
+        user32_dialog_item(box, state->focus_id != 0 ? state->focus_id : state->default_id);
+
+    (void) user32_send(call, box, WM_INITDIALOG, focus, 0, NULL);
+
+    return run_box(call, state, box, owner, owner_was_disabled);
 }
 
 /*
@@ -827,7 +846,10 @@ uint32_t user32_system_box(GuiCall *call, uint32_t owner, const User32Box *layou
     }
 
     if (box != 0 && user32_window(box) != NULL) {
-        return run_box(call, state, box, owner);
+        /* A template's box disables its owner once made, as before its messages were measured. */
+        bool owner_was_disabled = owner != 0 && user32_enable_window(call, owner, false);
+
+        return run_box(call, state, box, owner, owner_was_disabled);
     }
     memset(state, 0, sizeof(*state));
 
