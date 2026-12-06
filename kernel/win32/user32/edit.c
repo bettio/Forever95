@@ -34,8 +34,9 @@
  * box takes for them do (Q22MEMO). The box keeps one undo, its text before
  * its last change, characters typed in a row being one change; undoing
  * swaps the two and leaves the caret at the start (Q26RBTN, edit_undo). Its
- * context menu is the multi-line box's. Not built: selection with Shift or the
- * mouse, scrolling the text sideways and more than one line (PROVISIONAL).
+ * context menu is the multi-line box's. Shift with Home, End and the arrows
+ * extends the selection (ADR-097). Not built: selection with the mouse,
+ * scrolling the text sideways and more than one line (PROVISIONAL).
  * A character that would not fit in the box is refused, as a box without
  * ES_AUTOHSCROLL refuses it, and a paste stops at the first one that does
  * not, or at the end of the clipboard's first line (PROVISIONAL).

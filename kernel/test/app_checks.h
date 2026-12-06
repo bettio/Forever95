@@ -1143,7 +1143,6 @@
 #define APP_CLIPS_EMPTIED 0x0040
 #define APP_CLIPS_NAMES 0x0080
 
-/* gui.gdi_print, one bit per check the GDI32 printing program makes (NP1). */
 /* The right button program (gui.right_click). */
 #define APP_RIGHT_CLICK_RIGHT 0x0001
 #define APP_RIGHT_CLICK_MIDDLE 0x0002
@@ -1180,6 +1179,7 @@
 #define APP_GUI_DIALOG_KEYS_PUSH 0x0010
 #define APP_GUI_DIALOG_KEYS_GROUP 0x0020
 
+/* gui.gdi_print, one bit per check the GDI32 printing program makes (NP1). */
 #define APP_GDI_PRINT_FONT 0x0001
 #define APP_GDI_PRINT_CHARSET 0x0002
 #define APP_GDI_PRINT_MAPPING 0x0004

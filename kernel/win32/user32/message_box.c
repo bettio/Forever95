@@ -344,8 +344,8 @@ static uint32_t create_child(const GuiCall *call, uint32_t box, const char *clas
  * - the text's control as wide as its widest line and a pixel, rounded up
  *   to units, and 8 units a line and 1 high; a text wider than 244 units is
  *   broken at words as DrawTextA breaks it and its control is that wide
- *   (PROVISIONAL: SHOTSU's one long box; and 32 units less beside an icon,
- *   where no text was that long);
+ *   (PROVISIONAL: SHOTSU's one long box), or wider than 217 beside an icon
+ *   (run 11's W34 and SHOTSB3's B13: between 215 and 219, PROVISIONAL);
  * - 7 units of margin; an icon in a 21-unit square in the corner, the text
  *   39 units in and level with the icon's middle (PROVISIONAL for more than
  *   one line);

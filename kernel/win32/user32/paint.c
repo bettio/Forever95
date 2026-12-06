@@ -1791,7 +1791,6 @@ BOOL WINAPI u32_ValidateRect(DWORD hWnd, const RECT *lpRect)
     return validated;
 }
 
-/* Every window of a family invalidated or validated as RedrawWindow's flags ask. */
 /* A family's frames owed are forgotten, with RDW_NOFRAME (Q30DRAW, rdw_noframe). */
 static void forget_frames(GuiWindow *window, RECT area, bool children)
 {
@@ -1834,8 +1833,9 @@ static void set_internal_paint(GuiWindow *window, bool wanted, bool children)
 }
 
 /*
- * RDW_NOERASE takes back an erase owed only along with RDW_VALIDATE: alone
- * it leaves one owed (Q30DRAW, rdw_noerase).
+ * Every window of a family invalidated or validated as RedrawWindow's flags
+ * ask. RDW_NOERASE takes back an erase owed only along with RDW_VALIDATE:
+ * alone it leaves one owed (Q30DRAW, rdw_noerase).
  */
 static void redraw_family(GuiWindow *window, RECT area, uint32_t flags, bool children)
 {

@@ -46,13 +46,13 @@ static GfxRect to_gfx(RECT rect)
     return gfx_rect(rect.left, rect.top, rect.right, rect.bottom);
 }
 
-/* The DC's pen, brush and mix as the rasterizer wants them. */
 /* A shape's patterned brush, laid out for the one shape being drawn. */
 static GfxBrush shape_brush;
 
 /*
- * The DC's pen and brush; a hatched or patterned brush fills with its
- * cells, laid as a blit lays them (Q52BMP2, rect_h and rect_p).
+ * The DC's pen, brush and mix as the rasterizer wants them; a hatched or
+ * patterned brush fills with its cells, laid as a blit lays them (Q52BMP2,
+ * rect_h and rect_p).
  */
 static GfxShapeStyle style_of(const GuiDc *dc)
 {

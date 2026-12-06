@@ -83,12 +83,12 @@ typedef struct GuiFontMetrics
     uint8_t charset;
 } GuiFontMetrics;
 
-/**
- * @brief The face a request is drawn with, from @p count strikes in load order
- */
 /* The face Windows 95 maps a named face to, or the face itself. */
 const char *gui_font_substitute(const char *face);
 
+/**
+ * @brief The face a request is drawn with, from @p count strikes in load order
+ */
 GfxFace gui_font_choose(const GfxFont *fonts, uint32_t count, const GuiFontRequest *request);
 
 /*

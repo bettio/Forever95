@@ -1943,7 +1943,6 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
     return true;
 }
 
-/* A new child's size and place, then its parents' notice of it (Q10CHILD). */
 /* A top-level window's client size and place, told once. */
 static void tell_size(const GuiCall *call, uint32_t hwnd)
 {
@@ -1963,6 +1962,7 @@ static void tell_size(const GuiCall *call, uint32_t hwnd)
 }
 
 /*
+ * A new child's size and place, then its parents' notice of it (Q10CHILD).
  * The size is the client's as it is now, but the place is where it was
  * reckoned before WM_CREATE: a progress bar that gives itself an edge there
  * is told its new size and its old place (Q48CCA, progress: 296,14 at
@@ -5702,13 +5702,6 @@ BOOL WINAPI u32_SetForegroundWindow(DWORD hWnd)
     return activated;
 }
 
-/* There is no system menu to hand out yet (PROVISIONAL), so its items cannot be changed. */
-/*
- * The first call makes the window its own copy of the system menu, which
- * later calls answer and the menu loop opens; reverting drops the copy and
- * answers 0, and the next call makes a fresh one (Q27KMENU, revert). A
- * window without WS_SYSMENU has none.
- */
 GuiWindow *user32_system_menu_window(uint32_t popup)
 {
     User32Desktop *state = user32_desktop();
@@ -5731,6 +5724,12 @@ void user32_gray_close(GuiWindow *window, bool grayed)
     }
 }
 
+/*
+ * The first call makes the window its own copy of the system menu, which
+ * later calls answer and the menu loop opens; reverting drops the copy and
+ * answers 0, and the next call makes a fresh one (Q27KMENU, revert). A
+ * window without WS_SYSMENU has none.
+ */
 DWORD WINAPI u32_GetSystemMenu(DWORD hWnd, BOOL bRevert)
 {
     GuiCall call;

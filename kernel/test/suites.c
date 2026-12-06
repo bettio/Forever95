@@ -1920,7 +1920,6 @@ static bool k32_thunk_of(const char *name, uint32_t *address_out)
     return true;
 }
 
-/* Inside the thunks, and so not kernel code, whichever thunk it is. */
 /* A KERNEL32 import lands on a thunk, or on one of the exports that are KERNEL32's own code. */
 static bool is_k32_thunk(uint32_t address)
 {
@@ -4758,7 +4757,6 @@ static void run_gui_keybd_wake_checks(const SuiteContext *context)
                                   sizeof(keybd_wake_checks) / sizeof(keybd_wake_checks[0]));
 }
 
-/* A shell's work area, and a window maximized into it (ADR-185). */
 /* SHELL.EXE's folder windows on the shell's disk, worked by a program that reads what it did. */
 static void run_folder_keys_checks(const SuiteContext *context)
 {
@@ -6030,6 +6028,7 @@ static void run_gui_topmost_checks(const SuiteContext *context)
                                   sizeof(topmost_checks) / sizeof(topmost_checks[0]));
 }
 
+/* A shell's work area, and a window maximized into it (ADR-185). */
 static void run_gui_work_area_checks(const SuiteContext *context)
 {
     static const AppCheck work_area_checks[] = {
