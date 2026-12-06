@@ -667,6 +667,62 @@ static uint32_t on_button_down(const GuiCall *call, uint32_t hwnd, uint32_t lpar
     return 0;
 }
 
+/* The character under @p x, past the text's end its length. */
+static uint32_t character_under(const GuiWindow *window, int32_t x)
+{
+    GfxFace face = user32_window_face(window);
+    int32_t left = format_rect(window, &face).left;
+    uint32_t length = text_length(window);
+
+    for (uint32_t index = 0; index < length; index++) {
+        left += gfx_face_advance(&face, (uint8_t) window->title[index]);
+        if (x < left) {
+            return index;
+        }
+    }
+
+    return length;
+}
+
+static bool blank(char letter)
+{
+    return letter == ' ' || letter == '\t';
+}
+
+/*
+ * A double click selects the word under it with the blanks after it, as the
+ * edit's word break goes, the caret at the end (PROVISIONAL: run 12's
+ * SHOTSPA2 double-clicked a number in Paint's Attributes box and typed over
+ * it whole; how words end in other text was not measured).
+ */
+static uint32_t on_double_click(const GuiCall *call, uint32_t hwnd, uint32_t lparam)
+{
+    (void) on_button_down(call, hwnd, lparam);
+
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return 0;
+    }
+
+    uint32_t length = text_length(window);
+    uint32_t start = character_under(window, (int16_t) (lparam & 0xFFFFU));
+    uint32_t end = start;
+
+    while (start > 0 && !blank(window->title[start - 1])) {
+        start--;
+    }
+    while (end < length && !blank(window->title[end])) {
+        end++;
+    }
+    while (end < length && blank(window->title[end])) {
+        end++;
+    }
+    (void) on_set_selection(call, hwnd, start, end);
+
+    return 0;
+}
+
 static uint32_t on_button_up(const GuiCall *call, uint32_t hwnd)
 {
     if (user32_desktop()->capture == hwnd) {
@@ -1111,8 +1167,9 @@ uint32_t user32_edit_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
     }
     /* A double click is a second press (PROVISIONAL: Windows 95 selects a word). */
     case WM_LBUTTONDOWN:
-    case WM_LBUTTONDBLCLK:
         return on_button_down(call, hwnd, lparam);
+    case WM_LBUTTONDBLCLK:
+        return on_double_click(call, hwnd, lparam);
     case WM_LBUTTONUP:
         return on_button_up(call, hwnd);
     case EM_GETSEL:

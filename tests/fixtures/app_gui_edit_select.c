@@ -10,8 +10,10 @@
  * A single-line edit selected with the keys: Home then Shift+End selects
  * all of "hello", Shift+Left gives one back, Right alone ends at the
  * selection's end, Shift+Home selects back to the start from there, and a
- * letter typed replaces what is selected. It reports through its exit
- * status (ADR-029).
+ * letter typed replaces what is selected. A double click inside "beta" of
+ * "alpha beta gamma" selects the word with the space after it, as SHOTSPA2's
+ * double click took Paint's width box's number whole. It reports through
+ * its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -64,6 +66,11 @@ __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
 __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned char bScan,
                                                  unsigned long dwFlags, unsigned long dwExtraInfo);
 __declspec(dllimport) int __stdcall GetWindowTextA(void *hWnd, char *lpString, int nMaxCount);
+__declspec(dllimport) void *__stdcall GetDC(void *hWnd);
+__declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
+__declspec(dllimport) void *__stdcall SelectObject(void *hdc, void *h);
+__declspec(dllimport) int __stdcall GetTextExtentPoint32A(void *hdc, const char *lpString, int c,
+                                                          long *lpSize);
 
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define WS_CHILD 0x40000000UL
@@ -74,6 +81,10 @@ __declspec(dllimport) int __stdcall GetWindowTextA(void *hWnd, char *lpString, i
 #define PM_REMOVE 0x0001
 #define WM_SETTEXT 0x000C
 #define EM_GETSEL 0x00B0
+#define WM_GETFONT 0x0031
+#define WM_LBUTTONDBLCLK 0x0203
+#define WM_LBUTTONUP 0x0202
+#define MK_LBUTTON 0x0001
 #define KEYEVENTF_KEYUP 0x0002UL
 #define VK_SHIFT 0x10
 #define VK_END 0x23
@@ -121,6 +132,33 @@ static int selected(void *edit, unsigned long start, unsigned long end)
     return (unsigned long) SendMessageA(edit, EM_GETSEL, 0, 0) == ((end << 16) | start);
 }
 
+/*
+ * A double click two pixels short of the end of @p before, inside its last
+ * letter, measured in the box's own font from the margin its frame leaves.
+ */
+static int double_click_in(void *edit, const char *before)
+{
+    long size[2] = {0, 0};
+    int length = 0;
+    void *dc = GetDC(edit);
+    long x;
+
+    if (dc == 0) {
+        return 0;
+    }
+    while (before[length] != 0) {
+        length++;
+    }
+    (void) SelectObject(dc, (void *) SendMessageA(edit, WM_GETFONT, 0, 0));
+    (void) GetTextExtentPoint32A(dc, before, length, size);
+    (void) ReleaseDC(edit, dc);
+    x = size[0];
+    (void) SendMessageA(edit, WM_LBUTTONDBLCLK, MK_LBUTTON, (x & 0xFFFF) | (5L << 16));
+    (void) SendMessageA(edit, WM_LBUTTONUP, 0, (x & 0xFFFF) | (5L << 16));
+
+    return 1;
+}
+
 void mainCRTStartup(void)
 {
     WNDCLASSA window_class = {0};
@@ -166,6 +204,11 @@ void mainCRTStartup(void)
     key('X');
     if (GetWindowTextA(edit, text, sizeof(text)) == 2 && text[0] == 'x' && text[1] == 'o') {
         checks |= APP_GUI_EDIT_SELECT_REPLACE;
+    }
+
+    (void) SendMessageA(edit, WM_SETTEXT, 0, (long) "alpha beta gamma");
+    if (double_click_in(edit, "alpha be") && selected(edit, 6, 11)) {
+        checks |= APP_GUI_EDIT_SELECT_WORD;
     }
 
     ExitProcess(APP_CHECKS_STATUS(checks));

@@ -1619,6 +1619,7 @@
 #define APP_GUI_EDIT_SELECT_COLLAPSE 0x0004
 #define APP_GUI_EDIT_SELECT_HOME 0x0008
 #define APP_GUI_EDIT_SELECT_REPLACE 0x0010
+#define APP_GUI_EDIT_SELECT_WORD 0x0020
 
 /* gui.listbox_tabs, one bit per check the tabbed list boxes program makes. */
 #define APP_GUI_LISTBOX_TABS_DEFAULT 0x0001

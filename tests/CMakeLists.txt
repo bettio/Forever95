@@ -14719,7 +14719,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME app_gui_edit_select
         SOURCE app_gui_edit_select.c
         DEF kernel32_edit_select.def
-        LIBRARIES user32_edit_select.def
+        LIBRARIES user32_edit_select.def gdi32_edit_select.def
         PROFILE minimal
         OUT_VARIABLE gui_edit_select_fixture)
 
@@ -14735,6 +14735,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_edit_select_collapse PASS"
             "CHECK: gui_edit_select_home PASS"
             "CHECK: gui_edit_select_replace PASS"
+            "CHECK: gui_edit_select_word PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

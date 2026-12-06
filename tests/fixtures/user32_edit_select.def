@@ -12,3 +12,5 @@ TranslateMessage@4
 DispatchMessageA@4
 keybd_event@16
 GetWindowTextA@12
+GetDC@4
+ReleaseDC@8

@@ -9393,6 +9393,7 @@ static const StatusCheck gui_edit_select_checks[] = {
     {"gui_edit_select_left", APP_GUI_EDIT_SELECT_LEFT},
     {"gui_edit_select_collapse", APP_GUI_EDIT_SELECT_COLLAPSE},
     {"gui_edit_select_home", APP_GUI_EDIT_SELECT_HOME},
+    {"gui_edit_select_word", APP_GUI_EDIT_SELECT_WORD},
     {"gui_edit_select_replace", APP_GUI_EDIT_SELECT_REPLACE},
 };
 
