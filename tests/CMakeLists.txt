@@ -17232,6 +17232,40 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The taskbar under a window over the whole screen with no system menu, as
+    # Paint's View Bitmap had it (SHOTSPA8), and back on top after it.
+    forever95_build_pe_fixture(
+        NAME app_gui_full_screen
+        SOURCE app_gui_full_screen.c
+        DEF kernel32_gui_full_screen.def
+        LIBRARIES user32_gui_full_screen.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_full_screen_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.full_screen
+        APP "${gui_full_screen_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_SHELL_PROGRAM}" "${shell_test_disk}"
+        TIMEOUT 90
+        LABELS "gui;component"
+        EXPECT
+            "TEST_BEGIN: gui.full_screen"
+            "CHECK: full_screen_topmost PASS"
+            "CHECK: full_screen_under PASS"
+            "CHECK: full_screen_back PASS"
+            "CHECK: full_screen_menued PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # SHFileOperationA copying a file onto its own folder (Q100BINC): renamed
     # "Copy of" with FOF_RENAMEONCOLLISION and its one mapping handed back and
     # freed; with no flags DE_SAMEFILE after one error box, the file kept;

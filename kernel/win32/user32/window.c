@@ -561,7 +561,19 @@ static void gain_foreground(const GuiCall *call, uint32_t hwnd, uint32_t previou
             user32_queue_changed(window->owner_tid);
         }
     }
-    user32_shell_tell_listed(HSHELL_WINDOWACTIVATED, window);
+    /*
+     * A window over the whole screen is told with the code's high bit set,
+     * 0x8004, which Explorer's taskbar takes to go under it: Paint's View
+     * Bitmap covered the taskbar on Windows 95 (SHOTSPA8, PA39). Which
+     * windows count is PROVISIONAL: any listed one whose frame takes in the
+     * screen.
+     */
+    bool full_screen = window->window.left <= 0 && window->window.top <= 0 &&
+                       window->window.right >= GUI_SCREEN_WIDTH &&
+                       window->window.bottom >= GUI_SCREEN_HEIGHT;
+
+    user32_shell_tell_listed(HSHELL_WINDOWACTIVATED | (full_screen ? HSHELL_FULL_SCREEN : 0U),
+                             window);
 
     if (!same_application) {
         tell_application(call, window->owner_tid, true, previous_tid);

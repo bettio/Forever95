@@ -2120,6 +2120,12 @@
 #define APP_BIN_VERBS_READ_ONLY 0x0100
 #define APP_BIN_VERBS_SPECIAL_BOX 0x0200
 
+/* gui.full_screen: the taskbar under a window over the whole screen, and back (SHOTSPA8). */
+#define APP_FULL_SCREEN_TOPMOST 0x0001
+#define APP_FULL_SCREEN_UNDER 0x0002
+#define APP_FULL_SCREEN_BACK 0x0004
+#define APP_FULL_SCREEN_MENUED 0x0008
+
 /* shell.copy_self, one bit per check of SHFileOperationA copying a file onto its own folder. */
 #define APP_COPY_SELF_RENAMED 0x0001
 #define APP_COPY_SELF_REFUSED 0x0002

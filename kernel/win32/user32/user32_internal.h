@@ -651,6 +651,8 @@ bool user32_post_window(uint32_t hwnd, uint32_t message, uint32_t wparam, uint32
 #define HSHELL_GETMINRECT 5U
 #define HSHELL_REDRAW 6U
 #define HSHELL_TASKMAN 7U
+/* Set in HSHELL_WINDOWACTIVATED's code for a window over the whole screen (SHOTSPA8). */
+#define HSHELL_FULL_SCREEN 0x8000U
 
 /** @brief RegisterShellHook's role @p type for a window, and its answer (ADR-216) */
 uint32_t user32_shell_register(uint32_t hwnd, uint32_t type);

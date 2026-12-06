@@ -75,6 +75,8 @@
 #define HSHELL_WINDOWACTIVATED 4
 #define HSHELL_REDRAW 6
 #define HSHELL_TASKMAN 7
+/* HSHELL_WINDOWACTIVATED for a window over the whole screen. */
+#define HSHELL_FULL_SCREEN_ACTIVATED 0x8004
 #define BUTTON_ICON 16
 #define TITLE_SIZE 128
 #define WM_ACTIVATE 0x0006U
@@ -92,7 +94,8 @@
 #define WM_RBUTTONDOWN_ID 0x0204U
 #define TIP_TIMER 2
 #define TIP_POLL_MS 100U
-/* Shown once the pointer has rested the double-click time, gone ten times that later (PROVISIONAL). */
+/* Shown once the pointer has rested the double-click time, gone ten times that later (PROVISIONAL).
+ */
 #define TIP_GONE_TIMES 11U
 #define TIP_TEXT 128
 #define LOCALE_USER_DEFAULT 0x0400UL
@@ -133,6 +136,8 @@ static HGDIOBJ start_picture;
 static HWND minimized_all[TASKS_MAX];
 static int minimized_all_count;
 static BOOL undo_ready;
+/* Whether a window over the whole screen has the taskbar under it. */
+static BOOL lowered;
 static HWND tip;
 static int tip_tool;
 static int tip_button;
@@ -234,6 +239,20 @@ static void retitle(HWND window)
     }
 }
 
+/*
+ * The taskbar under a window over the whole screen, as Explorer's is: at the
+ * bottom, no longer topmost, and back on top once another window is active;
+ * each only when that changes (SHOTSPA8, PA39).
+ */
+static void lie_under(BOOL under)
+{
+    if (under != lowered) {
+        lowered = under;
+        SetWindowPos(tray, under ? HWND_BOTTOM : HWND_TOPMOST, 0, 0, 0, 0,
+                     SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
+    }
+}
+
 /* What the task list hears of the windows (ADR-216). */
 static void hear(UINT code, HWND window)
 {
@@ -244,9 +263,19 @@ static void hear(UINT code, HWND window)
     case HSHELL_WINDOWDESTROYED:
         remove_button(window);
         break;
-    case HSHELL_WINDOWACTIVATED:
+    case HSHELL_FULL_SCREEN_ACTIVATED:
+        /* Explorer lies under one without a system menu, as Paint's View Bitmap is. */
+        lie_under((GetWindowLongA(window, GWL_STYLE) & WS_SYSMENU) == 0);
         show_active(window);
-        /* A window brought back some other way ends what Undo Minimize All would undo (PROVISIONAL). */
+        if (window != 0 && tab_of(window) >= 0) {
+            undo_ready = FALSE;
+        }
+        break;
+    case HSHELL_WINDOWACTIVATED:
+        lie_under(FALSE);
+        show_active(window);
+        /* A window brought back some other way ends what Undo Minimize All would undo
+         * (PROVISIONAL). */
         if (window != 0 && tab_of(window) >= 0) {
             undo_ready = FALSE;
         }
@@ -338,8 +367,7 @@ static void minimize_all(void)
     for (int index = 0; index < count; index++) {
         HWND window = found[index];
 
-        if (IsIconic(window) ||
-            (GetWindowLongA(window, GWL_STYLE) & (LONG) WS_MINIMIZEBOX) == 0) {
+        if (IsIconic(window) || (GetWindowLongA(window, GWL_STYLE) & (LONG) WS_MINIMIZEBOX) == 0) {
             continue;
         }
         minimized_all[minimized_all_count++] = window;
@@ -392,16 +420,16 @@ static void band_menu(BOOL over_clock)
     AppendMenuA(menu, MF_SEPARATOR, 0, 0);
     AppendMenuA(menu, MF_STRING | MF_GRAYED | MF_DISABLED, BAND_PROPERTIES, "P&roperties");
     SetForegroundWindow(tray);
-    chosen = (UINT) TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_RIGHTBUTTON | TPM_RETURNCMD,
-                                   pointer.x, pointer.y, 0, tray, 0);
+    chosen = (UINT) TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_RIGHTBUTTON | TPM_RETURNCMD, pointer.x,
+                                   pointer.y, 0, tray, 0);
     DestroyMenu(menu);
 
     count = tasks_top_first(found);
     if (chosen == BAND_CASCADE) {
         CascadeWindows(0, 0, 0, (UINT) count, found);
     } else if (chosen == BAND_TILE_HORIZONTALLY || chosen == BAND_TILE_VERTICALLY) {
-        TileWindows(0, chosen == BAND_TILE_HORIZONTALLY ? MDITILE_HORIZONTAL : MDITILE_VERTICAL,
-                    0, (UINT) count, found);
+        TileWindows(0, chosen == BAND_TILE_HORIZONTALLY ? MDITILE_HORIZONTAL : MDITILE_VERTICAL, 0,
+                    (UINT) count, found);
     } else if (chosen == BAND_MINIMIZE_ALL) {
         minimize_all();
     } else if (chosen == BAND_UNDO_MINIMIZE_ALL) {
@@ -838,8 +866,7 @@ BOOL shell_tray_make(Shell *shell)
 
     shellhook = RegisterWindowMessageA("SHELLHOOK");
     tray = CreateWindowExA(TRAY_EX_STYLE, "Shell_TrayWnd", "", TRAY_STYLE & ~0x10000000UL,
-                           TRAY_LEFT, TRAY_TOP, TRAY_WIDTH, TRAY_HEIGHT, 0, 0, instance,
-                           0);
+                           TRAY_LEFT, TRAY_TOP, TRAY_WIDTH, TRAY_HEIGHT, 0, 0, instance, 0);
     if (tray == 0) {
         return FALSE;
     }
@@ -852,11 +879,9 @@ BOOL shell_tray_make(Shell *shell)
     start = CreateWindowExA(0, "Button", "", START_STYLE, START_X, 0, START_WIDTH, ROW_HEIGHT, tray,
                             (HMENU) START_ID, instance, 0);
     notify_area = CreateWindowExA(NOTIFY_EX_STYLE, "TrayNotifyWnd", "", NOTIFY_STYLE, NOTIFY_X, 0,
-                                  NOTIFY_WIDTH, ROW_HEIGHT, tray, (HMENU) NOTIFY_ID, instance,
-                                  0);
+                                  NOTIFY_WIDTH, ROW_HEIGHT, tray, (HMENU) NOTIFY_ID, instance, 0);
     clock = CreateWindowExA(0, "TrayClockWClass", "", CLOCK_STYLE, CLOCK_INSET, CLOCK_INSET,
-                            CLOCK_WIDTH, CLOCK_HEIGHT, notify_area,
-                            (HMENU) NOTIFY_ID, instance, 0);
+                            CLOCK_WIDTH, CLOCK_HEIGHT, notify_area, (HMENU) NOTIFY_ID, instance, 0);
     band = CreateWindowExA(0, "MSTaskSwWClass", "", BAND_STYLE, BAND_X, 0, BAND_WIDTH, ROW_HEIGHT,
                            tray, 0, instance, 0);
     tabs = CreateWindowExA(0, "SysTabControl32", "", TABS_STYLE, 0, 0, 0, 0, band, (HMENU) TABS_ID,

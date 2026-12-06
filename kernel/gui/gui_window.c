@@ -590,7 +590,10 @@ void gui_window_raise(GuiWindows *windows, const GuiWindow *window)
     }
 }
 
-/* A topmost window put at the bottom stops being topmost, as Windows 95 documents (PROVISIONAL). */
+/*
+ * A topmost window put at the bottom stops being topmost: Explorer's taskbar
+ * under Paint's View Bitmap had lost WS_EX_TOPMOST (SHOTSPA8, PA39).
+ */
 void gui_window_lower(GuiWindows *windows, GuiWindow *window)
 {
     uint32_t slot = slot_of(windows, window);
