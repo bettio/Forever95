@@ -219,6 +219,13 @@ typedef struct GuiWindow
     uint32_t edit_caret;
     /* A single-line box's undo: its text before its last change, while it has one. */
     char edit_undo[GUI_WINDOW_TITLE_SIZE];
+    /*
+     * An EDIT's text apart from the box's own, which is what another process
+     * reads and sets (Q100DLGX): the text it was made with, until another
+     * process sets it.
+     */
+    char edit_kept[GUI_WINDOW_TITLE_SIZE];
+    bool edit_keeps;
     bool edit_can_undo;
     /* The last change was a character typed, which the next one joins. */
     bool edit_typing;

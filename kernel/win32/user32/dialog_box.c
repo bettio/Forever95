@@ -1086,10 +1086,17 @@ UINT WINAPI u32_GetDlgItemInt(DWORD hDlg, LONG nIDDlgItem, BOOL *lpTranslated, B
     uint32_t hwnd = user32_dialog_item(hDlg, (uint32_t) nIDDlgItem & 0xFFFFU);
 
     memset(text, 0, sizeof(text));
-    if (hwnd != 0 &&
-        user32_send_with(&call, hwnd, WM_GETTEXT, sizeof(text) - 1, text, sizeof(text),
-                         &text_address, NULL) &&
-        process_copy_in(text, (const void *) (uintptr_t) text_address, sizeof(text))) {
+    if (hwnd != 0 && user32_text_kept_only(&call, hwnd)) {
+        /* Another process's item is read as it is kept, nothing sent (Q100DLGX gdi). */
+        const char *kept = user32_kept_text(hwnd);
+        size_t length = strlen(kept);
+
+        memcpy(text, kept, length < sizeof(text) - 1 ? length : sizeof(text) - 1);
+        value = parse_int(text, bSigned != FALSE, &translated);
+    } else if (hwnd != 0 &&
+               user32_send_with(&call, hwnd, WM_GETTEXT, sizeof(text) - 1, text, sizeof(text),
+                                &text_address, NULL) &&
+               process_copy_in(text, (const void *) (uintptr_t) text_address, sizeof(text))) {
         text[sizeof(text) - 1] = '\0';
         value = parse_int(text, bSigned != FALSE, &translated);
     }
@@ -1133,7 +1140,12 @@ BOOL WINAPI u32_SetDlgItemInt(DWORD hDlg, LONG nIDDlgItem, UINT uValue, BOOL bSi
 
     uint32_t hwnd = user32_dialog_item(hDlg, (uint32_t) nIDDlgItem & 0xFFFFU);
 
-    if (hwnd != 0 && user32_send_with(&call, hwnd, WM_SETTEXT, 0, text, length + 1, NULL, NULL)) {
+    if (hwnd != 0 && user32_text_kept_only(&call, hwnd)) {
+        /* Another process's item keeps the number as its text alone (Q100DLGX sdi). */
+        user32_keep_text(hwnd, text);
+        told = TRUE;
+    } else if (hwnd != 0 &&
+               user32_send_with(&call, hwnd, WM_SETTEXT, 0, text, length + 1, NULL, NULL)) {
         told = TRUE;
     }
 
@@ -1151,7 +1163,8 @@ UINT WINAPI u32_IsDlgButtonChecked(DWORD hDlg, LONG nIDButton)
 
     uint32_t hwnd = user32_dialog_item(hDlg, (uint32_t) nIDButton & 0xFFFFU);
 
-    if (hwnd == 0 || !user32_send(&call, hwnd, BM_GETCHECK, 0, 0, &checked)) {
+    /* Sent as SendMessageA sends, to another process's button too (Q100DLGX ck1). */
+    if (hwnd == 0 || !user32_send_any(&call, hwnd, BM_GETCHECK, 0, 0, &checked)) {
         checked = 0;
     }
 

@@ -1938,6 +1938,30 @@ bool user32_memo_text(uint32_t hwnd, char *out, uint32_t size);
 bool user32_memo_copy_out(uint32_t hwnd, char *out, uint32_t room, uint32_t *length_out);
 
 /**
+ * @brief Whether @p hwnd is another process's window, whose text is only kept, never sent
+ * (Q100DLGX)
+ */
+bool user32_text_kept_only(const GuiCall *call, uint32_t hwnd);
+
+/**
+ * @brief @p text as the window's kept text, cut to what that holds: an EDIT's apart, any other's
+ * title
+ */
+void user32_keep_text(uint32_t hwnd, const char *text);
+
+/**
+ * @brief The window's kept text, which another process reads, "" for no window
+ */
+const char *user32_kept_text(uint32_t hwnd);
+
+/**
+ * @brief The program's string, or "" for NULL, as the window's kept text
+ *
+ * @return false when the string cannot be read
+ */
+bool user32_keep_program_text(uint32_t hwnd, const char *lpString);
+
+/**
  * @brief Text an edit box cuts or copies, put on the clipboard as the box's own
  *
  * The box opens the clipboard, empties it, which tells the owner before, and

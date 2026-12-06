@@ -1550,6 +1550,7 @@
 #define APP_GUI_ITEMS_SEND 0x0004
 #define APP_GUI_ITEMS_TITLE 0x0008
 #define APP_GUI_ITEMS_CLOSED 0x0010
+#define APP_GUI_ITEMS_INT 0x0020
 
 /* gui.wallpaper, one bit per check the program setting the desktop's wallpaper makes (ADR-254). */
 #define APP_GUI_WALL_TILED 0x0001

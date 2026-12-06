@@ -14189,8 +14189,9 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
-    # ADR-202: another process's dialog told through the dialog item calls and
-    # SetWindowTextA, as SendMessageA tells it, and read back from there.
+    # ADR-202, Q100DLGX: another process's dialog told through the dialog item
+    # calls and SetWindowTextA, the texts only kept, the rest sent, and each
+    # read back from here and from there.
     forever95_build_pe_fixture(
         NAME app_gui_items_across
         SOURCE app_gui_items_across.c
@@ -14211,6 +14212,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_items_send PASS"
             "CHECK: gui_items_title PASS"
             "CHECK: gui_items_closed PASS"
+            "CHECK: gui_items_int PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

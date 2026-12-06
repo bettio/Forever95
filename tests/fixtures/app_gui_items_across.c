@@ -8,11 +8,14 @@
  * the API it calls.
  *
  * A dialog of another process told through the dialog item calls and
- * SetWindowTextA, as a program drives another's box (ADR-202): the program
- * starts itself with "/child", which shows a dialog with an edit and a check
- * box and waits on it; the first sets the edit's text, checks the box, asks
- * the edit through SendDlgItemMessageA, retitles the dialog, and reads each
- * back. It reports through its exit status (ADR-029).
+ * SetWindowTextA, as Windows 95 tells one (Q100DLGX): the program starts
+ * itself with "/child", which shows a dialog with an empty edit and a check
+ * box and waits on it. Setting the edit's text, its number or the dialog's
+ * title from here changes only the text USER keeps for the window, sending
+ * nothing: the edit still holds its own, while the kept text reads back from
+ * here, and the title from the dialog's own procedure too. CheckDlgButton,
+ * IsDlgButtonChecked and SendDlgItemMessageA are sent there, WM_SETTEXT's
+ * text carried. It reports through its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -99,6 +102,13 @@ __declspec(dllimport) long __stdcall SendDlgItemMessageA(void *hDlg, int nIDDlgI
                                                         unsigned int Msg, unsigned int wParam,
                                                         long lParam);
 __declspec(dllimport) int __stdcall SetWindowTextA(void *hWnd, const char *lpString);
+__declspec(dllimport) int __stdcall GetDlgItemTextA(void *hDlg, int nIDDlgItem, char *lpString,
+                                                    int nMaxCount);
+__declspec(dllimport) int __stdcall SetDlgItemInt(void *hDlg, int nIDDlgItem, unsigned int uValue,
+                                                  int bSigned);
+__declspec(dllimport) unsigned int __stdcall GetDlgItemInt(void *hDlg, int nIDDlgItem,
+                                                           int *lpTranslated, int bSigned);
+__declspec(dllimport) unsigned int __stdcall IsDlgButtonChecked(void *hDlg, int nIDButton);
 __declspec(dllimport) int __stdcall GetWindowTextA(void *hWnd, char *lpString, int nMaxCount);
 __declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
                                                  long lParam);
@@ -109,6 +119,7 @@ __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, u
 #define WM_COMMAND 0x0111U
 #define WM_GETTEXT 0x000DU
 #define WM_GETTEXTLENGTH 0x000EU
+#define WM_SETTEXT 0x000CU
 #define BM_GETCHECK 0x00F0U
 #define IDCANCEL 2
 #define BST_CHECKED 1
@@ -208,28 +219,36 @@ static int same_text(const char *a, const char *b)
     return *a == *b;
 }
 
-/* The other process's dialog told each thing, and each read back from there. */
+/* The other process's dialog told each thing, and each read back from here and from there. */
 static void drive(void *dialog)
 {
     char text[32];
     void *edit = GetDlgItem(dialog, ID_EDIT);
+    int translated = 0;
 
     text[0] = 0;
     if (SetDlgItemTextA(dialog, ID_EDIT, "across") &&
-        SendMessageA(edit, WM_GETTEXT, sizeof(text), (long) text) == 6 &&
-        same_text(text, "across")) {
+        SendMessageA(edit, WM_GETTEXTLENGTH, 0, 0) == 0 &&
+        GetDlgItemTextA(dialog, ID_EDIT, text, sizeof(text)) == 6 && same_text(text, "across")) {
         checks |= APP_GUI_ITEMS_TEXT;
     }
+    if (SetDlgItemInt(dialog, ID_EDIT, (unsigned int) -17, 1) &&
+        SendMessageA(edit, WM_GETTEXTLENGTH, 0, 0) == 0 &&
+        (int) GetDlgItemInt(dialog, ID_EDIT, &translated, 1) == -17 && translated) {
+        checks |= APP_GUI_ITEMS_INT;
+    }
     if (CheckDlgButton(dialog, ID_CHECK, BST_CHECKED) &&
-        SendMessageA(GetDlgItem(dialog, ID_CHECK), BM_GETCHECK, 0, 0) == BST_CHECKED) {
+        SendMessageA(GetDlgItem(dialog, ID_CHECK), BM_GETCHECK, 0, 0) == BST_CHECKED &&
+        IsDlgButtonChecked(dialog, ID_CHECK) == BST_CHECKED) {
         checks |= APP_GUI_ITEMS_CHECK;
     }
-    if (SendDlgItemMessageA(dialog, ID_EDIT, WM_GETTEXTLENGTH, 0, 0) == 6) {
+    if (SendDlgItemMessageA(dialog, ID_EDIT, WM_SETTEXT, 0, (long) "sent") &&
+        SendDlgItemMessageA(dialog, ID_EDIT, WM_GETTEXTLENGTH, 0, 0) == 4) {
         checks |= APP_GUI_ITEMS_SEND;
     }
     text[0] = 0;
     if (SetWindowTextA(dialog, "Renamed") && GetWindowTextA(dialog, text, sizeof(text)) == 7 &&
-        same_text(text, "Renamed")) {
+        same_text(text, "Renamed") && SendMessageA(dialog, WM_GETTEXTLENGTH, 0, 0) == 7) {
         checks |= APP_GUI_ITEMS_TITLE;
     }
 }

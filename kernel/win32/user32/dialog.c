@@ -850,18 +850,26 @@ DWORD WINAPI u32_GetDlgItem(DWORD hDlg, LONG nIDDlgItem)
     return hwnd;
 }
 
-/* Another thread's dialog's item too, as SendMessageA would tell it (ADR-202). */
+/*
+ * Another thread's dialog's item too, as SendMessageA would tell it
+ * (ADR-202); another process's item keeps the text alone (Q100DLGX).
+ */
 BOOL WINAPI u32_SetDlgItemTextA(DWORD hDlg, LONG nIDDlgItem, const char *lpString)
 {
     GuiCall call;
+    BOOL told = FALSE;
 
     gui_gateway_enter(&call, GuiOpDialogItem);
 
     uint32_t hwnd = user32_dialog_item(hDlg, (uint32_t) nIDDlgItem & 0xFFFFU);
-    BOOL told = hwnd != 0 && user32_send_any(&call, hwnd, WM_SETTEXT, 0,
-                                             (uint32_t) (uintptr_t) lpString, NULL)
-                    ? TRUE
-                    : FALSE;
+
+    if (hwnd != 0 && user32_text_kept_only(&call, hwnd)) {
+        told = user32_keep_program_text(hwnd, lpString) ? TRUE : FALSE;
+    } else if (hwnd != 0) {
+        told = user32_send_any(&call, hwnd, WM_SETTEXT, 0, (uint32_t) (uintptr_t) lpString, NULL)
+                   ? TRUE
+                   : FALSE;
+    }
 
     gui_gateway_leave(&call);
 

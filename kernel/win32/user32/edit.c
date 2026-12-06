@@ -963,6 +963,20 @@ uint32_t user32_edit_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
         take_border(hwnd);
     }
 
+    GuiWindow *made = message == WM_CREATE ? user32_window(hwnd) : NULL;
+
+    /*
+     * USER keeps the box's text apart from the box's own (Q100DLGX): the text
+     * it was made with, then whatever WM_SETTEXT gives it in its own process
+     * (Q63WIN edit_set), but not what is typed into it.
+     */
+    if (made != NULL) {
+        memcpy(made->edit_kept, made->title, sizeof(made->edit_kept));
+        made->edit_keeps = true;
+    } else if (message == WM_SETTEXT) {
+        (void) user32_keep_program_text(hwnd, (const char *) (uintptr_t) lparam);
+    }
+
     const GuiWindow *window = user32_window(hwnd);
 
     if (window != NULL && (window->style & ES_MULTILINE) != 0) {

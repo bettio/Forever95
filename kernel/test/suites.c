@@ -9320,7 +9320,7 @@ static const StatusCheck gui_section_checks[] = {
 static const StatusCheck gui_items_across_checks[] = {
     {"gui_items_text", APP_GUI_ITEMS_TEXT},     {"gui_items_check", APP_GUI_ITEMS_CHECK},
     {"gui_items_send", APP_GUI_ITEMS_SEND},     {"gui_items_title", APP_GUI_ITEMS_TITLE},
-    {"gui_items_closed", APP_GUI_ITEMS_CLOSED},
+    {"gui_items_closed", APP_GUI_ITEMS_CLOSED}, {"gui_items_int", APP_GUI_ITEMS_INT},
 };
 
 #define GUI_ITEMS_ACROSS_CHECKS_LEN                                                                \

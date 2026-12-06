@@ -1660,21 +1660,84 @@ uint32_t user32_class_procedure(uint32_t class_id, uint32_t arguments_address)
 }
 
 /*
+ * Another process's window keeps its text where USER holds it, its title,
+ * and nothing is sent to it: SetWindowTextA, SetDlgItemTextA and
+ * SetDlgItemInt from another process change that text alone, which an edit
+ * then does not show, and GetWindowTextA, GetDlgItemTextA and GetDlgItemInt
+ * from one read it (Q100DLGX). Its frame is not drawn again (PROVISIONAL).
+ */
+bool user32_text_kept_only(const GuiCall *call, uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    return window != NULL && window->owner_pid != call->context.pid;
+}
+
+/* Where USER keeps a window's text: an EDIT's apart from the box's own, any other's in its title.
+ */
+static char *kept_text(GuiWindow *window)
+{
+    return window->edit_keeps ? window->edit_kept : window->title;
+}
+
+const char *user32_kept_text(uint32_t hwnd)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    return window != NULL ? kept_text(window) : "";
+}
+
+void user32_keep_text(uint32_t hwnd, const char *text)
+{
+    GuiWindow *window = user32_window(hwnd);
+    size_t length = strlen(text);
+
+    if (window != NULL) {
+        char *kept = kept_text(window);
+
+        if (length > GUI_WINDOW_TITLE_SIZE - 1U) {
+            length = GUI_WINDOW_TITLE_SIZE - 1U;
+        }
+        memcpy(kept, text, length);
+        kept[length] = '\0';
+    }
+}
+
+/* The program's string as another process's window keeps it, cut to its room; "" for NULL. */
+bool user32_keep_program_text(uint32_t hwnd, const char *lpString)
+{
+    char text[GUI_WINDOW_TITLE_SIZE];
+
+    text[0] = '\0';
+    if (lpString != NULL && process_user_string(text, sizeof(text), lpString) == UserAccessFault) {
+        return false;
+    }
+    user32_keep_text(hwnd, text);
+
+    return true;
+}
+
+/*
  * The window is sent WM_SETTEXT with the program's own string. Windows 95's
  * DefWindowProcA answers that with 0 (Q10CHILD), so the answer here is
  * whether the window was told at all. Another thread's window is sent it as
- * SendMessageA sends, waited for, the text carried to another process
- * (ADR-202).
+ * SendMessageA sends, waited for (ADR-202; PROVISIONAL for another thread of
+ * the caller's own process); another process's keeps the text alone, TRUE.
  */
 BOOL WINAPI u32_SetWindowTextA(DWORD hWnd, const char *lpString)
 {
     GuiCall call;
+    BOOL told;
 
     gui_gateway_enter(&call, GuiOpSetWindowText);
 
-    BOOL told = user32_send_any(&call, hWnd, WM_SETTEXT, 0, (uint32_t) (uintptr_t) lpString, NULL)
-                    ? TRUE
-                    : FALSE;
+    if (user32_text_kept_only(&call, hWnd)) {
+        told = user32_keep_program_text(hWnd, lpString) ? TRUE : FALSE;
+    } else {
+        told = user32_send_any(&call, hWnd, WM_SETTEXT, 0, (uint32_t) (uintptr_t) lpString, NULL)
+                   ? TRUE
+                   : FALSE;
+    }
 
     gui_gateway_leave(&call);
 
@@ -1683,9 +1746,10 @@ BOOL WINAPI u32_SetWindowTextA(DWORD hWnd, const char *lpString)
 
 /*
  * The caller's own window is sent WM_GETTEXT with the program's buffer, as
- * U03TITLE's round trip goes through its procedure; another thread's title is
- * copied as it is kept (PROVISIONAL: Windows 95 sends to it). The answer is
- * the length copied, without the NUL.
+ * U03TITLE's round trip goes through its procedure; another process's title
+ * is copied as it is kept, nothing sent, an edit's too (Q100DLGX); another
+ * thread's of this process the same, or an edit's own text (PROVISIONAL).
+ * The answer is the length copied, without the NUL.
  */
 static uint32_t window_text(const GuiCall *call, uint32_t hWnd, char *lpString, LONG nMaxCount)
 {
@@ -1698,14 +1762,17 @@ static uint32_t window_text(const GuiCall *call, uint32_t hWnd, char *lpString, 
                              (uint32_t) (uintptr_t) lpString, &length)) {
                 length = 0;
             }
-        } else if (!user32_memo_copy_out(hWnd, lpString, (uint32_t) nMaxCount, &length)) {
+        } else if (window->owner_pid != call->context.pid ||
+                   !user32_memo_copy_out(hWnd, lpString, (uint32_t) nMaxCount, &length)) {
             char text[GUI_WINDOW_TITLE_SIZE];
+            const char *kept =
+                window->owner_pid != call->context.pid ? user32_kept_text(hWnd) : window->title;
 
-            length = (uint32_t) strlen(window->title);
+            length = (uint32_t) strlen(kept);
             if (length > (uint32_t) nMaxCount - 1) {
                 length = (uint32_t) nMaxCount - 1;
             }
-            memcpy(text, window->title, length);
+            memcpy(text, kept, length);
             text[length] = '\0';
             if (!process_copy_out(lpString, text, length + 1)) {
                 length = 0;
