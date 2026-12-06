@@ -301,10 +301,15 @@ static unsigned long check_template(void *window)
 
     /*
      * The icon static found the icon its number names: the system's, where
-     * the program has none.
+     * the program has none. Its text is 0xFF and the number's two bytes, as
+     * Windows 95 hands a template's control its number (SHOTSPA2's PA15).
      */
     if (SendMessageA(GetDlgItem(dialog, 303), STM_GETICON, 0, 0) != 0) {
         bits |= APP_GUI_CONTROLS_ICON;
+    }
+    if (GetWindowTextA(GetDlgItem(dialog, 303), text, 16) == 3 && (unsigned char) text[0] == 0xFF &&
+        (unsigned char) text[1] == 0x04 && (unsigned char) text[2] == 0x7F) {
+        bits |= APP_GUI_CONTROLS_ICON_NAMED;
     }
 
     DestroyWindow(dialog);

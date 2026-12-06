@@ -1308,6 +1308,7 @@
 #define APP_GUI_CONTROLS_CARRY 0x0400
 #define APP_GUI_CONTROLS_KEEP 0x0800
 #define APP_GUI_CONTROLS_MANY 0x1000
+#define APP_GUI_CONTROLS_ICON_NAMED 0x2000
 
 /*
  * The gui.bitmaps test (F1): memory DCs, bitmaps drawn into and blitted, DIB

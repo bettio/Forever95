@@ -132,16 +132,14 @@ static bool create_controls(const GuiCall *call, uint32_t dialog, uint32_t insta
 
         uint32_t style = control.style;
         uint32_t ex_style = control.ex_style | WS_EX_NOPARENTNOTIFY;
-        char title[LIBK_DEC32_SIZE + 1] = "#";
-
         /*
-         * A control named by number keeps it as "#n", by which a static's
-         * picture is found (an SS_ICON written ICON 123; PROVISIONAL: Windows
-         * 95 hands the control the number itself).
+         * A control named by number is handed 0xFF and the number's two bytes,
+         * as Windows 95 hands them (SHOTSPA2's PA15: "\xFF\x72" for an ICON
+         * 114), by which a static finds its picture; a number whose low byte is
+         * 0 ends the text there (PROVISIONAL).
          */
-        if (control.title.by_id) {
-            libk_u32_to_dec(control.title.id, &title[1]);
-        }
+        char title[4] = {(char) 0xFF, (char) (control.title.id & 0xFFU),
+                         (char) ((control.title.id >> 8) & 0xFFU), '\0'};
 
         if (three_d && (style & WS_BORDER) != 0) {
             style &= ~WS_BORDER;

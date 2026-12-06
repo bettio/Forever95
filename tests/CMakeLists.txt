@@ -13127,6 +13127,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_controls_carry PASS"
             "CHECK: gui_controls_keep PASS"
             "CHECK: gui_controls_many PASS"
+            "CHECK: gui_controls_icon_named PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT
