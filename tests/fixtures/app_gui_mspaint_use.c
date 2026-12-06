@@ -245,6 +245,7 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
 #define SWATCH_WHITE 0, 1, WHITE
 #define SWATCH_RED 2, 1, RED
 #define SWATCH_BLUE 6, 1, BLUE
+#define SWATCH_YELLOW 3, 1, YELLOW
 
 /* The boxes' controls: the file name and the type list, and Paint's own boxes' edits. */
 #define EDT1 0x0480
@@ -270,6 +271,7 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
 #define RED RGB(0xFF, 0, 0)
 #define CYAN RGB(0, 0xFF, 0xFF)
 #define BLUE RGB(0, 0, 0xFF)
+#define YELLOW RGB(0xFF, 0xFF, 0)
 #define TEAL RGB(0, 0x80, 0x80)
 #define HKEY_CURRENT_USER ((void *) 0x80000001UL)
 #define KEY_READ 0x00020019UL
@@ -1010,9 +1012,10 @@ static void use_edit(void)
 
 /*
  * The picture red, saved in Save As's 24-bit, 256- and 16-colour types, then
- * black, saved as monochrome; each file's depth and colour read back. Paint
- * puts the monochrome picture back on its canvas: it stays black. The 16-
- * colour file opened again shows red. First, while the picture is Paint's
+ * yellow, saved as monochrome, which makes it black: white only where it
+ * was white, as Windows 95 saved orange (SHOTSPA6's F1.BMP); each file's
+ * depth and colour read back. Paint puts the monochrome picture back on its
+ * canvas: black. The 16-colour file opened again shows red. First, while the picture is Paint's
  * new 24-bit one, the colours saved to a palette file are got back from it.
  */
 static void use_formats(void)
@@ -1042,14 +1045,15 @@ static void use_formats(void)
         bits == 4) {
         checks |= APP_MSPAINT_FORMATS_16;
     }
-    swatch(SWATCH_BLACK);
+    swatch(SWATCH_YELLOW);
     tool(TOOL_FILL);
     canvas_click(5, 5);
-    (void) canvas_shows(5, 5, BLACK);
-    if (save_as_type("C:\\F1.BMP", TYPE_MONO) && stored("C:\\F1.BMP", 100, 100, &bits) == BLACK &&
-        bits == 1) {
+    if (canvas_shows(5, 5, YELLOW) && save_as_type("C:\\F1.BMP", TYPE_MONO) &&
+        stored("C:\\F1.BMP", 100, 100, &bits) == BLACK && bits == 1) {
         checks |= APP_MSPAINT_FORMATS_MONO;
     }
+    /* The colour box is black and white now: black is the colour the next commands settle on. */
+    swatch(SWATCH_BLACK);
     if (canvas_shows(100, 100, BLACK) && canvas_shows(5, 5, BLACK)) {
         checks |= APP_MSPAINT_FORMATS_KEPT;
     }

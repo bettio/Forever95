@@ -9300,6 +9300,7 @@ static const StatusCheck gui_gdi_state_checks[] = {
     {"gui_gdis_dib_into_mono", APP_GUI_GDIS_DIB_INTO_MONO},
     {"gui_gdis_fill_around", APP_GUI_GDIS_FILL_AROUND},
     {"gui_gdis_fill_comb", APP_GUI_GDIS_FILL_COMB},
+    {"gui_gdis_mono_rules", APP_GUI_GDIS_MONO_RULES},
 };
 
 #define GUI_GDI_STATE_CHECKS_LEN (sizeof(gui_gdi_state_checks) / sizeof(gui_gdi_state_checks[0]))

@@ -430,6 +430,8 @@ typedef struct Target
     GfxSurface surface;
     GuiRegion visible;
     bool mono;
+    /* A DIB section's, which takes colours to black and white by other rules (Q100MONO). */
+    bool section;
     bool bracketed;
 } Target;
 
@@ -440,18 +442,24 @@ typedef struct Origin
     bool screen;
     bool mono;
     GfxColor key;
+    /* A DIB of SetDIBitsToDevice's or StretchDIBits', which has no DC and so no key. */
+    bool dib;
 } Origin;
 
 /*
- * A DIB drawn by SetDIBitsToDevice or StretchDIBits has no DC of its own: a
- * monochrome destination turns white where its colours equal the
- * destination DC's background colour, as a blit's source DC's would
- * (PROVISIONAL: no probe drew a DIB into one; Paint's monochrome save draws
- * its black picture so, and took black for the key, which turned it white).
+ * How a colour source turns black and white in a monochrome destination
+ * (Q100MONO): a DIB, which has no DC, by its colour, weighted into a bitmap
+ * of the device's and summed into a DIB section; a DC's pixels by its
+ * background colour into a bitmap of the device's, as BitBlt documents, and
+ * by their colour into a DIB section.
  */
-static GfxColor dib_key(const GuiDc *dc)
+static gfx_mono_rule_t mono_rule(const Origin *from, const Target *target)
 {
-    return dc->background_color;
+    if (from != NULL && from->dib) {
+        return target->section ? GfxMonoSum : GfxMonoWeighted;
+    }
+
+    return target->section ? GfxMonoWeighted : GfxMonoKey;
 }
 
 static bool target_open(GuiDc *dc, RECT area, Target *out)
@@ -466,6 +474,7 @@ static bool target_open(GuiDc *dc, RECT area, Target *out)
     out->dc = dc;
     out->surface = *surface;
     out->mono = dc->memory && bitmap_info(dc->bitmap, &object) && is_mono(&object.bitmap);
+    out->section = out->mono && object.bitmap.section;
     out->bracketed = false;
 
     return true;
@@ -476,6 +485,7 @@ static bool origin_open(const GuiDc *dc, Origin *out)
     GuiGdiObject object;
 
     out->key = dc->background_color;
+    out->dib = false;
     if (!dc->memory) {
         GfxSurface *surface = user32_surface();
 
@@ -640,8 +650,12 @@ static void blit(GuiDc *dc, GfxRect rect, const Origin *source, int32_t source_x
         }
     }
 
-    GfxSource source_rules = {from != NULL ? &from->surface : NULL, from != NULL && from->mono,
-                              dc->text_color, dc->background_color, from != NULL ? from->key : 0};
+    GfxSource source_rules = {from != NULL ? &from->surface : NULL,
+                              from != NULL && from->mono,
+                              dc->text_color,
+                              dc->background_color,
+                              from != NULL ? from->key : 0,
+                              mono_rule(from, &target)};
 
     User32Parts parts;
     const GuiRegion *part;
@@ -745,8 +759,12 @@ static void stretch(GuiDc *dc, int32_t x, int32_t y, int32_t width, int32_t heig
         }
     }
 
-    GfxSource source_rules = {from != NULL ? &from->surface : NULL, from != NULL && from->mono,
-                              dc->text_color, dc->background_color, from != NULL ? from->key : 0};
+    GfxSource source_rules = {from != NULL ? &from->surface : NULL,
+                              from != NULL && from->mono,
+                              dc->text_color,
+                              dc->background_color,
+                              from != NULL ? from->key : 0,
+                              mono_rule(from, &target)};
 
     User32Parts parts;
     const GuiRegion *part;
@@ -1408,7 +1426,11 @@ LONG WINAPI g32_SetBitmapBits(DWORD hbmp, DWORD cBytes, const void *lpBits)
  * biSizeImage and biClrUsed are left as given (Q34BMP getdib), but with no
  * bits to fill biSizeImage is the size they would take (Q52BMP2 hdr8,
  * hdr24). With biBitCount 0 only the header is filled in, from the bitmap,
- * and the answer is its height (Q34BMP getdibh, PROVISIONAL).
+ * and the answer is its height (Q34BMP getdibh, PROVISIONAL). A DIB
+ * section's colours go to 1 bit as a blit's do into a monochrome bitmap:
+ * white only where they equal the DC's background colour (Paint's
+ * monochrome save, SHOTSPA6: orange on white became black; PROVISIONAL:
+ * one colour, on a white background, was measured).
  */
 LONG WINAPI g32_GetDIBits(DWORD hdc, DWORD hbmp, DWORD uStartScan, DWORD cScanLines, void *lpvBits,
                           void *lpbi, DWORD uUsage)
@@ -1422,9 +1444,10 @@ LONG WINAPI g32_GetDIBits(DWORD hdc, DWORD hbmp, DWORD uStartScan, DWORD cScanLi
     (void) uUsage;
     gui_gateway_enter(&call, GuiOpGdiObject);
 
-    if (gdi32_own_dc(&call, hdc) != NULL && bitmap_info(hbmp, &object) &&
-        user32_bitmap_surface(hbmp, &surface) && process_copy_in(&header, lpbi, sizeof(header)) &&
-        header.biSize >= sizeof(header)) {
+    const GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL && bitmap_info(hbmp, &object) && user32_bitmap_surface(hbmp, &surface) &&
+        process_copy_in(&header, lpbi, sizeof(header)) && header.biSize >= sizeof(header)) {
         const GuiGdiBitmapInfo *info = &object.bitmap;
 
         user32_bitmap_pull(hbmp);
@@ -1445,6 +1468,7 @@ LONG WINAPI g32_GetDIBits(DWORD hdc, DWORD hbmp, DWORD uStartScan, DWORD cScanLi
             bool top_down = header.biHeight < 0;
             uint8_t *table_out = (uint8_t *) lpbi + header.biSize;
             bool ok = stride <= DIB_ROW_MAX;
+            bool keyed = bits == 1U && info->section && depth_of(info) != 1U;
 
             if (header.biCompression == BI_BITFIELDS && bits == 16U) {
                 static const uint32_t masks[3] = {0x7C00U, 0x03E0U, 0x001FU};
@@ -1465,7 +1489,13 @@ LONG WINAPI g32_GetDIBits(DWORD hdc, DWORD hbmp, DWORD uStartScan, DWORD cScanLi
 
                 memset(row, 0, stride);
                 for (uint32_t x = 0; x < info->width; x++) {
-                    gfx_row_write(row, x, &format, gfx_surface_read(&surface, x, y));
+                    GfxColor color = gfx_surface_read(&surface, x, y);
+
+                    if (!keyed) {
+                        gfx_row_write(row, x, &format, color);
+                    } else if ((color & 0x00FFFFFFU) == (dc->background_color & 0x00FFFFFFU)) {
+                        row[x / 8U] |= (uint8_t) (0x80U >> (x % 8U));
+                    }
                 }
                 ok = process_copy_out((uint8_t *) lpvBits + (scan - uStartScan) * stride, row,
                                       stride);
@@ -1581,7 +1611,8 @@ LONG WINAPI g32_SetDIBitsToDevice(DWORD hdc, LONG XDest, LONG YDest, DWORD dwWid
         }
         source.screen = false;
         source.mono = false;
-        source.key = dib_key(dc);
+        source.key = 0;
+        source.dib = true;
         if (cScanLines != 0 && !gfx_rect_is_empty(rect)) {
             blit(dc, rect, &source, XSrc, top, 0x00CC0020U, NULL);
         }
@@ -1616,7 +1647,8 @@ LONG WINAPI g32_StretchDIBits(DWORD hdc, LONG XDest, LONG YDest, LONG nDestWidth
         dib_surface(&dib, lpBits, 0, dib.height, &range, &source.surface)) {
         source.screen = false;
         source.mono = false;
-        source.key = dib_key(dc);
+        source.key = 0;
+        source.dib = true;
         stretch(dc, gui_dc_screen_x(dc, XDest), gui_dc_screen_y(dc, YDest), nDestWidth, nDestHeight,
                 &source, XSrc, dib_top(&dib, YSrc, nSrcHeight), nSrcWidth, nSrcHeight, dwRop);
         user32_scratch_release(range);

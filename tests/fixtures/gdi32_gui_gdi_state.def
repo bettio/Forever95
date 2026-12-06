@@ -39,4 +39,7 @@ CreateDCA@16
 GetDeviceCaps@8
 SetPixel@16
 StretchDIBits@52
+GetDIBits@28
+BitBlt@36
+SetBkColor@8
 SetDIBitsToDevice@48

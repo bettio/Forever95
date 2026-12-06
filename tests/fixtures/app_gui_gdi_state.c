@@ -120,6 +120,13 @@ __declspec(dllimport) int __stdcall StretchDIBits(void *hdc, int XDest, int YDes
                                                   int nSrcWidth, int nSrcHeight,
                                                   const void *lpBits, const void *lpBitsInfo,
                                                   unsigned int iUsage, unsigned long dwRop);
+__declspec(dllimport) int __stdcall BitBlt(void *hdcDest, int nXDest, int nYDest, int nWidth,
+                                           int nHeight, void *hdcSrc, int nXSrc, int nYSrc,
+                                           unsigned long dwRop);
+__declspec(dllimport) int __stdcall GetDIBits(void *hdc, void *hbmp, unsigned int uStartScan,
+                                              unsigned int cScanLines, void *lpvBits, void *lpbi,
+                                              unsigned int uUsage);
+__declspec(dllimport) unsigned long __stdcall SetBkColor(void *hdc, unsigned long crColor);
 __declspec(dllimport) int __stdcall SetDIBitsToDevice(void *hdc, int XDest, int YDest,
                                                       unsigned long dwWidth, unsigned long dwHeight,
                                                       int XSrc, int YSrc, unsigned int uStartScan,
@@ -472,6 +479,90 @@ static void check_dib_into_mono(void)
     DeleteObject(section);
 }
 
+/*
+ * Colours made black and white as Windows 95 makes them (Q100MONO): a DIB
+ * drawn into a monochrome DIB section by r + g + b, lime black and grey 127
+ * white; into a monochrome bitmap of the device's by r + 2g + b, lime white
+ * too; a DC's colours blitted into a monochrome section by r + 2g + b
+ * whatever the source's background; and a 24-bit DIB section read at 1 bit
+ * by the reading DC's background colour, orange black on white and white
+ * on orange (Paint's monochrome save, SHOTSPA6).
+ */
+static void check_mono_rules(void)
+{
+    static const BITMAPINFOHEADER colour = {40, 4, 1, 1, 24, 0, 0, 0, 0, 0, 0};
+    /* Lime, grey 127, orange, white: one bottom-up row of BGR. */
+    static const unsigned char row[12] = {0x00, 0xFF, 0x00, 0x7F, 0x7F, 0x7F,
+                                          0x40, 0x80, 0xFF, 0xFF, 0xFF, 0xFF};
+    static const struct
+    {
+        BITMAPINFOHEADER header;
+        unsigned long colors[2];
+    } mono = {{40, 8, 1, 1, 1, 0, 0, 0, 0, 2, 0}, {0x000000UL, 0xFFFFFFUL}};
+    struct
+    {
+        BITMAPINFOHEADER header;
+        unsigned long colors[2];
+    } read = {{40, 4, 1, 1, 1, 0, 0, 0, 0, 0, 0}, {0, 0}};
+    unsigned char *mono_bits = 0;
+    unsigned char *colour_bits = 0;
+    unsigned char got[4] = {0, 0, 0, 0};
+    void *memory;
+    void *source;
+    void *section;
+    void *device;
+    void *pictured;
+    void *kept = 0;
+    int section_right = 0;
+    int device_right = 0;
+    int blit_right = 0;
+    int read_right = 0;
+
+    CALL(memory = CreateCompatibleDC(screen));
+    CALL(source = CreateCompatibleDC(screen));
+    CALL(section = CreateDIBSection(memory, &mono.header, DIB_RGB_COLORS, (void **) &mono_bits, 0,
+                                    0));
+    CALL(device = CreateCompatibleBitmap(memory, 8, 1));
+    CALL(pictured = CreateDIBSection(source, &colour, DIB_RGB_COLORS, (void **) &colour_bits, 0,
+                                     0));
+    if (memory != 0 && source != 0 && section != 0 && device != 0 && pictured != 0 &&
+        mono_bits != 0 && colour_bits != 0) {
+        SelectObject(memory, section);
+        CALL(StretchDIBits(memory, 0, 0, 4, 1, 0, 0, 4, 1, row, &colour, DIB_RGB_COLORS, SRCCOPY));
+        section_right = GetPixel(memory, 0, 0) == BLACK && GetPixel(memory, 1, 0) == WHITE &&
+                        GetPixel(memory, 2, 0) == WHITE && GetPixel(memory, 3, 0) == WHITE;
+
+        SelectObject(memory, device);
+        CALL(StretchDIBits(memory, 0, 0, 4, 1, 0, 0, 4, 1, row, &colour, DIB_RGB_COLORS, SRCCOPY));
+        device_right = GetPixel(memory, 0, 0) == WHITE && GetPixel(memory, 1, 0) == WHITE &&
+                       GetPixel(memory, 2, 0) == WHITE && GetPixel(memory, 3, 0) == WHITE;
+
+        SelectObject(memory, section);
+        PatBlt(memory, 0, 0, 8, 1, BLACKNESS);
+        kept = SelectObject(source, pictured);
+        SetDIBitsToDevice(source, 0, 0, 4, 1, 0, 0, 0, 1, row, &colour, DIB_RGB_COLORS);
+        CALL(BitBlt(memory, 0, 0, 4, 1, source, 0, 0, SRCCOPY));
+        blit_right = GetPixel(memory, 0, 0) == WHITE && GetPixel(memory, 1, 0) == WHITE &&
+                     GetPixel(memory, 2, 0) == WHITE && GetPixel(memory, 3, 0) == WHITE;
+        SelectObject(source, kept);
+
+        CALL(GetDIBits(memory, pictured, 0, 1, got, &read, DIB_RGB_COLORS));
+        read_right = got[0] == 0x10;
+        SetBkColor(memory, RGB(0xFF, 0x80, 0x40));
+        got[0] = 0;
+        CALL(GetDIBits(memory, pictured, 0, 1, got, &read, DIB_RGB_COLORS));
+        read_right = read_right && got[0] == 0x20;
+    }
+    if (section_right && device_right && blit_right && read_right) {
+        checks |= APP_GUI_GDIS_MONO_RULES;
+    }
+    DeleteDC(source);
+    DeleteDC(memory);
+    DeleteObject(pictured);
+    DeleteObject(device);
+    DeleteObject(section);
+}
+
 /* A pixel of a bottom-up 640x480 24-bit DIB section, as its bytes hold it. */
 static unsigned long section_pixel(const unsigned char *bits, long x, long y)
 {
@@ -613,6 +704,7 @@ void mainCRTStartup(void)
     check_fill_around();
     check_display_dc();
     check_dib_into_mono();
+    check_mono_rules();
 
     check_enum_fonts();
 

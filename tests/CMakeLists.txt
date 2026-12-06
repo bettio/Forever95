@@ -9262,6 +9262,17 @@ if(FOREVER95_GUI)
              "\\|ell\\|f=[mds]6x7\\|"
         ALSO_CPU 486)
 
+    # Colours drawn into monochrome bitmaps (Q100MONO, run 12): a DIB by its
+    # colour, summed into a DIB section and weighted into a bitmap of the
+    # device's; a DC's pixels by their colour into a section and by the
+    # source's background into a device bitmap.
+    forever95_add_w95t_test(Q100MONO
+        "325c4a39c8988cf52f0a6efa8c4935a3cbb184ae2b4758bceea89c3c84403b66"
+        DISK w95t
+        SKIP "\\|env2?\\|"
+        TIMEOUT 60
+        LABELS "gui;gfx")
+
     # Regions, clipping, DC state, update regions, GetDCEx and WM_NCPAINT's
     # region (Q36RGN, ADR-147, ADR-148). Window regions are not built here:
     # the probe finds no SetWindowRgn through GetProcAddress, says so and
@@ -14111,6 +14122,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_gdis_dib_into_mono PASS"
             "CHECK: gui_gdis_fill_around PASS"
             "CHECK: gui_gdis_fill_comb PASS"
+            "CHECK: gui_gdis_mono_rules PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

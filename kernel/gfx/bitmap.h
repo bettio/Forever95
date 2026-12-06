@@ -119,13 +119,31 @@ bool gfx_hatch_rows(uint32_t style, uint8_t rows[GFX_PATTERN_SIZE]);
  */
 GfxColor gfx_brush_at(const GfxBrush *brush, int32_t x, int32_t y);
 
+/* How a colour source turns black and white in a monochrome destination (Q100MONO). */
+typedef enum
+{
+    /* White exactly where it equals the key: a DC's pixels blitted into a device bitmap. */
+    GfxMonoKey,
+    /* White where r + 2g + b reaches 508: a DIB into a device bitmap, a blit into a section. */
+    GfxMonoWeighted,
+    /* White where r + g + b reaches GFX_MONO_SUM_THRESHOLD: a DIB into a monochrome DIB section. */
+    GfxMonoSum
+} gfx_mono_rule_t;
+
+/*
+ * r + g + b from which a DIB drawn into a monochrome DIB section is white:
+ * Q100MONO found pure red, blue and lime (255) black and grey 127 (381)
+ * white (PROVISIONAL: any value between fits).
+ */
+#define GFX_MONO_SUM_THRESHOLD 318U
+
 /**
  * @brief Where a blit's source pixels come from and how they become colours
  *
  * A monochrome source paints its black with @p zero and its white with
  * @p one (the destination DC's text and background colours). A colour source
- * into a monochrome destination is white exactly where it equals @p key (the
- * source DC's background colour) and black everywhere else.
+ * into a monochrome destination turns black and white by @p to_mono, white
+ * where it equals @p key (the source DC's background colour) by the key.
  */
 typedef struct GfxSource
 {
@@ -134,6 +152,7 @@ typedef struct GfxSource
     GfxColor zero;
     GfxColor one;
     GfxColor key;
+    gfx_mono_rule_t to_mono;
 } GfxSource;
 
 /**

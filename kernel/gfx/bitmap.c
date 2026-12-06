@@ -146,6 +146,22 @@ GfxColor gfx_brush_at(const GfxBrush *brush, int32_t x, int32_t y)
     return brush->cells[row * GFX_PATTERN_SIZE + column];
 }
 
+static GfxColor colour_to_mono(const GfxSource *source, GfxColor raw)
+{
+    switch (source->to_mono) {
+    case GfxMonoWeighted:
+        return gfx_mono_of(raw);
+    case GfxMonoSum:
+        return GFX_COLOR_RED(raw) + GFX_COLOR_GREEN(raw) + GFX_COLOR_BLUE(raw) >=
+                       GFX_MONO_SUM_THRESHOLD
+                   ? WHITE
+                   : BLACK;
+    case GfxMonoKey:
+    default:
+        return (raw & CHANNELS) == (source->key & CHANNELS) ? WHITE : BLACK;
+    }
+}
+
 /* A source pixel as the destination sees it, once its kind has been resolved. */
 static GfxColor source_color(const GfxSource *source, GfxColor raw, bool destination_mono)
 {
@@ -156,7 +172,7 @@ static GfxColor source_color(const GfxSource *source, GfxColor raw, bool destina
         return gfx_mono_is_white(raw) ? source->one : source->zero;
     }
     if (destination_mono) {
-        return (raw & CHANNELS) == (source->key & CHANNELS) ? WHITE : BLACK;
+        return colour_to_mono(source, raw);
     }
 
     return raw & CHANNELS;

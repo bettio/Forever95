@@ -1529,6 +1529,7 @@
 #define APP_GUI_GDIS_DIB_INTO_MONO 0x1000
 #define APP_GUI_GDIS_FILL_AROUND 0x2000
 #define APP_GUI_GDIS_FILL_COMB 0x4000
+#define APP_GUI_GDIS_MONO_RULES 0x8000
 
 /* gui.section and gui.section_cost, one bit per check the DIB section program makes (ADR-253). */
 #define APP_GUI_SECTION_STACK_BALANCE 0x0001
