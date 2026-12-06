@@ -94,6 +94,9 @@ static void test_named(void)
                 shared_objects_find(&table, SharedObjectMapping, "W95T") == NULL);
     host_expect("the name is matched as given",
                 shared_objects_find(&table, SharedObjectEvent, "w95t") == NULL);
+    host_expect("a name is known whatever its object's type",
+                shared_objects_named(&table, "W95T") && !shared_objects_named(&table, "w95t") &&
+                    !shared_objects_named(&table, ""));
     host_expect("found by type and name, with a reference",
                 shared_objects_find(&table, SharedObjectEvent, "W95T") == made &&
                     made->references == 3);

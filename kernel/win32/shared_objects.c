@@ -47,9 +47,9 @@ SharedObjects *shared_objects_machine(void)
 }
 
 /*
- * Names are compared as they were given (PROVISIONAL: Windows NT's are case
- * sensitive, and nothing has measured Windows 95's yet). A freed object has
- * no references and no name, so it is never found.
+ * Names are compared as they were given: a name in another case opens
+ * nothing (Q100SYNC e_case, m_case, s_case). A freed object has no
+ * references and no name, so it is never found.
  */
 static SharedObject *find_name(SharedObjects *table, const char *name)
 {
@@ -124,6 +124,11 @@ SharedObject *shared_objects_find(SharedObjects *table, shared_object_type_t typ
     object->references++;
 
     return object;
+}
+
+bool shared_objects_named(SharedObjects *table, const char *name)
+{
+    return name[0] != '\0' && find_name(table, name) != NULL;
 }
 
 void shared_objects_hold(SharedObject *object)

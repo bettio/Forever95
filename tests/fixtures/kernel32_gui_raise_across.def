@@ -10,3 +10,4 @@ Sleep@4
 GetTickCount@0
 CreateEventA@16
 SetEvent@4
+OpenEventA@12

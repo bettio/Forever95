@@ -96,10 +96,10 @@ static void test_valid_image(void)
  * files' calls, SearchPathA and OpenFile, FormatMessageA, GetComputerNameA,
  * the four priority calls, Toolhelp's process snapshot, RaiseException and
  * RtlUnwind as KERNEL32's own code, the top-level filter they read,
- * IsBadStringPtrW, and GetVersionExA, the two format enumerations and
- * GetNumberFormatA, which WordPad and Windows 95's OLEDLG ask.
+ * IsBadStringPtrW, GetVersionExA, the two format enumerations and
+ * GetNumberFormatA, which WordPad and Windows 95's OLEDLG ask, and OpenEventA.
  */
-#define K32_IMAGE_SHA256 "af00c3972beefae36937e8fde47926f69b0c6dd9f686dc97fd7121499c4e0358"
+#define K32_IMAGE_SHA256 "5f546294fa89dd0fe61eb0ee78273b5163e42537db212e6f3fe82c3f435a6af1"
 
 static void test_bytes_pinned(void)
 {

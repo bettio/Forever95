@@ -240,23 +240,38 @@ static DWORD add_named_handle(win32_handle_type_t type, SharedObject *object,
 }
 
 /*
- * An existing object of the name, held for a new handle. One that is not
- * there answers ERROR_FILE_NOT_FOUND (PROVISIONAL, as Windows NT answers).
+ * An existing object of the name, held for a new handle, whatever access is
+ * asked. NULL, "", a name too long to be one and a name no object has, in
+ * that case, answer ERROR_INVALID_NAME, and a name an object of another
+ * type has ERROR_INVALID_HANDLE (Q100SYNC open, len). A name that cannot be
+ * read answers ERROR_INVALID_PARAMETER, as a Create's does (namebad;
+ * PROVISIONAL for an Open).
  */
 static DWORD open_existing(shared_object_type_t type, win32_handle_type_t handle_type,
                            BOOL bInheritHandle, const char *lpName)
 {
-    char name[SHARED_OBJECT_NAME_SIZE];
+    char name[SHARED_OBJECT_NAME_SIZE] = "";
 
-    if (lpName == NULL || process_user_string(name, sizeof(name), lpName) != UserAccessOk) {
-        thread_set_last_error(ERROR_INVALID_PARAMETER);
-        return 0;
+    if (lpName != NULL) {
+        switch (process_user_string(name, sizeof(name), lpName)) {
+        case UserAccessOk:
+            break;
+        case UserAccessTooLong:
+            name[0] = '\0';
+            break;
+        case UserAccessFault:
+        default:
+            thread_set_last_error(ERROR_INVALID_PARAMETER);
+            return 0;
+        }
     }
 
     SharedObject *object = shared_objects_find(shared_objects_machine(), type, name);
 
     if (object == NULL) {
-        thread_set_last_error(ERROR_FILE_NOT_FOUND);
+        thread_set_last_error(shared_objects_named(shared_objects_machine(), name)
+                                  ? ERROR_INVALID_HANDLE
+                                  : ERROR_INVALID_NAME);
         return 0;
     }
 
@@ -361,6 +376,13 @@ DWORD WINAPI k32_CreateMutexA(const void *lpMutexAttributes, BOOL bInitialOwner,
     }
 
     return add_named_handle(Win32HandleMutex, object, lpMutexAttributes, existed);
+}
+
+DWORD WINAPI k32_OpenEventA(DWORD dwDesiredAccess, BOOL bInheritHandle, const char *lpName)
+{
+    (void) dwDesiredAccess;
+
+    return open_existing(SharedObjectEvent, Win32HandleEvent, bInheritHandle, lpName);
 }
 
 DWORD WINAPI k32_OpenMutexA(DWORD dwDesiredAccess, BOOL bInheritHandle, const char *lpName)

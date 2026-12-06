@@ -13,8 +13,9 @@
  * window over part of it without the activation, activates another of its
  * own elsewhere and destroys it. The foreground goes back to the red window,
  * which is raised over the green one; once its own queue has run, the screen
- * shows red where the green window lay over it. It reports through its exit
- * status (ADR-029).
+ * shows red where the green window lay over it. The two tell each other
+ * through events the program makes and the child opens by name with
+ * OpenEventA. It reports through its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -90,6 +91,8 @@ __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
+__declspec(dllimport) void *__stdcall OpenEventA(unsigned long dwDesiredAccess, int bInheritHandle,
+                                                 const char *lpName);
 __declspec(dllimport) void *__stdcall CreateEventA(void *lpEventAttributes, int bManualReset,
                                                   int bInitialState, const char *lpName);
 __declspec(dllimport) int __stdcall SetEvent(void *hEvent);
@@ -123,6 +126,7 @@ __declspec(dllimport) void *__stdcall CreateSolidBrush(unsigned long crColor);
 #define GREEN 0x0000FF00UL
 #define WAIT_MS 30000UL
 
+#define EVENT_ALL_ACCESS 0x001F0003UL
 #define DONE_EVENT "F95_RAISE_DONE"
 #define READ_EVENT "F95_RAISE_READ"
 
@@ -186,8 +190,8 @@ static void pump(void *until, unsigned long ms)
  */
 static void run_child(void)
 {
-    void *done = CreateEventA(0, 1, 0, DONE_EVENT);
-    void *read = CreateEventA(0, 1, 0, READ_EVENT);
+    void *done = OpenEventA(EVENT_ALL_ACCESS, 0, DONE_EVENT);
+    void *read = OpenEventA(EVENT_ALL_ACCESS, 0, READ_EVENT);
     void *over;
     void *elsewhere;
 

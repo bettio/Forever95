@@ -9400,6 +9400,21 @@ if(FOREVER95_GUI)
         TIMEOUT 120
         LABELS "gui;ole")
 
+    # Named objects made and opened (Q100SYNC /sync, run 12): Create on a
+    # name an object of its own type or another has, and "" twice; the Open
+    # calls, OpenEventA's among them, on a name missing, in another case, of
+    # another type, NULL and "", and with access 0. Held up to the names'
+    # lengths: the rest is KERNEL32's own to settle (run 12's part K).
+    # Replaced: the clock the probe times with, WINMM's on the reference
+    # machine, which ours lacks.
+    forever95_add_w95t_test(Q100SYNC
+        "83c74ff2799799b0343b9d0fb008b196bac5b3f687d45404662f1ad0e878825c"
+        UNTIL_LINE "Q100SYNC|len|"
+        SKIP "\\|env2?\\|"
+        REPLACE "Q100SYNC|clk|src=mm" "Q100SYNC|clk|src=tick"
+        TIMEOUT 60
+        LABELS win32)
+
     # Regions, clipping, DC state, update regions, GetDCEx and WM_NCPAINT's
     # region (Q36RGN, ADR-147, ADR-148). Window regions are not built here:
     # the probe finds no SetWindowRgn through GetProcAddress, says so and

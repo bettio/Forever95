@@ -198,6 +198,11 @@ SharedObject *shared_objects_find(SharedObjects *table, shared_object_type_t typ
                                   const char *name);
 
 /**
+ * @brief Whether an object of any type has the name
+ */
+bool shared_objects_named(SharedObjects *table, const char *name);
+
+/**
  * @brief Take one more reference to an object
  */
 void shared_objects_hold(SharedObject *object);
