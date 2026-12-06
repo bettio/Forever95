@@ -273,17 +273,24 @@ static void notify(const GuiCall *call, uint32_t hwnd, uint32_t code)
     }
 }
 
-/* The brush the parent answers WM_CTLCOLOREDIT with, as what the box fills itself with. */
+/*
+ * The brush the parent answers WM_CTLCOLOREDIT with, as what the box fills
+ * itself with; a read-only or disabled box asks WM_CTLCOLORSTATIC instead,
+ * the button face by default, as the single-line box does (Q100EDIT m3, m4,
+ * d2).
+ */
 static User32Fill ask_colours(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 {
     const GuiWindow *window = user32_window(hwnd);
+    bool inert = window != NULL && (window->style & (ES_READONLY | WS_DISABLED)) != 0;
     uint32_t brush = 0;
 
     if (window != NULL && window->parent != 0) {
-        user32_send(call, window->parent, WM_CTLCOLOREDIT, hdc, hwnd, &brush);
+        user32_send(call, window->parent, inert ? WM_CTLCOLORSTATIC : WM_CTLCOLOREDIT, hdc, hwnd,
+                    &brush);
     }
 
-    return user32_control_fill(brush, GUI_COLOR_WINDOW);
+    return user32_control_fill(brush, inert ? GUI_COLOR_BTNFACE : GUI_COLOR_WINDOW);
 }
 
 /* The caret where its index is, or parked when that is out of view. */
@@ -358,6 +365,39 @@ static void draw_line(GfxSurface *surface, const GuiRegion *clip, const Memo *me
 }
 
 /*
+ * The lines shown, from the format rect's top left at @p screen, each over
+ * a band across the format rect in the DC's back colour when its mode is
+ * OPAQUE, a hollow brush or not (Q100EDIT m2: each line's band, 226 wide;
+ * m0 into a memory DC: its bands, nothing else).
+ */
+static void draw_lines(GfxSurface *surface, const GuiRegion *lines, const GuiWindow *window,
+                       const Memo *memo, const GuiDc *dc, RECT screen, uint32_t from, uint32_t to)
+{
+    GuiTextLayout layout = layout_of(window, memo);
+    const GfxColor *back = user32_edit_text_back(dc);
+    GfxColor text_color = user32_edit_text_colour(window, dc);
+    uint32_t shown = visible_lines(window, memo);
+    GuiTextLine line;
+
+    if (gui_text_line_at(&memo->text, &layout, memo->first_line, &line) != memo->first_line) {
+        return;
+    }
+    for (uint32_t row = 0; row < shown; row++) {
+        int32_t top = screen.top + (int32_t) row * line_height(memo);
+
+        if (back != NULL) {
+            gui_paint_fill(surface, lines,
+                           (RECT) {screen.left, top, screen.right, top + line_height(memo)}, *back);
+        }
+        draw_line(surface, lines, memo, &layout, &line, screen.left - memo->x_offset, top, from, to,
+                  text_color);
+        if (!gui_text_next_line(&memo->text, &layout, &line)) {
+            return;
+        }
+    }
+}
+
+/*
  * Whether a line slot shows with no text below the last line, counting the
  * part of one that the client's height leaves at the bottom (Q22MEMO
  * ctrl_end2: 30 lines from 20 in 10 and a part).
@@ -404,7 +444,6 @@ static void draw(const GuiCall *call, uint32_t hwnd, uint32_t hdc, bool whole)
         return;
     }
 
-    GuiTextLayout layout = layout_of(window, memo);
     RECT rect = format_rect(window, memo);
     RECT screen = {window->client.left + rect.left, window->client.top + rect.top,
                    window->client.left + rect.right, window->client.top + rect.bottom};
@@ -413,8 +452,6 @@ static void draw(const GuiCall *call, uint32_t hwnd, uint32_t hdc, bool whole)
     uint32_t to = show_selection ? selection_end(window) : 0;
     GuiRegion visible;
     GuiRegion lines;
-    GuiTextLine line;
-    uint32_t shown = visible_lines(window, memo);
 
     user32_visible(window, dc->clip, &visible);
     lines = visible;
@@ -424,31 +461,25 @@ static void draw(const GuiCall *call, uint32_t hwnd, uint32_t hdc, bool whole)
     if (!fill.hollow) {
         gui_paint_fill(surface, &visible, window->client, fill.color);
     }
-    user32_edit_draw_border(surface, &visible, window);
-    if (gui_text_line_at(&memo->text, &layout, memo->first_line, &line) == memo->first_line) {
-        for (uint32_t row = 0; row < shown; row++) {
-            draw_line(surface, &lines, memo, &layout, &line, screen.left - memo->x_offset,
-                      screen.top + (int32_t) row * line_height(memo), from, to, dc->text_color);
-            if (!gui_text_next_line(&memo->text, &layout, &line)) {
-                break;
-            }
-        }
-    }
+    user32_edit_draw_border(surface, &visible, window, window->client);
+    draw_lines(surface, &lines, window, memo, dc, screen, from, to);
     user32_draw_end();
 
     place_caret(hwnd);
 }
 
 /*
- * WM_PAINT with a DC in its wParam: the box drawn into that DC as into its
- * client, from the DC's origin, its colours asked with it, its lines in its
- * own face; nothing validated, no frame and no caret. Paint sets its text
- * down so: its text box draws into a memory DC that Paint then copies into
- * the picture (PROVISIONAL: no probe had a box draw into another DC).
+ * WM_PAINT with a DC in its wParam: one ask for the colours with that DC,
+ * then the box drawn into it as into its client, from the DC's origin: its
+ * frame and its lines, but not the client's background; nothing validated,
+ * the screen left alone and no caret (Q100EDIT memory, m0 and m1). Paint
+ * sets its text down so: its text box draws into a memory DC that Paint then
+ * copies into the picture.
  */
 static void print_into(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 {
-    User32Fill fill = ask_colours(call, hwnd, hdc);
+    (void) ask_colours(call, hwnd, hdc);
+
     const GuiWindow *window = user32_window(hwnd);
     const Memo *memo = memo_of(hwnd);
     const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
@@ -462,7 +493,6 @@ static void print_into(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     int32_t top = gui_dc_screen_y(dc, 0);
     RECT client = {left, top, left + (window->client.right - window->client.left),
                    top + (window->client.bottom - window->client.top)};
-    GuiTextLayout layout = layout_of(window, memo);
     RECT rect = format_rect(window, memo);
     RECT screen = {left + rect.left, top + rect.top, left + rect.right, top + rect.bottom};
     bool show_selection = focused(hwnd) || (window->style & ES_NOHIDESEL) != 0;
@@ -471,8 +501,6 @@ static void print_into(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     RECT limit = gui_rect_intersect(dc->clip, client);
     GuiRegion visible;
     GuiRegion lines;
-    GuiTextLine line;
-    uint32_t shown = visible_lines(window, memo);
 
     user32_dc_drawing(dc, limit);
     if (!user32_dc_visible(dc, limit, &visible)) {
@@ -482,18 +510,8 @@ static void print_into(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     gui_region_intersect(&lines, screen);
 
     user32_dc_begin(dc, &visible);
-    if (!fill.hollow) {
-        gui_paint_fill(surface, &visible, client, fill.color);
-    }
-    if (gui_text_line_at(&memo->text, &layout, memo->first_line, &line) == memo->first_line) {
-        for (uint32_t row = 0; row < shown; row++) {
-            draw_line(surface, &lines, memo, &layout, &line, screen.left - memo->x_offset,
-                      screen.top + (int32_t) row * line_height(memo), from, to, dc->text_color);
-            if (!gui_text_next_line(&memo->text, &layout, &line)) {
-                break;
-            }
-        }
-    }
+    user32_edit_draw_border(surface, &visible, window, client);
+    draw_lines(surface, &lines, window, memo, dc, screen, from, to);
     user32_dc_end(dc, &visible, limit);
 }
 
@@ -683,7 +701,8 @@ static void edited(const GuiCall *call, uint32_t hwnd, uint32_t scrolled)
 
 /*
  * Whatever takes text out leaves the box a WM_PAINT to come, as for the room
- * a shorter text no longer covers (Q22MEMO del_first, back_bol, ctrl_x).
+ * a shorter text no longer covers, an erase owed with it: that paint asks
+ * for the blank below the text too (Q22MEMO del_first, back_bol, ctrl_x).
  */
 static void leave_paint(uint32_t hwnd)
 {
@@ -691,7 +710,7 @@ static void leave_paint(uint32_t hwnd)
     const Memo *memo = memo_of(hwnd);
 
     if (window != NULL && memo != NULL && !memo->no_redraw) {
-        user32_invalidate(window, window->client, false, false);
+        user32_invalidate(window, window->client, true, false);
         user32_queue_changed(window->owner_tid);
     }
 }
@@ -1944,7 +1963,24 @@ static uint32_t handle_message(const GuiCall *call, uint32_t hwnd, uint32_t mess
         return on_query(hwnd, message, wparam);
     case WM_ERASEBKGND:
         return TRUE;
+    /* Enabled or disabled, the box is owed a paint in its new colours, as a single-line one. */
+    case WM_ENABLE: {
+        GuiWindow *window = user32_window(hwnd);
+
+        if (window != NULL) {
+            user32_invalidate(window, window->client, true, false);
+            user32_queue_changed(window->owner_tid);
+        }
+        return 0;
+    }
     case WM_PAINT: {
+        const GuiWindow *window = user32_window(hwnd);
+        /*
+         * The blank below the text is asked for once more only when the
+         * paint owes an erase: a paint owed by an InvalidateRect without
+         * one asks once (Q100EDIT memory, m0 and m1).
+         */
+        bool erase = window != NULL && window->update_erase;
         PAINTSTRUCT painted;
         uint32_t hdc;
 
@@ -1954,7 +1990,7 @@ static uint32_t handle_message(const GuiCall *call, uint32_t hwnd, uint32_t mess
         }
         hdc = user32_begin_paint(call, hwnd, &painted);
         if (hdc != 0) {
-            draw(call, hwnd, hdc, true);
+            draw(call, hwnd, hdc, erase);
             user32_end_paint(call, hdc);
         }
         return 1;

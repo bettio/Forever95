@@ -1025,9 +1025,23 @@ RECT user32_edit_inset(const GuiWindow *window, int32_t line_height);
  */
 int32_t user32_edit_caret_width(const GfxFace *face);
 
-/** @brief The border an EDIT made with WS_BORDER draws round its client */
-void user32_edit_draw_border(GfxSurface *surface, const GuiRegion *visible,
-                             const GuiWindow *window);
+/** @brief The border an EDIT made with WS_BORDER draws round @p client, its client where drawn */
+void user32_edit_draw_border(GfxSurface *surface, const GuiRegion *visible, const GuiWindow *window,
+                             RECT client);
+
+/**
+ * @brief The colour an EDIT writes its text in: the DC's, or COLOR_GRAYTEXT
+ *        for a disabled box, whatever the DC says (Q100EDIT s3, m3; a
+ *        read-only box writes the DC's, s4)
+ */
+GfxColor user32_edit_text_colour(const GuiWindow *window, const GuiDc *dc);
+
+/**
+ * @brief What an EDIT writes behind its text: the DC's back colour when its
+ *        mode is OPAQUE, over a hollow brush too, else nothing (Q100EDIT s2,
+ *        m2)
+ */
+const GfxColor *user32_edit_text_back(const GuiDc *dc);
 
 /** @brief The face a window draws its text in: the font WM_SETFONT gave it, or the System font */
 GfxFace user32_window_face(const GuiWindow *window);

@@ -9294,6 +9294,66 @@ if(FOREVER95_GUI)
             LABELS "gui;gfx")
     endforeach()
 
+    # Edits over their parent's colours (Q100EDIT, run 12): the hollow brush
+    # with transparent and opaque text, single and multi-line, after a
+    # shorter text and a typed key; WM_PAINT into a memory DC; the colour
+    # messages and the grey text of disabled and read-only boxes, in a window
+    # and a dialog, and EnableWindow's repaint. Replaced in the committed
+    # build: the pixel counts the text enters, since the stand-in for MS Sans
+    # Serif draws "Text" with one pixel more than Windows 95's face, its two
+    # lines with three more.
+    set(q100edit_faces)
+    if(NOT FOREVER95_WIN95_FONTS)
+        set(q100edit_faces
+            "|pix|w=s1|at=show|te=3655|ye=1231|wh=0|ma=130|bk=504|bt=0|ot=0|tx=0,0,230,24"
+            "|pix|w=s1|at=show|te=3653|ye=1232|wh=0|ma=131|bk=504|bt=0|ot=0|tx=0,0,230,24"
+            "|pix|w=m1|at=show|te=6998|ye=2364|wh=0|ma=214|bk=544|bt=0|ot=0|tx=0,0,230,44"
+            "|pix|w=m1|at=show|te=6993|ye=2366|wh=0|ma=217|bk=544|bt=0|ot=0|tx=0,0,230,44"
+            "|pix|w=s2|at=show|te=3255|ye=1072|wh=559|ma=130|bk=504|bt=0|ot=0|tx=0,0,230,24"
+            "|pix|w=s2|at=show|te=3255|ye=1072|wh=558|ma=131|bk=504|bt=0|ot=0|tx=0,0,230,24"
+            "|pix|w=m2|at=show|te=2762|ye=938|wh=5662|ma=214|bk=544|bt=0|ot=0|tx=0,0,230,44"
+            "|pix|w=m2|at=show|te=2762|ye=938|wh=5659|ma=217|bk=544|bt=0|ot=0|tx=0,0,230,44"
+            "|pix|w=s0|at=show|te=0|ye=0|wh=4886|ma=0|bk=634|bt=0|ot=0|tx=0,0,230,24"
+            "|pix|w=s0|at=show|te=0|ye=0|wh=4885|ma=0|bk=635|bt=0|ot=0|tx=0,0,230,24"
+            "|pix|w=m0|at=show|te=0|ye=0|wh=9362|ma=0|bk=758|bt=0|ot=0|tx=0,0,230,44"
+            "|pix|w=m0|at=show|te=0|ye=0|wh=9359|ma=0|bk=761|bt=0|ot=0|tx=0,0,230,44"
+            "|pix|w=s3|at=show|te=0|ye=0|wh=0|ma=0|bk=504|bt=4886|ot=130|tx=0,0,230,24"
+            "|pix|w=s3|at=show|te=0|ye=0|wh=0|ma=0|bk=504|bt=4885|ot=131|tx=0,0,230,24"
+            "|pix|w=m3|at=show|te=0|ye=0|wh=0|ma=0|bk=544|bt=9362|ot=214|tx=0,0,230,44"
+            "|pix|w=m3|at=show|te=0|ye=0|wh=0|ma=0|bk=544|bt=9359|ot=217|tx=0,0,230,44"
+            "|pix|w=s4|at=show|te=0|ye=0|wh=0|ma=0|bk=634|bt=4886|ot=0|tx=0,0,230,24"
+            "|pix|w=s4|at=show|te=0|ye=0|wh=0|ma=0|bk=635|bt=4885|ot=0|tx=0,0,230,24"
+            "|pix|w=m4|at=show|te=0|ye=0|wh=0|ma=0|bk=758|bt=9362|ot=0|tx=0,0,230,44"
+            "|pix|w=m4|at=show|te=0|ye=0|wh=0|ma=0|bk=761|bt=9359|ot=0|tx=0,0,230,44"
+            "|pix|w=s1|at=retext|te=3655|ye=1231|wh=0|ma=130|bk=504|bt=0|ot=0|tx=0,0,230,24"
+            "|pix|w=s1|at=retext|te=3653|ye=1232|wh=0|ma=131|bk=504|bt=0|ot=0|tx=0,0,230,24"
+            "|pix|w=m1|at=retext|te=6998|ye=2364|wh=0|ma=214|bk=544|bt=0|ot=0|tx=0,0,230,44"
+            "|pix|w=m1|at=retext|te=6993|ye=2366|wh=0|ma=217|bk=544|bt=0|ot=0|tx=0,0,230,44"
+            "|pix|w=s2|at=retext|te=3255|ye=1072|wh=559|ma=130|bk=504|bt=0|ot=0|tx=0,0,230,24"
+            "|pix|w=s2|at=retext|te=3255|ye=1072|wh=558|ma=131|bk=504|bt=0|ot=0|tx=0,0,230,24"
+            "|pix|w=m2|at=retext|te=2762|ye=938|wh=5753|ma=123|bk=544|bt=0|ot=0|tx=0,0,230,44"
+            "|pix|w=m2|at=retext|te=2762|ye=938|wh=5752|ma=124|bk=544|bt=0|ot=0|tx=0,0,230,44"
+            "|pix|w=s1|at=typed|te=3652|ye=1228|wh=0|ma=136|bk=504|bt=0|ot=0|tx=0,0,230,24"
+            "|pix|w=s1|at=typed|te=3650|ye=1229|wh=0|ma=137|bk=504|bt=0|ot=0|tx=0,0,230,24"
+            "|pix|w=m1|at=typed|te=6995|ye=2361|wh=0|ma=220|bk=544|bt=0|ot=0|tx=0,0,230,44"
+            "|pix|w=m1|at=typed|te=6990|ye=2363|wh=0|ma=223|bk=544|bt=0|ot=0|tx=0,0,230,44"
+            "|mem|w=s0|owed=1|upd=0,0,230,24|lim=8880|wht=4886|mar=0|blk=634|oth=0"
+            "|mem|w=s0|owed=1|upd=0,0,230,24|lim=8880|wht=4885|mar=0|blk=635|oth=0"
+            "|mem|w=m0|owed=1|upd=0,0,230,44|lim=7980|wht=5662|mar=0|blk=758|oth=0"
+            "|mem|w=m0|owed=1|upd=0,0,230,44|lim=7980|wht=5659|mar=0|blk=761|oth=0"
+            "|pix|w=s3|at=enable|te=0|ye=0|wh=4886|ma=0|bk=634|bt=0|ot=0|tx=0,0,230,24"
+            "|pix|w=s3|at=enable|te=0|ye=0|wh=4885|ma=0|bk=635|bt=0|ot=0|tx=0,0,230,24"
+            "|pix|w=s3|at=disable|te=0|ye=0|wh=0|ma=0|bk=504|bt=4886|ot=130|tx=0,0,230,24"
+            "|pix|w=s3|at=disable|te=0|ye=0|wh=0|ma=0|bk=504|bt=4885|ot=131|tx=0,0,230,24")
+    endif()
+    forever95_add_w95t_test(Q100EDIT
+        "e9debfb0ed59e0dc4d3dfcc7c6d3b4b7e51afbc0167fecb825d3d687d145b6fd"
+        DISK w95t
+        SKIP "\\|env2?\\|"
+        REPLACE ${q100edit_faces}
+        TIMEOUT 60
+        LABELS "gui;gfx")
+
     # Regions, clipping, DC state, update regions, GetDCEx and WM_NCPAINT's
     # region (Q36RGN, ADR-147, ADR-148). Window regions are not built here:
     # the probe finds no SetWindowRgn through GetProcAddress, says so and

@@ -131,8 +131,7 @@ static void notify(const GuiCall *call, uint32_t hwnd, uint32_t code)
  * The brush the parent answers WM_CTLCOLOREDIT with, as a colour; a
  * read-only or disabled box asks WM_CTLCOLORSTATIC instead, and is the
  * button face a dialog answers that with (SHOTSR3's R08: REGEDIT's Edit
- * String box, its value's name read-only; the SDK's account for a disabled
- * one, PROVISIONAL).
+ * String box, its value's name read-only; Q100EDIT s3 and s4).
  */
 static User32Fill ask_colours(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 {
@@ -148,6 +147,17 @@ static User32Fill ask_colours(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     return user32_control_fill(brush, inert ? GUI_COLOR_BTNFACE : GUI_COLOR_WINDOW);
 }
 
+GfxColor user32_edit_text_colour(const GuiWindow *window, const GuiDc *dc)
+{
+    return (window->style & WS_DISABLED) != 0 ? gui_system_color(GUI_COLOR_GRAYTEXT)
+                                              : dc->text_color;
+}
+
+const GfxColor *user32_edit_text_back(const GuiDc *dc)
+{
+    return dc->background_mode == GUI_BK_OPAQUE ? &dc->background_color : NULL;
+}
+
 /* The selection shows while the box has the focus, or always with ES_NOHIDESEL. */
 static bool selection_shows(uint32_t hwnd, const GuiWindow *window)
 {
@@ -156,11 +166,40 @@ static bool selection_shows(uint32_t hwnd, const GuiWindow *window)
 }
 
 /*
- * The whole client in `fill`, the text from the margin, and the selection,
- * where it shows, in the highlight colours. With `whole` false only the
- * selection is drawn: what turns selected is written in the highlight
- * colours, which need nothing from the parent.
+ * The box drawn with @p client as its client on @p surface: the whole
+ * client in `fill`, the frame, the text from the margin, and the
+ * selection, where it shows, in the highlight colours. With `whole` false
+ * only the selection is drawn: what turns selected is written in the
+ * highlight colours, which need nothing from the parent.
  */
+static void draw_box(GfxSurface *surface, const GuiRegion *visible, RECT client, uint32_t hwnd,
+                     const GuiWindow *window, const GuiDc *dc, User32Fill fill, bool whole)
+{
+    GfxFace face = user32_window_face(window);
+    RECT format = format_rect(window, &face);
+    int32_t x = client.left + format.left;
+    int32_t y = client.top + format.top;
+    uint32_t start = selection_start(window);
+    uint32_t end = selection_end(window);
+
+    if (whole) {
+        if (!fill.hollow) {
+            gui_paint_fill(surface, visible, client, fill.color);
+        }
+        user32_edit_draw_border(surface, visible, window, client);
+        gui_paint_text(surface, visible, x, y, &face, window->title, text_length(window),
+                       user32_edit_text_colour(window, dc), user32_edit_text_back(dc));
+    }
+    if (selection_shows(hwnd, window)) {
+        GfxColor highlight = gui_system_color(GUI_COLOR_HIGHLIGHT);
+
+        gui_paint_text(surface, visible, client.left + character_x(window, &face, start), y, &face,
+                       window->title + start, end - start,
+                       gui_system_color(GUI_COLOR_HIGHLIGHTTEXT), &highlight);
+    }
+}
+
+/* The box drawn on the screen through its DC, and the caret placed. */
 static void draw_runs(uint32_t hwnd, uint32_t hdc, User32Fill fill, bool whole)
 {
     const GuiWindow *window = user32_window(hwnd);
@@ -172,35 +211,52 @@ static void draw_runs(uint32_t hwnd, uint32_t hdc, User32Fill fill, bool whole)
     }
 
     GuiRegion visible;
-    GfxFace face = user32_window_face(window);
-    RECT format = format_rect(window, &face);
-    int32_t x = window->client.left + format.left;
-    int32_t y = window->client.top + format.top;
-    uint32_t length = text_length(window);
-    uint32_t start = selection_start(window);
-    uint32_t end = selection_end(window);
 
     user32_visible(window, dc->clip, &visible);
     user32_draw_begin(&visible);
-    if (whole) {
-        if (!fill.hollow) {
-            gui_paint_fill(surface, &visible, window->client, fill.color);
-        }
-        user32_edit_draw_border(surface, &visible, window);
-        gui_paint_text(surface, &visible, x, y, &face, window->title, length, dc->text_color, NULL);
-    }
-    if (selection_shows(hwnd, window)) {
-        GfxColor highlight = gui_system_color(GUI_COLOR_HIGHLIGHT);
-
-        gui_paint_text(surface, &visible, window->client.left + character_x(window, &face, start),
-                       y, &face, window->title + start, end - start,
-                       gui_system_color(GUI_COLOR_HIGHLIGHTTEXT), &highlight);
-    }
+    draw_box(surface, &visible, window->client, hwnd, window, dc, fill, whole);
     user32_draw_end();
 
     if (focused(hwnd)) {
         caret_to(hwnd, window, window->edit_caret);
     }
+}
+
+/*
+ * WM_PAINT with a DC in its wParam: two asks for the colours with that DC,
+ * then the box drawn into it as into its client, from the DC's origin: the
+ * client filled unless the brush is hollow, the frame and the text. Nothing
+ * is validated and the screen is left alone, so the paint owed follows
+ * (Q100EDIT memory, s0 and s1).
+ */
+static void print_into(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
+{
+    User32Fill fill = ask_colours(call, hwnd, hdc);
+
+    fill = ask_colours(call, hwnd, hdc);
+
+    const GuiWindow *window = user32_window(hwnd);
+    const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
+    GfxSurface *surface = dc != NULL ? user32_dc_surface(dc) : NULL;
+
+    if (window == NULL || surface == NULL) {
+        return;
+    }
+
+    int32_t left = gui_dc_screen_x(dc, 0);
+    int32_t top = gui_dc_screen_y(dc, 0);
+    RECT client = {left, top, left + (window->client.right - window->client.left),
+                   top + (window->client.bottom - window->client.top)};
+    RECT limit = gui_rect_intersect(dc->clip, client);
+    GuiRegion visible;
+
+    user32_dc_drawing(dc, limit);
+    if (!user32_dc_visible(dc, limit, &visible)) {
+        return;
+    }
+    user32_dc_begin(dc, &visible);
+    draw_box(surface, &visible, client, hwnd, window, dc, fill, true);
+    user32_dc_end(dc, &visible, limit);
 }
 
 /* The whole box, after one ask for its colours, as a change draws it (Q16EDIT). */
@@ -914,10 +970,10 @@ int32_t user32_edit_caret_width(const GfxFace *face)
     return gui_font_base_width(&system) > gfx_face_average(face) ? 1 : 2;
 }
 
-void user32_edit_draw_border(GfxSurface *surface, const GuiRegion *visible, const GuiWindow *window)
+void user32_edit_draw_border(GfxSurface *surface, const GuiRegion *visible, const GuiWindow *window,
+                             RECT client)
 {
     if (window->edit_border) {
-        RECT client = window->client;
         GfxColor frame = gui_system_color(GUI_COLOR_WINDOWFRAME);
         RECT sides[4] = {
             {client.left, client.top, client.right, client.top + 1},
@@ -1099,8 +1155,23 @@ uint32_t user32_edit_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
     case WM_ERASEBKGND:
         return on_erase(call, hwnd, wparam);
     case WM_PAINT:
+        if (wparam != 0) {
+            print_into(call, hwnd, wparam);
+            return 0;
+        }
         paint(call, hwnd);
         return 1;
+    /* Enabled or disabled, the box is owed a paint in its new colours (Q100EDIT enable, disable).
+     */
+    case WM_ENABLE: {
+        GuiWindow *window = user32_window(hwnd);
+
+        if (window != NULL) {
+            user32_invalidate(window, window->client, true, false);
+            user32_queue_changed(window->owner_tid);
+        }
+        return 0;
+    }
     case WM_SETREDRAW:
         /* A box keeps drawing as it changes (PROVISIONAL); it never hides for it. */
         return 0;
