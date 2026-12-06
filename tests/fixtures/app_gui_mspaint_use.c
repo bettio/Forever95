@@ -9,7 +9,8 @@
  *
  * Windows 95's Paint used as a person uses it, with the mouse, its menus and
  * its boxes (ADR-251), and what it did read back from the pictures it saved:
- *   /tools  the pencil, line, rectangle, ellipse and fill drawn on the canvas;
+ *   /tools  the pencil, line, rectangle, ellipse and fill drawn on the canvas,
+ *           then the white round them all filled;
  *   /files  a picture saved, a new one, the saved one opened, changed and
  *           saved again;
  *   /edit   Select All, Copy and Paste through OLE, Undo of a drawing, Invert Colors,
@@ -784,10 +785,16 @@ static int titled(const char *start)
     return 1;
 }
 
-/* Each tool drawn with the mouse, then their pixels in the picture saved. */
+/*
+ * Each tool drawn with the mouse, then their pixels in the picture saved;
+ * then the white round the shapes filled from below them, which reaches
+ * every white pixel but the ellipse's inside, to the right of the lines and
+ * shapes too, and saved again.
+ */
 static void use_tools(void)
 {
     static const char *const path = "C:\\TOOLS.BMP";
+    static const char *const around = "C:\\AROUND.BMP";
 
     tool(TOOL_PENCIL);
     canvas_drag(10, 10, 30, 10);
@@ -823,6 +830,17 @@ static void use_tools(void)
     }
     if (pixel(path, 30, 65) == RED && pixel(path, 5, 5) == WHITE && pixel(path, 90, 65) == WHITE) {
         checks |= APP_MSPAINT_TOOLS_FILL;
+    }
+    swatch(SWATCH_BLUE);
+    tool(TOOL_FILL);
+    canvas_click(150, 150);
+    (void) canvas_shows(150, 150, BLUE);
+    if (through_box(ID_FILE_SAVE_AS, "Save As", around) && pixel(around, 150, 150) == BLUE &&
+        pixel(around, 5, 5) == BLUE && pixel(around, 300, 10) == BLUE &&
+        pixel(around, 300, 30) == BLUE && pixel(around, 60, 65) == BLUE &&
+        pixel(around, 300, 65) == BLUE && pixel(around, 639, 479) == BLUE &&
+        pixel(around, 90, 65) == WHITE && pixel(around, 30, 65) == RED) {
+        checks |= APP_MSPAINT_TOOLS_FILL_AROUND;
     }
 }
 

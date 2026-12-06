@@ -7855,6 +7855,7 @@ if(FOREVER95_GUI)
                 "CHECK: tools_rectangle PASS"
                 "CHECK: tools_ellipse PASS"
                 "CHECK: tools_fill PASS"
+                "CHECK: tools_fill_around PASS"
                 "CHECK: mspaint_closed PASS"
                 "CHECK: volume_after_run PASS"
                 "CHECK: files_closed PASS"
@@ -14108,6 +14109,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_gdis_fill_section PASS"
             "CHECK: gui_gdis_display_dc PASS"
             "CHECK: gui_gdis_dib_into_mono PASS"
+            "CHECK: gui_gdis_fill_around PASS"
+            "CHECK: gui_gdis_fill_comb PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

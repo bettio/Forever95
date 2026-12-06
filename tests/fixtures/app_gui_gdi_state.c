@@ -9,9 +9,10 @@
  *
  * GDI32's pens, arcs, state and font calls MFC and Paint import that GDI here
  * lacked (ADR-250): what each answers and, where it draws, the pixels it
- * leaves in a memory DC; and a fill of Paint's picture, a DIB section, in
- * good time. The rules no probe measured yet are PROVISIONAL. It reports
- * through its exit status (ADR-029).
+ * leaves in a memory DC; and fills of Paint's picture, a DIB section, in
+ * good time and around what stands in their way. The rules no probe
+ * measured yet are PROVISIONAL. It reports through its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -128,6 +129,7 @@ __declspec(dllimport) unsigned long __stdcall SetPixel(void *hdc, int X, int Y,
                                                        unsigned long crColor);
 
 #define WHITENESS 0x00FF0062UL
+#define BLACKNESS 0x00000042UL
 #define WHITE 0xFFFFFFUL
 #define BLACK_BRUSH 4
 #define FLOODFILLSURFACE 1
@@ -533,11 +535,82 @@ static void check_fill_section(void)
     DeleteObject(section);
 }
 
+/* How many pixels of the 640x480 section are white. */
+static unsigned long section_whites(const unsigned char *bits)
+{
+    unsigned long whites = 0;
+
+    for (long y = 0; y < 480; y++) {
+        for (long x = 0; x < 640; x++) {
+            whites += section_pixel(bits, x, y) == WHITE;
+        }
+    }
+
+    return whites;
+}
+
+/*
+ * Fills around what stands in the way, in a 640x480 DIB section as Paint
+ * keeps its picture. Beside a line clear of every edge, every pixel but
+ * the line's takes the brush, the side of the line away from the start as
+ * well (Paint showed that side left white). From the top row of a comb, a
+ * bar every eighth column down from row 1, every gap takes it: some 38,000
+ * runs, each one painted. Each in good time.
+ */
+static void check_fill_around(void)
+{
+    static const BITMAPINFOHEADER header = {40, 640, 480, 1, 24, 0, 0, 0, 0, 0, 0};
+    unsigned char *bits = 0;
+    void *memory;
+    void *section;
+    void *red;
+    unsigned long start;
+    int filled = 0;
+
+    CALL(memory = CreateCompatibleDC(screen));
+    CALL(section = CreateDIBSection(memory, &header, DIB_RGB_COLORS, (void **) &bits, 0, 0));
+    CALL(red = CreateSolidBrush(RGB(0xFF, 0, 0)));
+    if (memory != 0 && section != 0 && bits != 0 && red != 0) {
+        SelectObject(memory, section);
+        PatBlt(memory, 0, 0, 640, 480, WHITENESS);
+        MoveToEx(memory, 200, 100, 0);
+        LineTo(memory, 440, 380);
+        SelectObject(memory, red);
+        start = GetTickCount();
+        CALL(filled = ExtFloodFill(memory, 100, 240, WHITE, FLOODFILLSURFACE));
+        if (filled && GetTickCount() - start < 5000 && section_whites(bits) == 0 &&
+            section_pixel(bits, 500, 240) == RGB(0xFF, 0, 0) &&
+            section_pixel(bits, 320, 240) == BLACK) {
+            checks |= APP_GUI_GDIS_FILL_AROUND;
+        }
+
+        SelectObject(memory, GetStockObject(BLACK_BRUSH));
+        PatBlt(memory, 0, 0, 640, 480, WHITENESS);
+        for (long x = 7; x < 640; x += 8) {
+            PatBlt(memory, x, 1, 1, 479, BLACKNESS);
+        }
+        SelectObject(memory, red);
+        start = GetTickCount();
+        CALL(filled = ExtFloodFill(memory, 0, 0, WHITE, FLOODFILLSURFACE));
+        if (filled && GetTickCount() - start < 5000 && section_whites(bits) == 0 &&
+            section_pixel(bits, 7, 0) == RGB(0xFF, 0, 0) &&
+            section_pixel(bits, 638, 479) == RGB(0xFF, 0, 0) &&
+            section_pixel(bits, 639, 479) == BLACK) {
+            checks |= APP_GUI_GDIS_FILL_COMB;
+        }
+        SelectObject(memory, GetStockObject(BLACK_BRUSH));
+    }
+    DeleteObject(red);
+    DeleteDC(memory);
+    DeleteObject(section);
+}
+
 void mainCRTStartup(void)
 {
     CALL(screen = GetDC(0));
 
     check_fill_section();
+    check_fill_around();
     check_display_dc();
     check_dib_into_mono();
 
