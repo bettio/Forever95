@@ -168,6 +168,14 @@ forever95_build_disk(
           "${CMAKE_SOURCE_DIR}/tests/disks/w95t_rev.txt"
           "${CMAKE_SOURCE_DIR}/tests/disks/w95t_standin.txt"
     OUT_VARIABLE w95t_bff_disk)
+# The wallpaper's probes: that disk with WIN.INI's [Desktop] as the reference held it.
+forever95_build_disk(
+    NAME w95t_wallpaper
+    MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/w95t_wallpaper.txt"
+    FILES "${CMAKE_SOURCE_DIR}/tests/disks/w95t_windows.txt"
+          "${CMAKE_SOURCE_DIR}/tests/disks/w95t_rev.txt"
+          "${CMAKE_SOURCE_DIR}/tests/disks/w95t_standin.txt"
+    OUT_VARIABLE w95t_wallpaper_disk)
 # The probes of SHAddToRecentDocs's: that disk with a Recent folder of one shortcut.
 forever95_build_disk(
     NAME w95t_recent

@@ -36,10 +36,12 @@
 #define USER32_CODE_DDE_PROC 0x120
 #define USER32_CODE_MENU_PROC 0x130
 /*
- * "Windows", the text WM_SETTINGCHANGE's lParam names, here because USER32's
- * image is in every process, so the pointer reads alike in each.
+ * "Windows" and "Desktop", the texts WM_SETTINGCHANGE's lParam names, here
+ * because USER32's image is in every process, so a pointer reads alike in
+ * each.
  */
 #define USER32_CODE_SETTINGS_TEXT 0x140
+#define USER32_CODE_DESKTOP_TEXT 0x148
 #define USER32_CODE_TREE_PROC 0x150
 #define USER32_CODE_SIZE 0x160
 

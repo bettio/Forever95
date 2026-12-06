@@ -5,3 +5,6 @@ CreateFileA@28
 WriteFile@20
 CloseHandle@4
 ExitProcess@4
+GetLastError@0
+SetLastError@4
+GetProfileStringA@20

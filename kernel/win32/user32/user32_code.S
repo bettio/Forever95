@@ -174,6 +174,9 @@ user32_code:
 .org USER32_CODE_SETTINGS_TEXT, 0xCC
     .asciz "Windows"
 
+.org USER32_CODE_DESKTOP_TEXT, 0xCC
+    .asciz "Desktop"
+
 .org USER32_CODE_TREE_PROC, 0xCC
     movl $SYSCALL_CLASS_PROCEDURE, %eax
     movl $USER32_CLASS_TREE, %ecx

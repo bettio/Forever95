@@ -628,6 +628,31 @@ static BOOL write_string(const char *lpAppName, const char *lpKeyName, const cha
                : FALSE;
 }
 
+bool k32_win_ini_write(const char *section, const char *key, const char *value)
+{
+    char path[FILE_PATH_MAX];
+    char *rest = (char *) profiles.scratch->rest;
+    bool kept = false;
+
+    if (strlen(section) >= PROFILE_NAME_SIZE || strlen(key) >= PROFILE_NAME_SIZE ||
+        strlen(value) >= sizeof(profiles.scratch->rest) || !path_of(NULL, path)) {
+        return false;
+    }
+
+    lock();
+    memcpy(profiles.scratch->section, section, strlen(section) + 1U);
+    memcpy(profiles.scratch->key, key, strlen(key) + 1U);
+    memcpy(rest, value, strlen(value) + 1U);
+    (void) load(path);
+    if (writable()) {
+        kept = keep(profile_text_set(&profiles.text, profiles.scratch->section,
+                                     profiles.scratch->key, rest));
+    }
+    unlock();
+
+    return kept;
+}
+
 UINT WINAPI k32_GetProfileIntA(const char *lpAppName, const char *lpKeyName, LONG nDefault)
 {
     lock();

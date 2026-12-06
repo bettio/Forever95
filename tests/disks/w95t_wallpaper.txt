@@ -1,0 +1,7 @@
+# The wallpaper probes' disk (Q100WALL.EXE): the W95T disk with a
+# C:\WINDOWS whose WIN.INI holds [Desktop] as the reference machine's did,
+# no wallpaper, centred, which the probes read first and leave as they
+# found it. The Desktop key's values come with them
+# (w95t_wallpaper_reg.txt).
+include w95t_windows.txt
+bytes WINDOWS\WIN.INI 5B4465736B746F705D0D0A57616C6C70617065723D284E6F6E65290D0A54696C6557616C6C70617065723D300D0A

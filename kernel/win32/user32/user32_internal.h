@@ -370,6 +370,14 @@ void user32_carry_window(GuiWindow *window, int32_t dx, int32_t dy);
 void user32_paint_desktop(RECT area);
 
 /**
+ * @brief Every visible window an area of the screen reaches invalidated, frames and all
+ *
+ * RedrawWindow's on the desktop with RDW_ALLCHILDREN: nothing is painted
+ * now, each window from its own WM_PAINT.
+ */
+void user32_redraw_every_window(RECT area, bool erase);
+
+/**
  * @brief What of a window can be drawn on now, within a limit
  *
  * Its rectangle less every visible window above it, as the stacking order

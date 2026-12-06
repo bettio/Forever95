@@ -318,15 +318,15 @@ static BOOL set_minimized_metrics(DWORD size, const void *asked)
  * WM_SETTINGCHANGE, sent during the call to every top-level window of every
  * thread and process, hidden, disabled, minimized and owned ones too, and to
  * no child, one at a time, each answered before the next: a busy thread's
- * holds the call up (Q95SPI busy: 2.4 s). wParam is the action, lParam
- * "Windows" (Q95SPI rx).
+ * holds the call up (Q95SPI busy: 2.4 s). wParam is the action, lParam the
+ * text at @p text_offset in USER32's code: "Windows" (Q95SPI rx), or
+ * "Desktop" for the wallpaper (Q100WINI paint1).
  */
-static void tell_settings(uint32_t action)
+static void tell_settings(uint32_t action, uint32_t text_offset)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     const SysDllImage *user32 = system_dll_named("USER32.dll");
-    uint32_t text =
-        user32 != NULL ? sysdll_image_user_code_address(user32, USER32_CODE_SETTINGS_TEXT) : 0;
+    uint32_t text = user32 != NULL ? sysdll_image_user_code_address(user32, text_offset) : 0;
     const GuiWindow *window;
     GuiWindowList list;
     GuiCall call;
@@ -391,7 +391,7 @@ BOOL WINAPI u32_SystemParametersInfoA(DWORD uiAction, DWORD uiParam, void *pvPar
             uiAction == SPI_SETWORKAREA ? SPIF_SENDCHANGE : SPIF_SENDCHANGE | SPIF_UPDATEINIFILE;
 
         if (set && (fWinIni & tells) == tells) {
-            tell_settings(uiAction);
+            tell_settings(uiAction, USER32_CODE_SETTINGS_TEXT);
         }
         return set;
     }
@@ -399,15 +399,16 @@ BOOL WINAPI u32_SystemParametersInfoA(DWORD uiAction, DWORD uiParam, void *pvPar
         return set_minimized_metrics(uiParam, pvParam);
     }
     /*
-     * The wallpaper, told of with SPIF_SENDWININICHANGE as the work area is
-     * (ADR-254; PROVISIONAL: Paint asks with both flags, so no probe split
-     * them). uiParam is not read: Paint passes whether it tiles there.
+     * The wallpaper, told of only with SPIF_UPDATEINIFILE as well
+     * (Q100WALL send, Q100WINI upd and paint1). uiParam plays no part:
+     * Paint passes whether it tiles there (Q100WINI ui1).
      */
     if (uiAction == SPI_SETDESKWALLPAPER) {
         BOOL set = user32_set_wallpaper((const char *) pvParam, fWinIni) ? TRUE : FALSE;
+        uint32_t tells = SPIF_SENDCHANGE | SPIF_UPDATEINIFILE;
 
-        if (set && (fWinIni & SPIF_SENDCHANGE) != 0) {
-            tell_settings(uiAction);
+        if (set && (fWinIni & tells) == tells) {
+            tell_settings(uiAction, USER32_CODE_DESKTOP_TEXT);
         }
         return set;
     }

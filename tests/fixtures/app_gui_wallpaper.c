@@ -12,10 +12,14 @@
  * TileWallpaper "1", then SPI_SETDESKWALLPAPER with SPIF_UPDATEINIFILE and
  * SPIF_SENDWININICHANGE. The screen's pixels where no window is show the
  * tiles, then the picture centred once TileWallpaper is "0", then the
- * desktop's colour once "" takes it away; a missing file changes nothing.
- * The program's hidden window is told each change, and the path is kept in
- * the Desktop key. PaintDesktop into a window lays the tiles too, only where
- * its DC draws. It reports through its exit status (ADR-029).
+ * desktop's colour once a missing file takes it away, answering FALSE with
+ * ERROR_FILE_NOT_FOUND, and "" takes it away again (Q100WALL miss). The
+ * program's hidden window is told each change made with both flags, lParam
+ * "Desktop", and none made with SPIF_SENDWININICHANGE alone (Q100WALL send);
+ * the path is kept in the Desktop key and in WIN.INI's [Desktop] with the
+ * tiling (Q100WINI paint1, paint0). PaintDesktop into a window lays the
+ * tiles too, only where its DC draws. It reports through its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -66,6 +70,13 @@ __declspec(dllimport) int __stdcall WriteFile(void *hFile, const void *lpBuffer,
                                               unsigned long *lpNumberOfBytesWritten,
                                               void *lpOverlapped);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
+__declspec(dllimport) unsigned long __stdcall GetLastError(void);
+__declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
+__declspec(dllimport) unsigned long __stdcall GetProfileStringA(const char *lpAppName,
+                                                               const char *lpKeyName,
+                                                               const char *lpDefault,
+                                                               char *lpReturnedString,
+                                                               unsigned long nSize);
 __declspec(dllimport) long __stdcall RegCreateKeyA(void *hKey, const char *lpSubKey,
                                                   void **phkResult);
 __declspec(dllimport) long __stdcall RegSetValueExA(void *hKey, const char *lpValueName,
@@ -105,6 +116,7 @@ __declspec(dllimport) int __stdcall ExcludeClipRect(void *hdc, int nLeftRect, in
                                                     int nRightRect, int nBottomRect);
 
 #define GENERIC_WRITE 0x40000000UL
+#define ERROR_FILE_NOT_FOUND 2UL
 #define CREATE_ALWAYS 2UL
 #define INVALID_HANDLE_VALUE ((void *) -1)
 #define HKEY_CURRENT_USER ((void *) 0x80000001UL)
@@ -144,10 +156,21 @@ static const unsigned char wall[] = {
 };
 /* clang-format on */
 
+static int same(const char *one, const char *other)
+{
+    while (*one != 0 && *one == *other) {
+        one++;
+        other++;
+    }
+
+    return *one == *other;
+}
+
 static long __stdcall window_proc(void *window, unsigned int message, unsigned int wparam,
                                   long lparam)
 {
-    if (message == WM_SETTINGCHANGE && wparam == SPI_SETDESKWALLPAPER) {
+    if (message == WM_SETTINGCHANGE && wparam == SPI_SETDESKWALLPAPER && lparam != 0 &&
+        same((const char *) lparam, "Desktop")) {
         told++;
     }
 
@@ -220,6 +243,20 @@ static int kept(const char *path)
     return path[index] == 0 && value[index] == 0;
 }
 
+/* WIN.INI's [Desktop] as SPIF_UPDATEINIFILE wrote it. */
+static int in_win_ini(const char *path, const char *tiled)
+{
+    char value[64];
+
+    GetProfileStringA("Desktop", "Wallpaper", "", value, sizeof(value));
+    if (!same(value, path)) {
+        return 0;
+    }
+    GetProfileStringA("Desktop", "TileWallpaper", "", value, sizeof(value));
+
+    return same(value, tiled);
+}
+
 static int set(const char *path)
 {
     return SystemParametersInfoA(SPI_SETDESKWALLPAPER, 0, (void *) path,
@@ -281,6 +318,7 @@ void mainCRTStartup(void)
 {
     WNDCLASSA window_class = {0, (void *) window_proc, 0, 0, 0, 0, 0, 0, 0, "Wall"};
     WNDCLASSA over_class = {0, (void *) over_proc, 0, 0, 0, 0, 0, 0, 0, "Over"};
+    int tiled_in_ini;
     void *window;
     void *screen;
 
@@ -308,15 +346,25 @@ void mainCRTStartup(void)
         checks |= APP_GUI_WALL_KEPT;
     }
     paint_over(screen, window_class.hInstance);
+    tiled_in_ini = in_win_ini(PATH, "1");
 
     tile("0");
     if (set(PATH) && GetPixel(screen, 318, 239) == BLUE && GetPixel(screen, 321, 240) == RED &&
         GetPixel(screen, 317, 239) == TEAL && GetPixel(screen, 0, 0) == TEAL) {
         checks |= APP_GUI_WALL_CENTRED;
     }
+    if (tiled_in_ini && in_win_ini(PATH, "0")) {
+        checks |= APP_GUI_WALL_INI;
+    }
+    if (SystemParametersInfoA(SPI_SETDESKWALLPAPER, 0, (void *) PATH, SPIF_SENDWININICHANGE) &&
+        GetPixel(screen, 318, 239) == BLUE && told == 2) {
+        checks |= APP_GUI_WALL_QUIET;
+    }
+    SetLastError(0);
     if (!SystemParametersInfoA(SPI_SETDESKWALLPAPER, 0, (void *) "C:\\MISSING.BMP",
                                SPIF_SENDWININICHANGE) &&
-        GetPixel(screen, 318, 239) == BLUE && told == 2) {
+        GetLastError() == ERROR_FILE_NOT_FOUND && GetPixel(screen, 318, 239) == TEAL &&
+        GetPixel(screen, 0, 0) == TEAL && told == 2) {
         checks |= APP_GUI_WALL_MISSING;
     }
     if (set("") && GetPixel(screen, 318, 239) == TEAL && kept("")) {

@@ -720,11 +720,6 @@ static LRESULT WINAPI desktop_procedure(HWND hwnd, UINT message, WPARAM wparam, 
     if (message == WM_ACTIVATE && LOWORD(wparam) != WA_INACTIVE) {
         shell_tray_none_active();
     }
-    /* A new wallpaper shows under the icons at once (ADR-254). */
-    if (message == WM_SETTINGCHANGE && wparam == SPI_SETDESKWALLPAPER) {
-        InvalidateRect(list, 0, TRUE);
-        return 0;
-    }
     if (activate_shell != 0 && message == activate_shell) {
         SetForegroundWindow(hwnd);
         return 0;

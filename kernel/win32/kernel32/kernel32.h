@@ -992,6 +992,15 @@ void k32_profile_drive_closing(uint32_t letter);
 void k32_profile_abandon(void);
 
 /**
+ * @brief WIN.INI's key in a section set to a value, all three the kernel's own strings
+ *
+ * WriteProfileStringA's work for a USER32 body (SPI_SETDESKWALLPAPER's
+ * SPIF_UPDATEINIFILE), which may wait for the drive as that call does: it
+ * runs outside the gateway. It may set the thread's last error.
+ */
+bool k32_win_ini_write(const char *section, const char *key, const char *value);
+
+/**
  * @brief Write the INI cache back before a request of its drive, once it has
  *        held a change for half a second; it may wait
  */

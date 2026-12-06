@@ -95,8 +95,12 @@ typedef struct
  * @param area What of the desktop shows there: the caller has taken out
  *             every window above it
  * @param wallpaper The wallpaper, or NULL, or one with no picture, for none
+ * @param laid The screen the wallpaper is laid out on, tiled from its top
+ *             left or centred in it, in the surface's coordinates: a memory
+ *             DC's bitmap is laid as the screen's top left (Q100WALL mem_a)
  */
-void gui_paint_desktop(GfxSurface *surface, const GuiRegion *area, const GuiWallpaper *wallpaper);
+void gui_paint_desktop(GfxSurface *surface, const GuiRegion *area, const GuiWallpaper *wallpaper,
+                       RECT laid);
 
 /**
  * @brief Draw one of a window's scroll bars again, as a change to it or a

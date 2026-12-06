@@ -416,7 +416,7 @@ void user32_paint_desktop(RECT area)
     user32_saved_bits_touched(NULL, area);
     gui_window_desktop_region(&user32_desktop()->windows, area, screen_rect(surface), &shown);
     user32_draw_begin(&shown);
-    gui_paint_desktop(surface, &shown, user32_wallpaper());
+    gui_paint_desktop(surface, &shown, user32_wallpaper(), screen_rect(surface));
     user32_draw_end();
 }
 
@@ -1872,7 +1872,7 @@ static void redraw_family(GuiWindow *window, RECT area, uint32_t flags, bool chi
  * all, and paints none of them now: each is painted from its own WM_PAINT
  * (Q30DRAW, rdw_desktop).
  */
-static void redraw_every_window(RECT area, bool erase)
+void user32_redraw_every_window(RECT area, bool erase)
 {
     GuiWindows *windows = &user32_desktop()->windows;
 
@@ -1931,7 +1931,7 @@ BOOL WINAPI u32_RedrawWindow(DWORD hWnd, const RECT *lprcUpdate, DWORD hrgnUpdat
                 user32_paint_desktop(screen);
             }
             if ((flags & RDW_ALLCHILDREN) != 0 && (flags & RDW_INVALIDATE) != 0) {
-                redraw_every_window(screen, (flags & RDW_ERASE) != 0);
+                user32_redraw_every_window(screen, (flags & RDW_ERASE) != 0);
             }
             redrawn = TRUE;
         }

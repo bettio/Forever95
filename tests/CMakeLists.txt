@@ -9273,6 +9273,27 @@ if(FOREVER95_GUI)
         TIMEOUT 60
         LABELS "gui;gfx")
 
+    # The wallpaper (Q100WALL.EXE, run 12): files set in memory, a missing
+    # one, "", "(None)", uiParam and SPIF_SENDWININICHANGE alone, and
+    # PaintDesktop into a window and into memory DCs (Q100WALL); TileWallpaper
+    # with no value, in WIN.INI and in the registry, Paint's own sequence and
+    # what SPIF_UPDATEINIFILE writes (Q100WINI); a file that is no bitmap,
+    # OS/2's header, RLE4 and RLE8 (Q100WBAD). Each starts from WIN.INI's and
+    # the Desktop key's values as the reference machine held them. Masked:
+    # the tenths of a second each case starts at, and the whole screen's
+    # pictures, which showed Program Manager.
+    foreach(wall IN ITEMS Q100WALL Q100WINI Q100WBAD)
+        forever95_add_w95t_test(${wall}
+            "0abbca187f6e1071ef1e753a417200e3172bad0e989ca387b113856b09fd4f81"
+            DISK w95t_wallpaper
+            REGISTRY "${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_wallpaper_reg.txt"
+            SKIP "\\|env2?\\|"
+            MASK "(\\|case\\|c=[a-z0-9_]+\\|ds=)[0-9]+" "\\1*"
+                 "(\\|shot\\|f=DK1[56]\\|)file=[01]\\|crc=0x[0-9A-F]+" "\\1*"
+            TIMEOUT 120
+            LABELS "gui;gfx")
+    endforeach()
+
     # Regions, clipping, DC state, update regions, GetDCEx and WM_NCPAINT's
     # region (Q36RGN, ADR-147, ADR-148). Window regions are not built here:
     # the probe finds no SetWindowRgn through GetProcAddress, says so and
@@ -14194,6 +14215,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_wall_removed PASS"
             "CHECK: gui_wall_painted PASS"
             "CHECK: gui_wall_clipped PASS"
+            "CHECK: gui_wall_quiet PASS"
+            "CHECK: gui_wall_ini PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

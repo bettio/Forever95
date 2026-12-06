@@ -1,0 +1,4 @@
+# HKEY_CURRENT_USER\Control Panel\Desktop as the reference machine held it
+# when run 12 began, no wallpaper and centred (Q100WALL's found lines).
+CU|Control Panel\Desktop|Wallpaper|1|00
+CU|Control Panel\Desktop|TileWallpaper|1|3000

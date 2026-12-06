@@ -463,7 +463,7 @@ static void test_desktop_and_brushes(void)
 
     reset();
     gui_region_init(&area, screen);
-    gui_paint_desktop(&surface, &area, NULL);
+    gui_paint_desktop(&surface, &area, NULL, screen);
     expect_pixel("the desktop is teal", 0, 0, TEAL);
     expect_pixel("everywhere", WIDTH - 1, HEIGHT - 1, TEAL);
 
@@ -479,7 +479,7 @@ static void test_desktop_and_brushes(void)
     tiled.tiled = true;
     reset();
     gui_region_init(&area, part);
-    gui_paint_desktop(&surface, &area, &tiled);
+    gui_paint_desktop(&surface, &area, &tiled, screen);
     expect_pixel("a tile's corner falls on a multiple of its size", 6, 4, 0x0000FF);
     expect_pixel("the next tile's too", 9, 6, 0x0000FF);
     expect_pixel("and the rest of each tile is the picture's", 7, 4, 0xFF0000);
@@ -489,10 +489,18 @@ static void test_desktop_and_brushes(void)
 
     reset();
     gui_region_init(&area, screen);
-    gui_paint_desktop(&surface, &area, &centred);
+    gui_paint_desktop(&surface, &area, &centred, screen);
     expect_pixel("centred, the picture's top left is in the middle", (WIDTH - 3) / 2,
                  (HEIGHT - 2) / 2, 0x0000FF);
     expect_pixel("and the colour around it", 0, 0, TEAL);
+
+    RECT wider = {0, 0, WIDTH * 2, HEIGHT * 2};
+
+    reset();
+    gui_paint_desktop(&surface, &area, &centred, wider);
+    expect_pixel("laid on a larger screen, it is centred in that one", WIDTH - 2, HEIGHT - 1,
+                 0x0000FF);
+    expect_pixel("not in the surface", (WIDTH - 3) / 2, (HEIGHT - 2) / 2, TEAL);
 
     host_expect("COLOR_WINDOW + 1 is white", gui_brush_color(6, &color) && color == WHITE);
     host_expect("COLOR_BTNFACE + 1 is grey", gui_brush_color(16, &color) && color == LIGHT);

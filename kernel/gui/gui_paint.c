@@ -119,7 +119,8 @@ static void paint_tile(GfxSurface *surface, const GfxSurface *picture, int32_t x
     gfx_blt(&blt);
 }
 
-void gui_paint_desktop(GfxSurface *surface, const GuiRegion *area, const GuiWallpaper *wallpaper)
+void gui_paint_desktop(GfxSurface *surface, const GuiRegion *area, const GuiWallpaper *wallpaper,
+                       RECT laid)
 {
     GuiRegion visible = *area;
     RECT screen = screen_of(surface);
@@ -139,12 +140,13 @@ void gui_paint_desktop(GfxSurface *surface, const GuiRegion *area, const GuiWall
         RECT part = visible.rects[index];
 
         if (!wallpaper->tiled) {
-            paint_tile(surface, picture, (screen.right - width) / 2, (screen.bottom - height) / 2,
-                       part);
+            paint_tile(surface, picture, laid.left + (laid.right - laid.left - width) / 2,
+                       laid.top + (laid.bottom - laid.top - height) / 2, part);
             continue;
         }
-        for (int32_t y = part.top - part.top % height; y < part.bottom; y += height) {
-            for (int32_t x = part.left - part.left % width; x < part.right; x += width) {
+        for (int32_t y = part.top - (part.top - laid.top) % height; y < part.bottom; y += height) {
+            for (int32_t x = part.left - (part.left - laid.left) % width; x < part.right;
+                 x += width) {
                 paint_tile(surface, picture, x, y, part);
             }
         }
