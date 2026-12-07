@@ -43,6 +43,7 @@
 #define CF_FIXEDPITCHONLY 0x00004000UL
 #define CF_SCALABLEONLY 0x00020000UL
 #define CF_TTONLY 0x00040000UL
+#define OEM_CHARSET 255
 /* What the 16-bit box adds on its way back (99C:138). */
 #define CF_RETURNED 0x20000000UL
 
@@ -236,6 +237,16 @@ static int WINAPI family_found(const LOGFONTA *font, const TEXTMETRICA *metrics,
         return 1;
     }
     if ((flags & CF_FIXEDPITCHONLY) != 0 && (font->lfPitchAndFamily & FIXED_PITCH_BIT) == 0) {
+        return 1;
+    }
+    /*
+     * CF_NOVECTORFONTS, which is CF_NOOEMFONTS too, leaves out the OEM_CHARSET
+     * families: WordPad's Font box, which asks it, listed neither Terminal nor
+     * Modern, both listed for the screen's fonts (CC:215-228, WP2:154-166).
+     * PROVISIONAL: the reference had no vector face of another charset, so
+     * whether a vector face is left out for being one is not known.
+     */
+    if ((flags & CF_NOVECTORFONTS) != 0 && font->lfCharSet == OEM_CHARSET) {
         return 1;
     }
     for (int index = 0; index < state->family_count; index++) {

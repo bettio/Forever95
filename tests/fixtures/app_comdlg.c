@@ -13,8 +13,10 @@
  * and Print, told not to warn, answer that
  * there is no printer; a Find structure of another size or naming no owner
  * gets no box; and
- * GetFileTitleA reads a path as Windows 95 did. It reports what it found in
- * its exit status (ADR-029).
+ * GetFileTitleA reads a path as Windows 95 did. The Font box lists Terminal,
+ * but not when CF_NOVECTORFONTS asks it to leave out the OEM_CHARSET
+ * families, as WordPad's Font box asks. It reports what it found in its exit
+ * status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -28,6 +30,7 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void *__stdcall FindTextA(void *lpfr);
 __declspec(dllimport) unsigned long __stdcall CommDlgExtendedError(void);
+__declspec(dllimport) int __stdcall ChooseFontA(void *lpcf);
 __declspec(dllimport) short __stdcall GetFileTitleA(const char *lpszFile, char *lpszTitle,
                                                     unsigned short cbBuf);
 
@@ -221,6 +224,57 @@ static int check_title(void)
     return copied && answer[1] == 5 && title[0] == 'X' && answer[2] == -1 && answer[3] == 5;
 }
 
+#define WM_INITDIALOG 0x0110U
+#define CB_FINDSTRINGEXACT 0x0158U
+#define CB_ERR (-1L)
+#define CF_SCREENFONTS 0x00000001UL
+#define CF_ENABLEHOOK 0x00000008UL
+#define CF_NOVECTORFONTS 0x00000800UL
+
+/* Where the Font box's face list held Terminal as it came up: CB_ERR for nowhere, -2 untold. */
+static long terminal_at;
+
+static unsigned int __stdcall font_hook(void *box, unsigned int message, unsigned int wparam,
+                                        long lparam)
+{
+    (void) wparam;
+    (void) lparam;
+
+    if (message == WM_INITDIALOG) {
+        terminal_at = SendMessageA(GetDlgItem(box, CMB1), CB_FINDSTRINGEXACT, (unsigned int) -1,
+                                   (long) "Terminal");
+        PostMessageA(box, WM_COMMAND, IDCANCEL, 0);
+    }
+
+    return 0;
+}
+
+/* The Font box made with @p flags and cancelled; where its face list held Terminal. */
+static long terminal_in_box(unsigned long flags)
+{
+    static unsigned char face[60];
+
+    terminal_at = -2;
+    app_fill(structure, 0, sizeof(structure));
+    structure[0] = 60;
+    structure[3] = (unsigned long) face;
+    structure[5] = flags | CF_ENABLEHOOK;
+    structure[8] = (unsigned long) font_hook;
+    CALL(ChooseFontA(structure));
+
+    return terminal_at;
+}
+
+/*
+ * Terminal is an OEM_CHARSET family: listed for the screen's fonts, left out
+ * under CF_NOVECTORFONTS (WordPad's Font box, SHOTSWP2's WP12).
+ */
+static int check_font_faces(void)
+{
+    return terminal_in_box(CF_SCREENFONTS) >= 0 &&
+           terminal_in_box(CF_SCREENFONTS | CF_NOVECTORFONTS) == CB_ERR;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long bits = 0;
@@ -239,6 +293,9 @@ void mainCRTStartup(void)
     }
     if (check_type_keys()) {
         bits |= APP_COMDLG_TYPE_KEYS;
+    }
+    if (check_font_faces()) {
+        bits |= APP_COMDLG_FONT_FACES;
     }
     if (stack_balanced) {
         bits |= APP_COMDLG_STACK_BALANCE;

@@ -1210,6 +1210,7 @@
 #define APP_COMDLG_STACK_BALANCE 0x0008
 #define APP_COMDLG_NO_PRINTER 0x0010
 #define APP_COMDLG_TYPE_KEYS 0x0020
+#define APP_COMDLG_FONT_FACES 0x0040
 
 /* gui.memo, one bit per check the memo program makes (NP2). */
 #define APP_MEMO_TEXT 0x0001

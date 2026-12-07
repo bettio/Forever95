@@ -10784,12 +10784,13 @@ if(FOREVER95_GUI)
         # TrueType (STAND-IN), and so the lists' heights and the sizes; left
         # out, the faces past those both list. Replaced too: the Font box's
         # line for a TrueType face, ours in our words in every build. The Font
-        # box lists nine faces here, and with Windows 95's fonts its MS Serif
+        # box lists eight faces here, and with Windows 95's fonts its MS Serif
         # and Symbol too, where Windows 95 listed twelve, Marlett and Wingdings
-        # among them and not Terminal.
-        set(wp2_boxfaces "|combo|f=boxfaces|id=1136|found=1|n=9|cur=8|")
+        # among them; neither lists Terminal, an OEM face WordPad's
+        # CF_NOVECTORFONTS leaves out.
+        set(wp2_boxfaces "|combo|f=boxfaces|id=1136|found=1|n=8|cur=7|")
         if(FOREVER95_WIN95_FONTS)
-            set(wp2_boxfaces "|combo|f=boxfaces|id=1136|found=1|n=11|cur=10|")
+            set(wp2_boxfaces "|combo|f=boxfaces|id=1136|found=1|n=10|cur=9|")
         endif()
         shots12_hold(WP2 run12-pm w95t_wordpad LABELS wordpad
             SKIP "\\|comboi\\|f=faces\\|i=[2-9]\\|"
@@ -13993,7 +13994,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:")
 
     # Notepad's COMDLG32 calls: the dialogs cancelled with no error, no Find
-    # box for a structure that names no owner, and GetFileTitleA.
+    # box for a structure that names no owner, and GetFileTitleA; the Font
+    # box's faces with and without CF_NOVECTORFONTS.
     forever95_build_pe_fixture(
         NAME app_comdlg
         SOURCE app_comdlg.c
@@ -14016,6 +14018,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: comdlg_stack_balance PASS"
             "CHECK: comdlg_no_printer PASS"
             "CHECK: comdlg_type_keys PASS"
+            "CHECK: comdlg_font_faces PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT
