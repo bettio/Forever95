@@ -20,3 +20,5 @@ GetCharABCWidthsA@16
 GetOutlineTextMetricsA@12
 TranslateCharsetInfo@12
 UpdateColors@4
+SetBkColor@8
+ExtTextOutA@32

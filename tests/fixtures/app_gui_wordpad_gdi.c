@@ -9,11 +9,20 @@
  *
  * The GDI32 calls RICHED32 imports that no program asked before: InvertRgn, a
  * metafile's bits out and in again, TrueType's two measures on a raster face,
- * TranslateCharsetInfo, and UpdateColors. It reports what it found in its exit
- * status (ADR-029).
+ * TranslateCharsetInfo, and UpdateColors. Then the opaque rectangles, an
+ * extent of -1 wide or high, that programs of MFC 3.0 ask for. It reports what
+ * it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
+
+typedef struct
+{
+    long left;
+    long top;
+    long right;
+    long bottom;
+} RECT;
 
 typedef struct
 {
@@ -53,8 +62,13 @@ __declspec(dllimport) unsigned int __stdcall GetOutlineTextMetricsA(void *hdc, u
 __declspec(dllimport) int __stdcall TranslateCharsetInfo(unsigned long *lpSrc, CHARSETINFO *lpCs,
                                                          unsigned long dwFlags);
 __declspec(dllimport) int __stdcall UpdateColors(void *hdc);
+__declspec(dllimport) unsigned long __stdcall SetBkColor(void *hdc, unsigned long crColor);
+__declspec(dllimport) int __stdcall ExtTextOutA(void *hdc, int X, int Y, unsigned int fuOptions,
+                                                const RECT *lprc, const char *lpString,
+                                                unsigned int cbCount, const int *lpDx);
 
 #define RGN_OR 2
+#define ETO_OPAQUE 2
 #define BLACKNESS 0x00000042UL
 #define WHITENESS 0x00FF0062UL
 #define WHITE 0x00FFFFFFUL
@@ -186,6 +200,30 @@ static int charsets_right(void)
     return right && !TranslateCharsetInfo((unsigned long *) 0, (CHARSETINFO *) 16, TCI_SRCCHARSET);
 }
 
+/*
+ * A 3D frame of 8 by 6 at (2, 1) as a program of MFC 3.0 asks for it, its
+ * right edge -1 wide at 10 and its bottom one -1 high at 7: SetBkColor and
+ * ExtTextOutA(ETO_OPAQUE) over a rectangle whose right is left of its left, or
+ * whose bottom is above its top. Windows 95 filled the column and the row they
+ * name (run 12's WordPad toolbar buttons and status panes).
+ */
+static int ordered_right(void *dc)
+{
+    static const RECT right_edge = {10, 1, 9, 7};
+    static const RECT bottom_edge = {2, 7, 10, 6};
+
+    PatBlt(dc, 0, 0, 16, 8, WHITENESS);
+    SetBkColor(dc, BLACK);
+
+    return ExtTextOutA(dc, 0, 0, ETO_OPAQUE, &right_edge, "", 0, 0) &&
+           ExtTextOutA(dc, 0, 0, ETO_OPAQUE, &bottom_edge, "", 0, 0) &&
+           GetPixel(dc, 9, 1) == BLACK && GetPixel(dc, 9, 6) == BLACK &&
+           GetPixel(dc, 2, 6) == BLACK && GetPixel(dc, 10, 3) == WHITE &&
+           GetPixel(dc, 8, 3) == WHITE && GetPixel(dc, 9, 0) == WHITE &&
+           GetPixel(dc, 5, 7) == WHITE && GetPixel(dc, 5, 5) == WHITE &&
+           GetPixel(dc, 1, 6) == WHITE;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -208,6 +246,9 @@ void mainCRTStartup(void)
     }
     if (UpdateColors(screen) && !UpdateColors((void *) 0x1234)) {
         checks |= APP_GUI_WORDPAD_GDI_UPDATE;
+    }
+    if (ordered_right(dc)) {
+        checks |= APP_GUI_WORDPAD_GDI_ORDERED;
     }
 
     SelectObject(dc, old);

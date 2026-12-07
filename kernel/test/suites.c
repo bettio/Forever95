@@ -9492,6 +9492,7 @@ static const StatusCheck gui_wordpad_gdi_checks[] = {
     {"gui_wordpad_gdi_measures", APP_GUI_WORDPAD_GDI_MEASURES},
     {"gui_wordpad_gdi_charsets", APP_GUI_WORDPAD_GDI_CHARSETS},
     {"gui_wordpad_gdi_update", APP_GUI_WORDPAD_GDI_UPDATE},
+    {"gui_wordpad_gdi_ordered", APP_GUI_WORDPAD_GDI_ORDERED},
 };
 
 #define GUI_WORDPAD_GDI_CHECKS_LEN                                                                 \

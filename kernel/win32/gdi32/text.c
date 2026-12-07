@@ -164,9 +164,33 @@ static RECT text_reach(const GuiDc *dc, const GfxFace *face, int32_t x, int32_t 
                    top + height + 1};
 }
 
-static void text_out(GuiDc *dc, int32_t x, int32_t y, uint32_t options, const RECT *rect,
+/*
+ * The rectangle is taken with its sides in order: programs of MFC 3.0 ask for
+ * some with an extent of -1, and Windows 95 filled the column and the row they
+ * name (run 12's WordPad toolbar buttons and status panes). PROVISIONAL for
+ * ETO_CLIPPED, which nothing has measured.
+ */
+static RECT sides_in_order(const RECT *rect)
+{
+    RECT ordered = *rect;
+
+    if (rect->right < rect->left) {
+        ordered.left = rect->right;
+        ordered.right = rect->left;
+    }
+    if (rect->bottom < rect->top) {
+        ordered.top = rect->bottom;
+        ordered.bottom = rect->top;
+    }
+
+    return ordered;
+}
+
+static void text_out(GuiDc *dc, int32_t x, int32_t y, uint32_t options, const RECT *asked,
                      uint32_t length, const int32_t *dx)
 {
+    RECT ordered;
+    const RECT *rect = NULL;
     GfxFace face;
     GfxSurface *surface = user32_dc_surface(dc);
     RECT limit = dc->clip;
@@ -174,6 +198,10 @@ static void text_out(GuiDc *dc, int32_t x, int32_t y, uint32_t options, const RE
     User32Parts parts;
     const GuiRegion *part;
 
+    if (asked != NULL) {
+        ordered = sides_in_order(asked);
+        rect = &ordered;
+    }
     gdi32_dc_face(dc, &face, NULL);
     dx = added_space(dc, &face, length, dx);
     place(dc, &face, gfx_text_width(&face, text, length, dx), &x, &y);

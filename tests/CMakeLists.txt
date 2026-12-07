@@ -14954,7 +14954,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:")
 
     # The GDI32 calls RICHED32 imports: InvertRgn, a metafile's bits out and in,
-    # TrueType's measures on a raster face, TranslateCharsetInfo, UpdateColors.
+    # TrueType's measures on a raster face, TranslateCharsetInfo, UpdateColors;
+    # and the inverted opaque rectangles that programs of MFC 3.0 ask for.
     forever95_build_pe_fixture(
         NAME app_gui_wordpad_gdi
         SOURCE app_gui_wordpad_gdi.c
@@ -14975,6 +14976,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_wordpad_gdi_measures PASS"
             "CHECK: gui_wordpad_gdi_charsets PASS"
             "CHECK: gui_wordpad_gdi_update PASS"
+            "CHECK: gui_wordpad_gdi_ordered PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

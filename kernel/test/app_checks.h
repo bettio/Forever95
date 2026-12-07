@@ -1625,6 +1625,7 @@
 #define APP_GUI_WORDPAD_GDI_MEASURES 0x0004
 #define APP_GUI_WORDPAD_GDI_CHARSETS 0x0008
 #define APP_GUI_WORDPAD_GDI_UPDATE 0x0010
+#define APP_GUI_WORDPAD_GDI_ORDERED 0x0020
 
 /* gui.edit_select, one bit per check the edit selected by keys makes. */
 #define APP_GUI_EDIT_SELECT_END 0x0001
