@@ -11,8 +11,8 @@
  * its WM_INITDIALOG and answers TRUE, as Windows 95's Color box does (run 12's
  * Q100CFND dm1 and dl1). A modal one, its owner disabled by DialogBox and so
  * the focus nowhere, is activated without WM_SETFOCUS; then its first tab
- * stop takes the focus and DM_GETDEFID follows its WM_WINDOWPOSCHANGED (its
- * end, which the probe did not trace, is left out). A
+ * stop takes the focus and DM_GETDEFID follows its WM_WINDOWPOSCHANGED (not
+ * its end, where Windows 95 too hands the box the focus from the edit). A
  * modeless one, made while its owner has the focus, hears WM_SETFOCUS from
  * the owner, and its first tab stop has the focus when the call returns. It
  * reports through its exit status (ADR-029).

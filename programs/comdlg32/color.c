@@ -732,6 +732,7 @@ static void accept(ColorBox *state)
 static BOOL WINAPI color_procedure(HWND box, UINT message, WPARAM wparam, LPARAM lparam)
 {
     ColorBox *state = color_of(box);
+    BOOL answer;
 
     if (message == WM_INITDIALOG) {
         state = making;
@@ -743,11 +744,7 @@ static BOOL WINAPI color_procedure(HWND box, UINT message, WPARAM wparam, LPARAM
         SetPropA(box, "F95ColorBox", (HANDLE) state);
         set_up(state);
 
-        /*
-         * The hook hears the box folded or opened, then its own WM_INITDIALOG
-         * (86R:130-134); the basic colours take the focus, whatever it
-         * answers (99C:18: 720).
-         */
+        /* The hook hears the box folded or opened, then its own WM_INITDIALOG (86R:130-134). */
         state->ready = TRUE;
         open_up(state, (state->caller->Flags & CC_FULLOPEN) != 0);
 
@@ -755,11 +752,22 @@ static BOOL WINAPI color_procedure(HWND box, UINT message, WPARAM wparam, LPARAM
         if (state->full) {
             show_numbers(state, TRUE);
         }
+        answer = TRUE;
         if (state->hook != NULL) {
             state->told = *state->caller;
-            state->hook(box, message, wparam, (LPARAM) &state->told);
+            answer = state->hook(box, message, wparam, (LPARAM) &state->told) != 0;
         }
-        return FALSE;
+        /*
+         * The box shows itself straight after the hook's WM_INITDIALOG and
+         * answers TRUE, so the dialog manager gives the basic colours the
+         * focus and asks the default button after (86R:130-142, 99C:18: 720;
+         * the order of run 12's Q100CFND dm1): MFC, which centres a box still
+         * hidden after its WM_INITDIALOG, left Paint's Edit Colors where its
+         * template put it (PA33). A hook's FALSE is the box's answer
+         * (PROVISIONAL: no probe's hook answered FALSE).
+         */
+        ShowWindow(box, SW_SHOW);
+        return answer;
     }
     if (state == NULL || !state->ready) {
         return FALSE;

@@ -2812,6 +2812,13 @@ static BOOL WINAPI box_procedure(HWND box, UINT message, WPARAM wparam, LPARAM l
         start_place(state, folder);
         move_to(state, PLACE_FOLDER, folder);
         SetFocus(GetDlgItem(box, EDT1_ID));
+        /*
+         * The box shows and draws itself before its WM_INITDIALOG returns, as
+         * Windows 95's does: MFC, which centres a box still hidden then, left
+         * WordPad's Save As where its template put it (WP29, WP32).
+         */
+        ShowWindow(box, SW_SHOW);
+        UpdateWindow(box);
         return FALSE;
     case WM_COMMAND: {
         int id = (int) (wparam & 0xFFFF);

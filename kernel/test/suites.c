@@ -9511,6 +9511,9 @@ static const StatusCheck gui_box_init_checks[] = {
     {"gui_box_init_owner", APP_GUI_BOX_INIT_OWNER},
     {"gui_box_init_centred", APP_GUI_BOX_INIT_CENTRED},
     {"gui_box_init_answered", APP_GUI_BOX_INIT_ANSWERED},
+    {"gui_box_init_color_shown", APP_GUI_BOX_INIT_COLOR_SHOWN},
+    {"gui_box_init_open_shown", APP_GUI_BOX_INIT_OPEN_SHOWN},
+    {"gui_box_init_font_hidden", APP_GUI_BOX_INIT_FONT_HIDDEN},
 };
 
 #define GUI_BOX_INIT_CHECKS_LEN (sizeof(gui_box_init_checks) / sizeof(gui_box_init_checks[0]))

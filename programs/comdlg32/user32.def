@@ -12,6 +12,7 @@ GetWindowTextA@12
 RegisterWindowMessageA@4
 EnableWindow@8
 ShowWindow@8
+UpdateWindow@4
 MoveWindow@24
 CheckDlgButton@12
 IsDlgButtonChecked@8

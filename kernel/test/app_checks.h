@@ -1663,6 +1663,9 @@
 #define APP_GUI_BOX_INIT_OWNER 0x0002
 #define APP_GUI_BOX_INIT_CENTRED 0x0004
 #define APP_GUI_BOX_INIT_ANSWERED 0x0008
+#define APP_GUI_BOX_INIT_COLOR_SHOWN 0x0010
+#define APP_GUI_BOX_INIT_OPEN_SHOWN 0x0020
+#define APP_GUI_BOX_INIT_FONT_HIDDEN 0x0040
 
 /*
  * gui.dialog_focus: a dialog showing itself inside WM_INITDIALOG and answering

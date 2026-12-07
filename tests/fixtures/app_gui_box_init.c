@@ -12,7 +12,12 @@
  * hidden and its owner already disabled, so that the hook's procedure may
  * centre it over its owner, as MFC does Paint's and WordPad's boxes (run 12's
  * SHOTSPA PA10, SHOTSWP WP09). A timer closes the box once it shows, where the
- * procedure put it. It reports through its exit status (ADR-029).
+ * procedure put it. The Color box and the Explorer-style Open box show
+ * themselves inside their WM_INITDIALOG, so a procedure that centres only a
+ * box still hidden after it leaves them where their templates put them, as
+ * MFC left Paint's Edit Colors and WordPad's Save As; the Font box is still
+ * hidden then, and MFC centred it (run 12's PA33, WP29, WP12). It reports
+ * through its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -78,6 +83,9 @@ __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg,
                                                  unsigned int wParam, long lParam);
 __declspec(dllimport) int __stdcall MessageBoxA(void *hWnd, const char *lpText,
                                                 const char *lpCaption, unsigned int uType);
+__declspec(dllimport) int __stdcall ChooseColorA(void *lpcc);
+__declspec(dllimport) int __stdcall ChooseFontA(void *lpcf);
+__declspec(dllimport) int __stdcall GetOpenFileNameA(void *lpofn);
 
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define WS_VISIBLE 0x10000000UL
@@ -88,6 +96,9 @@ __declspec(dllimport) int __stdcall MessageBoxA(void *hWnd, const char *lpText,
 #define WM_COMMAND 0x0111U
 #define WM_TIMER 0x0113U
 #define IDOK 1
+#define IDCANCEL 2
+#define CF_SCREENFONTS 0x00000001UL
+#define OFN_EXPLORER 0x00080000UL
 #define MB_OK 0U
 #define SWP_NOSIZE 0x0001U
 #define SWP_NOZORDER 0x0004U
@@ -104,6 +115,10 @@ static int hidden_then;
 static int disabled_then;
 static RECT centred;
 static RECT shown;
+/* The common box the hook subclassed, and whether it was showing after its WM_INITDIALOG: -1 untold. */
+static void *common;
+static WNDPROC common_old;
+static int common_shown;
 
 static long __stdcall box_procedure(void *hwnd, unsigned int message, unsigned int wparam,
                                     long lparam)
@@ -142,14 +157,82 @@ static int dialog(void *hwnd)
     return expected[at] == 0 && name[at] == 0;
 }
 
+/*
+ * A box already showing after its own WM_INITDIALOG is left where it is, as
+ * MFC leaves one. The box is cancelled once read.
+ */
+static long __stdcall common_procedure(void *hwnd, unsigned int message, unsigned int wparam,
+                                       long lparam)
+{
+    long answer = CallWindowProcA(common_old, hwnd, message, wparam, lparam);
+
+    if (message == WM_INITDIALOG) {
+        common_shown = IsWindowVisible(hwnd) != 0;
+        PostMessageA(hwnd, WM_COMMAND, IDCANCEL, 0);
+    }
+
+    return answer;
+}
+
 static long __stdcall cbt(int code, unsigned int wparam, long lparam)
 {
     if (code == HCBT_CREATEWND && box == 0 && dialog((void *) wparam)) {
         box = (void *) wparam;
         box_old = (WNDPROC) SetWindowLongA(box, GWL_WNDPROC, (long) box_procedure);
+    } else if (code == HCBT_CREATEWND && box != 0 && common == 0 && dialog((void *) wparam)) {
+        common = (void *) wparam;
+        common_old = (WNDPROC) SetWindowLongA(common, GWL_WNDPROC, (long) common_procedure);
     }
 
     return CallNextHookEx(hook, code, wparam, lparam);
+}
+
+/* Whether a common box, made by @p make with @p structure, was showing after its WM_INITDIALOG. */
+static int shown_after_init(int(__stdcall *make)(void *), unsigned long *structure)
+{
+    common = 0;
+    common_shown = -1;
+    make(structure);
+
+    return common_shown;
+}
+
+/* The three boxes run 12 saw under MFC, each in its plainest form. */
+static void check_common_boxes(void)
+{
+    static unsigned long colours[16];
+    static unsigned long colour[9];
+    static unsigned char face[60];
+    static unsigned long font[15];
+    static char name[260];
+    static unsigned long open[19];
+
+    app_fill(colour, 0, sizeof(colour));
+    colour[0] = sizeof(colour);
+    colour[1] = (unsigned long) owner;
+    colour[4] = (unsigned long) colours;
+    if (shown_after_init(ChooseColorA, colour) == 1) {
+        checks |= APP_GUI_BOX_INIT_COLOR_SHOWN;
+    }
+
+    app_fill(open, 0, sizeof(open));
+    open[0] = sizeof(open);
+    open[1] = (unsigned long) owner;
+    open[7] = (unsigned long) name;
+    open[8] = sizeof(name);
+    open[13] = OFN_EXPLORER;
+    if (shown_after_init(GetOpenFileNameA, open) == 1) {
+        checks |= APP_GUI_BOX_INIT_OPEN_SHOWN;
+    }
+
+    app_fill(font, 0, sizeof(font));
+    font[0] = sizeof(font);
+    font[1] = (unsigned long) owner;
+    font[3] = (unsigned long) face;
+    font[5] = CF_SCREENFONTS;
+    if (shown_after_init(ChooseFontA, font) == 0) {
+        checks |= APP_GUI_BOX_INIT_FONT_HIDDEN;
+    }
 }
 
 static long __stdcall owner_procedure(void *hwnd, unsigned int message, unsigned int wparam,
@@ -182,6 +265,7 @@ void mainCRTStartup(void)
     }
     SetTimer(owner, BOX_TIMER, 300, 0);
     answer = MessageBoxA(owner, "Told", "Box", MB_OK);
+    check_common_boxes();
     UnhookWindowsHookEx(hook);
     if (told == 1 && hidden_then) {
         checks |= APP_GUI_BOX_INIT_TOLD;
