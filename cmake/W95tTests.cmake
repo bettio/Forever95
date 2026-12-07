@@ -121,6 +121,13 @@ set(FOREVER95_W95T_REJECT
 #   SHOTS_RUNS the runs under local/shots whose pictures a PIXELS twin
 #          compares with, run11-explorer when none is named: for a probe's
 #          own shots, the run that took the reference's (ADR-234).
+#   ABSENT_WINDOWS window classes the reference machine had on its screen and
+#          this one has no program for, such as Program Manager's (Progman)
+#          and the batch's console (tty): each SHOTS line that lists a
+#          top-level window of one (shotz) is dropped from the reference with
+#          the line of its styles after it (shotzs), and so is each line of
+#          one of its children (shotc) with its own (shotcs). The lines of the
+#          windows in front of it keep their places.
 
 # The value of @p field in @p line with its toggle bit, the lowest, flipped.
 function(forever95_w95t_flip_toggle line_variable field)
@@ -139,13 +146,46 @@ function(forever95_w95t_flip_toggle line_variable field)
     set(${line_variable} "${line}" PARENT_SCOPE)
 endfunction()
 
+# The reference's lines less each shotz line of a window whose class ARGN names, each
+# shotc line of one of its children, and the line of styles right after each of them.
+function(forever95_w95t_drop_windows lines_variable id)
+    string(REPLACE ";" "|" classes "${ARGN}")
+    set(kept)
+    set(pending "")
+    set(dropped)
+    foreach(line IN LISTS ${lines_variable})
+        if(NOT pending STREQUAL "")
+            set(expected "${pending}")
+            set(pending "")
+            string(FIND "${line}" "${expected}" at)
+            if(NOT at EQUAL -1)
+                continue()
+            endif()
+        endif()
+        if(line MATCHES "\\|shotz\\|f=([^|]*)\\|i=([0-9]+)\\|c=(${classes})\\|")
+            set(pending "|shotzs|f=${CMAKE_MATCH_1}|i=${CMAKE_MATCH_2}|")
+            list(APPEND dropped "${CMAKE_MATCH_1}:${CMAKE_MATCH_2}")
+            continue()
+        endif()
+        if(line MATCHES "\\|shotc\\|f=([^|]*)\\|t=([0-9]+)\\|i=([0-9]+)\\|")
+            list(FIND dropped "${CMAKE_MATCH_1}:${CMAKE_MATCH_2}" top)
+            if(NOT top EQUAL -1)
+                set(pending "|shotcs|f=${CMAKE_MATCH_1}|i=${CMAKE_MATCH_3}|")
+                continue()
+            endif()
+        endif()
+        list(APPEND kept "${line}")
+    endforeach()
+    set(${lines_variable} "${kept}" PARENT_SCOPE)
+endfunction()
+
 # What a bracket in a reference line is while the line is in a CMake list.
 set(FOREVER95_W95T_OPEN_BRACKET "<F95-OPEN-BRACKET>")
 set(FOREVER95_W95T_CLOSE_BRACKET "<F95-CLOSE-BRACKET>")
 
 function(forever95_add_w95t_test id expected_sha256)
     cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW;SHELL;PIXELS" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT;RTC;CASCADE;DISK;SLAVE_DRIVE;ENVIRONMENT"
-        "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES;LOCAL_LIBRARIES;LOCAL_WINDOWS;LABELS;DROP_SPANS;DROP_AFTER;INTERLEAVED;FAILED_CHECK;FAULTS;SHOTS_RUNS;REGISTRY"
+        "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES;LOCAL_LIBRARIES;LOCAL_WINDOWS;LABELS;DROP_SPANS;DROP_AFTER;INTERLEAVED;FAILED_CHECK;FAULTS;SHOTS_RUNS;REGISTRY;ABSENT_WINDOWS"
         ${ARGN})
 
     if(DEFINED W95T_FAILED_CHECK)
@@ -271,6 +311,13 @@ function(forever95_add_w95t_test id expected_sha256)
             message(FATAL_ERROR "W95T ${id}: DROP_AFTER works on the reference, not on LINES")
         endif()
         forever95_w95t_drop_after(lines "${id}" ${W95T_DROP_AFTER})
+    endif()
+
+    if(DEFINED W95T_ABSENT_WINDOWS)
+        if(DEFINED W95T_LINES)
+            message(FATAL_ERROR "W95T ${id}: ABSENT_WINDOWS works on the reference, not on LINES")
+        endif()
+        forever95_w95t_drop_windows(lines "${id}" ${W95T_ABSENT_WINDOWS})
     endif()
 
     if(DEFINED W95T_UNTIL_LINE)
@@ -673,6 +720,12 @@ function(forever95_add_w95t_test id expected_sha256)
         if(mode MATCHES "^shotsr[0-9]*$")
             string(REGEX REPLACE "^shots" "" mode "${mode}")
             set(pixels_name "regedit_${mode}")
+        elseif(mode MATCHES "^shotspa[0-9]*$")
+            string(REGEX REPLACE "^shots" "" mode "${mode}")
+            set(pixels_name "paint_${mode}")
+        elseif(mode MATCHES "^shotswp[0-9]*$")
+            string(REGEX REPLACE "^shots" "" mode "${mode}")
+            set(pixels_name "wordpad_${mode}")
         elseif(mode MATCHES "^shots")
             string(REGEX REPLACE "^shots" "" mode "${mode}")
             set(pixels_name "folders_${mode}")

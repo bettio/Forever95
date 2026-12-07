@@ -3763,6 +3763,7 @@ static void run_winspool_checks(const SuiteContext *context)
         {"open", APP_WINSPOOL_OPEN},
         {"close_properties", APP_WINSPOOL_CLOSE_PROPERTIES},
         {"stack_balance", APP_WINSPOOL_STACK_BALANCE},
+        {"enum", APP_WINSPOOL_ENUM},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));

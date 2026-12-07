@@ -8,9 +8,10 @@
  * the API it calls.
  *
  * WINSPOOL.DRV, ours (ADR-251), loaded from its file as a program's DLL: with
- * no printer, OpenPrinterA names none, ClosePrinter has no handle to close,
- * and DocumentPropertiesA has nothing to describe. It reports through its
- * exit status (ADR-029).
+ * no printer, EnumPrintersA lists no local one and finds no default one,
+ * OpenPrinterA names none, as run 12's Q100PRN found Windows 95 answering,
+ * ClosePrinter has no handle to close, and DocumentPropertiesA has nothing
+ * to describe. It reports through its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -21,10 +22,17 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 __declspec(dllimport) int __stdcall OpenPrinterA(char *pPrinterName, void **phPrinter,
                                                  void *pDefault);
 __declspec(dllimport) int __stdcall ClosePrinter(void *hPrinter);
+__declspec(dllimport) int __stdcall EnumPrintersA(unsigned long Flags, char *Name,
+                                                  unsigned long Level, unsigned char *pPrinterEnum,
+                                                  unsigned long cbBuf, unsigned long *pcbNeeded,
+                                                  unsigned long *pcReturned);
 __declspec(dllimport) long __stdcall DocumentPropertiesA(void *hWnd, void *hPrinter,
                                                          char *pDeviceName, void *pDevModeOutput,
                                                          void *pDevModeInput,
                                                          unsigned long fMode);
+
+#define PRINTER_ENUM_DEFAULT 0x00000001UL
+#define PRINTER_ENUM_LOCAL 0x00000002UL
 
 static unsigned long checks;
 static unsigned long before_call;
@@ -38,6 +46,10 @@ void mainCRTStartup(void)
 {
     static char name[] = "HP LaserJet";
     void *printer = (void *) 0x1234;
+    unsigned char buffer[64];
+    unsigned long needed = 0x1234;
+    unsigned long returned = 0x1234;
+    int listed;
     int opened;
     unsigned long open_error;
     int closed;
@@ -47,8 +59,19 @@ void mainCRTStartup(void)
     SetLastError(0);
     CALL(opened = OpenPrinterA(name, &printer, 0));
     open_error = GetLastError();
-    if (!opened && open_error == 1801 && printer == (void *) 0x1234) {
+    if (!opened && open_error == 87 && printer == (void *) 0x1234) {
         checks |= APP_WINSPOOL_OPEN;
+    }
+
+    SetLastError(0);
+    CALL(listed = EnumPrintersA(PRINTER_ENUM_LOCAL, 0, 2, buffer, sizeof(buffer), &needed,
+                                &returned));
+    if (listed && GetLastError() == 0 && needed == 0 && returned == 0) {
+        CALL(listed = EnumPrintersA(PRINTER_ENUM_DEFAULT, 0, 2, buffer, sizeof(buffer), &needed,
+                                    &returned));
+        if (!listed && GetLastError() == 123) {
+            checks |= APP_WINSPOOL_ENUM;
+        }
     }
 
     SetLastError(0);

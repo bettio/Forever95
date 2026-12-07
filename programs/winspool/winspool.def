@@ -2,4 +2,5 @@ LIBRARY WINSPOOL.DRV
 EXPORTS
 ClosePrinter@4 @122
 DocumentPropertiesA@24 @145
+EnumPrintersA@28 @163
 OpenPrinterA@12 @183

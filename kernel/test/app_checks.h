@@ -106,6 +106,7 @@
 #define APP_WINSPOOL_OPEN 0x0001
 #define APP_WINSPOOL_CLOSE_PROPERTIES 0x0002
 #define APP_WINSPOOL_STACK_BALANCE 0x0004
+#define APP_WINSPOOL_ENUM 0x0008
 
 /* ole.init, one bit per check the program of our OLE32.DLL's start makes (ADR-251). */
 #define APP_OLE_INIT_COUNTS 0x0001

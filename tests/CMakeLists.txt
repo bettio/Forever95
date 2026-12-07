@@ -2284,6 +2284,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: open PASS"
             "CHECK: close_properties PASS"
             "CHECK: stack_balance PASS"
+            "CHECK: enum PASS"
             "TEST_RESULT: PASS"
         REJECT
             "PE_ERROR:"
@@ -7786,6 +7787,31 @@ if(FOREVER95_GUI)
             MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/mspaint.txt"
             FILES "${mspaint_exe}" ${mspaint_system_files}
             OUT_VARIABLE mspaint_disk)
+        # Run 12's Paint modes' disks (ADR-259): copy B's, with Paint in its folder
+        # and its DLLs where the guest had them, Windows Messaging as far as MFC
+        # looks for it to keep File's Send... ([MAIL] MAPI=1 and a MAPI32.DLL on the
+        # path; nothing loads it) and the Recent folder every Windows 95 has, where
+        # the boxes put their documents' shortcuts; the shell's folders too for the
+        # one that ran under Explorer.
+        set(w95t_mail_entries
+            "bytes WINDOWS\\WIN.INI 5B4D41494C5D0D0A4D4150493D310D0A\n"
+            "fill WINDOWS\\SYSTEM\\MAPI32.DLL 0 zero\n"
+            "dir WINDOWS\\Recent\n")
+        foreach(base IN ITEMS copyb shell)
+            file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/disks/w95t_paint_${base}.txt"
+                "include ${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_${base}.txt\n"
+                "${mspaint_disk_entries}" ${w95t_mail_entries})
+            forever95_build_disk(
+                NAME w95t_paint_${base}
+                MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/w95t_paint_${base}.txt"
+                FILES "${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_${base}.txt"
+                      "${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_copyb.txt"
+                      "${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t.txt"
+                      "${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_rev.txt"
+                      "${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_shell_folders.txt"
+                      "${mspaint_exe}" ${mspaint_system_files}
+                OUT_VARIABLE w95t_paint_${base}_disk)
+        endforeach()
 
         # Paint from its folder on C:, its frame up with an untitled picture,
         # then closed, its process ending with 0.
@@ -8215,6 +8241,20 @@ if(FOREVER95_GUI)
             FILES "${wordpad_exe}" ${wordpad_system_files}
                 "${CMAKE_CURRENT_SOURCE_DIR}/disks/hand_readme.txt"
             OUT_VARIABLE wordpad_disk)
+        # Run 12's WordPad modes' disk (ADR-259): copy B's, with WordPad in its folder,
+        # its DLLs where the guest had them, and Windows Messaging as Paint's has it.
+        file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/disks/w95t_wordpad.txt"
+            "include ${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_copyb.txt\n"
+            "${wordpad_disk_entries}" ${w95t_mail_entries})
+        forever95_build_disk(
+            NAME w95t_wordpad
+            MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/w95t_wordpad.txt"
+            FILES "${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_copyb.txt"
+                  "${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t.txt"
+                  "${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_rev.txt"
+                  "${CMAKE_CURRENT_SOURCE_DIR}/disks/hand_readme.txt"
+                  "${wordpad_exe}" ${wordpad_system_files}
+            OUT_VARIABLE w95t_wordpad_disk)
 
         # WordPad used with keys, its menus and its boxes, each role's results
         # read back from the files it saves on C: (ADR-256).
@@ -10513,6 +10553,213 @@ if(FOREVER95_GUI)
                           "sys/COMCTL32.DLL"
                           "414ad041beda71f38aadf843b18e994d2a5c1f18d606be4a40c893f971896dca"
             REGISTRY w95t_shots_reg.txt w95t_regedit_reg.txt)
+    endif()
+
+    # Run 12's Paint and WordPad modes (ADR-259): SHOTS12 drives each program
+    # at its first start, on copy B's disk with the program in its folder and
+    # its DLLs in C:\WINDOWS\SYSTEM, and is held to that mode's trace; its
+    # pixels in the assets tree within budgets (shots.paint_<mode>,
+    # shots.wordpad_<mode>, ADR-234). They ran under Program Manager, so on the
+    # plain runner, but SHOTSPA8, which looks at Explorer's taskbar, under the
+    # shell. Copy B's document classes come with each (w95t_copyb_docs_reg.txt).
+    # Dropped from the references: Program Manager's icon and the batch's
+    # console, which nothing here makes, with their children (ABSENT_WINDOWS).
+    # Masked: the shots' CRCs, whether SHOTS could write its BMPs, the laps,
+    # the cursor handle MFC writes into its window classes' names, and the
+    # minutes and seconds of the time of day.
+    set(shots12_id "90f95da806e19b565b08930b27e581e6763cba88c88b1a466bbb2d0056e75a26")
+    set(shots12_masks
+        "(crc=)0x[0-9A-F]+" "\\1*"
+        "(\\|file=)[01]" "\\1*"
+        "(\\|lap\\|f=[a-z0-9]+\\|k=[A-Z0-9]*\\|ms=)[0-9]+" "\\1*"
+        "(Afx:[0-9a-f]+:)[0-9a-f]+(:[0-9a-f]+:[0-9a-f]+)" "\\1*\\2"
+        "(\\|tx=0?8:)[0-9][0-9]:[0-9][0-9]" "\\1*:*")
+    function(shots12_hold mode run disk)
+        cmake_parse_arguments(HOLD "SHELL" "RTC;UNTIL_LINE" "SKIP;REPLACE;MASK;REGISTRY;LABELS" ${ARGN})
+        set(until)
+        if(HOLD_UNTIL_LINE)
+            set(until UNTIL_LINE "${HOLD_UNTIL_LINE}")
+        endif()
+        set(shell)
+        set(absent ABSENT_WINDOWS tty Progman)
+        if(HOLD_SHELL)
+            set(shell SHELL)
+            set(absent)
+        endif()
+        set(registry REGISTRY "${CMAKE_SOURCE_DIR}/tests/disks/w95t_copyb_docs_reg.txt")
+        foreach(file IN LISTS HOLD_REGISTRY)
+            list(APPEND registry "${CMAKE_SOURCE_DIR}/tests/disks/${file}")
+        endforeach()
+        set(rtc "2026-12-09T08:15:00")
+        if(HOLD_RTC)
+            set(rtc "${HOLD_RTC}")
+        endif()
+        forever95_add_w95t_test(SHOTS${mode} "${shots12_id}"
+            ${shell}
+            PIXELS
+            SHOTS_RUNS ${run}
+            DISK ${disk}
+            ${absent}
+            ${registry}
+            RTC "${rtc}"
+            ${until}
+            SKIP ${shots_skip} ${HOLD_SKIP}
+            REPLACE ${HOLD_REPLACE}
+            MASK ${shots12_masks} ${HOLD_MASK}
+            TIMEOUT 300
+            LABELS "gui;local;${HOLD_LABELS}")
+    endfunction()
+    if(mspaint_ready)
+        foreach(mode IN ITEMS PA PA2 PA3 PA4)
+            shots12_hold(${mode} run12-pm w95t_paint_copyb LABELS mspaint)
+        endforeach()
+        # Edit Colors (PA33, PA34): Windows 95 left it near Paint's client
+        # corner, where ours is centred over the frame (B8 asks why). Replaced:
+        # the box's and its controls' places.
+        shots12_hold(PA5 run12-pm w95t_paint_copyb LABELS mspaint
+            REPLACE
+            "|shotz|f=PA33|i=0|c=#32770|p=p|r=27,62,252,386|" "|shotz|f=PA33|i=0|c=#32770|p=p|r=188,63,413,387|"
+            "|shotc|f=PA33|t=0|i=0|c=Static|id=65535|r=36,91,246,106|v=1" "|shotc|f=PA33|t=0|i=0|c=Static|id=65535|r=197,92,407,107|v=1"
+            "|shotc|f=PA33|t=0|i=1|c=Static|id=720|r=36,107,246,247|v=1" "|shotc|f=PA33|t=0|i=1|c=Static|id=720|r=197,108,407,248|v=1"
+            "|shotc|f=PA33|t=0|i=2|c=Static|id=65535|r=36,256,246,271|v=1" "|shotc|f=PA33|t=0|i=2|c=Static|id=65535|r=197,257,407,272|v=1"
+            "|shotc|f=PA33|t=0|i=3|c=Static|id=721|r=36,273,246,319|v=1" "|shotc|f=PA33|t=0|i=3|c=Static|id=721|r=197,274,407,320|v=1"
+            "|shotc|f=PA33|t=0|i=4|c=Button|id=719|r=36,328,246,351|v=1" "|shotc|f=PA33|t=0|i=4|c=Button|id=719|r=197,329,407,352|v=1"
+            "|shotc|f=PA33|t=0|i=5|c=Button|id=1|r=36,354,102,377|v=1" "|shotc|f=PA33|t=0|i=5|c=Button|id=1|r=197,355,263,378|v=1"
+            "|shotc|f=PA33|t=0|i=6|c=Button|id=2|r=108,354,174,377|v=1" "|shotc|f=PA33|t=0|i=6|c=Button|id=2|r=269,355,335,378|v=1"
+            "|shotc|f=PA33|t=0|i=7|c=Button|id=1038|r=180,354,246,377|v=0" "|shotc|f=PA33|t=0|i=7|c=Button|id=1038|r=341,355,407,378|v=0"
+            "|shotc|f=PA33|t=0|i=8|c=Static|id=710|r=258,91,435,280|v=1" "|shotc|f=PA33|t=0|i=8|c=Static|id=710|r=419,92,596,281|v=1"
+            "|shotc|f=PA33|t=0|i=9|c=Static|id=702|r=450,91,462,280|v=1" "|shotc|f=PA33|t=0|i=9|c=Static|id=702|r=611,92,623,281|v=1"
+            "|shotc|f=PA33|t=0|i=10|c=Static|id=709|r=258,286,318,328|v=1" "|shotc|f=PA33|t=0|i=10|c=Static|id=709|r=419,287,479,329|v=1"
+            "|shotc|f=PA33|t=0|i=11|c=Button|id=713|r=480,409,486,432|v=1" "|shotc|f=PA33|t=0|i=11|c=Button|id=713|r=641,410,647,433|v=1"
+            "|shotc|f=PA33|t=0|i=12|c=Static|id=730|r=258,329,288,344|v=1" "|shotc|f=PA33|t=0|i=12|c=Static|id=730|r=419,330,449,345|v=1"
+            "|shotc|f=PA33|t=0|i=13|c=Static|id=731|r=288,329,318,344|v=1" "|shotc|f=PA33|t=0|i=13|c=Static|id=731|r=449,330,479,345|v=1"
+            "|shotc|f=PA33|t=0|i=14|c=Static|id=723|r=321,289,351,304|v=1" "|shotc|f=PA33|t=0|i=14|c=Static|id=723|r=482,290,512,305|v=1"
+            "|shotc|f=PA33|t=0|i=15|c=Edit|id=703|r=354,286,381,306|v=1" "|shotc|f=PA33|t=0|i=15|c=Edit|id=703|r=515,287,542,307|v=1"
+            "|shotc|f=PA33|t=0|i=16|c=Static|id=724|r=321,312,351,327|v=1" "|shotc|f=PA33|t=0|i=16|c=Static|id=724|r=482,313,512,328|v=1"
+            "|shotc|f=PA33|t=0|i=17|c=Edit|id=704|r=354,308,381,328|v=1" "|shotc|f=PA33|t=0|i=17|c=Edit|id=704|r=515,309,542,329|v=1"
+            "|shotc|f=PA33|t=0|i=18|c=Static|id=725|r=321,334,351,349|v=1" "|shotc|f=PA33|t=0|i=18|c=Static|id=725|r=482,335,512,350|v=1"
+            "|shotc|f=PA33|t=0|i=19|c=Edit|id=705|r=354,331,381,351|v=1" "|shotc|f=PA33|t=0|i=19|c=Edit|id=705|r=515,332,542,352|v=1"
+            "|shotc|f=PA33|t=0|i=20|c=Static|id=726|r=395,289,431,304|v=1" "|shotc|f=PA33|t=0|i=20|c=Static|id=726|r=556,290,592,305|v=1"
+            "|shotc|f=PA33|t=0|i=21|c=Edit|id=706|r=434,286,461,306|v=1" "|shotc|f=PA33|t=0|i=21|c=Edit|id=706|r=595,287,622,307|v=1"
+            "|shotc|f=PA33|t=0|i=22|c=Static|id=727|r=395,312,431,327|v=1" "|shotc|f=PA33|t=0|i=22|c=Static|id=727|r=556,313,592,328|v=1"
+            "|shotc|f=PA33|t=0|i=23|c=Edit|id=707|r=434,308,461,328|v=1" "|shotc|f=PA33|t=0|i=23|c=Edit|id=707|r=595,309,622,329|v=1"
+            "|shotc|f=PA33|t=0|i=24|c=Static|id=728|r=395,334,431,349|v=1" "|shotc|f=PA33|t=0|i=24|c=Static|id=728|r=556,335,592,350|v=1"
+            "|shotc|f=PA33|t=0|i=25|c=Edit|id=708|r=434,331,461,351|v=1" "|shotc|f=PA33|t=0|i=25|c=Edit|id=708|r=595,332,622,352|v=1"
+            "|shotc|f=PA33|t=0|i=26|c=Button|id=712|r=258,354,471,377|v=1" "|shotc|f=PA33|t=0|i=26|c=Button|id=712|r=419,355,632,378|v=1"
+            "|shotz|f=PA34|i=0|c=#32770|p=p|r=27,62,480,386|" "|shotz|f=PA34|i=0|c=#32770|p=p|r=188,63,641,387|"
+            "|shotc|f=PA34|t=0|i=0|c=Static|id=65535|r=36,91,246,106|v=1" "|shotc|f=PA34|t=0|i=0|c=Static|id=65535|r=197,92,407,107|v=1"
+            "|shotc|f=PA34|t=0|i=1|c=Static|id=720|r=36,107,246,247|v=1" "|shotc|f=PA34|t=0|i=1|c=Static|id=720|r=197,108,407,248|v=1"
+            "|shotc|f=PA34|t=0|i=2|c=Static|id=65535|r=36,256,246,271|v=1" "|shotc|f=PA34|t=0|i=2|c=Static|id=65535|r=197,257,407,272|v=1"
+            "|shotc|f=PA34|t=0|i=3|c=Static|id=721|r=36,273,246,319|v=1" "|shotc|f=PA34|t=0|i=3|c=Static|id=721|r=197,274,407,320|v=1"
+            "|shotc|f=PA34|t=0|i=4|c=Button|id=719|r=36,328,246,351|v=1" "|shotc|f=PA34|t=0|i=4|c=Button|id=719|r=197,329,407,352|v=1"
+            "|shotc|f=PA34|t=0|i=5|c=Button|id=1|r=36,354,102,377|v=1" "|shotc|f=PA34|t=0|i=5|c=Button|id=1|r=197,355,263,378|v=1"
+            "|shotc|f=PA34|t=0|i=6|c=Button|id=2|r=108,354,174,377|v=1" "|shotc|f=PA34|t=0|i=6|c=Button|id=2|r=269,355,335,378|v=1"
+            "|shotc|f=PA34|t=0|i=7|c=Button|id=1038|r=180,354,246,377|v=0" "|shotc|f=PA34|t=0|i=7|c=Button|id=1038|r=341,355,407,378|v=0"
+            "|shotc|f=PA34|t=0|i=8|c=Static|id=710|r=258,91,435,280|v=1" "|shotc|f=PA34|t=0|i=8|c=Static|id=710|r=419,92,596,281|v=1"
+            "|shotc|f=PA34|t=0|i=9|c=Static|id=702|r=450,91,462,280|v=1" "|shotc|f=PA34|t=0|i=9|c=Static|id=702|r=611,92,623,281|v=1"
+            "|shotc|f=PA34|t=0|i=10|c=Static|id=709|r=258,286,318,328|v=1" "|shotc|f=PA34|t=0|i=10|c=Static|id=709|r=419,287,479,329|v=1"
+            "|shotc|f=PA34|t=0|i=11|c=Button|id=713|r=480,409,486,432|v=1" "|shotc|f=PA34|t=0|i=11|c=Button|id=713|r=641,410,647,433|v=1"
+            "|shotc|f=PA34|t=0|i=12|c=Static|id=730|r=258,329,288,344|v=1" "|shotc|f=PA34|t=0|i=12|c=Static|id=730|r=419,330,449,345|v=1"
+            "|shotc|f=PA34|t=0|i=13|c=Static|id=731|r=288,329,318,344|v=1" "|shotc|f=PA34|t=0|i=13|c=Static|id=731|r=449,330,479,345|v=1"
+            "|shotc|f=PA34|t=0|i=14|c=Static|id=723|r=321,289,351,304|v=1" "|shotc|f=PA34|t=0|i=14|c=Static|id=723|r=482,290,512,305|v=1"
+            "|shotc|f=PA34|t=0|i=15|c=Edit|id=703|r=354,286,381,306|v=1" "|shotc|f=PA34|t=0|i=15|c=Edit|id=703|r=515,287,542,307|v=1"
+            "|shotc|f=PA34|t=0|i=16|c=Static|id=724|r=321,312,351,327|v=1" "|shotc|f=PA34|t=0|i=16|c=Static|id=724|r=482,313,512,328|v=1"
+            "|shotc|f=PA34|t=0|i=17|c=Edit|id=704|r=354,308,381,328|v=1" "|shotc|f=PA34|t=0|i=17|c=Edit|id=704|r=515,309,542,329|v=1"
+            "|shotc|f=PA34|t=0|i=18|c=Static|id=725|r=321,334,351,349|v=1" "|shotc|f=PA34|t=0|i=18|c=Static|id=725|r=482,335,512,350|v=1"
+            "|shotc|f=PA34|t=0|i=19|c=Edit|id=705|r=354,331,381,351|v=1" "|shotc|f=PA34|t=0|i=19|c=Edit|id=705|r=515,332,542,352|v=1"
+            "|shotc|f=PA34|t=0|i=20|c=Static|id=726|r=395,289,431,304|v=1" "|shotc|f=PA34|t=0|i=20|c=Static|id=726|r=556,290,592,305|v=1"
+            "|shotc|f=PA34|t=0|i=21|c=Edit|id=706|r=434,286,461,306|v=1" "|shotc|f=PA34|t=0|i=21|c=Edit|id=706|r=595,287,622,307|v=1"
+            "|shotc|f=PA34|t=0|i=22|c=Static|id=727|r=395,312,431,327|v=1" "|shotc|f=PA34|t=0|i=22|c=Static|id=727|r=556,313,592,328|v=1"
+            "|shotc|f=PA34|t=0|i=23|c=Edit|id=707|r=434,308,461,328|v=1" "|shotc|f=PA34|t=0|i=23|c=Edit|id=707|r=595,309,622,329|v=1"
+            "|shotc|f=PA34|t=0|i=24|c=Static|id=728|r=395,334,431,349|v=1" "|shotc|f=PA34|t=0|i=24|c=Static|id=728|r=556,335,592,350|v=1"
+            "|shotc|f=PA34|t=0|i=25|c=Edit|id=708|r=434,331,461,351|v=1" "|shotc|f=PA34|t=0|i=25|c=Edit|id=708|r=595,332,622,352|v=1"
+            "|shotc|f=PA34|t=0|i=26|c=Button|id=712|r=258,354,471,377|v=1" "|shotc|f=PA34|t=0|i=26|c=Button|id=712|r=419,355,632,378|v=1")
+        # Replaced: where SHOTS clicks the Save As box's type list, which sits
+        # where the box does (PA5's).
+        shots12_hold(PA6 run12-pm w95t_paint_copyb LABELS mspaint
+            REPLACE
+            "|at|want=224,343|got=224,343" "|at|want=287,374|got=287,374"
+            "|at|want=224,330|got=224,330" "|at|want=287,361|got=287,361"
+            "|at|want=224,317|got=224,317" "|at|want=287,348|got=287,348")
+        # Replaced: the letter RecentDocs took, which copy B's earlier documents
+        # decided.
+        shots12_hold(PA7 run12-pm w95t_paint_copyb LABELS mspaint
+            REPLACE "|recback|kept=1|new=2|del=2|added=0|" "|recback|kept=1|new=2|del=2|added=1|")
+        shots12_hold(PA8 run12-explorer w95t_paint_shell SHELL LABELS mspaint)
+    endif()
+    if(wordpad_ready)
+        shots12_hold(WP run12-pm w95t_wordpad LABELS wordpad)
+        # The format bar's faces and the Font box's (WP10-WP12): the reference
+        # machine's TrueType faces, which raster faces stand in for here until
+        # TrueType (STAND-IN), and so the lists' heights and the sizes; left
+        # out, the faces past those both list. Replaced too: the Font box's
+        # line for a TrueType face, which ours leaves empty.
+        shots12_hold(WP2 run12-pm w95t_wordpad LABELS wordpad
+            SKIP "\\|comboi\\|f=faces\\|i=[2-9]\\|"
+                 "\\|comboi\\|f=boxfaces\\|i=([4-9]|1[0-9])\\|"
+            REPLACE "|combo|f=faces|id=165|found=1|n=7|cur=5|" "|combo|f=faces|id=165|found=1|n=3|cur=2|"
+                    "|shotz|f=WP10|i=0|c=ComboLBox|p=p|r=48,138,288,245|" "|shotz|f=WP10|i=0|c=ComboLBox|p=p|r=48,138,288,185|"
+                    "|shotz|f=WP11|i=0|c=ComboLBox|p=p|r=296,138,346,309|" "|shotz|f=WP11|i=0|c=ComboLBox|p=p|r=296,138,346,314|"
+                    "|shotcs|f=WP12|i=23|st=0x50000080|ex=0x00000004|tx=This is a TrueType font." "|shotcs|f=WP12|i=23|st=0x50000080|ex=0x00000004|tx="
+                    "|combo|f=boxfaces|id=1136|found=1|n=12|cur=10|" "|combo|f=boxfaces|id=1136|found=1|n=9|cur=8|")
+        # Print Preview's box with no printer (WP17): ours in our words but in
+        # the build that carries Windows 95's.
+        set(wp3_words)
+        if(NOT FOREVER95_WIN95_COMDLG32)
+            set(wp3_words REPLACE
+                "|len=163|tx=There is no default prin" "|len=148|tx=No printer is the defaul"
+                "|tx=There is no default prin" "|tx=No printer is the defaul"
+                "|at=24|tx=ter._To install and sele" "|at=24|tx=t._To add one, open the "
+                "|at=48|tx=ct a default printer, cl" "|at=48|tx=Start menu, then Setting"
+                "|at=72|tx=ick the Start button, po" "|at=72|tx=s, click Printers, and t"
+                "|at=96|tx=int to Settings, click P" "|at=96|tx=hen double-click Add Pri"
+                "|at=120|tx=rinters, and then double" "|at=120|tx=nter. Then follow its st"
+                "|at=144|tx=-click Add Printer." "|at=144|tx=eps.")
+        endif()
+        shots12_hold(WP3 run12-pm w95t_wordpad LABELS wordpad ${wp3_words})
+        # Insert Object lists the classes copy B's registry held (WP27). Left
+        # out: Paste Special's entries our OLE does not offer, WordPad's own and
+        # the metafile; the Open box's types past ours, the reference machine's
+        # converters'; and its folder's contents, copy B's C:\WINDOWS. Replaced:
+        # the clipboard's formats; Display As Icon, which waits for
+        # OleGetIconOfClass; the counts of what was left out; the Open box's
+        # places, as Edit Colors' (PA5), and its list's scroll bar and type.
+        shots12_hold(WP4 run12-pm w95t_wordpad REGISTRY w95t_wordpad_classes_reg.txt
+            LABELS wordpad
+            SKIP "\\|listi\\|f=pasteas\\|" "\\|comboi\\|f=opentypes\\|" "\\|shotl[it]\\|f=WP29\\|"
+            REPLACE "|clip|n=15|" "|clip|n=6|"
+                    "|shotcs|f=WP26|i=10|st=0x50010003|" "|shotcs|f=WP26|i=10|st=0x58010003|"
+                    "|list|f=pasteas|id=505|found=1|n=4|" "|list|f=pasteas|id=505|found=1|n=2|"
+                    "|combo|f=opentypes|id=1136|found=1|n=6|" "|combo|f=opentypes|id=1136|found=1|n=4|"
+                    "|shotcs|f=WP29|i=5|st=0x52100247|" "|shotcs|f=WP29|i=5|st=0x52000247|"
+                    "|shotcs|f=WP29|i=10|st=0x50010203|ex=0x00000004|tx=Word for Windows 6.0 (*." "|shotcs|f=WP29|i=10|st=0x50010203|ex=0x00000004|tx=Rich Text Format (*.rtf)"
+                    "|shotl|f=WP29|l=0|n=17|" "|shotl|f=WP29|l=0|n=3|"
+                    "|shotz|f=WP29|i=0|c=#32770|p=p|r=44,82,470,346|" "|shotz|f=WP29|i=0|c=#32770|p=p|r=107,98,533,362|"
+                    "|shotc|f=WP29|t=0|i=0|c=Static|id=1091|r=58,114,120,127|v=1" "|shotc|f=WP29|t=0|i=0|c=Static|id=1091|r=121,130,183,143|v=1"
+                    "|shotc|f=WP29|t=0|i=1|c=ComboBox|id=1137|r=122,109,329,131|v=1" "|shotc|f=WP29|t=0|i=1|c=ComboBox|id=1137|r=185,125,392,147|v=1"
+                    "|shotc|f=WP29|t=0|i=2|c=Static|id=1088|r=329,107,452,135|v=0" "|shotc|f=WP29|t=0|i=2|c=Static|id=1088|r=392,123,515,151|v=0"
+                    "|shotc|f=WP29|t=0|i=3|c=ListBox|id=1120|r=53,137,461,275|v=0" "|shotc|f=WP29|t=0|i=3|c=ListBox|id=1120|r=116,153,524,291|v=0"
+                    "|shotc|f=WP29|t=0|i=4|c=SHELLDLL_DefView|id=1121|r=53,137,461,275|v=1" "|shotc|f=WP29|t=0|i=4|c=SHELLDLL_DefView|id=1121|r=116,153,524,291|v=1"
+                    "|shotc|f=WP29|t=0|i=5|c=SysListView32|id=1|r=53,137,461,275|v=1" "|shotc|f=WP29|t=0|i=5|c=SysListView32|id=1|r=116,153,524,291|v=1"
+                    "|shotc|f=WP29|t=0|i=6|c=SysHeader32|id=0|r=55,139,55,139|v=0" "|shotc|f=WP29|t=0|i=6|c=SysHeader32|id=0|r=118,155,118,155|v=0"
+                    "|shotc|f=WP29|t=0|i=7|c=Static|id=1090|r=55,286,109,299|v=1" "|shotc|f=WP29|t=0|i=7|c=Static|id=1090|r=118,302,172,315|v=1"
+                    "|shotc|f=WP29|t=0|i=8|c=Edit|id=1152|r=128,283,361,303|v=1" "|shotc|f=WP29|t=0|i=8|c=Edit|id=1152|r=191,299,424,319|v=1"
+                    "|shotc|f=WP29|t=0|i=9|c=Static|id=1089|r=55,312,124,325|v=1" "|shotc|f=WP29|t=0|i=9|c=Static|id=1089|r=118,328,187,341|v=1"
+                    "|shotc|f=WP29|t=0|i=10|c=ComboBox|id=1136|r=128,309,361,330|v=1" "|shotc|f=WP29|t=0|i=10|c=ComboBox|id=1136|r=191,325,424,346|v=1"
+                    "|shotc|f=WP29|t=0|i=11|c=Button|id=1040|r=128,340,239,356|v=0" "|shotc|f=WP29|t=0|i=11|c=Button|id=1040|r=191,356,302,372|v=0"
+                    "|shotc|f=WP29|t=0|i=12|c=Button|id=1|r=380,283,455,306|v=1" "|shotc|f=WP29|t=0|i=12|c=Button|id=1|r=443,299,518,322|v=1"
+                    "|shotc|f=WP29|t=0|i=13|c=Button|id=2|r=380,312,455,335|v=1" "|shotc|f=WP29|t=0|i=13|c=Button|id=2|r=443,328,518,351|v=1"
+                    "|shotc|f=WP29|t=0|i=14|c=Button|id=1038|r=380,340,455,363|v=0" "|shotc|f=WP29|t=0|i=14|c=Button|id=1038|r=443,356,518,379|v=0"
+                    "|shotc|f=WP29|t=0|i=15|c=ToolbarWindow32|id=1|r=329,107,452,135|v=1" "|shotc|f=WP29|t=0|i=15|c=ToolbarWindow32|id=1|r=392,123,515,151|v=1"
+                    "|shotc|f=WP29|t=0|i=16|c=#32770|id=0|r=47,104,47,343|v=1" "|shotc|f=WP29|t=0|i=16|c=#32770|id=0|r=110,120,110,359|v=1")
+        # Held up to the Save As box (WP32): its first type was the reference
+        # machine's Word 6 converter's, so WordPad saved Word 6 there.
+        shots12_hold(WP5 run12-pm w95t_wordpad LABELS wordpad
+            UNTIL_LINE "SHOTSWP5|shotz|f=WP32|")
+        # Held up to its type picked by number, the second, which was rich text
+        # there after the Word 6 converter's and is plain text here.
+        shots12_hold(WP6 run12-pm w95t_wordpad LABELS wordpad
+            UNTIL_LINE "SHOTSWP6|combo|f=savetypes|")
     endif()
 
     # Program Manager's DDE under the shell (ADR-230): ExitProgman(1) answered
