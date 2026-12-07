@@ -370,9 +370,9 @@ static void test_destroy(void)
 }
 
 /*
- * A block that outgrows its segment moves to a new one, and the segment it
- * leaves, empty, goes back: moved twice, it is still the one segment past the
- * first, its bytes with it.
+ * A block that outgrows its segment moves to a new one, of twice what it
+ * needs, and the segment it leaves, empty, goes back: grown again within that
+ * room, it stays where it is, its bytes with it.
  */
 static void test_grown_by_moving(void)
 {
@@ -393,11 +393,43 @@ static void test_grown_by_moving(void)
     host_expect("its bytes with it",
                 window_read(NULL, moved, &read, sizeof(read)) && read == marker);
     host_expect_u32("grown again", heap_realloc(&heap, moved, 3584U * 1024U, 0, &address), HeapOk);
-    host_expect_u32("that one given back too", window.releases, 2);
-    host_expect_u32("two again", heap.segments_len, 2);
+    host_expect("in the room its move took", address == moved);
+    host_expect_u32("nothing given back", window.releases, 1);
     host_expect_u32("freed", heap_free(&heap, address), HeapOk);
-    host_expect_u32("its own segment given back", window.releases, 3);
+    host_expect_u32("its own segment given back", window.releases, 2);
     host_expect_u32("the first stays", heap.segments_len, 1);
+}
+
+/*
+ * A block grown a page at a time to 3 MiB, as an OLE stream is written,
+ * moves a handful of times, not at every 64 KiB past its first megabyte,
+ * and keeps its bytes.
+ */
+static void test_grown_in_steps(void)
+{
+    uint32_t address = 0;
+    uint32_t moves = 0;
+    uint32_t marker = 0x0BADF00DU;
+    uint32_t read = 0;
+    bool grown = true;
+
+    reset(0x10000);
+    host_expect_u32("a page", heap_alloc(&heap, 4096U, 0, &address), HeapOk);
+    host_expect("marked", window_write(NULL, address, &marker, sizeof(marker)));
+    for (uint32_t size = 8192U; size <= 3U * 1024U * 1024U && grown; size += 4096U) {
+        uint32_t next = 0;
+
+        grown = heap_realloc(&heap, address, size, 0, &next) == HeapOk;
+        if (grown && next != address) {
+            moves++;
+            address = next;
+        }
+    }
+    host_expect("grown to 3 MiB", grown);
+    host_expect("in a few moves", moves <= 4U);
+    host_expect("its bytes with it",
+                window_read(NULL, address, &read, sizeof(read)) && read == marker);
+    host_expect_u32("never outside what was committed", window.refused, 0);
 }
 
 static void test_corruption(void)
@@ -523,6 +555,7 @@ void test_heap(void)
     test_bounded();
     test_destroy();
     test_grown_by_moving();
+    test_grown_in_steps();
     test_corruption();
     test_tail();
     test_fuzz();

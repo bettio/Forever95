@@ -342,7 +342,11 @@ void heap_destroy(Heap *heap)
     heap->segments_len = 0;
 }
 
-static heap_error_t alloc_block(Heap *heap, uint32_t need, uint32_t *block_out)
+/*
+ * A block that needs a segment of its own gets one of at least @p room, when
+ * the space can be had, else one just big enough.
+ */
+static heap_error_t alloc_block(Heap *heap, uint32_t need, uint32_t room, uint32_t *block_out)
 {
     for (uint32_t i = 0; i < heap->segments_len; i++) {
         heap_error_t error = alloc_in(heap, &heap->segments[i], need, block_out);
@@ -359,14 +363,16 @@ static heap_error_t alloc_block(Heap *heap, uint32_t need, uint32_t *block_out)
     if (reserve < HEAP_GROWTH) {
         reserve = HEAP_GROWTH;
     }
-    if (!add_segment(heap, reserve, HEAP_PAGE_SIZE)) {
+    if (!(room > reserve && add_segment(heap, room, HEAP_PAGE_SIZE)) &&
+        !add_segment(heap, reserve, HEAP_PAGE_SIZE)) {
         return HeapNoMemory;
     }
 
     return alloc_in(heap, &heap->segments[heap->segments_len - 1], need, block_out);
 }
 
-heap_error_t heap_alloc(Heap *heap, uint32_t size, uint32_t flags, uint32_t *address_out)
+static heap_error_t alloc_with_room(Heap *heap, uint32_t size, uint32_t flags, uint32_t room,
+                                    uint32_t *address_out)
 {
     uint32_t need = block_length(size);
     uint32_t block;
@@ -375,7 +381,7 @@ heap_error_t heap_alloc(Heap *heap, uint32_t size, uint32_t flags, uint32_t *add
         return HeapNoMemory;
     }
 
-    heap_error_t error = alloc_block(heap, need, &block);
+    heap_error_t error = alloc_block(heap, need, room, &block);
     if (error != HeapOk) {
         return error;
     }
@@ -392,6 +398,11 @@ heap_error_t heap_alloc(Heap *heap, uint32_t size, uint32_t flags, uint32_t *add
     *address_out = block + HEAP_HEADER_SIZE;
 
     return HeapOk;
+}
+
+heap_error_t heap_alloc(Heap *heap, uint32_t size, uint32_t flags, uint32_t *address_out)
+{
+    return alloc_with_room(heap, size, flags, 0, address_out);
 }
 
 /*
@@ -535,8 +546,19 @@ heap_error_t heap_realloc(Heap *heap, uint32_t address, uint32_t size, uint32_t 
         return HeapNotInPlace;
     }
 
+    /*
+     * A block that outgrows its place and moves to a segment of its own takes
+     * one of twice what it needs, so that it grows in place for as long
+     * again: Paint's copy of a 1024x768 picture writes an OLE stream a few
+     * kilobytes at a time past two megabytes, which moved about every 64 KiB,
+     * copied whole and held twice at each move (PROVISIONAL: how Windows 95's
+     * own heap grows a block is not measured).
+     */
+    uint32_t room = need <= (UINT32_MAX - HEAP_FIRST_BLOCK_OFFSET) / 2U
+                        ? 2U * need + HEAP_FIRST_BLOCK_OFFSET
+                        : 0U;
     uint32_t moved;
-    error = heap_alloc(heap, size, flags & HEAP_BLOCK_ZERO, &moved);
+    error = alloc_with_room(heap, size, flags & HEAP_BLOCK_ZERO, room, &moved);
     if (error != HeapOk) {
         return error;
     }
