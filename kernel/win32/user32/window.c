@@ -4333,9 +4333,14 @@ static void make_lower(const GuiCall *call, const Placement *placement, User32Re
         return;
     }
 
-    user32_visible(window, window->window, &before);
+    /*
+     * What it showed, its children's too: the taskbar going under Paint's
+     * View Bitmap leaves its buttons and clock to the picture over them
+     * (SHOTSPA8's PA39).
+     */
+    user32_visible_whole(window, window->window, &before);
     gui_window_lower(&user32_desktop()->windows, window);
-    user32_visible(window, window->window, &now);
+    user32_visible_whole(window, window->window, &now);
     for (uint32_t index = 0; index < now.count; index++) {
         gui_region_subtract(&before, now.rects[index]);
     }

@@ -16,3 +16,5 @@ DispatchMessageA@4
 GetWindow@8
 FindWindowExA@16
 SendMessageA@16
+GetDC@4
+ReleaseDC@8

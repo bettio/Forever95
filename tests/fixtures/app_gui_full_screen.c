@@ -13,8 +13,10 @@
  * it, no longer topmost, though still over the shell's desktop, and a
  * button of its own on the taskbar, pushed, though it has no title; a
  * window of the usual kind made active brings the taskbar back on top; a
- * popup as big with a system menu leaves it there. It reports through its
- * exit status (ADR-029).
+ * popup as big with a system menu leaves it there. Where the taskbar was,
+ * the popup is drawn once the taskbar is under it (PA39: View Bitmap's
+ * picture over the whole screen). It reports through its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -134,6 +136,14 @@ __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
 #define TRAY_X 320L
 #define TRAY_Y 466L
 
+/* What the windows here are filled with. */
+#define POPUP_COLOUR 0x000000FFUL
+
+__declspec(dllimport) void *__stdcall GetDC(void *hWnd);
+__declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
+__declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int x, int y);
+__declspec(dllimport) void *__stdcall CreateSolidBrush(unsigned long color);
+
 static void *tray;
 
 static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int wparam,
@@ -153,6 +163,27 @@ static void *on_top_at_tray(void)
     }
 
     return window;
+}
+
+/* Until the screen shows the popup's colour where the taskbar was. */
+static int popup_at_tray(void)
+{
+    for (unsigned long waited = 0; waited < WAIT_MS; waited += POLL_MS) {
+        void *screen = GetDC(0);
+        unsigned long colour = GetPixel(screen, TRAY_X, TRAY_Y);
+        MSG message;
+
+        ReleaseDC(0, screen);
+        if (colour == POPUP_COLOUR) {
+            return 1;
+        }
+        while (PeekMessageA(&message, 0, 0, 0, PM_REMOVE)) {
+            DispatchMessageA(&message);
+        }
+        Sleep(POLL_MS);
+    }
+
+    return 0;
 }
 
 static int topmost(void *window)
@@ -244,6 +275,7 @@ void mainCRTStartup(void)
     kind.lpfnWndProc = (void *) window_proc;
     kind.hInstance = GetModuleHandleA(0);
     kind.lpszClassName = "FullScreen";
+    kind.hbrBackground = CreateSolidBrush(POPUP_COLOUR);
     if (!RegisterClassA(&kind) ||
         !CreateProcessA(0, command, 0, 0, 0, 0, 0, 0, &startup, &shell)) {
         ExitProcess(APP_CHECKS_STATUS(0));
@@ -264,6 +296,9 @@ void mainCRTStartup(void)
     bitmap = made("", WS_POPUP, 0, 0, 640, 480);
     if (bitmap != 0 && tray_comes(0, bitmap)) {
         checks |= APP_FULL_SCREEN_UNDER;
+        if (popup_at_tray()) {
+            checks |= APP_FULL_SCREEN_COVERED;
+        }
     }
     if (bitmap != 0 && GetWindow(tray, GW_HWNDNEXT) == FindWindowA("Progman", 0)) {
         checks |= APP_FULL_SCREEN_OVER_DESKTOP;

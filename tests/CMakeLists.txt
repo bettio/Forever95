@@ -17755,7 +17755,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME app_gui_full_screen
         SOURCE app_gui_full_screen.c
         DEF kernel32_gui_full_screen.def
-        LIBRARIES user32_gui_full_screen.def
+        LIBRARIES user32_gui_full_screen.def gdi32_gui_full_screen.def
         PROFILE minimal
         GUI
         OUT_VARIABLE gui_full_screen_fixture)
@@ -17775,6 +17775,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: full_screen_menued PASS"
             "CHECK: full_screen_over_desktop PASS"
             "CHECK: full_screen_button PASS"
+            "CHECK: full_screen_covered PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"

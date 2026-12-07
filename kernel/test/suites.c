@@ -5413,6 +5413,7 @@ static void run_full_screen_checks(const SuiteContext *context)
         {"full_screen_menued", APP_FULL_SCREEN_MENUED},
         {"full_screen_over_desktop", APP_FULL_SCREEN_OVER_DESKTOP},
         {"full_screen_button", APP_FULL_SCREEN_BUTTON},
+        {"full_screen_covered", APP_FULL_SCREEN_COVERED},
     };
 
     run_volume_checks(context, screen_checks, sizeof(screen_checks) / sizeof(screen_checks[0]), 2,

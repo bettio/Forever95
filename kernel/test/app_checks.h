@@ -2149,6 +2149,7 @@
 #define APP_FULL_SCREEN_MENUED 0x0008
 #define APP_FULL_SCREEN_OVER_DESKTOP 0x0010
 #define APP_FULL_SCREEN_BUTTON 0x0020
+#define APP_FULL_SCREEN_COVERED 0x0040
 
 /* shell.copy_self, one bit per check of SHFileOperationA copying a file onto its own folder. */
 #define APP_COPY_SELF_RENAMED 0x0001
