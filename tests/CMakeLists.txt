@@ -10693,14 +10693,14 @@ if(FOREVER95_GUI)
         # machine's TrueType faces, which raster faces stand in for here until
         # TrueType (STAND-IN), and so the lists' heights and the sizes; left
         # out, the faces past those both list. Replaced too: the Font box's
-        # line for a TrueType face, which ours leaves empty.
+        # line for a TrueType face, ours in our words in every build.
         shots12_hold(WP2 run12-pm w95t_wordpad LABELS wordpad
             SKIP "\\|comboi\\|f=faces\\|i=[2-9]\\|"
                  "\\|comboi\\|f=boxfaces\\|i=([4-9]|1[0-9])\\|"
             REPLACE "|combo|f=faces|id=165|found=1|n=7|cur=5|" "|combo|f=faces|id=165|found=1|n=3|cur=2|"
                     "|shotz|f=WP10|i=0|c=ComboLBox|p=p|r=48,138,288,245|" "|shotz|f=WP10|i=0|c=ComboLBox|p=p|r=48,138,288,185|"
                     "|shotz|f=WP11|i=0|c=ComboLBox|p=p|r=296,138,346,309|" "|shotz|f=WP11|i=0|c=ComboLBox|p=p|r=296,138,346,314|"
-                    "|shotcs|f=WP12|i=23|st=0x50000080|ex=0x00000004|tx=This is a TrueType font." "|shotcs|f=WP12|i=23|st=0x50000080|ex=0x00000004|tx="
+                    "|shotcs|f=WP12|i=23|st=0x50000080|ex=0x00000004|tx=This is a TrueType font." "|shotcs|f=WP12|i=23|st=0x50000080|ex=0x00000004|tx=This face is TrueType."
                     "|combo|f=boxfaces|id=1136|found=1|n=12|cur=10|" "|combo|f=boxfaces|id=1136|found=1|n=9|cur=8|")
         # Print Preview's box with no printer (WP17): ours in our words but in
         # the build that carries Windows 95's.

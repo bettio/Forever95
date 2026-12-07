@@ -13,8 +13,10 @@
  * whatever the answer (99C:138, 189, 217, 243).
  *
  * The families are this system's, which are not Windows 95's: its font table
- * has no TrueType face (PROVISIONAL: the descriptions of a face's kind are
- * mine).
+ * has no TrueType face, and the families GDI reports as TrueType are drawn
+ * with raster faces (ADR-256). The line under the sample says a TrueType
+ * family is one, as Windows 95's does (WP12), and is empty for a raster one
+ * (Q86RISK r40), in my words.
  */
 
 #include "comdlg32.h"
@@ -417,6 +419,19 @@ static void make_logfont(const FontBox *state, LOGFONTA *out)
     }
 }
 
+/* The line under the sample, saying whether the family is TrueType. */
+static void describe_family(const FontBox *state)
+{
+    const FontFamily *family = chosen_family(state);
+    char words[64];
+
+    words[0] = '\0';
+    if (family != NULL && (family->type & TRUETYPE_FONTTYPE) != 0) {
+        LoadStringA(comdlg32_instance, COMDLG32_STRING_TRUETYPE, words, sizeof(words));
+    }
+    SetDlgItemTextA(state->box, ID_DESCRIPTION, words);
+}
+
 static void show_sample(FontBox *state)
 {
     LOGFONTA font;
@@ -567,6 +582,7 @@ static void set_up(FontBox *state)
         CheckDlgButton(box, ID_UNDERLINE, font->lfUnderline != 0 ? BST_CHECKED : BST_UNCHECKED_STATE);
         CheckDlgButton(box, ID_STRIKEOUT, font->lfStrikeOut != 0 ? BST_CHECKED : BST_UNCHECKED_STATE);
     }
+    describe_family(state);
     show_sample(state);
 }
 
@@ -713,6 +729,7 @@ static BOOL WINAPI font_procedure(HWND box, UINT message, WPARAM wparam, LPARAM 
             EndDialog(box, FALSE);
         } else if (id == ID_FAMILY && code == CBN_SELCHANGE_CODE) {
             fill_sizes(state);
+            describe_family(state);
             show_sample(state);
         } else if ((id == ID_STYLE || id == ID_SIZE || id == ID_COLOR) &&
                    code == CBN_SELCHANGE_CODE) {

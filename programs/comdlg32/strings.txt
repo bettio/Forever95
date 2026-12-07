@@ -19,3 +19,7 @@
 # ChooseFontA's refusal of a size outside CF_LIMITSIZE's range (font.c), its
 # line as wide as Windows 95's for 8 and 12; these words in every build.
 1099 - A size must be from %d to %d points only.
+#
+# ChooseFontA's line under its sample for a TrueType family (font.c); these
+# words in every build.
+1093 - This face is TrueType.
