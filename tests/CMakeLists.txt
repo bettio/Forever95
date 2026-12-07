@@ -15436,6 +15436,32 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A property sheet's change of page as MFC 3.0's sheet makes it (WordPad's
+    # Options box): the next page shown and drawn at a place of its own, then
+    # moved where the page before it was, which its sheet still owes a paint.
+    forever95_build_pe_fixture(
+        NAME app_gui_pages
+        SOURCE app_gui_pages.c
+        DEF kernel32_pages.def
+        LIBRARIES user32_pages.def gdi32_pages.def
+        PROFILE minimal
+        OUT_VARIABLE gui_pages_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.pages
+        APP "${gui_pages_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.pages"
+            "CHECK: pages_control PASS"
+            "CHECK: pages_face PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Solid brushes on a monochrome bitmap, dithered as Windows 95 realizes
     # them there (Paint's black-and-white colour box, run 12's PA35;
     # Q100GSHP's red): FillRect, PatBlt and a rectangle's inside.

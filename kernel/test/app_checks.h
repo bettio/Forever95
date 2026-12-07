@@ -1719,6 +1719,10 @@
 #define APP_GUI_CLIP_SHOWN 0x0100
 #define APP_GUI_CLIP_SHOWN_INACTIVE 0x0200
 
+/* gui.pages: a page moved where its non-clipping sheet still owes a paint, as MFC 3.0 moves one. */
+#define APP_GUI_PAGES_CONTROL 0x0001
+#define APP_GUI_PAGES_FACE 0x0002
+
 /* gui.mono_brush: solid brushes laid on a monochrome bitmap as Windows 95 dithers them (PA35). */
 #define APP_GUI_MONO_BRUSH_LEVELS 0x0001
 #define APP_GUI_MONO_BRUSH_FILL_RECT 0x0002

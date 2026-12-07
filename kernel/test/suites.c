@@ -432,6 +432,7 @@
 #define GUI_MENU_TIMERS_SUITE "gui.menu_timers"
 #define GUI_RESIZE_CHILDREN_SUITE "gui.resize_children"
 #define GUI_MONO_BRUSH_SUITE "gui.mono_brush"
+#define GUI_PAGES_SUITE "gui.pages"
 #define USER_MENUEX_SUITE "user.menuex"
 #define USER_MENU_LEVELS_SUITE "user.menu_levels"
 #define USER_MENU_CASCADE_SUITE "user.menu_cascade"
@@ -9662,6 +9663,13 @@ static const StatusCheck gui_mono_brush_checks[] = {
 
 #define GUI_MONO_BRUSH_CHECKS_LEN (sizeof(gui_mono_brush_checks) / sizeof(gui_mono_brush_checks[0]))
 
+static const StatusCheck gui_pages_checks[] = {
+    {"pages_control", APP_GUI_PAGES_CONTROL},
+    {"pages_face", APP_GUI_PAGES_FACE},
+};
+
+#define GUI_PAGES_CHECKS_LEN (sizeof(gui_pages_checks) / sizeof(gui_pages_checks[0]))
+
 static const StatusCheck user_menuex_checks[] = {
     {"user_menuex_loads", APP_USER_MENUEX_LOADS},
     {"user_menuex_items", APP_USER_MENUEX_ITEMS},
@@ -12010,6 +12018,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_resize_children_checks, GUI_RESIZE_CHILDREN_CHECKS_LEN);
     } else if (strcmp(name, GUI_MONO_BRUSH_SUITE) == 0) {
         run_gui_status_checks(context, gui_mono_brush_checks, GUI_MONO_BRUSH_CHECKS_LEN);
+    } else if (strcmp(name, GUI_PAGES_SUITE) == 0) {
+        run_gui_status_checks(context, gui_pages_checks, GUI_PAGES_CHECKS_LEN);
     } else if (strcmp(name, USER_MENUEX_SUITE) == 0) {
         run_gui_status_checks(context, user_menuex_checks, USER_MENUEX_CHECKS_LEN);
     } else if (strcmp(name, USER_MENU_LEVELS_SUITE) == 0) {

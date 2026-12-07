@@ -4157,6 +4157,50 @@ static void draw_placed(const GuiCall *call, uint32_t hwnd, uint32_t region, boo
 static void uncover_lowered(const GuiCall *call, const GuiWindow *window, GuiRegion *before,
                             User32Repairs *repairs);
 
+/*
+ * A child moved into what its parent still owes, under a parent that does
+ * not clip it, is erased over when that is painted: it owes that part too,
+ * its children with it, as they would had the parent been invalidated with
+ * them there. MFC 3.0's sheet moves its next page over the place the page
+ * before left: WordPad's Options pages kept only the control that owed a
+ * paint of its own (PROVISIONAL: no probe moved a child into its parent's
+ * owed paint). It is owed, not drawn: a header placed by HDM_LAYOUT is told
+ * NCPAINT at its own WM_PAINT (Q50CCC hd_make).
+ */
+static void owe_what_parent_owes(const GuiCall *call, GuiWindow *window)
+{
+    GuiWindow *parent = user32_window(window->parent);
+
+    if (parent == NULL || (parent->style & WS_CLIPCHILDREN) != 0 || !gui_update_pending(parent)) {
+        return;
+    }
+
+    /*
+     * Exactly what is owed: a child moved a little within its parent leaves
+     * it owing what it uncovered, which the child's new place never meets
+     * (Q19DRAW swp_child). A child sized too owes its own paint, and its
+     * frame is told it by region (Q31DLGX defer_three: c3, moved and sized,
+     * hears NCPAINT with one); only the client is owed here.
+     */
+    const GuiRgn *exact = user32_region(parent->update_region);
+    uint32_t count = exact != NULL ? exact->count : 1U;
+    bool owes = false;
+
+    for (uint32_t index = 0; index < count; index++) {
+        RECT part = exact != NULL ? exact->rects[index] : parent->update;
+        RECT owed = gui_rect_intersect(
+            gui_rect_offset(part, parent->client.left, parent->client.top), window->client);
+
+        if (!gui_rect_is_empty(owed)) {
+            user32_invalidate(window, owed, true, true);
+            owes = true;
+        }
+    }
+    if (owes && window->owner_tid != call->context.tid) {
+        user32_queue_changed(window->owner_tid);
+    }
+}
+
 static void make_move(const GuiCall *call, const Placement *placement, User32Repairs *repairs)
 {
     GuiWindows *windows = &user32_desktop()->windows;
@@ -4351,6 +4395,12 @@ static void make_move(const GuiCall *call, const Placement *placement, User32Rep
         if (window != NULL) {
             uncover_lowered(call, window, &shown_before, repairs);
         }
+    }
+
+    window = user32_window(hwnd);
+    if (window != NULL && window->parent != 0 && moved && !sized &&
+        (placement->flags & SWP_NOREDRAW) == 0) {
+        owe_what_parent_owes(call, window);
     }
 }
 
