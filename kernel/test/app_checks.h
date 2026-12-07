@@ -1575,6 +1575,7 @@
 #define APP_GUI_WALL_CLIPPED 0x0080
 #define APP_GUI_WALL_QUIET 0x0100
 #define APP_GUI_WALL_INI 0x0200
+#define APP_GUI_WALL_ABSENT_TILES 0x0400
 
 /* gui.metafile, one bit per check the program of metafiles in memory makes (ADR-250). */
 #define APP_GUI_META_STACK_BALANCE 0x0001

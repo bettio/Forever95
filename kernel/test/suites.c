@@ -4858,11 +4858,17 @@ static void run_gui_destroy_family_checks(const SuiteContext *context)
 static void run_gui_wallpaper_checks(const SuiteContext *context)
 {
     static const AppCheck wallpaper_checks[] = {
-        {"gui_wall_tiled", APP_GUI_WALL_TILED},     {"gui_wall_told", APP_GUI_WALL_TOLD},
-        {"gui_wall_kept", APP_GUI_WALL_KEPT},       {"gui_wall_centred", APP_GUI_WALL_CENTRED},
-        {"gui_wall_missing", APP_GUI_WALL_MISSING}, {"gui_wall_removed", APP_GUI_WALL_REMOVED},
-        {"gui_wall_painted", APP_GUI_WALL_PAINTED}, {"gui_wall_clipped", APP_GUI_WALL_CLIPPED},
-        {"gui_wall_quiet", APP_GUI_WALL_QUIET},     {"gui_wall_ini", APP_GUI_WALL_INI},
+        {"gui_wall_tiled", APP_GUI_WALL_TILED},
+        {"gui_wall_told", APP_GUI_WALL_TOLD},
+        {"gui_wall_kept", APP_GUI_WALL_KEPT},
+        {"gui_wall_centred", APP_GUI_WALL_CENTRED},
+        {"gui_wall_missing", APP_GUI_WALL_MISSING},
+        {"gui_wall_removed", APP_GUI_WALL_REMOVED},
+        {"gui_wall_painted", APP_GUI_WALL_PAINTED},
+        {"gui_wall_clipped", APP_GUI_WALL_CLIPPED},
+        {"gui_wall_quiet", APP_GUI_WALL_QUIET},
+        {"gui_wall_ini", APP_GUI_WALL_INI},
+        {"gui_wall_absent_tiles", APP_GUI_WALL_ABSENT_TILES},
     };
 
     run_volume_checks(context, wallpaper_checks,

@@ -4,3 +4,4 @@ RegCreateKeyA@12
 RegSetValueExA@24
 RegQueryValueExA@24
 RegCloseKey@4
+RegDeleteValueA@8

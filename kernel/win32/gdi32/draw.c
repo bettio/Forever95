@@ -471,7 +471,7 @@ BOOL WINAPI g32_PolylineTo(DWORD hdc, const POINT *lpPoints, LONG nCount)
 #define FLOODFILLSURFACE 1U
 
 /* The seeds a fill makes room for first, four bytes each; it makes more as it needs them. */
-#define FLOOD_SEEDS_FIRST 1024U
+#define FLOOD_SEEDS_FIRST 64U
 
 /* A pixel the walk is to start a run from. */
 typedef struct FloodSeed

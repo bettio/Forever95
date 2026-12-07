@@ -13,7 +13,8 @@
  * SPIF_SENDWININICHANGE. The screen's pixels where no window is show the
  * tiles, then the picture centred once TileWallpaper is "0", then the
  * desktop's colour once a missing file takes it away, answering FALSE with
- * ERROR_FILE_NOT_FOUND, and "" takes it away again (Q100WALL miss). The
+ * ERROR_FILE_NOT_FOUND, and "" takes it away again (Q100WALL miss); with no
+ * TileWallpaper at all, the picture tiles (Q100WALL). The
  * program's hidden window is told each change made with both flags, lParam
  * "Desktop", and none made with SPIF_SENDWININICHANGE alone (Q100WALL send);
  * the path is kept in the Desktop key and in WIN.INI's [Desktop] with the
@@ -79,6 +80,7 @@ __declspec(dllimport) unsigned long __stdcall GetProfileStringA(const char *lpAp
                                                                unsigned long nSize);
 __declspec(dllimport) long __stdcall RegCreateKeyA(void *hKey, const char *lpSubKey,
                                                   void **phkResult);
+__declspec(dllimport) long __stdcall RegDeleteValueA(void *hKey, const char *lpValueName);
 __declspec(dllimport) long __stdcall RegSetValueExA(void *hKey, const char *lpValueName,
                                                    unsigned long Reserved, unsigned long dwType,
                                                    const unsigned char *lpData,
@@ -209,12 +211,17 @@ static int write_wall(void)
     return written == sizeof(wall);
 }
 
+/* TileWallpaper set to @p tiled, or taken away for NULL. */
 static void tile(const char *tiled)
 {
     void *key;
 
     if (RegCreateKeyA(HKEY_CURRENT_USER, "Control Panel\\Desktop", &key) == 0) {
-        RegSetValueExA(key, "TileWallpaper", 0, REG_SZ, (const unsigned char *) tiled, 2);
+        if (tiled != 0) {
+            RegSetValueExA(key, "TileWallpaper", 0, REG_SZ, (const unsigned char *) tiled, 2);
+        } else {
+            RegDeleteValueA(key, "TileWallpaper");
+        }
         RegCloseKey(key);
     }
 }
@@ -369,6 +376,11 @@ void mainCRTStartup(void)
     }
     if (set("") && GetPixel(screen, 318, 239) == TEAL && kept("")) {
         checks |= APP_GUI_WALL_REMOVED;
+    }
+    tile(0);
+    if (set(PATH) && GetPixel(screen, 0, 0) == BLUE && GetPixel(screen, 1, 0) == RED &&
+        GetPixel(screen, 8, 2) == BLUE) {
+        checks |= APP_GUI_WALL_ABSENT_TILES;
     }
 
     ReleaseDC(0, screen);

@@ -14687,6 +14687,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_wall_clipped PASS"
             "CHECK: gui_wall_quiet PASS"
             "CHECK: gui_wall_ini PASS"
+            "CHECK: gui_wall_absent_tiles PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT
