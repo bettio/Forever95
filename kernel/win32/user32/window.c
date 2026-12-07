@@ -4025,6 +4025,26 @@ static void ask_raise(const GuiCall *call, Placement *placement)
         window != NULL && gui_window_depth(windows, window) != 0 && below_shown(window);
 }
 
+/* Whether anything is under a window: a top-level one below it, or a sibling below a child. */
+static bool anything_below(GuiWindows *windows, const GuiWindow *window)
+{
+    const GuiWindow *parent = gui_window_parent(windows, window);
+
+    if (parent == NULL) {
+        return gui_window_at_depth(windows, gui_window_depth(windows, window) + 1) != NULL;
+    }
+    for (uint32_t depth = 0;; depth++) {
+        const GuiWindow *child = gui_window_child_at(windows, parent, depth);
+
+        if (child == NULL) {
+            return false;
+        }
+        if (child == window) {
+            return gui_window_child_at(windows, parent, depth + 1) != NULL;
+        }
+    }
+}
+
 /* A window put under the others, unless it is there already (Q31DLGX, small_switch_n). */
 static void ask_lower(const GuiCall *call, Placement *placement)
 {
@@ -4036,8 +4056,7 @@ static void ask_lower(const GuiCall *call, Placement *placement)
 
     const GuiWindow *window = user32_window(placement->hwnd);
 
-    placement->live = window != NULL &&
-                      gui_window_at_depth(windows, gui_window_depth(windows, window) + 1) != NULL;
+    placement->live = window != NULL && anything_below(windows, window);
 }
 
 static void ask_placed(const GuiCall *call, Placement *placement)
@@ -4661,14 +4680,16 @@ static void place_window_told(const GuiCall *call, uint32_t hwnd, RECT placed, u
 /*
  * What SetWindowPos makes of its arguments: a show, a hide, a raise or a
  * lowering with no other change, or a move. Only the top of the order, and
- * its bottom for a top-level window that does not move, are known as places
- * to put a window: any other hWndInsertAfter leaves the order alone
- * (PROVISIONAL).
+ * its bottom for a window that does not move, are known as places to put a
+ * window: any other hWndInsertAfter leaves the order alone (PROVISIONAL). A
+ * child goes to the bottom of its siblings as a top-level window does: MFC
+ * puts WordPad's view there, under the ruler that overlaps it, whose bottom
+ * then covers the view's top edge (run 12's WordPad shots).
  */
 static bool placement_of(const GuiWindow *window, DWORD hWndInsertAfter, LONG X, LONG Y, LONG cx,
                          LONG cy, DWORD uFlags, Placement *out)
 {
-    bool bottom = hWndInsertAfter == HWND_BOTTOM && window->parent == 0 &&
+    bool bottom = hWndInsertAfter == HWND_BOTTOM &&
                   (uFlags & (SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER)) == (SWP_NOMOVE | SWP_NOSIZE);
     uint32_t flags = hWndInsertAfter == HWND_TOP || bottom ? uFlags : uFlags | SWP_NOZORDER;
     const GuiWindow *parent = gui_window_parent(&user32_desktop()->windows, window);

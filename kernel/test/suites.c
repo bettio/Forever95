@@ -426,6 +426,7 @@
 #define GUI_LOOP_FILTERS_SUITE "gui.loop_filters"
 #define GUI_BOX_INIT_SUITE "gui.box_init"
 #define GUI_DIALOG_FOCUS_SUITE "gui.dialog_focus"
+#define GUI_CHILD_ORDER_SUITE "gui.child_order"
 #define GUI_CONTROL_MESSAGES_SUITE "gui.control_messages"
 #define GUI_MENU_TIMERS_SUITE "gui.menu_timers"
 #define GUI_RESIZE_CHILDREN_SUITE "gui.resize_children"
@@ -9541,6 +9542,15 @@ static const StatusCheck gui_dialog_focus_checks[] = {
 #define GUI_DIALOG_FOCUS_CHECKS_LEN                                                                \
     (sizeof(gui_dialog_focus_checks) / sizeof(gui_dialog_focus_checks[0]))
 
+static const StatusCheck gui_child_order_checks[] = {
+    {"gui_child_order_made", APP_GUI_CHILD_ORDER_MADE},
+    {"gui_child_order_lowered", APP_GUI_CHILD_ORDER_LOWERED},
+    {"gui_child_order_shown", APP_GUI_CHILD_ORDER_SHOWN},
+};
+
+#define GUI_CHILD_ORDER_CHECKS_LEN                                                                 \
+    (sizeof(gui_child_order_checks) / sizeof(gui_child_order_checks[0]))
+
 static const StatusCheck gui_control_messages_checks[] = {
     {"gui_ctlmsg_format_query", APP_GUI_CTLMSG_FORMAT_QUERY},
     {"gui_ctlmsg_format_other", APP_GUI_CTLMSG_FORMAT_OTHER},
@@ -11966,6 +11976,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_box_init_checks, GUI_BOX_INIT_CHECKS_LEN);
     } else if (strcmp(name, GUI_DIALOG_FOCUS_SUITE) == 0) {
         run_gui_status_checks(context, gui_dialog_focus_checks, GUI_DIALOG_FOCUS_CHECKS_LEN);
+    } else if (strcmp(name, GUI_CHILD_ORDER_SUITE) == 0) {
+        run_gui_status_checks(context, gui_child_order_checks, GUI_CHILD_ORDER_CHECKS_LEN);
     } else if (strcmp(name, GUI_CONTROL_MESSAGES_SUITE) == 0) {
         run_gui_status_checks(context, gui_control_messages_checks,
                               GUI_CONTROL_MESSAGES_CHECKS_LEN);

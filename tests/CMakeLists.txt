@@ -12414,6 +12414,32 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A child put at the bottom of its siblings by SetWindowPos(HWND_BOTTOM), as
+    # MFC puts WordPad's view under the ruler that overlaps it.
+    forever95_build_pe_fixture(
+        NAME app_gui_child_order
+        SOURCE app_gui_child_order.c
+        DEF kernel32_gui_child_order.def
+        LIBRARIES user32_gui_child_order.def gdi32_gui_child_order.def
+        PROFILE minimal
+        OUT_VARIABLE gui_child_order_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.child_order
+        APP "${gui_child_order_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "APP: entered"
+            "CHECK: gui_child_order_made PASS"
+            "CHECK: gui_child_order_lowered PASS"
+            "CHECK: gui_child_order_shown PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Our OLE DLLs in ring 3 (ADR-251), on GUI kernels only: OLE32 imports USER32.
     forever95_build_pe_fixture(
         NAME app_ole_init

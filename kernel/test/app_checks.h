@@ -1678,6 +1678,11 @@
 #define APP_GUI_DIALOG_FOCUS_TOLD 0x0008
 #define APP_GUI_DIALOG_FOCUS_MODELESS 0x0010
 
+/* gui.child_order: a child put at the bottom of its siblings (run 12's WordPad shots). */
+#define APP_GUI_CHILD_ORDER_MADE 0x0001
+#define APP_GUI_CHILD_ORDER_LOWERED 0x0002
+#define APP_GUI_CHILD_ORDER_SHOWN 0x0004
+
 /* gui.control_messages, one bit per check the common-control program makes (C2, Q48CCA). */
 #define APP_GUI_CTLMSG_FORMAT_QUERY 0x0001
 #define APP_GUI_CTLMSG_FORMAT_OTHER 0x0002
