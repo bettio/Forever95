@@ -34,7 +34,9 @@
  *   /boxes  the boxes that only answer: printing's three, Help Topics,
  *           About, and Set As Wallpaper before the picture is saved;
  *   /wallpaper a small picture saved and set as the desktop's wallpaper,
- *           tiled then centred, read on the desktop and in the registry.
+ *           tiled then centred, read on the desktop and in the registry;
+ *   /big    a 1024x768 picture selected and copied whole, its DIB read from
+ *           the clipboard.
  * The pixels are Paint's, drawn by our GDI: each check reads a pixel well
  * inside a shape, or exactly on its edge where run 12's pictures of Paint
  * place one: a rectangle or an ellipse runs from the press to one short of
@@ -111,6 +113,9 @@ __declspec(dllimport) int __stdcall GetExitCodeProcess(void *hProcess, unsigned 
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
+__declspec(dllimport) void *__stdcall GlobalLock(void *hMem);
+__declspec(dllimport) int __stdcall GlobalUnlock(void *hMem);
+__declspec(dllimport) unsigned long __stdcall GlobalSize(void *hMem);
 __declspec(dllimport) const char *__stdcall GetCommandLineA(void);
 __declspec(dllimport) void *__stdcall CreateFileA(const char *lpFileName,
                                                   unsigned long dwDesiredAccess,
@@ -147,6 +152,9 @@ __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned
                                                  unsigned long dy, unsigned long dwData,
                                                  unsigned long dwExtraInfo);
 __declspec(dllimport) int __stdcall IsClipboardFormatAvailable(unsigned int format);
+__declspec(dllimport) int __stdcall OpenClipboard(void *hWndNewOwner);
+__declspec(dllimport) int __stdcall CloseClipboard(void);
+__declspec(dllimport) void *__stdcall GetClipboardData(unsigned int uFormat);
 __declspec(dllimport) long __stdcall RegOpenKeyExA(void *hKey, const char *lpSubKey,
                                                   unsigned long ulOptions, unsigned long samDesired,
                                                   void **phkResult);
@@ -918,6 +926,42 @@ static int picture_copied(void)
 
     do {
         if (IsClipboardFormatAvailable(CF_DIB) || IsClipboardFormatAvailable(CF_BITMAP)) {
+            return 1;
+        }
+        pump(100);
+    } while (GetTickCount() - start < WAIT_MS);
+
+    return 0;
+}
+
+/*
+ * Until the clipboard holds a DIB @p width by @p height, all its bytes there:
+ * one bigger than the screen needs as much room as Windows 95's clipboard
+ * gave (run 12's Q100CLIP big).
+ */
+static int clipboard_holds_dib(long width, long height)
+{
+    unsigned long start = GetTickCount();
+
+    do {
+        void *block;
+        const unsigned char *bytes;
+        int held = 0;
+
+        if (OpenClipboard(0)) {
+            block = GetClipboardData(CF_DIB);
+            bytes = block != 0 ? GlobalLock(block) : 0;
+            if (bytes != 0) {
+                unsigned long bits = (unsigned long) (bytes[14] | (bytes[15] << 8));
+                unsigned long stride = (((unsigned long) width * bits + 31UL) / 32UL) * 4UL;
+
+                held = (long) little(bytes + 4) == width && (long) little(bytes + 8) == height &&
+                       GlobalSize(block) >= little(bytes) + stride * (unsigned long) height;
+                (void) GlobalUnlock(block);
+            }
+            (void) CloseClipboard();
+        }
+        if (held) {
             return 1;
         }
         pump(100);
@@ -1728,6 +1772,22 @@ static int asked_for(const char *word)
     return 0;
 }
 
+/*
+ * A picture bigger than the screen copied whole: its 1024x768 DIB on the
+ * clipboard, beside the OLE stream Paint grows past a megabyte to make it.
+ */
+static void use_big(void)
+{
+    if (paint_box(ID_IMAGE_ATTRIBUTES, "Attributes", ATTRIBUTES_WIDTH, "1024", ATTRIBUTES_HEIGHT,
+                  "768")) {
+        done(ID_EDIT_SELECT_ALL);
+        done(ID_EDIT_COPY);
+        if (clipboard_holds_dib(1024, 768)) {
+            checks |= APP_MSPAINT_BIG_COPIED;
+        }
+    }
+}
+
 void mainCRTStartup(void)
 {
     static char command_line[] = "\"C:\\Program Files\\Accessories\\MSPAINT.EXE\"";
@@ -1766,6 +1826,8 @@ void mainCRTStartup(void)
             use_boxes();
         } else if (asked_for("/wallpaper")) {
             use_wallpaper();
+        } else if (asked_for("/big")) {
+            use_big();
         }
         settle();
         (void) PostMessageA(paint, WM_CLOSE, 0, 0);

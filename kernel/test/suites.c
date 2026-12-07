@@ -255,6 +255,7 @@
 #define GUI_MSPAINT_IMAGE_SUITE "gui.mspaint_image"
 #define GUI_MSPAINT_BOXES_SUITE "gui.mspaint_boxes"
 #define GUI_MSPAINT_WALLPAPER_SUITE "gui.mspaint_wallpaper"
+#define GUI_MSPAINT_BIG_SUITE "gui.mspaint_big"
 #define GUI_DESTROY_FAMILY_SUITE "gui.destroy_family"
 #define GUI_PLACEMENT_SUITE "gui.placement"
 #define GUI_DIB_RLE_SUITE "gui.dib_rle"
@@ -3546,6 +3547,7 @@ static void run_global_checks(const SuiteContext *context)
         {"global_realloc", APP_GLOBAL_REALLOC},   {"global_discarded", APP_GLOBAL_DISCARDED},
         {"global_refusals", APP_GLOBAL_REFUSALS}, {"global_local", APP_GLOBAL_LOCAL},
         {"global_compact", APP_GLOBAL_COMPACT},   {"stack_balance", APP_GLOBAL_STACK_BALANCE},
+        {"global_grown", APP_GLOBAL_GROWN},
     };
 
     run_self_checking_application(context, global_checks,
@@ -5091,6 +5093,18 @@ static void run_gui_mspaint_view_checks(const SuiteContext *context)
         {"view_thumbnail", APP_MSPAINT_VIEW_THUMBNAIL},
         {"view_bitmap", APP_MSPAINT_VIEW_BITMAP},
         {"view_zoom", APP_MSPAINT_VIEW_ZOOM},
+        {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
+    };
+
+    run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),
+                      2, false);
+}
+
+static void run_gui_mspaint_big_checks(const SuiteContext *context)
+{
+    static const AppCheck mspaint_checks[] = {
+        {"mspaint_started", APP_MSPAINT_USE_STARTED},
+        {"big_copied", APP_MSPAINT_BIG_COPIED},
         {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
     };
 
@@ -11667,6 +11681,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_mspaint_image_checks(context);
     } else if (strcmp(name, GUI_MSPAINT_BOXES_SUITE) == 0) {
         run_gui_mspaint_boxes_checks(context);
+    } else if (strcmp(name, GUI_MSPAINT_BIG_SUITE) == 0) {
+        run_gui_mspaint_big_checks(context);
     } else if (strcmp(name, GUI_MSPAINT_WALLPAPER_SUITE) == 0) {
         run_gui_mspaint_wallpaper_checks(context);
     } else if (strcmp(name, GUI_DESTROY_FAMILY_SUITE) == 0) {

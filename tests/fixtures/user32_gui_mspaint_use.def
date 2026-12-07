@@ -16,3 +16,6 @@ keybd_event@16
 IsClipboardFormatAvailable@4
 GetDC@4
 ReleaseDC@8
+OpenClipboard@4
+CloseClipboard@0
+GetClipboardData@4

@@ -369,6 +369,37 @@ static void test_destroy(void)
     host_expect_u32("none left", heap.segments_len, 0);
 }
 
+/*
+ * A block that outgrows its segment moves to a new one, and the segment it
+ * leaves, empty, goes back: moved twice, it is still the one segment past the
+ * first, its bytes with it.
+ */
+static void test_grown_by_moving(void)
+{
+    uint32_t address = 0;
+    uint32_t moved = 0;
+    uint32_t marker = 0x5A5A1234U;
+    uint32_t read = 0;
+
+    reset(0x10000);
+    host_expect_u32("a block past the first segment", heap_alloc(&heap, 1536U * 1024U, 0, &address),
+                    HeapOk);
+    host_expect_u32("in a second segment", heap.segments_len, 2);
+    host_expect("marked", window_write(NULL, address, &marker, sizeof(marker)));
+    host_expect_u32("grown", heap_realloc(&heap, address, 2560U * 1024U, 0, &moved), HeapOk);
+    host_expect("by moving", moved != address);
+    host_expect_u32("the segment it left given back", window.releases, 1);
+    host_expect_u32("still two segments", heap.segments_len, 2);
+    host_expect("its bytes with it",
+                window_read(NULL, moved, &read, sizeof(read)) && read == marker);
+    host_expect_u32("grown again", heap_realloc(&heap, moved, 3584U * 1024U, 0, &address), HeapOk);
+    host_expect_u32("that one given back too", window.releases, 2);
+    host_expect_u32("two again", heap.segments_len, 2);
+    host_expect_u32("freed", heap_free(&heap, address), HeapOk);
+    host_expect_u32("its own segment given back", window.releases, 3);
+    host_expect_u32("the first stays", heap.segments_len, 1);
+}
+
 static void test_corruption(void)
 {
     reset(0x110000);
@@ -491,6 +522,7 @@ void test_heap(void)
     test_segments();
     test_bounded();
     test_destroy();
+    test_grown_by_moving();
     test_corruption();
     test_tail();
     test_fuzz();

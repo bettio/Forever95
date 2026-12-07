@@ -5065,6 +5065,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: global_refusals PASS"
             "CHECK: global_local PASS"
             "CHECK: global_compact PASS"
+            "CHECK: global_grown PASS"
             "CHECK: stack_balance PASS"
             "CHECK: via_syscall_gate PASS"
             "CHECK: space_destroyed PASS"
@@ -8004,6 +8005,36 @@ if(FOREVER95_GUI)
                 "CHECK: view_thumbnail PASS"
                 "CHECK: view_bitmap PASS"
                 "CHECK: view_zoom PASS"
+                "CHECK: mspaint_closed PASS"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "DLL_STUB:"
+                "K32_UNIMPLEMENTED:"
+                "FAIL_REASON:"
+                "PANIC:"
+                "USER_EXCEPTION:")
+        # A 1024x768 picture copied whole (ADR-249's amendment): the clipboard
+        # takes its DIB in frames of its own, and the heap the OLE stream Paint
+        # grows past a megabyte. With 64 MB Paint runs short before then: every
+        # bitmap keeps a 32-bit picture beside Paint's section.
+        forever95_add_qemu_test(
+            NAME gui.mspaint_big
+            APP "${gui_mspaint_use_fixture}"
+            ARGS "/big"
+            SYSTEM c_drive
+            LIBRARIES "${mspaint_disk}"
+            MEMORY 128
+            TIMEOUT 300
+            LABELS "gui;mspaint;ole;local;component"
+            EXPECT
+                "TEST_BEGIN: gui.mspaint_big"
+                "CHECK: mspaint_started PASS"
+                "CHECK: big_copied PASS"
                 "CHECK: mspaint_closed PASS"
                 "CHECK: volume_after_run PASS"
                 "CHECK: files_closed PASS"

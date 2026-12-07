@@ -394,6 +394,27 @@ heap_error_t heap_alloc(Heap *heap, uint32_t size, uint32_t flags, uint32_t *add
     return HeapOk;
 }
 
+/*
+ * A segment past the first that freeing has left with nothing in it goes
+ * back, its reservation and its pages: a block that grows by moving would
+ * otherwise leave one behind at every move, until the heap could take no
+ * more. Paint's copy of a 1024x768 picture grows an OLE stream past a
+ * megabyte a few kilobytes at a time.
+ */
+static void give_back_if_empty(Heap *heap, HeapSegment *segment)
+{
+    uint32_t index = (uint32_t) (segment - heap->segments);
+
+    if (index == 0 || segment->top != segment->first) {
+        return;
+    }
+    heap->memory.release(heap->memory.context, segment->base);
+    for (; index + 1U < heap->segments_len; index++) {
+        heap->segments[index] = heap->segments[index + 1U];
+    }
+    heap->segments_len--;
+}
+
 heap_error_t heap_free(Heap *heap, uint32_t address)
 {
     HeapSegment *segment;
@@ -416,6 +437,7 @@ heap_error_t heap_free(Heap *heap, uint32_t address)
     if (merge_following(heap, segment, block + length, &end) == HeapOk && end == segment->top) {
         segment->top = block;
     }
+    give_back_if_empty(heap, segment);
 
     return HeapOk;
 }

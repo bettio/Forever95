@@ -286,6 +286,9 @@
 #define APP_MSPAINT_WALLPAPER_KEPT 0x0008
 #define APP_MSPAINT_WALLPAPER_CENTRED 0x0010
 
+/* The big role: a 1024x768 picture copied whole. */
+#define APP_MSPAINT_BIG_COPIED 0x0004
+
 /* gui.destroy_family: a child destroyed from its parent's WM_DESTROY. */
 #define APP_GUI_FAMILY_INSIDE 0x0001
 #define APP_GUI_FAMILY_ORDER 0x0002
@@ -545,6 +548,7 @@
 #define APP_GLOBAL_LOCAL 0x0020
 #define APP_GLOBAL_COMPACT 0x0040
 #define APP_GLOBAL_STACK_BALANCE 0x0080
+#define APP_GLOBAL_GROWN 0x0100
 
 /*
  * process.isolation, one bit per check each of the two TG15 programs makes

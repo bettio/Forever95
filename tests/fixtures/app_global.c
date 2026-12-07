@@ -70,6 +70,8 @@ __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 
 #define SENTINEL 0xDEAD0017UL
 
+#define GROWN_SIZE (4UL * 1024UL * 1024UL)
+
 static unsigned long checks;
 
 static int stack_balanced = 1;
@@ -318,6 +320,47 @@ static int check_local(void)
            error_since() == SENTINEL;
 }
 
+/*
+ * A moveable block grown 4 KB at a time to 4 MB, as OLE's memory streams
+ * grow, its first byte kept through every move and its last written each
+ * time: the moves must not use up the heap (Paint's copy of a 1024x768
+ * picture).
+ */
+static int check_grown(void)
+{
+    void *block = GlobalAlloc(GMEM_MOVEABLE, 4096);
+    unsigned long size = 4096;
+    unsigned char *bytes = block != 0 ? GlobalLock(block) : 0;
+    int kept = bytes != 0;
+
+    if (kept) {
+        bytes[0] = 0x5A;
+        (void) GlobalUnlock(block);
+    }
+    while (kept && size < GROWN_SIZE) {
+        void *grown = GlobalReAlloc(block, size + 4096, GMEM_MOVEABLE);
+
+        if (grown == 0) {
+            kept = 0;
+            break;
+        }
+        block = grown;
+        size += 4096;
+        bytes = GlobalLock(block);
+        kept = bytes != 0 && bytes[0] == 0x5A;
+        if (kept) {
+            bytes[size - 1] = (unsigned char) (size >> 12);
+            (void) GlobalUnlock(block);
+        }
+    }
+    kept = kept && GlobalSize(block) == GROWN_SIZE;
+    if (block != 0) {
+        (void) GlobalFree(block);
+    }
+
+    return kept;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long compact;
@@ -341,6 +384,9 @@ void mainCRTStartup(void)
     }
     if (check_local()) {
         checks |= APP_GLOBAL_LOCAL;
+    }
+    if (check_grown()) {
+        checks |= APP_GLOBAL_GROWN;
     }
     CALL(compact = GlobalCompact(0));
     if (compact == 0 && GlobalCompact(0xFFFFFFFFUL) == 0) {
