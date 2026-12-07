@@ -23,8 +23,8 @@ extern "C" {
  * when asked for, as Windows 95 synthesized them. CF_UNICODETEXT was not
  * offered there, and is not here.
  *
- * Every other format is kept as bytes, in a store the window system takes at
- * boot, in the order it was put there, after the text's (ADR-249): a block's
+ * Every other format is kept as bytes, in memory the window system takes as
+ * they come, in the order it was put there, after the text's (ADR-249): a block's
  * bytes as they were, a bitmap as the packed DIB of its pixels, a palette as
  * its LOGPALETTE. A packed DIB is both CF_DIB and CF_BITMAP, so either one
  * offers the other after the formats put there (PROVISIONAL: Q100CLIP).
@@ -43,20 +43,37 @@ extern "C" {
 #define GUI_CF_LOCALE 16U
 #define GUI_CF_ENHMETAFILE 14U
 
-/* How many formats besides the text it holds at once (PROVISIONAL). */
-#define GUI_CLIPBOARD_FORMATS 16U
+/*
+ * How many formats besides the text it holds at once: Windows 95 held 40
+ * with no sign of a cap (run 12's Q100CLIP many).
+ */
+#define GUI_CLIPBOARD_FORMATS 64U
 
 typedef struct GuiClipboardFormat
 {
     uint32_t format;
-    uint32_t offset;
+    uint8_t *bytes;
     uint32_t length;
+    /* What was taken for the bytes, given back with them. */
+    uint32_t room;
 } GuiClipboardFormat;
+
+/*
+ * Where the formats' bytes go: memory the window system takes for each as it
+ * is put there, and that the clipboard gives back once it is replaced or
+ * emptied, so that it holds as much as there is memory for, as Windows 95's
+ * did (run 12's Q100CLIP big).
+ */
+typedef struct GuiClipboardMemory
+{
+    /* Room for @p size bytes, or NULL when there is none. */
+    uint8_t *(*take)(void *context, uint32_t size);
+    void (*give)(void *context, uint8_t *bytes, uint32_t size);
+    void *context;
+} GuiClipboardMemory;
 
 /* The locale a synthesized CF_LOCALE names: U.S. English, the only one. */
 #define GUI_CLIPBOARD_LOCALE 0x0409U
-
-#define GUI_CLIPBOARD_TEXT_SIZE 0x10000U
 
 typedef struct GuiClipboard
 {
@@ -69,35 +86,51 @@ typedef struct GuiClipboard
     uint32_t length;
     /* Changes whenever the data does, so a block handed out can be known stale. */
     uint32_t generation;
-    char text[GUI_CLIPBOARD_TEXT_SIZE];
-    /* The other formats, in the order they were put there, their bytes in the store. */
+    /* The text's room, taken by the window system at boot, a NUL kept at its end. */
+    char *text;
+    uint32_t text_size;
+    /* The other formats, in the order they were put there. */
     GuiClipboardFormat formats[GUI_CLIPBOARD_FORMATS];
     uint32_t format_count;
-    uint8_t *store;
-    uint32_t store_size;
-    uint32_t store_used;
+    GuiClipboardMemory memory;
+    /* The bytes taken for a format being put there, until it is ended or abandoned. */
+    uint8_t *pending;
+    uint32_t pending_room;
 } GuiClipboard;
 
 void gui_clipboard_init(GuiClipboard *clipboard);
 
-/** @brief Where the formats' bytes go, taken by the window system at boot */
-void gui_clipboard_set_store(GuiClipboard *clipboard, uint8_t *store, uint32_t size);
+/** @brief Where the formats' bytes are taken from and given back to */
+void gui_clipboard_set_memory(GuiClipboard *clipboard, const GuiClipboardMemory *memory);
+
+/** @brief Where the text goes, taken by the window system at boot; with none, text is refused */
+void gui_clipboard_set_text_room(GuiClipboard *clipboard, char *room, uint32_t size);
 
 /**
- * @brief Where the opener writes a format's @p length bytes, which
- *        gui_clipboard_end_bytes then takes; it replaces the format's old ones
+ * @brief Where the opener writes a format's @p length bytes, taken for them,
+ *        which gui_clipboard_end_bytes then keeps in place of the format's old
+ *        ones, or gui_clipboard_abandon_bytes gives back
  *
- * @return NULL unless the thread has it open and they fit
+ * @return NULL unless the thread has it open and the memory is there
  */
 uint8_t *gui_clipboard_begin_bytes(GuiClipboard *clipboard, uint32_t pid, uint32_t tid,
                                    uint32_t format, uint32_t length);
 
-/** @brief Takes the bytes gui_clipboard_begin_bytes gave a place to */
+/** @brief Keeps the bytes gui_clipboard_begin_bytes gave a place to */
 void gui_clipboard_end_bytes(GuiClipboard *clipboard, uint32_t format, uint32_t length);
 
+/** @brief Gives back the place gui_clipboard_begin_bytes gave, nothing written there kept */
+void gui_clipboard_abandon_bytes(GuiClipboard *clipboard);
+
 /**
- * @brief A format's bytes in the store, a synthesized one's included (CF_DIB
- *        from CF_BITMAP's and back), or NULL when it is not held
+ * @brief Gives back every format's memory and drops the formats, as an
+ *        emptying would but for no opener: what the system holds, let go
+ */
+void gui_clipboard_release(GuiClipboard *clipboard);
+
+/**
+ * @brief A format's bytes, a synthesized one's included (CF_DIB from
+ *        CF_BITMAP's and back), or NULL when it is not held
  */
 const uint8_t *gui_clipboard_bytes(const GuiClipboard *clipboard, uint32_t format,
                                    uint32_t *length_out);

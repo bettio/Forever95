@@ -11,7 +11,8 @@
  * emptying. Then what Q22 could not show: one opener at a time, and the data
  * outliving its owner and an opener whose process ended; and the formats kept
  * as bytes (ADR-249): their order after the text's, a packed DIB offered as
- * its twin, a format put twice, a store that is full, and an emptying.
+ * its twin, a format put twice, memory that runs out, and an emptying and a
+ * release that give every byte back.
  */
 
 #include "host_test.h"
@@ -25,6 +26,7 @@
 #define OTHER 0x28AU
 
 static GuiClipboard clipboard;
+static char text_room[256];
 
 static void put(uint32_t pid, uint32_t tid, const char *text, uint32_t length)
 {
@@ -43,6 +45,7 @@ static void test_copy(void)
     char out[32];
 
     gui_clipboard_init(&clipboard);
+    gui_clipboard_set_text_room(&clipboard, text_room, sizeof(text_room));
     host_expect_u32("nothing offered at first", gui_clipboard_count(&clipboard), 0);
     host_expect_u32("no first format", gui_clipboard_next_format(&clipboard, 0), 0);
 
@@ -106,6 +109,7 @@ static void test_openers(void)
     char out[8];
 
     gui_clipboard_init(&clipboard);
+    gui_clipboard_set_text_room(&clipboard, text_room, sizeof(text_room));
     host_expect("one thread opens it", gui_clipboard_open(&clipboard, BOX, 1, 1));
     host_expect("the same thread again", gui_clipboard_open(&clipboard, BOX, 1, 1));
     host_expect("another thread may not", !gui_clipboard_open(&clipboard, OTHER, 2, 3));
@@ -145,7 +149,56 @@ static void test_openers(void)
 
 #define PRIVATE_FORMAT 0xC123U
 
-static uint8_t store[64];
+/*
+ * The window system's memory as the clipboard takes and gives it: a place of
+ * 64 bytes for each of four formats, and 64 bytes to share among them.
+ */
+#define ROOM_PLACES 4U
+#define ROOM_BUDGET 64U
+
+static uint8_t places[ROOM_PLACES][64];
+static bool places_taken[ROOM_PLACES];
+static uint32_t budget;
+
+static uint8_t *take_room(void *context, uint32_t size)
+{
+    (void) context;
+    if (size > budget || size > sizeof(places[0])) {
+        return NULL;
+    }
+    for (uint32_t index = 0; index < ROOM_PLACES; index++) {
+        if (!places_taken[index]) {
+            places_taken[index] = true;
+            budget -= size;
+            return places[index];
+        }
+    }
+
+    return NULL;
+}
+
+static void give_room(void *context, uint8_t *bytes, uint32_t size)
+{
+    (void) context;
+    for (uint32_t index = 0; index < ROOM_PLACES; index++) {
+        if (places[index] == bytes && places_taken[index]) {
+            places_taken[index] = false;
+            budget += size;
+        }
+    }
+}
+
+static uint32_t places_held(void)
+{
+    uint32_t held = 0;
+
+    for (uint32_t index = 0; index < ROOM_PLACES; index++) {
+        held += places_taken[index] ? 1U : 0U;
+    }
+
+    return held;
+}
+
 static const char filler[60];
 
 static bool put_bytes(uint32_t format, const char *bytes, uint32_t length)
@@ -167,8 +220,12 @@ static void test_bytes(void)
     uint32_t length = 0;
     char out[8];
 
+    GuiClipboardMemory memory = {take_room, give_room, NULL};
+
+    budget = ROOM_BUDGET;
     gui_clipboard_init(&clipboard);
-    gui_clipboard_set_store(&clipboard, store, sizeof(store));
+    gui_clipboard_set_text_room(&clipboard, text_room, sizeof(text_room));
+    gui_clipboard_set_memory(&clipboard, &memory);
     host_expect("not open: no place", gui_clipboard_begin_bytes(&clipboard, 1, 1, 8, 4) == NULL);
     host_expect("opened", gui_clipboard_open(&clipboard, BOX, 1, 1));
     host_expect("emptied", gui_clipboard_empty(&clipboard, 1, 1, &old));
@@ -201,19 +258,57 @@ static void test_bytes(void)
                     PRIVATE_FORMAT);
     host_expect("the new bytes",
                 gui_clipboard_bytes(&clipboard, PRIVATE_FORMAT, &length) != NULL && length == 4);
-    host_expect("a block that does not fit", !put_bytes(GUI_CF_PALETTE, filler, sizeof(filler)));
+    host_expect_u32("the old bytes given back", places_held(), 2);
+    host_expect("a block there is no memory for",
+                !put_bytes(GUI_CF_PALETTE, filler, sizeof(filler)));
     host_expect("nothing put", !gui_clipboard_available(&clipboard, GUI_CF_PALETTE));
+    host_expect("begun, then abandoned",
+                gui_clipboard_begin_bytes(&clipboard, 1, 1, GUI_CF_PALETTE, 8) != NULL);
+    gui_clipboard_abandon_bytes(&clipboard);
+    host_expect_u32("its place given back", places_held(), 2);
 
     uint32_t generation = clipboard.generation;
 
     host_expect("emptied again", gui_clipboard_empty(&clipboard, 1, 1, &old));
     host_expect_u32("nothing offered", gui_clipboard_count(&clipboard), 0);
     host_expect("a new generation", clipboard.generation != generation);
-    host_expect("the store is free again", put_bytes(GUI_CF_PALETTE, filler, sizeof(filler)));
+    host_expect_u32("every place given back", places_held(), 0);
+    host_expect_u32("all the memory", budget, ROOM_BUDGET);
+    host_expect("room again", put_bytes(GUI_CF_PALETTE, filler, sizeof(filler)));
     host_expect("a bitmap", put_bytes(GUI_CF_BITMAP, "bm", 2));
     host_expect_u32("its DIB offered after it",
                     gui_clipboard_next_format(&clipboard, GUI_CF_BITMAP), GUI_CF_DIB);
     host_expect_u32("and nothing after that", gui_clipboard_next_format(&clipboard, GUI_CF_DIB), 0);
+
+    generation = clipboard.generation;
+    gui_clipboard_release(&clipboard);
+    host_expect_u32("released: nothing offered", gui_clipboard_count(&clipboard), 0);
+    host_expect_u32("released: every place given back", places_held(), 0);
+    host_expect_u32("released: all the memory", budget, ROOM_BUDGET);
+    host_expect("released: a new generation", clipboard.generation != generation);
+}
+
+/* The text's room, taken at boot: none refuses text, and text past it is cut to fit. */
+static void test_text_room(void)
+{
+    uint32_t old = 0;
+    char *room;
+
+    gui_clipboard_init(&clipboard);
+    host_expect("opened", gui_clipboard_open(&clipboard, BOX, 1, 1));
+    host_expect("with no room, nowhere to write",
+                gui_clipboard_begin_text(&clipboard, 1, 1) == NULL);
+    host_expect("closed", gui_clipboard_close(&clipboard, 1, 1));
+
+    gui_clipboard_set_text_room(&clipboard, text_room, sizeof(text_room));
+    host_expect("opened again", gui_clipboard_open(&clipboard, BOX, 1, 1));
+    host_expect("emptied", gui_clipboard_empty(&clipboard, 1, 1, &old));
+    room = gui_clipboard_begin_text(&clipboard, 1, 1);
+    host_expect("the room to write in", room == text_room);
+    memset(text_room, 'x', sizeof(text_room));
+    gui_clipboard_end_text(&clipboard, sizeof(text_room) + 10);
+    host_expect_u32("cut to the room, its NUL kept", clipboard.length, sizeof(text_room) - 1);
+    host_expect("ended there", text_room[sizeof(text_room) - 1] == '\0');
 }
 
 void test_gui_clipboard(void)
@@ -222,4 +317,5 @@ void test_gui_clipboard(void)
     test_own_text();
     test_openers();
     test_bytes();
+    test_text_room();
 }

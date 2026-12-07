@@ -24,11 +24,17 @@ void gui_clipboard_init(GuiClipboard *clipboard)
     memset(clipboard, 0, sizeof(*clipboard));
 }
 
-void gui_clipboard_set_store(GuiClipboard *clipboard, uint8_t *store, uint32_t size)
+void gui_clipboard_set_memory(GuiClipboard *clipboard, const GuiClipboardMemory *memory)
 {
-    clipboard->store = store;
-    clipboard->store_size = size;
-    clipboard->store_used = 0;
+    clipboard->memory = *memory;
+}
+
+void gui_clipboard_set_text_room(GuiClipboard *clipboard, char *room, uint32_t size)
+{
+    clipboard->text = room;
+    clipboard->text_size = room != NULL ? size : 0;
+    clipboard->length = 0;
+    clipboard->has_text = false;
 }
 
 static const GuiClipboardFormat *held(const GuiClipboard *clipboard, uint32_t format)
@@ -60,29 +66,73 @@ static bool synthesized(const GuiClipboard *clipboard, uint32_t format)
     return twin != 0 && held(clipboard, format) == NULL && held(clipboard, twin) != NULL;
 }
 
+static void give(GuiClipboard *clipboard, uint8_t *bytes, uint32_t room)
+{
+    if (bytes != NULL) {
+        clipboard->memory.give(clipboard->memory.context, bytes, room);
+    }
+}
+
+void gui_clipboard_abandon_bytes(GuiClipboard *clipboard)
+{
+    give(clipboard, clipboard->pending, clipboard->pending_room);
+    clipboard->pending = NULL;
+    clipboard->pending_room = 0;
+}
+
 uint8_t *gui_clipboard_begin_bytes(GuiClipboard *clipboard, uint32_t pid, uint32_t tid,
                                    uint32_t format, uint32_t length)
 {
-    if (!gui_clipboard_is_opener(clipboard, pid, tid) || format == 0 || clipboard->store == NULL ||
-        length > clipboard->store_size - clipboard->store_used ||
+    /* An empty block still takes a byte, so that every format held has a place. */
+    uint32_t room = length != 0 ? length : 1U;
+
+    gui_clipboard_abandon_bytes(clipboard);
+    if (!gui_clipboard_is_opener(clipboard, pid, tid) || format == 0 ||
+        clipboard->memory.take == NULL ||
         (held(clipboard, format) == NULL && clipboard->format_count == GUI_CLIPBOARD_FORMATS)) {
         return NULL;
     }
+    clipboard->pending = clipboard->memory.take(clipboard->memory.context, room);
+    clipboard->pending_room = clipboard->pending != NULL ? room : 0;
 
-    return clipboard->store + clipboard->store_used;
+    return clipboard->pending;
 }
 
 void gui_clipboard_end_bytes(GuiClipboard *clipboard, uint32_t format, uint32_t length)
 {
     GuiClipboardFormat *slot = (GuiClipboardFormat *) held(clipboard, format);
 
+    if (clipboard->pending == NULL || length > clipboard->pending_room) {
+        gui_clipboard_abandon_bytes(clipboard);
+        return;
+    }
     if (slot == NULL) {
         slot = &clipboard->formats[clipboard->format_count++];
+    } else {
+        give(clipboard, slot->bytes, slot->room);
     }
     slot->format = format;
-    slot->offset = clipboard->store_used;
+    slot->bytes = clipboard->pending;
     slot->length = length;
-    clipboard->store_used += (length + 3U) & ~3U;
+    slot->room = clipboard->pending_room;
+    clipboard->pending = NULL;
+    clipboard->pending_room = 0;
+    clipboard->generation++;
+}
+
+/* Every format's memory given back and the formats gone; the text stays. */
+static void drop_formats(GuiClipboard *clipboard)
+{
+    gui_clipboard_abandon_bytes(clipboard);
+    for (uint32_t index = 0; index < clipboard->format_count; index++) {
+        give(clipboard, clipboard->formats[index].bytes, clipboard->formats[index].room);
+    }
+    clipboard->format_count = 0;
+}
+
+void gui_clipboard_release(GuiClipboard *clipboard)
+{
+    drop_formats(clipboard);
     clipboard->generation++;
 }
 
@@ -94,12 +144,12 @@ const uint8_t *gui_clipboard_bytes(const GuiClipboard *clipboard, uint32_t forma
     if (slot == NULL && twin_of(format) != 0) {
         slot = held(clipboard, twin_of(format));
     }
-    if (slot == NULL || clipboard->store == NULL) {
+    if (slot == NULL) {
         return NULL;
     }
     *length_out = slot->length;
 
-    return clipboard->store + slot->offset;
+    return slot->bytes;
 }
 
 bool gui_clipboard_open(GuiClipboard *clipboard, uint32_t hwnd, uint32_t pid, uint32_t tid)
@@ -144,8 +194,7 @@ bool gui_clipboard_empty(GuiClipboard *clipboard, uint32_t pid, uint32_t tid,
     clipboard->owner = clipboard->open_hwnd;
     clipboard->has_text = false;
     clipboard->length = 0;
-    clipboard->format_count = 0;
-    clipboard->store_used = 0;
+    drop_formats(clipboard);
     clipboard->generation++;
 
     return true;
@@ -153,16 +202,21 @@ bool gui_clipboard_empty(GuiClipboard *clipboard, uint32_t pid, uint32_t tid,
 
 char *gui_clipboard_begin_text(GuiClipboard *clipboard, uint32_t pid, uint32_t tid)
 {
-    return gui_clipboard_is_opener(clipboard, pid, tid) ? clipboard->text : NULL;
+    return gui_clipboard_is_opener(clipboard, pid, tid) && clipboard->text_size != 0
+               ? clipboard->text
+               : NULL;
 }
 
 void gui_clipboard_end_text(GuiClipboard *clipboard, uint32_t length)
 {
     uint32_t end = 0;
 
+    if (clipboard->text_size == 0) {
+        return;
+    }
     /* One byte is kept for the NUL every reader is given. */
-    if (length > GUI_CLIPBOARD_TEXT_SIZE - 1) {
-        length = GUI_CLIPBOARD_TEXT_SIZE - 1;
+    if (length > clipboard->text_size - 1) {
+        length = clipboard->text_size - 1;
     }
     while (end < length && clipboard->text[end] != '\0') {
         end++;

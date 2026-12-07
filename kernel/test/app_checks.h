@@ -1144,6 +1144,9 @@
 #define APP_CLIPS_FROM_BITMAP 0x0020
 #define APP_CLIPS_EMPTIED 0x0040
 #define APP_CLIPS_NAMES 0x0080
+#define APP_CLIPS_MANY 0x0100
+#define APP_CLIPS_BIG 0x0200
+#define APP_CLIPS_LONG_TEXT 0x0400
 
 /* The right button program (gui.right_click). */
 #define APP_RIGHT_CLICK_RIGHT 0x0001

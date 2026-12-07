@@ -847,6 +847,14 @@ const User32SectionStats *user32_section_stats(void);
 void user32_section_stats_reset(void);
 
 /**
+ * @brief Give back the memory every format on the clipboard holds, and drop them
+ *
+ * What programs put there outlives them; a test controller that counts the
+ * machine's memory after a run lets it go first.
+ */
+void user32_clipboard_release(void);
+
+/**
  * @brief Post WM_CLOSE to every visible top-level window of a process that
  *        no other window owns
  *

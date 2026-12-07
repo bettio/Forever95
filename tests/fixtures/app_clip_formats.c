@@ -17,8 +17,10 @@
  *
  * The second finds every format, reads each into its own memory and objects,
  * then empties the clipboard and puts a bitmap, which is offered as a DIB
- * too, and empties it again. One bit per rule that held, with the app_checks
- * signature (ADR-029).
+ * too, and empties it again. Then it puts 40 formats at once, then 2 MB, a
+ * 640x480 DIB and 1 MB at once, then 100 KB of text, each held whole as
+ * Windows 95 held them (run 12's Q100CLIP many, big, bigtext). One bit per
+ * rule that held, with the app_checks signature (ADR-029).
  */
 
 #include "app_checks.h"
@@ -56,6 +58,7 @@ typedef struct
     unsigned char entries[3][4];
 } LOGPALETTE3;
 
+#define CF_TEXT 1U
 #define CF_BITMAP 2U
 #define CF_METAFILEPICT 3U
 #define CF_DIB 8U
@@ -255,6 +258,101 @@ void mainCRTStartup(void)
 
 #else
 
+/* A block of @p length bytes of @p fill on the clipboard as @p format, and whether it was taken. */
+static int put_block(unsigned int format, unsigned long length, unsigned char fill)
+{
+    void *block = GlobalAlloc(GMEM_MOVEABLE | GMEM_DDESHARE, length);
+    unsigned char *bytes = block != 0 ? GlobalLock(block) : 0;
+
+    if (bytes == 0) {
+        return 0;
+    }
+    for (unsigned long index = 0; index < length; index++) {
+        bytes[index] = fill;
+    }
+    (void) GlobalUnlock(block);
+
+    return SetClipboardData(format, block) != 0;
+}
+
+/* The clipboard's block for @p format: at least @p length bytes, and @p fill at each end. */
+static int got_block(unsigned int format, unsigned long length, unsigned char fill)
+{
+    void *block = GetClipboardData(format);
+    const unsigned char *bytes = block != 0 ? GlobalLock(block) : 0;
+    int whole = bytes != 0 && GlobalSize(block) >= length && bytes[0] == fill &&
+                bytes[length - 1] == fill;
+
+    if (bytes != 0) {
+        (void) GlobalUnlock(block);
+    }
+
+    return whole;
+}
+
+static int holds_many(void)
+{
+    char name[16] = "F95 many A";
+    unsigned int first = 0;
+    int put = 0;
+
+    if (!EmptyClipboard()) {
+        return 0;
+    }
+    for (int index = 0; index < 40; index++) {
+        unsigned int format;
+
+        name[8] = (char) ('A' + index / 26);
+        name[9] = (char) ('a' + index % 26);
+        format = RegisterClipboardFormatA(name);
+        first = first != 0 ? first : format;
+        put += format != 0 && put_block(format, 4, (unsigned char) index);
+    }
+
+    return put == 40 && CountClipboardFormats() == 40 && EnumClipboardFormats(0) == first &&
+           got_block(first, 4, 0);
+}
+
+static int holds_big(void)
+{
+    unsigned int two = RegisterClipboardFormatA("F95 two MB");
+    unsigned int one = RegisterClipboardFormatA("F95 one MB");
+
+    return EmptyClipboard() && put_block(two, 2097152UL, 0x22) &&
+           put_block(CF_DIB, 40UL + 640UL * 480UL * 3UL, 0x40) && put_block(one, 1048576UL, 0x11) &&
+           got_block(two, 2097152UL, 0x22) && got_block(one, 1048576UL, 0x11) &&
+           CountClipboardFormats() >= 3;
+}
+
+static int holds_long_text(void)
+{
+    void *block = GlobalAlloc(GMEM_MOVEABLE | GMEM_DDESHARE, 102400UL);
+    char *text = block != 0 ? GlobalLock(block) : 0;
+    unsigned long length = 0;
+
+    if (text == 0 || !EmptyClipboard()) {
+        return 0;
+    }
+    for (unsigned long index = 0; index < 102399UL; index++) {
+        text[index] = (char) ('a' + index % 26);
+    }
+    text[102399] = 0;
+    (void) GlobalUnlock(block);
+    if (SetClipboardData(CF_TEXT, block) == 0) {
+        return 0;
+    }
+    block = GetClipboardData(CF_TEXT);
+    text = block != 0 ? GlobalLock(block) : 0;
+    while (text != 0 && length < 200000UL && text[length] != 0) {
+        length++;
+    }
+    if (text != 0) {
+        (void) GlobalUnlock(block);
+    }
+
+    return length == 102399UL;
+}
+
 void mainCRTStartup(void)
 {
     unsigned int private_format = RegisterClipboardFormatA(private_name);
@@ -327,6 +425,16 @@ void mainCRTStartup(void)
     if (named(private_format)) {
         checks |= APP_CLIPS_NAMES;
     }
+    if (holds_many()) {
+        checks |= APP_CLIPS_MANY;
+    }
+    if (holds_big()) {
+        checks |= APP_CLIPS_BIG;
+    }
+    if (holds_long_text()) {
+        checks |= APP_CLIPS_LONG_TEXT;
+    }
+    (void) EmptyClipboard();
     (void) CloseClipboard();
 
     ExitProcess(APP_CHECKS_STATUS(checks));

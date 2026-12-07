@@ -18,6 +18,8 @@
 #include "global_memory.h"
 #include "gui_clipboard.h"
 #include "libk.h"
+#include "phys.h"
+#include "physmap.h"
 #include "process.h"
 #include "user32_internal.h"
 
@@ -48,8 +50,8 @@
 
 #define COPY_CHUNK 256U
 
-/* The store for the formats other than text (PROVISIONAL: a 640x480 24-bit DIB and more). */
-#define CLIPBOARD_STORE_SIZE (1536U * 1024U)
+/* The text's room: Windows 95 held 100 KB of text with no sign of a cap (run 12's Q100CLIP). */
+#define CLIPBOARD_TEXT_SIZE (128U * 1024U)
 
 typedef struct HandedBlock
 {
@@ -76,13 +78,49 @@ static HandedBlock handed[HANDED_CAPACITY];
 static uint32_t viewer;
 static uint32_t opened_generation;
 
+/*
+ * A format's bytes in frames of their own, taken as they come and given back
+ * when they go: a store taken at boot would keep its memory from every
+ * program whether anything is copied or not, and Paint at 1024x768 needs all
+ * there is (ADR-249's amendment).
+ */
+static uint8_t *take_room(void *context, uint32_t size)
+{
+    PhysRange range;
+
+    if (phys_allocate_aligned_range(context, size, PHYS_FRAME_SIZE, &range) != PhysOk) {
+        return NULL;
+    }
+
+    /* Frames come as the last user left them, and a program reads every byte. */
+    uint8_t *bytes = phys_to_virt(range.base);
+
+    memset(bytes, 0, size);
+
+    return bytes;
+}
+
+static void give_room(void *context, uint8_t *bytes, uint32_t size)
+{
+    PhysRange range = {virt_to_phys_kernel_direct(bytes), size};
+
+    (void) phys_release_range(context, range);
+}
+
 bool user32_clipboard_boot(PhysAllocator *allocator)
 {
-    uint8_t *store = user32_take_zeroed(allocator, CLIPBOARD_STORE_SIZE);
+    GuiClipboardMemory memory = {take_room, give_room, allocator};
+    char *text = user32_take_zeroed(allocator, CLIPBOARD_TEXT_SIZE);
 
-    gui_clipboard_set_store(&clipboard, store, store != NULL ? CLIPBOARD_STORE_SIZE : 0);
+    gui_clipboard_set_memory(&clipboard, &memory);
+    gui_clipboard_set_text_room(&clipboard, text, CLIPBOARD_TEXT_SIZE);
 
-    return store != NULL;
+    return text != NULL;
+}
+
+void user32_clipboard_release(void)
+{
+    gui_clipboard_release(&clipboard);
 }
 
 static uint32_t opener_window(DWORD hwnd)
@@ -196,8 +234,8 @@ static bool take_text(const GuiCall *call, uint32_t block)
         global_lock(global, block, &pointer) != GlobalOk) {
         return false;
     }
-    if (size > GUI_CLIPBOARD_TEXT_SIZE - 1) {
-        size = GUI_CLIPBOARD_TEXT_SIZE - 1;
+    if (size > CLIPBOARD_TEXT_SIZE - 1) {
+        size = CLIPBOARD_TEXT_SIZE - 1;
     }
 
     bool copied = pointer != 0 && process_copy_in(text, (const void *) (uintptr_t) pointer, size);
@@ -231,6 +269,8 @@ static bool take_block(const GuiCall *call, uint32_t format, uint32_t block)
     (void) global_unlock(global, block, &locked);
     if (copied) {
         gui_clipboard_end_bytes(&clipboard, format, size);
+    } else {
+        gui_clipboard_abandon_bytes(&clipboard);
     }
 
     return copied;
@@ -526,8 +566,8 @@ bool user32_clipboard_put_text(const GuiCall *call, uint32_t hwnd, const char *b
 
     char *text = gui_clipboard_begin_text(&clipboard, call->context.pid, call->context.tid);
 
-    if (length > GUI_CLIPBOARD_TEXT_SIZE - 1) {
-        length = GUI_CLIPBOARD_TEXT_SIZE - 1;
+    if (length > CLIPBOARD_TEXT_SIZE - 1) {
+        length = CLIPBOARD_TEXT_SIZE - 1;
     }
     memcpy(text, bytes, length);
     gui_clipboard_end_text(&clipboard, length);

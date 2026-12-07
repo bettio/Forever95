@@ -909,6 +909,20 @@ static bool phys_snapshot_equal(PhysSnapshot a, PhysSnapshot b)
 }
 
 /*
+ * The memory once the programs are gone. What they left on the clipboard
+ * outlives them and is the machine's, so it goes first: an emptying that
+ * kept a frame still shows.
+ */
+static PhysSnapshot phys_snapshot_after(const PhysAllocator *allocator)
+{
+#ifdef CONFIG_GUI
+    user32_clipboard_release();
+#endif
+
+    return phys_snapshot(allocator);
+}
+
+/*
  * What context_probe stores: EBX, ESI, EDI and EBP after the switch back, then
  * ESP before and after it.
  */
@@ -8690,7 +8704,7 @@ static void check_reaped(const SuiteContext *context, Win32Process *const *proce
         left_mapped += process_reap(processes[i]);
     }
 
-    PhysSnapshot after = phys_snapshot(context->allocator);
+    PhysSnapshot after = phys_snapshot_after(context->allocator);
 
     report_phys("after_reap", after);
     qemu_test_check("thread_frames", left_mapped == 0 && process_count() == 0 &&
@@ -10653,10 +10667,17 @@ static const StatusCheck clip_formats_first_checks[] = {
 };
 
 static const StatusCheck clip_formats_second_checks[] = {
-    {"formats_kept", APP_CLIPS_KEPT},       {"formats_read_bytes", APP_CLIPS_BYTES},
-    {"formats_palette", APP_CLIPS_PALETTE}, {"formats_read_bitmap", APP_CLIPS_BITMAP},
-    {"formats_dib", APP_CLIPS_DIB},         {"formats_from_bitmap", APP_CLIPS_FROM_BITMAP},
-    {"formats_emptied", APP_CLIPS_EMPTIED}, {"formats_read_names", APP_CLIPS_NAMES},
+    {"formats_kept", APP_CLIPS_KEPT},
+    {"formats_read_bytes", APP_CLIPS_BYTES},
+    {"formats_palette", APP_CLIPS_PALETTE},
+    {"formats_read_bitmap", APP_CLIPS_BITMAP},
+    {"formats_dib", APP_CLIPS_DIB},
+    {"formats_from_bitmap", APP_CLIPS_FROM_BITMAP},
+    {"formats_emptied", APP_CLIPS_EMPTIED},
+    {"formats_read_names", APP_CLIPS_NAMES},
+    {"formats_many", APP_CLIPS_MANY},
+    {"formats_big", APP_CLIPS_BIG},
+    {"formats_long_text", APP_CLIPS_LONG_TEXT},
 };
 
 static const StatusCheck ole_clipboard_first_checks[] = {
@@ -11156,7 +11177,7 @@ static void finish_program(const SuiteContext *context)
     process_end_others(process_current());
 
     size_t left_mapped = reap_program();
-    PhysSnapshot after = phys_snapshot(context->allocator);
+    PhysSnapshot after = phys_snapshot_after(context->allocator);
 
     qemu_test_check("processes_released", process_count() == 0);
 
