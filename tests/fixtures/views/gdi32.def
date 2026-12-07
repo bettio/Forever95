@@ -8,6 +8,7 @@ GetPixel@12
 GetStockObject@4
 GetTextExtentPoint32A@16
 SelectObject@8
+SetBkColor@8
 SetBkMode@8
 SetPixel@16
 SetTextColor@8

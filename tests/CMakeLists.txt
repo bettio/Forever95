@@ -9487,6 +9487,52 @@ if(FOREVER95_GUI)
         TIMEOUT 60
         LABELS win32)
 
+    # The desktop's labels over a wallpaper (Q100WLAB, run 12, under
+    # Explorer on copy B): My Computer's label a box of the desktop's colour
+    # with white text over a screen-sized wallpaper, inside its dotted focus
+    # rectangle, the wallpaper all round and the icon drawn over it, and the
+    # desktop drawn again at once after a set made with no notice. Under
+    # SHELL.EXE, on copy B's disk with WIN.INI's and the Desktop key's values
+    # as the reference held them. Masked: the tenths of a second each case
+    # starts at, the pictures' CRCs. Replaced without Windows 95's pictures:
+    # the label's glyphs in our font and the icon, which is our own.
+    set(q100wlab_art)
+    if(NOT FOREVER95_WIN95_ASSETS)
+        set(q100wlab_art
+            "|k=in|bg=754|wh=157|wp=0|ot=79|"
+            "|k=in|bg=751|wh=160|wp=0|ot=79|"
+            "|y=5|x=0|r0=me0TTWTTTTTWTTTTTTTTTTWT|r1=TTTWTTTTTTTTTTTTTTTTTTTT|r2=TTTTTTTWTTTTTTTTTTTTme"
+            "|y=5|x=0|r0=me0TTWWTTTWWTTTTTTTTTTWT|r1=TTTWTTTTTTTTTTTTTTTTTTTT|r2=TTTTTTTWTTTTTTTTTTTTme"
+            "|y=7|x=0|r0=me0TTWWTTTWWTTWTTWTTTTWT|r1=TTTTTTWWWTTWWWTWWTTWWWWT|r2=TWTTTWTWWTTWWWTTWWTTme"
+            "|y=7|x=0|r0=me0TTWTWTWTWTTWTTWTTTTWT|r1=TTTTTTWWWTTWWWTWWTTWWWWT|r2=TWTTTWTWWTTWWWTTWWTTme"
+            "|y=9|x=0|r0=me0TTWTWTWTWTTWTTWTTTTWT|r1=TTTTTWTTTWTWTTWTTWTWTTTW|r2=TWTTTWTWTTWWWWWTWTTTme"
+            "|y=9|x=0|r0=me0TTWTTWTTWTTWTTWTTTTWT|r1=TTTTTWTTTWTWTTWTTWTWTTTW|r2=TWTTTWTWTTWWWWWTWTTTme"
+            "|y=11|x=0|r0=me0TTWTTWTTWTTTWWTTTTTWT|r1=TTTWTWTTTWTWTTWTTWTWTTTW|r2=TWTTWWTWTTWTTTWTWTTTme"
+            "|y=11|x=0|r0=me0TTWTTTTTWTTWTTWTTTTWT|r1=TTTWTWTTTWTWTTWTTWTWTTTW|r2=TWTTWWTWTTWTTTWTWTTTme"
+            "|y=12|x=0|r0=byTTTWTTTTTWTTTWTTTTTTTW|r1=WWWTTTWWWTTWTTWTTWTWWWWT|r2=TTWWTWTTWTTWWWTTWTT0by"
+            "|y=12|x=0|r0=byTTTWTTTTTWTTTWWWTTTTTW|r1=WWWTTTWWWTTWTTWTTWTWWWWT|r2=TTWWTWTTWTTWWWTTWTT0by"
+            "|y=13|x=0|r0=me0TTTTTTTTTTTTWTTTTTTTT|r1=TTTTTTTTTTTTTTTTTTTWTTTT|r2=TTTTTTTTTTTTTTTTTTTTme"
+            "|y=13|x=0|r0=me0TTTTTTTTTTTTTTWTTTTTT|r1=TTTTTTTTTTTTTTTTTTTWTTTT|r2=TTTTTTTTTTTTTTTTTTTTme"
+            "|y=14|x=0|r0=byTTTTTTTTTTTWWTTTTTTTTT|r1=TTTTTTTTTTTTTTTTTTTWTTTT|r2=TTTTTTTTTTTTTTTTTTT0by"
+            "|y=14|x=0|r0=byTTTTTTTTTTTTWWWTTTTTTT|r1=TTTTTTTTTTTTTTTTTTTWTTTT|r2=TTTTTTTTTTTTTTTTTTT0by"
+            "|c=icon|k=in|bg=46|wh=143|wp=956|ot=583|"
+            "|c=icon|k=in|bg=109|wh=82|wp=1116|ot=421|"
+            "|c=icon|k=ring|bg=27|wh=4|wp=333|ot=176"
+            "|c=icon|k=ring|bg=27|wh=0|wp=324|ot=189")
+    endif()
+    forever95_add_w95t_test(Q100WLAB
+        "0abbca187f6e1071ef1e753a417200e3172bad0e989ca387b113856b09fd4f81"
+        SHELL
+        DISK w95t_shell_wallpaper
+        REGISTRY "${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_wallpaper_reg.txt"
+        REPLACE ${q100wlab_art}
+        SKIP "\\|env2?\\|"
+        MASK "(\\|case\\|c=[a-z0-9_]+\\|ds=)[0-9]+" "\\1*"
+             "(crc=)0x[0-9A-F]+" "\\1*"
+             "(\\|file=)[01]" "\\1*"
+        TIMEOUT 120
+        LABELS "gui;gfx")
+
     # Regions, clipping, DC state, update regions, GetDCEx and WM_NCPAINT's
     # region (Q36RGN, ADR-147, ADR-148). Window regions are not built here:
     # the probe finds no SetWindowRgn through GetProcAddress, says so and

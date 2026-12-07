@@ -201,6 +201,16 @@ forever95_build_disk(
           "${CMAKE_SOURCE_DIR}/tests/disks/w95t_rev.txt"
           "${CMAKE_SOURCE_DIR}/tests/disks/w95t_shell_folders.txt"
     OUT_VARIABLE w95t_shell_disk)
+# The desktop's labels over a wallpaper (Q100WLAB): the shell's disk with WIN.INI's [Desktop].
+forever95_build_disk(
+    NAME w95t_shell_wallpaper
+    MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/w95t_shell_wallpaper.txt"
+    FILES "${CMAKE_SOURCE_DIR}/tests/disks/w95t_shell.txt"
+          "${CMAKE_SOURCE_DIR}/tests/disks/w95t_copyb.txt"
+          "${CMAKE_SOURCE_DIR}/tests/disks/w95t.txt"
+          "${CMAKE_SOURCE_DIR}/tests/disks/w95t_rev.txt"
+          "${CMAKE_SOURCE_DIR}/tests/disks/w95t_shell_folders.txt"
+    OUT_VARIABLE w95t_shell_wallpaper_disk)
 # COMDLG32's probes of copy B (Q99FLAGS): the shell's disk with a shortcut to Notepad.
 forever95_build_disk(
     NAME w95t_cdlg

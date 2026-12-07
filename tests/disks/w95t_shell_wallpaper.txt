@@ -1,0 +1,5 @@
+# Q100WLAB's disk: copy B's under our shell (w95t_shell.txt), with WIN.INI's
+# [Desktop] as the reference machine's held it, no wallpaper, centred
+# (w95t_wallpaper.txt's).
+include w95t_shell.txt
+bytes WINDOWS\WIN.INI 5B4465736B746F705D0D0A57616C6C70617065723D284E6F6E65290D0A54696C6557616C6C70617065723D300D0A

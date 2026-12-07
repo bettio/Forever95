@@ -901,8 +901,7 @@ static void paint(ListView *list)
 
     /*
      * The desktop's list shows the desktop under it, its colour and its
-     * wallpaper (ADR-254; PROVISIONAL: no test reads a wallpaper under the
-     * shell's icons yet).
+     * wallpaper, each label's box over them (ADR-254; Q100WLAB).
      */
     if (desktop) {
         PaintDesktop(dc);
@@ -955,6 +954,13 @@ static void paint(ListView *list)
             text.top += ICON_LAYOUT_LINE_HEIGHT;
         }
         if (focused && index == list->focused) {
+            /*
+             * Its dots invert every other pixel and leave the rest, as black
+             * text on white makes them: in the desktop's white they would
+             * invert every pixel (Q100WLAB's focused label).
+             */
+            SetTextColor(dc, 0);
+            SetBkColor(dc, 0x00FFFFFFUL);
             DrawFocusRect(dc, &label);
         }
     }

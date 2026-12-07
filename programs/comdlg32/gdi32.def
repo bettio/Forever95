@@ -1,6 +1,7 @@
 LIBRARY GDI32.dll
 EXPORTS
 SelectObject@8
+SetBkColor@8
 SetBkMode@8
 SetTextColor@8
 TextOutA@20
