@@ -1,0 +1,5 @@
+# SHOTSPA6 (run 12): the picture saved black and white and shown again (PA35).
+# Held within budgets (ADR-234): the tool box as in paint_pa2.budgets; the colour box's swatches,
+# solid here where Windows 95 shows each colour as its black-and-white dither; the status bar's
+# place pane, empty here.
+PA35.0 6186  # MSPaintApp

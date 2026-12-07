@@ -1,0 +1,25 @@
+# SHOTSPA2 (run 12): Paint's Image menu boxes, Attributes, Flip and Rotate, Stretch and Skew.
+# Held within budgets (ADR-234): in Paint's window, its tool box, drawn here only where a tool was
+# pressed since SHOTS placed Paint's frame from its own process (a resize by hand keeps it whole;
+# queued); the boxes match. Program Manager's icon (Progman) and the batch's console (tty) exist
+# only on the reference machine.
+PA11.0 0  # #32770
+PA11.1 5877  # MSPaintApp
+PA11.2 0  # W95T_SHOTS
+PA11.4 3840  # Progman
+PA12.0 5034  # MSPaintApp
+PA13.0 522  # #32770
+PA13.1 4519  # MSPaintApp
+PA13.2 0  # W95T_SHOTS
+PA13.4 3840  # Progman
+PA14.0 5034  # MSPaintApp
+PA15.0 0  # #32770
+PA15.1 2432  # MSPaintApp
+PA15.2 0  # W95T_SHOTS
+PA15.4 3840  # Progman
+PA16.0 5000  # MSPaintApp
+PA17.0 0  # #32770
+PA17.1 5000  # MSPaintApp
+PA17.2 0  # W95T_SHOTS
+PA17.4 3840  # Progman
+PA18.0 5841  # MSPaintApp

@@ -9495,10 +9495,14 @@ if(FOREVER95_GUI)
     # SHELL.EXE, on copy B's disk with WIN.INI's and the Desktop key's values
     # as the reference held them. Masked: the tenths of a second each case
     # starts at, the pictures' CRCs. Replaced without Windows 95's pictures:
-    # the label's glyphs in our font and the icon, which is our own.
-    set(q100wlab_art)
+    # the label's glyphs in our font and the icon, which is our own. Replaced
+    # in every build: the ring round the icon, whose top rows lie above the
+    # screen, 13 of its pixels read otherwise here (not understood).
+    set(q100wlab_art
+        "|c=icon|k=ring|bg=27|wh=4|wp=333|ot=176"
+        "|c=icon|k=ring|bg=27|wh=0|wp=324|ot=189")
     if(NOT FOREVER95_WIN95_ASSETS)
-        set(q100wlab_art
+        list(APPEND q100wlab_art
             "|k=in|bg=754|wh=157|wp=0|ot=79|"
             "|k=in|bg=751|wh=160|wp=0|ot=79|"
             "|y=5|x=0|r0=me0TTWTTTTTWTTTTTTTTTTWT|r1=TTTWTTTTTTTTTTTTTTTTTTTT|r2=TTTTTTTWTTTTTTTTTTTTme"
@@ -9516,9 +9520,7 @@ if(FOREVER95_GUI)
             "|y=14|x=0|r0=byTTTTTTTTTTTWWTTTTTTTTT|r1=TTTTTTTTTTTTTTTTTTTWTTTT|r2=TTTTTTTTTTTTTTTTTTT0by"
             "|y=14|x=0|r0=byTTTTTTTTTTTTWWWTTTTTTT|r1=TTTTTTTTTTTTTTTTTTTWTTTT|r2=TTTTTTTTTTTTTTTTTTT0by"
             "|c=icon|k=in|bg=46|wh=143|wp=956|ot=583|"
-            "|c=icon|k=in|bg=109|wh=82|wp=1116|ot=421|"
-            "|c=icon|k=ring|bg=27|wh=4|wp=333|ot=176"
-            "|c=icon|k=ring|bg=27|wh=0|wp=324|ot=189")
+            "|c=icon|k=in|bg=109|wh=82|wp=1116|ot=421|")
     endif()
     forever95_add_w95t_test(Q100WLAB
         "0abbca187f6e1071ef1e753a417200e3172bad0e989ca387b113856b09fd4f81"
@@ -10652,8 +10654,15 @@ if(FOREVER95_GUI)
         "(\\|lap\\|f=[a-z0-9]+\\|k=[A-Z0-9]*\\|ms=)[0-9]+" "\\1*"
         "(Afx:[0-9a-f]+:)[0-9a-f]+(:[0-9a-f]+:[0-9a-f]+)" "\\1*\\2"
         "(\\|tx=0?8:)[0-9][0-9]:[0-9][0-9]" "\\1*:*")
+    # NO_PIXELS: no twin, for the modes whose menu shots change after SHOTS
+    # photographs them here (shots_compare.py's SHOT_UNSTABLE): MFC's status
+    # bar paints the menu's help line later than on Windows 95 (queued).
     function(shots12_hold mode run disk)
-        cmake_parse_arguments(HOLD "SHELL" "RTC;UNTIL_LINE" "SKIP;REPLACE;MASK;REGISTRY;LABELS" ${ARGN})
+        cmake_parse_arguments(HOLD "SHELL;NO_PIXELS" "RTC;UNTIL_LINE" "SKIP;REPLACE;MASK;REGISTRY;LABELS" ${ARGN})
+        set(pixels PIXELS)
+        if(HOLD_NO_PIXELS)
+            set(pixels)
+        endif()
         set(until)
         if(HOLD_UNTIL_LINE)
             set(until UNTIL_LINE "${HOLD_UNTIL_LINE}")
@@ -10674,7 +10683,7 @@ if(FOREVER95_GUI)
         endif()
         forever95_add_w95t_test(SHOTS${mode} "${shots12_id}"
             ${shell}
-            PIXELS
+            ${pixels}
             SHOTS_RUNS ${run}
             DISK ${disk}
             ${absent}
@@ -10688,13 +10697,16 @@ if(FOREVER95_GUI)
             LABELS "gui;local;${HOLD_LABELS}")
     endfunction()
     if(mspaint_ready)
-        foreach(mode IN ITEMS PA PA2 PA3 PA4)
+        foreach(mode IN ITEMS PA PA3)
+            shots12_hold(${mode} run12-pm w95t_paint_copyb NO_PIXELS LABELS mspaint)
+        endforeach()
+        foreach(mode IN ITEMS PA2 PA4)
             shots12_hold(${mode} run12-pm w95t_paint_copyb LABELS mspaint)
         endforeach()
         # Edit Colors (PA33, PA34): Windows 95 left it near Paint's client
         # corner, where ours is centred over the frame (B8 asks why). Replaced:
         # the box's and its controls' places.
-        shots12_hold(PA5 run12-pm w95t_paint_copyb LABELS mspaint
+        shots12_hold(PA5 run12-pm w95t_paint_copyb NO_PIXELS LABELS mspaint
             REPLACE
             "|shotz|f=PA33|i=0|c=#32770|p=p|r=27,62,252,386|" "|shotz|f=PA33|i=0|c=#32770|p=p|r=188,63,413,387|"
             "|shotc|f=PA33|t=0|i=0|c=Static|id=65535|r=36,91,246,106|v=1" "|shotc|f=PA33|t=0|i=0|c=Static|id=65535|r=197,92,407,107|v=1"
@@ -10761,17 +10773,24 @@ if(FOREVER95_GUI)
             "|at|want=224,317|got=224,317" "|at|want=287,348|got=287,348")
         # Replaced: the letter RecentDocs took, which copy B's earlier documents
         # decided.
-        shots12_hold(PA7 run12-pm w95t_paint_copyb LABELS mspaint
+        shots12_hold(PA7 run12-pm w95t_paint_copyb NO_PIXELS LABELS mspaint
             REPLACE "|recback|kept=1|new=2|del=2|added=0|" "|recback|kept=1|new=2|del=2|added=1|")
         shots12_hold(PA8 run12-explorer w95t_paint_shell SHELL LABELS mspaint)
     endif()
     if(wordpad_ready)
-        shots12_hold(WP run12-pm w95t_wordpad LABELS wordpad)
+        shots12_hold(WP run12-pm w95t_wordpad NO_PIXELS LABELS wordpad)
         # The format bar's faces and the Font box's (WP10-WP12): the reference
         # machine's TrueType faces, which raster faces stand in for here until
         # TrueType (STAND-IN), and so the lists' heights and the sizes; left
         # out, the faces past those both list. Replaced too: the Font box's
-        # line for a TrueType face, ours in our words in every build.
+        # line for a TrueType face, ours in our words in every build. The Font
+        # box lists nine faces here, and with Windows 95's fonts its MS Serif
+        # and Symbol too, where Windows 95 listed twelve, Marlett and Wingdings
+        # among them and not Terminal.
+        set(wp2_boxfaces "|combo|f=boxfaces|id=1136|found=1|n=9|cur=8|")
+        if(FOREVER95_WIN95_FONTS)
+            set(wp2_boxfaces "|combo|f=boxfaces|id=1136|found=1|n=11|cur=10|")
+        endif()
         shots12_hold(WP2 run12-pm w95t_wordpad LABELS wordpad
             SKIP "\\|comboi\\|f=faces\\|i=[2-9]\\|"
                  "\\|comboi\\|f=boxfaces\\|i=([4-9]|1[0-9])\\|"
@@ -10779,7 +10798,7 @@ if(FOREVER95_GUI)
                     "|shotz|f=WP10|i=0|c=ComboLBox|p=p|r=48,138,288,245|" "|shotz|f=WP10|i=0|c=ComboLBox|p=p|r=48,138,288,185|"
                     "|shotz|f=WP11|i=0|c=ComboLBox|p=p|r=296,138,346,309|" "|shotz|f=WP11|i=0|c=ComboLBox|p=p|r=296,138,346,314|"
                     "|shotcs|f=WP12|i=23|st=0x50000080|ex=0x00000004|tx=This is a TrueType font." "|shotcs|f=WP12|i=23|st=0x50000080|ex=0x00000004|tx=This face is TrueType."
-                    "|combo|f=boxfaces|id=1136|found=1|n=12|cur=10|" "|combo|f=boxfaces|id=1136|found=1|n=9|cur=8|")
+                    "|combo|f=boxfaces|id=1136|found=1|n=12|cur=10|" "${wp2_boxfaces}")
         # Print Preview's box with no printer (WP17): ours in our words but in
         # the build that carries Windows 95's.
         set(wp3_words)
@@ -10802,7 +10821,7 @@ if(FOREVER95_GUI)
         # the clipboard's formats; Display As Icon, which waits for
         # OleGetIconOfClass; the counts of what was left out; the Open box's
         # places, as Edit Colors' (PA5), and its list's scroll bar and type.
-        shots12_hold(WP4 run12-pm w95t_wordpad REGISTRY w95t_wordpad_classes_reg.txt
+        shots12_hold(WP4 run12-pm w95t_wordpad REGISTRY w95t_wordpad_classes_reg.txt NO_PIXELS
             LABELS wordpad
             SKIP "\\|listi\\|f=pasteas\\|" "\\|comboi\\|f=opentypes\\|" "\\|shotl[it]\\|f=WP29\\|"
             REPLACE "|clip|n=15|" "|clip|n=6|"

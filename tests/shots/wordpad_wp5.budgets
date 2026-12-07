@@ -1,0 +1,12 @@
+# SHOTSWP5 (run 12): WordPad's Save As box up to its types (WP30, WP31).
+# Held within budgets (ADR-234): the stand-in faces in the format bar. The console and Program
+# Manager's icon exist only on the reference machine.
+WP30.0 912  # #32770
+WP30.1 2213  # WordPadClass
+WP30.2 0  # W95T_SHOTS
+WP30.3 14994  # tty
+WP30.4 3840  # Progman
+WP31.0 3151  # WordPadClass
+WP31.1 0  # W95T_SHOTS
+WP31.2 14994  # tty
+WP31.3 3840  # Progman
