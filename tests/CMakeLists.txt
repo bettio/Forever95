@@ -7943,6 +7943,7 @@ if(FOREVER95_GUI)
                 "CHECK: edit_attributes PASS"
                 "CHECK: edit_colors PASS"
                 "CHECK: edit_zoomed PASS"
+                "CHECK: edit_undone_saved PASS"
                 "CHECK: mspaint_closed PASS"
                 "CHECK: volume_after_run PASS"
                 "CHECK: files_closed PASS"

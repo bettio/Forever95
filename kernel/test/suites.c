@@ -5042,6 +5042,7 @@ static void run_gui_mspaint_edit_checks(const SuiteContext *context)
         {"edit_attributes", APP_MSPAINT_EDIT_ATTRIBUTES},
         {"edit_colors", APP_MSPAINT_EDIT_COLORS},
         {"edit_zoomed", APP_MSPAINT_EDIT_ZOOMED},
+        {"edit_undone_saved", APP_MSPAINT_EDIT_UNDONE_SAVED},
         {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
     };
 

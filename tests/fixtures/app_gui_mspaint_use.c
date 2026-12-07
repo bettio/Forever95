@@ -35,10 +35,14 @@
  *           About, and Set As Wallpaper before the picture is saved;
  *   /wallpaper a small picture saved and set as the desktop's wallpaper,
  *           tiled then centred, read on the desktop and in the registry.
- * The pixels are Paint's, drawn by our GDI, so each check reads a pixel well
- * inside a shape or on its edge, give or take one (PROVISIONAL until
- * SHOTSPA..SHOTSPA8, Paint's pictures from the twelfth guest run). It reports
- * through its exit status (ADR-029).
+ * The pixels are Paint's, drawn by our GDI: each check reads a pixel well
+ * inside a shape, or exactly on its edge where run 12's pictures of Paint
+ * place one: a rectangle or an ellipse runs from the press to one short of
+ * the release, a line takes both its ends, a selection both its corners
+ * (SHOTSPA4's PA27, SHOTSPA7). A curve's, a polygon's and a brush's are
+ * Paint's own reckoning, read give or take one, and a rotation is read
+ * either way (run 12 only flipped). It reports through its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -817,17 +821,23 @@ static void use_tools(void)
     if (through_box(ID_FILE_SAVE_AS, "Save As", path) && sized(path, 640, 480)) {
         checks |= APP_MSPAINT_TOOLS_SAVED;
     }
-    if (near(path, 20, 10, BLACK) && pixel(path, 20, 14) == WHITE) {
+    if (pixel(path, 20, 10) == BLACK && pixel(path, 20, 11) == WHITE &&
+        pixel(path, 20, 9) == WHITE) {
         checks |= APP_MSPAINT_TOOLS_PENCIL;
     }
-    if (near(path, 35, 30, BLACK) && pixel(path, 35, 34) == WHITE) {
+    if (pixel(path, 10, 30) == BLACK && pixel(path, 60, 30) == BLACK &&
+        pixel(path, 61, 30) == WHITE && pixel(path, 35, 31) == WHITE) {
         checks |= APP_MSPAINT_TOOLS_LINE;
     }
-    if (near(path, 30, 50, BLACK) && near(path, 10, 65, BLACK) && near(path, 50, 65, BLACK) &&
-        near(path, 30, 80, BLACK)) {
+    if (pixel(path, 30, 50) == BLACK && pixel(path, 10, 65) == BLACK &&
+        pixel(path, 49, 65) == BLACK && pixel(path, 50, 65) == WHITE &&
+        pixel(path, 30, 79) == BLACK && pixel(path, 30, 80) == WHITE) {
         checks |= APP_MSPAINT_TOOLS_RECTANGLE;
     }
-    if (near(path, 90, 50, BLACK) && near(path, 70, 65, BLACK) && pixel(path, 90, 65) == WHITE) {
+    if (pixel(path, 90, 50) == BLACK && pixel(path, 90, 49) == WHITE &&
+        pixel(path, 70, 65) == BLACK && pixel(path, 69, 65) == WHITE &&
+        pixel(path, 109, 65) == BLACK && pixel(path, 110, 65) == WHITE &&
+        pixel(path, 90, 79) == BLACK && pixel(path, 90, 80) == WHITE && pixel(path, 90, 65) == WHITE) {
         checks |= APP_MSPAINT_TOOLS_ELLIPSE;
     }
     if (pixel(path, 30, 65) == RED && pixel(path, 5, 5) == WHITE && pixel(path, 90, 65) == WHITE) {
@@ -943,29 +953,43 @@ static void use_edit(void)
     decline_saving();
     done(ID_EDIT_PASTE);
     if (through_box(ID_FILE_SAVE_AS, "Save As", path) && pixel(path, 5, 5) == RED &&
-        near(path, 40, 20, BLACK)) {
+        pixel(path, 40, 20) == BLACK && pixel(path, 59, 35) == BLACK && pixel(path, 60, 35) == RED) {
         checks |= APP_MSPAINT_EDIT_PASTED;
     }
     /*
-     * A black rectangle drawn and saved, then a second drawn and undone:
-     * the first stays, the second goes (an Undo across a save is not asked).
+     * A black rectangle drawn and saved, then undone across the save, as
+     * Windows 95's Paint undid its line after Ctrl+S (SHOTSPA7's PA36-PA37).
+     * Paint writes the undone picture at the next save only once something
+     * else is drawn: an undo alone leaves what it saved last as it was. Then
+     * drawn again, a second drawn and undone: the first stays, the second
+     * goes.
      */
     tool(TOOL_RECTANGLE);
     canvas_drag(100, 100, 140, 140);
     (void) canvas_shows(120, 100, BLACK);
     done(ID_FILE_SAVE);
-    drawn = near(path, 120, 100, BLACK);
+    drawn = pixel(path, 120, 100) == BLACK;
+    done(ID_EDIT_UNDO);
+    canvas_drag(20, 150, 30, 160);
+    (void) canvas_shows(25, 150, BLACK);
+    done(ID_FILE_SAVE);
+    if (drawn && pixel(path, 120, 100) == RED && pixel(path, 100, 120) == RED &&
+        pixel(path, 25, 150) == BLACK) {
+        checks |= APP_MSPAINT_EDIT_UNDONE_SAVED;
+    }
+    canvas_drag(100, 100, 140, 140);
+    (void) canvas_shows(120, 100, BLACK);
     canvas_drag(150, 150, 190, 190);
     (void) canvas_shows(170, 150, BLACK);
     done(ID_EDIT_UNDO);
     done(ID_FILE_SAVE);
-    if (drawn && near(path, 120, 100, BLACK) && pixel(path, 170, 150) == RED &&
+    if (pixel(path, 120, 100) == BLACK && pixel(path, 170, 150) == RED &&
         pixel(path, 150, 170) == RED) {
         checks |= APP_MSPAINT_EDIT_UNDONE;
     }
     done(ID_IMAGE_INVERT);
     done(ID_FILE_SAVE);
-    if (pixel(path, 5, 5) == CYAN && near(path, 40, 20, WHITE)) {
+    if (pixel(path, 5, 5) == CYAN && pixel(path, 40, 20) == WHITE) {
         checks |= APP_MSPAINT_EDIT_INVERTED;
     }
 
@@ -976,7 +1000,8 @@ static void use_edit(void)
     (void) canvas_shows(15, 10, WHITE);
     if (paint_box(ID_IMAGE_FLIP, "Flip and Rotate", 0, 0, 0, 0)) {
         done(ID_FILE_SAVE);
-        if (near(path, 629, 15, WHITE) && pixel(path, 10, 15) == CYAN) {
+        if (pixel(path, 629, 15) == WHITE && pixel(path, 630, 15) == CYAN &&
+            pixel(path, 10, 15) == CYAN) {
             checks |= APP_MSPAINT_EDIT_FLIPPED;
         }
     }
@@ -1231,7 +1256,8 @@ static void use_spray(void)
         pixel(path, 140, 56) == BLACK) {
         checks |= APP_MSPAINT_SPRAY_COLOR_ERASED;
     }
-    if (picked && near(path, 40, 120, RED)) {
+    if (picked && pixel(path, 30, 120) == RED && pixel(path, 50, 120) == RED &&
+        pixel(path, 40, 121) != RED) {
         checks |= APP_MSPAINT_SPRAY_PICKED;
     }
 }
@@ -1327,8 +1353,10 @@ static void use_shapes(void)
         pixel(path, 60, 125) == RED) {
         checks |= APP_MSPAINT_SHAPES_POLYGON;
     }
-    if (near(path, 160, 100, BLACK) && near(path, 130, 130, BLACK) &&
-        pixel(path, 130, 100) == RED && pixel(path, 160, 130) == RED) {
+    if (pixel(path, 160, 100) == BLACK && pixel(path, 130, 130) == BLACK &&
+        pixel(path, 189, 130) == BLACK && pixel(path, 160, 159) == BLACK &&
+        pixel(path, 190, 130) == RED && pixel(path, 130, 100) == RED &&
+        pixel(path, 160, 130) == RED) {
         checks |= APP_MSPAINT_SHAPES_ROUNDED;
     }
     if (near(path, 160, 20, BLACK) && pixel(path, 160, 30) == RED) {
@@ -1338,7 +1366,8 @@ static void use_shapes(void)
         pixel(path, 70, 207) == RED) {
         checks |= APP_MSPAINT_SHAPES_WIDE;
     }
-    if (near(path, 70, 240, WHITE)) {
+    if (pixel(path, 20, 240) == WHITE && pixel(path, 70, 240) == WHITE &&
+        pixel(path, 120, 240) == WHITE && pixel(path, 121, 240) == RED) {
         checks |= APP_MSPAINT_SHAPES_RIGHT;
     }
     filled = pixel(path, 160, 220);
@@ -1351,9 +1380,9 @@ static void use_shapes(void)
  * A black square on red selected and dragged 100 to the right: white where
  * it was. Another, dragged with Ctrl held: copied. The moved one selected
  * and cleared with Del; the first of the pair cut, the picture on the
- * clipboard; the other copied to a file of its size and cleared, the file
- * pasted back: at the selection's place or the picture's corner
- * (PROVISIONAL).
+ * clipboard; the other copied to a file of its size, both corners of the
+ * drag in it, and cleared, the file pasted back where the last selection
+ * was (SHOTSPA7: PIECE.BMP 71x51 for a 70x50 drag; PA38).
  */
 static void use_select(void)
 {
@@ -1374,7 +1403,7 @@ static void use_select(void)
     canvas_click(30, 230);
     (void) canvas_shows(130, 30, BLACK);
     if (through_box(ID_FILE_SAVE_AS, "Save As", path) && pixel(path, 30, 30) == WHITE &&
-        near(path, 130, 30, BLACK)) {
+        pixel(path, 130, 30) == BLACK) {
         checks |= APP_MSPAINT_SELECT_MOVED;
     }
     canvas_drag(5, 95, 55, 145);
@@ -1386,7 +1415,7 @@ static void use_select(void)
     canvas_click(30, 230);
     (void) canvas_shows(130, 120, BLACK);
     done(ID_FILE_SAVE);
-    if (near(path, 30, 120, BLACK) && near(path, 130, 120, BLACK)) {
+    if (pixel(path, 30, 120) == BLACK && pixel(path, 130, 120) == BLACK) {
         checks |= APP_MSPAINT_SELECT_COPIED;
     }
     canvas_drag(100, 0, 160, 60);
@@ -1407,8 +1436,7 @@ static void use_select(void)
     }
     canvas_drag(105, 95, 155, 145);
     if (through_box(ID_EDIT_COPY_TO, "Copy To", piece) &&
-        pixel_of(piece, 25, 25, &width, &height) == BLACK && width >= 48 && width <= 52 &&
-        height >= 48 && height <= 52) {
+        pixel_of(piece, 25, 25, &width, &height) == BLACK && width == 51 && height == 51) {
         checks |= APP_MSPAINT_SELECT_COPY_TO;
     }
     key(VK_DELETE);
@@ -1416,7 +1444,7 @@ static void use_select(void)
     if (through_box(ID_EDIT_PASTE_FROM, "Paste From", piece)) {
         canvas_click(100, 230);
         done(ID_FILE_SAVE);
-        if (near(path, 130, 120, BLACK) || near(path, 25, 25, BLACK)) {
+        if (pixel(path, 130, 120) == BLACK && pixel(path, 25, 25) == WHITE) {
             checks |= APP_MSPAINT_SELECT_PASTED;
         }
     }
