@@ -427,6 +427,7 @@
 #define GUI_BOX_INIT_SUITE "gui.box_init"
 #define GUI_CONTROL_MESSAGES_SUITE "gui.control_messages"
 #define GUI_MENU_TIMERS_SUITE "gui.menu_timers"
+#define GUI_RESIZE_CHILDREN_SUITE "gui.resize_children"
 #define USER_MENUEX_SUITE "user.menuex"
 #define USER_MENU_LEVELS_SUITE "user.menu_levels"
 #define USER_MENU_CASCADE_SUITE "user.menu_cascade"
@@ -9594,6 +9595,14 @@ static const StatusCheck gui_menu_timers_checks[] = {
 #define GUI_MENU_TIMERS_CHECKS_LEN                                                                 \
     (sizeof(gui_menu_timers_checks) / sizeof(gui_menu_timers_checks[0]))
 
+static const StatusCheck gui_resize_children_checks[] = {
+    {"resize_children_own", APP_GUI_RESIZE_CHILDREN_OWN},
+    {"resize_children_other", APP_GUI_RESIZE_CHILDREN_OTHER},
+};
+
+#define GUI_RESIZE_CHILDREN_CHECKS_LEN                                                             \
+    (sizeof(gui_resize_children_checks) / sizeof(gui_resize_children_checks[0]))
+
 static const StatusCheck user_menuex_checks[] = {
     {"user_menuex_loads", APP_USER_MENUEX_LOADS},
     {"user_menuex_items", APP_USER_MENUEX_ITEMS},
@@ -11931,6 +11940,8 @@ void suites_run(const char *name, const SuiteContext *context)
                               GUI_CONTROL_MESSAGES_CHECKS_LEN);
     } else if (strcmp(name, GUI_MENU_TIMERS_SUITE) == 0) {
         run_gui_status_checks(context, gui_menu_timers_checks, GUI_MENU_TIMERS_CHECKS_LEN);
+    } else if (strcmp(name, GUI_RESIZE_CHILDREN_SUITE) == 0) {
+        run_gui_status_checks(context, gui_resize_children_checks, GUI_RESIZE_CHILDREN_CHECKS_LEN);
     } else if (strcmp(name, USER_MENUEX_SUITE) == 0) {
         run_gui_status_checks(context, user_menuex_checks, USER_MENUEX_CHECKS_LEN);
     } else if (strcmp(name, USER_MENU_LEVELS_SUITE) == 0) {

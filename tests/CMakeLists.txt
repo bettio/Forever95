@@ -15429,6 +15429,33 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A window that does not clip its children, of a class drawn whole when its
+    # size changes, sized with its corner kept by its own thread and by another:
+    # a child its WM_SIZE leaves in place shows again after (Paint's tool box,
+    # after SHOTS sized Paint's frame).
+    forever95_build_pe_fixture(
+        NAME app_gui_resize_children
+        SOURCE app_gui_resize_children.c
+        DEF kernel32_resize_children.def
+        LIBRARIES user32_resize_children.def gdi32_resize_children.def
+        PROFILE minimal
+        OUT_VARIABLE gui_resize_children_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.resize_children
+        APP "${gui_resize_children_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.resize_children"
+            "CHECK: resize_children_own PASS"
+            "CHECK: resize_children_other PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Extended menus as Windows 95 reads them (Q82MEX): a MENUEX template in
     # the program's memory, and what GetMenuItemInfoA answers of its items.
     forever95_build_pe_fixture(

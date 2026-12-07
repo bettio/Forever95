@@ -1693,6 +1693,10 @@
 #define APP_GUI_CLIP_SHOWN 0x0100
 #define APP_GUI_CLIP_SHOWN_INACTIVE 0x0200
 
+/* gui.resize_children: a non-clipping window sized with its corner kept, and its child. */
+#define APP_GUI_RESIZE_CHILDREN_OWN 0x0001
+#define APP_GUI_RESIZE_CHILDREN_OTHER 0x0002
+
 /* gui.menu_timers, one bit per check the menu-loop timers program makes (C2, Q48CCA). */
 #define APP_GUI_MENU_TIMERS_INSIDE 0x0001
 #define APP_GUI_MENU_TIMERS_IDLE 0x0002

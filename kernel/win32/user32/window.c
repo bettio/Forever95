@@ -4250,7 +4250,16 @@ static void make_move(const GuiCall *call, const Placement *placement, User32Rep
         if (keeps_client) {
             carry_client(window, old_client, &shown_before);
         } else if (whole) {
-            user32_invalidate(window, window->window, erases, false);
+            /*
+             * A window that does not clip its children erases over them, so
+             * they owe their paint with it, as an invalidation of it owes
+             * them: Paint's tool box, which RecalcLayout leaves in place, was
+             * drawn only where a tool was pressed after SHOTS sized Paint's
+             * frame with its corner kept (PROVISIONAL: no probe sized such a
+             * window so).
+             */
+            user32_invalidate(window, window->window, erases,
+                              (window->style & WS_CLIPCHILDREN) == 0);
             if (window->client.left != old_client.left || window->client.top != old_client.top) {
                 owe_children_left(call, window, !later && (window->style & WS_CLIPCHILDREN) != 0,
                                   repairs);
