@@ -1709,6 +1709,15 @@ static void send_destroy(const GuiCall *call, uint32_t hwnd)
     }
 }
 
+/* The small picture WM_SETICON made of a window's big icon goes with it. */
+static void forget_icon_made(GuiWindow *window)
+{
+    if (window->icon_made != 0) {
+        user32_icon_forget(window->icon_made);
+        window->icon_made = 0;
+    }
+}
+
 /*
  * The children go first, each told WM_NCDESTROY before its parent is, and
  * then the window itself. The windows of a thread that has ended are told
@@ -1776,6 +1785,7 @@ static void free_family(const GuiCall *call, uint32_t hwnd, bool tell)
 
     if (gone != NULL) {
         user32_update_clear(gone);
+        forget_icon_made(gone);
     }
     gui_window_free(&state->windows, hwnd);
 }
@@ -2232,6 +2242,7 @@ static void discard(uint32_t hwnd)
 
     if (gone != NULL) {
         user32_update_clear(gone);
+        forget_icon_made(gone);
     }
     gui_window_free(&user32_desktop()->windows, hwnd);
 }

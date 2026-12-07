@@ -1288,11 +1288,11 @@ const GfxIconImage *user32_caption_icon(const GuiWindow *window)
 {
     const GuiClass *window_class = gui_class_find_atom(
         &user32_desktop()->classes, window->owner_pid, window->class_atom, window->class_instance);
-    uint32_t candidates[4] = {window->icon_small,
+    uint32_t candidates[5] = {window->icon_small, window->icon_made,
                               window_class != NULL ? window_class->icon_small : 0, window->icon_big,
                               window_class != NULL ? window_class->icon : 0};
 
-    for (uint32_t index = 0; index < 4U; index++) {
+    for (uint32_t index = 0; index < 5U; index++) {
         const GfxIconImage *image =
             candidates[index] != 0 ? user32_icon_image(candidates[index]) : NULL;
 

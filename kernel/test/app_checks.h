@@ -1683,6 +1683,12 @@
 #define APP_GUI_CHILD_ORDER_LOWERED 0x0002
 #define APP_GUI_CHILD_ORDER_SHOWN 0x0004
 
+/* gui.caption_icon: the caption's icon after WM_SETICON (run 12's WordPad shots). */
+#define APP_GUI_CAPTION_ICON_CLASS 0x0001
+#define APP_GUI_CAPTION_ICON_BIG 0x0002
+#define APP_GUI_CAPTION_ICON_ASKED 0x0004
+#define APP_GUI_CAPTION_ICON_SMALL 0x0008
+
 /* gui.control_messages, one bit per check the common-control program makes (C2, Q48CCA). */
 #define APP_GUI_CTLMSG_FORMAT_QUERY 0x0001
 #define APP_GUI_CTLMSG_FORMAT_OTHER 0x0002

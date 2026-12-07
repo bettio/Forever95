@@ -188,6 +188,21 @@ static uint32_t on_seticon(const GuiCall *call, GuiWindow *window, uint32_t hwnd
     }
     previous = *kept;
     *kept = icon;
+    /*
+     * A big icon's small picture is made for the caption at once: Windows 95
+     * showed WordPad's document icon there, which WordPad gives as ICON_BIG
+     * alone, rather than its class's small icon (run 12's WordPad shots).
+     */
+    if (which == ICON_BIG && previous != icon) {
+        if (window->icon_made != 0) {
+            user32_icon_forget(window->icon_made);
+        }
+        window->icon_made = icon != 0 ? user32_icon_small_of(call, icon) : 0;
+        window = user32_window(hwnd);
+        if (window == NULL) {
+            return previous;
+        }
+    }
     if (previous != icon && window->visible &&
         gui_frame_has_icon(window->style, window->ex_style)) {
         user32_paint_nonclient(call, hwnd, true);
