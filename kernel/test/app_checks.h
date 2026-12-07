@@ -1697,6 +1697,7 @@
 #define APP_GUI_MENU_TIMERS_INSIDE 0x0001
 #define APP_GUI_MENU_TIMERS_IDLE 0x0002
 #define APP_GUI_MENU_TIMERS_STACK_BALANCE 0x0004
+#define APP_GUI_MENU_TIMERS_IDLE_PAINT 0x0008
 
 /* user.menuex, one bit per check the extended-menu program makes (Q82MEX). */
 #define APP_USER_MENUEX_LOADS 0x0001

@@ -9587,6 +9587,7 @@ static const StatusCheck gui_menu_timers_checks[] = {
     {"gui_menu_timers_inside", APP_GUI_MENU_TIMERS_INSIDE},
     {"gui_menu_timers_idle", APP_GUI_MENU_TIMERS_IDLE},
     {"gui_menu_timers_stack_balance", APP_GUI_MENU_TIMERS_STACK_BALANCE},
+    {"gui_menu_timers_idle_paint", APP_GUI_MENU_TIMERS_IDLE_PAINT},
 };
 
 #define GUI_MENU_TIMERS_CHECKS_LEN                                                                 \

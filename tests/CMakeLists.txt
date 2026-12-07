@@ -15400,12 +15400,14 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:")
 
     # A popup menu's loop hands the program its timers while it runs, and a
-    # timer chooses an item with the keyboard from inside TrackPopupMenu.
+    # timer chooses an item with the keyboard from inside TrackPopupMenu; a
+    # window invalidated from WM_ENTERIDLE is painted while the menu stays
+    # open, as MFC's status bar is.
     forever95_build_pe_fixture(
         NAME app_gui_menu_timers
         SOURCE app_gui_menu_timers.c
         DEF kernel32_menu_timers.def
-        LIBRARIES user32_menu_timers.def
+        LIBRARIES user32_menu_timers.def gdi32_menu_timers.def
         PROFILE minimal
         OUT_VARIABLE gui_menu_timers_fixture)
 
@@ -15419,6 +15421,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_menu_timers_inside PASS"
             "CHECK: gui_menu_timers_idle PASS"
             "CHECK: gui_menu_timers_stack_balance PASS"
+            "CHECK: gui_menu_timers_idle_paint PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

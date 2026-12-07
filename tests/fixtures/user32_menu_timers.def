@@ -15,3 +15,10 @@ AppendMenuA@16
 DestroyMenu@4
 TrackPopupMenu@28
 mouse_event@20
+GetDC@4
+ReleaseDC@8
+BeginPaint@8
+EndPaint@8
+FillRect@12
+InvalidateRect@12
+GetWindowRect@8

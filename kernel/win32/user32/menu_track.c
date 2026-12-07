@@ -1634,6 +1634,20 @@ static uint32_t idle_window(const MenuLoop *loop, bool popup_named)
 }
 
 /*
+ * The owner is told the menu is idle, and what that left owing is painted
+ * before the loop waits: MFC sets its status bar's text from WM_ENTERIDLE,
+ * and Windows 95 shows it while the menu stays open (SHOTSPA, SHOTSWP, the
+ * menu shots). No second WM_ENTERIDLE follows the paint (PROVISIONAL: no
+ * probe invalidated a window from WM_ENTERIDLE).
+ */
+static void tell_idle(MenuLoop *loop, bool popup_named)
+{
+    user32_send(loop->call, loop->owner, WM_ENTERIDLE, MSGF_MENU, idle_window(loop, popup_named),
+                NULL);
+    user32_update_family(loop->call, loop->owner);
+}
+
+/*
  * Read the queue until the loop ends, telling the owner each time it is
  * idle; false when the owner went meanwhile. A timer handed out ends the
  * idle as input does, so the owner is told again after it (PROVISIONAL:
@@ -1668,8 +1682,7 @@ static menu_outcome_t run(MenuLoop *loop, bool popup_named)
                 user32_update_family(loop->call, loop->owner);
                 draw_owed_items(loop);
                 told_idle = true;
-                user32_send(loop->call, loop->owner, WM_ENTERIDLE, MSGF_MENU,
-                            idle_window(loop, popup_named), NULL);
+                tell_idle(loop, popup_named);
                 continue;
             }
             /* Untimed unless a level waits on the pointer: a stalled loop must look stalled. */
@@ -1724,8 +1737,7 @@ static menu_outcome_t run(MenuLoop *loop, bool popup_named)
         }
         if (loop->idle_now) {
             loop->idle_now = false;
-            user32_send(loop->call, loop->owner, WM_ENTERIDLE, MSGF_MENU,
-                        idle_window(loop, popup_named), NULL);
+            tell_idle(loop, popup_named);
         }
     }
 }
