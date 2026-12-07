@@ -363,9 +363,7 @@ static uint32_t on_set_info(const GuiCall *call, uint32_t hwnd, uint32_t redraw,
     const GuiWindow *window = user32_window(hwnd);
     SCROLLINFO info;
 
-    if (window == NULL ||
-        !process_copy_in(&info, (const void *) (uintptr_t) address, sizeof(info)) ||
-        info.cbSize != sizeof(SCROLLINFO)) {
+    if (window == NULL || !user32_scroll_info_in(&info, (const void *) (uintptr_t) address)) {
         return 0;
     }
 
@@ -382,9 +380,7 @@ static uint32_t on_get_info(uint32_t hwnd, uint32_t address)
     const GuiWindow *window = user32_window(hwnd);
     SCROLLINFO info;
 
-    if (window == NULL ||
-        !process_copy_in(&info, (const void *) (uintptr_t) address, sizeof(info)) ||
-        info.cbSize != sizeof(SCROLLINFO)) {
+    if (window == NULL || !user32_scroll_info_in(&info, (const void *) (uintptr_t) address)) {
         return FALSE;
     }
     /* Asked for nothing, it answers nothing (Q32SBAR, getinfo0). */
@@ -409,7 +405,7 @@ static uint32_t on_get_info(uint32_t hwnd, uint32_t address)
         info.nTrackPos = bar->track;
     }
 
-    return process_copy_out((void *) (uintptr_t) address, &info, sizeof(info)) ? TRUE : FALSE;
+    return process_copy_out((void *) (uintptr_t) address, &info, info.cbSize) ? TRUE : FALSE;
 }
 
 static uint32_t on_get_range(uint32_t hwnd, uint32_t low_address, uint32_t high_address)

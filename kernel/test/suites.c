@@ -8893,6 +8893,7 @@ static const StatusCheck gui_scroll_api_checks[] = {
     {"gui_scroll_enable", APP_GUI_SCROLL_ENABLE},
     {"gui_scroll_hits", APP_GUI_SCROLL_HITS},
     {"gui_scroll_refused", APP_GUI_SCROLL_REFUSED},
+    {"gui_scroll_old_size", APP_GUI_SCROLL_OLD_SIZE},
 };
 
 #define GUI_SCROLL_API_CHECKS_LEN (sizeof(gui_scroll_api_checks) / sizeof(gui_scroll_api_checks[0]))

@@ -13313,6 +13313,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_scroll_enable PASS"
             "CHECK: gui_scroll_hits PASS"
             "CHECK: gui_scroll_refused PASS"
+            "CHECK: gui_scroll_old_size PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

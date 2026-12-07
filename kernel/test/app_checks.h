@@ -1115,6 +1115,7 @@
 #define APP_GUI_SCROLL_ENABLE 0x0008
 #define APP_GUI_SCROLL_HITS 0x0010
 #define APP_GUI_SCROLL_REFUSED 0x0020
+#define APP_GUI_SCROLL_OLD_SIZE 0x0040
 
 /* gui.clipboard, the first program's bits and the second's (NP4). */
 #define APP_GUI_CLIP_RULES 0x0001

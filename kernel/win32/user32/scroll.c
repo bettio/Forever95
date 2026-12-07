@@ -8,6 +8,7 @@
 
 #include "gui_input.h"
 #include "gui_scrollbar.h"
+#include "libk.h"
 #include "process.h"
 #include "user32_internal.h"
 
@@ -230,6 +231,25 @@ void user32_scroll_change(const GuiCall *call, uint32_t hwnd, uint32_t bar,
     after_change(call, hwnd, bar, visibility, true);
 }
 
+/*
+ * A SCROLLINFO of its own size, or the 24 bytes before nTrackPos, as the
+ * Win32 headers before Windows 95 laid one out and MFC 3.0 passes it: Paint's
+ * and WordPad's views show their bars on Windows 95 (SHOTSPA's PA02). Any
+ * other size is refused (Q32SBAR, size0).
+ */
+#define SCROLLINFO_OLD_SIZE 24U
+
+bool user32_scroll_info_in(SCROLLINFO *info, const void *address)
+{
+    memset(info, 0, sizeof(*info));
+    if (!process_copy_in(&info->cbSize, address, sizeof(info->cbSize)) ||
+        (info->cbSize != sizeof(SCROLLINFO) && info->cbSize != SCROLLINFO_OLD_SIZE)) {
+        return false;
+    }
+
+    return process_copy_in(info, address, info->cbSize);
+}
+
 LONG WINAPI u32_SetScrollInfo(DWORD hWnd, LONG fnBar, const SCROLLINFO *lpsi, BOOL fRedraw)
 {
     GuiCall call;
@@ -239,7 +259,7 @@ LONG WINAPI u32_SetScrollInfo(DWORD hWnd, LONG fnBar, const SCROLLINFO *lpsi, BO
     gui_gateway_enter(&call, GuiOpScrollBar);
 
     /* A SCROLLINFO of the wrong size is refused before anything is sent (Q32SBAR, size0). */
-    if (process_copy_in(&info, lpsi, sizeof(info)) && info.cbSize == sizeof(SCROLLINFO)) {
+    if (user32_scroll_info_in(&info, lpsi)) {
         if ((DWORD) fnBar == SB_CTL) {
             uint32_t result = 0;
 
@@ -272,14 +292,12 @@ BOOL WINAPI u32_GetScrollInfo(DWORD hWnd, LONG fnBar, SCROLLINFO *lpsi)
 
     /* Whatever the window answers, the call answers TRUE (Q32SBAR, notbar). */
     if ((DWORD) fnBar == SB_CTL) {
-        if (process_copy_in(&info, lpsi, sizeof(info)) && info.cbSize == sizeof(SCROLLINFO) &&
-            control_window(&call, hWnd)) {
+        if (user32_scroll_info_in(&info, lpsi) && control_window(&call, hWnd)) {
             (void) user32_send(&call, hWnd, SBM_GETSCROLLINFO, 0, (uint32_t) (uintptr_t) lpsi,
                                NULL);
             answered = TRUE;
         }
-    } else if (window != NULL && process_copy_in(&info, lpsi, sizeof(info)) &&
-               info.cbSize == sizeof(SCROLLINFO)) {
+    } else if (window != NULL && user32_scroll_info_in(&info, lpsi)) {
         const GuiScrollBar *bar = &window->scroll[fnBar];
 
         if ((info.fMask & GUI_SIF_RANGE) != 0) {
@@ -296,7 +314,7 @@ BOOL WINAPI u32_GetScrollInfo(DWORD hWnd, LONG fnBar, SCROLLINFO *lpsi)
             !user32_scroll_tracked(hWnd, (uint32_t) fnBar, &info.nTrackPos)) {
             info.nTrackPos = bar->track;
         }
-        answered = process_copy_out(lpsi, &info, sizeof(info)) ? TRUE : FALSE;
+        answered = process_copy_out(lpsi, &info, info.cbSize) ? TRUE : FALSE;
     }
 
     gui_gateway_leave(&call);

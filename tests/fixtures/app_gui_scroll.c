@@ -14,8 +14,10 @@
  * point on each bar hits. Then what Q23 never tried: SB_CTL on a window
  * that is no scroll bar, which answers as DefWindowProcA does (Q32SBAR,
  * notbar), a SCROLLINFO of the wrong size, a pointer the program cannot
- * write and a window that is gone. One bit per rule that held, with the
- * app_checks signature (ADR-029).
+ * write and a window that is gone; and a SCROLLINFO of the 24 bytes before
+ * nTrackPos, which MFC 3.0 passes and Windows 95 takes (SHOTSPA's PA02: its
+ * Paint's bars), nothing written past it. One bit per rule that held, with
+ * the app_checks signature (ADR-029).
  */
 
 #include "app_checks.h"
@@ -271,7 +273,7 @@ static unsigned long check_refused(void *window, void *gone)
     int high = -1;
     int ok;
 
-    short_info.cbSize = sizeof(short_info) - 4;
+    short_info.cbSize = sizeof(short_info) - 8;
     short_info.fMask = SIF_POS;
     short_info.nPos = 50;
     ok = SetScrollInfo(window, SB_VERT, &short_info, 1) == 0 &&
@@ -284,6 +286,28 @@ static unsigned long check_refused(void *window, void *gone)
          !EnableScrollBar(gone, SB_BOTH, ESB_DISABLE_BOTH) && !IsZoomed(gone);
 
     return ok ? APP_GUI_SCROLL_REFUSED : 0;
+}
+
+static unsigned long check_old_size(void *window)
+{
+    SCROLLINFO old;
+    int ok = SetScrollRange(window, SB_HORZ, 0, 0, 1) && client_is(window, 296, 213);
+
+    old.cbSize = sizeof(old) - 4;
+    old.fMask = SIF_RANGE | SIF_PAGE | SIF_POS;
+    old.nMin = 0;
+    old.nMax = 99;
+    old.nPage = 10;
+    old.nPos = 30;
+    old.nTrackPos = 0x5A5A;
+    ok = ok && SetScrollInfo(window, SB_HORZ, &old, 1) == 30 && client_is(window, 296, 197);
+    old.nMax = -1;
+    old.nPage = 0;
+    old.nPos = -1;
+    ok = ok && GetScrollInfo(window, SB_HORZ, &old) && old.nMax == 99 && old.nPage == 10 &&
+         old.nPos == 30 && old.nTrackPos == 0x5A5A;
+
+    return ok ? APP_GUI_SCROLL_OLD_SIZE : 0;
 }
 
 void mainCRTStartup(void)
@@ -321,6 +345,7 @@ void mainCRTStartup(void)
         bits |= check_enable(window);
         bits |= check_hits(window);
         bits |= check_refused(window, gone);
+        bits |= check_old_size(window);
         DestroyWindow(window);
     }
 

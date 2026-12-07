@@ -614,6 +614,14 @@ void user32_scroll_track_pos(int32_t pos);
 bool user32_scroll_tracked(uint32_t hwnd, uint32_t bar, int32_t *pos_out);
 
 /**
+ * @brief A program's SCROLLINFO, its own size or the 24 bytes before
+ *        nTrackPos; false for any other size or a bad address
+ *
+ * What is not read stays zero; write it back with info->cbSize bytes.
+ */
+bool user32_scroll_info_in(SCROLLINFO *info, const void *address);
+
+/**
  * @brief SC_VSCROLL or SC_HSCROLL from the mouse: track the press on the
  *        bar at @p start, on the screen, until it is let go
  *
