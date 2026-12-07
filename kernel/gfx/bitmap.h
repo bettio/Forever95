@@ -101,6 +101,12 @@ void gfx_brush_solid(GfxBrush *brush, GfxColor color);
 void gfx_brush_bits(GfxBrush *brush, const uint8_t rows[GFX_PATTERN_SIZE], GfxColor one,
                     GfxColor zero);
 
+/**
+ * @brief A solid colour as a brush lays it on a monochrome surface: an 8x8
+ *        pattern of black and white cells
+ */
+void gfx_brush_dithered(GfxBrush *brush, GfxColor color);
+
 /* CreateHatchBrush's styles, HS_HORIZONTAL to HS_DIAGCROSS. */
 #define GFX_HATCH_STYLES 6U
 

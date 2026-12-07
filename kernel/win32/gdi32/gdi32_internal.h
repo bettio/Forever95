@@ -180,6 +180,9 @@ void gdi32_dc_face(const GuiDc *dc, GfxFace *face_out, GuiFontRequest *request_o
 /* A brush as a blit lays it in a DC: false for none, or one that draws nothing. */
 bool gdi32_brush(const GuiDc *dc, uint32_t handle, GfxBrush *brush_out);
 
+/* Whether the DC is a memory DC holding a monochrome bitmap or DIB section. */
+bool gdi32_holds_mono(const GuiDc *dc);
+
 /* @p area of a DC, in its device coordinates, filled with a brush's pattern. */
 void gdi32_fill_with_brush(GuiDc *dc, RECT area, uint32_t brush);
 

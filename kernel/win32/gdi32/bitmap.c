@@ -76,6 +76,13 @@ static bool is_mono(const GuiGdiBitmapInfo *info)
     return depth_of(info) == 1U;
 }
 
+bool gdi32_holds_mono(const GuiDc *dc)
+{
+    GuiGdiObject object;
+
+    return dc->memory && bitmap_info(dc->bitmap, &object) && is_mono(&object.bitmap);
+}
+
 /* The table a DDB's indexes name: black and white, the VGA colours, or the 3-3-2 cube. */
 static GfxRowFormat ddb_format(const GuiGdiBitmapInfo *info, GfxColor table[GFX_DIB_TABLE_MAX])
 {
@@ -408,6 +415,9 @@ bool gdi32_brush(const GuiDc *dc, uint32_t handle, GfxBrush *brush_out)
                 brush_out->cells[y * GFX_PATTERN_SIZE + x] = color;
             }
         }
+    } else if (gdi32_holds_mono(dc)) {
+        /* A solid brush is laid as Windows 95 realizes it on a monochrome bitmap. */
+        gfx_brush_dithered(brush_out, object.color);
     } else {
         gfx_brush_solid(brush_out, object.color);
     }

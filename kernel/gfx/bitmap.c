@@ -113,6 +113,53 @@ void gfx_brush_bits(GfxBrush *brush, const uint8_t rows[GFX_PATTERN_SIZE], GfxCo
     }
 }
 
+/*
+ * The order an ordered dither lights the cells of an 8x8 pattern in, each
+ * cell's place in it: a pattern with n cells white has those below n.
+ */
+static const uint8_t dither_order[GFX_PATTERN_SIZE][GFX_PATTERN_SIZE] = {
+    {0, 32, 8, 40, 2, 34, 10, 42},  {48, 16, 56, 24, 50, 18, 58, 26},
+    {12, 44, 4, 36, 14, 46, 6, 38}, {60, 28, 52, 20, 62, 30, 54, 22},
+    {3, 35, 11, 43, 1, 33, 9, 41},  {51, 19, 59, 27, 49, 17, 57, 25},
+    {15, 47, 7, 39, 13, 45, 5, 37}, {63, 31, 55, 23, 61, 29, 53, 21},
+};
+
+/*
+ * A solid brush on a monochrome surface is a pattern of black and white,
+ * as Windows 95 realizes one there: of its 64 cells, (I + 1) / 4 are
+ * white, I being the colour's grey, (R + 2G + B) / 4, in the ordered
+ * dither's order, but for a quarter and three quarters, which take the
+ * diagonals every fourth cell of a row lights or darkens. That fits all 28
+ * greys of Paint's black-and-white colour box (run 12's PA35) and
+ * Q100GSHP's red and blue, a quarter white; the levels neither showed are
+ * PROVISIONAL.
+ */
+void gfx_brush_dithered(GfxBrush *brush, GfxColor color)
+{
+    uint32_t grey =
+        (GFX_COLOR_RED(color) + 2U * GFX_COLOR_GREEN(color) + GFX_COLOR_BLUE(color)) / 4U;
+    uint32_t white = (grey + 1U) >> 2;
+
+    brush->patterned = true;
+    brush->color = color & CHANNELS;
+    brush->origin_x = 0;
+    brush->origin_y = 0;
+    for (uint32_t y = 0; y < GFX_PATTERN_SIZE; y++) {
+        for (uint32_t x = 0; x < GFX_PATTERN_SIZE; x++) {
+            bool lit;
+
+            if (white == GFX_PATTERN_SIZE * GFX_PATTERN_SIZE / 4U) {
+                lit = (x + 2U * y) % 4U == 0U;
+            } else if (white == GFX_PATTERN_SIZE * GFX_PATTERN_SIZE * 3U / 4U) {
+                lit = (x + 2U * y) % 4U != 2U;
+            } else {
+                lit = dither_order[y][x] < white;
+            }
+            brush->cells[y * GFX_PATTERN_SIZE + x] = lit ? WHITE : BLACK;
+        }
+    }
+}
+
 bool gfx_hatch_rows(uint32_t style, uint8_t rows[GFX_PATTERN_SIZE])
 {
     static const uint8_t hatches[GFX_HATCH_STYLES][GFX_PATTERN_SIZE] = {

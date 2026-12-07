@@ -15436,6 +15436,34 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Solid brushes on a monochrome bitmap, dithered as Windows 95 realizes
+    # them there (Paint's black-and-white colour box, run 12's PA35;
+    # Q100GSHP's red): FillRect, PatBlt and a rectangle's inside.
+    forever95_build_pe_fixture(
+        NAME app_gui_mono_brush
+        SOURCE app_gui_mono_brush.c
+        DEF kernel32_mono_brush.def
+        LIBRARIES user32_mono_brush.def gdi32_mono_brush.def
+        PROFILE minimal
+        OUT_VARIABLE gui_mono_brush_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.mono_brush
+        APP "${gui_mono_brush_fixture}"
+        LABELS "gui;gfx;win32"
+        EXPECT
+            "TEST_BEGIN: gui.mono_brush"
+            "CHECK: mono_brush_levels PASS"
+            "CHECK: mono_brush_fill_rect PASS"
+            "CHECK: mono_brush_patblt PASS"
+            "CHECK: mono_brush_shape PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A window that does not clip its children, of a class drawn whole when its
     # size changes, sized with its corner kept by its own thread and by another:
     # a child its WM_SIZE leaves in place shows again after (Paint's tool box,

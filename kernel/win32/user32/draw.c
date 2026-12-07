@@ -89,13 +89,22 @@ static void fill_screen(const GuiDc *dc, RECT area, GfxColor color)
     user32_dc_end(dc, &visible, area);
 }
 
-/* A hatch or pattern brush a program made, which a fill lays as PatBlt would. */
-static bool patterned(DWORD brush)
+/*
+ * A hatch or pattern brush a program made, which a fill lays as PatBlt would,
+ * and on a monochrome bitmap a solid one too, which is laid there as a
+ * pattern of black and white (Paint's black-and-white colour box, PA35).
+ */
+static bool patterned(const GuiDc *dc, DWORD brush)
 {
     GuiGdiObject object;
 
-    return gui_gdi_find(&user32_desktop()->gdi, brush, &object) && object.kind == GuiGdiBrush &&
-           !object.pattern && (object.style == GUI_BS_HATCHED || object.style == GUI_BS_PATTERN);
+    if (!gui_gdi_find(&user32_desktop()->gdi, brush, &object) || object.kind != GuiGdiBrush ||
+        object.pattern) {
+        return false;
+    }
+
+    return object.style == GUI_BS_HATCHED || object.style == GUI_BS_PATTERN ||
+           (object.visible && gdi32_holds_mono(dc));
 }
 
 /*
@@ -119,7 +128,7 @@ LONG WINAPI u32_FillRect(DWORD hDC, const RECT *lprc, DWORD hbr)
         RECT area = gui_dc_screen_rect(dc, rect);
         GfxColor color;
 
-        if (patterned(brush)) {
+        if (patterned(dc, brush)) {
             gdi32_fill_with_brush(dc, area, brush);
         } else if (user32_brush_color(brush, &color)) {
             fill_screen(dc, area, color);

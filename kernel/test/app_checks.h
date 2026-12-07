@@ -1719,6 +1719,12 @@
 #define APP_GUI_CLIP_SHOWN 0x0100
 #define APP_GUI_CLIP_SHOWN_INACTIVE 0x0200
 
+/* gui.mono_brush: solid brushes laid on a monochrome bitmap as Windows 95 dithers them (PA35). */
+#define APP_GUI_MONO_BRUSH_LEVELS 0x0001
+#define APP_GUI_MONO_BRUSH_FILL_RECT 0x0002
+#define APP_GUI_MONO_BRUSH_PATBLT 0x0004
+#define APP_GUI_MONO_BRUSH_SHAPE 0x0008
+
 /* gui.resize_children: a non-clipping window sized with its corner kept, and its child. */
 #define APP_GUI_RESIZE_CHILDREN_OWN 0x0001
 #define APP_GUI_RESIZE_CHILDREN_OTHER 0x0002

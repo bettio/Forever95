@@ -1,0 +1,5 @@
+LIBRARY USER32.dll
+EXPORTS
+GetDC@4
+ReleaseDC@8
+FillRect@12

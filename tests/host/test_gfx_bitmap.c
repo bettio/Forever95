@@ -927,9 +927,98 @@ static void test_row_runs(void)
     }
 }
 
+/* How many of a brush's 64 cells are white, and whether each is as @p white says. */
+static uint32_t white_cells(const GfxBrush *brush, bool (*white)(uint32_t x, uint32_t y),
+                            bool *as_said)
+{
+    uint32_t count = 0;
+
+    *as_said = true;
+    for (uint32_t y = 0; y < GFX_PATTERN_SIZE; y++) {
+        for (uint32_t x = 0; x < GFX_PATTERN_SIZE; x++) {
+            bool lit = brush->cells[y * GFX_PATTERN_SIZE + x] == GFX_RGB(0xFF, 0xFF, 0xFF);
+
+            count += lit ? 1U : 0U;
+            *as_said = *as_said && (white == NULL || lit == white(x, y));
+        }
+    }
+
+    return count;
+}
+
+static bool quarter(uint32_t x, uint32_t y)
+{
+    return (x + 2U * y) % 4U == 0U;
+}
+
+static bool three_quarters(uint32_t x, uint32_t y)
+{
+    return (x + 2U * y) % 4U != 2U;
+}
+
+static bool half(uint32_t x, uint32_t y)
+{
+    return (x + y) % 2U == 0U;
+}
+
+/* The seven cells the ordered dither lights first. */
+static bool first_seven(uint32_t x, uint32_t y)
+{
+    return (x == 0 && y == 0) || (x == 4 && y == 4) || (x == 4 && y == 0) || (x == 0 && y == 4) ||
+           (x == 2 && y == 2) || (x == 6 && y == 6) || (x == 6 && y == 2);
+}
+
+/*
+ * Solid colours on a monochrome surface, as Paint's black-and-white colour
+ * box showed Windows 95 realizing them (PA35) and Q100GSHP's red and blue:
+ * (I + 1) / 4 cells white in the ordered dither's order, the quarter and
+ * three quarters on the diagonals.
+ */
+static void test_dithered(void)
+{
+    static const struct
+    {
+        uint32_t grey;
+        uint32_t white;
+    } paint[] = {{0, 0},    {9, 2},    {18, 4},   {27, 7},   {37, 9},   {46, 11},  {55, 14},
+                 {63, 16},  {73, 18},  {82, 20},  {92, 23},  {101, 25}, {110, 27}, {119, 30},
+                 {255, 64}, {250, 62}, {242, 60}, {212, 53}, {201, 50}, {191, 48}, {182, 45},
+                 {159, 40}, {128, 32}, {173, 43}, {164, 41}, {155, 39}, {146, 36}, {137, 34}};
+    GfxBrush brush;
+    bool as_said;
+    bool all = true;
+
+    for (uint32_t index = 0; index < sizeof(paint) / sizeof(paint[0]); index++) {
+        uint32_t grey = paint[index].grey;
+
+        gfx_brush_dithered(&brush, GFX_RGB(grey, grey, grey));
+        all = all && white_cells(&brush, NULL, &as_said) == paint[index].white;
+    }
+    host_expect("Paint's 28 greys light as many cells as PA35's", all);
+
+    gfx_brush_dithered(&brush, GFX_RGB(27, 27, 27));
+    host_expect_u32("a few: the dither's first", white_cells(&brush, first_seven, &as_said), 7);
+    host_expect("in its order", as_said);
+    gfx_brush_dithered(&brush, GFX_RGB(63, 63, 63));
+    host_expect_u32("a quarter", white_cells(&brush, quarter, &as_said), 16);
+    host_expect("on the diagonals", as_said);
+    gfx_brush_dithered(&brush, GFX_RGB(128, 128, 128));
+    host_expect_u32("half", white_cells(&brush, half, &as_said), 32);
+    host_expect("a checkerboard", as_said);
+    gfx_brush_dithered(&brush, GFX_RGB(191, 191, 191));
+    host_expect_u32("three quarters", white_cells(&brush, three_quarters, &as_said), 48);
+    host_expect("on the diagonals too", as_said);
+    gfx_brush_dithered(&brush, GFX_RGB(0xFF, 0, 0));
+    host_expect_u32("red, a quarter as Q100GSHP's", white_cells(&brush, quarter, &as_said), 16);
+    host_expect("red's diagonals", as_said);
+    gfx_brush_dithered(&brush, GFX_RGB(0, 0, 0xFF));
+    host_expect_u32("blue the same", white_cells(&brush, quarter, &as_said), 16);
+}
+
 void test_gfx_bitmap(void)
 {
     test_rle();
+    test_dithered();
     load_trace();
     host_expect("Q34BMP's trace is there", trace_count > 400);
     if (trace_count == 0) {
