@@ -239,6 +239,11 @@ bool thread_others_live(const Win32Process *process, const Thread *thread);
  */
 uint32_t thread_count_of(const Win32Process *process);
 
+/**
+ * @brief The most any thread's kernel stack held, in bytes, among the threads gone so far
+ */
+uint32_t thread_kernel_stack_deepest(void);
+
 /* The wait thread_wait_for_end makes when it is given no deadline. */
 #define THREAD_NO_DEADLINE 0U
 

@@ -149,6 +149,44 @@ static void fill_block(Thread *thread)
     block->last_error = ERROR_SUCCESS;
 }
 
+/*
+ * A kernel stack is filled with this when it is mapped, so that how deep its
+ * thread reached can be read when it goes: the window system keeps its
+ * regions on these stacks, and their size is chosen against the deepest use
+ * seen (ADR-076).
+ */
+#define KERNEL_STACK_UNTOUCHED 0x5C5C5C5CU
+
+static uint32_t kernel_stack_deepest;
+
+static void mark_kernel_stack(const KernelStack *stack)
+{
+    for (uint32_t *word = (uint32_t *) (uintptr_t) stack->base;
+         word < (uint32_t *) (uintptr_t) stack->top; word++) {
+        *word = KERNEL_STACK_UNTOUCHED;
+    }
+}
+
+static void note_kernel_stack(const KernelStack *stack)
+{
+    const uint32_t *word = (const uint32_t *) (uintptr_t) stack->base;
+
+    while (word < (const uint32_t *) (uintptr_t) stack->top && *word == KERNEL_STACK_UNTOUCHED) {
+        word++;
+    }
+
+    uint32_t used = stack->top - (uint32_t) (uintptr_t) word;
+
+    if (used > kernel_stack_deepest) {
+        kernel_stack_deepest = used;
+    }
+}
+
+uint32_t thread_kernel_stack_deepest(void)
+{
+    return kernel_stack_deepest;
+}
+
 thread_error_t thread_create(Win32Process *process, AddressSpace *space, uint32_t stack_size,
                              Thread **thread_out)
 {
@@ -164,6 +202,7 @@ thread_error_t thread_create(Win32Process *process, AddressSpace *space, uint32_
         thread_pool_free(&thread_pool, thread);
         return ThreadNoMemory;
     }
+    mark_kernel_stack(&thread->kernel_stack);
 
     if (!reserve_stack(space, stack_size, thread) || !commit_block(space, thread)) {
         thread_destroy(space, thread);
@@ -242,6 +281,7 @@ static void release_resources(AddressSpace *space, Thread *thread)
     }
 
     if (thread->kernel_stack.top != 0) {
+        note_kernel_stack(&thread->kernel_stack);
         kernel_stack_unmap(paging_kernel_space(), thread_pool_slot(&thread_pool, thread));
         thread->kernel_stack.top = 0;
         thread->kernel_stack.base = 0;

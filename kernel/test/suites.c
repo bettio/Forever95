@@ -993,6 +993,14 @@ static void run_context_switch_checks(const SuiteContext *context)
                     phys_snapshot_equal(phys_snapshot(context->allocator), before));
 }
 
+/* How deep any thread gone so far reached into its kernel stack (ADR-076's margin). */
+static void report_kernel_stacks(void)
+{
+    serial_write("KSTACK_DEEPEST: bytes=");
+    serial_write_dec(thread_kernel_stack_deepest());
+    serial_putc('\n');
+}
+
 static void report_phys(const char *label, PhysSnapshot snapshot)
 {
     serial_write("PHYS_FREE: ");
@@ -2412,6 +2420,7 @@ static void check_memory_returned(const SuiteContext *context)
 
     report_phys("before_entry", program_ready_memory);
     report_phys("after_exit", after);
+    report_kernel_stacks();
 
     qemu_test_check("memory_returned", phys_snapshot_equal(after, program_ready_memory));
 }
@@ -7206,6 +7215,7 @@ static void run_w95t_checks(const SuiteContext *context)
     qemu_test_check("process_exited", run_program(stack));
 
     report_phys("after_exit", phys_snapshot(context->allocator));
+    report_kernel_stacks();
     qemu_test_check("boot_objects_intact", boot_objects_intact(context->catalog));
 }
 
@@ -8731,6 +8741,7 @@ static void check_reaped(const SuiteContext *context, Win32Process *const *proce
     PhysSnapshot after = phys_snapshot_after(context->allocator);
 
     report_phys("after_reap", after);
+    report_kernel_stacks();
     qemu_test_check("thread_frames", left_mapped == 0 && process_count() == 0 &&
                                          thread_current() == NULL &&
                                          phys_snapshot_equal(after, baseline) &&
@@ -11254,6 +11265,7 @@ static void finish_program(const SuiteContext *context)
 
     report_phys("space_created", space_baseline);
     report_phys("space_destroyed", after);
+    report_kernel_stacks();
 
     qemu_test_check("space_destroyed",
                     left_mapped == 0 && phys_snapshot_equal(after, space_baseline));
