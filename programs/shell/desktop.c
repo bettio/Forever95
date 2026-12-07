@@ -73,7 +73,6 @@ enum
 /* A refused name's edit opened again, after its box (SW7:73, 137). */
 #define WM_EDIT_AGAIN (WM_USER + 1)
 #define WM_USER 0x0400U
-#define HWND_BOTTOM ((HWND) 1)
 
 /* The desktop's items, in their order (SD:27-30). */
 enum

@@ -33,7 +33,6 @@
 
 #define COLOR_INFOTEXT 23
 #define COLOR_INFOBK 24
-#define HWND_TOPMOST ((HWND) -1)
 #define SWP_SHOWWINDOW 0x0040U
 
 static int text_length(const char *text)

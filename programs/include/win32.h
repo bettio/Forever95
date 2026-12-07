@@ -376,7 +376,7 @@ typedef struct
 
 #define HWND_TOP ((HWND) 0)
 #define HWND_BOTTOM ((HWND) 1)
-#define HWND_TOPMOST ((HWND) - 1)
+#define HWND_TOPMOST ((HWND) (-1))
 #define SWP_NOACTIVATE 0x0010U
 #define SW_SHOWNOACTIVATE 4
 #define SW_RESTORE 9
