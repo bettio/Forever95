@@ -5659,6 +5659,7 @@ static void run_switch_keys_checks(const SuiteContext *context)
         {"switch_alt_escape", APP_SWITCH_ALT_ESCAPE},
         {"switch_control_escape", APP_SWITCH_CONTROL_ESCAPE},
         {"switch_step_back", APP_SWITCH_STEP_BACK},
+        {"switch_lowered_uncovers", APP_SWITCH_LOWERED_UNCOVERS},
     };
 
     run_self_checking_application(context, switch_checks,

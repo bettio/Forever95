@@ -13,7 +13,8 @@
  * activated; with Shift the last one is. Esc before the release cancels.
  * Alt+Esc puts the active window at the bottom and activates the one under
  * it. Ctrl+Esc with minimized windows hidden posts HSHELL_TASKMAN to the
- * task list, and its Esc comes up as WM_SYSKEYUP.
+ * task list, and its Esc comes up as WM_SYSKEYUP. A window Alt+Esc lowers
+ * where it is leaves what it covered of a window below to that window.
  */
 
 #include "app_checks.h"
@@ -86,6 +87,11 @@ __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
 __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg,
                                                     unsigned int wParam, long lParam);
 __declspec(dllimport) long __stdcall RegisterShellHook(void *hwnd, unsigned long fn);
+__declspec(dllimport) void *__stdcall GetDC(void *hWnd);
+__declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
+__declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int nXPos, int nYPos);
+__declspec(dllimport) void *__stdcall CreateSolidBrush(unsigned long crColor);
+__declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 
 #define WS_POPUP 0x80000000UL
 #define WS_VISIBLE 0x10000000UL
@@ -107,6 +113,14 @@ __declspec(dllimport) long __stdcall RegisterShellHook(void *hwnd, unsigned long
 #define SPI_SETMINIMIZEDMETRICS 0x002CU
 #define ARW_HIDE 8
 #define HSHELL_TASKMAN 7U
+#define RED 0x000000FFUL
+#define GREEN 0x0000FF00UL
+#define BLUE 0x00FF0000UL
+/* Under the blue window and over the red one, clear of the green one. */
+#define UNDER_X 320
+#define UNDER_Y 220
+/* How many times the overlap is read, 10 ms apart, before giving up: 2 s. */
+#define LOOKS 200
 
 /* What the windows were told, a message and its key or code each. */
 #define HEARD_CAPACITY 64
@@ -187,6 +201,74 @@ static void *made(const char *title, int x)
     pump();
 
     return window;
+}
+
+/* A window of its own class, filled with @p colour, shown and activated. */
+static void *coloured(const char *name, unsigned long colour, int x, int y)
+{
+    WNDCLASSA window_class;
+
+    app_fill(&window_class, 0, sizeof(window_class));
+    window_class.lpfnWndProc = (void *) procedure;
+    window_class.hInstance = GetModuleHandleA(0);
+    window_class.hbrBackground = CreateSolidBrush(colour);
+    window_class.lpszClassName = name;
+    RegisterClassA(&window_class);
+
+    void *window = CreateWindowExA(0, name, name, WS_POPUP | WS_VISIBLE, x, y, 200, 150, 0, 0,
+                                   GetModuleHandleA(0), 0);
+
+    pump();
+
+    return window;
+}
+
+/* Whether the screen shows @p colour at a point within two seconds. */
+static int shows(int x, int y, unsigned long colour)
+{
+    for (int look = 0; look < LOOKS; look++) {
+        void *screen = GetDC(0);
+        unsigned long pixel = GetPixel(screen, x, y);
+
+        ReleaseDC(0, screen);
+        if (pixel == colour) {
+            return 1;
+        }
+        pump();
+        Sleep(10);
+    }
+
+    return 0;
+}
+
+/*
+ * Alt+Esc lowers the active blue window where it is and raises the green one
+ * under it: what the blue one covered of the red one, below both and clear
+ * of the green one, is the red one's again.
+ */
+static unsigned long check_lowered_uncovers(void)
+{
+    void *red = coloured("F95_RED", RED, 300, 200);
+    void *green = coloured("F95_GREEN", GREEN, 60, 60);
+    void *blue = coloured("F95_BLUE", BLUE, 250, 150);
+    unsigned long checks = 0;
+
+    if (GetForegroundWindow() == blue && shows(UNDER_X, UNDER_Y, BLUE)) {
+        press(VK_MENU);
+        press(VK_ESCAPE);
+        release(VK_ESCAPE);
+        release(VK_MENU);
+        pump();
+        if (GetForegroundWindow() == green && shows(UNDER_X, UNDER_Y, RED)) {
+            checks |= APP_SWITCH_LOWERED_UNCOVERS;
+        }
+    }
+    DestroyWindow(blue);
+    DestroyWindow(green);
+    DestroyWindow(red);
+    pump();
+
+    return checks;
 }
 
 void mainCRTStartup(void)
@@ -330,5 +412,6 @@ void mainCRTStartup(void)
     DestroyWindow(b);
     DestroyWindow(c);
     pump();
+    checks |= check_lowered_uncovers();
     ExitProcess(APP_CHECKS_STATUS(checks));
 }

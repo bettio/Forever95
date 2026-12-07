@@ -17036,7 +17036,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME app_gui_switch_keys
         SOURCE app_gui_switch_keys.c
         DEF kernel32_gui_switch_keys.def
-        LIBRARIES user32_gui_switch_keys.def shell32_gui_shell_hook.def
+        LIBRARIES user32_gui_switch_keys.def shell32_gui_shell_hook.def gdi32_gui_switch_keys.def
         PROFILE minimal
         GUI
         OUT_VARIABLE gui_switch_keys_fixture)
@@ -17055,6 +17055,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: switch_alt_escape PASS"
             "CHECK: switch_control_escape PASS"
             "CHECK: switch_step_back PASS"
+            "CHECK: switch_lowered_uncovers PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

@@ -1980,6 +1980,7 @@
 #define APP_SWITCH_ALT_ESCAPE 0x0010
 #define APP_SWITCH_CONTROL_ESCAPE 0x0020
 #define APP_SWITCH_STEP_BACK 0x0040
+#define APP_SWITCH_LOWERED_UNCOVERS 0x0080
 
 /* gui.input_idle, one bit per check of WaitForInputIdle and VkKeyScanA. */
 #define APP_INPUT_IDLE_WAITED 0x0001

@@ -4128,6 +4128,9 @@ static void draw_placed(const GuiCall *call, uint32_t hwnd, uint32_t region, boo
  * its next paint. The geometry is the placement's, made from wherever the
  * window is now, an earlier placement of it included.
  */
+static void uncover_lowered(const GuiCall *call, const GuiWindow *window, GuiRegion *before,
+                            User32Repairs *repairs);
+
 static void make_move(const GuiCall *call, const Placement *placement, User32Repairs *repairs)
 {
     GuiWindows *windows = &user32_desktop()->windows;
@@ -4300,6 +4303,20 @@ static void make_move(const GuiCall *call, const Placement *placement, User32Rep
             }
         }
     }
+
+    /*
+     * Lowered where it was, as Alt+Esc lowers the window it leaves, it
+     * uncovers what the windows now over it had under it, as a window put at
+     * the bottom does (PROVISIONAL: no probe photographed Alt+Esc's
+     * placement).
+     */
+    if (placement->to_bottom && !moved && !sized && was_shown &&
+        (placement->flags & SWP_NOREDRAW) == 0) {
+        window = user32_window(hwnd);
+        if (window != NULL) {
+            uncover_lowered(call, window, &shown_before, repairs);
+        }
+    }
 }
 
 /* What the window had covered of it is drawn now, frame and background (Q19DRAW, swp_top). */
@@ -4322,31 +4339,40 @@ static void make_raise(const GuiCall *call, const Placement *placement, User32Re
     }
 }
 
+/*
+ * What a window lowered showed, its children's part too, and shows no more
+ * is the windows' now above it to paint: the taskbar going under Paint's
+ * View Bitmap leaves its buttons and clock to the picture over them
+ * (SHOTSPA8's PA39). Not inlined: its region stays out of the frames of
+ * placements, which live across their sends.
+ */
+__attribute__((noinline)) static void uncover_lowered(const GuiCall *call, const GuiWindow *window,
+                                                      GuiRegion *before, User32Repairs *repairs)
+{
+    GuiRegion now;
+
+    user32_visible_whole(window, window->window, &now);
+    for (uint32_t index = 0; index < now.count; index++) {
+        gui_region_subtract(before, now.rects[index]);
+    }
+    for (uint32_t index = 0; index < before->count; index++) {
+        user32_uncover_into(call, before->rects[index], 0, repairs);
+    }
+}
+
 /* What the windows now above it covered of it is theirs to paint. */
 static void make_lower(const GuiCall *call, const Placement *placement, User32Repairs *repairs)
 {
     GuiWindow *window = user32_window(placement->hwnd);
     GuiRegion before;
-    GuiRegion now;
 
     if (window == NULL) {
         return;
     }
 
-    /*
-     * What it showed, its children's too: the taskbar going under Paint's
-     * View Bitmap leaves its buttons and clock to the picture over them
-     * (SHOTSPA8's PA39).
-     */
     user32_visible_whole(window, window->window, &before);
     gui_window_lower(&user32_desktop()->windows, window);
-    user32_visible_whole(window, window->window, &now);
-    for (uint32_t index = 0; index < now.count; index++) {
-        gui_region_subtract(&before, now.rects[index]);
-    }
-    for (uint32_t index = 0; index < before.count; index++) {
-        user32_uncover_into(call, before.rects[index], 0, repairs);
-    }
+    uncover_lowered(call, window, &before, repairs);
 }
 
 /*

@@ -14,3 +14,5 @@ RegisterWindowMessageA@4
 PeekMessageA@20
 DispatchMessageA@4
 DefWindowProcA@16
+GetDC@4
+ReleaseDC@8

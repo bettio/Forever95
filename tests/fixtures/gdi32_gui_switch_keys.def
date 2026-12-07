@@ -1,0 +1,4 @@
+LIBRARY GDI32.dll
+EXPORTS
+GetPixel@12
+CreateSolidBrush@4
