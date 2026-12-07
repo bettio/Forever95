@@ -506,7 +506,6 @@ static uint32_t create_dialog(const GuiCall *call, const DialogRequest *request)
     }
 
     if (request->dlgproc != 0) {
-        uint32_t before = user32_desktop()->focus;
         /*
          * A DS_CONTROL dialog, a child put inside another, is given no focus
          * whatever it answers, WS_VISIBLE or not (86T:12-20: the Open box's
@@ -524,12 +523,15 @@ static uint32_t create_dialog(const GuiCall *call, const DialogRequest *request)
          * have moved it: Solitaire's Options box checks Draw Three there,
          * which makes it the group's tab stop, and Windows 95 gives it the
          * focus (run 4's shot L07), not Draw One, whose focus would click it.
+         * After TRUE it takes the focus, and DM_GETDEFID follows, wherever the
+         * procedure moved the focus meanwhile, also when it showed the dialog
+         * (run 12's Q100CFND dm1 and dl1).
          */
         user32_send(call, hwnd, WM_INITDIALOG, first, request->param, &answer);
         window = user32_window(hwnd);
 
         if (window != NULL && answer != 0 && !inside &&
-            (window->dialog_flags & GUI_DIALOG_ENDED) == 0 && user32_desktop()->focus == before) {
+            (window->dialog_flags & GUI_DIALOG_ENDED) == 0) {
             focus_control(call, hwnd, user32_next_tab_stop(hwnd, 0, false));
         }
     }
@@ -900,12 +902,11 @@ static uint32_t run_dialog(GuiCall *call, const DialogRequest *asked)
     /*
      * A box its procedure gave no focus is shown, then its first control
      * takes the focus as the dialog manager gives it, the default button
-     * asked after: the Color box, which answers WM_INITDIALOG with FALSE, is
-     * activated after WM_SHOWWINDOW and hears no WM_SETFOCUS, and DM_GETDEFID
-     * follows WM_WINDOWPOSCHANGED (86R:135-142; PROVISIONAL past it).
+     * asked after. PROVISIONAL, and known to differ: Windows 95 gives such a
+     * box no focus at all (run 12's Q100CFND dm4).
      */
     if ((window->dialog_flags & GUI_DIALOG_ENDED) == 0 && !window->visible) {
-        user32_show_dialog_modal(call, hwnd);
+        user32_show_window(call, hwnd);
         window = user32_window(hwnd);
         if (window != NULL && (window->dialog_flags & GUI_DIALOG_ENDED) == 0 &&
             user32_desktop()->active == hwnd && user32_desktop()->focus != hwnd &&

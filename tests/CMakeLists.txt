@@ -12470,6 +12470,34 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A dialog showing itself inside WM_INITDIALOG and answering TRUE, as the
+    # Color box does: no WM_SETFOCUS while nothing had the focus, then its
+    # first tab stop takes it (run 12's Q100CFND dm1 and dl1).
+    forever95_build_pe_fixture(
+        NAME app_gui_dialog_focus
+        SOURCE app_gui_dialog_focus.c
+        DEF kernel32_gui_dialog_focus.def
+        LIBRARIES user32_gui_dialog_focus.def
+        PROFILE minimal
+        OUT_VARIABLE gui_dialog_focus_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.dialog_focus
+        APP "${gui_dialog_focus_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "APP: entered"
+            "CHECK: gui_dialog_focus_quiet PASS"
+            "CHECK: gui_dialog_focus_first PASS"
+            "CHECK: gui_dialog_focus_asked PASS"
+            "CHECK: gui_dialog_focus_told PASS"
+            "CHECK: gui_dialog_focus_modeless PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Our OLE DLLs in ring 3 (ADR-251), on GUI kernels only: OLE32 imports USER32.
     forever95_build_pe_fixture(
         NAME app_ole_init

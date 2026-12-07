@@ -425,6 +425,7 @@
 #define GUI_CLIP_VIEWER_SUITE "gui.clip_viewer"
 #define GUI_LOOP_FILTERS_SUITE "gui.loop_filters"
 #define GUI_BOX_INIT_SUITE "gui.box_init"
+#define GUI_DIALOG_FOCUS_SUITE "gui.dialog_focus"
 #define GUI_CONTROL_MESSAGES_SUITE "gui.control_messages"
 #define GUI_MENU_TIMERS_SUITE "gui.menu_timers"
 #define GUI_RESIZE_CHILDREN_SUITE "gui.resize_children"
@@ -9514,6 +9515,17 @@ static const StatusCheck gui_box_init_checks[] = {
 
 #define GUI_BOX_INIT_CHECKS_LEN (sizeof(gui_box_init_checks) / sizeof(gui_box_init_checks[0]))
 
+static const StatusCheck gui_dialog_focus_checks[] = {
+    {"gui_dialog_focus_quiet", APP_GUI_DIALOG_FOCUS_QUIET},
+    {"gui_dialog_focus_first", APP_GUI_DIALOG_FOCUS_FIRST},
+    {"gui_dialog_focus_asked", APP_GUI_DIALOG_FOCUS_ASKED},
+    {"gui_dialog_focus_told", APP_GUI_DIALOG_FOCUS_TOLD},
+    {"gui_dialog_focus_modeless", APP_GUI_DIALOG_FOCUS_MODELESS},
+};
+
+#define GUI_DIALOG_FOCUS_CHECKS_LEN                                                                \
+    (sizeof(gui_dialog_focus_checks) / sizeof(gui_dialog_focus_checks[0]))
+
 static const StatusCheck gui_control_messages_checks[] = {
     {"gui_ctlmsg_format_query", APP_GUI_CTLMSG_FORMAT_QUERY},
     {"gui_ctlmsg_format_other", APP_GUI_CTLMSG_FORMAT_OTHER},
@@ -11936,6 +11948,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_loop_filters_checks, GUI_LOOP_FILTERS_CHECKS_LEN);
     } else if (strcmp(name, GUI_BOX_INIT_SUITE) == 0) {
         run_gui_status_checks(context, gui_box_init_checks, GUI_BOX_INIT_CHECKS_LEN);
+    } else if (strcmp(name, GUI_DIALOG_FOCUS_SUITE) == 0) {
+        run_gui_status_checks(context, gui_dialog_focus_checks, GUI_DIALOG_FOCUS_CHECKS_LEN);
     } else if (strcmp(name, GUI_CONTROL_MESSAGES_SUITE) == 0) {
         run_gui_status_checks(context, gui_control_messages_checks,
                               GUI_CONTROL_MESSAGES_CHECKS_LEN);

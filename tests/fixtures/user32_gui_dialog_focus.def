@@ -1,0 +1,15 @@
+LIBRARY USER32.dll
+EXPORTS
+RegisterClassA@4
+CreateWindowExA@48
+DestroyWindow@4
+DefWindowProcA@16
+DialogBoxIndirectParamA@20
+CreateDialogIndirectParamA@20
+EndDialog@8
+ShowWindow@8
+SetFocus@4
+GetFocus@0
+GetDlgItem@8
+SetTimer@16
+KillTimer@8

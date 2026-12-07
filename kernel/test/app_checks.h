@@ -1664,6 +1664,16 @@
 #define APP_GUI_BOX_INIT_CENTRED 0x0004
 #define APP_GUI_BOX_INIT_ANSWERED 0x0008
 
+/*
+ * gui.dialog_focus: a dialog showing itself inside WM_INITDIALOG and answering
+ * TRUE (run 12's Q100CFND dm1 and dl1).
+ */
+#define APP_GUI_DIALOG_FOCUS_QUIET 0x0001
+#define APP_GUI_DIALOG_FOCUS_FIRST 0x0002
+#define APP_GUI_DIALOG_FOCUS_ASKED 0x0004
+#define APP_GUI_DIALOG_FOCUS_TOLD 0x0008
+#define APP_GUI_DIALOG_FOCUS_MODELESS 0x0010
+
 /* gui.control_messages, one bit per check the common-control program makes (C2, Q48CCA). */
 #define APP_GUI_CTLMSG_FORMAT_QUERY 0x0001
 #define APP_GUI_CTLMSG_FORMAT_OTHER 0x0002

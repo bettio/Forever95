@@ -1370,7 +1370,7 @@ static bool within(uint32_t family, uint32_t hwnd)
     return false;
 }
 
-static void show_made(const GuiCall *call, uint32_t hwnd, bool made_visible, bool modal)
+static void show_made(const GuiCall *call, uint32_t hwnd, bool made_visible)
 {
     User32Desktop *state = user32_desktop();
     const GuiWindow *shown = user32_window(hwnd);
@@ -1406,13 +1406,14 @@ static void show_made(const GuiCall *call, uint32_t hwnd, bool made_visible, boo
     bool inert = shown != NULL && styled_child(shown);
     bool already_active = state->active == hwnd || inert;
     /*
-     * A dialog the dialog manager never gave a focus, because its procedure
-     * answered WM_INITDIALOG with FALSE, is activated first, raised, and
-     * given the focus itself, which its procedure hands to a control; then
-     * it is shown as an active one is (86F:37-46: SHOWWINDOW, then
-     * WINDOWPOSCHANGING 0x3, NCACTIVATE, ACTIVATE and SETFOCUS, then 0x57).
-     * DialogBoxParamA's own box is not given the focus there: its loop gives
-     * it to the first control once it is shown (86R:135-142, the Color box).
+     * A dialog the dialog manager has not given a focus yet, because its
+     * procedure answered WM_INITDIALOG with FALSE or shows it from inside, is
+     * activated first and raised, then shown as an active one is (86F:37-46:
+     * SHOWWINDOW, then WINDOWPOSCHANGING 0x3, NCACTIVATE, ACTIVATE and
+     * SETFOCUS, then 0x57). It takes the focus only from another window: one
+     * activated while nothing has it, as when DialogBox has disabled the
+     * owner that had it, hears no WM_SETFOCUS (run 12's Q100CFND dm1, dm2
+     * and dm4 against dl1 and dl2; 86R:135-142, the Color box).
      */
     bool activate_first = !already_active && shown != NULL &&
                           shown->class_atom == USER32_DIALOG_ATOM && !made_visible &&
@@ -1436,7 +1437,7 @@ static void show_made(const GuiCall *call, uint32_t hwnd, bool made_visible, boo
         if (user32_window(hwnd) != NULL) {
             gain_foreground(call, hwnd, before, before_tid, WA_ACTIVE);
         }
-        if (user32_window(hwnd) != NULL && !within(hwnd, state->focus) && !modal) {
+        if (user32_window(hwnd) != NULL && state->focus != 0 && !within(hwnd, state->focus)) {
             user32_set_focus(call, hwnd);
         }
         already_active = true;
@@ -1515,7 +1516,7 @@ static void show_made(const GuiCall *call, uint32_t hwnd, bool made_visible, boo
 
 static void show(const GuiCall *call, uint32_t hwnd)
 {
-    show_made(call, hwnd, false, false);
+    show_made(call, hwnd, false);
 }
 
 /*
@@ -2655,11 +2656,6 @@ void user32_show_window(const GuiCall *call, uint32_t hwnd)
     show(call, hwnd);
 }
 
-void user32_show_dialog_modal(const GuiCall *call, uint32_t hwnd)
-{
-    show_made(call, hwnd, false, true);
-}
-
 /*
  * A dialog whose template asked for WS_VISIBLE is shown as its making ends,
  * and painted, its controls with it, before the call returns (Q31DLGX,
@@ -2672,7 +2668,7 @@ void user32_show_window_made(const GuiCall *call, uint32_t hwnd)
     if (window != NULL && is_child(window)) {
         show_child(call, hwnd);
     } else {
-        show_made(call, hwnd, true, false);
+        show_made(call, hwnd, true);
     }
     if (user32_window(hwnd) != NULL) {
         user32_update_family(call, hwnd);
