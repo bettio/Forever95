@@ -18,8 +18,16 @@ extern "C" {
 #include "classify.h"
 #include "phys.h"
 
-/** The program a DOS program is started in (ADR-269). */
+/** The programs DOS and 16-bit Windows programs are started in (ADR-269). */
 #define VM_HOST_DOS_NAME "DOSHOST.EXE"
+#define VM_HOST_WIN16_NAME "W16HOST.EXE"
+
+/**
+ * @brief The host a program of this kind runs in, or NULL for one no host runs
+ *
+ * 16-bit Windows programs need a window system, so only a GUI kernel runs them.
+ */
+const char *vm_host_name(pe_file_kind_t kind);
 
 /** The program a VM host was started for, in the host's own arena. */
 typedef struct VmHostProgram

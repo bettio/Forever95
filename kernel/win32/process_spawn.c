@@ -181,18 +181,17 @@ static bool image_name(const BootObject *program, char *name, size_t name_size)
 #define CATALOG_DIRECTORY "C:\\"
 
 /*
- * The DOS host for a program of the boot's modules that is a DOS one, and
- * what it is; NULL for any other, or with no host there (ADR-269). The boot's
- * own program is named APP.EXE whatever its file was called, so one with no
- * MZ counts as a .COM, but only where a host could run it (PROVISIONAL).
+ * The host for a program of the boot's modules that a VM host runs, and what
+ * it is; NULL for any other, or with no host there (ADR-269). The boot's own
+ * program is named APP.EXE whatever its file was called, so one with no MZ
+ * counts as a .COM, but only where a DOS host could run it (PROVISIONAL).
  */
-static const BootObject *dos_host_of(const BootObjectCatalog *catalog, const BootObject *program,
-                                     pe_file_kind_t *kind_out)
+static const BootObject *host_of(const BootObjectCatalog *catalog, const BootObject *program,
+                                 pe_file_kind_t *kind_out)
 {
     char name[BOOT_MODULE_NAME_SIZE];
-    const BootObject *host = catalog != NULL ? boot_objects_find(catalog, VM_HOST_DOS_NAME) : NULL;
 
-    if (host == NULL || !image_name(program, name, sizeof(name))) {
+    if (catalog == NULL || !image_name(program, name, sizeof(name))) {
         return NULL;
     }
 
@@ -201,17 +200,20 @@ static const BootObject *dos_host_of(const BootObjectCatalog *catalog, const Boo
     if (kind == PeFileOther && (program->flags & BOOT_OBJECT_APPLICATION) != 0) {
         kind = PeFileCom;
     }
-    if (kind != PeFileDos && kind != PeFileCom) {
-        return NULL;
+
+    const char *host_name = vm_host_name(kind);
+    const BootObject *host = host_name != NULL ? boot_objects_find(catalog, host_name) : NULL;
+
+    if (host != NULL) {
+        *kind_out = kind;
     }
-    *kind_out = kind;
 
     return host;
 }
 
-const BootObject *process_spawn_dos_host(const BootObject *program, pe_file_kind_t *kind_out)
+const BootObject *process_spawn_host(const BootObject *program, pe_file_kind_t *kind_out)
 {
-    return dos_host_of(library_catalog, program, kind_out);
+    return host_of(library_catalog, program, kind_out);
 }
 
 bool process_spawn_program_path(const BootObject *program, char *out, size_t out_size)
@@ -376,10 +378,10 @@ static process_spawn_error_t spawn_boot(const BootObjectCatalog *catalog, PhysAl
     Win32Process *process;
     pe_file_kind_t kind = PeFileOther;
     /*
-     * A DOS program is named and started as itself, its arguments with it,
-     * and runs the DOS host's image, which finds the program in its arena.
+     * A DOS or 16-bit program is named and started as itself, its arguments
+     * with it, and runs its host's image, which finds the program in its arena.
      */
-    const BootObject *host = dos_host_of(catalog, program, &kind);
+    const BootObject *host = host_of(catalog, program, &kind);
 
     process_spawn_error_t error = process_spawn_empty(catalog, allocator, program, &process);
     if (error != ProcessSpawnOk) {

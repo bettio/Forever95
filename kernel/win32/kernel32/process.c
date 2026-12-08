@@ -594,9 +594,9 @@ static DWORD start_child(const SpawnArguments *arguments, const Located *located
     bool hosted = false;
     char catalog_path[FILE_PATH_MAX];
 
-    /* A DOS program of the boot's modules runs in the DOS host as one from a drive does. */
+    /* A program of the boot's modules runs in its host as one from a drive does. */
     if (located->program != NULL) {
-        const BootObject *host = process_spawn_dos_host(located->program, &foreign.kind);
+        const BootObject *host = process_spawn_host(located->program, &foreign.kind);
 
         if (host != NULL &&
             process_spawn_program_path(located->program, catalog_path, sizeof(catalog_path))) {
@@ -613,12 +613,12 @@ static DWORD start_child(const SpawnArguments *arguments, const Located *located
         DWORD error = load_set_program(set, located->path);
 
         /*
-         * A DOS program runs in the DOS host, which reads it from its own
-         * arena (ADR-269); with no host, it is no program, as before.
+         * A DOS or 16-bit Windows program runs in its host, which reads it
+         * from its own arena (ADR-269); with no host, it is no program, as
+         * before.
          */
-        if (error == ERROR_SUCCESS &&
-            (set->files[0].kind == PeFileDos || set->files[0].kind == PeFileCom)) {
-            program = process_spawn_find_program(VM_HOST_DOS_NAME);
+        if (error == ERROR_SUCCESS && vm_host_name(set->files[0].kind) != NULL) {
+            program = process_spawn_find_program(vm_host_name(set->files[0].kind));
             if (program == NULL) {
                 return ERROR_BAD_EXE_FORMAT;
             }
@@ -666,8 +666,11 @@ static DWORD start_child(const SpawnArguments *arguments, const Located *located
     if (spawned != ProcessSpawnOk) {
         return spawn_error(spawned, load_error);
     }
-    /* Windows 95 holds no DOS program's file, even while it runs (W2 Q102RUNF). */
-    if (!hosted) {
+    /*
+     * Windows 95 holds no DOS program's file, even while it runs, and holds a
+     * 16-bit task's as a 32-bit program's (W2 Q102RUNF).
+     */
+    if (!hosted || foreign.kind == PeFileNe) {
         load_set_give(set, child);
     }
 

@@ -46,6 +46,21 @@ bool vm_host_give_program(AddressSpace *space, PhysRange bytes, pe_file_kind_t k
     return true;
 }
 
+const char *vm_host_name(pe_file_kind_t kind)
+{
+    switch (kind) {
+    case PeFileDos:
+    case PeFileCom:
+        return VM_HOST_DOS_NAME;
+#ifdef CONFIG_GUI
+    case PeFileNe:
+        return VM_HOST_WIN16_NAME;
+#endif
+    default:
+        return NULL;
+    }
+}
+
 static uint32_t abi_kind(pe_file_kind_t kind)
 {
     switch (kind) {

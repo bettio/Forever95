@@ -11,9 +11,12 @@
  * While each runs, Toolhelp shows its program's path and its file can be
  * opened for writing, since nothing holds it; then the host's own checks come
  * back in its exit code. With NO_HOST there is no DOSHOST.EXE anywhere, and
- * the start answers 193 as before. With CATALOG the .COM is one of the boot's
- * modules, with no drive: the host has no file to compare its program with.
- * Each check is a bit of the exit code (ADR-029).
+ * the start answers 193 as before, and with NO_HOST=2 a 16-bit Windows program
+ * answers it in a kernel with no window system. With CATALOG the .COM is one
+ * of the boot's modules, with no drive: the host has no file to compare its
+ * program with. With NE_CASE a 16-bit Windows program runs in the stand-in
+ * W16HOST.EXE, and its file is held while it runs. Each check is a bit of the
+ * exit code (ADR-029).
  */
 
 #include "app_checks.h"
@@ -108,6 +111,13 @@ __declspec(dllimport) int __stdcall Process32Next(void *hSnapshot, PROCESSENTRY3
 #define HOST_BYTES 0x02UL
 #define KIND_DOS 1UL
 #define KIND_COM 2UL
+#define KIND_NE 3UL
+
+#if defined(NO_HOST) && NO_HOST == 2
+#define NO_HOST_PROGRAM "C:\\FOREIGN\\HELLO16.EXE"
+#else
+#define NO_HOST_PROGRAM "C:\\FOREIGN\\HELLO.COM"
+#endif
 
 static char line[LONG_LINE + 1];
 
@@ -178,8 +188,10 @@ static unsigned long run(void *go, const char *program, int long_tail, int *seen
         *seen = 0;
         return 0;
     }
-#ifdef CATALOG
+#if defined(CATALOG)
     *seen = *seen && listed(information.dwProcessId, program);
+#elif defined(NE_CASE)
+    *seen = *seen && listed(information.dwProcessId, program) && !writable(program);
 #else
     *seen = *seen && listed(information.dwProcessId, program) && writable(program);
 #endif
@@ -201,10 +213,17 @@ void mainCRTStartup(void)
 #ifdef NO_HOST
     PROCESS_INFORMATION information;
 
-    if (!start("C:\\FOREIGN\\HELLO.COM", 0, &information) &&
-        GetLastError() == ERROR_BAD_EXE_FORMAT) {
+    if (!start(NO_HOST_PROGRAM, 0, &information) && GetLastError() == ERROR_BAD_EXE_FORMAT) {
         checks |= APP_FDRV_NO_HOST;
     }
+#elif defined(NE_CASE)
+    int seen = 1;
+    void *go = CreateEventA(0, 1, 0, "FOREIGN_GO");
+
+    if (run(go, "C:\\FOREIGN\\HELLO16.EXE", 0, &seen) == ((KIND_NE << 8) | HOST_ALL) && seen) {
+        checks |= APP_FDRV_NE;
+    }
+    CloseHandle(go);
 #elif defined(CATALOG)
     int seen = 1;
     void *go = CreateEventA(0, 1, 0, "FOREIGN_GO");

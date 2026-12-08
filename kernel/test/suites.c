@@ -303,6 +303,7 @@
 #define K32_FOREIGN_DRIVE_SUITE "k32.foreign_drive"
 #define K32_FOREIGN_NO_HOST_SUITE "k32.foreign_no_host"
 #define K32_FOREIGN_CATALOG_SUITE "k32.foreign_catalog"
+#define GUI_FOREIGN_NE_SUITE "gui.foreign_ne"
 #define K32_DISK_PROGRAMS_SUITE "k32.disk_programs"
 #define FS_UNMOUNTED_SUITE "fs.unmounted"
 #define FS_REMOUNT_SUITE "fs.remount"
@@ -4215,6 +4216,19 @@ static void run_foreign_no_host_suite(const SuiteContext *context)
 {
     static const AppCheck checks[] = {
         {"no_host", APP_FDRV_NO_HOST},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+}
+
+/*
+ * ADR-269: a 16-bit Windows program on C: runs in the Win16 host, its file
+ * held as a 32-bit program's is; only a kernel with windows starts it.
+ */
+static void run_foreign_ne_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"ne", APP_FDRV_NE},
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
@@ -11735,6 +11749,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_foreign_no_host_suite(context);
     } else if (strcmp(name, K32_FOREIGN_CATALOG_SUITE) == 0) {
         run_foreign_catalog_suite(context);
+    } else if (strcmp(name, GUI_FOREIGN_NE_SUITE) == 0) {
+        run_foreign_ne_suite(context);
     } else if (strcmp(name, K32_DISK_PROGRAMS_SUITE) == 0) {
         run_disk_programs_suite(context);
     } else if (strcmp(name, FS_IDE_FALLBACK_SUITE) == 0) {

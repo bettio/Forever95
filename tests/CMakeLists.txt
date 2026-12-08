@@ -19594,6 +19594,74 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:"
             "PANIC:")
 
+    # ADR-269: a 16-bit Windows program on C: runs in the Win16 host, here the
+    # same stand-in as W16HOST.EXE, in a kernel with windows: its program
+    # compared with the file, its path in Toolhelp, and its file held while it
+    # runs, as Windows 95 holds a 16-bit task's (W2 Q102RUNF). In a kernel
+    # with no window system it answers 193, a host there or not.
+    forever95_build_pe_fixture(
+        NAME w16host
+        SOURCE app_doshost.c
+        DEF kernel32_doshost.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_W16HOST_FIXTURE)
+
+    if(FOREVER95_GUI)
+        forever95_build_pe_fixture(
+            NAME app_foreign_ne
+            SOURCE app_foreign_drive.c
+            DEF kernel32_foreign_drive.def
+            PROFILE minimal
+            DEFINES NE_CASE=1
+            OUT_VARIABLE FOREVER95_APP_FOREIGN_NE_FIXTURE)
+
+        forever95_add_qemu_test(
+            NAME gui.foreign_ne
+            APP "${FOREVER95_APP_FOREIGN_NE_FIXTURE}"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_FOREIGN}" "${FOREVER95_W16HOST_FIXTURE}"
+            LABELS "component;win32;process;gui"
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "APP: entered"
+                "LOADED: C:\\FOREIGN\\HELLO16.EXE"
+                "CHECK: ne PASS"
+                "CHECK: space_destroyed PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+    else()
+        forever95_build_pe_fixture(
+            NAME app_foreign_ne_serial
+            SOURCE app_foreign_drive.c
+            DEF kernel32_foreign_no_host.def
+            PROFILE minimal
+            DEFINES NO_HOST=2
+            OUT_VARIABLE FOREVER95_APP_FOREIGN_NE_SERIAL_FIXTURE)
+
+        forever95_add_qemu_test(
+            NAME k32.foreign_ne_serial
+            SUITE k32.foreign_no_host
+            APP "${FOREVER95_APP_FOREIGN_NE_SERIAL_FIXTURE}"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_FOREIGN}" "${FOREVER95_W16HOST_FIXTURE}"
+            LABELS "component;win32;process"
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "APP: entered"
+                "CHECK: no_host PASS"
+                "CHECK: space_destroyed PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "LOADED:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+    endif()
+
     # ADR-269: a DOS program of the boot's modules runs in the DOS host as one
     # on a drive does, shown under its own path; with no drive, the host has
     # no file to compare its program with.

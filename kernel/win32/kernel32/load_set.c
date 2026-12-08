@@ -12,6 +12,7 @@
 #include "physmap.h"
 #include "system_dlls.h"
 #include "thread.h"
+#include "vm_host.h"
 
 static uint32_t whole_frames(uint32_t size)
 {
@@ -122,8 +123,8 @@ static DWORD add_file(LoadSet *set, const char *full, const char *canonical, pe_
 
     file->kind = pe_classify(bytes, file->bytes.size, full);
 
-    /* A DOS program is the DOS host's to run, not ours to check (ADR-269). */
-    if (kind != PeImageLibrary && (file->kind == PeFileDos || file->kind == PeFileCom)) {
+    /* A program a VM host runs is the host's to check, not ours (ADR-269). */
+    if (kind != PeImageLibrary && vm_host_name(file->kind) != NULL) {
         return ERROR_SUCCESS;
     }
 
