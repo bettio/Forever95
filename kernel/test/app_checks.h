@@ -147,6 +147,14 @@
 #define APP_FDRV_NE 0x0040
 #define APP_FDRV_SHELL_COM 0x0080
 
+/* vm86.low_memory (ADR-271): a process's own low megabyte. */
+#define APP_V86L_GIVEN 0x0001
+#define APP_V86L_ZEROED 0x0002
+#define APP_V86L_WRITABLE 0x0004
+#define APP_V86L_BOUNDED 0x0008
+#define APP_V86L_AGAIN 0x0010
+#define APP_V86L_CHILD 0x0020
+
 /* k32.seh_unwind, one bit per check the unwind program makes (ADR-247). */
 #define APP_SEHU_ORDER 0x0001
 #define APP_SEHU_RECORD 0x0002

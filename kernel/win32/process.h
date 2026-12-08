@@ -39,6 +39,9 @@ typedef struct ProcessEnv ProcessEnv;
 typedef struct LdtTable LdtTable;
 #endif
 typedef struct VmHostProgram VmHostProgram;
+#ifdef CONFIG_VM86
+typedef struct Vm86Low Vm86Low;
+#endif
 
 typedef enum
 {
@@ -334,6 +337,13 @@ LdtTable *process_ldt(Win32Process *process);
  * @brief The program the process was started to host, none for any other (ADR-269)
  */
 VmHostProgram *process_vm_host_program(Win32Process *process);
+
+#ifdef CONFIG_VM86
+/**
+ * @brief The process's own low megabyte, none until it asks (ADR-271)
+ */
+Vm86Low *process_vm86_low(Win32Process *process);
+#endif
 
 /**
  * @brief Any process's page directory, whether or not it is the loaded one

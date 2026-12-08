@@ -18970,6 +18970,21 @@ set_tests_properties(build.i386_audit PROPERTIES
     LABELS "audit"
     PASS_REGULAR_EXPRESSION "I386_AUDIT: PASS")
 
+# The V86 monitor stays small (ADR-270): its objects add at most 8 KiB to a
+# kernel, and the check refuses a limit they are over.
+add_test(NAME build.vm86_size
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/vm86_size.py" "${CMAKE_OBJDUMP}" 8192
+            "$<TARGET_OBJECTS:forever95_core>")
+set_tests_properties(build.vm86_size PROPERTIES
+    LABELS "audit"
+    PASS_REGULAR_EXPRESSION "VM86_SIZE: PASS")
+add_test(NAME build.vm86_size_rejects
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/vm86_size.py" "${CMAKE_OBJDUMP}" 16
+            "$<TARGET_OBJECTS:forever95_core>")
+set_tests_properties(build.vm86_size_rejects PROPERTIES
+    LABELS "audit"
+    PASS_REGULAR_EXPRESSION "VM86_SIZE: FAIL [0-9]+ bytes")
+
 # The audit is only worth something if it can refuse, so it is also run over
 # an object made of nothing but what it must refuse.
 set(FOREVER95_AUDIT_FORBIDDEN "${CMAKE_CURRENT_BINARY_DIR}/audit/forbidden.o")
@@ -19761,6 +19776,38 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "USER_EXCEPTION:"
             "PANIC:")
+
+    # ADR-271: a process's own low megabyte, zeroed and writable up to 1 MiB,
+    # where the kernel's pages begin and a read faults; the same megabyte when
+    # asked for again; none for a child. Before it is given, and in the child,
+    # a read of 0x500 faults as a null pointer's does.
+    forever95_build_pe_fixture(
+        NAME app_vm86_low
+        SOURCE app_vm86_low.c
+        DEF kernel32_vm86_low.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_VM86_LOW_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME vm86.low_memory
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_VM86_LOW_FIXTURE}"
+        LABELS "win32;mm"
+        ALLOW_FAULTS "cr2=00000500" "cr2=00100000" "cr2=00000500"
+        EXPECT
+            "APP: entered"
+            "CHECK: given PASS"
+            "CHECK: zeroed PASS"
+            "CHECK: writable PASS"
+            "CHECK: bounded PASS"
+            "CHECK: again PASS"
+            "CHECK: child PASS"
+            "CHECK: space_destroyed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "CPU_EXCEPTION:")
 
     # ADR-269: no DOSHOST.EXE anywhere, so a DOS program answers 193 as before.
     forever95_add_qemu_test(

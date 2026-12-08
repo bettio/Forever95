@@ -28,6 +28,10 @@
 #include "user_startup.h"
 #include "vm_host.h"
 
+#ifdef CONFIG_VM86
+#include "low.h"
+#endif
+
 #ifdef CONFIG_GUI
 #include "gdi32.h"
 #include "ldt_table.h"
@@ -270,6 +274,12 @@ static void serve_private(TrapFrame *frame, uint32_t id)
     case SYSCALL_SEH_CONTINUE:
         user_frame_continue(frame, frame->ecx);
         return;
+
+#ifdef CONFIG_VM86
+    case SYSCALL_LOW_MEGABYTE:
+        frame->eax = vm86_low_give(process_space(), process_vm86_low(process_current()));
+        return;
+#endif
 
     case SYSCALL_FOREIGN_PROGRAM:
         frame->eax = vm_host_serve_program(process_vm_host_program(process_current()), frame->ecx);

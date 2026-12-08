@@ -303,6 +303,7 @@
 #define K32_FOREIGN_DRIVE_SUITE "k32.foreign_drive"
 #define K32_FOREIGN_NO_HOST_SUITE "k32.foreign_no_host"
 #define K32_FOREIGN_CATALOG_SUITE "k32.foreign_catalog"
+#define VM86_LOW_MEMORY_SUITE "vm86.low_memory"
 #define GUI_FOREIGN_NE_SUITE "gui.foreign_ne"
 #define K32_DISK_PROGRAMS_SUITE "k32.disk_programs"
 #define FS_UNMOUNTED_SUITE "fs.unmounted"
@@ -4234,6 +4235,20 @@ static void run_foreign_ne_suite(const SuiteContext *context)
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+}
+
+/*
+ * ADR-271: a process's own low megabyte, given and given back, so
+ * space_destroyed holds its table and its frames too.
+ */
+static void run_vm86_low_memory_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"given", APP_V86L_GIVEN},     {"zeroed", APP_V86L_ZEROED}, {"writable", APP_V86L_WRITABLE},
+        {"bounded", APP_V86L_BOUNDED}, {"again", APP_V86L_AGAIN},   {"child", APP_V86L_CHILD},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
 }
 
 /* ADR-269: a DOS program of the boot's modules runs in the DOS host too, with no drive. */
@@ -11751,6 +11766,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_foreign_no_host_suite(context);
     } else if (strcmp(name, K32_FOREIGN_CATALOG_SUITE) == 0) {
         run_foreign_catalog_suite(context);
+    } else if (strcmp(name, VM86_LOW_MEMORY_SUITE) == 0) {
+        run_vm86_low_memory_suite(context);
     } else if (strcmp(name, GUI_FOREIGN_NE_SUITE) == 0) {
         run_foreign_ne_suite(context);
     } else if (strcmp(name, K32_DISK_PROGRAMS_SUITE) == 0) {

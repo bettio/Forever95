@@ -362,6 +362,12 @@ target_include_directories(forever95_core PUBLIC
     kernel/win32/advapi32
     kernel/win32/kernel32)
 
+# The V86 monitor, isolated in its directory and built into every x86 kernel
+# (ADR-270): a kernel for another processor runs real mode in an emulator.
+target_include_directories(forever95_core PUBLIC kernel/arch/i386/vm86)
+target_compile_definitions(forever95_core PUBLIC CONFIG_VM86=1)
+target_sources(forever95_core PRIVATE kernel/arch/i386/vm86/low.c)
+
 # Every build reads the registry's defaults, which are made before the kernel.
 target_include_directories(forever95_core PRIVATE "${FOREVER95_GENERATED_DIR}")
 add_dependencies(forever95_core registry_defaults)

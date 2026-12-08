@@ -483,6 +483,13 @@ extern "C" {
  * size, written at ECX; EAX comes back 1, or 0 for a process that hosts none.
  */
 #define SYSCALL_FOREIGN_PROGRAM 0xF029
+
+/*
+ * The calling process's own low megabyte, for real-mode code (ADR-271): user
+ * pages over linear 0 to 1 MiB, zeroed when first given. EAX comes back 0, as
+ * it does for a process that has it already, or ERROR_NOT_ENOUGH_MEMORY.
+ */
+#define SYSCALL_LOW_MEGABYTE 0xF02A
 #define VM_HOST_PROGRAM_DOS 1U
 #define VM_HOST_PROGRAM_COM 2U
 #define VM_HOST_PROGRAM_NE 3U

@@ -1,0 +1,105 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "low.h"
+
+#include <stdint.h>
+
+#include "abi.h"
+#include "libk.h"
+#include "paging.h"
+#include "panic.h"
+#include "physmap.h"
+
+#define ENTRIES_PER_TABLE 1024U
+#define LOW_PAGES (VM86_LOW_SIZE / VM_PAGE_SIZE)
+#define FRAME_MASK 0xFFFFF000U
+#define USER_ENTRY (VmPagePresent | VmPageWritable | VmPageUser)
+
+/*
+ * What the processor writes in an entry it walks: the kernel's own reads and
+ * writes through this copy, while the space is loaded, set them here and not
+ * in the kernel's table, and they say nothing of the mapping.
+ */
+#define WALKED_BITS 0x60U
+
+static uint32_t *directory_of(const VmSpace *space)
+{
+    return phys_to_virt(space->directory);
+}
+
+static const uint32_t *kernel_first_table(void)
+{
+    return phys_to_virt(directory_of(paging_kernel_space())[0] & FRAME_MASK);
+}
+
+static void flush(const VmSpace *space)
+{
+    if (space->invalidate != NULL) {
+        space->invalidate();
+    }
+}
+
+/*
+ * The directory's first entry is the only one a space does not share by
+ * value with the kernel's: real-mode code addresses linear 0 to 1 MiB, which
+ * every other process keeps unmapped so that null pointers fault. Nothing in
+ * the kernel touches that megabyte after boot, so the copy of the kernel's
+ * other entries cannot go stale (option (a) of the master plan's §11).
+ */
+uint32_t vm86_low_give(VmSpace *space, Vm86Low *low)
+{
+    PhysRange table;
+    PhysRange memory;
+
+    if (low->table.size != 0) {
+        return 0;
+    }
+    if (phys_allocate_aligned_range(space->allocator, VM_PAGE_SIZE, VM_PAGE_SIZE, &table) !=
+        PhysOk) {
+        return ERROR_NOT_ENOUGH_MEMORY;
+    }
+    if (phys_allocate_aligned_range(space->allocator, VM86_LOW_SIZE, VM_PAGE_SIZE, &memory) !=
+        PhysOk) {
+        phys_release_range(space->allocator, table);
+        return ERROR_NOT_ENOUGH_MEMORY;
+    }
+
+    uint32_t *entries = phys_to_virt(table.base);
+
+    memcpy(entries, kernel_first_table(), VM_PAGE_SIZE);
+    memset(phys_to_virt(memory.base), 0, VM86_LOW_SIZE);
+    for (uint32_t page = 0; page < LOW_PAGES; page++) {
+        entries[page] = (memory.base + page * VM_PAGE_SIZE) | USER_ENTRY;
+    }
+    directory_of(space)[0] = table.base | USER_ENTRY;
+    low->table = table;
+    low->memory = memory;
+    flush(space);
+
+    return 0;
+}
+
+void vm86_low_release(VmSpace *space, Vm86Low *low)
+{
+    if (low->table.size == 0) {
+        return;
+    }
+
+    const uint32_t *entries = phys_to_virt(low->table.base);
+    const uint32_t *kernel = kernel_first_table();
+
+    for (uint32_t page = LOW_PAGES; page < ENTRIES_PER_TABLE; page++) {
+        if (((entries[page] ^ kernel[page]) & ~WALKED_BITS) != 0) {
+            panic("a VM's first page table lost the kernel's entries");
+        }
+    }
+    directory_of(space)[0] = directory_of(paging_kernel_space())[0];
+    flush(space);
+    phys_release_range(space->allocator, low->table);
+    phys_release_range(space->allocator, low->memory);
+    memset(low, 0, sizeof(*low));
+}

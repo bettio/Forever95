@@ -42,6 +42,10 @@
 #include "user32.h"
 #endif
 
+#ifdef CONFIG_VM86
+#include "low.h"
+#endif
+
 /*
  * Everything a program can observe of its process, and everything the kernel
  * keeps for it. The Win32 entry points that read it are reached through the
@@ -152,6 +156,10 @@ struct Win32Process
 #endif
     /* The DOS or 16-bit program it hosts, in its own arena (ADR-269). */
     VmHostProgram hosted;
+#ifdef CONFIG_VM86
+    /* Its own low megabyte, for real-mode code (ADR-271). */
+    Vm86Low low_megabyte;
+#endif
 };
 
 /*
@@ -561,6 +569,9 @@ static size_t release(Win32Process *process)
                                      process_id(process));
         atoms_release_owner(atoms_machine(), process_id(process));
 
+#ifdef CONFIG_VM86
+        vm86_low_release(&process->space.vm, &process->low_megabyte);
+#endif
         left_mapped = address_space_destroy(&process->space);
     }
 
@@ -601,6 +612,13 @@ VmHostProgram *process_vm_host_program(Win32Process *process)
 {
     return &process->hosted;
 }
+
+#ifdef CONFIG_VM86
+Vm86Low *process_vm86_low(Win32Process *process)
+{
+    return &process->low_megabyte;
+}
+#endif
 
 VmSpace *process_vm_space(Win32Process *process)
 {
