@@ -4223,12 +4223,14 @@ static void run_foreign_no_host_suite(const SuiteContext *context)
 
 /*
  * ADR-269: a 16-bit Windows program on C: runs in the Win16 host, its file
- * held as a 32-bit program's is; only a kernel with windows starts it.
+ * held as a 32-bit program's is; only a kernel with windows starts it. And
+ * ShellExecuteA runs a .COM in the DOS host.
  */
 static void run_foreign_ne_suite(const SuiteContext *context)
 {
     static const AppCheck checks[] = {
         {"ne", APP_FDRV_NE},
+        {"shell_com", APP_FDRV_SHELL_COM},
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);

@@ -15,8 +15,8 @@
  * answers it in a kernel with no window system. With CATALOG the .COM is one
  * of the boot's modules, with no drive: the host has no file to compare its
  * program with. With NE_CASE a 16-bit Windows program runs in the stand-in
- * W16HOST.EXE, and its file is held while it runs. Each check is a bit of the
- * exit code (ADR-029).
+ * W16HOST.EXE, and its file is held while it runs; and ShellExecuteA runs a
+ * .COM as it runs an .EXE. Each check is a bit of the exit code (ADR-029).
  */
 
 #include "app_checks.h"
@@ -75,6 +75,12 @@ __declspec(dllimport) int __stdcall CreateProcessA(const char *lpApplicationName
                                                    STARTUPINFOA *lpStartupInfo,
                                                    PROCESS_INFORMATION *lpProcessInformation);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
+#ifdef NE_CASE
+__declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOperation,
+                                                   const char *lpFile, const char *lpParameters,
+                                                   const char *lpDirectory, int nShowCmd);
+__declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
+#endif
 #ifndef NO_HOST
 __declspec(dllimport) void *__stdcall CreateEventA(void *lpEventAttributes, int bManualReset,
                                                    int bInitialState, const char *lpName);
@@ -223,6 +229,12 @@ void mainCRTStartup(void)
     if (run(go, "C:\\FOREIGN\\HELLO16.EXE", 0, &seen) == ((KIND_NE << 8) | HOST_ALL) && seen) {
         checks |= APP_FDRV_NE;
     }
+    /* The host waits for FOREIGN_GO, then ends by itself. */
+    SetEvent(go);
+    if ((unsigned long) ShellExecuteA(0, "open", "C:\\FOREIGN\\HELLO.COM", 0, 0, 1) > 32UL) {
+        checks |= APP_FDRV_SHELL_COM;
+    }
+    Sleep(200);
     CloseHandle(go);
 #elif defined(CATALOG)
     int seen = 1;

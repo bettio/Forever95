@@ -469,7 +469,8 @@ static bool is_folder(const char *full)
 }
 
 /*
- * A program is started with its parameters (k32_start_program); any other
+ * A program, an .EXE or a .COM, is started with its parameters
+ * (k32_start_program), a .COM in the DOS host (ADR-269); any other
  * file is opened with the command the registry names for its extension's
  * class and the verb, "open" when none is given, the document in the place
  * of %1, the parameters dropped (ADR-190; Q79SHEX doc, doc_params). A
@@ -534,7 +535,8 @@ uint32_t shell32_execute(const char *verb, const char *file, const char *paramet
         }
     }
 
-    if (extension != NULL && libk_strcasecmp(extension, ".EXE") == 0) {
+    if (extension != NULL &&
+        (libk_strcasecmp(extension, ".EXE") == 0 || libk_strcasecmp(extension, ".COM") == 0)) {
         if (libk_strcasecmp(verb, "open") != 0) {
             return SE_ERR_NOASSOC;
         }

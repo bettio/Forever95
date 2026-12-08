@@ -19607,10 +19607,12 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE FOREVER95_W16HOST_FIXTURE)
 
     if(FOREVER95_GUI)
+        # And ShellExecuteA runs a .COM as it runs an .EXE, in the DOS host.
         forever95_build_pe_fixture(
             NAME app_foreign_ne
             SOURCE app_foreign_drive.c
-            DEF kernel32_foreign_drive.def
+            DEF kernel32_foreign_ne.def
+            LIBRARIES shell32_foreign_ne.def
             PROFILE minimal
             DEFINES NE_CASE=1
             OUT_VARIABLE FOREVER95_APP_FOREIGN_NE_FIXTURE)
@@ -19620,12 +19622,15 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             APP "${FOREVER95_APP_FOREIGN_NE_FIXTURE}"
             SYSTEM c_drive
             LIBRARIES "${FOREVER95_DISK_FOREIGN}" "${FOREVER95_W16HOST_FIXTURE}"
+                      "${FOREVER95_DOSHOST_FIXTURE}"
             LABELS "component;win32;process;gui"
             EXPECT
                 "CHECK: volume_offered PASS"
                 "APP: entered"
                 "LOADED: C:\\FOREIGN\\HELLO16.EXE"
+                "LOADED: C:\\FOREIGN\\HELLO.COM"
                 "CHECK: ne PASS"
+                "CHECK: shell_com PASS"
                 "CHECK: space_destroyed PASS"
                 "CHECK: volumes_released PASS"
                 "TEST_RESULT: PASS"
