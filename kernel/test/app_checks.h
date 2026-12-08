@@ -121,6 +121,14 @@
 #define APP_LDT_GROWN 0x0080
 #define APP_LDT_CHILD 0x0100
 
+/* gui.ldt_fault (ADR-268): faults from 16-bit code, on the flat stack the thread names. */
+#define APP_LDTF_INT21 0x0001
+#define APP_LDTF_PRIVILEGED 0x0002
+#define APP_LDTF_BREAKPOINT 0x0004
+#define APP_LDTF_WENT_ON 0x0008
+#define APP_LDTF_STALE_CS 0x0010
+#define APP_LDTF_FIELD 0x0020
+
 /* k32.seh_unwind, one bit per check the unwind program makes (ADR-247). */
 #define APP_SEHU_ORDER 0x0001
 #define APP_SEHU_RECORD 0x0002

@@ -192,6 +192,7 @@
 #define GUI_TOPMOST_SUITE "gui.topmost"
 #define GUI_MINIMIZE_SUITE "gui.minimize"
 #define GUI_LDT_SUITE "gui.ldt"
+#define GUI_LDT_FAULT_SUITE "gui.ldt_fault"
 #define GUI_EXTRACT_ICON_SUITE "gui.extract_icon"
 #define DLL_SYSTEM_ORDINALS_SUITE "dll.system_ordinals"
 #define USER_SEND_THREADS_SUITE "user.send_threads"
@@ -6125,6 +6126,21 @@ static void run_gui_ldt_checks(const SuiteContext *context)
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
 }
 
+/*
+ * ADR-268: faults from 16-bit code reach the program's frames on the flat
+ * stack its thread names, with what a VM host needs to serve them.
+ */
+static void run_gui_ldt_fault_checks(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"int21", APP_LDTF_INT21},           {"privileged", APP_LDTF_PRIVILEGED},
+        {"breakpoint", APP_LDTF_BREAKPOINT}, {"went_on", APP_LDTF_WENT_ON},
+        {"stale_cs", APP_LDTF_STALE_CS},     {"field", APP_LDTF_FIELD},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+}
+
 static void run_gui_minimize_checks(const SuiteContext *context)
 {
     static const AppCheck minimize_checks[] = {
@@ -11721,6 +11737,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_minimize_checks(context);
     } else if (strcmp(name, GUI_LDT_SUITE) == 0) {
         run_gui_ldt_checks(context);
+    } else if (strcmp(name, GUI_LDT_FAULT_SUITE) == 0) {
+        run_gui_ldt_fault_checks(context);
     } else if (strcmp(name, GUI_EXTRACT_ICON_SUITE) == 0) {
         run_gui_extract_icon_checks(context);
     } else if (strcmp(name, DLL_SYSTEM_ORDINALS_SUITE) == 0) {

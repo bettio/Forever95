@@ -13,6 +13,7 @@
 #include "console.h"
 #include "file_object.h"
 #include "file_path.h"
+#include "gdt.h"
 #include "handle_table.h"
 #include "idt.h"
 #include "k32_image.h"
@@ -1721,21 +1722,48 @@ static bool is_privileged_opcode(uint8_t opcode)
  */
 #define BREAKPOINT_GATE_ERROR 0x1AU
 
+#ifdef CONFIG_GUI
+/* A selector of the process's own table rather than the GDT's. */
+#define SELECTOR_LOCAL 0x4U
+#endif
+
+/*
+ * The instruction's byte at EIP and @p offset past it, at CS's base for code
+ * of the process's own table (ADR-268); none for an entry that is gone.
+ */
+static bool code_byte(const TrapFrame *frame, uint32_t offset, uint8_t *byte)
+{
+    uint32_t base = 0;
+
+#ifdef CONFIG_GUI
+    uint32_t selector = TRAP_FRAME_SELECTOR(frame->cs);
+    LdtDescriptor descriptor;
+
+    if ((selector & SELECTOR_LOCAL) != 0) {
+        if (!ldt_table_find(&current()->ldt, selector, &descriptor) ||
+            !ldt_descriptor_allowed(descriptor)) {
+            return false;
+        }
+        base = ldt_descriptor_base(descriptor);
+    }
+#endif
+
+    return process_space() != NULL &&
+           user_copy_from(process_space(), byte, base + frame->eip + offset, sizeof(*byte));
+}
+
 static uint32_t breakpoint_length(const TrapFrame *frame)
 {
     uint8_t bytes[2];
 
     if (frame->vector != VECTOR_GENERAL_PROTECTION || frame->error_code != BREAKPOINT_GATE_ERROR ||
-        process_space() == NULL ||
-        !user_copy_from(process_space(), bytes, frame->eip, sizeof(bytes[0]))) {
+        !code_byte(frame, 0, &bytes[0])) {
         return 0;
     }
     if (bytes[0] == 0xCC) {
         return 1;
     }
-    if (bytes[0] == 0xCD &&
-        user_copy_from(process_space(), &bytes[1], frame->eip + 1U, sizeof(bytes[1])) &&
-        bytes[1] == 0x03) {
+    if (bytes[0] == 0xCD && code_byte(frame, 1, &bytes[1]) && bytes[1] == 0x03) {
         return 2;
     }
 
@@ -1758,9 +1786,7 @@ static uint32_t exception_code(const TrapFrame *frame)
         return STATUS_ILLEGAL_INSTRUCTION;
 
     case VECTOR_GENERAL_PROTECTION:
-        if (process_space() != NULL &&
-            user_copy_from(process_space(), &opcode, frame->eip, sizeof(opcode)) &&
-            is_privileged_opcode(opcode)) {
+        if (code_byte(frame, 0, &opcode) && is_privileged_opcode(opcode)) {
             return STATUS_PRIVILEGED_INSTRUCTION;
         }
         return STATUS_ACCESS_VIOLATION;
@@ -1778,13 +1804,9 @@ static void write_hex2(uint32_t value)
     serial_putc(digits[value & 0xFU]);
 }
 
-void process_fault(TrapFrame *frame, uint32_t cr2)
+static void report_fault(const TrapFrame *frame, uint32_t eip, uint32_t cr2)
 {
     Thread *thread = thread_current();
-    uint32_t code = exception_code(frame);
-    uint32_t record;
-
-    flush_output();
 
     serial_write("USER_EXCEPTION: pid=");
     serial_write_dec(process_id(current()));
@@ -1793,7 +1815,7 @@ void process_fault(TrapFrame *frame, uint32_t cr2)
     serial_write(" vector=");
     write_hex2(frame->vector);
     serial_write(" eip=");
-    serial_write_hex8(frame->eip);
+    serial_write_hex8(eip);
     serial_write(" error=");
     serial_write_hex8(frame->error_code);
     serial_write(" cr2=");
@@ -1802,6 +1824,27 @@ void process_fault(TrapFrame *frame, uint32_t cr2)
 
     if (frame->vector == VECTOR_PAGE_FAULT) {
         idt_report_page_fault(frame, cr2);
+    }
+}
+
+/*
+ * A fault from flat code has its line whether a frame takes it or not; one
+ * from a VM host's 16-bit code is the host's to serve, INT 21h among them, and
+ * has its line only when it ends the process (ADR-265, ADR-268).
+ */
+void process_fault(TrapFrame *frame, uint32_t cr2)
+{
+    Thread *thread = thread_current();
+    uint32_t code = exception_code(frame);
+    uint32_t eip = frame->eip;
+    bool flat = TRAP_FRAME_SELECTOR(frame->cs) == GDT_SELECTOR_USER_CODE &&
+                TRAP_FRAME_SELECTOR(frame->user_ss) == GDT_SELECTOR_USER_DATA;
+    uint32_t record;
+
+    flush_output();
+
+    if (flat) {
+        report_fault(frame, eip, cr2);
     }
 
     if (!current()->running) {
@@ -1818,6 +1861,10 @@ void process_fault(TrapFrame *frame, uint32_t cr2)
         thread->fault_record = record;
         thread->fault_code = code;
         return;
+    }
+
+    if (!flat) {
+        report_fault(frame, eip, cr2);
     }
 
     serial_write("PROCESS_EXIT: pid=");

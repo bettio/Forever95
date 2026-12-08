@@ -294,6 +294,10 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         ldt_table_serve_clear(process_ldt(process_current()), frame->ecx, frame->edx);
         frame->eax = 0;
         return;
+
+    case SYSCALL_FLAT_STACK_FIELD:
+        frame->eax = thread_current()->tib + THREAD_FLAT_STACK_OFFSET;
+        return;
 #endif
 
     case SYSCALL_WAIT_THREAD:

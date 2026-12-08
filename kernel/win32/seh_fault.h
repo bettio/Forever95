@@ -20,15 +20,17 @@ extern "C" {
  * @brief Hand a fault taken in ring 3 to the program's own frames
  *
  * The fault becomes an EXCEPTION_RECORD and a CONTEXT below the stack it was
- * taken on, as Windows 95 builds them, and the frame goes on in KERNEL32's
- * code that offers them to the chain (ADR-265).
+ * taken on, as Windows 95 builds them, or below the flat stack the thread
+ * block names when that stack is not flat, and the frame goes on in
+ * KERNEL32's code that offers them to the chain (ADR-265, ADR-268).
  *
  * @param frame The frame of the fault, sent on when the fault is delivered
  * @param code The exception's code
  * @param cr2 The address a page fault names
  * @param record_address Where the record went in the program's memory
  * @return Whether the fault was delivered: false for a stack that cannot
- *         take the record, or one that is not flat
+ *         take the record, or for one that is not flat when the thread block
+ *         names no flat stack (ADR-268)
  */
 bool seh_fault_deliver(TrapFrame *frame, uint32_t code, uint32_t cr2, uint32_t *record_address);
 

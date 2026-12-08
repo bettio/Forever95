@@ -466,6 +466,17 @@ extern "C" {
 #define SYSCALL_LDT_SET 0xF026
 #define SYSCALL_LDT_CLEAR 0xF027
 
+/*
+ * A fault taken where CS or SS is not flat is delivered on the flat stack a
+ * word of the thread block's page names, below that address: 0, or anything
+ * outside the stack the kernel made for the thread, names none, and such a
+ * fault ends the process (ADR-268). FS reaches only the block's first 16
+ * bytes, so a VM host writes the word at its linear address, which
+ * SYSCALL_FLAT_STACK_FIELD answers in EAX. GUI builds only.
+ */
+#define THREAD_FLAT_STACK_OFFSET 0xFFCU
+#define SYSCALL_FLAT_STACK_FIELD 0xF028
+
 #ifdef __cplusplus
 }
 #endif

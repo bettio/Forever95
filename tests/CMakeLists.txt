@@ -6546,6 +6546,70 @@ if(FOREVER95_GUI)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    forever95_build_pe_fixture(
+        NAME app_ldt_fault
+        SOURCE app_ldt_fault.c
+        DEF kernel32_ldt_fault.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_LDT_FAULT_FIXTURE)
+
+    forever95_build_pe_fixture(
+        NAME app_ldt_fault_lost
+        SOURCE app_ldt_fault.c
+        DEF kernel32_ldt_fault.def
+        PROFILE minimal
+        DEFINES LOST_CASE=1
+        OUT_VARIABLE FOREVER95_APP_LDT_FAULT_LOST_FIXTURE)
+
+    # ADR-268: faults from 16-bit code on a 16-bit stack reach the program's
+    # frames on the flat stack its thread block names, unprinted: INT 21h, a
+    # privileged instruction and INT 3, each gone on from, the opcode read at
+    # CS's base; and a thread whose CS another thread cleared, given its fault
+    # and going on once its handler puts the entry back.
+    forever95_add_qemu_test(
+        NAME gui.ldt_fault
+        APP "${FOREVER95_APP_LDT_FAULT_FIXTURE}"
+        LABELS "win32;gui"
+        EXPECT
+            "APP: entered"
+            "CHECK: int21 PASS"
+            "CHECK: privileged PASS"
+            "CHECK: breakpoint PASS"
+            "CHECK: went_on PASS"
+            "CHECK: stale_cs PASS"
+            "CHECK: field PASS"
+            "CHECK: space_destroyed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "K32_UNIMPLEMENTED:"
+            "USER_EXCEPTION:"
+            "APP: fault"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # ADR-268: the thread block names a flat stack outside the thread's own,
+    # so INT 21h in 16-bit code cannot be delivered, and the process ends with
+    # the fault's line.
+    forever95_add_qemu_test(
+        NAME gui.ldt_fault_lost
+        SUITE k32.exitprocess
+        APP "${FOREVER95_APP_LDT_FAULT_LOST_FIXTURE}"
+        LABELS "win32;gui;negative"
+        EXPECT_FAILURE
+        EXPECT
+            "APP: entered"
+            "USER_EXCEPTION: pid=1 tid="
+            " vector=0D"
+            " error=0000010A"
+            "PROCESS_EXIT: pid=1 reason=exception code=C0000005"
+            "CHECK: exit_code FAIL"
+        REJECT
+            "TEST_RESULT: PASS"
+            "APP_EXIT:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     forever95_add_w95t_test(U09TIME
         "5d4546de3095802f63cbc6cfc5ddf29124e999b0165ac82e7e37a3ef06a57be5")
     forever95_add_w95t_test(U01EMPTY
