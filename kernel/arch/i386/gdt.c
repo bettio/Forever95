@@ -8,7 +8,7 @@
 
 #include "libk.h"
 
-#define GDT_ENTRIES_LEN 7
+#define GDT_ENTRIES_LEN 8
 
 #define STRINGIFY_VALUE(x) #x
 #define STRINGIFY(x) STRINGIFY_VALUE(x)
@@ -60,7 +60,8 @@ _Static_assert(GDT_SELECTOR_KERNEL_CODE == 0x08 && GDT_SELECTOR_KERNEL_DATA == 0
                    GDT_SELECTOR_USER_CODE == 0x1B && GDT_SELECTOR_USER_DATA == 0x23 &&
                    GDT_SELECTOR_TASK_STATE == 0x28 && GDT_SELECTOR_THREAD_DATA == 0x33,
                "selectors are frozen by PRABI-1");
-_Static_assert(GDT_SELECTOR_THREAD_DATA / sizeof(GdtEntry) < GDT_ENTRIES_LEN,
+_Static_assert(GDT_SELECTOR_LDT == 0x38, "the LDT's descriptor follows them (ADR-267)");
+_Static_assert(GDT_SELECTOR_LDT / sizeof(GdtEntry) < GDT_ENTRIES_LEN,
                "every selector has a slot in the table");
 
 static GdtEntry gdt_entries[GDT_ENTRIES_LEN];
@@ -128,6 +129,12 @@ void gdt_init(void)
               FLAGS_BYTE_32BIT);
 
     load();
+
+    /*
+     * The LDT's slot stays empty until a process has a table, and no table is
+     * in use: a program's selector naming one finds none (ADR-267).
+     */
+    __asm__ __volatile__("lldt %w0" : : "r"((uint16_t) GDT_SELECTOR_NULL));
 }
 
 void gdt_install_task_state(uint32_t base, uint32_t size)

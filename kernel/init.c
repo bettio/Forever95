@@ -214,6 +214,14 @@ typedef struct __attribute__((packed))
  * The access byte of one descriptor in the table the CPU is using, less the
  * accessed bit, which the CPU sets on its own when it loads the segment.
  */
+static bool live_descriptor_in_table(uint32_t selector)
+{
+    DescriptorTableRegister gdtr;
+    __asm__ __volatile__("sgdt %0" : "=m"(gdtr));
+
+    return (selector & ~7U) + 8 <= (uint32_t) gdtr.limit + 1;
+}
+
 static uint8_t live_descriptor_access(uint32_t selector)
 {
     DescriptorTableRegister gdtr;
@@ -231,12 +239,15 @@ static uint8_t live_descriptor_access(uint32_t selector)
 /*
  * PRABI-1 section 4, read back from the table the CPU is using: present
  * flat code and data at ring 0 and at ring 3, the thread-data segment at
- * ring 3, and the task-state segment busy, which only loading it makes it.
+ * ring 3, and the task-state segment busy, which only loading it makes it;
+ * then the LDT's slot, in the table and empty, with no LDT loaded (ADR-267).
  */
 static bool is_descriptor_table_prabi(void)
 {
     uint16_t task_register;
+    uint16_t local_table;
     __asm__ __volatile__("str %0" : "=r"(task_register));
+    __asm__ __volatile__("sldt %0" : "=r"(local_table));
 
     return live_descriptor_access(GDT_SELECTOR_KERNEL_CODE) == 0x9A &&
            live_descriptor_access(GDT_SELECTOR_KERNEL_DATA) == 0x92 &&
@@ -244,7 +255,8 @@ static bool is_descriptor_table_prabi(void)
            live_descriptor_access(GDT_SELECTOR_USER_DATA) == 0xF2 &&
            live_descriptor_access(GDT_SELECTOR_THREAD_DATA) == 0xF2 &&
            live_descriptor_access(GDT_SELECTOR_TASK_STATE) == 0x8A &&
-           task_register == GDT_SELECTOR_TASK_STATE;
+           task_register == GDT_SELECTOR_TASK_STATE && live_descriptor_in_table(GDT_SELECTOR_LDT) &&
+           live_descriptor_access(GDT_SELECTOR_LDT) == 0 && local_table == GDT_SELECTOR_NULL;
 }
 
 /*

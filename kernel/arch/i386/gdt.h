@@ -26,6 +26,13 @@ extern "C" {
 #define GDT_SELECTOR_TASK_STATE 0x28
 #define GDT_SELECTOR_THREAD_DATA 0x33
 
+/*
+ * The descriptor of the running process's own descriptor table, when it has
+ * one: a system descriptor the switch rewrites, never loaded by a program
+ * (ADR-267). Appended after PRABI-1's six, which stay as they are.
+ */
+#define GDT_SELECTOR_LDT 0x38
+
 /** The privilege level a selector requests, in its low two bits. */
 #define GDT_SELECTOR_RPL_MASK 3U
 
