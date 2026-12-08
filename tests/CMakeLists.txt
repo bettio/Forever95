@@ -1442,6 +1442,21 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE FOREVER95_APP_SEH_DISPATCH_FIXTURE)
 
     forever95_build_pe_fixture(
+        NAME app_seh_continue
+        SOURCE app_seh_continue.c
+        DEF kernel32_seh_continue.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_SEH_CONTINUE_FIXTURE)
+
+    forever95_build_pe_fixture(
+        NAME app_seh_continue_cs
+        SOURCE app_seh_continue.c
+        DEF kernel32_seh_continue.def
+        PROFILE minimal
+        DEFINES CONTINUE_KERNEL_CS=1
+        OUT_VARIABLE FOREVER95_APP_SEH_CONTINUE_CS_FIXTURE)
+
+    forever95_build_pe_fixture(
         NAME app_seh_unhandled
         SOURCE app_seh_unhandled.c
         DEF kernel32_seh_unhandled.def
@@ -2215,6 +2230,50 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "K32_UNIMPLEMENTED:"
             "USER_EXCEPTION:"
             "APP: fault"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # ADR-264: a handler's CONTEXT gone on from through the kernel, its
+    # segment registers loaded and settled, and the flags no program may set
+    # dropped.
+    forever95_add_qemu_test(
+        NAME k32.seh_continue
+        APP "${FOREVER95_APP_SEH_CONTINUE_FIXTURE}"
+        LABELS "win32"
+        ALSO_CPU 486
+        EXPECT
+            "APP: entered"
+            "CHECK: moved PASS"
+            "CHECK: segments PASS"
+            "CHECK: flags PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "K32_UNIMPLEMENTED:"
+            "USER_EXCEPTION:"
+            "APP: fault"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # ADR-264: a CONTEXT naming the kernel's code selector ends the program at
+    # the fault that selector is, where the return would have stopped the
+    # machine.
+    forever95_add_qemu_test(
+        NAME k32.seh_continue_cs
+        SUITE k32.exitprocess
+        APP "${FOREVER95_APP_SEH_CONTINUE_CS_FIXTURE}"
+        LABELS "win32;negative"
+        EXPECT_FAILURE
+        EXPECT
+            "APP: entered"
+            "USER_EXCEPTION: pid=1 tid="
+            " vector=0D"
+            " error=00000008"
+            "PROCESS_EXIT: pid=1 reason=exception code=C0000005"
+            "CHECK: exit_code FAIL"
+        REJECT
+            "TEST_RESULT: PASS"
+            "APP_EXIT:"
             "PANIC:"
             "CPU_EXCEPTION:")
 

@@ -457,6 +457,60 @@ _Static_assert(sizeof(EXCEPTION_POINTERS) == 8, "two pointers");
 
 #define EXCEPTION_EXECUTE_HANDLER 1
 
+/* The x87 state FNSAVE writes, and the one word Windows keeps after it. */
+typedef struct
+{
+    DWORD ControlWord;
+    DWORD StatusWord;
+    DWORD TagWord;
+    DWORD ErrorOffset;
+    DWORD ErrorSelector;
+    DWORD DataOffset;
+    DWORD DataSelector;
+    BYTE RegisterArea[80];
+    DWORD Cr0NpxState;
+} FLOATING_SAVE_AREA;
+
+_Static_assert(sizeof(FLOATING_SAVE_AREA) == 112, "FNSAVE's 108 bytes and Cr0NpxState");
+
+/* Win32's i386 CONTEXT, the 0xCC bytes Windows 95's headers declare. */
+typedef struct
+{
+    DWORD ContextFlags;
+    DWORD Dr0;
+    DWORD Dr1;
+    DWORD Dr2;
+    DWORD Dr3;
+    DWORD Dr6;
+    DWORD Dr7;
+    FLOATING_SAVE_AREA FloatSave;
+    DWORD SegGs;
+    DWORD SegFs;
+    DWORD SegEs;
+    DWORD SegDs;
+    DWORD Edi;
+    DWORD Esi;
+    DWORD Ebx;
+    DWORD Edx;
+    DWORD Ecx;
+    DWORD Eax;
+    DWORD Ebp;
+    DWORD Eip;
+    DWORD SegCs;
+    DWORD EFlags;
+    DWORD Esp;
+    DWORD SegSs;
+} CONTEXT;
+
+_Static_assert(sizeof(CONTEXT) == 0xCC, "the Win32 i386 structure is 0xCC bytes");
+_Static_assert(offsetof(CONTEXT, FloatSave) == 0x1C, "the x87 state follows the debug registers");
+_Static_assert(offsetof(CONTEXT, SegGs) == 0x8C, "the segments follow the x87 state");
+_Static_assert(offsetof(CONTEXT, Eip) == 0xB8, "the control registers follow the integer ones");
+_Static_assert(offsetof(CONTEXT, SegSs) == 0xC8, "SS is last");
+
+#define CONTEXT_i386 0x00010000U
+#define CONTEXT_FLOATING_POINT (CONTEXT_i386 | 0x08U)
+
 /* The code an int 3 raises, which DebugBreak is on Windows 95. */
 #define EXCEPTION_BREAKPOINT 0x80000003U
 

@@ -90,6 +90,11 @@
 #define APP_SEHD_CHAIN_KEPT 0x0080
 #define APP_SEHD_STACK_BALANCE 0x0100
 
+/* k32.seh_continue (app_seh_continue.c): a CONTEXT gone on from through the kernel (ADR-264). */
+#define APP_SEHC_MOVED 0x0001
+#define APP_SEHC_SEGMENTS 0x0002
+#define APP_SEHC_FLAGS 0x0004
+
 /* k32.seh_unwind, one bit per check the unwind program makes (ADR-247). */
 #define APP_SEHU_ORDER 0x0001
 #define APP_SEHU_RECORD 0x0002

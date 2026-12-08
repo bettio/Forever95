@@ -406,6 +406,13 @@ extern "C" {
  */
 #define SYSCALL_DLL_STUB 0xF024
 
+/*
+ * Execution goes on from the CONTEXT ECX points at, every register it names,
+ * its segment registers included, which no code in ring 3 can load all of
+ * (ADR-264). The call does not come back.
+ */
+#define SYSCALL_SEH_CONTINUE 0xF025
+
 #ifdef __cplusplus
 }
 #endif

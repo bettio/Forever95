@@ -202,10 +202,10 @@ void process_drop_module_file(Win32Process *process, size_t slot);
 void process_collect(void);
 
 /**
- * @brief What runs as a thread goes back to ring 3: collection, then the
- *        scheduler's preemption
+ * @brief What runs as a thread goes back to ring 3: collection, the
+ *        scheduler's preemption, then the frame made one it can return with
  */
-void process_return_to_user(const TrapFrame *frame);
+void process_return_to_user(TrapFrame *frame);
 
 /**
  * @brief A thread kept for a handle has gone: its process's slot may go too

@@ -22,6 +22,7 @@
 #include "syscall_limits.h"
 #include "thread.h"
 #include "user_access.h"
+#include "user_frame.h"
 #include "user_startup.h"
 
 #ifdef CONFIG_GUI
@@ -256,6 +257,10 @@ static void serve_private(TrapFrame *frame, uint32_t id)
 
     case SYSCALL_DLL_STUB:
         process_report_stub(frame->ecx);
+        return;
+
+    case SYSCALL_SEH_CONTINUE:
+        user_frame_continue(frame, frame->ecx);
         return;
 
 #ifdef CONFIG_GUI

@@ -136,6 +136,7 @@
 #define K32_SEH_SUITE "k32.seh"
 #define K32_SEH_DISPATCH_SUITE "k32.seh_dispatch"
 #define K32_SEH_UNWIND_SUITE "k32.seh_unwind"
+#define K32_SEH_CONTINUE_SUITE "k32.seh_continue"
 #define DLL_WINSPOOL_SUITE "dll.winspool"
 #define OLE_INIT_SUITE "ole.init"
 #define OLE_GUIDS_SUITE "ole.guids"
@@ -3627,6 +3628,21 @@ static void run_seh_dispatch_checks(const SuiteContext *context)
         {"arguments", APP_SEHD_ARGUMENTS},
         {"chain_kept", APP_SEHD_CHAIN_KEPT},
         {"stack_balance", APP_SEHD_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+}
+
+/*
+ * ADR-264: a handler's CONTEXT gone on from through the kernel, its segment
+ * registers and flags settled as a program may run with them.
+ */
+static void run_seh_continue_checks(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"moved", APP_SEHC_MOVED},
+        {"segments", APP_SEHC_SEGMENTS},
+        {"flags", APP_SEHC_FLAGS},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
@@ -11419,6 +11435,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_seh_dispatch_checks(context);
     } else if (strcmp(name, K32_SEH_UNWIND_SUITE) == 0) {
         run_seh_unwind_checks(context);
+    } else if (strcmp(name, K32_SEH_CONTINUE_SUITE) == 0) {
+        run_seh_continue_checks(context);
     } else if (strcmp(name, DLL_WINSPOOL_SUITE) == 0) {
         run_winspool_checks(context);
     } else if (strcmp(name, OLE_INIT_SUITE) == 0) {

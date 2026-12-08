@@ -436,28 +436,13 @@ seh_nested_guard:
     ret
 
 /*
- * Execution goes on from the CONTEXT ECX points at. Its EFLAGS and EIP are
- * put just below its ESP, where the restored stack pops them from; nothing
- * else uses a thread's stack below its pointer, since interrupts take the
- * kernel's.
+ * Execution goes on from the CONTEXT ECX points at, through the kernel: only
+ * it can load every register a CONTEXT names, its segments included, and
+ * see that they are ones a program may run with (ADR-264).
  */
 seh_restore_context:
-    movl SEH_CONTEXT_ESP(%ecx), %eax
-    subl $8, %eax
-    movl SEH_CONTEXT_EIP(%ecx), %edx
-    movl %edx, 4(%eax)
-    movl SEH_CONTEXT_EFLAGS(%ecx), %edx
-    movl %edx, (%eax)
-    movl SEH_CONTEXT_EDI(%ecx), %edi
-    movl SEH_CONTEXT_ESI(%ecx), %esi
-    movl SEH_CONTEXT_EBX(%ecx), %ebx
-    movl SEH_CONTEXT_EBP(%ecx), %ebp
-    movl SEH_CONTEXT_EDX(%ecx), %edx
-    movl %eax, %esp
-    movl SEH_CONTEXT_EAX(%ecx), %eax
-    movl SEH_CONTEXT_ECX(%ecx), %ecx
-    popfl
-    ret
+    movl $SYSCALL_SEH_CONTINUE, %eax
+    int $IDT_SYSCALL_VECTOR
 
 /*
  * seh_unhandled(record, context), cdecl: no frame took the exception. The

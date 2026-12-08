@@ -17,6 +17,9 @@ extern "C" {
 /** Breakpoint vector, raised by int3. */
 #define IDT_VECTOR_BREAKPOINT 3
 
+/** General protection, which a selector the processor refuses raises. */
+#define IDT_VECTOR_GENERAL_PROTECTION 13
+
 /*
  * The one gate a program may raise itself (PRABI-1 §8, §13): F95SC-1, the
  * way every system DLL thunk enters the kernel. Private to Forever95 and not
@@ -33,7 +36,7 @@ extern "C" {
 
 typedef void (*idt_syscall_handler_t)(TrapFrame *frame);
 
-typedef void (*idt_user_return_handler_t)(const TrapFrame *frame);
+typedef void (*idt_user_return_handler_t)(TrapFrame *frame);
 
 /* Never returns: a fault in ring 3 ends whatever was running there. */
 typedef void (*idt_user_fault_handler_t)(const TrapFrame *frame, uint32_t cr2);

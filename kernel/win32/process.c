@@ -30,6 +30,7 @@
 #include "syscall.h"
 #include "thread.h"
 #include "tls.h"
+#include "user_frame.h"
 #include "user_startup.h"
 #include "wait_queue.h"
 
@@ -1536,10 +1537,11 @@ void process_end_others(const Win32Process *keep)
     process_collect();
 }
 
-void process_return_to_user(const TrapFrame *frame)
+void process_return_to_user(TrapFrame *frame)
 {
     process_collect();
     scheduler_preempt(frame);
+    user_frame_check(frame);
 }
 
 uint32_t process_references(const Win32Process *process)
