@@ -48,6 +48,9 @@ static void fill_record(EXCEPTION_RECORD *record, const TrapFrame *frame, uint32
         record->NumberParameters = 2;
         record->ExceptionInformation[0] = (frame->error_code & PAGE_FAULT_WRITE) != 0 ? 1U : 0U;
         record->ExceptionInformation[1] = cr2;
+    } else if (code == EXCEPTION_BREAKPOINT) {
+        /* One parameter, zero (Q100SEH's flp line for INT 3). */
+        record->NumberParameters = 1;
     } else if (code == EXCEPTION_ACCESS_VIOLATION) {
         /*
          * A general protection fault names no address: Windows NT's answer,

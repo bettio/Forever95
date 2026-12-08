@@ -3673,7 +3673,7 @@ static void run_fault_seh_checks(const SuiteContext *context)
     static const AppCheck checks[] = {
         {"fault_write", APP_FSEH_WRITE},     {"fault_read", APP_FSEH_READ},
         {"fault_divide", APP_FSEH_DIVIDE},   {"fault_invalid", APP_FSEH_INVALID},
-        {"fault_context", APP_FSEH_CONTEXT},
+        {"fault_context", APP_FSEH_CONTEXT}, {"fault_breakpoint", APP_FSEH_BREAKPOINT},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));

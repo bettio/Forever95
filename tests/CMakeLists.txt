@@ -2401,14 +2401,15 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # ADR-265: faults in ring 3 offered to the program's own frames, as
     # Windows 95 offers them, each gone on from past its instruction: a write
-    # and a read of a reserved page, a division by zero, UD2. Each fault's
-    # line is printed as it is delivered.
+    # and a read of a reserved page, a division by zero, UD2, and INT 3, a
+    # breakpoint after the instruction. Each fault's line is printed as it is
+    # delivered.
     forever95_add_qemu_test(
         NAME process.fault_seh
         APP "${FOREVER95_APP_FAULT_SEH_FIXTURE}"
         LABELS "process"
         ALSO_CPU 486
-        ALLOW_FAULTS "error=00000006" "error=00000004" "vector=00" "vector=06"
+        ALLOW_FAULTS "error=00000006" "error=00000004" "vector=00" "vector=06" "error=0000001A"
         EXPECT
             "APP: entered"
             "CHECK: fault_write PASS"
@@ -2416,6 +2417,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: fault_divide PASS"
             "CHECK: fault_invalid PASS"
             "CHECK: fault_context PASS"
+            "CHECK: fault_breakpoint PASS"
             "TEST_RESULT: PASS"
         REJECT
             "PROCESS_EXIT: pid=1 reason=exception"
@@ -5368,7 +5370,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         "kernel_stack_read|6|vector=0E|error=00000005 cr2=E0001000|C0000005"
         "cli|7|vector=0D|error=00000000|C0000096"
         "out|8|vector=0D|error=00000000|C0000096"
-        "breakpoint|9|vector=0D|error=0000001A|C0000005")
+        "breakpoint|9|vector=0D|error=0000001A|80000003")
 
     foreach(entry IN LISTS ring3_faults)
         string(REPLACE "|" ";" fields "${entry}")

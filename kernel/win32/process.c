@@ -1698,9 +1698,42 @@ static bool is_privileged_opcode(uint8_t opcode)
            (opcode >= 0x6C && opcode <= 0x6F);
 }
 
+/*
+ * INT 3 traps through its gate on Windows 95 and raises a breakpoint after the
+ * instruction. Here every gate but INT 30h is closed to ring 3, so it arrives
+ * as a general protection fault naming vector 3's gate, at the instruction:
+ * one byte for CC, two for CD 03. Anything else answers 0.
+ */
+#define BREAKPOINT_GATE_ERROR 0x1AU
+
+static uint32_t breakpoint_length(const TrapFrame *frame)
+{
+    uint8_t bytes[2];
+
+    if (frame->vector != VECTOR_GENERAL_PROTECTION || frame->error_code != BREAKPOINT_GATE_ERROR ||
+        process_space() == NULL ||
+        !user_copy_from(process_space(), bytes, frame->eip, sizeof(bytes[0]))) {
+        return 0;
+    }
+    if (bytes[0] == 0xCC) {
+        return 1;
+    }
+    if (bytes[0] == 0xCD &&
+        user_copy_from(process_space(), &bytes[1], frame->eip + 1U, sizeof(bytes[1])) &&
+        bytes[1] == 0x03) {
+        return 2;
+    }
+
+    return 0;
+}
+
 static uint32_t exception_code(const TrapFrame *frame)
 {
     uint8_t opcode;
+
+    if (breakpoint_length(frame) != 0) {
+        return EXCEPTION_BREAKPOINT;
+    }
 
     switch (frame->vector) {
     case VECTOR_DIVIDE_ERROR:
@@ -1758,6 +1791,11 @@ void process_fault(TrapFrame *frame, uint32_t cr2)
 
     if (!current()->running) {
         panic("a ring 3 exception was raised with no process running");
+    }
+
+    /* Where the breakpoint's trap would have left the thread: after the instruction. */
+    if (code == EXCEPTION_BREAKPOINT) {
+        frame->eip += breakpoint_length(frame);
     }
 
     if (current()->component == NULL && thread != NULL &&

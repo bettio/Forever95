@@ -108,6 +108,7 @@
 #define APP_FSEH_DIVIDE 0x0004
 #define APP_FSEH_INVALID 0x0008
 #define APP_FSEH_CONTEXT 0x0010
+#define APP_FSEH_BREAKPOINT 0x0020
 
 /* k32.seh_unwind, one bit per check the unwind program makes (ADR-247). */
 #define APP_SEHU_ORDER 0x0001

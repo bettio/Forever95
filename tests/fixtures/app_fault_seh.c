@@ -10,7 +10,8 @@
  * C0000005 with whether it wrote and the address; a division by zero,
  * C0000094; UD2, C000001D; each with flags 0, a 0x1001F CONTEXT whose EIP is
  * the exception's address and whose ESP is the faulting one. The handler
- * goes on past each instruction.
+ * goes on past each instruction. INT 3 is a breakpoint, 0x80000003 with one
+ * parameter, its address and EIP already after the instruction.
  */
 
 #include "app_checks.h"
@@ -167,6 +168,20 @@ void mainCRTStartup(void)
         checks |= APP_FSEH_INVALID;
     }
     context_ok = context_ok && context_right(at);
+
+    /* INT 3: the breakpoint is raised after it, so nothing is skipped. */
+    skip = 0;
+    __asm__ __volatile__("movl $1f, %[at]\n\t"
+                         "movl %%esp, %[esp]\n\t"
+                         "int3\n\t"
+                         "1:\n\t"
+                         : [at] "=m"(at), [esp] "=m"(fault_esp)
+                         :
+                         : "memory");
+    if (seen.code == 0x80000003UL && seen.parameters == 1 && seen.information[0] == 0 &&
+        context_right(at)) {
+        checks |= APP_FSEH_BREAKPOINT;
+    }
 
     __asm__ __volatile__("movl %0, %%fs:0" : : "r"(frame.next) : "memory");
     if (context_ok) {
