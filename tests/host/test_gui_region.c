@@ -8,7 +8,8 @@
 
 #include "gui_region.h"
 
-#define FIELD 64
+/* Twice a region's capacity of slits: always more pieces than it holds. */
+#define FIELD (4 * (int32_t) GUI_REGION_CAPACITY)
 
 static bool rects_overlap(const GuiRegion *region)
 {
@@ -166,6 +167,41 @@ static void test_box_face(void)
     host_expect("its pieces never overlap", !rects_overlap(&region));
 }
 
+/*
+ * A dialog's face round a grid of five by five controls, as a page of check
+ * boxes lays them out: its 36 pieces once cut and joined are more than 32,
+ * and the face must still be whole, every gap between the controls kept.
+ */
+static void test_grid_face(void)
+{
+    RECT client = {0, 0, 230, 160};
+    GuiRegion region;
+    bool whole = true;
+
+    gui_region_init(&region, client);
+    for (int32_t row = 0; row < 5; row++) {
+        for (int32_t column = 0; column < 5; column++) {
+            RECT control = {10 + column * 44, 10 + row * 30, 44 + column * 44, 30 + row * 30};
+
+            gui_region_subtract(&region, control);
+        }
+    }
+    for (int32_t y = client.top; y < client.bottom; y++) {
+        for (int32_t x = client.left; x < client.right; x++) {
+            int32_t column = (x - 10) / 44;
+            int32_t row = (y - 10) / 30;
+            bool under = x >= 10 && y >= 10 && column < 5 && row < 5 && (x - 10) % 44 < 34 &&
+                         (y - 10) % 30 < 20;
+
+            whole = whole && gui_region_contains(&region, x, y) == !under;
+        }
+    }
+
+    host_expect("the face round the grid, nothing dropped", region.dropped == 0);
+    host_expect("every gap between the controls", whole);
+    host_expect("its pieces never overlap", !rects_overlap(&region));
+}
+
 static bool same(RECT rect, int32_t left, int32_t top, int32_t right, int32_t bottom)
 {
     return rect.left == left && rect.top == top && rect.right == right && rect.bottom == bottom;
@@ -234,6 +270,7 @@ void test_gui_region(void)
     test_subtract();
     test_fragmented();
     test_box_face();
+    test_grid_face();
     test_rect_subtract();
     test_add();
 }

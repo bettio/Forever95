@@ -3371,7 +3371,13 @@ typedef struct CarriedPiece
     RECT target;
 } CarriedPiece;
 
-static CarriedPiece carried[GUI_REGION_CAPACITY * GUI_REGION_CAPACITY];
+/*
+ * The pieces one move carries, at most: past these, what lands is drawn
+ * again instead of carried.
+ */
+#define CARRIED_PIECES 1024U
+
+static CarriedPiece carried[CARRIED_PIECES];
 
 /*
  * Whether piece @p one must be copied before @p other: the pieces of a
@@ -3439,7 +3445,7 @@ static void carry_bits(GuiWindow *window, RECT old, const GuiRegion *shown_befor
         GuiRegion landing = shown_now;
 
         gui_region_intersect(&landing, to);
-        for (uint32_t part = 0; part < landing.count; part++) {
+        for (uint32_t part = 0; part < landing.count && count < CARRIED_PIECES; part++) {
             RECT target = landing.rects[part];
 
             carried[count].source = gui_rect_offset(target, -dx, -dy);
@@ -3697,7 +3703,7 @@ static void carry_client(GuiWindow *window, RECT old_client, const GuiRegion *sh
         GuiRegion landing = shown_now;
 
         gui_region_intersect(&landing, gui_rect_intersect(to, kept));
-        for (uint32_t part = 0; part < landing.count; part++) {
+        for (uint32_t part = 0; part < landing.count && count < CARRIED_PIECES; part++) {
             RECT target = landing.rects[part];
 
             carried[count].source = gui_rect_offset(target, -dx, -dy);

@@ -28,7 +28,12 @@ extern "C" {
  * An update region is a different thing and stays a bounding box, as
  * Windows 95 reports it (Q03PAINT).
  */
-#define GUI_REGION_CAPACITY 32U
+/*
+ * 64 holds the face of a dialog round a grid of five by five controls; the
+ * regions live on the kernel stacks, whose deepest use was measured before
+ * this was raised from 32 (ADR-076's amendment).
+ */
+#define GUI_REGION_CAPACITY 64U
 
 typedef struct GuiRegion
 {
