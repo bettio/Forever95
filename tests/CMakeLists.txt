@@ -9770,6 +9770,24 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|" "\\|(setrgn|hit)\\|" "\\|(rgn|rects|px)\\|f=winrgn\\|"
         ALSO_CPU 486)
 
+    # Windows 95's structured exception handling (Q100SEH, run 12), held
+    # whole, each case in a child of its own (ADR-263, ADR-265): RaiseException's
+    # record and CONTEXT, the dispatch's order, flags and answers, RtlUnwind,
+    # the frames refused, the faults, the base frame and the top-level filter.
+    # The faults are each child's own: four page faults (two of them stacks
+    # run out by a refused frame raised over and over, roles 11 and 23), a
+    # division by zero, INT 3 and UD2, and two filters that end their
+    # children. Stack addresses and the registers RtlUnwind leaves are masked.
+    forever95_add_w95t_test(Q100SEH
+        "c5c81d7ff6e102830e9646349216507d114387e0c9b2b3716435ee5e7a517975"
+        TIMEOUT 60
+        FAULTS "vector=0E" "vector=0E" "vector=0E" "vector=0E" "vector=00" "error=0000001A"
+               "vector=06" "raised code=E0001060" "raised code=E0001060"
+        MASK "\\|esi=0x[0-9A-F]+\\|edi=[^|]+" "|esi=S|edi=D"
+             "\\|ebp=0x[0-9A-F]+" "|ebp=B"
+             "\\|ctx2\\|eax=0x[0-9A-F]+" "|ctx2|eax=A"
+        SKIP "\\|env2?\\|" "\\|mouse\\|")
+
     # What a big DLL asks of the system (Q42SYS, C1): the registry, file
     # mappings, critical sections, Interlocked, atoms, the DBCS and locale
     # calls and the pointer checks, held line for line, its three cases in
