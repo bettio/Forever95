@@ -66,7 +66,8 @@ typedef struct Frame
 #define CONTINUE_EXECUTION 0
 #define CONTINUE_SEARCH 1
 #define NESTED_CALL 0x10
-#define CONTEXT_FULL 0x00010007UL
+#define CONTEXT_RAISED 0x0001001FUL
+#define KERNEL32_BASE 0xBFF70000UL
 
 #define CODE_PROBE 0xE0005EB1UL
 #define CODE_RESUME 0xE0005EB2UL
@@ -188,12 +189,18 @@ static void raise_with_known_registers(void)
 }
 
 /*
- * The handler hears the caller's registers, where the caller continues, and
- * the record with only EXCEPTION_NONCONTINUABLE of the flags.
+ * The handler hears Windows 95's record and CONTEXT (Q100SEH's rec, ctx and
+ * ctx2 lines in its REF trace). The CONTEXT is RaiseException's own state at
+ * the call that raises: EIP, which is the exception's address too, a place in
+ * KERNEL32 below the export; ESP 108 bytes below where the caller goes on; the
+ * record in EAX, with RaiseException's frame 0x50 above it; ESI and EDX just
+ * past the copied arguments, ECX -1, the flags 246h; the caller's EBX and EDI
+ * kept. The record has only EXCEPTION_NONCONTINUABLE of the flags.
  */
 static void check_probe(void)
 {
     Frame frame;
+    unsigned long record_at;
 
     push_frame(&frame, probe_handler);
     CALL(raise_with_known_registers());
@@ -203,14 +210,18 @@ static void check_probe(void)
         seen_record.ExceptionRecord == 0 && seen_record.NumberParameters == 2 &&
         seen_record.ExceptionInformation[0] == 0xA1 &&
         seen_record.ExceptionInformation[1] == 0xA2 &&
-        (unsigned long) seen_record.ExceptionAddress == after.eip) {
+        (unsigned long) seen_record.ExceptionAddress == seen_context.Eip) {
         checks |= APP_SEHD_RECORD;
     }
 
-    if (seen_context.ContextFlags == CONTEXT_FULL && seen_context.Ebx == 0x11111111 &&
-        seen_context.Esi == 0x22222222 && seen_context.Edi == 0x33333333 &&
-        seen_context.Ebp == 0x44444444 && seen_context.Eip == after.eip &&
-        seen_context.Esp == after.esp) {
+    record_at = seen_context.Eax;
+    if (seen_context.ContextFlags == CONTEXT_RAISED && seen_context.Eip >= KERNEL32_BASE &&
+        seen_context.Eip < (unsigned long) raise_entry && seen_context.Esp == after.esp - 108 &&
+        seen_context.Ebx == 0x11111111 && seen_context.Edi == 0x33333333 &&
+        seen_context.Esi == record_at + 0x1C && seen_context.Ebp == record_at + 0x50 &&
+        seen_context.Ecx == 0xFFFFFFFFUL &&
+        seen_context.Edx == (unsigned long) probe_arguments + 8 && seen_context.EFlags == 0x246 &&
+        seen_context.SegCs == 0x1B && seen_context.SegSs == 0x23) {
         checks |= APP_SEHD_CONTEXT;
     }
 
@@ -220,8 +231,15 @@ static void check_probe(void)
     }
 }
 
-/* A handler that moves where execution goes on, and what EAX holds there. */
+/*
+ * A handler that moves where execution goes on, and what EAX holds there. The
+ * CONTEXT is RaiseException's own, so going on in the caller's code takes
+ * the caller's stack and frame too, and leaves the other registers
+ * RaiseException's.
+ */
 static unsigned long resume_at;
+static unsigned long resume_esp;
+static unsigned long resume_ebp;
 
 static unsigned long __cdecl resume_handler(EXCEPTION_RECORD *record, Frame *frame,
                                             CONTEXT *context, void *dispatcher)
@@ -231,6 +249,8 @@ static unsigned long __cdecl resume_handler(EXCEPTION_RECORD *record, Frame *fra
     (void) dispatcher;
 
     context->Eip = resume_at;
+    context->Esp = resume_esp;
+    context->Ebp = resume_ebp;
     context->Eax = 0x5EB05EB0;
 
     return CONTINUE_EXECUTION;
@@ -244,6 +264,8 @@ static void check_resume(void)
 
     push_frame(&frame, resume_handler);
     __asm__ __volatile__("movl $3f, %[resume]\n\t"
+                         "movl %%esp, %[esp]\n\t"
+                         "movl %%ebp, %[ebp]\n\t"
                          "pushl $0\n\t"
                          "pushl $0\n\t"
                          "pushl $0\n\t"
@@ -255,9 +277,10 @@ static void check_resume(void)
                          "movl %%eax, %[eax]\n\t"
                          "movl $1, %[landed]\n\t"
                          "4:\n\t"
-                         : [resume] "=m"(resume_at), [landed] "+m"(landed), [eax] "+m"(eax)
+                         : [resume] "=m"(resume_at), [esp] "=m"(resume_esp),
+                           [ebp] "=m"(resume_ebp), [landed] "+m"(landed), [eax] "+m"(eax)
                          : [code] "i"(CODE_RESUME), [entry] "m"(raise_entry)
-                         : "eax", "ecx", "edx", "memory");
+                         : "eax", "ebx", "ecx", "edx", "esi", "edi", "memory");
     pop_frame(&frame);
 
     if (landed == 1 && eax == 0x5EB05EB0) {
@@ -367,8 +390,13 @@ static void check_nested(void)
     }
 }
 
-/* At most fifteen arguments are kept, and none without an array to read them from. */
+/*
+ * At most fifteen arguments are kept, and none without an array to read them
+ * from. Which call raised is noted beside: a slot past NumberParameters holds
+ * whatever the stack held, as Windows 95's does.
+ */
 static unsigned long argument_counts[2];
+static unsigned long argument_case;
 
 static unsigned long __cdecl counting_handler(EXCEPTION_RECORD *record, Frame *frame,
                                               CONTEXT *context, void *dispatcher)
@@ -377,7 +405,7 @@ static unsigned long __cdecl counting_handler(EXCEPTION_RECORD *record, Frame *f
     (void) context;
     (void) dispatcher;
 
-    argument_counts[record->ExceptionInformation[0] == 1000 ? 0 : 1] = record->NumberParameters;
+    argument_counts[argument_case] = record->NumberParameters;
 
     return CONTINUE_EXECUTION;
 }
@@ -391,7 +419,9 @@ static void check_arguments(void)
         many[index] = 1000 + index;
     }
     push_frame(&frame, counting_handler);
+    argument_case = 0;
     CALL(RaiseException(CODE_ARGUMENTS, 0, 20, many));
+    argument_case = 1;
     CALL(RaiseException(CODE_ARGUMENTS, 0, 3, 0));
     pop_frame(&frame);
 

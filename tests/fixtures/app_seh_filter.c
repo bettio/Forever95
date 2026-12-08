@@ -88,8 +88,14 @@ void mainCRTStartup(void)
                          : [returned] "=m"(returned_to)
                          : [entry] "m"(raise_entry)
                          : "eax", "ecx", "edx", "memory");
+    /*
+     * The filter was handed RaiseException's own CONTEXT, whose EIP lies in
+     * KERNEL32 below the export, as Windows 95's does; going on from it
+     * returned to the caller.
+     */
     if (first == 0 && continue_calls == 1 && continue_code == 0xE0005EC1UL &&
-        continue_eip == returned_to) {
+        continue_eip >= 0xBFF70000UL && continue_eip < (unsigned long) raise_entry &&
+        returned_to != 0) {
         app_report(out, "FILTER=", "continued");
     }
 

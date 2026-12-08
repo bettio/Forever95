@@ -83,25 +83,28 @@ extern "C" {
 #define USER_STARTUP_CTRL 0x180
 
 /*
- * RaiseException, as KERNEL32's own code: an exception is offered to the
- * frames the thread registered at FS:[0] in its own ring, as Windows 95
- * offers it, since a handler that takes one may never return to whoever
- * called it (ADR-247).
+ * The exports that are code of their own, in slots after every body so that
+ * a body growing moves none of them (ADR-263).
+ *
+ * IsBadStringPtrW, which says no string is bad, as Windows 95's does, and
+ * leaves the last error as it was.
  */
-#define USER_STARTUP_RAISE_EXCEPTION 0x1C0
+#define USER_STARTUP_IS_BAD_STRING_PTR_W 0x700
+
+/*
+ * RaiseException, as KERNEL32's own code: an exception is offered to the
+ * frames the thread registered at FS:[0] in its own ring, as Windows 95 offers
+ * it, since a handler that takes one may never return to whoever called it
+ * (ADR-247). The export only jumps to the body, which lies below it.
+ */
+#define USER_STARTUP_RAISE_EXCEPTION 0x710
 
 /*
  * RtlUnwind, as KERNEL32's own code for the same reason: every frame newer
  * than the target hears it is being unwound and leaves the chain (ADR-247).
  */
-#define USER_STARTUP_RTL_UNWIND 0x460
-
-/*
- * IsBadStringPtrW, which says no string is bad, as Windows 95's does, and
- * leaves the last error as it was.
- */
-#define USER_STARTUP_IS_BAD_STRING_PTR_W 0x600
-#define USER_STARTUP_CODE_SIZE 0x700
+#define USER_STARTUP_RTL_UNWIND 0x720
+#define USER_STARTUP_CODE_SIZE 0x800
 
 /* The thread block's fields the dispatch reads (kernel-abi.md section 11). */
 #define SEH_TIB_EXCEPTION_LIST 0x00
@@ -118,6 +121,14 @@ extern "C" {
 
 /* Win32's i386 CONTEXT, the 0xCC bytes Windows 95's headers declare. */
 #define SEH_CONTEXT_FLAGS 0x00
+#define SEH_CONTEXT_DR0 0x04
+#define SEH_CONTEXT_DR1 0x08
+#define SEH_CONTEXT_DR2 0x0C
+#define SEH_CONTEXT_DR3 0x10
+#define SEH_CONTEXT_DR6 0x14
+#define SEH_CONTEXT_DR7 0x18
+#define SEH_CONTEXT_FLOAT_SAVE 0x1C
+#define SEH_CONTEXT_CR0_NPX_STATE 0x88
 #define SEH_CONTEXT_SEG_GS 0x8C
 #define SEH_CONTEXT_SEG_FS 0x90
 #define SEH_CONTEXT_SEG_ES 0x94
@@ -138,6 +149,13 @@ extern "C" {
 
 /* CONTEXT_i386 with its control, integer and segment registers. */
 #define SEH_CONTEXT_FULL 0x00010007
+
+/*
+ * What Windows 95's RaiseException and faults hand a handler: CONTEXT_FULL
+ * with the x87 state and the debug registers (Q100SEH: ContextFlags
+ * 0x1001F).
+ */
+#define SEH_CONTEXT_RAISED 0x0001001F
 
 #define SEH_CHAIN_END 0xFFFFFFFF
 

@@ -181,84 +181,107 @@ user_startup_code:
     call *USER_STARTUP_BLOCK + USER_STARTUP_EXIT_PROCESS
 
 /*
- * RaiseException(code, flags, count, arguments). The caller's registers are
- * taken first, before anything here changes them: they are the CONTEXT a
- * handler sees and the one execution continues from, which is the return
- * to the caller with its arguments gone. The record says where the caller
- * continues as the exception's address (PROVISIONAL until Q100SEH).
- * Only EXCEPTION_NONCONTINUABLE of the flags is kept, and at most fifteen
- * arguments, none without an array to read them from, as Windows NT keeps.
+ * RaiseException(code, flags, count, arguments), as Windows 95's was measured
+ * (Q100SEH's rec, ctx and ctx2 lines in its REF trace). The record lies in
+ * RaiseException's own frame; ESI and EDX end just past the arguments in the
+ * record and in the array, and ECX at -1, as that trace has them. The CONTEXT
+ * a handler sees is this code's own state at the call that raises, not the
+ * caller's, so Continue Execution comes back here, and RaiseException then
+ * returns to its caller with EBX, ESI, EDI and EBP as they were. Only
+ * EXCEPTION_NONCONTINUABLE of the flags is kept, and at most fifteen
+ * arguments, none without an array to read them from.
+ *
+ * The exported entry is a jump placed above this body: Windows 95's resume
+ * point lies below its export, and a program comparing the two sees that.
  */
 #define RAISE_RECORD (-SEH_RECORD_SIZE)
-#define RAISE_CONTEXT (RAISE_RECORD - SEH_CONTEXT_SIZE)
 
-.org USER_STARTUP_RAISE_EXCEPTION, 0xCC
-    pushfl
+raise_body:
     pushl %ebp
     movl %esp, %ebp
-    subl $(SEH_RECORD_SIZE + SEH_CONTEXT_SIZE), %esp
-
-    pushl %edi
-    pushl %ecx
-    pushl %eax
-    leal RAISE_CONTEXT(%ebp), %edi
-    movl $((SEH_RECORD_SIZE + SEH_CONTEXT_SIZE) >> 2), %ecx
-    xorl %eax, %eax
-    cld
-    rep stosl
-    popl %eax
-    popl %ecx
-    popl %edi
-
-    movl %edi, RAISE_CONTEXT + SEH_CONTEXT_EDI(%ebp)
-    movl %esi, RAISE_CONTEXT + SEH_CONTEXT_ESI(%ebp)
-    movl %ebx, RAISE_CONTEXT + SEH_CONTEXT_EBX(%ebp)
-    movl %edx, RAISE_CONTEXT + SEH_CONTEXT_EDX(%ebp)
-    movl %ecx, RAISE_CONTEXT + SEH_CONTEXT_ECX(%ebp)
-    movl %eax, RAISE_CONTEXT + SEH_CONTEXT_EAX(%ebp)
-    movl 0(%ebp), %eax
-    movl %eax, RAISE_CONTEXT + SEH_CONTEXT_EBP(%ebp)
-    movl 4(%ebp), %eax
-    movl %eax, RAISE_CONTEXT + SEH_CONTEXT_EFLAGS(%ebp)
+    subl $SEH_RECORD_SIZE, %esp
+    pushl %esi
     movl 8(%ebp), %eax
-    movl %eax, RAISE_CONTEXT + SEH_CONTEXT_EIP(%ebp)
-    movl %eax, RAISE_RECORD + SEH_RECORD_ADDRESS(%ebp)
-    leal 28(%ebp), %eax
-    movl %eax, RAISE_CONTEXT + SEH_CONTEXT_ESP(%ebp)
-    xorl %eax, %eax
-    movw %cs, %ax
-    movl %eax, RAISE_CONTEXT + SEH_CONTEXT_SEG_CS(%ebp)
-    movw %ss, %ax
-    movl %eax, RAISE_CONTEXT + SEH_CONTEXT_SEG_SS(%ebp)
-    movw %ds, %ax
-    movl %eax, RAISE_CONTEXT + SEH_CONTEXT_SEG_DS(%ebp)
-    movw %es, %ax
-    movl %eax, RAISE_CONTEXT + SEH_CONTEXT_SEG_ES(%ebp)
-    movw %fs, %ax
-    movl %eax, RAISE_CONTEXT + SEH_CONTEXT_SEG_FS(%ebp)
-    movw %gs, %ax
-    movl %eax, RAISE_CONTEXT + SEH_CONTEXT_SEG_GS(%ebp)
-    movl $SEH_CONTEXT_FULL, RAISE_CONTEXT + SEH_CONTEXT_FLAGS(%ebp)
-
-    movl 12(%ebp), %eax
     movl %eax, RAISE_RECORD + SEH_RECORD_CODE(%ebp)
-    movl 16(%ebp), %eax
+    movl 12(%ebp), %eax
     andl $SEH_NONCONTINUABLE, %eax
     movl %eax, RAISE_RECORD + SEH_RECORD_FLAGS(%ebp)
-    movl 24(%ebp), %esi
-    testl %esi, %esi
-    jz 1f
-    movl 20(%ebp), %ecx
-    cmpl $SEH_RECORD_MAX_PARAMETERS, %ecx
+    movl $0, RAISE_RECORD + SEH_RECORD_RECORD(%ebp)
+    movl 20(%ebp), %edx
+    movl 16(%ebp), %ecx
+    testl %edx, %edx
+    jnz 1f
+    xorl %ecx, %ecx
+1:  cmpl $SEH_RECORD_MAX_PARAMETERS, %ecx
     jbe 2f
     movl $SEH_RECORD_MAX_PARAMETERS, %ecx
 2:  movl %ecx, RAISE_RECORD + SEH_RECORD_PARAMETERS(%ebp)
-    leal RAISE_RECORD + SEH_RECORD_INFORMATION(%ebp), %edi
-    rep movsl
-1:
-    leal RAISE_CONTEXT(%ebp), %eax
-    pushl %eax
-    leal RAISE_RECORD(%ebp), %eax
+    leal RAISE_RECORD + SEH_RECORD_INFORMATION(%ebp), %esi
+3:  decl %ecx
+    js 4f
+    movl (%edx), %eax
+    movl %eax, (%esi)
+    addl $4, %edx
+    addl $4, %esi
+    jmp 3b
+4:  leal RAISE_RECORD(%ebp), %eax
+    cmpl %eax, %eax
+    call seh_raise
+    popl %esi
+    leave
+    ret $16
+
+/*
+ * seh_raise: the record EAX points at is raised from the CONTEXT of the code
+ * that called here, every register as it was at the call; EIP the address
+ * the call returns to, which is the exception's address too, and ESP the
+ * pointer from before the call. The x87 state goes into FloatSave through
+ * FNSAVE and is put back at once, since FNSAVE leaves the unit initialised.
+ * The debug registers read as zero: no program can set one here.
+ */
+seh_raise:
+    pushfl
+    subl $SEH_CONTEXT_SIZE, %esp
+    movl %edi, SEH_CONTEXT_EDI(%esp)
+    movl %esi, SEH_CONTEXT_ESI(%esp)
+    movl %ebx, SEH_CONTEXT_EBX(%esp)
+    movl %edx, SEH_CONTEXT_EDX(%esp)
+    movl %ecx, SEH_CONTEXT_ECX(%esp)
+    movl %eax, SEH_CONTEXT_EAX(%esp)
+    movl %ebp, SEH_CONTEXT_EBP(%esp)
+    movl SEH_CONTEXT_SIZE(%esp), %ecx
+    movl %ecx, SEH_CONTEXT_EFLAGS(%esp)
+    movl SEH_CONTEXT_SIZE + 4(%esp), %ecx
+    movl %ecx, SEH_CONTEXT_EIP(%esp)
+    movl %ecx, SEH_RECORD_ADDRESS(%eax)
+    leal SEH_CONTEXT_SIZE + 8(%esp), %ecx
+    movl %ecx, SEH_CONTEXT_ESP(%esp)
+    xorl %ecx, %ecx
+    movw %cs, %cx
+    movl %ecx, SEH_CONTEXT_SEG_CS(%esp)
+    movw %ss, %cx
+    movl %ecx, SEH_CONTEXT_SEG_SS(%esp)
+    movw %ds, %cx
+    movl %ecx, SEH_CONTEXT_SEG_DS(%esp)
+    movw %es, %cx
+    movl %ecx, SEH_CONTEXT_SEG_ES(%esp)
+    movw %fs, %cx
+    movl %ecx, SEH_CONTEXT_SEG_FS(%esp)
+    movw %gs, %cx
+    movl %ecx, SEH_CONTEXT_SEG_GS(%esp)
+    xorl %ecx, %ecx
+    movl %ecx, SEH_CONTEXT_DR0(%esp)
+    movl %ecx, SEH_CONTEXT_DR1(%esp)
+    movl %ecx, SEH_CONTEXT_DR2(%esp)
+    movl %ecx, SEH_CONTEXT_DR3(%esp)
+    movl %ecx, SEH_CONTEXT_DR6(%esp)
+    movl %ecx, SEH_CONTEXT_DR7(%esp)
+    fnsave SEH_CONTEXT_FLOAT_SAVE(%esp)
+    frstor SEH_CONTEXT_FLOAT_SAVE(%esp)
+    movl %ecx, SEH_CONTEXT_CR0_NPX_STATE(%esp)
+    movl $SEH_CONTEXT_RAISED, SEH_CONTEXT_FLAGS(%esp)
+    movl %esp, %ecx
+    pushl %ecx
     pushl %eax
     call seh_dispatch
     call seh_unhandled
@@ -503,7 +526,7 @@ seh_unhandled:
 #define UNWIND_LOCALS (16 + SEH_RECORD_SIZE + SEH_CONTEXT_SIZE)
 
 /* From Wine's RtlUnwind (ntdll/signal_i386.c), changed December 2026. */
-.org USER_STARTUP_RTL_UNWIND, 0xCC
+unwind_body:
     pushl %ebp
     movl %esp, %ebp
     subl $UNWIND_LOCALS, %esp
@@ -649,9 +672,19 @@ seh_unwind_guard:
 1:  movl $SEH_CONTINUE_SEARCH, %eax
     ret
 
+/*
+ * The exported entries, each in a slot of its own after the code above, so
+ * that what the bodies grow by moves no export (ADR-263).
+ */
 .org USER_STARTUP_IS_BAD_STRING_PTR_W, 0xCC
     xorl %eax, %eax
     ret $8
+
+.org USER_STARTUP_RAISE_EXCEPTION, 0xCC
+    jmp raise_body
+
+.org USER_STARTUP_RTL_UNWIND, 0xCC
+    jmp unwind_body
 
 .org USER_STARTUP_CODE_SIZE, 0xCC
 .globl user_startup_code_end
