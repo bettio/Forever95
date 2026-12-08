@@ -861,6 +861,32 @@ forever95_add_qemu_test(
         "PANIC:"
         "CPU_EXCEPTION:")
 
+# The DOS and 16-bit Windows files the foreign-executable tests run
+# (ADR-269): a .COM, an MZ program, an MZ stub before an LE header, an NE
+# program, an NE library and a text file named as a .COM, all my own bytes.
+set(FOREVER95_FOREIGN_DIR "${CMAKE_BINARY_DIR}/foreign")
+set(FOREVER95_FOREIGN_NAMES HELLO.COM HELLO.EXE LE.EXE HELLO16.EXE NEDLL.DLL TEXT.COM)
+set(foreign_outputs "")
+foreach(name IN LISTS FOREVER95_FOREIGN_NAMES)
+    list(APPEND foreign_outputs "${FOREVER95_FOREIGN_DIR}/${name}")
+endforeach()
+add_custom_command(
+    OUTPUT ${foreign_outputs}
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/make_foreign_files.py"
+            "${FOREVER95_FOREIGN_DIR}"
+    DEPENDS "${CMAKE_SOURCE_DIR}/tools/make_foreign_files.py"
+    COMMENT "Writing the foreign-executable test files"
+    VERBATIM)
+add_custom_target(foreign_files ALL DEPENDS ${foreign_outputs})
+
+# Each of them read back by a reader of its own, and written the same again.
+add_test(NAME tools.foreign_files
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_foreign_files.py"
+            "${CMAKE_SOURCE_DIR}/tools" "${FOREVER95_FOREIGN_DIR}")
+set_tests_properties(tools.foreign_files PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "foreign_files: PASS")
+
 # The PE suites need a real Windows executable, which needs a clang that can
 # target windows-gnu and a linker with the i386pe emulation. Where those are
 # missing the kernel and every boot suite still build and run.
