@@ -15,6 +15,7 @@
 #include "idt.h"
 #include "libk.h"
 #include "process.h"
+#include "thread.h"
 
 /*
  * The flags a program may set: the arithmetic ones, TF, DF, AC and ID. IF
@@ -32,6 +33,9 @@ void user_frame_continue(TrapFrame *frame, uint32_t context_address)
     if (!process_copy_in(&context, (const void *) (uintptr_t) context_address, sizeof(context))) {
         process_abort("continue context");
     }
+
+    /* Whatever fault was delivered last has been dealt with. */
+    thread_current()->fault_record = 0;
 
     frame->edi = context.Edi;
     frame->esi = context.Esi;

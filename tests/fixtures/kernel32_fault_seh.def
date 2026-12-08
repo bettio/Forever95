@@ -1,0 +1,4 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+VirtualAlloc@16
+ExitProcess@4

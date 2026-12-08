@@ -24,6 +24,7 @@
 #include "physmap.h"
 #include "process_env.h"
 #include "scheduler.h"
+#include "seh_fault.h"
 #include "serial.h"
 #include "shared_objects.h"
 #include "shared_views.h"
@@ -1729,10 +1730,11 @@ static void write_hex2(uint32_t value)
     serial_putc(digits[value & 0xFU]);
 }
 
-__attribute__((noreturn)) void process_fault(const TrapFrame *frame, uint32_t cr2)
+void process_fault(TrapFrame *frame, uint32_t cr2)
 {
-    const Thread *thread = thread_current();
+    Thread *thread = thread_current();
     uint32_t code = exception_code(frame);
+    uint32_t record;
 
     flush_output();
 
@@ -1754,15 +1756,22 @@ __attribute__((noreturn)) void process_fault(const TrapFrame *frame, uint32_t cr
         idt_report_page_fault(frame, cr2);
     }
 
+    if (!current()->running) {
+        panic("a ring 3 exception was raised with no process running");
+    }
+
+    if (current()->component == NULL && thread != NULL &&
+        seh_fault_deliver(frame, code, cr2, &record)) {
+        thread->fault_record = record;
+        thread->fault_code = code;
+        return;
+    }
+
     serial_write("PROCESS_EXIT: pid=");
     serial_write_dec(process_id(current()));
     serial_write(" reason=exception code=");
     serial_write_hex8(code);
     serial_putc('\n');
-
-    if (!current()->running) {
-        panic("a ring 3 exception was raised with no process running");
-    }
 
     current()->exception_code = code;
     current()->exit_code = PROCESS_ABNORMAL_EXIT_CODE;
@@ -1789,6 +1798,30 @@ void process_report_stub(uint32_t name_address)
     flush_output();
     serial_write("DLL_STUB: ");
     serial_write_line(name);
+}
+
+__attribute__((noreturn)) void process_end_unhandled(uint32_t code, uint32_t record)
+{
+    const Thread *thread = thread_current();
+
+    if (thread == NULL || thread->fault_record != record || thread->fault_code != code) {
+        process_raise(code);
+    }
+
+    flush_output();
+
+    serial_write("PROCESS_EXIT: pid=");
+    serial_write_dec(process_id(current()));
+    serial_write(" reason=exception code=");
+    serial_write_hex8(code);
+    serial_putc('\n');
+
+    current()->exception_code = code;
+    current()->exit_code = PROCESS_ABNORMAL_EXIT_CODE;
+    current()->faulted = true;
+    end(current());
+
+    thread_exit();
 }
 
 __attribute__((noreturn)) void process_raise(uint32_t code)

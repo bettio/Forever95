@@ -1,0 +1,131 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "seh_fault.h"
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "abi.h"
+#include "fpu.h"
+#include "gdt.h"
+#include "idt.h"
+#include "k32_image.h"
+#include "libk.h"
+#include "process.h"
+#include "user_startup.h"
+
+#define PAGE_FAULT_VECTOR 14U
+#define PAGE_FAULT_WRITE 0x2U
+
+/*
+ * What the dispatch's two arguments, the record and the CONTEXT take below
+ * the stack a fault was taken on.
+ */
+#define FAULT_ARGUMENTS_SIZE 8U
+#define FAULT_BLOCK_SIZE (FAULT_ARGUMENTS_SIZE + sizeof(EXCEPTION_RECORD) + sizeof(CONTEXT))
+
+/*
+ * The flags the dispatch starts with: the program's, but for tracing, string
+ * direction, nesting, resume, alignment checks and virtual-8086 mode, which
+ * would get in the dispatch's way; interrupts stay on.
+ */
+#define EFLAGS_DISPATCH_CLEARED 0x00074500U
+#define EFLAGS_INTERRUPTS 0x200U
+
+static void fill_record(EXCEPTION_RECORD *record, const TrapFrame *frame, uint32_t code,
+                        uint32_t cr2)
+{
+    memset(record, 0, sizeof(*record));
+    record->ExceptionCode = code;
+    record->ExceptionAddress = (void *) (uintptr_t) frame->eip;
+
+    if (frame->vector == PAGE_FAULT_VECTOR) {
+        /* Read or write, and the address (Q100SEH's flp lines). */
+        record->NumberParameters = 2;
+        record->ExceptionInformation[0] = (frame->error_code & PAGE_FAULT_WRITE) != 0 ? 1U : 0U;
+        record->ExceptionInformation[1] = cr2;
+    } else if (code == EXCEPTION_ACCESS_VIOLATION) {
+        /*
+         * A general protection fault names no address: Windows NT's answer,
+         * unmeasured on Windows 95 (PROVISIONAL).
+         */
+        record->NumberParameters = 2;
+        record->ExceptionInformation[1] = 0xFFFFFFFFU;
+    }
+}
+
+static void fill_context(CONTEXT *context, const TrapFrame *frame)
+{
+    FpuState state;
+
+    memset(context, 0, sizeof(*context));
+    context->ContextFlags = SEH_CONTEXT_RAISED;
+
+    /* FNSAVE leaves the unit initialised, so the state goes straight back. */
+    fpu_save(&state);
+    fpu_restore(&state);
+    memcpy(&context->FloatSave, state.bytes, FPU_STATE_SIZE);
+
+    context->SegGs = TRAP_FRAME_SELECTOR(frame->gs);
+    context->SegFs = TRAP_FRAME_SELECTOR(frame->fs);
+    context->SegEs = TRAP_FRAME_SELECTOR(frame->es);
+    context->SegDs = TRAP_FRAME_SELECTOR(frame->ds);
+    context->Edi = frame->edi;
+    context->Esi = frame->esi;
+    context->Ebx = frame->ebx;
+    context->Edx = frame->edx;
+    context->Ecx = frame->ecx;
+    context->Eax = frame->eax;
+    context->Ebp = frame->ebp;
+    context->Eip = frame->eip;
+    context->SegCs = TRAP_FRAME_SELECTOR(frame->cs);
+    context->EFlags = frame->eflags;
+    context->Esp = frame->user_esp;
+    context->SegSs = TRAP_FRAME_SELECTOR(frame->user_ss);
+}
+
+bool seh_fault_deliver(TrapFrame *frame, uint32_t code, uint32_t cr2, uint32_t *record_address)
+{
+    EXCEPTION_RECORD record;
+    CONTEXT context;
+    uint32_t arguments[2];
+
+    if (TRAP_FRAME_SELECTOR(frame->cs) != GDT_SELECTOR_USER_CODE ||
+        TRAP_FRAME_SELECTOR(frame->user_ss) != GDT_SELECTOR_USER_DATA) {
+        return false;
+    }
+
+    fill_record(&record, frame, code, cr2);
+    fill_context(&context, frame);
+
+    /* Below the stack pointer, which nothing else uses: interrupts take the kernel's stack. */
+    uint32_t top = (frame->user_esp - (uint32_t) FAULT_BLOCK_SIZE) & ~3U;
+    uint32_t record_at = top + FAULT_ARGUMENTS_SIZE;
+    uint32_t context_at = record_at + (uint32_t) sizeof(record);
+
+    arguments[0] = record_at;
+    arguments[1] = context_at;
+    if (top >= frame->user_esp ||
+        !process_copy_out((void *) (uintptr_t) top, arguments, sizeof(arguments)) ||
+        !process_copy_out((void *) (uintptr_t) record_at, &record, sizeof(record)) ||
+        !process_copy_out((void *) (uintptr_t) context_at, &context, sizeof(context))) {
+        return false;
+    }
+
+    frame->eip = k32_image_user_code_address(USER_STARTUP_FAULT);
+    frame->cs = GDT_SELECTOR_USER_CODE;
+    frame->user_ss = GDT_SELECTOR_USER_DATA;
+    frame->ds = GDT_SELECTOR_USER_DATA;
+    frame->es = GDT_SELECTOR_USER_DATA;
+    frame->gs = GDT_SELECTOR_USER_DATA;
+    frame->fs = GDT_SELECTOR_THREAD_DATA;
+    frame->user_esp = top;
+    frame->eflags = (frame->eflags & ~EFLAGS_DISPATCH_CLEARED) | EFLAGS_INTERRUPTS;
+    *record_address = record_at;
+
+    return true;
+}

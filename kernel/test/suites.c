@@ -138,6 +138,7 @@
 #define K32_SEH_UNWIND_SUITE "k32.seh_unwind"
 #define K32_SEH_CONTINUE_SUITE "k32.seh_continue"
 #define K32_SEH_TOP_SUITE "k32.seh_top"
+#define PROCESS_FAULT_SEH_SUITE "process.fault_seh"
 #define DLL_WINSPOOL_SUITE "dll.winspool"
 #define OLE_INIT_SUITE "ole.init"
 #define OLE_GUIDS_SUITE "ole.guids"
@@ -3661,6 +3662,18 @@ static void run_seh_top_checks(const SuiteContext *context)
         {"filter_executes", APP_SEHT_FILTER_EXECUTES},
         {"filter_passes", APP_SEHT_FILTER_PASSES},
         {"thread_base_frame", APP_SEHT_THREAD_BASE_FRAME},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+}
+
+/* ADR-265: faults in ring 3 offered to the program's own frames, and gone on from. */
+static void run_fault_seh_checks(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"fault_write", APP_FSEH_WRITE},     {"fault_read", APP_FSEH_READ},
+        {"fault_divide", APP_FSEH_DIVIDE},   {"fault_invalid", APP_FSEH_INVALID},
+        {"fault_context", APP_FSEH_CONTEXT},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
@@ -11457,6 +11470,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_seh_continue_checks(context);
     } else if (strcmp(name, K32_SEH_TOP_SUITE) == 0) {
         run_seh_top_checks(context);
+    } else if (strcmp(name, PROCESS_FAULT_SEH_SUITE) == 0) {
+        run_fault_seh_checks(context);
     } else if (strcmp(name, DLL_WINSPOOL_SUITE) == 0) {
         run_winspool_checks(context);
     } else if (strcmp(name, OLE_INIT_SUITE) == 0) {

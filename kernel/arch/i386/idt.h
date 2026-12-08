@@ -38,8 +38,11 @@ typedef void (*idt_syscall_handler_t)(TrapFrame *frame);
 
 typedef void (*idt_user_return_handler_t)(TrapFrame *frame);
 
-/* Never returns: a fault in ring 3 ends whatever was running there. */
-typedef void (*idt_user_fault_handler_t)(const TrapFrame *frame, uint32_t cr2);
+/*
+ * Returns only once the fault has been handed to the program's own frames,
+ * the frame sent on to them; otherwise it ends whatever was running there.
+ */
+typedef void (*idt_user_fault_handler_t)(TrapFrame *frame, uint32_t cr2);
 
 /**
  * @brief Install handlers for the CPU exception vectors

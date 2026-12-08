@@ -1470,6 +1470,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE FOREVER95_APP_CALLBACK_UNWIND_FIXTURE)
 
     forever95_build_pe_fixture(
+        NAME app_fault_seh
+        SOURCE app_fault_seh.c
+        DEF kernel32_fault_seh.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_FAULT_SEH_FIXTURE)
+
+    forever95_build_pe_fixture(
         NAME app_seh_top
         SOURCE app_seh_top.c
         DEF kernel32_seh_top.def
@@ -2389,6 +2396,29 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_STDOUT: FILTER=not-ended"
             "APP_EXIT:"
             "TEST_RESULT: PASS"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # ADR-265: faults in ring 3 offered to the program's own frames, as
+    # Windows 95 offers them, each gone on from past its instruction: a write
+    # and a read of a reserved page, a division by zero, UD2. Each fault's
+    # line is printed as it is delivered.
+    forever95_add_qemu_test(
+        NAME process.fault_seh
+        APP "${FOREVER95_APP_FAULT_SEH_FIXTURE}"
+        LABELS "process"
+        ALSO_CPU 486
+        ALLOW_FAULTS "error=00000006" "error=00000004" "vector=00" "vector=06"
+        EXPECT
+            "APP: entered"
+            "CHECK: fault_write PASS"
+            "CHECK: fault_read PASS"
+            "CHECK: fault_divide PASS"
+            "CHECK: fault_invalid PASS"
+            "CHECK: fault_context PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PROCESS_EXIT: pid=1 reason=exception"
             "PANIC:"
             "CPU_EXCEPTION:")
 

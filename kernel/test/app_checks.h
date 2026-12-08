@@ -102,6 +102,13 @@
 #define APP_SEHT_FILTER_PASSES 0x0008
 #define APP_SEHT_THREAD_BASE_FRAME 0x0010
 
+/* process.fault_seh (app_fault_seh.c): faults offered to the program's frames (ADR-265). */
+#define APP_FSEH_WRITE 0x0001
+#define APP_FSEH_READ 0x0002
+#define APP_FSEH_DIVIDE 0x0004
+#define APP_FSEH_INVALID 0x0008
+#define APP_FSEH_CONTEXT 0x0010
+
 /* k32.seh_unwind, one bit per check the unwind program makes (ADR-247). */
 #define APP_SEHU_ORDER 0x0001
 #define APP_SEHU_RECORD 0x0002

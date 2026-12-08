@@ -253,7 +253,7 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         return;
 
     case SYSCALL_SEH_UNHANDLED:
-        process_raise(frame->ecx);
+        process_end_unhandled(frame->ecx, frame->edx);
 
     case SYSCALL_DLL_STUB:
         process_report_stub(frame->ecx);

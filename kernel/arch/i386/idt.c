@@ -215,9 +215,9 @@ static void report_fault(const TrapFrame *frame)
     }
 }
 
-void exception_handle(const TrapFrame *frame);
+void exception_handle(TrapFrame *frame);
 
-void exception_handle(const TrapFrame *frame)
+void exception_handle(TrapFrame *frame)
 {
     if (has_expected_vector && frame->vector == expected_vector) {
         has_expected_vector = false;
@@ -234,6 +234,7 @@ void exception_handle(const TrapFrame *frame)
      */
     if (trap_frame_from_user(frame) && user_fault_handler != NULL) {
         user_fault_handler(frame, frame->vector == PAGE_FAULT_VECTOR ? cpu_read_cr2() : 0);
+        return;
     }
 
     report_fault(frame);

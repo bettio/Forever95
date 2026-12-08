@@ -111,6 +111,13 @@ extern "C" {
  * kernel's body says the exception went unhandled (ADR-263).
  */
 #define USER_STARTUP_UNHANDLED_FILTER 0x730
+
+/*
+ * Where a fault taken in ring 3 goes on once the kernel has put its record
+ * and CONTEXT below the stack it was taken on, under the dispatch's two
+ * arguments (ADR-265).
+ */
+#define USER_STARTUP_FAULT 0x740
 #define USER_STARTUP_CODE_SIZE 0x800
 
 /* The thread block's fields the dispatch reads (kernel-abi.md section 11). */

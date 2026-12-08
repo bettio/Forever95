@@ -768,6 +768,10 @@ seh_unwind_guard:
 .org USER_STARTUP_UNHANDLED_FILTER, 0xCC
     jmp seh_unhandled_filter
 
+.org USER_STARTUP_FAULT, 0xCC
+    call seh_dispatch
+    call seh_unhandled
+
 .org USER_STARTUP_CODE_SIZE, 0xCC
 .globl user_startup_code_end
 user_startup_code_end:

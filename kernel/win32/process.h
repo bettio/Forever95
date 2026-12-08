@@ -1009,18 +1009,19 @@ void process_exit(uint32_t code);
 void process_end_thread(uint32_t code);
 
 /**
- * @brief End the process for an exception its code raised in ring 3
+ * @brief Hand an exception the program's code raised in ring 3 to its frames
  *
  * The program's own failure, not the kernel's: the fault is reported with
- * USER_EXCEPTION: and PROCESS_EXIT: (protected-runtime spec section 15.2), the
- * process ends with the exception code as its status, and the kernel carries
- * on. No DLL hears about it, and no handler of the program's runs: SEH is
- * later work (section 15.4).
+ * USER_EXCEPTION: (protected-runtime spec section 15.2) and handed to the
+ * program's frames as Windows 95 hands it (ADR-265), the frame sent on to
+ * KERNEL32's dispatch. A native component, or a stack that cannot take the
+ * record, ends the process with PROCESS_EXIT: as before, the exception code
+ * its status, and the kernel carries on.
  *
- * @param frame The frame the exception arrived with
+ * @param frame The frame the exception arrived with, sent on when delivered
  * @param cr2 The faulting address, for a page fault
  */
-__attribute__((noreturn)) void process_fault(const TrapFrame *frame, uint32_t cr2);
+void process_fault(TrapFrame *frame, uint32_t cr2);
 
 /**
  * @brief End the process for an exception it raised itself (RaiseException)
@@ -1032,6 +1033,18 @@ __attribute__((noreturn)) void process_fault(const TrapFrame *frame, uint32_t cr
  * @param code The exception code the program raised
  */
 __attribute__((noreturn)) void process_raise(uint32_t code);
+
+/**
+ * @brief End the process for an exception no frame took (0xF023)
+ *
+ * As process_raise(), with -1 as the status, which a process has on Windows 95
+ * that an exception ended; a fault that was delivered already had its
+ * USER_EXCEPTION: line, so its record is not reported again.
+ *
+ * @param code The exception's code
+ * @param record Where the exception's record is in the program's memory
+ */
+__attribute__((noreturn)) void process_end_unhandled(uint32_t code, uint32_t record);
 
 /**
  * @brief Report a Win32 entry point that exists only so images load

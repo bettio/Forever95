@@ -197,6 +197,14 @@ typedef struct Thread
     TrapFrame *serving;
 
     /*
+     * The record of the last fault handed to the thread's frames, and its
+     * code: the fault's line is printed as it is delivered, so the end of an
+     * exception that is still that fault says no more of it.
+     */
+    uint32_t fault_record;
+    uint32_t fault_code;
+
+    /*
      * Its x87 state while it is not running. A thread that has never been
      * switched away from has none yet and starts from FNINIT's (ADR-061).
      */

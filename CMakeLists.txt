@@ -318,6 +318,7 @@ add_library(forever95_core OBJECT
     kernel/win32/kernel32/thunk.c
     kernel/win32/process.c
     kernel/win32/user_frame.c
+    kernel/win32/seh_fault.c
     kernel/win32/process_env.c
     kernel/win32/process_heap.c
     kernel/win32/heap.c
