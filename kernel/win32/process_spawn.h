@@ -194,12 +194,11 @@ const BootObject *process_spawn_find_program(const char *name);
  * @return ProcessSpawnOk, or why there is no child
  */
 /**
- * @brief The host for a program of the boot's modules that a VM host runs (ADR-269)
+ * @brief Whether a program of the boot's modules is one a VM host runs (ADR-269)
  *
- * @param[out] kind_out What the program is, when there is a host for it
- * @return The host's module, or NULL for any other program, or with no host
+ * @param[out] kind_out What the program is
  */
-const BootObject *process_spawn_host(const BootObject *program, pe_file_kind_t *kind_out);
+bool process_spawn_foreign_kind(const BootObject *program, pe_file_kind_t *kind_out);
 
 /** @brief A program of the boot's modules' path, as its process shows it */
 bool process_spawn_program_path(const BootObject *program, char *out, size_t out_size);

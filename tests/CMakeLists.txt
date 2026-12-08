@@ -19721,6 +19721,42 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    # ADR-269: with DOSHOST.EXE in C:\WINDOWS\SYSTEM as well as among the
+    # boot's modules, the drive's is the one that starts (ADR-200), held as
+    # any program read from a drive is.
+    file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/foreign_system.txt"
+        CONTENT "${foreign_manifest}dir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_FIXTURE}\n"
+        @ONLY)
+    forever95_build_disk(
+        NAME foreign_system
+        MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/foreign_system.txt"
+        FILES ${foreign_outputs} "${FOREVER95_DOSHOST_FIXTURE}"
+        OUT_VARIABLE FOREVER95_DISK_FOREIGN_SYSTEM)
+
+    forever95_add_qemu_test(
+        NAME k32.foreign_system_host
+        SUITE k32.foreign_drive
+        APP "${FOREVER95_APP_FOREIGN_DRIVE_FIXTURE}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_FOREIGN_SYSTEM}" "${FOREVER95_DOSHOST_FIXTURE}"
+        LABELS "component;win32;process"
+        EXPECT
+            "CHECK: volume_offered PASS"
+            "APP: entered"
+            "LOADED: C:\\WINDOWS\\SYSTEM\\DOSHOST.EXE"
+            "LOADED: C:\\FOREIGN\\HELLO.COM"
+            "CHECK: com PASS"
+            "CHECK: mz PASS"
+            "CHECK: le PASS"
+            "CHECK: seen PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
     # ADR-269: no DOSHOST.EXE anywhere, so a DOS program answers 193 as before.
     forever95_add_qemu_test(
         NAME k32.foreign_no_host

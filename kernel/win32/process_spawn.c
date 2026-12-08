@@ -211,9 +211,16 @@ static const BootObject *host_of(const BootObjectCatalog *catalog, const BootObj
     return host;
 }
 
-const BootObject *process_spawn_host(const BootObject *program, pe_file_kind_t *kind_out)
+bool process_spawn_foreign_kind(const BootObject *program, pe_file_kind_t *kind_out)
 {
-    return host_of(library_catalog, program, kind_out);
+    char name[BOOT_MODULE_NAME_SIZE];
+
+    if (!image_name(program, name, sizeof(name))) {
+        return false;
+    }
+    *kind_out = pe_classify(boot_object_data(program), program->bytes.size, name);
+
+    return vm_host_name(*kind_out) != NULL;
 }
 
 bool process_spawn_program_path(const BootObject *program, char *out, size_t out_size)

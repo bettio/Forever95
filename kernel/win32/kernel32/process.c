@@ -578,11 +578,62 @@ void k32_drive_files_of(LoadSet *set, PhysRange program, const char *path,
 }
 
 /*
+ * A VM host, found where Windows 95's own programs are, C:\WINDOWS\SYSTEM,
+ * before the boot's modules (ADR-200): read with its DLLs into a load set of
+ * its own, which *host_set_out names, or else the catalog's module. With
+ * neither, the program it would run is no program, as before.
+ */
+static DWORD find_host(const char *name, LoadSet **host_set_out, ProcessDriveFiles *drive,
+                       const BootObject **module_out)
+{
+    char path[FILE_PATH_MAX];
+    size_t directory = sizeof(K32_SYSTEM_DIRECTORY) - 1U;
+    size_t length = strlen(name);
+    void *room;
+
+    *host_set_out = NULL;
+    *module_out = NULL;
+    if (directory + 1U + length < sizeof(path)) {
+        memcpy(path, K32_SYSTEM_DIRECTORY, directory);
+        path[directory] = '\\';
+        memcpy(path + directory + 1U, name, length + 1U);
+    }
+    if (directory + 1U + length >= sizeof(path) || !k32_file_on_drive(path)) {
+        *module_out = process_spawn_find_program(name);
+        return *module_out != NULL ? ERROR_SUCCESS : ERROR_BAD_EXE_FORMAT;
+    }
+
+    DWORD error = load_set_begin(host_set_out, 0, &room);
+
+    if (error != ERROR_SUCCESS) {
+        *host_set_out = NULL;
+        return error;
+    }
+    error = load_set_program(*host_set_out, path);
+    if (error == ERROR_SUCCESS) {
+        LoadPlaces places = {path, process_current_directory(), NULL, NULL};
+
+        error = load_set_imports(*host_set_out, &places);
+    }
+    if (error != ERROR_SUCCESS) {
+        load_set_end(*host_set_out);
+        *host_set_out = NULL;
+        return error;
+    }
+    k32_drive_files_of(*host_set_out, (*host_set_out)->files[0].bytes,
+                       (*host_set_out)->files[0].path, drive);
+
+    return ERROR_SUCCESS;
+}
+
+/*
  * The child of what has been read, and the caller's two handles to it. A
  * program a drive holds is read first, with every DLL its imports reach that
  * a drive holds, searched for in the child's own places (ADR-200); the child
- * takes the files' holds the moment it is made. The child runs from here on:
- * one with no handle to it could never be ended, so a table too full for
+ * takes the files' holds the moment it is made. A DOS or 16-bit Windows
+ * program, from a drive or the boot's modules, starts its VM host instead,
+ * which finds the program in its arena (ADR-269). The child runs from here
+ * on: one with no handle to it could never be ended, so a table too full for
  * them ends it there.
  */
 static DWORD start_child(const SpawnArguments *arguments, const Located *located, LoadSet *set,
@@ -591,42 +642,26 @@ static DWORD start_child(const SpawnArguments *arguments, const Located *located
     ProcessDriveFiles drive;
     ProcessForeign foreign;
     const BootObject *program = located->program;
+    LoadSet *host_set = NULL;
     bool hosted = false;
     char catalog_path[FILE_PATH_MAX];
 
-    /* A program of the boot's modules runs in its host as one from a drive does. */
     if (located->program != NULL) {
-        const BootObject *host = process_spawn_host(located->program, &foreign.kind);
-
-        if (host != NULL &&
-            process_spawn_program_path(located->program, catalog_path, sizeof(catalog_path))) {
-            foreign.bytes = located->program->bytes;
-            foreign.path = catalog_path;
-            foreign.on_drive = false;
-            program = host;
-            hosted = true;
-        }
-    }
-
-    if (located->program == NULL) {
+        hosted = process_spawn_foreign_kind(located->program, &foreign.kind) &&
+                 process_spawn_program_path(located->program, catalog_path, sizeof(catalog_path));
+        foreign.bytes = located->program->bytes;
+        foreign.path = catalog_path;
+        foreign.on_drive = false;
+    } else {
         char path_list[FILE_PATH_MAX];
         DWORD error = load_set_program(set, located->path);
 
-        /*
-         * A DOS or 16-bit Windows program runs in its host, which reads it
-         * from its own arena (ADR-269); with no host, it is no program, as
-         * before.
-         */
-        if (error == ERROR_SUCCESS && vm_host_name(set->files[0].kind) != NULL) {
-            program = process_spawn_find_program(vm_host_name(set->files[0].kind));
-            if (program == NULL) {
-                return ERROR_BAD_EXE_FORMAT;
-            }
+        hosted = error == ERROR_SUCCESS && vm_host_name(set->files[0].kind) != NULL;
+        if (hosted) {
             foreign.kind = set->files[0].kind;
             foreign.bytes = set->files[0].bytes;
             foreign.path = set->files[0].path;
             foreign.on_drive = true;
-            hosted = true;
         } else if (error == ERROR_SUCCESS) {
             LoadPlaces places = {
                 located->path,
@@ -645,9 +680,16 @@ static DWORD start_child(const SpawnArguments *arguments, const Located *located
             k32_drive_files_of(set, set->files[0].bytes, set->files[0].path, &drive);
         }
     }
+    if (hosted) {
+        DWORD error = find_host(vm_host_name(foreign.kind), &host_set, &drive, &program);
+
+        if (error != ERROR_SUCCESS) {
+            return error;
+        }
+    }
 
     ProcessChildRequest request = {program,
-                                   located->program == NULL && !hosted ? &drive : NULL,
+                                   program == NULL ? &drive : NULL,
                                    arguments->command_line,
                                    process_error_mode(),
                                    &arguments->startup,
@@ -664,12 +706,20 @@ static DWORD start_child(const SpawnArguments *arguments, const Located *located
     process_spawn_error_t spawned = process_spawn_child(&request, &child, &load_error);
 
     if (spawned != ProcessSpawnOk) {
+        if (host_set != NULL) {
+            load_set_end(host_set);
+        }
         return spawn_error(spawned, load_error);
     }
     /*
-     * Windows 95 holds no DOS program's file, even while it runs, and holds a
-     * 16-bit task's as a 32-bit program's (W2 Q102RUNF).
+     * A host read from a drive is held as any program is. Windows 95 holds no
+     * DOS program's file, even while it runs, and holds a 16-bit task's as a
+     * 32-bit program's (W2 Q102RUNF).
      */
+    if (host_set != NULL) {
+        load_set_give(host_set, child);
+        load_set_end(host_set);
+    }
     if (!hosted || foreign.kind == PeFileNe) {
         load_set_give(set, child);
     }
