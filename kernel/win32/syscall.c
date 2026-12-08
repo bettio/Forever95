@@ -11,6 +11,8 @@
 
 #include "advapi32.h"
 #include "component.h"
+#include "gdt.h"
+#include "idt.h"
 #include "init_services.h"
 #include "k32_registry.h"
 #include "kernel32.h"
@@ -208,6 +210,10 @@ static uint32_t serve_copy_probe(TrapFrame *frame)
 
     return process_copy_out((void *) (uintptr_t) request.destination, data, request.size) ? 1 : 0;
 }
+
+/* INT 30h's gate in an error code, and the instruction's length. */
+#define SYSCALL_GATE_ERROR ((0x30U << 3) | 2U)
+#define SYSCALL_GATE_INSTRUCTION_SIZE 2U
 
 /* Their arguments are in registers: nothing called them, so nothing pushed any. */
 static void serve_private(TrapFrame *frame, uint32_t id)
@@ -508,6 +514,21 @@ void syscall_dispatch(TrapFrame *frame)
     /* A component is no Win32 program: the component calls are all it may make (ADR-176). */
     if (component_of(caller->process) != NULL) {
         component_calls_serve(frame);
+        return;
+    }
+
+    /*
+     * The gate serves flat code only: it reads arguments, and makes calls into
+     * the program, on the flat stack. INT 30h from a VM host's 16-bit code is
+     * the #GP its gate would raise were it closed, at the instruction, for the
+     * host to serve as it serves INT 21h (ADR-267).
+     */
+    if (TRAP_FRAME_SELECTOR(frame->cs) != GDT_SELECTOR_USER_CODE ||
+        TRAP_FRAME_SELECTOR(frame->user_ss) != GDT_SELECTOR_USER_DATA) {
+        frame->vector = IDT_VECTOR_GENERAL_PROTECTION;
+        frame->error_code = SYSCALL_GATE_ERROR;
+        frame->eip -= SYSCALL_GATE_INSTRUCTION_SIZE;
+        process_fault(frame, 0);
         return;
     }
 

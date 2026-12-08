@@ -9,7 +9,8 @@
  * stack its thread block names, as a VM host serves them. On a 16-bit stack,
  * INT 21h is C0000005 naming vector 13 and its gate's error 0x10A, CLI is
  * C0000096 and INT 3 a breakpoint past its byte, each read at CS's base; the
- * handler goes on past each. A second thread spinning in 16-bit code has its
+ * handler goes on past each. INT 30h there is no call but the #GP of a closed
+ * gate, 0x182, at the instruction. A second thread spinning in 16-bit code has its
  * CS cleared by this one, is given the fault at its return, and goes on once
  * its handler puts the entry back. With LOST_CASE the thread block names a
  * flat stack outside the thread's own, and INT 21h ends the process.
@@ -94,6 +95,7 @@ typedef struct Frame
 #define GENERAL_PROTECTION 13UL
 #define INT21_GATE_ERROR 0x10AUL
 #define BREAKPOINT_GATE_ERROR 0x1AUL
+#define SYSCALL_GATE_ERROR 0x182UL
 #define MARK 0x5A5AU
 #define SPIN_EXIT 0x16UL
 
@@ -108,8 +110,8 @@ typedef struct
 /*
  * The 16-bit code, in the data section, where check-i386's 32-bit reading does
  * not look. serve16, with the data selector in DX and a stack selector in CX,
- * moves to the 16-bit stack, takes INT 21h, CLI and INT 3, marks that it went
- * on, and comes back on the flat stack; spin16 waits through the data selector
+ * moves to the 16-bit stack, takes INT 21h, CLI, INT 3 and INT 30h, marks that
+ * it went on, and comes back on the flat stack; spin16 waits through the data selector
  * for the word after the mark to be set.
  */
 __asm__(".data\n"
@@ -132,6 +134,10 @@ __asm__(".data\n"
         ".globl _int3_at\n"
         "_int3_at:\n"
         "    int3\n"
+        "    movl $0xF007, %eax\n"
+        ".globl _gate_at\n"
+        "_gate_at:\n"
+        "    int $0x30\n"
         "    movw $0x5A5A, %ds:0\n"
         "    lssl %ds:4, %esp\n"
         "    popw %ds\n"
@@ -156,6 +162,7 @@ extern const unsigned char code16[];
 extern const unsigned char int21_at[];
 extern const unsigned char cli_at[];
 extern const unsigned char int3_at[];
+extern const unsigned char gate_at[];
 extern const unsigned char spin16[];
 extern const unsigned char code16_end[];
 
@@ -213,7 +220,7 @@ typedef struct
     unsigned long sp;
 } Seen;
 
-static Seen seen[3];
+static Seen seen[4];
 static unsigned long taken;
 static volatile unsigned long stale_seen;
 static unsigned long spinner_field;
@@ -271,7 +278,7 @@ static void pop_frame(const Frame *frame)
     __asm__ __volatile__("movl %0, %%fs:0" : : "r"(frame->next) : "memory");
 }
 
-/* What a VM host would do: INT 21h served, CLI skipped, INT 3 already past its byte. */
+/* What a VM host would do: INT 21h served, CLI and INT 30h skipped, INT 3 already past its byte. */
 static unsigned long __cdecl serving_handler(EXCEPTION_RECORD *record, Frame *frame,
                                              CONTEXT *context, void *dispatcher)
 {
@@ -293,7 +300,9 @@ static unsigned long __cdecl serving_handler(EXCEPTION_RECORD *record, Frame *fr
         note->sp = context->Esp & 0xFFFFUL;
     }
 
-    if (record->ExceptionCode == 0xC0000005UL && record->ExceptionInformation[3] == INT21_GATE_ERROR) {
+    if (record->ExceptionCode == 0xC0000005UL &&
+        (record->ExceptionInformation[3] == INT21_GATE_ERROR ||
+         record->ExceptionInformation[3] == SYSCALL_GATE_ERROR)) {
         context->Eip += 2;
     } else if (record->ExceptionCode == 0xC0000096UL) {
         context->Eip += 1;
@@ -417,7 +426,11 @@ void mainCRTStartup(void)
     if (seen_right(&seen[2], 0x80000003UL, BREAKPOINT_GATE_ERROR, int3_at + 1)) {
         checks |= APP_LDTF_BREAKPOINT;
     }
-    if (answer == CODE_SELECTOR && marks[0] == MARK && taken == 3) {
+    if (seen_right(&seen[3], 0xC0000005UL, SYSCALL_GATE_ERROR, gate_at) &&
+        seen[3].information[0] == 0 && seen[3].information[1] == 0xFFFFFFFFUL) {
+        checks |= APP_LDTF_GATE;
+    }
+    if (answer == CODE_SELECTOR && marks[0] == MARK && taken == 4) {
         checks |= APP_LDTF_WENT_ON;
     }
     if (stale_cs_right()) {

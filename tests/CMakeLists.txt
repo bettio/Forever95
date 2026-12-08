@@ -6564,8 +6564,9 @@ if(FOREVER95_GUI)
     # ADR-268: faults from 16-bit code on a 16-bit stack reach the program's
     # frames on the flat stack its thread block names, unprinted: INT 21h, a
     # privileged instruction and INT 3, each gone on from, the opcode read at
-    # CS's base; and a thread whose CS another thread cleared, given its fault
-    # and going on once its handler puts the entry back.
+    # CS's base; INT 30h refused there as a closed gate (ADR-267); and a
+    # thread whose CS another thread cleared, given its fault and going on once
+    # its handler puts the entry back.
     forever95_add_qemu_test(
         NAME gui.ldt_fault
         APP "${FOREVER95_APP_LDT_FAULT_FIXTURE}"
@@ -6578,6 +6579,7 @@ if(FOREVER95_GUI)
             "CHECK: went_on PASS"
             "CHECK: stale_cs PASS"
             "CHECK: field PASS"
+            "CHECK: gate PASS"
             "CHECK: space_destroyed PASS"
             "TEST_RESULT: PASS"
         REJECT

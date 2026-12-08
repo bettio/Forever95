@@ -128,6 +128,7 @@
 #define APP_LDTF_WENT_ON 0x0008
 #define APP_LDTF_STALE_CS 0x0010
 #define APP_LDTF_FIELD 0x0020
+#define APP_LDTF_GATE 0x0040
 
 /* k32.seh_unwind, one bit per check the unwind program makes (ADR-247). */
 #define APP_SEHU_ORDER 0x0001

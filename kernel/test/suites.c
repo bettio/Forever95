@@ -6135,7 +6135,8 @@ static void run_gui_ldt_fault_checks(const SuiteContext *context)
     static const AppCheck checks[] = {
         {"int21", APP_LDTF_INT21},           {"privileged", APP_LDTF_PRIVILEGED},
         {"breakpoint", APP_LDTF_BREAKPOINT}, {"went_on", APP_LDTF_WENT_ON},
-        {"stale_cs", APP_LDTF_STALE_CS},     {"field", APP_LDTF_FIELD},
+        {"stale_cs", APP_LDTF_STALE_CS},     {"gate", APP_LDTF_GATE},
+        {"field", APP_LDTF_FIELD},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
