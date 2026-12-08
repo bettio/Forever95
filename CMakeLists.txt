@@ -427,6 +427,7 @@ if(FOREVER95_GUI)
         kernel/input/input_system.c
         kernel/arch/i386/i8042.c
         kernel/arch/i386/ldt_check.c
+        kernel/win32/ldt_table.c
         kernel/win32/gdi32/gdi32_registry.c
         kernel/win32/gdi32/text.c
         kernel/win32/gdi32/object.c

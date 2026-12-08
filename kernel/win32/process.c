@@ -36,6 +36,7 @@
 #include "wait_queue.h"
 
 #ifdef CONFIG_GUI
+#include "ldt_table.h"
 #include "user32.h"
 #endif
 
@@ -143,6 +144,10 @@ struct Win32Process
     struct FileObject *files[PROCESS_FILES_KEPT];
     /* Each module slot's file, held while the module is loaded (ADR-200). */
     struct FileObject *module_files[MODULES_CAPACITY];
+#ifdef CONFIG_GUI
+    /* Its own descriptor table, which only a VM host asks for (ADR-267). */
+    LdtTable ldt;
+#endif
 };
 
 /*
@@ -557,6 +562,9 @@ static size_t release(Win32Process *process)
 
     process_leave_console(process);
     component_process_released(process);
+#ifdef CONFIG_GUI
+    ldt_table_release(&process->ldt);
+#endif
     process->released = true;
     execution_context_forget(process);
 
@@ -577,6 +585,13 @@ size_t process_reap(Win32Process *process)
 
     return left_mapped;
 }
+
+#ifdef CONFIG_GUI
+LdtTable *process_ldt(Win32Process *process)
+{
+    return &process->ldt;
+}
+#endif
 
 VmSpace *process_vm_space(Win32Process *process)
 {

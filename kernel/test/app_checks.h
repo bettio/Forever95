@@ -110,6 +110,17 @@
 #define APP_FSEH_CONTEXT 0x0010
 #define APP_FSEH_BREAKPOINT 0x0020
 
+/* gui.ldt (ADR-267): a process's own descriptor table. */
+#define APP_LDT_FAR_CALL 0x0001
+#define APP_LDT_RIGHTS 0x0002
+#define APP_LDT_REFUSED 0x0004
+#define APP_LDT_ALL_OR_NONE 0x0008
+#define APP_LDT_KEPT 0x0010
+#define APP_LDT_NULLED 0x0020
+#define APP_LDT_PREEMPTED 0x0040
+#define APP_LDT_GROWN 0x0080
+#define APP_LDT_CHILD 0x0100
+
 /* k32.seh_unwind, one bit per check the unwind program makes (ADR-247). */
 #define APP_SEHU_ORDER 0x0001
 #define APP_SEHU_RECORD 0x0002

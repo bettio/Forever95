@@ -191,6 +191,7 @@
 #define GUI_TASKBAR_SUITE "gui.taskbar"
 #define GUI_TOPMOST_SUITE "gui.topmost"
 #define GUI_MINIMIZE_SUITE "gui.minimize"
+#define GUI_LDT_SUITE "gui.ldt"
 #define GUI_EXTRACT_ICON_SUITE "gui.extract_icon"
 #define DLL_SYSTEM_ORDINALS_SUITE "dll.system_ordinals"
 #define USER_SEND_THREADS_SUITE "user.send_threads"
@@ -6107,6 +6108,23 @@ static void run_gui_extract_icon_checks(const SuiteContext *context)
                                   sizeof(extract_checks) / sizeof(extract_checks[0]));
 }
 
+/*
+ * ADR-267: a process's own descriptor table, as a VM host uses it. Only the
+ * program sees its segments, so the checks are its own.
+ */
+static void run_gui_ldt_checks(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"far_call", APP_LDT_FAR_CALL},   {"rights", APP_LDT_RIGHTS},
+        {"refused", APP_LDT_REFUSED},     {"all_or_none", APP_LDT_ALL_OR_NONE},
+        {"kept", APP_LDT_KEPT},           {"nulled", APP_LDT_NULLED},
+        {"preempted", APP_LDT_PREEMPTED}, {"grown", APP_LDT_GROWN},
+        {"child", APP_LDT_CHILD},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+}
+
 static void run_gui_minimize_checks(const SuiteContext *context)
 {
     static const AppCheck minimize_checks[] = {
@@ -11701,6 +11719,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_topmost_checks(context);
     } else if (strcmp(name, GUI_MINIMIZE_SUITE) == 0) {
         run_gui_minimize_checks(context);
+    } else if (strcmp(name, GUI_LDT_SUITE) == 0) {
+        run_gui_ldt_checks(context);
     } else if (strcmp(name, GUI_EXTRACT_ICON_SUITE) == 0) {
         run_gui_extract_icon_checks(context);
     } else if (strcmp(name, DLL_SYSTEM_ORDINALS_SUITE) == 0) {

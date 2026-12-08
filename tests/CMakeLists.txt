@@ -6509,6 +6509,43 @@ endif()
 forever95_historical_binary(FOREVER95_W95T_U09TIME "w95tests/REF/OSR2/BIN/U09TIME.EXE"
     "5d4546de3095802f63cbc6cfc5ddf29124e999b0165ac82e7e37a3ef06a57be5")
 if(FOREVER95_GUI)
+    forever95_build_pe_fixture(
+        NAME app_ldt
+        SOURCE app_ldt.c
+        DEF kernel32_ldt.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_LDT_FIXTURE)
+
+    # ADR-267: a process's own descriptor table. 16-bit code entered through
+    # it and back, what it refuses changing nothing, a frame's selectors kept
+    # while their entries stand and nulled once cleared, a thread preempted in
+    # 16-bit code going on there, the table grown twice, and a child with none
+    # of it. Each check is the program's own (ADR-029).
+    forever95_add_qemu_test(
+        NAME gui.ldt
+        APP "${FOREVER95_APP_LDT_FIXTURE}"
+        LABELS "win32;gui"
+        EXPECT
+            "APP: entered"
+            "CHECK: far_call PASS"
+            "CHECK: rights PASS"
+            "CHECK: refused PASS"
+            "CHECK: all_or_none PASS"
+            "CHECK: kept PASS"
+            "CHECK: nulled PASS"
+            "CHECK: preempted PASS"
+            "CHECK: grown PASS"
+            "CHECK: child PASS"
+            "CHECK: space_destroyed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "K32_UNIMPLEMENTED:"
+            "USER_EXCEPTION:"
+            "APP: fault"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     forever95_add_w95t_test(U09TIME
         "5d4546de3095802f63cbc6cfc5ddf29124e999b0165ac82e7e37a3ef06a57be5")
     forever95_add_w95t_test(U01EMPTY

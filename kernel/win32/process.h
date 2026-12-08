@@ -35,6 +35,9 @@ extern "C" {
 typedef struct ProcessHandles ProcessHandles;
 typedef struct TlsSlots TlsSlots;
 typedef struct ProcessEnv ProcessEnv;
+#ifdef CONFIG_GUI
+typedef struct LdtTable LdtTable;
+#endif
 
 typedef enum
 {
@@ -318,6 +321,13 @@ PeImportSummary *process_import_summary_of(Win32Process *process);
  * @brief The program's page directory, or NULL when there is none
  */
 VmSpace *process_space(void);
+
+#ifdef CONFIG_GUI
+/**
+ * @brief The process's own descriptor table, empty until it asks for one (ADR-267)
+ */
+LdtTable *process_ldt(Win32Process *process);
+#endif
 
 /**
  * @brief Any process's page directory, whether or not it is the loaded one

@@ -17,6 +17,10 @@
 #include "process.h"
 #include "thread.h"
 
+#ifdef CONFIG_GUI
+#include "ldt_table.h"
+#endif
+
 /*
  * The flags a program may set: the arithmetic ones, TF, DF, AC and ID. IF
  * stays on and IOPL at 0, as for every program, and NT, RF and the
@@ -25,6 +29,10 @@
 #define EFLAGS_PROGRAM 0x00240DD5U
 #define EFLAGS_INTERRUPTS 0x200U
 #define EFLAGS_ALWAYS_ONE 0x2U
+
+/* A selector of the process's own table rather than the GDT's, and the privilege it asks. */
+#define SELECTOR_LOCAL 0x4U
+#define SELECTOR_RPL_3 0x3U
 
 void user_frame_continue(TrapFrame *frame, uint32_t context_address)
 {
@@ -68,12 +76,84 @@ void user_frame_continue(TrapFrame *frame, uint32_t context_address)
     }
 }
 
+#ifdef CONFIG_GUI
+/* The entry an LDT selector names in the running process's table, as the processor will read it. */
+static bool local_descriptor(uint32_t selector, LdtDescriptor *descriptor)
+{
+    Thread *thread = thread_current();
+
+    return thread != NULL && thread->process != NULL &&
+           ldt_table_find(process_ldt(thread->process), selector, descriptor);
+}
+#endif
+
 static bool returnable_data(uint32_t slot)
 {
     uint32_t selector = TRAP_FRAME_SELECTOR(slot);
 
+    if ((selector & SELECTOR_LOCAL) != 0) {
+#ifdef CONFIG_GUI
+        LdtDescriptor descriptor;
+
+        return local_descriptor(selector, &descriptor) && ldt_data_loadable(descriptor);
+#else
+        return false;
+#endif
+    }
+
     return (selector & ~3U) == 0 || selector == GDT_SELECTOR_USER_CODE ||
            selector == GDT_SELECTOR_USER_DATA || selector == GDT_SELECTOR_THREAD_DATA;
+}
+
+/*
+ * Whether the return would fault on CS, and with which error code. A table
+ * holds only present descriptors (ldt_check), so what the processor would
+ * raise is #GP: on the selector, or with 0 for an EIP past CS's limit.
+ */
+static bool code_refused(const TrapFrame *frame, uint32_t *error_code)
+{
+    uint32_t selector = TRAP_FRAME_SELECTOR(frame->cs);
+
+    *error_code = selector & ~3U;
+    if ((selector & SELECTOR_LOCAL) == 0) {
+        return selector != GDT_SELECTOR_USER_CODE;
+    }
+
+#ifdef CONFIG_GUI
+    LdtDescriptor descriptor;
+
+    if ((selector & 3U) != SELECTOR_RPL_3 || !local_descriptor(selector, &descriptor) ||
+        !ldt_code_loadable(descriptor, 0)) {
+        return true;
+    }
+    if (!ldt_code_loadable(descriptor, frame->eip)) {
+        *error_code = 0;
+        return true;
+    }
+
+    return false;
+#else
+    return true;
+#endif
+}
+
+static bool stack_refused(const TrapFrame *frame, uint32_t *error_code)
+{
+    uint32_t selector = TRAP_FRAME_SELECTOR(frame->user_ss);
+
+    *error_code = selector & ~3U;
+    if ((selector & SELECTOR_LOCAL) == 0) {
+        return selector != GDT_SELECTOR_USER_DATA;
+    }
+
+#ifdef CONFIG_GUI
+    LdtDescriptor descriptor;
+
+    return (selector & 3U) != SELECTOR_RPL_3 || !local_descriptor(selector, &descriptor) ||
+           !ldt_stack_loadable(descriptor);
+#else
+    return true;
+#endif
 }
 
 void user_frame_check(TrapFrame *frame)
@@ -86,18 +166,14 @@ void user_frame_check(TrapFrame *frame)
         }
     }
 
-    uint32_t refused;
+    uint32_t error_code;
 
-    if (TRAP_FRAME_SELECTOR(frame->cs) != GDT_SELECTOR_USER_CODE) {
-        refused = frame->cs;
-    } else if (TRAP_FRAME_SELECTOR(frame->user_ss) != GDT_SELECTOR_USER_DATA) {
-        refused = frame->user_ss;
-    } else {
+    if (!code_refused(frame, &error_code) && !stack_refused(frame, &error_code)) {
         return;
     }
 
-    /* What the processor raises for the selector at the return, in the program instead. */
+    /* What the processor raises at the return, in the program instead. */
     frame->vector = IDT_VECTOR_GENERAL_PROTECTION;
-    frame->error_code = TRAP_FRAME_SELECTOR(refused) & ~3U;
+    frame->error_code = error_code;
     process_fault(frame, 0);
 }

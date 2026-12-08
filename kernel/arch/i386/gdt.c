@@ -22,6 +22,9 @@
 /* Present, ring 0, available 32-bit TSS: a system descriptor, not code/data. */
 #define ACCESS_TASK_STATE 0x89
 
+/* Present, ring 0, an LDT: a system descriptor only LLDT loads. */
+#define ACCESS_LOCAL_TABLE 0x82
+
 /* A TSS descriptor has neither granularity nor an operand size. */
 #define FLAGS_SYSTEM 0x00
 
@@ -160,6 +163,24 @@ void gdt_set_thread_data(uint32_t base, uint32_t size)
 
     load();
 }
+
+#ifdef CONFIG_GUI
+/*
+ * LLDT reads the descriptor from the table in memory, so no LGDT is needed;
+ * LDTR keeps what it read, so it is loaded again whenever the table moves.
+ */
+void gdt_set_local_table(uint32_t base, uint32_t size)
+{
+    if (size == 0) {
+        memset(&gdt_entries[index_of(GDT_SELECTOR_LDT)], 0, sizeof(GdtEntry));
+        __asm__ __volatile__("lldt %w0" : : "r"((uint16_t) GDT_SELECTOR_NULL) : "memory");
+        return;
+    }
+
+    set_entry(index_of(GDT_SELECTOR_LDT), base, size - 1U, ACCESS_LOCAL_TABLE, FLAGS_SYSTEM);
+    __asm__ __volatile__("lldt %w0" : : "r"((uint16_t) GDT_SELECTOR_LDT) : "memory");
+}
+#endif
 
 void gdt_load_thread_selector(void)
 {

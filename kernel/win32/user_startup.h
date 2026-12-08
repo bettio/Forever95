@@ -454,6 +454,18 @@ extern "C" {
  */
 #define SYSCALL_SEH_CONTINUE 0xF025
 
+/*
+ * A process's own descriptor table (ADR-267). SYSCALL_LDT_SET's ECX points at
+ * the first entry's selector (the table bit set, its RPL ignored) and a count,
+ * the descriptors following them; EAX comes back 0 with every one in its
+ * entry, or with none in and ERROR_INVALID_PARAMETER (a descriptor ldt_check
+ * refuses, or entries past the 8192nd), ERROR_NOT_ENOUGH_MEMORY or
+ * ERROR_NOACCESS. SYSCALL_LDT_CLEAR empties ECX's entry and the EDX - 1 after
+ * it, those the table has, and EAX comes back 0. GUI builds only.
+ */
+#define SYSCALL_LDT_SET 0xF026
+#define SYSCALL_LDT_CLEAR 0xF027
+
 #ifdef __cplusplus
 }
 #endif

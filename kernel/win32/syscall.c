@@ -27,6 +27,7 @@
 
 #ifdef CONFIG_GUI
 #include "gdi32.h"
+#include "ldt_table.h"
 #include "shell32.h"
 #include "user32.h"
 #endif
@@ -282,6 +283,16 @@ static void serve_private(TrapFrame *frame, uint32_t id)
 
     case SYSCALL_SHELL_MALLOC_QUERY:
         frame->eax = shell32_malloc_query(frame->ecx, frame->edx);
+        return;
+
+    case SYSCALL_LDT_SET:
+        frame->eax = ldt_table_serve_set(process_ldt(process_current()), process_space()->allocator,
+                                         frame->ecx);
+        return;
+
+    case SYSCALL_LDT_CLEAR:
+        ldt_table_serve_clear(process_ldt(process_current()), frame->ecx, frame->edx);
+        frame->eax = 0;
         return;
 #endif
 
