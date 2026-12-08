@@ -300,6 +300,8 @@
 #define FS_MOUNT_SUITE "fs.mount"
 #define K32_MAPPING_FILE_SUITE "k32.mapping_file"
 #define K32_FOREIGN_LIBRARY_SUITE "k32.foreign_library"
+#define K32_FOREIGN_DRIVE_SUITE "k32.foreign_drive"
+#define K32_FOREIGN_NO_HOST_SUITE "k32.foreign_no_host"
 #define K32_DISK_PROGRAMS_SUITE "k32.disk_programs"
 #define FS_UNMOUNTED_SUITE "fs.unmounted"
 #define FS_REMOUNT_SUITE "fs.remount"
@@ -4185,6 +4187,33 @@ static void run_foreign_library_suite(const SuiteContext *context)
         {"ne_library", APP_FLIB_NE_LIBRARY}, {"ne_library_data", APP_FLIB_NE_LIBRARY_DATA},
         {"ne_program", APP_FLIB_NE_PROGRAM}, {"dos_program", APP_FLIB_DOS_PROGRAM},
         {"catalog", APP_FLIB_CATALOG},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+}
+
+/*
+ * ADR-269: DOS programs on C: started with CreateProcessA run in the DOS host,
+ * which checks its program against the file; the starter checks what Toolhelp
+ * and the file show while each runs.
+ */
+static void run_foreign_drive_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"com", APP_FDRV_COM},
+        {"mz", APP_FDRV_MZ},
+        {"le", APP_FDRV_LE},
+        {"seen", APP_FDRV_SEEN},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+}
+
+/* ADR-269: with no DOS host anywhere, a DOS program is no program, as before. */
+static void run_foreign_no_host_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"no_host", APP_FDRV_NO_HOST},
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
@@ -11689,6 +11718,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_mapping_file_suite(context);
     } else if (strcmp(name, K32_FOREIGN_LIBRARY_SUITE) == 0) {
         run_foreign_library_suite(context);
+    } else if (strcmp(name, K32_FOREIGN_DRIVE_SUITE) == 0) {
+        run_foreign_drive_suite(context);
+    } else if (strcmp(name, K32_FOREIGN_NO_HOST_SUITE) == 0) {
+        run_foreign_no_host_suite(context);
     } else if (strcmp(name, K32_DISK_PROGRAMS_SUITE) == 0) {
         run_disk_programs_suite(context);
     } else if (strcmp(name, FS_IDE_FALLBACK_SUITE) == 0) {

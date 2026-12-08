@@ -12,6 +12,7 @@ extern "C" {
 #endif
 
 #include "boot_objects.h"
+#include "classify.h"
 #include "format.h"
 #include "phys.h"
 #include "process.h"
@@ -125,6 +126,16 @@ typedef struct
     const void *context;
 } ProcessDriveFiles;
 
+/* A DOS or 16-bit program a VM host is started for (ADR-269). */
+typedef struct
+{
+    pe_file_kind_t kind;
+    /* Its whole file, which the host's arena gets a copy of. */
+    PhysRange bytes;
+    /* Its full path: the process's own, as Toolhelp and its console show it. */
+    const char *path;
+} ProcessForeign;
+
 /* What a program asks for when it starts another (CreateProcessA, WinExec). */
 typedef struct
 {
@@ -150,6 +161,8 @@ typedef struct
     uint32_t console_flags;
     /* The child's current directory, a full path, or NULL for its parent's. */
     const char *directory;
+    /* The program the child, a VM host, is started for, or NULL. */
+    const ProcessForeign *foreign;
 } ProcessChildRequest;
 
 /**

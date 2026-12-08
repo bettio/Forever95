@@ -26,6 +26,7 @@
 #include "user_access.h"
 #include "user_frame.h"
 #include "user_startup.h"
+#include "vm_host.h"
 
 #ifdef CONFIG_GUI
 #include "gdi32.h"
@@ -268,6 +269,10 @@ static void serve_private(TrapFrame *frame, uint32_t id)
 
     case SYSCALL_SEH_CONTINUE:
         user_frame_continue(frame, frame->ecx);
+        return;
+
+    case SYSCALL_FOREIGN_PROGRAM:
+        frame->eax = vm_host_serve_program(process_vm_host_program(process_current()), frame->ecx);
         return;
 
 #ifdef CONFIG_GUI

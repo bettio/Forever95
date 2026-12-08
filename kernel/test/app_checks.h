@@ -137,6 +137,13 @@
 #define APP_FLIB_DOS_PROGRAM 0x0008
 #define APP_FLIB_CATALOG 0x0010
 
+/* k32.foreign_drive and k32.foreign_no_host (ADR-269): DOS programs from C: in the DOS host. */
+#define APP_FDRV_COM 0x0001
+#define APP_FDRV_MZ 0x0002
+#define APP_FDRV_LE 0x0004
+#define APP_FDRV_SEEN 0x0008
+#define APP_FDRV_NO_HOST 0x0010
+
 /* k32.seh_unwind, one bit per check the unwind program makes (ADR-247). */
 #define APP_SEHU_ORDER 0x0001
 #define APP_SEHU_RECORD 0x0002

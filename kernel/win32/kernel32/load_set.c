@@ -122,6 +122,11 @@ static DWORD add_file(LoadSet *set, const char *full, const char *canonical, pe_
 
     file->kind = pe_classify(bytes, file->bytes.size, full);
 
+    /* A DOS program is the DOS host's to run, not ours to check (ADR-269). */
+    if (kind != PeImageLibrary && (file->kind == PeFileDos || file->kind == PeFileCom)) {
+        return ERROR_SUCCESS;
+    }
+
     pe_error_t valid = check ? pe_validate(bytes, file->bytes.size, kind, &set->checked) : PeOk;
 
     if (valid != PeOk) {

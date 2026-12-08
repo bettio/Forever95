@@ -19,6 +19,7 @@
 #include "process_env.h"
 #include "system_dlls.h"
 #include "thread.h"
+#include "vm_host.h"
 
 /*
  * Where the DLL files are: the boot's catalog, the same for every process.
@@ -544,6 +545,20 @@ static process_spawn_error_t build_child(const ProcessChildRequest *request,
         loaded(drive->path);
         forget_drive_source(child);
         process_env_set_image_path(process_env_of(child), drive->path);
+    }
+    /*
+     * A host shows its program's path, as Windows 95 shows a 16-bit task's,
+     * and its console is titled after it (PROVISIONAL: Windows 95 shows a DOS
+     * program as WINOA386.MOD).
+     */
+    if (request->foreign != NULL) {
+        loaded(request->foreign->path);
+        process_env_set_image_path(process_env_of(child), request->foreign->path);
+        if (!vm_host_give_program(process_address_space_of(child), request->foreign->bytes,
+                                  request->foreign->kind, process_vm_host_program(child))) {
+            process_reap(child);
+            return ProcessSpawnNoMemory;
+        }
     }
 
     if (!give_console(child, parent, request->console_flags) || !process_heap_create(child) ||

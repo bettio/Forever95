@@ -1,0 +1,56 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _VM_HOST_H_
+#define _VM_HOST_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "address_space.h"
+#include "classify.h"
+#include "phys.h"
+
+/** The program a DOS program is started in (ADR-269). */
+#define VM_HOST_DOS_NAME "DOSHOST.EXE"
+
+/** The program a VM host was started for, in the host's own arena. */
+typedef struct VmHostProgram
+{
+    /* PeFileOther for a process that hosts none. */
+    pe_file_kind_t kind;
+    uint32_t address;
+    uint32_t size;
+} VmHostProgram;
+
+/**
+ * @brief Copy a program's whole file into a host's arena, read-only
+ *
+ * The host reads its program there: the file itself is not held, as Windows
+ * 95 holds no DOS program's (W2 Q102RUNF).
+ *
+ * @param space The host's space, loaded while it is built
+ * @return false when the arena has no room for it
+ */
+bool vm_host_give_program(AddressSpace *space, PhysRange bytes, pe_file_kind_t kind,
+                          VmHostProgram *out);
+
+/**
+ * @brief Serve SYSCALL_FOREIGN_PROGRAM: the program, written at @p block_address
+ *
+ * @return 1 when the process hosts one and the block was written, else 0
+ */
+uint32_t vm_host_serve_program(const VmHostProgram *program, uint32_t block_address);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _VM_HOST_H_ */

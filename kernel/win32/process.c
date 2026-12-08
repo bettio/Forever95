@@ -34,6 +34,7 @@
 #include "tls.h"
 #include "user_frame.h"
 #include "user_startup.h"
+#include "vm_host.h"
 #include "wait_queue.h"
 
 #ifdef CONFIG_GUI
@@ -149,6 +150,8 @@ struct Win32Process
     /* Its own descriptor table, which only a VM host asks for (ADR-267). */
     LdtTable ldt;
 #endif
+    /* The DOS or 16-bit program it hosts, in its own arena (ADR-269). */
+    VmHostProgram hosted;
 };
 
 /*
@@ -593,6 +596,11 @@ LdtTable *process_ldt(Win32Process *process)
     return &process->ldt;
 }
 #endif
+
+VmHostProgram *process_vm_host_program(Win32Process *process)
+{
+    return &process->hosted;
+}
 
 VmSpace *process_vm_space(Win32Process *process)
 {

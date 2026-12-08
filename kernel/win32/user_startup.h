@@ -477,6 +477,16 @@ extern "C" {
 #define THREAD_FLAT_STACK_OFFSET 0xFFCU
 #define SYSCALL_FLAT_STACK_FIELD 0xF028
 
+/*
+ * The program a VM host was started for (ADR-269): its kind, the address of
+ * its whole file, copied read-only into the host's arena, and the file's
+ * size, written at ECX; EAX comes back 1, or 0 for a process that hosts none.
+ */
+#define SYSCALL_FOREIGN_PROGRAM 0xF029
+#define VM_HOST_PROGRAM_DOS 1U
+#define VM_HOST_PROGRAM_COM 2U
+#define VM_HOST_PROGRAM_NE 3U
+
 #ifdef __cplusplus
 }
 #endif

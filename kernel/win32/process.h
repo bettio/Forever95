@@ -38,6 +38,7 @@ typedef struct ProcessEnv ProcessEnv;
 #ifdef CONFIG_GUI
 typedef struct LdtTable LdtTable;
 #endif
+typedef struct VmHostProgram VmHostProgram;
 
 typedef enum
 {
@@ -328,6 +329,11 @@ VmSpace *process_space(void);
  */
 LdtTable *process_ldt(Win32Process *process);
 #endif
+
+/**
+ * @brief The program the process was started to host, none for any other (ADR-269)
+ */
+VmHostProgram *process_vm_host_program(Win32Process *process);
 
 /**
  * @brief Any process's page directory, whether or not it is the loaded one

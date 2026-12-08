@@ -1,0 +1,220 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * ADR-269: a DOS program on C: started with CreateProcessA runs in the DOS
+ * host, here the stand-in DOSHOST.EXE, each in a console of its own: a .COM
+ * with a 600-byte command line, an MZ program, and the MZ stub of an LE one.
+ * While each runs, Toolhelp shows its program's path and its file can be
+ * opened for writing, since nothing holds it; then the host's own checks come
+ * back in its exit code. With NO_HOST there is no DOSHOST.EXE anywhere, and
+ * the start answers 193 as before. Each check is a bit of the exit code
+ * (ADR-029).
+ */
+
+#include "app_checks.h"
+#include "app_support.h"
+
+typedef struct
+{
+    unsigned long cb;
+    char *lpReserved;
+    char *lpDesktop;
+    char *lpTitle;
+    unsigned long dwX;
+    unsigned long dwY;
+    unsigned long dwXSize;
+    unsigned long dwYSize;
+    unsigned long dwXCountChars;
+    unsigned long dwYCountChars;
+    unsigned long dwFillAttribute;
+    unsigned long dwFlags;
+    unsigned short wShowWindow;
+    unsigned short cbReserved2;
+    unsigned char *lpReserved2;
+    void *hStdInput;
+    void *hStdOutput;
+    void *hStdError;
+} STARTUPINFOA;
+
+typedef struct
+{
+    void *hProcess;
+    void *hThread;
+    unsigned long dwProcessId;
+    unsigned long dwThreadId;
+} PROCESS_INFORMATION;
+
+typedef struct
+{
+    unsigned long dwSize;
+    unsigned long cntUsage;
+    unsigned long th32ProcessID;
+    unsigned long th32DefaultHeapID;
+    unsigned long th32ModuleID;
+    unsigned long cntThreads;
+    unsigned long th32ParentProcessID;
+    long pcPriClassBase;
+    unsigned long dwFlags;
+    char szExeFile[260];
+} PROCESSENTRY32;
+
+__declspec(dllimport) int __stdcall CreateProcessA(const char *lpApplicationName,
+                                                   char *lpCommandLine, void *lpProcessAttributes,
+                                                   void *lpThreadAttributes, int bInheritHandles,
+                                                   unsigned long dwCreationFlags,
+                                                   void *lpEnvironment,
+                                                   const char *lpCurrentDirectory,
+                                                   STARTUPINFOA *lpStartupInfo,
+                                                   PROCESS_INFORMATION *lpProcessInformation);
+__declspec(dllimport) unsigned long __stdcall GetLastError(void);
+#ifndef NO_HOST
+__declspec(dllimport) void *__stdcall CreateEventA(void *lpEventAttributes, int bManualReset,
+                                                   int bInitialState, const char *lpName);
+__declspec(dllimport) int __stdcall SetEvent(void *hEvent);
+__declspec(dllimport) int __stdcall ResetEvent(void *hEvent);
+__declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
+                                                                  unsigned long dwMilliseconds);
+__declspec(dllimport) int __stdcall GetExitCodeProcess(void *hProcess, unsigned long *lpExitCode);
+__declspec(dllimport) int __stdcall CloseHandle(void *hObject);
+__declspec(dllimport) void *__stdcall CreateFileA(const char *lpFileName,
+                                                  unsigned long dwDesiredAccess,
+                                                  unsigned long dwShareMode,
+                                                  void *lpSecurityAttributes,
+                                                  unsigned long dwCreationDisposition,
+                                                  unsigned long dwFlagsAndAttributes,
+                                                  void *hTemplateFile);
+__declspec(dllimport) void *__stdcall CreateToolhelp32Snapshot(unsigned long dwFlags,
+                                                               unsigned long th32ProcessID);
+__declspec(dllimport) int __stdcall Process32First(void *hSnapshot, PROCESSENTRY32 *lppe);
+__declspec(dllimport) int __stdcall Process32Next(void *hSnapshot, PROCESSENTRY32 *lppe);
+#endif
+
+#define CREATE_NEW_CONSOLE 0x10UL
+#define ERROR_BAD_EXE_FORMAT 193UL
+#define INFINITE 0xFFFFFFFFUL
+#define GENERIC_WRITE 0x40000000UL
+#define OPEN_EXISTING 3UL
+#define INVALID_HANDLE_VALUE ((void *) -1)
+#define TH32CS_SNAPPROCESS 0x2UL
+#define LONG_LINE 600UL
+
+/* The host's checks, all passed, and the kinds 0xF029 answers. */
+#define HOST_ALL 0x3FUL
+#define KIND_DOS 1UL
+#define KIND_COM 2UL
+
+static char line[LONG_LINE + 1];
+
+static int start(const char *program, int long_tail, PROCESS_INFORMATION *information)
+{
+    STARTUPINFOA startup;
+    unsigned long length = app_strlen(program);
+
+    app_fill(line, 0, sizeof(line));
+    for (unsigned long at = 0; at < length; at++) {
+        line[at] = program[at];
+    }
+    if (long_tail) {
+        line[length] = ' ';
+        app_fill(line + length + 1, 'a', LONG_LINE - 3UL - length - 1UL);
+        line[LONG_LINE - 3] = 'E';
+        line[LONG_LINE - 2] = 'N';
+        line[LONG_LINE - 1] = 'D';
+    }
+    app_fill(&startup, 0, sizeof(startup));
+    startup.cb = sizeof(startup);
+
+    return CreateProcessA(0, line, 0, 0, 0, CREATE_NEW_CONSOLE, 0, 0, &startup, information);
+}
+
+#ifndef NO_HOST
+static int listed(unsigned long pid, const char *program)
+{
+    PROCESSENTRY32 entry;
+    void *snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    int found = 0;
+
+    if (snapshot == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    entry.dwSize = sizeof(entry);
+    for (int more = Process32First(snapshot, &entry); more; more = Process32Next(snapshot, &entry)) {
+        if (entry.th32ProcessID == pid) {
+            found = app_text_equal(entry.szExeFile, program);
+        }
+    }
+    CloseHandle(snapshot);
+
+    return found;
+}
+
+static int writable(const char *program)
+{
+    void *file = CreateFileA(program, GENERIC_WRITE, 0, 0, OPEN_EXISTING, 0, 0);
+
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    CloseHandle(file);
+
+    return 1;
+}
+
+/* The host's exit code, once Toolhelp and the file were looked at while it ran; 0 on any miss. */
+static unsigned long run(void *go, const char *program, int long_tail, int *seen)
+{
+    PROCESS_INFORMATION information;
+    unsigned long code = 0;
+
+    if (!start(program, long_tail, &information)) {
+        *seen = 0;
+        return 0;
+    }
+    *seen = *seen && listed(information.dwProcessId, program) && writable(program);
+    SetEvent(go);
+    WaitForSingleObject(information.hProcess, INFINITE);
+    GetExitCodeProcess(information.hProcess, &code);
+    ResetEvent(go);
+    CloseHandle(information.hThread);
+    CloseHandle(information.hProcess);
+
+    return code;
+}
+#endif
+
+void mainCRTStartup(void)
+{
+    unsigned long checks = 0;
+
+#ifdef NO_HOST
+    PROCESS_INFORMATION information;
+
+    if (!start("C:\\FOREIGN\\HELLO.COM", 0, &information) &&
+        GetLastError() == ERROR_BAD_EXE_FORMAT) {
+        checks |= APP_FDRV_NO_HOST;
+    }
+#else
+    int seen = 1;
+    void *go = CreateEventA(0, 1, 0, "FOREIGN_GO");
+
+    if (run(go, "C:\\FOREIGN\\HELLO.COM", 1, &seen) == ((KIND_COM << 8) | HOST_ALL)) {
+        checks |= APP_FDRV_COM;
+    }
+    if (run(go, "C:\\FOREIGN\\HELLO.EXE", 0, &seen) == ((KIND_DOS << 8) | HOST_ALL)) {
+        checks |= APP_FDRV_MZ;
+    }
+    if (run(go, "C:\\FOREIGN\\LE.EXE", 0, &seen) == ((KIND_DOS << 8) | HOST_ALL)) {
+        checks |= APP_FDRV_LE;
+    }
+    if (seen) {
+        checks |= APP_FDRV_SEEN;
+    }
+    CloseHandle(go);
+#endif
+
+    ExitProcess(APP_CHECKS_STATUS(checks));
+}

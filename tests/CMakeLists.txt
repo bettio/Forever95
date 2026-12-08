@@ -19540,6 +19540,79 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:"
             "PANIC:")
 
+    # ADR-269: a DOS program on C: started with CreateProcessA runs in the DOS
+    # host, here a stand-in that reads its program from its own arena,
+    # read-only, and compares it with the file: a .COM with a 600-byte command
+    # line, an MZ program and an LE one's stub, each in a console of its own
+    # titled after it. Toolhelp shows the program's path while it runs, and
+    # its file is not held.
+    forever95_build_pe_fixture(
+        NAME doshost
+        SOURCE app_doshost.c
+        DEF kernel32_doshost.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_DOSHOST_FIXTURE)
+
+    forever95_build_pe_fixture(
+        NAME app_foreign_drive
+        SOURCE app_foreign_drive.c
+        DEF kernel32_foreign_drive.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_FOREIGN_DRIVE_FIXTURE)
+
+    forever95_build_pe_fixture(
+        NAME app_foreign_no_host
+        SOURCE app_foreign_drive.c
+        DEF kernel32_foreign_no_host.def
+        PROFILE minimal
+        DEFINES NO_HOST=1
+        OUT_VARIABLE FOREVER95_APP_FOREIGN_NO_HOST_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.foreign_drive
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_FOREIGN_DRIVE_FIXTURE}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_FOREIGN}" "${FOREVER95_DOSHOST_FIXTURE}"
+        LABELS "component;win32;process"
+        EXPECT
+            "COMPONENT: fat ready"
+            "CHECK: volume_offered PASS"
+            "APP: entered"
+            "LOADED: C:\\FOREIGN\\HELLO.COM"
+            "LOADED: C:\\FOREIGN\\HELLO.EXE"
+            "LOADED: C:\\FOREIGN\\LE.EXE"
+            "CHECK: com PASS"
+            "CHECK: mz PASS"
+            "CHECK: le PASS"
+            "CHECK: seen PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # ADR-269: no DOSHOST.EXE anywhere, so a DOS program answers 193 as before.
+    forever95_add_qemu_test(
+        NAME k32.foreign_no_host
+        APP "${FOREVER95_APP_FOREIGN_NO_HOST_FIXTURE}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_FOREIGN}"
+        LABELS "component;win32;process"
+        EXPECT
+            "CHECK: volume_offered PASS"
+            "APP: entered"
+            "CHECK: no_host PASS"
+            "CHECK: space_destroyed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "LOADED:"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
     # Mappings of files on C: (ADR-201), as Q70FIO's map phase and Q74MAP
     # measured them, over fs.mount's list and disk: a page takes the file's
     # bytes until it is first used, a view's writes reach the file at its

@@ -18,6 +18,7 @@
 #include "registry.h"
 #include "scheduler.h"
 #include "thread.h"
+#include "vm_host.h"
 #include "volume.h"
 
 /*
@@ -588,12 +589,29 @@ static DWORD start_child(const SpawnArguments *arguments, const Located *located
                          bool inherit, DWORD flags, PROCESS_INFORMATION *information)
 {
     ProcessDriveFiles drive;
+    ProcessForeign foreign;
+    const BootObject *program = located->program;
+    bool hosted = false;
 
     if (located->program == NULL) {
         char path_list[FILE_PATH_MAX];
         DWORD error = load_set_program(set, located->path);
 
-        if (error == ERROR_SUCCESS) {
+        /*
+         * A DOS program runs in the DOS host, which reads it from its own
+         * arena (ADR-269); with no host, it is no program, as before.
+         */
+        if (error == ERROR_SUCCESS &&
+            (set->files[0].kind == PeFileDos || set->files[0].kind == PeFileCom)) {
+            program = process_spawn_find_program(VM_HOST_DOS_NAME);
+            if (program == NULL) {
+                return ERROR_BAD_EXE_FORMAT;
+            }
+            foreign.kind = set->files[0].kind;
+            foreign.bytes = set->files[0].bytes;
+            foreign.path = set->files[0].path;
+            hosted = true;
+        } else if (error == ERROR_SUCCESS) {
             LoadPlaces places = {
                 located->path,
                 arguments->directory[0] != '\0' ? arguments->directory
@@ -607,11 +625,13 @@ static DWORD start_child(const SpawnArguments *arguments, const Located *located
             return error;
         }
         /* Q73NAME: the program is named by its full path, every name long, in capitals. */
-        k32_drive_files_of(set, set->files[0].bytes, set->files[0].path, &drive);
+        if (!hosted) {
+            k32_drive_files_of(set, set->files[0].bytes, set->files[0].path, &drive);
+        }
     }
 
-    ProcessChildRequest request = {located->program,
-                                   located->program == NULL ? &drive : NULL,
+    ProcessChildRequest request = {program,
+                                   located->program == NULL && !hosted ? &drive : NULL,
                                    arguments->command_line,
                                    process_error_mode(),
                                    &arguments->startup,
@@ -621,7 +641,8 @@ static DWORD start_child(const SpawnArguments *arguments, const Located *located
                                    inherit ? process_handles() : NULL,
                                    (flags & CREATE_SUSPENDED) != 0,
                                    flags & (CREATE_NEW_CONSOLE | DETACHED_PROCESS),
-                                   arguments->directory[0] != '\0' ? arguments->directory : NULL};
+                                   arguments->directory[0] != '\0' ? arguments->directory : NULL,
+                                   hosted ? &foreign : NULL};
     Win32Process *child;
     pe_error_t load_error = PeOk;
     process_spawn_error_t spawned = process_spawn_child(&request, &child, &load_error);
@@ -629,7 +650,10 @@ static DWORD start_child(const SpawnArguments *arguments, const Located *located
     if (spawned != ProcessSpawnOk) {
         return spawn_error(spawned, load_error);
     }
-    load_set_give(set, child);
+    /* Windows 95 holds no DOS program's file, even while it runs (W2 Q102RUNF). */
+    if (!hosted) {
+        load_set_give(set, child);
+    }
 
     Thread *primary = process_primary_thread(child);
     ProcessHandles *handles = process_handles();
