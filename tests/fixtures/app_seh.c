@@ -171,6 +171,12 @@ static int check_unhandled_filter(void)
     return with_record == EXCEPTION_EXECUTE_HANDLER && without_record == EXCEPTION_EXECUTE_HANDLER;
 }
 
+/* The link a frame holds, or the chain's end when there is no frame to read. */
+static unsigned long beyond(unsigned long frame)
+{
+    return frame == END_OF_CHAIN ? END_OF_CHAIN : *(const unsigned long *) frame;
+}
+
 void mainCRTStartup(void)
 {
     void *out;
@@ -180,7 +186,9 @@ void mainCRTStartup(void)
 
     CALL(out = GetStdHandle(STD_OUTPUT_HANDLE));
 
-    if (initial == END_OF_CHAIN) {
+    /* KERNEL32's base frame heads the chain, on the stack, and ends it. */
+    if (fs_read(TEB_STACK_LOW) <= initial && initial <= fs_read(TEB_STACK_HIGH) - 8 &&
+        *(const unsigned long *) initial == END_OF_CHAIN) {
         checks |= APP_SEH_FS_INITIAL;
     }
 
@@ -209,10 +217,11 @@ void mainCRTStartup(void)
         checks |= APP_SEH_UNHANDLED_FILTER;
     }
 
-    app_hex8(initial, text);
+    /* What lies beyond the base frame, before and after: the chain's end. */
+    app_hex8(beyond(initial), text);
     app_report(out, "SEH=", text);
 
-    app_hex8(fs_read(TEB_EXCEPTION_LIST), text);
+    app_hex8(beyond(fs_read(TEB_EXCEPTION_LIST)), text);
     app_report(out, "SEH-AFTER=", text);
 
     if (stack_balanced) {

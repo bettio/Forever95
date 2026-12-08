@@ -137,6 +137,7 @@
 #define K32_SEH_DISPATCH_SUITE "k32.seh_dispatch"
 #define K32_SEH_UNWIND_SUITE "k32.seh_unwind"
 #define K32_SEH_CONTINUE_SUITE "k32.seh_continue"
+#define K32_SEH_TOP_SUITE "k32.seh_top"
 #define DLL_WINSPOOL_SUITE "dll.winspool"
 #define OLE_INIT_SUITE "ole.init"
 #define OLE_GUIDS_SUITE "ole.guids"
@@ -3643,6 +3644,23 @@ static void run_seh_continue_checks(const SuiteContext *context)
         {"moved", APP_SEHC_MOVED},
         {"segments", APP_SEHC_SEGMENTS},
         {"flags", APP_SEHC_FLAGS},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+}
+
+/*
+ * ADR-263: KERNEL32's base frame at the head of every thread's chain, and
+ * UnhandledExceptionFilter answering as the program's filter does.
+ */
+static void run_seh_top_checks(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"base_frame", APP_SEHT_BASE_FRAME},
+        {"filter_continues", APP_SEHT_FILTER_CONTINUES},
+        {"filter_executes", APP_SEHT_FILTER_EXECUTES},
+        {"filter_passes", APP_SEHT_FILTER_PASSES},
+        {"thread_base_frame", APP_SEHT_THREAD_BASE_FRAME},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
@@ -11437,6 +11455,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_seh_unwind_checks(context);
     } else if (strcmp(name, K32_SEH_CONTINUE_SUITE) == 0) {
         run_seh_continue_checks(context);
+    } else if (strcmp(name, K32_SEH_TOP_SUITE) == 0) {
+        run_seh_top_checks(context);
     } else if (strcmp(name, DLL_WINSPOOL_SUITE) == 0) {
         run_winspool_checks(context);
     } else if (strcmp(name, OLE_INIT_SUITE) == 0) {

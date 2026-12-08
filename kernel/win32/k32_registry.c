@@ -106,6 +106,10 @@ bool k32_registry_named(uint32_t id)
     return id < ENTRIES_LEN && (entries[id].ordinal & K32_ORDINAL_NO_NAME) == 0;
 }
 
+/* UnhandledExceptionFilter's code enters its body by number, so the number has to be its index. */
+_Static_assert(USER_STARTUP_SYSCALL_UNHANDLED_FILTER == K32IndexUnhandledExceptionFilter,
+               "UnhandledExceptionFilter's code names its own syscall");
+
 uint32_t k32_registry_user_entry(uint32_t id)
 {
     switch (id) {
@@ -125,6 +129,8 @@ uint32_t k32_registry_user_entry(uint32_t id)
         return USER_STARTUP_RTL_UNWIND;
     case K32IndexIsBadStringPtrW:
         return USER_STARTUP_IS_BAD_STRING_PTR_W;
+    case K32IndexUnhandledExceptionFilter:
+        return USER_STARTUP_UNHANDLED_FILTER;
     default:
         return SYSDLL_IMAGE_THUNKED;
     }

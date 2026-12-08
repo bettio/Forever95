@@ -109,7 +109,14 @@ void mainCRTStartup(void)
     if ((flags() & EFLAGS_IOPL) == 0 && (flags() & EFLAGS_IF) != 0) {
         checks |= APP_RING3_FLAGS;
     }
-    if (thread_block(0x00) == 0xFFFFFFFFUL) {
+    /*
+     * KERNEL32's base frame heads the chain, as on Windows 95: on this
+     * thread's stack, ending the chain, its handler in KERNEL32.
+     */
+    if (thread_block(0x08) <= thread_block(0x00) && thread_block(0x00) <= thread_block(0x04) - 8 &&
+        *(const unsigned long *) thread_block(0x00) == 0xFFFFFFFFUL &&
+        ((const unsigned long *) thread_block(0x00))[1] >= 0xBFF70000UL &&
+        ((const unsigned long *) thread_block(0x00))[1] < 0xBFF80000UL) {
         checks |= APP_RING3_SEH_HEAD;
     }
     if (thread_block(0x08) <= esp && esp < thread_block(0x04)) {

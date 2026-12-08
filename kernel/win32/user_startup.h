@@ -104,6 +104,13 @@ extern "C" {
  * than the target hears it is being unwound and leaves the chain (ADR-247).
  */
 #define USER_STARTUP_RTL_UNWIND 0x720
+
+/*
+ * UnhandledExceptionFilter, as KERNEL32's own code: it calls the filter
+ * SetUnhandledExceptionFilter keeps, as Windows 95's does, before the
+ * kernel's body says the exception went unhandled (ADR-263).
+ */
+#define USER_STARTUP_UNHANDLED_FILTER 0x730
 #define USER_STARTUP_CODE_SIZE 0x800
 
 /* The thread block's fields the dispatch reads (kernel-abi.md section 11). */
@@ -201,6 +208,13 @@ extern "C" {
 #define USER_STARTUP_SYSCALL_ATTACH_REFUSED 0xF002
 #define USER_STARTUP_SYSCALL_DETACHED 0xF003
 #define USER_STARTUP_SYSCALL_THREAD_RETURNED 0xF006
+
+/*
+ * UnhandledExceptionFilter's own syscall, which its code enters as a thunk
+ * would once the program's filter has had its say: KERNEL32's namespace is
+ * the first, so the ID is its index (k32_registry.c asserts it).
+ */
+#define USER_STARTUP_SYSCALL_UNHANDLED_FILTER 0x0005
 
 /*
  * Not the startup code's: a test program's way of handing the CPU back to the
@@ -407,9 +421,9 @@ extern "C" {
 #define SYSCALL_SHELL_MALLOC_QUERY 0xF022
 
 /*
- * The end of an exception no frame took, the code in ECX: the process ends
- * as it ended before there was a dispatch, with USER_EXCEPTION's line
- * (ADR-247).
+ * The end of an exception no frame took, the code in ECX and the record in
+ * EDX: the process ends with -1, as Windows 95's base frame ends it, with
+ * USER_EXCEPTION's line (ADR-247, ADR-263).
  */
 #define SYSCALL_SEH_UNHANDLED 0xF023
 

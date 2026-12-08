@@ -95,6 +95,13 @@
 #define APP_SEHC_SEGMENTS 0x0002
 #define APP_SEHC_FLAGS 0x0004
 
+/* k32.seh_top (app_seh_top.c): the base frame and UnhandledExceptionFilter (ADR-263). */
+#define APP_SEHT_BASE_FRAME 0x0001
+#define APP_SEHT_FILTER_CONTINUES 0x0002
+#define APP_SEHT_FILTER_EXECUTES 0x0004
+#define APP_SEHT_FILTER_PASSES 0x0008
+#define APP_SEHT_THREAD_BASE_FRAME 0x0010
+
 /* k32.seh_unwind, one bit per check the unwind program makes (ADR-247). */
 #define APP_SEHU_ORDER 0x0001
 #define APP_SEHU_RECORD 0x0002

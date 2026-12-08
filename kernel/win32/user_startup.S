@@ -32,14 +32,16 @@ user_startup_code:
 /*
  * The thread arrives at the top of its stack. The first thing it does is say
  * so, from here, so the kernel sees the state it arrived with before anything
- * has changed it. Then every DLL loaded with the program is attached, in
- * loader order; one that refuses stops the process before the program runs.
- * The entry point is called with the stack exactly as it was, and if it
- * returns, that is ExitProcess(0) (kernel-abi.md section 10).
+ * has changed it. Then it puts KERNEL32's base frame on the stack, as every
+ * Windows 95 thread starts under one, and every DLL loaded with the program
+ * is attached, in loader order; one that refuses stops the process before the
+ * program runs. The entry point is called with the stack as it is then, and
+ * if it returns, that is ExitProcess(0) (kernel-abi.md section 10).
  */
 .org USER_STARTUP_START
     movl $USER_STARTUP_SYSCALL_ENTERED, %eax
     int $IDT_SYSCALL_VECTOR
+    call seh_push_base
 
     xorl %esi, %esi
 1:
@@ -94,13 +96,15 @@ user_startup_code:
     int $IDT_SYSCALL_VECTOR
 
 /*
- * Where every thread but a process's first starts: its start routine is
- * called as __stdcall with its one argument, both handed over in registers
- * by the thread's first frame, and what it returns ends the thread. The
- * value goes back in ECX, as for the callback return.
+ * Where every thread but a process's first starts: under KERNEL32's base
+ * frame, its start routine is called as __stdcall with its one argument,
+ * both handed over in registers by the thread's first frame, and what it
+ * returns ends the thread. The value goes back in ECX, as for the callback
+ * return.
  */
 .org USER_STARTUP_THREAD, 0xCC
     cld
+    call seh_push_base
     pushl %esi
     call *%ebx
     movl %eax, %ecx
@@ -468,29 +472,21 @@ seh_restore_context:
     int $IDT_SYSCALL_VECTOR
 
 /*
- * seh_unhandled(record, context), cdecl: no frame took the exception. The
- * filter SetUnhandledExceptionFilter keeps is shown it first, as its
- * EXCEPTION_POINTERS: "execute handler" ends the process with the
- * exception's code through ExitProcess, as Windows NT's outermost frame does
- * (PROVISIONAL), and "continue execution" resumes the context unless the
- * exception cannot be continued. Anything else, or no filter, ends the
- * process as it ended before any dispatch existed.
+ * seh_unhandled(record, context), cdecl: no frame took the exception, not
+ * even a base frame, which a program can take off. It goes as the base
+ * frame's handler sends it: shown to UnhandledExceptionFilter, which goes on
+ * from the context on "continue execution", unless the exception cannot be
+ * continued; anything else ends the process with -1.
  */
 seh_unhandled:
     pushl %ebp
     movl %esp, %ebp
-    movl USER_STARTUP_BLOCK + USER_STARTUP_TOP_FILTER, %eax
-    testl %eax, %eax
-    jz 3f
     pushl 12(%ebp)
     pushl 8(%ebp)
-    movl %esp, %ecx
+    pushl %esp
     cld
-    pushl %ecx
-    call *%eax
+    call seh_unhandled_filter
     movl %ebp, %esp
-    cmpl $1, %eax
-    je 2f
     cmpl $-1, %eax
     jne 3f
     movl 8(%ebp), %ecx
@@ -498,15 +494,74 @@ seh_unhandled:
     jnz 3f
     movl 12(%ebp), %ecx
     jmp seh_restore_context
-2:
-    movl 8(%ebp), %eax
-    pushl SEH_RECORD_CODE(%eax)
-    call *USER_STARTUP_BLOCK + USER_STARTUP_EXIT_PROCESS
 3:
-    movl 8(%ebp), %eax
-    movl SEH_RECORD_CODE(%eax), %ecx
+    movl 8(%ebp), %edx
+    movl SEH_RECORD_CODE(%edx), %ecx
     movl $SYSCALL_SEH_UNHANDLED, %eax
     int $IDT_SYSCALL_VECTOR
+
+/*
+ * seh_push_base: KERNEL32's base frame, pushed on the caller's stack and
+ * made the head of the chain, as every Windows 95 thread starts under one
+ * (Q100SEH's bind and tset lines). EAX and ECX are lost.
+ */
+seh_push_base:
+    popl %ecx
+    call 1f
+1:  popl %eax
+    addl $(seh_base_handler - 1b), %eax
+    pushl %eax
+    pushl %fs:SEH_TIB_EXCEPTION_LIST
+    movl %esp, %fs:SEH_TIB_EXCEPTION_LIST
+    jmp *%ecx
+
+/*
+ * The base frame's handler: an unwind passes it by. An exception is shown to
+ * UnhandledExceptionFilter; "continue execution" goes on from its context,
+ * and any other answer ends the process with -1, as Windows 95's base frames
+ * end it, its DLLs not told.
+ */
+seh_base_handler:
+    movl 4(%esp), %eax
+    testl $(SEH_UNWINDING | SEH_EXIT_UNWIND), SEH_RECORD_FLAGS(%eax)
+    jnz 2f
+    pushl 12(%esp)
+    pushl %eax
+    pushl %esp
+    cld
+    call seh_unhandled_filter
+    addl $8, %esp
+    cmpl $-1, %eax
+    jne 1f
+    movl $SEH_CONTINUE_EXECUTION, %eax
+    ret
+1:  movl 4(%esp), %edx
+    movl SEH_RECORD_CODE(%edx), %ecx
+    movl $SYSCALL_SEH_UNHANDLED, %eax
+    int $IDT_SYSCALL_VECTOR
+2:  movl $SEH_CONTINUE_SEARCH, %eax
+    ret
+
+/*
+ * UnhandledExceptionFilter(pointers), __stdcall, as Windows 95's: the filter
+ * SetUnhandledExceptionFilter keeps is called with the pointers, and an
+ * answer other than "continue search" is the answer. Otherwise the kernel's
+ * own body says the exception went unhandled and answers "execute handler",
+ * as Windows 95's does with no box to show (ADR-033).
+ */
+seh_unhandled_filter:
+    movl USER_STARTUP_BLOCK + USER_STARTUP_TOP_FILTER, %eax
+    testl %eax, %eax
+    jz 1f
+    pushl 4(%esp)
+    cld
+    call *%eax
+    testl %eax, %eax
+    jz 1f
+    ret $4
+1:  movl $USER_STARTUP_SYSCALL_UNHANDLED_FILTER, %eax
+    int $IDT_SYSCALL_VECTOR
+    ret $4
 
 /*
  * RtlUnwind(target frame, target IP, record, return value), as Windows 95's
@@ -709,6 +764,9 @@ seh_unwind_guard:
 
 .org USER_STARTUP_RTL_UNWIND, 0xCC
     jmp unwind_body
+
+.org USER_STARTUP_UNHANDLED_FILTER, 0xCC
+    jmp seh_unhandled_filter
 
 .org USER_STARTUP_CODE_SIZE, 0xCC
 .globl user_startup_code_end

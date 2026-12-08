@@ -414,6 +414,8 @@ static void check_exit_unwind(void)
     Frame *after;
     void *previous;
 
+    /* The thread's own frames, KERNEL32's base frame among them, are left out, as Q100SEH's are. */
+    set_chain_head(CHAIN_END);
     push_frame(&frame, exit_handler);
     filter_calls = 0;
     previous = SetUnhandledExceptionFilter(noting_filter);
@@ -422,8 +424,7 @@ static void check_exit_unwind(void)
     after = chain_head();
     set_chain_head(initial);
 
-    if (exit_flags == (UNWINDING | EXIT_UNWIND) && after == CHAIN_END && initial == CHAIN_END &&
-        filter_calls == 1 && filter_code == STATUS_UNWIND_RECORD &&
+    if (exit_flags == (UNWINDING | EXIT_UNWIND) && after == CHAIN_END && filter_calls == 1 && filter_code == STATUS_UNWIND_RECORD &&
         filter_flags == (UNWINDING | EXIT_UNWIND)) {
         checks |= APP_SEHU_EXIT;
     }
@@ -543,6 +544,7 @@ static void check_target(void)
     Frame *after;
     void *previous;
 
+    set_chain_head(CHAIN_END);
     push_frame(&frame, exit_handler);
     exit_flags = 0;
     filter_calls = 0;

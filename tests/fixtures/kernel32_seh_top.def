@@ -1,0 +1,8 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+SetUnhandledExceptionFilter@4
+UnhandledExceptionFilter@4
+CreateThread@24
+WaitForSingleObject@8
+CloseHandle@4
+ExitProcess@4
