@@ -130,6 +130,7 @@ void test_input_ring(void);
 void test_ps2_keyboard(void);
 void test_ps2_mouse(void);
 void test_trap_frame(void);
+void test_ldt_check(void);
 
 void test_regions(void);
 void test_address_space(void);
