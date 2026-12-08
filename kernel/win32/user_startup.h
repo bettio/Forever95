@@ -118,6 +118,12 @@ extern "C" {
  * arguments (ADR-265).
  */
 #define USER_STARTUP_FAULT 0x740
+
+/*
+ * DebugBreak: INT 3 and RET, so the breakpoint is the program's own exception,
+ * offered to its frames (ADR-265).
+ */
+#define USER_STARTUP_DEBUG_BREAK 0x750
 #define USER_STARTUP_CODE_SIZE 0x800
 
 /* The thread block's fields the dispatch reads (kernel-abi.md section 11). */

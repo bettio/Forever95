@@ -772,6 +772,10 @@ seh_unwind_guard:
     call seh_dispatch
     call seh_unhandled
 
+.org USER_STARTUP_DEBUG_BREAK, 0xCC
+    int3
+    ret
+
 .org USER_STARTUP_CODE_SIZE, 0xCC
 .globl user_startup_code_end
 user_startup_code_end:

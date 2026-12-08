@@ -70,9 +70,9 @@ void WINAPI k32_RaiseException(DWORD dwExceptionCode, DWORD dwExceptionFlags,
 }
 
 /*
- * Windows 95's DebugBreak is an int 3 in ring 3: with no debugger attached,
- * the breakpoint is the program's own unhandled exception, as RaiseException's
- * is here.
+ * DebugBreak's export is KERNEL32's own INT 3 and RET, so the breakpoint goes
+ * to the program's frames (ADR-265). This body is the gate's ID only: a
+ * program that calls the ID itself ends as unhandled.
  */
 void WINAPI k32_DebugBreak(void)
 {

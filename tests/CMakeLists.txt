@@ -1470,6 +1470,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE FOREVER95_APP_CALLBACK_UNWIND_FIXTURE)
 
     forever95_build_pe_fixture(
+        NAME app_debugbreak_seh
+        SOURCE app_debugbreak_seh.c
+        DEF kernel32_debugbreak_seh.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_DEBUGBREAK_SEH_FIXTURE)
+
+    forever95_build_pe_fixture(
         NAME app_fault_seh
         SOURCE app_fault_seh.c
         DEF kernel32_fault_seh.def
@@ -2421,6 +2428,24 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_RESULT: PASS"
         REJECT
             "PROCESS_EXIT: pid=1 reason=exception"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # ADR-265: DebugBreak is KERNEL32's INT 3 and RET: a frame of the program's
+    # takes the breakpoint just past the INT 3 and goes on, and DebugBreak
+    # returns to its caller.
+    forever95_add_qemu_test(
+        NAME k32.debugbreak_seh
+        SUITE k32.exitprocess
+        APP "${FOREVER95_APP_DEBUGBREAK_SEH_FIXTURE}"
+        LABELS "win32"
+        ALLOW_FAULTS "error=0000001A"
+        EXPECT
+            "APP: entered"
+            "APP_EXIT: 1"
+            "CHECK: exit_code PASS"
+            "TEST_RESULT: PASS"
+        REJECT
             "PANIC:"
             "CPU_EXCEPTION:")
 
@@ -6442,7 +6467,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         LABELS "runtime;win32"
         EXPECT
             "USER_EXCEPTION: pid=1 tid="
-            " raised code=80000003"
+            " vector=0D eip="
+            " error=0000001A"
             "PROCESS_EXIT: pid=1 reason=exception code=80000003"
             "RUN: faulted"
             "RUN: done"
@@ -9749,12 +9775,12 @@ if(FOREVER95_GUI)
     # calls and the pointer checks, held line for line, its three cases in
     # child processes included (T1). The third child calls DebugBreak, which
     # Windows 95 ended silently with 0xFFFFFFFF, the fault box off; here the
-    # kernel reports that one fault. Windows 95 answered FlushViewOfFile and
-    # UnmapViewOfFile with pointers of its own, where TRUE is answered here,
-    # and placed the mapping at an address of its own.
+    # kernel reports that one fault, INT 3's. Windows 95 answered
+    # FlushViewOfFile and UnmapViewOfFile with pointers of its own, where TRUE
+    # is answered here, and placed the mapping at an address of its own.
     forever95_add_w95t_test(Q42SYS
         "4e4302f0831d772a9a4f3521f742b9dc0e80ae325723eb4b43fed776e2fcdbcd"
-        FAULTS "raised code=80000003"
+        FAULTS "error=0000001A"
         REPLACE "|f=flush|r=-2124377032|" "|f=flush|r=1|"
                 "|f=unmap2|r=-2124377032|" "|f=unmap2|r=1|"
                 "|f=unmap2_again|r=-2124379508|" "|f=unmap2_again|r=1|"

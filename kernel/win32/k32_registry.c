@@ -131,6 +131,8 @@ uint32_t k32_registry_user_entry(uint32_t id)
         return USER_STARTUP_IS_BAD_STRING_PTR_W;
     case K32IndexUnhandledExceptionFilter:
         return USER_STARTUP_UNHANDLED_FILTER;
+    case K32IndexDebugBreak:
+        return USER_STARTUP_DEBUG_BREAK;
     default:
         return SYSDLL_IMAGE_THUNKED;
     }

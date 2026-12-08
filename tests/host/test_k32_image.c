@@ -99,10 +99,11 @@ static void test_valid_image(void)
  * IsBadStringPtrW, GetVersionExA, the two format enumerations and
  * GetNumberFormatA, which WordPad and Windows 95's OLEDLG ask, and OpenEventA;
  * then RaiseException's record and CONTEXT as Windows 95's, with its body and
- * RtlUnwind's moved under exports placed after the code, and
- * UnhandledExceptionFilter as KERNEL32's code (ADR-263).
+ * RtlUnwind's moved under exports placed after the code,
+ * UnhandledExceptionFilter as KERNEL32's code (ADR-263), and DebugBreak as an
+ * INT 3 (ADR-265).
  */
-#define K32_IMAGE_SHA256 "c987bfb0c4bfae8366425f941334dfd374fcaf1b59b9c1b27d50a71ecc05a17d"
+#define K32_IMAGE_SHA256 "9de7c2b09f29bd3d6982b3e61bdd12498a22850e51fea0306cb534c44f5a66dc"
 
 static void test_bytes_pinned(void)
 {
