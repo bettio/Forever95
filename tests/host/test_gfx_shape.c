@@ -499,6 +499,54 @@ static void test_dda(void)
     }
 }
 
+typedef struct
+{
+    const char *name;
+    int32_t x0;
+    int32_t y0;
+    int32_t x1;
+    int32_t y1;
+    /* Each row's x from the row below the line's top, 'X' for none (rows 0 to 26). */
+    const char *columns;
+} SteepLine;
+
+/*
+ * Lines steeper than they are wide, drawn both ways, as Q66GDI read them on
+ * Windows 95: a half-way column goes towards the column the line starts
+ * from at its top, so the line whose x falls keeps its top column for three
+ * rows, as the one whose x rises does (Q66GDI ln_sdn, ln_sup, ln_pdn,
+ * ln_pup).
+ */
+static void test_steep_lines(void)
+{
+    static const SteepLine lines[] = {
+        {"ln_sdn", 10, 2, 4, 26, "XXAAA999988887777666655554X"},
+        {"ln_sup", 4, 26, 10, 2, "XXXAA9999888877776666555544"},
+        {"ln_pdn", 4, 2, 10, 26, "XX44455556666777788889999AX"},
+        {"ln_pup", 10, 26, 4, 2, "XXX4455556666777788889999AA"},
+    };
+
+    for (size_t i = 0; i < sizeof(lines) / sizeof(lines[0]); i++) {
+        const SteepLine *line = &lines[i];
+        bool right = true;
+
+        clear(32, 28);
+        gfx_draw_line(&surface, NULL, line->x0, line->y0, line->x1, line->y1, BLACK,
+                      GFX_MIX_COPYPEN);
+        for (int32_t y = 0; y < 27; y++) {
+            char want = line->columns[y];
+
+            for (int32_t x = 0; x < 32; x++) {
+                bool lit = pixels[y * 32 + x] == BLACK;
+                bool wanted = want != 'X' && x == (want >= 'A' ? want - 'A' + 10 : want - '0');
+
+                right = right && lit == wanted;
+            }
+        }
+        host_expect(line->name, right);
+    }
+}
+
 /* A patterned brush fills with its cells, lined up on its origin; the pen keeps its colour. */
 static void test_pattern(void)
 {
@@ -628,6 +676,7 @@ void test_gfx_shape(void)
     }
 
     test_dda();
+    test_steep_lines();
     test_figures();
     test_cross();
     test_large_ellipse();

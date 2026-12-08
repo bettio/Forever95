@@ -23,7 +23,7 @@ static int32_t abs_i32(int32_t value)
     return value < 0 ? -value : value;
 }
 
-/* Rounded to nearest, a tie going to the smaller value (Q14GDI l_half, l_steep). */
+/* Rounded to nearest, a tie going to the smaller value (Q14GDI l_half). */
 static int32_t round_ratio(int32_t numerator, int32_t denominator)
 {
     int32_t twice = 2 * numerator - denominator;
@@ -36,6 +36,16 @@ static int32_t round_ratio(int32_t numerator, int32_t denominator)
     }
 
     return quotient;
+}
+
+/*
+ * A steep line's column offset from its top, rounded to nearest, a tie going
+ * towards the top's column: the smaller x when x grows with y, the larger
+ * when it falls (Q66GDI ln_sdn and ln_pdn; Q14GDI l_steep).
+ */
+static int32_t steep_offset(int32_t dx, int32_t step, int32_t dy)
+{
+    return dx < 0 ? -round_ratio(-dx * step, dy) : round_ratio(dx * step, dy);
 }
 
 static void put_run(GfxSurface *surface, const GfxRect *clip, int32_t left, int32_t right,
@@ -109,7 +119,7 @@ void gfx_line_point(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t ind
         int32_t dx = y0 < y1 ? x1 - x0 : x0 - x1;
 
         *y_out = ay + step;
-        *x_out = ax + round_ratio(dx * step, length);
+        *x_out = ax + steep_offset(dx, step, length);
     }
 }
 
@@ -151,7 +161,7 @@ void gfx_draw_line(GfxSurface *surface, const GfxRect *clip, int32_t x0, int32_t
 
         for (int32_t step = 0; step <= dy; step++) {
             int32_t y = ay + step;
-            int32_t x = ax + round_ratio(dx * step, dy);
+            int32_t x = ax + steep_offset(dx, step, dy);
 
             if (x != x1 || y != y1) {
                 put_run(surface, clip, x, x, y, color, mix);
