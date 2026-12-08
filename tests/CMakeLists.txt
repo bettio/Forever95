@@ -1441,6 +1441,19 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         PROFILE minimal
         OUT_VARIABLE FOREVER95_APP_SEH_DISPATCH_FIXTURE)
 
+    set(seh_frame_cases static order offset)
+    foreach(frames_case IN LISTS seh_frame_cases)
+        list(FIND seh_frame_cases ${frames_case} frames_index)
+        math(EXPR frames_number "${frames_index} + 1")
+        forever95_build_pe_fixture(
+            NAME app_seh_frame_${frames_case}
+            SOURCE app_seh_frames.c
+            DEF kernel32_seh_frames.def
+            PROFILE minimal
+            DEFINES FRAMES_CASE=${frames_number}
+            OUT_VARIABLE FOREVER95_APP_SEH_FRAME_${frames_case}_FIXTURE)
+    endforeach()
+
     forever95_build_pe_fixture(
         NAME app_seh_continue
         SOURCE app_seh_continue.c
@@ -2232,6 +2245,29 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "PANIC:"
             "CPU_EXCEPTION:")
+
+    # ADR-263: the frames Windows 95's dispatch refuses, one case a program,
+    # each ending with 1 when ours did as Windows 95's does: a frame in
+    # static data sees only the refusal, 0xC0000027; a newer frame above an
+    # older one sees the refusal once it passed the exception on, and the
+    # older never hears of it; a frame two bytes off a word boundary is
+    # offered the exception all the same.
+    foreach(frames_case IN LISTS seh_frame_cases)
+        forever95_add_qemu_test(
+            NAME k32.seh_frame_${frames_case}
+            SUITE k32.exitprocess
+            APP "${FOREVER95_APP_SEH_FRAME_${frames_case}_FIXTURE}"
+            LABELS "win32"
+            EXPECT
+                "APP: entered"
+                "APP_EXIT: 1"
+                "CHECK: exit_code PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "USER_EXCEPTION:"
+                "PANIC:"
+                "CPU_EXCEPTION:")
+    endforeach()
 
     # ADR-264: a handler's CONTEXT gone on from through the kernel, its
     # segment registers loaded and settled, and the flags no program may set

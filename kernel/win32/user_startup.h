@@ -108,6 +108,8 @@ extern "C" {
 
 /* The thread block's fields the dispatch reads (kernel-abi.md section 11). */
 #define SEH_TIB_EXCEPTION_LIST 0x00
+#define SEH_TIB_STACK_BASE 0x04
+#define SEH_TIB_STACK_LIMIT 0x08
 
 /* Win32's i386 EXCEPTION_RECORD, as abi.h declares it. */
 #define SEH_RECORD_CODE 0x00
@@ -176,6 +178,13 @@ extern "C" {
 #define SEH_STATUS_INVALID_DISPOSITION 0xC0000026
 #define SEH_STATUS_UNWIND 0xC0000027
 #define SEH_STATUS_INVALID_UNWIND_TARGET 0xC0000029
+
+/*
+ * What Windows 95 raises for a frame its dispatch or its unwind refuses: one
+ * outside the thread's stack, or, once a frame has passed an exception on, a
+ * next one that does not lie above it (Q100SEH's roles 11 and 23).
+ */
+#define SEH_STATUS_BAD_FRAME 0xC0000027
 
 /*
  * Calls into the kernel that no DLL exports: IDs in a namespace of their own

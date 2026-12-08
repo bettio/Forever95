@@ -298,6 +298,11 @@ seh_raise:
  * up to that one sees EXCEPTION_NESTED_CALL. The stack pointer is put back
  * after each call, whatever the handler's convention removed.
  *
+ * As Windows 95's dispatch does, a frame outside the thread's stack is
+ * refused, unless the exception is that refusal itself, and so is a next
+ * frame that does not lie above one that passed the exception on: either
+ * raises SEH_STATUS_BAD_FRAME, never continuable, naming the exception.
+ *
  * Locals: -4 the nested frame, -8 the dispatcher context a nested frame is
  * written to, -12 the frame being offered; at -24 the dispatch's own frame:
  * its link, its handler, and the frame whose handler it guards.
@@ -326,6 +331,16 @@ dispatch_next:
     cmpl $SEH_CHAIN_END, %ebx
     je dispatch_unhandled
 
+    movl 8(%ebp), %esi
+    cmpl $SEH_STATUS_BAD_FRAME, SEH_RECORD_CODE(%esi)
+    je 5f
+    cmpl %fs:SEH_TIB_STACK_LIMIT, %ebx
+    jb dispatch_bad_frame
+    movl %fs:SEH_TIB_STACK_BASE, %eax
+    subl $8, %eax
+    cmpl %eax, %ebx
+    ja dispatch_bad_frame
+5:
     movl $0, DISPATCH_CONTEXT(%ebp)
     movl %ebx, DISPATCH_GUARDED(%ebp)
     call 1f
@@ -382,8 +397,16 @@ dispatch_nested:
 
 dispatch_search:
     movl (%ebx), %eax
-    movl %eax, DISPATCH_FRAME(%ebp)
+    cmpl $SEH_CHAIN_END, %eax
+    je 6f
+    cmpl %ebx, %eax
+    jbe dispatch_bad_frame
+6:  movl %eax, DISPATCH_FRAME(%ebp)
     jmp dispatch_next
+
+dispatch_bad_frame:
+    movl $SEH_STATUS_BAD_FRAME, %eax
+    jmp dispatch_raise_status
 
 dispatch_unhandled:
     popl %edi
@@ -493,7 +516,8 @@ seh_unhandled:
  * as it is not on i386. With no record, one of STATUS_UNWIND is made; with
  * no target frame every frame is unwound and EXCEPTION_EXIT_UNWIND is set.
  * A target newer than a frame on the chain raises
- * STATUS_INVALID_UNWIND_TARGET instead.
+ * STATUS_INVALID_UNWIND_TARGET instead, and a frame outside the thread's
+ * stack SEH_STATUS_BAD_FRAME, as the dispatch's own check does.
  *
  * Each handler is called under a frame of the unwind's own: an unwind that
  * reaches it from inside the handler has collided with this one, and is
@@ -568,6 +592,17 @@ unwind_next:
     movl $SEH_STATUS_INVALID_UNWIND_TARGET, %eax
     jmp unwind_raise_status
 3:
+    cmpl $SEH_STATUS_BAD_FRAME, SEH_RECORD_CODE(%esi)
+    je 8f
+    cmpl %fs:SEH_TIB_STACK_LIMIT, %ebx
+    jb 9f
+    movl %fs:SEH_TIB_STACK_BASE, %eax
+    subl $8, %eax
+    cmpl %eax, %ebx
+    jbe 8f
+9:  movl $SEH_STATUS_BAD_FRAME, %eax
+    jmp unwind_raise_status
+8:
     movl $0, UNWIND_DISPATCHER(%ebp)
     movl %ebx, UNWIND_GUARDED(%ebp)
     call 4f
