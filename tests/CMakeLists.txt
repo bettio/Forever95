@@ -1454,6 +1454,21 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             OUT_VARIABLE FOREVER95_APP_SEH_FRAME_${frames_case}_FIXTURE)
     endforeach()
 
+    forever95_build_pe_library(
+        NAME RAISEDLL.DLL
+        SOURCE lib_raise.c
+        EXPORTS lib_raise.def
+        DEF kernel32_raise_dll.def
+        ENTRY _DllMain@12
+        OUT_VARIABLE FOREVER95_RAISEDLL_FIXTURE)
+
+    forever95_build_pe_fixture(
+        NAME app_callback_unwind
+        SOURCE app_callback_unwind.c
+        DEF kernel32_callback_unwind.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_CALLBACK_UNWIND_FIXTURE)
+
     forever95_build_pe_fixture(
         NAME app_seh_top
         SOURCE app_seh_top.c
@@ -2372,6 +2387,28 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: exit_code FAIL"
         REJECT
             "APP_STDOUT: FILTER=not-ended"
+            "APP_EXIT:"
+            "TEST_RESULT: PASS"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # ADR-266 (PROVISIONAL): a DLL's DllMain raises under LoadLibraryA, and
+    # the program's frame takes the exception and goes on above the call the
+    # kernel made into it. The attach can never finish, so the program's next
+    # call into the kernel ends it, where it went on running on the
+    # abandoned call's kernel stack.
+    forever95_add_qemu_test(
+        NAME k32.callback_unwind
+        SUITE k32.exitprocess
+        APP "${FOREVER95_APP_CALLBACK_UNWIND_FIXTURE}"
+        LIBRARIES "${FOREVER95_RAISEDLL_FIXTURE}"
+        LABELS "win32;negative"
+        EXPECT_FAILURE
+        EXPECT
+            "APP: entered"
+            "APP: fault callback unwound"
+            "CHECK: exit_code FAIL"
+        REJECT
             "APP_EXIT:"
             "TEST_RESULT: PASS"
             "PANIC:"

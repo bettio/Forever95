@@ -442,6 +442,34 @@ static void serve_private(TrapFrame *frame, uint32_t id)
     }
 }
 
+/* The calls that end the thread or the process, which a program unwound past a call may still make.
+ */
+static bool ends_thread(uint32_t id)
+{
+    return id == K32IndexExitProcess || id == K32IndexExitThread ||
+           id == USER_STARTUP_SYSCALL_DETACHED || id == SYSCALL_SEH_UNHANDLED;
+}
+
+/*
+ * A handler that unwound past a call the kernel made into the program leaves
+ * that call open while the program runs on above it: the stack pointer it
+ * calls in with lies, on its own stack, above the one the open call was made
+ * under. Nothing the abandoned call was doing can be finished, so the program
+ * ends unless it is ending already (ADR-266, PROVISIONAL: Windows 95's answer
+ * is unmeasured). A stack a program keeps elsewhere is no unwind of this.
+ */
+static bool unwound_past_call(const Thread *caller, const TrapFrame *frame, uint32_t id)
+{
+    if (caller->serving == NULL || ends_thread(id)) {
+        return false;
+    }
+
+    uint32_t esp = trap_frame_interrupted_esp(frame);
+
+    return esp > trap_frame_interrupted_esp(caller->serving) && esp >= caller->stack_base &&
+           esp - caller->stack_base < caller->stack_size;
+}
+
 void syscall_dispatch(TrapFrame *frame)
 {
     uint32_t id = frame->eax;
@@ -466,6 +494,10 @@ void syscall_dispatch(TrapFrame *frame)
     if (component_of(caller->process) != NULL) {
         component_calls_serve(frame);
         return;
+    }
+
+    if (unwound_past_call(caller, frame, id)) {
+        process_abort("callback unwound");
     }
 
     if (id / SYSCALL_NAMESPACE_SIZE == SYSCALL_PRIVATE_NAMESPACE) {
