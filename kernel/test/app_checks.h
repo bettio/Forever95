@@ -1320,6 +1320,7 @@
 #define APP_GUI_CONTROLS_KEEP 0x0800
 #define APP_GUI_CONTROLS_MANY 0x1000
 #define APP_GUI_CONTROLS_ICON_NAMED 0x2000
+#define APP_GUI_CONTROLS_PAGE_FOCUS 0x4000
 
 /*
  * The gui.bitmaps test (F1): memory DCs, bitmaps drawn into and blitted, DIB
@@ -1670,13 +1671,14 @@
 
 /*
  * gui.dialog_focus: a dialog showing itself inside WM_INITDIALOG and answering
- * TRUE (run 12's Q100CFND dm1 and dl1).
+ * TRUE, or FALSE (run 12's Q100CFND dm1, dl1 and dl2).
  */
 #define APP_GUI_DIALOG_FOCUS_QUIET 0x0001
 #define APP_GUI_DIALOG_FOCUS_FIRST 0x0002
 #define APP_GUI_DIALOG_FOCUS_ASKED 0x0004
 #define APP_GUI_DIALOG_FOCUS_TOLD 0x0008
 #define APP_GUI_DIALOG_FOCUS_MODELESS 0x0010
+#define APP_GUI_DIALOG_FOCUS_PASSED 0x0020
 
 /* gui.child_order: a child put at the bottom of its siblings (run 12's WordPad shots). */
 #define APP_GUI_CHILD_ORDER_MADE 0x0001

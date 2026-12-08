@@ -148,6 +148,13 @@ __attribute__((aligned(4))) static const unsigned short radio_dialog[] = {
     0x0004, 0x5000, 0x0000, 0x0000, 4, 20, 60, 10, 402, 0xFFFF, 0x0080, 0, 0, 0,
 };
 
+/* The same two radio buttons on a page: a child dialog, as a property sheet's pages are. */
+__attribute__((aligned(4))) static const unsigned short page_dialog[] = {
+    0x0000, 0x5000, 0x0000, 0x0000, 2, 10, 10, 100, 60, 0, 0, 0,
+    0x0004, 0x5003, 0x0000, 0x0000, 4, 4, 60, 10, 401, 0xFFFF, 0x0080, 0, 0, 0,
+    0x0004, 0x5000, 0x0000, 0x0000, 4, 20, 60, 10, 402, 0xFFFF, 0x0080, 0, 0, 0,
+};
+
 static long __stdcall window_proc(void *window, unsigned int message, unsigned int wparam,
                                   long lparam)
 {
@@ -475,6 +482,32 @@ static unsigned long check_initial_focus(void *window)
     return bits;
 }
 
+/*
+ * A page given the focus, with no control of its own to give it back to,
+ * gives it to its first tab stop, the checked radio button, as Windows 95's
+ * dialog manager does: MFC 3.0's sheet gives WordPad's Options page the focus
+ * as the box opens, and its checked radio button shows the dotted frame
+ * (run 12's WP19).
+ */
+static unsigned long check_page_focus(void *window)
+{
+    void *page = CreateDialogIndirectParamA(GetModuleHandleA(0), page_dialog, window,
+                                            (void *) radio_proc, 0);
+    unsigned long bits = 0;
+
+    if (page == 0) {
+        return 0;
+    }
+    SetFocus(window);
+    SetFocus(page);
+    if (GetFocus() == GetDlgItem(page, 402)) {
+        bits = APP_GUI_CONTROLS_PAGE_FOCUS;
+    }
+    DestroyWindow(page);
+
+    return bits;
+}
+
 #define CARRY_LEFT 300
 #define CARRY_TOP 150
 #define CARRY_WIDTH 200
@@ -707,6 +740,7 @@ void mainCRTStartup(void)
         bits |= check_grip();
         bits |= check_disabled(window);
         bits |= check_initial_focus(window);
+        bits |= check_page_focus(window);
         bits |= check_carry();
         bits |= check_keep();
         DestroyWindow(window);

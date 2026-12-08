@@ -14,7 +14,8 @@
  * stop takes the focus and DM_GETDEFID follows its WM_WINDOWPOSCHANGED (not
  * its end, where Windows 95 too hands the box the focus from the edit). A
  * modeless one, made while its owner has the focus, hears WM_SETFOCUS from
- * the owner, and its first tab stop has the focus when the call returns. It
+ * the owner, and its first tab stop has the focus when the call returns,
+ * also when it answers FALSE: its WM_SETFOCUS passes the focus on (dl2). It
  * reports through its exit status (ADR-029).
  */
 
@@ -97,6 +98,7 @@ static int modal_placed;
 static int modal_asked_after;
 static int modal_first;
 static int modeless_told;
+static int modeless_answer;
 
 static int __stdcall modal_procedure(void *box, unsigned int message, unsigned int wparam,
                                      long lparam)
@@ -130,7 +132,7 @@ static int __stdcall modeless_procedure(void *box, unsigned int message, unsigne
     (void) lparam;
     if (message == WM_INITDIALOG) {
         ShowWindow(box, SW_SHOW);
-        return 1;
+        return modeless_answer;
     }
     if (message == WM_SETFOCUS && (void *) wparam == owner) {
         modeless_told = 1;
@@ -166,6 +168,7 @@ void mainCRTStartup(void)
     }
 
     (void) SetFocus(owner);
+    modeless_answer = 1;
     box = CreateDialogIndirectParamA(GetModuleHandleA(0), layout, owner,
                                      (void *) modeless_procedure, 0);
     if (box != 0) {
@@ -174,6 +177,17 @@ void mainCRTStartup(void)
         }
         if (GetFocus() != 0 && GetFocus() == GetDlgItem(box, ID_EDIT)) {
             checks |= APP_GUI_DIALOG_FOCUS_MODELESS;
+        }
+        (void) DestroyWindow(box);
+    }
+
+    (void) SetFocus(owner);
+    modeless_answer = 0;
+    box = CreateDialogIndirectParamA(GetModuleHandleA(0), layout, owner,
+                                     (void *) modeless_procedure, 0);
+    if (box != 0) {
+        if (GetFocus() != 0 && GetFocus() == GetDlgItem(box, ID_EDIT)) {
+            checks |= APP_GUI_DIALOG_FOCUS_PASSED;
         }
         (void) DestroyWindow(box);
     }

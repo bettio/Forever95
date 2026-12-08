@@ -9540,6 +9540,7 @@ static const StatusCheck gui_dialog_focus_checks[] = {
     {"gui_dialog_focus_asked", APP_GUI_DIALOG_FOCUS_ASKED},
     {"gui_dialog_focus_told", APP_GUI_DIALOG_FOCUS_TOLD},
     {"gui_dialog_focus_modeless", APP_GUI_DIALOG_FOCUS_MODELESS},
+    {"gui_dialog_focus_passed", APP_GUI_DIALOG_FOCUS_PASSED},
 };
 
 #define GUI_DIALOG_FOCUS_CHECKS_LEN                                                                \
@@ -10725,6 +10726,7 @@ static const StatusCheck controls_second_checks[] = {
     {"gui_controls_keep", APP_GUI_CONTROLS_KEEP},
     {"gui_controls_many", APP_GUI_CONTROLS_MANY},
     {"gui_controls_icon_named", APP_GUI_CONTROLS_ICON_NAMED},
+    {"gui_controls_page_focus", APP_GUI_CONTROLS_PAGE_FOCUS},
 };
 
 #define CONTROLS_SECOND_CHECKS_LEN                                                                 \

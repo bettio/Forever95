@@ -12408,6 +12408,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_dialog_focus_asked PASS"
             "CHECK: gui_dialog_focus_told PASS"
             "CHECK: gui_dialog_focus_modeless PASS"
+            "CHECK: gui_dialog_focus_passed PASS"
             "TEST_RESULT: PASS"
         REJECT
             "APP: fault"
@@ -13474,6 +13475,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_controls_keep PASS"
             "CHECK: gui_controls_many PASS"
             "CHECK: gui_controls_icon_named PASS"
+            "CHECK: gui_controls_page_focus PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

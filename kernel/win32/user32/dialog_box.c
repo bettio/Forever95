@@ -616,6 +616,31 @@ static void restore_focus(const GuiCall *call, uint32_t hwnd)
     }
 }
 
+/*
+ * A dialog given the focus with no control to give it back to gives it to
+ * its first tab stop: a modeless dialog shown from its WM_INITDIALOG while
+ * its owner had the focus hears WM_SETFOCUS, and its edit then has the
+ * focus whatever it answered (run 12's Q100CFND dl1, dl2 and dl4). MFC 3.0's
+ * sheet gives WordPad's Options page the focus so, and the page's checked
+ * radio button shows the dotted frame (WP19).
+ */
+/* From Wine's DEFDLG_RestoreFocus (user32/defdlg.c), changed December 2026. */
+static void first_focus(const GuiCall *call, uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL || (window->dialog_flags & GUI_DIALOG_ENDED) != 0 ||
+        user32_desktop()->focus != hwnd) {
+        return;
+    }
+
+    uint32_t first = user32_next_tab_stop(hwnd, 0, false);
+
+    if (first != 0 && is_control_of(hwnd, first)) {
+        user32_dialog_move_focus(call, hwnd, first);
+    }
+}
+
 /* The push button with BS_DEFPUSHBUTTON, as WM_GETDLGCODE tells it, or 0. */
 static uint32_t default_button(const GuiCall *call, uint32_t dialog)
 {
@@ -734,6 +759,7 @@ static uint32_t dialog_default(const GuiCall *call, uint32_t hwnd, uint32_t mess
         return 0;
     case WM_SETFOCUS:
         restore_focus(call, hwnd);
+        first_focus(call, hwnd);
         return 0;
     case DM_SETDEFID:
         return set_default_id(call, hwnd, wparam);
