@@ -509,15 +509,16 @@ seh_unhandled:
     int $IDT_SYSCALL_VECTOR
 
 /*
- * RtlUnwind(target frame, target IP, record, return value): every frame
- * newer than the target is told it is being unwound and taken off the
- * chain, newest first, and the call returns to its caller with the return
- * value in EAX, as Wine's does for Windows NT's; the target IP is not used,
- * as it is not on i386. With no record, one of STATUS_UNWIND is made; with
- * no target frame every frame is unwound and EXCEPTION_EXIT_UNWIND is set.
- * A target newer than a frame on the chain raises
- * STATUS_INVALID_UNWIND_TARGET instead, and a frame outside the thread's
- * stack SEH_STATUS_BAD_FRAME, as the dispatch's own check does.
+ * RtlUnwind(target frame, target IP, record, return value), as Windows 95's
+ * (Q100SEH's roles 8 to 10): every frame newer than the target is told it is
+ * being unwound and taken off the chain, newest first, and the call returns
+ * to its caller with the return value in EAX, EBX zero and ESI the record;
+ * the target IP is not used, as it is not on i386. With no record, one of
+ * SEH_STATUS_UNWIND_RECORD is made. With no target frame every frame is
+ * unwound, with EXCEPTION_EXIT_UNWIND set, and when the chain ends the
+ * record is raised; so it is when a target is never met. A frame outside the
+ * thread's stack raises SEH_STATUS_BAD_FRAME, as the dispatch's own check
+ * does.
  *
  * Each handler is called under a frame of the unwind's own: an unwind that
  * reaches it from inside the handler has collided with this one, and is
@@ -568,7 +569,7 @@ unwind_body:
     testl %esi, %esi
     jnz 1f
     leal UNWIND_RECORD(%ebp), %esi
-    movl $SEH_STATUS_UNWIND, SEH_RECORD_CODE(%esi)
+    movl $SEH_STATUS_UNWIND_RECORD, SEH_RECORD_CODE(%esi)
     movl 4(%ebp), %eax
     movl %eax, SEH_RECORD_ADDRESS(%esi)
 1:
@@ -581,17 +582,9 @@ unwind_body:
 
 unwind_next:
     cmpl $SEH_CHAIN_END, %ebx
-    je unwind_done
+    je unwind_chain_end
     cmpl 8(%ebp), %ebx
     je unwind_done
-    movl 8(%ebp), %eax
-    testl %eax, %eax
-    jz 3f
-    cmpl %eax, %ebx
-    jbe 3f
-    movl $SEH_STATUS_INVALID_UNWIND_TARGET, %eax
-    jmp unwind_raise_status
-3:
     cmpl $SEH_STATUS_BAD_FRAME, SEH_RECORD_CODE(%esi)
     je 8f
     cmpl %fs:SEH_TIB_STACK_LIMIT, %ebx
@@ -665,11 +658,22 @@ unwind_raise_status:
     call seh_dispatch
     call seh_unhandled
 
+/*
+ * The chain ran out: the target was the chain's end, or none, or one never
+ * met. Only the first is an unwind finished; otherwise the record is raised,
+ * and the unwind ends here should a filter go on from it.
+ */
+unwind_chain_end:
+    cmpl $SEH_CHAIN_END, 8(%ebp)
+    je unwind_done
+    movl %esi, %eax
+    call seh_raise
+
 unwind_done:
     movl 20(%ebp), %eax
     popl %edi
-    popl %esi
-    popl %ebx
+    addl $8, %esp
+    xorl %ebx, %ebx
     leave
     ret $16
 

@@ -176,8 +176,13 @@ extern "C" {
 /* The exceptions the dispatch raises itself, over the one a handler mishandled. */
 #define SEH_STATUS_NONCONTINUABLE_EXCEPTION 0xC0000025
 #define SEH_STATUS_INVALID_DISPOSITION 0xC0000026
-#define SEH_STATUS_UNWIND 0xC0000027
-#define SEH_STATUS_INVALID_UNWIND_TARGET 0xC0000029
+
+/*
+ * The code of the record Windows 95's RtlUnwind makes when it is given none:
+ * the same as an invalid disposition's, not NT's STATUS_UNWIND (Q100SEH's
+ * dus lines).
+ */
+#define SEH_STATUS_UNWIND_RECORD 0xC0000026
 
 /*
  * What Windows 95 raises for a frame its dispatch or its unwind refuses: one

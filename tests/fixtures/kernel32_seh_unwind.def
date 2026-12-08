@@ -2,4 +2,5 @@ LIBRARY KERNEL32.dll
 EXPORTS
 RaiseException@16
 RtlUnwind@16
+SetUnhandledExceptionFilter@4
 ExitProcess@4

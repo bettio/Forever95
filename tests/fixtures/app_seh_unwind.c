@@ -23,6 +23,7 @@ __declspec(dllimport) void __stdcall RaiseException(unsigned long dwExceptionCod
                                                     const unsigned long *lpArguments);
 __declspec(dllimport) void __stdcall RtlUnwind(void *TargetFrame, void *TargetIp,
                                                void *ExceptionRecord, void *ReturnValue);
+__declspec(dllimport) void *__stdcall SetUnhandledExceptionFilter(void *lpTopLevelExceptionFilter);
 
 typedef struct EXCEPTION_RECORD
 {
@@ -40,6 +41,14 @@ typedef struct Frame
     void *handler;
 } Frame;
 
+typedef struct
+{
+    EXCEPTION_RECORD *ExceptionRecord;
+    void *ContextRecord;
+} EXCEPTION_POINTERS;
+
+#define EXCEPTION_CONTINUE_EXECUTION (-1)
+
 #define CONTINUE_EXECUTION 0
 #define CONTINUE_SEARCH 1
 #define NONCONTINUABLE 0x01
@@ -49,8 +58,9 @@ typedef struct Frame
 
 #define STATUS_NONCONTINUABLE_EXCEPTION 0xC0000025UL
 #define STATUS_INVALID_DISPOSITION 0xC0000026UL
-#define STATUS_UNWIND 0xC0000027UL
-#define STATUS_INVALID_UNWIND_TARGET 0xC0000029UL
+
+/* What Windows 95's RtlUnwind names the record it makes itself. */
+#define STATUS_UNWIND_RECORD 0xC0000026UL
 
 #define CODE_ORDER 0xE0007A01UL
 #define CODE_STUCK 0xE0007A02UL
@@ -61,6 +71,28 @@ typedef struct Frame
 void *rtl_unwind_entry;
 unsigned long try_accepts(EXCEPTION_RECORD *record);
 unsigned long try_call(void (*function)(void));
+void unwind_kept(void *target, void *ip, void *record, void *value);
+
+/*
+ * unwind_kept(target, ip, record, value), __cdecl: RtlUnwind with EBX, ESI and
+ * EDI kept. Windows 95's RtlUnwind returns with none of them the caller's, so
+ * C may not call it directly.
+ */
+__asm__(".text\n"
+        ".globl _unwind_kept\n"
+        "_unwind_kept:\n"
+        "    pushl %ebx\n"
+        "    pushl %esi\n"
+        "    pushl %edi\n"
+        "    pushl 28(%esp)\n"
+        "    pushl 28(%esp)\n"
+        "    pushl 28(%esp)\n"
+        "    pushl 28(%esp)\n"
+        "    call *_rtl_unwind_entry\n"
+        "    popl %edi\n"
+        "    popl %esi\n"
+        "    popl %ebx\n"
+        "    ret\n");
 
 /*
  * try_call(function): calls function under a frame of its own and answers 0
@@ -331,18 +363,36 @@ static void check_direct(void)
                          : "eax", "ecx", "edx", "memory");
     set_chain_head(initial);
 
-    if (direct_code == STATUS_UNWIND && direct_flags == UNWINDING && y_heard == 0 &&
+    if (direct_code == STATUS_UNWIND_RECORD && direct_flags == UNWINDING && y_heard == 0 &&
         direct.head == (unsigned long) &frames.y) {
         checks |= APP_SEHU_RECORD;
     }
 
-    if (direct.eax == 0x12345678 && direct.ebx == 0x11111111 && direct.esi == 0x22222222 &&
-        direct.edi == 0x33333333 && direct.ebp == 0x44444444) {
+    /* As Windows 95's: the return value, EBX zero, and only EBP the caller's for certain. */
+    if (direct.eax == 0x12345678 && direct.ebx == 0 && direct.ebp == 0x44444444) {
         checks |= APP_SEHU_RETURN;
     }
 }
 
-/* With no target, every frame is unwound and told so. */
+/*
+ * An unwind that runs to the chain's end without meeting its target raises
+ * its record there, as Windows 95's does. The filter notes it and goes on,
+ * and the unwind returns.
+ */
+static unsigned long filter_calls;
+static unsigned long filter_code;
+static unsigned long filter_flags;
+
+static long __stdcall noting_filter(EXCEPTION_POINTERS *pointers)
+{
+    filter_calls++;
+    filter_code = pointers->ExceptionRecord->ExceptionCode;
+    filter_flags = pointers->ExceptionRecord->ExceptionFlags;
+
+    return EXCEPTION_CONTINUE_EXECUTION;
+}
+
+/* With no target, every frame is unwound and told so, and the record raised at the end. */
 static unsigned long exit_flags;
 
 static unsigned long __cdecl exit_handler(EXCEPTION_RECORD *record, Frame *frame, void *context,
@@ -362,13 +412,19 @@ static void check_exit_unwind(void)
     Frame *initial = chain_head();
     Frame frame;
     Frame *after;
+    void *previous;
 
     push_frame(&frame, exit_handler);
-    CALL(RtlUnwind(0, 0, 0, 0));
+    filter_calls = 0;
+    previous = SetUnhandledExceptionFilter(noting_filter);
+    CALL(unwind_kept(0, 0, 0, 0));
+    SetUnhandledExceptionFilter(previous);
     after = chain_head();
     set_chain_head(initial);
 
-    if (exit_flags == (UNWINDING | EXIT_UNWIND) && after == CHAIN_END && initial == CHAIN_END) {
+    if (exit_flags == (UNWINDING | EXIT_UNWIND) && after == CHAIN_END && initial == CHAIN_END &&
+        filter_calls == 1 && filter_code == STATUS_UNWIND_RECORD &&
+        filter_flags == (UNWINDING | EXIT_UNWIND)) {
         checks |= APP_SEHU_EXIT;
     }
 }
@@ -448,7 +504,7 @@ static unsigned long __cdecl colliding_handler(EXCEPTION_RECORD *record, Frame *
 
     collide_calls++;
     if (collide_calls == 1) {
-        RtlUnwind(collide_target, 0, 0, 0);
+        unwind_kept(collide_target, 0, 0, 0);
     }
 
     return CONTINUE_SEARCH;
@@ -476,24 +532,28 @@ static void check_collided(void)
     }
 }
 
-/* A target newer than a frame still on the chain is no target. */
-static void unwind_past_nothing(void)
-{
-    Frame frame;
-
-    push_frame(&frame, b_handler);
-    RtlUnwind((Frame *) (app_stack_pointer() - 256), 0, 0, 0);
-}
-
+/*
+ * A target never met is no error of its own: every frame is unwound, and
+ * the record is raised at the chain's end, without EXCEPTION_EXIT_UNWIND.
+ */
 static void check_target(void)
 {
-    unsigned long code;
+    Frame *initial = chain_head();
+    Frame frame;
+    Frame *after;
+    void *previous;
 
-    heard_count = 0;
-    accept_code = STATUS_INVALID_UNWIND_TARGET;
-    CALL(code = try_call(unwind_past_nothing));
+    push_frame(&frame, exit_handler);
+    exit_flags = 0;
+    filter_calls = 0;
+    previous = SetUnhandledExceptionFilter(noting_filter);
+    CALL(unwind_kept((Frame *) (app_stack_pointer() - 256), 0, 0, 0));
+    SetUnhandledExceptionFilter(previous);
+    after = chain_head();
+    set_chain_head(initial);
 
-    if (code == STATUS_INVALID_UNWIND_TARGET) {
+    if (exit_flags == UNWINDING && after == CHAIN_END && filter_calls == 1 &&
+        filter_code == STATUS_UNWIND_RECORD && filter_flags == UNWINDING) {
         checks |= APP_SEHU_TARGET;
     }
 }
