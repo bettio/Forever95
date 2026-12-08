@@ -1,0 +1,29 @@
+# SHOTSPA5 (run 12): Paint's text tool and its font bar (PA29-PA32), and Options > Edit Colors,
+# folded and opened (PA33, PA34).
+# Held within budgets (ADR-234): Paint's frame as in paint_pa.budgets; the font bar's boxes' text a
+# row lower than Windows 95's (Afx:8); the Color box's swatches framed flat where Windows 95 sinks
+# them (PA33, PA34); opened by Define Custom Colors, the box keeps its folded face, its other half
+# not drawn (PA34; queued). The console and Program Manager's icon exist only on the reference
+# machine.
+PA29.0 52  # Afx:8:151e:10:0
+PA29.1 1125  # MSPaintApp
+PA29.2 0  # W95T_SHOTS
+PA29.4 3840  # Progman
+PA30.0 0  # #32768
+PA30.1 42  # Afx:8:151e:10:0
+PA30.2 1034  # MSPaintApp
+PA30.3 0  # W95T_SHOTS
+PA30.5 3840  # Progman
+PA31.0 1316  # MSPaintApp
+PA32.0 0  # #32768
+PA32.1 1289  # MSPaintApp
+PA32.2 0  # W95T_SHOTS
+PA32.4 3840  # Progman
+PA33.0 17101  # #32770
+PA33.1 331  # MSPaintApp
+PA33.2 0  # W95T_SHOTS
+PA33.4 3840  # Progman
+PA34.0 82228  # #32770
+PA34.1 96  # MSPaintApp
+PA34.2 0  # W95T_SHOTS
+PA34.4 3840  # Progman

@@ -1,8 +1,8 @@
-# SHOTSWP3 (run 12): WordPad's printing with no printer and its other boxes (WP17-WP24).
-# Held within budgets (ADR-234): at Print Preview's box (WP17) our frame has already lost its menu
-# bar and shows a second status bar, MFC having gone further into the preview before it found no
-# printer (queued); the stand-in faces in the format bar. The console and Program Manager's icon
-# exist only on the reference machine.
+# SHOTSWP3 (run 12): WordPad's printing with no printer and its other boxes (WP17-WP24). Held within
+# budgets (ADR-234): at Print Preview's box (WP17) our frame is drawn without its menu bar, its
+# client carried up, where Windows 95's frame was photographed before it was redrawn (SetMenu(NULL)
+# comes before the look for a printer); the stand-in faces in the format bar. The console and
+# Program Manager's icon exist only on the reference machine.
 WP17.0 0  # #32770
 WP17.1 36533  # WordPadClass
 WP17.2 0  # W95T_SHOTS

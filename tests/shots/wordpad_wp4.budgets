@@ -1,0 +1,29 @@
+# SHOTSWP4 (run 12): WordPad's Copy, Paste Special, Insert Object, New and Open boxes (WP25-WP29).
+# Held within budgets (ADR-234): the stand-in faces; Paste Special lists the formats our OLE offers,
+# not WordPad's own and the metafile (WP26); the Open box shows our disk's folder and types, not copy
+# B's (WP29). The console and Program Manager's icon exist only on the reference machine.
+WP25.0 0  # #32768
+WP25.1 76  # WordPadClass
+WP25.2 0  # W95T_SHOTS
+WP25.3 14994  # tty
+WP25.4 3840  # Progman
+WP26.0 2977  # #32770
+WP26.1 177  # WordPadClass
+WP26.2 0  # W95T_SHOTS
+WP26.3 14994  # tty
+WP26.4 3840  # Progman
+WP27.0 3  # #32770
+WP27.1 177  # WordPadClass
+WP27.2 0  # W95T_SHOTS
+WP27.3 14994  # tty
+WP27.4 3840  # Progman
+WP28.0 0  # #32770
+WP28.1 247  # WordPadClass
+WP28.2 0  # W95T_SHOTS
+WP28.3 14994  # tty
+WP28.4 3840  # Progman
+WP29.0 9705  # #32770
+WP29.1 0  # WordPadClass
+WP29.2 0  # W95T_SHOTS
+WP29.3 14994  # tty
+WP29.4 3840  # Progman

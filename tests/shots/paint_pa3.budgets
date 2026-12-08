@@ -1,0 +1,32 @@
+# SHOTSPA3 (run 12): Paint's View menu at work: thumbnail, zoom, grid, inverted and undone
+# (PA19-PA26).
+# Held within budgets (ADR-234): Paint's frame as in paint_pa.budgets; the status bar's position
+# pane, empty here where Windows 95 keeps the pointer's last place (PA19-PA21; not traced). The
+# console and Program Manager's icon exist only on the reference machine.
+PA19.0 0  # Afx:8:151e:10:0
+PA19.1 895  # MSPaintApp
+PA19.2 0  # W95T_SHOTS
+PA19.4 3840  # Progman
+PA20.0 0  # #32768
+PA20.1 32  # #32768
+PA20.2 0  # Afx:8:151e:10:0
+PA20.3 859  # MSPaintApp
+PA20.4 0  # W95T_SHOTS
+PA20.6 3840  # Progman
+PA21.0 0  # #32770
+PA21.1 0  # Afx:8:151e:10:0
+PA21.2 696  # MSPaintApp
+PA21.3 0  # W95T_SHOTS
+PA21.5 3840  # Progman
+PA22.0 0  # Afx:8:151e:10:0
+PA22.1 788  # MSPaintApp
+PA23.0 0  # #32768
+PA23.1 612  # MSPaintApp
+PA23.2 0  # W95T_SHOTS
+PA23.4 3840  # Progman
+PA24.0 788  # MSPaintApp
+PA25.0 0  # #32768
+PA25.1 612  # MSPaintApp
+PA25.2 0  # W95T_SHOTS
+PA25.4 3840  # Progman
+PA26.0 788  # MSPaintApp

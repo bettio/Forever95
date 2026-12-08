@@ -1,0 +1,9 @@
+# SHOTSPA7 (run 12): Paint's edits saved, undone and pasted from a file (PA36-PA38).
+# Held within budgets (ADR-234): Paint's frame as in paint_pa.budgets. The console and Program
+# Manager's icon exist only on the reference machine.
+PA36.0 0  # #32768
+PA36.1 612  # MSPaintApp
+PA36.2 0  # W95T_SHOTS
+PA36.4 3840  # Progman
+PA37.0 788  # MSPaintApp
+PA38.0 788  # MSPaintApp

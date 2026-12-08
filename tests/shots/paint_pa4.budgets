@@ -1,5 +1,5 @@
 # SHOTSPA4 (run 12): Paint's shapes (PA27) and the line widths (PA28).
-# Held within budgets (ADR-234): the tool box as in paint_pa2.budgets, and the curve's, the
-# ellipse's and the rounded rectangle's outlines at scattered pixels (our rasterizing).
+# Held within budgets (ADR-234): Paint's frame as in paint_pa.budgets; the ellipse's and the rounded
+# rectangle's outlines at scattered pixels (no rule fits Windows 95's yet), and a wide line's ends.
 PA27.0 940  # MSPaintApp
 PA28.0 1031  # MSPaintApp

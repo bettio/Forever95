@@ -10654,15 +10654,8 @@ if(FOREVER95_GUI)
         "(\\|lap\\|f=[a-z0-9]+\\|k=[A-Z0-9]*\\|ms=)[0-9]+" "\\1*"
         "(Afx:[0-9a-f]+:)[0-9a-f]+(:[0-9a-f]+:[0-9a-f]+)" "\\1*\\2"
         "(\\|tx=0?8:)[0-9][0-9]:[0-9][0-9]" "\\1*:*")
-    # NO_PIXELS: no twin, for the modes whose menu shots change after SHOTS
-    # photographs them here (shots_compare.py's SHOT_UNSTABLE): MFC's status
-    # bar paints the menu's help line later than on Windows 95 (queued).
     function(shots12_hold mode run disk)
-        cmake_parse_arguments(HOLD "SHELL;NO_PIXELS" "RTC;UNTIL_LINE" "SKIP;REPLACE;MASK;REGISTRY;LABELS" ${ARGN})
-        set(pixels PIXELS)
-        if(HOLD_NO_PIXELS)
-            set(pixels)
-        endif()
+        cmake_parse_arguments(HOLD "SHELL" "RTC;UNTIL_LINE" "SKIP;REPLACE;MASK;REGISTRY;LABELS" ${ARGN})
         set(until)
         if(HOLD_UNTIL_LINE)
             set(until UNTIL_LINE "${HOLD_UNTIL_LINE}")
@@ -10683,7 +10676,7 @@ if(FOREVER95_GUI)
         endif()
         forever95_add_w95t_test(SHOTS${mode} "${shots12_id}"
             ${shell}
-            ${pixels}
+            PIXELS
             SHOTS_RUNS ${run}
             DISK ${disk}
             ${absent}
@@ -10697,22 +10690,19 @@ if(FOREVER95_GUI)
             LABELS "gui;local;${HOLD_LABELS}")
     endfunction()
     if(mspaint_ready)
-        foreach(mode IN ITEMS PA PA3)
-            shots12_hold(${mode} run12-pm w95t_paint_copyb NO_PIXELS LABELS mspaint)
-        endforeach()
-        foreach(mode IN ITEMS PA2 PA4)
+        foreach(mode IN ITEMS PA PA2 PA3 PA4)
             shots12_hold(${mode} run12-pm w95t_paint_copyb LABELS mspaint)
         endforeach()
-        shots12_hold(PA5 run12-pm w95t_paint_copyb NO_PIXELS LABELS mspaint)
+        shots12_hold(PA5 run12-pm w95t_paint_copyb LABELS mspaint)
         shots12_hold(PA6 run12-pm w95t_paint_copyb LABELS mspaint)
         # Replaced: the letter RecentDocs took, which copy B's earlier documents
         # decided.
-        shots12_hold(PA7 run12-pm w95t_paint_copyb NO_PIXELS LABELS mspaint
+        shots12_hold(PA7 run12-pm w95t_paint_copyb LABELS mspaint
             REPLACE "|recback|kept=1|new=2|del=2|added=0|" "|recback|kept=1|new=2|del=2|added=1|")
         shots12_hold(PA8 run12-explorer w95t_paint_shell SHELL LABELS mspaint)
     endif()
     if(wordpad_ready)
-        shots12_hold(WP run12-pm w95t_wordpad NO_PIXELS LABELS wordpad)
+        shots12_hold(WP run12-pm w95t_wordpad LABELS wordpad)
         # The format bar's faces and the Font box's (WP10-WP12): the reference
         # machine's TrueType faces, which raster faces stand in for here until
         # TrueType (STAND-IN), and so the lists' heights and the sizes; left
@@ -10756,7 +10746,7 @@ if(FOREVER95_GUI)
         # the clipboard's formats; Display As Icon, which waits for
         # OleGetIconOfClass; the counts of what was left out; the Open box's
         # list's scroll bar and type.
-        shots12_hold(WP4 run12-pm w95t_wordpad REGISTRY w95t_wordpad_classes_reg.txt NO_PIXELS
+        shots12_hold(WP4 run12-pm w95t_wordpad REGISTRY w95t_wordpad_classes_reg.txt
             LABELS wordpad
             SKIP "\\|listi\\|f=pasteas\\|" "\\|comboi\\|f=opentypes\\|" "\\|shotl[it]\\|f=WP29\\|"
             REPLACE "|clip|n=15|" "|clip|n=6|"

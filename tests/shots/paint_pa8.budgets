@@ -1,5 +1,6 @@
 # SHOTSPA8 (run 12, under Explorer): View Bitmap over the whole screen, the taskbar under it, and
-# back (PA39-PA41): equal to Windows 95's.
+# back (PA39-PA41): equal to Windows 95's. PA41, after the Attributes box, sometimes finds our
+# taskbar back over the view, a race not understood yet (queued): rerun it alone.
 PA39.0 0  # AfxFrameOrView
 PA40.0 0  # AfxFrameOrView
 PA41.0 0  # AfxFrameOrView

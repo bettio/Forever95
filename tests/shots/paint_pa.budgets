@@ -1,0 +1,45 @@
+# SHOTSPA (run 12): Paint at its start and each of its menus (PA01-PA10).
+# Held within budgets (ADR-234): Paint's frame, a black column and row just outside the left and
+# bottom edges of its view where Windows 95 has the face (788, less where a menu covers it; not
+# traced); a disabled item's check mark drawn black where Windows 95 embosses it (PA04, PA08). The
+# batch's console (tty) and Program Manager's icon (Progman) exist only on the reference machine.
+PA01.0 788  # MSPaintApp
+PA01.1 0  # W95T_SHOTS
+PA01.3 3840  # Progman
+PA02.0 0  # #32768
+PA02.1 534  # MSPaintApp
+PA02.2 0  # W95T_SHOTS
+PA02.4 3840  # Progman
+PA03.0 0  # #32768
+PA03.1 612  # MSPaintApp
+PA03.2 0  # W95T_SHOTS
+PA03.4 3840  # Progman
+PA04.0 32  # #32768
+PA04.1 788  # MSPaintApp
+PA04.2 0  # W95T_SHOTS
+PA04.4 3840  # Progman
+PA05.0 0  # #32768
+PA05.1 788  # MSPaintApp
+PA05.2 0  # W95T_SHOTS
+PA05.4 3840  # Progman
+PA06.0 0  # #32768
+PA06.1 788  # MSPaintApp
+PA06.2 0  # W95T_SHOTS
+PA06.4 3840  # Progman
+PA07.0 0  # #32768
+PA07.1 788  # MSPaintApp
+PA07.2 0  # W95T_SHOTS
+PA07.4 3840  # Progman
+PA08.0 32  # #32768
+PA08.1 32  # #32768
+PA08.2 788  # MSPaintApp
+PA08.3 0  # W95T_SHOTS
+PA08.5 3840  # Progman
+PA09.0 0  # #32768
+PA09.1 534  # MSPaintApp
+PA09.2 0  # W95T_SHOTS
+PA09.4 3840  # Progman
+PA10.0 0  # #32770
+PA10.1 788  # MSPaintApp
+PA10.2 0  # W95T_SHOTS
+PA10.4 3840  # Progman
