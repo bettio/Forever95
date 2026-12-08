@@ -6,8 +6,9 @@
 
 /*
  * What raised a virtual-8086 general protection fault (ADR-270): each kind
- * the monitor hands its host, with its length past its prefixes, and the
- * bytes that end too soon.
+ * the monitor hands its host, and each it emulates to keep the interrupt
+ * flag virtual, with its length past its prefixes and its operand size; and
+ * the bytes that end too soon.
  */
 
 #include "host_test.h"
@@ -59,6 +60,23 @@ void test_vm86(void)
     got = decoded(prefixed_int, sizeof(prefixed_int), &complete);
     host_expect("INT 30h prefixed",
                 complete && got.op == Vm86OpInterrupt && got.vector == 0x30 && got.length == 4);
+    static const uint8_t cli[] = {0xFA};
+    static const uint8_t sti[] = {0xFB};
+    static const uint8_t pushfd[] = {0x66, 0x9C};
+    static const uint8_t popf[] = {0x9D};
+    static const uint8_t iretd[] = {0x2E, 0x66, 0xCF};
+
+    got = decoded(cli, sizeof(cli), &complete);
+    host_expect("CLI", complete && got.op == Vm86OpCli && got.length == 1);
+    got = decoded(sti, sizeof(sti), &complete);
+    host_expect("STI", complete && got.op == Vm86OpSti && got.length == 1);
+    got = decoded(pushfd, sizeof(pushfd), &complete);
+    host_expect("PUSHFD", complete && got.op == Vm86OpPushf && got.operand32 && got.length == 2);
+    got = decoded(popf, sizeof(popf), &complete);
+    host_expect("POPF", complete && got.op == Vm86OpPopf && !got.operand32 && got.length == 1);
+    got = decoded(iretd, sizeof(iretd), &complete);
+    host_expect("IRETD prefixed",
+                complete && got.op == Vm86OpIret && got.operand32 && got.length == 3);
     got = decoded(mov, sizeof(mov), &complete);
     host_expect("anything else", complete && got.op == Vm86OpOther);
     got = decoded(int21, 1, &complete);

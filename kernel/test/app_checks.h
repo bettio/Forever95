@@ -164,6 +164,15 @@
 #define APP_V86R_FAULT 0x0020
 #define APP_V86R_PREEMPTED 0x0040
 
+/* vm86.flags (ADR-270): the guest's interrupt flag, kept virtual. */
+#define APP_V86F_PUSHF 0x0001
+#define APP_V86F_POPF 0x0002
+#define APP_V86F_PUSHFD 0x0004
+#define APP_V86F_IRET 0x0008
+#define APP_V86F_KEPT 0x0010
+#define APP_V86F_CLI_SPIN 0x0020
+#define APP_V86F_GIVEN 0x0040
+
 /* k32.seh_unwind, one bit per check the unwind program makes (ADR-247). */
 #define APP_SEHU_ORDER 0x0001
 #define APP_SEHU_RECORD 0x0002

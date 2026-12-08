@@ -26,7 +26,13 @@ typedef enum
     Vm86OpInterrupt,
     Vm86OpHalt,
     /* IN, OUT, INS or OUTS of a port the TSS's map refuses, which is every one. */
-    Vm86OpPort
+    Vm86OpPort,
+    /* What IOPL 0 refuses so that the monitor keeps the interrupt flag virtual. */
+    Vm86OpCli,
+    Vm86OpSti,
+    Vm86OpPushf,
+    Vm86OpPopf,
+    Vm86OpIret
 } vm86_op_t;
 
 typedef struct
@@ -39,6 +45,8 @@ typedef struct
     /* The port, when the instruction names it rather than taking DX's. */
     uint16_t port;
     bool port_in_dx;
+    /* An operand-size prefix: PUSHFD, POPFD or IRETD. */
+    bool operand32;
 } Vm86Instruction;
 
 /**

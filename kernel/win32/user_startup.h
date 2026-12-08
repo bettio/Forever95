@@ -500,7 +500,8 @@ extern "C" {
  * with no low megabyte or a run already going; a software interrupt, its
  * vector given and IP past it; a port, its number in the address and IP at
  * the instruction; HLT, IP past it; or any other fault, as it was raised, a
- * page fault's address given.
+ * page fault's address given. EFLAGS' IF is the guest's own, which the
+ * monitor keeps: CLI, STI, PUSHF, POPF and IRET never reach the host.
  */
 #define SYSCALL_VM86_RUN 0xF02B
 #define VM86_EVENT_NOT_RUN 0U

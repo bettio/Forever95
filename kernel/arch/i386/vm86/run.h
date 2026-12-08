@@ -27,9 +27,10 @@ typedef struct Vm86Run Vm86Run;
 uint32_t vm86_run_serve(uint32_t block_address);
 
 /**
- * @brief Take a fault raised in virtual-8086 mode: end the run with its event
+ * @brief Take a fault raised in virtual-8086 mode
  *
- * Never returns: the run's call does, with the event.
+ * Returns once it has emulated what keeps the interrupt flag virtual; for
+ * anything else the run's call returns instead, with the event.
  */
 void vm86_fault(TrapFrame *frame, uint32_t cr2);
 

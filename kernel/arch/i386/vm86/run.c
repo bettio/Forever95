@@ -34,6 +34,8 @@ struct Vm86Run
 {
     uint32_t block_address;
     const Vm86Low *low;
+    /* The guest's interrupt flag: the real one stays on. */
+    bool interrupts;
 };
 
 /*
@@ -46,11 +48,16 @@ struct Vm86Run
 #define EFLAGS_ALWAYS_ONE 0x2U
 #define GENERAL_PROTECTION 13U
 #define OFFSET_MASK 0xFFFFU
+#define EFLAGS_IOPL 0x3000U
+#define EFLAGS_RESUME 0x10000U
+
+/* What ends no run: the monitor did the instruction itself. */
+#define EMULATED 0xFFFFFFFFU
 
 uint32_t vm86_run_serve(uint32_t block_address)
 {
     Thread *thread = thread_current();
-    Vm86Run run = {block_address, process_vm86_low(process_current())};
+    Vm86Run run = {block_address, process_vm86_low(process_current()), false};
     Vm86Block block;
     TrapFrameV86 entry;
     uint32_t event = VM86_EVENT_NOT_RUN;
@@ -59,6 +66,7 @@ uint32_t vm86_run_serve(uint32_t block_address)
         !process_copy_in(&block, (const void *) (uintptr_t) block_address, sizeof(block))) {
         return VM86_EVENT_NOT_RUN;
     }
+    run.interrupts = (block.eflags & EFLAGS_INTERRUPTS) != 0;
 
     /* The protected-mode selectors stay null: the IRET takes the guest's from past them. */
     memset(&entry, 0, sizeof(entry));
@@ -103,13 +111,123 @@ static uint32_t read_low(const Vm86Low *low, uint32_t linear, uint8_t *out, uint
     return got;
 }
 
+/* The guest's stack at SP, inside the megabyte, or NULL. */
+static uint8_t *stack_at(const Vm86Run *run, const TrapFrame *frame, uint32_t sp, uint32_t size)
+{
+    uint32_t linear = ((frame->user_ss & OFFSET_MASK) << 4) + (sp & OFFSET_MASK);
+
+    if (linear + size > VM86_LOW_SIZE) {
+        return NULL;
+    }
+
+    return (uint8_t *) phys_to_virt(run->low->memory.base) + linear;
+}
+
+static bool push(const Vm86Run *run, const TrapFrame *frame, uint32_t *sp, uint32_t value,
+                 uint32_t size)
+{
+    uint32_t below = (*sp - size) & OFFSET_MASK;
+    uint8_t *at = stack_at(run, frame, below, size);
+
+    if (at == NULL) {
+        return false;
+    }
+    memcpy(at, &value, size);
+    *sp = below;
+
+    return true;
+}
+
+static bool pop(const Vm86Run *run, const TrapFrame *frame, uint32_t *sp, uint32_t *value,
+                uint32_t size)
+{
+    const uint8_t *at = stack_at(run, frame, *sp, size);
+
+    if (at == NULL) {
+        return false;
+    }
+    *value = 0;
+    memcpy(value, at, size);
+    *sp = (*sp + size) & OFFSET_MASK;
+
+    return true;
+}
+
 /*
- * With IOPL 0, INT n, HLT and every port the TSS's map refuses arrive as
- * #GP(0): what the instruction was decides the event, and IP goes past it
- * where the host has nothing to emulate. Any other fault is the host's as
- * it was raised.
+ * What PUSHF shows: the guest's own interrupt flag, no VM or RF, and IOPL 3,
+ * so that a program that tests IOPL finds it may use CLI and STI
+ * (PROVISIONAL: B8 measures a DOS program's PUSHF on Windows 95).
  */
-static uint32_t event_of(const Vm86Run *run, TrapFrame *frame, Vm86Block *block, uint32_t cr2)
+static uint32_t shown_flags(const Vm86Run *run, uint32_t eflags)
+{
+    uint32_t flags =
+        (eflags & ~(EFLAGS_INTERRUPTS | TRAP_FRAME_EFLAGS_VM | EFLAGS_RESUME)) | EFLAGS_IOPL;
+
+    return run->interrupts ? flags | EFLAGS_INTERRUPTS : flags;
+}
+
+static void take_flags(Vm86Run *run, TrapFrame *frame, uint32_t flags)
+{
+    run->interrupts = (flags & EFLAGS_INTERRUPTS) != 0;
+    frame->eflags = (frame->eflags & ~EFLAGS_GUEST) | (flags & EFLAGS_GUEST);
+}
+
+/*
+ * CLI, STI, PUSHF, POPF and IRET, done here against the guest's stack, the
+ * interrupt flag the guest's own; false, and nothing changed, for a stack
+ * outside the megabyte.
+ */
+static bool emulate(Vm86Run *run, TrapFrame *frame, const Vm86Instruction *instruction)
+{
+    uint32_t size = instruction->operand32 ? 4U : 2U;
+    uint32_t sp = frame->user_esp & OFFSET_MASK;
+    uint32_t ip = (frame->eip + instruction->length) & OFFSET_MASK;
+    uint32_t cs = frame->cs;
+    uint32_t flags = 0;
+    bool done;
+
+    switch (instruction->op) {
+    case Vm86OpCli:
+    case Vm86OpSti:
+        run->interrupts = instruction->op == Vm86OpSti;
+        done = true;
+        break;
+    case Vm86OpPushf:
+        done = push(run, frame, &sp, shown_flags(run, frame->eflags), size);
+        break;
+    case Vm86OpPopf:
+        done = pop(run, frame, &sp, &flags, size);
+        if (done) {
+            take_flags(run, frame, flags);
+        }
+        break;
+    case Vm86OpIret:
+        done = pop(run, frame, &sp, &ip, size) && pop(run, frame, &sp, &cs, size) &&
+               pop(run, frame, &sp, &flags, size);
+        if (done) {
+            take_flags(run, frame, flags);
+        }
+        break;
+    default:
+        done = false;
+        break;
+    }
+    if (done) {
+        frame->eip = ip & OFFSET_MASK;
+        frame->cs = cs & OFFSET_MASK;
+        frame->user_esp = (frame->user_esp & ~OFFSET_MASK) | sp;
+    }
+
+    return done;
+}
+
+/*
+ * With IOPL 0, INT n, HLT, every port the TSS's map refuses, and what would
+ * touch the interrupt flag arrive as #GP(0): what the instruction was decides
+ * the event, and IP goes past it where the host has nothing to emulate; the
+ * flag's are done here. Any other fault is the host's as it was raised.
+ */
+static uint32_t event_of(Vm86Run *run, TrapFrame *frame, Vm86Block *block, uint32_t cr2)
 {
     uint8_t bytes[VM86_INSTRUCTION_MAX];
     Vm86Instruction instruction;
@@ -125,6 +243,12 @@ static uint32_t event_of(const Vm86Run *run, TrapFrame *frame, Vm86Block *block,
     }
 
     switch (instruction.op) {
+    case Vm86OpCli:
+    case Vm86OpSti:
+    case Vm86OpPushf:
+    case Vm86OpPopf:
+    case Vm86OpIret:
+        return emulate(run, frame, &instruction) ? EMULATED : VM86_EVENT_FAULT;
     case Vm86OpInterrupt:
         block->vector = instruction.vector;
         frame->eip = (frame->eip + instruction.length) & OFFSET_MASK;
@@ -152,6 +276,10 @@ void vm86_fault(TrapFrame *frame, uint32_t cr2)
 
     uint32_t event = event_of(thread->vm86_run, frame, &block, cr2);
 
+    if (event == EMULATED) {
+        return;
+    }
+
     block.eax = frame->eax;
     block.ebx = frame->ebx;
     block.ecx = frame->ecx;
@@ -161,7 +289,8 @@ void vm86_fault(TrapFrame *frame, uint32_t cr2)
     block.ebp = frame->ebp;
     block.esp = frame->user_esp & OFFSET_MASK;
     block.eip = frame->eip;
-    block.eflags = frame->eflags & ~TRAP_FRAME_EFLAGS_VM;
+    block.eflags = (frame->eflags & ~(TRAP_FRAME_EFLAGS_VM | EFLAGS_INTERRUPTS)) |
+                   (thread->vm86_run->interrupts ? EFLAGS_INTERRUPTS : 0);
     block.cs = (uint16_t) frame->cs;
     block.ss = (uint16_t) frame->user_ss;
     block.ds = (uint16_t) v86->v86_ds;

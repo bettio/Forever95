@@ -101,7 +101,8 @@ void idt_set_user_fault_handler(idt_user_fault_handler_t handler);
 /**
  * @brief Name the virtual-8086 monitor, which takes every fault raised in that mode (ADR-270)
  *
- * It never returns: the run that entered the mode returns instead.
+ * It returns once it has emulated the instruction in the frame; otherwise the
+ * run that entered the mode returns instead.
  */
 void idt_set_v86_fault_handler(idt_user_fault_handler_t handler);
 #endif

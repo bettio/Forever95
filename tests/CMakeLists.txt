@@ -19847,6 +19847,40 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    # ADR-270: the guest's interrupt flag, kept virtual by the monitor: CLI,
+    # STI, PUSHF, POPF, PUSHFD and IRET emulated with what the guest pushed and
+    # popped, IOPL shown as 3 (PROVISIONAL), the flag given in the block and
+    # taken from it, and a spin after CLI still preempted.
+    forever95_build_pe_fixture(
+        NAME app_vm86_flags
+        SOURCE app_vm86_flags.c
+        DEF kernel32_vm86_flags.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_VM86_FLAGS_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME vm86.flags
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_VM86_FLAGS_FIXTURE}"
+        LABELS "win32;thread"
+        EXPECT
+            "APP: entered"
+            "CHECK: pushf PASS"
+            "CHECK: popf PASS"
+            "CHECK: pushfd PASS"
+            "CHECK: iret PASS"
+            "CHECK: kept PASS"
+            "CHECK: cli_spin PASS"
+            "CHECK: given PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: timer_kernel_ticks PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "USER_EXCEPTION:"
+            "APP: fault"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     # ADR-269: no DOSHOST.EXE anywhere, so a DOS program answers 193 as before.
     forever95_add_qemu_test(
         NAME k32.foreign_no_host

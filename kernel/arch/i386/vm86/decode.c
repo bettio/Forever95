@@ -37,8 +37,10 @@ bool vm86_decode(const uint8_t *bytes, uint32_t available, Vm86Instruction *out)
     out->vector = 0;
     out->port = 0;
     out->port_in_dx = false;
+    out->operand32 = false;
 
     while (at < available && at < VM86_INSTRUCTION_MAX && is_prefix(bytes[at])) {
+        out->operand32 = out->operand32 || bytes[at] == 0x66;
         at++;
     }
     if (at >= available || at >= VM86_INSTRUCTION_MAX) {
@@ -68,6 +70,21 @@ bool vm86_decode(const uint8_t *bytes, uint32_t available, Vm86Instruction *out)
         break;
     case 0xF4:
         out->op = Vm86OpHalt;
+        break;
+    case 0xFA:
+        out->op = Vm86OpCli;
+        break;
+    case 0xFB:
+        out->op = Vm86OpSti;
+        break;
+    case 0x9C:
+        out->op = Vm86OpPushf;
+        break;
+    case 0x9D:
+        out->op = Vm86OpPopf;
+        break;
+    case 0xCF:
+        out->op = Vm86OpIret;
         break;
     case 0xE4:
     case 0xE5:
