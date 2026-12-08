@@ -177,6 +177,61 @@ static bool image_name(const BootObject *program, char *name, size_t name_size)
     return boot_object_file_name(program, name, name_size);
 }
 
+/* Where the boot's modules are, as their processes show their paths. */
+#define CATALOG_DIRECTORY "C:\\"
+
+/*
+ * The DOS host for a program of the boot's modules that is a DOS one, and
+ * what it is; NULL for any other, or with no host there (ADR-269). The boot's
+ * own program is named APP.EXE whatever its file was called, so one with no
+ * MZ counts as a .COM, but only where a host could run it (PROVISIONAL).
+ */
+static const BootObject *dos_host_of(const BootObjectCatalog *catalog, const BootObject *program,
+                                     pe_file_kind_t *kind_out)
+{
+    char name[BOOT_MODULE_NAME_SIZE];
+    const BootObject *host = catalog != NULL ? boot_objects_find(catalog, VM_HOST_DOS_NAME) : NULL;
+
+    if (host == NULL || !image_name(program, name, sizeof(name))) {
+        return NULL;
+    }
+
+    pe_file_kind_t kind = pe_classify(boot_object_data(program), program->bytes.size, name);
+
+    if (kind == PeFileOther && (program->flags & BOOT_OBJECT_APPLICATION) != 0) {
+        kind = PeFileCom;
+    }
+    if (kind != PeFileDos && kind != PeFileCom) {
+        return NULL;
+    }
+    *kind_out = kind;
+
+    return host;
+}
+
+const BootObject *process_spawn_dos_host(const BootObject *program, pe_file_kind_t *kind_out)
+{
+    return dos_host_of(library_catalog, program, kind_out);
+}
+
+bool process_spawn_program_path(const BootObject *program, char *out, size_t out_size)
+{
+    char name[BOOT_MODULE_NAME_SIZE];
+    size_t length;
+
+    if (!image_name(program, name, sizeof(name))) {
+        return false;
+    }
+    length = strlen(name);
+    if (sizeof(CATALOG_DIRECTORY) + length > out_size) {
+        return false;
+    }
+    memcpy(out, CATALOG_DIRECTORY, sizeof(CATALOG_DIRECTORY) - 1U);
+    memcpy(out + sizeof(CATALOG_DIRECTORY) - 1U, name, length + 1U);
+
+    return true;
+}
+
 /* A program from a drive goes by its file's name, with no module arguments. */
 static bool drive_name(const char *path, char *name, size_t name_size)
 {
@@ -319,6 +374,12 @@ static process_spawn_error_t spawn_boot(const BootObjectCatalog *catalog, PhysAl
                                         pe_error_t *load_error_out)
 {
     Win32Process *process;
+    pe_file_kind_t kind = PeFileOther;
+    /*
+     * A DOS program is named and started as itself, its arguments with it,
+     * and runs the DOS host's image, which finds the program in its arena.
+     */
+    const BootObject *host = dos_host_of(catalog, program, &kind);
 
     process_spawn_error_t error = process_spawn_empty(catalog, allocator, program, &process);
     if (error != ProcessSpawnOk) {
@@ -334,10 +395,15 @@ static process_spawn_error_t spawn_boot(const BootObjectCatalog *catalog, PhysAl
      * What stopped the load is recorded in the process, the failing DLL's
      * name included, so it is left to the caller to read before reaping.
      */
-    *load_error_out = process_load_executable(process, program);
+    *load_error_out = process_load_executable(process, host != NULL ? host : program);
     if (*load_error_out != PeOk) {
         *process_out = process;
         return ProcessSpawnLoadFailed;
+    }
+    if (host != NULL && !vm_host_give_program(process_address_space_of(process), program->bytes,
+                                              kind, process_vm_host_program(process))) {
+        process_reap(process);
+        return ProcessSpawnNoMemory;
     }
 
     thread_error_t (*create_thread)(Win32Process *) =
@@ -552,7 +618,9 @@ static process_spawn_error_t build_child(const ProcessChildRequest *request,
      * program as WINOA386.MOD).
      */
     if (request->foreign != NULL) {
-        loaded(request->foreign->path);
+        if (request->foreign->on_drive) {
+            loaded(request->foreign->path);
+        }
         process_env_set_image_path(process_env_of(child), request->foreign->path);
         if (!vm_host_give_program(process_address_space_of(child), request->foreign->bytes,
                                   request->foreign->kind, process_vm_host_program(child))) {

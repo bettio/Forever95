@@ -134,6 +134,8 @@ typedef struct
     PhysRange bytes;
     /* Its full path: the process's own, as Toolhelp and its console show it. */
     const char *path;
+    /* Read from a drive, which its LOADED line says, rather than one of the boot's modules. */
+    bool on_drive;
 } ProcessForeign;
 
 /* What a program asks for when it starts another (CreateProcessA, WinExec). */
@@ -191,6 +193,17 @@ const BootObject *process_spawn_find_program(const char *name);
  *        ProcessSpawnLoadFailed; nothing is left of the child then
  * @return ProcessSpawnOk, or why there is no child
  */
+/**
+ * @brief The DOS host for a program of the boot's modules that is a DOS one (ADR-269)
+ *
+ * @param[out] kind_out What the program is, when there is a host for it
+ * @return The host's module, or NULL for any other program, or with no host
+ */
+const BootObject *process_spawn_dos_host(const BootObject *program, pe_file_kind_t *kind_out);
+
+/** @brief A program of the boot's modules' path, as its process shows it */
+bool process_spawn_program_path(const BootObject *program, char *out, size_t out_size);
+
 process_spawn_error_t process_spawn_child(const ProcessChildRequest *request,
                                           Win32Process **child_out, pe_error_t *load_error_out);
 

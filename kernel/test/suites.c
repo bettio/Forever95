@@ -302,6 +302,7 @@
 #define K32_FOREIGN_LIBRARY_SUITE "k32.foreign_library"
 #define K32_FOREIGN_DRIVE_SUITE "k32.foreign_drive"
 #define K32_FOREIGN_NO_HOST_SUITE "k32.foreign_no_host"
+#define K32_FOREIGN_CATALOG_SUITE "k32.foreign_catalog"
 #define K32_DISK_PROGRAMS_SUITE "k32.disk_programs"
 #define FS_UNMOUNTED_SUITE "fs.unmounted"
 #define FS_REMOUNT_SUITE "fs.remount"
@@ -4217,6 +4218,16 @@ static void run_foreign_no_host_suite(const SuiteContext *context)
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+}
+
+/* ADR-269: a DOS program of the boot's modules runs in the DOS host too, with no drive. */
+static void run_foreign_catalog_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"catalog", APP_FDRV_CATALOG},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
 }
 
 static void run_mapping_file_suite(const SuiteContext *context)
@@ -11722,6 +11733,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_foreign_drive_suite(context);
     } else if (strcmp(name, K32_FOREIGN_NO_HOST_SUITE) == 0) {
         run_foreign_no_host_suite(context);
+    } else if (strcmp(name, K32_FOREIGN_CATALOG_SUITE) == 0) {
+        run_foreign_catalog_suite(context);
     } else if (strcmp(name, K32_DISK_PROGRAMS_SUITE) == 0) {
         run_disk_programs_suite(context);
     } else if (strcmp(name, FS_IDE_FALLBACK_SUITE) == 0) {

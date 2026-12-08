@@ -143,6 +143,7 @@
 #define APP_FDRV_LE 0x0004
 #define APP_FDRV_SEEN 0x0008
 #define APP_FDRV_NO_HOST 0x0010
+#define APP_FDRV_CATALOG 0x0020
 
 /* k32.seh_unwind, one bit per check the unwind program makes (ADR-247). */
 #define APP_SEHU_ORDER 0x0001

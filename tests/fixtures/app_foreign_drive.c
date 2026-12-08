@@ -11,8 +11,9 @@
  * While each runs, Toolhelp shows its program's path and its file can be
  * opened for writing, since nothing holds it; then the host's own checks come
  * back in its exit code. With NO_HOST there is no DOSHOST.EXE anywhere, and
- * the start answers 193 as before. Each check is a bit of the exit code
- * (ADR-029).
+ * the start answers 193 as before. With CATALOG the .COM is one of the boot's
+ * modules, with no drive: the host has no file to compare its program with.
+ * Each check is a bit of the exit code (ADR-029).
  */
 
 #include "app_checks.h"
@@ -104,6 +105,7 @@ __declspec(dllimport) int __stdcall Process32Next(void *hSnapshot, PROCESSENTRY3
 
 /* The host's checks, all passed, and the kinds 0xF029 answers. */
 #define HOST_ALL 0x3FUL
+#define HOST_BYTES 0x02UL
 #define KIND_DOS 1UL
 #define KIND_COM 2UL
 
@@ -152,6 +154,7 @@ static int listed(unsigned long pid, const char *program)
     return found;
 }
 
+#ifndef CATALOG
 static int writable(const char *program)
 {
     void *file = CreateFileA(program, GENERIC_WRITE, 0, 0, OPEN_EXISTING, 0, 0);
@@ -163,6 +166,7 @@ static int writable(const char *program)
 
     return 1;
 }
+#endif
 
 /* The host's exit code, once Toolhelp and the file were looked at while it ran; 0 on any miss. */
 static unsigned long run(void *go, const char *program, int long_tail, int *seen)
@@ -174,7 +178,11 @@ static unsigned long run(void *go, const char *program, int long_tail, int *seen
         *seen = 0;
         return 0;
     }
+#ifdef CATALOG
+    *seen = *seen && listed(information.dwProcessId, program);
+#else
     *seen = *seen && listed(information.dwProcessId, program) && writable(program);
+#endif
     SetEvent(go);
     WaitForSingleObject(information.hProcess, INFINITE);
     GetExitCodeProcess(information.hProcess, &code);
@@ -197,6 +205,15 @@ void mainCRTStartup(void)
         GetLastError() == ERROR_BAD_EXE_FORMAT) {
         checks |= APP_FDRV_NO_HOST;
     }
+#elif defined(CATALOG)
+    int seen = 1;
+    void *go = CreateEventA(0, 1, 0, "FOREIGN_GO");
+
+    if (run(go, "C:\\HELLO.COM", 0, &seen) == ((KIND_COM << 8) | (HOST_ALL & ~HOST_BYTES)) &&
+        seen) {
+        checks |= APP_FDRV_CATALOG;
+    }
+    CloseHandle(go);
 #else
     int seen = 1;
     void *go = CreateEventA(0, 1, 0, "FOREIGN_GO");

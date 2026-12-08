@@ -19594,6 +19594,65 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:"
             "PANIC:")
 
+    # ADR-269: a DOS program of the boot's modules runs in the DOS host as one
+    # on a drive does, shown under its own path; with no drive, the host has
+    # no file to compare its program with.
+    forever95_build_pe_fixture(
+        NAME app_foreign_catalog
+        SOURCE app_foreign_drive.c
+        DEF kernel32_foreign_catalog.def
+        PROFILE minimal
+        DEFINES CATALOG=1
+        OUT_VARIABLE FOREVER95_APP_FOREIGN_CATALOG_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.foreign_catalog
+        APP "${FOREVER95_APP_FOREIGN_CATALOG_FIXTURE}"
+        LIBRARIES "${FOREVER95_DOSHOST_FIXTURE}" "${FOREVER95_FOREIGN_DIR}/HELLO.COM"
+        LABELS "win32;process"
+        EXPECT
+            "APP: entered"
+            "CHECK: catalog PASS"
+            "CHECK: space_destroyed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "LOADED:"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # ADR-269: the runtime kernel boots a .COM, its program named APP.EXE and
+    # with no MZ, in the DOS host beside it: 573 is the host's .COM kind and
+    # every check it can make without the program's file on a drive.
+    forever95_add_runtime_test(
+        NAME run.foreign_com
+        APP "${FOREVER95_FOREIGN_DIR}/HELLO.COM"
+        LIBRARIES "${FOREVER95_DOSHOST_FIXTURE}"
+        LABELS "runtime;process;win32"
+        EXPECT
+            "APP: entered"
+            "RUN: exited"
+            "APP_EXIT: 573"
+            "RUN: done"
+        REJECT
+            "PE_ERROR:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
+    # ADR-269: with no DOS host, the same boot is no program, as before.
+    forever95_add_runtime_test(
+        NAME run.foreign_no_host
+        APP "${FOREVER95_FOREIGN_DIR}/HELLO.COM"
+        LABELS "runtime;process;win32"
+        EXPECT
+            "PE_ERROR: BAD_MZ"
+            "RUN: done"
+        REJECT
+            "APP: entered"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     # ADR-269: no DOSHOST.EXE anywhere, so a DOS program answers 193 as before.
     forever95_add_qemu_test(
         NAME k32.foreign_no_host

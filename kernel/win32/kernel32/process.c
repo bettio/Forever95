@@ -592,6 +592,21 @@ static DWORD start_child(const SpawnArguments *arguments, const Located *located
     ProcessForeign foreign;
     const BootObject *program = located->program;
     bool hosted = false;
+    char catalog_path[FILE_PATH_MAX];
+
+    /* A DOS program of the boot's modules runs in the DOS host as one from a drive does. */
+    if (located->program != NULL) {
+        const BootObject *host = process_spawn_dos_host(located->program, &foreign.kind);
+
+        if (host != NULL &&
+            process_spawn_program_path(located->program, catalog_path, sizeof(catalog_path))) {
+            foreign.bytes = located->program->bytes;
+            foreign.path = catalog_path;
+            foreign.on_drive = false;
+            program = host;
+            hosted = true;
+        }
+    }
 
     if (located->program == NULL) {
         char path_list[FILE_PATH_MAX];
@@ -610,6 +625,7 @@ static DWORD start_child(const SpawnArguments *arguments, const Located *located
             foreign.kind = set->files[0].kind;
             foreign.bytes = set->files[0].bytes;
             foreign.path = set->files[0].path;
+            foreign.on_drive = true;
             hosted = true;
         } else if (error == ERROR_SUCCESS) {
             LoadPlaces places = {
