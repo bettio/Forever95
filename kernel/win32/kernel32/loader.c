@@ -245,6 +245,9 @@ DWORD k32_load_error(pe_error_t error)
         return ERROR_PROC_NOT_FOUND;
     case PeDllInitFailed:
         return ERROR_DLL_INIT_FAILED;
+    case PeSixteenBit:
+        /* LoadLibraryA of an NE library or program (W1 Q101CH32); as data it is 11. */
+        return ERROR_GEN_FAILURE;
     case PeOutOfMemory:
     case PePreferredBaseUnavailable:
     case PeTooManyImportDlls:
@@ -267,7 +270,7 @@ DWORD k32_load_error(pe_error_t error)
  * deep.
  */
 __attribute__((noinline)) static DWORD library_from_drive(const char *name, const char *canonical,
-                                                          LoadSet **set_out,
+                                                          bool as_data, LoadSet **set_out,
                                                           ProcessDriveFiles *drive,
                                                           uint32_t *same_out)
 {
@@ -302,6 +305,9 @@ __attribute__((noinline)) static DWORD library_from_drive(const char *name, cons
         return error;
     }
     error = load_set_library(*set_out, full, canonical);
+    if (as_data && (*set_out)->count > 0 && (*set_out)->files[0].kind == PeFileNe) {
+        error = ERROR_BAD_FORMAT;
+    }
     if (error == ERROR_SUCCESS) {
         LoadPlaces places = {process_env_module_path(process_env()), process_current_directory(),
                              has_path ? path : NULL, process_modules()};
@@ -321,7 +327,8 @@ __attribute__((noinline)) static DWORD library_from_drive(const char *name, cons
 /*
  * LoadLibraryA's work, and LoadLibraryExA's: as data, the module is mapped
  * for its resources alone and its handle is odd, its base plus one, which
- * FindResourceA takes and LoadMenuA does not (Q82RISK datafile).
+ * FindResourceA takes and LoadMenuA does not (Q82RISK datafile). A 16-bit
+ * module answers 31, and 11 as data (W1 Q101CH32).
  */
 static DWORD load_library(const char *lpLibFileName, bool as_data)
 {
@@ -357,7 +364,8 @@ static DWORD load_library(const char *lpLibFileName, bool as_data)
     LoadSet *set = NULL;
     ProcessDriveFiles drive;
     uint32_t same = 0;
-    DWORD read = named ? library_from_drive(name, canonical, &set, &drive, &same) : ERROR_SUCCESS;
+    DWORD read =
+        named ? library_from_drive(name, canonical, as_data, &set, &drive, &same) : ERROR_SUCCESS;
 
     if (read != ERROR_SUCCESS) {
         thread_set_last_error(read);
@@ -387,7 +395,8 @@ static DWORD load_library(const char *lpLibFileName, bool as_data)
     }
 
     if (error != PeOk) {
-        thread_set_last_error(k32_load_error(error));
+        thread_set_last_error(as_data && error == PeSixteenBit ? ERROR_BAD_FORMAT
+                                                               : k32_load_error(error));
 
         return 0;
     }

@@ -13,6 +13,7 @@ extern "C" {
 
 #include "kernel32.h"
 
+#include "classify.h"
 #include "file_object.h"
 #include "file_path.h"
 #include "modules.h"
@@ -42,6 +43,8 @@ typedef struct
     uint32_t size;
     /* Its open, read and shared for reading, which the child keeps while it runs. */
     FileObject *hold;
+    /* What the file is to the loader, once read (ADR-269). */
+    pe_file_kind_t kind;
 } LoadFile;
 
 typedef struct LoadSet

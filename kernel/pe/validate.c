@@ -6,6 +6,7 @@
 
 #include "format.h"
 
+#include "classify.h"
 #include "libk.h"
 
 /*
@@ -68,6 +69,11 @@ static pe_error_t read_dos_header(const uint8_t *file, uint32_t file_size, PeHea
 
     if (pe_offset < PE_DOS_HEADER_SIZE) {
         return PeBadPeSignature;
+    }
+
+    /* A 16-bit Windows module is refused as one, since LoadLibraryA answers it apart (ADR-269). */
+    if (pe_classify(file, file_size, NULL) == PeFileNe) {
+        return PeSixteenBit;
     }
 
     uint32_t signature;
@@ -432,6 +438,8 @@ const char *pe_error_text(pe_error_t error)
         return "NOT_DLL";
     case PeNotExecutable:
         return "NOT_EXECUTABLE";
+    case PeSixteenBit:
+        return "SIXTEEN_BIT";
     }
 
     return "UNKNOWN";

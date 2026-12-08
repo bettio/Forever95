@@ -129,6 +129,7 @@ static const Suite suites[] = {
     {"ps2_mouse", test_ps2_mouse},
     {"trap_frame", test_trap_frame},
     {"ldt_check", test_ldt_check},
+    {"executable", test_executable},
 };
 /* clang-format on */
 

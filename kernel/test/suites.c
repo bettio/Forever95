@@ -299,6 +299,7 @@
 #define COMPONENT_VOLUME_FULL_SUITE "component.volume_full"
 #define FS_MOUNT_SUITE "fs.mount"
 #define K32_MAPPING_FILE_SUITE "k32.mapping_file"
+#define K32_FOREIGN_LIBRARY_SUITE "k32.foreign_library"
 #define K32_DISK_PROGRAMS_SUITE "k32.disk_programs"
 #define FS_UNMOUNTED_SUITE "fs.unmounted"
 #define FS_REMOUNT_SUITE "fs.remount"
@@ -4172,6 +4173,23 @@ static void run_fs_mount_suite(const SuiteContext *context, uint32_t components)
  * fs.mount: once the program and its child have ended, every mapping, view
  * and file they held is given back.
  */
+static void run_mapping_file_suite(const SuiteContext *context);
+
+/*
+ * ADR-269: LoadLibraryA of a 16-bit module, from C: and from the boot's
+ * modules, answers as Windows 95's (W1 Q101CH32); a DOS program as before.
+ */
+static void run_foreign_library_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"ne_library", APP_FLIB_NE_LIBRARY}, {"ne_library_data", APP_FLIB_NE_LIBRARY_DATA},
+        {"ne_program", APP_FLIB_NE_PROGRAM}, {"dos_program", APP_FLIB_DOS_PROGRAM},
+        {"catalog", APP_FLIB_CATALOG},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+}
+
 static void run_mapping_file_suite(const SuiteContext *context)
 {
     static const AppCheck mapfile_checks[] = {
@@ -11669,6 +11687,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_fs_mount_suite(context, 2);
     } else if (strcmp(name, K32_MAPPING_FILE_SUITE) == 0) {
         run_mapping_file_suite(context);
+    } else if (strcmp(name, K32_FOREIGN_LIBRARY_SUITE) == 0) {
+        run_foreign_library_suite(context);
     } else if (strcmp(name, K32_DISK_PROGRAMS_SUITE) == 0) {
         run_disk_programs_suite(context);
     } else if (strcmp(name, FS_IDE_FALLBACK_SUITE) == 0) {

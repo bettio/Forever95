@@ -165,6 +165,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/mm/vm.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/user_access.c"
         "${CMAKE_SOURCE_DIR}/kernel/pe/validate.c"
+        "${CMAKE_SOURCE_DIR}/kernel/pe/classify.c"
         "${CMAKE_SOURCE_DIR}/kernel/pe/imports.c"
         "${CMAKE_SOURCE_DIR}/kernel/pe/map.c"
         "${CMAKE_SOURCE_DIR}/kernel/pe/reloc.c"
@@ -328,9 +329,10 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_trap_frame.c"
         "${CMAKE_SOURCE_DIR}/kernel/arch/i386/ldt_check.c"
-        "${CMAKE_SOURCE_DIR}/tests/host/test_ldt_check.c")
+        "${CMAKE_SOURCE_DIR}/tests/host/test_ldt_check.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_executable.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -886,6 +888,19 @@ add_test(NAME tools.foreign_files
 set_tests_properties(tools.foreign_files PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "foreign_files: PASS")
+
+# The same files on a C: of their own, in C:\FOREIGN.
+set(foreign_manifest "dir FOREIGN\n")
+foreach(name IN LISTS FOREVER95_FOREIGN_NAMES)
+    string(APPEND foreign_manifest "file FOREIGN\\${name} ${FOREVER95_FOREIGN_DIR}/${name}\n")
+endforeach()
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/foreign.txt" CONTENT "${foreign_manifest}"
+    @ONLY)
+forever95_build_disk(
+    NAME foreign
+    MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/foreign.txt"
+    FILES ${foreign_outputs}
+    OUT_VARIABLE FOREVER95_DISK_FOREIGN)
 
 # The PE suites need a real Windows executable, which needs a clang that can
 # target windows-gnu and a linker with the i386pe emulation. Where those are
@@ -19475,6 +19490,49 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "LOADED: C:\\USE\\DISKUSE.DLL"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # ADR-269: LoadLibraryA of a 16-bit module answers as Windows 95's does
+    # (W1 Q101CH32), an NE library or program 31 and an NE library as data 11,
+    # from C: and from the boot's modules alike; a DOS program stays 193.
+    forever95_build_pe_fixture(
+        NAME app_foreign_library
+        SOURCE app_foreign_library.c
+        DEF kernel32_foreign_library.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_FOREIGN_LIBRARY_FIXTURE)
+
+    # The NE library again, under a name C: does not hold, for the boot's modules.
+    add_custom_command(
+        OUTPUT "${FOREVER95_FOREIGN_DIR}/NEBOOT.DLL"
+        COMMAND ${CMAKE_COMMAND} -E copy "${FOREVER95_FOREIGN_DIR}/NEDLL.DLL"
+                "${FOREVER95_FOREIGN_DIR}/NEBOOT.DLL"
+        DEPENDS "${FOREVER95_FOREIGN_DIR}/NEDLL.DLL"
+        VERBATIM)
+    add_custom_target(foreign_boot_library ALL DEPENDS "${FOREVER95_FOREIGN_DIR}/NEBOOT.DLL")
+
+    forever95_add_qemu_test(
+        NAME k32.foreign_library
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_FOREIGN_LIBRARY_FIXTURE}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_FOREIGN}" "${FOREVER95_FOREIGN_DIR}/NEBOOT.DLL"
+        LABELS "component;win32;dll"
+        EXPECT
+            "COMPONENT: fat ready"
+            "CHECK: volume_offered PASS"
+            "APP: entered"
+            "CHECK: ne_library PASS"
+            "CHECK: ne_library_data PASS"
+            "CHECK: ne_program PASS"
+            "CHECK: dos_program PASS"
+            "CHECK: catalog PASS"
+            "CHECK: space_destroyed PASS"
             "CHECK: volumes_released PASS"
             "TEST_RESULT: PASS"
         REJECT

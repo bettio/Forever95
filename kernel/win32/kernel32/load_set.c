@@ -120,6 +120,8 @@ static DWORD add_file(LoadSet *set, const char *full, const char *canonical, pe_
         return ERROR_GEN_FAILURE;
     }
 
+    file->kind = pe_classify(bytes, file->bytes.size, full);
+
     pe_error_t valid = check ? pe_validate(bytes, file->bytes.size, kind, &set->checked) : PeOk;
 
     if (valid != PeOk) {

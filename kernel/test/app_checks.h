@@ -130,6 +130,13 @@
 #define APP_LDTF_FIELD 0x0020
 #define APP_LDTF_GATE 0x0040
 
+/* k32.foreign_library (ADR-269): LoadLibraryA of 16-bit and DOS modules. */
+#define APP_FLIB_NE_LIBRARY 0x0001
+#define APP_FLIB_NE_LIBRARY_DATA 0x0002
+#define APP_FLIB_NE_PROGRAM 0x0004
+#define APP_FLIB_DOS_PROGRAM 0x0008
+#define APP_FLIB_CATALOG 0x0010
+
 /* k32.seh_unwind, one bit per check the unwind program makes (ADR-247). */
 #define APP_SEHU_ORDER 0x0001
 #define APP_SEHU_RECORD 0x0002

@@ -333,7 +333,8 @@ typedef enum
     PeForwardedExport,
     PeDllInitFailed,
     PeNotDll,
-    PeNotExecutable
+    PeNotExecutable,
+    PeSixteenBit
 } pe_error_t;
 
 /*
