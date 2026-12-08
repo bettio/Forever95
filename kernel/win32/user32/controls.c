@@ -628,7 +628,13 @@ static void draw_check(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     }
 
     int32_t label_x = window->client.left + CHECK_MARK_SIZE + CHECK_LABEL_GAP;
-    int32_t label_y = window->client.top + (height - font_height) / 2;
+    /*
+     * Centred as if the text were a pixel taller than its font: 13-pixel text
+     * starts on the first row of a button 15 high and on the second of one 16
+     * high (run 12's PA13 and PA11, Paint's Flip and Rotate and Attributes
+     * boxes; PROVISIONAL at other heights).
+     */
+    int32_t label_y = window->client.top + (height - font_height - 1) / 2;
     bool focused = (window->control_state & BST_FOCUS) != 0;
     bool disabled = (window->style & WS_DISABLED) != 0;
     RECT label = {label_x - 1, label_y - 1, label_x + label_width(&face, window->title) + 1,

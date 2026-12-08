@@ -10727,6 +10727,7 @@ static const StatusCheck controls_second_checks[] = {
     {"gui_controls_many", APP_GUI_CONTROLS_MANY},
     {"gui_controls_icon_named", APP_GUI_CONTROLS_ICON_NAMED},
     {"gui_controls_page_focus", APP_GUI_CONTROLS_PAGE_FOCUS},
+    {"gui_controls_label_row", APP_GUI_CONTROLS_LABEL_ROW},
 };
 
 #define CONTROLS_SECOND_CHECKS_LEN                                                                 \

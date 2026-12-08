@@ -13476,6 +13476,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_controls_many PASS"
             "CHECK: gui_controls_icon_named PASS"
             "CHECK: gui_controls_page_focus PASS"
+            "CHECK: gui_controls_label_row PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

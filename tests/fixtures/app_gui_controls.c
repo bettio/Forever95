@@ -508,6 +508,60 @@ static unsigned long check_page_focus(void *window)
     return bits;
 }
 
+#define BS_AUTORADIOBUTTON 0x00000009UL
+/* Past a radio button's circle: where its label's letters are. */
+#define LABEL_FROM 18
+
+/* The first row of a window, counted from its top, with a black pixel right of its circle. */
+static int first_ink_row(void *screen, void *radio)
+{
+    RECT place;
+
+    GetWindowRect(radio, &place);
+    for (int y = place.top; y < place.bottom; y++) {
+        for (int x = place.left + LABEL_FROM; x < place.right; x++) {
+            if (GetPixel(screen, x, y) == 0x000000UL) {
+                return y - place.top;
+            }
+        }
+    }
+
+    return -1;
+}
+
+/*
+ * A radio button's label is centred as if its text were a pixel taller than
+ * its font: in a button 16 high it sits a row lower than in one 15 high,
+ * where it starts on the button's first row (Paint's Flip and Rotate box,
+ * run 12's PA13; its Attributes and Stretch and Skew boxes, 16 high, PA11 and
+ * PA15). The rows are compared, not the font's letters.
+ */
+static unsigned long check_label_row(void *window)
+{
+    void *odd = CreateWindowExA(0, "Button", "Ww", WS_CHILD | WS_VISIBLE | BS_AUTORADIOBUTTON, 10,
+                                120, 80, 15, window, 0, GetModuleHandleA(0), 0);
+    void *even = CreateWindowExA(0, "Button", "Ww", WS_CHILD | WS_VISIBLE | BS_AUTORADIOBUTTON,
+                                 100, 120, 80, 16, window, 0, GetModuleHandleA(0), 0);
+    unsigned long bits = 0;
+    void *screen;
+
+    UpdateWindow(window);
+    screen = GetDC(0);
+    if (odd != 0 && even != 0) {
+        int odd_row = first_ink_row(screen, odd);
+        int even_row = first_ink_row(screen, even);
+
+        if (odd_row >= 0 && even_row == odd_row + 1) {
+            bits = APP_GUI_CONTROLS_LABEL_ROW;
+        }
+    }
+    ReleaseDC(0, screen);
+    DestroyWindow(odd);
+    DestroyWindow(even);
+
+    return bits;
+}
+
 #define CARRY_LEFT 300
 #define CARRY_TOP 150
 #define CARRY_WIDTH 200
@@ -741,6 +795,7 @@ void mainCRTStartup(void)
         bits |= check_disabled(window);
         bits |= check_initial_focus(window);
         bits |= check_page_focus(window);
+        bits |= check_label_row(window);
         bits |= check_carry();
         bits |= check_keep();
         DestroyWindow(window);

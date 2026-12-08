@@ -1321,6 +1321,7 @@
 #define APP_GUI_CONTROLS_MANY 0x1000
 #define APP_GUI_CONTROLS_ICON_NAMED 0x2000
 #define APP_GUI_CONTROLS_PAGE_FOCUS 0x4000
+#define APP_GUI_CONTROLS_LABEL_ROW 0x8000
 
 /*
  * The gui.bitmaps test (F1): memory DCs, bitmaps drawn into and blitted, DIB
