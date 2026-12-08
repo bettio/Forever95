@@ -43,6 +43,10 @@
 #include "toolhelp.h"
 #include "tss.h"
 
+#ifdef CONFIG_VM86
+#include "run.h"
+#endif
+
 /* Long enough for a host path on QEMU's direct path plus a few words. */
 #define COMMAND_LINE_SIZE 128
 
@@ -284,6 +288,9 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
     idt_init();
     idt_set_syscall_handler(syscall_dispatch);
     idt_set_user_fault_handler(process_fault);
+#ifdef CONFIG_VM86
+    idt_set_v86_fault_handler(vm86_fault);
+#endif
     idt_set_user_return_handler(process_return_to_user);
     pic_init();
     fpu_init();

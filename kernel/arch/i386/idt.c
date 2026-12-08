@@ -142,6 +142,9 @@ void syscall_stub(void);
 
 static idt_syscall_handler_t syscall_handler;
 static idt_user_fault_handler_t user_fault_handler;
+#ifdef CONFIG_VM86
+static idt_user_fault_handler_t v86_fault_handler;
+#endif
 static idt_user_return_handler_t user_return_handler;
 
 static void set_gate(size_t vector, void (*handler)(void), uint8_t type_and_attributes)
@@ -232,6 +235,14 @@ void exception_handle(TrapFrame *frame)
      * the kernel is never mistaken for a program's (protected-runtime spec
      * section 23, invariant 12).
      */
+#ifdef CONFIG_VM86
+    /* A fault in virtual-8086 mode is the monitor's, never the program's frames' (ADR-270). */
+    if (trap_frame_from_v86(frame) && v86_fault_handler != NULL) {
+        v86_fault_handler(frame, frame->vector == PAGE_FAULT_VECTOR ? cpu_read_cr2() : 0);
+        return;
+    }
+#endif
+
     if (trap_frame_from_user(frame) && user_fault_handler != NULL) {
         user_fault_handler(frame, frame->vector == PAGE_FAULT_VECTOR ? cpu_read_cr2() : 0);
         return;
@@ -269,6 +280,13 @@ void idt_set_user_return_handler(idt_user_return_handler_t handler)
 {
     user_return_handler = handler;
 }
+
+#ifdef CONFIG_VM86
+void idt_set_v86_fault_handler(idt_user_fault_handler_t handler)
+{
+    v86_fault_handler = handler;
+}
+#endif
 
 void idt_set_user_fault_handler(idt_user_fault_handler_t handler)
 {

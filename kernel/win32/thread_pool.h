@@ -204,6 +204,11 @@ typedef struct Thread
     uint32_t fault_record;
     uint32_t fault_code;
 
+#ifdef CONFIG_VM86
+    /* The virtual-8086 run it is in, on that run's kernel stack, or NULL (ADR-270). */
+    struct Vm86Run *vm86_run;
+#endif
+
     /*
      * Its x87 state while it is not running. A thread that has never been
      * switched away from has none yet and starts from FNINIT's (ADR-061).

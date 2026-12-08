@@ -304,6 +304,7 @@
 #define K32_FOREIGN_NO_HOST_SUITE "k32.foreign_no_host"
 #define K32_FOREIGN_CATALOG_SUITE "k32.foreign_catalog"
 #define VM86_LOW_MEMORY_SUITE "vm86.low_memory"
+#define VM86_RUN_SUITE "vm86.run"
 #define GUI_FOREIGN_NE_SUITE "gui.foreign_ne"
 #define K32_DISK_PROGRAMS_SUITE "k32.disk_programs"
 #define FS_UNMOUNTED_SUITE "fs.unmounted"
@@ -4249,6 +4250,24 @@ static void run_vm86_low_memory_suite(const SuiteContext *context)
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+}
+
+/*
+ * ADR-270: real-mode code in virtual-8086 mode. Every tick of the spin landed
+ * in ring 3: one counted for the kernel would mean the mode was taken for it.
+ */
+static void run_vm86_run_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"not_run", APP_V86R_NOT_RUN},     {"registers", APP_V86R_REGISTERS},
+        {"interrupt", APP_V86R_INTERRUPT}, {"port", APP_V86R_PORT},
+        {"halt", APP_V86R_HALT},           {"fault", APP_V86R_FAULT},
+        {"preempted", APP_V86R_PREEMPTED},
+    };
+
+    scheduler_reset_stats();
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+    qemu_test_check("timer_kernel_ticks", scheduler_stats()->kernel_ticks == 0);
 }
 
 /* ADR-269: a DOS program of the boot's modules runs in the DOS host too, with no drive. */
@@ -11768,6 +11787,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_foreign_catalog_suite(context);
     } else if (strcmp(name, VM86_LOW_MEMORY_SUITE) == 0) {
         run_vm86_low_memory_suite(context);
+    } else if (strcmp(name, VM86_RUN_SUITE) == 0) {
+        run_vm86_run_suite(context);
     } else if (strcmp(name, GUI_FOREIGN_NE_SUITE) == 0) {
         run_foreign_ne_suite(context);
     } else if (strcmp(name, K32_DISK_PROGRAMS_SUITE) == 0) {

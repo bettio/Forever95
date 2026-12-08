@@ -330,9 +330,11 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_trap_frame.c"
         "${CMAKE_SOURCE_DIR}/kernel/arch/i386/ldt_check.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_ldt_check.c"
-        "${CMAKE_SOURCE_DIR}/tests/host/test_executable.c")
+        "${CMAKE_SOURCE_DIR}/tests/host/test_executable.c"
+        "${CMAKE_SOURCE_DIR}/kernel/arch/i386/vm86/decode.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_vm86.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -391,6 +393,7 @@ if(FOREVER95_HOST_CC)
                 -I "${CMAKE_SOURCE_DIR}/programs/views"
                 -I "${CMAKE_SOURCE_DIR}/programs/shell"
                 -I "${CMAKE_SOURCE_DIR}/kernel/arch/i386"
+                -I "${CMAKE_SOURCE_DIR}/kernel/arch/i386/vm86"
                 -I "${CMAKE_SOURCE_DIR}/kernel/gfx"
                 -I "${FOREVER95_GENERATED_DIR}"
                 -I "${CMAKE_SOURCE_DIR}/kernel/test"
@@ -19805,6 +19808,41 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: space_destroyed PASS"
             "TEST_RESULT: PASS"
         REJECT
+            "APP: fault"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # ADR-270: real-mode code in virtual-8086 mode until it needs its host:
+    # INT 21h and INT 30h past the instruction, OUT 80h and IN from 3F8h at
+    # it with their ports, HLT, the host's registers in and back, a page
+    # fault at FFFF:0010, and a spin a thread of the host's ends, preempted
+    # like any program with no tick counted for the kernel.
+    forever95_build_pe_fixture(
+        NAME app_vm86_run
+        SOURCE app_vm86_run.c
+        DEF kernel32_vm86_run.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_VM86_RUN_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME vm86.run
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_VM86_RUN_FIXTURE}"
+        LABELS "win32;thread"
+        EXPECT
+            "APP: entered"
+            "CHECK: not_run PASS"
+            "CHECK: registers PASS"
+            "CHECK: interrupt PASS"
+            "CHECK: port PASS"
+            "CHECK: halt PASS"
+            "CHECK: fault PASS"
+            "CHECK: preempted PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: timer_kernel_ticks PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "USER_EXCEPTION:"
             "APP: fault"
             "PANIC:"
             "CPU_EXCEPTION:")

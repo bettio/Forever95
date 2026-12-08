@@ -158,6 +158,11 @@ static bool stack_refused(const TrapFrame *frame, uint32_t *error_code)
 
 void user_frame_check(TrapFrame *frame)
 {
+    /* The IRET loads a virtual-8086 frame's segments as paragraphs, which cannot fault. */
+    if (trap_frame_from_v86(frame)) {
+        return;
+    }
+
     uint32_t *const data[] = {&frame->ds, &frame->es, &frame->fs, &frame->gs};
 
     for (uint32_t index = 0; index < sizeof(data) / sizeof(data[0]); index++) {

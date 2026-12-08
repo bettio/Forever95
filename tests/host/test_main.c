@@ -130,6 +130,7 @@ static const Suite suites[] = {
     {"trap_frame", test_trap_frame},
     {"ldt_check", test_ldt_check},
     {"executable", test_executable},
+    {"vm86", test_vm86},
 };
 /* clang-format on */
 

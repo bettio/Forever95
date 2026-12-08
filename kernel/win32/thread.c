@@ -426,7 +426,7 @@ TrapFrame *thread_set_entry(Thread *thread, uint32_t eip, uint32_t user_esp)
     return frame;
 }
 
-bool thread_call_user(uint32_t eip, uint32_t user_esp, uint32_t *result_out)
+bool thread_enter_user(const TrapFrame *frame, uint32_t frame_size, uint32_t *result_out)
 {
     Thread *thread = current_thread;
 
@@ -447,12 +447,12 @@ bool thread_call_user(uint32_t eip, uint32_t user_esp, uint32_t *result_out)
     }
 
     ThreadUserCall *call = &thread->user_calls[thread->user_call_depth];
-    TrapFrame *frame = (TrapFrame *) (uintptr_t) (kernel_stack - sizeof(TrapFrame));
+    TrapFrame *entry = (TrapFrame *) (uintptr_t) (kernel_stack - frame_size);
     KernelContext enter;
 
-    build_user_frame(frame, eip, user_esp);
+    memcpy(entry, frame, frame_size);
     memset(&enter, 0, sizeof(enter));
-    enter.esp = (uint32_t) (uintptr_t) frame;
+    enter.esp = (uint32_t) (uintptr_t) entry;
     enter.eip = (uint32_t) (uintptr_t) trap_return;
 
     call->entry_stack = kernel_stack;
@@ -465,6 +465,15 @@ bool thread_call_user(uint32_t eip, uint32_t user_esp, uint32_t *result_out)
     *result_out = call->result;
 
     return true;
+}
+
+bool thread_call_user(uint32_t eip, uint32_t user_esp, uint32_t *result_out)
+{
+    TrapFrame frame;
+
+    build_user_frame(&frame, eip, user_esp);
+
+    return thread_enter_user(&frame, sizeof(frame), result_out);
 }
 
 uint32_t thread_entry_stack(void)

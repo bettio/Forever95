@@ -90,11 +90,21 @@ void idt_set_syscall_handler(idt_syscall_handler_t handler);
  *
  * An exception in ring 0 is the kernel's own failure and stays fatal. One
  * raised by a program is that program's, and goes to this handler instead,
- * which must not return (protected-runtime spec section 15).
+ * which returns only once the fault has been handed to the program's own
+ * frames (ADR-265).
  *
  * @param handler Called with the frame and, for a page fault, CR2
  */
 void idt_set_user_fault_handler(idt_user_fault_handler_t handler);
+
+#ifdef CONFIG_VM86
+/**
+ * @brief Name the virtual-8086 monitor, which takes every fault raised in that mode (ADR-270)
+ *
+ * It never returns: the run that entered the mode returns instead.
+ */
+void idt_set_v86_fault_handler(idt_user_fault_handler_t handler);
+#endif
 
 /**
  * @brief Name the function every return to ring 3 goes through

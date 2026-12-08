@@ -490,6 +490,24 @@ extern "C" {
  * it does for a process that has it already, or ERROR_NOT_ENOUGH_MEMORY.
  */
 #define SYSCALL_LOW_MEGABYTE 0xF02A
+
+/*
+ * Real-mode code in virtual-8086 mode until it needs its host (ADR-270).
+ * ECX points at a 64-byte block: the guest's EAX, EBX, ECX, EDX, ESI, EDI,
+ * EBP, ESP, EIP and EFLAGS, then CS, SS, DS, ES, FS and GS as words, then the
+ * vector, error code and address of what ended the run. It comes back with
+ * the registers as the run left them, and EAX with what ended it: nothing,
+ * with no low megabyte or a run already going; a software interrupt, its
+ * vector given and IP past it; a port, its number in the address and IP at
+ * the instruction; HLT, IP past it; or any other fault, as it was raised, a
+ * page fault's address given.
+ */
+#define SYSCALL_VM86_RUN 0xF02B
+#define VM86_EVENT_NOT_RUN 0U
+#define VM86_EVENT_INTERRUPT 1U
+#define VM86_EVENT_PORT 2U
+#define VM86_EVENT_HALT 3U
+#define VM86_EVENT_FAULT 4U
 #define VM_HOST_PROGRAM_DOS 1U
 #define VM_HOST_PROGRAM_COM 2U
 #define VM_HOST_PROGRAM_NE 3U

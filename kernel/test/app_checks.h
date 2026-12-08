@@ -155,6 +155,15 @@
 #define APP_V86L_AGAIN 0x0010
 #define APP_V86L_CHILD 0x0020
 
+/* vm86.run (ADR-270): real-mode code in virtual-8086 mode. */
+#define APP_V86R_NOT_RUN 0x0001
+#define APP_V86R_REGISTERS 0x0002
+#define APP_V86R_INTERRUPT 0x0004
+#define APP_V86R_PORT 0x0008
+#define APP_V86R_HALT 0x0010
+#define APP_V86R_FAULT 0x0020
+#define APP_V86R_PREEMPTED 0x0040
+
 /* k32.seh_unwind, one bit per check the unwind program makes (ADR-247). */
 #define APP_SEHU_ORDER 0x0001
 #define APP_SEHU_RECORD 0x0002

@@ -366,7 +366,10 @@ target_include_directories(forever95_core PUBLIC
 # (ADR-270): a kernel for another processor runs real mode in an emulator.
 target_include_directories(forever95_core PUBLIC kernel/arch/i386/vm86)
 target_compile_definitions(forever95_core PUBLIC CONFIG_VM86=1)
-target_sources(forever95_core PRIVATE kernel/arch/i386/vm86/low.c)
+target_sources(forever95_core PRIVATE
+    kernel/arch/i386/vm86/decode.c
+    kernel/arch/i386/vm86/low.c
+    kernel/arch/i386/vm86/run.c)
 
 # Every build reads the registry's defaults, which are made before the kernel.
 target_include_directories(forever95_core PRIVATE "${FOREVER95_GENERATED_DIR}")

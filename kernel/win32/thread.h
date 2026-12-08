@@ -162,6 +162,14 @@ void thread_set_start(Thread *thread, uint32_t start, uint32_t argument);
  * @param[out] result_out Receives EAX as the program returned it
  * @return false when the thread is already as deep in such calls as it can go
  */
+/**
+ * @brief Run ring 3 from a frame of the caller's until the code it enters returns or is ended
+ *
+ * thread_call_user's way in, for any frame: a flat one, or a virtual-8086
+ * one with the guest's segments after it (ADR-270).
+ */
+bool thread_enter_user(const TrapFrame *frame, uint32_t frame_size, uint32_t *result_out);
+
 bool thread_call_user(uint32_t eip, uint32_t user_esp, uint32_t *result_out);
 
 /**

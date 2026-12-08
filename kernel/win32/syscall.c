@@ -30,6 +30,7 @@
 
 #ifdef CONFIG_VM86
 #include "low.h"
+#include "run.h"
 #endif
 
 #ifdef CONFIG_GUI
@@ -278,6 +279,12 @@ static void serve_private(TrapFrame *frame, uint32_t id)
 #ifdef CONFIG_VM86
     case SYSCALL_LOW_MEGABYTE:
         frame->eax = vm86_low_give(process_space(), process_vm86_low(process_current()));
+        return;
+
+    case SYSCALL_VM86_RUN:
+        thread_current()->serving = frame;
+        frame->eax = vm86_run_serve(frame->ecx);
+        thread_current()->serving = NULL;
         return;
 #endif
 
