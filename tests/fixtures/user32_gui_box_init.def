@@ -17,4 +17,8 @@ SetWindowPos@28
 SetTimer@16
 KillTimer@8
 PostMessageA@16
+GetDlgItem@8
+SendMessageA@16
+GetDC@4
+ReleaseDC@8
 MessageBoxA@16

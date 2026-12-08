@@ -66,6 +66,10 @@
 
 #define EN_CHANGE_CODE 0x0300
 #define SWP_NOREDRAW_FLAG 0x0008
+#define RDW_INVALIDATE_FLAG 0x0001
+#define RDW_ERASE_FLAG 0x0004
+#define RDW_FRAME_FLAG 0x0400
+#define RDW_ALLCHILDREN_FLAG 0x0080
 #define WS_TABSTOP_STYLE 0x00010000L
 #define EN_LIMIT 3
 #define WM_GETDLGCODE_MESSAGE 0x0087
@@ -526,6 +530,17 @@ static void open_up(ColorBox *state, BOOL full)
     if (box.right - box.left != (full ? OPEN_WIDTH : FOLDED_WIDTH)) {
         SetWindowPos(state->box, 0, box.left, box.top, full ? OPEN_WIDTH : FOLDED_WIDTH,
                      box.bottom - box.top, SWP_NOZORDER | SWP_NOREDRAW_FLAG | SWP_NOACTIVATE);
+        /*
+         * Opened while it shows, by Define Custom Colors, the box draws the
+         * half it gained, the matrix there among it, as Paint's Edit Colors
+         * did on Windows 95 (run 12's PA34; PROVISIONAL: which messages
+         * draw it is not measured).
+         */
+        if (IsWindowVisible(state->box)) {
+            RedrawWindow(state->box, NULL, NULL,
+                         RDW_INVALIDATE_FLAG | RDW_ERASE_FLAG | RDW_FRAME_FLAG |
+                             RDW_ALLCHILDREN_FLAG);
+        }
     }
     if (full) {
         EnableWindow(GetDlgItem(state->box, ID_DEFINE), FALSE);

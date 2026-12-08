@@ -9531,6 +9531,7 @@ static const StatusCheck gui_box_init_checks[] = {
     {"gui_box_init_color_shown", APP_GUI_BOX_INIT_COLOR_SHOWN},
     {"gui_box_init_open_shown", APP_GUI_BOX_INIT_OPEN_SHOWN},
     {"gui_box_init_font_hidden", APP_GUI_BOX_INIT_FONT_HIDDEN},
+    {"gui_box_init_color_opened", APP_GUI_BOX_INIT_COLOR_OPENED},
 };
 
 #define GUI_BOX_INIT_CHECKS_LEN (sizeof(gui_box_init_checks) / sizeof(gui_box_init_checks[0]))

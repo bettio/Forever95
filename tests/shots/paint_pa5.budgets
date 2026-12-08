@@ -2,9 +2,9 @@
 # folded and opened (PA33, PA34).
 # Held within budgets (ADR-234): Paint's frame as in paint_pa.budgets; the font bar's boxes' text a
 # row lower than Windows 95's (Afx:8); the Color box's swatches framed flat where Windows 95 sinks
-# them (PA33, PA34); opened by Define Custom Colors, the box keeps its folded face, its other half
-# not drawn (PA34; queued). The console and Program Manager's icon exist only on the reference
-# machine.
+# them (PA33, PA34); opened by Define Custom Colors (PA34), its matrix's and luminosity bar's
+# colours a step off in places (our blocks of hue and their rounding), and its Hue field's text not
+# selected. The console and Program Manager's icon exist only on the reference machine.
 PA29.0 52  # Afx:8:151e:10:0
 PA29.1 1125  # MSPaintApp
 PA29.2 0  # W95T_SHOTS
@@ -23,7 +23,7 @@ PA33.0 17101  # #32770
 PA33.1 331  # MSPaintApp
 PA33.2 0  # W95T_SHOTS
 PA33.4 3840  # Progman
-PA34.0 82228  # #32770
+PA34.0 49588  # #32770
 PA34.1 96  # MSPaintApp
 PA34.2 0  # W95T_SHOTS
 PA34.4 3840  # Progman

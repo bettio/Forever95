@@ -16,8 +16,10 @@
  * themselves inside their WM_INITDIALOG, so a procedure that centres only a
  * box still hidden after it leaves them where their templates put them, as
  * MFC left Paint's Edit Colors and WordPad's Save As; the Font box is still
- * hidden then, and MFC centred it (run 12's PA33, WP29, WP12). It reports
- * through its exit status (ADR-029).
+ * hidden then, and MFC centred it (run 12's PA33, WP29, WP12). The Color
+ * box opened by Define Custom Colors draws its other half, the colour
+ * matrix there among it, as Paint's Edit Colors did on Windows 95 (PA34).
+ * It reports through its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -86,6 +88,12 @@ __declspec(dllimport) int __stdcall MessageBoxA(void *hWnd, const char *lpText,
 __declspec(dllimport) int __stdcall ChooseColorA(void *lpcc);
 __declspec(dllimport) int __stdcall ChooseFontA(void *lpcf);
 __declspec(dllimport) int __stdcall GetOpenFileNameA(void *lpofn);
+__declspec(dllimport) void *__stdcall GetDlgItem(void *hDlg, int nIDDlgItem);
+__declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg,
+                                                  unsigned int wParam, long lParam);
+__declspec(dllimport) void *__stdcall GetDC(void *hWnd);
+__declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
+__declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int nXPos, int nYPos);
 
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define WS_VISIBLE 0x10000000UL
@@ -104,8 +112,16 @@ __declspec(dllimport) int __stdcall GetOpenFileNameA(void *lpofn);
 #define SWP_NOZORDER 0x0004U
 #define SWP_NOACTIVATE 0x0010U
 #define BOX_TIMER 1U
+#define CC_ENABLEHOOK 0x00000010UL
+#define ID_DEFINE 719
+#define ID_MATRIX 710
+#define OPEN_TIMER 2U
+#define DRAWN_TIMER 3U
 
 static unsigned long checks;
+/* The colour matrix's middle on the screen, before the Color box opened and after. */
+static unsigned long matrix_before;
+static unsigned long matrix_after;
 static void *owner;
 static void *hook;
 static void *box;
@@ -235,6 +251,67 @@ static void check_common_boxes(void)
     }
 }
 
+/* The matrix's middle on the screen, where the box's other half goes when it opens. */
+static unsigned long matrix_middle(void *box)
+{
+    RECT matrix;
+    void *screen;
+    unsigned long colour;
+
+    GetWindowRect(GetDlgItem(box, ID_MATRIX), &matrix);
+    screen = GetDC(0);
+    colour = GetPixel(screen, (matrix.left + matrix.right) / 2, (matrix.top + matrix.bottom) / 2);
+    ReleaseDC(0, screen);
+
+    return colour;
+}
+
+/* Define Custom Colors pressed once the box shows, the matrix read before and after. */
+static unsigned int __stdcall opening_hook(void *box, unsigned int message, unsigned int wparam,
+                                           long lparam)
+{
+    (void) lparam;
+    if (message == WM_INITDIALOG) {
+        SetTimer(box, OPEN_TIMER, 100, 0);
+        return 1;
+    }
+    if (message == WM_TIMER && wparam == OPEN_TIMER) {
+        KillTimer(box, OPEN_TIMER);
+        matrix_before = matrix_middle(box);
+        SendMessageA(box, WM_COMMAND, ID_DEFINE, (long) GetDlgItem(box, ID_DEFINE));
+        SetTimer(box, DRAWN_TIMER, 200, 0);
+        return 1;
+    }
+    if (message == WM_TIMER && wparam == DRAWN_TIMER) {
+        KillTimer(box, DRAWN_TIMER);
+        matrix_after = matrix_middle(box);
+        PostMessageA(box, WM_COMMAND, IDCANCEL, 0);
+        return 1;
+    }
+
+    return 0;
+}
+
+static void check_color_opened(void)
+{
+    static unsigned long colours[16];
+    static unsigned long colour[9];
+
+    app_fill(colour, 0, sizeof(colour));
+    colour[0] = sizeof(colour);
+    colour[1] = (unsigned long) owner;
+    colour[4] = (unsigned long) colours;
+    colour[5] = CC_ENABLEHOOK;
+    colour[7] = (unsigned long) opening_hook;
+    matrix_before = 0xFFFFFFFFUL;
+    matrix_after = 0xFFFFFFFFUL;
+    ChooseColorA(colour);
+    if (matrix_before != 0xFFFFFFFFUL && matrix_after != 0xFFFFFFFFUL &&
+        matrix_after != matrix_before) {
+        checks |= APP_GUI_BOX_INIT_COLOR_OPENED;
+    }
+}
+
 static long __stdcall owner_procedure(void *hwnd, unsigned int message, unsigned int wparam,
                                       long lparam)
 {
@@ -267,6 +344,7 @@ void mainCRTStartup(void)
     answer = MessageBoxA(owner, "Told", "Box", MB_OK);
     check_common_boxes();
     UnhookWindowsHookEx(hook);
+    check_color_opened();
     if (told == 1 && hidden_then) {
         checks |= APP_GUI_BOX_INIT_TOLD;
     }

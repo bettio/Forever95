@@ -15210,7 +15210,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME app_gui_box_init
         SOURCE app_gui_box_init.c
         DEF kernel32_gui_box_init.def
-        LIBRARIES user32_gui_box_init.def comdlg32_gui_box_init.def
+        LIBRARIES user32_gui_box_init.def comdlg32_gui_box_init.def gdi32_gui_box_init.def
         PROFILE minimal
         OUT_VARIABLE gui_box_init_fixture)
 
@@ -15227,6 +15227,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_box_init_color_shown PASS"
             "CHECK: gui_box_init_open_shown PASS"
             "CHECK: gui_box_init_font_hidden PASS"
+            "CHECK: gui_box_init_color_opened PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT
