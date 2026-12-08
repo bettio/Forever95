@@ -552,6 +552,15 @@ static void draw_static(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
         if (text == NULL) {
             text = window->title;
         }
+        /*
+         * SS_SIMPLE draws its line and its ground together, and with no
+         * text nothing at all: what its parent drew under it stays, as the
+         * Color box's matrix inside its empty sunken static did on Windows 95
+         * (run 12's PA34; PROVISIONAL: no probe drew under one).
+         */
+        if (kind == SS_SIMPLE && text[0] == '\0') {
+            break;
+        }
         gui_paint_fill(surface, &visible, window->client, fill);
         user32_draw_text_face(surface, &visible, &face, window->client, text,
                               (uint32_t) strlen(text), static_format(window->style),

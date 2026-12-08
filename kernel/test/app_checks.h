@@ -1692,6 +1692,10 @@
 #define APP_GUI_CAPTION_ICON_ASKED 0x0004
 #define APP_GUI_CAPTION_ICON_SMALL 0x0008
 
+/* gui.simple_static: an SS_SIMPLE static with no text paints nothing (run 12's PA34). */
+#define APP_GUI_SIMPLE_STATIC_EMPTY 0x0001
+#define APP_GUI_SIMPLE_STATIC_LABELLED 0x0002
+
 /* gui.control_messages, one bit per check the common-control program makes (C2, Q48CCA). */
 #define APP_GUI_CTLMSG_FORMAT_QUERY 0x0001
 #define APP_GUI_CTLMSG_FORMAT_OTHER 0x0002

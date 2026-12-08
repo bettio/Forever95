@@ -12458,6 +12458,31 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # An SS_SIMPLE static with no text paints nothing over what its parent drew,
+    # as the Color box's matrix shows inside one.
+    forever95_build_pe_fixture(
+        NAME app_gui_simple_static
+        SOURCE app_gui_simple_static.c
+        DEF kernel32_gui_simple_static.def
+        LIBRARIES user32_gui_simple_static.def gdi32_gui_simple_static.def
+        PROFILE minimal
+        OUT_VARIABLE gui_simple_static_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.simple_static
+        APP "${gui_simple_static_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "APP: entered"
+            "CHECK: gui_simple_static_empty PASS"
+            "CHECK: gui_simple_static_labelled PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Our OLE DLLs in ring 3 (ADR-251), on GUI kernels only: OLE32 imports USER32.
     forever95_build_pe_fixture(
         NAME app_ole_init

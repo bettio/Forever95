@@ -428,6 +428,7 @@
 #define GUI_DIALOG_FOCUS_SUITE "gui.dialog_focus"
 #define GUI_CHILD_ORDER_SUITE "gui.child_order"
 #define GUI_CAPTION_ICON_SUITE "gui.caption_icon"
+#define GUI_SIMPLE_STATIC_SUITE "gui.simple_static"
 #define GUI_CONTROL_MESSAGES_SUITE "gui.control_messages"
 #define GUI_MENU_TIMERS_SUITE "gui.menu_timers"
 #define GUI_RESIZE_CHILDREN_SUITE "gui.resize_children"
@@ -9565,6 +9566,14 @@ static const StatusCheck gui_caption_icon_checks[] = {
 #define GUI_CAPTION_ICON_CHECKS_LEN                                                                \
     (sizeof(gui_caption_icon_checks) / sizeof(gui_caption_icon_checks[0]))
 
+static const StatusCheck gui_simple_static_checks[] = {
+    {"gui_simple_static_empty", APP_GUI_SIMPLE_STATIC_EMPTY},
+    {"gui_simple_static_labelled", APP_GUI_SIMPLE_STATIC_LABELLED},
+};
+
+#define GUI_SIMPLE_STATIC_CHECKS_LEN                                                               \
+    (sizeof(gui_simple_static_checks) / sizeof(gui_simple_static_checks[0]))
+
 static const StatusCheck gui_control_messages_checks[] = {
     {"gui_ctlmsg_format_query", APP_GUI_CTLMSG_FORMAT_QUERY},
     {"gui_ctlmsg_format_other", APP_GUI_CTLMSG_FORMAT_OTHER},
@@ -12012,6 +12021,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_child_order_checks, GUI_CHILD_ORDER_CHECKS_LEN);
     } else if (strcmp(name, GUI_CAPTION_ICON_SUITE) == 0) {
         run_gui_status_checks(context, gui_caption_icon_checks, GUI_CAPTION_ICON_CHECKS_LEN);
+    } else if (strcmp(name, GUI_SIMPLE_STATIC_SUITE) == 0) {
+        run_gui_status_checks(context, gui_simple_static_checks, GUI_SIMPLE_STATIC_CHECKS_LEN);
     } else if (strcmp(name, GUI_CONTROL_MESSAGES_SUITE) == 0) {
         run_gui_status_checks(context, gui_control_messages_checks,
                               GUI_CONTROL_MESSAGES_CHECKS_LEN);
