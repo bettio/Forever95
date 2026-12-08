@@ -300,6 +300,18 @@ static void note(unsigned long value)
     offered_count++;
 }
 
+/*
+ * Two frames of one function, kept in the order a stack gives frames: the
+ * newer, which is pushed last, below the older. Separate locals may be laid
+ * out either way, and Windows 95's dispatch refuses a next frame below the
+ * last.
+ */
+typedef struct
+{
+    Frame inner;
+    Frame outer;
+} FramePair;
+
 static Frame *outer_frame;
 static Frame *inner_frame;
 
@@ -327,17 +339,16 @@ static unsigned long __cdecl searching_handler(EXCEPTION_RECORD *record, Frame *
 
 static void check_search_order(void)
 {
-    Frame outer;
-    Frame inner;
+    FramePair frames;
 
-    outer_frame = &outer;
-    inner_frame = &inner;
+    outer_frame = &frames.outer;
+    inner_frame = &frames.inner;
     offered_count = 0;
-    push_frame(&outer, outer_handler);
-    push_frame(&inner, searching_handler);
+    push_frame(&frames.outer, outer_handler);
+    push_frame(&frames.inner, searching_handler);
     CALL(RaiseException(CODE_SEARCH, 0, 0, 0));
-    pop_frame(&inner);
-    pop_frame(&outer);
+    pop_frame(&frames.inner);
+    pop_frame(&frames.outer);
 
     if (offered_count == 2 && offered[0] == (0x1100 | (CODE_SEARCH & 0xFF)) &&
         offered[1] == (0x0E00 | (CODE_SEARCH & 0xFF))) {
@@ -371,18 +382,17 @@ static unsigned long __cdecl nesting_handler(EXCEPTION_RECORD *record, Frame *fr
 
 static void check_nested(void)
 {
-    Frame outer;
-    Frame inner;
+    FramePair frames;
 
-    outer_frame = &outer;
-    inner_frame = &inner;
+    outer_frame = &frames.outer;
+    inner_frame = &frames.inner;
     offered_count = 0;
     nested_flags = 0;
-    push_frame(&outer, outer_handler);
-    push_frame(&inner, nesting_handler);
+    push_frame(&frames.outer, outer_handler);
+    push_frame(&frames.inner, nesting_handler);
     CALL(RaiseException(CODE_FIRST, 0, 0, 0));
-    pop_frame(&inner);
-    pop_frame(&outer);
+    pop_frame(&frames.inner);
+    pop_frame(&frames.outer);
 
     if (offered_count == 2 && offered[0] == (0x2200 | (CODE_FIRST & 0xFF)) &&
         offered[1] == (0x2200 | (CODE_SECOND & 0xFF)) && (nested_flags & NESTED_CALL) != 0) {

@@ -81,13 +81,17 @@ static long __stdcall passing_filter(void *pointers)
 
 void mainCRTStartup(void)
 {
-    Frame outer;
-    Frame inner;
+    /* The newer frame below the older, as a stack holds them. */
+    struct
+    {
+        Frame inner;
+        Frame outer;
+    } frames;
 
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     SetUnhandledExceptionFilter(passing_filter);
-    push_frame(&outer, outer_handler);
-    push_frame(&inner, inner_handler);
+    push_frame(&frames.outer, outer_handler);
+    push_frame(&frames.inner, inner_handler);
     RaiseException(0xE0005EB7UL, 0, 0, 0);
 
     ExitProcess(1);

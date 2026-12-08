@@ -204,13 +204,20 @@ static unsigned long __cdecl c_handler(EXCEPTION_RECORD *record, Frame *frame, v
     return CONTINUE_SEARCH;
 }
 
+/*
+ * The two frames in one struct, the newer first: a stack holds a newer frame
+ * below an older one, and separate locals may be laid out either way.
+ */
 static void raise_under_two_frames(void)
 {
-    Frame b;
-    Frame c;
+    struct
+    {
+        Frame c;
+        Frame b;
+    } frames;
 
-    push_frame(&b, b_handler);
-    push_frame(&c, c_handler);
+    push_frame(&frames.b, b_handler);
+    push_frame(&frames.c, c_handler);
     RaiseException(CODE_ORDER, 0, 0, 0);
 }
 
