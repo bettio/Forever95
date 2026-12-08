@@ -336,25 +336,61 @@ static void check_round_rect(void)
     canvas_close();
 }
 
-/* A curve from its first point towards its last, through near the middle of its controls. */
-static int black_near(int x, int y)
+/* Run 12's arch (Q100GDI b_arch) as Windows 95 drew it: its 72 pixels, row by row. */
+static const POINT arch_pixels[] = {
+    {30, 13}, {31, 13}, {32, 13}, {33, 13}, {34, 13}, {26, 14}, {27, 14}, {28, 14}, {29, 14},
+    {35, 14}, {36, 14}, {37, 14}, {38, 14}, {24, 15}, {25, 15}, {39, 15}, {40, 15}, {22, 16},
+    {23, 16}, {41, 16}, {42, 16}, {20, 17}, {21, 17}, {43, 17}, {44, 17}, {19, 18}, {45, 18},
+    {17, 19}, {18, 19}, {46, 19}, {47, 19}, {16, 20}, {48, 20}, {15, 21}, {49, 21}, {14, 22},
+    {50, 22}, {13, 23}, {51, 23}, {13, 24}, {51, 24}, {12, 25}, {52, 25}, {11, 26}, {53, 26},
+    {10, 27}, {54, 27}, {9, 28},  {55, 28}, {9, 29},  {55, 29}, {8, 30},  {56, 30}, {8, 31},
+    {56, 31}, {7, 32},  {57, 32}, {7, 33},  {57, 33}, {7, 34},  {57, 34}, {6, 35},  {58, 35},
+    {6, 36},  {58, 36}, {5, 37},  {59, 37}, {5, 38},  {59, 38}, {4, 39},  {60, 39}, {4, 40},
+};
+
+#define ARCH_WIDTH 64
+#define ARCH_HEIGHT 48
+
+/* Whether the arch drawn into a canvas of its own lights its 72 pixels and no other. */
+static int arch_as_measured(void)
 {
-    return black_at(x, y) || black_at(x, y - 1) || black_at(x, y + 1);
+    static const POINT arch[4] = {{4, 40}, {16, 4}, {48, 4}, {60, 40}};
+    void *dc = CreateCompatibleDC(screen);
+    void *bitmap = CreateCompatibleBitmap(screen, ARCH_WIDTH, ARCH_HEIGHT);
+    unsigned int lit = 0;
+    int right = dc != 0 && bitmap != 0;
+
+    SelectObject(dc, bitmap);
+    PatBlt(dc, 0, 0, ARCH_WIDTH, ARCH_HEIGHT, WHITENESS);
+    right = right && PolyBezier(dc, arch, 4);
+    for (int y = 0; y < ARCH_HEIGHT; y++) {
+        for (int x = 0; x < ARCH_WIDTH; x++) {
+            lit += GetPixel(dc, x, y) == BLACK ? 1U : 0U;
+        }
+    }
+    for (unsigned int index = 0; index < sizeof(arch_pixels) / sizeof(arch_pixels[0]); index++) {
+        right = right && GetPixel(dc, arch_pixels[index].x, arch_pixels[index].y) == BLACK;
+    }
+    DeleteDC(dc);
+    DeleteObject(bitmap);
+
+    return right && lit == sizeof(arch_pixels) / sizeof(arch_pixels[0]);
 }
 
+/*
+ * A curve flattened as Windows 95 flattens one (run 12's arch, every pixel);
+ * a count that is not three curves' and one is refused.
+ */
 static void check_bezier(void)
 {
-    static const POINT arch[4] = {{2, 30}, {2, 18}, {22, 18}, {22, 30}};
     static const POINT bad[5] = {{0, 0}, {1, 1}, {2, 2}, {3, 3}, {4, 4}};
     static const POINT onward[3] = {{10, 36}, {20, 36}, {30, 30}};
-    int drawn;
     int refused;
     int drawn_to;
 
     canvas_open();
-    CALL(drawn = PolyBezier(canvas, arch, 4));
     CALL(refused = PolyBezier(canvas, bad, 5));
-    if (drawn && !refused && black_at(2, 30) && black_near(12, 21) && !black_at(12, 26)) {
+    if (!refused && arch_as_measured()) {
         checks |= APP_GUI_GDIP_BEZIER;
     }
 

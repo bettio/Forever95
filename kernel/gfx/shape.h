@@ -109,6 +109,17 @@ typedef struct GfxPoint
 } GfxPoint;
 
 /**
+ * @brief One Bezier curve as the ends of the lines that draw it, after its start
+ *
+ * Halved, de Casteljau's way and exactly, until both |P0 - 2P1 + P2| and
+ * |P1 - 2P2 + P3|, as |dx| + |dy|, are at most a pixel; each piece's end
+ * rounded to nearest, halves up.
+ *
+ * @return How many points were written, at most @p capacity
+ */
+uint32_t gfx_bezier_points(const GfxPoint curve[4], GfxPoint *points, uint32_t capacity);
+
+/**
  * @brief Polygon: the points joined in order, the last back to the first
  *
  * Each edge is drawn as LineTo draws it, and the inside is filled

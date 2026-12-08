@@ -697,3 +697,90 @@ void gfx_draw_arc(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxPoi
         }
     }
 }
+
+/*
+ * A Bezier as Windows 95 flattens one, which fits all twelve of run 12's
+ * curves to the pixel (Q100GDI b_tiny to b_cusp; the lines joining the
+ * pieces take the steep tie above): halved until both of its bends are at
+ * most a pixel, its pieces' ends rounded to nearest, halves up. The halving
+ * is exact: a piece at depth d keeps its points times 8 to the d.
+ */
+#define BEZIER_DEPTH_MAX 8U
+
+typedef struct
+{
+    int64_t x;
+    int64_t y;
+} ExactPoint;
+
+typedef struct
+{
+    GfxPoint *points;
+    uint32_t count;
+    uint32_t capacity;
+} PointList;
+
+static int64_t abs_i64(int64_t value)
+{
+    return value < 0 ? -value : value;
+}
+
+/* |a - 2b + c|, a piece's bend at b. */
+static int64_t bend(int64_t a, int64_t b, int64_t c)
+{
+    return abs_i64(a - (b + b) + c);
+}
+
+static void bezier_halve(PointList *out, const ExactPoint p[4], uint32_t depth)
+{
+    uint32_t shift = 3U * depth;
+    int64_t unit = (int64_t) 1 << shift;
+    bool flat = bend(p[0].x, p[1].x, p[2].x) + bend(p[0].y, p[1].y, p[2].y) <= unit &&
+                bend(p[1].x, p[2].x, p[3].x) + bend(p[1].y, p[2].y, p[3].y) <= unit;
+
+    if (flat || depth == BEZIER_DEPTH_MAX) {
+        if (out->count < out->capacity) {
+            int64_t half = unit >> 1;
+
+            out->points[out->count++] = (GfxPoint) {(int32_t) ((p[3].x + half) >> shift),
+                                                    (int32_t) ((p[3].y + half) >> shift)};
+        }
+        return;
+    }
+
+    int64_t x01 = p[0].x + p[1].x;
+    int64_t y01 = p[0].y + p[1].y;
+    int64_t x12 = p[1].x + p[2].x;
+    int64_t y12 = p[1].y + p[2].y;
+    int64_t x23 = p[2].x + p[3].x;
+    int64_t y23 = p[2].y + p[3].y;
+    ExactPoint middle = {x01 + x12 + x12 + x23, y01 + y12 + y12 + y23};
+    ExactPoint first[4] = {
+        {p[0].x * 8, p[0].y * 8},
+        {x01 * 4, y01 * 4},
+        {(x01 + x12) * 2, (y01 + y12) * 2},
+        middle,
+    };
+    ExactPoint second[4] = {
+        middle,
+        {(x12 + x23) * 2, (y12 + y23) * 2},
+        {x23 * 4, y23 * 4},
+        {p[3].x * 8, p[3].y * 8},
+    };
+
+    bezier_halve(out, first, depth + 1U);
+    bezier_halve(out, second, depth + 1U);
+}
+
+uint32_t gfx_bezier_points(const GfxPoint curve[4], GfxPoint *points, uint32_t capacity)
+{
+    PointList out = {points, 0, capacity};
+    ExactPoint exact[4];
+
+    for (uint32_t corner = 0; corner < 4; corner++) {
+        exact[corner] = (ExactPoint) {curve[corner].x, curve[corner].y};
+    }
+    bezier_halve(&out, exact, 0);
+
+    return out.count;
+}

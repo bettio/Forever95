@@ -547,6 +547,49 @@ static void test_steep_lines(void)
     }
 }
 
+typedef struct
+{
+    const char *name;
+    GfxPoint curve[4];
+    const char *points;
+} FlatCurve;
+
+/*
+ * Curves flattened as Windows 95 flattens them: the ends of the pieces that
+ * draw four of run 12's twelve curves (Q100GDI b_small, b_arch, b_s, b_cusp,
+ * whose pixels these ends, joined as LineTo joins points, reproduce).
+ */
+static void test_beziers(void)
+{
+    static const FlatCurve curves[] = {
+        {"b_small", {{4, 12}, {8, 2}, {16, 2}, {20, 12}}, "8,6 12,5 16,6 20,12"},
+        {"b_arch",
+         {{4, 40}, {16, 4}, {48, 4}, {60, 40}},
+         "9,28 16,20 24,15 32,13 40,15 48,20 55,28 60,40"},
+        {"b_s",
+         {{4, 60}, {60, 60}, {4, 4}, {60, 4}},
+         "13,59 20,58 25,55 29,51 31,47 32,42 32,32 32,22 33,17 36,13 39,9 44,6 51,5 60,4"},
+        {"b_cusp",
+         {{4, 50}, {60, 4}, {4, 4}, {60, 50}},
+         "13,42 20,35 25,29 29,24 31,20 32,18 32,16 32,16 32,16 32,18 33,20 36,24 39,29 44,35 "
+         "51,42 60,50"},
+    };
+
+    for (size_t i = 0; i < sizeof(curves) / sizeof(curves[0]); i++) {
+        GfxPoint points[32];
+        char got[256];
+        size_t at = 0;
+        uint32_t count = gfx_bezier_points(curves[i].curve, points, 32);
+
+        got[0] = '\0';
+        for (uint32_t index = 0; index < count && at < sizeof(got) - 16; index++) {
+            at += (size_t) snprintf(got + at, sizeof(got) - at, index == 0 ? "%d,%d" : " %d,%d",
+                                    (int) points[index].x, (int) points[index].y);
+        }
+        host_expect_string(curves[i].name, got, curves[i].points);
+    }
+}
+
 /* A patterned brush fills with its cells, lined up on its origin; the pen keeps its colour. */
 static void test_pattern(void)
 {
@@ -677,6 +720,7 @@ void test_gfx_shape(void)
 
     test_dda();
     test_steep_lines();
+    test_beziers();
     test_figures();
     test_cross();
     test_large_ellipse();
