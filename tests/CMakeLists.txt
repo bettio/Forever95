@@ -14015,7 +14015,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME app_comdlg
         SOURCE app_comdlg.c
         DEF kernel32_comdlg.def
-        LIBRARIES comdlg32_notepad.def user32_comdlg.def
+        LIBRARIES comdlg32_notepad.def user32_comdlg.def gdi32_comdlg.def
         PROFILE minimal
         OUT_VARIABLE comdlg_fixture)
 
@@ -14034,6 +14034,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: comdlg_no_printer PASS"
             "CHECK: comdlg_type_keys PASS"
             "CHECK: comdlg_font_faces PASS"
+            "CHECK: comdlg_sample_framed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

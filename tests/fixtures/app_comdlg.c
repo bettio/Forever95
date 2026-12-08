@@ -47,6 +47,13 @@ __declspec(dllimport) void *__stdcall GetParent(void *hWnd);
 __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
                                                  long lParam);
 __declspec(dllimport) void *__stdcall GetDlgItem(void *hDlg, int nIDDlgItem);
+__declspec(dllimport) unsigned int __stdcall SetTimer(void *hWnd, unsigned int nIDEvent,
+                                                      unsigned int uElapse, void *lpTimerFunc);
+__declspec(dllimport) int __stdcall KillTimer(void *hWnd, unsigned int uIDEvent);
+__declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, long *lpRect);
+__declspec(dllimport) void *__stdcall GetDC(void *hWnd);
+__declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
+__declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int nXPos, int nYPos);
 __declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
                                                  long lParam);
 
@@ -249,6 +256,58 @@ static unsigned int __stdcall font_hook(void *box, unsigned int message, unsigne
     return 0;
 }
 
+#define WM_TIMER 0x0113U
+#define SAMPLE_TIMER 9U
+#define STC5 1092
+#define SHADOW 0x00808080UL
+#define BLACK 0x00000000UL
+
+/* The sample's frame on the screen, its outer and inner left columns, once the box has painted. */
+static unsigned long sample_outer;
+static unsigned long sample_inner;
+
+static unsigned int __stdcall sample_hook(void *box, unsigned int message, unsigned int wparam,
+                                          long lparam)
+{
+    (void) lparam;
+    if (message == WM_INITDIALOG) {
+        SetTimer(box, SAMPLE_TIMER, 100, 0);
+    } else if (message == WM_TIMER && wparam == SAMPLE_TIMER) {
+        long place[4];
+        void *screen = GetDC(0);
+
+        KillTimer(box, SAMPLE_TIMER);
+        GetWindowRect(GetDlgItem(box, STC5), place);
+        sample_outer = GetPixel(screen, place[0], place[1] + 5);
+        sample_inner = GetPixel(screen, place[0] + 1, place[1] + 5);
+        ReleaseDC(0, screen);
+        PostMessageA(box, WM_COMMAND, IDCANCEL, 0);
+        return 1;
+    }
+
+    return 0;
+}
+
+/*
+ * The sample drawn in a sunken frame round the sample's place, as Windows 95
+ * framed it under WordPad's Format > Font (run 12's WP12).
+ */
+static int sample_framed(void)
+{
+    static unsigned char face[60];
+
+    sample_outer = 0xFFFFFFFFUL;
+    sample_inner = 0xFFFFFFFFUL;
+    app_fill(structure, 0, sizeof(structure));
+    structure[0] = 60;
+    structure[3] = (unsigned long) face;
+    structure[5] = CF_SCREENFONTS | CF_ENABLEHOOK;
+    structure[8] = (unsigned long) sample_hook;
+    CALL(ChooseFontA(structure));
+
+    return sample_outer == SHADOW && sample_inner == BLACK;
+}
+
 /* The Font box made with @p flags and cancelled; where its face list held Terminal. */
 static long terminal_in_box(unsigned long flags)
 {
@@ -296,6 +355,9 @@ void mainCRTStartup(void)
     }
     if (check_font_faces()) {
         bits |= APP_COMDLG_FONT_FACES;
+    }
+    if (sample_framed()) {
+        bits |= APP_COMDLG_SAMPLE_FRAMED;
     }
     if (stack_balanced) {
         bits |= APP_COMDLG_STACK_BALANCE;

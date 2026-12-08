@@ -3,4 +3,9 @@ EXPORTS
 GetParent@4
 PostMessageA@16
 GetDlgItem@8
+SetTimer@16
+KillTimer@8
+GetWindowRect@8
+GetDC@4
+ReleaseDC@8
 SendMessageA@16

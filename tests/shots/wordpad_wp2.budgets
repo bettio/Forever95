@@ -1,6 +1,7 @@
 # SHOTSWP2 (run 12): WordPad's format bar, its lists and the Font box (WP10-WP16).
 # Held within budgets (ADR-234): the faces, which raster faces stand in for until TrueType, and so
-# the lists' heights and the samples. The batch's console (tty) and Program Manager's icon
+# the lists' heights and the samples; the Font box's face list without the TrueType mark and its
+# indent before each name (WP12, queued). The batch's console (tty) and Program Manager's icon
 # (Progman) exist only on the reference machine.
 WP10.0 7763  # ComboLBox
 WP10.1 0  # WordPadClass
@@ -12,7 +13,7 @@ WP11.1 146  # WordPadClass
 WP11.2 0  # W95T_SHOTS
 WP11.3 14994  # tty
 WP11.4 3840  # Progman
-WP12.0 6512  # #32770
+WP12.0 5916  # #32770
 WP12.1 0  # WordPadClass
 WP12.2 0  # W95T_SHOTS
 WP12.3 14994  # tty

@@ -461,12 +461,16 @@ static void show_sample(FontBox *state)
 static void draw_sample(const FontBox *state, HDC dc)
 {
     RECT area;
+    RECT frame;
     SIZE size;
     HGDIOBJ old;
     int color = (int) SendDlgItemMessageA(state->box, ID_COLOR, CB_GETCURSEL_MESSAGE, 0, 0);
 
     GetWindowRect(GetDlgItem(state->box, ID_SAMPLE), &area);
     MapWindowPoints(0, state->box, (POINT *) &area, 2);
+    /* The sample's place is framed sunken, as Windows 95's box frames it (run 12's WP12). */
+    frame = area;
+    DrawEdge(dc, &frame, EDGE_SUNKEN, BF_RECT);
     old = SelectObject(dc, state->sample != 0 ? state->sample : GetStockObject(DEFAULT_GUI_FONT));
     SetBkMode(dc, TRANSPARENT);
     SetTextColor(dc, color >= 0 && color < 16 ? effect_colors[color].color : 0);
