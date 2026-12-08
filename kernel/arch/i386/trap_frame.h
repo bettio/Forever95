@@ -38,9 +38,21 @@ extern "C" {
 #define TRAP_FRAME_USER_SS 72
 #define TRAP_FRAME_SIZE 76
 
+/*
+ * An entry from virtual-8086 mode pushes four more words above user_ss: the
+ * segment registers the CPU then loads with null, so that ring 0 never runs
+ * with a real-mode paragraph in one (PRABI-1 section 6's frame, extended).
+ */
+#define TRAP_FRAME_V86_ES 76
+#define TRAP_FRAME_V86_DS 80
+#define TRAP_FRAME_V86_FS 84
+#define TRAP_FRAME_V86_GS 88
+#define TRAP_FRAME_V86_SIZE 92
+
 #ifndef __ASSEMBLER__
 
 #include <stddef.h>
+#include <stdbool.h>
 #include <stdint.h>
 
 /*
@@ -96,11 +108,54 @@ _Static_assert(offsetof(TrapFrame, user_esp) == TRAP_FRAME_USER_ESP, "trap frame
 _Static_assert(offsetof(TrapFrame, user_ss) == TRAP_FRAME_USER_SS, "trap frame user ss");
 _Static_assert(sizeof(TrapFrame) == TRAP_FRAME_SIZE, "trap frame size");
 
+typedef struct
+{
+    TrapFrame frame;
+    uint32_t v86_es;
+    uint32_t v86_ds;
+    uint32_t v86_fs;
+    uint32_t v86_gs;
+} TrapFrameV86;
+
+_Static_assert(offsetof(TrapFrameV86, v86_es) == TRAP_FRAME_V86_ES, "v86 frame es");
+_Static_assert(offsetof(TrapFrameV86, v86_ds) == TRAP_FRAME_V86_DS, "v86 frame ds");
+_Static_assert(offsetof(TrapFrameV86, v86_fs) == TRAP_FRAME_V86_FS, "v86 frame fs");
+_Static_assert(offsetof(TrapFrameV86, v86_gs) == TRAP_FRAME_V86_GS, "v86 frame gs");
+_Static_assert(sizeof(TrapFrameV86) == TRAP_FRAME_V86_SIZE, "v86 frame size");
+
 /** EFLAGS.DF, which the Win32 calling convention requires clear on every call. */
 #define TRAP_FRAME_EFLAGS_DIRECTION 0x400U
 
+/** EFLAGS.VM, set in a frame the CPU pushed on leaving virtual-8086 mode. */
+#define TRAP_FRAME_EFLAGS_VM 0x20000U
+
 /** The selector held in a pushed segment slot. */
 #define TRAP_FRAME_SELECTOR(slot) ((slot) & 0xFFFFU)
+
+/** @brief Whether the interrupted code ran in virtual-8086 mode */
+static inline bool trap_frame_from_v86(const TrapFrame *frame)
+{
+    return (frame->eflags & TRAP_FRAME_EFLAGS_VM) != 0;
+}
+
+/**
+ * @brief Whether the interrupted code ran outside the kernel
+ *
+ * CS's low bits say which ring ran, but not in virtual-8086 mode: there CS
+ * holds a real-mode paragraph whose low bits are anything, while the code
+ * always ran at CPL 3. Asking the selector alone would take a V86 fault for
+ * the kernel's own, and a tick in V86 mode for a kernel tick.
+ */
+static inline bool trap_frame_from_user(const TrapFrame *frame)
+{
+    return trap_frame_from_v86(frame) || (TRAP_FRAME_SELECTOR(frame->cs) & 3U) != 0;
+}
+
+/** @brief How many bytes the CPU and the entry stub pushed for this frame */
+static inline uint32_t trap_frame_size(const TrapFrame *frame)
+{
+    return trap_frame_from_v86(frame) ? TRAP_FRAME_V86_SIZE : TRAP_FRAME_SIZE;
+}
 
 /**
  * @brief The stack pointer the interrupted code had when it trapped
@@ -112,7 +167,7 @@ _Static_assert(sizeof(TrapFrame) == TRAP_FRAME_SIZE, "trap frame size");
  */
 static inline uint32_t trap_frame_interrupted_esp(const TrapFrame *frame)
 {
-    if ((TRAP_FRAME_SELECTOR(frame->cs) & 3U) != 0) {
+    if (trap_frame_from_user(frame)) {
         return frame->user_esp;
     }
 

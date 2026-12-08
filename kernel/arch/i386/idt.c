@@ -167,7 +167,7 @@ void idt_report_page_fault(const TrapFrame *frame, uint32_t cr2)
     serial_write((frame->error_code & PAGE_FAULT_WRITE) != 0 ? " access=write" : " access=read");
     serial_write((frame->error_code & PAGE_FAULT_PRESENT) != 0 ? " present=1" : " present=0");
     serial_write(" cpl=");
-    serial_write_dec(frame->cs & 3U);
+    serial_write_dec(trap_frame_from_v86(frame) ? 3U : frame->cs & 3U);
     serial_write(" region=");
     serial_write_line(vm_arena_name(cr2));
 }
@@ -232,7 +232,7 @@ void exception_handle(const TrapFrame *frame)
      * the kernel is never mistaken for a program's (protected-runtime spec
      * section 23, invariant 12).
      */
-    if ((TRAP_FRAME_SELECTOR(frame->cs) & 3U) != 0 && user_fault_handler != NULL) {
+    if (trap_frame_from_user(frame) && user_fault_handler != NULL) {
         user_fault_handler(frame, frame->vector == PAGE_FAULT_VECTOR ? cpu_read_cr2() : 0);
     }
 
@@ -254,7 +254,7 @@ void trap_dispatch(TrapFrame *frame)
         exception_handle(frame);
     }
 
-    if (user_return_handler != NULL && (TRAP_FRAME_SELECTOR(frame->cs) & 3U) == 3U) {
+    if (user_return_handler != NULL && trap_frame_from_user(frame)) {
         user_return_handler(frame);
     }
 }

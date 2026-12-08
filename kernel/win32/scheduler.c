@@ -236,8 +236,8 @@ static void rotate(const TrapFrame *frame, uint32_t *counter)
 {
     Thread *current = thread_current();
 
-    if (current == NULL || (TRAP_FRAME_SELECTOR(frame->cs) & 3U) != 3U ||
-        (uint32_t) (uintptr_t) frame + sizeof(TrapFrame) != thread_entry_stack()) {
+    if (current == NULL || !trap_frame_from_user(frame) ||
+        (uint32_t) (uintptr_t) frame + trap_frame_size(frame) != thread_entry_stack()) {
         panic("a thread was switched away from outside its own entry from ring 3");
     }
 
@@ -341,7 +341,7 @@ void scheduler_tick(uint32_t line, void *context, const TrapFrame *frame)
 
     thread_expire_deadlines(ticks);
 
-    if ((TRAP_FRAME_SELECTOR(frame->cs) & 3U) == 0) {
+    if (!trap_frame_from_user(frame)) {
         if (idling) {
             stats.idle_ticks++;
         } else {

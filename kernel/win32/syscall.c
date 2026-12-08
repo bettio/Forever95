@@ -135,14 +135,14 @@ typedef struct
  */
 static void count_origin(const TrapFrame *frame)
 {
-    if ((TRAP_FRAME_SELECTOR(frame->cs) & 3U) == 0) {
+    if (!trap_frame_from_user(frame)) {
         origins.from_kernel++;
         return;
     }
 
     origins.from_user++;
 
-    if ((uint32_t) (uintptr_t) frame + sizeof(TrapFrame) != thread_entry_stack()) {
+    if ((uint32_t) (uintptr_t) frame + trap_frame_size(frame) != thread_entry_stack()) {
         origins.off_kernel_stack++;
     }
 }
