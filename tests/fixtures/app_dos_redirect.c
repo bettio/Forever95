@@ -13,7 +13,11 @@
  * into the file and ends at once with its 8, leaving no window. Then
  * HELLO.COM with another: the .COM writes to its own window, which stays
  * "Finished - HELLO" until it is closed, then ends with its 7, and its file
- * stays empty. It reports in its exit status (ADR-029).
+ * stays empty. HELLO.EXE given NUL, a character device and no file, is not
+ * redirected: its window stays "Finished - HELLO" until it is closed, then
+ * it ends with its 8 (PROVISIONAL: B8). C:\DOS\SPIN.EXE, an MZ program that
+ * never ends, given a file, has its window titled with its path while it
+ * runs, until it is ended. It reports in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -69,6 +73,7 @@ __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
                                                                   unsigned long dwMilliseconds);
 __declspec(dllimport) int __stdcall GetExitCodeProcess(void *hProcess, unsigned long *lpExitCode);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
+__declspec(dllimport) int __stdcall TerminateProcess(void *hProcess, unsigned int uExitCode);
 __declspec(dllimport) void *__stdcall CreateFileA(const char *lpFileName,
                                                   unsigned long dwDesiredAccess,
                                                   unsigned long dwShareMode,
@@ -99,6 +104,8 @@ __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg,
 #define WAIT_OBJECT_0 0UL
 #define FINISHED_TITLE "Finished - HELLO"
 #define HELLO_TEXT "Hello, world!\r\n"
+#define SPIN_PATH "C:\\DOS\\SPIN.EXE"
+#define SPIN_CODE 9UL
 #define TRIES 200UL
 #define STEP 50UL
 #define END_WAIT 10000UL
@@ -112,12 +119,13 @@ static int stack_balanced = 1;
     (before_call = app_stack_pointer(), (expression));                                             \
     stack_balanced = stack_balanced && before_call == app_stack_pointer()
 
-static void *finished_window(void)
+/* The console window titled @p title, once its program has made it. */
+static void *titled_window(const char *title)
 {
     for (unsigned long tries = 0; tries < TRIES; tries++) {
         void *window;
 
-        CALL(window = FindWindowA("tty", FINISHED_TITLE));
+        CALL(window = FindWindowA("tty", title));
         if (window != 0) {
             return window;
         }
@@ -226,7 +234,7 @@ static int com_right(void)
     if (file == INVALID_HANDLE || !start(command, file, &process)) {
         return 0;
     }
-    window = finished_window();
+    window = titled_window(FINISHED_TITLE);
     CALL(right = window != 0 && GetExitCodeProcess(process.hProcess, &code) &&
                  code == STILL_ACTIVE);
     CALL(right = right && PostMessageA(window, WM_SYSCOMMAND, SC_CLOSE, 0));
@@ -239,6 +247,58 @@ static int com_right(void)
     return right && holds("C:\\COM.TXT", text, sizeof(text)) == 0;
 }
 
+/* Handles that are not a file leave the MZ program in its window, Finished until it is closed. */
+static int char_right(void)
+{
+    static char command[] = "C:\\DOS\\HELLO.EXE";
+    PROCESS_INFORMATION process;
+    unsigned long code = 0;
+    void *device = output_file("NUL");
+    void *window;
+    int right;
+
+    if (device == INVALID_HANDLE || !start(command, device, &process)) {
+        return 0;
+    }
+    window = titled_window(FINISHED_TITLE);
+    CALL(right = window != 0 && GetExitCodeProcess(process.hProcess, &code) &&
+                 code == STILL_ACTIVE);
+    CALL(right = right && PostMessageA(window, WM_SYSCOMMAND, SC_CLOSE, 0));
+    right = right && gone(window);
+    CALL(right = right && WaitForSingleObject(process.hProcess, END_WAIT) == WAIT_OBJECT_0 &&
+                 GetExitCodeProcess(process.hProcess, &code) && code == 8);
+    reap(&process);
+    CALL(CloseHandle(device));
+
+    return right;
+}
+
+/* A redirected MZ program's window is titled with its path while the program runs. */
+static int path_right(void)
+{
+    static char command[] = SPIN_PATH;
+    PROCESS_INFORMATION process;
+    unsigned long code = 0;
+    void *file = output_file("C:\\SPIN.TXT");
+    void *window;
+    int ended;
+    int right;
+
+    if (file == INVALID_HANDLE || !start(command, file, &process)) {
+        return 0;
+    }
+    window = titled_window(SPIN_PATH);
+    CALL(ended = TerminateProcess(process.hProcess, SPIN_CODE));
+    CALL(right = window != 0 && ended &&
+                 WaitForSingleObject(process.hProcess, END_WAIT) == WAIT_OBJECT_0 &&
+                 GetExitCodeProcess(process.hProcess, &code) && code == SPIN_CODE);
+    right = right && gone(window);
+    reap(&process);
+    CALL(CloseHandle(file));
+
+    return right;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -249,6 +309,12 @@ void mainCRTStartup(void)
     }
     if (com_right()) {
         checks |= APP_DOS_REDIRECT_COM;
+    }
+    if (char_right()) {
+        checks |= APP_DOS_REDIRECT_CHAR;
+    }
+    if (path_right()) {
+        checks |= APP_DOS_REDIRECT_PATH;
     }
     if (stack_balanced) {
         checks |= APP_DOS_REDIRECT_STACK_BALANCE;

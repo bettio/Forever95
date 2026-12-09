@@ -6460,6 +6460,7 @@ static void run_dos_finished_suite(const SuiteContext *context)
         {"dos_finished_detached", APP_DOS_FINISHED_DETACHED},
         {"dos_finished_hidden", APP_DOS_FINISHED_HIDDEN},
         {"dos_finished_shell", APP_DOS_FINISHED_SHELL},
+        {"dos_finished_mz", APP_DOS_FINISHED_MZ},
         {"dos_finished_stack_balance", APP_DOS_FINISHED_STACK_BALANCE},
     };
 
@@ -6473,6 +6474,8 @@ static void run_dos_redirect_suite(const SuiteContext *context)
     static const AppCheck checks[] = {
         {"dos_redirect_mz", APP_DOS_REDIRECT_MZ},
         {"dos_redirect_com", APP_DOS_REDIRECT_COM},
+        {"dos_redirect_char", APP_DOS_REDIRECT_CHAR},
+        {"dos_redirect_path", APP_DOS_REDIRECT_PATH},
         {"dos_redirect_stack_balance", APP_DOS_REDIRECT_STACK_BALANCE},
     };
 

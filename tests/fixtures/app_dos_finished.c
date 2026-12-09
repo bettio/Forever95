@@ -10,11 +10,11 @@
  * A DOS program's own window, as Windows 95 keeps it (W1 §8, Q101DCON,
  * Q102RED; ADR-273). With no console, as a windowed program has none, this
  * program starts C:\DOS\HELLO.COM plainly, with CREATE_NEW_CONSOLE, with
- * DETACHED_PROCESS, hidden, and through ShellExecuteA as the Run box does.
- * Each time a window titled "Finished - HELLO" stays once HELLO has ended,
- * its program alive, its exit code 259, until the window is closed; then the
- * program ends with HELLO's 7, and the window goes. It reports in its exit
- * status (ADR-029).
+ * DETACHED_PROCESS, hidden, and through ShellExecuteA as the Run box does,
+ * and C:\DOS\HELLO.EXE plainly. Each time a window titled "Finished - HELLO"
+ * stays once HELLO has ended, its program alive, its exit code 259, until the
+ * window is closed; then the program ends with HELLO's code, 7 or 8, and the
+ * window goes. It reports in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -85,6 +85,7 @@ __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOp
 #define WAIT_OBJECT_0 0UL
 #define WAIT_TIMEOUT 0x102UL
 #define HELLO_CODE 7UL
+#define MZ_CODE 8UL
 #define FINISHED_TITLE "Finished - HELLO"
 /* How long HELLO may take to finish, or its window to go: 10 s, in steps of 50 ms. */
 #define TRIES 200UL
@@ -139,10 +140,12 @@ static int closed(void *window)
     return ok && gone(window);
 }
 
-/* HELLO.COM started with @p flags, shown as @p show: its window finished, then closed. */
-static int finishes(unsigned long flags, int show)
+static char hello_com[] = "C:\\DOS\\HELLO.COM";
+static char hello_exe[] = "C:\\DOS\\HELLO.EXE";
+
+/* @p line started with @p flags, shown as @p show: its window finished, then closed, then @p expected. */
+static int finishes(char *line, unsigned long flags, int show, unsigned long expected)
 {
-    static char line[] = "C:\\DOS\\HELLO.COM";
     STARTUPINFOA startup;
     PROCESS_INFORMATION process;
     unsigned long code = 0;
@@ -163,7 +166,7 @@ static int finishes(unsigned long flags, int show)
     right = right && WaitForSingleObject(process.hProcess, LINGER_WAIT) == WAIT_TIMEOUT;
     right = right && closed(window) &&
             WaitForSingleObject(process.hProcess, END_WAIT) == WAIT_OBJECT_0;
-    CALL(right = right && GetExitCodeProcess(process.hProcess, &code) && code == HELLO_CODE);
+    CALL(right = right && GetExitCodeProcess(process.hProcess, &code) && code == expected);
     CALL(CloseHandle(process.hThread));
     CALL(CloseHandle(process.hProcess));
 
@@ -177,17 +180,20 @@ void mainCRTStartup(void)
     void *window;
 
     CALL(FreeConsole());
-    if (finishes(0, SW_SHOWNORMAL)) {
+    if (finishes(hello_com, 0, SW_SHOWNORMAL, HELLO_CODE)) {
         checks |= APP_DOS_FINISHED_PLAIN;
     }
-    if (finishes(CREATE_NEW_CONSOLE, SW_SHOWNORMAL)) {
+    if (finishes(hello_com, CREATE_NEW_CONSOLE, SW_SHOWNORMAL, HELLO_CODE)) {
         checks |= APP_DOS_FINISHED_NEW_CONSOLE;
     }
-    if (finishes(DETACHED_PROCESS, SW_SHOWNORMAL)) {
+    if (finishes(hello_com, DETACHED_PROCESS, SW_SHOWNORMAL, HELLO_CODE)) {
         checks |= APP_DOS_FINISHED_DETACHED;
     }
-    if (finishes(0, SW_HIDE)) {
+    if (finishes(hello_com, 0, SW_HIDE, HELLO_CODE)) {
         checks |= APP_DOS_FINISHED_HIDDEN;
+    }
+    if (finishes(hello_exe, 0, SW_SHOWNORMAL, MZ_CODE)) {
+        checks |= APP_DOS_FINISHED_MZ;
     }
     CALL(started = ShellExecuteA(0, "open", "C:\\DOS\\HELLO.COM", 0, 0, SW_SHOWNORMAL));
     window = (unsigned long) started > 32 ? finished_window(1) : 0;

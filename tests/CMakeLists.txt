@@ -907,7 +907,7 @@ set_tests_properties(tools.foreign_files PROPERTIES
 # kernel's own assembler and cut to their bytes, in every tree.
 set(FOREVER95_DOS_DIR "${CMAKE_BINARY_DIR}/dos")
 set(dos_outputs "")
-foreach(program HELLO.COM HELLO.EXE VECTORS.COM FAULT.COM)
+foreach(program HELLO.COM HELLO.EXE VECTORS.COM FAULT.COM SPIN.EXE)
     string(TOLOWER "${program}" stem)
     string(REPLACE "." "_" stem "${stem}")
     add_custom_command(
@@ -19985,8 +19985,10 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         EXPECT
             "APP: entered"
             "DLL_STUB: DOS!INT21.4E"
+            "DLL_STUB: DOS!PORT.0061"
+            "DLL_STUB: DOS!PORT.0080"
             "RUN: exited"
-            "APP_EXIT: 31"
+            "APP_EXIT: 63"
             "RUN: done"
         REJECT
             "PANIC:"
@@ -20010,15 +20012,17 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
-    # ADR-273: C: with the real DOS host in C:\WINDOWS\SYSTEM and the hello
-    # programs in C:\DOS; no host is among the modules, so the drive's runs.
+    # ADR-273: C: with the real DOS host in C:\WINDOWS\SYSTEM, and the hello
+    # programs and SPIN.EXE, which never ends, in C:\DOS; no host is among the
+    # modules, so the drive's runs.
     file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_hello.txt"
-        CONTENT "dir DOS\nfile DOS\\HELLO.COM ${FOREVER95_DOS_DIR}/HELLO.COM\nfile DOS\\HELLO.EXE ${FOREVER95_DOS_DIR}/HELLO.EXE\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+        CONTENT "dir DOS\nfile DOS\\HELLO.COM ${FOREVER95_DOS_DIR}/HELLO.COM\nfile DOS\\HELLO.EXE ${FOREVER95_DOS_DIR}/HELLO.EXE\nfile DOS\\SPIN.EXE ${FOREVER95_DOS_DIR}/SPIN.EXE\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
         @ONLY)
     forever95_build_disk(
         NAME dos_hello
         MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_hello.txt"
         FILES "${FOREVER95_DOS_DIR}/HELLO.COM" "${FOREVER95_DOS_DIR}/HELLO.EXE"
+              "${FOREVER95_DOS_DIR}/SPIN.EXE"
               "${FOREVER95_DOSHOST_PROGRAM}"
         OUT_VARIABLE FOREVER95_DISK_DOS_HELLO)
 
@@ -20088,6 +20092,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: dos_finished_detached PASS"
                 "CHECK: dos_finished_hidden PASS"
                 "CHECK: dos_finished_shell PASS"
+            "CHECK: dos_finished_mz PASS"
                 "CHECK: dos_finished_stack_balance PASS"
                 "CHECK: view_ended PASS"
                 "CHECK: volumes_released PASS"
@@ -20121,6 +20126,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: volume_offered PASS"
                 "CHECK: dos_redirect_mz PASS"
                 "CHECK: dos_redirect_com PASS"
+            "CHECK: dos_redirect_char PASS"
+            "CHECK: dos_redirect_path PASS"
                 "CHECK: dos_redirect_stack_balance PASS"
                 "CHECK: view_ended PASS"
                 "CHECK: volumes_released PASS"
