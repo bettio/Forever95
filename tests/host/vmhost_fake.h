@@ -41,7 +41,7 @@ typedef struct
 } VmhostFakeStep;
 
 #define VMHOST_FAKE_ARENA_BASE 0x00400000U
-#define VMHOST_FAKE_ARENA_SIZE 0x00200000U
+#define VMHOST_FAKE_ARENA_SIZE 0x00800000U
 
 typedef struct
 {
