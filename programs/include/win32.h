@@ -103,6 +103,20 @@ typedef BOOL(WINAPI *PHANDLER_ROUTINE)(DWORD dwCtrlType);
 #define STARTF_USESTDHANDLES 0x00000100
 
 __declspec(dllimport) void WINAPI GetStartupInfoA(STARTUPINFOA *lpStartupInfo);
+__declspec(dllimport) DWORD WINAPI GetModuleFileNameA(HINSTANCE hModule, char *lpFilename,
+                                                     DWORD nSize);
+__declspec(dllimport) char *WINAPI GetEnvironmentStrings(void);
+
+#define STD_ERROR_HANDLE ((DWORD) (-12))
+
+#define EXCEPTION_NONCONTINUABLE 0x1
+#define EXCEPTION_ACCESS_VIOLATION 0xC0000005UL
+#define EXCEPTION_INT_DIVIDE_BY_ZERO 0xC0000094UL
+#define EXCEPTION_ILLEGAL_INSTRUCTION 0xC000001DUL
+
+__declspec(dllimport) void WINAPI RaiseException(DWORD dwExceptionCode, DWORD dwExceptionFlags,
+                                                 DWORD nNumberOfArguments,
+                                                 const DWORD *lpArguments);
 __declspec(dllimport) HANDLE WINAPI GetStdHandle(DWORD nStdHandle);
 __declspec(dllimport) DWORD WINAPI GetLastError(void);
 __declspec(dllimport) BOOL WINAPI CreateProcessA(const char *lpApplicationName, char *lpCommandLine,

@@ -32,6 +32,22 @@ forever95_build_program(
     OUT_VARIABLE winspool_library)
 set(FOREVER95_WINSPOOL_LIBRARY "${winspool_library}" PARENT_SCOPE)
 
+# DOSHOST.EXE, the host a DOS program runs in (ADR-269, ADR-273): a console
+# program, so every tree builds it. Its pure layers are the host tests' too.
+forever95_build_program(
+    NAME DOSHOST.EXE
+    DIRECTORY vmhost
+    CONSOLE
+    SOURCES doshost.c dos_os.c v86.c cpu.c command.c load.c services.c
+    IMPORTS kernel32.def
+    HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/cpu.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/command.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/dos.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/dos_os.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/v86.h"
+    OUT_VARIABLE doshost_program)
+set(FOREVER95_DOSHOST_PROGRAM "${doshost_program}" PARENT_SCOPE)
+
 if(NOT FOREVER95_GUI)
     return()
 endif()

@@ -19904,6 +19904,36 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CPU_EXCEPTION:"
             "USER_EXCEPTION:")
 
+    # ADR-273, M0: the DOS hello world, booted as the program with the real
+    # DOS host among the modules, in every tree; HELLO.COM is the program
+    # Windows 95 ran in W1, and ends with 7, HELLO.EXE with 8.
+    foreach(program com exe)
+        string(TOUPPER "${program}" extension)
+        if(program STREQUAL "com")
+            set(code 7)
+        else()
+            set(code 8)
+        endif()
+        forever95_add_runtime_test(
+            NAME run.dos_hello_${program}
+            ALSO_CPU 486
+            APP "${FOREVER95_DOS_DIR}/HELLO.${extension}"
+            LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+            LABELS "runtime;process;win32"
+            EXPECT
+                "APP: entered"
+                "APP_STDOUT: Hello, world!"
+                "RUN: exited"
+                "APP_EXIT: ${code}"
+                "RUN: done"
+            REJECT
+                "DLL_STUB:"
+                "PE_ERROR:"
+                "PANIC:"
+                "CPU_EXCEPTION:"
+                "USER_EXCEPTION:")
+    endforeach()
+
     # ADR-269: with no DOS host, the same boot is no program, as before.
     forever95_add_runtime_test(
         NAME run.foreign_no_host

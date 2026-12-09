@@ -1,0 +1,11 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+ExitProcess@4
+GetCommandLineA@0
+GetModuleFileNameA@12
+GetShortPathNameA@12
+lstrcpynA@12
+GetEnvironmentStrings@0
+GetStdHandle@4
+WriteFile@20
+RaiseException@16
