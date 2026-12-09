@@ -379,7 +379,8 @@ static cpu_next_t on_fault(Vm *vm, const CpuEvent *event, GuestRegs *regs)
     return CpuStop;
 }
 
-const CpuCallouts dos_callouts = {on_interrupt, on_port, on_halt, on_fault};
+const CpuCallouts dos_callouts = {
+    .interrupt = on_interrupt, .port = on_port, .halt = on_halt, .fault = on_fault};
 
 void dos_start(Vm *vm, Dos *dos, const DosOs *os, void *os_context, uint16_t psp)
 {

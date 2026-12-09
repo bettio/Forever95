@@ -27,12 +27,17 @@
 extern "C" {
 #endif
 
-/* One scripted step: what ends it, and where it leaves IP. */
+/*
+ * One scripted step: what ends it, and where it leaves IP; @p act, when set,
+ * runs first, as the guest code would, to lay out a call's stack or set
+ * registers.
+ */
 typedef struct
 {
     cpu_step_t kind;
     CpuEvent event;
     uint32_t eip;
+    void (*act)(Vm *vm, GuestRegs *regs);
 } VmhostFakeStep;
 
 #define VMHOST_FAKE_ARENA_BASE 0x00400000U

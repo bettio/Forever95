@@ -181,7 +181,34 @@ bool cpu_push16(Vm *vm, GuestRegs *regs, uint16_t value)
     return true;
 }
 
-static cpu_next_t serve(Vm *vm, cpu_step_t step, const CpuEvent *event, GuestRegs *regs)
+bool cpu_pop16(Vm *vm, GuestRegs *regs, uint16_t *value_out)
+{
+    uint32_t sp = regs->esp & OFFSET_MASK;
+
+    if (!cpu_read16(vm, regs->ss, sp, value_out)) {
+        return false;
+    }
+    regs->esp = (regs->esp & ~OFFSET_MASK) | ((sp + 2U) & OFFSET_MASK);
+
+    return true;
+}
+
+bool cpu_far_return(Vm *vm, GuestRegs *regs, uint16_t bytes)
+{
+    uint16_t ip;
+    uint16_t cs;
+
+    if (!cpu_pop16(vm, regs, &ip) || !cpu_pop16(vm, regs, &cs)) {
+        return false;
+    }
+    regs->eip = ip;
+    regs->cs = cs;
+    regs->esp = (regs->esp & ~OFFSET_MASK) | ((regs->esp + bytes) & OFFSET_MASK);
+
+    return true;
+}
+
+cpu_next_t cpu_serve(Vm *vm, cpu_step_t step, const CpuEvent *event, GuestRegs *regs)
 {
     const CpuCallouts *callouts = vm->callouts;
 
@@ -194,23 +221,84 @@ static cpu_next_t serve(Vm *vm, cpu_step_t step, const CpuEvent *event, GuestReg
         return callouts->halt(vm, regs);
     case CpuStepFault:
         return callouts->fault(vm, event, regs);
+    case CpuStepEntry:
+        return callouts->entry != NULL ? callouts->entry(vm, event->vector, regs) : CpuStop;
     case CpuStepNotRun:
+    case CpuStepReturned:
     default:
         return CpuStop;
     }
 }
 
-bool cpu_run(Vm *vm, GuestRegs *regs)
+/* A backend that steps: each step's event served, until a callout stops or a call comes back. */
+static cpu_run_t step_level(Vm *vm, GuestRegs *regs)
 {
     for (;;) {
         CpuEvent event = {0, 0, 0};
         cpu_step_t step = vm->backend->step(vm, regs, &event);
 
         if (step == CpuStepNotRun) {
-            return false;
+            return CpuRunNotRun;
         }
-        if (serve(vm, step, &event, regs) == CpuStop) {
-            return true;
+        if (step == CpuStepReturned) {
+            return CpuRunReturned;
+        }
+        if (cpu_serve(vm, step, &event, regs) == CpuStop) {
+            return CpuRunStopped;
         }
     }
+}
+
+static cpu_run_t run_level(Vm *vm, GuestRegs *regs)
+{
+    return vm->backend->run != NULL ? vm->backend->run(vm, regs) : step_level(vm, regs);
+}
+
+bool cpu_run(Vm *vm, GuestRegs *regs)
+{
+    return run_level(vm, regs) != CpuRunNotRun;
+}
+
+bool cpu_entries_make(Vm *vm, uint16_t first_index, uint32_t count, CpuEntries *out)
+{
+    if (vm->backend->entries_make == NULL ||
+        !vm->backend->entries_make(vm, first_index, count, out)) {
+        return false;
+    }
+    if (first_index == CPU_ENTRY_RETURN) {
+        vm->return_cs = out->selector;
+        vm->return_ip = out->first_offset;
+    }
+
+    return true;
+}
+
+cpu_run_t cpu_call_far(Vm *vm, GuestRegs *regs, uint16_t cs, uint16_t ip, const uint16_t *words,
+                       uint32_t count)
+{
+    uint16_t stack_ss = vm->stack_ss;
+    uint32_t stack_esp = vm->stack_esp;
+
+    if (vm->depth >= CPU_DEPTH_MAX || vm->return_cs == 0) {
+        return CpuRunNotRun;
+    }
+    for (uint32_t at = 0; at < count; at++) {
+        if (!cpu_push16(vm, regs, words[at])) {
+            return CpuRunNotRun;
+        }
+    }
+    if (!cpu_push16(vm, regs, vm->return_cs) || !cpu_push16(vm, regs, vm->return_ip)) {
+        return CpuRunNotRun;
+    }
+    regs->cs = cs;
+    regs->eip = ip;
+    vm->depth++;
+
+    cpu_run_t result = run_level(vm, regs);
+
+    vm->depth--;
+    vm->stack_ss = stack_ss;
+    vm->stack_esp = stack_esp;
+
+    return result;
 }

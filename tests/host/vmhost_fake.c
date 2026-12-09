@@ -25,6 +25,9 @@ static cpu_step_t take_step(Vm *vm, GuestRegs *regs, CpuEvent *event)
 
     const VmhostFakeStep *next = &fake->steps[fake->taken++];
 
+    if (next->act != NULL) {
+        next->act(vm, regs);
+    }
     *event = next->event;
     regs->eip = next->eip;
 
@@ -128,9 +131,26 @@ static void *host_at(Vm *vm, uint32_t linear, uint32_t size)
     return bytes_at(vm, linear, size);
 }
 
-static const CpuBackend fake_backend = {take_step,     copy_out,       copy_in,
-                                        segments_set,  segments_clear, memory_reserve,
-                                        memory_commit, memory_release, host_at};
+/* Stubs in no code at all: only their address, as the native backend's blocks place them. */
+static bool entries_make(Vm *vm, uint16_t first_index, uint32_t count, CpuEntries *out)
+{
+    uint16_t selector;
+
+    if (!cpu_selectors_alloc(vm, 1, &selector)) {
+        return false;
+    }
+    out->selector = selector;
+    out->first_offset = 8;
+    out->stride = 6;
+    out->first_index = first_index;
+    out->count = count;
+
+    return true;
+}
+
+static const CpuBackend fake_backend = {
+    take_step,     copy_out,       copy_in, segments_set, segments_clear, memory_reserve,
+    memory_commit, memory_release, host_at, NULL,         entries_make};
 
 void vmhost_fake_start(Vm *vm, VmhostFake *fake, const VmhostFakeStep *steps, uint32_t count)
 {
@@ -147,6 +167,11 @@ void vmhost_fake_start(Vm *vm, VmhostFake *fake, const VmhostFakeStep *steps, ui
     vm->backend_context = fake;
     vm->mode = CpuModeReal;
     vm->segments = NULL;
+    vm->return_cs = 0;
+    vm->return_ip = 0;
+    vm->stack_ss = 0;
+    vm->stack_esp = 0;
+    vm->depth = 0;
 }
 
 void vmhost_fake_start_protected(Vm *vm, VmhostFake *fake, CpuSegments *segments,

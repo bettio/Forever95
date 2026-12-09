@@ -59,7 +59,11 @@ typedef enum
     CpuStepInterrupt,
     CpuStepPort,
     CpuStepHalt,
-    CpuStepFault
+    CpuStepFault,
+    /* A module entry's stub was called: the event's vector is its index. */
+    CpuStepEntry,
+    /* A far call into guest code came back to its return stub. */
+    CpuStepReturned
 } cpu_step_t;
 
 /* What a callout wants once it has served its event. */
@@ -78,6 +82,29 @@ typedef struct
 } CpuEvent;
 
 typedef struct Vm Vm;
+
+/* How a level of guest code, a task's run or a far call into it, ended. */
+typedef enum
+{
+    CpuRunNotRun,
+    CpuRunStopped,
+    CpuRunReturned
+} cpu_run_t;
+
+/* A block of entry stubs in guest code: entry i is at selector : first_offset + i * stride. */
+typedef struct
+{
+    uint16_t selector;
+    uint16_t first_offset;
+    uint16_t stride;
+    uint16_t first_index;
+    uint32_t count;
+} CpuEntries;
+
+/* The index of the stub every far call into guest code returns to. */
+#define CPU_ENTRY_RETURN 0xFFFFU
+/* How deep calls into guest code may nest: the flat stack below them has no guard page. */
+#define CPU_DEPTH_MAX 16U
 
 /* A descriptor as the processor reads it from a descriptor table, on any host. */
 typedef struct
@@ -104,6 +131,13 @@ typedef struct
     bool (*memory_commit)(Vm *vm, uint32_t linear, uint32_t size);
     void (*memory_release)(Vm *vm, uint32_t linear);
     void *(*host_at)(Vm *vm, uint32_t linear, uint32_t size);
+    /*
+     * Runs guest code from @p regs, serving the callouts itself, until one
+     * stops it or a far call into it comes back; NULL in a backend that steps.
+     */
+    cpu_run_t (*run)(Vm *vm, GuestRegs *regs);
+    /* Writes @p count entry stubs for the indices from @p first_index into guest code. */
+    bool (*entries_make)(Vm *vm, uint16_t first_index, uint32_t count, CpuEntries *out);
 } CpuBackend;
 
 /* What leaves guest code, for the layer above to serve. */
@@ -117,6 +151,12 @@ typedef struct
     cpu_next_t (*halt)(Vm *vm, GuestRegs *regs);
     /* Any other fault, as it was raised. */
     cpu_next_t (*fault)(Vm *vm, const CpuEvent *event, GuestRegs *regs);
+    /*
+     * A module entry @p index was called: SS:SP at the caller's IP and CS, its
+     * arguments above them. The callee leaves in @p regs where the guest goes
+     * on, a far return (cpu_far_return) or anywhere else.
+     */
+    cpu_next_t (*entry)(Vm *vm, uint32_t index, GuestRegs *regs);
 } CpuCallouts;
 
 typedef enum
@@ -153,6 +193,14 @@ struct Vm
     /* Real mode unless cpu_segments_start made it protected. */
     cpu_mode_t mode;
     CpuSegments *segments;
+    /* The return stub's address, once cpu_entries_make has written it. */
+    uint16_t return_cs;
+    uint16_t return_ip;
+    /* Where guest code last left its stack: a call into it goes on below. */
+    uint16_t stack_ss;
+    uint32_t stack_esp;
+    /* Calls into guest code open now. */
+    uint32_t depth;
 };
 
 /* The low megabyte: the whole of a real-mode guest's memory. */
@@ -220,6 +268,32 @@ bool cpu_write16(Vm *vm, uint16_t segment, uint32_t offset, uint16_t value);
  * @brief Push a word on the guest's stack, SS:SP, as the processor would
  */
 bool cpu_push16(Vm *vm, GuestRegs *regs, uint16_t value);
+
+/** @brief The word at SS:SP, SP up by 2 inside its segment. */
+bool cpu_pop16(Vm *vm, GuestRegs *regs, uint16_t *value_out);
+
+/** @brief A far return, as RETF @p bytes: IP and CS from SS:SP, then @p bytes of arguments dropped.
+ */
+bool cpu_far_return(Vm *vm, GuestRegs *regs, uint16_t bytes);
+
+/** @brief The callout for one step's event; a step that has none stops. */
+cpu_next_t cpu_serve(Vm *vm, cpu_step_t step, const CpuEvent *event, GuestRegs *regs);
+
+/**
+ * @brief Have the backend write @p count entry stubs from @p first_index;
+ * CPU_ENTRY_RETURN's single stub becomes every far call's return address.
+ */
+bool cpu_entries_make(Vm *vm, uint16_t first_index, uint32_t count, CpuEntries *out);
+
+/**
+ * @brief Call guest code at @p cs : @p ip far, on the stack @p regs names,
+ * with @p count words pushed in order as a Pascal caller pushes them (a
+ * doubleword's high word first), then the return stub's address. Calls may
+ * nest, CPU_DEPTH_MAX deep. Returned leaves the callee's DX:AX in @p regs and
+ * SP past what it popped; Stopped means a callout ended the call.
+ */
+cpu_run_t cpu_call_far(Vm *vm, GuestRegs *regs, uint16_t cs, uint16_t ip, const uint16_t *words,
+                       uint32_t count);
 
 /**
  * @brief Run guest code from @p regs, serving each event, until a callout stops it
