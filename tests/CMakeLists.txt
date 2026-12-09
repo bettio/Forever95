@@ -8134,6 +8134,15 @@ if(FOREVER95_GUI)
     string(APPEND shell_disk_entries
         "file WINDOWS\\SYSTEM\\COMDLG32.DLL ${FOREVER95_COMDLG32_LIBRARY}\n")
     list(APPEND shell_disk_files "${FOREVER95_COMDLG32_LIBRARY}")
+    # The DOS host in C:\WINDOWS\SYSTEM, where Windows 95 keeps its own DOS
+    # support, and the DOS hello programs in C:\DOS (ADR-273).
+    string(APPEND shell_disk_entries
+        "file WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+        "dir DOS\n"
+        "file DOS\\HELLO.COM ${FOREVER95_DOS_DIR}/HELLO.COM\n"
+        "file DOS\\HELLO.EXE ${FOREVER95_DOS_DIR}/HELLO.EXE\n")
+    list(APPEND shell_disk_files "${FOREVER95_DOSHOST_PROGRAM}" "${FOREVER95_DOS_DIR}/HELLO.COM"
+        "${FOREVER95_DOS_DIR}/HELLO.EXE")
     configure_file("${CMAKE_CURRENT_SOURCE_DIR}/disks/hand_readme.txt"
         "${shell_dir}/hand_readme.txt" COPYONLY)
     file(WRITE "${shell_dir}/disk.txt"

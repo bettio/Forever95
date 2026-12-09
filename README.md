@@ -176,7 +176,10 @@ registry, exports and imports `.REG` files through Forever95's own Open and Save
 finds, as Windows 95 does with no network, no computer to connect to and no printer to print
 on. Paint is in `C:\Program Files\Accessories`, as Windows 95 installs it, with its MFC DLLs in
 `C:\WINDOWS\SYSTEM`, and in the Start menu's Accessories beside Calculator and Notepad; WordPad
-is there too, beside it. Each
+is there too, beside it. A DOS program runs there as well: typed in the Run box,
+`c:\dos\hello.com` or `c:\dos\hello.exe` runs in Forever95's own DOS host, `DOSHOST.EXE` in
+`C:\WINDOWS\SYSTEM`, in a console window of its own, which stays titled "Finished - hello" once the
+program has printed its line, as Windows 95's did, until you close it. Each
 program or DLL started from a drive is named
 in the kernel's log, which init's console window shows, as a `LOADED:` line with its path. Shut
 Down, at the bottom of the Start menu, ends the shell, and init then asks as it does when a
