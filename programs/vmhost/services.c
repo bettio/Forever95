@@ -21,6 +21,10 @@
 #define STDOUT_HANDLE 1U
 #define STDERR_HANDLE 2U
 #define DOLLAR '$'
+#define OPERAND_SIZE 0x66U
+#define GENERAL_PROTECTION 13U
+/* The processor's own exceptions a DOS program may handle: divide error to device not available. */
+#define HANDLED_FAULTS 8U
 
 static Dos *dos_of(Vm *vm)
 {
@@ -303,23 +307,72 @@ static cpu_next_t on_halt(Vm *vm, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/*
+ * No device answers behind any port yet: IN reads all ones and OUT is
+ * dropped, each port said once (PROVISIONAL: B8 measures 61h, 21h and 80h).
+ * The string forms, and prefixes past the operand size, end the program.
+ */
 static cpu_next_t on_port(Vm *vm, uint16_t port, GuestRegs *regs)
 {
     Dos *dos = dos_of(vm);
+    uint8_t bytes[3] = {0, 0, 0};
+    uint32_t ip = regs->eip & OFFSET_MASK;
+    uint32_t got = 0;
+    uint32_t length;
 
-    (void) port;
-    (void) regs;
-    dos->faulted = true;
-    dos->fault_vector = 13;
+    /* Near its segment's end an instruction is shorter than three bytes, or cut. */
+    while (got < sizeof(bytes) && cpu_read(vm, regs->cs, ip + got, &bytes[got], 1)) {
+        got++;
+    }
 
-    return CpuStop;
+    bool wide = bytes[0] == OPERAND_SIZE;
+    uint8_t opcode = bytes[wide ? 1 : 0];
+
+    switch (opcode) {
+    case 0xE4:
+    case 0xE5:
+    case 0xE6:
+    case 0xE7:
+        length = 2;
+        break;
+    case 0xEC:
+    case 0xED:
+    case 0xEE:
+    case 0xEF:
+        length = 1;
+        break;
+    default:
+        dos->faulted = true;
+        dos->fault_vector = GENERAL_PROTECTION;
+        return CpuStop;
+    }
+    if (opcode == 0xE4 || opcode == 0xEC) {
+        set_al(regs, 0xFF);
+    } else if ((opcode == 0xE5 || opcode == 0xED) && wide) {
+        regs->eax = 0xFFFFFFFFU;
+    } else if (opcode == 0xE5 || opcode == 0xED) {
+        set_ax(regs, 0xFFFF);
+    }
+    say(dos, dos->said_ports, port, "PORT.", port, 4);
+    regs->eip = (ip + length + (wide ? 1U : 0U)) & OFFSET_MASK;
+
+    return CpuGoOn;
 }
 
+/*
+ * A fault the program has set a handler for is entered there, IP at the
+ * instruction, as a 386 enters it; any other ends the program.
+ */
 static cpu_next_t on_fault(Vm *vm, const CpuEvent *event, GuestRegs *regs)
 {
     Dos *dos = dos_of(vm);
+    uint16_t segment;
+    uint16_t offset;
 
-    (void) regs;
+    if (event->vector < HANDLED_FAULTS &&
+        !own_vector(vm, (uint8_t) event->vector, &segment, &offset)) {
+        return enter(vm, regs, segment, offset);
+    }
     dos->faulted = true;
     dos->fault_vector = event->vector;
 

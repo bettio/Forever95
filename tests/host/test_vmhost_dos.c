@@ -233,6 +233,59 @@ static void test_chained(void)
     host_expect("and serves nothing", !dos.ended);
 }
 
+/* IN reads all ones and OUT is dropped, each port said once; string forms end the program. */
+static void test_ports(void)
+{
+    static const uint8_t code[] = {0xE4, 0x61, 0x66, 0xED, 0xEE, 0x6C};
+    GuestRegs regs = start(0x0000);
+
+    cpu_write(&vm, 0x2000, 0x0010, code, sizeof(code));
+    regs.cs = 0x2000;
+    regs.eip = 0x0010;
+    host_expect("IN AL, 61h goes on", vm.callouts->port(&vm, 0x61, &regs) == CpuGoOn);
+    host_expect_u32("AL all ones", regs.eax & 0xFFFF, 0x00FF);
+    host_expect_u32("IP past it", regs.eip, 0x0012);
+    host_expect_string("said", recorded.stubs[0], "DOS!PORT.0061");
+    host_expect("IN EAX, DX", vm.callouts->port(&vm, 0x3F8, &regs) == CpuGoOn);
+    host_expect_u32("EAX all ones", regs.eax, 0xFFFFFFFFU);
+    host_expect_u32("IP past its prefix too", regs.eip, 0x0014);
+    regs.eax = 0x1234;
+    host_expect("OUT DX, AL", vm.callouts->port(&vm, 0x3F8, &regs) == CpuGoOn);
+    host_expect_u32("AX kept", regs.eax, 0x1234);
+    host_expect_u32("IP one on", regs.eip, 0x0015);
+    host_expect_u32("each port said once", recorded.stub_count, 2);
+    host_expect("INSB ends the program", vm.callouts->port(&vm, 0x3F8, &regs) == CpuStop);
+    host_expect("as a fault", dos.faulted && dos.fault_vector == 13);
+}
+
+/* A fault goes to a handler the program set for it, at the instruction, else ends it. */
+static void test_faults(void)
+{
+    CpuEvent divide = {0, 0, 0};
+    CpuEvent page = {14, 4, 0x100000};
+    GuestRegs regs = start(0x0000);
+    uint16_t word = 0;
+
+    regs.cs = 0x1000;
+    regs.eip = 0x0200;
+    host_expect("a divide error, DOS's vector", vm.callouts->fault(&vm, &divide, &regs) == CpuStop);
+    host_expect("ends it", dos.faulted && dos.fault_vector == 0);
+
+    regs = start(0x0000);
+    cpu_write16(&vm, 0, 0, 0x0040);
+    cpu_write16(&vm, 0, 2, 0x2000);
+    regs.cs = 0x1000;
+    regs.eip = 0x0200;
+    regs.ss = 0x3000;
+    regs.esp = 0x0100;
+    host_expect("its own handler", vm.callouts->fault(&vm, &divide, &regs) == CpuGoOn);
+    host_expect_u32("entered", regs.cs, 0x2000);
+    cpu_read16(&vm, 0x3000, 0x00FA, &word);
+    host_expect_u32("IP at the DIV", word, 0x0200);
+    host_expect("a page fault ends it", vm.callouts->fault(&vm, &page, &regs) == CpuStop);
+    host_expect_u32("with its vector", dos.fault_vector, 14);
+}
+
 void test_vmhost_dos(void)
 {
     test_writes();
@@ -242,4 +295,6 @@ void test_vmhost_dos(void)
     test_not_built();
     test_reflected();
     test_chained();
+    test_ports();
+    test_faults();
 }

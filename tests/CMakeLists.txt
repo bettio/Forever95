@@ -907,7 +907,7 @@ set_tests_properties(tools.foreign_files PROPERTIES
 # kernel's own assembler and cut to their bytes, in every tree.
 set(FOREVER95_DOS_DIR "${CMAKE_BINARY_DIR}/dos")
 set(dos_outputs "")
-foreach(program HELLO.COM HELLO.EXE)
+foreach(program HELLO.COM HELLO.EXE VECTORS.COM FAULT.COM)
     string(TOLOWER "${program}" stem)
     string(REPLACE "." "_" stem "${stem}")
     add_custom_command(
@@ -19933,6 +19933,42 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CPU_EXCEPTION:"
                 "USER_EXCEPTION:")
     endforeach()
+
+    # ADR-273: a program's own vectors, entered as the processor enters
+    # them, one chaining to the host's for a function not built; and a fault
+    # with DOS's own vector, which ends the program.
+    forever95_add_runtime_test(
+        NAME run.dos_vectors
+        APP "${FOREVER95_DOS_DIR}/VECTORS.COM"
+        LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+        LABELS "runtime;process;win32"
+        EXPECT
+            "APP: entered"
+            "DLL_STUB: DOS!INT21.4E"
+            "RUN: exited"
+            "APP_EXIT: 31"
+            "RUN: done"
+        REJECT
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
+    forever95_add_runtime_test(
+        NAME run.dos_fault
+        APP "${FOREVER95_DOS_DIR}/FAULT.COM"
+        LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+        LABELS "runtime;process;win32"
+        ALLOW_FAULTS "raised code=C0000094"
+        EXPECT
+            "APP: entered"
+            "USER_EXCEPTION: pid=1 tid=1 raised code=C0000094"
+            "PROCESS_EXIT: pid=1 reason=exception code=C0000094"
+            "RUN: faulted"
+            "RUN: done"
+        REJECT
+            "APP_EXIT:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
 
     # ADR-269: with no DOS host, the same boot is no program, as before.
     forever95_add_runtime_test(
