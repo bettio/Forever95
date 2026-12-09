@@ -633,3 +633,17 @@ endif()
 add_subdirectory(components)
 
 add_subdirectory(tests)
+
+# The i386 audit reads what it checks once, in tests/. A program or fixture
+# made after that read would never be audited, so the configuration stops.
+foreach(kind ELF PE)
+    get_property(made GLOBAL PROPERTY FOREVER95_AUDIT_${kind}_FILES)
+    get_property(audited GLOBAL PROPERTY FOREVER95_AUDITED_${kind}_FILES)
+    if(made AND audited)
+        list(REMOVE_ITEM made ${audited})
+    endif()
+    if(made)
+        list(JOIN made "\n  " late)
+        message(FATAL_ERROR "made after the i386 audit read its list, so never audited:\n  ${late}")
+    endif()
+endforeach()
