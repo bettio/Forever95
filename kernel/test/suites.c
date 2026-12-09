@@ -305,6 +305,7 @@
 #define K32_MAPPING_FILE_SUITE "k32.mapping_file"
 #define K32_FOREIGN_LIBRARY_SUITE "k32.foreign_library"
 #define K32_FOREIGN_DRIVE_SUITE "k32.foreign_drive"
+#define K32_DOS_CONSOLE_PARENT_SUITE "k32.dos_console_parent"
 #define K32_FOREIGN_NO_HOST_SUITE "k32.foreign_no_host"
 #define K32_FOREIGN_CATALOG_SUITE "k32.foreign_catalog"
 #define VM86_LOW_MEMORY_SUITE "vm86.low_memory"
@@ -4213,6 +4214,23 @@ static void run_foreign_drive_suite(const SuiteContext *context)
         {"mz", APP_FDRV_MZ},
         {"le", APP_FDRV_LE},
         {"seen", APP_FDRV_SEEN},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+}
+
+/*
+ * ADR-273: DOS programs on C: started by a console program run in the DOS
+ * host from C:\WINDOWS\SYSTEM, in the starter's console, and end with their
+ * own codes.
+ */
+static void run_dos_console_parent_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_parent_com", APP_DOS_PARENT_COM},
+        {"dos_parent_mz", APP_DOS_PARENT_MZ},
+        {"dos_parent_title", APP_DOS_PARENT_TITLE},
+        {"dos_parent_stack_balance", APP_DOS_PARENT_STACK_BALANCE},
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
@@ -11862,6 +11880,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_foreign_library_suite(context);
     } else if (strcmp(name, K32_FOREIGN_DRIVE_SUITE) == 0) {
         run_foreign_drive_suite(context);
+    } else if (strcmp(name, K32_DOS_CONSOLE_PARENT_SUITE) == 0) {
+        run_dos_console_parent_suite(context);
     } else if (strcmp(name, K32_FOREIGN_NO_HOST_SUITE) == 0) {
         run_foreign_no_host_suite(context);
     } else if (strcmp(name, K32_FOREIGN_CATALOG_SUITE) == 0) {

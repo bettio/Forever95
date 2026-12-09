@@ -19970,6 +19970,54 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    # ADR-273: C: with the real DOS host in C:\WINDOWS\SYSTEM and the hello
+    # programs in C:\DOS; no host is among the modules, so the drive's runs.
+    file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_hello.txt"
+        CONTENT "dir DOS\nfile DOS\\HELLO.COM ${FOREVER95_DOS_DIR}/HELLO.COM\nfile DOS\\HELLO.EXE ${FOREVER95_DOS_DIR}/HELLO.EXE\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+        @ONLY)
+    forever95_build_disk(
+        NAME dos_hello
+        MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_hello.txt"
+        FILES "${FOREVER95_DOS_DIR}/HELLO.COM" "${FOREVER95_DOS_DIR}/HELLO.EXE"
+              "${FOREVER95_DOSHOST_PROGRAM}"
+        OUT_VARIABLE FOREVER95_DISK_DOS_HELLO)
+
+    # ADR-273, W1 §8: DOS programs started by a console program run in its
+    # console, leave its title, and end with their codes.
+    forever95_build_pe_fixture(
+        NAME app_dos_parent
+        SOURCE app_dos_parent.c
+        DEF kernel32_dos_parent.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_DOS_PARENT_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.dos_console_parent
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_DOS_PARENT_FIXTURE}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_DOS_HELLO}"
+        LABELS "component;win32;process"
+        EXPECT
+            "CHECK: volume_offered PASS"
+            "APP: entered"
+            "LOADED: C:\\WINDOWS\\SYSTEM\\DOSHOST.EXE"
+            "LOADED: C:\\DOS\\HELLO.COM"
+            "LOADED: C:\\DOS\\HELLO.EXE"
+            "APP_STDOUT: Hello, world!"
+            "CHECK: dos_parent_com PASS"
+            "CHECK: dos_parent_mz PASS"
+            "CHECK: dos_parent_title PASS"
+            "CHECK: dos_parent_stack_balance PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "DLL_STUB:"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
     # ADR-269: with no DOS host, the same boot is no program, as before.
     forever95_add_runtime_test(
         NAME run.foreign_no_host
