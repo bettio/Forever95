@@ -172,6 +172,7 @@ void vmhost_fake_start(Vm *vm, VmhostFake *fake, const VmhostFakeStep *steps, ui
     vm->stack_ss = 0;
     vm->stack_esp = 0;
     vm->depth = 0;
+    vm->interrupts = true;
 }
 
 void vmhost_fake_start_protected(Vm *vm, VmhostFake *fake, CpuSegments *segments,

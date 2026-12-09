@@ -6314,15 +6314,28 @@ static void run_gui_ldt_fault_checks(const SuiteContext *context)
 /*
  * ADR-276: the VM host's native backend, built into the fixture, runs 16-bit
  * code on the LDT that calls it through entry stubs by each convention, calls
- * back into 16-bit code from inside an entry, and hands back what it borrowed.
+ * back into 16-bit code from inside an entry, and hands back what it borrowed;
+ * and serves that code's faults: raw interrupts, the virtual interrupt flag,
+ * ports, HLT, INT 3, one two levels deep, a divide error and a short stack.
  */
 static void run_gui_vm_pm16_checks(const SuiteContext *context)
 {
     static const AppCheck checks[] = {
-        {"pm16_pascal", APP_PM16_PASCAL},   {"pm16_register", APP_PM16_REGISTER},
-        {"pm16_cdecl", APP_PM16_CDECL},     {"pm16_nested", APP_PM16_NESTED},
-        {"pm16_catch", APP_PM16_CATCH},     {"pm16_nulled", APP_PM16_NULLED},
-        {"pm16_stopped", APP_PM16_STOPPED}, {"pm16_restored", APP_PM16_RESTORED},
+        {"pm16_pascal", APP_PM16_PASCAL},
+        {"pm16_register", APP_PM16_REGISTER},
+        {"pm16_cdecl", APP_PM16_CDECL},
+        {"pm16_nested", APP_PM16_NESTED},
+        {"pm16_catch", APP_PM16_CATCH},
+        {"pm16_nulled", APP_PM16_NULLED},
+        {"pm16_stopped", APP_PM16_STOPPED},
+        {"pm16_restored", APP_PM16_RESTORED},
+        {"pm16_interrupts", APP_PM16_INTERRUPTS},
+        {"pm16_flag", APP_PM16_FLAG},
+        {"pm16_ports", APP_PM16_PORTS},
+        {"pm16_halt", APP_PM16_HALT},
+        {"pm16_deep", APP_PM16_DEEP},
+        {"pm16_divide", APP_PM16_DIVIDE},
+        {"pm16_exhausted", APP_PM16_EXHAUSTED},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));

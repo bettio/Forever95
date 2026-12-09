@@ -10,7 +10,11 @@
  * the host through entry stubs, by each convention a Win16 entry has: Pascal,
  * register-based, cdecl, an entry that calls back into 16-bit code, Catch
  * and Throw, one that frees a selector the code holds, and one that stops
- * the run. Each check is a bit of the exit code (ADR-029).
+ * the run. Then its faults: a raw INT 21h and INT 2Fh, CLI and STI against
+ * the virtual interrupt flag, ports, HLT, INT 3, a raw INT 21h two levels
+ * deep that must land below the outer level's frames, a divide error that
+ * stops its run, and a stack too short for an entry's call. Each check is a
+ * bit of the exit code (ADR-029).
  */
 
 #include "app_checks.h"
@@ -33,6 +37,11 @@
 #define D_THROWN 0x52U
 #define D_NULLED 0x54U
 #define D_DONE 0x56U
+#define D_INT21 0x58U
+#define D_INT2F 0x5AU
+#define D_IN61 0x5CU
+#define D_IN21 0x5DU
+#define D_DEEP 0x5EU
 #define D_SCRATCH 0x7EU
 #define DATA16_SIZE 0x100U
 #define STACK16_SIZE 0x800U
@@ -45,7 +54,10 @@
 #define ENTRY_THROW 6U
 #define ENTRY_STOP 7U
 #define ENTRY_FREE 8U
-#define ENTRY_COUNT 8U
+#define ENTRY_REPORT_IF 9U
+#define ENTRY_DEEP 10U
+#define ENTRY_COUNT 10U
+#define CANARY_WORDS 64U
 
 /*
  * The 16-bit code, in the data section, where check-i386's 32-bit reading
@@ -112,6 +124,51 @@ __asm__(".data\n"
         "    lcall *4\n"
         "    popw %bp\n"
         "    lret $2\n"
+        ".globl _faults16\n"
+        "_faults16:\n"
+        "    movw $0x3000, %ax\n"
+        "    int $0x21\n"
+        "    movw %ax, 0x58\n"
+        "    movw $0x1600, %ax\n"
+        "    int $0x2f\n"
+        "    movw %ax, 0x5A\n"
+        "    cli\n"
+        "    lcall *36\n"
+        "    sti\n"
+        "    lcall *36\n"
+        "    inb $0x61, %al\n"
+        "    movb %al, 0x5C\n"
+        "    movw $0x21, %dx\n"
+        "    inb %dx, %al\n"
+        "    movb %al, 0x5D\n"
+        "    movb $0x55, %al\n"
+        "    outb %al, $0x80\n"
+        "    hlt\n"
+        "    int3\n"
+        "    lcall *40\n"
+        "    movw %ax, 0x5E\n"
+        "    lcall *28\n"
+        "3:  jmp 3b\n"
+        ".globl _deep16\n"
+        "_deep16:\n"
+        "    movw $0x3000, %ax\n"
+        "    int $0x21\n"
+        "    lret\n"
+        ".globl _divide16\n"
+        "_divide16:\n"
+        "    movw $5, %ax\n"
+        "    xorw %dx, %dx\n"
+        "    xorw %cx, %cx\n"
+        ".globl _div_at\n"
+        "_div_at:\n"
+        "    divw %cx\n"
+        "4:  jmp 4b\n"
+        ".globl _exhaust16\n"
+        "_exhaust16:\n"
+        "    pushw $1\n"
+        "    pushw $2\n"
+        "    lcall *4\n"
+        "5:  jmp 5b\n"
         ".code32\n"
         ".globl _code16_end\n"
         "_code16_end:\n"
@@ -120,6 +177,11 @@ __asm__(".data\n"
 extern const uint8_t code16[];
 extern const uint8_t main16[];
 extern const uint8_t inner16[];
+extern const uint8_t faults16[];
+extern const uint8_t deep16[];
+extern const uint8_t divide16[];
+extern const uint8_t div_at[];
+extern const uint8_t exhaust16[];
 extern const uint8_t code16_end[];
 
 static Vm vm;
@@ -131,6 +193,7 @@ static uint16_t code_selector;
 static uint16_t data_selector;
 static uint16_t stack_selector;
 static uint16_t scratch_selector;
+static uint16_t short_selector;
 
 /* The thread block's flat stack field's address, as the backend keeps it. */
 extern uint32_t pm16_field;
@@ -147,6 +210,16 @@ static uint16_t catch_ds;
 static uint16_t catch_ip;
 static uint16_t catch_cs;
 static uint32_t stops;
+static uint32_t breakpoints;
+static uint32_t halts;
+static uint32_t port_out;
+static uint32_t flags_seen[2];
+static uint32_t flags_count;
+static cpu_run_t deep_run;
+static bool canary_whole;
+static uint32_t fault_vector;
+static uint32_t fault_ip;
+static uint16_t fault_cs;
 
 void mainCRTStartup(void);
 
@@ -246,6 +319,31 @@ static cpu_next_t on_entry(Vm *machine, uint32_t index, GuestRegs *regs)
     case ENTRY_FREE:
         cpu_selectors_free(machine, scratch_selector, 1);
         return cpu_far_return(machine, regs, 0) ? CpuGoOn : CpuStop;
+    case ENTRY_REPORT_IF:
+        if (flags_count < 2) {
+            flags_seen[flags_count++] = (regs->eflags & 0x0200U) != 0;
+        }
+        return cpu_far_return(machine, regs, 0) ? CpuGoOn : CpuStop;
+    case ENTRY_DEEP: {
+        /* Words the inner level's fault would overwrite if it landed above them. */
+        volatile uint32_t canary[CANARY_WORDS];
+        GuestRegs inner;
+
+        for (uint32_t at = 0; at < CANARY_WORDS; at++) {
+            canary[at] = 0xC0DE0000UL | at;
+        }
+        copy_regs(&inner, regs);
+        deep_run =
+            cpu_call_far(machine, &inner, code_selector, (uint16_t) (deep16 - code16), NULL, 0);
+        canary_whole = true;
+        for (uint32_t at = 0; at < CANARY_WORDS; at++) {
+            if (canary[at] != (0xC0DE0000UL | at)) {
+                canary_whole = false;
+            }
+        }
+        set_ax(regs, (uint16_t) inner.eax);
+        return cpu_far_return(machine, regs, 0) ? CpuGoOn : CpuStop;
+    }
     case ENTRY_STOP:
     default:
         stops++;
@@ -253,37 +351,61 @@ static cpu_next_t on_entry(Vm *machine, uint32_t index, GuestRegs *regs)
     }
 }
 
+/* DOS's version for INT 21h's 30h, as W1 measured it; Windows' 1600h on INT 2Fh; INT 3 counted. */
 static cpu_next_t on_interrupt(Vm *machine, uint8_t vector, GuestRegs *regs)
 {
     (void) machine;
-    (void) vector;
-    (void) regs;
+    if (vector == 0x21 && ((regs->eax >> 8) & 0xFFU) == 0x30) {
+        set_ax(regs, 0x0A07);
+        return CpuGoOn;
+    }
+    if (vector == 0x2F && (regs->eax & 0xFFFFU) == 0x1600) {
+        regs->eax = (regs->eax & ~0xFFUL) | 0x04U;
+        return CpuGoOn;
+    }
+    if (vector == 3) {
+        breakpoints++;
+        return CpuGoOn;
+    }
 
     return CpuStop;
 }
 
+/* IP at the instruction: the callee does it and moves past, as G3a's ports are served. */
 static cpu_next_t on_port(Vm *machine, uint16_t port, GuestRegs *regs)
 {
-    (void) machine;
-    (void) port;
-    (void) regs;
+    uint8_t opcode = 0;
 
-    return CpuStop;
+    (void) cpu_read(machine, regs->cs, regs->eip & 0xFFFFU, &opcode, 1);
+    if (opcode == 0xE4 && port == 0x61) {
+        regs->eax = (regs->eax & ~0xFFUL) | 0x30U;
+    } else if (opcode == 0xEC && port == 0x21) {
+        regs->eax = (regs->eax & ~0xFFUL) | 0xB8U;
+    } else if (opcode == 0xE6 && port == 0x80) {
+        port_out = 0x100U | (regs->eax & 0xFFU);
+    } else {
+        return CpuStop;
+    }
+    regs->eip = (regs->eip + (opcode == 0xEC ? 1U : 2U)) & 0xFFFFU;
+
+    return CpuGoOn;
 }
 
 static cpu_next_t on_halt(Vm *machine, GuestRegs *regs)
 {
     (void) machine;
     (void) regs;
+    halts++;
 
-    return CpuStop;
+    return CpuGoOn;
 }
 
 static cpu_next_t on_fault(Vm *machine, const CpuEvent *event, GuestRegs *regs)
 {
     (void) machine;
-    (void) event;
-    (void) regs;
+    fault_vector = event->vector;
+    fault_ip = regs->eip;
+    fault_cs = regs->cs;
 
     return CpuStop;
 }
@@ -307,6 +429,22 @@ static uint16_t segment_over(const void *base, uint32_t size, cpu_segment_t kind
     }
 
     return selector;
+}
+
+/* A run of the 16-bit code from @p code, on @p stack at SP @p sp. */
+static bool run_from(const uint8_t *code, uint16_t stack, uint32_t sp)
+{
+    start.cs = code_selector;
+    start.eip = (uint32_t) (code - code16);
+    start.ss = stack;
+    start.esp = sp;
+    start.ds = data_selector;
+    start.es = data_selector;
+    start.fs = 0;
+    start.gs = 0;
+    start.eflags = 0x0202U;
+
+    return cpu_run(&vm, &start);
 }
 
 static uint32_t chain_head(void)
@@ -349,15 +487,7 @@ void mainCRTStartup(void)
 
     uint32_t head = chain_head();
 
-    start.cs = code_selector;
-    start.eip = (uint32_t) (main16 - code16);
-    start.ss = stack_selector;
-    start.esp = STACK16_SIZE;
-    start.ds = data_selector;
-    start.es = data_selector;
-    start.eflags = 0x0202U;
-
-    bool ran = cpu_run(&vm, &start);
+    bool ran = run_from(main16, stack_selector, STACK16_SIZE);
 
     if (word_of(data16, D_ADD) == 42 && word_of(data16, D_ADD_SP) == 0) {
         bits |= APP_PM16_PASCAL;
@@ -384,6 +514,49 @@ void mainCRTStartup(void)
     }
     if (chain_head() == head && *(const uint32_t *) (uintptr_t) pm16_field == 0) {
         bits |= APP_PM16_RESTORED;
+    }
+
+    ran = run_from(faults16, stack_selector, STACK16_SIZE);
+    if (ran && word_of(data16, D_INT21) == 0x0A07 && word_of(data16, D_INT2F) == 0x1604) {
+        bits |= APP_PM16_INTERRUPTS;
+    }
+    if (flags_count == 2 && flags_seen[0] == 0 && flags_seen[1] == 1) {
+        bits |= APP_PM16_FLAG;
+    }
+    if (data16[D_IN61] == 0x30 && data16[D_IN21] == 0xB8 && port_out == 0x155) {
+        bits |= APP_PM16_PORTS;
+    }
+    if (halts == 1 && breakpoints == 1) {
+        bits |= APP_PM16_HALT;
+    }
+    if (word_of(data16, D_DEEP) == 0x0A07 && deep_run == CpuRunReturned && canary_whole) {
+        bits |= APP_PM16_DEEP;
+    }
+
+    fault_vector = 0xFFFFFFFFUL;
+    ran = run_from(divide16, stack_selector, STACK16_SIZE);
+    if (ran && fault_vector == 0 && fault_cs == code_selector &&
+        fault_ip == (uint32_t) (div_at - code16)) {
+        bits |= APP_PM16_DIVIDE;
+    }
+
+    /*
+     * A stack whose SP leaves no room for the relay below an entry's call: the
+     * relay's pushes wrap past its limit, into the rest of a reservation that
+     * is never committed. A processor raises #SS there; QEMU, which checks no
+     * data segment's limit, a page fault. Either stops the run, and the
+     * process goes on.
+     */
+    void *short_stack = VirtualAlloc(0, 0x10000UL, MEM_RESERVE, PAGE_NOACCESS);
+
+    if (short_stack != 0 && VirtualAlloc(short_stack, 0x1000UL, MEM_COMMIT, PAGE_READWRITE) != 0) {
+        short_selector = segment_over(short_stack, 0x1000UL, CpuSegmentData16);
+    }
+    fault_vector = 0xFFFFFFFFUL;
+    ran = short_selector != 0 && run_from(exhaust16, short_selector, 40);
+    if (ran && (fault_vector == 12 || fault_vector == 14) && vm.depth == 0 &&
+        chain_head() == head) {
+        bits |= APP_PM16_EXHAUSTED;
     }
 
     ExitProcess(APP_CHECKS_STATUS(bits));

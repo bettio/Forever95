@@ -139,6 +139,13 @@
 #define APP_PM16_NULLED 0x0020
 #define APP_PM16_STOPPED 0x0040
 #define APP_PM16_RESTORED 0x0080
+#define APP_PM16_INTERRUPTS 0x0100
+#define APP_PM16_FLAG 0x0200
+#define APP_PM16_PORTS 0x0400
+#define APP_PM16_HALT 0x0800
+#define APP_PM16_DEEP 0x1000
+#define APP_PM16_DIVIDE 0x2000
+#define APP_PM16_EXHAUSTED 0x4000
 
 /* k32.foreign_library (ADR-269): LoadLibraryA of 16-bit and DOS modules. */
 #define APP_FLIB_NE_LIBRARY 0x0001

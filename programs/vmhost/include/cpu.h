@@ -201,6 +201,12 @@ struct Vm
     uint32_t stack_esp;
     /* Calls into guest code open now. */
     uint32_t depth;
+    /*
+     * The guest's interrupt flag, virtual: CLI and STI in protected-mode
+     * guest code change this, never the processor's (W1 Q101IOPL), and an
+     * entry sees it in the flags it is given.
+     */
+    bool interrupts;
 };
 
 /* The low megabyte: the whole of a real-mode guest's memory. */

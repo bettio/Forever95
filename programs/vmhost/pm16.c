@@ -30,6 +30,7 @@
 #define CONTINUE_EXECUTION 0
 #define CONTINUE_SEARCH 1
 #define FLAGS_RESUMED 0x0202U
+#define FLAG_INTERRUPT 0x0200U
 
 /* An entry block: a far jump to the relay, then each entry's push of its index and a jump back. */
 #define ENTRY_HEAD 8U
@@ -521,6 +522,7 @@ void pm16_entry(uint32_t ss, uint32_t sp)
     regs.es = word_at(saved, SAVED_ES);
     regs.ds = word_at(saved, SAVED_DS);
     regs.esp = (dword_at(saved, SAVED_ESP) & ~OFFSET_MASK) | ((sp + RELAY_SAVED) & OFFSET_MASK);
+    regs.eflags = vm->interrupts ? regs.eflags | FLAG_INTERRUPT : regs.eflags & ~FLAG_INTERRUPT;
     vm->stack_ss = regs.ss;
     vm->stack_esp = regs.esp;
 
@@ -599,8 +601,10 @@ static bool instruction_at(Vm *vm, const GuestRegs *regs, Vm86Instruction *out)
 
 /*
  * What guest code's fault is, and the callout that serves it: an INT n the
- * gate refused, CLI or STI, HLT, a port, or any other fault as raised. The
- * answer is the CPU interface's, step and event.
+ * gate refused, HLT, a port, or any other fault as raised. CLI and STI the
+ * backend serves itself, against the virtual interrupt flag, and answers
+ * CpuStepNotRun: nothing for a callout. The answer is the CPU interface's,
+ * step and event.
  */
 static cpu_step_t step_of(Vm *vm, const ExceptionRecord *record, GuestRegs *regs, CpuEvent *event)
 {
@@ -630,6 +634,11 @@ static cpu_step_t step_of(Vm *vm, const ExceptionRecord *record, GuestRegs *regs
         return CpuStepFault;
     }
     switch (instruction.op) {
+    case Vm86OpCli:
+    case Vm86OpSti:
+        vm->interrupts = instruction.op == Vm86OpSti;
+        regs->eip = (regs->eip + instruction.length) & OFFSET_MASK;
+        return CpuStepNotRun;
     case Vm86OpHalt:
         regs->eip = (regs->eip + instruction.length) & OFFSET_MASK;
         return CpuStepHalt;
@@ -671,7 +680,7 @@ static int pm16_fault(ExceptionRecord *record, void *frame, Context *context, vo
 
     cpu_step_t step = step_of(level->vm, record, &regs, &event);
 
-    if (cpu_serve(level->vm, step, &event, &regs) == CpuGoOn &&
+    if ((step == CpuStepNotRun || cpu_serve(level->vm, step, &event, &regs) == CpuGoOn) &&
         cpu_resume_check(level->vm, &regs)) {
         context_of(context, &regs);
         context->EFlags = (regs.eflags & CPU_RESUME_FLAGS) | FLAGS_RESUMED;
@@ -703,6 +712,7 @@ bool pm16_start(Vm *vm, CpuSegments *segments)
     }
     vm->backend = &pm16_backend;
     vm->backend_context = 0;
+    vm->interrupts = true;
     cpu_segments_start(vm, segments);
 
     return cpu_entries_make(vm, CPU_ENTRY_RETURN, 1, &back);

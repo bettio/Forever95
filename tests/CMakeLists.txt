@@ -6742,7 +6742,8 @@ if(FOREVER95_GUI)
     # ADR-276: the VM host's native backend, built from programs/vmhost into
     # the fixture, runs the fixture's own 16-bit code on the LDT: entries by
     # each convention, a call back into 16-bit code from inside one, Catch and
-    # Throw, a selector freed under the code, and the run stopped.
+    # Throw, a selector freed under the code, and the run stopped; then the
+    # code's faults, each served or stopping its run with the process alive.
     forever95_build_pe_fixture(
         NAME app_vm_pm16
         SOURCE app_vm_pm16.c
@@ -6773,6 +6774,13 @@ if(FOREVER95_GUI)
             "CHECK: pm16_nulled PASS"
             "CHECK: pm16_stopped PASS"
             "CHECK: pm16_restored PASS"
+            "CHECK: pm16_interrupts PASS"
+            "CHECK: pm16_flag PASS"
+            "CHECK: pm16_ports PASS"
+            "CHECK: pm16_halt PASS"
+            "CHECK: pm16_deep PASS"
+            "CHECK: pm16_divide PASS"
+            "CHECK: pm16_exhausted PASS"
             "CHECK: space_destroyed PASS"
             "TEST_RESULT: PASS"
         REJECT
