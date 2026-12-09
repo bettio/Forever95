@@ -924,6 +924,12 @@ foreach(program HELLO.COM HELLO.EXE VECTORS.COM FAULT.COM SPIN.EXE)
 endforeach()
 add_custom_target(dos_programs ALL DEPENDS ${dos_outputs})
 
+# The 16-bit Windows test programs (ADR-274), built from their sources by Open
+# Watcom with the kit in w16/kit; tools.ne_fixtures, at the end, checks them.
+if(FOREVER95_CAN_BUILD_NE_FIXTURES)
+    forever95_build_ne_fixture(NAME W16PRINT SOURCES print.c OUT_VARIABLE w16_print_program)
+endif()
+
 add_test(NAME tools.dos_hello
     COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_dos_programs.py"
             "${FOREVER95_DOS_DIR}")
@@ -21421,6 +21427,19 @@ if(FOREVER95_WIN95_ABOUT)
             LABELS "host;local"
             PASS_REGULAR_EXPRESSION "win95_shell_words: PASS")
     endif()
+endif()
+
+# Every 16-bit program built again, twice, and held to the same bytes and to
+# the shape the tests rely on; read last, so that none is missed.
+get_property(FOREVER95_NE_FIXTURE_PAIRS GLOBAL PROPERTY FOREVER95_NE_FIXTURE_PAIRS)
+if(FOREVER95_NE_FIXTURE_PAIRS)
+    add_test(NAME tools.ne_fixtures
+        COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_ne_fixtures.py"
+                "${CMAKE_SOURCE_DIR}/tools/make_ne_fixture.py" "${CMAKE_SOURCE_DIR}"
+                "${CMAKE_BINARY_DIR}" ${FOREVER95_NE_FIXTURE_PAIRS})
+    set_tests_properties(tools.ne_fixtures PROPERTIES
+        LABELS "host;win16"
+        PASS_REGULAR_EXPRESSION "ne_fixtures: PASS")
 endif()
 
 # Read last, once every program and fixture is made, so that every one is

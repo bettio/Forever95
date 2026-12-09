@@ -23,11 +23,13 @@ Then the toolchain. It is needed once per checkout, needs no root, and takes
 about 40 minutes.
 The scripts take QEMU, GRUB, xorriso and mtools from the Ubuntu archive. On
 another distribution, set `SUITE=<ubuntu codename>`, or provide those tools
-yourself.
+yourself. The second also unpacks Open Watcom 2.0, a snapshot pinned by its
+digest, into `opt/watcom`: it builds the 16-bit Windows test programs and
+nothing else, and without it those programs and their tests are left out.
 
 ```sh
 ./tools/build-cross-toolchain.sh   # i386-elf binutils and gcc into opt/cross
-./tools/bootstrap-tools.sh         # qemu, grub, xorriso, mtools into opt/tools
+./tools/bootstrap-tools.sh         # qemu, grub, xorriso, mtools into opt/tools; Open Watcom
 ```
 
 ### 2. Supply the programs

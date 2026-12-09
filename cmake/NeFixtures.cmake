@@ -1,0 +1,67 @@
+# Copyright 2026 Davide Bettio <davide@uninstall.it>
+#
+# SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+#
+# The 16-bit Windows test programs are built from source at build time by Open
+# Watcom, which tools/bootstrap-tools.sh unpacks into opt/watcom from a
+# snapshot pinned by its digest. Nothing else is built with it: the kernel,
+# the VM hosts and the DLLs come from the cross compiler and clang. Without
+# it the programs and the tests that run them are left out, as the PE
+# fixtures are without clang.
+
+set(FOREVER95_WATCOM_DIR "${CMAKE_SOURCE_DIR}/opt/watcom"
+    CACHE PATH "Open Watcom 2.0, which builds the 16-bit Windows test programs")
+
+set(FOREVER95_CAN_BUILD_NE_FIXTURES FALSE)
+if(EXISTS "${FOREVER95_WATCOM_DIR}/binl64/wcc" AND EXISTS "${FOREVER95_WATCOM_DIR}/binl64/wasm"
+   AND EXISTS "${FOREVER95_WATCOM_DIR}/binl64/wlink")
+    set(FOREVER95_CAN_BUILD_NE_FIXTURES TRUE)
+endif()
+
+# forever95_build_ne_fixture builds one 16-bit Windows program from C and
+# Watcom assembly sources in tests/w16, with the kit's startup, its DOS call
+# and its lines (tests/w16/kit), through tools/make_ne_fixture.py, which holds
+# every flag. The tool's arguments are written to a file of their own, so
+# that tools.ne_fixtures (tests/CMakeLists.txt's last lines) builds the program
+# again exactly as the build did and compares the bytes.
+#
+# The program is NAME.EXE in the tree's w16 directory, its module name and
+# description NAME. STACK and HEAP are DGROUP's, in bytes.
+function(forever95_build_ne_fixture)
+    cmake_parse_arguments(NE "" "NAME;OUT_VARIABLE;STACK;HEAP" "SOURCES" ${ARGN})
+
+    set(kit "${CMAKE_SOURCE_DIR}/tests/w16/kit")
+    set(directory "${CMAKE_BINARY_DIR}/w16")
+    set(output "${directory}/${NE_NAME}.EXE")
+    set(arguments_file "${directory}/${NE_NAME}.args")
+
+    set(sources "${kit}/start.asm" "${kit}/dos.asm" "${kit}/out.c")
+    foreach(source IN LISTS NE_SOURCES)
+        list(APPEND sources "${CMAKE_SOURCE_DIR}/tests/w16/${source}")
+    endforeach()
+
+    set(arguments build --watcom "${FOREVER95_WATCOM_DIR}" --name "${NE_NAME}" --include "${kit}")
+    if(NE_STACK)
+        list(APPEND arguments --stack "${NE_STACK}")
+    endif()
+    if(NE_HEAP)
+        list(APPEND arguments --heap "${NE_HEAP}")
+    endif()
+    list(APPEND arguments ${sources})
+    string(REPLACE ";" "\n" arguments_text "${arguments}")
+    # Written only when it changes, so a configure alone rebuilds nothing.
+    file(CONFIGURE OUTPUT "${arguments_file}" CONTENT "${arguments_text}\n" @ONLY)
+
+    add_custom_command(
+        OUTPUT "${output}"
+        COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/make_ne_fixture.py"
+                "@${arguments_file}" --out "${output}" --objdir "${directory}/${NE_NAME}.obj"
+        DEPENDS ${sources} "${kit}/kit.h" "${CMAKE_SOURCE_DIR}/tools/make_ne_fixture.py"
+                "${arguments_file}"
+        COMMENT "Building the 16-bit program ${NE_NAME}.EXE"
+        VERBATIM)
+    add_custom_target(ne_fixture_${NE_NAME} ALL DEPENDS "${output}")
+    set_property(GLOBAL APPEND PROPERTY FOREVER95_NE_FIXTURE_PAIRS "${arguments_file}" "${output}")
+
+    set(${NE_OUT_VARIABLE} "${output}" PARENT_SCOPE)
+endfunction()
