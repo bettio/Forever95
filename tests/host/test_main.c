@@ -138,6 +138,7 @@ static const Suite suites[] = {
     {"vmhost_dos", test_vmhost_dos},
     {"w16_modules", test_w16_modules},
     {"w16_global", test_w16_global},
+    {"w16_local", test_w16_local},
 };
 /* clang-format on */
 
