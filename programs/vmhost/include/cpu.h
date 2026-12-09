@@ -1,0 +1,161 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _VMHOST_CPU_H_
+#define _VMHOST_CPU_H_
+
+/*
+ * The VM host's CPU interface (ADR-273): what the layers above ask of
+ * whatever runs guest code. The kernel's V86 monitor runs it today, an
+ * emulator could on another machine, and a script does in the host tests.
+ * Real mode only, for now: a segment is a paragraph, and the guest's memory
+ * is its low megabyte. That memory is reached by copies, never by a pointer,
+ * as the kernel reaches a program's (ADR-065): to the host's own C, its
+ * first byte is address 0. Pure: no Windows call, no C runtime.
+ */
+
+#include <stddef.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* The guest's registers, as the kernel's virtual-8086 block begins (ADR-270). */
+typedef struct
+{
+    uint32_t eax;
+    uint32_t ebx;
+    uint32_t ecx;
+    uint32_t edx;
+    uint32_t esi;
+    uint32_t edi;
+    uint32_t ebp;
+    uint32_t esp;
+    uint32_t eip;
+    uint32_t eflags;
+    uint16_t cs;
+    uint16_t ss;
+    uint16_t ds;
+    uint16_t es;
+    uint16_t fs;
+    uint16_t gs;
+} GuestRegs;
+
+_Static_assert(sizeof(GuestRegs) == 52, "the kernel's block starts with these 52 bytes");
+
+/* What ended a step of guest code. */
+typedef enum
+{
+    CpuStepNotRun,
+    CpuStepInterrupt,
+    CpuStepPort,
+    CpuStepHalt,
+    CpuStepFault
+} cpu_step_t;
+
+/* What a callout wants once it has served its event. */
+typedef enum
+{
+    CpuGoOn,
+    CpuStop
+} cpu_next_t;
+
+/* What ended a step beside its kind, as the kernel's block carries it. */
+typedef struct
+{
+    uint32_t vector;
+    uint32_t error;
+    uint32_t address;
+} CpuEvent;
+
+typedef struct Vm Vm;
+
+/* How a backend runs guest code and reaches its memory. */
+typedef struct
+{
+    cpu_step_t (*step)(Vm *vm, GuestRegs *regs, CpuEvent *event);
+    bool (*read)(Vm *vm, uint32_t linear, void *out, uint32_t size);
+    bool (*write)(Vm *vm, uint32_t linear, const void *bytes, uint32_t size);
+} CpuBackend;
+
+/* What leaves guest code, for the layer above to serve. */
+typedef struct
+{
+    /* INT n, INT 3 or INTO, IP past it. */
+    cpu_next_t (*interrupt)(Vm *vm, uint8_t vector, GuestRegs *regs);
+    /* IN, OUT, INS or OUTS, IP at it, for the callee to do and pass. */
+    cpu_next_t (*port)(Vm *vm, uint16_t port, GuestRegs *regs);
+    /* HLT, IP past it. */
+    cpu_next_t (*halt)(Vm *vm, GuestRegs *regs);
+    /* Any other fault, as it was raised. */
+    cpu_next_t (*fault)(Vm *vm, const CpuEvent *event, GuestRegs *regs);
+} CpuCallouts;
+
+struct Vm
+{
+    const CpuBackend *backend;
+    void *backend_context;
+    const CpuCallouts *callouts;
+    void *callouts_context;
+};
+
+/* The low megabyte: the whole of a real-mode guest's memory. */
+#define CPU_MEMORY_SIZE 0x100000U
+
+/* How far one real-mode segment reaches. */
+#define CPU_SEGMENT_SIZE 0x10000U
+
+#define CPU_FLAG_CARRY 0x0001U
+#define CPU_FLAG_ZERO 0x0040U
+#define CPU_FLAG_TRAP 0x0100U
+#define CPU_FLAG_INTERRUPT 0x0200U
+
+/**
+ * @brief The linear address of @p size bytes at @p segment : @p offset
+ *
+ * The bytes must lie inside both the segment and the megabyte: nothing is
+ * mapped past it, so the processor's wrap at 1 MiB is not followed.
+ *
+ * @return Whether there is such a range
+ */
+bool cpu_linear(uint16_t segment, uint32_t offset, uint32_t size, uint32_t *linear_out);
+
+/**
+ * @brief Copy @p size bytes out of guest memory at @p segment : @p offset
+ */
+bool cpu_read(Vm *vm, uint16_t segment, uint32_t offset, void *out, uint32_t size);
+
+/**
+ * @brief Copy @p size bytes into guest memory at @p segment : @p offset
+ */
+bool cpu_write(Vm *vm, uint16_t segment, uint32_t offset, const void *bytes, uint32_t size);
+
+/**
+ * @brief A guest word, its low byte first, whatever the host's own order
+ */
+bool cpu_read16(Vm *vm, uint16_t segment, uint32_t offset, uint16_t *value_out);
+
+bool cpu_write16(Vm *vm, uint16_t segment, uint32_t offset, uint16_t value);
+
+/**
+ * @brief Push a word on the guest's stack, SS:SP, as the processor would
+ */
+bool cpu_push16(Vm *vm, GuestRegs *regs, uint16_t value);
+
+/**
+ * @brief Run guest code from @p regs, serving each event, until a callout stops it
+ *
+ * @return Whether a callout stopped it; false when the backend could not run
+ */
+bool cpu_run(Vm *vm, GuestRegs *regs);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _VMHOST_CPU_H_ */

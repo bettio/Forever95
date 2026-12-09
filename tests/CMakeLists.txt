@@ -332,9 +332,12 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ldt_check.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_executable.c"
         "${CMAKE_SOURCE_DIR}/kernel/arch/i386/vm86/decode.c"
-        "${CMAKE_SOURCE_DIR}/tests/host/test_vm86.c")
+        "${CMAKE_SOURCE_DIR}/tests/host/test_vm86.c"
+        "${CMAKE_SOURCE_DIR}/programs/vmhost/cpu.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/vmhost_fake.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_cpu.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 vmhost_cpu)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -352,6 +355,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/shell/link.h"
         "${CMAKE_SOURCE_DIR}/programs/shell/folder_text.h"
         "${CMAKE_SOURCE_DIR}/programs/shell/progman_parse.h"
+        "${CMAKE_SOURCE_DIR}/programs/vmhost/include/*.h"
         "${CMAKE_SOURCE_DIR}/tests/host/*.h")
 
     # Which strikes the font table holds: the committed ones, or Windows 95's
@@ -392,6 +396,7 @@ if(FOREVER95_HOST_CC)
                 -I "${CMAKE_SOURCE_DIR}/programs/init"
                 -I "${CMAKE_SOURCE_DIR}/programs/views"
                 -I "${CMAKE_SOURCE_DIR}/programs/shell"
+                -I "${CMAKE_SOURCE_DIR}/programs/vmhost/include"
                 -I "${CMAKE_SOURCE_DIR}/kernel/arch/i386"
                 -I "${CMAKE_SOURCE_DIR}/kernel/arch/i386/vm86"
                 -I "${CMAKE_SOURCE_DIR}/kernel/gfx"

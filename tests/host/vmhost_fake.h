@@ -1,0 +1,52 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _VMHOST_FAKE_H_
+#define _VMHOST_FAKE_H_
+
+/*
+ * The VM host's fake backend: a megabyte of guest memory as an array, and
+ * steps that run nothing but say what ended them, as a script gives them.
+ * The layers above the CPU interface run on it in the host tests as they run
+ * on the V86 monitor, which is what proves they need nothing else.
+ */
+
+#include <stddef.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "cpu.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* One scripted step: what ends it, and where it leaves IP. */
+typedef struct
+{
+    cpu_step_t kind;
+    CpuEvent event;
+    uint32_t eip;
+} VmhostFakeStep;
+
+typedef struct
+{
+    uint8_t memory[CPU_MEMORY_SIZE];
+    const VmhostFakeStep *steps;
+    uint32_t count;
+    uint32_t taken;
+} VmhostFake;
+
+/**
+ * @brief Make @p vm a VM over @p fake's zeroed memory, its steps @p steps
+ */
+void vmhost_fake_start(Vm *vm, VmhostFake *fake, const VmhostFakeStep *steps, uint32_t count);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _VMHOST_FAKE_H_ */
