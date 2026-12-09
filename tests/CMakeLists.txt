@@ -16750,6 +16750,41 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         LABELS "gui"
         TIMEOUT 30)
 
+    # Children's consoles and their windows (Q65RISK; ADR-272), held line for
+    # line on the W95T disk with its console twin Q65CUI.EXE beside it: a
+    # console program a windowed one starts gets a window titled after it,
+    # gone when it ends; both flags are refused; a detached child makes a
+    # console with AllocConsole; a running child whose window is closed runs
+    # on; a child goes on writing to a console its parent has freed. Not ours
+    # yet, so listed:
+    # - the windows' places, down Windows 95's cascade where ours start at
+    #   0,0 (masked; their size is the same);
+    # - IsWindow's answer, a pointer of Windows 95's, as Q57CON's;
+    # - the box Windows 95 shows at a refused close, and the window it then
+    #   leaves until a second close;
+    # - AllocConsole in a detached child left the last error 1 on Windows 95
+    #   (one sample), 2 here;
+    # - Windows 95 closed the window when its last client left after its
+    #   owner had freed it; ours stays while its owner runs (ADR-171).
+    forever95_add_w95t_test(Q65RISK
+        "954e20538388f3778b934eeb5a010ba2f5f325f5bc5bd2192494f63c77997aa0"
+        DISK w95t
+        LIBRARIES Q65CUI.EXE "280b09f20c7d93a6b65f286d57021369fdade541d02437104086a63410275da2"
+        CONSOLE_VIEW
+        REPLACE
+            "|close_after|child=0x00000102|window=2178901656" "|close_after|child=0x00000102|window=1"
+            "|left|case=close_live|window=1|t=Q65 child|vis=1" "|left|case=close_live|window=0"
+            "|alloc_child|done=1|r=1|err=1" "|alloc_child|done=1|r=1|err=2"
+            "|free|r=1|err=0|window=2178900572" "|free|r=1|err=0|window=1"
+            "|after_last|window=0" "|after_last|window=1"
+        SKIP
+            "\\|left_closed\\|"
+            "\\|box\\|"
+        MASK
+            "(\\|newcon_r\\|).*$" "\\1*"
+        LABELS "gui"
+        TIMEOUT 120)
+
     # T7: a key typed with keybd_event reaches another thread's window while
     # the typist waits for something else, as Q57CON's keys reach its
     # console's window while it waits for its reader.
