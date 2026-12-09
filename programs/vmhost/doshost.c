@@ -14,6 +14,14 @@
  * It lays out the program's low megabyte as Windows 95's DOS box laid it out,
  * runs the program in virtual-8086 mode, and serves DOS's calls through the
  * Win32 calls any console program makes. It ends with the program's code.
+ *
+ * Its console is any console program's (ADR-272), and it keeps Windows 95's
+ * rules for a DOS program's window (W1 §8, PROVISIONAL until run 13): in its
+ * starter's console it leaves the title alone and ends; in a window of its
+ * own, titled with the program's name as the command spells it, it stays
+ * "Finished - NAME" once the program has ended, until the window is closed.
+ * With no console at all it makes one, as Windows 95 gave DETACHED_PROCESS a
+ * window all the same.
  */
 
 #include "win32.h"
@@ -25,6 +33,11 @@
 #include "v86.h"
 
 #define SYSCALL_FOREIGN_PROGRAM 0xF029UL
+#define SYSCALL_CONSOLE_ORIGIN 0xF02CUL
+#define ORIGIN_KIND 0xFFUL
+#define ORIGIN_NONE 0UL
+#define ORIGIN_OWN 2UL
+#define ORIGIN_WINDOW 0x100UL
 #define PROGRAM_MZ 1UL
 #define PROGRAM_COM 2UL
 
@@ -35,6 +48,8 @@
 #define EXIT_NOT_RUN 0x103U
 
 #define PATH_SIZE 260
+#define NAME_SIZE 64
+#define FINISHED "Finished - "
 
 /* What 0xF029 answers: the program's kind, its file's address and its size. */
 typedef struct
@@ -51,6 +66,9 @@ static DosHandles handles;
 static char tail[COMMAND_TAIL_MAX + 1];
 static char path[PATH_SIZE];
 static char short_path[PATH_SIZE];
+static char name[NAME_SIZE];
+static char title[sizeof(FINISHED) + NAME_SIZE];
+static uint8_t finished_code;
 
 void mainCRTStartup(void);
 
@@ -62,6 +80,38 @@ static BOOL foreign_program(ForeignProgram *program)
     __asm__ __volatile__("int $0x30" : "+a"(answer), "+c"(block) : : "edx", "memory", "cc");
 
     return answer == 1 && (program->kind == PROGRAM_MZ || program->kind == PROGRAM_COM);
+}
+
+static DWORD console_origin(void)
+{
+    DWORD answer = SYSCALL_CONSOLE_ORIGIN;
+
+    __asm__ __volatile__("int $0x30" : "+a"(answer) : : "ecx", "edx", "memory", "cc");
+
+    return answer;
+}
+
+/* A finished program's window goes at its user's word, and Ctrl+C does nothing to it. */
+static BOOL WINAPI on_finished(DWORD event)
+{
+    if (event == CTRL_CLOSE_EVENT) {
+        ExitProcess(finished_code);
+    }
+
+    return TRUE;
+}
+
+/* The window stays, "Finished - NAME", until it is closed (Q101DCON, Q102RED after_close). */
+static void linger(uint8_t code)
+{
+    finished_code = code;
+    lstrcpyA(title, FINISHED);
+    lstrcatA(title, name);
+    SetConsoleTitleA(title);
+    SetConsoleCtrlHandler(on_finished, TRUE);
+    for (;;) {
+        Sleep(INFINITE);
+    }
 }
 
 /* The program's path as its environment ends with it: DOS's own, its short form. */
@@ -98,8 +148,21 @@ void mainCRTStartup(void)
     }
     if (command_split(GetCommandLineA(), &split)) {
         command_tail(&split, tail);
+        command_name(&split, name, sizeof(name));
     }
     program_path();
+
+    DWORD origin = console_origin();
+
+    if ((origin & ORIGIN_KIND) == ORIGIN_NONE && AllocConsole()) {
+        origin = console_origin();
+    }
+
+    BOOL own = (origin & ORIGIN_KIND) == ORIGIN_OWN;
+
+    if (own) {
+        SetConsoleTitleA(name);
+    }
     given.image = (const uint8_t *) program.address;
     given.image_size = program.size;
     given.mz = program.kind == PROGRAM_MZ;
@@ -120,6 +183,9 @@ void mainCRTStartup(void)
     }
     if (dos.faulted) {
         RaiseException(exception_of(dos.fault_vector), EXCEPTION_NONCONTINUABLE, 0, 0);
+    }
+    if (own && (origin & ORIGIN_WINDOW) != 0) {
+        linger(dos.exit_code);
     }
     ExitProcess(dos.exit_code);
 }

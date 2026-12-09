@@ -2659,4 +2659,12 @@
 #define APP_DOS_PARENT_TITLE 0x0004
 #define APP_DOS_PARENT_STACK_BALANCE 0x0008
 
+/* gui.dos_finished: a DOS program's own window, "Finished" until it is closed (ADR-273). */
+#define APP_DOS_FINISHED_PLAIN 0x0001
+#define APP_DOS_FINISHED_NEW_CONSOLE 0x0002
+#define APP_DOS_FINISHED_DETACHED 0x0004
+#define APP_DOS_FINISHED_HIDDEN 0x0008
+#define APP_DOS_FINISHED_SHELL 0x0010
+#define APP_DOS_FINISHED_STACK_BALANCE 0x0020
+
 #endif /* _APP_CHECKS_H_ */

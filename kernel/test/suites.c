@@ -190,6 +190,7 @@
 #define CONSOLE_ORIGIN_WINDOW_SUITE "console.origin_window"
 #define CONSOLE_CHILD_SHOWN_SUITE "console.child_shown"
 #define CONSOLE_CLOSE_SUITE "console.close"
+#define GUI_DOS_FINISHED_SUITE "gui.dos_finished"
 #define GUI_KEYBD_WAKE_SUITE "gui.keybd_wake"
 #define GUI_WORK_AREA_SUITE "gui.work_area"
 #define GUI_TASKBAR_SUITE "gui.taskbar"
@@ -6429,6 +6430,25 @@ static void run_console_close_checks(const SuiteContext *context)
     check_view_ended();
 }
 
+/*
+ * ADR-273: a DOS program's own window, from a program with no console: it
+ * stays "Finished" once the program has ended, until it is closed.
+ */
+static void run_dos_finished_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_finished_plain", APP_DOS_FINISHED_PLAIN},
+        {"dos_finished_new_console", APP_DOS_FINISHED_NEW_CONSOLE},
+        {"dos_finished_detached", APP_DOS_FINISHED_DETACHED},
+        {"dos_finished_hidden", APP_DOS_FINISHED_HIDDEN},
+        {"dos_finished_shell", APP_DOS_FINISHED_SHELL},
+        {"dos_finished_stack_balance", APP_DOS_FINISHED_STACK_BALANCE},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+    check_view_ended();
+}
+
 /* A windowed program that makes itself a console, as Q57CON does. */
 static void run_console_window_checks(const SuiteContext *context)
 {
@@ -12145,6 +12165,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_console_child_shown_checks(context);
     } else if (strcmp(name, CONSOLE_CLOSE_SUITE) == 0) {
         run_console_close_checks(context);
+    } else if (strcmp(name, GUI_DOS_FINISHED_SUITE) == 0) {
+        run_dos_finished_suite(context);
     } else if (strcmp(name, CONSOLE_WINDOW_SUITE) == 0) {
         run_console_window_checks(context);
     } else if (strcmp(name, CONSOLE_GLYPHS_SUITE) == 0) {

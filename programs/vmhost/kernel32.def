@@ -9,3 +9,9 @@ GetEnvironmentStrings@0
 GetStdHandle@4
 WriteFile@20
 RaiseException@16
+AllocConsole@0
+SetConsoleTitleA@4
+SetConsoleCtrlHandler@8
+Sleep@4
+lstrcpyA@8
+lstrcatA@8

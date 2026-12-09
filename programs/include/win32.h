@@ -106,6 +106,9 @@ __declspec(dllimport) void WINAPI GetStartupInfoA(STARTUPINFOA *lpStartupInfo);
 __declspec(dllimport) DWORD WINAPI GetModuleFileNameA(HINSTANCE hModule, char *lpFilename,
                                                      DWORD nSize);
 __declspec(dllimport) char *WINAPI GetEnvironmentStrings(void);
+__declspec(dllimport) BOOL WINAPI AllocConsole(void);
+
+#define CTRL_CLOSE_EVENT 2
 
 #define STD_ERROR_HANDLE ((DWORD) (-12))
 

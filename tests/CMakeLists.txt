@@ -20018,6 +20018,47 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:"
             "PANIC:")
 
+    if(FOREVER95_GUI)
+        # ADR-273, W1 §8: a DOS program started from a program with no console
+        # gets a window of its own, which stays "Finished - HELLO" once HELLO has
+        # ended, its process alive, until the window is closed; DETACHED_PROCESS,
+        # SW_HIDE and the Run box's ShellExecuteA too.
+        forever95_build_pe_fixture(
+            NAME app_dos_finished
+            SOURCE app_dos_finished.c
+            DEF kernel32_dos_finished.def
+            LIBRARIES user32_dos_finished.def shell32_dos_finished.def
+            PROFILE minimal
+            OUT_VARIABLE dos_finished_fixture)
+
+        forever95_add_qemu_test(
+            NAME gui.dos_finished
+            APP "${dos_finished_fixture}"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_HELLO}"
+            CONSOLE_VIEW
+            LABELS "component;win32;gui;process"
+            TIMEOUT 120
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "LOADED: C:\\WINDOWS\\SYSTEM\\DOSHOST.EXE"
+                "APP_STDOUT: Hello, world!"
+                "CHECK: dos_finished_plain PASS"
+                "CHECK: dos_finished_new_console PASS"
+                "CHECK: dos_finished_detached PASS"
+                "CHECK: dos_finished_hidden PASS"
+                "CHECK: dos_finished_shell PASS"
+                "CHECK: dos_finished_stack_balance PASS"
+                "CHECK: view_ended PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+    endif()
+
     # ADR-269: with no DOS host, the same boot is no program, as before.
     forever95_add_runtime_test(
         NAME run.foreign_no_host
