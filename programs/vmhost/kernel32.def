@@ -15,3 +15,6 @@ SetConsoleCtrlHandler@8
 Sleep@4
 lstrcpyA@8
 lstrcatA@8
+GetStartupInfoA@4
+GetFileType@4
+CreateFileA@28

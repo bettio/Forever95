@@ -21,7 +21,9 @@
  * own, titled with the program's name as the command spells it, it stays
  * "Finished - NAME" once the program has ended, until the window is closed.
  * With no console at all it makes one, as Windows 95 gave DETACHED_PROCESS a
- * window all the same.
+ * window all the same. Given standard handles that are not a console, an MZ
+ * program writes into them, its window titled with its path, and ends at
+ * once; a .COM writes to its console regardless (W2 §5, Q102RED).
  */
 
 #include "win32.h"
@@ -114,6 +116,17 @@ static void linger(uint8_t code)
     }
 }
 
+/* Whether its starter gave it standard handles, and the output is not a console's. */
+static BOOL redirected(void)
+{
+    STARTUPINFOA startup;
+
+    GetStartupInfoA(&startup);
+
+    return (startup.dwFlags & STARTF_USESTDHANDLES) != 0 &&
+           GetFileType(GetStdHandle(STD_OUTPUT_HANDLE)) != FILE_TYPE_CHAR;
+}
+
 /* The program's path as its environment ends with it: DOS's own, its short form. */
 static void program_path(void)
 {
@@ -159,13 +172,15 @@ void mainCRTStartup(void)
     }
 
     BOOL own = (origin & ORIGIN_KIND) == ORIGIN_OWN;
+    BOOL mz = program.kind == PROGRAM_MZ;
+    BOOL given_handles = redirected();
 
     if (own) {
-        SetConsoleTitleA(name);
+        SetConsoleTitleA(mz && given_handles ? path : name);
     }
     given.image = (const uint8_t *) program.address;
     given.image_size = program.size;
-    given.mz = program.kind == PROGRAM_MZ;
+    given.mz = mz;
     given.tail = tail;
     given.environment = GetEnvironmentStrings();
     given.path = short_path;
@@ -175,8 +190,14 @@ void mainCRTStartup(void)
     if (dos_load(&vm, &given, &loaded) != DosLoadOk) {
         ExitProcess(EXIT_NOT_LOADED);
     }
-    handles.output = GetStdHandle(STD_OUTPUT_HANDLE);
-    handles.error = GetStdHandle(STD_ERROR_HANDLE);
+    if (given_handles && !mz) {
+        handles.output = CreateFileA("CONOUT$", GENERIC_READ | GENERIC_WRITE,
+                                     FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
+        handles.error = handles.output;
+    } else {
+        handles.output = GetStdHandle(STD_OUTPUT_HANDLE);
+        handles.error = GetStdHandle(STD_ERROR_HANDLE);
+    }
     dos_start(&vm, &dos, &dos_os, &handles, loaded.psp);
     if (!cpu_run(&vm, &loaded.regs)) {
         ExitProcess(EXIT_NOT_RUN);
@@ -184,7 +205,7 @@ void mainCRTStartup(void)
     if (dos.faulted) {
         RaiseException(exception_of(dos.fault_vector), EXCEPTION_NONCONTINUABLE, 0, 0);
     }
-    if (own && (origin & ORIGIN_WINDOW) != 0) {
+    if (own && (origin & ORIGIN_WINDOW) != 0 && !(mz && given_handles)) {
         linger(dos.exit_code);
     }
     ExitProcess(dos.exit_code);

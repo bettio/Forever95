@@ -20057,6 +20057,40 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "APP: fault"
                 "USER_EXCEPTION:"
                 "PANIC:")
+
+        # ADR-273, W2 §5: given standard handles that are not a console, an MZ
+        # program writes into them and ends at once; a .COM writes to its own
+        # window, which stays "Finished" until it is closed.
+        forever95_build_pe_fixture(
+            NAME app_dos_redirect
+            SOURCE app_dos_redirect.c
+            DEF kernel32_dos_redirect.def
+            LIBRARIES user32_dos_redirect.def
+            PROFILE minimal
+            OUT_VARIABLE dos_redirect_fixture)
+
+        forever95_add_qemu_test(
+            NAME gui.dos_redirect
+            APP "${dos_redirect_fixture}"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_HELLO}"
+            CONSOLE_VIEW
+            LABELS "component;win32;gui;process"
+            TIMEOUT 60
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "CHECK: dos_redirect_mz PASS"
+                "CHECK: dos_redirect_com PASS"
+                "CHECK: dos_redirect_stack_balance PASS"
+                "CHECK: view_ended PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP_STDOUT:"
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
     endif()
 
     # ADR-269: with no DOS host, the same boot is no program, as before.

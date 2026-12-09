@@ -107,6 +107,9 @@ __declspec(dllimport) DWORD WINAPI GetModuleFileNameA(HINSTANCE hModule, char *l
                                                      DWORD nSize);
 __declspec(dllimport) char *WINAPI GetEnvironmentStrings(void);
 __declspec(dllimport) BOOL WINAPI AllocConsole(void);
+__declspec(dllimport) DWORD WINAPI GetFileType(HANDLE hFile);
+
+#define FILE_TYPE_CHAR 2
 
 #define CTRL_CLOSE_EVENT 2
 

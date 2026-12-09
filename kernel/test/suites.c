@@ -191,6 +191,7 @@
 #define CONSOLE_CHILD_SHOWN_SUITE "console.child_shown"
 #define CONSOLE_CLOSE_SUITE "console.close"
 #define GUI_DOS_FINISHED_SUITE "gui.dos_finished"
+#define GUI_DOS_REDIRECT_SUITE "gui.dos_redirect"
 #define GUI_KEYBD_WAKE_SUITE "gui.keybd_wake"
 #define GUI_WORK_AREA_SUITE "gui.work_area"
 #define GUI_TASKBAR_SUITE "gui.taskbar"
@@ -6449,6 +6450,19 @@ static void run_dos_finished_suite(const SuiteContext *context)
     check_view_ended();
 }
 
+/* ADR-273: an MZ program writes into the handles it is given; a .COM stays on its console. */
+static void run_dos_redirect_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_redirect_mz", APP_DOS_REDIRECT_MZ},
+        {"dos_redirect_com", APP_DOS_REDIRECT_COM},
+        {"dos_redirect_stack_balance", APP_DOS_REDIRECT_STACK_BALANCE},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+    check_view_ended();
+}
+
 /* A windowed program that makes itself a console, as Q57CON does. */
 static void run_console_window_checks(const SuiteContext *context)
 {
@@ -12167,6 +12181,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_console_close_checks(context);
     } else if (strcmp(name, GUI_DOS_FINISHED_SUITE) == 0) {
         run_dos_finished_suite(context);
+    } else if (strcmp(name, GUI_DOS_REDIRECT_SUITE) == 0) {
+        run_dos_redirect_suite(context);
     } else if (strcmp(name, CONSOLE_WINDOW_SUITE) == 0) {
         run_console_window_checks(context);
     } else if (strcmp(name, CONSOLE_GLYPHS_SUITE) == 0) {
