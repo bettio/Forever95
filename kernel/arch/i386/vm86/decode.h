@@ -22,7 +22,10 @@ typedef enum
 {
     /* Anything else: the fault goes to the host as one. */
     Vm86OpOther,
-    /* INT n, INT 3 or INTO: IOPL 0 refuses each in virtual-8086 mode. */
+    /*
+     * INT n, which IOPL 0 refuses in virtual-8086 mode, or INT 3 or INTO,
+     * which their gates' DPL 0 refuses.
+     */
     Vm86OpInterrupt,
     Vm86OpHalt,
     /* IN, OUT, INS or OUTS of a port the TSS's map refuses, which is every one. */

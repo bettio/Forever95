@@ -222,10 +222,21 @@ static bool emulate(Vm86Run *run, TrapFrame *frame, const Vm86Instruction *instr
 }
 
 /*
+ * INT 3 and INTO are not refused by IOPL: they reach the IDT, whose gates for
+ * them have DPL 0, and arrive as #GP with the gate's selector, vector * 8 + 2.
+ */
+static bool refused_by_gate(const TrapFrame *frame, const Vm86Instruction *instruction)
+{
+    return instruction->op == Vm86OpInterrupt &&
+           frame->error_code == ((uint32_t) instruction->vector << 3) + 2U;
+}
+
+/*
  * With IOPL 0, INT n, HLT, every port the TSS's map refuses, and what would
- * touch the interrupt flag arrive as #GP(0): what the instruction was decides
- * the event, and IP goes past it where the host has nothing to emulate; the
- * flag's are done here. Any other fault is the host's as it was raised.
+ * touch the interrupt flag arrive as #GP(0), and INT 3 and INTO as the #GP of
+ * their gates: what the instruction was decides the event, and IP goes past
+ * it where the host has nothing to emulate; the flag's are done here. Any
+ * other fault is the host's as it was raised.
  */
 static uint32_t event_of(Vm86Run *run, TrapFrame *frame, Vm86Block *block, uint32_t cr2)
 {
@@ -237,8 +248,9 @@ static uint32_t event_of(Vm86Run *run, TrapFrame *frame, Vm86Block *block, uint3
     block->error = frame->error_code;
     block->address = cr2;
 
-    if (frame->vector != GENERAL_PROTECTION || frame->error_code != 0 ||
-        !vm86_decode(bytes, read_low(run->low, linear, bytes, sizeof(bytes)), &instruction)) {
+    if (frame->vector != GENERAL_PROTECTION ||
+        !vm86_decode(bytes, read_low(run->low, linear, bytes, sizeof(bytes)), &instruction) ||
+        (frame->error_code != 0 && !refused_by_gate(frame, &instruction))) {
         return VM86_EVENT_FAULT;
     }
 

@@ -163,6 +163,7 @@
 #define APP_V86R_HALT 0x0010
 #define APP_V86R_FAULT 0x0020
 #define APP_V86R_PREEMPTED 0x0040
+#define APP_V86R_BREAKPOINT 0x0080
 
 /* vm86.flags (ADR-270): the guest's interrupt flag, kept virtual. */
 #define APP_V86F_PUSHF 0x0001

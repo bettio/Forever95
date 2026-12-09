@@ -19812,6 +19812,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: halt PASS"
             "CHECK: fault PASS"
             "CHECK: preempted PASS"
+            "CHECK: breakpoint PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: timer_kernel_ticks PASS"
             "TEST_RESULT: PASS"

@@ -4263,7 +4263,7 @@ static void run_vm86_run_suite(const SuiteContext *context)
         {"not_run", APP_V86R_NOT_RUN},     {"registers", APP_V86R_REGISTERS},
         {"interrupt", APP_V86R_INTERRUPT}, {"port", APP_V86R_PORT},
         {"halt", APP_V86R_HALT},           {"fault", APP_V86R_FAULT},
-        {"preempted", APP_V86R_PREEMPTED},
+        {"preempted", APP_V86R_PREEMPTED}, {"breakpoint", APP_V86R_BREAKPOINT},
     };
 
     scheduler_reset_stats();

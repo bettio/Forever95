@@ -9,8 +9,10 @@
  * The code at 0700:0000 makes INT 21h and INT 30h, each handed back past the
  * instruction, then OUT 80h and IN from port 3F8h, each handed back at the
  * instruction with its port, then HLT; the host's registers go in and come
- * back. A read at FFFF:0010 is a page fault at 1 MiB. A loop waiting for a
- * byte another thread sets is preempted like any program, then halts.
+ * back. A read at FFFF:0010 is a page fault at 1 MiB. INT 3, and INTO with
+ * OF set, are handed back as interrupts too, though their gates refuse them
+ * rather than IOPL. A loop waiting for a byte another thread sets is
+ * preempted like any program, then halts.
  * Without a low megabyte nothing runs. Each check is a bit of the exit code
  * (ADR-029).
  */
@@ -41,6 +43,7 @@ __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 #define CODE_LINEAR 0x7000UL
 #define FAULT_AT 0x20UL
 #define SPIN_AT 0x40UL
+#define BREAK_AT 0x60UL
 #define FLAG_LINEAR 0x7100UL
 
 typedef struct
@@ -56,11 +59,13 @@ typedef struct
  * 0000 mov ax, 1234h; int 21h; int 30h; out 80h, al; mov dx, 3F8h; in al, dx; hlt
  * 0020 mov ax, 0FFFFh; mov ds, ax; mov al, [0010h]
  * 0040 cmp byte [0100h], 0; je 0040h; hlt
+ * 0060 int 3; mov al, 7Fh; add al, 1; into; hlt
  */
 static const unsigned char program[] = {
     0xB8, 0x34, 0x12, 0xCD, 0x21, 0xCD, 0x30, 0xE6, 0x80, 0xBA, 0xF8, 0x03, 0xEC, 0xF4};
 static const unsigned char faulting[] = {0xB8, 0xFF, 0xFF, 0x8E, 0xD8, 0xA0, 0x10, 0x00};
 static const unsigned char spinning[] = {0x80, 0x3E, 0x00, 0x01, 0x00, 0x74, 0xF9, 0xF4};
+static const unsigned char breaking[] = {0xCC, 0xB0, 0x7F, 0x04, 0x01, 0xCE, 0xF4};
 
 static unsigned long call(unsigned long id, Block *block)
 {
@@ -116,6 +121,7 @@ void mainCRTStartup(void)
     place(CODE_LINEAR, program, sizeof(program));
     place(CODE_LINEAR + FAULT_AT, faulting, sizeof(faulting));
     place(CODE_LINEAR + SPIN_AT, spinning, sizeof(spinning));
+    place(CODE_LINEAR + BREAK_AT, breaking, sizeof(breaking));
 
     start_at(&block, 0);
     block.ebx = 0xBEEFUL;
@@ -150,6 +156,15 @@ void mainCRTStartup(void)
     if (call(SYSCALL_VM86_RUN, &block) == EVENT_FAULT && block.vector == 14 &&
         block.address == 0x100000UL && block.eip == FAULT_AT + 5 && block.ds == 0xFFFF) {
         checks |= APP_V86R_FAULT;
+    }
+
+    start_at(&block, BREAK_AT);
+    int breaks = call(SYSCALL_VM86_RUN, &block) == EVENT_INTERRUPT && block.vector == 3 &&
+                 block.eip == BREAK_AT + 1;
+    breaks = breaks && call(SYSCALL_VM86_RUN, &block) == EVENT_INTERRUPT && block.vector == 4 &&
+             block.eip == BREAK_AT + 6;
+    if (breaks && call(SYSCALL_VM86_RUN, &block) == EVENT_HALT && block.eip == BREAK_AT + 7) {
+        checks |= APP_V86R_BREAKPOINT;
     }
 
     helper = CreateThread(0, 0, set_flag, 0, 0, 0);
