@@ -11,7 +11,10 @@
  * The VM host's fake backend: a megabyte of guest memory as an array, and
  * steps that run nothing but say what ended them, as a script gives them.
  * The layers above the CPU interface run on it in the host tests as they run
- * on the V86 monitor, which is what proves they need nothing else.
+ * on the V86 monitor and the LDT, which is what proves they need nothing
+ * else. In protected mode its memory is an arena at the linear address a
+ * program's arena starts at, handed out a page at a time and never given
+ * back, and its descriptor table only counts what it is asked.
  */
 
 #include <stddef.h>
@@ -32,9 +35,19 @@ typedef struct
     uint32_t eip;
 } VmhostFakeStep;
 
+#define VMHOST_FAKE_ARENA_BASE 0x00400000U
+#define VMHOST_FAKE_ARENA_SIZE 0x00200000U
+
 typedef struct
 {
     uint8_t memory[CPU_MEMORY_SIZE];
+    uint8_t arena[VMHOST_FAKE_ARENA_SIZE];
+    /* The arena's bytes handed out, from its start. */
+    uint32_t reserved;
+    /* Descriptor sets and clears asked, and whether the next set is refused as the kernel can. */
+    uint32_t sets;
+    uint32_t clears;
+    bool refuse_sets;
     const VmhostFakeStep *steps;
     uint32_t count;
     uint32_t taken;
@@ -44,6 +57,12 @@ typedef struct
  * @brief Make @p vm a VM over @p fake's zeroed memory, its steps @p steps
  */
 void vmhost_fake_start(Vm *vm, VmhostFake *fake, const VmhostFakeStep *steps, uint32_t count);
+
+/**
+ * @brief The same, then protected mode over @p segments, which it zeroes.
+ */
+void vmhost_fake_start_protected(Vm *vm, VmhostFake *fake, CpuSegments *segments,
+                                 const VmhostFakeStep *steps, uint32_t count);
 
 #ifdef __cplusplus
 }

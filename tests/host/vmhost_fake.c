@@ -8,6 +8,8 @@
 
 #include <string.h>
 
+#include "segments.h"
+
 static VmhostFake *fake_of(Vm *vm)
 {
     return (VmhostFake *) vm->backend_context;
@@ -29,34 +31,128 @@ static cpu_step_t take_step(Vm *vm, GuestRegs *regs, CpuEvent *event)
     return next->kind;
 }
 
+/* Where @p size bytes at @p linear are in the fake, by its mode; NULL outside its memory. */
+static uint8_t *bytes_at(Vm *vm, uint32_t linear, uint32_t size)
+{
+    VmhostFake *fake = fake_of(vm);
+
+    if (vm->mode == CpuModeProtected) {
+        uint32_t offset = linear - VMHOST_FAKE_ARENA_BASE;
+
+        if (linear < VMHOST_FAKE_ARENA_BASE || offset > VMHOST_FAKE_ARENA_SIZE ||
+            size > VMHOST_FAKE_ARENA_SIZE - offset) {
+            return NULL;
+        }
+        return &fake->arena[offset];
+    }
+    if (linear > CPU_MEMORY_SIZE || size > CPU_MEMORY_SIZE - linear) {
+        return NULL;
+    }
+
+    return &fake->memory[linear];
+}
+
 static bool copy_out(Vm *vm, uint32_t linear, void *out, uint32_t size)
 {
-    if (linear > CPU_MEMORY_SIZE || size > CPU_MEMORY_SIZE - linear) {
+    uint8_t *at = bytes_at(vm, linear, size);
+
+    if (at == NULL) {
         return false;
     }
-    memcpy(out, &fake_of(vm)->memory[linear], size);
+    memcpy(out, at, size);
 
     return true;
 }
 
 static bool copy_in(Vm *vm, uint32_t linear, const void *bytes, uint32_t size)
 {
-    if (linear > CPU_MEMORY_SIZE || size > CPU_MEMORY_SIZE - linear) {
+    uint8_t *at = bytes_at(vm, linear, size);
+
+    if (at == NULL) {
         return false;
     }
-    memcpy(&fake_of(vm)->memory[linear], bytes, size);
+    memcpy(at, bytes, size);
 
     return true;
 }
 
-static const CpuBackend fake_backend = {take_step, copy_out, copy_in};
+static bool segments_set(Vm *vm, uint16_t first, uint32_t count, const CpuDescriptor *descriptors)
+{
+    VmhostFake *fake = fake_of(vm);
+
+    (void) first;
+    (void) count;
+    (void) descriptors;
+    if (fake->refuse_sets) {
+        return false;
+    }
+    fake->sets++;
+
+    return true;
+}
+
+static void segments_clear(Vm *vm, uint16_t first, uint32_t count)
+{
+    (void) first;
+    (void) count;
+    fake_of(vm)->clears++;
+}
+
+static bool memory_reserve(Vm *vm, uint32_t size, uint32_t *linear_out)
+{
+    VmhostFake *fake = fake_of(vm);
+    uint32_t pages = (size + 0xFFFU) & ~0xFFFU;
+
+    if (size == 0 || pages < size || pages > VMHOST_FAKE_ARENA_SIZE - fake->reserved) {
+        return false;
+    }
+    *linear_out = VMHOST_FAKE_ARENA_BASE + fake->reserved;
+    fake->reserved += pages;
+
+    return true;
+}
+
+static bool memory_commit(Vm *vm, uint32_t linear, uint32_t size)
+{
+    return bytes_at(vm, linear, size) != NULL;
+}
+
+static void memory_release(Vm *vm, uint32_t linear)
+{
+    (void) vm;
+    (void) linear;
+}
+
+static void *host_at(Vm *vm, uint32_t linear, uint32_t size)
+{
+    return bytes_at(vm, linear, size);
+}
+
+static const CpuBackend fake_backend = {take_step,     copy_out,       copy_in,
+                                        segments_set,  segments_clear, memory_reserve,
+                                        memory_commit, memory_release, host_at};
 
 void vmhost_fake_start(Vm *vm, VmhostFake *fake, const VmhostFakeStep *steps, uint32_t count)
 {
     memset(fake->memory, 0, sizeof(fake->memory));
+    memset(fake->arena, 0, sizeof(fake->arena));
+    fake->reserved = 0;
+    fake->sets = 0;
+    fake->clears = 0;
+    fake->refuse_sets = false;
     fake->steps = steps;
     fake->count = count;
     fake->taken = 0;
     vm->backend = &fake_backend;
     vm->backend_context = fake;
+    vm->mode = CpuModeReal;
+    vm->segments = NULL;
+}
+
+void vmhost_fake_start_protected(Vm *vm, VmhostFake *fake, CpuSegments *segments,
+                                 const VmhostFakeStep *steps, uint32_t count)
+{
+    vmhost_fake_start(vm, fake, steps, count);
+    memset(segments, 0, sizeof(*segments));
+    cpu_segments_start(vm, segments);
 }

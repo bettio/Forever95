@@ -109,7 +109,7 @@ static cpu_step_t run_step(Vm *vm, GuestRegs *regs, CpuEvent *event)
     }
 }
 
-static const CpuBackend v86_backend = {run_step, read_low, write_low};
+static const CpuBackend v86_backend = {.step = run_step, .read = read_low, .write = write_low};
 
 bool v86_start(Vm *vm)
 {

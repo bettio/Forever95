@@ -8,13 +8,17 @@
 #define _VMHOST_CPU_H_
 
 /*
- * The VM host's CPU interface (ADR-273): what the layers above ask of
- * whatever runs guest code. The kernel's V86 monitor runs it today, an
+ * The VM host's CPU interface (ADR-273, ADR-276): what the layers above ask
+ * of whatever runs guest code. The kernel's V86 monitor and LDT run it, an
  * emulator could on another machine, and a script does in the host tests.
- * Real mode only, for now: a segment is a paragraph, and the guest's memory
- * is its low megabyte. That memory is reached by copies, never by a pointer,
- * as the kernel reaches a program's (ADR-065): to the host's own C, its
- * first byte is address 0. Pure: no Windows call, no C runtime.
+ *
+ * In real mode a segment is a paragraph and the guest's memory is its low
+ * megabyte, reached by copies, never by a pointer, as the kernel reaches a
+ * program's (ADR-065): to the host's own C, its first byte is address 0. In
+ * protected mode a segment is a selector of the VM's own descriptor table,
+ * whose memory the backend gives from the host's arena; byte buffers there
+ * may be handed to the host's calls by pointer. Pure: no Windows call, no C
+ * runtime.
  */
 
 #include <stddef.h>
@@ -75,12 +79,31 @@ typedef struct
 
 typedef struct Vm Vm;
 
+/* A descriptor as the processor reads it from a descriptor table, on any host. */
+typedef struct
+{
+    uint32_t low;
+    uint32_t high;
+} CpuDescriptor;
+
 /* How a backend runs guest code and reaches its memory. */
 typedef struct
 {
     cpu_step_t (*step)(Vm *vm, GuestRegs *regs, CpuEvent *event);
     bool (*read)(Vm *vm, uint32_t linear, void *out, uint32_t size);
     bool (*write)(Vm *vm, uint32_t linear, const void *bytes, uint32_t size);
+    /*
+     * Protected mode's, NULL in a real-mode backend. A set takes every
+     * descriptor or none; a clear always succeeds. Memory is reserved
+     * (address space only), committed in pages, and released whole; host_at
+     * answers the host's own pointer to committed guest memory.
+     */
+    bool (*segments_set)(Vm *vm, uint16_t first, uint32_t count, const CpuDescriptor *descriptors);
+    void (*segments_clear)(Vm *vm, uint16_t first, uint32_t count);
+    bool (*memory_reserve)(Vm *vm, uint32_t size, uint32_t *linear_out);
+    bool (*memory_commit)(Vm *vm, uint32_t linear, uint32_t size);
+    void (*memory_release)(Vm *vm, uint32_t linear);
+    void *(*host_at)(Vm *vm, uint32_t linear, uint32_t size);
 } CpuBackend;
 
 /* What leaves guest code, for the layer above to serve. */
@@ -96,12 +119,40 @@ typedef struct
     cpu_next_t (*fault)(Vm *vm, const CpuEvent *event, GuestRegs *regs);
 } CpuCallouts;
 
+typedef enum
+{
+    CpuModeReal,
+    CpuModeProtected
+} cpu_mode_t;
+
+/* The LDT's selectors: every index a table can hold. */
+#define CPU_SELECTORS 8192U
+/* Index @p index's selector: the table bit, privilege 3. */
+#define CPU_SELECTOR(index) ((uint16_t) (((uint32_t) (index) << 3) | 7U))
+#define CPU_SELECTOR_INDEX(selector) ((uint32_t) (selector) >> 3)
+
+/* The VM's descriptor table, bit for bit as the backend holds it, and which selectors are taken. */
+typedef struct
+{
+    CpuDescriptor entries[CPU_SELECTORS];
+    uint32_t taken[CPU_SELECTORS / 32U];
+} CpuSegments;
+
+typedef enum
+{
+    CpuSegmentCode16,
+    CpuSegmentData16
+} cpu_segment_t;
+
 struct Vm
 {
     const CpuBackend *backend;
     void *backend_context;
     const CpuCallouts *callouts;
     void *callouts_context;
+    /* Real mode unless cpu_segments_start made it protected. */
+    cpu_mode_t mode;
+    CpuSegments *segments;
 };
 
 /* The low megabyte: the whole of a real-mode guest's memory. */
@@ -124,6 +175,29 @@ struct Vm
  * @return Whether there is such a range
  */
 bool cpu_linear(uint16_t segment, uint32_t offset, uint32_t size, uint32_t *linear_out);
+
+/**
+ * @brief The linear address of @p size bytes at @p segment : @p offset in
+ * @p vm's mode: a paragraph's (cpu_linear) in real mode, a selector's in
+ * protected mode, inside the descriptor's limit, expanding up or down.
+ */
+bool cpu_segment_linear(const Vm *vm, uint16_t segment, uint32_t offset, uint32_t size,
+                        uint32_t *linear_out);
+
+/**
+ * @brief The host's pointer to @p size bytes at @p selector : @p offset of a
+ * protected-mode VM, for a byte buffer handed to a host call; NULL in real
+ * mode, outside the segment, or for writing anything but writable data.
+ * Valid until guest code runs again.
+ */
+void *cpu_host_at(Vm *vm, uint16_t selector, uint32_t offset, uint32_t size, bool write);
+
+/**
+ * @brief The host's pointer to the NUL-ended string at @p selector :
+ * @p offset, its length in @p length_out; NULL when no NUL comes before the
+ * segment's end.
+ */
+const char *cpu_string_at(Vm *vm, uint16_t selector, uint32_t offset, uint32_t *length_out);
 
 /**
  * @brief Copy @p size bytes out of guest memory at @p segment : @p offset

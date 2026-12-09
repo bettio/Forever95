@@ -134,6 +134,7 @@ void test_ldt_check(void);
 void test_executable(void);
 void test_vm86(void);
 void test_vmhost_cpu(void);
+void test_vmhost_segments(void);
 void test_vmhost_command(void);
 void test_vmhost_load(void);
 void test_vmhost_dos(void);

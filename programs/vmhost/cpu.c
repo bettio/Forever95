@@ -12,6 +12,16 @@
 
 #define OFFSET_MASK 0xFFFFU
 
+/* A descriptor's high doubleword. */
+#define DESCRIPTOR_WRITABLE 0x00000200U
+#define DESCRIPTOR_EXPAND_DOWN 0x00000400U
+#define DESCRIPTOR_CODE 0x00000800U
+#define DESCRIPTOR_SEGMENT 0x00001000U
+#define DESCRIPTOR_PRESENT 0x00008000U
+#define DESCRIPTOR_BIG 0x00400000U
+#define DESCRIPTOR_GRANULAR 0x00800000U
+#define SELECTOR_TABLE 0x0004U
+
 bool cpu_linear(uint16_t segment, uint32_t offset, uint32_t size, uint32_t *linear_out)
 {
     uint32_t linear = ((uint32_t) segment << 4) + offset;
@@ -25,19 +35,118 @@ bool cpu_linear(uint16_t segment, uint32_t offset, uint32_t size, uint32_t *line
     return true;
 }
 
+/* The descriptor @p selector names in @p vm's table, if it is a present code or data one. */
+static bool descriptor_of(const Vm *vm, uint16_t selector, CpuDescriptor *out)
+{
+    uint32_t index = CPU_SELECTOR_INDEX(selector);
+
+    if (vm->segments == NULL || (selector & SELECTOR_TABLE) == 0 || index >= CPU_SELECTORS) {
+        return false;
+    }
+    *out = vm->segments->entries[index];
+
+    return (out->high & (DESCRIPTOR_PRESENT | DESCRIPTOR_SEGMENT)) ==
+           (DESCRIPTOR_PRESENT | DESCRIPTOR_SEGMENT);
+}
+
+/*
+ * Whether @p size bytes at @p offset lie inside @p descriptor's segment:
+ * offsets 0 to its limit, or past its limit up to FFFFh (FFFFFFFFh when
+ * big) for expand-down data. A 16-bit segment's limit may pass FFFFh, as a
+ * huge block's first tile's does (W1 §3): the host reaches all of it.
+ */
+static bool inside(CpuDescriptor descriptor, uint32_t offset, uint32_t size, uint32_t *linear_out)
+{
+    uint32_t base = (descriptor.low >> 16) | ((descriptor.high & 0xFFU) << 16) |
+                    (descriptor.high & 0xFF000000U);
+    uint32_t limit = (descriptor.low & 0xFFFFU) | (descriptor.high & 0x000F0000U);
+    uint32_t last = offset + (size != 0 ? size - 1U : 0U);
+
+    if ((descriptor.high & DESCRIPTOR_GRANULAR) != 0) {
+        limit = (limit << 12) | 0xFFFU;
+    }
+    if (last < offset) {
+        return false;
+    }
+    if ((descriptor.high & (DESCRIPTOR_CODE | DESCRIPTOR_EXPAND_DOWN)) == DESCRIPTOR_EXPAND_DOWN) {
+        uint32_t upper = (descriptor.high & DESCRIPTOR_BIG) != 0 ? 0xFFFFFFFFU : OFFSET_MASK;
+
+        if (offset <= limit || last > upper) {
+            return false;
+        }
+    } else if (last > limit) {
+        return false;
+    }
+    if (base + last < base) {
+        return false;
+    }
+    *linear_out = base + offset;
+
+    return true;
+}
+
+bool cpu_segment_linear(const Vm *vm, uint16_t segment, uint32_t offset, uint32_t size,
+                        uint32_t *linear_out)
+{
+    CpuDescriptor descriptor;
+
+    if (vm->mode != CpuModeProtected) {
+        return cpu_linear(segment, offset, size, linear_out);
+    }
+
+    return descriptor_of(vm, segment, &descriptor) && inside(descriptor, offset, size, linear_out);
+}
+
 bool cpu_read(Vm *vm, uint16_t segment, uint32_t offset, void *out, uint32_t size)
 {
     uint32_t linear;
 
-    return cpu_linear(segment, offset, size, &linear) && vm->backend->read(vm, linear, out, size);
+    return cpu_segment_linear(vm, segment, offset, size, &linear) &&
+           vm->backend->read(vm, linear, out, size);
 }
 
 bool cpu_write(Vm *vm, uint16_t segment, uint32_t offset, const void *bytes, uint32_t size)
 {
     uint32_t linear;
 
-    return cpu_linear(segment, offset, size, &linear) &&
+    return cpu_segment_linear(vm, segment, offset, size, &linear) &&
            vm->backend->write(vm, linear, bytes, size);
+}
+
+void *cpu_host_at(Vm *vm, uint16_t selector, uint32_t offset, uint32_t size, bool write)
+{
+    CpuDescriptor descriptor;
+    uint32_t linear;
+
+    if (vm->mode != CpuModeProtected || vm->backend->host_at == NULL ||
+        !descriptor_of(vm, selector, &descriptor) || !inside(descriptor, offset, size, &linear)) {
+        return NULL;
+    }
+
+    bool code = (descriptor.high & DESCRIPTOR_CODE) != 0;
+
+    /* For a code segment the bit means readable; for data, writable. */
+    if (write ? code || (descriptor.high & DESCRIPTOR_WRITABLE) == 0
+              : code && (descriptor.high & DESCRIPTOR_WRITABLE) == 0) {
+        return NULL;
+    }
+
+    return vm->backend->host_at(vm, linear, size);
+}
+
+const char *cpu_string_at(Vm *vm, uint16_t selector, uint32_t offset, uint32_t *length_out)
+{
+    for (uint32_t length = 0;; length++) {
+        const char *at = cpu_host_at(vm, selector, offset + length, 1, false);
+
+        if (at == NULL || offset + length < offset) {
+            return NULL;
+        }
+        if (*at == '\0') {
+            *length_out = length;
+            return cpu_host_at(vm, selector, offset, length + 1U, false);
+        }
+    }
 }
 
 bool cpu_read16(Vm *vm, uint16_t segment, uint32_t offset, uint16_t *value_out)
