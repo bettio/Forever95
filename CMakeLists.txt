@@ -112,6 +112,25 @@ add_custom_command(
     VERBATIM)
 add_custom_target(gfx_font DEPENDS "${FOREVER95_FONT_INC}")
 
+# The exports of Windows 95's 16-bit KERNEL, USER, GDI and KEYBOARD, committed
+# as facts (programs/w16host/modules, ADR-275) and turned into C once, for
+# W16HOST.EXE and the host tests alike.
+set(FOREVER95_W16_MODULE_DATA "${FOREVER95_GENERATED_DIR}/w16_module_data.c")
+set(FOREVER95_W16_MODULE_TABLES
+    "${CMAKE_SOURCE_DIR}/programs/w16host/modules/KERNEL.exp"
+    "${CMAKE_SOURCE_DIR}/programs/w16host/modules/USER.exp"
+    "${CMAKE_SOURCE_DIR}/programs/w16host/modules/GDI.exp"
+    "${CMAKE_SOURCE_DIR}/programs/w16host/modules/KEYBOARD.exp")
+add_custom_command(
+    OUTPUT "${FOREVER95_W16_MODULE_DATA}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${FOREVER95_GENERATED_DIR}"
+    COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/w16_modules.py"
+            "${CMAKE_SOURCE_DIR}/programs/w16host/modules" "${FOREVER95_W16_MODULE_DATA}"
+    DEPENDS "${CMAKE_SOURCE_DIR}/tools/w16_modules.py" ${FOREVER95_W16_MODULE_TABLES}
+    COMMENT "Converting the Win16 system modules' exports"
+    VERBATIM)
+add_custom_target(w16_module_data DEPENDS "${FOREVER95_W16_MODULE_DATA}")
+
 # The system's icons and cursors are the project's own pictures, drawn as
 # character art and converted at build time like the font.
 set(FOREVER95_ICONS_INC "${FOREVER95_GENERATED_DIR}/gfx_icons_system.inc")
