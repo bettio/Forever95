@@ -132,6 +132,8 @@ static const Suite suites[] = {
     {"executable", test_executable},
     {"vm86", test_vm86},
     {"vmhost_cpu", test_vmhost_cpu},
+    {"vmhost_command", test_vmhost_command},
+    {"vmhost_load", test_vmhost_load},
 };
 /* clang-format on */
 
