@@ -892,6 +892,34 @@ set_tests_properties(tools.foreign_files PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "foreign_files: PASS")
 
+# The DOS programs M0 runs (ADR-273), assembled from their sources by the
+# kernel's own assembler and cut to their bytes, in every tree.
+set(FOREVER95_DOS_DIR "${CMAKE_BINARY_DIR}/dos")
+set(dos_outputs "")
+foreach(program HELLO.COM HELLO.EXE)
+    string(TOLOWER "${program}" stem)
+    string(REPLACE "." "_" stem "${stem}")
+    add_custom_command(
+        OUTPUT "${FOREVER95_DOS_DIR}/${program}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${FOREVER95_DOS_DIR}"
+        COMMAND "${CMAKE_ASM_COMPILER}" -c "${CMAKE_CURRENT_SOURCE_DIR}/dos/${stem}.S"
+                -o "${FOREVER95_DOS_DIR}/${stem}.o"
+        COMMAND "${CMAKE_OBJCOPY}" -O binary -j .text "${FOREVER95_DOS_DIR}/${stem}.o"
+                "${FOREVER95_DOS_DIR}/${program}"
+        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/dos/${stem}.S"
+        COMMENT "Assembling ${program}"
+        VERBATIM)
+    list(APPEND dos_outputs "${FOREVER95_DOS_DIR}/${program}")
+endforeach()
+add_custom_target(dos_programs ALL DEPENDS ${dos_outputs})
+
+add_test(NAME tools.dos_hello
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_dos_programs.py"
+            "${FOREVER95_DOS_DIR}")
+set_tests_properties(tools.dos_hello PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "dos_programs: PASS")
+
 # The same files on a C: of their own, in C:\FOREIGN.
 set(foreign_manifest "dir FOREIGN\n")
 foreach(name IN LISTS FOREVER95_FOREIGN_NAMES)
