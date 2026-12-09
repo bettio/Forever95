@@ -142,6 +142,7 @@ void test_w16_modules(void);
 void test_w16_global(void);
 void test_w16_local(void);
 void test_w16_ne(void);
+void test_w16_load(void);
 
 void test_regions(void);
 void test_address_space(void);
