@@ -2648,4 +2648,9 @@
 #define APP_CHILD_SHOWN_HIDDEN 0x0004
 #define APP_CHILD_SHOWN_STACK_BALANCE 0x0008
 
+/* console.close: a console's window closed while its program runs (ADR-272). */
+#define APP_CONSOLE_CLOSE_HEARD 0x0001
+#define APP_CONSOLE_CLOSE_RUNS_ON 0x0002
+#define APP_CONSOLE_CLOSE_STACK_BALANCE 0x0004
+
 #endif /* _APP_CHECKS_H_ */

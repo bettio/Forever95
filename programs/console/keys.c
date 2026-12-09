@@ -21,19 +21,47 @@
 
 #define SYSCALL_CONSOLE_KEY 0xF00EUL
 
-BOOL keys_take(HANDLE input, const MSG *message)
+/* The console's input, which names the console to the kernel. */
+static HANDLE console_input;
+
+static BOOL hand_over(const MSG *message)
 {
     unsigned long taken = SYSCALL_CONSOLE_KEY;
-    HANDLE handle = input;
+    HANDLE handle = console_input;
     const MSG *retrieved = message;
 
-    if (message->message != WM_KEYDOWN && message->message != WM_KEYUP) {
-        return FALSE;
-    }
     __asm__ __volatile__("int $0x30"
                          : "+a"(taken), "+c"(handle), "+d"(retrieved)
                          :
                          : "memory");
 
     return taken != 0;
+}
+
+void keys_start(HANDLE input)
+{
+    console_input = input;
+}
+
+BOOL keys_take(const MSG *message)
+{
+    if (message->message != WM_KEYDOWN && message->message != WM_KEYUP) {
+        return FALSE;
+    }
+
+    return hand_over(message);
+}
+
+/*
+ * The window's close goes to the console's programs the same way, as the
+ * control event of a close, which only those with a handler hear: the rest
+ * run on, and the window with them, as Windows 95's did (Q65RISK).
+ */
+void keys_close(HWND window)
+{
+    MSG message = {0};
+
+    message.hwnd = window;
+    message.message = WM_CLOSE;
+    (void) hand_over(&message);
 }

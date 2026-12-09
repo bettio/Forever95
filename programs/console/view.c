@@ -58,7 +58,8 @@ LRESULT WINAPI view_procedure(HWND window, UINT message, WPARAM wparam, LPARAM l
         }
         return DefWindowProcA(window, message, wparam, lparam);
     case WM_CLOSE:
-        /* A console's window goes with its console, not at its user's word (PROVISIONAL: B2). */
+        /* A console's window goes with its console, not at its user's word. */
+        keys_close(window);
         return 0;
     case WM_DESTROY:
         PostQuitMessage(0);

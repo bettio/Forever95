@@ -98,10 +98,20 @@ void toolbar_toggle(HWND window);
 void menu_extend(HWND window);
 
 /**
- * @brief Hand a key the window retrieved to the console whose input @p input names
+ * @brief Name the console the window's keys and close go to, by its input
+ */
+void keys_start(HANDLE input);
+
+/**
+ * @brief Hand a key the window retrieved to its console
  *
  * @return Whether the console took it, and the message is done with
  */
-BOOL keys_take(HANDLE input, const MSG *message);
+BOOL keys_take(const MSG *message);
+
+/**
+ * @brief Tell the console's programs that its window was closed
+ */
+void keys_close(HWND window);
 
 #endif /* _VIEW_H_ */

@@ -189,6 +189,7 @@
 #define CONSOLE_VIEW_SUITE "console.view"
 #define CONSOLE_ORIGIN_WINDOW_SUITE "console.origin_window"
 #define CONSOLE_CHILD_SHOWN_SUITE "console.child_shown"
+#define CONSOLE_CLOSE_SUITE "console.close"
 #define GUI_KEYBD_WAKE_SUITE "gui.keybd_wake"
 #define GUI_WORK_AREA_SUITE "gui.work_area"
 #define GUI_TASKBAR_SUITE "gui.taskbar"
@@ -6395,6 +6396,21 @@ static void run_console_child_shown_checks(const SuiteContext *context)
     check_view_ended();
 }
 
+/* A console's window closed while its program runs: heard by a handler, else the program runs on.
+ */
+static void run_console_close_checks(const SuiteContext *context)
+{
+    static const AppCheck close_checks[] = {
+        {"console_close_heard", APP_CONSOLE_CLOSE_HEARD},
+        {"console_close_runs_on", APP_CONSOLE_CLOSE_RUNS_ON},
+        {"console_close_stack_balance", APP_CONSOLE_CLOSE_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, close_checks,
+                                  sizeof(close_checks) / sizeof(close_checks[0]));
+    check_view_ended();
+}
+
 /* A windowed program that makes itself a console, as Q57CON does. */
 static void run_console_window_checks(const SuiteContext *context)
 {
@@ -12107,6 +12123,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_console_origin_window_checks(context);
     } else if (strcmp(name, CONSOLE_CHILD_SHOWN_SUITE) == 0) {
         run_console_child_shown_checks(context);
+    } else if (strcmp(name, CONSOLE_CLOSE_SUITE) == 0) {
+        run_console_close_checks(context);
     } else if (strcmp(name, CONSOLE_WINDOW_SUITE) == 0) {
         run_console_window_checks(context);
     } else if (strcmp(name, CONSOLE_GLYPHS_SUITE) == 0) {

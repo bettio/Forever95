@@ -16315,6 +16315,37 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # ADR-272: a console's window closed while its program runs. A program
+    # with a control handler hears CTRL_CLOSE_EVENT; one without runs on, as
+    # Windows 95's did (Q65RISK close_live).
+    forever95_build_pe_fixture(
+        NAME app_console_close
+        SOURCE app_console_close.c
+        DEF kernel32_console_close.def
+        LIBRARIES user32_console_close.def
+        PROFILE minimal
+        OUT_VARIABLE console_close_fixture)
+
+    forever95_add_qemu_test(
+        NAME console.close
+        APP "${console_close_fixture}"
+        CONSOLE_VIEW
+        TIMEOUT 60
+        LABELS "win32;gui;process"
+        EXPECT
+            "TEST_BEGIN: console.close"
+            "CHECK: console_close_heard PASS"
+            "CHECK: console_close_runs_on PASS"
+            "CHECK: console_close_stack_balance PASS"
+            "CHECK: view_ended PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # T7: a windowed program that makes itself a console, as Q57CON does. The
     # console's window can be moved and brought to the front from the
     # program, and outlives FreeConsole while the program runs.

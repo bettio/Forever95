@@ -765,8 +765,9 @@ bool process_add_ctrl_handler(uint32_t handler)
 /*
  * A thread in each running process attached to the console, or only in the
  * one @p pid names, starts at the control dispatcher with the event; an
- * ignored Ctrl+C starts none, and the console's viewer, which is no client
- * of it, hears nothing (ADR-171). Each thread is made in its own process's
+ * ignored Ctrl+C starts none, nor does a close where no handler could hear
+ * it, and the console's viewer, which is no client of it, hears nothing
+ * (ADR-171). Each thread is made in its own process's
  * space, so the caller's is loaded again before anything else of its own
  * is touched.
  */
@@ -784,7 +785,8 @@ bool process_ctrl_event(const Console *console, uint32_t event, uint32_t pid)
             continue;
         }
         reached = true;
-        if (event == PROCESS_CTRL_C_EVENT && process->ctrl_c_ignored) {
+        if ((event == PROCESS_CTRL_C_EVENT && process->ctrl_c_ignored) ||
+            (event == PROCESS_CTRL_CLOSE_EVENT && process->ctrl_handler_count == 0)) {
             continue;
         }
         if (process_create_thread(process, THREAD_STACK_SIZE,

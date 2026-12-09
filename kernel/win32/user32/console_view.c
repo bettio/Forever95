@@ -90,7 +90,8 @@ static uint32_t lock_bits(const uint8_t *state)
  * would. A key is taken only from the console's own viewer, and only
  * WM_KEYDOWN and WM_KEYUP: the view's system keys stay its own, so that
  * Alt+Space opens its menu (K03). Ctrl+C and Ctrl+Break, in processed mode,
- * reach the console's programs as control events.
+ * reach the console's programs as control events, and so does the view's
+ * WM_CLOSE, as a close they hear only if they asked (ADR-272).
  */
 uint32_t user32_console_key(uint32_t input, uint32_t msg_address)
 {
@@ -102,10 +103,11 @@ uint32_t user32_console_key(uint32_t input, uint32_t msg_address)
     gui_gateway_enter(&call, GuiOpConsoleKey);
 
     Console *console = handle_table_find_console_input(process_handles(), input);
-    bool taken =
+    bool viewer =
         console != NULL && !console->ended && console->view_pid == call.context.pid &&
-        process_copy_in(&message, (const void *) (uintptr_t) msg_address, sizeof(message)) &&
-        (message.message == WM_KEYDOWN || message.message == WM_KEYUP);
+        process_copy_in(&message, (const void *) (uintptr_t) msg_address, sizeof(message));
+    bool closing = viewer && message.message == WM_CLOSE;
+    bool taken = viewer && (message.message == WM_KEYDOWN || message.message == WM_KEYUP);
 
     if (taken) {
         const uint8_t *state = user32_desktop()->key_state;
@@ -123,6 +125,10 @@ uint32_t user32_console_key(uint32_t input, uint32_t msg_address)
 
     gui_gateway_leave(&call);
 
+    if (closing) {
+        (void) process_ctrl_event(console, PROCESS_CTRL_CLOSE_EVENT, 0);
+        return 1;
+    }
     if (!taken) {
         return 0;
     }
