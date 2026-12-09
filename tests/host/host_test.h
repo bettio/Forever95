@@ -136,6 +136,7 @@ void test_vm86(void);
 void test_vmhost_cpu(void);
 void test_vmhost_command(void);
 void test_vmhost_load(void);
+void test_vmhost_dos(void);
 
 void test_regions(void);
 void test_address_space(void);

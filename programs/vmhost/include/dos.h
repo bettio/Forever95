@@ -64,6 +64,41 @@ typedef struct
     GuestRegs regs;
 } DosLoaded;
 
+/* The system behind DOS: what the host does for it. */
+typedef struct
+{
+    /* Write to DOS's handle 1 or 2; false, and nothing written, when it cannot. */
+    bool (*write)(void *context, uint16_t handle, const uint8_t *bytes, uint32_t count,
+                  uint32_t *written_out);
+    /* Say once that DOS's @p name is not built, as our DLLs' stubs do (ADR-251). */
+    void (*stub)(void *context, const char *name);
+} DosOs;
+
+/* A DOS program's state, which DOS's callouts keep: a VM's callouts_context. */
+typedef struct
+{
+    const DosOs *os;
+    void *os_context;
+    uint16_t psp;
+    bool ended;
+    uint8_t exit_code;
+    /* A fault no handler took: the host ends the program with it. */
+    bool faulted;
+    uint32_t fault_vector;
+    /* What has been said not built, a bit each: INT 21h's functions, other vectors, ports. */
+    uint32_t said_functions[256 / 32];
+    uint32_t said_vectors[256 / 32];
+    uint32_t said_ports[65536 / 32];
+} Dos;
+
+/* What serves a DOS program's events: INT 20h and 21h, its own handlers, the stubs. */
+extern const CpuCallouts dos_callouts;
+
+/**
+ * @brief Make @p vm a DOS program's, whose PSP is at @p psp, served by @p os
+ */
+void dos_start(Vm *vm, Dos *dos, const DosOs *os, void *os_context, uint16_t psp);
+
 /**
  * @brief Lay out the low megabyte and load @p program into it
  *
