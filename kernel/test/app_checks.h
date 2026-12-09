@@ -2633,4 +2633,13 @@
 #define APP_GUI_BOX_FACE_RIGHT 0x0004
 #define APP_GUI_BOX_FACE_LEFT 0x0008
 
+/* k32.console_origin and console.origin_window: how a process got its console (ADR-272). */
+#define APP_ORIGIN_START 0x0001
+#define APP_ORIGIN_SHARED 0x0002
+#define APP_ORIGIN_OWN 0x0004
+#define APP_ORIGIN_DETACHED 0x0008
+#define APP_ORIGIN_FREED 0x0010
+#define APP_ORIGIN_ALLOCATED 0x0020
+#define APP_ORIGIN_STACK_BALANCE 0x0040
+
 #endif /* _APP_CHECKS_H_ */

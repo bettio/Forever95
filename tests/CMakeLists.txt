@@ -4912,6 +4912,37 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "FAIL_REASON:"
             "PANIC:")
 
+    # ADR-272: how a process got its console, which a DOS host asks with
+    # 0xF02C: its own, a parent's, or none, and whether it has a window.
+    forever95_build_pe_fixture(
+        NAME app_console_origin
+        SOURCE app_console_origin.c
+        DEF kernel32_console_origin.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_CONSOLE_ORIGIN_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.console_origin
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_CONSOLE_ORIGIN_FIXTURE}"
+        LABELS "win32;process"
+        EXPECT
+            "TEST_BEGIN: k32.console_origin"
+            "CHECK: origin_start PASS"
+            "CHECK: origin_shared PASS"
+            "CHECK: origin_own PASS"
+            "CHECK: origin_detached PASS"
+            "CHECK: origin_freed PASS"
+            "CHECK: origin_allocated PASS"
+            "CHECK: origin_stack_balance PASS"
+            "CHECK: objects_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "APP_STDOUT:"
+            "FAIL_REASON:"
+            "PANIC:")
+
     # T7: control events, heard by a console's processes.
     forever95_build_pe_fixture(
         NAME app_console_ctrl
@@ -16213,6 +16244,32 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: view_ended PASS"
             "CHECK: processes_released PASS"
             "CHECK: objects_released PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # ADR-272: the same answers when the program's console has a window, and
+    # each console AllocConsole makes, with CONSOLE.EXE in the boot.
+    forever95_add_qemu_test(
+        NAME console.origin_window
+        APP "${FOREVER95_APP_CONSOLE_ORIGIN_FIXTURE}"
+        ARGS window
+        CONSOLE_VIEW
+        LABELS "win32;gui;process"
+        EXPECT
+            "TEST_BEGIN: console.origin_window"
+            "CHECK: origin_start PASS"
+            "CHECK: origin_shared PASS"
+            "CHECK: origin_own PASS"
+            "CHECK: origin_detached PASS"
+            "CHECK: origin_freed PASS"
+            "CHECK: origin_allocated PASS"
+            "CHECK: origin_stack_balance PASS"
+            "CHECK: view_ended PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

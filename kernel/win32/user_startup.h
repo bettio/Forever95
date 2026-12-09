@@ -513,6 +513,19 @@ extern "C" {
 #define VM_HOST_PROGRAM_COM 2U
 #define VM_HOST_PROGRAM_NE 3U
 
+/*
+ * How the calling process got its console (ADR-272), in EAX: none, its
+ * parent's, or its own, made for it at its start or by AllocConsole, with
+ * CONSOLE_ORIGIN_WINDOW added when that console has a window. A DOS host
+ * keeps a window that is its own once its program has ended, and leaves
+ * its parent's console as it found it (W1 §8).
+ */
+#define SYSCALL_CONSOLE_ORIGIN 0xF02C
+#define CONSOLE_ORIGIN_NONE 0U
+#define CONSOLE_ORIGIN_PARENT 1U
+#define CONSOLE_ORIGIN_OWN 2U
+#define CONSOLE_ORIGIN_WINDOW 0x100U
+
 #ifdef __cplusplus
 }
 #endif

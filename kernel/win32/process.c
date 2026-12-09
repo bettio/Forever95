@@ -853,6 +853,20 @@ static void end_view(uint32_t pid)
     process_terminate(view, 0);
 }
 
+uint32_t process_console_origin(const Win32Process *process)
+{
+    const Console *console = process->console;
+
+    if (console == NULL || process->console_viewer) {
+        return CONSOLE_ORIGIN_NONE;
+    }
+
+    uint32_t origin =
+        console->owner_pid == process_id(process) ? CONSOLE_ORIGIN_OWN : CONSOLE_ORIGIN_PARENT;
+
+    return console->view_pid != 0 ? origin | CONSOLE_ORIGIN_WINDOW : origin;
+}
+
 void process_leave_console(Win32Process *process)
 {
     Console *console = process->console;

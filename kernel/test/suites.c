@@ -183,9 +183,11 @@
 #define K32_CONSOLE_INPUT_SUITE "k32.console_input"
 #define K32_CONSOLE_LIFE_SUITE "k32.console_life"
 #define K32_CONSOLE_CTRL_SUITE "k32.console_ctrl"
+#define K32_CONSOLE_ORIGIN_SUITE "k32.console_origin"
 #define CONSOLE_SHOWN_SUITE "console.shown"
 #define CONSOLE_SHOWN_INPUT_SUITE "console.shown_input"
 #define CONSOLE_VIEW_SUITE "console.view"
+#define CONSOLE_ORIGIN_WINDOW_SUITE "console.origin_window"
 #define GUI_KEYBD_WAKE_SUITE "gui.keybd_wake"
 #define GUI_WORK_AREA_SUITE "gui.work_area"
 #define GUI_TASKBAR_SUITE "gui.taskbar"
@@ -4888,6 +4890,23 @@ static void run_console_life_checks(const SuiteContext *context)
                                   sizeof(console_life_checks) / sizeof(console_life_checks[0]));
 }
 
+/* How a process got its console, asked with 0xF02C (ADR-272). */
+static const AppCheck console_origin_checks[] = {
+    {"origin_start", APP_ORIGIN_START},
+    {"origin_shared", APP_ORIGIN_SHARED},
+    {"origin_own", APP_ORIGIN_OWN},
+    {"origin_detached", APP_ORIGIN_DETACHED},
+    {"origin_freed", APP_ORIGIN_FREED},
+    {"origin_allocated", APP_ORIGIN_ALLOCATED},
+    {"origin_stack_balance", APP_ORIGIN_STACK_BALANCE},
+};
+
+static void run_console_origin_checks(const SuiteContext *context)
+{
+    run_self_checking_application(context, console_origin_checks,
+                                  sizeof(console_origin_checks) / sizeof(console_origin_checks[0]));
+}
+
 static void run_console_ctrl_checks(const SuiteContext *context)
 {
     static const AppCheck console_ctrl_checks[] = {
@@ -6346,6 +6365,16 @@ static void run_console_view_checks(const SuiteContext *context)
     spawn_shown = true;
     run_self_checking_application(context, console_view_checks,
                                   sizeof(console_view_checks) / sizeof(console_view_checks[0]));
+    spawn_shown = false;
+    check_view_ended();
+}
+
+/* The same answers when the program's console, and each AllocConsole makes, has a window. */
+static void run_console_origin_window_checks(const SuiteContext *context)
+{
+    spawn_shown = true;
+    run_self_checking_application(context, console_origin_checks,
+                                  sizeof(console_origin_checks) / sizeof(console_origin_checks[0]));
     spawn_shown = false;
     check_view_ended();
 }
@@ -11765,6 +11794,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_console_input_checks(context);
     } else if (strcmp(name, K32_CONSOLE_LIFE_SUITE) == 0) {
         run_console_life_checks(context);
+    } else if (strcmp(name, K32_CONSOLE_ORIGIN_SUITE) == 0) {
+        run_console_origin_checks(context);
     } else if (strcmp(name, K32_CONSOLE_CTRL_SUITE) == 0) {
         run_console_ctrl_checks(context);
     } else if (strcmp(name, CONSOLE_SHOWN_SUITE) == 0) {
@@ -12056,6 +12087,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_taskbar_checks(context);
     } else if (strcmp(name, CONSOLE_VIEW_SUITE) == 0) {
         run_console_view_checks(context);
+    } else if (strcmp(name, CONSOLE_ORIGIN_WINDOW_SUITE) == 0) {
+        run_console_origin_window_checks(context);
     } else if (strcmp(name, CONSOLE_WINDOW_SUITE) == 0) {
         run_console_window_checks(context);
     } else if (strcmp(name, CONSOLE_GLYPHS_SUITE) == 0) {

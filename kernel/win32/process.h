@@ -414,6 +414,14 @@ void process_join_console(Win32Process *process, struct Console *console);
 void process_view_console(Win32Process *view, struct Console *console);
 
 /**
+ * @brief How a process got its console (SYSCALL_CONSOLE_ORIGIN, ADR-272)
+ *
+ * Its own console is the one made for it, at its start or by AllocConsole;
+ * a console's viewer has none, since it is no client of the console it draws.
+ */
+uint32_t process_console_origin(const Win32Process *process);
+
+/**
  * @brief Detach a process from its console, if it has one; its last process ends it
  */
 void process_leave_console(Win32Process *process);
