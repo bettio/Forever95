@@ -192,10 +192,72 @@ static void test_memory(void)
     host_expect("real mode reads paragraphs still", cpu_read(&vm, 0x0100, 0, &byte, 1));
 }
 
+/*
+ * Guest code goes on only from code it can run, on a 16-bit stack with room
+ * for the backend's resume below SP; a data selector cleared meanwhile is
+ * made null, as the kernel and Windows' KERNEL make one (ADR-267).
+ */
+static void test_resume_check(void)
+{
+    GuestRegs regs = {0};
+    uint16_t code;
+    uint16_t data;
+    uint16_t stack;
+    uint16_t big;
+
+    vmhost_fake_start_protected(&vm, &fake, &segments, NULL, 0);
+    code = segment_of(0x1000, 0x0FFF, CpuSegmentCode16, NULL);
+    data = segment_of(0x1000, 0x0FFF, CpuSegmentData16, NULL);
+    stack = segment_of(0x1000, 0x0FFF, CpuSegmentData16, NULL);
+    regs.cs = code;
+    regs.eip = 0x0100;
+    regs.ss = stack;
+    regs.esp = 0x0800;
+    regs.ds = data;
+    regs.es = data;
+    regs.fs = 0;
+    regs.gs = 0x0003;
+    regs.eflags = 0xFFFFFFFFU;
+    host_expect("goes on", cpu_resume_check(&vm, &regs));
+    host_expect_u32("DS kept", regs.ds, data);
+    host_expect_u32("a null GS kept null", regs.gs, 0x0003);
+    host_expect_u32("the flags kept to the arithmetic ones and DF", regs.eflags, CPU_RESUME_FLAGS);
+
+    cpu_segments_clear(&vm, data, 1);
+    host_expect("goes on still", cpu_resume_check(&vm, &regs));
+    host_expect_u32("the cleared DS made null", regs.ds, 0);
+    host_expect_u32("ES too", regs.es, 0);
+
+    regs.eip = 0x1000;
+    host_expect("IP past the code refused", !cpu_resume_check(&vm, &regs));
+    regs.eip = 0x0100;
+    regs.cs = stack;
+    host_expect("CS of data refused", !cpu_resume_check(&vm, &regs));
+    regs.cs = 0x001B;
+    host_expect("the flat CS refused", !cpu_resume_check(&vm, &regs));
+    regs.cs = code;
+    regs.ss = code;
+    host_expect("SS of code refused", !cpu_resume_check(&vm, &regs));
+    regs.ss = stack;
+    regs.esp = 0x00AB0017U;
+    host_expect("no room below SP refused", !cpu_resume_check(&vm, &regs));
+    regs.esp = 0x00AB0018U;
+    host_expect("room for the resume", cpu_resume_check(&vm, &regs));
+
+    CpuDescriptor wide = cpu_descriptor(0x00500000, 0x0FFF, CpuSegmentData16);
+
+    wide.high |= 0x00400000U;
+    host_expect("a selector", cpu_selectors_alloc(&vm, 1, &big));
+    host_expect("a 32-bit stack set", cpu_segments_set(&vm, big, 1, &wide));
+    regs.ss = big;
+    host_expect("a 32-bit SS refused", !cpu_resume_check(&vm, &regs));
+}
+
 void test_vmhost_segments(void)
 {
     test_allocation();
     test_sets();
     test_limits();
     test_memory();
+    test_resume_check();
 }

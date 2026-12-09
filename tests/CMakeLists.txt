@@ -6739,6 +6739,50 @@ if(FOREVER95_GUI)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    # ADR-276: the VM host's native backend, built from programs/vmhost into
+    # the fixture, runs the fixture's own 16-bit code on the LDT: entries by
+    # each convention, a call back into 16-bit code from inside one, Catch and
+    # Throw, a selector freed under the code, and the run stopped.
+    forever95_build_pe_fixture(
+        NAME app_vm_pm16
+        SOURCE app_vm_pm16.c
+        DEF kernel32_vm_pm16.def
+        PROFILE minimal
+        INCLUDES "${CMAKE_SOURCE_DIR}/programs/vmhost/include" "${CMAKE_SOURCE_DIR}/programs/vmhost"
+                 "${CMAKE_SOURCE_DIR}/programs/include" "${CMAKE_SOURCE_DIR}/kernel/arch/i386"
+                 "${CMAKE_SOURCE_DIR}/kernel/arch/i386/vm86"
+        SOURCES "${CMAKE_SOURCE_DIR}/programs/vmhost/cpu.c"
+                "${CMAKE_SOURCE_DIR}/programs/vmhost/segments.c"
+                "${CMAKE_SOURCE_DIR}/programs/vmhost/pm16.c"
+                "${CMAKE_SOURCE_DIR}/kernel/arch/i386/ldt_check.c"
+                "${CMAKE_SOURCE_DIR}/kernel/arch/i386/vm86/decode.c"
+        OUT_VARIABLE FOREVER95_APP_VM_PM16_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME gui.vm_pm16
+        APP "${FOREVER95_APP_VM_PM16_FIXTURE}"
+        LABELS "win32;gui;win16"
+        ALSO_CPU 486
+        EXPECT
+            "APP: entered"
+            "CHECK: pm16_pascal PASS"
+            "CHECK: pm16_register PASS"
+            "CHECK: pm16_cdecl PASS"
+            "CHECK: pm16_nested PASS"
+            "CHECK: pm16_catch PASS"
+            "CHECK: pm16_nulled PASS"
+            "CHECK: pm16_stopped PASS"
+            "CHECK: pm16_restored PASS"
+            "CHECK: space_destroyed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "K32_UNIMPLEMENTED:"
+            "USER_EXCEPTION:"
+            "APP: fault"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     forever95_add_w95t_test(U09TIME
         "5d4546de3095802f63cbc6cfc5ddf29124e999b0165ac82e7e37a3ef06a57be5")
     forever95_add_w95t_test(U01EMPTY

@@ -61,6 +61,18 @@ void cpu_segments_clear(Vm *vm, uint16_t first, uint32_t count);
 /** @brief The descriptor @p selector names now; false for one past the table or without TI. */
 bool cpu_segment_get(const Vm *vm, uint16_t selector, CpuDescriptor *out);
 
+/* The flags guest code may set: the arithmetic ones and DF; never TF, IOPL or AC. */
+#define CPU_RESUME_FLAGS 0x0CD5U
+
+/**
+ * @brief Whether guest code can go on from @p regs: CS loadable code with IP
+ * inside it, SS 16-bit writable data with room below SP for the backend's
+ * resume, and a DS, ES, FS or GS that is no longer loadable made null, as the
+ * kernel nulls one at a return to ring 3 (ADR-267) and Windows' KERNEL a
+ * freed selector. The flags are kept to CPU_RESUME_FLAGS.
+ */
+bool cpu_resume_check(const Vm *vm, GuestRegs *regs);
+
 #ifdef __cplusplus
 }
 #endif

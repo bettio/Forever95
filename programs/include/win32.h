@@ -688,6 +688,7 @@ __declspec(dllimport) HINSTANCE WINAPI ShellExecuteA(HWND hwnd, const char *lpOp
 #define MEM_COMMIT 0x00001000UL
 #define MEM_RESERVE 0x00002000UL
 #define MEM_RELEASE 0x00008000UL
+#define PAGE_NOACCESS 0x01UL
 #define PAGE_READWRITE 0x04UL
 
 /* As big as Windows 95's: what is in it is KERNEL32's. */

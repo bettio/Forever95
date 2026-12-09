@@ -16,6 +16,11 @@
 #define DESCRIPTOR_GRANULAR 0x00800000U
 #define SELECTOR_TABLE 0x0004U
 #define FIRST_INDEX 1U
+#define DESCRIPTOR_BIG 0x00400000U
+#define NULL_SELECTOR_MAX 3U
+/* What the native backend's resume writes below SP: DS, ES, EBX, ECX, EIP and CS. */
+#define RESUME_BELOW_SP 24U
+#define OFFSET_MASK 0xFFFFU
 
 static bool is_taken(const CpuSegments *segments, uint32_t index)
 {
@@ -150,6 +155,48 @@ bool cpu_segment_get(const Vm *vm, uint16_t selector, CpuDescriptor *out)
         return false;
     }
     *out = vm->segments->entries[index];
+
+    return true;
+}
+
+static LdtDescriptor checked_of(const Vm *vm, uint16_t selector)
+{
+    CpuDescriptor descriptor = {0, 0};
+    LdtDescriptor checked;
+
+    (void) cpu_segment_get(vm, selector, &descriptor);
+    checked.low = descriptor.low;
+    checked.high = descriptor.high;
+
+    return checked;
+}
+
+/* A data selector stays when it is null or still loadable, and becomes null otherwise. */
+static uint16_t kept(const Vm *vm, uint16_t selector)
+{
+    if (selector <= NULL_SELECTOR_MAX ||
+        ((selector & SELECTOR_TABLE) != 0 && ldt_data_loadable(checked_of(vm, selector)))) {
+        return selector;
+    }
+
+    return 0;
+}
+
+bool cpu_resume_check(const Vm *vm, GuestRegs *regs)
+{
+    LdtDescriptor stack = checked_of(vm, regs->ss);
+
+    if ((regs->cs & SELECTOR_TABLE) == 0 ||
+        !ldt_code_loadable(checked_of(vm, regs->cs), regs->eip) ||
+        (regs->ss & SELECTOR_TABLE) == 0 || !ldt_stack_loadable(stack) ||
+        (stack.high & DESCRIPTOR_BIG) != 0 || (regs->esp & OFFSET_MASK) < RESUME_BELOW_SP) {
+        return false;
+    }
+    regs->ds = kept(vm, regs->ds);
+    regs->es = kept(vm, regs->es);
+    regs->fs = kept(vm, regs->fs);
+    regs->gs = kept(vm, regs->gs);
+    regs->eflags &= CPU_RESUME_FLAGS;
 
     return true;
 }

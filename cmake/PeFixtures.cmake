@@ -66,7 +66,7 @@ endif()
 function(forever95_build_pe_fixture)
     cmake_parse_arguments(FIXTURE "RELOCATABLE;GUI"
         "NAME;SOURCE;DEF;PROFILE;EXIT_CODE;OUTPUT;OUT_VARIABLE;IMAGE_BASE;EXPORTS;RESOURCES"
-        "LIBRARIES;DEFINES" ${ARGN})
+        "LIBRARIES;DEFINES;SOURCES;INCLUDES" ${ARGN})
 
     # DEFINES lets one source build several variants that differ in a constant.
     set(fixture_defines "")
@@ -92,6 +92,33 @@ function(forever95_build_pe_fixture)
     set(object_file "${fixture_dir}/${FIXTURE_NAME}.o")
     set(fixture_file "${fixture_dir}/${FIXTURE_NAME}.exe")
 
+    # INCLUDES and SOURCES build a fixture around a program's own sources under
+    # test: each source is compiled as the fixture is, to an object of its own,
+    # and the directories' headers are inputs of every object, since the
+    # compiles leave no dependency file.
+    set(fixture_includes "")
+    set(fixture_headers "")
+    foreach(directory IN LISTS FIXTURE_INCLUDES)
+        list(APPEND fixture_includes -I "${directory}")
+        file(GLOB directory_headers CONFIGURE_DEPENDS "${directory}/*.h")
+        list(APPEND fixture_headers ${directory_headers})
+    endforeach()
+    set(extra_objects "")
+    foreach(source IN LISTS FIXTURE_SOURCES)
+        get_filename_component(stem "${source}" NAME_WE)
+        set(extra_object "${fixture_dir}/${FIXTURE_NAME}_${stem}.o")
+        add_custom_command(
+            OUTPUT "${extra_object}"
+            COMMAND "${FOREVER95_FIXTURE_CLANG}" --target=i386-pc-windows-gnu -ffreestanding
+                    -march=i386 -fno-stack-protector -O1
+                    -I "${CMAKE_SOURCE_DIR}/kernel/test" ${fixture_includes} ${fixture_defines}
+                    -c "${source}" -o "${extra_object}"
+            DEPENDS "${source}" ${fixture_headers}
+            COMMENT "Compiling ${stem} for PE fixture ${FIXTURE_NAME}"
+            VERBATIM)
+        list(APPEND extra_objects "${extra_object}")
+    endforeach()
+
     # DEF is optional: a program that calls nothing has nothing to import, and
     # linking it against a library it never uses would put a name in its report
     # that its import table does not contain.
@@ -115,9 +142,9 @@ function(forever95_build_pe_fixture)
         OUTPUT "${object_file}"
         COMMAND "${FOREVER95_FIXTURE_CLANG}" --target=i386-pc-windows-gnu -ffreestanding
                 -march=i386 -fno-stack-protector -O1
-                -I "${CMAKE_SOURCE_DIR}/kernel/test" ${fixture_defines}
+                -I "${CMAKE_SOURCE_DIR}/kernel/test" ${fixture_includes} ${fixture_defines}
                 -c "${source_dir}/${FIXTURE_SOURCE}" -o "${object_file}"
-        DEPENDS "${source_dir}/${FIXTURE_SOURCE}"
+        DEPENDS "${source_dir}/${FIXTURE_SOURCE}" ${fixture_headers}
         COMMENT "Compiling PE fixture ${FIXTURE_NAME}"
         VERBATIM)
 
@@ -180,12 +207,12 @@ function(forever95_build_pe_fixture)
         OUTPUT "${fixture_file}"
         COMMAND "${FOREVER95_FIXTURE_LD}" -m i386pe --subsystem ${subsystem}
                 -e mainCRTStartup --image-base "${FIXTURE_IMAGE_BASE}" ${relocation_options}
-                ${export_options} "${object_file}" ${resource_inputs} ${export_inputs}
-                ${import_libraries} -o "${fixture_file}"
+                ${export_options} "${object_file}" ${extra_objects} ${resource_inputs}
+                ${export_inputs} ${import_libraries} -o "${fixture_file}"
         COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
                 ${verify_arguments}
-        DEPENDS "${object_file}" ${resource_inputs} ${export_inputs} ${import_libraries}
-                "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
+        DEPENDS "${object_file}" ${extra_objects} ${resource_inputs} ${export_inputs}
+                ${import_libraries} "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
         COMMENT "Linking and checking PE fixture ${FIXTURE_NAME}"
         VERBATIM)
 

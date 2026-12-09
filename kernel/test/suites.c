@@ -200,6 +200,7 @@
 #define GUI_MINIMIZE_SUITE "gui.minimize"
 #define GUI_LDT_SUITE "gui.ldt"
 #define GUI_LDT_FAULT_SUITE "gui.ldt_fault"
+#define GUI_VM_PM16_SUITE "gui.vm_pm16"
 #define GUI_EXTRACT_ICON_SUITE "gui.extract_icon"
 #define DLL_SYSTEM_ORDINALS_SUITE "dll.system_ordinals"
 #define USER_SEND_THREADS_SUITE "user.send_threads"
@@ -6310,6 +6311,23 @@ static void run_gui_ldt_fault_checks(const SuiteContext *context)
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
 }
 
+/*
+ * ADR-276: the VM host's native backend, built into the fixture, runs 16-bit
+ * code on the LDT that calls it through entry stubs by each convention, calls
+ * back into 16-bit code from inside an entry, and hands back what it borrowed.
+ */
+static void run_gui_vm_pm16_checks(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"pm16_pascal", APP_PM16_PASCAL},   {"pm16_register", APP_PM16_REGISTER},
+        {"pm16_cdecl", APP_PM16_CDECL},     {"pm16_nested", APP_PM16_NESTED},
+        {"pm16_catch", APP_PM16_CATCH},     {"pm16_nulled", APP_PM16_NULLED},
+        {"pm16_stopped", APP_PM16_STOPPED}, {"pm16_restored", APP_PM16_RESTORED},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+}
+
 static void run_gui_minimize_checks(const SuiteContext *context)
 {
     static const AppCheck minimize_checks[] = {
@@ -12019,6 +12037,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_ldt_checks(context);
     } else if (strcmp(name, GUI_LDT_FAULT_SUITE) == 0) {
         run_gui_ldt_fault_checks(context);
+    } else if (strcmp(name, GUI_VM_PM16_SUITE) == 0) {
+        run_gui_vm_pm16_checks(context);
     } else if (strcmp(name, GUI_EXTRACT_ICON_SUITE) == 0) {
         run_gui_extract_icon_checks(context);
     } else if (strcmp(name, DLL_SYSTEM_ORDINALS_SUITE) == 0) {

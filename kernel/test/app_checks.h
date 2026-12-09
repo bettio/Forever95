@@ -130,6 +130,16 @@
 #define APP_LDTF_FIELD 0x0020
 #define APP_LDTF_GATE 0x0040
 
+/* gui.vm_pm16 (ADR-276): the VM host's native backend, from 16-bit code on the LDT. */
+#define APP_PM16_PASCAL 0x0001
+#define APP_PM16_REGISTER 0x0002
+#define APP_PM16_CDECL 0x0004
+#define APP_PM16_NESTED 0x0008
+#define APP_PM16_CATCH 0x0010
+#define APP_PM16_NULLED 0x0020
+#define APP_PM16_STOPPED 0x0040
+#define APP_PM16_RESTORED 0x0080
+
 /* k32.foreign_library (ADR-269): LoadLibraryA of 16-bit and DOS modules. */
 #define APP_FLIB_NE_LIBRARY 0x0001
 #define APP_FLIB_NE_LIBRARY_DATA 0x0002
