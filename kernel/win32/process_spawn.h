@@ -104,8 +104,21 @@ process_spawn_error_t process_spawn_shown(const BootObjectCatalog *catalog,
  *
  * The boot's CONSOLE.EXE, attached to the console as its viewer; without
  * one, the console has no window (ADR-171).
+ *
+ * @param shown_as The program's start, whose show state the window takes
+ *                 when it gives one, or NULL
  */
-void process_spawn_view(struct Console *console);
+void process_spawn_view(struct Console *console, const STARTUPINFOA *shown_as);
+
+#ifdef CONFIG_GUI
+/**
+ * @brief Give a child just started the window of a console made for it
+ *
+ * Called by its starter once the child is whole, as AllocConsole starts its
+ * view from inside its call (ADR-272).
+ */
+void process_spawn_child_view(Win32Process *child, const STARTUPINFOA *startup);
+#endif
 
 /*
  * A program a drive holds, read whole before its start (ADR-200): its bytes

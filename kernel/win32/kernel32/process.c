@@ -745,6 +745,9 @@ static DWORD start_child(const SpawnArguments *arguments, const Located *located
     primary->reclaimable = true;
     information->dwProcessId = process_id(child);
     information->dwThreadId = primary->tid;
+#ifdef CONFIG_GUI
+    process_spawn_child_view(child, &arguments->startup);
+#endif
 
     return ERROR_SUCCESS;
 }

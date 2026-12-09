@@ -78,6 +78,7 @@ void WinMainCRTStartup(void)
 {
     HANDLE input = CreateFileA("CONIN$", GENERIC_READ | GENERIC_WRITE,
                                FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
+    STARTUPINFOA startup;
     MSG message;
 
     if (input == INVALID_HANDLE_VALUE) {
@@ -92,7 +93,10 @@ void WinMainCRTStartup(void)
     }
     toolbar_create(window, instance);
     menu_extend(window);
-    ShowWindow(window, SW_SHOWNORMAL);
+    /* As its program was started: a console made hidden stays so (Q102RED com_hidden). */
+    GetStartupInfoA(&startup);
+    ShowWindow(window, (startup.dwFlags & STARTF_USESHOWWINDOW) != 0 ? startup.wShowWindow
+                                                                      : SW_SHOWNORMAL);
     UpdateWindow(window);
 
     /* The keys are the console's, given to it before they could become characters. */

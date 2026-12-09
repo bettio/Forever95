@@ -489,7 +489,7 @@ static void start_view_boot(const BootObjectCatalog *catalog, PhysAllocator *all
     execution_context_load_space(process);
 }
 
-void process_spawn_view(Console *console)
+void process_spawn_view(Console *console, const STARTUPINFOA *shown_as)
 {
     const BootObject *program = process_spawn_find_program(CONSOLE_VIEW_PROGRAM_NAME);
     static STARTUPINFOA startup;
@@ -502,6 +502,10 @@ void process_spawn_view(Console *console)
     }
     memset(&startup, 0, sizeof(startup));
     startup.cb = sizeof(startup);
+    if (shown_as != NULL && (shown_as->dwFlags & STARTF_USESHOWWINDOW) != 0) {
+        startup.dwFlags = STARTF_USESHOWWINDOW;
+        startup.wShowWindow = shown_as->wShowWindow;
+    }
 
     /* It takes nothing of the program's: no handles, environment or error mode. */
     ProcessChildRequest request;
@@ -579,6 +583,46 @@ static void give_std_handles(ProcessHandles *handles, const STARTUPINFOA *startu
     }
 }
 
+#ifdef CONFIG_GUI
+/*
+ * A console made for a child is shown as AllocConsole's is, where a window
+ * can be made for it: its standard handles become the console's unless its
+ * starter gave them, and what it writes is mirrored when they did. Its
+ * window is started once the child is whole (ADR-272); a boot without
+ * CONSOLE.EXE leaves every child's console hidden, its handles its own.
+ */
+static void show_own_console(Win32Process *child, const STARTUPINFOA *startup)
+{
+    Console *console = process_console_of(child);
+
+    if (console == NULL || console->owner_pid != process_id(child) ||
+        process_spawn_find_program(CONSOLE_VIEW_PROGRAM_NAME) == NULL) {
+        return;
+    }
+
+    bool took = (startup->dwFlags & STARTF_USESTDHANDLES) == 0;
+
+    if (took) {
+        ProcessHandles *handles = process_handles_of(child);
+
+        give_console_handle(handles, STD_INPUT_HANDLE, console, true);
+        give_console_handle(handles, STD_OUTPUT_HANDLE, console, false);
+        give_console_handle(handles, STD_ERROR_HANDLE, console, false);
+    }
+    console_show(console, took);
+}
+
+void process_spawn_child_view(Win32Process *child, const STARTUPINFOA *startup)
+{
+    Console *console = process_console_of(child);
+
+    if (console != NULL && console->shown && console->view_pid == 0 &&
+        console->owner_pid == process_id(child)) {
+        process_spawn_view(console, startup);
+    }
+}
+#endif
+
 /*
  * The child's space is loaded from its creation on, so the caller's last
  * error, which goes through the thread block at the same address in every
@@ -643,6 +687,9 @@ static process_spawn_error_t build_child(const ProcessChildRequest *request,
         process_reap(child);
         return ProcessSpawnNoMemory;
     }
+#ifdef CONFIG_GUI
+    show_own_console(child, request->startup);
+#endif
 
     process_set_program_made(child);
     process_set_parent(child, parent);

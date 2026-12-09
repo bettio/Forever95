@@ -188,6 +188,7 @@
 #define CONSOLE_SHOWN_INPUT_SUITE "console.shown_input"
 #define CONSOLE_VIEW_SUITE "console.view"
 #define CONSOLE_ORIGIN_WINDOW_SUITE "console.origin_window"
+#define CONSOLE_CHILD_SHOWN_SUITE "console.child_shown"
 #define GUI_KEYBD_WAKE_SUITE "gui.keybd_wake"
 #define GUI_WORK_AREA_SUITE "gui.work_area"
 #define GUI_TASKBAR_SUITE "gui.taskbar"
@@ -6379,6 +6380,21 @@ static void run_console_origin_window_checks(const SuiteContext *context)
     check_view_ended();
 }
 
+/* A console program's console of its own, in a window, as a windowed program starts one. */
+static void run_console_child_shown_checks(const SuiteContext *context)
+{
+    static const AppCheck child_shown_checks[] = {
+        {"child_shown_window", APP_CHILD_SHOWN_WINDOW},
+        {"child_shown_kept", APP_CHILD_SHOWN_KEPT},
+        {"child_shown_hidden", APP_CHILD_SHOWN_HIDDEN},
+        {"child_shown_stack_balance", APP_CHILD_SHOWN_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, child_shown_checks,
+                                  sizeof(child_shown_checks) / sizeof(child_shown_checks[0]));
+    check_view_ended();
+}
+
 /* A windowed program that makes itself a console, as Q57CON does. */
 static void run_console_window_checks(const SuiteContext *context)
 {
@@ -12089,6 +12105,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_console_view_checks(context);
     } else if (strcmp(name, CONSOLE_ORIGIN_WINDOW_SUITE) == 0) {
         run_console_origin_window_checks(context);
+    } else if (strcmp(name, CONSOLE_CHILD_SHOWN_SUITE) == 0) {
+        run_console_child_shown_checks(context);
     } else if (strcmp(name, CONSOLE_WINDOW_SUITE) == 0) {
         run_console_window_checks(context);
     } else if (strcmp(name, CONSOLE_GLYPHS_SUITE) == 0) {

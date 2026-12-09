@@ -16278,6 +16278,43 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # ADR-272: a console program's console of its own, shown in a window of
+    # its own as a windowed program starts one: its standard handles the
+    # console's, what it writes mirrored, unless its starter gave it handles;
+    # hidden when it was started hidden.
+    forever95_build_pe_fixture(
+        NAME app_console_child
+        SOURCE app_console_child.c
+        DEF kernel32_console_child.def
+        LIBRARIES user32_console_child.def
+        PROFILE minimal
+        OUT_VARIABLE console_child_fixture)
+
+    forever95_add_qemu_test(
+        NAME console.child_shown
+        ALSO_CPU 486
+        APP "${console_child_fixture}"
+        CONSOLE_VIEW
+        TIMEOUT 60
+        LABELS "win32;gui;process"
+        EXPECT
+            "TEST_BEGIN: console.child_shown"
+            "APP_STDOUT: child_shown mirrored"
+            "APP_STDOUT: child_shown kept"
+            "CHECK: child_shown_window PASS"
+            "CHECK: child_shown_kept PASS"
+            "CHECK: child_shown_hidden PASS"
+            "CHECK: child_shown_stack_balance PASS"
+            "CHECK: view_ended PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP_STDOUT: child_shown unmirrored"
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # T7: a windowed program that makes itself a console, as Q57CON does. The
     # console's window can be moved and brought to the front from the
     # program, and outlives FreeConsole while the program runs.

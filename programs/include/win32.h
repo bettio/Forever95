@@ -99,6 +99,10 @@ typedef struct
 typedef DWORD(WINAPI *LPTHREAD_START_ROUTINE)(void *lpParameter);
 typedef BOOL(WINAPI *PHANDLER_ROUTINE)(DWORD dwCtrlType);
 
+#define STARTF_USESHOWWINDOW 0x00000001
+#define STARTF_USESTDHANDLES 0x00000100
+
+__declspec(dllimport) void WINAPI GetStartupInfoA(STARTUPINFOA *lpStartupInfo);
 __declspec(dllimport) HANDLE WINAPI GetStdHandle(DWORD nStdHandle);
 __declspec(dllimport) DWORD WINAPI GetLastError(void);
 __declspec(dllimport) BOOL WINAPI CreateProcessA(const char *lpApplicationName, char *lpCommandLine,

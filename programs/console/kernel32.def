@@ -4,6 +4,7 @@ CreateFileA@28
 CloseHandle@4
 ExitProcess@4
 GetModuleHandleA@4
+GetStartupInfoA@4
 GetConsoleTitleA@8
 GetConsoleScreenBufferInfo@8
 GetConsoleCursorInfo@8

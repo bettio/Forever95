@@ -12,9 +12,9 @@
  * it, one of the child's own with CREATE_NEW_CONSOLE, and none with
  * DETACHED_PROCESS until AllocConsole makes it one; none once the program
  * frees its own, and its own again from AllocConsole. Started with "window"
- * after "--", its console has a window, and so has every console made with
- * AllocConsole, as their answers say. Each child reports through its exit
- * code, and the program in its exit status (ADR-029).
+ * after "--", its console has a window, and so has every console made for a
+ * child or with AllocConsole, as their answers say. Each child reports
+ * through its exit code, and the program in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -168,8 +168,7 @@ void mainCRTStartup(void)
     if (run_child(CHILD_ASKS, 0) == (ORIGIN_PARENT | window)) {
         checks |= APP_ORIGIN_SHARED;
     }
-    /* A child's console of its own has no window yet. */
-    if (run_child(CHILD_ASKS, CREATE_NEW_CONSOLE) == ORIGIN_OWN) {
+    if (run_child(CHILD_ASKS, CREATE_NEW_CONSOLE) == (ORIGIN_OWN | window)) {
         checks |= APP_ORIGIN_OWN;
     }
     if (run_child(CHILD_ALLOCATES, DETACHED_PROCESS) ==

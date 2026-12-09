@@ -406,7 +406,7 @@ BOOL WINAPI k32_AllocConsole(void)
      * standard output, as Q57CON's, which kept TSTRUN's file, was not.
      */
     console_show(console, give_std_handles(console));
-    process_spawn_view(console);
+    process_spawn_view(console, NULL);
 
     return TRUE;
 }

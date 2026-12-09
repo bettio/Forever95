@@ -2642,4 +2642,10 @@
 #define APP_ORIGIN_ALLOCATED 0x0020
 #define APP_ORIGIN_STACK_BALANCE 0x0040
 
+/* console.child_shown: a console program's console of its own, in its window (ADR-272). */
+#define APP_CHILD_SHOWN_WINDOW 0x0001
+#define APP_CHILD_SHOWN_KEPT 0x0002
+#define APP_CHILD_SHOWN_HIDDEN 0x0004
+#define APP_CHILD_SHOWN_STACK_BALANCE 0x0008
+
 #endif /* _APP_CHECKS_H_ */
