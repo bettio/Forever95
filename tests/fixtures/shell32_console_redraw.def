@@ -1,0 +1,3 @@
+LIBRARY SHELL32.dll
+EXPORTS
+RegisterShellHook@8 @181 NONAME

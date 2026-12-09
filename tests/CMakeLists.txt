@@ -16394,6 +16394,37 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A console's new title reaches a shell as a window's does: a taskbar's
+    # listener is posted HSHELL_REDRAW for the console's window (Q84HOOK), so
+    # that its button follows the title.
+    forever95_build_pe_fixture(
+        NAME app_console_redraw
+        SOURCE app_console_redraw.c
+        DEF kernel32_console_redraw.def
+        LIBRARIES user32_console_redraw.def shell32_console_redraw.def
+        PROFILE minimal
+        OUT_VARIABLE console_redraw_fixture)
+
+    forever95_add_qemu_test(
+        NAME console.redraw
+        APP "${console_redraw_fixture}"
+        CONSOLE_VIEW
+        TIMEOUT 60
+        LABELS "win32;gui"
+        EXPECT
+            "TEST_BEGIN: console.redraw"
+            "CHECK: console_redraw_told PASS"
+            "CHECK: console_redraw_title PASS"
+            "CHECK: console_redraw_stack_balance PASS"
+            "CHECK: view_ended PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # T7: a windowed program that makes itself a console, as Q57CON does. The
     # console's window can be moved and brought to the front from the
     # program, and outlives FreeConsole while the program runs.

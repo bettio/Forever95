@@ -2653,6 +2653,11 @@
 #define APP_CONSOLE_CLOSE_RUNS_ON 0x0002
 #define APP_CONSOLE_CLOSE_STACK_BALANCE 0x0004
 
+/* console.redraw: a console's new title told to a shell as a window's is (HSHELL_REDRAW). */
+#define APP_CONSOLE_REDRAW_TOLD 0x0001
+#define APP_CONSOLE_REDRAW_TITLE 0x0002
+#define APP_CONSOLE_REDRAW_STACK_BALANCE 0x0004
+
 /* k32.dos_console_parent: DOS programs run in a console program's console (ADR-273). */
 #define APP_DOS_PARENT_COM 0x0001
 #define APP_DOS_PARENT_MZ 0x0002

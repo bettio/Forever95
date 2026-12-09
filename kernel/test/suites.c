@@ -190,6 +190,7 @@
 #define CONSOLE_ORIGIN_WINDOW_SUITE "console.origin_window"
 #define CONSOLE_CHILD_SHOWN_SUITE "console.child_shown"
 #define CONSOLE_CLOSE_SUITE "console.close"
+#define CONSOLE_REDRAW_SUITE "console.redraw"
 #define GUI_DOS_FINISHED_SUITE "gui.dos_finished"
 #define GUI_DOS_REDIRECT_SUITE "gui.dos_redirect"
 #define GUI_KEYBD_WAKE_SUITE "gui.keybd_wake"
@@ -6431,6 +6432,22 @@ static void run_console_close_checks(const SuiteContext *context)
     check_view_ended();
 }
 
+/* A console's new title reaches a shell as a window's does (HSHELL_REDRAW, Q84HOOK). */
+static void run_console_redraw_checks(const SuiteContext *context)
+{
+    static const AppCheck redraw_checks[] = {
+        {"console_redraw_told", APP_CONSOLE_REDRAW_TOLD},
+        {"console_redraw_title", APP_CONSOLE_REDRAW_TITLE},
+        {"console_redraw_stack_balance", APP_CONSOLE_REDRAW_STACK_BALANCE},
+    };
+
+    spawn_shown = true;
+    run_self_checking_application(context, redraw_checks,
+                                  sizeof(redraw_checks) / sizeof(redraw_checks[0]));
+    spawn_shown = false;
+    check_view_ended();
+}
+
 /*
  * ADR-273: a DOS program's own window, from a program with no console: it
  * stays "Finished" once the program has ended, until it is closed.
@@ -12179,6 +12196,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_console_child_shown_checks(context);
     } else if (strcmp(name, CONSOLE_CLOSE_SUITE) == 0) {
         run_console_close_checks(context);
+    } else if (strcmp(name, CONSOLE_REDRAW_SUITE) == 0) {
+        run_console_redraw_checks(context);
     } else if (strcmp(name, GUI_DOS_FINISHED_SUITE) == 0) {
         run_dos_finished_suite(context);
     } else if (strcmp(name, GUI_DOS_REDIRECT_SUITE) == 0) {

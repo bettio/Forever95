@@ -11,7 +11,10 @@
  * told to look, as an uncovered window of another thread is (ADR-077). The
  * view reads the console again when it paints. A new title is stored at
  * once, so that FindWindowA finds it as soon as SetConsoleTitleA returns
- * (PROVISIONAL: Windows 95's window took it "on its own time", Q57CON).
+ * (PROVISIONAL: Windows 95's window took it "on its own time", Q57CON), and
+ * a shell hears of it as of any window's new title (Q84HOOK's HSHELL_REDRAW
+ * at SetWindowTextA), or a taskbar's button would keep the window's first
+ * title (PROVISIONAL: no probe has retitled a console under a shell yet).
  * The other way, each key the view's window retrieves comes back here to
  * become the console's input.
  */
@@ -55,6 +58,9 @@ static void mark_views(uint32_t view_pid, const char *title)
 
         if (window != NULL) {
             user32_queue_changed(window->owner_tid);
+            if (title != NULL && window->visible) {
+                user32_shell_tell_listed(HSHELL_REDRAW, window);
+            }
         }
     }
 }
