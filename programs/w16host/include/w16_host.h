@@ -69,6 +69,18 @@ typedef struct W16Host W16Host;
 /* The programs WinExec started, as the instance it answered stands for each. */
 #define W16_CHILDREN 8U
 
+/* The icons and cursors a task loads from resources (PROVISIONAL: past them each load makes
+ * another). */
+#define W16_ICONS 32U
+
+/* An icon or cursor made from a resource: where the resource lies, and the icon's handle. */
+typedef struct
+{
+    const void *module;
+    uint32_t entry;
+    uint32_t handle;
+} W16LoadedIcon;
+
 typedef enum
 {
     W16ChildWin16,
@@ -215,6 +227,9 @@ struct W16Host
     uint32_t live_entries;
     /* The 16-bit instance a CreateWindow in progress names, for its CREATESTRUCT; 0 for none. */
     uint16_t creating_instance;
+    /* The icons and cursors loaded from the modules' resources, one a resource, as Win16 shares
+     * them. */
+    W16LoadedIcon icons[W16_ICONS];
 };
 
 /* The registries W16HOST.EXE answers with. */

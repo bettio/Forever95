@@ -1,0 +1,4 @@
+=W16RES:icon|loaded=1|same=1|missing=1|system=1|drawn=1
+=W16RES:icon_pixels|corner=00FFFFFF|edge=000000FF|middle=00FF0000|outside=00FFFFFF|destroyed=1|kept=1
+=W16RES:cursor|loaded=1|same=1|system=1|drawn=1|white=00FFFFFF|clear=00000000
+=W16RES:find|found=1|same=40

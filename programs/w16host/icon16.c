@@ -1,0 +1,174 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * USER's icons and cursors (ADR-283), in W16HOST's own Win32 calls. One
+ * from a module's resources is made once, from its group's chosen picture,
+ * by CreateIconIndirect: a one-bit picture as a monochrome icon, its AND
+ * plane over its XOR image; any other as a colour image beside its mask.
+ * Loading it again answers the same handle, as Win16 shares a resource's
+ * icon, and DestroyIcon leaves such an icon alone (PROVISIONAL). With no
+ * instance, an IDI_ or IDC_ number is the system's own.
+ */
+
+#include "w16_icon.h"
+#include "w16_win32.h"
+
+#define RT_CURSOR16 1U
+#define RT_ICON16 3U
+#define RT_GROUP_CURSOR16 12U
+#define RT_GROUP_ICON16 14U
+#define CBM_INIT16 0x04UL
+
+static HICON make(const W16IconPicture *picture, bool cursor)
+{
+    uint8_t planes[W16_ICON_PLANES_MAX];
+    uint8_t info[W16_ICON_INFO_MAX];
+    bool mono = picture->bits == 1U;
+    ICONINFO parts;
+    HICON icon = NULL;
+
+    if (w16_icon_planes(picture, mono, planes, sizeof(planes)) == 0 ||
+        (!mono && w16_icon_info(picture, info, sizeof(info)) == 0)) {
+        return NULL;
+    }
+    parts.fIcon = cursor ? FALSE : TRUE;
+    parts.xHotspot = picture->hot_x;
+    parts.yHotspot = picture->hot_y;
+    parts.hbmMask = CreateBitmap(
+        (int) picture->width, (int) (mono ? picture->height * 2U : picture->height), 1, 1, planes);
+    parts.hbmColor = NULL;
+    if (!mono) {
+        HDC screen = GetDC(NULL);
+
+        parts.hbmColor = CreateDIBitmap(screen, (const BITMAPINFOHEADER *) info, CBM_INIT16,
+                                        picture->dib + picture->info_size,
+                                        (const BITMAPINFO *) info, DIB_RGB_COLORS);
+        (void) ReleaseDC(NULL, screen);
+    }
+    if (parts.hbmMask != NULL && (mono || parts.hbmColor != NULL)) {
+        icon = CreateIconIndirect(&parts);
+    }
+    if (parts.hbmMask != NULL) {
+        (void) DeleteObject(parts.hbmMask);
+    }
+    if (parts.hbmColor != NULL) {
+        (void) DeleteObject(parts.hbmColor);
+    }
+
+    return icon;
+}
+
+/* The icon the group @p name_far names in the module @p instance names, made once. */
+static HICON from_module(W16Host *host, uint16_t instance, uint32_t name_far, bool cursor)
+{
+    W16ResourcePlace place;
+    W16IconPicture picture;
+    uint32_t length = 0;
+    uint16_t id = 0;
+    const uint8_t *group = w16_resource_bytes(
+        host, instance, cursor ? RT_GROUP_CURSOR16 : RT_GROUP_ICON16, name_far, &length, &place);
+    W16LoadedIcon *free_slot = NULL;
+
+    if (group == NULL) {
+        return NULL;
+    }
+    for (uint32_t index = 0; index < W16_ICONS; index++) {
+        W16LoadedIcon *loaded = &host->icons[index];
+
+        if (loaded->handle != 0 && loaded->module == place.module && loaded->entry == place.entry) {
+            return (HICON) (uintptr_t) loaded->handle;
+        }
+        if (loaded->handle == 0 && free_slot == NULL) {
+            free_slot = loaded;
+        }
+    }
+    if (!w16_icon_choose(group, length, cursor, &id)) {
+        return NULL;
+    }
+
+    const uint8_t *resource =
+        w16_resource_bytes(host, instance, cursor ? RT_CURSOR16 : RT_ICON16, id, &length, NULL);
+    HICON icon = resource != NULL && w16_icon_picture(resource, length, cursor, &picture)
+                     ? make(&picture, cursor)
+                     : NULL;
+
+    if (icon != NULL && free_slot != NULL) {
+        free_slot->module = place.module;
+        free_slot->entry = place.entry;
+        free_slot->handle = (uint32_t) (uintptr_t) icon;
+    }
+
+    return icon;
+}
+
+/* LoadIcon and LoadCursor (hInstance, lpName). */
+static cpu_next_t load(W16Host *host, GuestRegs *regs, bool cursor)
+{
+    uint16_t instance = w16_arg16(host, regs, 4);
+    uint32_t name = w16_arg32(host, regs, 0);
+    HICON icon = NULL;
+
+    if (instance != 0) {
+        icon = from_module(host, instance, name, cursor);
+    } else if ((name >> 16) == 0) {
+        const char *number = (const char *) (uintptr_t) name;
+
+        icon = cursor ? LoadCursorA(NULL, number) : LoadIconA(NULL, number);
+    }
+    w16_set_ax(regs, w16_object16(host, W16HandleIcon, (uint32_t) (uintptr_t) icon));
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_LoadIcon(W16Host *host, GuestRegs *regs)
+{
+    return load(host, regs, false);
+}
+
+cpu_next_t u16_LoadCursor(W16Host *host, GuestRegs *regs)
+{
+    return load(host, regs, true);
+}
+
+/* DestroyIcon and DestroyCursor (hIcon): a resource's icon stays, shared. */
+static cpu_next_t destroy(W16Host *host, GuestRegs *regs)
+{
+    uint32_t icon = w16_object32(host, W16HandleIcon, w16_arg16(host, regs, 0));
+
+    for (uint32_t index = 0; index < W16_ICONS; index++) {
+        if (icon != 0 && host->icons[index].handle == icon) {
+            w16_set_ax(regs, 1);
+            return CpuGoOn;
+        }
+    }
+    w16_set_ax(regs, DestroyIcon((HICON) (uintptr_t) icon) ? 1U : 0U);
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_DestroyIcon(W16Host *host, GuestRegs *regs)
+{
+    return destroy(host, regs);
+}
+
+cpu_next_t u16_DestroyCursor(W16Host *host, GuestRegs *regs)
+{
+    return destroy(host, regs);
+}
+
+/* DrawIcon(hDC, x, y, hIcon). */
+cpu_next_t u16_DrawIcon(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, DrawIcon(w16_hdc_arg(host, regs, 6), (int16_t) w16_arg16(host, regs, 4),
+                              (int16_t) w16_arg16(host, regs, 2),
+                              (HICON) (uintptr_t) w16_object32(host, W16HandleIcon,
+                                                               w16_arg16(host, regs, 0)))
+                         ? 1U
+                         : 0U);
+
+    return CpuGoOn;
+}

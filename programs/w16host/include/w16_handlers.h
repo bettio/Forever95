@@ -147,6 +147,11 @@ cpu_next_t u16_PostQuitMessage(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_InSendMessage(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_SetTimer(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_KillTimer(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_DrawIcon(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_LoadCursor(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_LoadIcon(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_DestroyIcon(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_DestroyCursor(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_SelectPalette(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_RealizePalette(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_BeginPaint(W16Host *host, GuestRegs *regs);
@@ -261,6 +266,21 @@ uint32_t w16_child_path(W16Host *host, const W16Child *child, char *out, uint32_
 
 /* Where OpenFile and LoadLibrary find a bare name (file16.c). */
 void w16_search(W16Host *host, const char *name, char *found, uint32_t size);
+
+/* Where a resource lies: its module and its entry, the same for it every time. */
+typedef struct
+{
+    const void *module;
+    uint32_t entry;
+} W16ResourcePlace;
+
+/*
+ * The bytes, in the module's own file, of the resource of @p type_far named
+ * @p name_far (each a far name, or a number with no selector) in the module
+ * @p instance names; NULL when it has none (res16.c).
+ */
+const uint8_t *w16_resource_bytes(W16Host *host, uint16_t instance, uint32_t type_far,
+                                  uint32_t name_far, uint32_t *length_out, W16ResourcePlace *place);
 
 /* The task's libraries (module16.c): -1 when none is the one asked for. */
 int32_t w16_library_named(const W16Host *host, const char *name, uint32_t length);

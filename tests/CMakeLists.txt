@@ -376,6 +376,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/w16host/entry.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_entry.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_user.c"
+        "${CMAKE_SOURCE_DIR}/programs/w16host/iconres.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_res.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/handles16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/widen16.c"
@@ -20206,6 +20207,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(NAME W16TIMER SOURCES timer.c OUT_VARIABLE w16_timer_program)
             forever95_build_ne_fixture(NAME W16GDI SOURCES gdi.c OUT_VARIABLE w16_gdi_program)
             forever95_build_ne_fixture(NAME W16PAINT SOURCES paint.c OUT_VARIABLE w16_paint_program)
+            forever95_build_ne_fixture(
+                NAME W16RES SOURCES res.c res.rc res.icon res.cursor OUT_VARIABLE w16_res_program)
             forever95_build_ne_fixture(NAME W16FMT SOURCES format.c OUT_VARIABLE w16_fmt_program)
             forever95_build_ne_fixture(NAME W16FATAL SOURCES fatal.c OUT_VARIABLE w16_fatal_program)
             forever95_build_ne_fixture(NAME W16FILE SOURCES files16.c OUT_VARIABLE w16_file_program)
@@ -20447,7 +20450,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 EXPECT
                     "APP: entered"
                     "APP_STDOUT: W16STUB:calling"
-                    "DLL_STUB: USER!LOADICON"
+                    "DLL_STUB: USER!OPENCOMM"
                     "RUN: exited"
                     "APP_EXIT: 260"
                     "RUN: done"
@@ -20548,8 +20551,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
 
             # ADR-278, M1: Acrobat Reader 3.01's installer, its 16-bit SETUP.EXE
             # with _SETUP.DLL and its script from C:\\SETUP (local: the files the
-            # survey carved from acrobat3.exe, pinned), runs its whole start and
-            # stops at its first window, G4's first call, naming it.
+            # survey carved from acrobat3.exe, pinned), runs its whole start, its
+            # icons and cursors loaded, and stops at its status dialog, naming it.
             set(acro_carve "${CMAKE_SOURCE_DIR}/local/w16/acro3/carve")
             set(acro_setup_sha256 "8b40dd7bb91ca280e90f9097697b0f93c4c1b732caeec9bb10e7d3a888a3d876")
             set(acro_setup_dll_sha256 "4a727815c5e1a2089782775e3c4e3ae54c5723c2a449326509ec839cfc2b7367")
@@ -20585,7 +20588,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     EXPECT
                         "CHECK: volume_offered PASS"
                         "LOADED: C:\\SETUP\\SETUP.EXE"
-                        "DLL_STUB: USER!LOADICON"
+                        "DLL_STUB: USER!CREATEDIALOGPARAM"
                         "CHECK: w16_started PASS"
                         "CHECK: w16_ended PASS"
                         "CHECK: w16_code PASS"
@@ -20786,6 +20789,27 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16PAINT.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 16"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # A 16-bit program's own icon and cursor from its resources, drawn
+            # and read back by pixel, each load answering one handle; the
+            # system's own by number; FindResource's place, found 40 times.
+            forever95_add_runtime_test(
+                NAME run.w16_res
+                APP "${w16_res_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16RES.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

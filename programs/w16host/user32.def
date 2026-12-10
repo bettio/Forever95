@@ -89,3 +89,8 @@ FillRect@12
 FrameRect@12
 InvertRect@8
 DrawTextA@20
+LoadIconA@8
+LoadCursorA@8
+DrawIcon@16
+DestroyIcon@4
+CreateIconIndirect@4

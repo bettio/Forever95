@@ -151,6 +151,43 @@ def cursor_from_file(path):
     return from_dib(path, dib, (hot_x, hot_y))
 
 
+# Windows' 16 standard colours in palette order, as a 4-bit picture indexes them.
+STANDARD_ORDER = (0x000000, 0x800000, 0x008000, 0x808000, 0x000080, 0x800080, 0x008080,
+                  0xC0C0C0, 0x808080, 0xFF0000, 0x00FF00, 0xFFFF00, 0x0000FF, 0xFF00FF,
+                  0x00FFFF, 0xFFFFFF)
+
+
+def picture_file(picture):
+    """The picture as a file of one picture: an .ico of 4 bits a pixel for an icon, a .cur of
+    one bit for a cursor, its hot spot where a .cur keeps one."""
+    width, height = picture.width, picture.height
+    bits = 1 if picture.mono else 4
+    colours = (0x000000, 0xFFFFFF) if picture.mono else STANDARD_ORDER
+    xor_stride = ((width * bits + 31) // 32) * 4
+    and_stride = ((width + 31) // 32) * 4
+    xor = bytearray(xor_stride * height)
+    mask = bytearray(and_stride * height)
+    for y in range(height):
+        # A DIB is stored bottom row first.
+        row = height - 1 - y
+        for x in range(width):
+            index = picture.xor[y][x] if picture.mono else colours.index(picture.xor[y][x])
+            bit = x * bits
+            xor[row * xor_stride + bit // 8] |= index << (8 - bits - bit % 8)
+            if picture.mask[y][x]:
+                mask[row * and_stride + x // 8] |= 0x80 >> (x % 8)
+    dib = struct.pack("<IiiHHIIiiII", 40, width, height * 2, 1, bits, 0, len(xor) + len(mask),
+                      0, 0, 0, 0)
+    dib += b"".join(struct.pack("<BBBB", c & 0xFF, c >> 8 & 0xFF, c >> 16, 0) for c in colours)
+    dib += bytes(xor) + bytes(mask)
+    if picture.mono:
+        head = struct.pack("<HHHBBBBHHII", 0, 2, 1, width, height, 0, 0, picture.hot[0],
+                           picture.hot[1], len(dib), 22)
+    else:
+        head = struct.pack("<HHHBBBBHHII", 0, 1, 1, width, height, 16, 0, 1, bits, len(dib), 22)
+    return head + dib
+
+
 def plane_bytes(picture, plane):
     stride = (picture.width + 7) // 8
     out = []

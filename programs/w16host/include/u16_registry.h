@@ -62,6 +62,7 @@
     X(81, FILLRECT, W16Pascal, 8, u16_FillRect)                                                    \
     X(82, INVERTRECT, W16Pascal, 6, u16_InvertRect)                                                \
     X(83, FRAMERECT, W16Pascal, 8, u16_FrameRect)                                                  \
+    X(84, DRAWICON, W16Pascal, 8, u16_DrawIcon)                                                    \
     X(85, DRAWTEXT, W16Pascal, 14, u16_DrawText)                                                   \
     X(104, MESSAGEBEEP, W16Pascal, 2, u16_MessageBeep)                                             \
     X(106, GETKEYSTATE, W16Pascal, 2, u16_GetKeyState)                                             \
@@ -81,6 +82,8 @@
     X(134, SETWINDOWWORD, W16Pascal, 6, u16_SetWindowWord)                                         \
     X(135, GETWINDOWLONG, W16Pascal, 4, u16_GetWindowLong)                                         \
     X(136, SETWINDOWLONG, W16Pascal, 8, u16_SetWindowLong)                                         \
+    X(173, LOADCURSOR, W16Pascal, 6, u16_LoadCursor)                                               \
+    X(174, LOADICON, W16Pascal, 6, u16_LoadIcon)                                                   \
     X(176, LOADSTRING, W16Pascal, 10, u16_LoadString)                                              \
     X(179, GETSYSTEMMETRICS, W16Pascal, 2, u16_GetSystemMetrics)                                   \
     X(180, GETSYSCOLOR, W16Pascal, 2, u16_GetSysColor)                                             \
@@ -107,6 +110,8 @@
     X(437, ANSIUPPERBUFF, W16Pascal, 6, u16_AnsiUpperBuff)                                         \
     X(438, ANSILOWERBUFF, W16Pascal, 6, u16_AnsiLowerBuff)                                         \
     X(452, CREATEWINDOWEX, W16Pascal, 34, u16_CreateWindowEx)                                      \
+    X(457, DESTROYICON, W16Pascal, 2, u16_DestroyIcon)                                             \
+    X(458, DESTROYCURSOR, W16Pascal, 2, u16_DestroyCursor)                                         \
     X(471, LSTRCMPI, W16Pascal, 8, u16_lstrcmpi)                                                   \
     X(472, ANSINEXT, W16Pascal, 4, u16_AnsiNext)                                                   \
     X(473, ANSIPREV, W16Pascal, 8, u16_AnsiPrev)

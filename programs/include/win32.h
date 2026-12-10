@@ -532,6 +532,19 @@ __declspec(dllimport) BOOL WINAPI SetForegroundWindow(HWND hWnd);
 __declspec(dllimport) BOOL WINAPI IsIconic(HWND hWnd);
 __declspec(dllimport) DWORD WINAPI GetClassLongA(HWND hWnd, int nIndex);
 __declspec(dllimport) BOOL WINAPI DestroyIcon(HICON hIcon);
+__declspec(dllimport) BOOL WINAPI DestroyCursor(HCURSOR hCursor);
+__declspec(dllimport) BOOL WINAPI DrawIcon(HDC hDC, int X, int Y, HICON hIcon);
+
+typedef struct
+{
+    BOOL fIcon;
+    DWORD xHotspot;
+    DWORD yHotspot;
+    HGDIOBJ hbmMask;
+    HGDIOBJ hbmColor;
+} ICONINFO;
+
+__declspec(dllimport) HICON WINAPI CreateIconIndirect(const ICONINFO *piconinfo);
 __declspec(dllimport) UINT WINAPI ExtractIconExA(const char *lpszFile, int nIconIndex,
                                                  HICON *phiconLarge, HICON *phiconSmall,
                                                  UINT nIcons);

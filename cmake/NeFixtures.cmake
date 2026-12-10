@@ -78,6 +78,7 @@ function(forever95_build_ne_fixture)
         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/make_ne_fixture.py"
                 "@${arguments_file}" --out "${output}" --objdir "${directory}/${NE_NAME}.obj"
         DEPENDS ${sources} ${NE_DEPENDS} "${kit}/kit.h" "${CMAKE_SOURCE_DIR}/tools/make_ne_fixture.py"
+                "${CMAKE_SOURCE_DIR}/tools/icon_gen.py"
                 "${arguments_file}"
         COMMENT "Building the 16-bit module ${NE_NAME}"
         VERBATIM)

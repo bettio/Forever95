@@ -11,6 +11,7 @@
 #include "segments.h"
 #include "vmhost_fake.h"
 #include "w16_handlers.h"
+#include "w16_icon.h"
 #include "w16_ne.h"
 #include "w16_ne_image.h"
 
@@ -132,7 +133,111 @@ static void test_find_resource(void)
     host_expect_u32("and has no size", call(segment, k16_SizeofResource, bad_words, 2), 0);
 }
 
+static void put_group_entry(uint8_t *at, uint32_t width, uint32_t height, uint32_t colors,
+                            uint32_t bits, uint16_t id)
+{
+    at[0] = (uint8_t) width;
+    at[1] = (uint8_t) height;
+    at[2] = (uint8_t) colors;
+    at[3] = 0;
+    at[4] = 1;
+    at[5] = 0;
+    at[6] = (uint8_t) bits;
+    at[7] = 0;
+    memset(at + 8, 0, 4);
+    at[12] = (uint8_t) id;
+    at[13] = (uint8_t) (id >> 8);
+}
+
+/* A group's picture: 32 a side over any other size, then the most bits a pixel. */
+static void test_icon_choice(void)
+{
+    uint8_t group[6 + 4 * 14] = {0, 0, 1, 0, 4, 0};
+    uint16_t id = 0;
+
+    put_group_entry(group + 6, 16, 16, 0, 8, 1);
+    put_group_entry(group + 20, 32, 32, 2, 1, 2);
+    put_group_entry(group + 34, 32, 32, 16, 0, 3);
+    put_group_entry(group + 48, 48, 48, 0, 8, 4);
+    host_expect("a group has a picture", w16_icon_choose(group, sizeof(group), false, &id));
+    host_expect_u32("the 16-colour 32x32 one, its bits from its colours", id, 3);
+    group[4] = 2;
+    host_expect("two entries", w16_icon_choose(group, sizeof(group), false, &id));
+    host_expect_u32("a 32x32 one over a deeper 16x16", id, 2);
+    group[4] = 1;
+    host_expect("one entry", w16_icon_choose(group, sizeof(group), false, &id));
+    host_expect_u32("the first when none is 32x32", id, 1);
+    group[4] = 0;
+    host_expect("an empty group has none", !w16_icon_choose(group, sizeof(group), false, &id));
+
+    uint8_t cursors[6 + 2 * 14] = {0, 0, 2, 0, 2, 0};
+
+    /* A cursor's entry: its sides as words, the height twice the picture's. */
+    memset(cursors + 6, 0, 28);
+    cursors[6] = 16;
+    cursors[8] = 32;
+    cursors[12] = 1;
+    cursors[18] = 7;
+    cursors[20] = 32;
+    cursors[22] = 64;
+    cursors[26] = 1;
+    cursors[32] = 8;
+    host_expect("a cursor group", w16_icon_choose(cursors, sizeof(cursors), true, &id));
+    host_expect_u32("its 32x32 picture, read from words", id, 8);
+}
+
+/*
+ * A one-bit 16x2 cursor: its planes come out top row first, a word a row,
+ * the AND plane over the XOR image, and its hot spot is the resource's.
+ */
+static void test_icon_planes(void)
+{
+    uint8_t resource[4 + 40 + 8 + 2 * 4 + 2 * 4];
+    uint8_t planes[16];
+    W16IconPicture picture;
+
+    memset(resource, 0, sizeof(resource));
+    resource[0] = 3;
+    resource[2] = 1;
+    resource[4] = 40;
+    resource[8] = 16;
+    resource[12] = 4;
+    resource[16] = 1;
+    resource[18] = 1;
+    resource[4 + 40 + 4] = 0xFF;
+    resource[4 + 40 + 5] = 0xFF;
+    resource[4 + 40 + 6] = 0xFF;
+    /* The XOR image: bottom row 0x80 0x01, top row 0x40 0x02. */
+    resource[52] = 0x80;
+    resource[53] = 0x01;
+    resource[56] = 0x40;
+    resource[57] = 0x02;
+    /* The AND plane: bottom row 0x0F 0xF0, top row 0xF0 0x0F. */
+    resource[60] = 0x0F;
+    resource[61] = 0xF0;
+    resource[64] = 0xF0;
+    resource[65] = 0x0F;
+    host_expect("a cursor's picture", w16_icon_picture(resource, sizeof(resource), true, &picture));
+    host_expect_u32("16 wide", picture.width, 16);
+    host_expect_u32("2 high, half its DIB", picture.height, 2);
+    host_expect_u32("its hot spot's x", picture.hot_x, 3);
+    host_expect_u32("its hot spot's y", picture.hot_y, 1);
+    host_expect_u32("four rows of a word", w16_icon_planes(&picture, true, planes, sizeof(planes)),
+                    8);
+
+    const uint8_t expected[] = {0xF0, 0x0F, 0x0F, 0xF0, 0x40, 0x02, 0x80, 0x01};
+
+    host_expect("AND top row first, then XOR top row first",
+                memcmp(planes, expected, sizeof(expected)) == 0);
+    host_expect_u32("too small a buffer takes nothing", w16_icon_planes(&picture, true, planes, 7),
+                    0);
+    host_expect("a picture cut short is refused",
+                !w16_icon_picture(resource, sizeof(resource) - 1, true, &picture));
+}
+
 void test_w16_res(void)
 {
     test_find_resource();
+    test_icon_choice();
+    test_icon_planes();
 }
