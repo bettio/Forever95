@@ -23,6 +23,7 @@
 #include "cpu.h"
 #include "dos.h"
 #include "w16_global.h"
+#include "w16_handles.h"
 #include "w16_library.h"
 #include "w16_load.h"
 #include "w16_modules.h"
@@ -148,6 +149,9 @@ typedef struct
      * returns but in the host's tests. */
     void (*exit)(void *context, uint32_t code);
     void (*fault)(void *context, uint32_t vector);
+    /* Whether a window lives; and the window of any process whose low word is @p low. */
+    bool (*is_window)(void *context, uint32_t hwnd);
+    bool (*find_window)(void *context, uint16_t low, uint32_t *hwnd_out);
 } W16Os;
 
 /*
@@ -189,6 +193,8 @@ struct W16Host
     /* MakeProcInstance's code block, 0 until its first instance, and its thunks in use. */
     uint16_t thunk_block;
     uint32_t thunks_used[W16_THUNKS / 32U];
+    /* The windows, DCs, menus and icons 16-bit code holds, by their low words. */
+    W16Handles handles;
 };
 
 /* The registries W16HOST.EXE answers with. */

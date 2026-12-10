@@ -9,3 +9,6 @@ RegisterWindowMessageA@4
 SendMessageA@16
 PostMessageA@16
 MessageBoxA@16
+IsWindow@4
+EnumWindows@8
+EnumChildWindows@12

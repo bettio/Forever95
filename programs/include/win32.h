@@ -517,6 +517,8 @@ __declspec(dllimport) BOOL WINAPI DestroyWindow(HWND hWnd);
 __declspec(dllimport) UINT WINAPI SetTimer(HWND hWnd, UINT nIDEvent, UINT uElapse,
                                            void *lpTimerFunc);
 __declspec(dllimport) BOOL WINAPI EnumWindows(WNDENUMPROC lpEnumFunc, LPARAM lParam);
+__declspec(dllimport) BOOL WINAPI EnumChildWindows(HWND hWndParent, WNDENUMPROC lpEnumFunc,
+                                                  LPARAM lParam);
 __declspec(dllimport) HWND WINAPI GetWindow(HWND hWnd, UINT uCmd);
 __declspec(dllimport) BOOL WINAPI IsWindow(HWND hWnd);
 __declspec(dllimport) BOOL WINAPI IsWindowVisible(HWND hWnd);

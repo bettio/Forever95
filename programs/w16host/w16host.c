@@ -509,6 +509,54 @@ static void os_fault(void *context, uint32_t vector)
     RaiseException(exception_of(vector), EXCEPTION_NONCONTINUABLE, 0, 0);
 }
 
+static bool os_is_window(void *context, uint32_t hwnd)
+{
+    (void) context;
+
+    return IsWindow((HWND) (uintptr_t) hwnd) != FALSE;
+}
+
+typedef struct
+{
+    uint16_t low;
+    HWND found;
+} WindowSearch;
+
+static BOOL WINAPI search_window(HWND hwnd, LPARAM lparam)
+{
+    WindowSearch *search = (WindowSearch *) lparam;
+
+    if (((uintptr_t) hwnd & 0xFFFFU) == search->low) {
+        search->found = hwnd;
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+static BOOL WINAPI search_top_window(HWND hwnd, LPARAM lparam)
+{
+    WindowSearch *search = (WindowSearch *) lparam;
+
+    if (search_window(hwnd, lparam)) {
+        EnumChildWindows(hwnd, search_window, lparam);
+    }
+
+    return search->found == NULL;
+}
+
+/* Every process's windows, the top-level ones and all their descendants. */
+static bool os_find_window(void *context, uint16_t low, uint32_t *hwnd_out)
+{
+    WindowSearch search = {low, NULL};
+
+    (void) context;
+    EnumWindows(search_top_window, (LPARAM) &search);
+    *hwnd_out = (uint32_t) (uintptr_t) search.found;
+
+    return search.found != NULL;
+}
+
 static const W16Os w16_os = {
     .stub = dos_os_stub,
     .free_memory = free_memory,
@@ -535,6 +583,8 @@ static const W16Os w16_os = {
     .message_box = os_message_box,
     .exit = os_exit,
     .fault = os_fault,
+    .is_window = os_is_window,
+    .find_window = os_find_window,
 };
 
 /* INT 2Fh's functions Windows 95 answers a 16-bit program itself. */

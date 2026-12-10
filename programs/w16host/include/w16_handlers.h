@@ -143,6 +143,22 @@ void w16_search(W16Host *host, const char *name, char *found, uint32_t size);
 /* The task's libraries (module16.c): -1 when none is the one asked for. */
 int32_t w16_library_named(const W16Host *host, const char *name, uint32_t length);
 int32_t w16_library_of(const W16Host *host, uint16_t handle);
+
+/** @brief A window's low word for 16-bit code, remembered so that it widens back. */
+uint16_t w16_window16(W16Host *host, uint32_t hwnd);
+
+/**
+ * @brief The window 16-bit code's @p low names: the value last seen for it
+ * while that window lives, else any process's window found with that low
+ * word, else @p low as it is.
+ */
+uint32_t w16_window32(W16Host *host, uint16_t low);
+
+/** @brief A DC's, a menu's or an icon's low word for 16-bit code, remembered. */
+uint16_t w16_object16(W16Host *host, w16_handle_t kind, uint32_t full);
+
+/** @brief The DC, menu or icon @p low names: the value last seen for it, else @p low. */
+uint32_t w16_object32(W16Host *host, w16_handle_t kind, uint16_t low);
 uint16_t w16_library_instance(const W16Library *library);
 bool w16_library_load(W16Host *host, const char *name, uint32_t length, const W16Imports *imports,
                       uint32_t *index_out, uint16_t *error_out);
