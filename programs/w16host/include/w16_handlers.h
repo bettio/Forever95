@@ -144,6 +144,25 @@ void w16_search(W16Host *host, const char *name, char *found, uint32_t size);
 int32_t w16_library_named(const W16Host *host, const char *name, uint32_t length);
 int32_t w16_library_of(const W16Host *host, uint16_t handle);
 
+/**
+ * @brief The 32-bit procedure USER32 is to call for 16-bit procedure @p far16
+ * of @p kind: its thunk, made once; a THUNK entry's own 32-bit procedure.
+ */
+uint32_t w16_proc32(W16Host *host, uint32_t far16, w16_proc_t kind);
+
+/**
+ * @brief The 16-bit procedure 16-bit code is to call for 32-bit procedure @p
+ * proc32: its THUNK entry, made once; a thunk's own 16-bit procedure.
+ */
+uint32_t w16_proc16(W16Host *host, uint32_t proc32);
+
+/** @brief A 32-bit thunk's call: its 16-bit procedure called on the task's stack. */
+uint32_t w16_proc_call(W16Host *host, uint32_t slot, uint32_t hwnd, uint32_t message,
+                       uint32_t wparam, uint32_t lparam);
+
+/** @brief The THUNK block's entry @p index, called from 16-bit code. */
+cpu_next_t w16_thunk_entry(W16Host *host, uint16_t index, GuestRegs *regs);
+
 /** @brief A window's low word for 16-bit code, remembered so that it widens back. */
 uint16_t w16_window16(W16Host *host, uint32_t hwnd);
 

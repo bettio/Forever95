@@ -122,6 +122,14 @@ cpu_next_t w16_entry(Vm *vm, uint32_t index, GuestRegs *regs)
     const W16Built *built =
         module < W16ModuleCount ? w16_built(host, (w16_module_t) module, ordinal) : NULL;
 
+    if (module == W16_ENTRY_THUNKS) {
+        host->live_entries++;
+
+        cpu_next_t thunked = w16_thunk_entry(host, ordinal, regs);
+
+        host->live_entries--;
+        return thunked;
+    }
     if (built == NULL) {
         char name[STUB_NAME_SIZE];
 
@@ -132,8 +140,11 @@ cpu_next_t w16_entry(Vm *vm, uint32_t index, GuestRegs *regs)
         return w16_end(host, W16_EXIT_UNBUILT);
     }
 
+    host->live_entries++;
+
     cpu_next_t next = built->handler(host, regs);
 
+    host->live_entries--;
     if (next != CpuGoOn || built->kind == W16Register) {
         return next;
     }

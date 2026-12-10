@@ -12,3 +12,5 @@ MessageBoxA@16
 IsWindow@4
 EnumWindows@8
 EnumChildWindows@12
+CallWindowProcA@20
+DefWindowProcA@16

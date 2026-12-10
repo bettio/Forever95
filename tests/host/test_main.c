@@ -146,6 +146,7 @@ static const Suite suites[] = {
     {"w16_user", test_w16_user},
     {"w16_res", test_w16_res},
     {"w16_handles", test_w16_handles},
+    {"w16_proc", test_w16_proc},
 };
 /* clang-format on */
 

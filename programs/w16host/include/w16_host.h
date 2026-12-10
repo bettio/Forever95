@@ -27,6 +27,7 @@
 #include "w16_library.h"
 #include "w16_load.h"
 #include "w16_modules.h"
+#include "w16_proc.h"
 #include "w16_task.h"
 
 #ifdef __cplusplus
@@ -152,6 +153,14 @@ typedef struct
     /* Whether a window lives; and the window of any process whose low word is @p low. */
     bool (*is_window)(void *context, uint32_t hwnd);
     bool (*find_window)(void *context, uint16_t low, uint32_t *hwnd_out);
+    /* The 32-bit thunk of 16-bit procedure @p slot; and the slot a 32-bit address is a thunk of. */
+    uint32_t (*proc32)(void *context, uint32_t slot);
+    bool (*proc32_slot)(void *context, uint32_t address, uint32_t *slot_out);
+    /* A 32-bit procedure called, as CallWindowProcA calls it; and DefWindowProcA's answer. */
+    uint32_t (*call_proc)(void *context, uint32_t proc, uint32_t hwnd, uint32_t message,
+                          uint32_t wparam, uint32_t lparam);
+    uint32_t (*default_proc)(void *context, uint32_t hwnd, uint32_t message, uint32_t wparam,
+                             uint32_t lparam);
 } W16Os;
 
 /*
@@ -195,6 +204,12 @@ struct W16Host
     uint32_t thunks_used[W16_THUNKS / 32U];
     /* The windows, DCs, menus and icons 16-bit code holds, by their low words. */
     W16Handles handles;
+    /* Procedures across widths: the 16-bit ones USER32 calls through thunks, the 32-bit ones
+     * 16-bit code calls through the THUNK block's entries, and the entries in progress. */
+    W16Proc32 procs32[W16_PROCS32];
+    uint32_t procs16[W16_PROCS16];
+    CpuEntries thunk_entries;
+    uint32_t live_entries;
 };
 
 /* The registries W16HOST.EXE answers with. */

@@ -749,6 +749,7 @@ __declspec(dllimport) HINSTANCE WINAPI ShellExecuteA(HWND hwnd, const char *lpOp
 #define MEM_RELEASE 0x00008000UL
 #define PAGE_NOACCESS 0x01UL
 #define PAGE_READWRITE 0x04UL
+#define PAGE_EXECUTE_READWRITE 0x40UL
 
 /* As big as Windows 95's: what is in it is KERNEL32's. */
 typedef struct

@@ -169,7 +169,10 @@ static BOOL make_entries(void)
         host.registries[module] = &w16_registries[module];
     }
 
-    return TRUE;
+    return cpu_entries_make(&vm, W16_ENTRY_INDEX(W16_ENTRY_THUNKS, 0), W16_PROCS16,
+                            &host.thunk_entries)
+               ? TRUE
+               : FALSE;
 }
 
 /*
@@ -509,6 +512,119 @@ static void os_fault(void *context, uint32_t vector)
     RaiseException(exception_of(vector), EXCEPTION_NONCONTINUABLE, 0, 0);
 }
 
+/*
+ * The 32-bit thunks of 16-bit procedures (ADR-282): one page of this
+ * process's code, made at the first thunk asked for, sixteen bytes a slot,
+ * "mov eax, slot; jmp common", then common, which hands the slot and a
+ * WNDPROC's four arguments to the personality and returns as a WNDPROC
+ * returns, "ret 16". USER32 calls procedures by their 32-bit addresses, so
+ * this is the one i386 code the host makes outside the backend.
+ */
+#define PROC32_STUB 16U
+#define PROC32_PAGE ((W16_PROCS32 + 2U) * PROC32_STUB)
+
+static uint8_t *proc32_page;
+
+static uint32_t proc32_called(uint32_t slot, uint32_t hwnd, uint32_t message, uint32_t wparam,
+                              uint32_t lparam)
+{
+    return w16_proc_call(&host, slot, hwnd, message, wparam, lparam);
+}
+
+static void put_bytes(uint8_t *out, const uint8_t *bytes, uint32_t count)
+{
+    for (uint32_t at = 0; at < count; at++) {
+        out[at] = bytes[at];
+    }
+}
+
+static void put_dword(uint8_t *out, uint32_t value)
+{
+    for (uint32_t at = 0; at < 4U; at++) {
+        out[at] = (uint8_t) (value >> (8U * at));
+    }
+}
+
+static bool make_proc32_page(void)
+{
+    static const uint8_t common_head[] = {
+        0xFF, 0x74, 0x24, 0x10, /* push dword [esp+16]: lParam */
+        0xFF, 0x74, 0x24, 0x10, /* wParam */
+        0xFF, 0x74, 0x24, 0x10, /* the message */
+        0xFF, 0x74, 0x24, 0x10, /* the window */
+        0x50,                   /* push eax: the slot */
+        0xB8,                   /* mov eax, proc32_called */
+    };
+    static const uint8_t common_tail[] = {
+        0xFF, 0xD0,       /* call eax */
+        0x83, 0xC4, 0x14, /* add esp, 20 */
+        0xC2, 0x10, 0x00, /* ret 16 */
+    };
+    uint8_t *page = VirtualAlloc(0, PROC32_PAGE, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+
+    if (page == NULL) {
+        return false;
+    }
+
+    uint8_t *common = page + W16_PROCS32 * PROC32_STUB;
+
+    put_bytes(common, common_head, sizeof(common_head));
+    put_dword(common + sizeof(common_head), (uint32_t) (uintptr_t) proc32_called);
+    put_bytes(common + sizeof(common_head) + 4U, common_tail, sizeof(common_tail));
+    for (uint32_t slot = 0; slot < W16_PROCS32; slot++) {
+        uint8_t *stub = page + slot * PROC32_STUB;
+
+        stub[0] = 0xB8; /* mov eax, slot */
+        put_dword(stub + 1, slot);
+        stub[5] = 0xE9; /* jmp common */
+        put_dword(stub + 6, (uint32_t) (common - (stub + 10)));
+    }
+    proc32_page = page;
+
+    return true;
+}
+
+static uint32_t os_proc32(void *context, uint32_t slot)
+{
+    (void) context;
+    if (proc32_page == NULL && !make_proc32_page()) {
+        return 0;
+    }
+
+    return (uint32_t) (uintptr_t) (proc32_page + slot * PROC32_STUB);
+}
+
+static bool os_proc32_slot(void *context, uint32_t address, uint32_t *slot_out)
+{
+    uint32_t base = (uint32_t) (uintptr_t) proc32_page;
+
+    (void) context;
+    if (proc32_page == NULL || address < base || address - base >= W16_PROCS32 * PROC32_STUB ||
+        (address - base) % PROC32_STUB != 0) {
+        return false;
+    }
+    *slot_out = (address - base) / PROC32_STUB;
+
+    return true;
+}
+
+static uint32_t os_call_proc(void *context, uint32_t proc, uint32_t hwnd, uint32_t message,
+                             uint32_t wparam, uint32_t lparam)
+{
+    (void) context;
+
+    return (uint32_t) CallWindowProcA((WNDPROC) (uintptr_t) proc, (HWND) (uintptr_t) hwnd, message,
+                                      wparam, (LPARAM) lparam);
+}
+
+static uint32_t os_default_proc(void *context, uint32_t hwnd, uint32_t message, uint32_t wparam,
+                                uint32_t lparam)
+{
+    (void) context;
+
+    return (uint32_t) DefWindowProcA((HWND) (uintptr_t) hwnd, message, wparam, (LPARAM) lparam);
+}
+
 static bool os_is_window(void *context, uint32_t hwnd)
 {
     (void) context;
@@ -585,6 +701,10 @@ static const W16Os w16_os = {
     .fault = os_fault,
     .is_window = os_is_window,
     .find_window = os_find_window,
+    .proc32 = os_proc32,
+    .proc32_slot = os_proc32_slot,
+    .call_proc = os_call_proc,
+    .default_proc = os_default_proc,
 };
 
 /* INT 2Fh's functions Windows 95 answers a 16-bit program itself. */
