@@ -318,6 +318,7 @@
 #define VM86_RUN_SUITE "vm86.run"
 #define VM86_FLAGS_SUITE "vm86.flags"
 #define GUI_FOREIGN_NE_SUITE "gui.foreign_ne"
+#define GUI_W16_RUN_SUITE "gui.w16_run"
 #define K32_DISK_PROGRAMS_SUITE "k32.disk_programs"
 #define FS_UNMOUNTED_SUITE "fs.unmounted"
 #define FS_REMOUNT_SUITE "fs.remount"
@@ -4258,6 +4259,20 @@ static void run_dos_files_suite(const SuiteContext *context)
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
 }
+
+#ifdef CONFIG_GUI
+/* ADR-278: a 16-bit Windows program from C: in W16HOST.EXE, its lines on the boot's output. */
+static void run_w16_run_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"w16_started", APP_W16_RUN_STARTED},
+        {"w16_ended", APP_W16_RUN_ENDED},
+        {"w16_code", APP_W16_RUN_CODE},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+}
+#endif
 
 /* ADR-277: a DOS program's directories, searches and clock on C:. */
 static void run_dos_dirs_suite(const SuiteContext *context)
@@ -12019,6 +12034,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_vm86_flags_suite(context);
     } else if (strcmp(name, GUI_FOREIGN_NE_SUITE) == 0) {
         run_foreign_ne_suite(context);
+#ifdef CONFIG_GUI
+    } else if (strcmp(name, GUI_W16_RUN_SUITE) == 0) {
+        run_w16_run_suite(context);
+#endif
     } else if (strcmp(name, K32_DISK_PROGRAMS_SUITE) == 0) {
         run_disk_programs_suite(context);
     } else if (strcmp(name, FS_IDE_FALLBACK_SUITE) == 0) {

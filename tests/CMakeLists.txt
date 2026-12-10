@@ -20128,6 +20128,58 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16GMEM SOURCES gmem.c limits.asm OUT_VARIABLE w16_gmem_program)
             forever95_build_ne_fixture(
                 NAME W16LMEM SOURCES lmem.c lheap.asm OUT_VARIABLE w16_lmem_program)
+            forever95_build_ne_fixture(NAME W16DOS SOURCES dosfns.c OUT_VARIABLE w16_dos_program)
+
+            # ADR-278: the w16 disk, the hosts in C:\WINDOWS\SYSTEM and the 16-bit
+            # test programs in C:\W16 with their data, run from there by the
+            # runner (gui.w16_run), which takes their command, directory and
+            # code from STDIN.TXT.
+            set(w16_disk_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/w16.txt")
+            file(CONFIGURE OUTPUT "${w16_disk_manifest}"
+                CONTENT "dir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\W16HOST.EXE ${FOREVER95_W16HOST_PROGRAM}\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\ndir W16\nfile W16\\W16DOS.EXE ${w16_dos_program}\ndir W16\\DATA\nfile W16\\DATA\\EXIST.TXT ${CMAKE_CURRENT_SOURCE_DIR}/w16/data/EXIST.TXT\nfile W16\\DATA\\T.INI ${CMAKE_CURRENT_SOURCE_DIR}/w16/data/T.INI\ndir W16\\OUT\n"
+                @ONLY)
+            forever95_build_disk(
+                NAME w16
+                MANIFEST "${w16_disk_manifest}"
+                FILES "${FOREVER95_W16HOST_PROGRAM}" "${FOREVER95_DOSHOST_PROGRAM}"
+                      "${w16_dos_program}" "${CMAKE_CURRENT_SOURCE_DIR}/w16/data/EXIST.TXT"
+                      "${CMAKE_CURRENT_SOURCE_DIR}/w16/data/T.INI"
+                OUT_VARIABLE FOREVER95_DISK_W16)
+            forever95_build_pe_fixture(
+                NAME app_w16_run
+                SOURCE app_w16_run.c
+                DEF kernel32_w16_run.def
+                PROFILE minimal
+                OUT_VARIABLE FOREVER95_APP_W16_RUN_FIXTURE)
+
+            # W1's Q101DOS from C:\W16, by DOS3Call and by a raw INT 21h, which
+            # answer alike: drive, directory, transfer area, a search, a
+            # temporary file, space, version, CON, a file read.
+            forever95_add_qemu_test(
+                NAME gui.w16_dos
+                SUITE gui.w16_run
+                ALSO_CPU 486
+                APP "${FOREVER95_APP_W16_RUN_FIXTURE}"
+                SYSTEM c_drive
+                LIBRARIES "${FOREVER95_DISK_W16}"
+                INPUT "${CMAKE_CURRENT_SOURCE_DIR}/w16/run/dos.txt"
+                LABELS "component;win32;process;gui;win16"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16DOS.txt"
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\WINDOWS\\SYSTEM\\W16HOST.EXE"
+                    "LOADED: C:\\W16\\W16DOS.EXE"
+                    "CHECK: w16_started PASS"
+                    "CHECK: w16_ended PASS"
+                    "CHECK: w16_code PASS"
+                    "CHECK: space_destroyed PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
 
             # The kit itself: InitTask, WaitEvent and InitApp, a line through
             # DOS3Call's 40h, and 16 through its 4Ch.
