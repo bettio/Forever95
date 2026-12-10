@@ -218,3 +218,19 @@ cpu_next_t u16_RealizePalette(W16Host *host, GuestRegs *regs)
 
     return CpuGoOn;
 }
+
+/* GetPaletteEntries(hpal, wStartIndex, wNumEntries, lppe): with no buffer, their count. */
+cpu_next_t g16_GetPaletteEntries(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    UINT count = w16_arg16(host, regs, 4);
+    void *entries = far != 0 ? (void *) flat_at(host, far, 4U * count, true) : NULL;
+
+    w16_set_ax(regs,
+               far == 0 || entries != NULL
+                   ? (uint16_t) GetPaletteEntries((HANDLE) (uintptr_t) w16_arg16(host, regs, 8),
+                                                  w16_arg16(host, regs, 6), count, entries)
+                   : 0U);
+
+    return CpuGoOn;
+}

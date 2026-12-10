@@ -260,3 +260,145 @@ cpu_next_t g16_GetTextFace(W16Host *host, GuestRegs *regs)
 
     return CpuGoOn;
 }
+
+/* PatBlt(hdc, x, y, cx, cy, dwRop). */
+cpu_next_t g16_PatBlt(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs,
+               PatBlt(w16_hdc_arg(host, regs, 12), int_at(host, regs, 10), int_at(host, regs, 8),
+                      int_at(host, regs, 6), int_at(host, regs, 4), w16_arg32(host, regs, 0))
+                   ? 1U
+                   : 0U);
+
+    return CpuGoOn;
+}
+
+/* StretchBlt(hdcDest, x, y, cx, cy, hdcSrc, xSrc, ySrc, cxSrc, cySrc, dwRop). */
+cpu_next_t g16_StretchBlt(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(
+        regs, StretchBlt(w16_hdc_arg(host, regs, 22), int_at(host, regs, 20),
+                         int_at(host, regs, 18), int_at(host, regs, 16), int_at(host, regs, 14),
+                         w16_hdc_arg(host, regs, 12), int_at(host, regs, 10), int_at(host, regs, 8),
+                         int_at(host, regs, 6), int_at(host, regs, 4), w16_arg32(host, regs, 0))
+                  ? 1U
+                  : 0U);
+
+    return CpuGoOn;
+}
+
+/* Rectangle and Ellipse (hdc, nLeftRect, nTopRect, nRightRect, nBottomRect). */
+static cpu_next_t shape(W16Host *host, GuestRegs *regs, bool ellipse)
+{
+    HDC dc = w16_hdc_arg(host, regs, 8);
+    int left = int_at(host, regs, 6);
+    int top = int_at(host, regs, 4);
+    int right = int_at(host, regs, 2);
+    int bottom = int_at(host, regs, 0);
+
+    w16_set_ax(regs, (ellipse ? Ellipse(dc, left, top, right, bottom)
+                              : Rectangle(dc, left, top, right, bottom))
+                         ? 1U
+                         : 0U);
+
+    return CpuGoOn;
+}
+
+cpu_next_t g16_Rectangle(W16Host *host, GuestRegs *regs)
+{
+    return shape(host, regs, false);
+}
+
+cpu_next_t g16_Ellipse(W16Host *host, GuestRegs *regs)
+{
+    return shape(host, regs, true);
+}
+
+/* RoundRect(hdc, nLeftRect, nTopRect, nRightRect, nBottomRect, nWidth, nHeight). */
+cpu_next_t g16_RoundRect(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, RoundRect(w16_hdc_arg(host, regs, 12), int_at(host, regs, 10),
+                               int_at(host, regs, 8), int_at(host, regs, 6), int_at(host, regs, 4),
+                               int_at(host, regs, 2), int_at(host, regs, 0))
+                         ? 1U
+                         : 0U);
+
+    return CpuGoOn;
+}
+
+/* The most points Polygon and Polyline widen at once (PROVISIONAL: more are refused). */
+#define POINTS16_MAX 512U
+
+/* Polygon and Polyline (hdc, lpPoints, nCount): POINT16s widened. */
+static cpu_next_t points(W16Host *host, GuestRegs *regs, bool polygon)
+{
+    static POINT widened[POINTS16_MAX];
+    int count = int_at(host, regs, 0);
+    uint32_t far = w16_arg32(host, regs, 2);
+    const uint8_t *words = count > 0 && (uint32_t) count <= POINTS16_MAX
+                               ? cpu_host_at(host->vm, (uint16_t) (far >> 16),
+                                             far & DOS_OFFSET_MASK, (uint32_t) count * 4U, false)
+                               : NULL;
+    HDC dc = w16_hdc_arg(host, regs, 6);
+
+    if (words == NULL) {
+        w16_set_ax(regs, 0);
+        return CpuGoOn;
+    }
+    for (int i = 0; i < count; i++) {
+        widened[i].x = word_at(words + 4 * i);
+        widened[i].y = word_at(words + 4 * i + 2);
+    }
+    w16_set_ax(regs,
+               (polygon ? Polygon(dc, widened, count) : Polyline(dc, widened, count)) ? 1U : 0U);
+
+    return CpuGoOn;
+}
+
+cpu_next_t g16_Polygon(W16Host *host, GuestRegs *regs)
+{
+    return points(host, regs, true);
+}
+
+cpu_next_t g16_Polyline(W16Host *host, GuestRegs *regs)
+{
+    return points(host, regs, false);
+}
+
+/* SetROP2, SetStretchBltMode and SetTextAlign (hdc, value): the value before. */
+cpu_next_t g16_SetROP2(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, (uint16_t) SetROP2(w16_hdc_arg(host, regs, 2), int_at(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+cpu_next_t g16_SetStretchBltMode(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs,
+               (uint16_t) SetStretchBltMode(w16_hdc_arg(host, regs, 2), int_at(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+cpu_next_t g16_SetTextAlign(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, (uint16_t) SetTextAlign(w16_hdc_arg(host, regs, 2), w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+cpu_next_t g16_GetTextAlign(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, (uint16_t) GetTextAlign(w16_hdc_arg(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* GetNearestColor(hdc, crColor). */
+cpu_next_t g16_GetNearestColor(W16Host *host, GuestRegs *regs)
+{
+    w16_set_dx_ax(regs, GetNearestColor(w16_hdc_arg(host, regs, 4), w16_arg32(host, regs, 0)));
+
+    return CpuGoOn;
+}

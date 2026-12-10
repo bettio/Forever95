@@ -360,3 +360,203 @@ cpu_next_t g16_GetDeviceCaps(W16Host *host, GuestRegs *regs)
 
     return CpuGoOn;
 }
+
+/* SetMapMode(hdc, fnMapMode): the mode before; GetMapMode(hdc). */
+cpu_next_t g16_SetMapMode(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, (uint16_t) SetMapMode(w16_hdc_arg(host, regs, 2),
+                                           (int16_t) w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+cpu_next_t g16_GetMapMode(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, (uint16_t) GetMapMode(w16_hdc_arg(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* GetClipBox(hdc, lprc): the clip's kind, its box a RECT16. */
+cpu_next_t g16_GetClipBox(W16Host *host, GuestRegs *regs)
+{
+    RECT rect = {0, 0, 0, 0};
+    int kind = GetClipBox(w16_hdc_arg(host, regs, 4), &rect);
+
+    w16_write_rect(host, w16_arg32(host, regs, 0), &rect);
+    w16_set_ax(regs, (uint16_t) kind);
+
+    return CpuGoOn;
+}
+
+/* IntersectClipRect and ExcludeClipRect (hdc, nLeft, nTop, nRight, nBottom): the clip's kind. */
+static cpu_next_t clip_rect(W16Host *host, GuestRegs *regs, bool exclude)
+{
+    HDC dc = w16_hdc_arg(host, regs, 8);
+    int left = (int16_t) w16_arg16(host, regs, 6);
+    int top = (int16_t) w16_arg16(host, regs, 4);
+    int right = (int16_t) w16_arg16(host, regs, 2);
+    int bottom = (int16_t) w16_arg16(host, regs, 0);
+
+    w16_set_ax(regs, (uint16_t) (exclude ? ExcludeClipRect(dc, left, top, right, bottom)
+                                         : IntersectClipRect(dc, left, top, right, bottom)));
+
+    return CpuGoOn;
+}
+
+cpu_next_t g16_IntersectClipRect(W16Host *host, GuestRegs *regs)
+{
+    return clip_rect(host, regs, false);
+}
+
+cpu_next_t g16_ExcludeClipRect(W16Host *host, GuestRegs *regs)
+{
+    return clip_rect(host, regs, true);
+}
+
+/* RectVisible(hdc, lprc) and PtVisible(hdc, x, y). */
+cpu_next_t g16_RectVisible(W16Host *host, GuestRegs *regs)
+{
+    RECT rect;
+
+    return answer_bool(regs, w16_read_rect(host, w16_arg32(host, regs, 0), &rect) &&
+                                 RectVisible(w16_hdc_arg(host, regs, 4), &rect));
+}
+
+cpu_next_t g16_PtVisible(W16Host *host, GuestRegs *regs)
+{
+    return answer_bool(regs,
+                       PtVisible(w16_hdc_arg(host, regs, 4), (int16_t) w16_arg16(host, regs, 2),
+                                 (int16_t) w16_arg16(host, regs, 0)));
+}
+
+/* CreateCompatibleBitmap(hdc, nWidth, nHeight). */
+cpu_next_t g16_CreateCompatibleBitmap(W16Host *host, GuestRegs *regs)
+{
+    return answer_object(regs, CreateCompatibleBitmap(w16_hdc_arg(host, regs, 4),
+                                                      (int16_t) w16_arg16(host, regs, 2),
+                                                      (int16_t) w16_arg16(host, regs, 0)));
+}
+
+/*
+ * CreateFont(nHeight, nWidth, nEscapement, nOrientation, fnWeight, fdwItalic,
+ * fdwUnderline, fdwStrikeOut, fdwCharSet, fdwOutputPrecision,
+ * fdwClipPrecision, fdwQuality, fdwPitchAndFamily, lpszFace): the eight
+ * bytes each pushed as a word.
+ */
+cpu_next_t g16_CreateFont(W16Host *host, GuestRegs *regs)
+{
+    LOGFONTA font;
+    uint32_t far = w16_arg32(host, regs, 0);
+    uint32_t length = 0;
+    const char *face =
+        far != 0 ? cpu_string_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, &length)
+                 : NULL;
+    uint32_t at = 0;
+
+    font.lfHeight = (int16_t) w16_arg16(host, regs, 28);
+    font.lfWidth = (int16_t) w16_arg16(host, regs, 26);
+    font.lfEscapement = (int16_t) w16_arg16(host, regs, 24);
+    font.lfOrientation = (int16_t) w16_arg16(host, regs, 22);
+    font.lfWeight = (int16_t) w16_arg16(host, regs, 20);
+    font.lfItalic = (BYTE) w16_arg16(host, regs, 18);
+    font.lfUnderline = (BYTE) w16_arg16(host, regs, 16);
+    font.lfStrikeOut = (BYTE) w16_arg16(host, regs, 14);
+    font.lfCharSet = (BYTE) w16_arg16(host, regs, 12);
+    font.lfOutPrecision = (BYTE) w16_arg16(host, regs, 10);
+    font.lfClipPrecision = (BYTE) w16_arg16(host, regs, 8);
+    font.lfQuality = (BYTE) w16_arg16(host, regs, 6);
+    font.lfPitchAndFamily = (BYTE) w16_arg16(host, regs, 4);
+    for (; face != NULL && face[at] != '\0' && at + 1U < LF_FACESIZE; at++) {
+        font.lfFaceName[at] = face[at];
+    }
+    font.lfFaceName[at] = '\0';
+
+    return answer_object(regs, CreateFontIndirectA(&font));
+}
+
+cpu_next_t g16_CreatePatternBrush(W16Host *host, GuestRegs *regs)
+{
+    return answer_object(regs, CreatePatternBrush(object_at(host, regs, 0)));
+}
+
+/* CreateHatchBrush(fnStyle, clrref). */
+cpu_next_t g16_CreateHatchBrush(W16Host *host, GuestRegs *regs)
+{
+    return answer_object(
+        regs, CreateHatchBrush((int16_t) w16_arg16(host, regs, 4), w16_arg32(host, regs, 0)));
+}
+
+#define BS_SOLID16 0U
+#define BS_NULL16 1U
+#define BS_HATCHED16 2U
+#define BS_PATTERN16 3U
+#define NULL_BRUSH16 5
+
+/*
+ * CreateBrushIndirect(lplb): LOGBRUSH16 made by the call its style names,
+ * as GDI32 has no CreateBrushIndirect of ours to take it whole.
+ */
+cpu_next_t g16_CreateBrushIndirect(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    uint8_t brush16[LOGBRUSH16_BYTES];
+    HGDIOBJ brush = NULL;
+
+    if (cpu_read(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, brush16,
+                 sizeof(brush16))) {
+        uint32_t style = (uint16_t) word_at(brush16);
+        uint32_t color = (uint32_t) (uint16_t) word_at(brush16 + 2) |
+                         (uint32_t) (uint16_t) word_at(brush16 + 4) << 16;
+        uint32_t hatch = (uint16_t) word_at(brush16 + 6);
+
+        switch (style) {
+        case BS_SOLID16:
+            brush = CreateSolidBrush(color);
+            break;
+        case BS_NULL16:
+            brush = GetStockObject(NULL_BRUSH16);
+            break;
+        case BS_HATCHED16:
+            brush = CreateHatchBrush((int) hatch, color);
+            break;
+        case BS_PATTERN16:
+            brush = CreatePatternBrush((HGDIOBJ) (uintptr_t) hatch);
+            break;
+        default:
+            break;
+        }
+    }
+
+    return answer_object(regs, brush);
+}
+
+/* CreatePenIndirect(lplgpn): LOGPEN16 made by CreatePen, likewise. */
+cpu_next_t g16_CreatePenIndirect(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    uint8_t pen16[LOGPEN16_BYTES];
+
+    if (!cpu_read(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, pen16, sizeof(pen16))) {
+        w16_set_ax(regs, 0);
+        return CpuGoOn;
+    }
+
+    return answer_object(regs, CreatePen(word_at(pen16), word_at(pen16 + 2),
+                                         (uint32_t) (uint16_t) word_at(pen16 + 6) |
+                                             (uint32_t) (uint16_t) word_at(pen16 + 8) << 16));
+}
+
+/*
+ * MulDiv(nNumber, nNumerator, nDenominator), GDI's in Win16: rounded as
+ * KERNEL32's, cut to a word (PROVISIONAL: Win16's answer for an overflow
+ * or a 0 denominator is unmeasured).
+ */
+cpu_next_t g16_MulDiv(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, (uint16_t) MulDiv((int16_t) w16_arg16(host, regs, 4),
+                                       (int16_t) w16_arg16(host, regs, 2),
+                                       (int16_t) w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}

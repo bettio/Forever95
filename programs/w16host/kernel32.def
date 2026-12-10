@@ -59,3 +59,8 @@ GetModuleHandleA@4
 GetCurrentProcessId@0
 IsBadReadPtr@8
 IsBadWritePtr@8
+GlobalAddAtomA@4
+GlobalDeleteAtom@4
+GlobalFindAtomA@4
+GlobalGetAtomNameA@12
+MulDiv@12

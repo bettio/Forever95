@@ -1,0 +1,476 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * USER's calls the corpus of 16-bit programs makes most that map onto
+ * USER32's own (ADR-283): global atoms, which Win16 keeps in USER; the
+ * cursor's place, properties, scroll bars, carets, the system menu and
+ * menus made item by item, and the places and update regions of windows.
+ * A property's value is a 16-bit handle and is kept as one.
+ */
+
+#include "w16_win32.h"
+
+#include "dos_calls.h"
+
+#define POINT16_BYTES 4U
+#define MF_BITMAP16 0x0004U
+#define MF_POPUP16 0x0010U
+#define MF_OWNERDRAW16 0x0100U
+
+static void put16(uint8_t *at, uint32_t value)
+{
+    at[0] = (uint8_t) value;
+    at[1] = (uint8_t) (value >> 8);
+}
+
+/* A name or an atom (no selector); NULL for a far NULL or a bad pointer. */
+static const char *name_at(W16Host *host, uint32_t far)
+{
+    uint32_t length = 0;
+
+    if (far == 0) {
+        return NULL;
+    }
+    if ((far >> 16) == 0) {
+        return (const char *) (uintptr_t) (far & DOS_OFFSET_MASK);
+    }
+
+    return cpu_string_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, &length);
+}
+
+static cpu_next_t answer_word(GuestRegs *regs, uint32_t value)
+{
+    w16_set_ax(regs, (uint16_t) value);
+
+    return CpuGoOn;
+}
+
+static cpu_next_t answer_window(W16Host *host, GuestRegs *regs, HWND hwnd)
+{
+    return answer_word(regs, w16_window16(host, (uint32_t) (uintptr_t) hwnd));
+}
+
+static cpu_next_t answer_menu(W16Host *host, GuestRegs *regs, HMENU menu)
+{
+    return answer_word(regs, w16_object16(host, W16HandleMenu, (uint32_t) (uintptr_t) menu));
+}
+
+static HMENU menu_arg(W16Host *host, GuestRegs *regs, uint32_t at)
+{
+    return (HMENU) (uintptr_t) w16_object32(host, W16HandleMenu, w16_arg16(host, regs, at));
+}
+
+/* WinHelp(hWnd, lpHelpFile, wCommand, dwData): our help is a box saying there is none. */
+cpu_next_t u16_WinHelp(W16Host *host, GuestRegs *regs)
+{
+    return answer_word(regs, WinHelpA(w16_hwnd_arg(host, regs, 10),
+                                      name_at(host, w16_arg32(host, regs, 6)),
+                                      w16_arg16(host, regs, 4), w16_arg32(host, regs, 0))
+                                 ? 1U
+                                 : 0U);
+}
+
+cpu_next_t u16_GlobalAddAtom(W16Host *host, GuestRegs *regs)
+{
+    return answer_word(regs, GlobalAddAtomA(name_at(host, w16_arg32(host, regs, 0))));
+}
+
+cpu_next_t u16_GlobalFindAtom(W16Host *host, GuestRegs *regs)
+{
+    return answer_word(regs, GlobalFindAtomA(name_at(host, w16_arg32(host, regs, 0))));
+}
+
+cpu_next_t u16_GlobalDeleteAtom(W16Host *host, GuestRegs *regs)
+{
+    return answer_word(regs, GlobalDeleteAtom(w16_arg16(host, regs, 0)));
+}
+
+/* GlobalGetAtomName(nAtom, lpBuffer, nSize). */
+cpu_next_t u16_GlobalGetAtomName(W16Host *host, GuestRegs *regs)
+{
+    int size = (int16_t) w16_arg16(host, regs, 0);
+    uint32_t far = w16_arg32(host, regs, 2);
+    char *out = size > 0 ? cpu_host_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK,
+                                       (uint32_t) size, true)
+                         : NULL;
+
+    return answer_word(regs,
+                       out != NULL ? GlobalGetAtomNameA(w16_arg16(host, regs, 6), out, size) : 0U);
+}
+
+/* GetCursorPos(lpPoint): a POINT16. */
+cpu_next_t u16_GetCursorPos(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    uint8_t point16[POINT16_BYTES];
+    POINT point = {0, 0};
+
+    if (GetCursorPos(&point)) {
+        put16(point16 + 0, (uint32_t) point.x);
+        put16(point16 + 2, (uint32_t) point.y);
+        (void) cpu_write(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, point16,
+                         sizeof(point16));
+    }
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_SetCursorPos(W16Host *host, GuestRegs *regs)
+{
+    (void) SetCursorPos((int16_t) w16_arg16(host, regs, 2), (int16_t) w16_arg16(host, regs, 0));
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_GetSystemMenu(W16Host *host, GuestRegs *regs)
+{
+    return answer_menu(host, regs,
+                       GetSystemMenu(w16_hwnd_arg(host, regs, 2), w16_arg16(host, regs, 0)));
+}
+
+/* SetScrollPos(hWnd, nBar, nPos, bRedraw): the place before. */
+cpu_next_t u16_SetScrollPos(W16Host *host, GuestRegs *regs)
+{
+    return answer_word(regs, (uint32_t) SetScrollPos(
+                                 w16_hwnd_arg(host, regs, 6), (int16_t) w16_arg16(host, regs, 4),
+                                 (int16_t) w16_arg16(host, regs, 2), w16_arg16(host, regs, 0)));
+}
+
+cpu_next_t u16_GetScrollPos(W16Host *host, GuestRegs *regs)
+{
+    return answer_word(regs, (uint32_t) GetScrollPos(w16_hwnd_arg(host, regs, 2),
+                                                     (int16_t) w16_arg16(host, regs, 0)));
+}
+
+/* SetScrollRange(hWnd, nBar, nMinPos, nMaxPos, bRedraw). */
+cpu_next_t u16_SetScrollRange(W16Host *host, GuestRegs *regs)
+{
+    (void) SetScrollRange(w16_hwnd_arg(host, regs, 8), (int16_t) w16_arg16(host, regs, 6),
+                          (int16_t) w16_arg16(host, regs, 4), (int16_t) w16_arg16(host, regs, 2),
+                          w16_arg16(host, regs, 0));
+
+    return CpuGoOn;
+}
+
+/* GetScrollRange(hWnd, nBar, lpMinPos, lpMaxPos): two words. */
+cpu_next_t u16_GetScrollRange(W16Host *host, GuestRegs *regs)
+{
+    uint32_t max_far = w16_arg32(host, regs, 0);
+    uint32_t min_far = w16_arg32(host, regs, 4);
+    int low = 0;
+    int high = 0;
+    uint8_t word[2];
+
+    (void) GetScrollRange(w16_hwnd_arg(host, regs, 10), (int16_t) w16_arg16(host, regs, 8), &low,
+                          &high);
+    put16(word, (uint32_t) low);
+    (void) cpu_write(host->vm, (uint16_t) (min_far >> 16), min_far & DOS_OFFSET_MASK, word, 2);
+    put16(word, (uint32_t) high);
+    (void) cpu_write(host->vm, (uint16_t) (max_far >> 16), max_far & DOS_OFFSET_MASK, word, 2);
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_ShowScrollBar(W16Host *host, GuestRegs *regs)
+{
+    (void) ShowScrollBar(w16_hwnd_arg(host, regs, 4), (int16_t) w16_arg16(host, regs, 2),
+                         w16_arg16(host, regs, 0));
+
+    return CpuGoOn;
+}
+
+/* DrawFocusRect(hDC, lprc). */
+cpu_next_t u16_DrawFocusRect(W16Host *host, GuestRegs *regs)
+{
+    RECT rect;
+
+    if (w16_read_rect(host, w16_arg32(host, regs, 0), &rect)) {
+        (void) DrawFocusRect(w16_hdc_arg(host, regs, 4), &rect);
+    }
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_GetLastActivePopup(W16Host *host, GuestRegs *regs)
+{
+    return answer_window(host, regs, GetLastActivePopup(w16_hwnd_arg(host, regs, 0)));
+}
+
+/* UnregisterClass(lpClassName, hInstance): a class registered under the host's instance. */
+cpu_next_t u16_UnregisterClass(W16Host *host, GuestRegs *regs)
+{
+    const char *name = name_at(host, w16_arg32(host, regs, 2));
+
+    return answer_word(regs,
+                       name != NULL && UnregisterClassA(name, GetModuleHandleA(NULL)) ? 1U : 0U);
+}
+
+/* GetProp(hWnd, lpString): the 16-bit handle kept. */
+cpu_next_t u16_GetProp(W16Host *host, GuestRegs *regs)
+{
+    return answer_word(regs,
+                       (uint32_t) (uintptr_t) GetPropA(w16_hwnd_arg(host, regs, 4),
+                                                       name_at(host, w16_arg32(host, regs, 0))));
+}
+
+/* SetProp(hWnd, lpString, hData). */
+cpu_next_t u16_SetProp(W16Host *host, GuestRegs *regs)
+{
+    return answer_word(regs, SetPropA(w16_hwnd_arg(host, regs, 6),
+                                      name_at(host, w16_arg32(host, regs, 2)),
+                                      (HANDLE) (uintptr_t) w16_arg16(host, regs, 0))
+                                 ? 1U
+                                 : 0U);
+}
+
+cpu_next_t u16_RemoveProp(W16Host *host, GuestRegs *regs)
+{
+    return answer_word(regs,
+                       (uint32_t) (uintptr_t) RemovePropA(w16_hwnd_arg(host, regs, 4),
+                                                          name_at(host, w16_arg32(host, regs, 0))));
+}
+
+cpu_next_t u16_WaitMessage(W16Host *host, GuestRegs *regs)
+{
+    (void) host;
+    (void) regs;
+    (void) WaitMessage();
+
+    return CpuGoOn;
+}
+
+/* AdjustWindowRect(lprc, dwStyle, bMenu) and AdjustWindowRectEx(..., dwExStyle). */
+static cpu_next_t adjust(W16Host *host, GuestRegs *regs, bool ex)
+{
+    uint32_t base = ex ? 4U : 0U;
+    uint32_t far = w16_arg32(host, regs, base + 6U);
+    RECT rect;
+
+    if (w16_read_rect(host, far, &rect) &&
+        AdjustWindowRectEx(&rect, w16_arg32(host, regs, base + 2U), w16_arg16(host, regs, base),
+                           ex ? w16_arg32(host, regs, 0) : 0)) {
+        w16_write_rect(host, far, &rect);
+    }
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_AdjustWindowRect(W16Host *host, GuestRegs *regs)
+{
+    return adjust(host, regs, false);
+}
+
+cpu_next_t u16_AdjustWindowRectEx(W16Host *host, GuestRegs *regs)
+{
+    return adjust(host, regs, true);
+}
+
+/* GetNextWindow(hWnd, wFlag): GW_HWNDNEXT or GW_HWNDPREV. */
+cpu_next_t u16_GetNextWindow(W16Host *host, GuestRegs *regs)
+{
+    return answer_window(host, regs,
+                         GetWindow(w16_hwnd_arg(host, regs, 2), w16_arg16(host, regs, 0)));
+}
+
+/* ScrollWindow(hWnd, XAmount, YAmount, lpRect, lpClipRect): each rectangle may be NULL. */
+cpu_next_t u16_ScrollWindow(W16Host *host, GuestRegs *regs)
+{
+    uint32_t scroll_far = w16_arg32(host, regs, 4);
+    uint32_t clip_far = w16_arg32(host, regs, 0);
+    RECT scroll;
+    RECT clip;
+
+    if ((scroll_far == 0 || w16_read_rect(host, scroll_far, &scroll)) &&
+        (clip_far == 0 || w16_read_rect(host, clip_far, &clip))) {
+        (void) ScrollWindow(w16_hwnd_arg(host, regs, 12), (int16_t) w16_arg16(host, regs, 10),
+                            (int16_t) w16_arg16(host, regs, 8), scroll_far != 0 ? &scroll : NULL,
+                            clip_far != 0 ? &clip : NULL);
+    }
+
+    return CpuGoOn;
+}
+
+/* CreateCaret(hWnd, hBitmap, nWidth, nHeight): a bitmap of 0 or 1 says black or grey. */
+cpu_next_t u16_CreateCaret(W16Host *host, GuestRegs *regs)
+{
+    (void) CreateCaret(w16_hwnd_arg(host, regs, 6), (HGDIOBJ) (uintptr_t) w16_arg16(host, regs, 4),
+                       (int16_t) w16_arg16(host, regs, 2), (int16_t) w16_arg16(host, regs, 0));
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_DestroyCaret(W16Host *host, GuestRegs *regs)
+{
+    (void) host;
+    (void) regs;
+    (void) DestroyCaret();
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_SetCaretPos(W16Host *host, GuestRegs *regs)
+{
+    (void) SetCaretPos((int16_t) w16_arg16(host, regs, 2), (int16_t) w16_arg16(host, regs, 0));
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_HideCaret(W16Host *host, GuestRegs *regs)
+{
+    (void) HideCaret(w16_hwnd_arg(host, regs, 0));
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_ShowCaret(W16Host *host, GuestRegs *regs)
+{
+    (void) ShowCaret(w16_hwnd_arg(host, regs, 0));
+
+    return CpuGoOn;
+}
+
+/*
+ * A menu item's id and its new item, by its flags: a popup's id is its
+ * menu, widened; a bitmap's item is a 16-bit handle; an owner-drawn one's
+ * data; anything else a string.
+ */
+static void item_of(W16Host *host, uint32_t flags, uint32_t id16, uint32_t item16, UINT *id_out,
+                    const char **item_out)
+{
+    *id_out = (flags & MF_POPUP16) != 0 ? w16_object32(host, W16HandleMenu, (uint16_t) id16) : id16;
+    if ((flags & MF_BITMAP16) != 0) {
+        *item_out = (const char *) (uintptr_t) (item16 & DOS_OFFSET_MASK);
+    } else if ((flags & MF_OWNERDRAW16) != 0) {
+        *item_out = (const char *) (uintptr_t) item16;
+    } else {
+        *item_out = name_at(host, item16);
+    }
+}
+
+/* AppendMenu(hMenu, uFlags, uIDNewItem, lpNewItem). */
+cpu_next_t u16_AppendMenu(W16Host *host, GuestRegs *regs)
+{
+    uint32_t flags = w16_arg16(host, regs, 6);
+    UINT id;
+    const char *item;
+
+    item_of(host, flags, w16_arg16(host, regs, 4), w16_arg32(host, regs, 0), &id, &item);
+
+    return answer_word(regs, AppendMenuA(menu_arg(host, regs, 8), flags, id, item) ? 1U : 0U);
+}
+
+/* InsertMenu and ModifyMenu (hMenu, uPosition, uFlags, uIDNewItem, lpNewItem). */
+static cpu_next_t change_menu(W16Host *host, GuestRegs *regs, bool modify)
+{
+    HMENU menu = menu_arg(host, regs, 10);
+    UINT position = w16_arg16(host, regs, 8);
+    uint32_t flags = w16_arg16(host, regs, 6);
+    UINT id;
+    const char *item;
+
+    item_of(host, flags, w16_arg16(host, regs, 4), w16_arg32(host, regs, 0), &id, &item);
+
+    return answer_word(regs, (modify ? ModifyMenuA(menu, position, flags, id, item)
+                                     : InsertMenuA(menu, position, flags, id, item))
+                                 ? 1U
+                                 : 0U);
+}
+
+cpu_next_t u16_InsertMenu(W16Host *host, GuestRegs *regs)
+{
+    return change_menu(host, regs, false);
+}
+
+cpu_next_t u16_ModifyMenu(W16Host *host, GuestRegs *regs)
+{
+    return change_menu(host, regs, true);
+}
+
+/* DeleteMenu and RemoveMenu (hMenu, uPosition, uFlags). */
+cpu_next_t u16_DeleteMenu(W16Host *host, GuestRegs *regs)
+{
+    return answer_word(regs, DeleteMenu(menu_arg(host, regs, 4), w16_arg16(host, regs, 2),
+                                        w16_arg16(host, regs, 0))
+                                 ? 1U
+                                 : 0U);
+}
+
+cpu_next_t u16_RemoveMenu(W16Host *host, GuestRegs *regs)
+{
+    return answer_word(regs, RemoveMenu(menu_arg(host, regs, 4), w16_arg16(host, regs, 2),
+                                        w16_arg16(host, regs, 0))
+                                 ? 1U
+                                 : 0U);
+}
+
+cpu_next_t u16_CreateMenu(W16Host *host, GuestRegs *regs)
+{
+    return answer_menu(host, regs, CreateMenu());
+}
+
+cpu_next_t u16_CreatePopupMenu(W16Host *host, GuestRegs *regs)
+{
+    return answer_menu(host, regs, CreatePopupMenu());
+}
+
+/* SetMessageQueue(cMsg): a thread's queue holds what it holds; always room. */
+cpu_next_t u16_SetMessageQueue(W16Host *host, GuestRegs *regs)
+{
+    (void) host;
+
+    return answer_word(regs, 1);
+}
+
+cpu_next_t u16_GetMenuCheckMarkDimensions(W16Host *host, GuestRegs *regs)
+{
+    (void) host;
+    w16_set_dx_ax(regs, (uint32_t) GetMenuCheckMarkDimensions());
+
+    return CpuGoOn;
+}
+
+/* InvalidateRgn(hWnd, hRgn, bErase) and ValidateRgn(hWnd, hRgn): a region crosses as its word. */
+cpu_next_t u16_InvalidateRgn(W16Host *host, GuestRegs *regs)
+{
+    (void) InvalidateRgn(w16_hwnd_arg(host, regs, 4),
+                         (HGDIOBJ) (uintptr_t) w16_arg16(host, regs, 2), w16_arg16(host, regs, 0));
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_ValidateRgn(W16Host *host, GuestRegs *regs)
+{
+    (void) ValidateRgn(w16_hwnd_arg(host, regs, 2), (HGDIOBJ) (uintptr_t) w16_arg16(host, regs, 0));
+
+    return CpuGoOn;
+}
+
+/* RedrawWindow(hWnd, lprcUpdate, hrgnUpdate, flags). */
+cpu_next_t u16_RedrawWindow(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 4);
+    RECT rect;
+
+    if (far != 0 && !w16_read_rect(host, far, &rect)) {
+        return answer_word(regs, 0);
+    }
+
+    return answer_word(regs, RedrawWindow(w16_hwnd_arg(host, regs, 8), far != 0 ? &rect : NULL,
+                                          (HGDIOBJ) (uintptr_t) w16_arg16(host, regs, 2),
+                                          w16_arg16(host, regs, 0))
+                                 ? 1U
+                                 : 0U);
+}
+
+/* ChildWindowFromPoint(hWndParent, pt): a POINT by value, x in its low word. */
+cpu_next_t u16_ChildWindowFromPoint(W16Host *host, GuestRegs *regs)
+{
+    uint32_t value = w16_arg32(host, regs, 0);
+    POINT point = {(int16_t) (value & DOS_OFFSET_MASK), (int16_t) (value >> 16)};
+
+    return answer_window(host, regs, ChildWindowFromPoint(w16_hwnd_arg(host, regs, 4), point));
+}

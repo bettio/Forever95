@@ -927,6 +927,51 @@ __declspec(dllimport) BOOL WINAPI ExtTextOutA(HDC hdc, int x, int y, UINT option
 __declspec(dllimport) BOOL WINAPI GetTextExtentPointA(HDC hdc, const char *lpString, int c,
                                                       SIZE *lpsz);
 __declspec(dllimport) int WINAPI GetTextFaceA(HDC hdc, int c, char *lpName);
+__declspec(dllimport) WORD WINAPI GlobalDeleteAtom(WORD nAtom);
+__declspec(dllimport) WORD WINAPI GlobalFindAtomA(const char *lpString);
+__declspec(dllimport) int WINAPI SetScrollPos(HWND hWnd, int nBar, int nPos, BOOL bRedraw);
+__declspec(dllimport) int WINAPI GetScrollPos(HWND hWnd, int nBar);
+__declspec(dllimport) BOOL WINAPI SetScrollRange(HWND hWnd, int nBar, int nMinPos, int nMaxPos,
+                                                 BOOL bRedraw);
+__declspec(dllimport) BOOL WINAPI GetScrollRange(HWND hWnd, int nBar, int *lpMinPos, int *lpMaxPos);
+__declspec(dllimport) BOOL WINAPI ShowScrollBar(HWND hWnd, int wBar, BOOL bShow);
+__declspec(dllimport) HWND WINAPI GetLastActivePopup(HWND hWnd);
+__declspec(dllimport) BOOL WINAPI UnregisterClassA(const char *lpClassName, HINSTANCE hInstance);
+__declspec(dllimport) BOOL WINAPI WaitMessage(void);
+__declspec(dllimport) BOOL WINAPI ScrollWindow(HWND hWnd, int XAmount, int YAmount,
+                                               const RECT *lpRect, const RECT *lpClipRect);
+__declspec(dllimport) BOOL WINAPI InsertMenuA(HMENU hMenu, UINT uPosition, UINT uFlags,
+                                              UINT uIDNewItem, const char *lpNewItem);
+__declspec(dllimport) BOOL WINAPI RemoveMenu(HMENU hMenu, UINT uPosition, UINT uFlags);
+__declspec(dllimport) LONG WINAPI GetMenuCheckMarkDimensions(void);
+__declspec(dllimport) BOOL WINAPI InvalidateRgn(HWND hWnd, HGDIOBJ hRgn, BOOL bErase);
+__declspec(dllimport) BOOL WINAPI ValidateRgn(HWND hWnd, HGDIOBJ hRgn);
+__declspec(dllimport) HWND WINAPI ChildWindowFromPoint(HWND hWndParent, POINT Point);
+__declspec(dllimport) BOOL WINAPI PatBlt(HDC hdc, int x, int y, int w, int h, DWORD rop);
+__declspec(dllimport) BOOL WINAPI StretchBlt(HDC hdcDest, int xDest, int yDest, int wDest,
+                                             int hDest, HDC hdcSrc, int xSrc, int ySrc, int wSrc,
+                                             int hSrc, DWORD rop);
+__declspec(dllimport) BOOL WINAPI Rectangle(HDC hdc, int left, int top, int right, int bottom);
+__declspec(dllimport) BOOL WINAPI Ellipse(HDC hdc, int left, int top, int right, int bottom);
+__declspec(dllimport) BOOL WINAPI RoundRect(HDC hdc, int left, int top, int right, int bottom,
+                                            int width, int height);
+__declspec(dllimport) BOOL WINAPI Polygon(HDC hdc, const POINT *apt, int cpt);
+__declspec(dllimport) BOOL WINAPI Polyline(HDC hdc, const POINT *apt, int cpt);
+__declspec(dllimport) int WINAPI SetROP2(HDC hdc, int rop2);
+__declspec(dllimport) int WINAPI SetStretchBltMode(HDC hdc, int mode);
+__declspec(dllimport) UINT WINAPI SetTextAlign(HDC hdc, UINT align);
+__declspec(dllimport) UINT WINAPI GetTextAlign(HDC hdc);
+__declspec(dllimport) COLORREF WINAPI GetNearestColor(HDC hdc, COLORREF color);
+__declspec(dllimport) int WINAPI SetMapMode(HDC hdc, int mode);
+__declspec(dllimport) int WINAPI GetMapMode(HDC hdc);
+__declspec(dllimport) int WINAPI GetClipBox(HDC hdc, RECT *lprect);
+__declspec(dllimport) int WINAPI IntersectClipRect(HDC hdc, int left, int top, int right,
+                                                   int bottom);
+__declspec(dllimport) int WINAPI ExcludeClipRect(HDC hdc, int left, int top, int right, int bottom);
+__declspec(dllimport) BOOL WINAPI RectVisible(HDC hdc, const RECT *lprect);
+__declspec(dllimport) BOOL WINAPI PtVisible(HDC hdc, int x, int y);
+__declspec(dllimport) HGDIOBJ WINAPI CreateHatchBrush(int iHatch, COLORREF color);
+__declspec(dllimport) int WINAPI MulDiv(int nNumber, int nNumerator, int nDenominator);
 
 typedef struct
 {

@@ -1,0 +1,14 @@
+=W16MORE:atoms|string_atom=1|found=1|name_length=7|name=W16More|deleted=0
+=W16MORE:props|set=1|got=1234|removed=1234|gone=0000
+=W16MORE:scroll|was=0|pos=40|low=0|high=100
+=W16MORE:menus|appended=1|inserted=1|modified=1|popup=1|count=2|first=10|second=12|length=6|text=Twelve
+=W16MORE:menus_after|sub_is_popup=1|deleted=1|left=1|removed=1|bar_left=0|popup_kept=1|system=1|checkmark=1
+=W16MORE:window|left_out=1|caption_above=1|right_out=1|last_popup_self=1|point_self=1|redrawn=1|queue=1|cursor_on_screen=1
+=W16MORE:shapes|black=1|rectangle=1|edge=00000000|inside=00FFFFFF|outside=00000000
+=W16MORE:shapes_more|ellipse=1|ellipse_middle=00FFFFFF|round=1|polygon=1|polyline=1
+=W16MORE:clip|box_kind=2|box_right=20|box_bottom=20|intersected=2|now_right=10|rect_out=0|rect_in=1|point_out=0|map_was=1|map=1
+=W16MORE:stretch|mode_was=1|stretched=1|doubled_edge=00000000|doubled_inside=00FFFFFF|compatible_bits=32
+=W16MORE:objects|font_height=-13|font_weight=700|font_italic=1|font_face=Arial
+=W16MORE:brushes|hatch_style=2|hatch_color=00030201|hatch=4|solid_style=0|solid_color=00060504|pen_width=2|pen_color=00090807
+=W16MORE:misc|muldiv=8|align_was=0|align=6|nearest=00030201|rop_was=13|entries=2|second_red=128
+=W16MORE:end|unregistered=1
