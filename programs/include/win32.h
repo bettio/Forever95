@@ -106,6 +106,20 @@ __declspec(dllimport) void WINAPI GetStartupInfoA(STARTUPINFOA *lpStartupInfo);
 __declspec(dllimport) DWORD WINAPI GetModuleFileNameA(HINSTANCE hModule, char *lpFilename,
                                                      DWORD nSize);
 __declspec(dllimport) char *WINAPI GetEnvironmentStrings(void);
+
+typedef struct
+{
+    DWORD dwLength;
+    DWORD dwMemoryLoad;
+    DWORD dwTotalPhys;
+    DWORD dwAvailPhys;
+    DWORD dwTotalPageFile;
+    DWORD dwAvailPageFile;
+    DWORD dwTotalVirtual;
+    DWORD dwAvailVirtual;
+} MEMORYSTATUS;
+
+__declspec(dllimport) void WINAPI GlobalMemoryStatus(MEMORYSTATUS *lpBuffer);
 __declspec(dllimport) BOOL WINAPI AllocConsole(void);
 __declspec(dllimport) DWORD WINAPI GetFileType(HANDLE hFile);
 

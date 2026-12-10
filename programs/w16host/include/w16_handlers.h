@@ -37,6 +37,18 @@ cpu_next_t k16_GetModuleFileName(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_GetDOSEnvironment(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_lstrlen(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_GetVersion(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GlobalAlloc(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GlobalReAlloc(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GlobalFree(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GlobalLock(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GlobalUnlock(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GlobalSize(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GlobalHandle(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GlobalFlags(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_LockSegment(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_UnlockSegment(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GlobalCompact(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GetFreeSpace(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_GetWinFlags(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_InitApp(W16Host *host, GuestRegs *regs);
 

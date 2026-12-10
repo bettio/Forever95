@@ -185,7 +185,19 @@ static const CpuCallouts callouts = {
     .entry = w16_entry,
 };
 
-static const W16Os w16_os = {dos_os_stub};
+/* What the system has free, its physical memory (PROVISIONAL: B8 measures GetFreeSpace's). */
+static uint32_t free_memory(void *context)
+{
+    MEMORYSTATUS status;
+
+    (void) context;
+    status.dwLength = sizeof(status);
+    GlobalMemoryStatus(&status);
+
+    return status.dwAvailPhys;
+}
+
+static const W16Os w16_os = {dos_os_stub, free_memory};
 
 /* INT 2Fh's functions Windows 95 answers a 16-bit program itself. */
 static bool on_dos_interrupt(void *context, Vm *machine, uint8_t vector, GuestRegs *regs,

@@ -1,0 +1,125 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/* KERNEL's heap calls, over the task's global heap (global.c) and its modules' local heaps. */
+
+#include "w16_handlers.h"
+
+#define SEGMENT_OF_CALLER 0xFFFFU
+
+/* GlobalAlloc(wFlags, dwBytes): a handle, 0 when there is no memory. */
+cpu_next_t k16_GlobalAlloc(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs,
+               w16_global_alloc(host->global, w16_arg16(host, regs, 4), w16_arg32(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* GlobalReAlloc(hMem, dwBytes, wFlags): the block's handle, a new one if it moved, or 0. */
+cpu_next_t k16_GlobalReAlloc(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, w16_global_realloc(host->global, w16_arg16(host, regs, 6),
+                                        w16_arg32(host, regs, 2), w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* GlobalFree(hMem): 0, or the handle when it names no block. */
+cpu_next_t k16_GlobalFree(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, w16_global_free(host->global, w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* GlobalLock(hMem): the block's first byte, its selector:0, or NULL. */
+cpu_next_t k16_GlobalLock(W16Host *host, GuestRegs *regs)
+{
+    w16_set_dx_ax(regs, w16_global_lock(host->global, w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* GlobalUnlock(hMem): whether the block is still locked. */
+cpu_next_t k16_GlobalUnlock(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, w16_global_unlock(host->global, w16_arg16(host, regs, 0)) ? 1U : 0U);
+
+    return CpuGoOn;
+}
+
+/* GlobalSize(hMem): its bytes, rounded as the heap rounds them. */
+cpu_next_t k16_GlobalSize(W16Host *host, GuestRegs *regs)
+{
+    w16_set_dx_ax(regs, w16_global_size(host->global, w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* GlobalHandle(wMem): the block's selector and handle, DX:AX. */
+cpu_next_t k16_GlobalHandle(W16Host *host, GuestRegs *regs)
+{
+    w16_set_dx_ax(regs, w16_global_handle(host->global, w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* GlobalFlags(hMem): discardable and discarded, and a discardable block's lock count. */
+cpu_next_t k16_GlobalFlags(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, w16_global_flags(host->global, w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* The segment LockSegment and UnlockSegment name: -1 for the caller's data segment. */
+static uint16_t segment_named(const GuestRegs *regs, uint16_t segment)
+{
+    return segment == SEGMENT_OF_CALLER ? regs->ds : segment;
+}
+
+/* LockSegment(wSegment): the segment's handle, locked as GlobalLock locks it. */
+cpu_next_t k16_LockSegment(W16Host *host, GuestRegs *regs)
+{
+    uint32_t handle =
+        w16_global_handle(host->global, segment_named(regs, w16_arg16(host, regs, 0)));
+
+    (void) w16_global_lock(host->global, (uint16_t) handle);
+    w16_set_ax(regs, (uint16_t) handle);
+
+    return CpuGoOn;
+}
+
+/* UnlockSegment(wSegment). */
+cpu_next_t k16_UnlockSegment(W16Host *host, GuestRegs *regs)
+{
+    uint32_t handle =
+        w16_global_handle(host->global, segment_named(regs, w16_arg16(host, regs, 0)));
+
+    (void) w16_global_unlock(host->global, (uint16_t) handle);
+
+    return CpuGoOn;
+}
+
+/*
+ * GlobalCompact(dwMinFree) and GetFreeSpace(wFlags): what the system says is
+ * free, as the largest block a task could get (PROVISIONAL: B8 compares
+ * Windows 95's answers with GlobalMemoryStatus's).
+ */
+cpu_next_t k16_GlobalCompact(W16Host *host, GuestRegs *regs)
+{
+    w16_set_dx_ax(regs, host->os->free_memory(host->os_context));
+
+    return CpuGoOn;
+}
+
+cpu_next_t k16_GetFreeSpace(W16Host *host, GuestRegs *regs)
+{
+    w16_set_dx_ax(regs, host->os->free_memory(host->os_context));
+
+    return CpuGoOn;
+}

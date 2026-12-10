@@ -15,6 +15,17 @@
 
 #define W16_KERNEL_ENTRIES(X)                                                                      \
     X(3, GETVERSION, W16Pascal, 0, k16_GetVersion)                                                 \
+    X(15, GLOBALALLOC, W16Pascal, 6, k16_GlobalAlloc)                                              \
+    X(16, GLOBALREALLOC, W16Pascal, 8, k16_GlobalReAlloc)                                          \
+    X(17, GLOBALFREE, W16Pascal, 2, k16_GlobalFree)                                                \
+    X(18, GLOBALLOCK, W16Pascal, 2, k16_GlobalLock)                                                \
+    X(19, GLOBALUNLOCK, W16Pascal, 2, k16_GlobalUnlock)                                            \
+    X(20, GLOBALSIZE, W16Pascal, 2, k16_GlobalSize)                                                \
+    X(21, GLOBALHANDLE, W16Pascal, 2, k16_GlobalHandle)                                            \
+    X(22, GLOBALFLAGS, W16Pascal, 2, k16_GlobalFlags)                                              \
+    X(23, LOCKSEGMENT, W16Pascal, 2, k16_LockSegment)                                              \
+    X(24, UNLOCKSEGMENT, W16Pascal, 2, k16_UnlockSegment)                                          \
+    X(25, GLOBALCOMPACT, W16Pascal, 4, k16_GlobalCompact)                                          \
     X(30, WAITEVENT, W16Pascal, 2, k16_WaitEvent)                                                  \
     X(36, GETCURRENTTASK, W16Pascal, 0, k16_GetCurrentTask)                                        \
     X(37, GETCURRENTPDB, W16Pascal, 0, k16_GetCurrentPDB)                                          \
@@ -25,6 +36,7 @@
     X(91, INITTASK, W16Register, 0, k16_InitTask)                                                  \
     X(102, DOS3CALL, W16Register, 0, k16_DOS3Call)                                                 \
     X(131, GETDOSENVIRONMENT, W16Pascal, 0, k16_GetDOSEnvironment)                                 \
-    X(132, GETWINFLAGS, W16Pascal, 0, k16_GetWinFlags)
+    X(132, GETWINFLAGS, W16Pascal, 0, k16_GetWinFlags)                                             \
+    X(169, GETFREESPACE, W16Pascal, 2, k16_GetFreeSpace)
 
 #endif /* _W16HOST_K16_REGISTRY_H_ */

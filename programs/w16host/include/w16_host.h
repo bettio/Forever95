@@ -77,6 +77,8 @@ typedef struct
 {
     /* DLL_STUB: @p name, once a process. */
     void (*stub)(void *context, const char *name);
+    /* The bytes of memory the system has free, as a task could take them. */
+    uint32_t (*free_memory)(void *context);
 } W16Os;
 
 /*

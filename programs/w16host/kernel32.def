@@ -11,3 +11,4 @@ GetModuleFileNameA@12
 GetShortPathNameA@12
 VirtualAlloc@16
 VirtualFree@12
+GlobalMemoryStatus@4
