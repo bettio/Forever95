@@ -20298,6 +20298,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 LIBRARIES user32_w16_watch.def
                 PROFILE minimal
                 OUT_VARIABLE FOREVER95_APP_W16_WATCH_FIXTURE)
+            forever95_build_pe_fixture(
+                NAME app_w16_isdel
+                SOURCE app_w16_isdel.c
+                DEF kernel32_w16_isdel.def
+                LIBRARIES user32_w16_isdel.def
+                PROFILE minimal
+                OUT_VARIABLE FOREVER95_APP_W16_ISDEL_FIXTURE)
 
             # W1's Q101EXEC from C:\W16: WinExec of a 16-bit child, its path and
             # its usage over its life, of a 32-bit child, and its errors.
@@ -20654,6 +20661,71 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                         "DLL_STUB: DOS!"
                         "DLL_STUB: GDI!"
                         "DLL_STUB: KEYBOARD!"
+                        "APP: fault"
+                        "USER_EXCEPTION:"
+                        "PANIC:")
+            endif()
+
+            # ADR-283, M1: the installer's 16-bit deleter, _ISDEL.EXE (local,
+            # pinned), run alone from C:\\SETUP with a list in C:\\WINDOWS naming
+            # two files (local/w16/acro3/isdel: the list's layout and the
+            # messages' names are the installer's, kept out of the tree):
+            # watched through its hidden window, its answer to the query, the
+            # files deleted at its 3 s timer, its list gone, its done
+            # broadcast, sent once after them, and its end.
+            set(isdel_inputs "${CMAKE_SOURCE_DIR}/local/w16/acro3/isdel")
+            set(isdel_sha256 "b526045cdf964674851fe70b54c1b486a78647be1aecb66bccc61d0a56eba183")
+            if(EXISTS "${acro_carve}/_isdel.exe" AND EXISTS "${isdel_inputs}/watch.txt" AND
+               EXISTS "${isdel_inputs}/_delis43.ini")
+                file(SHA256 "${acro_carve}/_isdel.exe" isdel_file_sha256)
+            endif()
+            if(isdel_file_sha256 STREQUAL isdel_sha256)
+                set(isdel_files_dir "${CMAKE_CURRENT_BINARY_DIR}/disks/w16_isdel")
+                file(MAKE_DIRECTORY "${isdel_files_dir}")
+                file(WRITE "${isdel_files_dir}/A.TMP" "the first file to delete\r\n")
+                file(WRITE "${isdel_files_dir}/B.TMP" "the second file to delete\r\n")
+                set(isdel_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/w16_isdel.txt")
+                file(CONFIGURE OUTPUT "${isdel_manifest}" CONTENT "dir WINDOWS
+dir WINDOWS\\SYSTEM
+file WINDOWS\\SYSTEM\\W16HOST.EXE ${FOREVER95_W16HOST_PROGRAM}
+file WINDOWS\\_DELIS43.INI ${isdel_inputs}/_delis43.ini
+dir SETUP
+file SETUP\\_ISDEL.EXE ${acro_carve}/_isdel.exe
+dir ISDEL
+file ISDEL\\A.TMP ${isdel_files_dir}/A.TMP
+file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
+" @ONLY)
+                forever95_build_disk(
+                    NAME w16_isdel
+                    MANIFEST "${isdel_manifest}"
+                    FILES "${FOREVER95_W16HOST_PROGRAM}" "${isdel_inputs}/_delis43.ini"
+                          "${acro_carve}/_isdel.exe" "${isdel_files_dir}/A.TMP"
+                          "${isdel_files_dir}/B.TMP"
+                    OUT_VARIABLE w16_isdel_disk)
+                forever95_add_qemu_test(
+                    NAME gui.w16_isdel
+                    SUITE gui.w16_isdel
+                    APP "${FOREVER95_APP_W16_ISDEL_FIXTURE}"
+                    SYSTEM c_drive
+                    LIBRARIES "${w16_isdel_disk}"
+                    INPUT "${isdel_inputs}/watch.txt"
+                    LABELS "component;win32;process;gui;win16;local"
+                    EXPECT
+                        "CHECK: volume_offered PASS"
+                        "LOADED: C:\\SETUP\\_ISDEL.EXE"
+                        "CHECK: w16_isdel_started PASS"
+                        "CHECK: w16_isdel_window PASS"
+                        "CHECK: w16_isdel_answered PASS"
+                        "CHECK: w16_isdel_deleted PASS"
+                        "CHECK: w16_isdel_list_gone PASS"
+                        "CHECK: w16_isdel_done PASS"
+                        "CHECK: w16_isdel_timed PASS"
+                        "CHECK: w16_isdel_ended PASS"
+                        "CHECK: space_destroyed PASS"
+                        "CHECK: volumes_released PASS"
+                        "TEST_RESULT: PASS"
+                    REJECT
+                        "DLL_STUB:"
                         "APP: fault"
                         "USER_EXCEPTION:"
                         "PANIC:")

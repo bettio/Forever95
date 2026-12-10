@@ -2714,6 +2714,16 @@
 #define APP_W16_WATCH_ANSWERED 0x0020
 #define APP_W16_WATCH_ENDED 0x0040
 
+/* gui.w16_isdel: a 16-bit deleter from C: watched through its list, its timer and its end. */
+#define APP_W16_ISDEL_STARTED 0x0001
+#define APP_W16_ISDEL_WINDOW 0x0002
+#define APP_W16_ISDEL_ANSWERED 0x0004
+#define APP_W16_ISDEL_DELETED 0x0008
+#define APP_W16_ISDEL_LIST_GONE 0x0010
+#define APP_W16_ISDEL_DONE 0x0020
+#define APP_W16_ISDEL_TIMED 0x0040
+#define APP_W16_ISDEL_ENDED 0x0080
+
 /* k32.dos_dirs: DIRS.COM's bits, DOS's directories, searches and clock from V86 (ADR-277). */
 #define APP_DOS_DIRS_DIRECTORY 0x0001
 #define APP_DOS_DIRS_RELATIVE 0x0002

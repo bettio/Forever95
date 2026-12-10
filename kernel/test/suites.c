@@ -321,6 +321,7 @@
 #define GUI_FOREIGN_NE_SUITE "gui.foreign_ne"
 #define GUI_W16_RUN_SUITE "gui.w16_run"
 #define GUI_W16_WATCH_SUITE "gui.w16_watch"
+#define GUI_W16_ISDEL_SUITE "gui.w16_isdel"
 #define K32_DISK_PROGRAMS_SUITE "k32.disk_programs"
 #define FS_UNMOUNTED_SUITE "fs.unmounted"
 #define FS_REMOUNT_SUITE "fs.remount"
@@ -4286,6 +4287,23 @@ static void run_w16_watch_suite(const SuiteContext *context)
         {"w16_watch_box", APP_W16_WATCH_BOX},
         {"w16_watch_answered", APP_W16_WATCH_ANSWERED},
         {"w16_watch_ended", APP_W16_WATCH_ENDED},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+}
+
+/* ADR-283: a 16-bit program that deletes a list's files at its timer, watched from C:. */
+static void run_w16_isdel_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"w16_isdel_started", APP_W16_ISDEL_STARTED},
+        {"w16_isdel_window", APP_W16_ISDEL_WINDOW},
+        {"w16_isdel_answered", APP_W16_ISDEL_ANSWERED},
+        {"w16_isdel_deleted", APP_W16_ISDEL_DELETED},
+        {"w16_isdel_list_gone", APP_W16_ISDEL_LIST_GONE},
+        {"w16_isdel_done", APP_W16_ISDEL_DONE},
+        {"w16_isdel_timed", APP_W16_ISDEL_TIMED},
+        {"w16_isdel_ended", APP_W16_ISDEL_ENDED},
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
@@ -12073,6 +12091,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_w16_run_suite(context);
     } else if (strcmp(name, GUI_W16_WATCH_SUITE) == 0) {
         run_w16_watch_suite(context);
+    } else if (strcmp(name, GUI_W16_ISDEL_SUITE) == 0) {
+        run_w16_isdel_suite(context);
 #endif
     } else if (strcmp(name, K32_DISK_PROGRAMS_SUITE) == 0) {
         run_disk_programs_suite(context);
