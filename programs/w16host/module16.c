@@ -215,7 +215,7 @@ bool w16_library_start(W16Host *host, uint32_t index, const GuestRegs *stack)
     call.esi = 0;
     call.eax = 0;
 
-    return cpu_call_far(host->vm, &call, library->loaded.selectors[ne->cs - 1U], ne->ip, NULL, 0) ==
+    return w16_call_far(host, &call, library->loaded.selectors[ne->cs - 1U], ne->ip, NULL, 0) ==
                CpuRunReturned &&
            (call.eax & DOS_OFFSET_MASK) != 0;
 }
@@ -231,7 +231,7 @@ static void end_library(W16Host *host, W16Library *library, const GuestRegs *sta
         w16_load_entry(&library->ne, &library->loaded, ordinal, &target) && !target.constant) {
         GuestRegs call = *stack;
 
-        (void) cpu_call_far(host->vm, &call, target.selector, target.offset, &exit_type, 1);
+        (void) w16_call_far(host, &call, target.selector, target.offset, &exit_type, 1);
     }
     release(host, library);
 }

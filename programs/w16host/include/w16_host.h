@@ -43,6 +43,8 @@ extern "C" {
 #define W16_EXIT_NOT_LOADED 0x102U
 #define W16_EXIT_NOT_RUN 0x103U
 #define W16_EXIT_UNBUILT 0x104U
+/* Calls from 32-bit code into 16-bit code nested past the CPU interface's levels. */
+#define W16_EXIT_NESTED 0x105U
 /* FatalAppExit's end (PROVISIONAL: B8 measures Windows 95's). */
 #define W16_EXIT_FATAL 0xFFU
 
@@ -139,6 +141,10 @@ typedef struct
                           uint32_t lparam);
     /* MessageBoxA's box, with no owner; its answer. */
     int32_t (*message_box)(void *context, const char *text, const char *caption, uint16_t type);
+    /* The process ended with @p code, or by the exception a fault of @p vector raises; neither
+     * returns but in the host's tests. */
+    void (*exit)(void *context, uint32_t code);
+    void (*fault)(void *context, uint32_t vector);
 } W16Os;
 
 /*
@@ -164,6 +170,8 @@ struct W16Host
     const char *path;
     bool ended;
     uint16_t exit_code;
+    /* Set once the task's end has begun, so a stop inside a WEP ends it without more WEPs. */
+    bool finishing;
     /* SetErrorMode's mode. */
     uint16_t error_mode;
     /* The program's segments, the imports every module is loaded with, and its libraries. */
@@ -188,6 +196,23 @@ const W16Built *w16_built(const W16Host *host, w16_module_t module, uint16_t ord
 
 /** @brief End the task with @p code: the run stops at the callout that says so. */
 cpu_next_t w16_end(W16Host *host, uint16_t code);
+
+/**
+ * @brief Calls 16-bit code far from 32-bit code, as cpu_call_far() does. A
+ * stop inside the call (an unbuilt entry, DOS's 4Ch, a fatal fault), and a
+ * call the levels have no room for, end the task there and then:
+ * w16_finish() on the caller's stack.
+ */
+cpu_run_t w16_call_far(W16Host *host, GuestRegs *regs, uint16_t cs, uint16_t ip,
+                       const uint16_t *words, uint32_t count);
+
+/**
+ * @brief The task's end, from whatever depth it is reached: the libraries'
+ * WEPs on @p stack, unless a fault ended the task or no level is left for
+ * them, then the process's end with the task's code or the fault's
+ * exception. Returns only in the host's tests.
+ */
+void w16_finish(W16Host *host, const GuestRegs *stack);
 
 /**
  * @brief The far address of @p module's entry @p ordinal: its stub in the

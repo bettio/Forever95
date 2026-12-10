@@ -20,6 +20,10 @@ static Vm vm;
 static char said[64];
 static uint32_t says;
 
+static uint32_t exits;
+static uint32_t exit_code;
+static uint32_t faults;
+
 static void say(void *context, const char *name)
 {
     (void) context;
@@ -27,7 +31,22 @@ static void say(void *context, const char *name)
     strncpy(said, name, sizeof(said) - 1U);
 }
 
-static const W16Os os = {say};
+static void ended(void *context, uint32_t code)
+{
+    (void) context;
+    exits++;
+    exit_code = code;
+}
+
+static void faulted(void *context, uint32_t vector)
+{
+    (void) context;
+    (void) vector;
+    faults++;
+}
+
+static const W16Os os = {.stub = say, .exit = ended, .fault = faulted};
+static const CpuCallouts callouts = {NULL, NULL, NULL, NULL, w16_entry};
 
 static uint16_t word_arg(GuestRegs *regs, uint32_t at)
 {
@@ -102,6 +121,9 @@ static void called(GuestRegs *regs, const uint16_t *words, uint32_t count)
     (void) cpu_push16(&vm, regs, 0x1234);
     says = 0;
     said[0] = '\0';
+    exits = 0;
+    exit_code = 0;
+    faults = 0;
 }
 
 static void test_conventions(void)
@@ -176,9 +198,49 @@ static void test_targets(void)
                 !w16_system_target(&host, W16ModuleGdi, 1, &selector, &offset));
 }
 
+/* A call from 32-bit code whose 16-bit callee calls USER.174, which nobody built. */
+static const VmhostFakeStep unbuilt_call[] = {
+    {CpuStepEntry, {W16_ENTRY_INDEX(W16ModuleUser, 174), 0, 0}, 0x0010, NULL},
+};
+
+/*
+ * A stop inside a call from 32-bit code ends the task there and then, since
+ * the 32-bit frames between that call and the task's start cannot be
+ * unwound; a call the levels have no room for ends it too, named.
+ */
+static void test_nested_stop(void)
+{
+    GuestRegs regs;
+
+    called(&regs, NULL, 0);
+    vm.callouts = &callouts;
+    vm.return_cs = 0x001F;
+    fake.steps = unbuilt_call;
+    fake.count = 1;
+    fake.taken = 0;
+    host_expect("the call stops",
+                w16_call_far(&host, &regs, 0x0017, 0x0100, NULL, 0) == CpuRunStopped);
+    host_expect_string("at the unbuilt entry", said, "USER!LOADICON");
+    host_expect_u32("the process ends there", exits, 1);
+    host_expect_u32("with 104h", exit_code, W16_EXIT_UNBUILT);
+    host_expect_u32("by no fault", faults, 0);
+    host_expect("its end begun", host.finishing);
+
+    called(&regs, NULL, 0);
+    vm.callouts = &callouts;
+    vm.return_cs = 0x001F;
+    vm.depth = CPU_DEPTH_MAX;
+    host_expect("a call past the levels is not made",
+                w16_call_far(&host, &regs, 0x0017, 0x0100, NULL, 0) == CpuRunNotRun);
+    host_expect_string("named", said, "W16HOST!NESTING");
+    host_expect_u32("the process ends", exits, 1);
+    host_expect_u32("with 105h", exit_code, W16_EXIT_NESTED);
+}
+
 void test_w16_entry(void)
 {
     test_conventions();
     test_unbuilt();
     test_targets();
+    test_nested_stop();
 }

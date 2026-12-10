@@ -485,6 +485,30 @@ static int32_t os_message_box(void *context, const char *text, const char *capti
     return MessageBoxA(0, text, caption, type);
 }
 
+static DWORD exception_of(uint32_t vector)
+{
+    switch (vector) {
+    case 0:
+        return EXCEPTION_INT_DIVIDE_BY_ZERO;
+    case 6:
+        return EXCEPTION_ILLEGAL_INSTRUCTION;
+    default:
+        return EXCEPTION_ACCESS_VIOLATION;
+    }
+}
+
+static void os_exit(void *context, uint32_t code)
+{
+    (void) context;
+    ExitProcess(code);
+}
+
+static void os_fault(void *context, uint32_t vector)
+{
+    (void) context;
+    RaiseException(exception_of(vector), EXCEPTION_NONCONTINUABLE, 0, 0);
+}
+
 static const W16Os w16_os = {
     .stub = dos_os_stub,
     .free_memory = free_memory,
@@ -509,6 +533,8 @@ static const W16Os w16_os = {
     .register_message = os_register_message,
     .broadcast = os_broadcast,
     .message_box = os_message_box,
+    .exit = os_exit,
+    .fault = os_fault,
 };
 
 /* INT 2Fh's functions Windows 95 answers a 16-bit program itself. */
@@ -586,18 +612,6 @@ static uint16_t make_stubs(void)
     }
 
     return selector;
-}
-
-static DWORD exception_of(uint32_t vector)
-{
-    switch (vector) {
-    case 0:
-        return EXCEPTION_INT_DIVIDE_BY_ZERO;
-    case 6:
-        return EXCEPTION_ILLEGAL_INSTRUCTION;
-    default:
-        return EXCEPTION_ACCESS_VIOLATION;
-    }
 }
 
 /* The program's path, as KERNEL keeps a module's: its short form (PROVISIONAL: B8). */
@@ -685,14 +699,5 @@ void WinMainCRTStartup(void)
     if (!cpu_run(&vm, &regs)) {
         ExitProcess(W16_EXIT_NOT_RUN);
     }
-    if (!host.dos.faulted) {
-        w16_libraries_end(&host, &start);
-    }
-    if (host.ended) {
-        ExitProcess(host.exit_code);
-    }
-    if (host.dos.faulted) {
-        RaiseException(exception_of(host.dos.fault_vector), EXCEPTION_NONCONTINUABLE, 0, 0);
-    }
-    ExitProcess(host.dos.exit_code);
+    w16_finish(&host, &start);
 }

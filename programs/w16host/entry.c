@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
  */
 
+#include "w16_handlers.h"
 #include "w16_host.h"
 
 #include <stddef.h>
@@ -37,6 +38,44 @@ cpu_next_t w16_end(W16Host *host, uint16_t code)
     host->exit_code = code;
 
     return CpuStop;
+}
+
+/*
+ * A level ends only by returning, so the 32-bit frames between a nested
+ * call and the task's start cannot be unwound: when the task stops inside a
+ * nested call, its end runs from where the call came back.
+ */
+cpu_run_t w16_call_far(W16Host *host, GuestRegs *regs, uint16_t cs, uint16_t ip,
+                       const uint16_t *words, uint32_t count)
+{
+    GuestRegs stack = *regs;
+    cpu_run_t run = cpu_call_far(host->vm, regs, cs, ip, words, count);
+
+    if (run == CpuRunNotRun) {
+        host->os->stub(host->os_context, "W16HOST!NESTING");
+        (void) w16_end(host, W16_EXIT_NESTED);
+    }
+    if (run != CpuRunReturned && (host->ended || host->dos.ended || host->dos.faulted)) {
+        w16_finish(host, &stack);
+    }
+
+    return run;
+}
+
+void w16_finish(W16Host *host, const GuestRegs *stack)
+{
+    if (!host->finishing && !host->dos.faulted && host->vm->depth < CPU_DEPTH_MAX) {
+        host->finishing = true;
+        w16_libraries_end(host, stack);
+    }
+    host->finishing = true;
+    if (host->ended) {
+        host->os->exit(host->os_context, host->exit_code);
+    } else if (host->dos.faulted) {
+        host->os->fault(host->os_context, host->dos.fault_vector);
+    } else {
+        host->os->exit(host->os_context, host->dos.exit_code);
+    }
 }
 
 static uint32_t append(char *out, uint32_t at, uint32_t size, const char *text)
