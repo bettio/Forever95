@@ -58,16 +58,6 @@ typedef enum
 
 typedef struct W16Host W16Host;
 
-/* The resources FindResource found, each a slot of the task's. */
-#define W16_RESOURCES 32U
-
-typedef struct
-{
-    bool used;
-    const W16Ne *ne;
-    W16NeResource where;
-} W16Resource;
-
 /* The programs WinExec started, as the instance it answered stands for each. */
 #define W16_CHILDREN 8U
 
@@ -183,7 +173,6 @@ struct W16Host
     uint32_t library_order;
     uint32_t loading_depth;
     W16Child children[W16_CHILDREN];
-    W16Resource resources[W16_RESOURCES];
     /* The selectors KERNEL's selector calls made, a bit each, which only they free. */
     uint32_t own_selectors[CPU_SELECTORS / 32U];
 };

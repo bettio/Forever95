@@ -378,8 +378,13 @@ static bool names_resource(const W16Ne *ne, uint16_t word, uint16_t number, cons
            same_name(text, text_length, name, length);
 }
 
-bool w16_ne_resource(const W16Ne *ne, uint16_t type, const char *type_name, uint32_t type_length,
-                     uint16_t id, const char *id_name, uint32_t id_length, W16NeResource *out)
+/*
+ * Walks the resource table to the first entry @p wanted takes: by its type
+ * and name, or by its place in the file (@p entry, when not 0).
+ */
+static bool find_resource(const W16Ne *ne, uint16_t type, const char *type_name,
+                          uint32_t type_length, uint16_t id, const char *id_name,
+                          uint32_t id_length, uint32_t entry_at, W16NeResource *out)
 {
     uint32_t at = ne->resource_table;
 
@@ -400,19 +405,22 @@ bool w16_ne_resource(const W16Ne *ne, uint16_t type, const char *type_name, uint
 
         uint16_t kind = u16(ne->file, at);
         uint16_t count = u16(ne->file, at + 2U);
-        bool wanted = names_resource(ne, kind, type, type_name, type_length);
+        bool wanted = entry_at != 0 || names_resource(ne, kind, type, type_name, type_length);
 
         at += RESOURCE_TYPE;
         if (!within(ne, at, (uint32_t) count * RESOURCE_ENTRY)) {
             return false;
         }
         for (uint32_t item = 0; wanted && item < count; item++) {
-            const uint8_t *entry = &ne->file[at + item * RESOURCE_ENTRY];
+            uint32_t place = at + item * RESOURCE_ENTRY;
+            const uint8_t *entry = &ne->file[place];
 
-            if (names_resource(ne, u16(entry, 6), id, id_name, id_length)) {
+            if (entry_at != 0 ? place == entry_at
+                              : names_resource(ne, u16(entry, 6), id, id_name, id_length)) {
                 out->offset = (uint32_t) u16(entry, 0) << shift;
                 out->length = (uint32_t) u16(entry, 2) << shift;
                 out->flags = u16(entry, 4);
+                out->entry = place;
                 return within(ne, out->offset, out->length);
             }
         }
@@ -420,4 +428,15 @@ bool w16_ne_resource(const W16Ne *ne, uint16_t type, const char *type_name, uint
     }
 
     return false;
+}
+
+bool w16_ne_resource(const W16Ne *ne, uint16_t type, const char *type_name, uint32_t type_length,
+                     uint16_t id, const char *id_name, uint32_t id_length, W16NeResource *out)
+{
+    return find_resource(ne, type, type_name, type_length, id, id_name, id_length, 0, out);
+}
+
+bool w16_ne_resource_entry(const W16Ne *ne, uint32_t entry, W16NeResource *out)
+{
+    return entry != 0 && find_resource(ne, 0, NULL, 0, 0, NULL, 0, entry, out);
 }

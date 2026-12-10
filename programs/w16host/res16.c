@@ -5,9 +5,11 @@
  */
 
 /*
- * KERNEL's resources, read from the module's own file: a resource found is
- * a slot of the task's (its handle the slot's number, PROVISIONAL), loaded
- * into a block of the global heap that LockResource locks.
+ * KERNEL's resources, read from the module's own file. A resource's handle is
+ * where its entry lies in the module's resource table, counted from the NE
+ * header: the same resource answers the same handle every time, and nothing
+ * holds a slot (the place's encoding is PROVISIONAL). LoadResource copies the
+ * bytes into a block of the global heap that LockResource locks.
  */
 
 #include "w16_handlers.h"
@@ -66,6 +68,17 @@ static bool name_of(W16Host *host, uint32_t far, uint16_t *number_out, char *tex
     return true;
 }
 
+/* The resource a handle names in the module an instance names, if it is one. */
+static bool resource_of(W16Host *host, uint16_t instance, uint16_t handle, const W16Ne **ne_out,
+                        W16NeResource *where)
+{
+    const W16Ne *ne = module_of(host, instance);
+
+    *ne_out = ne;
+
+    return ne != NULL && handle != 0 && w16_ne_resource_entry(ne, ne->header + handle, where);
+}
+
 /* FindResource(hInstance, lpName, lpType): its handle, or 0. */
 cpu_next_t k16_FindResource(W16Host *host, GuestRegs *regs)
 {
@@ -85,41 +98,27 @@ cpu_next_t k16_FindResource(W16Host *host, GuestRegs *regs)
                          name_length != 0 ? name_text : NULL, name_length, &where)) {
         return CpuGoOn;
     }
-    for (uint32_t at = 0; at < W16_RESOURCES; at++) {
-        W16Resource *resource = &host->resources[at];
-
-        if (!resource->used) {
-            resource->used = true;
-            resource->ne = ne;
-            resource->where = where;
-            w16_set_ax(regs, (uint16_t) (at + 1U));
-            return CpuGoOn;
-        }
+    if (where.entry - ne->header < 0x10000UL) {
+        w16_set_ax(regs, (uint16_t) (where.entry - ne->header));
     }
 
     return CpuGoOn;
 }
 
-static W16Resource *resource_of(W16Host *host, uint16_t handle)
-{
-    return handle != 0 && handle <= W16_RESOURCES && host->resources[handle - 1U].used
-               ? &host->resources[handle - 1U]
-               : NULL;
-}
-
 /* LoadResource(hInstance, hResInfo): the bytes in a block of their own, its handle, or 0. */
 cpu_next_t k16_LoadResource(W16Host *host, GuestRegs *regs)
 {
-    W16Resource *resource = resource_of(host, w16_arg16(host, regs, 0));
+    const W16Ne *ne;
+    W16NeResource where;
     uint16_t handle = 0;
 
-    if (resource != NULL && resource->where.offset + resource->where.length <= resource->ne->size) {
-        handle = w16_global_alloc(host->global, 0, resource->where.length);
+    if (resource_of(host, w16_arg16(host, regs, 2), w16_arg16(host, regs, 0), &ne, &where)) {
+        handle = w16_global_alloc(host->global, 0, where.length);
     }
     if (handle != 0) {
         uint32_t far = (uint32_t) w16_global_selector(handle) << 16;
-        const uint8_t *bytes = &resource->ne->file[resource->where.offset];
-        uint32_t left = resource->where.length;
+        const uint8_t *bytes = &ne->file[where.offset];
+        uint32_t left = where.length;
 
         while (left != 0) {
             uint32_t piece = left < 0x8000U ? left : 0x8000U;
@@ -157,9 +156,13 @@ cpu_next_t k16_FreeResource(W16Host *host, GuestRegs *regs)
 /* SizeofResource(hInstance, hResInfo): its bytes. */
 cpu_next_t k16_SizeofResource(W16Host *host, GuestRegs *regs)
 {
-    W16Resource *resource = resource_of(host, w16_arg16(host, regs, 0));
+    const W16Ne *ne;
+    W16NeResource where;
 
-    w16_set_dx_ax(regs, resource != NULL ? resource->where.length : 0);
+    w16_set_dx_ax(regs,
+                  resource_of(host, w16_arg16(host, regs, 2), w16_arg16(host, regs, 0), &ne, &where)
+                      ? where.length
+                      : 0);
 
     return CpuGoOn;
 }

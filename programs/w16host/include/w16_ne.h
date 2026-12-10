@@ -131,6 +131,8 @@ typedef struct
     uint32_t offset;
     uint32_t length;
     uint16_t flags;
+    /* Where its entry in the resource table is in the file. */
+    uint32_t entry;
 } W16NeResource;
 
 /** @brief Read the NE file of @p size bytes at @p file into @p out, every table checked. */
@@ -173,6 +175,12 @@ bool w16_ne_relocation(const W16Ne *ne, uint16_t segment, uint16_t index, W16NeR
  */
 bool w16_ne_resource(const W16Ne *ne, uint16_t type, const char *type_name, uint32_t type_length,
                      uint16_t id, const char *id_name, uint32_t id_length, W16NeResource *out);
+
+/**
+ * @brief The resource whose entry in the resource table is at @p entry in the
+ * file, as w16_ne_resource() answered it; false for any other place.
+ */
+bool w16_ne_resource_entry(const W16Ne *ne, uint32_t entry, W16NeResource *out);
 
 #ifdef __cplusplus
 }
