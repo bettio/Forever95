@@ -90,9 +90,13 @@ uint32_t w16_proc_call(W16Host *host, uint32_t slot, uint32_t hwnd, uint32_t mes
     W16Converted converted;
     GuestRegs regs = {0};
 
+    regs.ss = host->vm->stack_ss;
+    regs.esp = host->vm->stack_esp;
+    regs.eax = dgroup;
+    regs.ds = dgroup;
     /* A message Win16 lacks, or one that cannot be converted, never reaches 16-bit code. */
     if (proc == NULL || proc->far16 == 0 || host->live_entries == 0 ||
-        w16_message_to16(host, &message32, &converted) != W16MessageConverted) {
+        w16_message_to16(host, &message32, &converted, &regs) != W16MessageConverted) {
         return proc != NULL && proc->kind == W16ProcDialog
                    ? 0
                    : host->os->default_proc(host->os_context, hwnd, message, wparam, lparam);
@@ -105,19 +109,15 @@ uint32_t w16_proc_call(W16Host *host, uint32_t slot, uint32_t hwnd, uint32_t mes
         (uint16_t) message16->lparam,
     };
 
-    regs.ss = host->vm->stack_ss;
-    regs.esp = host->vm->stack_esp;
-    regs.eax = dgroup;
-    regs.ds = dgroup;
     if (w16_call_far(host, &regs, (uint16_t) (proc->far16 >> 16), (uint16_t) proc->far16, words,
                      5) != CpuRunReturned) {
         return 0;
     }
-    if (proc->kind == W16ProcDialog) {
-        return regs.eax & WORD_MASK;
-    }
 
-    return w16_answer_to32(host, &message32, (regs.eax & WORD_MASK) | (regs.edx & WORD_MASK) << 16);
+    uint32_t answer = w16_answer_to32(
+        host, &message32, (regs.eax & WORD_MASK) | (regs.edx & WORD_MASK) << 16, &converted);
+
+    return proc->kind == W16ProcDialog ? regs.eax & WORD_MASK : answer;
 }
 
 /* An entry of the THUNK block: a 32-bit procedure called as a Pascal (hWnd, msg, wParam, lParam).
@@ -144,7 +144,8 @@ cpu_next_t w16_thunk_entry(W16Host *host, uint16_t index, GuestRegs *regs)
         result = w16_answer_to16(host, &message16,
                                  host->os->call_proc(host->os_context, proc32, message32->hwnd,
                                                      message32->message, message32->wparam,
-                                                     message32->lparam));
+                                                     message32->lparam),
+                                 &converted);
     }
     w16_set_dx_ax(regs, result);
 

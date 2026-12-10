@@ -8,9 +8,70 @@
 
 #include <string.h>
 
+#include "segments.h"
+#include "vmhost_fake.h"
 #include "w16_handlers.h"
 
+/* 32-bit memory: the tests' own buffers, each at a flat address of its own. */
+#define FLAT_BASE 0x00600000U
+#define FLAT_SPAN 0x10000U
+#define FLAT_BUFFERS 16U
+
+static VmhostFake fake;
+static CpuSegments segments;
+static W16Global global;
 static W16Host host;
+static Vm vm;
+static uint16_t stack;
+static const void *flat_buffers[FLAT_BUFFERS];
+static uint32_t flat_count;
+
+static uint32_t flat_address(void *context, const void *pointer)
+{
+    (void) context;
+    for (uint32_t at = 0; at < flat_count; at++) {
+        if (flat_buffers[at] == pointer) {
+            return FLAT_BASE + at * FLAT_SPAN;
+        }
+    }
+    if (flat_count == FLAT_BUFFERS) {
+        return 0;
+    }
+    flat_buffers[flat_count] = pointer;
+    return FLAT_BASE + flat_count++ * FLAT_SPAN;
+}
+
+static uint8_t *flat_pointer(uint32_t address)
+{
+    uint32_t at = (address - FLAT_BASE) / FLAT_SPAN;
+
+    return at < flat_count ? (uint8_t *) (uintptr_t) flat_buffers[at] + (address % FLAT_SPAN)
+                           : NULL;
+}
+
+static bool flat_read(void *context, uint32_t address, void *out, uint32_t size)
+{
+    uint8_t *bytes = flat_pointer(address);
+
+    (void) context;
+    if (bytes == NULL) {
+        return false;
+    }
+    memcpy(out, bytes, size);
+    return true;
+}
+
+static bool flat_write(void *context, uint32_t address, const void *bytes, uint32_t size)
+{
+    uint8_t *out = flat_pointer(address);
+
+    (void) context;
+    if (out == NULL) {
+        return false;
+    }
+    memcpy(out, bytes, size);
+    return true;
+}
 
 static bool is_window(void *context, uint32_t hwnd)
 {
@@ -26,12 +87,75 @@ static bool find_window(void *context, uint16_t low, uint32_t *hwnd_out)
     return false;
 }
 
-static const W16Os os = {.is_window = is_window, .find_window = find_window};
+static const W16Os os = {.is_window = is_window,
+                         .find_window = find_window,
+                         .flat_read = flat_read,
+                         .flat_write = flat_write,
+                         .flat_address = flat_address};
 
 static void start(void)
 {
+    uint32_t base = 0;
+
+    vmhost_fake_start_protected(&vm, &fake, &segments, NULL, 0);
+    memset(&global, 0, sizeof(global));
     memset(&host, 0, sizeof(host));
+    w16_global_start(&global, &vm);
+    host.vm = &vm;
+    host.global = &global;
     host.os = &os;
+    host.task.hinstance = 0x262E;
+    flat_count = 0;
+    if (vm.backend->memory_reserve(&vm, 0x1000, &base) && cpu_selectors_alloc(&vm, 1, &stack)) {
+        CpuDescriptor descriptor = cpu_descriptor(base, 0x0FFF, CpuSegmentData16);
+
+        (void) cpu_segments_set(&vm, stack, 1, &descriptor);
+    }
+}
+
+static GuestRegs stack_at(uint32_t sp)
+{
+    GuestRegs regs;
+
+    memset(&regs, 0, sizeof(regs));
+    regs.ss = stack;
+    regs.esp = sp;
+    return regs;
+}
+
+static uint32_t word_at(uint32_t far, uint32_t at)
+{
+    uint16_t value = 0;
+
+    (void) cpu_read16(&vm, (uint16_t) (far >> 16), (far & 0xFFFFU) + at, &value);
+    return value;
+}
+
+static uint32_t dword_at(uint32_t far, uint32_t at)
+{
+    return word_at(far, at) | word_at(far, at + 2U) << 16;
+}
+
+static uint32_t long_at(const uint8_t *bytes, uint32_t at)
+{
+    return (uint32_t) bytes[at] | (uint32_t) bytes[at + 1U] << 8 | (uint32_t) bytes[at + 2U] << 16 |
+           (uint32_t) bytes[at + 3U] << 24;
+}
+
+static void put_long(uint8_t *bytes, uint32_t at, uint32_t value)
+{
+    bytes[at] = (uint8_t) value;
+    bytes[at + 1U] = (uint8_t) (value >> 8);
+    bytes[at + 2U] = (uint8_t) (value >> 16);
+    bytes[at + 3U] = (uint8_t) (value >> 24);
+}
+
+static bool text_is(uint32_t far, const char *wanted)
+{
+    uint32_t length = 0;
+    const char *text = cpu_string_at(&vm, (uint16_t) (far >> 16), far & 0xFFFFU, &length);
+
+    return text != NULL && strcmp(text, wanted) == 0;
 }
 
 static W16Message to16(uint32_t hwnd, uint32_t message, uint32_t wparam, uint32_t lparam,
@@ -39,9 +163,10 @@ static W16Message to16(uint32_t hwnd, uint32_t message, uint32_t wparam, uint32_
 {
     const W16Message in = {hwnd, message, wparam, lparam};
     W16Converted out;
+    GuestRegs regs = stack_at(0x0800);
 
     memset(&out, 0, sizeof(out));
-    *how = w16_message_to16(&host, &in, &out);
+    *how = w16_message_to16(&host, &in, &out, &regs);
     return out.message;
 }
 
@@ -170,17 +295,195 @@ static void test_answers(void)
     char name[W16_MESSAGE_NAME_SIZE];
 
     start();
-    host_expect_u32("a brush from AX alone", w16_answer_to32(&host, &ctlcolor, 0xDEAD0FA3), 0x0FA3);
-    host_expect_u32("WM_CREATE's -1", w16_answer_to32(&host, &create, 0x1234FFFF), 0xFFFFFFFF);
-    host_expect_u32("HTERROR", w16_answer_to32(&host, &hit, 0x0000FFFE), 0xFFFFFFFE);
-    (void) w16_object16(&host, W16HandleIcon, 0x00051603);
-    host_expect_u32("an icon widened", w16_answer_to32(&host, &drag, 0x77771603), 0x00051603);
-    host_expect_u32("a LONG whole", w16_answer_to32(&host, &menuchar, 0x00020001), 0x00020001);
-    host_expect_u32("a length's word", w16_answer_to16(&host, &length16, 0x00000123), 0x0123);
-    host_expect_u32("a signed answer whole in DX:AX", w16_answer_to16(&host, &create16, 0xFFFFFFFF),
+    host_expect_u32("a brush from AX alone", w16_answer_to32(&host, &ctlcolor, 0xDEAD0FA3, NULL),
+                    0x0FA3);
+    host_expect_u32("WM_CREATE's -1", w16_answer_to32(&host, &create, 0x1234FFFF, NULL),
                     0xFFFFFFFF);
+    host_expect_u32("HTERROR", w16_answer_to32(&host, &hit, 0x0000FFFE, NULL), 0xFFFFFFFE);
+    (void) w16_object16(&host, W16HandleIcon, 0x00051603);
+    host_expect_u32("an icon widened", w16_answer_to32(&host, &drag, 0x77771603, NULL), 0x00051603);
+    host_expect_u32("a LONG whole", w16_answer_to32(&host, &menuchar, 0x00020001, NULL),
+                    0x00020001);
+    host_expect_u32("a length's word", w16_answer_to16(&host, &length16, 0x00000123, NULL), 0x0123);
+    host_expect_u32("a signed answer whole in DX:AX",
+                    w16_answer_to16(&host, &create16, 0xFFFFFFFF, NULL), 0xFFFFFFFF);
     w16_message_name(0x0019, name, sizeof(name));
     host_expect_string("a message named", name, "USER!MSG_0019");
+}
+
+/*
+ * A window's creation, as W1's Q101MS16 saw it on Windows 95: CREATESTRUCT
+ * (params=11223344, cy=200, cx=300, y=20, x=20, style=10CF0000, name, class,
+ * ex=00000100) and MINMAXINFO (max 648x488 at (-4,-4), tracks 112x27 to
+ * 652x492), copied below the task's stack, and MINMAXINFO's changes back.
+ */
+static void test_create(void)
+{
+    static const char name[] = "W1 16";
+    static const char class_name[] = "W1MSG16";
+    uint8_t create[48];
+    uint8_t minmax[40] = {0};
+    static const int32_t points[10] = {0, 0, 648, 488, -4, -4, 112, 27, 652, 492};
+    W16Converted converted;
+    GuestRegs regs;
+    uint32_t far;
+
+    start();
+    memset(create, 0, sizeof(create));
+    put_long(create, 0, 0x11223344);
+    put_long(create, 4, 0x00400000);
+    put_long(create, 16, 200);
+    put_long(create, 20, 300);
+    put_long(create, 24, 20);
+    put_long(create, 28, 20);
+    put_long(create, 32, 0x10CF0000);
+    put_long(create, 36, flat_address(NULL, name));
+    put_long(create, 40, flat_address(NULL, class_name));
+    put_long(create, 44, 0x00000100);
+    regs = stack_at(0x0800);
+    {
+        const W16Message in = {0x00030286, 0x0081, 0, flat_address(NULL, create)};
+
+        host_expect("WM_NCCREATE converted",
+                    w16_message_to16(&host, &in, &converted, &regs) == W16MessageConverted);
+    }
+    far = converted.message.lparam;
+    host_expect_u32("below the stack", far >> 16, stack);
+    host_expect_u32("SP lowered past it", regs.esp, far & 0xFFFFU);
+    host_expect_u32("params", dword_at(far, 0), 0x11223344);
+    host_expect_u32("the task's instance", word_at(far, 4), 0x262E);
+    host_expect_u32("cy", word_at(far, 10), 200);
+    host_expect_u32("cx", word_at(far, 12), 300);
+    host_expect_u32("y", word_at(far, 14), 20);
+    host_expect_u32("x", word_at(far, 16), 20);
+    host_expect_u32("style", dword_at(far, 18), 0x10CF0000);
+    host_expect("its name", text_is(dword_at(far, 22), "W1 16"));
+    host_expect("its class", text_is(dword_at(far, 26), "W1MSG16"));
+    host_expect_u32("ex", dword_at(far, 30), 0x00000100);
+
+    put_long(create, 28, 0x80000000);
+    put_long(create, 32, 0x50810000);
+    put_long(create, 8, 0x69);
+    put_long(create, 40, 0x0000C16E);
+    regs = stack_at(0x0800);
+    {
+        const W16Message in = {0x00030286, 0x0001, 0, flat_address(NULL, create)};
+
+        (void) w16_message_to16(&host, &in, &converted, &regs);
+    }
+    far = converted.message.lparam;
+    host_expect_u32("CW_USEDEFAULT", word_at(far, 16), 0x8000);
+    host_expect_u32("a child's id as its menu", word_at(far, 6), 0x0069);
+    host_expect_u32("a class atom stays one", dword_at(far, 26), 0x0000C16E);
+
+    for (uint32_t at = 0; at < 10U; at++) {
+        put_long(minmax, 4U * at, (uint32_t) points[at]);
+    }
+    regs = stack_at(0x0800);
+    {
+        const W16Message in = {0x00030286, 0x0024, 0, flat_address(NULL, minmax)};
+
+        (void) w16_message_to16(&host, &in, &converted, &regs);
+        far = converted.message.lparam;
+        host_expect_u32("max width", word_at(far, 4), 648);
+        host_expect_u32("max x", word_at(far, 8), 0xFFFC);
+        host_expect_u32("max track height", word_at(far, 18), 492);
+        (void) cpu_write16(&vm, (uint16_t) (far >> 16), (far & 0xFFFFU) + 16U, 600);
+        (void) w16_answer_to32(&host, &in, 0, &converted);
+    }
+    host_expect_u32("a change copied back", long_at(minmax, 32), 600);
+    host_expect_u32("the rest kept", long_at(minmax, 16), 0xFFFFFFFC);
+}
+
+/* WINDOWPOS and NCCALCSIZE as W1 saw them (flags=0043, rect=20,20,320,220), and back. */
+static void test_placement(void)
+{
+    uint8_t pos[28];
+    uint8_t rect[16];
+    W16Converted converted;
+    GuestRegs regs;
+    uint32_t far;
+
+    start();
+    (void) w16_window16(&host, 0x00030286);
+    put_long(pos, 0, 0x00030286);
+    put_long(pos, 4, 0xFFFFFFFF);
+    put_long(pos, 8, 10);
+    put_long(pos, 12, (uint32_t) -5);
+    put_long(pos, 16, 300);
+    put_long(pos, 20, 200);
+    put_long(pos, 24, 0x0043);
+    regs = stack_at(0x0800);
+    {
+        const W16Message in = {0x00030286, 0x0046, 0, flat_address(NULL, pos)};
+
+        (void) w16_message_to16(&host, &in, &converted, &regs);
+        far = converted.message.lparam;
+        host_expect_u32("its window", word_at(far, 0), 0x0286);
+        host_expect_u32("HWND_TOPMOST as a word", word_at(far, 2), 0xFFFF);
+        host_expect_u32("y", word_at(far, 6), 0xFFFB);
+        host_expect_u32("flags", word_at(far, 12), 0x0043);
+        (void) cpu_write16(&vm, (uint16_t) (far >> 16), (far & 0xFFFFU) + 8U, 250);
+        (void) w16_answer_to32(&host, &in, 0, &converted);
+    }
+    host_expect_u32("a changed width back", long_at(pos, 16), 250);
+    host_expect_u32("HWND_TOPMOST back", long_at(pos, 4), 0xFFFFFFFF);
+    host_expect_u32("y back", long_at(pos, 12), (uint32_t) -5);
+
+    put_long(rect, 0, 20);
+    put_long(rect, 4, 20);
+    put_long(rect, 8, 320);
+    put_long(rect, 12, 220);
+    regs = stack_at(0x0800);
+    {
+        const W16Message in = {0x00030286, 0x0083, 0, flat_address(NULL, rect)};
+
+        (void) w16_message_to16(&host, &in, &converted, &regs);
+        far = converted.message.lparam;
+        host_expect_u32("NCCALCSIZE's right", word_at(far, 4), 320);
+        (void) cpu_write16(&vm, (uint16_t) (far >> 16), (far & 0xFFFFU) + 2U, 39);
+        (void) w16_answer_to32(&host, &in, 0, &converted);
+    }
+    host_expect_u32("its client's top back", long_at(rect, 4), 39);
+}
+
+/* Texts: WM_SETTEXT's copied below the stack; WM_GETTEXT's buffer there, copied back. */
+static void test_texts(void)
+{
+    static const char sent[] = "From32";
+    char got[16];
+    W16Converted converted;
+    GuestRegs regs;
+    uint32_t far;
+
+    start();
+    regs = stack_at(0x0800);
+    {
+        const W16Message in = {0x00030286, 0x000C, 0, flat_address(NULL, sent)};
+
+        (void) w16_message_to16(&host, &in, &converted, &regs);
+        host_expect("WM_SETTEXT's text copied", text_is(converted.message.lparam, "From32"));
+    }
+    memset(got, 'x', sizeof(got));
+    regs = stack_at(0x0800);
+    {
+        const W16Message in = {0x00030286, 0x000D, sizeof(got), flat_address(NULL, got)};
+
+        (void) w16_message_to16(&host, &in, &converted, &regs);
+        far = converted.message.lparam;
+        host_expect_u32("WM_GETTEXT's room", converted.message.wparam, sizeof(got));
+        (void) cpu_write(&vm, (uint16_t) (far >> 16), far & 0xFFFFU, "TEXT16", 7);
+        host_expect_u32("its length answered", w16_answer_to32(&host, &in, 6, &converted), 6);
+    }
+    host_expect("the text copied back", strcmp(got, "TEXT16") == 0);
+
+    regs = stack_at(0x0200);
+    {
+        const W16Message in = {0x00030286, 0x000C, 0, flat_address(NULL, sent)};
+
+        host_expect("no room below the stack: not converted",
+                    w16_message_to16(&host, &in, &converted, &regs) == W16MessageUnbuilt);
+    }
 }
 
 void test_w16_msg(void)
@@ -189,4 +492,7 @@ void test_w16_msg(void)
     test_passed();
     test_lacking();
     test_answers();
+    test_create();
+    test_placement();
+    test_texts();
 }

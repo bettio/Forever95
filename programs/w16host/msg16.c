@@ -70,6 +70,15 @@
 #define WM_PRINT 0x0317U
 #define WM_PRINTCLIENT 0x0318U
 #define WM_CREATE 0x0001U
+#define WM_SETTEXT 0x000CU
+#define WM_WININICHANGE 0x001AU
+#define WM_DEVMODECHANGE 0x001BU
+#define WM_GETMINMAXINFO 0x0024U
+#define WM_DRAWITEM 0x002BU
+#define WM_MEASUREITEM 0x002CU
+#define WM_DELETEITEM 0x002DU
+#define WM_WINDOWPOSCHANGING 0x0046U
+#define WM_WINDOWPOSCHANGED 0x0047U
 #define WM_QUERYENDSESSION 0x0011U
 #define WM_QUERYOPEN 0x0013U
 #define WM_GETTEXT 0x000DU
@@ -81,6 +90,39 @@
 #define PARENT_DESTROY 0x0002U
 
 #define WORD_MASK 0xFFFFU
+#define WS_CHILD 0x40000000U
+#define CW_USEDEFAULT32 0x80000000U
+#define CW_USEDEFAULT16 0x8000U
+/* HWND_TOP and HWND_BOTTOM are words already; HWND_TOPMOST and HWND_NOTOPMOST are -1 and -2. */
+#define HWND_LAST_SPECIAL 1U
+#define HWND_NOTOPMOST16 0xFFFEU
+
+/* The most of a text copied below the task's stack (PROVISIONAL), and what a copy leaves under it.
+ */
+#define TEXT_ROOM 1024U
+#define STACK_KEEP 512U
+
+/* Each structure's bytes in each width. */
+#define CREATE32 48U
+#define CREATE16 34U
+#define MINMAX32 40U
+#define MINMAX16 20U
+#define RECT32 16U
+#define RECT16 8U
+#define CALCSIZE32 52U
+#define CALCSIZE16 28U
+#define WINDOWPOS32 28U
+#define WINDOWPOS16 14U
+#define MSG32 28U
+#define MSG16 18U
+#define DRAWITEM32 48U
+#define DRAWITEM16 26U
+#define MEASURE32 24U
+#define MEASURE16 14U
+#define DELETE32 20U
+#define DELETE16 12U
+#define COMPARE32 28U
+#define COMPARE16 18U
 
 static uint32_t low_word(uint32_t value)
 {
@@ -95,6 +137,352 @@ static uint32_t high_word(uint32_t value)
 static uint32_t pack(uint32_t low, uint32_t high)
 {
     return (low & WORD_MASK) | (high & WORD_MASK) << 16;
+}
+
+static void put16(uint8_t *at, uint32_t value)
+{
+    at[0] = (uint8_t) value;
+    at[1] = (uint8_t) (value >> 8);
+}
+
+static void put32(uint8_t *at, uint32_t value)
+{
+    put16(at, value);
+    put16(at + 2, value >> 16);
+}
+
+static uint32_t get16(const uint8_t *at)
+{
+    return (uint32_t) at[0] | (uint32_t) at[1] << 8;
+}
+
+static uint32_t get32(const uint8_t *at)
+{
+    return get16(at) | get16(at + 2) << 16;
+}
+
+static uint32_t signed16(uint32_t value)
+{
+    return (uint32_t) (int32_t) (int16_t) (value & WORD_MASK);
+}
+
+static uint32_t coordinate16(uint32_t value)
+{
+    return value == CW_USEDEFAULT32 ? CW_USEDEFAULT16 : value & WORD_MASK;
+}
+
+static uint32_t coordinate32(uint32_t value)
+{
+    return value == CW_USEDEFAULT16 ? CW_USEDEFAULT32 : signed16(value);
+}
+
+/* A WINDOWPOS's hwndInsertAfter: HWND_TOP and HWND_BOTTOM as they are, -1 and -2 as words. */
+static uint32_t after16(W16Host *host, uint32_t after)
+{
+    return after <= HWND_LAST_SPECIAL || after >= 0xFFFFFFFEU ? after & WORD_MASK
+                                                              : w16_window16(host, after);
+}
+
+static uint32_t after32(W16Host *host, uint32_t after)
+{
+    return after <= HWND_LAST_SPECIAL || after >= HWND_NOTOPMOST16 ? signed16(after)
+                                                                   : w16_window32(host, after);
+}
+
+static bool flat_get(W16Host *host, uint32_t address, void *out, uint32_t size)
+{
+    return address != 0 && host->os->flat_read(host->os_context, address, out, size);
+}
+
+static bool flat_put(W16Host *host, uint32_t address, const void *bytes, uint32_t size)
+{
+    return address != 0 && host->os->flat_write(host->os_context, address, bytes, size);
+}
+
+/* @p size bytes copied below @p stack's SP, word-aligned, which it lowers: their far address. */
+static bool below_stack(W16Host *host, GuestRegs *stack, const void *bytes, uint32_t size,
+                        uint32_t *far_out)
+{
+    uint32_t sp;
+    uint32_t room = (size + 1U) & ~1U;
+
+    if (stack == NULL) {
+        return false;
+    }
+    sp = stack->esp & WORD_MASK;
+    if (sp < room + STACK_KEEP || !cpu_write(host->vm, stack->ss, sp - room, bytes, size)) {
+        return false;
+    }
+    sp -= room;
+    stack->esp = (stack->esp & ~(uint32_t) WORD_MASK) | sp;
+    *far_out = (uint32_t) stack->ss << 16 | sp;
+
+    return true;
+}
+
+/* A 32-bit text, at most TEXT_ROOM bytes with its NUL, copied below the stack; NULL stays 0. */
+static bool text_below(W16Host *host, GuestRegs *stack, uint32_t flat, uint32_t *far_out)
+{
+    char text[TEXT_ROOM];
+    uint32_t length = 0;
+
+    if (flat == 0) {
+        *far_out = 0;
+        return true;
+    }
+    while (length + 1U < TEXT_ROOM && flat_get(host, flat + length, &text[length], 1) &&
+           text[length] != '\0') {
+        length++;
+    }
+    text[length] = '\0';
+
+    return below_stack(host, stack, text, length + 1U, far_out);
+}
+
+/* A 16-bit text's flat address, for 32-bit code to read where it is; 0 for none. */
+static uint32_t flat_text(W16Host *host, uint32_t far)
+{
+    uint32_t length = 0;
+    const char *text =
+        far != 0 ? cpu_string_at(host->vm, (uint16_t) (far >> 16), far & WORD_MASK, &length) : NULL;
+
+    return text != NULL ? host->os->flat_address(host->os_context, text) : 0;
+}
+
+/* CREATESTRUCT, its texts copied too; a class atom stays an atom. */
+static bool create_to16(W16Host *host, uint32_t flat, GuestRegs *stack, uint32_t *far_out)
+{
+    uint8_t cs32[CREATE32];
+    uint8_t cs16[CREATE16];
+    uint32_t name = 0;
+    uint32_t class_name;
+    uint32_t style;
+    uint32_t menu;
+
+    if (!flat_get(host, flat, cs32, sizeof(cs32))) {
+        return false;
+    }
+    style = get32(cs32 + 32);
+    menu = get32(cs32 + 8);
+    class_name = get32(cs32 + 40);
+    if (!text_below(host, stack, get32(cs32 + 36), &name) ||
+        ((class_name >> 16) != 0 && !text_below(host, stack, class_name, &class_name))) {
+        return false;
+    }
+    put32(cs16 + 0, get32(cs32 + 0));
+    put16(cs16 + 4, host->task.hinstance);
+    put16(cs16 + 6, (style & WS_CHILD) != 0 ? menu : w16_object16(host, W16HandleMenu, menu));
+    put16(cs16 + 8, w16_window16(host, get32(cs32 + 12)));
+    for (uint32_t at = 0; at < 4U; at++) {
+        put16(cs16 + 10 + 2 * at, coordinate16(get32(cs32 + 16 + 4 * at)));
+    }
+    put32(cs16 + 18, style);
+    put32(cs16 + 22, name);
+    put32(cs16 + 26, class_name);
+    put32(cs16 + 30, get32(cs32 + 44));
+
+    return below_stack(host, stack, cs16, sizeof(cs16), far_out);
+}
+
+static bool create_to32(W16Host *host, uint32_t far, W16Converted *out)
+{
+    uint8_t cs16[CREATE16];
+    uint8_t *cs32 = out->buffer;
+    uint32_t style;
+    uint32_t class_name;
+
+    if (!cpu_read(host->vm, (uint16_t) (far >> 16), far & WORD_MASK, cs16, sizeof(cs16))) {
+        return false;
+    }
+    style = get32(cs16 + 18);
+    class_name = get32(cs16 + 26);
+    put32(cs32 + 0, get32(cs16 + 0));
+    put32(cs32 + 4, 0);
+    put32(cs32 + 8, (style & WS_CHILD) != 0
+                        ? get16(cs16 + 6)
+                        : w16_object32(host, W16HandleMenu, (uint16_t) get16(cs16 + 6)));
+    put32(cs32 + 12, w16_window32(host, (uint16_t) get16(cs16 + 8)));
+    for (uint32_t at = 0; at < 4U; at++) {
+        put32(cs32 + 16 + 4 * at, coordinate32(get16(cs16 + 10 + 2 * at)));
+    }
+    put32(cs32 + 32, style);
+    put32(cs32 + 36, flat_text(host, get32(cs16 + 22)));
+    put32(cs32 + 40, (class_name >> 16) == 0 ? class_name : flat_text(host, class_name));
+    put32(cs32 + 44, get32(cs16 + 30));
+    out->message.lparam = host->os->flat_address(host->os_context, cs32);
+
+    return true;
+}
+
+/* @p count POINTs or RECTs' LONGs as shorts, and back. */
+static void longs_to16(const uint8_t *in, uint8_t *out, uint32_t count)
+{
+    for (uint32_t at = 0; at < count; at++) {
+        put16(out + 2 * at, get32(in + 4 * at));
+    }
+}
+
+static void shorts_to32(const uint8_t *in, uint8_t *out, uint32_t count)
+{
+    for (uint32_t at = 0; at < count; at++) {
+        put32(out + 4 * at, signed16(get16(in + 2 * at)));
+    }
+}
+
+/* @p count LONGs at @p flat as shorts, copied below the stack. */
+static bool longs_below(W16Host *host, GuestRegs *stack, uint32_t flat, uint32_t count,
+                        uint32_t *far_out)
+{
+    uint8_t longs[MINMAX32];
+    uint8_t shorts[MINMAX16];
+
+    if (!flat_get(host, flat, longs, 4U * count)) {
+        return false;
+    }
+    longs_to16(longs, shorts, count);
+
+    return below_stack(host, stack, shorts, 2U * count, far_out);
+}
+
+/* WINDOWPOS: hwnd, hwndInsertAfter, x, y, cx, cy, flags. */
+static void windowpos_to16(W16Host *host, const uint8_t *in, uint8_t *out)
+{
+    put16(out + 0, w16_window16(host, get32(in + 0)));
+    put16(out + 2, after16(host, get32(in + 4)));
+    longs_to16(in + 8, out + 4, 4);
+    put16(out + 12, get32(in + 24));
+}
+
+static void windowpos_to32(W16Host *host, const uint8_t *in, uint8_t *out)
+{
+    put32(out + 0, w16_window32(host, (uint16_t) get16(in + 0)));
+    put32(out + 4, after32(host, get16(in + 2)));
+    shorts_to32(in + 4, out + 8, 4);
+    put32(out + 24, get16(in + 12));
+}
+
+static bool windowpos_below(W16Host *host, GuestRegs *stack, uint32_t flat, uint32_t *far_out)
+{
+    uint8_t pos32[WINDOWPOS32];
+    uint8_t pos16[WINDOWPOS16];
+
+    if (!flat_get(host, flat, pos32, sizeof(pos32))) {
+        return false;
+    }
+    windowpos_to16(host, pos32, pos16);
+
+    return below_stack(host, stack, pos16, sizeof(pos16), far_out);
+}
+
+/* NCCALCSIZE_PARAMS: three RECTs and its WINDOWPOS, copied below too. */
+static bool calcsize_to16(W16Host *host, uint32_t flat, GuestRegs *stack, uint32_t *far_out)
+{
+    uint8_t params32[CALCSIZE32];
+    uint8_t pos32[WINDOWPOS32];
+    uint8_t params16[CALCSIZE16];
+    uint8_t pos16[WINDOWPOS16];
+    uint32_t pos_far = 0;
+
+    if (!flat_get(host, flat, params32, sizeof(params32))) {
+        return false;
+    }
+    if (get32(params32 + 48) != 0) {
+        if (!flat_get(host, get32(params32 + 48), pos32, sizeof(pos32))) {
+            return false;
+        }
+        windowpos_to16(host, pos32, pos16);
+        if (!below_stack(host, stack, pos16, sizeof(pos16), &pos_far)) {
+            return false;
+        }
+    }
+    longs_to16(params32, params16, 12);
+    put32(params16 + 24, pos_far);
+
+    return below_stack(host, stack, params16, sizeof(params16), far_out);
+}
+
+/* WM_GETDLGCODE's MSG: hwnd, message, wParam cut, lParam, time, point. */
+static bool msg_to16(W16Host *host, uint32_t flat, GuestRegs *stack, uint32_t *far_out)
+{
+    uint8_t msg32[MSG32];
+    uint8_t msg16[MSG16];
+
+    if (flat == 0) {
+        *far_out = 0;
+        return true;
+    }
+    if (!flat_get(host, flat, msg32, sizeof(msg32))) {
+        return false;
+    }
+    put16(msg16 + 0, w16_window16(host, get32(msg32 + 0)));
+    put16(msg16 + 2, get32(msg32 + 4));
+    put16(msg16 + 4, get32(msg32 + 8));
+    put32(msg16 + 6, get32(msg32 + 12));
+    put32(msg16 + 10, get32(msg32 + 16));
+    longs_to16(msg32 + 20, msg16 + 14, 2);
+
+    return below_stack(host, stack, msg16, sizeof(msg16), far_out);
+}
+
+/* The owner-draw structures: their kinds, ids and data as words, their window and DC cut. */
+static bool owner_to16(W16Host *host, uint32_t message, uint32_t flat, GuestRegs *stack,
+                       uint32_t *far_out)
+{
+    uint8_t in[DRAWITEM32];
+    uint8_t out[DRAWITEM16];
+    uint32_t size16;
+
+    switch (message) {
+    case WM_DRAWITEM:
+        if (!flat_get(host, flat, in, DRAWITEM32)) {
+            return false;
+        }
+        for (uint32_t at = 0; at < 5U; at++) {
+            put16(out + 2 * at, get32(in + 4 * at));
+        }
+        put16(out + 10, w16_window16(host, get32(in + 20)));
+        put16(out + 12, w16_object16(host, W16HandleDc, get32(in + 24)));
+        longs_to16(in + 28, out + 14, 4);
+        put32(out + 22, get32(in + 44));
+        size16 = DRAWITEM16;
+        break;
+    case WM_MEASUREITEM:
+        if (!flat_get(host, flat, in, MEASURE32)) {
+            return false;
+        }
+        for (uint32_t at = 0; at < 5U; at++) {
+            put16(out + 2 * at, get32(in + 4 * at));
+        }
+        put32(out + 10, get32(in + 20));
+        size16 = MEASURE16;
+        break;
+    case WM_DELETEITEM:
+        if (!flat_get(host, flat, in, DELETE32)) {
+            return false;
+        }
+        put16(out + 0, get32(in + 0));
+        put16(out + 2, get32(in + 4));
+        put16(out + 4, get32(in + 8));
+        put16(out + 6, w16_window16(host, get32(in + 12)));
+        put32(out + 8, get32(in + 16));
+        size16 = DELETE16;
+        break;
+    default:
+        if (!flat_get(host, flat, in, COMPARE32)) {
+            return false;
+        }
+        put16(out + 0, get32(in + 0));
+        put16(out + 2, get32(in + 4));
+        put16(out + 4, w16_window16(host, get32(in + 8)));
+        put16(out + 6, get32(in + 12));
+        put32(out + 8, get32(in + 16));
+        put16(out + 12, get32(in + 20));
+        put32(out + 14, get32(in + 24));
+        size16 = COMPARE16;
+        break;
+    }
+
+    return below_stack(host, stack, out, size16, far_out);
 }
 
 /* The messages Windows 95 sends a 32-bit window only (PROVISIONAL: W1's 16-bit creation had none).
@@ -133,12 +521,16 @@ static bool win16_lacks(uint32_t message)
     }
 }
 
-w16_message_t w16_message_to16(W16Host *host, const W16Message *in, W16Converted *out)
+w16_message_t w16_message_to16(W16Host *host, const W16Message *in, W16Converted *out,
+                               GuestRegs *stack)
 {
     W16Message *message = &out->message;
     uint32_t wparam = in->wparam;
     uint32_t lparam = in->lparam;
+    bool done = true;
 
+    out->copy = W16CopyNone;
+    out->flat32 = lparam;
     message->hwnd = w16_window16(host, in->hwnd);
     message->message = in->message;
     message->wparam = low_word(wparam);
@@ -191,11 +583,58 @@ w16_message_t w16_message_to16(W16Host *host, const W16Message *in, W16Converted
     case WM_INITMENUPOPUP:
         message->wparam = w16_object16(host, W16HandleMenu, wparam);
         break;
+    case WM_NCCREATE:
+    case WM_CREATE:
+        done = create_to16(host, lparam, stack, &message->lparam);
+        break;
+    case WM_GETMINMAXINFO:
+        done = longs_below(host, stack, lparam, 10, &message->lparam);
+        out->copy = W16CopyMinMax;
+        break;
+    case WM_NCCALCSIZE:
+        if (wparam != 0) {
+            done = calcsize_to16(host, lparam, stack, &message->lparam);
+            out->copy = W16CopyCalcSize;
+        } else {
+            done = longs_below(host, stack, lparam, 4, &message->lparam);
+            out->copy = W16CopyRect;
+        }
+        break;
+    case WM_WINDOWPOSCHANGING:
+    case WM_WINDOWPOSCHANGED:
+        done = windowpos_below(host, stack, lparam, &message->lparam);
+        out->copy = in->message == WM_WINDOWPOSCHANGING ? W16CopyWindowPos : W16CopyNone;
+        break;
+    case WM_SETTEXT:
+    case WM_WININICHANGE:
+    case WM_DEVMODECHANGE:
+        done = text_below(host, stack, lparam, &message->lparam);
+        break;
+    case WM_GETTEXT: {
+        static const uint8_t empty[TEXT_ROOM] = {0};
+
+        out->size = wparam < TEXT_ROOM ? wparam : TEXT_ROOM;
+        message->wparam = out->size;
+        done = below_stack(host, stack, empty, out->size, &message->lparam);
+        out->copy = W16CopyText;
+        break;
+    }
+    case WM_GETDLGCODE:
+        done = msg_to16(host, lparam, stack, &message->lparam);
+        break;
+    case WM_DRAWITEM:
+    case WM_MEASUREITEM:
+    case WM_DELETEITEM:
+    case WM_COMPAREITEM:
+        done = owner_to16(host, in->message, lparam, stack, &message->lparam);
+        out->copy = in->message == WM_MEASUREITEM ? W16CopyMeasure : W16CopyNone;
+        break;
     default:
         break;
     }
+    out->far16 = message->lparam;
 
-    return W16MessageConverted;
+    return done ? W16MessageConverted : W16MessageUnbuilt;
 }
 
 w16_message_t w16_message_to32(W16Host *host, const W16Message *in, W16Converted *out)
@@ -203,7 +642,11 @@ w16_message_t w16_message_to32(W16Host *host, const W16Message *in, W16Converted
     W16Message *message = &out->message;
     uint32_t wparam = low_word(in->wparam);
     uint32_t lparam = in->lparam;
+    uint8_t shorts[CALCSIZE16];
+    bool done = true;
 
+    out->copy = W16CopyNone;
+    out->far16 = lparam;
     message->hwnd = w16_window32(host, (uint16_t) in->hwnd);
     message->message = low_word(in->message);
     message->wparam = wparam;
@@ -259,8 +702,78 @@ w16_message_t w16_message_to32(W16Host *host, const W16Message *in, W16Converted
     case WM_INITMENUPOPUP:
         message->wparam = w16_object32(host, W16HandleMenu, (uint16_t) wparam);
         break;
-    default:
+    case WM_NCCREATE:
+    case WM_CREATE:
+        done = create_to32(host, lparam, out);
         break;
+    case WM_GETMINMAXINFO:
+        done = cpu_read(host->vm, (uint16_t) (lparam >> 16), lparam & WORD_MASK, shorts, MINMAX16);
+        shorts_to32(shorts, out->buffer, 10);
+        out->copy = W16CopyMinMax;
+        break;
+    case WM_NCCALCSIZE:
+        if (wparam != 0) {
+            uint8_t pos16[WINDOWPOS16];
+            uint32_t pos_far;
+
+            done = cpu_read(host->vm, (uint16_t) (lparam >> 16), lparam & WORD_MASK, shorts,
+                            CALCSIZE16);
+            shorts_to32(shorts, out->buffer, 12);
+            pos_far = get32(shorts + 24);
+            put32(out->buffer + 48, 0);
+            if (done && pos_far != 0 &&
+                cpu_read(host->vm, (uint16_t) (pos_far >> 16), pos_far & WORD_MASK, pos16,
+                         sizeof(pos16))) {
+                windowpos_to32(host, pos16, out->buffer + CALCSIZE32);
+                put32(out->buffer + 48,
+                      host->os->flat_address(host->os_context, out->buffer + CALCSIZE32));
+            }
+            out->copy = W16CopyCalcSize;
+        } else {
+            done =
+                cpu_read(host->vm, (uint16_t) (lparam >> 16), lparam & WORD_MASK, shorts, RECT16);
+            shorts_to32(shorts, out->buffer, 4);
+            out->copy = W16CopyRect;
+        }
+        break;
+    case WM_WINDOWPOSCHANGING:
+    case WM_WINDOWPOSCHANGED:
+        done =
+            cpu_read(host->vm, (uint16_t) (lparam >> 16), lparam & WORD_MASK, shorts, WINDOWPOS16);
+        windowpos_to32(host, shorts, out->buffer);
+        out->copy = message->message == WM_WINDOWPOSCHANGING ? W16CopyWindowPos : W16CopyNone;
+        break;
+    case WM_SETTEXT:
+    case WM_WININICHANGE:
+    case WM_DEVMODECHANGE:
+        message->lparam = flat_text(host, lparam);
+        return lparam == 0 || message->lparam != 0 ? W16MessageConverted : W16MessageUnbuilt;
+    case WM_GETTEXT: {
+        void *buffer = lparam != 0 ? cpu_host_at(host->vm, (uint16_t) (lparam >> 16),
+                                                 lparam & WORD_MASK, wparam, true)
+                                   : NULL;
+
+        message->lparam = buffer != NULL ? host->os->flat_address(host->os_context, buffer) : 0;
+        return message->lparam != 0 || wparam == 0 ? W16MessageConverted : W16MessageUnbuilt;
+    }
+    case WM_DRAWITEM:
+    case WM_MEASUREITEM:
+    case WM_DELETEITEM:
+    case WM_COMPAREITEM:
+    case WM_GETDLGCODE:
+        if (message->message != WM_GETDLGCODE || lparam != 0) {
+            return W16MessageUnbuilt;
+        }
+        return W16MessageConverted;
+    default:
+        return W16MessageConverted;
+    }
+    if (!done) {
+        return W16MessageUnbuilt;
+    }
+    if (out->copy != W16CopyNone || message->message == WM_WINDOWPOSCHANGED ||
+        message->message == WM_NCCREATE || message->message == WM_CREATE) {
+        message->lparam = host->os->flat_address(host->os_context, out->buffer);
     }
 
     return W16MessageConverted;
@@ -311,8 +824,98 @@ static answer_t answer_of(uint32_t message)
     }
 }
 
-uint32_t w16_answer_to32(W16Host *host, const W16Message *message32, uint32_t answer16)
+/* What 16-bit code wrote into a copy, back where 32-bit code looks for it. */
+static void copy_to32(W16Host *host, const W16Converted *converted, uint32_t answer16)
 {
+    uint32_t far = converted->far16;
+    uint16_t selector = (uint16_t) (far >> 16);
+    uint8_t shorts[CALCSIZE16];
+    uint8_t longs[CALCSIZE32];
+    uint32_t count = 0;
+
+    switch (converted->copy) {
+    case W16CopyMinMax:
+        count = 10;
+        break;
+    case W16CopyRect:
+        count = 4;
+        break;
+    case W16CopyCalcSize:
+        count = 12;
+        break;
+    case W16CopyWindowPos:
+        if (cpu_read(host->vm, selector, far & WORD_MASK, shorts, WINDOWPOS16)) {
+            windowpos_to32(host, shorts, longs);
+            (void) flat_put(host, converted->flat32, longs, WINDOWPOS32);
+        }
+        return;
+    case W16CopyMeasure:
+        if (cpu_read(host->vm, selector, (far + 6U) & WORD_MASK, shorts, 4)) {
+            shorts_to32(shorts, longs, 2);
+            (void) flat_put(host, converted->flat32 + 12U, longs, 8);
+        }
+        return;
+    case W16CopyText: {
+        char text[TEXT_ROOM];
+        uint32_t length = low_word(answer16);
+
+        if (converted->size == 0) {
+            return;
+        }
+        if (length >= converted->size) {
+            length = converted->size - 1U;
+        }
+
+        if (cpu_read(host->vm, selector, far & WORD_MASK, text, length)) {
+            text[length] = '\0';
+            (void) flat_put(host, converted->flat32, text, length + 1U);
+        }
+        return;
+    }
+    case W16CopyNone:
+    default:
+        return;
+    }
+    if (cpu_read(host->vm, selector, far & WORD_MASK, shorts, 2U * count)) {
+        shorts_to32(shorts, longs, count);
+        (void) flat_put(host, converted->flat32, longs, 4U * count);
+    }
+}
+
+/* What 32-bit code wrote into a 16-bit structure's copy, back into the structure. */
+static void copy_to16(W16Host *host, const W16Converted *converted)
+{
+    uint32_t far = converted->far16;
+    uint8_t shorts[CALCSIZE16];
+    uint32_t count = 0;
+
+    switch (converted->copy) {
+    case W16CopyMinMax:
+        count = 10;
+        break;
+    case W16CopyRect:
+        count = 4;
+        break;
+    case W16CopyCalcSize:
+        count = 12;
+        break;
+    case W16CopyWindowPos:
+        windowpos_to16(host, converted->buffer, shorts);
+        (void) cpu_write(host->vm, (uint16_t) (far >> 16), far & WORD_MASK, shorts, WINDOWPOS16);
+        return;
+    default:
+        return;
+    }
+    longs_to16(converted->buffer, shorts, count);
+    (void) cpu_write(host->vm, (uint16_t) (far >> 16), far & WORD_MASK, shorts, 2U * count);
+}
+
+uint32_t w16_answer_to32(W16Host *host, const W16Message *message32, uint32_t answer16,
+                         const W16Converted *converted)
+{
+    if (converted != NULL) {
+        copy_to32(host, converted, answer16);
+    }
     switch (answer_of(message32->message)) {
     case AnswerWord:
     case AnswerBrush:
@@ -327,8 +930,12 @@ uint32_t w16_answer_to32(W16Host *host, const W16Message *message32, uint32_t an
     }
 }
 
-uint32_t w16_answer_to16(W16Host *host, const W16Message *message16, uint32_t answer32)
+uint32_t w16_answer_to16(W16Host *host, const W16Message *message16, uint32_t answer32,
+                         const W16Converted *converted)
 {
+    if (converted != NULL) {
+        copy_to16(host, converted);
+    }
     switch (answer_of(message16->message)) {
     case AnswerIcon:
         return w16_object16(host, W16HandleIcon, answer32);

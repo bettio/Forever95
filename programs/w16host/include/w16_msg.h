@@ -53,10 +53,32 @@ typedef enum
 /* "USER!MSG_xxxx" and its NUL. */
 #define W16_MESSAGE_NAME_SIZE 16U
 
+/* What a message's conversion copies back once it is answered. */
+typedef enum
+{
+    W16CopyNone,
+    W16CopyMinMax,
+    W16CopyRect,
+    W16CopyCalcSize,
+    W16CopyWindowPos,
+    W16CopyText,
+    W16CopyMeasure
+} w16_copy_t;
+
+/* A 16-bit structure's 32-bit copy: the largest, NCCALCSIZE_PARAMS and its WINDOWPOS. */
+#define W16_CONVERTED_BYTES 96U
+
 /* A conversion: the message converted, and what its answer needs. */
 typedef struct
 {
     W16Message message;
+    /* What goes back after the call, between the 16-bit copy and the 32-bit one. */
+    w16_copy_t copy;
+    uint32_t far16;
+    uint32_t flat32;
+    uint32_t size;
+    /* A 16-bit structure's 32-bit copy, which the converted lParam points at. */
+    uint8_t buffer[W16_CONVERTED_BYTES];
 } W16Converted;
 
 #ifdef __cplusplus

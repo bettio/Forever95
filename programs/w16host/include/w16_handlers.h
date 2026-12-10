@@ -156,17 +156,27 @@ uint32_t w16_proc32(W16Host *host, uint32_t far16, w16_proc_t kind);
  */
 uint32_t w16_proc16(W16Host *host, uint32_t proc32);
 
-/** @brief A 32-bit message for 16-bit code: converted, or one Win16 lacks. */
-w16_message_t w16_message_to16(W16Host *host, const W16Message *in, W16Converted *out);
+/**
+ * @brief A 32-bit message for 16-bit code: converted, its structures and
+ * texts copied below @p stack's SP, which it lowers; or one Win16 lacks, or
+ * one it cannot convert (no room).
+ */
+w16_message_t w16_message_to16(W16Host *host, const W16Message *in, W16Converted *out,
+                               GuestRegs *stack);
 
-/** @brief A 16-bit message for 32-bit code: converted, or one whose conversion is not built. */
+/**
+ * @brief A 16-bit message for 32-bit code: converted, its structures copied
+ * into @p out's buffer; or one whose conversion is not built.
+ */
 w16_message_t w16_message_to32(W16Host *host, const W16Message *in, W16Converted *out);
 
 /** @brief 16-bit code's answer (DX:AX) to a message, as its 32-bit sender takes it. */
-uint32_t w16_answer_to32(W16Host *host, const W16Message *message32, uint32_t answer16);
+uint32_t w16_answer_to32(W16Host *host, const W16Message *message32, uint32_t answer16,
+                         const W16Converted *converted);
 
 /** @brief 32-bit code's answer to a message, as its 16-bit sender takes it in DX:AX. */
-uint32_t w16_answer_to16(W16Host *host, const W16Message *message16, uint32_t answer32);
+uint32_t w16_answer_to16(W16Host *host, const W16Message *message16, uint32_t answer32,
+                         const W16Converted *converted);
 
 /** @brief "USER!MSG_xxxx", the name an unconvertible 16-bit message ends its task with. */
 void w16_message_name(uint32_t message16, char *out, uint32_t size);

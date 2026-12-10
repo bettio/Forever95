@@ -162,6 +162,10 @@ typedef struct
                           uint32_t wparam, uint32_t lparam);
     uint32_t (*default_proc)(void *context, uint32_t hwnd, uint32_t message, uint32_t wparam,
                              uint32_t lparam);
+    /* 32-bit memory by its flat address, read and written; and a host buffer's flat address. */
+    bool (*flat_read)(void *context, uint32_t address, void *out, uint32_t size);
+    bool (*flat_write)(void *context, uint32_t address, const void *bytes, uint32_t size);
+    uint32_t (*flat_address)(void *context, const void *pointer);
 } W16Os;
 
 /*
