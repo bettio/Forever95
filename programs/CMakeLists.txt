@@ -52,6 +52,29 @@ if(NOT FOREVER95_GUI)
     return()
 endif()
 
+# W16HOST.EXE, the host a 16-bit Windows program runs in (ADR-269, ADR-276,
+# ADR-278): a windowed program, so GUI trees only, built from the VM host's
+# sources and its own. The kernel's LDT rule and the V86 monitor's decoder
+# are linked in, as COMDLG32 links the shell's link reader. Every header of
+# both directories is an input, so a changed declaration rebuilds it.
+file(GLOB w16host_headers CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/w16host/include/*.h"
+     "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/*.h" "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/*.h")
+forever95_build_program(
+    NAME W16HOST.EXE
+    DIRECTORY w16host
+    SOURCES w16host.c entry.c registries.c kernel16.c user16.c task.c load16.c ne.c global.c
+            local.c w16_modules.c ../vmhost/cpu.c ../vmhost/segments.c ../vmhost/pm16.c
+            ../vmhost/services.c ../vmhost/dos_os.c ../vmhost/command.c
+            ../../kernel/arch/i386/ldt_check.c ../../kernel/arch/i386/vm86/decode.c
+    IMPORTS kernel32.def
+    HEADERS ${w16host_headers}
+            "${CMAKE_SOURCE_DIR}/kernel/arch/i386/ldt_check.h"
+            "${CMAKE_SOURCE_DIR}/kernel/arch/i386/vm86/decode.h"
+            "${FOREVER95_W16_MODULE_DATA}"
+    OUT_VARIABLE w16host_program)
+add_dependencies(program_W16HOST_EXE w16_module_data)
+set(FOREVER95_W16HOST_PROGRAM "${w16host_program}" PARENT_SCOPE)
+
 # COMDLG32.DLL, ours, in ring 3 at Windows 95's base and with its ordinals
 # (ADR-209). Every GUI boot carries it as the catalog's built-in library, a
 # module that counts as none (ADR-252), as the system DLL it replaces was in

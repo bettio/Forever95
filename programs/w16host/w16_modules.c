@@ -8,6 +8,9 @@
 
 #include <stddef.h>
 
+/* The tables, from programs/w16host/modules (tools/w16_modules.py). */
+#include "w16_module_data.inc"
+
 static char upper(char c)
 {
     return c >= 'a' && c <= 'z' ? (char) (c - 'a' + 'A') : c;

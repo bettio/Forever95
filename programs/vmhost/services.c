@@ -382,6 +382,11 @@ static cpu_next_t on_fault(Vm *vm, const CpuEvent *event, GuestRegs *regs)
 const CpuCallouts dos_callouts = {
     .interrupt = on_interrupt, .port = on_port, .halt = on_halt, .fault = on_fault};
 
+cpu_next_t dos_int21(Vm *vm, GuestRegs *regs)
+{
+    return int21(vm, dos_of(vm), regs);
+}
+
 void dos_start(Vm *vm, Dos *dos, const DosOs *os, void *os_context, uint16_t psp)
 {
     uint8_t *bytes = (uint8_t *) dos;

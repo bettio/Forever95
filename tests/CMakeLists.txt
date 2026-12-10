@@ -345,7 +345,9 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/vmhost/services.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_dos.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/w16_modules.c"
-        "${FOREVER95_W16_MODULE_DATA}"
+        "${CMAKE_SOURCE_DIR}/programs/w16host/registries.c"
+        "${CMAKE_SOURCE_DIR}/programs/w16host/kernel16.c"
+        "${CMAKE_SOURCE_DIR}/programs/w16host/user16.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_modules.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/global.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_global.c"
@@ -434,7 +436,7 @@ if(FOREVER95_HOST_CC)
                 -I "${CMAKE_SOURCE_DIR}/components/fat"
                 -o "${host_test_binary}" ${host_test_sources}
         DEPENDS ${host_test_sources} ${host_test_headers} ${host_test_defs}
-                "${FOREVER95_FONT_INC}" "${FOREVER95_ICONS_INC}"
+                "${FOREVER95_FONT_INC}" "${FOREVER95_ICONS_INC}" "${FOREVER95_W16_MODULE_DATA}"
         COMMENT "Building host-native unit tests"
         VERBATIM)
 
@@ -20089,6 +20091,74 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_EXIT:"
             "PANIC:"
             "CPU_EXCEPTION:")
+
+    if(FOREVER95_GUI)
+        # ADR-278: 16-bit Windows programs booted as the program, the real
+        # Win16 host among the modules. The kernel's own NE file (no imports,
+        # a raw INT 21h's 4Ch with 5) runs as it is.
+        forever95_add_runtime_test(
+            NAME run.w16_minimal
+            APP "${FOREVER95_FOREIGN_DIR}/HELLO16.EXE"
+            LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+            LABELS "runtime;process;win32;win16"
+            EXPECT
+                "APP: entered"
+                "RUN: exited"
+                "APP_EXIT: 5"
+                "RUN: done"
+            REJECT
+                "DLL_STUB:"
+                "PE_ERROR:"
+                "PANIC:"
+                "CPU_EXCEPTION:"
+                "USER_EXCEPTION:")
+
+        if(FOREVER95_CAN_BUILD_NE_FIXTURES)
+            forever95_build_ne_fixture(NAME W16STUB SOURCES stub.c OUT_VARIABLE w16_stub_program)
+
+            # The kit itself: InitTask, WaitEvent and InitApp, a line through
+            # DOS3Call's 40h, and 16 through its 4Ch.
+            forever95_add_runtime_test(
+                NAME run.w16_print
+                ALSO_CPU 486
+                APP "${w16_print_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16"
+                EXPECT
+                    "APP: entered"
+                    "APP_STDOUT: W16PRINT:hello|n=1"
+                    "RUN: exited"
+                    "APP_EXIT: 16"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # ADR-275: an entry the host has not built ends the task, naming
+            # itself, with the host's own 104h.
+            forever95_add_runtime_test(
+                NAME run.w16_stub
+                APP "${w16_stub_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16"
+                EXPECT
+                    "APP: entered"
+                    "APP_STDOUT: W16STUB:calling"
+                    "DLL_STUB: USER!LOADICON"
+                    "RUN: exited"
+                    "APP_EXIT: 260"
+                    "RUN: done"
+                REJECT
+                    "W16STUB:returned"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+        endif()
+    endif()
 
     # ADR-273: C: with the real DOS host in C:\WINDOWS\SYSTEM, and the hello
     # programs and SPIN.EXE, which never ends, in C:\DOS; no host is among the

@@ -115,7 +115,7 @@ add_custom_target(gfx_font DEPENDS "${FOREVER95_FONT_INC}")
 # The exports of Windows 95's 16-bit KERNEL, USER, GDI and KEYBOARD, committed
 # as facts (programs/w16host/modules, ADR-275) and turned into C once, for
 # W16HOST.EXE and the host tests alike.
-set(FOREVER95_W16_MODULE_DATA "${FOREVER95_GENERATED_DIR}/w16_module_data.c")
+set(FOREVER95_W16_MODULE_DATA "${FOREVER95_GENERATED_DIR}/w16_module_data.inc")
 set(FOREVER95_W16_MODULE_TABLES
     "${CMAKE_SOURCE_DIR}/programs/w16host/modules/KERNEL.exp"
     "${CMAKE_SOURCE_DIR}/programs/w16host/modules/USER.exp"

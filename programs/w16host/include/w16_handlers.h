@@ -1,0 +1,38 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * The built entries' handlers, one per registry line. Each reads its
+ * arguments from the guest's stack (a Pascal caller's: the last one nearest
+ * the return address) and answers in the guest's registers; a register-based
+ * one also returns itself.
+ */
+#ifndef _W16HOST_W16_HANDLERS_H_
+#define _W16HOST_W16_HANDLERS_H_
+
+#include "w16_host.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* The word and the doubleword @p at bytes above the caller's return address. */
+uint16_t w16_arg16(W16Host *host, const GuestRegs *regs, uint32_t at);
+uint32_t w16_arg32(W16Host *host, const GuestRegs *regs, uint32_t at);
+
+void w16_set_ax(GuestRegs *regs, uint16_t value);
+void w16_set_dx_ax(GuestRegs *regs, uint32_t value);
+
+cpu_next_t k16_InitTask(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_WaitEvent(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_DOS3Call(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_InitApp(W16Host *host, GuestRegs *regs);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _W16HOST_W16_HANDLERS_H_ */

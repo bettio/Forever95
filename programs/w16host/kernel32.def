@@ -1,0 +1,11 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+ExitProcess@4
+GetCommandLineA@0
+GetEnvironmentStrings@0
+GetStdHandle@4
+WriteFile@20
+RaiseException@16
+GetStartupInfoA@4
+VirtualAlloc@16
+VirtualFree@12

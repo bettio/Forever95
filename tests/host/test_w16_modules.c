@@ -8,6 +8,7 @@
 
 #include <string.h>
 
+#include "w16_host.h"
 #include "w16_modules.h"
 
 static uint16_t ordinal_of(w16_module_t module, const char *name)
@@ -120,6 +121,32 @@ static void test_order(void)
     host_expect("each found at its ordinal", all_found);
 }
 
+/* Every built entry is a Windows 95 export, at its ordinal and under its name: nothing else can be
+ * built. */
+static void test_registries(void)
+{
+    uint32_t lines = 0;
+
+    for (uint32_t module = 0; module < W16ModuleCount; module++) {
+        const W16Registry *registry = &w16_registries[module];
+
+        for (uint32_t at = 0; at < registry->count; at++) {
+            const W16Built *built = &registry->built[at];
+            const W16Export *entry = w16_export_at((w16_module_t) module, built->ordinal);
+
+            host_expect(built->name, entry != NULL &&
+                                         strcmp(w16_export_name((w16_module_t) module, entry),
+                                                built->name) == 0 &&
+                                         (entry->flags & W16_EXPORT_CONSTANT) == 0);
+            if (at > 0) {
+                host_expect("in ordinal order", built->ordinal > registry->built[at - 1U].ordinal);
+            }
+            lines++;
+        }
+    }
+    host_expect("some built", lines > 0);
+}
+
 void test_w16_modules(void)
 {
     test_counts();
@@ -127,4 +154,5 @@ void test_w16_modules(void)
     test_constants();
     test_names();
     test_order();
+    test_registries();
 }

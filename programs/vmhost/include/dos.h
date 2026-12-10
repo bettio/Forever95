@@ -95,6 +95,12 @@ typedef struct
 extern const CpuCallouts dos_callouts;
 
 /**
+ * @brief INT 21h with @p regs, the Dos its callouts context, whatever mode
+ * the VM runs: a 16-bit Windows task's DOS3Call and raw INT 21h reach it too.
+ */
+cpu_next_t dos_int21(Vm *vm, GuestRegs *regs);
+
+/**
  * @brief Make @p vm a DOS program's, whose PSP is at @p psp, served by @p os
  */
 void dos_start(Vm *vm, Dos *dos, const DosOs *os, void *os_context, uint16_t psp);

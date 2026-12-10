@@ -1,0 +1,25 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "w16_host.h"
+
+#include <stddef.h>
+
+#include "k16_registry.h"
+#include "u16_registry.h"
+#include "w16_handlers.h"
+
+#define W16_BUILT(ordinal, name, kind, bytes, handler) {ordinal, kind, bytes, handler, #name},
+
+static const W16Built kernel_built[] = {W16_KERNEL_ENTRIES(W16_BUILT)};
+static const W16Built user_built[] = {W16_USER_ENTRIES(W16_BUILT)};
+
+const W16Registry w16_registries[W16ModuleCount] = {
+    {kernel_built, sizeof(kernel_built) / sizeof(kernel_built[0])},
+    {user_built, sizeof(user_built) / sizeof(user_built[0])},
+    {NULL, 0},
+    {NULL, 0},
+};
