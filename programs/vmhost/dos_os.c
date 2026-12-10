@@ -11,12 +11,15 @@
 #include "dos_os.h"
 
 #include "dll_stub.h"
+#include "dos_calls.h"
 
 #define STDERR_HANDLE 2U
 /* The attributes a file can be made with, and those DOS reports (the directory's too). */
 #define DOS_MADE_ATTRIBUTES 0x27U
 #define DOS_ATTRIBUTES 0x37U
 #define SEEK_FAILED 0xFFFFFFFFUL
+/* What a search returns only when asked: hidden, system and directory entries. */
+#define DOS_SEARCHED_ONLY_AS_ASKED 0x16U
 
 bool dos_os_write(void *context, uint16_t handle, const uint8_t *bytes, uint32_t count,
                   uint32_t *written_out)
@@ -213,6 +216,256 @@ bool dos_os_path_attributes(void *context, const char *path, bool set, uint16_t 
     return true;
 }
 
+/* A directory call's error: DOS's directory functions call a missing one a path not found. */
+static uint16_t directory_error(void)
+{
+    uint16_t error = last_error();
+
+    return error == ERROR_FILE_NOT_FOUND ? DOS_ERROR_PATH_NOT_FOUND : error;
+}
+
+bool dos_os_dir_make(void *context, const char *path, uint16_t *error_out)
+{
+    (void) context;
+    if (!CreateDirectoryA(path, 0)) {
+        *error_out = directory_error();
+        return false;
+    }
+
+    return true;
+}
+
+bool dos_os_dir_remove(void *context, const char *path, uint16_t *error_out)
+{
+    (void) context;
+    if (!RemoveDirectoryA(path)) {
+        *error_out = directory_error();
+        return false;
+    }
+
+    return true;
+}
+
+bool dos_os_dir_set(void *context, const char *path, uint16_t *error_out)
+{
+    (void) context;
+    if (!SetCurrentDirectoryA(path)) {
+        *error_out = directory_error();
+        return false;
+    }
+
+    return true;
+}
+
+/* @p drive's directory (0 the current drive's, 1 A:), short or long, from the root's backslash on.
+ */
+bool dos_os_dir_get(void *context, uint8_t drive, bool long_names, char *path_out, uint32_t size,
+                    uint16_t *error_out)
+{
+    char asked[4] = {'A', ':', '.', '\0'};
+    char full[DOS_PATH_SIZE];
+    char shorter[DOS_PATH_SIZE];
+    const char *path = full;
+    char *part = 0;
+    uint32_t at = 0;
+
+    (void) context;
+    asked[0] = (char) (drive != 0 ? 'A' + drive - 1 : 0);
+    if ((drive == 0 ? GetCurrentDirectoryA(sizeof(full), full)
+                    : GetFullPathNameA(asked, sizeof(full), full, &part)) == 0 ||
+        full[1] != ':') {
+        *error_out = DOS_ERROR_INVALID_DRIVE;
+        return false;
+    }
+    if (!long_names && GetShortPathNameA(full, shorter, sizeof(shorter)) != 0) {
+        path = shorter;
+    }
+    path += path[2] == '\\' ? 3 : 2;
+    while (path[at] != '\0' && at + 1U < size) {
+        char c = path[at];
+
+        path_out[at++] = !long_names && c >= 'a' && c <= 'z' ? (char) (c - 'a' + 'A') : c;
+    }
+    path_out[at] = '\0';
+
+    return true;
+}
+
+uint8_t dos_os_drive_get(void *context)
+{
+    char full[DOS_PATH_SIZE];
+    char letter;
+
+    (void) context;
+    if (GetCurrentDirectoryA(sizeof(full), full) == 0 || full[1] != ':') {
+        return 2;
+    }
+    letter = full[0] >= 'a' && full[0] <= 'z' ? (char) (full[0] - 'a' + 'A') : full[0];
+
+    return (uint8_t) (letter - 'A');
+}
+
+bool dos_os_drive_set(void *context, uint8_t drive)
+{
+    char root[3] = {(char) ('A' + drive), ':', '\0'};
+
+    (void) context;
+
+    return drive < 26U && SetCurrentDirectoryA(root) != FALSE;
+}
+
+bool dos_os_drive_space(void *context, uint8_t drive, DosSpace *space_out)
+{
+    char root[4] = {(char) ('A' + drive), ':', '\\', '\0'};
+    DWORD sectors_per_cluster = 0;
+    DWORD bytes_per_sector = 0;
+    DWORD free_clusters = 0;
+    DWORD total_clusters = 0;
+
+    (void) context;
+    if (drive >= 26U || !GetDiskFreeSpaceA(root, &sectors_per_cluster, &bytes_per_sector,
+                                           &free_clusters, &total_clusters)) {
+        return false;
+    }
+    space_out->sectors_per_cluster = sectors_per_cluster;
+    space_out->bytes_per_sector = bytes_per_sector;
+    space_out->free_clusters = free_clusters;
+    space_out->total_clusters = total_clusters;
+
+    return true;
+}
+
+/*
+ * What DOS's searches show of a name: its short form in capitals, and only
+ * the hidden, system and directory entries the search asked for, as DOS
+ * matches them.
+ */
+static bool found_of(const WIN32_FIND_DATAA *data, uint8_t attributes, DosFound *found_out)
+{
+    FILETIME local;
+    WORD date = 0;
+    WORD time = 0;
+    const char *name =
+        data->cAlternateFileName[0] != '\0' ? data->cAlternateFileName : data->cFileName;
+    uint32_t at = 0;
+    uint8_t has = (uint8_t) (data->dwFileAttributes & DOS_ATTRIBUTES);
+
+    if ((has & DOS_SEARCHED_ONLY_AS_ASKED & ~attributes) != 0) {
+        return false;
+    }
+    (void) (FileTimeToLocalFileTime(&data->ftLastWriteTime, &local) &&
+            FileTimeToDosDateTime(&local, &date, &time));
+    found_out->attributes = has;
+    found_out->date = date;
+    found_out->time = time;
+    found_out->size = data->nFileSizeLow;
+    while (name[at] != '\0' && at + 1U < sizeof(found_out->name)) {
+        char c = name[at];
+
+        found_out->name[at++] = c >= 'a' && c <= 'z' ? (char) (c - 'a' + 'A') : c;
+    }
+    while (at < sizeof(found_out->name)) {
+        found_out->name[at++] = '\0';
+    }
+
+    return true;
+}
+
+/* A search keeps the attributes it asked for beside the system's handle. */
+typedef struct
+{
+    HANDLE handle;
+    uint8_t attributes;
+} DosOsSearch;
+
+static DosOsSearch searches[DOS_SEARCHES];
+
+static bool next_found(DosOsSearch *search, WIN32_FIND_DATAA *data, DosFound *found_out)
+{
+    while (FindNextFileA(search->handle, data)) {
+        if (found_of(data, search->attributes, found_out)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool dos_os_find_first(void *context, const char *pattern, uint8_t attributes, DosFound *found_out,
+                       uint32_t *search_out, uint16_t *error_out)
+{
+    WIN32_FIND_DATAA data;
+    uint32_t slot = 0;
+
+    (void) context;
+    while (slot < DOS_SEARCHES && searches[slot].handle != 0) {
+        slot++;
+    }
+    if (slot == DOS_SEARCHES) {
+        *error_out = DOS_ERROR_NO_MORE_FILES;
+        return false;
+    }
+
+    HANDLE handle = FindFirstFileA(pattern, &data);
+
+    if (handle == INVALID_HANDLE_VALUE) {
+        DWORD error = GetLastError();
+
+        *error_out = error == ERROR_FILE_NOT_FOUND ? DOS_ERROR_NO_MORE_FILES : last_error();
+        return false;
+    }
+    searches[slot].handle = handle;
+    searches[slot].attributes = attributes;
+    if (!found_of(&data, attributes, found_out) && !next_found(&searches[slot], &data, found_out)) {
+        FindClose(handle);
+        searches[slot].handle = 0;
+        *error_out = DOS_ERROR_NO_MORE_FILES;
+        return false;
+    }
+    *search_out = slot + 1U;
+
+    return true;
+}
+
+bool dos_os_find_next(void *context, uint32_t search, DosFound *found_out, uint16_t *error_out)
+{
+    WIN32_FIND_DATAA data;
+
+    (void) context;
+    if (search == 0 || search > DOS_SEARCHES || searches[search - 1U].handle == 0 ||
+        !next_found(&searches[search - 1U], &data, found_out)) {
+        *error_out = DOS_ERROR_NO_MORE_FILES;
+        return false;
+    }
+
+    return true;
+}
+
+void dos_os_find_close(void *context, uint32_t search)
+{
+    (void) context;
+    if (search != 0 && search <= DOS_SEARCHES && searches[search - 1U].handle != 0) {
+        FindClose(searches[search - 1U].handle);
+        searches[search - 1U].handle = 0;
+    }
+}
+
+void dos_os_local_time(void *context, DosTime *time_out)
+{
+    SYSTEMTIME now;
+
+    (void) context;
+    GetLocalTime(&now);
+    time_out->year = now.wYear;
+    time_out->month = (uint8_t) now.wMonth;
+    time_out->day = (uint8_t) now.wDay;
+    time_out->weekday = (uint8_t) now.wDayOfWeek;
+    time_out->hour = (uint8_t) now.wHour;
+    time_out->minute = (uint8_t) now.wMinute;
+    time_out->second = (uint8_t) now.wSecond;
+    time_out->hundredths = (uint8_t) (now.wMilliseconds / 10U);
+}
+
 const DosOs dos_os = {
     .write = dos_os_write,
     .stub = dos_os_stub,
@@ -225,4 +478,15 @@ const DosOs dos_os = {
     .path_delete = dos_os_path_delete,
     .path_rename = dos_os_path_rename,
     .path_attributes = dos_os_path_attributes,
+    .dir_make = dos_os_dir_make,
+    .dir_remove = dos_os_dir_remove,
+    .dir_set = dos_os_dir_set,
+    .dir_get = dos_os_dir_get,
+    .drive_get = dos_os_drive_get,
+    .drive_set = dos_os_drive_set,
+    .drive_space = dos_os_drive_space,
+    .find_first = dos_os_find_first,
+    .find_next = dos_os_find_next,
+    .find_close = dos_os_find_close,
+    .local_time = dos_os_local_time,
 };

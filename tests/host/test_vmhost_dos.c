@@ -160,15 +160,15 @@ static void test_ends(void)
 /* What is not built fails as DOS fails, and says so once (ADR-251's way). */
 static void test_not_built(void)
 {
-    GuestRegs regs = start(0x4E00);
+    GuestRegs regs = start(0x2600);
 
     host_expect("4Eh goes on", int21(&regs) == CpuGoOn);
     host_expect_u32("AX 1", regs.eax & 0xFFFF, 1);
     host_expect("CF", (regs.eflags & CPU_FLAG_CARRY) != 0);
-    regs.eax = 0x4E00;
+    regs.eax = 0x2600;
     int21(&regs);
     host_expect_u32("said once", recorded.stub_count, 1);
-    host_expect_string("by its number", recorded.stubs[0], "DOS!INT21.4E");
+    host_expect_string("by its number", recorded.stubs[0], "DOS!INT21.26");
 
     regs.eax = 0x1234;
     host_expect("INT 10h goes on", vm.callouts->interrupt(&vm, 0x10, &regs) == CpuGoOn);
@@ -213,7 +213,7 @@ static void test_reflected(void)
  */
 static void test_chained(void)
 {
-    GuestRegs regs = start(0x4E00);
+    GuestRegs regs = start(0x2600);
     uint16_t flags = 0;
 
     regs.cs = DOS_STUB_SEGMENT;
@@ -599,10 +599,206 @@ static void test_no_files(void)
     host_expect("with the carry", carried(&regs));
 }
 
+/* The in-memory drive's directories, searches and clock, for 20h's neighbours. */
+static char current_dir[16] = "D16";
+static uint32_t finds_closed;
+
+static uint8_t mem_drive_get(void *context)
+{
+    (void) context;
+
+    return 2;
+}
+
+static bool mem_dir_get(void *context, uint8_t drive, bool long_names, char *path_out,
+                        uint32_t size, uint16_t *error_out)
+{
+    (void) context;
+    (void) long_names;
+    if (drive != 0 && drive != 3) {
+        *error_out = 15;
+        return false;
+    }
+    strncpy(path_out, current_dir, size - 1);
+    path_out[size - 1] = '\0';
+
+    return true;
+}
+
+static bool mem_drive_space(void *context, uint8_t drive, DosSpace *space_out)
+{
+    (void) context;
+    if (drive != 2) {
+        return false;
+    }
+    space_out->sectors_per_cluster = 8;
+    space_out->bytes_per_sector = 512;
+    space_out->free_clusters = 400000;
+    space_out->total_clusters = 1000000;
+
+    return true;
+}
+
+/* Searches over the drive's files: the next file's index kept as the search. */
+static bool mem_found(uint32_t from, DosFound *found_out, uint32_t *at_out)
+{
+    for (uint32_t at = from; at < 4; at++) {
+        if (drive.files[at].used) {
+            memset(found_out, 0, sizeof(*found_out));
+            strncpy(found_out->name, drive.files[at].name, sizeof(found_out->name) - 1);
+            found_out->attributes = (uint8_t) drive.files[at].attributes;
+            found_out->size = drive.files[at].size;
+            found_out->date = 0x5989;
+            found_out->time = 0x6000;
+            *at_out = at;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static uint32_t search_at;
+
+static bool mem_find_first(void *context, const char *pattern, uint8_t attributes,
+                           DosFound *found_out, uint32_t *search_out, uint16_t *error_out)
+{
+    (void) context;
+    (void) pattern;
+    (void) attributes;
+    if (!mem_found(0, found_out, &search_at)) {
+        *error_out = 18;
+        return false;
+    }
+    *search_out = 7;
+
+    return true;
+}
+
+static bool mem_find_next(void *context, uint32_t search, DosFound *found_out, uint16_t *error_out)
+{
+    (void) context;
+    if (search != 7 || !mem_found(search_at + 1, found_out, &search_at)) {
+        *error_out = 18;
+        return false;
+    }
+
+    return true;
+}
+
+static void mem_find_close(void *context, uint32_t search)
+{
+    (void) context;
+    (void) search;
+    finds_closed++;
+}
+
+static void mem_local_time(void *context, DosTime *time_out)
+{
+    (void) context;
+    memset(time_out, 0, sizeof(*time_out));
+    time_out->year = 1996;
+    time_out->month = 8;
+    time_out->day = 24;
+    time_out->weekday = 6;
+    time_out->hour = 12;
+    time_out->minute = 34;
+    time_out->second = 56;
+    time_out->hundredths = 78;
+}
+
+static const DosOs with_dirs = {
+    .write = record_write,
+    .stub = record_stub,
+    .file_open = mem_open,
+    .file_read = mem_read,
+    .file_write = mem_write,
+    .file_seek = mem_seek,
+    .file_close = mem_close,
+    .file_time = mem_time,
+    .path_delete = mem_delete,
+    .path_rename = mem_rename,
+    .path_attributes = mem_attributes,
+    .dir_get = mem_dir_get,
+    .drive_get = mem_drive_get,
+    .drive_space = mem_drive_space,
+    .find_first = mem_find_first,
+    .find_next = mem_find_next,
+    .find_close = mem_find_close,
+    .local_time = mem_local_time,
+};
+
+/* 19h, 47h, 1Ah, 2Fh, 4Eh, 4Fh, 36h, 5Ah, 2Ah, 2Ch, 4400h, 51h and 62h. */
+static void test_dirs(void)
+{
+    GuestRegs regs = start_files(0x1900, "B.TXT");
+    uint8_t dta[0x2B] = {0};
+    char path[16] = {0};
+
+    dos_start(&vm, &dos, &with_dirs, &drive, dos.psp);
+    finds_closed = 0;
+    host_expect_u32("19h: C:", call(&regs, 0x1900, 0, 0, 0) & 0xFF, 2);
+    regs.esi = 0x380;
+    host_expect_u32("47h answers", call(&regs, 0x4700, 0, 0, 0), 0);
+    cpu_read(&vm, regs.ds, 0x380, path, sizeof(path) - 1);
+    host_expect_string("the directory, no drive or backslash", path, "D16");
+    host_expect_u32("47h of no drive: 15", call(&regs, 0x4700, 0, 0, 9), 15);
+    call(&regs, 0x2F00, 0, 0, 0);
+    host_expect("2Fh: the DTA at PSP:80h", regs.es == dos.psp && (regs.ebx & 0xFFFF) == 0x80);
+
+    call(&regs, 0x3C00, 0, 0, 0x200);
+    call(&regs, 0x3E00, 5, 0, 0);
+    cpu_write(&vm, regs.ds, 0x280, "*.TXT", 6);
+    host_expect_u32("4Eh finds B.TXT", call(&regs, 0x4E00, 0, 0, 0x280), 0);
+    host_expect("no carry", !carried(&regs));
+    cpu_read(&vm, dos.psp, 0x80, dta, sizeof(dta));
+    host_expect("the drive, C: marked", dta[0] == 0x83);
+    host_expect("the template", memcmp(&dta[1], "????????TXT", 11) == 0);
+    host_expect("its name", strcmp((const char *) &dta[0x1E], "B.TXT") == 0);
+    host_expect("its date and attributes",
+                dta[0x18] == 0x89 && dta[0x19] == 0x59 && dta[0x15] == 0x20);
+    host_expect_u32("4Fh: no more, 18", call(&regs, 0x4F00, 0, 0, 0), 18);
+    host_expect("the search ended", finds_closed == 1 && carried(&regs));
+
+    regs.ds = dos.psp;
+    call(&regs, 0x1A00, 0, 0, 0x90);
+    call(&regs, 0x2F00, 0, 0, 0);
+    host_expect("1Ah moves the DTA", regs.es == dos.psp && (regs.ebx & 0xFFFF) == 0x90);
+
+    call(&regs, 0x3600, 0, 0, 0);
+    host_expect_u32("36h: sectors doubled up to 64", regs.eax & 0xFFFF, 64);
+    host_expect_u32("free clusters a quarter of a million", regs.ebx & 0xFFFF, 400000 / 8);
+    host_expect_u32("total clamped at FFF6h", regs.edx & 0xFFFF, 0xFFF6);
+    host_expect_u32("36h of no drive: FFFFh", call(&regs, 0x3600, 0, 0, 9), 0xFFFF);
+
+    regs = start_files(0x5A00, "C:\\D16\\");
+    dos_start(&vm, &dos, &with_dirs, &drive, dos.psp);
+    host_expect_u32("5Ah: a handle", call(&regs, 0x5A00, 0, 0, 0x200), 5);
+    cpu_read(&vm, regs.ds, 0x200, path, sizeof(path) - 1);
+    host_expect("its name appended, eight letters A-P",
+                strlen(path) == 15 && path[7] >= 'A' && path[14] <= 'P');
+
+    call(&regs, 0x2A00, 0, 0, 0);
+    host_expect("2Ah's date", (regs.ecx & 0xFFFF) == 1996 && (regs.edx & 0xFFFF) == 0x0818 &&
+                                  (regs.eax & 0xFF) == 6);
+    call(&regs, 0x2C00, 0, 0, 0);
+    host_expect("2Ch's time", (regs.ecx & 0xFFFF) == 0x0C22 && (regs.edx & 0xFFFF) == 0x384E);
+    call(&regs, 0x4400, 1, 0, 0);
+    host_expect("4400h on CON: 80D3h",
+                (regs.edx & 0xFFFF) == 0x80D3 && (regs.eax & 0xFFFF) == 0x80D3);
+    call(&regs, 0x4400, 5, 0, 0);
+    host_expect_u32("4400h on a file: its drive, not written", regs.edx & 0xFFFF, 0x0042);
+    call(&regs, 0x6200, 0, 0, 0);
+    host_expect_u32("62h: the PSP", regs.ebx & 0xFFFF, dos.psp);
+    call(&regs, 0x5100, 0, 0, 0);
+    host_expect_u32("51h too", regs.ebx & 0xFFFF, dos.psp);
+}
+
 void test_vmhost_dos(void)
 {
     test_files();
     test_no_files();
+    test_dirs();
     test_writes();
     test_version();
     test_vectors();

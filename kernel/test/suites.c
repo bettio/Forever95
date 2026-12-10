@@ -311,6 +311,7 @@
 #define K32_FOREIGN_DRIVE_SUITE "k32.foreign_drive"
 #define K32_DOS_CONSOLE_PARENT_SUITE "k32.dos_console_parent"
 #define K32_DOS_FILES_SUITE "k32.dos_files"
+#define K32_DOS_DIRS_SUITE "k32.dos_dirs"
 #define K32_FOREIGN_NO_HOST_SUITE "k32.foreign_no_host"
 #define K32_FOREIGN_CATALOG_SUITE "k32.foreign_catalog"
 #define VM86_LOW_MEMORY_SUITE "vm86.low_memory"
@@ -4253,6 +4254,23 @@ static void run_dos_files_suite(const SuiteContext *context)
         {"dos_files_attributes", APP_DOS_FILES_ATTRIBUTES},
         {"dos_files_rename", APP_DOS_FILES_RENAME},
         {"dos_files_delete", APP_DOS_FILES_DELETE},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+}
+
+/* ADR-277: a DOS program's directories, searches and clock on C:. */
+static void run_dos_dirs_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_dirs_directory", APP_DOS_DIRS_DIRECTORY},
+        {"dos_dirs_relative", APP_DOS_DIRS_RELATIVE},
+        {"dos_dirs_search", APP_DOS_DIRS_SEARCH},
+        {"dos_dirs_dta", APP_DOS_DIRS_DTA},
+        {"dos_dirs_temporary", APP_DOS_DIRS_TEMPORARY},
+        {"dos_dirs_drive", APP_DOS_DIRS_DRIVE},
+        {"dos_dirs_clock", APP_DOS_DIRS_CLOCK},
+        {"dos_dirs_remove", APP_DOS_DIRS_REMOVE},
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
@@ -11987,6 +12005,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dos_console_parent_suite(context);
     } else if (strcmp(name, K32_DOS_FILES_SUITE) == 0) {
         run_dos_files_suite(context);
+    } else if (strcmp(name, K32_DOS_DIRS_SUITE) == 0) {
+        run_dos_dirs_suite(context);
     } else if (strcmp(name, K32_FOREIGN_NO_HOST_SUITE) == 0) {
         run_foreign_no_host_suite(context);
     } else if (strcmp(name, K32_FOREIGN_CATALOG_SUITE) == 0) {

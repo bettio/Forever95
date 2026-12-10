@@ -19,6 +19,9 @@
 #include "dos_calls.h"
 
 #define PIECE 256U
+#define DEVICE_CON 0x80D3U
+#define DEVICE_OTHER 0x80C0U
+#define FILE_NOT_WRITTEN 0x0040U
 #define FREE_HANDLE 0xFFU
 #define PSP_HANDLES 0x34U
 #define PSP_HANDLE_COUNT 0x32U
@@ -124,6 +127,10 @@ static cpu_next_t open_file(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t kind)
         dos->os->file_close(dos->os_context, file);
         return dos_fail(regs, DOS_ERROR_TOO_MANY_FILES);
     }
+    dos->files[entry].drive =
+        path[0] != '\0' && path[1] == ':'
+            ? (uint8_t) ((path[0] | 0x20) - 'a')
+            : (dos->os->drive_get != NULL ? dos->os->drive_get(dos->os_context) : 2U);
     dos->files[entry].file = file;
     dos->files[entry].references = 1;
     dos->files[entry].access = access;
@@ -349,6 +356,32 @@ static cpu_next_t on_path(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t function)
     return ok ? dos_succeed(regs) : dos_fail(regs, error);
 }
 
+/*
+ * 4400h: what a handle is. CON is a device with standard input and output
+ * as Windows 95 answered for handle 1 (W1); the other devices are plain
+ * ones, and a file is its drive, not written to (PROVISIONAL: B8).
+ */
+static cpu_next_t device_information(Vm *vm, Dos *dos, GuestRegs *regs)
+{
+    uint8_t entry = entry_of(vm, dos, (uint16_t) (regs->ebx & DOS_OFFSET_MASK));
+    uint16_t information;
+
+    if (entry == FREE_HANDLE) {
+        return dos_fail(regs, DOS_ERROR_INVALID_HANDLE);
+    }
+    if (entry == DOS_FILE_CON) {
+        information = DEVICE_CON;
+    } else if (entry < DOS_FILE_FIRST) {
+        information = DEVICE_OTHER;
+    } else {
+        information = (uint16_t) (FILE_NOT_WRITTEN | dos->files[entry].drive);
+    }
+    dos_set_word(&regs->edx, information);
+    dos_set_word(&regs->eax, information);
+
+    return dos_succeed(regs);
+}
+
 bool dos_files_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out)
 {
     uint8_t function = (uint8_t) ((regs->eax >> 8) & 0xFFU);
@@ -380,6 +413,12 @@ bool dos_files_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out)
         return true;
     case 0x57:
         *next_out = file_time(vm, dos, regs);
+        return true;
+    case 0x44:
+        if ((regs->eax & 0xFFU) != 0) {
+            return false;
+        }
+        *next_out = device_information(vm, dos, regs);
         return true;
     case 0x41:
     case 0x43:

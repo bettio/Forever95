@@ -11,6 +11,8 @@
 #include <stdint.h>
 
 #define STUBS (256U * 2U)
+/* The disk transfer area a program starts with, the PSP's second half. */
+#define DOS_DTA 0x80U
 #define OFFSET_MASK 0xFFFFU
 #define LOW_MASK 0xFFFF0000U
 /* A guest's text crosses to the host a piece at a time. */
@@ -184,7 +186,7 @@ static cpu_next_t int21(Vm *vm, Dos *dos, GuestRegs *regs)
 {
     cpu_next_t next;
 
-    if (dos_files_call(vm, dos, regs, &next)) {
+    if (dos_files_call(vm, dos, regs, &next) || dos_dirs_call(vm, dos, regs, &next)) {
         return next;
     }
 
@@ -223,6 +225,11 @@ static cpu_next_t int21(Vm *vm, Dos *dos, GuestRegs *regs)
     case 0x4C:
         end(dos, vector);
         return CpuStop;
+    /* The program's PSP. */
+    case 0x51:
+    case 0x62:
+        regs->ebx = (regs->ebx & LOW_MASK) | dos->psp;
+        return CpuGoOn;
     /* The true version, 7.10 with DOS in the HMA (W1: Q101VERS); 33h's others are not built. */
     case 0x33:
         if (vector != 0x06) {
@@ -441,6 +448,8 @@ void dos_start(Vm *vm, Dos *dos, const DosOs *os, void *os_context, uint16_t psp
     dos->psp = psp;
     dos->stub_segment = DOS_STUB_SEGMENT;
     dos_files_start(dos);
+    dos->dta_segment = psp;
+    dos->dta_offset = DOS_DTA;
     vm->callouts = &dos_callouts;
     vm->callouts_context = dos;
 }

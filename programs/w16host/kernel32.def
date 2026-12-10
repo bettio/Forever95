@@ -28,3 +28,13 @@ MoveFileA@8
 GetFileAttributesA@4
 SetFileAttributesA@8
 GetLastError@0
+CreateDirectoryA@8
+RemoveDirectoryA@4
+SetCurrentDirectoryA@4
+GetCurrentDirectoryA@8
+GetFullPathNameA@16
+GetDiskFreeSpaceA@20
+FindFirstFileA@8
+FindNextFileA@8
+FindClose@4
+GetLocalTime@4

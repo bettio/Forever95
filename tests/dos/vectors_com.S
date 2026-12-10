@@ -50,7 +50,7 @@ start:
     mov $(handler_21 - start + ORIGIN), %dx
     int $0x21
     clc
-    mov $0x4E00, %ax
+    mov $0x2600, %ax
     int $0x21
     jnc 3f
     cmp $1, %ax

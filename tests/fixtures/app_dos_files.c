@@ -7,9 +7,10 @@
  * different compiler for a different target and keeps the Windows spelling of
  * the API it calls.
  *
- * A console program that runs FILES.COM from C:\DOS in the DOS host: its
- * exit code, a bit for each of DOS's file functions that held
- * (tests/dos/files_com.S), is this program's report (ADR-029, ADR-277).
+ * A console program that runs FILES.COM, or with DIRS_CASE DIRS.COM, from
+ * C:\DOS in the DOS host: its exit code, a bit for each of DOS's functions
+ * that held (tests/dos/files_com.S, dirs_com.S), is this program's report
+ * (ADR-029, ADR-277).
  */
 
 #include "app_checks.h"
@@ -67,7 +68,11 @@ void mainCRTStartup(void);
 
 void mainCRTStartup(void)
 {
+#ifdef DIRS_CASE
+    static char line[] = "C:\\DOS\\DIRS.COM";
+#else
     static char line[] = "C:\\DOS\\FILES.COM";
+#endif
     STARTUPINFOA startup;
     PROCESS_INFORMATION process;
     unsigned long code = 0;

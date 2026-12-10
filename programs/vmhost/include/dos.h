@@ -64,6 +64,40 @@ typedef struct
     GuestRegs regs;
 } DosLoaded;
 
+/* The searches a host keeps for DOS's 4Eh and 4Fh at once. */
+#define DOS_SEARCHES 8U
+
+/* A name a search found, as DOS's DTA shows it: the short name in capitals. */
+typedef struct
+{
+    uint8_t attributes;
+    uint16_t time;
+    uint16_t date;
+    uint32_t size;
+    char name[13];
+} DosFound;
+
+/* A drive's space, before 36h fits it to DOS's words. */
+typedef struct
+{
+    uint32_t sectors_per_cluster;
+    uint32_t bytes_per_sector;
+    uint32_t free_clusters;
+    uint32_t total_clusters;
+} DosSpace;
+
+typedef struct
+{
+    uint16_t year;
+    uint8_t month;
+    uint8_t day;
+    uint8_t weekday;
+    uint8_t hour;
+    uint8_t minute;
+    uint8_t second;
+    uint8_t hundredths;
+} DosTime;
+
 /* The system behind DOS: what the host does for it. */
 typedef struct
 {
@@ -101,6 +135,22 @@ typedef struct
     /* DOS's attributes of a path, read or (@p set) written. */
     bool (*path_attributes)(void *context, const char *path, bool set, uint16_t *attributes,
                             uint16_t *error_out);
+    /* Directories, drives (0 for A:) and searches, NULL in a host without them. */
+    bool (*dir_make)(void *context, const char *path, uint16_t *error_out);
+    bool (*dir_remove)(void *context, const char *path, uint16_t *error_out);
+    bool (*dir_set)(void *context, const char *path, uint16_t *error_out);
+    /* A drive's directory (1 for A:, 0 the current drive), from past its root's backslash. */
+    bool (*dir_get)(void *context, uint8_t drive, bool long_names, char *path_out, uint32_t size,
+                    uint16_t *error_out);
+    uint8_t (*drive_get)(void *context);
+    bool (*drive_set)(void *context, uint8_t drive);
+    bool (*drive_space)(void *context, uint8_t drive, DosSpace *space_out);
+    /* A search's first name and its handle (0 is none), its next names, and its end. */
+    bool (*find_first)(void *context, const char *pattern, uint8_t attributes, DosFound *found_out,
+                       uint32_t *search_out, uint16_t *error_out);
+    bool (*find_next)(void *context, uint32_t search, DosFound *found_out, uint16_t *error_out);
+    void (*find_close)(void *context, uint32_t search);
+    void (*local_time)(void *context, DosTime *time_out);
     /* The byte a device behind @p port answers; false when no device does. */
     bool (*port_in)(void *context, uint16_t port, uint8_t *value_out);
     /* Whether a device behind @p port takes the byte written to it. */
@@ -112,8 +162,11 @@ typedef struct
 #define DOS_ERROR_FILE_NOT_FOUND 2U
 #define DOS_ERROR_TOO_MANY_FILES 4U
 #define DOS_ERROR_ACCESS_DENIED 5U
+#define DOS_ERROR_PATH_NOT_FOUND 3U
 #define DOS_ERROR_INVALID_HANDLE 6U
 #define DOS_ERROR_INVALID_ACCESS 12U
+#define DOS_ERROR_INVALID_DRIVE 15U
+#define DOS_ERROR_NO_MORE_FILES 18U
 
 /* The system file table: AUX, CON and PRN, which the PSP's first handles name, then files. */
 #define DOS_FILES 32U
@@ -138,6 +191,8 @@ typedef struct
 {
     /* The system's file, 0 for a device. */
     uint32_t file;
+    /* Its drive, 0 for A:. */
+    uint8_t drive;
     /* The handles that name the entry; 0 for a free one. */
     uint16_t references;
     uint8_t access;
@@ -163,6 +218,11 @@ typedef struct
     /* A protected-mode program's vectors, selector:offset, 0 for the default. */
     uint32_t vectors[256];
     DosFile files[DOS_FILES];
+    /* The disk transfer area, PSP:80h at the start, and the host's searches kept for 4Fh. */
+    uint16_t dta_segment;
+    uint16_t dta_offset;
+    uint32_t searches[DOS_SEARCHES];
+    uint32_t next_search;
 } Dos;
 
 /* What serves a DOS program's events: INT 20h and 21h, its own handlers, the stubs. */
@@ -188,6 +248,12 @@ void dos_protected(Dos *dos, uint16_t stubs);
  * one of them, with what the run does next.
  */
 bool dos_files_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out);
+
+/**
+ * @brief INT 21h's directories, drives, searches and clock: 0Eh, 19h, 1Ah,
+ * 2Ah, 2Ch, 2Fh, 36h, 39h-3Bh, 47h, 4Eh, 4Fh, 5Ah and 7147h.
+ */
+bool dos_dirs_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out);
 
 /** @brief The file table at a program's start: the three devices, no file. */
 void dos_files_start(Dos *dos);

@@ -2691,6 +2691,16 @@
 #define APP_DOS_FILES_RENAME 0x0040
 #define APP_DOS_FILES_DELETE 0x0080
 
+/* k32.dos_dirs: DIRS.COM's bits, DOS's directories, searches and clock from V86 (ADR-277). */
+#define APP_DOS_DIRS_DIRECTORY 0x0001
+#define APP_DOS_DIRS_RELATIVE 0x0002
+#define APP_DOS_DIRS_SEARCH 0x0004
+#define APP_DOS_DIRS_DTA 0x0008
+#define APP_DOS_DIRS_TEMPORARY 0x0010
+#define APP_DOS_DIRS_DRIVE 0x0020
+#define APP_DOS_DIRS_CLOCK 0x0040
+#define APP_DOS_DIRS_REMOVE 0x0080
+
 /* gui.dos_finished: a DOS program's own window, "Finished" until it is closed (ADR-273). */
 #define APP_DOS_FINISHED_PLAIN 0x0001
 #define APP_DOS_FINISHED_NEW_CONSOLE 0x0002

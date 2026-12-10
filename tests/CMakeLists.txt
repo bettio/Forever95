@@ -344,6 +344,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_load.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/services.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/dos_files.c"
+        "${CMAKE_SOURCE_DIR}/programs/vmhost/dos_dirs.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_dos.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/w16_modules.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/registries.c"
@@ -931,7 +932,7 @@ set_tests_properties(tools.foreign_files PROPERTIES
 # kernel's own assembler and cut to their bytes, in every tree.
 set(FOREVER95_DOS_DIR "${CMAKE_BINARY_DIR}/dos")
 set(dos_outputs "")
-foreach(program HELLO.COM HELLO.EXE VECTORS.COM FAULT.COM SPIN.EXE FILES.COM)
+foreach(program HELLO.COM HELLO.EXE VECTORS.COM FAULT.COM SPIN.EXE FILES.COM DIRS.COM)
     string(TOLOWER "${program}" stem)
     string(REPLACE "." "_" stem "${stem}")
     add_custom_command(
@@ -20066,7 +20067,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         LABELS "runtime;process;win32"
         EXPECT
             "APP: entered"
-            "DLL_STUB: DOS!INT21.4E"
+            "DLL_STUB: DOS!INT21.26"
             "DLL_STUB: DOS!PORT.0061"
             "DLL_STUB: DOS!PORT.0080"
             "RUN: exited"
@@ -20388,6 +20389,51 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: dos_files_attributes PASS"
             "CHECK: dos_files_rename PASS"
             "CHECK: dos_files_delete PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "DLL_STUB:"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # ADR-277: DOS's directories, searches, temporary files and clock from
+    # V86, DIRS.COM's bits, on the same disk.
+    file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_dirs.txt"
+        CONTENT "dir DOS\nfile DOS\\DIRS.COM ${FOREVER95_DOS_DIR}/DIRS.COM\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+        @ONLY)
+    forever95_build_disk(
+        NAME dos_dirs
+        MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_dirs.txt"
+        FILES "${FOREVER95_DOS_DIR}/DIRS.COM" "${FOREVER95_DOSHOST_PROGRAM}"
+        OUT_VARIABLE FOREVER95_DISK_DOS_DIRS)
+    forever95_build_pe_fixture(
+        NAME app_dos_dirs
+        SOURCE app_dos_files.c
+        DEF kernel32_dos_files.def
+        PROFILE minimal
+        DEFINES DIRS_CASE=1
+        OUT_VARIABLE FOREVER95_APP_DOS_DIRS_FIXTURE)
+    forever95_add_qemu_test(
+        NAME k32.dos_dirs
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_DOS_DIRS_FIXTURE}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_DOS_DIRS}"
+        LABELS "component;win32;process"
+        EXPECT
+            "CHECK: volume_offered PASS"
+            "APP: entered"
+            "LOADED: C:\\DOS\\DIRS.COM"
+            "CHECK: dos_dirs_directory PASS"
+            "CHECK: dos_dirs_relative PASS"
+            "CHECK: dos_dirs_search PASS"
+            "CHECK: dos_dirs_dta PASS"
+            "CHECK: dos_dirs_temporary PASS"
+            "CHECK: dos_dirs_drive PASS"
+            "CHECK: dos_dirs_clock PASS"
+            "CHECK: dos_dirs_remove PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: volumes_released PASS"
             "TEST_RESULT: PASS"
