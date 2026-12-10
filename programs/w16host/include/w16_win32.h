@@ -27,4 +27,7 @@ bool w16_read_rect(W16Host *host, uint32_t far, RECT *rect);
 /* @p rect as a RECT16 at @p far. */
 void w16_write_rect(W16Host *host, uint32_t far, const RECT *rect);
 
+/* The menu the MENU resource @p name_far of the module @p instance names, made; NULL for none. */
+HMENU w16_load_menu(W16Host *host, uint16_t instance, uint32_t name_far);
+
 #endif /* _W16HOST_W16_WIN32_H_ */

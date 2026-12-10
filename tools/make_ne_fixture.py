@@ -11,9 +11,10 @@
 
 "build" compiles each .c with wcc and each .asm with wasm, links the objects
 with wlink, binds the resources of a .rc (at most one, compiled by wrc), marks
-the module for Windows 3.10 and verifies it. An .icon or a .cursor source is a
-picture drawn as character art, in icon_gen.py's form, written as the .ico or
-.cur file of its name in the object directory, where the .rc finds it. Every flag
+the module for Windows 3.10 and verifies it. An .icon, a .cursor or a .bitmap
+source is a picture drawn as character art, in icon_gen.py's form (a bitmap's
+rows any length, all one), written as the .ico, .cur or .bmp file of its name
+in the object directory, where the .rc finds it. Every flag
 lives here, so the test that rebuilds a program to compare its bytes runs the
 very command the build ran: CMake writes a build's arguments to a file and
 names it with @.
@@ -47,7 +48,7 @@ RC_FLAGS = ["-q", "-bt=windows", "-x"]
 BIND_FLAGS = ["-q", "-bt=windows", "-k", "-x"]
 STARTUP = "w16start"
 # Character art and the file each becomes for a .rc.
-PICTURES = {".icon": ".ico", ".cursor": ".cur"}
+PICTURES = {".icon": ".ico", ".cursor": ".cur", ".bitmap": ".bmp"}
 # A library's code runs on its callers' stacks, so its DS is not SS (-zu), and
 # its exported functions' prologs load DS from AX, which KERNEL sets (-zW).
 LIBRARY_C_FLAGS = ["-q", "-bt=windows", "-ms", "-zW", "-zu", "-zl", "-s", "-2", "-wx", "-we",
@@ -159,11 +160,16 @@ def build(arguments):
     includes += ["-i=" + directory for directory in arguments.include]
     for source in arguments.sources:
         stem, extension = os.path.splitext(os.path.basename(source))
-        if extension in PICTURES:
-            picture = (icon_gen.icon_from_art(source, 32) if extension == ".icon"
-                       else icon_gen.cursor_from_art(source))
-            with open(os.path.join(arguments.objdir, stem + PICTURES[extension]), "wb") as stream:
-                stream.write(icon_gen.picture_file(picture))
+        if extension == ".bitmap":
+            data = icon_gen.bitmap_file(source)
+        elif extension in PICTURES:
+            data = icon_gen.picture_file(icon_gen.icon_from_art(source, 32)
+                                         if extension == ".icon"
+                                         else icon_gen.cursor_from_art(source))
+        else:
+            continue
+        with open(os.path.join(arguments.objdir, stem + PICTURES[extension]), "wb") as stream:
+            stream.write(data)
     objects = []
     resources = None
     for source in arguments.sources:
@@ -186,7 +192,7 @@ def build(arguments):
         elif extension == ".asm":
             run(["wasm"] + ASM_FLAGS + ["-fo=" + target, source], env)
         else:
-            fail("%s: not a .c, an .asm, an .rc, an .icon or a .cursor" % source)
+            fail("%s: not a .c, an .asm, an .rc, or a picture" % source)
         objects.append(target)
 
     directives = [

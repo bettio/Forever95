@@ -94,3 +94,16 @@ LoadCursorA@8
 DrawIcon@16
 DestroyIcon@4
 CreateIconIndirect@4
+LoadMenuIndirectA@4
+SetMenu@8
+GetMenu@4
+GetSubMenu@8
+EnableMenuItem@12
+CheckMenuItem@12
+DrawMenuBar@4
+DestroyMenu@4
+GetMenuItemCount@4
+GetMenuItemID@8
+GetMenuState@12
+GetMenuStringA@20
+LoadBitmapA@8

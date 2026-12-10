@@ -377,6 +377,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_entry.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_user.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/iconres.c"
+        "${CMAKE_SOURCE_DIR}/programs/w16host/template16.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_res.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/handles16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/widen16.c"
@@ -20208,7 +20209,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(NAME W16GDI SOURCES gdi.c OUT_VARIABLE w16_gdi_program)
             forever95_build_ne_fixture(NAME W16PAINT SOURCES paint.c OUT_VARIABLE w16_paint_program)
             forever95_build_ne_fixture(
-                NAME W16RES SOURCES res.c res.rc res.icon res.cursor OUT_VARIABLE w16_res_program)
+                NAME W16RES SOURCES res.c res.rc res.icon res.cursor res.bitmap
+                OUT_VARIABLE w16_res_program)
             forever95_build_ne_fixture(NAME W16FMT SOURCES format.c OUT_VARIABLE w16_fmt_program)
             forever95_build_ne_fixture(NAME W16FATAL SOURCES fatal.c OUT_VARIABLE w16_fatal_program)
             forever95_build_ne_fixture(NAME W16FILE SOURCES files16.c OUT_VARIABLE w16_file_program)

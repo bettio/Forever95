@@ -73,6 +73,20 @@ typedef struct W16Host W16Host;
  * another). */
 #define W16_ICONS 32U
 
+/* The classes registered with a menu, found by their atoms or their names (PROVISIONAL: past
+ * them, or past a name's room, a class's windows get no menu of their own). */
+#define W16_CLASS_MENUS 16U
+#define W16_CLASS_NAME_SIZE 64U
+
+typedef struct
+{
+    uint16_t atom;
+    uint16_t instance;
+    /* lpszMenuName as 16-bit code gave it, kept as Win16 keeps it. */
+    uint32_t menu;
+    char name[W16_CLASS_NAME_SIZE];
+} W16ClassMenu;
+
 /* An icon or cursor made from a resource: where the resource lies, and the icon's handle. */
 typedef struct
 {
@@ -230,6 +244,7 @@ struct W16Host
     /* The icons and cursors loaded from the modules' resources, one a resource, as Win16 shares
      * them. */
     W16LoadedIcon icons[W16_ICONS];
+    W16ClassMenu class_menus[W16_CLASS_MENUS];
 };
 
 /* The registries W16HOST.EXE answers with. */

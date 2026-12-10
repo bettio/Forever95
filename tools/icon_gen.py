@@ -188,6 +188,29 @@ def picture_file(picture):
     return head + dib
 
 
+def bitmap_file(path):
+    """A picture of any size drawn as character art, every pixel a colour of the palette, as a
+    .bmp file of 4 bits a pixel."""
+    rows = [line.rstrip("\n") for line in open(path, encoding="ascii")]
+    width = len(rows[0]) if rows else 0
+    if width == 0 or any(len(row) != width for row in rows):
+        fail(f"{path}: a bitmap is rows of one length")
+    stride = ((width * 4 + 31) // 32) * 4
+    bits = bytearray(stride * len(rows))
+    for y, row in enumerate(rows):
+        # A DIB is stored bottom row first.
+        at = (len(rows) - 1 - y) * stride
+        for x, letter in enumerate(row):
+            if letter not in PALETTE:
+                fail(f"{path}: no colour for {letter!r}")
+            bits[at + x // 2] |= STANDARD_ORDER.index(PALETTE[letter]) << (4 if x % 2 == 0 else 0)
+    info = struct.pack("<IiiHHIIiiII", 40, width, len(rows), 1, 4, 0, len(bits), 0, 0, 16, 0)
+    info += b"".join(struct.pack("<BBBB", c & 0xFF, c >> 8 & 0xFF, c >> 16, 0)
+                     for c in STANDARD_ORDER)
+    head = struct.pack("<2sIHHI", b"BM", 14 + len(info) + len(bits), 0, 0, 14 + len(info))
+    return head + info + bytes(bits)
+
+
 def plane_bytes(picture, plane):
     stride = (picture.width + 7) // 8
     out = []

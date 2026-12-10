@@ -552,6 +552,16 @@ __declspec(dllimport) BOOL WINAPI PostMessageA(HWND hWnd, UINT Msg, WPARAM wPara
 __declspec(dllimport) BOOL WINAPI TrackPopupMenu(HMENU hMenu, UINT uFlags, int x, int y,
                                                  int nReserved, HWND hWnd, const RECT *prcRect);
 __declspec(dllimport) BOOL WINAPI DestroyMenu(HMENU hMenu);
+__declspec(dllimport) HMENU WINAPI LoadMenuIndirectA(const void *lpMenuTemplate);
+__declspec(dllimport) BOOL WINAPI SetMenu(HWND hWnd, HMENU hMenu);
+__declspec(dllimport) HMENU WINAPI GetMenu(HWND hWnd);
+__declspec(dllimport) HMENU WINAPI GetSubMenu(HMENU hMenu, int nPos);
+__declspec(dllimport) BOOL WINAPI DrawMenuBar(HWND hWnd);
+__declspec(dllimport) UINT WINAPI GetMenuItemID(HMENU hMenu, int nPos);
+__declspec(dllimport) UINT WINAPI GetMenuState(HMENU hMenu, UINT uId, UINT uFlags);
+__declspec(dllimport) int WINAPI GetMenuStringA(HMENU hMenu, UINT uIDItem, char *lpString,
+                                                int cchMax, UINT flags);
+__declspec(dllimport) HGDIOBJ WINAPI LoadBitmapA(HINSTANCE hInstance, const char *lpBitmapName);
 __declspec(dllimport) BOOL WINAPI SetMenuDefaultItem(HMENU hMenu, UINT uItem, UINT fByPos);
 typedef struct
 {

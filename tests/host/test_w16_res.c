@@ -14,6 +14,7 @@
 #include "w16_icon.h"
 #include "w16_ne.h"
 #include "w16_ne_image.h"
+#include "w16_template.h"
 
 #define RT_RCDATA 10U
 
@@ -235,9 +236,47 @@ static void test_icon_planes(void)
                 !w16_icon_picture(resource, sizeof(resource) - 1, true, &picture));
 }
 
+/*
+ * A 16-bit MENU template as Win32's: a popup's items nested to its MF_END,
+ * each string widened, a 1252 byte to its own code point.
+ */
+static void test_menu_template(void)
+{
+    /* Each template one line an item, as its bytes lie. */
+    /* clang-format off */
+    static const uint8_t menu16[] = {
+        0, 0, 0, 0,                         /* the header */
+        0x10, 0, '&', 'F', 0,               /* POPUP "&F" */
+        0, 0, 101, 0, 'O', 0,               /* MENUITEM "O", 101 */
+        0x80, 0, 102, 0, 'X', 0,            /* MENUITEM "X", 102, ending the popup */
+        0x81, 0, 103, 0, 0x80, 0,           /* MENUITEM "\x80", 103, GRAYED, the last */
+    };
+    static const uint8_t menu32[] = {
+        0, 0, 0, 0,
+        0x10, 0, '&', 0, 'F', 0, 0, 0,
+        0, 0, 101, 0, 'O', 0, 0, 0,
+        0x80, 0, 102, 0, 'X', 0, 0, 0,
+        0x81, 0, 103, 0, 0xAC, 0x20, 0, 0,
+    };
+    /* clang-format on */
+    uint8_t out[64];
+
+    host_expect_u32("its bytes", w16_menu_template(menu16, sizeof(menu16), out, sizeof(out)),
+                    sizeof(menu32));
+    host_expect("items and strings as Win32 lays them out",
+                memcmp(out, menu32, sizeof(menu32)) == 0);
+    host_expect_u32("a template cut short makes none",
+                    w16_menu_template(menu16, sizeof(menu16) - 1, out, sizeof(out)), 0);
+    host_expect_u32("nor one with no room",
+                    w16_menu_template(menu16, sizeof(menu16), out, sizeof(menu32) - 1), 0);
+    host_expect_u32("1252's 9Fh", w16_ansi_unicode(0x9F), 0x0178);
+    host_expect_u32("and its A0h", w16_ansi_unicode(0xA0), 0x00A0);
+}
+
 void test_w16_res(void)
 {
     test_find_resource();
     test_icon_choice();
     test_icon_planes();
+    test_menu_template();
 }

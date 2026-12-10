@@ -8,16 +8,17 @@
  * USER's classes and windows (ADR-283), in W16HOST's own Win32 calls. A
  * class is registered under W16HOST's instance, its 16-bit procedure given
  * to USER32 as a thunk; a window is made with the instance and procedure's
- * thunks, its handles cut for 16-bit code and widened from it. CW_USEDEFAULT
+ * thunks, its handles cut for 16-bit code and widened from it; a class's
+ * menu name is kept here, since USER32 finds menus in PE resources only, and
+ * its menu is loaded for each top-level window made with none. CW_USEDEFAULT
  * is Win16's 8000h. A window's 16-bit instance is the task's (PROVISIONAL:
  * a library's windows answer it too). Win16's GetWindowWord indexes are
  * Win32's: GWW_HINSTANCE -6, GWW_HWNDPARENT -8, GWW_ID -12.
  */
 
-#include "w16_handlers.h"
+#include "w16_win32.h"
 
 #include "dos_calls.h"
-#include "win32.h"
 
 #define CW_USEDEFAULT16 0x8000U
 #define GWW_HINSTANCE (-6)
@@ -78,6 +79,47 @@ static bool own_window(HWND hwnd)
     return process == GetCurrentProcessId();
 }
 
+/* Keeps a class's menu name, and its own name to find it by. */
+static void remember_menu(W16Host *host, uint16_t atom, uint16_t instance, uint32_t menu,
+                          uint32_t class_far, const char *name)
+{
+    for (uint32_t index = 0; menu != 0 && index < W16_CLASS_MENUS; index++) {
+        W16ClassMenu *kept = &host->class_menus[index];
+
+        if (kept->atom == 0) {
+            uint32_t at = 0;
+
+            kept->atom = atom;
+            kept->instance = instance;
+            kept->menu = menu;
+            for (; (class_far >> 16) != 0 && name[at] != '\0' && at + 1U < W16_CLASS_NAME_SIZE;
+                 at++) {
+                kept->name[at] = name[at];
+            }
+            kept->name[at] = '\0';
+            return;
+        }
+    }
+}
+
+/* The class a class name or atom names, if it has a menu. */
+static const W16ClassMenu *class_menu(W16Host *host, uint32_t class_far)
+{
+    const char *name = name_at(host, class_far);
+
+    for (uint32_t index = 0; name != NULL && index < W16_CLASS_MENUS; index++) {
+        const W16ClassMenu *kept = &host->class_menus[index];
+
+        if (kept->atom != 0 &&
+            ((class_far >> 16) == 0 ? kept->atom == (class_far & DOS_OFFSET_MASK)
+                                    : kept->name[0] != '\0' && lstrcmpiA(kept->name, name) == 0)) {
+            return kept;
+        }
+    }
+
+    return NULL;
+}
+
 /* RegisterClass(lpWndClass): WNDCLASS16, its procedure made a thunk; the class's atom. */
 cpu_next_t u16_RegisterClass(W16Host *host, GuestRegs *regs)
 {
@@ -101,7 +143,13 @@ cpu_next_t u16_RegisterClass(W16Host *host, GuestRegs *regs)
     wc.lpszMenuName = NULL;
     wc.lpszClassName = name_at(host, get32(wc16 + 22));
     if (wc.lpszClassName != NULL && wc.lpfnWndProc != NULL) {
-        w16_set_ax(regs, RegisterClassA(&wc));
+        uint16_t atom = (uint16_t) RegisterClassA(&wc);
+
+        if (atom != 0) {
+            remember_menu(host, atom, (uint16_t) get16(wc16 + 10), get32(wc16 + 18),
+                          get32(wc16 + 22), wc.lpszClassName);
+        }
+        w16_set_ax(regs, atom);
     }
 
     return CpuGoOn;
@@ -110,7 +158,7 @@ cpu_next_t u16_RegisterClass(W16Host *host, GuestRegs *regs)
 /*
  * GetClassInfo(hInstance, lpClassName, lpWndClass): the class as WNDCLASS16,
  * a system class's for an instance of 0, its procedure as 16-bit code calls
- * it; its menu name 0 (PROVISIONAL).
+ * it, its menu name as it was given.
  */
 cpu_next_t u16_GetClassInfo(W16Host *host, GuestRegs *regs)
 {
@@ -133,7 +181,9 @@ cpu_next_t u16_GetClassInfo(W16Host *host, GuestRegs *regs)
     put16(wc16 + 12, w16_object16(host, W16HandleIcon, (uint32_t) (uintptr_t) wc.hIcon));
     put16(wc16 + 14, w16_object16(host, W16HandleIcon, (uint32_t) (uintptr_t) wc.hCursor));
     put16(wc16 + 16, (uint32_t) (uintptr_t) wc.hbrBackground);
-    put32(wc16 + 18, 0);
+    const W16ClassMenu *kept = class_menu(host, class_far);
+
+    put32(wc16 + 18, kept != NULL ? kept->menu : 0U);
     put32(wc16 + 22, class_far);
     if (cpu_write(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, wc16, sizeof(wc16))) {
         w16_set_ax(regs, 1);
@@ -175,7 +225,13 @@ static cpu_next_t create_window(W16Host *host, GuestRegs *regs, uint32_t ex_styl
     HMENU hmenu = (style & WS_CHILD) != 0
                       ? (HMENU) (uintptr_t) menu
                       : (HMENU) (uintptr_t) w16_object32(host, W16HandleMenu, menu);
+    const W16ClassMenu *kept =
+        (style & WS_CHILD) == 0 && menu == 0 ? class_menu(host, w16_arg32(host, regs, 26)) : NULL;
     HWND hwnd;
+
+    if (kept != NULL) {
+        hmenu = w16_load_menu(host, kept->instance, kept->menu);
+    }
 
     host->creating_instance = instance != 0 ? instance : host->task.hinstance;
     hwnd = CreateWindowExA(

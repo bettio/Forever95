@@ -82,8 +82,18 @@
     X(134, SETWINDOWWORD, W16Pascal, 6, u16_SetWindowWord)                                         \
     X(135, GETWINDOWLONG, W16Pascal, 4, u16_GetWindowLong)                                         \
     X(136, SETWINDOWLONG, W16Pascal, 8, u16_SetWindowLong)                                         \
+    X(150, LOADMENU, W16Pascal, 6, u16_LoadMenu)                                                   \
+    X(152, DESTROYMENU, W16Pascal, 2, u16_DestroyMenu)                                             \
+    X(154, CHECKMENUITEM, W16Pascal, 6, u16_CheckMenuItem)                                         \
+    X(155, ENABLEMENUITEM, W16Pascal, 6, u16_EnableMenuItem)                                       \
+    X(157, GETMENU, W16Pascal, 2, u16_GetMenu)                                                     \
+    X(158, SETMENU, W16Pascal, 4, u16_SetMenu)                                                     \
+    X(159, GETSUBMENU, W16Pascal, 4, u16_GetSubMenu)                                               \
+    X(160, DRAWMENUBAR, W16Pascal, 2, u16_DrawMenuBar)                                             \
+    X(161, GETMENUSTRING, W16Pascal, 12, u16_GetMenuString)                                        \
     X(173, LOADCURSOR, W16Pascal, 6, u16_LoadCursor)                                               \
     X(174, LOADICON, W16Pascal, 6, u16_LoadIcon)                                                   \
+    X(175, LOADBITMAP, W16Pascal, 6, u16_LoadBitmap)                                               \
     X(176, LOADSTRING, W16Pascal, 10, u16_LoadString)                                              \
     X(179, GETSYSTEMMETRICS, W16Pascal, 2, u16_GetSystemMetrics)                                   \
     X(180, GETSYSCOLOR, W16Pascal, 2, u16_GetSysColor)                                             \
@@ -94,7 +104,10 @@
     X(233, SETPARENT, W16Pascal, 4, u16_SetParent)                                                 \
     X(236, GETCAPTURE, W16Pascal, 0, u16_GetCapture)                                               \
     X(244, EQUALRECT, W16Pascal, 8, u16_EqualRect)                                                 \
+    X(250, GETMENUSTATE, W16Pascal, 6, u16_GetMenuState)                                           \
     X(262, GETWINDOW, W16Pascal, 4, u16_GetWindow)                                                 \
+    X(263, GETMENUITEMCOUNT, W16Pascal, 2, u16_GetMenuItemCount)                                   \
+    X(264, GETMENUITEMID, W16Pascal, 4, u16_GetMenuItemID)                                         \
     X(272, ISZOOMED, W16Pascal, 2, u16_IsZoomed)                                                   \
     X(277, GETDLGCTRLID, W16Pascal, 2, u16_GetDlgCtrlID)                                           \
     X(282, SELECTPALETTE, W16Pascal, 6, u16_SelectPalette)                                         \

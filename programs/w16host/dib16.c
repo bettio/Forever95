@@ -24,6 +24,7 @@
 #define BI_RLE4_16 2UL
 #define BI_BITFIELDS16 3UL
 #define BITFIELDS_BYTES 12U
+#define RT_BITMAP16 2U
 
 static uint32_t get16(const uint8_t *at)
 {
@@ -134,6 +135,40 @@ cpu_next_t g16_CreateDIBitmap(W16Host *host, GuestRegs *regs)
     w16_set_ax(regs, (uint16_t) (uintptr_t) CreateDIBitmap(w16_hdc_arg(host, regs, 18),
                                                            (const BITMAPINFOHEADER *) header, init,
                                                            bits, (const BITMAPINFO *) info, usage));
+
+    return CpuGoOn;
+}
+
+/*
+ * LoadBitmap(hInstance, lpBitmapName): a module's bitmap resource, a DIB
+ * with no file header, made as the screen's; with no instance an OBM_
+ * number, the system's own.
+ */
+cpu_next_t u16_LoadBitmap(W16Host *host, GuestRegs *regs)
+{
+    uint16_t instance = w16_arg16(host, regs, 4);
+    uint32_t name = w16_arg32(host, regs, 0);
+    HGDIOBJ bitmap = NULL;
+
+    if (instance == 0) {
+        if ((name >> 16) == 0) {
+            bitmap = LoadBitmapA(NULL, (const char *) (uintptr_t) name);
+        }
+    } else {
+        uint32_t length = 0;
+        const uint8_t *dib = w16_resource_bytes(host, instance, RT_BITMAP16, name, &length, NULL);
+
+        if (dib != NULL && length >= INFO_HEADER_BYTES && get32(dib) >= INFO_HEADER_BYTES &&
+            info_size(dib, DIB_RGB_COLORS) + bits_size(dib) <= length) {
+            HDC screen = GetDC(NULL);
+
+            bitmap = CreateDIBitmap(screen, (const BITMAPINFOHEADER *) dib, CBM_INIT16,
+                                    dib + info_size(dib, DIB_RGB_COLORS), (const BITMAPINFO *) dib,
+                                    DIB_RGB_COLORS);
+            (void) ReleaseDC(NULL, screen);
+        }
+    }
+    w16_set_ax(regs, (uint16_t) (uintptr_t) bitmap);
 
     return CpuGoOn;
 }

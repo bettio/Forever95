@@ -1,2 +1,14 @@
 1 ICON "res.ico"
 2 CURSOR "res.cur"
+3 BITMAP "res.bmp"
+
+4 MENU
+BEGIN
+    POPUP "&File"
+    BEGIN
+        MENUITEM "&Open", 101
+        MENUITEM SEPARATOR
+        MENUITEM "E&xit", 102, CHECKED
+    END
+    MENUITEM "&Help", 103, GRAYED
+END

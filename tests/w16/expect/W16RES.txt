@@ -2,3 +2,7 @@
 =W16RES:icon_pixels|corner=00FFFFFF|edge=000000FF|middle=00FF0000|outside=00FFFFFF|destroyed=1|kept=1
 =W16RES:cursor|loaded=1|same=1|system=1|drawn=1|white=00FFFFFF|clear=00000000
 =W16RES:find|found=1|same=40
+=W16RES:bitmap|loaded=1|width=8|height=4
+=W16RES:bitmap_pixels|top_left=000000FF|top_right=00FF0000|bottom_left=0000FF00|bottom_right=00FFFFFF|system=1
+=W16RES:menu|class_menu=1|bar_items=2|popup_items=3|first_id=101|separator_id=0|popup_id=-1|length=5|text=&File
+=W16RES:menu_state|checked=0008|was_checked=0008|unchecked=0000|was_grayed=0001|set=1|is_set=1|destroyed=1|class_info=1
