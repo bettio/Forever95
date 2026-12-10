@@ -1,0 +1,4 @@
+=W16EXEC:child16|h_ok=1|len=19|path=C:\W16\W16CHILD.EXE|usage_running=1
+=W16EXEC:child16_ended|usage=0
+=W16EXEC:child32|h_ok=1|len=0|usage=0
+=W16EXEC:errors|missing_file=2|missing_path=3

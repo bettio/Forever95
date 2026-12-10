@@ -89,7 +89,13 @@ cpu_next_t k16_Yield(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_LoadLibrary(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_FreeLibrary(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_GetProcAddress(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_WinExec(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_InitApp(W16Host *host, GuestRegs *regs);
+
+/* WinExec's children (exec16.c): the one an instance stands for, its usage and its path. */
+W16Child *w16_child_of(W16Host *host, uint16_t instance);
+uint16_t w16_child_usage(W16Host *host, const W16Child *child);
+uint32_t w16_child_path(W16Host *host, const W16Child *child, char *out, uint32_t size);
 
 /* Where OpenFile and LoadLibrary find a bare name (file16.c). */
 void w16_search(W16Host *host, const char *name, char *found, uint32_t size);

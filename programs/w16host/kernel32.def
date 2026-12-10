@@ -50,3 +50,5 @@ WritePrivateProfileStringA@16
 OutputDebugStringA@4
 Sleep@4
 GetFileSize@8
+CreateProcessA@40
+WaitForSingleObject@8

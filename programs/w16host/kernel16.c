@@ -147,8 +147,11 @@ cpu_next_t k16_GetModuleUsage(W16Host *host, GuestRegs *regs)
     uint16_t handle = w16_arg16(host, regs, 0);
     int32_t library = w16_library_of(host, handle);
 
+    W16Child *child = w16_child_of(host, handle);
+
     w16_set_ax(regs, own_module(host, handle) ? 1U
                      : library >= 0           ? host->libraries[library].usage
+                     : child != NULL          ? w16_child_usage(host, child)
                                               : 0U);
 
     return CpuGoOn;
@@ -165,9 +168,16 @@ cpu_next_t k16_GetModuleFileName(W16Host *host, GuestRegs *regs)
     uint16_t length = 0;
 
     int32_t library = w16_library_of(host, w16_arg16(host, regs, 6));
+    W16Child *child = w16_child_of(host, w16_arg16(host, regs, 6));
+    char child_path[W16_LIBRARY_PATH_SIZE];
     const char *path = library >= 0                                 ? host->libraries[library].path
                        : own_module(host, w16_arg16(host, regs, 6)) ? host->path
+                       : child != NULL                              ? child_path
                                                                     : NULL;
+
+    if (child != NULL) {
+        (void) w16_child_path(host, child, child_path, sizeof(child_path));
+    }
 
     if (size != 0 && path != NULL) {
         while (path[length] != '\0' && length + 1U < size) {

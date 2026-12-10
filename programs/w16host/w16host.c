@@ -355,6 +355,70 @@ static void os_free_file(void *context, const uint8_t *bytes)
     VirtualFree((void *) bytes, 0, MEM_RELEASE);
 }
 
+/* What a program file is, by its headers: NE a 16-bit Windows one, PE a 32-bit, else DOS. */
+static uint8_t program_kind(const char *path)
+{
+    uint8_t bytes[0x40];
+    uint8_t signature[2] = {0, 0};
+    DWORD done = 0;
+    uint8_t kind = W16ChildDos;
+    HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING,
+                              FILE_ATTRIBUTE_NORMAL, 0);
+
+    if (file == INVALID_HANDLE_VALUE) {
+        return kind;
+    }
+    if (ReadFile(file, bytes, sizeof(bytes), &done, 0) && done == sizeof(bytes) &&
+        bytes[0] == 'M' && bytes[1] == 'Z') {
+        DWORD header = (DWORD) bytes[0x3C] | ((DWORD) bytes[0x3D] << 8) |
+                       ((DWORD) bytes[0x3E] << 16) | ((DWORD) bytes[0x3F] << 24);
+
+        if (SetFilePointer(file, (LONG) header, 0, FILE_BEGIN) == header &&
+            ReadFile(file, signature, sizeof(signature), &done, 0) && done == sizeof(signature)) {
+            kind = signature[0] == 'N' && signature[1] == 'E'   ? W16ChildWin16
+                   : signature[0] == 'P' && signature[1] == 'E' ? W16ChildWin32
+                                                                : W16ChildDos;
+        }
+    }
+    CloseHandle(file);
+
+    return kind;
+}
+
+static bool os_start_program(void *context, const char *path, char *command, uint16_t show,
+                             uint32_t *process_out, uint8_t *kind_out, uint16_t *error_out)
+{
+    STARTUPINFOA startup;
+    PROCESS_INFORMATION process;
+    uint8_t *bytes = (uint8_t *) &startup;
+
+    (void) context;
+    for (uint32_t at = 0; at < sizeof(startup); at++) {
+        bytes[at] = 0;
+    }
+    startup.cb = sizeof(startup);
+    startup.dwFlags = STARTF_USESHOWWINDOW;
+    startup.wShowWindow = show;
+    if (!CreateProcessA(path, command, 0, 0, FALSE, 0, 0, 0, &startup, &process)) {
+        DWORD error = GetLastError();
+
+        *error_out = error != 0 && error < 32U ? (uint16_t) error : 11U;
+        return false;
+    }
+    CloseHandle(process.hThread);
+    *process_out = (uint32_t) process.hProcess;
+    *kind_out = program_kind(path);
+
+    return true;
+}
+
+static bool os_process_alive(void *context, uint32_t process)
+{
+    (void) context;
+
+    return WaitForSingleObject((HANDLE) process, 0) == WAIT_TIMEOUT;
+}
+
 static const W16Os w16_os = {
     .stub = dos_os_stub,
     .free_memory = free_memory,
@@ -369,6 +433,8 @@ static const W16Os w16_os = {
     .yield = os_yield,
     .read_file = os_read_file,
     .free_file = os_free_file,
+    .start_program = os_start_program,
+    .process_alive = os_process_alive,
 };
 
 /* INT 2Fh's functions Windows 95 answers a 16-bit program itself. */

@@ -56,6 +56,25 @@ typedef enum
 
 typedef struct W16Host W16Host;
 
+/* The programs WinExec started, as the instance it answered stands for each. */
+#define W16_CHILDREN 8U
+
+typedef enum
+{
+    W16ChildWin16,
+    W16ChildWin32,
+    W16ChildDos
+} w16_child_t;
+
+typedef struct
+{
+    /* 0 for a free slot. */
+    uint16_t instance;
+    uint8_t kind;
+    uint32_t process;
+    char path[W16_LIBRARY_PATH_SIZE];
+} W16Child;
+
 typedef cpu_next_t (*W16Handler)(W16Host *host, GuestRegs *regs);
 
 typedef struct
@@ -101,6 +120,10 @@ typedef struct
     bool (*read_file)(void *context, const char *path, const uint8_t **bytes_out,
                       uint32_t *size_out);
     void (*free_file)(void *context, const uint8_t *bytes);
+    /* A program started with @p command, its process and its kind (w16_child_t), or DOS's error. */
+    bool (*start_program)(void *context, const char *path, char *command, uint16_t show,
+                          uint32_t *process_out, uint8_t *kind_out, uint16_t *error_out);
+    bool (*process_alive)(void *context, uint32_t process);
 } W16Os;
 
 /*
@@ -134,6 +157,7 @@ struct W16Host
     W16Library libraries[W16_LIBRARIES];
     uint32_t library_order;
     uint32_t loading_depth;
+    W16Child children[W16_CHILDREN];
 };
 
 /* The registries W16HOST.EXE answers with. */

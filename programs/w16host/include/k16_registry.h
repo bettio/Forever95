@@ -71,6 +71,7 @@
     X(134, GETWINDOWSDIRECTORY, W16Pascal, 6, k16_GetWindowsDirectory)                             \
     X(135, GETSYSTEMDIRECTORY, W16Pascal, 6, k16_GetSystemDirectory)                               \
     X(136, GETDRIVETYPE, W16Pascal, 2, k16_GetDriveType)                                           \
+    X(166, WINEXEC, W16Pascal, 6, k16_WinExec)                                                     \
     X(169, GETFREESPACE, W16Pascal, 2, k16_GetFreeSpace)                                           \
     X(207, ISDBCSLEADBYTE, W16Pascal, 2, k16_IsDBCSLeadByte)                                       \
     X(348, HMEMCPY, W16Pascal, 12, k16_hmemcpy)                                                    \
