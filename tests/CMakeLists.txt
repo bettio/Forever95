@@ -976,6 +976,8 @@ add_custom_target(dos_programs ALL DEPENDS ${dos_outputs})
 if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_ne_fixture(NAME W16PRINT SOURCES print.c OUT_VARIABLE w16_print_program)
     forever95_build_ne_fixture(NAME W16HELLO SOURCES hello.c OUT_VARIABLE w16_hello_program)
+    forever95_build_ne_fixture(
+        NAME W16DEMO SOURCES demo.c demohand.c demo.rc demo.icon OUT_VARIABLE w16_demo_program)
 endif()
 
 add_test(NAME tools.dos_hello
@@ -8230,10 +8232,20 @@ if(FOREVER95_GUI)
     # answers Program Manager's DDE and makes the group the installer asks for.
     forever95_local_binary(winrar_setup "apps/archivers/dl/winrar200.exe"
         "aa265efd40fe8ebfa74aa9fa216d1de759acb959948ceb25326f5ab33f3ccc99")
+    # Acrobat Reader 3.01's self-extractor beside it, whose 16-bit installer
+    # runs to its own error box (ADR-283; its engine is G5's).
+    forever95_local_binary(acrobat_setup "misc-windows-programs/dl/acrobat3.exe"
+        "2f68e82de117a3d0d81baab111fc56213a61c230416a2c5d33143f1eea4c5ea3")
+    if(winrar_setup OR acrobat_setup)
+        string(APPEND shell_disk_entries "dir SETUP\n")
+    endif()
     if(winrar_setup)
-        string(APPEND shell_disk_entries "dir SETUP\n"
-            "file SETUP\\WINRAR20.EXE ${winrar_setup}\n")
+        string(APPEND shell_disk_entries "file SETUP\\WINRAR20.EXE ${winrar_setup}\n")
         list(APPEND shell_disk_files "${winrar_setup}")
+    endif()
+    if(acrobat_setup)
+        string(APPEND shell_disk_entries "file SETUP\\ACROBAT3.EXE ${acrobat_setup}\n")
+        list(APPEND shell_disk_files "${acrobat_setup}")
     endif()
     # COMDLG32.DLL in its SYSTEM, as Windows 95 keeps it: the drive's copy is
     # the one a program loads (ADR-200), before the boot's built-in.
@@ -8249,14 +8261,17 @@ if(FOREVER95_GUI)
         "file DOS\\HELLO.EXE ${FOREVER95_DOS_DIR}/HELLO.EXE\n")
     list(APPEND shell_disk_files "${FOREVER95_DOSHOST_PROGRAM}" "${FOREVER95_DOS_DIR}/HELLO.COM"
         "${FOREVER95_DOS_DIR}/HELLO.EXE")
-    # The Win16 host beside it, and a 16-bit "Hello, world!" box in C:\WIN16 to
-    # run from the Run box (ADR-278).
+    # The Win16 host beside it, and in C:\WIN16 to run from the Run box a
+    # 16-bit "Hello, world!" box (ADR-278) and a 16-bit window program with its
+    # menu, painting, clock and About box (ADR-283).
     if(FOREVER95_CAN_BUILD_NE_FIXTURES)
         string(APPEND shell_disk_entries
             "file WINDOWS\\SYSTEM\\W16HOST.EXE ${FOREVER95_W16HOST_PROGRAM}\n"
             "dir WIN16\n"
-            "file WIN16\\HELLO.EXE ${w16_hello_program}\n")
-        list(APPEND shell_disk_files "${FOREVER95_W16HOST_PROGRAM}" "${w16_hello_program}")
+            "file WIN16\\HELLO.EXE ${w16_hello_program}\n"
+            "file WIN16\\DEMO.EXE ${w16_demo_program}\n")
+        list(APPEND shell_disk_files "${FOREVER95_W16HOST_PROGRAM}" "${w16_hello_program}"
+            "${w16_demo_program}")
     endif()
     configure_file("${CMAKE_CURRENT_SOURCE_DIR}/disks/hand_readme.txt"
         "${shell_dir}/hand_readme.txt" COPYONLY)
@@ -20214,6 +20229,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(
                 NAME W16DLG SOURCES dlg.c dlgjunk.asm dlg.rc res.icon OUT_VARIABLE w16_dlg_program)
             forever95_build_ne_fixture(NAME W16MORE SOURCES more.c OUT_VARIABLE w16_more_program)
+            forever95_build_ne_fixture(
+                NAME W16DEMOT SOURCES demo.c demotest.c demo.rc demo.icon
+                OUT_VARIABLE w16_demot_program)
             forever95_build_ne_fixture(NAME W16FMT SOURCES format.c OUT_VARIABLE w16_fmt_program)
             forever95_build_ne_fixture(NAME W16FATAL SOURCES fatal.c OUT_VARIABLE w16_fatal_program)
             forever95_build_ne_fixture(NAME W16FILE SOURCES files16.c OUT_VARIABLE w16_file_program)
@@ -20882,6 +20900,27 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16MORE.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 16"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # hand.shell's 16-bit demo driving itself: its class's icon and
+            # menu, its painting, three ticks of its clock, its About box with
+            # its own icon, opened and closed.
+            forever95_add_runtime_test(
+                NAME run.w16_demo
+                APP "${w16_demot_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16DEMOT.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

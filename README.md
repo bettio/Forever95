@@ -51,6 +51,8 @@ nothing else, and without it those programs and their tests are left out.
 | `WINMINE.EXE`, `FREECELL.EXE`, `SOL.EXE`, `CARDS.DLL` | Windows NT 4.0, `C:\WINNT\SYSTEM32` | `local/apps/nt4/` |
 | `winrar200.exe` | WinRAR 2.00's installer (RARLAB, 1996) | `local/apps/archivers/dl/winrar200.exe` |
 | `setup.exe`, `_setup.dll` and the files beside them | Acrobat Reader 3.01's installer (Adobe, 1996), unpacked from `acrobat3.exe` | `local/w16/acro3/carve/` |
+| `_INS0432._MP` | its 32-bit engine, unpacked from `_inst32i.ex_` | `local/w16/acro3/inst32i/` |
+| `acrobat3.exe` | Acrobat Reader 3.01's self-extracting download (Adobe, 1996) | `local/misc-windows-programs/dl/acrobat3.exe` |
 | `C01ML.EXE` and 13 more, listed in `cmake/HistoricalBinaries.cmake` | W95T programs that Visual C++ 2.0 linked with its C runtime, which is Microsoft's. A rebuild differs in its time stamp, so only a copy of the captured files will do | `local/apps/w95t/` |
 
 The three games also need Windows 95's `MSVCRT40.DLL`. It is given to them
@@ -113,6 +115,8 @@ a8411f1d924e7535ae4fffe7aec05947439c0c64653044e03131f29a3e666ade  REGEDIT.EXE
 86fc83f836b745566df3c509b7210f1201e2b6bb2e09367260e7cdc800186d55  MSPAINT.EXE
 8b40dd7bb91ca280e90f9097697b0f93c4c1b732caeec9bb10e7d3a888a3d876  setup.exe
 4a727815c5e1a2089782775e3c4e3ae54c5723c2a449326509ec839cfc2b7367  _setup.dll
+9ff22ae7fea54e0e7de343f2bff19be929dba14d6db6d25016d50796774167fe  _INS0432._MP
+2f68e82de117a3d0d81baab111fc56213a61c230416a2c5d33143f1eea4c5ea3  acrobat3.exe
 4adcdda8035a13b8a942c8d6d65709707e1c36033006c25b7352ff0f9cbe9d82  MFC30.DLL
 51f197a23106b3ebac9c3f1d08336dde95b1280ee571b412338fc5efdffe99ed  MFCO30.DLL
 5f996964faa7fa750b07f32c11f40546a2d9130d82cdfcb3b3d5455017b88685  MFCANS32.DLL
@@ -186,7 +190,12 @@ is there too, beside it. A DOS program runs there as well: typed in the Run box,
 `C:\WINDOWS\SYSTEM`, in a console window of its own, which stays titled "Finished - hello" once the
 program has printed its line, as Windows 95's did, until you close it. A 16-bit Windows program
 runs there too: `c:\win16\hello.exe`, typed in the Run box, runs in Forever95's own Win16 host,
-`W16HOST.EXE` in `C:\WINDOWS\SYSTEM`, and says "Hello, world!" in a box of its own. Each
+`W16HOST.EXE` in `C:\WINDOWS\SYSTEM`, and says "Hello, world!" in a box of its own;
+`c:\win16\demo.exe` opens a 16-bit window with its own icon and menu, paints in it, counts the
+seconds and shows its About box. With Acrobat Reader 3.01's `acrobat3.exe` in `local/`, it is in
+`C:\SETUP`, where it unpacks its installer, whose status dialog and progress bar run until it
+starts its 32-bit engine: Forever95 cannot run that engine yet, and the installer says so in a box
+of its own. Each
 program or DLL started from a drive is named
 in the kernel's log, which init's console window shows, as a `LOADED:` line with its path. Shut
 Down, at the bottom of the Start menu, ends the shell, and init then asks as it does when a

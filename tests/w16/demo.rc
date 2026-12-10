@@ -1,0 +1,29 @@
+#include <windows.h>
+
+#define IDM_ABOUT 100
+#define IDM_EXIT 101
+
+1 ICON "demo.ico"
+
+DemoMenu MENU
+BEGIN
+    POPUP "&File"
+    BEGIN
+        MENUITEM "E&xit", IDM_EXIT
+    END
+    POPUP "&Help"
+    BEGIN
+        MENUITEM "&About Demo...", IDM_ABOUT
+    END
+END
+
+About DIALOG 20, 20, 180, 70
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "About Demo"
+FONT 8, "MS Sans Serif"
+BEGIN
+    ICON 1, 200, 10, 10, 18, 20
+    LTEXT "A 16-bit Windows program,", -1, 40, 10, 130, 10
+    LTEXT "running in Forever95's Win16 host.", -1, 40, 22, 130, 10
+    DEFPUSHBUTTON "OK", IDOK, 65, 46, 50, 14
+END
