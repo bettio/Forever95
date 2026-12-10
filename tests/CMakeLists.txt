@@ -962,6 +962,7 @@ add_custom_target(dos_programs ALL DEPENDS ${dos_outputs})
 # Watcom with the kit in w16/kit; tools.ne_fixtures, at the end, checks them.
 if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_ne_fixture(NAME W16PRINT SOURCES print.c OUT_VARIABLE w16_print_program)
+    forever95_build_ne_fixture(NAME W16HELLO SOURCES hello.c OUT_VARIABLE w16_hello_program)
 endif()
 
 add_test(NAME tools.dos_hello
@@ -8235,6 +8236,15 @@ if(FOREVER95_GUI)
         "file DOS\\HELLO.EXE ${FOREVER95_DOS_DIR}/HELLO.EXE\n")
     list(APPEND shell_disk_files "${FOREVER95_DOSHOST_PROGRAM}" "${FOREVER95_DOS_DIR}/HELLO.COM"
         "${FOREVER95_DOS_DIR}/HELLO.EXE")
+    # The Win16 host beside it, and a 16-bit "Hello, world!" box in C:\WIN16 to
+    # run from the Run box (ADR-278).
+    if(FOREVER95_CAN_BUILD_NE_FIXTURES)
+        string(APPEND shell_disk_entries
+            "file WINDOWS\\SYSTEM\\W16HOST.EXE ${FOREVER95_W16HOST_PROGRAM}\n"
+            "dir WIN16\n"
+            "file WIN16\\HELLO.EXE ${w16_hello_program}\n")
+        list(APPEND shell_disk_files "${FOREVER95_W16HOST_PROGRAM}" "${w16_hello_program}")
+    endif()
     configure_file("${CMAKE_CURRENT_SOURCE_DIR}/disks/hand_readme.txt"
         "${shell_dir}/hand_readme.txt" COPYONLY)
     file(WRITE "${shell_dir}/disk.txt"
@@ -20143,7 +20153,6 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(NAME W16SEL SOURCES sel.c rights.asm OUT_VARIABLE w16_sel_program)
             forever95_build_ne_fixture(NAME W16USER SOURCES user.c OUT_VARIABLE w16_user_program)
             forever95_build_ne_fixture(NAME W16FMT SOURCES format.c OUT_VARIABLE w16_fmt_program)
-            forever95_build_ne_fixture(NAME W16HELLO SOURCES hello.c OUT_VARIABLE w16_hello_program)
             forever95_build_ne_fixture(NAME W16FILE SOURCES files16.c OUT_VARIABLE w16_file_program)
             forever95_build_ne_fixture(
                 NAME W16DLL LIBRARY SOURCES library.c HEAP 1024 OUT_VARIABLE w16_dll_library)
