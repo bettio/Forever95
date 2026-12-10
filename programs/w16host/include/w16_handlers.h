@@ -145,6 +145,8 @@ cpu_next_t u16_TranslateMessage(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_DispatchMessage(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_PostQuitMessage(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_InSendMessage(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_SetTimer(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_KillTimer(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_SetCapture(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_ReleaseCapture(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_SetFocus(W16Host *host, GuestRegs *regs);

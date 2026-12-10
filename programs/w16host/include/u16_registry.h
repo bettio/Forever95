@@ -12,6 +12,8 @@
     X(1, MESSAGEBOX, W16Pascal, 12, u16_MessageBox)                                                \
     X(5, INITAPP, W16Pascal, 2, u16_InitApp)                                                       \
     X(6, POSTQUITMESSAGE, W16Pascal, 2, u16_PostQuitMessage)                                       \
+    X(10, SETTIMER, W16Pascal, 10, u16_SetTimer)                                                   \
+    X(12, KILLTIMER, W16Pascal, 4, u16_KillTimer)                                                  \
     X(13, GETTICKCOUNT, W16Pascal, 0, u16_GetTickCount)                                            \
     X(18, SETCAPTURE, W16Pascal, 2, u16_SetCapture)                                                \
     X(19, RELEASECAPTURE, W16Pascal, 0, u16_ReleaseCapture)                                        \

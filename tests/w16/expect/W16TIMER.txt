@@ -1,0 +1,3 @@
+=W16TIMER:set|window_timer=1|never_made=0
+=W16TIMER:window|ticks=3|lparam=00000000|killed=1|again=0
+=W16TIMER:proc|id_nonzero=1|ticks=2|hwnd_null=1|msg=0113|event_is_id=1|time_on=1|lparam_is_proc=1|quit=9

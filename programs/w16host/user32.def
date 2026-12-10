@@ -75,3 +75,5 @@ GetDlgCtrlID@4
 GetKeyState@4
 SetCursor@4
 MessageBeep@4
+SetTimer@16
+KillTimer@8

@@ -250,3 +250,33 @@ cpu_next_t u16_InSendMessage(W16Host *host, GuestRegs *regs)
 
     return CpuGoOn;
 }
+
+/*
+ * SetTimer(hWnd, nIDEvent, uElapse, lpTimerFunc): a TIMERPROC is given to
+ * USER32 as its thunk, so DispatchMessageA calls it as it calls any, and
+ * GetMessage hands its WM_TIMER out with the procedure 16-bit code gave.
+ */
+cpu_next_t u16_SetTimer(W16Host *host, GuestRegs *regs)
+{
+    uint32_t proc16 = w16_arg32(host, regs, 0);
+    uint32_t proc32 = w16_proc32(host, proc16, W16ProcTimer);
+
+    if (proc16 != 0 && proc32 == 0) {
+        w16_set_ax(regs, 0);
+        return CpuGoOn;
+    }
+    w16_set_ax(regs, (uint16_t) SetTimer(window_of(host, w16_arg16(host, regs, 8)),
+                                         w16_arg16(host, regs, 6), w16_arg16(host, regs, 4),
+                                         (void *) (uintptr_t) proc32));
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_KillTimer(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, KillTimer(window_of(host, w16_arg16(host, regs, 2)), w16_arg16(host, regs, 0))
+                         ? 1U
+                         : 0U);
+
+    return CpuGoOn;
+}
