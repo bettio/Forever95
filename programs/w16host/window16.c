@@ -1,0 +1,395 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * USER's classes and windows (ADR-283), in W16HOST's own Win32 calls. A
+ * class is registered under W16HOST's instance, its 16-bit procedure given
+ * to USER32 as a thunk; a window is made with the instance and procedure's
+ * thunks, its handles cut for 16-bit code and widened from it. CW_USEDEFAULT
+ * is Win16's 8000h. A window's 16-bit instance is the task's (PROVISIONAL:
+ * a library's windows answer it too). Win16's GetWindowWord indexes are
+ * Win32's: GWW_HINSTANCE -6, GWW_HWNDPARENT -8, GWW_ID -12.
+ */
+
+#include "w16_handlers.h"
+
+#include "dos_calls.h"
+#include "win32.h"
+
+#define CW_USEDEFAULT16 0x8000U
+#define GWW_HINSTANCE (-6)
+
+static uint32_t get16(const uint8_t *at)
+{
+    return (uint32_t) at[0] | (uint32_t) at[1] << 8;
+}
+
+static uint32_t get32(const uint8_t *at)
+{
+    return get16(at) | get16(at + 2) << 16;
+}
+
+static void put16(uint8_t *at, uint32_t value)
+{
+    at[0] = (uint8_t) value;
+    at[1] = (uint8_t) (value >> 8);
+}
+
+static void put32(uint8_t *at, uint32_t value)
+{
+    put16(at, value);
+    put16(at + 2, value >> 16);
+}
+
+static HWND window_of(W16Host *host, uint16_t low)
+{
+    return (HWND) (uintptr_t) w16_window32(host, low);
+}
+
+/* A name or an atom (MAKEINTATOM: no selector); NULL for a far NULL or a bad pointer. */
+static const char *name_at(W16Host *host, uint32_t far)
+{
+    uint32_t length = 0;
+
+    if (far == 0) {
+        return NULL;
+    }
+    if ((far >> 16) == 0) {
+        return (const char *) (uintptr_t) (far & DOS_OFFSET_MASK);
+    }
+
+    return cpu_string_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, &length);
+}
+
+static int coordinate(uint16_t value)
+{
+    return value == CW_USEDEFAULT16 ? CW_USEDEFAULT : (int16_t) value;
+}
+
+static bool own_window(HWND hwnd)
+{
+    DWORD process = 0;
+
+    (void) GetWindowThreadProcessId(hwnd, &process);
+
+    return process == GetCurrentProcessId();
+}
+
+/* RegisterClass(lpWndClass): WNDCLASS16, its procedure made a thunk; the class's atom. */
+cpu_next_t u16_RegisterClass(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    uint8_t wc16[26];
+    WNDCLASSA wc;
+
+    w16_set_ax(regs, 0);
+    if (!cpu_read(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, wc16, sizeof(wc16))) {
+        return CpuGoOn;
+    }
+    wc.style = get16(wc16 + 0);
+    wc.lpfnWndProc = (WNDPROC) (uintptr_t) w16_proc32(host, get32(wc16 + 2), W16ProcWindow);
+    wc.cbClsExtra = (int16_t) get16(wc16 + 6);
+    wc.cbWndExtra = (int16_t) get16(wc16 + 8);
+    wc.hInstance = GetModuleHandleA(NULL);
+    wc.hIcon = (HICON) (uintptr_t) w16_object32(host, W16HandleIcon, (uint16_t) get16(wc16 + 12));
+    wc.hCursor =
+        (HCURSOR) (uintptr_t) w16_object32(host, W16HandleIcon, (uint16_t) get16(wc16 + 14));
+    wc.hbrBackground = (HBRUSH) (uintptr_t) get16(wc16 + 16);
+    wc.lpszMenuName = NULL;
+    wc.lpszClassName = name_at(host, get32(wc16 + 22));
+    if (wc.lpszClassName != NULL && wc.lpfnWndProc != NULL) {
+        w16_set_ax(regs, RegisterClassA(&wc));
+    }
+
+    return CpuGoOn;
+}
+
+/*
+ * GetClassInfo(hInstance, lpClassName, lpWndClass): the class as WNDCLASS16,
+ * a system class's for an instance of 0, its procedure as 16-bit code calls
+ * it; its menu name 0 (PROVISIONAL).
+ */
+cpu_next_t u16_GetClassInfo(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    uint32_t class_far = w16_arg32(host, regs, 4);
+    uint16_t instance = w16_arg16(host, regs, 8);
+    const char *name = name_at(host, class_far);
+    uint8_t wc16[26];
+    WNDCLASSA wc;
+
+    w16_set_ax(regs, 0);
+    if (name == NULL || !GetClassInfoA(instance != 0 ? GetModuleHandleA(NULL) : NULL, name, &wc)) {
+        return CpuGoOn;
+    }
+    put16(wc16 + 0, wc.style);
+    put32(wc16 + 2, w16_proc16(host, (uint32_t) (uintptr_t) wc.lpfnWndProc));
+    put16(wc16 + 6, (uint32_t) wc.cbClsExtra);
+    put16(wc16 + 8, (uint32_t) wc.cbWndExtra);
+    put16(wc16 + 10, instance);
+    put16(wc16 + 12, w16_object16(host, W16HandleIcon, (uint32_t) (uintptr_t) wc.hIcon));
+    put16(wc16 + 14, w16_object16(host, W16HandleIcon, (uint32_t) (uintptr_t) wc.hCursor));
+    put16(wc16 + 16, (uint32_t) (uintptr_t) wc.hbrBackground);
+    put32(wc16 + 18, 0);
+    put32(wc16 + 22, class_far);
+    if (cpu_write(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, wc16, sizeof(wc16))) {
+        w16_set_ax(regs, 1);
+    }
+
+    return CpuGoOn;
+}
+
+/* GetClassName(hWnd, lpClassName, nMaxCount): the class's name and its length. */
+cpu_next_t u16_GetClassName(W16Host *host, GuestRegs *regs)
+{
+    int16_t size = (int16_t) w16_arg16(host, regs, 0);
+    uint32_t far = w16_arg32(host, regs, 2);
+    char *out = size > 0 ? cpu_host_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK,
+                                       (uint32_t) size, true)
+                         : NULL;
+
+    w16_set_ax(regs, out != NULL ? (uint16_t) GetClassNameA(
+                                       window_of(host, w16_arg16(host, regs, 6)), out, size)
+                                 : 0U);
+
+    return CpuGoOn;
+}
+
+/*
+ * CreateWindow's arguments, @p at bytes up the stack from lpParam: its
+ * window made, 16-bit code's handle for it, or 0. A child's menu is its id.
+ */
+static cpu_next_t create_window(W16Host *host, GuestRegs *regs, uint32_t ex_style)
+{
+    uint32_t param = w16_arg32(host, regs, 0);
+    uint16_t instance = w16_arg16(host, regs, 4);
+    uint16_t menu = w16_arg16(host, regs, 6);
+    uint16_t parent = w16_arg16(host, regs, 8);
+    uint32_t style = w16_arg32(host, regs, 18);
+    const char *window_name = name_at(host, w16_arg32(host, regs, 22));
+    const char *class_name = name_at(host, w16_arg32(host, regs, 26));
+    uint16_t outer = host->creating_instance;
+    HMENU hmenu = (style & WS_CHILD) != 0
+                      ? (HMENU) (uintptr_t) menu
+                      : (HMENU) (uintptr_t) w16_object32(host, W16HandleMenu, menu);
+    HWND hwnd;
+
+    host->creating_instance = instance != 0 ? instance : host->task.hinstance;
+    hwnd = CreateWindowExA(
+        ex_style, class_name, window_name, style, coordinate(w16_arg16(host, regs, 16)),
+        coordinate(w16_arg16(host, regs, 14)), coordinate(w16_arg16(host, regs, 12)),
+        coordinate(w16_arg16(host, regs, 10)), window_of(host, parent), hmenu,
+        GetModuleHandleA(NULL), (void *) (uintptr_t) param);
+    host->creating_instance = outer;
+    w16_set_ax(regs, w16_window16(host, (uint32_t) (uintptr_t) hwnd));
+
+    return CpuGoOn;
+}
+
+/* CreateWindow(lpClassName, lpWindowName, dwStyle, X, Y, nWidth, nHeight, hWndParent, hMenu,
+ * hInstance, lpParam). */
+cpu_next_t u16_CreateWindow(W16Host *host, GuestRegs *regs)
+{
+    return create_window(host, regs, 0);
+}
+
+/* CreateWindowEx(dwExStyle, ...CreateWindow's). */
+cpu_next_t u16_CreateWindowEx(W16Host *host, GuestRegs *regs)
+{
+    return create_window(host, regs, w16_arg32(host, regs, 30));
+}
+
+cpu_next_t u16_DestroyWindow(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, DestroyWindow(window_of(host, w16_arg16(host, regs, 0))) ? 1U : 0U);
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_ShowWindow(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, ShowWindow(window_of(host, w16_arg16(host, regs, 2)),
+                                (int16_t) w16_arg16(host, regs, 0))
+                         ? 1U
+                         : 0U);
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_UpdateWindow(W16Host *host, GuestRegs *regs)
+{
+    (void) UpdateWindow(window_of(host, w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_IsWindow(W16Host *host, GuestRegs *regs)
+{
+    uint16_t low = w16_arg16(host, regs, 0);
+
+    w16_set_ax(regs, low != 0 && IsWindow(window_of(host, low)) ? 1U : 0U);
+
+    return CpuGoOn;
+}
+
+/* An unconvertible message 16-bit code sent ends its task, naming it. */
+static cpu_next_t unconvertible(W16Host *host, uint32_t message16)
+{
+    char name[W16_MESSAGE_NAME_SIZE];
+
+    w16_message_name(message16, name, sizeof(name));
+    host->os->stub(host->os_context, name);
+
+    return w16_end(host, W16_EXIT_UNBUILT);
+}
+
+/* DefWindowProc(hWnd, msg, wParam, lParam): DefWindowProcA's answer to the message converted. */
+cpu_next_t u16_DefWindowProc(W16Host *host, GuestRegs *regs)
+{
+    const W16Message message16 = {w16_arg16(host, regs, 8), w16_arg16(host, regs, 6),
+                                  w16_arg16(host, regs, 4), w16_arg32(host, regs, 0)};
+    W16Converted converted;
+
+    if (w16_message_to32(host, &message16, &converted) != W16MessageConverted) {
+        return unconvertible(host, message16.message);
+    }
+
+    const W16Message *m = &converted.message;
+
+    w16_set_dx_ax(regs,
+                  w16_answer_to16(host, &message16,
+                                  (uint32_t) DefWindowProcA((HWND) (uintptr_t) m->hwnd, m->message,
+                                                            m->wparam, (LPARAM) m->lparam),
+                                  &converted));
+
+    return CpuGoOn;
+}
+
+/*
+ * CallWindowProc(lpPrevWndFunc, hWnd, msg, wParam, lParam): a THUNK entry's
+ * 32-bit procedure through the conversion; a 16-bit procedure called as it
+ * is, on the caller's stack, with its DGROUP in AX and DS.
+ */
+cpu_next_t u16_CallWindowProc(W16Host *host, GuestRegs *regs)
+{
+    uint32_t proc = w16_arg32(host, regs, 10);
+    uint32_t lparam = w16_arg32(host, regs, 0);
+    const uint16_t words[5] = {w16_arg16(host, regs, 8), w16_arg16(host, regs, 6),
+                               w16_arg16(host, regs, 4), (uint16_t) (lparam >> 16),
+                               (uint16_t) lparam};
+    uint32_t proc32 = w16_proc32(host, proc, W16ProcWindow);
+
+    if ((proc >> 16) == host->thunk_entries.selector) {
+        const W16Message message16 = {words[0], words[1], words[2], lparam};
+        W16Converted converted;
+
+        if (w16_message_to32(host, &message16, &converted) != W16MessageConverted) {
+            return unconvertible(host, message16.message);
+        }
+
+        const W16Message *m = &converted.message;
+
+        w16_set_dx_ax(regs, w16_answer_to16(host, &message16,
+                                            host->os->call_proc(host->os_context, proc32, m->hwnd,
+                                                                m->message, m->wparam, m->lparam),
+                                            &converted));
+        return CpuGoOn;
+    }
+
+    GuestRegs call = *regs;
+    uint16_t dgroup = (uint16_t) (host->task.hinstance + 1U);
+
+    call.eax = dgroup;
+    call.ds = dgroup;
+    call.es = 0;
+    w16_set_dx_ax(regs, 0);
+    if (proc != 0 && w16_call_far(host, &call, (uint16_t) (proc >> 16), (uint16_t) proc, words,
+                                  5) == CpuRunReturned) {
+        w16_set_dx_ax(regs, (call.eax & DOS_OFFSET_MASK) | (call.edx & DOS_OFFSET_MASK) << 16);
+    }
+
+    return CpuGoOn;
+}
+
+/* GetWindowLong(hWnd, nIndex): GWL_WNDPROC as 16-bit code calls it; any other as it is. */
+cpu_next_t u16_GetWindowLong(W16Host *host, GuestRegs *regs)
+{
+    int16_t index = (int16_t) w16_arg16(host, regs, 0);
+    uint32_t value = (uint32_t) GetWindowLongA(window_of(host, w16_arg16(host, regs, 2)), index);
+
+    w16_set_dx_ax(regs, index == GWL_WNDPROC ? w16_proc16(host, value) : value);
+
+    return CpuGoOn;
+}
+
+/* SetWindowLong(hWnd, nIndex, dwNewLong): GWL_WNDPROC's 16-bit procedure made a thunk. */
+cpu_next_t u16_SetWindowLong(W16Host *host, GuestRegs *regs)
+{
+    uint32_t value = w16_arg32(host, regs, 0);
+    int16_t index = (int16_t) w16_arg16(host, regs, 4);
+    HWND hwnd = window_of(host, w16_arg16(host, regs, 6));
+
+    if (index == GWL_WNDPROC) {
+        w16_set_dx_ax(regs, w16_proc16(host, (uint32_t) SetWindowLongA(
+                                                 hwnd, index,
+                                                 (LONG) w16_proc32(host, value, W16ProcWindow))));
+    } else {
+        w16_set_dx_ax(regs, (uint32_t) SetWindowLongA(hwnd, index, (LONG) value));
+    }
+
+    return CpuGoOn;
+}
+
+/* GetWindowWord(hWnd, nIndex): its instance, parent or id, or a word of its extra bytes. */
+cpu_next_t u16_GetWindowWord(W16Host *host, GuestRegs *regs)
+{
+    int16_t index = (int16_t) w16_arg16(host, regs, 0);
+    HWND hwnd = window_of(host, w16_arg16(host, regs, 2));
+    uint32_t value;
+
+    switch (index) {
+    case GWW_HINSTANCE:
+        value = own_window(hwnd) ? host->task.hinstance : 0U;
+        break;
+    case GWL_HWNDPARENT:
+        value = w16_window16(host, (uint32_t) GetWindowLongA(hwnd, GWL_HWNDPARENT));
+        break;
+    case GWL_ID:
+        value = (uint32_t) GetWindowLongA(hwnd, GWL_ID);
+        break;
+    default:
+        value = index >= 0 ? GetWindowWord(hwnd, index) : 0U;
+        break;
+    }
+    w16_set_ax(regs, (uint16_t) value);
+
+    return CpuGoOn;
+}
+
+/* SetWindowWord(hWnd, nIndex, wNewWord): its id, or a word of its extra bytes; the old one. */
+cpu_next_t u16_SetWindowWord(W16Host *host, GuestRegs *regs)
+{
+    uint16_t value = w16_arg16(host, regs, 0);
+    int16_t index = (int16_t) w16_arg16(host, regs, 2);
+    HWND hwnd = window_of(host, w16_arg16(host, regs, 4));
+    uint32_t old = 0;
+
+    if (index == GWL_ID) {
+        old = (uint32_t) SetWindowLongA(hwnd, GWL_ID, value);
+    } else if (index >= 0) {
+        old = SetWindowWord(hwnd, index, value);
+    }
+    w16_set_ax(regs, (uint16_t) old);
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_GetSysColor(W16Host *host, GuestRegs *regs)
+{
+    w16_set_dx_ax(regs, GetSysColor((int16_t) w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}

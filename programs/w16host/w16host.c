@@ -608,6 +608,50 @@ static bool os_proc32_slot(void *context, uint32_t address, uint32_t *slot_out)
     return true;
 }
 
+/*
+ * 32-bit memory of this process by its address, for the message mapping's
+ * copies (ADR-282): a pointer a message carries may be anything, so each is
+ * checked before it is read or written.
+ */
+static bool os_flat_read(void *context, uint32_t address, void *out, uint32_t size)
+{
+    const uint8_t *from = (const uint8_t *) (uintptr_t) address;
+    uint8_t *to = out;
+
+    (void) context;
+    if (size != 0 && (address == 0 || IsBadReadPtr(from, size))) {
+        return false;
+    }
+    for (uint32_t at = 0; at < size; at++) {
+        to[at] = from[at];
+    }
+
+    return true;
+}
+
+static bool os_flat_write(void *context, uint32_t address, const void *bytes, uint32_t size)
+{
+    uint8_t *to = (uint8_t *) (uintptr_t) address;
+    const uint8_t *from = bytes;
+
+    (void) context;
+    if (size != 0 && (address == 0 || IsBadWritePtr(to, size))) {
+        return false;
+    }
+    for (uint32_t at = 0; at < size; at++) {
+        to[at] = from[at];
+    }
+
+    return true;
+}
+
+static uint32_t os_flat_address(void *context, const void *pointer)
+{
+    (void) context;
+
+    return (uint32_t) (uintptr_t) pointer;
+}
+
 static uint32_t os_call_proc(void *context, uint32_t proc, uint32_t hwnd, uint32_t message,
                              uint32_t wparam, uint32_t lparam)
 {
@@ -705,6 +749,9 @@ static const W16Os w16_os = {
     .proc32_slot = os_proc32_slot,
     .call_proc = os_call_proc,
     .default_proc = os_default_proc,
+    .flat_read = os_flat_read,
+    .flat_write = os_flat_write,
+    .flat_address = os_flat_address,
 };
 
 /* INT 2Fh's functions Windows 95 answers a 16-bit program itself. */

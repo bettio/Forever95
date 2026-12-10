@@ -382,6 +382,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_handles.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/proc16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/msg16.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/w16_weak_handlers.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_proc.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_msg.c")
 
@@ -20200,6 +20201,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(NAME W16USER SOURCES user.c OUT_VARIABLE w16_user_program)
             forever95_build_ne_fixture(
                 NAME W16STRS SOURCES strs.c strs.rc OUT_VARIABLE w16_strs_program)
+            forever95_build_ne_fixture(NAME W16WIN SOURCES window.c OUT_VARIABLE w16_window_program)
             forever95_build_ne_fixture(NAME W16FMT SOURCES format.c OUT_VARIABLE w16_fmt_program)
             forever95_build_ne_fixture(NAME W16FATAL SOURCES fatal.c OUT_VARIABLE w16_fatal_program)
             forever95_build_ne_fixture(NAME W16FILE SOURCES files16.c OUT_VARIABLE w16_file_program)
@@ -20675,6 +20677,32 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "APP: entered"
                     "RUN: exited"
                     "APP_EXIT: 30"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # W1's Q101MS16 on Windows 95: a 16-bit window made and shown, the
+            # messages its procedure gets in order and what their structures
+            # hold. Windows 95 sent this window three more: a second
+            # WM_WINDOWPOSCHANGING (flags 0003) and a WM_QUERYDRAGICON after each
+            # caption WM_GETTEXT; ours sends what it sends a 32-bit window
+            # (Q01CREAT), queued with the 3.10 look and asked of B8. W1's
+            # MINMAXINFO also had 160,24 in ptReserved, a minimized window's
+            # size, where USER32 leaves 0 (B8 asks what a 32-bit window gets).
+            forever95_add_runtime_test(
+                NAME run.w16_window
+                APP "${w16_window_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16WIN.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 16"
                     "RUN: done"
                 REJECT
                     "DLL_STUB:"

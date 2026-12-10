@@ -1,0 +1,27 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * The entries whose handlers call Win32 themselves (USER's windows, GDI's)
+ * are built into W16HOST.EXE alone, while the host's tests link the
+ * registries that name every handler. Each handler has a weak stand-in
+ * here, which a handler built into the tests replaces.
+ */
+
+#include "k16_registry.h"
+#include "kb16_registry.h"
+#include "u16_registry.h"
+#include "w16_handlers.h"
+
+#define W16_WEAK(ordinal, name, kind, bytes, handler)                                              \
+    __attribute__((weak)) cpu_next_t handler(W16Host *host, GuestRegs *regs)                       \
+    {                                                                                              \
+        (void) host;                                                                               \
+        (void) regs;                                                                               \
+        return CpuStop;                                                                            \
+    }
+
+W16_USER_ENTRIES(W16_WEAK)

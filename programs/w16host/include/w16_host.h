@@ -215,6 +215,8 @@ struct W16Host
     uint32_t procs16[W16_PROCS16];
     CpuEntries thunk_entries;
     uint32_t live_entries;
+    /* The 16-bit instance a CreateWindow in progress names, for its CREATESTRUCT; 0 for none. */
+    uint16_t creating_instance;
 };
 
 /* The registries W16HOST.EXE answers with. */

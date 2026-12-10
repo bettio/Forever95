@@ -14,3 +14,16 @@ EnumWindows@8
 EnumChildWindows@12
 CallWindowProcA@20
 DefWindowProcA@16
+RegisterClassA@4
+GetClassInfoA@12
+GetClassNameA@12
+CreateWindowExA@48
+DestroyWindow@4
+ShowWindow@8
+UpdateWindow@4
+GetWindowLongA@8
+SetWindowLongA@12
+GetWindowWord@8
+SetWindowWord@12
+GetSysColor@4
+GetWindowThreadProcessId@8

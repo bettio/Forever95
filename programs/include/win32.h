@@ -518,7 +518,7 @@ __declspec(dllimport) UINT WINAPI SetTimer(HWND hWnd, UINT nIDEvent, UINT uElaps
                                            void *lpTimerFunc);
 __declspec(dllimport) BOOL WINAPI EnumWindows(WNDENUMPROC lpEnumFunc, LPARAM lParam);
 __declspec(dllimport) BOOL WINAPI EnumChildWindows(HWND hWndParent, WNDENUMPROC lpEnumFunc,
-                                                  LPARAM lParam);
+                                                   LPARAM lParam);
 __declspec(dllimport) HWND WINAPI GetWindow(HWND hWnd, UINT uCmd);
 __declspec(dllimport) BOOL WINAPI IsWindow(HWND hWnd);
 __declspec(dllimport) BOOL WINAPI IsWindowVisible(HWND hWnd);
@@ -882,6 +882,7 @@ __declspec(dllimport) void *WINAPI GlobalLock(HANDLE hMem);
 __declspec(dllimport) BOOL WINAPI GlobalUnlock(HANDLE hMem);
 __declspec(dllimport) DWORD WINAPI GetCurrentThreadId(void);
 __declspec(dllimport) BOOL WINAPI IsBadReadPtr(const void *lp, UINT ucb);
+__declspec(dllimport) BOOL WINAPI IsBadWritePtr(void *lp, UINT ucb);
 __declspec(dllimport) BOOL WINAPI IsBadCodePtr(const void *lpfn);
 __declspec(dllimport) char *WINAPI lstrcpynA(char *lpString1, const char *lpString2,
                                              int iMaxLength);
@@ -1015,6 +1016,14 @@ __declspec(dllimport) int WINAPI SetScrollInfo(HWND hwnd, int fnBar, const SCROL
 __declspec(dllimport) BOOL WINAPI GetScrollInfo(HWND hwnd, int fnBar, SCROLLINFO *lpsi);
 
 #define GWL_WNDPROC (-4)
+#define GWL_HWNDPARENT (-8)
+#define GWL_ID (-12)
+
+__declspec(dllimport) BOOL WINAPI GetClassInfoA(HINSTANCE hInstance, const char *lpClassName,
+                                                WNDCLASSA *lpWndClass);
+__declspec(dllimport) int WINAPI GetClassNameA(HWND hWnd, char *lpClassName, int nMaxCount);
+__declspec(dllimport) WORD WINAPI GetWindowWord(HWND hWnd, int nIndex);
+__declspec(dllimport) WORD WINAPI SetWindowWord(HWND hWnd, int nIndex, WORD wNewWord);
 #define WM_CHAR 0x0102
 #define VK_ESCAPE 0x1B
 #define EN_CHANGE 0x0300

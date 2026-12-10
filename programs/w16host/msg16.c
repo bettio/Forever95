@@ -270,7 +270,7 @@ static bool create_to16(W16Host *host, uint32_t flat, GuestRegs *stack, uint32_t
         return false;
     }
     put32(cs16 + 0, get32(cs32 + 0));
-    put16(cs16 + 4, host->task.hinstance);
+    put16(cs16 + 4, host->creating_instance != 0 ? host->creating_instance : host->task.hinstance);
     put16(cs16 + 6, (style & WS_CHILD) != 0 ? menu : w16_object16(host, W16HandleMenu, menu));
     put16(cs16 + 8, w16_window16(host, get32(cs32 + 12)));
     for (uint32_t at = 0; at < 4U; at++) {

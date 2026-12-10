@@ -1,0 +1,26 @@
+=W16WIN:made|atom=1|window=1|is_window=1
+=W16WIN:seq|msg=0024
+=W16WIN:seq|msg=0081
+=W16WIN:seq|msg=0083
+=W16WIN:seq|msg=0001
+=W16WIN:seq|msg=0018
+=W16WIN:seq|msg=0046
+=W16WIN:seq|msg=001C
+=W16WIN:seq|msg=0086
+=W16WIN:seq|msg=000D
+=W16WIN:seq|msg=0006
+=W16WIN:seq|msg=0007
+=W16WIN:seq|msg=0085
+=W16WIN:seq|msg=000D
+=W16WIN:seq|msg=0014
+=W16WIN:seq|msg=0047
+=W16WIN:seq|msg=0005
+=W16WIN:seq|msg=0003
+=W16WIN:nccreate|params=11223344|hinst_is_task=1|hmenu=0000|parent=0000|cy=200|cx=300|y=20|x=20
+=W16WIN:nccreate_names|style=10CF0000|name=W16 window|class=W16WIN|ex=00000100
+=W16WIN:minmax|res_x=0|res_y=0|max_x=648|max_y=488|maxpos_x=-4|maxpos_y=-4
+=W16WIN:minmax_track|mintrack_x=112|mintrack_y=27|maxtrack_x=652|maxtrack_y=492
+=W16WIN:nccalcsize|left=20|top=20|right=320|bottom=220
+=W16WIN:windowpos|is_window=1|flags=0043
+=W16WIN:shown|was_visible=1|again=0
+=W16WIN:destroyed|ok=1|gone=1
