@@ -42,11 +42,29 @@
     X(47, GETMODULEHANDLE, W16Pascal, 4, k16_GetModuleHandle)                                      \
     X(48, GETMODULEUSAGE, W16Pascal, 2, k16_GetModuleUsage)                                        \
     X(49, GETMODULEFILENAME, W16Pascal, 8, k16_GetModuleFileName)                                  \
+    X(57, GETPROFILEINT, W16Pascal, 10, k16_GetProfileInt)                                         \
+    X(58, GETPROFILESTRING, W16Pascal, 18, k16_GetProfileString)                                   \
+    X(59, WRITEPROFILESTRING, W16Pascal, 12, k16_WriteProfileString)                               \
+    X(74, OPENFILE, W16Pascal, 10, k16_OpenFile)                                                   \
+    X(81, _LCLOSE, W16Pascal, 2, k16__lclose)                                                      \
+    X(82, _LREAD, W16Pascal, 8, k16__lread)                                                        \
+    X(83, _LCREAT, W16Pascal, 6, k16__lcreat)                                                      \
+    X(84, _LLSEEK, W16Pascal, 8, k16__llseek)                                                      \
+    X(85, _LOPEN, W16Pascal, 6, k16__lopen)                                                        \
+    X(86, _LWRITE, W16Pascal, 8, k16__lwrite)                                                      \
     X(90, LSTRLEN, W16Pascal, 4, k16_lstrlen)                                                      \
     X(91, INITTASK, W16Register, 0, k16_InitTask)                                                  \
     X(102, DOS3CALL, W16Register, 0, k16_DOS3Call)                                                 \
+    X(127, GETPRIVATEPROFILEINT, W16Pascal, 14, k16_GetPrivateProfileInt)                          \
+    X(128, GETPRIVATEPROFILESTRING, W16Pascal, 22, k16_GetPrivateProfileString)                    \
+    X(129, WRITEPRIVATEPROFILESTRING, W16Pascal, 16, k16_WritePrivateProfileString)                \
     X(131, GETDOSENVIRONMENT, W16Pascal, 0, k16_GetDOSEnvironment)                                 \
     X(132, GETWINFLAGS, W16Pascal, 0, k16_GetWinFlags)                                             \
-    X(169, GETFREESPACE, W16Pascal, 2, k16_GetFreeSpace)
+    X(134, GETWINDOWSDIRECTORY, W16Pascal, 6, k16_GetWindowsDirectory)                             \
+    X(135, GETSYSTEMDIRECTORY, W16Pascal, 6, k16_GetSystemDirectory)                               \
+    X(136, GETDRIVETYPE, W16Pascal, 2, k16_GetDriveType)                                           \
+    X(169, GETFREESPACE, W16Pascal, 2, k16_GetFreeSpace)                                           \
+    X(349, _HREAD, W16Pascal, 10, k16__hread)                                                      \
+    X(350, _HWRITE, W16Pascal, 10, k16__hwrite)
 
 #endif /* _W16HOST_K16_REGISTRY_H_ */

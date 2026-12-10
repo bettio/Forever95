@@ -38,3 +38,12 @@ FindFirstFileA@8
 FindNextFileA@8
 FindClose@4
 GetLocalTime@4
+GetDriveTypeA@4
+GetWindowsDirectoryA@8
+GetSystemDirectoryA@8
+GetProfileStringA@20
+GetPrivateProfileStringA@24
+GetProfileIntA@12
+GetPrivateProfileIntA@16
+WriteProfileStringA@12
+WritePrivateProfileStringA@16

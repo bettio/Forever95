@@ -91,41 +91,42 @@ static bool has_files(const Dos *dos)
 }
 
 /* 3Ch, 3Dh and 5Bh: a file opened or made, a handle and a table entry for it. */
-static cpu_next_t open_file(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t kind)
+bool dos_open_path(Vm *vm, Dos *dos, const char *path, uint8_t how, uint8_t mode,
+                   uint16_t attributes, uint16_t *handle_out, uint16_t *error_out)
 {
-    char path[DOS_PATH_SIZE];
     uint16_t handle = free_handle(vm, dos);
     uint8_t entry = DOS_FILE_FIRST;
-    uint8_t access = (uint8_t) (regs->eax & 0x07U);
-    uint16_t error = DOS_ERROR_FILE_NOT_FOUND;
+    uint8_t access = (uint8_t) (mode & 0x07U);
 
-    if (!has_files(dos) || !dos_path_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, path)) {
-        return dos_fail(regs, DOS_ERROR_FILE_NOT_FOUND);
+    *error_out = DOS_ERROR_FILE_NOT_FOUND;
+    if (!has_files(dos)) {
+        return false;
     }
-    if (kind == DosOpenExisting && access > DOS_ACCESS_READ_WRITE) {
-        return dos_fail(regs, DOS_ERROR_INVALID_ACCESS);
+    if (how == DosOpenExisting && access > DOS_ACCESS_READ_WRITE) {
+        *error_out = DOS_ERROR_INVALID_ACCESS;
+        return false;
     }
     while (entry < DOS_FILES && dos->files[entry].references != 0) {
         entry++;
     }
     if (handle == FREE_HANDLE || entry == DOS_FILES) {
-        return dos_fail(regs, DOS_ERROR_TOO_MANY_FILES);
+        *error_out = DOS_ERROR_TOO_MANY_FILES;
+        return false;
     }
-    if (kind != DosOpenExisting) {
+    if (how != DosOpenExisting) {
         access = DOS_ACCESS_READ_WRITE;
     }
 
-    uint32_t file =
-        dos->os->file_open(dos->os_context, path, kind,
-                           kind == DosOpenExisting ? (uint8_t) (regs->eax & 0xFFU) : access,
-                           (uint16_t) (regs->ecx & DOS_OFFSET_MASK), &error);
+    uint32_t file = dos->os->file_open(
+        dos->os_context, path, how, how == DosOpenExisting ? mode : access, attributes, error_out);
 
     if (file == 0) {
-        return dos_fail(regs, error);
+        return false;
     }
     if (!set_handle(vm, dos, handle, entry)) {
         dos->os->file_close(dos->os_context, file);
-        return dos_fail(regs, DOS_ERROR_TOO_MANY_FILES);
+        *error_out = DOS_ERROR_TOO_MANY_FILES;
+        return false;
     }
     dos->files[entry].drive =
         path[0] != '\0' && path[1] == ':'
@@ -134,6 +135,23 @@ static cpu_next_t open_file(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t kind)
     dos->files[entry].file = file;
     dos->files[entry].references = 1;
     dos->files[entry].access = access;
+    *handle_out = handle;
+
+    return true;
+}
+
+/* 3Ch, 3Dh and 5Bh: a file opened or made, a handle and a table entry for it. */
+static cpu_next_t open_file(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t kind)
+{
+    char path[DOS_PATH_SIZE];
+    uint16_t handle = 0;
+    uint16_t error = DOS_ERROR_FILE_NOT_FOUND;
+
+    if (!dos_path_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, path) ||
+        !dos_open_path(vm, dos, path, kind, (uint8_t) (regs->eax & 0xFFU),
+                       (uint16_t) (regs->ecx & DOS_OFFSET_MASK), &handle, &error)) {
+        return dos_fail(regs, error);
+    }
     dos_set_word(&regs->eax, handle);
 
     return dos_succeed(regs);
@@ -153,18 +171,37 @@ static void release(Dos *dos, uint8_t entry)
     }
 }
 
-/* 3Eh. */
-static cpu_next_t close_handle(Vm *vm, Dos *dos, GuestRegs *regs)
+bool dos_close_handle(Vm *vm, Dos *dos, uint16_t handle)
 {
-    uint16_t handle = (uint16_t) (regs->ebx & DOS_OFFSET_MASK);
     uint8_t entry = entry_of(vm, dos, handle);
 
     if (entry == FREE_HANDLE || !set_handle(vm, dos, handle, FREE_HANDLE)) {
-        return dos_fail(regs, DOS_ERROR_INVALID_HANDLE);
+        return false;
     }
     release(dos, entry);
 
-    return dos_succeed(regs);
+    return true;
+}
+
+bool dos_handle_time(Vm *vm, Dos *dos, uint16_t handle, uint16_t *date_out, uint16_t *time_out)
+{
+    uint8_t entry = entry_of(vm, dos, handle);
+    uint16_t error = 0;
+
+    *date_out = 0;
+    *time_out = 0;
+
+    return entry >= DOS_FILE_FIRST && entry != FREE_HANDLE &&
+           dos->os->file_time(dos->os_context, dos->files[entry].file, false, date_out, time_out,
+                              &error);
+}
+
+/* 3Eh. */
+static cpu_next_t close_handle(Vm *vm, Dos *dos, GuestRegs *regs)
+{
+    return dos_close_handle(vm, dos, (uint16_t) (regs->ebx & DOS_OFFSET_MASK))
+               ? dos_succeed(regs)
+               : dos_fail(regs, DOS_ERROR_INVALID_HANDLE);
 }
 
 /* 45h: a second handle for the same entry. */

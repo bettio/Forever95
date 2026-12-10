@@ -67,6 +67,38 @@ static DWORD sharing_of(uint8_t mode)
     }
 }
 
+/* DOS tells a missing file (2) from a missing directory or drive (3), which Win32 may not. */
+static uint16_t open_error(const char *path)
+{
+    char parent[DOS_PATH_SIZE];
+    uint32_t end = 0;
+    uint16_t error = last_error();
+
+    if (error != ERROR_FILE_NOT_FOUND) {
+        return error;
+    }
+    for (uint32_t at = 0; path[at] != '\0' && at + 2U < sizeof(parent); at++) {
+        parent[at] = path[at];
+        if (path[at] == '\\') {
+            end = at;
+        }
+    }
+    if (end == 0) {
+        return error;
+    }
+    parent[end] = '\0';
+    if (end == 2 && parent[1] == ':') {
+        parent[2] = '\\';
+        parent[3] = '\0';
+    }
+
+    DWORD attributes = GetFileAttributesA(parent);
+
+    return attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0
+               ? DOS_ERROR_PATH_NOT_FOUND
+               : error;
+}
+
 uint32_t dos_os_file_open(void *context, const char *path, uint8_t how, uint8_t mode,
                           uint16_t attributes, uint16_t *error_out)
 {
@@ -81,7 +113,7 @@ uint32_t dos_os_file_open(void *context, const char *path, uint8_t how, uint8_t 
 
     (void) context;
     if (file == INVALID_HANDLE_VALUE) {
-        *error_out = last_error();
+        *error_out = open_error(path);
         return 0;
     }
 

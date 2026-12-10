@@ -197,7 +197,99 @@ static uint32_t free_memory(void *context)
     return status.dwAvailPhys;
 }
 
-static const W16Os w16_os = {dos_os_stub, free_memory};
+/* A path made full and absolute, as the system makes it. */
+static uint32_t os_full_path(void *context, const char *path, char *full_out, uint32_t size)
+{
+    char *part = 0;
+
+    (void) context;
+
+    return GetFullPathNameA(path, size, full_out, &part);
+}
+
+/* KERNEL's drive kinds: a CD-ROM is a remote drive, as Windows 95 answered (W1). */
+static uint16_t os_drive_type(void *context, uint8_t drive)
+{
+    char root[4] = {(char) ('A' + drive), ':', '\\', '\0'};
+    UINT kind;
+
+    (void) context;
+    if (drive >= 26U) {
+        return 0;
+    }
+    kind = GetDriveTypeA(root);
+    switch (kind) {
+    case DRIVE_REMOVABLE:
+    case DRIVE_FIXED:
+    case DRIVE_REMOTE:
+        return (uint16_t) kind;
+    case DRIVE_CDROM:
+        return DRIVE_REMOTE;
+    case DRIVE_RAMDISK:
+        return DRIVE_FIXED;
+    default:
+        return 0;
+    }
+}
+
+static uint32_t os_windows_directory(void *context, char *out, uint32_t size)
+{
+    (void) context;
+
+    return GetWindowsDirectoryA(out, size);
+}
+
+static uint32_t os_system_directory(void *context, char *out, uint32_t size)
+{
+    (void) context;
+
+    return GetSystemDirectoryA(out, size);
+}
+
+static uint32_t os_profile_string(void *context, const char *section, const char *key,
+                                  const char *fallback, char *out, uint32_t size, const char *file)
+{
+    (void) context;
+    if (file == NULL) {
+        return GetProfileStringA(section, key, fallback, out, size);
+    }
+
+    return GetPrivateProfileStringA(section, key, fallback, out, size, file);
+}
+
+static uint32_t os_profile_int(void *context, const char *section, const char *key,
+                               int32_t fallback, const char *file)
+{
+    (void) context;
+    if (file == NULL) {
+        return GetProfileIntA(section, key, fallback);
+    }
+
+    return GetPrivateProfileIntA(section, key, fallback, file);
+}
+
+static bool os_profile_write(void *context, const char *section, const char *key, const char *value,
+                             const char *file)
+{
+    (void) context;
+    if (file == NULL) {
+        return WriteProfileStringA(section, key, value) != FALSE;
+    }
+
+    return WritePrivateProfileStringA(section, key, value, file) != FALSE;
+}
+
+static const W16Os w16_os = {
+    .stub = dos_os_stub,
+    .free_memory = free_memory,
+    .full_path = os_full_path,
+    .drive_type = os_drive_type,
+    .windows_directory = os_windows_directory,
+    .system_directory = os_system_directory,
+    .profile_string = os_profile_string,
+    .profile_int = os_profile_int,
+    .profile_write = os_profile_write,
+};
 
 /* INT 2Fh's functions Windows 95 answers a 16-bit program itself. */
 static bool on_dos_interrupt(void *context, Vm *machine, uint8_t vector, GuestRegs *regs,

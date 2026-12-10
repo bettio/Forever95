@@ -255,6 +255,20 @@ bool dos_files_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out);
  */
 bool dos_dirs_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out);
 
+/**
+ * @brief A file opened or made at @p path as 3Ch, 3Dh or 5Bh (@p how) would,
+ * for the host's own calls over DOS's (KERNEL's OpenFile and _lopen): its
+ * handle in @p handle_out, or DOS's error.
+ */
+bool dos_open_path(Vm *vm, Dos *dos, const char *path, uint8_t how, uint8_t mode,
+                   uint16_t attributes, uint16_t *handle_out, uint16_t *error_out);
+
+/** @brief 3Eh for the host's own calls: false for a handle that names nothing. */
+bool dos_close_handle(Vm *vm, Dos *dos, uint16_t handle);
+
+/** @brief The last write's date and time of the file @p handle names, as 57h reads them. */
+bool dos_handle_time(Vm *vm, Dos *dos, uint16_t handle, uint16_t *date_out, uint16_t *time_out);
+
 /** @brief The file table at a program's start: the three devices, no file. */
 void dos_files_start(Dos *dos);
 

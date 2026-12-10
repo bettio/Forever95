@@ -60,6 +60,24 @@ cpu_next_t k16_UnlockSegment(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_GlobalCompact(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_GetFreeSpace(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_GetWinFlags(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_OpenFile(W16Host *host, GuestRegs *regs);
+cpu_next_t k16__lopen(W16Host *host, GuestRegs *regs);
+cpu_next_t k16__lcreat(W16Host *host, GuestRegs *regs);
+cpu_next_t k16__lclose(W16Host *host, GuestRegs *regs);
+cpu_next_t k16__lread(W16Host *host, GuestRegs *regs);
+cpu_next_t k16__lwrite(W16Host *host, GuestRegs *regs);
+cpu_next_t k16__hread(W16Host *host, GuestRegs *regs);
+cpu_next_t k16__hwrite(W16Host *host, GuestRegs *regs);
+cpu_next_t k16__llseek(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GetDriveType(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GetWindowsDirectory(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GetSystemDirectory(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GetProfileString(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GetPrivateProfileString(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GetProfileInt(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GetPrivateProfileInt(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_WriteProfileString(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_WritePrivateProfileString(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_InitApp(W16Host *host, GuestRegs *regs);
 
 /*

@@ -79,6 +79,19 @@ typedef struct
     void (*stub)(void *context, const char *name);
     /* The bytes of memory the system has free, as a task could take them. */
     uint32_t (*free_memory)(void *context);
+    /* A path made full, its length; 0 when it cannot be. */
+    uint32_t (*full_path)(void *context, const char *path, char *full_out, uint32_t size);
+    /* KERNEL's kind of a drive (0 for A:): 0 none, 2 removable, 3 fixed, 4 remote. */
+    uint16_t (*drive_type)(void *context, uint8_t drive);
+    uint32_t (*windows_directory)(void *context, char *out, uint32_t size);
+    uint32_t (*system_directory)(void *context, char *out, uint32_t size);
+    /* Profiles: WIN.INI's for @p file NULL; a NULL section or key as Win32 takes it. */
+    uint32_t (*profile_string)(void *context, const char *section, const char *key,
+                               const char *fallback, char *out, uint32_t size, const char *file);
+    uint32_t (*profile_int)(void *context, const char *section, const char *key, int32_t fallback,
+                            const char *file);
+    bool (*profile_write)(void *context, const char *section, const char *key, const char *value,
+                          const char *file);
 } W16Os;
 
 /*

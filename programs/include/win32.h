@@ -638,6 +638,22 @@ __declspec(dllimport) BOOL WINAPI DosDateTimeToFileTime(WORD wFatDate, WORD wFat
                                                         FILETIME *lpFileTime);
 __declspec(dllimport) BOOL WINAPI SetFileAttributesA(const char *lpFileName,
                                                      DWORD dwFileAttributes);
+__declspec(dllimport) UINT WINAPI GetWindowsDirectoryA(char *lpBuffer, UINT uSize);
+__declspec(dllimport) UINT WINAPI GetSystemDirectoryA(char *lpBuffer, UINT uSize);
+__declspec(dllimport) DWORD WINAPI GetProfileStringA(const char *lpAppName, const char *lpKeyName,
+                                                     const char *lpDefault, char *lpReturnedString,
+                                                     DWORD nSize);
+__declspec(dllimport) UINT WINAPI GetProfileIntA(const char *lpAppName, const char *lpKeyName,
+                                                 int nDefault);
+__declspec(dllimport) UINT WINAPI GetPrivateProfileIntA(const char *lpAppName,
+                                                        const char *lpKeyName, int nDefault,
+                                                        const char *lpFileName);
+__declspec(dllimport) BOOL WINAPI WriteProfileStringA(const char *lpAppName, const char *lpKeyName,
+                                                      const char *lpString);
+__declspec(dllimport) BOOL WINAPI WritePrivateProfileStringA(const char *lpAppName,
+                                                             const char *lpKeyName,
+                                                             const char *lpString,
+                                                             const char *lpFileName);
 __declspec(dllimport) BOOL WINAPI FileTimeToSystemTime(const FILETIME *lpFileTime,
                                                        SYSTEMTIME *lpSystemTime);
 __declspec(dllimport) int WINAPI lstrcmpiA(const char *lpString1, const char *lpString2);
