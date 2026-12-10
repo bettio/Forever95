@@ -78,6 +78,14 @@ cpu_next_t k16_GetProfileInt(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_GetPrivateProfileInt(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_WriteProfileString(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_WritePrivateProfileString(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_lstrcpy(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_lstrcat(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_lstrcpyn(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_hmemcpy(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_IsDBCSLeadByte(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_SetErrorMode(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_OutputDebugString(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_Yield(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_InitApp(W16Host *host, GuestRegs *regs);
 
 /*

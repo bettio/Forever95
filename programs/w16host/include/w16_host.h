@@ -92,6 +92,9 @@ typedef struct
                             const char *file);
     bool (*profile_write)(void *context, const char *section, const char *key, const char *value,
                           const char *file);
+    /* A debug string, where KERNEL32's go; and the processor given up a moment. */
+    void (*debug_string)(void *context, const char *text);
+    void (*yield)(void *context);
 } W16Os;
 
 /*
@@ -117,6 +120,8 @@ struct W16Host
     const char *path;
     bool ended;
     uint16_t exit_code;
+    /* SetErrorMode's mode. */
+    uint16_t error_mode;
 };
 
 /* The registries W16HOST.EXE answers with. */

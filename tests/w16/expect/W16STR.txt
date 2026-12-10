@@ -1,0 +1,8 @@
+=W16STR:lstrcpy|text=abc|ret_is_dest=1
+=W16STR:lstrcat|text=abcdef|ret_is_dest=1
+=W16STR:lstrcpyn|text=123|ret_is_dest=1
+=W16STR:lstrcpyn_0|text=123
+=W16STR:hmemcpy|across_tiles=1
+=W16STR:isdbcsleadbyte|x81=0|x41=0
+=W16STR:seterrormode|first=0000|then=0001
+=W16STR:done|debug_and_yield=1

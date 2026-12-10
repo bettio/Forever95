@@ -47,3 +47,5 @@ GetProfileIntA@12
 GetPrivateProfileIntA@16
 WriteProfileStringA@12
 WritePrivateProfileStringA@16
+OutputDebugStringA@4
+Sleep@4

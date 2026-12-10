@@ -279,6 +279,18 @@ static bool os_profile_write(void *context, const char *section, const char *key
     return WritePrivateProfileStringA(section, key, value, file) != FALSE;
 }
 
+static void os_debug_string(void *context, const char *text)
+{
+    (void) context;
+    OutputDebugStringA(text);
+}
+
+static void os_yield(void *context)
+{
+    (void) context;
+    Sleep(0);
+}
+
 static const W16Os w16_os = {
     .stub = dos_os_stub,
     .free_memory = free_memory,
@@ -289,6 +301,8 @@ static const W16Os w16_os = {
     .profile_string = os_profile_string,
     .profile_int = os_profile_int,
     .profile_write = os_profile_write,
+    .debug_string = os_debug_string,
+    .yield = os_yield,
 };
 
 /* INT 2Fh's functions Windows 95 answers a 16-bit program itself. */

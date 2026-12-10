@@ -352,6 +352,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/w16host/user16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/heap16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/file16.c"
+        "${CMAKE_SOURCE_DIR}/programs/w16host/string16.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_modules.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/global.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_global.c"
@@ -20130,6 +20131,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(
                 NAME W16LMEM SOURCES lmem.c lheap.asm OUT_VARIABLE w16_lmem_program)
             forever95_build_ne_fixture(NAME W16DOS SOURCES dosfns.c OUT_VARIABLE w16_dos_program)
+            forever95_build_ne_fixture(NAME W16STR SOURCES strings.c OUT_VARIABLE w16_str_program)
             forever95_build_ne_fixture(NAME W16FILE SOURCES files16.c OUT_VARIABLE w16_file_program)
 
             # ADR-278: the w16 disk, the hosts in C:\WINDOWS\SYSTEM and the 16-bit
@@ -20332,6 +20334,27 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "APP: entered"
                     "RUN: exited"
                     "APP_EXIT: 20"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # KERNEL's strings and copies: lstrcpy, lstrcat, lstrcpyn, hmemcpy
+            # across a block's tiles, IsDBCSLeadByte, SetErrorMode, a debug
+            # string and Yield.
+            forever95_add_runtime_test(
+                NAME run.w16_str
+                APP "${w16_str_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16STR.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 25"
                     "RUN: done"
                 REJECT
                     "DLL_STUB:"

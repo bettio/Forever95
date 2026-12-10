@@ -36,6 +36,7 @@
     X(23, LOCKSEGMENT, W16Pascal, 2, k16_LockSegment)                                              \
     X(24, UNLOCKSEGMENT, W16Pascal, 2, k16_UnlockSegment)                                          \
     X(25, GLOBALCOMPACT, W16Pascal, 4, k16_GlobalCompact)                                          \
+    X(29, YIELD, W16Pascal, 0, k16_Yield)                                                          \
     X(30, WAITEVENT, W16Pascal, 2, k16_WaitEvent)                                                  \
     X(36, GETCURRENTTASK, W16Pascal, 0, k16_GetCurrentTask)                                        \
     X(37, GETCURRENTPDB, W16Pascal, 0, k16_GetCurrentPDB)                                          \
@@ -52,9 +53,13 @@
     X(84, _LLSEEK, W16Pascal, 8, k16__llseek)                                                      \
     X(85, _LOPEN, W16Pascal, 6, k16__lopen)                                                        \
     X(86, _LWRITE, W16Pascal, 8, k16__lwrite)                                                      \
+    X(88, LSTRCPY, W16Pascal, 8, k16_lstrcpy)                                                      \
+    X(89, LSTRCAT, W16Pascal, 8, k16_lstrcat)                                                      \
     X(90, LSTRLEN, W16Pascal, 4, k16_lstrlen)                                                      \
     X(91, INITTASK, W16Register, 0, k16_InitTask)                                                  \
     X(102, DOS3CALL, W16Register, 0, k16_DOS3Call)                                                 \
+    X(107, SETERRORMODE, W16Pascal, 2, k16_SetErrorMode)                                           \
+    X(115, OUTPUTDEBUGSTRING, W16Pascal, 4, k16_OutputDebugString)                                 \
     X(127, GETPRIVATEPROFILEINT, W16Pascal, 14, k16_GetPrivateProfileInt)                          \
     X(128, GETPRIVATEPROFILESTRING, W16Pascal, 22, k16_GetPrivateProfileString)                    \
     X(129, WRITEPRIVATEPROFILESTRING, W16Pascal, 16, k16_WritePrivateProfileString)                \
@@ -64,7 +69,10 @@
     X(135, GETSYSTEMDIRECTORY, W16Pascal, 6, k16_GetSystemDirectory)                               \
     X(136, GETDRIVETYPE, W16Pascal, 2, k16_GetDriveType)                                           \
     X(169, GETFREESPACE, W16Pascal, 2, k16_GetFreeSpace)                                           \
+    X(207, ISDBCSLEADBYTE, W16Pascal, 2, k16_IsDBCSLeadByte)                                       \
+    X(348, HMEMCPY, W16Pascal, 12, k16_hmemcpy)                                                    \
     X(349, _HREAD, W16Pascal, 10, k16__hread)                                                      \
-    X(350, _HWRITE, W16Pascal, 10, k16__hwrite)
+    X(350, _HWRITE, W16Pascal, 10, k16__hwrite)                                                    \
+    X(353, LSTRCPYN, W16Pascal, 10, k16_lstrcpyn)
 
 #endif /* _W16HOST_K16_REGISTRY_H_ */
