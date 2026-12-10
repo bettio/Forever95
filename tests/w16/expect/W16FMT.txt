@@ -1,0 +1,4 @@
+=W16FMT:words|text=-7|65535|beef|BEEF|   12|3   |00042|length=35
+=W16FMT:longs|text=-70000|70000|12345678|0x1f|length=26
+=W16FMT:strings|text=far|Z|abc|     r|l     |%|length=25
+=W16FMT:wvsprintf|text=-5 255 2a|length=9

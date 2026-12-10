@@ -63,7 +63,7 @@ forever95_build_program(
     NAME W16HOST.EXE
     DIRECTORY w16host
     SOURCES w16host.c entry.c registries.c kernel16.c user16.c task.c load16.c ne.c global.c
-            local.c system16.c heap16.c file16.c string16.c module16.c exec16.c catch16.c sel16.c keyboard16.c res16.c w16_modules.c ../vmhost/cpu.c ../vmhost/segments.c ../vmhost/pm16.c
+            local.c system16.c heap16.c file16.c string16.c module16.c exec16.c catch16.c sel16.c keyboard16.c res16.c format16.c w16_modules.c ../vmhost/cpu.c ../vmhost/segments.c ../vmhost/pm16.c
             ../vmhost/services.c ../vmhost/dos_files.c ../vmhost/dos_dirs.c
             ../vmhost/dos_os.c ../vmhost/command.c
             ../../kernel/arch/i386/ldt_check.c ../../kernel/arch/i386/vm86/decode.c

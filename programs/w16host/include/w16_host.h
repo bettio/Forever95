@@ -43,6 +43,8 @@ extern "C" {
 #define W16_EXIT_NOT_LOADED 0x102U
 #define W16_EXIT_NOT_RUN 0x103U
 #define W16_EXIT_UNBUILT 0x104U
+/* FatalAppExit's end (PROVISIONAL: B8 measures Windows 95's). */
+#define W16_EXIT_FATAL 0xFFU
 
 typedef enum
 {
@@ -145,6 +147,8 @@ typedef struct
     uint16_t (*register_message)(void *context, const char *name);
     uint32_t (*broadcast)(void *context, bool post, uint16_t message, uint16_t wparam,
                           uint32_t lparam);
+    /* MessageBoxA's box, with no owner; its answer. */
+    int32_t (*message_box)(void *context, const char *text, const char *caption, uint16_t type);
 } W16Os;
 
 /*

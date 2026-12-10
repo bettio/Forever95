@@ -191,3 +191,67 @@ cpu_next_t u16_PostMessage(W16Host *host, GuestRegs *regs)
 {
     return broadcast(host, regs, true, "USER!POSTMESSAGE");
 }
+
+#define RT_STRING 6U
+#define STRINGS_A_BLOCK 16U
+
+/* MessageBox(hWndParent, lpText, lpCaption, wType): USER32's box, owned by no window yet (G4). */
+cpu_next_t u16_MessageBox(W16Host *host, GuestRegs *regs)
+{
+    uint32_t text_far = w16_arg32(host, regs, 6);
+    uint32_t caption_far = w16_arg32(host, regs, 2);
+    uint32_t length = 0;
+    const char *text =
+        cpu_string_at(host->vm, (uint16_t) (text_far >> 16), text_far & 0xFFFFU, &length);
+    const char *caption =
+        cpu_string_at(host->vm, (uint16_t) (caption_far >> 16), caption_far & 0xFFFFU, &length);
+
+    w16_set_ax(regs, (uint16_t) host->os->message_box(host->os_context, text != NULL ? text : "",
+                                                      caption, w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/*
+ * LoadString(hInstance, wID, lpBuffer, nBufferMax): the string from the
+ * module's string tables, sixteen counted strings a resource, at most
+ * nBufferMax - 1 bytes and a NUL; its length, 0 for none.
+ */
+cpu_next_t u16_LoadString(W16Host *host, GuestRegs *regs)
+{
+    uint16_t size = w16_arg16(host, regs, 0);
+    uint32_t out = w16_arg32(host, regs, 2);
+    uint16_t id = w16_arg16(host, regs, 6);
+    uint16_t instance = w16_arg16(host, regs, 8);
+    int32_t library = w16_library_of(host, instance);
+    const W16Ne *ne = library >= 0 ? &host->libraries[library].ne : host->ne;
+    W16NeResource where;
+    uint16_t copied = 0;
+
+    if (ne != NULL && size != 0 &&
+        w16_ne_resource(ne, (uint16_t) (W16_NE_RESOURCE_INTEGER | RT_STRING), NULL, 0,
+                        (uint16_t) (W16_NE_RESOURCE_INTEGER | ((id >> 4) + 1U)), NULL, 0, &where)) {
+        uint32_t at = where.offset;
+        uint32_t end = where.offset + where.length;
+
+        for (uint32_t skip = id % STRINGS_A_BLOCK; skip != 0 && at < end; skip--) {
+            at += 1U + ne->file[at];
+        }
+        if (at < end && at < ne->size) {
+            uint32_t length = ne->file[at];
+
+            copied = (uint16_t) (length < (uint32_t) (size - 1U) ? length : (uint32_t) (size - 1U));
+            if (at + 1U + copied > ne->size ||
+                !cpu_write(host->vm, (uint16_t) (out >> 16), out & 0xFFFFU, &ne->file[at + 1U],
+                           copied)) {
+                copied = 0;
+            }
+        }
+    }
+    if (size != 0) {
+        (void) cpu_write(host->vm, (uint16_t) (out >> 16), (out + copied) & 0xFFFFU, "", 1);
+    }
+    w16_set_ax(regs, copied);
+
+    return CpuGoOn;
+}

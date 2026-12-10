@@ -478,6 +478,13 @@ static uint32_t os_broadcast(void *context, bool post, uint16_t message, uint16_
     return (uint32_t) SendMessageA(HWND_BROADCAST, message, wparam, (LPARAM) lparam);
 }
 
+static int32_t os_message_box(void *context, const char *text, const char *caption, uint16_t type)
+{
+    (void) context;
+
+    return MessageBoxA(0, text, caption, type);
+}
+
 static const W16Os w16_os = {
     .stub = dos_os_stub,
     .free_memory = free_memory,
@@ -501,6 +508,7 @@ static const W16Os w16_os = {
     .tick_count = os_tick_count,
     .register_message = os_register_message,
     .broadcast = os_broadcast,
+    .message_box = os_message_box,
 };
 
 /* INT 2Fh's functions Windows 95 answers a 16-bit program itself. */

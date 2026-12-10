@@ -9,12 +9,16 @@
 #define _W16HOST_U16_REGISTRY_H_
 
 #define W16_USER_ENTRIES(X)                                                                        \
+    X(1, MESSAGEBOX, W16Pascal, 12, u16_MessageBox)                                                \
     X(5, INITAPP, W16Pascal, 2, u16_InitApp)                                                       \
     X(13, GETTICKCOUNT, W16Pascal, 0, u16_GetTickCount)                                            \
     X(110, POSTMESSAGE, W16Pascal, 10, u16_PostMessage)                                            \
     X(111, SENDMESSAGE, W16Pascal, 10, u16_SendMessage)                                            \
     X(118, REGISTERWINDOWMESSAGE, W16Pascal, 4, u16_RegisterWindowMessage)                         \
+    X(176, LOADSTRING, W16Pascal, 10, u16_LoadString)                                              \
     X(179, GETSYSTEMMETRICS, W16Pascal, 2, u16_GetSystemMetrics)                                   \
+    X(420, _WSPRINTF, W16Cdecl, 0, u16_wsprintf)                                                   \
+    X(421, WVSPRINTF, W16Pascal, 12, u16_wvsprintf)                                                \
     X(430, LSTRCMP, W16Pascal, 8, u16_lstrcmp)                                                     \
     X(431, ANSIUPPER, W16Pascal, 4, u16_AnsiUpper)                                                 \
     X(432, ANSILOWER, W16Pascal, 4, u16_AnsiLower)                                                 \

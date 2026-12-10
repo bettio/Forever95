@@ -8,3 +8,4 @@ GetSystemMetrics@4
 RegisterWindowMessageA@4
 SendMessageA@16
 PostMessageA@16
+MessageBoxA@16

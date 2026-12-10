@@ -1,0 +1,3 @@
+# The box W16HELLO shows answered with Enter, its default button OK. Nothing
+# is let go: the program ends on the press.
+down ret

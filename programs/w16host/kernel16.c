@@ -250,3 +250,15 @@ bool k16_constant(uint16_t ordinal, uint16_t *value_out)
         return false;
     }
 }
+
+/* FatalAppExit(wAction, lpMessageText): the message in a box, then the task's end (PROVISIONAL). */
+cpu_next_t k16_FatalAppExit(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    uint32_t length = 0;
+    const char *text = cpu_string_at(host->vm, (uint16_t) (far >> 16), far & 0xFFFFU, &length);
+
+    (void) host->os->message_box(host->os_context, text != NULL ? text : "", NULL, 0);
+
+    return w16_end(host, W16_EXIT_FATAL);
+}

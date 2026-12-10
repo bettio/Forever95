@@ -359,6 +359,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/w16host/sel16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/keyboard16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/res16.c"
+        "${CMAKE_SOURCE_DIR}/programs/w16host/format16.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_modules.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/global.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_global.c"
@@ -20141,6 +20142,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(NAME W16CATCH SOURCES catch.c OUT_VARIABLE w16_catch_program)
             forever95_build_ne_fixture(NAME W16SEL SOURCES sel.c rights.asm OUT_VARIABLE w16_sel_program)
             forever95_build_ne_fixture(NAME W16USER SOURCES user.c OUT_VARIABLE w16_user_program)
+            forever95_build_ne_fixture(NAME W16FMT SOURCES format.c OUT_VARIABLE w16_fmt_program)
+            forever95_build_ne_fixture(NAME W16HELLO SOURCES hello.c OUT_VARIABLE w16_hello_program)
             forever95_build_ne_fixture(NAME W16FILE SOURCES files16.c OUT_VARIABLE w16_file_program)
             forever95_build_ne_fixture(
                 NAME W16DLL LIBRARY SOURCES library.c HEAP 1024 OUT_VARIABLE w16_dll_library)
@@ -20468,6 +20471,47 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                         "USER_EXCEPTION:"
                         "PANIC:")
             endif()
+
+            # wsprintf and wvsprintf as a 16-bit program calls them.
+            forever95_add_runtime_test(
+                NAME run.w16_fmt
+                APP "${w16_fmt_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16FMT.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 31"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # A 16-bit "Hello, world!" box, answered with Enter: OK's 1, then 16.
+            forever95_add_runtime_test(
+                NAME run.w16_hello
+                APP "${w16_hello_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/enter_box.script"
+                INPUT_READY "RUN: waiting for input"
+                LABELS "runtime;process;win32;win16;gui;input"
+                EXPECT
+                    "APP: entered"
+                    "RUN: waiting for input"
+                    "APP_STDOUT: W16HELLO:box|answer=1"
+                    "RUN: exited"
+                    "APP_EXIT: 16"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
 
             # USER's and KEYBOARD's calls that need no window: text, code pages,
             # the screen's width, registered messages (W2: one table, case
