@@ -77,11 +77,71 @@ typedef struct
      * Win16 host answers INT 2Fh: true when it did, with what the run does next.
      */
     bool (*interrupt)(void *context, Vm *vm, uint8_t vector, GuestRegs *regs, cpu_next_t *next_out);
+    /*
+     * Files, by the system's own words for them (0 is none), with DOS's error
+     * code where a call fails; file_open is NULL in a host without files.
+     * file_open takes how (dos_open_t) and, for an existing file, INT 21h
+     * 3Dh's AL: its access and sharing; a file is made with @p attributes.
+     * A write of 0 bytes ends the file at its position.
+     */
+    uint32_t (*file_open)(void *context, const char *path, uint8_t how, uint8_t mode,
+                          uint16_t attributes, uint16_t *error_out);
+    bool (*file_read)(void *context, uint32_t file, uint8_t *bytes, uint32_t count,
+                      uint32_t *done_out, uint16_t *error_out);
+    bool (*file_write)(void *context, uint32_t file, const uint8_t *bytes, uint32_t count,
+                       uint32_t *done_out, uint16_t *error_out);
+    bool (*file_seek)(void *context, uint32_t file, int32_t distance, uint8_t origin,
+                      uint32_t *position_out, uint16_t *error_out);
+    void (*file_close)(void *context, uint32_t file);
+    /* The file's last write, as DOS's date and time, read or (@p set) written. */
+    bool (*file_time)(void *context, uint32_t file, bool set, uint16_t *date, uint16_t *time,
+                      uint16_t *error_out);
+    bool (*path_delete)(void *context, const char *path, uint16_t *error_out);
+    bool (*path_rename)(void *context, const char *from, const char *to, uint16_t *error_out);
+    /* DOS's attributes of a path, read or (@p set) written. */
+    bool (*path_attributes)(void *context, const char *path, bool set, uint16_t *attributes,
+                            uint16_t *error_out);
     /* The byte a device behind @p port answers; false when no device does. */
     bool (*port_in)(void *context, uint16_t port, uint8_t *value_out);
     /* Whether a device behind @p port takes the byte written to it. */
     bool (*port_out)(void *context, uint16_t port, uint8_t value);
 } DosOs;
+
+/* DOS's errors, as INT 21h answers them in AX with the carry set. */
+#define DOS_ERROR_INVALID_FUNCTION 1U
+#define DOS_ERROR_FILE_NOT_FOUND 2U
+#define DOS_ERROR_TOO_MANY_FILES 4U
+#define DOS_ERROR_ACCESS_DENIED 5U
+#define DOS_ERROR_INVALID_HANDLE 6U
+#define DOS_ERROR_INVALID_ACCESS 12U
+
+/* The system file table: AUX, CON and PRN, which the PSP's first handles name, then files. */
+#define DOS_FILES 32U
+#define DOS_FILE_CON 1U
+#define DOS_FILE_FIRST 3U
+
+#define DOS_ACCESS_READ 0U
+#define DOS_ACCESS_WRITE 1U
+#define DOS_ACCESS_READ_WRITE 2U
+
+typedef enum
+{
+    /* 3Dh: a file that is there. */
+    DosOpenExisting,
+    /* 3Ch: made, or emptied when it is there. */
+    DosCreate,
+    /* 5Bh: made, failing when it is there. */
+    DosCreateNew
+} dos_open_t;
+
+typedef struct
+{
+    /* The system's file, 0 for a device. */
+    uint32_t file;
+    /* The handles that name the entry; 0 for a free one. */
+    uint16_t references;
+    uint8_t access;
+} DosFile;
 
 /* A DOS program's state, which DOS's callouts keep: a VM's callouts_context. */
 typedef struct
@@ -102,6 +162,7 @@ typedef struct
     uint16_t stub_segment;
     /* A protected-mode program's vectors, selector:offset, 0 for the default. */
     uint32_t vectors[256];
+    DosFile files[DOS_FILES];
 } Dos;
 
 /* What serves a DOS program's events: INT 20h and 21h, its own handlers, the stubs. */
@@ -120,6 +181,16 @@ cpu_next_t dos_int21(Vm *vm, GuestRegs *regs);
  * HLT-IRET stubs at @p stubs, two bytes a vector, where a handler chains.
  */
 void dos_protected(Dos *dos, uint16_t stubs);
+
+/**
+ * @brief INT 21h's file functions, 3Ch-3Fh, 40h-43h, 45h, 56h, 57h, 5Bh and
+ * 5Ch, through the handle table @p dos's PSP names: true when @p regs asked
+ * one of them, with what the run does next.
+ */
+bool dos_files_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out);
+
+/** @brief The file table at a program's start: the three devices, no file. */
+void dos_files_start(Dos *dos);
 
 /**
  * @brief Make @p vm a DOS program's, whose PSP is at @p psp, served by @p os

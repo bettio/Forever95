@@ -38,7 +38,7 @@ forever95_build_program(
     NAME DOSHOST.EXE
     DIRECTORY vmhost
     CONSOLE
-    SOURCES doshost.c dos_os.c v86.c cpu.c command.c load.c services.c
+    SOURCES doshost.c dos_os.c v86.c cpu.c command.c load.c services.c dos_files.c
     IMPORTS kernel32.def
     HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/cpu.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/command.h"
@@ -64,7 +64,7 @@ forever95_build_program(
     DIRECTORY w16host
     SOURCES w16host.c entry.c registries.c kernel16.c user16.c task.c load16.c ne.c global.c
             local.c system16.c heap16.c w16_modules.c ../vmhost/cpu.c ../vmhost/segments.c ../vmhost/pm16.c
-            ../vmhost/services.c ../vmhost/dos_os.c ../vmhost/command.c
+            ../vmhost/services.c ../vmhost/dos_files.c ../vmhost/dos_os.c ../vmhost/command.c
             ../../kernel/arch/i386/ldt_check.c ../../kernel/arch/i386/vm86/decode.c
     IMPORTS kernel32.def
     HEADERS ${w16host_headers}

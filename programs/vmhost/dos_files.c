@@ -1,0 +1,406 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * DOS's files (ADR-277): the system file table, shared by every handle that
+ * names an entry, and the program's handle table, read and written where its
+ * PSP says it is, as DOS keeps it there. The first three entries are AUX, CON
+ * and PRN, which the PSP's first five handles name; files are the system's,
+ * through DosOs. Pure, as the rest of the DOS layer.
+ */
+
+#include "dos.h"
+
+#include <stddef.h>
+
+#include "dos_calls.h"
+
+#define PIECE 256U
+#define FREE_HANDLE 0xFFU
+#define PSP_HANDLES 0x34U
+#define PSP_HANDLE_COUNT 0x32U
+#define STDERR_HANDLE 2U
+
+/* The program's handle table: where its PSP says, and how many. */
+static bool handle_table(Vm *vm, const Dos *dos, uint16_t *segment_out, uint16_t *offset_out,
+                         uint16_t *count_out)
+{
+    return cpu_read16(vm, dos->psp, PSP_HANDLES, offset_out) &&
+           cpu_read16(vm, dos->psp, PSP_HANDLES + 2U, segment_out) &&
+           cpu_read16(vm, dos->psp, PSP_HANDLE_COUNT, count_out);
+}
+
+/* The file table entry @p handle names, or FREE_HANDLE. */
+static uint8_t entry_of(Vm *vm, const Dos *dos, uint16_t handle)
+{
+    uint16_t segment = 0;
+    uint16_t offset = 0;
+    uint16_t count = 0;
+    uint8_t entry = FREE_HANDLE;
+
+    if (!handle_table(vm, dos, &segment, &offset, &count) || handle >= count ||
+        !cpu_read(vm, segment, offset + handle, &entry, 1) || entry >= DOS_FILES ||
+        dos->files[entry].references == 0) {
+        return FREE_HANDLE;
+    }
+
+    return entry;
+}
+
+static bool set_handle(Vm *vm, const Dos *dos, uint16_t handle, uint8_t entry)
+{
+    uint16_t segment = 0;
+    uint16_t offset = 0;
+    uint16_t count = 0;
+
+    return handle_table(vm, dos, &segment, &offset, &count) && handle < count &&
+           cpu_write(vm, segment, offset + handle, &entry, 1);
+}
+
+/* The program's first free handle, or count when it has none. */
+static uint16_t free_handle(Vm *vm, const Dos *dos)
+{
+    uint16_t segment = 0;
+    uint16_t offset = 0;
+    uint16_t count = 0;
+    uint16_t handle = 0;
+
+    if (!handle_table(vm, dos, &segment, &offset, &count)) {
+        return FREE_HANDLE;
+    }
+    for (; handle < count; handle++) {
+        uint8_t entry = 0;
+
+        if (cpu_read(vm, segment, offset + handle, &entry, 1) && entry == FREE_HANDLE) {
+            break;
+        }
+    }
+
+    return handle == count ? FREE_HANDLE : handle;
+}
+
+static bool has_files(const Dos *dos)
+{
+    return dos->os->file_open != NULL;
+}
+
+/* 3Ch, 3Dh and 5Bh: a file opened or made, a handle and a table entry for it. */
+static cpu_next_t open_file(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t kind)
+{
+    char path[DOS_PATH_SIZE];
+    uint16_t handle = free_handle(vm, dos);
+    uint8_t entry = DOS_FILE_FIRST;
+    uint8_t access = (uint8_t) (regs->eax & 0x07U);
+    uint16_t error = DOS_ERROR_FILE_NOT_FOUND;
+
+    if (!has_files(dos) || !dos_path_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, path)) {
+        return dos_fail(regs, DOS_ERROR_FILE_NOT_FOUND);
+    }
+    if (kind == DosOpenExisting && access > DOS_ACCESS_READ_WRITE) {
+        return dos_fail(regs, DOS_ERROR_INVALID_ACCESS);
+    }
+    while (entry < DOS_FILES && dos->files[entry].references != 0) {
+        entry++;
+    }
+    if (handle == FREE_HANDLE || entry == DOS_FILES) {
+        return dos_fail(regs, DOS_ERROR_TOO_MANY_FILES);
+    }
+    if (kind != DosOpenExisting) {
+        access = DOS_ACCESS_READ_WRITE;
+    }
+
+    uint32_t file =
+        dos->os->file_open(dos->os_context, path, kind,
+                           kind == DosOpenExisting ? (uint8_t) (regs->eax & 0xFFU) : access,
+                           (uint16_t) (regs->ecx & DOS_OFFSET_MASK), &error);
+
+    if (file == 0) {
+        return dos_fail(regs, error);
+    }
+    if (!set_handle(vm, dos, handle, entry)) {
+        dos->os->file_close(dos->os_context, file);
+        return dos_fail(regs, DOS_ERROR_TOO_MANY_FILES);
+    }
+    dos->files[entry].file = file;
+    dos->files[entry].references = 1;
+    dos->files[entry].access = access;
+    dos_set_word(&regs->eax, handle);
+
+    return dos_succeed(regs);
+}
+
+/* An entry one fewer handle names: the file closed with its last one; devices stay. */
+static void release(Dos *dos, uint8_t entry)
+{
+    DosFile *file = &dos->files[entry];
+
+    if (entry < DOS_FILE_FIRST) {
+        return;
+    }
+    if (--file->references == 0) {
+        dos->os->file_close(dos->os_context, file->file);
+        file->file = 0;
+    }
+}
+
+/* 3Eh. */
+static cpu_next_t close_handle(Vm *vm, Dos *dos, GuestRegs *regs)
+{
+    uint16_t handle = (uint16_t) (regs->ebx & DOS_OFFSET_MASK);
+    uint8_t entry = entry_of(vm, dos, handle);
+
+    if (entry == FREE_HANDLE || !set_handle(vm, dos, handle, FREE_HANDLE)) {
+        return dos_fail(regs, DOS_ERROR_INVALID_HANDLE);
+    }
+    release(dos, entry);
+
+    return dos_succeed(regs);
+}
+
+/* 45h: a second handle for the same entry. */
+static cpu_next_t duplicate(Vm *vm, Dos *dos, GuestRegs *regs)
+{
+    uint8_t entry = entry_of(vm, dos, (uint16_t) (regs->ebx & DOS_OFFSET_MASK));
+    uint16_t handle = free_handle(vm, dos);
+
+    if (entry == FREE_HANDLE) {
+        return dos_fail(regs, DOS_ERROR_INVALID_HANDLE);
+    }
+    if (handle == FREE_HANDLE || !set_handle(vm, dos, handle, entry)) {
+        return dos_fail(regs, DOS_ERROR_TOO_MANY_FILES);
+    }
+    if (entry >= DOS_FILE_FIRST) {
+        dos->files[entry].references++;
+    }
+    dos_set_word(&regs->eax, handle);
+
+    return dos_succeed(regs);
+}
+
+/* 3Fh and 40h: CX bytes at DS:DX, through the file in pieces. CON reads nothing (PROVISIONAL). */
+static cpu_next_t transfer(Vm *vm, Dos *dos, GuestRegs *regs, bool write)
+{
+    uint16_t handle = (uint16_t) (regs->ebx & DOS_OFFSET_MASK);
+    uint8_t entry = entry_of(vm, dos, handle);
+    uint32_t count = regs->ecx & DOS_OFFSET_MASK;
+    uint32_t offset = regs->edx & DOS_OFFSET_MASK;
+    uint32_t done = 0;
+    uint16_t error = 0;
+    uint8_t piece[PIECE];
+
+    if (entry == FREE_HANDLE) {
+        return dos_fail(regs, DOS_ERROR_INVALID_HANDLE);
+    }
+    if (entry == DOS_FILE_CON && write) {
+        uint16_t stream = handle == STDERR_HANDLE ? STDERR_HANDLE : 1U;
+
+        while (done < count) {
+            uint32_t size = count - done < PIECE ? count - done : PIECE;
+            uint32_t written = 0;
+
+            if (!cpu_read(vm, regs->ds, offset + done, piece, size) ||
+                !dos->os->write(dos->os_context, stream, piece, size, &written)) {
+                break;
+            }
+            done += written;
+            if (written < size) {
+                break;
+            }
+        }
+        dos_set_word(&regs->eax, (uint16_t) done);
+        return dos_succeed(regs);
+    }
+    if (entry < DOS_FILE_FIRST) {
+        dos_set_word(&regs->eax, write && entry != DOS_FILE_CON ? (uint16_t) count : 0);
+        return dos_succeed(regs);
+    }
+
+    DosFile *file = &dos->files[entry];
+
+    if ((write && file->access == DOS_ACCESS_READ) ||
+        (!write && file->access == DOS_ACCESS_WRITE)) {
+        return dos_fail(regs, DOS_ERROR_ACCESS_DENIED);
+    }
+    if (write && count == 0) {
+        uint32_t none = 0;
+
+        if (!dos->os->file_write(dos->os_context, file->file, piece, 0, &none, &error)) {
+            return dos_fail(regs, error);
+        }
+        dos_set_word(&regs->eax, 0);
+        return dos_succeed(regs);
+    }
+    while (done < count) {
+        uint32_t size = count - done < PIECE ? count - done : PIECE;
+        uint32_t moved = 0;
+        bool ok;
+
+        if (write) {
+            ok = cpu_read(vm, regs->ds, offset + done, piece, size) &&
+                 dos->os->file_write(dos->os_context, file->file, piece, size, &moved, &error);
+        } else {
+            ok = dos->os->file_read(dos->os_context, file->file, piece, size, &moved, &error) &&
+                 cpu_write(vm, regs->ds, offset + done, piece, moved);
+        }
+        if (!ok) {
+            if (done == 0) {
+                return dos_fail(regs, error != 0 ? error : DOS_ERROR_ACCESS_DENIED);
+            }
+            break;
+        }
+        done += moved;
+        if (moved < size) {
+            break;
+        }
+    }
+    dos_set_word(&regs->eax, (uint16_t) done);
+
+    return dos_succeed(regs);
+}
+
+/* 42h: CX:DX from the start, the position or the end; DX:AX the new position. */
+static cpu_next_t seek(Vm *vm, Dos *dos, GuestRegs *regs)
+{
+    uint8_t entry = entry_of(vm, dos, (uint16_t) (regs->ebx & DOS_OFFSET_MASK));
+    uint8_t origin = (uint8_t) (regs->eax & 0xFFU);
+    int32_t distance =
+        (int32_t) (((regs->ecx & DOS_OFFSET_MASK) << 16) | (regs->edx & DOS_OFFSET_MASK));
+    uint32_t position = 0;
+    uint16_t error = 0;
+
+    if (entry == FREE_HANDLE) {
+        return dos_fail(regs, DOS_ERROR_INVALID_HANDLE);
+    }
+    if (origin > 2) {
+        return dos_fail(regs, DOS_ERROR_INVALID_FUNCTION);
+    }
+    if (entry >= DOS_FILE_FIRST && !dos->os->file_seek(dos->os_context, dos->files[entry].file,
+                                                       distance, origin, &position, &error)) {
+        return dos_fail(regs, error);
+    }
+    dos_set_word(&regs->eax, (uint16_t) (position & DOS_OFFSET_MASK));
+    dos_set_word(&regs->edx, (uint16_t) (position >> 16));
+
+    return dos_succeed(regs);
+}
+
+/* 57h: the file's time in CX and date in DX, read (AL 0) or set (AL 1). */
+static cpu_next_t file_time(Vm *vm, Dos *dos, GuestRegs *regs)
+{
+    uint8_t entry = entry_of(vm, dos, (uint16_t) (regs->ebx & DOS_OFFSET_MASK));
+    uint8_t how = (uint8_t) (regs->eax & 0xFFU);
+    uint16_t date = (uint16_t) (regs->edx & DOS_OFFSET_MASK);
+    uint16_t time = (uint16_t) (regs->ecx & DOS_OFFSET_MASK);
+    uint16_t error = 0;
+
+    if (how > 1) {
+        return dos_fail(regs, DOS_ERROR_INVALID_FUNCTION);
+    }
+    if (entry == FREE_HANDLE) {
+        return dos_fail(regs, DOS_ERROR_INVALID_HANDLE);
+    }
+    if (entry >= DOS_FILE_FIRST && !dos->os->file_time(dos->os_context, dos->files[entry].file,
+                                                       how == 1, &date, &time, &error)) {
+        return dos_fail(regs, error);
+    }
+    if (how == 0) {
+        dos_set_word(&regs->ecx, time);
+        dos_set_word(&regs->edx, date);
+    }
+
+    return dos_succeed(regs);
+}
+
+/* 41h and 43h on DS:DX's path; 56h renames it to ES:DI's. */
+static cpu_next_t on_path(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t function)
+{
+    char path[DOS_PATH_SIZE];
+    char to[DOS_PATH_SIZE];
+    uint16_t error = DOS_ERROR_FILE_NOT_FOUND;
+    uint16_t attributes = (uint16_t) (regs->ecx & DOS_OFFSET_MASK);
+    bool ok;
+
+    if (!has_files(dos) || !dos_path_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, path)) {
+        return dos_fail(regs, DOS_ERROR_FILE_NOT_FOUND);
+    }
+    switch (function) {
+    case 0x41:
+        ok = dos->os->path_delete(dos->os_context, path, &error);
+        break;
+    case 0x43:
+        if ((regs->eax & 0xFFU) > 1) {
+            return dos_fail(regs, DOS_ERROR_INVALID_FUNCTION);
+        }
+        ok = dos->os->path_attributes(dos->os_context, path, (regs->eax & 0xFFU) == 1, &attributes,
+                                      &error);
+        if (ok && (regs->eax & 0xFFU) == 0) {
+            dos_set_word(&regs->ecx, attributes);
+        }
+        break;
+    default:
+        ok = dos_path_at(vm, regs->es, regs->edi & DOS_OFFSET_MASK, to) &&
+             dos->os->path_rename(dos->os_context, path, to, &error);
+        break;
+    }
+
+    return ok ? dos_succeed(regs) : dos_fail(regs, error);
+}
+
+bool dos_files_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out)
+{
+    uint8_t function = (uint8_t) ((regs->eax >> 8) & 0xFFU);
+
+    switch (function) {
+    case 0x3C:
+        *next_out = open_file(vm, dos, regs, DosCreate);
+        return true;
+    case 0x3D:
+        *next_out = open_file(vm, dos, regs, DosOpenExisting);
+        return true;
+    case 0x5B:
+        *next_out = open_file(vm, dos, regs, DosCreateNew);
+        return true;
+    case 0x3E:
+        *next_out = close_handle(vm, dos, regs);
+        return true;
+    case 0x3F:
+        *next_out = transfer(vm, dos, regs, false);
+        return true;
+    case 0x40:
+        *next_out = transfer(vm, dos, regs, true);
+        return true;
+    case 0x42:
+        *next_out = seek(vm, dos, regs);
+        return true;
+    case 0x45:
+        *next_out = duplicate(vm, dos, regs);
+        return true;
+    case 0x57:
+        *next_out = file_time(vm, dos, regs);
+        return true;
+    case 0x41:
+    case 0x43:
+    case 0x56:
+        *next_out = on_path(vm, dos, regs, function);
+        return true;
+    /* Locks, which no other process could meet: granted (PROVISIONAL). */
+    case 0x5C:
+        *next_out = (regs->eax & 0xFFU) > 1 ? dos_fail(regs, DOS_ERROR_INVALID_FUNCTION)
+                                            : dos_succeed(regs);
+        return true;
+    default:
+        return false;
+    }
+}
+
+void dos_files_start(Dos *dos)
+{
+    for (uint32_t entry = 0; entry < DOS_FILES; entry++) {
+        dos->files[entry].file = 0;
+        dos->files[entry].references = entry < DOS_FILE_FIRST ? 1U : 0U;
+        dos->files[entry].access = DOS_ACCESS_READ_WRITE;
+    }
+}

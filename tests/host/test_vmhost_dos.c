@@ -49,7 +49,7 @@ static void record_stub(void *context, const char *name)
     }
 }
 
-static const DosOs recording = {record_write, record_stub};
+static const DosOs recording = {.write = record_write, .stub = record_stub};
 
 /* A loaded .COM's megabyte, and registers with AX and the segments set. */
 static GuestRegs start(uint16_t ax)
@@ -286,8 +286,323 @@ static void test_faults(void)
     host_expect_u32("with its vector", dos.fault_vector, 14);
 }
 
+/* An in-memory drive behind DOS's files: a few named files and the opens on them. */
+typedef struct
+{
+    char name[16];
+    uint8_t bytes[64];
+    uint32_t size;
+    uint16_t attributes;
+    bool used;
+} MemoryFile;
+
+typedef struct
+{
+    /* First, so DOS's writes and stubs find their record in the same context. */
+    RecordingOs recorded;
+    MemoryFile files[4];
+    int32_t open_file[24];
+    uint32_t position[24];
+    uint32_t closes;
+} FilesOs;
+
+static FilesOs drive;
+
+static MemoryFile *named(const char *path)
+{
+    for (uint32_t at = 0; at < 4; at++) {
+        if (drive.files[at].used && strcmp(drive.files[at].name, path) == 0) {
+            return &drive.files[at];
+        }
+    }
+
+    return NULL;
+}
+
+static uint32_t mem_open(void *context, const char *path, uint8_t how, uint8_t mode,
+                         uint16_t attributes, uint16_t *error_out)
+{
+    MemoryFile *file = named(path);
+
+    (void) context;
+    (void) mode;
+    if (file == NULL && how == DosOpenExisting) {
+        *error_out = 2;
+        return 0;
+    }
+    if (file != NULL && how == DosCreateNew) {
+        *error_out = 80;
+        return 0;
+    }
+    for (uint32_t at = 0; file == NULL && at < 4; at++) {
+        if (!drive.files[at].used) {
+            file = &drive.files[at];
+            memset(file, 0, sizeof(*file));
+            strncpy(file->name, path, sizeof(file->name) - 1);
+            file->used = true;
+            file->attributes = (uint16_t) (attributes | 0x20U);
+        }
+    }
+    if (how != DosOpenExisting) {
+        file->size = 0;
+    }
+    for (uint32_t open = 0; open < 24; open++) {
+        if (drive.open_file[open] < 0) {
+            drive.open_file[open] = (int32_t) (file - drive.files);
+            drive.position[open] = 0;
+            return open + 1U;
+        }
+    }
+    *error_out = 4;
+
+    return 0;
+}
+
+static bool mem_read(void *context, uint32_t open, uint8_t *bytes, uint32_t count,
+                     uint32_t *done_out, uint16_t *error_out)
+{
+    MemoryFile *file = &drive.files[drive.open_file[open - 1U]];
+    uint32_t *position = &drive.position[open - 1U];
+    uint32_t left = file->size > *position ? file->size - *position : 0;
+
+    (void) context;
+    (void) error_out;
+    *done_out = count < left ? count : left;
+    memcpy(bytes, &file->bytes[*position], *done_out);
+    *position += *done_out;
+
+    return true;
+}
+
+static bool mem_write(void *context, uint32_t open, const uint8_t *bytes, uint32_t count,
+                      uint32_t *done_out, uint16_t *error_out)
+{
+    MemoryFile *file = &drive.files[drive.open_file[open - 1U]];
+    uint32_t *position = &drive.position[open - 1U];
+
+    (void) context;
+    if (*position + count > sizeof(file->bytes)) {
+        *error_out = 5;
+        return false;
+    }
+    memcpy(&file->bytes[*position], bytes, count);
+    *position += count;
+    if (count == 0 || *position > file->size) {
+        file->size = *position;
+    }
+    *done_out = count;
+
+    return true;
+}
+
+static bool mem_seek(void *context, uint32_t open, int32_t distance, uint8_t origin,
+                     uint32_t *position_out, uint16_t *error_out)
+{
+    MemoryFile *file = &drive.files[drive.open_file[open - 1U]];
+    int32_t base = origin == 0   ? 0
+                   : origin == 1 ? (int32_t) drive.position[open - 1U]
+                                 : (int32_t) file->size;
+
+    (void) context;
+    if (base + distance < 0) {
+        *error_out = 25;
+        return false;
+    }
+    drive.position[open - 1U] = (uint32_t) (base + distance);
+    *position_out = drive.position[open - 1U];
+
+    return true;
+}
+
+static void mem_close(void *context, uint32_t open)
+{
+    (void) context;
+    drive.open_file[open - 1U] = -1;
+    drive.closes++;
+}
+
+static bool mem_time(void *context, uint32_t open, bool set, uint16_t *date, uint16_t *time,
+                     uint16_t *error_out)
+{
+    (void) context;
+    (void) open;
+    (void) set;
+    (void) error_out;
+    *date = 0x5989;
+    *time = 0x6000;
+
+    return true;
+}
+
+static bool mem_delete(void *context, const char *path, uint16_t *error_out)
+{
+    MemoryFile *file = named(path);
+
+    (void) context;
+    if (file == NULL) {
+        *error_out = 2;
+        return false;
+    }
+    file->used = false;
+
+    return true;
+}
+
+static bool mem_rename(void *context, const char *from, const char *to, uint16_t *error_out)
+{
+    MemoryFile *file = named(from);
+
+    (void) context;
+    if (file == NULL) {
+        *error_out = 2;
+        return false;
+    }
+    strncpy(file->name, to, sizeof(file->name) - 1);
+
+    return true;
+}
+
+static bool mem_attributes(void *context, const char *path, bool set, uint16_t *attributes,
+                           uint16_t *error_out)
+{
+    MemoryFile *file = named(path);
+
+    (void) context;
+    if (file == NULL) {
+        *error_out = 2;
+        return false;
+    }
+    if (set) {
+        file->attributes = *attributes;
+    } else {
+        *attributes = file->attributes;
+    }
+
+    return true;
+}
+
+static const DosOs with_files = {
+    .write = record_write,
+    .stub = record_stub,
+    .file_open = mem_open,
+    .file_read = mem_read,
+    .file_write = mem_write,
+    .file_seek = mem_seek,
+    .file_close = mem_close,
+    .file_time = mem_time,
+    .path_delete = mem_delete,
+    .path_rename = mem_rename,
+    .path_attributes = mem_attributes,
+};
+
+/* A loaded .COM on the in-memory drive, its path at DS:200h and its buffer at DS:300h. */
+static GuestRegs start_files(uint16_t ax, const char *path)
+{
+    GuestRegs regs = start(ax);
+
+    memset(&drive, 0, sizeof(drive));
+    for (uint32_t open = 0; open < 24; open++) {
+        drive.open_file[open] = -1;
+    }
+    dos_start(&vm, &dos, &with_files, &drive, dos.psp);
+    cpu_write(&vm, regs.ds, 0x200, path, (uint32_t) strlen(path) + 1U);
+    regs.edx = 0x200;
+
+    return regs;
+}
+
+static uint16_t call(GuestRegs *regs, uint16_t ax, uint16_t bx, uint16_t cx, uint16_t dx)
+{
+    regs->eax = ax;
+    regs->ebx = bx;
+    regs->ecx = cx;
+    regs->edx = dx;
+    regs->eflags &= ~CPU_FLAG_CARRY;
+    int21(regs);
+
+    return (uint16_t) regs->eax;
+}
+
+static bool carried(const GuestRegs *regs)
+{
+    return (regs->eflags & CPU_FLAG_CARRY) != 0;
+}
+
+/* 3Ch-3Fh, 40h-43h, 45h, 56h, 57h and 5Bh on the program's handles and the file table. */
+static void test_files(void)
+{
+    GuestRegs regs = start_files(0x3C00, "A.TXT");
+    uint8_t read[8] = {0};
+
+    cpu_write(&vm, regs.ds, 0x300, "Hello", 5);
+    host_expect_u32("3Ch: the first free handle, 5", call(&regs, 0x3C00, 0, 0, 0x200), 5);
+    host_expect("no carry", !carried(&regs));
+    host_expect_u32("40h writes", call(&regs, 0x4000, 5, 5, 0x300), 5);
+    host_expect_u32("42h back to 0", call(&regs, 0x4200, 5, 0, 0), 0);
+    cpu_write(&vm, regs.ds, 0x300, "xxxxx", 5);
+    host_expect_u32("3Fh reads what is there", call(&regs, 0x3F00, 5, 10, 0x300), 5);
+    cpu_read(&vm, regs.ds, 0x300, read, 5);
+    host_expect("the bytes", memcmp(read, "Hello", 5) == 0);
+    host_expect_u32("45h: the next handle", call(&regs, 0x4500, 5, 0, 0), 6);
+    call(&regs, 0x3E00, 5, 0, 0);
+    host_expect("3Eh of one: the file stays open", !carried(&regs) && drive.closes == 0);
+    call(&regs, 0x3E00, 6, 0, 0);
+    host_expect("3Eh of the other closes it", !carried(&regs) && drive.closes == 1);
+    host_expect_u32("3Eh again: error 6", call(&regs, 0x3E00, 6, 0, 0), 6);
+    host_expect("with the carry", carried(&regs));
+
+    host_expect_u32("3Dh for reading: handle 5 again", call(&regs, 0x3D00, 0, 0, 0x200), 5);
+    host_expect_u32("40h on it: denied", call(&regs, 0x4000, 5, 1, 0x300), 5);
+    host_expect("with the carry", carried(&regs));
+    host_expect_u32("42h from the end", call(&regs, 0x4202, 5, 0xFFFF, 0xFFFF), 4);
+    host_expect_u32("DX the high word", regs.edx & 0xFFFF, 0);
+    call(&regs, 0x5700, 5, 0, 0);
+    host_expect("57h: the date and time",
+                (regs.edx & 0xFFFF) == 0x5989 && (regs.ecx & 0xFFFF) == 0x6000);
+    call(&regs, 0x3E00, 5, 0, 0);
+
+    host_expect_u32("5Bh on a file that is there: 80", call(&regs, 0x5B00, 0, 0, 0x200), 80);
+    host_expect("with the carry", carried(&regs));
+    call(&regs, 0x4300, 0, 0, 0x200);
+    host_expect_u32("43h: its attributes", regs.ecx & 0xFFFF, 0x20);
+    cpu_write(&vm, regs.ds, 0x280, "B.TXT", 6);
+    regs.es = regs.ds;
+    regs.edi = 0x280;
+    call(&regs, 0x5600, 0, 0, 0x200);
+    host_expect("56h renames it", !carried(&regs) && named("B.TXT") != NULL);
+    host_expect_u32("3Dh of the old name: 2", call(&regs, 0x3D00, 0, 0, 0x200), 2);
+    call(&regs, 0x4100, 0, 0, 0x280);
+    host_expect("41h deletes it", !carried(&regs) && named("B.TXT") == NULL);
+
+    host_expect_u32("3Ch anew", call(&regs, 0x3C00, 0, 0, 0x200), 5);
+    call(&regs, 0x4000, 5, 5, 0x300);
+    call(&regs, 0x4200, 5, 0, 2);
+    call(&regs, 0x4000, 5, 0, 0x300);
+    host_expect_u32("40h of 0 bytes ends the file there", named("A.TXT")->size, 2);
+    host_expect_u32("3Fh on CON reads nothing", call(&regs, 0x3F00, 0, 4, 0x300), 0);
+
+    uint32_t opened = 0;
+
+    while (call(&regs, 0x3D02, 0, 0, 0x200) != 4 && !carried(&regs) && opened < 30) {
+        opened++;
+    }
+    host_expect_u32("14 more handles, then error 4", opened, 14);
+}
+
+/* A host with no files answers DOS's file functions as a drive with none. */
+static void test_no_files(void)
+{
+    GuestRegs regs = start(0x3D00);
+
+    cpu_write(&vm, regs.ds, 0x200, "A.TXT", 6);
+    host_expect_u32("3Dh: error 2", call(&regs, 0x3D00, 0, 0, 0x200), 2);
+    host_expect("with the carry", carried(&regs));
+}
+
 void test_vmhost_dos(void)
 {
+    test_files();
+    test_no_files();
     test_writes();
     test_version();
     test_vectors();

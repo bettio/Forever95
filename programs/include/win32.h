@@ -104,7 +104,7 @@ typedef BOOL(WINAPI *PHANDLER_ROUTINE)(DWORD dwCtrlType);
 
 __declspec(dllimport) void WINAPI GetStartupInfoA(STARTUPINFOA *lpStartupInfo);
 __declspec(dllimport) DWORD WINAPI GetModuleFileNameA(HINSTANCE hModule, char *lpFilename,
-                                                     DWORD nSize);
+                                                      DWORD nSize);
 __declspec(dllimport) char *WINAPI GetEnvironmentStrings(void);
 
 typedef struct
@@ -621,6 +621,23 @@ __declspec(dllimport) BOOL WINAPI MoveFileA(const char *lpExistingFileName,
 __declspec(dllimport) BOOL WINAPI DeleteFileA(const char *lpFileName);
 __declspec(dllimport) BOOL WINAPI FileTimeToLocalFileTime(const FILETIME *lpFileTime,
                                                           FILETIME *lpLocalFileTime);
+__declspec(dllimport) DWORD WINAPI SetFilePointer(HANDLE hFile, LONG lDistanceToMove,
+                                                  LONG *lpDistanceToMoveHigh, DWORD dwMoveMethod);
+__declspec(dllimport) BOOL WINAPI SetEndOfFile(HANDLE hFile);
+__declspec(dllimport) BOOL WINAPI GetFileTime(HANDLE hFile, FILETIME *lpCreationTime,
+                                              FILETIME *lpLastAccessTime,
+                                              FILETIME *lpLastWriteTime);
+__declspec(dllimport) BOOL WINAPI SetFileTime(HANDLE hFile, const FILETIME *lpCreationTime,
+                                              const FILETIME *lpLastAccessTime,
+                                              const FILETIME *lpLastWriteTime);
+__declspec(dllimport) BOOL WINAPI LocalFileTimeToFileTime(const FILETIME *lpLocalFileTime,
+                                                          FILETIME *lpFileTime);
+__declspec(dllimport) BOOL WINAPI FileTimeToDosDateTime(const FILETIME *lpFileTime, WORD *lpFatDate,
+                                                        WORD *lpFatTime);
+__declspec(dllimport) BOOL WINAPI DosDateTimeToFileTime(WORD wFatDate, WORD wFatTime,
+                                                        FILETIME *lpFileTime);
+__declspec(dllimport) BOOL WINAPI SetFileAttributesA(const char *lpFileName,
+                                                     DWORD dwFileAttributes);
 __declspec(dllimport) BOOL WINAPI FileTimeToSystemTime(const FILETIME *lpFileTime,
                                                        SYSTEMTIME *lpSystemTime);
 __declspec(dllimport) int WINAPI lstrcmpiA(const char *lpString1, const char *lpString2);

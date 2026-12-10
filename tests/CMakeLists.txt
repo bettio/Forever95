@@ -343,6 +343,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_command.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_load.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/services.c"
+        "${CMAKE_SOURCE_DIR}/programs/vmhost/dos_files.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_dos.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/w16_modules.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/registries.c"
@@ -930,7 +931,7 @@ set_tests_properties(tools.foreign_files PROPERTIES
 # kernel's own assembler and cut to their bytes, in every tree.
 set(FOREVER95_DOS_DIR "${CMAKE_BINARY_DIR}/dos")
 set(dos_outputs "")
-foreach(program HELLO.COM HELLO.EXE VECTORS.COM FAULT.COM SPIN.EXE)
+foreach(program HELLO.COM HELLO.EXE VECTORS.COM FAULT.COM SPIN.EXE FILES.COM)
     string(TOLOWER "${program}" stem)
     string(REPLACE "." "_" stem "${stem}")
     add_custom_command(
@@ -20343,6 +20344,50 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: dos_parent_mz PASS"
             "CHECK: dos_parent_title PASS"
             "CHECK: dos_parent_stack_balance PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "DLL_STUB:"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # ADR-277: DOS's files from V86, FILES.COM's bits, on C: with the DOS host
+    # in C:\WINDOWS\SYSTEM, in every tree.
+    file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_files.txt"
+        CONTENT "dir DOS\nfile DOS\\FILES.COM ${FOREVER95_DOS_DIR}/FILES.COM\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+        @ONLY)
+    forever95_build_disk(
+        NAME dos_files
+        MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_files.txt"
+        FILES "${FOREVER95_DOS_DIR}/FILES.COM" "${FOREVER95_DOSHOST_PROGRAM}"
+        OUT_VARIABLE FOREVER95_DISK_DOS_FILES)
+    forever95_build_pe_fixture(
+        NAME app_dos_files
+        SOURCE app_dos_files.c
+        DEF kernel32_dos_files.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_DOS_FILES_FIXTURE)
+    forever95_add_qemu_test(
+        NAME k32.dos_files
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_DOS_FILES_FIXTURE}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_DOS_FILES}"
+        LABELS "component;win32;process"
+        EXPECT
+            "CHECK: volume_offered PASS"
+            "APP: entered"
+            "LOADED: C:\\DOS\\FILES.COM"
+            "CHECK: dos_files_create PASS"
+            "CHECK: dos_files_read_back PASS"
+            "CHECK: dos_files_duplicate PASS"
+            "CHECK: dos_files_read_only PASS"
+            "CHECK: dos_files_size_date PASS"
+            "CHECK: dos_files_attributes PASS"
+            "CHECK: dos_files_rename PASS"
+            "CHECK: dos_files_delete PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: volumes_released PASS"
             "TEST_RESULT: PASS"

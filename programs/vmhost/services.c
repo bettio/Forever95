@@ -135,23 +135,6 @@ static void write_string(Vm *vm, GuestRegs *regs)
     set_al(regs, DOLLAR);
 }
 
-/* Function 40h, on DOS's standard output and error only. */
-static void write_handle(Vm *vm, GuestRegs *regs)
-{
-    uint16_t handle = (uint16_t) (regs->ebx & OFFSET_MASK);
-    uint32_t written = 0;
-
-    if (handle != STDOUT_HANDLE && handle != STDERR_HANDLE) {
-        set_ax(regs, INVALID_HANDLE);
-        set_carry(regs, true);
-        return;
-    }
-    (void) write_guest(vm, handle, regs->ds, regs->edx & OFFSET_MASK, regs->ecx & OFFSET_MASK,
-                       &written);
-    set_ax(regs, (uint16_t) written);
-    set_carry(regs, false);
-}
-
 /*
  * Whether @p vector still points at the host's stub for it, and where it
  * points: the interrupt table's entry in real mode, the program's own table
@@ -199,6 +182,12 @@ static cpu_next_t unbuilt(Dos *dos, GuestRegs *regs)
 
 static cpu_next_t int21(Vm *vm, Dos *dos, GuestRegs *regs)
 {
+    cpu_next_t next;
+
+    if (dos_files_call(vm, dos, regs, &next)) {
+        return next;
+    }
+
     uint8_t vector = al_of(regs);
     uint16_t offset = 0;
     uint16_t segment = 0;
@@ -230,9 +219,6 @@ static cpu_next_t int21(Vm *vm, Dos *dos, GuestRegs *regs)
         (void) own_vector(vm, vector, &segment, &offset);
         regs->ebx = (regs->ebx & LOW_MASK) | offset;
         regs->es = segment;
-        return CpuGoOn;
-    case 0x40:
-        write_handle(vm, regs);
         return CpuGoOn;
     case 0x4C:
         end(dos, vector);
@@ -454,6 +440,7 @@ void dos_start(Vm *vm, Dos *dos, const DosOs *os, void *os_context, uint16_t psp
     dos->os_context = os_context;
     dos->psp = psp;
     dos->stub_segment = DOS_STUB_SEGMENT;
+    dos_files_start(dos);
     vm->callouts = &dos_callouts;
     vm->callouts_context = dos;
 }

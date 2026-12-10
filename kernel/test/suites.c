@@ -310,6 +310,7 @@
 #define K32_FOREIGN_LIBRARY_SUITE "k32.foreign_library"
 #define K32_FOREIGN_DRIVE_SUITE "k32.foreign_drive"
 #define K32_DOS_CONSOLE_PARENT_SUITE "k32.dos_console_parent"
+#define K32_DOS_FILES_SUITE "k32.dos_files"
 #define K32_FOREIGN_NO_HOST_SUITE "k32.foreign_no_host"
 #define K32_FOREIGN_CATALOG_SUITE "k32.foreign_catalog"
 #define VM86_LOW_MEMORY_SUITE "vm86.low_memory"
@@ -4235,6 +4236,23 @@ static void run_dos_console_parent_suite(const SuiteContext *context)
         {"dos_parent_mz", APP_DOS_PARENT_MZ},
         {"dos_parent_title", APP_DOS_PARENT_TITLE},
         {"dos_parent_stack_balance", APP_DOS_PARENT_STACK_BALANCE},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+}
+
+/* ADR-277: a DOS program's files on C:, through the DOS host's handles and file table. */
+static void run_dos_files_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_files_create", APP_DOS_FILES_CREATE},
+        {"dos_files_read_back", APP_DOS_FILES_READ_BACK},
+        {"dos_files_duplicate", APP_DOS_FILES_DUPLICATE},
+        {"dos_files_read_only", APP_DOS_FILES_READ_ONLY},
+        {"dos_files_size_date", APP_DOS_FILES_SIZE_DATE},
+        {"dos_files_attributes", APP_DOS_FILES_ATTRIBUTES},
+        {"dos_files_rename", APP_DOS_FILES_RENAME},
+        {"dos_files_delete", APP_DOS_FILES_DELETE},
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
@@ -11967,6 +11985,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_foreign_drive_suite(context);
     } else if (strcmp(name, K32_DOS_CONSOLE_PARENT_SUITE) == 0) {
         run_dos_console_parent_suite(context);
+    } else if (strcmp(name, K32_DOS_FILES_SUITE) == 0) {
+        run_dos_files_suite(context);
     } else if (strcmp(name, K32_FOREIGN_NO_HOST_SUITE) == 0) {
         run_foreign_no_host_suite(context);
     } else if (strcmp(name, K32_FOREIGN_CATALOG_SUITE) == 0) {
