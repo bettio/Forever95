@@ -14,6 +14,7 @@
 #define _W16HOST_K16_REGISTRY_H_
 
 #define W16_KERNEL_ENTRIES(X)                                                                      \
+    X(3, GETVERSION, W16Pascal, 0, k16_GetVersion)                                                 \
     X(30, WAITEVENT, W16Pascal, 2, k16_WaitEvent)                                                  \
     X(36, GETCURRENTTASK, W16Pascal, 0, k16_GetCurrentTask)                                        \
     X(37, GETCURRENTPDB, W16Pascal, 0, k16_GetCurrentPDB)                                          \
@@ -23,6 +24,7 @@
     X(90, LSTRLEN, W16Pascal, 4, k16_lstrlen)                                                      \
     X(91, INITTASK, W16Register, 0, k16_InitTask)                                                  \
     X(102, DOS3CALL, W16Register, 0, k16_DOS3Call)                                                 \
-    X(131, GETDOSENVIRONMENT, W16Pascal, 0, k16_GetDOSEnvironment)
+    X(131, GETDOSENVIRONMENT, W16Pascal, 0, k16_GetDOSEnvironment)                                 \
+    X(132, GETWINFLAGS, W16Pascal, 0, k16_GetWinFlags)
 
 #endif /* _W16HOST_K16_REGISTRY_H_ */

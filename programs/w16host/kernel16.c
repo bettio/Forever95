@@ -189,3 +189,39 @@ cpu_next_t k16_lstrlen(W16Host *host, GuestRegs *regs)
 
     return CpuGoOn;
 }
+
+/* GetVersion: Windows 3.95 in AX, as Windows 95 tells a 16-bit program, and DOS 7.10 in DX (W1). */
+cpu_next_t k16_GetVersion(W16Host *host, GuestRegs *regs)
+{
+    (void) host;
+    w16_set_dx_ax(regs, W16_VERSION);
+
+    return CpuGoOn;
+}
+
+/* GetWinFlags: __WINFLAGS's value (PROVISIONAL: a 386 would be told CPU486 too). */
+cpu_next_t k16_GetWinFlags(W16Host *host, GuestRegs *regs)
+{
+    (void) host;
+    w16_set_dx_ax(regs, W16_WINFLAGS);
+
+    return CpuGoOn;
+}
+
+bool k16_constant(uint16_t ordinal, uint16_t *value_out)
+{
+    switch (ordinal) {
+    case W16_KERNEL_AHSHIFT:
+        *value_out = W16_AHSHIFT;
+        return true;
+    case W16_KERNEL_AHINCR:
+        *value_out = 1U << W16_AHSHIFT;
+        return true;
+    case W16_KERNEL_WINFLAGS:
+        *value_out = W16_WINFLAGS;
+        return true;
+    default:
+        *value_out = 0;
+        return false;
+    }
+}

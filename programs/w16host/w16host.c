@@ -20,6 +20,7 @@
 #include "pm16.h"
 #include "segments.h"
 #include "w16_global.h"
+#include "w16_handlers.h"
 #include "w16_host.h"
 #include "w16_load.h"
 #include "w16_modules.h"
@@ -75,11 +76,30 @@ static uint32_t strings_size(const char *strings)
     return at + 2U;
 }
 
+/* A constant entry not built, said as an entry is when called: MODULE!NAME. */
+static void say_constant(w16_module_t module, const W16Export *entry)
+{
+    char name[48];
+    uint32_t at = 0;
+    const char *part = w16_modules[module].name;
+
+    while (*part != '\0' && at < sizeof(name) - 2U) {
+        name[at++] = *part++;
+    }
+    name[at++] = '!';
+    part = w16_export_name(module, entry);
+    while (*part != '\0' && at < sizeof(name) - 1U) {
+        name[at++] = *part++;
+    }
+    name[at] = '\0';
+    dos_os_stub(&handles, name);
+}
+
 /*
  * An import from KERNEL, USER, GDI or KEYBOARD: the stub of its entry in the
- * module's block, built or not; a constant's value, 0 until it is built. A
- * name Windows 95's module lacks binds to ordinal 0's stub, which names
- * itself when called (PROVISIONAL).
+ * module's block, built or not; a constant's value, 0 and said once until it
+ * is built. A name Windows 95's module lacks binds to ordinal 0's stub, which
+ * names itself when called (PROVISIONAL).
  */
 static bool resolve(void *context, const char *module, uint32_t module_length, uint16_t ordinal,
                     const char *name, uint32_t name_length, W16Target *out)
@@ -98,7 +118,9 @@ static bool resolve(void *context, const char *module, uint32_t module_length, u
     entry = w16_export_at(which, ordinal);
     if (entry != NULL && (entry->flags & W16_EXPORT_CONSTANT) != 0) {
         out->constant = true;
-        out->value = 0;
+        if (which != W16ModuleKernel || !k16_constant(ordinal, &out->value)) {
+            say_constant(which, entry);
+        }
         return true;
     }
     out->constant = false;

@@ -20119,6 +20119,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16IOPL SOURCES iopl.c instr.asm OUT_VARIABLE w16_iopl_program)
             forever95_build_ne_fixture(NAME W16FAULT SOURCES fault.c OUT_VARIABLE w16_fault_program)
             forever95_build_ne_fixture(NAME W16TASK SOURCES task.c OUT_VARIABLE w16_task_program)
+            forever95_build_ne_fixture(
+                NAME W16VERS SOURCES vers.c consts.asm OUT_VARIABLE w16_vers_program)
 
             # The kit itself: InitTask, WaitEvent and InitApp, a line through
             # DOS3Call's 40h, and 16 through its 4Ch.
@@ -20221,6 +20223,27 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "APP: entered"
                     "RUN: exited"
                     "APP_EXIT: 19"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # W1's Q101VERS, line for line: GetVersion, GetWinFlags, the
+            # constants KERNEL's loader writes, and DOS's versions by DOS3Call
+            # and by a raw INT 21h.
+            forever95_add_runtime_test(
+                NAME run.w16_vers
+                APP "${w16_vers_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16VERS.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 20"
                     "RUN: done"
                 REJECT
                     "DLL_STUB:"

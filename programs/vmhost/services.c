@@ -187,6 +187,16 @@ static void set_vector(Vm *vm, Dos *dos, uint8_t vector, uint16_t segment, uint1
     (void) cpu_write16(vm, 0, vector * 4U + 2U, segment);
 }
 
+/* A function not built: said once, and DOS's own failure, AX 1 with the carry set. */
+static cpu_next_t unbuilt(Dos *dos, GuestRegs *regs)
+{
+    say(dos, dos->said_functions, ah_of(regs), "INT21.", ah_of(regs), 2);
+    set_ax(regs, NOT_BUILT);
+    set_carry(regs, true);
+
+    return CpuGoOn;
+}
+
 static cpu_next_t int21(Vm *vm, Dos *dos, GuestRegs *regs)
 {
     uint8_t vector = al_of(regs);
@@ -227,11 +237,16 @@ static cpu_next_t int21(Vm *vm, Dos *dos, GuestRegs *regs)
     case 0x4C:
         end(dos, vector);
         return CpuStop;
-    default:
-        say(dos, dos->said_functions, ah_of(regs), "INT21.", ah_of(regs), 2);
-        set_ax(regs, NOT_BUILT);
-        set_carry(regs, true);
+    /* The true version, 7.10 with DOS in the HMA (W1: Q101VERS); 33h's others are not built. */
+    case 0x33:
+        if (vector != 0x06) {
+            return unbuilt(dos, regs);
+        }
+        regs->ebx = (regs->ebx & LOW_MASK) | 0x0A07U;
+        regs->edx = (regs->edx & LOW_MASK) | 0x1000U;
         return CpuGoOn;
+    default:
+        return unbuilt(dos, regs);
     }
 }
 

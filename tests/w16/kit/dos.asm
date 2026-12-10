@@ -39,12 +39,15 @@ w16_dos_ proc   near
         cmp     word ptr ss:[bp-16], 1
         je      raw21
         ja      raw2f
-        call    DOS3CALL
+        clc                             ; each call starts with the carry clear,
+        call    DOS3CALL                ; as W1's probes' did
         jmp     short done
 raw21:
+        clc
         int     21h
         jmp     short done
 raw2f:
+        clc
         int     2Fh
 done:
         pushf

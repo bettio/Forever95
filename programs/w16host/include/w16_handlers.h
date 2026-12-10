@@ -36,7 +36,30 @@ cpu_next_t k16_GetModuleUsage(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_GetModuleFileName(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_GetDOSEnvironment(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_lstrlen(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GetVersion(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GetWinFlags(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_InitApp(W16Host *host, GuestRegs *regs);
+
+/*
+ * What Windows 95 tells a 16-bit program (W1, Q101VERS): Windows 3.95 on DOS
+ * 7.10, and the flags of enhanced mode in protected mode on a 486 with a
+ * coprocessor and paging. A tile's selectors are 8 apart, 1 << 3.
+ */
+#define W16_VERSION 0x070A5F03UL
+#define W16_WINFLAGS 0x2C29U
+#define W16_AHSHIFT 3U
+
+/* KERNEL's constant entries this host gives values: their ordinals. */
+#define W16_KERNEL_AHSHIFT 113U
+#define W16_KERNEL_AHINCR 114U
+#define W16_KERNEL_WINFLAGS 178U
+
+/**
+ * @brief The value of KERNEL's constant entry @p ordinal, false for one not
+ * built, whose references get 0 (PROVISIONAL: the real-mode selectors such
+ * as __0040H need bases in the low megabyte).
+ */
+bool k16_constant(uint16_t ordinal, uint16_t *value_out);
 
 #ifdef __cplusplus
 }
