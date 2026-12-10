@@ -49,6 +49,11 @@
     X(57, GETPROFILEINT, W16Pascal, 10, k16_GetProfileInt)                                         \
     X(58, GETPROFILESTRING, W16Pascal, 18, k16_GetProfileString)                                   \
     X(59, WRITEPROFILESTRING, W16Pascal, 12, k16_WriteProfileString)                               \
+    X(60, FINDRESOURCE, W16Pascal, 10, k16_FindResource)                                           \
+    X(61, LOADRESOURCE, W16Pascal, 4, k16_LoadResource)                                            \
+    X(62, LOCKRESOURCE, W16Pascal, 2, k16_LockResource)                                            \
+    X(63, FREERESOURCE, W16Pascal, 2, k16_FreeResource)                                            \
+    X(65, SIZEOFRESOURCE, W16Pascal, 4, k16_SizeofResource)                                        \
     X(74, OPENFILE, W16Pascal, 10, k16_OpenFile)                                                   \
     X(81, _LCLOSE, W16Pascal, 2, k16__lclose)                                                      \
     X(82, _LREAD, W16Pascal, 8, k16__lread)                                                        \

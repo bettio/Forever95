@@ -8,6 +8,20 @@
 #ifndef _W16HOST_U16_REGISTRY_H_
 #define _W16HOST_U16_REGISTRY_H_
 
-#define W16_USER_ENTRIES(X) X(5, INITAPP, W16Pascal, 2, u16_InitApp)
+#define W16_USER_ENTRIES(X)                                                                        \
+    X(5, INITAPP, W16Pascal, 2, u16_InitApp)                                                       \
+    X(13, GETTICKCOUNT, W16Pascal, 0, u16_GetTickCount)                                            \
+    X(110, POSTMESSAGE, W16Pascal, 10, u16_PostMessage)                                            \
+    X(111, SENDMESSAGE, W16Pascal, 10, u16_SendMessage)                                            \
+    X(118, REGISTERWINDOWMESSAGE, W16Pascal, 4, u16_RegisterWindowMessage)                         \
+    X(179, GETSYSTEMMETRICS, W16Pascal, 2, u16_GetSystemMetrics)                                   \
+    X(430, LSTRCMP, W16Pascal, 8, u16_lstrcmp)                                                     \
+    X(431, ANSIUPPER, W16Pascal, 4, u16_AnsiUpper)                                                 \
+    X(432, ANSILOWER, W16Pascal, 4, u16_AnsiLower)                                                 \
+    X(437, ANSIUPPERBUFF, W16Pascal, 6, u16_AnsiUpperBuff)                                         \
+    X(438, ANSILOWERBUFF, W16Pascal, 6, u16_AnsiLowerBuff)                                         \
+    X(471, LSTRCMPI, W16Pascal, 8, u16_lstrcmpi)                                                   \
+    X(472, ANSINEXT, W16Pascal, 4, u16_AnsiNext)                                                   \
+    X(473, ANSIPREV, W16Pascal, 8, u16_AnsiPrev)
 
 #endif /* _W16HOST_U16_REGISTRY_H_ */

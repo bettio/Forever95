@@ -56,6 +56,16 @@ typedef enum
 
 typedef struct W16Host W16Host;
 
+/* The resources FindResource found, each a slot of the task's. */
+#define W16_RESOURCES 32U
+
+typedef struct
+{
+    bool used;
+    const W16Ne *ne;
+    W16NeResource where;
+} W16Resource;
+
 /* The programs WinExec started, as the instance it answered stands for each. */
 #define W16_CHILDREN 8U
 
@@ -124,6 +134,17 @@ typedef struct
     bool (*start_program)(void *context, const char *path, char *command, uint16_t show,
                           uint32_t *process_out, uint8_t *kind_out, uint16_t *error_out);
     bool (*process_alive)(void *context, uint32_t process);
+    /* @p count bytes converted in place, OEM to ANSI or (@p to_ansi false) back. */
+    void (*convert)(void *context, uint8_t *bytes, uint32_t count, bool to_ansi);
+    /* USER's text and system: capitals or small letters in place, comparisons, metrics,
+     * the tick count, registered messages, and a message to HWND_BROADCAST. */
+    void (*change_case)(void *context, uint8_t *bytes, uint32_t count, bool upper);
+    int32_t (*compare)(void *context, const char *a, const char *b, bool ignore_case);
+    int32_t (*system_metric)(void *context, int32_t index);
+    uint32_t (*tick_count)(void *context);
+    uint16_t (*register_message)(void *context, const char *name);
+    uint32_t (*broadcast)(void *context, bool post, uint16_t message, uint16_t wparam,
+                          uint32_t lparam);
 } W16Os;
 
 /*
@@ -158,6 +179,7 @@ struct W16Host
     uint32_t library_order;
     uint32_t loading_depth;
     W16Child children[W16_CHILDREN];
+    W16Resource resources[W16_RESOURCES];
     /* The selectors KERNEL's selector calls made, a bit each, which only they free. */
     uint32_t own_selectors[CPU_SELECTORS / 32U];
 };

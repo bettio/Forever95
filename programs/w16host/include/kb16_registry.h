@@ -1,0 +1,17 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/* KEYBOARD's built entries, as KERNEL's are listed (k16_registry.h). */
+#ifndef _W16HOST_KB16_REGISTRY_H_
+#define _W16HOST_KB16_REGISTRY_H_
+
+#define W16_KEYBOARD_ENTRIES(X)                                                                    \
+    X(5, ANSITOOEM, W16Pascal, 8, kb16_AnsiToOem)                                                  \
+    X(6, OEMTOANSI, W16Pascal, 8, kb16_OemToAnsi)                                                  \
+    X(134, ANSITOOEMBUFF, W16Pascal, 10, kb16_AnsiToOemBuff)                                       \
+    X(135, OEMTOANSIBUFF, W16Pascal, 10, kb16_OemToAnsiBuff)
+
+#endif /* _W16HOST_KB16_REGISTRY_H_ */

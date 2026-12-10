@@ -9,6 +9,7 @@
 #include <stddef.h>
 
 #include "k16_registry.h"
+#include "kb16_registry.h"
 #include "u16_registry.h"
 #include "w16_handlers.h"
 
@@ -16,10 +17,11 @@
 
 static const W16Built kernel_built[] = {W16_KERNEL_ENTRIES(W16_BUILT)};
 static const W16Built user_built[] = {W16_USER_ENTRIES(W16_BUILT)};
+static const W16Built keyboard_built[] = {W16_KEYBOARD_ENTRIES(W16_BUILT)};
 
 const W16Registry w16_registries[W16ModuleCount] = {
     {kernel_built, sizeof(kernel_built) / sizeof(kernel_built[0])},
     {user_built, sizeof(user_built) / sizeof(user_built[0])},
     {NULL, 0},
-    {NULL, 0},
+    {keyboard_built, sizeof(keyboard_built) / sizeof(keyboard_built[0])},
 };

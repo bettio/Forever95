@@ -100,6 +100,7 @@ typedef DWORD(WINAPI *LPTHREAD_START_ROUTINE)(void *lpParameter);
 typedef BOOL(WINAPI *PHANDLER_ROUTINE)(DWORD dwCtrlType);
 
 #define STARTF_USESHOWWINDOW 0x00000001
+#define HWND_BROADCAST ((HWND) 0xFFFF)
 #define WAIT_TIMEOUT 0x00000102UL
 #define FILE_BEGIN 0UL
 #define STARTF_USESTDHANDLES 0x00000100
@@ -172,6 +173,12 @@ __declspec(dllimport) HINSTANCE WINAPI LoadLibraryA(const char *lpLibFileName);
 __declspec(dllimport) void *WINAPI GetProcAddress(HINSTANCE hModule, const char *lpProcName);
 __declspec(dllimport) void WINAPI Sleep(DWORD dwMilliseconds);
 __declspec(dllimport) void WINAPI OutputDebugStringA(const char *lpOutputString);
+__declspec(dllimport) BOOL WINAPI CharToOemBuffA(const char *lpszSrc, char *lpszDst,
+                                                 DWORD cchDstLength);
+__declspec(dllimport) BOOL WINAPI OemToCharBuffA(const char *lpszSrc, char *lpszDst,
+                                                 DWORD cchDstLength);
+__declspec(dllimport) DWORD WINAPI CharUpperBuffA(char *lpsz, DWORD cchLength);
+__declspec(dllimport) DWORD WINAPI CharLowerBuffA(char *lpsz, DWORD cchLength);
 
 typedef short SHORT;
 

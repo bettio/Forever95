@@ -357,6 +357,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/w16host/exec16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/catch16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/sel16.c"
+        "${CMAKE_SOURCE_DIR}/programs/w16host/keyboard16.c"
+        "${CMAKE_SOURCE_DIR}/programs/w16host/res16.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_modules.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/global.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_global.c"
@@ -20138,6 +20140,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(NAME W16STR SOURCES strings.c OUT_VARIABLE w16_str_program)
             forever95_build_ne_fixture(NAME W16CATCH SOURCES catch.c OUT_VARIABLE w16_catch_program)
             forever95_build_ne_fixture(NAME W16SEL SOURCES sel.c rights.asm OUT_VARIABLE w16_sel_program)
+            forever95_build_ne_fixture(NAME W16USER SOURCES user.c OUT_VARIABLE w16_user_program)
             forever95_build_ne_fixture(NAME W16FILE SOURCES files16.c OUT_VARIABLE w16_file_program)
             forever95_build_ne_fixture(
                 NAME W16DLL LIBRARY SOURCES library.c HEAP 1024 OUT_VARIABLE w16_dll_library)
@@ -20402,6 +20405,84 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "APP: entered"
                     "RUN: exited"
                     "APP_EXIT: 20"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # ADR-278, M1: Acrobat Reader 3.01's installer, its 16-bit SETUP.EXE
+            # with _SETUP.DLL and its script from C:\\SETUP (local: the files the
+            # survey carved from acrobat3.exe, pinned), runs its whole start and
+            # stops at its first window, G4's first call, naming it.
+            set(acro_carve "${CMAKE_SOURCE_DIR}/local/w16/acro3/carve")
+            set(acro_setup_sha256 "8b40dd7bb91ca280e90f9097697b0f93c4c1b732caeec9bb10e7d3a888a3d876")
+            set(acro_setup_dll_sha256 "4a727815c5e1a2089782775e3c4e3ae54c5723c2a449326509ec839cfc2b7367")
+            if(EXISTS "${acro_carve}/setup.exe" AND EXISTS "${acro_carve}/_setup.dll")
+                file(SHA256 "${acro_carve}/setup.exe" setup_sha256)
+                file(SHA256 "${acro_carve}/_setup.dll" setup_dll_sha256)
+            endif()
+            if(setup_sha256 STREQUAL acro_setup_sha256 AND
+               setup_dll_sha256 STREQUAL acro_setup_dll_sha256)
+                set(setup_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/w16_setup.txt")
+                set(setup_entries "dir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\W16HOST.EXE ${FOREVER95_W16HOST_PROGRAM}\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\ndir SETUP\n")
+                set(setup_files "${FOREVER95_W16HOST_PROGRAM}" "${FOREVER95_DOSHOST_PROGRAM}")
+                foreach(name setup.exe _setup.dll setup.ins setup.pkg _setup.lib _inst32i.ex_
+                        _isdel.exe)
+                    string(TOUPPER "${name}" upper)
+                    string(APPEND setup_entries "file SETUP\\${upper} ${acro_carve}/${name}\n")
+                    list(APPEND setup_files "${acro_carve}/${name}")
+                endforeach()
+                file(CONFIGURE OUTPUT "${setup_manifest}" CONTENT "${setup_entries}" @ONLY)
+                forever95_build_disk(
+                    NAME w16_setup
+                    MANIFEST "${setup_manifest}"
+                    FILES ${setup_files}
+                    OUT_VARIABLE w16_setup_disk)
+                forever95_add_qemu_test(
+                    NAME gui.w16_setup
+                    SUITE gui.w16_run
+                    APP "${FOREVER95_APP_W16_RUN_FIXTURE}"
+                    SYSTEM c_drive
+                    LIBRARIES "${w16_setup_disk}"
+                    INPUT "${CMAKE_CURRENT_SOURCE_DIR}/w16/run/setup.txt"
+                    LABELS "component;win32;process;gui;win16;local"
+                    EXPECT
+                        "CHECK: volume_offered PASS"
+                        "LOADED: C:\\SETUP\\SETUP.EXE"
+                        "DLL_STUB: USER!LOADICON"
+                        "CHECK: w16_started PASS"
+                        "CHECK: w16_ended PASS"
+                        "CHECK: w16_code PASS"
+                        "CHECK: space_destroyed PASS"
+                        "CHECK: volumes_released PASS"
+                        "TEST_RESULT: PASS"
+                    REJECT
+                        "DLL_STUB: KERNEL!"
+                        "DLL_STUB: DOS!"
+                        "DLL_STUB: GDI!"
+                        "DLL_STUB: KEYBOARD!"
+                        "APP: fault"
+                        "USER_EXCEPTION:"
+                        "PANIC:")
+            endif()
+
+            # USER's and KEYBOARD's calls that need no window: text, code pages,
+            # the screen's width, registered messages (W2: one table, case
+            # ignored), the tick count, a message to HWND_BROADCAST (PROVISIONAL:
+            # Windows 95 answers 1).
+            forever95_add_runtime_test(
+                NAME run.w16_user
+                APP "${w16_user_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16USER.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 30"
                     "RUN: done"
                 REJECT
                     "DLL_STUB:"

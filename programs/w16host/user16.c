@@ -16,3 +16,178 @@ cpu_next_t u16_InitApp(W16Host *host, GuestRegs *regs)
 
     return CpuGoOn;
 }
+
+#define BROADCAST 0xFFFFU
+#define SEGMENT_SIZE 0x10000UL
+
+/* AnsiNext(lpchCurrentChar): the next character's address, or the NUL's. */
+cpu_next_t u16_AnsiNext(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    uint8_t c = 0;
+
+    (void) cpu_read(host->vm, (uint16_t) (far >> 16), far & 0xFFFFU, &c, 1);
+    w16_set_dx_ax(regs, c != 0 ? far + 1U : far);
+
+    return CpuGoOn;
+}
+
+/* AnsiPrev(lpchStart, lpchCurrentChar): the one before, or the start. */
+cpu_next_t u16_AnsiPrev(W16Host *host, GuestRegs *regs)
+{
+    uint32_t start = w16_arg32(host, regs, 4);
+    uint32_t current = w16_arg32(host, regs, 0);
+
+    w16_set_dx_ax(regs, current > start ? current - 1U : start);
+
+    return CpuGoOn;
+}
+
+/* @p count bytes at @p far in place, to capitals or small letters, in pieces. */
+static void change_case(W16Host *host, uint32_t far, uint32_t count, bool upper)
+{
+    uint8_t piece[256];
+
+    while (count != 0) {
+        uint32_t size = count < sizeof(piece) ? count : sizeof(piece);
+
+        if (!cpu_read(host->vm, (uint16_t) (far >> 16), far & 0xFFFFU, piece, size)) {
+            return;
+        }
+        host->os->change_case(host->os_context, piece, size, upper);
+        (void) cpu_write(host->vm, (uint16_t) (far >> 16), far & 0xFFFFU, piece, size);
+        far += size;
+        count -= size;
+    }
+}
+
+/* AnsiUpper and AnsiLower (lpString): a character, with a selector of 0, or a string in place. */
+static cpu_next_t ansi_case(W16Host *host, GuestRegs *regs, bool upper)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    uint32_t length = 0;
+
+    if ((far >> 16) == 0) {
+        uint8_t c = (uint8_t) far;
+
+        host->os->change_case(host->os_context, &c, 1, upper);
+        w16_set_dx_ax(regs, c);
+        return CpuGoOn;
+    }
+    if (cpu_string_at(host->vm, (uint16_t) (far >> 16), far & 0xFFFFU, &length) != NULL) {
+        change_case(host, far, length, upper);
+    }
+    w16_set_dx_ax(regs, far);
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_AnsiUpper(W16Host *host, GuestRegs *regs)
+{
+    return ansi_case(host, regs, true);
+}
+
+cpu_next_t u16_AnsiLower(W16Host *host, GuestRegs *regs)
+{
+    return ansi_case(host, regs, false);
+}
+
+/* AnsiUpperBuff and AnsiLowerBuff (lpString, cbString): the bytes, 0 for 64 KiB. */
+static cpu_next_t ansi_case_buffer(W16Host *host, GuestRegs *regs, bool upper)
+{
+    uint16_t count = w16_arg16(host, regs, 0);
+
+    change_case(host, w16_arg32(host, regs, 2), count != 0 ? count : SEGMENT_SIZE, upper);
+    w16_set_ax(regs, count);
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_AnsiUpperBuff(W16Host *host, GuestRegs *regs)
+{
+    return ansi_case_buffer(host, regs, true);
+}
+
+cpu_next_t u16_AnsiLowerBuff(W16Host *host, GuestRegs *regs)
+{
+    return ansi_case_buffer(host, regs, false);
+}
+
+/* lstrcmp and lstrcmpi (lpszString1, lpszString2): as KERNEL32's compare. */
+static cpu_next_t compare(W16Host *host, GuestRegs *regs, bool ignore_case)
+{
+    uint32_t a = w16_arg32(host, regs, 4);
+    uint32_t b = w16_arg32(host, regs, 0);
+    uint32_t length = 0;
+    const char *first = cpu_string_at(host->vm, (uint16_t) (a >> 16), a & 0xFFFFU, &length);
+    const char *second = cpu_string_at(host->vm, (uint16_t) (b >> 16), b & 0xFFFFU, &length);
+
+    w16_set_ax(regs, (uint16_t) host->os->compare(host->os_context, first != NULL ? first : "",
+                                                  second != NULL ? second : "", ignore_case));
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_lstrcmp(W16Host *host, GuestRegs *regs)
+{
+    return compare(host, regs, false);
+}
+
+cpu_next_t u16_lstrcmpi(W16Host *host, GuestRegs *regs)
+{
+    return compare(host, regs, true);
+}
+
+cpu_next_t u16_GetSystemMetrics(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, (uint16_t) host->os->system_metric(host->os_context,
+                                                        (int16_t) w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_GetTickCount(W16Host *host, GuestRegs *regs)
+{
+    w16_set_dx_ax(regs, host->os->tick_count(host->os_context));
+
+    return CpuGoOn;
+}
+
+/* RegisterWindowMessage(lpString): the system's one table of them, its case ignored (W2). */
+cpu_next_t u16_RegisterWindowMessage(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    uint32_t length = 0;
+    const char *name = cpu_string_at(host->vm, (uint16_t) (far >> 16), far & 0xFFFFU, &length);
+
+    w16_set_ax(regs, name != NULL ? host->os->register_message(host->os_context, name) : 0U);
+
+    return CpuGoOn;
+}
+
+/*
+ * SendMessage and PostMessage (hWnd, msg, wParam, lParam) to HWND_BROADCAST
+ * only, through USER32's; a window of the task's ends it, its name said, as
+ * no 16-bit window is built yet (G4).
+ */
+static cpu_next_t broadcast(W16Host *host, GuestRegs *regs, bool post, const char *name)
+{
+    if (w16_arg16(host, regs, 8) != BROADCAST) {
+        host->os->stub(host->os_context, name);
+        return w16_end(host, W16_EXIT_UNBUILT);
+    }
+    w16_set_dx_ax(regs, host->os->broadcast(host->os_context, post, w16_arg16(host, regs, 6),
+                                            w16_arg16(host, regs, 4), w16_arg32(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_SendMessage(W16Host *host, GuestRegs *regs)
+{
+    return broadcast(host, regs, false, "USER!SENDMESSAGE");
+}
+
+cpu_next_t u16_PostMessage(W16Host *host, GuestRegs *regs)
+{
+    return broadcast(host, regs, true, "USER!POSTMESSAGE");
+}

@@ -419,6 +419,65 @@ static bool os_process_alive(void *context, uint32_t process)
     return WaitForSingleObject((HANDLE) process, 0) == WAIT_TIMEOUT;
 }
 
+static void os_convert(void *context, uint8_t *bytes, uint32_t count, bool to_ansi)
+{
+    (void) context;
+    if (to_ansi) {
+        OemToCharBuffA((const char *) bytes, (char *) bytes, count);
+    } else {
+        CharToOemBuffA((const char *) bytes, (char *) bytes, count);
+    }
+}
+
+static void os_change_case(void *context, uint8_t *bytes, uint32_t count, bool upper)
+{
+    (void) context;
+    if (upper) {
+        CharUpperBuffA((char *) bytes, count);
+    } else {
+        CharLowerBuffA((char *) bytes, count);
+    }
+}
+
+static int32_t os_compare(void *context, const char *a, const char *b, bool ignore_case)
+{
+    (void) context;
+
+    return ignore_case ? lstrcmpiA(a, b) : lstrcmpA(a, b);
+}
+
+static int32_t os_system_metric(void *context, int32_t index)
+{
+    (void) context;
+
+    return GetSystemMetrics(index);
+}
+
+static uint32_t os_tick_count(void *context)
+{
+    (void) context;
+
+    return GetTickCount();
+}
+
+static uint16_t os_register_message(void *context, const char *name)
+{
+    (void) context;
+
+    return (uint16_t) RegisterWindowMessageA(name);
+}
+
+static uint32_t os_broadcast(void *context, bool post, uint16_t message, uint16_t wparam,
+                             uint32_t lparam)
+{
+    (void) context;
+    if (post) {
+        return (uint32_t) PostMessageA(HWND_BROADCAST, message, wparam, (LPARAM) lparam);
+    }
+
+    return (uint32_t) SendMessageA(HWND_BROADCAST, message, wparam, (LPARAM) lparam);
+}
+
 static const W16Os w16_os = {
     .stub = dos_os_stub,
     .free_memory = free_memory,
@@ -435,6 +494,13 @@ static const W16Os w16_os = {
     .free_file = os_free_file,
     .start_program = os_start_program,
     .process_alive = os_process_alive,
+    .convert = os_convert,
+    .change_case = os_change_case,
+    .compare = os_compare,
+    .system_metric = os_system_metric,
+    .tick_count = os_tick_count,
+    .register_message = os_register_message,
+    .broadcast = os_broadcast,
 };
 
 /* INT 2Fh's functions Windows 95 answers a 16-bit program itself. */
