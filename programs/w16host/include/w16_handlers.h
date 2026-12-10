@@ -89,6 +89,8 @@ cpu_next_t k16_Yield(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_LoadLibrary(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_FreeLibrary(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_GetProcAddress(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_MakeProcInstance(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_FreeProcInstance(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_WinExec(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_Catch(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_Throw(W16Host *host, GuestRegs *regs);

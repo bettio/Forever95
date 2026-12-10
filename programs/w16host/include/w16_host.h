@@ -60,6 +60,9 @@ typedef enum
 
 typedef struct W16Host W16Host;
 
+/* The procedure instances MakeProcInstance makes, eight bytes each, in one code block. */
+#define W16_THUNKS 256U
+
 /* The programs WinExec started, as the instance it answered stands for each. */
 #define W16_CHILDREN 8U
 
@@ -183,6 +186,9 @@ struct W16Host
     W16Child children[W16_CHILDREN];
     /* The selectors KERNEL's selector calls made, a bit each, which only they free. */
     uint32_t own_selectors[CPU_SELECTORS / 32U];
+    /* MakeProcInstance's code block, 0 until its first instance, and its thunks in use. */
+    uint16_t thunk_block;
+    uint32_t thunks_used[W16_THUNKS / 32U];
 };
 
 /* The registries W16HOST.EXE answers with. */

@@ -44,6 +44,8 @@
     X(48, GETMODULEUSAGE, W16Pascal, 2, k16_GetModuleUsage)                                        \
     X(49, GETMODULEFILENAME, W16Pascal, 8, k16_GetModuleFileName)                                  \
     X(50, GETPROCADDRESS, W16Pascal, 6, k16_GetProcAddress)                                        \
+    X(51, MAKEPROCINSTANCE, W16Pascal, 6, k16_MakeProcInstance)                                    \
+    X(52, FREEPROCINSTANCE, W16Pascal, 4, k16_FreeProcInstance)                                    \
     X(55, CATCH, W16Pascal, 4, k16_Catch)                                                          \
     X(56, THROW, W16Register, 0, k16_Throw)                                                        \
     X(57, GETPROFILEINT, W16Pascal, 10, k16_GetProfileInt)                                         \
