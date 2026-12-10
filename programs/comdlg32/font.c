@@ -97,30 +97,11 @@
 #define CB_SETEDITSEL_MESSAGE 0x0142
 #define WM_GETTEXT_MESSAGE 0x000D
 
-#define LF_FACESIZE 32
 #define FAMILIES_MAX 64
 #define SIZES_MAX 32
 #define FIXED_PITCH_BIT 0x01
 
 typedef UINT(WINAPI *LPCFHOOKPROC)(HWND, UINT, WPARAM, LPARAM);
-
-typedef struct
-{
-    LONG lfHeight;
-    LONG lfWidth;
-    LONG lfEscapement;
-    LONG lfOrientation;
-    LONG lfWeight;
-    BYTE lfItalic;
-    BYTE lfUnderline;
-    BYTE lfStrikeOut;
-    BYTE lfCharSet;
-    BYTE lfOutPrecision;
-    BYTE lfClipPrecision;
-    BYTE lfQuality;
-    BYTE lfPitchAndFamily;
-    char lfFaceName[LF_FACESIZE];
-} LOGFONTA;
 
 typedef struct
 {
@@ -146,7 +127,6 @@ typedef int(WINAPI *FONTENUMPROCA)(const LOGFONTA *, const TEXTMETRICA *, DWORD,
 
 __declspec(dllimport) int WINAPI EnumFontFamiliesA(HDC hdc, const char *lpszFamily,
                                                    FONTENUMPROCA lpEnumFontFamProc, LPARAM lParam);
-__declspec(dllimport) HGDIOBJ WINAPI CreateFontIndirectA(const LOGFONTA *lplf);
 
 typedef struct
 {
@@ -180,10 +160,10 @@ static const struct
     COLORREF color;
     const char *name;
 } effect_colors[16] = {
-    {0x000000, "Black"},  {0x000080, "Maroon"}, {0x008000, "Green"},   {0x008080, "Olive"},
-    {0x800000, "Navy"},   {0x800080, "Purple"}, {0x808000, "Teal"},    {0x808080, "Gray"},
-    {0xC0C0C0, "Silver"}, {0x0000FF, "Red"},    {0x00FF00, "Lime"},    {0x00FFFF, "Yellow"},
-    {0xFF0000, "Blue"},   {0xFF00FF, "Fuchsia"}, {0xFFFF00, "Aqua"},   {0xFFFFFF, "White"},
+    {0x000000, "Black"},  {0x000080, "Maroon"},  {0x008000, "Green"}, {0x008080, "Olive"},
+    {0x800000, "Navy"},   {0x800080, "Purple"},  {0x808000, "Teal"},  {0x808080, "Gray"},
+    {0xC0C0C0, "Silver"}, {0x0000FF, "Red"},     {0x00FF00, "Lime"},  {0x00FFFF, "Yellow"},
+    {0xFF0000, "Blue"},   {0xFF00FF, "Fuchsia"}, {0xFFFF00, "Aqua"},  {0xFFFFFF, "White"},
 };
 
 /* A scalable face's sizes; a raster face offers the ones it has (86R:410-416: 8 to 24). */
@@ -291,8 +271,8 @@ static const FontFamily *chosen_family(const FontBox *state)
     int index = (int) SendDlgItemMessageA(state->box, ID_FAMILY, CB_GETCURSEL_MESSAGE, 0, 0);
     char name[LF_FACESIZE];
 
-    if (index < 0 || SendDlgItemMessageA(state->box, ID_FAMILY, CB_GETLBTEXT_MESSAGE, (WPARAM) index,
-                                         (LPARAM) name) <= 0) {
+    if (index < 0 || SendDlgItemMessageA(state->box, ID_FAMILY, CB_GETLBTEXT_MESSAGE,
+                                         (WPARAM) index, (LPARAM) name) <= 0) {
         return NULL;
     }
     for (int family = 0; family < state->family_count; family++) {
@@ -594,8 +574,10 @@ static void set_up(FontBox *state)
                 }
             }
         }
-        CheckDlgButton(box, ID_UNDERLINE, font->lfUnderline != 0 ? BST_CHECKED : BST_UNCHECKED_STATE);
-        CheckDlgButton(box, ID_STRIKEOUT, font->lfStrikeOut != 0 ? BST_CHECKED : BST_UNCHECKED_STATE);
+        CheckDlgButton(box, ID_UNDERLINE,
+                       font->lfUnderline != 0 ? BST_CHECKED : BST_UNCHECKED_STATE);
+        CheckDlgButton(box, ID_STRIKEOUT,
+                       font->lfStrikeOut != 0 ? BST_CHECKED : BST_UNCHECKED_STATE);
     }
     describe_family(state);
     show_sample(state);

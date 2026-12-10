@@ -1,0 +1,361 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * GDI's objects and a DC's state (ADR-283), in W16HOST's own Win32 calls.
+ * A GDI object crosses as its low word, which GDI32 takes alone (ADR-091);
+ * a DC through the host's map, since its value carries a generation GDI32
+ * needs. The 16-bit structures are words where Win32's are longs: LOGPEN
+ * 10 bytes, LOGBRUSH 8, BITMAP 14, LOGFONT 50.
+ */
+
+#include "w16_handlers.h"
+
+#include "dos_calls.h"
+#include "win32.h"
+
+#define LOGPEN16_BYTES 10U
+#define LOGBRUSH16_BYTES 8U
+#define BITMAP16_BYTES 14U
+#define LOGFONT16_BYTES 50U
+#define PALETTE16_BYTES 2U
+#define LOGFONT16_FACE 18U
+
+static void put16(uint8_t *at, uint32_t value)
+{
+    at[0] = (uint8_t) value;
+    at[1] = (uint8_t) (value >> 8);
+}
+
+static void put32(uint8_t *at, uint32_t value)
+{
+    put16(at, value);
+    put16(at + 2, value >> 16);
+}
+
+static int16_t word_at(const uint8_t *at)
+{
+    return (int16_t) ((uint32_t) at[0] | (uint32_t) at[1] << 8);
+}
+
+static HGDIOBJ object_at(W16Host *host, GuestRegs *regs, uint32_t at)
+{
+    return (HGDIOBJ) (uintptr_t) w16_arg16(host, regs, at);
+}
+
+static HDC dc_at(W16Host *host, GuestRegs *regs, uint32_t at)
+{
+    return (HDC) (uintptr_t) w16_object32(host, W16HandleDc, w16_arg16(host, regs, at));
+}
+
+static cpu_next_t answer_object(GuestRegs *regs, HGDIOBJ object)
+{
+    w16_set_ax(regs, (uint16_t) (uintptr_t) object);
+
+    return CpuGoOn;
+}
+
+static cpu_next_t answer_bool(GuestRegs *regs, BOOL value)
+{
+    w16_set_ax(regs, value ? 1U : 0U);
+
+    return CpuGoOn;
+}
+
+cpu_next_t g16_GetStockObject(W16Host *host, GuestRegs *regs)
+{
+    return answer_object(regs, GetStockObject(w16_arg16(host, regs, 0)));
+}
+
+/* SelectObject(hdc, hgdiobj): the object before, or a region's kind. */
+cpu_next_t g16_SelectObject(W16Host *host, GuestRegs *regs)
+{
+    return answer_object(regs, SelectObject(dc_at(host, regs, 2), object_at(host, regs, 0)));
+}
+
+cpu_next_t g16_DeleteObject(W16Host *host, GuestRegs *regs)
+{
+    return answer_bool(regs, DeleteObject(object_at(host, regs, 0)));
+}
+
+cpu_next_t g16_UnrealizeObject(W16Host *host, GuestRegs *regs)
+{
+    return answer_bool(regs, UnrealizeObject(object_at(host, regs, 0)));
+}
+
+/* CreatePen(fnPenStyle, nWidth, crColor). */
+cpu_next_t g16_CreatePen(W16Host *host, GuestRegs *regs)
+{
+    return answer_object(regs,
+                         CreatePen((int16_t) w16_arg16(host, regs, 6),
+                                   (int16_t) w16_arg16(host, regs, 4), w16_arg32(host, regs, 0)));
+}
+
+cpu_next_t g16_CreateSolidBrush(W16Host *host, GuestRegs *regs)
+{
+    return answer_object(regs, CreateSolidBrush(w16_arg32(host, regs, 0)));
+}
+
+/* CreateRectRgn(nLeftRect, nTopRect, nRightRect, nBottomRect). */
+cpu_next_t g16_CreateRectRgn(W16Host *host, GuestRegs *regs)
+{
+    return answer_object(regs, CreateRectRgn((int16_t) w16_arg16(host, regs, 6),
+                                             (int16_t) w16_arg16(host, regs, 4),
+                                             (int16_t) w16_arg16(host, regs, 2),
+                                             (int16_t) w16_arg16(host, regs, 0)));
+}
+
+/* SelectClipRgn(hdc, hrgn): the new clipping region's kind. */
+cpu_next_t g16_SelectClipRgn(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, (uint16_t) SelectClipRgn(dc_at(host, regs, 2), object_at(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/*
+ * CreateBitmap(nWidth, nHeight, cPlanes, cBitsPerPel, lpvBits): its rows
+ * are words as Win32's are, so the bits are given as they lie.
+ */
+cpu_next_t g16_CreateBitmap(W16Host *host, GuestRegs *regs)
+{
+    int width = (int16_t) w16_arg16(host, regs, 10);
+    int height = (int16_t) w16_arg16(host, regs, 8);
+    UINT planes = w16_arg16(host, regs, 6);
+    UINT bits_per_pel = w16_arg16(host, regs, 4);
+    uint32_t far = w16_arg32(host, regs, 0);
+    const void *bits = NULL;
+
+    if (far != 0) {
+        uint32_t row = ((uint32_t) width * bits_per_pel + 15U) / 16U * 2U;
+        uint32_t size = width > 0 && height > 0 ? row * (uint32_t) height * planes : 0U;
+
+        bits = size != 0 ? cpu_host_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK,
+                                       size, false)
+                         : NULL;
+        if (bits == NULL) {
+            w16_set_ax(regs, 0);
+            return CpuGoOn;
+        }
+    }
+
+    return answer_object(regs, CreateBitmap(width, height, planes, bits_per_pel, bits));
+}
+
+/* CreateFontIndirect(lplf): LOGFONT's words widened, its face name ended. */
+cpu_next_t g16_CreateFontIndirect(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    uint8_t font16[LOGFONT16_BYTES];
+    LOGFONTA font;
+
+    if (!cpu_read(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, font16,
+                  sizeof(font16))) {
+        w16_set_ax(regs, 0);
+        return CpuGoOn;
+    }
+    font.lfHeight = word_at(font16 + 0);
+    font.lfWidth = word_at(font16 + 2);
+    font.lfEscapement = word_at(font16 + 4);
+    font.lfOrientation = word_at(font16 + 6);
+    font.lfWeight = word_at(font16 + 8);
+    font.lfItalic = font16[10];
+    font.lfUnderline = font16[11];
+    font.lfStrikeOut = font16[12];
+    font.lfCharSet = font16[13];
+    font.lfOutPrecision = font16[14];
+    font.lfClipPrecision = font16[15];
+    font.lfQuality = font16[16];
+    font.lfPitchAndFamily = font16[17];
+    for (uint32_t i = 0; i < LF_FACESIZE; i++) {
+        font.lfFaceName[i] = (char) font16[LOGFONT16_FACE + i];
+    }
+    font.lfFaceName[LF_FACESIZE - 1] = '\0';
+
+    return answer_object(regs, CreateFontIndirectA(&font));
+}
+
+/* An object's 16-bit structure, by its kind: its size, 0 for none. */
+static uint32_t object16(HGDIOBJ object, uint8_t *out)
+{
+    switch (GetObjectType(object)) {
+    case OBJ_PEN: {
+        LOGPEN pen;
+
+        if (GetObjectA(object, sizeof(pen), &pen) != (int) sizeof(pen)) {
+            return 0;
+        }
+        put16(out + 0, pen.lopnStyle);
+        put16(out + 2, (uint32_t) pen.lopnWidth.x);
+        put16(out + 4, (uint32_t) pen.lopnWidth.y);
+        put32(out + 6, pen.lopnColor);
+        return LOGPEN16_BYTES;
+    }
+    case OBJ_BRUSH: {
+        LOGBRUSH brush;
+
+        if (GetObjectA(object, sizeof(brush), &brush) != (int) sizeof(brush)) {
+            return 0;
+        }
+        put16(out + 0, brush.lbStyle);
+        put32(out + 2, brush.lbColor);
+        put16(out + 6, (uint32_t) brush.lbHatch);
+        return LOGBRUSH16_BYTES;
+    }
+    case OBJ_BITMAP: {
+        BITMAP bitmap;
+
+        if (GetObjectA(object, sizeof(bitmap), &bitmap) != (int) sizeof(bitmap)) {
+            return 0;
+        }
+        put16(out + 0, (uint32_t) bitmap.bmType);
+        put16(out + 2, (uint32_t) bitmap.bmWidth);
+        put16(out + 4, (uint32_t) bitmap.bmHeight);
+        put16(out + 6, (uint32_t) bitmap.bmWidthBytes);
+        out[8] = (uint8_t) bitmap.bmPlanes;
+        out[9] = (uint8_t) bitmap.bmBitsPixel;
+        put32(out + 10, 0);
+        return BITMAP16_BYTES;
+    }
+    case OBJ_FONT: {
+        LOGFONTA font;
+
+        if (GetObjectA(object, sizeof(font), &font) != (int) sizeof(font)) {
+            return 0;
+        }
+        put16(out + 0, (uint32_t) font.lfHeight);
+        put16(out + 2, (uint32_t) font.lfWidth);
+        put16(out + 4, (uint32_t) font.lfEscapement);
+        put16(out + 6, (uint32_t) font.lfOrientation);
+        put16(out + 8, (uint32_t) font.lfWeight);
+        out[10] = font.lfItalic;
+        out[11] = font.lfUnderline;
+        out[12] = font.lfStrikeOut;
+        out[13] = font.lfCharSet;
+        out[14] = font.lfOutPrecision;
+        out[15] = font.lfClipPrecision;
+        out[16] = font.lfQuality;
+        out[17] = font.lfPitchAndFamily;
+        for (uint32_t i = 0; i < LF_FACESIZE; i++) {
+            out[LOGFONT16_FACE + i] = (uint8_t) font.lfFaceName[i];
+        }
+        return LOGFONT16_BYTES;
+    }
+    case OBJ_PAL: {
+        WORD entries = 0;
+
+        if (GetObjectA(object, sizeof(entries), &entries) != (int) sizeof(entries)) {
+            return 0;
+        }
+        put16(out, entries);
+        return PALETTE16_BYTES;
+    }
+    default:
+        return 0;
+    }
+}
+
+/*
+ * GetObject(hgdiobj, cbBuffer, lpvObject): at most cbBuffer bytes of the
+ * object's 16-bit structure and their count; with no buffer, its size.
+ */
+cpu_next_t g16_GetObject(W16Host *host, GuestRegs *regs)
+{
+    int size = (int16_t) w16_arg16(host, regs, 4);
+    uint32_t far = w16_arg32(host, regs, 0);
+    uint8_t out[LOGFONT16_BYTES];
+    uint32_t length = object16(object_at(host, regs, 6), out);
+
+    if (far != 0) {
+        length = size <= 0 ? 0U : length < (uint32_t) size ? length : (uint32_t) size;
+        if (length != 0 &&
+            !cpu_write(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, out, length)) {
+            length = 0;
+        }
+    }
+    w16_set_ax(regs, (uint16_t) length);
+
+    return CpuGoOn;
+}
+
+cpu_next_t g16_CreateCompatibleDC(W16Host *host, GuestRegs *regs)
+{
+    HDC dc = CreateCompatibleDC(dc_at(host, regs, 0));
+
+    w16_set_ax(regs, w16_object16(host, W16HandleDc, (uint32_t) (uintptr_t) dc));
+
+    return CpuGoOn;
+}
+
+cpu_next_t g16_DeleteDC(W16Host *host, GuestRegs *regs)
+{
+    return answer_bool(regs, DeleteDC(dc_at(host, regs, 0)));
+}
+
+cpu_next_t g16_SaveDC(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, (uint16_t) SaveDC(dc_at(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* RestoreDC(hdc, nSavedDC): a negative nSavedDC counts back from the last saved. */
+cpu_next_t g16_RestoreDC(W16Host *host, GuestRegs *regs)
+{
+    return answer_bool(regs, RestoreDC(dc_at(host, regs, 2), (int16_t) w16_arg16(host, regs, 0)));
+}
+
+cpu_next_t g16_SetBkColor(W16Host *host, GuestRegs *regs)
+{
+    w16_set_dx_ax(regs, SetBkColor(dc_at(host, regs, 4), w16_arg32(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+cpu_next_t g16_SetTextColor(W16Host *host, GuestRegs *regs)
+{
+    w16_set_dx_ax(regs, SetTextColor(dc_at(host, regs, 4), w16_arg32(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+cpu_next_t g16_GetBkColor(W16Host *host, GuestRegs *regs)
+{
+    w16_set_dx_ax(regs, GetBkColor(dc_at(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+cpu_next_t g16_GetTextColor(W16Host *host, GuestRegs *regs)
+{
+    w16_set_dx_ax(regs, GetTextColor(dc_at(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+cpu_next_t g16_SetBkMode(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs,
+               (uint16_t) SetBkMode(dc_at(host, regs, 2), (int16_t) w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+cpu_next_t g16_GetBkMode(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, (uint16_t) GetBkMode(dc_at(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* GetDeviceCaps(hdc, nIndex): a word; NUMCOLORS' -1 stays -1. */
+cpu_next_t g16_GetDeviceCaps(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs,
+               (uint16_t) GetDeviceCaps(dc_at(host, regs, 2), (int16_t) w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}

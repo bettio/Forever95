@@ -1,0 +1,9 @@
+=W16GDI:pen|size=10|style=0|width=3|color=00030201|short=4
+=W16GDI:brush|size=8|style=0|color=001E140A|hatch=0
+=W16GDI:bitmap|size=14|type=0|width=8|height=4|width_bytes=2|planes=1|bits_pixel=1|bits=00000000
+=W16GDI:font|size=50|height=-13|weight=700|italic=1|pitch_family=22|face=MS Sans Serif|short=18
+=W16GDI:select|old_is_black=1|back=1|bitmap_old=1|font_old=1
+=W16GDI:state|bk=00FFFFFF|text=00000000|mode=2|saved=1|restored=1|text_back=00020202|bk_back=00010101|mode_back=1
+=W16GDI:clip|kind=2|deleted=1
+=W16GDI:caps|horz=640|vert=480|logpixelsy=96|numcolors=-1
+=W16GDI:delete|unrealize=1|pen=1|brush=1|dc=1|font=1|bitmap=1

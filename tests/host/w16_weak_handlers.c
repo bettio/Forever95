@@ -11,6 +11,7 @@
  * here, which a handler built into the tests replaces.
  */
 
+#include "g16_registry.h"
 #include "k16_registry.h"
 #include "kb16_registry.h"
 #include "u16_registry.h"
@@ -25,3 +26,4 @@
     }
 
 W16_USER_ENTRIES(W16_WEAK)
+W16_GDI_ENTRIES(W16_WEAK)

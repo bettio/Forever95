@@ -35,6 +35,7 @@ typedef HANDLE HMENU;
 typedef unsigned int WPARAM;
 typedef long LPARAM;
 typedef long LRESULT;
+typedef DWORD COLORREF;
 
 #define WINAPI __stdcall
 #define TRUE 1
@@ -550,6 +551,59 @@ typedef struct
     void *bmBits;
 } BITMAP;
 __declspec(dllimport) int WINAPI GetObjectA(HGDIOBJ h, int c, void *pv);
+
+#define LF_FACESIZE 32
+
+typedef struct
+{
+    LONG lfHeight;
+    LONG lfWidth;
+    LONG lfEscapement;
+    LONG lfOrientation;
+    LONG lfWeight;
+    BYTE lfItalic;
+    BYTE lfUnderline;
+    BYTE lfStrikeOut;
+    BYTE lfCharSet;
+    BYTE lfOutPrecision;
+    BYTE lfClipPrecision;
+    BYTE lfQuality;
+    BYTE lfPitchAndFamily;
+    char lfFaceName[LF_FACESIZE];
+} LOGFONTA;
+
+#define OBJ_PEN 1
+#define OBJ_BRUSH 2
+#define OBJ_PAL 5
+#define OBJ_FONT 6
+#define OBJ_BITMAP 7
+
+typedef struct
+{
+    UINT lopnStyle;
+    POINT lopnWidth;
+    COLORREF lopnColor;
+} LOGPEN;
+
+typedef struct
+{
+    UINT lbStyle;
+    COLORREF lbColor;
+    LONG lbHatch;
+} LOGBRUSH;
+
+__declspec(dllimport) HGDIOBJ WINAPI CreateFontIndirectA(const LOGFONTA *lplf);
+__declspec(dllimport) DWORD WINAPI GetObjectType(HGDIOBJ h);
+__declspec(dllimport) HGDIOBJ WINAPI CreatePen(int iStyle, int cWidth, COLORREF color);
+__declspec(dllimport) HGDIOBJ WINAPI CreateRectRgn(int x1, int y1, int x2, int y2);
+__declspec(dllimport) int WINAPI SelectClipRgn(HDC hdc, HGDIOBJ hrgn);
+__declspec(dllimport) BOOL WINAPI UnrealizeObject(HGDIOBJ h);
+__declspec(dllimport) int WINAPI SaveDC(HDC hdc);
+__declspec(dllimport) BOOL WINAPI RestoreDC(HDC hdc, int nSavedDC);
+__declspec(dllimport) int WINAPI GetDeviceCaps(HDC hdc, int index);
+__declspec(dllimport) COLORREF WINAPI GetBkColor(HDC hdc);
+__declspec(dllimport) COLORREF WINAPI GetTextColor(HDC hdc);
+__declspec(dllimport) int WINAPI GetBkMode(HDC hdc);
 __declspec(dllimport) BOOL WINAPI KillTimer(HWND hWnd, UINT uIDEvent);
 __declspec(dllimport) HWND WINAPI WindowFromPoint(POINT Point);
 __declspec(dllimport) UINT WINAPI GetDoubleClickTime(void);
@@ -1091,7 +1145,6 @@ typedef struct
 __declspec(dllimport) void WINAPI SHAddToRecentDocs(UINT uFlags, const void *pv);
 
 /* ChooseColorA's box: its window's state as a property, its numbers and its grids. */
-typedef DWORD COLORREF;
 
 #define RGB(r, g, b)                                                                               \
     ((COLORREF) (((BYTE) (r)) | ((WORD) ((BYTE) (g)) << 8) | (((DWORD) (BYTE) (b)) << 16)))
