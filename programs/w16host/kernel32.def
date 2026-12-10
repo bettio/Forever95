@@ -49,3 +49,4 @@ WriteProfileStringA@12
 WritePrivateProfileStringA@16
 OutputDebugStringA@4
 Sleep@4
+GetFileSize@8

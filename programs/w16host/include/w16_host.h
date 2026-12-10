@@ -23,6 +23,8 @@
 #include "cpu.h"
 #include "dos.h"
 #include "w16_global.h"
+#include "w16_library.h"
+#include "w16_load.h"
 #include "w16_modules.h"
 #include "w16_task.h"
 
@@ -95,6 +97,10 @@ typedef struct
     /* A debug string, where KERNEL32's go; and the processor given up a moment. */
     void (*debug_string)(void *context, const char *text);
     void (*yield)(void *context);
+    /* A file's bytes, read whole into memory of the host's, and given back. */
+    bool (*read_file)(void *context, const char *path, const uint8_t **bytes_out,
+                      uint32_t *size_out);
+    void (*free_file)(void *context, const uint8_t *bytes);
 } W16Os;
 
 /*
@@ -122,6 +128,12 @@ struct W16Host
     uint16_t exit_code;
     /* SetErrorMode's mode. */
     uint16_t error_mode;
+    /* The program's segments, the imports every module is loaded with, and its libraries. */
+    const W16Loaded *loaded;
+    const W16Imports *imports;
+    W16Library libraries[W16_LIBRARIES];
+    uint32_t library_order;
+    uint32_t loading_depth;
 };
 
 /* The registries W16HOST.EXE answers with. */

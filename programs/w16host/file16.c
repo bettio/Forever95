@@ -122,7 +122,7 @@ static bool exists(W16Host *host, const char *path)
  * Windows', the system's, the task's own, then the PATH's (PROVISIONAL: B8
  * measures the order). The first place is the answer when none has it.
  */
-static void search(W16Host *host, const char *name, char *found, uint32_t size)
+void w16_search(W16Host *host, const char *name, char *found, uint32_t size)
 {
     char place[PATH_SIZE];
     char candidate[PATH_SIZE];
@@ -201,7 +201,7 @@ cpu_next_t k16_OpenFile(W16Host *host, GuestRegs *regs)
             copy(path, name, sizeof(path));
         }
     } else {
-        search(host, name, path, sizeof(path));
+        w16_search(host, name, path, sizeof(path));
     }
     upper(path);
     if ((style & OF_PARSE) != 0) {

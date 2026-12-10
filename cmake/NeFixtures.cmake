@@ -26,16 +26,26 @@ endif()
 # again exactly as the build did and compares the bytes.
 #
 # The program is NAME.EXE in the tree's w16 directory, its module name and
-# description NAME. STACK and HEAP are DGROUP's, in bytes.
+# description NAME. STACK and HEAP are DGROUP's, in bytes. A LIBRARY is
+# NAME.DLL, entered at the kit's LibEntry; IMPORTS are pairs of an entry and
+# the test library it comes from.
 function(forever95_build_ne_fixture)
-    cmake_parse_arguments(NE "" "NAME;OUT_VARIABLE;STACK;HEAP" "SOURCES" ${ARGN})
+    cmake_parse_arguments(NE "LIBRARY" "NAME;OUT_VARIABLE;STACK;HEAP" "SOURCES;IMPORTS" ${ARGN})
 
     set(kit "${CMAKE_SOURCE_DIR}/tests/w16/kit")
     set(directory "${CMAKE_BINARY_DIR}/w16")
-    set(output "${directory}/${NE_NAME}.EXE")
+    if(NE_LIBRARY)
+        set(output "${directory}/${NE_NAME}.DLL")
+    else()
+        set(output "${directory}/${NE_NAME}.EXE")
+    endif()
     set(arguments_file "${directory}/${NE_NAME}.args")
 
-    set(sources "${kit}/start.asm" "${kit}/dos.asm" "${kit}/out.c")
+    if(NE_LIBRARY)
+        set(sources "${kit}/libentry.asm")
+    else()
+        set(sources "${kit}/start.asm" "${kit}/dos.asm" "${kit}/out.c")
+    endif()
     foreach(source IN LISTS NE_SOURCES)
         list(APPEND sources "${CMAKE_SOURCE_DIR}/tests/w16/${source}")
     endforeach()
@@ -47,6 +57,14 @@ function(forever95_build_ne_fixture)
     if(NE_HEAP)
         list(APPEND arguments --heap "${NE_HEAP}")
     endif()
+    if(NE_LIBRARY)
+        list(APPEND arguments --library)
+    endif()
+    # IMPORTS are pairs: an entry, and the test library it is imported from.
+    while(NE_IMPORTS)
+        list(POP_FRONT NE_IMPORTS entry module)
+        list(APPEND arguments --import "${entry}" "${module}")
+    endwhile()
     list(APPEND arguments ${sources})
     string(REPLACE ";" "\n" arguments_text "${arguments}")
     # Written only when it changes, so a configure alone rebuilds nothing.
@@ -58,7 +76,7 @@ function(forever95_build_ne_fixture)
                 "@${arguments_file}" --out "${output}" --objdir "${directory}/${NE_NAME}.obj"
         DEPENDS ${sources} "${kit}/kit.h" "${CMAKE_SOURCE_DIR}/tools/make_ne_fixture.py"
                 "${arguments_file}"
-        COMMENT "Building the 16-bit program ${NE_NAME}.EXE"
+        COMMENT "Building the 16-bit module ${NE_NAME}"
         VERBATIM)
     add_custom_target(ne_fixture_${NE_NAME} ALL DEPENDS "${output}")
     set_property(GLOBAL APPEND PROPERTY FOREVER95_NE_FIXTURE_PAIRS "${arguments_file}" "${output}")

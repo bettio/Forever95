@@ -1,0 +1,335 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * The task's 16-bit libraries: found as OpenFile finds a file, read through
+ * the system, loaded with the same imports as the program (so a library's
+ * own libraries come too), entered at LibEntry with KERNEL's registers on a
+ * stack of the task's, and ended with WEP at their last FreeLibrary or at
+ * the task's end, the last loaded first.
+ */
+
+#include "w16_handlers.h"
+
+#include <stddef.h>
+
+#include "dos_calls.h"
+
+#define ERROR_FILE_NOT_FOUND 2U
+#define ERROR_NOT_ENOUGH_MEMORY 8U
+#define ERROR_BAD_FORMAT 11U
+#define ERROR_LIBRARY_REFUSED 20U
+#define LOADING_DEPTH 8U
+#define WEP_FREE_DLL 0U
+#define WEP_SYSTEM_EXIT 1U
+#define NAME_SIZE 9U
+
+static bool same_name(const char *a, uint32_t a_length, const char *b, uint32_t b_length)
+{
+    if (a_length != b_length) {
+        return false;
+    }
+    for (uint32_t at = 0; at < a_length; at++) {
+        char x = a[at] >= 'a' && a[at] <= 'z' ? (char) (a[at] - 'a' + 'A') : a[at];
+        char y = b[at] >= 'a' && b[at] <= 'z' ? (char) (b[at] - 'a' + 'A') : b[at];
+
+        if (x != y) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static uint32_t length_of(const char *text)
+{
+    uint32_t length = 0;
+
+    while (text[length] != '\0') {
+        length++;
+    }
+
+    return length;
+}
+
+int32_t w16_library_named(const W16Host *host, const char *name, uint32_t length)
+{
+    for (uint32_t at = 0; at < W16_LIBRARIES; at++) {
+        const W16Library *library = &host->libraries[at];
+
+        if (library->used && same_name(library->name, length_of(library->name), name, length)) {
+            return (int32_t) at;
+        }
+    }
+
+    return -1;
+}
+
+int32_t w16_library_of(const W16Host *host, uint16_t handle)
+{
+    for (uint32_t at = 0; handle != 0 && at < W16_LIBRARIES; at++) {
+        const W16Library *library = &host->libraries[at];
+
+        if (library->used &&
+            (library->loaded.module == handle ||
+             (library->loaded.dgroup != 0 && (uint16_t) (library->loaded.dgroup - 1U) == handle))) {
+            return (int32_t) at;
+        }
+    }
+
+    return -1;
+}
+
+uint16_t w16_library_instance(const W16Library *library)
+{
+    return library->loaded.dgroup != 0 ? (uint16_t) (library->loaded.dgroup - 1U)
+                                       : library->loaded.module;
+}
+
+/* The file's name for a module: as given, or the module's name with .DLL. */
+static void file_name(const char *name, uint32_t length, char *out, uint32_t size)
+{
+    bool dotted = false;
+    uint32_t at = 0;
+
+    for (; at < length && at + 5U < size; at++) {
+        out[at] = name[at];
+        dotted = dotted || name[at] == '.';
+        if (name[at] == '\\' || name[at] == ':') {
+            dotted = false;
+        }
+    }
+    if (!dotted) {
+        out[at++] = '.';
+        out[at++] = 'D';
+        out[at++] = 'L';
+        out[at++] = 'L';
+    }
+    out[at] = '\0';
+}
+
+static void release(W16Host *host, W16Library *library)
+{
+    if (library->loaded.module != 0 || library->loaded.handles[0] != 0) {
+        w16_unload(host->global, &library->ne, &library->loaded);
+    }
+    if (library->file != NULL) {
+        host->os->free_file(host->os_context, library->file);
+    }
+    library->used = false;
+    library->file = NULL;
+}
+
+bool w16_library_load(W16Host *host, const char *name, uint32_t length, const W16Imports *imports,
+                      uint32_t *index_out, uint16_t *error_out)
+{
+    char given[W16_LIBRARY_PATH_SIZE];
+    W16Library *library = NULL;
+    const char *module;
+    uint32_t module_length = 0;
+    int32_t found;
+    uint32_t base = 0;
+
+    file_name(name, length, given, sizeof(given));
+    for (uint32_t at = 0; given[at] != '\0'; at++) {
+        if (given[at] == '\\' || given[at] == ':') {
+            base = at + 1U;
+        }
+    }
+    for (uint32_t at = base; given[at] != '\0' && given[at] != '.'; at++) {
+        module_length = at + 1U - base;
+    }
+    found = w16_library_named(host, &given[base], module_length);
+    if (found >= 0) {
+        host->libraries[found].usage++;
+        *index_out = (uint32_t) found;
+        return true;
+    }
+    for (uint32_t at = 0; at < W16_LIBRARIES && library == NULL; at++) {
+        if (!host->libraries[at].used) {
+            library = &host->libraries[at];
+            *index_out = at;
+        }
+    }
+    *error_out = ERROR_NOT_ENOUGH_MEMORY;
+    if (library == NULL || host->loading_depth >= LOADING_DEPTH) {
+        return false;
+    }
+    for (uint32_t at = 0; at < sizeof(*library); at++) {
+        ((uint8_t *) library)[at] = 0;
+    }
+    library->used = true;
+    w16_search(host, given, library->path, sizeof(library->path));
+    *error_out = ERROR_FILE_NOT_FOUND;
+    if (!host->os->read_file(host->os_context, library->path, &library->file,
+                             &library->file_size)) {
+        library->file = NULL;
+        library->used = false;
+        return false;
+    }
+    *error_out = ERROR_BAD_FORMAT;
+    if (w16_ne_read(library->file, library->file_size, &library->ne) != W16NeOk ||
+        (library->ne.flags & W16_NE_LIBRARY) == 0 ||
+        !w16_ne_module_name(&library->ne, &module, &module_length) || module_length >= NAME_SIZE) {
+        release(host, library);
+        return false;
+    }
+    for (uint32_t at = 0; at < module_length; at++) {
+        library->name[at] = module[at];
+    }
+    library->usage = 1;
+    library->order = host->library_order++;
+    host->loading_depth++;
+
+    w16_load_error_t loaded = w16_load(host->global, &library->ne, imports, &library->loaded);
+
+    host->loading_depth--;
+    if (loaded != W16LoadOk) {
+        release(host, library);
+        return false;
+    }
+
+    return true;
+}
+
+bool w16_library_start(W16Host *host, uint32_t index, const GuestRegs *stack)
+{
+    W16Library *library = &host->libraries[index];
+    GuestRegs call = *stack;
+    const W16Ne *ne = &library->ne;
+
+    if (library->started) {
+        return true;
+    }
+    library->started = true;
+    if (ne->cs == 0 || ne->cs > ne->segment_count) {
+        return true;
+    }
+    call.edi = w16_library_instance(library);
+    call.ds = library->loaded.dgroup;
+    call.ecx = ne->heap;
+    call.es = 0;
+    call.esi = 0;
+    call.eax = 0;
+
+    return cpu_call_far(host->vm, &call, library->loaded.selectors[ne->cs - 1U], ne->ip, NULL, 0) ==
+               CpuRunReturned &&
+           (call.eax & DOS_OFFSET_MASK) != 0;
+}
+
+/* WEP(nExitType), when the library has one, then its memory and its file given back. */
+static void end_library(W16Host *host, W16Library *library, const GuestRegs *stack,
+                        uint16_t exit_type)
+{
+    uint16_t ordinal = w16_ne_ordinal_named(&library->ne, "WEP", 3);
+    W16Target target;
+
+    if (library->started && ordinal != 0 &&
+        w16_load_entry(&library->ne, &library->loaded, ordinal, &target) && !target.constant) {
+        GuestRegs call = *stack;
+
+        (void) cpu_call_far(host->vm, &call, target.selector, target.offset, &exit_type, 1);
+    }
+    release(host, library);
+}
+
+void w16_library_free(W16Host *host, uint32_t index, const GuestRegs *stack)
+{
+    W16Library *library = &host->libraries[index];
+
+    if (library->used && --library->usage == 0) {
+        end_library(host, library, stack, WEP_FREE_DLL);
+    }
+}
+
+void w16_libraries_end(W16Host *host, const GuestRegs *stack)
+{
+    for (;;) {
+        W16Library *last = NULL;
+
+        for (uint32_t at = 0; at < W16_LIBRARIES; at++) {
+            W16Library *library = &host->libraries[at];
+
+            if (library->used && (last == NULL || library->order > last->order)) {
+                last = library;
+            }
+        }
+        if (last == NULL) {
+            return;
+        }
+        end_library(host, last, stack, WEP_SYSTEM_EXIT);
+    }
+}
+
+/* LoadLibrary(lpLibFileName): the library's instance, from 32 up, or the error below 32. */
+cpu_next_t k16_LoadLibrary(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    uint32_t length = 0;
+    const char *name =
+        cpu_string_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, &length);
+    uint32_t index = 0;
+    uint16_t error = ERROR_FILE_NOT_FOUND;
+
+    if (name == NULL || !w16_library_load(host, name, length, host->imports, &index, &error)) {
+        w16_set_ax(regs, error);
+        return CpuGoOn;
+    }
+    if (!w16_library_start(host, index, regs)) {
+        w16_library_free(host, index, regs);
+        w16_set_ax(regs, ERROR_LIBRARY_REFUSED);
+        return CpuGoOn;
+    }
+    w16_set_ax(regs, w16_library_instance(&host->libraries[index]));
+
+    return CpuGoOn;
+}
+
+/* FreeLibrary(hLibModule). */
+cpu_next_t k16_FreeLibrary(W16Host *host, GuestRegs *regs)
+{
+    int32_t index = w16_library_of(host, w16_arg16(host, regs, 0));
+
+    if (index >= 0) {
+        w16_library_free(host, (uint32_t) index, regs);
+    }
+
+    return CpuGoOn;
+}
+
+/*
+ * GetProcAddress(hModule, lpProcName): an entry of a library or of the task's
+ * own module, by name or, with a selector of 0, by ordinal; NULL for none.
+ */
+cpu_next_t k16_GetProcAddress(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    uint16_t handle = w16_arg16(host, regs, 4);
+    int32_t index = w16_library_of(host, handle);
+    const W16Ne *ne = index >= 0 ? &host->libraries[index].ne : host->ne;
+    const W16Loaded *loaded = index >= 0 ? &host->libraries[index].loaded : host->loaded;
+    uint16_t ordinal = (uint16_t) (far & DOS_OFFSET_MASK);
+    W16Target target;
+
+    if (index < 0 && handle != host->module && handle != host->task.hinstance) {
+        w16_set_dx_ax(regs, 0);
+        return CpuGoOn;
+    }
+    if ((far >> 16) != 0) {
+        uint32_t length = 0;
+        const char *name =
+            cpu_string_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, &length);
+
+        ordinal = name != NULL ? w16_ne_ordinal_named(ne, name, length) : 0;
+    }
+    if (ordinal == 0 || !w16_load_entry(ne, loaded, ordinal, &target) || target.constant) {
+        w16_set_dx_ax(regs, 0);
+        return CpuGoOn;
+    }
+    w16_set_dx_ax(regs, ((uint32_t) target.selector << 16) | target.offset);
+
+    return CpuGoOn;
+}

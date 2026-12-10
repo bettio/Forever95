@@ -86,7 +86,25 @@ cpu_next_t k16_IsDBCSLeadByte(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_SetErrorMode(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_OutputDebugString(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_Yield(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_LoadLibrary(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_FreeLibrary(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GetProcAddress(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_InitApp(W16Host *host, GuestRegs *regs);
+
+/* Where OpenFile and LoadLibrary find a bare name (file16.c). */
+void w16_search(W16Host *host, const char *name, char *found, uint32_t size);
+
+/* The task's libraries (module16.c): -1 when none is the one asked for. */
+int32_t w16_library_named(const W16Host *host, const char *name, uint32_t length);
+int32_t w16_library_of(const W16Host *host, uint16_t handle);
+uint16_t w16_library_instance(const W16Library *library);
+bool w16_library_load(W16Host *host, const char *name, uint32_t length, const W16Imports *imports,
+                      uint32_t *index_out, uint16_t *error_out);
+/** @brief LibEntry, once, on the stack @p stack names; false when it refused. */
+bool w16_library_start(W16Host *host, uint32_t index, const GuestRegs *stack);
+void w16_library_free(W16Host *host, uint32_t index, const GuestRegs *stack);
+/** @brief The task's end: every library's WEP, the last loaded first. */
+void w16_libraries_end(W16Host *host, const GuestRegs *stack);
 
 /*
  * What Windows 95 tells a 16-bit program (W1, Q101VERS): Windows 3.95 on DOS

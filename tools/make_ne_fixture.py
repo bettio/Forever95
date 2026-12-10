@@ -36,6 +36,19 @@ import sys
 C_FLAGS = ["-q", "-bt=windows", "-ms", "-zWs", "-zl", "-s", "-2", "-wx", "-we", "-d0", "-fr"]
 ASM_FLAGS = ["-q", "-2", "-fr"]
 STARTUP = "w16start"
+# A library's code runs on its callers' stacks, so its DS is not SS (-zu), and
+# its exported functions' prologs load DS from AX, which KERNEL sets (-zW).
+LIBRARY_C_FLAGS = ["-q", "-bt=windows", "-ms", "-zW", "-zu", "-zl", "-s", "-2", "-wx", "-we",
+                   "-d0", "-fr"]
+LIBRARY_ENTRY = "w16libentry"
+LIBRARY_SYSTEM = [
+    "option osname='Windows 16-bit'",
+    "libpath '%WATCOM%/lib286'",
+    "libpath '%WATCOM%/lib286/win'",
+    "library windows",
+    "option nocaseexact",
+    "format windows dll",
+]
 
 DOS_SIGNATURE = b"MZ"
 NE_SIGNATURE = b"NE"
@@ -139,7 +152,8 @@ def build(arguments):
         if target in objects:
             fail("two sources named %s" % stem)
         if extension == ".c":
-            run(["wcc"] + C_FLAGS + includes + ["-fo=" + target, source], env)
+            flags = LIBRARY_C_FLAGS if arguments.library else C_FLAGS
+            run(["wcc"] + flags + includes + ["-fo=" + target, source], env)
         elif extension == ".asm":
             run(["wasm"] + ASM_FLAGS + ["-fo=" + target, source], env)
         else:
@@ -148,21 +162,29 @@ def build(arguments):
 
     directives = [
         "option quiet",
-        "system windows",
+    ]
+    # A library is Watcom's windows_dll system without its own libentry.obj,
+    # which would bring its C runtime: the kit's LibEntry is the entry.
+    directives += LIBRARY_SYSTEM if arguments.library else ["system windows"]
+    directives += [
         "name '%s'" % os.path.abspath(arguments.out),
         "option description '%s'" % arguments.name,
-        "option stack=%d" % arguments.stack,
+    ]
+    if not arguments.library:
+        directives.append("option stack=%d" % arguments.stack)
+    directives += [
         "option heapsize=%d" % arguments.heap,
-        "option start=" + STARTUP,
+        "option start=" + (LIBRARY_ENTRY if arguments.library else STARTUP),
         "file " + ",".join("'%s'" % target for target in objects),
     ]
+    directives += ["import %s %s.%s" % (entry, module, entry) for entry, module in arguments.imports]
     script = os.path.join(arguments.objdir, arguments.name + ".lnk")
     with open(script, "w") as stream:
         stream.write("\n".join(directives) + "\n")
     run(["wlink", "@" + script], env)
 
     mark(arguments.out)
-    verify(arguments.out, arguments.name, [])
+    verify(arguments.out, arguments.name, [module for _, module in arguments.imports])
 
 
 def main(argv):
@@ -177,6 +199,9 @@ def main(argv):
     builder.add_argument("--stack", type=int, default=16384)
     builder.add_argument("--heap", type=int, default=4096)
     builder.add_argument("--include", action="append", default=[])
+    builder.add_argument("--library", action="store_true")
+    builder.add_argument("--import", dest="imports", nargs=2, action="append", default=[],
+                         metavar=("ENTRY", "MODULE"))
     builder.add_argument("sources", nargs="+")
 
     verifier = commands.add_parser("verify")

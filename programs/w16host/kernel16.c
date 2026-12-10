@@ -130,8 +130,13 @@ cpu_next_t k16_GetModuleHandle(W16Host *host, GuestRegs *regs)
                            : NULL;
     bool found = (far >> 16) == 0 ? own_module(host, (uint16_t) (far & 0xFFFFU))
                                   : name != NULL && module_named(host, name, length);
+    int32_t library = (far >> 16) == 0 ? w16_library_of(host, (uint16_t) (far & 0xFFFFU))
+                      : name != NULL   ? w16_library_named(host, name, length)
+                                       : -1;
 
-    w16_set_ax(regs, found ? host->module : 0);
+    w16_set_ax(regs, found          ? host->module
+                     : library >= 0 ? host->libraries[library].loaded.module
+                                    : 0);
 
     return CpuGoOn;
 }
@@ -139,7 +144,12 @@ cpu_next_t k16_GetModuleHandle(W16Host *host, GuestRegs *regs)
 /* GetModuleUsage(hModule): 1 for the task's own module, which its one task uses. */
 cpu_next_t k16_GetModuleUsage(W16Host *host, GuestRegs *regs)
 {
-    w16_set_ax(regs, own_module(host, w16_arg16(host, regs, 0)) ? 1U : 0U);
+    uint16_t handle = w16_arg16(host, regs, 0);
+    int32_t library = w16_library_of(host, handle);
+
+    w16_set_ax(regs, own_module(host, handle) ? 1U
+                     : library >= 0           ? host->libraries[library].usage
+                                              : 0U);
 
     return CpuGoOn;
 }
@@ -154,11 +164,16 @@ cpu_next_t k16_GetModuleFileName(W16Host *host, GuestRegs *regs)
     uint32_t far = w16_arg32(host, regs, 2);
     uint16_t length = 0;
 
-    if (own_module(host, w16_arg16(host, regs, 6)) && size != 0 && host->path != NULL) {
-        while (host->path[length] != '\0' && length + 1U < size) {
+    int32_t library = w16_library_of(host, w16_arg16(host, regs, 6));
+    const char *path = library >= 0                                 ? host->libraries[library].path
+                       : own_module(host, w16_arg16(host, regs, 6)) ? host->path
+                                                                    : NULL;
+
+    if (size != 0 && path != NULL) {
+        while (path[length] != '\0' && length + 1U < size) {
             length++;
         }
-        if (!cpu_write(host->vm, (uint16_t) (far >> 16), far & 0xFFFFU, host->path, length) ||
+        if (!cpu_write(host->vm, (uint16_t) (far >> 16), far & 0xFFFFU, path, length) ||
             !cpu_write(host->vm, (uint16_t) (far >> 16), (far + length) & 0xFFFFU, "", 1)) {
             length = 0;
         }

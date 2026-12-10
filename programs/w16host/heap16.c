@@ -135,12 +135,23 @@ static uint16_t heap_of(const GuestRegs *regs)
 /* LocalInit(wSegment, pStart, pEnd): a heap in the segment, the caller's for 0. */
 cpu_next_t k16_LocalInit(W16Host *host, GuestRegs *regs)
 {
-    uint16_t segment = w16_arg16(host, regs, 4);
+    uint16_t segment = w16_arg16(host, regs, 4) != 0 ? w16_arg16(host, regs, 4) : regs->ds;
+    uint16_t start = w16_arg16(host, regs, 2);
+    uint16_t end = w16_arg16(host, regs, 0);
 
-    w16_set_ax(regs, w16_local_init(host->vm, segment != 0 ? segment : regs->ds,
-                                    w16_arg16(host, regs, 2), w16_arg16(host, regs, 0))
-                         ? 1U
-                         : 0U);
+    /*
+     * Start 0, as LIBENTRY.ASM asks: the heap the loader made room for in a
+     * module's data segment, after its data (PROVISIONAL).
+     */
+    for (uint32_t at = 0; start == 0 && at < W16_LIBRARIES; at++) {
+        const W16Library *library = &host->libraries[at];
+
+        if (library->used && library->loaded.dgroup == segment) {
+            start = library->loaded.heap_start;
+            end = library->loaded.heap_end;
+        }
+    }
+    w16_set_ax(regs, w16_local_init(host->vm, segment, start, end) ? 1U : 0U);
 
     return CpuGoOn;
 }

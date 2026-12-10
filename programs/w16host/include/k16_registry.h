@@ -43,6 +43,7 @@
     X(47, GETMODULEHANDLE, W16Pascal, 4, k16_GetModuleHandle)                                      \
     X(48, GETMODULEUSAGE, W16Pascal, 2, k16_GetModuleUsage)                                        \
     X(49, GETMODULEFILENAME, W16Pascal, 8, k16_GetModuleFileName)                                  \
+    X(50, GETPROCADDRESS, W16Pascal, 6, k16_GetProcAddress)                                        \
     X(57, GETPROFILEINT, W16Pascal, 10, k16_GetProfileInt)                                         \
     X(58, GETPROFILESTRING, W16Pascal, 18, k16_GetProfileString)                                   \
     X(59, WRITEPROFILESTRING, W16Pascal, 12, k16_WriteProfileString)                               \
@@ -57,6 +58,8 @@
     X(89, LSTRCAT, W16Pascal, 8, k16_lstrcat)                                                      \
     X(90, LSTRLEN, W16Pascal, 4, k16_lstrlen)                                                      \
     X(91, INITTASK, W16Register, 0, k16_InitTask)                                                  \
+    X(95, LOADLIBRARY, W16Pascal, 4, k16_LoadLibrary)                                              \
+    X(96, FREELIBRARY, W16Pascal, 2, k16_FreeLibrary)                                              \
     X(102, DOS3CALL, W16Register, 0, k16_DOS3Call)                                                 \
     X(107, SETERRORMODE, W16Pascal, 2, k16_SetErrorMode)                                           \
     X(115, OUTPUTDEBUGSTRING, W16Pascal, 4, k16_OutputDebugString)                                 \

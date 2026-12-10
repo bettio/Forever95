@@ -21,9 +21,9 @@ import sys
 import tempfile
 
 
-def rebuild(tool, arguments_file, directory):
+def rebuild(tool, arguments_file, program, directory):
     name = os.path.basename(arguments_file)[:-len(".args")]
-    out = os.path.join(directory, name + ".EXE")
+    out = os.path.join(directory, os.path.basename(program))
     result = subprocess.run([sys.executable, "-I", tool, "@" + arguments_file, "--out", out,
                              "--objdir", os.path.join(directory, "obj")],
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -31,6 +31,17 @@ def rebuild(tool, arguments_file, directory):
         return name, None, result.stdout.strip()
     with open(out, "rb") as stream:
         return name, stream.read(), None
+
+
+def imported_modules(arguments_file):
+    """The verifier's --import for each test library the build's --import named."""
+    with open(arguments_file) as stream:
+        lines = stream.read().split("\n")
+    allowed = []
+    for at, line in enumerate(lines):
+        if line == "--import" and at + 2 < len(lines):
+            allowed += ["--import", lines[at + 2]]
+    return allowed
 
 
 def main():
@@ -46,13 +57,14 @@ def main():
                 faults.append("%s names %s" % (os.path.basename(program), tree))
         with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
             for directory in (first, second):
-                name, data, error = rebuild(tool, arguments_file, directory)
+                name, data, error = rebuild(tool, arguments_file, program, directory)
                 if data is None:
                     faults.append("%s does not build again: %s" % (name, error))
                 elif data != built:
                     faults.append("%s built again is not the same bytes" % name)
         result = subprocess.run([sys.executable, "-I", tool, "verify", program, "--name",
-                                 os.path.basename(program)[:-len(".EXE")]],
+                                 os.path.basename(program)[:-len(".EXE")]] +
+                                imported_modules(arguments_file),
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         print(result.stdout.strip())
         if result.returncode != 0:

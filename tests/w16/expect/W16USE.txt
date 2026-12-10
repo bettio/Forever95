@@ -1,0 +1,5 @@
+=W16USE:imported|sum=5|calls=1
+=W16USE:module|found=1|usage=1
+=W16USE:loaded|h_ok=1|usage=1|add_found=1|missing=1
+=W16USE:called|sum=42|calls=1|instance_is_h=1
+=W16USE:freed|gone=1|wep=0

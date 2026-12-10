@@ -101,6 +101,32 @@ static void say_constant(w16_module_t module, const W16Export *entry)
  * is built. A name Windows 95's module lacks binds to ordinal 0's stub, which
  * names itself when called (PROVISIONAL).
  */
+/*
+ * An import from a 16-bit library: the library loaded once for every module
+ * that imports it, its usage the one reference (PROVISIONAL: Windows counts
+ * each importing module).
+ */
+static bool resolve_library(const char *module, uint32_t module_length, uint16_t ordinal,
+                            const char *name, uint32_t name_length, W16Target *out)
+{
+    int32_t found = w16_library_named(&host, module, module_length);
+    uint32_t index = (uint32_t) found;
+    uint16_t error = 0;
+
+    if (found < 0 &&
+        !w16_library_load(&host, module, module_length, host.imports, &index, &error)) {
+        return false;
+    }
+
+    W16Library *library = &host.libraries[index];
+
+    if (ordinal == 0) {
+        ordinal = w16_ne_ordinal_named(&library->ne, name, name_length);
+    }
+
+    return ordinal != 0 && w16_load_entry(&library->ne, &library->loaded, ordinal, out);
+}
+
 static bool resolve(void *context, const char *module, uint32_t module_length, uint16_t ordinal,
                     const char *name, uint32_t name_length, W16Target *out)
 {
@@ -109,7 +135,7 @@ static bool resolve(void *context, const char *module, uint32_t module_length, u
 
     (void) context;
     if (!w16_module_named(module, module_length, &which)) {
-        return false;
+        return resolve_library(module, module_length, ordinal, name, name_length, out);
     }
     if (ordinal == 0) {
         entry = w16_export_named(which, name, name_length);
@@ -291,6 +317,44 @@ static void os_yield(void *context)
     Sleep(0);
 }
 
+/* A library's file, read whole into memory of its own. */
+static bool os_read_file(void *context, const char *path, const uint8_t **bytes_out,
+                         uint32_t *size_out)
+{
+    HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING,
+                              FILE_ATTRIBUTE_NORMAL, 0);
+    DWORD size;
+    DWORD done = 0;
+    uint8_t *bytes = 0;
+
+    (void) context;
+    if (file == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    size = GetFileSize(file, 0);
+    if (size != 0 && size != 0xFFFFFFFFUL) {
+        bytes = VirtualAlloc(0, size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    }
+    if (bytes == 0 || !ReadFile(file, bytes, size, &done, 0) || done != size) {
+        if (bytes != 0) {
+            VirtualFree(bytes, 0, MEM_RELEASE);
+        }
+        CloseHandle(file);
+        return false;
+    }
+    CloseHandle(file);
+    *bytes_out = bytes;
+    *size_out = size;
+
+    return true;
+}
+
+static void os_free_file(void *context, const uint8_t *bytes)
+{
+    (void) context;
+    VirtualFree((void *) bytes, 0, MEM_RELEASE);
+}
+
 static const W16Os w16_os = {
     .stub = dos_os_stub,
     .free_memory = free_memory,
@@ -303,6 +367,8 @@ static const W16Os w16_os = {
     .profile_write = os_profile_write,
     .debug_string = os_debug_string,
     .yield = os_yield,
+    .read_file = os_read_file,
+    .free_file = os_free_file,
 };
 
 /* INT 2Fh's functions Windows 95 answers a 16-bit program itself. */
@@ -440,6 +506,11 @@ void WinMainCRTStartup(void)
     host.os = &w16_os;
     host.os_context = &handles;
     host.ne = &ne;
+    host.imports = &imports;
+    host.loaded = &loaded;
+    /* The libraries the program imports are searched for through DOS's system, before dos_start. */
+    host.dos.os = &w16_dos_os;
+    host.dos.os_context = &handles;
     host.path = program_path();
 
     const char *strings = GetEnvironmentStrings();
@@ -459,8 +530,23 @@ void WinMainCRTStartup(void)
     vm.callouts = &callouts;
     vm.callouts_context = &host;
     w16_task_entry(&host.task, &regs);
+
+    GuestRegs start = regs;
+
+    /* The libraries the program imports start before it, the first loaded first, on its stack. */
+    for (uint32_t order = 0; order < host.library_order; order++) {
+        for (uint32_t at = 0; at < W16_LIBRARIES; at++) {
+            if (host.libraries[at].used && host.libraries[at].order == order &&
+                !w16_library_start(&host, at, &start)) {
+                ExitProcess(W16_EXIT_NOT_LOADED);
+            }
+        }
+    }
     if (!cpu_run(&vm, &regs)) {
         ExitProcess(W16_EXIT_NOT_RUN);
+    }
+    if (!host.dos.faulted) {
+        w16_libraries_end(&host, &start);
     }
     if (host.ended) {
         ExitProcess(host.exit_code);
