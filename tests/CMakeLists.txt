@@ -20202,6 +20202,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(
                 NAME W16STRS SOURCES strs.c strs.rc OUT_VARIABLE w16_strs_program)
             forever95_build_ne_fixture(NAME W16WIN SOURCES window.c OUT_VARIABLE w16_window_program)
+            forever95_build_ne_fixture(NAME W16GEO SOURCES geometry.c OUT_VARIABLE w16_geometry_program)
             forever95_build_ne_fixture(NAME W16FMT SOURCES format.c OUT_VARIABLE w16_fmt_program)
             forever95_build_ne_fixture(NAME W16FATAL SOURCES fatal.c OUT_VARIABLE w16_fatal_program)
             forever95_build_ne_fixture(NAME W16FILE SOURCES files16.c OUT_VARIABLE w16_file_program)
@@ -20699,6 +20700,26 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16WIN.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 16"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # A 16-bit window's place, state, text, family and focus through
+            # USER's calls, and USER's rectangle arithmetic in RECT16s.
+            forever95_add_runtime_test(
+                NAME run.w16_geometry
+                APP "${w16_geometry_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16GEO.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

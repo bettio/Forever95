@@ -1025,6 +1025,24 @@ __declspec(dllimport) BOOL WINAPI GetClassInfoA(HINSTANCE hInstance, const char 
 __declspec(dllimport) int WINAPI GetClassNameA(HWND hWnd, char *lpClassName, int nMaxCount);
 __declspec(dllimport) WORD WINAPI GetWindowWord(HWND hWnd, int nIndex);
 __declspec(dllimport) WORD WINAPI SetWindowWord(HWND hWnd, int nIndex, WORD wNewWord);
+__declspec(dllimport) BOOL WINAPI IsRectEmpty(const RECT *lprc);
+__declspec(dllimport) BOOL WINAPI IntersectRect(RECT *lprcDst, const RECT *lprcSrc1,
+                                                const RECT *lprcSrc2);
+__declspec(dllimport) BOOL WINAPI UnionRect(RECT *lprcDst, const RECT *lprcSrc1,
+                                            const RECT *lprcSrc2);
+__declspec(dllimport) BOOL WINAPI SubtractRect(RECT *lprcDst, const RECT *lprcSrc1,
+                                               const RECT *lprcSrc2);
+__declspec(dllimport) BOOL WINAPI EqualRect(const RECT *lprc1, const RECT *lprc2);
+__declspec(dllimport) HWND WINAPI FindWindowA(const char *lpClassName, const char *lpWindowName);
+__declspec(dllimport) HWND WINAPI SetParent(HWND hWndChild, HWND hWndNewParent);
+__declspec(dllimport) BOOL WINAPI IsZoomed(HWND hWnd);
+__declspec(dllimport) BOOL WINAPI IsChild(HWND hWndParent, HWND hWnd);
+__declspec(dllimport) BOOL WINAPI BringWindowToTop(HWND hWnd);
+__declspec(dllimport) HWND WINAPI GetActiveWindow(void);
+__declspec(dllimport) HWND WINAPI SetActiveWindow(HWND hWnd);
+__declspec(dllimport) HWND WINAPI GetDesktopWindow(void);
+__declspec(dllimport) HWND WINAPI GetTopWindow(HWND hWnd);
+__declspec(dllimport) BOOL WINAPI MessageBeep(UINT uType);
 #define WM_CHAR 0x0102
 #define VK_ESCAPE 0x1B
 #define EN_CHANGE 0x0300

@@ -1,0 +1,9 @@
+=W16GEO:window|left=40|top=30|right=240|bottom=130
+=W16GEO:child_client|left=0|top=0|right=50|bottom=20
+=W16GEO:to_screen|x=53|y=39|back_x=13|back_y=9
+=W16GEO:moved|left=60|top=50|right=280|bottom=170
+=W16GEO:sized|left=60|top=50|right=240|bottom=140
+=W16GEO:state|visible=1|enabled=1|disabled=1|hidden=1|iconic=0
+=W16GEO:text|length=7|got=7|text=Renamed
+=W16GEO:family|child_first=1|parent=1|is_child=1|id=7|found=1|desktop=1|focus=1
+=W16GEO:rects|intersect=1|i_left=30|i_bottom=40|union=1|u_right=80|in=1|inflated_top=7|offset_left=0|equal=1|empty=1

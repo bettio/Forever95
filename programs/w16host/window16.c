@@ -393,3 +393,193 @@ cpu_next_t u16_GetSysColor(W16Host *host, GuestRegs *regs)
 
     return CpuGoOn;
 }
+
+/* A call that answers a window, for 16-bit code: its low word. */
+static cpu_next_t answer_window(W16Host *host, GuestRegs *regs, HWND hwnd)
+{
+    w16_set_ax(regs, w16_window16(host, (uint32_t) (uintptr_t) hwnd));
+
+    return CpuGoOn;
+}
+
+static cpu_next_t answer_bool(GuestRegs *regs, BOOL value)
+{
+    w16_set_ax(regs, value ? 1U : 0U);
+
+    return CpuGoOn;
+}
+
+/* FindWindow(lpClassName, lpWindowName): every process's top-level windows looked through. */
+cpu_next_t u16_FindWindow(W16Host *host, GuestRegs *regs)
+{
+    return answer_window(host, regs,
+                         FindWindowA(name_at(host, w16_arg32(host, regs, 4)),
+                                     name_at(host, w16_arg32(host, regs, 0))));
+}
+
+cpu_next_t u16_GetWindow(W16Host *host, GuestRegs *regs)
+{
+    return answer_window(
+        host, regs, GetWindow(window_of(host, w16_arg16(host, regs, 2)), w16_arg16(host, regs, 0)));
+}
+
+cpu_next_t u16_GetParent(W16Host *host, GuestRegs *regs)
+{
+    return answer_window(host, regs, GetParent(window_of(host, w16_arg16(host, regs, 0))));
+}
+
+cpu_next_t u16_SetParent(W16Host *host, GuestRegs *regs)
+{
+    return answer_window(host, regs,
+                         SetParent(window_of(host, w16_arg16(host, regs, 2)),
+                                   window_of(host, w16_arg16(host, regs, 0))));
+}
+
+/* GetWindowText(hWnd, lpString, nMaxCount): its text and length. */
+cpu_next_t u16_GetWindowText(W16Host *host, GuestRegs *regs)
+{
+    int16_t size = (int16_t) w16_arg16(host, regs, 0);
+    uint32_t far = w16_arg32(host, regs, 2);
+    char *out = size > 0 ? cpu_host_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK,
+                                       (uint32_t) size, true)
+                         : NULL;
+
+    w16_set_ax(regs, out != NULL ? (uint16_t) GetWindowTextA(
+                                       window_of(host, w16_arg16(host, regs, 6)), out, size)
+                                 : 0U);
+
+    return CpuGoOn;
+}
+
+/* SetWindowText(hWnd, lpString). */
+cpu_next_t u16_SetWindowText(W16Host *host, GuestRegs *regs)
+{
+    (void) SetWindowTextA(window_of(host, w16_arg16(host, regs, 4)),
+                          name_at(host, w16_arg32(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_GetWindowTextLength(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, (uint16_t) GetWindowTextLengthA(window_of(host, w16_arg16(host, regs, 0))));
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_IsWindowVisible(W16Host *host, GuestRegs *regs)
+{
+    return answer_bool(regs, IsWindowVisible(window_of(host, w16_arg16(host, regs, 0))));
+}
+
+cpu_next_t u16_IsWindowEnabled(W16Host *host, GuestRegs *regs)
+{
+    return answer_bool(regs, IsWindowEnabled(window_of(host, w16_arg16(host, regs, 0))));
+}
+
+cpu_next_t u16_EnableWindow(W16Host *host, GuestRegs *regs)
+{
+    return answer_bool(
+        regs, EnableWindow(window_of(host, w16_arg16(host, regs, 2)), w16_arg16(host, regs, 0)));
+}
+
+cpu_next_t u16_IsIconic(W16Host *host, GuestRegs *regs)
+{
+    return answer_bool(regs, IsIconic(window_of(host, w16_arg16(host, regs, 0))));
+}
+
+cpu_next_t u16_IsZoomed(W16Host *host, GuestRegs *regs)
+{
+    return answer_bool(regs, IsZoomed(window_of(host, w16_arg16(host, regs, 0))));
+}
+
+cpu_next_t u16_IsChild(W16Host *host, GuestRegs *regs)
+{
+    return answer_bool(regs, IsChild(window_of(host, w16_arg16(host, regs, 2)),
+                                     window_of(host, w16_arg16(host, regs, 0))));
+}
+
+cpu_next_t u16_BringWindowToTop(W16Host *host, GuestRegs *regs)
+{
+    return answer_bool(regs, BringWindowToTop(window_of(host, w16_arg16(host, regs, 0))));
+}
+
+cpu_next_t u16_SetFocus(W16Host *host, GuestRegs *regs)
+{
+    return answer_window(host, regs, SetFocus(window_of(host, w16_arg16(host, regs, 0))));
+}
+
+cpu_next_t u16_GetFocus(W16Host *host, GuestRegs *regs)
+{
+    return answer_window(host, regs, GetFocus());
+}
+
+cpu_next_t u16_GetActiveWindow(W16Host *host, GuestRegs *regs)
+{
+    return answer_window(host, regs, GetActiveWindow());
+}
+
+cpu_next_t u16_SetActiveWindow(W16Host *host, GuestRegs *regs)
+{
+    return answer_window(host, regs, SetActiveWindow(window_of(host, w16_arg16(host, regs, 0))));
+}
+
+cpu_next_t u16_GetDesktopWindow(W16Host *host, GuestRegs *regs)
+{
+    return answer_window(host, regs, GetDesktopWindow());
+}
+
+cpu_next_t u16_GetCapture(W16Host *host, GuestRegs *regs)
+{
+    return answer_window(host, regs, GetCapture());
+}
+
+cpu_next_t u16_SetCapture(W16Host *host, GuestRegs *regs)
+{
+    return answer_window(host, regs, SetCapture(window_of(host, w16_arg16(host, regs, 0))));
+}
+
+cpu_next_t u16_ReleaseCapture(W16Host *host, GuestRegs *regs)
+{
+    (void) host;
+
+    return answer_bool(regs, ReleaseCapture());
+}
+
+cpu_next_t u16_GetTopWindow(W16Host *host, GuestRegs *regs)
+{
+    return answer_window(host, regs, GetTopWindow(window_of(host, w16_arg16(host, regs, 0))));
+}
+
+cpu_next_t u16_GetDlgCtrlID(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, (uint16_t) GetDlgCtrlID(window_of(host, w16_arg16(host, regs, 0))));
+
+    return CpuGoOn;
+}
+
+/* GetKeyState(nVirtKey): a signed word, its high bit down and its low bit toggled. */
+cpu_next_t u16_GetKeyState(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, (uint16_t) GetKeyState((int16_t) w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* SetCursor(hCursor): the cursor before, as 16-bit code holds cursors. */
+cpu_next_t u16_SetCursor(W16Host *host, GuestRegs *regs)
+{
+    HCURSOR old = SetCursor(
+        (HCURSOR) (uintptr_t) w16_object32(host, W16HandleIcon, w16_arg16(host, regs, 0)));
+
+    w16_set_ax(regs, w16_object16(host, W16HandleIcon, (uint32_t) (uintptr_t) old));
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_MessageBeep(W16Host *host, GuestRegs *regs)
+{
+    (void) MessageBeep(w16_arg16(host, regs, 0));
+
+    return CpuGoOn;
+}
