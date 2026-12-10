@@ -34,3 +34,8 @@ ExtTextOutA@32
 GetTextExtentPointA@16
 GetTextMetricsA@8
 GetTextFaceA@12
+CreatePalette@4
+GetSystemPaletteEntries@16
+SelectPalette@12
+RealizePalette@4
+CreateDIBitmap@24

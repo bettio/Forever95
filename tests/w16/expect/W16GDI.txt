@@ -12,4 +12,6 @@
 =W16GDI:metrics_chars|first=20|last=FF|default=80|break=20|pitch_family=21|charset=0|overhang=0|aspect_x=96|aspect_y=96
 =W16GDI:extent|cx_positive=1|cy_is_height=1|point=1|same=1|face_ok=1|face=System
 =W16GDI:text|opaque=1|inside=00FF0000|outside=00FFFFFF|widths=1|text_out=1
+=W16GDI:palette|size=2|entries=2|old_default=1|realized=0|system=2|second_red=128|back=1|deleted=1
+=W16GDI:dib|made=1|width=256|height=257|top_marked=00FF0000|top_plain=000000FF|middle=000000FF|bottom=00FF0000
 =W16GDI:delete|unrealize=1|pen=1|brush=1|dc=1|font=1|bitmap=1

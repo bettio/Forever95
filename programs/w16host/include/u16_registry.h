@@ -94,6 +94,8 @@
     X(262, GETWINDOW, W16Pascal, 4, u16_GetWindow)                                                 \
     X(272, ISZOOMED, W16Pascal, 2, u16_IsZoomed)                                                   \
     X(277, GETDLGCTRLID, W16Pascal, 2, u16_GetDlgCtrlID)                                           \
+    X(282, SELECTPALETTE, W16Pascal, 6, u16_SelectPalette)                                         \
+    X(283, REALIZEPALETTE, W16Pascal, 2, u16_RealizePalette)                                       \
     X(286, GETDESKTOPWINDOW, W16Pascal, 0, u16_GetDesktopWindow)                                   \
     X(373, SUBTRACTRECT, W16Pascal, 12, u16_SubtractRect)                                          \
     X(404, GETCLASSINFO, W16Pascal, 10, u16_GetClassInfo)                                          \

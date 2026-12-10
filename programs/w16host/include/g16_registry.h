@@ -42,6 +42,9 @@
     X(93, GETTEXTMETRICS, W16Pascal, 6, g16_GetTextMetrics)                                        \
     X(150, UNREALIZEOBJECT, W16Pascal, 2, g16_UnrealizeObject)                                     \
     X(351, EXTTEXTOUT, W16Pascal, 22, g16_ExtTextOut)                                              \
+    X(360, CREATEPALETTE, W16Pascal, 4, g16_CreatePalette)                                         \
+    X(375, GETSYSTEMPALETTEENTRIES, W16Pascal, 10, g16_GetSystemPaletteEntries)                    \
+    X(442, CREATEDIBITMAP, W16Pascal, 20, g16_CreateDIBitmap)                                      \
     X(471, GETTEXTEXTENTPOINT, W16Pascal, 12, g16_GetTextExtentPoint)
 
 #endif /* _W16HOST_G16_REGISTRY_H_ */

@@ -1330,6 +1330,13 @@ __declspec(dllimport) HANDLE WINAPI CreateBitmap(int nWidth, int nHeight, UINT n
 __declspec(dllimport) UINT WINAPI GetPaletteEntries(HANDLE hpal, UINT iStart, UINT cEntries,
                                                     void *pPalEntries);
 __declspec(dllimport) HANDLE WINAPI CreatePalette(const void *plpal);
+__declspec(dllimport) UINT WINAPI GetSystemPaletteEntries(HDC hdc, UINT iStart, UINT cEntries,
+                                                          void *pPalEntries);
+__declspec(dllimport) HANDLE WINAPI SelectPalette(HDC hdc, HANDLE hPal, BOOL bForceBkgd);
+__declspec(dllimport) UINT WINAPI RealizePalette(HDC hdc);
+__declspec(dllimport) HGDIOBJ WINAPI CreateDIBitmap(HDC hdc, const BITMAPINFOHEADER *pbmih,
+                                                    DWORD flInit, const void *pjBits,
+                                                    const BITMAPINFO *pbmi, UINT iUsage);
 
 /* A metafile picture's block: its mapping mode, its size, and the metafile. */
 typedef struct

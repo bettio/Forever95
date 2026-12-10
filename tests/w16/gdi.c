@@ -11,7 +11,9 @@
  * and mode saved and restored; a clipping region; the screen's sizes.
  * Then drawing on a 32-bit bitmap and copying it, the System font's
  * TEXTMETRIC as 16-bit words, text extents packed and as a SIZE, and an
- * opaque ExtTextOut's rectangle read back.
+ * opaque ExtTextOut's rectangle read back. Then a palette made, selected
+ * and realized; the system palette's first entries; and a DIB whose bits
+ * fill a huge block past its first 64 KiB, its top row in the second.
  */
 #include "kit.h"
 
@@ -24,6 +26,77 @@ static const char face[] = "MS Sans Serif";
 static const char hello[] = "Hello";
 static int widths[5] = {10, 10, 10, 10, 10};
 static char face_name[32];
+
+static struct
+{
+    WORD version;
+    WORD count;
+    PALETTEENTRY entries[2];
+} logpal = {0x300, 2, {{255, 0, 0, 0}, {0, 0, 255, 0}}};
+
+static struct
+{
+    BITMAPINFOHEADER header;
+    RGBQUAD colors[2];
+} dib_info = {{sizeof(BITMAPINFOHEADER), 256, 257, 1, 8, BI_RGB, 0, 0, 0, 2, 0},
+              {{0, 0, 255, 0}, {255, 0, 0, 0}}};
+
+static void palettes(void)
+{
+    HDC screen = GetDC(NULL);
+    HDC dc = CreateCompatibleDC(screen);
+    HPALETTE pal = CreatePalette((LOGPALETTE FAR *) &logpal);
+    PALETTEENTRY system[2];
+    HPALETTE old;
+    WORD count = 0;
+    HGLOBAL block;
+    BYTE FAR *bits;
+    BYTE FAR *top;
+    HBITMAP dib;
+    HGDIOBJ old_bitmap;
+    BITMAP shape;
+    int i;
+
+    w16_line("palette");
+    w16_dec("size", GetObject(pal, sizeof(count), &count));
+    w16_dec("entries", count);
+    old = SelectPalette(dc, pal, FALSE);
+    w16_dec("old_default", old == GetStockObject(DEFAULT_PALETTE));
+    w16_dec("realized", RealizePalette(dc));
+    w16_dec("system", GetSystemPaletteEntries(dc, 0, 2, system));
+    w16_dec("second_red", system[1].peRed);
+    w16_dec("back", SelectPalette(dc, old, FALSE) == pal);
+    w16_dec("deleted", DeleteObject(pal));
+    w16_flush();
+
+    block = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, 65792L);
+    bits = (BYTE FAR *) GlobalLock(block);
+    top = (BYTE FAR *) MAKELP(SELECTOROF(bits) + 8, 0);
+    for (i = 0; i < 256; i++) {
+        bits[i] = 1;
+    }
+    top[5] = 1;
+    dib = CreateDIBitmap(screen, &dib_info.header, CBM_INIT, bits, (BITMAPINFO FAR *) &dib_info,
+                         DIB_RGB_COLORS);
+    GetObject(dib, sizeof(shape), &shape);
+    old_bitmap = SelectObject(dc, dib);
+    w16_line("dib");
+    w16_dec("made", dib != NULL);
+    w16_dec("width", shape.bmWidth);
+    w16_dec("height", shape.bmHeight);
+    w16_hex("top_marked", GetPixel(dc, 5, 0), 8);
+    w16_hex("top_plain", GetPixel(dc, 6, 0), 8);
+    w16_hex("middle", GetPixel(dc, 0, 128), 8);
+    w16_hex("bottom", GetPixel(dc, 0, 256), 8);
+    w16_flush();
+
+    SelectObject(dc, old_bitmap);
+    DeleteObject(dib);
+    GlobalUnlock(block);
+    GlobalFree(block);
+    DeleteDC(dc);
+    ReleaseDC(NULL, screen);
+}
 
 static void draw(void)
 {
@@ -199,6 +272,7 @@ int w16_main(void)
     w16_flush();
 
     draw();
+    palettes();
 
     w16_line("delete");
     w16_dec("unrealize", UnrealizeObject(brush));
