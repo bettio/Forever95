@@ -1,0 +1,15 @@
+=W16IOPL:flags|if_start=1|if_after_sti=1|if_after_popf_if0=1
+=W16IOPL:in|port61=30|port21=B8
+=W16IOPL:out80|done=1
+=W16IOPL:hlt|done=1
+=W16IOPL:int3|done=1
+=W16IOPL:int21_30|ax=0A07|bx=FF00|cx=0000|dx=0000|si=0000|di=0000|es_is_ds=1|cf=0
+=W16IOPL:int2f_1600|ax=0004|bx=0000|cx=0000|dx=0000|si=0000|di=0000|es_is_ds=1|cf=0
+=W16IOPL:int2f_160a|ax=0000|bx=0400|cx=0003|dx=0000|si=0000|di=0000|es_is_ds=1|cf=0
+=W16IOPL:int2f_1683|ax=1600|bx=0001|cx=0000|dx=0000|si=0000|di=0000|es_is_ds=1|cf=0
+=W16IOPL:int2f_1687|ax=1687|bx=0000|cx=0000|dx=0000|si=0000|di=0000|es_is_ds=1|cf=0
+=W16IOPL:int2f_4300|ax=4300|bx=0000|cx=0000|dx=0000|si=0000|di=0000|es_is_ds=1|cf=0
+=W16IOPL:int2f_4a33|ax=0000|bx=0000|cx=0000|di=0000|es_is_ds=1|cf=0
+=W16IOPL:vector60|calls=2
+=W16IOPL:int21_30_hooked|ax=0A07|bx=FF00|cx=0000|dx=0000|si=0000|di=0000|es_is_ds=1|cf=0
+=W16IOPL:vector21|hooked=1|calls=3|restored=1

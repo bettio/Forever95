@@ -30,4 +30,9 @@ typedef struct
 /* Its context is a DosHandles. */
 extern const DosOs dos_os;
 
+/* Its two calls, for a host whose system answers more (W16HOST.EXE). */
+bool dos_os_write(void *context, uint16_t handle, const uint8_t *bytes, uint32_t count,
+                  uint32_t *written_out);
+void dos_os_stub(void *context, const char *name);
+
 #endif /* _VMHOST_DOS_OS_H_ */

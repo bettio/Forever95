@@ -14,8 +14,8 @@
 
 #define STDERR_HANDLE 2U
 
-static bool write_handle(void *context, uint16_t handle, const uint8_t *bytes, uint32_t count,
-                         uint32_t *written_out)
+bool dos_os_write(void *context, uint16_t handle, const uint8_t *bytes, uint32_t count,
+                  uint32_t *written_out)
 {
     const DosHandles *handles = context;
     DWORD written = 0;
@@ -28,7 +28,7 @@ static bool write_handle(void *context, uint16_t handle, const uint8_t *bytes, u
 }
 
 /* `DLL_STUB: DOS!...`, through the call our DLLs' stubs make (0xF024). */
-static void say_stub(void *context, const char *name)
+void dos_os_stub(void *context, const char *name)
 {
     unsigned long id = DLL_STUB_CALL;
     const char *argument = name;
@@ -37,4 +37,4 @@ static void say_stub(void *context, const char *name)
     __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(argument) : : "edx", "memory");
 }
 
-const DosOs dos_os = {write_handle, say_stub};
+const DosOs dos_os = {.write = dos_os_write, .stub = dos_os_stub};

@@ -72,6 +72,15 @@ typedef struct
                   uint32_t *written_out);
     /* Say once that DOS's @p name is not built, as our DLLs' stubs do (ADR-251). */
     void (*stub)(void *context, const char *name);
+    /*
+     * The rest may be NULL. A vector the system answers before DOS, as the
+     * Win16 host answers INT 2Fh: true when it did, with what the run does next.
+     */
+    bool (*interrupt)(void *context, Vm *vm, uint8_t vector, GuestRegs *regs, cpu_next_t *next_out);
+    /* The byte a device behind @p port answers; false when no device does. */
+    bool (*port_in)(void *context, uint16_t port, uint8_t *value_out);
+    /* Whether a device behind @p port takes the byte written to it. */
+    bool (*port_out)(void *context, uint16_t port, uint8_t value);
 } DosOs;
 
 /* A DOS program's state, which DOS's callouts keep: a VM's callouts_context. */
@@ -89,6 +98,10 @@ typedef struct
     uint32_t said_functions[256 / 32];
     uint32_t said_vectors[256 / 32];
     uint32_t said_ports[65536 / 32];
+    /* The segment of the vectors' default handlers: DOS's stubs, or their selector. */
+    uint16_t stub_segment;
+    /* A protected-mode program's vectors, selector:offset, 0 for the default. */
+    uint32_t vectors[256];
 } Dos;
 
 /* What serves a DOS program's events: INT 20h and 21h, its own handlers, the stubs. */
@@ -99,6 +112,14 @@ extern const CpuCallouts dos_callouts;
  * the VM runs: a 16-bit Windows task's DOS3Call and raw INT 21h reach it too.
  */
 cpu_next_t dos_int21(Vm *vm, GuestRegs *regs);
+
+/**
+ * @brief Give a protected-mode program vectors of its own (ADR-277), as
+ * Windows' DPMI host keeps a task's: INT 21h's 25h and 35h set and read them,
+ * a raw INT n enters the program's handler for it, and the defaults are the
+ * HLT-IRET stubs at @p stubs, two bytes a vector, where a handler chains.
+ */
+void dos_protected(Dos *dos, uint16_t stubs);
 
 /**
  * @brief Make @p vm a DOS program's, whose PSP is at @p psp, served by @p os

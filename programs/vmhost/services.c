@@ -152,6 +152,41 @@ static void write_handle(Vm *vm, GuestRegs *regs)
     set_carry(regs, false);
 }
 
+/*
+ * Whether @p vector still points at the host's stub for it, and where it
+ * points: the interrupt table's entry in real mode, the program's own table
+ * in protected mode.
+ */
+static bool own_vector(Vm *vm, uint8_t vector, uint16_t *segment_out, uint16_t *offset_out)
+{
+    Dos *dos = dos_of(vm);
+
+    *segment_out = dos->stub_segment;
+    *offset_out = (uint16_t) (vector * 2U);
+    if (vm->mode == CpuModeProtected) {
+        if (dos->vectors[vector] != 0) {
+            *segment_out = (uint16_t) (dos->vectors[vector] >> 16);
+            *offset_out = (uint16_t) (dos->vectors[vector] & OFFSET_MASK);
+        }
+    } else if (!cpu_read16(vm, 0, vector * 4U, offset_out) ||
+               !cpu_read16(vm, 0, vector * 4U + 2U, segment_out)) {
+        *segment_out = dos->stub_segment;
+        *offset_out = (uint16_t) (vector * 2U);
+    }
+
+    return *segment_out == dos->stub_segment && *offset_out == vector * 2U;
+}
+
+static void set_vector(Vm *vm, Dos *dos, uint8_t vector, uint16_t segment, uint16_t offset)
+{
+    if (vm->mode == CpuModeProtected) {
+        dos->vectors[vector] = ((uint32_t) segment << 16) | offset;
+        return;
+    }
+    (void) cpu_write16(vm, 0, vector * 4U, offset);
+    (void) cpu_write16(vm, 0, vector * 4U + 2U, segment);
+}
+
 static cpu_next_t int21(Vm *vm, Dos *dos, GuestRegs *regs)
 {
     uint8_t vector = al_of(regs);
@@ -173,8 +208,7 @@ static cpu_next_t int21(Vm *vm, Dos *dos, GuestRegs *regs)
         write_string(vm, regs);
         return CpuGoOn;
     case 0x25:
-        (void) cpu_write16(vm, 0, vector * 4U, (uint16_t) (regs->edx & OFFSET_MASK));
-        (void) cpu_write16(vm, 0, vector * 4U + 2U, regs->ds);
+        set_vector(vm, dos, vector, regs->ds, (uint16_t) (regs->edx & OFFSET_MASK));
         return CpuGoOn;
     /* DOS 7.10, MS-DOS's OEM number (Q101DOSV 30_version). */
     case 0x30:
@@ -183,8 +217,7 @@ static cpu_next_t int21(Vm *vm, Dos *dos, GuestRegs *regs)
         regs->ecx &= LOW_MASK;
         return CpuGoOn;
     case 0x35:
-        (void) cpu_read16(vm, 0, vector * 4U, &offset);
-        (void) cpu_read16(vm, 0, vector * 4U + 2U, &segment);
+        (void) own_vector(vm, vector, &segment, &offset);
         regs->ebx = (regs->ebx & LOW_MASK) | offset;
         regs->es = segment;
         return CpuGoOn;
@@ -206,6 +239,12 @@ static cpu_next_t int21(Vm *vm, Dos *dos, GuestRegs *regs)
 static cpu_next_t serve(Vm *vm, uint8_t vector, GuestRegs *regs)
 {
     Dos *dos = dos_of(vm);
+    cpu_next_t next;
+
+    if (dos->os->interrupt != NULL &&
+        dos->os->interrupt(dos->os_context, vm, vector, regs, &next)) {
+        return next;
+    }
 
     switch (vector) {
     case 0x20:
@@ -227,18 +266,6 @@ static cpu_next_t serve(Vm *vm, uint8_t vector, GuestRegs *regs)
         say(dos, dos->said_vectors, vector, "INT", vector, 2);
         return CpuGoOn;
     }
-}
-
-/* Whether @p vector still points at the host's stub for it, and where it points. */
-static bool own_vector(Vm *vm, uint8_t vector, uint16_t *segment_out, uint16_t *offset_out)
-{
-    if (!cpu_read16(vm, 0, vector * 4U, offset_out) ||
-        !cpu_read16(vm, 0, vector * 4U + 2U, segment_out)) {
-        *segment_out = DOS_STUB_SEGMENT;
-        *offset_out = (uint16_t) (vector * 2U);
-    }
-
-    return *segment_out == DOS_STUB_SEGMENT && *offset_out == vector * 2U;
 }
 
 /*
@@ -300,7 +327,7 @@ static cpu_next_t on_halt(Vm *vm, GuestRegs *regs)
 {
     uint32_t at = (regs->eip - 1U) & OFFSET_MASK;
 
-    if (regs->cs == DOS_STUB_SEGMENT && at < STUBS && at % 2U == 0) {
+    if (regs->cs == dos_of(vm)->stub_segment && at < STUBS && at % 2U == 0) {
         return serve_stub(vm, (uint8_t) (at / 2U), regs);
     }
 
@@ -346,7 +373,21 @@ static cpu_next_t on_port(Vm *vm, uint16_t port, GuestRegs *regs)
         dos->fault_vector = GENERAL_PROTECTION;
         return CpuStop;
     }
-    if (opcode == 0xE4 || opcode == 0xEC) {
+    uint8_t value = 0;
+    bool in = opcode == 0xE4 || opcode == 0xEC;
+    bool out = opcode == 0xE6 || opcode == 0xEE;
+
+    if (!wide &&
+        ((in && dos->os->port_in != NULL && dos->os->port_in(dos->os_context, port, &value)) ||
+         (out && dos->os->port_out != NULL &&
+          dos->os->port_out(dos->os_context, port, (uint8_t) (regs->eax & 0xFFU))))) {
+        if (in) {
+            set_al(regs, value);
+        }
+        regs->eip = (ip + length) & OFFSET_MASK;
+        return CpuGoOn;
+    }
+    if (in) {
         set_al(regs, 0xFF);
     } else if ((opcode == 0xE5 || opcode == 0xED) && wide) {
         regs->eax = 0xFFFFFFFFU;
@@ -397,6 +438,15 @@ void dos_start(Vm *vm, Dos *dos, const DosOs *os, void *os_context, uint16_t psp
     dos->os = os;
     dos->os_context = os_context;
     dos->psp = psp;
+    dos->stub_segment = DOS_STUB_SEGMENT;
     vm->callouts = &dos_callouts;
     vm->callouts_context = dos;
+}
+
+void dos_protected(Dos *dos, uint16_t stubs)
+{
+    dos->stub_segment = stubs;
+    for (uint32_t vector = 0; vector < 256U; vector++) {
+        dos->vectors[vector] = 0;
+    }
 }

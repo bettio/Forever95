@@ -20115,6 +20115,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
 
         if(FOREVER95_CAN_BUILD_NE_FIXTURES)
             forever95_build_ne_fixture(NAME W16STUB SOURCES stub.c OUT_VARIABLE w16_stub_program)
+            forever95_build_ne_fixture(
+                NAME W16IOPL SOURCES iopl.c instr.asm OUT_VARIABLE w16_iopl_program)
+            forever95_build_ne_fixture(NAME W16FAULT SOURCES fault.c OUT_VARIABLE w16_fault_program)
 
             # The kit itself: InitTask, WaitEvent and InitApp, a line through
             # DOS3Call's 40h, and 16 through its 4Ch.
@@ -20157,6 +20160,50 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "PANIC:"
                     "CPU_EXCEPTION:"
                     "USER_EXCEPTION:")
+
+            # ADR-277, W1's Q101IOPL, Q101VERS and Q101FLT3: the interrupt
+            # flag, ports, HLT and INT 3 in 16-bit code, INT 2Fh's functions
+            # and a raw INT 21h as Windows 95 answered them, and vectors of the
+            # program's own, one chaining to the host's.
+            forever95_add_runtime_test(
+                NAME run.w16_iopl
+                APP "${w16_iopl_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16IOPL.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 17"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # A divide error ends the task with its exception, as the DOS host
+            # ends a DOS program (PROVISIONAL: G3c shows Windows 95's box).
+            forever95_add_runtime_test(
+                NAME run.w16_fault
+                APP "${w16_fault_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16"
+                ALLOW_FAULTS "raised code=C0000094"
+                EXPECT
+                    "APP: entered"
+                    "APP_STDOUT: W16FAULT:dividing"
+                    "USER_EXCEPTION: pid=1 tid=1 raised code=C0000094"
+                    "PROCESS_EXIT: pid=1 reason=exception code=C0000094"
+                    "RUN: faulted"
+                    "RUN: done"
+                REJECT
+                    "W16FAULT:returned"
+                    "APP_EXIT:"
+                    "DLL_STUB:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:")
         endif()
     endif()
 

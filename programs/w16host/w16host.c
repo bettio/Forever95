@@ -24,6 +24,7 @@
 #include "w16_load.h"
 #include "w16_modules.h"
 #include "w16_ne.h"
+#include "w16_system.h"
 #include "w16_task.h"
 #include "win32.h"
 
@@ -159,12 +160,64 @@ static const CpuCallouts callouts = {
     .entry = w16_entry,
 };
 
-static void say(void *context, const char *name)
+static const W16Os w16_os = {dos_os_stub};
+
+/* INT 2Fh's functions Windows 95 answers a 16-bit program itself. */
+static bool on_dos_interrupt(void *context, Vm *machine, uint8_t vector, GuestRegs *regs,
+                             cpu_next_t *next_out)
 {
-    dos_os.stub(context, name);
+    (void) context;
+    (void) machine;
+    if (vector != 0x2F || !w16_int2f(regs)) {
+        return false;
+    }
+    *next_out = CpuGoOn;
+
+    return true;
 }
 
-static const W16Os w16_os = {say};
+static bool on_port_in(void *context, uint16_t port, uint8_t *value_out)
+{
+    (void) context;
+
+    return w16_port_in(port, value_out);
+}
+
+static bool on_port_out(void *context, uint16_t port, uint8_t value)
+{
+    (void) context;
+    (void) value;
+
+    return w16_port_out(port);
+}
+
+/* DOS's system: the DOS host's handles and stubs, and what Windows 95 answers beyond DOS. */
+static const DosOs w16_dos_os = {
+    .write = dos_os_write,
+    .stub = dos_os_stub,
+    .interrupt = on_dos_interrupt,
+    .port_in = on_port_in,
+    .port_out = on_port_out,
+};
+
+/* The vectors' default handlers, HLT then IRET for each, in a code segment of the host's. */
+static uint16_t make_stubs(void)
+{
+    static const uint8_t stub[2] = {0xF4, 0xCF};
+    uint16_t handle = w16_global_alloc_code(&global, 256U * sizeof(stub));
+    uint16_t selector = w16_global_selector(handle);
+
+    if (handle == 0) {
+        return 0;
+    }
+    for (uint32_t vector = 0; vector < 256U; vector++) {
+        if (!cpu_write(&vm, selector, vector * sizeof(stub), stub, sizeof(stub))) {
+            return 0;
+        }
+    }
+
+    return selector;
+}
 
 static DWORD exception_of(uint32_t vector)
 {
@@ -212,8 +265,9 @@ void WinMainCRTStartup(void)
     host.os_context = &handles;
 
     const char *strings = GetEnvironmentStrings();
+    uint16_t stubs = make_stubs();
 
-    if (!make_entries() ||
+    if (stubs == 0 || !make_entries() ||
         w16_ne_read((const uint8_t *) program.address, program.size, &ne) != W16NeOk ||
         w16_load(&global, &ne, &imports, &loaded) != W16LoadOk ||
         !w16_task_lay(&global, &ne, &loaded, tail, length, strings, strings_size(strings),
@@ -221,7 +275,8 @@ void WinMainCRTStartup(void)
         ExitProcess(W16_EXIT_NOT_LOADED);
     }
     /* DOS's state is the host's first member, so its callouts and the host's share one context. */
-    dos_start(&vm, &host.dos, &dos_os, &handles, host.task.psp);
+    dos_start(&vm, &host.dos, &w16_dos_os, &handles, host.task.psp);
+    dos_protected(&host.dos, stubs);
     vm.callouts = &callouts;
     vm.callouts_context = &host;
     w16_task_entry(&host.task, &regs);
