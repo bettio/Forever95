@@ -371,27 +371,41 @@ cpu_next_t u16_CallWindowProc(W16Host *host, GuestRegs *regs)
 }
 
 /* GetWindowLong(hWnd, nIndex): GWL_WNDPROC as 16-bit code calls it; any other as it is. */
+/* Whether a window is a dialog, whose DWL_DLGPROC is a procedure: elsewhere index 4 is data. */
+static bool is_dialog(HWND hwnd)
+{
+    char name[8];
+
+    return GetClassNameA(hwnd, name, sizeof(name)) != 0 && lstrcmpiA(name, "#32770") == 0;
+}
+
 cpu_next_t u16_GetWindowLong(W16Host *host, GuestRegs *regs)
 {
     int16_t index = (int16_t) w16_arg16(host, regs, 0);
-    uint32_t value = (uint32_t) GetWindowLongA(window_of(host, w16_arg16(host, regs, 2)), index);
+    HWND hwnd = window_of(host, w16_arg16(host, regs, 2));
+    uint32_t value = (uint32_t) GetWindowLongA(hwnd, index);
 
-    w16_set_dx_ax(regs, index == GWL_WNDPROC ? w16_proc16(host, value) : value);
+    w16_set_dx_ax(regs, index == GWL_WNDPROC || (index == DWL_DLGPROC && is_dialog(hwnd))
+                            ? w16_proc16(host, value)
+                            : value);
 
     return CpuGoOn;
 }
 
-/* SetWindowLong(hWnd, nIndex, dwNewLong): GWL_WNDPROC's 16-bit procedure made a thunk. */
+/* SetWindowLong(hWnd, nIndex, dwNewLong): GWL_WNDPROC's, or a dialog's DWL_DLGPROC's, procedure a
+ * thunk. */
 cpu_next_t u16_SetWindowLong(W16Host *host, GuestRegs *regs)
 {
     uint32_t value = w16_arg32(host, regs, 0);
     int16_t index = (int16_t) w16_arg16(host, regs, 4);
     HWND hwnd = window_of(host, w16_arg16(host, regs, 6));
 
-    if (index == GWL_WNDPROC) {
-        w16_set_dx_ax(regs, w16_proc16(host, (uint32_t) SetWindowLongA(
-                                                 hwnd, index,
-                                                 (LONG) w16_proc32(host, value, W16ProcWindow))));
+    if (index == GWL_WNDPROC || (index == DWL_DLGPROC && is_dialog(hwnd))) {
+        w16_proc_t kind = index == GWL_WNDPROC ? W16ProcWindow : W16ProcDialog;
+
+        w16_set_dx_ax(regs,
+                      w16_proc16(host, (uint32_t) SetWindowLongA(
+                                           hwnd, index, (LONG) w16_proc32(host, value, kind))));
     } else {
         w16_set_dx_ax(regs, (uint32_t) SetWindowLongA(hwnd, index, (LONG) value));
     }

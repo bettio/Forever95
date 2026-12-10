@@ -64,6 +64,20 @@
     X(83, FRAMERECT, W16Pascal, 8, u16_FrameRect)                                                  \
     X(84, DRAWICON, W16Pascal, 8, u16_DrawIcon)                                                    \
     X(85, DRAWTEXT, W16Pascal, 14, u16_DrawText)                                                   \
+    X(87, DIALOGBOX, W16Pascal, 12, u16_DialogBox)                                                 \
+    X(88, ENDDIALOG, W16Pascal, 4, u16_EndDialog)                                                  \
+    X(89, CREATEDIALOG, W16Pascal, 12, u16_CreateDialog)                                           \
+    X(90, ISDIALOGMESSAGE, W16Pascal, 6, u16_IsDialogMessage)                                      \
+    X(91, GETDLGITEM, W16Pascal, 4, u16_GetDlgItem)                                                \
+    X(92, SETDLGITEMTEXT, W16Pascal, 8, u16_SetDlgItemText)                                        \
+    X(93, GETDLGITEMTEXT, W16Pascal, 10, u16_GetDlgItemText)                                       \
+    X(94, SETDLGITEMINT, W16Pascal, 8, u16_SetDlgItemInt)                                          \
+    X(95, GETDLGITEMINT, W16Pascal, 10, u16_GetDlgItemInt)                                         \
+    X(96, CHECKRADIOBUTTON, W16Pascal, 8, u16_CheckRadioButton)                                    \
+    X(97, CHECKDLGBUTTON, W16Pascal, 6, u16_CheckDlgButton)                                        \
+    X(98, ISDLGBUTTONCHECKED, W16Pascal, 4, u16_IsDlgButtonChecked)                                \
+    X(101, SENDDLGITEMMESSAGE, W16Pascal, 12, u16_SendDlgItemMessage)                              \
+    X(103, MAPDIALOGRECT, W16Pascal, 6, u16_MapDialogRect)                                         \
     X(104, MESSAGEBEEP, W16Pascal, 2, u16_MessageBeep)                                             \
     X(106, GETKEYSTATE, W16Pascal, 2, u16_GetKeyState)                                             \
     X(107, DEFWINDOWPROC, W16Pascal, 10, u16_DefWindowProc)                                        \
@@ -99,10 +113,15 @@
     X(180, GETSYSCOLOR, W16Pascal, 2, u16_GetSysColor)                                             \
     X(190, GETUPDATERECT, W16Pascal, 8, u16_GetUpdateRect)                                         \
     X(192, INSENDMESSAGE, W16Pascal, 0, u16_InSendMessage)                                         \
+    X(227, GETNEXTDLGGROUPITEM, W16Pascal, 6, u16_GetNextDlgGroupItem)                             \
+    X(228, GETNEXTDLGTABITEM, W16Pascal, 6, u16_GetNextDlgTabItem)                                 \
     X(229, GETTOPWINDOW, W16Pascal, 2, u16_GetTopWindow)                                           \
     X(232, SETWINDOWPOS, W16Pascal, 14, u16_SetWindowPos)                                          \
     X(233, SETPARENT, W16Pascal, 4, u16_SetParent)                                                 \
     X(236, GETCAPTURE, W16Pascal, 0, u16_GetCapture)                                               \
+    X(239, DIALOGBOXPARAM, W16Pascal, 16, u16_DialogBoxParam)                                      \
+    X(241, CREATEDIALOGPARAM, W16Pascal, 16, u16_CreateDialogParam)                                \
+    X(243, GETDIALOGBASEUNITS, W16Pascal, 0, u16_GetDialogBaseUnits)                               \
     X(244, EQUALRECT, W16Pascal, 8, u16_EqualRect)                                                 \
     X(250, GETMENUSTATE, W16Pascal, 6, u16_GetMenuState)                                           \
     X(262, GETWINDOW, W16Pascal, 4, u16_GetWindow)                                                 \

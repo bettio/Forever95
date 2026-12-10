@@ -273,10 +273,57 @@ static void test_menu_template(void)
     host_expect_u32("and its A0h", w16_ansi_unicode(0xA0), 0x00A0);
 }
 
+/*
+ * A 16-bit DIALOG template as Win32's: the item count a word, each item
+ * DWORD-aligned with its style first, class bytes as atoms, a numbered
+ * text as 0xFFFF and the number, the extra bytes after their count; and an
+ * SS_ICON static's icon number found.
+ */
+static void test_dialog_template(void)
+{
+    /* Each template one line a field or an item, as its bytes lie. */
+    /* clang-format off */
+    static const uint8_t dialog16[] = {
+        0x40, 0, 0, 0x80, 2, 10, 0, 20, 0, 100, 0, 50, 0,  /* DS_SETFONT | WS_POPUP, 2 items */
+        0, 0, 'D', 0, 8, 0, 'M', 'S', 0,                   /* no menu or class, "D", 8 "MS" */
+        1, 0, 2, 0, 3, 0, 4, 0, 101, 0, 3, 0, 0, 0x50,     /* 101: SS_ICON | WS_CHILD|VISIBLE */
+        0x82, 0xFF, 7, 0, 0,                               /* static, icon 7, no extra */
+        5, 0, 6, 0, 7, 0, 8, 0, 1, 0, 1, 0, 1, 0x50,       /* 1: BS_DEFPUSHBUTTON, WS_TABSTOP */
+        0x80, 'O', 'K', 0, 2, 0xAA, 0xBB,                  /* button, "OK", two extra bytes */
+    };
+    static const uint8_t dialog32[] = {
+        0x40, 0, 0, 0x80, 0, 0, 0, 0, 2, 0, 10, 0, 20, 0, 100, 0, 50, 0,
+        0, 0, 0, 0, 'D', 0, 0, 0, 8, 0, 'M', 0, 'S', 0, 0, 0,
+        0, 0,
+        3, 0, 0, 0x50, 0, 0, 0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 101, 0,
+        0xFF, 0xFF, 0x82, 0, 0xFF, 0xFF, 7, 0, 0, 0,
+        1, 0, 1, 0x50, 0, 0, 0, 0, 5, 0, 6, 0, 7, 0, 8, 0, 1, 0,
+        0xFF, 0xFF, 0x80, 0, 'O', 0, 'K', 0, 0, 0, 2, 0, 0xAA, 0xBB,
+    };
+    /* clang-format on */
+    uint8_t out[128];
+    W16DialogFound found;
+
+    host_expect_u32("its bytes",
+                    w16_dialog_template(dialog16, sizeof(dialog16), out, sizeof(out), &found),
+                    sizeof(dialog32));
+    host_expect("laid out as Win32's", memcmp(out, dialog32, sizeof(dialog32)) == 0);
+    host_expect_u32("one icon static", found.icon_count, 1);
+    host_expect_u32("its item", found.icons[0].item, 101);
+    host_expect_u32("its icon's number", found.icons[0].icon, 7);
+    host_expect_u32("a template cut short makes none",
+                    w16_dialog_template(dialog16, sizeof(dialog16) - 1, out, sizeof(out), &found),
+                    0);
+    host_expect_u32(
+        "nor one with no room",
+        w16_dialog_template(dialog16, sizeof(dialog16), out, sizeof(dialog32) - 1, &found), 0);
+}
+
 void test_w16_res(void)
 {
     test_find_resource();
     test_icon_choice();
     test_icon_planes();
     test_menu_template();
+    test_dialog_template();
 }

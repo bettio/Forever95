@@ -14,10 +14,9 @@
  * send or post to HWND_BROADCAST goes to USER32's own, wParam widened.
  */
 
-#include "w16_handlers.h"
+#include "w16_win32.h"
 
 #include "dos_calls.h"
-#include "win32.h"
 
 #define BROADCAST16 0xFFFFU
 #define PM_REMOVE16 0x0001U
@@ -61,8 +60,7 @@ static bool write_msg16(W16Host *host, uint32_t far, const MSG *msg)
     return true;
 }
 
-/* MSG16 at @p far as MSG; false when its message cannot be converted. */
-static bool read_msg16(W16Host *host, uint32_t far, MSG *msg)
+bool w16_read_msg(W16Host *host, uint32_t far, MSG *msg)
 {
     uint8_t msg16[W16_MSG16_BYTES];
     W16QueueMessage message;
@@ -145,8 +143,9 @@ cpu_next_t u16_TranslateMessage(W16Host *host, GuestRegs *regs)
 {
     MSG msg;
 
-    w16_set_ax(
-        regs, read_msg16(host, w16_arg32(host, regs, 0), &msg) && TranslateMessage(&msg) ? 1U : 0U);
+    w16_set_ax(regs, w16_read_msg(host, w16_arg32(host, regs, 0), &msg) && TranslateMessage(&msg)
+                         ? 1U
+                         : 0U);
 
     return CpuGoOn;
 }
@@ -161,7 +160,7 @@ cpu_next_t u16_DispatchMessage(W16Host *host, GuestRegs *regs)
 
     w16_set_dx_ax(regs, 0);
     if (!cpu_read(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, msg16, sizeof(msg16)) ||
-        !read_msg16(host, far, &msg)) {
+        !w16_read_msg(host, far, &msg)) {
         return CpuGoOn;
     }
     message16.hwnd = (uint32_t) msg16[0] | (uint32_t) msg16[1] << 8;
@@ -189,10 +188,9 @@ static cpu_next_t unconvertible(W16Host *host, uint32_t message16)
  * USER32's broadcast; to a window, the message converted and its answer back.
  * A post's parameters must not point: what a pointer names would be gone.
  */
-static cpu_next_t send_or_post(W16Host *host, GuestRegs *regs, bool post)
+cpu_next_t w16_send(W16Host *host, GuestRegs *regs, const W16Message *message, bool post)
 {
-    const W16Message message16 = {w16_arg16(host, regs, 8), w16_arg16(host, regs, 6),
-                                  w16_arg16(host, regs, 4), w16_arg32(host, regs, 0)};
+    const W16Message message16 = *message;
     W16Converted converted;
 
     if (message16.hwnd == BROADCAST16) {
@@ -224,6 +222,14 @@ static cpu_next_t send_or_post(W16Host *host, GuestRegs *regs, bool post)
     }
 
     return CpuGoOn;
+}
+
+static cpu_next_t send_or_post(W16Host *host, GuestRegs *regs, bool post)
+{
+    const W16Message message16 = {w16_arg16(host, regs, 8), w16_arg16(host, regs, 6),
+                                  w16_arg16(host, regs, 4), w16_arg32(host, regs, 0)};
+
+    return w16_send(host, regs, &message16, post);
 }
 
 cpu_next_t u16_SendMessage(W16Host *host, GuestRegs *regs)

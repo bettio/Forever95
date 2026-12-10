@@ -105,20 +105,25 @@ static HICON from_module(W16Host *host, uint16_t instance, uint32_t name_far, bo
     return icon;
 }
 
+HICON w16_load_icon(W16Host *host, uint16_t instance, uint32_t name_far, bool cursor)
+{
+    if (instance != 0) {
+        return from_module(host, instance, name_far, cursor);
+    }
+    if ((name_far >> 16) == 0) {
+        const char *number = (const char *) (uintptr_t) name_far;
+
+        return cursor ? LoadCursorA(NULL, number) : LoadIconA(NULL, number);
+    }
+
+    return NULL;
+}
+
 /* LoadIcon and LoadCursor (hInstance, lpName). */
 static cpu_next_t load(W16Host *host, GuestRegs *regs, bool cursor)
 {
-    uint16_t instance = w16_arg16(host, regs, 4);
-    uint32_t name = w16_arg32(host, regs, 0);
-    HICON icon = NULL;
+    HICON icon = w16_load_icon(host, w16_arg16(host, regs, 4), w16_arg32(host, regs, 0), cursor);
 
-    if (instance != 0) {
-        icon = from_module(host, instance, name, cursor);
-    } else if ((name >> 16) == 0) {
-        const char *number = (const char *) (uintptr_t) name;
-
-        icon = cursor ? LoadCursorA(NULL, number) : LoadIconA(NULL, number);
-    }
     w16_set_ax(regs, w16_object16(host, W16HandleIcon, (uint32_t) (uintptr_t) icon));
 
     return CpuGoOn;

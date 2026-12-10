@@ -1,0 +1,323 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * USER's dialogs (ADR-283), in W16HOST's own Win32 calls. A dialog from a
+ * module's resources is its 16-bit template rewritten as Win32's and made
+ * by USER32's indirect calls, its procedure a thunk answering in AX alone.
+ * Until its WM_INITDIALOG, a procedure of the host's own stands in front of
+ * that thunk, passing every message on: at WM_INITDIALOG it sets the icons
+ * of the template's SS_ICON statics from the module, since USER32 finds
+ * icons in PE resources only, and hands the dialog to the thunk. A dialog
+ * has the 4.0 look every program's has (PROVISIONAL: Windows 95 gives a
+ * 3.10 program's its bold font and old frame; queued).
+ */
+
+#include "w16_template.h"
+#include "w16_win32.h"
+
+#include "dos_calls.h"
+
+#define RT_DIALOG16 5U
+/* The largest Win32 template made from a 16-bit one (PROVISIONAL). */
+#define DIALOG_TEMPLATE_MAX 16384U
+
+/* A dialog being made, until its WM_INITDIALOG; dialogs made inside one's nest. */
+typedef struct DialogStart
+{
+    W16Host *host;
+    uint16_t instance;
+    W16DialogFound found;
+    DLGPROC proc;
+    struct DialogStart *outer;
+} DialogStart;
+
+static DialogStart *starting;
+
+static BOOL WINAPI start_dialog(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    DialogStart *start = starting;
+
+    if (start == NULL) {
+        return FALSE;
+    }
+    if (message == WM_INITDIALOG) {
+        starting = start->outer;
+        for (uint32_t index = 0; index < start->found.icon_count; index++) {
+            HICON icon =
+                w16_load_icon(start->host, start->instance, start->found.icons[index].icon, false);
+
+            if (icon != NULL) {
+                (void) SendDlgItemMessageA(dialog, start->found.icons[index].item, STM_SETICON,
+                                           (WPARAM) icon, 0);
+            }
+        }
+        (void) SetWindowLongA(dialog, DWL_DLGPROC, (LONG) (uintptr_t) start->proc);
+    }
+
+    return start->proc(dialog, message, wparam, lparam);
+}
+
+/*
+ * The dialog the DIALOG resource @p name_far of @p instance names, with the
+ * 16-bit procedure @p proc16: made, or run to its end with @p modal.
+ */
+static int32_t make_dialog(W16Host *host, uint16_t instance, uint32_t name_far, HWND parent,
+                           uint32_t proc16, LPARAM param, bool modal)
+{
+    static uint8_t rewritten[DIALOG_TEMPLATE_MAX];
+    uint32_t length = 0;
+    const uint8_t *template16 =
+        w16_resource_bytes(host, instance, RT_DIALOG16, name_far, &length, NULL);
+    DialogStart start = {host, instance, {{{0, 0}}, 0}, NULL, starting};
+    uint16_t outer_instance = host->creating_instance;
+    int32_t answer;
+
+    if (template16 == NULL ||
+        w16_dialog_template(template16, length, rewritten, sizeof(rewritten), &start.found) == 0) {
+        return modal ? -1 : 0;
+    }
+    start.proc = (DLGPROC) (uintptr_t) w16_proc32(host, proc16, W16ProcDialog);
+    if (start.proc == NULL) {
+        return modal ? -1 : 0;
+    }
+    starting = &start;
+    host->creating_instance = instance != 0 ? instance : host->task.hinstance;
+    answer = modal ? DialogBoxIndirectParamA(GetModuleHandleA(NULL), rewritten, parent,
+                                             start_dialog, param)
+                   : (int32_t) (uintptr_t) CreateDialogIndirectParamA(
+                         GetModuleHandleA(NULL), rewritten, parent, start_dialog, param);
+    host->creating_instance = outer_instance;
+    starting = start.outer;
+
+    return answer;
+}
+
+/*
+ * CreateDialog and CreateDialogParam (hInstance, lpTemplateName, hWndParent,
+ * lpDialogFunc[, dwInitParam]); DialogBox and DialogBoxParam likewise.
+ * @p at is where hInstance lies among the arguments.
+ */
+static cpu_next_t dialog(W16Host *host, GuestRegs *regs, uint32_t at, bool param, bool modal)
+{
+    uint32_t base = param ? 4U : 0U;
+    int32_t answer = make_dialog(host, w16_arg16(host, regs, at), w16_arg32(host, regs, base + 6U),
+                                 w16_hwnd_arg(host, regs, base + 4U), w16_arg32(host, regs, base),
+                                 param ? (LPARAM) w16_arg32(host, regs, 0) : 0, modal);
+
+    w16_set_ax(regs, modal ? (uint16_t) answer : w16_window16(host, (uint32_t) answer));
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_CreateDialog(W16Host *host, GuestRegs *regs)
+{
+    return dialog(host, regs, 10, false, false);
+}
+
+cpu_next_t u16_CreateDialogParam(W16Host *host, GuestRegs *regs)
+{
+    return dialog(host, regs, 14, true, false);
+}
+
+cpu_next_t u16_DialogBox(W16Host *host, GuestRegs *regs)
+{
+    return dialog(host, regs, 10, false, true);
+}
+
+cpu_next_t u16_DialogBoxParam(W16Host *host, GuestRegs *regs)
+{
+    return dialog(host, regs, 14, true, true);
+}
+
+/* EndDialog(hDlg, nResult). */
+cpu_next_t u16_EndDialog(W16Host *host, GuestRegs *regs)
+{
+    (void) EndDialog(w16_hwnd_arg(host, regs, 2), (int16_t) w16_arg16(host, regs, 0));
+
+    return CpuGoOn;
+}
+
+/* IsDialogMessage(hDlg, lpMsg): MSG16 given to USER32 as MSG. */
+cpu_next_t u16_IsDialogMessage(W16Host *host, GuestRegs *regs)
+{
+    MSG msg;
+
+    w16_set_ax(regs, w16_read_msg(host, w16_arg32(host, regs, 0), &msg) &&
+                             IsDialogMessageA(w16_hwnd_arg(host, regs, 4), &msg)
+                         ? 1U
+                         : 0U);
+
+    return CpuGoOn;
+}
+
+static HWND item_of(W16Host *host, GuestRegs *regs, uint32_t at)
+{
+    return GetDlgItem(w16_hwnd_arg(host, regs, at + 2U), (int16_t) w16_arg16(host, regs, at));
+}
+
+/* GetDlgItem(hDlg, nIDDlgItem). */
+cpu_next_t u16_GetDlgItem(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, w16_window16(host, (uint32_t) (uintptr_t) item_of(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* SendDlgItemMessage(hDlg, nIDDlgItem, uMsg, wParam, lParam): SendMessage's to the item. */
+cpu_next_t u16_SendDlgItemMessage(W16Host *host, GuestRegs *regs)
+{
+    const W16Message message16 = {w16_window16(host, (uint32_t) (uintptr_t) item_of(host, regs, 8)),
+                                  w16_arg16(host, regs, 6), w16_arg16(host, regs, 4),
+                                  w16_arg32(host, regs, 0)};
+
+    return w16_send(host, regs, &message16, false);
+}
+
+/* SetDlgItemText(hDlg, nIDDlgItem, lpString). */
+cpu_next_t u16_SetDlgItemText(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    uint32_t length = 0;
+    const char *text =
+        far != 0 ? cpu_string_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, &length)
+                 : NULL;
+
+    (void) SetDlgItemTextA(w16_hwnd_arg(host, regs, 6), (int16_t) w16_arg16(host, regs, 4), text);
+
+    return CpuGoOn;
+}
+
+/* GetDlgItemText(hDlg, nIDDlgItem, lpString, nMaxCount): the text and its length. */
+cpu_next_t u16_GetDlgItemText(W16Host *host, GuestRegs *regs)
+{
+    int size = (int16_t) w16_arg16(host, regs, 0);
+    uint32_t far = w16_arg32(host, regs, 2);
+    char *out = size > 0 ? cpu_host_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK,
+                                       (uint32_t) size, true)
+                         : NULL;
+
+    w16_set_ax(regs, out != NULL
+                         ? (uint16_t) GetDlgItemTextA(w16_hwnd_arg(host, regs, 8),
+                                                      (int16_t) w16_arg16(host, regs, 6), out, size)
+                         : 0U);
+
+    return CpuGoOn;
+}
+
+/* SetDlgItemInt(hDlg, nIDDlgItem, uValue, bSigned): a word, signed when it says so. */
+cpu_next_t u16_SetDlgItemInt(W16Host *host, GuestRegs *regs)
+{
+    bool is_signed = w16_arg16(host, regs, 0) != 0;
+    uint32_t value = w16_arg16(host, regs, 2);
+
+    (void) SetDlgItemInt(w16_hwnd_arg(host, regs, 6), (int16_t) w16_arg16(host, regs, 4),
+                         is_signed ? (UINT) (int32_t) (int16_t) value : value, is_signed);
+
+    return CpuGoOn;
+}
+
+/*
+ * GetDlgItemInt(hDlg, nIDDlgItem, lpTranslated, bSigned): a word; a number
+ * past one is not translated and answers 0 (PROVISIONAL: Windows 3.1's
+ * rule, unmeasured on Windows 95).
+ */
+cpu_next_t u16_GetDlgItemInt(W16Host *host, GuestRegs *regs)
+{
+    bool is_signed = w16_arg16(host, regs, 0) != 0;
+    uint32_t far = w16_arg32(host, regs, 2);
+    BOOL translated = FALSE;
+    UINT value = GetDlgItemInt(w16_hwnd_arg(host, regs, 8), (int16_t) w16_arg16(host, regs, 6),
+                               &translated, is_signed);
+    int32_t number = (int32_t) value;
+
+    if (translated && (is_signed ? number < -32768 || number > 32767 : value > 0xFFFFU)) {
+        translated = FALSE;
+        value = 0;
+    }
+    if (far != 0) {
+        uint8_t flag[2] = {translated ? 1U : 0U, 0};
+
+        (void) cpu_write(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, flag,
+                         sizeof(flag));
+    }
+    w16_set_ax(regs, translated ? (uint16_t) value : 0U);
+
+    return CpuGoOn;
+}
+
+/* CheckDlgButton(hDlg, nIDButton, uCheck). */
+cpu_next_t u16_CheckDlgButton(W16Host *host, GuestRegs *regs)
+{
+    (void) CheckDlgButton(w16_hwnd_arg(host, regs, 4), (int16_t) w16_arg16(host, regs, 2),
+                          w16_arg16(host, regs, 0));
+
+    return CpuGoOn;
+}
+
+/* IsDlgButtonChecked(hDlg, nIDButton). */
+cpu_next_t u16_IsDlgButtonChecked(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, (uint16_t) IsDlgButtonChecked(w16_hwnd_arg(host, regs, 2),
+                                                   (int16_t) w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* CheckRadioButton(hDlg, nIDFirstButton, nIDLastButton, nIDCheckButton). */
+cpu_next_t u16_CheckRadioButton(W16Host *host, GuestRegs *regs)
+{
+    (void) CheckRadioButton(w16_hwnd_arg(host, regs, 6), (int16_t) w16_arg16(host, regs, 4),
+                            (int16_t) w16_arg16(host, regs, 2), (int16_t) w16_arg16(host, regs, 0));
+
+    return CpuGoOn;
+}
+
+/* GetDialogBaseUnits(): the system font's, width in AX and height in DX. */
+cpu_next_t u16_GetDialogBaseUnits(W16Host *host, GuestRegs *regs)
+{
+    (void) host;
+    w16_set_dx_ax(regs, (uint32_t) GetDialogBaseUnits());
+
+    return CpuGoOn;
+}
+
+/* MapDialogRect(hDlg, lpRect): a RECT16 of dialog units in pixels. */
+cpu_next_t u16_MapDialogRect(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    RECT rect;
+
+    if (w16_read_rect(host, far, &rect) && MapDialogRect(w16_hwnd_arg(host, regs, 4), &rect)) {
+        w16_write_rect(host, far, &rect);
+    }
+
+    return CpuGoOn;
+}
+
+/* GetNextDlgTabItem and GetNextDlgGroupItem (hDlg, hCtl, bPrevious). */
+static cpu_next_t next_item(W16Host *host, GuestRegs *regs, bool group)
+{
+    HWND dialog = w16_hwnd_arg(host, regs, 4);
+    HWND control = w16_hwnd_arg(host, regs, 2);
+    BOOL previous = w16_arg16(host, regs, 0);
+    HWND next = group ? GetNextDlgGroupItem(dialog, control, previous)
+                      : GetNextDlgTabItem(dialog, control, previous);
+
+    w16_set_ax(regs, w16_window16(host, (uint32_t) (uintptr_t) next));
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_GetNextDlgTabItem(W16Host *host, GuestRegs *regs)
+{
+    return next_item(host, regs, false);
+}
+
+cpu_next_t u16_GetNextDlgGroupItem(W16Host *host, GuestRegs *regs)
+{
+    return next_item(host, regs, true);
+}

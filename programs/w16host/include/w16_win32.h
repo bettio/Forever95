@@ -30,4 +30,20 @@ void w16_write_rect(W16Host *host, uint32_t far, const RECT *rect);
 /* The menu the MENU resource @p name_far of the module @p instance names, made; NULL for none. */
 HMENU w16_load_menu(W16Host *host, uint16_t instance, uint32_t name_far);
 
+/*
+ * The icon or cursor a resource of the module @p instance names, made once;
+ * with no instance an IDI_ or IDC_ number, the system's own (icon16.c).
+ */
+HICON w16_load_icon(W16Host *host, uint16_t instance, uint32_t name_far, bool cursor);
+
+/* MSG16 at @p far as MSG; false when its message cannot be converted (message16.c). */
+bool w16_read_msg(W16Host *host, uint32_t far, MSG *msg);
+
+/*
+ * A message 16-bit code sends or posts, converted, its answer in DX:AX:
+ * HWND_BROADCAST's to USER32's own; one that cannot be converted, or a post
+ * whose parameters point, ends the task naming it (message16.c).
+ */
+cpu_next_t w16_send(W16Host *host, GuestRegs *regs, const W16Message *message, bool post);
+
 #endif /* _W16HOST_W16_WIN32_H_ */

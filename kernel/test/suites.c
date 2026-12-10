@@ -320,6 +320,7 @@
 #define VM86_FLAGS_SUITE "vm86.flags"
 #define GUI_FOREIGN_NE_SUITE "gui.foreign_ne"
 #define GUI_W16_RUN_SUITE "gui.w16_run"
+#define GUI_W16_WATCH_SUITE "gui.w16_watch"
 #define K32_DISK_PROGRAMS_SUITE "k32.disk_programs"
 #define FS_UNMOUNTED_SUITE "fs.unmounted"
 #define FS_REMOUNT_SUITE "fs.remount"
@@ -4269,6 +4270,22 @@ static void run_w16_run_suite(const SuiteContext *context)
         {"w16_started", APP_W16_RUN_STARTED},
         {"w16_ended", APP_W16_RUN_ENDED},
         {"w16_code", APP_W16_RUN_CODE},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+}
+
+/* ADR-283: a 16-bit installer from C: watched to its box, which is answered, and its end. */
+static void run_w16_watch_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"w16_watch_started", APP_W16_WATCH_STARTED},
+        {"w16_watch_dialog", APP_W16_WATCH_DIALOG},
+        {"w16_watch_progress", APP_W16_WATCH_PROGRESS},
+        {"w16_watch_unpacked", APP_W16_WATCH_UNPACKED},
+        {"w16_watch_box", APP_W16_WATCH_BOX},
+        {"w16_watch_answered", APP_W16_WATCH_ANSWERED},
+        {"w16_watch_ended", APP_W16_WATCH_ENDED},
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
@@ -12054,6 +12071,8 @@ void suites_run(const char *name, const SuiteContext *context)
 #ifdef CONFIG_GUI
     } else if (strcmp(name, GUI_W16_RUN_SUITE) == 0) {
         run_w16_run_suite(context);
+    } else if (strcmp(name, GUI_W16_WATCH_SUITE) == 0) {
+        run_w16_watch_suite(context);
 #endif
     } else if (strcmp(name, K32_DISK_PROGRAMS_SUITE) == 0) {
         run_disk_programs_suite(context);

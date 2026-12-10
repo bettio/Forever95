@@ -2705,6 +2705,15 @@
 #define APP_W16_RUN_ENDED 0x0002
 #define APP_W16_RUN_CODE 0x0004
 
+/* gui.w16_watch: an installer from C: watched to its box and its end (ADR-283). */
+#define APP_W16_WATCH_STARTED 0x0001
+#define APP_W16_WATCH_DIALOG 0x0002
+#define APP_W16_WATCH_PROGRESS 0x0004
+#define APP_W16_WATCH_UNPACKED 0x0008
+#define APP_W16_WATCH_BOX 0x0010
+#define APP_W16_WATCH_ANSWERED 0x0020
+#define APP_W16_WATCH_ENDED 0x0040
+
 /* k32.dos_dirs: DIRS.COM's bits, DOS's directories, searches and clock from V86 (ADR-277). */
 #define APP_DOS_DIRS_DIRECTORY 0x0001
 #define APP_DOS_DIRS_RELATIVE 0x0002

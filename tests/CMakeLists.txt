@@ -20211,6 +20211,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(
                 NAME W16RES SOURCES res.c res.rc res.icon res.cursor res.bitmap
                 OUT_VARIABLE w16_res_program)
+            forever95_build_ne_fixture(
+                NAME W16DLG SOURCES dlg.c dlgjunk.asm dlg.rc res.icon OUT_VARIABLE w16_dlg_program)
             forever95_build_ne_fixture(NAME W16FMT SOURCES format.c OUT_VARIABLE w16_fmt_program)
             forever95_build_ne_fixture(NAME W16FATAL SOURCES fatal.c OUT_VARIABLE w16_fatal_program)
             forever95_build_ne_fixture(NAME W16FILE SOURCES files16.c OUT_VARIABLE w16_file_program)
@@ -20260,6 +20262,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 DEF kernel32_w16_run.def
                 PROFILE minimal
                 OUT_VARIABLE FOREVER95_APP_W16_RUN_FIXTURE)
+            forever95_build_pe_fixture(
+                NAME app_w16_watch
+                SOURCE app_w16_watch.c
+                DEF kernel32_w16_watch.def
+                LIBRARIES user32_w16_watch.def
+                PROFILE minimal
+                OUT_VARIABLE FOREVER95_APP_W16_WATCH_FIXTURE)
 
             # W1's Q101EXEC from C:\W16: WinExec of a 16-bit child, its path and
             # its usage over its life, of a 32-bit child, and its errors.
@@ -20551,22 +20560,32 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "CPU_EXCEPTION:"
                     "USER_EXCEPTION:")
 
-            # ADR-278, M1: Acrobat Reader 3.01's installer, its 16-bit SETUP.EXE
-            # with _SETUP.DLL and its script from C:\\SETUP (local: the files the
-            # survey carved from acrobat3.exe, pinned), runs its whole start, its
-            # icons and cursors loaded, and stops at its status dialog, naming it.
+            # ADR-278, ADR-283, M1: Acrobat Reader 3.01's installer, its 16-bit
+            # SETUP.EXE with _SETUP.DLL and its script from C:\\SETUP (local: the
+            # files the survey carved from acrobat3.exe, pinned), watched: its
+            # status dialog and progress bar (control 7301), the engine it
+            # unpacks to C:\\WINDOWS\\TEMP, equal to the survey's copy, and,
+            # since our kernel refuses the engine (VERSION.DLL and the rest are
+            # G5's), its own box (120 bytes, their sum 10935), which the watcher
+            # answers; then its end.
             set(acro_carve "${CMAKE_SOURCE_DIR}/local/w16/acro3/carve")
             set(acro_setup_sha256 "8b40dd7bb91ca280e90f9097697b0f93c4c1b732caeec9bb10e7d3a888a3d876")
             set(acro_setup_dll_sha256 "4a727815c5e1a2089782775e3c4e3ae54c5723c2a449326509ec839cfc2b7367")
-            if(EXISTS "${acro_carve}/setup.exe" AND EXISTS "${acro_carve}/_setup.dll")
+            set(acro_engine "${CMAKE_SOURCE_DIR}/local/w16/acro3/inst32i/_INS0432._MP")
+            set(acro_engine_sha256 "9ff22ae7fea54e0e7de343f2bff19be929dba14d6db6d25016d50796774167fe")
+            if(EXISTS "${acro_carve}/setup.exe" AND EXISTS "${acro_carve}/_setup.dll" AND
+               EXISTS "${acro_engine}")
                 file(SHA256 "${acro_carve}/setup.exe" setup_sha256)
                 file(SHA256 "${acro_carve}/_setup.dll" setup_dll_sha256)
+                file(SHA256 "${acro_engine}" engine_sha256)
             endif()
             if(setup_sha256 STREQUAL acro_setup_sha256 AND
-               setup_dll_sha256 STREQUAL acro_setup_dll_sha256)
+               setup_dll_sha256 STREQUAL acro_setup_dll_sha256 AND
+               engine_sha256 STREQUAL acro_engine_sha256)
                 set(setup_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/w16_setup.txt")
-                set(setup_entries "dir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\W16HOST.EXE ${FOREVER95_W16HOST_PROGRAM}\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\ndir SETUP\n")
-                set(setup_files "${FOREVER95_W16HOST_PROGRAM}" "${FOREVER95_DOSHOST_PROGRAM}")
+                set(setup_entries "dir WINDOWS\ndir WINDOWS\\SYSTEM\ndir WINDOWS\\TEMP\nfile WINDOWS\\SYSTEM\\W16HOST.EXE ${FOREVER95_W16HOST_PROGRAM}\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\ndir EXPECT\nfile EXPECT\\ENGINE.BIN ${acro_engine}\ndir SETUP\n")
+                set(setup_files "${FOREVER95_W16HOST_PROGRAM}" "${FOREVER95_DOSHOST_PROGRAM}"
+                                "${acro_engine}")
                 foreach(name setup.exe _setup.dll setup.ins setup.pkg _setup.lib _inst32i.ex_
                         _isdel.exe)
                     string(TOUPPER "${name}" upper)
@@ -20581,8 +20600,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     OUT_VARIABLE w16_setup_disk)
                 forever95_add_qemu_test(
                     NAME gui.w16_setup
-                    SUITE gui.w16_run
-                    APP "${FOREVER95_APP_W16_RUN_FIXTURE}"
+                    SUITE gui.w16_watch
+                    APP "${FOREVER95_APP_W16_WATCH_FIXTURE}"
                     SYSTEM c_drive
                     LIBRARIES "${w16_setup_disk}"
                     INPUT "${CMAKE_CURRENT_SOURCE_DIR}/w16/run/setup.txt"
@@ -20590,15 +20609,19 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     EXPECT
                         "CHECK: volume_offered PASS"
                         "LOADED: C:\\SETUP\\SETUP.EXE"
-                        "DLL_STUB: USER!CREATEDIALOGPARAM"
-                        "CHECK: w16_started PASS"
-                        "CHECK: w16_ended PASS"
-                        "CHECK: w16_code PASS"
+                        "CHECK: w16_watch_started PASS"
+                        "CHECK: w16_watch_dialog PASS"
+                        "CHECK: w16_watch_progress PASS"
+                        "CHECK: w16_watch_unpacked PASS"
+                        "CHECK: w16_watch_box PASS"
+                        "CHECK: w16_watch_answered PASS"
+                        "CHECK: w16_watch_ended PASS"
                         "CHECK: space_destroyed PASS"
                         "CHECK: volumes_released PASS"
                         "TEST_RESULT: PASS"
                     REJECT
                         "DLL_STUB: KERNEL!"
+                        "DLL_STUB: USER!"
                         "DLL_STUB: DOS!"
                         "DLL_STUB: GDI!"
                         "DLL_STUB: KEYBOARD!"
@@ -20812,6 +20835,32 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16RES.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 16"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # W1's Q101DLG: a 16-bit dialog from its template, the messages it
+            # and a custom control get as it is made, its controls, Tab, an
+            # SS_ICON's icon from the program, the items' calls, DWL_DLGPROC,
+            # an answer with junk in DX not taken as handled, a modal result.
+            # Windows 95 gives a 3.10 program's dialog a bold font and 7x13
+            # units, where W1 measured its places, and keeps WS_BORDER on its
+            # custom control and list box (50810000, 50800001); ours are the
+            # 4.0 look's, whose dialogs make every border a client edge.
+            forever95_add_runtime_test(
+                NAME run.w16_dialog
+                APP "${w16_dlg_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16DLG.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

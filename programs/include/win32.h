@@ -787,6 +787,17 @@ __declspec(dllimport) int WINAPI lstrlenA(const char *lpString);
 
 typedef BOOL(WINAPI *DLGPROC)(HWND, UINT, WPARAM, LPARAM);
 
+#define DWL_DLGPROC 4
+#define STM_SETICON 0x0170U
+
+__declspec(dllimport) BOOL WINAPI IsDialogMessageA(HWND hDlg, MSG *lpMsg);
+__declspec(dllimport) LONG WINAPI GetDialogBaseUnits(void);
+__declspec(dllimport) BOOL WINAPI MapDialogRect(HWND hDlg, RECT *lpRect);
+__declspec(dllimport) BOOL WINAPI CheckRadioButton(HWND hDlg, int nIDFirstButton, int nIDLastButton,
+                                                   int nIDCheckButton);
+__declspec(dllimport) HWND WINAPI GetNextDlgTabItem(HWND hDlg, HWND hCtl, BOOL bPrevious);
+__declspec(dllimport) HWND WINAPI GetNextDlgGroupItem(HWND hDlg, HWND hCtl, BOOL bPrevious);
+
 __declspec(dllimport) BOOL WINAPI MoveWindow(HWND hWnd, int X, int Y, int nWidth, int nHeight,
                                              BOOL bRepaint);
 __declspec(dllimport) HWND WINAPI SetFocus(HWND hWnd);
