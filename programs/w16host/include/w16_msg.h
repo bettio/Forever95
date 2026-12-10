@@ -74,7 +74,9 @@ typedef enum
     W16CopyCalcSize,
     W16CopyWindowPos,
     W16CopyText,
-    W16CopyMeasure
+    W16CopyMeasure,
+    /* A word array a control wrote: size of them, widened into the copy. */
+    W16CopyShorts
 } w16_copy_t;
 
 /* A 16-bit structure's 32-bit copy: the largest, NCCALCSIZE_PARAMS and its WINDOWPOS. */

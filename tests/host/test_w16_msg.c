@@ -87,8 +87,29 @@ static bool find_window(void *context, uint16_t low, uint32_t *hwnd_out)
     return false;
 }
 
+/* The controls the tests' windows are, by their low words. */
+static w16_control_t control_of(void *context, uint32_t hwnd)
+{
+    (void) context;
+    switch (hwnd & 0xFFFFU) {
+    case 0x0401:
+        return W16ControlListBox;
+    case 0x0402:
+        return W16ControlListBoxData;
+    case 0x0403:
+        return W16ControlEdit;
+    case 0x0404:
+        return W16ControlStatic;
+    case 0x0405:
+        return W16ControlButton;
+    default:
+        return W16ControlNone;
+    }
+}
+
 static const W16Os os = {.is_window = is_window,
                          .find_window = find_window,
+                         .control_of = control_of,
                          .flat_read = flat_read,
                          .flat_write = flat_write,
                          .flat_address = flat_address};
@@ -486,6 +507,82 @@ static void test_texts(void)
     }
 }
 
+/*
+ * Controls' messages by their windows' classes: Win16's WM_USER+n as each
+ * class's Win32 number; a list's text by its flat address, a list of data's
+ * item as it is; EM_SETSEL's pair unpacked; a handle of the edit's own heap
+ * not built; a program's own WM_USER+n, or one to a window of no control's
+ * class, left alone; an icon answered as 16-bit code holds it; selected
+ * items copied back as words. Back to a 16-bit procedure: Win16's number,
+ * a text below its stack, and WM_COMMAND to a button itself.
+ */
+static void test_controls(void)
+{
+    static const char sent[] = "From32";
+    W16Converted converted;
+    w16_message_t how;
+    W16Message message;
+    uint32_t text;
+    uint32_t items;
+
+    start();
+    (void) cpu_write(&vm, stack, 0x0100, "Item", 5);
+    text = (uint32_t) stack << 16 | 0x0100;
+    message = to32(0x0401, 0x0401, 0, text, &how);
+    host_expect_u32("LB_ADDSTRING as Win32's", message.message, 0x0180);
+    {
+        const char *where = (const char *) flat_pointer(message.lparam);
+
+        host_expect("its text where it lies",
+                    how == W16MessageConverted && where != NULL && strcmp(where, "Item") == 0);
+    }
+    message = to32(0x0402, 0x0401, 0, 0x12345678, &how);
+    host_expect_u32("a list of data's item as it is", message.lparam, 0x12345678);
+    message = to32(0x0403, 0x0401, 0, 0xFFFF0002, &how);
+    host_expect_u32("EM_SETSEL as Win32's", message.message, 0x00B1);
+    host_expect_u32("its start", message.wparam, 2);
+    host_expect_u32("its end, -1 widened", message.lparam, 0xFFFFFFFF);
+    (void) to32(0x0403, 0x040D, 0, 0, &how);
+    host_expect("EM_GETHANDLE is not built", how == W16MessageUnbuilt);
+    message = to32(0x0403, 0x0430, 7, 9, &how);
+    host_expect_u32("a program's own WM_USER+n", message.message, 0x0430);
+    message = to32(0x0286, 0x0401, 0, text, &how);
+    host_expect_u32("WM_USER+1 to a window of no control's class", message.message, 0x0401);
+
+    {
+        const W16Message in = {0x0404, 0x0401, 0, 0};
+
+        memset(&converted, 0, sizeof(converted));
+        host_expect("STM_GETICON converted",
+                    w16_message_to32(&host, &in, &converted) == W16MessageConverted);
+        host_expect_u32("STM_GETICON as Win32's", converted.message.message, 0x0171);
+        host_expect_u32("its icon answered as 16-bit code holds it",
+                        w16_answer_to16(&host, &in, 0x00050123, &converted), 0x0123);
+    }
+    items = (uint32_t) stack << 16 | 0x0200;
+    {
+        const W16Message in = {0x0401, 0x0412, 3, items};
+
+        memset(&converted, 0, sizeof(converted));
+        host_expect("LB_GETSELITEMS converted",
+                    w16_message_to32(&host, &in, &converted) == W16MessageConverted &&
+                        converted.message.message == 0x0191);
+        put_long(converted.buffer, 0, 5);
+        put_long(converted.buffer, 4, 7);
+        put_long(converted.buffer, 8, 9);
+        host_expect_u32("its count answered", w16_answer_to16(&host, &in, 3, &converted), 3);
+        host_expect("the items copied back as words",
+                    word_at(items, 0) == 5 && word_at(items, 2) == 7 && word_at(items, 4) == 9);
+    }
+
+    message = to16(0x00030401, 0x0180, 0, flat_address(NULL, sent), &how);
+    host_expect_u32("LB_ADDSTRING to a 16-bit procedure", message.message, 0x0401);
+    host_expect("its text below the stack", text_is(message.lparam, "From32"));
+    message = to16(0x00030405, 0x0111, 0x00010007, 0x00030406, &how);
+    host_expect_u32("WM_COMMAND to a button stays itself", message.message, 0x0111);
+    host_expect_u32("and is packed as Win16's", message.lparam, 0x00010406);
+}
+
 void test_w16_msg(void)
 {
     test_packed();
@@ -495,4 +592,5 @@ void test_w16_msg(void)
     test_create();
     test_placement();
     test_texts();
+    test_controls();
 }

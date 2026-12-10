@@ -63,6 +63,21 @@ typedef enum
 
 typedef struct W16Host W16Host;
 
+/* What kind of control a window is, by its class, for the numbers of its messages. */
+typedef enum
+{
+    W16ControlNone,
+    W16ControlButton,
+    W16ControlEdit,
+    W16ControlListBox,
+    /* A list or combo box whose items are data: owner-drawn, with no HASSTRINGS style. */
+    W16ControlListBoxData,
+    W16ControlComboBox,
+    W16ControlComboBoxData,
+    W16ControlStatic,
+    W16ControlKinds
+} w16_control_t;
+
 /* The procedure instances MakeProcInstance makes, eight bytes each, in one code block. */
 #define W16_THUNKS 256U
 
@@ -178,6 +193,8 @@ typedef struct
     /* Whether a window lives; and the window of any process whose low word is @p low. */
     bool (*is_window)(void *context, uint32_t hwnd);
     bool (*find_window)(void *context, uint16_t low, uint32_t *hwnd_out);
+    /* The control a window is; W16ControlNone for any other. */
+    w16_control_t (*control_of)(void *context, uint32_t hwnd);
     /* The 32-bit thunk of 16-bit procedure @p slot; and the slot a 32-bit address is a thunk of. */
     uint32_t (*proc32)(void *context, uint32_t slot);
     bool (*proc32_slot)(void *context, uint32_t address, uint32_t *slot_out);

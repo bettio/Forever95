@@ -86,6 +86,46 @@
 #define WM_NCCALCSIZE 0x0083U
 
 /* WM_PARENTNOTIFY's events that name a child, as against a press's point. */
+#define WM_USER 0x0400U
+#define EM_GETSEL 0x00B0U
+#define EM_GETRECT 0x00B2U
+#define EM_SETRECT 0x00B3U
+#define EM_SETRECTNP 0x00B4U
+#define EM_LINESCROLL 0x00B6U
+#define EM_SETHANDLE 0x00BCU
+#define EM_GETHANDLE 0x00BDU
+#define EM_SETSEL 0x00B1U
+#define EM_REPLACESEL 0x00C2U
+#define EM_GETLINE 0x00C4U
+#define EM_SETTABSTOPS 0x00CBU
+#define EM_SETWORDBREAKPROC 0x00D0U
+#define EM_GETWORDBREAKPROC 0x00D1U
+#define EM_GETPASSWORDCHAR 0x00D2U
+#define BM_GETCHECK 0x00F0U
+#define BM_SETSTYLE 0x00F4U
+#define CB_GETEDITSEL 0x0140U
+#define CB_ADDSTRING 0x0143U
+#define CB_DIR 0x0145U
+#define CB_GETLBTEXT 0x0148U
+#define CB_INSERTSTRING 0x014AU
+#define CB_FINDSTRING 0x014CU
+#define CB_SELECTSTRING 0x014DU
+#define CB_GETDROPPEDCONTROLRECT 0x0152U
+#define CB_FINDSTRINGEXACT 0x0158U
+#define STM_SETICON 0x0170U
+#define STM_GETICON 0x0171U
+#define LB_ADDSTRING 0x0180U
+#define LB_INSERTSTRING 0x0181U
+#define LB_GETTEXT 0x0189U
+#define LB_SELECTSTRING 0x018CU
+#define LB_DIR 0x018DU
+#define LB_FINDSTRING 0x018FU
+#define LB_GETSELITEMS 0x0191U
+#define LB_SETTABSTOPS 0x0192U
+#define LB_ADDFILE 0x0196U
+#define LB_GETITEMRECT 0x0198U
+#define LB_FINDSTRINGEXACT 0x01A2U
+
 #define PARENT_CREATE WM_CREATE
 #define PARENT_DESTROY 0x0002U
 
@@ -485,6 +525,235 @@ static bool owner_to16(W16Host *host, uint32_t message, uint32_t flat, GuestRegs
     return below_stack(host, stack, out, size16, far_out);
 }
 
+/*
+ * Win16's control messages are WM_USER+n; Win32 gives each class a range
+ * of its own, in the same order (Wine maps them so too). A number past a
+ * class's range is the program's own message and passes as it is.
+ */
+typedef struct
+{
+    uint32_t first16;
+    uint32_t first32;
+    uint32_t count;
+} ControlRange;
+
+static const ControlRange control_ranges[W16ControlKinds] = {
+    [W16ControlButton] = {WM_USER, BM_GETCHECK, 5},
+    [W16ControlEdit] = {WM_USER, EM_GETSEL, 0x23},
+    [W16ControlListBox] = {WM_USER + 1U, LB_ADDSTRING, 0x23},
+    [W16ControlListBoxData] = {WM_USER + 1U, LB_ADDSTRING, 0x23},
+    [W16ControlComboBox] = {WM_USER, CB_GETEDITSEL, 0x19},
+    [W16ControlComboBoxData] = {WM_USER, CB_GETEDITSEL, 0x19},
+    [W16ControlStatic] = {WM_USER, STM_SETICON, 2},
+};
+
+/* The longest word array a control message's copy holds. */
+#define CONTROL_SHORTS (W16_CONVERTED_BYTES / 4U)
+/* The last of Win16's control messages, WM_USER+n: LB_FINDSTRINGEXACT's. */
+#define CONTROL_LAST16 0x23U
+
+/* A Win32 number some control's range holds, so asking the window's class is worth it. */
+static bool in_control_range(uint32_t message)
+{
+    for (uint32_t control = W16ControlButton; control < W16ControlKinds; control++) {
+        if (message >= control_ranges[control].first32 &&
+            message - control_ranges[control].first32 < control_ranges[control].count) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static w16_control_t control_of(W16Host *host, uint32_t hwnd)
+{
+    return host->os->control_of != NULL ? host->os->control_of(host->os_context, hwnd)
+                                        : W16ControlNone;
+}
+
+/* A message whose lParam is a text: for a list of data, its item's data instead. */
+static bool takes_text(uint32_t message32, w16_control_t control)
+{
+    bool data = control == W16ControlListBoxData || control == W16ControlComboBoxData;
+
+    switch (message32) {
+    case LB_ADDSTRING:
+    case LB_INSERTSTRING:
+    case LB_FINDSTRING:
+    case LB_FINDSTRINGEXACT:
+    case LB_SELECTSTRING:
+    case CB_ADDSTRING:
+    case CB_INSERTSTRING:
+    case CB_FINDSTRING:
+    case CB_FINDSTRINGEXACT:
+    case CB_SELECTSTRING:
+        return !data;
+    case LB_DIR:
+    case LB_ADDFILE:
+    case CB_DIR:
+    case EM_REPLACESEL:
+        return true;
+    default:
+        return false;
+    }
+}
+
+/* A 16-bit buffer of @p size bytes, for 32-bit code to write where it is; 0 for a bad one. */
+static uint32_t flat_buffer(W16Host *host, uint32_t far, uint32_t size)
+{
+    void *buffer = far != 0 ? cpu_host_at(host->vm, (uint16_t) (far >> 16), far & WORD_MASK,
+                                          size != 0 ? size : 1U, true)
+                            : NULL;
+
+    return buffer != NULL ? host->os->flat_address(host->os_context, buffer) : 0;
+}
+
+/* A control's message from 16-bit code as Win32's: its number, then what its parameters hold. */
+static w16_message_t control_to32(W16Host *host, const W16Message *in, w16_control_t control,
+                                  W16Converted *out)
+{
+    const ControlRange *range = &control_ranges[control];
+    W16Message *message = &out->message;
+    uint32_t number = low_word(in->message);
+    uint32_t wparam = low_word(in->wparam);
+    uint32_t lparam = in->lparam;
+    uint8_t shorts[W16_CONVERTED_BYTES / 2U];
+
+    if (number < range->first16 || number - range->first16 >= range->count) {
+        return W16MessageConverted;
+    }
+    message->message = range->first32 + (number - range->first16);
+    if (takes_text(message->message, control)) {
+        message->lparam = flat_text(host, lparam);
+        return lparam == 0 || message->lparam != 0 ? W16MessageConverted : W16MessageUnbuilt;
+    }
+    switch (message->message) {
+    case LB_GETTEXT:
+    case CB_GETLBTEXT:
+        /* A list of data's item is a DWORD; a text's room the program knows (LB_GETTEXTLEN). */
+        message->lparam = flat_buffer(
+            host, lparam,
+            control == W16ControlListBoxData || control == W16ControlComboBoxData ? 4U : 1U);
+        return message->lparam != 0 ? W16MessageConverted : W16MessageUnbuilt;
+    case EM_GETLINE: {
+        uint8_t room[2];
+
+        if (!cpu_read(host->vm, (uint16_t) (lparam >> 16), lparam & WORD_MASK, room, 2)) {
+            return W16MessageUnbuilt;
+        }
+        message->lparam = flat_buffer(host, lparam, get16(room) > 2U ? get16(room) : 2U);
+        return message->lparam != 0 ? W16MessageConverted : W16MessageUnbuilt;
+    }
+    case EM_SETSEL:
+        message->wparam = signed16(low_word(lparam));
+        message->lparam = signed16(high_word(lparam));
+        return W16MessageConverted;
+    case EM_LINESCROLL:
+        message->wparam = signed16(high_word(lparam));
+        message->lparam = signed16(low_word(lparam));
+        return W16MessageConverted;
+    case EM_SETRECT:
+    case EM_SETRECTNP:
+        if (!cpu_read(host->vm, (uint16_t) (lparam >> 16), lparam & WORD_MASK, shorts, RECT16)) {
+            return W16MessageUnbuilt;
+        }
+        shorts_to32(shorts, out->buffer, 4);
+        break;
+    case EM_GETRECT:
+    case LB_GETITEMRECT:
+    case CB_GETDROPPEDCONTROLRECT:
+        out->far16 = lparam;
+        out->copy = W16CopyRect;
+        break;
+    case LB_SETTABSTOPS:
+    case EM_SETTABSTOPS:
+        if (wparam > CONTROL_SHORTS ||
+            (wparam != 0 && !cpu_read(host->vm, (uint16_t) (lparam >> 16), lparam & WORD_MASK,
+                                      shorts, 2U * wparam))) {
+            return W16MessageUnbuilt;
+        }
+        if (wparam == 0) {
+            return W16MessageConverted;
+        }
+        for (uint32_t at = 0; at < wparam; at++) {
+            put32(out->buffer + 4U * at, signed16(get16(shorts + 2U * at)));
+        }
+        break;
+    case LB_GETSELITEMS:
+        if (wparam > CONTROL_SHORTS) {
+            return W16MessageUnbuilt;
+        }
+        out->far16 = lparam;
+        out->size = wparam;
+        out->copy = W16CopyShorts;
+        break;
+    case STM_SETICON:
+        message->wparam = w16_object32(host, W16HandleIcon, (uint16_t) wparam);
+        return W16MessageConverted;
+    case EM_SETHANDLE:
+    case EM_GETHANDLE:
+    case EM_SETWORDBREAKPROC:
+    case EM_GETWORDBREAKPROC:
+        return W16MessageUnbuilt;
+    default:
+        return W16MessageConverted;
+    }
+    message->lparam = host->os->flat_address(host->os_context, out->buffer);
+
+    return W16MessageConverted;
+}
+
+/*
+ * A control's message from 32-bit code to a 16-bit procedure: Win16's number;
+ * a text copied below the stack; anything else that points is not built.
+ */
+static w16_message_t control_to16(W16Host *host, const W16Message *in, w16_control_t control,
+                                  W16Converted *out, GuestRegs *stack)
+{
+    const ControlRange *range = &control_ranges[control];
+    W16Message *message = &out->message;
+
+    if (in->message < range->first32 || in->message - range->first32 >= range->count) {
+        return W16MessageConverted;
+    }
+    message->message = range->first16 + (in->message - range->first32);
+    if (takes_text(in->message, control)) {
+        return text_below(host, stack, in->lparam, &message->lparam) ? W16MessageConverted
+                                                                     : W16MessageUnbuilt;
+    }
+    switch (in->message) {
+    case EM_SETSEL:
+        message->wparam = 0;
+        message->lparam = pack(low_word(in->wparam), low_word(in->lparam));
+        return W16MessageConverted;
+    case EM_LINESCROLL:
+        message->wparam = 0;
+        message->lparam = pack(low_word(in->lparam), low_word(in->wparam));
+        return W16MessageConverted;
+    case STM_SETICON:
+        message->wparam = w16_object16(host, W16HandleIcon, in->wparam);
+        return W16MessageConverted;
+    case LB_GETTEXT:
+    case CB_GETLBTEXT:
+    case EM_GETLINE:
+    case EM_GETRECT:
+    case EM_SETRECT:
+    case EM_SETRECTNP:
+    case LB_GETITEMRECT:
+    case CB_GETDROPPEDCONTROLRECT:
+    case LB_SETTABSTOPS:
+    case EM_SETTABSTOPS:
+    case LB_GETSELITEMS:
+    case EM_SETHANDLE:
+    case EM_GETHANDLE:
+    case EM_SETWORDBREAKPROC:
+    case EM_GETWORDBREAKPROC:
+        return W16MessageUnbuilt;
+    default:
+        return W16MessageConverted;
+    }
+}
+
 /* The messages Windows 95 sends a 32-bit window only (PROVISIONAL: W1's 16-bit creation had none).
  */
 static bool win16_lacks(uint32_t message)
@@ -543,6 +812,14 @@ w16_message_t w16_message_to16(W16Host *host, const W16Message *in, W16Converted
     }
     if (win16_lacks(in->message)) {
         return W16MessageLacking;
+    }
+    if (in_control_range(in->message)) {
+        w16_control_t control = control_of(host, in->hwnd);
+
+        if (control != W16ControlNone &&
+            in->message - control_ranges[control].first32 < control_ranges[control].count) {
+            return control_to16(host, in, control, out, stack);
+        }
     }
     switch (in->message) {
     case WM_ACTIVATE:
@@ -651,6 +928,14 @@ w16_message_t w16_message_to32(W16Host *host, const W16Message *in, W16Converted
     message->message = low_word(in->message);
     message->wparam = wparam;
     message->lparam = lparam;
+    out->size = 0;
+    if (message->message >= WM_USER && message->message <= WM_USER + CONTROL_LAST16) {
+        w16_control_t control = control_of(host, message->hwnd);
+
+        if (control != W16ControlNone) {
+            return control_to32(host, in, control, out);
+        }
+    }
     switch (message->message) {
     case WM_CTLCOLOR:
         if (high_word(lparam) > WM_CTLCOLORSTATIC - WM_CTLCOLORMSGBOX) {
@@ -794,6 +1079,16 @@ static answer_t answer_of(uint32_t message)
     if (message >= WM_CTLCOLORMSGBOX && message <= WM_CTLCOLORSTATIC) {
         return AnswerBrush;
     }
+    if (message == STM_SETICON || message == STM_GETICON) {
+        return AnswerIcon;
+    }
+    /* A control's answers are ints, -1 for an error, but for the two selections' packed pair. */
+    if ((message > EM_GETSEL && message <= EM_GETPASSWORDCHAR) ||
+        (message >= BM_GETCHECK && message <= BM_SETSTYLE) ||
+        (message > CB_GETEDITSEL && message <= CB_FINDSTRINGEXACT) ||
+        (message >= LB_ADDSTRING && message <= LB_FINDSTRINGEXACT)) {
+        return AnswerSigned;
+    }
     switch (message) {
     case WM_CTLCOLOR:
     case WM_GETFONT:
@@ -886,7 +1181,7 @@ static void copy_to32(W16Host *host, const W16Converted *converted, uint32_t ans
 static void copy_to16(W16Host *host, const W16Converted *converted)
 {
     uint32_t far = converted->far16;
-    uint8_t shorts[CALCSIZE16];
+    uint8_t shorts[W16_CONVERTED_BYTES / 2U];
     uint32_t count = 0;
 
     switch (converted->copy) {
@@ -903,6 +1198,9 @@ static void copy_to16(W16Host *host, const W16Converted *converted)
         windowpos_to16(host, converted->buffer, shorts);
         (void) cpu_write(host->vm, (uint16_t) (far >> 16), far & WORD_MASK, shorts, WINDOWPOS16);
         return;
+    case W16CopyShorts:
+        count = converted->size;
+        break;
     default:
         return;
     }
@@ -936,7 +1234,7 @@ uint32_t w16_answer_to16(W16Host *host, const W16Message *message16, uint32_t an
     if (converted != NULL) {
         copy_to16(host, converted);
     }
-    switch (answer_of(message16->message)) {
+    switch (answer_of(converted != NULL ? converted->message.message : message16->message)) {
     case AnswerIcon:
         return w16_object16(host, W16HandleIcon, answer32);
     case AnswerWord:

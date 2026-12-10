@@ -665,6 +665,47 @@ static bool os_is_window(void *context, uint32_t hwnd)
     return IsWindow((HWND) (uintptr_t) hwnd) != FALSE;
 }
 
+/*
+ * The control a window is, by its class's name; a list or combo box of data
+ * by its style: owner-drawn, with no HASSTRINGS.
+ */
+static w16_control_t os_control_of(void *context, uint32_t hwnd)
+{
+    static const struct
+    {
+        const char *name;
+        w16_control_t control;
+    } classes[] = {
+        {"Button", W16ControlButton},     {"Edit", W16ControlEdit},
+        {"ListBox", W16ControlListBox},   {"ComboLBox", W16ControlListBox},
+        {"ComboBox", W16ControlComboBox}, {"Static", W16ControlStatic},
+    };
+    char name[16];
+
+    (void) context;
+    if (GetClassNameA((HWND) (uintptr_t) hwnd, name, sizeof(name)) == 0) {
+        return W16ControlNone;
+    }
+    for (uint32_t index = 0; index < sizeof(classes) / sizeof(classes[0]); index++) {
+        if (lstrcmpiA(name, classes[index].name) == 0) {
+            LONG style = GetWindowLongA((HWND) (uintptr_t) hwnd, GWL_STYLE);
+            bool owner_drawn = (style & (LBS_OWNERDRAWFIXED | LBS_OWNERDRAWVARIABLE)) != 0;
+
+            if (classes[index].control == W16ControlListBox && owner_drawn &&
+                (style & LBS_HASSTRINGS) == 0) {
+                return W16ControlListBoxData;
+            }
+            if (classes[index].control == W16ControlComboBox && owner_drawn &&
+                (style & CBS_HASSTRINGS) == 0) {
+                return W16ControlComboBoxData;
+            }
+            return classes[index].control;
+        }
+    }
+
+    return W16ControlNone;
+}
+
 typedef struct
 {
     uint16_t low;
@@ -733,6 +774,7 @@ static const W16Os w16_os = {
     .fault = os_fault,
     .is_window = os_is_window,
     .find_window = os_find_window,
+    .control_of = os_control_of,
     .proc32 = os_proc32,
     .proc32_slot = os_proc32_slot,
     .call_proc = os_call_proc,
