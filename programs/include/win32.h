@@ -1171,6 +1171,9 @@ __declspec(dllimport) UINT WINAPI GetDlgItemInt(HWND hDlg, int nIDDlgItem, BOOL 
                                                 BOOL bSigned);
 __declspec(dllimport) BOOL WINAPI PtInRect(const RECT *lprc, POINT pt);
 __declspec(dllimport) int WINAPI FrameRect(HDC hDC, const RECT *lprc, HBRUSH hbr);
+__declspec(dllimport) BOOL WINAPI ValidateRect(HWND hWnd, const RECT *lpRect);
+__declspec(dllimport) BOOL WINAPI GetUpdateRect(HWND hWnd, RECT *lpRect, BOOL bErase);
+__declspec(dllimport) BOOL WINAPI InvertRect(HDC hDC, const RECT *lprc);
 
 /* The message filters COMDLG32's Open box watches F4 with. */
 typedef HANDLE HHOOK;

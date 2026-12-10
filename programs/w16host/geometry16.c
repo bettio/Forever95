@@ -11,10 +11,9 @@
  * arithmetic is USER32's too, so its rules are one in both widths.
  */
 
-#include "w16_handlers.h"
+#include "w16_win32.h"
 
 #include "dos_calls.h"
-#include "win32.h"
 
 #define RECT16_BYTES 8U
 #define POINT16_BYTES 4U
@@ -30,12 +29,12 @@ static void put_word(uint8_t *at, int32_t value)
     at[1] = (uint8_t) ((uint32_t) value >> 8);
 }
 
-static HWND window_at(W16Host *host, GuestRegs *regs, uint32_t at)
+HWND w16_hwnd_arg(W16Host *host, GuestRegs *regs, uint32_t at)
 {
     return (HWND) (uintptr_t) w16_window32(host, w16_arg16(host, regs, at));
 }
 
-static bool read_rect(W16Host *host, uint32_t far, RECT *rect)
+bool w16_read_rect(W16Host *host, uint32_t far, RECT *rect)
 {
     uint8_t bytes[RECT16_BYTES];
 
@@ -50,7 +49,7 @@ static bool read_rect(W16Host *host, uint32_t far, RECT *rect)
     return true;
 }
 
-static void write_rect(W16Host *host, uint32_t far, const RECT *rect)
+void w16_write_rect(W16Host *host, uint32_t far, const RECT *rect)
 {
     uint8_t bytes[RECT16_BYTES];
 
@@ -105,7 +104,7 @@ static HWND after_of(W16Host *host, uint16_t after)
 cpu_next_t u16_SetWindowPos(W16Host *host, GuestRegs *regs)
 {
     w16_set_ax(regs,
-               SetWindowPos(window_at(host, regs, 12), after_of(host, w16_arg16(host, regs, 10)),
+               SetWindowPos(w16_hwnd_arg(host, regs, 12), after_of(host, w16_arg16(host, regs, 10)),
                             (int16_t) w16_arg16(host, regs, 8), (int16_t) w16_arg16(host, regs, 6),
                             (int16_t) w16_arg16(host, regs, 4), (int16_t) w16_arg16(host, regs, 2),
                             w16_arg16(host, regs, 0))
@@ -119,7 +118,7 @@ cpu_next_t u16_SetWindowPos(W16Host *host, GuestRegs *regs)
 cpu_next_t u16_MoveWindow(W16Host *host, GuestRegs *regs)
 {
     w16_set_ax(regs,
-               MoveWindow(window_at(host, regs, 10), (int16_t) w16_arg16(host, regs, 8),
+               MoveWindow(w16_hwnd_arg(host, regs, 10), (int16_t) w16_arg16(host, regs, 8),
                           (int16_t) w16_arg16(host, regs, 6), (int16_t) w16_arg16(host, regs, 4),
                           (int16_t) w16_arg16(host, regs, 2), w16_arg16(host, regs, 0))
                    ? 1U
@@ -132,8 +131,8 @@ cpu_next_t u16_GetWindowRect(W16Host *host, GuestRegs *regs)
 {
     RECT rect;
 
-    if (GetWindowRect(window_at(host, regs, 4), &rect)) {
-        write_rect(host, w16_arg32(host, regs, 0), &rect);
+    if (GetWindowRect(w16_hwnd_arg(host, regs, 4), &rect)) {
+        w16_write_rect(host, w16_arg32(host, regs, 0), &rect);
     }
 
     return CpuGoOn;
@@ -143,8 +142,8 @@ cpu_next_t u16_GetClientRect(W16Host *host, GuestRegs *regs)
 {
     RECT rect;
 
-    if (GetClientRect(window_at(host, regs, 4), &rect)) {
-        write_rect(host, w16_arg32(host, regs, 0), &rect);
+    if (GetClientRect(w16_hwnd_arg(host, regs, 4), &rect)) {
+        w16_write_rect(host, w16_arg32(host, regs, 0), &rect);
     }
 
     return CpuGoOn;
@@ -153,7 +152,7 @@ cpu_next_t u16_GetClientRect(W16Host *host, GuestRegs *regs)
 static cpu_next_t map_point(W16Host *host, GuestRegs *regs, bool to_client)
 {
     uint32_t far = w16_arg32(host, regs, 0);
-    HWND hwnd = window_at(host, regs, 4);
+    HWND hwnd = w16_hwnd_arg(host, regs, 4);
     POINT point;
 
     if (read_point(host, far, &point) &&
@@ -189,7 +188,7 @@ cpu_next_t u16_SetRect(W16Host *host, GuestRegs *regs)
     RECT rect = {(int16_t) w16_arg16(host, regs, 6), (int16_t) w16_arg16(host, regs, 4),
                  (int16_t) w16_arg16(host, regs, 2), (int16_t) w16_arg16(host, regs, 0)};
 
-    write_rect(host, w16_arg32(host, regs, 8), &rect);
+    w16_write_rect(host, w16_arg32(host, regs, 8), &rect);
 
     return CpuGoOn;
 }
@@ -198,7 +197,7 @@ cpu_next_t u16_SetRectEmpty(W16Host *host, GuestRegs *regs)
 {
     RECT rect = {0, 0, 0, 0};
 
-    write_rect(host, w16_arg32(host, regs, 0), &rect);
+    w16_write_rect(host, w16_arg32(host, regs, 0), &rect);
 
     return CpuGoOn;
 }
@@ -208,8 +207,8 @@ cpu_next_t u16_CopyRect(W16Host *host, GuestRegs *regs)
 {
     RECT rect;
 
-    if (read_rect(host, w16_arg32(host, regs, 0), &rect)) {
-        write_rect(host, w16_arg32(host, regs, 4), &rect);
+    if (w16_read_rect(host, w16_arg32(host, regs, 0), &rect)) {
+        w16_write_rect(host, w16_arg32(host, regs, 4), &rect);
     }
 
     return CpuGoOn;
@@ -219,8 +218,9 @@ cpu_next_t u16_IsRectEmpty(W16Host *host, GuestRegs *regs)
 {
     RECT rect;
 
-    w16_set_ax(regs,
-               !read_rect(host, w16_arg32(host, regs, 0), &rect) || IsRectEmpty(&rect) ? 1U : 0U);
+    w16_set_ax(regs, !w16_read_rect(host, w16_arg32(host, regs, 0), &rect) || IsRectEmpty(&rect)
+                         ? 1U
+                         : 0U);
 
     return CpuGoOn;
 }
@@ -230,7 +230,7 @@ cpu_next_t u16_PtInRect(W16Host *host, GuestRegs *regs)
 {
     RECT rect;
 
-    w16_set_ax(regs, read_rect(host, w16_arg32(host, regs, 4), &rect) &&
+    w16_set_ax(regs, w16_read_rect(host, w16_arg32(host, regs, 4), &rect) &&
                              PtInRect(&rect, point_of(w16_arg32(host, regs, 0)))
                          ? 1U
                          : 0U);
@@ -246,9 +246,9 @@ static cpu_next_t change_rect(W16Host *host, GuestRegs *regs, bool inflate)
     int y = (int16_t) w16_arg16(host, regs, 0);
     RECT rect;
 
-    if (read_rect(host, far, &rect) &&
+    if (w16_read_rect(host, far, &rect) &&
         (inflate ? InflateRect(&rect, x, y) : OffsetRect(&rect, x, y))) {
-        write_rect(host, far, &rect);
+        w16_write_rect(host, far, &rect);
     }
 
     return CpuGoOn;
@@ -279,8 +279,8 @@ static cpu_next_t combine_rects(W16Host *host, GuestRegs *regs, rect_op_t op)
     RECT result = {0, 0, 0, 0};
     BOOL answer = FALSE;
 
-    if (read_rect(host, w16_arg32(host, regs, 4), &first) &&
-        read_rect(host, w16_arg32(host, regs, 0), &second)) {
+    if (w16_read_rect(host, w16_arg32(host, regs, 4), &first) &&
+        w16_read_rect(host, w16_arg32(host, regs, 0), &second)) {
         switch (op) {
         case RectIntersect:
             answer = IntersectRect(&result, &first, &second);
@@ -294,7 +294,7 @@ static cpu_next_t combine_rects(W16Host *host, GuestRegs *regs, rect_op_t op)
             break;
         }
     }
-    write_rect(host, w16_arg32(host, regs, 8), &result);
+    w16_write_rect(host, w16_arg32(host, regs, 8), &result);
     w16_set_ax(regs, answer ? 1U : 0U);
 
     return CpuGoOn;
@@ -321,8 +321,8 @@ cpu_next_t u16_EqualRect(W16Host *host, GuestRegs *regs)
     RECT first;
     RECT second;
 
-    w16_set_ax(regs, read_rect(host, w16_arg32(host, regs, 4), &first) &&
-                             read_rect(host, w16_arg32(host, regs, 0), &second) &&
+    w16_set_ax(regs, w16_read_rect(host, w16_arg32(host, regs, 4), &first) &&
+                             w16_read_rect(host, w16_arg32(host, regs, 0), &second) &&
                              EqualRect(&first, &second)
                          ? 1U
                          : 0U);

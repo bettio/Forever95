@@ -12,10 +12,9 @@
  * 10 bytes, LOGBRUSH 8, BITMAP 14, LOGFONT 50.
  */
 
-#include "w16_handlers.h"
+#include "w16_win32.h"
 
 #include "dos_calls.h"
-#include "win32.h"
 
 #define LOGPEN16_BYTES 10U
 #define LOGBRUSH16_BYTES 8U
@@ -46,7 +45,7 @@ static HGDIOBJ object_at(W16Host *host, GuestRegs *regs, uint32_t at)
     return (HGDIOBJ) (uintptr_t) w16_arg16(host, regs, at);
 }
 
-static HDC dc_at(W16Host *host, GuestRegs *regs, uint32_t at)
+HDC w16_hdc_arg(W16Host *host, GuestRegs *regs, uint32_t at)
 {
     return (HDC) (uintptr_t) w16_object32(host, W16HandleDc, w16_arg16(host, regs, at));
 }
@@ -73,7 +72,7 @@ cpu_next_t g16_GetStockObject(W16Host *host, GuestRegs *regs)
 /* SelectObject(hdc, hgdiobj): the object before, or a region's kind. */
 cpu_next_t g16_SelectObject(W16Host *host, GuestRegs *regs)
 {
-    return answer_object(regs, SelectObject(dc_at(host, regs, 2), object_at(host, regs, 0)));
+    return answer_object(regs, SelectObject(w16_hdc_arg(host, regs, 2), object_at(host, regs, 0)));
 }
 
 cpu_next_t g16_DeleteObject(W16Host *host, GuestRegs *regs)
@@ -111,7 +110,8 @@ cpu_next_t g16_CreateRectRgn(W16Host *host, GuestRegs *regs)
 /* SelectClipRgn(hdc, hrgn): the new clipping region's kind. */
 cpu_next_t g16_SelectClipRgn(W16Host *host, GuestRegs *regs)
 {
-    w16_set_ax(regs, (uint16_t) SelectClipRgn(dc_at(host, regs, 2), object_at(host, regs, 0)));
+    w16_set_ax(regs,
+               (uint16_t) SelectClipRgn(w16_hdc_arg(host, regs, 2), object_at(host, regs, 0)));
 
     return CpuGoOn;
 }
@@ -283,7 +283,7 @@ cpu_next_t g16_GetObject(W16Host *host, GuestRegs *regs)
 
 cpu_next_t g16_CreateCompatibleDC(W16Host *host, GuestRegs *regs)
 {
-    HDC dc = CreateCompatibleDC(dc_at(host, regs, 0));
+    HDC dc = CreateCompatibleDC(w16_hdc_arg(host, regs, 0));
 
     w16_set_ax(regs, w16_object16(host, W16HandleDc, (uint32_t) (uintptr_t) dc));
 
@@ -292,12 +292,12 @@ cpu_next_t g16_CreateCompatibleDC(W16Host *host, GuestRegs *regs)
 
 cpu_next_t g16_DeleteDC(W16Host *host, GuestRegs *regs)
 {
-    return answer_bool(regs, DeleteDC(dc_at(host, regs, 0)));
+    return answer_bool(regs, DeleteDC(w16_hdc_arg(host, regs, 0)));
 }
 
 cpu_next_t g16_SaveDC(W16Host *host, GuestRegs *regs)
 {
-    w16_set_ax(regs, (uint16_t) SaveDC(dc_at(host, regs, 0)));
+    w16_set_ax(regs, (uint16_t) SaveDC(w16_hdc_arg(host, regs, 0)));
 
     return CpuGoOn;
 }
@@ -305,48 +305,49 @@ cpu_next_t g16_SaveDC(W16Host *host, GuestRegs *regs)
 /* RestoreDC(hdc, nSavedDC): a negative nSavedDC counts back from the last saved. */
 cpu_next_t g16_RestoreDC(W16Host *host, GuestRegs *regs)
 {
-    return answer_bool(regs, RestoreDC(dc_at(host, regs, 2), (int16_t) w16_arg16(host, regs, 0)));
+    return answer_bool(regs,
+                       RestoreDC(w16_hdc_arg(host, regs, 2), (int16_t) w16_arg16(host, regs, 0)));
 }
 
 cpu_next_t g16_SetBkColor(W16Host *host, GuestRegs *regs)
 {
-    w16_set_dx_ax(regs, SetBkColor(dc_at(host, regs, 4), w16_arg32(host, regs, 0)));
+    w16_set_dx_ax(regs, SetBkColor(w16_hdc_arg(host, regs, 4), w16_arg32(host, regs, 0)));
 
     return CpuGoOn;
 }
 
 cpu_next_t g16_SetTextColor(W16Host *host, GuestRegs *regs)
 {
-    w16_set_dx_ax(regs, SetTextColor(dc_at(host, regs, 4), w16_arg32(host, regs, 0)));
+    w16_set_dx_ax(regs, SetTextColor(w16_hdc_arg(host, regs, 4), w16_arg32(host, regs, 0)));
 
     return CpuGoOn;
 }
 
 cpu_next_t g16_GetBkColor(W16Host *host, GuestRegs *regs)
 {
-    w16_set_dx_ax(regs, GetBkColor(dc_at(host, regs, 0)));
+    w16_set_dx_ax(regs, GetBkColor(w16_hdc_arg(host, regs, 0)));
 
     return CpuGoOn;
 }
 
 cpu_next_t g16_GetTextColor(W16Host *host, GuestRegs *regs)
 {
-    w16_set_dx_ax(regs, GetTextColor(dc_at(host, regs, 0)));
+    w16_set_dx_ax(regs, GetTextColor(w16_hdc_arg(host, regs, 0)));
 
     return CpuGoOn;
 }
 
 cpu_next_t g16_SetBkMode(W16Host *host, GuestRegs *regs)
 {
-    w16_set_ax(regs,
-               (uint16_t) SetBkMode(dc_at(host, regs, 2), (int16_t) w16_arg16(host, regs, 0)));
+    w16_set_ax(
+        regs, (uint16_t) SetBkMode(w16_hdc_arg(host, regs, 2), (int16_t) w16_arg16(host, regs, 0)));
 
     return CpuGoOn;
 }
 
 cpu_next_t g16_GetBkMode(W16Host *host, GuestRegs *regs)
 {
-    w16_set_ax(regs, (uint16_t) GetBkMode(dc_at(host, regs, 0)));
+    w16_set_ax(regs, (uint16_t) GetBkMode(w16_hdc_arg(host, regs, 0)));
 
     return CpuGoOn;
 }
@@ -354,8 +355,8 @@ cpu_next_t g16_GetBkMode(W16Host *host, GuestRegs *regs)
 /* GetDeviceCaps(hdc, nIndex): a word; NUMCOLORS' -1 stays -1. */
 cpu_next_t g16_GetDeviceCaps(W16Host *host, GuestRegs *regs)
 {
-    w16_set_ax(regs,
-               (uint16_t) GetDeviceCaps(dc_at(host, regs, 2), (int16_t) w16_arg16(host, regs, 0)));
+    w16_set_ax(regs, (uint16_t) GetDeviceCaps(w16_hdc_arg(host, regs, 2),
+                                              (int16_t) w16_arg16(host, regs, 0)));
 
     return CpuGoOn;
 }

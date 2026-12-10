@@ -77,3 +77,15 @@ SetCursor@4
 MessageBeep@4
 SetTimer@16
 KillTimer@8
+BeginPaint@8
+EndPaint@8
+GetDC@4
+GetWindowDC@4
+ReleaseDC@8
+InvalidateRect@12
+ValidateRect@8
+GetUpdateRect@12
+FillRect@12
+FrameRect@12
+InvertRect@8
+DrawTextA@20

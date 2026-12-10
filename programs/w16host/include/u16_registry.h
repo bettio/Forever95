@@ -30,6 +30,8 @@
     X(36, GETWINDOWTEXT, W16Pascal, 8, u16_GetWindowText)                                          \
     X(37, SETWINDOWTEXT, W16Pascal, 6, u16_SetWindowText)                                          \
     X(38, GETWINDOWTEXTLENGTH, W16Pascal, 2, u16_GetWindowTextLength)                              \
+    X(39, BEGINPAINT, W16Pascal, 6, u16_BeginPaint)                                                \
+    X(40, ENDPAINT, W16Pascal, 6, u16_EndPaint)                                                    \
     X(41, CREATEWINDOW, W16Pascal, 30, u16_CreateWindow)                                           \
     X(42, SHOWWINDOW, W16Pascal, 4, u16_ShowWindow)                                                \
     X(45, BRINGWINDOWTOTOP, W16Pascal, 2, u16_BringWindowToTop)                                    \
@@ -44,6 +46,9 @@
     X(58, GETCLASSNAME, W16Pascal, 8, u16_GetClassName)                                            \
     X(59, SETACTIVEWINDOW, W16Pascal, 2, u16_SetActiveWindow)                                      \
     X(60, GETACTIVEWINDOW, W16Pascal, 0, u16_GetActiveWindow)                                      \
+    X(66, GETDC, W16Pascal, 2, u16_GetDC)                                                          \
+    X(67, GETWINDOWDC, W16Pascal, 2, u16_GetWindowDC)                                              \
+    X(68, RELEASEDC, W16Pascal, 4, u16_ReleaseDC)                                                  \
     X(69, SETCURSOR, W16Pascal, 2, u16_SetCursor)                                                  \
     X(72, SETRECT, W16Pascal, 12, u16_SetRect)                                                     \
     X(73, SETRECTEMPTY, W16Pascal, 4, u16_SetRectEmpty)                                            \
@@ -54,6 +59,10 @@
     X(78, INFLATERECT, W16Pascal, 8, u16_InflateRect)                                              \
     X(79, INTERSECTRECT, W16Pascal, 12, u16_IntersectRect)                                         \
     X(80, UNIONRECT, W16Pascal, 12, u16_UnionRect)                                                 \
+    X(81, FILLRECT, W16Pascal, 8, u16_FillRect)                                                    \
+    X(82, INVERTRECT, W16Pascal, 6, u16_InvertRect)                                                \
+    X(83, FRAMERECT, W16Pascal, 8, u16_FrameRect)                                                  \
+    X(85, DRAWTEXT, W16Pascal, 14, u16_DrawText)                                                   \
     X(104, MESSAGEBEEP, W16Pascal, 2, u16_MessageBeep)                                             \
     X(106, GETKEYSTATE, W16Pascal, 2, u16_GetKeyState)                                             \
     X(107, DEFWINDOWPROC, W16Pascal, 10, u16_DefWindowProc)                                        \
@@ -66,6 +75,8 @@
     X(118, REGISTERWINDOWMESSAGE, W16Pascal, 4, u16_RegisterWindowMessage)                         \
     X(122, CALLWINDOWPROC, W16Pascal, 14, u16_CallWindowProc)                                      \
     X(124, UPDATEWINDOW, W16Pascal, 2, u16_UpdateWindow)                                           \
+    X(125, INVALIDATERECT, W16Pascal, 8, u16_InvalidateRect)                                       \
+    X(127, VALIDATERECT, W16Pascal, 6, u16_ValidateRect)                                           \
     X(133, GETWINDOWWORD, W16Pascal, 4, u16_GetWindowWord)                                         \
     X(134, SETWINDOWWORD, W16Pascal, 6, u16_SetWindowWord)                                         \
     X(135, GETWINDOWLONG, W16Pascal, 4, u16_GetWindowLong)                                         \
@@ -73,6 +84,7 @@
     X(176, LOADSTRING, W16Pascal, 10, u16_LoadString)                                              \
     X(179, GETSYSTEMMETRICS, W16Pascal, 2, u16_GetSystemMetrics)                                   \
     X(180, GETSYSCOLOR, W16Pascal, 2, u16_GetSysColor)                                             \
+    X(190, GETUPDATERECT, W16Pascal, 8, u16_GetUpdateRect)                                         \
     X(192, INSENDMESSAGE, W16Pascal, 0, u16_InSendMessage)                                         \
     X(229, GETTOPWINDOW, W16Pascal, 2, u16_GetTopWindow)                                           \
     X(232, SETWINDOWPOS, W16Pascal, 14, u16_SetWindowPos)                                          \

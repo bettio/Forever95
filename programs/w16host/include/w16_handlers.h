@@ -147,6 +147,18 @@ cpu_next_t u16_PostQuitMessage(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_InSendMessage(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_SetTimer(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_KillTimer(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_BeginPaint(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_EndPaint(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_GetDC(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_GetWindowDC(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_ReleaseDC(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_FillRect(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_InvertRect(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_FrameRect(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_DrawText(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_InvalidateRect(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_ValidateRect(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_GetUpdateRect(W16Host *host, GuestRegs *regs);
 
 /* GDI's entries (gdi16.c). */
 cpu_next_t g16_SetBkColor(W16Host *host, GuestRegs *regs);
