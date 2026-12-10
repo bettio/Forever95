@@ -1,4 +1,5 @@
 =W16PROC:thunk|differs=1|mov=B8|dgroup_ok=1|jmp=EA|target_ok=1
 =W16PROC:called|ax_is_dgroup=1
 =W16PROC:again|same=1
+=W16PROC:callwindowproc|ax_is_dgroup=1
 =W16PROC:library|same=1

@@ -130,6 +130,13 @@ int w16_main(void)
     w16_dec("empty", IsRectEmpty(&result));
     w16_flush();
 
+    SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    w16_line("topmost");
+    w16_dec("set", (GetWindowLong(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0);
+    SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    w16_dec("cleared", (GetWindowLong(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) == 0);
+    w16_flush();
+
     DestroyWindow(hwnd);
     return 16;
 }

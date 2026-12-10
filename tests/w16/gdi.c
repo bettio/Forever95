@@ -22,6 +22,7 @@ const char w16_name[] = "W16GDI";
 static BYTE bits[8] = {0xF0, 0, 0x0F, 0, 0xAA, 0, 0x55, 0};
 static LOGFONT font;
 static LOGFONT back;
+static BYTE roomy[64];
 static const char face[] = "MS Sans Serif";
 static const char hello[] = "Hello";
 static int widths[5] = {10, 10, 10, 10, 10};
@@ -235,6 +236,7 @@ int w16_main(void)
     w16_hex("pitch_family", back.lfPitchAndFamily, 2);
     w16_text("face", back.lfFaceName);
     w16_dec("short", GetObject(hfont, 18, &back));
+    w16_dec("long", GetObject(hfont, sizeof(roomy), roomy));
     w16_flush();
 
     old = SelectObject(dc, pen);

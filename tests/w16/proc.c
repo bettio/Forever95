@@ -7,8 +7,9 @@
 /*
  * MakeProcInstance: a thunk that gives a procedure of the program's its
  * data segment in AX, "mov ax, DGROUP; jmp far procedure"; a freed thunk
- * made again; and a library's procedure, which loads its own, answered as
- * it is.
+ * made again; CallWindowProc to the program's own procedure, which gets its
+ * data segment in AX too; and a library's procedure, which loads its own,
+ * answered as it is.
  */
 #include "kit.h"
 
@@ -16,6 +17,8 @@ const char w16_name[] = "W16PROC";
 
 /* procax.asm's: AX as its caller left it. */
 WORD FAR PASCAL W16AxOf(void);
+/* procax.asm's, shaped as a window procedure. */
+LRESULT FAR PASCAL W16AxWp(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
 
 typedef WORD(FAR PASCAL *WordCall)(void);
 
@@ -46,6 +49,11 @@ int w16_main(void)
     w16_dec("same", again == thunk);
     w16_flush();
     FreeProcInstance(again);
+
+    w16_line("callwindowproc");
+    w16_dec("ax_is_dgroup",
+            (WORD) CallWindowProc((FARPROC) W16AxWp, NULL, WM_NULL, 0, 0L) == w16_ds());
+    w16_flush();
 
     h = LoadLibrary("W16LIB.DLL");
     proc = GetProcAddress(h, "W16Instance");
