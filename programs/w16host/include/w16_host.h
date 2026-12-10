@@ -1,0 +1,126 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * The Win16 personality's state, and the entries of the system modules
+ * (ADR-275, ADR-278). An entry's index is its module in the high bits and its
+ * ordinal in the low ones; the module's block of stubs covers every ordinal
+ * its table describes. A built entry has a registry line: its kind, the bytes
+ * a Pascal callee drops, its handler. Any other, called, ends the task with
+ * DLL_STUB: MODULE!NAME, as Windows 3.x's "Call to Undefined Dynalink" did,
+ * since a callee that pops its own arguments cannot answer without knowing
+ * them. Pure: the Win32 side is the W16Os table.
+ */
+#ifndef _W16HOST_W16_HOST_H_
+#define _W16HOST_W16_HOST_H_
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "cpu.h"
+#include "dos.h"
+#include "w16_global.h"
+#include "w16_modules.h"
+#include "w16_task.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define W16_ENTRY_MODULE_SHIFT 12U
+#define W16_ENTRY_ORDINAL_MASK 0x0FFFU
+#define W16_ENTRY_INDEX(module, ordinal)                                                           \
+    ((uint16_t) (((module) << W16_ENTRY_MODULE_SHIFT) | (ordinal)))
+
+/* W16HOST.EXE's own ends, past any task's code: an entry not built is 104h. */
+#define W16_EXIT_NO_PROGRAM 0x100U
+#define W16_EXIT_NO_BACKEND 0x101U
+#define W16_EXIT_NOT_LOADED 0x102U
+#define W16_EXIT_NOT_RUN 0x103U
+#define W16_EXIT_UNBUILT 0x104U
+
+typedef enum
+{
+    /* The callee drops its arguments: the dispatcher's far return drops arg_bytes. */
+    W16Pascal,
+    /* The caller drops them: a plain far return. */
+    W16Cdecl,
+    /* The handler sets every register it answers in, and its own return. */
+    W16Register
+} w16_kind_t;
+
+typedef struct W16Host W16Host;
+
+typedef cpu_next_t (*W16Handler)(W16Host *host, GuestRegs *regs);
+
+typedef struct
+{
+    uint16_t ordinal;
+    w16_kind_t kind;
+    uint16_t arg_bytes;
+    W16Handler handler;
+    /* Its name, for the facts' check (host.w16_modules): the module's, upper case. */
+    const char *name;
+} W16Built;
+
+typedef struct
+{
+    const W16Built *built;
+    uint32_t count;
+} W16Registry;
+
+/* What the personality asks of the system it runs on. */
+typedef struct
+{
+    /* DLL_STUB: @p name, once a process. */
+    void (*stub)(void *context, const char *name);
+} W16Os;
+
+/*
+ * The DOS layer's state comes first: the CPU interface's callouts find their
+ * state through one pointer, and DOS's (services.c) and the personality's
+ * are then the same.
+ */
+struct W16Host
+{
+    Dos dos;
+    Vm *vm;
+    W16Global *global;
+    W16Task task;
+    const W16Os *os;
+    void *os_context;
+    /* Each system module's built entries, by ordinal; the tests give their own. */
+    const W16Registry *registries[W16ModuleCount];
+    /* Each system module's block of entry stubs. */
+    CpuEntries entries[W16ModuleCount];
+    bool ended;
+    uint16_t exit_code;
+};
+
+/* The registries W16HOST.EXE answers with. */
+extern const W16Registry w16_registries[W16ModuleCount];
+
+/** @brief The CPU interface's entry callout: the entry @p index's handler, or the task's end. */
+cpu_next_t w16_entry(Vm *vm, uint32_t index, GuestRegs *regs);
+
+/** @brief The built entry for @p ordinal of @p module in @p host's registries, or NULL. */
+const W16Built *w16_built(const W16Host *host, w16_module_t module, uint16_t ordinal);
+
+/** @brief End the task with @p code: the run stops at the callout that says so. */
+cpu_next_t w16_end(W16Host *host, uint16_t code);
+
+/**
+ * @brief The far address of @p module's entry @p ordinal: its stub in the
+ * module's block, whatever it is; a constant entry's value instead.
+ */
+bool w16_system_target(const W16Host *host, w16_module_t module, uint16_t ordinal,
+                       uint16_t *selector_out, uint16_t *offset_out);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _W16HOST_W16_HOST_H_ */

@@ -1,0 +1,184 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "host_test.h"
+
+#include <string.h>
+
+#include "segments.h"
+#include "vmhost_fake.h"
+#include "w16_host.h"
+
+static VmhostFake fake;
+static CpuSegments segments;
+static W16Global global;
+static W16Host host;
+static Vm vm;
+static char said[64];
+static uint32_t says;
+
+static void say(void *context, const char *name)
+{
+    (void) context;
+    says++;
+    strncpy(said, name, sizeof(said) - 1U);
+}
+
+static const W16Os os = {say};
+
+static uint16_t word_arg(GuestRegs *regs, uint32_t at)
+{
+    uint16_t value = 0;
+
+    (void) cpu_read16(&vm, regs->ss, (regs->esp & 0xFFFFU) + at, &value);
+
+    return value;
+}
+
+/* A Pascal entry of two words: their sum. */
+static cpu_next_t add(W16Host *self, GuestRegs *regs)
+{
+    (void) self;
+    regs->eax = (uint16_t) (word_arg(regs, 6) + word_arg(regs, 4));
+
+    return CpuGoOn;
+}
+
+/* A cdecl entry: its first argument back; the caller drops it. */
+static cpu_next_t first(W16Host *self, GuestRegs *regs)
+{
+    (void) self;
+    regs->eax = word_arg(regs, 4);
+
+    return CpuGoOn;
+}
+
+/* A register-based entry: BX and the carry set, and its own return. */
+static cpu_next_t registers(W16Host *self, GuestRegs *regs)
+{
+    regs->ebx = 0x1234;
+    regs->eflags |= 1U;
+
+    return cpu_far_return(self->vm, regs, 0) ? CpuGoOn : CpuStop;
+}
+
+static const W16Built kernel[] = {
+    {5, W16Pascal, 4, add, "LOCALALLOC"},
+    {7, W16Cdecl, 0, first, "LOCALFREE"},
+    {9, W16Register, 0, registers, "LOCALLOCK"},
+};
+static const W16Registry kernel_registry = {kernel, sizeof(kernel) / sizeof(kernel[0])};
+
+/* A caller's stack: its words, then its far return to 0017:1234, SS:SP at the return. */
+static void called(GuestRegs *regs, const uint16_t *words, uint32_t count)
+{
+    uint16_t stack = 0;
+    uint32_t base = 0;
+
+    vmhost_fake_start_protected(&vm, &fake, &segments, NULL, 0);
+    memset(&global, 0, sizeof(global));
+    memset(&host, 0, sizeof(host));
+    w16_global_start(&global, &vm);
+    host.vm = &vm;
+    host.global = &global;
+    host.os = &os;
+    host.registries[W16ModuleKernel] = &kernel_registry;
+    vm.callouts_context = &host;
+    if (vm.backend->memory_reserve(&vm, 0x1000, &base) && cpu_selectors_alloc(&vm, 1, &stack)) {
+        CpuDescriptor descriptor = cpu_descriptor(base, 0x0FFF, CpuSegmentData16);
+
+        (void) cpu_segments_set(&vm, stack, 1, &descriptor);
+    }
+    memset(regs, 0, sizeof(*regs));
+    regs->ss = stack;
+    regs->esp = 0x0800;
+    for (uint32_t at = 0; at < count; at++) {
+        (void) cpu_push16(&vm, regs, words[at]);
+    }
+    (void) cpu_push16(&vm, regs, 0x0017);
+    (void) cpu_push16(&vm, regs, 0x1234);
+    says = 0;
+    said[0] = '\0';
+}
+
+static void test_conventions(void)
+{
+    static const uint16_t pair[] = {30, 12};
+    static const uint16_t one[] = {0x55};
+    GuestRegs regs;
+
+    called(&regs, pair, 2);
+    host_expect("a Pascal entry",
+                w16_entry(&vm, W16_ENTRY_INDEX(W16ModuleKernel, 5), &regs) == CpuGoOn);
+    host_expect_u32("its answer", regs.eax, 42);
+    host_expect_u32("back at its caller", regs.eip, 0x1234);
+    host_expect_u32("in its CS", regs.cs, 0x0017);
+    host_expect_u32("its arguments dropped", regs.esp, 0x0800);
+
+    called(&regs, one, 1);
+    host_expect("a cdecl entry",
+                w16_entry(&vm, W16_ENTRY_INDEX(W16ModuleKernel, 7), &regs) == CpuGoOn);
+    host_expect_u32("its answer", regs.eax, 0x55);
+    host_expect_u32("its argument left for the caller", regs.esp, 0x07FE);
+
+    called(&regs, NULL, 0);
+    host_expect("a register-based entry",
+                w16_entry(&vm, W16_ENTRY_INDEX(W16ModuleKernel, 9), &regs) == CpuGoOn);
+    host_expect_u32("its registers", regs.ebx, 0x1234);
+    host_expect_u32("its carry", regs.eflags & 1U, 1);
+    host_expect_u32("its own return", regs.eip, 0x1234);
+    host_expect("the task goes on", !host.ended);
+}
+
+/* An entry nobody built ends the task, naming itself, as an undefined dynalink did. */
+static void test_unbuilt(void)
+{
+    GuestRegs regs;
+
+    called(&regs, NULL, 0);
+    host_expect("USER.174 stops",
+                w16_entry(&vm, W16_ENTRY_INDEX(W16ModuleUser, 174), &regs) == CpuStop);
+    host_expect_string("named", said, "USER!LOADICON");
+    host_expect("the task ended", host.ended);
+    host_expect_u32("with 104h", host.exit_code, W16_EXIT_UNBUILT);
+
+    called(&regs, NULL, 0);
+    host_expect("USER.999 stops",
+                w16_entry(&vm, W16_ENTRY_INDEX(W16ModuleUser, 999), &regs) == CpuStop);
+    host_expect_string("by its number", said, "USER!#999");
+
+    called(&regs, NULL, 0);
+    host_expect("a KERNEL entry not in its registry",
+                w16_entry(&vm, W16_ENTRY_INDEX(W16ModuleKernel, 91), &regs) == CpuStop);
+    host_expect_string("INITTASK", said, "KERNEL!INITTASK");
+    host_expect_u32("said once each", says, 1);
+}
+
+/* A system entry's far address: its stub in its module's block. */
+static void test_targets(void)
+{
+    uint16_t selector = 0;
+    uint16_t offset = 0;
+    GuestRegs regs;
+
+    called(&regs, NULL, 0);
+    host.entries[W16ModuleUser] =
+        (CpuEntries) {0x002F, 8, 6, W16_ENTRY_INDEX(W16ModuleUser, 0), 1000};
+    host_expect("USER.1", w16_system_target(&host, W16ModuleUser, 1, &selector, &offset));
+    host_expect_u32("in USER's block", selector, 0x002F);
+    host_expect_u32("its stub", offset, 8 + 6);
+    host_expect("none past the block",
+                !w16_system_target(&host, W16ModuleUser, 1000, &selector, &offset));
+    host_expect("none in a module with no block",
+                !w16_system_target(&host, W16ModuleGdi, 1, &selector, &offset));
+}
+
+void test_w16_entry(void)
+{
+    test_conventions();
+    test_unbuilt();
+    test_targets();
+}
