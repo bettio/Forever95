@@ -7,10 +7,13 @@
 /*
  * Catch and Throw, KERNEL's setjmp and longjmp. The CATCHBUF's nine words
  * keep the caller's return, its stack past Catch's argument, the registers
- * a Pascal caller expects kept (BP, SI, DI, DS) and SS (PROVISIONAL: B8
- * measures the layout Windows 95 keeps). Throw goes back to where Catch
- * returned, in the same run of the task's code, Catch then answering the
- * value thrown where it first answered 0.
+ * a Pascal caller expects kept (BP, SI, DI, DS), SS, and the level of calls
+ * into 16-bit code Catch ran at (PROVISIONAL: B8 measures the layout
+ * Windows 95 keeps). Throw goes back to where Catch returned, Catch then
+ * answering the value thrown where it first answered 0, but only within
+ * one level: a level ends only by returning, so a Throw out of a window
+ * procedure to a Catch made outside it would leave 32-bit frames between
+ * the two. Such a Throw ends the task, naming itself.
  */
 
 #include "w16_handlers.h"
@@ -26,6 +29,7 @@
 #define CATCH_DI 5U
 #define CATCH_DS 6U
 #define CATCH_SS 7U
+#define CATCH_LEVEL 8U
 /* The caller's return and Catch's one far pointer, which Catch drops. */
 #define CATCH_FRAME 8U
 #define GENERAL_PROTECTION 13U
@@ -45,6 +49,7 @@ cpu_next_t k16_Catch(W16Host *host, GuestRegs *regs)
     words[CATCH_DI] = (uint16_t) (regs->edi & DOS_OFFSET_MASK);
     words[CATCH_DS] = regs->ds;
     words[CATCH_SS] = regs->ss;
+    words[CATCH_LEVEL] = (uint16_t) host->vm->depth;
     (void) cpu_write(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, words, sizeof(words));
     w16_set_ax(regs, 0);
 
@@ -67,6 +72,10 @@ cpu_next_t k16_Throw(W16Host *host, GuestRegs *regs)
         host->dos.faulted = true;
         host->dos.fault_vector = GENERAL_PROTECTION;
         return CpuStop;
+    }
+    if (words[CATCH_LEVEL] != host->vm->depth) {
+        host->os->stub(host->os_context, "KERNEL!THROW");
+        return w16_end(host, W16_EXIT_UNBUILT);
     }
     regs->eip = words[CATCH_IP];
     regs->cs = words[CATCH_CS];

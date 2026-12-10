@@ -10,6 +10,7 @@
 
 #include "segments.h"
 #include "vmhost_fake.h"
+#include "w16_handlers.h"
 #include "w16_host.h"
 
 static VmhostFake fake;
@@ -198,6 +199,46 @@ static void test_targets(void)
                 !w16_system_target(&host, W16ModuleGdi, 1, &selector, &offset));
 }
 
+/* @p regs at a fresh call: @p words pushed as a Pascal caller pushes them, then its return. */
+static void push_call(GuestRegs *regs, const uint16_t *words, uint32_t count)
+{
+    regs->esp = 0x0800;
+    for (uint32_t at = 0; at < count; at++) {
+        (void) cpu_push16(&vm, regs, words[at]);
+    }
+    (void) cpu_push16(&vm, regs, 0x0017);
+    (void) cpu_push16(&vm, regs, 0x1234);
+}
+
+/*
+ * A Throw within the level its Catch ran at goes back to Catch's caller; one
+ * from another level ends the task, naming Throw, as no level is unwound.
+ */
+static void test_throw_levels(void)
+{
+    GuestRegs regs;
+
+    called(&regs, NULL, 0);
+
+    const uint16_t catch_words[] = {regs.ss, 0x0100};
+    const uint16_t throw_words[] = {regs.ss, 0x0100, 7};
+
+    push_call(&regs, catch_words, 2);
+    host_expect("Catch", k16_Catch(&host, &regs) == CpuGoOn);
+    push_call(&regs, throw_words, 3);
+    host_expect("a Throw in Catch's level", k16_Throw(&host, &regs) == CpuGoOn);
+    host_expect_u32("goes back to Catch's caller", regs.eip, 0x1234);
+    host_expect_u32("with the value thrown", regs.eax & 0xFFFFU, 7);
+
+    push_call(&regs, catch_words, 2);
+    (void) k16_Catch(&host, &regs);
+    vm.depth = 1;
+    push_call(&regs, throw_words, 3);
+    host_expect("a Throw from a level within it stops", k16_Throw(&host, &regs) == CpuStop);
+    host_expect_string("naming Throw", said, "KERNEL!THROW");
+    host_expect_u32("with 104h", host.exit_code, W16_EXIT_UNBUILT);
+}
+
 /* A call from 32-bit code whose 16-bit callee calls USER.174, which nobody built. */
 static const VmhostFakeStep unbuilt_call[] = {
     {CpuStepEntry, {W16_ENTRY_INDEX(W16ModuleUser, 174), 0, 0}, 0x0010, NULL},
@@ -243,4 +284,5 @@ void test_w16_entry(void)
     test_unbuilt();
     test_targets();
     test_nested_stop();
+    test_throw_levels();
 }
