@@ -1230,14 +1230,32 @@ bool user32_post(const GuiCall *call, const MSG *message)
     return posted;
 }
 
+/* To HWND_BROADCAST: every top-level window but owned ones, and TRUE (W2: Q102BCST). */
 BOOL WINAPI u32_PostMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam)
 {
     GuiCall call;
     MSG message = {hWnd, Msg, wParam, lParam, message_time(), pointer_now()};
+    BOOL posted;
 
     gui_gateway_enter(&call, GuiOpPostMessage);
 
-    BOOL posted = user32_post(&call, &message) ? TRUE : FALSE;
+    if (hWnd == HWND_BROADCAST) {
+        GuiWindows *windows = &user32_desktop()->windows;
+        GuiWindowList list;
+
+        user32_broadcast_windows(&list, false);
+        for (uint32_t index = 0; index < list.count; index++) {
+            const GuiWindow *window = gui_window_list_at(windows, &list, index);
+
+            if (window != NULL) {
+                message.hwnd = window->hwnd;
+                (void) user32_post(&call, &message);
+            }
+        }
+        posted = TRUE;
+    } else {
+        posted = user32_post(&call, &message) ? TRUE : FALSE;
+    }
 
     gui_gateway_leave(&call);
 

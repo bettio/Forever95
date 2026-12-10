@@ -17160,6 +17160,42 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Messages to HWND_BROADCAST, as W2's Q102BCST measured Windows 95: every
+    # top-level window, hidden, disabled and owned ones too, from the top of the
+    # stacking order down, and no child; a post skips owned windows; each call
+    # answers 1, and a send with a timeout writes 0 to its result.
+    forever95_build_pe_fixture(
+        NAME app_user_broadcast
+        SOURCE app_user_broadcast.c
+        DEF kernel32_user_broadcast.def
+        LIBRARIES user32_user_broadcast.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE user_broadcast_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.broadcast
+        ALSO_CPU 486
+        APP "${user_broadcast_fixture}"
+        LABELS "gui;thread"
+        EXPECT
+            "TEST_BEGIN: user.broadcast"
+            "CHECK: broadcast_send_all PASS"
+            "CHECK: broadcast_send_order PASS"
+            "CHECK: broadcast_send_answer PASS"
+            "CHECK: broadcast_other_thread PASS"
+            "CHECK: broadcast_post_owned PASS"
+            "CHECK: broadcast_timeout PASS"
+            "CHECK: broadcast_notify PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Messages sent between a program's threads (ADR-202): answered on the
     # receiver's thread while the sender waits, within a time or not at all,
     # crossed sends both answered, SMTO_BLOCK, a receiver that ends, a
@@ -20620,8 +20656,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
 
             # USER's and KEYBOARD's calls that need no window: text, code pages,
             # the screen's width, registered messages (W2: one table, case
-            # ignored), the tick count, a message to HWND_BROADCAST (PROVISIONAL:
-            # Windows 95 answers 1).
+            # ignored), the tick count, a message to HWND_BROADCAST (1, as W2
+            # measured Windows 95 answer it).
             forever95_add_runtime_test(
                 NAME run.w16_user
                 APP "${w16_user_program}"

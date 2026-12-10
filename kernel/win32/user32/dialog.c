@@ -669,20 +669,83 @@ bool user32_send_any(GuiCall *call, uint32_t hwnd, uint32_t message, uint32_t wp
     return answered;
 }
 
+void user32_broadcast_windows(GuiWindowList *list, bool owned)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    const GuiWindow *window;
+
+    gui_window_list_start(windows, list);
+    for (uint32_t depth = 0; (window = gui_window_at_depth(windows, depth)) != NULL; depth++) {
+        if (window->parent == 0 && window->owner_tid != 0 && (owned || window->owner_hwnd == 0)) {
+            gui_window_list_add(windows, list, window);
+        }
+    }
+}
+
+/* SendMessageTimeoutA's wait is counted in the PIT's ticks, rounded up. */
+#define MILLISECONDS_PER_TICK 10U
+
+typedef enum
+{
+    BroadcastSend,
+    BroadcastTimeout,
+    BroadcastNotify
+} broadcast_kind_t;
+
+/*
+ * A message sent to HWND_BROADCAST's windows one at a time, each answered
+ * before the next: a busy thread's holds the caller up (W3: Q103BCH, 3729
+ * ms for a thread asleep 4 s), which answers what is sent to it meanwhile.
+ * With a time, each window is given all of it (PROVISIONAL: W3 measured one
+ * busy window). A notice waits for no thread but the caller's own. No
+ * window's answer comes back.
+ */
+static void broadcast(GuiCall *call, broadcast_kind_t kind, uint32_t message, uint32_t wparam,
+                      uint32_t lparam, uint32_t flags, uint32_t timeout)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    GuiWindowList list;
+
+    user32_broadcast_windows(&list, true);
+    for (uint32_t index = 0; index < list.count; index++) {
+        const GuiWindow *window = gui_window_list_at(windows, &list, index);
+        uint32_t answer = 0;
+
+        if (window == NULL) {
+            continue;
+        }
+        if (window->owner_tid == call->context.tid) {
+            (void) user32_send(call, window->hwnd, message, wparam, lparam, &answer);
+        } else if (kind == BroadcastNotify) {
+            user32_notify(window, message, wparam, lparam);
+        } else {
+            uint32_t deadline =
+                scheduler_ticks() + (timeout + MILLISECONDS_PER_TICK - 1) / MILLISECONDS_PER_TICK;
+
+            (void) user32_send_between(call, window, message, wparam, lparam,
+                                       kind == BroadcastTimeout ? flags : SMTO_NORMAL,
+                                       kind == BroadcastTimeout, deadline, &answer);
+        }
+    }
+}
+
+/* To HWND_BROADCAST: every window sent the message, and 1 (W2). */
 DWORD WINAPI u32_SendMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam)
 {
     GuiCall call;
     uint32_t result = 0;
 
     gui_gateway_enter(&call, GuiOpSendMessage);
-    (void) user32_send_any(&call, hWnd, Msg, wParam, lParam, &result);
+    if (hWnd == HWND_BROADCAST) {
+        broadcast(&call, BroadcastSend, Msg, wParam, lParam, SMTO_NORMAL, 0);
+        result = 1;
+    } else {
+        (void) user32_send_any(&call, hWnd, Msg, wParam, lParam, &result);
+    }
     gui_gateway_leave(&call);
 
     return result;
 }
-
-/* SendMessageTimeoutA's wait is counted in the PIT's ticks, rounded up. */
-#define MILLISECONDS_PER_TICK 10U
 
 /*
  * What a destroyed window leaves in the result: Windows 95 writes a value
@@ -698,7 +761,8 @@ DWORD WINAPI u32_SendMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam)
  * whatever the flags, and answers 0 with 0 in the result; a message that
  * timed out is never delivered later; SMTO_BLOCK only stops the caller from
  * answering what others send it while it waits. A NULL result is not written
- * to, and the last error is never touched.
+ * to, and the last error is never touched. To HWND_BROADCAST: every window
+ * sent the message with the time each, 1, and 0 in the result (W2).
  */
 DWORD WINAPI u32_SendMessageTimeoutA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam,
                                      DWORD fuFlags, DWORD uTimeout, DWORD lpdwResult)
@@ -711,7 +775,10 @@ DWORD WINAPI u32_SendMessageTimeoutA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD 
 
     const GuiWindow *window = user32_window(hWnd);
 
-    if (window == NULL) {
+    if (hWnd == HWND_BROADCAST) {
+        broadcast(&call, BroadcastTimeout, Msg, wParam, lParam, fuFlags, uTimeout);
+        answer = 1;
+    } else if (window == NULL) {
         result = DEAD_WINDOW_RESULT;
     } else if (window->owner_tid == call.context.tid) {
         answer = user32_send(&call, hWnd, Msg, wParam, lParam, &result) ? 1 : 0;
@@ -759,6 +826,7 @@ BOOL WINAPI u32_InSendMessage(void)
  * a message, and the caller does not wait for it (Q43USER, notify: TRUE
  * both times, the other thread's procedure not yet called when it
  * returned, and called once after). Not a window: FALSE (PROVISIONAL).
+ * To HWND_BROADCAST: every window told, and TRUE (W2).
  */
 BOOL WINAPI u32_SendNotifyMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam)
 {
@@ -769,7 +837,10 @@ BOOL WINAPI u32_SendNotifyMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lP
 
     const GuiWindow *window = user32_window(hWnd);
 
-    if (window != NULL) {
+    if (hWnd == HWND_BROADCAST) {
+        broadcast(&call, BroadcastNotify, Msg, wParam, lParam, SMTO_NORMAL, 0);
+        answer = TRUE;
+    } else if (window != NULL) {
         if (window->owner_tid == call.context.tid) {
             (void) user32_send(&call, hWnd, Msg, wParam, lParam, NULL);
         } else {

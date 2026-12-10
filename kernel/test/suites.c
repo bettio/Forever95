@@ -206,6 +206,7 @@
 #define USER_SEND_THREADS_SUITE "user.send_threads"
 #define USER_THREAD_QUEUES_SUITE "user.thread_queues"
 #define USER_MSGWAIT_SEND_SUITE "user.msgwait_send"
+#define USER_BROADCAST_SUITE "user.broadcast"
 #define GUI_DEFAULT_PLACE_SUITE "gui.default_place"
 #define GUI_OWN_FRAME_SUITE "gui.own_frame"
 #define GUI_SAVED_BITS_STALE_SUITE "gui.saved_bits_stale"
@@ -5564,6 +5565,22 @@ static void run_send_threads_checks(const SuiteContext *context)
 
     run_self_checking_application(context, send_checks,
                                   sizeof(send_checks) / sizeof(send_checks[0]));
+}
+
+static void run_broadcast_checks(const SuiteContext *context)
+{
+    static const AppCheck broadcast_checks[] = {
+        {"broadcast_send_all", APP_BROADCAST_SEND_ALL},
+        {"broadcast_send_order", APP_BROADCAST_SEND_ORDER},
+        {"broadcast_send_answer", APP_BROADCAST_SEND_ANSWER},
+        {"broadcast_other_thread", APP_BROADCAST_OTHER_THREAD},
+        {"broadcast_post_owned", APP_BROADCAST_POST_OWNED},
+        {"broadcast_timeout", APP_BROADCAST_TIMEOUT},
+        {"broadcast_notify", APP_BROADCAST_NOTIFY},
+    };
+
+    run_self_checking_application(context, broadcast_checks,
+                                  sizeof(broadcast_checks) / sizeof(broadcast_checks[0]));
 }
 
 static void run_msgwait_send_checks(const SuiteContext *context)
@@ -12121,6 +12138,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_thread_queues_checks(context);
     } else if (strcmp(name, USER_MSGWAIT_SEND_SUITE) == 0) {
         run_msgwait_send_checks(context);
+    } else if (strcmp(name, USER_BROADCAST_SUITE) == 0) {
+        run_broadcast_checks(context);
     } else if (strcmp(name, GUI_FIND_WINDOW_EX_SUITE) == 0) {
         run_find_window_ex_checks(context);
     } else if (strcmp(name, GUI_DEFAULT_PLACE_SUITE) == 0) {

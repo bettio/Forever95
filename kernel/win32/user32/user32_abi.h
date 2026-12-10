@@ -526,6 +526,7 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define SWP_SHOWWINDOW 0x0040U
 #define SWP_HIDEWINDOW 0x0080U
 #define HWND_TOP 0U
+#define HWND_BROADCAST 0xFFFFU
 #define HWND_TOPMOST 0xFFFFFFFFU
 #define HWND_NOTOPMOST 0xFFFFFFFEU
 /* RedrawWindow's flags: what is made owed, what is taken away, which windows, and when. */

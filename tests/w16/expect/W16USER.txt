@@ -2,4 +2,4 @@
 =W16USER:case|upper=ABC|char=0051|lowerbuff=2|buffer=xyZ
 =W16USER:compare|less=1|same_ignoring_case=1
 =W16USER:codepage|oem82_to_ansi=E9|ansiE9_to_oem=82
-=W16USER:user|screen_width=640|message_registered=1|ticks=1|broadcast=0
+=W16USER:user|screen_width=640|message_registered=1|ticks=1|broadcast=1

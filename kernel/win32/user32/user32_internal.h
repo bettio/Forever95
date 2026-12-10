@@ -438,6 +438,15 @@ bool user32_send_between(GuiCall *call, const GuiWindow *window, uint32_t messag
 bool user32_send_any(GuiCall *call, uint32_t hwnd, uint32_t message, uint32_t wparam,
                      uint32_t lparam, uint32_t *result_out);
 
+/*
+ * The windows a message to HWND_BROADCAST goes to, as Windows 95 sends one
+ * (W2: Q102BCST): every top-level window of every thread and process,
+ * hidden, disabled and owned popups too, and no child, from the top of the
+ * stacking order down (across processes, PROVISIONAL). Without @p owned,
+ * owned windows are left out, as a post leaves them.
+ */
+void user32_broadcast_windows(GuiWindowList *list, bool owned);
+
 /**
  * @brief WM_COPYDATA built in the kernel, @p size bytes of @p kind, sent to a
  *        window of any thread and waited for (ADR-217)

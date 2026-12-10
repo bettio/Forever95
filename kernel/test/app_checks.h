@@ -2174,6 +2174,15 @@
 #define APP_THREAD_QUEUES_TOLD 0x0008
 #define APP_THREAD_QUEUES_ACTIVE 0x0010
 
+/* user.broadcast, one bit per check of messages to HWND_BROADCAST (W2's Q102BCST). */
+#define APP_BROADCAST_SEND_ALL 0x0001
+#define APP_BROADCAST_SEND_ORDER 0x0002
+#define APP_BROADCAST_SEND_ANSWER 0x0004
+#define APP_BROADCAST_OTHER_THREAD 0x0008
+#define APP_BROADCAST_POST_OWNED 0x0010
+#define APP_BROADCAST_TIMEOUT 0x0020
+#define APP_BROADCAST_NOTIFY 0x0040
+
 /* user.msgwait_send, one bit per check of a send to a thread in MsgWaitForMultipleObjects. */
 #define APP_MSGWAIT_SEND_AT_ONCE 0x0001
 #define APP_MSGWAIT_SEND_EVENT 0x0002
