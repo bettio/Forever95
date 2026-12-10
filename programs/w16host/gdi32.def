@@ -23,3 +23,14 @@ GetTextColor@4
 SetBkMode@8
 GetBkMode@4
 GetDeviceCaps@8
+MoveToEx@16
+GetCurrentPositionEx@8
+LineTo@12
+BitBlt@36
+GetPixel@12
+SetPixel@16
+TextOutA@20
+ExtTextOutA@32
+GetTextExtentPointA@16
+GetTextMetricsA@8
+GetTextFaceA@12

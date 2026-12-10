@@ -1,0 +1,274 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * GDI's drawing and text (ADR-283), in W16HOST's own Win32 calls. Win16's
+ * points come back packed in a DWORD, x in the low word: MoveTo's old
+ * position, GetCurrentPosition, GetTextExtent's size. TEXTMETRIC is 31
+ * bytes, packed to bytes as Win16's structures are; ExtTextOut's widths
+ * are words, widened for the characters GDI32 draws.
+ */
+
+#include "w16_handlers.h"
+
+#include "dos_calls.h"
+#include "win32.h"
+
+#define RECT16_BYTES 8U
+#define SIZE16_BYTES 4U
+#define TEXTMETRIC16_BYTES 31U
+#define TEXT16_MAX 256U
+
+static void put16(uint8_t *at, uint32_t value)
+{
+    at[0] = (uint8_t) value;
+    at[1] = (uint8_t) (value >> 8);
+}
+
+static int16_t word_at(const uint8_t *at)
+{
+    return (int16_t) ((uint32_t) at[0] | (uint32_t) at[1] << 8);
+}
+
+static HDC dc_at(W16Host *host, GuestRegs *regs, uint32_t at)
+{
+    return (HDC) (uintptr_t) w16_object32(host, W16HandleDc, w16_arg16(host, regs, at));
+}
+
+static int int_at(W16Host *host, GuestRegs *regs, uint32_t at)
+{
+    return (int16_t) w16_arg16(host, regs, at);
+}
+
+/* A point or a size as Win16 answers one: x (or cx) in AX, y (or cy) in DX. */
+static uint32_t packed(LONG x, LONG y)
+{
+    return ((uint32_t) x & DOS_OFFSET_MASK) | (uint32_t) y << 16;
+}
+
+/* @p count bytes of 16-bit memory at @p far, in place; NULL for none or a bad pointer. */
+static const char *text_at(W16Host *host, uint32_t far, int count)
+{
+    if (count <= 0) {
+        return "";
+    }
+
+    return cpu_host_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, (uint32_t) count,
+                       false);
+}
+
+/* MoveTo(hdc, x, y): the position before, packed. */
+cpu_next_t g16_MoveTo(W16Host *host, GuestRegs *regs)
+{
+    POINT old = {0, 0};
+
+    w16_set_dx_ax(regs,
+                  MoveToEx(dc_at(host, regs, 4), int_at(host, regs, 2), int_at(host, regs, 0), &old)
+                      ? packed(old.x, old.y)
+                      : 0U);
+
+    return CpuGoOn;
+}
+
+cpu_next_t g16_GetCurrentPosition(W16Host *host, GuestRegs *regs)
+{
+    POINT at = {0, 0};
+
+    w16_set_dx_ax(regs, GetCurrentPositionEx(dc_at(host, regs, 0), &at) ? packed(at.x, at.y) : 0U);
+
+    return CpuGoOn;
+}
+
+cpu_next_t g16_LineTo(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(
+        regs, LineTo(dc_at(host, regs, 4), int_at(host, regs, 2), int_at(host, regs, 0)) ? 1U : 0U);
+
+    return CpuGoOn;
+}
+
+/* BitBlt(hdcDest, x, y, cx, cy, hdcSrc, xSrc, ySrc, dwRop). */
+cpu_next_t g16_BitBlt(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, BitBlt(dc_at(host, regs, 18), int_at(host, regs, 16), int_at(host, regs, 14),
+                            int_at(host, regs, 12), int_at(host, regs, 10), dc_at(host, regs, 8),
+                            int_at(host, regs, 6), int_at(host, regs, 4), w16_arg32(host, regs, 0))
+                         ? 1U
+                         : 0U);
+
+    return CpuGoOn;
+}
+
+cpu_next_t g16_GetPixel(W16Host *host, GuestRegs *regs)
+{
+    w16_set_dx_ax(regs,
+                  GetPixel(dc_at(host, regs, 4), int_at(host, regs, 2), int_at(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* SetPixel(hdc, x, y, crColor): the colour set. */
+cpu_next_t g16_SetPixel(W16Host *host, GuestRegs *regs)
+{
+    w16_set_dx_ax(regs, SetPixel(dc_at(host, regs, 8), int_at(host, regs, 6), int_at(host, regs, 4),
+                                 w16_arg32(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* TextOut(hdc, x, y, lpString, cbString). */
+cpu_next_t g16_TextOut(W16Host *host, GuestRegs *regs)
+{
+    int count = int_at(host, regs, 0);
+    const char *text = text_at(host, w16_arg32(host, regs, 2), count);
+
+    w16_set_ax(regs, text != NULL && TextOutA(dc_at(host, regs, 10), int_at(host, regs, 8),
+                                              int_at(host, regs, 6), text, count > 0 ? count : 0)
+                         ? 1U
+                         : 0U);
+
+    return CpuGoOn;
+}
+
+/*
+ * ExtTextOut(hdc, x, y, fuOptions, lprc, lpString, cbString, lpDx): the
+ * rectangle a RECT16, the widths words, as many as GDI32 draws characters.
+ */
+cpu_next_t g16_ExtTextOut(W16Host *host, GuestRegs *regs)
+{
+    uint32_t rect_far = w16_arg32(host, regs, 10);
+    uint32_t widths_far = w16_arg32(host, regs, 0);
+    int count = (int) w16_arg16(host, regs, 4);
+    const char *text = text_at(host, w16_arg32(host, regs, 6), count);
+    int widths[TEXT16_MAX];
+    RECT rect;
+    uint8_t bytes[RECT16_BYTES];
+
+    if (count > (int) TEXT16_MAX) {
+        count = (int) TEXT16_MAX;
+    }
+    if (text == NULL ||
+        (rect_far != 0 && !cpu_read(host->vm, (uint16_t) (rect_far >> 16),
+                                    rect_far & DOS_OFFSET_MASK, bytes, sizeof(bytes)))) {
+        w16_set_ax(regs, 0);
+        return CpuGoOn;
+    }
+    if (rect_far != 0) {
+        rect.left = word_at(bytes + 0);
+        rect.top = word_at(bytes + 2);
+        rect.right = word_at(bytes + 4);
+        rect.bottom = word_at(bytes + 6);
+    }
+    if (widths_far != 0 && count > 0) {
+        const uint8_t *words =
+            cpu_host_at(host->vm, (uint16_t) (widths_far >> 16), widths_far & DOS_OFFSET_MASK,
+                        (uint32_t) count * 2U, false);
+
+        if (words == NULL) {
+            w16_set_ax(regs, 0);
+            return CpuGoOn;
+        }
+        for (int i = 0; i < count; i++) {
+            widths[i] = word_at(words + 2 * i);
+        }
+    }
+    w16_set_ax(regs,
+               ExtTextOutA(dc_at(host, regs, 20), int_at(host, regs, 18), int_at(host, regs, 16),
+                           w16_arg16(host, regs, 14), rect_far != 0 ? &rect : NULL, text,
+                           (UINT) count, widths_far != 0 ? widths : NULL)
+                   ? 1U
+                   : 0U);
+
+    return CpuGoOn;
+}
+
+/* GetTextExtent(hdc, lpString, cbString): the size, packed. */
+cpu_next_t g16_GetTextExtent(W16Host *host, GuestRegs *regs)
+{
+    int count = int_at(host, regs, 0);
+    const char *text = text_at(host, w16_arg32(host, regs, 2), count);
+    SIZE size = {0, 0};
+
+    w16_set_dx_ax(regs, text != NULL && GetTextExtentPointA(dc_at(host, regs, 6), text,
+                                                            count > 0 ? count : 0, &size)
+                            ? packed(size.cx, size.cy)
+                            : 0U);
+
+    return CpuGoOn;
+}
+
+/* GetTextExtentPoint(hdc, lpString, cbString, lpSize): a SIZE16. */
+cpu_next_t g16_GetTextExtentPoint(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    int count = int_at(host, regs, 4);
+    const char *text = text_at(host, w16_arg32(host, regs, 6), count);
+    SIZE size = {0, 0};
+    uint8_t size16[SIZE16_BYTES];
+    BOOL done = text != NULL &&
+                GetTextExtentPointA(dc_at(host, regs, 10), text, count > 0 ? count : 0, &size);
+
+    if (done) {
+        put16(size16 + 0, (uint32_t) size.cx);
+        put16(size16 + 2, (uint32_t) size.cy);
+        done = cpu_write(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, size16,
+                         sizeof(size16));
+    }
+    w16_set_ax(regs, done ? 1U : 0U);
+
+    return CpuGoOn;
+}
+
+/* GetTextMetrics(hdc, lptm): TEXTMETRIC16, its words then its bytes then its last words. */
+cpu_next_t g16_GetTextMetrics(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    uint8_t tm16[TEXTMETRIC16_BYTES];
+    TEXTMETRICA tm;
+    BOOL done = GetTextMetricsA(dc_at(host, regs, 4), &tm);
+
+    if (done) {
+        put16(tm16 + 0, (uint32_t) tm.tmHeight);
+        put16(tm16 + 2, (uint32_t) tm.tmAscent);
+        put16(tm16 + 4, (uint32_t) tm.tmDescent);
+        put16(tm16 + 6, (uint32_t) tm.tmInternalLeading);
+        put16(tm16 + 8, (uint32_t) tm.tmExternalLeading);
+        put16(tm16 + 10, (uint32_t) tm.tmAveCharWidth);
+        put16(tm16 + 12, (uint32_t) tm.tmMaxCharWidth);
+        put16(tm16 + 14, (uint32_t) tm.tmWeight);
+        tm16[16] = tm.tmItalic;
+        tm16[17] = tm.tmUnderlined;
+        tm16[18] = tm.tmStruckOut;
+        tm16[19] = tm.tmFirstChar;
+        tm16[20] = tm.tmLastChar;
+        tm16[21] = tm.tmDefaultChar;
+        tm16[22] = tm.tmBreakChar;
+        tm16[23] = tm.tmPitchAndFamily;
+        tm16[24] = tm.tmCharSet;
+        put16(tm16 + 25, (uint32_t) tm.tmOverhang);
+        put16(tm16 + 27, (uint32_t) tm.tmDigitizedAspectX);
+        put16(tm16 + 29, (uint32_t) tm.tmDigitizedAspectY);
+        done =
+            cpu_write(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, tm16, sizeof(tm16));
+    }
+    w16_set_ax(regs, done ? 1U : 0U);
+
+    return CpuGoOn;
+}
+
+/* GetTextFace(hdc, nCount, lpFaceName): the face's length, its name cut to nCount. */
+cpu_next_t g16_GetTextFace(W16Host *host, GuestRegs *regs)
+{
+    int size = int_at(host, regs, 4);
+    uint32_t far = w16_arg32(host, regs, 0);
+    char *out = size > 0 ? cpu_host_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK,
+                                       (uint32_t) size, true)
+                         : NULL;
+
+    w16_set_ax(regs, out != NULL ? (uint16_t) GetTextFaceA(dc_at(host, regs, 6), size, out) : 0U);
+
+    return CpuGoOn;
+}

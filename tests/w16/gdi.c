@@ -9,6 +9,9 @@
  * a font and a bitmap made and read back by GetObject as 16-bit structures,
  * whole and cut short; selections into a memory DC and back; its colours
  * and mode saved and restored; a clipping region; the screen's sizes.
+ * Then drawing on a 32-bit bitmap and copying it, the System font's
+ * TEXTMETRIC as 16-bit words, text extents packed and as a SIZE, and an
+ * opaque ExtTextOut's rectangle read back.
  */
 #include "kit.h"
 
@@ -18,6 +21,89 @@ static BYTE bits[8] = {0xF0, 0, 0x0F, 0, 0xAA, 0, 0x55, 0};
 static LOGFONT font;
 static LOGFONT back;
 static const char face[] = "MS Sans Serif";
+static const char hello[] = "Hello";
+static int widths[5] = {10, 10, 10, 10, 10};
+static char face_name[32];
+
+static void draw(void)
+{
+    HDC dc = CreateCompatibleDC(NULL);
+    HDC copy = CreateCompatibleDC(NULL);
+    HBITMAP surface = CreateBitmap(16, 16, 1, 32, NULL);
+    HBITMAP target = CreateBitmap(16, 16, 1, 32, NULL);
+    HGDIOBJ old_surface = SelectObject(dc, surface);
+    HGDIOBJ old_target = SelectObject(copy, target);
+    TEXTMETRIC tm;
+    SIZE size;
+    DWORD extent;
+    RECT box;
+
+    w16_line("draw");
+    w16_dec("white", BitBlt(dc, 0, 0, 16, 16, NULL, 0, 0, WHITENESS));
+    w16_hex("blank", GetPixel(dc, 3, 3), 8);
+    w16_hex("set", SetPixel(dc, 3, 3, RGB(10, 20, 30)), 8);
+    w16_hex("got", GetPixel(dc, 3, 3), 8);
+    w16_flush();
+    w16_line("draw_line");
+    w16_hex("old_pos", MoveTo(dc, 1, 5), 8);
+    w16_dec("line", LineTo(dc, 9, 5));
+    w16_hex("pos", GetCurrentPosition(dc), 8);
+    w16_hex("on_line", GetPixel(dc, 4, 5), 8);
+    w16_hex("past_end", GetPixel(dc, 9, 5), 8);
+    w16_dec("blt", BitBlt(copy, 0, 0, 16, 16, dc, 0, 0, SRCCOPY));
+    w16_hex("copied", GetPixel(copy, 3, 3), 8);
+    w16_flush();
+
+    w16_line("metrics");
+    w16_dec("got", GetTextMetrics(dc, &tm));
+    w16_dec("height", tm.tmHeight);
+    w16_dec("ascent", tm.tmAscent);
+    w16_dec("descent", tm.tmDescent);
+    w16_dec("internal", tm.tmInternalLeading);
+    w16_dec("external", tm.tmExternalLeading);
+    w16_dec("ave", tm.tmAveCharWidth);
+    w16_dec("max", tm.tmMaxCharWidth);
+    w16_dec("weight", tm.tmWeight);
+    w16_flush();
+    w16_line("metrics_chars");
+    w16_hex("first", tm.tmFirstChar, 2);
+    w16_hex("last", tm.tmLastChar, 2);
+    w16_hex("default", tm.tmDefaultChar, 2);
+    w16_hex("break", tm.tmBreakChar, 2);
+    w16_hex("pitch_family", tm.tmPitchAndFamily, 2);
+    w16_dec("charset", tm.tmCharSet);
+    w16_dec("overhang", tm.tmOverhang);
+    w16_dec("aspect_x", tm.tmDigitizedAspectX);
+    w16_dec("aspect_y", tm.tmDigitizedAspectY);
+    w16_flush();
+
+    extent = GetTextExtent(dc, hello, 5);
+    w16_line("extent");
+    w16_dec("cx_positive", LOWORD(extent) > 0);
+    w16_dec("cy_is_height", HIWORD(extent) == (WORD) tm.tmHeight);
+    w16_dec("point", GetTextExtentPoint(dc, hello, 5, &size));
+    w16_dec("same", size.cx == (int) LOWORD(extent) && size.cy == (int) HIWORD(extent));
+    w16_dec("face_ok", GetTextFace(dc, sizeof(face_name), face_name) > 0);
+    w16_text("face", face_name);
+    w16_flush();
+
+    SetRect(&box, 4, 4, 12, 12);
+    SetBkColor(dc, RGB(0, 0, 255));
+    w16_line("text");
+    w16_dec("opaque", ExtTextOut(dc, 0, 0, ETO_OPAQUE, &box, hello, 0, NULL));
+    w16_hex("inside", GetPixel(dc, 11, 11), 8);
+    w16_hex("outside", GetPixel(dc, 12, 12), 8);
+    w16_dec("widths", ExtTextOut(dc, 0, 0, 0, NULL, hello, 5, widths));
+    w16_dec("text_out", TextOut(dc, 0, 0, hello, 5));
+    w16_flush();
+
+    SelectObject(dc, old_surface);
+    SelectObject(copy, old_target);
+    DeleteDC(dc);
+    DeleteDC(copy);
+    DeleteObject(surface);
+    DeleteObject(target);
+}
 
 int w16_main(void)
 {
@@ -111,6 +197,8 @@ int w16_main(void)
     w16_dec("logpixelsy", GetDeviceCaps(dc, LOGPIXELSY));
     w16_dec("numcolors", GetDeviceCaps(dc, NUMCOLORS));
     w16_flush();
+
+    draw();
 
     w16_line("delete");
     w16_dec("unrealize", UnrealizeObject(brush));

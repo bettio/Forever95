@@ -6,4 +6,10 @@
 =W16GDI:state|bk=00FFFFFF|text=00000000|mode=2|saved=1|restored=1|text_back=00020202|bk_back=00010101|mode_back=1
 =W16GDI:clip|kind=2|deleted=1
 =W16GDI:caps|horz=640|vert=480|logpixelsy=96|numcolors=-1
+=W16GDI:draw|white=1|blank=00FFFFFF|set=001E140A|got=001E140A
+=W16GDI:draw_line|old_pos=00000000|line=1|pos=00050009|on_line=00000000|past_end=00FFFFFF|blt=1|copied=001E140A
+=W16GDI:metrics|got=1|height=16|ascent=13|descent=3|internal=3|external=0|ave=7|max=14|weight=700
+=W16GDI:metrics_chars|first=20|last=FF|default=80|break=20|pitch_family=21|charset=0|overhang=0|aspect_x=96|aspect_y=96
+=W16GDI:extent|cx_positive=1|cy_is_height=1|point=1|same=1|face_ok=1|face=System
+=W16GDI:text|opaque=1|inside=00FF0000|outside=00FFFFFF|widths=1|text_out=1
 =W16GDI:delete|unrealize=1|pen=1|brush=1|dc=1|font=1|bitmap=1

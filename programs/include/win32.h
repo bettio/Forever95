@@ -881,6 +881,16 @@ typedef struct
     LONG cy;
 } SIZE;
 
+__declspec(dllimport) BOOL WINAPI MoveToEx(HDC hdc, int x, int y, POINT *lppt);
+__declspec(dllimport) BOOL WINAPI GetCurrentPositionEx(HDC hdc, POINT *lppt);
+__declspec(dllimport) BOOL WINAPI LineTo(HDC hdc, int x, int y);
+__declspec(dllimport) BOOL WINAPI ExtTextOutA(HDC hdc, int x, int y, UINT options,
+                                              const RECT *lprect, const char *lpString, UINT c,
+                                              const int *lpDx);
+__declspec(dllimport) BOOL WINAPI GetTextExtentPointA(HDC hdc, const char *lpString, int c,
+                                                      SIZE *lpsz);
+__declspec(dllimport) int WINAPI GetTextFaceA(HDC hdc, int c, char *lpName);
+
 typedef struct
 {
     LONG tmHeight;
