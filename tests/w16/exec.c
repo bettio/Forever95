@@ -7,7 +7,8 @@
 /*
  * WinExec from a 16-bit program (W1: Q101EXEC): a 16-bit child's instance,
  * its path, and its usage 1 until it ends; a 32-bit child's, its path empty
- * and its usage 0 at once; a missing file and a missing path.
+ * and its usage 0 at once, while it still runs; a missing file and a missing
+ * path.
  */
 #include "kit.h"
 
@@ -38,7 +39,7 @@ int w16_main(void)
     w16_dec("usage", GetModuleUsage(h));
     w16_flush();
 
-    h = WinExec("C:\\WINDOWS\\SYSTEM\\DOSHOST.EXE", SW_SHOWNORMAL);
+    h = WinExec("C:\\W16\\WAIT32.EXE", SW_SHOWNORMAL);
     path[0] = 'x';
     path[1] = '\0';
     n = GetModuleFileName(h, path, sizeof(path));
@@ -47,6 +48,7 @@ int w16_main(void)
     w16_dec("len", n);
     w16_dec("usage", GetModuleUsage(h));
     w16_flush();
+    _lclose(_lcreat("C:\\W16\\OUT\\GO32.TXT", 0));
 
     w16_line("errors");
     w16_dec("missing_file", WinExec("C:\\W16\\NONE.EXE", SW_SHOWNORMAL));

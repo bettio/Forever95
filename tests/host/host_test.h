@@ -145,6 +145,7 @@ void test_w16_ne(void);
 void test_w16_load(void);
 void test_w16_task(void);
 void test_w16_entry(void);
+void test_w16_user(void);
 
 void test_regions(void);
 void test_address_space(void);

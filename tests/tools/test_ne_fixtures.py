@@ -17,6 +17,7 @@ Usage: test_ne_fixtures.py TOOL SOURCE_DIR BUILD_DIR (ARGUMENTS_FILE PROGRAM)...
 
 import os
 import subprocess
+import struct
 import sys
 import tempfile
 
@@ -52,6 +53,10 @@ def main():
         arguments_file, program = pairs[index], pairs[index + 1]
         with open(program, "rb") as stream:
             built = stream.read()
+        # The mark the tool writes, read against Windows 3.10's own number, not the tool's.
+        header = struct.unpack_from("<I", built, 0x3C)[0]
+        if struct.unpack_from("<H", built, header + 0x3E)[0] != 0x030A:
+            faults.append("%s is not marked for Windows 3.10" % os.path.basename(program))
         for tree in (source_dir, build_dir):
             if os.path.abspath(tree).encode() in built:
                 faults.append("%s names %s" % (os.path.basename(program), tree))
