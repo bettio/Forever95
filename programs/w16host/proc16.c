@@ -86,17 +86,23 @@ uint32_t w16_proc_call(W16Host *host, uint32_t slot, uint32_t hwnd, uint32_t mes
 {
     const W16Proc32 *proc = slot < W16_PROCS32 ? &host->procs32[slot] : NULL;
     uint16_t dgroup = (uint16_t) (host->task.hinstance + 1U);
+    const W16Message message32 = {hwnd, message, wparam, lparam};
+    W16Converted converted;
     GuestRegs regs = {0};
 
-    if (proc == NULL || proc->far16 == 0 || host->live_entries == 0) {
+    /* A message Win16 lacks, or one that cannot be converted, never reaches 16-bit code. */
+    if (proc == NULL || proc->far16 == 0 || host->live_entries == 0 ||
+        w16_message_to16(host, &message32, &converted) != W16MessageConverted) {
         return proc != NULL && proc->kind == W16ProcDialog
                    ? 0
                    : host->os->default_proc(host->os_context, hwnd, message, wparam, lparam);
     }
 
+    const W16Message *message16 = &converted.message;
     const uint16_t words[5] = {
-        w16_window16(host, hwnd),  (uint16_t) message, (uint16_t) wparam,
-        (uint16_t) (lparam >> 16), (uint16_t) lparam,
+        (uint16_t) message16->hwnd,   (uint16_t) message16->message,
+        (uint16_t) message16->wparam, (uint16_t) (message16->lparam >> 16),
+        (uint16_t) message16->lparam,
     };
 
     regs.ss = host->vm->stack_ss;
@@ -111,7 +117,7 @@ uint32_t w16_proc_call(W16Host *host, uint32_t slot, uint32_t hwnd, uint32_t mes
         return regs.eax & WORD_MASK;
     }
 
-    return (regs.eax & WORD_MASK) | (regs.edx & WORD_MASK) << 16;
+    return w16_answer_to32(host, &message32, (regs.eax & WORD_MASK) | (regs.edx & WORD_MASK) << 16);
 }
 
 /* An entry of the THUNK block: a 32-bit procedure called as a Pascal (hWnd, msg, wParam, lParam).
@@ -119,12 +125,26 @@ uint32_t w16_proc_call(W16Host *host, uint32_t slot, uint32_t hwnd, uint32_t mes
 cpu_next_t w16_thunk_entry(W16Host *host, uint16_t index, GuestRegs *regs)
 {
     uint32_t proc32 = index < W16_PROCS16 ? host->procs16[index] : 0;
+    const W16Message message16 = {w16_arg16(host, regs, 8), w16_arg16(host, regs, 6),
+                                  w16_arg16(host, regs, 4), w16_arg32(host, regs, 0)};
+    W16Converted converted;
     uint32_t result = 0;
 
+    /* A message 16-bit code sends that cannot be converted ends its task, naming it. */
+    if (w16_message_to32(host, &message16, &converted) != W16MessageConverted) {
+        char name[W16_MESSAGE_NAME_SIZE];
+
+        w16_message_name(message16.message, name, sizeof(name));
+        host->os->stub(host->os_context, name);
+        return w16_end(host, W16_EXIT_UNBUILT);
+    }
     if (proc32 != 0) {
-        result = host->os->call_proc(
-            host->os_context, proc32, w16_window32(host, w16_arg16(host, regs, 8)),
-            w16_arg16(host, regs, 6), w16_arg16(host, regs, 4), w16_arg32(host, regs, 0));
+        const W16Message *message32 = &converted.message;
+
+        result = w16_answer_to16(host, &message16,
+                                 host->os->call_proc(host->os_context, proc32, message32->hwnd,
+                                                     message32->message, message32->wparam,
+                                                     message32->lparam));
     }
     w16_set_dx_ax(regs, result);
 

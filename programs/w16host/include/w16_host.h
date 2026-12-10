@@ -27,6 +27,7 @@
 #include "w16_library.h"
 #include "w16_load.h"
 #include "w16_modules.h"
+#include "w16_msg.h"
 #include "w16_proc.h"
 #include "w16_task.h"
 

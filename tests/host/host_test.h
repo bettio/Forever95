@@ -149,6 +149,7 @@ void test_w16_user(void);
 void test_w16_res(void);
 void test_w16_handles(void);
 void test_w16_proc(void);
+void test_w16_msg(void);
 
 void test_regions(void);
 void test_address_space(void);

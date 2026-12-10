@@ -181,7 +181,7 @@ static void test_call(void)
     fake.count = 1;
     fake.taken = 0;
     host_expect_u32("a window procedure answers DX:AX",
-                    w16_proc_call(&host, window, 0x00030286, 0x0111, 0x00051234, 0x11223344),
+                    w16_proc_call(&host, window, 0x00030286, 0x0401, 0x00051234, 0x11223344),
                     0x22221111);
     host_expect_u32("AX its DGROUP", seen.eax & 0xFFFFU, 0x0127);
     host_expect_u32("DS too", seen.ds, 0x0127);
@@ -190,7 +190,7 @@ static void test_call(void)
     host_expect_u32("lParam's low word", seen_words[2], 0x3344);
     host_expect_u32("lParam's high word", seen_words[3], 0x1122);
     host_expect_u32("wParam cut", seen_words[4], 0x1234);
-    host_expect_u32("the message", seen_words[5], 0x0111);
+    host_expect_u32("the message", seen_words[5], 0x0401);
     host_expect_u32("the window's low word", seen_words[6], 0x0286);
 
     fake.taken = 0;
@@ -207,7 +207,7 @@ static void test_call(void)
 /* A THUNK entry calls its 32-bit procedure with the window widened, and returns as Pascal does. */
 static void test_thunk_entry(void)
 {
-    static const uint16_t words[] = {0x0286, 0x0111, 0x1234, 0x1122, 0x3344};
+    static const uint16_t words[] = {0x0286, 0x0401, 0x1234, 0x1122, 0x3344};
     GuestRegs regs;
 
     start();
@@ -225,7 +225,7 @@ static void test_thunk_entry(void)
     host_expect_u32("its procedure called", calls, 1);
     host_expect_u32("that procedure", call_args[0], 0x77770000);
     host_expect_u32("the window widened", call_args[1], 0x00030286);
-    host_expect_u32("the message", call_args[2], 0x0111);
+    host_expect_u32("the message", call_args[2], 0x0401);
     host_expect_u32("wParam", call_args[3], 0x1234);
     host_expect_u32("lParam", call_args[4], 0x11223344);
     host_expect_u32("its answer in AX", regs.eax & 0xFFFFU, 0xAAAA);
