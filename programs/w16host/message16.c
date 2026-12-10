@@ -184,28 +184,34 @@ static cpu_next_t unconvertible(W16Host *host, uint32_t message16)
 }
 
 /*
- * SendMessage and PostMessage (hWnd, msg, wParam, lParam): to HWND_BROADCAST
- * USER32's broadcast; to a window, the message converted and its answer back.
- * A post's parameters must not point: what a pointer names would be gone.
+ * SendMessage and PostMessage (hWnd, msg, wParam, lParam): the message
+ * converted, and to a window its answer back; to HWND_BROADCAST USER32's
+ * broadcast, whose answer is its own. A broadcast is converted as a message
+ * to no window, so that no class's numbers apply. A post's parameters must
+ * not point: what a pointer names would be gone.
  */
 cpu_next_t w16_send(W16Host *host, GuestRegs *regs, const W16Message *message, bool post)
 {
     const W16Message message16 = *message;
+    bool broadcast = message16.hwnd == BROADCAST16;
+    W16Message unaddressed = message16;
     W16Converted converted;
 
-    if (message16.hwnd == BROADCAST16) {
-        uint32_t answer =
-            post ? (uint32_t) PostMessageA(HWND_BROADCAST, message16.message, message16.wparam,
-                                           (LPARAM) message16.lparam)
-                 : (uint32_t) SendMessageA(HWND_BROADCAST, message16.message, message16.wparam,
-                                           (LPARAM) message16.lparam);
-
-        w16_set_dx_ax(regs, answer);
-        return CpuGoOn;
+    if (broadcast) {
+        unaddressed.hwnd = 0;
     }
-    if (w16_message_to32(host, &message16, &converted) != W16MessageConverted ||
+    if (w16_message_to32(host, &unaddressed, &converted) != W16MessageConverted ||
         (post && converted.copy != W16CopyNone)) {
         return unconvertible(host, message16.message);
+    }
+    if (broadcast) {
+        const W16Message *b = &converted.message;
+
+        w16_set_dx_ax(regs, post ? (uint32_t) PostMessageA(HWND_BROADCAST, b->message, b->wparam,
+                                                           (LPARAM) b->lparam)
+                                 : (uint32_t) SendMessageA(HWND_BROADCAST, b->message, b->wparam,
+                                                           (LPARAM) b->lparam));
+        return CpuGoOn;
     }
 
     const W16Message *m = &converted.message;

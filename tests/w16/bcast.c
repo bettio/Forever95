@@ -10,6 +10,8 @@
  * visible, hidden, disabled and owned, never a child, in z-order, the top
  * first, wParam and lParam as given and InSendMessage 0 for the thread's
  * own send; posted, to every one but the owned; each call answering 1.
+ * WM_WININICHANGE broadcast with a section's name brings each window the
+ * name, converted as a send to one window converts it.
  */
 #include "kit.h"
 
@@ -27,6 +29,7 @@ static WPARAM seen_wp;
 static LPARAM seen_lp;
 static BOOL seen_insend = 2;
 static int posting;
+static int got_section;
 
 static int index_of(HWND hwnd)
 {
@@ -42,6 +45,12 @@ static int index_of(HWND hwnd)
 
 LRESULT FAR PASCAL __export W16BcastProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
+    if (msg == WM_WININICHANGE) {
+        if (lp != 0 && lstrcmp((LPCSTR) lp, "intl") == 0) {
+            got_section++;
+        }
+        return 0;
+    }
     if (msg == message && message != 0) {
         int i = index_of(hwnd);
 
@@ -140,6 +149,11 @@ int w16_main(void)
     w16_dec("disabled", got_post[2]);
     w16_dec("owned", got_post[3]);
     w16_dec("child", got_post[4]);
+    w16_flush();
+
+    w16_line("section");
+    w16_dec("answer", (int) SendMessage(HWND_BROADCAST, WM_WININICHANGE, 0, (LPARAM) (LPCSTR) "intl"));
+    w16_dec("windows", got_section);
     w16_flush();
 
     DestroyWindow(windows[3]);
