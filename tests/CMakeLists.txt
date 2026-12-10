@@ -355,6 +355,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/w16host/string16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/module16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/exec16.c"
+        "${CMAKE_SOURCE_DIR}/programs/w16host/catch16.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_modules.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/global.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_global.c"
@@ -20134,6 +20135,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16LMEM SOURCES lmem.c lheap.asm OUT_VARIABLE w16_lmem_program)
             forever95_build_ne_fixture(NAME W16DOS SOURCES dosfns.c OUT_VARIABLE w16_dos_program)
             forever95_build_ne_fixture(NAME W16STR SOURCES strings.c OUT_VARIABLE w16_str_program)
+            forever95_build_ne_fixture(NAME W16CATCH SOURCES catch.c OUT_VARIABLE w16_catch_program)
             forever95_build_ne_fixture(NAME W16FILE SOURCES files16.c OUT_VARIABLE w16_file_program)
             forever95_build_ne_fixture(
                 NAME W16DLL LIBRARY SOURCES library.c HEAP 1024 OUT_VARIABLE w16_dll_library)
@@ -20400,6 +20402,27 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "APP_EXIT: 20"
                     "RUN: done"
                 REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # Catch and Throw: Catch answers 0, then the value Throw sends back
+            # from five calls deeper.
+            forever95_add_runtime_test(
+                NAME run.w16_catch
+                APP "${w16_catch_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16CATCH.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 28"
+                    "RUN: done"
+                REJECT
+                    "W16CATCH:not_reached"
                     "DLL_STUB:"
                     "PE_ERROR:"
                     "PANIC:"

@@ -90,6 +90,8 @@ cpu_next_t k16_LoadLibrary(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_FreeLibrary(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_GetProcAddress(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_WinExec(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_Catch(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_Throw(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_InitApp(W16Host *host, GuestRegs *regs);
 
 /* WinExec's children (exec16.c): the one an instance stands for, its usage and its path. */
