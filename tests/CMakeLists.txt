@@ -20229,6 +20229,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(
                 NAME W16DLG SOURCES dlg.c dlgjunk.asm dlg.rc res.icon OUT_VARIABLE w16_dlg_program)
             forever95_build_ne_fixture(NAME W16MORE SOURCES more.c OUT_VARIABLE w16_more_program)
+            forever95_build_ne_fixture(NAME W16BCAST SOURCES bcast.c OUT_VARIABLE w16_bcast_program)
             forever95_build_ne_fixture(
                 NAME W16DEMOT SOURCES demo.c demotest.c demo.rc demo.icon
                 OUT_VARIABLE w16_demot_program)
@@ -20900,6 +20901,27 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
                 LABELS "runtime;process;win32;win16;gui"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16MORE.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 16"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # W2's Q102BC16 within one task: HWND_BROADCAST from 16-bit code, sent
+            # to every top-level window but no child, in z-order, and posted to
+            # every one but the owned; its name matched without case.
+            forever95_add_runtime_test(
+                NAME run.w16_broadcast
+                APP "${w16_bcast_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16BCAST.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"

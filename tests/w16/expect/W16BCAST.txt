@@ -1,0 +1,4 @@
+=W16BCAST:registered|same=1
+=W16BCAST:sent|answer=1|top=1|hidden=1|disabled=1|owned=1|child=0|wp=ABCD|lp=12345678|insend=0
+=W16BCAST:order|count=4|z_order=1
+=W16BCAST:posted|answer=1|top=1|hidden=1|disabled=1|owned=0|child=0
