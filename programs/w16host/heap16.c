@@ -8,6 +8,8 @@
 
 #include "w16_handlers.h"
 
+#include "w16_local.h"
+
 #define SEGMENT_OF_CALLER 0xFFFFU
 
 /* GlobalAlloc(wFlags, dwBytes): a handle, 0 when there is no memory. */
@@ -120,6 +122,99 @@ cpu_next_t k16_GlobalCompact(W16Host *host, GuestRegs *regs)
 cpu_next_t k16_GetFreeSpace(W16Host *host, GuestRegs *regs)
 {
     w16_set_dx_ax(regs, host->os->free_memory(host->os_context));
+
+    return CpuGoOn;
+}
+
+/* The local heap a call names: the one in the caller's data segment. */
+static uint16_t heap_of(const GuestRegs *regs)
+{
+    return regs->ds;
+}
+
+/* LocalInit(wSegment, pStart, pEnd): a heap in the segment, the caller's for 0. */
+cpu_next_t k16_LocalInit(W16Host *host, GuestRegs *regs)
+{
+    uint16_t segment = w16_arg16(host, regs, 4);
+
+    w16_set_ax(regs, w16_local_init(host->vm, segment != 0 ? segment : regs->ds,
+                                    w16_arg16(host, regs, 2), w16_arg16(host, regs, 0))
+                         ? 1U
+                         : 0U);
+
+    return CpuGoOn;
+}
+
+/* LocalAlloc(wFlags, wBytes): a fixed block's address or a moveable one's handle, or 0. */
+cpu_next_t k16_LocalAlloc(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, w16_local_alloc(host->vm, heap_of(regs), w16_arg16(host, regs, 2),
+                                     w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* LocalReAlloc(hMem, wBytes, wFlags). */
+cpu_next_t k16_LocalReAlloc(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, w16_local_realloc(host->vm, heap_of(regs), w16_arg16(host, regs, 4),
+                                       w16_arg16(host, regs, 2), w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* LocalFree(hMem): 0, or the handle when it names no block. */
+cpu_next_t k16_LocalFree(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, w16_local_free(host->vm, heap_of(regs), w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* LocalLock(hMem): the block's address in the segment, 0 for none. */
+cpu_next_t k16_LocalLock(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, w16_local_lock(host->vm, heap_of(regs), w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* LocalUnlock(hMem): whether the block is still locked. */
+cpu_next_t k16_LocalUnlock(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, w16_local_unlock(host->vm, heap_of(regs), w16_arg16(host, regs, 0)) ? 1U : 0U);
+
+    return CpuGoOn;
+}
+
+/* LocalSize(hMem). */
+cpu_next_t k16_LocalSize(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, w16_local_size(host->vm, heap_of(regs), w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* LocalHandle(wMem): the handle of the block at an address. */
+cpu_next_t k16_LocalHandle(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, w16_local_handle(host->vm, heap_of(regs), w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* LocalFlags(hMem): discarded, and the lock count. */
+cpu_next_t k16_LocalFlags(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, w16_local_flags(host->vm, heap_of(regs), w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* LocalCompact(wMinFree): the largest free block, as no block moves (PROVISIONAL). */
+cpu_next_t k16_LocalCompact(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, w16_local_largest(host->vm, heap_of(regs)));
 
     return CpuGoOn;
 }

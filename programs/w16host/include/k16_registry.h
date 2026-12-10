@@ -15,6 +15,16 @@
 
 #define W16_KERNEL_ENTRIES(X)                                                                      \
     X(3, GETVERSION, W16Pascal, 0, k16_GetVersion)                                                 \
+    X(4, LOCALINIT, W16Pascal, 6, k16_LocalInit)                                                   \
+    X(5, LOCALALLOC, W16Pascal, 4, k16_LocalAlloc)                                                 \
+    X(6, LOCALREALLOC, W16Pascal, 6, k16_LocalReAlloc)                                             \
+    X(7, LOCALFREE, W16Pascal, 2, k16_LocalFree)                                                   \
+    X(8, LOCALLOCK, W16Pascal, 2, k16_LocalLock)                                                   \
+    X(9, LOCALUNLOCK, W16Pascal, 2, k16_LocalUnlock)                                               \
+    X(10, LOCALSIZE, W16Pascal, 2, k16_LocalSize)                                                  \
+    X(11, LOCALHANDLE, W16Pascal, 2, k16_LocalHandle)                                              \
+    X(12, LOCALFLAGS, W16Pascal, 2, k16_LocalFlags)                                                \
+    X(13, LOCALCOMPACT, W16Pascal, 2, k16_LocalCompact)                                            \
     X(15, GLOBALALLOC, W16Pascal, 6, k16_GlobalAlloc)                                              \
     X(16, GLOBALREALLOC, W16Pascal, 8, k16_GlobalReAlloc)                                          \
     X(17, GLOBALFREE, W16Pascal, 2, k16_GlobalFree)                                                \

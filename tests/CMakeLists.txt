@@ -20124,6 +20124,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16VERS SOURCES vers.c consts.asm OUT_VARIABLE w16_vers_program)
             forever95_build_ne_fixture(
                 NAME W16GMEM SOURCES gmem.c limits.asm OUT_VARIABLE w16_gmem_program)
+            forever95_build_ne_fixture(
+                NAME W16LMEM SOURCES lmem.c lheap.asm OUT_VARIABLE w16_lmem_program)
 
             # The kit itself: InitTask, WaitEvent and InitApp, a line through
             # DOS3Call's 40h, and 16 through its 4Ch.
@@ -20268,6 +20270,28 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "APP: entered"
                     "RUN: exited"
                     "APP_EXIT: 21"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # W1's Q101LMEM through KERNEL's calls: the program's own heap, its
+            # blocks' places from the heap's start, and a heap LocalInit makes
+            # in a block of its own, byte for byte as Windows 95 left it but
+            # for the addresses in it.
+            forever95_add_runtime_test(
+                NAME run.w16_lmem
+                APP "${w16_lmem_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16LMEM.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 22"
                     "RUN: done"
                 REJECT
                     "DLL_STUB:"
