@@ -377,6 +377,7 @@ __declspec(dllimport) LRESULT WINAPI DispatchMessageA(const MSG *lpMsg);
 __declspec(dllimport) LRESULT WINAPI DefWindowProcA(HWND hWnd, UINT Msg, WPARAM wParam,
                                                     LPARAM lParam);
 __declspec(dllimport) void WINAPI PostQuitMessage(int nExitCode);
+__declspec(dllimport) BOOL WINAPI InSendMessage(void);
 __declspec(dllimport) HCURSOR WINAPI LoadCursorA(HINSTANCE hInstance, const char *lpCursorName);
 __declspec(dllimport) HMENU WINAPI GetSystemMenu(HWND hWnd, BOOL bRevert);
 __declspec(dllimport) DWORD WINAPI CheckMenuItem(HMENU hMenu, UINT uIDCheckItem, UINT uCheck);

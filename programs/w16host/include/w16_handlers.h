@@ -139,6 +139,12 @@ cpu_next_t u16_SetWindowWord(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_GetWindowLong(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_SetWindowLong(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_GetSysColor(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_GetMessage(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_PeekMessage(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_TranslateMessage(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_DispatchMessage(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_PostQuitMessage(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_InSendMessage(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_GetTickCount(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_RegisterWindowMessage(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_SendMessage(W16Host *host, GuestRegs *regs);
@@ -193,6 +199,17 @@ uint32_t w16_answer_to32(W16Host *host, const W16Message *message32, uint32_t an
 /** @brief 32-bit code's answer to a message, as its 16-bit sender takes it in DX:AX. */
 uint32_t w16_answer_to16(W16Host *host, const W16Message *message16, uint32_t answer32,
                          const W16Converted *converted);
+
+/**
+ * @brief A queue's message as MSG16: false for one Win16 lacks, which its
+ * caller hands to 32-bit code's own answer. A timer's procedure in lParam is
+ * the procedure 16-bit code knows; a message whose parameters cannot cross
+ * goes as it is, wParam cut (PROVISIONAL).
+ */
+bool w16_queue_to16(W16Host *host, const W16QueueMessage *in, uint8_t *out);
+
+/** @brief MSG16 as a queue's message; false for one whose conversion is not built. */
+bool w16_queue_to32(W16Host *host, const uint8_t *in, W16QueueMessage *out);
 
 /** @brief "USER!MSG_xxxx", the name an unconvertible 16-bit message ends its task with. */
 void w16_message_name(uint32_t message16, char *out, uint32_t size);

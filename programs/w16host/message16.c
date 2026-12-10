@@ -1,0 +1,252 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * USER's message loop and its sends and posts (ADR-283), in W16HOST's own
+ * Win32 calls. A 16-bit program's queue is its thread's: GetMessage and
+ * PeekMessage take a message as MSG and give it as MSG16, and a message
+ * Win16 lacks is answered by 32-bit code there and then, never handed out
+ * (PROVISIONAL). DispatchMessage gives MSG16 back to USER32 as MSG, which
+ * calls the window's procedure: a 16-bit window's through its thunk. A
+ * send or post to HWND_BROADCAST goes to USER32's own, wParam widened.
+ */
+
+#include "w16_handlers.h"
+
+#include "dos_calls.h"
+#include "win32.h"
+
+#define BROADCAST16 0xFFFFU
+#define PM_REMOVE16 0x0001U
+
+static W16QueueMessage from_msg(const MSG *msg)
+{
+    W16QueueMessage message = {
+        {(uint32_t) (uintptr_t) msg->hwnd, msg->message, msg->wParam, (uint32_t) msg->lParam},
+        msg->time,
+        msg->pt.x,
+        msg->pt.y};
+
+    return message;
+}
+
+static MSG to_msg(const W16QueueMessage *message)
+{
+    MSG msg;
+
+    msg.hwnd = (HWND) (uintptr_t) message->message.hwnd;
+    msg.message = message->message.message;
+    msg.wParam = message->message.wparam;
+    msg.lParam = (LPARAM) message->message.lparam;
+    msg.time = message->time;
+    msg.pt.x = message->x;
+    msg.pt.y = message->y;
+
+    return msg;
+}
+
+static bool write_msg16(W16Host *host, uint32_t far, const MSG *msg)
+{
+    W16QueueMessage message = from_msg(msg);
+    uint8_t msg16[W16_MSG16_BYTES];
+
+    if (!w16_queue_to16(host, &message, msg16)) {
+        return false;
+    }
+    (void) cpu_write(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, msg16, sizeof(msg16));
+
+    return true;
+}
+
+/* MSG16 at @p far as MSG; false when its message cannot be converted. */
+static bool read_msg16(W16Host *host, uint32_t far, MSG *msg)
+{
+    uint8_t msg16[W16_MSG16_BYTES];
+    W16QueueMessage message;
+
+    if (!cpu_read(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, msg16, sizeof(msg16)) ||
+        !w16_queue_to32(host, msg16, &message)) {
+        return false;
+    }
+    *msg = to_msg(&message);
+
+    return true;
+}
+
+static HWND window_of(W16Host *host, uint16_t low)
+{
+    return (HWND) (uintptr_t) w16_window32(host, low);
+}
+
+/* GetMessage(lpMsg, hWnd, wMsgFilterMin, wMsgFilterMax): FALSE at WM_QUIT, -1 for an error. */
+cpu_next_t u16_GetMessage(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 6);
+    HWND hwnd = window_of(host, w16_arg16(host, regs, 4));
+    UINT first = w16_arg16(host, regs, 2);
+    UINT last = w16_arg16(host, regs, 0);
+    MSG msg;
+    BOOL got;
+
+    for (;;) {
+        got = GetMessageA(&msg, hwnd, first, last);
+        if (got == -1 || write_msg16(host, far, &msg)) {
+            break;
+        }
+        (void) DispatchMessageA(&msg);
+    }
+    w16_set_ax(regs, (uint16_t) got);
+
+    return CpuGoOn;
+}
+
+/*
+ * PeekMessage(lpMsg, hWnd, wMsgFilterMin, wMsgFilterMax, wRemoveMsg): a
+ * message Win16 lacks that it would remove is answered and the next looked
+ * at; one it would leave is handed out as it is, for GetMessage to answer.
+ */
+cpu_next_t u16_PeekMessage(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 8);
+    HWND hwnd = window_of(host, w16_arg16(host, regs, 6));
+    UINT first = w16_arg16(host, regs, 4);
+    UINT last = w16_arg16(host, regs, 2);
+    UINT flags = w16_arg16(host, regs, 0);
+    MSG msg;
+    BOOL got;
+
+    for (;;) {
+        got = PeekMessageA(&msg, hwnd, first, last, flags);
+        if (!got || write_msg16(host, far, &msg)) {
+            break;
+        }
+        if ((flags & PM_REMOVE16) == 0) {
+            uint8_t raw[W16_MSG16_BYTES] = {0};
+
+            raw[0] = (uint8_t) w16_window16(host, (uint32_t) (uintptr_t) msg.hwnd);
+            raw[1] = (uint8_t) (w16_window16(host, (uint32_t) (uintptr_t) msg.hwnd) >> 8);
+            raw[2] = (uint8_t) msg.message;
+            raw[3] = (uint8_t) (msg.message >> 8);
+            (void) cpu_write(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, raw,
+                             sizeof(raw));
+            break;
+        }
+        (void) DispatchMessageA(&msg);
+    }
+    w16_set_ax(regs, got ? 1U : 0U);
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_TranslateMessage(W16Host *host, GuestRegs *regs)
+{
+    MSG msg;
+
+    w16_set_ax(
+        regs, read_msg16(host, w16_arg32(host, regs, 0), &msg) && TranslateMessage(&msg) ? 1U : 0U);
+
+    return CpuGoOn;
+}
+
+/* DispatchMessage(lpMsg): the window's procedure's answer, through USER32's own dispatch. */
+cpu_next_t u16_DispatchMessage(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    uint8_t msg16[W16_MSG16_BYTES];
+    W16Message message16;
+    MSG msg;
+
+    w16_set_dx_ax(regs, 0);
+    if (!cpu_read(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, msg16, sizeof(msg16)) ||
+        !read_msg16(host, far, &msg)) {
+        return CpuGoOn;
+    }
+    message16.hwnd = (uint32_t) msg16[0] | (uint32_t) msg16[1] << 8;
+    message16.message = (uint32_t) msg16[2] | (uint32_t) msg16[3] << 8;
+    message16.wparam = 0;
+    message16.lparam = 0;
+    w16_set_dx_ax(regs, w16_answer_to16(host, &message16, (uint32_t) DispatchMessageA(&msg), NULL));
+
+    return CpuGoOn;
+}
+
+/* An unconvertible message 16-bit code sent ends its task, naming it. */
+static cpu_next_t unconvertible(W16Host *host, uint32_t message16)
+{
+    char name[W16_MESSAGE_NAME_SIZE];
+
+    w16_message_name(message16, name, sizeof(name));
+    host->os->stub(host->os_context, name);
+
+    return w16_end(host, W16_EXIT_UNBUILT);
+}
+
+/*
+ * SendMessage and PostMessage (hWnd, msg, wParam, lParam): to HWND_BROADCAST
+ * USER32's broadcast; to a window, the message converted and its answer back.
+ * A post's parameters must not point: what a pointer names would be gone.
+ */
+static cpu_next_t send_or_post(W16Host *host, GuestRegs *regs, bool post)
+{
+    const W16Message message16 = {w16_arg16(host, regs, 8), w16_arg16(host, regs, 6),
+                                  w16_arg16(host, regs, 4), w16_arg32(host, regs, 0)};
+    W16Converted converted;
+
+    if (message16.hwnd == BROADCAST16) {
+        uint32_t answer =
+            post ? (uint32_t) PostMessageA(HWND_BROADCAST, message16.message, message16.wparam,
+                                           (LPARAM) message16.lparam)
+                 : (uint32_t) SendMessageA(HWND_BROADCAST, message16.message, message16.wparam,
+                                           (LPARAM) message16.lparam);
+
+        w16_set_dx_ax(regs, answer);
+        return CpuGoOn;
+    }
+    if (w16_message_to32(host, &message16, &converted) != W16MessageConverted ||
+        (post && converted.copy != W16CopyNone)) {
+        return unconvertible(host, message16.message);
+    }
+
+    const W16Message *m = &converted.message;
+    HWND hwnd = (HWND) (uintptr_t) m->hwnd;
+
+    if (post) {
+        w16_set_dx_ax(regs,
+                      PostMessageA(hwnd, m->message, m->wparam, (LPARAM) m->lparam) ? 1U : 0U);
+    } else {
+        w16_set_dx_ax(regs, w16_answer_to16(host, &message16,
+                                            (uint32_t) SendMessageA(hwnd, m->message, m->wparam,
+                                                                    (LPARAM) m->lparam),
+                                            &converted));
+    }
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_SendMessage(W16Host *host, GuestRegs *regs)
+{
+    return send_or_post(host, regs, false);
+}
+
+cpu_next_t u16_PostMessage(W16Host *host, GuestRegs *regs)
+{
+    return send_or_post(host, regs, true);
+}
+
+cpu_next_t u16_PostQuitMessage(W16Host *host, GuestRegs *regs)
+{
+    PostQuitMessage((int16_t) w16_arg16(host, regs, 0));
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_InSendMessage(W16Host *host, GuestRegs *regs)
+{
+    (void) host;
+    w16_set_ax(regs, InSendMessage() ? 1U : 0U);
+
+    return CpuGoOn;
+}

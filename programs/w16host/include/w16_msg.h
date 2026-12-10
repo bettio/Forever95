@@ -50,6 +50,18 @@ typedef enum
     W16MessageUnbuilt
 } w16_message_t;
 
+/* A message of a queue, either width: its four values, its time and where the pointer was. */
+typedef struct
+{
+    W16Message message;
+    uint32_t time;
+    int32_t x;
+    int32_t y;
+} W16QueueMessage;
+
+/* MSG16: hwnd, message, wParam (words), lParam, time (longs), the point (words). */
+#define W16_MSG16_BYTES 18U
+
 /* "USER!MSG_xxxx" and its NUL. */
 #define W16_MESSAGE_NAME_SIZE 16U
 

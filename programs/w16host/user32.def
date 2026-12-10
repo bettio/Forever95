@@ -27,3 +27,9 @@ GetWindowWord@8
 SetWindowWord@12
 GetSysColor@4
 GetWindowThreadProcessId@8
+GetMessageA@16
+PeekMessageA@20
+TranslateMessage@4
+DispatchMessageA@4
+PostQuitMessage@4
+InSendMessage@0

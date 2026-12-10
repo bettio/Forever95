@@ -17,7 +17,6 @@ cpu_next_t u16_InitApp(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
-#define BROADCAST 0xFFFFU
 #define SEGMENT_SIZE 0x10000UL
 
 /* AnsiNext(lpchCurrentChar): the next character's address, or the NUL's. */
@@ -163,33 +162,6 @@ cpu_next_t u16_RegisterWindowMessage(W16Host *host, GuestRegs *regs)
     w16_set_ax(regs, name != NULL ? host->os->register_message(host->os_context, name) : 0U);
 
     return CpuGoOn;
-}
-
-/*
- * SendMessage and PostMessage (hWnd, msg, wParam, lParam) to HWND_BROADCAST
- * only, through USER32's; a window of the task's ends it, its name said, as
- * no 16-bit window is built yet (G4).
- */
-static cpu_next_t broadcast(W16Host *host, GuestRegs *regs, bool post, const char *name)
-{
-    if (w16_arg16(host, regs, 8) != BROADCAST) {
-        host->os->stub(host->os_context, name);
-        return w16_end(host, W16_EXIT_UNBUILT);
-    }
-    w16_set_dx_ax(regs, host->os->broadcast(host->os_context, post, w16_arg16(host, regs, 6),
-                                            w16_arg16(host, regs, 4), w16_arg32(host, regs, 0)));
-
-    return CpuGoOn;
-}
-
-cpu_next_t u16_SendMessage(W16Host *host, GuestRegs *regs)
-{
-    return broadcast(host, regs, false, "USER!SENDMESSAGE");
-}
-
-cpu_next_t u16_PostMessage(W16Host *host, GuestRegs *regs)
-{
-    return broadcast(host, regs, true, "USER!POSTMESSAGE");
 }
 
 #define RT_STRING 6U

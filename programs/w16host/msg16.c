@@ -965,3 +965,51 @@ void w16_message_name(uint32_t message16, char *out, uint32_t size)
         out[at] = '\0';
     }
 }
+
+#define WM_TIMER 0x0113U
+
+bool w16_queue_to16(W16Host *host, const W16QueueMessage *in, uint8_t *out)
+{
+    W16Converted converted;
+    w16_message_t how = w16_message_to16(host, &in->message, &converted, NULL);
+    W16Message message = converted.message;
+
+    if (how == W16MessageLacking) {
+        return false;
+    }
+    if (how == W16MessageUnbuilt) {
+        message = in->message;
+        message.hwnd = w16_window16(host, in->message.hwnd);
+    }
+    if (in->message.message == WM_TIMER && in->message.lparam != 0) {
+        message.lparam = w16_proc16(host, in->message.lparam);
+    }
+    put16(out + 0, message.hwnd);
+    put16(out + 2, message.message);
+    put16(out + 4, message.wparam);
+    put32(out + 6, message.lparam);
+    put32(out + 10, in->time);
+    put16(out + 14, (uint32_t) in->x);
+    put16(out + 16, (uint32_t) in->y);
+
+    return true;
+}
+
+bool w16_queue_to32(W16Host *host, const uint8_t *in, W16QueueMessage *out)
+{
+    const W16Message message16 = {get16(in + 0), get16(in + 2), get16(in + 4), get32(in + 6)};
+    W16Converted converted;
+
+    if (w16_message_to32(host, &message16, &converted) != W16MessageConverted) {
+        return false;
+    }
+    out->message = converted.message;
+    if (message16.message == WM_TIMER && message16.lparam != 0) {
+        out->message.lparam = w16_proc32(host, message16.lparam, W16ProcTimer);
+    }
+    out->time = get32(in + 10);
+    out->x = (int32_t) signed16(get16(in + 14));
+    out->y = (int32_t) signed16(get16(in + 16));
+
+    return true;
+}

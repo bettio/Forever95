@@ -470,17 +470,6 @@ static uint16_t os_register_message(void *context, const char *name)
     return (uint16_t) RegisterWindowMessageA(name);
 }
 
-static uint32_t os_broadcast(void *context, bool post, uint16_t message, uint16_t wparam,
-                             uint32_t lparam)
-{
-    (void) context;
-    if (post) {
-        return (uint32_t) PostMessageA(HWND_BROADCAST, message, wparam, (LPARAM) lparam);
-    }
-
-    return (uint32_t) SendMessageA(HWND_BROADCAST, message, wparam, (LPARAM) lparam);
-}
-
 static int32_t os_message_box(void *context, const char *text, const char *caption, uint16_t type)
 {
     (void) context;
@@ -739,7 +728,6 @@ static const W16Os w16_os = {
     .system_metric = os_system_metric,
     .tick_count = os_tick_count,
     .register_message = os_register_message,
-    .broadcast = os_broadcast,
     .message_box = os_message_box,
     .exit = os_exit,
     .fault = os_fault,

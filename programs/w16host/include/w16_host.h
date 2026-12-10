@@ -143,8 +143,6 @@ typedef struct
     int32_t (*system_metric)(void *context, int32_t index);
     uint32_t (*tick_count)(void *context);
     uint16_t (*register_message)(void *context, const char *name);
-    uint32_t (*broadcast)(void *context, bool post, uint16_t message, uint16_t wparam,
-                          uint32_t lparam);
     /* MessageBoxA's box, with no owner; its answer. */
     int32_t (*message_box)(void *context, const char *text, const char *caption, uint16_t type);
     /* The process ended with @p code, or by the exception a fault of @p vector raises; neither

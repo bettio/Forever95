@@ -9,7 +9,9 @@
  * class of the program's, a captioned window of 300x200 at (20,20), shown
  * as it is made, with 11223344h as its creation parameter. Its procedure
  * keeps each message's number in order, and what CREATESTRUCT, MINMAXINFO,
- * WINDOWPOS and NCCALCSIZE held.
+ * WINDOWPOS and NCCALCSIZE held. Then its loop: a message sent to itself,
+ * the one Acrobat's installer posts itself (WM_USER+28h with FA3387CDh),
+ * and WM_CLOSE, whose window ends the loop with PostQuitMessage's 7.
  */
 #include "kit.h"
 
@@ -26,6 +28,9 @@ static MINMAXINFO minmax;
 static RECT calcsize;
 static WINDOWPOS first_pos;
 static int pos_count;
+static DWORD posted_lparam;
+static BOOL sent_in_send = 2;
+static BOOL destroyed;
 
 LRESULT FAR PASCAL __export W16WinProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
@@ -51,6 +56,17 @@ LRESULT FAR PASCAL __export W16WinProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
             first_pos = *(WINDOWPOS FAR *) lp;
         }
         break;
+    case WM_USER + 1:
+        sent_in_send = InSendMessage();
+        return wp == 0xABCD && lp == 0x11223344L ? 0x7777BBBBL : 0;
+    case WM_USER + 0x28:
+        posted_lparam = lp;
+        PostMessage(hwnd, WM_CLOSE, 0, 0L);
+        return 0;
+    case WM_DESTROY:
+        destroyed = TRUE;
+        PostQuitMessage(7);
+        return 0;
     }
     return DefWindowProc(hwnd, msg, wp, lp);
 }
@@ -133,9 +149,27 @@ int w16_main(void)
     w16_dec("again", ShowWindow(hwnd, SW_SHOWNORMAL) != 0);
     UpdateWindow(hwnd);
     w16_flush();
-    w16_line("destroyed");
-    w16_dec("ok", DestroyWindow(hwnd));
-    w16_dec("gone", !IsWindow(hwnd));
+    w16_line("sent");
+    w16_hex("answer", SendMessage(hwnd, WM_USER + 1, 0xABCD, 0x11223344L), 8);
+    w16_dec("in_send", sent_in_send);
     w16_flush();
+    PostMessage(hwnd, WM_USER + 0x28, 0, 0xFA3387CDL);
+    {
+        MSG msg;
+        int got;
+
+        while ((got = GetMessage(&msg, NULL, 0, 0)) > 0) {
+            TranslateMessage(&msg);
+            DispatchMessage(&msg);
+        }
+        w16_line("loop");
+        w16_hex("posted", posted_lparam, 8);
+        w16_dec("destroyed", destroyed);
+        w16_dec("gone", !IsWindow(hwnd));
+        w16_dec("got", got);
+        w16_dec("quit_code", msg.wParam);
+        w16_hex("quit", msg.message, 4);
+        w16_flush();
+    }
     return 16;
 }

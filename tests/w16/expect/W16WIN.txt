@@ -23,4 +23,5 @@
 =W16WIN:nccalcsize|left=20|top=20|right=320|bottom=220
 =W16WIN:windowpos|is_window=1|flags=0043
 =W16WIN:shown|was_visible=1|again=0
-=W16WIN:destroyed|ok=1|gone=1
+=W16WIN:sent|answer=7777BBBB|in_send=0
+=W16WIN:loop|posted=FA3387CD|destroyed=1|gone=1|got=0|quit_code=7|quit=0012
