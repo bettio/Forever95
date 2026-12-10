@@ -75,6 +75,15 @@
     X(136, GETDRIVETYPE, W16Pascal, 2, k16_GetDriveType)                                           \
     X(166, WINEXEC, W16Pascal, 6, k16_WinExec)                                                     \
     X(169, GETFREESPACE, W16Pascal, 2, k16_GetFreeSpace)                                           \
+    X(170, ALLOCCSTODSALIAS, W16Pascal, 2, k16_AllocCStoDSAlias)                                   \
+    X(171, ALLOCDSTOCSALIAS, W16Pascal, 2, k16_AllocDStoCSAlias)                                   \
+    X(175, ALLOCSELECTOR, W16Pascal, 2, k16_AllocSelector)                                         \
+    X(176, FREESELECTOR, W16Pascal, 2, k16_FreeSelector)                                           \
+    X(177, PRESTOCHANGOSELECTOR, W16Pascal, 4, k16_PrestoChangoSelector)                           \
+    X(186, GETSELECTORBASE, W16Pascal, 2, k16_GetSelectorBase)                                     \
+    X(187, SETSELECTORBASE, W16Pascal, 6, k16_SetSelectorBase)                                     \
+    X(188, GETSELECTORLIMIT, W16Pascal, 2, k16_GetSelectorLimit)                                   \
+    X(189, SETSELECTORLIMIT, W16Pascal, 6, k16_SetSelectorLimit)                                   \
     X(207, ISDBCSLEADBYTE, W16Pascal, 2, k16_IsDBCSLeadByte)                                       \
     X(348, HMEMCPY, W16Pascal, 12, k16_hmemcpy)                                                    \
     X(349, _HREAD, W16Pascal, 10, k16__hread)                                                      \

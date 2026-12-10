@@ -356,6 +356,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/w16host/module16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/exec16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/catch16.c"
+        "${CMAKE_SOURCE_DIR}/programs/w16host/sel16.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_modules.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/global.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_global.c"
@@ -20136,6 +20137,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(NAME W16DOS SOURCES dosfns.c OUT_VARIABLE w16_dos_program)
             forever95_build_ne_fixture(NAME W16STR SOURCES strings.c OUT_VARIABLE w16_str_program)
             forever95_build_ne_fixture(NAME W16CATCH SOURCES catch.c OUT_VARIABLE w16_catch_program)
+            forever95_build_ne_fixture(NAME W16SEL SOURCES sel.c rights.asm OUT_VARIABLE w16_sel_program)
             forever95_build_ne_fixture(NAME W16FILE SOURCES files16.c OUT_VARIABLE w16_file_program)
             forever95_build_ne_fixture(
                 NAME W16DLL LIBRARY SOURCES library.c HEAP 1024 OUT_VARIABLE w16_dll_library)
@@ -20400,6 +20402,26 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "APP: entered"
                     "RUN: exited"
                     "APP_EXIT: 20"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # KERNEL's selector calls: copies, code and data aliases (W2: F3h with
+            # the code's limit), bases, limits, PrestoChangoSelector, FreeSelector.
+            forever95_add_runtime_test(
+                NAME run.w16_sel
+                APP "${w16_sel_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16SEL.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 29"
                     "RUN: done"
                 REJECT
                     "DLL_STUB:"

@@ -1,0 +1,7 @@
+=W16SEL:alloc|copy_ok=1|same_base=1|same_limit=1|shared_write=1
+=W16SEL:csalias|ok=1|rights=F3|limit_is_code=1|reads_code=1
+=W16SEL:dsalias|ok=1|rights=FB
+=W16SEL:setbase|ok=1|reads_shifted=1
+=W16SEL:setlimit|answer=0|lsl=000F
+=W16SEL:presto|ok=1|rights=FB|reads_block=1
+=W16SEL:free|first=0|again_fails=1|block_not_ours=1

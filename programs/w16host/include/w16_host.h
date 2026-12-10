@@ -158,6 +158,8 @@ struct W16Host
     uint32_t library_order;
     uint32_t loading_depth;
     W16Child children[W16_CHILDREN];
+    /* The selectors KERNEL's selector calls made, a bit each, which only they free. */
+    uint32_t own_selectors[CPU_SELECTORS / 32U];
 };
 
 /* The registries W16HOST.EXE answers with. */

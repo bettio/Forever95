@@ -92,6 +92,15 @@ cpu_next_t k16_GetProcAddress(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_WinExec(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_Catch(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_Throw(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_AllocSelector(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_FreeSelector(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_AllocCStoDSAlias(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_AllocDStoCSAlias(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_PrestoChangoSelector(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GetSelectorBase(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_SetSelectorBase(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GetSelectorLimit(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_SetSelectorLimit(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_InitApp(W16Host *host, GuestRegs *regs);
 
 /* WinExec's children (exec16.c): the one an instance stands for, its usage and its path. */
