@@ -14,12 +14,13 @@ set(FOREVER95_WATCOM_DIR "${CMAKE_SOURCE_DIR}/opt/watcom"
 
 set(FOREVER95_CAN_BUILD_NE_FIXTURES FALSE)
 if(EXISTS "${FOREVER95_WATCOM_DIR}/binl64/wcc" AND EXISTS "${FOREVER95_WATCOM_DIR}/binl64/wasm"
-   AND EXISTS "${FOREVER95_WATCOM_DIR}/binl64/wlink")
+   AND EXISTS "${FOREVER95_WATCOM_DIR}/binl64/wlink" AND EXISTS "${FOREVER95_WATCOM_DIR}/binl64/wrc")
     set(FOREVER95_CAN_BUILD_NE_FIXTURES TRUE)
 endif()
 
 # forever95_build_ne_fixture builds one 16-bit Windows program from C and
-# Watcom assembly sources in tests/w16, with the kit's startup, its DOS call
+# Watcom assembly sources in tests/w16, and at most one resource script whose
+# resources are bound into it, with the kit's startup, its DOS call
 # and its lines (tests/w16/kit), through tools/make_ne_fixture.py, which holds
 # every flag. The tool's arguments are written to a file of their own, so
 # that tools.ne_fixtures (tests/CMakeLists.txt's last lines) builds the program
@@ -28,9 +29,11 @@ endif()
 # The program is NAME.EXE in the tree's w16 directory, its module name and
 # description NAME. STACK and HEAP are DGROUP's, in bytes. A LIBRARY is
 # NAME.DLL, entered at the kit's LibEntry; IMPORTS are pairs of an entry and
-# the test library it comes from.
+# the test library it comes from. DEPENDS are the files a resource script
+# reads (icons, bitmaps), so a changed one builds the module again.
 function(forever95_build_ne_fixture)
-    cmake_parse_arguments(NE "LIBRARY" "NAME;OUT_VARIABLE;STACK;HEAP" "SOURCES;IMPORTS" ${ARGN})
+    cmake_parse_arguments(NE "LIBRARY" "NAME;OUT_VARIABLE;STACK;HEAP" "SOURCES;IMPORTS;DEPENDS"
+                          ${ARGN})
 
     set(kit "${CMAKE_SOURCE_DIR}/tests/w16/kit")
     set(directory "${CMAKE_BINARY_DIR}/w16")
@@ -74,7 +77,7 @@ function(forever95_build_ne_fixture)
         OUTPUT "${output}"
         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/make_ne_fixture.py"
                 "@${arguments_file}" --out "${output}" --objdir "${directory}/${NE_NAME}.obj"
-        DEPENDS ${sources} "${kit}/kit.h" "${CMAKE_SOURCE_DIR}/tools/make_ne_fixture.py"
+        DEPENDS ${sources} ${NE_DEPENDS} "${kit}/kit.h" "${CMAKE_SOURCE_DIR}/tools/make_ne_fixture.py"
                 "${arguments_file}"
         COMMENT "Building the 16-bit module ${NE_NAME}"
         VERBATIM)

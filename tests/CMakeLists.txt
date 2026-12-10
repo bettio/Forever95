@@ -20155,6 +20155,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(NAME W16CATCH SOURCES catch.c OUT_VARIABLE w16_catch_program)
             forever95_build_ne_fixture(NAME W16SEL SOURCES sel.c rights.asm OUT_VARIABLE w16_sel_program)
             forever95_build_ne_fixture(NAME W16USER SOURCES user.c OUT_VARIABLE w16_user_program)
+            forever95_build_ne_fixture(
+                NAME W16STRS SOURCES strs.c strs.rc OUT_VARIABLE w16_strs_program)
             forever95_build_ne_fixture(NAME W16FMT SOURCES format.c OUT_VARIABLE w16_fmt_program)
             forever95_build_ne_fixture(NAME W16FATAL SOURCES fatal.c OUT_VARIABLE w16_fatal_program)
             forever95_build_ne_fixture(NAME W16FILE SOURCES files16.c OUT_VARIABLE w16_file_program)
@@ -20630,6 +20632,27 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "APP: entered"
                     "RUN: exited"
                     "APP_EXIT: 30"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # A program's own resources, bound from a resource script: strings
+            # from its string table, and a block of bytes found twice to one
+            # handle, loaded, locked and sized.
+            forever95_add_runtime_test(
+                NAME run.w16_strs
+                APP "${w16_strs_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16STRS.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 16"
                     "RUN: done"
                 REJECT
                     "DLL_STUB:"

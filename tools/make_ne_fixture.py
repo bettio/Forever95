@@ -10,7 +10,8 @@
   make_ne_fixture.py verify FILE --name NAME [--import MODULE]...
 
 "build" compiles each .c with wcc and each .asm with wasm, links the objects
-with wlink, marks the module for Windows 3.10 and verifies it. Every flag
+with wlink, binds the resources of a .rc (at most one, compiled by wrc), marks
+the module for Windows 3.10 and verifies it. Every flag
 lives here, so the test that rebuilds a program to compare its bytes runs the
 very command the build ran: CMake writes a build's arguments to a file and
 names it with @.
@@ -35,6 +36,9 @@ import sys
 # -fr: no error file beside wherever the build runs; -we: a warning fails it.
 C_FLAGS = ["-q", "-bt=windows", "-ms", "-zWs", "-zl", "-s", "-2", "-wx", "-we", "-d0", "-fr"]
 ASM_FLAGS = ["-q", "-2", "-fr"]
+# -k: the segments stay in wlink's order; -x: only the include paths given.
+RC_FLAGS = ["-q", "-bt=windows", "-x"]
+BIND_FLAGS = ["-q", "-bt=windows", "-k", "-x"]
 STARTUP = "w16start"
 # A library's code runs on its callers' stacks, so its DS is not SS (-zu), and
 # its exported functions' prologs load DS from AX, which KERNEL sets (-zW).
@@ -146,9 +150,16 @@ def build(arguments):
     includes = ["-i=" + os.path.join(watcom, "h", "win"), "-i=" + os.path.join(watcom, "h")]
     includes += ["-i=" + directory for directory in arguments.include]
     objects = []
+    resources = None
     for source in arguments.sources:
         stem, extension = os.path.splitext(os.path.basename(source))
         target = os.path.join(arguments.objdir, stem + ".obj")
+        if extension == ".rc":
+            if resources is not None:
+                fail("%s: a module takes one .rc" % source)
+            resources = os.path.join(arguments.objdir, stem + ".res")
+            run(["wrc"] + RC_FLAGS + includes + ["-r", "-fo=" + resources, source], env)
+            continue
         if target in objects:
             fail("two sources named %s" % stem)
         if extension == ".c":
@@ -157,7 +168,7 @@ def build(arguments):
         elif extension == ".asm":
             run(["wasm"] + ASM_FLAGS + ["-fo=" + target, source], env)
         else:
-            fail("%s: not a .c or an .asm" % source)
+            fail("%s: not a .c, an .asm or an .rc" % source)
         objects.append(target)
 
     directives = [
@@ -182,6 +193,8 @@ def build(arguments):
     with open(script, "w") as stream:
         stream.write("\n".join(directives) + "\n")
     run(["wlink", "@" + script], env)
+    if resources is not None:
+        run(["wrc"] + BIND_FLAGS + [resources, os.path.abspath(arguments.out)], env)
 
     mark(arguments.out)
     verify(arguments.out, arguments.name, [module for _, module in arguments.imports])

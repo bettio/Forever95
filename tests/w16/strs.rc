@@ -1,0 +1,19 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/* W16STRS's resources: a string table with 16 and 18, and RCDATA 100. */
+#include <windows.h>
+
+STRINGTABLE
+BEGIN
+    16 "Hello from a string table"
+    18 "abc"
+END
+
+100 RCDATA
+BEGIN
+    "resource bytes\0"
+END
