@@ -64,6 +64,11 @@ typedef struct
     uint16_t stack_top;
     /* The relocations that named what the caller could not resolve. */
     uint32_t unresolved;
+    /*
+     * The module's database, KERNEL's copy of its NE header and resident
+     * tables, as read from the file (PROVISIONAL): its selector is hModule.
+     */
+    uint16_t module;
 } W16Loaded;
 
 /** @brief DGROUP's bytes: Windows 95's for a task (W1: 260h + 4000h + 1000h are 5280h). */

@@ -66,3 +66,126 @@ cpu_next_t k16_DOS3Call(W16Host *host, GuestRegs *regs)
 
     return cpu_far_return(host->vm, regs, 0) ? CpuGoOn : CpuStop;
 }
+
+/* GetCurrentTask: the task's database; DX the first task's, the same one, one task a process. */
+cpu_next_t k16_GetCurrentTask(W16Host *host, GuestRegs *regs)
+{
+    w16_set_dx_ax(regs, ((uint32_t) host->task.htask << 16) | host->task.htask);
+
+    return CpuGoOn;
+}
+
+/* GetCurrentPDB: the task's PSP. */
+cpu_next_t k16_GetCurrentPDB(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, host->task.psp);
+
+    return CpuGoOn;
+}
+
+/* Whether @p handle names the task's module: its handle, or its instance. */
+static bool own_module(const W16Host *host, uint16_t handle)
+{
+    return handle != 0 && (handle == host->module || handle == host->task.hinstance);
+}
+
+/* The module's name, read from its file, against the NUL-ended @p name, case ignored. */
+static bool module_named(const W16Host *host, const char *name, uint32_t length)
+{
+    const char *own;
+    uint32_t own_length;
+
+    if (!w16_ne_module_name(host->ne, &own, &own_length) || own_length != length) {
+        return false;
+    }
+    for (uint32_t at = 0; at < length; at++) {
+        char a = own[at];
+        char b = name[at];
+
+        if (a >= 'a' && a <= 'z') {
+            a = (char) (a - 'a' + 'A');
+        }
+        if (b >= 'a' && b <= 'z') {
+            b = (char) (b - 'a' + 'A');
+        }
+        if (a != b) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/*
+ * GetModuleHandle(lpModuleName): the module whose name is given, or, with a
+ * selector of 0, the module of the instance in the offset (PROVISIONAL: a
+ * file name is not looked for).
+ */
+cpu_next_t k16_GetModuleHandle(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    uint32_t length = 0;
+    const char *name = (far >> 16) != 0
+                           ? cpu_string_at(host->vm, (uint16_t) (far >> 16), far & 0xFFFFU, &length)
+                           : NULL;
+    bool found = (far >> 16) == 0 ? own_module(host, (uint16_t) (far & 0xFFFFU))
+                                  : name != NULL && module_named(host, name, length);
+
+    w16_set_ax(regs, found ? host->module : 0);
+
+    return CpuGoOn;
+}
+
+/* GetModuleUsage(hModule): 1 for the task's own module, which its one task uses. */
+cpu_next_t k16_GetModuleUsage(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, own_module(host, w16_arg16(host, regs, 0)) ? 1U : 0U);
+
+    return CpuGoOn;
+}
+
+/*
+ * GetModuleFileName(hModule, lpFilename, nSize): the program's path, its
+ * short form, cut to nSize - 1 bytes and NUL-ended; the bytes copied.
+ */
+cpu_next_t k16_GetModuleFileName(W16Host *host, GuestRegs *regs)
+{
+    uint16_t size = w16_arg16(host, regs, 0);
+    uint32_t far = w16_arg32(host, regs, 2);
+    uint16_t length = 0;
+
+    if (own_module(host, w16_arg16(host, regs, 6)) && size != 0 && host->path != NULL) {
+        while (host->path[length] != '\0' && length + 1U < size) {
+            length++;
+        }
+        if (!cpu_write(host->vm, (uint16_t) (far >> 16), far & 0xFFFFU, host->path, length) ||
+            !cpu_write(host->vm, (uint16_t) (far >> 16), (far + length) & 0xFFFFU, "", 1)) {
+            length = 0;
+        }
+    }
+    w16_set_ax(regs, length);
+
+    return CpuGoOn;
+}
+
+/* GetDOSEnvironment: the task's environment, at its selector's start. */
+cpu_next_t k16_GetDOSEnvironment(W16Host *host, GuestRegs *regs)
+{
+    w16_set_dx_ax(regs, (uint32_t) host->task.environment << 16);
+
+    return CpuGoOn;
+}
+
+/* lstrlen(lpString): its bytes before the NUL; 0 for a string that cannot be read. */
+cpu_next_t k16_lstrlen(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    uint32_t length = 0;
+
+    if (cpu_string_at(host->vm, (uint16_t) (far >> 16), far & 0xFFFFU, &length) == NULL) {
+        length = 0;
+    }
+    w16_set_ax(regs, (uint16_t) length);
+
+    return CpuGoOn;
+}

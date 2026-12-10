@@ -89,6 +89,30 @@ static uint16_t lay_environment(W16Global *global, const char *strings, uint32_t
     return selector;
 }
 
+/* The task's database, zeroed but for its module's name and its signature. */
+static uint16_t lay_task_database(W16Global *global, const W16Ne *ne)
+{
+    uint8_t block[W16_TDB_SIZE];
+    const char *name;
+    uint32_t length = 0;
+    uint16_t handle = w16_global_alloc(global, 0, sizeof(block));
+
+    fill(block, 0, sizeof(block));
+    if (w16_ne_module_name(ne, &name, &length)) {
+        for (uint32_t at = 0; at < length && at < W16_TDB_NAME_SIZE; at++) {
+            block[W16_TDB_NAME + at] = (uint8_t) name[at];
+        }
+    }
+    block[W16_TDB_SIGNATURE] = 'T';
+    block[W16_TDB_SIGNATURE + 1U] = 'D';
+    if (handle == 0 ||
+        !cpu_write(global->vm, w16_global_selector(handle), 0, block, sizeof(block))) {
+        return 0;
+    }
+
+    return handle;
+}
+
 bool w16_task_lay(W16Global *global, const W16Ne *ne, const W16Loaded *loaded, const char *tail,
                   uint32_t tail_length, const char *strings, uint32_t strings_size,
                   uint16_t cmd_show, W16Task *out)
@@ -120,6 +144,10 @@ bool w16_task_lay(W16Global *global, const W16Ne *ne, const W16Loaded *loaded, c
     out->heap_end = loaded->heap_end;
     out->cmd_show = cmd_show;
     out->event = true;
+    out->htask = lay_task_database(global, ne);
+    if (out->htask == 0) {
+        return false;
+    }
 
     return ne->cs != 0 && ne->cs <= ne->segment_count;
 }

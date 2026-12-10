@@ -7,5 +7,7 @@ GetStdHandle@4
 WriteFile@20
 RaiseException@16
 GetStartupInfoA@4
+GetModuleFileNameA@12
+GetShortPathNameA@12
 VirtualAlloc@16
 VirtualFree@12

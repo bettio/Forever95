@@ -31,6 +31,11 @@ extern "C" {
 #define W16_PSP_SIZE 0x100U
 #define W16_PSP_TAIL 0x80U
 #define W16_TAIL_MAX 126U
+/* The task database's size, where its module's name is and how long, and its signature. */
+#define W16_TDB_SIZE 0x100U
+#define W16_TDB_NAME 0xF2U
+#define W16_TDB_NAME_SIZE 8U
+#define W16_TDB_SIGNATURE 0xFAU
 
 /* The instance words InitTask writes at DGROUP's start. */
 #define W16_INSTANCE_LOCAL_HEAP 0x06U
@@ -56,6 +61,11 @@ typedef struct
     uint16_t cmd_show;
     /* The start's event, which the first WaitEvent(0) takes. */
     bool event;
+    /*
+     * The task's database, whose handle is hTask: its module's name at F2h
+     * and "TD" at FAh, the rest 0 (PROVISIONAL).
+     */
+    uint16_t htask;
 } W16Task;
 
 /**

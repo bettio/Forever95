@@ -29,6 +29,13 @@ void w16_set_dx_ax(GuestRegs *regs, uint32_t value);
 cpu_next_t k16_InitTask(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_WaitEvent(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_DOS3Call(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GetCurrentTask(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GetCurrentPDB(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GetModuleHandle(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GetModuleUsage(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GetModuleFileName(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GetDOSEnvironment(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_lstrlen(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_InitApp(W16Host *host, GuestRegs *regs);
 
 #ifdef __cplusplus

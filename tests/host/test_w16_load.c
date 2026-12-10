@@ -198,9 +198,12 @@ static void test_program(void)
     host_expect("entry 2", w16_load_entry(&ne, &loaded, 2, &target));
     host_expect("at its segment's selector",
                 !target.constant && target.selector == text && target.offset == 0x74);
+    host_expect("its database the NE header", bytes_at(loaded.module, 0, "NE", 2));
+    host_expect("hModule a selector, not a handle", (loaded.module & 1U) != 0);
     w16_unload(&global, &ne, &loaded);
     host_expect("its segments freed", w16_global_block(&global, loaded.handles[0]) == NULL &&
                                           w16_global_block(&global, loaded.handles[1]) == NULL);
+    host_expect("its database freed", w16_global_block(&global, loaded.module) == NULL);
 }
 
 static void test_library(void)

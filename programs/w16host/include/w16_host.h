@@ -96,6 +96,10 @@ struct W16Host
     const W16Registry *registries[W16ModuleCount];
     /* Each system module's block of entry stubs. */
     CpuEntries entries[W16ModuleCount];
+    /* The task's program: its file as read, its module's database, and its path. */
+    const W16Ne *ne;
+    uint16_t module;
+    const char *path;
     bool ended;
     uint16_t exit_code;
 };

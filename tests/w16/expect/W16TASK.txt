@@ -1,0 +1,15 @@
+=W16TASK:entry|ax=0000|bx=4000|cx=1000|dx=0000|si=0000|bp=0000|fl=0246
+=W16TASK:entry_selectors|di_is_ds_minus_1=1|sp_is_bottom_plus_2=1|ds_is_dgroup=1|ss_is_ds=1|es_is_psp=1
+=W16TASK:inittask|bx=0081|dx=0001|si=0000|waitevent=0000|initapp=0001
+=W16TASK:inittask_selectors|cx_is_stack_top=1|di_is_hinstance=1|es_is_ax=1|ds_is_dgroup=1
+=W16TASK:inst|w0=0000|w2=0000|w4=0000|local_heap=1|atoms=0000|stack_top=1|stack_min_is_bottom=1
+=W16TASK:psp|00=CD20|05=9AF0FE1DF0|18=0101010002FFFFFFFFFFFFFFFFFFFFFFFFFFFFFF|32=0014|40=070A|50=CD21CB
+=W16TASK:cmdline|count=0C|text=first second
+=W16TASK:env|offset=0000|selector_is_psp2c=1
+=W16TASK:envs|text=PATH=C:\
+=W16TASK:envs|text=TEMP=C:\WINDOWS\TEMP
+=W16TASK:envs|text=COMSPEC=C:\WINDOWS\COMMAND.COM
+=W16TASK:envtail|count=0000|path=
+=W16TASK:module|len=10|file=C:\APP.EXE
+=W16TASK:module_handle|not_hinstance=1|by_case=1|of_none=0|usage=1
+=W16TASK:task|htask_set=1|pdb_is_psp=1

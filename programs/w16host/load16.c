@@ -204,6 +204,21 @@ static w16_load_error_t relocate(W16Global *global, const W16Ne *ne, W16Loaded *
     return W16LoadOk;
 }
 
+/* The module's database: the NE header and the resident tables after it, from the file. */
+static bool lay_module(W16Global *global, const W16Ne *ne, W16Loaded *out)
+{
+    uint32_t size = ne->entry_end - ne->header;
+    uint16_t handle = w16_global_alloc(global, 0, size);
+
+    out->module = w16_global_selector(handle);
+    if (handle == 0 || !cpu_write(global->vm, out->module, 0, &ne->file[ne->header], size)) {
+        out->module = handle != 0 ? out->module : 0;
+        return false;
+    }
+
+    return true;
+}
+
 /*
  * Exported functions find their DGROUP in AX: in a library the loader makes
  * the prolog load it, in a program it makes it NOPs, and the caller's AX
@@ -251,6 +266,9 @@ static void patch_prologs(W16Global *global, const W16Ne *ne, const W16Loaded *l
 
 void w16_unload(W16Global *global, const W16Ne *ne, const W16Loaded *loaded)
 {
+    if (loaded->module != 0) {
+        (void) w16_global_free(global, (uint16_t) (loaded->module - 1U));
+    }
     for (uint32_t at = 0; at < ne->segment_count; at++) {
         if (loaded->handles[at] != 0) {
             (void) w16_global_free(global, loaded->handles[at]);
@@ -329,6 +347,10 @@ w16_load_error_t w16_load(W16Global *global, const W16Ne *ne, const W16Imports *
         return error;
     }
     patch_prologs(global, ne, out);
+    if (!lay_module(global, ne, out)) {
+        w16_unload(global, ne, out);
+        return W16LoadNoMemory;
+    }
 
     return out->unresolved != 0 ? W16LoadNoImport : W16LoadOk;
 }

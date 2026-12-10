@@ -30,6 +30,7 @@
 
 #define SYSCALL_FOREIGN_PROGRAM 0xF029UL
 #define PROGRAM_NE 3UL
+#define PATH_SIZE 260
 
 typedef struct
 {
@@ -46,6 +47,8 @@ static W16Host host;
 static W16Ne ne;
 static W16Loaded loaded;
 static DosHandles handles;
+static char path[PATH_SIZE];
+static char short_path[PATH_SIZE];
 static char tail[COMMAND_TAIL_MAX + 1];
 
 void WinMainCRTStartup(void);
@@ -231,6 +234,19 @@ static DWORD exception_of(uint32_t vector)
     }
 }
 
+/* The program's path, as KERNEL keeps a module's: its short form (PROVISIONAL: B8). */
+static const char *program_path(void)
+{
+    if (GetModuleFileNameA(0, path, sizeof(path)) == 0) {
+        return NULL;
+    }
+    if (GetShortPathNameA(path, short_path, sizeof(short_path)) == 0) {
+        return path;
+    }
+
+    return short_path;
+}
+
 static uint16_t show_command(void)
 {
     STARTUPINFOA startup;
@@ -263,6 +279,8 @@ void WinMainCRTStartup(void)
     host.global = &global;
     host.os = &w16_os;
     host.os_context = &handles;
+    host.ne = &ne;
+    host.path = program_path();
 
     const char *strings = GetEnvironmentStrings();
     uint16_t stubs = make_stubs();
@@ -274,6 +292,7 @@ void WinMainCRTStartup(void)
                       show_command(), &host.task)) {
         ExitProcess(W16_EXIT_NOT_LOADED);
     }
+    host.module = loaded.module;
     /* DOS's state is the host's first member, so its callouts and the host's share one context. */
     dos_start(&vm, &host.dos, &w16_dos_os, &handles, host.task.psp);
     dos_protected(&host.dos, stubs);

@@ -163,9 +163,19 @@ static void test_init_task(void)
     host_expect_u32("WaitEvent(0)", w16_wait_event(&task), 0);
 }
 
+/* The task's database: hTask a handle, its module's name at F2h and "TD" at FAh. */
+static void test_database(void)
+{
+    host_expect("started", started());
+    host_expect("hTask a handle", task.htask != 0 && (task.htask & 1U) == 0);
+    host_expect("the module's name", bytes_at((uint16_t) (task.htask + 1U), 0xF2, "Q101TASK", 8));
+    host_expect("its signature", bytes_at((uint16_t) (task.htask + 1U), 0xFA, "TD", 2));
+}
+
 void test_w16_task(void)
 {
     test_entry();
+    test_database();
     test_psp();
     test_environment();
     test_init_task();
