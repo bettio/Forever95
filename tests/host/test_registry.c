@@ -87,6 +87,20 @@ static void registry_handles_rules(void)
     host_expect("until the key is opened again, which gives the value back",
                 open_key(HKCU, "Software\\W95T\\Q42", false) == key);
 
+    /* W1: Acrobat's installer made its key with a backslash after it. */
+    host_expect("a backslash at the end ends the path",
+                open_key(HKCU, "Software\\W95T\\Q42\\", true) == key &&
+                    open_key(HKCU, "Software\\W95T\\Q42\\", false) == key);
+    host_expect("a new key made so has no empty name under it",
+                registry_open(&registry, HKCU, "Software\\Trailing\\", true, &again, &created) ==
+                        RegistryOk &&
+                    created && open_key(HKCU, "Software\\Trailing", false) == again);
+    host_expect("two at the end, or one inside, are still refused",
+                registry_open(&registry, HKCU, "Software\\Two\\\\", true, &again, NULL) ==
+                        RegistryBadKey &&
+                    registry_open(&registry, HKCU, "Software\\\\Inside", false, &again, NULL) ==
+                        RegistryNotFound);
+
     host_expect("NULL is refused as a key", registry_close(&registry, 0) == RegistryBadKey);
     host_expect("something else as no key",
                 registry_close(&registry, 0x00012345U) == RegistryBadHandle &&

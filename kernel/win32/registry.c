@@ -433,8 +433,10 @@ static uint32_t part_length(const char *part)
 /*
  * Where a path from a key leads, making what is missing when asked to. A
  * part longer than a name may be is one no key has, and one that cannot be
- * made: 2 to an open, 1010 to a create (Q58REG kname). An empty part is
- * answered the same way (PROVISIONAL).
+ * made: 2 to an open, 1010 to a create (Q58REG kname). One backslash at the
+ * end ends the path, as Windows 95 made Acrobat Reader 3.01's installer's
+ * "Software\Adobe\Acrobat Reader 3.01\3.01\" (W1); any other empty part is
+ * answered as a long one (PROVISIONAL).
  */
 static registry_result_t walk(Registry *registry, uint16_t from, const char *path, bool create,
                               uint16_t *key_out, bool *created_out)
@@ -472,7 +474,7 @@ static registry_result_t walk(Registry *registry, uint16_t from, const char *pat
         }
 
         at = next;
-        if (part[length] == '\0') {
+        if (part[length] == '\0' || part[length + 1U] == '\0') {
             break;
         }
 
