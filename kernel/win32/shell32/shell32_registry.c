@@ -39,6 +39,7 @@ static const SysDllAlias aliases[] = {
     {"ExtractIconEx", 135, Shell32IndexExtractIconExA},
     {"Shell_NotifyIcon", 249, Shell32IndexShell_NotifyIconA},
     {"SHBrowseForFolder", 208, Shell32IndexSHBrowseForFolderA},
+    {"SHGetPathFromIDList", 221, Shell32IndexSHGetPathFromIDListA},
 };
 
 uint32_t shell32_registry_count(void)

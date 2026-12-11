@@ -140,6 +140,7 @@ void mainCRTStartup(void)
     if (alias(user32, "IsDialogMessage", 341, "IsDialogMessageA") &&
         alias(shell32, "DragQueryFile", 44, "DragQueryFileA") &&
         alias(shell32, "ExtractIconEx", 135, "ExtractIconExA") &&
+        alias(shell32, "SHGetPathFromIDList", 221, "SHGetPathFromIDListA") &&
         alias(comdlg32, "WEP", 20, "GetFileTitleA")) {
         checks |= APP_SYSORD_ALIASES;
     }
