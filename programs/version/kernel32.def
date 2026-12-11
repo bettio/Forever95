@@ -1,0 +1,11 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+CloseHandle@4
+CreateFileA@28
+GetProcessHeap@0
+HeapAlloc@12
+HeapFree@12
+ReadFile@20
+SetFilePointer@16
+SetLastError@4
+WideCharToMultiByte@32

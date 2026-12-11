@@ -2691,6 +2691,104 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    # ADR-290: our VERSION.DLL reading version information from files on C:,
+    # this program's own among them, as W2's Q102VER measured Windows 95's.
+    forever95_build_pe_fixture(
+        NAME app_version_info
+        SOURCE app_version_info.c
+        DEF kernel32_version_info.def
+        LIBRARIES version_version_info.def
+        RESOURCES app_version_info.rc
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_VERSION_INFO_FIXTURE)
+
+    set(version_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/version.txt")
+    file(WRITE "${version_manifest}"
+         "dir VER\n"
+         "file VER\\SELF.EXE ${FOREVER95_APP_VERSION_INFO_FIXTURE}\n"
+         "file VER\\PLAIN.EXE ${FOREVER95_APP_WINSPOOL_FIXTURE}\n"
+         "file VER\\NOTE.TXT ${CMAKE_CURRENT_SOURCE_DIR}/disks/programs_text.txt\n"
+         "dir WINDOWS\n"
+         "dir WINDOWS\\SYSTEM\n"
+         "file WINDOWS\\SYSTEM\\VERSION.DLL ${FOREVER95_VERSION_LIBRARY}\n")
+    forever95_build_disk(
+        NAME version
+        MANIFEST "${version_manifest}"
+        FILES "${FOREVER95_APP_VERSION_INFO_FIXTURE}" "${FOREVER95_APP_WINSPOOL_FIXTURE}"
+              "${CMAKE_CURRENT_SOURCE_DIR}/disks/programs_text.txt" "${FOREVER95_VERSION_LIBRARY}"
+        OUT_VARIABLE FOREVER95_DISK_VERSION)
+
+    forever95_add_qemu_test(
+        NAME dll.version_info
+        APP "${FOREVER95_APP_VERSION_INFO_FIXTURE}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_VERSION}" "${FOREVER95_VERSION_LIBRARY}"
+        LABELS "component;dll;win32"
+        EXPECT
+            "COMPONENT: fat ready"
+            "CHECK: volume_offered PASS"
+            "CHECK: version_size PASS"
+            "CHECK: version_block PASS"
+            "CHECK: version_query PASS"
+            "CHECK: version_cut PASS"
+            "CHECK: version_errors PASS"
+            "CHECK: version_wide PASS"
+            "CHECK: version_stack_balance PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "DLL_STUB:"
+            "APP: fault"
+            "PANIC:")
+
+    # The same program over Windows 95's own USER32.DLL, USER.EXE and VER.DLL
+    # (local): W2's sizes, the blocks' first bytes and six names' places.
+    forever95_local_binary(version_w95_user32 "w16/acro3/w95sys/USER32.DLL"
+        "4362e3011d1011fc118fa79bf1d565a63a94591ef543b9c73191e4b99220464f")
+    forever95_local_binary(version_w95_user "w16/acro3/w95sys/USER.EXE"
+        "fdc8161c09c1859ed338ef1a1ccadc27955be11788017ae70d43dfcbffe886b6")
+    forever95_local_binary(version_w95_ver "w16/acro3/w95sys/VER.DLL"
+        "dfaf0593cf657cab0c529133b28dcfc7b7bdbcfd30df5aa12c5dcba6509a7b07")
+    if(version_w95_user32 AND version_w95_user AND version_w95_ver)
+        set(version_w95_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/version_w95.txt")
+        file(WRITE "${version_w95_manifest}"
+             "dir W95\n"
+             "file W95\\USER32.DLL ${version_w95_user32}\n"
+             "file W95\\USER.EXE ${version_w95_user}\n"
+             "file W95\\VER.DLL ${version_w95_ver}\n"
+             "dir WINDOWS\n"
+             "dir WINDOWS\\SYSTEM\n"
+             "file WINDOWS\\SYSTEM\\VERSION.DLL ${FOREVER95_VERSION_LIBRARY}\n")
+        forever95_build_disk(
+            NAME version_w95
+            MANIFEST "${version_w95_manifest}"
+            FILES "${version_w95_user32}" "${version_w95_user}" "${version_w95_ver}"
+                  "${FOREVER95_VERSION_LIBRARY}"
+            OUT_VARIABLE version_w95_disk)
+        forever95_add_qemu_test(
+            NAME dll.version_w95
+            APP "${FOREVER95_APP_VERSION_INFO_FIXTURE}"
+            ARGS "/w95"
+            SYSTEM c_drive
+            LIBRARIES "${version_w95_disk}" "${FOREVER95_VERSION_LIBRARY}"
+            LABELS "component;dll;win32;local"
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "CHECK: version_w95_sizes PASS"
+                "CHECK: version_w95_heads PASS"
+                "CHECK: version_w95_places PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "PE_ERROR:"
+                "DLL_STUB:"
+                "APP: fault"
+                "PANIC:")
+    endif()
+
     # ADR-251: a stub of our own ring-3 system DLLs logs its name through the
     # private call, and the program goes on.
     forever95_add_qemu_test(

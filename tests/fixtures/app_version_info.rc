@@ -1,0 +1,26 @@
+// The version information the test reads back through our VERSION.DLL, from
+// this program's own file on C:.
+1 VERSIONINFO
+FILEVERSION 4, 0, 0, 950
+PRODUCTVERSION 4, 0, 0, 950
+FILEFLAGSMASK 0x3F
+FILEFLAGS 0
+FILEOS 0x40004
+FILETYPE 1
+FILESUBTYPE 0
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904E4"
+        BEGIN
+            VALUE "CompanyName", "Forever95"
+            VALUE "FileDescription", "Version information read back"
+            VALUE "FileVersion", "4.00.950"
+            VALUE "InternalName", "VERINFO"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1252
+    END
+END

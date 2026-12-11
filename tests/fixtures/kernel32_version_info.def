@@ -1,0 +1,8 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+FindResourceA@12
+SizeofResource@8
+GetLastError@0
+SetLastError@4
+GetCommandLineA@0
+ExitProcess@4

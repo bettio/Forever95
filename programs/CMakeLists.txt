@@ -16,6 +16,21 @@ forever95_build_program(
     OUT_VARIABLE init_program)
 set(FOREVER95_INIT_PROGRAM "${init_program}" PARENT_SCOPE)
 
+# VERSION.DLL, ours, in ring 3 (ADR-290). It reads version information from the
+# files themselves. Carried as a file on C: and as a boot module, never in the
+# kernel's image. It needs only KERNEL32, so both trees build it.
+forever95_build_program(
+    NAME VERSION.DLL
+    DIRECTORY version
+    LIBRARY
+    EXPORTS version.def
+    IMAGE_BASE 0x7FE60000
+    ENTRY _DllMain@12
+    SOURCES version.c
+    IMPORTS kernel32.def
+    OUT_VARIABLE version_library)
+set(FOREVER95_VERSION_LIBRARY "${version_library}" PARENT_SCOPE)
+
 # WINSPOOL.DRV, ours, in ring 3: the calls MFC30 imports, as Windows 95 answers
 # them with no printer (ADR-251). Carried as a file on C: and as a boot
 # module, never in the kernel's image. It needs only KERNEL32, so both trees

@@ -214,6 +214,18 @@
 #define APP_WINSPOOL_STUBS_UNWRITTEN 0x0002
 #define APP_WINSPOOL_STUBS_STACK_BALANCE 0x0004
 
+/* dll.version_info and dll.version_w95: our VERSION.DLL reading files on C: (acrobat-setup). */
+#define APP_VERSION_SIZE 0x0001
+#define APP_VERSION_BLOCK 0x0002
+#define APP_VERSION_QUERY 0x0004
+#define APP_VERSION_CUT 0x0008
+#define APP_VERSION_ERRORS 0x0010
+#define APP_VERSION_WIDE 0x0020
+#define APP_VERSION_STACK_BALANCE 0x0040
+#define APP_VERSION_W95_SIZES 0x0001
+#define APP_VERSION_W95_HEADS 0x0002
+#define APP_VERSION_W95_PLACES 0x0004
+
 /* ole.init, one bit per check the program of our OLE32.DLL's start makes (ADR-251). */
 #define APP_OLE_INIT_COUNTS 0x0001
 #define APP_OLE_INIT_THREAD 0x0002

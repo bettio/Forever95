@@ -141,6 +141,8 @@
 #define PROCESS_FAULT_SEH_SUITE "process.fault_seh"
 #define DLL_WINSPOOL_SUITE "dll.winspool"
 #define DLL_WINSPOOL_STUBS_SUITE "dll.winspool_stubs"
+#define DLL_VERSION_INFO_SUITE "dll.version_info"
+#define DLL_VERSION_W95_SUITE "dll.version_w95"
 #define OLE_INIT_SUITE "ole.init"
 #define OLE_GUIDS_SUITE "ole.guids"
 #define OLE_WORDPAD_SUITE "ole.wordpad"
@@ -3851,6 +3853,10 @@ static void run_ole_wordpad_checks(const SuiteContext *context)
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
 }
 
+/* The ring-3 DLLs' suites below read files on C: and are judged with their volumes. */
+static void run_volume_checks(const SuiteContext *context, const AppCheck *checks,
+                              size_t checks_len, uint32_t components, bool server_ends);
+
 /* ADR-251: our OLE32.DLL's start, its task allocator and a stub. */
 static void run_ole_init_checks(const SuiteContext *context)
 {
@@ -3875,6 +3881,36 @@ static void run_winspool_checks(const SuiteContext *context)
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+}
+
+/* ADR-290: our VERSION.DLL reading version information from files on C:. */
+static void run_version_info_suite(const SuiteContext *context)
+{
+    static const AppCheck version_checks[] = {
+        {"version_size", APP_VERSION_SIZE},
+        {"version_block", APP_VERSION_BLOCK},
+        {"version_query", APP_VERSION_QUERY},
+        {"version_cut", APP_VERSION_CUT},
+        {"version_errors", APP_VERSION_ERRORS},
+        {"version_wide", APP_VERSION_WIDE},
+        {"version_stack_balance", APP_VERSION_STACK_BALANCE},
+    };
+
+    run_volume_checks(context, version_checks, sizeof(version_checks) / sizeof(version_checks[0]),
+                      2, false);
+}
+
+/* ADR-290: Windows 95's own files read as W2 read them (local). */
+static void run_version_w95_suite(const SuiteContext *context)
+{
+    static const AppCheck version_checks[] = {
+        {"version_w95_sizes", APP_VERSION_W95_SIZES},
+        {"version_w95_heads", APP_VERSION_W95_HEADS},
+        {"version_w95_places", APP_VERSION_W95_PLACES},
+    };
+
+    run_volume_checks(context, version_checks, sizeof(version_checks) / sizeof(version_checks[0]),
+                      2, false);
 }
 
 /* ADR-251: the printer-installing calls our WINSPOOL.DRV does not build, each a stub. */
@@ -11949,6 +11985,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_winspool_checks(context);
     } else if (strcmp(name, DLL_WINSPOOL_STUBS_SUITE) == 0) {
         run_winspool_stubs_checks(context);
+    } else if (strcmp(name, DLL_VERSION_INFO_SUITE) == 0) {
+        run_version_info_suite(context);
+    } else if (strcmp(name, DLL_VERSION_W95_SUITE) == 0) {
+        run_version_w95_suite(context);
     } else if (strcmp(name, OLE_INIT_SUITE) == 0) {
         run_ole_init_checks(context);
     } else if (strcmp(name, OLE_GUIDS_SUITE) == 0) {
