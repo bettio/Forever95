@@ -10,8 +10,10 @@
  * ShellExecuteA finding a program by App Paths (PROVISIONAL, as Windows 95's
  * WRITE.EXE starts "wordpad.exe"): a name with .EXE and a bare one, the
  * program App Paths names started from its folder with App Paths' Path
- * before its PATH; a name App Paths gives a missing file is still not found;
- * and Windows 95's own entries for WordPad and Paint are there. It reports
+ * before its PATH; a name App Paths gives a missing file is still not found,
+ * or is found among the boot's modules when one has its name, as
+ * hand.wordpad's WORDPAD.EXE is; and Windows 95's own entries for WordPad and
+ * Paint are there. It reports
  * through its exit status (ADR-029).
  */
 
@@ -129,7 +131,8 @@ void mainCRTStartup(void)
     int path_right = 1;
 
     if (!registered("APPKID.EXE", "C:\\APPS\\SUB\\APPKID.EXE", "C:\\APPS\\LIB") ||
-        !registered("GONE.EXE", "C:\\APPS\\GONE.EXE", 0)) {
+        !registered("GONE.EXE", "C:\\APPS\\GONE.EXE", 0) ||
+        !registered("APP_APP_PATHS_KID.EXE", "C:\\APPS\\NOWHERE.EXE", 0)) {
         ExitProcess(APP_CHECKS_STATUS(0));
     }
     if ((unsigned long) ShellExecuteA(0, "open", "appkid.exe", "C:\\APPS\\ONE.TXT", 0, 1) > 32 &&
@@ -149,7 +152,10 @@ void mainCRTStartup(void)
     if (path_right) {
         checks |= APP_APPPATHS_PATH;
     }
-    if ((unsigned long) ShellExecuteA(0, "open", "gone.exe", 0, 0, 1) == SE_ERR_FNF) {
+    if ((unsigned long) ShellExecuteA(0, "open", "gone.exe", 0, 0, 1) == SE_ERR_FNF &&
+        (unsigned long) ShellExecuteA(0, "open", "app_app_paths_kid.exe", "C:\\APPS\\THREE.TXT", 0,
+                                      1) > 32 &&
+        written("C:\\APPS\\THREE.TXT")) {
         checks |= APP_APPPATHS_GONE;
     }
     if (default_is("WORDPAD.EXE", "C:\\Program Files\\Accessories\\WORDPAD.EXE") &&

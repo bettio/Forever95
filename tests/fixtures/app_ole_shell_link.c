@@ -137,6 +137,9 @@ __declspec(dllimport) long __stdcall RegSetValueA(void *hKey, const char *lpSubK
 #define CLASS_E_NOAGGREGATION ((long) 0x80040110UL)
 #define STG_E_FILENOTFOUND ((long) 0x80030002UL)
 #define CLSCTX_INPROC_SERVER 0x1UL
+#define SW_SHOWMAXIMIZED 3
+/* Ctrl+Alt+A: HOTKEYF_CONTROL and HOTKEYF_ALT in the high byte. */
+#define FIELDS_HOT_KEY 0x0641U
 #define CLSCTX_LOCAL_SERVER 0x4UL
 #define GENERIC_READ 0x80000000UL
 #define GENERIC_WRITE 0x40000000UL
@@ -426,6 +429,55 @@ static int loaded_right(const LinkCase *made_case)
     return right;
 }
 
+/*
+ * A show command and a hot key other than the helper's: written into the
+ * header (the show command's DWORD at 3Ch, the hot key's WORD at 40h) and
+ * given back by a link loaded from it.
+ */
+static int fields_right(void)
+{
+    static const char name[] = GROUP "\\Fields.lnk";
+    IShellLinkA *link = new_link();
+    IPersistFile *file = 0;
+    unsigned short hot_key = 0;
+    int show = 0;
+    int right;
+
+    if (link == 0) {
+        return 0;
+    }
+    right = link->lpVtbl->SetPath(link, cases[0].target) == S_OK &&
+            link->lpVtbl->SetShowCmd(link, SW_SHOWMAXIMIZED) == S_OK &&
+            link->lpVtbl->SetHotkey(link, FIELDS_HOT_KEY) == S_OK &&
+            link->lpVtbl->QueryInterface(link, &iid_persist_file, (void **) &file) == S_OK &&
+            file->lpVtbl->Save(file, wide_of(name), 0) == S_OK;
+    if (file != 0) {
+        (void) file->lpVtbl->Release(file);
+    }
+    (void) link->lpVtbl->Release(link);
+    if (!right || read_link(name) < 0x4CUL || read32(bytes + 0x3C) != (unsigned long) SW_SHOWMAXIMIZED ||
+        (unsigned int) (bytes[0x40] | (bytes[0x41] << 8)) != FIELDS_HOT_KEY) {
+        return 0;
+    }
+
+    link = new_link();
+    file = 0;
+    right = link != 0 &&
+            link->lpVtbl->QueryInterface(link, &iid_persist_file, (void **) &file) == S_OK &&
+            file->lpVtbl->Load(file, wide_of(name), 0) == S_OK &&
+            link->lpVtbl->GetShowCmd(link, &show) == S_OK && show == SW_SHOWMAXIMIZED &&
+            link->lpVtbl->GetHotkey(link, &hot_key) == S_OK &&
+            hot_key == (unsigned short) FIELDS_HOT_KEY;
+    if (file != 0) {
+        (void) file->lpVtbl->Release(file);
+    }
+    if (link != 0) {
+        (void) link->lpVtbl->Release(link);
+    }
+
+    return right;
+}
+
 /* The helper's Resolve: the target is there, then it is gone. */
 static int resolve_right(void)
 {
@@ -608,7 +660,7 @@ void mainCRTStartup(void)
     if (all_bytes) {
         checks |= APP_SHELL_LINK_BYTES;
     }
-    if (all_loaded) {
+    if (all_loaded && fields_right()) {
         checks |= APP_SHELL_LINK_LOADED;
     }
     if (resolve_right()) {

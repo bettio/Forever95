@@ -19318,7 +19318,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # ShellExecuteA finding a program by App Paths, as Windows 95's WRITE.EXE
     # starts "wordpad.exe" (PROVISIONAL): by its name with .EXE and alone,
     # with App Paths' Path before the child's PATH; and the entries Windows
-    # 95's own setup makes for WordPad and Paint.
+    # 95's own setup makes for WordPad and Paint. The kid is also a boot
+    # module, found by its name when App Paths names a file that is not there.
     forever95_build_pe_fixture(
         NAME app_app_paths_kid
         SOURCE app_app_paths_kid.c
@@ -19350,7 +19351,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME shell.app_paths
         APP "${app_paths_fixture}"
         SYSTEM c_drive
-        LIBRARIES "${app_paths_disk}"
+        LIBRARIES "${app_paths_disk}" "${app_paths_kid_fixture}"
         TIMEOUT 60
         LABELS "gui;component"
         EXPECT

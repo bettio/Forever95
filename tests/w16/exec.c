@@ -8,9 +8,14 @@
  * WinExec from a 16-bit program (W1: Q101EXEC): a 16-bit child's instance,
  * its path, and its usage 1 until it ends; a 32-bit child's, its path empty
  * and its usage 0 at once, while it still runs; a missing file and a missing
- * path.
+ * path. And a 16-bit child given a tail past 126 characters, which starts
+ * (PROVISIONAL: W3 saw one refused when a 32-bit program asked, and never
+ * asked from 16-bit code).
  */
 #include "kit.h"
+
+#define TEN "aaaaaaaaaa"
+#define TAIL_160 TEN TEN TEN TEN TEN TEN TEN TEN TEN TEN TEN TEN TEN TEN TEN TEN
 
 const char w16_name[] = "W16EXEC";
 
@@ -38,6 +43,14 @@ int w16_main(void)
     w16_line("child16_ended");
     w16_dec("usage", GetModuleUsage(h));
     w16_flush();
+
+    h = WinExec("W16CHILD.EXE " TAIL_160, SW_SHOWNORMAL);
+    w16_line("tail16");
+    w16_dec("h_ok", h >= 32);
+    w16_flush();
+    for (tries = 0; tries < 200000L && h >= 32 && GetModuleUsage(h) != 0; tries++) {
+        Yield();
+    }
 
     h = WinExec("C:\\W16\\WAIT32.EXE", SW_SHOWNORMAL);
     path[0] = 'x';
