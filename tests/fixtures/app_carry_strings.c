@@ -17,6 +17,11 @@
  * 1,000-character WM_SETTEXT and WM_GETTEXT, and a SendMessageTimeoutA that
  * gives up while the window still answers, whose text still arrives. It
  * reports through its exit status (ADR-029).
+ *
+ * The child is this same program, so its literals lie at the parent's own
+ * addresses: a text sent from one would read right in the parent even if it
+ * were never carried. Each is sent from the child's stack instead, where the
+ * parent keeps something else.
  */
 
 #include "app_checks.h"
@@ -207,9 +212,22 @@ static int has_word(const char *word)
     return 0;
 }
 
+/* @p text copied into @p buffer, its address as a message's lParam. */
+static long on_stack(char *buffer, const char *text)
+{
+    int at = 0;
+
+    do {
+        buffer[at] = text[at];
+    } while (text[at++] != '\0');
+
+    return (long) buffer;
+}
+
 /* The sending part: each text sent, each answer checked, the combo's item read back. */
 static void sender(void)
 {
+    char sent[32];
     void *host = FindWindowA(class_name, "carry");
     void *list = host != 0 ? GetDlgItem(host, LIST_ID) : 0;
     void *data = host != 0 ? GetDlgItem(host, DATA_ID) : 0;
@@ -217,13 +235,14 @@ static void sender(void)
     void *edit = host != 0 ? GetDlgItem(host, EDIT_ID) : 0;
     int right = list != 0 && data != 0 && combo != 0 && edit != 0;
 
-    right = right && SendMessageA(list, LB_ADDSTRING, 0, (long) "carried item") == 0 &&
-            SendMessageA(list, LB_ADDSTRING, 0, (long) "second item") == 1 &&
-            SendMessageA(list, LB_FINDSTRINGEXACT, (unsigned int) -1, (long) "second item") == 1;
+    right = right && SendMessageA(list, LB_ADDSTRING, 0, on_stack(sent, "carried item")) == 0 &&
+            SendMessageA(list, LB_ADDSTRING, 0, on_stack(sent, "second item")) == 1 &&
+            SendMessageA(list, LB_FINDSTRINGEXACT, (unsigned int) -1,
+                         on_stack(sent, "second item")) == 1;
     right = right && SendMessageA(data, LB_ADDSTRING, 0, ITEM_DATA) == 0;
-    right = right && SendMessageA(combo, CB_ADDSTRING, 0, (long) "combo item") == 0;
-    SendMessageA(edit, EM_REPLACESEL, 0, (long) "replaced");
-    SendMessageA(HWND_BROADCAST, WM_WININICHANGE, 0, (long) "CarrySection");
+    right = right && SendMessageA(combo, CB_ADDSTRING, 0, on_stack(sent, "combo item")) == 0;
+    SendMessageA(edit, EM_REPLACESEL, 0, on_stack(sent, "replaced"));
+    SendMessageA(HWND_BROADCAST, WM_WININICHANGE, 0, on_stack(sent, "CarrySection"));
     app_fill(text, 0, sizeof(text));
     right = right && SendMessageA(combo, CB_GETLBTEXT, 0, (long) text) == 10 &&
             app_text_equal(text, "combo item");
