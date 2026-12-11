@@ -1010,6 +1010,16 @@
 #define APP_RESDATA_NULLS 0x0004
 #define APP_RESDATA_STACK_BALANCE 0x0008
 #define APP_RESDATA_LANGUAGES 0x0010
+#define APP_RESDATA_EX_LANGUAGES 0x0020
+
+/*
+ * k32.movefileex, one bit per check the MoveFileExA program makes
+ * (acrobat-setup): every flag refused, NULL names, unreadable names.
+ */
+#define APP_MOVEFILEEX_FLAGS 0x0001
+#define APP_MOVEFILEEX_NULLS 0x0002
+#define APP_MOVEFILEEX_UNREADABLE 0x0004
+#define APP_MOVEFILEEX_STACK_BALANCE 0x0008
 
 /* k32.muldiv, one bit per check the MulDiv program makes (G1). */
 #define APP_MULDIV_ROUNDED 0x0001

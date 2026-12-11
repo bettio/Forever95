@@ -131,14 +131,18 @@ static pe_resource_lookup_t find_entry(const PeResourceSource *source, uint32_t 
     return PeResourceMissing;
 }
 
+#define LANGUAGE_PRIMARY_MASK 0x3FFU
 #define LANGUAGE_TARGET_OFFSET 4U
 #define LANGUAGE_FALLBACK_COUNT 5U
 #define LAST_OFFSET 0xFFFFFFFFU
 
-/* Lower ranks are preferred; the fallback languages take the ranks before these. */
+/* Lower ranks are preferred; the fallback languages take the ranks from RankFallback on. */
 enum
 {
-    RankFirstEntry = LANGUAGE_FALLBACK_COUNT,
+    RankAsked = 0,
+    RankPrimary = 1,
+    RankFallback = 2,
+    RankFirstEntry = RankFallback + LANGUAGE_FALLBACK_COUNT,
     RankNone
 };
 
@@ -150,19 +154,31 @@ enum
 static const uint16_t fallback_languages[LANGUAGE_FALLBACK_COUNT] = {0x000U, 0x400U, 0x800U, 0x409U,
                                                                      0x009U};
 
-static uint32_t language_rank(uint32_t number, bool is_first)
+static uint32_t language_rank(uint32_t number, uint16_t asked, bool is_first)
 {
+    uint32_t primary = asked & LANGUAGE_PRIMARY_MASK;
+
+    /* Asking for 0 needs no special case, because neutral is also the first fallback. */
+    if (number == asked) {
+        return RankAsked;
+    }
+    if (number == primary) {
+        return RankPrimary;
+    }
     for (uint32_t i = 0U; i < LANGUAGE_FALLBACK_COUNT; i++) {
         if (number == fallback_languages[i]) {
-            return i;
+            return RankFallback + i;
         }
     }
+    if (is_first && primary == 0U) {
+        return RankFirstEntry;
+    }
 
-    return is_first ? RankFirstEntry : RankNone;
+    return RankNone;
 }
 
 static pe_resource_lookup_t language_entry(const PeResourceSource *source, uint32_t offset,
-                                           uint32_t *target)
+                                           uint16_t asked, uint32_t *target)
 {
     /* A damaged offset must not wrap around and read from the start of the source. */
     if (offset > LAST_OFFSET - DIRECTORY_SIZE) {
@@ -187,8 +203,8 @@ static pe_resource_lookup_t language_entry(const PeResourceSource *source, uint3
     uint32_t best_rank = RankNone;
     uint32_t best_entry = 0U;
 
-    /* Only the first fallback ends the search early, as any other could still be outranked. */
-    for (uint32_t i = 0U; i < numbered_count && best_rank != 0U; i++) {
+    /* Only the asked language ends the search early, as any other could still be outranked. */
+    for (uint32_t i = 0U; i < numbered_count && best_rank != RankAsked; i++) {
         uint32_t distance = DIRECTORY_SIZE + ((uint32_t) named_count + i) * ENTRY_SIZE;
 
         if (distance + ENTRY_SIZE > LAST_OFFSET - offset) {
@@ -202,7 +218,7 @@ static pe_resource_lookup_t language_entry(const PeResourceSource *source, uint3
             return PeResourceBroken;
         }
 
-        uint32_t rank = language_rank(number, i == 0U);
+        uint32_t rank = language_rank(number, asked, i == 0U);
 
         if (rank < best_rank) {
             best_rank = rank;
@@ -265,6 +281,14 @@ PeResourceName pe_resource_named(const char *text)
 pe_resource_lookup_t pe_resource_find(const PeResourceSource *source, const PeResourceName *type,
                                       const PeResourceName *name, PeResourceData *out)
 {
+    return pe_resource_find_language(source, type, name, 0, out);
+}
+
+pe_resource_lookup_t pe_resource_find_language(const PeResourceSource *source,
+                                               const PeResourceName *type,
+                                               const PeResourceName *name, uint16_t language,
+                                               PeResourceData *out)
+{
     uint32_t target;
     pe_resource_lookup_t found;
 
@@ -288,7 +312,7 @@ pe_resource_lookup_t pe_resource_find(const PeResourceSource *source, const PeRe
         return PeResourceBroken;
     }
 
-    found = language_entry(source, target & ~SUBDIRECTORY_FLAG, &target);
+    found = language_entry(source, target & ~SUBDIRECTORY_FLAG, language, &target);
     if (found != PeResourceFound) {
         return found;
     }

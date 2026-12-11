@@ -299,6 +299,7 @@
 #define CONSOLE_MENU_SCREENDUMP_SUITE "console.menu_screendump"
 #define K32_PRIVPROFILE_SUITE "k32.privprofile"
 #define K32_RESDATA_SUITE "k32.resdata"
+#define K32_MOVEFILEEX_SUITE "k32.movefileex"
 #define K32_FORMAT_MESSAGE_SUITE "k32.format_message"
 #define K32_LOCALTIME_SUITE "k32.localtime"
 #define K32_LOCALE_SUITE "k32.locale"
@@ -6680,10 +6681,24 @@ static void run_resdata_checks(const SuiteContext *context)
         {"resdata_nulls", APP_RESDATA_NULLS},
         {"resdata_stack_balance", APP_RESDATA_STACK_BALANCE},
         {"resdata_languages", APP_RESDATA_LANGUAGES},
+        {"resdata_ex_languages", APP_RESDATA_EX_LANGUAGES},
     };
 
     run_self_checking_application(context, resdata_checks,
                                   sizeof(resdata_checks) / sizeof(resdata_checks[0]));
+}
+
+static void run_movefileex_checks(const SuiteContext *context)
+{
+    static const AppCheck movefileex_checks[] = {
+        {"movefileex_flags", APP_MOVEFILEEX_FLAGS},
+        {"movefileex_nulls", APP_MOVEFILEEX_NULLS},
+        {"movefileex_unreadable", APP_MOVEFILEEX_UNREADABLE},
+        {"movefileex_stack_balance", APP_MOVEFILEEX_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, movefileex_checks,
+                                  sizeof(movefileex_checks) / sizeof(movefileex_checks[0]));
 }
 
 static void run_format_message_checks(const SuiteContext *context)
@@ -12061,6 +12076,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_privprofile_checks(context);
     } else if (strcmp(name, K32_RESDATA_SUITE) == 0) {
         run_resdata_checks(context);
+    } else if (strcmp(name, K32_MOVEFILEEX_SUITE) == 0) {
+        run_movefileex_checks(context);
     } else if (strcmp(name, K32_FORMAT_MESSAGE_SUITE) == 0) {
         run_format_message_checks(context);
     } else if (strcmp(name, K32_LOCALTIME_SUITE) == 0) {

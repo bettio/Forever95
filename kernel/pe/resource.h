@@ -115,6 +115,27 @@ pe_resource_lookup_t pe_resource_find(const PeResourceSource *source, const PeRe
                                       const PeResourceName *name, PeResourceData *out);
 
 /**
+ * @brief Find a resource's data in a language, as Windows 95's FindResourceExA does
+ *
+ * The language asked for comes first, then its primary language, then
+ * pe_resource_find's languages. Only a language whose primary language is
+ * neutral goes on to the first numbered one, so a request for a language the
+ * resource lacks, outside that list, finds nothing (PROVISIONAL).
+ * pe_resource_find is a request for language 0.
+ *
+ * @param source The image's resource directory and how to read it
+ * @param type The resource type
+ * @param name The resource
+ * @param language The language asked for, as FindResourceExA's wLanguage
+ * @param[out] out Where the data lies, valid only on PeResourceFound
+ * @return PeResourceFound, PeResourceMissing, or PeResourceBroken
+ */
+pe_resource_lookup_t pe_resource_find_language(const PeResourceSource *source,
+                                               const PeResourceName *type,
+                                               const PeResourceName *name, uint16_t language,
+                                               PeResourceData *out);
+
+/**
  * @brief Read the data entry at @p entry_rva back, as pe_resource_find found it
  *
  * @return PeResourceBroken when the entry does not lie inside the directory

@@ -44,6 +44,30 @@ DWORD WINAPI k32_FindResourceA(DWORD hModule, const char *lpName, const char *lp
     return instance + data.entry_rva;
 }
 
+/*
+ * FindResourceExA is FindResourceA's search with the language asked for
+ * leading it (pe_resource_find_language; PROVISIONAL): its arguments put the
+ * type before the name, and a language the resource lacks, outside the
+ * languages that search tries, finds nothing, the last error untouched.
+ */
+DWORD WINAPI k32_FindResourceExA(DWORD hModule, const char *lpType, const char *lpName,
+                                 WORD wLanguage)
+{
+    uint32_t instance = module_of(hModule);
+    PeResourceSource source;
+    PeResourceName name;
+    PeResourceName type;
+    PeResourceData data;
+
+    if (!module_resources(instance, &source) || !module_resource_name(lpName, &name) ||
+        !module_resource_name(lpType, &type) ||
+        pe_resource_find_language(&source, &type, &name, wLanguage, &data) != PeResourceFound) {
+        return 0;
+    }
+
+    return instance + data.entry_rva;
+}
+
 /* The data entry an HRSRC names, read back from the module it is in. */
 static bool entry_of(DWORD hModule, DWORD hResInfo, PeResourceData *data_out)
 {

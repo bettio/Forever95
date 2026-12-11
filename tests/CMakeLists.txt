@@ -5173,6 +5173,34 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: resdata_nulls PASS"
             "CHECK: resdata_stack_balance PASS"
             "CHECK: resdata_languages PASS"
+            "CHECK: resdata_ex_languages PASS"
+            "CHECK: via_syscall_gate PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
+    # acrobat-setup: MoveFileExA as Windows 95 answers it, every documented
+    # flag refused before any file is looked at.
+    forever95_build_pe_fixture(
+        NAME app_movefileex
+        SOURCE app_movefileex.c
+        DEF kernel32_movefileex.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_MOVEFILEEX_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.movefileex
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_MOVEFILEEX_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.movefileex"
+            "CHECK: movefileex_flags PASS"
+            "CHECK: movefileex_nulls PASS"
+            "CHECK: movefileex_unreadable PASS"
+            "CHECK: movefileex_stack_balance PASS"
             "CHECK: via_syscall_gate PASS"
             "TEST_RESULT: PASS"
         REJECT

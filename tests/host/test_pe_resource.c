@@ -426,6 +426,50 @@ static void test_languages(void)
                     0xFFFFFFFFU);
 }
 
+/* The language of the entry a request for @p asked finds, or 0xFFFFFFFF when none is. */
+static uint32_t language_asked(uint16_t asked, const uint16_t *ids, uint32_t count)
+{
+    PeResourceSource source = {languages_read, NULL, 0, sizeof(languages)};
+    PeResourceName type = pe_resource_id(10);
+    PeResourceName name = pe_resource_id(1);
+    PeResourceData data;
+
+    build_languages(false, ids, count);
+
+    return pe_resource_find_language(&source, &type, &name, asked, &data) == PeResourceFound
+               ? data.size - 1
+               : 0xFFFFFFFFU;
+}
+
+/*
+ * FindResourceExA's order (PROVISIONAL): the language asked for, its primary
+ * language, then the list a request of no language takes; only a neutral
+ * primary language goes on to the first numbered one.
+ */
+static void test_languages_asked(void)
+{
+    static const uint16_t arabic_us[] = {0x401, 0x409};
+    static const uint16_t french_british[] = {0x40C, 0x809};
+    static const uint16_t neutral_french[] = {0x00C, 0x401};
+    static const uint16_t us_default[] = {0x409, 0x800};
+
+    host_expect_u32("the language asked for over US English", language_asked(0x401, arabic_us, 2),
+                    0x401);
+    host_expect_u32("US English for a language it lacks", language_asked(0x407, arabic_us, 2),
+                    0x409);
+    host_expect_u32("the language asked for, the first of none wanted",
+                    language_asked(0x809, french_british, 2), 0x809);
+    host_expect_u32("no first numbered one for a language it lacks",
+                    language_asked(0x407, french_british, 2), 0xFFFFFFFFU);
+    host_expect_u32("the primary language for a sublanguage it lacks",
+                    language_asked(0x80C, neutral_french, 2), 0x00C);
+    host_expect_u32("a neutral request is FindResourceA's", language_asked(0, us_default, 2),
+                    0x800);
+    host_expect_u32("the system default asked for", language_asked(0x800, us_default, 2), 0x800);
+    host_expect_u32("a neutral primary goes on to the first",
+                    language_asked(0x400, french_british, 2), 0x40C);
+}
+
 /*
  * Q37ICON's icon groups read from its file, not loaded: the same groups, in
  * the directory's order, with the same bytes as its loaded image holds.
@@ -502,5 +546,6 @@ void test_pe_resource(void)
     test_comctl32();
     test_broken();
     test_languages();
+    test_languages_asked();
     test_file_source();
 }

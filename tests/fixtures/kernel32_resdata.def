@@ -1,6 +1,7 @@
 LIBRARY KERNEL32.dll
 EXPORTS
 FindResourceA@12
+FindResourceExA@16
 LoadResource@8
 LockResource@4
 SizeofResource@8

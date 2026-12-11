@@ -246,6 +246,9 @@ BOOL WINAPI k32_RemoveDirectoryA(const char *lpPathName);
 
 BOOL WINAPI k32_MoveFileA(const char *lpExistingFileName, const char *lpNewFileName);
 
+BOOL WINAPI k32_MoveFileExA(const char *lpExistingFileName, const char *lpNewFileName,
+                            DWORD dwFlags);
+
 BOOL WINAPI k32_GetExitCodeProcess(DWORD hProcess, DWORD *lpExitCode);
 
 BOOL WINAPI k32_CreateProcessA(const char *lpApplicationName, char *lpCommandLine,
@@ -602,6 +605,9 @@ int WINAPI k32_lstrcmpiA(const char *lpString1, const char *lpString2);
 char *WINAPI k32_lstrcpynA(char *lpString1, const char *lpString2, int iMaxLength);
 
 DWORD WINAPI k32_FindResourceA(DWORD hModule, const char *lpName, const char *lpType);
+
+DWORD WINAPI k32_FindResourceExA(DWORD hModule, const char *lpType, const char *lpName,
+                                 WORD wLanguage);
 
 DWORD WINAPI k32_LoadResource(DWORD hModule, DWORD hResInfo);
 

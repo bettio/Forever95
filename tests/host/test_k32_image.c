@@ -100,10 +100,11 @@ static void test_valid_image(void)
  * GetNumberFormatA, which WordPad and Windows 95's OLEDLG ask, and OpenEventA;
  * then RaiseException's record and CONTEXT as Windows 95's, with its body and
  * RtlUnwind's moved under exports placed after the code,
- * UnhandledExceptionFilter as KERNEL32's code (ADR-263), and DebugBreak as an
- * INT 3 (ADR-265).
+ * UnhandledExceptionFilter as KERNEL32's code (ADR-263), DebugBreak as an INT
+ * 3 (ADR-265), and MoveFileExA and FindResourceExA, which Acrobat Reader
+ * 3.01's installer imports.
  */
-#define K32_IMAGE_SHA256 "9de7c2b09f29bd3d6982b3e61bdd12498a22850e51fea0306cb534c44f5a66dc"
+#define K32_IMAGE_SHA256 "24a2da28dfd75b7609e291e89983fbfafee54c52e291d52c4e80e860dcff517a"
 
 static void test_bytes_pinned(void)
 {

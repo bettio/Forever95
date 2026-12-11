@@ -11,7 +11,8 @@
  * type of their own and of a numbered type, found, loaded, locked, sized and
  * freed, then ones that are not there, a NULL module, and NULL handles, held
  * to Windows 95's answers, and a resource in several languages, of which the
- * one Windows 95's order takes is found. It reports what it found in its
+ * one Windows 95's order takes is found, by FindResourceA and by
+ * FindResourceExA with a language asked for. It reports what it found in its
  * exit status (ADR-029).
  */
 
@@ -20,6 +21,9 @@
 
 __declspec(dllimport) void *__stdcall FindResourceA(void *hModule, const char *lpName,
                                                     const char *lpType);
+__declspec(dllimport) void *__stdcall FindResourceExA(void *hModule, const char *lpType,
+                                                      const char *lpName,
+                                                      unsigned short wLanguage);
 __declspec(dllimport) void *__stdcall LoadResource(void *hModule, void *hResInfo);
 __declspec(dllimport) void *__stdcall LockResource(void *hResData);
 __declspec(dllimport) unsigned long __stdcall SizeofResource(void *hModule, void *hResInfo);
@@ -82,6 +86,30 @@ static int found_right(void *module, const char *name, const char *type, const c
     return right && LockResource(LoadResource(module, found)) == data;
 }
 
+/* FindResourceExA in one language: the resource's data, and the last error kept. */
+static int found_ex_right(void *module, unsigned long id, unsigned short language,
+                          const char *bytes)
+{
+    void *found;
+
+    SetLastError(KEPT);
+    CALL(found = FindResourceExA(module, RT_RCDATA, (const char *) id, language));
+
+    return found != 0 && GetLastError() == KEPT &&
+           same(LockResource(LoadResource(module, found)), bytes);
+}
+
+/* A language it lacks finds nothing, and the last error is still kept. */
+static int missing_ex_right(void *module, unsigned long id, unsigned short language)
+{
+    void *found;
+
+    SetLastError(KEPT);
+    CALL(found = FindResourceExA(module, RT_RCDATA, (const char *) id, language));
+
+    return found == 0 && GetLastError() == KEPT;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -101,6 +129,23 @@ void mainCRTStartup(void)
         found_right(module, (const char *) 321, RT_RCDATA, "LANG-800") &&
         found_right(module, (const char *) 322, RT_RCDATA, "LANG-40C")) {
         checks |= APP_RESDATA_LANGUAGES;
+    }
+
+    /*
+     * FindResourceExA: the language asked for first, its primary language,
+     * then FindResourceA's list; only a neutral primary language falls back to
+     * the first one the resource has, so German finds nothing in French and
+     * British (PROVISIONAL).
+     */
+    if (found_ex_right(module, 320, 0x401, "LANG-401") &&
+        found_ex_right(module, 320, 0x409, "LANG-409") &&
+        found_ex_right(module, 320, 0x407, "LANG-409") &&
+        found_ex_right(module, 321, 0x401, "LANG-401") &&
+        found_ex_right(module, 321, 0, "LANG-800") &&
+        found_ex_right(module, 322, 0x809, "LANG-809") &&
+        found_ex_right(module, 322, 0x400, "LANG-40C") && missing_ex_right(module, 322, 0x407) &&
+        missing_ex_right(module, 322, 0x00C)) {
+        checks |= APP_RESDATA_EX_LANGUAGES;
     }
 
     /* Q53GAME missing and null_mod. */

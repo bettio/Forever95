@@ -1401,6 +1401,28 @@ BOOL WINAPI k32_MoveFileA(const char *lpExistingFileName, const char *lpNewFileN
 }
 
 /*
+ * Windows 95's MoveFileExA is not implemented, as Win32 documents: it answers
+ * ERROR_CALL_NOT_IMPLEMENTED before looking at a file, so replacing, copying,
+ * the delay until reboot and the write-through all fail, and installers fall
+ * back on WININIT.INI. A name that cannot be read answers as other unreadable
+ * arguments do here (PROVISIONAL).
+ */
+BOOL WINAPI k32_MoveFileExA(const char *lpExistingFileName, const char *lpNewFileName,
+                            DWORD dwFlags)
+{
+    char first;
+
+    (void) dwFlags;
+
+    if ((lpExistingFileName != NULL && !process_copy_in(&first, lpExistingFileName, 1)) ||
+        (lpNewFileName != NULL && !process_copy_in(&first, lpNewFileName, 1))) {
+        return answered(ERROR_NOACCESS);
+    }
+
+    return answered(ERROR_CALL_NOT_IMPLEMENTED);
+}
+
+/*
  * A served drive's server deletes it, by Q55FILE's rules (del). Elsewhere
  * there is nothing to delete: a name is not found, and one the program cannot
  * be read from is a bad parameter.
