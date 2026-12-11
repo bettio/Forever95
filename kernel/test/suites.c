@@ -4415,6 +4415,7 @@ static void run_foreign_ne_suite(const SuiteContext *context)
     static const AppCheck checks[] = {
         {"ne", APP_FDRV_NE},
         {"shell_com", APP_FDRV_SHELL_COM},
+        {"ne_tail", APP_FDRV_NE_TAIL},
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);

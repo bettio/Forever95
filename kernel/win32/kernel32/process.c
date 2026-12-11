@@ -627,6 +627,45 @@ static DWORD find_host(const char *name, LoadSet **host_set_out, ProcessDriveFil
 }
 
 /*
+ * How long a 16-bit Windows program's command tail may be when 32-bit code
+ * starts it: what the Win16 host keeps of one (COMMAND_TAIL_MAX, the PSP's
+ * room). W3's WinExec of a 16-bit program answered 0 with 167 characters and
+ * started it with 70; where between Windows 95 draws the line is
+ * PROVISIONAL.
+ */
+#define NE_TAIL_MOST 126U
+
+static bool tail_blank(char c)
+{
+    return c == ' ' || c == '\t';
+}
+
+/* What follows the program's name on @p line, as the hosts split it (command.c). */
+static uint32_t tail_length(const char *line)
+{
+    const char *at = line;
+
+    while (tail_blank(*at)) {
+        at++;
+    }
+    if (*at == '"') {
+        at++;
+        while (*at != '\0' && *at != '"') {
+            at++;
+        }
+        if (*at == '"') {
+            at++;
+        }
+    } else {
+        while (*at != '\0' && !tail_blank(*at)) {
+            at++;
+        }
+    }
+
+    return (uint32_t) strlen(at);
+}
+
+/*
  * The child of what has been read, and the caller's two handles to it. A
  * program a drive holds is read first, with every DLL its imports reach that
  * a drive holds, searched for in the child's own places (ADR-200); the child
@@ -679,6 +718,16 @@ static DWORD start_child(const SpawnArguments *arguments, const Located *located
         if (!hosted) {
             k32_drive_files_of(set, set->files[0].bytes, set->files[0].path, &drive);
         }
+    }
+    /*
+     * A 16-bit Windows program 32-bit code starts with a tail longer than its
+     * host keeps is refused, as W3 saw Windows 95's WinExec refuse one; a
+     * 16-bit caller's start, never measured, still cuts it (PROVISIONAL).
+     */
+    if (hosted && foreign.kind == PeFileNe &&
+        process_vm_host_program(process_current())->kind == PeFileOther &&
+        tail_length(arguments->command_line) > NE_TAIL_MOST) {
+        return ERROR_INVALID_PARAMETER;
     }
     if (hosted) {
         DWORD error = find_host(vm_host_name(foreign.kind), &host_set, &drive, &program);

@@ -20288,6 +20288,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "LOADED: C:\\FOREIGN\\HELLO.COM"
                 "CHECK: ne PASS"
                 "CHECK: shell_com PASS"
+                "CHECK: ne_tail PASS"
                 "CHECK: space_destroyed PASS"
                 "CHECK: volumes_released PASS"
                 "TEST_RESULT: PASS"

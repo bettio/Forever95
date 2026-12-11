@@ -111,10 +111,13 @@ __declspec(dllimport) int __stdcall Process32Next(void *hSnapshot, PROCESSENTRY3
 #define INVALID_HANDLE_VALUE ((void *) -1)
 #define TH32CS_SNAPPROCESS 0x2UL
 #define LONG_LINE 600UL
+#define ERROR_INVALID_PARAMETER 87UL
+#define SE_ERR_OOM 8UL
 
 /* The host's checks, all passed, and the kinds 0xF029 answers. */
 #define HOST_ALL 0x3FUL
 #define HOST_BYTES 0x02UL
+#define HOST_COMMAND_LINE 0x10UL
 #define KIND_DOS 1UL
 #define KIND_COM 2UL
 #define KIND_NE 3UL
@@ -148,6 +151,58 @@ static int start(const char *program, int long_tail, PROCESS_INFORMATION *inform
 
     return CreateProcessA(0, line, 0, 0, 0, CREATE_NEW_CONSOLE, 0, 0, &startup, information);
 }
+
+#ifdef NE_CASE
+/* The program's name, a blank and 'a's: a line @p total characters long. */
+static void line_of(const char *program, unsigned long total)
+{
+    unsigned long length = app_strlen(program);
+
+    app_fill(line, 0, sizeof(line));
+    for (unsigned long at = 0; at < length; at++) {
+        line[at] = program[at];
+    }
+    line[length] = ' ';
+    app_fill(line + length + 1, 'a', total - length - 1);
+}
+
+/*
+ * W3: a 16-bit program WinExec'd from 32-bit code with a 167-character line
+ * is refused, and one with 70 starts. CreateProcessA says 87 here, and
+ * ShellExecuteA, which answers its other refusals so, SE_ERR_OOM. The
+ * stand-in host knows only its own two lines, so the 70 leave its
+ * command-line bit unset.
+ */
+static int ne_tail_right(void *go)
+{
+    STARTUPINFOA startup;
+    PROCESS_INFORMATION information;
+    unsigned long code = 0;
+    int refused;
+    int started;
+    unsigned long shell;
+
+    app_fill(&startup, 0, sizeof(startup));
+    startup.cb = sizeof(startup);
+    line_of("C:\\FOREIGN\\HELLO16.EXE", 167);
+    refused = !CreateProcessA(0, line, 0, 0, 0, CREATE_NEW_CONSOLE, 0, 0, &startup, &information) &&
+              GetLastError() == ERROR_INVALID_PARAMETER;
+    shell = (unsigned long) ShellExecuteA(0, "open", "C:\\FOREIGN\\HELLO16.EXE", line + 23, 0, 1);
+    line_of("C:\\FOREIGN\\HELLO16.EXE", 70);
+    started = CreateProcessA(0, line, 0, 0, 0, CREATE_NEW_CONSOLE, 0, 0, &startup, &information);
+    if (started) {
+        SetEvent(go);
+        WaitForSingleObject(information.hProcess, INFINITE);
+        GetExitCodeProcess(information.hProcess, &code);
+        ResetEvent(go);
+        CloseHandle(information.hThread);
+        CloseHandle(information.hProcess);
+    }
+
+    return refused && shell == SE_ERR_OOM && started &&
+           code == ((KIND_NE << 8) | (HOST_ALL & ~HOST_COMMAND_LINE));
+}
+#endif
 
 #ifndef NO_HOST
 static int listed(unsigned long pid, const char *program)
@@ -228,6 +283,9 @@ void mainCRTStartup(void)
 
     if (run(go, "C:\\FOREIGN\\HELLO16.EXE", 0, &seen) == ((KIND_NE << 8) | HOST_ALL) && seen) {
         checks |= APP_FDRV_NE;
+    }
+    if (ne_tail_right(go)) {
+        checks |= APP_FDRV_NE_TAIL;
     }
     /* The host waits for FOREIGN_GO, then ends by itself. */
     SetEvent(go);

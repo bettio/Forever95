@@ -163,6 +163,7 @@
 #define APP_FDRV_CATALOG 0x0020
 #define APP_FDRV_NE 0x0040
 #define APP_FDRV_SHELL_COM 0x0080
+#define APP_FDRV_NE_TAIL 0x0100
 
 /* vm86.low_memory (ADR-271): a process's own low megabyte. */
 #define APP_V86L_GIVEN 0x0001

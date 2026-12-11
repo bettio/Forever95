@@ -12,4 +12,5 @@ CreateToolhelp32Snapshot@8
 Process32First@8
 Process32Next@8
 Sleep@4
+GetLastError@0
 ExitProcess@4
