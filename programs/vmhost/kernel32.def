@@ -13,6 +13,7 @@ AllocConsole@0
 SetConsoleTitleA@4
 SetConsoleCtrlHandler@8
 Sleep@4
+GetTickCount@0
 lstrcpyA@8
 lstrcatA@8
 GetStartupInfoA@4

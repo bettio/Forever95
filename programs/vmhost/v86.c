@@ -12,6 +12,7 @@
 
 #define SYSCALL_LOW_MEGABYTE 0xF02AU
 #define SYSCALL_VM86_RUN 0xF02BU
+#define SYSCALL_VM86_RUN_TIMED 0xF02DU
 
 /* What ended a run (ADR-270). */
 #define EVENT_NOT_RUN 0U
@@ -19,6 +20,7 @@
 #define EVENT_PORT 2U
 #define EVENT_HALT 3U
 #define EVENT_FAULT 4U
+#define EVENT_STOPPED 5U
 
 /* The kernel's block: the guest's registers, then what ended the run. */
 typedef struct
@@ -33,6 +35,16 @@ _Static_assert(sizeof(V86Block) == 64, "the kernel's block is 64 bytes");
 
 /* A static, so above 4 MiB: the kernel copies nothing lower. */
 static V86Block block;
+
+/* 0xF02D: the run's deadline in EDX. */
+static uint32_t private_call_until(uint32_t id, const void *argument, uint32_t until)
+{
+    uint32_t answer = id;
+
+    __asm__ __volatile__("int $0x30" : "+a"(answer), "+c"(argument), "+d"(until) : : "memory", "cc");
+
+    return answer;
+}
 
 static uint32_t private_call(uint32_t id, const void *argument)
 {
@@ -86,9 +98,9 @@ static cpu_step_t run_step(Vm *vm, GuestRegs *regs, CpuEvent *event)
 {
     uint32_t ended;
 
-    (void) vm;
     block.regs = *regs;
-    ended = private_call(SYSCALL_VM86_RUN, &block);
+    ended = vm->timed ? private_call_until(SYSCALL_VM86_RUN_TIMED, &block, vm->until)
+                      : private_call(SYSCALL_VM86_RUN, &block);
     *regs = block.regs;
     event->vector = block.vector;
     event->error = block.error;
@@ -103,6 +115,8 @@ static cpu_step_t run_step(Vm *vm, GuestRegs *regs, CpuEvent *event)
         return CpuStepHalt;
     case EVENT_FAULT:
         return CpuStepFault;
+    case EVENT_STOPPED:
+        return CpuStepStopped;
     case EVENT_NOT_RUN:
     default:
         return CpuStepNotRun;

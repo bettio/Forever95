@@ -1,0 +1,334 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * The machine under DOSHOST's guest. Every event of the guest's goes to
+ * DOS's callout first, then to settle(): the timer advanced to now, at most
+ * one interrupt delivered if the guest's interrupts are on, and the next
+ * step bounded by the timer's next tick, with the interrupt window asked
+ * when an interrupt waits on a guest whose interrupts are off. A step that
+ * ends at its deadline or at the window is an event like the others.
+ *
+ * The BIOS's code is real-mode code in a ROM at F000:0200, above the vector
+ * stubs: what it cannot do itself it asks the host with a HLT followed by a
+ * service byte. INT 08h is an IBM BIOS's: the data area's ticks, INT 1Ch,
+ * then the end of the interrupt at the controller. Each INT 08h adds its
+ * period's share of a full count's tick, so a program that sped the timer up
+ * leaves the time of day as it was (D1TMR: 364 interrupts at a quarter of the
+ * count, 91 ticks); a tick the guest missed with interrupts off is not made
+ * up (D1BIOS).
+ *
+ * A HLT of the program's own with its interrupts on waits for the next
+ * interrupt, as a processor's does.
+ */
+#include "machine.h"
+
+#include <stddef.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "dos.h"
+
+#define OFFSET_MASK 0xFFFFU
+#define VECTOR_TIMER 0x08U
+#define VECTOR_USER_TICK 0x1CU
+
+#define DATA_SEGMENT 0x0040U
+#define DATA_TICKS 0x006CU
+#define DATA_MIDNIGHT 0x0070U
+
+/* 1,193,182 Hz / 65,536 a tick: a day's ticks, and a millisecond's scaled by 2^27. */
+#define TICKS_A_DAY 0x001800B0U
+#define TICK_SCALE 2443629U
+#define TICK_SHIFT 27U
+/* The timer's counts in a tick of the data area's. */
+#define COUNTS_A_TICK 0x10000U
+
+/* The ROM's services: HLT, then one of these. */
+#define SERVICE_TICK 0x01U
+
+/*
+ * 0200 INT 08h: push ax; hlt, SERVICE_TICK; int 1Ch; mov al, 20h; out 20h, al;
+ *      pop ax; iret
+ * 020B INT 1Ch: iret
+ */
+static const uint8_t rom[] = {
+    0x50, 0xF4, SERVICE_TICK, 0xCD, 0x1C, 0xB0, 0x20, 0xE6, 0x20, 0x58, 0xCF, 0xCF,
+};
+
+#define ROM_TIMER 0x0200U
+#define ROM_USER_TICK 0x020BU
+
+/* One VM a process, and so one machine. */
+static Machine *the_machine;
+
+uint32_t machine_ticks_of(uint32_t milliseconds)
+{
+    return (uint32_t) (((uint64_t) milliseconds * TICK_SCALE) >> TICK_SHIFT);
+}
+
+static uint32_t now_of(const Machine *machine)
+{
+    return machine->clock.now(machine->clock.context);
+}
+
+static bool write_ticks(Vm *vm, uint32_t count)
+{
+    return cpu_write16(vm, DATA_SEGMENT, DATA_TICKS, (uint16_t) (count & OFFSET_MASK)) &&
+           cpu_write16(vm, DATA_SEGMENT, DATA_TICKS + 2U, (uint16_t) (count >> 16));
+}
+
+/* INT 08h's share of a tick: a whole one raises 40:6C, and past a day sets 40:70. */
+static bool tick_data_area(Machine *machine, Vm *vm)
+{
+    uint32_t reload = machine->pc.timer.reload == 0 ? COUNTS_A_TICK : machine->pc.timer.reload;
+    uint16_t low;
+    uint16_t high;
+
+    machine->counts += reload;
+    if (machine->counts < COUNTS_A_TICK) {
+        return true;
+    }
+    machine->counts -= COUNTS_A_TICK;
+    if (!cpu_read16(vm, DATA_SEGMENT, DATA_TICKS, &low) ||
+        !cpu_read16(vm, DATA_SEGMENT, DATA_TICKS + 2U, &high)) {
+        return false;
+    }
+
+    uint32_t count = (((uint32_t) high << 16) | low) + 1U;
+
+    if (count >= TICKS_A_DAY) {
+        count = 0;
+        if (!cpu_write16(vm, DATA_SEGMENT, DATA_MIDNIGHT, 1)) {
+            return false;
+        }
+    }
+
+    return write_ticks(vm, count);
+}
+
+/* After an event: the timer up to now, what is due delivered, the next step bounded. */
+static cpu_next_t settle(Vm *vm, GuestRegs *regs, cpu_next_t next)
+{
+    Machine *machine = the_machine;
+
+    if (next != CpuGoOn) {
+        return next;
+    }
+
+    uint32_t now = now_of(machine);
+
+    pc_advance(&machine->pc, now);
+    (void) pc_deliver(&machine->pc, vm, regs);
+    vm->until = pc_deadline(&machine->pc, now);
+    if (pc_wants_window(&machine->pc, regs)) {
+        regs->eflags |= CPU_FLAG_WINDOW;
+    } else {
+        regs->eflags &= ~(uint32_t) CPU_FLAG_WINDOW;
+    }
+
+    return CpuGoOn;
+}
+
+/* A HLT and its service byte in the ROM: IP past the byte. */
+static void rom_call(Machine *machine, Vm *vm, GuestRegs *regs)
+{
+    uint32_t at = regs->eip & OFFSET_MASK;
+    uint8_t service = 0;
+
+    if (!cpu_read(vm, regs->cs, at, &service, 1)) {
+        return;
+    }
+    regs->eip = (at + 1U) & OFFSET_MASK;
+    if (service == SERVICE_TICK) {
+        (void) tick_data_area(machine, vm);
+    }
+}
+
+/* The guest waits with its interrupts on: until one is due, unless one already waits. */
+static void idle(Machine *machine)
+{
+    uint32_t now = now_of(machine);
+    uint8_t vector;
+
+    pc_advance(&machine->pc, now);
+    if (!pc_pending(&machine->pc, &vector)) {
+        machine->clock.wait(machine->clock.context, pc_deadline(&machine->pc, now));
+    }
+}
+
+static cpu_next_t on_interrupt(Vm *vm, uint8_t vector, GuestRegs *regs)
+{
+    return settle(vm, regs, dos_callouts.interrupt(vm, vector, regs));
+}
+
+static cpu_next_t on_port(Vm *vm, uint16_t port, GuestRegs *regs)
+{
+    return settle(vm, regs, dos_callouts.port(vm, port, regs));
+}
+
+static cpu_next_t on_halt(Vm *vm, GuestRegs *regs)
+{
+    Machine *machine = the_machine;
+    uint32_t halt = (regs->eip - 1U) & OFFSET_MASK;
+    bool rom = regs->cs == MACHINE_ROM_SEGMENT;
+
+    if (rom && halt >= MACHINE_ROM_START) {
+        rom_call(machine, vm, regs);
+        return settle(vm, regs, CpuGoOn);
+    }
+
+    cpu_next_t next = dos_callouts.halt(vm, regs);
+
+    if (next == CpuGoOn && !rom && (regs->eflags & CPU_FLAG_INTERRUPT) != 0) {
+        idle(machine);
+    }
+
+    return settle(vm, regs, next);
+}
+
+static cpu_next_t on_fault(Vm *vm, const CpuEvent *event, GuestRegs *regs)
+{
+    return settle(vm, regs, dos_callouts.fault(vm, event, regs));
+}
+
+static cpu_next_t on_stopped(Vm *vm, uint32_t reason, GuestRegs *regs)
+{
+    (void) reason;
+
+    return settle(vm, regs, CpuGoOn);
+}
+
+const CpuCallouts machine_callouts = {
+    .interrupt = on_interrupt,
+    .port = on_port,
+    .halt = on_halt,
+    .fault = on_fault,
+    .stopped = on_stopped,
+};
+
+static bool set_vector(Vm *vm, uint8_t vector, uint16_t offset)
+{
+    return cpu_write16(vm, 0, vector * 4U, offset) &&
+           cpu_write16(vm, 0, vector * 4U + 2U, MACHINE_ROM_SEGMENT);
+}
+
+bool machine_start(Machine *machine, Vm *vm, GuestRegs *regs, const MachineClock *clock,
+                   uint32_t ticks_since_midnight)
+{
+    machine->clock = *clock;
+    machine->counts = 0;
+    pc_start(&machine->pc, now_of(machine));
+    the_machine = machine;
+
+    if (!cpu_write(vm, MACHINE_ROM_SEGMENT, MACHINE_ROM_START, rom, sizeof(rom)) ||
+        !set_vector(vm, VECTOR_TIMER, ROM_TIMER) || !set_vector(vm, VECTOR_USER_TICK, ROM_USER_TICK) ||
+        !write_ticks(vm, ticks_since_midnight % TICKS_A_DAY)) {
+        return false;
+    }
+    vm->callouts = &machine_callouts;
+    vm->timed = true;
+    (void) settle(vm, regs, CpuGoOn);
+
+    return true;
+}
+
+/*
+ * Ports no device of the PC's has yet, answered as D1BIOS read Windows 95's:
+ * the keyboard controller empty (60h 00h, 64h 14h), the system port 61h 20h,
+ * the POST port 80h FFh. Writes to them are taken.
+ */
+static bool fixed_port(uint16_t port, uint8_t *value_out)
+{
+    switch (port) {
+    case 0x60:
+        *value_out = 0x00;
+        return true;
+    case 0x61:
+        *value_out = 0x20;
+        return true;
+    case 0x64:
+        *value_out = 0x14;
+        return true;
+    case 0x80:
+        *value_out = 0xFF;
+        return true;
+    default:
+        return false;
+    }
+}
+
+bool machine_port_in(Machine *machine, uint16_t port, uint8_t *value_out)
+{
+    return pc_port_in(&machine->pc, port, now_of(machine), value_out) ||
+           fixed_port(port, value_out);
+}
+
+bool machine_port_out(Machine *machine, uint16_t port, uint8_t value)
+{
+    uint8_t unused;
+
+    return pc_port_out(&machine->pc, port, value, now_of(machine)) || fixed_port(port, &unused);
+}
+
+static uint8_t bcd(uint32_t value)
+{
+    return (uint8_t) ((((value / 10U) % 10U) << 4) | (value % 10U));
+}
+
+static void set_word(uint32_t *reg, uint16_t value)
+{
+    *reg = (*reg & 0xFFFF0000U) | value;
+}
+
+/* INT 1Ah's answers: AH 0 and CF clear for the clock's, as a BIOS's. */
+static void clock_answer(GuestRegs *regs, uint8_t ch, uint8_t cl, uint8_t dh, uint8_t dl)
+{
+    set_word(&regs->ecx, (uint16_t) ((ch << 8) | cl));
+    set_word(&regs->edx, (uint16_t) ((dh << 8) | dl));
+    regs->eax &= 0xFFFF00FFU;
+    regs->eflags &= ~(uint32_t) CPU_FLAG_CARRY;
+}
+
+bool machine_time_call(Machine *machine, Vm *vm, GuestRegs *regs, const DosTime *time)
+{
+    uint16_t low = 0;
+    uint16_t high = 0;
+    uint8_t passed = 0;
+    uint8_t none = 0;
+
+    (void) machine;
+    switch ((regs->eax >> 8) & 0xFFU) {
+    /* The count and whether a day went past since the last read, which clears it. */
+    case 0x00:
+        (void) cpu_read16(vm, DATA_SEGMENT, DATA_TICKS, &low);
+        (void) cpu_read16(vm, DATA_SEGMENT, DATA_TICKS + 2U, &high);
+        (void) cpu_read(vm, DATA_SEGMENT, DATA_MIDNIGHT, &passed, 1);
+        (void) cpu_write(vm, DATA_SEGMENT, DATA_MIDNIGHT, &none, 1);
+        set_word(&regs->ecx, high);
+        set_word(&regs->edx, low);
+        regs->eax = (regs->eax & 0xFFFFFF00U) | passed;
+        return true;
+    case 0x01:
+        (void) write_ticks(vm, ((regs->ecx & OFFSET_MASK) << 16) | (regs->edx & OFFSET_MASK));
+        (void) cpu_write(vm, DATA_SEGMENT, DATA_MIDNIGHT, &none, 1);
+        return true;
+    case 0x02:
+        clock_answer(regs, bcd(time->hour), bcd(time->minute), bcd(time->second), 0);
+        return true;
+    case 0x04:
+        clock_answer(regs, bcd(time->year / 100U), bcd(time->year % 100U), bcd(time->month),
+                     bcd(time->day));
+        return true;
+    /* Setting the clock is taken and kept nowhere: the host's own clock is the time. */
+    case 0x03:
+    case 0x05:
+        regs->eflags &= ~(uint32_t) CPU_FLAG_CARRY;
+        return true;
+    default:
+        return false;
+    }
+}

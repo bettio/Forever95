@@ -14,7 +14,8 @@
  *      found with a far jump, sees the function served and CF come back;
  *   8  its own divide-error handler is entered at the DIV;
  *  16  INT 3, whose vector it left alone, does nothing;
- *  32  IN from port 61h reads all ones, and OUT to port 80h goes on.
+ *  32  IN from port 61h reads 20h, as Windows 95's DOS box answered it
+ *      (D1BIOS), and OUT to port 80h goes on.
  * A .COM is loaded at PSP:0100h, which its offsets add.
  */
     .code16
@@ -80,7 +81,7 @@ start:
     or $16, %bp
 
     in $0x61, %al
-    cmp $0xFF, %al
+    cmp $0x20, %al
     jne 5f
     out %al, $0x80
     or $32, %bp

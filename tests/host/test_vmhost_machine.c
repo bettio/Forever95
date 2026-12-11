@@ -1,0 +1,277 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * DOSHOST's machine (machine.c) and BIOS (bios.c) on the fake backend: the
+ * ROM and its vectors, a tick delivered into it at a step's deadline, its
+ * host call raising the data area's count, its EOI through DOS's port
+ * callout, a program's HLT waiting for the next tick, a sped-up timer's
+ * share of a tick, midnight, INT 1Ah's clock, and INT 11h, 12h and 15h.
+ */
+#include "host_test.h"
+
+#include <string.h>
+
+#include "bios.h"
+#include "dos.h"
+#include "machine.h"
+#include "vmhost_fake.h"
+
+#define START 5000U
+#define PSP 0x1000U
+
+static VmhostFake fake;
+static Vm vm;
+static Dos dos;
+static Machine machine;
+static uint32_t clock_time;
+static uint32_t waited_until;
+
+static uint32_t fake_now(void *context)
+{
+    (void) context;
+
+    return clock_time;
+}
+
+static void fake_wait(void *context, uint32_t until)
+{
+    (void) context;
+    waited_until = until;
+    clock_time = until;
+}
+
+static bool fake_write(void *context, uint16_t handle, const uint8_t *bytes, uint32_t count,
+                       uint32_t *written_out)
+{
+    (void) context;
+    (void) handle;
+    (void) bytes;
+    *written_out = count;
+
+    return true;
+}
+
+static void fake_stub(void *context, const char *name)
+{
+    (void) context;
+    (void) name;
+}
+
+static bool port_in(void *context, uint16_t port, uint8_t *value_out)
+{
+    (void) context;
+
+    return machine_port_in(&machine, port, value_out);
+}
+
+static bool port_out(void *context, uint16_t port, uint8_t value)
+{
+    (void) context;
+
+    return machine_port_out(&machine, port, value);
+}
+
+static const DosOs os = {
+    .write = fake_write,
+    .stub = fake_stub,
+    .port_in = port_in,
+    .port_out = port_out,
+};
+
+static const MachineClock clock = {fake_now, fake_wait, NULL};
+
+static uint32_t ticks(void)
+{
+    uint32_t at = 0x46C;
+
+    return (uint32_t) fake.memory[at] | ((uint32_t) fake.memory[at + 1] << 8) |
+           ((uint32_t) fake.memory[at + 2] << 16) | ((uint32_t) fake.memory[at + 3] << 24);
+}
+
+static uint16_t word_at(uint32_t linear)
+{
+    return (uint16_t) (fake.memory[linear] | (fake.memory[linear + 1] << 8));
+}
+
+static void start(const VmhostFakeStep *steps, uint32_t count, GuestRegs *regs)
+{
+    vmhost_fake_start(&vm, &fake, steps, count);
+    memset(regs, 0, sizeof(*regs));
+    regs->cs = PSP;
+    regs->ss = PSP;
+    regs->esp = 0xFFFE;
+    regs->eip = 0x0100;
+    regs->eflags = CPU_FLAG_INTERRUPT;
+    clock_time = START;
+    waited_until = 0;
+    /* INT 6's vector DOS's own stub, as the loader lays it: the fault that ends each run. */
+    fake.memory[0x06 * 4] = 0x0C;
+    fake.memory[0x06 * 4 + 2] = 0x00;
+    fake.memory[0x06 * 4 + 3] = 0xF0;
+    dos_start(&vm, &dos, &os, NULL, PSP);
+    host_expect("the BIOS laid", bios_start(&vm));
+    host_expect("the machine started", machine_start(&machine, &vm, regs, &clock, 1000));
+}
+
+/* The tick's frame is popped as the ROM's IRET would, so the program goes on. */
+static void ended(Vm *machine_vm, GuestRegs *regs)
+{
+    (void) machine_vm;
+    regs->cs = PSP;
+    regs->eip = 0x0120;
+    regs->esp = 0xFFFE;
+    regs->eflags = CPU_FLAG_INTERRUPT;
+}
+
+static void at_tick(Vm *machine_vm, GuestRegs *regs)
+{
+    (void) machine_vm;
+    (void) regs;
+    clock_time = START + 55;
+}
+
+/* The ROM's mov al, 20h, which the fake backend does not run. */
+static void eoi_in_al(Vm *machine_vm, GuestRegs *regs)
+{
+    (void) machine_vm;
+    regs->eax = 0x20;
+}
+
+static void test_tick(void)
+{
+    static const VmhostFakeStep steps[] = {
+        {CpuStepStopped, {CPU_STOPPED_DEADLINE, 0, 0}, 0x0110, at_tick},
+        {CpuStepHalt, {0, 0, 0}, 0x0202, NULL},
+        {CpuStepPort, {13, 0, 0x20}, 0x0207, eoi_in_al},
+        {CpuStepFault, {6, 0, 0}, 0x0300, ended},
+    };
+    GuestRegs regs;
+
+    start(steps, sizeof(steps) / sizeof(steps[0]), &regs);
+    host_expect_u32("INT 08h into the ROM", word_at(0x08 * 4), MACHINE_ROM_START);
+    host_expect_u32("its segment", word_at(0x08 * 4 + 2), MACHINE_ROM_SEGMENT);
+    host_expect_u32("INT 1Ch an IRET of the ROM's", word_at(0x1C * 4), 0x020B);
+    host_expect_u32("the ROM's first byte, push ax", fake.memory[0xF0200], 0x50);
+    host_expect_u32("the start's count", ticks(), 1000);
+    host_expect("timed", vm.timed);
+    host_expect_u32("the first deadline, the next tick", vm.until, START + 55);
+
+    host_expect("ended by the fault", cpu_run(&vm, &regs));
+    host_expect_u32("a tick raised the count", ticks(), 1001);
+    uint8_t isr = 0;
+
+    host_expect("OCW3", machine_port_out(&machine, 0x20, 0x0B));
+    host_expect("read", machine_port_in(&machine, 0x20, &isr));
+    host_expect_u32("the ROM's OUT ended it", isr, 0);
+}
+
+static void test_idle(void)
+{
+    static const VmhostFakeStep steps[] = {
+        {CpuStepHalt, {0, 0, 0}, 0x0101, NULL},
+        {CpuStepFault, {6, 0, 0}, 0x0300, NULL},
+    };
+    GuestRegs regs;
+
+    start(steps, sizeof(steps) / sizeof(steps[0]), &regs);
+    host_expect("ended by the fault", cpu_run(&vm, &regs));
+    host_expect_u32("the HLT waited for the next tick", waited_until, START + 55);
+}
+
+static void test_share_and_midnight(void)
+{
+    GuestRegs regs;
+    DosTime time = {2026, 12, 10, 4, 8, 1, 33, 0};
+
+    start(NULL, 0, &regs);
+    host_expect("mode", machine_port_out(&machine, 0x43, 0x36));
+    host_expect("low", machine_port_out(&machine, 0x40, 0x00));
+    host_expect("high", machine_port_out(&machine, 0x40, 0x40));
+    regs.cs = MACHINE_ROM_SEGMENT;
+    for (uint32_t call = 0; call < 3; call++) {
+        regs.eip = 0x0202;
+        host_expect("the host call", machine_callouts.halt(&vm, &regs) == CpuGoOn);
+    }
+    host_expect_u32("three quarters: no tick yet", ticks(), 1000);
+    regs.eip = 0x0202;
+    (void) machine_callouts.halt(&vm, &regs);
+    host_expect_u32("the fourth makes one", ticks(), 1001);
+
+    fake.memory[0x46C] = 0xAF;
+    fake.memory[0x46D] = 0x00;
+    fake.memory[0x46E] = 0x18;
+    fake.memory[0x46F] = 0x00;
+    for (uint32_t call = 0; call < 4; call++) {
+        regs.eip = 0x0202;
+        (void) machine_callouts.halt(&vm, &regs);
+    }
+    host_expect_u32("past midnight, 0", ticks(), 0);
+    host_expect_u32("and 40:70 set", fake.memory[0x470], 1);
+    memset(&regs, 0, sizeof(regs));
+    host_expect("1Ah 00h", machine_time_call(&machine, &vm, &regs, &time));
+    host_expect_u32("AL: a day went past", regs.eax & 0xFF, 1);
+    host_expect_u32("and it is cleared", fake.memory[0x470], 0);
+
+    regs.eax = 0x0200;
+    host_expect("1Ah 02h", machine_time_call(&machine, &vm, &regs, &time));
+    host_expect_u32("hours and minutes in BCD", regs.ecx & 0xFFFF, 0x0801);
+    host_expect_u32("seconds", (regs.edx >> 8) & 0xFF, 0x33);
+    regs.eax = 0x0400;
+    host_expect("1Ah 04h", machine_time_call(&machine, &vm, &regs, &time));
+    host_expect_u32("the century and year", regs.ecx & 0xFFFF, 0x2026);
+    host_expect_u32("the month and day", regs.edx & 0xFFFF, 0x1210);
+    regs.eax = 0x0A00;
+    host_expect("1Ah 0Ah not built", !machine_time_call(&machine, &vm, &regs, &time));
+}
+
+static void test_bios(void)
+{
+    GuestRegs regs;
+    uint8_t value = 0;
+
+    start(NULL, 0, &regs);
+    host_expect_u32("the equipment word", word_at(0x410), 0xC227);
+    host_expect_u32("the keyboard buffer's end", word_at(0x482), 0x003E);
+    host_expect_u32("the model", fake.memory[0xFFFFE], 0xFC);
+    host_expect_u32("the video ROM's signature", word_at(0xC0000), 0xAA55);
+
+    memset(&regs, 0, sizeof(regs));
+    host_expect("11h", bios_call(&vm, 0x11, &regs));
+    host_expect_u32("11h's AX", regs.eax & 0xFFFF, 0xC227);
+    host_expect("12h", bios_call(&vm, 0x12, &regs));
+    host_expect_u32("12h's AX", regs.eax & 0xFFFF, 0x0280);
+    regs.eax = 0xC000;
+    regs.eflags = CPU_FLAG_CARRY;
+    host_expect("15h C0h", bios_call(&vm, 0x15, &regs));
+    host_expect_u32("the table's segment", regs.es, 0xF000);
+    host_expect_u32("and offset", regs.ebx & 0xFFFF, 0xE6F5);
+    host_expect_u32("CF clear", regs.eflags & CPU_FLAG_CARRY, 0);
+    host_expect_u32("its feature byte", fake.memory[0xFE6F5 + 5], 0x74);
+    regs.eax = 0x4F1E;
+    host_expect("15h 4Fh", bios_call(&vm, 0x15, &regs));
+    host_expect_u32("the byte is the BIOS's", regs.eflags & CPU_FLAG_CARRY, CPU_FLAG_CARRY);
+    regs.eax = 0x8600;
+    regs.eflags = 0;
+    host_expect("15h 86h", bios_call(&vm, 0x15, &regs));
+    host_expect_u32("unsupported", (regs.eax >> 8) & 0xFF, 0x86);
+    host_expect("not the BIOS's", !bios_call(&vm, 0x10, &regs));
+
+    host_expect("61h", machine_port_in(&machine, 0x61, &value));
+    host_expect_u32("as Windows 95's", value, 0x20);
+    host_expect("64h", machine_port_in(&machine, 0x64, &value));
+    host_expect_u32("the controller empty", value, 0x14);
+    host_expect("80h written", machine_port_out(&machine, 0x80, 0x55));
+    host_expect("not a port of the machine's", !machine_port_in(&machine, 0x3F8, &value));
+}
+
+void test_vmhost_machine(void)
+{
+    test_tick();
+    test_idle();
+    test_share_and_midnight();
+    test_bios();
+}

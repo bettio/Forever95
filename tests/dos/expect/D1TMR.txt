@@ -1,0 +1,5 @@
+=D1TMR:rate|ran=1|bda=91|int8_is_bda=1|int1c_is_int8=1|clock_close=1|midnight=00
+=D1TMR:latch|downs=63|ups=0|same=0
+=D1TMR:fast|ran=1|seconds=5|int8_rate=1|bda_close=1
+=D1TMR:back|ran=1|seconds=3|int8_rate=1|bda_close=1
+=D1TMR:END|verdict=0

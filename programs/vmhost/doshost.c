@@ -29,12 +29,14 @@
  */
 
 #include "win32.h"
+#include "bios.h"
 
 #include "command.h"
 #include "cpu.h"
 #include "dos.h"
 #include "dos_memory.h"
 #include "dos_os.h"
+#include "machine.h"
 #include "v86.h"
 
 #define SYSCALL_FOREIGN_PROGRAM 0xF029UL
@@ -74,6 +76,7 @@ typedef struct
 {
     DosHandles handles;
     DosMemory memory;
+    Machine machine;
 } DosHost;
 
 /* Statics, so they start zeroed with no C runtime to zero them, and stay off the stack. */
@@ -92,18 +95,75 @@ static uint8_t finished_code;
 
 void mainCRTStartup(void);
 
-/* The INT 21h calls only DOSHOST answers: memory, which the Win16 host keeps its own way. */
-static bool on_dos_interrupt(void *context, Vm *machine, uint8_t vector, GuestRegs *regs,
+/*
+ * What only DOSHOST answers, before the DOS both hosts share: memory, the
+ * BIOS's services and its clock, which the Win16 host keeps its own ways.
+ */
+static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs *regs,
                              cpu_next_t *next_out)
 {
     DosHost *own = context;
+    DosTime now;
+    bool answered;
 
-    if (vector != 0x21 || !dos_memory_call(machine, &own->memory, dos.psp, regs)) {
-        return false;
+    switch (vector) {
+    case 0x21:
+        answered = dos_memory_call(guest, &own->memory, dos.psp, regs);
+        break;
+    case 0x1A:
+        dos_os.local_time(context, &now);
+        answered = machine_time_call(&own->machine, guest, regs, &now);
+        break;
+    default:
+        answered = bios_call(guest, vector, regs);
+        break;
     }
-    *next_out = CpuGoOn;
+    if (answered) {
+        *next_out = CpuGoOn;
+    }
 
-    return true;
+    return answered;
+}
+
+static bool on_port_in(void *context, uint16_t port, uint8_t *value_out)
+{
+    return machine_port_in(&((DosHost *) context)->machine, port, value_out);
+}
+
+static bool on_port_out(void *context, uint16_t port, uint8_t value)
+{
+    return machine_port_out(&((DosHost *) context)->machine, port, value);
+}
+
+static uint32_t clock_now(void *context)
+{
+    (void) context;
+
+    return GetTickCount();
+}
+
+/* The guest idles with its interrupts on: the host sleeps until its next tick. */
+static void clock_wait(void *context, uint32_t until)
+{
+    DWORD now = GetTickCount();
+
+    (void) context;
+    if ((LONG) (until - now) > 0) {
+        Sleep(until - now);
+    }
+}
+
+static const MachineClock machine_clock = {clock_now, clock_wait, NULL};
+
+/* The data area's ticks for the time of day now. */
+static uint32_t ticks_now(void)
+{
+    SYSTEMTIME now;
+
+    GetLocalTime(&now);
+
+    return machine_ticks_of(((now.wHour * 60UL + now.wMinute) * 60UL + now.wSecond) * 1000UL +
+                            now.wMilliseconds);
 }
 
 static BOOL foreign_program(ForeignProgram *program)
@@ -305,11 +365,17 @@ void mainCRTStartup(void)
     }
     host_os = dos_os;
     host_os.interrupt = on_dos_interrupt;
+    host_os.port_in = on_port_in;
+    host_os.port_out = on_port_out;
     /* The environment's header, which dos_load lays first, starts the chain. */
     if (!dos_memory_start(&vm, &host.memory, (uint16_t) (DOS_ENVIRONMENT_SEGMENT - 1U))) {
         ExitProcess(EXIT_NO_MEGABYTE);
     }
     dos_start(&vm, &dos, &host_os, &host, loaded.psp);
+    if (!bios_start(&vm) ||
+        !machine_start(&host.machine, &vm, &loaded.regs, &machine_clock, ticks_now())) {
+        ExitProcess(EXIT_NO_MEGABYTE);
+    }
     if (!cpu_run(&vm, &loaded.regs)) {
         ExitProcess(EXIT_NOT_RUN);
     }

@@ -352,6 +352,9 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_memory.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/pc.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_pc.c"
+        "${CMAKE_SOURCE_DIR}/programs/vmhost/machine.c"
+        "${CMAKE_SOURCE_DIR}/programs/vmhost/bios.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_machine.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/w16_modules.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/registries.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/kernel16.c"
@@ -394,7 +397,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_proc.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_msg.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -985,6 +988,8 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME D1MEM SOURCES d1mem.c OUT_VARIABLE dos_d1mem_program)
     forever95_build_dos_fixture(NAME D1ENV SOURCES d1env.c OUT_VARIABLE dos_d1env_program)
     forever95_build_dos_fixture(NAME D1ENTC COM SOURCES d1entc.c OUT_VARIABLE dos_d1entc_program)
+    forever95_build_dos_fixture(NAME D1BIOS SOURCES d1bios.c OUT_VARIABLE dos_d1bios_program)
+    forever95_build_dos_fixture(NAME D1TMR SOURCES d1tmr.c OUT_VARIABLE dos_d1tmr_program)
 endif()
 
 # The 16-bit Windows test programs (ADR-274), built from their sources by Open
@@ -20839,12 +20844,11 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         EXPECT
             "APP: entered"
             "DLL_STUB: DOS!INT21.26"
-            "DLL_STUB: DOS!PORT.0061"
-            "DLL_STUB: DOS!PORT.0080"
             "RUN: exited"
             "APP_EXIT: 63"
             "RUN: done"
         REJECT
+            "DLL_STUB: DOS!PORT"
             "PANIC:"
             "CPU_EXCEPTION:"
             "USER_EXCEPTION:")
@@ -20903,6 +20907,33 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 ARGS "a b c"
                 LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
                 LABELS "runtime;process;win32"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/${name}.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+        endforeach()
+
+        # D1BIOS and D1TMR, held to Windows 95's DOS box in D1: the data area,
+        # INT 11h, 12h, 15h and 1Ah, the ROM's bytes, the flags, the ports, HLT
+        # waiting for the next tick, a tick lost to CLI and none between STI
+        # and CLI; the timer's rate, its counts, and a quarter count's four
+        # interrupts a tick, with tolerances for a second's timing.
+        foreach(program bios tmr)
+            string(TOUPPER "D1${program}" name)
+            forever95_add_runtime_test(
+                NAME run.dos_${program}
+                APP "${dos_d1${program}_program}"
+                LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+                LABELS "runtime;process;win32"
+                TIMEOUT 60
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/${name}.txt"
                 EXPECT
                     "APP: entered"
