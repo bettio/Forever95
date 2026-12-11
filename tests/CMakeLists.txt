@@ -13284,6 +13284,14 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE FOREVER95_APP_OLE_INIT_FIXTURE)
 
     forever95_build_pe_fixture(
+        NAME app_ole_shell_link
+        SOURCE app_ole_shell_link.c
+        DEF kernel32_ole_shell_link.def
+        LIBRARIES ole32_ole_shell_link.def advapi32_ole_shell_link.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_OLE_SHELL_LINK_FIXTURE)
+
+    forever95_build_pe_fixture(
         NAME app_ole_guids
         SOURCE app_ole_guids.c
         DEF kernel32_ole_guids.def
@@ -13315,6 +13323,34 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PE_ERROR:"
             "PANIC:"
             "CPU_EXCEPTION:")
+
+    # ADR-289: the shell's link class, which our OLE32.DLL serves while the
+    # registry names SHELL32.DLL its server, driven as an installer's Start
+    # menu helper drives it: three links written as W1's are and read back.
+    forever95_add_qemu_test(
+        NAME ole.shell_link
+        APP "${FOREVER95_APP_OLE_SHELL_LINK_FIXTURE}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_MOUNT}" "${FOREVER95_OLE32_LIBRARY}"
+        LABELS "ole;dll;win32;component"
+        EXPECT
+            "CHECK: volume_offered PASS"
+            "APP: entered"
+            "CHECK: shell_link_made PASS"
+            "CHECK: shell_link_bytes PASS"
+            "CHECK: shell_link_loaded PASS"
+            "CHECK: shell_link_resolve PASS"
+            "CHECK: shell_link_refused PASS"
+            "CHECK: shell_link_server PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "DLL_STUB:"
+            "APP: fault"
+            "PANIC:")
 
     # ADR-251: our OLE32.DLL's GUIDs as text both ways and their refusals,
     # then a class the program registers: its ProgID both ways, its user

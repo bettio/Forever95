@@ -567,6 +567,61 @@ struct IDropTarget
     const IDropTargetVtbl *lpVtbl;
 };
 
+typedef struct IPersistFile IPersistFile;
+
+typedef struct IPersistFileVtbl
+{
+    HRESULT(WINAPI *QueryInterface)(IPersistFile *This, REFIID riid, void **ppvObject);
+    ULONG(WINAPI *AddRef)(IPersistFile *This);
+    ULONG(WINAPI *Release)(IPersistFile *This);
+    HRESULT(WINAPI *GetClassID)(IPersistFile *This, CLSID *pClassID);
+    HRESULT(WINAPI *IsDirty)(IPersistFile *This);
+    HRESULT(WINAPI *Load)(IPersistFile *This, const OLECHAR *pszFileName, DWORD dwMode);
+    HRESULT(WINAPI *Save)(IPersistFile *This, const OLECHAR *pszFileName, BOOL fRemember);
+    HRESULT(WINAPI *SaveCompleted)(IPersistFile *This, const OLECHAR *pszFileName);
+    HRESULT(WINAPI *GetCurFile)(IPersistFile *This, OLECHAR **ppszFileName);
+} IPersistFileVtbl;
+
+struct IPersistFile
+{
+    const IPersistFileVtbl *lpVtbl;
+};
+
+/* SHELL32's, which OLE32 serves here (ADR-289). An item ID list is left opaque. */
+typedef struct IShellLinkA IShellLinkA;
+
+typedef struct IShellLinkAVtbl
+{
+    HRESULT(WINAPI *QueryInterface)(IShellLinkA *This, REFIID riid, void **ppvObject);
+    ULONG(WINAPI *AddRef)(IShellLinkA *This);
+    ULONG(WINAPI *Release)(IShellLinkA *This);
+    HRESULT(WINAPI *GetPath)(IShellLinkA *This, char *pszFile, int cchMaxPath,
+                             WIN32_FIND_DATAA *pfd, DWORD fFlags);
+    HRESULT(WINAPI *GetIDList)(IShellLinkA *This, void **ppidl);
+    HRESULT(WINAPI *SetIDList)(IShellLinkA *This, const void *pidl);
+    HRESULT(WINAPI *GetDescription)(IShellLinkA *This, char *pszName, int cchMaxName);
+    HRESULT(WINAPI *SetDescription)(IShellLinkA *This, const char *pszName);
+    HRESULT(WINAPI *GetWorkingDirectory)(IShellLinkA *This, char *pszDir, int cchMaxPath);
+    HRESULT(WINAPI *SetWorkingDirectory)(IShellLinkA *This, const char *pszDir);
+    HRESULT(WINAPI *GetArguments)(IShellLinkA *This, char *pszArgs, int cchMaxPath);
+    HRESULT(WINAPI *SetArguments)(IShellLinkA *This, const char *pszArgs);
+    HRESULT(WINAPI *GetHotkey)(IShellLinkA *This, WORD *pwHotkey);
+    HRESULT(WINAPI *SetHotkey)(IShellLinkA *This, WORD wHotkey);
+    HRESULT(WINAPI *GetShowCmd)(IShellLinkA *This, int *piShowCmd);
+    HRESULT(WINAPI *SetShowCmd)(IShellLinkA *This, int iShowCmd);
+    HRESULT(WINAPI *GetIconLocation)(IShellLinkA *This, char *pszIconPath, int cchIconPath,
+                                     int *piIcon);
+    HRESULT(WINAPI *SetIconLocation)(IShellLinkA *This, const char *pszIconPath, int iIcon);
+    HRESULT(WINAPI *SetRelativePath)(IShellLinkA *This, const char *pszPathRel, DWORD dwReserved);
+    HRESULT(WINAPI *Resolve)(IShellLinkA *This, HWND hwnd, DWORD fFlags);
+    HRESULT(WINAPI *SetPath)(IShellLinkA *This, const char *pszFile);
+} IShellLinkAVtbl;
+
+struct IShellLinkA
+{
+    const IShellLinkAVtbl *lpVtbl;
+};
+
 static inline BOOL ole_guid_equal(const GUID *left, const GUID *right)
 {
     const BYTE *a = (const BYTE *) left;

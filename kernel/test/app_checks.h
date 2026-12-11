@@ -243,6 +243,14 @@
 #define APP_OLE_INIT_STACK_BALANCE 0x0020
 #define APP_OLE_INIT_COM 0x0040
 
+/* ole.shell_link: the shell's link class in our OLE32.DLL (ADR-289). */
+#define APP_SHELL_LINK_MADE 0x0001
+#define APP_SHELL_LINK_BYTES 0x0002
+#define APP_SHELL_LINK_LOADED 0x0004
+#define APP_SHELL_LINK_RESOLVE 0x0008
+#define APP_SHELL_LINK_REFUSED 0x0010
+#define APP_SHELL_LINK_SERVER 0x0020
+
 /* ole.guids: OLE32's GUIDs as text and what the registry says of a class (ADR-251). */
 #define APP_OLE_GUIDS_WRITTEN 0x0001
 #define APP_OLE_GUIDS_READ 0x0002

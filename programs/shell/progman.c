@@ -32,6 +32,7 @@
 
 #include "fileops.h"
 #include "folder.h"
+#include "item_link.h"
 #include "link_read.h"
 #include "progman_parse.h"
 
@@ -39,25 +40,11 @@
 #define PROGMAN_NAME "PROGMAN"
 #define PROGRAMS_KEY "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Folders"
 #define CSIDL_PROGRAMS 0x0002
-#define SHELL_ITEM_LINK 0xF01DUL
 #define ADDITEM_ARGUMENTS_MAX 9
 #define ANSWER_MAX 8192
 /* DDEDATA's flags: fResponse and fRelease (the client frees the block). */
 #define DATA_FLAGS 0x3000U
 #define LINK_BYTES_MAX 4096
-
-/* What AddItem hands the kernel (ADR-230): five paths, the icon's index, the show and hot key. */
-typedef struct
-{
-    char link[MAX_PATH];
-    char target[MAX_PATH];
-    char arguments[MAX_PATH];
-    char working[MAX_PATH];
-    char icon[MAX_PATH];
-    LONG icon_index;
-    DWORD show;
-    DWORD hot_key;
-} ItemLinkRequest;
 
 /* A conversation's state, in its window's extra bytes: the group AddItem adds to. */
 typedef struct
@@ -78,13 +65,6 @@ static int text_length(const char *text)
     }
 
     return length;
-}
-
-static DWORD private_call(DWORD id, DWORD first, DWORD second)
-{
-    __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(first), "+d"(second) : : "memory");
-
-    return id;
 }
 
 /* The Start menu's Programs folder, as SHELL32 names it. */
@@ -248,7 +228,7 @@ static BOOL add_item(Conversation *talk)
     request.hot_key = (DWORD) progman_number(&command, 7, 0);
     request.show = progman_number(&command, 8, 0) != 0 ? 7 : 1;
 
-    return private_call(SHELL_ITEM_LINK, (DWORD) &request, 0) == 0;
+    return item_link_write(&request) == 0;
 }
 
 /* DeleteItem and ReplaceItem: the shortcut gone for good, not binned (98P2:207-226). */

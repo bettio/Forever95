@@ -138,6 +138,9 @@ HRESULT WINAPI CoGetClassObject(REFCLSID rclsid, DWORD dwClsContext, void *pServ
             return answer;
         }
     }
+    if ((dwClsContext & CLSCTX_INPROC_SERVER) != 0) {
+        return ole32_served_class(rclsid, riid, ppv);
+    }
 
     return REGDB_E_CLASSNOTREG;
 }

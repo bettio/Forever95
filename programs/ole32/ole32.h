@@ -104,6 +104,14 @@ OLECHAR *ole32_wide_copy(const char *text);
 /** @brief A wide string as ANSI text; FALSE when it does not fit */
 BOOL ole32_text_of_wide(const OLECHAR *wide, char *out, int size);
 
+/**
+ * @brief The class object of a class OLE32 serves for a DLL it stands in for (shell_link.c):
+ *        CLSID_ShellLink while HKEY_CLASSES_ROOT names SHELL32.DLL its server
+ *
+ * @return REGDB_E_CLASSNOTREG for any other class
+ */
+HRESULT ole32_served_class(REFCLSID rclsid, REFIID riid, void **ppv);
+
 /** @brief "CLSID\{...}" with @p below after it when not NULL, as a key of HKEY_CLASSES_ROOT */
 void ole32_class_key(const GUID *clsid, const char *below, char *out, int size);
 

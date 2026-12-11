@@ -328,7 +328,8 @@ forever95_build_program(
 set(FOREVER95_COMDLG32_LIBRARY "${comdlg32_library}" PARENT_SCOPE)
 
 # OLE32.DLL, ours, in ring 3 (ADR-251): COM and OLE 2 within one process, as
-# much of them as Paint and MFC 3.0 reach; the rest are stubs that say so.
+# much of them as Paint and MFC 3.0 reach, and the shell's link class
+# installers make shortcuts with (ADR-289); the rest are stubs that say so.
 forever95_build_program(
     NAME OLE32.DLL
     DIRECTORY ole32
@@ -337,8 +338,10 @@ forever95_build_program(
     IMAGE_BASE 0x7FDC0000
     ENTRY _DllMain@12
     SOURCES ole32.c guid.c registry.c classes.c memory.c storage.c compobj.c data.c
-            clipboard.c monikers.c objects.c stubs.c
+            clipboard.c monikers.c objects.c shell_link.c stubs.c
+            ../../kernel/win32/shell32/link_read.c
     IMPORTS kernel32.def advapi32.def user32.def gdi32.def
+    HEADERS "${CMAKE_SOURCE_DIR}/kernel/win32/shell32/link_read.h"
     OUT_VARIABLE ole32_library)
 set(FOREVER95_OLE32_LIBRARY "${ole32_library}" PARENT_SCOPE)
 

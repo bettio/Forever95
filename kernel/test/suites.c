@@ -145,6 +145,7 @@
 #define DLL_VERSION_W95_SUITE "dll.version_w95"
 #define DLL_VERSION_FIND_SUITE "dll.version_find"
 #define OLE_INIT_SUITE "ole.init"
+#define OLE_SHELL_LINK_SUITE "ole.shell_link"
 #define OLE_GUIDS_SUITE "ole.guids"
 #define OLE_WORDPAD_SUITE "ole.wordpad"
 #define OLE_CLASSES_SUITE "ole.classes"
@@ -3870,6 +3871,21 @@ static void run_ole_init_checks(const SuiteContext *context)
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+}
+
+/* ADR-289: the shell's link class in our OLE32.DLL, its links written and read on C:. */
+static void run_ole_shell_link_checks(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"shell_link_made", APP_SHELL_LINK_MADE},
+        {"shell_link_bytes", APP_SHELL_LINK_BYTES},
+        {"shell_link_loaded", APP_SHELL_LINK_LOADED},
+        {"shell_link_resolve", APP_SHELL_LINK_RESOLVE},
+        {"shell_link_refused", APP_SHELL_LINK_REFUSED},
+        {"shell_link_server", APP_SHELL_LINK_SERVER},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
 }
 
 /* ADR-251: our WINSPOOL.DRV, loaded from its file, answering with no printer. */
@@ -12023,6 +12039,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_version_find_suite(context);
     } else if (strcmp(name, OLE_INIT_SUITE) == 0) {
         run_ole_init_checks(context);
+    } else if (strcmp(name, OLE_SHELL_LINK_SUITE) == 0) {
+        run_ole_shell_link_checks(context);
     } else if (strcmp(name, OLE_GUIDS_SUITE) == 0) {
         run_ole_guids_checks(context);
     } else if (strcmp(name, OLE_WORDPAD_SUITE) == 0) {
