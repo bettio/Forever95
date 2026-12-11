@@ -13160,7 +13160,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # ADR-251: our OLE32.DLL's start: OleInitialize counted per thread, the
     # task allocator over the process heap, and a stub reached twice, which
-    # says so once and answers E_NOTIMPL.
+    # says so once and answers E_NOTIMPL; CoInitialize counting COM apart
+    # from OLE, which OleInitialize brings with it.
     forever95_add_qemu_test(
         NAME ole.init
         APP "${FOREVER95_APP_OLE_INIT_FIXTURE}"
@@ -13174,6 +13175,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: task_memory PASS"
             "CHECK: stub_answer PASS"
             "CHECK: stack_balance PASS"
+            "CHECK: init_com PASS"
             "DLL_STUB: OLE32!StgIsStorageFile"
             "TEST_RESULT: PASS"
         REJECT

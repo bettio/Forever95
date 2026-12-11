@@ -25,7 +25,12 @@ const IID ole32_iid_class_factory = {0x00000001, 0x0000, 0x0000,
 static const IID iid_malloc = {0x00000002, 0x0000, 0x0000,
                                {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
 
-/* Each thread's count of OleInitialize calls not yet undone, and its message filter. */
+/*
+ * Each thread's counts of calls not yet undone: COM's, which CoInitialize
+ * and OleInitialize both raise, and OLE's, OleInitialize's alone; and its
+ * message filter.
+ */
+static DWORD com_slot = TLS_OUT_OF_INDEXES;
 static DWORD init_slot = TLS_OUT_OF_INDEXES;
 static DWORD filter_slot = TLS_OUT_OF_INDEXES;
 
@@ -37,11 +42,14 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, void *reserved)
 
     if (reason == DLL_PROCESS_ATTACH) {
         ole32_instance = instance;
+        com_slot = TlsAlloc();
         init_slot = TlsAlloc();
         filter_slot = TlsAlloc();
-        return init_slot != TLS_OUT_OF_INDEXES && filter_slot != TLS_OUT_OF_INDEXES;
+        return com_slot != TLS_OUT_OF_INDEXES && init_slot != TLS_OUT_OF_INDEXES &&
+               filter_slot != TLS_OUT_OF_INDEXES;
     }
     if (reason == DLL_PROCESS_DETACH) {
+        (void) TlsFree(com_slot);
         (void) TlsFree(init_slot);
         (void) TlsFree(filter_slot);
     }
@@ -158,20 +166,58 @@ void WINAPI CoTaskMemFree(void *pv)
     malloc_free(&task_malloc, pv);
 }
 
-/* S_OK the first time on a thread, S_FALSE after; the reserved word is not looked at. */
-HRESULT WINAPI OleInitialize(void *pvReserved)
+/* Raises one of the thread's counts, answering S_OK when it was 0 and S_FALSE after. */
+static HRESULT raise_count(DWORD slot)
 {
-    DWORD count = (DWORD) TlsGetValue(init_slot);
+    DWORD count = (DWORD) TlsGetValue(slot);
 
-    (void) pvReserved;
-    (void) TlsSetValue(init_slot, (void *) (count + 1));
+    (void) TlsSetValue(slot, (void *) (count + 1));
 
     return count == 0 ? S_OK : S_FALSE;
 }
 
+/* Lowers one of the thread's counts; at 0 already it stays there. Answers what it was. */
+static DWORD lower_count(DWORD slot)
+{
+    DWORD count = (DWORD) TlsGetValue(slot);
+
+    if (count != 0) {
+        (void) TlsSetValue(slot, (void *) (count - 1));
+    }
+
+    return count;
+}
+
+/* S_OK the first time on a thread, S_FALSE after; the reserved word is not looked at. */
+HRESULT WINAPI CoInitialize(void *pvReserved)
+{
+    (void) pvReserved;
+
+    return raise_count(com_slot);
+}
+
+/* Undoes one CoInitialize or OleInitialize of the thread's COM; one too many does nothing. */
+void WINAPI CoUninitialize(void)
+{
+    (void) lower_count(com_slot);
+}
+
 /*
- * Undoes one OleInitialize of the thread's; one too many does nothing. The
- * last one flushes the clipboard, if the thread set it.
+ * S_OK the first time on a thread, S_FALSE after, whatever CoInitialize did
+ * before it; it initializes COM too. The reserved word is not looked at.
+ */
+HRESULT WINAPI OleInitialize(void *pvReserved)
+{
+    (void) pvReserved;
+    (void) raise_count(com_slot);
+
+    return raise_count(init_slot);
+}
+
+/*
+ * Undoes one OleInitialize of the thread's, and the COM it initialized; one
+ * too many does nothing. The last one flushes the clipboard, if the thread
+ * set it, whatever CoInitialize calls are still standing.
  */
 void WINAPI OleUninitialize(void)
 {
@@ -183,7 +229,8 @@ void WINAPI OleUninitialize(void)
     if (count == 1) {
         ole32_clipboard_thread_ends();
     }
-    (void) TlsSetValue(init_slot, (void *) (count - 1));
+    (void) lower_count(init_slot);
+    (void) lower_count(com_slot);
 }
 
 /* No library is ever loaded on a class's behalf, so none is ever unused. */
@@ -194,6 +241,11 @@ void WINAPI CoFreeUnusedLibraries(void)
 BOOL ole32_initialized(void)
 {
     return TlsGetValue(init_slot) != 0;
+}
+
+BOOL ole32_com_initialized(void)
+{
+    return TlsGetValue(com_slot) != 0;
 }
 
 /*

@@ -42,6 +42,9 @@ extern const IID ole32_iid_class_factory;
 /** @brief Whether the calling thread's OleInitialize calls outnumber its OleUninitialize calls */
 BOOL ole32_initialized(void);
 
+/** @brief Whether the calling thread has COM: a CoInitialize or OleInitialize still standing */
+BOOL ole32_com_initialized(void);
+
 /* A block of Global memory with its size, which streams over it share (memory.c). */
 typedef struct Ole32Block Ole32Block;
 

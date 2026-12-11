@@ -6,3 +6,7 @@ CoGetMalloc@8
 CoTaskMemAlloc@4
 CoTaskMemFree@4
 StgIsStorageFile@4
+CoInitialize@4
+CoUninitialize@0
+CoGetClassObject@20
+OleSetClipboard@4

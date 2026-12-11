@@ -59,17 +59,30 @@ __declspec(dllimport) long __stdcall CoGetMalloc(unsigned long dwMemContext, IMa
 __declspec(dllimport) void *__stdcall CoTaskMemAlloc(unsigned long cb);
 __declspec(dllimport) void __stdcall CoTaskMemFree(void *pv);
 __declspec(dllimport) long __stdcall StgIsStorageFile(const unsigned short *pwcsName);
+__declspec(dllimport) long __stdcall CoInitialize(void *pvReserved);
+__declspec(dllimport) void __stdcall CoUninitialize(void);
+__declspec(dllimport) long __stdcall CoGetClassObject(const GUID *rclsid, unsigned long dwClsContext,
+                                                      void *pServerInfo, const GUID *riid,
+                                                      void **ppv);
+__declspec(dllimport) long __stdcall OleSetClipboard(void *pDataObj);
 
 #define S_OK 0L
 #define S_FALSE 1L
 #define E_NOTIMPL ((long) 0x80004001UL)
 #define E_NOINTERFACE ((long) 0x80004002UL)
 #define E_INVALIDARG ((long) 0x80070057UL)
+#define CO_E_NOTINITIALIZED ((long) 0x800401F0UL)
+#define REGDB_E_CLASSNOTREG ((long) 0x80040154UL)
+#define CLSCTX_INPROC_SERVER 1UL
 
 static const GUID iid_unknown = {0x00000000, 0x0000, 0x0000,
                                  {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
 static const GUID iid_storage = {0x0000000B, 0x0000, 0x0000,
                                  {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+
+/* A class nobody registers: CoGetClassObject answers whether the thread has COM. */
+static const GUID clsid_nobody = {0x5A5A0001, 0x5A5A, 0x5A5A,
+                                  {0x5A, 0x5A, 0x5A, 0x5A, 0x5A, 0x5A, 0x5A, 0x01}};
 
 static unsigned long checks;
 static unsigned long before_call;
@@ -80,6 +93,50 @@ static long thread_second;
 #define CALL(expression)                                                                           \
     (before_call = app_stack_pointer(), (expression));                                             \
     stack_balanced = stack_balanced && before_call == app_stack_pointer()
+
+static long class_answer(void)
+{
+    void *factory = 0;
+
+    return CoGetClassObject(&clsid_nobody, CLSCTX_INPROC_SERVER, 0, &iid_unknown, &factory);
+}
+
+/*
+ * CoInitialize counts the thread's COM as OleInitialize counts its OLE, and
+ * OleInitialize brings COM with it: without COM CoGetClassObject answers
+ * CO_E_NOTINITIALIZED, and without OLE OleSetClipboard does, whatever COM
+ * is still standing.
+ */
+static int com_right(void)
+{
+    long none = class_answer();
+    long first = CoInitialize(0);
+    long second = CoInitialize(0);
+    long with_com = class_answer();
+    long clipboard_com = OleSetClipboard(0);
+    long after;
+    long ole;
+    long co_after_ole;
+    long com_left;
+    long clipboard_left;
+
+    CoUninitialize();
+    CoUninitialize();
+    CoUninitialize();
+    after = class_answer();
+    ole = OleInitialize(0);
+    co_after_ole = CoInitialize(0);
+    OleUninitialize();
+    com_left = class_answer();
+    clipboard_left = OleSetClipboard(0);
+    CoUninitialize();
+
+    return none == CO_E_NOTINITIALIZED && first == S_OK && second == S_FALSE &&
+           with_com == REGDB_E_CLASSNOTREG && clipboard_com == CO_E_NOTINITIALIZED &&
+           after == CO_E_NOTINITIALIZED && ole == S_OK && co_after_ole == S_FALSE &&
+           com_left == REGDB_E_CLASSNOTREG && clipboard_left == CO_E_NOTINITIALIZED &&
+           class_answer() == CO_E_NOTINITIALIZED;
+}
 
 /* A thread of its own counts from nothing, whatever the first thread did. */
 static unsigned long __stdcall other_thread(void *parameter)
@@ -143,6 +200,10 @@ void mainCRTStartup(void)
     long third;
     unsigned char *memory;
     void *thread;
+
+    if (com_right()) {
+        checks |= APP_OLE_INIT_COM;
+    }
 
     CALL(first = OleInitialize(0));
     CALL(second = OleInitialize(0));

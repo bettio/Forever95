@@ -3857,6 +3857,7 @@ static void run_ole_init_checks(const SuiteContext *context)
         {"init_counts", APP_OLE_INIT_COUNTS}, {"init_thread", APP_OLE_INIT_THREAD},
         {"task_malloc", APP_OLE_INIT_MALLOC}, {"task_memory", APP_OLE_INIT_TASK_MEMORY},
         {"stub_answer", APP_OLE_INIT_STUB},   {"stack_balance", APP_OLE_INIT_STACK_BALANCE},
+        {"init_com", APP_OLE_INIT_COM},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));

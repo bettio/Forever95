@@ -8,6 +8,7 @@ CoDisconnectObject@8 @8
 CoFreeUnusedLibraries@0 @14
 CoGetClassObject@20 @16
 CoGetMalloc@8 @20
+CoInitialize@4 @26
 CoIsOle1Class@4 @29
 CoLoadLibrary@8 @30
 CoLockObjectExternal@12 @31
@@ -18,6 +19,7 @@ CoRevokeClassObject@4 @40
 CoTaskMemAlloc@4 @43
 CoTaskMemFree@4 @44
 CoTreatAsClass@8 @46
+CoUninitialize@0 @47
 CoUnmarshalInterface@12 @50
 CreateAntiMoniker@4 @51
 CreateBindCtx@8 @52

@@ -216,6 +216,7 @@
 #define APP_OLE_INIT_TASK_MEMORY 0x0008
 #define APP_OLE_INIT_STUB 0x0010
 #define APP_OLE_INIT_STACK_BALANCE 0x0020
+#define APP_OLE_INIT_COM 0x0040
 
 /* ole.guids: OLE32's GUIDs as text and what the registry says of a class (ADR-251). */
 #define APP_OLE_GUIDS_WRITTEN 0x0001

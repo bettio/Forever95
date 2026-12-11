@@ -55,7 +55,7 @@ HRESULT WINAPI CoRegisterClassObject(REFCLSID rclsid, IUnknown *pUnk, DWORD dwCl
         return E_INVALIDARG;
     }
     *lpdwRegister = 0;
-    if (!ole32_initialized()) {
+    if (!ole32_com_initialized()) {
         return CO_E_NOTINITIALIZED;
     }
     for (int index = 0; index < REGISTRATIONS_MAX && free_slot == 0; index++) {
@@ -121,7 +121,7 @@ HRESULT WINAPI CoGetClassObject(REFCLSID rclsid, DWORD dwClsContext, void *pServ
         return E_INVALIDARG;
     }
     *ppv = 0;
-    if (!ole32_initialized()) {
+    if (!ole32_com_initialized()) {
         return CO_E_NOTINITIALIZED;
     }
     for (int index = 0; index < REGISTRATIONS_MAX; index++) {
