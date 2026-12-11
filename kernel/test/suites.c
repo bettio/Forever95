@@ -332,6 +332,7 @@
 #define GUI_FOREIGN_NE_SUITE "gui.foreign_ne"
 #define GUI_W16_RUN_SUITE "gui.w16_run"
 #define GUI_W16_WATCH_SUITE "gui.w16_watch"
+#define GUI_WRITE_README_SUITE "gui.write_readme"
 #define GUI_W16_ISDEL_SUITE "gui.w16_isdel"
 #define K32_DISK_PROGRAMS_SUITE "k32.disk_programs"
 #define FS_UNMOUNTED_SUITE "fs.unmounted"
@@ -4378,6 +4379,18 @@ static void run_w16_watch_suite(const SuiteContext *context)
         {"w16_watch_box", APP_W16_WATCH_BOX},
         {"w16_watch_answered", APP_W16_WATCH_ANSWERED},
         {"w16_watch_ended", APP_W16_WATCH_ENDED},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+}
+
+/* A Write file handed to WordPad by Windows 95's WRITE.EXE through App Paths (local). */
+static void run_write_readme_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"write_started", APP_WRITE_WATCH_STARTED}, {"write_handed", APP_WRITE_WATCH_HANDED},
+        {"write_title", APP_WRITE_WATCH_TITLE},     {"write_text", APP_WRITE_WATCH_TEXT},
+        {"write_closed", APP_WRITE_WATCH_CLOSED},
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
@@ -12301,6 +12314,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_w16_run_suite(context);
     } else if (strcmp(name, GUI_W16_WATCH_SUITE) == 0) {
         run_w16_watch_suite(context);
+    } else if (strcmp(name, GUI_WRITE_README_SUITE) == 0) {
+        run_write_readme_suite(context);
     } else if (strcmp(name, GUI_W16_ISDEL_SUITE) == 0) {
         run_w16_isdel_suite(context);
 #endif

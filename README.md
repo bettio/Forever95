@@ -48,6 +48,8 @@ nothing else, and without it those programs and their tests are left out.
 | `OLEDLG.DLL` | Windows 95, `C:\WINDOWS\SYSTEM` | `local/sys/OLEDLG.DLL` |
 | `WORDPAD.EXE` | Windows 95, `C:\Program Files\Accessories` | `local/apps/WORDPAD.EXE` |
 | `RICHED32.DLL` | Windows 95, `C:\WINDOWS\SYSTEM` | `local/sys/RICHED32.DLL` |
+| `WRITE.EXE` | Windows 95, `C:\WINDOWS` | `local/apps/WRITE.EXE` |
+| `WRITE32.WPC` | Windows 95's Write converter, `C:\Program Files\Accessories` | `local/wordpad-survey/WRITE32.WPC` |
 | `WINMINE.EXE`, `FREECELL.EXE`, `SOL.EXE`, `CARDS.DLL` | Windows NT 4.0, `C:\WINNT\SYSTEM32` | `local/apps/nt4/` |
 | `winrar200.exe` | WinRAR 2.00's installer (RARLAB, 1996) | `local/apps/archivers/dl/winrar200.exe` |
 | `setup.exe`, `_setup.dll` and the files beside them | Acrobat Reader 3.01's installer (Adobe, 1996), unpacked from `acrobat3.exe` | `local/w16/acro3/carve/` |
@@ -93,6 +95,8 @@ for f in MFC30.DLL MFCO30.DLL MFCANS32.DLL MFCUIA32.DLL OLEDLG.DLL RICHED32.DLL;
     mcopy -n -i $W95 ::/WINDOWS/SYSTEM/$f local/sys/
 done
 mcopy -n -i $W95 "::/Program Files/Accessories/WORDPAD.EXE" local/apps/
+mcopy -n -i $W95 ::/WINDOWS/WRITE.EXE local/apps/
+mcopy -n -i $W95 "::/Program Files/Accessories/WRITE32.WPC" local/wordpad-survey/
 
 NT4=winnt4.img@@32256
 for f in WINMINE.EXE FREECELL.EXE SOL.EXE CARDS.DLL; do
@@ -124,6 +128,8 @@ a8411f1d924e7535ae4fffe7aec05947439c0c64653044e03131f29a3e666ade  REGEDIT.EXE
 df573d03764e85f4ebc138e26599b7619eeb7515b8f05ef4ff4a630257632ef4  OLEDLG.DLL
 75d4bf611b107df98b7ee3d15755e0b5baa10534fb5e2ac2babed05c608193ea  WORDPAD.EXE
 73d1bc415994d52c0b0f6f98f7571ac83a624b466093f730fdd80ef2020819bd  RICHED32.DLL
+760ae344e6f63ca2efde3fb6151d127003fbe0819e85fed0b218d8c813463aa2  WRITE.EXE
+564345bc94f6e3e7868cbc87b12a4e6f81c5fbf774f4948d1569b3811331bbf6  WRITE32.WPC
 aa265efd40fe8ebfa74aa9fa216d1de759acb959948ceb25326f5ab33f3ccc99  winrar200.exe
 cdee67d4fa86aa54fec0d15f48534b163986b522e0cb825995abedd085bccf9f  WINMINE.EXE
 1ce59d35ba547c1f42b941edb5ddb6d7a4370e6ab0dd98ae23a1d983f87eb8b0  FREECELL.EXE

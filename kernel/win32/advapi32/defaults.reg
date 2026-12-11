@@ -59,6 +59,18 @@ REGEDIT4
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\CLSID\{00021401-0000-0000-C000-000000000046}\shellex\MayChangeDefaultMenu]
 
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\.wri]
+@="wrifile"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\wrifile]
+@="Write Document"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\wrifile\DefaultIcon]
+@="C:\\Program Files\\Accessories\\WORDPAD.EXE,2"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\wrifile\shell\open\command]
+@="C:\\Program Files\\Accessories\\WORDPAD.EXE \"%1\""
+
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\.bmp]
 @="Paint.Picture"
 

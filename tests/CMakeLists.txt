@@ -8395,6 +8395,24 @@ if(FOREVER95_GUI)
             "file WINDOWS\\SYSTEM\\RICHED32.DLL ${riched32_dll}\n")
         list(APPEND shell_disk_files "${wordpad_exe}" "${riched32_dll}")
     endif()
+    # Windows 95's WRITE.EXE in C:\\WINDOWS, which hands a Write file to
+    # WordPad through App Paths, and the Write converter beside WORDPAD.EXE,
+    # where WordPad looks for it by its bare name, with the VERSION.DLL it
+    # imports.
+    forever95_local_binary(write_exe "apps/WRITE.EXE"
+        "760ae344e6f63ca2efde3fb6151d127003fbe0819e85fed0b218d8c813463aa2")
+    forever95_local_binary(write_converter "wordpad-survey/WRITE32.WPC"
+        "564345bc94f6e3e7868cbc87b12a4e6f81c5fbf774f4948d1569b3811331bbf6")
+    set(write_ready FALSE)
+    if(wordpad_ready AND write_exe AND write_converter)
+        set(write_ready TRUE)
+        string(APPEND shell_disk_entries
+            "file WINDOWS\\WRITE.EXE ${write_exe}\n"
+            "file \"Program Files\\Accessories\\WRITE32.WPC\" ${write_converter}\n"
+            "file WINDOWS\\SYSTEM\\VERSION.DLL ${FOREVER95_VERSION_LIBRARY}\n")
+        list(APPEND shell_disk_files "${write_exe}" "${write_converter}"
+            "${FOREVER95_VERSION_LIBRARY}")
+    endif()
     if(gallery_comctl32)
         string(APPEND shell_links
             "link \"${programs_folder}\\Gallery.lnk\" GALLERY\\GALLERY.EXE\n")
@@ -9104,6 +9122,74 @@ if(FOREVER95_GUI)
                 "FAIL_REASON:"
                 "PANIC:"
                 "USER_EXCEPTION:")
+
+        # A Write file opened as Windows 95's WRITE.EXE opens one: handed to
+        # WordPad through App Paths, read by the Write converter beside it,
+        # shown under its name without the registered .wri (local; the title
+        # and the least length from local/w16/acro3/m1/write.txt).
+        forever95_local_binary(write_readme_wri "w16/acro3/carve/README.wri"
+            "3064623217e82b948d2b789e358f2ef696ac6cf35daab83571ff4a7eeaeffeda")
+        if(write_ready AND write_readme_wri AND EXISTS "${CMAKE_SOURCE_DIR}/local/w16/acro3/m1/write.txt")
+            file(STRINGS "${CMAKE_SOURCE_DIR}/local/w16/acro3/m1/write.txt" write_expect)
+            list(GET write_expect 0 write_title)
+            list(GET write_expect 1 write_least)
+            file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/disks/write_readme.txt"
+                "${wordpad_disk_entries}"
+                "file WINDOWS\\WRITE.EXE ${write_exe}\n"
+                "file \"Program Files\\Accessories\\WRITE32.WPC\" ${write_converter}\n"
+                "file WINDOWS\\SYSTEM\\VERSION.DLL ${FOREVER95_VERSION_LIBRARY}\n"
+                "dir DOCS\n"
+                "file DOCS\\Readme.wri ${write_readme_wri}\n")
+            forever95_build_disk(
+                NAME write_readme
+                MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/write_readme.txt"
+                FILES "${wordpad_exe}" ${wordpad_system_files} "${write_exe}"
+                      "${write_converter}" "${FOREVER95_VERSION_LIBRARY}" "${write_readme_wri}"
+                      "${CMAKE_CURRENT_SOURCE_DIR}/disks/hand_readme.txt"
+                OUT_VARIABLE write_readme_disk)
+            file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/write_readme_input.txt"
+                "C:\\WINDOWS\\WRITE.EXE C:\\DOCS\\Readme.wri\r\n"
+                "C:\\DOCS\r\n"
+                "${write_title}\r\n"
+                "${write_least}\r\n")
+            forever95_build_pe_fixture(
+                NAME app_write_watch
+                SOURCE app_write_watch.c
+                DEF kernel32_write_watch.def
+                LIBRARIES user32_write_watch.def
+                PROFILE minimal
+                GUI
+                OUT_VARIABLE write_watch_fixture)
+            forever95_add_qemu_test(
+                NAME gui.write_readme
+                APP "${write_watch_fixture}"
+                INPUT "${CMAKE_CURRENT_BINARY_DIR}/write_readme_input.txt"
+                SYSTEM c_drive
+                LIBRARIES "${write_readme_disk}"
+                TIMEOUT 240
+                LABELS "gui;wordpad;ole;local;component"
+                EXPECT
+                    "TEST_BEGIN: gui.write_readme"
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\WINDOWS\\WRITE.EXE"
+                    "LOADED: C:\\PROGRAM FILES\\ACCESSORIES\\WORDPAD.EXE"
+                    "LOADED: C:\\PROGRAM FILES\\ACCESSORIES\\WRITE32.WPC"
+                    "LOADED: C:\\WINDOWS\\SYSTEM\\VERSION.DLL"
+                    "CHECK: write_started PASS"
+                    "CHECK: write_handed PASS"
+                    "CHECK: write_title PASS"
+                    "CHECK: write_text PASS"
+                    "CHECK: write_closed PASS"
+                    "CHECK: space_destroyed PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "APP: fault"
+                    "DLL_STUB:"
+                    "K32_UNIMPLEMENTED:"
+                    "PANIC:"
+                    "USER_EXCEPTION:")
+        endif()
 
         # WordPad's RTF and text saved and opened again, a new document from New's
         # box, C:\README.TXT opened.
@@ -10367,10 +10453,10 @@ if(FOREVER95_GUI)
     # configuration) is not here.
     forever95_add_w95t_test(Q58REG
         "25534d2f39194a346a0f01165712a8e17a3c21019a0fd0fe853685409f5c9100"
-        REPLACE "|f=hkcr|r=0|err=61453|sub=327|val=0" "|f=hkcr|r=0|err=61453|sub=18|val=0"
+        REPLACE "|f=hkcr|r=0|err=61453|sub=327|val=0" "|f=hkcr|r=0|err=61453|sub=20|val=0"
                 "|f=hkcr|msub=51|" "|f=hkcr|msub=14|"
                 "|f=lm_classes|r=0|err=61453|sub=327|val=0"
-                "|f=lm_classes|r=0|err=61453|sub=18|val=0"
+                "|f=lm_classes|r=0|err=61453|sub=20|val=0"
                 "|f=lm_classes|msub=51|" "|f=lm_classes|msub=14|"
                 "|f=hkcc|r=0|err=61453|sub=3|val=1" "|f=hkcc|r=0|err=61453|sub=3|val=0"
                 "|f=hkcc|msub=8|mcls=0|mname=12|mdata=4" "|f=hkcc|msub=8|mcls=0|mname=0|mdata=0"

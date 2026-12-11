@@ -2815,6 +2815,13 @@
 #define APP_W16_WATCH_ANSWERED 0x0020
 #define APP_W16_WATCH_ENDED 0x0040
 
+/* gui.write_readme: a Write file handed to WordPad by WRITE.EXE (local). */
+#define APP_WRITE_WATCH_STARTED 0x0001
+#define APP_WRITE_WATCH_HANDED 0x0002
+#define APP_WRITE_WATCH_TITLE 0x0004
+#define APP_WRITE_WATCH_TEXT 0x0008
+#define APP_WRITE_WATCH_CLOSED 0x0010
+
 /* gui.w16_isdel: a 16-bit deleter from C: watched through its list, its timer and its end. */
 #define APP_W16_ISDEL_STARTED 0x0001
 #define APP_W16_ISDEL_WINDOW 0x0002
