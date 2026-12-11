@@ -113,6 +113,8 @@ BOOL WINAPI k32_SetConsoleMode(DWORD hConsoleHandle, DWORD dwMode)
  * Whether the console's raw keys still have their DOS host: running, and
  * attached to it. A host that has gone is forgotten here, with what it had
  * not read, so that nothing in a process's end needs to know of raw keys.
+ * PROVISIONAL: no test has a host leave its console while it runs, which
+ * DOSHOST never does; only the end of a host is held.
  */
 static bool raw_owned(Console *console)
 {
