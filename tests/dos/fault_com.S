@@ -6,7 +6,7 @@
 
 /*
  * FAULT.COM: a divide error with DOS's own vector left in place, which ends
- * the program (ADR-273).
+ * the program with Windows 95's words (ADR-307).
  */
     .code16
     .text

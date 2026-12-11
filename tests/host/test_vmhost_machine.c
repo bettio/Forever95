@@ -268,10 +268,50 @@ static void test_bios(void)
     host_expect("not a port of the machine's", !machine_port_in(&machine, 0x3F8, &value));
 }
 
+/* Where the run was when it reached the stub's HLT, as the machine left it. */
+static GuestRegs at_stub_regs;
+static bool at_stub_reached;
+
+static void at_stub(Vm *machine_vm, GuestRegs *regs)
+{
+    (void) machine_vm;
+    at_stub_regs = *regs;
+    at_stub_reached = true;
+}
+
+/* ADR-307: a divide error through the vector table, IP at the instruction, as a 386 takes it. */
+static void test_divide(void)
+{
+    static const VmhostFakeStep steps[] = {
+        {CpuStepFault, {0, 0, 0}, 0x0104, NULL},
+        {CpuStepHalt, {0, 0, 0}, 0x0001, at_stub},
+    };
+    GuestRegs regs;
+    uint32_t frame;
+
+    at_stub_reached = false;
+    start(steps, sizeof(steps) / sizeof(steps[0]), &regs);
+    fake.memory[0x00] = 0x00;
+    fake.memory[0x01] = 0x00;
+    fake.memory[0x02] = 0x00;
+    fake.memory[0x03] = 0xF0;
+    host_expect("ended", cpu_run(&vm, &regs));
+    host_expect("DOS's stub entered", at_stub_reached);
+    host_expect_u32("vector 0's stub", at_stub_regs.cs, 0xF000);
+    host_expect_u32("at its start", at_stub_regs.eip, 0);
+    host_expect("interrupts off", (at_stub_regs.eflags & CPU_FLAG_INTERRUPT) == 0);
+    frame = PSP * 16U + (at_stub_regs.esp & 0xFFFFU);
+    host_expect_u32("IP at the instruction", word_at(frame), 0x0104);
+    host_expect_u32("the program's CS", word_at(frame + 2U), PSP);
+    host_expect_u32("its flags", word_at(frame + 4U) & CPU_FLAG_INTERRUPT, CPU_FLAG_INTERRUPT);
+    host_expect("DOS's own INT 0 ended it", dos.faulted && dos.fault_vector == 0);
+}
+
 void test_vmhost_machine(void)
 {
     test_tick();
     test_idle();
     test_share_and_midnight();
     test_bios();
+    test_divide();
 }

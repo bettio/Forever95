@@ -20858,20 +20858,23 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CPU_EXCEPTION:"
             "USER_EXCEPTION:")
 
+    # ADR-307, D1DIV on Windows 95: a divide error that DOS's own handler
+    # meets ends the program with Windows 95's words, and no exception.
     forever95_add_runtime_test(
         NAME run.dos_fault
         APP "${FOREVER95_DOS_DIR}/FAULT.COM"
         LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
         LABELS "runtime;process;win32"
-        ALLOW_FAULTS "raised code=C0000094"
         EXPECT
             "APP: entered"
-            "USER_EXCEPTION: pid=1 tid=1 raised code=C0000094"
-            "PROCESS_EXIT: pid=1 reason=exception code=C0000094"
-            "RUN: faulted"
+            "APP_STDOUT: Your program caused a divide overflow error."
+            "APP_STDOUT: If the problem persists, contact your program vendor."
+            "APP_EXIT: 0"
+            "RUN: exited"
             "RUN: done"
         REJECT
-            "APP_EXIT:"
+            "USER_EXCEPTION:"
+            "DLL_STUB:"
             "PANIC:"
             "CPU_EXCEPTION:")
 

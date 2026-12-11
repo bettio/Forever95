@@ -48,6 +48,7 @@
 /* GetFileSize's answer for a handle with no size. */
 #define INVALID_FILE_SIZE 0xFFFFFFFFUL
 #define TAB_STOP 8U
+#define END_AFTER_DIVIDE 0x4C00U
 #define ORIGIN_KIND 0xFFUL
 #define ORIGIN_NONE 0UL
 #define ORIGIN_OWN 2UL
@@ -125,6 +126,16 @@ void mainCRTStartup(void);
  * What only DOSHOST answers, before the DOS both hosts share: memory, the
  * BIOS's services and its clock, which the Win16 host keeps its own ways.
  */
+/*
+ * What Windows 95's DOS box printed where DOS's own handler met a divide
+ * error, before the program ended: a blank line, then two (D1DIV, ANSWERS-D1
+ * §12).
+ */
+static const char divide_words[] = "\r\nYour program caused a divide overflow error.\r\n"
+                                   "If the problem persists, contact your program vendor.\r\n";
+
+static void show_text(DosHost *own, const uint8_t *bytes, uint32_t count);
+
 static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs *regs,
                              cpu_next_t *next_out)
 {
@@ -133,6 +144,12 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
     bool answered;
 
     switch (vector) {
+    /* DOS's own handler met a divide error: the words, then the end with 0 (PROVISIONAL: D1 lost it). */
+    case 0x00:
+        show_text(own, (const uint8_t *) divide_words, sizeof(divide_words) - 1U);
+        regs->eax = (regs->eax & 0xFFFF0000U) | END_AFTER_DIVIDE;
+        *next_out = dos_int21(guest, regs);
+        return true;
     case 0x21:
         answered = dos_memory_call(guest, &own->memory, dos.psp, regs);
         break;
@@ -210,6 +227,25 @@ static void teletype(DosHost *own, const uint8_t *bytes, uint32_t count)
         do {
             (void) video_teletype(&own->video, &vm, ' ', page);
         } while (++column % TAB_STOP != 0);
+    }
+}
+
+/*
+ * Text DOS shows itself, through the CON device rather than handle 1: on the
+ * screen, and wherever the program's text goes besides, but never into a
+ * redirected program's file.
+ */
+static void show_text(DosHost *own, const uint8_t *bytes, uint32_t count)
+{
+    uint32_t written = 0;
+
+    if (own->screen.shown) {
+        teletype(own, bytes, count);
+    }
+    if (own->output_kind == StreamScreen) {
+        mirror(own->handles.output, bytes, count);
+    } else if (own->output_kind == StreamBeside) {
+        (void) dos_os_write(own, 1, bytes, count, &written);
     }
 }
 

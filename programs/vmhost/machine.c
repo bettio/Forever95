@@ -47,6 +47,8 @@
 /* The timer's counts in a tick of the data area's. */
 #define COUNTS_A_TICK 0x10000U
 
+#define DIVIDE_ERROR 0U
+
 /* The screen is shown at most this often while the guest runs, in milliseconds: a BIOS tick. */
 #define FLUSH_INTERVAL 55U
 
@@ -201,8 +203,36 @@ static cpu_next_t on_halt(Vm *vm, GuestRegs *regs)
     return settle(vm, regs, next);
 }
 
+/* @p vector's handler, entered as a 386 in real mode enters one: FLAGS, CS and IP pushed, IF and TF cleared. */
+static bool enter_vector(Vm *vm, GuestRegs *regs, uint8_t vector)
+{
+    uint16_t offset;
+    uint16_t segment;
+
+    if (!cpu_read16(vm, 0, vector * 4U, &offset) || !cpu_read16(vm, 0, vector * 4U + 2U, &segment) ||
+        !cpu_push16(vm, regs, (uint16_t) (regs->eflags & 0xFFFFU)) ||
+        !cpu_push16(vm, regs, regs->cs) || !cpu_push16(vm, regs, (uint16_t) (regs->eip & 0xFFFFU))) {
+        return false;
+    }
+    regs->eflags &= ~(uint32_t) (CPU_FLAG_INTERRUPT | CPU_FLAG_TRAP);
+    regs->cs = segment;
+    regs->eip = offset;
+
+    return true;
+}
+
+/*
+ * A divide error goes through the vector table, IP at the instruction, as a
+ * 386 in real mode takes it: to the program's handler, or to DOS's stub,
+ * which DOSHOST answers as Windows 95's DOS box did (ADR-307). Any other
+ * fault is DOS's to decide.
+ */
 static cpu_next_t on_fault(Vm *vm, const CpuEvent *event, GuestRegs *regs)
 {
+    if (event->vector == DIVIDE_ERROR && enter_vector(vm, regs, DIVIDE_ERROR)) {
+        return settle(vm, regs, CpuGoOn);
+    }
+
     return settle(vm, regs, dos_callouts.fault(vm, event, regs));
 }
 
