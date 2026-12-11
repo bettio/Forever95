@@ -981,6 +981,8 @@ add_custom_target(dos_programs ALL DEPENDS ${dos_outputs})
 if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME D1HELO SOURCES d1helo.c OUT_VARIABLE dos_d1helo_program)
     forever95_build_dos_fixture(NAME D1MEM SOURCES d1mem.c OUT_VARIABLE dos_d1mem_program)
+    forever95_build_dos_fixture(NAME D1ENV SOURCES d1env.c OUT_VARIABLE dos_d1env_program)
+    forever95_build_dos_fixture(NAME D1ENTC COM SOURCES d1entc.c OUT_VARIABLE dos_d1entc_program)
 endif()
 
 # The 16-bit Windows test programs (ADR-274), built from their sources by Open
@@ -20885,6 +20887,33 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "PANIC:"
                 "CPU_EXCEPTION:"
                 "USER_EXCEPTION:")
+
+        # D1ENV and D1ENTC, held to how Windows 95's DOS box started them in
+        # D1: the registers EXEC leaves, the PSP, the tail, the environment
+        # ending in CMDLINE=, the program's name in its arena, the versions.
+        # The registers' 32-bit halves, which Windows 95 left as the program
+        # before it had them, are not shown: these are 0.
+        foreach(program env entc)
+            string(TOUPPER "D1${program}" name)
+            forever95_add_runtime_test(
+                NAME run.dos_start_${program}
+                APP "${dos_d1${program}_program}"
+                ARGS "a b c"
+                LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+                LABELS "runtime;process;win32"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/${name}.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+        endforeach()
     endif()
 
     if(FOREVER95_GUI)

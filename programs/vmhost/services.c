@@ -211,10 +211,13 @@ static cpu_next_t int21(Vm *vm, Dos *dos, GuestRegs *regs)
     case 0x25:
         set_vector(vm, dos, vector, regs->ds, (uint16_t) (regs->edx & OFFSET_MASK));
         return CpuGoOn;
-    /* DOS 7.10, MS-DOS's OEM number (Q101DOSV 30_version). */
+    /*
+     * DOS 7.10, MS-DOS's OEM number (Q101DOSV 30_version); asked with AL=1,
+     * BH is DOS's flags instead, none set (D1ENV).
+     */
     case 0x30:
         set_ax(regs, 0x0A07);
-        regs->ebx = (regs->ebx & LOW_MASK) | 0xFF00U;
+        regs->ebx = (regs->ebx & LOW_MASK) | (vector == 0x01 ? 0x0000U : 0xFF00U);
         regs->ecx &= LOW_MASK;
         return CpuGoOn;
     case 0x35:

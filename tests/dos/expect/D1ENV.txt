@@ -1,0 +1,17 @@
+=D1ENV:entry|ax=0000|bx=0000|cx=00FF|dx_is_psp=1|si=002C|di=1000|bp=0912|sp=1000|fl=3202
+=D1ENV:entry_rel|ds_is_psp=1|es_is_psp=1|cs_minus_psp=0010
+=D1ENV:psp|int20=CD20|top=A000|call5=9AF0FE1DF0|parent_below=1|handle0_open=1|handles1_4=01010002|env_below=1
+=D1ENV:psp_more|handles=0014|handles_at_18=1|previous=FFFFFFFF|version=070A|call21=CD21CB
+=D1ENV:psp_fcbs|fcb1=002020202020202020202020|fcb2=002020202020202020202020
+=D1ENV:tail|words=a b c|end=0D
+=D1ENV:env|arena_type=4D|arena_owner_is_psp=1|right_below_psp=1
+=D1ENV:envtail|count=0001|path_upper=1|cmdline_has_tail=1
+=D1ENV:30_cf0|ax=0A07|bx=FF00|cx=0000|dx=9ABC|cf=0
+=D1ENV:30_cf1|ax=0A07|bx=FF00|cx=0000|dx=9ABC|cf=1
+=D1ENV:3001_cf0|ax=0A07|bx=0000|cx=0000|dx=9ABC|cf=0
+=D1ENV:3306_cf0|ax=3306|bx=0A07|cx=5678|dx=1000|cf=0
+=D1ENV:3306_cf1|ax=3306|bx=0A07|cx=5678|dx=1000|cf=1
+=D1ENV:51_psp|is_psp=1
+=D1ENV:62_psp|is_psp=1
+=D1ENV:shrink|ax_is_psp=1|cf=0
+=D1ENV:END|verdict=0

@@ -27,6 +27,18 @@
 #define ARENA_LAST 'Z'
 #define ARENA_FREE 0U
 
+/*
+ * The registers EXEC does not set, as MS-DOS 7.10's left them for D1ENV and
+ * D1ENTC on Windows 95; and the version a program finds at PSP:40h, which
+ * 30h answers too.
+ */
+#define ENTRY_CX 0x00FFU
+#define ENTRY_BP 0x0912U
+#define PSP_VERSION 0x0A07U
+/* An arena header's name, the program's file name without its extension. */
+#define ARENA_NAME 8U
+#define ARENA_NAME_SIZE 8U
+
 /* DOS limits an environment to 32 KiB. */
 #define ENVIRONMENT_MAX 0x8000U
 
@@ -151,6 +163,31 @@ static bool lay_parent(Vm *vm)
     return cpu_write(vm, DOS_PARENT_PSP, 0, parent, sizeof(parent));
 }
 
+/*
+ * The program's name in its block's arena header, as DOS 4 and later write
+ * it: the file name from @p path, without its extension, in capitals.
+ */
+static bool name_arena(Vm *vm, uint16_t segment, const char *path)
+{
+    uint8_t name[ARENA_NAME_SIZE];
+    const char *file = path;
+
+    fill(name, 0, sizeof(name));
+    for (const char *at = path; at != NULL && *at != '\0'; at++) {
+        if (*at == '\\' || *at == '/' || *at == ':') {
+            file = at + 1;
+        }
+    }
+    for (uint32_t at = 0; file != NULL && at < sizeof(name) && file[at] != '\0' && file[at] != '.';
+         at++) {
+        char c = file[at];
+
+        name[at] = (uint8_t) (c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c);
+    }
+
+    return cpu_write(vm, segment, ARENA_NAME, name, sizeof(name));
+}
+
 /* The environment's strings, the empty one that ends them, the count 1 and the path. */
 static uint32_t environment_size(const DosProgram *program)
 {
@@ -220,6 +257,7 @@ static bool lay_psp(Vm *vm, uint16_t psp, uint16_t top, const char *tail)
     put_word(block, 0x32, 20);
     put_far(block, 0x34, psp, 0x18);
     put_far(block, 0x38, 0xFFFFU, 0xFFFFU);
+    put_word(block, 0x40, PSP_VERSION);
     block[0x50] = 0xCD;
     block[0x51] = 0x21;
     block[0x52] = 0xCB;
@@ -403,12 +441,22 @@ dos_load_error_t dos_load(Vm *vm, const DosProgram *program, DosLoaded *loaded_o
         return loaded;
     }
     regs->eflags = FIRST_FLAGS;
+    /*
+     * AX holds FFh for an FCB naming a drive that is not there; the FCBs are
+     * not parsed here, so it stays 0.
+     */
+    regs->ecx = ENTRY_CX;
+    regs->edx = psp;
+    regs->esi = regs->eip;
+    regs->edi = regs->esp;
+    regs->ebp = ENTRY_BP;
 
     /* The program's block, then what is left free, if anything is. */
     bool rest = top < DOS_MEMORY_TOP;
 
     if (!lay_arena(vm, (uint16_t) (psp - 1U), rest ? ARENA_MORE : ARENA_LAST, psp,
                    (uint16_t) (top - psp)) ||
+        !name_arena(vm, (uint16_t) (psp - 1U), program->path) ||
         (rest &&
          !lay_arena(vm, top, ARENA_LAST, ARENA_FREE, (uint16_t) (DOS_MEMORY_TOP - top - 1U))) ||
         !lay_psp(vm, psp, top, program->tail)) {

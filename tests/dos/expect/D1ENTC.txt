@@ -1,0 +1,6 @@
+=D1ENTC:entry|ax=0000|bx=0000|cx=00FF|dx_is_psp=1|si=0100|di=FFFE|bp=0912|sp=FFFE|fl=3202|top=0000
+=D1ENTC:entry_rel|cs_is_psp=1|ds_is_psp=1|es_is_psp=1|ss_is_psp=1
+=D1ENTC:arena|type=4D|owner_is_psp=1|name_is_file=1
+=D1ENTC:psp|top=A000|parent_below=1|env_below=1
+=D1ENTC:shrink|ax_is_psp=1|cf=0
+=D1ENTC:END|verdict=0

@@ -94,6 +94,14 @@ static void test_com(void)
     host_expect_u32("IP", loaded.regs.eip, 0x0100);
     host_expect_u32("SP", loaded.regs.esp, 0xFFFE);
     host_expect_u32("interrupts on", loaded.regs.eflags, 0x0202);
+    host_expect_u32("CX 00FFh, as MS-DOS 7.10 left it", loaded.regs.ecx, 0x00FF);
+    host_expect_u32("DX the PSP", loaded.regs.edx, 0x100E);
+    host_expect_u32("SI the IP", loaded.regs.esi, 0x0100);
+    host_expect_u32("DI the SP", loaded.regs.edi, 0xFFFE);
+    host_expect_u32("BP 0912h", loaded.regs.ebp, 0x0912);
+    host_expect_u32("DOS's version at PSP:40h", word_at(0x100E, 0x40), 0x0A07);
+    host_expect("the program's name in its arena header",
+                memcmp(&fake.memory[0x100D0 + 8], "Q101DOSV", 8) == 0);
 }
 
 static void test_com_too_big(void)

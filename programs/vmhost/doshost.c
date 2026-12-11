@@ -55,6 +55,8 @@
 #define PATH_SIZE 260
 #define NAME_SIZE 64
 #define FINISHED "Finished - "
+/* What a DOS program's environment may hold, as DOS limits it. */
+#define ENVIRONMENT_SIZE 0x8000
 
 /* What 0xF029 answers: the program's kind, its file's address and its size. */
 typedef struct
@@ -85,6 +87,7 @@ static char path[PATH_SIZE];
 static char short_path[PATH_SIZE];
 static char name[NAME_SIZE];
 static char title[sizeof(FINISHED) + NAME_SIZE];
+static char environment[ENVIRONMENT_SIZE];
 static uint8_t finished_code;
 
 void mainCRTStartup(void);
@@ -165,6 +168,78 @@ static void program_path(void)
     }
 }
 
+static DWORD length_of(const char *text)
+{
+    DWORD length = 0;
+
+    while (text[length] != '\0') {
+        length++;
+    }
+
+    return length;
+}
+
+/* Whether @p string names CMDLINE, whatever its case, as environment names are compared. */
+static BOOL is_cmdline(const char *string)
+{
+    static const char name[] = "CMDLINE=";
+
+    for (DWORD at = 0; at < sizeof(name) - 1; at++) {
+        char c = string[at];
+
+        if ((c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c) != name[at]) {
+            return FALSE;
+        }
+    }
+
+    return TRUE;
+}
+
+/*
+ * The program's environment: its starter's, then CMDLINE= with the whole
+ * command line, as Windows 95 gave D1ENV (PROVISIONAL, one sample). One the
+ * starter already had gives way. Past DOS's limit it is the starter's as it
+ * is, which the load then refuses if it is too large itself.
+ */
+static const char *program_environment(void)
+{
+    static const char name[] = "CMDLINE=";
+    const char *given = GetEnvironmentStrings();
+    const char *line = GetCommandLineA();
+    DWORD at = 0;
+
+    for (const char *string = given; string != NULL && *string != '\0';
+         string += length_of(string) + 1) {
+        DWORD length = length_of(string) + 1;
+
+        if (is_cmdline(string)) {
+            continue;
+        }
+        if (at + length >= sizeof(environment)) {
+            return given;
+        }
+        for (DWORD i = 0; i < length; i++) {
+            environment[at++] = string[i];
+        }
+    }
+
+    DWORD length = length_of(line);
+
+    if (at + sizeof(name) - 1 + length + 2 > sizeof(environment)) {
+        return given;
+    }
+    for (DWORD i = 0; i < sizeof(name) - 1; i++) {
+        environment[at++] = name[i];
+    }
+    for (DWORD i = 0; i < length; i++) {
+        environment[at++] = line[i];
+    }
+    environment[at++] = '\0';
+    environment[at] = '\0';
+
+    return environment;
+}
+
 /* What ends a program a fault ended, with no handler of its own (PROVISIONAL: B8). */
 static DWORD exception_of(uint32_t vector)
 {
@@ -211,7 +286,7 @@ void mainCRTStartup(void)
     given.image_size = program.size;
     given.mz = mz;
     given.tail = tail;
-    given.environment = GetEnvironmentStrings();
+    given.environment = program_environment();
     given.path = short_path;
     if (!v86_start(&vm)) {
         ExitProcess(EXIT_NO_MEGABYTE);
