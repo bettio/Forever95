@@ -997,6 +997,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME D1TMR SOURCES d1tmr.c OUT_VARIABLE dos_d1tmr_program)
     forever95_build_dos_fixture(NAME D1VID SOURCES d1vid.c OUT_VARIABLE dos_d1vid_program)
     forever95_build_dos_fixture(NAME D1SCR SOURCES d1scr.c OUT_VARIABLE dos_d1scr_program)
+    forever95_build_dos_fixture(NAME KEYS SOURCES keys.c OUT_VARIABLE dos_keys_program)
 endif()
 
 # The 16-bit Windows test programs (ADR-274), built from their sources by Open
@@ -22146,6 +22147,46 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "APP: fault"
                 "USER_EXCEPTION:"
                 "PANIC:")
+
+        # ADR-309, D1RDK on Windows 95: keys written into a console before
+        # its DOS program starts are the program's, typed in as the BIOS's
+        # buffer has room; KEYS.EXE reads them through INT 16h 10h and 00h,
+        # its INT 9, 15h and 1Bh hooks counting.
+        file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_keys.txt"
+            CONTENT "dir DOS\nfile DOS\\KEYS.EXE ${dos_keys_program}\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+            @ONLY)
+        forever95_build_disk(
+            NAME dos_keys
+            MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_keys.txt"
+            FILES "${dos_keys_program}" "${FOREVER95_DOSHOST_PROGRAM}"
+            OUT_VARIABLE FOREVER95_DISK_DOS_KEYS)
+        forever95_build_pe_fixture(
+            NAME app_dos_keys
+            SOURCE app_dos_keys.c
+            DEF kernel32_dos_keys.def
+            PROFILE minimal
+            OUT_VARIABLE FOREVER95_APP_DOS_KEYS_FIXTURE)
+        forever95_add_qemu_test(
+            NAME k32.dos_keys
+            ALSO_CPU 486
+            APP "${FOREVER95_APP_DOS_KEYS_FIXTURE}"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_KEYS}"
+            LABELS "component;win32;process"
+            TIMEOUT 60
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/KEYS.txt"
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "LOADED: C:\\DOS\\KEYS.EXE"
+                "CHECK: dos_keys_ran PASS"
+                "CHECK: space_destroyed PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
     endif()
 
     # ADR-308: a console's raw keys, which a DOS host takes, kept apart from
@@ -22363,6 +22404,35 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "RUN: exited"
                 "APP_EXIT: 0"
                 "RUN: done")
+
+        # ADR-309: the same fourteen keys typed into KEYS.EXE's own window,
+        # through CONSOLE.EXE's raw keys, read as k32.dos_keys reads them. Its
+        # window stays "Finished" once it ends (gui.dos_finished holds that),
+        # so the run ends at its last line, which the harness leaves out.
+        if(FOREVER95_CAN_BUILD_NE_FIXTURES)
+            set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+                "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/KEYS.txt")
+            file(READ "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/KEYS.txt" keys_lines)
+            string(REPLACE "=KEYS:END|verdict=0\n" "" keys_lines "${keys_lines}")
+            file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/dos/KEYS_LIVE.txt" "${keys_lines}")
+            forever95_add_runtime_test(
+                NAME runtime.dos_keys
+                APP "${dos_keys_program}"
+                LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+                CONSOLE_VIEW
+                INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/dos_keys.script"
+                INPUT_READY "KEYS:ready"
+                STDOUT_EXACT "${CMAKE_CURRENT_BINARY_DIR}/dos/KEYS_LIVE.txt"
+                STDOUT_UNTIL "KEYS:END"
+                LABELS "runtime;gui;input"
+                TIMEOUT 60
+                EXPECT
+                    "RUN: waiting for input"
+                REJECT
+                    "DLL_STUB:"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+        endif()
     endif()
 
     # ADR-269: with no DOS host, the same boot is no program, as before.

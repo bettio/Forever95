@@ -26,6 +26,8 @@
  */
 #include "machine.h"
 
+#include "keyboard.h"
+
 #include <stddef.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -34,6 +36,7 @@
 
 #define OFFSET_MASK 0xFFFFU
 #define VECTOR_TIMER 0x08U
+#define VECTOR_KEYBOARD 0x09U
 #define VECTOR_USER_TICK 0x1CU
 
 #define DATA_SEGMENT 0x0040U
@@ -54,18 +57,33 @@
 
 /* The ROM's services: HLT, then one of these. */
 #define SERVICE_TICK 0x01U
+#define SERVICE_KEY 0x02U
 
 /*
  * 0200 INT 08h: push ax; hlt, SERVICE_TICK; int 1Ch; mov al, 20h; out 20h, al;
  *      pop ax; iret
  * 020B INT 1Ch: iret
+ * 020C INT 09h: push ax; in al, 60h; mov ah, 4Fh; stc; int 15h; jnc 021E;
+ *      hlt, SERVICE_KEY; test ah, ah; jz 021E; int 1Bh;
+ * 021E cli; mov al, 20h; out 20h, al; pop ax; iret
+ *
+ * INT 09h is an AT BIOS's: the byte port 60h gives goes to INT 15h's
+ * keyboard intercept with the carry set, and only a carry still set leaves
+ * it to the BIOS (D1KEY), which answers AH 1 for Ctrl+Break.
  */
+/* clang-format off */
 static const uint8_t rom[] = {
-    0x50, 0xF4, SERVICE_TICK, 0xCD, 0x1C, 0xB0, 0x20, 0xE6, 0x20, 0x58, 0xCF, 0xCF,
+    0x50, 0xF4, SERVICE_TICK, 0xCD, 0x1C, 0xB0, 0x20, 0xE6, 0x20, 0x58, 0xCF,
+    0xCF,
+    0x50, 0xE4, 0x60, 0xB4, 0x4F, 0xF9, 0xCD, 0x15, 0x73, 0x08,
+    0xF4, SERVICE_KEY, 0x84, 0xE4, 0x74, 0x02, 0xCD, 0x1B,
+    0xFA, 0xB0, 0x20, 0xE6, 0x20, 0x58, 0xCF,
 };
+/* clang-format on */
 
 #define ROM_TIMER 0x0200U
 #define ROM_USER_TICK 0x020BU
+#define ROM_KEYBOARD 0x020CU
 
 /* One VM a process, and so one machine. */
 static Machine *the_machine;
@@ -130,6 +148,9 @@ static cpu_next_t settle(Vm *vm, GuestRegs *regs, cpu_next_t next)
         machine->clock.flush(machine->clock.context);
         machine->flushed = now;
     }
+    if (machine->clock.keys != NULL) {
+        machine->clock.keys(machine->clock.context, now);
+    }
     pc_advance(&machine->pc, now);
     (void) pc_deliver(&machine->pc, vm, regs);
     vm->until = pc_deadline(&machine->pc, now);
@@ -154,6 +175,10 @@ static void rom_call(Machine *machine, Vm *vm, GuestRegs *regs)
     regs->eip = (at + 1U) & OFFSET_MASK;
     if (service == SERVICE_TICK) {
         (void) tick_data_area(machine, vm);
+    } else if (service == SERVICE_KEY) {
+        bool broke = keyboard_byte(vm, (uint8_t) (regs->eax & 0xFFU));
+
+        regs->eax = (regs->eax & 0xFFFF00FFU) | (broke ? 0x0100U : 0U);
     }
 }
 
@@ -170,7 +195,40 @@ static void idle(Machine *machine)
             machine->flushed = now;
         }
         machine->clock.wait(machine->clock.context, pc_deadline(&machine->pc, now));
+        now = now_of(machine);
+        if (machine->clock.keys != NULL) {
+            machine->clock.keys(machine->clock.context, now);
+        }
+        pc_advance(&machine->pc, now);
     }
+}
+
+bool machine_key(Machine *machine, uint8_t scan, bool extended, bool down)
+{
+    return pc_key(&machine->pc, scan, extended, down);
+}
+
+bool machine_key_pause(Machine *machine)
+{
+    return pc_key_pause(&machine->pc);
+}
+
+bool machine_key_break(Machine *machine)
+{
+    return pc_key_break(&machine->pc);
+}
+
+bool machine_keys_ready(Machine *machine, Vm *vm)
+{
+    return pc_keyboard_idle(&machine->pc) && keyboard_room(vm);
+}
+
+void machine_wait_key(Machine *machine, Vm *vm, GuestRegs *regs, bool via_stub)
+{
+    (void) vm;
+    regs->eip = (regs->eip - (via_stub ? 1U : 2U)) & OFFSET_MASK;
+    idle(machine);
+    regs->eflags |= CPU_FLAG_INTERRUPT;
 }
 
 static cpu_next_t on_interrupt(Vm *vm, uint8_t vector, GuestRegs *regs)
@@ -268,6 +326,7 @@ bool machine_start(Machine *machine, Vm *vm, GuestRegs *regs, const MachineClock
 
     if (!cpu_write(vm, MACHINE_ROM_SEGMENT, MACHINE_ROM_START, rom, sizeof(rom)) ||
         !set_vector(vm, VECTOR_TIMER, ROM_TIMER) || !set_vector(vm, VECTOR_USER_TICK, ROM_USER_TICK) ||
+        !set_vector(vm, VECTOR_KEYBOARD, ROM_KEYBOARD) ||
         !write_ticks(vm, ticks_since_midnight % TICKS_A_DAY)) {
         return false;
     }

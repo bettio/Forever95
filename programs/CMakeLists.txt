@@ -54,7 +54,7 @@ forever95_build_program(
     DIRECTORY vmhost
     CONSOLE
     SOURCES doshost.c dos_os.c v86.c cpu.c command.c load.c services.c dos_files.c dos_dirs.c
-            dos_memory.c pc.c machine.c bios.c video.c screen.c
+            dos_memory.c pc.c machine.c bios.c video.c screen.c keyboard.c
     IMPORTS kernel32.def
     HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/cpu.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/command.h"
@@ -67,6 +67,7 @@ forever95_build_program(
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/dos_os.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/v86.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/screen.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/keyboard.h"
     OUT_VARIABLE doshost_program)
 set(FOREVER95_DOSHOST_PROGRAM "${doshost_program}" PARENT_SCOPE)
 

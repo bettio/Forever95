@@ -2816,6 +2816,9 @@
 #define APP_DOS_SCREEN_SIZE 0x0040
 #define APP_DOS_SCREEN_AT_CURSOR 0x0080
 
+/* k32.dos_keys: keys written into a console before its DOS program starts (ADR-309). */
+#define APP_DOS_KEYS_RAN 0x0001
+
 /* k32.console_raw: a console's raw keys, apart from its input (ADR-308). */
 #define APP_CONSOLE_RAW_NOT_INPUT 0x0001
 #define APP_CONSOLE_RAW_TAKEN 0x0002

@@ -40,6 +40,8 @@ typedef struct
     void *context;
     /* Show what the guest drew, when it idles and at most once a tick otherwise; may be NULL. */
     void (*flush)(void *context);
+    /* Give the keyboard what was typed, at every step and after an idle wait; may be NULL. */
+    void (*keys)(void *context, uint32_t now);
 } MachineClock;
 
 typedef struct
@@ -72,6 +74,31 @@ bool machine_port_in(Machine *machine, uint16_t port, uint8_t *value_out);
 
 /** @brief A port of the PC's, as DosOs port_out takes it: false for one it has none of */
 bool machine_port_out(Machine *machine, uint16_t port, uint8_t value);
+
+/**
+ * @brief A key's press or release, in scan code set 1, into the keyboard controller
+ *
+ * @return false when its bytes do not fit, and nothing was queued
+ */
+bool machine_key(Machine *machine, uint8_t scan, bool extended, bool down);
+
+/** @brief Pause and Ctrl+Break, which a keyboard sends whole at their press */
+bool machine_key_pause(Machine *machine);
+bool machine_key_break(Machine *machine);
+
+/**
+ * @brief Whether a key typed ahead may go in now: the controller holds no byte
+ *        and the BIOS's buffer has room for one more key
+ */
+bool machine_keys_ready(Machine *machine, Vm *vm);
+
+/**
+ * @brief INT 16h found no key: the call is made again once the guest has waited
+ *        for one, its IP back on the INT (2) or on its stub's HLT (1), and its
+ *        interrupts on, as the BIOS's own wait has them, so the key's INT 9 runs
+ *        first
+ */
+void machine_wait_key(Machine *machine, Vm *vm, GuestRegs *regs, bool via_stub);
 
 /**
  * @brief INT 1Ah: the data area's tick count, and the clock in BCD from @p time

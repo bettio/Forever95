@@ -36,6 +36,7 @@
 #include "dos.h"
 #include "dos_memory.h"
 #include "dos_os.h"
+#include "keyboard.h"
 #include "machine.h"
 #include "screen.h"
 #include "video.h"
@@ -44,6 +45,14 @@
 #define SYSCALL_FOREIGN_PROGRAM 0xF029UL
 #define SYSCALL_CONSOLE_ORIGIN 0xF02CUL
 #define SYSCALL_CONSOLE_MIRROR 0xF030UL
+#define SYSCALL_CONSOLE_RAW 0xF02EUL
+#define SYSCALL_CONSOLE_RAW_READ 0xF031UL
+#define VK_CANCEL 0x03U
+#define VK_PAUSE 0x13U
+/* How often the console's raw keys are asked for while the program computes, in milliseconds. */
+#define RAW_POLL 10U
+/* The records the console held before the program started, kept to type them in. */
+#define TYPED_AHEAD 128U
 #define STDERR_HANDLE 2U
 /* GetFileSize's answer for a handle with no size. */
 #define INVALID_FILE_SIZE 0xFFFFFFFFUL
@@ -110,6 +119,22 @@ typedef struct
 static Vm vm;
 static Dos dos;
 static DosHost host;
+
+/*
+ * The keys (ADR-309). The console's raw keys are the program's from its
+ * start; what the console held before it started is typed in after, a key at
+ * a time as the BIOS's buffer has room, as Windows 95 gave D1RDK the records
+ * written before its start and none written after. The typing starts when the
+ * program first asks the BIOS for a key, so that hooks it sets up first see
+ * every byte (PROVISIONAL: D1RDK read two such keys but hooked no INT 9).
+ */
+static HANDLE keyboard_input = INVALID_HANDLE_VALUE;
+static BOOL keys_raw;
+static BOOL typing;
+static DWORD raw_polled;
+static INPUT_RECORD typed[TYPED_AHEAD];
+static DWORD typed_count;
+static DWORD typed_next;
 /* dos_os's table, with DOSHOST's own calls answered before DOS's. */
 static DosOs host_os;
 static char tail[COMMAND_TAIL_MAX + 1];
@@ -159,6 +184,26 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
         break;
     case 0x10:
         answered = video_call(&own->video, guest, regs);
+        break;
+    case 0x16:
+        typing = TRUE;
+        switch (keyboard_call(guest, regs)) {
+        case KeyboardWait:
+            machine_wait_key(&own->machine, guest, regs, regs->cs == dos.stub_segment);
+            answered = true;
+            break;
+        case KeyboardAnswered:
+            answered = true;
+            break;
+        case KeyboardNotOurs:
+        default:
+            answered = false;
+            break;
+        }
+        break;
+    /* Ctrl+Break's INT 1Bh: DOS's handler marks nothing yet (PROVISIONAL: DOS's ^C, a later commit). */
+    case 0x1B:
+        answered = true;
         break;
     default:
         answered = bios_call(guest, vector, regs);
@@ -312,7 +357,76 @@ static void clock_flush(void *context)
     screen_flush(&host.screen, &vm, &host.video);
 }
 
-static const MachineClock machine_clock = {clock_now, clock_wait, NULL, clock_flush};
+static unsigned long raw_call(unsigned long id, unsigned long ecx, unsigned long edx)
+{
+    __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(ecx), "+d"(edx) : : "memory", "cc");
+
+    return id;
+}
+
+/* The console's keys raw, or given back; the console's own records taken as keys typed ahead. */
+static void keys_take(BOOL take)
+{
+    DWORD waiting = 0;
+
+    if (keyboard_input == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    if (!take) {
+        if (keys_raw) {
+            (void) raw_call(SYSCALL_CONSOLE_RAW, (unsigned long) keyboard_input, 0);
+            keys_raw = FALSE;
+        }
+        return;
+    }
+    keys_raw = raw_call(SYSCALL_CONSOLE_RAW, (unsigned long) keyboard_input, 1) != 0;
+    if (GetNumberOfConsoleInputEvents(keyboard_input, &waiting) && waiting != 0 &&
+        !ReadConsoleInputA(keyboard_input, typed, waiting < TYPED_AHEAD ? waiting : TYPED_AHEAD,
+                           &typed_count)) {
+        typed_count = 0;
+    }
+}
+
+/* A record's key into the keyboard: a press or release, or Pause and Ctrl+Break whole. */
+static void give_key(const INPUT_RECORD *record)
+{
+    const KEY_EVENT_RECORD *key = &record->Event.KeyEvent;
+
+    if (record->EventType != KEY_EVENT) {
+        return;
+    }
+    if (key->wVirtualKeyCode == VK_PAUSE || key->wVirtualKeyCode == VK_CANCEL) {
+        if (key->bKeyDown) {
+            (void) (key->wVirtualKeyCode == VK_PAUSE ? machine_key_pause(&host.machine)
+                                                     : machine_key_break(&host.machine));
+        }
+        return;
+    }
+    (void) machine_key(&host.machine, (uint8_t) key->wVirtualScanCode,
+                       (key->dwControlKeyState & ENHANCED_KEY) != 0, key->bKeyDown != FALSE);
+}
+
+static void clock_keys(void *context, uint32_t now)
+{
+    INPUT_RECORD got[8];
+
+    (void) context;
+    if (keys_raw && now - raw_polled >= RAW_POLL) {
+        unsigned long block[3] = {(unsigned long) keyboard_input, (unsigned long) got,
+                                  sizeof(got) / sizeof(got[0])};
+        unsigned long count = raw_call(SYSCALL_CONSOLE_RAW_READ, (unsigned long) block, 0);
+
+        raw_polled = now;
+        for (unsigned long at = 0; at < count; at++) {
+            give_key(&got[at]);
+        }
+    }
+    if (typing && typed_next < typed_count && machine_keys_ready(&host.machine, &vm)) {
+        give_key(&typed[typed_next++]);
+    }
+}
+
+static const MachineClock machine_clock = {clock_now, clock_wait, NULL, clock_flush, clock_keys};
 
 /* The data area's ticks for the time of day now. */
 static uint32_t ticks_now(void)
@@ -544,6 +658,9 @@ void mainCRTStartup(void)
         ExitProcess(EXIT_NO_MEGABYTE);
     }
     screen_start(&host.screen, &vm, console, (origin & ORIGIN_KIND) != ORIGIN_OWN);
+    keyboard_input = CreateFileA("CONIN$", GENERIC_READ | GENERIC_WRITE,
+                                 FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
+    keys_take(TRUE);
     if (!video_start(&host.video, &vm) ||
         !machine_start(&host.machine, &vm, &loaded.regs, &machine_clock, ticks_now())) {
         ExitProcess(EXIT_NO_MEGABYTE);
@@ -551,6 +668,7 @@ void mainCRTStartup(void)
 
     BOOL ran = cpu_run(&vm, &loaded.regs);
 
+    keys_take(FALSE);
     screen_end(&host.screen, &vm, &host.video);
     if (!ran) {
         ExitProcess(EXIT_NOT_RUN);

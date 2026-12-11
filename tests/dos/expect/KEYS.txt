@@ -1,0 +1,17 @@
+=KEYS:ready
+=KEYS:enhanced|ax=1E61
+=KEYS:enhanced|ax=1E41
+=KEYS:enhanced|ax=1E01
+=KEYS:enhanced|ax=1E00
+=KEYS:enhanced|ax=3B00
+=KEYS:enhanced|ax=8600
+=KEYS:enhanced|ax=48E0
+=KEYS:enhanced|ax=4C00
+=KEYS:enhanced|ax=73E0
+=KEYS:enhanced|ax=E00D
+=KEYS:enhanced|ax=011B
+=KEYS:old|ax=4800
+=KEYS:old|ax=1C0D
+=KEYS:old|ax=011B
+=KEYS:hooks|int9_is_int15=1|every_byte=1|int1b=0|flags=00
+=KEYS:END|verdict=0

@@ -1,0 +1,17 @@
+# ADR-309: KEYS.EXE's fourteen keys typed into its DOS window: a, Shift+a,
+# Ctrl+a, Alt+a, F1, F12, Up, keypad 5, Ctrl+Left, the grey Enter, Esc; then
+# Up, the grey Enter and Esc again, once KEYS.EXE says its hooks are in.
+tap a
+tap shift a
+tap ctrl a
+tap alt a
+tap f1
+tap f12
+tap up
+tap kp_5
+tap ctrl left
+tap kp_enter
+tap esc
+tap up
+tap kp_enter
+tap esc

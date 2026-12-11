@@ -22,6 +22,8 @@ SetConsoleWindowInfo@12
 SetConsoleCursorInfo@8
 SetConsoleCursorPosition@8
 ScrollConsoleScreenBufferA@20
+ReadConsoleInputA@16
+GetNumberOfConsoleInputEvents@8
 lstrcpyA@8
 lstrcatA@8
 GetStartupInfoA@4
