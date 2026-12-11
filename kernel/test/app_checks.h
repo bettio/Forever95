@@ -2802,6 +2802,9 @@
 #define APP_DOS_PARENT_MZ 0x0002
 #define APP_DOS_PARENT_TITLE 0x0004
 #define APP_DOS_PARENT_STACK_BALANCE 0x0008
+#define APP_DOS_PARENT_HIGH_CODES 0x0010
+#define APP_DOS_PARENT_MZ_NAMED_COM 0x0020
+#define APP_DOS_PARENT_COM_NAMED_EXE 0x0040
 
 /* k32.dos_screen_parent: a DOS program's screen in a console program's console (ADR-306). */
 #define APP_DOS_SCREEN_RAN 0x0001

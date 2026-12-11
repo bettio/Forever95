@@ -4334,6 +4334,9 @@ static void run_dos_console_parent_suite(const SuiteContext *context)
     static const AppCheck checks[] = {
         {"dos_parent_com", APP_DOS_PARENT_COM},
         {"dos_parent_mz", APP_DOS_PARENT_MZ},
+        {"dos_parent_high_codes", APP_DOS_PARENT_HIGH_CODES},
+        {"dos_parent_mz_named_com", APP_DOS_PARENT_MZ_NAMED_COM},
+        {"dos_parent_com_named_exe", APP_DOS_PARENT_COM_NAMED_EXE},
         {"dos_parent_title", APP_DOS_PARENT_TITLE},
         {"dos_parent_stack_balance", APP_DOS_PARENT_STACK_BALANCE},
     };
