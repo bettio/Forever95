@@ -20103,6 +20103,57 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:"
             "PANIC:")
 
+    # ADR-290: our VERSION.DLL's VerFindFileA over a disk with a program
+    # running from it, as W2's Q102VER measured Windows 95's, and the
+    # languages' names VerLanguageNameA gives.
+    forever95_build_pe_fixture(
+        NAME app_version_find
+        SOURCE app_version_find.c
+        DEF kernel32_version_find.def
+        LIBRARIES version_version_find.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_VERSION_FIND_FIXTURE)
+
+    set(version_find_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/version_find.txt")
+    file(WRITE "${version_find_manifest}"
+         "dir APP\n"
+         "dir RUN\n"
+         "file RUN\\KID.EXE ${kid}\n"
+         "dir WINDOWS\n"
+         "file WINDOWS\\VERFIND.INI ${CMAKE_CURRENT_SOURCE_DIR}/disks/programs_text.txt\n"
+         "dir WINDOWS\\SYSTEM\n"
+         "file WINDOWS\\SYSTEM\\VERSION.DLL ${FOREVER95_VERSION_LIBRARY}\n")
+    forever95_build_disk(
+        NAME version_find
+        MANIFEST "${version_find_manifest}"
+        FILES "${kid}" "${CMAKE_CURRENT_SOURCE_DIR}/disks/programs_text.txt"
+              "${FOREVER95_VERSION_LIBRARY}"
+        OUT_VARIABLE FOREVER95_DISK_VERSION_FIND)
+
+    forever95_add_qemu_test(
+        NAME dll.version_find
+        APP "${FOREVER95_APP_VERSION_FIND_FIXTURE}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_VERSION_FIND}" "${FOREVER95_VERSION_LIBRARY}"
+        LABELS "component;dll;win32"
+        EXPECT
+            "COMPONENT: fat ready"
+            "CHECK: volume_offered PASS"
+            "CHECK: version_find_places PASS"
+            "CHECK: version_find_small PASS"
+            "CHECK: version_find_in_use PASS"
+            "CHECK: version_find_names PASS"
+            "CHECK: version_find_install PASS"
+            "DLL_STUB: VERSION!VerInstallFileA"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "APP: fault"
+            "PANIC:")
+
     # ADR-269: LoadLibraryA of a 16-bit module answers as Windows 95's does
     # (W1 Q101CH32), an NE library or program 31 and an NE library as data 11,
     # from C: and from the boot's modules alike; a DOS program stays 193.

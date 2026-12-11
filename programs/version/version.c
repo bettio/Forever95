@@ -538,6 +538,291 @@ BOOL WINAPI VerQueryValueA(const void *pBlock, const char *lpSubBlock, void **lp
 }
 
 /*
+ * The names VerLanguageNameA gives, as Windows 95 gives them: one string each,
+ * its number the language's.
+ */
+typedef struct
+{
+    WORD language;
+    const char *name;
+} LanguageName;
+
+/* clang-format off: one language to a line, in the order of their numbers. */
+static const LanguageName language_names[] = {
+    {0x0000, "Language Neutral"},
+    {0x0400, "Process Default Language"},
+    {0x0401, "Arabic (Saudi Arabia)"},
+    {0x0402, "Bulgarian"},
+    {0x0403, "Catalan"},
+    {0x0404, "Chinese (Taiwan)"},
+    {0x0405, "Czech"},
+    {0x0406, "Danish"},
+    {0x0407, "German (Standard)"},
+    {0x0408, "Greek"},
+    {0x0409, "English (United States)"},
+    {0x040A, "Spanish (Traditional Sort)"},
+    {0x040B, "Finnish"},
+    {0x040C, "French (Standard)"},
+    {0x040D, "Hebrew"},
+    {0x040E, "Hungarian"},
+    {0x040F, "Icelandic"},
+    {0x0410, "Italian (Standard)"},
+    {0x0411, "Japanese"},
+    {0x0412, "Korean"},
+    {0x0413, "Dutch (Standard)"},
+    {0x0414, "Norwegian (Bokmal)"},
+    {0x0415, "Polish"},
+    {0x0416, "Portuguese (Brazilian)"},
+    {0x0418, "Romanian"},
+    {0x0419, "Russian"},
+    {0x041A, "Croatian"},
+    {0x041B, "Slovak"},
+    {0x041C, "Albanian"},
+    {0x041D, "Swedish"},
+    {0x041E, "Thai"},
+    {0x041F, "Turkish"},
+    {0x0421, "Indonesian"},
+    {0x0422, "Ukrainian"},
+    {0x0423, "Belarusian"},
+    {0x0424, "Slovene"},
+    {0x0425, "Estonian"},
+    {0x0426, "Latvian"},
+    {0x0427, "Lithuanian"},
+    {0x0429, "Farsi"},
+    {0x042D, "Basque"},
+    {0x0436, "Afrikaans"},
+    {0x0438, "Faeroese"},
+    {0x0801, "Arabic (Iraq)"},
+    {0x0804, "Chinese (PRC)"},
+    {0x0807, "German (Swiss)"},
+    {0x0809, "English (British)"},
+    {0x080A, "Spanish (Mexican)"},
+    {0x080C, "French (Belgian)"},
+    {0x0810, "Italian (Swiss)"},
+    {0x0812, "Korean (JoHab)"},
+    {0x0813, "Dutch (Belgian)"},
+    {0x0814, "Norwegian (Nynorsk)"},
+    {0x0816, "Portuguese (Standard)"},
+    {0x081A, "Serbian"},
+    {0x081D, "Swedish (Finland)"},
+    {0x0C01, "Arabic (Egypt)"},
+    {0x0C04, "Chinese (Hong Kong)"},
+    {0x0C07, "German (Austrian)"},
+    {0x0C09, "English (Australian)"},
+    {0x0C0A, "Spanish (Modern Sort)"},
+    {0x0C0C, "French (Canadian)"},
+    {0x0C1A, "Serbian"},
+    {0x1001, "Arabic (Libya)"},
+    {0x1004, "Chinese (Singapore)"},
+    {0x1007, "German (Luxembourg)"},
+    {0x1009, "English (Canadian)"},
+    {0x100A, "Spanish (Guatemala)"},
+    {0x100C, "French (Swiss)"},
+    {0x1401, "Arabic (Algeria)"},
+    {0x1407, "German (Liechtenstein)"},
+    {0x1409, "English (New Zealand)"},
+    {0x140A, "Spanish (Costa Rica)"},
+    {0x140C, "French (Luxembourg)"},
+    {0x1801, "Arabic (Morocco)"},
+    {0x1809, "English (Ireland)"},
+    {0x180A, "Spanish (Panama)"},
+    {0x1C01, "Arabic (Tunisia)"},
+    {0x1C09, "English (South Africa)"},
+    {0x1C0A, "Spanish (Dominican Republic)"},
+    {0x2001, "Arabic (Oman)"},
+    {0x2009, "English (Jamaica)"},
+    {0x200A, "Spanish (Venezuela)"},
+    {0x2401, "Arabic (Yemen)"},
+    {0x2409, "English (Caribbean)"},
+    {0x240A, "Spanish (Colombia)"},
+    {0x2801, "Arabic (Syria)"},
+    {0x2809, "English (Belize)"},
+    {0x280A, "Spanish (Peru)"},
+    {0x2C01, "Arabic (Jordan)"},
+    {0x2C09, "English (Trinidad)"},
+    {0x2C0A, "Spanish (Argentina)"},
+    {0x3001, "Arabic (Lebanon)"},
+    {0x300A, "Spanish (Ecuador)"},
+    {0x3401, "Arabic (Kuwait)"},
+    {0x340A, "Spanish (Chile)"},
+    {0x3801, "Arabic (U.A.E.)"},
+    {0x380A, "Spanish (Uruguay)"},
+    {0x3C01, "Arabic (Bahrain)"},
+    {0x3C0A, "Spanish (Paraguay)"},
+    {0x4001, "Arabic (Qatar)"},
+    {0x400A, "Spanish (Bolivia)"},
+    {0x440A, "Spanish (El Salvador)"},
+    {0x480A, "Spanish (Honduras)"},
+    {0x4C0A, "Spanish (Nicaragua)"},
+    {0x500A, "Spanish (Puerto Rico)"},
+};
+/* clang-format on */
+
+/*
+ * The language's name, cut to fit @p nSize with its NUL; the answer is the
+ * whole name's length all the same (W2: "Italian" in 8 bytes, 18). A
+ * language VER.DLL has no name for answers 0 and an empty name
+ * (PROVISIONAL).
+ */
+DWORD WINAPI VerLanguageNameA(DWORD wLang, char *szLang, DWORD nSize)
+{
+    const char *name = "";
+    DWORD length = 0;
+
+    for (DWORD index = 0; index < sizeof(language_names) / sizeof(language_names[0]); index++) {
+        if (language_names[index].language == (WORD) wLang) {
+            name = language_names[index].name;
+            break;
+        }
+    }
+    while (name[length] != '\0') {
+        length++;
+    }
+    if (szLang != 0 && nSize != 0) {
+        DWORD copied = length < nSize - 1U ? length : nSize - 1U;
+
+        for (DWORD index = 0; index < copied; index++) {
+            szLang[index] = name[index];
+        }
+        szLang[copied] = '\0';
+    }
+
+    return length;
+}
+
+#define VFF_CURNEDEST 0x0001U
+#define VFF_FILEINUSE 0x0002U
+#define VFF_BUFFTOOSMALL 0x0004U
+#define VFFF_ISSHAREDFILE 0x0001U
+#define ERROR_SHARING_VIOLATION 32
+
+static DWORD text_length(const char *text)
+{
+    DWORD length = 0;
+
+    while (text[length] != '\0') {
+        length++;
+    }
+
+    return length;
+}
+
+/* @p directory and @p name joined by one backslash; FALSE when it would not fit. */
+static BOOL joined(const char *directory, const char *name, char *out, DWORD room)
+{
+    DWORD at = 0;
+
+    for (DWORD index = 0; directory[index] != '\0'; index++) {
+        if (at + 2U >= room) {
+            return FALSE;
+        }
+        out[at++] = directory[index];
+    }
+    if (at != 0 && out[at - 1U] != '\\') {
+        out[at++] = '\\';
+    }
+    for (DWORD index = 0; name[index] != '\0'; index++) {
+        if (at + 1U >= room) {
+            return FALSE;
+        }
+        out[at++] = name[index];
+    }
+    out[at] = '\0';
+
+    return TRUE;
+}
+
+static BOOL exists_in(const char *directory, const char *name, char *path, DWORD room)
+{
+    return directory[0] != '\0' && joined(directory, name, path, room) &&
+           GetFileAttributesA(path) != 0xFFFFFFFFUL;
+}
+
+/* Two directories the same, ASCII letters matched without case. */
+static BOOL same_directory(const char *one, const char *other)
+{
+    for (;; one++, other++) {
+        char a = *one >= 'a' && *one <= 'z' ? (char) (*one - 'a' + 'A') : *one;
+        char b = *other >= 'a' && *other <= 'z' ? (char) (*other - 'a' + 'A') : *other;
+
+        if (a != b) {
+            return FALSE;
+        }
+        if (a == '\0') {
+            return TRUE;
+        }
+    }
+}
+
+/*
+ * Where @p szFileName is now (W2's Q102VER): the application's directory,
+ * then the Windows directory, then the system one (PROVISIONAL order), or
+ * "" when it is nowhere; where it should go: the application's directory,
+ * or the system one for a shared file. VFF_CURNEDEST when the two differ,
+ * an empty current one included; VFF_FILEINUSE when the file found cannot be
+ * opened for writing with no sharing, a running program's; VFF_BUFFTOOSMALL
+ * alone when either buffer is short, both left untouched and both lengths,
+ * which count the NUL, set to what is needed.
+ */
+DWORD WINAPI VerFindFileA(DWORD uFlags, const char *szFileName, const char *szWinDir,
+                          const char *szAppDir, char *szCurDir, UINT *lpuCurDirLen,
+                          char *szDestDir, UINT *lpuDestDirLen)
+{
+    char windows[MAX_PATH];
+    char system[MAX_PATH];
+    char path[MAX_PATH];
+    const char *current = "";
+    const char *destination;
+    const char *application = szAppDir != 0 ? szAppDir : "";
+    DWORD answer = 0;
+
+    if (szWinDir != 0 && szWinDir[0] != '\0') {
+        (void) lstrcpyA(windows, szWinDir);
+    } else if (GetWindowsDirectoryA(windows, sizeof(windows)) == 0) {
+        windows[0] = '\0';
+    }
+    if (GetSystemDirectoryA(system, sizeof(system)) == 0) {
+        system[0] = '\0';
+    }
+    if (exists_in(application, szFileName, path, sizeof(path))) {
+        current = application;
+    } else if (exists_in(windows, szFileName, path, sizeof(path))) {
+        current = windows;
+    } else if (exists_in(system, szFileName, path, sizeof(path))) {
+        current = system;
+    }
+    destination = (uFlags & VFFF_ISSHAREDFILE) != 0 ? system : application;
+
+    DWORD current_length = text_length(current) + 1U;
+    DWORD destination_length = text_length(destination) + 1U;
+
+    if (*lpuCurDirLen < current_length || *lpuDestDirLen < destination_length) {
+        *lpuCurDirLen = current_length;
+        *lpuDestDirLen = destination_length;
+        return VFF_BUFFTOOSMALL;
+    }
+    (void) lstrcpyA(szCurDir, current);
+    (void) lstrcpyA(szDestDir, destination);
+    *lpuCurDirLen = current_length;
+    *lpuDestDirLen = destination_length;
+    if (!same_directory(current, destination)) {
+        answer |= VFF_CURNEDEST;
+    }
+    if (current[0] != '\0') {
+        HANDLE file = CreateFileA(path, GENERIC_WRITE, 0, 0, OPEN_EXISTING,
+                                  FILE_ATTRIBUTE_NORMAL, 0);
+
+        if (file != INVALID_HANDLE_VALUE) {
+            (void) CloseHandle(file);
+        } else if (GetLastError() == ERROR_SHARING_VIOLATION) {
+            answer |= VFF_FILEINUSE;
+        }
+    }
+
+    return answer;
+}
+
+/*
  * Windows 95's VERSION.DLL exports its W calls only as failing stubs: 0, and
  * ERROR_CALL_NOT_IMPLEMENTED.
  */

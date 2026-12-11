@@ -4,8 +4,11 @@ GetFileVersionInfoA@16 @1
 GetFileVersionInfoSizeA@8 @2
 GetFileVersionInfoSizeW@8 @3
 GetFileVersionInfoW@16 @4
+VerFindFileA@32 @6
 VerFindFileW@32 @7
+VerInstallFileA@32 @8
 VerInstallFileW@32 @9
+VerLanguageNameA@12 @10
 VerLanguageNameW@12 @11
 VerQueryValueA@16 @12
 VerQueryValueW@16 @13

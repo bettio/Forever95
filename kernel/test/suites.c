@@ -143,6 +143,7 @@
 #define DLL_WINSPOOL_STUBS_SUITE "dll.winspool_stubs"
 #define DLL_VERSION_INFO_SUITE "dll.version_info"
 #define DLL_VERSION_W95_SUITE "dll.version_w95"
+#define DLL_VERSION_FIND_SUITE "dll.version_find"
 #define OLE_INIT_SUITE "ole.init"
 #define OLE_GUIDS_SUITE "ole.guids"
 #define OLE_WORDPAD_SUITE "ole.wordpad"
@@ -3894,6 +3895,21 @@ static void run_version_info_suite(const SuiteContext *context)
         {"version_errors", APP_VERSION_ERRORS},
         {"version_wide", APP_VERSION_WIDE},
         {"version_stack_balance", APP_VERSION_STACK_BALANCE},
+    };
+
+    run_volume_checks(context, version_checks, sizeof(version_checks) / sizeof(version_checks[0]),
+                      2, false);
+}
+
+/* ADR-290: VerFindFileA's places over a disk with a running program, and the languages' names. */
+static void run_version_find_suite(const SuiteContext *context)
+{
+    static const AppCheck version_checks[] = {
+        {"version_find_places", APP_VERSION_FIND_PLACES},
+        {"version_find_small", APP_VERSION_FIND_SMALL},
+        {"version_find_in_use", APP_VERSION_FIND_IN_USE},
+        {"version_find_names", APP_VERSION_FIND_NAMES},
+        {"version_find_install", APP_VERSION_FIND_INSTALL},
     };
 
     run_volume_checks(context, version_checks, sizeof(version_checks) / sizeof(version_checks[0]),
@@ -11989,6 +12005,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_version_info_suite(context);
     } else if (strcmp(name, DLL_VERSION_W95_SUITE) == 0) {
         run_version_w95_suite(context);
+    } else if (strcmp(name, DLL_VERSION_FIND_SUITE) == 0) {
+        run_version_find_suite(context);
     } else if (strcmp(name, OLE_INIT_SUITE) == 0) {
         run_ole_init_checks(context);
     } else if (strcmp(name, OLE_GUIDS_SUITE) == 0) {

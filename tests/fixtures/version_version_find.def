@@ -1,0 +1,5 @@
+LIBRARY VERSION.DLL
+EXPORTS
+VerFindFileA@32
+VerLanguageNameA@12
+VerInstallFileA@32

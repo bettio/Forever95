@@ -26,7 +26,7 @@ forever95_build_program(
     EXPORTS version.def
     IMAGE_BASE 0x7FE60000
     ENTRY _DllMain@12
-    SOURCES version.c
+    SOURCES version.c stubs.c
     IMPORTS kernel32.def
     OUT_VARIABLE version_library)
 set(FOREVER95_VERSION_LIBRARY "${version_library}" PARENT_SCOPE)

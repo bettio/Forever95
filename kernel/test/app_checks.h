@@ -226,6 +226,13 @@
 #define APP_VERSION_W95_HEADS 0x0002
 #define APP_VERSION_W95_PLACES 0x0004
 
+/* dll.version_find: VerFindFileA, VerLanguageNameA and VerInstallFileA's stub (acrobat-setup). */
+#define APP_VERSION_FIND_PLACES 0x0001
+#define APP_VERSION_FIND_SMALL 0x0002
+#define APP_VERSION_FIND_IN_USE 0x0004
+#define APP_VERSION_FIND_NAMES 0x0008
+#define APP_VERSION_FIND_INSTALL 0x0010
+
 /* ole.init, one bit per check the program of our OLE32.DLL's start makes (ADR-251). */
 #define APP_OLE_INIT_COUNTS 0x0001
 #define APP_OLE_INIT_THREAD 0x0002
