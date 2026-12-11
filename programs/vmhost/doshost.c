@@ -38,6 +38,8 @@
 #include "dos_os.h"
 #include "chario.h"
 #include "keyboard.h"
+#include "long_os.h"
+#include "longnames.h"
 #include "machine.h"
 #include "multiplex.h"
 #include "screen.h"
@@ -118,6 +120,7 @@ typedef struct
     stream_kind_t error_kind;
     DosChars chars;
     DosMultiplex multiplex;
+    DosLongNames long_names;
 } DosHost;
 
 /* Statics, so they start zeroed with no C runtime to zero them, and stay off the stack. */
@@ -240,7 +243,8 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
         return true;
     case 0x21:
         answered = dos_character_call(own, guest, regs) || multiplex_dos_call(guest, regs) ||
-                   dos_memory_call(guest, &own->memory, dos.psp, regs);
+                   dos_memory_call(guest, &own->memory, dos.psp, regs) ||
+                   long_names_call(&own->long_names, guest, &dos, regs);
         break;
     /*
      * No mouse's driver yet: every call comes back as it went in, as from the
@@ -770,6 +774,7 @@ void mainCRTStartup(void)
     }
     dos_start(&vm, &dos, &host_os, &host, loaded.psp);
     chars_start(&host.chars);
+    long_names_start(&host.long_names, &long_os, 0);
     if (!bios_start(&vm) || !multiplex_start(&host.multiplex, &vm, name)) {
         ExitProcess(EXIT_NO_MEGABYTE);
     }
@@ -784,6 +789,7 @@ void mainCRTStartup(void)
 
     BOOL ran = cpu_run(&vm, &loaded.regs);
 
+    long_names_end(&host.long_names);
     keys_take(FALSE);
     screen_end(&host.screen, &vm, &host.video);
     if (!ran) {

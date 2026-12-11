@@ -1,0 +1,361 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * What the long-name calls ask of the system, over KERNEL32 (ADR-314).
+ * Times go to DOS as local times, as FAT keeps them; D1LFN's FILETIMEs
+ * were those local times too.
+ */
+#include "long_os.h"
+
+#include "win32.h"
+
+/* A FILETIME's 100-nanosecond units in one hundredth of a second. */
+#define UNITS_PER_HUNDREDTH 100000U
+
+/* Win32's errors below 100h are DOS's own numbers. */
+static uint16_t last_error(void)
+{
+    DWORD error = GetLastError();
+
+    return error != 0 && error < 0x100U ? (uint16_t) error : DOS_ERROR_ACCESS_DENIED;
+}
+
+static void copy_text(char *to, uint32_t size, const char *from)
+{
+    uint32_t at = 0;
+
+    while (at + 1U < size && from[at] != '\0') {
+        to[at] = from[at];
+        at++;
+    }
+    to[at] = '\0';
+}
+
+static void found_of(const WIN32_FIND_DATAA *data, DosLongFound *found_out)
+{
+    const FILETIME *times[3] = {&data->ftCreationTime, &data->ftLastAccessTime,
+                                &data->ftLastWriteTime};
+
+    found_out->attributes = data->dwFileAttributes;
+    for (uint32_t which = 0; which < 3U; which++) {
+        FILETIME local = *times[which];
+        WORD date = 0;
+        WORD time = 0;
+
+        (void) FileTimeToLocalFileTime(times[which], &local);
+        (void) FileTimeToDosDateTime(&local, &date, &time);
+        found_out->file_times[which][0] = local.dwLowDateTime;
+        found_out->file_times[which][1] = local.dwHighDateTime;
+        found_out->dos_times[which] = ((uint32_t) date << 16) | time;
+    }
+    found_out->size = data->nFileSizeLow;
+    copy_text(found_out->name, sizeof(found_out->name), data->cFileName);
+    copy_text(found_out->short_name, sizeof(found_out->short_name), data->cAlternateFileName);
+}
+
+static bool find_first(void *context, const char *pattern, DosLongFound *found_out,
+                       uint32_t *search_out, uint16_t *error_out)
+{
+    WIN32_FIND_DATAA data;
+    HANDLE handle = FindFirstFileA(pattern, &data);
+
+    (void) context;
+    if (handle == INVALID_HANDLE_VALUE) {
+        *error_out = last_error();
+        return false;
+    }
+    found_of(&data, found_out);
+    *search_out = (uint32_t) handle;
+
+    return true;
+}
+
+static bool find_next(void *context, uint32_t search, DosLongFound *found_out, uint16_t *error_out)
+{
+    WIN32_FIND_DATAA data;
+
+    (void) context;
+    if (!FindNextFileA((HANDLE) search, &data)) {
+        *error_out = last_error();
+        return false;
+    }
+    found_of(&data, found_out);
+
+    return true;
+}
+
+static void find_close(void *context, uint32_t search)
+{
+    (void) context;
+    FindClose((HANDLE) search);
+}
+
+/* @p later's 100-nanosecond units past @p earlier, which is at most two seconds before it. */
+static uint32_t units_past(const FILETIME *later, const FILETIME *earlier)
+{
+    return later->dwLowDateTime - earlier->dwLowDateTime;
+}
+
+/* A local FILETIME as 7143h's stamp; a time never set reads as zeros. */
+static bool stamp_of(const FILETIME *time, DosStamp *stamp)
+{
+    FILETIME local;
+    FILETIME whole;
+    WORD date = 0;
+    WORD part = 0;
+
+    stamp->date = 0;
+    stamp->time = 0;
+    stamp->hundredths = 0;
+    if (time->dwLowDateTime == 0 && time->dwHighDateTime == 0) {
+        return true;
+    }
+    if (!FileTimeToLocalFileTime(time, &local) || !FileTimeToDosDateTime(&local, &date, &part) ||
+        !DosDateTimeToFileTime(date, part, &whole)) {
+        return false;
+    }
+    stamp->date = date;
+    stamp->time = part;
+    stamp->hundredths = (uint16_t) (units_past(&local, &whole) / UNITS_PER_HUNDREDTH);
+
+    return true;
+}
+
+/*
+ * One of a file's times read or written, as 7143h does it on the
+ * directory entry: a read opens nothing, and a write puts the last access
+ * back with it, since a close would date it today otherwise (ADR-205). A
+ * read-only file's times are written too, as 7143h wrote D1LFN's after it
+ * had made the file read-only: the attribute is lifted for the write and
+ * put back.
+ */
+static bool path_time(void *context, const char *path, uint8_t which, bool set, DosStamp *stamp,
+                      uint16_t *error_out)
+{
+    WIN32_FIND_DATAA data;
+    HANDLE search = FindFirstFileA(path, &data);
+    const FILETIME *times[3] = {&data.ftCreationTime, &data.ftLastAccessTime,
+                                &data.ftLastWriteTime};
+    FILETIME local;
+    FILETIME given;
+    FILETIME accessed;
+    bool lifted = false;
+    bool ok;
+
+    (void) context;
+    if (search == INVALID_HANDLE_VALUE) {
+        *error_out = last_error();
+        return false;
+    }
+    FindClose(search);
+    if (!set) {
+        if (!stamp_of(times[which], stamp)) {
+            *error_out = DOS_ERROR_ACCESS_DENIED;
+            return false;
+        }
+        return true;
+    }
+    if ((data.dwFileAttributes & FILE_ATTRIBUTE_READONLY) != 0) {
+        lifted = SetFileAttributesA(path, data.dwFileAttributes & ~FILE_ATTRIBUTE_READONLY) != 0;
+    }
+
+    HANDLE file = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, 0,
+                              OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+    uint32_t units = (uint32_t) stamp->hundredths * UNITS_PER_HUNDREDTH;
+
+    ok = file != INVALID_HANDLE_VALUE && DosDateTimeToFileTime(stamp->date, stamp->time, &local);
+    if (ok && units != 0) {
+        uint32_t low = local.dwLowDateTime + units;
+
+        local.dwHighDateTime += low < local.dwLowDateTime ? 1U : 0U;
+        local.dwLowDateTime = low;
+    }
+    ok = ok && LocalFileTimeToFileTime(&local, &given);
+    accessed = which == DOS_LONG_ACCESSED ? given : data.ftLastAccessTime;
+    ok = ok && SetFileTime(file, which == DOS_LONG_CREATED ? &given : 0, &accessed,
+                           which == DOS_LONG_WRITTEN ? &given : 0);
+    if (!ok) {
+        *error_out = last_error();
+    }
+    if (file != INVALID_HANDLE_VALUE) {
+        CloseHandle(file);
+    }
+    if (lifted) {
+        (void) SetFileAttributesA(path, data.dwFileAttributes);
+    }
+
+    return ok;
+}
+
+/* The drive's root of a full path: "C:\" from "C:\...". */
+static void root_of(const char *full, char *root)
+{
+    root[0] = full[0];
+    root[1] = ':';
+    root[2] = '\\';
+    root[3] = '\0';
+}
+
+static bool path_allocated(void *context, const char *path, uint32_t *bytes_out,
+                           uint16_t *error_out)
+{
+    char full[MAX_PATH];
+    char root[4];
+    char *part = 0;
+    WIN32_FIND_DATAA data;
+    DWORD sectors = 0;
+    DWORD bytes = 0;
+    DWORD free_clusters = 0;
+    DWORD clusters = 0;
+    HANDLE handle;
+
+    (void) context;
+    if (GetFullPathNameA(path, sizeof(full), full, &part) == 0) {
+        *error_out = last_error();
+        return false;
+    }
+    handle = FindFirstFileA(full, &data);
+    if (handle == INVALID_HANDLE_VALUE) {
+        *error_out = last_error();
+        return false;
+    }
+    FindClose(handle);
+    root_of(full, root);
+    if (!GetDiskFreeSpaceA(root, &sectors, &bytes, &free_clusters, &clusters) ||
+        sectors * bytes == 0) {
+        *error_out = last_error();
+        return false;
+    }
+
+    uint32_t cluster = sectors * bytes;
+
+    *bytes_out = (data.nFileSizeLow + cluster - 1U) / cluster * cluster;
+
+    return true;
+}
+
+/* Each part of @p full after its root in its long form, as a search finds it. */
+static bool long_form(const char *full, char *out, uint32_t size, uint16_t *error_out)
+{
+    char prefix[MAX_PATH];
+    uint32_t at = 3;
+    uint32_t length = 3;
+
+    if (size < 4U) {
+        *error_out = DOS_ERROR_PATH_NOT_FOUND;
+        return false;
+    }
+    for (uint32_t i = 0; i < 3U; i++) {
+        out[i] = full[i];
+        prefix[i] = full[i];
+    }
+    while (full[at] != '\0') {
+        uint32_t end = at;
+        WIN32_FIND_DATAA data;
+        HANDLE handle;
+
+        while (full[end] != '\0' && full[end] != '\\') {
+            end++;
+        }
+        if (end >= sizeof(prefix)) {
+            *error_out = DOS_ERROR_PATH_NOT_FOUND;
+            return false;
+        }
+        for (uint32_t i = at; i < end; i++) {
+            prefix[i] = full[i];
+        }
+        prefix[end] = '\0';
+        handle = FindFirstFileA(prefix, &data);
+        if (handle == INVALID_HANDLE_VALUE) {
+            *error_out = last_error();
+            return false;
+        }
+        FindClose(handle);
+        for (uint32_t i = 0; data.cFileName[i] != '\0'; i++) {
+            if (length + 2U >= size) {
+                *error_out = DOS_ERROR_PATH_NOT_FOUND;
+                return false;
+            }
+            out[length++] = data.cFileName[i];
+        }
+        if (full[end] == '\\') {
+            out[length++] = '\\';
+            prefix[end] = '\\';
+            end++;
+        }
+        at = end;
+    }
+    out[length] = '\0';
+
+    return true;
+}
+
+/*
+ * 7160h's forms. The full path keeps the last part as given and puts its
+ * folders in capitals (D1LFN: C:\D1\DATA\LONG DIRECTORY NAME\A Long File
+ * Name.txt).
+ */
+static bool path_name(void *context, const char *path, dos_name_form_t form, char *out,
+                      uint32_t size, uint16_t *error_out)
+{
+    char full[MAX_PATH];
+    char *part = 0;
+    uint32_t last = 0;
+
+    (void) context;
+    if (GetFullPathNameA(path, sizeof(full), full, &part) == 0) {
+        *error_out = last_error();
+        return false;
+    }
+    switch (form) {
+    case DosNameShort:
+        if (GetShortPathNameA(full, out, size) == 0) {
+            *error_out = last_error();
+            return false;
+        }
+        return true;
+    case DosNameLong:
+        return long_form(full, out, size, error_out);
+    default:
+        break;
+    }
+    for (uint32_t at = 0; full[at] != '\0'; at++) {
+        if (full[at] == '\\') {
+            last = at;
+        }
+    }
+    for (uint32_t at = 0; at < last; at++) {
+        if (full[at] >= 'a' && full[at] <= 'z') {
+            full[at] = (char) (full[at] - 'a' + 'A');
+        }
+    }
+    copy_text(out, size, full);
+
+    return true;
+}
+
+static bool volume_name(void *context, const char *root, char *out, uint32_t size,
+                        uint16_t *error_out)
+{
+    (void) context;
+    if (!GetVolumeInformationA(root, 0, 0, 0, 0, 0, out, size)) {
+        *error_out = DOS_ERROR_INVALID_DRIVE;
+        return false;
+    }
+
+    return true;
+}
+
+const DosLongOs long_os = {
+    .find_first = find_first,
+    .find_next = find_next,
+    .find_close = find_close,
+    .path_time = path_time,
+    .path_allocated = path_allocated,
+    .path_name = path_name,
+    .volume_name = volume_name,
+};

@@ -40,6 +40,25 @@ static inline cpu_next_t dos_fail(GuestRegs *regs, uint16_t error)
     return CpuGoOn;
 }
 
+/* The NUL-ended text at @p segment : @p offset, at most @p size bytes with its NUL. */
+static inline bool dos_text_at(Vm *vm, uint16_t segment, uint32_t offset, char *text,
+                               uint32_t size)
+{
+    for (uint32_t at = 0; at < size; at++) {
+        char c;
+
+        if (!cpu_read(vm, segment, (offset + at) & DOS_OFFSET_MASK, &c, 1)) {
+            return false;
+        }
+        text[at] = c;
+        if (c == '\0') {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 /* The NUL-ended path at @p segment : @p offset, at most DOS_PATH_SIZE bytes with its NUL. */
 static inline bool dos_path_at(Vm *vm, uint16_t segment, uint32_t offset, char *path)
 {

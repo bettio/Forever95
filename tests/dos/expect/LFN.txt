@@ -1,0 +1,65 @@
+=LFN:3b_top|ax=3B00|cf=0
+=LFN:71a0|ax=0200|bx=4006|cx=00FF|dx=0104|cf=0
+=LFN:71a0_fs|name=FAT32
+=LFN:7147_start|ax=0000|cf=0|text=D1
+=LFN:7139|ax=3900|cf=0
+=LFN:713b|ax=0000|cf=0
+=LFN:7147_in|ax=0000|cf=0|text=D1\DATA\Long Directory Name
+=LFN:47_in|ax=0000|cf=0|text=D1\DATA\LONGDI~1
+=LFN:716c_create|ax=0005|cx=0002|cf=0
+=LFN:4400_long|ax=4400|dx=0002|cf=0
+=LFN:716c_open|ax=0005|cx=0001|cf=0
+=LFN:716c_new_exists|ax=0050|cx=0020|cf=1
+=LFN:7143_0|ax=0020|cx=0020|cf=0
+=LFN:7143_1|ax=4301|cf=0
+=LFN:7143_2|clusters=1|cf=0
+=LFN:7143_3|ax=4303|cf=0
+=LFN:7143_4|ax=4304|cx=6000|di=5B8A|cf=0
+=LFN:7143_5|ax=4305|cf=0
+=LFN:7143_6|ax=4306|cx=0000|di=5B8A|cf=0
+=LFN:7143_7|ax=4307|cf=0
+=LFN:7143_8|ax=4308|cx=6000|di=5B8A|si=0032|cf=0
+=LFN:7143_1_back|ax=4301|cf=0
+=LFN:find_dos|handle=1|cx=0000|cf=0
+=LFN:find_dos|attr=00000010|today=1|size=00000000
+=LFN:find_dos|long=.|short=
+=LFN:find_dos|attr=00000010|today=1|size=00000000
+=LFN:find_dos|long=..|short=
+=LFN:find_dos|attr=00000020|c0=5B8A6000|c1=00000000|w0=5B8A6000|w1=00000000|size=0000000A
+=LFN:find_dos|a0=5B8A0000|a1=00000000|long=A Long File Name.txt|short=ALONGF~1.TXT
+=LFN:714f_end|ax=0012|cf=1
+=LFN:71a1|ax=71A1|cf=0
+=LFN:find_win|handle=1|cx=0000|cf=0
+=LFN:find_win|attr=00000010|set=1|size=00000000
+=LFN:find_win|long=.|short=
+=LFN:find_win|attr=00000010|set=1|size=00000000
+=LFN:find_win|long=..|short=
+=LFN:find_win|attr=00000020|c0=82EBAB40|c1=01DC69CC|w0=829F6000|w1=01DC69CC|size=0000000A
+=LFN:find_win|a0=ED6A8000|a1=01DC6967|long=A Long File Name.txt|short=ALONGF~1.TXT
+=LFN:714f_end|ax=0012|cf=1
+=LFN:71a1|ax=71A1|cf=0
+=LFN:7160_0|ax=6000|cf=0|text=C:\D1\DATA\LONG DIRECTORY NAME\A Long File Name.txt
+=LFN:7160_1|ax=6000|cf=0|text=C:\D1\DATA\LONGDI~1\ALONGF~1.TXT
+=LFN:7160_2|ax=6000|cf=0|text=C:\D1\DATA\Long Directory Name\A Long File Name.txt
+=LFN:7156|ax=5600|cf=0
+=LFN:find_renamed|handle=1|cx=0000|cf=0
+=LFN:find_renamed|attr=00000010|today=1|size=00000000
+=LFN:find_renamed|long=.|short=
+=LFN:find_renamed|attr=00000010|today=1|size=00000000
+=LFN:find_renamed|long=..|short=
+=LFN:find_renamed|attr=00000020|c0=5B8A6000|c1=00000000|w0=5B8A6000|w1=00000000|size=0000000A
+=LFN:find_renamed|a0=5B8A0000|a1=00000000|long=Renamed Long Name.txt|short=RENAME~1.TXT
+=LFN:714f_end|ax=0012|cf=1
+=LFN:71a1|ax=71A1|cf=0
+=LFN:7141_one|ax=4100|cf=0
+=LFN:7141_wild|ax=4100|cf=0
+=LFN:find_after_delete|handle=1|cx=0000|cf=0
+=LFN:find_after_delete|attr=00000010|today=1|size=00000000
+=LFN:find_after_delete|long=.|short=
+=LFN:find_after_delete|attr=00000010|today=1|size=00000000
+=LFN:find_after_delete|long=..|short=
+=LFN:714f_end|ax=0012|cf=1
+=LFN:71a1|ax=71A1|cf=0
+=LFN:713b_back|ax=0000|cf=0
+=LFN:713a|ax=3A00|cf=0
+=LFN:END|verdict=0
