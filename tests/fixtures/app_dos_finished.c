@@ -14,7 +14,9 @@
  * and C:\DOS\HELLO.EXE plainly. Each time a window titled "Finished - HELLO"
  * stays once HELLO has ended, its program alive, its exit code 259, until the
  * window is closed; then the program ends with HELLO's code, 7 or 8, and the
- * window goes. It reports in its exit status (ADR-029).
+ * window goes. C:\DOS\NOOUT.COM, which draws nothing, ends by itself with its
+ * 5 and leaves no window, as D1's NOOUT programs did (D1WIN; ADR-307). It
+ * reports in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -86,6 +88,7 @@ __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOp
 #define WAIT_TIMEOUT 0x102UL
 #define HELLO_CODE 7UL
 #define MZ_CODE 8UL
+#define NOOUT_CODE 5UL
 #define FINISHED_TITLE "Finished - HELLO"
 /* How long HELLO may take to finish, or its window to go: 10 s, in steps of 50 ms. */
 #define TRIES 200UL
@@ -142,6 +145,32 @@ static int closed(void *window)
 
 static char hello_com[] = "C:\\DOS\\HELLO.COM";
 static char hello_exe[] = "C:\\DOS\\HELLO.EXE";
+static char no_output[] = "C:\\DOS\\NOOUT.COM";
+
+/* NOOUT.COM ended by itself with its own code, and no window left titled for it. */
+static int ends_unseen(void)
+{
+    STARTUPINFOA startup;
+    PROCESS_INFORMATION process;
+    unsigned long code = 0;
+    void *window;
+    int right;
+
+    app_fill(&startup, 0, sizeof(startup));
+    startup.cb = sizeof(startup);
+    CALL(right = CreateProcessA(0, no_output, 0, 0, 0, 0, 0, 0, &startup, &process));
+    if (!right) {
+        return 0;
+    }
+    right = WaitForSingleObject(process.hProcess, END_WAIT) == WAIT_OBJECT_0;
+    CALL(right = right && GetExitCodeProcess(process.hProcess, &code) && code == NOOUT_CODE);
+    CALL(window = FindWindowA("tty", "Finished - NOOUT"));
+    right = right && window == 0;
+    CALL(CloseHandle(process.hThread));
+    CALL(CloseHandle(process.hProcess));
+
+    return right;
+}
 
 /* @p line started with @p flags, shown as @p show: its window finished, then closed, then @p expected. */
 static int finishes(char *line, unsigned long flags, int show, unsigned long expected)
@@ -194,6 +223,9 @@ void mainCRTStartup(void)
     }
     if (finishes(hello_exe, 0, SW_SHOWNORMAL, MZ_CODE)) {
         checks |= APP_DOS_FINISHED_MZ;
+    }
+    if (ends_unseen()) {
+        checks |= APP_DOS_FINISHED_UNSEEN;
     }
     CALL(started = ShellExecuteA(0, "open", "C:\\DOS\\HELLO.COM", 0, 0, SW_SHOWNORMAL));
     window = (unsigned long) started > 32 ? finished_window(1) : 0;

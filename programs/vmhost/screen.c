@@ -24,13 +24,22 @@
  * as Windows 95 gave D1SCR the cells of D1CON's console, and the window
  * shows 25 rows while it runs. Afterwards the console is the size it was:
  * what the program drew on rows it kept stays, its last row is gone, and the
- * cursor keeps the look the program gave it (D1CON). A program that leaves
+ * cursor keeps the look the program gave it (D1CON).
+ *
+ * A program that never changes its screen leaves no window behind: Windows
+ * 95 ended D1's NOOUT programs, which wrote only to a file, without the
+ * "Finished" window every program that drew kept (D1WIN), whether through
+ * B800h, INT 10h or DOS. Moving the cursor alone is not drawing
+ * (PROVISIONAL).
+ *
+ * A program that leaves
  * its cursor on that last row has the rows come up one, so the cursor stays
  * in the console (PROVISIONAL: D1 had no child scroll in a parent's console).
  */
 #include "screen.h"
 
 #define VIDEO_BYTES (SCREEN_ROWS * SCREEN_COLUMNS * 2)
+#define VIDEO_MEMORY 0x8000U
 #define DATA_SEGMENT 0x0040U
 #define DATA_COLUMNS 0x4AU
 #define DATA_CURSOR 0x50U
@@ -56,6 +65,26 @@ static BOOL same_cell(const CHAR_INFO *a, const CHAR_INFO *b)
     return a->Char.AsciiChar == b->Char.AsciiChar && a->Attributes == b->Attributes;
 }
 
+/* Page 0 as it starts, into the console and the shadow, whatever the console showed. */
+static void first_flush(Screen *screen, Vm *vm)
+{
+    COORD shape = {SCREEN_COLUMNS, SCREEN_ROWS};
+    COORD origin = {0, 0};
+    SMALL_RECT region = {0, screen->top, SCREEN_COLUMNS - 1, (SHORT) (screen->top + SCREEN_ROWS - 1)};
+
+    if (!cpu_read(vm, 0xB800, 0, cells, sizeof(cells))) {
+        return;
+    }
+    for (DWORD at = 0; at < SCREEN_ROWS * SCREEN_COLUMNS; at++) {
+        now[at].Char.UnicodeChar = 0;
+        now[at].Char.AsciiChar = (char) cells[at * 2];
+        now[at].Attributes = cells[at * 2 + 1];
+    }
+    WriteConsoleOutputA(screen->output, now, shape, origin, &region);
+    copy_cells(screen->shadow, now, SCREEN_ROWS * SCREEN_COLUMNS);
+    screen->shadow_valid = TRUE;
+}
+
 void screen_start(Screen *screen, Vm *vm, HANDLE output, BOOL shared)
 {
     CONSOLE_SCREEN_BUFFER_INFO info;
@@ -68,6 +97,16 @@ void screen_start(Screen *screen, Vm *vm, HANDLE output, BOOL shared)
     screen->top = 0;
     screen->shadow_valid = FALSE;
     screen->cursor_valid = FALSE;
+    screen->drawn = FALSE;
+    for (DWORD at = 0; at < VIDEO_BYTES; at += 2) {
+        cells[at] = ' ';
+        cells[at + 1] = 0x07;
+    }
+    for (uint32_t at = 0; at < VIDEO_MEMORY; at += VIDEO_BYTES) {
+        uint32_t part = VIDEO_MEMORY - at < VIDEO_BYTES ? VIDEO_MEMORY - at : VIDEO_BYTES;
+
+        (void) cpu_write(vm, 0xB800, at, cells, part);
+    }
     if (!GetConsoleScreenBufferInfo(output, &info)) {
         return;
     }
@@ -75,6 +114,7 @@ void screen_start(Screen *screen, Vm *vm, HANDLE output, BOOL shared)
     if (!shared) {
         SetConsoleScreenBufferSize(output, size);
         SetConsoleWindowInfo(output, TRUE, &window);
+        first_flush(screen, vm);
         return;
     }
 
@@ -89,10 +129,6 @@ void screen_start(Screen *screen, Vm *vm, HANDLE output, BOOL shared)
     screen->old_size = info.dwSize;
     screen->old_window = info.srWindow;
     screen->top = info.srWindow.Top;
-    for (DWORD at = 0; at < VIDEO_BYTES; at += 2) {
-        cells[at] = ' ';
-        cells[at + 1] = 0x07;
-    }
     if (ReadConsoleOutputA(output, screen->shadow, shape, origin, &region)) {
         for (DWORD at = 0; at < (DWORD) rows * SCREEN_COLUMNS; at++) {
             cells[at * 2] = (uint8_t) screen->shadow[at].Char.AsciiChar;
@@ -121,6 +157,7 @@ void screen_start(Screen *screen, Vm *vm, HANDLE output, BOOL shared)
     SMALL_RECT shown = {0, screen->top, SCREEN_COLUMNS - 1, (SHORT) (screen->top + SCREEN_ROWS - 1)};
 
     SetConsoleWindowInfo(output, TRUE, &shown);
+    first_flush(screen, vm);
 }
 
 static void flush_cursor(Screen *screen, Vm *vm, const Video *video, uint16_t start)
@@ -207,6 +244,7 @@ void screen_flush(Screen *screen, Vm *vm, const Video *video)
 
         WriteConsoleOutputA(screen->output, &now[first * SCREEN_COLUMNS], shape, origin, &region);
         copy_cells(screen->shadow, now, SCREEN_ROWS * SCREEN_COLUMNS);
+        screen->drawn = screen->drawn || screen->shadow_valid;
         screen->shadow_valid = TRUE;
     }
     flush_cursor(screen, vm, video, start);

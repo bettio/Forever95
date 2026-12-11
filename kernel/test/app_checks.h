@@ -2884,6 +2884,7 @@
 #define APP_DOS_FINISHED_SHELL 0x0010
 #define APP_DOS_FINISHED_STACK_BALANCE 0x0020
 #define APP_DOS_FINISHED_MZ 0x0040
+#define APP_DOS_FINISHED_UNSEEN 0x0080
 
 /* gui.dos_redirect: standard handles given to DOS programs (ADR-273). */
 #define APP_DOS_REDIRECT_MZ 0x0001

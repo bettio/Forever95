@@ -6815,6 +6815,7 @@ static void run_dos_finished_suite(const SuiteContext *context)
         {"dos_finished_hidden", APP_DOS_FINISHED_HIDDEN},
         {"dos_finished_shell", APP_DOS_FINISHED_SHELL},
         {"dos_finished_mz", APP_DOS_FINISHED_MZ},
+        {"dos_finished_unseen", APP_DOS_FINISHED_UNSEEN},
         {"dos_finished_stack_balance", APP_DOS_FINISHED_STACK_BALANCE},
     };
 

@@ -965,7 +965,7 @@ set_tests_properties(tools.foreign_files PROPERTIES
 # kernel's own assembler and cut to their bytes, in every tree.
 set(FOREVER95_DOS_DIR "${CMAKE_BINARY_DIR}/dos")
 set(dos_outputs "")
-foreach(program HELLO.COM HELLO.EXE VECTORS.COM FAULT.COM SPIN.EXE FILES.COM DIRS.COM)
+foreach(program HELLO.COM HELLO.EXE VECTORS.COM FAULT.COM SPIN.EXE FILES.COM DIRS.COM NOOUT.COM)
     string(TOLOWER "${program}" stem)
     string(REPLACE "." "_" stem "${stem}")
     add_custom_command(
@@ -22041,13 +22041,13 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
     # programs and SPIN.EXE, which never ends, in C:\DOS; no host is among the
     # modules, so the drive's runs.
     file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_hello.txt"
-        CONTENT "dir DOS\nfile DOS\\HELLO.COM ${FOREVER95_DOS_DIR}/HELLO.COM\nfile DOS\\HELLO.EXE ${FOREVER95_DOS_DIR}/HELLO.EXE\nfile DOS\\SPIN.EXE ${FOREVER95_DOS_DIR}/SPIN.EXE\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+        CONTENT "dir DOS\nfile DOS\\HELLO.COM ${FOREVER95_DOS_DIR}/HELLO.COM\nfile DOS\\HELLO.EXE ${FOREVER95_DOS_DIR}/HELLO.EXE\nfile DOS\\SPIN.EXE ${FOREVER95_DOS_DIR}/SPIN.EXE\nfile DOS\\NOOUT.COM ${FOREVER95_DOS_DIR}/NOOUT.COM\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
         @ONLY)
     forever95_build_disk(
         NAME dos_hello
         MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_hello.txt"
         FILES "${FOREVER95_DOS_DIR}/HELLO.COM" "${FOREVER95_DOS_DIR}/HELLO.EXE"
-              "${FOREVER95_DOS_DIR}/SPIN.EXE"
+              "${FOREVER95_DOS_DIR}/SPIN.EXE" "${FOREVER95_DOS_DIR}/NOOUT.COM"
               "${FOREVER95_DOSHOST_PROGRAM}"
         OUT_VARIABLE FOREVER95_DISK_DOS_HELLO)
 
@@ -22258,6 +22258,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "CHECK: dos_finished_hidden PASS"
                 "CHECK: dos_finished_shell PASS"
             "CHECK: dos_finished_mz PASS"
+                "CHECK: dos_finished_unseen PASS"
                 "CHECK: dos_finished_stack_balance PASS"
                 "CHECK: view_ended PASS"
                 "CHECK: volumes_released PASS"

@@ -498,7 +498,7 @@ void mainCRTStartup(void)
     if (dos.faulted) {
         RaiseException(exception_of(dos.fault_vector), EXCEPTION_NONCONTINUABLE, 0, 0);
     }
-    if (own && (origin & ORIGIN_WINDOW) != 0 && !(mz && given_handles)) {
+    if (own && (origin & ORIGIN_WINDOW) != 0 && !(mz && given_handles) && host.screen.drawn) {
         linger(dos.exit_code);
     }
     ExitProcess(dos.exit_code);

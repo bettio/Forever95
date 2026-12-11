@@ -42,6 +42,8 @@ typedef struct
     DWORD cursor_size;
     BOOL cursor_visible;
     BOOL cursor_valid;
+    /* Whether the program has changed the screen since it started. */
+    BOOL drawn;
 } Screen;
 
 /**
@@ -49,7 +51,10 @@ typedef struct
  *        80x25, or a parent's, whose window's cells and cursor seed video
  *        memory and the data area, grown to 25 rows for the program's run
  *
- * Called before video_start, which takes the cursor from the data area.
+ * Video memory starts blank, every page, as the BIOS's mode 3 leaves it; a
+ * console gets its first page at once, so that only what the program does
+ * afterwards counts as drawing. Called before video_start, which takes the
+ * cursor from the data area.
  */
 void screen_start(Screen *screen, Vm *vm, HANDLE output, BOOL shared);
 
