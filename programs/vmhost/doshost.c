@@ -39,6 +39,7 @@
 #include "chario.h"
 #include "keyboard.h"
 #include "machine.h"
+#include "multiplex.h"
 #include "screen.h"
 #include "video.h"
 #include "v86.h"
@@ -116,6 +117,7 @@ typedef struct
     stream_kind_t output_kind;
     stream_kind_t error_kind;
     DosChars chars;
+    DosMultiplex multiplex;
 } DosHost;
 
 /* Statics, so they start zeroed with no C runtime to zero them, and stay off the stack. */
@@ -145,6 +147,10 @@ static char path[PATH_SIZE];
 static char short_path[PATH_SIZE];
 static char name[NAME_SIZE];
 static char title[sizeof(FINISHED) + NAME_SIZE];
+/* Whether the console is the program's own, whose title it may set (168Eh). */
+static BOOL own_console;
+/* The name, " - " and a title 168Eh set: what Windows 95 titled D1TITLE's window. */
+static char set_title[NAME_SIZE + 3 + 80];
 static char environment[ENVIRONMENT_SIZE];
 static uint8_t finished_code;
 
@@ -231,8 +237,32 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
         *next_out = dos_int21(guest, regs);
         return true;
     case 0x21:
-        answered = dos_character_call(own, guest, regs) ||
+        answered = dos_character_call(own, guest, regs) || multiplex_dos_call(guest, regs) ||
                    dos_memory_call(guest, &own->memory, dos.psp, regs);
+        break;
+    case 0x2F:
+        switch (multiplex_call(&own->multiplex, guest, regs)) {
+        case MultiplexIdle:
+            machine_idle(&own->machine);
+            answered = true;
+            break;
+        case MultiplexTitled:
+            if (own_console) {
+                lstrcpyA(set_title, name);
+                lstrcatA(set_title, " - ");
+                lstrcatA(set_title, own->multiplex.app_title);
+                SetConsoleTitleA(set_title);
+            }
+            answered = true;
+            break;
+        case MultiplexAnswered:
+            answered = true;
+            break;
+        case MultiplexNotOurs:
+        default:
+            answered = false;
+            break;
+        }
         break;
     case 0x1A:
         dos_os.local_time(context, &now);
@@ -671,6 +701,8 @@ void mainCRTStartup(void)
     }
 
     BOOL own = (origin & ORIGIN_KIND) == ORIGIN_OWN;
+
+    own_console = own;
     BOOL mz = program.kind == PROGRAM_MZ;
     BOOL given_handles = redirected();
 
@@ -712,7 +744,7 @@ void mainCRTStartup(void)
     }
     dos_start(&vm, &dos, &host_os, &host, loaded.psp);
     chars_start(&host.chars);
-    if (!bios_start(&vm)) {
+    if (!bios_start(&vm) || !multiplex_start(&host.multiplex, &vm, name)) {
         ExitProcess(EXIT_NO_MEGABYTE);
     }
     screen_start(&host.screen, &vm, console, (origin & ORIGIN_KIND) != ORIGIN_OWN);

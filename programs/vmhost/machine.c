@@ -203,6 +203,11 @@ static void idle(Machine *machine)
     }
 }
 
+void machine_idle(Machine *machine)
+{
+    idle(machine);
+}
+
 bool machine_key(Machine *machine, uint8_t scan, bool extended, bool down)
 {
     return pc_key(&machine->pc, scan, extended, down);

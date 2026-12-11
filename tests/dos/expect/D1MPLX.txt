@@ -1,0 +1,113 @@
+=D1MPLX:1600|ax=0004|bx=0000|cx=0000|dx=0000|si=0000|di=0000|es=0000|cf=0|zf=1
+=D1MPLX:160a|ax=0000|bx=0400|cx=0003|dx=0000|si=0000|di=0000|es=0000|cf=0|zf=1
+=D1MPLX:1683|ax=1600|bx=0002|cx=0000|dx=0000|si=0000|di=0000|es=0000|cf=0|zf=1
+=D1MPLX:1680|ax=1600|bx=0000|cx=0000|dx=0000|si=0000|di=0000|es=0000|cf=0|zf=1
+=D1MPLX:4a33|ax=0000|bx=0000|cx=0000|dx=21EC|si=223A|di=0000|es=0000|cf=0|zf=1
+=D1MPLX:1a00|ax=1A00|bx=0000|cx=0000|dx=0000|si=0000|di=0000|es=0000|cf=0|zf=1
+=D1MPLX:4800|ax=4800|bx=0000|cx=0000|dx=0000|si=0000|di=0000|es=0000|cf=0|zf=1
+=D1MPLX:0500|ax=05FF|bx=0000|cx=0000|dx=0000|si=0000|di=0000|es=0000|cf=0|zf=1
+=D1MPLX:168f_query|ax=168F|bx=0000|cx=0000|dx=0100|si=0000|di=0000|es=0000|cf=0|zf=1
+=D1MPLX:168e_app|ax=0001|cx=007F|dx=0002|text=D1MPLX
+=D1MPLX:168e_vm|ax=0001|cx=007F|dx=0003|text=
+=D1MPLX:1613|ax=0000|cx=007F|dx=0000|text=C:\WINDOWS\SYSTEM.DAT
+=D1MPLX:122e|dl=00|ax=08A7|bx=0000|cx=0000|dx=0000|si=0000|di=0000|es=0000|cf=0|zf=0
+=D1MPLX:122e|dl=02|ax=08A7|bx=0000|cx=0000|dx=0002|si=0000|di=0000|es=0000|cf=0|zf=0
+=D1MPLX:122e|dl=04|ax=08A7|bx=0000|cx=0000|dx=0004|si=0000|di=0000|es=0000|cf=0|zf=0
+=D1MPLX:122e|dl=06|ax=08A7|bx=0000|cx=0000|dx=0006|si=0000|di=0000|es=0000|cf=0|zf=0
+=D1MPLX:122e|dl=08|ax=08A7|bx=0000|cx=0000|dx=0008|si=0000|di=0000|es=0000|cf=0|zf=0
+=D1MPLX:0502|bx=01|ax=0502|cf=1
+=D1MPLX:0502|bx=02|ax=0502|cf=1
+=D1MPLX:0502|bx=03|ax=0502|cf=1
+=D1MPLX:0502|bx=04|ax=0502|cf=1
+=D1MPLX:0502|bx=05|ax=0502|cf=1
+=D1MPLX:0502|bx=06|ax=0502|cf=1
+=D1MPLX:0502|bx=07|ax=0502|cf=1
+=D1MPLX:0502|bx=08|ax=0502|cf=1
+=D1MPLX:0502|bx=09|ax=0502|cf=1
+=D1MPLX:0502|bx=0A|ax=0502|cf=1
+=D1MPLX:0502|bx=0B|ax=0502|cf=1
+=D1MPLX:0502|bx=0C|ax=0502|cf=1
+=D1MPLX:0502|bx=0D|ax=0502|cf=1
+=D1MPLX:0502|bx=0E|ax=0502|cf=1
+=D1MPLX:0502|bx=0F|ax=0502|cf=1
+=D1MPLX:0502|bx=10|ax=0502|cf=1
+=D1MPLX:0502|bx=11|ax=0502|cf=1
+=D1MPLX:0502|bx=12|ax=0502|cf=1
+=D1MPLX:0502|bx=13|ax=0502|cf=1
+=D1MPLX:0502|bx=14|ax=0502|cf=1
+=D1MPLX:0502|bx=15|ax=0502|cf=1
+=D1MPLX:0502|bx=16|ax=0502|cf=1
+=D1MPLX:0502|bx=17|ax=0502|cf=1
+=D1MPLX:0502|bx=18|ax=0502|cf=1
+=D1MPLX:0502|bx=19|ax=0502|cf=1
+=D1MPLX:0502|bx=1A|ax=0502|cf=1
+=D1MPLX:0502|bx=1B|ax=0502|cf=1
+=D1MPLX:0502|bx=1C|ax=0502|cf=1
+=D1MPLX:0502|bx=1D|ax=0502|cf=1
+=D1MPLX:0502|bx=1E|ax=0502|cf=1
+=D1MPLX:0502|bx=1F|ax=0502|cf=1
+=D1MPLX:0502|bx=20|ax=0502|cf=1
+=D1MPLX:0502|bx=21|ax=0502|cf=1
+=D1MPLX:0502|bx=22|ax=0502|cf=1
+=D1MPLX:0502|bx=23|ax=0502|cf=1
+=D1MPLX:0502|bx=24|ax=0502|cf=1
+=D1MPLX:0502|bx=25|ax=0502|cf=1
+=D1MPLX:0502|bx=26|ax=0502|cf=1
+=D1MPLX:0502|bx=27|ax=0502|cf=1
+=D1MPLX:0502|bx=28|ax=0501|cf=0|text=The volume has been locked by another process and cannot be accessed..
+=D1MPLX:0502|bx=29|ax=0501|cf=0|text=The volume lock or unlock operation the process is trying to perform is invalid
+=D1MPLX:0502|bx=2A|ax=0501|cf=0|text=The volume lock has been failed by another application or driver..or because th
+=D1MPLX:0502|bx=2B|ax=0502|cf=1
+=D1MPLX:0502|bx=2C|ax=0502|cf=1
+=D1MPLX:0502|bx=2D|ax=0502|cf=1
+=D1MPLX:0502|bx=2E|ax=0502|cf=1
+=D1MPLX:0502|bx=2F|ax=0502|cf=1
+=D1MPLX:0502|bx=30|ax=0502|cf=1
+=D1MPLX:0502|bx=31|ax=0502|cf=1
+=D1MPLX:0502|bx=32|ax=0501|cf=0|text=This request is not supported by the network. 
+=D1MPLX:0502|bx=33|ax=0501|cf=0|text=The specified computer did not receive your request. Try again later. 
+=D1MPLX:0502|bx=34|ax=0501|cf=0|text=A duplicate workgroup or computer name exists on the network.
+=D1MPLX:0502|bx=35|ax=0501|cf=0|text=The computer name specified in the network path cannot be located. 
+=D1MPLX:0502|bx=36|ax=0501|cf=0|text=The network is busy. 
+=D1MPLX:0502|bx=37|ax=0500|cf=0|text=This device does not exist on the network. 
+=D1MPLX:0502|bx=38|ax=0501|cf=0|text=The command limit for your protocol has been reached. 
+=D1MPLX:0502|bx=39|ax=0501|cf=0|text=A network adapter hardware error has occurred. 
+=D1MPLX:0502|bx=3A|ax=0501|cf=0|text=The network has responded incorrectly. 
+=D1MPLX:0502|bx=3B|ax=0501|cf=0|text=A network error has occurred. 
+=D1MPLX:0502|bx=3C|ax=0501|cf=0|text=The remote adapter being used is incompatible. 
+=D1MPLX:0502|bx=3D|ax=0501|cf=0|text=Too many documents waiting to print. Wait until some have been printed.
+=D1MPLX:0502|bx=3E|ax=0501|cf=0|text=Not enough disk space available for the print file. Delete some files.
+=D1MPLX:0502|bx=3F|ax=0501|cf=0|text=The requested print file has been canceled. 
+=D1MPLX:0502|bx=40|ax=0500|cf=0|text=This share has been deleted from the server.
+=D1MPLX:0502|bx=41|ax=0500|cf=0|text=Network access is denied. Contact your network administrator for access rights.
+=D1MPLX:0502|bx=42|ax=0501|cf=0|text=Network device type is incorrect. Be sure you typed it correctly.
+=D1MPLX:0502|bx=43|ax=0501|cf=0|text=The share name was not found. Be sure you typed it correctly.
+=D1MPLX:0502|bx=44|ax=0501|cf=0|text=Name limit for network adapter was exceeded. Quit some network programs.
+=D1MPLX:0502|bx=45|ax=0501|cf=0|text=NetBIOS session limit for your protocol has been exceeded.
+=D1MPLX:0502|bx=46|ax=0501|cf=0|text=File sharing has been paused temporarily on this server.
+=D1MPLX:0502|bx=47|ax=0501|cf=0|text=This request is not accepted by the network. Try again later.
+=D1MPLX:0502|bx=48|ax=0501|cf=0|text=Print or disk network connections have been paused temporarily.
+=D1MPLX:0502|bx=49|ax=0502|cf=1
+=D1MPLX:0502|bx=4A|ax=0502|cf=1
+=D1MPLX:0502|bx=4B|ax=0502|cf=1
+=D1MPLX:0502|bx=4C|ax=0502|cf=1
+=D1MPLX:0502|bx=4D|ax=0502|cf=1
+=D1MPLX:0502|bx=4E|ax=0502|cf=1
+=D1MPLX:0502|bx=4F|ax=0502|cf=1
+=D1MPLX:0502|bx=50|ax=0502|cf=1
+=D1MPLX:0502|bx=51|ax=0502|cf=1
+=D1MPLX:0502|bx=52|ax=0502|cf=1
+=D1MPLX:0502|bx=53|ax=0502|cf=1
+=D1MPLX:0502|bx=54|ax=0502|cf=1
+=D1MPLX:0502|bx=55|ax=0502|cf=1
+=D1MPLX:0502|bx=56|ax=0502|cf=1
+=D1MPLX:0502|bx=57|ax=0502|cf=1
+=D1MPLX:0502|bx=58|ax=0502|cf=1
+=D1MPLX:0502|bx=59|ax=0502|cf=1
+=D1MPLX:0502|bx=5A|ax=0502|cf=1
+=D1MPLX:6601|ax=6601|bx=01B5|cx=0000|dx=01B5|cf=0
+=D1MPLX:4408_c|ax=0001|bx=0003|cx=0000|dx=0000|cf=0
+=D1MPLX:4409_0|ax=0000|bx=0000|cx=0000|dx=0840|cf=0
+=D1MPLX:4409_c|ax=0000|bx=0003|cx=0000|dx=0840|cf=0
+=D1MPLX:4409_z|ax=000F|bx=001A|cx=0000|dx=0000|cf=1
+=D1MPLX:END|verdict=0

@@ -92,6 +92,9 @@ bool machine_key_break(Machine *machine);
  */
 bool machine_keys_ready(Machine *machine, Vm *vm);
 
+/** @brief The guest gives up its time slice (INT 2Fh 1680h): the screen shown, a wait for the next tick */
+void machine_idle(Machine *machine);
+
 /**
  * @brief @p vector's handler entered as a 386 in real mode enters one: FLAGS, CS
  *        and IP pushed, IF and TF cleared

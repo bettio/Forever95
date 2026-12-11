@@ -2822,6 +2822,9 @@
 /* k32.dos_chars: DOS's character input, with keys typed ahead (ADR-310). */
 #define APP_DOS_CHARS_RAN 0x0001
 
+/* k32.dos_run: a DOS program run from C:\DOS by its name, ended with 0 (ADR-311). */
+#define APP_DOS_RUN_ENDED 0x0001
+
 /* k32.console_raw: a console's raw keys, apart from its input (ADR-308). */
 #define APP_CONSOLE_RAW_NOT_INPUT 0x0001
 #define APP_CONSOLE_RAW_TAKEN 0x0002

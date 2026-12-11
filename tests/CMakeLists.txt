@@ -999,6 +999,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME D1SCR SOURCES d1scr.c OUT_VARIABLE dos_d1scr_program)
     forever95_build_dos_fixture(NAME KEYS SOURCES keys.c OUT_VARIABLE dos_keys_program)
     forever95_build_dos_fixture(NAME CHARS SOURCES chars.c OUT_VARIABLE dos_chars_program)
+    forever95_build_dos_fixture(NAME D1MPLX SOURCES d1mplx.c OUT_VARIABLE dos_d1mplx_program)
 endif()
 
 # The 16-bit Windows test programs (ADR-274), built from their sources by Open
@@ -22220,6 +22221,49 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "CHECK: volume_offered PASS"
                 "LOADED: C:\\DOS\\CHARS.EXE"
                 "CHECK: dos_chars_ran PASS"
+                "CHECK: space_destroyed PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+    endif()
+
+    # ADR-311: a D1 probe run from C:\DOS by its name, as D1RUN started it
+    # on Windows 95, its lines held to D1's: D1MPLX's INT 2Fh answers, 0502h's
+    # messages, the titles (its name the program's), 1613h's registry file and
+    # DOS's 6601h, 4408h and 4409h; DPMI and XMS left out, absent here on
+    # purpose.
+    if(FOREVER95_CAN_BUILD_NE_FIXTURES)
+        forever95_build_pe_fixture(
+            NAME app_dos_run
+            SOURCE app_dos_run.c
+            DEF kernel32_dos_run.def
+            PROFILE minimal
+            OUT_VARIABLE FOREVER95_APP_DOS_RUN_FIXTURE)
+        file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_d1.txt"
+            CONTENT "dir DOS\nfile DOS\\D1MPLX.EXE ${dos_d1mplx_program}\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+            @ONLY)
+        forever95_build_disk(
+            NAME dos_d1
+            MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_d1.txt"
+            FILES "${dos_d1mplx_program}" "${FOREVER95_DOSHOST_PROGRAM}"
+            OUT_VARIABLE FOREVER95_DISK_DOS_D1)
+        forever95_add_qemu_test(
+            NAME k32.dos_mplx
+            SUITE k32.dos_run
+            APP "${FOREVER95_APP_DOS_RUN_FIXTURE}"
+            ARGS "D1MPLX"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_D1}"
+            LABELS "component;win32;process"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D1MPLX.txt"
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "LOADED: C:\\DOS\\D1MPLX.EXE"
+                "CHECK: dos_run_ended PASS"
                 "CHECK: space_destroyed PASS"
                 "CHECK: volumes_released PASS"
                 "TEST_RESULT: PASS"
