@@ -27,6 +27,8 @@ typedef struct ShellLink
     char target[LINK_PATH_SIZE];
     char working_directory[LINK_PATH_SIZE];
     char arguments[LINK_PATH_SIZE];
+    /* Empty when the link has none. */
+    char description[LINK_PATH_SIZE];
     /* Empty when the target's own icon is meant. */
     char icon_file[LINK_PATH_SIZE];
     int32_t icon_index;

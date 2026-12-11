@@ -10,6 +10,7 @@
 
 #define HAS_ID_LIST 0x01U
 #define HAS_LINK_INFO 0x02U
+#define HAS_NAME 0x04U
 #define HAS_RELATIVE_PATH 0x08U
 #define HAS_WORKING_DIR 0x10U
 #define HAS_ARGUMENTS 0x20U
@@ -141,6 +142,9 @@ uint32_t link_write(const LinkSpec *spec, uint8_t *out, uint32_t capacity)
     uint32_t info_size = INFO_HEADER + VOLUME_SIZE + path_size + 1;
     uint32_t at = LINK_HEADER_SIZE;
 
+    if (spec->description != NULL) {
+        flags |= HAS_NAME;
+    }
     if (spec->arguments != NULL) {
         flags |= HAS_ARGUMENTS;
     }
@@ -193,7 +197,12 @@ uint32_t link_write(const LinkSpec *spec, uint8_t *out, uint32_t capacity)
     info[suffix_at] = 0;
     at += info_size;
 
-    at = put_counted(relative, out, at, capacity);
+    if (spec->description != NULL) {
+        at = put_counted(spec->description, out, at, capacity);
+    }
+    if (at != 0) {
+        at = put_counted(relative, out, at, capacity);
+    }
     if (at != 0) {
         at = put_counted(spec->working_directory, out, at, capacity);
     }

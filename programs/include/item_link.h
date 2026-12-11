@@ -17,9 +17,9 @@
  * A shortcut the kernel writes as the shell writes its own (ADR-230), from
  * the request kernel/win32/shell32/item_link.c reads: PROGMAN's AddItem in
  * SHELL.EXE and OLE32's shell link hand it five paths, the icon's index, the
- * show command and the hot key. The link's folder has to be there; the
- * target need not be. An empty working directory is the target's folder,
- * empty arguments and icon are none.
+ * show command, the hot key and a description. The link's folder has to be
+ * there; the target need not be. An empty working directory is the target's
+ * folder, empty arguments, icon and description are none.
  */
 #define ITEM_LINK_CALL 0xF01DUL
 
@@ -33,6 +33,7 @@ typedef struct
     LONG icon_index;
     DWORD show;
     DWORD hot_key;
+    char description[MAX_PATH];
 } ItemLinkRequest;
 
 /** @brief Has the kernel write the link: 0, or the Win32 error that stopped it */

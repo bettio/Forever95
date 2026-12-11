@@ -19,9 +19,9 @@ extern "C" {
  * A shortcut, a .LNK file, as Windows 95's shell writes one (ADR-221): the
  * header with the target's attributes, times and size; its item ID list;
  * LinkInfo with the fixed disk's volume and the local path as it was given;
- * the path relative to the link's own folder; the working directory; the
- * arguments and an icon location when there are; the show command and the
- * hot key. tools/shell_link.py writes the disks'
+ * a description when there is one; the path relative to the link's own
+ * folder; the working directory; the arguments and an icon location when
+ * there are; the show command and the hot key. tools/shell_link.py writes the disks'
  * links by the same rules, and both are held to Q94PM's and Q85SHL2's bytes.
  */
 
@@ -36,6 +36,8 @@ typedef struct
     uint32_t id_list_size;
     /* The folder the link is made in, which the relative path starts from. */
     const char *link_folder;
+    /* NULL for none: what IShellLinkA's SetDescription gave (ADR-289). */
+    const char *description;
     const char *working_directory;
     /* The target's arguments, NULL for none (PROGMAN's AddItem, 98P2:30-45). */
     const char *arguments;

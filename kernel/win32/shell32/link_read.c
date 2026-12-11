@@ -84,7 +84,6 @@ static bool counted(const uint8_t *bytes, size_t size, size_t *at, char *out)
 
 bool link_read(const uint8_t *bytes, size_t size, ShellLink *out)
 {
-    char ignored[LINK_PATH_SIZE];
     char relative[LINK_PATH_SIZE];
 
     for (size_t index = 0; index < sizeof(*out); index++) {
@@ -134,7 +133,7 @@ bool link_read(const uint8_t *bytes, size_t size, ShellLink *out)
         }
         at = end;
     }
-    if (((flags & HAS_NAME) != 0 && !counted(bytes, size, &at, ignored)) ||
+    if (((flags & HAS_NAME) != 0 && !counted(bytes, size, &at, out->description)) ||
         ((flags & HAS_RELATIVE_PATH) != 0 && !counted(bytes, size, &at, relative)) ||
         ((flags & HAS_WORKING_DIR) != 0 && !counted(bytes, size, &at, out->working_directory)) ||
         ((flags & HAS_ARGUMENTS) != 0 && !counted(bytes, size, &at, out->arguments)) ||

@@ -3883,6 +3883,7 @@ static void run_ole_shell_link_checks(const SuiteContext *context)
         {"shell_link_resolve", APP_SHELL_LINK_RESOLVE},
         {"shell_link_refused", APP_SHELL_LINK_REFUSED},
         {"shell_link_server", APP_SHELL_LINK_SERVER},
+        {"shell_link_description", APP_SHELL_LINK_DESCRIPTION},
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);

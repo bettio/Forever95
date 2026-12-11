@@ -511,7 +511,7 @@ static HRESULT WINAPI file_load(IPersistFile *This, const OLECHAR *pszFileName, 
     (void) copy_text(object->working, MAX_PATH, parsed.working_directory);
     (void) copy_text(object->arguments, MAX_PATH, parsed.arguments);
     (void) copy_text(object->icon, MAX_PATH, parsed.icon_file);
-    object->description[0] = '\0';
+    (void) copy_text(object->description, MAX_PATH, parsed.description);
     object->icon_index = parsed.icon_index;
     object->show = (int) parsed.show;
     object->hot_key = (WORD) parsed.hot_key;
@@ -549,6 +549,7 @@ static HRESULT WINAPI file_save(IPersistFile *This, const OLECHAR *pszFileName, 
     (void) copy_text(request->arguments, MAX_PATH, object->arguments);
     (void) copy_text(request->working, MAX_PATH, object->working);
     (void) copy_text(request->icon, MAX_PATH, object->icon);
+    (void) copy_text(request->description, MAX_PATH, object->description);
     request->icon_index = object->icon_index;
     request->show = (DWORD) object->show;
     request->hot_key = object->hot_key;

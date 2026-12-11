@@ -16,8 +16,10 @@
  * link's folder, the working directory, the arguments, nothing after); each
  * loaded into a new object and read back through the Get calls; Resolve on a
  * target that is there and on one that is gone; the class only while the
- * registry names SHELL32.DLL its server; and the class's refusals. It reports
- * through its exit status (ADR-029).
+ * registry names SHELL32.DLL its server; the class's refusals; and a
+ * description, which W1's links do not have, written first among the strings
+ * and flagged 04h (PROVISIONAL). It reports through its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -493,6 +495,60 @@ static int refusals_right(void)
            other == 0;
 }
 
+/* SetDescription's text in the link, counted before the relative path, and loaded back. */
+static int description_right(void)
+{
+    static const char words[] = "Views the test's files";
+    static const char name[] = GROUP "\\Described.lnk";
+    IShellLinkA *link = new_link();
+    IPersistFile *file = 0;
+    unsigned long size;
+    unsigned long at = 0x4C;
+    int right;
+
+    if (link == 0) {
+        return 0;
+    }
+    right = link->lpVtbl->SetPath(link, cases[0].target) == S_OK &&
+            link->lpVtbl->SetDescription(link, words) == S_OK &&
+            link->lpVtbl->SetWorkingDirectory(link, cases[0].working) == S_OK &&
+            link->lpVtbl->QueryInterface(link, &iid_persist_file, (void **) &file) == S_OK &&
+            file->lpVtbl->Save(file, wide_of(name), 0) == S_OK;
+    if (file != 0) {
+        (void) file->lpVtbl->Release(file);
+    }
+    (void) link->lpVtbl->Release(link);
+    size = right ? read_link(name) : 0;
+    if (size < at + 2 || read32(bytes + 0x14) != 0x1FUL) {
+        return 0;
+    }
+    at += 2 + (bytes[at] | (bytes[at + 1] << 8));
+    at += read32(bytes + at);
+    if (at + 2 > size || !same_counted(bytes + at, words)) {
+        return 0;
+    }
+    at += 2 + app_strlen(words);
+    if (!same_counted(bytes + at, cases[0].relative)) {
+        return 0;
+    }
+
+    link = new_link();
+    file = 0;
+    right = link != 0 &&
+            link->lpVtbl->QueryInterface(link, &iid_persist_file, (void **) &file) == S_OK &&
+            file->lpVtbl->Load(file, wide_of(name), 0) == S_OK &&
+            link->lpVtbl->GetDescription(link, text, sizeof(text)) == S_OK &&
+            same_text(text, words);
+    if (file != 0) {
+        (void) file->lpVtbl->Release(file);
+    }
+    if (link != 0) {
+        (void) link->lpVtbl->Release(link);
+    }
+
+    return right;
+}
+
 /* The class is SHELL32.DLL's: served while the registry names it, by any folder or case. */
 static int server_right(void)
 {
@@ -563,6 +619,9 @@ void mainCRTStartup(void)
     }
     if (server_right()) {
         checks |= APP_SHELL_LINK_SERVER;
+    }
+    if (description_right()) {
+        checks |= APP_SHELL_LINK_DESCRIPTION;
     }
     CoUninitialize();
 

@@ -23,9 +23,12 @@
 #include "process.h"
 
 #define ITEM_LIST_MAX 512U
-#define ITEM_LINK_MAX 1536U
+/* The most of a link the Start menu reads (start.c). */
+#define ITEM_LINK_MAX 2048U
 
-/* What the server hands over: five paths, then the icon's index, the show command and the hot key.
+/*
+ * What the server hands over: five paths, then the icon's index, the show
+ * command and the hot key, then a description (OLE32's shell link, ADR-289).
  */
 typedef struct
 {
@@ -37,6 +40,7 @@ typedef struct
     int32_t icon_index;
     uint32_t show;
     uint32_t hot_key;
+    char description[FILE_PATH_MAX];
 } ItemLinkRequest;
 
 static const char *last_name(const char *full)
@@ -82,6 +86,7 @@ DWORD shell32_item_link(DWORD request)
     terminate(asked.arguments);
     terminate(asked.working);
     terminate(asked.icon);
+    terminate(asked.description);
 
     /* The link's folder, which its relative path starts from; the target's, for a missing one. */
     name = last_name(asked.link);
@@ -110,6 +115,7 @@ DWORD shell32_item_link(DWORD request)
     spec.id_list = list;
     spec.id_list_size = list_size;
     spec.link_folder = link_folder;
+    spec.description = asked.description[0] != '\0' ? asked.description : NULL;
     spec.working_directory = asked.working[0] != '\0' ? asked.working : target_folder;
     spec.arguments = asked.arguments[0] != '\0' ? asked.arguments : NULL;
     spec.icon_location = asked.icon[0] != '\0' ? asked.icon : NULL;

@@ -269,6 +269,52 @@ static void test_write_arguments(void)
                     memcmp(out + words_at + 2, words, sizeof(words) - 1) == 0);
 }
 
+/*
+ * A description, as IShellLinkA's SetDescription gives one (ADR-289; W1's
+ * links have none, PROVISIONAL): flagged 04h and counted first among the
+ * strings, before the relative path; read back by link_read.
+ */
+static void test_write_description(void)
+{
+    static const IdListEntry entries[2] = {
+        {"WINDOWS", "", 0, 0x5D35, 0x65B6, 0x10, true},
+        {"NOTEPAD.EXE", "", 34304, 0x2165, 0x6000, 0x20, false},
+    };
+    static const char words[] = "Edits text files";
+    uint8_t list[256];
+    uint8_t out[512];
+    LinkSpec spec;
+    ShellLink read;
+
+    memset(&spec, 0, sizeof(spec));
+    spec.id_list = list;
+    spec.id_list_size = idlist_build('C', entries, 2, IdListNamesShown, list, sizeof(list));
+    spec.target = "C:\\WINDOWS\\NOTEPAD.EXE";
+    spec.link_folder = "C:\\WINDOWS\\Start Menu\\Programs\\Group";
+    spec.description = words;
+    spec.working_directory = "C:\\WINDOWS";
+    spec.show = 1;
+
+    uint32_t size = link_write(&spec, out, sizeof(out));
+    uint32_t flags = out[0x14] | (uint32_t) out[0x15] << 8;
+    /* After the header, the item ID list and LinkInfo. */
+    uint32_t info_at = 0x4CU + 2U + spec.id_list_size;
+    uint32_t words_at = info_at + (out[info_at] | (uint32_t) out[info_at + 1] << 8);
+    uint32_t relative_at = words_at + 2 + (sizeof(words) - 1);
+
+    host_expect("a link with a description is written", size != 0);
+    host_expect_u32("the description flagged 04h", flags, 0x1FU);
+    host_expect("the description counted first",
+                size > relative_at && out[words_at] == sizeof(words) - 1 &&
+                    memcmp(out + words_at + 2, words, sizeof(words) - 1) == 0);
+    host_expect("the relative path after it",
+                size > relative_at + 2 && out[relative_at] == 20 &&
+                    memcmp(out + relative_at + 2, "..\\..\\..\\NOTEPAD.EXE", 20) == 0);
+    host_expect("read back", link_read(out, size, &read) && strcmp(read.description, words) == 0 &&
+                                 strcmp(read.target, "C:\\WINDOWS\\NOTEPAD.EXE") == 0 &&
+                                 strcmp(read.working_directory, "C:\\WINDOWS") == 0);
+}
+
 static void test_relative(void)
 {
     char out[64];
@@ -349,6 +395,7 @@ void test_shell_link(void)
     test_write_programs();
     test_write_document();
     test_write_arguments();
+    test_write_description();
     test_relative();
     test_idlists();
 }
