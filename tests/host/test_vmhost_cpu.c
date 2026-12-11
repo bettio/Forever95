@@ -110,6 +110,45 @@ static cpu_next_t on_fault(Vm *vm, const CpuEvent *event, GuestRegs *regs)
 
 static const CpuCallouts recorded = {on_interrupt, on_port, on_halt, on_fault, NULL};
 
+static cpu_next_t on_stopped(Vm *vm, uint32_t reason, GuestRegs *regs)
+{
+    (void) vm;
+    note(0x50000U | reason);
+    note(regs->eip);
+
+    return CpuGoOn;
+}
+
+/* A timed step's stop goes to its callout with its reason; with none, the run goes on. */
+static void test_stopped(void)
+{
+    static const VmhostFakeStep steps[] = {
+        {CpuStepStopped, {CPU_STOPPED_DEADLINE, 0, 0}, 0x0110, NULL},
+        {CpuStepStopped, {CPU_STOPPED_WINDOW, 0, 0}, 0x0112, NULL},
+        {CpuStepFault, {6, 0, 0}, 0x0114, NULL},
+    };
+    static const CpuCallouts stopping = {on_interrupt, on_port, on_halt,
+                                         on_fault,     NULL,    on_stopped};
+    Vm vm;
+    GuestRegs regs = {0};
+
+    vmhost_fake_start(&vm, &fake, steps, sizeof(steps) / sizeof(steps[0]));
+    vm.callouts = &stopping;
+    served_count = 0;
+    host_expect("ended by the fault", cpu_run(&vm, &regs));
+    host_expect_u32("the deadline's stop", served[0], 0x50000U | CPU_STOPPED_DEADLINE);
+    host_expect_u32("IP at the next instruction", served[1], 0x0110);
+    host_expect_u32("the window's stop", served[2], 0x50000U | CPU_STOPPED_WINDOW);
+    host_expect_u32("then the fault", served[4], 0x40006);
+
+    vmhost_fake_start(&vm, &fake, steps, sizeof(steps) / sizeof(steps[0]));
+    vm.callouts = &recorded;
+    served_count = 0;
+    host_expect("with no callout, still ended by the fault", cpu_run(&vm, &regs));
+    host_expect_u32("the stops passed by", served[0], 0x40006);
+    host_expect_u32("all three steps taken", fake.taken, 3);
+}
+
 /* Each event goes to its callout in turn, until one stops the run. */
 static void test_run(void)
 {
@@ -282,6 +321,7 @@ static void test_call_far(void)
 
 void test_vmhost_cpu(void)
 {
+    test_stopped();
     test_linear();
     test_copies();
     test_run();

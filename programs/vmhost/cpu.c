@@ -223,6 +223,8 @@ cpu_next_t cpu_serve(Vm *vm, cpu_step_t step, const CpuEvent *event, GuestRegs *
         return callouts->fault(vm, event, regs);
     case CpuStepEntry:
         return callouts->entry != NULL ? callouts->entry(vm, event->vector, regs) : CpuStop;
+    case CpuStepStopped:
+        return callouts->stopped != NULL ? callouts->stopped(vm, event->vector, regs) : CpuGoOn;
     case CpuStepNotRun:
     case CpuStepReturned:
     default:

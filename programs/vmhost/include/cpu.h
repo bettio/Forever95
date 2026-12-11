@@ -63,7 +63,13 @@ typedef enum
     /* A module entry's stub was called: the event's vector is its index. */
     CpuStepEntry,
     /* A far call into guest code came back to its return stub. */
-    CpuStepReturned
+    CpuStepReturned,
+    /*
+     * A timed run stopped (Vm.timed): its deadline came, or the guest turned
+     * its interrupts on with CPU_FLAG_WINDOW asked. The event's vector says
+     * which (CPU_STOPPED_*), IP at the next instruction.
+     */
+    CpuStepStopped
 } cpu_step_t;
 
 /* What a callout wants once it has served its event. */
@@ -157,6 +163,8 @@ typedef struct
      * on, a far return (cpu_far_return) or anywhere else.
      */
     cpu_next_t (*entry)(Vm *vm, uint32_t index, GuestRegs *regs);
+    /* A timed run stopped for @p reason (CPU_STOPPED_*); without this callout the run goes on. */
+    cpu_next_t (*stopped)(Vm *vm, uint32_t reason, GuestRegs *regs);
 } CpuCallouts;
 
 typedef enum
@@ -207,6 +215,12 @@ struct Vm
      * entry sees it in the flags it is given.
      */
     bool interrupts;
+    /*
+     * Whether a step stops at @p until, a time on GetTickCount's clock, or
+     * when CPU_FLAG_WINDOW is asked: a zeroed VM runs untimed, as before.
+     */
+    bool timed;
+    uint32_t until;
 };
 
 /* The low megabyte: the whole of a real-mode guest's memory. */
@@ -219,6 +233,15 @@ struct Vm
 #define CPU_FLAG_ZERO 0x0040U
 #define CPU_FLAG_TRAP 0x0100U
 #define CPU_FLAG_INTERRUPT 0x0200U
+/*
+ * The interrupt window, asked in a timed step's flags: the step stops when the
+ * guest turns its interrupts on. It is never in the flags a step gives back.
+ */
+#define CPU_FLAG_WINDOW 0x100000U
+
+/* Why a timed step stopped: CpuStepStopped's vector. */
+#define CPU_STOPPED_DEADLINE 1U
+#define CPU_STOPPED_WINDOW 2U
 
 /**
  * @brief The linear address of @p size bytes at @p segment : @p offset
