@@ -10,3 +10,5 @@ DispatchMessageA@4
 DefWindowProcA@16
 GetDlgItem@8
 GetWindowTextA@12
+SendMessageTimeoutA@28
+GetWindowTextLengthA@4

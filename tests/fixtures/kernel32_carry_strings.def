@@ -1,5 +1,6 @@
 LIBRARY KERNEL32.dll
 EXPORTS
+Sleep@4
 ExitProcess@4
 GetModuleHandleA@4
 GetCommandLineA@0

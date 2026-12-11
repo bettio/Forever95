@@ -17930,6 +17930,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: carry_edit PASS"
             "CHECK: carry_section PASS"
             "CHECK: carry_answers PASS"
+            "CHECK: carry_long PASS"
+            "CHECK: carry_gave_up PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

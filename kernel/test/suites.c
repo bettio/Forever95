@@ -6178,6 +6178,7 @@ static void run_carry_strings_checks(const SuiteContext *context)
         {"carry_list", APP_CARRY_LIST},       {"carry_data", APP_CARRY_DATA},
         {"carry_combo", APP_CARRY_COMBO},     {"carry_edit", APP_CARRY_EDIT},
         {"carry_section", APP_CARRY_SECTION}, {"carry_answers", APP_CARRY_ANSWERS},
+        {"carry_long", APP_CARRY_LONG},       {"carry_gave_up", APP_CARRY_GAVE_UP},
     };
 
     run_self_checking_application(context, carry_checks,

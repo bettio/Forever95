@@ -6,6 +6,7 @@
 
 #include "user32.h"
 
+#include "global_memory.h"
 #include "gui_queue.h"
 #include "handle_table.h"
 #include "libk.h"
@@ -50,7 +51,10 @@ typedef enum
     CarryTextIn,
     CarryTextOut,
     /* A COPYDATASTRUCT and its data, the structure's lpData pointing past it. */
-    CarryCopyData
+    CarryCopyData,
+    /* A text longer than the record holds, in and out, kept in a run of the text store. */
+    CarryLongIn,
+    CarryLongOut
 } send_carry_t;
 
 #define WM_COPYDATA 0x004AU
@@ -68,6 +72,11 @@ typedef struct User32Send
     send_carry_t carry;
     uint32_t carry_size;
     char text[PROCESS_CALL_USER_PAYLOAD];
+    /* A long carry's text and its room, a run of the window texts' store (ADR-287). */
+    GuiTextRun long_text;
+    uint32_t long_size;
+    /* The sender gave up while the text was being answered: the receiver gives the run back. */
+    bool run_with_receiver;
 } User32Send;
 
 #define ANSWER_DEPTH THREAD_USER_CALL_DEPTH
@@ -336,6 +345,69 @@ static void unlink_send(uint32_t slot, const User32Send *send)
  * thread's, answers 0. The record is the sender's: what the call needs is read
  * before it, and the answer is written only if the sender still waits for it.
  */
+static GuiTextStore *text_store(void)
+{
+    return &user32_desktop()->windows.texts;
+}
+
+static bool is_long(send_carry_t carry)
+{
+    return carry == CarryLongIn || carry == CarryLongOut;
+}
+
+/*
+ * A long text handed to the receiver in a block of its own global memory,
+ * as DDE's data is (dde.c), and an answer read back from it into the
+ * sender's run. With no block to be had it goes as a short one does, cut.
+ */
+static bool deliver_long(const GuiCall *call, const MSG *message, send_carry_t carry,
+                         GuiTextRun run, uint32_t size, uint32_t *result)
+{
+    GlobalMemory *global = process_global_memory();
+    char *kept = gui_text_store_at(text_store(), run);
+    uint32_t block = 0;
+    uint32_t pointer = 0;
+    uint32_t wparam = carry == CarryLongOut ? size : message->wParam;
+    static const char end = '\0';
+    bool answered;
+    bool locked;
+
+    if (global == NULL || global_alloc(global, 0, size, &block) != GlobalOk) {
+        static char cut[PROCESS_CALL_USER_PAYLOAD];
+        uint32_t cut_size = carry == CarryLongOut ? sizeof(cut) : (uint32_t) strlen(kept) + 1U;
+        uint32_t address = 0;
+
+        if (cut_size > sizeof(cut)) {
+            cut_size = sizeof(cut);
+        }
+        memcpy(cut, kept, cut_size);
+        cut[cut_size - 1] = '\0';
+        answered = user32_send_with(call, message->hwnd, message->message,
+                                    carry == CarryLongOut ? cut_size : wparam, cut, cut_size,
+                                    &address, result);
+        if (answered && carry == CarryLongOut &&
+            !process_copy_in(kept, (const void *) (uintptr_t) address, cut_size)) {
+            kept[0] = '\0';
+        }
+        return answered;
+    }
+    if (global_lock(global, block, &pointer) != GlobalOk || pointer == 0 ||
+        !process_copy_out((void *) (uintptr_t) pointer, carry == CarryLongIn ? kept : &end,
+                          carry == CarryLongIn ? size : 1U)) {
+        (void) global_free(global, block);
+        return false;
+    }
+    answered = user32_send(call, message->hwnd, message->message, wparam, pointer, result);
+    if (answered && carry == CarryLongOut &&
+        !process_copy_in(kept, (const void *) (uintptr_t) pointer, size)) {
+        kept[0] = '\0';
+    }
+    (void) global_unlock(global, block, &locked);
+    (void) global_free(global, block);
+
+    return answered;
+}
+
 static bool deliver_send(const GuiCall *call, GuiQueue *queue)
 {
     static const char room[PROCESS_CALL_USER_PAYLOAD];
@@ -353,6 +425,8 @@ static bool deliver_send(const GuiCall *call, GuiQueue *queue)
     MSG message = send->message;
     send_carry_t carry = send->carry;
     uint32_t carry_size = send->carry_size;
+    GuiTextRun long_text = send->long_text;
+    uint32_t long_size = send->long_size;
     const GuiWindow *window = user32_window(message.hwnd);
     uint32_t payload_address = 0;
     uint32_t result = 0;
@@ -364,6 +438,8 @@ static bool deliver_send(const GuiCall *call, GuiQueue *queue)
         if (carry == CarryNothing) {
             answered = user32_send(call, message.hwnd, message.message, message.wParam,
                                    message.lParam, &result);
+        } else if (is_long(carry)) {
+            answered = deliver_long(call, &message, carry, long_text, long_size, &result);
         } else {
             if (carry == CarryCopyData) {
                 uint32_t data = process_call_user_payload_address(carry_size) + COPYDATA_HEAD;
@@ -382,6 +458,9 @@ static bool deliver_send(const GuiCall *call, GuiQueue *queue)
             send->text[0] = '\0';
         }
         answer_back(send, answered ? SendAnswered : SendFailed, answered ? result : 0);
+    } else if (is_long(carry)) {
+        /* Its sender gave up meanwhile, and left the text's run to this side. */
+        gui_text_store_release(text_store(), &long_text);
     }
     answering[slot][depth] = NULL;
     answering_depth[slot] = depth;
@@ -485,6 +564,52 @@ static bool carry_copy_data(User32Send *send, uint32_t structure)
 }
 
 /*
+ * A text past what the record holds, up to the longest a window keeps, goes
+ * in a run of the window texts' store while the send waits (ADR-287); with
+ * no room for it, it is cut as a short one is. False when it is short.
+ */
+static bool carry_long_in(User32Send *send, uint32_t text)
+{
+    uint32_t length = 0;
+    char *kept;
+
+    if (!process_user_string_length((const char *) (uintptr_t) text, GUI_WINDOW_TEXT_MOST,
+                                    &length) ||
+        length < sizeof(send->text) || length > GUI_WINDOW_TEXT_MOST ||
+        !gui_text_store_reserve(text_store(), &send->long_text, length + 1U)) {
+        return false;
+    }
+    kept = gui_text_store_at(text_store(), send->long_text);
+    if (!process_copy_in(kept, (const void *) (uintptr_t) text, length)) {
+        gui_text_store_release(text_store(), &send->long_text);
+        return false;
+    }
+    kept[length] = '\0';
+    send->carry = CarryLongIn;
+    send->long_size = length + 1U;
+
+    return true;
+}
+
+/* A WM_GETTEXT buffer past what the record holds, as a run as long as the buffer. */
+static bool carry_long_out(User32Send *send)
+{
+    uint32_t asked = send->message.wParam;
+    uint32_t size = asked < GUI_WINDOW_TEXT_MOST + 1U ? asked : GUI_WINDOW_TEXT_MOST + 1U;
+
+    if (asked <= sizeof(send->text) ||
+        !gui_text_store_reserve(text_store(), &send->long_text, size)) {
+        return false;
+    }
+    gui_text_store_at(text_store(), send->long_text)[0] = '\0';
+    send->carry = CarryLongOut;
+    send->long_size = size;
+    send->message.wParam = size;
+
+    return true;
+}
+
+/*
  * A send to another process carries a text its window procedure reads or
  * writes, the other address being no use there: WM_SETTEXT's and WM_GETTEXT's,
  * as Q63WIN's serve phase measured, and a list box's item asked with
@@ -499,6 +624,13 @@ static bool carry_in(User32Send *send)
 {
     uint32_t text = send->message.lParam;
 
+    if (text != 0 && reads_text(send->message.hwnd, send->message.message) &&
+        carry_long_in(send, text)) {
+        return true;
+    }
+    if (send->message.message == WM_GETTEXT && text != 0 && carry_long_out(send)) {
+        return true;
+    }
     if (text != 0 && reads_text(send->message.hwnd, send->message.message)) {
         switch (
             process_user_string(send->text, sizeof(send->text), (const char *) (uintptr_t) text)) {
@@ -554,6 +686,7 @@ static void give_up(User32Send *send, uint32_t slot)
                 answering[slot][depth] = NULL;
             }
         }
+        send->run_with_receiver = is_long(send->carry);
     }
     send->state = SendFailed;
 }
@@ -622,11 +755,22 @@ bool user32_send_between(GuiCall *call, const GuiWindow *window, uint32_t messag
         return false;
     }
 
-    if (!send_and_wait(call, own, target, &send, flags, timed, deadline)) {
-        return false;
-    }
-    if (send.carry == CarryTextOut) {
+    bool answered = send_and_wait(call, own, target, &send, flags, timed, deadline);
+
+    if (answered && send.carry == CarryTextOut) {
         carry_out(&send, lparam);
+    }
+    if (answered && send.carry == CarryLongOut && (int32_t) send.result >= 0) {
+        uint32_t size = send.result < send.long_size ? send.result + 1U : send.long_size;
+
+        (void) process_copy_out((void *) (uintptr_t) lparam,
+                                gui_text_store_at(text_store(), send.long_text), size);
+    }
+    if (is_long(send.carry) && !send.run_with_receiver) {
+        gui_text_store_release(text_store(), &send.long_text);
+    }
+    if (!answered) {
+        return false;
     }
     *result_out = send.result;
 

@@ -2089,6 +2089,8 @@
 #define APP_CARRY_EDIT 0x0008
 #define APP_CARRY_SECTION 0x0010
 #define APP_CARRY_ANSWERS 0x0020
+#define APP_CARRY_LONG 0x0040
+#define APP_CARRY_GAVE_UP 0x0080
 
 /* user.window_text: window texts as long as Windows 95 keeps them (ADR-284, Q102WTXT). */
 #define APP_WINDOW_TEXT_STATIC 0x0001
