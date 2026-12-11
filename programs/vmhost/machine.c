@@ -47,6 +47,9 @@
 /* The timer's counts in a tick of the data area's. */
 #define COUNTS_A_TICK 0x10000U
 
+/* The screen is shown at most this often while the guest runs, in milliseconds: a BIOS tick. */
+#define FLUSH_INTERVAL 55U
+
 /* The ROM's services: HLT, then one of these. */
 #define SERVICE_TICK 0x01U
 
@@ -121,6 +124,10 @@ static cpu_next_t settle(Vm *vm, GuestRegs *regs, cpu_next_t next)
 
     uint32_t now = now_of(machine);
 
+    if (machine->clock.flush != NULL && now - machine->flushed >= FLUSH_INTERVAL) {
+        machine->clock.flush(machine->clock.context);
+        machine->flushed = now;
+    }
     pc_advance(&machine->pc, now);
     (void) pc_deliver(&machine->pc, vm, regs);
     vm->until = pc_deadline(&machine->pc, now);
@@ -156,6 +163,10 @@ static void idle(Machine *machine)
 
     pc_advance(&machine->pc, now);
     if (!pc_pending(&machine->pc, &vector)) {
+        if (machine->clock.flush != NULL) {
+            machine->clock.flush(machine->clock.context);
+            machine->flushed = now;
+        }
         machine->clock.wait(machine->clock.context, pc_deadline(&machine->pc, now));
     }
 }
@@ -221,6 +232,7 @@ bool machine_start(Machine *machine, Vm *vm, GuestRegs *regs, const MachineClock
 {
     machine->clock = *clock;
     machine->counts = 0;
+    machine->flushed = clock->now(clock->context);
     pc_start(&machine->pc, now_of(machine));
     the_machine = machine;
 

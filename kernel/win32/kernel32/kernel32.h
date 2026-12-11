@@ -144,6 +144,7 @@ struct Console *k32_console_input(DWORD handle);
  *         console has ended
  */
 struct ConsoleBuffer *k32_console_output(DWORD handle);
+uint32_t k32_console_mirror_serve(uint32_t block_address);
 
 /**
  * @brief Write a program's bytes onto a screen buffer, as WriteFile and WriteConsoleA do

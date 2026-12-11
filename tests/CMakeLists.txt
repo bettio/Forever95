@@ -993,6 +993,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME D1BIOS SOURCES d1bios.c OUT_VARIABLE dos_d1bios_program)
     forever95_build_dos_fixture(NAME D1TMR SOURCES d1tmr.c OUT_VARIABLE dos_d1tmr_program)
     forever95_build_dos_fixture(NAME D1VID SOURCES d1vid.c OUT_VARIABLE dos_d1vid_program)
+    forever95_build_dos_fixture(NAME D1SCR SOURCES d1scr.c OUT_VARIABLE dos_d1scr_program)
 endif()
 
 # The 16-bit Windows test programs (ADR-274), built from their sources by Open
@@ -22085,6 +22086,57 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             "APP: fault"
             "USER_EXCEPTION:"
             "PANIC:")
+
+    # ADR-306, D1CON and Q101DCOC on Windows 95: a DOS program's screen in a
+    # console program's console. D1SCR.EXE writes rows 0, 23 and 24 in video
+    # memory, sets a block cursor and prints a line at row 10, and HELLO.COM
+    # prints at the cursor it left; the parent reads its console back.
+    if(FOREVER95_CAN_BUILD_NE_FIXTURES)
+        file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_screen.txt"
+            CONTENT "dir DOS\nfile DOS\\D1SCR.EXE ${dos_d1scr_program}\nfile DOS\\HELLO.COM ${FOREVER95_DOS_DIR}/HELLO.COM\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+            @ONLY)
+        forever95_build_disk(
+            NAME dos_screen
+            MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_screen.txt"
+            FILES "${dos_d1scr_program}" "${FOREVER95_DOS_DIR}/HELLO.COM"
+                  "${FOREVER95_DOSHOST_PROGRAM}"
+            OUT_VARIABLE FOREVER95_DISK_DOS_SCREEN)
+        forever95_build_pe_fixture(
+            NAME app_dos_screen
+            SOURCE app_dos_screen.c
+            DEF kernel32_dos_screen.def
+            PROFILE minimal
+            OUT_VARIABLE FOREVER95_APP_DOS_SCREEN_FIXTURE)
+        forever95_add_qemu_test(
+            NAME k32.dos_screen_parent
+            ALSO_CPU 486
+            APP "${FOREVER95_APP_DOS_SCREEN_FIXTURE}"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_SCREEN}"
+            LABELS "component;win32;process"
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "APP: entered"
+                "LOADED: C:\\DOS\\D1SCR.EXE"
+                "CHECK: dos_screen_ran PASS"
+                "CHECK: dos_screen_merged PASS"
+                "CHECK: dos_screen_attributes PASS"
+                "CHECK: dos_screen_line PASS"
+                "CHECK: dos_screen_cursor PASS"
+                "CHECK: dos_screen_shape PASS"
+                "CHECK: dos_screen_size PASS"
+                "LOADED: C:\\DOS\\HELLO.COM"
+                "APP_STDOUT: Hello, world!"
+                "CHECK: dos_screen_at_cursor PASS"
+                "CHECK: space_destroyed PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+    endif()
 
     # ADR-277: DOS's files from V86, FILES.COM's bits, on C: with the DOS host
     # in C:\WINDOWS\SYSTEM, in every tree.

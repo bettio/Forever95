@@ -1,0 +1,66 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: this is a Windows program's, not kernel code. It is built
+ * by a different compiler for a different target and keeps the Windows
+ * spelling of the API it calls.
+ */
+
+/*
+ * The text screen a DOS program draws in video memory, shown in DOSHOST's
+ * console: a copy of the active page in the console's cells, the CRTC's
+ * cursor as the console's. DOSHOST only.
+ */
+
+#ifndef _VMHOST_SCREEN_H_
+#define _VMHOST_SCREEN_H_
+
+#include "win32.h"
+#include "cpu.h"
+#include "video.h"
+
+#define SCREEN_ROWS 25
+#define SCREEN_COLUMNS 80
+
+typedef struct
+{
+    HANDLE output;
+    /* Whether the output is a console, so video memory is shown in it. */
+    BOOL shown;
+    /* A parent's console, whose size and window go back at the end. */
+    BOOL shared;
+    /* The console's row where video memory's first row is shown. */
+    SHORT top;
+    COORD old_size;
+    SMALL_RECT old_window;
+    /* What the console was last given, and whether it holds anything yet. */
+    CHAR_INFO shadow[SCREEN_ROWS * SCREEN_COLUMNS];
+    BOOL shadow_valid;
+    COORD cursor;
+    DWORD cursor_size;
+    BOOL cursor_visible;
+    BOOL cursor_valid;
+} Screen;
+
+/**
+ * @brief Show video memory in @p output if it is a console: DOSHOST's own made
+ *        80x25, or a parent's, whose window's cells and cursor seed video
+ *        memory and the data area, grown to 25 rows for the program's run
+ *
+ * Called before video_start, which takes the cursor from the data area.
+ */
+void screen_start(Screen *screen, Vm *vm, HANDLE output, BOOL shared);
+
+/** @brief Give the console what changed in the active page, and the cursor */
+void screen_flush(Screen *screen, Vm *vm, const Video *video);
+
+/**
+ * @brief The program has ended: a last flush, and a parent's console as it was,
+ *        scrolled up if the program's cursor went below its last row; the
+ *        cursor's look stays as the program left it
+ */
+void screen_end(Screen *screen, Vm *vm, const Video *video);
+
+#endif /* _VMHOST_SCREEN_H_ */

@@ -106,6 +106,33 @@ BOOL WINAPI k32_SetConsoleMode(DWORD hConsoleHandle, DWORD dwMode)
     return TRUE;
 }
 
+uint32_t k32_console_mirror_serve(uint32_t block_address)
+{
+    uint32_t block[3];
+    uint8_t chunk[CONSOLE_CHUNK];
+
+    if (!process_copy_in(block, (const void *) (uintptr_t) block_address, sizeof(block))) {
+        return FALSE;
+    }
+
+    ConsoleBuffer *buffer = k32_console_output(block[0]);
+
+    if (buffer == NULL || buffer->console == NULL) {
+        return FALSE;
+    }
+    for (uint32_t done = 0; done < block[2];) {
+        uint32_t part = block[2] - done < CONSOLE_CHUNK ? block[2] - done : CONSOLE_CHUNK;
+
+        if (!process_copy_in(chunk, (const uint8_t *) (uintptr_t) block[1] + done, part)) {
+            return FALSE;
+        }
+        console_mirror(buffer->console, chunk, part);
+        done += part;
+    }
+
+    return TRUE;
+}
+
 bool k32_console_write(ConsoleBuffer *buffer, const void *lpBuffer, DWORD count, DWORD *written_out)
 {
     const uint8_t *from = lpBuffer;

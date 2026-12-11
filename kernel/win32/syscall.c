@@ -302,6 +302,10 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         frame->eax = process_console_origin(process_current());
         return;
 
+    case SYSCALL_CONSOLE_MIRROR:
+        frame->eax = k32_console_mirror_serve(frame->ecx);
+        return;
+
 #ifdef CONFIG_GUI
     case SYSCALL_SHELL_MALLOC_ALLOC:
         frame->eax = shell32_malloc_alloc(frame->ecx);

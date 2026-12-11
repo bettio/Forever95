@@ -38,6 +38,8 @@ typedef struct
     /* Wait until @p until, or less: the guest is idle with its interrupts on. */
     void (*wait)(void *context, uint32_t until);
     void *context;
+    /* Show what the guest drew, when it idles and at most once a tick otherwise; may be NULL. */
+    void (*flush)(void *context);
 } MachineClock;
 
 typedef struct
@@ -46,6 +48,8 @@ typedef struct
     MachineClock clock;
     /* The timer's counts INT 08h has added toward the data area's next tick. */
     uint32_t counts;
+    /* When the host was last asked to flush. */
+    uint32_t flushed;
 } Machine;
 
 /* What serves the guest's events: DOS's callouts, each followed by the machine's work. */

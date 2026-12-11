@@ -2803,6 +2803,16 @@
 #define APP_DOS_PARENT_TITLE 0x0004
 #define APP_DOS_PARENT_STACK_BALANCE 0x0008
 
+/* k32.dos_screen_parent: a DOS program's screen in a console program's console (ADR-306). */
+#define APP_DOS_SCREEN_RAN 0x0001
+#define APP_DOS_SCREEN_MERGED 0x0002
+#define APP_DOS_SCREEN_ATTRIBUTES 0x0004
+#define APP_DOS_SCREEN_LINE 0x0008
+#define APP_DOS_SCREEN_CURSOR 0x0010
+#define APP_DOS_SCREEN_SHAPE 0x0020
+#define APP_DOS_SCREEN_SIZE 0x0040
+#define APP_DOS_SCREEN_AT_CURSOR 0x0080
+
 /* k32.dos_files: FILES.COM's bits, DOS's file functions from V86 (ADR-277). */
 #define APP_DOS_FILES_CREATE 0x0001
 #define APP_DOS_FILES_READ_BACK 0x0002

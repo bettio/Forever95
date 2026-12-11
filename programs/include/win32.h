@@ -229,6 +229,21 @@ __declspec(dllimport) BOOL WINAPI GetConsoleCursorInfo(HANDLE hConsoleOutput,
 __declspec(dllimport) BOOL WINAPI ReadConsoleOutputA(HANDLE hConsoleOutput, CHAR_INFO *lpBuffer,
                                                      COORD dwBufferSize, COORD dwBufferCoord,
                                                      SMALL_RECT *lpReadRegion);
+__declspec(dllimport) BOOL WINAPI WriteConsoleOutputA(HANDLE hConsoleOutput, const CHAR_INFO *lpBuffer,
+                                                      COORD dwBufferSize, COORD dwBufferCoord,
+                                                      SMALL_RECT *lpWriteRegion);
+__declspec(dllimport) BOOL WINAPI SetConsoleScreenBufferSize(HANDLE hConsoleOutput, COORD dwSize);
+__declspec(dllimport) BOOL WINAPI SetConsoleWindowInfo(HANDLE hConsoleOutput, BOOL bAbsolute,
+                                                       const SMALL_RECT *lpConsoleWindow);
+__declspec(dllimport) BOOL WINAPI SetConsoleCursorInfo(HANDLE hConsoleOutput,
+                                                       const CONSOLE_CURSOR_INFO *lpConsoleCursorInfo);
+__declspec(dllimport) BOOL WINAPI SetConsoleCursorPosition(HANDLE hConsoleOutput,
+                                                           COORD dwCursorPosition);
+__declspec(dllimport) BOOL WINAPI ScrollConsoleScreenBufferA(HANDLE hConsoleOutput,
+                                                             const SMALL_RECT *lpScrollRectangle,
+                                                             const SMALL_RECT *lpClipRectangle,
+                                                             COORD dwDestinationOrigin,
+                                                             const CHAR_INFO *lpFill);
 
 /* USER32 and GDI32. */
 typedef struct

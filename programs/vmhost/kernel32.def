@@ -14,6 +14,14 @@ SetConsoleTitleA@4
 SetConsoleCtrlHandler@8
 Sleep@4
 GetTickCount@0
+GetConsoleScreenBufferInfo@8
+ReadConsoleOutputA@20
+WriteConsoleOutputA@20
+SetConsoleScreenBufferSize@8
+SetConsoleWindowInfo@12
+SetConsoleCursorInfo@8
+SetConsoleCursorPosition@8
+ScrollConsoleScreenBufferA@20
 lstrcpyA@8
 lstrcatA@8
 GetStartupInfoA@4

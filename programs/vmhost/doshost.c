@@ -37,11 +37,15 @@
 #include "dos_memory.h"
 #include "dos_os.h"
 #include "machine.h"
+#include "screen.h"
 #include "video.h"
 #include "v86.h"
 
 #define SYSCALL_FOREIGN_PROGRAM 0xF029UL
 #define SYSCALL_CONSOLE_ORIGIN 0xF02CUL
+#define SYSCALL_CONSOLE_MIRROR 0xF030UL
+#define STDERR_HANDLE 2U
+#define TAB_STOP 8U
 #define ORIGIN_KIND 0xFFUL
 #define ORIGIN_NONE 0UL
 #define ORIGIN_OWN 2UL
@@ -70,6 +74,21 @@ typedef struct
 } ForeignProgram;
 
 /*
+ * Where DOS's console text goes, by what its standard handle is. The screen
+ * is the console the host is in, whatever the handle: Windows 95 showed
+ * D1SCR's line in D1CON's console though D1CON handed it no handles.
+ */
+typedef enum
+{
+    /* The console: the screen, and the console's serial mirror. */
+    StreamScreen,
+    /* A device that is no console: the screen, and the device. */
+    StreamBeside,
+    /* A file or a pipe, a redirected MZ program's: there only. */
+    StreamAway
+} stream_kind_t;
+
+/*
  * What DOSHOST's own calls keep. dos_os's entries take their context as a
  * DosHandles, so the handles come first.
  */
@@ -79,6 +98,9 @@ typedef struct
     DosMemory memory;
     Machine machine;
     Video video;
+    Screen screen;
+    stream_kind_t output_kind;
+    stream_kind_t error_kind;
 } DosHost;
 
 /* Statics, so they start zeroed with no C runtime to zero them, and stay off the stack. */
@@ -130,6 +152,72 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
     return answered;
 }
 
+/* The bytes to the console's serial mirror, without drawing them (0xF030). */
+static void mirror(HANDLE output, const uint8_t *bytes, uint32_t count)
+{
+    DWORD block[3] = {(DWORD) output, (DWORD) bytes, count};
+    unsigned long id = SYSCALL_CONSOLE_MIRROR;
+    const void *argument = block;
+
+    __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(argument) : : "edx", "memory", "cc");
+}
+
+static stream_kind_t stream_kind(HANDLE handle)
+{
+    CONSOLE_SCREEN_BUFFER_INFO info;
+
+    if (GetConsoleScreenBufferInfo(handle, &info)) {
+        return StreamScreen;
+    }
+
+    return GetFileType(handle) == FILE_TYPE_CHAR ? StreamBeside : StreamAway;
+}
+
+/* Into video memory through the BIOS's teletype, DOS expanding TAB to the next eighth column (D1CHR). */
+static void teletype(DosHost *own, const uint8_t *bytes, uint32_t count)
+{
+    uint8_t page = 0;
+
+    (void) cpu_read(&vm, 0x40, 0x62, &page, 1);
+    for (uint32_t at = 0; at < count; at++) {
+        if (bytes[at] != '\t') {
+            (void) video_teletype(&own->video, &vm, bytes[at], page);
+            continue;
+        }
+
+        uint8_t column = 0;
+
+        (void) cpu_read(&vm, 0x40, (uint16_t) (0x50U + 2U * page), &column, 1);
+        do {
+            (void) video_teletype(&own->video, &vm, ' ', page);
+        } while (++column % TAB_STOP != 0);
+    }
+}
+
+/*
+ * DOS's console output: on the screen, unless it was redirected to a file
+ * or a pipe, and to wherever the stream goes besides, the console's serial
+ * mirror for a console, as WriteConsoleA would send it, or the device.
+ */
+static bool on_write(void *context, uint16_t handle, const uint8_t *bytes, uint32_t count,
+                     uint32_t *written_out)
+{
+    DosHost *own = context;
+    stream_kind_t kind = handle == STDERR_HANDLE ? own->error_kind : own->output_kind;
+
+    if (!own->screen.shown || kind == StreamAway) {
+        return dos_os_write(context, handle, bytes, count, written_out);
+    }
+    teletype(own, bytes, count);
+    if (kind == StreamBeside) {
+        return dos_os_write(context, handle, bytes, count, written_out);
+    }
+    mirror(handle == STDERR_HANDLE ? own->handles.error : own->handles.output, bytes, count);
+    *written_out = count;
+
+    return true;
+}
+
 static bool on_port_in(void *context, uint16_t port, uint8_t *value_out)
 {
     DosHost *own = context;
@@ -163,7 +251,13 @@ static void clock_wait(void *context, uint32_t until)
     }
 }
 
-static const MachineClock machine_clock = {clock_now, clock_wait, NULL};
+static void clock_flush(void *context)
+{
+    (void) context;
+    screen_flush(&host.screen, &vm, &host.video);
+}
+
+static const MachineClock machine_clock = {clock_now, clock_wait, NULL, clock_flush};
 
 /* The data area's ticks for the time of day now. */
 static uint32_t ticks_now(void)
@@ -364,29 +458,41 @@ void mainCRTStartup(void)
     if (dos_load(&vm, &given, &loaded) != DosLoadOk) {
         ExitProcess(EXIT_NOT_LOADED);
     }
+    HANDLE console = CreateFileA("CONOUT$", GENERIC_READ | GENERIC_WRITE,
+                                 FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
+
     if (given_handles && !mz) {
-        host.handles.output = CreateFileA("CONOUT$", GENERIC_READ | GENERIC_WRITE,
-                                          FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0,
-                                          0);
-        host.handles.error = host.handles.output;
+        host.handles.output = console;
+        host.handles.error = console;
     } else {
         host.handles.output = GetStdHandle(STD_OUTPUT_HANDLE);
         host.handles.error = GetStdHandle(STD_ERROR_HANDLE);
     }
+    host.output_kind = stream_kind(host.handles.output);
+    host.error_kind = stream_kind(host.handles.error);
     host_os = dos_os;
     host_os.interrupt = on_dos_interrupt;
     host_os.port_in = on_port_in;
     host_os.port_out = on_port_out;
+    host_os.write = on_write;
     /* The environment's header, which dos_load lays first, starts the chain. */
     if (!dos_memory_start(&vm, &host.memory, (uint16_t) (DOS_ENVIRONMENT_SEGMENT - 1U))) {
         ExitProcess(EXIT_NO_MEGABYTE);
     }
     dos_start(&vm, &dos, &host_os, &host, loaded.psp);
-    if (!bios_start(&vm) || !video_start(&host.video, &vm) ||
+    if (!bios_start(&vm)) {
+        ExitProcess(EXIT_NO_MEGABYTE);
+    }
+    screen_start(&host.screen, &vm, console, (origin & ORIGIN_KIND) != ORIGIN_OWN);
+    if (!video_start(&host.video, &vm) ||
         !machine_start(&host.machine, &vm, &loaded.regs, &machine_clock, ticks_now())) {
         ExitProcess(EXIT_NO_MEGABYTE);
     }
-    if (!cpu_run(&vm, &loaded.regs)) {
+
+    BOOL ran = cpu_run(&vm, &loaded.regs);
+
+    screen_end(&host.screen, &vm, &host.video);
+    if (!ran) {
         ExitProcess(EXIT_NOT_RUN);
     }
     if (dos.faulted) {

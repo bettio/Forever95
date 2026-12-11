@@ -322,6 +322,7 @@
 #define K32_FOREIGN_LIBRARY_SUITE "k32.foreign_library"
 #define K32_FOREIGN_DRIVE_SUITE "k32.foreign_drive"
 #define K32_DOS_CONSOLE_PARENT_SUITE "k32.dos_console_parent"
+#define K32_DOS_SCREEN_PARENT_SUITE "k32.dos_screen_parent"
 #define K32_DOS_FILES_SUITE "k32.dos_files"
 #define K32_DOS_DIRS_SUITE "k32.dos_dirs"
 #define K32_FOREIGN_NO_HOST_SUITE "k32.foreign_no_host"
@@ -4335,6 +4336,27 @@ static void run_dos_console_parent_suite(const SuiteContext *context)
         {"dos_parent_mz", APP_DOS_PARENT_MZ},
         {"dos_parent_title", APP_DOS_PARENT_TITLE},
         {"dos_parent_stack_balance", APP_DOS_PARENT_STACK_BALANCE},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+}
+
+/*
+ * ADR-306: a DOS program's screen in a console program's console: video
+ * memory seeded from the console's cells, the program's writes, line and
+ * cursor brought back, the console its own size again.
+ */
+static void run_dos_screen_parent_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_screen_ran", APP_DOS_SCREEN_RAN},
+        {"dos_screen_merged", APP_DOS_SCREEN_MERGED},
+        {"dos_screen_attributes", APP_DOS_SCREEN_ATTRIBUTES},
+        {"dos_screen_line", APP_DOS_SCREEN_LINE},
+        {"dos_screen_cursor", APP_DOS_SCREEN_CURSOR},
+        {"dos_screen_shape", APP_DOS_SCREEN_SHAPE},
+        {"dos_screen_size", APP_DOS_SCREEN_SIZE},
+        {"dos_screen_at_cursor", APP_DOS_SCREEN_AT_CURSOR},
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
@@ -12334,6 +12356,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_foreign_drive_suite(context);
     } else if (strcmp(name, K32_DOS_CONSOLE_PARENT_SUITE) == 0) {
         run_dos_console_parent_suite(context);
+    } else if (strcmp(name, K32_DOS_SCREEN_PARENT_SUITE) == 0) {
+        run_dos_screen_parent_suite(context);
     } else if (strcmp(name, K32_DOS_FILES_SUITE) == 0) {
         run_dos_files_suite(context);
     } else if (strcmp(name, K32_DOS_DIRS_SUITE) == 0) {

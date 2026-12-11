@@ -544,6 +544,15 @@ extern "C" {
 #define VM86_STOPPED_WINDOW 2U
 #define VM86_EFLAGS_WINDOW 0x100000U
 
+/*
+ * A DOS host's console text, to the console's serial mirror as WriteConsoleA
+ * would send it, but not drawn (ADR-306): the host draws the screen from its
+ * program's video memory itself. ECX points at three words: the console
+ * output handle, the bytes' address and their count. EAX comes back TRUE, or
+ * FALSE for a handle that names no console output or bytes it cannot read.
+ */
+#define SYSCALL_CONSOLE_MIRROR 0xF030
+
 #ifdef __cplusplus
 }
 #endif
