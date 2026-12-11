@@ -137,6 +137,7 @@ static const Suite suites[] = {
     {"vmhost_command", test_vmhost_command},
     {"vmhost_load", test_vmhost_load},
     {"vmhost_dos", test_vmhost_dos},
+    {"vmhost_memory", test_vmhost_memory},
     {"w16_modules", test_w16_modules},
     {"w16_global", test_w16_global},
     {"w16_local", test_w16_local},

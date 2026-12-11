@@ -14,6 +14,8 @@
  * It lays out the program's low megabyte as Windows 95's DOS box laid it out,
  * runs the program in virtual-8086 mode, and serves DOS's calls through the
  * Win32 calls any console program makes. It ends with the program's code.
+ * Some of DOS's calls are DOSHOST's alone, answered before the DOS layer it
+ * shares with the Win16 host: memory's arena chain (dos_memory.c).
  *
  * Its console is any console program's (ADR-272), and it keeps Windows 95's
  * rules for a DOS program's window (W1 §8, PROVISIONAL until run 13): in its
@@ -31,6 +33,7 @@
 #include "command.h"
 #include "cpu.h"
 #include "dos.h"
+#include "dos_memory.h"
 #include "dos_os.h"
 #include "v86.h"
 
@@ -61,10 +64,22 @@ typedef struct
     DWORD size;
 } ForeignProgram;
 
+/*
+ * What DOSHOST's own calls keep. dos_os's entries take their context as a
+ * DosHandles, so the handles come first.
+ */
+typedef struct
+{
+    DosHandles handles;
+    DosMemory memory;
+} DosHost;
+
 /* Statics, so they start zeroed with no C runtime to zero them, and stay off the stack. */
 static Vm vm;
 static Dos dos;
-static DosHandles handles;
+static DosHost host;
+/* dos_os's table, with DOSHOST's own calls answered before DOS's. */
+static DosOs host_os;
 static char tail[COMMAND_TAIL_MAX + 1];
 static char path[PATH_SIZE];
 static char short_path[PATH_SIZE];
@@ -73,6 +88,20 @@ static char title[sizeof(FINISHED) + NAME_SIZE];
 static uint8_t finished_code;
 
 void mainCRTStartup(void);
+
+/* The INT 21h calls only DOSHOST answers: memory, which the Win16 host keeps its own way. */
+static bool on_dos_interrupt(void *context, Vm *machine, uint8_t vector, GuestRegs *regs,
+                             cpu_next_t *next_out)
+{
+    DosHost *own = context;
+
+    if (vector != 0x21 || !dos_memory_call(machine, &own->memory, dos.psp, regs)) {
+        return false;
+    }
+    *next_out = CpuGoOn;
+
+    return true;
+}
 
 static BOOL foreign_program(ForeignProgram *program)
 {
@@ -191,14 +220,21 @@ void mainCRTStartup(void)
         ExitProcess(EXIT_NOT_LOADED);
     }
     if (given_handles && !mz) {
-        handles.output = CreateFileA("CONOUT$", GENERIC_READ | GENERIC_WRITE,
-                                     FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
-        handles.error = handles.output;
+        host.handles.output = CreateFileA("CONOUT$", GENERIC_READ | GENERIC_WRITE,
+                                          FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0,
+                                          0);
+        host.handles.error = host.handles.output;
     } else {
-        handles.output = GetStdHandle(STD_OUTPUT_HANDLE);
-        handles.error = GetStdHandle(STD_ERROR_HANDLE);
+        host.handles.output = GetStdHandle(STD_OUTPUT_HANDLE);
+        host.handles.error = GetStdHandle(STD_ERROR_HANDLE);
     }
-    dos_start(&vm, &dos, &dos_os, &handles, loaded.psp);
+    host_os = dos_os;
+    host_os.interrupt = on_dos_interrupt;
+    /* The environment's header, which dos_load lays first, starts the chain. */
+    if (!dos_memory_start(&vm, &host.memory, (uint16_t) (DOS_ENVIRONMENT_SEGMENT - 1U))) {
+        ExitProcess(EXIT_NO_MEGABYTE);
+    }
+    dos_start(&vm, &dos, &host_os, &host, loaded.psp);
     if (!cpu_run(&vm, &loaded.regs)) {
         ExitProcess(EXIT_NOT_RUN);
     }

@@ -348,6 +348,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/vmhost/dos_files.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/dos_dirs.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_dos.c"
+        "${CMAKE_SOURCE_DIR}/programs/vmhost/dos_memory.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_memory.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/w16_modules.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/registries.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/kernel16.c"
@@ -390,7 +392,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_proc.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_msg.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -978,6 +980,7 @@ add_custom_target(dos_programs ALL DEPENDS ${dos_outputs})
 # beside tools.ne_fixtures at the end, checks them.
 if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME D1HELO SOURCES d1helo.c OUT_VARIABLE dos_d1helo_program)
+    forever95_build_dos_fixture(NAME D1MEM SOURCES d1mem.c OUT_VARIABLE dos_d1mem_program)
 endif()
 
 # The 16-bit Windows test programs (ADR-274), built from their sources by Open
@@ -20858,6 +20861,31 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_EXIT:"
             "PANIC:"
             "CPU_EXCEPTION:")
+
+    # D1MEM, held to what Windows 95's DOS box answered it in D1: the arena
+    # chain from the program's own block on, the three fits, the joins only
+    # 48h's and 4Ah's walks make, the resize that fails at its largest size,
+    # errors 7, 8 and 9, no upper memory; and two holes kept apart, which D1
+    # did not try, where best fit and first fit part.
+    if(FOREVER95_CAN_BUILD_NE_FIXTURES)
+        forever95_add_runtime_test(
+            NAME run.dos_memory
+            APP "${dos_d1mem_program}"
+            LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+            LABELS "runtime;process;win32"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D1MEM.txt"
+            EXPECT
+                "APP: entered"
+                "RUN: exited"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "DLL_STUB:"
+                "PE_ERROR:"
+                "PANIC:"
+                "CPU_EXCEPTION:"
+                "USER_EXCEPTION:")
+    endif()
 
     if(FOREVER95_GUI)
         # ADR-278: 16-bit Windows programs booted as the program, the real
