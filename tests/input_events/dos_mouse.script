@@ -1,0 +1,18 @@
+# ADR-316: MOUSE.EXE's pointer in its own window: two moves, the left
+# button pressed and let go, a move back, the right button pressed and let
+# go, each far enough apart to be its own call of the program's handler.
+wait 500
+move 16 0
+wait 300
+move 0 24
+wait 300
+press left
+wait 300
+release left
+wait 300
+move -16 0
+wait 300
+press right
+wait 300
+release right
+wait 500

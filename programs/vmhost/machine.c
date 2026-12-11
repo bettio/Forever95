@@ -58,6 +58,8 @@
 /* The ROM's services: HLT, then one of these. */
 #define SERVICE_TICK 0x01U
 #define SERVICE_KEY 0x02U
+#define SERVICE_MOUSE_ARGUMENTS 0x03U
+#define SERVICE_MOUSE_RETURNED 0x04U
 
 /*
  * 0200 INT 08h: push ax; hlt, SERVICE_TICK; int 1Ch; mov al, 20h; out 20h, al;
@@ -66,6 +68,10 @@
  * 020C INT 09h: push ax; in al, 60h; mov ah, 4Fh; stc; int 15h; jnc 021E;
  *      hlt, SERVICE_KEY; test ah, ah; jz 021E; int 1Bh;
  * 021E cli; mov al, 20h; out 20h, al; pop ax; iret
+ * 0225 the mouse's handler: push ax, bx, cx, dx, si, di, bp, ds, es;
+ *      hlt, SERVICE_MOUSE_ARGUMENTS; call far [cs:0241]; hlt,
+ *      SERVICE_MOUSE_RETURNED; pop es, ds, bp, di, si, dx, cx, bx, ax; iret
+ * 0241 the handler's address, which INT 33h 000Ch writes
  *
  * INT 09h is an AT BIOS's: the byte port 60h gives goes to INT 15h's
  * keyboard intercept with the carry set, and only a carry still set leaves
@@ -78,12 +84,18 @@ static const uint8_t rom[] = {
     0x50, 0xE4, 0x60, 0xB4, 0x4F, 0xF9, 0xCD, 0x15, 0x73, 0x08,
     0xF4, SERVICE_KEY, 0x84, 0xE4, 0x74, 0x02, 0xCD, 0x1B,
     0xFA, 0xB0, 0x20, 0xE6, 0x20, 0x58, 0xCF,
+    0x50, 0x53, 0x51, 0x52, 0x56, 0x57, 0x55, 0x1E, 0x06,
+    0xF4, SERVICE_MOUSE_ARGUMENTS, 0x2E, 0xFF, 0x1E, 0x41, 0x02,
+    0xF4, SERVICE_MOUSE_RETURNED,
+    0x07, 0x1F, 0x5D, 0x5F, 0x5E, 0x5A, 0x59, 0x5B, 0x58, 0xCF,
+    0x00, 0x00, 0x00, 0x00,
 };
 /* clang-format on */
 
 #define ROM_TIMER 0x0200U
 #define ROM_USER_TICK 0x020BU
 #define ROM_KEYBOARD 0x020CU
+#define ROM_MOUSE 0x0225U
 
 /* One VM a process, and so one machine. */
 static Machine *the_machine;
@@ -133,6 +145,20 @@ static bool tick_data_area(Machine *machine, Vm *vm)
     return write_ticks(vm, count);
 }
 
+/* @p segment : @p offset entered as a 386 in real mode enters a handler: FLAGS, CS and IP pushed, IF and TF cleared. */
+static bool enter_at(Vm *vm, GuestRegs *regs, uint16_t segment, uint16_t offset)
+{
+    if (!cpu_push16(vm, regs, (uint16_t) (regs->eflags & 0xFFFFU)) ||
+        !cpu_push16(vm, regs, regs->cs) || !cpu_push16(vm, regs, (uint16_t) (regs->eip & 0xFFFFU))) {
+        return false;
+    }
+    regs->eflags &= ~(uint32_t) (CPU_FLAG_INTERRUPT | CPU_FLAG_TRAP);
+    regs->cs = segment;
+    regs->eip = offset;
+
+    return true;
+}
+
 /* After an event: the timer up to now, what is due delivered, the next step bounded. */
 static cpu_next_t settle(Vm *vm, GuestRegs *regs, cpu_next_t next)
 {
@@ -153,8 +179,21 @@ static cpu_next_t settle(Vm *vm, GuestRegs *regs, cpu_next_t next)
     }
     pc_advance(&machine->pc, now);
     (void) pc_deliver(&machine->pc, vm, regs);
+    /*
+     * The mouse's handler, called as Windows 95's driver calls it: with the
+     * guest's interrupts on and none in service, one call at a time (D1MOU).
+     */
+    if (machine->mouse != NULL && (regs->eflags & CPU_FLAG_INTERRUPT) != 0 &&
+        machine->pc.master.isr == 0 && machine->pc.slave.isr == 0 &&
+        mouse_due(machine->mouse, now) &&
+        enter_at(vm, regs, MACHINE_ROM_SEGMENT, ROM_MOUSE)) {
+        mouse_entered(machine->mouse, now);
+    }
     vm->until = pc_deadline(&machine->pc, now);
-    if (pc_wants_window(&machine->pc, regs)) {
+    /* The window for the mouse's handler too: an INT 8 that ends with IRET otherwise hides it. */
+    if (pc_wants_window(&machine->pc, regs) ||
+        (machine->mouse != NULL && (regs->eflags & CPU_FLAG_INTERRUPT) == 0 &&
+         mouse_due(machine->mouse, now))) {
         regs->eflags |= CPU_FLAG_WINDOW;
     } else {
         regs->eflags &= ~(uint32_t) CPU_FLAG_WINDOW;
@@ -179,6 +218,10 @@ static void rom_call(Machine *machine, Vm *vm, GuestRegs *regs)
         bool broke = keyboard_byte(vm, (uint8_t) (regs->eax & 0xFFU));
 
         regs->eax = (regs->eax & 0xFFFF00FFU) | (broke ? 0x0100U : 0U);
+    } else if (service == SERVICE_MOUSE_ARGUMENTS && machine->mouse != NULL) {
+        mouse_arguments(machine->mouse, regs);
+    } else if (service == SERVICE_MOUSE_RETURNED && machine->mouse != NULL) {
+        mouse_returned(machine->mouse);
     }
 }
 
@@ -272,16 +315,8 @@ static bool enter_vector(Vm *vm, GuestRegs *regs, uint8_t vector)
     uint16_t offset;
     uint16_t segment;
 
-    if (!cpu_read16(vm, 0, vector * 4U, &offset) || !cpu_read16(vm, 0, vector * 4U + 2U, &segment) ||
-        !cpu_push16(vm, regs, (uint16_t) (regs->eflags & 0xFFFFU)) ||
-        !cpu_push16(vm, regs, regs->cs) || !cpu_push16(vm, regs, (uint16_t) (regs->eip & 0xFFFFU))) {
-        return false;
-    }
-    regs->eflags &= ~(uint32_t) (CPU_FLAG_INTERRUPT | CPU_FLAG_TRAP);
-    regs->cs = segment;
-    regs->eip = offset;
-
-    return true;
+    return cpu_read16(vm, 0, vector * 4U, &offset) &&
+           cpu_read16(vm, 0, vector * 4U + 2U, &segment) && enter_at(vm, regs, segment, offset);
 }
 
 bool machine_interrupt(Vm *vm, GuestRegs *regs, uint8_t vector)
@@ -330,6 +365,7 @@ bool machine_start(Machine *machine, Vm *vm, GuestRegs *regs, const MachineClock
 {
     machine->clock = *clock;
     machine->counts = 0;
+    machine->mouse = NULL;
     machine->flushed = clock->now(clock->context);
     pc_start(&machine->pc, now_of(machine));
     the_machine = machine;

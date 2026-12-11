@@ -41,6 +41,7 @@
 #include "long_os.h"
 #include "longnames.h"
 #include "machine.h"
+#include "mouse.h"
 #include "multiplex.h"
 #include "screen.h"
 #include "video.h"
@@ -123,6 +124,7 @@ typedef struct
     DosChars chars;
     DosMultiplex multiplex;
     DosLongNames long_names;
+    DosMouse mouse;
 } DosHost;
 
 /* Statics, so they start zeroed with no C runtime to zero them, and stay off the stack. */
@@ -259,14 +261,9 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
                    dos_memory_call(guest, &own->memory, dos.psp, regs) ||
                    long_names_call(&own->long_names, guest, &dos, regs);
         break;
-    /*
-     * No mouse's driver yet: every call comes back as it went in, as from the
-     * IRET a DOS without one keeps there, so a reset's AX=0000 says there is
-     * no mouse (PROVISIONAL: Windows 95's box has a driver, which D1MOU
-     * measured).
-     */
+    /* The mouse's driver (ADR-316): a call it does not know is DOS's, which says so. */
     case 0x33:
-        answered = true;
+        answered = mouse_call(&own->mouse, guest, regs, MACHINE_ROM_MOUSE_HANDLER);
         break;
     case 0x2F:
         switch (multiplex_call(&own->multiplex, guest, regs)) {
@@ -546,7 +543,20 @@ static void clock_keys(void *context, uint32_t now)
 
         raw_polled = now;
         for (unsigned long at = 0; at < count; at++) {
-            give_key(&got[at]);
+            if (got[at].EventType == MOUSE_EVENT) {
+                const MOUSE_EVENT_RECORD *pointer = &got[at].Event.MouseEvent;
+
+                mouse_record(&host.mouse, (uint16_t) pointer->dwMousePosition.X,
+                             (uint16_t) pointer->dwMousePosition.Y,
+                             (uint16_t) (((pointer->dwButtonState & FROM_LEFT_1ST_BUTTON_PRESSED) != 0
+                                              ? MOUSE_LEFT
+                                              : 0U) |
+                                         ((pointer->dwButtonState & RIGHTMOST_BUTTON_PRESSED) != 0
+                                              ? MOUSE_RIGHT
+                                              : 0U)));
+            } else {
+                give_key(&got[at]);
+            }
         }
     }
     if (!typing && typed_next < typed_count && (int32_t) (now - typing_by) >= 0) {
@@ -821,6 +831,8 @@ void mainCRTStartup(void)
         !machine_start(&host.machine, &vm, &loaded.regs, &machine_clock, ticks_now())) {
         ExitProcess(EXIT_NO_MEGABYTE);
     }
+    mouse_start(&host.mouse);
+    host.machine.mouse = &host.mouse;
 
     BOOL ran = cpu_run(&vm, &loaded.regs);
 

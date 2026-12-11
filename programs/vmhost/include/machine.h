@@ -20,6 +20,7 @@
 
 #include "cpu.h"
 #include "dos.h"
+#include "mouse.h"
 #include "pc.h"
 
 #ifdef __cplusplus
@@ -29,6 +30,8 @@ extern "C" {
 /* Where the ROM's routines start: the 256 vector stubs are below it. */
 #define MACHINE_ROM_SEGMENT 0xF000U
 #define MACHINE_ROM_START 0x0200U
+/* Where the ROM keeps the mouse's handler, which INT 33h 000Ch sets. */
+#define MACHINE_ROM_MOUSE_HANDLER 0x0241U
 
 /* The host's time and its idle wait. */
 typedef struct
@@ -52,6 +55,8 @@ typedef struct
     uint32_t counts;
     /* When the host was last asked to flush. */
     uint32_t flushed;
+    /* The mouse's driver, whose handler the ROM calls; NULL for none. */
+    DosMouse *mouse;
 } Machine;
 
 /* What serves the guest's events: DOS's callouts, each followed by the machine's work. */

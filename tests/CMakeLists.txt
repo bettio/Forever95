@@ -359,6 +359,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_video.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/keyboard.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_keyboard.c"
+        "${CMAKE_SOURCE_DIR}/programs/vmhost/mouse.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_mouse.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/w16_modules.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/registries.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/kernel16.c"
@@ -401,7 +403,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_proc.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_msg.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -1006,6 +1008,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME LFN SOURCES lfn.c OUT_VARIABLE dos_lfn_program)
     forever95_build_dos_fixture(NAME UTILSTRT SOURCES utilstrt.c OUT_VARIABLE dos_utilstrt_program)
     forever95_build_dos_fixture(NAME PEEK SOURCES peek.c OUT_VARIABLE dos_peek_program)
+    forever95_build_dos_fixture(NAME MOUSE SOURCES mouse.c OUT_VARIABLE dos_mouse_program)
 endif()
 
 # The 16-bit Windows test programs (ADR-274), built from their sources by Open
@@ -22301,7 +22304,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
 
         # ADR-312: what Windows 95's EDIT asks at its start beside its files
         # (D1SPY): 65h's tables, Windows 95's own for code page 437, and INT
-        # 33h's resets with no mouse's driver yet.
+        # 33h's resets, which find the mouse's driver (ADR-316).
         forever95_add_qemu_test(
             NAME k32.dos_editstrt
             SUITE k32.dos_run
@@ -22752,6 +22755,31 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "RUN: exited"
                 "APP_EXIT: 0"
                 "RUN: done")
+
+        # ADR-316: MOUSE.EXE in its own window, the pointer moved and clicked
+        # over it: the driver's answers, its handler's calls (their ticks
+        # masked), the buttons' counts and mickeys. Its window stays
+        # "Finished" once it ends, so the run ends at its last line.
+        if(FOREVER95_CAN_BUILD_NE_FIXTURES)
+            forever95_add_runtime_test(
+                NAME runtime.dos_mouse
+                APP "${dos_mouse_program}"
+                LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+                CONSOLE_VIEW
+                INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/dos_mouse.script"
+                INPUT_READY "MOUSE:ready"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/MOUSE.txt"
+                STDOUT_UNTIL "MOUSE:END"
+                STDOUT_MASK "\\|t=[0-9A-F]+" "|t=*"
+                LABELS "runtime;gui;input"
+                TIMEOUT 60
+                EXPECT
+                    "RUN: waiting for input"
+                REJECT
+                    "DLL_STUB:"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+        endif()
 
         # ADR-309: the same fourteen keys typed into KEYS.EXE's own window,
         # through CONSOLE.EXE's raw keys, read as k32.dos_keys reads them. Its

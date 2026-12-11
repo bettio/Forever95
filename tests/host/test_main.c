@@ -142,6 +142,7 @@ static const Suite suites[] = {
     {"vmhost_machine", test_vmhost_machine},
     {"vmhost_video", test_vmhost_video},
     {"vmhost_keyboard", test_vmhost_keyboard},
+    {"vmhost_mouse", test_vmhost_mouse},
     {"w16_modules", test_w16_modules},
     {"w16_global", test_w16_global},
     {"w16_local", test_w16_local},

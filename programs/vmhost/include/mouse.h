@@ -1,0 +1,99 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _VMHOST_MOUSE_H_
+#define _VMHOST_MOUSE_H_
+
+/*
+ * The mouse's driver, INT 33h, as Windows 95's DOS box answers it in a window
+ * (D1MOU; ADR-316): positions in cells of 8 by 8 on a plane of 640 by 200,
+ * mickeys by 000Fh's ratio, no cursor drawn into video memory, and an event
+ * handler called through the ROM at most once a tick. Pure: guest memory only
+ * through the CPU interface.
+ */
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "cpu.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* The buttons a record or a call names: bit 0 the left, bit 1 the right. */
+#define MOUSE_LEFT 0x01U
+#define MOUSE_RIGHT 0x02U
+#define MOUSE_BUTTONS 2U
+
+typedef struct
+{
+    /* The pointer on the 640 by 200 plane, at its cell's corner, and its buttons. */
+    int16_t x;
+    int16_t y;
+    uint16_t buttons;
+    /* 0005h's and 0006h's counts since each last asked, and where the last one was. */
+    uint16_t presses[MOUSE_BUTTONS];
+    uint16_t releases[MOUSE_BUTTONS];
+    int16_t pressed_x[MOUSE_BUTTONS];
+    int16_t pressed_y[MOUSE_BUTTONS];
+    int16_t released_x[MOUSE_BUTTONS];
+    int16_t released_y[MOUSE_BUTTONS];
+    /* Mickeys since 000Bh last read them, and since the reset: the handler's SI and DI. */
+    int16_t motion_x;
+    int16_t motion_y;
+    int16_t running_x;
+    int16_t running_y;
+    /* 000Fh's mickeys a cell of 8 pixels, across and down. */
+    uint16_t ratio_x;
+    uint16_t ratio_y;
+    /* 001Ah's sensitivities and threshold, which 001Bh gives back. */
+    uint16_t speeds[3];
+    /* 0007h's and 0008h's ranges, kept: in a window they do not hold the pointer (D1MOU). */
+    int16_t range[4];
+    /* 0001h's and 0002h's count: 0 shown, below hidden. Nothing is drawn. */
+    int16_t shown;
+    /* 000Ch's events and handler, the events the handler has not had, and its call. */
+    uint16_t mask;
+    uint16_t handler_segment;
+    uint16_t handler_offset;
+    uint16_t pending;
+    bool in_call;
+    uint32_t called;
+} DosMouse;
+
+/** @brief The driver as at its reset, no handler set */
+void mouse_start(DosMouse *mouse);
+
+/**
+ * @brief A console's pointer record: its cell, @p column and @p row, and the
+ *        buttons it holds (MOUSE_LEFT, MOUSE_RIGHT)
+ */
+void mouse_record(DosMouse *mouse, uint16_t column, uint16_t row, uint16_t buttons);
+
+/**
+ * @brief INT 33h with @p regs: false for a function not built. 000Ch writes
+ *        the handler's address at @p handler_at in the ROM's segment.
+ */
+bool mouse_call(DosMouse *mouse, Vm *vm, GuestRegs *regs, uint16_t handler_at);
+
+/** @brief Whether the handler is to be called now: events under its mask, none running, a tick since the last */
+bool mouse_due(const DosMouse *mouse, uint32_t now);
+
+/** @brief The machine entered the ROM's call of the handler at @p now */
+void mouse_entered(DosMouse *mouse, uint32_t now);
+
+/** @brief The handler's registers for the events it has not had, which it now has */
+void mouse_arguments(DosMouse *mouse, GuestRegs *regs);
+
+/** @brief The handler returned */
+void mouse_returned(DosMouse *mouse);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _VMHOST_MOUSE_H_ */
