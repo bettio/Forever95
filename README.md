@@ -72,7 +72,10 @@ Windows 95's and the others are Forever95's own (`programs/`; configuring with
 WordPad, `WORDPAD.EXE`, runs unchanged over those and Windows 95's rich edit control,
 `RICHED32.DLL`. Windows 95's MS-DOS Editor, `EDIT.COM`, with its help, and its `MORE.COM` and
 `CHOICE.COM` run unchanged in Forever95's own DOS host. WinRAR 2.00's installer installs WinRAR
-into `C:\WinRAR` on the shell's image, from its Start menu. Names are upper
+into `C:\WinRAR` on the shell's image, from its Start menu. Acrobat Reader 3.01's self-extracting
+installer, `acrobat3.exe`, installs Acrobat Reader into `C:\Acrobat3\Reader` on the shell's image,
+with its uninstaller and Start menu shortcuts, and shows its README in WordPad through Windows
+95's Write, `WRITE.EXE`, and its converter, `WRITE32.WPC`. Names are upper
 case but the installer's, which keeps the name it is distributed under. Take
 only the files you need: an image is built for each program whose files are
 present.
@@ -209,9 +212,10 @@ runs there too: `c:\win16\hello.exe`, typed in the Run box, runs in Forever95's 
 `W16HOST.EXE` in `C:\WINDOWS\SYSTEM`, and says "Hello, world!" in a box of its own;
 `c:\win16\demo.exe` opens a 16-bit window with its own icon and menu, paints in it, counts the
 seconds and shows its About box. With Acrobat Reader 3.01's `acrobat3.exe` in `local/`, it is in
-`C:\SETUP`, where it unpacks its installer, whose status dialog and progress bar run until it
-starts its 32-bit engine: Forever95 cannot run that engine yet, and the installer says so in a box
-of its own. Windows 95's MS-DOS Editor is in `C:\WINDOWS\COMMAND`, where
+`C:\SETUP`: `c:\setup\acrobat3.exe` in the Run box installs Acrobat Reader from its first box to
+its last (Alt+Y accepts its licence), shows its README in WordPad at Finish, and leaves its
+shortcuts in Start, Programs, Adobe Acrobat. The install needs the image's own disk (`-drive`): the
+RAM disk keeps too little for it. Windows 95's MS-DOS Editor is in `C:\WINDOWS\COMMAND`, where
 Windows 95 keeps it, with MORE and CHOICE: `c:\windows\command\edit.com c:\notes.txt` in the Run
 box opens it in a window of its own, to type, use its menus with Alt and save. Each
 program or DLL started from a drive is named
