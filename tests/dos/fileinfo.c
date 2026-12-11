@@ -1,0 +1,149 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * FILEINFO.EXE: what D1LFN measured of 5Ah's names and of 4400h on a file
+ * (ADR-313). Each 5Ah name is held as a relation to 2Ch's time read before
+ * it, which it spells a hex digit a letter; 4400h is held as Windows 95
+ * answered it, AX kept and bit 6 of DX set until a write reaches the file.
+ */
+#include "kit.h"
+
+const char dos_name[] = "FILEINFO";
+
+static char first[32] = "C:\\";
+static char second[32] = "C:\\";
+static const char digits[] = "0123456789";
+
+/* 2Ch's time as one number, CX then DX, as 5Ah's names spell it. */
+static DWORD clock_now(void)
+{
+    DosRegs regs;
+
+    dos_regs(&regs, 0x2C00);
+    dos_int(0x21, &regs);
+
+    return ((DWORD) regs.cx << 16) | regs.dx;
+}
+
+/* What a name's eight letters spell, a hex digit each from 'A'; FFFFFFFF for another letter. */
+static DWORD spelled(const char *name)
+{
+    DWORD value = 0;
+    int i;
+
+    for (i = 0; i < 8; i++) {
+        if (name[i] < 'A' || name[i] > 'P') {
+            return 0xFFFFFFFFUL;
+        }
+        value = (value << 4) | (DWORD) (name[i] - 'A');
+    }
+
+    return name[8] == '\0' ? value : 0xFFFFFFFFUL;
+}
+
+/* @p a times @p b in 32 bits, by shifts and adds: the kit links no runtime helper. */
+static DWORD product(DWORD a, WORD b)
+{
+    DWORD sum = 0;
+
+    while (b != 0) {
+        if ((b & 1) != 0) {
+            sum += a;
+        }
+        a <<= 1;
+        b >>= 1;
+    }
+
+    return sum;
+}
+
+/* A time's hundredths since midnight; FFFFFFFF when its fields are not a time's. */
+static DWORD hundredths(DWORD time)
+{
+    DWORD hour = time >> 24;
+    DWORD minute = (time >> 16) & 0xFF;
+    DWORD second = (time >> 8) & 0xFF;
+    DWORD part = time & 0xFF;
+
+    if (hour > 23 || minute > 59 || second > 59 || part > 99) {
+        return 0xFFFFFFFFUL;
+    }
+
+    return product(product(product(hour, 60) + minute, 60) + second, 100) + part;
+}
+
+/* 5Ah in C:\ into @p path: its handle, and whether its name spells a time within 2 s after @p before. */
+static WORD temporary(const char *tag, char *path, DWORD before, DWORD *spelled_out)
+{
+    DosRegs regs;
+    DWORD at;
+    DWORD then = hundredths(before);
+
+    dos_regs(&regs, 0x5A00);
+    regs.cx = 0;
+    regs.dx = (WORD) path;
+    dos_int(0x21, &regs);
+    *spelled_out = spelled(path + 3);
+    at = hundredths(*spelled_out);
+    dos_line(tag);
+    dos_dec("cf", (regs.flags & DOS_CARRY) != 0);
+    dos_dec("clock", at != 0xFFFFFFFFUL && then != 0xFFFFFFFFUL && at >= then && at - then <= 200);
+    dos_flush();
+
+    return (regs.flags & DOS_CARRY) != 0 ? 0 : regs.ax;
+}
+
+static void information(const char *tag, WORD handle)
+{
+    DosRegs regs;
+
+    dos_regs(&regs, 0x4400);
+    regs.bx = handle;
+    dos_int(0x21, &regs);
+    dos_line(tag);
+    dos_hex("ax", regs.ax, 4);
+    dos_hex("dx", regs.dx, 4);
+    dos_dec("cf", (regs.flags & DOS_CARRY) != 0);
+    dos_flush();
+}
+
+static void close_handle(WORD handle)
+{
+    DosRegs regs;
+
+    dos_regs(&regs, 0x3E00);
+    regs.bx = handle;
+    dos_int(0x21, &regs);
+}
+
+int dos_main(void)
+{
+    DosRegs regs;
+    DWORD one;
+    DWORD two;
+    WORD handle;
+    WORD other;
+
+    handle = temporary("5a", first, clock_now(), &one);
+    information("4400_new", handle);
+    dos_regs(&regs, 0x4000);
+    regs.bx = handle;
+    regs.cx = 10;
+    regs.dx = (WORD) digits;
+    dos_int(0x21, &regs);
+    information("4400_written", handle);
+    other = temporary("5a_again", second, clock_now(), &two);
+    dos_line("5a_again");
+    dos_dec("later", two > one);
+    dos_flush();
+    information("4400_other", other);
+    close_handle(handle);
+    close_handle(other);
+    dos_end(0);
+
+    return 0;
+}

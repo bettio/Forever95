@@ -135,6 +135,7 @@ bool dos_open_path(Vm *vm, Dos *dos, const char *path, uint8_t how, uint8_t mode
     dos->files[entry].file = file;
     dos->files[entry].references = 1;
     dos->files[entry].access = access;
+    dos->files[entry].written = false;
     *handle_out = handle;
 
     return true;
@@ -279,6 +280,7 @@ static cpu_next_t transfer(Vm *vm, Dos *dos, GuestRegs *regs, bool write)
         if (!dos->os->file_write(dos->os_context, file->file, piece, 0, &none, &error)) {
             return dos_fail(regs, error);
         }
+        file->written = true;
         dos_set_word(&regs->eax, 0);
         return dos_succeed(regs);
     }
@@ -304,6 +306,9 @@ static cpu_next_t transfer(Vm *vm, Dos *dos, GuestRegs *regs, bool write)
         if (moved < size) {
             break;
         }
+    }
+    if (write) {
+        file->written = true;
     }
     dos_set_word(&regs->eax, (uint16_t) done);
 
@@ -399,9 +404,11 @@ static cpu_next_t on_path(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t function)
 }
 
 /*
- * 4400h: what a handle is. CON is a device with standard input and output
- * as Windows 95 answered for handle 1 (W1); the other devices are plain
- * ones, and a file is its drive, not written to (PROVISIONAL: B8).
+ * 4400h: what a handle is, in DX. CON is a device with standard input and
+ * output as Windows 95 answered for handle 1 (W1); the other devices are
+ * plain ones, and a device's word is in AX too. A file is its drive, with
+ * bit 6 until a write reaches it, and AX is kept (D1LFN: 0042h on a file
+ * 5Ah made, 0002h once written, AX=4400h; PROVISIONAL, one sample).
  */
 static cpu_next_t device_information(Vm *vm, Dos *dos, GuestRegs *regs)
 {
@@ -416,7 +423,10 @@ static cpu_next_t device_information(Vm *vm, Dos *dos, GuestRegs *regs)
     } else if (entry < DOS_FILE_FIRST) {
         information = DEVICE_OTHER;
     } else {
-        information = (uint16_t) (FILE_NOT_WRITTEN | dos->files[entry].drive);
+        information = (uint16_t) ((dos->files[entry].written ? 0U : FILE_NOT_WRITTEN) |
+                                  dos->files[entry].drive);
+        dos_set_word(&regs->edx, information);
+        return dos_succeed(regs);
     }
     dos_set_word(&regs->edx, information);
     dos_set_word(&regs->eax, information);

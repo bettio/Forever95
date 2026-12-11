@@ -269,10 +269,22 @@ static cpu_next_t free_space(Dos *dos, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* The fields counted on by one, as the four bytes of one number: the next name after a clash. */
+static void next_hundredth(uint8_t *fields)
+{
+    for (uint32_t at = 4; at-- > 0;) {
+        fields[at] = (uint8_t) (fields[at] + 1U);
+        if (fields[at] != 0) {
+            return;
+        }
+    }
+}
+
 /*
- * 5Ah: a new file in DS:DX's directory, its name appended there: eight
- * letters A-P from the clock's hundredths, the next free one taken
- * (PROVISIONAL: Windows 95's come from its own clock).
+ * 5Ah: a new file in DS:DX's directory, its name appended there: 'A' and
+ * each hex digit of the time 2Ch would give, CX then DX, the next
+ * hundredth on a clash (D1LFN: AIABCCAK at 08:01:34.10; PROVISIONAL, one
+ * sample, where Windows 95 read its clock again).
  */
 static cpu_next_t temporary_file(Vm *vm, Dos *dos, GuestRegs *regs)
 {
@@ -293,15 +305,21 @@ static cpu_next_t temporary_file(Vm *vm, Dos *dos, GuestRegs *regs)
         dos->os->local_time(dos->os_context, &now);
     }
 
-    uint32_t seed =
-        (((uint32_t) now.hour * 60U + now.minute) * 60U + now.second) * 100U + now.hundredths;
+    /*
+     * The time's fields one by one, never packed into a word: clang reads
+     * four bytes packed high first as a load and a BSWAP, which the 386
+     * lacks (check-i386).
+     */
+    uint8_t fields[4] = {now.hour, now.minute, now.second, now.hundredths};
 
-    for (uint32_t tries = 0; tries < 16U; tries++, seed++) {
+    for (uint32_t tries = 0; tries < 16U; tries++, next_hundredth(fields)) {
         GuestRegs attempt = *regs;
         cpu_next_t ignored;
 
         for (uint32_t at = 0; at < 8U; at++) {
-            path[length + at] = (char) ('A' + ((seed >> (28U - 4U * at)) & 0x0FU));
+            uint8_t field = fields[at / 2U];
+
+            path[length + at] = (char) ('A' + ((at & 1U) != 0 ? field & 0x0FU : field >> 4));
         }
         path[length + 8U] = '\0';
         if (!cpu_write(vm, regs->ds, (regs->edx + length) & DOS_OFFSET_MASK, &path[length], 9U)) {

@@ -196,6 +196,8 @@ typedef struct
     /* The handles that name the entry; 0 for a free one. */
     uint16_t references;
     uint8_t access;
+    /* Whether a write reached the file since it was opened, which 4400h's bit 6 says. */
+    bool written;
 } DosFile;
 
 /* A DOS program's state, which DOS's callouts keep: a VM's callouts_context. */
