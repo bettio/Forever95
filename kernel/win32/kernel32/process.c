@@ -458,11 +458,15 @@ static DWORD spawn_error(process_spawn_error_t error, pe_error_t load_error)
     }
 }
 
-/* Where a program is: a file a drive holds, by its full path, or one of the boot's modules. */
+/*
+ * Where a program is: a file a drive holds, by its full path, or one of the
+ * boot's modules; and whether App Paths named it.
+ */
 typedef struct
 {
     char path[FILE_PATH_MAX];
     const BootObject *program;
+    bool by_app_paths;
 } Located;
 
 bool k32_file_on_drive(const char *full)
@@ -663,6 +667,97 @@ static uint32_t tail_length(const char *line)
     }
 
     return (uint32_t) strlen(at);
+}
+
+/* Where Windows 95 keeps the programs a shell starts by name alone. */
+#define APP_PATHS "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\"
+
+/* A REG_SZ value of @p program's App Paths key: its default when @p name is NULL, or false. */
+static bool app_paths_value(const char *program, const char *name, char *out, size_t size)
+{
+    Registry *registry = registry_machine();
+    char path[FILE_PATH_MAX];
+    size_t prefix = strlen(APP_PATHS);
+    size_t length = strlen(program);
+    uint32_t key;
+    RegistryValueView value;
+    bool found = false;
+
+    if (prefix + length + 1U > sizeof(path)) {
+        return false;
+    }
+    memcpy(path, APP_PATHS, prefix);
+    memcpy(path + prefix, program, length + 1U);
+    if (registry_open(registry, REGISTRY_LOCAL_MACHINE, path, false, &key, NULL) != RegistryOk) {
+        return false;
+    }
+    if (registry_query(registry, key, name, &value) == RegistryOk &&
+        value.type == REGISTRY_TYPE_SZ && value.data_length > 1 && value.data_length <= size) {
+        memcpy(out, value.data, value.data_length);
+        out[value.data_length - 1] = '\0';
+        found = true;
+    }
+    registry_close(registry, key);
+
+    return found;
+}
+
+/*
+ * The child's PATH with App Paths' Path for @p program before it, as Windows
+ * 95's shell starts a program App Paths names (PROVISIONAL): its other
+ * variables kept in their order, PATH made when it has none. A block that
+ * would overflow is left as it was.
+ */
+static void put_app_path(SpawnArguments *arguments, const char *program)
+{
+    static char block[PROCESS_ENVIRONMENT_SIZE];
+    static char old[PROCESS_ENVIRONMENT_SIZE];
+    char extra[FILE_PATH_MAX];
+    const char *entry = arguments->environment;
+    const char *end = arguments->environment + arguments->environment_size;
+    uint32_t at = 0;
+    bool had_path = child_variable(arguments, "PATH", old, sizeof(old));
+
+    if (!app_paths_value(program, "Path", extra, sizeof(extra))) {
+        return;
+    }
+
+    size_t extra_length = strlen(extra);
+    bool separated = extra_length != 0 && extra[extra_length - 1U] == ';';
+    size_t needed = 5U + extra_length + (separated ? 0U : 1U) + (had_path ? strlen(old) : 0U) + 1U;
+
+    if (needed + 1U > sizeof(block)) {
+        return;
+    }
+    memcpy(block, "PATH=", 5);
+    memcpy(block + 5, extra, extra_length);
+    at = 5U + (uint32_t) extra_length;
+    if (!separated && had_path) {
+        block[at++] = ';';
+    }
+    if (had_path) {
+        memcpy(block + at, old, strlen(old));
+        at += (uint32_t) strlen(old);
+    }
+    block[at++] = '\0';
+    while (entry < end && *entry != '\0') {
+        size_t length = strlen(entry);
+        bool path_entry = length > 4U && entry[4] == '=' && (entry[0] | 0x20) == 'p' &&
+                          (entry[1] | 0x20) == 'a' && (entry[2] | 0x20) == 't' &&
+                          (entry[3] | 0x20) == 'h';
+
+        if (!path_entry) {
+            if (at + length + 2U > sizeof(block)) {
+                return;
+            }
+            memcpy(block + at, entry, length + 1U);
+            at += (uint32_t) length + 1U;
+        }
+        entry += length + 1U;
+    }
+    block[at++] = '\0';
+    memcpy(arguments->environment, block, at);
+    arguments->environment_size = at;
 }
 
 /*
@@ -1042,10 +1137,31 @@ DWORD k32_start_command(const char *command_line, const char *directory, UINT sh
 }
 
 /*
+ * The file App Paths names for a bare @p program, when a drive holds it
+ * (PROVISIONAL: Windows 95's WRITE.EXE starts "wordpad.exe" so, as WORDPAD.INF
+ * registers it, but the order against the path was not measured).
+ */
+static bool app_paths_file(const char *program, char full[FILE_PATH_MAX])
+{
+    char named[FILE_PATH_MAX];
+    int32_t part;
+
+    return app_paths_value(program, NULL, named, sizeof(named)) &&
+           process_path_full(named, full, &part) == FilePathOk && k32_file_on_drive(full);
+}
+
+bool k32_app_paths_known(const char *program)
+{
+    char full[FILE_PATH_MAX];
+
+    return app_paths_file(program, full);
+}
+
+/*
  * Q79SHEX bare_dir, bare: a bare name is looked for in the directory given,
  * else in the current one, then where SearchPathA looks but beside the
- * caller's own program, then among the boot's modules (ADR-168); a name with
- * a path names the file there.
+ * caller's own program, then where App Paths says, then among the boot's
+ * modules (ADR-168); a name with a path names the file there.
  */
 static bool locate_for_shell(const char *program, const char *directory, Located *out)
 {
@@ -1055,6 +1171,7 @@ static bool locate_for_shell(const char *program, const char *directory, Located
 
     out->path[0] = '\0';
     out->program = NULL;
+    out->by_app_paths = false;
     if (!is_bare_name(program)) {
         if (process_path_full(program, full, &part) == FilePathOk && k32_file_on_drive(full)) {
             copy_path(out->path, full);
@@ -1069,6 +1186,11 @@ static bool locate_for_shell(const char *program, const char *directory, Located
         }
         if (kernel32_search(NULL, first, has_path ? path : NULL, program, full)) {
             copy_path(out->path, full);
+            return true;
+        }
+        if (app_paths_file(program, full)) {
+            copy_path(out->path, full);
+            out->by_app_paths = true;
             return true;
         }
     }
@@ -1151,6 +1273,9 @@ DWORD k32_start_program(const char *program, const char *parameters, const char 
     }
     if (error == ERROR_SUCCESS) {
         error = read_environment(NULL, arguments);
+    }
+    if (error == ERROR_SUCCESS && located.by_app_paths) {
+        put_app_path(arguments, program);
     }
     if (error == ERROR_SUCCESS) {
         error = start_child(arguments, &located, set, false, 0, &information);

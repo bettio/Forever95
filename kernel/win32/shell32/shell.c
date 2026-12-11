@@ -504,6 +504,25 @@ static bool shell_program(const char *name, const char *directory, char *result)
     return search_program(folders, sizeof(folders) / sizeof(folders[0]), name, result, &missed);
 }
 
+/* A bare @p name with .EXE added, as App Paths keys its programs; false for one with a folder. */
+static bool app_paths_name(const char *name, char *out)
+{
+    size_t length = strlen(name);
+
+    for (const char *at = name; *at != '\0'; at++) {
+        if (*at == '\\' || *at == '/' || *at == ':') {
+            return false;
+        }
+    }
+    if (length + 5U > FILE_PATH_MAX) {
+        return false;
+    }
+    memcpy(out, name, length);
+    memcpy(out + length, ".EXE", 5);
+
+    return true;
+}
+
 uint32_t shell32_execute(const char *verb, const char *file, const char *parameters,
                          const char *directory, uint32_t show)
 {
@@ -555,7 +574,14 @@ uint32_t shell32_execute(const char *verb, const char *file, const char *paramet
             return SE_ERR_NOASSOC;
         }
         if (!shell_program(file, directory, program)) {
-            return SE_ERR_FNF;
+            /*
+             * A bare name its search cannot find is a program App Paths
+             * names, with .EXE added, as Windows 95's Run starts "wordpad"
+             * (PROVISIONAL); k32_start_program reads App Paths itself.
+             */
+            if (!app_paths_name(file, program) || !k32_app_paths_known(program)) {
+                return SE_ERR_FNF;
+            }
         }
         if (libk_strcasecmp(verb, "open") != 0) {
             return SE_ERR_NOASSOC;

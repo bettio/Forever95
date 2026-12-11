@@ -83,6 +83,12 @@ REGEDIT4
 [HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion]
 "SubVersionNumber"=" C"
 
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\WORDPAD.EXE]
+@="C:\\Program Files\\Accessories\\WORDPAD.EXE"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\MSPAINT.EXE]
+@="C:\\Program Files\\Accessories\\MSPAINT.EXE"
+
 [HKEY_LOCAL_MACHINE\System\CurrentControlSet\control\ComputerName\ComputerName]
 "ComputerName"="FOREVER95"
 

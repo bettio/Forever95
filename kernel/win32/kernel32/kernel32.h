@@ -249,6 +249,14 @@ BOOL WINAPI k32_MoveFileA(const char *lpExistingFileName, const char *lpNewFileN
 BOOL WINAPI k32_MoveFileExA(const char *lpExistingFileName, const char *lpNewFileName,
                             DWORD dwFlags);
 
+/**
+ * @brief Whether App Paths names a file a drive holds for the bare @p program
+ *
+ * The key is HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\@p program;
+ * k32_start_program starts what it names when its search finds nothing.
+ */
+bool k32_app_paths_known(const char *program);
+
 BOOL WINAPI k32_GetExitCodeProcess(DWORD hProcess, DWORD *lpExitCode);
 
 BOOL WINAPI k32_CreateProcessA(const char *lpApplicationName, char *lpCommandLine,

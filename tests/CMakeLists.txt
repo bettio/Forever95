@@ -18958,6 +18958,61 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # ShellExecuteA finding a program by App Paths, as Windows 95's WRITE.EXE
+    # starts "wordpad.exe" (PROVISIONAL): by its name with .EXE and alone,
+    # with App Paths' Path before the child's PATH; and the entries Windows
+    # 95's own setup makes for WordPad and Paint.
+    forever95_build_pe_fixture(
+        NAME app_app_paths_kid
+        SOURCE app_app_paths_kid.c
+        DEF kernel32_app_paths_kid.def
+        PROFILE minimal
+        OUT_VARIABLE app_paths_kid_fixture)
+    forever95_build_pe_fixture(
+        NAME app_app_paths
+        SOURCE app_app_paths.c
+        DEF kernel32_app_paths.def
+        LIBRARIES advapi32_app_paths.def shell32_app_paths.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE app_paths_fixture)
+
+    set(app_paths_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/app_paths.txt")
+    file(WRITE "${app_paths_manifest}"
+         "dir APPS\n"
+         "dir APPS\\SUB\n"
+         "dir APPS\\LIB\n"
+         "file APPS\\SUB\\APPKID.EXE ${app_paths_kid_fixture}\n")
+    forever95_build_disk(
+        NAME app_paths
+        MANIFEST "${app_paths_manifest}"
+        FILES "${app_paths_kid_fixture}"
+        OUT_VARIABLE app_paths_disk)
+
+    forever95_add_qemu_test(
+        NAME shell.app_paths
+        APP "${app_paths_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${app_paths_disk}"
+        TIMEOUT 60
+        LABELS "gui;component"
+        EXPECT
+            "TEST_BEGIN: shell.app_paths"
+            "LOADED: C:\\APPS\\SUB\\APPKID.EXE"
+            "CHECK: app_paths_exe PASS"
+            "CHECK: app_paths_bare PASS"
+            "CHECK: app_paths_path PASS"
+            "CHECK: app_paths_gone PASS"
+            "CHECK: app_paths_defaults PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A shortcut's picture: its target's icon with SHELL32's arrow over its
     # bottom left, and SHGFI_LINKOVERLAY laying the arrow over any (Q85SHL2).
     forever95_build_pe_fixture(

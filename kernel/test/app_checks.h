@@ -2365,6 +2365,13 @@
 #define APP_COPY_SELF_REFUSED 0x0002
 #define APP_COPY_SELF_NUMBERED 0x0004
 
+/* shell.app_paths: ShellExecuteA finding a program by App Paths (acrobat-setup). */
+#define APP_APPPATHS_EXE 0x0001
+#define APP_APPPATHS_BARE 0x0002
+#define APP_APPPATHS_PATH 0x0004
+#define APP_APPPATHS_GONE 0x0008
+#define APP_APPPATHS_DEFAULTS 0x0010
+
 /* shell.link_icon: a shortcut's picture, and SHGFI_LINKOVERLAY's. */
 #define APP_SHELL_LINK_ICON_PICTURE 0x0001
 #define APP_SHELL_LINK_ICON_FLAG 0x0002
