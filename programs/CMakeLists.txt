@@ -27,7 +27,7 @@ forever95_build_program(
     EXPORTS winspool.def
     IMAGE_BASE 0x7FE80000
     ENTRY _DllMain@12
-    SOURCES winspool.c
+    SOURCES winspool.c stubs.c
     IMPORTS kernel32.def
     OUT_VARIABLE winspool_library)
 set(FOREVER95_WINSPOOL_LIBRARY "${winspool_library}" PARENT_SCOPE)

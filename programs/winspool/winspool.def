@@ -1,6 +1,14 @@
 LIBRARY WINSPOOL.DRV
 EXPORTS
+AddPortA@12 @108
+AddPrinterA@12 @114
+AddPrinterDriverA@12 @117
 ClosePrinter@4 @122
+DeletePrinter@4 @137
+DeletePrinterDriverA@12 @140
 DocumentPropertiesA@24 @145
+EnumPortsA@24 @155
+EnumPrinterDriversA@28 @161
 EnumPrintersA@28 @163
+GetPrinterDriverDirectoryA@24 @179
 OpenPrinterA@12 @183

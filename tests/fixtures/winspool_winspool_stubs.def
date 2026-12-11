@@ -1,0 +1,10 @@
+LIBRARY WINSPOOL.DRV
+EXPORTS
+AddPortA@12
+AddPrinterA@12
+AddPrinterDriverA@12
+DeletePrinter@4
+DeletePrinterDriverA@12
+EnumPortsA@24
+EnumPrinterDriversA@28
+GetPrinterDriverDirectoryA@24

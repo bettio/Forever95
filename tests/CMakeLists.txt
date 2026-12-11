@@ -1669,6 +1669,14 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE FOREVER95_APP_WINSPOOL_FIXTURE)
 
     forever95_build_pe_fixture(
+        NAME app_winspool_stubs
+        SOURCE app_winspool_stubs.c
+        DEF kernel32_winspool_stubs.def
+        LIBRARIES winspool_winspool_stubs.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_WINSPOOL_STUBS_FIXTURE)
+
+    forever95_build_pe_fixture(
         NAME app_dll_stub
         SOURCE app_dll_stub.c
         DEF kernel32_dll_stub.def
@@ -2653,6 +2661,33 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         REJECT
             "PE_ERROR:"
             "DLL_STUB:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # ADR-251: the printer-installing calls of our WINSPOOL.DRV, which Acrobat
+    # Reader 3.01's installer imports and never calls: each answers a failure,
+    # writes nothing, and says once that it was reached. DeletePrinter's line
+    # is not asserted: DeletePrinterDriverA's begins with it.
+    forever95_add_qemu_test(
+        NAME dll.winspool_stubs
+        APP "${FOREVER95_APP_WINSPOOL_STUBS_FIXTURE}"
+        LIBRARIES "${FOREVER95_WINSPOOL_LIBRARY}"
+        LABELS "dll;win32"
+        EXPECT
+            "APP: entered"
+            "CHECK: stubs_failed PASS"
+            "CHECK: stubs_unwritten PASS"
+            "CHECK: stubs_stack_balance PASS"
+            "DLL_STUB: WINSPOOL!AddPortA"
+            "DLL_STUB: WINSPOOL!AddPrinterA"
+            "DLL_STUB: WINSPOOL!AddPrinterDriverA"
+            "DLL_STUB: WINSPOOL!DeletePrinterDriverA"
+            "DLL_STUB: WINSPOOL!EnumPortsA"
+            "DLL_STUB: WINSPOOL!EnumPrinterDriversA"
+            "DLL_STUB: WINSPOOL!GetPrinterDriverDirectoryA"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
             "PANIC:"
             "CPU_EXCEPTION:")
 

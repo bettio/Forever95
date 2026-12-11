@@ -140,6 +140,7 @@
 #define K32_SEH_TOP_SUITE "k32.seh_top"
 #define PROCESS_FAULT_SEH_SUITE "process.fault_seh"
 #define DLL_WINSPOOL_SUITE "dll.winspool"
+#define DLL_WINSPOOL_STUBS_SUITE "dll.winspool_stubs"
 #define OLE_INIT_SUITE "ole.init"
 #define OLE_GUIDS_SUITE "ole.guids"
 #define OLE_WORDPAD_SUITE "ole.wordpad"
@@ -3871,6 +3872,18 @@ static void run_winspool_checks(const SuiteContext *context)
         {"close_properties", APP_WINSPOOL_CLOSE_PROPERTIES},
         {"stack_balance", APP_WINSPOOL_STACK_BALANCE},
         {"enum", APP_WINSPOOL_ENUM},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+}
+
+/* ADR-251: the printer-installing calls our WINSPOOL.DRV does not build, each a stub. */
+static void run_winspool_stubs_checks(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"stubs_failed", APP_WINSPOOL_STUBS_FAILED},
+        {"stubs_unwritten", APP_WINSPOOL_STUBS_UNWRITTEN},
+        {"stubs_stack_balance", APP_WINSPOOL_STUBS_STACK_BALANCE},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
@@ -11934,6 +11947,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_fault_seh_checks(context);
     } else if (strcmp(name, DLL_WINSPOOL_SUITE) == 0) {
         run_winspool_checks(context);
+    } else if (strcmp(name, DLL_WINSPOOL_STUBS_SUITE) == 0) {
+        run_winspool_stubs_checks(context);
     } else if (strcmp(name, OLE_INIT_SUITE) == 0) {
         run_ole_init_checks(context);
     } else if (strcmp(name, OLE_GUIDS_SUITE) == 0) {
