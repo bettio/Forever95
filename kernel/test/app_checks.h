@@ -1538,6 +1538,7 @@
 #define APP_GUI_FONTS_STOCK 0x0200
 #define APP_GUI_FONTS_STACK_BALANCE 0x0400
 #define APP_GUI_FONTS_TABS 0x0800
+#define APP_GUI_FONTS_ENUM_FONTS 0x1000
 
 /*
  * The gui.icons test (F4): icons and cursors loaded, made, copied, described,

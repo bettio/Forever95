@@ -14627,6 +14627,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: fonts_align PASS"
             "CHECK: fonts_ext_text PASS"
             "CHECK: fonts_enum PASS"
+            "CHECK: fonts_enum_fonts PASS"
             "CHECK: fonts_delete PASS"
             "CHECK: fonts_stock PASS"
             "CHECK: fonts_tabs PASS"
@@ -15492,6 +15493,21 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         EXPECT
             "APP: entered"
             "K32_UNIMPLEMENTED: CreateMetaFileA to a file"
+            "CHECK: exit_code FAIL"
+        REJECT
+            "TEST_RESULT: PASS"
+            "APP_EXIT:")
+
+    forever95_add_qemu_test(
+        NAME gui.metafile_trap_get
+        SUITE k32.exitprocess
+        APP "${metafile_trap_fixture}"
+        ARGS "/get"
+        LABELS "gui;win32;negative"
+        EXPECT_FAILURE
+        EXPECT
+            "APP: entered"
+            "K32_UNIMPLEMENTED: GetMetaFileA"
             "CHECK: exit_code FAIL"
         REJECT
             "TEST_RESULT: PASS"

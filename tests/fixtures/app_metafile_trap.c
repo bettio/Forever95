@@ -8,7 +8,7 @@
  * the API it calls.
  *
  * What metafiles do not do here is a trap (ADR-026): a call a metafile DC
- * does not record, LineTo, or with /file a metafile on disk. A program
+ * does not record, LineTo, or with /file or /get a metafile on disk. A program
  * reaching one ends there, and any APP_EXIT: means it came back as if it had
  * worked.
  */
@@ -17,13 +17,16 @@ __declspec(dllimport) const char *__stdcall GetCommandLineA(void);
 __declspec(dllimport) void *__stdcall CreateMetaFileA(const char *lpszFile);
 __declspec(dllimport) int __stdcall LineTo(void *hdc, int nXEnd, int nYEnd);
 
-static int on_disk(void)
+__declspec(dllimport) void *__stdcall GetMetaFileA(const char *lpszFile);
+
+/* The switch the test gave, '/f' or '/g', or 0 for none. */
+static char switch_given(void)
 {
     const char *line = GetCommandLineA();
 
     for (; *line != '\0'; line++) {
-        if (line[0] == '/' && line[1] == 'f') {
-            return 1;
+        if (line[0] == '/' && (line[1] == 'f' || line[1] == 'g')) {
+            return line[1];
         }
     }
 
@@ -32,8 +35,12 @@ static int on_disk(void)
 
 void mainCRTStartup(void)
 {
-    if (on_disk()) {
+    char given = switch_given();
+
+    if (given == 'f') {
         CreateMetaFileA("C:\\TEST.WMF");
+    } else if (given == 'g') {
+        GetMetaFileA("C:\\TEST.WMF");
     } else {
         LineTo(CreateMetaFileA(0), 1, 1);
     }

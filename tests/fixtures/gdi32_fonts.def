@@ -26,3 +26,4 @@ SetBkColor@8
 SetTextColor@8
 GetPixel@12
 EnumFontFamiliesA@16
+EnumFontsA@16

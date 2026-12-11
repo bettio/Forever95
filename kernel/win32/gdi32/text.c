@@ -892,8 +892,7 @@ static bool face_is(const GfxFont *font, const char *family)
  * callback's, 1 when there was none (PROVISIONAL); a callback answering 0
  * stops it.
  */
-LONG WINAPI g32_EnumFontFamiliesA(DWORD hdc, const char *lpszFamily, DWORD lpEnumFontFamProc,
-                                  LONG lParam)
+static LONG enumerate_faces(DWORD hdc, const char *lpszFamily, DWORD lpEnumFontFamProc, LONG lParam)
 {
     GuiCall call;
     char family[GUI_FONT_FACE_SIZE];
@@ -962,6 +961,23 @@ LONG WINAPI g32_EnumFontFamiliesA(DWORD hdc, const char *lpszFamily, DWORD lpEnu
     gui_gateway_leave(&call);
 
     return answer;
+}
+
+LONG WINAPI g32_EnumFontFamiliesA(DWORD hdc, const char *lpszFamily, DWORD lpEnumFontFamProc,
+                                  LONG lParam)
+{
+    return enumerate_faces(hdc, lpszFamily, lpEnumFontFamProc, lParam);
+}
+
+/*
+ * How EnumFontsA and EnumFontFamiliesA differ on Windows 95 was not measured:
+ * they walk the same faces here (PROVISIONAL). EnumFontsA's callback's
+ * LOGFONTA and TEXTMETRICA are where an ENUMLOGFONTA and a NEWTEXTMETRICA
+ * begin, so one payload serves both.
+ */
+LONG WINAPI g32_EnumFontsA(DWORD hdc, const char *lpFaceName, DWORD lpFontFunc, LONG lParam)
+{
+    return enumerate_faces(hdc, lpFaceName, lpFontFunc, lParam);
 }
 
 /* What EnumFontFamiliesExA hands each callback: an ENUMLOGFONTEXA, then a NEWTEXTMETRICEXA. */

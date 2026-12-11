@@ -160,6 +160,9 @@ __declspec(dllimport) unsigned long __stdcall SetTextColor(void *hdc, unsigned l
 __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int nXPos, int nYPos);
 __declspec(dllimport) int __stdcall EnumFontFamiliesA(void *hdc, const char *lpszFamily,
                                                      FONTENUMPROCA lpEnumFontFamProc, long lParam);
+/* Its callback's LOGFONTA and TEXTMETRICA begin EnumFontFamiliesA's two structures. */
+__declspec(dllimport) int __stdcall EnumFontsA(void *hdc, const char *lpFaceName,
+                                              FONTENUMPROCA lpFontFunc, long lParam);
 __declspec(dllimport) long __stdcall GetDialogBaseUnits(void);
 __declspec(dllimport) char *__stdcall GetCommandLineA(void);
 
@@ -571,6 +574,35 @@ static unsigned long check_enum(void)
                : 0;
 }
 
+/*
+ * EnumFontsA walks the faces EnumFontFamiliesA walks: one callback a face,
+ * every size of a named one, a callback's 0 stopping it (PROVISIONAL).
+ */
+static unsigned long check_enum_fonts(void)
+{
+    int answer[3];
+    int all;
+    int sans_sizes;
+
+    families = 0;
+    CALL(answer[0] = EnumFontsA(dc, 0, count_family, 7));
+    all = families;
+    int face_ok = same_text(first_face, "System") && first_height == 16 && first_weight == 700;
+    families = 0;
+    CALL(answer[1] = EnumFontsA(dc, "MS Sans Serif", count_family, 9));
+    sans_sizes = families;
+    int sizes_ok = sizes[0] == 13 && sizes[1] == 16 && sizes[2] == 20 && seen_data == 9 &&
+                   seen_type == RASTER_FONTTYPE;
+    families = 0;
+    CALL(answer[2] = EnumFontsA(dc, 0, stop_at_first, 0));
+
+    return answer[0] == 1 && all == (windows_faces ? 11 : 9) && face_ok && answer[1] == 1 &&
+                   sans_sizes == (windows_faces ? 6 : 3) && sizes_ok && answer[2] == 0 &&
+                   families == 1
+               ? APP_GUI_FONTS_ENUM_FONTS
+               : 0;
+}
+
 /* A selected font deleted: TRUE and nothing happens until it is deselected (Q14GDI's rule). */
 static unsigned long check_delete(void)
 {
@@ -645,6 +677,7 @@ void mainCRTStartup(void)
     bits |= check_align();
     bits |= check_ext_text();
     bits |= check_enum();
+    bits |= check_enum_fonts();
     bits |= check_delete();
     bits |= check_stock();
     bits |= check_tabs();

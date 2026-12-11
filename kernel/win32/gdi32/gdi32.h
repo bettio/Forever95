@@ -311,7 +311,9 @@ _Static_assert(sizeof(BITMAPCOREHEADER) == 12, "BITMAPCOREHEADER is 12 bytes");
     X(GetMetaFileBitsEx)                                                                           \
     X(GetCharABCWidthsA)                                                                           \
     X(TranslateCharsetInfo)                                                                        \
-    X(GetOutlineTextMetricsA)
+    X(GetOutlineTextMetricsA)                                                                      \
+    X(EnumFontsA)                                                                                  \
+    X(GetMetaFileA)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -435,6 +437,10 @@ DWORD WINAPI g32_GetMetaFileBitsEx(DWORD hmf, DWORD nSize, void *lpvData);
 BOOL WINAPI g32_GetCharABCWidthsA(DWORD hdc, DWORD uFirstChar, DWORD uLastChar, void *lpabc);
 BOOL WINAPI g32_TranslateCharsetInfo(DWORD *lpSrc, void *lpCs, DWORD dwFlags);
 DWORD WINAPI g32_GetOutlineTextMetricsA(DWORD hdc, DWORD cbData, void *lpOTM);
+
+LONG WINAPI g32_EnumFontsA(DWORD hdc, const char *lpFaceName, DWORD lpFontFunc, LONG lParam);
+
+DWORD WINAPI g32_GetMetaFileA(const char *lpszFile);
 LONG WINAPI g32_SetDIBitsToDevice(DWORD hdc, LONG XDest, LONG YDest, DWORD dwWidth, DWORD dwHeight,
                                   LONG XSrc, LONG YSrc, DWORD uStartScan, DWORD cScanLines,
                                   const void *lpvBits, const void *lpbmi, DWORD fuColorUse);

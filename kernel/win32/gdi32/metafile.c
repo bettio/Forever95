@@ -878,6 +878,18 @@ static bool copy_block(GlobalMemory *global, uint32_t from, uint32_t to, uint32_
     return copied;
 }
 
+/*
+ * A metafile on disk, as CreateMetaFileA's and CopyMetaFileA's file names
+ * are: a trap until a program needs one (ADR-026). Acrobat Reader 3.01's
+ * installer imports it and never calls it.
+ */
+DWORD WINAPI g32_GetMetaFileA(const char *lpszFile)
+{
+    (void) lpszFile;
+
+    process_unimplemented("GetMetaFileA");
+}
+
 DWORD WINAPI g32_CopyMetaFileA(DWORD hmfSrc, const char *lpszFile)
 {
     GuiCall call;
