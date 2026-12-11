@@ -143,6 +143,7 @@ void test_vmhost_memory(void);
 void test_vmhost_pc(void);
 void test_vmhost_machine(void);
 void test_vmhost_video(void);
+void test_vmhost_keyboard(void);
 void test_w16_modules(void);
 void test_w16_global(void);
 void test_w16_local(void);
