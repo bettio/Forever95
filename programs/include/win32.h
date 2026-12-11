@@ -247,12 +247,26 @@ typedef struct
     DWORD dwControlKeyState;
 } KEY_EVENT_RECORD;
 
+#define MOUSE_EVENT 0x0002
+#define FROM_LEFT_1ST_BUTTON_PRESSED 0x0001UL
+#define RIGHTMOST_BUTTON_PRESSED 0x0002UL
+#define MOUSE_MOVED 0x0001UL
+
+typedef struct
+{
+    COORD dwMousePosition;
+    DWORD dwButtonState;
+    DWORD dwControlKeyState;
+    DWORD dwEventFlags;
+} MOUSE_EVENT_RECORD;
+
 typedef struct
 {
     WORD EventType;
     union
     {
         KEY_EVENT_RECORD KeyEvent;
+        MOUSE_EVENT_RECORD MouseEvent;
     } Event;
 } INPUT_RECORD;
 
@@ -491,7 +505,13 @@ typedef struct
 #define GWL_EXSTYLE (-20)
 #define GW_OWNER 4
 #define WM_TIMER 0x0113
+#define WM_MOUSEMOVE 0x0200
 #define WM_LBUTTONDOWN 0x0201
+#define WM_LBUTTONUP 0x0202
+#define WM_RBUTTONDOWN 0x0204
+#define WM_RBUTTONUP 0x0205
+#define MK_LBUTTON 0x0001
+#define MK_RBUTTON 0x0002
 #define TPM_LEFTALIGN 0x0000U
 #define TPM_BOTTOMALIGN 0x0020U
 #define TPM_RETURNCMD 0x0100U

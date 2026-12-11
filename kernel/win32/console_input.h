@@ -38,8 +38,9 @@ extern "C" {
 /* Q57CON's `mode` line: processed, line, echo and mouse input. */
 #define CONSOLE_INPUT_DEFAULT_MODE 0x17U
 
-/* INPUT_RECORD's EventType for a key. */
+/* INPUT_RECORD's EventType for a key, and for the pointer (a DOS host's raw records only). */
 #define CONSOLE_RECORD_KEY 1U
+#define CONSOLE_RECORD_MOUSE 2U
 
 /* KEY_EVENT_RECORD's dwControlKeyState bits. */
 #define CONSOLE_KEY_RIGHT_CTRL 0x04U

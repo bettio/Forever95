@@ -48,6 +48,15 @@ LRESULT WINAPI view_procedure(HWND window, UINT message, WPARAM wparam, LPARAM l
         render_focus(window, FALSE);
         keys_release();
         return 0;
+    case WM_MOUSEMOVE:
+    case WM_LBUTTONDOWN:
+    case WM_LBUTTONUP:
+    case WM_RBUTTONDOWN:
+    case WM_RBUTTONUP:
+        if (keys_pointer(window, message, wparam, lparam)) {
+            return 0;
+        }
+        return DefWindowProcA(window, message, wparam, lparam);
     case WM_SYSCOMMAND:
         if (wparam == VIEW_COMMAND_TOOLBAR) {
             toolbar_toggle(window);

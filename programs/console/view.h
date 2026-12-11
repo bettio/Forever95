@@ -119,4 +119,11 @@ void keys_close(HWND window);
  */
 void keys_release(void);
 
+/**
+ * @brief A pointer message over the text, given to the DOS host that takes the
+ *        console raw as a MOUSE_EVENT record: false when none takes it, or the
+ *        pointer is elsewhere with no button down
+ */
+BOOL keys_pointer(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
+
 #endif /* _VIEW_H_ */

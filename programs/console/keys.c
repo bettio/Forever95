@@ -23,6 +23,10 @@
  * Screen stay the window's, as Windows 95 keeps them from a DOS program; before
  * one of them, and when the window loses the focus, the program is told that
  * every key it holds down was let go.
+ *
+ * The pointer goes to the DOS host the same way, as MOUSE_EVENT records with
+ * the cell under it (ADR-316): a move only when the cell changes, its buttons
+ * kept by the window while one is down, and let go when the focus goes.
  */
 #include "view.h"
 
@@ -45,6 +49,11 @@ static BYTE held[2][SCAN_MASK + 1U];
 
 /* The virtual key each of those was, for its release. */
 static BYTE held_key[2][SCAN_MASK + 1U];
+
+/* The pointer's cell and buttons as the DOS host was last given them. */
+static int pointer_column = -1;
+static int pointer_row = -1;
+static DWORD pointer_buttons;
 
 static BOOL hand_over(const MSG *message)
 {
@@ -124,7 +133,24 @@ static BOOL give(WORD key, UINT scan, BOOL extended, BOOL down)
     return offer(&record);
 }
 
-/* Every key the DOS host holds down, let go. */
+static BOOL give_pointer(int column, int row, DWORD buttons, DWORD flags)
+{
+    INPUT_RECORD record;
+
+    record.EventType = MOUSE_EVENT;
+    record.Event.MouseEvent.dwMousePosition.X = (SHORT) column;
+    record.Event.MouseEvent.dwMousePosition.Y = (SHORT) row;
+    record.Event.MouseEvent.dwButtonState = buttons;
+    record.Event.MouseEvent.dwControlKeyState = control_state(FALSE);
+    record.Event.MouseEvent.dwEventFlags = flags;
+    pointer_column = column;
+    pointer_row = row;
+    pointer_buttons = buttons;
+
+    return offer(&record);
+}
+
+/* Every key and button the DOS host holds down, let go. */
 void keys_release(void)
 {
     for (UINT side = 0; side < 2; side++) {
@@ -134,6 +160,47 @@ void keys_release(void)
             }
         }
     }
+    if (pointer_buttons != 0) {
+        ReleaseCapture();
+        (void) give_pointer(pointer_column, pointer_row, 0, 0);
+    }
+}
+
+/* The cell @p value falls in, from @p origin, cells of @p size, the first or last outside. */
+static int cell_of(int value, int origin, int size, int count)
+{
+    int cell = value < origin ? 0 : (value - origin) / size;
+
+    return cell < count ? cell : count - 1;
+}
+
+BOOL keys_pointer(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    int x = (SHORT) LOWORD(lparam);
+    int y = (SHORT) HIWORD(lparam);
+    int top = view_edge_top() + VIEW_EDGE;
+    BOOL inside = x >= VIEW_TEXT_LEFT && x < VIEW_TEXT_LEFT + VIEW_TEXT_WIDTH && y >= top &&
+                  y < top + VIEW_TEXT_HEIGHT;
+    DWORD buttons = ((wparam & MK_LBUTTON) != 0 ? FROM_LEFT_1ST_BUTTON_PRESSED : 0) |
+                    ((wparam & MK_RBUTTON) != 0 ? RIGHTMOST_BUTTON_PRESSED : 0);
+    int column = cell_of(x, VIEW_TEXT_LEFT, VIEW_CELL_WIDTH, VIEW_COLUMNS);
+    int row = cell_of(y, top, VIEW_CELL_HEIGHT, VIEW_ROWS);
+
+    if ((!inside && pointer_buttons == 0 && buttons == 0) || !offer(0)) {
+        return FALSE;
+    }
+    if (message == WM_MOUSEMOVE && column == pointer_column && row == pointer_row &&
+        buttons == pointer_buttons) {
+        return TRUE;
+    }
+    if (buttons != 0 && pointer_buttons == 0) {
+        SetCapture(window);
+    } else if (buttons == 0 && pointer_buttons != 0) {
+        ReleaseCapture();
+    }
+    (void) give_pointer(column, row, buttons, message == WM_MOUSEMOVE ? MOUSE_MOVED : 0);
+
+    return TRUE;
 }
 
 /* The keys Windows 95 keeps for the window while a DOS program runs. */

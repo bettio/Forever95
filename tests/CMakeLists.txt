@@ -22731,6 +22731,28 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "APP_EXIT: 0"
                 "RUN: done")
 
+        # ADR-316: the pointer over the same window, as MOUSE_EVENT records with
+        # the cell under it, while the fixture takes the console raw.
+        forever95_build_pe_fixture(
+            NAME app_console_raw_mouse
+            SOURCE app_console_raw_mouse.c
+            DEF kernel32_console_raw_mouse.def
+            PROFILE minimal
+            OUT_VARIABLE console_raw_mouse_fixture)
+        forever95_add_runtime_test(
+            NAME runtime.console_raw_mouse
+            APP "${console_raw_mouse_fixture}"
+            CONSOLE_VIEW
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/console_raw_mouse.script"
+            INPUT_READY "RUN: waiting for input"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/CONRAWM.txt"
+            LABELS "runtime;gui;input"
+            EXPECT
+                "RUN: waiting for input"
+                "RUN: exited"
+                "APP_EXIT: 0"
+                "RUN: done")
+
         # ADR-309: the same fourteen keys typed into KEYS.EXE's own window,
         # through CONSOLE.EXE's raw keys, read as k32.dos_keys reads them. Its
         # window stays "Finished" once it ends (gui.dos_finished holds that),

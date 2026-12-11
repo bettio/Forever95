@@ -1,0 +1,7 @@
+=RAW|mouse|x=35|y=0F|b=0|moved=1
+=RAW|mouse|x=35|y=0F|b=1|moved=0
+=RAW|mouse|x=35|y=0F|b=0|moved=0
+=RAW|mouse|x=35|y=11|b=0|moved=1
+=RAW|mouse|x=35|y=11|b=2|moved=0
+=RAW|mouse|x=35|y=11|b=0|moved=0
+=RAW|END

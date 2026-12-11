@@ -33,3 +33,5 @@ SetWindowPos@28
 InvalidateRect@12
 GetSysColor@4
 GetKeyState@4
+SetCapture@4
+ReleaseCapture@0

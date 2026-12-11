@@ -161,7 +161,7 @@ uint32_t k32_console_raw_offer(uint32_t handle, uint32_t record_address)
         return 1;
     }
     if (!process_copy_in(&record, (const void *) (uintptr_t) record_address, sizeof(record)) ||
-        record.type != CONSOLE_RECORD_KEY) {
+        (record.type != CONSOLE_RECORD_KEY && record.type != CONSOLE_RECORD_MOUSE)) {
         return 0;
     }
     (void) console_raw_push(console, &record);

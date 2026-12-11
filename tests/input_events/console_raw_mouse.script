@@ -1,0 +1,16 @@
+# ADR-316: the pointer over a console's window while a DOS host takes it
+# raw: a move, the left button pressed and let go, a move down, the right
+# button pressed and let go, each its own record.
+wait 500
+move 8 0
+wait 300
+press left
+wait 300
+release left
+wait 300
+move 0 24
+wait 300
+press right
+wait 300
+release right
+wait 300
