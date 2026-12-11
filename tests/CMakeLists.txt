@@ -8457,6 +8457,14 @@ if(FOREVER95_GUI)
     if(acrobat_setup)
         string(APPEND shell_disk_entries "file SETUP\\ACROBAT3.EXE ${acrobat_setup}\n")
         list(APPEND shell_disk_files "${acrobat_setup}")
+        # The DLLs Acrobat's installer imports that Windows 95 keeps in SYSTEM,
+        # whether Paint brought them or not.
+        string(APPEND shell_disk_entries
+            "file WINDOWS\\SYSTEM\\VERSION.DLL ${FOREVER95_VERSION_LIBRARY}\n"
+            "file WINDOWS\\SYSTEM\\OLE32.DLL ${FOREVER95_OLE32_LIBRARY}\n"
+            "file WINDOWS\\SYSTEM\\WINSPOOL.DRV ${FOREVER95_WINSPOOL_LIBRARY}\n")
+        list(APPEND shell_disk_files "${FOREVER95_VERSION_LIBRARY}" "${FOREVER95_OLE32_LIBRARY}"
+            "${FOREVER95_WINSPOOL_LIBRARY}")
     endif()
     # COMDLG32.DLL in its SYSTEM, as Windows 95 keeps it: the drive's copy is
     # the one a program loads (ADR-200), before the boot's built-in.
@@ -9180,6 +9188,90 @@ if(FOREVER95_GUI)
                     "CHECK: write_title PASS"
                     "CHECK: write_text PASS"
                     "CHECK: write_closed PASS"
+                    "CHECK: space_destroyed PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "APP: fault"
+                    "DLL_STUB:"
+                    "K32_UNIMPLEMENTED:"
+                    "PANIC:"
+                    "USER_EXCEPTION:")
+        endif()
+
+        # M1: Acrobat Reader 3.01's installer run from its self-extractor to its
+        # last box, every box answered with its default button and the README
+        # closed, then what it left held to what it left on Windows 95 (W1's
+        # after-install list, its links and its ACROREAD.INI; local, in
+        # local/w16/acro3/m1).
+        set(m1_dir "${CMAKE_SOURCE_DIR}/local/w16/acro3/m1")
+        if(write_ready AND acrobat_setup AND FOREVER95_CAN_BUILD_NE_FIXTURES AND
+           EXISTS "${m1_dir}/CHECKS.TXT")
+            file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/disks/acrobat_setup.txt"
+                "${wordpad_disk_entries}"
+                "file WINDOWS\\WRITE.EXE ${write_exe}\n"
+                "file \"Program Files\\Accessories\\WRITE32.WPC\" ${write_converter}\n"
+                "file WINDOWS\\SYSTEM\\VERSION.DLL ${FOREVER95_VERSION_LIBRARY}\n"
+                "file WINDOWS\\SYSTEM\\W16HOST.EXE ${FOREVER95_W16HOST_PROGRAM}\n"
+                "dir \"WINDOWS\\Start Menu\"\n"
+                "dir \"WINDOWS\\Start Menu\\Programs\"\n"
+                "dir SETUP\n"
+                "file SETUP\\ACROBAT3.EXE ${acrobat_setup}\n"
+                "dir M1\n"
+                "file M1\\CHECKS.TXT ${m1_dir}/CHECKS.TXT\n"
+                "file M1\\LNK1.LNK ${m1_dir}/LNK1.LNK\n"
+                "file M1\\LNK2.LNK ${m1_dir}/LNK2.LNK\n"
+                "file M1\\LNK3.LNK ${m1_dir}/LNK3.LNK\n"
+                "file M1\\ACROREAD.INI ${m1_dir}/ACROREAD.INI\n")
+            # The IDE disk, 64 MiB: the RAM disk's store has no room for the
+            # self-extractor's files, the engine's and the installed ones together.
+            forever95_build_disk(
+                NAME acrobat_setup
+                IDE
+                MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/acrobat_setup.txt"
+                FILES "${wordpad_exe}" ${wordpad_system_files} "${write_exe}"
+                      "${write_converter}" "${FOREVER95_VERSION_LIBRARY}"
+                      "${FOREVER95_W16HOST_PROGRAM}" "${acrobat_setup}"
+                      "${m1_dir}/CHECKS.TXT" "${m1_dir}/LNK1.LNK" "${m1_dir}/LNK2.LNK"
+                      "${m1_dir}/LNK3.LNK" "${m1_dir}/ACROREAD.INI"
+                      "${CMAKE_CURRENT_SOURCE_DIR}/disks/hand_readme.txt"
+                OUT_VARIABLE acrobat_setup_disk)
+            file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/acrobat_setup_input.txt" "C:\\M1\\CHECKS.TXT\r\n")
+            forever95_build_pe_fixture(
+                NAME app_install_watch
+                SOURCE app_install_watch.c
+                DEF kernel32_install_watch.def
+                LIBRARIES user32_install_watch.def advapi32_install_watch.def
+                PROFILE minimal
+                GUI
+                OUT_VARIABLE install_watch_fixture)
+            forever95_add_qemu_test(
+                NAME gui.acrobat_setup
+                APP "${install_watch_fixture}"
+                INPUT "${CMAKE_CURRENT_BINARY_DIR}/acrobat_setup_input.txt"
+                SYSTEM c_ide
+                DRIVE acrobat_setup
+                MEMORY 64
+                TIMEOUT 600
+                LABELS "gui;win16;wordpad;ole;local;component"
+                EXPECT
+                    "TEST_BEGIN: gui.acrobat_setup"
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\SETUP\\ACROBAT3.EXE"
+                    "LOADED: C:\\WINDOWS\\SYSTEM\\VERSION.DLL"
+                    "LOADED: C:\\WINDOWS\\SYSTEM\\OLE32.DLL"
+                    "LOADED: C:\\WINDOWS\\WRITE.EXE"
+                    "LOADED: C:\\PROGRAM FILES\\ACCESSORIES\\WRITE32.WPC"
+                    "CHECK: install_started PASS"
+                    "CHECK: install_boxes PASS"
+                    "CHECK: install_readme PASS"
+                    "CHECK: install_ended PASS"
+                    "CHECK: install_files PASS"
+                    "CHECK: install_keys PASS"
+                    "CHECK: install_values PASS"
+                    "CHECK: install_links PASS"
+                    "CHECK: install_same PASS"
+                    "CHECK: install_empty PASS"
                     "CHECK: space_destroyed PASS"
                     "CHECK: volumes_released PASS"
                     "TEST_RESULT: PASS"

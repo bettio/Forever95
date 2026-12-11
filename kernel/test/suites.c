@@ -333,6 +333,7 @@
 #define GUI_W16_RUN_SUITE "gui.w16_run"
 #define GUI_W16_WATCH_SUITE "gui.w16_watch"
 #define GUI_WRITE_README_SUITE "gui.write_readme"
+#define GUI_ACROBAT_SETUP_SUITE "gui.acrobat_setup"
 #define GUI_W16_ISDEL_SUITE "gui.w16_isdel"
 #define K32_DISK_PROGRAMS_SUITE "k32.disk_programs"
 #define FS_UNMOUNTED_SUITE "fs.unmounted"
@@ -4391,6 +4392,20 @@ static void run_write_readme_suite(const SuiteContext *context)
         {"write_started", APP_WRITE_WATCH_STARTED}, {"write_handed", APP_WRITE_WATCH_HANDED},
         {"write_title", APP_WRITE_WATCH_TITLE},     {"write_text", APP_WRITE_WATCH_TEXT},
         {"write_closed", APP_WRITE_WATCH_CLOSED},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+}
+
+/* ADR-291: M1, Acrobat Reader 3.01's install from its self-extractor, held to W1's (local). */
+static void run_acrobat_setup_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"install_started", APP_INSTALL_STARTED}, {"install_boxes", APP_INSTALL_BOXES},
+        {"install_readme", APP_INSTALL_README},   {"install_ended", APP_INSTALL_ENDED},
+        {"install_files", APP_INSTALL_FILES},     {"install_keys", APP_INSTALL_KEYS},
+        {"install_values", APP_INSTALL_VALUES},   {"install_links", APP_INSTALL_LINKS},
+        {"install_same", APP_INSTALL_SAME},       {"install_empty", APP_INSTALL_EMPTY},
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
@@ -12316,6 +12331,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_w16_watch_suite(context);
     } else if (strcmp(name, GUI_WRITE_README_SUITE) == 0) {
         run_write_readme_suite(context);
+    } else if (strcmp(name, GUI_ACROBAT_SETUP_SUITE) == 0) {
+        run_acrobat_setup_suite(context);
     } else if (strcmp(name, GUI_W16_ISDEL_SUITE) == 0) {
         run_w16_isdel_suite(context);
 #endif

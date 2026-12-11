@@ -2822,6 +2822,18 @@
 #define APP_WRITE_WATCH_TEXT 0x0008
 #define APP_WRITE_WATCH_CLOSED 0x0010
 
+/* gui.acrobat_setup: M1, Acrobat Reader 3.01's install held to W1's (local). */
+#define APP_INSTALL_STARTED 0x0001
+#define APP_INSTALL_BOXES 0x0002
+#define APP_INSTALL_README 0x0004
+#define APP_INSTALL_ENDED 0x0008
+#define APP_INSTALL_FILES 0x0010
+#define APP_INSTALL_KEYS 0x0020
+#define APP_INSTALL_VALUES 0x0040
+#define APP_INSTALL_LINKS 0x0080
+#define APP_INSTALL_SAME 0x0100
+#define APP_INSTALL_EMPTY 0x0200
+
 /* gui.w16_isdel: a 16-bit deleter from C: watched through its list, its timer and its end. */
 #define APP_W16_ISDEL_STARTED 0x0001
 #define APP_W16_ISDEL_WINDOW 0x0002

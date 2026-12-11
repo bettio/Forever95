@@ -55,6 +55,7 @@ nothing else, and without it those programs and their tests are left out.
 | `setup.exe`, `_setup.dll` and the files beside them | Acrobat Reader 3.01's installer (Adobe, 1996), unpacked from `acrobat3.exe` | `local/w16/acro3/carve/` |
 | `_INS0432._MP` | its 32-bit engine, unpacked from `_inst32i.ex_` | `local/w16/acro3/inst32i/` |
 | `acrobat3.exe` | Acrobat Reader 3.01's self-extracting download (Adobe, 1996) | `local/misc-windows-programs/dl/acrobat3.exe` |
+| what its install left on Windows 95: its files, keys and values listed, its three shortcuts and `ACROREAD.INI` | an exploration run on the reference guest | `local/w16/acro3/m1/` |
 | `C01ML.EXE` and 13 more, listed in `cmake/HistoricalBinaries.cmake` | W95T programs that Visual C++ 2.0 linked with its C runtime, which is Microsoft's. A rebuild differs in its time stamp, so only a copy of the captured files will do | `local/apps/w95t/` |
 
 The three games also need Windows 95's `MSVCRT40.DLL`. It is given to them
