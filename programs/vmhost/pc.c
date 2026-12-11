@@ -34,6 +34,15 @@
 #define TIMER_MODE 0x43U
 
 /* As Windows 95's DOS box read them (D1BIOS: IN 21h B8h, IN A1h 8Eh), and a PC's bases. */
+#define KEYBOARD_DATA 0x60U
+#define KEYBOARD_STATUS 0x64U
+/* 64h with nothing to read: the system flag and the keyboard not inhibited (D1BIOS). */
+#define STATUS_IDLE 0x14U
+#define STATUS_FULL 0x01U
+#define KEYBOARD_ACK 0xFAU
+#define KEY_RELEASE 0x80U
+#define KEY_EXTENDED 0xE0U
+
 #define MASTER_MASK 0xB8U
 #define SLAVE_MASK 0x8EU
 #define MASTER_BASE 0x08U
@@ -136,8 +145,74 @@ static void set_reload(PcTimer *timer, uint16_t reload, uint32_t now)
     timer->nudge = 0;
 }
 
+/* All of @p bytes behind what the controller holds, or none. */
+static bool keyboard_push(PcKeyboard *keyboard, const uint8_t *bytes, uint32_t count)
+{
+    if (PC_KEYBOARD_QUEUE - keyboard->count < count) {
+        return false;
+    }
+    for (uint32_t at = 0; at < count; at++) {
+        keyboard->queue[(keyboard->head + keyboard->count) % PC_KEYBOARD_QUEUE] = bytes[at];
+        keyboard->count++;
+    }
+
+    return true;
+}
+
+/*
+ * The next byte goes to port 60h only once the last was read and INT 9 for
+ * it has ended, so that a program's hook and the BIOS it chains to read one
+ * byte (D1KEY), and the byte raises IRQ1.
+ */
+static void keyboard_latch(Pc *pc)
+{
+    PcKeyboard *keyboard = &pc->keyboard;
+    uint8_t irq1 = 1U << PC_IRQ_KEYBOARD;
+
+    if (keyboard->full || keyboard->count == 0 || (pc->master.isr & irq1) != 0 ||
+        (pc->master.irr & irq1) != 0) {
+        return;
+    }
+    keyboard->output = keyboard->queue[keyboard->head];
+    keyboard->head = (keyboard->head + 1U) % PC_KEYBOARD_QUEUE;
+    keyboard->count--;
+    keyboard->full = true;
+    pc_raise(pc, PC_IRQ_KEYBOARD);
+}
+
+bool pc_key(Pc *pc, uint8_t scan, bool extended, bool down)
+{
+    uint8_t bytes[2] = {KEY_EXTENDED, (uint8_t) ((scan & 0x7FU) | (down ? 0U : KEY_RELEASE))};
+
+    return extended ? keyboard_push(&pc->keyboard, bytes, 2)
+                    : keyboard_push(&pc->keyboard, &bytes[1], 1);
+}
+
+bool pc_key_pause(Pc *pc)
+{
+    static const uint8_t bytes[] = {0xE1, 0x1D, 0x45, 0xE1, 0x9D, 0xC5};
+
+    return keyboard_push(&pc->keyboard, bytes, sizeof(bytes));
+}
+
+bool pc_key_break(Pc *pc)
+{
+    static const uint8_t bytes[] = {0xE0, 0x46, 0xE0, 0xC6};
+
+    return keyboard_push(&pc->keyboard, bytes, sizeof(bytes));
+}
+
+bool pc_keyboard_idle(const Pc *pc)
+{
+    return !pc->keyboard.full && pc->keyboard.count == 0;
+}
+
 void pc_start(Pc *pc, uint32_t now)
 {
+    pc->keyboard.head = 0;
+    pc->keyboard.count = 0;
+    pc->keyboard.output = 0;
+    pc->keyboard.full = false;
     start_pic(&pc->master, MASTER_BASE, MASTER_MASK);
     start_pic(&pc->slave, SLAVE_BASE, SLAVE_MASK);
     pc->timer.access = ACCESS_BOTH;
@@ -154,6 +229,7 @@ void pc_advance(Pc *pc, uint32_t now)
     PcTimer *timer = &pc->timer;
     uint32_t elapsed = now - timer->then;
 
+    keyboard_latch(pc);
     if (elapsed == 0) {
         return;
     }
@@ -403,9 +479,27 @@ bool pc_port_in(Pc *pc, uint16_t port, uint32_t now, uint8_t *value_out)
     case TIMER_MODE:
         *value_out = 0xFFU;
         return true;
+    case KEYBOARD_DATA:
+        *value_out = pc->keyboard.output;
+        pc->keyboard.full = false;
+        return true;
+    case KEYBOARD_STATUS:
+        *value_out = (uint8_t) (STATUS_IDLE | (pc->keyboard.full ? STATUS_FULL : 0U));
+        return true;
     default:
         return false;
     }
+}
+
+/* A command to the keyboard is acknowledged before anything it had to send (PROVISIONAL). */
+static void keyboard_command(PcKeyboard *keyboard)
+{
+    if (keyboard->count == PC_KEYBOARD_QUEUE) {
+        return;
+    }
+    keyboard->head = (keyboard->head + PC_KEYBOARD_QUEUE - 1U) % PC_KEYBOARD_QUEUE;
+    keyboard->queue[keyboard->head] = KEYBOARD_ACK;
+    keyboard->count++;
 }
 
 bool pc_port_out(Pc *pc, uint16_t port, uint8_t value, uint32_t now)
@@ -418,6 +512,12 @@ bool pc_port_out(Pc *pc, uint16_t port, uint8_t value, uint32_t now)
     case SLAVE_COMMAND:
     case SLAVE_DATA:
         pic_write(&pc->slave, port == SLAVE_DATA, value);
+        return true;
+    case KEYBOARD_DATA:
+        keyboard_command(&pc->keyboard);
+        return true;
+    /* The controller's own commands are taken and do nothing (PROVISIONAL). */
+    case KEYBOARD_STATUS:
         return true;
     case TIMER_0:
         pc_advance(pc, now);

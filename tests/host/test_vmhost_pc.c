@@ -255,6 +255,70 @@ static void test_counts(void)
     host_expect("about 20 ms gone: some 23,864 counts", last < 65536U - 23800U);
 }
 
+/* IRQ1 delivered as the processor takes it, so that it is in service; the frame dropped. */
+static void take_irq1(Vm *vm, GuestRegs *regs)
+{
+    regs->ss = 0x2000;
+    regs->esp = 0x0100;
+    regs->eflags = CPU_FLAG_INTERRUPT;
+    host_expect("IRQ1 delivered", pc_deliver(&pc, vm, regs));
+    host_expect_u32("through INT 9", regs->cs, 0x1234);
+}
+
+/* ADR-309: the 8042's bytes, one at a time, each raising IRQ1 once the last one's INT 9 ended. */
+static void test_keyboard(void)
+{
+    Vm vm;
+    GuestRegs regs;
+
+    vmhost_fake_start(&vm, &fake, NULL, 0);
+    memset(&regs, 0, sizeof(regs));
+    fake.memory[0x09 * 4 + 2] = 0x34;
+    fake.memory[0x09 * 4 + 3] = 0x12;
+    pc_start(&pc, START);
+    host_expect_u32("64h at rest", in(0x64), 0x14);
+    host_expect("a press queued", pc_key(&pc, 0x1E, false, true));
+    host_expect("an extended release", pc_key(&pc, 0x48, true, false));
+    host_expect("nothing latched before the PC moves", pending_vector() == 0);
+    pc_advance(&pc, START);
+    host_expect_u32("IRQ1 for the first byte", pending_vector(), 0x09);
+    host_expect_u32("64h: a byte to read", in(0x64), 0x15);
+    take_irq1(&vm, &regs);
+    host_expect_u32("60h gives it", in(0x60), 0x1E);
+    host_expect_u32("and keeps it", in(0x60), 0x1E);
+    host_expect_u32("64h empty again", in(0x64), 0x14);
+    pc_advance(&pc, START);
+    host_expect("no next byte while INT 9 is in service", pending_vector() == 0);
+    host_expect_u32("none latched behind it", in(0x64), 0x14);
+    host_expect_u32("60h still the first", in(0x60), 0x1E);
+    out(0x20, 0x20);
+    pc_advance(&pc, START);
+    host_expect_u32("after the EOI, the next", pending_vector(), 0x09);
+    take_irq1(&vm, &regs);
+    host_expect_u32("E0 first", in(0x60), 0xE0);
+    out(0x20, 0x20);
+    pc_advance(&pc, START);
+    take_irq1(&vm, &regs);
+    host_expect_u32("then the release", in(0x60), 0xC8);
+    out(0x20, 0x20);
+    pc_advance(&pc, START);
+    host_expect("the controller idle", pc_keyboard_idle(&pc));
+
+    out(0x60, 0xED);
+    pc_advance(&pc, START);
+    take_irq1(&vm, &regs);
+    host_expect_u32("a command acknowledged", in(0x60), 0xFA);
+    out(0x20, 0x20);
+
+    host_expect("Pause whole", pc_key_pause(&pc));
+    host_expect("Ctrl+Break whole", pc_key_break(&pc));
+    for (uint32_t i = 0; i < PC_KEYBOARD_QUEUE - 11U; i++) {
+        host_expect("filled", pc_key(&pc, 0x10, false, true));
+    }
+    host_expect("a key that does not fit is not queued", !pc_key(&pc, 0x48, true, true));
+    host_expect("one byte still fits", pc_key(&pc, 0x10, false, true));
+}
+
 void test_vmhost_pc(void)
 {
     test_start();
@@ -265,4 +329,5 @@ void test_vmhost_pc(void)
     test_initialization();
     test_timer();
     test_counts();
+    test_keyboard();
 }

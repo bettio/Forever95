@@ -280,20 +280,13 @@ bool machine_start(Machine *machine, Vm *vm, GuestRegs *regs, const MachineClock
 
 /*
  * Ports no device of the PC's has yet, answered as D1BIOS read Windows 95's:
- * the keyboard controller empty (60h 00h, 64h 14h), the system port 61h 20h,
- * the POST port 80h FFh. Writes to them are taken.
+ * the system port 61h 20h, the POST port 80h FFh. Writes to them are taken.
  */
 static bool fixed_port(uint16_t port, uint8_t *value_out)
 {
     switch (port) {
-    case 0x60:
-        *value_out = 0x00;
-        return true;
     case 0x61:
         *value_out = 0x20;
-        return true;
-    case 0x64:
-        *value_out = 0x14;
         return true;
     case 0x80:
         *value_out = 0xFF;

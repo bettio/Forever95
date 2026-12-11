@@ -68,11 +68,26 @@ typedef struct
     uint16_t nudge;
 } PcTimer;
 
+/* The keyboard's bytes the controller holds before the CPU takes them. */
+#define PC_KEYBOARD_QUEUE 64U
+
+/* The 8042's side toward the CPU: port 60h's byte, and the keyboard's bytes behind it. */
+typedef struct
+{
+    uint8_t queue[PC_KEYBOARD_QUEUE];
+    uint32_t head;
+    uint32_t count;
+    /* Port 60h's byte, which a read leaves in place, and whether it waits to be read (64h bit 0). */
+    uint8_t output;
+    bool full;
+} PcKeyboard;
+
 typedef struct
 {
     PcPic master;
     PcPic slave;
     PcTimer timer;
+    PcKeyboard keyboard;
 } Pc;
 
 /**
@@ -91,6 +106,23 @@ bool pc_port_out(Pc *pc, uint16_t port, uint8_t value, uint32_t now);
 
 /** @brief An edge on input @p irq: master 0 to 7, slave 8 to 15 */
 void pc_raise(Pc *pc, uint8_t irq);
+
+/**
+ * @brief A key's press or release, as a keyboard sends it in scan code set 1:
+ *        E0h first for an extended key, the code with bit 7 set for a release
+ *
+ * @return false, and nothing queued, when the bytes do not all fit
+ */
+bool pc_key(Pc *pc, uint8_t scan, bool extended, bool down);
+
+/** @brief Pause, which a keyboard sends whole at its press: E1 1D 45 E1 9D C5 */
+bool pc_key_pause(Pc *pc);
+
+/** @brief Ctrl+Break, which a keyboard sends whole at its press: E0 46 E0 C6 */
+bool pc_key_break(Pc *pc);
+
+/** @brief Whether the controller holds no byte, read or not */
+bool pc_keyboard_idle(const Pc *pc);
 
 /** @brief The timer's ticks up to @p now, requested on IRQ0 */
 void pc_advance(Pc *pc, uint32_t now);
