@@ -236,6 +236,7 @@
 #define GUI_SHELL_HOOK_SUITE "gui.shell_hook"
 #define USER_COPYDATA_SUITE "user.copydata"
 #define USER_WINDOW_TEXT_SUITE "user.window_text"
+#define USER_DIALOG_LONG_TEXT_SUITE "user.dialog_long_text"
 #define GUI_DDE_CARRY_SUITE "gui.dde_carry"
 #define GUI_VIEWS_SCROLL_SUITE "gui.views_scroll"
 #define GUI_VIEWS_MODES_SUITE "gui.views_modes"
@@ -9705,6 +9706,17 @@ static const StatusCheck user_window_text_checks[] = {
 #define USER_WINDOW_TEXT_CHECKS_LEN                                                                \
     (sizeof(user_window_text_checks) / sizeof(user_window_text_checks[0]))
 
+/* ADR-284: a dialog template's long texts, whole, a WH_CBT hook's and past the payload too. */
+static const StatusCheck user_dialog_long_text_checks[] = {
+    {"dialog_long_texts", APP_DIALOG_LONG_TEXTS},
+    {"dialog_long_past_payload", APP_DIALOG_LONG_PAST_PAYLOAD},
+    {"dialog_long_hooked", APP_DIALOG_LONG_HOOKED},
+    {"dialog_long_block_freed", APP_DIALOG_LONG_BLOCK_FREED},
+};
+
+#define USER_DIALOG_LONG_TEXT_CHECKS_LEN                                                           \
+    (sizeof(user_dialog_long_text_checks) / sizeof(user_dialog_long_text_checks[0]))
+
 static const StatusCheck gui_font_checks[] = {
     {"fonts_create", APP_GUI_FONTS_CREATE},
     {"fonts_metrics", APP_GUI_FONTS_METRICS},
@@ -12380,6 +12392,9 @@ void suites_run(const char *name, const SuiteContext *context)
         run_copydata_checks(context);
     } else if (strcmp(name, USER_WINDOW_TEXT_SUITE) == 0) {
         run_gui_status_checks(context, user_window_text_checks, USER_WINDOW_TEXT_CHECKS_LEN);
+    } else if (strcmp(name, USER_DIALOG_LONG_TEXT_SUITE) == 0) {
+        run_gui_status_checks(context, user_dialog_long_text_checks,
+                              USER_DIALOG_LONG_TEXT_CHECKS_LEN);
     } else if (strcmp(name, GUI_DDE_CARRY_SUITE) == 0) {
         run_dde_carry_checks(context);
     } else if (strcmp(name, GUI_VIEWS_SCROLL_SUITE) == 0) {

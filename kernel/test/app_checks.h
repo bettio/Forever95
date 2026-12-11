@@ -2089,6 +2089,12 @@
 #define APP_WINDOW_TEXT_LOW_WORD 0x0008
 #define APP_WINDOW_TEXT_STORE 0x0010
 
+/* user.dialog_long_text: a template's long texts, past the creation's payload too (ADR-284). */
+#define APP_DIALOG_LONG_TEXTS 0x0001
+#define APP_DIALOG_LONG_PAST_PAYLOAD 0x0002
+#define APP_DIALOG_LONG_HOOKED 0x0004
+#define APP_DIALOG_LONG_BLOCK_FREED 0x0008
+
 /* gui.views_scroll: a folder's list past 64 items, rows first, scrolled (ADR-219). */
 #define APP_VIEWS_SCROLL_MANY 0x0001
 #define APP_VIEWS_SCROLL_ROWS 0x0002

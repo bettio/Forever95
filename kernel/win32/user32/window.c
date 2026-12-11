@@ -7,6 +7,7 @@
 #include "user32.h"
 
 #include "gdi32_internal.h"
+#include "global_memory.h"
 #include "gui_frame.h"
 #include "gui_paint.h"
 #include "gui_queue.h"
@@ -2267,12 +2268,23 @@ static void abandon(const GuiCall *call, uint32_t hwnd, bool created)
  * HCBT_CREATEWND's CBT_CREATEWNDA, then the CREATESTRUCTA it points at, and
  * a dialog's names after them, laid out for where the call puts them.
  */
+/*
+ * What a creation's payload has room for after its CREATESTRUCTA, and a
+ * WH_CBT hook's after the CBT_CREATEWNDA before that: a kernel-made window's
+ * title, then its class's name.
+ */
+#define CREATE_NAMES_SIZE                                                                          \
+    (PROCESS_CALL_USER_PAYLOAD_MAX - sizeof(CBT_CREATEWNDA) - sizeof(CREATESTRUCTA))
+
 typedef struct CbtCreatePayload
 {
     CBT_CREATEWNDA cbt;
     CREATESTRUCTA create;
-    char names[2 * GUI_WINDOW_TITLE_SIZE];
+    char names[CREATE_NAMES_SIZE];
 } CbtCreatePayload;
+
+_Static_assert(sizeof(CbtCreatePayload) == PROCESS_CALL_USER_PAYLOAD_MAX,
+               "a hook's creation payload fills a call's payload and no more");
 
 /*
  * The parent a new window will have: a WS_CHILD window needs one, of the
@@ -2360,11 +2372,42 @@ static uint32_t menu_for(const GuiCall *call, const GuiClass *window_class, uint
 typedef struct CreatePayload
 {
     CREATESTRUCTA create;
-    char names[2 * GUI_WINDOW_TITLE_SIZE];
+    char names[CREATE_NAMES_SIZE];
 } CreatePayload;
 
-static uint32_t lay_out_names(CreatePayload *payload, const User32Create *request)
+/* @p size bytes of @p text in a fixed block of the program's global memory: its address, or 0. */
+static uint32_t global_copy(const char *text, uint32_t size, uint32_t *block_out)
 {
+    GlobalMemory *global = process_global_memory();
+    uint32_t pointer = 0;
+    bool locked;
+
+    *block_out = 0;
+    if (global == NULL || global_alloc(global, 0, size, block_out) != GlobalOk) {
+        *block_out = 0;
+        return 0;
+    }
+    if (global_lock(global, *block_out, &pointer) != GlobalOk || pointer == 0 ||
+        !process_copy_out((void *) (uintptr_t) pointer, text, size)) {
+        (void) global_free(global, *block_out);
+        *block_out = 0;
+        return 0;
+    }
+    (void) global_unlock(global, *block_out, &locked);
+
+    return pointer;
+}
+
+/*
+ * A kernel-made window's names in the payload, the title first. A title too
+ * long to share it with the class's name goes in a block of the program's
+ * global memory for the creation, as DDE's data goes (dde.c), and is cut to
+ * fit only when there is no block to be had.
+ */
+static uint32_t lay_out_names(CreatePayload *payload, const User32Create *request,
+                              uint32_t *name_block)
+{
+    *name_block = 0;
     if (request->name == NULL) {
         payload->create.lpszName = request->name_address;
         payload->create.lpszClass = request->class_address;
@@ -2373,24 +2416,32 @@ static uint32_t lay_out_names(CreatePayload *payload, const User32Create *reques
 
     uint32_t name_length = (uint32_t) strlen(request->name) + 1;
     uint32_t class_length = (uint32_t) strlen(request->class_name) + 1;
+    uint32_t name_address = 0;
 
-    if (name_length > GUI_WINDOW_TITLE_SIZE) {
-        name_length = GUI_WINDOW_TITLE_SIZE;
-    }
     if (class_length > GUI_WINDOW_TITLE_SIZE) {
         class_length = GUI_WINDOW_TITLE_SIZE;
     }
+    if (name_length + class_length > CREATE_NAMES_SIZE) {
+        name_address = global_copy(request->name, name_length, name_block);
+        if (name_address == 0) {
+            name_length = CREATE_NAMES_SIZE - class_length;
+        }
+    }
 
-    memcpy(payload->names, request->name, name_length);
-    payload->names[name_length - 1] = '\0';
-    memcpy(payload->names + name_length, request->class_name, class_length);
-    payload->names[name_length + class_length - 1] = '\0';
+    uint32_t in_payload = name_address != 0 ? 0 : name_length;
 
-    uint32_t size = (uint32_t) sizeof(CREATESTRUCTA) + name_length + class_length;
+    if (in_payload != 0) {
+        memcpy(payload->names, request->name, in_payload);
+        payload->names[in_payload - 1] = '\0';
+    }
+    memcpy(payload->names + in_payload, request->class_name, class_length);
+    payload->names[in_payload + class_length - 1] = '\0';
+
+    uint32_t size = (uint32_t) sizeof(CREATESTRUCTA) + in_payload + class_length;
     uint32_t address = process_call_user_payload_address(size);
 
-    payload->create.lpszName = address + sizeof(CREATESTRUCTA);
-    payload->create.lpszClass = address + sizeof(CREATESTRUCTA) + name_length;
+    payload->create.lpszName = name_address != 0 ? name_address : address + sizeof(CREATESTRUCTA);
+    payload->create.lpszClass = address + sizeof(CREATESTRUCTA) + in_payload;
 
     return size;
 }
@@ -2414,10 +2465,16 @@ static bool cbt_refuses(const GuiCall *call, uint32_t hwnd, const CreatePayload 
     memcpy(&payload.create, creation, creation_size);
     payload.cbt.lpcs = address + sizeof(CBT_CREATEWNDA);
     if (creation_size > sizeof(CREATESTRUCTA)) {
-        uint32_t moved = payload.cbt.lpcs - process_call_user_payload_address(creation_size);
+        uint32_t was = process_call_user_payload_address(creation_size);
+        uint32_t moved = payload.cbt.lpcs - was;
 
-        payload.create.lpszName += moved;
-        payload.create.lpszClass += moved;
+        /* Only names inside the payload move with it; one in a global block stays. */
+        if (payload.create.lpszName - was < creation_size) {
+            payload.create.lpszName += moved;
+        }
+        if (payload.create.lpszClass - was < creation_size) {
+            payload.create.lpszClass += moved;
+        }
     }
 
     return user32_cbt(call, USER32_HCBT_CREATEWND, hwnd, 0, &payload, size) != 0;
@@ -2432,7 +2489,8 @@ static bool cbt_refuses(const GuiCall *call, uint32_t hwnd, const CreatePayload 
  * for both. The window may be destroyed by any of them, so it is looked up
  * again after each.
  */
-uint32_t user32_create_window(const GuiCall *call, const User32Create *request)
+static uint32_t create_window(const GuiCall *call, const User32Create *request,
+                              uint32_t *name_block)
 {
     User32Desktop *state = user32_desktop();
     const GuiClass *window_class = request->window_class;
@@ -2550,7 +2608,7 @@ uint32_t user32_create_window(const GuiCall *call, const User32Create *request)
     payload.create.style = dwStyle;
     payload.create.dwExStyle = window->ex_style;
 
-    uint32_t payload_size = lay_out_names(&payload, request);
+    uint32_t payload_size = lay_out_names(&payload, request, name_block);
 
     if (cbt_refuses(call, hwnd, &payload, payload_size)) {
         if (user32_window(hwnd) != NULL) {
@@ -2633,6 +2691,19 @@ uint32_t user32_create_window(const GuiCall *call, const User32Create *request)
     }
 
     return window != NULL ? hwnd : 0;
+}
+
+uint32_t user32_create_window(const GuiCall *call, const User32Create *request)
+{
+    uint32_t name_block = 0;
+    uint32_t hwnd = create_window(call, request, &name_block);
+    GlobalMemory *global = process_global_memory();
+
+    if (name_block != 0 && global != NULL) {
+        (void) global_free(global, name_block);
+    }
+
+    return hwnd;
 }
 
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,

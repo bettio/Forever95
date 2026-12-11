@@ -65,10 +65,11 @@ static bool read_s16(Reader *reader, int16_t *out)
 }
 
 /* A NUL-terminated UTF-16 string, kept in 1252 as far as it fits. */
-static bool read_text(Reader *reader, char *out, uint32_t out_size)
+static bool read_text_counted(Reader *reader, char *out, uint32_t out_size, uint32_t *whole)
 {
     uint32_t length = 0;
 
+    *whole = 0;
     for (;;) {
         uint16_t character;
         uint8_t byte;
@@ -85,11 +86,19 @@ static bool read_text(Reader *reader, char *out, uint32_t out_size)
         if (length + 1 < out_size) {
             out[length++] = (char) byte;
         }
+        (*whole)++;
     }
 
     out[length] = '\0';
 
     return true;
+}
+
+static bool read_text(Reader *reader, char *out, uint32_t out_size)
+{
+    uint32_t whole;
+
+    return read_text_counted(reader, out, out_size, &whole);
 }
 
 /* A string or an ordinal, as a class, menu or title field holds either. */
@@ -110,7 +119,26 @@ static bool read_name(Reader *reader, GuiDialogName *out)
         return read_u16(reader, &out->id);
     }
 
-    return read_text(reader, out->text, sizeof(out->text));
+    out->at = reader->offset;
+
+    return read_text_counted(reader, out->text, sizeof(out->text), &out->length);
+}
+
+uint32_t gui_dialog_name_copy(const uint8_t *bytes, uint32_t size, const GuiDialogName *name,
+                              char *out, uint32_t out_size)
+{
+    Reader reader = {bytes, size, name->at};
+    uint32_t whole;
+
+    if (out_size == 0) {
+        return 0;
+    }
+    if (name->by_id || !read_text_counted(&reader, out, out_size, &whole)) {
+        out[0] = '\0';
+        return 0;
+    }
+
+    return whole < out_size ? whole : out_size - 1U;
 }
 
 static bool read_u8(Reader *reader, uint8_t *out)

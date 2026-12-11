@@ -17813,6 +17813,36 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # ADR-284: a dialog template's long texts, the Acrobat installer's lengths
+    # and one past what a creation's payload holds, whole for the program and
+    # for a WH_CBT hook; the longest goes through a global block, freed after.
+    forever95_build_pe_fixture(
+        NAME app_dialog_long_text
+        SOURCE app_dialog_long_text.c
+        DEF kernel32_dialog_long_text.def
+        LIBRARIES user32_dialog_long_text.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE dialog_long_text_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.dialog_long_text
+        APP "${dialog_long_text_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: user.dialog_long_text"
+            "CHECK: thread_exited PASS"
+            "CHECK: dialog_long_texts PASS"
+            "CHECK: dialog_long_past_payload PASS"
+            "CHECK: dialog_long_hooked PASS"
+            "CHECK: dialog_long_block_freed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # WM_COPYDATA from another process: the structure and its bytes reach the
     # window, and its answer comes back (ADR-217).
     forever95_build_pe_fixture(

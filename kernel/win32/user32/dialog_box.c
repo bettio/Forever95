@@ -111,6 +111,34 @@ static bool template_class(const GuiDialogName *name, char *out, uint32_t out_si
  * control's WS_BORDER is drawn as a sunken client edge (Q28DLG, the list
  * box). With a font, each control is told it after it is made.
  */
+/*
+ * A template's text as its window is made with it: read whole from the
+ * template's bytes when it is longer than the item read holds (the Acrobat
+ * installer's paragraphs, 243 characters), into a run of the text store held
+ * for the creation; cut to that only when the store has no room for it.
+ */
+static const char *whole_name(const uint8_t *bytes, uint32_t size, const GuiDialogName *name,
+                              GuiTextRun *run)
+{
+    GuiTextStore *store = &user32_desktop()->windows.texts;
+
+    if (name->by_id || name->length < GUI_DIALOG_TEXT_SIZE ||
+        !gui_text_store_reserve(store, run, name->length + 1U)) {
+        return name->text;
+    }
+
+    char *whole = gui_text_store_at(store, *run);
+
+    (void) gui_dialog_name_copy(bytes, size, name, whole, name->length + 1U);
+
+    return whole;
+}
+
+static void release_name(GuiTextRun *run)
+{
+    gui_text_store_release(&user32_desktop()->windows.texts, run);
+}
+
 /* From Wine's DIALOG_CreateControls32 (user32/dialog.c), changed November 2026. */
 static bool create_controls(const GuiCall *call, uint32_t dialog, uint32_t instance,
                             const uint8_t *bytes, const GuiDialogTemplate *header, uint32_t offset,
@@ -124,6 +152,7 @@ static bool create_controls(const GuiCall *call, uint32_t dialog, uint32_t insta
     for (uint32_t index = 0; index < header->count; index++) {
         GuiDialogItem control;
         char class_name[GUI_CLASS_NAME_SIZE];
+        GuiTextRun whole = {0, 0};
 
         if (!gui_dialog_item(header, bytes, size, &offset, &control) ||
             !template_class(&control.window_class, class_name, sizeof(class_name))) {
@@ -159,11 +188,13 @@ static bool create_controls(const GuiCall *call, uint32_t dialog, uint32_t insta
             /* An extended template's id past 16 bits is cut to them (Q31DLGX, ex_create). */
             .menu = control.id & 0xFFFFU,
             .instance = instance,
-            .name = control.title.by_id ? title : control.title.text,
+            .name = control.title.by_id ? title : whole_name(bytes, size, &control.title, &whole),
             .class_name = class_name,
         };
 
         uint32_t hwnd = user32_window(dialog) != NULL ? user32_create_window(call, &request) : 0;
+
+        release_name(&whole);
 
         if (hwnd == 0) {
             return false;
@@ -295,6 +326,7 @@ static uint32_t make_window(const GuiCall *call, const DialogRequest *request, c
                             uint32_t *offset_out)
 {
     char class_name[GUI_CLASS_NAME_SIZE];
+    GuiTextRun whole = {0, 0};
 
     if (!gui_dialog_header(bytes, size, start, header, offset_out)) {
         return 0;
@@ -371,10 +403,12 @@ static uint32_t make_window(const GuiCall *call, const DialogRequest *request, c
         .parent = request->parent,
         .menu = menu,
         .instance = request->instance,
-        .name = header->title.by_id ? "" : header->title.text,
+        .name = header->title.by_id ? "" : whole_name(bytes, size, &header->title, &whole),
         .class_name = class_name,
     };
     uint32_t hwnd = user32_create_window(call, &create);
+
+    release_name(&whole);
     GuiWindow *window = user32_window(hwnd);
 
     if (window == NULL) {

@@ -36,12 +36,19 @@ extern "C" {
 #define GUI_DIALOG_BASE_X 6
 #define GUI_DIALOG_BASE_Y 13
 
-/* A class, menu or title: a number, or a string turned into code page 1252. */
+/*
+ * A class, menu or title: a number, or a string turned into code page 1252.
+ * A string longer than text holds is cut there, and read whole from the
+ * template's bytes by where it is and how long (gui_dialog_name_copy).
+ */
 typedef struct GuiDialogName
 {
     bool by_id;
     uint16_t id;
     char text[GUI_DIALOG_TEXT_SIZE];
+    /* The string's offset in the template's bytes, and its length in characters. */
+    uint32_t at;
+    uint32_t length;
 } GuiDialogName;
 
 typedef struct GuiDialogTemplate
@@ -102,6 +109,15 @@ bool gui_dialog_header(const uint8_t *bytes, uint32_t size, uint32_t start, GuiD
  * @param header The template's header, which says how its items are laid out
  * @return false for an item that runs past the bytes
  */
+/**
+ * @brief A name's whole string from the template's bytes, cut to fit @p out_size with its
+ *        terminator
+ *
+ * @return how many characters were written
+ */
+uint32_t gui_dialog_name_copy(const uint8_t *bytes, uint32_t size, const GuiDialogName *name,
+                              char *out, uint32_t out_size);
+
 bool gui_dialog_item(const GuiDialogTemplate *header, const uint8_t *bytes, uint32_t size,
                      uint32_t *offset, GuiDialogItem *out);
 
