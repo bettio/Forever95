@@ -242,6 +242,15 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
         answered = dos_character_call(own, guest, regs) || multiplex_dos_call(guest, regs) ||
                    dos_memory_call(guest, &own->memory, dos.psp, regs);
         break;
+    /*
+     * No mouse's driver yet: every call comes back as it went in, as from the
+     * IRET a DOS without one keeps there, so a reset's AX=0000 says there is
+     * no mouse (PROVISIONAL: Windows 95's box has a driver, which D1MOU
+     * measured).
+     */
+    case 0x33:
+        answered = true;
+        break;
     case 0x2F:
         switch (multiplex_call(&own->multiplex, guest, regs)) {
         case MultiplexIdle:

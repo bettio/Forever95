@@ -1,0 +1,7 @@
+=EDITSTRT:6502|ax=01B5|cf=0|cx=0005|id=02|length=0080|a=9A|b=A5
+=EDITSTRT:6504|ax=01B5|cf=0|cx=0005|id=04|length=0080|a=45|b=41
+=EDITSTRT:6506|ax=01B5|cf=0|cx=0005|id=06|length=0100|a=41|b=53
+=EDITSTRT:6507|ax=01B5|cf=0|cx=0005|id=07|length=0000
+=EDITSTRT:33_0000|ax=0000
+=EDITSTRT:33_0021|ax=0021
+=EDITSTRT:END|verdict=0

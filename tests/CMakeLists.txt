@@ -1001,6 +1001,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME CHARS SOURCES chars.c OUT_VARIABLE dos_chars_program)
     forever95_build_dos_fixture(NAME D1MPLX SOURCES d1mplx.c OUT_VARIABLE dos_d1mplx_program)
     forever95_build_dos_fixture(NAME D1CLOSE SOURCES d1close.c OUT_VARIABLE dos_d1close_program)
+    forever95_build_dos_fixture(NAME EDITSTRT SOURCES editstrt.c OUT_VARIABLE dos_editstrt_program)
 endif()
 
 # The 16-bit Windows test programs (ADR-274), built from their sources by Open
@@ -22245,12 +22246,12 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             PROFILE minimal
             OUT_VARIABLE FOREVER95_APP_DOS_RUN_FIXTURE)
         file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_d1.txt"
-            CONTENT "dir DOS\nfile DOS\\D1MPLX.EXE ${dos_d1mplx_program}\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+            CONTENT "dir DOS\nfile DOS\\D1MPLX.EXE ${dos_d1mplx_program}\nfile DOS\\EDITSTRT.EXE ${dos_editstrt_program}\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
             @ONLY)
         forever95_build_disk(
             NAME dos_d1
             MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_d1.txt"
-            FILES "${dos_d1mplx_program}" "${FOREVER95_DOSHOST_PROGRAM}"
+            FILES "${dos_d1mplx_program}" "${dos_editstrt_program}" "${FOREVER95_DOSHOST_PROGRAM}"
             OUT_VARIABLE FOREVER95_DISK_DOS_D1)
         forever95_add_qemu_test(
             NAME k32.dos_mplx
@@ -22267,6 +22268,28 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "CHECK: dos_run_ended PASS"
                 "CHECK: space_destroyed PASS"
                 "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
+        # ADR-312: what Windows 95's EDIT asks at its start beside its files
+        # (D1SPY): 65h's tables, Windows 95's own for code page 437, and INT
+        # 33h's resets with no mouse's driver yet.
+        forever95_add_qemu_test(
+            NAME k32.dos_editstrt
+            SUITE k32.dos_run
+            APP "${FOREVER95_APP_DOS_RUN_FIXTURE}"
+            ARGS "EDITSTRT"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_D1}"
+            LABELS "component;win32;process"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/EDITSTRT.txt"
+            EXPECT
+                "LOADED: C:\\DOS\\EDITSTRT.EXE"
+                "CHECK: dos_run_ended PASS"
                 "TEST_RESULT: PASS"
             REJECT
                 "DLL_STUB:"

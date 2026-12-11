@@ -1,0 +1,12 @@
+MS-DOS 4.0, by Microsoft and IBM: Forever95's DOS host has two tables of its published
+source
+
+Upstream:  https://github.com/microsoft/MS-DOS, v4.0
+Version:   commit 2d04cacc5322951f187bb17e017c12920ac8ebe2 (25 April 2024)
+License:   MIT, see LICENSE in this directory, Microsoft's own, unmodified
+
+sha256 b5179f780ec212a434efcc989a2295a140deb0bdb17182d2bf9c5f6f1f1a01c4 LICENSE
+
+No file of MS-DOS's is here, and no code of its was copied. Two tables were, in
+programs/vmhost/multiplex.c: the capitals and the sorting order for country 1 and code page
+437 (us_ucase and us_collate in src/DEV/COUNTRY/MKCNTRY.ASM).
