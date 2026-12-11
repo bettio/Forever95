@@ -629,6 +629,13 @@ bool process_user_writable(const void *pointer, uint32_t size);
 bool process_user_string_readable(const char *pointer, uint32_t max);
 
 /**
+ * @brief How long a string the program handed the kernel is
+ *
+ * @see user_string_length
+ */
+bool process_user_string_length(const char *pointer, uint32_t most, uint32_t *length_out);
+
+/**
  * @brief Copy a range the program handed the kernel into kernel memory
  *
  * The one way a body reads program memory: it works on the copy, never on the

@@ -1033,6 +1033,14 @@ bool process_user_string_readable(const char *pointer, uint32_t max)
     return space != NULL && user_string_readable(space, (uint32_t) (uintptr_t) pointer, max);
 }
 
+bool process_user_string_length(const char *pointer, uint32_t most, uint32_t *length_out)
+{
+    const VmSpace *space = process_space();
+
+    return space != NULL &&
+           user_string_length(space, (uint32_t) (uintptr_t) pointer, most, length_out);
+}
+
 bool process_copy_in(void *dest, const void *pointer, uint32_t size)
 {
     const VmSpace *space = process_space();

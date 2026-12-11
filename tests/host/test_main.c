@@ -123,6 +123,7 @@ static const Suite suites[] = {
     {"gui_keyboard", test_gui_keyboard},
     {"gui_gdi", test_gui_gdi},
     {"gui_menu", test_gui_menu},
+    {"gui_text_store", test_gui_text_store},
     {"gui_dialog", test_gui_dialog},
     {"input_ring", test_input_ring},
     {"ps2_keyboard", test_ps2_keyboard},

@@ -442,7 +442,7 @@ static bool mnemonic(const GuiCall *call, uint32_t dialog, uint32_t character)
         }
 
         uint32_t code = dialog_code(call, control_at(&controls, at), 0);
-        char key = gui_menu_mnemonic(control->title);
+        char key = gui_menu_mnemonic(gui_window_text(&user32_desktop()->windows, control));
 
         if (key == 0 || ((code & DLGC_STATIC) != 0 && (control->style & SS_NOPREFIX) != 0) ||
             codepage_upper_1252((uint8_t) key) != codepage_upper_1252((uint8_t) character)) {

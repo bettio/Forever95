@@ -164,6 +164,21 @@ static void test_string_ranges(void)
     host_expect("the kernel", !user_string_readable(&space, VM_USER_LIMIT, 4));
     host_expect("a range that wraps", !user_string_readable(&space, 0xFFFFFFFFU, 2));
 
+    uint32_t length = 0;
+
+    host_expect("a string's length",
+                user_string_length(&space, RW_PAGE, 100, &length) && length == 8);
+    host_expect("its length when it is the most looked at",
+                user_string_length(&space, RW_PAGE, 8, &length) && length == 8);
+    host_expect("one past the most when longer",
+                user_string_length(&space, RW_PAGE, 7, &length) && length == 8);
+    host_expect("a length up to an unreadable page",
+                user_string_length(&space, NOACCESS_PAGE - 3, 8, &length) && length == 2);
+    host_expect("null has none", !user_string_length(&space, 0, 4, &length));
+    frame(RO_FRAME)[VM_PAGE_SIZE - 1] = 'c';
+    host_expect("none that runs into an unreadable page",
+                !user_string_length(&space, NOACCESS_PAGE - 3, 8, &length));
+
     frame(RO_FRAME)[VM_PAGE_SIZE - 1] = 'c';
     host_expect("one that runs into an unreadable page",
                 !user_string_readable(&space, NOACCESS_PAGE - 3, 8));

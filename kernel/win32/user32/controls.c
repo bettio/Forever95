@@ -261,6 +261,12 @@ void user32_register_system_classes(GuiClassTable *classes)
                                    USER32_TREE_ATOM);
 }
 
+/* A control's text, however long, as its window keeps it. */
+static const char *window_text_of(const GuiWindow *window)
+{
+    return gui_window_text(&user32_desktop()->windows, window);
+}
+
 /* How wide a label's text is in a face: each '&' that marks a mnemonic, or doubles one, is not. */
 static int32_t label_width(const GfxFace *face, const char *text)
 {
@@ -550,7 +556,7 @@ static void draw_static(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
         GfxFace face = user32_window_face(window);
 
         if (text == NULL) {
-            text = window->title;
+            text = window_text_of(window);
         }
         /*
          * SS_SIMPLE draws its line and its ground together, and with no
@@ -646,7 +652,8 @@ static void draw_check(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     int32_t label_y = window->client.top + (height - font_height - 1) / 2;
     bool focused = (window->control_state & BST_FOCUS) != 0;
     bool disabled = (window->style & WS_DISABLED) != 0;
-    RECT label = {label_x - 1, label_y - 1, label_x + label_width(&face, window->title) + 1,
+    const char *text = window_text_of(window);
+    RECT label = {label_x - 1, label_y - 1, label_x + label_width(&face, text) + 1,
                   label_y + font_height + 2};
 
     user32_visible(window, dc->clip, &visible);
@@ -656,9 +663,9 @@ static void draw_check(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
         surface, &visible, window->client.left, window->client.top + (height - CHECK_MARK_SIZE) / 2,
         is_radio(button_type(window)), window->control_state & BST_CHECK_MASK, disabled);
     if (disabled) {
-        gui_paint_label_grayed(surface, &visible, label_x, label_y, &face, window->title);
+        gui_paint_label_grayed(surface, &visible, label_x, label_y, &face, text);
     } else {
-        gui_paint_label(surface, &visible, label_x, label_y, &face, window->title, dc->text_color);
+        gui_paint_label(surface, &visible, label_x, label_y, &face, text, dc->text_color);
     }
     user32_draw_end();
 
@@ -707,8 +714,8 @@ static void draw_group(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 
     user32_visible(window, dc->clip, &visible);
     user32_draw_begin(&visible);
-    gui_paint_group_box(surface, &visible, window->client, &face, window->title, dc->text_color,
-                        fill);
+    gui_paint_group_box(surface, &visible, window->client, &face, window_text_of(window),
+                        dc->text_color, fill);
     user32_draw_end();
 }
 
@@ -883,8 +890,9 @@ static void draw_button_as(const GuiCall *call, uint32_t hwnd, uint32_t hdc, uin
 
     user32_visible(window, dc->clip, &visible);
     user32_draw_begin(&visible);
-    gui_paint_button(surface, &visible, window->window, &face, pictured ? "" : window->title,
-                     pushed, focused && !pictured, is_default, disabled);
+    gui_paint_button(surface, &visible, window->window, &face,
+                     pictured ? "" : window_text_of(window), pushed, focused && !pictured,
+                     is_default, disabled);
     if (pictured) {
         draw_button_picture(surface, &visible, window, dc, pushed);
         if (focused) {
@@ -1032,10 +1040,11 @@ static void on_static_create(const GuiCall *call, uint32_t hwnd)
     uint32_t kind = window != NULL ? static_kind(window) : 0;
 
     if (kind == SS_ICON) {
-        (void) take_picture(call, hwnd, user32_static_icon(call, window->instance, window->title));
+        (void) take_picture(call, hwnd,
+                            user32_static_icon(call, window->instance, window_text_of(window)));
     } else if (kind == SS_BITMAP) {
         (void) take_picture(call, hwnd,
-                            user32_static_bitmap(call, window->instance, window->title));
+                            user32_static_bitmap(call, window->instance, window_text_of(window)));
     } else if (kind == SS_ETCHEDHORZ) {
         resize(call, hwnd, window->window.right - window->window.left - ETCHED_LINE, ETCHED_LINE);
     } else if (kind == SS_ETCHEDVERT) {
@@ -1688,18 +1697,20 @@ bool user32_text_kept_only(const GuiCall *call, uint32_t hwnd)
     return window != NULL && window->owner_pid != call->context.pid;
 }
 
-/* Where USER keeps a window's text: an EDIT's apart from the box's own, any other's in its title.
+/*
+ * Where USER keeps a window's text: an EDIT's apart from the box's own, cut
+ * to its room (PROVISIONAL until an edit keeps longer texts), any other's
+ * as the window's own text, as long as Windows 95 keeps it (Q102WTXT).
  */
-static char *kept_text(GuiWindow *window)
-{
-    return window->edit_keeps ? window->edit_kept : window->title;
-}
-
 const char *user32_kept_text(uint32_t hwnd)
 {
     GuiWindow *window = user32_window(hwnd);
 
-    return window != NULL ? kept_text(window) : "";
+    if (window == NULL) {
+        return "";
+    }
+
+    return window->edit_keeps ? window->edit_kept : window_text_of(window);
 }
 
 void user32_keep_text(uint32_t hwnd, const char *text)
@@ -1707,23 +1718,45 @@ void user32_keep_text(uint32_t hwnd, const char *text)
     GuiWindow *window = user32_window(hwnd);
     size_t length = strlen(text);
 
-    if (window != NULL) {
-        char *kept = kept_text(window);
-
-        if (length > GUI_WINDOW_TITLE_SIZE - 1U) {
-            length = GUI_WINDOW_TITLE_SIZE - 1U;
-        }
-        memcpy(kept, text, length);
-        kept[length] = '\0';
+    if (window == NULL) {
+        return;
     }
+    if (!window->edit_keeps) {
+        (void) gui_window_text_set(&user32_desktop()->windows, window, text);
+        return;
+    }
+    if (length > GUI_WINDOW_TITLE_SIZE - 1U) {
+        length = GUI_WINDOW_TITLE_SIZE - 1U;
+    }
+    memmove(window->edit_kept, text, length);
+    window->edit_kept[length] = '\0';
 }
 
-/* The program's string as another process's window keeps it, cut to its room; "" for NULL. */
+/* The program's string as another process's window keeps it; "" for NULL. */
 bool user32_keep_program_text(uint32_t hwnd, const char *lpString)
 {
+    GuiWindow *window = user32_window(hwnd);
     char text[GUI_WINDOW_TITLE_SIZE];
+    uint32_t length = 0;
 
     text[0] = '\0';
+    if (window != NULL && !window->edit_keeps && lpString != NULL) {
+        GuiWindows *windows = &user32_desktop()->windows;
+        char *room;
+
+        if (!process_user_string_length(lpString, GUI_WINDOW_TEXT_MOST, &length)) {
+            return false;
+        }
+        room = gui_window_text_room(windows, window, length);
+        if (room != NULL && length != 0 && !process_copy_in(room, lpString, length)) {
+            gui_window_text_clear(windows, window);
+            return false;
+        }
+        if (room != NULL) {
+            room[length] = '\0';
+        }
+        return true;
+    }
     if (lpString != NULL && process_user_string(text, sizeof(text), lpString) == UserAccessFault) {
         return false;
     }
@@ -1779,17 +1812,16 @@ static uint32_t window_text(const GuiCall *call, uint32_t hWnd, char *lpString, 
             }
         } else if (window->owner_pid != call->context.pid ||
                    !user32_memo_copy_out(hWnd, lpString, (uint32_t) nMaxCount, &length)) {
-            char text[GUI_WINDOW_TITLE_SIZE];
-            const char *kept =
-                window->owner_pid != call->context.pid ? user32_kept_text(hWnd) : window->title;
+            static const char end = '\0';
+            const char *kept = window->owner_pid != call->context.pid ? user32_kept_text(hWnd)
+                                                                      : window_text_of(window);
 
             length = (uint32_t) strlen(kept);
             if (length > (uint32_t) nMaxCount - 1) {
                 length = (uint32_t) nMaxCount - 1;
             }
-            memcpy(text, kept, length);
-            text[length] = '\0';
-            if (!process_copy_out(lpString, text, length + 1)) {
+            if (!process_copy_out(lpString, kept, length) ||
+                !process_copy_out(lpString + length, &end, 1)) {
                 length = 0;
             }
         }
@@ -1798,13 +1830,17 @@ static uint32_t window_text(const GuiCall *call, uint32_t hWnd, char *lpString, 
     return length;
 }
 
+/*
+ * The count is a word, as on Windows 95: a buffer of 70,002 bytes is 4,466
+ * (Q102WTXT create_got=4465).
+ */
 LONG WINAPI u32_GetWindowTextA(DWORD hWnd, char *lpString, LONG nMaxCount)
 {
     GuiCall call;
 
     gui_gateway_enter(&call, GuiOpGetWindowText);
 
-    uint32_t length = window_text(&call, hWnd, lpString, nMaxCount);
+    uint32_t length = window_text(&call, hWnd, lpString, (LONG) (uint16_t) nMaxCount);
 
     gui_gateway_leave(&call);
 
@@ -1826,7 +1862,7 @@ LONG WINAPI u32_GetDlgItemTextA(DWORD hDlg, LONG nIDDlgItem, char *lpString, LON
     uint32_t hwnd = user32_dialog_item(hDlg, (uint32_t) nIDDlgItem & 0xFFFFU);
 
     if (hwnd != 0) {
-        length = window_text(&call, hwnd, lpString, nMaxCount);
+        length = window_text(&call, hwnd, lpString, (LONG) (uint16_t) nMaxCount);
     } else if (nMaxCount > 0) {
         process_copy_out(lpString, &nothing, 1);
     }

@@ -155,7 +155,7 @@ static void draw_box(const GuiWindow *box)
     user32_visible(box, box->window, &visible);
     user32_draw_begin(&visible);
     gui_switch_paint(surface, &visible, box->window, icons, state->count, state->chosen,
-                     chosen != NULL ? chosen->title : "");
+                     chosen != NULL ? gui_window_text(&user32_desktop()->windows, chosen) : "");
     user32_draw_end();
 }
 

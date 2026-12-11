@@ -39,13 +39,7 @@ static void mark_views(uint32_t view_pid, const char *title)
             continue;
         }
         if (title != NULL) {
-            size_t length = strlen(title);
-
-            if (length >= sizeof(window->title)) {
-                length = sizeof(window->title) - 1U;
-            }
-            memcpy(window->title, title, length);
-            window->title[length] = '\0';
+            (void) gui_window_text_set(windows, window, title);
             window->frame_whole = true;
         }
         user32_invalidate_client(window, window->client, false, false);

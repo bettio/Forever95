@@ -56,6 +56,7 @@
  */
 static User32Desktop *desktop;
 static GuiMenuStore menu_store;
+static char *text_store;
 static bool desktop_ready;
 
 void *user32_take_zeroed(PhysAllocator *allocator, size_t size)
@@ -80,9 +81,10 @@ bool user32_desktop_boot(PhysAllocator *allocator)
     menu_store.slots = user32_take_zeroed(allocator, GUI_MENU_STORE_SLOTS_SIZE);
     menu_store.storage = user32_take_zeroed(allocator, GUI_MENU_STORE_STORAGE_SIZE);
     menu_store.items = user32_take_zeroed(allocator, GUI_MENU_STORE_ITEMS_SIZE);
+    text_store = user32_take_zeroed(allocator, GUI_TEXT_STORE_SIZE);
 
     return desktop != NULL && menu_store.slots != NULL && menu_store.storage != NULL &&
-           menu_store.items != NULL && user32_bitmap_stores_boot(allocator) &&
+           menu_store.items != NULL && text_store != NULL && user32_bitmap_stores_boot(allocator) &&
            user32_wallpaper_boot(allocator) && gdi32_palette_stores_boot(allocator) &&
            user32_clipboard_boot(allocator) && user32_icon_stores_boot(allocator) &&
            user32_message_names_boot(allocator) && user32_switch_boot(allocator) &&
@@ -99,6 +101,7 @@ User32Desktop *user32_desktop(void)
     if (!desktop_ready) {
         memset(desktop, 0, sizeof(*desktop));
         gui_windows_init(&desktop->windows);
+        gui_window_texts_give(&desktop->windows, text_store, GUI_TEXT_STORE_SIZE);
         gui_dcs_init(&desktop->dcs);
         gui_dcs_set_dropped(&desktop->dcs, user32_dc_dropped, NULL);
         gui_gdi_init(&desktop->gdi);
@@ -3033,6 +3036,7 @@ size_t user32_live_kinds(User32LiveKind kinds[USER32_LIVE_KINDS])
     /* clang-format off: one kind a line, in the order a leak report names them. */
     const User32LiveKind all[] = {
         {"windows", gui_window_live(&state->windows)},
+        {"texts", gui_window_text_blocks(&state->windows)},
         {"classes", gui_class_live(&state->classes)},
         {"dcs", gui_dc_live(&state->dcs)},
         {"gdi", gui_gdi_live(&state->gdi)},
@@ -5169,12 +5173,13 @@ bool user32_top_window_title(char *out, uint32_t size)
         return false;
     }
 
-    size_t length = strlen(window->title);
+    const char *text = gui_window_text(&user32_desktop()->windows, window);
+    size_t length = strlen(text);
 
     if (length >= size) {
         length = size - 1;
     }
-    memcpy(out, window->title, length);
+    memcpy(out, text, length);
     out[length] = '\0';
 
     return true;
@@ -5192,12 +5197,13 @@ bool user32_top_window_child_text(uint32_t id, char *out, uint32_t size)
         return true;
     }
 
-    size_t length = strlen(child->title);
+    const char *text = gui_window_text(&user32_desktop()->windows, child);
+    size_t length = strlen(text);
 
     if (length >= size) {
         length = size - 1;
     }
-    memcpy(out, child->title, length);
+    memcpy(out, text, length);
     out[length] = '\0';
 
     return true;

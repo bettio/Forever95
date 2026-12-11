@@ -663,7 +663,7 @@ static void paint_bar(const GuiCall *call, uint32_t hwnd)
  */
 void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_only)
 {
-    char title[GUI_WINDOW_TITLE_SIZE];
+    char title[CAPTION_TEXT_SIZE];
     const GuiWindow *window = user32_window(hwnd);
 
     if (window == NULL || !window->visible) {

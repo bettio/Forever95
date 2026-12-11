@@ -235,6 +235,7 @@
 #define GUI_ACTIVATION_SUITE "gui.activation"
 #define GUI_SHELL_HOOK_SUITE "gui.shell_hook"
 #define USER_COPYDATA_SUITE "user.copydata"
+#define USER_WINDOW_TEXT_SUITE "user.window_text"
 #define GUI_DDE_CARRY_SUITE "gui.dde_carry"
 #define GUI_VIEWS_SCROLL_SUITE "gui.views_scroll"
 #define GUI_VIEWS_MODES_SUITE "gui.views_modes"
@@ -9692,6 +9693,18 @@ static const StatusCheck gui_update_checks[] = {
 
 #define GUI_UPDATE_CHECKS_LEN (sizeof(gui_update_checks) / sizeof(gui_update_checks[0]))
 
+/* ADR-284: window texts kept as long as Windows 95 keeps them (Q102WTXT). */
+static const StatusCheck user_window_text_checks[] = {
+    {"window_text_static", APP_WINDOW_TEXT_STATIC},
+    {"window_text_button", APP_WINDOW_TEXT_BUTTON},
+    {"window_text_top", APP_WINDOW_TEXT_TOP},
+    {"window_text_low_word", APP_WINDOW_TEXT_LOW_WORD},
+    {"window_text_store", APP_WINDOW_TEXT_STORE},
+};
+
+#define USER_WINDOW_TEXT_CHECKS_LEN                                                                \
+    (sizeof(user_window_text_checks) / sizeof(user_window_text_checks[0]))
+
 static const StatusCheck gui_font_checks[] = {
     {"fonts_create", APP_GUI_FONTS_CREATE},
     {"fonts_metrics", APP_GUI_FONTS_METRICS},
@@ -12365,6 +12378,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_shell_hook_checks(context);
     } else if (strcmp(name, USER_COPYDATA_SUITE) == 0) {
         run_copydata_checks(context);
+    } else if (strcmp(name, USER_WINDOW_TEXT_SUITE) == 0) {
+        run_gui_status_checks(context, user_window_text_checks, USER_WINDOW_TEXT_CHECKS_LEN);
     } else if (strcmp(name, GUI_DDE_CARRY_SUITE) == 0) {
         run_dde_carry_checks(context);
     } else if (strcmp(name, GUI_VIEWS_SCROLL_SUITE) == 0) {

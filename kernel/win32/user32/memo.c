@@ -1851,7 +1851,9 @@ static uint32_t handle_message(const GuiCall *call, uint32_t hwnd, uint32_t mess
         const GuiWindow *window = user32_window(hwnd);
 
         if (message == WM_NCCREATE && result != FALSE &&
-            (window == NULL || memo_create(hwnd, window->owner_pid, window->title) == NULL)) {
+            (window == NULL ||
+             memo_create(hwnd, window->owner_pid,
+                         gui_window_text(&user32_desktop()->windows, window)) == NULL)) {
             return FALSE;
         }
         return result;

@@ -17,20 +17,44 @@ static uint32_t pack(int32_t low, int32_t high)
     return ((uint32_t) (uint16_t) low) | ((uint32_t) (uint16_t) high << 16);
 }
 
-/* A title longer than the window keeps is cut, not refused. */
+/*
+ * A program's text as the window's (Q102WTXT): kept whole up to
+ * GUI_WINDOW_TEXT_MOST characters, and left empty past them or when there is
+ * no room for it, the call succeeding either way. A single-line edit, which
+ * works on its title in place, has its text cut to fit it instead.
+ */
 static void copy_title(GuiWindow *window, uint32_t address)
 {
-    switch (process_user_string(window->title, sizeof(window->title),
-                                (const char *) (uintptr_t) address)) {
-    case UserAccessOk:
-        return;
-    case UserAccessTooLong:
-        window->title[sizeof(window->title) - 1] = '\0';
-        return;
-    default:
-        window->title[0] = '\0';
+    GuiWindows *windows = &user32_desktop()->windows;
+    const char *text = (const char *) (uintptr_t) address;
+    uint32_t length = 0;
+    char *room;
+
+    if (window->text_short) {
+        switch (process_user_string(window->title, sizeof(window->title), text)) {
+        case UserAccessOk:
+            return;
+        case UserAccessTooLong:
+            window->title[sizeof(window->title) - 1] = '\0';
+            return;
+        default:
+            window->title[0] = '\0';
+            return;
+        }
+    }
+    if (!process_user_string_length(text, GUI_WINDOW_TEXT_MOST, &length)) {
+        gui_window_text_clear(windows, window);
         return;
     }
+    room = gui_window_text_room(windows, window, length);
+    if (room == NULL) {
+        return;
+    }
+    if (length != 0 && !process_copy_in(room, text, length)) {
+        gui_window_text_clear(windows, window);
+        return;
+    }
+    room[length] = '\0';
 }
 
 /*
@@ -71,7 +95,7 @@ static const char *text_of(uint32_t hwnd, const GuiWindow *window)
 {
     const char *box_text = user32_message_box_text(hwnd);
 
-    return box_text != NULL ? box_text : window->title;
+    return box_text != NULL ? box_text : gui_window_text(&user32_desktop()->windows, window);
 }
 
 static uint32_t on_gettext(uint32_t hwnd, const GuiWindow *window, uint32_t size, uint32_t buffer)
@@ -214,7 +238,7 @@ static uint32_t on_seticon(const GuiCall *call, GuiWindow *window, uint32_t hwnd
 static uint32_t on_settext(const GuiCall *call, GuiWindow *window, uint32_t hwnd, uint32_t text)
 {
     if (text == 0) {
-        window->title[0] = '\0';
+        gui_window_text_clear(&user32_desktop()->windows, window);
     } else {
         copy_title(window, text);
     }

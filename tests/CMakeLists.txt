@@ -280,6 +280,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_region.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_rgn.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_window.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_text_store.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gui_text_store.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_arrange.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_queue.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_paint.c"
@@ -388,7 +390,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_proc.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_msg.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -17772,6 +17774,38 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: shell_hook_forgotten PASS"
             "CHECK: shell_hook_under PASS"
             "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # ADR-284: window texts as long as Windows 95 keeps them (W2's Q102WTXT):
+    # a static, a button and a top-level window keep 30,001 characters and
+    # leave 40,000 and 70,000 empty; GetWindowTextA's count is a word; a full
+    # text store leaves a text empty, and a window gone gives its room back.
+    forever95_build_pe_fixture(
+        NAME app_window_text
+        SOURCE app_window_text.c
+        DEF kernel32_window_text.def
+        LIBRARIES user32_window_text.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE window_text_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.window_text
+        APP "${window_text_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: user.window_text"
+            "CHECK: thread_exited PASS"
+            "CHECK: window_text_static PASS"
+            "CHECK: window_text_button PASS"
+            "CHECK: window_text_top PASS"
+            "CHECK: window_text_low_word PASS"
+            "CHECK: window_text_store PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

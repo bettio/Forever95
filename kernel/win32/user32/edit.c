@@ -1074,6 +1074,11 @@ uint32_t user32_edit_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
                                uint32_t wparam, uint32_t lparam)
 {
     if (message == WM_NCCREATE) {
+        GuiWindow *creating = user32_window(hwnd);
+
+        if (creating != NULL && (creating->style & ES_MULTILINE) == 0) {
+            creating->text_short = true;
+        }
         take_border(hwnd);
     }
 

@@ -439,6 +439,7 @@ if(FOREVER95_GUI)
         kernel/gui/gui_shell_hook.c
         kernel/gui/gui_switch.c
         kernel/gui/gui_window.c
+        kernel/gui/gui_text_store.c
         kernel/gui/gui_arrange.c
         kernel/gui/gui_atom.c
         kernel/gui/gui_prop.c

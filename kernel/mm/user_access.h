@@ -105,6 +105,17 @@ user_access_result_t user_copy_string(const VmSpace *space, char *dest, size_t d
  */
 bool user_string_readable(const VmSpace *space, uint32_t address, uint32_t max);
 
+/**
+ * @brief How long a program's string is, looking at no more than @p most
+ *        characters and the byte after them
+ *
+ * @param length_out the string's length, or @p most + 1 when it is longer
+ * @return false when a byte before the terminator, or before that limit,
+ *         cannot be read
+ */
+bool user_string_length(const VmSpace *space, uint32_t address, uint32_t most,
+                        uint32_t *length_out);
+
 #ifdef __cplusplus
 }
 #endif

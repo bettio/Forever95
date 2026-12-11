@@ -113,7 +113,7 @@ LONG WINAPI u32_GetWindowTextLengthA(DWORD hWnd)
             length = 0;
         }
     } else if (window != NULL) {
-        length = (uint32_t) strlen(window->title);
+        length = (uint32_t) strlen(gui_window_text(&user32_desktop()->windows, window));
     }
 
     gui_gateway_leave(&call);
@@ -181,7 +181,7 @@ static void title_of(const GuiCall *call, const GuiWindow *window, char *title, 
 
     memset(asked, 0, sizeof(asked));
     if (window->owner_tid != call->context.tid) {
-        copy_cut(title, window->title, size);
+        copy_cut(title, gui_window_text(&user32_desktop()->windows, window), size);
         return;
     }
     title[0] = '\0';

@@ -2082,6 +2082,13 @@
 #define APP_COPYDATA_READ 0x0001
 #define APP_COPYDATA_ANSWERED 0x0002
 
+/* user.window_text: window texts as long as Windows 95 keeps them (ADR-284, Q102WTXT). */
+#define APP_WINDOW_TEXT_STATIC 0x0001
+#define APP_WINDOW_TEXT_BUTTON 0x0002
+#define APP_WINDOW_TEXT_TOP 0x0004
+#define APP_WINDOW_TEXT_LOW_WORD 0x0008
+#define APP_WINDOW_TEXT_STORE 0x0010
+
 /* gui.views_scroll: a folder's list past 64 items, rows first, scrolled (ADR-219). */
 #define APP_VIEWS_SCROLL_MANY 0x0001
 #define APP_VIEWS_SCROLL_ROWS 0x0002

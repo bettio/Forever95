@@ -63,6 +63,60 @@ void gui_windows_init(GuiWindows *windows)
     windows->children_len = 0;
     windows->default_placed = 0;
     windows->next_made = 1;
+    gui_text_store_init(&windows->texts, NULL, 0);
+}
+
+void gui_window_texts_give(GuiWindows *windows, char *bytes, uint32_t size)
+{
+    gui_text_store_init(&windows->texts, bytes, size);
+}
+
+const char *gui_window_text(const GuiWindows *windows, const GuiWindow *window)
+{
+    const char *kept = gui_text_store_at(&windows->texts, window->text_run);
+
+    return kept != NULL ? kept : window->title;
+}
+
+void gui_window_text_clear(GuiWindows *windows, GuiWindow *window)
+{
+    gui_text_store_release(&windows->texts, &window->text_run);
+    window->title[0] = '\0';
+}
+
+char *gui_window_text_room(GuiWindows *windows, GuiWindow *window, uint32_t length)
+{
+    if (length < GUI_WINDOW_TITLE_SIZE) {
+        gui_text_store_release(&windows->texts, &window->text_run);
+        return window->title;
+    }
+    if (length > GUI_WINDOW_TEXT_MOST ||
+        !gui_text_store_reserve(&windows->texts, &window->text_run, length + 1U)) {
+        gui_window_text_clear(windows, window);
+        return NULL;
+    }
+    window->title[0] = '\0';
+
+    return gui_text_store_at(&windows->texts, window->text_run);
+}
+
+bool gui_window_text_set(GuiWindows *windows, GuiWindow *window, const char *text)
+{
+    uint32_t length = (uint32_t) strlen(text);
+    char *room = gui_window_text_room(windows, window, length);
+
+    if (room == NULL) {
+        return false;
+    }
+    memmove(room, text, length);
+    room[length] = '\0';
+
+    return true;
+}
+
+uint32_t gui_window_text_blocks(const GuiWindows *windows)
+{
+    return gui_text_store_used(&windows->texts);
 }
 
 static uint32_t slot_of(const GuiWindows *windows, const GuiWindow *window)
@@ -456,6 +510,7 @@ bool gui_window_free(GuiWindows *windows, uint32_t hwnd)
     }
 
     unlink(windows, ref.index);
+    gui_text_store_release(&windows->texts, &windows->storage[ref.index].text_run);
 
     return object_pool_free(&windows->pool, ref);
 }
@@ -463,8 +518,10 @@ bool gui_window_free(GuiWindows *windows, uint32_t hwnd)
 static void unlink_released(void *object, void *context)
 {
     GuiWindows *windows = context;
+    GuiWindow *window = object;
 
     unlink(windows, slot_of(windows, object));
+    gui_text_store_release(&windows->texts, &window->text_run);
 }
 
 uint32_t gui_window_release_owner(GuiWindows *windows, uint32_t owner_pid)

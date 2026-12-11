@@ -16,6 +16,7 @@ extern "C" {
 
 #include "gui_region.h"
 #include "gui_scrollbar.h"
+#include "gui_text_store.h"
 #include "object_pool.h"
 #include "user32_abi.h"
 
@@ -46,6 +47,14 @@ extern "C" {
 /* Alt+Tab's window takes the table's last slot, which programs' windows reach last (ADR-218). */
 #define GUI_WINDOW_SWITCH_SLOT (GUI_WINDOW_CAPACITY - 1U)
 #define GUI_WINDOW_TITLE_SIZE 128U
+/*
+ * The longest text a window keeps (ADR-284; Q102WTXT kept 30,001 characters
+ * and left 40,000 empty): a longer one, or one the store has no room for,
+ * is left empty and the call still succeeds. PROVISIONAL between the two.
+ * Up to GUI_WINDOW_TITLE_SIZE - 1 characters a text is the window's title,
+ * past that a run of the windows' text store.
+ */
+#define GUI_WINDOW_TEXT_MOST 32767U
 /*
  * GuiWindow.dialog_flags: made from a template, ended, run modally, its owner
  * disabled for it, and its font made for it, which goes with it.
@@ -142,7 +151,11 @@ typedef struct GuiWindow
      * (run 11's SHOTSW14).
      */
     RECT frame_own;
+    /* The text, when it fits; empty while text_run holds a longer one (gui_window_text). */
     char title[GUI_WINDOW_TITLE_SIZE];
+    GuiTextRun text_run;
+    /* A single-line edit, which works on its title in place: its text is cut to fit it. */
+    bool text_short;
     /* WS_VISIBLE: a child is seen only while every window above it is too. */
     bool visible;
     /* Between its WM_NCCREATE and CreateWindowExA's return (the silent show, ADR-243). */
@@ -312,6 +325,8 @@ typedef struct GuiWindows
     uint8_t raise_scratch[GUI_WINDOW_OWNED_LEVELS + 1U][GUI_WINDOW_CAPACITY];
     uint8_t changes_order[GUI_WINDOW_CAPACITY];
     uint8_t changes_children[GUI_WINDOW_CAPACITY];
+    /* Where texts longer than a title are kept: no room until it is given one. */
+    GuiTextStore texts;
 } GuiWindows;
 
 /*
@@ -335,6 +350,36 @@ _Static_assert(GUI_WINDOW_CAPACITY <= 256U, "a slot index fits a byte");
  * @brief Empty the table
  */
 void gui_windows_init(GuiWindows *windows);
+
+/**
+ * @brief Give the table @p size bytes at @p bytes to keep long texts in
+ */
+void gui_window_texts_give(GuiWindows *windows, char *bytes, uint32_t size);
+
+/** @brief A window's text, whichever way it is kept */
+const char *gui_window_text(const GuiWindows *windows, const GuiWindow *window);
+
+/**
+ * @brief Where a text of @p length characters goes, @p length + 1 bytes to
+ *        fill and terminate; the text is whatever is written there
+ *
+ * @return NULL when the window keeps no text that long or the store has no
+ *         room, the text then left empty (Q102WTXT)
+ */
+char *gui_window_text_room(GuiWindows *windows, GuiWindow *window, uint32_t length);
+
+/** @brief Make a window's text empty, giving back any run it held */
+void gui_window_text_clear(GuiWindows *windows, GuiWindow *window);
+
+/**
+ * @brief A copy of @p text as the window's text, empty when it does not fit
+ *
+ * @return whether the whole text was kept
+ */
+bool gui_window_text_set(GuiWindows *windows, GuiWindow *window, const char *text);
+
+/** @brief How many blocks of the text store windows hold, for the census of what is left */
+uint32_t gui_window_text_blocks(const GuiWindows *windows);
 
 /**
  * @brief A new, zeroed window owned by a thread of a process
