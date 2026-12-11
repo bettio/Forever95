@@ -2098,6 +2098,12 @@
 #define APP_DIALOG_LONG_HOOKED 0x0004
 #define APP_DIALOG_LONG_BLOCK_FREED 0x0008
 
+/* gui.text_long: GDI's text calls past 256 bytes (ADR-285). */
+#define APP_TEXT_LONG_EXTENT 0x0001
+#define APP_TEXT_LONG_DRAWN 0x0002
+#define APP_TEXT_LONG_DX 0x0004
+#define APP_TEXT_LONG_TABBED 0x0008
+
 /* gui.views_scroll: a folder's list past 64 items, rows first, scrolled (ADR-219). */
 #define APP_VIEWS_SCROLL_MANY 0x0001
 #define APP_VIEWS_SCROLL_ROWS 0x0002

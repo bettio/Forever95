@@ -399,6 +399,7 @@
 #define GUI_CLIP_SUITE "gui.clip"
 #define GUI_UPDATE_SUITE "gui.update"
 #define GUI_FONTS_SUITE "gui.fonts"
+#define GUI_TEXT_LONG_SUITE "gui.text_long"
 #define GUI_GAMEGDI_SUITE "gui.gamegdi"
 #define GUI_ICONS_SUITE "gui.icons"
 #define GUI_SHELL_SUITE "gui.shell"
@@ -9720,6 +9721,16 @@ static const StatusCheck user_dialog_long_text_checks[] = {
 #define USER_DIALOG_LONG_TEXT_CHECKS_LEN                                                           \
     (sizeof(user_dialog_long_text_checks) / sizeof(user_dialog_long_text_checks[0]))
 
+/* ADR-285: GDI's text calls past 256 bytes. */
+static const StatusCheck gui_text_long_checks[] = {
+    {"text_long_extent", APP_TEXT_LONG_EXTENT},
+    {"text_long_drawn", APP_TEXT_LONG_DRAWN},
+    {"text_long_dx", APP_TEXT_LONG_DX},
+    {"text_long_tabbed", APP_TEXT_LONG_TABBED},
+};
+
+#define GUI_TEXT_LONG_CHECKS_LEN (sizeof(gui_text_long_checks) / sizeof(gui_text_long_checks[0]))
+
 static const StatusCheck gui_font_checks[] = {
     {"fonts_create", APP_GUI_FONTS_CREATE},
     {"fonts_metrics", APP_GUI_FONTS_METRICS},
@@ -12601,6 +12612,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_update_checks, GUI_UPDATE_CHECKS_LEN);
     } else if (strcmp(name, GUI_FONTS_SUITE) == 0) {
         run_gui_status_checks(context, gui_font_checks, GUI_FONT_CHECKS_LEN);
+    } else if (strcmp(name, GUI_TEXT_LONG_SUITE) == 0) {
+        run_gui_status_checks(context, gui_text_long_checks, GUI_TEXT_LONG_CHECKS_LEN);
     } else if (strcmp(name, GUI_GAMEGDI_SUITE) == 0) {
         run_gui_status_checks(context, gui_gamegdi_checks, GUI_GAMEGDI_CHECKS_LEN);
     } else if (strcmp(name, GUI_ICONS_SUITE) == 0) {

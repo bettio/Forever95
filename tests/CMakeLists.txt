@@ -14784,6 +14784,36 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         PROFILE minimal
         OUT_VARIABLE gui_fonts_fixture)
 
+    # ADR-285: GDI's text calls past 256 bytes: a 277-character extent whole
+    # (Q102WTXT), the end of a 1,000-character TextOutA, 300 advances, and
+    # TabbedTextOutA's 400 characters.
+    forever95_build_pe_fixture(
+        NAME app_text_long
+        SOURCE app_text_long.c
+        DEF kernel32_text_long.def
+        LIBRARIES user32_text_long.def gdi32_text_long.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE text_long_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.text_long
+        APP "${text_long_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.text_long"
+            "CHECK: thread_exited PASS"
+            "CHECK: text_long_extent PASS"
+            "CHECK: text_long_drawn PASS"
+            "CHECK: text_long_dx PASS"
+            "CHECK: text_long_tabbed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     forever95_add_qemu_test(
         NAME gui.fonts
         ALSO_CPU 486

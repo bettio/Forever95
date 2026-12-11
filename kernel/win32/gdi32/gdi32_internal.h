@@ -42,6 +42,9 @@ GfxColor gdi32_palette_color(DWORD hpal, uint32_t index);
 /** @brief Take the table of palettes' entry stores, one per GDI slot, at boot */
 bool gdi32_palette_stores_boot(PhysAllocator *allocator);
 
+/** @brief Take the scratch the text calls read their strings and advances into, at boot */
+bool gdi32_text_scratch_boot(PhysAllocator *allocator);
+
 /** @brief A GDI object is gone: a palette's entries go with it */
 void gdi32_palette_freed(const GuiGdiObject *object, uint32_t slot);
 

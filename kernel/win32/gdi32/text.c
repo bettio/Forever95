@@ -17,12 +17,30 @@
 #include "process.h"
 #include "user32_internal.h"
 
-/* The most text one call draws or measures; the rest of a longer string is left out (PROVISIONAL).
+/*
+ * The most text one call draws or measures; the rest of a longer string is
+ * left out. Windows 95 measured 277 characters whole (Q102WTXT, 1,234 pixels
+ * where 256 gave 1,136); how far past that it goes is PROVISIONAL.
  */
-#define TEXT_LIMIT 256U
+#define TEXT_LIMIT 8192U
 
-static char text[TEXT_LIMIT];
-static int32_t spacing[TEXT_LIMIT];
+/*
+ * The scratch a call reads its text and advances into, taken from frames
+ * at boot (ADR-285): the string, the advances given, and the advances a DC
+ * adds space to. One call uses them at a time, under the gateway.
+ */
+static char *text;
+static int32_t *spacing;
+static int32_t *spaced;
+
+bool gdi32_text_scratch_boot(PhysAllocator *allocator)
+{
+    text = user32_take_zeroed(allocator, TEXT_LIMIT);
+    spacing = user32_take_zeroed(allocator, TEXT_LIMIT * sizeof(*spacing));
+    spaced = user32_take_zeroed(allocator, TEXT_LIMIT * sizeof(*spaced));
+
+    return text != NULL && spacing != NULL && spaced != NULL;
+}
 
 static GuiGdiObjects *objects(void)
 {
@@ -106,8 +124,6 @@ static void place(GuiDc *dc, const GfxFace *face, int32_t width, int32_t *x, int
  * characters, the first ones taking what does not share evenly (ADR-250,
  * PROVISIONAL: Q100GDI); NULL when it adds none.
  */
-static int32_t spaced[TEXT_LIMIT];
-
 static const int32_t *added_space(const GuiDc *dc, const GfxFace *face, uint32_t length,
                                   const int32_t *dx)
 {

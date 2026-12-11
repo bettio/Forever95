@@ -1,0 +1,14 @@
+LIBRARY GDI32.dll
+EXPORTS
+CreateCompatibleDC@4
+CreateCompatibleBitmap@12
+SelectObject@8
+DeleteDC@4
+DeleteObject@4
+PatBlt@24
+SetTextColor@8
+SetBkMode@8
+TextOutA@20
+ExtTextOutA@32
+GetPixel@12
+GetTextExtentPoint32A@16
