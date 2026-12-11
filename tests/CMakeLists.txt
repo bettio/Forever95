@@ -1000,6 +1000,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME KEYS SOURCES keys.c OUT_VARIABLE dos_keys_program)
     forever95_build_dos_fixture(NAME CHARS SOURCES chars.c OUT_VARIABLE dos_chars_program)
     forever95_build_dos_fixture(NAME D1MPLX SOURCES d1mplx.c OUT_VARIABLE dos_d1mplx_program)
+    forever95_build_dos_fixture(NAME D1CLOSE SOURCES d1close.c OUT_VARIABLE dos_d1close_program)
 endif()
 
 # The 16-bit Windows test programs (ADR-274), built from their sources by Open
@@ -22466,6 +22467,49 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "APP: fault"
                 "USER_EXCEPTION:"
                 "PANIC:")
+
+        # ADR-311, D1WIN's D1CLOSE on Windows 95: a DOS program that takes the
+        # close command hears its window's close box at its next question,
+        # says it will end, and ends with its own code, its window with it.
+        if(FOREVER95_CAN_BUILD_NE_FIXTURES)
+            file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_close.txt"
+                CONTENT "dir DOS\nfile DOS\\D1CLOSE.EXE ${dos_d1close_program}\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+                @ONLY)
+            forever95_build_disk(
+                NAME dos_close
+                MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_close.txt"
+                FILES "${dos_d1close_program}" "${FOREVER95_DOSHOST_PROGRAM}"
+                OUT_VARIABLE FOREVER95_DISK_DOS_CLOSE)
+            forever95_build_pe_fixture(
+                NAME app_dos_close
+                SOURCE app_dos_close.c
+                DEF kernel32_dos_close.def
+                LIBRARIES user32_dos_close.def
+                PROFILE minimal
+                OUT_VARIABLE dos_close_fixture)
+            forever95_add_qemu_test(
+                NAME gui.dos_close_aware
+                APP "${dos_close_fixture}"
+                SYSTEM c_drive
+                LIBRARIES "${FOREVER95_DISK_DOS_CLOSE}"
+                CONSOLE_VIEW
+                LABELS "component;win32;gui;process"
+                TIMEOUT 60
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\DOS\\D1CLOSE.EXE"
+                    "CHECK: dos_close_ended PASS"
+                    "CHECK: dos_close_window_gone PASS"
+                    "CHECK: dos_close_answers PASS"
+                    "CHECK: view_ended PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+        endif()
 
         # ADR-308: keys typed into a console's window reach a DOS host raw,
         # every press and release with its scan code, Alt and Ctrl+C

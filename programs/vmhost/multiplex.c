@@ -11,9 +11,15 @@
  * ANSI.SYS (1A00h), no DOSKEY (4800h), DOS's critical error handler (0500h),
  * no message tables (122Eh: AX=08A7, ES:DI 0, ZF clear), 0502h's network and
  * lock messages and no other, the registry's file (1613h), the titles
- * (168Eh), no close asked yet (168Fh DH=01). DPMI (1687h) and XMS (4300h)
+ * (168Eh), the close command (168Fh). DPMI (1687h) and XMS (4300h)
  * are not here, which a DOS box under Windows 95 has: what asks for them is
  * told they are absent. Any other call is DOS's, which says it is not built.
+ *
+ * A program that takes the close command (168Fh DX=0001, AX=0000 back) asks
+ * now and then whether its window's close box was used (DH=01): AX=0000 once
+ * it was, AX unchanged until then; it says it will end (DH=02) or that it
+ * will not (DH=03, the question forgotten), each answered AX=0000, as D1CLOSE
+ * saw it.
  *
  * DOS's own: the code page 437 (6601h), C: fixed (4408h), a drive's device
  * attributes 0840h, an unknown drive's error 15 (4409h).
@@ -116,6 +122,9 @@ bool multiplex_start(DosMultiplex *multiplex, Vm *vm, const char *name)
 
     copy_text(multiplex->app_title, name, sizeof(multiplex->app_title));
     multiplex->vm_title[0] = '\0';
+    multiplex->close_aware = false;
+    multiplex->close_asked = false;
+    multiplex->close_acknowledged = false;
     for (uint32_t i = 0; i < MESSAGES; i++) {
         uint16_t length = (uint16_t) (length_of(messages[i].text) + 1U);
 
@@ -187,6 +196,31 @@ static multiplex_call_t titles(DosMultiplex *multiplex, Vm *vm, GuestRegs *regs)
     }
 }
 
+static multiplex_call_t close_command(DosMultiplex *multiplex, GuestRegs *regs)
+{
+    switch ((regs->edx >> 8) & 0xFFU) {
+    case 0x00:
+        multiplex->close_aware = (regs->edx & 0xFFU) != 0;
+        set_word(&regs->eax, 0);
+        return multiplex->close_aware ? MultiplexCloseAware : MultiplexAnswered;
+    case 0x01:
+        if (multiplex->close_aware && multiplex->close_asked) {
+            set_word(&regs->eax, 0);
+        }
+        return MultiplexAnswered;
+    case 0x02:
+        multiplex->close_acknowledged = multiplex->close_asked;
+        set_word(&regs->eax, 0);
+        return MultiplexAnswered;
+    case 0x03:
+        multiplex->close_asked = false;
+        set_word(&regs->eax, 0);
+        return MultiplexAnswered;
+    default:
+        return MultiplexAnswered;
+    }
+}
+
 static multiplex_call_t message(GuestRegs *regs)
 {
     uint8_t code = (uint8_t) (regs->ebx & 0xFFU);
@@ -252,7 +286,7 @@ multiplex_call_t multiplex_call(DosMultiplex *multiplex, Vm *vm, GuestRegs *regs
     case 0x168E:
         return titles(multiplex, vm, regs);
     case 0x168F:
-        return MultiplexAnswered;
+        return close_command(multiplex, regs);
     default:
         return MultiplexNotOurs;
     }

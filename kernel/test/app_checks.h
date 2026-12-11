@@ -2825,6 +2825,11 @@
 /* k32.dos_run: a DOS program run from C:\DOS by its name, ended with 0 (ADR-311). */
 #define APP_DOS_RUN_ENDED 0x0001
 
+/* gui.dos_close_aware: a DOS program that takes the close command, closed (ADR-311). */
+#define APP_DOS_CLOSE_ENDED 0x0001
+#define APP_DOS_CLOSE_WINDOW_GONE 0x0002
+#define APP_DOS_CLOSE_ANSWERS 0x0004
+
 /* k32.console_raw: a console's raw keys, apart from its input (ADR-308). */
 #define APP_CONSOLE_RAW_NOT_INPUT 0x0001
 #define APP_CONSOLE_RAW_TAKEN 0x0002

@@ -27,6 +27,14 @@ typedef struct
     /* 168Eh's titles: the program's, its name until it sets one, and the VM's. */
     char app_title[80];
     char vm_title[80];
+    /*
+     * 168Fh's close command: whether the program takes it, whether its
+     * window's close box was used since (set by the host, from another
+     * thread), and whether the program said it would end.
+     */
+    bool close_aware;
+    volatile bool close_asked;
+    bool close_acknowledged;
 } DosMultiplex;
 
 typedef enum
@@ -36,6 +44,8 @@ typedef enum
     MultiplexIdle,
     /* 168Eh set a title, which the host shows. */
     MultiplexTitled,
+    /* 168Fh DX=0001: the program takes the close command; the host listens for its close box. */
+    MultiplexCloseAware,
     MultiplexNotOurs
 } multiplex_call_t;
 

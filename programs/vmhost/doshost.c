@@ -217,6 +217,8 @@ static bool dos_character_call(DosHost *own, Vm *guest, GuestRegs *regs)
     }
 }
 
+static BOOL WINAPI on_close_box(DWORD event);
+
 static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs *regs,
                              cpu_next_t *next_out)
 {
@@ -244,6 +246,10 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
         switch (multiplex_call(&own->multiplex, guest, regs)) {
         case MultiplexIdle:
             machine_idle(&own->machine);
+            answered = true;
+            break;
+        case MultiplexCloseAware:
+            SetConsoleCtrlHandler(on_close_box, TRUE);
             answered = true;
             break;
         case MultiplexTitled:
@@ -545,6 +551,17 @@ static DWORD console_origin(void)
     return answer;
 }
 
+/* The close box, for a program that takes the close command: it asks for it at its own pace. */
+static BOOL WINAPI on_close_box(DWORD event)
+{
+    if (event != CTRL_CLOSE_EVENT) {
+        return FALSE;
+    }
+    host.multiplex.close_asked = true;
+
+    return TRUE;
+}
+
 /* A finished program's window goes at its user's word, and Ctrl+C does nothing to it. */
 static BOOL WINAPI on_finished(DWORD event)
 {
@@ -766,7 +783,9 @@ void mainCRTStartup(void)
     if (dos.faulted) {
         RaiseException(exception_of(dos.fault_vector), EXCEPTION_NONCONTINUABLE, 0, 0);
     }
-    if (own && (origin & ORIGIN_WINDOW) != 0 && !(mz && given_handles) && host.screen.drawn) {
+    /* A program that ended because its window was closed leaves no window behind (D1CLOSE). */
+    if (own && (origin & ORIGIN_WINDOW) != 0 && !(mz && given_handles) && host.screen.drawn &&
+        !host.multiplex.close_acknowledged) {
         linger(dos.exit_code);
     }
     ExitProcess(dos.exit_code);
