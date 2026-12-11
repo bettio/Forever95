@@ -13,9 +13,9 @@
  * into the file and ends at once with its 8, leaving no window. Then
  * HELLO.COM with another: the .COM writes to its own window, which stays
  * "Finished - HELLO" until it is closed, then ends with its 7, and its file
- * stays empty. HELLO.EXE given NUL, a character device and no file, is not
- * redirected: its window stays "Finished - HELLO" until it is closed, then
- * it ends with its 8 (PROVISIONAL: B8). C:\DOS\SPIN.EXE, an MZ program that
+ * stays empty. HELLO.EXE given NUL is redirected as given a file: it ends at
+ * once with its 8 and leaves no window (D1WIN's HELLOXN; ADR-307).
+ * C:\DOS\SPIN.EXE, an MZ program that
  * never ends, given a file, has its window titled with its path while it
  * runs, until it is ended. It reports in its exit status (ADR-029).
  */
@@ -247,26 +247,21 @@ static int com_right(void)
     return right && holds("C:\\COM.TXT", text, sizeof(text)) == 0;
 }
 
-/* Handles that are not a file leave the MZ program in its window, Finished until it is closed. */
+/* NUL redirects the MZ program as a file does: the end at once, with its code, and no window left. */
 static int char_right(void)
 {
     static char command[] = "C:\\DOS\\HELLO.EXE";
     PROCESS_INFORMATION process;
     unsigned long code = 0;
     void *device = output_file("NUL");
-    void *window;
     int right;
 
     if (device == INVALID_HANDLE || !start(command, device, &process)) {
         return 0;
     }
-    window = titled_window(FINISHED_TITLE);
-    CALL(right = window != 0 && GetExitCodeProcess(process.hProcess, &code) &&
-                 code == STILL_ACTIVE);
-    CALL(right = right && PostMessageA(window, WM_SYSCOMMAND, SC_CLOSE, 0));
-    right = right && gone(window);
-    CALL(right = right && WaitForSingleObject(process.hProcess, END_WAIT) == WAIT_OBJECT_0 &&
+    CALL(right = WaitForSingleObject(process.hProcess, END_WAIT) == WAIT_OBJECT_0 &&
                  GetExitCodeProcess(process.hProcess, &code) && code == 8);
+    right = right && FindWindowA("tty", FINISHED_TITLE) == 0;
     reap(&process);
     CALL(CloseHandle(device));
 

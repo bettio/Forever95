@@ -45,6 +45,8 @@
 #define SYSCALL_CONSOLE_ORIGIN 0xF02CUL
 #define SYSCALL_CONSOLE_MIRROR 0xF030UL
 #define STDERR_HANDLE 2U
+/* GetFileSize's answer for a handle with no size. */
+#define INVALID_FILE_SIZE 0xFFFFFFFFUL
 #define TAB_STOP 8U
 #define ORIGIN_KIND 0xFFUL
 #define ORIGIN_NONE 0UL
@@ -82,9 +84,9 @@ typedef enum
 {
     /* The console: the screen, and the console's serial mirror. */
     StreamScreen,
-    /* A device that is no console: the screen, and the device. */
+    /* The serial device: the screen, and the device. */
     StreamBeside,
-    /* A file or a pipe, a redirected MZ program's: there only. */
+    /* A file, a pipe or a device opened by its name, a redirected MZ program's: there only. */
     StreamAway
 } stream_kind_t;
 
@@ -162,15 +164,32 @@ static void mirror(HANDLE output, const uint8_t *bytes, uint32_t count)
     __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(argument) : : "edx", "memory", "cc");
 }
 
-static stream_kind_t stream_kind(HANDLE handle)
+static BOOL console_output(HANDLE handle)
 {
     CONSOLE_SCREEN_BUFFER_INFO info;
 
-    if (GetConsoleScreenBufferInfo(handle, &info)) {
+    return GetConsoleScreenBufferInfo(handle, &info);
+}
+
+/*
+ * The serial device every process starts with: a character device that is no
+ * console and answers no size, where a device opened by its name answers one
+ * (NUL's 0 on Windows 95). It has no Windows 95 counterpart and stands for
+ * the screen, never for a redirection.
+ */
+static BOOL serial_device(HANDLE handle)
+{
+    return !console_output(handle) && GetFileType(handle) == FILE_TYPE_CHAR &&
+           GetFileSize(handle, 0) == INVALID_FILE_SIZE;
+}
+
+static stream_kind_t stream_kind(HANDLE handle)
+{
+    if (console_output(handle)) {
         return StreamScreen;
     }
 
-    return GetFileType(handle) == FILE_TYPE_CHAR ? StreamBeside : StreamAway;
+    return serial_device(handle) ? StreamBeside : StreamAway;
 }
 
 /* Into video memory through the BIOS's teletype, DOS expanding TAB to the next eighth column (D1CHR). */
@@ -312,15 +331,20 @@ static void linger(uint8_t code)
     }
 }
 
-/* Whether its starter gave it standard handles, and the output is not a console's. */
+/*
+ * Whether its starter gave it standard handles, and the output is a file, a
+ * pipe or a device opened by its name: NUL redirects as a file does (D1WIN's
+ * HELLOXN: its window titled with the path, the end at once with its 8).
+ */
 static BOOL redirected(void)
 {
     STARTUPINFOA startup;
+    HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
 
     GetStartupInfoA(&startup);
 
-    return (startup.dwFlags & STARTF_USESTDHANDLES) != 0 &&
-           GetFileType(GetStdHandle(STD_OUTPUT_HANDLE)) != FILE_TYPE_CHAR;
+    return (startup.dwFlags & STARTF_USESTDHANDLES) != 0 && !console_output(output) &&
+           !serial_device(output);
 }
 
 /* The program's path as its environment ends with it: DOS's own, its short form. */

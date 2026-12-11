@@ -26,6 +26,7 @@ lstrcpyA@8
 lstrcatA@8
 GetStartupInfoA@4
 GetFileType@4
+GetFileSize@8
 CreateFileA@28
 ReadFile@20
 SetFilePointer@16
