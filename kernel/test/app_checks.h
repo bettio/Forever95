@@ -2103,6 +2103,7 @@
 #define APP_TEXT_LONG_DRAWN 0x0002
 #define APP_TEXT_LONG_DX 0x0004
 #define APP_TEXT_LONG_TABBED 0x0008
+#define APP_TEXT_LONG_BREAK_BLANK 0x0010
 
 /* gui.views_scroll: a folder's list past 64 items, rows first, scrolled (ADR-219). */
 #define APP_VIEWS_SCROLL_MANY 0x0001

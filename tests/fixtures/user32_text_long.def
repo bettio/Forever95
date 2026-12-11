@@ -3,3 +3,4 @@ EXPORTS
 GetDC@4
 ReleaseDC@8
 TabbedTextOutA@32
+DrawTextA@20

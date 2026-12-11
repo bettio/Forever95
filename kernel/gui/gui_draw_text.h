@@ -76,6 +76,13 @@ typedef struct GuiDrawTextLine
     int32_t y;
     int32_t x;
     int32_t width;
+    /*
+     * Its width for DT_CALCRECT: a line DT_WORDBREAK broke at a space counts
+     * that space too when it still fits, as Windows 95 counts it (Q102WTXT:
+     * "aaa bbb ccc ddd" is 42 wide at 42 to 45, 39 at 39 and 40). Where the
+     * line is placed still goes by its width (PROVISIONAL).
+     */
+    int32_t calc_width;
     uint32_t first_run;
     uint32_t run_count;
     /* The prefixed character's place and width, or a width of 0 for none. */

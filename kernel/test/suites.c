@@ -9727,6 +9727,7 @@ static const StatusCheck gui_text_long_checks[] = {
     {"text_long_drawn", APP_TEXT_LONG_DRAWN},
     {"text_long_dx", APP_TEXT_LONG_DX},
     {"text_long_tabbed", APP_TEXT_LONG_TABBED},
+    {"text_long_break_blank", APP_TEXT_LONG_BREAK_BLANK},
 };
 
 #define GUI_TEXT_LONG_CHECKS_LEN (sizeof(gui_text_long_checks) / sizeof(gui_text_long_checks[0]))

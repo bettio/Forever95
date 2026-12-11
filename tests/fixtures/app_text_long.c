@@ -11,7 +11,9 @@
  * two parts' extents together, as Windows 95 measured it (Q102WTXT); the end
  * of a 1,000-character TextOutA lands where it should; ExtTextOutA's 300
  * advances place its last character; TabbedTextOutA's 400 characters are as
- * wide as their extent. It reports through its exit status (ADR-029).
+ * wide as their extent. And DrawTextA's DT_CALCRECT counts the space a word
+ * break takes when the line still fits with it, Q102WTXT's six widths in the
+ * default GUI font. It reports through its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -23,6 +25,17 @@ typedef struct
     long cy;
 } SIZE;
 
+typedef struct
+{
+    long left;
+    long top;
+    long right;
+    long bottom;
+} RECT;
+
+__declspec(dllimport) int __stdcall DrawTextA(void *hdc, const char *lpchText, int cchText,
+                                              RECT *lprc, unsigned int format);
+__declspec(dllimport) void *__stdcall GetStockObject(int i);
 __declspec(dllimport) void *__stdcall GetDC(void *hWnd);
 __declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
 __declspec(dllimport) long __stdcall TabbedTextOutA(void *hDC, int X, int Y, const char *lpString,
@@ -48,6 +61,10 @@ __declspec(dllimport) int __stdcall GetTextExtentPoint32A(void *hdc, const char 
                                                           SIZE *psizl);
 
 #define WHITENESS 0x00FF0062UL
+#define DEFAULT_GUI_FONT 17
+#define DT_WORDBREAK 0x0010U
+#define DT_CALCRECT 0x0400U
+#define DT_NOPREFIX 0x0800U
 #define TRANSPARENT 1
 #define BLACK 0x000000UL
 #define WIDE 200
@@ -93,6 +110,42 @@ static int ink_between(void *dc, int left, int right)
     }
 
     return 0;
+}
+
+/*
+ * Q102WTXT's breaks, widths from "aaa bbb" and a space as the probe made
+ * them: 21 wide in four lines one short of the two words, the two words
+ * alone until their space fits, then with it.
+ */
+static int break_blank_right(void *dc)
+{
+    void *old = SelectObject(dc, GetStockObject(DEFAULT_GUI_FONT));
+    int word2 = extent(dc, "aaa bbb", 7);
+    int space = extent(dc, " ", 1);
+    int widths[6];
+    int rights[6];
+    int heights[6];
+    int right = word2 > 0 && space > 0;
+
+    widths[0] = word2 - 1;
+    widths[1] = word2;
+    widths[2] = word2 + 1;
+    widths[3] = word2 + space;
+    widths[4] = word2 + space + 1;
+    widths[5] = word2 + 2 * space;
+    for (int index = 0; index < 6; index++) {
+        RECT rect = {0, 0, widths[index], 0};
+
+        heights[index] = DrawTextA(dc, "aaa bbb ccc ddd", -1, &rect,
+                                   DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+        rights[index] = (int) rect.right;
+    }
+    right = right && rights[0] == extent(dc, "aaa ", 4) && heights[0] == 4 * heights[1] / 2 &&
+            rights[1] == word2 && rights[2] == word2 && rights[3] == word2 + space &&
+            rights[4] == word2 + space && rights[5] == word2 + space;
+    SelectObject(dc, old);
+
+    return right;
 }
 
 static void blank(void *dc)
@@ -150,6 +203,10 @@ void mainCRTStartup(void)
     if ((TabbedTextOutA(dc, -10000, 0, text, TABBED, 0, 0, 0) & 0xFFFF) ==
         (unsigned long) extent(dc, text, TABBED)) {
         checks |= APP_TEXT_LONG_TABBED;
+    }
+
+    if (break_blank_right(dc)) {
+        checks |= APP_TEXT_LONG_BREAK_BLANK;
     }
 
     SelectObject(dc, old);

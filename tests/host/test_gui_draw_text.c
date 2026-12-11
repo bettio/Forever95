@@ -31,7 +31,21 @@ static int32_t varied_width(const char *text, uint32_t length, void *context)
     return width;
 }
 
+/* MS Sans Serif 8 as Q102WTXT measured it: "aaa bbb" 39 wide, a space 3, lines 13 apart. */
+static int32_t sans_width(const char *text, uint32_t length, void *context)
+{
+    int32_t width = 0;
+
+    (void) context;
+    for (uint32_t index = 0; index < length; index++) {
+        width += text[index] == ' ' ? 3 : 6;
+    }
+
+    return width;
+}
+
 static const GuiTextMetrics fixed = {fixed_width, NULL, 16, 0, 6};
+static const GuiTextMetrics sans = {sans_width, NULL, 13, 0, 6};
 static const GuiTextMetrics varied = {varied_width, NULL, 16, 2, 7};
 static GuiDrawText laid;
 
@@ -109,6 +123,40 @@ static void test_wrap(void)
     host_expect("spaces after the last word stay on its line", laid.line_count == 1);
     lay(&varied, "aaa bbb ccc", GUI_DT_WORDBREAK | GUI_DT_SINGLELINE, 10, 100);
     host_expect("one line is never broken", laid.line_count == 1);
+}
+
+/*
+ * DT_CALCRECT counts the space a break takes when the line still fits with
+ * it, Q102WTXT's lines on Windows 95: "aaa bbb ccc ddd" at widths 38 to 45,
+ * "aaa    bbb" on one line, and a break with more spaces after it.
+ */
+static void test_break_blank(void)
+{
+    static const struct
+    {
+        int32_t width;
+        int32_t right;
+        uint32_t answer;
+    } cases[] = {{38, 21, 52}, {39, 39, 26}, {40, 39, 26},
+                 {42, 42, 26}, {43, 42, 26}, {45, 42, 26}};
+
+    for (uint32_t index = 0; index < sizeof(cases) / sizeof(cases[0]); index++) {
+        lay(&sans, "aaa bbb ccc ddd", GUI_DT_WORDBREAK | GUI_DT_CALCRECT, cases[index].width, 0);
+        host_expect_u32("Q102WTXT break: the widest line, its space counted where it fits",
+                        (uint32_t) (laid.calc.right - laid.calc.left),
+                        (uint32_t) cases[index].right);
+        host_expect_u32("Q102WTXT break: the lines' height", laid.answer, cases[index].answer);
+    }
+    lay(&sans, "aaa    bbb", GUI_DT_WORDBREAK | GUI_DT_CALCRECT, 1000, 0);
+    host_expect("spaces inside one line are its own",
+                laid.calc.right - laid.calc.left == 48 && laid.answer == 13);
+    lay(&sans, "aaa bbb    ccc", GUI_DT_WORDBREAK | GUI_DT_CALCRECT, 41, 0);
+    host_expect("a break's space past the width is not counted",
+                laid.calc.right - laid.calc.left == 39 && laid.answer == 26);
+    lay(&sans, "aaa bbb ccc ddd", GUI_DT_WORDBREAK | GUI_DT_RIGHT, 42, 100);
+    host_expect("a counted space does not move where the line goes",
+                laid.line_count == 2 && laid.lines[0].calc_width == 42 &&
+                    laid.lines[0].width == 39 && laid.lines[0].x == 3);
 }
 
 static void test_tabs_and_prefixes(void)
@@ -223,6 +271,7 @@ void test_gui_draw_text(void)
 {
     test_lines();
     test_wrap();
+    test_break_blank();
     test_tabs_and_prefixes();
     test_alignment();
     test_ellipses();

@@ -204,6 +204,7 @@ static void add_line(Layout *layout, const char *shown, uint32_t length, uint32_
     }
     line->run_count = out->run_count - line->first_run;
     line->width = x;
+    line->calc_width = x;
     if (underline != NO_UNDERLINE && underline < length) {
         line->underline_x = line_width(layout, shown, underline);
         line->underline_width = width_of(layout, shown + underline, 1);
@@ -277,7 +278,14 @@ static int32_t place_hard_line(Layout *layout, Source line, int32_t y, int32_t l
 
         add_line(layout, shown + start, end - start, marked, y);
         if (layout->out->line_count > before) {
-            layout->out->lines[before].broken = start + next < length && shown[end] == ' ';
+            GuiDrawTextLine *placed = &layout->out->lines[before];
+            bool broken = start + next < length && shown[end] == ' ';
+            int32_t blank = broken ? width_of(layout, shown + end, 1) : 0;
+
+            placed->broken = broken;
+            if (broken && placed->width + blank <= layout->limit) {
+                placed->calc_width += blank;
+            }
         }
         y += line_height;
         start += next;
@@ -402,8 +410,8 @@ void gui_draw_text_layout_ex(const char *text, uint32_t length, uint32_t format,
     }
 
     for (uint32_t index = 0; index < out->line_count; index++) {
-        if (out->lines[index].width > widest) {
-            widest = out->lines[index].width;
+        if (out->lines[index].calc_width > widest) {
+            widest = out->lines[index].calc_width;
         }
     }
 

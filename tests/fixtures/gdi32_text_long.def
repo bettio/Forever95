@@ -12,3 +12,4 @@ TextOutA@20
 ExtTextOutA@32
 GetPixel@12
 GetTextExtentPoint32A@16
+GetStockObject@4

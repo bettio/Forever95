@@ -14807,6 +14807,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: text_long_drawn PASS"
             "CHECK: text_long_dx PASS"
             "CHECK: text_long_tabbed PASS"
+            "CHECK: text_long_break_blank PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT
