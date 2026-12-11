@@ -1004,6 +1004,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME EDITSTRT SOURCES editstrt.c OUT_VARIABLE dos_editstrt_program)
     forever95_build_dos_fixture(NAME FILEINFO SOURCES fileinfo.c OUT_VARIABLE dos_fileinfo_program)
     forever95_build_dos_fixture(NAME LFN SOURCES lfn.c OUT_VARIABLE dos_lfn_program)
+    forever95_build_dos_fixture(NAME UTILSTRT SOURCES utilstrt.c OUT_VARIABLE dos_utilstrt_program)
 endif()
 
 # The 16-bit Windows test programs (ADR-274), built from their sources by Open
@@ -22248,13 +22249,13 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             PROFILE minimal
             OUT_VARIABLE FOREVER95_APP_DOS_RUN_FIXTURE)
         file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_d1.txt"
-            CONTENT "dir DOS\nfile DOS\\D1MPLX.EXE ${dos_d1mplx_program}\nfile DOS\\EDITSTRT.EXE ${dos_editstrt_program}\nfile DOS\\FILEINFO.EXE ${dos_fileinfo_program}\nfile DOS\\LFN.EXE ${dos_lfn_program}\ndir D1\ndir D1\\DATA\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+            CONTENT "dir DOS\nfile DOS\\D1MPLX.EXE ${dos_d1mplx_program}\nfile DOS\\EDITSTRT.EXE ${dos_editstrt_program}\nfile DOS\\FILEINFO.EXE ${dos_fileinfo_program}\nfile DOS\\LFN.EXE ${dos_lfn_program}\nfile DOS\\UTILSTRT.EXE ${dos_utilstrt_program}\ndir D1\ndir D1\\DATA\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
             @ONLY)
         forever95_build_disk(
             NAME dos_d1
             MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_d1.txt"
             FILES "${dos_d1mplx_program}" "${dos_editstrt_program}" "${dos_fileinfo_program}"
-                  "${dos_lfn_program}" "${FOREVER95_DOSHOST_PROGRAM}"
+                  "${dos_lfn_program}" "${dos_utilstrt_program}" "${FOREVER95_DOSHOST_PROGRAM}"
             OUT_VARIABLE FOREVER95_DISK_DOS_D1)
         forever95_add_qemu_test(
             NAME k32.dos_mplx
@@ -22292,6 +22293,28 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/EDITSTRT.txt"
             EXPECT
                 "LOADED: C:\\DOS\\EDITSTRT.EXE"
+                "CHECK: dos_run_ended PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
+        # ADR-311: what Windows 95's MORE and CHOICE ask at their start beside
+        # their files (D1SPY): 122Eh four times on the AX the last call left,
+        # then with a pointer of its own, and 440Ch refused.
+        forever95_add_qemu_test(
+            NAME k32.dos_utilstrt
+            SUITE k32.dos_run
+            APP "${FOREVER95_APP_DOS_RUN_FIXTURE}"
+            ARGS "UTILSTRT"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_D1}"
+            LABELS "component;win32;process"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/UTILSTRT.txt"
+            EXPECT
+                "LOADED: C:\\DOS\\UTILSTRT.EXE"
                 "CHECK: dos_run_ended PASS"
                 "TEST_RESULT: PASS"
             REJECT

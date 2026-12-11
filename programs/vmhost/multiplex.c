@@ -12,7 +12,7 @@
  * mode 4.00 (1600h), Windows 4.00 retail (160Ah), the VM's id 2 (1683h), an
  * idle call that releases the time slice (1680h), MS-DOS 7 (4A33h), no
  * ANSI.SYS (1A00h), no DOSKEY (4800h), DOS's critical error handler (0500h),
- * no message tables (122Eh: AX=08A7, ES:DI 0, ZF clear), 0502h's network and
+ * no message tables (122Eh: ES:DI as given, ZF clear), 0502h's network and
  * lock messages and no other, the registry's file (1613h), the titles
  * (168Eh), the close command (168Fh). DPMI (1687h) and XMS (4300h)
  * are not here, which a DOS box under Windows 95 has: what asks for them is
@@ -340,10 +340,18 @@ multiplex_call_t multiplex_call(DosMultiplex *multiplex, Vm *vm, GuestRegs *regs
         return MultiplexAnswered;
     case 0x0502:
         return message(regs);
+    /*
+     * No message tables: ES:DI stay as the caller left them, 0 from D1MPLX
+     * and from MORE's and CHOICE's gets, MORE's own from its DL=08h. AX is
+     * 08A7h when DH is 0, as D1MPLX asked, and kept otherwise: MORE and
+     * CHOICE asked with DH=2Ah and 0Ch and made each next call with the AX
+     * the last one left (D1SPY; PROVISIONAL: whether DH or BX decides is
+     * unmeasured).
+     */
     case 0x122E:
-        set_word(&regs->eax, 0x08A7);
-        regs->es = 0;
-        set_word(&regs->edi, 0);
+        if (((regs->edx >> 8) & 0xFFU) == 0) {
+            set_word(&regs->eax, 0x08A7);
+        }
         set_flag(regs, ZERO, false);
         return MultiplexAnswered;
     case 0x1613:
@@ -390,6 +398,11 @@ bool multiplex_dos_call(Vm *vm, GuestRegs *regs)
         return give_table(vm, regs, collating_at);
     case 0x6507:
         return give_table(vm, regs, dbcs_at);
+    /* A device's generic call: refused, as Windows 95's box refused MORE's CON display query (D1SPY). */
+    case 0x440C:
+        set_word(&regs->eax, 0x0001);
+        set_flag(regs, CARRY, true);
+        return true;
     case 0x6601:
         set_word(&regs->ebx, CODE_PAGE);
         set_word(&regs->edx, CODE_PAGE);

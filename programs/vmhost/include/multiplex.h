@@ -59,7 +59,7 @@ bool multiplex_start(DosMultiplex *multiplex, Vm *vm, const char *name);
 /** @brief INT 2Fh */
 multiplex_call_t multiplex_call(DosMultiplex *multiplex, Vm *vm, GuestRegs *regs);
 
-/** @brief INT 21h 4408h, 4409h, 6502h, 6504h, 6506h, 6507h and 6601h: false for any other call */
+/** @brief INT 21h 4408h, 4409h, 440Ch, 6502h, 6504h, 6506h, 6507h and 6601h: false for any other call */
 bool multiplex_dos_call(Vm *vm, GuestRegs *regs);
 
 #ifdef __cplusplus

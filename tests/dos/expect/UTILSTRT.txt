@@ -1,0 +1,7 @@
+=UTILSTRT:122e_tables|ax=122E|es=0000|di=0000|zf=0
+=UTILSTRT:122e_again|ax=122E|es=0000|di=0000|zf=0
+=UTILSTRT:122e_again|ax=122E|es=0000|di=0000|zf=0
+=UTILSTRT:122e_again|ax=122E|es=0000|di=0000|zf=0
+=UTILSTRT:122e_retriever|ax=122E|es=ds|di=1234|zf=0
+=UTILSTRT:440c|ax=0001|cf=1
+=UTILSTRT:END|verdict=0
