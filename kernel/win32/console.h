@@ -37,6 +37,9 @@ extern "C" {
 
 typedef struct Console Console;
 
+/* The raw keys a console holds for its DOS host, as a keyboard holds what is not read yet. */
+#define CONSOLE_RAW_RECORDS 32U
+
 typedef struct ConsoleBuffer
 {
     bool in_use;
@@ -76,6 +79,15 @@ struct Console
     uint32_t view_pid;
     /* Whether the process it was made for still runs: the view stays while it does. */
     bool owner_alive;
+    /*
+     * A DOS host's raw keys (ADR-308): the process that took them, or 0, and
+     * the records the viewer gave for it, whole, apart from the input's own
+     * queue, which the console's programs go on writing into and reading.
+     */
+    uint32_t raw_pid;
+    ConsoleRecord raw[CONSOLE_RAW_RECORDS];
+    uint32_t raw_head;
+    uint32_t raw_count;
 };
 
 /*
@@ -162,6 +174,20 @@ void console_owner_gone(uint32_t owner_pid, void (*end_view)(uint32_t view_pid))
  * @brief Mirror text written onto a shown console's screen buffer
  */
 void console_mirror(Console *console, const uint8_t *bytes, uint32_t count);
+
+/**
+ * @brief Keep a raw key for the console's DOS host
+ *
+ * @return false when the ring is full, the key dropped as a keyboard drops one
+ */
+bool console_raw_push(Console *console, const ConsoleRecord *record);
+
+/**
+ * @brief Up to @p count raw keys, oldest first
+ *
+ * @return How many were taken
+ */
+uint32_t console_raw_take(Console *console, ConsoleRecord *out, uint32_t count);
 
 /**
  * @brief Count one more process attached

@@ -323,6 +323,7 @@
 #define K32_FOREIGN_DRIVE_SUITE "k32.foreign_drive"
 #define K32_DOS_CONSOLE_PARENT_SUITE "k32.dos_console_parent"
 #define K32_DOS_SCREEN_PARENT_SUITE "k32.dos_screen_parent"
+#define K32_CONSOLE_RAW_SUITE "k32.console_raw"
 #define K32_DOS_FILES_SUITE "k32.dos_files"
 #define K32_DOS_DIRS_SUITE "k32.dos_dirs"
 #define K32_FOREIGN_NO_HOST_SUITE "k32.foreign_no_host"
@@ -4363,6 +4364,20 @@ static void run_dos_screen_parent_suite(const SuiteContext *context)
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+}
+
+/* ADR-308: a console's raw keys, which a DOS host takes, kept apart from its input. */
+static void run_console_raw_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"console_raw_not_input", APP_CONSOLE_RAW_NOT_INPUT},
+        {"console_raw_taken", APP_CONSOLE_RAW_TAKEN},
+        {"console_raw_viewer_only", APP_CONSOLE_RAW_VIEWER_ONLY},
+        {"console_raw_apart", APP_CONSOLE_RAW_APART},
+        {"console_raw_given_back", APP_CONSOLE_RAW_GIVEN_BACK},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
 }
 
 /* ADR-277: a DOS program's files on C:, through the DOS host's handles and file table. */
@@ -12362,6 +12377,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dos_console_parent_suite(context);
     } else if (strcmp(name, K32_DOS_SCREEN_PARENT_SUITE) == 0) {
         run_dos_screen_parent_suite(context);
+    } else if (strcmp(name, K32_CONSOLE_RAW_SUITE) == 0) {
+        run_console_raw_suite(context);
     } else if (strcmp(name, K32_DOS_FILES_SUITE) == 0) {
         run_dos_files_suite(context);
     } else if (strcmp(name, K32_DOS_DIRS_SUITE) == 0) {

@@ -32,3 +32,4 @@ GetClientRect@8
 SetWindowPos@28
 InvalidateRect@12
 GetSysColor@4
+GetKeyState@4

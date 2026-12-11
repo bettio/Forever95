@@ -553,6 +553,22 @@ extern "C" {
  */
 #define SYSCALL_CONSOLE_MIRROR 0xF030
 
+/*
+ * A DOS host's raw keys (ADR-308), kept apart from the console's input queue.
+ * 0xF02E: ECX the caller's handle to its console's input, EDX 1 to take the
+ * console's raw keys or 0 to give them back; EAX TRUE, or FALSE for a
+ * console the caller is not attached to, or keys it did not take. 0xF02F:
+ * the console's viewer offers a key, ECX its handle to the console's input
+ * and EDX the INPUT_RECORD's address, or 0 to ask only whether a DOS host
+ * takes them; EAX 1 when it does, 0 when the viewer keeps the key. 0xF031:
+ * the host reads what was offered, oldest first, without waiting: ECX points
+ * at three words, the handle, the records' address and how many fit; EAX
+ * comes back as how many were copied.
+ */
+#define SYSCALL_CONSOLE_RAW 0xF02E
+#define SYSCALL_CONSOLE_RAW_KEY 0xF02F
+#define SYSCALL_CONSOLE_RAW_READ 0xF031
+
 #ifdef __cplusplus
 }
 #endif

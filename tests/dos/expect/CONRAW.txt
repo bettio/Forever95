@@ -1,0 +1,15 @@
+=RAW|down|vk=41|sc=1E|ctl=0000
+=RAW|up|vk=41|sc=1E|ctl=0000
+=RAW|down|vk=12|sc=38|ctl=0002
+=RAW|down|vk=41|sc=1E|ctl=0002
+=RAW|up|vk=41|sc=1E|ctl=0002
+=RAW|up|vk=12|sc=38|ctl=0000
+=RAW|down|vk=26|sc=48|ctl=0100
+=RAW|up|vk=26|sc=48|ctl=0100
+=RAW|down|vk=11|sc=1D|ctl=0008
+=RAW|down|vk=43|sc=2E|ctl=0008
+=RAW|up|vk=43|sc=2E|ctl=0008
+=RAW|up|vk=11|sc=1D|ctl=0000
+=RAW|down|vk=12|sc=38|ctl=0002
+=RAW|up|vk=12|sc=38|ctl=0000
+=RAW|END

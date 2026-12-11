@@ -1,0 +1,11 @@
+# ADR-308: keys typed into a console's window while a DOS host takes them
+# raw: a letter, Alt with it, an arrow, Ctrl+C as a key like any other, and
+# Alt+Space, which stays the window's, its menu then closed with Esc.
+wait 500
+tap a
+tap alt a
+tap up
+tap ctrl c
+tap alt spc
+wait 500
+tap esc

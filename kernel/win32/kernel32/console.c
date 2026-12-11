@@ -106,6 +106,96 @@ BOOL WINAPI k32_SetConsoleMode(DWORD hConsoleHandle, DWORD dwMode)
     return TRUE;
 }
 
+/* At most this many raw keys a read, which a DOS host makes at every stop. */
+#define RAW_READ_MAX 16U
+
+/*
+ * Whether the console's raw keys still have their DOS host: running, and
+ * attached to it. A host that has gone is forgotten here, with what it had
+ * not read, so that nothing in a process's end needs to know of raw keys.
+ */
+static bool raw_owned(Console *console)
+{
+    Win32Process *owner = console->raw_pid != 0 ? process_find_running(console->raw_pid) : NULL;
+
+    if (owner == NULL || process_console_of(owner) != console) {
+        console->raw_pid = 0;
+        console->raw_count = 0;
+        return false;
+    }
+
+    return true;
+}
+
+uint32_t k32_console_raw_serve(uint32_t handle, uint32_t take)
+{
+    Console *console = k32_console_input(handle);
+    Win32Process *process = process_current();
+
+    if (console == NULL || process_console_of(process) != console) {
+        return FALSE;
+    }
+    if (take != 0) {
+        console->raw_pid = process_id(process);
+    } else if (console->raw_pid == process_id(process)) {
+        console->raw_pid = 0;
+    } else {
+        return FALSE;
+    }
+    console->raw_head = 0;
+    console->raw_count = 0;
+
+    return TRUE;
+}
+
+uint32_t k32_console_raw_offer(uint32_t handle, uint32_t record_address)
+{
+    Console *console = k32_console_input(handle);
+    ConsoleRecord record;
+
+    if (console == NULL || console->view_pid != process_id(process_current()) ||
+        !raw_owned(console)) {
+        return 0;
+    }
+    if (record_address == 0) {
+        return 1;
+    }
+    if (!process_copy_in(&record, (const void *) (uintptr_t) record_address, sizeof(record)) ||
+        record.type != CONSOLE_RECORD_KEY) {
+        return 0;
+    }
+    (void) console_raw_push(console, &record);
+
+    return 1;
+}
+
+uint32_t k32_console_raw_read(uint32_t block_address)
+{
+    uint32_t block[3];
+    ConsoleRecord records[RAW_READ_MAX];
+
+    if (!process_copy_in(block, (const void *) (uintptr_t) block_address, sizeof(block))) {
+        return 0;
+    }
+
+    Console *console = k32_console_input(block[0]);
+
+    if (console == NULL || console->raw_pid != process_id(process_current()) ||
+        !raw_owned(console)) {
+        return 0;
+    }
+
+    uint32_t taken =
+        console_raw_take(console, records, block[2] < RAW_READ_MAX ? block[2] : RAW_READ_MAX);
+
+    if (taken != 0 &&
+        !process_copy_out((void *) (uintptr_t) block[1], records, taken * sizeof(records[0]))) {
+        return 0;
+    }
+
+    return taken;
+}
+
 uint32_t k32_console_mirror_serve(uint32_t block_address)
 {
     uint32_t block[3];

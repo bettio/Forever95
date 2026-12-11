@@ -222,6 +222,40 @@ typedef struct
     BOOL bVisible;
 } CONSOLE_CURSOR_INFO;
 
+#define KEY_EVENT 0x0001
+#define RIGHT_ALT_PRESSED 0x0001UL
+#define LEFT_ALT_PRESSED 0x0002UL
+#define RIGHT_CTRL_PRESSED 0x0004UL
+#define LEFT_CTRL_PRESSED 0x0008UL
+#define SHIFT_PRESSED 0x0010UL
+#define NUMLOCK_ON 0x0020UL
+#define SCROLLLOCK_ON 0x0040UL
+#define CAPSLOCK_ON 0x0080UL
+#define ENHANCED_KEY 0x0100UL
+
+typedef struct
+{
+    BOOL bKeyDown;
+    WORD wRepeatCount;
+    WORD wVirtualKeyCode;
+    WORD wVirtualScanCode;
+    union
+    {
+        WORD UnicodeChar;
+        char AsciiChar;
+    } uChar;
+    DWORD dwControlKeyState;
+} KEY_EVENT_RECORD;
+
+typedef struct
+{
+    WORD EventType;
+    union
+    {
+        KEY_EVENT_RECORD KeyEvent;
+    } Event;
+} INPUT_RECORD;
+
 __declspec(dllimport) BOOL WINAPI GetConsoleScreenBufferInfo(
     HANDLE hConsoleOutput, CONSOLE_SCREEN_BUFFER_INFO *lpConsoleScreenBufferInfo);
 __declspec(dllimport) BOOL WINAPI GetConsoleCursorInfo(HANDLE hConsoleOutput,
@@ -239,6 +273,10 @@ __declspec(dllimport) BOOL WINAPI SetConsoleCursorInfo(HANDLE hConsoleOutput,
                                                        const CONSOLE_CURSOR_INFO *lpConsoleCursorInfo);
 __declspec(dllimport) BOOL WINAPI SetConsoleCursorPosition(HANDLE hConsoleOutput,
                                                            COORD dwCursorPosition);
+__declspec(dllimport) BOOL WINAPI ReadConsoleInputA(HANDLE hConsoleInput, INPUT_RECORD *lpBuffer,
+                                                    DWORD nLength, DWORD *lpNumberOfEventsRead);
+__declspec(dllimport) BOOL WINAPI GetNumberOfConsoleInputEvents(HANDLE hConsoleInput,
+                                                                DWORD *lpNumberOfEvents);
 __declspec(dllimport) BOOL WINAPI ScrollConsoleScreenBufferA(HANDLE hConsoleOutput,
                                                              const SMALL_RECT *lpScrollRectangle,
                                                              const SMALL_RECT *lpClipRectangle,
@@ -361,6 +399,8 @@ typedef struct
 #define WM_CLOSE 0x0010
 #define WM_KEYDOWN 0x0100
 #define WM_KEYUP 0x0101
+#define WM_SYSKEYDOWN 0x0104
+#define WM_SYSKEYUP 0x0105
 #define WM_SYSCOMMAND 0x0112
 #define SC_CLOSE 0xF060
 #define MF_STRING 0x0000U
@@ -1307,6 +1347,12 @@ __declspec(dllimport) void WINAPI SHFree(void *pv);
 #define HELP_FINDER 0x000BU
 #define VK_SHIFT 0x10
 #define VK_CONTROL 0x11
+#define VK_MENU 0x12
+#define VK_CAPITAL 0x14
+#define VK_SPACE 0x20
+#define VK_SNAPSHOT 0x2C
+#define VK_NUMLOCK 0x90
+#define VK_SCROLL 0x91
 #define MB_OKCANCEL 0x0001U
 
 /* What WM_CREATE's lParam points at. */

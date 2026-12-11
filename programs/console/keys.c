@@ -15,14 +15,36 @@
  * (ADR-171): the one thing this program asks for that no Windows export
  * gives. The window's system keys stay its own, so that Alt+Space opens its
  * menu.
+ *
+ * While a DOS program runs in the console, its host takes the keys raw
+ * (ADR-308): every press and release, system keys included, goes to it as a
+ * whole record, with the scan code the keyboard sent, so that it can make of
+ * them the bytes a PC's keyboard gives. Only Alt+Space, Alt+Enter and Print
+ * Screen stay the window's, as Windows 95 keeps them from a DOS program; before
+ * one of them, and when the window loses the focus, the program is told that
+ * every key it holds down was let go.
  */
-
 #include "view.h"
 
 #define SYSCALL_CONSOLE_KEY 0xF00EUL
+#define SYSCALL_CONSOLE_RAW_KEY 0xF02FUL
+
+#define SCAN_MASK 0x7FU
+#define SCAN_SHIFT 16
+#define EXTENDED_BIT (1UL << 24)
+#define SCAN_LEFT_SHIFT 0x2AU
+#define SCAN_RIGHT_SHIFT 0x36U
+#define SCAN_CTRL 0x1DU
+#define SCAN_ALT 0x38U
 
 /* The console's input, which names the console to the kernel. */
 static HANDLE console_input;
+
+/* The keys the DOS host was given down and not yet up, by extension and scan code. */
+static BYTE held[2][SCAN_MASK + 1U];
+
+/* The virtual key each of those was, for its release. */
+static BYTE held_key[2][SCAN_MASK + 1U];
 
 static BOOL hand_over(const MSG *message)
 {
@@ -38,6 +60,123 @@ static BOOL hand_over(const MSG *message)
     return taken != 0;
 }
 
+/* The record to the DOS host, or with none, whether one takes keys: whether it took it. */
+static BOOL offer(const INPUT_RECORD *record)
+{
+    unsigned long taken = SYSCALL_CONSOLE_RAW_KEY;
+    HANDLE handle = console_input;
+    const INPUT_RECORD *given = record;
+
+    __asm__ __volatile__("int $0x30"
+                         : "+a"(taken), "+c"(handle), "+d"(given)
+                         :
+                         : "memory");
+
+    return taken != 0;
+}
+
+static DWORD control_state(BOOL extended)
+{
+    DWORD state = extended ? ENHANCED_KEY : 0;
+
+    if (held[0][SCAN_LEFT_SHIFT] || held[0][SCAN_RIGHT_SHIFT]) {
+        state |= SHIFT_PRESSED;
+    }
+    if (held[0][SCAN_CTRL]) {
+        state |= LEFT_CTRL_PRESSED;
+    }
+    if (held[1][SCAN_CTRL]) {
+        state |= RIGHT_CTRL_PRESSED;
+    }
+    if (held[0][SCAN_ALT]) {
+        state |= LEFT_ALT_PRESSED;
+    }
+    if (held[1][SCAN_ALT]) {
+        state |= RIGHT_ALT_PRESSED;
+    }
+    if ((GetKeyState(VK_NUMLOCK) & 1) != 0) {
+        state |= NUMLOCK_ON;
+    }
+    if ((GetKeyState(VK_SCROLL) & 1) != 0) {
+        state |= SCROLLLOCK_ON;
+    }
+    if ((GetKeyState(VK_CAPITAL) & 1) != 0) {
+        state |= CAPSLOCK_ON;
+    }
+
+    return state;
+}
+
+static BOOL give(WORD key, UINT scan, BOOL extended, BOOL down)
+{
+    INPUT_RECORD record;
+
+    held[extended ? 1 : 0][scan] = (BYTE) down;
+    held_key[extended ? 1 : 0][scan] = (BYTE) (down ? key : 0);
+    record.EventType = KEY_EVENT;
+    record.Event.KeyEvent.bKeyDown = down;
+    record.Event.KeyEvent.wRepeatCount = 1;
+    record.Event.KeyEvent.wVirtualKeyCode = key;
+    record.Event.KeyEvent.wVirtualScanCode = (WORD) scan;
+    record.Event.KeyEvent.uChar.UnicodeChar = 0;
+    record.Event.KeyEvent.dwControlKeyState = control_state(extended);
+
+    return offer(&record);
+}
+
+/* Every key the DOS host holds down, let go. */
+void keys_release(void)
+{
+    for (UINT side = 0; side < 2; side++) {
+        for (UINT scan = 0; scan <= SCAN_MASK; scan++) {
+            if (held[side][scan]) {
+                (void) give(held_key[side][scan], scan, side != 0, FALSE);
+            }
+        }
+    }
+}
+
+/* The keys Windows 95 keeps for the window while a DOS program runs. */
+static BOOL reserved(const MSG *message)
+{
+    BOOL alt = (message->lParam & (1L << 29)) != 0;
+
+    return message->wParam == VK_SNAPSHOT ||
+           (alt && (message->wParam == VK_SPACE || message->wParam == VK_RETURN));
+}
+
+typedef enum
+{
+    /* No DOS host takes keys: the console's own rules. */
+    KeyNotRaw,
+    /* The DOS host's, given or dropped. */
+    KeyRawTaken,
+    /* Kept for the window while a DOS host takes the rest. */
+    KeyRawWindows
+} raw_key_t;
+
+static raw_key_t raw_key(const MSG *message)
+{
+    BOOL down = message->message == WM_KEYDOWN || message->message == WM_SYSKEYDOWN;
+    UINT scan = (UINT) ((message->lParam >> SCAN_SHIFT) & SCAN_MASK);
+    BOOL extended = (message->lParam & EXTENDED_BIT) != 0;
+
+    if (!offer(0)) {
+        return KeyNotRaw;
+    }
+    if (reserved(message)) {
+        keys_release();
+        return KeyRawWindows;
+    }
+    /* A release of a key the host was never given, or was given up already, is not its. */
+    if (!down && !held[extended ? 1 : 0][scan]) {
+        return KeyRawTaken;
+    }
+    (void) give((WORD) message->wParam, scan, extended, down);
+
+    return KeyRawTaken;
+}
+
 void keys_start(HANDLE input)
 {
     console_input = input;
@@ -45,11 +184,20 @@ void keys_start(HANDLE input)
 
 BOOL keys_take(const MSG *message)
 {
-    if (message->message != WM_KEYDOWN && message->message != WM_KEYUP) {
+    BOOL system = message->message == WM_SYSKEYDOWN || message->message == WM_SYSKEYUP;
+
+    if (message->message != WM_KEYDOWN && message->message != WM_KEYUP && !system) {
         return FALSE;
     }
-
-    return hand_over(message);
+    switch (raw_key(message)) {
+    case KeyRawTaken:
+        return TRUE;
+    case KeyRawWindows:
+        return FALSE;
+    case KeyNotRaw:
+    default:
+        return system ? FALSE : hand_over(message);
+    }
 }
 
 /*

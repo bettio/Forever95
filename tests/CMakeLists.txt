@@ -22146,6 +22146,32 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "PANIC:")
     endif()
 
+    # ADR-308: a console's raw keys, which a DOS host takes, kept apart from
+    # the console's input, offered only by its viewer, given back once.
+    forever95_build_pe_fixture(
+        NAME app_console_raw
+        SOURCE app_console_raw.c
+        DEF kernel32_console_raw.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_CONSOLE_RAW_FIXTURE)
+    forever95_add_qemu_test(
+        NAME k32.console_raw
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_CONSOLE_RAW_FIXTURE}"
+        LABELS "win32;process"
+        EXPECT
+            "APP: entered"
+            "CHECK: console_raw_not_input PASS"
+            "CHECK: console_raw_taken PASS"
+            "CHECK: console_raw_viewer_only PASS"
+            "CHECK: console_raw_apart PASS"
+            "CHECK: console_raw_given_back PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
     # ADR-277: DOS's files from V86, FILES.COM's bits, on C: with the DOS host
     # in C:\WINDOWS\SYSTEM, in every tree.
     file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_files.txt"
@@ -22312,6 +22338,29 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "APP: fault"
                 "USER_EXCEPTION:"
                 "PANIC:")
+
+        # ADR-308: keys typed into a console's window reach a DOS host raw,
+        # every press and release with its scan code, Alt and Ctrl+C
+        # included; Alt+Space stays the window's, the keys held let go first.
+        forever95_build_pe_fixture(
+            NAME app_console_raw_keys
+            SOURCE app_console_raw_keys.c
+            DEF kernel32_console_raw_keys.def
+            PROFILE minimal
+            OUT_VARIABLE console_raw_keys_fixture)
+        forever95_add_runtime_test(
+            NAME runtime.console_raw
+            APP "${console_raw_keys_fixture}"
+            CONSOLE_VIEW
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/console_raw.script"
+            INPUT_READY "RUN: waiting for input"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/CONRAW.txt"
+            LABELS "runtime;gui;input"
+            EXPECT
+                "RUN: waiting for input"
+                "RUN: exited"
+                "APP_EXIT: 0"
+                "RUN: done")
     endif()
 
     # ADR-269: with no DOS host, the same boot is no program, as before.

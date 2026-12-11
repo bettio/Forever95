@@ -46,6 +46,7 @@ LRESULT WINAPI view_procedure(HWND window, UINT message, WPARAM wparam, LPARAM l
         return 0;
     case WM_KILLFOCUS:
         render_focus(window, FALSE);
+        keys_release();
         return 0;
     case WM_SYSCOMMAND:
         if (wparam == VIEW_COMMAND_TOOLBAR) {

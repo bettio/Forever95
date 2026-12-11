@@ -2816,6 +2816,13 @@
 #define APP_DOS_SCREEN_SIZE 0x0040
 #define APP_DOS_SCREEN_AT_CURSOR 0x0080
 
+/* k32.console_raw: a console's raw keys, apart from its input (ADR-308). */
+#define APP_CONSOLE_RAW_NOT_INPUT 0x0001
+#define APP_CONSOLE_RAW_TAKEN 0x0002
+#define APP_CONSOLE_RAW_VIEWER_ONLY 0x0004
+#define APP_CONSOLE_RAW_APART 0x0008
+#define APP_CONSOLE_RAW_GIVEN_BACK 0x0010
+
 /* k32.dos_files: FILES.COM's bits, DOS's file functions from V86 (ADR-277). */
 #define APP_DOS_FILES_CREATE 0x0001
 #define APP_DOS_FILES_READ_BACK 0x0002

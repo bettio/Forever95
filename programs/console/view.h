@@ -114,4 +114,9 @@ BOOL keys_take(const MSG *message);
  */
 void keys_close(HWND window);
 
+/**
+ * @brief Tell a DOS host taking the keys that every key it holds down was let go
+ */
+void keys_release(void);
+
 #endif /* _VIEW_H_ */

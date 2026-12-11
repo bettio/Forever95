@@ -178,6 +178,30 @@ void console_show(Console *console, bool mirrored)
     char_device_init(&console->mirror, true);
 }
 
+bool console_raw_push(Console *console, const ConsoleRecord *record)
+{
+    if (console->raw_count == CONSOLE_RAW_RECORDS) {
+        return false;
+    }
+    console->raw[(console->raw_head + console->raw_count) % CONSOLE_RAW_RECORDS] = *record;
+    console->raw_count++;
+
+    return true;
+}
+
+uint32_t console_raw_take(Console *console, ConsoleRecord *out, uint32_t count)
+{
+    uint32_t taken = 0;
+
+    while (taken < count && console->raw_count != 0) {
+        out[taken++] = console->raw[console->raw_head];
+        console->raw_head = (console->raw_head + 1U) % CONSOLE_RAW_RECORDS;
+        console->raw_count--;
+    }
+
+    return taken;
+}
+
 void console_mirror(Console *console, const uint8_t *bytes, uint32_t count)
 {
     uint32_t accepted = 0;
