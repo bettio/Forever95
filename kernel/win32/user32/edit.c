@@ -20,7 +20,8 @@
 
 /*
  * The EDIT system class, single line (ADR-097). Its text is the window's
- * own, so WM_GETTEXT and WM_SETTEXT reach it as they reach any title; the
+ * own, so WM_GETTEXT and WM_SETTEXT reach it as they reach any title, up to
+ * 32,766 characters, a longer one cut to them (Q102WTXT, ADR-284); the
  * selection is an anchor and the caret, in characters. What it sends its
  * parent and when it draws are Windows 95's (Q16EDIT): every change is
  * EN_UPDATE, then a redraw with WM_CTLCOLOREDIT, then EN_CHANGE; taking the
@@ -45,9 +46,19 @@
 
 #define EDIT_DLGCODE (DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTARROWS)
 
+static GuiWindows *windows_of(void)
+{
+    return &user32_desktop()->windows;
+}
+
+static const char *edit_text(const GuiWindow *window)
+{
+    return gui_window_text(windows_of(), window);
+}
+
 static uint32_t text_length(const GuiWindow *window)
 {
-    return (uint32_t) strlen(window->title);
+    return (uint32_t) strlen(edit_text(window));
 }
 
 static uint32_t selection_start(const GuiWindow *window)
@@ -72,8 +83,11 @@ static bool has_selection(const GuiWindow *window)
 static void remember(GuiWindow *window, bool typing)
 {
     if (!(typing && window->edit_typing && window->edit_can_undo)) {
-        memcpy(window->edit_undo, window->title, sizeof(window->edit_undo));
-        window->edit_can_undo = true;
+        const char *text = edit_text(window);
+
+        /* No room in the text store for it is no undo. */
+        window->edit_can_undo =
+            gui_window_run_set(windows_of(), &window->edit_undo_run, text, (uint32_t) strlen(text));
     }
     window->edit_typing = typing;
 }
@@ -107,7 +121,7 @@ static RECT format_rect(const GuiWindow *window, const GfxFace *face)
 /* Where a character boundary is, in the client's coordinates: the extent of the text before it. */
 static int32_t character_x(const GuiWindow *window, const GfxFace *face, uint32_t index)
 {
-    return format_rect(window, face).left + gfx_text_width(face, window->title, index, NULL);
+    return format_rect(window, face).left + gfx_text_width(face, edit_text(window), index, NULL);
 }
 
 /* The caret to the boundary before @p index, at the top of the line. */
@@ -188,14 +202,14 @@ static void draw_box(GfxSurface *surface, const GuiRegion *visible, RECT client,
             gui_paint_fill(surface, visible, client, fill.color);
         }
         user32_edit_draw_border(surface, visible, window, client);
-        gui_paint_text(surface, visible, x, y, &face, window->title, text_length(window),
+        gui_paint_text(surface, visible, x, y, &face, edit_text(window), text_length(window),
                        user32_edit_text_colour(window, dc), user32_edit_text_back(dc));
     }
     if (selection_shows(hwnd, window)) {
         GfxColor highlight = gui_system_color(GUI_COLOR_HIGHLIGHT);
 
         gui_paint_text(surface, visible, client.left + character_x(window, &face, start), y, &face,
-                       window->title + start, end - start,
+                       edit_text(window) + start, end - start,
                        gui_system_color(GUI_COLOR_HIGHLIGHTTEXT), &highlight);
     }
 }
@@ -354,7 +368,11 @@ static bool delete_range(GuiWindow *window, uint32_t from, uint32_t to)
     }
 
     remember(window, false);
-    memmove(window->title + from, window->title + to, length - to + 1);
+
+    char *text = gui_window_text_resize(windows_of(), window, length);
+
+    memmove(text + from, text + to, length - to + 1);
+    (void) gui_window_text_resize(windows_of(), window, length - (to - from));
     window->edit_anchor = from;
     window->edit_caret = from;
 
@@ -373,11 +391,12 @@ static bool room_for(const GuiWindow *window, char character)
     uint32_t length = text_length(window) - (end - start);
     GfxFace face = user32_window_face(window);
     RECT format = format_rect(window, &face);
-    int32_t extent = gfx_text_width(&face, window->title, start, NULL) +
+    const char *text = edit_text(window);
+    int32_t extent = gfx_text_width(&face, text, start, NULL) +
                      gfx_face_advance(&face, (uint8_t) character) +
-                     gfx_text_width(&face, window->title + end, text_length(window) - end, NULL);
+                     gfx_text_width(&face, text + end, text_length(window) - end, NULL);
 
-    return length + 1 < GUI_WINDOW_TITLE_SIZE &&
+    return length + 1 <= GUI_EDIT_TEXT_MOST &&
            (window->edit_limit == 0 || length + 1 <= window->edit_limit) &&
            extent <= format.right - format.left;
 }
@@ -399,7 +418,8 @@ static uint32_t copy(const GuiCall *call, uint32_t hwnd)
 
     uint32_t length = selection_end(window) - selection_start(window);
 
-    (void) user32_clipboard_put_text(call, hwnd, window->title + selection_start(window), length);
+    (void) user32_clipboard_put_text(call, hwnd, edit_text(window) + selection_start(window),
+                                     length);
 
     return length;
 }
@@ -435,11 +455,15 @@ static void paste(const GuiCall *call, uint32_t hwnd)
     for (uint32_t index = 0; index < length && bytes[index] != '\r' && bytes[index] != '\n' &&
                              room_for(window, bytes[index]);
          index++) {
-        uint32_t text = text_length(window);
+        uint32_t length_now = text_length(window);
+        char *text = gui_window_text_resize(windows_of(), window, length_now + 1);
 
-        memmove(window->title + window->edit_caret + 1, window->title + window->edit_caret,
-                text - window->edit_caret + 1);
-        window->title[window->edit_caret] = bytes[index];
+        if (text == NULL) {
+            break;
+        }
+        memmove(text + window->edit_caret + 1, text + window->edit_caret,
+                length_now - window->edit_caret + 1);
+        text[window->edit_caret] = bytes[index];
         window->edit_caret++;
         window->edit_anchor = window->edit_caret;
         any = true;
@@ -489,9 +513,15 @@ static uint32_t on_char(const GuiCall *call, uint32_t hwnd, uint32_t character)
         remember(window, true);
     }
     length = text_length(window);
-    memmove(window->title + window->edit_caret + 1, window->title + window->edit_caret,
+
+    char *text = gui_window_text_resize(windows_of(), window, length + 1);
+
+    if (text == NULL) {
+        return 0;
+    }
+    memmove(text + window->edit_caret + 1, text + window->edit_caret,
             length - window->edit_caret + 1);
-    window->title[window->edit_caret] = (char) character;
+    text[window->edit_caret] = (char) character;
     window->edit_caret++;
     window->edit_anchor = window->edit_caret;
     window->edit_typing = true;
@@ -630,7 +660,7 @@ static uint32_t index_at(const GuiWindow *window, int32_t x)
     uint32_t length = text_length(window);
 
     for (uint32_t index = 0; index < length; index++) {
-        int32_t advance = gfx_face_advance(&face, (uint8_t) window->title[index]);
+        int32_t advance = gfx_face_advance(&face, (uint8_t) edit_text(window)[index]);
 
         if (x - left < advance / 2 + (advance & 1)) {
             return index;
@@ -676,7 +706,7 @@ static uint32_t character_under(const GuiWindow *window, int32_t x)
     uint32_t length = text_length(window);
 
     for (uint32_t index = 0; index < length; index++) {
-        left += gfx_face_advance(&face, (uint8_t) window->title[index]);
+        left += gfx_face_advance(&face, (uint8_t) edit_text(window)[index]);
         if (x < left) {
             return index;
         }
@@ -709,14 +739,15 @@ static uint32_t on_double_click(const GuiCall *call, uint32_t hwnd, uint32_t lpa
     uint32_t length = text_length(window);
     uint32_t start = character_under(window, (int16_t) (lparam & 0xFFFFU));
     uint32_t end = start;
+    const char *text = edit_text(window);
 
-    while (start > 0 && !blank(window->title[start - 1])) {
+    while (start > 0 && !blank(text[start - 1])) {
         start--;
     }
-    while (end < length && !blank(window->title[end])) {
+    while (end < length && !blank(text[end])) {
         end++;
     }
-    while (end < length && blank(window->title[end])) {
+    while (end < length && blank(text[end])) {
         end++;
     }
     (void) on_set_selection(call, hwnd, start, end);
@@ -962,11 +993,31 @@ static uint32_t undo(const GuiCall *call, uint32_t hwnd)
         return FALSE;
     }
 
-    char current[GUI_WINDOW_TITLE_SIZE];
+    /*
+     * The two texts change places: the one shown is kept as the next undo,
+     * and the undo's run is given back once it is shown. No room for the
+     * swap leaves both as they were.
+     */
+    GuiWindows *windows = windows_of();
+    const char *shown = edit_text(window);
+    GuiTextRun before = window->edit_undo_run;
+    GuiTextRun after = {0, 0};
+    const char *was = gui_window_run_text(windows, before);
+    uint32_t was_length = (uint32_t) strlen(was);
 
-    memcpy(current, window->title, sizeof(current));
-    memcpy(window->title, window->edit_undo, sizeof(window->title));
-    memcpy(window->edit_undo, current, sizeof(window->edit_undo));
+    if (!gui_window_run_set(windows, &after, shown, (uint32_t) strlen(shown))) {
+        return FALSE;
+    }
+
+    char *text = gui_window_text_resize(windows, window, was_length);
+
+    if (text == NULL) {
+        gui_window_run_release(windows, &after);
+        return FALSE;
+    }
+    memcpy(text, was, was_length + 1U);
+    gui_window_run_release(windows, &before);
+    window->edit_undo_run = after;
     window->edit_anchor = 0;
     window->edit_caret = 0;
     window->edit_typing = false;
@@ -1077,7 +1128,7 @@ uint32_t user32_edit_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
         GuiWindow *creating = user32_window(hwnd);
 
         if (creating != NULL && (creating->style & ES_MULTILINE) == 0) {
-            creating->text_short = true;
+            creating->text_cut = true;
         }
         take_border(hwnd);
     }
@@ -1090,7 +1141,10 @@ uint32_t user32_edit_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
      * (Q63WIN edit_set), but not what is typed into it.
      */
     if (made != NULL) {
-        memcpy(made->edit_kept, made->title, sizeof(made->edit_kept));
+        const char *text = edit_text(made);
+
+        (void) gui_window_run_set(windows_of(), &made->edit_kept_run, text,
+                                  (uint32_t) strlen(text));
         made->edit_keeps = true;
     } else if (message == WM_SETTEXT) {
         (void) user32_keep_program_text(hwnd, (const char *) (uintptr_t) lparam);
@@ -1111,7 +1165,7 @@ uint32_t user32_edit_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
      * (Q31DLGX, arr_setup).
      */
     case WM_CREATE:
-        if (window != NULL && window->title[0] != '\0') {
+        if (window != NULL && edit_text(window)[0] != '\0') {
             notify(call, hwnd, EN_UPDATE);
             notify(call, hwnd, EN_CHANGE);
         }
@@ -1168,8 +1222,9 @@ uint32_t user32_edit_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
     case EM_GETLIMITTEXT: {
         const GuiWindow *limited = user32_window(hwnd);
 
+        /* With none set, what the box can keep (PROVISIONAL: Windows 95's default not measured). */
         return limited != NULL && limited->edit_limit != 0 ? limited->edit_limit
-                                                           : GUI_WINDOW_TITLE_SIZE - 1;
+                                                           : GUI_EDIT_TEXT_MOST;
     }
     /* A double click is a second press (PROVISIONAL: Windows 95 selects a word). */
     case WM_LBUTTONDOWN:

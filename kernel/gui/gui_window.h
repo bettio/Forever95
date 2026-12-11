@@ -55,6 +55,9 @@ extern "C" {
  * past that a run of the windows' text store.
  */
 #define GUI_WINDOW_TEXT_MOST 32767U
+
+/* What a single-line edit keeps: a longer text is cut to it, not left empty (Q102WTXT). */
+#define GUI_EDIT_TEXT_MOST 32766U
 /*
  * GuiWindow.dialog_flags: made from a template, ended, run modally, its owner
  * disabled for it, and its font made for it, which goes with it.
@@ -154,8 +157,8 @@ typedef struct GuiWindow
     /* The text, when it fits; empty while text_run holds a longer one (gui_window_text). */
     char title[GUI_WINDOW_TITLE_SIZE];
     GuiTextRun text_run;
-    /* A single-line edit, which works on its title in place: its text is cut to fit it. */
-    bool text_short;
+    /* A single-line edit: a text past GUI_EDIT_TEXT_MOST is cut to it. */
+    bool text_cut;
     /* WS_VISIBLE: a child is seen only while every window above it is too. */
     bool visible;
     /* Between its WM_NCCREATE and CreateWindowExA's return (the silent show, ADR-243). */
@@ -233,13 +236,13 @@ typedef struct GuiWindow
     uint32_t edit_anchor;
     uint32_t edit_caret;
     /* A single-line box's undo: its text before its last change, while it has one. */
-    char edit_undo[GUI_WINDOW_TITLE_SIZE];
+    GuiTextRun edit_undo_run;
     /*
      * An EDIT's text apart from the box's own, which is what another process
      * reads and sets (Q100DLGX): the text it was made with, until another
      * process sets it.
      */
-    char edit_kept[GUI_WINDOW_TITLE_SIZE];
+    GuiTextRun edit_kept_run;
     bool edit_keeps;
     bool edit_can_undo;
     /* The last change was a character typed, which the next one joins. */
@@ -377,6 +380,32 @@ void gui_window_text_clear(GuiWindows *windows, GuiWindow *window);
  * @return whether the whole text was kept
  */
 bool gui_window_text_set(GuiWindows *windows, GuiWindow *window, const char *text);
+
+/**
+ * @brief The window's text made room for @p length characters, what it held
+ *        kept as far as it fits: a text that grows past the title moves into a
+ *        run, and one that shrinks into it moves back
+ *
+ * @return where the text now is, NULL when the store has no room (the text
+ *         unchanged)
+ */
+char *gui_window_text_resize(GuiWindows *windows, GuiWindow *window, uint32_t length);
+
+/** @brief What a window's other run holds (an edit's undo or kept text): "" for none */
+const char *gui_window_run_text(const GuiWindows *windows, GuiTextRun run);
+
+/**
+ * @brief @p run made room for @p length characters and a terminator
+ *
+ * @return where to write them, NULL with @p run given back when the store
+ *         has no room
+ */
+char *gui_window_run_room(GuiWindows *windows, GuiTextRun *run, uint32_t length);
+
+/** @brief @p length characters of @p text as what @p run holds; false as gui_window_run_room */
+bool gui_window_run_set(GuiWindows *windows, GuiTextRun *run, const char *text, uint32_t length);
+
+void gui_window_run_release(GuiWindows *windows, GuiTextRun *run);
 
 /** @brief How many blocks of the text store windows hold, for the census of what is left */
 uint32_t gui_window_text_blocks(const GuiWindows *windows);

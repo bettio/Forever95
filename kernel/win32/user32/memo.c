@@ -85,6 +85,13 @@ static void release(Memo *memo)
 }
 
 /* Its text, from the title it was created with, and its undo: 128 KiB of the kernel's. */
+/*
+ * The box made with the program's text, whole up to a byte less than its
+ * text's room: a longer one fails the creation (Q102WTXT kept 40,000 and
+ * made no window at 70,000; between them PROVISIONAL).
+ */
+#define MEMO_CREATION_MOST (MEMO_TEXT_BYTES - 1U)
+
 static Memo *memo_create(uint32_t hwnd, uint32_t pid, const char *title)
 {
     VmSpace *space = process_space();
@@ -120,6 +127,34 @@ static Memo *memo_create(uint32_t hwnd, uint32_t pid, const char *title)
     }
 
     return NULL;
+}
+
+/* A box made with the CREATESTRUCTA's name, read from the program as long as it is. */
+static Memo *memo_create_from(uint32_t hwnd, uint32_t pid, uint32_t lparam)
+{
+    CREATESTRUCTA create;
+    uint32_t length = 0;
+    Memo *memo;
+
+    if (!process_copy_in(&create, (const void *) (uintptr_t) lparam, sizeof(create))) {
+        return NULL;
+    }
+    if (create.lpszName != 0 &&
+        (!process_user_string_length((const char *) (uintptr_t) create.lpszName, MEMO_CREATION_MOST,
+                                     &length) ||
+         length > MEMO_CREATION_MOST)) {
+        return NULL;
+    }
+    memo = memo_create(hwnd, pid, "");
+    if (memo != NULL && length != 0) {
+        if (!process_copy_in(memo->text.bytes, (const void *) (uintptr_t) create.lpszName,
+                             length)) {
+            length = 0;
+        }
+        gui_text_reset(&memo->text, length);
+    }
+
+    return memo;
 }
 
 void user32_memo_forget(uint32_t hwnd)
@@ -1844,16 +1879,16 @@ static uint32_t handle_message(const GuiCall *call, uint32_t hwnd, uint32_t mess
 {
     Memo *memo = memo_of(hwnd);
 
-    /* The text starts as the title WM_NCCREATE gives the window; no room for it fails the creation.
+    /*
+     * The text starts as the name WM_NCCREATE gives the window, whole; one
+     * too long, or no room for the box, fails the creation.
      */
     if (memo == NULL) {
         uint32_t result = user32_def_window_proc(call, hwnd, message, wparam, lparam);
         const GuiWindow *window = user32_window(hwnd);
 
         if (message == WM_NCCREATE && result != FALSE &&
-            (window == NULL ||
-             memo_create(hwnd, window->owner_pid,
-                         gui_window_text(&user32_desktop()->windows, window)) == NULL)) {
+            (window == NULL || memo_create_from(hwnd, window->owner_pid, lparam) == NULL)) {
             return FALSE;
         }
         return result;

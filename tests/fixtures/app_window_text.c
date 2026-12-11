@@ -13,9 +13,12 @@
  * first three are kept whole; the last two leave the text empty while the
  * calls succeed. GetWindowTextA given a 70,002-byte buffer copies 4,465
  * characters of a longer text, its count being a word. The text read back is
- * the text given. Then the store: long texts until one finds no room and is
- * left empty, and room again once a window holding one is gone. It reports
- * through its exit status (ADR-029).
+ * the text given. A single-line edit keeps 30,001 and cuts 40,000 and 70,000
+ * to 32,766; a multi-line edit keeps 40,000 and is not made with 70,000. A
+ * single-line edit's text past 127 is cut, copied and undone. Then the
+ * store: long texts until one finds no room and is left empty, and room
+ * again once a window holding one is gone. It reports through its exit
+ * status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -38,6 +41,11 @@ __declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg,
 __declspec(dllimport) int __stdcall GetWindowTextA(void *hWnd, char *lpString, int nMaxCount);
 __declspec(dllimport) int __stdcall GetWindowTextLengthA(void *hWnd);
 __declspec(dllimport) int __stdcall SetWindowTextA(void *hWnd, const char *lpString);
+__declspec(dllimport) int __stdcall OpenClipboard(void *hWndNewOwner);
+__declspec(dllimport) int __stdcall CloseClipboard(void);
+__declspec(dllimport) void *__stdcall GetClipboardData(unsigned int uFormat);
+__declspec(dllimport) void *__stdcall GlobalLock(void *hMem);
+__declspec(dllimport) int __stdcall GlobalUnlock(void *hMem);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
@@ -58,6 +66,14 @@ typedef struct
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define WS_CHILD 0x40000000UL
 #define WM_GETTEXTLENGTH 0x000E
+#define WM_COPY 0x0301
+#define WM_CLEAR 0x0303
+#define EM_SETSEL 0x00B1
+#define EM_UNDO 0x00C7
+#define EM_GETLIMITTEXT 0x00D5
+#define ES_MULTILINE 0x0004UL
+#define CF_TEXT 1
+#define EDIT_MOST 32766
 #define BUFFER_BYTES 70002
 #define LONGEST 70000
 #define KEPT_LONG 30001
@@ -113,15 +129,44 @@ static void *made(const char *class_name, void *parent, int length)
                            GetModuleHandleA(0), 0);
 }
 
+static void *made_styled(const char *class_name, void *parent, int length, unsigned long style)
+{
+    return CreateWindowExA(0, class_name, text_of(length), WS_CHILD | style, 0, 0, 100, 40, parent,
+                           0, GetModuleHandleA(0), 0);
+}
+
+/* What a class keeps of a text @p length long: W2's answers. */
+static int kept_of(const char *class_name, unsigned long style, int length)
+{
+    if (class_name[0] == 'E' && (style & ES_MULTILINE) != 0) {
+        return length;
+    }
+    if (class_name[0] == 'E') {
+        return length <= EDIT_MOST ? length : EDIT_MOST;
+    }
+
+    return length <= KEPT_LONG ? length : 0;
+}
+
 /* One class's five texts against W2's answers, and the text read back where it was kept. */
-static int class_right(const char *class_name, void *parent)
+static int class_right(const char *class_name, void *parent, unsigned long style)
 {
     int right = 1;
 
     for (unsigned int index = 0; index < sizeof(lengths) / sizeof(lengths[0]); index++) {
         int length = lengths[index];
-        int kept = length <= KEPT_LONG ? length : 0;
-        void *hwnd = made(class_name, parent, length);
+        int kept = kept_of(class_name, style, length);
+        void *hwnd = parent != 0 ? made_styled(class_name, parent, length, style)
+                                 : made(class_name, parent, length);
+
+        /* A multi-line edit is not made with 70,000 characters. */
+        if ((style & ES_MULTILINE) != 0 && length == LONGEST) {
+            right = right && hwnd == 0;
+            if (hwnd != 0) {
+                DestroyWindow(hwnd);
+            }
+            continue;
+        }
         TextAnswers seen;
 
         if (hwnd == 0) {
@@ -141,6 +186,50 @@ static int class_right(const char *class_name, void *parent)
         }
         DestroyWindow(hwnd);
     }
+
+    return right;
+}
+
+/*
+ * A single-line edit with 200 characters: a cut from the middle leaves 100,
+ * EM_UNDO brings the 200 back and the copy holds them, and its limit with
+ * none set is what it can keep.
+ */
+static int edit_long_right(void *parent)
+{
+    void *hwnd = made_styled("EDIT", parent, 200, 0);
+    int right;
+    void *data;
+    const char *copied;
+
+    if (hwnd == 0) {
+        return 0;
+    }
+    right = SendMessageA(hwnd, EM_GETLIMITTEXT, 0, 0) == EDIT_MOST;
+    SendMessageA(hwnd, EM_SETSEL, 50, 150);
+    SendMessageA(hwnd, WM_CLEAR, 0, 0);
+    right = right && GetWindowTextLengthA(hwnd) == 100 &&
+            GetWindowTextA(hwnd, back, sizeof(back)) == 100 && back[49] == text_of(200)[49] &&
+            back[50] == text_of(200)[150];
+    right = right && SendMessageA(hwnd, EM_UNDO, 0, 0) != 0 && GetWindowTextLengthA(hwnd) == 200 &&
+            GetWindowTextA(hwnd, back, 201) == 200 && same_start(200);
+    SendMessageA(hwnd, EM_SETSEL, 0, -1);
+    SendMessageA(hwnd, WM_COPY, 0, 0);
+    if (OpenClipboard(0)) {
+        data = GetClipboardData(CF_TEXT);
+        copied = data != 0 ? (const char *) GlobalLock(data) : 0;
+        right = right && copied != 0 && app_strlen(copied) == 200;
+        for (int at = 0; right && at < 200; at++) {
+            right = copied[at] == (char) ('a' + at % 26);
+        }
+        if (data != 0) {
+            GlobalUnlock(data);
+        }
+        CloseClipboard();
+    } else {
+        right = 0;
+    }
+    DestroyWindow(hwnd);
 
     return right;
 }
@@ -218,14 +307,23 @@ void mainCRTStartup(void)
     if (top == 0) {
         ExitProcess(APP_CHECKS_STATUS(0));
     }
-    if (class_right("STATIC", top)) {
+    if (class_right("STATIC", top, 0)) {
         checks |= APP_WINDOW_TEXT_STATIC;
     }
-    if (class_right("BUTTON", top)) {
+    if (class_right("BUTTON", top, 0)) {
         checks |= APP_WINDOW_TEXT_BUTTON;
     }
-    if (class_right("TextTop", 0)) {
+    if (class_right("TextTop", 0, 0)) {
         checks |= APP_WINDOW_TEXT_TOP;
+    }
+    if (class_right("EDIT", top, 0)) {
+        checks |= APP_WINDOW_TEXT_EDIT;
+    }
+    if (class_right("EDIT", top, ES_MULTILINE)) {
+        checks |= APP_WINDOW_TEXT_MULTILINE;
+    }
+    if (edit_long_right(top)) {
+        checks |= APP_WINDOW_TEXT_EDIT_LONG;
     }
     if (low_word_right(top)) {
         checks |= APP_WINDOW_TEXT_LOW_WORD;

@@ -1698,9 +1698,9 @@ bool user32_text_kept_only(const GuiCall *call, uint32_t hwnd)
 }
 
 /*
- * Where USER keeps a window's text: an EDIT's apart from the box's own, cut
- * to its room (PROVISIONAL until an edit keeps longer texts), any other's
- * as the window's own text, as long as Windows 95 keeps it (Q102WTXT).
+ * Where USER keeps a window's text, as long as Windows 95 keeps it
+ * (Q102WTXT): an EDIT's apart from the box's own, in a run of its own, any
+ * other's as the window's own text.
  */
 const char *user32_kept_text(uint32_t hwnd)
 {
@@ -1710,13 +1710,15 @@ const char *user32_kept_text(uint32_t hwnd)
         return "";
     }
 
-    return window->edit_keeps ? window->edit_kept : window_text_of(window);
+    return window->edit_keeps
+               ? gui_window_run_text(&user32_desktop()->windows, window->edit_kept_run)
+               : window_text_of(window);
 }
 
 void user32_keep_text(uint32_t hwnd, const char *text)
 {
     GuiWindow *window = user32_window(hwnd);
-    size_t length = strlen(text);
+    uint32_t length = (uint32_t) strlen(text);
 
     if (window == NULL) {
         return;
@@ -1725,42 +1727,45 @@ void user32_keep_text(uint32_t hwnd, const char *text)
         (void) gui_window_text_set(&user32_desktop()->windows, window, text);
         return;
     }
-    if (length > GUI_WINDOW_TITLE_SIZE - 1U) {
-        length = GUI_WINDOW_TITLE_SIZE - 1U;
+    if (length > GUI_EDIT_TEXT_MOST) {
+        length = GUI_EDIT_TEXT_MOST;
     }
-    memmove(window->edit_kept, text, length);
-    window->edit_kept[length] = '\0';
+    (void) gui_window_run_set(&user32_desktop()->windows, &window->edit_kept_run, text, length);
 }
 
 /* The program's string as another process's window keeps it; "" for NULL. */
 bool user32_keep_program_text(uint32_t hwnd, const char *lpString)
 {
     GuiWindow *window = user32_window(hwnd);
-    char text[GUI_WINDOW_TITLE_SIZE];
+    GuiWindows *windows = &user32_desktop()->windows;
+    uint32_t most =
+        window != NULL && window->edit_keeps ? GUI_EDIT_TEXT_MOST : GUI_WINDOW_TEXT_MOST;
     uint32_t length = 0;
+    char *room;
 
-    text[0] = '\0';
-    if (window != NULL && !window->edit_keeps && lpString != NULL) {
-        GuiWindows *windows = &user32_desktop()->windows;
-        char *room;
-
-        if (!process_user_string_length(lpString, GUI_WINDOW_TEXT_MOST, &length)) {
-            return false;
-        }
-        room = gui_window_text_room(windows, window, length);
-        if (room != NULL && length != 0 && !process_copy_in(room, lpString, length)) {
-            gui_window_text_clear(windows, window);
-            return false;
-        }
-        if (room != NULL) {
-            room[length] = '\0';
-        }
+    if (window == NULL) {
         return true;
     }
-    if (lpString != NULL && process_user_string(text, sizeof(text), lpString) == UserAccessFault) {
+    if (lpString == NULL) {
+        user32_keep_text(hwnd, "");
+        return true;
+    }
+    if (!process_user_string_length(lpString, most, &length)) {
         return false;
     }
-    user32_keep_text(hwnd, text);
+    if (length > most && window->edit_keeps) {
+        length = most;
+    }
+    room = window->edit_keeps ? gui_window_run_room(windows, &window->edit_kept_run, length)
+                              : gui_window_text_room(windows, window, length);
+    if (room == NULL) {
+        return true;
+    }
+    if (length != 0 && !process_copy_in(room, lpString, length)) {
+        room[0] = '\0';
+        return false;
+    }
+    room[length] = '\0';
 
     return true;
 }

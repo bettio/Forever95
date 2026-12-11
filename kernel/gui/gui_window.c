@@ -114,6 +114,86 @@ bool gui_window_text_set(GuiWindows *windows, GuiWindow *window, const char *tex
     return true;
 }
 
+char *gui_window_text_resize(GuiWindows *windows, GuiWindow *window, uint32_t length)
+{
+    const char *now = gui_window_text(windows, window);
+    uint32_t keep = (uint32_t) strlen(now);
+
+    if (keep > length) {
+        keep = length;
+    }
+    if (length > GUI_WINDOW_TEXT_MOST) {
+        return NULL;
+    }
+    if (length < GUI_WINDOW_TITLE_SIZE) {
+        if (window->text_run.blocks != 0) {
+            memmove(window->title, now, keep);
+            window->title[keep] = '\0';
+            gui_text_store_release(&windows->texts, &window->text_run);
+        }
+        return window->title;
+    }
+    if (window->text_run.blocks == 0) {
+        GuiTextRun run = {0, 0};
+
+        if (!gui_text_store_reserve(&windows->texts, &run, length + 1U)) {
+            return NULL;
+        }
+
+        char *moved = gui_text_store_at(&windows->texts, run);
+
+        memcpy(moved, window->title, keep);
+        moved[keep] = '\0';
+        window->title[0] = '\0';
+        window->text_run = run;
+        return moved;
+    }
+    if (!gui_text_store_reserve(&windows->texts, &window->text_run, length + 1U)) {
+        return NULL;
+    }
+
+    char *kept = gui_text_store_at(&windows->texts, window->text_run);
+
+    kept[keep] = '\0';
+
+    return kept;
+}
+
+const char *gui_window_run_text(const GuiWindows *windows, GuiTextRun run)
+{
+    const char *kept = gui_text_store_at(&windows->texts, run);
+
+    return kept != NULL ? kept : "";
+}
+
+char *gui_window_run_room(GuiWindows *windows, GuiTextRun *run, uint32_t length)
+{
+    if (!gui_text_store_reserve(&windows->texts, run, length + 1U)) {
+        gui_text_store_release(&windows->texts, run);
+        return NULL;
+    }
+
+    return gui_text_store_at(&windows->texts, *run);
+}
+
+bool gui_window_run_set(GuiWindows *windows, GuiTextRun *run, const char *text, uint32_t length)
+{
+    char *room = gui_window_run_room(windows, run, length);
+
+    if (room == NULL) {
+        return false;
+    }
+    memmove(room, text, length);
+    room[length] = '\0';
+
+    return true;
+}
+
+void gui_window_run_release(GuiWindows *windows, GuiTextRun *run)
+{
+    gui_text_store_release(&windows->texts, run);
+}
+
 uint32_t gui_window_text_blocks(const GuiWindows *windows)
 {
     return gui_text_store_used(&windows->texts);
@@ -501,6 +581,14 @@ GuiWindow *gui_window_find(GuiWindows *windows, uint32_t hwnd)
     return object_pool_find(&windows->pool, ref, GUI_OBJECT_WINDOW, OBJECT_POOL_ANY);
 }
 
+/* Every run a window holds: its text's, and an edit's undo and kept text. */
+static void release_runs(GuiWindows *windows, GuiWindow *window)
+{
+    gui_text_store_release(&windows->texts, &window->text_run);
+    gui_text_store_release(&windows->texts, &window->edit_undo_run);
+    gui_text_store_release(&windows->texts, &window->edit_kept_run);
+}
+
 bool gui_window_free(GuiWindows *windows, uint32_t hwnd)
 {
     ObjectPoolRef ref;
@@ -510,7 +598,7 @@ bool gui_window_free(GuiWindows *windows, uint32_t hwnd)
     }
 
     unlink(windows, ref.index);
-    gui_text_store_release(&windows->texts, &windows->storage[ref.index].text_run);
+    release_runs(windows, &windows->storage[ref.index]);
 
     return object_pool_free(&windows->pool, ref);
 }
@@ -521,7 +609,7 @@ static void unlink_released(void *object, void *context)
     GuiWindow *window = object;
 
     unlink(windows, slot_of(windows, object));
-    gui_text_store_release(&windows->texts, &window->text_run);
+    release_runs(windows, window);
 }
 
 uint32_t gui_window_release_owner(GuiWindows *windows, uint32_t owner_pid)

@@ -17806,6 +17806,9 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: window_text_top PASS"
             "CHECK: window_text_low_word PASS"
             "CHECK: window_text_store PASS"
+            "CHECK: window_text_edit PASS"
+            "CHECK: window_text_multiline PASS"
+            "CHECK: window_text_edit_long PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

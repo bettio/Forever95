@@ -9701,6 +9701,9 @@ static const StatusCheck user_window_text_checks[] = {
     {"window_text_top", APP_WINDOW_TEXT_TOP},
     {"window_text_low_word", APP_WINDOW_TEXT_LOW_WORD},
     {"window_text_store", APP_WINDOW_TEXT_STORE},
+    {"window_text_edit", APP_WINDOW_TEXT_EDIT},
+    {"window_text_multiline", APP_WINDOW_TEXT_MULTILINE},
+    {"window_text_edit_long", APP_WINDOW_TEXT_EDIT_LONG},
 };
 
 #define USER_WINDOW_TEXT_CHECKS_LEN                                                                \

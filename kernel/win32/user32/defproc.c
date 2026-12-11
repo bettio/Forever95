@@ -20,31 +20,23 @@ static uint32_t pack(int32_t low, int32_t high)
 /*
  * A program's text as the window's (Q102WTXT): kept whole up to
  * GUI_WINDOW_TEXT_MOST characters, and left empty past them or when there is
- * no room for it, the call succeeding either way. A single-line edit, which
- * works on its title in place, has its text cut to fit it instead.
+ * no room for it, the call succeeding either way. A single-line edit keeps
+ * GUI_EDIT_TEXT_MOST and cuts a longer text to them.
  */
 static void copy_title(GuiWindow *window, uint32_t address)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     const char *text = (const char *) (uintptr_t) address;
+    uint32_t most = window->text_cut ? GUI_EDIT_TEXT_MOST : GUI_WINDOW_TEXT_MOST;
     uint32_t length = 0;
     char *room;
 
-    if (window->text_short) {
-        switch (process_user_string(window->title, sizeof(window->title), text)) {
-        case UserAccessOk:
-            return;
-        case UserAccessTooLong:
-            window->title[sizeof(window->title) - 1] = '\0';
-            return;
-        default:
-            window->title[0] = '\0';
-            return;
-        }
-    }
-    if (!process_user_string_length(text, GUI_WINDOW_TEXT_MOST, &length)) {
+    if (!process_user_string_length(text, most, &length)) {
         gui_window_text_clear(windows, window);
         return;
+    }
+    if (length > most && window->text_cut) {
+        length = most;
     }
     room = gui_window_text_room(windows, window, length);
     if (room == NULL) {

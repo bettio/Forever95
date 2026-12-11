@@ -8,3 +8,6 @@ SendMessageA@16
 GetWindowTextA@12
 GetWindowTextLengthA@4
 SetWindowTextA@8
+OpenClipboard@4
+CloseClipboard@0
+GetClipboardData@4

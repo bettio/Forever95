@@ -2088,6 +2088,9 @@
 #define APP_WINDOW_TEXT_TOP 0x0004
 #define APP_WINDOW_TEXT_LOW_WORD 0x0008
 #define APP_WINDOW_TEXT_STORE 0x0010
+#define APP_WINDOW_TEXT_EDIT 0x0020
+#define APP_WINDOW_TEXT_MULTILINE 0x0040
+#define APP_WINDOW_TEXT_EDIT_LONG 0x0080
 
 /* user.dialog_long_text: a template's long texts, past the creation's payload too (ADR-284). */
 #define APP_DIALOG_LONG_TEXTS 0x0001
