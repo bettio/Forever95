@@ -8515,6 +8515,24 @@ if(FOREVER95_GUI)
         "file DOS\\HELLO.EXE ${FOREVER95_DOS_DIR}/HELLO.EXE\n")
     list(APPEND shell_disk_files "${FOREVER95_DOSHOST_PROGRAM}" "${FOREVER95_DOS_DIR}/HELLO.COM"
         "${FOREVER95_DOS_DIR}/HELLO.EXE")
+    # Windows 95's EDIT, with its help, MORE and CHOICE, in C:\WINDOWS\COMMAND
+    # where Windows 95 keeps them (local, pinned; ADR-315).
+    forever95_local_binary(dos_edit "dos/win95/EDIT.COM"
+        "68047c8ede4ee93cf704bdcc5d97caa3d5a5a787726d87cb39d4db9f25fa67a8")
+    forever95_local_binary(dos_edit_help "dos/win95/EDIT.HLP"
+        "c672beda6681a6f1f702ba8e8d902f4a56137c989fac405c3ce95bbb982084e9")
+    forever95_local_binary(dos_more "dos/win95/MORE.COM"
+        "5e0cf6a1a6dd8f78446d5ac7f98c290d8a3a9cbda7db46bdb028cdf675145104")
+    forever95_local_binary(dos_choice "dos/win95/CHOICE.COM"
+        "90905c80ad0ebb995ed42ec0b19672ec25a319f0fb400d697e87215f7002aec2")
+    if(dos_edit AND dos_edit_help AND dos_more AND dos_choice)
+        string(APPEND shell_disk_entries "dir WINDOWS\\COMMAND\n"
+            "file WINDOWS\\COMMAND\\EDIT.COM ${dos_edit}\n"
+            "file WINDOWS\\COMMAND\\EDIT.HLP ${dos_edit_help}\n"
+            "file WINDOWS\\COMMAND\\MORE.COM ${dos_more}\n"
+            "file WINDOWS\\COMMAND\\CHOICE.COM ${dos_choice}\n")
+        list(APPEND shell_disk_files "${dos_edit}" "${dos_edit_help}" "${dos_more}" "${dos_choice}")
+    endif()
     # The Win16 host beside it, and in C:\WIN16 to run from the Run box a
     # 16-bit "Hello, world!" box (ADR-278) and a 16-bit window program with its
     # menu, painting, clock and About box (ADR-283).

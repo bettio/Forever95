@@ -50,6 +50,7 @@ nothing else, and without it those programs and their tests are left out.
 | `RICHED32.DLL` | Windows 95, `C:\WINDOWS\SYSTEM` | `local/sys/RICHED32.DLL` |
 | `WRITE.EXE` | Windows 95, `C:\WINDOWS` | `local/apps/WRITE.EXE` |
 | `WRITE32.WPC` | Windows 95's Write converter, `C:\Program Files\Accessories` | `local/wordpad-survey/WRITE32.WPC` |
+| `EDIT.COM`, `EDIT.HLP`, `MORE.COM`, `CHOICE.COM` | Windows 95, `C:\WINDOWS\COMMAND` | `local/dos/win95/` |
 | `WINMINE.EXE`, `FREECELL.EXE`, `SOL.EXE`, `CARDS.DLL` | Windows NT 4.0, `C:\WINNT\SYSTEM32` | `local/apps/nt4/` |
 | `winrar200.exe` | WinRAR 2.00's installer (RARLAB, 1996) | `local/apps/archivers/dl/winrar200.exe` |
 | `setup.exe`, `_setup.dll` and the files beside them | Acrobat Reader 3.01's installer (Adobe, 1996), unpacked from `acrobat3.exe` | `local/w16/acro3/carve/` |
@@ -69,7 +70,8 @@ C runtime. Windows 95's Task Manager, `TASKMAN.EXE`, and its Registry Editor,
 Windows 95's and the others are Forever95's own (`programs/`; configuring with
 `-DFOREVER95_OWN_OLEDLG=ON` gives the MFC programs Forever95's `OLEDLG.DLL` too). Windows 95's
 WordPad, `WORDPAD.EXE`, runs unchanged over those and Windows 95's rich edit control,
-`RICHED32.DLL`. WinRAR 2.00's installer installs WinRAR
+`RICHED32.DLL`. Windows 95's MS-DOS Editor, `EDIT.COM`, with its help, and its `MORE.COM` and
+`CHOICE.COM` run unchanged in Forever95's own DOS host. WinRAR 2.00's installer installs WinRAR
 into `C:\WinRAR` on the shell's image, from its Start menu. Names are upper
 case but the installer's, which keeps the name it is distributed under. Take
 only the files you need: an image is built for each program whose files are
@@ -84,7 +86,7 @@ it, and 32256 is sector 63, the usual one.
 ```sh
 . ./tools/env.sh
 export MTOOLS_SKIP_CHECK=1
-mkdir -p local/sys local/apps/nt4
+mkdir -p local/sys local/apps/nt4 local/dos/win95
 
 W95=win95.img@@32256
 mcopy -n -i $W95 ::/WINDOWS/CALC.EXE ::/WINDOWS/NOTEPAD.EXE local/
@@ -98,6 +100,9 @@ done
 mcopy -n -i $W95 "::/Program Files/Accessories/WORDPAD.EXE" local/apps/
 mcopy -n -i $W95 ::/WINDOWS/WRITE.EXE local/apps/
 mcopy -n -i $W95 "::/Program Files/Accessories/WRITE32.WPC" local/wordpad-survey/
+for f in EDIT.COM EDIT.HLP MORE.COM CHOICE.COM; do
+    mcopy -n -i $W95 ::/WINDOWS/COMMAND/$f local/dos/win95/
+done
 
 NT4=winnt4.img@@32256
 for f in WINMINE.EXE FREECELL.EXE SOL.EXE CARDS.DLL; do
@@ -131,6 +136,10 @@ df573d03764e85f4ebc138e26599b7619eeb7515b8f05ef4ff4a630257632ef4  OLEDLG.DLL
 73d1bc415994d52c0b0f6f98f7571ac83a624b466093f730fdd80ef2020819bd  RICHED32.DLL
 760ae344e6f63ca2efde3fb6151d127003fbe0819e85fed0b218d8c813463aa2  WRITE.EXE
 564345bc94f6e3e7868cbc87b12a4e6f81c5fbf774f4948d1569b3811331bbf6  WRITE32.WPC
+68047c8ede4ee93cf704bdcc5d97caa3d5a5a787726d87cb39d4db9f25fa67a8  EDIT.COM
+c672beda6681a6f1f702ba8e8d902f4a56137c989fac405c3ce95bbb982084e9  EDIT.HLP
+5e0cf6a1a6dd8f78446d5ac7f98c290d8a3a9cbda7db46bdb028cdf675145104  MORE.COM
+90905c80ad0ebb995ed42ec0b19672ec25a319f0fb400d697e87215f7002aec2  CHOICE.COM
 aa265efd40fe8ebfa74aa9fa216d1de759acb959948ceb25326f5ab33f3ccc99  winrar200.exe
 cdee67d4fa86aa54fec0d15f48534b163986b522e0cb825995abedd085bccf9f  WINMINE.EXE
 1ce59d35ba547c1f42b941edb5ddb6d7a4370e6ab0dd98ae23a1d983f87eb8b0  FREECELL.EXE
@@ -139,7 +148,7 @@ cdee67d4fa86aa54fec0d15f48534b163986b522e0cb825995abedd085bccf9f  WINMINE.EXE
 ```
 
 COMCTL32.DLL, MSVCRT20.DLL, TASKMAN.EXE, REGEDIT.EXE, MSPAINT.EXE, the four MFC DLLs,
-OLEDLG.DLL, WORDPAD.EXE, RICHED32.DLL and winrar200.exe are the exceptions:
+OLEDLG.DLL, WORDPAD.EXE, RICHED32.DLL, the four DOS files and winrar200.exe are the exceptions:
 their tests are held to those bytes, and with any others configuring warns and
 leaves them out.
 
@@ -202,7 +211,9 @@ runs there too: `c:\win16\hello.exe`, typed in the Run box, runs in Forever95's 
 seconds and shows its About box. With Acrobat Reader 3.01's `acrobat3.exe` in `local/`, it is in
 `C:\SETUP`, where it unpacks its installer, whose status dialog and progress bar run until it
 starts its 32-bit engine: Forever95 cannot run that engine yet, and the installer says so in a box
-of its own. Each
+of its own. Windows 95's MS-DOS Editor is in `C:\WINDOWS\COMMAND`, where
+Windows 95 keeps it, with MORE and CHOICE: `c:\windows\command\edit.com c:\notes.txt` in the Run
+box opens it in a window of its own, to type, use its menus with Alt and save. Each
 program or DLL started from a drive is named
 in the kernel's log, which init's console window shows, as a `LOADED:` line with its path. Shut
 Down, at the bottom of the Start menu, ends the shell, and init then asks as it does when a
