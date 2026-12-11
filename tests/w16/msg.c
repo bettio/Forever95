@@ -8,10 +8,9 @@
  * The 16-bit half of W1's message pair (Q101MS16, with app_w16_msg32's
  * Q101MS32): a window that WinExecs a 32-bit program, the two sending each
  * other the messages Win16 packs or points with, and what each window's
- * procedure gets. Handles print as relations. LB_ADDSTRING to the other
- * process's list box, which W1 measured working, is left out: our kernel
- * carries texts across processes for WM_SETTEXT, WM_GETTEXT, LB_GETTEXT and
- * WM_COPYDATA only (queued).
+ * procedure gets. Handles print as relations. Each adds an item to the
+ * other's list box with LB_ADDSTRING, and the 16-bit one reads its own list
+ * at the end.
  */
 #include "kit.h"
 
@@ -25,6 +24,8 @@ static int logging;
 static int done;
 static HWND hwnd16;
 static HWND hwnd32;
+static HWND list16;
+static HWND list32;
 static char text[64];
 
 static void got_halves(UINT msg, WPARAM wp)
@@ -38,6 +39,7 @@ LRESULT FAR PASCAL __export W16MsgProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
 {
     if (msg == msg_ready) {
         hwnd32 = (HWND) LOWORD(lp);
+        list32 = (HWND) wp;
         return 0;
     }
     if (msg == msg_begin || msg == msg_end) {
@@ -148,6 +150,8 @@ int w16_main(void)
     RegisterClass(&wc);
     hwnd16 = CreateWindow("W16MSG16", "W16 16", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 20, 20, 300, 200,
                           NULL, NULL, instance, NULL);
+    list16 = CreateWindow("LISTBOX", "", WS_CHILD | WS_VISIBLE | WS_BORDER, 10, 10, 120, 80, hwnd16,
+                          (HMENU) 1, instance, NULL);
     wsprintf(command, "C:\\W16\\MSG32.EXE %04X", (WORD) hwnd16);
     w16_line("started");
     w16_dec("winexec_ok", WinExec(command, SW_SHOWNORMAL) >= 32);
@@ -187,10 +191,17 @@ int w16_main(void)
     w16_line("other_wndproc");
     w16_dec("thunk", GetWindowLong(hwnd32, GWL_WNDPROC) != 0);
     w16_flush();
+    sent("LB_ADDSTRING", SendMessage(list32, LB_ADDSTRING, 0, (LPARAM) (LPSTR) "item16"));
     SendMessage(hwnd32, msg_end, 0, 0L);
     pump_until(&done);
     w16_line("done");
     w16_dec("done", done);
+    w16_flush();
+    text[0] = '\0';
+    SendMessage(list16, LB_GETTEXT, 0, (LPARAM) (LPSTR) text);
+    w16_line("list16");
+    w16_dec("count", (int) SendMessage(list16, LB_GETCOUNT, 0, 0L));
+    w16_text("item", text);
     w16_flush();
 
     SendMessage(hwnd32, WM_CLOSE, 0, 0L);

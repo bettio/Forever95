@@ -14,3 +14,4 @@ DestroyWindow@4
 GetDC@4
 ReleaseDC@8
 GetWindowLongA@8
+GetDlgItem@8

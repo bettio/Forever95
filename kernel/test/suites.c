@@ -235,6 +235,7 @@
 #define GUI_ACTIVATION_SUITE "gui.activation"
 #define GUI_SHELL_HOOK_SUITE "gui.shell_hook"
 #define USER_COPYDATA_SUITE "user.copydata"
+#define GUI_CARRY_STRINGS_SUITE "gui.carry_strings"
 #define USER_WINDOW_TEXT_SUITE "user.window_text"
 #define USER_DIALOG_LONG_TEXT_SUITE "user.dialog_long_text"
 #define GUI_DDE_CARRY_SUITE "gui.dde_carry"
@@ -6169,6 +6170,18 @@ static void run_copydata_checks(const SuiteContext *context)
 
     run_self_checking_application(context, copydata_checks,
                                   sizeof(copydata_checks) / sizeof(copydata_checks[0]));
+}
+
+static void run_carry_strings_checks(const SuiteContext *context)
+{
+    static const AppCheck carry_checks[] = {
+        {"carry_list", APP_CARRY_LIST},       {"carry_data", APP_CARRY_DATA},
+        {"carry_combo", APP_CARRY_COMBO},     {"carry_edit", APP_CARRY_EDIT},
+        {"carry_section", APP_CARRY_SECTION}, {"carry_answers", APP_CARRY_ANSWERS},
+    };
+
+    run_self_checking_application(context, carry_checks,
+                                  sizeof(carry_checks) / sizeof(carry_checks[0]));
 }
 
 static void run_dde_carry_checks(const SuiteContext *context)
@@ -12421,6 +12434,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_shell_hook_checks(context);
     } else if (strcmp(name, USER_COPYDATA_SUITE) == 0) {
         run_copydata_checks(context);
+    } else if (strcmp(name, GUI_CARRY_STRINGS_SUITE) == 0) {
+        run_carry_strings_checks(context);
     } else if (strcmp(name, USER_WINDOW_TEXT_SUITE) == 0) {
         run_gui_status_checks(context, user_window_text_checks, USER_WINDOW_TEXT_CHECKS_LEN);
     } else if (strcmp(name, USER_DIALOG_LONG_TEXT_SUITE) == 0) {

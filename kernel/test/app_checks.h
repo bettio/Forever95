@@ -2082,6 +2082,14 @@
 #define APP_COPYDATA_READ 0x0001
 #define APP_COPYDATA_ANSWERED 0x0002
 
+/* gui.carry_strings: texts sent to another process's lists, edit and windows (ADR-287). */
+#define APP_CARRY_LIST 0x0001
+#define APP_CARRY_DATA 0x0002
+#define APP_CARRY_COMBO 0x0004
+#define APP_CARRY_EDIT 0x0008
+#define APP_CARRY_SECTION 0x0010
+#define APP_CARRY_ANSWERS 0x0020
+
 /* user.window_text: window texts as long as Windows 95 keeps them (ADR-284, Q102WTXT). */
 #define APP_WINDOW_TEXT_STATIC 0x0001
 #define APP_WINDOW_TEXT_BUTTON 0x0002

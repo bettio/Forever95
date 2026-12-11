@@ -391,6 +391,72 @@ static bool deliver_send(const GuiCall *call, GuiQueue *queue)
 
 /* A list box's item, whose length the sender asked first: its buffer has no size. */
 #define LB_GETTEXT 0x0189U
+#define CB_GETLBTEXT 0x0148U
+
+/* The messages whose lParam is a text the receiver reads (ADR-287). */
+#define WM_WININICHANGE 0x001AU
+#define WM_DEVMODECHANGE 0x001BU
+#define LB_ADDSTRING 0x0180U
+#define LB_INSERTSTRING 0x0181U
+#define LB_SELECTSTRING 0x018CU
+#define LB_DIR 0x018DU
+#define LB_FINDSTRING 0x018FU
+#define LB_ADDFILE 0x0196U
+#define LB_FINDSTRINGEXACT 0x01A2U
+#define CB_ADDSTRING 0x0143U
+#define CB_DIR 0x0145U
+#define CB_INSERTSTRING 0x014AU
+#define CB_FINDSTRING 0x014CU
+#define CB_SELECTSTRING 0x014DU
+#define CB_FINDSTRINGEXACT 0x0158U
+#define CB_FIRST 0x0140U
+#define CB_LAST 0x015FU
+/* A list's styles: drawn by its owner, which keeps its items' data and not texts unless asked. */
+#define LIST_OWNER_DRAWN 0x0030U
+#define LBS_HASSTRINGS 0x0040U
+#define CBS_HASSTRINGS 0x0200U
+
+/*
+ * Whether a list keeps its items' texts: one its owner draws keeps their
+ * data instead, and its lParam is no address, unless it asks for strings,
+ * as the Win16 host decides it for 16-bit code (msg16.c).
+ */
+static bool keeps_strings(uint32_t hwnd, uint32_t message)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    bool combo = message >= CB_FIRST && message <= CB_LAST;
+
+    return window != NULL && ((window->style & LIST_OWNER_DRAWN) == 0 ||
+                              (window->style & (combo ? CBS_HASSTRINGS : LBS_HASSTRINGS)) != 0);
+}
+
+/* A message whose lParam is a text for the receiver to read, NULL being none. */
+static bool reads_text(uint32_t hwnd, uint32_t message)
+{
+    switch (message) {
+    case WM_SETTEXT:
+    case WM_WININICHANGE:
+    case WM_DEVMODECHANGE:
+    case EM_REPLACESEL:
+    case LB_DIR:
+    case LB_ADDFILE:
+    case CB_DIR:
+        return true;
+    case LB_ADDSTRING:
+    case LB_INSERTSTRING:
+    case LB_SELECTSTRING:
+    case LB_FINDSTRING:
+    case LB_FINDSTRINGEXACT:
+    case CB_ADDSTRING:
+    case CB_INSERTSTRING:
+    case CB_SELECTSTRING:
+    case CB_FINDSTRING:
+    case CB_FINDSTRINGEXACT:
+        return keeps_strings(hwnd, message);
+    default:
+        return false;
+    }
+}
 
 /*
  * WM_COPYDATA between processes: the structure and the bytes it names are
@@ -422,15 +488,18 @@ static bool carry_copy_data(User32Send *send, uint32_t structure)
  * A send to another process carries a text its window procedure reads or
  * writes, the other address being no use there: WM_SETTEXT's and WM_GETTEXT's,
  * as Q63WIN's serve phase measured, and a list box's item asked with
- * LB_GETTEXT, as Q94XTRC read WinRAR's folder list from the probe's process,
- * up to the payload a call into the program places (PROVISIONAL: a longer
- * text is cut there, and any other message's lParam is passed as it is).
+ * LB_GETTEXT, as Q94XTRC read WinRAR's folder list from the probe's process;
+ * the texts a list or combo box keeps, as W1 saw LB_ADDSTRING reach another
+ * process's list box, an edit's EM_REPLACESEL, and the section a
+ * WM_WININICHANGE names (ADR-287). Up to the payload a call into the program
+ * places (PROVISIONAL: a longer text is cut there, and any other message's
+ * lParam is passed as it is).
  */
 static bool carry_in(User32Send *send)
 {
     uint32_t text = send->message.lParam;
 
-    if (send->message.message == WM_SETTEXT && text != 0) {
+    if (text != 0 && reads_text(send->message.hwnd, send->message.message)) {
         switch (
             process_user_string(send->text, sizeof(send->text), (const char *) (uintptr_t) text)) {
         case UserAccessOk:
@@ -448,7 +517,10 @@ static bool carry_in(User32Send *send)
         send->carry_size =
             send->message.wParam < sizeof(send->text) ? send->message.wParam : sizeof(send->text);
         send->message.wParam = send->carry_size;
-    } else if (send->message.message == LB_GETTEXT && text != 0) {
+    } else if ((send->message.message == LB_GETTEXT ||
+                (send->message.message == CB_GETLBTEXT &&
+                 keeps_strings(send->message.hwnd, CB_GETLBTEXT))) &&
+               text != 0) {
         send->carry = CarryTextOut;
         send->carry_size = sizeof(send->text);
     } else if (send->message.message == WM_COPYDATA && text != 0) {

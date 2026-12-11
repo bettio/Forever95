@@ -17905,6 +17905,39 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # ADR-287: texts sent to another process's list box, combo box and
+    # multi-line edit, and a broadcast WM_WININICHANGE's section, reach it as
+    # texts; an owner-drawn list keeps its data; CB_GETLBTEXT comes back.
+    forever95_build_pe_fixture(
+        NAME app_carry_strings
+        SOURCE app_carry_strings.c
+        DEF kernel32_carry_strings.def
+        LIBRARIES user32_carry_strings.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE carry_strings_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.carry_strings
+        ALSO_CPU 486
+        APP "${carry_strings_fixture}"
+        LABELS "gui;process"
+        EXPECT
+            "TEST_BEGIN: gui.carry_strings"
+            "CHECK: carry_list PASS"
+            "CHECK: carry_data PASS"
+            "CHECK: carry_combo PASS"
+            "CHECK: carry_edit PASS"
+            "CHECK: carry_section PASS"
+            "CHECK: carry_answers PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # The views library's own checks (ADR-219): a program compiled with
     # programs/views as SHELL.EXE is, filling a folder's list and the
     # desktop's, which reads them with COMCTL32's messages.
@@ -21502,10 +21535,9 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             # W1's message pair across widths and processes (Q101MS16, Q101MS32),
             # from C:\W16: W16MSG WinExecs MSG32.EXE and the two send each other
             # what Win16 packs or points with; each window's procedure prints what
-            # it got, handles as relations, in two interleaved streams. W1 also had
-            # LB_ADDSTRING work on the other process's list box; our kernel
-            # carries only WM_SETTEXT, WM_GETTEXT, LB_GETTEXT and WM_COPYDATA
-            # texts across processes, so that step waits (queued).
+            # it got, handles as relations, in two interleaved streams; and each
+            # adds an item to the other process's list box, as W1 measured
+            # (ADR-287).
             forever95_add_qemu_test(
                 NAME gui.w16_msg
                 SUITE gui.w16_run
@@ -21529,6 +21561,8 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "APP_STDOUT: W16MSG:gettext|text=TEXT32"
                     "APP_STDOUT: W16MSG:sent|what=WM_USER+1|answer=7777BBBB"
                     "APP_STDOUT: W16MSG:other_wndproc|thunk=1"
+                    "APP_STDOUT: W16MSG:sent|what=LB_ADDSTRING|answer=00000000"
+                    "APP_STDOUT: W16MSG:list16|count=1|item=item32"
                     "APP_STDOUT: W16MSG:got|msg=0111|wp=1234|lp_low_is_hwnd32=1|lp_high=0005"
                     "APP_STDOUT: W16MSG:got|msg=0019|wp_set=1|lp_low_is_hwnd32=1|lp_high=0003"
                     "APP_STDOUT: W16MSG:got|msg=0114|wp=0004|lp_low=004D|lp_high_is_hwnd32=1"
@@ -21549,6 +21583,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "APP_STDOUT: W16MSG32:got|msg=00000401|wp=0000ABCD|lp=12345678"
                     "APP_STDOUT: W16MSG32:sent|WM_COMMAND=00000000|WM_CTLCOLORBTN=00000000|WM_HSCROLL=00000000|WM_MENUSELECT=00000000|WM_ACTIVATE=00000000"
                     "APP_STDOUT: W16MSG32:sent_text|WM_SETTEXT=00000001|WM_GETTEXT=00000006|text=TEXT16|WM_USER+1=5555AAAA|other_wndproc_thunk=1"
+                    "APP_STDOUT: W16MSG32:list|LB_ADDSTRING=00000000|count=00000001|item=item16"
                     "CHECK: w16_started PASS"
                     "CHECK: w16_ended PASS"
                     "CHECK: w16_code PASS"

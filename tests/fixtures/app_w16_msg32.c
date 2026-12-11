@@ -55,6 +55,7 @@ __declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName,
                                                   const char *lpWindowName);
 __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
                                                  long lParam);
+__declspec(dllimport) void *__stdcall GetDlgItem(void *hDlg, int nIDDlgItem);
 __declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg,
                                                   unsigned int wParam, long lParam);
 __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg,
@@ -70,6 +71,11 @@ __declspec(dllimport) long __stdcall GetWindowLongA(void *hWnd, int nIndex);
 
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define WS_VISIBLE 0x10000000UL
+#define WS_CHILD 0x40000000UL
+#define WS_BORDER 0x00800000UL
+#define LB_ADDSTRING 0x0180U
+#define LB_GETTEXT 0x0189U
+#define LB_GETCOUNT 0x018BU
 #define WM_DESTROY 0x0002U
 #define WM_ACTIVATE 0x0006U
 #define WM_SETTEXT 0x000CU
@@ -92,6 +98,7 @@ static unsigned int msg_end;
 static unsigned int msg_done;
 static void *hwnd16;
 static void *hwnd32;
+static void *list32;
 static int logging;
 static char line[160];
 static unsigned long at;
@@ -166,6 +173,16 @@ static long __stdcall proc32(void *hwnd, unsigned int msg, unsigned int wp, long
             put(text);
             put_hex("WM_USER+1", (unsigned long) SendMessageA(hwnd16, WM_USER + 1, 0x1234ABCD, 0x12345678));
             put_flag("other_wndproc_thunk", GetWindowLongA(hwnd16, GWL_WNDPROC) != 0);
+            finish();
+            /* The 16-bit side's item is in this process's list by now; this side's goes to it. */
+            start("list");
+            put_hex("LB_ADDSTRING",
+                    (unsigned long) SendMessageA(GetDlgItem(hwnd16, 1), LB_ADDSTRING, 0, (long) "item32"));
+            app_fill(text, 0, sizeof(text));
+            put_hex("count", (unsigned long) SendMessageA(list32, LB_GETCOUNT, 0, 0));
+            SendMessageA(list32, LB_GETTEXT, 0, (long) text);
+            put("|item=");
+            put(text);
             finish();
             ReleaseDC(hwnd32, dc);
             SendMessageA(hwnd16, msg_end, 0, 0);
@@ -262,11 +279,13 @@ void mainCRTStartup(void)
     RegisterClassA(&wc);
     hwnd32 = CreateWindowExA(0, "W16MSG32", "W16 32", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 340, 20, 280,
                              200, 0, 0, wc.hInstance, 0);
+    list32 = CreateWindowExA(0, "LISTBOX", "", WS_CHILD | WS_VISIBLE | WS_BORDER, 10, 10, 120, 80, hwnd32,
+                             (void *) 1, wc.hInstance, 0);
     start("start");
     put_flag("found_hwnd16", hwnd16 != 0 && ((unsigned long) hwnd16 & 0xFFFFUL) == low);
     put_flag("window", hwnd32 != 0);
     finish();
-    PostMessageA(hwnd16, msg_ready, 0, (long) hwnd32);
+    PostMessageA(hwnd16, msg_ready, (unsigned int) list32, (long) hwnd32);
     while (GetMessageA(&m, 0, 0, 0) > 0) {
         DispatchMessageA(&m);
     }
