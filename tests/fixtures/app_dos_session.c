@@ -20,9 +20,10 @@
  *   run COMMAND      COMMAND started with the console as its handles
  *   wait TEXT        until a row of the console holds TEXT (20 s at most)
  *   pause MS         a pause
- *   rows FIRST LAST  the rows printed, their ends trimmed, other bytes as \xHH
+ *   rows FIRST LAST  the rows printed, their ends trimmed, other bytes as \xHH,
+ *                    four or more of one such byte as \xHH*COUNT
  *   end CODE         until the program ends (20 s at most), with CODE
- *   file PATH        the file's bytes printed
+ *   file PATH        the file's size, then its lines' bytes, a line each
  *   name PATH        the file's long and short names, as a search finds them
  *
  * Keys are written before the program they are for starts: a DOS program
@@ -423,6 +424,12 @@ static int wait_for(const char *wanted)
     return 0;
 }
 
+/* Whether put_byte writes @p byte as an escape. */
+static int escaped(unsigned char byte)
+{
+    return byte < 0x20 || byte > 0x7E || byte == '\\';
+}
+
 static void show_rows(int first, int last)
 {
     int rows = read_screen();
@@ -440,8 +447,22 @@ static void show_rows(int first, int last)
         }
         put_number(out, &length, (unsigned long) row);
         put(out, &length, "|");
-        for (int column = 0; column < end; column++) {
-            put_byte(out, &length, (unsigned char) screen[row * COLUMNS + column].Char.AsciiChar);
+        for (int column = 0; column < end;) {
+            unsigned char byte = (unsigned char) screen[row * COLUMNS + column].Char.AsciiChar;
+            int run = 1;
+
+            while (column + run < end &&
+                   (unsigned char) screen[row * COLUMNS + column + run].Char.AsciiChar == byte) {
+                run++;
+            }
+            put_byte(out, &length, byte);
+            if (escaped(byte) && run >= 4) {
+                put(out, &length, "*");
+                put_number(out, &length, (unsigned long) run);
+                column += run;
+            } else {
+                column++;
+            }
         }
         say(out);
     }
@@ -481,11 +502,18 @@ static void show_file(const char *path)
     CloseHandle(file);
     put(out, &length, "|size=");
     put_number(out, &length, got);
-    put(out, &length, "|");
-    for (unsigned long at = 0; at < got && length + 5 < sizeof(out); at++) {
-        put_byte(out, &length, (unsigned char) text[at]);
-    }
     say(out);
+    length = 0;
+    for (unsigned long at = 0; at < got; at++) {
+        if (length == 0) {
+            put(out, &length, "SESSION:text|");
+        }
+        put_byte(out, &length, (unsigned char) text[at]);
+        if (text[at] == '\n' || at + 1 == got) {
+            say(out);
+            length = 0;
+        }
+    }
 }
 
 static void show_name(const char *path)

@@ -1,0 +1,20 @@
+buffer 24
+echo D1RUN key EDIT
+type Hello from EDIT
+key enter
+type Second line
+key alt+f
+type s
+key alt+f
+type a
+type c:\edit2.txt
+key enter
+key alt+f
+type x
+run C:\WINDOWS\COMMAND\EDIT.COM C:\EDIT1.TXT
+end 0
+rows 0 23
+file C:\EDIT1.TXT
+file C:\edit2.txt
+name C:\EDIT1.TXT
+name C:\edit2.txt

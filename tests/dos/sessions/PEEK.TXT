@@ -1,0 +1,4 @@
+type abc
+run C:\DOS\PEEK.EXE /O:C:\PEEK.TXT
+end 0
+file C:\PEEK.TXT

@@ -57,6 +57,8 @@
 #define RAW_POLL 10U
 /* The records the console held before the program started, kept to type them in. */
 #define TYPED_AHEAD 128U
+#define TYPED_AHEAD_LATEST 1000U
+#define TYPED_AHEAD_INTERVAL 55U
 #define STDERR_HANDLE 2U
 /* GetFileSize's answer for a handle with no size. */
 #define INVALID_FILE_SIZE 0xFFFFFFFFUL
@@ -134,7 +136,15 @@ static DosHost host;
  * a time as the BIOS's buffer has room, as Windows 95 gave D1RDK the records
  * written before its start and none written after. The typing starts when the
  * program first asks the BIOS for a key, so that hooks it sets up first see
- * every byte (PROVISIONAL: D1RDK read two such keys but hooked no INT 9).
+ * every byte (PROVISIONAL: D1RDK read two such keys but hooked no INT 9), or
+ * a second after its start at the latest: Windows 95's EDIT watches the
+ * BIOS's buffer itself and asks for a key only once one is there (D1SPY:
+ * 57 calls of 11h in its session), so it would never ask. Keys come as fast
+ * as the buffer takes them, but a chord comes as a typist plays it: a tick
+ * after a Shift, Ctrl or Alt goes down or up, and a tick before one goes up.
+ * Given back to back, EDIT missed Alt+F, while D1CHR's twin reads with 06h
+ * and 0Bh, which do not wait, the key after the one it just took
+ * (PROVISIONAL: Windows 95's pace is unmeasured).
  */
 static HANDLE keyboard_input = INVALID_HANDLE_VALUE;
 static BOOL keys_raw;
@@ -143,6 +153,9 @@ static DWORD raw_polled;
 static INPUT_RECORD typed[TYPED_AHEAD];
 static DWORD typed_count;
 static DWORD typed_next;
+static DWORD typing_by;
+static DWORD typed_at;
+static BOOL typed_modifier;
 /* dos_os's table, with DOSHOST's own calls answered before DOS's. */
 static DosOs host_os;
 static char tail[COMMAND_TAIL_MAX + 1];
@@ -486,11 +499,20 @@ static void keys_take(BOOL take)
         return;
     }
     keys_raw = raw_call(SYSCALL_CONSOLE_RAW, (unsigned long) keyboard_input, 1) != 0;
+    typing_by = GetTickCount() + TYPED_AHEAD_LATEST;
     if (GetNumberOfConsoleInputEvents(keyboard_input, &waiting) && waiting != 0 &&
         !ReadConsoleInputA(keyboard_input, typed, waiting < TYPED_AHEAD ? waiting : TYPED_AHEAD,
                            &typed_count)) {
         typed_count = 0;
     }
+}
+
+/* Whether a record is a Shift's, a Ctrl's or an Alt's. */
+static BOOL is_modifier(const INPUT_RECORD *record)
+{
+    WORD key = record->Event.KeyEvent.wVirtualKeyCode;
+
+    return record->EventType == KEY_EVENT && (key == VK_SHIFT || key == VK_CONTROL || key == VK_MENU);
 }
 
 /* A record's key into the keyboard: a press or release, or Pause and Ctrl+Break whole. */
@@ -527,8 +549,21 @@ static void clock_keys(void *context, uint32_t now)
             give_key(&got[at]);
         }
     }
+    if (!typing && typed_next < typed_count && (int32_t) (now - typing_by) >= 0) {
+        typing = TRUE;
+    }
     if (typing && typed_next < typed_count && machine_keys_ready(&host.machine, &vm)) {
-        give_key(&typed[typed_next++]);
+        const INPUT_RECORD *next = &typed[typed_next];
+        BOOL modifier = is_modifier(next);
+
+        if ((typed_modifier || (modifier && !next->Event.KeyEvent.bKeyDown)) &&
+            now - typed_at < TYPED_AHEAD_INTERVAL) {
+            return;
+        }
+        typed_at = now;
+        typed_modifier = modifier;
+        typed_next++;
+        give_key(next);
     }
 }
 

@@ -1,0 +1,33 @@
+=SESSION:end|code=0
+=SESSION:row|00|D1RUN key EDIT
+=SESSION:row|01|
+=SESSION:row|02|
+=SESSION:row|03|
+=SESSION:row|04|
+=SESSION:row|05|
+=SESSION:row|06|
+=SESSION:row|07|
+=SESSION:row|08|
+=SESSION:row|09|
+=SESSION:row|10|
+=SESSION:row|11|
+=SESSION:row|12|
+=SESSION:row|13|
+=SESSION:row|14|
+=SESSION:row|15|
+=SESSION:row|16|
+=SESSION:row|17|
+=SESSION:row|18|
+=SESSION:row|19|
+=SESSION:row|20|
+=SESSION:row|21|
+=SESSION:row|22|
+=SESSION:row|23|
+=SESSION:file|C:\EDIT1.TXT|size=30
+=SESSION:text|Hello from EDIT\x0D\x0A
+=SESSION:text|Second line\x0D\x0A
+=SESSION:file|C:\edit2.txt|size=30
+=SESSION:text|Hello from EDIT\x0D\x0A
+=SESSION:text|Second line\x0D\x0A
+=SESSION:name|C:\EDIT1.TXT|long=EDIT1.TXT|short=
+=SESSION:name|C:\edit2.txt|long=edit2.txt|short=EDIT2.TXT

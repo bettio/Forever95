@@ -1,0 +1,6 @@
+=SESSION:end|code=0
+=SESSION:file|C:\PEEK.TXT|size=74
+=SESSION:text|PEEK:key|ax=1E61\x0D\x0A
+=SESSION:text|PEEK:key|ax=3062\x0D\x0A
+=SESSION:text|PEEK:key|ax=2E63\x0D\x0A
+=SESSION:text|PEEK:END|verdict=0\x0D\x0A
