@@ -325,6 +325,7 @@
 #define K32_DOS_SCREEN_PARENT_SUITE "k32.dos_screen_parent"
 #define K32_CONSOLE_RAW_SUITE "k32.console_raw"
 #define K32_DOS_KEYS_SUITE "k32.dos_keys"
+#define K32_DOS_CHARS_SUITE "k32.dos_chars"
 #define K32_DOS_FILES_SUITE "k32.dos_files"
 #define K32_DOS_DIRS_SUITE "k32.dos_dirs"
 #define K32_FOREIGN_NO_HOST_SUITE "k32.foreign_no_host"
@@ -4372,6 +4373,16 @@ static void run_dos_keys_suite(const SuiteContext *context)
 {
     static const AppCheck checks[] = {
         {"dos_keys_ran", APP_DOS_KEYS_RAN},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+}
+
+/* ADR-310: DOS's character input, its echoes and its lines, with keys typed ahead. */
+static void run_dos_chars_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_chars_ran", APP_DOS_CHARS_RAN},
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
@@ -12392,6 +12403,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_console_raw_suite(context);
     } else if (strcmp(name, K32_DOS_KEYS_SUITE) == 0) {
         run_dos_keys_suite(context);
+    } else if (strcmp(name, K32_DOS_CHARS_SUITE) == 0) {
+        run_dos_chars_suite(context);
     } else if (strcmp(name, K32_DOS_FILES_SUITE) == 0) {
         run_dos_files_suite(context);
     } else if (strcmp(name, K32_DOS_DIRS_SUITE) == 0) {

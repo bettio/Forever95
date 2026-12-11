@@ -171,6 +171,11 @@ static void release(Dos *dos, uint8_t entry)
     }
 }
 
+bool dos_handle_is_con(Vm *vm, const Dos *dos, uint16_t handle)
+{
+    return entry_of(vm, dos, handle) == DOS_FILE_CON;
+}
+
 bool dos_close_handle(Vm *vm, Dos *dos, uint16_t handle)
 {
     uint8_t entry = entry_of(vm, dos, handle);

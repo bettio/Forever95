@@ -36,6 +36,7 @@
 #include "dos.h"
 #include "dos_memory.h"
 #include "dos_os.h"
+#include "chario.h"
 #include "keyboard.h"
 #include "machine.h"
 #include "screen.h"
@@ -58,6 +59,7 @@
 #define INVALID_FILE_SIZE 0xFFFFFFFFUL
 #define TAB_STOP 8U
 #define END_AFTER_DIVIDE 0x4C00U
+#define END_AFTER_BREAK 0x4C00U
 #define ORIGIN_KIND 0xFFUL
 #define ORIGIN_NONE 0UL
 #define ORIGIN_OWN 2UL
@@ -113,6 +115,7 @@ typedef struct
     Screen screen;
     stream_kind_t output_kind;
     stream_kind_t error_kind;
+    DosChars chars;
 } DosHost;
 
 /* Statics, so they start zeroed with no C runtime to zero them, and stay off the stack. */
@@ -161,6 +164,53 @@ static const char divide_words[] = "\r\nYour program caused a divide overflow er
 
 static void show_text(DosHost *own, const uint8_t *bytes, uint32_t count);
 
+/* Whether an INT 21h call asks for a key, which starts the typing in of the keys typed ahead. */
+static bool asks_for_key(uint8_t ah, const GuestRegs *regs, bool con)
+{
+    switch (ah) {
+    case 0x01:
+    case 0x07:
+    case 0x08:
+    case 0x0A:
+    case 0x0B:
+    case 0x0C:
+        return true;
+    case 0x06:
+        return (regs->edx & 0xFFU) == 0xFFU;
+    default:
+        return con;
+    }
+}
+
+/*
+ * DOS's character calls (ADR-310): answered, or waited for and made again,
+ * or, at ^C, INT 23h entered from the call, which it makes again on return.
+ */
+static bool dos_character_call(DosHost *own, Vm *guest, GuestRegs *regs)
+{
+    uint8_t ah = (uint8_t) ((regs->eax >> 8) & 0xFFU);
+    bool con = ah == 0x3F && dos_handle_is_con(guest, &dos, (uint16_t) regs->ebx);
+    uint32_t back = regs->cs == dos.stub_segment ? 1U : 2U;
+
+    if (asks_for_key(ah, regs, con)) {
+        typing = TRUE;
+    }
+    switch (chars_call(&own->chars, guest, &dos, regs, con)) {
+    case CharsWait:
+        machine_wait_key(&own->machine, guest, regs, back == 1U);
+        return true;
+    case CharsBreak:
+        regs->eip = (regs->eip - back) & 0xFFFFU;
+        (void) machine_interrupt(guest, regs, 0x23);
+        return true;
+    case CharsAnswered:
+        return true;
+    case CharsNotOurs:
+    default:
+        return false;
+    }
+}
+
 static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs *regs,
                              cpu_next_t *next_out)
 {
@@ -169,6 +219,11 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
     bool answered;
 
     switch (vector) {
+    /* DOS's own ^C handler: the program ends (PROVISIONAL: the exit code was not measured). */
+    case 0x23:
+        regs->eax = (regs->eax & 0xFFFF0000U) | END_AFTER_BREAK;
+        *next_out = dos_int21(guest, regs);
+        return true;
     /* DOS's own handler met a divide error: the words, then the end with 0 (PROVISIONAL: D1 lost it). */
     case 0x00:
         show_text(own, (const uint8_t *) divide_words, sizeof(divide_words) - 1U);
@@ -176,7 +231,8 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
         *next_out = dos_int21(guest, regs);
         return true;
     case 0x21:
-        answered = dos_memory_call(guest, &own->memory, dos.psp, regs);
+        answered = dos_character_call(own, guest, regs) ||
+                   dos_memory_call(guest, &own->memory, dos.psp, regs);
         break;
     case 0x1A:
         dos_os.local_time(context, &now);
@@ -201,8 +257,9 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
             break;
         }
         break;
-    /* Ctrl+Break's INT 1Bh: DOS's handler marks nothing yet (PROVISIONAL: DOS's ^C, a later commit). */
+    /* Ctrl+Break's INT 1Bh: DOS's handler marks it for the next call that checks for ^C. */
     case 0x1B:
+        chars_ctrl_break(&own->chars);
         answered = true;
         break;
     default:
@@ -654,6 +711,7 @@ void mainCRTStartup(void)
         ExitProcess(EXIT_NO_MEGABYTE);
     }
     dos_start(&vm, &dos, &host_os, &host, loaded.psp);
+    chars_start(&host.chars);
     if (!bios_start(&vm)) {
         ExitProcess(EXIT_NO_MEGABYTE);
     }

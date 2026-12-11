@@ -266,6 +266,9 @@ bool dos_open_path(Vm *vm, Dos *dos, const char *path, uint8_t how, uint8_t mode
 /** @brief 3Eh for the host's own calls: false for a handle that names nothing. */
 bool dos_close_handle(Vm *vm, Dos *dos, uint16_t handle);
 
+/** @brief Whether DOS @p handle names CON, the console device */
+bool dos_handle_is_con(Vm *vm, const Dos *dos, uint16_t handle);
+
 /** @brief The last write's date and time of the file @p handle names, as 57h reads them. */
 bool dos_handle_time(Vm *vm, Dos *dos, uint16_t handle, uint16_t *date_out, uint16_t *time_out);
 

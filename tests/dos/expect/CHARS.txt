@@ -1,0 +1,15 @@
+=CHARS:01|ax=0161|at=0201|row=a|above=CHARS row B
+=CHARS:08|ax=0863|at=0201|row=a
+=CHARS:07|ax=0765|at=0201|row=a
+=CHARS:06|ax=0667|zf=0
+=CHARS:0b|ax=0BFF
+=CHARS:0a_edit|got=3|line=abd|at=0200|row=aabd|above=CHARS row B
+=CHARS:0a_escape|got=1|line=z|at=0300|row=z|above=xy\d
+=CHARS:0a_long|got=4|line=1234|at=0300|row=1234|above=xy\d
+=CHARS:3f_line|ax=0006|cf=0|bytes=6C696E650D0A|at=0400|row=|above=line
+=CHARS:08_f1|ax=0800|then=083B
+=CHARS:3f_ctrlz|ax=0000|cf=0|bytes=1A|at=0500|row=|above=^Z
+=CHARS:3f_after|ax=0000|cf=0|bytes=00|at=0500|row=|above=^Z
+=CHARS:0b_none|ax=0B00
+=CHARS:3300|dx=0000|on=0001
+=CHARS:END|verdict=0

@@ -457,6 +457,36 @@ static keyboard_call_t read_key(Vm *vm, GuestRegs *regs, bool take, bool enhance
     return KeyboardAnswered;
 }
 
+static bool dos_read(Vm *vm, uint16_t *code_out, bool take)
+{
+    uint16_t head = get16(vm, HEAD);
+
+    if (head == get16(vm, TAIL)) {
+        return false;
+    }
+    *code_out = old_code(get16(vm, head));
+    if (take) {
+        put16(vm, HEAD, after(vm, head));
+    }
+
+    return true;
+}
+
+bool keyboard_take(Vm *vm, uint16_t *code_out)
+{
+    return dos_read(vm, code_out, true);
+}
+
+bool keyboard_peek(Vm *vm, uint16_t *code_out)
+{
+    return dos_read(vm, code_out, false);
+}
+
+void keyboard_flush(Vm *vm)
+{
+    put16(vm, HEAD, get16(vm, TAIL));
+}
+
 keyboard_call_t keyboard_call(Vm *vm, GuestRegs *regs)
 {
     uint8_t ah = (uint8_t) ((regs->eax >> 8) & 0xFFU);

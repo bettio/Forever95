@@ -47,6 +47,13 @@ keyboard_call_t keyboard_call(Vm *vm, GuestRegs *regs);
 /** @brief Whether the buffer has room for a key */
 bool keyboard_room(Vm *vm);
 
+/** @brief DOS's read of a key, as INT 16h 00h gives it, if one is there; taken or only looked at */
+bool keyboard_take(Vm *vm, uint16_t *code_out);
+bool keyboard_peek(Vm *vm, uint16_t *code_out);
+
+/** @brief Every key in the buffer dropped */
+void keyboard_flush(Vm *vm);
+
 #ifdef __cplusplus
 }
 #endif

@@ -998,6 +998,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME D1VID SOURCES d1vid.c OUT_VARIABLE dos_d1vid_program)
     forever95_build_dos_fixture(NAME D1SCR SOURCES d1scr.c OUT_VARIABLE dos_d1scr_program)
     forever95_build_dos_fixture(NAME KEYS SOURCES keys.c OUT_VARIABLE dos_keys_program)
+    forever95_build_dos_fixture(NAME CHARS SOURCES chars.c OUT_VARIABLE dos_chars_program)
 endif()
 
 # The 16-bit Windows test programs (ADR-274), built from their sources by Open
@@ -22179,6 +22180,46 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "CHECK: volume_offered PASS"
                 "LOADED: C:\\DOS\\KEYS.EXE"
                 "CHECK: dos_keys_ran PASS"
+                "CHECK: space_destroyed PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
+        # ADR-310, D1CHR on Windows 95: DOS's character input with keys typed
+        # ahead, 01h to 0Ch, 0Ah's editing and 3Fh on CON, each answer with
+        # the cursor and the rows the echo left, CHARS.EXE having the console
+        # as its handles so that DOS echoes onto the screen.
+        file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_chars.txt"
+            CONTENT "dir DOS\nfile DOS\\CHARS.EXE ${dos_chars_program}\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+            @ONLY)
+        forever95_build_disk(
+            NAME dos_chars
+            MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_chars.txt"
+            FILES "${dos_chars_program}" "${FOREVER95_DOSHOST_PROGRAM}"
+            OUT_VARIABLE FOREVER95_DISK_DOS_CHARS)
+        forever95_build_pe_fixture(
+            NAME app_dos_chars
+            SOURCE app_dos_chars.c
+            DEF kernel32_dos_chars.def
+            PROFILE minimal
+            OUT_VARIABLE FOREVER95_APP_DOS_CHARS_FIXTURE)
+        forever95_add_qemu_test(
+            NAME k32.dos_chars
+            ALSO_CPU 486
+            APP "${FOREVER95_APP_DOS_CHARS_FIXTURE}"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_CHARS}"
+            LABELS "component;win32;process"
+            TIMEOUT 60
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/CHARS.txt"
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "LOADED: C:\\DOS\\CHARS.EXE"
+                "CHECK: dos_chars_ran PASS"
                 "CHECK: space_destroyed PASS"
                 "CHECK: volumes_released PASS"
                 "TEST_RESULT: PASS"

@@ -279,6 +279,11 @@ static bool enter_vector(Vm *vm, GuestRegs *regs, uint8_t vector)
     return true;
 }
 
+bool machine_interrupt(Vm *vm, GuestRegs *regs, uint8_t vector)
+{
+    return enter_vector(vm, regs, vector);
+}
+
 /*
  * A divide error goes through the vector table, IP at the instruction, as a
  * 386 in real mode takes it: to the program's handler, or to DOS's stub,

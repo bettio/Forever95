@@ -93,6 +93,14 @@ bool machine_key_break(Machine *machine);
 bool machine_keys_ready(Machine *machine, Vm *vm);
 
 /**
+ * @brief @p vector's handler entered as a 386 in real mode enters one: FLAGS, CS
+ *        and IP pushed, IF and TF cleared
+ *
+ * @return false when the frame could not be pushed
+ */
+bool machine_interrupt(Vm *vm, GuestRegs *regs, uint8_t vector);
+
+/**
  * @brief INT 16h found no key: the call is made again once the guest has waited
  *        for one, its IP back on the INT (2) or on its stub's HLT (1), and its
  *        interrupts on, as the BIOS's own wait has them, so the key's INT 9 runs

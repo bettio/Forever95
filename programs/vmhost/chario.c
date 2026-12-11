@@ -1,0 +1,390 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * As Windows 95's DOS answered D1CHR: 01h reads a key and echoes it, 07h and
+ * 08h read one without echo, 06h with DL=FFh takes one if one is there (ZF
+ * clear) or answers AL=00 with ZF set, 0Bh says whether one is there, 0Ch
+ * empties the buffer and then does AL's function. A key that is only a scan
+ * code (F1, an arrow) gives 00h, then its scan code at the next read. 01h,
+ * 08h, 0Ah and 3Fh check for ^C and Ctrl+Break; 06h and 07h do not.
+ *
+ * 0Ah reads a line into the caller's buffer, editing it as it comes: BS takes
+ * the last character back off the screen; Esc writes a backslash and starts
+ * the line again on the next row, at the column it started at; a key past
+ * the buffer's length less one is refused with a bell; Enter ends it with
+ * CR, echoed alone. 3Fh on CON reads such a line once, with CR LF after it,
+ * and hands it out as the program asks; a line that is ^Z gives nothing, and
+ * CON gives nothing at once from then on.
+ *
+ * Keys only a scan code make (the template keys among them) are passed over
+ * in a line (PROVISIONAL: D1 tried no template), and so is the second half
+ * of a key's two bytes. DOS reads the BIOS's buffer here itself, not through
+ * INT 16h, so a program's INT 16h hook does not see DOS's reads (PROVISIONAL).
+ */
+#include "chario.h"
+
+#include "keyboard.h"
+
+#define DATA 0x0040U
+#define CURSOR_COLUMN 0x50U
+#define OFFSET_MASK 0xFFFFU
+#define CARRY 0x0001U
+#define ZERO 0x0040U
+#define STDOUT 1U
+
+#define BEL 0x07U
+#define BS 0x08U
+#define TAB 0x09U
+#define LF 0x0AU
+#define CR 0x0DU
+#define CTRL_C 0x03U
+#define CTRL_Z 0x1AU
+#define ESC 0x1BU
+#define READ_ALL 0xFFU
+
+void chars_start(DosChars *chars)
+{
+    chars->scan_pending = false;
+    chars->line_active = false;
+    chars->line_length = 0;
+    chars->cooked_length = 0;
+    chars->cooked_taken = 0;
+    chars->con_end = false;
+    chars->flushed = false;
+    chars->break_on = false;
+    chars->break_pending = false;
+}
+
+void chars_ctrl_break(DosChars *chars)
+{
+    chars->break_pending = true;
+}
+
+static void set_al(GuestRegs *regs, uint8_t value)
+{
+    regs->eax = (regs->eax & 0xFFFFFF00U) | value;
+}
+
+static void set_flag(GuestRegs *regs, uint32_t flag, bool on)
+{
+    regs->eflags = on ? regs->eflags | flag : regs->eflags & ~flag;
+}
+
+static void echo(Dos *dos, const uint8_t *bytes, uint32_t count)
+{
+    uint32_t written = 0;
+
+    (void) dos->os->write(dos->os_context, STDOUT, bytes, count, &written);
+}
+
+static void echo_byte(Dos *dos, uint8_t byte)
+{
+    echo(dos, &byte, 1);
+}
+
+/* A control character in a line, as DOS shows it: ^ and its letter. */
+static void echo_control(Dos *dos, uint8_t byte)
+{
+    uint8_t shown[2] = {'^', (uint8_t) (byte + '@')};
+
+    echo(dos, shown, sizeof(shown));
+}
+
+/* The next byte keys give, if one is there: a key's character, or 00h then its scan code. */
+static bool next_byte(DosChars *chars, Vm *vm, bool take, uint8_t *byte_out)
+{
+    uint16_t code;
+
+    if (chars->scan_pending) {
+        *byte_out = chars->scan;
+        chars->scan_pending = chars->scan_pending && !take;
+        return true;
+    }
+    if (!(take ? keyboard_take(vm, &code) : keyboard_peek(vm, &code))) {
+        return false;
+    }
+    *byte_out = (uint8_t) (code & 0xFFU);
+    if (take && *byte_out == 0) {
+        chars->scan_pending = true;
+        chars->scan = (uint8_t) (code >> 8);
+    }
+
+    return true;
+}
+
+/* ^C as DOS meets it: echoed with its line ended, whatever was under way given up. */
+static chars_call_t broke(DosChars *chars, Dos *dos)
+{
+    static const uint8_t shown[] = {'^', 'C', CR, LF};
+
+    echo(dos, shown, sizeof(shown));
+    chars->line_active = false;
+    chars->scan_pending = false;
+    chars->flushed = false;
+
+    return CharsBreak;
+}
+
+/* A Ctrl+Break INT 1Bh marked, for a call that checks: the keys typed ahead go with it. */
+static bool break_marked(DosChars *chars, Vm *vm)
+{
+    if (!chars->break_pending) {
+        return false;
+    }
+    chars->break_pending = false;
+    keyboard_flush(vm);
+
+    return true;
+}
+
+/* 01h, 07h, 08h: a byte, waited for; 01h echoes it. */
+static chars_call_t read_byte(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs, uint8_t function)
+{
+    bool checks = function != 0x07;
+    bool second = chars->scan_pending;
+    uint8_t byte;
+
+    if (checks && break_marked(chars, vm)) {
+        return broke(chars, dos);
+    }
+    if (!next_byte(chars, vm, true, &byte)) {
+        return CharsWait;
+    }
+    if (checks && byte == CTRL_C && !second) {
+        return broke(chars, dos);
+    }
+    if (function == 0x01 && byte != 0 && !second) {
+        echo_byte(dos, byte);
+    }
+    set_al(regs, byte);
+
+    return CharsAnswered;
+}
+
+/* 06h: DL=FFh takes a key if one is there, anything else is written. */
+static chars_call_t direct(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs)
+{
+    uint8_t dl = (uint8_t) (regs->edx & 0xFFU);
+    uint8_t byte = 0;
+
+    if (dl != READ_ALL) {
+        echo_byte(dos, dl);
+        set_al(regs, dl);
+        return CharsAnswered;
+    }
+    if (next_byte(chars, vm, true, &byte)) {
+        set_al(regs, byte);
+        set_flag(regs, ZERO, false);
+    } else {
+        set_al(regs, 0);
+        set_flag(regs, ZERO, true);
+    }
+
+    return CharsAnswered;
+}
+
+/*
+ * The line under way, given the keys there are: true once Enter has ended it.
+ * @p limit is the most characters it holds; keys past it are refused.
+ */
+static bool edit_line(DosChars *chars, Vm *vm, Dos *dos, uint8_t limit, bool *broke_out)
+{
+    uint16_t code;
+
+    *broke_out = false;
+    if (!chars->line_active) {
+        uint8_t column = 0;
+
+        (void) cpu_read(vm, DATA, CURSOR_COLUMN, &column, 1);
+        chars->line_active = true;
+        chars->line_length = 0;
+        chars->line_column = column;
+        chars->scan_pending = false;
+    }
+    while (!(*broke_out = break_marked(chars, vm)) && keyboard_take(vm, &code)) {
+        uint8_t byte = (uint8_t) (code & 0xFFU);
+
+        if (byte == 0) {
+            continue;
+        }
+        switch (byte) {
+        case CTRL_C:
+            *broke_out = true;
+            return false;
+        case CR:
+            echo_byte(dos, CR);
+            chars->line_active = false;
+            return true;
+        case BS:
+            if (chars->line_length != 0) {
+                static const uint8_t back[] = {BS, ' ', BS};
+
+                chars->line_length--;
+                echo(dos, back, sizeof(back));
+            }
+            break;
+        case ESC: {
+            static const uint8_t restart[] = {'\\', CR, LF};
+
+            echo(dos, restart, sizeof(restart));
+            for (uint8_t column = 0; column < chars->line_column; column++) {
+                echo_byte(dos, ' ');
+            }
+            chars->line_length = 0;
+            break;
+        }
+        default:
+            if (chars->line_length >= limit) {
+                echo_byte(dos, BEL);
+            } else {
+                chars->line[chars->line_length++] = byte;
+                if (byte < ' ' && byte != TAB) {
+                    echo_control(dos, byte);
+                } else {
+                    echo_byte(dos, byte);
+                }
+            }
+            break;
+        }
+    }
+
+    return false;
+}
+
+/* 0Ah: a line into DS:DX, its length at +1 and its characters from +2, CR after them. */
+static chars_call_t buffered(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs)
+{
+    uint16_t at = (uint16_t) (regs->edx & OFFSET_MASK);
+    uint8_t size = 0;
+    bool interrupted;
+
+    if (!cpu_read(vm, regs->ds, at, &size, 1) || size == 0) {
+        return CharsAnswered;
+    }
+    if (!edit_line(chars, vm, dos, (uint8_t) (size - 1U), &interrupted)) {
+        return interrupted ? broke(chars, dos) : CharsWait;
+    }
+
+    uint8_t length = chars->line_length;
+    uint8_t cr = CR;
+
+    (void) cpu_write(vm, regs->ds, (uint16_t) (at + 1U), &length, 1);
+    (void) cpu_write(vm, regs->ds, (uint16_t) (at + 2U), chars->line, length);
+    (void) cpu_write(vm, regs->ds, (uint16_t) (at + 2U + length), &cr, 1);
+
+    return CharsAnswered;
+}
+
+/* 3Fh on CON: CX bytes of the line, read whole first; nothing at all once CON has ended. */
+static chars_call_t read_con(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs)
+{
+    uint16_t want = (uint16_t) (regs->ecx & OFFSET_MASK);
+    uint16_t at = (uint16_t) (regs->edx & OFFSET_MASK);
+    bool interrupted;
+
+    if (!chars->con_end && chars->cooked_taken >= chars->cooked_length) {
+        static const uint8_t line_end[] = {CR, LF};
+
+        if (!edit_line(chars, vm, dos, CHARS_LINE - 1U, &interrupted)) {
+            return interrupted ? broke(chars, dos) : CharsWait;
+        }
+        echo_byte(dos, LF);
+        chars->cooked_taken = 0;
+        chars->cooked_length = chars->line_length;
+        for (uint8_t i = 0; i < chars->line_length; i++) {
+            chars->cooked[i] = chars->line[i];
+        }
+        /* A line that starts with ^Z is the end: its ^Z goes to the caller, counted as nothing. */
+        if (chars->line_length != 0 && chars->line[0] == CTRL_Z) {
+            uint8_t ctrl_z = CTRL_Z;
+
+            if (want != 0) {
+                (void) cpu_write(vm, regs->ds, at, &ctrl_z, 1);
+            }
+            chars->con_end = true;
+            chars->cooked_length = 0;
+            regs->eax = (regs->eax & 0xFFFF0000U);
+            set_flag(regs, CARRY, false);
+            return CharsAnswered;
+        }
+        chars->cooked[chars->cooked_length++] = line_end[0];
+        chars->cooked[chars->cooked_length++] = line_end[1];
+    }
+
+    uint16_t left = (uint16_t) (chars->cooked_length - chars->cooked_taken);
+    uint16_t given = chars->con_end ? 0 : (want < left ? want : left);
+
+    (void) cpu_write(vm, regs->ds, at, &chars->cooked[chars->cooked_taken], given);
+    chars->cooked_taken = (uint16_t) (chars->cooked_taken + given);
+    regs->eax = (regs->eax & 0xFFFF0000U) | given;
+    set_flag(regs, CARRY, false);
+
+    return CharsAnswered;
+}
+
+static chars_call_t function_of(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs,
+                                uint8_t function)
+{
+    switch (function) {
+    case 0x01:
+    case 0x07:
+    case 0x08:
+        return read_byte(chars, vm, dos, regs, function);
+    case 0x06:
+        return direct(chars, vm, dos, regs);
+    case 0x0A:
+        return buffered(chars, vm, dos, regs);
+    default:
+        return CharsAnswered;
+    }
+}
+
+chars_call_t chars_call(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs, bool con)
+{
+    uint8_t ah = (uint8_t) ((regs->eax >> 8) & 0xFFU);
+    uint8_t al = (uint8_t) (regs->eax & 0xFFU);
+    uint8_t byte;
+    chars_call_t answer;
+
+    switch (ah) {
+    case 0x01:
+    case 0x06:
+    case 0x07:
+    case 0x08:
+    case 0x0A:
+        return function_of(chars, vm, dos, regs, ah);
+    case 0x0B:
+        if (break_marked(chars, vm)) {
+            return broke(chars, dos);
+        }
+        set_al(regs, next_byte(chars, vm, false, &byte) ? 0xFFU : 0x00U);
+        return CharsAnswered;
+    case 0x0C:
+        if (!chars->flushed) {
+            keyboard_flush(vm);
+            chars->scan_pending = false;
+            chars->flushed = true;
+        }
+        answer = function_of(chars, vm, dos, regs, al);
+        chars->flushed = answer == CharsWait;
+        return answer;
+    case 0x33:
+        if (al == 0x00) {
+            regs->edx = (regs->edx & 0xFFFFFF00U) | (chars->break_on ? 1U : 0U);
+            return CharsAnswered;
+        }
+        if (al == 0x01) {
+            chars->break_on = (regs->edx & 0xFFU) != 0;
+            return CharsAnswered;
+        }
+        return CharsNotOurs;
+    case 0x3F:
+        return con ? read_con(chars, vm, dos, regs) : CharsNotOurs;
+    default:
+        return CharsNotOurs;
+    }
+}
