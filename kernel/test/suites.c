@@ -336,6 +336,7 @@
 #define FS_UNMOUNTED_SUITE "fs.unmounted"
 #define FS_REMOUNT_SUITE "fs.remount"
 #define FS_PROFILE_SUITE "fs.profile"
+#define K32_PROFILE_BLANK_SUITE "k32.profile_blank"
 #define FS_PROFILE_KILLED_SUITE "fs.profile_killed"
 #define FS_FILES_SUITE "fs.files"
 #define FS_OPENS_SUITE "fs.opens"
@@ -4606,6 +4607,19 @@ static void run_fs_profile_suite(const SuiteContext *context)
 
     run_volume_checks_as(context, profile_checks,
                          sizeof(profile_checks) / sizeof(profile_checks[0]), 2, false, true);
+}
+
+/* ADR-286: a section written into a file of blank lines only goes first. */
+static void run_profile_blank_suite(const SuiteContext *context)
+{
+    static const AppCheck blank_checks[] = {
+        {"profile_blank_first", APP_PROFILE_BLANK_FIRST},
+        {"profile_blank_read", APP_PROFILE_BLANK_READ},
+        {"profile_blank_other", APP_PROFILE_BLANK_OTHER},
+    };
+
+    run_volume_checks(context, blank_checks, sizeof(blank_checks) / sizeof(blank_checks[0]), 2,
+                      false);
 }
 
 /*
@@ -12285,6 +12299,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_fs_unmounted_suite(context);
     } else if (strcmp(name, FS_REMOUNT_SUITE) == 0) {
         run_fs_remount_suite(context);
+    } else if (strcmp(name, K32_PROFILE_BLANK_SUITE) == 0) {
+        run_profile_blank_suite(context);
     } else if (strcmp(name, FS_PROFILE_SUITE) == 0) {
         run_fs_profile_suite(context);
     } else if (strcmp(name, FS_PROFILE_KILLED_SUITE) == 0) {

@@ -322,6 +322,18 @@ static void test_writes(void)
     host_expect("a second section", profile_text_set(&text, "b", "k", "v"));
     EXPECT_TEXT("71:310-315", "[a]\r\nk=v\r\n\r\n[b]\r\nk=v\r\n");
 
+    /* W1: Acrobat's ACROREAD.INI, a CR LF that [OEM]'s three keys made 152 bytes. */
+    LOAD("\r\n");
+    host_expect("into a text of blank lines only", profile_text_set(&text, "OEM", "k1", "v1") &&
+                                                       profile_text_set(&text, "OEM", "k2", "v2"));
+    EXPECT_TEXT("the section first, its blank line after it", "[OEM]\r\nk1=v1\r\nk2=v2\r\n\r\n");
+    LOAD("\r\n\n\r\n");
+    host_expect("more blank lines", profile_text_set(&text, "a", "k", "v"));
+    EXPECT_TEXT("all kept after it", "[a]\r\nk=v\r\n\r\n\n\r\n");
+    LOAD("; note\r\n");
+    host_expect("a comment is not blank", profile_text_set(&text, "a", "k", "v"));
+    EXPECT_TEXT("so the section goes after it", "; note\r\n\r\n[a]\r\nk=v\r\n");
+
     LOAD("k0=v0\r\n[a]\r\nk1=v1\r\n");
     host_expect("a key before the section", profile_text_set(&text, "a", "k2", "v2"));
     host_expect("the section \"\"", profile_text_set(&text, "", "k0", "new"));

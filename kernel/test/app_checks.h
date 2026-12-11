@@ -2551,6 +2551,11 @@
 #define APP_FS_PROFILE_CUT 0x0080
 #define APP_FS_PROFILE_BY_TIME 0x0100
 
+/* k32.profile_blank: a section into a file of blank lines goes first (W1's ACROREAD.INI). */
+#define APP_PROFILE_BLANK_FIRST 0x0001
+#define APP_PROFILE_BLANK_READ 0x0002
+#define APP_PROFILE_BLANK_OTHER 0x0004
+
 /* fs.profile_killed, one bit per check the killed holder's program makes (ADR-191). */
 #define APP_PROFILE_KILLED_HELD 0x0001
 #define APP_PROFILE_KILLED_AFTER 0x0002

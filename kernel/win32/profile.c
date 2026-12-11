@@ -217,6 +217,18 @@ static bool find_key(const ProfileText *text, const ProfileLine *header, const c
  * Replace @p remove bytes at @p at by @p count others, @p insert's or left
  * for the caller to fill when it is NULL.
  */
+/* A text that is nothing but line ends: blank lines, and at least one. */
+static bool only_blank_lines(const ProfileText *text)
+{
+    for (uint32_t at = 0; at < text->length; at++) {
+        if (text->bytes[at] != '\r' && text->bytes[at] != '\n') {
+            return false;
+        }
+    }
+
+    return text->length != 0;
+}
+
 static bool splice(ProfileText *text, uint32_t at, uint32_t remove, const uint8_t *insert,
                    uint32_t count)
 {
@@ -613,11 +625,18 @@ bool profile_text_set(ProfileText *text, const char *section, const char *key, c
         return true;
     }
 
+    /*
+     * A new section goes after the text, a blank line between them; into a
+     * text of blank lines only it goes first, the blank lines kept after it
+     * (W1: Acrobat Reader 3.01's ACROREAD.INI, a CR LF made 152 bytes with
+     * [OEM]'s three keys).
+     */
     uint32_t section_start = leading_blanks(section);
     uint32_t name_length = written_length(section + section_start);
-    uint32_t lead = text->length != 0 ? 2U : 0U;
+    bool blank_only = only_blank_lines(text);
+    uint32_t lead = text->length != 0 && !blank_only ? 2U : 0U;
     uint32_t count = lead + 1 + name_length + 3 + key_length + 1 + value_length + 2;
-    uint32_t at = text->length;
+    uint32_t at = blank_only ? 0 : text->length;
 
     if (!splice(text, at, 0, NULL, count)) {
         return false;

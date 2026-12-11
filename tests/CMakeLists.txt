@@ -22256,6 +22256,36 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             "USER_EXCEPTION:"
             "PANIC:")
 
+    # ADR-286: a section written into a file of blank lines only goes first,
+    # the blank lines kept after it, as Windows 95 wrote Acrobat's
+    # ACROREAD.INI (W1); any other file still gets it after a blank line.
+    forever95_build_pe_fixture(
+        NAME app_profile_blank
+        SOURCE app_profile_blank.c
+        DEF kernel32_profile_blank.def
+        PROFILE minimal
+        OUT_VARIABLE profile_blank_fixture)
+
+    forever95_add_qemu_test(
+        NAME k32.profile_blank
+        APP "${profile_blank_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_MOUNT}"
+        LABELS "component;win32"
+        EXPECT
+            "CHECK: volume_offered PASS"
+            "CHECK: profile_blank_first PASS"
+            "CHECK: profile_blank_read PASS"
+            "CHECK: profile_blank_other PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
     # A profile call's thread ended while the toy server holds its read: the
     # calls' lock goes with it, and the server is told the close (ADR-191).
     forever95_build_pe_fixture(
