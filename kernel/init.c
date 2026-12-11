@@ -290,6 +290,7 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
     idt_set_user_fault_handler(process_fault);
 #ifdef CONFIG_VM86
     idt_set_v86_fault_handler(vm86_fault);
+    idt_set_v86_return_handler(vm86_return);
 #endif
     idt_set_user_return_handler(process_return_to_user);
     pic_init();

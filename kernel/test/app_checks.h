@@ -192,6 +192,18 @@
 #define APP_V86F_CLI_SPIN 0x0020
 #define APP_V86F_GIVEN 0x0040
 
+/* vm86.stopped (ADR-303): a run with a deadline, and the interrupt window. */
+#define APP_V86S_DEADLINE 0x0001
+#define APP_V86S_PAST 0x0002
+#define APP_V86S_STI 0x0004
+#define APP_V86S_POPF 0x0008
+#define APP_V86S_IRET 0x0010
+#define APP_V86S_STI_CLI 0x0020
+#define APP_V86S_ON 0x0040
+#define APP_V86S_HIDDEN 0x0080
+#define APP_V86S_NESTED 0x0100
+#define APP_V86S_UNTIMED 0x0200
+
 /* k32.seh_unwind, one bit per check the unwind program makes (ADR-247). */
 #define APP_SEHU_ORDER 0x0001
 #define APP_SEHU_RECORD 0x0002

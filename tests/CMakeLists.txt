@@ -22367,6 +22367,43 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    # ADR-303: a run with a deadline, which the DOS host's timer needs, and
+    # the interrupt window that ends a run when the guest turns its
+    # interrupts on: one instruction after an STI, at once after a POPF or an
+    # IRET, never between STI and a CLI after it; NT kept as the guest set it.
+    forever95_build_pe_fixture(
+        NAME app_vm86_stopped
+        SOURCE app_vm86_stopped.c
+        DEF kernel32_vm86_stopped.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_VM86_STOPPED_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME vm86.stopped
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_VM86_STOPPED_FIXTURE}"
+        LABELS "win32;thread"
+        EXPECT
+            "APP: entered"
+            "CHECK: deadline PASS"
+            "CHECK: past PASS"
+            "CHECK: sti PASS"
+            "CHECK: popf PASS"
+            "CHECK: iret PASS"
+            "CHECK: sti_cli PASS"
+            "CHECK: on PASS"
+            "CHECK: hidden PASS"
+            "CHECK: nested PASS"
+            "CHECK: untimed PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: timer_kernel_ticks PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "USER_EXCEPTION:"
+            "APP: fault"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     # ADR-269: no DOSHOST.EXE anywhere, so a DOS program answers 193 as before.
     forever95_add_qemu_test(
         NAME k32.foreign_no_host

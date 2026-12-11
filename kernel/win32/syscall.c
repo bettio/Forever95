@@ -283,7 +283,13 @@ static void serve_private(TrapFrame *frame, uint32_t id)
 
     case SYSCALL_VM86_RUN:
         thread_current()->serving = frame;
-        frame->eax = vm86_run_serve(frame->ecx);
+        frame->eax = vm86_run_serve(frame->ecx, false, 0);
+        thread_current()->serving = NULL;
+        return;
+
+    case SYSCALL_VM86_RUN_TIMED:
+        thread_current()->serving = frame;
+        frame->eax = vm86_run_serve(frame->ecx, true, frame->edx);
         thread_current()->serving = NULL;
         return;
 #endif

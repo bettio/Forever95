@@ -144,6 +144,7 @@ static idt_syscall_handler_t syscall_handler;
 static idt_user_fault_handler_t user_fault_handler;
 #ifdef CONFIG_VM86
 static idt_user_fault_handler_t v86_fault_handler;
+static idt_user_return_handler_t v86_return_handler;
 #endif
 static idt_user_return_handler_t user_return_handler;
 
@@ -269,6 +270,11 @@ void trap_dispatch(TrapFrame *frame)
     if (user_return_handler != NULL && trap_frame_from_user(frame)) {
         user_return_handler(frame);
     }
+#ifdef CONFIG_VM86
+    if (v86_return_handler != NULL && trap_frame_from_v86(frame)) {
+        v86_return_handler(frame);
+    }
+#endif
 }
 
 void idt_set_syscall_handler(idt_syscall_handler_t handler)
@@ -285,6 +291,11 @@ void idt_set_user_return_handler(idt_user_return_handler_t handler)
 void idt_set_v86_fault_handler(idt_user_fault_handler_t handler)
 {
     v86_fault_handler = handler;
+}
+
+void idt_set_v86_return_handler(idt_user_return_handler_t handler)
+{
+    v86_return_handler = handler;
 }
 #endif
 

@@ -329,6 +329,7 @@
 #define VM86_LOW_MEMORY_SUITE "vm86.low_memory"
 #define VM86_RUN_SUITE "vm86.run"
 #define VM86_FLAGS_SUITE "vm86.flags"
+#define VM86_STOPPED_SUITE "vm86.stopped"
 #define GUI_FOREIGN_NE_SUITE "gui.foreign_ne"
 #define GUI_W16_RUN_SUITE "gui.w16_run"
 #define GUI_W16_WATCH_SUITE "gui.w16_watch"
@@ -4514,6 +4515,31 @@ static void run_vm86_flags_suite(const SuiteContext *context)
         {"pushf", APP_V86F_PUSHF}, {"popf", APP_V86F_POPF}, {"pushfd", APP_V86F_PUSHFD},
         {"iret", APP_V86F_IRET},   {"kept", APP_V86F_KEPT}, {"cli_spin", APP_V86F_CLI_SPIN},
         {"given", APP_V86F_GIVEN},
+    };
+
+    scheduler_reset_stats();
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+    qemu_test_check("timer_kernel_ticks", scheduler_stats()->kernel_ticks == 0);
+}
+
+/*
+ * ADR-303: a run with a deadline, ended at the first return to the guest
+ * past it, and the interrupt window, which ends it when the guest turns its
+ * interrupts on: one instruction after an STI, at once after a POPF or IRET.
+ */
+static void run_vm86_stopped_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"deadline", APP_V86S_DEADLINE},
+        {"past", APP_V86S_PAST},
+        {"sti", APP_V86S_STI},
+        {"popf", APP_V86S_POPF},
+        {"iret", APP_V86S_IRET},
+        {"sti_cli", APP_V86S_STI_CLI},
+        {"on", APP_V86S_ON},
+        {"hidden", APP_V86S_HIDDEN},
+        {"nested", APP_V86S_NESTED},
+        {"untimed", APP_V86S_UNTIMED},
     };
 
     scheduler_reset_stats();
@@ -12322,6 +12348,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_vm86_run_suite(context);
     } else if (strcmp(name, VM86_FLAGS_SUITE) == 0) {
         run_vm86_flags_suite(context);
+    } else if (strcmp(name, VM86_STOPPED_SUITE) == 0) {
+        run_vm86_stopped_suite(context);
     } else if (strcmp(name, GUI_FOREIGN_NE_SUITE) == 0) {
         run_foreign_ne_suite(context);
 #ifdef CONFIG_GUI

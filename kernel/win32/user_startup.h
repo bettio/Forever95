@@ -526,6 +526,24 @@ extern "C" {
 #define CONSOLE_ORIGIN_OWN 2U
 #define CONSOLE_ORIGIN_WINDOW 0x100U
 
+/*
+ * SYSCALL_VM86_RUN with a deadline (ADR-303): EDX a time on GetTickCount's
+ * clock. A time already past ends the run before its first instruction;
+ * otherwise it ends at the first return to the guest after it, a tick's or
+ * an instruction's the monitor did, as VM86_EVENT_STOPPED with the registers
+ * as left, IP at the next instruction, and VM86_STOPPED_DEADLINE in the
+ * vector. With VM86_EFLAGS_WINDOW in the block's EFLAGS, the run also ends,
+ * VM86_STOPPED_WINDOW, when the guest turns its interrupts on: past a POPF or
+ * IRET that does, and one instruction past an STI, as a processor takes an
+ * interrupt then. The bit is never in the flags the guest sees, nor in those
+ * the block gets back. The guest's NT is kept as its IF is.
+ */
+#define SYSCALL_VM86_RUN_TIMED 0xF02D
+#define VM86_EVENT_STOPPED 5U
+#define VM86_STOPPED_DEADLINE 1U
+#define VM86_STOPPED_WINDOW 2U
+#define VM86_EFLAGS_WINDOW 0x100000U
+
 #ifdef __cplusplus
 }
 #endif

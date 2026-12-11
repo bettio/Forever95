@@ -11,6 +11,7 @@
 extern "C" {
 #endif
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "trap_frame.h"
@@ -19,12 +20,15 @@ extern "C" {
 typedef struct Vm86Run Vm86Run;
 
 /**
- * @brief Serve SYSCALL_VM86_RUN: real-mode code in virtual-8086 mode until it needs its host
+ * @brief Serve SYSCALL_VM86_RUN and SYSCALL_VM86_RUN_TIMED: real-mode code in
+ *        virtual-8086 mode until it needs its host, or, timed, its deadline
  *
  * @param block_address The host's 64-byte block: the guest's registers, then what ended the run
+ * @param timed Whether @p until bounds the run, and the block's EFLAGS may ask for the window
+ * @param until The deadline on GetTickCount's clock
  * @return The event that ended it, VM86_EVENT_NOT_RUN when there was none
  */
-uint32_t vm86_run_serve(uint32_t block_address);
+uint32_t vm86_run_serve(uint32_t block_address, bool timed, uint32_t until);
 
 /**
  * @brief Take a fault raised in virtual-8086 mode
@@ -33,6 +37,11 @@ uint32_t vm86_run_serve(uint32_t block_address);
  * anything else the run's call returns instead, with the event.
  */
 void vm86_fault(TrapFrame *frame, uint32_t cr2);
+
+/**
+ * @brief Take every return to virtual-8086 mode: a timed run past its deadline ends here
+ */
+void vm86_return(TrapFrame *frame);
 
 #ifdef __cplusplus
 }

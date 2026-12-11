@@ -105,6 +105,15 @@ void idt_set_user_fault_handler(idt_user_fault_handler_t handler);
  * run that entered the mode returns instead.
  */
 void idt_set_v86_fault_handler(idt_user_fault_handler_t handler);
+
+/**
+ * @brief Name the function every return to virtual-8086 mode goes through last
+ *
+ * Called after the user-return handler, with the frame the guest is about to
+ * resume from: the monitor ends a timed run there (ADR-303). It may not come
+ * back.
+ */
+void idt_set_v86_return_handler(idt_user_return_handler_t handler);
 #endif
 
 /**
