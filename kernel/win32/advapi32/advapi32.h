@@ -86,6 +86,39 @@ LONG WINAPI adv32_RegQueryMultipleValuesA(DWORD hKey, VALENTA *val_list, DWORD n
 
 LONG WINAPI adv32_RegConnectRegistryA(const char *lpMachineName, DWORD hKey, DWORD *phkResult);
 
+/*
+ * The security calls Windows 95 exports only as failing stubs: each sets
+ * ERROR_CALL_NOT_IMPLEMENTED, does nothing and removes its arguments. Each
+ * entry is the name, how many DWORDs its arguments take and its answer, so
+ * InitializeSecurityDescriptor and SetSecurityDescriptorOwner say they worked
+ * while writing nothing, and a program that calls one sees what it would see
+ * there.
+ */
+#define ADVAPI32_W95_STUBS(X)                                                                      \
+    X(AdjustTokenPrivileges, 6, 0)                                                                 \
+    X(AllocateAndInitializeSid, 11, 0)                                                             \
+    X(EqualSid, 2, 0)                                                                              \
+    X(FreeSid, 1, 0)                                                                               \
+    X(GetTokenInformation, 5, 0)                                                                   \
+    X(InitializeSecurityDescriptor, 2, 1)                                                          \
+    X(LookupPrivilegeValueA, 3, 0)                                                                 \
+    X(OpenProcessToken, 3, 0)                                                                      \
+    X(OpenThreadToken, 4, 0)                                                                       \
+    X(SetSecurityDescriptorOwner, 3, 1)
+
+#define ADV32_W95_STUB_PARAMS_1 DWORD
+#define ADV32_W95_STUB_PARAMS_2 DWORD, DWORD
+#define ADV32_W95_STUB_PARAMS_3 DWORD, DWORD, DWORD
+#define ADV32_W95_STUB_PARAMS_4 DWORD, DWORD, DWORD, DWORD
+#define ADV32_W95_STUB_PARAMS_5 DWORD, DWORD, DWORD, DWORD, DWORD
+#define ADV32_W95_STUB_PARAMS_6 DWORD, DWORD, DWORD, DWORD, DWORD, DWORD
+#define ADV32_W95_STUB_PARAMS_11 ADV32_W95_STUB_PARAMS_6, DWORD, DWORD, DWORD, DWORD, DWORD
+
+#define ADVAPI32_DECLARE_W95_STUB(name, dwords, answer)                                            \
+    DWORD WINAPI adv32_##name(ADV32_W95_STUB_PARAMS_##dwords);
+
+ADVAPI32_W95_STUBS(ADVAPI32_DECLARE_W95_STUB)
+
 #ifdef __cplusplus
 }
 #endif

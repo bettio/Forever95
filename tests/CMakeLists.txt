@@ -5264,6 +5264,36 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "FAIL_REASON:"
             "PANIC:")
 
+    # acrobat-setup: ADVAPI32's security calls, which Windows 95 exports only
+    # as failing stubs; Acrobat Reader 3.01's installer and uninstaller import
+    # them.
+    forever95_build_pe_fixture(
+        NAME app_advapi32_w95stubs
+        SOURCE app_advapi32_w95stubs.c
+        DEF kernel32_advapi32_w95stubs.def
+        LIBRARIES advapi32_w95stubs.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_ADVAPI32_W95STUBS_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME advapi32.w95stubs
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_ADVAPI32_W95STUBS_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: advapi32.w95stubs"
+            "CHECK: advstubs_answers PASS"
+            "CHECK: advstubs_true_pair PASS"
+            "CHECK: advstubs_errors PASS"
+            "CHECK: advstubs_unwritten PASS"
+            "CHECK: advstubs_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
     # TG27: the lstr calls, which answer as for no string when handed a bad
     # one, as Windows 95's do, rather than fault.
     forever95_build_pe_fixture(

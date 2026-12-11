@@ -806,6 +806,16 @@
 #define APP_W95STUBS_STACK_BALANCE 0x0004
 #define APP_W95STUBS_INVALID 0x0008
 
+/*
+ * advapi32.w95stubs, one bit per check the security program makes over
+ * ADVAPI32's calls Windows 95 exports only as failing stubs (acrobat-setup).
+ */
+#define APP_ADVSTUBS_ANSWERS 0x0001
+#define APP_ADVSTUBS_TRUE_PAIR 0x0002
+#define APP_ADVSTUBS_ERRORS 0x0004
+#define APP_ADVSTUBS_UNWRITTEN 0x0008
+#define APP_ADVSTUBS_STACK_BALANCE 0x0010
+
 /* k32.badptr, one bit per check the pointer-check program makes (G1). */
 #define APP_BADPTR_READ 0x0001
 #define APP_BADPTR_WRITE 0x0002

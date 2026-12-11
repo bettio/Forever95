@@ -1,0 +1,12 @@
+LIBRARY ADVAPI32.dll
+EXPORTS
+AdjustTokenPrivileges@24
+AllocateAndInitializeSid@44
+EqualSid@8
+FreeSid@4
+GetTokenInformation@20
+InitializeSecurityDescriptor@8
+LookupPrivilegeValueA@12
+OpenProcessToken@12
+OpenThreadToken@16
+SetSecurityDescriptorOwner@12

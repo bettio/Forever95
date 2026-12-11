@@ -18,8 +18,10 @@ extern "C" {
  * ADVAPI32's exports, listed as the other system DLLs' are: append only,
  * each name's place being its syscall ID within ADVAPI32's namespace. Only
  * what a measured program calls is here: the registry calls Windows 95's
- * COMCTL32, Q42SYS and Q58REG make, two of them by GetProcAddress, and
- * REGEDIT's RegConnectRegistryA.
+ * COMCTL32, Q42SYS and Q58REG make, two of them by GetProcAddress,
+ * REGEDIT's RegConnectRegistryA, and the security calls Acrobat Reader
+ * 3.01's installer and uninstaller import, which Windows 95 exports only as
+ * failing stubs (ADVAPI32_W95_STUBS in advapi32.h).
  */
 #define ADVAPI32_EXPORTS(X)                                                                        \
     X(RegCloseKey, 4, 151)                                                                         \
@@ -40,7 +42,17 @@ extern "C" {
     X(RegSetValueExA, 24, 194)                                                                     \
     X(RegNotifyChangeKeyValue, 20, 172)                                                            \
     X(RegQueryMultipleValuesA, 20, 179)                                                            \
-    X(RegConnectRegistryA, 12, 152)
+    X(RegConnectRegistryA, 12, 152)                                                                \
+    X(AdjustTokenPrivileges, 24, 11)                                                               \
+    X(AllocateAndInitializeSid, 44, 12)                                                            \
+    X(EqualSid, 8, 65)                                                                             \
+    X(FreeSid, 4, 67)                                                                              \
+    X(GetTokenInformation, 20, 91)                                                                 \
+    X(InitializeSecurityDescriptor, 8, 98)                                                         \
+    X(LookupPrivilegeValueA, 12, 117)                                                              \
+    X(OpenProcessToken, 12, 134)                                                                   \
+    X(OpenThreadToken, 16, 139)                                                                    \
+    X(SetSecurityDescriptorOwner, 12, 213)
 
 /*
  * Where ADVAPI32 sits: Windows 95's own place, 0xBFEC0000, which is inside
