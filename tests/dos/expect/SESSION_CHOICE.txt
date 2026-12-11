@@ -1,0 +1,27 @@
+=SESSION:end|code=3
+=SESSION:end|code=2
+=SESSION:end|code=1
+=SESSION:row|00|D1RUN key CHOICE1
+=SESSION:row|01|Pick[Y,N,Q]?Q
+=SESSION:row|02|D1RUN key CHOICE2
+=SESSION:row|03|Wait[Y,N]?N
+=SESSION:row|04|D1RUN key CHOICE3
+=SESSION:row|05|Bad[Y,N]?Y
+=SESSION:row|06|
+=SESSION:row|07|
+=SESSION:row|08|
+=SESSION:row|09|
+=SESSION:row|10|
+=SESSION:row|11|
+=SESSION:row|12|
+=SESSION:row|13|
+=SESSION:row|14|
+=SESSION:row|15|
+=SESSION:row|16|
+=SESSION:row|17|
+=SESSION:row|18|
+=SESSION:row|19|
+=SESSION:row|20|
+=SESSION:row|21|
+=SESSION:row|22|
+=SESSION:row|23|

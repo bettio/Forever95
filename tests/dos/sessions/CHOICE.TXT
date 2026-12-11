@@ -1,0 +1,13 @@
+buffer 24
+echo D1RUN key CHOICE1
+type q
+run C:\WINDOWS\COMMAND\CHOICE.COM /C:YNQ Pick
+end 3
+echo D1RUN key CHOICE2
+run C:\WINDOWS\COMMAND\CHOICE.COM /C:YN /T:N,3 Wait
+end 2
+echo D1RUN key CHOICE3
+type xy
+run C:\WINDOWS\COMMAND\CHOICE.COM /C:YN Bad
+end 1
+rows 0 23

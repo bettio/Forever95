@@ -327,6 +327,7 @@
 #define K32_DOS_KEYS_SUITE "k32.dos_keys"
 #define K32_DOS_CHARS_SUITE "k32.dos_chars"
 #define K32_DOS_RUN_SUITE "k32.dos_run"
+#define K32_DOS_SESSION_SUITE "k32.dos_session"
 #define GUI_DOS_CLOSE_AWARE_SUITE "gui.dos_close_aware"
 #define K32_DOS_FILES_SUITE "k32.dos_files"
 #define K32_DOS_DIRS_SUITE "k32.dos_dirs"
@@ -4385,6 +4386,16 @@ static void run_dos_run_suite(const SuiteContext *context)
 {
     static const AppCheck checks[] = {
         {"dos_run_ended", APP_DOS_RUN_ENDED},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+}
+
+/* ADR-315: a DOS program driven through the console it shares, its rows and files printed. */
+static void run_dos_session_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_session_done", APP_DOS_SESSION_DONE},
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
@@ -12432,6 +12443,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dos_chars_suite(context);
     } else if (strcmp(name, K32_DOS_RUN_SUITE) == 0) {
         run_dos_run_suite(context);
+    } else if (strcmp(name, K32_DOS_SESSION_SUITE) == 0) {
+        run_dos_session_suite(context);
     } else if (strcmp(name, K32_DOS_FILES_SUITE) == 0) {
         run_dos_files_suite(context);
     } else if (strcmp(name, K32_DOS_DIRS_SUITE) == 0) {

@@ -1,0 +1,5 @@
+buffer 24
+echo D1RUN key MORE
+run C:\WINDOWS\COMMAND\MORE.COM C:\SHORT.TXT
+end 0
+rows 0 23

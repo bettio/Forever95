@@ -1,0 +1,25 @@
+=SESSION:end|code=0
+=SESSION:row|00|D1RUN key MORE
+=SESSION:row|01|
+=SESSION:row|02|Line 01 of a file shorter than one screen, for MORE.
+=SESSION:row|03|Line 02 of a file shorter than one screen, for MORE.
+=SESSION:row|04|Line 03 of a file shorter than one screen, for MORE.
+=SESSION:row|05|Line 04 of a file shorter than one screen, for MORE.
+=SESSION:row|06|Line 05 of a file shorter than one screen, for MORE.
+=SESSION:row|07|Line 06 of a file shorter than one screen, for MORE.
+=SESSION:row|08|Line 07 of a file shorter than one screen, for MORE.
+=SESSION:row|09|Line 08 of a file shorter than one screen, for MORE.
+=SESSION:row|10|Line 09 of a file shorter than one screen, for MORE.
+=SESSION:row|11|
+=SESSION:row|12|
+=SESSION:row|13|
+=SESSION:row|14|
+=SESSION:row|15|
+=SESSION:row|16|
+=SESSION:row|17|
+=SESSION:row|18|
+=SESSION:row|19|
+=SESSION:row|20|
+=SESSION:row|21|
+=SESSION:row|22|
+=SESSION:row|23|

@@ -2825,6 +2825,9 @@
 /* k32.dos_run: a DOS program run from C:\DOS by its name, ended with 0 (ADR-311). */
 #define APP_DOS_RUN_ENDED 0x0001
 
+/* k32.dos_session: a DOS program driven through its console, every step done (ADR-315). */
+#define APP_DOS_SESSION_DONE 0x0001
+
 /* gui.dos_close_aware: a DOS program that takes the close command, closed (ADR-311). */
 #define APP_DOS_CLOSE_ENDED 0x0001
 #define APP_DOS_CLOSE_WINDOW_GONE 0x0002

@@ -22366,6 +22366,68 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "PANIC:")
     endif()
 
+    # ADR-315: DOS programs driven through the console they share with the
+    # program that starts them, from a script, as D1's runner ran them.
+    forever95_build_pe_fixture(
+        NAME app_dos_session
+        SOURCE app_dos_session.c
+        DEF kernel32_dos_session.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_DOS_SESSION_FIXTURE)
+
+    # ADR-315: Windows 95's CHOICE and MORE (local, pinned) from
+    # C:\WINDOWS\COMMAND, run as D1 ran them in its runner's 80 by 24
+    # console, their keys typed ahead: the console's rows after and the exit
+    # codes, held to D1's. MORE pages a file shorter than a screen: a key
+    # typed ahead would go to its 0C08h's flush.
+    forever95_local_binary(session_edit "dos/win95/EDIT.COM"
+        "68047c8ede4ee93cf704bdcc5d97caa3d5a5a787726d87cb39d4db9f25fa67a8")
+    forever95_local_binary(session_edit_help "dos/win95/EDIT.HLP"
+        "c672beda6681a6f1f702ba8e8d902f4a56137c989fac405c3ce95bbb982084e9")
+    forever95_local_binary(session_more "dos/win95/MORE.COM"
+        "5e0cf6a1a6dd8f78446d5ac7f98c290d8a3a9cbda7db46bdb028cdf675145104")
+    forever95_local_binary(session_choice "dos/win95/CHOICE.COM"
+        "90905c80ad0ebb995ed42ec0b19672ec25a319f0fb400d697e87215f7002aec2")
+    if(session_edit AND session_edit_help AND session_more AND session_choice)
+        set(short_text "")
+        foreach(line RANGE 1 9)
+            string(APPEND short_text "Line 0${line} of a file shorter than one screen, for MORE.\r\n")
+        endforeach()
+        file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/dos/SHORT.TXT" "${short_text}")
+        file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_session.txt"
+            CONTENT "file SHORT.TXT ${CMAKE_CURRENT_BINARY_DIR}/dos/SHORT.TXT\ndir WINDOWS\ndir WINDOWS\\COMMAND\nfile WINDOWS\\COMMAND\\EDIT.COM ${session_edit}\nfile WINDOWS\\COMMAND\\EDIT.HLP ${session_edit_help}\nfile WINDOWS\\COMMAND\\MORE.COM ${session_more}\nfile WINDOWS\\COMMAND\\CHOICE.COM ${session_choice}\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+            @ONLY)
+        forever95_build_disk(
+            NAME dos_session
+            MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_session.txt"
+            FILES "${CMAKE_CURRENT_BINARY_DIR}/dos/SHORT.TXT" "${session_edit}" "${session_edit_help}"
+                  "${session_more}" "${session_choice}" "${FOREVER95_DOSHOST_PROGRAM}"
+            OUT_VARIABLE FOREVER95_DISK_DOS_SESSION)
+        foreach(session IN ITEMS CHOICE MORE)
+            string(TOLOWER "${session}" session_name)
+            forever95_add_qemu_test(
+                NAME k32.dos_session_${session_name}
+                SUITE k32.dos_session
+                APP "${FOREVER95_APP_DOS_SESSION_FIXTURE}"
+                INPUT "${CMAKE_CURRENT_SOURCE_DIR}/dos/sessions/${session}.TXT"
+                SYSTEM c_drive
+                LIBRARIES "${FOREVER95_DISK_DOS_SESSION}"
+                LABELS "component;win32;process;local"
+                TIMEOUT 120
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/SESSION_${session}.txt"
+                EXPECT
+                    "CHECK: dos_session_done PASS"
+                    "CHECK: space_destroyed PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+        endforeach()
+    endif()
+
     # ADR-308: a console's raw keys, which a DOS host takes, kept apart from
     # the console's input, offered only by its viewer, given back once.
     forever95_build_pe_fixture(

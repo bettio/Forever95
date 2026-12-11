@@ -1,0 +1,20 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+AllocConsole@0
+CreateFileA@28
+WriteConsoleInputA@16
+ReadConsoleOutputA@20
+GetConsoleScreenBufferInfo@8
+SetConsoleScreenBufferSize@8
+WriteConsoleA@20
+CreateProcessA@40
+WaitForSingleObject@8
+GetExitCodeProcess@8
+CloseHandle@4
+ReadFile@20
+Sleep@4
+FindFirstFileA@8
+FindClose@4
+GetStdHandle@4
+WriteFile@20
+ExitProcess@4
