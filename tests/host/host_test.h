@@ -140,6 +140,7 @@ void test_vmhost_command(void);
 void test_vmhost_load(void);
 void test_vmhost_dos(void);
 void test_vmhost_memory(void);
+void test_vmhost_pc(void);
 void test_w16_modules(void);
 void test_w16_global(void);
 void test_w16_local(void);

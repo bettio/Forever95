@@ -1,0 +1,129 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * The PC under DOSHOST's guest: the two interrupt controllers, the timer's
+ * channel 0, and the delivery of an interrupt to the guest as a processor
+ * delivers one. Portable C over the CPU interface, with time given in
+ * GetTickCount's milliseconds, so the host tests drive it with times of
+ * their own. Only DOSHOST links it.
+ */
+
+#ifndef _VMHOST_PC_H_
+#define _VMHOST_PC_H_
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "cpu.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define PC_IRQ_TIMER 0U
+#define PC_IRQ_KEYBOARD 1U
+#define PC_IRQ_CASCADE 2U
+#define PC_IRQ_MOUSE 12U
+
+/* One 8259A interrupt controller. */
+typedef struct
+{
+    /* Requested, in service and masked, a bit an input. */
+    uint8_t irr;
+    uint8_t isr;
+    uint8_t imr;
+    /* ICW2's vector of input 0. */
+    uint8_t base;
+    /* The initialization word expected next, 0 when none is. */
+    uint8_t expecting;
+    bool needs_icw4;
+    bool single;
+    bool auto_eoi;
+    /* OCW3: the command port reads the in-service register, else the requests. */
+    bool read_isr;
+} PcPic;
+
+/* The 8254's channel 0, which drives IRQ0, in GetTickCount's time. */
+typedef struct
+{
+    /* The count it starts from, 0 for 65536, and its period in microseconds. */
+    uint16_t reload;
+    uint32_t period;
+    /* 43h's access mode for this channel: 1 low byte, 2 high byte, 3 both, low first. */
+    uint8_t access;
+    bool high_next;
+    uint16_t low_written;
+    /* A count latched by 43h, and whether a read under access 3 gives the high byte next. */
+    bool latched;
+    uint16_t latch;
+    bool read_high;
+    /* Time owed since the last tick, in microseconds, and when it was last counted. */
+    uint32_t owed;
+    uint32_t then;
+    /* What reads have taken off the count, so that no two reads see one value. */
+    uint16_t nudge;
+} PcTimer;
+
+typedef struct
+{
+    PcPic master;
+    PcPic slave;
+    PcTimer timer;
+} Pc;
+
+/**
+ * @brief The PC as Windows 95's DOS box showed it at a program's start (D1BIOS)
+ *
+ * The controllers at vectors 08h and 70h, their masks B8h and 8Eh, the timer
+ * at 65536 counts, @p now the time it starts from.
+ */
+void pc_start(Pc *pc, uint32_t now);
+
+/** @brief Read a port of the PC's: false when the port is none of them */
+bool pc_port_in(Pc *pc, uint16_t port, uint32_t now, uint8_t *value_out);
+
+/** @brief Write a port of the PC's: false when the port is none of them */
+bool pc_port_out(Pc *pc, uint16_t port, uint8_t value, uint32_t now);
+
+/** @brief An edge on input @p irq: master 0 to 7, slave 8 to 15 */
+void pc_raise(Pc *pc, uint8_t irq);
+
+/** @brief The timer's ticks up to @p now, requested on IRQ0 */
+void pc_advance(Pc *pc, uint32_t now);
+
+/**
+ * @brief The vector of the request a processor with interrupts on would take now
+ *
+ * @return false when none is unmasked above what is in service
+ */
+bool pc_pending(const Pc *pc, uint8_t *vector_out);
+
+/**
+ * @brief Deliver the pending request, if the guest's interrupts are on
+ *
+ * As a processor does: FLAGS, CS and IP pushed, IF and TF cleared, CS:IP
+ * from the vector table, the request moved in service.
+ *
+ * @return false when nothing was delivered: interrupts off, nothing pending,
+ *         or a stack outside the megabyte
+ */
+bool pc_deliver(Pc *pc, Vm *vm, GuestRegs *regs);
+
+/** @brief Whether a run should stop when the guest turns its interrupts on */
+bool pc_wants_window(const Pc *pc, const GuestRegs *regs);
+
+/**
+ * @brief The time a run should stop by: the timer's next tick, and never
+ *        later than a tick of the BIOS's from @p now
+ */
+uint32_t pc_deadline(const Pc *pc, uint32_t now);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _VMHOST_PC_H_ */

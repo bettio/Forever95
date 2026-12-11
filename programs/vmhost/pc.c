@@ -1,0 +1,436 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * The two 8259A controllers and the 8254's channel 0 under DOSHOST's guest.
+ *
+ * The controllers keep what a DOS program can see and needs: requests, what
+ * is in service and the masks, the initialization words' vector bases, EOI
+ * both ways, and OCW3's choice of what the command port reads. Priority is a
+ * PC's: 0, 1, then the slave's 8 to 15 through input 2, then 3 to 7.
+ *
+ * The timer counts its period in microseconds from GetTickCount's
+ * milliseconds, all in 32 bits. A tick that comes while IRQ0's last request
+ * still waits is lost, as on a PC: Windows 95's DOS box gave a program that
+ * kept interrupts off for three ticks one INT 8 when it turned them on
+ * (D1BIOS).
+ */
+#include "pc.h"
+
+#include <stddef.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+#define MASTER_COMMAND 0x20U
+#define MASTER_DATA 0x21U
+#define SLAVE_COMMAND 0xA0U
+#define SLAVE_DATA 0xA1U
+#define TIMER_0 0x40U
+#define TIMER_1 0x41U
+#define TIMER_2 0x42U
+#define TIMER_MODE 0x43U
+
+/* As Windows 95's DOS box read them (D1BIOS: IN 21h B8h, IN A1h 8Eh), and a PC's bases. */
+#define MASTER_MASK 0xB8U
+#define SLAVE_MASK 0x8EU
+#define MASTER_BASE 0x08U
+#define SLAVE_BASE 0x70U
+
+#define ICW1 0x10U
+#define ICW1_NEEDS_ICW4 0x01U
+#define ICW1_SINGLE 0x02U
+#define ICW4_AUTO_EOI 0x02U
+#define BASE_MASK 0xF8U
+#define OCW3 0x08U
+#define OCW3_READ 0x02U
+#define OCW3_READ_ISR 0x01U
+#define OCW2_EOI 0x20U
+#define OCW2_SPECIFIC 0x40U
+#define OCW2_LEVEL 0x07U
+#define NO_INPUT 8U
+
+#define MODE_CHANNEL_SHIFT 6U
+#define MODE_ACCESS_SHIFT 4U
+#define MODE_ACCESS_MASK 0x03U
+#define ACCESS_LATCH 0U
+#define ACCESS_LOW 1U
+#define ACCESS_HIGH 2U
+#define ACCESS_BOTH 3U
+
+/* 1,000,000 / 1,193,182 Hz is 88/105 within a millionth: a count's microseconds. */
+#define COUNT_NUMERATOR 88U
+#define COUNT_DENOMINATOR 105U
+#define FULL_COUNT 65536U
+/* What a read takes off the count, so that two reads within one millisecond differ (D1TMR). */
+#define READ_NUDGE 4U
+/* The period below which a tick is not timed: a microsecond. */
+#define SHORTEST_PERIOD 1U
+/* A run stops at least this often, in milliseconds: the BIOS's own tick. */
+#define LONGEST_RUN 55U
+/* Time owed past this, in milliseconds, is forgiven: a host that slept owes no ticks. */
+#define CATCH_UP_LIMIT 1000U
+#define MICROSECONDS 1000U
+
+static uint32_t period_of(uint16_t reload)
+{
+    uint32_t counts = reload == 0 ? FULL_COUNT : reload;
+    uint32_t period = counts * COUNT_NUMERATOR / COUNT_DENOMINATOR;
+
+    return period < SHORTEST_PERIOD ? SHORTEST_PERIOD : period;
+}
+
+/* The highest-priority input among @p bits, NO_INPUT for none. */
+static uint8_t first_of(uint8_t bits)
+{
+    for (uint8_t input = 0; input < NO_INPUT; input++) {
+        if ((bits & (1U << input)) != 0) {
+            return input;
+        }
+    }
+
+    return NO_INPUT;
+}
+
+/* The input a controller hands over now: requested, unmasked, above all in service. */
+static uint8_t wanted(const PcPic *pic, uint8_t more)
+{
+    uint8_t input = first_of((uint8_t) ((pic->irr | more) & ~pic->imr));
+
+    return input < first_of(pic->isr) ? input : NO_INPUT;
+}
+
+static uint8_t slave_wanted(const Pc *pc)
+{
+    return wanted(&pc->slave, 0);
+}
+
+static uint8_t master_wanted(const Pc *pc)
+{
+    uint8_t cascade = slave_wanted(pc) != NO_INPUT ? (uint8_t) (1U << PC_IRQ_CASCADE) : 0;
+
+    return wanted(&pc->master, cascade);
+}
+
+static void start_pic(PcPic *pic, uint8_t base, uint8_t mask)
+{
+    pic->irr = 0;
+    pic->isr = 0;
+    pic->imr = mask;
+    pic->base = base;
+    pic->expecting = 0;
+    pic->needs_icw4 = true;
+    pic->single = false;
+    pic->auto_eoi = false;
+    pic->read_isr = false;
+}
+
+static void set_reload(PcTimer *timer, uint16_t reload, uint32_t now)
+{
+    timer->reload = reload;
+    timer->period = period_of(reload);
+    timer->owed = 0;
+    timer->then = now;
+    timer->nudge = 0;
+}
+
+void pc_start(Pc *pc, uint32_t now)
+{
+    start_pic(&pc->master, MASTER_BASE, MASTER_MASK);
+    start_pic(&pc->slave, SLAVE_BASE, SLAVE_MASK);
+    pc->timer.access = ACCESS_BOTH;
+    pc->timer.high_next = false;
+    pc->timer.low_written = 0;
+    pc->timer.latched = false;
+    pc->timer.latch = 0;
+    pc->timer.read_high = false;
+    set_reload(&pc->timer, 0, now);
+}
+
+void pc_advance(Pc *pc, uint32_t now)
+{
+    PcTimer *timer = &pc->timer;
+    uint32_t elapsed = now - timer->then;
+
+    if (elapsed == 0) {
+        return;
+    }
+    timer->then = now;
+    timer->nudge = 0;
+    if (elapsed > CATCH_UP_LIMIT) {
+        elapsed = CATCH_UP_LIMIT;
+    }
+    timer->owed += elapsed * MICROSECONDS;
+
+    if (timer->owed >= timer->period) {
+        timer->owed %= timer->period;
+        pc->master.irr |= (uint8_t) (1U << PC_IRQ_TIMER);
+    }
+}
+
+void pc_raise(Pc *pc, uint8_t irq)
+{
+    if (irq < NO_INPUT) {
+        pc->master.irr |= (uint8_t) (1U << irq);
+    } else if (irq < 2U * NO_INPUT) {
+        pc->slave.irr |= (uint8_t) (1U << (irq - NO_INPUT));
+    }
+}
+
+bool pc_pending(const Pc *pc, uint8_t *vector_out)
+{
+    uint8_t master = master_wanted(pc);
+
+    if (master == NO_INPUT) {
+        return false;
+    }
+    if (master == PC_IRQ_CASCADE && !pc->master.single) {
+        *vector_out = (uint8_t) (pc->slave.base + slave_wanted(pc));
+    } else {
+        *vector_out = (uint8_t) (pc->master.base + master);
+    }
+
+    return true;
+}
+
+/* The request taken: in service, unless the controller ends its interrupts itself. */
+static void take(PcPic *pic, uint8_t input)
+{
+    pic->irr &= (uint8_t) ~(1U << input);
+    if (!pic->auto_eoi) {
+        pic->isr |= (uint8_t) (1U << input);
+    }
+}
+
+static void acknowledge(Pc *pc)
+{
+    uint8_t master = master_wanted(pc);
+
+    if (master == PC_IRQ_CASCADE && !pc->master.single) {
+        take(&pc->slave, slave_wanted(pc));
+        if (!pc->master.auto_eoi) {
+            pc->master.isr |= (uint8_t) (1U << PC_IRQ_CASCADE);
+        }
+        return;
+    }
+    take(&pc->master, master);
+}
+
+bool pc_deliver(Pc *pc, Vm *vm, GuestRegs *regs)
+{
+    uint8_t vector;
+    uint16_t offset;
+    uint16_t segment;
+
+    if ((regs->eflags & CPU_FLAG_INTERRUPT) == 0 || !pc_pending(pc, &vector) ||
+        !cpu_read16(vm, 0, vector * 4U, &offset) || !cpu_read16(vm, 0, vector * 4U + 2U, &segment) ||
+        !cpu_push16(vm, regs, (uint16_t) (regs->eflags & 0xFFFFU)) ||
+        !cpu_push16(vm, regs, regs->cs) || !cpu_push16(vm, regs, (uint16_t) (regs->eip & 0xFFFFU))) {
+        return false;
+    }
+    acknowledge(pc);
+    regs->eflags &= ~(uint32_t) (CPU_FLAG_INTERRUPT | CPU_FLAG_TRAP);
+    regs->cs = segment;
+    regs->eip = offset;
+
+    return true;
+}
+
+bool pc_wants_window(const Pc *pc, const GuestRegs *regs)
+{
+    uint8_t vector;
+
+    return (regs->eflags & CPU_FLAG_INTERRUPT) == 0 && pc_pending(pc, &vector);
+}
+
+uint32_t pc_deadline(const Pc *pc, uint32_t now)
+{
+    uint32_t left = pc->timer.period - pc->timer.owed;
+    uint32_t milliseconds = (left + MICROSECONDS - 1U) / MICROSECONDS;
+
+    if (milliseconds > LONGEST_RUN) {
+        milliseconds = LONGEST_RUN;
+    }
+
+    return now + (milliseconds == 0 ? 1U : milliseconds);
+}
+
+static uint8_t pic_read(const PcPic *pic, bool data)
+{
+    if (data) {
+        return pic->imr;
+    }
+
+    return pic->read_isr ? pic->isr : pic->irr;
+}
+
+static void pic_write(PcPic *pic, bool data, uint8_t value)
+{
+    if (!data && (value & ICW1) != 0) {
+        pic->expecting = 2;
+        pic->needs_icw4 = (value & ICW1_NEEDS_ICW4) != 0;
+        pic->single = (value & ICW1_SINGLE) != 0;
+        pic->imr = 0;
+        pic->isr = 0;
+        pic->auto_eoi = false;
+        pic->read_isr = false;
+        return;
+    }
+    if (data) {
+        switch (pic->expecting) {
+        case 2:
+            pic->base = (uint8_t) (value & BASE_MASK);
+            pic->expecting = pic->single ? (pic->needs_icw4 ? 4U : 0U) : 3U;
+            return;
+        case 3:
+            pic->expecting = pic->needs_icw4 ? 4U : 0U;
+            return;
+        case 4:
+            pic->auto_eoi = (value & ICW4_AUTO_EOI) != 0;
+            pic->expecting = 0;
+            return;
+        default:
+            pic->imr = value;
+            return;
+        }
+    }
+    if ((value & OCW3) != 0) {
+        if ((value & OCW3_READ) != 0) {
+            pic->read_isr = (value & OCW3_READ_ISR) != 0;
+        }
+        return;
+    }
+    if ((value & OCW2_EOI) != 0) {
+        uint8_t input = (value & OCW2_SPECIFIC) != 0 ? (uint8_t) (value & OCW2_LEVEL)
+                                                       : first_of(pic->isr);
+
+        if (input < NO_INPUT) {
+            pic->isr &= (uint8_t) ~(1U << input);
+        }
+    }
+}
+
+/* The count now, less what reads took off it within this millisecond. */
+static uint16_t current_count(PcTimer *timer)
+{
+    uint32_t full = timer->reload == 0 ? FULL_COUNT : timer->reload;
+    uint32_t gone = timer->owed * COUNT_DENOMINATOR / COUNT_NUMERATOR + timer->nudge;
+
+    timer->nudge = (uint16_t) (timer->nudge + READ_NUDGE);
+
+    return (uint16_t) (full - gone % full);
+}
+
+static uint8_t timer_read(PcTimer *timer)
+{
+    uint16_t count = timer->latched ? timer->latch : current_count(timer);
+    bool high = timer->access == ACCESS_HIGH || (timer->access == ACCESS_BOTH && timer->read_high);
+
+    if (timer->access == ACCESS_BOTH) {
+        timer->read_high = !timer->read_high;
+    }
+    if (timer->latched && (timer->access != ACCESS_BOTH || !timer->read_high)) {
+        timer->latched = false;
+    }
+
+    return high ? (uint8_t) (count >> 8) : (uint8_t) (count & 0xFFU);
+}
+
+static void timer_mode(PcTimer *timer, uint8_t value)
+{
+    uint8_t access = (uint8_t) ((value >> MODE_ACCESS_SHIFT) & MODE_ACCESS_MASK);
+
+    /* Channels 1 and 2, the refresh and the speaker, are taken and kept nowhere. */
+    if ((value >> MODE_CHANNEL_SHIFT) != 0) {
+        return;
+    }
+    if (access == ACCESS_LATCH) {
+        if (!timer->latched) {
+            timer->latched = true;
+            timer->latch = current_count(timer);
+            timer->read_high = false;
+        }
+        return;
+    }
+    timer->access = access;
+    timer->high_next = false;
+    timer->read_high = false;
+    timer->latched = false;
+}
+
+static void timer_write(PcTimer *timer, uint8_t value, uint32_t now)
+{
+    switch (timer->access) {
+    case ACCESS_LOW:
+        set_reload(timer, value, now);
+        return;
+    case ACCESS_HIGH:
+        set_reload(timer, (uint16_t) (value << 8), now);
+        return;
+    default:
+        if (!timer->high_next) {
+            timer->low_written = value;
+            timer->high_next = true;
+            return;
+        }
+        timer->high_next = false;
+        set_reload(timer, (uint16_t) (timer->low_written | (value << 8)), now);
+        return;
+    }
+}
+
+bool pc_port_in(Pc *pc, uint16_t port, uint32_t now, uint8_t *value_out)
+{
+    switch (port) {
+    case MASTER_COMMAND:
+    case MASTER_DATA:
+        *value_out = pic_read(&pc->master, port == MASTER_DATA);
+        return true;
+    case SLAVE_COMMAND:
+    case SLAVE_DATA:
+        *value_out = pic_read(&pc->slave, port == SLAVE_DATA);
+        return true;
+    case TIMER_0:
+        pc_advance(pc, now);
+        *value_out = timer_read(&pc->timer);
+        return true;
+    case TIMER_1:
+    case TIMER_2:
+        *value_out = 0;
+        return true;
+    case TIMER_MODE:
+        *value_out = 0xFFU;
+        return true;
+    default:
+        return false;
+    }
+}
+
+bool pc_port_out(Pc *pc, uint16_t port, uint8_t value, uint32_t now)
+{
+    switch (port) {
+    case MASTER_COMMAND:
+    case MASTER_DATA:
+        pic_write(&pc->master, port == MASTER_DATA, value);
+        return true;
+    case SLAVE_COMMAND:
+    case SLAVE_DATA:
+        pic_write(&pc->slave, port == SLAVE_DATA, value);
+        return true;
+    case TIMER_0:
+        pc_advance(pc, now);
+        timer_write(&pc->timer, value, now);
+        return true;
+    case TIMER_MODE:
+        pc_advance(pc, now);
+        timer_mode(&pc->timer, value);
+        return true;
+    case TIMER_1:
+    case TIMER_2:
+        return true;
+    default:
+        return false;
+    }
+}
