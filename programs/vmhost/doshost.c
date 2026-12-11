@@ -37,6 +37,7 @@
 #include "dos_memory.h"
 #include "dos_os.h"
 #include "machine.h"
+#include "video.h"
 #include "v86.h"
 
 #define SYSCALL_FOREIGN_PROGRAM 0xF029UL
@@ -77,6 +78,7 @@ typedef struct
     DosHandles handles;
     DosMemory memory;
     Machine machine;
+    Video video;
 } DosHost;
 
 /* Statics, so they start zeroed with no C runtime to zero them, and stay off the stack. */
@@ -114,6 +116,9 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
         dos_os.local_time(context, &now);
         answered = machine_time_call(&own->machine, guest, regs, &now);
         break;
+    case 0x10:
+        answered = video_call(&own->video, guest, regs);
+        break;
     default:
         answered = bios_call(guest, vector, regs);
         break;
@@ -127,12 +132,17 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
 
 static bool on_port_in(void *context, uint16_t port, uint8_t *value_out)
 {
-    return machine_port_in(&((DosHost *) context)->machine, port, value_out);
+    DosHost *own = context;
+
+    return machine_port_in(&own->machine, port, value_out) ||
+           video_port_in(&own->video, port, value_out);
 }
 
 static bool on_port_out(void *context, uint16_t port, uint8_t value)
 {
-    return machine_port_out(&((DosHost *) context)->machine, port, value);
+    DosHost *own = context;
+
+    return machine_port_out(&own->machine, port, value) || video_port_out(&own->video, port, value);
 }
 
 static uint32_t clock_now(void *context)
@@ -372,7 +382,7 @@ void mainCRTStartup(void)
         ExitProcess(EXIT_NO_MEGABYTE);
     }
     dos_start(&vm, &dos, &host_os, &host, loaded.psp);
-    if (!bios_start(&vm) ||
+    if (!bios_start(&vm) || !video_start(&host.video, &vm) ||
         !machine_start(&host.machine, &vm, &loaded.regs, &machine_clock, ticks_now())) {
         ExitProcess(EXIT_NO_MEGABYTE);
     }
