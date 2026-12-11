@@ -551,15 +551,18 @@ function(forever95_add_hand_image)
     endif()
 endfunction()
 
-# forever95_add_shots_test(NAME <name> IMAGE <hand image> [SHOTS <dir>...])
+# forever95_add_shots_test(NAME <name> IMAGE <hand image> [DRIVE] [TIMEOUT <s>]
+#                          [SHOTS <dir>...])
 # replays tests/shots/<name>.steps on the runtime image <hand image>.iso and
 # holds every state to Windows 95's screenshot of it, outside its masks, within
-# tests/shots/<name>.budgets (tools/shots_compare.py). The screenshots are
-# Windows 95's own pixels and live only in local/, so the test exists only where
-# they and the Windows 95 assets build do; the first directory holding a shot is
-# used.
+# tests/shots/<name>.budgets (tools/shots_compare.py). DRIVE boots it with a
+# fresh copy of the image's own IDE disk, <hand image>.img, for a program that
+# writes more than the RAM disk keeps; TIMEOUT gives the replay that long. The
+# screenshots are Windows 95's own pixels and live only in local/, so the test
+# exists only where they and the Windows 95 assets build do; the first
+# directory holding a shot is used.
 function(forever95_add_shots_test)
-    cmake_parse_arguments(SHOT "" "NAME;IMAGE" "SHOTS" ${ARGN})
+    cmake_parse_arguments(SHOT "DRIVE" "NAME;IMAGE;TIMEOUT" "SHOTS" ${ARGN})
     set(shot_dirs)
     foreach(dir IN LISTS SHOT_SHOTS)
         if(EXISTS "${dir}")
@@ -569,6 +572,16 @@ function(forever95_add_shots_test)
     if(NOT shot_dirs)
         return()
     endif()
+    set(drive)
+    if(SHOT_DRIVE)
+        set(drive --drive "${CMAKE_CURRENT_BINARY_DIR}/${SHOT_IMAGE}.img")
+    endif()
+    set(timeout_args)
+    set(shot_ctest_timeout 600)
+    if(SHOT_TIMEOUT)
+        set(timeout_args --timeout ${SHOT_TIMEOUT})
+        math(EXPR shot_ctest_timeout "${SHOT_TIMEOUT} + 120")
+    endif()
     add_test(NAME shots.${SHOT_NAME}
         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/shots_compare.py"
                 --qemu "${FOREVER95_QEMU}"
@@ -576,10 +589,12 @@ function(forever95_add_shots_test)
                 --steps "${CMAKE_CURRENT_SOURCE_DIR}/shots/${SHOT_NAME}.steps"
                 --budgets "${CMAKE_CURRENT_SOURCE_DIR}/shots/${SHOT_NAME}.budgets"
                 --out "${CMAKE_CURRENT_BINARY_DIR}/logs/shots.${SHOT_NAME}"
+                ${timeout_args}
+                ${drive}
                 ${shot_dirs})
     set_tests_properties(shots.${SHOT_NAME} PROPERTIES
         LABELS "qemu;gui;local;shots"
-        TIMEOUT 600
+        TIMEOUT ${shot_ctest_timeout}
         PASS_REGULAR_EXPRESSION "SHOTS: PASS"
         FAIL_REGULAR_EXPRESSION "SHOTS: FAIL|SHOTS_ERROR")
 endfunction()

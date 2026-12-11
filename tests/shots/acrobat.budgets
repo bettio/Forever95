@@ -1,0 +1,5 @@
+D05 0
+D06 13    # the licence text's caret at its start, shown here; W1's shot caught it off
+D07 0
+D09 0
+D13 80    # OK's focus rectangle: Windows 95 gives the box, activated when WordPad closes, its focus

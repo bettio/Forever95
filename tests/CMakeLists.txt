@@ -8515,6 +8515,15 @@ if(FOREVER95_GUI)
         DISK hand_shell
         INIT)
 
+    # Acrobat Reader 3.01's installer from hand.shell's Run box, its boxes held
+    # to Windows 95's W1 shots (local, the assets build only), on a copy of the
+    # image's IDE disk: the install writes more than the RAM disk keeps.
+    if(FOREVER95_WIN95_FONTS AND acrobat_setup AND wordpad_ready AND write_exe AND
+       write_converter)
+        forever95_add_shots_test(NAME acrobat IMAGE hand.shell DRIVE TIMEOUT 420
+            SHOTS "${FOREVER95_SHOTS_DIR}/w16-w1")
+    endif()
+
     # Windows 95's REGEDIT.EXE from C:\WINDOWS with its COMCTL32 (local
     # copies only, each held to its bytes), worked as a user works it:
     # HKEY_CURRENT_USER opened, a string value made, named and given its

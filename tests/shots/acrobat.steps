@@ -1,0 +1,48 @@
+# Acrobat Reader 3.01's installer, started from hand.shell's Run box and
+# answered from the keyboard as W1 answered it on Windows 95: its boxes held
+# to W1's shots d05, d06, d07, d09 and d13, each by the box's own rectangle
+# (the taskbar and the background window around them are left out). Each
+# state is waited for by a pixel of its caption's text.
+always 639 479 640 480        # this system's pointer, parked in the corner
+at 639 479
+until 300 453 ffffff          # the taskbar's top edge: the shell is up
+wait 3
+chord ctrl esc
+key r
+wait 3
+type c
+down shift
+key semicolon
+up shift
+key backslash
+type setup
+key backslash
+type acrobat3
+key dot
+type exe\r
+until 300 209 000080          # the self-extractor's question, its caption
+key ret
+until 86 68 ffffff            # the first box's caption text
+mask 314 230 336 266          # W1's pointer, at the screen's middle
+shot D05 80 61 559 418
+key ret
+until 102 68 ffffff           # the licence box's caption text
+mask 314 230 336 266          # W1's pointer, an I-beam over the licence
+shot D06 80 61 559 418
+chord alt y
+until 91 68 ffffff            # the folder box's caption text
+mask 314 230 336 266          # W1's pointer
+shot D07 80 61 559 418
+key ret
+until 124 68 ffffff           # the last box, after the copy
+mask 314 230 336 266          # W1's pointer
+shot D09 80 61 559 418
+key ret
+wait 30                       # WordPad converts and shows the README
+settle
+chord alt f4                  # WordPad, in front of the installer's final box
+until 300 196 000080          # the final box's caption
+mask 314 230 336 266          # W1's pointer, over the box's text
+shot D13 177 185 470 311
+key ret
+wait 10

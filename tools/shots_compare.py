@@ -8,13 +8,15 @@ shots a probe took here with the ones it took on Windows 95.
 
   shots_compare.py --iso IMAGE --steps FILE --shots DIR [--shots DIR...]
                    --budgets FILE --out DIR [--qemu PATH] [--rtc WHEN]
-                   [--timeout SECONDS] [--record]
+                   [--drive DISK] [--timeout SECONDS] [--record]
   shots_compare.py --trace REFERENCE --log LOG --dumps DIR --stem STEM
                    --shots DIR [--shots DIR...] --budgets FILE --out DIR
                    [--until TEXT] [--record]
 
 The image runs the runtime kernel, which prints "RUN: waiting for input" once
-the program waits; the steps then drive it through QMP. A step file is one
+the program waits; the steps then drive it through QMP. With --drive, it boots
+with a copy of DISK as its IDE disk, made afresh for each run, so that a
+program that writes more than the RAM disk keeps (an installer) can run. A step file is one
 verb a line, '#' starting a comment:
   at X Y              move the pointer to X,Y on the screen; with no button
                       held it goes to the top left corner first, where the
@@ -324,10 +326,15 @@ def run(args):
     module_dir = Path(tempfile.gettempdir()) / "qemu-nomods"
     module_dir.mkdir(exist_ok=True)
     env = dict(os.environ, QEMU_MODULE_DIR=str(module_dir))
+    drive = []
+    if args.drive:
+        disk = work / "c.img"
+        subprocess.run(["cp", "--sparse=always", args.drive, str(disk)], check=True)
+        drive = ["-drive", f"file={disk},format=raw,if=ide,index=0", "-boot", "d"]
     process = subprocess.Popen(
         [args.qemu, "-cdrom", args.iso, "-m", "64", "-display", "none", "-audio", "none",
          "-serial", f"file:{log_path}", "-no-reboot", "-qmp", f"unix:{qmp_socket},server,nowait"]
-        + (["-rtc", f"base={args.rtc}"] if args.rtc else []), env=env)
+        + drive + (["-rtc", f"base={args.rtc}"] if args.rtc else []), env=env)
     deadline = time.monotonic() + args.timeout
     results = []
     failed = False
@@ -609,6 +616,7 @@ def main():
     parser.add_argument("--budgets", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--rtc")
+    parser.add_argument("--drive")
     parser.add_argument("--timeout", type=float, default=180.0)
     parser.add_argument("--record", action="store_true")
     args = parser.parse_args()
