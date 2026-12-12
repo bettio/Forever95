@@ -69,6 +69,8 @@ typedef struct
     uint32_t from_kernel;
     /* From ring 3 but with the frame anywhere else: a stack the TSS did not name. */
     uint32_t off_kernel_stack;
+    /* From ring 3 with the program's FS or GS still loaded in the kernel. */
+    uint32_t with_program_segments;
 } SyscallOrigins;
 
 /**

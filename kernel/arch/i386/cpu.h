@@ -88,6 +88,30 @@ static inline void cpu_flush_tlb(void)
     cpu_write_cr3(cpu_read_cr3());
 }
 
+/**
+ * @brief Read the FS selector
+ */
+static inline uint16_t cpu_read_fs(void)
+{
+    uint16_t value;
+
+    __asm__ __volatile__("movw %%fs, %0" : "=r"(value));
+
+    return value;
+}
+
+/**
+ * @brief Read the GS selector
+ */
+static inline uint16_t cpu_read_gs(void)
+{
+    uint16_t value;
+
+    __asm__ __volatile__("movw %%gs, %0" : "=r"(value));
+
+    return value;
+}
+
 /* EFLAGS.IF: maskable interrupts are delivered. */
 #define CPU_EFLAGS_INTERRUPT 0x00000200U
 

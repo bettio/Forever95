@@ -11,6 +11,7 @@
 
 #include "advapi32.h"
 #include "component.h"
+#include "cpu.h"
 #include "gdt.h"
 #include "idt.h"
 #include "init_services.h"
@@ -154,6 +155,9 @@ static void count_origin(const TrapFrame *frame)
 
     if ((uint32_t) (uintptr_t) frame + trap_frame_size(frame) != thread_entry_stack()) {
         origins.off_kernel_stack++;
+    }
+    if (cpu_read_fs() != 0 || cpu_read_gs() != 0) {
+        origins.with_program_segments++;
     }
 }
 

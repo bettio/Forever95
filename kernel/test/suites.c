@@ -8881,6 +8881,8 @@ static void run_sched_threads_checks(const SuiteContext *context)
     qemu_test_check("syscall_on_kernel_stack",
                     origins.from_user > origins_before.from_user &&
                         origins.off_kernel_stack == origins_before.off_kernel_stack);
+    qemu_test_check("syscall_null_segments",
+                    origins.with_program_segments == origins_before.with_program_segments);
     qemu_test_check("sched_worker_exit", worker->returned && worker->state == ThreadTerminated &&
                                              APP_CHECKS_HAS_SIGNATURE(worker->exit_code));
 
@@ -9249,6 +9251,8 @@ static void run_sched_preempt_checks(const SuiteContext *context, size_t process
     qemu_test_check("syscall_on_kernel_stack",
                     origins.from_user > origins_before.from_user &&
                         origins.off_kernel_stack == origins_before.off_kernel_stack);
+    qemu_test_check("syscall_null_segments",
+                    origins.with_program_segments == origins_before.with_program_segments);
 
     if (processes_len == 2) {
         uint32_t words[2] = {0, 0};

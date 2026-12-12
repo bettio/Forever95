@@ -103,6 +103,16 @@ exception_common:
     movl $GDT_SELECTOR_KERNEL_DATA, %eax
     movl %eax, %ds
     movl %eax, %es
+
+    /*
+     * The kernel uses neither FS nor GS, and keeps neither the program's: one
+     * may be an LDT selector the call is about to clear, which an interrupt
+     * taken inside the kernel would save and load again from the cleared
+     * table, faulting in ring 0 (ADR-352).
+     */
+    xorl %eax, %eax
+    movl %eax, %fs
+    movl %eax, %gs
     cld
 
     pushl %esp
