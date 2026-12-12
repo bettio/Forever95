@@ -680,6 +680,9 @@ static const uint16_t keyboard_menu_escape[] = {0x29, 0x29};
 #define SCHED_KERNEL_LOCK_SUITE "sched.kernel_lock"
 #define SCHED_KERNEL_LOCK_EXIT_SUITE "sched.kernel_lock_exit"
 #define SCHED_KERNEL_TIME_SUITE "sched.kernel_time"
+#define SCHED_KERNEL_PREEMPT_SUITE "sched.kernel_preempt"
+#define THREAD_INTERLOCKED_SUITE "thread.interlocked"
+#define SCHED_TORTURE_SUITE "sched.torture"
 
 /* TG18: two threads with values of their own in the same TLS slots (spec section 12.2). */
 #define THREAD_TLS_SUITE "thread.tls"
@@ -789,7 +792,8 @@ static void run_idt_dispatch_check(void)
     /*
      * The resume address is where the CPU says the trap happened, so a frame
      * whose fields were shifted by one slot would put some other word there.
-     * The segment slots are the part the common entry path builds by hand.
+     * The segment slots are the part the common entry path builds by hand;
+     * the kernel keeps GS null (ADR-352).
      */
     bool captured = idt_expected_frame(&frame);
 
@@ -800,7 +804,7 @@ static void run_idt_dispatch_check(void)
                         TRAP_FRAME_SELECTOR(frame.cs) == GDT_SELECTOR_KERNEL_CODE &&
                         TRAP_FRAME_SELECTOR(frame.ds) == GDT_SELECTOR_KERNEL_DATA &&
                         TRAP_FRAME_SELECTOR(frame.es) == GDT_SELECTOR_KERNEL_DATA &&
-                        TRAP_FRAME_SELECTOR(frame.gs) == GDT_SELECTOR_KERNEL_DATA);
+                        TRAP_FRAME_SELECTOR(frame.gs) == GDT_SELECTOR_NULL);
 }
 
 /*
@@ -8685,26 +8689,73 @@ static Win32Process *spawn_pair(const SuiteContext *context, const char *name, T
 }
 
 /*
+ * The switches of the trace that round robin decides, in order: every one
+ * but the kernel lock's detours. A thread that finds the lock held lends its
+ * turn to the thread holding it, out of the queue's order, and is handed the
+ * lock at the queue's front, so the queue goes on after its next turn as if
+ * the detour had not been (ADR-350). A detour runs from the switch to the
+ * holder through that next turn; detours that overlap make one.
+ */
+static uint32_t round_robin_switches(const SchedulerStats *stats, uint32_t *out)
+{
+    uint32_t waiters[SCHEDULER_TRACE_LEN];
+    uint32_t waiting = 0;
+    uint32_t kept = 0;
+
+    for (uint32_t i = 0; i < stats->switches; i++) {
+        uint32_t tid = stats->trace[i];
+
+        if (stats->causes[i] == SchedulerSwitchLockWait && i != 0) {
+            waiters[waiting++] = stats->trace[i - 1];
+            continue;
+        }
+
+        bool returned = false;
+
+        for (uint32_t w = 0; w < waiting && !returned; w++) {
+            if (waiters[w] == tid) {
+                waiters[w] = waiters[--waiting];
+                returned = true;
+            }
+        }
+        if (returned || waiting != 0) {
+            continue;
+        }
+        out[kept++] = tid;
+    }
+
+    return kept;
+}
+
+/*
  * Whether every switch went to the next thread in the queue's order, as round
  * robin does however the switches came about: a yield and a preemption both
  * put the running thread at the back. A thread that has ended never runs
  * again and is skipped from then on, and the controller queued `order`, first
  * to last. Only the most recent SCHEDULER_TRACE_LEN switches are kept, and a
- * test that looks at the order never makes more.
+ * test that looks at the order never makes more. The kernel lock's detours
+ * are left out.
  */
 static bool trace_is_round_robin(const SchedulerStats *stats, const uint32_t *order,
                                  size_t order_len)
 {
-    if (stats->switches == 0 || stats->switches > SCHEDULER_TRACE_LEN ||
-        stats->trace[0] != order[0]) {
+    uint32_t trace[SCHEDULER_TRACE_LEN];
+
+    if (stats->switches == 0 || stats->switches > SCHEDULER_TRACE_LEN) {
         return false;
     }
 
-    for (uint32_t i = 1; i < stats->switches; i++) {
+    uint32_t switches = round_robin_switches(stats, trace);
+
+    if (switches == 0 || trace[0] != order[0]) {
+        return false;
+    }
+
+    for (uint32_t i = 1; i < switches; i++) {
         size_t previous = order_len;
 
         for (size_t k = 0; k < order_len; k++) {
-            if (order[k] == stats->trace[i - 1]) {
+            if (order[k] == trace[i - 1]) {
                 previous = k;
             }
         }
@@ -8718,15 +8769,15 @@ static bool trace_is_round_robin(const SchedulerStats *stats, const uint32_t *or
         for (size_t step = 1; step <= order_len && next == 0; step++) {
             uint32_t candidate = order[(previous + step) % order_len];
 
-            for (uint32_t later = i; later < stats->switches; later++) {
-                if (stats->trace[later] == candidate) {
+            for (uint32_t later = i; later < switches; later++) {
+                if (trace[later] == candidate) {
                     next = candidate;
                     break;
                 }
             }
         }
 
-        if (stats->trace[i] != next) {
+        if (trace[i] != next) {
             return false;
         }
     }
@@ -9671,9 +9722,43 @@ static const StatusCheck kernel_lock_checks[] = {
 static const StatusCheck kernel_time_checks[] = {
     {"ktime_calls_long", APP_KTIME_CALLS_LONG},
     {"ktime_ticks_kept", APP_KTIME_TICKS_KEPT},
+    {"ktime_interleaved", APP_KTIME_INTERLEAVED},
 };
 
 #define KERNEL_TIME_CHECKS_LEN (sizeof(kernel_time_checks) / sizeof(kernel_time_checks[0]))
+
+static const StatusCheck kernel_preempt_checks[] = {
+    {"kpreempt_call_long", APP_KPREEMPT_CALL_LONG},
+    {"kpreempt_turns", APP_KPREEMPT_TURNS_TAKEN},
+};
+
+#define KERNEL_PREEMPT_CHECKS_LEN (sizeof(kernel_preempt_checks) / sizeof(kernel_preempt_checks[0]))
+
+static const StatusCheck interlocked_checks[] = {
+    {"interlocked_increments", APP_INTERLOCKED_INCREMENTS},
+    {"interlocked_tokens", APP_INTERLOCKED_TOKENS},
+};
+
+#define INTERLOCKED_CHECKS_LEN (sizeof(interlocked_checks) / sizeof(interlocked_checks[0]))
+
+/* thread.interlocked's quanta: a fifty-third of a tick, a fifth of a millisecond. */
+#define INTERLOCKED_STRESS 53U
+
+static const StatusCheck torture_checks[] = {
+    {"torture_memory", APP_TORTURE_MEMORY},
+    {"torture_copies", APP_TORTURE_COPIES},
+    {"torture_interlocked", APP_TORTURE_INTERLOCKED},
+    {"torture_events", APP_TORTURE_EVENTS},
+    {"torture_sections", APP_TORTURE_SECTIONS},
+    {"torture_children", APP_TORTURE_CHILDREN},
+    {"torture_kills", APP_TORTURE_KILLS},
+};
+
+#define TORTURE_CHECKS_LEN (sizeof(torture_checks) / sizeof(torture_checks[0]))
+
+/* The least the torture's run is to show of switches inside the kernel and waits for its lock. */
+#define TORTURE_KERNEL_PREEMPTIONS 50U
+#define TORTURE_LOCK_WAITS 5U
 
 static const StatusCheck tls_checks[] = {
     {"tls_allocated", APP_TLS_ALLOCATED},   {"tls_new_thread_zero", APP_TLS_NEW_THREAD_ZERO},
@@ -12247,6 +12332,112 @@ static void run_sched_kernel_time_checks(const SuiteContext *context)
 }
 
 /*
+ * A thread in a long kernel call is switched away when a tick ends its
+ * quantum there, as in its own code (ADR-352): the spinners take turns while
+ * the call lasts, each switch counted as one made inside the kernel, and the
+ * spinners' own as preemptions.
+ */
+static void run_sched_kernel_preempt_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+
+    scheduler_reset_stats();
+
+    Win32Process *process = spawn_named(context, BOOT_APPLICATION_MODULE_NAME);
+
+    if (process == NULL) {
+        qemu_test_check("thread_spawned", false);
+        return;
+    }
+
+    process_outcome_t outcome = process_start(process);
+    const SchedulerStats *stats = scheduler_stats();
+
+    report_switches(stats);
+
+    inspect(process);
+    qemu_test_check("thread_exited", outcome == ProcessExited);
+    qemu_test_check("kpreempt_counted", stats->kernel_preemptions >= APP_KPREEMPT_TURNS &&
+                                            kernel_ticks_accounted(stats) &&
+                                            stats->space_loads == 0);
+    report_status_checks(kernel_preempt_checks, KERNEL_PREEMPT_CHECKS_LEN, process_exit_code());
+
+    check_reaped(context, &process, 1, baseline);
+}
+
+/*
+ * The interlocked calls are one step against the program's own LOCK INC and
+ * XCHG on the same value (ADR-353), with quanta so short that a switch in
+ * the middle of a call comes often: the suite cuts them for the run, and
+ * the calls are counted switched in.
+ */
+static void run_thread_interlocked_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+
+    scheduler_reset_stats();
+
+    Win32Process *process = spawn_named(context, BOOT_APPLICATION_MODULE_NAME);
+
+    if (process == NULL) {
+        qemu_test_check("thread_spawned", false);
+        return;
+    }
+
+    scheduler_set_stress(INTERLOCKED_STRESS);
+    process_outcome_t outcome = process_start(process);
+    scheduler_set_stress(1);
+
+    const SchedulerStats *stats = scheduler_stats();
+
+    report_switches(stats);
+
+    inspect(process);
+    qemu_test_check("thread_exited", outcome == ProcessExited);
+    qemu_test_check("interlocked_switched_in", stats->kernel_preemptions > 0);
+    report_status_checks(interlocked_checks, INTERLOCKED_CHECKS_LEN, process_exit_code());
+
+    check_reaped(context, &process, 1, baseline);
+}
+
+/*
+ * Every kind of thread at once, quanta cut to a fifty-third of a tick
+ * (ADR-354): each checks its own work, and the run has to have switched
+ * threads inside the kernel, and had them wait for its lock, often enough to
+ * mean something. Every frame comes back with the processes.
+ */
+static void run_sched_torture_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+
+    scheduler_reset_stats();
+
+    Win32Process *process = spawn_named(context, BOOT_APPLICATION_MODULE_NAME);
+
+    if (process == NULL) {
+        qemu_test_check("thread_spawned", false);
+        return;
+    }
+
+    scheduler_set_stress(INTERLOCKED_STRESS);
+    process_outcome_t outcome = process_start(process);
+    scheduler_set_stress(1);
+
+    const SchedulerStats *stats = scheduler_stats();
+
+    report_switches(stats);
+
+    inspect(process);
+    qemu_test_check("thread_exited", outcome == ProcessExited);
+    qemu_test_check("torture_switched_in",
+                    stats->kernel_preemptions >= TORTURE_KERNEL_PREEMPTIONS &&
+                        stats->lock_waits >= TORTURE_LOCK_WAITS);
+    report_status_checks(torture_checks, TORTURE_CHECKS_LEN, process_exit_code());
+
+    check_reaped(context, &process, 1, baseline);
+}
+
+/*
  * Both programs spin while they wait for their own workers, so the timer is
  * what moves every thread on, and the two processes' threads share one
  * queue.
@@ -12733,6 +12924,12 @@ void suites_run(const char *name, const SuiteContext *context)
         run_sched_kernel_lock_exit_checks(context);
     } else if (strcmp(name, SCHED_KERNEL_TIME_SUITE) == 0) {
         run_sched_kernel_time_checks(context);
+    } else if (strcmp(name, SCHED_KERNEL_PREEMPT_SUITE) == 0) {
+        run_sched_kernel_preempt_checks(context);
+    } else if (strcmp(name, THREAD_INTERLOCKED_SUITE) == 0) {
+        run_thread_interlocked_checks(context);
+    } else if (strcmp(name, SCHED_TORTURE_SUITE) == 0) {
+        run_sched_torture_checks(context);
     } else if (strcmp(name, K32_LOAD_DATA_SUITE) == 0) {
         run_load_data_checks(context);
     } else if (strcmp(name, THREAD_TLS_SUITE) == 0) {

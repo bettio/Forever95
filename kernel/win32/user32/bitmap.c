@@ -15,6 +15,7 @@
 #include "phys.h"
 #include "physmap.h"
 #include "process.h"
+#include "scheduler.h"
 #include "user32_internal.h"
 
 /*
@@ -268,8 +269,15 @@ void user32_bitmap_pull(uint32_t bitmap)
     bool whole = store->stale || store->changes != space->changes;
     bool failed = false;
 
+    /*
+     * The marks read, the rows they name read, and the marks cleared, as one
+     * step against the program's other threads: a page one of them wrote in
+     * between would otherwise lose its mark unread (ADR-353).
+     */
+    scheduler_no_switch_enter();
     if (stride > ROW_BYTES || (!whole && vm_dirty_pages(&space->vm, info->section_bits, size,
                                                         dirty_map, DIRTY_MAP_PAGES) == 0)) {
+        scheduler_no_switch_leave();
         return;
     }
     section_stats.reads++;
@@ -290,6 +298,7 @@ void user32_bitmap_pull(uint32_t bitmap)
     }
     vm_clear_dirty_range(&space->vm, info->section_bits, size);
     irq_window_leave();
+    scheduler_no_switch_leave();
     store->stale = failed;
     store->changes = space->changes;
 }
@@ -373,6 +382,8 @@ void user32_bitmap_settle(uint32_t bitmap, GfxRect rect)
     AddressSpace *space = process_address_space();
     BitmapPixels *store = store_of(bitmap);
 
+    /* One step as the read is, and for the same reason: each row is copied in and out whole. */
+    scheduler_no_switch_enter();
     if (vm_dirty_pages(&space->vm, written, written_size, dirty_map, DIRTY_MAP_PAGES) != 0) {
         store->stale = true;
     }
@@ -396,6 +407,7 @@ void user32_bitmap_settle(uint32_t bitmap, GfxRect rect)
     /* The program's bytes now hold the pixels: what it writes next marks them again. */
     vm_clear_dirty_range(&space->vm, written, written_size);
     irq_window_leave();
+    scheduler_no_switch_leave();
 }
 
 /*

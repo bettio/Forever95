@@ -322,6 +322,7 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
     idt_set_v86_fault_handler(vm86_fault);
 #endif
     idt_set_user_entry_handler(scheduler_lock_enter);
+    idt_set_kernel_interrupt_handler(scheduler_kernel_interrupted);
     idt_set_user_return_handler(process_return_to_user);
     pic_init();
     fpu_init();

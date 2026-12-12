@@ -6676,6 +6676,106 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: ktime_kernel_ticks PASS"
             "CHECK: ktime_calls_long PASS"
             "CHECK: ktime_ticks_kept PASS"
+            "CHECK: ktime_interleaved PASS"
+            "CHECK: thread_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
+    # A thread in a long kernel call is switched away at its quantum's end,
+    # and two threads spinning in ring 3 take their turns meanwhile (ADR-352).
+    forever95_build_pe_fixture(
+        NAME app_kpreempt
+        SOURCE app_kpreempt.c
+        DEF kernel32_kpreempt.def
+        PROFILE minimal
+        OUT_VARIABLE kpreempt_fixture)
+
+    forever95_add_qemu_test(
+        NAME sched.kernel_preempt
+        APP "${kpreempt_fixture}"
+        MEMORY 256
+        TIMEOUT 60
+        LABELS "sched;thread"
+        EXPECT
+            "TEST_BEGIN: sched.kernel_preempt"
+            "CHECK: sched_causes PASS"
+            "CHECK: thread_exited PASS"
+            "CHECK: kpreempt_counted PASS"
+            "CHECK: kpreempt_call_long PASS"
+            "CHECK: kpreempt_turns PASS"
+            "CHECK: thread_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
+    # The interlocked calls are one step against the program's own LOCK INC
+    # and XCHG, with quanta cut short so that switches inside the calls come
+    # often (ADR-353).
+    forever95_build_pe_fixture(
+        NAME app_interlocked
+        SOURCE app_interlocked.c
+        DEF kernel32_interlocked.def
+        PROFILE minimal
+        OUT_VARIABLE interlocked_fixture)
+
+    forever95_add_qemu_test(
+        NAME thread.interlocked
+        APP "${interlocked_fixture}"
+        TIMEOUT 60
+        LABELS "thread;sched;win32"
+        EXPECT
+            "TEST_BEGIN: thread.interlocked"
+            "CHECK: sched_causes PASS"
+            "CHECK: thread_exited PASS"
+            "CHECK: interlocked_switched_in PASS"
+            "CHECK: interlocked_increments PASS"
+            "CHECK: interlocked_tokens PASS"
+            "CHECK: thread_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
+    # Every kind of thread at once, quanta cut to a fifty-third of a tick:
+    # memory, copies, interlocked calls, events, critical sections, and
+    # children started and ended (ADR-354).
+    forever95_build_pe_fixture(
+        NAME app_torture
+        SOURCE app_torture.c
+        DEF kernel32_torture.def
+        PROFILE minimal
+        OUT_VARIABLE torture_fixture)
+
+    forever95_add_qemu_test(
+        NAME sched.torture
+        APP "${torture_fixture}"
+        MEMORY 128
+        TIMEOUT 120
+        LABELS "sched;thread;process"
+        EXPECT
+            "TEST_BEGIN: sched.torture"
+            "CHECK: sched_causes PASS"
+            "CHECK: thread_exited PASS"
+            "CHECK: torture_switched_in PASS"
+            "CHECK: torture_memory PASS"
+            "CHECK: torture_copies PASS"
+            "CHECK: torture_interlocked PASS"
+            "CHECK: torture_events PASS"
+            "CHECK: torture_sections PASS"
+            "CHECK: torture_children PASS"
+            "CHECK: torture_kills PASS"
             "CHECK: thread_frames PASS"
             "TEST_RESULT: PASS"
         REJECT

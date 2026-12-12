@@ -40,6 +40,8 @@ typedef void (*idt_user_return_handler_t)(TrapFrame *frame);
 
 typedef void (*idt_user_entry_handler_t)(void);
 
+typedef void (*idt_kernel_interrupt_handler_t)(void);
+
 /*
  * Returns only once the fault has been handed to the program's own frames,
  * the frame sent on to them; otherwise it ends whatever was running there.
@@ -120,6 +122,16 @@ void idt_set_v86_fault_handler(idt_user_fault_handler_t handler);
  * @param handler Called with nothing: the entry's frame is not its business
  */
 void idt_set_user_entry_handler(idt_user_entry_handler_t handler);
+
+/**
+ * @brief Name the function every interrupt taken in ring 0 goes through last
+ *
+ * Called once the interrupt has been served and acknowledged. It may switch
+ * to another thread and come back to finish the return later (ADR-352).
+ *
+ * @param handler Called with nothing
+ */
+void idt_set_kernel_interrupt_handler(idt_kernel_interrupt_handler_t handler);
 
 /**
  * @brief Name the function every return to ring 3 or virtual-8086 mode goes through

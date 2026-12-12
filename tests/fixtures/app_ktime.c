@@ -11,6 +11,11 @@
  * tick count has to move on by about a hundred meanwhile. A kernel that ran
  * with interrupts off would keep one tick a call at most, latched until the
  * call returns.
+ *
+ * Then a sibling keeps writing a rising count into the first and the last
+ * word of what is copied, while the copies go on: in at least one copy the
+ * last word has to be ahead of the first by more than one, which only a
+ * switch to the sibling in the middle of the copy can make (ADR-352).
  */
 
 #include "app_checks.h"
@@ -28,6 +33,13 @@ typedef struct
 } SYSTEMTIME;
 
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
+__declspec(dllimport) void *__stdcall CreateThread(void *lpThreadAttributes,
+                                                   unsigned long dwStackSize,
+                                                   unsigned long(__stdcall *lpStartAddress)(void *),
+                                                   void *lpParameter, unsigned long dwCreationFlags,
+                                                   unsigned long *lpThreadId);
+__declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
+                                                                  unsigned long dwMilliseconds);
 __declspec(dllimport) void __stdcall GetLocalTime(SYSTEMTIME *lpSystemTime);
 __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
 __declspec(dllimport) void __stdcall RtlMoveMemory(void *Destination, const void *Source,
@@ -45,8 +57,32 @@ __declspec(dllimport) void *__stdcall VirtualAlloc(void *lpAddress, unsigned lon
  * limit fill a second: the second measured after may run faster, as the host
  * is less busy, and still hold no more than the limit.
  */
-#define FIRST_SIZE 0x00040000UL
+#define FIRST_SIZE 0x00200000UL
 #define LAST_SIZE 0x02000000UL
+
+#define INFINITE 0xFFFFFFFFUL
+
+/* The copies made while the sibling writes, each a long call. */
+#define INTERLEAVE_COPIES 20UL
+
+static volatile unsigned long *volatile first_word;
+static volatile unsigned long *volatile last_word;
+static volatile unsigned long stop;
+
+static unsigned long __stdcall writer(void *argument)
+{
+    unsigned long count = 0;
+
+    (void) argument;
+
+    while (!stop) {
+        count++;
+        *first_word = count;
+        *last_word = count;
+    }
+
+    return 0;
+}
 
 static unsigned short second_now(void)
 {
@@ -115,6 +151,27 @@ void mainCRTStartup(void)
     }
     if (ticks >= APP_KTIME_TICKS_WANTED && ticks <= APP_KTIME_TICKS_LIMIT) {
         bits |= APP_KTIME_TICKS_KEPT;
+    }
+
+    first_word = (volatile unsigned long *) source;
+    last_word = (volatile unsigned long *) (source + size - sizeof(unsigned long));
+
+    void *sibling = CreateThread(0, 0, writer, 0, 0, 0);
+    unsigned long i;
+
+    for (i = 0; sibling != 0 && i < INTERLEAVE_COPIES; i++) {
+        const volatile unsigned long *copied_first = (const volatile unsigned long *) destination;
+        const volatile unsigned long *copied_last =
+            (const volatile unsigned long *) (destination + size - sizeof(unsigned long));
+
+        RtlMoveMemory(destination, source, size);
+        if (*copied_last >= *copied_first + 2) {
+            bits |= APP_KTIME_INTERLEAVED;
+        }
+    }
+    stop = 1;
+    if (sibling != 0) {
+        WaitForSingleObject(sibling, INFINITE);
     }
 
     ExitProcess(APP_CHECKS_STATUS(bits));

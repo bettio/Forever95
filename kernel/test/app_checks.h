@@ -1160,6 +1160,29 @@
 #define APP_KTIME_TICKS_LIMIT 150UL
 #define APP_KTIME_CALLS_LONG 0x0001
 #define APP_KTIME_TICKS_KEPT 0x0002
+#define APP_KTIME_INTERLEAVED 0x0004
+
+/*
+ * sched.kernel_preempt's bits (ADR-352): the copy spanned so many ticks, and
+ * each spinner took so many turns while it lasted.
+ */
+#define APP_KPREEMPT_CALL_TICKS 24UL
+#define APP_KPREEMPT_TURNS 4UL
+#define APP_KPREEMPT_CALL_LONG 0x0001
+#define APP_KPREEMPT_TURNS_TAKEN 0x0002
+
+/* thread.interlocked's bits (ADR-353): no increment lost; no token lost or doubled. */
+#define APP_INTERLOCKED_INCREMENTS 0x0001
+#define APP_INTERLOCKED_TOKENS 0x0002
+
+/* sched.torture's bits (ADR-354): each kind of thread's own check of its work. */
+#define APP_TORTURE_MEMORY 0x0001
+#define APP_TORTURE_COPIES 0x0002
+#define APP_TORTURE_INTERLOCKED 0x0004
+#define APP_TORTURE_EVENTS 0x0008
+#define APP_TORTURE_SECTIONS 0x0010
+#define APP_TORTURE_CHILDREN 0x0020
+#define APP_TORTURE_KILLS 0x0040
 
 /*
  * The thread.tls test (TG18): two threads with values of their own in the

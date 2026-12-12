@@ -77,10 +77,32 @@ static bool thread_running;
  */
 static bool idling;
 
-static void record(const Thread *next)
+static void record(const Thread *next, scheduler_switch_cause_t cause)
 {
     stats.trace[stats.switches % SCHEDULER_TRACE_LEN] = next->tid;
+    stats.causes[stats.switches % SCHEDULER_TRACE_LEN] = (uint8_t) cause;
     stats.switches++;
+
+    switch (cause) {
+    case SchedulerSwitchStart:
+        stats.starts++;
+        break;
+    case SchedulerSwitchYield:
+        stats.yields++;
+        break;
+    case SchedulerSwitchPreemption:
+        stats.preemptions++;
+        break;
+    case SchedulerSwitchKernelPreemption:
+        stats.kernel_preemptions++;
+        break;
+    case SchedulerSwitchLockWait:
+        stats.lock_waits++;
+        break;
+    case SchedulerSwitchLeave:
+        stats.leaves++;
+        break;
+    }
 }
 
 /*
@@ -150,7 +172,8 @@ static void load_fpu(const Thread *next)
  * The controller is not a thread and has no x87 state of its own: whatever
  * thread it last saw leave kept its state then.
  */
-static void switch_to(Thread *prev, KernelContext *from, Thread *next)
+static void switch_to(Thread *prev, KernelContext *from, Thread *next,
+                      scheduler_switch_cause_t cause)
 {
     if ((cpu_read_eflags() & CPU_EFLAGS_INTERRUPT) != 0) {
         panic("a thread switch was made with interrupts on");
@@ -161,7 +184,7 @@ static void switch_to(Thread *prev, KernelContext *from, Thread *next)
     }
 
     check_resumable(next);
-    record(next);
+    record(next, cause);
 
     if (prev != NULL) {
         keep_fpu(prev);
@@ -287,8 +310,7 @@ static void run_until_none_can(void)
         }
 
         if (next != NULL) {
-            stats.starts++;
-            switch_to(NULL, &runner_context, next);
+            switch_to(NULL, &runner_context, next, SchedulerSwitchStart);
             process_collect();
             continue;
         }
@@ -311,8 +333,7 @@ static void run_until_none_can(void)
 
 void scheduler_enter(Thread *thread)
 {
-    stats.starts++;
-    switch_to(NULL, &runner_context, thread);
+    switch_to(NULL, &runner_context, thread, SchedulerSwitchStart);
     run_until_none_can();
 }
 
@@ -331,7 +352,7 @@ void scheduler_run(void)
  * switch from ever landing in the middle of the kernel's own work, whether the
  * thread asked for it or the timer did.
  */
-static void rotate(const TrapFrame *frame, uint32_t *counter)
+static void rotate(const TrapFrame *frame, scheduler_switch_cause_t cause)
 {
     Thread *current = thread_current();
 
@@ -348,9 +369,8 @@ static void rotate(const TrapFrame *frame, uint32_t *counter)
 
     current->state = ThreadReady;
     scheduler_add(current);
-    (*counter)++;
 
-    switch_to(current, &current->context, next);
+    switch_to(current, &current->context, next, cause);
 }
 
 void scheduler_preempt_kernel(void)
@@ -378,18 +398,31 @@ void scheduler_preempt_kernel(void)
     current->kernel_preempted = true;
     execution_context_save(&current->preempted_space, &current->preempted_loaded);
     scheduler_add(current);
-    stats.kernel_preemptions++;
 
-    switch_to(current, &current->context, next);
+    switch_to(current, &current->context, next, SchedulerSwitchKernelPreemption);
 }
 
+void scheduler_kernel_interrupted(void)
+{
+    if (thread_running && reschedule) {
+        scheduler_preempt_kernel();
+    }
+}
+
+/* The controller is never switched away, and needs no section. */
 void scheduler_no_switch_enter(void)
 {
-    thread_current()->no_switch_depth++;
+    if (thread_running) {
+        thread_current()->no_switch_depth++;
+    }
 }
 
 void scheduler_no_switch_leave(void)
 {
+    if (!thread_running) {
+        return;
+    }
+
     uint32_t flags = cpu_interrupts_save();
     Thread *current = thread_current();
 
@@ -409,7 +442,7 @@ void scheduler_yield(const TrapFrame *frame)
 
     scheduler_serve_pending();
     scheduler_lock_leave();
-    rotate(frame, &stats.yields);
+    rotate(frame, SchedulerSwitchYield);
     scheduler_lock_enter();
 
     cpu_interrupts_restore(flags);
@@ -422,7 +455,7 @@ void scheduler_preempt(const TrapFrame *frame)
     }
 
     reschedule = false;
-    rotate(frame, &stats.preemptions);
+    rotate(frame, SchedulerSwitchPreemption);
 }
 
 static void leave(void);
@@ -488,8 +521,7 @@ static void leave(void)
     Thread *next = pick_next();
 
     if (next != NULL) {
-        stats.leaves++;
-        switch_to(current, &current->context, next);
+        switch_to(current, &current->context, next, SchedulerSwitchLeave);
         return;
     }
 
@@ -551,8 +583,7 @@ void scheduler_lock_enter(void)
 
         current->state = ThreadAwaitingKernel;
         scheduler_remove(owner);
-        stats.lock_waits++;
-        switch_to(current, &current->context, owner);
+        switch_to(current, &current->context, owner, SchedulerSwitchLockWait);
 
         if (kernel_lock_owner(&kernel_lock) != current) {
             panic("a thread came back from waiting for the kernel lock without it");

@@ -94,7 +94,10 @@ static void load(void)
 
     /*
      * A far jump is the only way to make CS adopt the new descriptor; the data
-     * selectors are reloaded by hand afterwards.
+     * selectors are reloaded by hand afterwards. GS is the null selector, as
+     * everywhere in the kernel (ADR-352): every thread switch comes through
+     * here, and a thread switched to inside the kernel goes on with what it
+     * finds.
      */
     __asm__ __volatile__(
         "ljmp $" STRINGIFY(
@@ -105,6 +108,7 @@ static void load(void)
                                                                     "mov %%eax, %%ds\n"
                                                                     "mov %%eax, %%es\n"
                                                                     "mov %%eax, %%ss\n"
+                                                                    "xor %%eax, %%eax\n"
                                                                     "mov %%eax, %%gs\n"
         :
         :

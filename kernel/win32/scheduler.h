@@ -20,13 +20,30 @@ extern "C" {
 /*
  * Round robin over every thread of every process (protected-runtime spec
  * section 11, ADR-060, ADR-061). A thread gives the CPU up by asking to, by
- * ending, or when the timer says its quantum is over. The kernel itself is
- * never preempted: every switch happens with interrupts off, on the way back
- * to ring 3 from the gate or from the timer.
+ * ending, or when the timer says its quantum is over: on its way back to
+ * ring 3, or inside the kernel's code, where it keeps the kernel lock
+ * (ADR-350, ADR-352). Every switch happens with interrupts off.
  */
 
 /* How many of the most recent switches the trace keeps. */
 #define SCHEDULER_TRACE_LEN 256U
+
+/* Why the scheduler switched threads: every switch has one cause (ADR-354). */
+typedef enum
+{
+    /* The controller starting the first thread queued. */
+    SchedulerSwitchStart,
+    /* A yield, from inside the gate, out of ring 3. */
+    SchedulerSwitchYield,
+    /* The end of a quantum, out of ring 3. */
+    SchedulerSwitchPreemption,
+    /* The end of a quantum inside the kernel, the kernel lock kept (ADR-352). */
+    SchedulerSwitchKernelPreemption,
+    /* A thread that found the kernel lock held, to the thread holding it (ADR-350). */
+    SchedulerSwitchLockWait,
+    /* A thread that blocked, parked or ended. */
+    SchedulerSwitchLeave
+} scheduler_switch_cause_t;
 
 typedef struct
 {
@@ -89,6 +106,9 @@ typedef struct
 
     /* The TID each switch went to, oldest first once it has wrapped. */
     uint32_t trace[SCHEDULER_TRACE_LEN];
+
+    /* Why each of those switches was made, a scheduler_switch_cause_t. */
+    uint8_t causes[SCHEDULER_TRACE_LEN];
 } SchedulerStats;
 
 /**
@@ -140,9 +160,10 @@ void scheduler_yield(const TrapFrame *frame);
 /**
  * @brief Let the next queued thread run if the running one's quantum is over
  *
- * Called with every frame about to return to ring 3: that return is the only
- * point a thread is preempted at (spec section 11.3). Before the quantum is
- * over, or with nothing queued, it returns at once.
+ * Called with every frame about to return to ring 3, one of the two points a
+ * thread is preempted at; the other is inside the kernel, when an interrupt
+ * finds the quantum over there (ADR-352). Before the quantum is over, or with
+ * nothing queued, it returns at once.
  *
  * @param frame The entry the thread is about to return from
  */
@@ -159,6 +180,15 @@ void scheduler_preempt(const TrapFrame *frame);
  * Interrupts off.
  */
 void scheduler_preempt_kernel(void);
+
+/**
+ * @brief What an interrupt that found a thread in the kernel's code does last
+ *
+ * Once the thread's quantum is over, it is switched away there and then,
+ * keeping the kernel lock (ADR-352). The controller, idle or in a section of
+ * long work, is never switched away. Interrupts off.
+ */
+void scheduler_kernel_interrupted(void);
 
 /**
  * @brief Begin kernel code no switch may cut

@@ -146,6 +146,7 @@ static idt_user_fault_handler_t user_fault_handler;
 static idt_user_fault_handler_t v86_fault_handler;
 #endif
 static idt_user_entry_handler_t user_entry_handler;
+static idt_kernel_interrupt_handler_t kernel_interrupt_handler;
 static idt_user_return_handler_t user_return_handler;
 
 static void set_gate(size_t vector, void (*handler)(void), uint8_t type_and_attributes)
@@ -282,7 +283,11 @@ void trap_dispatch(TrapFrame *frame)
         enter_from_user(from_user);
         syscall_handler(frame);
         cpu_disable_interrupts();
-    } else if (!irq_serve(frame)) {
+    } else if (irq_serve(frame)) {
+        if (!from_user && kernel_interrupt_handler != NULL) {
+            kernel_interrupt_handler();
+        }
+    } else {
         uint32_t cr2 = frame->vector == PAGE_FAULT_VECTOR ? cpu_read_cr2() : 0;
 
         enter_from_user(from_user);
@@ -303,6 +308,11 @@ void idt_set_syscall_handler(idt_syscall_handler_t handler)
 void idt_set_user_entry_handler(idt_user_entry_handler_t handler)
 {
     user_entry_handler = handler;
+}
+
+void idt_set_kernel_interrupt_handler(idt_kernel_interrupt_handler_t handler)
+{
+    kernel_interrupt_handler = handler;
 }
 
 void idt_set_user_return_handler(idt_user_return_handler_t handler)
