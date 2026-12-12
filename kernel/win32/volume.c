@@ -15,6 +15,7 @@
 
 #include "abi.h"
 #include "calendar.h"
+#include "cpu.h"
 #include "kernel32.h"
 #include "libk.h"
 #include "physmap.h"
@@ -180,6 +181,8 @@ static void ask_told(Volume *volume, uint32_t index, uint32_t op, uint32_t argum
     slot->arguments[0] = argument;
     stamp_slot(slot);
     slot->sequence = ++volume->sequence;
+    /* The request whole before the server, which may run at any moment, can see it asked. */
+    cpu_compiler_barrier();
     slot->state = FS_SLOT_ASKED;
     component_notify_from_kernel(volume->server, volume->server_generation, volume->channel);
 }
@@ -359,6 +362,7 @@ volume_result_t volume_ask(FsSlot *slot)
 
     stamp_slot(slot);
     slot->sequence = ++volume->sequence;
+    cpu_compiler_barrier();
     slot->state = FS_SLOT_ASKED;
     component_notify_from_kernel(volume->server, volume->server_generation, volume->channel);
     while (slot->state != FS_SLOT_ANSWERED && volume->ready) {

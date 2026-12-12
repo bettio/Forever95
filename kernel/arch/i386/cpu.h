@@ -152,6 +152,17 @@ static inline void cpu_disable_interrupts(void)
 }
 
 /**
+ * @brief Keep the compiler from moving memory accesses across this point
+ *
+ * For stores another thread reads in their order, on this one CPU: once they
+ * are emitted in order, the processor keeps it (ADR-353).
+ */
+static inline void cpu_compiler_barrier(void)
+{
+    __asm__ __volatile__("" ::: "memory");
+}
+
+/**
  * @brief Whether maskable interrupts are on
  */
 static inline bool cpu_interrupts_enabled(void)

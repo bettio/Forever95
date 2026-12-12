@@ -6,6 +6,7 @@
 
 #include "kernel32.h"
 
+#include "cpu.h"
 #include "handle_table.h"
 #include "libk.h"
 #include "process.h"
@@ -128,9 +129,10 @@ void WINAPI k32_DeleteCriticalSection(CRITICAL_SECTION *lpCriticalSection)
 /*
  * Windows 95 has no XADD to lean on (it runs on a 386), so its increment and
  * decrement answer only the sign of the new value: 1, 0 or -1, wrapping as
- * the hardware does (Q42SYS il). The kernel is never preempted, so the copy
- * in, the change and the copy out are one step to every other thread. A
- * value the program cannot reach faults there, and ends the process here.
+ * the hardware does (Q42SYS il). The copy in, the change and the copy out are
+ * one step with interrupts off, so neither another call nor another thread's
+ * own LOCK INC on the same value comes between them (ADR-353). A value the
+ * program cannot reach faults there, and ends the process here.
  */
 static LONG sign_of(LONG value)
 {
@@ -143,15 +145,18 @@ static LONG sign_of(LONG value)
 
 static LONG add_to(LONG *addend, uint32_t delta, const char *call)
 {
-    LONG value;
+    LONG value = 0;
+    uint32_t flags = cpu_interrupts_save();
+    bool done = process_copy_in(&value, addend, sizeof(value));
 
-    if (!process_copy_in(&value, addend, sizeof(value))) {
-        process_abort(call);
+    if (done) {
+        value = (LONG) ((uint32_t) value + delta);
+        done = process_copy_out(addend, &value, sizeof(value));
     }
 
-    value = (LONG) ((uint32_t) value + delta);
+    cpu_interrupts_restore(flags);
 
-    if (!process_copy_out(addend, &value, sizeof(value))) {
+    if (!done) {
         process_abort(call);
     }
 
@@ -171,10 +176,14 @@ LONG WINAPI k32_InterlockedDecrement(LONG *lpAddend)
 /* XCHG is a 386 instruction, so this one answers the old value itself (Q42SYS xchg). */
 LONG WINAPI k32_InterlockedExchange(LONG *Target, LONG Value)
 {
-    LONG old;
+    LONG old = 0;
+    uint32_t flags = cpu_interrupts_save();
+    bool done = process_copy_in(&old, Target, sizeof(old)) &&
+                process_copy_out(Target, &Value, sizeof(Value));
 
-    if (!process_copy_in(&old, Target, sizeof(old)) ||
-        !process_copy_out(Target, &Value, sizeof(Value))) {
+    cpu_interrupts_restore(flags);
+
+    if (!done) {
         process_abort("InterlockedExchange");
     }
 

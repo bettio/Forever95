@@ -622,7 +622,7 @@ DWORD kernel32_file_load(const char *full, uint8_t *bytes, uint32_t capacity, ui
         slot->arguments[2] = asked;
         error = ask(slot);
 
-        uint32_t got = slot->data_length;
+        uint32_t got = volume_read_once(&slot->data_length);
 
         if (error == ERROR_SUCCESS && got <= asked) {
             memcpy(bytes + done, slot->data, got);
@@ -725,7 +725,7 @@ bool kernel32_file_read(FileObject *file, void *buffer, DWORD count, DWORD *read
         slot->arguments[2] = asked;
 
         DWORD error = ask(slot);
-        uint32_t got = slot->data_length;
+        uint32_t got = volume_read_once(&slot->data_length);
         bool copied = error != ERROR_SUCCESS || got > asked ||
                       process_copy_out((uint8_t *) buffer + done, slot->data, got);
 
@@ -794,7 +794,7 @@ bool kernel32_file_write(FileObject *file, const void *buffer, DWORD count, DWOR
         slot->data_length = asked;
 
         DWORD error = ask(slot);
-        uint32_t put = slot->results[0];
+        uint32_t put = volume_read_once(&slot->results[0]);
 
         /* A mapping of the file takes the bytes into the pages nothing has touched (ADR-201). */
         if (put <= asked) {
@@ -838,7 +838,7 @@ DWORD kernel32_file_read_at(FileObject *file, uint32_t where, void *bytes, uint3
         slot->arguments[2] = asked;
         error = ask(slot);
 
-        uint32_t got = slot->data_length;
+        uint32_t got = volume_read_once(&slot->data_length);
 
         if (error == ERROR_SUCCESS && got > asked) {
             error = ERROR_GEN_FAILURE;

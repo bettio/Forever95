@@ -386,8 +386,12 @@ static heap_error_t alloc_with_room(Heap *heap, uint32_t size, uint32_t flags, u
         return error;
     }
 
+    /*
+     * The header was written just now, but the program's other threads may
+     * run in between: a length shorter than the block asked for is theirs.
+     */
     uint32_t word;
-    if (!read_word(heap, block, &word)) {
+    if (!read_word(heap, block, &word) || (word & HEAP_LENGTH_MASK) < need) {
         return HeapCorrupt;
     }
 
@@ -531,7 +535,7 @@ heap_error_t heap_realloc(Heap *heap, uint32_t address, uint32_t size, uint32_t 
     if (grown) {
         uint32_t word;
 
-        if (!read_word(heap, block, &word)) {
+        if (!read_word(heap, block, &word) || (word & HEAP_LENGTH_MASK) < need) {
             return HeapCorrupt;
         }
         if ((flags & HEAP_BLOCK_ZERO) != 0 &&

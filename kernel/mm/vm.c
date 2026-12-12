@@ -92,6 +92,32 @@ static bool is_table_empty(const uint32_t *table)
     return true;
 }
 
+/*
+ * A mark set or cleared in one instruction, which no interrupt can split. The
+ * processor sets an entry's accessed and dirty marks on its own, for whichever
+ * thread touches the page; a thread switched away between loading the entry
+ * and storing it back would store, over a mark set meanwhile, a word without
+ * it, and a dirty page would never be written back (ADR-353). The host build
+ * has no interrupts, and no such instructions to ask for.
+ */
+static void entry_set_marks(uint32_t *entry, uint32_t marks)
+{
+#if defined(__i386__)
+    __asm__ __volatile__("orl %1, %0" : "+m"(*entry) : "ir"(marks) : "memory");
+#else
+    *entry |= marks;
+#endif
+}
+
+static void entry_clear_marks(uint32_t *entry, uint32_t marks)
+{
+#if defined(__i386__)
+    __asm__ __volatile__("andl %1, %0" : "+m"(*entry) : "ir"(~marks) : "memory");
+#else
+    *entry &= ~marks;
+#endif
+}
+
 static void invalidate(const VmSpace *space)
 {
     if (space->invalidate != NULL) {
@@ -124,10 +150,14 @@ static vm_error_t unmap_page(VmSpace *space, uint32_t va, uint32_t *old_pa)
     }
     *entry = 0;
 
+    /* Out of the directory before its frame is given back, so no walk ever reaches a freed table.
+     */
     uint32_t *directory_entry = &entries(space->directory)[directory_index(va)];
     if (is_private_table(va) && is_table_empty(entries(*directory_entry))) {
-        frame_free(space->allocator, *directory_entry & ENTRY_FRAME_MASK);
+        uint32_t table = *directory_entry & ENTRY_FRAME_MASK;
+
         *directory_entry = 0;
+        frame_free(space->allocator, table);
     }
 
     return VmOk;
@@ -313,7 +343,8 @@ void vm_mark_used(const VmSpace *space, uint32_t va, bool written)
     uint32_t *entry = find_entry(space, va);
 
     if (entry != NULL && (*entry & HOLDS_FRAME) != 0) {
-        *entry |= written ? (uint32_t) (VmMarkAccessed | VmMarkDirty) : (uint32_t) VmMarkAccessed;
+        entry_set_marks(entry, written ? (uint32_t) (VmMarkAccessed | VmMarkDirty)
+                                       : (uint32_t) VmMarkAccessed);
     }
 }
 
@@ -322,7 +353,7 @@ void vm_clear_dirty(VmSpace *space, uint32_t va)
     uint32_t *entry = find_entry(space, va);
 
     if (entry != NULL && (*entry & VmMarkDirty) != 0) {
-        *entry &= ~(uint32_t) VmMarkDirty;
+        entry_clear_marks(entry, VmMarkDirty);
         invalidate(space);
     }
 }
@@ -373,7 +404,7 @@ void vm_clear_dirty_range(VmSpace *space, uint32_t va, uint32_t size)
         uint32_t *entry = find_entry(space, first + index * VM_PAGE_SIZE);
 
         if (entry != NULL && (*entry & VmMarkDirty) != 0) {
-            *entry &= ~(uint32_t) VmMarkDirty;
+            entry_clear_marks(entry, VmMarkDirty);
             cleared = true;
         }
     }

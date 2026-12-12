@@ -10,8 +10,10 @@
 #include <stdint.h>
 
 #include "abi.h"
+#include "cpu.h"
 #include "gdt.h"
 #include "libk.h"
+#include "panic.h"
 #include "physmap.h"
 #include "process.h"
 
@@ -44,8 +46,17 @@ static LdtDescriptor *entries(const LdtTable *table)
     return phys_to_virt(table->range.base);
 }
 
+/*
+ * A table changes, and is loaded, only with interrupts off: a thread on its
+ * way back to ring 3 reads it without the kernel lock, and a switch loads it,
+ * and neither may see it half changed (ADR-353).
+ */
 static void load_range(const LdtTable *table)
 {
+    if (cpu_interrupts_enabled()) {
+        panic("an LDT was loaded with interrupts on");
+    }
+
     if (table == NULL || table->range.size == 0) {
         gdt_set_local_table(0, 0);
     } else {
@@ -69,26 +80,33 @@ bool ldt_table_find(const LdtTable *table, uint32_t selector, LdtDescriptor *out
 
 void ldt_table_load(const LdtTable *table)
 {
-    if (table == loaded) {
-        return;
+    uint32_t flags = cpu_interrupts_save();
+
+    if (table != loaded) {
+        loaded = table;
+        load_range(table);
     }
 
-    loaded = table;
-    load_range(table);
+    cpu_interrupts_restore(flags);
 }
 
 void ldt_table_release(LdtTable *table)
 {
+    PhysRange range = table->range;
+    PhysAllocator *allocator = table->allocator;
+    uint32_t flags = cpu_interrupts_save();
+
     if (loaded == table) {
         loaded = NULL;
         load_range(NULL);
     }
-
-    if (table->range.size != 0) {
-        phys_release_range(table->allocator, table->range);
-    }
-
     memset(table, 0, sizeof(*table));
+
+    cpu_interrupts_restore(flags);
+
+    if (range.size != 0) {
+        phys_release_range(allocator, range);
+    }
 }
 
 /*
@@ -113,16 +131,29 @@ static bool grow(LdtTable *table, PhysAllocator *allocator, uint32_t needed)
         return false;
     }
 
+    /*
+     * The new table is whole before anything can reach it, and the old one is
+     * given back only once nothing can: the copy is made with interrupts off,
+     * so no entry changes behind it.
+     */
+    PhysRange old = table->range;
+    PhysAllocator *old_allocator = table->allocator;
+    uint32_t flags = cpu_interrupts_save();
+
     memset(phys_to_virt(range.base), 0, range.size);
-    if (table->range.size != 0) {
-        memcpy(phys_to_virt(range.base), entries(table), table->range.size);
-        phys_release_range(table->allocator, table->range);
+    if (old.size != 0) {
+        memcpy(phys_to_virt(range.base), entries(table), old.size);
     }
     table->range = range;
     table->allocator = allocator;
-
     if (loaded == table) {
         load_range(table);
+    }
+
+    cpu_interrupts_restore(flags);
+
+    if (old.size != 0) {
+        phys_release_range(old_allocator, old);
     }
 
     return true;
@@ -141,7 +172,11 @@ static uint32_t put(LdtTable *table, PhysAllocator *allocator, uint32_t first,
         return ERROR_NOT_ENOUGH_MEMORY;
     }
 
+    uint32_t flags = cpu_interrupts_save();
+
     memcpy(&entries(table)[first], descriptors, count * DESCRIPTOR_SIZE);
+
+    cpu_interrupts_restore(flags);
 
     return 0;
 }
@@ -202,6 +237,9 @@ void ldt_table_serve_clear(LdtTable *table, uint32_t first_selector, uint32_t co
     }
 
     uint32_t room = capacity(table) - first;
+    uint32_t flags = cpu_interrupts_save();
 
     memset(&entries(table)[first], 0, (count < room ? count : room) * DESCRIPTOR_SIZE);
+
+    cpu_interrupts_restore(flags);
 }

@@ -93,6 +93,19 @@ FsSlot *volume_begin(uint32_t letter, volume_result_t *result);
 volume_result_t volume_ask(FsSlot *slot);
 
 /**
+ * @brief A count the server answered in a slot, read once
+ *
+ * The server's code may run between two of the kernel's reads of its answer,
+ * so the count that is checked must be the one that is used (ADR-353).
+ *
+ * @param field The slot's field
+ */
+static inline uint32_t volume_read_once(const uint32_t *field)
+{
+    return *(const volatile uint32_t *) field;
+}
+
+/**
  * @brief Give a slot back, answered or not
  */
 void volume_end(FsSlot *slot);

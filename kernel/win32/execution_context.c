@@ -6,6 +6,7 @@
 
 #include "execution_context.h"
 
+#include "cpu.h"
 #include "paging.h"
 #include "process.h"
 #include "thread.h"
@@ -29,6 +30,11 @@ Win32Process *process_current(void)
     return impersonated;
 }
 
+/*
+ * CR3, paging's record of it and this one's change together, with interrupts
+ * off: a thread switched away between them would leave the next one, and
+ * itself when it comes back, with a space and a record that disagree (ADR-353).
+ */
 void execution_context_load_space(Win32Process *process)
 {
     VmSpace *space = process != NULL ? process_vm_space(process) : paging_kernel_space();
@@ -37,11 +43,15 @@ void execution_context_load_space(Win32Process *process)
         return;
     }
 
+    uint32_t flags = cpu_interrupts_save();
+
     if (paging_active_space() != space) {
         paging_activate(space);
     }
 
     loaded = process;
+
+    cpu_interrupts_restore(flags);
 }
 
 /* Read back from CR3's owner, so a directory loaded by hand is never mistaken. */
@@ -61,8 +71,12 @@ void execution_context_forget(const Win32Process *process)
     }
 
     if (loaded == process) {
+        uint32_t flags = cpu_interrupts_save();
+
         paging_activate(paging_kernel_space());
         loaded = NULL;
+
+        cpu_interrupts_restore(flags);
     }
 }
 
