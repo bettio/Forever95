@@ -384,6 +384,13 @@ void scheduler_preempt_kernel(void)
     if (!scheduler_lock_owned()) {
         panic("a thread was preempted in the kernel without the kernel lock");
     }
+    /*
+     * A thread changes its own state only in the step that switches it away:
+     * one that has just ended, blocked or parked would be queued again here.
+     */
+    if (current->state != ThreadRunning) {
+        panic("a thread was preempted in the kernel while not running");
+    }
     if (current->no_switch_depth != 0) {
         return;
     }

@@ -553,6 +553,11 @@ __attribute__((noreturn)) void thread_exit(void)
 #ifdef CONFIG_GUI
     user32_thread_ended(current_thread->tid);
 #endif
+    /*
+     * Ended and switched away from in one step: an interrupt in between would
+     * switch it away as a thread still running, and queue it again (ADR-353).
+     */
+    cpu_disable_interrupts();
     current_thread->state = ThreadTerminated;
     scheduler_leave();
 
@@ -1036,8 +1041,13 @@ void thread_park(void)
         panic("thread_park called with no thread running");
     }
 
+    /* Parked and switched away from in one step, as a thread that ends is. */
+    uint32_t flags = cpu_interrupts_save();
+
     current_thread->state = ThreadParked;
     scheduler_leave();
+
+    cpu_interrupts_restore(flags);
 }
 
 void thread_make_current(Thread *thread)
