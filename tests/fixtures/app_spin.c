@@ -32,10 +32,34 @@ __declspec(dllimport) void *__stdcall VirtualAlloc(void *lpAddress, unsigned lon
 #define MEM_RESERVE 0x2000
 #define PAGE_READWRITE 0x04
 
+#define TICKS 0xF007UL
+
 static volatile unsigned long counts[2];
 static volatile unsigned long satisfied[2];
 static volatile unsigned long sentinel_ready;
 static volatile unsigned long worker_done;
+
+static unsigned long ticks(void)
+{
+    unsigned long count = TICKS;
+
+    __asm__ __volatile__("int $0x30" : "+a"(count) : : "ecx", "edx", "memory", "cc");
+
+    return count;
+}
+
+/*
+ * The worker says it is done before its return reaches the kernel, and a
+ * quantum can end in between. Two ticks spun here give it turns enough to
+ * return, before the process ends under it.
+ */
+static void let_worker_end(void)
+{
+    unsigned long start = ticks();
+
+    while (ticks() - start < 2) {
+    }
+}
 
 /*
  * What the loop reads and writes, at offsets the assembly knows: the six
@@ -217,6 +241,7 @@ void mainCRTStartup(void)
 
     while (!worker_done) {
     }
+    let_worker_end();
 
     ExitProcess(APP_CHECKS_STATUS(bits));
 }

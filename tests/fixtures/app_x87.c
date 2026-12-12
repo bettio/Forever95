@@ -58,8 +58,32 @@ static const X87Profile profiles[2] = {
     {0x047F, 2, {{0, 0x00000000UL}, {0, 0x40140000UL}, {0, 0x401C0000UL}}},
 };
 
+#define TICKS 0xF007UL
+
 static volatile unsigned long turn;
 static volatile unsigned long worker_done;
+
+static unsigned long ticks(void)
+{
+    unsigned long count = TICKS;
+
+    __asm__ __volatile__("int $0x30" : "+a"(count) : : "ecx", "edx", "memory", "cc");
+
+    return count;
+}
+
+/*
+ * The worker says it is done before its return reaches the kernel, and a
+ * quantum can end in between. Two ticks spun here give it turns enough to
+ * return, before the process ends under it.
+ */
+static void let_worker_end(void)
+{
+    unsigned long start = ticks();
+
+    while (ticks() - start < 2) {
+    }
+}
 
 static void hand_over(void)
 {
@@ -240,6 +264,7 @@ void mainCRTStartup(void)
     while (!worker_done) {
         hand_over();
     }
+    let_worker_end();
 
     ExitProcess(APP_CHECKS_STATUS(bits));
 }

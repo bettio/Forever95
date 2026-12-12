@@ -8688,98 +8688,85 @@ static Win32Process *spawn_pair(const SuiteContext *context, const char *name, T
     return process;
 }
 
-/*
- * The switches of the trace that round robin decides, in order: every one
- * but the kernel lock's detours. A thread that finds the lock held lends its
- * turn to the thread holding it, out of the queue's order, and is handed the
- * lock at the queue's front, so the queue goes on after its next turn as if
- * the detour had not been (ADR-350). A detour runs from the switch to the
- * holder through that next turn; detours that overlap make one.
- */
-static uint32_t round_robin_switches(const SchedulerStats *stats, uint32_t *out)
+/* The most threads a trace's replay follows. */
+#define REPLAY_THREADS 16U
+
+/* Takes @p tid out of @p list wherever it is; false when it is not there. */
+static bool replay_take(uint32_t *list, size_t *len, uint32_t tid)
 {
-    uint32_t waiters[SCHEDULER_TRACE_LEN];
-    uint32_t waiting = 0;
-    uint32_t kept = 0;
-
-    for (uint32_t i = 0; i < stats->switches; i++) {
-        uint32_t tid = stats->trace[i];
-
-        if (stats->causes[i] == SchedulerSwitchLockWait && i != 0) {
-            waiters[waiting++] = stats->trace[i - 1];
-            continue;
-        }
-
-        bool returned = false;
-
-        for (uint32_t w = 0; w < waiting && !returned; w++) {
-            if (waiters[w] == tid) {
-                waiters[w] = waiters[--waiting];
-                returned = true;
+    for (size_t i = 0; i < *len; i++) {
+        if (list[i] == tid) {
+            for (size_t j = i; j + 1 < *len; j++) {
+                list[j] = list[j + 1];
             }
+            (*len)--;
+            return true;
         }
-        if (returned || waiting != 0) {
-            continue;
-        }
-        out[kept++] = tid;
     }
 
-    return kept;
+    return false;
 }
 
 /*
- * Whether every switch went to the next thread in the queue's order, as round
- * robin does however the switches came about: a yield and a preemption both
- * put the running thread at the back. A thread that has ended never runs
- * again and is skipped from then on, and the controller queued `order`, first
- * to last. Only the most recent SCHEDULER_TRACE_LEN switches are kept, and a
- * test that looks at the order never makes more. The kernel lock's detours
- * are left out.
+ * Whether every switch in the trace went where the run queue says, the queue
+ * replayed from each switch's cause: the controller queued `order`, first to
+ * last; a yield and either preemption put the running thread at the back and
+ * took the head; a leave took the head; a thread that found the kernel lock
+ * held went to its holder, pulled out of the queue, and is back, handed the
+ * lock at the queue's front, the next time it runs (ADR-350). A thread that
+ * left and runs again was woken behind whatever was queued, so its turn is
+ * taken on trust. Only the most recent SCHEDULER_TRACE_LEN switches are kept,
+ * and a test that looks at the order never makes more.
  */
 static bool trace_is_round_robin(const SchedulerStats *stats, const uint32_t *order,
                                  size_t order_len)
 {
-    uint32_t trace[SCHEDULER_TRACE_LEN];
+    uint32_t queue[REPLAY_THREADS];
+    uint32_t waiting[REPLAY_THREADS];
+    uint32_t left[REPLAY_THREADS];
+    size_t queued = 0;
+    size_t waiters = 0;
+    size_t gone = 0;
+    uint32_t running = 0;
 
-    if (stats->switches == 0 || stats->switches > SCHEDULER_TRACE_LEN) {
+    if (stats->switches == 0 || stats->switches > SCHEDULER_TRACE_LEN ||
+        order_len > REPLAY_THREADS) {
         return false;
     }
-
-    uint32_t switches = round_robin_switches(stats, trace);
-
-    if (switches == 0 || trace[0] != order[0]) {
-        return false;
+    for (size_t k = 0; k < order_len; k++) {
+        queue[queued++] = order[k];
     }
 
-    for (uint32_t i = 1; i < switches; i++) {
-        size_t previous = order_len;
+    for (uint32_t i = 0; i < stats->switches; i++) {
+        uint32_t tid = stats->trace[i];
+        uint8_t cause = stats->causes[i];
 
-        for (size_t k = 0; k < order_len; k++) {
-            if (order[k] == trace[i - 1]) {
-                previous = k;
+        if (cause == SchedulerSwitchLockWait) {
+            if (running == 0 || waiters == REPLAY_THREADS ||
+                (!replay_take(waiting, &waiters, tid) && !replay_take(queue, &queued, tid))) {
+                return false;
             }
+            waiting[waiters++] = running;
+            running = tid;
+            continue;
         }
 
-        if (previous == order_len) {
+        if (cause == SchedulerSwitchYield || cause == SchedulerSwitchPreemption ||
+            cause == SchedulerSwitchKernelPreemption) {
+            if (running == 0 || queued == REPLAY_THREADS) {
+                return false;
+            }
+            queue[queued++] = running;
+        } else if (cause == SchedulerSwitchLeave && running != 0 && gone < REPLAY_THREADS) {
+            left[gone++] = running;
+        }
+
+        if (queued != 0 && queue[0] == tid) {
+            replay_take(queue, &queued, tid);
+        } else if (!replay_take(waiting, &waiters, tid) && !replay_take(left, &gone, tid)) {
             return false;
         }
-
-        uint32_t next = 0;
-
-        for (size_t step = 1; step <= order_len && next == 0; step++) {
-            uint32_t candidate = order[(previous + step) % order_len];
-
-            for (uint32_t later = i; later < switches; later++) {
-                if (trace[later] == candidate) {
-                    next = candidate;
-                    break;
-                }
-            }
-        }
-
-        if (trace[i] != next) {
-            return false;
-        }
+        running = tid;
     }
 
     return true;
@@ -9249,9 +9236,14 @@ static void run_irq_stress_checks(const SuiteContext *context)
                                             open_ticks <= KERNEL_WORK_TICKS_LIMIT);
     qemu_test_check("stress_interrupts_faster",
                     interrupts >= open_ticks * (IRQ_STRESS_FACTOR / 2U));
-    qemu_test_check("stress_quanta_shorter",
-                    process != NULL && process_outcome(process) == ProcessExited &&
-                        preemptions > 4U * elapsed && scheduler_stress() == 1);
+    /*
+     * Preempted only at ticks, the pair would be switched at most once a tick
+     * that elapsed, counting the two the primary spins alone at its end: more
+     * preemptions than ticks means quanta ended between ticks.
+     */
+    qemu_test_check("stress_quanta_shorter", process != NULL &&
+                                                 process_outcome(process) == ProcessExited &&
+                                                 preemptions > elapsed && scheduler_stress() == 1);
 
     size_t left_mapped = process != NULL ? process_reap(process) : 0;
 
@@ -12197,7 +12189,8 @@ static void run_sched_kernel_switch_checks(const SuiteContext *context)
 
     inspect(process);
     qemu_test_check("thread_exited", outcome == ProcessExited);
-    qemu_test_check("kswitch_preemptions", stats->kernel_preemptions == 2U * APP_KSWITCH_TURNS);
+    /* The probe's six at least: a stress run's interrupts switch threads in the kernel too. */
+    qemu_test_check("kswitch_preemptions", stats->kernel_preemptions >= 2U * APP_KSWITCH_TURNS);
     qemu_test_check("kswitch_flushed", stats->space_flushes >= APP_KSWITCH_TURNS);
     report_status_checks(kernel_switch_checks, KERNEL_SWITCH_CHECKS_LEN, process_exit_code());
 

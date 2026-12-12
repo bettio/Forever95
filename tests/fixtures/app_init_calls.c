@@ -254,19 +254,29 @@ static unsigned long snapshot_held(void)
  */
 static unsigned long registry_wait_held(void)
 {
+    char records[8];
     unsigned long id;
     unsigned long told = 0;
     void *key = 0;
     void *waiter;
     unsigned long answer;
 
+    /*
+     * The key is made before the waiter starts, and the generation read
+     * after: the waiter is to see the value's change alone, not the key's,
+     * which it could wake for first when its turn comes in between.
+     */
+    if (RegCreateKeyA(HKEY_CURRENT_USER, "Software\\Calls", &key) != 0 ||
+        call_both(SYSCALL_INIT_REGISTRY_SNAPSHOT, (unsigned long) records, sizeof(records),
+                  &seen_generation) == 0) {
+        return 0;
+    }
     if (call(SYSCALL_INIT_REGISTRY_WAIT, seen_generation + 1, 0) != seen_generation) {
         return 0;
     }
     waiter = CreateThread(0, 0, registry_waiter, 0, 0, &id);
     Sleep(100);
-    if (waiter == 0 || RegCreateKeyA(HKEY_CURRENT_USER, "Software\\Calls", &key) != 0 ||
-        RegSetValueExA(key, "v", 0, REG_SZ, "1", 2) != 0 ||
+    if (waiter == 0 || RegSetValueExA(key, "v", 0, REG_SZ, "1", 2) != 0 ||
         WaitForSingleObject(waiter, WAIT_MS) != WAIT_OBJECT_0 ||
         !GetExitCodeThread(waiter, &told)) {
         return 0;
