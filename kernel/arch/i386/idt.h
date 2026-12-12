@@ -38,6 +38,8 @@ typedef void (*idt_syscall_handler_t)(TrapFrame *frame);
 
 typedef void (*idt_user_return_handler_t)(TrapFrame *frame);
 
+typedef void (*idt_user_entry_handler_t)(void);
+
 /*
  * Returns only once the fault has been handed to the program's own frames,
  * the frame sent on to them; otherwise it ends whatever was running there.
@@ -106,24 +108,28 @@ void idt_set_user_fault_handler(idt_user_fault_handler_t handler);
  */
 void idt_set_v86_fault_handler(idt_user_fault_handler_t handler);
 
-/**
- * @brief Name the function every return to virtual-8086 mode goes through last
- *
- * Called after the user-return handler, with the frame the guest is about to
- * resume from: the monitor ends a timed run there (ADR-303). It may not come
- * back.
- */
-void idt_set_v86_return_handler(idt_user_return_handler_t handler);
 #endif
 
 /**
- * @brief Name the function every return to ring 3 goes through
+ * @brief Name the function every entry from ring 3 or virtual-8086 mode that
+ *        is not an interrupt goes through first
  *
- * Called last, after the gate or the interrupt has been served and with the
- * frame the program is about to resume from. It may switch to another thread
- * and come back to finish the return later.
+ * Called before the gate or the fault is served, once CR2 has been read: it
+ * takes the kernel lock (ADR-350), and may switch to another thread first.
  *
- * @param handler Called with every frame about to return to ring 3
+ * @param handler Called with nothing: the entry's frame is not its business
+ */
+void idt_set_user_entry_handler(idt_user_entry_handler_t handler);
+
+/**
+ * @brief Name the function every return to ring 3 or virtual-8086 mode goes through
+ *
+ * Called last, after the gate, the fault or the interrupt has been served and
+ * with the frame the program is about to resume from. It may switch to another
+ * thread and come back to finish the return later, or, for a virtual-8086
+ * frame, not come back at all: the monitor ends a timed run there (ADR-303).
+ *
+ * @param handler Called with every frame about to return to ring 3 or virtual-8086 mode
  */
 void idt_set_user_return_handler(idt_user_return_handler_t handler);
 

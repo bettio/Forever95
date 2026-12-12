@@ -144,8 +144,8 @@ static idt_syscall_handler_t syscall_handler;
 static idt_user_fault_handler_t user_fault_handler;
 #ifdef CONFIG_VM86
 static idt_user_fault_handler_t v86_fault_handler;
-static idt_user_return_handler_t v86_return_handler;
 #endif
+static idt_user_entry_handler_t user_entry_handler;
 static idt_user_return_handler_t user_return_handler;
 
 static void set_gate(size_t vector, void (*handler)(void), uint8_t type_and_attributes)
@@ -222,9 +222,9 @@ static void report_fault(const TrapFrame *frame)
     }
 }
 
-void exception_handle(TrapFrame *frame);
+void exception_handle(TrapFrame *frame, uint32_t cr2);
 
-void exception_handle(TrapFrame *frame)
+void exception_handle(TrapFrame *frame, uint32_t cr2)
 {
     if (has_expected_vector && frame->vector == expected_vector) {
         has_expected_vector = false;
@@ -242,13 +242,13 @@ void exception_handle(TrapFrame *frame)
 #ifdef CONFIG_VM86
     /* A fault in virtual-8086 mode is the monitor's, never the program's frames' (ADR-270). */
     if (trap_frame_from_v86(frame) && v86_fault_handler != NULL) {
-        v86_fault_handler(frame, frame->vector == PAGE_FAULT_VECTOR ? cpu_read_cr2() : 0);
+        v86_fault_handler(frame, cr2);
         return;
     }
 #endif
 
     if (trap_frame_from_user(frame) && user_fault_handler != NULL) {
-        user_fault_handler(frame, frame->vector == PAGE_FAULT_VECTOR ? cpu_read_cr2() : 0);
+        user_fault_handler(frame, cr2);
         return;
     }
 
@@ -260,29 +260,41 @@ void trap_dispatch(TrapFrame *frame);
 
 /*
  * The one common way back to ring 3 (spec section 11.3): every entry from a
- * program that returns to it at all passes the end of this function.
+ * program that returns to it at all passes the end of this function. An
+ * entry that is not an interrupt takes the kernel lock first (ADR-350), with
+ * CR2 read before: taking it may let another thread run, and fault.
  */
 void trap_dispatch(TrapFrame *frame)
 {
+    bool from_user = trap_frame_from_user(frame);
+
     if (frame->vector == IDT_SYSCALL_VECTOR && syscall_handler != NULL) {
+        if (from_user && user_entry_handler != NULL) {
+            user_entry_handler();
+        }
         syscall_handler(frame);
     } else if (!irq_serve(frame)) {
-        exception_handle(frame);
+        uint32_t cr2 = frame->vector == PAGE_FAULT_VECTOR ? cpu_read_cr2() : 0;
+
+        if (from_user && user_entry_handler != NULL) {
+            user_entry_handler();
+        }
+        exception_handle(frame, cr2);
     }
 
-    if (user_return_handler != NULL && trap_frame_from_user(frame)) {
+    if (user_return_handler != NULL && from_user) {
         user_return_handler(frame);
     }
-#ifdef CONFIG_VM86
-    if (v86_return_handler != NULL && trap_frame_from_v86(frame)) {
-        v86_return_handler(frame);
-    }
-#endif
 }
 
 void idt_set_syscall_handler(idt_syscall_handler_t handler)
 {
     syscall_handler = handler;
+}
+
+void idt_set_user_entry_handler(idt_user_entry_handler_t handler)
+{
+    user_entry_handler = handler;
 }
 
 void idt_set_user_return_handler(idt_user_return_handler_t handler)
@@ -296,10 +308,6 @@ void idt_set_v86_fault_handler(idt_user_fault_handler_t handler)
     v86_fault_handler = handler;
 }
 
-void idt_set_v86_return_handler(idt_user_return_handler_t handler)
-{
-    v86_return_handler = handler;
-}
 #endif
 
 void idt_set_user_fault_handler(idt_user_fault_handler_t handler)

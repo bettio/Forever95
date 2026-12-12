@@ -71,6 +71,8 @@ typedef struct
     uint32_t off_kernel_stack;
     /* From ring 3 with the program's FS or GS still loaded in the kernel. */
     uint32_t with_program_segments;
+    /* From ring 3 and served without the kernel lock (ADR-350). */
+    uint32_t without_lock;
 } SyscallOrigins;
 
 /**

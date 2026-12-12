@@ -14,6 +14,7 @@
 #include "gdt.h"
 #include "init_services.h"
 #include "irq.h"
+#include "kernel_lock.h"
 #include "libk.h"
 #include "panic.h"
 #include "pit.h"
@@ -59,6 +60,16 @@ static uint32_t interrupts_since_tick;
 
 /* Where the controller waits while threads run, and resumes once none can. */
 static KernelContext runner_context;
+
+/*
+ * The one lock every thread holds while it runs the kernel's code (ADR-350).
+ * The controller never holds it: it runs only when no thread can, and then
+ * nobody does.
+ */
+static KernelLock kernel_lock;
+
+/* A thread is on the CPU, rather than the controller. */
+static bool thread_running;
 
 /*
  * The controller is in cpu_idle: every thread left is blocked, and one of
@@ -141,6 +152,10 @@ static void switch_to(Thread *prev, KernelContext *from, Thread *next)
         panic("a thread switch was made with interrupts on");
     }
 
+    if (prev == NULL && kernel_lock_owner(&kernel_lock) != NULL) {
+        panic("the controller ran while a thread held the kernel lock");
+    }
+
     check_resumable(next);
     record(next);
 
@@ -160,6 +175,7 @@ static void switch_to(Thread *prev, KernelContext *from, Thread *next)
     thread_make_current(next);
     gdt_clear_thread_selector();
     load_fpu(next);
+    thread_running = true;
 
     context_switch(from, &next->context);
 }
@@ -317,7 +333,9 @@ void scheduler_yield(const TrapFrame *frame)
     uint32_t flags = cpu_interrupts_save();
 
     scheduler_serve_pending();
+    scheduler_lock_leave();
     rotate(frame, &stats.yields);
+    scheduler_lock_enter();
 
     cpu_interrupts_restore(flags);
 }
@@ -353,7 +371,9 @@ void scheduler_block(void)
         deadlines_note(&deadlines, current->wait.deadline);
     }
 
+    scheduler_lock_leave();
     leave();
+    scheduler_lock_enter();
 
     cpu_interrupts_restore(flags);
 }
@@ -395,10 +415,16 @@ static void leave(void)
     if (next != NULL) {
         stats.leaves++;
         switch_to(current, &current->context, next);
-    } else {
-        keep_fpu(current);
-        context_switch(&current->context, &runner_context);
+        return;
     }
+
+    if (kernel_lock_owner(&kernel_lock) != NULL) {
+        panic("the last thread left the CPU with the kernel lock held");
+    }
+
+    keep_fpu(current);
+    thread_running = false;
+    context_switch(&current->context, &runner_context);
 }
 
 void scheduler_leave(void)
@@ -406,7 +432,58 @@ void scheduler_leave(void)
     uint32_t flags = cpu_interrupts_save();
 
     scheduler_serve_pending();
+    scheduler_lock_leave();
     leave();
+    scheduler_lock_enter();
+
+    cpu_interrupts_restore(flags);
+}
+
+bool scheduler_lock_held(void)
+{
+    return !thread_running || scheduler_lock_owned();
+}
+
+bool scheduler_lock_owned(void)
+{
+    return thread_running && kernel_lock_owner(&kernel_lock) == thread_current();
+}
+
+void scheduler_lock_enter(void)
+{
+    uint32_t flags = cpu_interrupts_save();
+    Thread *current = thread_current();
+
+    if (!thread_running || current == NULL) {
+        panic("the kernel lock was asked for outside a thread");
+    }
+    if (!kernel_lock_take(&kernel_lock, current)) {
+        panic("the kernel lock was found held");
+    }
+
+    cpu_interrupts_restore(flags);
+}
+
+bool scheduler_lock_try(void)
+{
+    uint32_t flags = cpu_interrupts_save();
+    bool taken = thread_running && kernel_lock_take(&kernel_lock, thread_current());
+
+    cpu_interrupts_restore(flags);
+
+    return taken;
+}
+
+void scheduler_lock_leave(void)
+{
+    uint32_t flags = cpu_interrupts_save();
+
+    if (!scheduler_lock_owned()) {
+        panic("the kernel lock was given up by a thread that did not hold it");
+    }
+    if (kernel_lock_give(&kernel_lock) != NULL) {
+        panic("the kernel lock was given up with a thread waiting for it");
+    }
 
     cpu_interrupts_restore(flags);
 }

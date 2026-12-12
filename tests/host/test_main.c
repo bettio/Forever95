@@ -39,6 +39,7 @@ static const Suite suites[] = {
     {"process_pool", test_process_pool},
     {"run_queue", test_run_queue},
     {"deadlines", test_deadlines},
+    {"kernel_lock", test_kernel_lock},
     {"wait_queue", test_wait_queue},
     {"object_pool", test_object_pool},
     {"shared_objects", test_shared_objects},

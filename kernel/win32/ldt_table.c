@@ -225,7 +225,7 @@ uint32_t ldt_table_serve_set(LdtTable *table, PhysAllocator *allocator, uint32_t
 
 /*
  * A frame that still names a cleared entry is settled at its return to ring 3
- * (user_frame_check), so nothing here has to look for one.
+ * (user_frame_returnable), so nothing here has to look for one.
  */
 void ldt_table_serve_clear(LdtTable *table, uint32_t first_selector, uint32_t count)
 {

@@ -11,6 +11,7 @@
 extern "C" {
 #endif
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "thread_pool.h"
@@ -163,6 +164,42 @@ void scheduler_time_out(Thread *thread);
  * returns from here when it is run again.
  */
 void scheduler_leave(void);
+
+/*
+ * The kernel lock (ADR-350). A thread holds it whenever it runs the kernel's
+ * code: it is taken at every entry from ring 3 or virtual-8086 mode, and
+ * given up on the way back, where the thread blocks, yields, parks or ends,
+ * and before a call into the program. The controller never holds it, and
+ * runs only when no thread does.
+ */
+
+/**
+ * @brief Take the kernel lock for the running thread
+ */
+void scheduler_lock_enter(void);
+
+/**
+ * @brief Take the kernel lock for the running thread if nobody holds it
+ *
+ * @return Whether it was taken
+ */
+bool scheduler_lock_try(void);
+
+/**
+ * @brief Give up the kernel lock the running thread holds
+ */
+void scheduler_lock_leave(void);
+
+/**
+ * @brief Whether what runs may change the kernel's state: a thread holding
+ *        the kernel lock, or the controller
+ */
+bool scheduler_lock_held(void);
+
+/**
+ * @brief Whether the running thread holds the kernel lock
+ */
+bool scheduler_lock_owned(void);
 
 /**
  * @brief Do what was left for a point where no change is half made

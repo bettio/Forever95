@@ -44,6 +44,7 @@
 
 #ifdef CONFIG_VM86
 #include "low.h"
+#include "run.h"
 #endif
 
 /*
@@ -1604,12 +1605,47 @@ void process_end_others(const Win32Process *keep)
     process_collect();
 }
 
-void process_return_to_user(TrapFrame *frame)
+/* The kernel lock given up as a thread gives it up anywhere: what was left for now done first. */
+static void give_up_kernel(void)
 {
     process_collect();
     scheduler_serve_pending();
-    scheduler_preempt(frame);
-    user_frame_check(frame);
+    scheduler_lock_leave();
+}
+
+/*
+ * The kernel lock is given up on the way (ADR-350); a thread back from an
+ * interrupt takes it, if nobody holds it, to do the work left for such a
+ * point. Whether the frame can be returned with is decided without the lock,
+ * interrupts off; a fault that finds is the lock's work, and the frame it
+ * leaves is decided on again. A virtual-8086 run is ended or kept on under
+ * the lock too, after the preemption point as before.
+ */
+void process_return_to_user(TrapFrame *frame)
+{
+    for (;;) {
+        if (scheduler_lock_owned() || scheduler_lock_try()) {
+            give_up_kernel();
+        }
+        scheduler_preempt(frame);
+
+        uint32_t error_code;
+
+        if (user_frame_returnable(frame, &error_code)) {
+            break;
+        }
+        scheduler_lock_enter();
+        user_frame_refuse(frame, error_code);
+    }
+
+#ifdef CONFIG_VM86
+    if (trap_frame_from_v86(frame)) {
+        scheduler_lock_enter();
+        vm86_return(frame);
+        give_up_kernel();
+        scheduler_preempt(frame);
+    }
+#endif
 }
 
 uint32_t process_references(const Win32Process *process)

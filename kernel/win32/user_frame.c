@@ -156,11 +156,11 @@ static bool stack_refused(const TrapFrame *frame, uint32_t *error_code)
 #endif
 }
 
-void user_frame_check(TrapFrame *frame)
+bool user_frame_returnable(TrapFrame *frame, uint32_t *error_code_out)
 {
     /* The IRET loads a virtual-8086 frame's segments as paragraphs, which cannot fault. */
     if (trap_frame_from_v86(frame)) {
-        return;
+        return true;
     }
 
     uint32_t *const data[] = {&frame->ds, &frame->es, &frame->fs, &frame->gs};
@@ -171,12 +171,11 @@ void user_frame_check(TrapFrame *frame)
         }
     }
 
-    uint32_t error_code;
+    return !code_refused(frame, error_code_out) && !stack_refused(frame, error_code_out);
+}
 
-    if (!code_refused(frame, &error_code) && !stack_refused(frame, &error_code)) {
-        return;
-    }
-
+void user_frame_refuse(TrapFrame *frame, uint32_t error_code)
+{
     /* What the processor raises at the return, in the program instead. */
     frame->vector = IDT_VECTOR_GENERAL_PROTECTION;
     frame->error_code = error_code;

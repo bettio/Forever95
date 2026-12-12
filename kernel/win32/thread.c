@@ -437,14 +437,22 @@ bool thread_enter_user(const TrapFrame *frame, uint32_t frame_size, uint32_t *re
     /*
      * The frame goes where the CPU would put the next entry's, right below the
      * stack the TSS is about to name, exactly as a new thread's frame sits
-     * below the top of its kernel stack.
+     * below the top of its kernel stack. It lies below the live stack, where
+     * an interrupt's own frame would land, so it is built with interrupts off
+     * and the kernel lock given up first (ADR-352): the call's return enters
+     * the kernel, and takes the lock again, like any entry.
      */
+    uint32_t flags = cpu_interrupts_save();
     uint32_t kernel_stack = (cpu_stack_pointer() - USER_CALL_STACK_MARGIN) & ~3U;
 
     if (thread->user_call_depth == THREAD_USER_CALL_DEPTH ||
         kernel_stack < thread->kernel_stack.base + USER_CALL_STACK_RESERVE) {
+        cpu_interrupts_restore(flags);
         return false;
     }
+
+    scheduler_serve_pending();
+    scheduler_lock_leave();
 
     ThreadUserCall *call = &thread->user_calls[thread->user_call_depth];
     TrapFrame *entry = (TrapFrame *) (uintptr_t) (kernel_stack - frame_size);
@@ -461,8 +469,13 @@ bool thread_enter_user(const TrapFrame *frame, uint32_t frame_size, uint32_t *re
 
     context_switch(&call->resume, &enter);
 
+    if (!scheduler_lock_owned()) {
+        panic("a call into the program came back without the kernel lock");
+    }
     tss_set_kernel_stack(thread_entry_stack());
     *result_out = call->result;
+
+    cpu_interrupts_restore(flags);
 
     return true;
 }
@@ -499,6 +512,9 @@ __attribute__((noreturn)) void thread_return_from_user(uint32_t result)
     if (!thread_in_user_call()) {
         panic("a call into the program returned that was never made");
     }
+
+    /* Back to the call's continuation, which expects interrupts off as it left them. */
+    cpu_disable_interrupts();
 
     ThreadUserCall *call = &current_thread->user_calls[--current_thread->user_call_depth];
     KernelContext abandoned;

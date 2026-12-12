@@ -159,6 +159,9 @@ static void count_origin(const TrapFrame *frame)
     if (cpu_read_fs() != 0 || cpu_read_gs() != 0) {
         origins.with_program_segments++;
     }
+    if (!scheduler_lock_owned()) {
+        origins.without_lock++;
+    }
 }
 
 /* "syscall " and eight hex digits, the reason an unknown ID gives for stopping. */
