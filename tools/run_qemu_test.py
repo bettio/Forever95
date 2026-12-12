@@ -70,6 +70,12 @@ def build_command(args):
     if args.rtc:
         command += ["-rtc", f"base={args.rtc}"]
 
+    # A stress run: the kernel cuts every quantum to a fraction of a tick
+    # (ADR-354), asked through QEMU since the command line has no room left.
+    stress = os.environ.get("FOREVER95_PREEMPT_STRESS")
+    if stress:
+        command += ["-fw_cfg", f"name=opt/forever95/stress,string={stress}"]
+
     # -no-shutdown is deliberately absent. It suppresses the exit that
     # isa-debug-exit performs, so every test would run to its timeout instead
     # of terminating when the guest asks to.

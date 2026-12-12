@@ -22,9 +22,18 @@
 
 _Static_assert(DIVISOR > 1 && DIVISOR <= 0xFFFF, "the divisor fits the 16-bit counter");
 
+_Static_assert(DIVISOR / PIT_STRESS_MAX > 1, "the fastest stress rate still divides");
+
 void pit_init(void)
 {
+    pit_set_rate(1);
+}
+
+void pit_set_rate(uint32_t factor)
+{
+    uint32_t divisor = DIVISOR / (factor == 0 || factor > PIT_STRESS_MAX ? 1U : factor);
+
     ioport_outb(MODE_COMMAND, CHANNEL0_RATE_GENERATOR);
-    ioport_outb(CHANNEL0_DATA, (uint8_t) (DIVISOR & 0xFF));
-    ioport_outb(CHANNEL0_DATA, (uint8_t) (DIVISOR >> 8));
+    ioport_outb(CHANNEL0_DATA, (uint8_t) (divisor & 0xFF));
+    ioport_outb(CHANNEL0_DATA, (uint8_t) (divisor >> 8));
 }

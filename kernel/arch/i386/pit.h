@@ -11,6 +11,8 @@
 extern "C" {
 #endif
 
+#include <stdint.h>
+
 /* The PIT's channel 0 is wired to IRQ 0 on every PC. */
 #define PIT_IRQ_LINE 0U
 
@@ -20,12 +22,25 @@ extern "C" {
  */
 #define PIT_TICK_HZ 100U
 
+/* The most a stress run may speed the timer up by, the divisor kept well above 1. */
+#define PIT_STRESS_MAX 100U
+
 /**
  * @brief Make channel 0 raise IRQ 0 PIT_TICK_HZ times a second
  *
  * The line itself stays masked until the PIC is told otherwise.
  */
 void pit_init(void);
+
+/**
+ * @brief Make channel 0 raise IRQ 0 a whole number of times faster
+ *
+ * For stress runs (ADR-354): the scheduler goes on counting time at
+ * PIT_TICK_HZ, one tick every @p factor interrupts.
+ *
+ * @param factor 1 for PIT_TICK_HZ, at most PIT_STRESS_MAX
+ */
+void pit_set_rate(uint32_t factor);
 
 #ifdef __cplusplus
 }

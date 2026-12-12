@@ -246,6 +246,7 @@ add_library(forever95_core OBJECT
     kernel/arch/i386/paging.c
     kernel/arch/i386/pic.c
     kernel/arch/i386/pit.c
+    kernel/arch/i386/fw_cfg.c
     kernel/arch/i386/rtc.c
     kernel/arch/i386/serial.c
     kernel/arch/i386/shutdown.c

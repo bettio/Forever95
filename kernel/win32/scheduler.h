@@ -55,10 +55,11 @@ typedef struct
     uint32_t space_loads;
 
     /*
-     * Timer ticks; how many found the kernel at work in ring 0 outside an
-     * interruptible section, which is never meant to happen; how many found
-     * it idle, waiting for a deadline with nothing to run; and how many found
-     * it inside a section of long work (ADR-079).
+     * Timer interrupts, a tick each but in a stress run (ADR-354); how many
+     * found the kernel at work in ring 0 outside an interruptible section,
+     * which is never meant to happen; how many found it idle, waiting for a
+     * deadline with nothing to run; and how many found it inside a section of
+     * long work (ADR-079).
      */
     uint32_t ticks;
     uint32_t kernel_ticks;
@@ -194,6 +195,22 @@ void scheduler_tick(uint32_t line, void *context, const TrapFrame *frame);
  * @brief Ticks since boot
  */
 uint32_t scheduler_ticks(void);
+
+/**
+ * @brief Make every quantum shorter than a tick, for a stress run
+ *
+ * The timer interrupts @p factor times a tick, and each interrupt that finds
+ * a thread running ends its quantum; time still moves a tick at a time
+ * (ADR-354).
+ *
+ * @param factor Interrupts to a tick: 1 for none, at most PIT_STRESS_MAX
+ */
+void scheduler_set_stress(uint32_t factor);
+
+/**
+ * @brief The factor scheduler_set_stress() last set
+ */
+uint32_t scheduler_stress(void);
 
 /**
  * @brief What the scheduler has done since the last reset

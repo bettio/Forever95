@@ -16,6 +16,7 @@
 #include "irq.h"
 #include "libk.h"
 #include "panic.h"
+#include "pit.h"
 #include "process.h"
 #include "run_queue.h"
 #include "thread.h"
@@ -48,6 +49,13 @@ static volatile bool reschedule;
  */
 static Deadlines deadlines;
 static volatile bool expiry_pending;
+
+/*
+ * Timer interrupts to a tick: 1, but for a stress run, where every interrupt
+ * ends a quantum and only every so many move time on (ADR-354).
+ */
+static uint32_t stress = 1;
+static uint32_t interrupts_since_tick;
 
 /* Where the controller waits while threads run, and resumes once none can. */
 static KernelContext runner_context;
@@ -421,8 +429,11 @@ void scheduler_tick(uint32_t line, void *context, const TrapFrame *frame)
     (void) line;
     (void) context;
 
-    ticks++;
     stats.ticks++;
+    if (++interrupts_since_tick >= stress) {
+        interrupts_since_tick = 0;
+        ticks++;
+    }
 
     /*
      * The waits themselves are left alone: whatever the tick interrupted may
@@ -459,6 +470,22 @@ void scheduler_tick(uint32_t line, void *context, const TrapFrame *frame)
 uint32_t scheduler_ticks(void)
 {
     return ticks;
+}
+
+void scheduler_set_stress(uint32_t factor)
+{
+    uint32_t flags = cpu_interrupts_save();
+
+    stress = factor == 0 || factor > PIT_STRESS_MAX ? 1U : factor;
+    interrupts_since_tick = 0;
+    pit_set_rate(stress);
+
+    cpu_interrupts_restore(flags);
+}
+
+uint32_t scheduler_stress(void)
+{
+    return stress;
 }
 
 const SchedulerStats *scheduler_stats(void)

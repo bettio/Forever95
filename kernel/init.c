@@ -19,6 +19,7 @@
 #include "component.h"
 #include "console.h"
 #include "fpu.h"
+#include "fw_cfg.h"
 #include "gdt.h"
 #include "idt.h"
 #include "irq.h"
@@ -278,6 +279,35 @@ static void move_kernel_log(PhysAllocator *allocator)
     kernel_log_move(kernel_log_machine(), phys_to_virt(range.base), KERNEL_LOG_CAPACITY);
 }
 
+/* The file a stress run is asked for through, its factor in decimal (ADR-354). */
+#define STRESS_FILE "opt/forever95/stress"
+#define STRESS_TEXT_SIZE 4U
+
+/*
+ * A run that asks for it has every quantum cut short, the timer interrupting
+ * that many times a tick, so that whatever only a switch at an unlucky moment
+ * breaks shows sooner. A test run asks through QEMU, not the command line,
+ * which has no room left.
+ */
+static void set_stress(void)
+{
+    uint8_t text[STRESS_TEXT_SIZE];
+    uint32_t length = fw_cfg_read_file(STRESS_FILE, text, sizeof(text));
+    uint32_t factor = 0;
+
+    for (uint32_t i = 0; i < length && text[i] >= '0' && text[i] <= '9'; i++) {
+        factor = factor * 10U + (uint32_t) (text[i] - '0');
+    }
+    if (factor <= 1) {
+        return;
+    }
+
+    scheduler_set_stress(factor);
+    serial_write("STRESS: interrupts a tick=");
+    serial_write_dec(scheduler_stress());
+    serial_putc('\n');
+}
+
 void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
                  kernel_init_report_t report, KernelBoot *boot)
 {
@@ -296,6 +326,7 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
     pic_init();
     fpu_init();
     pit_init();
+    set_stress();
     irq_register(PIT_IRQ_LINE, scheduler_tick, NULL);
     irq_unmask(PIT_IRQ_LINE);
     uint16_t lines_wanted = 1U << PIT_IRQ_LINE;

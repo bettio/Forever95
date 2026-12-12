@@ -22,6 +22,14 @@ static inline void ioport_outb(uint16_t port, uint8_t value)
 }
 
 /**
+ * @brief Write a 16-bit word to an x86 I/O port
+ */
+static inline void ioport_outw(uint16_t port, uint16_t value)
+{
+    __asm__ __volatile__("outw %0, %1" : : "a"(value), "Nd"(port));
+}
+
+/**
  * @brief Write a 32-bit word to an x86 I/O port
  */
 static inline void ioport_outl(uint16_t port, uint32_t value)

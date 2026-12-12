@@ -659,6 +659,7 @@ static const uint16_t keyboard_menu_escape[] = {0x29, 0x29};
 /* TG17: the PIT ticking under a program, and never while the kernel runs. */
 #define TIMER_TICK_SUITE "timer.tick"
 #define TIMER_KERNEL_WORK_SUITE "timer.kernel_work"
+#define IRQ_STRESS_SUITE "irq.stress"
 
 /*
  * TG18: a program that makes its own threads through CreateThread, and the
@@ -9119,6 +9120,69 @@ static void run_timer_kernel_work_checks(void)
                     !irq_window_is_open() && (cpu_read_eflags() & 0x200U) == 0);
 }
 
+/* irq.stress's factor: twenty interrupts a tick, half a millisecond a quantum. */
+#define IRQ_STRESS_FACTOR 20U
+
+/*
+ * A stress run speeds the timer up, not time (ADR-354): a second of work in
+ * an interruptible section still counts about a hundred ticks while the
+ * interrupts come twenty times as often, and two threads spinning in ring 3
+ * are preempted at every interrupt rather than at every tick.
+ */
+static void run_irq_stress_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    uint32_t open_ticks = 0;
+    Thread *worker = NULL;
+
+    scheduler_set_stress(IRQ_STRESS_FACTOR);
+    scheduler_reset_stats();
+
+    irq_window_enter();
+    bool measured = work_one_second(&open_ticks);
+    irq_window_leave();
+
+    uint32_t interrupts = scheduler_stats()->window_ticks;
+
+    scheduler_reset_stats();
+
+    uint32_t before = scheduler_ticks();
+    Win32Process *process = spawn_pair(context, BOOT_APPLICATION_MODULE_NAME, &worker);
+
+    if (process != NULL) {
+        scheduler_run();
+    }
+
+    uint32_t elapsed = scheduler_ticks() - before;
+    uint32_t preemptions = scheduler_stats()->preemptions;
+
+    scheduler_set_stress(1);
+
+    serial_write("DEBUG: stress open_ticks=");
+    serial_write_dec(open_ticks);
+    serial_write(" interrupts=");
+    serial_write_dec(interrupts);
+    serial_write(" elapsed=");
+    serial_write_dec(elapsed);
+    serial_write(" preemptions=");
+    serial_write_dec(preemptions);
+    serial_putc('\n');
+
+    qemu_test_check("stress_time_kept", measured && open_ticks >= KERNEL_WORK_TICKS_WANTED &&
+                                            open_ticks <= KERNEL_WORK_TICKS_LIMIT);
+    qemu_test_check("stress_interrupts_faster",
+                    interrupts >= open_ticks * (IRQ_STRESS_FACTOR / 2U));
+    qemu_test_check("stress_quanta_shorter",
+                    process != NULL && process_outcome(process) == ProcessExited &&
+                        preemptions > 4U * elapsed && scheduler_stress() == 1);
+
+    size_t left_mapped = process != NULL ? process_reap(process) : 0;
+
+    qemu_test_check("stress_frames",
+                    left_mapped == 0 && process_count() == 0 &&
+                        phys_snapshot_equal(phys_snapshot(context->allocator), baseline));
+}
+
 /* The first word of a process's sentinel page, read through its tables without loading them. */
 static bool sched_word(const Win32Process *process, uint32_t *word_out)
 {
@@ -12429,6 +12493,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_sched_preempt_checks(context, 2);
     } else if (strcmp(name, TIMER_KERNEL_WORK_SUITE) == 0) {
         run_timer_kernel_work_checks();
+    } else if (strcmp(name, IRQ_STRESS_SUITE) == 0) {
+        run_irq_stress_checks(context);
     } else if (strcmp(name, TIMER_TICK_SUITE) == 0) {
         run_timer_tick_checks(context);
     } else if (strcmp(name, THREAD_API_SUITE) == 0) {

@@ -6301,6 +6301,27 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         DEFINES PREEMPT
         OUT_VARIABLE x87_preempt_fixture)
 
+    # A stress run cuts every quantum to a fraction of a tick and keeps time
+    # (ADR-354): the timer interrupts twenty times as often, a second still
+    # counts about a hundred ticks, and spinning threads are preempted at
+    # every interrupt.
+    forever95_add_qemu_test(
+        NAME irq.stress
+        APP "${FOREVER95_APP_SPIN_a_FIXTURE}"
+        LABELS "irq;sched;thread"
+        EXPECT
+            "CHECK: stress_time_kept PASS"
+            "CHECK: stress_interrupts_faster PASS"
+            "CHECK: stress_quanta_shorter PASS"
+            "CHECK: stress_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
     forever95_add_qemu_test(
         NAME sched.x87_preempt
         APP "${x87_preempt_fixture}"
