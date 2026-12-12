@@ -113,7 +113,7 @@ static const SyscallNamespace namespaces[] = {
 
 #define NAMESPACES_LEN (sizeof(namespaces) / sizeof(namespaces[0]))
 
-/* The one kernel, the one CPU: incremented only with interrupts off, inside the gate. */
+/* Incremented only under the kernel lock, which no top half touches. */
 static uint32_t dispatched;
 
 static SyscallOrigins origins;

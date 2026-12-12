@@ -116,9 +116,9 @@ void thread_stop_others(const Win32Process *process, const Thread *keep);
 /*
  * The flags a thread starts with (protected-runtime spec section 7.5):
  * interrupts on and IOPL 0, so the program can neither turn them off nor
- * reach a port. Every IRQ line is masked and every gate is an interrupt gate,
- * so the kernel itself still runs with interrupts off. The direction flag is
- * clear as kernel-abi.md section 10 requires on entry.
+ * reach a port. Every gate is an interrupt gate: the kernel turns them on
+ * again only once the thread holds the kernel lock (ADR-351). The direction
+ * flag is clear as kernel-abi.md section 10 requires on entry.
  */
 #define THREAD_INITIAL_EFLAGS 0x00000202U
 

@@ -73,12 +73,12 @@ uint32_t irq_served(uint32_t line);
 /**
  * @brief Let interrupts in during a stretch of long kernel work
  *
- * The kernel otherwise runs with interrupts off, and the controller latches
- * one tick per line, so work longer than a tick used to lose ticks. Inside a
- * section a top half can run at any instruction. The work may therefore
+ * For the controller, which otherwise runs with interrupts off, and whose
+ * work longer than a tick would lose ticks, the PIC latching one per line.
+ * Inside a section a top half can run at any instruction, so the work may
  * touch nothing a top half touches (device state, the tick counters, the
- * input ring), and no thread is ever switched away from it: the kernel stays
- * non-preemptible (ADR-079). Sections nest.
+ * input ring). A thread's kernel code has interrupts on already, and a
+ * section there changes nothing (ADR-351). Sections nest.
  */
 void irq_window_enter(void);
 

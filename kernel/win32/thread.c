@@ -397,8 +397,11 @@ bool thread_any_of(const Win32Process *process)
  */
 #define USER_CALL_STACK_MARGIN 256U
 
-/* The least a call into the program leaves for the gate entries it may make. */
-#define USER_CALL_STACK_RESERVE 2048U
+/*
+ * The least a call into the program leaves for the gate entries it may make,
+ * and, inside them, an interrupt's frame and a switch (ADR-352).
+ */
+#define USER_CALL_STACK_RESERVE 4096U
 
 static void build_user_frame(TrapFrame *frame, uint32_t eip, uint32_t user_esp)
 {

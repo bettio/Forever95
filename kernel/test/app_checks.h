@@ -1150,6 +1150,18 @@
 #define APP_KLOCK_EXIT_SERVED 0x0001
 
 /*
+ * sched.kernel_time's bits (ADR-351): a second by the clock held no more
+ * than so many copies, each a long kernel call; the ticks it counted were
+ * about a second's. A kernel that kept one tick a call would count no more
+ * than the copies, fewer than half the ticks wanted.
+ */
+#define APP_KTIME_CALLS_LIMIT 24UL
+#define APP_KTIME_TICKS_WANTED 50UL
+#define APP_KTIME_TICKS_LIMIT 150UL
+#define APP_KTIME_CALLS_LONG 0x0001
+#define APP_KTIME_TICKS_KEPT 0x0002
+
+/*
  * The thread.tls test (TG18): two threads with values of their own in the
  * same slots, kept across APP_TLS_ROUNDS turns each.
  */

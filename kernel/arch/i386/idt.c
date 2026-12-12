@@ -258,28 +258,36 @@ void exception_handle(TrapFrame *frame, uint32_t cr2)
 
 void trap_dispatch(TrapFrame *frame);
 
+/* The kernel lock taken, the thread's kernel code runs with interrupts on (ADR-351). */
+static void enter_from_user(bool from_user)
+{
+    if (from_user && user_entry_handler != NULL) {
+        user_entry_handler();
+        cpu_enable_interrupts();
+    }
+}
+
 /*
  * The one common way back to ring 3 (spec section 11.3): every entry from a
  * program that returns to it at all passes the end of this function. An
  * entry that is not an interrupt takes the kernel lock first (ADR-350), with
- * CR2 read before: taking it may let another thread run, and fault.
+ * CR2 read before: taking it may let another thread run, and fault. The way
+ * back starts with interrupts off again.
  */
 void trap_dispatch(TrapFrame *frame)
 {
     bool from_user = trap_frame_from_user(frame);
 
     if (frame->vector == IDT_SYSCALL_VECTOR && syscall_handler != NULL) {
-        if (from_user && user_entry_handler != NULL) {
-            user_entry_handler();
-        }
+        enter_from_user(from_user);
         syscall_handler(frame);
+        cpu_disable_interrupts();
     } else if (!irq_serve(frame)) {
         uint32_t cr2 = frame->vector == PAGE_FAULT_VECTOR ? cpu_read_cr2() : 0;
 
-        if (from_user && user_entry_handler != NULL) {
-            user_entry_handler();
-        }
+        enter_from_user(from_user);
         exception_handle(frame, cr2);
+        cpu_disable_interrupts();
     }
 
     if (user_return_handler != NULL && from_user) {

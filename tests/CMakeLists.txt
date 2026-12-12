@@ -6655,6 +6655,36 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CPU_EXCEPTION:"
             "USER_EXCEPTION:")
 
+    # Time keeps running through long kernel calls: a second of copies by
+    # the clock keeps about a hundred ticks (ADR-351).
+    forever95_build_pe_fixture(
+        NAME app_ktime
+        SOURCE app_ktime.c
+        DEF kernel32_ktime.def
+        PROFILE minimal
+        OUT_VARIABLE ktime_fixture)
+
+    forever95_add_qemu_test(
+        NAME sched.kernel_time
+        APP "${ktime_fixture}"
+        MEMORY 128
+        TIMEOUT 60
+        LABELS "sched;thread"
+        EXPECT
+            "TEST_BEGIN: sched.kernel_time"
+            "CHECK: thread_exited PASS"
+            "CHECK: ktime_kernel_ticks PASS"
+            "CHECK: ktime_calls_long PASS"
+            "CHECK: ktime_ticks_kept PASS"
+            "CHECK: thread_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
     # A timed wait whose deadline comes inside another thread's long kernel
     # call ends before that call returns to ring 3: the tick only notes the
     # deadline, and the way back ends the wait (ADR-351).

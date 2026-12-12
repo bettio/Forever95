@@ -268,10 +268,11 @@ void scheduler_serve_pending(void);
 /**
  * @brief Count a timer tick
  *
- * Every gate is an interrupt gate, so the kernel runs with interrupts off and
- * a tick can only interrupt a program, the idle loop or an interruptible
- * section. One that found the CPU in ring 0 anywhere else is counted apart,
- * as the evidence that the kernel was preempted.
+ * A tick can interrupt a program, a thread's kernel code, which runs with
+ * interrupts on once it holds the kernel lock, the idle loop or one of the
+ * controller's interruptible sections; each is counted apart (ADR-351). It
+ * ends a running thread's quantum wherever it runs, and says when a timed
+ * wait's deadline has come, but ends no wait itself.
  *
  * It is the timer line's top half (irq_handler_t).
  *

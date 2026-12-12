@@ -269,10 +269,10 @@ void scheduler_serve_pending(void)
 }
 
 /*
- * The one place the kernel runs with interrupts on: between two switches, on
- * the controller's own stack, with no work half done. A tick here only moves
- * time on, and says when a wait's deadline has come, which the loop then
- * ends; it never switches, since it did not come from ring 3. Input that
+ * The one place the controller runs with interrupts on but its sections:
+ * between two switches, on its own stack, with no work half done. A tick here
+ * only moves time on, and says when a wait's deadline has come, which the
+ * loop then ends; it never switches, since no thread is running. Input that
  * arrived while idle is routed here, once interrupts are off again.
  */
 static void run_until_none_can(void)
@@ -651,26 +651,30 @@ void scheduler_tick(uint32_t line, void *context, const TrapFrame *frame)
         expiry_pending = true;
     }
 
-    if (irq_window_is_open()) {
-        /* A program's quantum spent in its call is still spent (ADR-079). */
+    /*
+     * A thread's quantum ends at a tick whether it was in its program or in
+     * the kernel (ADR-079); the kernel may switch it there, holding the lock
+     * (ADR-352). The controller is idle, or in a section of long work.
+     */
+    if (trap_frame_from_user(frame)) {
+        reschedule = true;
+        return;
+    }
+
+    if (thread_running) {
+        if (!scheduler_lock_owned()) {
+            panic("a tick was taken in the kernel outside the kernel lock");
+        }
+        stats.kernel_ticks++;
+        reschedule = true;
+        return;
+    }
+
+    if (idling) {
+        stats.idle_ticks++;
+    } else {
         stats.window_ticks++;
-        Thread *current = thread_current();
-        if (current != NULL && current->state == ThreadRunning) {
-            reschedule = true;
-        }
-        return;
     }
-
-    if (!trap_frame_from_user(frame)) {
-        if (idling) {
-            stats.idle_ticks++;
-        } else {
-            stats.kernel_ticks++;
-        }
-        return;
-    }
-
-    reschedule = true;
 }
 
 uint32_t scheduler_ticks(void)

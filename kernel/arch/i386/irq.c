@@ -27,6 +27,9 @@ static IrqLine lines[IRQ_LINES];
 
 static uint32_t window_depth;
 
+/* The outermost section found interrupts off, so it turns them off again when it ends. */
+static bool window_opened;
+
 irq_result_t irq_register(uint32_t line, irq_handler_t handler, void *context)
 {
     if (line >= IRQ_LINES || handler == NULL) {
@@ -99,9 +102,16 @@ uint32_t irq_served(uint32_t line)
     return line < IRQ_LINES ? lines[line].served : 0;
 }
 
+/*
+ * A thread's kernel code has interrupts on already, and a section there
+ * changes nothing; only one entered with them off, the controller's, turns
+ * them on and, at its end, off (ADR-351). Only one runner at a time can be
+ * in a section: the controller, or the thread holding the kernel lock.
+ */
 void irq_window_enter(void)
 {
     if (window_depth++ == 0) {
+        window_opened = !cpu_interrupts_enabled();
         cpu_enable_interrupts();
     }
 }
@@ -112,7 +122,7 @@ void irq_window_leave(void)
         panic("an interruptible section was left that was never entered");
     }
 
-    if (--window_depth == 0) {
+    if (--window_depth == 0 && window_opened) {
         cpu_disable_interrupts();
     }
 }

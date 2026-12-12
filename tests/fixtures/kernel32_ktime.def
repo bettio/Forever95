@@ -1,0 +1,7 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+ExitProcess@4
+GetLocalTime@4
+GetTickCount@0
+RtlMoveMemory@12
+VirtualAlloc@16

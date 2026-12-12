@@ -11,6 +11,7 @@
 #include "char_device.h"
 #include "component.h"
 #include "console.h"
+#include "cpu.h"
 #include "file_object.h"
 #include "file_path.h"
 #include "gdt.h"
@@ -1605,11 +1606,17 @@ void process_end_others(const Win32Process *keep)
     process_collect();
 }
 
-/* The kernel lock given up as a thread gives it up anywhere: what was left for now done first. */
+/*
+ * The kernel lock given up as a thread gives it up anywhere, what was left
+ * for now done first, with interrupts on like any of the kernel's work.
+ * Entered and left with them off.
+ */
 static void give_up_kernel(void)
 {
+    cpu_enable_interrupts();
     process_collect();
     scheduler_serve_pending();
+    cpu_disable_interrupts();
     scheduler_lock_leave();
 }
 
@@ -1635,13 +1642,17 @@ void process_return_to_user(TrapFrame *frame)
             break;
         }
         scheduler_lock_enter();
+        cpu_enable_interrupts();
         user_frame_refuse(frame, error_code);
+        cpu_disable_interrupts();
     }
 
 #ifdef CONFIG_VM86
     if (trap_frame_from_v86(frame)) {
         scheduler_lock_enter();
+        cpu_enable_interrupts();
         vm86_return(frame);
+        cpu_disable_interrupts();
         give_up_kernel();
         scheduler_preempt(frame);
     }

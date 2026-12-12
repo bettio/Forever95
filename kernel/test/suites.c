@@ -679,6 +679,7 @@ static const uint16_t keyboard_menu_escape[] = {0x29, 0x29};
 #define SCHED_KERNEL_SWITCH_SUITE "sched.kernel_switch"
 #define SCHED_KERNEL_LOCK_SUITE "sched.kernel_lock"
 #define SCHED_KERNEL_LOCK_EXIT_SUITE "sched.kernel_lock_exit"
+#define SCHED_KERNEL_TIME_SUITE "sched.kernel_time"
 
 /* TG18: two threads with values of their own in the same TLS slots (spec section 12.2). */
 #define THREAD_TLS_SUITE "thread.tls"
@@ -4631,6 +4632,16 @@ static void run_vm86_low_memory_suite(const SuiteContext *context)
 }
 
 /*
+ * A tick may find a thread in the kernel's code, which runs with interrupts
+ * on (ADR-351); what it may not do is switch that thread away more often than
+ * it found one there (ADR-352).
+ */
+static bool kernel_ticks_accounted(const SchedulerStats *stats)
+{
+    return stats->kernel_preemptions <= stats->kernel_ticks;
+}
+
+/*
  * ADR-270: real-mode code in virtual-8086 mode. Every tick of the spin landed
  * in ring 3: one counted for the kernel would mean the mode was taken for it.
  */
@@ -4645,7 +4656,7 @@ static void run_vm86_run_suite(const SuiteContext *context)
 
     scheduler_reset_stats();
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
-    qemu_test_check("timer_kernel_ticks", scheduler_stats()->kernel_ticks == 0);
+    qemu_test_check("timer_kernel_ticks", kernel_ticks_accounted(scheduler_stats()));
 }
 
 /*
@@ -4662,7 +4673,7 @@ static void run_vm86_flags_suite(const SuiteContext *context)
 
     scheduler_reset_stats();
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
-    qemu_test_check("timer_kernel_ticks", scheduler_stats()->kernel_ticks == 0);
+    qemu_test_check("timer_kernel_ticks", kernel_ticks_accounted(scheduler_stats()));
 }
 
 /*
@@ -4687,7 +4698,7 @@ static void run_vm86_stopped_suite(const SuiteContext *context)
 
     scheduler_reset_stats();
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
-    qemu_test_check("timer_kernel_ticks", scheduler_stats()->kernel_ticks == 0);
+    qemu_test_check("timer_kernel_ticks", kernel_ticks_accounted(scheduler_stats()));
 }
 
 /* ADR-269: a DOS program of the boot's modules runs in the DOS host too, with no drive. */
@@ -8998,9 +9009,9 @@ static void run_sched_x87_checks(const SuiteContext *context, bool preempted)
 }
 
 /*
- * One program, nothing else queued: every tick lands while it runs, since
- * the kernel never has interrupts on. A tick that found ring 0 would mean the
- * kernel can be interrupted, and so preempted (spec section 11.3).
+ * One program, nothing else queued: every tick lands while it runs, in its
+ * own code or in the kernel's, and none can switch it away, since nothing
+ * else waits for the CPU or the kernel lock (ADR-352).
  */
 static void run_timer_tick_checks(const SuiteContext *context)
 {
@@ -9036,7 +9047,7 @@ static void run_timer_tick_checks(const SuiteContext *context)
     qemu_test_check("timer_program_monotonic",
                     signed_status && (APP_CHECKS_BITS(status) & APP_TICKS_MONOTONIC) != 0);
     qemu_test_check("timer_ticks", stats->ticks >= APP_TICKS_WANTED);
-    qemu_test_check("timer_kernel_ticks", stats->kernel_ticks == 0);
+    qemu_test_check("timer_kernel_ticks", stats->kernel_preemptions == 0 && stats->lock_waits == 0);
 
     size_t left_mapped = process_reap(process);
 
@@ -9327,7 +9338,7 @@ static void run_sched_preempt_checks(const SuiteContext *context, size_t process
     qemu_test_check("sched_preempted", stats->preemptions >= APP_SPIN_TURNS && stats->starts == 1 &&
                                            stats->leaves == threads_len - 1);
     qemu_test_check("sched_round_robin", trace_is_round_robin(stats, tids, threads_len));
-    qemu_test_check("timer_kernel_ticks", stats->ticks > 0 && stats->kernel_ticks == 0);
+    qemu_test_check("timer_kernel_ticks", stats->ticks > 0 && kernel_ticks_accounted(stats));
     qemu_test_check("syscall_on_kernel_stack",
                     origins.from_user > origins_before.from_user &&
                         origins.off_kernel_stack == origins_before.off_kernel_stack);
@@ -9656,6 +9667,13 @@ static const StatusCheck kernel_lock_checks[] = {
 
 /* sched.kernel_lock's switches inside the kernel: three for the probers, two for the faulters. */
 #define KERNEL_LOCK_TURNS 5U
+
+static const StatusCheck kernel_time_checks[] = {
+    {"ktime_calls_long", APP_KTIME_CALLS_LONG},
+    {"ktime_ticks_kept", APP_KTIME_TICKS_KEPT},
+};
+
+#define KERNEL_TIME_CHECKS_LEN (sizeof(kernel_time_checks) / sizeof(kernel_time_checks[0]))
 
 static const StatusCheck tls_checks[] = {
     {"tls_allocated", APP_TLS_ALLOCATED},   {"tls_new_thread_zero", APP_TLS_NEW_THREAD_ZERO},
@@ -12019,7 +12037,7 @@ static void run_thread_timeout_checks(const SuiteContext *context)
     qemu_test_check("thread_exited", outcome == ProcessExited);
     qemu_test_check("sched_idled", stats->idle_ticks > 0);
     qemu_test_check("sched_timed_out", stats->timeouts > 0);
-    qemu_test_check("timer_kernel_ticks", stats->kernel_ticks == 0);
+    qemu_test_check("timer_kernel_ticks", kernel_ticks_accounted(stats));
     report_status_checks(timeout_checks, TIMEOUT_CHECKS_LEN, process_exit_code());
 
     check_reaped(context, &process, 1, baseline);
@@ -12190,6 +12208,42 @@ static void run_sched_kernel_lock_exit_checks(const SuiteContext *context)
                                              stats->lock_handoffs == 1);
 
     check_reaped(context, processes, 2, baseline);
+}
+
+/*
+ * Ticks taken in a long kernel call count, the kernel's code running with
+ * interrupts on (ADR-351): a second of copies by the real-time clock keeps
+ * about a second of ticks, as the program sees them, and the kernel counts
+ * the ticks it took inside the calls as its own.
+ */
+static void run_sched_kernel_time_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+
+    scheduler_reset_stats();
+
+    Win32Process *process = spawn_named(context, BOOT_APPLICATION_MODULE_NAME);
+
+    if (process == NULL) {
+        qemu_test_check("thread_spawned", false);
+        return;
+    }
+
+    process_outcome_t outcome = process_start(process);
+    const SchedulerStats *stats = scheduler_stats();
+
+    serial_write("DEBUG: sched ticks=");
+    serial_write_dec(stats->ticks);
+    serial_write(" kernel_ticks=");
+    serial_write_dec(stats->kernel_ticks);
+    serial_putc('\n');
+
+    inspect(process);
+    qemu_test_check("thread_exited", outcome == ProcessExited);
+    qemu_test_check("ktime_kernel_ticks", stats->kernel_ticks > 0 && kernel_ticks_accounted(stats));
+    report_status_checks(kernel_time_checks, KERNEL_TIME_CHECKS_LEN, process_exit_code());
+
+    check_reaped(context, &process, 1, baseline);
 }
 
 /*
@@ -12677,6 +12731,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_sched_kernel_lock_checks(context);
     } else if (strcmp(name, SCHED_KERNEL_LOCK_EXIT_SUITE) == 0) {
         run_sched_kernel_lock_exit_checks(context);
+    } else if (strcmp(name, SCHED_KERNEL_TIME_SUITE) == 0) {
+        run_sched_kernel_time_checks(context);
     } else if (strcmp(name, K32_LOAD_DATA_SUITE) == 0) {
         run_load_data_checks(context);
     } else if (strcmp(name, THREAD_TLS_SUITE) == 0) {
