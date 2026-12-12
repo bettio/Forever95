@@ -266,6 +266,26 @@ extern "C" {
 #define SYSCALL_COPY_PROBE 0xF009
 
 /*
+ * A test program's way of being switched away inside the kernel, holding the
+ * kernel lock, as an interrupt switches a thread whose quantum is over
+ * (ADR-352). ECX is how many times; EDX is what else happens meanwhile:
+ * nothing, the kernel's own space loaded, which has to come back each time,
+ * or a section no switch may cut around them. EAX comes back with the
+ * KERNEL_PROBE_ bits, ECX and EDX with the kernel's count of probe bodies
+ * begun or ended at this one's start and end, which orders the threads'
+ * probes. The test controller has to allow it first.
+ */
+#define SYSCALL_KERNEL_PROBE 0xF050
+#define KERNEL_PROBE_PLAIN 0U
+#define KERNEL_PROBE_FOREIGN_SPACE 1U
+#define KERNEL_PROBE_NO_SWITCH 2U
+/* The lock held after every turn; the space loaded before each turn loaded after it; a switch made.
+ */
+#define KERNEL_PROBE_HELD 0x1U
+#define KERNEL_PROBE_SPACE_KEPT 0x2U
+#define KERNEL_PROBE_SWITCHED 0x4U
+
+/*
  * USER32's own code asks the kernel what DispatchMessageA should call: ECX
  * points at the program's MSG, and EAX comes back as the window procedure or
  * TIMERPROC to call in ring 3, or 0 for nothing (ADR-072). A kernel without

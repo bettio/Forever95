@@ -71,6 +71,22 @@ void execution_context_forget(const Win32Process *process);
  */
 void execution_context_impersonate(Win32Process *process);
 
+/**
+ * @brief The space loaded now and the process it is recorded for, as they are
+ *
+ * For a thread switched away inside the kernel, which gets exactly these back
+ * (ADR-352), whatever process it belongs to.
+ */
+void execution_context_save(VmSpace **space_out, Win32Process **loaded_out);
+
+/**
+ * @brief Load what execution_context_save() gave, CR3 reloaded even when it is
+ *        loaded already
+ *
+ * @return Whether it was another space than the one loaded
+ */
+bool execution_context_restore(VmSpace *space, Win32Process *loaded);
+
 #ifdef __cplusplus
 }
 #endif

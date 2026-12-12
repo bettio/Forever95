@@ -48,12 +48,22 @@ typedef struct
     /* The switches away from a thread that blocked, parked or ended. */
     uint32_t leaves;
 
+    /* The switches away from a thread inside the kernel, holding the kernel lock (ADR-352). */
+    uint32_t kernel_preemptions;
+
     /* Threads that blocked, and blocked threads made runnable again. */
     uint32_t blocks;
     uint32_t wakes;
 
     /* How many switches had to load another process's directory. */
     uint32_t space_loads;
+
+    /*
+     * How many reloaded the one loaded, to empty the TLB after a thread
+     * switched away inside the kernel, maybe between changing a page and
+     * flushing it (ADR-352).
+     */
+    uint32_t space_flushes;
 
     /*
      * Timer interrupts, a tick each but in a stress run (ADR-354); how many
@@ -129,6 +139,33 @@ void scheduler_yield(const TrapFrame *frame);
  * @param frame The entry the thread is about to return from
  */
 void scheduler_preempt(const TrapFrame *frame);
+
+/**
+ * @brief Let the next queued thread run, from inside the kernel, keeping the
+ *        kernel lock
+ *
+ * What an interrupt does to a thread in the kernel's code once its quantum is
+ * over (ADR-352), and what the kernel probe asks for by hand. The thread goes
+ * behind the others and comes back here, with the space it had loaded. With
+ * nothing queued, or inside a section no switch may cut, it returns at once.
+ * Interrupts off.
+ */
+void scheduler_preempt_kernel(void);
+
+/**
+ * @brief Begin kernel code no switch may cut
+ *
+ * Interrupts stay on and their top halves run; a switch that comes due
+ * meanwhile is made when the section ends. For a loop that must be one step
+ * against the program's other threads and is too long to run with
+ * interrupts off (ADR-353). It may not block.
+ */
+void scheduler_no_switch_enter(void);
+
+/**
+ * @brief End a section scheduler_no_switch_enter() began
+ */
+void scheduler_no_switch_leave(void);
 
 /**
  * @brief Stop the running thread until something wakes it, from inside the gate

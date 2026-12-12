@@ -80,6 +80,29 @@ void execution_context_forget(const Win32Process *process)
     }
 }
 
+void execution_context_save(VmSpace **space_out, Win32Process **loaded_out)
+{
+    uint32_t flags = cpu_interrupts_save();
+
+    *space_out = paging_active_space();
+    *loaded_out = loaded;
+
+    cpu_interrupts_restore(flags);
+}
+
+bool execution_context_restore(VmSpace *space, Win32Process *process)
+{
+    uint32_t flags = cpu_interrupts_save();
+    bool other = paging_active_space() != space;
+
+    paging_activate(space);
+    loaded = process;
+
+    cpu_interrupts_restore(flags);
+
+    return other;
+}
+
 void execution_context_impersonate(Win32Process *process)
 {
     impersonated = process;

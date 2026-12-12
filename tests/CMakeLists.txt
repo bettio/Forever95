@@ -6556,6 +6556,38 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CPU_EXCEPTION:"
             "USER_EXCEPTION:")
 
+    # A thread switched away inside the kernel by the kernel probe keeps the
+    # kernel lock, its x87 state and the space it had (ADR-352).
+    forever95_build_pe_fixture(
+        NAME app_kswitch
+        SOURCE app_kswitch.c
+        DEF kernel32_kswitch.def
+        PROFILE minimal
+        OUT_VARIABLE kswitch_fixture)
+
+    forever95_add_qemu_test(
+        NAME sched.kernel_switch
+        APP "${kswitch_fixture}"
+        LABELS "sched;thread"
+        EXPECT
+            "TEST_BEGIN: sched.kernel_switch"
+            "CHECK: sched_causes PASS"
+            "CHECK: thread_exited PASS"
+            "CHECK: kswitch_preemptions PASS"
+            "CHECK: kswitch_flushed PASS"
+            "CHECK: kswitch_x87 PASS"
+            "CHECK: kswitch_sibling_ran PASS"
+            "CHECK: kswitch_space_kept PASS"
+            "CHECK: kswitch_uncut PASS"
+            "CHECK: thread_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
     # A timed wait whose deadline comes inside another thread's long kernel
     # call ends before that call returns to ring 3: the tick only notes the
     # deadline, and the way back ends the wait (ADR-351).

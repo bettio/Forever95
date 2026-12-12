@@ -76,6 +76,14 @@ typedef struct
 } SyscallOrigins;
 
 /**
+ * @brief Let a program use SYSCALL_KERNEL_PROBE
+ *
+ * Only a test controller allows it. Otherwise the call stops the program like
+ * any unknown ID.
+ */
+void syscall_allow_kernel_probe(bool allowed);
+
+/**
  * @brief Let a program use SYSCALL_COPY_PROBE
  *
  * Only the test that measures copy lifetimes allows it; otherwise the call

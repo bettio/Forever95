@@ -217,6 +217,18 @@ typedef struct Thread
     bool fpu_valid;
 
     /*
+     * Switched away inside the kernel, holding the kernel lock (ADR-352):
+     * the space and the process it had loaded, which need not be its own,
+     * and which it gets back exactly.
+     */
+    bool kernel_preempted;
+    VmSpace *preempted_space;
+    Win32Process *preempted_loaded;
+
+    /* How deep it is in sections no switch may cut, kernel code that must be one step. */
+    uint32_t no_switch_depth;
+
+    /*
      * The control word it starts with, set after FNINIT; 0 keeps FNINIT's
      * 0x037F. A program's CreateThread threads start at 0x027F, 53-bit
      * precision, on Windows 95 (Q59X87).

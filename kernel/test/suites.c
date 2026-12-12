@@ -675,6 +675,7 @@ static const uint16_t keyboard_menu_escape[] = {0x29, 0x29};
  */
 #define THREAD_TIMEOUT_SUITE "thread.timeout"
 #define THREAD_TIMEOUT_BUSY_SUITE "thread.timeout_busy"
+#define SCHED_KERNEL_SWITCH_SUITE "sched.kernel_switch"
 
 /* TG18: two threads with values of their own in the same TLS slots (spec section 12.2). */
 #define THREAD_TLS_SUITE "thread.tls"
@@ -8758,8 +8759,12 @@ static void report_switches(const SchedulerStats *stats)
     serial_write_dec(stats->preemptions);
     serial_write(" leaves=");
     serial_write_dec(stats->leaves);
+    serial_write(" kernel_preemptions=");
+    serial_write_dec(stats->kernel_preemptions);
     serial_write(" space_loads=");
     serial_write_dec(stats->space_loads);
+    serial_write(" space_flushes=");
+    serial_write_dec(stats->space_flushes);
     serial_write(" trace=");
 
     for (uint32_t i = 0; i < stats->switches && i < SCHEDULER_TRACE_LEN; i++) {
@@ -8771,8 +8776,9 @@ static void report_switches(const SchedulerStats *stats)
 
     serial_putc('\n');
 
-    qemu_test_check("sched_causes", stats->switches == stats->starts + stats->yields +
-                                                           stats->preemptions + stats->leaves);
+    qemu_test_check("sched_causes",
+                    stats->switches == stats->starts + stats->yields + stats->preemptions +
+                                           stats->kernel_preemptions + stats->leaves);
 }
 
 typedef enum
@@ -9621,6 +9627,15 @@ static const StatusCheck timeout_busy_checks[] = {
 };
 
 #define TIMEOUT_BUSY_CHECKS_LEN (sizeof(timeout_busy_checks) / sizeof(timeout_busy_checks[0]))
+
+static const StatusCheck kernel_switch_checks[] = {
+    {"kswitch_x87", APP_KSWITCH_X87},
+    {"kswitch_sibling_ran", APP_KSWITCH_SIBLING_RAN},
+    {"kswitch_space_kept", APP_KSWITCH_SPACE},
+    {"kswitch_uncut", APP_KSWITCH_UNCUT},
+};
+
+#define KERNEL_SWITCH_CHECKS_LEN (sizeof(kernel_switch_checks) / sizeof(kernel_switch_checks[0]))
 
 static const StatusCheck tls_checks[] = {
     {"tls_allocated", APP_TLS_ALLOCATED},   {"tls_new_thread_zero", APP_TLS_NEW_THREAD_ZERO},
@@ -12029,6 +12044,44 @@ static void run_thread_timeout_busy_checks(const SuiteContext *context)
 }
 
 /*
+ * A thread switched away inside the kernel by the kernel probe, as an
+ * interrupt will switch it, keeps the kernel lock and gets back its x87 state
+ * and the space it had loaded, its own or the kernel's (ADR-352). Twice three
+ * switches, each to the sibling spinning in ring 3 and back at its tick; a
+ * section no switch may cut makes none. Each switch away from the kernel
+ * empties the TLB for whoever runs next.
+ */
+static void run_sched_kernel_switch_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+
+    syscall_allow_kernel_probe(true);
+    scheduler_reset_stats();
+
+    Win32Process *process = spawn_named(context, BOOT_APPLICATION_MODULE_NAME);
+
+    if (process == NULL) {
+        syscall_allow_kernel_probe(false);
+        qemu_test_check("thread_spawned", false);
+        return;
+    }
+
+    process_outcome_t outcome = process_start(process);
+    const SchedulerStats *stats = scheduler_stats();
+
+    syscall_allow_kernel_probe(false);
+    report_switches(stats);
+
+    inspect(process);
+    qemu_test_check("thread_exited", outcome == ProcessExited);
+    qemu_test_check("kswitch_preemptions", stats->kernel_preemptions == 2U * APP_KSWITCH_TURNS);
+    qemu_test_check("kswitch_flushed", stats->space_flushes >= APP_KSWITCH_TURNS);
+    report_status_checks(kernel_switch_checks, KERNEL_SWITCH_CHECKS_LEN, process_exit_code());
+
+    check_reaped(context, &process, 1, baseline);
+}
+
+/*
  * Both programs spin while they wait for their own workers, so the timer is
  * what moves every thread on, and the two processes' threads share one
  * queue.
@@ -12507,6 +12560,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_thread_timeout_checks(context);
     } else if (strcmp(name, THREAD_TIMEOUT_BUSY_SUITE) == 0) {
         run_thread_timeout_busy_checks(context);
+    } else if (strcmp(name, SCHED_KERNEL_SWITCH_SUITE) == 0) {
+        run_sched_kernel_switch_checks(context);
     } else if (strcmp(name, K32_LOAD_DATA_SUITE) == 0) {
         run_load_data_checks(context);
     } else if (strcmp(name, THREAD_TLS_SUITE) == 0) {

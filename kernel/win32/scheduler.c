@@ -163,9 +163,30 @@ static void switch_to(Thread *prev, KernelContext *from, Thread *next)
         keep_fpu(prev);
     }
 
-    if (next->process != execution_context_loaded()) {
+    /*
+     * A thread switched away inside the kernel gets back exactly the space it
+     * had. One switched away from there may have changed a page and not yet
+     * flushed it, so whoever runs next starts with an empty TLB (ADR-352).
+     */
+    bool flush = prev != NULL && prev->kernel_preempted;
+
+    if (next->kernel_preempted) {
+        next->kernel_preempted = false;
+        if (execution_context_restore(next->preempted_space, next->preempted_loaded)) {
+            stats.space_loads++;
+        } else {
+            stats.space_flushes++;
+        }
+    } else if (next->process != execution_context_loaded()) {
         execution_context_load_space(next->process);
         stats.space_loads++;
+    } else if (flush) {
+        VmSpace *space;
+        Win32Process *loaded;
+
+        execution_context_save(&space, &loaded);
+        execution_context_restore(space, loaded);
+        stats.space_flushes++;
     }
 
     /* Whatever the last tick meant for the thread before, this one starts afresh. */
@@ -328,6 +349,56 @@ static void rotate(const TrapFrame *frame, uint32_t *counter)
     switch_to(current, &current->context, next);
 }
 
+void scheduler_preempt_kernel(void)
+{
+    if (cpu_interrupts_enabled()) {
+        panic("a thread was preempted in the kernel with interrupts on");
+    }
+
+    Thread *current = thread_current();
+
+    if (!scheduler_lock_owned()) {
+        panic("a thread was preempted in the kernel without the kernel lock");
+    }
+    if (current->no_switch_depth != 0) {
+        return;
+    }
+
+    Thread *next = pick_next();
+
+    if (next == NULL) {
+        return;
+    }
+
+    current->state = ThreadReady;
+    current->kernel_preempted = true;
+    execution_context_save(&current->preempted_space, &current->preempted_loaded);
+    scheduler_add(current);
+    stats.kernel_preemptions++;
+
+    switch_to(current, &current->context, next);
+}
+
+void scheduler_no_switch_enter(void)
+{
+    thread_current()->no_switch_depth++;
+}
+
+void scheduler_no_switch_leave(void)
+{
+    uint32_t flags = cpu_interrupts_save();
+    Thread *current = thread_current();
+
+    if (current->no_switch_depth == 0) {
+        panic("a section no switch may cut was ended that was never begun");
+    }
+    if (--current->no_switch_depth == 0 && reschedule) {
+        scheduler_preempt_kernel();
+    }
+
+    cpu_interrupts_restore(flags);
+}
+
 void scheduler_yield(const TrapFrame *frame)
 {
     uint32_t flags = cpu_interrupts_save();
@@ -480,6 +551,9 @@ void scheduler_lock_leave(void)
 
     if (!scheduler_lock_owned()) {
         panic("the kernel lock was given up by a thread that did not hold it");
+    }
+    if (thread_current()->no_switch_depth != 0) {
+        panic("the kernel lock was given up inside a section no switch may cut");
     }
     if (kernel_lock_give(&kernel_lock) != NULL) {
         panic("the kernel lock was given up with a thread waiting for it");

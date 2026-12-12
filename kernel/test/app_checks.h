@@ -1124,6 +1124,19 @@
 #define APP_TIMEOUT_BUSY_SPINNERS 0x0010
 
 /*
+ * sched.kernel_switch's bits (ADR-352): the thread switched away inside the
+ * kernel kept its x87 state, and switched with its own space and with the
+ * kernel's, the lock kept and the sibling run each time; inside a section no
+ * switch may cut, none was made.
+ */
+#define APP_KSWITCH_TURNS 3UL
+#define APP_KSWITCH_CONTROL 0x0F7FU
+#define APP_KSWITCH_X87 0x0001
+#define APP_KSWITCH_SIBLING_RAN 0x0002
+#define APP_KSWITCH_SPACE 0x0004
+#define APP_KSWITCH_UNCUT 0x0008
+
+/*
  * The thread.tls test (TG18): two threads with values of their own in the
  * same slots, kept across APP_TLS_ROUNDS turns each.
  */

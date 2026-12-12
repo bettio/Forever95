@@ -12,6 +12,7 @@
 #include "advapi32.h"
 #include "component.h"
 #include "cpu.h"
+#include "execution_context.h"
 #include "gdt.h"
 #include "idt.h"
 #include "init_services.h"
@@ -123,6 +124,12 @@ static bool yield_allowed;
 /* Whether a program may measure copy lifetimes (ADR-065). */
 static bool copy_probe_allowed;
 
+/* Whether a program may be switched away inside the kernel by hand (ADR-352). */
+static bool kernel_probe_allowed;
+
+/* Kernel probe bodies begun and ended since boot, which orders the threads' probes. */
+static uint32_t kernel_probe_count;
+
 #ifdef CONFIG_GUI
 /* Whether a program may make a GUI operation break its class (ADR-072). */
 static bool gui_class_probe_allowed;
@@ -224,6 +231,64 @@ static uint32_t serve_copy_probe(TrapFrame *frame)
     return process_copy_out((void *) (uintptr_t) request.destination, data, request.size) ? 1 : 0;
 }
 
+/*
+ * The thread is switched away inside the kernel ECX times, as an interrupt
+ * would switch it, and each time comes back with the kernel lock and the
+ * space it had (ADR-352).
+ */
+static void serve_kernel_probe(TrapFrame *frame)
+{
+    uint32_t turns = frame->ecx;
+    uint32_t mode = frame->edx;
+    uint32_t answer = KERNEL_PROBE_HELD | KERNEL_PROBE_SPACE_KEPT;
+    uint32_t start = ++kernel_probe_count;
+    uint32_t switches = scheduler_stats()->switches;
+    Win32Process *own = process_current();
+
+    if (mode == KERNEL_PROBE_NO_SWITCH) {
+        scheduler_no_switch_enter();
+    }
+    if (mode == KERNEL_PROBE_FOREIGN_SPACE) {
+        execution_context_load_space(NULL);
+    }
+
+    for (uint32_t turn = 0; turn < turns; turn++) {
+        VmSpace *space_before;
+        VmSpace *space_after;
+        Win32Process *loaded_before;
+        Win32Process *loaded_after;
+
+        execution_context_save(&space_before, &loaded_before);
+
+        uint32_t flags = cpu_interrupts_save();
+
+        scheduler_preempt_kernel();
+        cpu_interrupts_restore(flags);
+
+        execution_context_save(&space_after, &loaded_after);
+        if (space_after != space_before || loaded_after != loaded_before) {
+            answer &= ~KERNEL_PROBE_SPACE_KEPT;
+        }
+        if (!scheduler_lock_owned()) {
+            answer &= ~KERNEL_PROBE_HELD;
+        }
+    }
+
+    if (scheduler_stats()->switches != switches) {
+        answer |= KERNEL_PROBE_SWITCHED;
+    }
+    if (mode == KERNEL_PROBE_FOREIGN_SPACE) {
+        execution_context_load_space(own);
+    }
+    if (mode == KERNEL_PROBE_NO_SWITCH) {
+        scheduler_no_switch_leave();
+    }
+
+    frame->eax = answer;
+    frame->ecx = start;
+    frame->edx = ++kernel_probe_count;
+}
+
 /* INT 30h's gate in an error code, and the instruction's length. */
 #define SYSCALL_GATE_ERROR ((0x30U << 3) | 2U)
 #define SYSCALL_GATE_INSTRUCTION_SIZE 2U
@@ -257,6 +322,13 @@ static void serve_private(TrapFrame *frame, uint32_t id)
 
     case SYSCALL_YIELD:
         scheduler_yield(frame);
+        return;
+
+    case SYSCALL_KERNEL_PROBE:
+        if (!kernel_probe_allowed) {
+            refuse(id);
+        }
+        serve_kernel_probe(frame);
         return;
 
     case SYSCALL_COPY_PROBE:
@@ -633,6 +705,11 @@ TrapFrame *syscall_frame(void)
 void syscall_allow_copy_probe(bool allowed)
 {
     copy_probe_allowed = allowed;
+}
+
+void syscall_allow_kernel_probe(bool allowed)
+{
+    kernel_probe_allowed = allowed;
 }
 
 #ifdef CONFIG_GUI
