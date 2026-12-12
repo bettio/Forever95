@@ -29,14 +29,23 @@ extern "C" {
 
 typedef struct
 {
-    /* Switches from one thread to another, the controller's included. */
+    /*
+     * Switches from one thread to another, the controller's included. Each
+     * has one cause, counted below, so the causes add up to it.
+     */
     uint32_t switches;
+
+    /* The switches the controller made, to the first thread queued. */
+    uint32_t starts;
 
     /* The switches that made a yield: from inside the gate, out of ring 3. */
     uint32_t yields;
 
     /* The switches the timer made: out of ring 3, at the end of a quantum. */
     uint32_t preemptions;
+
+    /* The switches away from a thread that blocked, parked or ended. */
+    uint32_t leaves;
 
     /* Threads that blocked, and blocked threads made runnable again. */
     uint32_t blocks;

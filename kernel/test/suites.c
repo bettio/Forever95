@@ -8688,14 +8688,22 @@ static uint32_t trace_space_changes(const SchedulerStats *stats, const uint32_t 
     return changes;
 }
 
-static void write_trace(const SchedulerStats *stats)
+/*
+ * The switches a run made, and the check that each had one counted cause: a
+ * switch nothing accounts for is one the scheduler made behind its own back.
+ */
+static void report_switches(const SchedulerStats *stats)
 {
     serial_write("DEBUG: sched switches=");
     serial_write_dec(stats->switches);
+    serial_write(" starts=");
+    serial_write_dec(stats->starts);
     serial_write(" yields=");
     serial_write_dec(stats->yields);
     serial_write(" preemptions=");
     serial_write_dec(stats->preemptions);
+    serial_write(" leaves=");
+    serial_write_dec(stats->leaves);
     serial_write(" space_loads=");
     serial_write_dec(stats->space_loads);
     serial_write(" trace=");
@@ -8708,6 +8716,9 @@ static void write_trace(const SchedulerStats *stats)
     }
 
     serial_putc('\n');
+
+    qemu_test_check("sched_causes", stats->switches == stats->starts + stats->yields +
+                                                           stats->preemptions + stats->leaves);
 }
 
 typedef enum
@@ -8807,14 +8818,14 @@ static void run_sched_threads_checks(const SuiteContext *context)
     const SchedulerStats *stats = scheduler_stats();
     SyscallOrigins origins = syscall_origins();
 
-    write_trace(stats);
+    report_switches(stats);
 
     qemu_test_check("sched_exited", process_outcome(process) == ProcessExited);
     qemu_test_check("sched_round_robin", stats->switches >= 2 * APP_SCHED_ROUNDS + 3 &&
                                              trace_is_round_robin(stats, tids, 2));
     qemu_test_check("sched_same_space", stats->space_loads == 0);
     qemu_test_check("sched_in_gate", stats->yields >= 2 * APP_SCHED_ROUNDS + 1 &&
-                                         stats->switches == stats->yields + stats->preemptions + 2);
+                                         stats->starts == 1 && stats->leaves == 1);
     qemu_test_check("syscall_on_kernel_stack",
                     origins.from_user > origins_before.from_user &&
                         origins.off_kernel_stack == origins_before.off_kernel_stack);
@@ -8872,7 +8883,7 @@ static void run_x87_pair(const SuiteContext *context, bool preempted)
 
     const SchedulerStats *stats = scheduler_stats();
 
-    write_trace(stats);
+    report_switches(stats);
 
     qemu_test_check("sched_exited", process_outcome(process) == ProcessExited);
     qemu_test_check("sched_switched", stats->switches > 2);
@@ -9093,7 +9104,7 @@ static void run_sched_processes_checks(const SuiteContext *context)
 
     const SchedulerStats *stats = scheduler_stats();
 
-    write_trace(stats);
+    report_switches(stats);
 
     uint32_t words[2] = {0, 0};
     bool same_va = sched_word(processes[0], &words[0]) && sched_word(processes[1], &words[1]) &&
@@ -9171,7 +9182,7 @@ static void run_sched_preempt_checks(const SuiteContext *context, size_t process
     SyscallOrigins origins = syscall_origins();
     bool exited = true;
 
-    write_trace(stats);
+    report_switches(stats);
 
     for (size_t i = 0; i < processes_len; i++) {
         exited = exited && process_outcome(processes[i]) == ProcessExited;
@@ -9179,8 +9190,8 @@ static void run_sched_preempt_checks(const SuiteContext *context, size_t process
 
     qemu_test_check("sched_exited", exited);
     qemu_test_check("sched_no_yields", stats->yields == 0);
-    qemu_test_check("sched_preempted", stats->preemptions >= APP_SPIN_TURNS &&
-                                           stats->switches == stats->preemptions + threads_len);
+    qemu_test_check("sched_preempted", stats->preemptions >= APP_SPIN_TURNS && stats->starts == 1 &&
+                                           stats->leaves == threads_len - 1);
     qemu_test_check("sched_round_robin", trace_is_round_robin(stats, tids, threads_len));
     qemu_test_check("timer_kernel_ticks", stats->ticks > 0 && stats->kernel_ticks == 0);
     qemu_test_check("syscall_on_kernel_stack",
@@ -9262,7 +9273,7 @@ static void run_sched_wait_checks(const SuiteContext *context, bool worker_exits
                         ? stats->trace[stats->switches - 1]
                         : 0;
 
-    write_trace(stats);
+    report_switches(stats);
     serial_write("DEBUG: sched blocks=");
     serial_write_dec(stats->blocks);
     serial_write(" wakes=");
@@ -9333,7 +9344,7 @@ static void run_sched_early_end_checks(const SuiteContext *context, bool worker_
 
     const SchedulerStats *stats = scheduler_stats();
 
-    write_trace(stats);
+    report_switches(stats);
     inspect(process);
 
     /*
@@ -9407,7 +9418,7 @@ static void run_sched_fault_other_runs_checks(const SuiteContext *context)
 
     const SchedulerStats *stats = scheduler_stats();
 
-    write_trace(stats);
+    report_switches(stats);
 
     inspect(faulting);
     qemu_test_check("sched_fault_contained",

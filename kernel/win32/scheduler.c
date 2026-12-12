@@ -190,6 +190,7 @@ static void run_until_none_can(void)
         Thread *next = pick_next();
 
         if (next != NULL) {
+            stats.starts++;
             switch_to(NULL, &runner_context, next);
             process_collect();
             continue;
@@ -213,6 +214,7 @@ static void run_until_none_can(void)
 
 void scheduler_enter(Thread *thread)
 {
+    stats.starts++;
     switch_to(NULL, &runner_context, thread);
     run_until_none_can();
 }
@@ -308,6 +310,7 @@ void scheduler_leave(void)
     Thread *next = pick_next();
 
     if (next != NULL) {
+        stats.leaves++;
         switch_to(current, &current->context, next);
         return;
     }
