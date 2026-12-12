@@ -190,7 +190,7 @@ void user32_route_input(void)
     RECT screen = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
     InputEvent event;
 
-    while (input_ring_pop(input_system_ring(), &event)) {
+    while (input_system_pop(&event)) {
         if (event.type == InputKey) {
             route_key(&event);
             continue;
@@ -610,11 +610,11 @@ bool user32_cook_input(const GuiCall *call, MSG *message)
     return true;
 }
 
-/* A second producer beside the devices' top halves, with interrupts off, so never beside one. */
+/* A second producer beside the devices' top halves, each push one step against them. */
 static void produce(InputEvent *event)
 {
     event->timestamp_ticks = scheduler_ticks();
-    (void) input_ring_push(input_system_ring(), event);
+    (void) input_system_push(event);
 }
 
 static void produce_button(uint8_t button, bool pressed)

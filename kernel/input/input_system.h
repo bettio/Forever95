@@ -11,15 +11,36 @@
 extern "C" {
 #endif
 
+#include <stdbool.h>
+
 #include "input_ring.h"
 
 /**
  * @brief The ring every input driver on this machine pushes into
  *
- * Nothing consumes it yet but the input suites; the window system will
- * drain it at a safe point (ADR-080).
+ * For code that runs with interrupts off: the drivers' setup, their top
+ * halves and the controller. A thread's kernel code goes through
+ * input_system_push() and input_system_pop() instead. Asked for with
+ * interrupts on, it panics: a top half could push between two of the
+ * caller's steps (ADR-353).
  */
 InputRing *input_system_ring(void);
+
+/**
+ * @brief Add an event to the ring, as one step against the drivers' top halves
+ *
+ * @param event What to add
+ * @return false when the ring was full and the event was dropped
+ */
+bool input_system_push(const InputEvent *event);
+
+/**
+ * @brief Take the ring's oldest event, as one step against the drivers' top halves
+ *
+ * @param out Where the event goes
+ * @return false when the ring was empty
+ */
+bool input_system_pop(InputEvent *out);
 
 #ifdef __cplusplus
 }

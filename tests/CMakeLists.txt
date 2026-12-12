@@ -13304,6 +13304,32 @@ if(FOREVER95_GUI)
             "BOOT_FAILED:"
             "CPU_EXCEPTION:")
 
+    # A thread's kernel code reaches the input ring in steps that put
+    # interrupts back as they found them, and the ring stays whole; the ring
+    # itself, asked for with interrupts on, is refused (ADR-353).
+    forever95_add_qemu_test(
+        NAME irq.input_ring
+        APP "${FOREVER95_MODULE_PROBE}"
+        LABELS "input;irq"
+        EXPECT
+            "CHECK: input_ring_flag_kept PASS"
+            "CHECK: input_ring_whole PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "FAIL")
+
+    forever95_add_qemu_test(
+        NAME irq.input_ring_open
+        APP "${FOREVER95_MODULE_PROBE}"
+        LABELS "input;irq;negative"
+        EXPECT_FAILURE
+        EXPECT
+            "PANIC: the input ring was reached with interrupts on"
+        REJECT
+            "TEST_RESULT: PASS")
+
     # Keys and mouse steps injected through QMP come back as generic events,
     # each in order and nothing else: QEMU's keyboard speaks set 2, so this
     # also shows the controller's translation to set 1 is on.

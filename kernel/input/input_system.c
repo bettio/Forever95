@@ -6,6 +6,9 @@
 
 #include "input_system.h"
 
+#include "cpu.h"
+#include "panic.h"
+
 /*
  * One per machine, like the devices feeding it; zeroed storage is an empty
  * ring, so it is ready before any driver starts.
@@ -14,5 +17,29 @@ static InputRing system_ring;
 
 InputRing *input_system_ring(void)
 {
+    if (cpu_interrupts_enabled()) {
+        panic("the input ring was reached with interrupts on");
+    }
+
     return &system_ring;
+}
+
+bool input_system_push(const InputEvent *event)
+{
+    uint32_t flags = cpu_interrupts_save();
+    bool pushed = input_ring_push(&system_ring, event);
+
+    cpu_interrupts_restore(flags);
+
+    return pushed;
+}
+
+bool input_system_pop(InputEvent *out)
+{
+    uint32_t flags = cpu_interrupts_save();
+    bool popped = input_ring_pop(&system_ring, out);
+
+    cpu_interrupts_restore(flags);
+
+    return popped;
 }

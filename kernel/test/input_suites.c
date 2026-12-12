@@ -17,6 +17,12 @@
 #include "serial.h"
 
 #define INPUT_EVENTS_SUITE "input.events"
+#define IRQ_INPUT_RING_SUITE "irq.input_ring"
+#define IRQ_INPUT_RING_OPEN_SUITE "irq.input_ring_open"
+
+/* Events this suite makes up itself, told apart by their stamps. */
+#define RING_PROBE_EVENTS 6U
+#define RING_PROBE_FIRST_STAMP 100U
 
 #define COM1_DATA 0x3F8
 #define COM1_LINE_STATUS 0x3FD
@@ -214,12 +220,71 @@ static void run_input_events_checks(void)
     qemu_test_check("input_kernel_ticks", scheduler_stats()->kernel_ticks == 0);
 }
 
+/*
+ * A thread's kernel code reaches the ring through steps that each put
+ * interrupts back as they found them, on or off, and the ring stays whole
+ * however its events went in and out (ADR-353). Half the events go in with
+ * interrupts off, half inside an interruptible section, where the devices'
+ * top halves may run between any two steps.
+ */
+static void run_irq_input_ring_checks(void)
+{
+    InputEvent event;
+    bool kept = true;
+    bool ordered = true;
+    uint32_t taken = 0;
+
+    while (input_system_pop(&event)) {
+    }
+
+    memset(&event, 0, sizeof(event));
+    event.type = InputKey;
+
+    for (uint32_t i = 0; i < RING_PROBE_EVENTS / 2U; i++) {
+        event.timestamp_ticks = RING_PROBE_FIRST_STAMP + i;
+        kept = input_system_push(&event) && !cpu_interrupts_enabled() && kept;
+    }
+
+    irq_window_enter();
+    for (uint32_t i = RING_PROBE_EVENTS / 2U; i < RING_PROBE_EVENTS; i++) {
+        event.timestamp_ticks = RING_PROBE_FIRST_STAMP + i;
+        kept = input_system_push(&event) && cpu_interrupts_enabled() && kept;
+    }
+    while (input_system_pop(&event)) {
+        ordered = ordered && event.timestamp_ticks == RING_PROBE_FIRST_STAMP + taken;
+        taken++;
+        kept = kept && cpu_interrupts_enabled();
+    }
+    irq_window_leave();
+
+    qemu_test_check("input_ring_flag_kept", kept && !cpu_interrupts_enabled());
+    qemu_test_check("input_ring_whole", ordered && taken == RING_PROBE_EVENTS);
+}
+
+/* The ring itself, asked for where a top half could interrupt its user, is refused. */
+static void run_irq_input_ring_open_check(void)
+{
+    irq_window_enter();
+    (void) input_system_ring();
+    irq_window_leave();
+}
+
 bool input_suites_run(const char *name, const SuiteContext *context)
 {
     (void) context;
 
     if (strcmp(name, INPUT_EVENTS_SUITE) == 0) {
         run_input_events_checks();
+        return true;
+    }
+
+    if (strcmp(name, IRQ_INPUT_RING_SUITE) == 0) {
+        run_irq_input_ring_checks();
+        return true;
+    }
+
+    if (strcmp(name, IRQ_INPUT_RING_OPEN_SUITE) == 0) {
+        run_irq_input_ring_open_check();
         return true;
     }
 
