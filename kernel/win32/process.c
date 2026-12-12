@@ -1607,6 +1607,7 @@ void process_end_others(const Win32Process *keep)
 void process_return_to_user(TrapFrame *frame)
 {
     process_collect();
+    scheduler_serve_pending();
     scheduler_preempt(frame);
     user_frame_check(frame);
 }

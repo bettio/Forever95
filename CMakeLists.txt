@@ -349,6 +349,7 @@ add_library(forever95_core OBJECT
     kernel/win32/process_report.c
     kernel/win32/process_spawn.c
     kernel/win32/vm_host.c
+    kernel/win32/deadlines.c
     kernel/win32/run_queue.c
     kernel/win32/wait_queue.c
     kernel/win32/object_pool.c

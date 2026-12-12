@@ -63,6 +63,7 @@ void test_kernel_stacks(void);
 void test_threads(void);
 void test_process_pool(void);
 void test_run_queue(void);
+void test_deadlines(void);
 void test_wait_queue(void);
 void test_shared_objects(void);
 void test_shared_views(void);

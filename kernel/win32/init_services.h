@@ -119,9 +119,9 @@ uint32_t init_services_restart(uint32_t name, uint32_t length);
 /**
  * @brief Let any reader of the log run again once there is more to read
  *
- * The scheduler calls it before it picks a thread, rather than the serial
- * line waking readers as it writes: the line writes from inside the
- * scheduler too.
+ * The scheduler calls it where a thread goes back to ring 3 or gives the CPU
+ * up, and when it is idle, rather than the serial line waking readers as it
+ * writes: the line writes from inside the scheduler too.
  */
 void init_services_wake_readers(void);
 

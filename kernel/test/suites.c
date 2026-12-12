@@ -673,6 +673,7 @@ static const uint16_t keyboard_menu_escape[] = {0x29, 0x29};
  * blocked meanwhile, so the kernel idles until it does.
  */
 #define THREAD_TIMEOUT_SUITE "thread.timeout"
+#define THREAD_TIMEOUT_BUSY_SUITE "thread.timeout_busy"
 
 /* TG18: two threads with values of their own in the same TLS slots (spec section 12.2). */
 #define THREAD_TLS_SUITE "thread.tls"
@@ -9545,6 +9546,16 @@ static const StatusCheck timeout_checks[] = {
 
 #define TIMEOUT_CHECKS_LEN (sizeof(timeout_checks) / sizeof(timeout_checks[0]))
 
+static const StatusCheck timeout_busy_checks[] = {
+    {"timeout_busy_call_long", APP_TIMEOUT_BUSY_CALL_LONG},
+    {"timeout_served_before_return", APP_TIMEOUT_BUSY_BEFORE_RETURN},
+    {"timeout_busy_not_early", APP_TIMEOUT_BUSY_NOT_EARLY},
+    {"timeout_busy_in_call", APP_TIMEOUT_BUSY_IN_CALL},
+    {"timeout_under_spinners", APP_TIMEOUT_BUSY_SPINNERS},
+};
+
+#define TIMEOUT_BUSY_CHECKS_LEN (sizeof(timeout_busy_checks) / sizeof(timeout_busy_checks[0]))
+
 static const StatusCheck tls_checks[] = {
     {"tls_allocated", APP_TLS_ALLOCATED},   {"tls_new_thread_zero", APP_TLS_NEW_THREAD_ZERO},
     {"tls_per_thread", APP_TLS_PER_THREAD}, {"tls_realloc_zero", APP_TLS_REALLOC_ZERO},
@@ -11914,6 +11925,44 @@ static void run_thread_timeout_checks(const SuiteContext *context)
 }
 
 /*
+ * A timed wait whose deadline comes while another thread is in a long kernel
+ * call ends before that call returns to ring 3 (ADR-351): the tick only notes
+ * that the deadline has come, and the way back to ring 3 ends the wait. The
+ * program's bits say what each thread saw.
+ */
+static void run_thread_timeout_busy_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+
+    scheduler_reset_stats();
+
+    Win32Process *process = spawn_named(context, BOOT_APPLICATION_MODULE_NAME);
+
+    if (process == NULL) {
+        qemu_test_check("thread_spawned", false);
+        return;
+    }
+
+    process_outcome_t outcome = process_start(process);
+    const SchedulerStats *stats = scheduler_stats();
+
+    serial_write("DEBUG: sched ticks=");
+    serial_write_dec(stats->ticks);
+    serial_write(" window_ticks=");
+    serial_write_dec(stats->window_ticks);
+    serial_write(" timeouts=");
+    serial_write_dec(stats->timeouts);
+    serial_putc('\n');
+
+    inspect(process);
+    qemu_test_check("thread_exited", outcome == ProcessExited);
+    qemu_test_check("sched_timed_out", stats->timeouts > 0);
+    report_status_checks(timeout_busy_checks, TIMEOUT_BUSY_CHECKS_LEN, process_exit_code());
+
+    check_reaped(context, &process, 1, baseline);
+}
+
+/*
  * Both programs spin while they wait for their own workers, so the timer is
  * what moves every thread on, and the two processes' threads share one
  * queue.
@@ -12388,6 +12437,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_thread_api_checks(context, true);
     } else if (strcmp(name, THREAD_TIMEOUT_SUITE) == 0) {
         run_thread_timeout_checks(context);
+    } else if (strcmp(name, THREAD_TIMEOUT_BUSY_SUITE) == 0) {
+        run_thread_timeout_busy_checks(context);
     } else if (strcmp(name, K32_LOAD_DATA_SUITE) == 0) {
         run_load_data_checks(context);
     } else if (strcmp(name, THREAD_TLS_SUITE) == 0) {

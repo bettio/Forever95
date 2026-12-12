@@ -920,13 +920,18 @@ bool thread_any_deadline(void)
 }
 
 /* Compared as a difference, so a count that wraps between the two still orders them. */
-void thread_expire_deadlines(uint32_t now)
+void thread_expire_deadlines(uint32_t now, Deadlines *remaining)
 {
     for (size_t i = 0; i < THREAD_POOL_SIZE; i++) {
         Thread *thread = &thread_pool.threads[i];
 
-        if (waits_with_deadline(thread) && (int32_t) (now - thread->wait.deadline) >= 0) {
+        if (!waits_with_deadline(thread)) {
+            continue;
+        }
+        if ((int32_t) (now - thread->wait.deadline) >= 0) {
             scheduler_time_out(thread);
+        } else {
+            deadlines_note(remaining, thread->wait.deadline);
         }
     }
 }

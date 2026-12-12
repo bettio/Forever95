@@ -1112,6 +1112,18 @@
 #define APP_TIMEOUT_SLEEP_ORDER 0x0100
 
 /*
+ * thread.timeout_busy's bits (ADR-351): the sleeper's deadline came inside the
+ * long call; the sleeper woke before the call returned, not early, and within
+ * it.
+ */
+#define APP_TIMEOUT_BUSY_CALL_TICKS 8UL
+#define APP_TIMEOUT_BUSY_CALL_LONG 0x0001
+#define APP_TIMEOUT_BUSY_BEFORE_RETURN 0x0002
+#define APP_TIMEOUT_BUSY_NOT_EARLY 0x0004
+#define APP_TIMEOUT_BUSY_IN_CALL 0x0008
+#define APP_TIMEOUT_BUSY_SPINNERS 0x0010
+
+/*
  * The thread.tls test (TG18): two threads with values of their own in the
  * same slots, kept across APP_TLS_ROUNDS turns each.
  */

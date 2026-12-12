@@ -15,6 +15,7 @@ extern "C" {
 #include <stdint.h>
 
 #include "address_space.h"
+#include "deadlines.h"
 #include "thread_pool.h"
 
 /*
@@ -431,8 +432,9 @@ bool thread_any_deadline(void);
  * @brief End every wait whose deadline is at or before a tick
  *
  * @param now The tick count
+ * @param remaining Where the deadlines of the waits left are noted
  */
-void thread_expire_deadlines(uint32_t now);
+void thread_expire_deadlines(uint32_t now, Deadlines *remaining);
 
 /**
  * @brief Give up one handle's hold on a thread

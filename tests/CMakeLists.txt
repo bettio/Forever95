@@ -117,6 +117,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_threads.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_process_pool.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_run_queue.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_deadlines.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_wait_queue.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_object_pool.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_shared_objects.c"
@@ -196,6 +197,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/win32/thread_pool.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/process_pool.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/run_queue.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/deadlines.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/wait_queue.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/object_pool.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/shared_objects.c"
@@ -403,7 +405,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_proc.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_msg.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -6519,6 +6521,40 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: sleep_tick_count PASS"
             "CHECK: sleep_zero PASS"
             "CHECK: sleep_order PASS"
+            "CHECK: thread_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
+    # A timed wait whose deadline comes inside another thread's long kernel
+    # call ends before that call returns to ring 3: the tick only notes the
+    # deadline, and the way back ends the wait (ADR-351).
+    forever95_build_pe_fixture(
+        NAME app_timeout_busy
+        SOURCE app_timeout_busy.c
+        DEF kernel32_timeout_busy.def
+        PROFILE minimal
+        OUT_VARIABLE timeout_busy_fixture)
+
+    forever95_add_qemu_test(
+        NAME thread.timeout_busy
+        APP "${timeout_busy_fixture}"
+        MEMORY 256
+        TIMEOUT 30
+        LABELS "thread;sched;win32"
+        EXPECT
+            "TEST_BEGIN: thread.timeout_busy"
+            "CHECK: thread_exited PASS"
+            "CHECK: sched_timed_out PASS"
+            "CHECK: timeout_busy_call_long PASS"
+            "CHECK: timeout_served_before_return PASS"
+            "CHECK: timeout_busy_not_early PASS"
+            "CHECK: timeout_busy_in_call PASS"
+            "CHECK: timeout_under_spinners PASS"
             "CHECK: thread_frames PASS"
             "TEST_RESULT: PASS"
         REJECT

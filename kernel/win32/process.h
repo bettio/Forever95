@@ -209,8 +209,9 @@ void process_drop_module_file(Win32Process *process, size_t slot);
 void process_collect(void);
 
 /**
- * @brief What runs as a thread goes back to ring 3: collection, the
- *        scheduler's preemption, then the frame made one it can return with
+ * @brief What runs as a thread goes back to ring 3: collection, the work left
+ *        for such a point, the scheduler's preemption, then the frame made one
+ *        it can return with
  */
 void process_return_to_user(TrapFrame *frame);
 

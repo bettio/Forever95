@@ -164,6 +164,17 @@ void scheduler_time_out(Thread *thread);
 void scheduler_leave(void);
 
 /**
+ * @brief Do what was left for a point where no change is half made
+ *
+ * The timed waits whose deadline a tick found come are ended: the timer's
+ * top half only notes that one has (ADR-351). The readers of the kernel log
+ * with more to read are woken (ADR-174). Called on every way back to ring 3,
+ * where a thread gives the CPU up, and by the idle controller; cheap when
+ * nothing is left.
+ */
+void scheduler_serve_pending(void);
+
+/**
  * @brief Count a timer tick
  *
  * Every gate is an interrupt gate, so the kernel runs with interrupts off and

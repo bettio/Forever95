@@ -1,0 +1,8 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+ExitProcess@4
+CreateThread@24
+WaitForSingleObject@8
+Sleep@4
+VirtualAlloc@16
+VirtualFree@12

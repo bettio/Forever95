@@ -9,6 +9,7 @@
 #include <stddef.h>
 
 #include "cpu.h"
+#include "deadlines.h"
 #include "fpu.h"
 #include "gdt.h"
 #include "init_services.h"
@@ -28,14 +29,25 @@
 static RunQueue run_queue;
 static SchedulerStats stats;
 
-/* Never reset, unlike the statistics. */
-static uint32_t ticks;
+/*
+ * Never reset, unlike the statistics. What a top half writes is read afresh
+ * each time: the tick may change it between any two of the kernel's reads.
+ */
+static volatile uint32_t ticks;
 
 /*
  * A tick found a program running: its quantum, one tick (ADR-061), is over,
  * and it gives the CPU up the next time it is about to return to ring 3.
  */
-static bool reschedule;
+static volatile bool reschedule;
+
+/*
+ * The earliest deadline of any timed wait, and whether a tick has found it
+ * come. The tick only says so; the waits are ended on the way back to ring 3,
+ * where a thread gives the CPU up, or by the idle controller (ADR-351).
+ */
+static Deadlines deadlines;
+static volatile bool expiry_pending;
 
 /* Where the controller waits while threads run, and resumes once none can. */
 static KernelContext runner_context;
@@ -179,33 +191,51 @@ void scheduler_set_input_source(bool (*waiting)(void), void (*route)(void))
     source_route = route;
 }
 
-/*
- * The next thread to run. A reader of the kernel log with more to read is
- * made ready first: the serial line, which feeds the log, also writes from
- * inside the scheduler, so it never wakes anyone itself (ADR-174).
- */
+/* The next thread to run: what the run queue holds, and nothing else changed. */
 static Thread *pick_next(void)
 {
     if (cpu_interrupts_enabled()) {
         panic("the run queue was taken from with interrupts on");
     }
 
+    return run_queue_pop(&run_queue);
+}
+
+static void serve_deadlines(void);
+
+/*
+ * What was left for a point where no change is half made: the waits whose
+ * deadline a tick found come, and the readers of the kernel log, which the
+ * serial line never wakes itself, since it also writes from inside the
+ * scheduler (ADR-174, ADR-351).
+ */
+void scheduler_serve_pending(void)
+{
+    uint32_t flags = cpu_interrupts_save();
+
+    serve_deadlines();
     init_services_wake_readers();
 
-    return run_queue_pop(&run_queue);
+    cpu_interrupts_restore(flags);
 }
 
 /*
  * The one place the kernel runs with interrupts on: between two switches, on
  * the controller's own stack, with no work half done. A tick here only moves
- * time on and may end a wait; it never switches, since it did not come from
- * ring 3. Input that arrived while idle is routed here, once interrupts are
- * off again.
+ * time on, and says when a wait's deadline has come, which the loop then
+ * ends; it never switches, since it did not come from ring 3. Input that
+ * arrived while idle is routed here, once interrupts are off again.
  */
 static void run_until_none_can(void)
 {
     for (;;) {
         Thread *next = pick_next();
+
+        /* Nothing to run until what was left for now is done. */
+        if (next == NULL) {
+            scheduler_serve_pending();
+            next = pick_next();
+        }
 
         if (next != NULL) {
             stats.starts++;
@@ -278,6 +308,7 @@ void scheduler_yield(const TrapFrame *frame)
 {
     uint32_t flags = cpu_interrupts_save();
 
+    scheduler_serve_pending();
     rotate(frame, &stats.yields);
 
     cpu_interrupts_restore(flags);
@@ -293,14 +324,28 @@ void scheduler_preempt(const TrapFrame *frame)
     rotate(frame, &stats.preemptions);
 }
 
+static void leave(void);
+
+/*
+ * The waits already due are ended first, while the thread is still running,
+ * so it can never end its own; its own deadline then joins the others. The
+ * log's readers are left for the next thread's way back to ring 3: this one
+ * may be a reader, queued for the log a moment ago.
+ */
 void scheduler_block(void)
 {
     uint32_t flags = cpu_interrupts_save();
+    Thread *current = thread_current();
 
-    thread_current()->state = ThreadBlocked;
+    serve_deadlines();
+
+    current->state = ThreadBlocked;
     stats.blocks++;
+    if (current->wait.has_deadline) {
+        deadlines_note(&deadlines, current->wait.deadline);
+    }
 
-    scheduler_leave();
+    leave();
 
     cpu_interrupts_restore(flags);
 }
@@ -334,9 +379,8 @@ void scheduler_time_out(Thread *thread)
     scheduler_wake(thread, 0);
 }
 
-void scheduler_leave(void)
+static void leave(void)
 {
-    uint32_t flags = cpu_interrupts_save();
     Thread *current = thread_current();
     Thread *next = pick_next();
 
@@ -346,6 +390,27 @@ void scheduler_leave(void)
     } else {
         keep_fpu(current);
         context_switch(&current->context, &runner_context);
+    }
+}
+
+void scheduler_leave(void)
+{
+    uint32_t flags = cpu_interrupts_save();
+
+    scheduler_serve_pending();
+    leave();
+
+    cpu_interrupts_restore(flags);
+}
+
+static void serve_deadlines(void)
+{
+    uint32_t flags = cpu_interrupts_save();
+
+    if (expiry_pending) {
+        expiry_pending = false;
+        deadlines_clear(&deadlines);
+        thread_expire_deadlines(ticks, &deadlines);
     }
 
     cpu_interrupts_restore(flags);
@@ -359,13 +424,18 @@ void scheduler_tick(uint32_t line, void *context, const TrapFrame *frame)
     ticks++;
     stats.ticks++;
 
+    /*
+     * The waits themselves are left alone: whatever the tick interrupted may
+     * be in the middle of changing them. They are ended where nothing is
+     * (ADR-351), and a deadline is a bound, so a wait ended later is ended
+     * in time.
+     */
+    if (deadlines_due(&deadlines, ticks)) {
+        expiry_pending = true;
+    }
+
     if (irq_window_is_open()) {
-        /*
-         * The work in the section may be in the middle of anything but the
-         * tick counters, so waits are left alone. The next tick outside one
-         * expires them, at most a tick late, since a deadline is a bound
-         * (ADR-079). A program's quantum spent in its call is still spent.
-         */
+        /* A program's quantum spent in its call is still spent (ADR-079). */
         stats.window_ticks++;
         Thread *current = thread_current();
         if (current != NULL && current->state == ThreadRunning) {
@@ -373,8 +443,6 @@ void scheduler_tick(uint32_t line, void *context, const TrapFrame *frame)
         }
         return;
     }
-
-    thread_expire_deadlines(ticks);
 
     if (!trap_frame_from_user(frame)) {
         if (idling) {
