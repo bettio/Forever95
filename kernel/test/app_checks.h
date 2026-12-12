@@ -1112,11 +1112,11 @@
 #define APP_TIMEOUT_SLEEP_ORDER 0x0100
 
 /*
- * thread.timeout_busy's bits (ADR-351): the sleeper's deadline came inside the
- * long call; the sleeper woke before the call returned, not early, and within
- * it.
+ * thread.timeout_busy's bits (ADR-351): the long call took ticks enough; the
+ * sleeper woke before the call returned to the program, not early, and after
+ * the call began; among spinners, it woke at all.
  */
-#define APP_TIMEOUT_BUSY_CALL_TICKS 8UL
+#define APP_TIMEOUT_BUSY_CALL_TICKS 12UL
 #define APP_TIMEOUT_BUSY_CALL_LONG 0x0001
 #define APP_TIMEOUT_BUSY_BEFORE_RETURN 0x0002
 #define APP_TIMEOUT_BUSY_NOT_EARLY 0x0004

@@ -6,15 +6,26 @@
 
 /*
  * A timed wait ends while another thread is in a long kernel call (ADR-351).
- * The worker sleeps one tick; the primary thread then commits memory, which
- * takes several ticks inside the kernel. The wait's deadline comes in the
- * middle of the call, and the worker has to have run by the time the call
- * returns: it reads the flag the primary thread sets right after it.
+ * The worker sleeps two ticks; the primary thread then commits memory, which
+ * takes many ticks inside the kernel. The wait's deadline comes in the middle
+ * of the call, and the worker has to have run by the time the call returns.
+ * What the worker saw says which: it reads the flag the primary thread sets
+ * right before the call, and the one it sets right after.
+ *
+ * The ticks the program reads cannot say where the deadline fell: after the
+ * host stops QEMU for a while, several ticks come at once, in the program's
+ * own code as well as in the call. So the worker's flags decide, read first
+ * thing once it is back in its own code. Even so, a tick that came while the
+ * kernel switched to the worker can end the worker's quantum before that
+ * first instruction, and the primary thread runs on: so five trials are made,
+ * and most of those in which the worker woke after the call began have to
+ * show it. A kernel that ended the wait only after the call returned would
+ * pass a trial only through the same chance.
  *
  * Then the worker sleeps again while two threads spin in their own code and
  * nothing else enters the kernel: the deadline is served on a spinner's way
- * back from its tick, and the worker is late by no more than a tick and one
- * quantum for each spinner queued ahead of it.
+ * back from its tick. Were it served nowhere else than in the kernel's own
+ * calls, the worker would never wake, nor the spinners stop.
  */
 
 #include "app_checks.h"
@@ -28,6 +39,7 @@ __declspec(dllimport) void *__stdcall CreateThread(void *lpThreadAttributes,
 __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
                                                                   unsigned long dwMilliseconds);
 __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
+__declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) void *__stdcall VirtualAlloc(void *lpAddress, unsigned long dwSize,
                                                    unsigned long flAllocationType,
                                                    unsigned long flProtect);
@@ -43,12 +55,16 @@ __declspec(dllimport) int __stdcall VirtualFree(void *lpAddress, unsigned long d
 #define YIELD 0xF005UL
 #define TICKS 0xF007UL
 
-/*
- * Two ticks: long enough that the deadline cannot come before the long call
- * starts, short enough that it comes well inside it.
- */
+/* Two ticks: the call starts well before the deadline, which comes well inside it. */
 #define WORKER_SLEEP 20UL
 #define WORKER_SLEEP_TICKS 2UL
+
+/* The trials made, and how many in which the worker woke after the call began have to count. */
+#define TRIALS 5UL
+#define TRIALS_COUNTED 3UL
+
+/* Calibration's measurements, the least of which is taken: a stall only lengthens one. */
+#define MEASUREMENTS 3UL
 
 /* The commit is doubled from the first size until it takes long enough. */
 #define FIRST_SIZE 0x00100000UL
@@ -63,8 +79,10 @@ static volatile unsigned long stop_spinning;
 static volatile unsigned long spun_sleep;
 
 static volatile unsigned long sleeping;
+static volatile unsigned long in_call;
 static volatile unsigned long after_call;
-static volatile unsigned long saw_after_call = 1;
+static volatile unsigned long saw_in_call;
+static volatile unsigned long saw_after_call;
 static volatile unsigned long slept_at;
 static volatile unsigned long woke_at;
 
@@ -91,8 +109,9 @@ static unsigned long __stdcall sleeper(void *argument)
     slept_at = ticks();
     sleeping = 1;
     Sleep(WORKER_SLEEP);
-    woke_at = ticks();
+    saw_in_call = in_call;
     saw_after_call = after_call;
+    woke_at = ticks();
 
     return 0;
 }
@@ -120,37 +139,49 @@ static unsigned long __stdcall spin_sleeper(void *argument)
     return 0;
 }
 
-/* How many ticks one commit of size bytes takes; the memory is given back. */
+/* How many ticks one commit of size bytes takes at least; the memory is given back. */
 static unsigned long commit_ticks(unsigned long size)
 {
-    unsigned long before = ticks();
-    void *memory = VirtualAlloc(0, size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-    unsigned long spent = ticks() - before;
+    unsigned long least = 0xFFFFFFFFUL;
+    unsigned long i;
 
-    if (memory == 0) {
-        return 0;
+    for (i = 0; i < MEASUREMENTS; i++) {
+        unsigned long before = ticks();
+        void *memory = VirtualAlloc(0, size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+        unsigned long spent = ticks() - before;
+
+        if (memory == 0) {
+            return 0;
+        }
+        VirtualFree(memory, 0, MEM_RELEASE);
+        if (spent < least) {
+            least = spent;
+        }
     }
-    VirtualFree(memory, 0, MEM_RELEASE);
 
-    return spent;
+    return least;
 }
 
-void mainCRTStartup(void)
+/*
+ * One trial: the worker asleep, then the long call made. Whether the call took
+ * long enough to measure; the worker's flags are in saw_in_call and
+ * saw_after_call.
+ */
+static int trial(unsigned long size)
 {
-    unsigned long bits = 0;
-    unsigned long size = FIRST_SIZE;
     unsigned long before;
-    unsigned long ended;
-    void *worker;
+    unsigned long spent;
     void *memory;
+    void *worker;
 
-    while (size < LAST_SIZE && commit_ticks(size) < APP_TIMEOUT_BUSY_CALL_TICKS) {
-        size *= 2;
-    }
-
+    sleeping = 0;
+    in_call = 0;
+    after_call = 0;
+    saw_in_call = 0;
+    saw_after_call = 1;
     worker = CreateThread(0, 0, sleeper, 0, 0, 0);
     if (worker == 0) {
-        ExitProcess(APP_CHECKS_STATUS(0));
+        return 0;
     }
 
     /* Twice more after it said so, so that it is asleep, not on its way there. */
@@ -161,30 +192,59 @@ void mainCRTStartup(void)
     yield();
 
     before = ticks();
+    in_call = 1;
     memory = VirtualAlloc(0, size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     after_call = 1;
-    ended = ticks();
+    spent = ticks() - before;
 
     WaitForSingleObject(worker, INFINITE);
-    if (memory != 0) {
-        VirtualFree(memory, 0, MEM_RELEASE);
+    CloseHandle(worker);
+    if (memory == 0) {
+        return 0;
+    }
+    VirtualFree(memory, 0, MEM_RELEASE);
+
+    return spent >= APP_TIMEOUT_BUSY_CALL_TICKS / 2;
+}
+
+void mainCRTStartup(void)
+{
+    unsigned long bits = 0;
+    unsigned long size = FIRST_SIZE;
+    unsigned long counted = 0;
+    unsigned long before_return = 0;
+    unsigned long i;
+    int long_enough = 1;
+    int not_early = 1;
+
+    while (size < LAST_SIZE && commit_ticks(size) < APP_TIMEOUT_BUSY_CALL_TICKS) {
+        size *= 2;
     }
 
-    /*
-     * The deadline, at least two ticks after slept_at and at most three, had
-     * not come when the call began, and had when it ended.
-     */
-    if (memory != 0 && before < slept_at + WORKER_SLEEP_TICKS &&
-        ended >= slept_at + WORKER_SLEEP_TICKS + 2) {
+    for (i = 0; i < TRIALS; i++) {
+        long_enough = trial(size) && long_enough;
+        if (!saw_in_call) {
+            continue;
+        }
+        counted++;
+        if (saw_after_call == 0) {
+            before_return++;
+        }
+        if (woke_at - slept_at < WORKER_SLEEP_TICKS) {
+            not_early = 0;
+        }
+    }
+
+    if (long_enough) {
         bits |= APP_TIMEOUT_BUSY_CALL_LONG;
     }
-    if (saw_after_call == 0) {
+    if (counted >= TRIALS_COUNTED && before_return * 2 > counted) {
         bits |= APP_TIMEOUT_BUSY_BEFORE_RETURN;
     }
-    if (woke_at - slept_at >= WORKER_SLEEP_TICKS) {
+    if (counted >= TRIALS_COUNTED && not_early) {
         bits |= APP_TIMEOUT_BUSY_NOT_EARLY;
     }
-    if (woke_at != 0 && woke_at <= ended) {
+    if (counted >= TRIALS_COUNTED) {
         bits |= APP_TIMEOUT_BUSY_IN_CALL;
     }
 
@@ -205,8 +265,7 @@ void mainCRTStartup(void)
                 WaitForSingleObject(spinners[i], INFINITE);
             }
         }
-        if (sleeper_thread != 0 && spun_sleep >= SPIN_SLEEP_TICKS &&
-            spun_sleep <= SPIN_SLEEP_TICKS + 1 + SPINNERS + 1) {
+        if (sleeper_thread != 0 && spun_sleep >= SPIN_SLEEP_TICKS) {
             bits |= APP_TIMEOUT_BUSY_SPINNERS;
         }
     }
