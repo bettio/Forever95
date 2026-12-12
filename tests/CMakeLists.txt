@@ -6588,6 +6588,73 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CPU_EXCEPTION:"
             "USER_EXCEPTION:")
 
+    # Threads that find the kernel lock held lend the CPU to its holder and
+    # get the lock in the order they came, one at a time, each fault served
+    # with its own address; a process stopped while its thread waits leaves
+    # the queue, and the other process's waiter is served (ADR-350).
+    forever95_build_pe_fixture(
+        NAME app_klock
+        SOURCE app_klock.c
+        DEF kernel32_klock.def
+        PROFILE minimal
+        OUT_VARIABLE klock_fixture)
+
+    forever95_add_qemu_test(
+        NAME sched.kernel_lock
+        APP "${klock_fixture}"
+        LABELS "sched;thread"
+        ALLOW_FAULTS "tid=6 vector=0E" "tid=7 vector=0E"
+        EXPECT
+            "TEST_BEGIN: sched.kernel_lock"
+            "CHECK: sched_causes PASS"
+            "CHECK: thread_exited PASS"
+            "CHECK: klock_counts PASS"
+            "CHECK: klock_exclusive PASS"
+            "CHECK: klock_fifo PASS"
+            "CHECK: klock_handoff_first PASS"
+            "CHECK: klock_fault_address PASS"
+            "CHECK: thread_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    foreach(klock_role IN ITEMS holder waiter)
+        if(klock_role STREQUAL "holder")
+            set(klock_defines KLOCK_HOLDER)
+        else()
+            set(klock_defines KLOCK_WAITER)
+        endif()
+        forever95_build_pe_fixture(
+            NAME app_klock_exit_${klock_role}
+            SOURCE app_klock_exit.c
+            DEF kernel32_klock_exit_${klock_role}.def
+            PROFILE minimal
+            DEFINES ${klock_defines}
+            OUT_VARIABLE klock_exit_${klock_role}_fixture)
+    endforeach()
+
+    forever95_add_qemu_test(
+        NAME sched.kernel_lock_exit
+        APP "${klock_exit_holder_fixture}"
+        NEXT_APP "${klock_exit_waiter_fixture}"
+        LABELS "sched;thread;process"
+        EXPECT
+            "TEST_BEGIN: sched.kernel_lock_exit"
+            "CHECK: sched_causes PASS"
+            "CHECK: klock_exit_stopped PASS"
+            "CHECK: klock_exit_served PASS"
+            "CHECK: klock_exit_counts PASS"
+            "CHECK: thread_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
     # A timed wait whose deadline comes inside another thread's long kernel
     # call ends before that call returns to ring 3: the tick only notes the
     # deadline, and the way back ends the wait (ADR-351).

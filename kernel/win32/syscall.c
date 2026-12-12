@@ -274,6 +274,9 @@ static void serve_kernel_probe(TrapFrame *frame)
         }
     }
 
+    if (mode == KERNEL_PROBE_STOP) {
+        process_stop();
+    }
     if (scheduler_stats()->switches != switches) {
         answer |= KERNEL_PROBE_SWITCHED;
     }

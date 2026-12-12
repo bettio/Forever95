@@ -97,10 +97,40 @@ static void test_full_and_wrapped(void)
     host_expect("then nothing", run_queue_pop(&queue) == NULL);
 }
 
+/* A thread handed the kernel lock goes ahead of every other, across the ring's wrap too. */
+static void test_push_front(void)
+{
+    run_queue_init(&queue);
+
+    host_expect("ahead in an empty queue", run_queue_push_front(&queue, &threads[0]));
+    host_expect("and out first", run_queue_pop(&queue) == &threads[0]);
+
+    run_queue_push(&queue, &threads[1]);
+    run_queue_push(&queue, &threads[2]);
+    host_expect("ahead of the older ones", run_queue_push_front(&queue, &threads[3]));
+    host_expect("a queued one is refused", !run_queue_push_front(&queue, &threads[1]));
+    host_expect("the newest out first", run_queue_pop(&queue) == &threads[3]);
+    host_expect("then the others in order",
+                run_queue_pop(&queue) == &threads[1] && run_queue_pop(&queue) == &threads[2]);
+
+    run_queue_init(&queue);
+    for (uint32_t i = 0; i + 1 < RUN_QUEUE_CAPACITY; i++) {
+        run_queue_push(&queue, &threads[i]);
+    }
+    host_expect("the last place taken at the front",
+                run_queue_push_front(&queue, &threads[RUN_QUEUE_CAPACITY - 1]));
+    host_expect("a full queue refuses",
+                !run_queue_push_front(&queue, &threads[RUN_QUEUE_CAPACITY]));
+    host_expect("the front one out first",
+                run_queue_pop(&queue) == &threads[RUN_QUEUE_CAPACITY - 1]);
+    host_expect("then the first queued", run_queue_pop(&queue) == &threads[0]);
+}
+
 void test_run_queue(void)
 {
     test_fifo();
     test_duplicate();
     test_remove();
     test_full_and_wrapped();
+    test_push_front();
 }

@@ -51,6 +51,14 @@ typedef struct
     /* The switches away from a thread inside the kernel, holding the kernel lock (ADR-352). */
     uint32_t kernel_preemptions;
 
+    /*
+     * The switches away from a thread that found the kernel lock held, to the
+     * thread holding it; and how many times the lock was handed on to a
+     * thread waiting for it (ADR-350). A wait for the lock is not a block.
+     */
+    uint32_t lock_waits;
+    uint32_t lock_handoffs;
+
     /* Threads that blocked, and blocked threads made runnable again. */
     uint32_t blocks;
     uint32_t wakes;
@@ -237,6 +245,14 @@ bool scheduler_lock_held(void);
  * @brief Whether the running thread holds the kernel lock
  */
 bool scheduler_lock_owned(void);
+
+/**
+ * @brief Take a thread that is being stopped out of the kernel lock's queue
+ *
+ * It is never handed the lock then. A thread holding it cannot be stopped:
+ * whoever stops it needs the lock.
+ */
+void scheduler_lock_drop(Thread *thread);
 
 /**
  * @brief Do what was left for a point where no change is half made

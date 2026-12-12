@@ -240,6 +240,7 @@ static void release_waited_object(Thread *thread)
  */
 static void release_resources(AddressSpace *space, Thread *thread)
 {
+    scheduler_lock_drop(thread);
     wait_queue_leave(thread);
     release_waited_object(thread);
 #ifdef CONFIG_GUI
@@ -361,6 +362,7 @@ void thread_stop_others(const Win32Process *process, const Thread *keep)
         }
 
         scheduler_remove(thread);
+        scheduler_lock_drop(thread);
         wait_queue_leave(thread);
         thread->state = ThreadTerminated;
         stopped[i] = true;

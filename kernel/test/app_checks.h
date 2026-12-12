@@ -1137,6 +1137,19 @@
 #define APP_KSWITCH_UNCUT 0x0008
 
 /*
+ * sched.kernel_lock's bits (ADR-350): the probes' bodies one at a time, in
+ * the order the waiters came, the lock handed round them before a thread
+ * queued earlier; each faulting waiter told its own fault's address.
+ */
+#define APP_KLOCK_EXCLUSIVE 0x0001
+#define APP_KLOCK_FIFO 0x0002
+#define APP_KLOCK_HANDOFF_FIRST 0x0004
+#define APP_KLOCK_FAULT_ADDRESS 0x0008
+
+/* sched.kernel_lock_exit's: the other process's waiter was served. */
+#define APP_KLOCK_EXIT_SERVED 0x0001
+
+/*
  * The thread.tls test (TG18): two threads with values of their own in the
  * same slots, kept across APP_TLS_ROUNDS turns each.
  */

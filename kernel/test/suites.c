@@ -39,6 +39,7 @@
 #include "phys.h"
 #include "physmap.h"
 #include "pic.h"
+#include "pit.h"
 #include "process.h"
 #include "process_env.h"
 #include "process_report.h"
@@ -676,6 +677,8 @@ static const uint16_t keyboard_menu_escape[] = {0x29, 0x29};
 #define THREAD_TIMEOUT_SUITE "thread.timeout"
 #define THREAD_TIMEOUT_BUSY_SUITE "thread.timeout_busy"
 #define SCHED_KERNEL_SWITCH_SUITE "sched.kernel_switch"
+#define SCHED_KERNEL_LOCK_SUITE "sched.kernel_lock"
+#define SCHED_KERNEL_LOCK_EXIT_SUITE "sched.kernel_lock_exit"
 
 /* TG18: two threads with values of their own in the same TLS slots (spec section 12.2). */
 #define THREAD_TLS_SUITE "thread.tls"
@@ -8761,6 +8764,10 @@ static void report_switches(const SchedulerStats *stats)
     serial_write_dec(stats->leaves);
     serial_write(" kernel_preemptions=");
     serial_write_dec(stats->kernel_preemptions);
+    serial_write(" lock_waits=");
+    serial_write_dec(stats->lock_waits);
+    serial_write(" lock_handoffs=");
+    serial_write_dec(stats->lock_handoffs);
     serial_write(" space_loads=");
     serial_write_dec(stats->space_loads);
     serial_write(" space_flushes=");
@@ -8776,9 +8783,10 @@ static void report_switches(const SchedulerStats *stats)
 
     serial_putc('\n');
 
-    qemu_test_check("sched_causes",
-                    stats->switches == stats->starts + stats->yields + stats->preemptions +
-                                           stats->kernel_preemptions + stats->leaves);
+    qemu_test_check("sched_causes", stats->switches == stats->starts + stats->yields +
+                                                           stats->preemptions +
+                                                           stats->kernel_preemptions +
+                                                           stats->lock_waits + stats->leaves);
 }
 
 typedef enum
@@ -9636,6 +9644,18 @@ static const StatusCheck kernel_switch_checks[] = {
 };
 
 #define KERNEL_SWITCH_CHECKS_LEN (sizeof(kernel_switch_checks) / sizeof(kernel_switch_checks[0]))
+
+static const StatusCheck kernel_lock_checks[] = {
+    {"klock_exclusive", APP_KLOCK_EXCLUSIVE},
+    {"klock_fifo", APP_KLOCK_FIFO},
+    {"klock_handoff_first", APP_KLOCK_HANDOFF_FIRST},
+    {"klock_fault_address", APP_KLOCK_FAULT_ADDRESS},
+};
+
+#define KERNEL_LOCK_CHECKS_LEN (sizeof(kernel_lock_checks) / sizeof(kernel_lock_checks[0]))
+
+/* sched.kernel_lock's switches inside the kernel: three for the probers, two for the faulters. */
+#define KERNEL_LOCK_TURNS 5U
 
 static const StatusCheck tls_checks[] = {
     {"tls_allocated", APP_TLS_ALLOCATED},   {"tls_new_thread_zero", APP_TLS_NEW_THREAD_ZERO},
@@ -12082,6 +12102,97 @@ static void run_sched_kernel_switch_checks(const SuiteContext *context)
 }
 
 /*
+ * Threads that find the kernel lock held wait for it, lend the CPU to the
+ * thread holding it, and get it in the order they came, one at a time
+ * (ADR-350); each switch inside the kernel is the kernel probe's, the timer
+ * masked so that no other comes between. Every waiter waits once, and is
+ * handed the lock once.
+ */
+static void run_sched_kernel_lock_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+
+    syscall_allow_kernel_probe(true);
+    scheduler_reset_stats();
+
+    Win32Process *process = spawn_named(context, BOOT_APPLICATION_MODULE_NAME);
+
+    if (process == NULL) {
+        syscall_allow_kernel_probe(false);
+        qemu_test_check("thread_spawned", false);
+        return;
+    }
+
+    irq_mask(PIT_IRQ_LINE);
+    process_outcome_t outcome = process_start(process);
+    irq_unmask(PIT_IRQ_LINE);
+    syscall_allow_kernel_probe(false);
+
+    const SchedulerStats *stats = scheduler_stats();
+
+    report_switches(stats);
+
+    inspect(process);
+    qemu_test_check("thread_exited", outcome == ProcessExited);
+    qemu_test_check("klock_counts", stats->kernel_preemptions == KERNEL_LOCK_TURNS &&
+                                        stats->lock_waits == KERNEL_LOCK_TURNS &&
+                                        stats->lock_handoffs == KERNEL_LOCK_TURNS);
+    report_status_checks(kernel_lock_checks, KERNEL_LOCK_CHECKS_LEN, process_exit_code());
+
+    check_reaped(context, &process, 1, baseline);
+}
+
+/*
+ * A process stopped while one of its threads waits for the kernel lock,
+ * behind a thread of another process (ADR-350): its thread leaves the queue
+ * and is never handed the lock, and the other process's thread is. The two
+ * threads wait once each, and the lock is handed on once.
+ */
+static void run_sched_kernel_lock_exit_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Win32Process *processes[2];
+
+    syscall_allow_kernel_probe(true);
+    scheduler_reset_stats();
+
+    processes[0] = spawn_named(context, BOOT_APPLICATION_MODULE_NAME);
+    processes[1] = processes[0] != NULL ? spawn_named(context, NEXT_PROGRAM_NAME) : NULL;
+
+    if (processes[1] == NULL) {
+        syscall_allow_kernel_probe(false);
+        qemu_test_check("thread_spawned", false);
+        return;
+    }
+
+    process_queue(processes[0]);
+    process_queue(processes[1]);
+    irq_mask(PIT_IRQ_LINE);
+    scheduler_run();
+    irq_unmask(PIT_IRQ_LINE);
+    syscall_allow_kernel_probe(false);
+
+    const SchedulerStats *stats = scheduler_stats();
+
+    report_switches(stats);
+
+    inspect(processes[0]);
+    qemu_test_check("klock_exit_stopped", process_outcome(processes[0]) == ProcessFailed);
+    inspect(processes[1]);
+
+    uint32_t status = process_exit_code();
+
+    qemu_test_check("klock_exit_served",
+                    process_outcome(processes[1]) == ProcessExited &&
+                        APP_CHECKS_HAS_SIGNATURE(status) &&
+                        (APP_CHECKS_BITS(status) & APP_KLOCK_EXIT_SERVED) != 0);
+    qemu_test_check("klock_exit_counts", stats->kernel_preemptions == 2 && stats->lock_waits == 2 &&
+                                             stats->lock_handoffs == 1);
+
+    check_reaped(context, processes, 2, baseline);
+}
+
+/*
  * Both programs spin while they wait for their own workers, so the timer is
  * what moves every thread on, and the two processes' threads share one
  * queue.
@@ -12562,6 +12673,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_thread_timeout_busy_checks(context);
     } else if (strcmp(name, SCHED_KERNEL_SWITCH_SUITE) == 0) {
         run_sched_kernel_switch_checks(context);
+    } else if (strcmp(name, SCHED_KERNEL_LOCK_SUITE) == 0) {
+        run_sched_kernel_lock_checks(context);
+    } else if (strcmp(name, SCHED_KERNEL_LOCK_EXIT_SUITE) == 0) {
+        run_sched_kernel_lock_exit_checks(context);
     } else if (strcmp(name, K32_LOAD_DATA_SUITE) == 0) {
         run_load_data_checks(context);
     } else if (strcmp(name, THREAD_TLS_SUITE) == 0) {

@@ -30,6 +30,19 @@ bool run_queue_push(RunQueue *queue, Thread *thread)
     return true;
 }
 
+bool run_queue_push_front(RunQueue *queue, Thread *thread)
+{
+    if (queue->len == RUN_QUEUE_CAPACITY || run_queue_contains(queue, thread)) {
+        return false;
+    }
+
+    queue->head = (queue->head + RUN_QUEUE_CAPACITY - 1U) % RUN_QUEUE_CAPACITY;
+    queue->threads[queue->head] = thread;
+    queue->len++;
+
+    return true;
+}
+
 Thread *run_queue_pop(RunQueue *queue)
 {
     if (queue->len == 0) {

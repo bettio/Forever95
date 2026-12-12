@@ -98,6 +98,10 @@ static void check_resumable(const Thread *next)
         panic("a blocked thread was switched to");
     }
 
+    if (next->state == ThreadAwaitingKernel) {
+        panic("a thread waiting for the kernel lock was switched to");
+    }
+
     if (next->context.esp < next->kernel_stack.base ||
         next->context.esp >= next->kernel_stack.top) {
         panic("a thread was resumed with a context outside its kernel stack");
@@ -520,6 +524,12 @@ bool scheduler_lock_owned(void)
     return thread_running && kernel_lock_owner(&kernel_lock) == thread_current();
 }
 
+/*
+ * A thread that finds the lock held waits behind whoever waits already, and
+ * lends the CPU to the holder meanwhile: the holder was switched away inside
+ * the kernel, or was handed the lock and has not run yet, and is ready either
+ * way. The waiter comes back once it is handed the lock (ADR-350).
+ */
 void scheduler_lock_enter(void)
 {
     uint32_t flags = cpu_interrupts_save();
@@ -528,8 +538,25 @@ void scheduler_lock_enter(void)
     if (!thread_running || current == NULL) {
         panic("the kernel lock was asked for outside a thread");
     }
+
     if (!kernel_lock_take(&kernel_lock, current)) {
-        panic("the kernel lock was found held");
+        Thread *owner = kernel_lock_owner(&kernel_lock);
+
+        if (owner == current) {
+            panic("the kernel lock was taken twice");
+        }
+        if (owner->state != ThreadReady || !kernel_lock_wait(&kernel_lock, current)) {
+            panic("the kernel lock is held by a thread that cannot run");
+        }
+
+        current->state = ThreadAwaitingKernel;
+        scheduler_remove(owner);
+        stats.lock_waits++;
+        switch_to(current, &current->context, owner);
+
+        if (kernel_lock_owner(&kernel_lock) != current) {
+            panic("a thread came back from waiting for the kernel lock without it");
+        }
     }
 
     cpu_interrupts_restore(flags);
@@ -555,9 +582,37 @@ void scheduler_lock_leave(void)
     if (thread_current()->no_switch_depth != 0) {
         panic("the kernel lock was given up inside a section no switch may cut");
     }
-    if (kernel_lock_give(&kernel_lock) != NULL) {
-        panic("the kernel lock was given up with a thread waiting for it");
+
+    /*
+     * The thread that has waited longest gets it and runs next, ahead of any
+     * thread queued before; the one giving it up gives way at its next chance.
+     * Nobody waits more than one round of hand-offs.
+     */
+    Thread *next = kernel_lock_give(&kernel_lock);
+
+    if (next != NULL) {
+        if (next->state != ThreadAwaitingKernel) {
+            panic("the kernel lock was handed to a thread not waiting for it");
+        }
+        next->state = ThreadReady;
+        if (!run_queue_push_front(&run_queue, next)) {
+            panic("a thread handed the kernel lock could not be queued");
+        }
+        reschedule = true;
+        stats.lock_handoffs++;
     }
+
+    cpu_interrupts_restore(flags);
+}
+
+void scheduler_lock_drop(Thread *thread)
+{
+    uint32_t flags = cpu_interrupts_save();
+
+    if (kernel_lock_owner(&kernel_lock) == thread && thread_running) {
+        panic("a thread holding the kernel lock was stopped");
+    }
+    kernel_lock_drop(&kernel_lock, thread);
 
     cpu_interrupts_restore(flags);
 }

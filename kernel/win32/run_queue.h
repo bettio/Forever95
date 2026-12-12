@@ -44,6 +44,15 @@ void run_queue_init(RunQueue *queue);
 bool run_queue_push(RunQueue *queue, Thread *thread);
 
 /**
+ * @brief Queue a thread ahead of every other
+ *
+ * For a thread just handed the kernel lock, which runs next (ADR-350).
+ *
+ * @return false when the queue is full or holds the thread already
+ */
+bool run_queue_push_front(RunQueue *queue, Thread *thread);
+
+/**
  * @brief Take the thread that has waited longest
  *
  * @return The thread, or NULL when nothing is queued

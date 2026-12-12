@@ -40,7 +40,9 @@ typedef enum
     ThreadReady,
     ThreadParked,
     ThreadTerminated,
-    ThreadBlocked
+    ThreadBlocked,
+    /* Queued for the kernel lock, which it is handed when its turn comes (ADR-350). */
+    ThreadAwaitingKernel
 } thread_state_t;
 
 /*

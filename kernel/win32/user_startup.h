@@ -270,7 +270,8 @@ extern "C" {
  * kernel lock, as an interrupt switches a thread whose quantum is over
  * (ADR-352). ECX is how many times; EDX is what else happens meanwhile:
  * nothing, the kernel's own space loaded, which has to come back each time,
- * or a section no switch may cut around them. EAX comes back with the
+ * or a section no switch may cut around them; or, after them, the process
+ * stopped as a fault stops it, its other threads with it. EAX comes back with the
  * KERNEL_PROBE_ bits, ECX and EDX with the kernel's count of probe bodies
  * begun or ended at this one's start and end, which orders the threads'
  * probes. The test controller has to allow it first.
@@ -279,6 +280,7 @@ extern "C" {
 #define KERNEL_PROBE_PLAIN 0U
 #define KERNEL_PROBE_FOREIGN_SPACE 1U
 #define KERNEL_PROBE_NO_SWITCH 2U
+#define KERNEL_PROBE_STOP 3U
 /* The lock held after every turn; the space loaded before each turn loaded after it; a switch made.
  */
 #define KERNEL_PROBE_HELD 0x1U
