@@ -73,6 +73,7 @@
 #define FAULT_SUITE "boot.fault"
 
 #define IRQ_DISPATCH_SUITE "irq.dispatch"
+#define IRQ_SAVE_SUITE "irq.save"
 #define IRQ_UNREGISTERED_SUITE "irq.unregistered"
 #define PAGE_FAULT_NULL_SUITE "mm.page_fault_null"
 #define PAGE_FAULT_RESERVED_SUITE "mm.page_fault_reserved"
@@ -861,6 +862,57 @@ static void run_irq_dispatch_checks(void)
     }
     qemu_test_check("irq_unmask_cascade", (open_slave & 0x1004U) == 0x1004U);
     qemu_test_check("irq_mask", pic_open_lines() == open_before);
+}
+
+/* A thread nothing ever runs, for the scheduler's queue to hold and give back. */
+static Thread irq_save_thread;
+
+/*
+ * A step that must not be interrupted turns interrupts off and puts them back
+ * as it found them, on or off, however deep it nests; so do the scheduler's
+ * own steps, which threads will call from kernel code with interrupts on
+ * (ADR-353). The open cases run inside an interruptible section, the one way
+ * the controller has of running with them on.
+ */
+static void run_irq_save_checks(void)
+{
+    uint32_t outer = cpu_interrupts_save();
+    bool closed_inside = cpu_interrupts_enabled();
+
+    cpu_interrupts_restore(outer);
+    bool closed_after = cpu_interrupts_enabled();
+
+    irq_window_enter();
+    outer = cpu_interrupts_save();
+    uint32_t inner = cpu_interrupts_save();
+    bool open_inner = cpu_interrupts_enabled();
+
+    cpu_interrupts_restore(inner);
+    bool open_between = cpu_interrupts_enabled();
+
+    cpu_interrupts_restore(outer);
+    bool open_after = cpu_interrupts_enabled();
+    irq_window_leave();
+
+    qemu_test_check("irq_flag_kept", !closed_inside && !closed_after && !open_inner &&
+                                         !open_between && open_after && !cpu_interrupts_enabled());
+
+    /* Queued twice is a panic, so the second add proves the remove took it out. */
+    scheduler_add(&irq_save_thread);
+    bool added_closed = !cpu_interrupts_enabled();
+
+    irq_window_enter();
+    scheduler_remove(&irq_save_thread);
+    bool removed_open = cpu_interrupts_enabled();
+
+    scheduler_add(&irq_save_thread);
+    bool added_open = cpu_interrupts_enabled();
+
+    scheduler_remove(&irq_save_thread);
+    irq_window_leave();
+
+    qemu_test_check("sched_core_closed",
+                    added_closed && removed_open && added_open && !cpu_interrupts_enabled());
 }
 
 /*
@@ -12186,6 +12238,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_fault_report_check();
     } else if (strcmp(name, IRQ_DISPATCH_SUITE) == 0) {
         run_irq_dispatch_checks();
+    } else if (strcmp(name, IRQ_SAVE_SUITE) == 0) {
+        run_irq_save_checks();
     } else if (strcmp(name, IRQ_UNREGISTERED_SUITE) == 0) {
         run_irq_unregistered_check();
     } else if (strcmp(name, PAGE_FAULT_NULL_SUITE) == 0) {

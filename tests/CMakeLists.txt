@@ -595,6 +595,22 @@ forever95_add_qemu_test(
         "CPU_EXCEPTION:"
         "FAIL")
 
+# A step that must not be interrupted puts interrupts back as it found them,
+# on or off and nested, and so do the scheduler's own steps (ADR-353).
+forever95_add_qemu_test(
+    NAME irq.save
+    APP "${FOREVER95_MODULE_PROBE}"
+    LABELS "boot;irq;sched"
+    ALSO_CPU 486
+    EXPECT
+        "CHECK: irq_flag_kept PASS"
+        "CHECK: sched_core_closed PASS"
+        "TEST_RESULT: PASS"
+    REJECT
+        "PANIC:"
+        "CPU_EXCEPTION:"
+        "FAIL")
+
 forever95_add_qemu_test(
     NAME irq.unregistered
     APP "${FOREVER95_MODULE_PROBE}"

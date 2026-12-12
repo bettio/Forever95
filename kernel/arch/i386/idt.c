@@ -179,6 +179,9 @@ void idt_report_page_fault(const TrapFrame *frame, uint32_t cr2)
 static void report_fault(const TrapFrame *frame)
 {
     const char *mnemonic = "#UNKNOWN";
+
+    /* The kernel faulted: nothing may run again, not even a tick's switch. */
+    cpu_disable_interrupts();
     if (frame->vector < IDT_CPU_EXCEPTION_VECTORS) {
         mnemonic = exception_mnemonics[frame->vector];
     } else if (frame->vector - PIC_VECTOR_BASE < PIC_VECTORS_LEN) {

@@ -11,6 +11,7 @@
 extern "C" {
 #endif
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /* CR0.PG: paging is on. */
@@ -118,10 +119,54 @@ static inline void cpu_enable_interrupts(void)
 
 /**
  * @brief Disable maskable interrupts on the current CPU
+ *
+ * A compiler barrier too, so nothing the section protects is moved out above it.
  */
 static inline void cpu_disable_interrupts(void)
 {
-    __asm__ __volatile__("cli");
+    __asm__ __volatile__("cli" ::: "memory");
+}
+
+/**
+ * @brief Whether maskable interrupts are on
+ */
+static inline bool cpu_interrupts_enabled(void)
+{
+    return (cpu_read_eflags() & CPU_EFLAGS_INTERRUPT) != 0;
+}
+
+/**
+ * @brief Turn interrupts off for a step that must not be interrupted
+ *
+ * Callable whether they are on or off, so a step nests in another or in an
+ * interrupt gate's handler alike.
+ *
+ * @return What cpu_interrupts_restore() needs to put them back as they were
+ */
+static inline uint32_t cpu_interrupts_save(void)
+{
+    uint32_t flags;
+
+    __asm__ __volatile__("pushfl\n\t"
+                         "popl %0\n\t"
+                         "cli"
+                         : "=r"(flags)
+                         :
+                         : "memory");
+
+    return flags;
+}
+
+/**
+ * @brief End a step begun by cpu_interrupts_save()
+ *
+ * @param flags What cpu_interrupts_save() returned
+ */
+static inline void cpu_interrupts_restore(uint32_t flags)
+{
+    if ((flags & CPU_EFLAGS_INTERRUPT) != 0) {
+        __asm__ __volatile__("sti" ::: "memory");
+    }
 }
 
 /**

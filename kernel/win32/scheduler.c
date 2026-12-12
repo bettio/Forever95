@@ -21,9 +21,9 @@
 #include "wait_queue.h"
 
 /*
- * One CPU and a kernel that is never preempted, so nothing else can be in here
- * at the same time (AVMCCS-A005: the gate entries that reach it carry no
- * context of their own). All-zero is an empty queue.
+ * One CPU, and every change made with interrupts off, so nothing else can be
+ * in here at the same time (AVMCCS-A005: the gate entries that reach it carry
+ * no context of their own). All-zero is an empty queue.
  */
 static RunQueue run_queue;
 static SchedulerStats stats;
@@ -144,16 +144,30 @@ static void switch_to(Thread *prev, KernelContext *from, Thread *next)
     context_switch(from, &next->context);
 }
 
+/*
+ * Each of the scheduler's own changes is one step with interrupts off,
+ * whatever state its caller had them in: a thread may call in from kernel
+ * code with them on (ADR-353).
+ */
 void scheduler_add(Thread *thread)
 {
-    if (!run_queue_push(&run_queue, thread)) {
+    uint32_t flags = cpu_interrupts_save();
+    bool queued = run_queue_push(&run_queue, thread);
+
+    cpu_interrupts_restore(flags);
+
+    if (!queued) {
         panic("a thread was queued twice");
     }
 }
 
 void scheduler_remove(const Thread *thread)
 {
+    uint32_t flags = cpu_interrupts_save();
+
     run_queue_remove(&run_queue, thread);
+
+    cpu_interrupts_restore(flags);
 }
 
 static bool (*source_waiting)(void);
@@ -172,6 +186,10 @@ void scheduler_set_input_source(bool (*waiting)(void), void (*route)(void))
  */
 static Thread *pick_next(void)
 {
+    if (cpu_interrupts_enabled()) {
+        panic("the run queue was taken from with interrupts on");
+    }
+
     init_services_wake_readers();
 
     return run_queue_pop(&run_queue);
@@ -258,7 +276,11 @@ static void rotate(const TrapFrame *frame, uint32_t *counter)
 
 void scheduler_yield(const TrapFrame *frame)
 {
+    uint32_t flags = cpu_interrupts_save();
+
     rotate(frame, &stats.yields);
+
+    cpu_interrupts_restore(flags);
 }
 
 void scheduler_preempt(const TrapFrame *frame)
@@ -273,14 +295,20 @@ void scheduler_preempt(const TrapFrame *frame)
 
 void scheduler_block(void)
 {
+    uint32_t flags = cpu_interrupts_save();
+
     thread_current()->state = ThreadBlocked;
     stats.blocks++;
 
     scheduler_leave();
+
+    cpu_interrupts_restore(flags);
 }
 
 void scheduler_wake(Thread *thread, uint32_t result)
 {
+    uint32_t flags = cpu_interrupts_save();
+
     if (thread->state != ThreadBlocked) {
         panic("a thread that was not blocked was woken");
     }
@@ -294,6 +322,8 @@ void scheduler_wake(Thread *thread, uint32_t result)
     stats.wakes++;
 
     scheduler_add(thread);
+
+    cpu_interrupts_restore(flags);
 }
 
 void scheduler_time_out(Thread *thread)
@@ -306,17 +336,19 @@ void scheduler_time_out(Thread *thread)
 
 void scheduler_leave(void)
 {
+    uint32_t flags = cpu_interrupts_save();
     Thread *current = thread_current();
     Thread *next = pick_next();
 
     if (next != NULL) {
         stats.leaves++;
         switch_to(current, &current->context, next);
-        return;
+    } else {
+        keep_fpu(current);
+        context_switch(&current->context, &runner_context);
     }
 
-    keep_fpu(current);
-    context_switch(&current->context, &runner_context);
+    cpu_interrupts_restore(flags);
 }
 
 void scheduler_tick(uint32_t line, void *context, const TrapFrame *frame)
