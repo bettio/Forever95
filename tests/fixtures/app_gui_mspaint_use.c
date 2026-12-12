@@ -294,6 +294,9 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
 #define STEP_MS 60UL
 #define SETTLE_MS 1500UL
 
+/* How often a file Paint is still writing is looked at again. */
+#define SETTLE_STEP_MS 200UL
+
 static void *paint;
 static unsigned long checks;
 
@@ -1080,6 +1083,28 @@ static void use_edit(void)
 }
 
 /*
+ * Whether the file a Save As made shows a colour at a pixel, at a depth.
+ * Paint writes it after its box has gone, and may still be writing when the
+ * box's settling time is over, the more so when other threads have their
+ * turns meanwhile: the file is read again until it shows the colour, or the
+ * time a box is given has passed.
+ */
+static int stored_as(const char *path, long x, long y, unsigned long colour, unsigned int depth)
+{
+    unsigned long start = GetTickCount();
+    unsigned int bits = 0;
+
+    while (stored(path, x, y, &bits) != colour || bits != depth) {
+        if (GetTickCount() - start > ASK_MS) {
+            return 0;
+        }
+        pump(SETTLE_STEP_MS);
+    }
+
+    return 1;
+}
+
+/*
  * The picture red, saved in Save As's 24-bit, 256- and 16-colour types, then
  * yellow, saved as monochrome, which makes it black: white only where it
  * was white, as Windows 95 saved orange (SHOTSPA6's F1.BMP); each file's
@@ -1089,8 +1114,6 @@ static void use_edit(void)
  */
 static void use_formats(void)
 {
-    unsigned int bits = 0;
-
     /* Get Colors takes a palette into a 24-bit picture only, as Paint's new one is. */
     if (through_box(ID_OPTIONS_SAVE_COLORS, "Save Colors", "C:\\TEST.PAL") &&
         riff_palette("C:\\TEST.PAL") &&
@@ -1102,23 +1125,20 @@ static void use_formats(void)
     tool(TOOL_FILL);
     canvas_click(5, 5);
     (void) canvas_shows(5, 5, RED);
-    if (save_as_type("C:\\F24.BMP", TYPE_24) && stored("C:\\F24.BMP", 100, 100, &bits) == RED &&
-        bits == 24) {
+    if (save_as_type("C:\\F24.BMP", TYPE_24) && stored_as("C:\\F24.BMP", 100, 100, RED, 24)) {
         checks |= APP_MSPAINT_FORMATS_24;
     }
-    if (save_as_type("C:\\F256.BMP", TYPE_256) &&
-        stored("C:\\F256.BMP", 100, 100, &bits) == RED && bits == 8) {
+    if (save_as_type("C:\\F256.BMP", TYPE_256) && stored_as("C:\\F256.BMP", 100, 100, RED, 8)) {
         checks |= APP_MSPAINT_FORMATS_256;
     }
-    if (save_as_type("C:\\F16.BMP", TYPE_16) && stored("C:\\F16.BMP", 100, 100, &bits) == RED &&
-        bits == 4) {
+    if (save_as_type("C:\\F16.BMP", TYPE_16) && stored_as("C:\\F16.BMP", 100, 100, RED, 4)) {
         checks |= APP_MSPAINT_FORMATS_16;
     }
     swatch(SWATCH_YELLOW);
     tool(TOOL_FILL);
     canvas_click(5, 5);
     if (canvas_shows(5, 5, YELLOW) && save_as_type("C:\\F1.BMP", TYPE_MONO) &&
-        stored("C:\\F1.BMP", 100, 100, &bits) == BLACK && bits == 1) {
+        stored_as("C:\\F1.BMP", 100, 100, BLACK, 1)) {
         checks |= APP_MSPAINT_FORMATS_MONO;
     }
     /* The colour box is black and white now: black is the colour the next commands settle on. */
