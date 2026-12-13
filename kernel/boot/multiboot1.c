@@ -80,11 +80,12 @@ static uint64_t read_u64(uint32_t address)
     return value;
 }
 
-static void copy_string(uint32_t address, char out[], size_t out_size)
+/* Whether the whole string fit: a string cut short would name something else. */
+static bool copy_string(uint32_t address, char out[], size_t out_size)
 {
     out[0] = '\0';
     if (address == 0) {
-        return;
+        return true;
     }
 
     const char *source = phys_to_virt(address);
@@ -94,6 +95,8 @@ static void copy_string(uint32_t address, char out[], size_t out_size)
         i++;
     }
     out[i] = '\0';
+
+    return source[i] == '\0';
 }
 
 /*
@@ -128,14 +131,16 @@ static void record_bootloader_range(BootInfo *out, uint32_t base, uint32_t size)
  * fit are still collected, but a module left out would surface much later as
  * a library that was never packaged, so the caller refuses the boot instead.
  * The built-in library's module is kept apart and counts against nothing
- * (ADR-252).
+ * (ADR-252). A line cut short would name another module, or give the program
+ * other arguments, and is refused the same way (ADR-355).
  */
-static bool collect_modules(uint32_t info_addr, BootInfo *out)
+static bool collect_modules(uint32_t info_addr, BootInfo *out, bool *lines_whole_out)
 {
     uint32_t count = read_u32(info_addr + INFO_MODULES_COUNT_OFFSET);
     uint32_t table = read_u32(info_addr + INFO_MODULES_ADDR_OFFSET);
     bool all_kept = true;
 
+    *lines_whole_out = true;
     if (table == 0) {
         return true;
     }
@@ -148,7 +153,10 @@ static bool collect_modules(uint32_t info_addr, BootInfo *out)
 
         module.start = read_u32(record + MODULE_START_OFFSET);
         module.end = read_u32(record + MODULE_END_OFFSET);
-        copy_string(read_u32(record + MODULE_STRING_OFFSET), module.name, BOOT_MODULE_NAME_SIZE);
+        if (!copy_string(read_u32(record + MODULE_STRING_OFFSET), module.name,
+                         BOOT_MODULE_NAME_SIZE)) {
+            *lines_whole_out = false;
+        }
 
         if (!out->has_builtin && boot_command_names(module.name, BOOT_BUILTIN_MODULE_WORD)) {
             out->builtin = module;
@@ -252,9 +260,19 @@ bool multiboot1_copy_command_line(uint32_t info_addr, char out[], size_t out_siz
         return false;
     }
 
-    copy_string(cmdline_addr, out, out_size);
+    return copy_string(cmdline_addr, out, out_size) && out[0] != '\0';
+}
 
-    return out[0] != '\0';
+bool multiboot1_command_line_fits(uint32_t info_addr, size_t size)
+{
+    char line[MULTIBOOT1_COMMAND_LINE_PROBE];
+
+    if (info_addr == 0 || size > sizeof(line) ||
+        (read_u32(info_addr + INFO_FLAGS_OFFSET) & FLAG_CMDLINE) == 0) {
+        return true;
+    }
+
+    return copy_string(read_u32(info_addr + INFO_CMDLINE_OFFSET), line, size);
 }
 
 multiboot1_result_t multiboot1_read_boot_info(uint32_t magic, uint32_t info_addr, BootInfo *out)
@@ -274,9 +292,10 @@ multiboot1_result_t multiboot1_read_boot_info(uint32_t magic, uint32_t info_addr
     uint32_t flags = read_u32(info_addr + INFO_FLAGS_OFFSET);
 
     bool modules_fit = true;
+    bool lines_whole = true;
 
     if ((flags & FLAG_MODULES) != 0) {
-        modules_fit = collect_modules(info_addr, out);
+        modules_fit = collect_modules(info_addr, out, &lines_whole);
     }
 
     if ((flags & FLAG_MEMORY_MAP) != 0) {
@@ -295,6 +314,10 @@ multiboot1_result_t multiboot1_read_boot_info(uint32_t magic, uint32_t info_addr
 
     if (!modules_fit) {
         return Multiboot1TooManyModules;
+    }
+
+    if (!lines_whole) {
+        return Multiboot1ModuleLineTooLong;
     }
 
     return Multiboot1Ok;

@@ -886,6 +886,48 @@ forever95_add_qemu_test(
         "MODULE_COUNT:"
         "CPU_EXCEPTION:")
 
+# The kernel keeps 128 bytes of its command line, its NUL included, and 256
+# of each module's line. A line that does not fit stops the boot rather than
+# be cut, as its last word, or the program's arguments, would be other ones
+# (ADR-355). GRUB passes the line as it is, so the longest, 127 bytes, runs
+# its suite, and one more stops the boot.
+forever95_add_qemu_test(
+    NAME boot.command_line_longest
+    APP "${FOREVER95_MODULE_PROBE}"
+    COMMAND_LINE "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA boot.module"
+    LABELS "boot"
+    EXPECT
+        "MODULE_COUNT: 1"
+        "CHECK: app_module_found PASS"
+        "TEST_RESULT: PASS"
+    REJECT
+        "PANIC:"
+        "CPU_EXCEPTION:")
+
+forever95_add_qemu_test(
+    NAME boot.command_line_cut
+    APP "${FOREVER95_MODULE_PROBE}"
+    COMMAND_LINE "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA boot.module"
+    LABELS "boot;negative"
+    EXPECT_FAILURE
+    EXPECT
+        "PANIC: the kernel command line is longer than the kernel can hold"
+    REJECT
+        "MODULE_COUNT:"
+        "TEST_RESULT: PASS")
+
+forever95_add_qemu_test(
+    NAME boot.module_line_cut
+    APP "${FOREVER95_MODULE_PROBE}"
+    ARGS "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+    LABELS "boot;negative"
+    EXPECT_FAILURE
+    EXPECT
+        "PANIC: a boot module's line is longer than the kernel can hold"
+    REJECT
+        "MODULE_COUNT:"
+        "TEST_RESULT: PASS")
+
 forever95_add_qemu_test(
     NAME boot.module_missing
     LABELS "boot;negative"

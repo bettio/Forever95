@@ -26,8 +26,12 @@ typedef enum
     Multiboot1BadMagic,
     Multiboot1NoInformation,
     Multiboot1NoMemoryMap,
-    Multiboot1TooManyModules
+    Multiboot1TooManyModules,
+    Multiboot1ModuleLineTooLong
 } multiboot1_result_t;
+
+/* The longest command line multiboot1_command_line_fits() can tell fits. */
+#define MULTIBOOT1_COMMAND_LINE_PROBE 256U
 
 /**
  * @brief Check the magic value passed in EAX against the Multiboot v1 contract
@@ -46,6 +50,15 @@ bool multiboot1_is_valid_magic(uint32_t magic);
  * @return true when a command line was present and fully copied
  */
 bool multiboot1_copy_command_line(uint32_t info_addr, char out[], size_t out_size);
+
+/**
+ * @brief Whether the kernel command line fits a buffer whole, its NUL included
+ *
+ * @param info_addr Physical address the bootloader passed in EBX
+ * @param size The buffer's size, at most MULTIBOOT1_COMMAND_LINE_PROBE
+ * @return true too when there is no command line
+ */
+bool multiboot1_command_line_fits(uint32_t info_addr, size_t size);
 
 /**
  * @brief Convert the Multiboot handover into kernel-owned boot information

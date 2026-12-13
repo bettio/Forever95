@@ -141,6 +141,9 @@ static void read_boot_information(uint32_t multiboot_magic, uint32_t multiboot_i
     if (result == Multiboot1TooManyModules) {
         panic("more boot modules than the kernel can hold");
     }
+    if (result == Multiboot1ModuleLineTooLong) {
+        panic("a boot module's line is longer than the kernel can hold");
+    }
 
     report("memory_map", result == Multiboot1Ok);
 
@@ -312,6 +315,12 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
                  kernel_init_report_t report, KernelBoot *boot)
 {
     serial_write_line("BOOT: entered");
+
+    /* Cut short, its last word would name another suite, or none (ADR-355). */
+    if (multiboot1_is_valid_magic(multiboot_magic) &&
+        !multiboot1_command_line_fits(multiboot_info_addr, COMMAND_LINE_SIZE)) {
+        panic("the kernel command line is longer than the kernel can hold");
+    }
 
     gdt_init();
     tss_init();
