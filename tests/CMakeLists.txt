@@ -6369,6 +6369,35 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CPU_EXCEPTION:"
             "USER_EXCEPTION:")
 
+    # A park and its switch away are one step (ADR-353): one thread parks half
+    # a million times under a hundred interrupts a tick, and an interrupt
+    # landing between the two would find it parked, and panic.
+    forever95_build_pe_fixture(
+        NAME app_park_storm
+        SOURCE app_park_storm.c
+        DEF kernel32_exit.def
+        PROFILE minimal
+        OUT_VARIABLE park_storm_fixture)
+
+    forever95_add_qemu_test(
+        NAME sched.park_storm
+        APP "${park_storm_fixture}"
+        TIMEOUT 120
+        LABELS "sched;thread"
+        EXPECT
+            "TEST_BEGIN: sched.park_storm"
+            "CHECK: park_storm_parks PASS"
+            "CHECK: park_storm_exited PASS"
+            "CHECK: park_storm_interrupted PASS"
+            "CHECK: park_storm_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
     forever95_add_qemu_test(
         NAME sched.x87_preempt
         APP "${x87_preempt_fixture}"

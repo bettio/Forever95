@@ -649,6 +649,7 @@ static const uint16_t keyboard_menu_escape[] = {0x29, 0x29};
  */
 #define SCHED_PREEMPT_SUITE "sched.preempt"
 #define SCHED_PREEMPT_PROCESSES_SUITE "sched.preempt_processes"
+#define SCHED_PARK_STORM_SUITE "sched.park_storm"
 
 /*
  * TG17: a thread blocked until another of its process returns, and a process
@@ -9252,6 +9253,62 @@ static void run_irq_stress_checks(const SuiteContext *context)
                         phys_snapshot_equal(phys_snapshot(context->allocator), baseline));
 }
 
+/* sched.park_storm's factor, the most a run may have: a hundred microseconds a quantum. */
+#define PARK_STORM_FACTOR PIT_STRESS_MAX
+/* Some fourteen thousand under that stress; under two hundred without it. */
+#define PARK_STORM_KERNEL_TICKS 2000U
+
+/*
+ * A thread parks and is switched away in one step (ADR-353). Parked half a
+ * million times under a hundred interrupts a tick, a thread whose state said
+ * parked a few instructions before its switch would sooner or later be
+ * interrupted in between, and switching it away as a running thread panics.
+ * The ticks it took in the kernel show the interrupts came while it ran
+ * there.
+ */
+static void run_sched_park_storm_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    process_outcome_t outcome = ProcessFailed;
+    uint32_t parks = 0;
+
+    syscall_allow_yield(true);
+    scheduler_set_stress(PARK_STORM_FACTOR);
+    scheduler_reset_stats();
+
+    Win32Process *process = spawn_named(context, BOOT_APPLICATION_MODULE_NAME);
+
+    if (process != NULL) {
+        outcome = process_start(process);
+        while (outcome == ProcessParked && parks <= APP_PARK_STORM_TURNS) {
+            parks++;
+            outcome = process_resume(process);
+        }
+    }
+
+    uint32_t kernel_ticks = scheduler_stats()->kernel_ticks;
+
+    scheduler_set_stress(1);
+    syscall_allow_yield(false);
+
+    serial_write("DEBUG: park_storm parks=");
+    serial_write_dec(parks);
+    serial_write(" kernel_ticks=");
+    serial_write_dec(kernel_ticks);
+    serial_putc('\n');
+
+    qemu_test_check("park_storm_parks", parks == APP_PARK_STORM_TURNS);
+    qemu_test_check("park_storm_exited", process != NULL && outcome == ProcessExited &&
+                                             process_exit_code_of(process) == APP_PARK_STORM_DONE);
+    qemu_test_check("park_storm_interrupted", kernel_ticks >= PARK_STORM_KERNEL_TICKS);
+
+    size_t left_mapped = process != NULL ? process_reap(process) : 0;
+
+    qemu_test_check("park_storm_frames",
+                    left_mapped == 0 && process_count() == 0 &&
+                        phys_snapshot_equal(phys_snapshot(context->allocator), baseline));
+}
+
 /* The first word of a process's sentinel page, read through its tables without loading them. */
 static bool sched_word(const Win32Process *process, uint32_t *word_out)
 {
@@ -12895,6 +12952,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_sched_preempt_checks(context, 1);
     } else if (strcmp(name, SCHED_PREEMPT_PROCESSES_SUITE) == 0) {
         run_sched_preempt_checks(context, 2);
+    } else if (strcmp(name, SCHED_PARK_STORM_SUITE) == 0) {
+        run_sched_park_storm_checks(context);
     } else if (strcmp(name, TIMER_KERNEL_WORK_SUITE) == 0) {
         run_timer_kernel_work_checks();
     } else if (strcmp(name, IRQ_STRESS_SUITE) == 0) {

@@ -785,6 +785,14 @@
 #define APP_SPIN_ARGUMENT 0x0010
 
 /*
+ * sched.park_storm (ADR-353): the program parks, giving the controller back
+ * control, APP_PARK_STORM_TURNS times in a row, then exits with
+ * APP_PARK_STORM_DONE.
+ */
+#define APP_PARK_STORM_TURNS 500000UL
+#define APP_PARK_STORM_DONE 0x00005707UL
+
+/*
  * The sched.wait tests (TG17): the primary thread waits, through the private
  * SYSCALL_WAIT_THREAD, for the worker the controller starts with its own TID
  * as its argument, while the worker takes APP_WAIT_ROUNDS yields and checks
