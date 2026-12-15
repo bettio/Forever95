@@ -21525,6 +21525,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16SYSM SOURCES sysmodal.c OUT_VARIABLE w16_sysm_program)
             forever95_build_ne_fixture(
                 NAME W16SYSE SOURCES syserr.c IMPORTS SYSERRORBOX USER OUT_VARIABLE w16_syse_program)
+            forever95_build_ne_fixture(
+                NAME W16INT0 SOURCES int0.c int0h.asm OUT_VARIABLE w16_int0_program)
             forever95_build_ne_fixture(NAME W16EXEC SOURCES exec.c OUT_VARIABLE w16_exec_program)
             forever95_build_ne_fixture(NAME W16CHILD SOURCES child.c OUT_VARIABLE w16_child_program)
             forever95_build_ne_fixture(NAME W16NEST SOURCES nest.c OUT_VARIABLE w16_nest_program)
@@ -22003,6 +22005,29 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "APP: entered"
                     "RUN: exited"
                     "APP_EXIT: 23"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # A divide by zero with INT 0 the task's own (ADR-297): its handler is
+            # entered before the table, IP at the DIV; with INT 0 put back, the
+            # white box asks again, and Ignore goes on.
+            forever95_add_runtime_test(
+                NAME run.w16_int0
+                APP "${w16_int0_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/ignore_box.script"
+                INPUT_READY "RUN: waiting for input"
+                LABELS "runtime;process;win32;win16;gui;input"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16INT0.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 30"
                     "RUN: done"
                 REJECT
                     "DLL_STUB:"

@@ -237,6 +237,14 @@ extern const CpuCallouts dos_callouts;
 cpu_next_t dos_int21(Vm *vm, GuestRegs *regs);
 
 /**
+ * @brief A fault, vectors 0 to 7, that the program has set its own handler
+ * for, entered there as its callouts enter a DOS program's, IP at the
+ * instruction: true when it was, with what the run does next. A 16-bit
+ * Windows task asks it before its fault table (ADR-297).
+ */
+bool dos_own_fault(Vm *vm, const CpuEvent *event, GuestRegs *regs, cpu_next_t *next_out);
+
+/**
  * @brief Give a protected-mode program vectors of its own (ADR-277), as
  * Windows' DPMI host keeps a task's: INT 21h's 25h and 35h set and read them,
  * a raw INT n enters the program's handler for it, and the defaults are the

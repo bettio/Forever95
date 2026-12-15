@@ -199,7 +199,6 @@ static cpu_next_t on_halt(Vm *machine, GuestRegs *regs)
     return dos_callouts.halt(machine, regs);
 }
 
-/* Any other fault ends the task, as the exception the host raises names it (PROVISIONAL: G3c). */
 /* A fault as the table takes it: the instruction at CS:IP and its segments' descriptors. */
 static Fault16Event fault_event(Vm *machine, const CpuEvent *event, const GuestRegs *regs)
 {
@@ -362,15 +361,23 @@ static bool ignored(const GuestRegs *regs, const Fault16Event *fault, uint32_t *
 }
 
 /*
- * A fault in the task's code, through Windows 95's fault table (ADR-293): a
- * write through a null selector goes on past the instruction; a question,
- * the white box, goes on past it when Ignore is chosen; what the table ends
- * the task with, or Close, shows the fatal box first. A redo, which QEMU's
- * TCG never asks for (it checks no data segment), ends the task with the
- * fatal box, PROVISIONAL until a redo can be tested.
+ * A fault in the task's code: a handler the task set for it with INT 21h's
+ * 25h comes first, as Windows keeps a task's INT 0 its own (ADR-297; the
+ * frame it gets is PROVISIONAL, B8). Then Windows 95's fault table
+ * (ADR-293): a write through a null selector goes on past the instruction;
+ * a question, the white box, goes on past it when Ignore is chosen; what
+ * the table ends the task with, or Close, shows the fatal box first. A
+ * redo, which QEMU's TCG never asks for (it checks no data segment), ends
+ * the task with the fatal box, PROVISIONAL until a redo can be tested.
  */
 static cpu_next_t on_fault(Vm *machine, const CpuEvent *event, GuestRegs *regs)
 {
+    cpu_next_t next;
+
+    if (dos_own_fault(machine, event, regs, &next)) {
+        return next;
+    }
+
     Fault16Event fault = fault_event(machine, event, regs);
     Fault16Answer answer = fault16_answer(&fault);
 

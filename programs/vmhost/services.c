@@ -439,6 +439,20 @@ cpu_next_t dos_int21(Vm *vm, GuestRegs *regs)
     return int21(vm, dos_of(vm), regs);
 }
 
+bool dos_own_fault(Vm *vm, const CpuEvent *event, GuestRegs *regs, cpu_next_t *next_out)
+{
+    uint16_t segment;
+    uint16_t offset;
+
+    if (event->vector >= HANDLED_FAULTS ||
+        own_vector(vm, (uint8_t) event->vector, &segment, &offset)) {
+        return false;
+    }
+    *next_out = enter(vm, regs, segment, offset);
+
+    return true;
+}
+
 void dos_start(Vm *vm, Dos *dos, const DosOs *os, void *os_context, uint16_t psp)
 {
     uint8_t *bytes = (uint8_t *) dos;

@@ -1,0 +1,2 @@
+=W16INT0:handled|entries=1|at_div=1|same_cs=1|quotient=0005
+=W16INT0:put_back|entries=1|quotient=0007
