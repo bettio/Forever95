@@ -470,11 +470,12 @@ static uint16_t os_register_message(void *context, const char *name)
     return (uint16_t) RegisterWindowMessageA(name);
 }
 
-static int32_t os_message_box(void *context, const char *text, const char *caption, uint16_t type)
+static int32_t os_message_box(void *context, uint32_t owner, const char *text, const char *caption,
+                              uint16_t type)
 {
     (void) context;
 
-    return MessageBoxA(0, text, caption, type);
+    return MessageBoxA((HWND) (uintptr_t) owner, text, caption, type);
 }
 
 static int32_t os_shell_about(void *context, uint32_t hwnd, const char *app, const char *other,

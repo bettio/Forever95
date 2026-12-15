@@ -258,7 +258,7 @@ cpu_next_t k16_FatalAppExit(W16Host *host, GuestRegs *regs)
     uint32_t length = 0;
     const char *text = cpu_string_at(host->vm, (uint16_t) (far >> 16), far & 0xFFFFU, &length);
 
-    (void) host->os->message_box(host->os_context, text != NULL ? text : "", NULL, 0);
+    (void) host->os->message_box(host->os_context, 0, text != NULL ? text : "", NULL, 0);
 
     return w16_end(host, W16_EXIT_FATAL);
 }

@@ -176,6 +176,7 @@ cpu_next_t u16_RegisterWindowMessage(W16Host *host, GuestRegs *regs)
 /* MessageBox(hWndParent, lpText, lpCaption, wType): USER32's box, owned by no window yet (G4). */
 cpu_next_t u16_MessageBox(W16Host *host, GuestRegs *regs)
 {
+    uint16_t owner = w16_arg16(host, regs, 10);
     uint32_t text_far = w16_arg32(host, regs, 6);
     uint32_t caption_far = w16_arg32(host, regs, 2);
     uint32_t length = 0;
@@ -184,8 +185,9 @@ cpu_next_t u16_MessageBox(W16Host *host, GuestRegs *regs)
     const char *caption =
         cpu_string_at(host->vm, (uint16_t) (caption_far >> 16), caption_far & 0xFFFFU, &length);
 
-    w16_set_ax(regs, (uint16_t) host->os->message_box(host->os_context, text != NULL ? text : "",
-                                                      caption, w16_arg16(host, regs, 0)));
+    w16_set_ax(regs, (uint16_t) host->os->message_box(
+                         host->os_context, owner != 0 ? w16_window32(host, owner) : 0,
+                         text != NULL ? text : "", caption, w16_arg16(host, regs, 0)));
 
     return CpuGoOn;
 }
