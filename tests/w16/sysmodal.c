@@ -6,10 +6,11 @@
 
 /*
  * A window made system-modal (ADR-294), as Windows 95's hard-error boxes
- * are: a click on another window reaches no window, one on it reaches it;
- * GetSysModalWindow names it, and its destruction ends it. Two windows, A
- * at 100,100 made system-modal and B at 300,300; the script clicks in B,
- * then in A; a timer of B's ends the run.
+ * are: a click on another window reaches no window, one on it reaches it,
+ * and a key goes to it; GetSysModalWindow names it, and its destruction ends
+ * it. Two windows, A at 100,100 made system-modal and B at 300,300; the
+ * script clicks in B, then in A, then types a key; a timer of B's ends the
+ * run.
  */
 #include "kit.h"
 
@@ -19,6 +20,8 @@ static HWND modal;
 static HWND other;
 static int modal_clicks;
 static int other_clicks;
+static int modal_keys;
+static int other_keys;
 
 LRESULT FAR PASCAL __export W16SysmWnd(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
@@ -30,12 +33,21 @@ LRESULT FAR PASCAL __export W16SysmWnd(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
         }
         return 0;
     }
+    if (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) {
+        if (hwnd == modal) {
+            modal_keys++;
+        } else {
+            other_keys++;
+        }
+    }
     if (msg == WM_TIMER) {
         KillTimer(hwnd, 1);
         DestroyWindow(modal);
         w16_line("clicks");
         w16_dec("modal", modal_clicks);
         w16_dec("other", other_clicks);
+        w16_dec("modal_keys", modal_keys);
+        w16_dec("other_keys", other_keys);
         w16_dec("none_after", GetSysModalWindow() == NULL);
         w16_flush();
         DestroyWindow(other);

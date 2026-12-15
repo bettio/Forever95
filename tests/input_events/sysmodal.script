@@ -1,7 +1,8 @@
 # W16SYSM: A, made system-modal, at 100,100 (100 by 60) and B at 300,300. From
 # the middle of the screen, 320,240: a click in B, at 350,330, which must reach no
-# window, then one in A, at 150,130, which reaches A.
+# window, then one in A, at 150,130, which reaches A; then K, which goes to A.
 move 30 90
 click left
 move -200 -200
 click left
+tap k
