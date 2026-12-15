@@ -19,8 +19,12 @@
  * face nor white, embossed; a button that is down is sunken, its face a
  * dither of white and face that shows through its picture's face and white,
  * the picture a pixel further in (K01, to the pixel). The buttons do nothing
- * yet, and the list holds only Auto, drawn where the list draws its items
- * (PROVISIONAL: Windows 95's list draws them itself, further right).
+ * yet.
+ *
+ * The font list is Windows 95's (D2): a drop-down list this window draws,
+ * Auto and fourteen cells, eleven of them showing when it is down. A cell
+ * chosen there, by the pointer or by keys, is the text's from the moment
+ * the list goes up, and the window is made to fit it.
  */
 
 #include "view.h"
@@ -43,9 +47,23 @@
 #define FONTS_ID 1
 #define FONTS_TOP 5
 #define FONTS_WIDTH 92
-#define FONTS_DROPPED 150
-/* Its selection field, which makes the box 19 high with its edge (K01). */
-#define FONTS_FIELD 13
+/* The box with its list down, which leaves the list 145 rows: eleven items (D2). */
+#define FONTS_DROPPED 164
+/* An item's height, in the list and in the field: the box is 19 high with its edge (K01). */
+#define FONTS_ITEM_HEIGHT 13
+
+/*
+ * Where an item's parts are drawn (D2, to the pixel). Auto and the mark of
+ * a TrueType cell go by the item's left; a cell's numbers and the x between
+ * them stand where the list's tab stops put them, counted from the left of
+ * whatever is drawn in, the list and the field alike: each number ends at
+ * its stop.
+ */
+#define AUTO_LEFT 20
+#define MARK_LEFT 3
+#define WIDTH_RIGHT 38
+#define BY_LEFT 45
+#define HEIGHT_RIGHT 68
 
 typedef enum
 {
@@ -176,14 +194,160 @@ static void draw_face(HDC dc, const Button *button)
 
 void toolbar_create(HWND window, HINSTANCE instance)
 {
+    int item;
+
     read_pictures(instance);
-    fonts = CreateWindowExA(0, "COMBOBOX", "", WS_CHILD | WS_VISIBLE | WS_VSCROLL | CBS_DROPDOWNLIST,
+    fonts = CreateWindowExA(0, "COMBOBOX", "",
+                            WS_CHILD | WS_VISIBLE | WS_VSCROLL | CBS_DROPDOWNLIST |
+                                CBS_OWNERDRAWFIXED | CBS_SORT | CBS_HASSTRINGS,
                             0, FONTS_TOP, FONTS_WIDTH, FONTS_DROPPED, window, (HMENU) FONTS_ID,
                             instance, 0);
     SendMessageA(fonts, WM_SETFONT, (WPARAM) GetStockObject(DEFAULT_GUI_FONT), FALSE);
-    SendMessageA(fonts, CB_SETITEMHEIGHT, (WPARAM) -1, FONTS_FIELD);
-    SendMessageA(fonts, CB_ADDSTRING, 0, (LPARAM) "Auto");
-    SendMessageA(fonts, CB_SETCURSEL, 0, 0);
+    /*
+     * Windows 95's list is sorted and has its items in this order, "Auto"
+     * first by the byte its text starts with. Each item is put at its place
+     * here, because the order must not hang on where a sort puts a control
+     * character.
+     */
+    for (item = 0; item < fonts_count(); item++) {
+        char text[FONTS_TEXT_SIZE];
+        LRESULT placed;
+
+        fonts_item_text(item, text);
+        placed = SendMessageA(fonts, CB_INSERTSTRING, (WPARAM) item, (LPARAM) text);
+        if (placed != CB_ERR) {
+            SendMessageA(fonts, CB_SETITEMDATA, (WPARAM) placed, (LPARAM) fonts_item_data(item));
+        }
+    }
+    SendMessageA(fonts, CB_SETCURSEL, (WPARAM) fonts_chosen(), 0);
+}
+
+BOOL toolbar_measure_item(MEASUREITEMSTRUCT *item)
+{
+    if (item->CtlType != ODT_COMBOBOX || item->CtlID != FONTS_ID) {
+        return FALSE;
+    }
+    item->itemHeight = FONTS_ITEM_HEIGHT;
+
+    return TRUE;
+}
+
+/*
+ * The mark of a cell Windows 95 draws in a TrueType face: two letters T,
+ * one behind the other, in a drawing of my own. Windows 95's is a picture
+ * of the same size in the same place.
+ */
+static void draw_mark(HDC dc, int left, int top)
+{
+    static const struct
+    {
+        BYTE left;
+        BYTE top;
+        BYTE right;
+        BYTE bottom;
+        BOOL front;
+    } strokes[] = {
+        {0, 1, 7, 3, FALSE},
+        {2, 3, 5, 8, FALSE},
+        {5, 4, 12, 6, TRUE},
+        {7, 6, 10, 11, TRUE},
+    };
+    unsigned int index;
+
+    for (index = 0; index < sizeof(strokes) / sizeof(strokes[0]); index++) {
+        RECT stroke = {left + strokes[index].left, top + strokes[index].top,
+                       left + strokes[index].right, top + strokes[index].bottom};
+
+        FillRect(dc, &stroke,
+                 GetSysColorBrush(strokes[index].front ? COLOR_WINDOWTEXT : COLOR_3DSHADOW));
+    }
+}
+
+/* A number of one or two digits, ending at @p right. */
+static void draw_number(HDC dc, int right, int top, int number)
+{
+    char text[2];
+    int length = 0;
+    SIZE extent;
+
+    if (number >= 10) {
+        text[length++] = (char) ('0' + number / 10);
+    }
+    text[length++] = (char) ('0' + number % 10);
+    if (GetTextExtentPoint32A(dc, text, length, &extent)) {
+        TextOutA(dc, right - extent.cx, top, text, length);
+    }
+}
+
+/*
+ * A selected item is drawn in the highlight's colours, and its mark as
+ * everywhere (PROVISIONAL: D2 has no picture of a marked item selected).
+ * The focus rectangle is drawn in the colours the list handed over, which
+ * make its dots: in the text's own it would be a whole line.
+ */
+BOOL toolbar_draw_item(const DRAWITEMSTRUCT *item)
+{
+    BOOL selected = (item->itemState & ODS_SELECTED) != 0;
+    const ViewFace *cell;
+
+    if (item->CtlType != ODT_COMBOBOX || item->CtlID != FONTS_ID) {
+        return FALSE;
+    }
+    FillRect(item->hDC, &item->rcItem, GetSysColorBrush(selected ? COLOR_HIGHLIGHT : COLOR_WINDOW));
+    if ((int) item->itemID >= 0 && (int) item->itemID < fonts_count()) {
+        int mode = SetBkMode(item->hDC, TRANSPARENT);
+        COLORREF color =
+            SetTextColor(item->hDC, GetSysColor(selected ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT));
+
+        cell = fonts_item((int) item->itemID);
+        if (cell == 0) {
+            TextOutA(item->hDC, item->rcItem.left + AUTO_LEFT, item->rcItem.top, "Auto", 4);
+        } else {
+            if (cell->truetype) {
+                draw_mark(item->hDC, item->rcItem.left + MARK_LEFT, item->rcItem.top);
+            }
+            draw_number(item->hDC, WIDTH_RIGHT, item->rcItem.top, cell->width);
+            TextOutA(item->hDC, BY_LEFT, item->rcItem.top, "x", 1);
+            draw_number(item->hDC, HEIGHT_RIGHT, item->rcItem.top, cell->height);
+        }
+        SetTextColor(item->hDC, color);
+        SetBkMode(item->hDC, mode);
+    }
+    if ((item->itemState & ODS_FOCUS) != 0) {
+        DrawFocusRect(item->hDC, &item->rcItem);
+    }
+
+    return TRUE;
+}
+
+/*
+ * The list tells that its selection ended chosen before it goes up, and
+ * that is when a choice counts (PROVISIONAL: D2 saw the window change as
+ * the list went up, not which notice Windows 95 goes by; a selection set
+ * and a CBN_SELCHANGE posted changed nothing there, as here). Once the
+ * list is up the field shows the choice in force, whatever the list was
+ * left at, and the keys are the console's again.
+ */
+BOOL toolbar_command(HWND window, WPARAM wparam)
+{
+    LRESULT item;
+
+    if (LOWORD(wparam) != FONTS_ID) {
+        return FALSE;
+    }
+    switch (HIWORD(wparam)) {
+    case CBN_SELENDOK:
+        item = SendMessageA(fonts, CB_GETCURSEL, 0, 0);
+        return item != CB_ERR && fonts_choose((int) item);
+    case CBN_CLOSEUP:
+        if (SendMessageA(fonts, CB_GETCURSEL, 0, 0) != fonts_chosen()) {
+            SendMessageA(fonts, CB_SETCURSEL, (WPARAM) fonts_chosen(), 0);
+        }
+        SetFocus(window);
+        return FALSE;
+    default:
+        return FALSE;
+    }
 }
 
 void toolbar_paint(HWND window, HDC dc, const RECT *area)
@@ -214,17 +378,24 @@ BOOL toolbar_shown(void)
     return shown;
 }
 
+/*
+ * A window that held its text whole does so again; one made smaller keeps
+ * what it showed of the text.
+ */
 void toolbar_toggle(HWND window)
 {
+    SIZE whole = view_window_size();
     RECT frame;
     int change = shown ? -VIEW_BAND_HEIGHT : VIEW_BAND_HEIGHT;
+    int height;
 
+    GetWindowRect(window, &frame);
+    height = frame.bottom - frame.top;
     shown = !shown;
+    height = height == whole.cy ? view_window_size().cy : height + change;
     CheckMenuItem(GetSystemMenu(window, FALSE), VIEW_COMMAND_TOOLBAR,
                   MF_BYCOMMAND | (shown ? MF_CHECKED : MF_UNCHECKED));
     ShowWindow(fonts, shown ? SW_SHOW : SW_HIDE);
-    GetWindowRect(window, &frame);
-    SetWindowPos(window, 0, 0, 0, frame.right - frame.left, frame.bottom - frame.top + change,
-                 SWP_NOMOVE | SWP_NOZORDER);
+    SetWindowPos(window, 0, 0, 0, frame.right - frame.left, height, SWP_NOMOVE | SWP_NOZORDER);
     InvalidateRect(window, 0, TRUE);
 }

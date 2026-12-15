@@ -392,14 +392,30 @@ typedef struct
     const char *lpszClassName;
 } WNDCLASSA;
 
+typedef struct
+{
+    POINT ptReserved;
+    POINT ptMaxSize;
+    POINT ptMaxPosition;
+    POINT ptMinTrackSize;
+    POINT ptMaxTrackSize;
+} MINMAXINFO;
+
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define WS_CHILD 0x40000000UL
 #define WS_VISIBLE 0x10000000UL
 #define WS_VSCROLL 0x00200000UL
+#define WS_CLIPSIBLINGS 0x04000000UL
+#define WS_CLIPCHILDREN 0x02000000UL
 #define CBS_DROPDOWNLIST 0x0003UL
+#define CBS_OWNERDRAWFIXED 0x0010UL
+#define CBS_SORT 0x0100UL
 #define CB_ADDSTRING 0x0143
 #define CB_SETCURSEL 0x014E
 #define CB_SETITEMHEIGHT 0x0153
+#define CB_INSERTSTRING 0x014A
+#define CBN_CLOSEUP 8
+#define CBN_SELENDOK 9
 #define WM_SETFONT 0x0030
 #define WM_GETFONT 0x0031
 #define SW_HIDE 0
@@ -423,6 +439,7 @@ typedef struct
 #define WM_KILLFOCUS 0x0008
 #define WM_PAINT 0x000F
 #define WM_CLOSE 0x0010
+#define WM_GETMINMAXINFO 0x0024
 #define WM_KEYDOWN 0x0100
 #define WM_KEYUP 0x0101
 #define WM_SYSKEYDOWN 0x0104

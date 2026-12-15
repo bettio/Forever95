@@ -35,3 +35,9 @@ GetSysColor@4
 GetKeyState@4
 SetCapture@4
 ReleaseCapture@0
+SystemParametersInfoA@16
+FillRect@12
+GetSysColorBrush@4
+GetSystemMetrics@4
+DrawFocusRect@8
+SetFocus@4

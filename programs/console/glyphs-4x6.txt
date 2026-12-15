@@ -1,0 +1,759 @@
+# The 4x6 design's letters, digits and signs, as a console window draws
+# them: one block each, the byte in hex and what it is, then six rows of
+# four pixels, '#' drawn and '.' not. A glyph is three pixels wide and five
+# high, the fourth column the gap to the next and the sixth row a tail's.
+# The design's other bytes are made from the 5x8 design's, and its lines,
+# shades and blocks by rule (tools/console_font.py).
+
+
+21 exclamation mark
+.#..
+.#..
+.#..
+....
+.#..
+....
+
+22 quotation mark
+#.#.
+#.#.
+....
+....
+....
+....
+
+23 number sign
+#.#.
+###.
+#.#.
+###.
+#.#.
+....
+
+24 dollar sign
+.#..
+###.
+##..
+.##.
+###.
+.#..
+
+25 percent sign
+#.#.
+..#.
+.#..
+#...
+#.#.
+....
+
+26 ampersand
+.#..
+#.#.
+.#..
+#.#.
+.##.
+....
+
+27 apostrophe
+.#..
+.#..
+....
+....
+....
+....
+
+28 left parenthesis
+..#.
+.#..
+.#..
+.#..
+..#.
+....
+
+29 right parenthesis
+#...
+.#..
+.#..
+.#..
+#...
+....
+
+2A asterisk
+....
+#.#.
+.#..
+#.#.
+....
+....
+
+2B plus sign
+....
+.#..
+###.
+.#..
+....
+....
+
+2C comma
+....
+....
+....
+.#..
+.#..
+#...
+
+2D hyphen-minus
+....
+....
+###.
+....
+....
+....
+
+2E full stop
+....
+....
+....
+....
+.#..
+....
+
+2F solidus
+..#.
+..#.
+.#..
+#...
+#...
+....
+
+30 digit zero
+###.
+#.#.
+#.#.
+#.#.
+###.
+....
+
+31 digit one
+.#..
+##..
+.#..
+.#..
+###.
+....
+
+32 digit two
+##..
+..#.
+.#..
+#...
+###.
+....
+
+33 digit three
+##..
+..#.
+.#..
+..#.
+##..
+....
+
+34 digit four
+#.#.
+#.#.
+###.
+..#.
+..#.
+....
+
+35 digit five
+###.
+#...
+##..
+..#.
+##..
+....
+
+36 digit six
+.##.
+#...
+###.
+#.#.
+###.
+....
+
+37 digit seven
+###.
+..#.
+.#..
+.#..
+.#..
+....
+
+38 digit eight
+###.
+#.#.
+###.
+#.#.
+###.
+....
+
+39 digit nine
+###.
+#.#.
+###.
+..#.
+##..
+....
+
+3A colon
+....
+.#..
+....
+.#..
+....
+....
+
+3B semicolon
+....
+.#..
+....
+.#..
+#...
+....
+
+3C less-than sign
+..#.
+.#..
+#...
+.#..
+..#.
+....
+
+3D equals sign
+....
+###.
+....
+###.
+....
+....
+
+3E greater-than sign
+#...
+.#..
+..#.
+.#..
+#...
+....
+
+3F question mark
+##..
+..#.
+.#..
+....
+.#..
+....
+
+40 commercial at
+.#..
+#.#.
+###.
+#...
+.##.
+....
+
+41 latin capital letter a
+.#..
+#.#.
+###.
+#.#.
+#.#.
+....
+
+42 latin capital letter b
+##..
+#.#.
+##..
+#.#.
+##..
+....
+
+43 latin capital letter c
+.##.
+#...
+#...
+#...
+.##.
+....
+
+44 latin capital letter d
+##..
+#.#.
+#.#.
+#.#.
+##..
+....
+
+45 latin capital letter e
+###.
+#...
+##..
+#...
+###.
+....
+
+46 latin capital letter f
+###.
+#...
+##..
+#...
+#...
+....
+
+47 latin capital letter g
+.##.
+#...
+#.#.
+#.#.
+.##.
+....
+
+48 latin capital letter h
+#.#.
+#.#.
+###.
+#.#.
+#.#.
+....
+
+49 latin capital letter i
+###.
+.#..
+.#..
+.#..
+###.
+....
+
+4A latin capital letter j
+..#.
+..#.
+..#.
+#.#.
+.#..
+....
+
+4B latin capital letter k
+#.#.
+#.#.
+##..
+#.#.
+#.#.
+....
+
+4C latin capital letter l
+#...
+#...
+#...
+#...
+###.
+....
+
+4D latin capital letter m
+#.#.
+###.
+###.
+#.#.
+#.#.
+....
+
+4E latin capital letter n
+##..
+#.#.
+#.#.
+#.#.
+#.#.
+....
+
+4F latin capital letter o
+.#..
+#.#.
+#.#.
+#.#.
+.#..
+....
+
+50 latin capital letter p
+##..
+#.#.
+##..
+#...
+#...
+....
+
+51 latin capital letter q
+.#..
+#.#.
+#.#.
+###.
+.##.
+....
+
+52 latin capital letter r
+##..
+#.#.
+##..
+#.#.
+#.#.
+....
+
+53 latin capital letter s
+.##.
+#...
+.#..
+..#.
+##..
+....
+
+54 latin capital letter t
+###.
+.#..
+.#..
+.#..
+.#..
+....
+
+55 latin capital letter u
+#.#.
+#.#.
+#.#.
+#.#.
+###.
+....
+
+56 latin capital letter v
+#.#.
+#.#.
+#.#.
+#.#.
+.#..
+....
+
+57 latin capital letter w
+#.#.
+#.#.
+###.
+###.
+#.#.
+....
+
+58 latin capital letter x
+#.#.
+#.#.
+.#..
+#.#.
+#.#.
+....
+
+59 latin capital letter y
+#.#.
+#.#.
+.#..
+.#..
+.#..
+....
+
+5A latin capital letter z
+###.
+..#.
+.#..
+#...
+###.
+....
+
+5B left square bracket
+##..
+#...
+#...
+#...
+##..
+....
+
+5C reverse solidus
+#...
+#...
+.#..
+..#.
+..#.
+....
+
+5D right square bracket
+.##.
+..#.
+..#.
+..#.
+.##.
+....
+
+5E circumflex accent
+.#..
+#.#.
+....
+....
+....
+....
+
+5F low line
+....
+....
+....
+....
+....
+###.
+
+60 grave accent
+#...
+.#..
+....
+....
+....
+....
+
+61 latin small letter a
+....
+##..
+.##.
+#.#.
+.##.
+....
+
+62 latin small letter b
+#...
+#...
+##..
+#.#.
+##..
+....
+
+63 latin small letter c
+....
+.##.
+#...
+#...
+.##.
+....
+
+64 latin small letter d
+..#.
+..#.
+.##.
+#.#.
+.##.
+....
+
+65 latin small letter e
+....
+.##.
+###.
+#...
+.##.
+....
+
+66 latin small letter f
+..#.
+.#..
+###.
+.#..
+.#..
+....
+
+67 latin small letter g
+....
+.##.
+#.#.
+.##.
+..#.
+##..
+
+68 latin small letter h
+#...
+#...
+##..
+#.#.
+#.#.
+....
+
+69 latin small letter i
+.#..
+....
+.#..
+.#..
+.#..
+....
+
+6A latin small letter j
+..#.
+....
+..#.
+..#.
+..#.
+##..
+
+6B latin small letter k
+#...
+#...
+#.#.
+##..
+#.#.
+....
+
+6C latin small letter l
+.#..
+.#..
+.#..
+.#..
+..#.
+....
+
+6D latin small letter m
+....
+###.
+###.
+#.#.
+#.#.
+....
+
+6E latin small letter n
+....
+##..
+#.#.
+#.#.
+#.#.
+....
+
+6F latin small letter o
+....
+.#..
+#.#.
+#.#.
+.#..
+....
+
+70 latin small letter p
+....
+##..
+#.#.
+##..
+#...
+#...
+
+71 latin small letter q
+....
+.##.
+#.#.
+.##.
+..#.
+..#.
+
+72 latin small letter r
+....
+#.#.
+##..
+#...
+#...
+....
+
+73 latin small letter s
+....
+.##.
+##..
+.##.
+##..
+....
+
+74 latin small letter t
+.#..
+###.
+.#..
+.#..
+.##.
+....
+
+75 latin small letter u
+....
+#.#.
+#.#.
+#.#.
+.##.
+....
+
+76 latin small letter v
+....
+#.#.
+#.#.
+#.#.
+.#..
+....
+
+77 latin small letter w
+....
+#.#.
+#.#.
+###.
+###.
+....
+
+78 latin small letter x
+....
+#.#.
+.#..
+.#..
+#.#.
+....
+
+79 latin small letter y
+....
+#.#.
+#.#.
+.##.
+..#.
+##..
+
+7A latin small letter z
+....
+###.
+.##.
+##..
+###.
+....
+
+7B left curly bracket
+.##.
+.#..
+##..
+.#..
+.##.
+....
+
+7C vertical line
+.#..
+.#..
+.#..
+.#..
+.#..
+....
+
+7D right curly bracket
+##..
+.#..
+.##.
+.#..
+##..
+....
+
+7E tilde
+....
+.##.
+##..
+....
+....
+....

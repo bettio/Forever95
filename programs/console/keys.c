@@ -176,15 +176,16 @@ static int cell_of(int value, int origin, int size, int count)
 
 BOOL keys_pointer(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
+    const ViewFace *face = fonts_face();
     int x = (SHORT) LOWORD(lparam);
     int y = (SHORT) HIWORD(lparam);
     int top = view_edge_top() + VIEW_EDGE;
-    BOOL inside = x >= VIEW_TEXT_LEFT && x < VIEW_TEXT_LEFT + VIEW_TEXT_WIDTH && y >= top &&
-                  y < top + VIEW_TEXT_HEIGHT;
+    BOOL inside = x >= VIEW_TEXT_LEFT && x < VIEW_TEXT_LEFT + view_text_width() && y >= top &&
+                  y < top + view_text_height();
     DWORD buttons = ((wparam & MK_LBUTTON) != 0 ? FROM_LEFT_1ST_BUTTON_PRESSED : 0) |
                     ((wparam & MK_RBUTTON) != 0 ? RIGHTMOST_BUTTON_PRESSED : 0);
-    int column = cell_of(x, VIEW_TEXT_LEFT, VIEW_CELL_WIDTH, VIEW_COLUMNS);
-    int row = cell_of(y, top, VIEW_CELL_HEIGHT, VIEW_ROWS);
+    int column = cell_of(x, VIEW_TEXT_LEFT, face->width, VIEW_COLUMNS);
+    int row = cell_of(y, top, face->height, VIEW_ROWS);
 
     if ((!inside && pointer_buttons == 0 && buttons == 0) || !offer(0)) {
         return FALSE;

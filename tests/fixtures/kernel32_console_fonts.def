@@ -1,0 +1,9 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+ExitProcess@4
+Sleep@4
+AllocConsole@0
+CreateFileA@28
+FlushConsoleInputBuffer@4
+GetNumberOfConsoleInputEvents@8
+ReadConsoleInputA@16

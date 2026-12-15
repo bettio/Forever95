@@ -387,21 +387,34 @@ forever95_build_program(
     OUT_VARIABLE oledlg_library)
 set(FOREVER95_OLEDLG_LIBRARY "${oledlg_library}" PARENT_SCOPE)
 
-# The console window draws its own glyphs: Spleen's through code page 437,
-# and drawings of the bytes whose characters Spleen lacks.
+# The console window draws its own glyphs, a table for each cell of its font
+# list: Spleen's through code page 437, drawings of the bytes whose
+# characters Spleen lacks, and the 4x6 cell's own letters.
 set(console_glyphs "${CMAKE_CURRENT_BINARY_DIR}/console/console_glyphs.h")
+set(console_spleen "${CMAKE_SOURCE_DIR}/third_party/spleen")
+set(console_drawn "${CMAKE_CURRENT_SOURCE_DIR}/console")
 add_custom_command(
     OUTPUT "${console_glyphs}"
     COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/console_font.py"
-            --spleen "${CMAKE_SOURCE_DIR}/third_party/spleen/spleen-6x12.bdf"
-            --record "${CMAKE_SOURCE_DIR}/third_party/spleen/SOURCE.txt"
-            --glyphs "${CMAKE_CURRENT_SOURCE_DIR}/console/glyphs.txt"
+            --record "${console_spleen}/SOURCE.txt"
+            --spleen "${console_spleen}/spleen-5x8.bdf"
+            --spleen "${console_spleen}/spleen-6x12.bdf"
+            --spleen "${console_spleen}/spleen-8x16.bdf"
+            --drawn 4x6 "${console_drawn}/glyphs-4x6.txt"
+            --drawn 5x8 "${console_drawn}/glyphs-5x8.txt"
+            --drawn 6x12 "${console_drawn}/glyphs.txt"
+            --drawn 8x16 "${console_drawn}/glyphs-8x16.txt"
             --output "${console_glyphs}"
     DEPENDS "${CMAKE_SOURCE_DIR}/tools/console_font.py"
             "${CMAKE_SOURCE_DIR}/tools/font_table.py"
-            "${CMAKE_SOURCE_DIR}/third_party/spleen/spleen-6x12.bdf"
-            "${CMAKE_SOURCE_DIR}/third_party/spleen/SOURCE.txt"
-            "${CMAKE_CURRENT_SOURCE_DIR}/console/glyphs.txt"
+            "${console_spleen}/spleen-5x8.bdf"
+            "${console_spleen}/spleen-6x12.bdf"
+            "${console_spleen}/spleen-8x16.bdf"
+            "${console_spleen}/SOURCE.txt"
+            "${console_drawn}/glyphs-4x6.txt"
+            "${console_drawn}/glyphs-5x8.txt"
+            "${console_drawn}/glyphs.txt"
+            "${console_drawn}/glyphs-8x16.txt"
     COMMENT "Making the console window's glyphs"
     VERBATIM)
 
@@ -436,7 +449,7 @@ file(WRITE "${console_resources}"
 forever95_build_program(
     NAME CONSOLE.EXE
     DIRECTORY console
-    SOURCES console.c view.c render.c keys.c menu.c toolbar.c
+    SOURCES console.c view.c render.c keys.c menu.c toolbar.c fonts.c
     IMPORTS kernel32.def user32.def gdi32.def
     HEADERS "${console_glyphs}"
     RESOURCES "${console_resources}"

@@ -42,7 +42,7 @@ static HWND make_window(HINSTANCE instance)
     static char title[TITLE_SIZE];
     static char now[TITLE_SIZE];
     WNDCLASSA class_info = {0};
-    RECT frame = {0, 0, VIEW_CLIENT_WIDTH, VIEW_CLIENT_HEIGHT};
+    SIZE size = view_window_size();
 
     class_info.lpfnWndProc = view_procedure;
     class_info.hInstance = instance;
@@ -55,12 +55,15 @@ static HWND make_window(HINSTANCE instance)
     }
 
     /* Placed where the window system puts a new window (PROVISIONAL: B2). */
-    AdjustWindowRectEx(&frame, WS_OVERLAPPEDWINDOW, FALSE, 0);
     read_title(title);
 
-    HWND window = CreateWindowExA(0, VIEW_CLASS, title, WS_OVERLAPPEDWINDOW, CW_USEDEFAULT,
-                                  CW_USEDEFAULT, frame.right - frame.left,
-                                  frame.bottom - frame.top, 0, 0, instance, 0);
+    /*
+     * Windows 95's window clips its children (D2: style 16CF0000 once shown),
+     * so the band is never drawn over the font list.
+     */
+    HWND window = CreateWindowExA(
+        0, VIEW_CLASS, title, WS_OVERLAPPEDWINDOW | WS_CLIPSIBLINGS | WS_CLIPCHILDREN,
+        CW_USEDEFAULT, CW_USEDEFAULT, size.cx, size.cy, 0, 0, instance, 0);
 
     /*
      * The kernel tells the window of every title set from now on; one set
@@ -100,9 +103,12 @@ void WinMainCRTStartup(void)
                                                                       : SW_SHOWNORMAL);
     UpdateWindow(window);
 
-    /* The keys are the console's, given to it before they could become characters. */
+    /*
+     * The window's keys are the console's, given to it before they could
+     * become characters; the font list's, while it has the focus, are its own.
+     */
     while (GetMessageA(&message, 0, 0, 0) > 0) {
-        if (keys_take(&message)) {
+        if (message.hwnd == window && keys_take(&message)) {
             continue;
         }
         TranslateMessage(&message);

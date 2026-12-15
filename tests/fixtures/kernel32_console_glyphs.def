@@ -7,3 +7,5 @@ WriteConsoleOutputA@20
 WriteConsoleOutputCharacterA@20
 SetConsoleCursorPosition@8
 ReadConsoleA@20
+GetCommandLineA@0
+Sleep@4

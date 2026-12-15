@@ -11,9 +11,13 @@
  * byte's glyph in a block of 32 by 8, each colour on each background, and a
  * box whose double lines meet a single one, puts the cursor on the last
  * row, and waits to read, so that the window its console is drawn in can be
- * held still and looked at.
+ * held still and looked at. Given a number, it first chooses that item of
+ * the window's font list, so that the same is drawn in another cell; given
+ * the number past the list's last item, it brings the list down instead and
+ * leaves it so.
  */
 
+#include "app_console_pick.h"
 #include "app_support.h"
 
 typedef struct
@@ -52,6 +56,7 @@ __declspec(dllimport) int __stdcall ReadConsoleA(void *hConsoleInput, void *lpBu
                                                 unsigned long nNumberOfCharsToRead,
                                                 unsigned long *lpNumberOfCharsRead,
                                                 void *lpReserved);
+__declspec(dllimport) const char *__stdcall GetCommandLineA(void);
 
 #define GLYPH_COLUMNS 32
 #define GLYPH_ROWS 8
@@ -59,6 +64,18 @@ __declspec(dllimport) int __stdcall ReadConsoleA(void *hConsoleInput, void *lpBu
 
 /* Read nothing, which no one types: the program is left waiting. */
 #define EXIT_READ 1U
+/* The font list's item could not be chosen. */
+#define EXIT_NOT_CHOSEN 2U
+
+/* The font list's items; the number after the last asks for the list down. */
+#define LIST_ITEMS 15
+
+/* The console's title, the program's name as it is booted. */
+#define WINDOW_TITLE "APP"
+
+/* The screen's far corner, where the pointer is left out of the picture's way. */
+#define CORNER_X 639
+#define CORNER_Y 479
 
 void mainCRTStartup(void);
 
@@ -91,6 +108,39 @@ static void write_at(void *out, const char *text, unsigned long length, short x,
     WriteConsoleOutputCharacterA(out, text, length, at, &written);
 }
 
+/* The number the command line ends with, or -1 when it ends with none. */
+static int item_asked(void)
+{
+    const char *line = GetCommandLineA();
+    unsigned long end = app_strlen(line);
+    unsigned long start = end;
+    int item = 0;
+
+    while (start > 0 && line[start - 1] >= '0' && line[start - 1] <= '9') {
+        start--;
+    }
+    if (start == end || start == 0 || line[start - 1] != ' ') {
+        return -1;
+    }
+    for (; start < end; start++) {
+        item = 10 * item + (line[start] - '0');
+    }
+
+    return item;
+}
+
+static int choose(int item)
+{
+    void *window = console_pick_window(WINDOW_TITLE);
+    void *list = window != 0 ? console_pick_list(window) : 0;
+    int done = list != 0 && (item == LIST_ITEMS ? console_pick_drop(window, list)
+                                                 : console_pick_item(window, list, item));
+
+    SetCursorPos(CORNER_X, CORNER_Y);
+
+    return done;
+}
+
 void mainCRTStartup(void)
 {
     static const char hex[] = "0123456789ABCDEF";
@@ -101,8 +151,12 @@ void mainCRTStartup(void)
     unsigned long count;
     char line[4];
     COORD cursor;
+    int item = item_asked();
     int index;
 
+    if (item >= 0 && !choose(item)) {
+        ExitProcess(EXIT_NOT_CHOSEN);
+    }
     app_write_text(out, "Forever95 console glyphs\r\n\tand a tab\r\n");
 
     for (index = 0; index < GLYPH_ROWS * GLYPH_COLUMNS; index++) {

@@ -26,9 +26,12 @@ set(FOREVER95_SCENE_CLICK_ACTIVATE_SHA256 "22fd0ca951f340a275eef59482c6f52e94cca
 set(FOREVER95_SCENE_TYPE_SHA256 "0073ab667f32f4c7ebb352b6058aa2ea1b22aa377728b0194d736679202b2ce2")
 set(FOREVER95_SCENE_FOREIGN_WINDOW_SHA256 "bcde652643e92b51f2afcf4c465c4cf937c0410ff717a2d5fbd8238f0adae01e")
 set(FOREVER95_SCENE_FOREIGN_MOVED_SHA256 "c17456c36123d991404adbbc7f138322a3de75cae1d0ed7b6a01c3c32499c087")
-set(FOREVER95_SCENE_CONSOLE_GLYPHS_SHA256 "f00413016bf808ec4db63563ca00973f7dee8bb9b41aae14cbb608a0940ec2fc")
-set(FOREVER95_SCENE_CONSOLE_TYPED_SHA256 "031631cdc9eb39d6ba41ccb0fa9ed345c341008318665206d50245e88a8e9f0f")
+set(FOREVER95_SCENE_CONSOLE_GLYPHS_SHA256 "9c4942c0ce1f3a15475c619bbc704c83ce478c042d0e1c3f460f200cdce21020")
+set(FOREVER95_SCENE_CONSOLE_TYPED_SHA256 "20cac3e87d2812ea73e68c851582a845d410e0b89cee19f12257e5a04b6d30a6")
 set(FOREVER95_SCENE_CONSOLE_MENU_SHA256 "2b22bcdd1209515953ec877e8c76d0edd827321e901c5e0da0e2ae43c1d54f69")
+set(FOREVER95_SCENE_CONSOLE_FONTS_6X8_SHA256 "77c394c8462d663ea3e6a173c7e19c2849113985507187d6099c0dc6ac4f1301")
+set(FOREVER95_SCENE_CONSOLE_FONTS_10X18_SHA256 "827c2c47af95574b6a3dff81df52201fc0aeb48875b7d11245507daeae14d512")
+set(FOREVER95_SCENE_CONSOLE_FONTS_LIST_SHA256 "6cb570f479e6dbfd82355fbcb4fd10d49d9deae346a3f359b59f376c98995758")
 set(FOREVER95_SCENE_UNCOVER_SHA256 "edf10db8cdefd594578c3e3ae4f9ff4d8c1620366edaaf07ba4e04e03aed96c3")
 set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "91d9e3d061b945da0ae4bb3f8340b9582ffbf7782b2106e9176965c5220f2ee6")
 # The G programs' frames (ADR-092), one each; all inspected as PNGs before
@@ -17563,6 +17566,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME app_console_glyphs
         SOURCE app_console_glyphs.c
         DEF kernel32_console_glyphs.def
+        LIBRARIES user32_console_glyphs.def
+        INCLUDES "${CMAKE_SOURCE_DIR}/tests/fixtures"
         PROFILE minimal
         OUT_VARIABLE console_glyphs_fixture)
 
@@ -17601,6 +17606,96 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "GUI: desktop multiboot-fb"
             ${console_glyphs_expect}
         REJECT ${console_glyphs_reject})
+
+    # D2: the same page in two more of the font list's cells, each chosen as
+    # by hand, on the screen GRUB set up: 6 x 8, a smaller size's glyphs
+    # placed in the cell and its lines drawn by rule; and 10 x 18, a cell
+    # past eight pixels, whose text is larger than the largest window and is
+    # cut to it.
+    forever95_add_qemu_test(
+        NAME console.fonts_6x8
+        SUITE console.glyphs_screendump
+        APP "${console_glyphs_fixture}"
+        ARGS 3
+        CONSOLE_VIEW
+        SCREENDUMP "${FOREVER95_SCENE_CONSOLE_FONTS_6X8_SHA256}"
+        LABELS "gui;gfx;win32"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            ${console_glyphs_expect}
+        REJECT ${console_glyphs_reject})
+
+    forever95_add_qemu_test(
+        NAME console.fonts_10x18
+        SUITE console.glyphs_screendump
+        APP "${console_glyphs_fixture}"
+        ARGS 11
+        CONSOLE_VIEW
+        SCREENDUMP "${FOREVER95_SCENE_CONSOLE_FONTS_10X18_SHA256}"
+        LABELS "gui;gfx;win32"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            ${console_glyphs_expect}
+        REJECT ${console_glyphs_reject})
+
+    # D2: the list down over the page, its eleven items as their owner draws
+    # them: "Auto", each cell's two numbers on their columns, and the mark
+    # of the cells Windows 95 draws in a TrueType face.
+    forever95_add_qemu_test(
+        NAME console.fonts_list
+        SUITE console.glyphs_screendump
+        APP "${console_glyphs_fixture}"
+        ARGS 15
+        CONSOLE_VIEW
+        SCREENDUMP "${FOREVER95_SCENE_CONSOLE_FONTS_LIST_SHA256}"
+        LABELS "gui;gfx;win32"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            ${console_glyphs_expect}
+        REJECT ${console_glyphs_reject})
+
+    # D2: the font list is Windows 95's, and a cell chosen from it by the
+    # pointer and keys sizes and places the window as Windows 95's did, on
+    # the work area its taskbar leaves.
+    forever95_build_pe_fixture(
+        NAME app_console_fonts
+        SOURCE app_console_fonts.c
+        DEF kernel32_console_fonts.def
+        LIBRARIES user32_console_fonts.def
+        INCLUDES "${CMAKE_SOURCE_DIR}/tests/fixtures"
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE console_fonts_fixture)
+
+    forever95_add_qemu_test(
+        NAME console.fonts
+        APP "${console_fonts_fixture}"
+        CONSOLE_VIEW
+        TIMEOUT 30
+        LABELS "win32;gui;process"
+        EXPECT
+            "TEST_BEGIN: console.fonts"
+            "CHECK: fonts_found PASS"
+            "CHECK: fonts_list PASS"
+            "CHECK: fonts_box PASS"
+            "CHECK: fonts_dropped PASS"
+            "CHECK: fonts_drops PASS"
+            "CHECK: fonts_sized PASS"
+            "CHECK: fonts_set_inert PASS"
+            "CHECK: fonts_auto_keeps PASS"
+            "CHECK: fonts_keys_back PASS"
+            "CHECK: fonts_limits PASS"
+            "CHECK: fonts_stack_balance PASS"
+            "CHECK: view_ended PASS"
+            "CHECK: processes_released PASS"
+            "CHECK: objects_released PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
 
     # T7: keys typed into a console's window are its input: Q57CON's keys
     # make Q57CON's records, and, processed, Ctrl+C reaches the program as a
@@ -20578,8 +20673,8 @@ set_tests_properties(tools.font_table PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "font_table: PASS")
 
-# The console window's glyphs (ADR-171): Spleen's through code page 437, and
-# drawings of exactly the bytes Spleen lacks.
+# The console window's glyphs (ADR-171): Spleen's through code page 437 and
+# drawings of exactly the bytes Spleen lacks, in every cell of the font list.
 add_test(NAME tools.console_font
     COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_console_font.py"
             "${CMAKE_SOURCE_DIR}/tools" "${CMAKE_SOURCE_DIR}/programs"

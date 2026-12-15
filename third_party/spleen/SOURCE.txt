@@ -6,16 +6,26 @@ License:   BSD-2-Clause, see LICENSE in this directory
 
 Files, copied unmodified from the tag:
 
+sha256 40488184d075d0c752cdd239b441c5ece51e50b353156f2496c756c384ab01cb spleen-5x8.bdf
 sha256 fc0743d164690f99b7e2e1b9d503180e4c719a9831ae03fd8f6da18c857dee27 spleen-6x12.bdf
+sha256 4a3d97ee61a8c86a7525d8c723cb8a14081f395cd2feb4227ba5e3baf0629bae spleen-8x16.bdf
 sha256 f33fe8679d5b2abecc4f1313ce6c6bfa58262964de5f7bca146596a7318047af LICENSE
 
-The build converts spleen-6x12.bdf into C arrays with tools/font_table.py
-and refuses a file whose hash differs from the one above, twice: as the
-window system's own face, keeping only the glyphs Windows code page 1252
-reaches, a byte whose character the font lacks, including every control
+The build refuses a file whose hash differs from the one above.
+
+It converts spleen-6x12.bdf into C arrays with tools/font_table.py, twice:
+as the window system's own face, keeping only the glyphs Windows code page
+1252 reaches, a byte whose character the font lacks, including every control
 code, drawn as '?'; and as the stand-in for Windows' OEM face Terminal
-(kernel/gfx/fonts.txt), through code page 437. A third table, the console
-window's glyphs, is made with tools/console_font.py, through code page 437
-with the pictures IBM's PC showed for the control bytes; the 92 bytes whose
-characters the font lacks are drawn in programs/console/glyphs.txt, which is
-not part of Spleen. No glyph is altered.
+(kernel/gfx/fonts.txt), through code page 437. No glyph is altered.
+
+The console window's glyphs are made from all three sizes with
+tools/console_font.py, through code page 437 with the pictures IBM's PC
+showed for the control bytes: a table for each cell of the window's font
+list. The bytes whose characters a size lacks, or keeps blank, are drawn in
+programs/console/glyphs*.txt, which are not part of Spleen. A cell that is
+none of Spleen's shows a smaller size's glyphs placed in it, unaltered,
+with its lines, shades and blocks drawn by rule instead of Spleen's. The
+4x6 cell alone alters two: its letters are drawn in glyphs-4x6.txt, and its
+other bytes are the 5x8 size's, Spleen's heart and diamond among them, with
+a column and two rows merged away.

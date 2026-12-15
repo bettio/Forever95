@@ -300,6 +300,7 @@
 #define GUI_SHELL_EXECUTE_SUITE "gui.shell_execute"
 #define GUI_FOLDER_KEYS_SUITE "gui.folder_keys"
 #define CONSOLE_WINDOW_SUITE "console.window"
+#define CONSOLE_FONTS_SUITE "console.fonts"
 #define CONSOLE_GLYPHS_SUITE "console.glyphs"
 #define CONSOLE_GLYPHS_SCREENDUMP_SUITE "console.glyphs_screendump"
 #define CONSOLE_KEYS_SUITE "console.keys"
@@ -7022,6 +7023,28 @@ static void run_console_window_checks(const SuiteContext *context)
     check_view_ended();
 }
 
+/* A windowed program that chooses every item of its console window's font list (D2). */
+static void run_console_fonts_checks(const SuiteContext *context)
+{
+    static const AppCheck console_fonts_checks[] = {
+        {"fonts_found", APP_FONTS_FOUND},
+        {"fonts_list", APP_FONTS_LIST},
+        {"fonts_box", APP_FONTS_BOX},
+        {"fonts_dropped", APP_FONTS_DROPPED},
+        {"fonts_drops", APP_FONTS_DROPS},
+        {"fonts_sized", APP_FONTS_SIZED},
+        {"fonts_set_inert", APP_FONTS_SET_INERT},
+        {"fonts_auto_keeps", APP_FONTS_AUTO_KEEPS},
+        {"fonts_keys_back", APP_FONTS_KEYS_BACK},
+        {"fonts_limits", APP_FONTS_LIMITS},
+        {"fonts_stack_balance", APP_FONTS_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, console_fonts_checks,
+                                  sizeof(console_fonts_checks) / sizeof(console_fonts_checks[0]));
+    check_view_ended();
+}
+
 #endif
 
 static void run_privprofile_checks(const SuiteContext *context)
@@ -13431,6 +13454,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dos_close_aware_suite(context);
     } else if (strcmp(name, CONSOLE_WINDOW_SUITE) == 0) {
         run_console_window_checks(context);
+    } else if (strcmp(name, CONSOLE_FONTS_SUITE) == 0) {
+        run_console_fonts_checks(context);
     } else if (strcmp(name, CONSOLE_GLYPHS_SUITE) == 0) {
         run_console_glyphs_checks(context, false);
     } else if (strcmp(name, CONSOLE_GLYPHS_SCREENDUMP_SUITE) == 0) {

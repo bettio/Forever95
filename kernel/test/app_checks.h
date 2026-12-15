@@ -1022,6 +1022,19 @@
 #define APP_WINDOW_STACK_BALANCE 0x0080
 #define APP_WINDOW_TOOLBAR 0x0100
 
+/* console.fonts, one bit per check the console font program makes (D2). */
+#define APP_FONTS_FOUND 0x0001
+#define APP_FONTS_LIST 0x0002
+#define APP_FONTS_BOX 0x0004
+#define APP_FONTS_DROPPED 0x0008
+#define APP_FONTS_DROPS 0x0010
+#define APP_FONTS_SIZED 0x0020
+#define APP_FONTS_SET_INERT 0x0040
+#define APP_FONTS_AUTO_KEEPS 0x0080
+#define APP_FONTS_KEYS_BACK 0x0100
+#define APP_FONTS_LIMITS 0x0200
+#define APP_FONTS_STACK_BALANCE 0x0400
+
 /* console.keys and console.keys_ctrl, one bit per check the keys program makes (T7). */
 #define APP_KEYS_RECORDS 0x0001
 #define APP_KEYS_CTRL_EVENT 0x0002

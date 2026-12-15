@@ -10,19 +10,17 @@
 
 /*
  * The console's cells and cursor, drawn as Windows 95's console window drew
- * them (K01-K04): 6x12 cells in the VGA's sixteen colours, and the cursor a
- * bar on the cell's last lines, inverted. Each row of cells is one 4-bit
- * DIB, its pixels this program's own glyphs, so no face is added to GDI's.
- * The console is read again at each paint; once it can no longer be read,
- * the window keeps what it last showed.
+ * them (K01-K04): cells of the size its font list chose, in the VGA's
+ * sixteen colours, and the cursor a bar on the cell's last lines, inverted.
+ * Each row of cells is one 4-bit DIB, its pixels this program's own glyphs,
+ * so no face is added to GDI's. The console is read again at each paint;
+ * once it can no longer be read, the window keeps what it last showed.
  */
 
-#include "console_glyphs.h"
 #include "view.h"
 
-/* Four bits a pixel, so a cell's six pixels are three bytes. */
-#define ROW_STRIDE (VIEW_TEXT_WIDTH / 2)
-#define CELL_BYTES (VIEW_CELL_WIDTH / 2)
+/* Four bits a pixel: a line of 80 cells is whole 32-bit words whatever the cell's width. */
+#define LINE_BYTES_MAX (VIEW_COLUMNS * VIEW_CELL_WIDTH_MAX / 2)
 
 static CHAR_INFO cells[VIEW_ROWS * VIEW_COLUMNS];
 static int shown_columns;
@@ -30,15 +28,18 @@ static int shown_rows;
 static CONSOLE_SCREEN_BUFFER_INFO screen;
 static CONSOLE_CURSOR_INFO cursor;
 
-static BYTE row_bits[VIEW_CELL_HEIGHT * ROW_STRIDE];
+static BYTE row_bits[VIEW_CELL_HEIGHT_MAX * LINE_BYTES_MAX];
 
-/* One row of cells; colour n is attribute n's, at the VGA DAC's levels (K02). */
-static const struct
+/*
+ * One row of cells, its width and height the cell's when it is drawn;
+ * colour n is attribute n's, at the VGA DAC's levels (K02).
+ */
+static struct
 {
     BITMAPINFOHEADER header;
     RGBQUAD colors[16];
 } row_info = {
-    {sizeof(BITMAPINFOHEADER), VIEW_TEXT_WIDTH, VIEW_CELL_HEIGHT, 1, 4, BI_RGB, 0, 0, 0, 16, 16},
+    {sizeof(BITMAPINFOHEADER), 0, 0, 1, 4, BI_RGB, 0, 0, 0, 16, 16},
     {
         {0x00, 0x00, 0x00, 0},
         {0xA8, 0x00, 0x00, 0},
@@ -62,6 +63,7 @@ static const struct
 static BOOL focused;
 static BOOL caret_made;
 static BOOL caret_lit;
+static int caret_width;
 static int caret_height;
 
 /* The window's part of the screen buffer, its cursor and its cursor's look. */
@@ -103,18 +105,35 @@ static void read_console(void)
     CloseHandle(output);
 }
 
+/* One line of a glyph, its leftmost pixel in bit 15. */
+static UINT glyph_line(const ViewFace *face, BYTE glyph, int line)
+{
+    UINT row = (UINT) glyph * face->height + (UINT) line;
+
+    if (face->width > 8) {
+        return ((UINT) face->glyphs[2 * row] << 8) | face->glyphs[2 * row + 1];
+    }
+
+    return (UINT) face->glyphs[row] << 8;
+}
+
 /* Rows past the console's window, such as the 25th under 80x24, are blank (K01). */
 static void draw_row(HDC dc, int row, int text_top)
 {
+    const ViewFace *face = fonts_face();
+    int width = face->width;
+    int height = face->height;
+    int line_bytes = VIEW_COLUMNS * width / 2;
     int line;
 
-    for (line = 0; line < VIEW_CELL_HEIGHT; line++) {
+    for (line = 0; line < height; line++) {
         /* A DIB keeps its bottom line first. */
-        BYTE *out = &row_bits[(VIEW_CELL_HEIGHT - 1 - line) * ROW_STRIDE];
+        BYTE *out = &row_bits[(height - 1 - line) * line_bytes];
+        int pixel = 0;
         int column;
 
         for (column = 0; column < VIEW_COLUMNS; column++) {
-            BYTE glyph = 0;
+            UINT bits = 0;
             BYTE ink = 0;
             BYTE paper = 0;
             int x;
@@ -122,28 +141,34 @@ static void draw_row(HDC dc, int row, int text_top)
             if (row < shown_rows && column < shown_columns) {
                 const CHAR_INFO *cell = &cells[row * shown_columns + column];
 
-                glyph = console_glyphs[(BYTE) cell->Char.AsciiChar][line];
+                bits = glyph_line(face, (BYTE) cell->Char.AsciiChar, line);
                 ink = (BYTE) (cell->Attributes & 0x0F);
                 paper = (BYTE) ((cell->Attributes >> 4) & 0x0F);
             }
-            for (x = 0; x < CELL_BYTES; x++) {
-                BYTE left = (glyph & (0x80 >> (2 * x))) != 0 ? ink : paper;
-                BYTE right = (glyph & (0x40 >> (2 * x))) != 0 ? ink : paper;
+            for (x = 0; x < width; x++, pixel++) {
+                BYTE color = (bits & (0x8000U >> x)) != 0 ? ink : paper;
 
-                out[column * CELL_BYTES + x] = (BYTE) ((left << 4) | right);
+                if (pixel % 2 == 0) {
+                    out[pixel / 2] = (BYTE) (color << 4);
+                } else {
+                    out[pixel / 2] |= color;
+                }
             }
         }
     }
-    SetDIBitsToDevice(dc, VIEW_TEXT_LEFT, text_top + row * VIEW_CELL_HEIGHT, VIEW_TEXT_WIDTH,
-                      VIEW_CELL_HEIGHT, 0, 0, 0, VIEW_CELL_HEIGHT, row_bits,
+    row_info.header.biWidth = VIEW_COLUMNS * width;
+    row_info.header.biHeight = height;
+    SetDIBitsToDevice(dc, VIEW_TEXT_LEFT, text_top + row * height, (DWORD) (VIEW_COLUMNS * width),
+                      (DWORD) height, 0, 0, 0, (UINT) height, row_bits,
                       (const BITMAPINFO *) &row_info, DIB_RGB_COLORS);
 }
 
 void render_text(HDC dc, const RECT *area)
 {
+    int height = fonts_face()->height;
     int text_top = view_edge_top() + VIEW_EDGE;
-    int first = (area->top - text_top) / VIEW_CELL_HEIGHT;
-    int last = (area->bottom - 1 - text_top) / VIEW_CELL_HEIGHT;
+    int first = (area->top - text_top) / height;
+    int last = (area->bottom - 1 - text_top) / height;
     int row;
 
     read_console();
@@ -158,20 +183,22 @@ void render_text(HDC dc, const RECT *area)
     }
 }
 
-/* A percentage of the cell's height, a line at least (Q57CON's 12 is one line, K02). */
+/* A percentage of the cell's height, a line at least (Q57CON's 12 is one line of twelve, K02). */
 static int cursor_height(void)
 {
-    int height = (int) (cursor.dwSize * VIEW_CELL_HEIGHT / 100);
+    int cell = fonts_face()->height;
+    int height = (int) (cursor.dwSize * (DWORD) cell / 100);
 
     if (height < 1) {
         return 1;
     }
 
-    return height > VIEW_CELL_HEIGHT ? VIEW_CELL_HEIGHT : height;
+    return height > cell ? cell : height;
 }
 
 void render_cursor(HWND window)
 {
+    const ViewFace *face = fonts_face();
     int column = screen.dwCursorPosition.X - screen.srWindow.Left;
     int row = screen.dwCursorPosition.Y - screen.srWindow.Top;
     BOOL lit = cursor.bVisible && column >= 0 && column < shown_columns && row >= 0 &&
@@ -182,19 +209,21 @@ void render_cursor(HWND window)
     if (!focused) {
         return;
     }
-    if (caret_made && height != caret_height) {
+    /* The caret is a cell wide, so another cell makes another caret. */
+    if (caret_made && (height != caret_height || face->width != caret_width)) {
         DestroyCaret();
         caret_made = FALSE;
     }
     if (!caret_made) {
-        CreateCaret(window, 0, VIEW_CELL_WIDTH, height);
+        CreateCaret(window, 0, face->width, height);
         caret_made = TRUE;
         caret_lit = FALSE;
+        caret_width = face->width;
         caret_height = height;
     }
     if (lit) {
-        SetCaretPos(VIEW_TEXT_LEFT + column * VIEW_CELL_WIDTH,
-                    text_top + row * VIEW_CELL_HEIGHT + VIEW_CELL_HEIGHT - height);
+        SetCaretPos(VIEW_TEXT_LEFT + column * face->width,
+                    text_top + row * face->height + face->height - height);
     }
     if (lit && !caret_lit) {
         ShowCaret(window);

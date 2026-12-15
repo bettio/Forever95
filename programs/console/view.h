@@ -13,8 +13,8 @@
 
 /*
  * The console's window, as Windows 95 drew it (Q57CON, K01): a window of
- * class tty whose text is 80 columns by 25 rows of 6x12 cells, inside a
- * sunken edge 2 pixels wide.
+ * class tty whose text is 80 columns by 25 rows of cells, inside a sunken
+ * edge 2 pixels wide. The cell is one of its font list's (fonts.c).
  */
 
 #include "win32.h"
@@ -23,20 +23,99 @@
 
 #define VIEW_COLUMNS 80
 #define VIEW_ROWS 25
-#define VIEW_CELL_WIDTH 6
-#define VIEW_CELL_HEIGHT 12
 #define VIEW_EDGE 2
 
-#define VIEW_TEXT_WIDTH (VIEW_COLUMNS * VIEW_CELL_WIDTH)
-#define VIEW_TEXT_HEIGHT (VIEW_ROWS * VIEW_CELL_HEIGHT)
+/* The font list's largest cell, which sizes what holds a row of cells. */
+#define VIEW_CELL_WIDTH_MAX 12
+#define VIEW_CELL_HEIGHT_MAX 22
 
 /* The toolbar's band, across the top of the client while it shows (K01). */
 #define VIEW_BAND_HEIGHT 28
 
-/* The client the text and its edge take, under the band, and where the text starts. */
-#define VIEW_CLIENT_WIDTH (VIEW_TEXT_WIDTH + 2 * VIEW_EDGE)
-#define VIEW_CLIENT_HEIGHT (VIEW_BAND_HEIGHT + VIEW_TEXT_HEIGHT + 2 * VIEW_EDGE)
+/* Where the text starts, inside its edge. */
 #define VIEW_TEXT_LEFT VIEW_EDGE
+
+/* One cell of the font list, and the glyphs drawn in it. */
+typedef struct
+{
+    BYTE width;
+    BYTE height;
+    /* Windows 95 draws the cell in a TrueType face, and its list marks it. */
+    BOOL truetype;
+    /* The list item's data, Windows 95's. */
+    DWORD data;
+    /*
+     * Code page 437: a byte's rows top first, a row one byte for a cell up
+     * to eight pixels wide and two for a wider one, the leftmost pixel in
+     * the first byte's bit 7.
+     */
+    const BYTE *glyphs;
+} ViewFace;
+
+/* The font list's first item, which is no cell. */
+#define FONTS_AUTO 0
+
+/* An item's text with its terminator, at most. */
+#define FONTS_TEXT_SIZE 16
+
+/**
+ * @brief How many items the font list holds, Auto among them
+ */
+int fonts_count(void);
+
+/**
+ * @brief An item's cell: none for Auto, or for an item the list lacks
+ */
+const ViewFace *fonts_item(int item);
+
+/**
+ * @brief An item's data, Windows 95's
+ */
+DWORD fonts_item_data(int item);
+
+/**
+ * @brief An item's text, as Windows 95's list holds it, into FONTS_TEXT_SIZE bytes
+ */
+void fonts_item_text(int item, char *text);
+
+/**
+ * @brief The cell the text is drawn in now
+ */
+const ViewFace *fonts_face(void);
+
+/**
+ * @brief The item of the list that was last chosen: Auto at the start
+ */
+int fonts_chosen(void);
+
+/**
+ * @brief Take an item of the list as the user's choice
+ *
+ * @return Whether the choice is a cell, which the window is then made to fit
+ */
+BOOL fonts_choose(int item);
+
+/**
+ * @brief The text's width in pixels, in the cell it is drawn in now
+ */
+int view_text_width(void);
+
+/**
+ * @brief The text's height in pixels, in the cell it is drawn in now
+ */
+int view_text_height(void);
+
+/**
+ * @brief The window's size for its text: the text with its edge, the band
+ *        and the frame, cut to the largest window the work area leaves
+ */
+SIZE view_window_size(void);
+
+/**
+ * @brief Make the window the size of its text again, and move it left and
+ *        up when it would pass the work area
+ */
+void view_fit(HWND window);
 
 /**
  * @brief How far down the client the text's edge starts: under the band while it shows
@@ -75,6 +154,27 @@ void render_focus(HWND window, BOOL focused);
  * @brief Make the toolbar's band and its font list for the window
  */
 void toolbar_create(HWND window, HINSTANCE instance);
+
+/**
+ * @brief Answer how high the font list's field and rows are
+ *
+ * @return Whether the question was the font list's
+ */
+BOOL toolbar_measure_item(MEASUREITEMSTRUCT *item);
+
+/**
+ * @brief Draw one item of the font list, in its field or in a row
+ *
+ * @return Whether the item was the font list's
+ */
+BOOL toolbar_draw_item(const DRAWITEMSTRUCT *item);
+
+/**
+ * @brief A notice from the band's font list
+ *
+ * @return Whether it chose another cell for the text
+ */
+BOOL toolbar_command(HWND window, WPARAM wparam);
 
 /**
  * @brief Draw the band's part of @p area

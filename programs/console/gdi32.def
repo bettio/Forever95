@@ -2,3 +2,7 @@ LIBRARY GDI32.dll
 EXPORTS
 SetDIBitsToDevice@48
 GetStockObject@4
+SetBkMode@8
+SetTextColor@8
+TextOutA@20
+GetTextExtentPoint32A@16
