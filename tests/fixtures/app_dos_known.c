@@ -78,8 +78,10 @@ typedef struct
  * whose other file is beside it, and the same name without that file, which
  * nothing knows then; parameters for a start that gives none, and a start's
  * own instead; a name in small letters; an entry with no title; a program
- * nothing knows, in capitals and in small letters; and a known one in this
- * program's console, which keeps none of its settings.
+ * nothing knows, in capitals and in small letters; one in the root that runs
+ * in its own directory, the root; one whose parameters Windows 95 asks for
+ * in a box, which gets none (STAND-IN: the box is not built); and a known
+ * one in this program's console, which keeps none of its settings.
  */
 static Start starts[] = {
     {"C:\\APPS\\A1\\TITLED.EXE", CREATE_NEW_CONSOLE},
@@ -92,6 +94,8 @@ static Start starts[] = {
     {"C:\\APPS\\A1\\BARE.EXE", CREATE_NEW_CONSOLE},
     {"C:\\APPS\\A1\\KNOWN.EXE", CREATE_NEW_CONSOLE},
     {"c:\\apps\\a1\\known.exe", CREATE_NEW_CONSOLE},
+    {"C:\\ROOTED.EXE", CREATE_NEW_CONSOLE},
+    {"C:\\APPS\\A1\\ASKS.EXE", CREATE_NEW_CONSOLE},
     {"C:\\APPS\\A1\\TAILED.EXE", 0},
 };
 

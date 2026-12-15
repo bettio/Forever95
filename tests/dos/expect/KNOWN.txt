@@ -49,6 +49,16 @@
 =KNOWN:title_vm|ax=0001|text=known
 =KNOWN:END|verdict=0
 =KNOWN:tail|len=0|a=
+=KNOWN:cwd|drive=2|cf=0|dir=
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=Runs At The Root
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=0|a=
+=KNOWN:cwd|drive=2|cf=0|dir=APPS
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=Asks For Its Tail
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=0|a=
 =KNOWN:cwd|drive=2|cf=0|dir=APPS
 =KNOWN:title_app|ax=0001|text=TAILED
 =KNOWN:title_vm|ax=0001|text=

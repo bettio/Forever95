@@ -40,6 +40,7 @@ typedef struct
 } INPUT_RECORD;
 
 __declspec(dllimport) int __stdcall AllocConsole(void);
+__declspec(dllimport) int __stdcall FreeConsole(void);
 __declspec(dllimport) void *__stdcall CreateFileA(const char *lpFileName,
                                                   unsigned long dwDesiredAccess,
                                                   unsigned long dwShareMode,
@@ -127,6 +128,10 @@ void mainCRTStartup(void)
         private_call(SYSCALL_CONSOLE_HOST, (unsigned long) input, 3) == 1 &&
         private_call(SYSCALL_CONSOLE_HOST, (unsigned long) input, 0) == 1) {
         checks |= APP_CONSOLE_RAW_HOST_WORD;
+    }
+    /* Having left the console, this program still holds its handle, but leaves it no word. */
+    if (FreeConsole() && private_call(SYSCALL_CONSOLE_HOST, (unsigned long) input, 3) == 0) {
+        checks |= APP_CONSOLE_RAW_HOST_LEFT;
     }
 
     ExitProcess(APP_CHECKS_STATUS(checks));

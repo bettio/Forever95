@@ -276,7 +276,10 @@ void settings_read(const char *path, DosSettings *settings_out)
         lstrcpynA(settings_out->directory, directory, sizeof(settings_out->directory));
     }
     settings_out->close_on_exit = apps_inf_enables(&entry, CLOSE_ON_EXIT);
-    /* Params' "?" has Windows 95 ask for them in a box (D2, R1), which is not built: none then. */
+    /*
+     * Params' "?" has Windows 95 ask for them in a box (D2, R1). STAND-IN: the
+     * box is not built, and the program gets none.
+     */
     if (entry.has_params && !(entry.params[0] == '?' && entry.params[1] == '\0')) {
         settings_out->has_params = TRUE;
         lstrcpynA(settings_out->params, entry.params, sizeof(settings_out->params));

@@ -7,10 +7,12 @@
 /*
  * ENDINGS: what a DOS program leaves on its screen when it ends, by which
  * Windows 95 keeps a finished program's window or closes it. It does what
- * D2DRAW did on Windows 95, step for step (D2, W4). /M:x picks the ending:
+ * D2DRAW did on Windows 95, step for step (D2, W4), and the last cell's twin,
+ * which D2DRAW did not draw. /M:x picks the ending:
  *   k  two lines through 09h, left there        v  the same through 0Eh
  *   e  a line to handle 2                       l  one character in the last cell
  *   x  nothing written, the cursor moved        n  nothing at all
+ *   f  one character in the first cell
  * and, each after the two lines through 09h:
  *   m  mode 3 set again                         s  06h's clear
  *   b  blanks in attribute 07h poked, the cursor at 24,0
@@ -96,6 +98,9 @@ int dos_main(void)
         break;
     case 'l':
         dos_pokew(0xB800, LAST_CELL, 0x0741);
+        break;
+    case 'f':
+        dos_pokew(0xB800, 0, 0x0741);
         break;
     default:
         say(0x09, lines);

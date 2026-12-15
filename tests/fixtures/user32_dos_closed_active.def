@@ -13,3 +13,5 @@ GetForegroundWindow@0
 GetActiveWindow@0
 RegisterWindowMessageA@4
 keybd_event@16
+SetCapture@4
+ReleaseCapture@0

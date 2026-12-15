@@ -308,6 +308,9 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
          * the application's, "D1TITLE - D1 TITLE SET". In a window made for
          * another, which a program given handles runs in, the name stands
          * before the application's title (PROVISIONAL: not measured there).
+         * An application's title emptied again leaves the virtual machine's
+         * alone, as at the start, when D2's programs read it empty
+         * (PROVISIONAL: not measured once set).
          */
         case MultiplexTitled:
             if (own_console) {

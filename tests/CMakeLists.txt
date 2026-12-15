@@ -17717,6 +17717,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: fonts_stack_balance PASS"
             "CHECK: fonts_auto_follows PASS"
             "CHECK: fonts_chosen_stays PASS"
+            "CHECK: fonts_largest_stays PASS"
             "CHECK: view_ended PASS"
             "CHECK: processes_released PASS"
             "CHECK: objects_released PASS"
@@ -23519,7 +23520,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             OUT_VARIABLE FOREVER95_APP_DOS_KNOWN_FIXTURE)
         set(dos_known_inf "${CMAKE_CURRENT_SOURCE_DIR}/disks/dos_known.inf")
         file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_known.txt"
-            CONTENT "dir WINDOWS\ndir WINDOWS\\INF\nfile WINDOWS\\INF\\APPS.INF ${dos_known_inf}\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\ndir APPS\ndir APPS\\A1\nfile APPS\\A1\\TITLED.EXE ${dos_known_program}\nfile APPS\\A1\\PLACED.EXE ${dos_known_program}\nfile APPS\\A1\\NEEDS.EXE ${dos_known_program}\nfile APPS\\A1\\OTHER.DAT ${dos_known_inf}\nfile APPS\\A1\\TAILED.EXE ${dos_known_program}\nfile APPS\\A1\\BARE.EXE ${dos_known_program}\nfile APPS\\A1\\KNOWN.EXE ${dos_known_program}\nfile APPS\\A1\\ENDINGS.EXE ${dos_endings_program}\nfile APPS\\A1\\CLOSES.EXE ${dos_endings_program}\ndir APPS\\A2\nfile APPS\\A2\\NEEDS.EXE ${dos_known_program}\n"
+            CONTENT "dir WINDOWS\ndir WINDOWS\\INF\nfile WINDOWS\\INF\\APPS.INF ${dos_known_inf}\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\nfile ROOTED.EXE ${dos_known_program}\ndir APPS\ndir APPS\\A1\nfile APPS\\A1\\TITLED.EXE ${dos_known_program}\nfile APPS\\A1\\PLACED.EXE ${dos_known_program}\nfile APPS\\A1\\NEEDS.EXE ${dos_known_program}\nfile APPS\\A1\\OTHER.DAT ${dos_known_inf}\nfile APPS\\A1\\TAILED.EXE ${dos_known_program}\nfile APPS\\A1\\BARE.EXE ${dos_known_program}\nfile APPS\\A1\\KNOWN.EXE ${dos_known_program}\nfile APPS\\A1\\ASKS.EXE ${dos_known_program}\nfile APPS\\A1\\ENDINGS.EXE ${dos_endings_program}\nfile APPS\\A1\\CLOSES.EXE ${dos_endings_program}\ndir APPS\\A2\nfile APPS\\A2\\NEEDS.EXE ${dos_known_program}\n"
             @ONLY)
         forever95_build_disk(
             NAME dos_known
@@ -23943,6 +23944,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             "CHECK: console_raw_apart PASS"
             "CHECK: console_raw_given_back PASS"
             "CHECK: console_host_word PASS"
+            "CHECK: console_host_left PASS"
             "TEST_RESULT: PASS"
         REJECT
             "APP: fault"
@@ -24237,7 +24239,8 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             # knows carries the title APPS.INF gives it, while the program
             # runs and "Finished - " before it after; the same name without
             # its other file is titled by its name. A title the program sets
-            # follows the window's own, as D1TITLE's did on Windows 95.
+            # follows the window's own, as D1TITLE's did on Windows 95, and
+            # goes again when the program empties it (PROVISIONAL).
             forever95_build_pe_fixture(
                 NAME app_dos_known_window
                 SOURCE app_dos_known_window.c
@@ -24262,6 +24265,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "CHECK: dos_known_alone PASS"
                     "CHECK: dos_known_retitled PASS"
                     "CHECK: dos_known_name_retitled PASS"
+                    "CHECK: dos_known_emptied PASS"
                     "CHECK: dos_known_stack_balance PASS"
                     "CHECK: view_ended PASS"
                     "CHECK: volumes_released PASS"
@@ -24387,8 +24391,10 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             # program's window is closed. The window is its viewer's own to
             # close once the console has gone, so the window active before
             # it, the test program's, is the foreground again and takes the
-            # next key; the message the viewer is told with closes nothing
-            # while the console lives.
+            # next key, and so it is when the test program holds the capture;
+            # the message the viewer is told with closes nothing while the
+            # console lives. A console window stays while a program still
+            # uses the console its owner left.
             forever95_build_pe_fixture(
                 NAME app_dos_closed_active
                 SOURCE app_dos_closed_active.c
@@ -24412,6 +24418,8 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "CHECK: dos_closed_gone PASS"
                     "CHECK: dos_closed_active PASS"
                     "CHECK: dos_closed_keys PASS"
+                    "CHECK: dos_closed_captured PASS"
+                    "CHECK: dos_closed_shared PASS"
                     "CHECK: view_ended PASS"
                     "CHECK: volumes_released PASS"
                     "TEST_RESULT: PASS"
@@ -24478,8 +24486,9 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             # A screen whose every cell is a blank in attribute 07h closes it
             # at once, wherever the cursor is, cleared or never written;
             # anything else keeps it "Finished" until it is closed: text, one
-            # character, blanks in another attribute, NULs. A program whose
-            # APPS.INF entry enables the close leaves none whatever it left.
+            # character in the last cell or the first, blanks in another
+            # attribute, NULs. A program whose APPS.INF entry enables the
+            # close leaves none whatever it left.
             forever95_build_pe_fixture(
                 NAME app_dos_endings_window
                 SOURCE app_dos_endings_window.c
@@ -24503,7 +24512,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "CHECK: dos_endings_teletype PASS"
                     "CHECK: dos_endings_handle_2 PASS"
                     "CHECK: dos_endings_blue PASS"
-                    "CHECK: dos_endings_last_cell PASS"
+                    "CHECK: dos_endings_one_cell PASS"
                     "CHECK: dos_endings_nuls PASS"
                     "CHECK: dos_endings_mode_set PASS"
                     "CHECK: dos_endings_scrolled PASS"

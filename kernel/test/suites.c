@@ -4542,6 +4542,7 @@ static void run_console_raw_suite(const SuiteContext *context)
         {"console_raw_apart", APP_CONSOLE_RAW_APART},
         {"console_raw_given_back", APP_CONSOLE_RAW_GIVEN_BACK},
         {"console_host_word", APP_CONSOLE_RAW_HOST_WORD},
+        {"console_host_left", APP_CONSOLE_RAW_HOST_LEFT},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
@@ -7053,6 +7054,7 @@ static void run_dos_known_window_suite(const SuiteContext *context)
         {"dos_known_alone", APP_DOS_KNOWN_WINDOW_ALONE},
         {"dos_known_retitled", APP_DOS_KNOWN_WINDOW_RETITLED},
         {"dos_known_name_retitled", APP_DOS_KNOWN_WINDOW_NAME_RETITLED},
+        {"dos_known_emptied", APP_DOS_KNOWN_WINDOW_EMPTIED},
         {"dos_known_stack_balance", APP_DOS_KNOWN_WINDOW_STACK_BALANCE},
     };
 
@@ -7068,7 +7070,7 @@ static void run_dos_endings_window_suite(const SuiteContext *context)
         {"dos_endings_teletype", APP_DOS_ENDINGS_WINDOW_TELETYPE},
         {"dos_endings_handle_2", APP_DOS_ENDINGS_WINDOW_HANDLE_2},
         {"dos_endings_blue", APP_DOS_ENDINGS_WINDOW_BLUE},
-        {"dos_endings_last_cell", APP_DOS_ENDINGS_WINDOW_LAST_CELL},
+        {"dos_endings_one_cell", APP_DOS_ENDINGS_WINDOW_ONE_CELL},
         {"dos_endings_nuls", APP_DOS_ENDINGS_WINDOW_NULS},
         {"dos_endings_mode_set", APP_DOS_ENDINGS_WINDOW_MODE_SET},
         {"dos_endings_scrolled", APP_DOS_ENDINGS_WINDOW_SCROLLED},
@@ -7164,9 +7166,13 @@ static void run_dos_pif_window_suite(const SuiteContext *context)
 static void run_dos_closed_active_suite(const SuiteContext *context)
 {
     static const AppCheck checks[] = {
-        {"dos_closed_front", APP_DOS_CLOSED_FRONT}, {"dos_closed_spoof", APP_DOS_CLOSED_SPOOF},
-        {"dos_closed_gone", APP_DOS_CLOSED_GONE},   {"dos_closed_active", APP_DOS_CLOSED_ACTIVE},
+        {"dos_closed_front", APP_DOS_CLOSED_FRONT},
+        {"dos_closed_spoof", APP_DOS_CLOSED_SPOOF},
+        {"dos_closed_gone", APP_DOS_CLOSED_GONE},
+        {"dos_closed_active", APP_DOS_CLOSED_ACTIVE},
         {"dos_closed_keys", APP_DOS_CLOSED_KEYS},
+        {"dos_closed_captured", APP_DOS_CLOSED_CAPTURED},
+        {"dos_closed_shared", APP_DOS_CLOSED_SHARED},
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
@@ -7238,6 +7244,7 @@ static void run_console_fonts_checks(const SuiteContext *context)
         {"fonts_stack_balance", APP_FONTS_STACK_BALANCE},
         {"fonts_auto_follows", APP_FONTS_AUTO_FOLLOWS},
         {"fonts_chosen_stays", APP_FONTS_CHOSEN_STAYS},
+        {"fonts_largest_stays", APP_FONTS_LARGEST_STAYS},
     };
 
     run_self_checking_application(context, console_fonts_checks,

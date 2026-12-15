@@ -438,6 +438,22 @@ static int chosen_stays(void *window, void *list)
     return ok && rect_is(window, smaller.left, smaller.top, smaller.right, smaller.bottom);
 }
 
+/* A size another program asks for, larger than the screen both ways. */
+#define LARGER_WIDTH 800
+#define LARGER_HEIGHT 600
+
+/*
+ * The largest cell's window, which its choice cut to the most a window may
+ * be (the work area and what a window may pass it by), comes back to that
+ * when another program makes it larger still (ADR-318).
+ */
+static int largest_stays(void *window)
+{
+    CALL(SetWindowPos(window, 0, 0, 0, LARGER_WIDTH, LARGER_HEIGHT, SWP_NOMOVE | SWP_NOZORDER));
+
+    return console_pick_comes_to(window, &chosen[ITEM_COUNT - 1]);
+}
+
 void mainCRTStartup(void)
 {
     RECT work = {0, 0, WORK_WIDTH, WORK_HEIGHT};
@@ -483,6 +499,9 @@ void mainCRTStartup(void)
         }
         if (set_is_inert(window, list, &chosen[ITEM_COUNT - 1])) {
             checks |= APP_FONTS_SET_INERT;
+        }
+        if (largest_stays(window)) {
+            checks |= APP_FONTS_LARGEST_STAYS;
         }
         /* D2's FQ: Auto chosen again in the largest window keeps it. */
         if (console_pick_item(window, list, ITEM_AUTO) &&

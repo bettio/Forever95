@@ -11,7 +11,8 @@
  * titles INT 2Fh 168Eh gives back, the application's and the virtual
  * machine's. /T:text sets the application's title first, as D1TITLE did;
  * /W:n waits n BIOS ticks before the end, so that its window can be read
- * while it runs.
+ * while it runs; /E:n then empties the application's title again and waits
+ * n ticks more.
  */
 #include "kit.h"
 
@@ -19,6 +20,31 @@ const char dos_name[] = "KNOWN";
 
 static char text[80];
 static char given[80];
+
+/* The BIOS ticks option @p letter gives, 0 without it. */
+static WORD ticks(char letter)
+{
+    const char *option = dos_option(letter);
+    WORD count = 0;
+    int i;
+
+    for (i = 0; option != 0 && option[i] >= '0' && option[i] <= '9'; i++) {
+        count = (WORD) (count * 10 + (WORD) (option[i] - '0'));
+    }
+
+    return count;
+}
+
+/* The application's title becomes the one in given[]. */
+static void set_title(void)
+{
+    DosRegs regs;
+
+    dos_regs(&regs, 0x168E);
+    regs.dx = 0x0000;
+    regs.di = (WORD) given;
+    dos_int(0x2F, &regs);
+}
 
 static void show_title(const char *tag, WORD which)
 {
@@ -41,25 +67,19 @@ int dos_main(void)
 {
     const char *option;
     DosRegs regs;
-    WORD wait = 0;
+    WORD wait = ticks('W');
+    WORD emptied = ticks('E');
     WORD count;
     WORD psp;
     int i;
 
-    option = dos_option('W');
-    for (i = 0; option != 0 && option[i] >= '0' && option[i] <= '9'; i++) {
-        wait = (WORD) (wait * 10 + (WORD) (option[i] - '0'));
-    }
     option = dos_option('T');
     if (option != 0) {
         for (i = 0; option[i] != '\0' && i < (int) sizeof(given) - 1; i++) {
             given[i] = option[i];
         }
         given[i] = '\0';
-        dos_regs(&regs, 0x168E);
-        regs.dx = 0x0000;
-        regs.di = (WORD) given;
-        dos_int(0x2F, &regs);
+        set_title();
     }
 
     dos_regs(&regs, 0x6200);
@@ -88,6 +108,11 @@ int dos_main(void)
     show_title("title_vm", 0x0003);
     if (wait != 0) {
         (void) dos_key(wait);
+    }
+    if (emptied != 0) {
+        given[0] = '\0';
+        set_title();
+        (void) dos_key(emptied);
     }
     dos_end(0);
 

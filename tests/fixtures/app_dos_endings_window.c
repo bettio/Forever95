@@ -9,11 +9,12 @@
  *
  * A DOS program's window when the program ends (D2DRAW on Windows 95; D2,
  * W4; ADR-320). With no console, as a windowed program has none, this program
- * starts C:\APPS\A1\ENDINGS.EXE once for each of its fifteen endings. A
+ * starts C:\APPS\A1\ENDINGS.EXE once for each of its sixteen endings. A
  * screen left with every cell a blank in attribute 07h closes the window at
  * once, wherever the cursor is, whether the program cleared it or never
  * wrote; anything else keeps it, titled "Finished - ENDINGS", until it is
- * closed: text, one character, blanks in another attribute, NULs. Either
+ * closed: text, one character in the last cell or the first, blanks in
+ * another attribute, NULs. Either
  * way the program's code reaches its starter. The same program under a name
  * whose APPS.INF entry enables the close leaves no window whatever it left
  * on the screen. It reports in its exit status (ADR-029).
@@ -92,16 +93,19 @@ typedef struct
     unsigned long check;
 } Ending;
 
-/* D2's table, in its order. */
+/*
+ * D2's table, in its order, then the first cell, which D2 did not draw: it
+ * shares the last cell's check, which needs both.
+ */
 static const Ending endings[] = {
     {'k', 1, APP_DOS_ENDINGS_WINDOW_LINES},     {'v', 1, APP_DOS_ENDINGS_WINDOW_TELETYPE},
     {'e', 1, APP_DOS_ENDINGS_WINDOW_HANDLE_2},  {'a', 1, APP_DOS_ENDINGS_WINDOW_BLUE},
-    {'l', 1, APP_DOS_ENDINGS_WINDOW_LAST_CELL}, {'z', 1, APP_DOS_ENDINGS_WINDOW_NULS},
+    {'l', 1, APP_DOS_ENDINGS_WINDOW_ONE_CELL},  {'z', 1, APP_DOS_ENDINGS_WINDOW_NULS},
     {'m', 0, APP_DOS_ENDINGS_WINDOW_MODE_SET},  {'s', 0, APP_DOS_ENDINGS_WINDOW_SCROLLED},
     {'b', 0, APP_DOS_ENDINGS_WINDOW_BLANKED_LOW}, {'h', 0, APP_DOS_ENDINGS_WINDOW_BLANKED},
     {'x', 0, APP_DOS_ENDINGS_WINDOW_CURSOR},    {'n', 0, APP_DOS_ENDINGS_WINDOW_NOTHING},
     {'g', 1, APP_DOS_ENDINGS_WINDOW_BRIGHT},    {'j', 1, APP_DOS_ENDINGS_WINDOW_BLACK},
-    {'q', 1, APP_DOS_ENDINGS_WINDOW_REVERSE},
+    {'q', 1, APP_DOS_ENDINGS_WINDOW_REVERSE},   {'f', 1, APP_DOS_ENDINGS_WINDOW_ONE_CELL},
 };
 
 static char ending_line[] = "C:\\APPS\\A1\\ENDINGS.EXE /M:? /X:?? /O:C:\\APPS\\E.TXT";
@@ -176,17 +180,20 @@ void mainCRTStartup(void)
 {
     unsigned long count = sizeof(endings) / sizeof(endings[0]);
     unsigned long checks = 0;
+    unsigned long failed = 0;
 
     FreeConsole();
     for (unsigned long i = 0; i < count; i++) {
         fill_in(ending_line, endings[i].mode, FIRST_CODE + i);
         if (ends(ending_line, "Finished - ENDINGS", endings[i].stays, FIRST_CODE + i)) {
             checks |= endings[i].check;
+        } else {
+            failed |= endings[i].check;
         }
     }
     fill_in(asked_line, 'k', FIRST_CODE + count);
     if (ends(asked_line, "Finished - Closes When It Ends", 0, FIRST_CODE + count)) {
         checks |= APP_DOS_ENDINGS_WINDOW_ASKED;
     }
-    ExitProcess(APP_CHECKS_STATUS(checks));
+    ExitProcess(APP_CHECKS_STATUS(checks & ~failed));
 }

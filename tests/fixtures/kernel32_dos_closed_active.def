@@ -7,4 +7,8 @@ WaitForSingleObject@8
 GetExitCodeProcess@8
 CloseHandle@4
 Sleep@4
+GetCommandLineA@0
+SetConsoleTitleA@4
+CreateEventA@16
+SetEvent@4
 ExitProcess@4

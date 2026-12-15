@@ -68,6 +68,8 @@ __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
 __declspec(dllimport) int __stdcall GetExitCodeProcess(void *hProcess, unsigned long *lpExitCode);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) int __stdcall SetCurrentDirectoryA(const char *lpPathName);
+__declspec(dllimport) int __stdcall SetEnvironmentVariableA(const char *lpName,
+                                                            const char *lpValue);
 __declspec(dllimport) int __stdcall DeleteFileA(const char *lpFileName);
 
 #define CREATE_NEW_CONSOLE 0x00000010UL
@@ -86,7 +88,7 @@ typedef struct
 /*
  * ORDERED's places in Windows 95's order: the current directory, beside the
  * program, the Windows directory's PIF, the Windows directory, and the
- * PATH's one directory, the root.
+ * PATH's second directory, the root, after one that holds none.
  */
 static Start starts[] = {
     {"C:\\APPS\\P1\\ORDERED.EXE", CREATE_NEW_CONSOLE, "C:\\APPS\\CWD\\ORDERED.PIF"},
@@ -134,6 +136,8 @@ void mainCRTStartup(void)
     unsigned long checks = 0;
     int right = SetCurrentDirectoryA("C:\\APPS\\CWD") != 0;
     int deleted = 1;
+
+    right = SetEnvironmentVariableA("PATH", "C:\\APPS\\P2;C:\\") && right;
 
     for (unsigned long i = 0; i < sizeof(starts) / sizeof(starts[0]); i++) {
         right = ran(&starts[i]) && right;

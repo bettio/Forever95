@@ -11,6 +11,8 @@ NEEDS.EXE=%NEEDS%,,0,1,NEEDS.EXE,OTHER.DAT
 TAILED.EXE=%TAILED%,,0,1,TAILED.EXE
 BARE.EXE=%BARE%,,0,1,BARE.EXE
 CLOSES.EXE=%CLOSES%,,0,1,CLOSES.EXE
+ROOTED.EXE=%ROOTED%,,0,,ROOTED.EXE
+ASKS.EXE=%ASKS%,,0,1,ASKS.EXE
 
 [TITLED.EXE]
 LowMem=330
@@ -30,6 +32,11 @@ Params="/b"
 [CLOSES.EXE]
 Enable=cwe
 
+[ROOTED.EXE]
+
+[ASKS.EXE]
+Params="?"
+
 [Strings]
 TITLED="A Known Program"
 PLACED="Runs Where It Is"
@@ -37,3 +44,5 @@ NEEDS="Needs Its Other File"
 TAILED="Has Its Own Tail"
 BARE=""
 CLOSES="Closes When It Ends"
+ROOTED="Runs At The Root"
+ASKS="Asks For Its Tail"

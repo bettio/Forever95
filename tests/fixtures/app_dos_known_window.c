@@ -16,7 +16,10 @@
  * any program is. A program that sets the application's title has it after
  * the window's own, " - " between them, as D1TITLE's window was titled
  * "D1TITLE - D1 TITLE SET", and having drawn nothing its window goes when it
- * ends. It reports in its exit status (ADR-029).
+ * ends; one that empties its title again leaves the window's own alone, as
+ * a program's window is titled at its start, when its title is empty
+ * (PROVISIONAL: Windows 95 was not measured emptying it again). It reports
+ * in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -80,8 +83,8 @@ __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg,
 #define WAIT_OBJECT_0 0UL
 /*
  * A window is looked for every 20 ms for 20 s: each program waits 55 BIOS
- * ticks, three seconds, before it ends, so its running title is there to
- * be read many times over.
+ * ticks, three seconds, with each title it gives its window, so every title
+ * is there to be read many times over.
  */
 #define TRIES 1000UL
 #define STEP 20UL
@@ -124,12 +127,13 @@ static int gone(void *window)
 }
 
 /*
- * @p line's window is titled @p running while the program runs. With
- * @p finished, the same window carries that title once the program has
- * ended, its process alive until the window is closed; without, the program
- * drew nothing and the window goes with it. Either way it ends with 0.
+ * @p line's window is titled @p running while the program runs, then
+ * @p then if given. With @p finished, the same window carries that title
+ * once the program has ended, its process alive until the window is closed;
+ * without, the program drew nothing and the window goes with it. Either way
+ * it ends with 0.
  */
-static int shows(char *line, const char *running, const char *finished)
+static int shows(char *line, const char *running, const char *then, const char *finished)
 {
     STARTUPINFOA startup;
     PROCESS_INFORMATION process;
@@ -145,6 +149,9 @@ static int shows(char *line, const char *running, const char *finished)
     }
     window = titled(running);
     right = window != 0;
+    if (right && then != 0) {
+        right = titled(then) == window;
+    }
     if (right && finished != 0) {
         int ok;
 
@@ -167,6 +174,7 @@ static char known[] = "C:\\APPS\\A1\\TITLED.EXE /W:55";
 static char alone[] = "C:\\APPS\\A2\\NEEDS.EXE /W:55";
 static char known_set[] = "C:\\APPS\\A1\\TITLED.EXE /T:SET /W:55 /O:C:\\APPS\\T1.TXT";
 static char alone_set[] = "C:\\APPS\\A2\\NEEDS.EXE /T:SET /W:55 /O:C:\\APPS\\T2.TXT";
+static char known_emptied[] = "C:\\APPS\\A1\\TITLED.EXE /T:SET /W:55 /E:55 /O:C:\\APPS\\T3.TXT";
 
 void mainCRTStartup(void)
 {
@@ -174,17 +182,20 @@ void mainCRTStartup(void)
 
     CALL(FreeConsole());
     CALL(SetCurrentDirectoryA("C:\\APPS"));
-    if (shows(known, "A Known Program", "Finished - A Known Program")) {
+    if (shows(known, "A Known Program", 0, "Finished - A Known Program")) {
         checks |= APP_DOS_KNOWN_WINDOW_TITLED;
     }
-    if (shows(alone, "NEEDS", "Finished - NEEDS")) {
+    if (shows(alone, "NEEDS", 0, "Finished - NEEDS")) {
         checks |= APP_DOS_KNOWN_WINDOW_ALONE;
     }
-    if (shows(known_set, "A Known Program - SET", 0)) {
+    if (shows(known_set, "A Known Program - SET", 0, 0)) {
         checks |= APP_DOS_KNOWN_WINDOW_RETITLED;
     }
-    if (shows(alone_set, "NEEDS - SET", 0)) {
+    if (shows(alone_set, "NEEDS - SET", 0, 0)) {
         checks |= APP_DOS_KNOWN_WINDOW_NAME_RETITLED;
+    }
+    if (shows(known_emptied, "A Known Program - SET", "A Known Program", 0)) {
+        checks |= APP_DOS_KNOWN_WINDOW_EMPTIED;
     }
     if (stack_balanced) {
         checks |= APP_DOS_KNOWN_WINDOW_STACK_BALANCE;
