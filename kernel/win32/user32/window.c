@@ -1756,6 +1756,9 @@ static void free_family(const GuiCall *call, uint32_t hwnd, bool tell)
     if (state->capture == hwnd) {
         state->capture = 0;
     }
+    if (state->system_modal == hwnd) {
+        state->system_modal = 0;
+    }
     if (state->previous_active == hwnd) {
         state->previous_active = 0;
     }
@@ -2970,6 +2973,12 @@ void user32_release_process(uint32_t pid)
 
     if (capture != NULL && capture->owner_pid == pid) {
         state->capture = 0;
+    }
+
+    const GuiWindow *modal = user32_window(state->system_modal);
+
+    if (modal != NULL && modal->owner_pid == pid) {
+        state->system_modal = 0;
     }
 
     const GuiWindow *previous = user32_window(state->previous_active);

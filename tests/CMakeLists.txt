@@ -21521,6 +21521,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(NAME W16OWN SOURCES own.c OUT_VARIABLE w16_own_program)
             forever95_build_ne_fixture(
                 NAME W16FLT SOURCES faults.c limits.asm OUT_VARIABLE w16_flt_program)
+            forever95_build_ne_fixture(
+                NAME W16SYSM SOURCES sysmodal.c OUT_VARIABLE w16_sysm_program)
             forever95_build_ne_fixture(NAME W16EXEC SOURCES exec.c OUT_VARIABLE w16_exec_program)
             forever95_build_ne_fixture(NAME W16CHILD SOURCES child.c OUT_VARIABLE w16_child_program)
             forever95_build_ne_fixture(NAME W16NEST SOURCES nest.c OUT_VARIABLE w16_nest_program)
@@ -21910,6 +21912,29 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "DLL_STUB:"
                     "PANIC:"
                     "CPU_EXCEPTION:")
+
+            # A window made system-modal (ADR-294): a click on another window
+            # reaches none, one on it reaches it; GetSysModalWindow names it,
+            # and its destruction ends it.
+            forever95_add_runtime_test(
+                NAME run.w16_sysm
+                APP "${w16_sysm_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/sysmodal.script"
+                INPUT_READY "RUN: waiting for input"
+                LABELS "runtime;process;win32;win16;gui;input"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16SYSM.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 19"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
 
             # W1's Q101TASK: the registers at the task's entry and InitTask's,
             # its instance data, PSP, tail and environment as Windows 95 laid

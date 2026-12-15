@@ -138,6 +138,8 @@
     X(178, TRANSLATEACCELERATOR, W16Pascal, 8, u16_TranslateAccelerator)                           \
     X(179, GETSYSTEMMETRICS, W16Pascal, 2, u16_GetSystemMetrics)                                   \
     X(180, GETSYSCOLOR, W16Pascal, 2, u16_GetSysColor)                                             \
+    X(188, SETSYSMODALWINDOW, W16Pascal, 2, u16_SetSysModalWindow)                                 \
+    X(189, GETSYSMODALWINDOW, W16Pascal, 0, u16_GetSysModalWindow)                                 \
     X(190, GETUPDATERECT, W16Pascal, 8, u16_GetUpdateRect)                                         \
     X(191, CHILDWINDOWFROMPOINT, W16Pascal, 6, u16_ChildWindowFromPoint)                           \
     X(192, INSENDMESSAGE, W16Pascal, 0, u16_InSendMessage)                                         \

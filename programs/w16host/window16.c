@@ -636,6 +636,37 @@ cpu_next_t u16_GetKeyState(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+#define SYSCALL_SYSTEM_MODAL 0xF040UL
+#define SYSTEM_MODAL_ASK 0xFFFFFFFFUL
+
+/* USER32's system-modal window, made or asked (ADR-294): the one before. */
+static uint32_t system_modal(uint32_t hwnd)
+{
+    unsigned long id = SYSCALL_SYSTEM_MODAL;
+    unsigned long argument = hwnd;
+
+    __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(argument) : : "edx", "memory");
+
+    return id;
+}
+
+/* SetSysModalWindow(hWnd): the system-modal window before, as 16-bit code holds windows. */
+cpu_next_t u16_SetSysModalWindow(W16Host *host, GuestRegs *regs)
+{
+    uint16_t window = w16_arg16(host, regs, 0);
+
+    w16_set_ax(regs, w16_window16(host, system_modal(window != 0 ? w16_window32(host, window) : 0)));
+
+    return CpuGoOn;
+}
+
+cpu_next_t u16_GetSysModalWindow(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, w16_window16(host, system_modal(SYSTEM_MODAL_ASK)));
+
+    return CpuGoOn;
+}
+
 /* ShowCursor(bShow): the display count after it, as USER32 keeps it. */
 cpu_next_t u16_ShowCursor(W16Host *host, GuestRegs *regs)
 {

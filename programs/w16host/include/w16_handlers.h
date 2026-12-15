@@ -352,6 +352,8 @@ cpu_next_t u16_SetActiveWindow(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_GetActiveWindow(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_SetCursor(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_ShowCursor(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_SetSysModalWindow(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_GetSysModalWindow(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_FlashWindow(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_SystemParametersInfo(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_SetRect(W16Host *host, GuestRegs *regs);

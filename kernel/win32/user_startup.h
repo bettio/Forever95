@@ -591,6 +591,17 @@ extern "C" {
 #define SYSCALL_CONSOLE_RAW_KEY 0xF02F
 #define SYSCALL_CONSOLE_RAW_READ 0xF031
 
+/*
+ * A window made system-modal, or none (ADR-294), as Windows 95's hard-error
+ * boxes are: while one is, a pointer record outside it reaches no window,
+ * keys go to it, and the switching keys do not switch; destroying it, or its
+ * process's end, ends it. ECX: a window of the caller's process, 0 for none,
+ * or SYSTEM_MODAL_ASK to change nothing. EAX: the system-modal window before,
+ * 0 for none; a window not the caller's changes nothing and answers 0.
+ */
+#define SYSCALL_SYSTEM_MODAL 0xF040
+#define SYSTEM_MODAL_ASK 0xFFFFFFFFU
+
 #ifdef __cplusplus
 }
 #endif

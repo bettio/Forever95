@@ -16,6 +16,7 @@
 #include "scheduler.h"
 #include "thread.h"
 #include "user32_internal.h"
+#include "user_startup.h"
 
 /*
  * Input, from the machine's input ring to a window's procedure (ADR-083,
@@ -70,18 +71,47 @@ static const GuiWindow *key_target(uint32_t *message)
     return target;
 }
 
+/* The system-modal window, or NULL for none: one that went is none (ADR-294). */
+static const GuiWindow *system_modal(User32Desktop *state)
+{
+    const GuiWindow *window = user32_window(state->system_modal);
+
+    if (window == NULL) {
+        state->system_modal = 0;
+    }
+
+    return window;
+}
+
+/* Whether @p window is the system-modal window or one of its children's. */
+static bool within(const GuiWindow *window, const GuiWindow *modal)
+{
+    for (const GuiWindow *at = window; at != NULL; at = user32_window(at->parent)) {
+        if (at == modal) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 /*
  * The window a record is for, decided now: the capture's holder, or what is
  * under it, or for a key where the focus is. @p message receives the
- * message the window is to get.
+ * message the window is to get. While a window is system-modal, a pointer
+ * record outside it is no window's, so it is dropped, and a key outside it
+ * goes to it (ADR-294).
  */
 static const GuiWindow *target_of(const GuiInputRecord *record, uint32_t *message)
 {
     User32Desktop *state = user32_desktop();
+    const GuiWindow *modal = system_modal(state);
 
     *message = record->message;
     if (gui_keyboard_is_key_message(record->message)) {
-        return key_target(message);
+        const GuiWindow *keyed = key_target(message);
+
+        return modal == NULL || within(keyed, modal) ? keyed : modal;
     }
 
     const GuiWindow *target = user32_window(state->capture);
@@ -91,7 +121,7 @@ static const GuiWindow *target_of(const GuiInputRecord *record, uint32_t *messag
         target = gui_window_from_point(&state->windows, record->x, record->y);
     }
 
-    return target;
+    return modal == NULL || within(target, modal) ? target : NULL;
 }
 
 /*
@@ -820,6 +850,33 @@ DWORD WINAPI u32_SetCapture(DWORD hWnd)
         previous = user32_set_capture(&call, hWnd);
     }
 
+    gui_gateway_leave(&call);
+
+    return previous;
+}
+
+uint32_t user32_system_modal_serve(uint32_t hwnd)
+{
+    GuiCall call;
+    User32Desktop *state;
+    uint32_t previous;
+
+    gui_gateway_enter(&call, GuiOpSystemModal);
+    state = user32_desktop();
+    previous = system_modal(state) != NULL ? state->system_modal : 0;
+    if (hwnd != SYSTEM_MODAL_ASK) {
+        const GuiWindow *window = user32_window(hwnd);
+
+        if (hwnd == 0 || (window != NULL && window->owner_pid == call.context.pid)) {
+            state->system_modal = hwnd;
+            if (hwnd != 0 && state->capture != 0 &&
+                !within(user32_window(state->capture), window)) {
+                user32_release_capture(&call);
+            }
+        } else {
+            previous = 0;
+        }
+    }
     gui_gateway_leave(&call);
 
     return previous;

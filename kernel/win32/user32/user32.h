@@ -764,6 +764,14 @@ uint32_t user32_dispatch_target(uint32_t msg_address);
 uint32_t user32_console_key(uint32_t input, uint32_t msg_address);
 
 /**
+ * @brief Make a window of the caller's process system-modal, or none (SYSCALL_SYSTEM_MODAL)
+ *
+ * @param hwnd The window, 0 for none, or SYSTEM_MODAL_ASK to change nothing
+ * @return The system-modal window before, 0 for none or for a window not the caller's
+ */
+uint32_t user32_system_modal_serve(uint32_t hwnd);
+
+/**
  * @brief Take away everything a process had in the window system
  *
  * Its windows and classes go without a message: the process is gone, and

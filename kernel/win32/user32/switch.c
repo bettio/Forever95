@@ -342,6 +342,10 @@ bool user32_switch_key(const GuiCall *call, MSG *message)
     bool alt = (message->lParam & KEY_ALT_DOWN) != 0;
     bool control = key_down(VK_CONTROL);
 
+    /* A system-modal window holds the desktop: nothing switches away from it (ADR-294). */
+    if (user32_window(user32_desktop()->system_modal) != NULL) {
+        return false;
+    }
     if (vk == VK_TAB && down && alt && !control) {
         tab(call, key_down(VK_SHIFT));
         return false;

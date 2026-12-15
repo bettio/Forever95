@@ -90,6 +90,8 @@ typedef struct User32Desktop
     uint32_t previous_active;
     /* The window every pointer message goes to while it holds it, or 0. */
     uint32_t capture;
+    /* The system-modal window (ADR-294): no pointer record lands outside it; or 0. */
+    uint32_t system_modal;
     GuiPointer pointer;
     /* Where ClipCursor keeps the pointer, when it does. */
     RECT cursor_clip;

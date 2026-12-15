@@ -401,6 +401,10 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         return;
 
 #ifdef CONFIG_GUI
+    case SYSCALL_SYSTEM_MODAL:
+        frame->eax = user32_system_modal_serve(frame->ecx);
+        return;
+
     case SYSCALL_SHELL_MALLOC_ALLOC:
         frame->eax = shell32_malloc_alloc(frame->ecx);
         return;
