@@ -110,6 +110,12 @@
     X(348, HMEMCPY, W16Pascal, 12, k16_hmemcpy)                                                    \
     X(349, _HREAD, W16Pascal, 10, k16__hread)                                                      \
     X(350, _HWRITE, W16Pascal, 10, k16__hwrite)                                                    \
-    X(353, LSTRCPYN, W16Pascal, 10, k16_lstrcpyn)
+    X(353, LSTRCPYN, W16Pascal, 10, k16_lstrcpyn)                                                  \
+    X(513, LOADLIBRARYEX32W, W16Pascal, 12, k16_LoadLibraryEx32W)                                  \
+    X(514, FREELIBRARY32W, W16Pascal, 4, k16_FreeLibrary32W)                                       \
+    X(515, GETPROCADDRESS32W, W16Pascal, 8, k16_GetProcAddress32W)                                 \
+    X(516, GETVDMPOINTER32W, W16Pascal, 6, k16_GetVDMPointer32W)                                   \
+    X(517, CALLPROC32W, W16Register, 0, k16_CallProc32W)                                           \
+    X(518, _CALLPROCEX32W, W16Cdecl, 0, k16__CallProcEx32W)
 
 #endif /* _W16HOST_K16_REGISTRY_H_ */

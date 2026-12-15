@@ -21529,6 +21529,11 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(
                 NAME W16INT0 SOURCES int0.c int0h.asm OUT_VARIABLE w16_int0_program)
             forever95_build_ne_fixture(NAME W16DOSM SOURCES dosmem.c OUT_VARIABLE w16_dosm_program)
+            forever95_build_ne_fixture(
+                NAME W16THUNK SOURCES thunk.c
+                IMPORTS LOADLIBRARYEX32W KERNEL FREELIBRARY32W KERNEL GETPROCADDRESS32W KERNEL
+                        GETVDMPOINTER32W KERNEL CALLPROC32W KERNEL _CALLPROCEX32W KERNEL
+                OUT_VARIABLE w16_thunk_program)
             forever95_build_ne_fixture(NAME W16EXEC SOURCES exec.c OUT_VARIABLE w16_exec_program)
             forever95_build_ne_fixture(NAME W16CHILD SOURCES child.c OUT_VARIABLE w16_child_program)
             forever95_build_ne_fixture(NAME W16NEST SOURCES nest.c OUT_VARIABLE w16_nest_program)
@@ -22083,6 +22088,32 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "APP: entered"
                     "RUN: exited"
                     "APP_EXIT: 26"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # The generic thunks (ADR-297): a 32-bit DLL loaded, found and called
+            # from 16-bit code, each convention and each conversion mask.
+            forever95_build_pe_library(
+                NAME W16THK32.DLL
+                SOURCE lib_thunk.c
+                EXPORTS lib_thunk.def
+                IMAGE_BASE 0x10200000
+                OUT_VARIABLE FOREVER95_W16THK32_LIBRARY)
+            forever95_add_runtime_test(
+                NAME run.w16_thunk
+                APP "${w16_thunk_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}" "${FOREVER95_W16THK32_LIBRARY}"
+                LABELS "runtime;process;win32;win16;dll"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16THUNK.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 27"
                     "RUN: done"
                 REJECT
                     "DLL_STUB:"
