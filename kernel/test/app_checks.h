@@ -2939,6 +2939,14 @@
 #define APP_DOS_CLOSE_WINDOW_GONE 0x0002
 #define APP_DOS_CLOSE_ANSWERS 0x0004
 
+/* gui.dos_closing: the window while a close waits for its program's answer (ADR-320). */
+#define APP_DOS_CLOSING_SAID 0x0001
+#define APP_DOS_CLOSING_ENDED 0x0002
+#define APP_DOS_CLOSING_TAKEN_BACK 0x0004
+#define APP_DOS_CLOSING_RAN_ON 0x0008
+#define APP_DOS_CLOSING_WAITED 0x0010
+#define APP_DOS_CLOSING_LEFT_NONE 0x0020
+
 /* k32.console_raw: a console's raw keys, apart from its input (ADR-308). */
 #define APP_CONSOLE_RAW_NOT_INPUT 0x0001
 #define APP_CONSOLE_RAW_TAKEN 0x0002

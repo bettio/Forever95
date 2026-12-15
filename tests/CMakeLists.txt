@@ -1082,6 +1082,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME CHARS SOURCES chars.c OUT_VARIABLE dos_chars_program)
     forever95_build_dos_fixture(NAME D1MPLX SOURCES d1mplx.c OUT_VARIABLE dos_d1mplx_program)
     forever95_build_dos_fixture(NAME D1CLOSE SOURCES d1close.c OUT_VARIABLE dos_d1close_program)
+    forever95_build_dos_fixture(NAME CLOSING SOURCES closing.c OUT_VARIABLE dos_closing_program)
     forever95_build_dos_fixture(NAME EDITSTRT SOURCES editstrt.c OUT_VARIABLE dos_editstrt_program)
     forever95_build_dos_fixture(NAME FILEINFO SOURCES fileinfo.c OUT_VARIABLE dos_fileinfo_program)
     forever95_build_dos_fixture(NAME LFN SOURCES lfn.c OUT_VARIABLE dos_lfn_program)
@@ -23944,12 +23945,12 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
         # says it will end, and ends with its own code, its window with it.
         if(FOREVER95_CAN_BUILD_NE_FIXTURES)
             file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_close.txt"
-                CONTENT "dir DOS\nfile DOS\\D1CLOSE.EXE ${dos_d1close_program}\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+                CONTENT "dir DOS\nfile DOS\\D1CLOSE.EXE ${dos_d1close_program}\nfile DOS\\CLOSING.EXE ${dos_closing_program}\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
                 @ONLY)
             forever95_build_disk(
                 NAME dos_close
                 MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_close.txt"
-                FILES "${dos_d1close_program}" "${FOREVER95_DOSHOST_PROGRAM}"
+                FILES "${dos_d1close_program}" "${dos_closing_program}" "${FOREVER95_DOSHOST_PROGRAM}"
                 OUT_VARIABLE FOREVER95_DISK_DOS_CLOSE)
             forever95_build_pe_fixture(
                 NAME app_dos_close
@@ -23972,6 +23973,46 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "CHECK: dos_close_ended PASS"
                     "CHECK: dos_close_window_gone PASS"
                     "CHECK: dos_close_answers PASS"
+                    "CHECK: view_ended PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+
+            # ADR-320, D2's W7 (D2CLOSE on Windows 95): while a close its
+            # program took waits for the program's answer the window is
+            # titled "Closing - " and its title. A program that says it will
+            # end takes its window with it; one that takes the close back
+            # gets its title back and an ordinary end, "Finished - "; one
+            # that never answers keeps "Closing - " through a second close
+            # and leaves no window when it ends.
+            forever95_build_pe_fixture(
+                NAME app_dos_closing
+                SOURCE app_dos_closing.c
+                DEF kernel32_dos_closing.def
+                LIBRARIES user32_dos_closing.def
+                PROFILE minimal
+                OUT_VARIABLE dos_closing_fixture)
+            forever95_add_qemu_test(
+                NAME gui.dos_closing
+                APP "${dos_closing_fixture}"
+                SYSTEM c_drive
+                LIBRARIES "${FOREVER95_DISK_DOS_CLOSE}"
+                CONSOLE_VIEW
+                LABELS "component;win32;gui;process"
+                TIMEOUT 120
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\DOS\\CLOSING.EXE"
+                    "CHECK: dos_closing_said PASS"
+                    "CHECK: dos_closing_ended PASS"
+                    "CHECK: dos_closing_taken_back PASS"
+                    "CHECK: dos_closing_ran_on PASS"
+                    "CHECK: dos_closing_waited PASS"
+                    "CHECK: dos_closing_left_none PASS"
                     "CHECK: view_ended PASS"
                     "CHECK: volumes_released PASS"
                     "TEST_RESULT: PASS"

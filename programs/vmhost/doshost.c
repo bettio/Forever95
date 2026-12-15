@@ -88,6 +88,7 @@
 #define PATH_SIZE 260
 #define NAME_SIZE 64
 #define FINISHED "Finished - "
+#define CLOSING "Closing - "
 /* What a DOS program's environment may hold, as DOS limits it. */
 #define ENVIRONMENT_SIZE 0x8000
 
@@ -173,13 +174,19 @@ static char name[NAME_SIZE];
 /* What a window of the program's own is titled: its name, or the title Windows 95 knows it by. */
 static char window_title[NAME_SIZE];
 static DosSettings settings;
-static char title[sizeof(FINISHED) + NAME_SIZE];
 /* Whether the console is the program's own, whose title it may set (168Eh). */
 static BOOL own_console;
 /* Whether that console's window was made for this program, the virtual machine's title its own. */
 static BOOL own_window;
-/* 168Eh's two titles as the window shows them, " - " between them. */
-static char set_title[MULTIPLEX_TITLE_SIZE + 3 + MULTIPLEX_TITLE_SIZE];
+/*
+ * What its own console's window is titled while the program runs: the title
+ * it started with, then 168Eh's two as the window shows them.
+ */
+static char shown_title[PATH_SIZE];
+/* A title after its state's words, "Closing - " or "Finished - ". */
+static char state_title[sizeof(FINISHED) + PATH_SIZE];
+/* Whether the window's title says that a close waits. */
+static bool closing_shown;
 static char environment[ENVIRONMENT_SIZE];
 static uint8_t finished_code;
 
@@ -247,6 +254,7 @@ static bool dos_character_call(DosHost *own, Vm *guest, GuestRegs *regs)
 }
 
 static BOOL WINAPI on_close_box(DWORD event);
+static void show_title(void);
 
 static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs *regs,
                              cpu_next_t *next_out)
@@ -298,12 +306,12 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
                 const DosMultiplex *titles = &own->multiplex;
                 const char *first = own_window ? titles->vm_title : name;
 
-                lstrcpynA(set_title, first, MULTIPLEX_TITLE_SIZE);
+                lstrcpynA(shown_title, first, MULTIPLEX_TITLE_SIZE);
                 if (first[0] != '\0' && titles->app_title[0] != '\0') {
-                    lstrcatA(set_title, " - ");
+                    lstrcatA(shown_title, " - ");
                 }
-                lstrcatA(set_title, titles->app_title);
-                SetConsoleTitleA(set_title);
+                lstrcatA(shown_title, titles->app_title);
+                show_title();
             }
             answered = true;
             break;
@@ -490,10 +498,18 @@ static void clock_wait(void *context, uint32_t until)
     }
 }
 
+/*
+ * The screen, and the title where the close command's state changed under
+ * it: the close box only marks its close, on a thread of its own, and the
+ * program takes it back between two flushes.
+ */
 static void clock_flush(void *context)
 {
     (void) context;
     screen_flush(&host.screen, &vm, &host.video);
+    if (own_console && closing_shown != host.multiplex.close_asked) {
+        show_title();
+    }
 }
 
 static unsigned long raw_call(unsigned long id, unsigned long ecx, unsigned long edx)
@@ -632,13 +648,39 @@ static DWORD console_origin(void)
     return answer;
 }
 
-/* The close box, for a program that takes the close command: it asks for it at its own pace. */
+/*
+ * The window's title: what the program's titles make it, and "Closing - "
+ * before that while a close the program took waits for its answer. Windows
+ * 95 titled D2CLOSE's window "Closing - D2CLOSE" a tenth of a second after
+ * its close box, until the program took the close back or ended (PROVISIONAL
+ * where the program has set a title of its own: not measured).
+ */
+static void show_title(void)
+{
+    closing_shown = host.multiplex.close_asked;
+    if (closing_shown) {
+        lstrcpyA(state_title, CLOSING);
+        lstrcatA(state_title, shown_title);
+        SetConsoleTitleA(state_title);
+    } else {
+        SetConsoleTitleA(shown_title);
+    }
+}
+
+/*
+ * The close box of a program that takes the close command, on the thread the
+ * event runs on: the close waits, the program hears of it at its next
+ * question, and a second close while it waits changes nothing (D2CLOSE). A
+ * program that takes the command no more is not asked.
+ */
 static BOOL WINAPI on_close_box(DWORD event)
 {
     if (event != CTRL_CLOSE_EVENT) {
         return FALSE;
     }
-    host.multiplex.close_asked = true;
+    if (host.multiplex.close_aware) {
+        host.multiplex.close_asked = true;
+    }
 
     return TRUE;
 }
@@ -657,9 +699,9 @@ static BOOL WINAPI on_finished(DWORD event)
 static void linger(uint8_t code)
 {
     finished_code = code;
-    lstrcpyA(title, FINISHED);
-    lstrcatA(title, window_title);
-    SetConsoleTitleA(title);
+    lstrcpyA(state_title, FINISHED);
+    lstrcatA(state_title, window_title);
+    SetConsoleTitleA(state_title);
     SetConsoleCtrlHandler(on_finished, TRUE);
     for (;;) {
         Sleep(INFINITE);
@@ -845,8 +887,9 @@ void mainCRTStartup(void)
     if (primary) {
         take_settings();
     }
+    lstrcpynA(shown_title, primary ? window_title : path, sizeof(shown_title));
     if (own) {
-        SetConsoleTitleA(primary ? window_title : path);
+        SetConsoleTitleA(shown_title);
     }
     given.image = (const uint8_t *) program.address;
     given.image_size = program.size;
@@ -915,11 +958,11 @@ void mainCRTStartup(void)
      * program's window at once when the screen is blank, as EDIT leaves it and
      * as a program that never wrote does, and when the program's settings ask
      * for the close (D2DRAW's endings; APPS.INF's Enable=cwe). A program that
-     * ended because its window was closed leaves none either (D1CLOSE).
+     * ends while a close it took still waits leaves none either, whether it
+     * said it would end or never answered (D1CLOSE, D2CLOSE).
      */
     if (own && (origin & ORIGIN_WINDOW) != 0 && !(mz && given_handles) &&
-        !settings.close_on_exit && !screen_blank(&host.screen) &&
-        !host.multiplex.close_acknowledged) {
+        !settings.close_on_exit && !screen_blank(&host.screen) && !host.multiplex.close_asked) {
         linger(dos.exit_code);
     }
     ExitProcess(dos.exit_code);

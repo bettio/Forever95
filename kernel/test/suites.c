@@ -338,6 +338,7 @@
 #define K32_DOS_ENDINGS_SUITE "k32.dos_endings"
 #define K32_DOS_SESSION_SUITE "k32.dos_session"
 #define GUI_DOS_CLOSE_AWARE_SUITE "gui.dos_close_aware"
+#define GUI_DOS_CLOSING_SUITE "gui.dos_closing"
 #define K32_DOS_FILES_SUITE "k32.dos_files"
 #define K32_DOS_DIRS_SUITE "k32.dos_dirs"
 #define K32_FOREIGN_NO_HOST_SUITE "k32.foreign_no_host"
@@ -7069,6 +7070,22 @@ static void run_dos_close_aware_suite(const SuiteContext *context)
     check_view_ended();
 }
 
+/* ADR-320: a close its program took waits in the window's title for the program's answer. */
+static void run_dos_closing_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_closing_said", APP_DOS_CLOSING_SAID},
+        {"dos_closing_ended", APP_DOS_CLOSING_ENDED},
+        {"dos_closing_taken_back", APP_DOS_CLOSING_TAKEN_BACK},
+        {"dos_closing_ran_on", APP_DOS_CLOSING_RAN_ON},
+        {"dos_closing_waited", APP_DOS_CLOSING_WAITED},
+        {"dos_closing_left_none", APP_DOS_CLOSING_LEFT_NONE},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+    check_view_ended();
+}
+
 /* ADR-273: an MZ program writes into the handles it is given; a .COM stays on its console. */
 static void run_dos_redirect_suite(const SuiteContext *context)
 {
@@ -13559,6 +13576,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dos_redirect_suite(context);
     } else if (strcmp(name, GUI_DOS_CLOSE_AWARE_SUITE) == 0) {
         run_dos_close_aware_suite(context);
+    } else if (strcmp(name, GUI_DOS_CLOSING_SUITE) == 0) {
+        run_dos_closing_suite(context);
     } else if (strcmp(name, CONSOLE_WINDOW_SUITE) == 0) {
         run_console_window_checks(context);
     } else if (strcmp(name, CONSOLE_FONTS_SUITE) == 0) {

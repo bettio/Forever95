@@ -37,13 +37,12 @@ typedef struct
     char app_title[MULTIPLEX_TITLE_SIZE];
     char vm_title[MULTIPLEX_TITLE_SIZE];
     /*
-     * 168Fh's close command: whether the program takes it, whether its
-     * window's close box was used since (set by the host, from another
-     * thread), and whether the program said it would end.
+     * 168Fh's close command: whether the program takes it, and whether its
+     * window's close box was used since and still waits for the program's
+     * answer (set by the host, from another thread; taken back by DH=03h).
      */
     bool close_aware;
     volatile bool close_asked;
-    bool close_acknowledged;
 } DosMultiplex;
 
 typedef enum

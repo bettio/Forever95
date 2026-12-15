@@ -178,7 +178,6 @@ bool multiplex_start(DosMultiplex *multiplex, Vm *vm, const char *app_title, con
     copy_text(multiplex->vm_title, vm_title, sizeof(multiplex->vm_title));
     multiplex->close_aware = false;
     multiplex->close_asked = false;
-    multiplex->close_acknowledged = false;
     for (uint32_t i = 0; i < MESSAGES; i++) {
         uint16_t length = (uint16_t) (length_of(messages[i].text) + 1U);
 
@@ -275,8 +274,8 @@ static multiplex_call_t close_command(DosMultiplex *multiplex, GuestRegs *regs)
             set_word(&regs->eax, 0);
         }
         return MultiplexAnswered;
+    /* The program says it will end: the close goes on waiting until it does. */
     case 0x02:
-        multiplex->close_acknowledged = multiplex->close_asked;
         set_word(&regs->eax, 0);
         return MultiplexAnswered;
     case 0x03:
