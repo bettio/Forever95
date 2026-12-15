@@ -50,7 +50,9 @@ nothing else, and without it those programs and their tests are left out.
 | `RICHED32.DLL` | Windows 95, `C:\WINDOWS\SYSTEM` | `local/sys/RICHED32.DLL` |
 | `WRITE.EXE` | Windows 95, `C:\WINDOWS` | `local/apps/WRITE.EXE` |
 | `WRITE32.WPC` | Windows 95's Write converter, `C:\Program Files\Accessories` | `local/wordpad-survey/WRITE32.WPC` |
-| `EDIT.COM`, `EDIT.HLP`, `MORE.COM`, `CHOICE.COM` | Windows 95, `C:\WINDOWS\COMMAND` | `local/dos/win95/` |
+| `EDIT.COM`, `EDIT.HLP`, `MORE.COM`, `CHOICE.COM`, `ATTRIB.EXE` | Windows 95, `C:\WINDOWS\COMMAND` | `local/dos/win95/` |
+| `APPS.INF` | Windows 95's list of the DOS programs it knows, `C:\WINDOWS\INF` | `local/dos/win95/APPS.INF` |
+| `DOSPRMPT.PIF`, `MSDOSPRM.PIF` | Windows 95's program information files for its MS-DOS Prompt: `C:\WINDOWS\DOSPRMPT.PIF`, and the Start menu's `MS-DOS Prompt.pif` | `local/dos/win95/` |
 | `WINMINE.EXE`, `SOL.EXE`, `FREECELL.EXE` | Windows 95, `C:\WINDOWS` (16-bit) | `local/apps/` |
 | `CARDS.DLL` | Windows 95, `C:\WINDOWS\SYSTEM` (16-bit) | `local/w16/w95/CARDS.DLL` |
 | `WINMINE.EXE`, `FREECELL.EXE`, `SOL.EXE`, `CARDS.DLL` | Windows NT 4.0, `C:\WINNT\SYSTEM32` | `local/apps/nt4/` |
@@ -107,9 +109,12 @@ done
 mcopy -n -i $W95 "::/Program Files/Accessories/WORDPAD.EXE" local/apps/
 mcopy -n -i $W95 ::/WINDOWS/WRITE.EXE local/apps/
 mcopy -n -i $W95 "::/Program Files/Accessories/WRITE32.WPC" local/wordpad-survey/
-for f in EDIT.COM EDIT.HLP MORE.COM CHOICE.COM; do
+for f in EDIT.COM EDIT.HLP MORE.COM CHOICE.COM ATTRIB.EXE; do
     mcopy -n -i $W95 ::/WINDOWS/COMMAND/$f local/dos/win95/
 done
+mcopy -n -i $W95 ::/WINDOWS/INF/APPS.INF local/dos/win95/
+mcopy -n -i $W95 ::/WINDOWS/DOSPRMPT.PIF local/dos/win95/
+mcopy -n -i $W95 "::/WINDOWS/Start Menu/Programs/MS-DOS Prompt.pif" local/dos/win95/MSDOSPRM.PIF
 
 NT4=winnt4.img@@32256
 for f in WINMINE.EXE FREECELL.EXE SOL.EXE CARDS.DLL; do
@@ -147,6 +152,10 @@ df573d03764e85f4ebc138e26599b7619eeb7515b8f05ef4ff4a630257632ef4  OLEDLG.DLL
 c672beda6681a6f1f702ba8e8d902f4a56137c989fac405c3ce95bbb982084e9  EDIT.HLP
 5e0cf6a1a6dd8f78446d5ac7f98c290d8a3a9cbda7db46bdb028cdf675145104  MORE.COM
 90905c80ad0ebb995ed42ec0b19672ec25a319f0fb400d697e87215f7002aec2  CHOICE.COM
+3b3efe7df903c8c02105b09c81fa57717765f4297abf937f3da22acb2413b94e  ATTRIB.EXE
+8b7a77c497dd2227a654e020364791f2f3624d099117c92193bb5abfde3c332a  APPS.INF
+2672bb61b14d91e5ea6a07e7c2457b5218b60f0954665b13f5f86080ae608ac6  DOSPRMPT.PIF
+81a729e6e2880423729bf0d828300f55f64203a34ff7eeb1af8e12777e03b291  MSDOSPRM.PIF
 aa265efd40fe8ebfa74aa9fa216d1de759acb959948ceb25326f5ab33f3ccc99  winrar200.exe
 2bf854d0e50d13f4cb8b28be2f44a7888d376e6bf49e50be53eb3cf764c3a3dc  apps/WINMINE.EXE
 c893af023528f919c67c7831d12e669837149c8ee3516b1bdd1b35d8998a114e  apps/SOL.EXE
@@ -229,7 +238,13 @@ its last (Alt+Y accepts its licence), shows its README in WordPad at Finish, and
 shortcuts in Start, Programs, Adobe Acrobat. The install needs the image's own disk (`-drive`): the
 RAM disk keeps too little for it. Windows 95's MS-DOS Editor is in `C:\WINDOWS\COMMAND`, where
 Windows 95 keeps it, with MORE and CHOICE: `c:\windows\command\edit.com c:\notes.txt` in the Run
-box opens it in a window of its own, to type, use its menus with Alt and save. Each
+box opens it in a window of its own, to type, use its menus with Alt and save. The window is
+titled "MS-DOS Editor", and File, Exit closes it: the DOS host knows the editor from
+`C:\WINDOWS\INF\APPS.INF`, Windows 95's list of DOS programs when `local/` has it and Forever95's
+own short one (`programs/vmhost/APPS.INF`) otherwise, and takes a program's settings from its
+`.PIF` file where it finds one. A DOS program's window opens in Windows 95's size, 492 by 259
+under the taskbar; the list in its toolbar chooses the text's size, and under Auto the window's
+size chooses it. Closing the window of a DOS program that still runs asks first. Each
 program or DLL started from a drive is named
 in the kernel's log, which init's console window shows, as a `LOADED:` line with its path. Shut
 Down, at the bottom of the Start menu, ends the shell, and init then asks as it does when a

@@ -337,6 +337,7 @@
 #define K32_DOS_RUN_SUITE "k32.dos_run"
 #define K32_DOS_KNOWN_SUITE "k32.dos_known"
 #define K32_DOS_PIF_SUITE "k32.dos_pif"
+#define K32_DOS_LISTED_SUITE "k32.dos_listed"
 #define K32_DOS_ENDINGS_SUITE "k32.dos_endings"
 #define K32_DOS_SESSION_SUITE "k32.dos_session"
 #define GUI_DOS_CLOSE_AWARE_SUITE "gui.dos_close_aware"
@@ -345,6 +346,7 @@
 #define GUI_DOS_TERMINATED_SUITE "gui.dos_terminated"
 #define GUI_DOS_PIF_SUITE "gui.dos_pif"
 #define GUI_DOS_CLOSED_ACTIVE_SUITE "gui.dos_closed_active"
+#define GUI_DOS_EDIT_KNOWN_SUITE "gui.dos_edit_known"
 #define K32_DOS_FILES_SUITE "k32.dos_files"
 #define K32_DOS_DIRS_SUITE "k32.dos_dirs"
 #define K32_FOREIGN_NO_HOST_SUITE "k32.foreign_no_host"
@@ -4490,6 +4492,16 @@ static void run_dos_pif_suite(const SuiteContext *context)
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
 }
 
+/* ADR-319: the DOS programs a list of starts names, each printing what it was given. */
+static void run_dos_listed_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_listed_ran", APP_DOS_LISTED_RAN},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+}
+
 /* ADR-320: what a DOS program left on its screen at each of its endings, its lines its own. */
 static void run_dos_endings_suite(const SuiteContext *context)
 {
@@ -7155,6 +7167,19 @@ static void run_dos_closed_active_suite(const SuiteContext *context)
         {"dos_closed_front", APP_DOS_CLOSED_FRONT}, {"dos_closed_spoof", APP_DOS_CLOSED_SPOOF},
         {"dos_closed_gone", APP_DOS_CLOSED_GONE},   {"dos_closed_active", APP_DOS_CLOSED_ACTIVE},
         {"dos_closed_keys", APP_DOS_CLOSED_KEYS},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+    check_view_ended();
+}
+
+/* ADR-319, ADR-320: Windows 95's EDIT under Windows 95's own list: its title, its exit. */
+static void run_dos_edit_known_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_edit_known_titled", APP_DOS_EDIT_KNOWN_TITLED},
+        {"dos_edit_known_exited", APP_DOS_EDIT_KNOWN_EXITED},
+        {"dos_edit_known_closed", APP_DOS_EDIT_KNOWN_CLOSED},
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
@@ -13357,6 +13382,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dos_known_suite(context);
     } else if (strcmp(name, K32_DOS_PIF_SUITE) == 0) {
         run_dos_pif_suite(context);
+    } else if (strcmp(name, K32_DOS_LISTED_SUITE) == 0) {
+        run_dos_listed_suite(context);
     } else if (strcmp(name, K32_DOS_ENDINGS_SUITE) == 0) {
         run_dos_endings_suite(context);
     } else if (strcmp(name, K32_DOS_SESSION_SUITE) == 0) {
@@ -13683,6 +13710,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dos_pif_window_suite(context);
     } else if (strcmp(name, GUI_DOS_CLOSED_ACTIVE_SUITE) == 0) {
         run_dos_closed_active_suite(context);
+    } else if (strcmp(name, GUI_DOS_EDIT_KNOWN_SUITE) == 0) {
+        run_dos_edit_known_suite(context);
     } else if (strcmp(name, CONSOLE_WINDOW_SUITE) == 0) {
         run_console_window_checks(context);
     } else if (strcmp(name, CONSOLE_FONTS_SUITE) == 0) {

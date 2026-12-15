@@ -1,0 +1,25 @@
+=KNOWN:tail|len=0|a=
+=KNOWN:cwd|drive=2|cf=0|dir=WINDOWS
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=MS-DOS Editor
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=0|a=
+=KNOWN:cwd|drive=2|cf=0|dir=WINDOWS
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=MS-DOS Prompt
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=6|a= /c /p
+=KNOWN:cwd|drive=2|cf=0|dir=WINDOWS\COMMAND
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=MS-DOS Memory Information
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=3|a= /d
+=KNOWN:cwd|drive=2|cf=0|dir=WINDOWS\COMMAND
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=MS-DOS Memory Information
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=13|a= c:\notes.txt
+=KNOWN:cwd|drive=2|cf=0|dir=WINDOWS
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=MS-DOS Editor
+=KNOWN:END|verdict=0

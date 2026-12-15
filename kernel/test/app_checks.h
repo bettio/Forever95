@@ -2972,6 +2972,14 @@
 #define APP_DOS_PIF_WINDOW_ASKED 0x0004
 #define APP_DOS_PIF_WINDOW_UNASKED 0x0008
 
+/* k32.dos_listed: DOS programs a list names, each started and ended with 0 (ADR-319). */
+#define APP_DOS_LISTED_RAN 0x0001
+
+/* gui.dos_edit_known: Windows 95's EDIT under Windows 95's own APPS.INF (ADR-319, ADR-320). */
+#define APP_DOS_EDIT_KNOWN_TITLED 0x0001
+#define APP_DOS_EDIT_KNOWN_EXITED 0x0002
+#define APP_DOS_EDIT_KNOWN_CLOSED 0x0004
+
 /* gui.dos_closed_active: the foreground after a finished DOS window is closed (ADR-322). */
 #define APP_DOS_CLOSED_FRONT 0x0001
 #define APP_DOS_CLOSED_SPOOF 0x0002

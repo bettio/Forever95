@@ -8959,6 +8959,24 @@ if(FOREVER95_GUI)
             "file WINDOWS\\COMMAND\\CHOICE.COM ${dos_choice}\n")
         list(APPEND shell_disk_files "${dos_edit}" "${dos_edit_help}" "${dos_more}" "${dos_choice}")
     endif()
+    # The list of the DOS programs the system knows by their names, in
+    # C:\WINDOWS\INF where Windows 95 keeps its own (ADR-319): ours, which
+    # names what this image can hold; or Windows 95's APPS.INF when local/ has
+    # it (pinned), with ATTRIB.EXE, which its line for EDIT.COM wants beside
+    # the editor.
+    forever95_local_binary(dos_apps_inf "dos/win95/APPS.INF"
+        "8b7a77c497dd2227a654e020364791f2f3624d099117c92193bb5abfde3c332a")
+    forever95_local_binary(dos_attrib "dos/win95/ATTRIB.EXE"
+        "3b3efe7df903c8c02105b09c81fa57717765f4297abf937f3da22acb2413b94e")
+    set(shell_apps_inf "${CMAKE_SOURCE_DIR}/programs/vmhost/APPS.INF")
+    if(dos_apps_inf AND dos_attrib AND dos_edit AND dos_edit_help AND dos_more AND dos_choice)
+        set(shell_apps_inf "${dos_apps_inf}")
+        string(APPEND shell_disk_entries "file WINDOWS\\COMMAND\\ATTRIB.EXE ${dos_attrib}\n")
+        list(APPEND shell_disk_files "${dos_attrib}")
+    endif()
+    string(APPEND shell_disk_entries "dir WINDOWS\\INF\n"
+        "file WINDOWS\\INF\\APPS.INF ${shell_apps_inf}\n")
+    list(APPEND shell_disk_files "${shell_apps_inf}")
     # The Win16 host beside it, and in C:\WIN16 to run from the Run box a
     # 16-bit "Hello, world!" box (ADR-278), a 16-bit window program with its
     # menu, painting, clock and About box (ADR-283), and the fault demo, a
@@ -23615,6 +23633,91 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "USER_EXCEPTION:"
                 "PANIC:")
 
+        # ADR-319: our own list of the DOS programs we know, which hand.shell's
+        # C: carries where there is no Windows 95 file. Copies of KNOWN.EXE
+        # under its three names, each started with a console of its own, print
+        # the title, the directory and the parameters the list gave them.
+        forever95_build_pe_fixture(
+            NAME app_dos_listed
+            SOURCE app_dos_listed.c
+            DEF kernel32_dos_listed.def
+            PROFILE minimal
+            OUT_VARIABLE FOREVER95_APP_DOS_LISTED_FIXTURE)
+        set(dos_own_inf "${CMAKE_SOURCE_DIR}/programs/vmhost/APPS.INF")
+        file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_listed.txt"
+            CONTENT "dir WINDOWS\ndir WINDOWS\\INF\nfile WINDOWS\\INF\\APPS.INF ${dos_own_inf}\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\ndir WINDOWS\\COMMAND\nfile WINDOWS\\COMMAND\\EDIT.COM ${dos_known_program}\nfile WINDOWS\\COMMAND\\COMMAND.COM ${dos_known_program}\nfile WINDOWS\\COMMAND\\MEM.EXE ${dos_known_program}\n"
+            @ONLY)
+        forever95_build_disk(
+            NAME dos_listed
+            MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_listed.txt"
+            FILES "${dos_known_program}" "${dos_own_inf}" "${FOREVER95_DOSHOST_PROGRAM}"
+            OUT_VARIABLE FOREVER95_DISK_DOS_LISTED)
+        forever95_add_qemu_test(
+            NAME k32.dos_listed
+            APP "${FOREVER95_APP_DOS_LISTED_FIXTURE}"
+            INPUT "${CMAKE_CURRENT_SOURCE_DIR}/dos/starts/LISTED.TXT"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_LISTED}"
+            LABELS "component;win32;process"
+            TIMEOUT 60
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/LISTED.txt"
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "LOADED: C:\\WINDOWS\\COMMAND\\EDIT.COM"
+                "LOADED: C:\\WINDOWS\\COMMAND\\MEM.EXE"
+                "CHECK: dos_listed_ran PASS"
+                "CHECK: space_destroyed PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
+        # ADR-321: Windows 95's own two PIFs (local, pinned), each serving a
+        # copy of KNOWN.EXE of its name: C:\WINDOWS\DOSPRMPT.PIF, a Windows 3
+        # file, where Windows 95 keeps it, and the Start menu's "MS-DOS
+        # Prompt", a Windows 95 file, in C:\WINDOWS\PIF.
+        forever95_local_binary(dos_pif_w95_old "dos/win95/DOSPRMPT.PIF"
+            "2672bb61b14d91e5ea6a07e7c2457b5218b60f0954665b13f5f86080ae608ac6")
+        forever95_local_binary(dos_pif_w95_new "dos/win95/MSDOSPRM.PIF"
+            "81a729e6e2880423729bf0d828300f55f64203a34ff7eeb1af8e12777e03b291")
+        if(dos_pif_w95_old AND dos_pif_w95_new)
+            file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_pif_w95.txt"
+                CONTENT "dir WINDOWS\nfile WINDOWS\\DOSPRMPT.PIF ${dos_pif_w95_old}\ndir WINDOWS\\PIF\nfile WINDOWS\\PIF\\MSDOSPRM.PIF ${dos_pif_w95_new}\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\ndir APPS\nfile APPS\\DOSPRMPT.EXE ${dos_known_program}\nfile APPS\\MSDOSPRM.EXE ${dos_known_program}\n"
+                @ONLY)
+            forever95_build_disk(
+                NAME dos_pif_w95
+                MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_pif_w95.txt"
+                FILES "${dos_known_program}" "${dos_pif_w95_old}" "${dos_pif_w95_new}"
+                      "${FOREVER95_DOSHOST_PROGRAM}"
+                OUT_VARIABLE FOREVER95_DISK_DOS_PIF_W95)
+            forever95_add_qemu_test(
+                NAME k32.dos_pif_w95
+                SUITE k32.dos_listed
+                APP "${FOREVER95_APP_DOS_LISTED_FIXTURE}"
+                INPUT "${CMAKE_CURRENT_SOURCE_DIR}/dos/starts/PIF_W95.TXT"
+                SYSTEM c_drive
+                LIBRARIES "${FOREVER95_DISK_DOS_PIF_W95}"
+                LABELS "component;win32;process;local"
+                TIMEOUT 60
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/PIF_W95.txt"
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\APPS\\DOSPRMPT.EXE"
+                    "LOADED: C:\\APPS\\MSDOSPRM.EXE"
+                    "CHECK: dos_listed_ran PASS"
+                    "CHECK: space_destroyed PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+        endif()
+
         # ADR-320, D2's W4: what a DOS program leaves on its screen at each
         # of D2DRAW's fifteen endings, read back by the program itself, held
         # to what D2DRAW read on Windows 95: the cursor and the first and
@@ -24317,6 +24420,59 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "APP: fault"
                     "USER_EXCEPTION:"
                     "PANIC:")
+
+            # ADR-319, ADR-320, D2's W4 and W6: Windows 95's EDIT under
+            # Windows 95's own APPS.INF, ATTRIB.EXE beside it (local, pinned).
+            # Its window is titled "MS-DOS Editor"; File > Exit ends it and
+            # takes the window along, EDIT leaving its screen blank.
+            forever95_local_binary(edit_known_inf "dos/win95/APPS.INF"
+                "8b7a77c497dd2227a654e020364791f2f3624d099117c92193bb5abfde3c332a")
+            forever95_local_binary(edit_known_attrib "dos/win95/ATTRIB.EXE"
+                "3b3efe7df903c8c02105b09c81fa57717765f4297abf937f3da22acb2413b94e")
+            forever95_local_binary(edit_known_edit "dos/win95/EDIT.COM"
+                "68047c8ede4ee93cf704bdcc5d97caa3d5a5a787726d87cb39d4db9f25fa67a8")
+            forever95_local_binary(edit_known_help "dos/win95/EDIT.HLP"
+                "c672beda6681a6f1f702ba8e8d902f4a56137c989fac405c3ce95bbb982084e9")
+            if(edit_known_inf AND edit_known_attrib AND edit_known_edit AND edit_known_help)
+                forever95_build_pe_fixture(
+                    NAME app_dos_edit_known
+                    SOURCE app_dos_edit_known.c
+                    DEF kernel32_dos_edit_known.def
+                    LIBRARIES user32_dos_edit_known.def
+                    PROFILE minimal
+                    OUT_VARIABLE dos_edit_known_fixture)
+                file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_edit_known.txt"
+                    CONTENT "dir WINDOWS\ndir WINDOWS\\INF\nfile WINDOWS\\INF\\APPS.INF ${edit_known_inf}\ndir WINDOWS\\COMMAND\nfile WINDOWS\\COMMAND\\EDIT.COM ${edit_known_edit}\nfile WINDOWS\\COMMAND\\EDIT.HLP ${edit_known_help}\nfile WINDOWS\\COMMAND\\ATTRIB.EXE ${edit_known_attrib}\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+                    @ONLY)
+                forever95_build_disk(
+                    NAME dos_edit_known
+                    MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_edit_known.txt"
+                    FILES "${edit_known_inf}" "${edit_known_attrib}" "${edit_known_edit}"
+                          "${edit_known_help}" "${FOREVER95_DOSHOST_PROGRAM}"
+                    OUT_VARIABLE dos_edit_known_disk)
+                forever95_add_qemu_test(
+                    NAME gui.dos_edit_known
+                    APP "${dos_edit_known_fixture}"
+                    SYSTEM c_drive
+                    LIBRARIES "${dos_edit_known_disk}"
+                    CONSOLE_VIEW
+                    LABELS "component;win32;gui;process;local"
+                    TIMEOUT 120
+                    EXPECT
+                        "CHECK: volume_offered PASS"
+                        "LOADED: C:\\WINDOWS\\COMMAND\\EDIT.COM"
+                        "CHECK: dos_edit_known_titled PASS"
+                        "CHECK: dos_edit_known_exited PASS"
+                        "CHECK: dos_edit_known_closed PASS"
+                        "CHECK: view_ended PASS"
+                        "CHECK: volumes_released PASS"
+                        "TEST_RESULT: PASS"
+                    REJECT
+                        "DLL_STUB:"
+                        "APP: fault"
+                        "USER_EXCEPTION:"
+                        "PANIC:")
+            endif()
 
             # ADR-320, D2's W4: a DOS program's window at the program's end.
             # A screen whose every cell is a blank in attribute 07h closes it

@@ -1,0 +1,33 @@
+; The DOS programs Forever95 knows by their files' names, in the form of
+; Windows 95's APPS.INF. The DOS host reads the file from C:\WINDOWS\INF.
+;
+; Each [PIF95] line is a program:
+;
+;     NAME=title,icon file,icon index,directory,section,other file,PIF
+;
+; The title is a %key% of [Strings]. A directory field of 1 runs the program
+; where it was started; an empty one, in its own directory. A line that names
+; another file counts only where that file is beside the program. The section
+; named holds what else the program needs: Params, the parameters of a start
+; that gives none; LowMem, EMSMem and XMSMem, its memory in kilobytes;
+; Enable=cwe, a window that closes when the program ends.
+
+[PIF95]
+COMMAND.COM=%COMMAND.COM%,,0,1,COMMAND.COM
+EDIT.COM=%EDIT.COM%,,0,1,EDIT.COM
+MEM.EXE=%MEM.EXE%,,0,,MEM.EXE
+
+[COMMAND.COM]
+
+[EDIT.COM]
+LowMem=330
+EMSMem=None
+XMSMem=None
+
+[MEM.EXE]
+Params="/c /p"
+
+[Strings]
+COMMAND.COM="MS-DOS Prompt"
+EDIT.COM="MS-DOS Editor"
+MEM.EXE="MS-DOS Memory Information"
