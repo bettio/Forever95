@@ -200,6 +200,7 @@
 #define CONSOLE_CLOSE_SUITE "console.close"
 #define CONSOLE_REDRAW_SUITE "console.redraw"
 #define GUI_DOS_FINISHED_SUITE "gui.dos_finished"
+#define GUI_DOS_CASCADE_SUITE "gui.dos_cascade"
 #define GUI_DOS_REDIRECT_SUITE "gui.dos_redirect"
 #define GUI_KEYBD_WAKE_SUITE "gui.keybd_wake"
 #define GUI_WORK_AREA_SUITE "gui.work_area"
@@ -6976,6 +6977,20 @@ static void run_dos_finished_suite(const SuiteContext *context)
     check_view_ended();
 }
 
+/* D2: each DOS program's window takes the cascade's next place, in Auto's cell. */
+static void run_dos_cascade_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_cascade_started", APP_DOS_CASCADE_STARTED},
+        {"dos_cascade_placed", APP_DOS_CASCADE_PLACED},
+        {"dos_cascade_sized", APP_DOS_CASCADE_SIZED},
+        {"dos_cascade_stack_balance", APP_DOS_CASCADE_STACK_BALANCE},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+    check_view_ended();
+}
+
 /* ADR-311: a DOS program that takes the close command hears its close box, and ends. */
 static void run_dos_close_aware_suite(const SuiteContext *context)
 {
@@ -13465,6 +13480,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_console_redraw_checks(context);
     } else if (strcmp(name, GUI_DOS_FINISHED_SUITE) == 0) {
         run_dos_finished_suite(context);
+    } else if (strcmp(name, GUI_DOS_CASCADE_SUITE) == 0) {
+        run_dos_cascade_suite(context);
     } else if (strcmp(name, GUI_DOS_REDIRECT_SUITE) == 0) {
         run_dos_redirect_suite(context);
     } else if (strcmp(name, GUI_DOS_CLOSE_AWARE_SUITE) == 0) {

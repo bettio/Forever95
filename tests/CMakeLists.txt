@@ -23788,6 +23788,41 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "USER_EXCEPTION:"
                 "PANIC:")
 
+        # D2 (W3): each DOS program's window takes the next place of the
+        # window system's cascade, five places on the work area a taskbar
+        # leaves, and is 6 x 8's there, Auto's cell under a taskbar.
+        forever95_build_pe_fixture(
+            NAME app_dos_cascade
+            SOURCE app_dos_cascade.c
+            DEF kernel32_dos_cascade.def
+            LIBRARIES user32_dos_cascade.def
+            PROFILE minimal
+            OUT_VARIABLE dos_cascade_fixture)
+
+        forever95_add_qemu_test(
+            NAME gui.dos_cascade
+            APP "${dos_cascade_fixture}"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_HELLO}"
+            CONSOLE_VIEW
+            LABELS "component;win32;gui;process"
+            TIMEOUT 120
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "LOADED: C:\\WINDOWS\\SYSTEM\\DOSHOST.EXE"
+                "CHECK: dos_cascade_started PASS"
+                "CHECK: dos_cascade_placed PASS"
+                "CHECK: dos_cascade_sized PASS"
+                "CHECK: dos_cascade_stack_balance PASS"
+                "CHECK: view_ended PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
         # ADR-273, W2 §5: given standard handles that are not a console, an MZ
         # program writes into them and ends at once; a .COM writes to its own
         # window, which stays "Finished" until it is closed.

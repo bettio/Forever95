@@ -3029,6 +3029,12 @@
 #define APP_DOS_FINISHED_MZ 0x0040
 #define APP_DOS_FINISHED_UNSEEN 0x0080
 
+/* gui.dos_cascade: where a DOS program's window is put, start after start (D2). */
+#define APP_DOS_CASCADE_STARTED 0x0001
+#define APP_DOS_CASCADE_PLACED 0x0002
+#define APP_DOS_CASCADE_SIZED 0x0004
+#define APP_DOS_CASCADE_STACK_BALANCE 0x0008
+
 /* gui.dos_redirect: standard handles given to DOS programs (ADR-273). */
 #define APP_DOS_REDIRECT_MZ 0x0001
 #define APP_DOS_REDIRECT_COM 0x0002
