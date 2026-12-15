@@ -449,7 +449,7 @@ file(WRITE "${console_resources}"
 forever95_build_program(
     NAME CONSOLE.EXE
     DIRECTORY console
-    SOURCES console.c view.c render.c keys.c menu.c toolbar.c fonts.c
+    SOURCES console.c view.c render.c keys.c menu.c toolbar.c fonts.c font_list.c
     IMPORTS kernel32.def user32.def gdi32.def
     HEADERS "${console_glyphs}"
     RESOURCES "${console_resources}"

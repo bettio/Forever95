@@ -14,9 +14,10 @@
 /*
  * The console's window, as Windows 95 drew it (Q57CON, K01): a window of
  * class tty whose text is 80 columns by 25 rows of cells, inside a sunken
- * edge 2 pixels wide. The cell is one of its font list's (fonts.c).
+ * edge 2 pixels wide. The cell is one of its font list's (font_list.c).
  */
 
+#include "font_list.h"
 #include "win32.h"
 
 #define VIEW_CLASS "tty"
@@ -35,15 +36,11 @@
 /* Where the text starts, inside its edge. */
 #define VIEW_TEXT_LEFT VIEW_EDGE
 
-/* One cell of the font list, and the glyphs drawn in it. */
+/* A cell of the font list, and the glyphs drawn in it. */
 typedef struct
 {
     BYTE width;
     BYTE height;
-    /* Windows 95 draws the cell in a TrueType face, and its list marks it. */
-    BOOL truetype;
-    /* The list item's data, Windows 95's. */
-    DWORD data;
     /*
      * Code page 437: a byte's rows top first, a row one byte for a cell up
      * to eight pixels wide and two for a wider one, the leftmost pixel in
@@ -52,41 +49,20 @@ typedef struct
     const BYTE *glyphs;
 } ViewFace;
 
-/* The font list's first item, which is no cell. */
-#define FONTS_AUTO 0
-
-/* An item's text with its terminator, at most. */
-#define FONTS_TEXT_SIZE 16
-
-/**
- * @brief How many items the font list holds, Auto among them
- */
-int fonts_count(void);
-
-/**
- * @brief An item's cell: none for Auto, or for an item the list lacks
- */
-const ViewFace *fonts_item(int item);
-
-/**
- * @brief An item's data, Windows 95's
- */
-DWORD fonts_item_data(int item);
-
-/**
- * @brief An item's text, as Windows 95's list holds it, into FONTS_TEXT_SIZE bytes
- */
-void fonts_item_text(int item, char *text);
-
 /**
  * @brief The cell the text is drawn in now
  */
 const ViewFace *fonts_face(void);
 
 /**
- * @brief The item of the list that was last chosen: Auto at the start
+ * @brief The item of the font list that was last chosen: Auto at the start
  */
 int fonts_chosen(void);
+
+/**
+ * @brief The item of the font list whose cell the text is drawn in now
+ */
+int fonts_drawn(void);
 
 /**
  * @brief Take an item of the list as the user's choice

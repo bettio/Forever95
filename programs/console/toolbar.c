@@ -209,14 +209,14 @@ void toolbar_create(HWND window, HINSTANCE instance)
      * here, because the order must not hang on where a sort puts a control
      * character.
      */
-    for (item = 0; item < fonts_count(); item++) {
-        char text[FONTS_TEXT_SIZE];
+    for (item = 0; item < font_list_count(); item++) {
+        char text[FONT_LIST_TEXT_SIZE];
         LRESULT placed;
 
-        fonts_item_text(item, text);
+        font_list_text(item, text);
         placed = SendMessageA(fonts, CB_INSERTSTRING, (WPARAM) item, (LPARAM) text);
         if (placed != CB_ERR) {
-            SendMessageA(fonts, CB_SETITEMDATA, (WPARAM) placed, (LPARAM) fonts_item_data(item));
+            SendMessageA(fonts, CB_SETITEMDATA, (WPARAM) placed, (LPARAM) font_list_data(item));
         }
     }
     SendMessageA(fonts, CB_SETCURSEL, (WPARAM) fonts_chosen(), 0);
@@ -288,18 +288,18 @@ static void draw_number(HDC dc, int right, int top, int number)
 BOOL toolbar_draw_item(const DRAWITEMSTRUCT *item)
 {
     BOOL selected = (item->itemState & ODS_SELECTED) != 0;
-    const ViewFace *cell;
+    const FontListCell *cell;
 
     if (item->CtlType != ODT_COMBOBOX || item->CtlID != FONTS_ID) {
         return FALSE;
     }
     FillRect(item->hDC, &item->rcItem, GetSysColorBrush(selected ? COLOR_HIGHLIGHT : COLOR_WINDOW));
-    if ((int) item->itemID >= 0 && (int) item->itemID < fonts_count()) {
+    if ((int) item->itemID >= 0 && (int) item->itemID < font_list_count()) {
         int mode = SetBkMode(item->hDC, TRANSPARENT);
         COLORREF color =
             SetTextColor(item->hDC, GetSysColor(selected ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT));
 
-        cell = fonts_item((int) item->itemID);
+        cell = font_list_cell((int) item->itemID);
         if (cell == 0) {
             TextOutA(item->hDC, item->rcItem.left + AUTO_LEFT, item->rcItem.top, "Auto", 4);
         } else {

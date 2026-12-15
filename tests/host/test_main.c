@@ -63,6 +63,7 @@ static const Suite suites[] = {
     {"icon_layout", test_icon_layout},
     {"folder_text", test_folder_text},
     {"progman_parse", test_progman_parse},
+    {"console_fonts", test_console_fonts},
     {"change_watch", test_change_watch},
     {"recycle", test_recycle},
     {"shell_link", test_shell_link},

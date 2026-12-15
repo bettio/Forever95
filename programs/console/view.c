@@ -25,6 +25,9 @@
 #define SM_CXVSCROLL 2
 #define SM_CYHSCROLL 3
 
+/* A size no window reaches, for a limit that could not be read. */
+#define NO_LIMIT 0x7FFF
+
 int view_edge_top(void)
 {
     return toolbar_shown() ? VIEW_BAND_HEIGHT : 0;
@@ -63,48 +66,50 @@ static BOOL reach(RECT *limits)
     return TRUE;
 }
 
+/* The largest window there is: the work area and what a window may pass it by. */
+static FontListSize largest(void)
+{
+    FontListSize size = {NO_LIMIT, NO_LIMIT};
+    RECT limits;
+
+    if (reach(&limits)) {
+        size.width = limits.right - limits.left;
+        size.height = limits.bottom - limits.top;
+    }
+
+    return size;
+}
+
+/* What the window has around its text now, and what its scroll bars would take. */
+static void frame_now(FontListFrame *frame)
+{
+    RECT around = {0, 0, 0, 0};
+
+    AdjustWindowRectEx(&around, WS_OVERLAPPEDWINDOW, FALSE, 0);
+    frame->columns = VIEW_COLUMNS;
+    frame->rows = VIEW_ROWS;
+    frame->around.width = around.right - around.left + 2 * VIEW_EDGE;
+    frame->around.height = around.bottom - around.top + 2 * VIEW_EDGE + view_edge_top();
+    frame->bars.width = GetSystemMetrics(SM_CXVSCROLL);
+    frame->bars.height = GetSystemMetrics(SM_CYHSCROLL);
+}
+
 /*
- * A text larger than the largest window is cut. Windows 95 gives the window
- * scroll bars then, and a bar takes its room from the other direction: a
- * window cut in width is taller by a bar where it has the room (D2: 12 x 16's
- * is 464 high, where its text and frame make 459). The window is sized so
- * here; its bars are not drawn yet, and the text's right and bottom do not
- * show. A window cut in height alone is unmeasured (PROVISIONAL).
+ * A text larger than the largest window is cut, and the window is sized as
+ * Windows 95's is with its scroll bars (font_list.c). The bars are not drawn
+ * yet: the text's right and bottom do not show, and where a bar would be the
+ * window's face does.
  */
 SIZE view_window_size(void)
 {
-    RECT frame = {0, 0, view_text_width() + 2 * VIEW_EDGE,
-                  view_edge_top() + view_text_height() + 2 * VIEW_EDGE};
-    RECT limits;
+    FontListFrame frame;
+    FontListSize window;
     SIZE size;
 
-    AdjustWindowRectEx(&frame, WS_OVERLAPPEDWINDOW, FALSE, 0);
-    size.cx = frame.right - frame.left;
-    size.cy = frame.bottom - frame.top;
-    if (reach(&limits)) {
-        LONG widest = limits.right - limits.left;
-        LONG tallest = limits.bottom - limits.top;
-        LONG bar_width = GetSystemMetrics(SM_CXVSCROLL);
-        LONG bar_height = GetSystemMetrics(SM_CYHSCROLL);
-        BOOL across = size.cx > widest;
-        BOOL down = size.cy + (across ? bar_height : 0) > tallest;
-
-        if (down && !across) {
-            across = size.cx + bar_width > widest;
-        }
-        if (across) {
-            size.cy += bar_height;
-        }
-        if (down) {
-            size.cx += bar_width;
-        }
-        if (size.cx > widest) {
-            size.cx = widest;
-        }
-        if (size.cy > tallest) {
-            size.cy = tallest;
-        }
-    }
+    frame_now(&frame);
+    window = font_list_window(font_list_cell(fonts_drawn()), &frame, largest());
+    size.cx = window.width;
+    size.cy = window.height;
 
     return size;
 }

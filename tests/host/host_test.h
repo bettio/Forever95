@@ -88,6 +88,7 @@ void test_gui_switch(void);
 void test_icon_layout(void);
 void test_folder_text(void);
 void test_progman_parse(void);
+void test_console_fonts(void);
 void test_change_watch(void);
 void test_recycle(void);
 void test_shell_link(void);
