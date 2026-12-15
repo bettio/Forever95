@@ -1,0 +1,6 @@
+=W16SOL:cursor|hidden=-1|shown=0
+=W16SOL:origin|x=40|y=30|brush_first=00000000|brush_second=00050003
+=W16SOL:dda|points=5|x0=0|y0=0|x1=1|y1=0|x2=2|y2=1|x3=3|y3=1|x4=4|y4=2|data=12345678
+=W16SOL:dda_back|points=5|x0=5|y0=2|x1=4|y1=2|x2=3|y2=1|x3=2|y3=1|x4=1|y4=0|data=12345678
+=W16SOL:dda_none|points=0|data=00000000
+=W16SOL:core|loaded=1|top_left=000000FF|top_right=0000FF00|bottom_left=00FFFFFF|bottom_right=00FF0000

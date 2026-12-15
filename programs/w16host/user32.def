@@ -159,5 +159,6 @@ InvalidateRgn@12
 ValidateRgn@8
 RedrawWindow@16
 ChildWindowFromPoint@12
+ShowCursor@4
 CreateAcceleratorTableA@8
 TranslateAcceleratorA@12

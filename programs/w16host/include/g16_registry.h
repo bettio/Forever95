@@ -51,6 +51,7 @@
     X(76, GETBKMODE, W16Pascal, 2, g16_GetBkMode)                                                  \
     X(77, GETCLIPBOX, W16Pascal, 6, g16_GetClipBox)                                                \
     X(78, GETCURRENTPOSITION, W16Pascal, 2, g16_GetCurrentPosition)                                \
+    X(79, GETDCORG, W16Pascal, 2, g16_GetDCOrg)                                                    \
     X(80, GETDEVICECAPS, W16Pascal, 4, g16_GetDeviceCaps)                                          \
     X(81, GETMAPMODE, W16Pascal, 2, g16_GetMapMode)                                                \
     X(82, GETOBJECT, W16Pascal, 8, g16_GetObject)                                                  \
@@ -60,9 +61,11 @@
     X(91, GETTEXTEXTENT, W16Pascal, 8, g16_GetTextExtent)                                          \
     X(92, GETTEXTFACE, W16Pascal, 8, g16_GetTextFace)                                              \
     X(93, GETTEXTMETRICS, W16Pascal, 6, g16_GetTextMetrics)                                        \
+    X(100, LINEDDA, W16Pascal, 16, g16_LineDDA)                                                    \
     X(103, PTVISIBLE, W16Pascal, 6, g16_PtVisible)                                                 \
     X(104, RECTVISIBLE, W16Pascal, 6, g16_RectVisible)                                             \
     X(128, MULDIV, W16Pascal, 6, g16_MulDiv)                                                       \
+    X(148, SETBRUSHORG, W16Pascal, 6, g16_SetBrushOrg)                                             \
     X(150, UNREALIZEOBJECT, W16Pascal, 2, g16_UnrealizeObject)                                     \
     X(154, GETNEARESTCOLOR, W16Pascal, 6, g16_GetNearestColor)                                     \
     X(345, GETTEXTALIGN, W16Pascal, 2, g16_GetTextAlign)                                           \

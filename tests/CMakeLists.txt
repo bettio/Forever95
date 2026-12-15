@@ -21490,6 +21490,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                         SETVOICENOTE SOUND COUNTVOICENOTES SOUND STARTSOUND SOUND STOPSOUND SOUND
                 OUT_VARIABLE w16_sound_program)
             forever95_build_ne_fixture(NAME W16MINE SOURCES mine.c mine.rc OUT_VARIABLE w16_mine_program)
+            forever95_build_ne_fixture(
+                NAME W16SOL SOURCES sol.c sol.rc solcore.corebitmap OUT_VARIABLE w16_sol_program)
             forever95_build_ne_fixture(NAME W16EXEC SOURCES exec.c OUT_VARIABLE w16_exec_program)
             forever95_build_ne_fixture(NAME W16CHILD SOURCES child.c OUT_VARIABLE w16_child_program)
             forever95_build_ne_fixture(NAME W16NEST SOURCES nest.c OUT_VARIABLE w16_nest_program)
@@ -21998,6 +22000,16 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     FILES "${winmine_exe}")
             endif()
 
+            # Solitaire: a new deal, the deck turned onto the waste pile.
+            forever95_local_binary(
+                sol_exe "apps/SOL.EXE"
+                "c893af023528f919c67c7831d12e669837149c8ee3516b1bdd1b35d8998a114e")
+            if(sol_exe)
+                forever95_add_w16_game_test(sol sol.txt
+                    ENTRIES "file WINDOWS\\SOL.EXE ${sol_exe}\n"
+                    FILES "${sol_exe}")
+            endif()
+
             # ADR-283, M1: the installer's 16-bit deleter, _ISDEL.EXE (local,
             # pinned), run alone from C:\\SETUP with a list in C:\\WINDOWS naming
             # two files (local/w16/acro3/isdel: the list's layout and the
@@ -22164,6 +22176,27 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "APP: entered"
                     "RUN: exited"
                     "APP_EXIT: 9"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # What Solitaire asks of USER and GDI past WinMine (ADR-292): ShowCursor's
+            # count, GetDCOrg, SetBrushOrg's origin before, and LineDDA's points, the
+            # ones LineTo lights, handed to the program's own procedure one by one.
+            forever95_add_runtime_test(
+                NAME run.w16_sol
+                APP "${w16_sol_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16SOL.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 16"
                     "RUN: done"
                 REJECT
                     "DLL_STUB:"

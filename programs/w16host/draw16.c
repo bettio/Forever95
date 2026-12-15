@@ -76,6 +76,69 @@ cpu_next_t g16_GetCurrentPosition(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* GetDCOrg(hdc): the DC's origin on the screen, x in the low word. */
+cpu_next_t g16_GetDCOrg(W16Host *host, GuestRegs *regs)
+{
+    POINT at = {0, 0};
+
+    w16_set_dx_ax(regs, GetDCOrgEx(w16_hdc_arg(host, regs, 0), &at) ? packed(at.x, at.y) : 0U);
+
+    return CpuGoOn;
+}
+
+/* SetBrushOrg(hdc, nXOrg, nYOrg): the brush origin before it, x in the low word. */
+cpu_next_t g16_SetBrushOrg(W16Host *host, GuestRegs *regs)
+{
+    POINT old = {0, 0};
+
+    w16_set_dx_ax(regs, SetBrushOrgEx(w16_hdc_arg(host, regs, 4), int_at(host, regs, 2),
+                                      int_at(host, regs, 0), &old)
+                            ? packed(old.x, old.y)
+                            : 0U);
+
+    return CpuGoOn;
+}
+
+/* A line's walk handed to 16-bit code: its procedure, its data, the task's registers. */
+typedef struct
+{
+    W16Host *host;
+    GuestRegs call;
+    uint32_t proc;
+    uint32_t data;
+} LineWalk;
+
+static void WINAPI line_point(int x, int y, LPARAM data)
+{
+    LineWalk *walk = (LineWalk *) data;
+    GuestRegs call = walk->call;
+    const uint16_t words[4] = {(uint16_t) x, (uint16_t) y, (uint16_t) (walk->data >> 16),
+                               (uint16_t) walk->data};
+
+    (void) w16_call_far(walk->host, &call, (uint16_t) (walk->proc >> 16), (uint16_t) walk->proc,
+                        words, 4);
+}
+
+/*
+ * LineDDA(nXStart, nYStart, nXEnd, nYEnd, lpLineFunc, lpData): GDI32's walk,
+ * the points LineTo lights, each handed to the 16-bit procedure as it comes.
+ */
+cpu_next_t g16_LineDDA(W16Host *host, GuestRegs *regs)
+{
+    LineWalk walk = {host, *regs, w16_arg32(host, regs, 4), w16_arg32(host, regs, 0)};
+    uint16_t dgroup = (uint16_t) (host->task.hinstance + 1U);
+
+    walk.call.eax = dgroup;
+    walk.call.ds = dgroup;
+    walk.call.es = 0;
+    if (walk.proc != 0) {
+        (void) LineDDA(int_at(host, regs, 14), int_at(host, regs, 12), int_at(host, regs, 10),
+                       int_at(host, regs, 8), line_point, (LPARAM) &walk);
+    }
+
+    return CpuGoOn;
+}
+
 cpu_next_t g16_LineTo(W16Host *host, GuestRegs *regs)
 {
     w16_set_ax(

@@ -62,4 +62,7 @@ CreateCompatibleBitmap@12
 CreatePatternBrush@4
 CreateHatchBrush@8
 GetPaletteEntries@16
+GetDCOrgEx@8
+SetBrushOrgEx@16
+LineDDA@24
 SetDIBitsToDevice@48

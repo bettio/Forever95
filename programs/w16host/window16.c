@@ -636,6 +636,14 @@ cpu_next_t u16_GetKeyState(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* ShowCursor(bShow): the display count after it, as USER32 keeps it. */
+cpu_next_t u16_ShowCursor(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs, (uint16_t) ShowCursor(w16_arg16(host, regs, 0) != 0));
+
+    return CpuGoOn;
+}
+
 /* SetCursor(hCursor): the cursor before, as 16-bit code holds cursors. */
 cpu_next_t u16_SetCursor(W16Host *host, GuestRegs *regs)
 {

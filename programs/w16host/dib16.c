@@ -203,7 +203,9 @@ cpu_next_t u16_LoadBitmap(W16Host *host, GuestRegs *regs)
         uint32_t length = 0;
         const uint8_t *dib = w16_resource_bytes(host, instance, RT_BITMAP16, name, &length, NULL);
 
-        if (dib != NULL && length >= INFO_HEADER_BYTES && get32(dib) >= INFO_HEADER_BYTES &&
+        if (dib != NULL && length >= CORE_HEADER_BYTES &&
+            (get32(dib) == CORE_HEADER_BYTES ||
+             (length >= INFO_HEADER_BYTES && get32(dib) >= INFO_HEADER_BYTES)) &&
             info_size(dib, DIB_RGB_COLORS) + bits_size(dib) <= length) {
             HDC screen = GetDC(NULL);
 

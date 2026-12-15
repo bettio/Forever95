@@ -188,9 +188,10 @@ def picture_file(picture):
     return head + dib
 
 
-def bitmap_file(path):
+def bitmap_file(path, core=False):
     """A picture of any size drawn as character art, every pixel a colour of the palette, as a
-    .bmp file of 4 bits a pixel."""
+    .bmp file of 4 bits a pixel; with @p core, in the OS/2 1.x form: a BITMAPCOREHEADER and
+    3-byte colours, as Windows 3.x programs still carry them."""
     rows = [line.rstrip("\n") for line in open(path, encoding="ascii")]
     width = len(rows[0]) if rows else 0
     if width == 0 or any(len(row) != width for row in rows):
@@ -204,9 +205,14 @@ def bitmap_file(path):
             if letter not in PALETTE:
                 fail(f"{path}: no colour for {letter!r}")
             bits[at + x // 2] |= STANDARD_ORDER.index(PALETTE[letter]) << (4 if x % 2 == 0 else 0)
-    info = struct.pack("<IiiHHIIiiII", 40, width, len(rows), 1, 4, 0, len(bits), 0, 0, 16, 0)
-    info += b"".join(struct.pack("<BBBB", c & 0xFF, c >> 8 & 0xFF, c >> 16, 0)
-                     for c in STANDARD_ORDER)
+    if core:
+        info = struct.pack("<IHHHH", 12, width, len(rows), 1, 4)
+        info += b"".join(struct.pack("<BBB", c & 0xFF, c >> 8 & 0xFF, c >> 16)
+                         for c in STANDARD_ORDER)
+    else:
+        info = struct.pack("<IiiHHIIiiII", 40, width, len(rows), 1, 4, 0, len(bits), 0, 0, 16, 0)
+        info += b"".join(struct.pack("<BBBB", c & 0xFF, c >> 8 & 0xFF, c >> 16, 0)
+                         for c in STANDARD_ORDER)
     head = struct.pack("<2sIHHI", b"BM", 14 + len(info) + len(bits), 0, 0, 14 + len(info))
     return head + info + bytes(bits)
 

@@ -341,6 +341,7 @@ typedef struct
 } PAINTSTRUCT;
 
 typedef LRESULT(WINAPI *WNDPROC)(HWND, UINT, WPARAM, LPARAM);
+typedef void(WINAPI *LINEDDAPROC)(int, int, LPARAM);
 
 typedef struct
 {
@@ -451,6 +452,11 @@ __declspec(dllimport) BOOL WINAPI SetWindowTextA(HWND hWnd, const char *lpString
 __declspec(dllimport) BOOL WINAPI GetMessageA(MSG *lpMsg, HWND hWnd, UINT wMsgFilterMin,
                                               UINT wMsgFilterMax);
 __declspec(dllimport) BOOL WINAPI TranslateMessage(const MSG *lpMsg);
+__declspec(dllimport) int WINAPI ShowCursor(BOOL bShow);
+__declspec(dllimport) BOOL WINAPI GetDCOrgEx(HDC hdc, POINT *lpPoint);
+__declspec(dllimport) BOOL WINAPI SetBrushOrgEx(HDC hdc, int nXOrg, int nYOrg, POINT *lppt);
+__declspec(dllimport) BOOL WINAPI LineDDA(int nXStart, int nYStart, int nXEnd, int nYEnd,
+                                          LINEDDAPROC lpLineFunc, LPARAM lpData);
 __declspec(dllimport) HACCEL WINAPI CreateAcceleratorTableA(const ACCEL *lpaccl, int cEntries);
 __declspec(dllimport) int WINAPI TranslateAcceleratorA(HWND hWnd, HACCEL hAccTable,
                                                        const MSG *lpMsg);

@@ -61,6 +61,7 @@
     X(68, RELEASEDC, W16Pascal, 4, u16_ReleaseDC)                                                  \
     X(69, SETCURSOR, W16Pascal, 2, u16_SetCursor)                                                  \
     X(70, SETCURSORPOS, W16Pascal, 4, u16_SetCursorPos)                                            \
+    X(71, SHOWCURSOR, W16Pascal, 2, u16_ShowCursor)                                                \
     X(72, SETRECT, W16Pascal, 12, u16_SetRect)                                                     \
     X(73, SETRECTEMPTY, W16Pascal, 4, u16_SetRectEmpty)                                            \
     X(74, COPYRECT, W16Pascal, 8, u16_CopyRect)                                                    \
