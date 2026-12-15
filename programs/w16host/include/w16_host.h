@@ -266,6 +266,8 @@ struct W16Host
      * them. */
     W16LoadedIcon icons[W16_ICONS];
     W16ClassMenu class_menus[W16_CLASS_MENUS];
+    /* A fault's box is up: the task's stack is under the fault, so no 16-bit code runs (ADR-295). */
+    bool boxing;
 };
 
 /* The registries W16HOST.EXE answers with. */

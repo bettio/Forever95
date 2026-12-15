@@ -94,8 +94,11 @@ uint32_t w16_proc_call(W16Host *host, uint32_t slot, uint32_t hwnd, uint32_t mes
     regs.esp = host->vm->stack_esp;
     regs.eax = dgroup;
     regs.ds = dgroup;
-    /* A message Win16 lacks, or one that cannot be converted, never reaches 16-bit code. */
-    if (proc == NULL || proc->far16 == 0 || host->live_entries == 0 ||
+    /*
+     * A message Win16 lacks, or one that cannot be converted, never reaches 16-bit code; nor
+     * does any while a fault's box is up, its stack under the fault (ADR-295, PROVISIONAL).
+     */
+    if (proc == NULL || proc->far16 == 0 || host->live_entries == 0 || host->boxing ||
         w16_message_to16(host, &message32, &converted, &regs) != W16MessageConverted) {
         return proc != NULL && proc->kind == W16ProcDialog
                    ? 0

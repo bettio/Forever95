@@ -20,6 +20,7 @@
 #include "dos_calls.h"
 #include "dos_os.h"
 #include "fault16.h"
+#include "faultbox.h"
 #include "pm16.h"
 #include "segments.h"
 #include "w16_global.h"
@@ -226,11 +227,108 @@ static Fault16Event fault_event(Vm *machine, const CpuEvent *event, const GuestR
     return fault;
 }
 
+/* A module's name: eight letters at most. */
+#define MODULE_NAME_SIZE 9U
+
+/* What a fault did, in the fatal box's details: our words (ADR-295). */
+static const char *const fault_words[] = {
+    [Fault16PageFault] = "caused a page fault",
+    [Fault16GeneralProtection] = "caused a general protection fault",
+    [Fault16InvalidInstruction] = "ran an invalid instruction",
+    [Fault16DivideError] = "divided by zero",
+    [Fault16StackFault] = "caused a stack fault",
+};
+
+static const char *file_part(const char *path)
+{
+    const char *part = path;
+
+    for (const char *at = path; *at != '\0'; at++) {
+        if (*at == '\\' || *at == '/' || *at == ':') {
+            part = at + 1;
+        }
+    }
+
+    return part;
+}
+
+/* Which of a module's code segments CS is, by its number from 1; 0 for none of its. */
+static void copy_name(char *out, const char *name, uint32_t length)
+{
+    uint32_t at = 0;
+
+    for (; at < length && name[at] != '\0' && at + 1U < MODULE_NAME_SIZE; at++) {
+        out[at] = name[at];
+    }
+    out[at] = '\0';
+}
+
+static uint16_t segment_number(const W16Loaded *loaded, uint16_t count, uint16_t cs)
+{
+    for (uint16_t i = 0; i < count; i++) {
+        if (loaded->selectors[i] == cs) {
+            return (uint16_t) (i + 1U);
+        }
+    }
+
+    return 0;
+}
+
+/*
+ * The fatal box for a fault at CS:IP (ADR-295): where, in the task's module or
+ * a library's, by the segment's number; the registers and the bytes there. It
+ * is shown on the faulting thread, owned by no window; until it closes no
+ * 16-bit code runs.
+ */
+static void show_fatal(Vm *machine, const GuestRegs *regs, fault16_kind_t kind)
+{
+    static char text[FAULTBOX_DETAILS_SIZE];
+    FaultBoxDetails details;
+    char module[MODULE_NAME_SIZE] = "";
+    const char *name = 0;
+    uint32_t length = 0;
+    const char *path = host.path;
+    uint16_t segment = segment_number(host.loaded, host.ne->segment_count, regs->cs);
+
+    if (w16_ne_module_name(host.ne, &name, &length)) {
+        copy_name(module, name, length);
+    }
+    for (uint32_t i = 0; segment == 0 && i < W16_LIBRARIES; i++) {
+        const W16Library *library = &host.libraries[i];
+
+        if (library->used) {
+            segment = segment_number(&library->loaded, library->ne.segment_count, regs->cs);
+            if (segment != 0) {
+                copy_name(module, library->name, sizeof(library->name));
+                path = library->path;
+            }
+        }
+    }
+    details.module = module;
+    details.file = file_part(path);
+    details.what = fault_words[kind];
+    details.segment = segment;
+    details.offset = regs->eip;
+    details.regs = *regs;
+    details.byte_count = 0;
+    while (details.byte_count < FAULTBOX_BYTES &&
+           cpu_read(machine, regs->cs, (regs->eip + details.byte_count) & DOS_OFFSET_MASK,
+                    &details.bytes[details.byte_count], 1)) {
+        details.byte_count++;
+    }
+    (void) faultbox_details(&details, text, sizeof(text));
+    host.boxing = true;
+    faultbox_show(0, module, text);
+    host.boxing = false;
+}
+
 /*
  * A fault in the task's code, through Windows 95's fault table (ADR-293): a
- * write through a null selector goes on past the instruction. Every other
- * answer still ends the task with the fault's exception, PROVISIONAL until
- * the table's boxes and its redo are built.
+ * write through a null selector goes on past the instruction; what the table
+ * ends the task with shows the fatal box first. The white box's questions
+ * still end the task at once, PROVISIONAL until that box is built; a redo,
+ * which QEMU's TCG never asks for (it checks no data segment), ends the task
+ * with the fatal box, PROVISIONAL until a redo can be tested.
  */
 static cpu_next_t on_fault(Vm *machine, const CpuEvent *event, GuestRegs *regs)
 {
@@ -240,6 +338,9 @@ static cpu_next_t on_fault(Vm *machine, const CpuEvent *event, GuestRegs *regs)
     if (answer.action == Fault16Skip) {
         regs->eip = (regs->eip + fault.instruction.length) & DOS_OFFSET_MASK;
         return CpuGoOn;
+    }
+    if (answer.action != Fault16Ask) {
+        show_fatal(machine, regs, answer.kind);
     }
     host.dos.faulted = true;
     host.dos.fault_vector = event->vector;
