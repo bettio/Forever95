@@ -12,6 +12,7 @@
 #include "k16_registry.h"
 #include "kb16_registry.h"
 #include "sh16_registry.h"
+#include "snd16_registry.h"
 #include "u16_registry.h"
 #include "w16_handlers.h"
 
@@ -22,6 +23,7 @@ static const W16Built user_built[] = {W16_USER_ENTRIES(W16_BUILT)};
 static const W16Built gdi_built[] = {W16_GDI_ENTRIES(W16_BUILT)};
 static const W16Built keyboard_built[] = {W16_KEYBOARD_ENTRIES(W16_BUILT)};
 static const W16Built shell_built[] = {W16_SHELL_ENTRIES(W16_BUILT)};
+static const W16Built sound_built[] = {W16_SOUND_ENTRIES(W16_BUILT)};
 
 const W16Registry w16_registries[W16ModuleCount] = {
     {kernel_built, sizeof(kernel_built) / sizeof(kernel_built[0])},
@@ -29,4 +31,5 @@ const W16Registry w16_registries[W16ModuleCount] = {
     {gdi_built, sizeof(gdi_built) / sizeof(gdi_built[0])},
     {keyboard_built, sizeof(keyboard_built) / sizeof(keyboard_built[0])},
     {shell_built, sizeof(shell_built) / sizeof(shell_built[0])},
+    {sound_built, sizeof(sound_built) / sizeof(sound_built[0])},
 };

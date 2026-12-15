@@ -378,6 +378,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/w16host/sel16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/keyboard16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/shell16.c"
+        "${CMAKE_SOURCE_DIR}/programs/w16host/sound16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/res16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/format16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/instance16.c"
@@ -21477,6 +21478,12 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16USE SOURCES use.c IMPORTS W16ADD W16DLL OUT_VARIABLE w16_use_program)
             forever95_build_ne_fixture(
                 NAME W16SHELL SOURCES shell.c IMPORTS SHELLABOUT SHELL OUT_VARIABLE w16_shell_program)
+            forever95_build_ne_fixture(
+                NAME W16SOUND
+                SOURCES sound.c
+                IMPORTS OPENSOUND SOUND CLOSESOUND SOUND SETVOICEQUEUESIZE SOUND SETVOICEACCENT SOUND
+                        SETVOICENOTE SOUND COUNTVOICENOTES SOUND STARTSOUND SOUND STOPSOUND SOUND
+                OUT_VARIABLE w16_sound_program)
             forever95_build_ne_fixture(NAME W16EXEC SOURCES exec.c OUT_VARIABLE w16_exec_program)
             forever95_build_ne_fixture(NAME W16CHILD SOURCES child.c OUT_VARIABLE w16_child_program)
             forever95_build_ne_fixture(NAME W16NEST SOURCES nest.c OUT_VARIABLE w16_nest_program)
@@ -22071,6 +22078,27 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "APP_STDOUT: W16SHELL:about|answer=1"
                     "RUN: exited"
                     "APP_EXIT: 22"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # SOUND, the voice calls WinMine plays its tunes with, as Windows 95's
+            # MMSOUND.DRV answers them without MMSYSTEM (ADR-292): OpenSound
+            # refuses, every other call answers 0.
+            forever95_add_runtime_test(
+                NAME run.w16_sound
+                APP "${w16_sound_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16SOUND.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 9"
                     "RUN: done"
                 REJECT
                     "DLL_STUB:"

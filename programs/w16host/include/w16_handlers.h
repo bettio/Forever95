@@ -363,6 +363,11 @@ cpu_next_t kb16_OemToAnsiBuff(W16Host *host, GuestRegs *regs);
 /* SHELL (shell16.c). */
 cpu_next_t sh16_ShellAbout(W16Host *host, GuestRegs *regs);
 
+/* SOUND (sound16.c). */
+cpu_next_t snd16_OpenSound(W16Host *host, GuestRegs *regs);
+cpu_next_t snd16_NoDevice(W16Host *host, GuestRegs *regs);
+cpu_next_t snd16_Wep(W16Host *host, GuestRegs *regs);
+
 /* WinExec's children (exec16.c): the one an instance stands for, its usage and its path. */
 W16Child *w16_child_of(W16Host *host, uint16_t instance);
 uint16_t w16_child_usage(W16Host *host, const W16Child *child);
