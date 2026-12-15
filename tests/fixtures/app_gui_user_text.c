@@ -8,8 +8,9 @@
  * the API it calls.
  *
  * USER32's calls MFC's DLLs import for text and tables: CharLowerBuffA,
- * OemToCharA, GetTabbedTextExtentA and CopyAcceleratorTableA. It reports
- * through its exit status (ADR-029).
+ * OemToCharA, GetTabbedTextExtentA and CopyAcceleratorTableA; and
+ * CreateAcceleratorTableA, which W16HOST makes a 16-bit program's tables with.
+ * It reports through its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -38,8 +39,11 @@ __declspec(dllimport) long __stdcall TabbedTextOutA(void *hDC, int X, int Y, con
 __declspec(dllimport) void *__stdcall LoadAcceleratorsA(void *hInstance, const char *lpTableName);
 __declspec(dllimport) int __stdcall CopyAcceleratorTableA(void *hAccelSrc, ACCEL *lpAccelDst,
                                                           int cAccelEntries);
+__declspec(dllimport) void *__stdcall CreateAcceleratorTableA(const ACCEL *lpaccl, int cEntries);
 
 #define FVIRTKEY 0x01
+#define FSHIFT 0x04
+#define FCONTROL 0x08
 #define FALT 0x10
 
 static unsigned long checks;
@@ -122,6 +126,33 @@ static int copy_table_right(void)
            entries[2].key == 0x5555;
 }
 
+/*
+ * A table made from two ACCELs holds them as they were given, the mark of
+ * the last left out of what is copied back; none is made of no entries.
+ */
+static int create_table_right(void)
+{
+    static const ACCEL given[2] = {
+        {FVIRTKEY | FCONTROL | FSHIFT, 0, 'S', 201},
+        {FALT, 0, 'q', 202},
+    };
+    ACCEL back[2];
+    void *table;
+    void *empty;
+    int count;
+    int copied;
+
+    app_fill(back, 0x55, sizeof(back));
+    CALL(table = CreateAcceleratorTableA(given, 2));
+    CALL(empty = CreateAcceleratorTableA(given, 0));
+    CALL(count = CopyAcceleratorTableA(table, 0, 0));
+    CALL(copied = CopyAcceleratorTableA(table, back, 2));
+
+    return table != 0 && empty == 0 && count == 2 && copied == 2 &&
+           back[0].fVirt == (FVIRTKEY | FCONTROL | FSHIFT) && back[0].key == 'S' &&
+           back[0].cmd == 201 && back[1].fVirt == FALT && back[1].key == 'q' && back[1].cmd == 202;
+}
+
 void mainCRTStartup(void)
 {
     if (lower_buff_right()) {
@@ -135,6 +166,9 @@ void mainCRTStartup(void)
     }
     if (copy_table_right()) {
         checks |= APP_GUI_UTEXT_COPY_TABLE;
+    }
+    if (create_table_right()) {
+        checks |= APP_GUI_UTEXT_CREATE_TABLE;
     }
     if (stack_balanced) {
         checks |= APP_GUI_UTEXT_STACK_BALANCE;

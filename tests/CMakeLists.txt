@@ -15992,6 +15992,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_utext_tabbed_extent PASS"
             "CHECK: gui_utext_copy_table PASS"
             "CHECK: gui_utext_stack_balance PASS"
+            "CHECK: gui_utext_create_table PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

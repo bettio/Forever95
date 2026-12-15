@@ -1739,6 +1739,7 @@
 #define APP_GUI_UTEXT_TABBED_EXTENT 0x0004
 #define APP_GUI_UTEXT_COPY_TABLE 0x0008
 #define APP_GUI_UTEXT_STACK_BALANCE 0x0010
+#define APP_GUI_UTEXT_CREATE_TABLE 0x0020
 
 /* gui.user_queue, one bit per check the program of MFC's queue and DDE calls makes. */
 #define APP_GUI_UQUEUE_POST_THREAD 0x0001

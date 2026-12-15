@@ -287,6 +287,51 @@ LONG WINAPI u32_CopyAcceleratorTableA(DWORD hAccelSrc, void *lpAccelDst, LONG cA
     return copied;
 }
 
+/*
+ * A table of @p cEntries ACCELs, made as LoadAcceleratorsA makes one from a
+ * resource's entries and the process's until it ends: translated with and
+ * copied as the others are. No entries, or an array it cannot read, make
+ * none, and entries past what a table holds are left out (PROVISIONAL: not
+ * measured on Windows 95).
+ */
+DWORD WINAPI u32_CreateAcceleratorTableA(const void *lpaccl, LONG cEntries)
+{
+    GuiCall call;
+    uint8_t bytes[GUI_ACCEL_ENTRIES * GUI_ACCEL_RESOURCE_ENTRY];
+    uint32_t count = cEntries < 0 ? 0 : (uint32_t) cEntries;
+    uint32_t handle = 0;
+
+    if (count > GUI_ACCEL_ENTRIES) {
+        count = GUI_ACCEL_ENTRIES;
+    }
+    memset(bytes, 0, sizeof(bytes));
+    for (uint32_t index = 0; index < count; index++) {
+        uint8_t *entry = &bytes[index * GUI_ACCEL_RESOURCE_ENTRY];
+        ACCEL accel;
+
+        if (!process_copy_in(&accel, (const uint8_t *) lpaccl + index * sizeof(accel),
+                             sizeof(accel))) {
+            count = 0;
+            break;
+        }
+        entry[0] = (uint8_t) (accel.fVirt & ~GUI_ACCEL_LAST);
+        if (index + 1 == count) {
+            entry[0] |= GUI_ACCEL_LAST;
+        }
+        memcpy(entry + 2, &accel.key, sizeof(accel.key));
+        memcpy(entry + 4, &accel.cmd, sizeof(accel.cmd));
+    }
+
+    gui_gateway_enter(&call, GuiOpLoadResource);
+    if (count != 0) {
+        handle = gui_accel_create(&user32_desktop()->resources, call.context.pid, 0, 0, bytes,
+                                  count * GUI_ACCEL_RESOURCE_ENTRY);
+    }
+    gui_gateway_leave(&call);
+
+    return handle;
+}
+
 static bool key_down(const User32Desktop *state, uint32_t vk)
 {
     return (state->key_state[vk] & GUI_KEY_DOWN) != 0;

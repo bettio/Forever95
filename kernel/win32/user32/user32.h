@@ -326,7 +326,8 @@ extern "C" {
     X(ActivateKeyboardLayout)                                                                      \
     X(GetKeyboardLayoutList)                                                                       \
     X(ChangeClipboardChain)                                                                        \
-    X(SetClipboardViewer)
+    X(SetClipboardViewer)                                                                          \
+    X(CreateAcceleratorTableA)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -488,6 +489,7 @@ BOOL WINAPI u32_OemToCharA(const char *lpszSrc, char *lpszDst);
 DWORD WINAPI u32_GetTabbedTextExtentA(DWORD hDC, const char *lpString, LONG nCount,
                                       LONG nTabPositions, const LONG *lpnTabStopPositions);
 LONG WINAPI u32_CopyAcceleratorTableA(DWORD hAccelSrc, void *lpAccelDst, LONG cAccelEntries);
+DWORD WINAPI u32_CreateAcceleratorTableA(const void *lpaccl, LONG cEntries);
 BOOL WINAPI u32_PostThreadMessageA(DWORD idThread, DWORD Msg, DWORD wParam, DWORD lParam);
 BOOL WINAPI u32_WaitMessage(void);
 BOOL WINAPI u32_SetMessageQueue(LONG cMessagesMax);

@@ -10446,6 +10446,7 @@ static const StatusCheck gui_user_text_checks[] = {
     {"gui_utext_tabbed_extent", APP_GUI_UTEXT_TABBED_EXTENT},
     {"gui_utext_copy_table", APP_GUI_UTEXT_COPY_TABLE},
     {"gui_utext_stack_balance", APP_GUI_UTEXT_STACK_BALANCE},
+    {"gui_utext_create_table", APP_GUI_UTEXT_CREATE_TABLE},
 };
 
 #define GUI_USER_TEXT_CHECKS_LEN (sizeof(gui_user_text_checks) / sizeof(gui_user_text_checks[0]))

@@ -8,3 +8,4 @@ GetTabbedTextExtentA@20
 TabbedTextOutA@32
 LoadAcceleratorsA@8
 CopyAcceleratorTableA@12
+CreateAcceleratorTableA@8
