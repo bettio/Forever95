@@ -32,6 +32,8 @@ typedef struct
     /* The tail of a start that gives none. */
     BOOL has_params;
     char params[APPS_INF_PARAMS_SIZE];
+    /* The window goes when the program ends, whatever it left on its screen. */
+    BOOL close_on_exit;
 } DosSettings;
 
 /**

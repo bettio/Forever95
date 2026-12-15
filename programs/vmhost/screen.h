@@ -42,8 +42,6 @@ typedef struct
     DWORD cursor_size;
     BOOL cursor_visible;
     BOOL cursor_valid;
-    /* Whether the program has changed the screen since it started. */
-    BOOL drawn;
 } Screen;
 
 /**
@@ -51,10 +49,9 @@ typedef struct
  *        80x25, or a parent's, whose window's cells and cursor seed video
  *        memory and the data area, grown to 25 rows for the program's run
  *
- * Video memory starts blank, every page, as the BIOS's mode 3 leaves it; a
- * console gets its first page at once, so that only what the program does
- * afterwards counts as drawing. Called before video_start, which takes the
- * cursor from the data area.
+ * Video memory starts blank, every page, as the BIOS's mode 3 leaves it, and
+ * a console gets its first page at once. Called before video_start, which
+ * takes the cursor from the data area.
  */
 void screen_start(Screen *screen, Vm *vm, HANDLE output, BOOL shared);
 
@@ -67,5 +64,16 @@ void screen_flush(Screen *screen, Vm *vm, const Video *video);
  *        cursor's look stays as the program left it
  */
 void screen_end(Screen *screen, Vm *vm, const Video *video);
+
+/**
+ * @brief Whether the screen the console last got is blank: every cell a space
+ *        in attribute 07h, wherever the cursor is
+ *
+ * It is what Windows 95 goes by when a DOS program ends in a window of its
+ * own: a blank screen closes the window at once, and anything else keeps it,
+ * a blank in another attribute or a NUL included, though they look the same
+ * (D2DRAW's endings). A screen no console shows has nothing to keep.
+ */
+BOOL screen_blank(const Screen *screen);
 
 #endif /* _VMHOST_SCREEN_H_ */

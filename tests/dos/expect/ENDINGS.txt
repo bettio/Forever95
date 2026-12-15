@@ -1,0 +1,51 @@
+=ENDINGS line one
+=ENDINGS line two
+=ENDINGS:left|mode=6B|cursor=0200|first=0745|last=0720
+=ENDINGS:END|verdict=0
+=ENDINGS:left|mode=76|cursor=0200|first=0745|last=0720
+=ENDINGS:END|verdict=0
+=ENDINGS to handle 2
+=ENDINGS:left|mode=65|cursor=0100|first=0745|last=0720
+=ENDINGS:END|verdict=0
+=ENDINGS line one
+=ENDINGS line two
+=ENDINGS:left|mode=61|cursor=0000|first=1F20|last=1F20
+=ENDINGS:END|verdict=0
+=ENDINGS:left|mode=6C|cursor=0000|first=0720|last=0741
+=ENDINGS:END|verdict=0
+=ENDINGS line one
+=ENDINGS line two
+=ENDINGS:left|mode=7A|cursor=0000|first=0700|last=0700
+=ENDINGS:END|verdict=0
+=ENDINGS line one
+=ENDINGS line two
+=ENDINGS:left|mode=6D|cursor=0000|first=0720|last=0720
+=ENDINGS:END|verdict=0
+=ENDINGS line one
+=ENDINGS line two
+=ENDINGS:left|mode=73|cursor=0000|first=0720|last=0720
+=ENDINGS:END|verdict=0
+=ENDINGS line one
+=ENDINGS line two
+=ENDINGS:left|mode=62|cursor=1800|first=0720|last=0720
+=ENDINGS:END|verdict=0
+=ENDINGS line one
+=ENDINGS line two
+=ENDINGS:left|mode=68|cursor=0000|first=0720|last=0720
+=ENDINGS:END|verdict=0
+=ENDINGS:left|mode=78|cursor=0505|first=0720|last=0720
+=ENDINGS:END|verdict=0
+=ENDINGS:left|mode=6E|cursor=0000|first=0720|last=0720
+=ENDINGS:END|verdict=0
+=ENDINGS line one
+=ENDINGS line two
+=ENDINGS:left|mode=67|cursor=0000|first=0F20|last=0F20
+=ENDINGS:END|verdict=0
+=ENDINGS line one
+=ENDINGS line two
+=ENDINGS:left|mode=6A|cursor=0000|first=0020|last=0020
+=ENDINGS:END|verdict=0
+=ENDINGS line one
+=ENDINGS line two
+=ENDINGS:left|mode=71|cursor=0000|first=7020|last=7020
+=ENDINGS:END|verdict=0

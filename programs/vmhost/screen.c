@@ -97,7 +97,6 @@ void screen_start(Screen *screen, Vm *vm, HANDLE output, BOOL shared)
     screen->top = 0;
     screen->shadow_valid = FALSE;
     screen->cursor_valid = FALSE;
-    screen->drawn = FALSE;
     for (DWORD at = 0; at < VIDEO_BYTES; at += 2) {
         cells[at] = ' ';
         cells[at + 1] = 0x07;
@@ -244,7 +243,6 @@ void screen_flush(Screen *screen, Vm *vm, const Video *video)
 
         WriteConsoleOutputA(screen->output, &now[first * SCREEN_COLUMNS], shape, origin, &region);
         copy_cells(screen->shadow, now, SCREEN_ROWS * SCREEN_COLUMNS);
-        screen->drawn = screen->drawn || screen->shadow_valid;
         screen->shadow_valid = TRUE;
     }
     flush_cursor(screen, vm, video, start);
@@ -279,4 +277,18 @@ void screen_end(Screen *screen, Vm *vm, const Video *video)
     SetConsoleWindowInfo(screen->output, TRUE, &screen->old_window);
     SetConsoleScreenBufferSize(screen->output, screen->old_size);
     SetConsoleCursorPosition(screen->output, screen->cursor);
+}
+
+BOOL screen_blank(const Screen *screen)
+{
+    if (!screen->shown || !screen->shadow_valid) {
+        return TRUE;
+    }
+    for (DWORD at = 0; at < SCREEN_ROWS * SCREEN_COLUMNS; at++) {
+        if (screen->shadow[at].Char.AsciiChar != ' ' || screen->shadow[at].Attributes != 0x07) {
+            return FALSE;
+        }
+    }
+
+    return TRUE;
 }

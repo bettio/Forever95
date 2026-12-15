@@ -18,6 +18,8 @@
 /* Windows 95's own file is 62,339 bytes; one past a megabyte is some other file. */
 #define INF_SIZE_MOST 0x100000UL
 #define INVALID_FILE_SIZE 0xFFFFFFFFUL
+/* Enable's word for "close on exit", which one of Windows 95's entries has (MW.EXE). */
+#define CLOSE_ON_EXIT "cwe"
 
 static DWORD length_of(const char *text)
 {
@@ -109,6 +111,7 @@ void settings_read(const char *path, DosSettings *settings_out)
     settings_out->directory[0] = '\0';
     settings_out->has_params = FALSE;
     settings_out->params[0] = '\0';
+    settings_out->close_on_exit = FALSE;
     for (at = 0; path[at] != '\0' && at + 1 < sizeof(directory); at++) {
         directory[at] = path[at];
         if (path[at] == '\\') {
@@ -127,6 +130,7 @@ void settings_read(const char *path, DosSettings *settings_out)
     if (!entry.starts_in_place) {
         lstrcpynA(settings_out->directory, directory, sizeof(settings_out->directory));
     }
+    settings_out->close_on_exit = apps_inf_enables(&entry, CLOSE_ON_EXIT);
     /* Params' "?" has Windows 95 ask for them in a box (D2, R1), which is not built: none then. */
     if (entry.has_params && !(entry.params[0] == '?' && entry.params[1] == '\0')) {
         settings_out->has_params = TRUE;

@@ -24,7 +24,9 @@
  * "Finished - NAME" once the program has ended, until the window is closed.
  * A program Windows 95 knows by its file's name starts in such a window with
  * the settings APPS.INF keeps for it: its title, the directory it runs in
- * and the tail of a start that gives none (D2, W6; settings.c).
+ * and the tail of a start that gives none (D2, W6; settings.c). The window
+ * stays only for what the program left on its screen: a blank screen closes
+ * it at once, and so does a setting that asks for it (D2, W4).
  * With no console at all it makes one, as Windows 95 gave DETACHED_PROCESS a
  * window all the same. Given standard handles that are not a console, an MZ
  * program writes into them, its window titled with its path, and ends at
@@ -908,8 +910,15 @@ void mainCRTStartup(void)
     if (dos.faulted) {
         RaiseException(exception_of(dos.fault_vector), EXCEPTION_NONCONTINUABLE, 0, 0);
     }
-    /* A program that ended because its window was closed leaves no window behind (D1CLOSE). */
-    if (own && (origin & ORIGIN_WINDOW) != 0 && !(mz && given_handles) && host.screen.drawn &&
+    /*
+     * The window stays for what is on the screen. Windows 95 closes a finished
+     * program's window at once when the screen is blank, as EDIT leaves it and
+     * as a program that never wrote does, and when the program's settings ask
+     * for the close (D2DRAW's endings; APPS.INF's Enable=cwe). A program that
+     * ended because its window was closed leaves none either (D1CLOSE).
+     */
+    if (own && (origin & ORIGIN_WINDOW) != 0 && !(mz && given_handles) &&
+        !settings.close_on_exit && !screen_blank(&host.screen) &&
         !host.multiplex.close_acknowledged) {
         linger(dos.exit_code);
     }

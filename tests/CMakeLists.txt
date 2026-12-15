@@ -1088,6 +1088,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME UTILSTRT SOURCES utilstrt.c OUT_VARIABLE dos_utilstrt_program)
     forever95_build_dos_fixture(NAME PEEK SOURCES peek.c OUT_VARIABLE dos_peek_program)
     forever95_build_dos_fixture(NAME KNOWN SOURCES known.c OUT_VARIABLE dos_known_program)
+    forever95_build_dos_fixture(NAME ENDINGS SOURCES endings.c OUT_VARIABLE dos_endings_program)
     forever95_build_dos_fixture(NAME MOUSE SOURCES mouse.c OUT_VARIABLE dos_mouse_program)
 endif()
 
@@ -23476,12 +23477,13 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             OUT_VARIABLE FOREVER95_APP_DOS_KNOWN_FIXTURE)
         set(dos_known_inf "${CMAKE_CURRENT_SOURCE_DIR}/disks/dos_known.inf")
         file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_known.txt"
-            CONTENT "dir WINDOWS\ndir WINDOWS\\INF\nfile WINDOWS\\INF\\APPS.INF ${dos_known_inf}\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\ndir APPS\ndir APPS\\A1\nfile APPS\\A1\\TITLED.EXE ${dos_known_program}\nfile APPS\\A1\\PLACED.EXE ${dos_known_program}\nfile APPS\\A1\\NEEDS.EXE ${dos_known_program}\nfile APPS\\A1\\OTHER.DAT ${dos_known_inf}\nfile APPS\\A1\\TAILED.EXE ${dos_known_program}\nfile APPS\\A1\\BARE.EXE ${dos_known_program}\nfile APPS\\A1\\KNOWN.EXE ${dos_known_program}\ndir APPS\\A2\nfile APPS\\A2\\NEEDS.EXE ${dos_known_program}\n"
+            CONTENT "dir WINDOWS\ndir WINDOWS\\INF\nfile WINDOWS\\INF\\APPS.INF ${dos_known_inf}\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\ndir APPS\ndir APPS\\A1\nfile APPS\\A1\\TITLED.EXE ${dos_known_program}\nfile APPS\\A1\\PLACED.EXE ${dos_known_program}\nfile APPS\\A1\\NEEDS.EXE ${dos_known_program}\nfile APPS\\A1\\OTHER.DAT ${dos_known_inf}\nfile APPS\\A1\\TAILED.EXE ${dos_known_program}\nfile APPS\\A1\\BARE.EXE ${dos_known_program}\nfile APPS\\A1\\KNOWN.EXE ${dos_known_program}\nfile APPS\\A1\\ENDINGS.EXE ${dos_endings_program}\nfile APPS\\A1\\CLOSES.EXE ${dos_endings_program}\ndir APPS\\A2\nfile APPS\\A2\\NEEDS.EXE ${dos_known_program}\n"
             @ONLY)
         forever95_build_disk(
             NAME dos_known
             MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_known.txt"
-            FILES "${dos_known_program}" "${dos_known_inf}" "${FOREVER95_DOSHOST_PROGRAM}"
+            FILES "${dos_known_program}" "${dos_endings_program}" "${dos_known_inf}"
+                  "${FOREVER95_DOSHOST_PROGRAM}"
             OUT_VARIABLE FOREVER95_DISK_DOS_KNOWN)
         forever95_add_qemu_test(
             NAME k32.dos_known
@@ -23496,6 +23498,37 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "LOADED: C:\\APPS\\A1\\TITLED.EXE"
                 "LOADED: C:\\APPS\\A2\\NEEDS.EXE"
                 "CHECK: dos_known_ran PASS"
+                "CHECK: space_destroyed PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
+        # ADR-320, D2's W4: what a DOS program leaves on its screen at each
+        # of D2DRAW's fifteen endings, read back by the program itself, held
+        # to what D2DRAW read on Windows 95: the cursor and the first and
+        # last cells. It is what the window's end goes by (gui.dos_endings).
+        forever95_build_pe_fixture(
+            NAME app_dos_endings
+            SOURCE app_dos_endings.c
+            DEF kernel32_dos_endings.def
+            PROFILE minimal
+            OUT_VARIABLE FOREVER95_APP_DOS_ENDINGS_FIXTURE)
+        forever95_add_qemu_test(
+            NAME k32.dos_endings
+            APP "${FOREVER95_APP_DOS_ENDINGS_FIXTURE}"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_KNOWN}"
+            LABELS "component;win32;process"
+            TIMEOUT 60
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/ENDINGS.txt"
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "LOADED: C:\\APPS\\A1\\ENDINGS.EXE"
+                "CHECK: dos_endings_ran PASS"
                 "CHECK: space_destroyed PASS"
                 "CHECK: volumes_released PASS"
                 "TEST_RESULT: PASS"
@@ -23978,6 +24011,56 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "CHECK: dos_known_retitled PASS"
                     "CHECK: dos_known_name_retitled PASS"
                     "CHECK: dos_known_stack_balance PASS"
+                    "CHECK: view_ended PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+
+            # ADR-320, D2's W4: a DOS program's window at the program's end.
+            # A screen whose every cell is a blank in attribute 07h closes it
+            # at once, wherever the cursor is, cleared or never written;
+            # anything else keeps it "Finished" until it is closed: text, one
+            # character, blanks in another attribute, NULs. A program whose
+            # APPS.INF entry enables the close leaves none whatever it left.
+            forever95_build_pe_fixture(
+                NAME app_dos_endings_window
+                SOURCE app_dos_endings_window.c
+                DEF kernel32_dos_endings_window.def
+                LIBRARIES user32_dos_endings_window.def
+                PROFILE minimal
+                OUT_VARIABLE dos_endings_window_fixture)
+            forever95_add_qemu_test(
+                NAME gui.dos_endings
+                APP "${dos_endings_window_fixture}"
+                SYSTEM c_drive
+                LIBRARIES "${FOREVER95_DISK_DOS_KNOWN}"
+                CONSOLE_VIEW
+                LABELS "component;win32;gui;process"
+                TIMEOUT 180
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\APPS\\A1\\ENDINGS.EXE"
+                    "LOADED: C:\\APPS\\A1\\CLOSES.EXE"
+                    "CHECK: dos_endings_lines PASS"
+                    "CHECK: dos_endings_teletype PASS"
+                    "CHECK: dos_endings_handle_2 PASS"
+                    "CHECK: dos_endings_blue PASS"
+                    "CHECK: dos_endings_last_cell PASS"
+                    "CHECK: dos_endings_nuls PASS"
+                    "CHECK: dos_endings_mode_set PASS"
+                    "CHECK: dos_endings_scrolled PASS"
+                    "CHECK: dos_endings_blanked_low PASS"
+                    "CHECK: dos_endings_blanked PASS"
+                    "CHECK: dos_endings_cursor PASS"
+                    "CHECK: dos_endings_nothing PASS"
+                    "CHECK: dos_endings_bright PASS"
+                    "CHECK: dos_endings_black PASS"
+                    "CHECK: dos_endings_reverse PASS"
+                    "CHECK: dos_endings_asked PASS"
                     "CHECK: view_ended PASS"
                     "CHECK: volumes_released PASS"
                     "TEST_RESULT: PASS"

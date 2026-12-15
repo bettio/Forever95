@@ -202,6 +202,7 @@
 #define GUI_DOS_FINISHED_SUITE "gui.dos_finished"
 #define GUI_DOS_CASCADE_SUITE "gui.dos_cascade"
 #define GUI_DOS_KNOWN_SUITE "gui.dos_known"
+#define GUI_DOS_ENDINGS_SUITE "gui.dos_endings"
 #define GUI_DOS_REDIRECT_SUITE "gui.dos_redirect"
 #define GUI_KEYBD_WAKE_SUITE "gui.keybd_wake"
 #define GUI_WORK_AREA_SUITE "gui.work_area"
@@ -334,6 +335,7 @@
 #define K32_DOS_CHARS_SUITE "k32.dos_chars"
 #define K32_DOS_RUN_SUITE "k32.dos_run"
 #define K32_DOS_KNOWN_SUITE "k32.dos_known"
+#define K32_DOS_ENDINGS_SUITE "k32.dos_endings"
 #define K32_DOS_SESSION_SUITE "k32.dos_session"
 #define GUI_DOS_CLOSE_AWARE_SUITE "gui.dos_close_aware"
 #define K32_DOS_FILES_SUITE "k32.dos_files"
@@ -4471,6 +4473,16 @@ static void run_dos_known_suite(const SuiteContext *context)
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
 }
 
+/* ADR-320: what a DOS program left on its screen at each of its endings, its lines its own. */
+static void run_dos_endings_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_endings_ran", APP_DOS_ENDINGS_RAN},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+}
+
 /* ADR-315: a DOS program driven through the console it shares, its rows and files printed. */
 static void run_dos_session_suite(const SuiteContext *context)
 {
@@ -7012,6 +7024,32 @@ static void run_dos_known_window_suite(const SuiteContext *context)
         {"dos_known_retitled", APP_DOS_KNOWN_WINDOW_RETITLED},
         {"dos_known_name_retitled", APP_DOS_KNOWN_WINDOW_NAME_RETITLED},
         {"dos_known_stack_balance", APP_DOS_KNOWN_WINDOW_STACK_BALANCE},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+    check_view_ended();
+}
+
+/* ADR-320: a blank screen closes a finished DOS program's window; anything else keeps it. */
+static void run_dos_endings_window_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_endings_lines", APP_DOS_ENDINGS_WINDOW_LINES},
+        {"dos_endings_teletype", APP_DOS_ENDINGS_WINDOW_TELETYPE},
+        {"dos_endings_handle_2", APP_DOS_ENDINGS_WINDOW_HANDLE_2},
+        {"dos_endings_blue", APP_DOS_ENDINGS_WINDOW_BLUE},
+        {"dos_endings_last_cell", APP_DOS_ENDINGS_WINDOW_LAST_CELL},
+        {"dos_endings_nuls", APP_DOS_ENDINGS_WINDOW_NULS},
+        {"dos_endings_mode_set", APP_DOS_ENDINGS_WINDOW_MODE_SET},
+        {"dos_endings_scrolled", APP_DOS_ENDINGS_WINDOW_SCROLLED},
+        {"dos_endings_blanked_low", APP_DOS_ENDINGS_WINDOW_BLANKED_LOW},
+        {"dos_endings_blanked", APP_DOS_ENDINGS_WINDOW_BLANKED},
+        {"dos_endings_cursor", APP_DOS_ENDINGS_WINDOW_CURSOR},
+        {"dos_endings_nothing", APP_DOS_ENDINGS_WINDOW_NOTHING},
+        {"dos_endings_bright", APP_DOS_ENDINGS_WINDOW_BRIGHT},
+        {"dos_endings_black", APP_DOS_ENDINGS_WINDOW_BLACK},
+        {"dos_endings_reverse", APP_DOS_ENDINGS_WINDOW_REVERSE},
+        {"dos_endings_asked", APP_DOS_ENDINGS_WINDOW_ASKED},
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
@@ -13205,6 +13243,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dos_run_suite(context);
     } else if (strcmp(name, K32_DOS_KNOWN_SUITE) == 0) {
         run_dos_known_suite(context);
+    } else if (strcmp(name, K32_DOS_ENDINGS_SUITE) == 0) {
+        run_dos_endings_suite(context);
     } else if (strcmp(name, K32_DOS_SESSION_SUITE) == 0) {
         run_dos_session_suite(context);
     } else if (strcmp(name, K32_DOS_FILES_SUITE) == 0) {
@@ -13513,6 +13553,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dos_cascade_suite(context);
     } else if (strcmp(name, GUI_DOS_KNOWN_SUITE) == 0) {
         run_dos_known_window_suite(context);
+    } else if (strcmp(name, GUI_DOS_ENDINGS_SUITE) == 0) {
+        run_dos_endings_window_suite(context);
     } else if (strcmp(name, GUI_DOS_REDIRECT_SUITE) == 0) {
         run_dos_redirect_suite(context);
     } else if (strcmp(name, GUI_DOS_CLOSE_AWARE_SUITE) == 0) {
