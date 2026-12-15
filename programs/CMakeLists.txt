@@ -95,11 +95,10 @@ forever95_build_program(
             local.c system16.c heap16.c file16.c string16.c module16.c exec16.c catch16.c sel16.c keyboard16.c res16.c format16.c instance16.c handles16.c widen16.c proc16.c msg16.c window16.c message16.c geometry16.c gdi16.c draw16.c paint16.c dib16.c iconres.c icon16.c template16.c menu16.c dialog16.c more16.c shell16.c sound16.c reg16.c w16_modules.c ../vmhost/cpu.c ../vmhost/segments.c ../vmhost/pm16.c
             ../vmhost/services.c ../vmhost/dos_files.c ../vmhost/dos_dirs.c
             ../vmhost/dos_os.c ../vmhost/command.c
-            ../../kernel/arch/i386/ldt_check.c ../../kernel/arch/i386/vm86/decode.c
+            ../../kernel/arch/i386/ldt_check.c ../vmhost/decode16.c
     IMPORTS kernel32.def user32.def gdi32.def shell32.def advapi32.def
     HEADERS ${w16host_headers}
             "${CMAKE_SOURCE_DIR}/kernel/arch/i386/ldt_check.h"
-            "${CMAKE_SOURCE_DIR}/kernel/arch/i386/vm86/decode.h"
             "${FOREVER95_W16_MODULE_DATA}"
     OUT_VARIABLE w16host_program)
 add_dependencies(program_W16HOST_EXE w16_module_data)

@@ -8,7 +8,7 @@
 
 #include <stddef.h>
 
-#include "decode.h"
+#include "decode16.h"
 #include "segments.h"
 #include "win32.h"
 
@@ -586,9 +586,9 @@ static void context_of(Context *context, const GuestRegs *regs)
 }
 
 /* The instruction at CS:IP, as many of its bytes as its segment holds. */
-static bool instruction_at(Vm *vm, const GuestRegs *regs, Vm86Instruction *out)
+static bool instruction_at(Vm *vm, const GuestRegs *regs, Decode16Instruction *out)
 {
-    uint8_t bytes[VM86_INSTRUCTION_MAX];
+    uint8_t bytes[DECODE16_INSTRUCTION_MAX];
     uint32_t available = 0;
 
     while (available < sizeof(bytes) &&
@@ -596,7 +596,7 @@ static bool instruction_at(Vm *vm, const GuestRegs *regs, Vm86Instruction *out)
         available++;
     }
 
-    return vm86_decode(bytes, available, out);
+    return decode16(bytes, available, regs, out);
 }
 
 /*
@@ -610,7 +610,7 @@ static cpu_step_t step_of(Vm *vm, const ExceptionRecord *record, GuestRegs *regs
 {
     uint32_t vector = record->NumberParameters >= 4 ? record->ExceptionInformation[2] : 0;
     uint32_t error = record->NumberParameters >= 4 ? record->ExceptionInformation[3] : 0;
-    Vm86Instruction instruction;
+    Decode16Instruction instruction;
 
     event->vector = vector;
     event->error = error;
@@ -623,7 +623,7 @@ static cpu_step_t step_of(Vm *vm, const ExceptionRecord *record, GuestRegs *regs
         return CpuStepFault;
     }
     if ((error & 7U) == ERROR_SOFTWARE_INTERRUPT) {
-        if (instruction.op != Vm86OpInterrupt || instruction.vector != error >> 3) {
+        if (instruction.kind != Decode16Interrupt || instruction.vector != error >> 3) {
             return CpuStepFault;
         }
         regs->eip = (regs->eip + instruction.length) & OFFSET_MASK;
@@ -633,19 +633,19 @@ static cpu_step_t step_of(Vm *vm, const ExceptionRecord *record, GuestRegs *regs
     if (error != 0) {
         return CpuStepFault;
     }
-    switch (instruction.op) {
-    case Vm86OpCli:
-    case Vm86OpSti:
-        vm->interrupts = instruction.op == Vm86OpSti;
+    switch (instruction.kind) {
+    case Decode16Cli:
+    case Decode16Sti:
+        vm->interrupts = instruction.kind == Decode16Sti;
         regs->eip = (regs->eip + instruction.length) & OFFSET_MASK;
         return CpuStepNotRun;
-    case Vm86OpHalt:
+    case Decode16Halt:
         regs->eip = (regs->eip + instruction.length) & OFFSET_MASK;
         return CpuStepHalt;
-    case Vm86OpPort:
+    case Decode16Port:
         event->address = instruction.port_in_dx ? (regs->edx & OFFSET_MASK) : instruction.port;
         return CpuStepPort;
-    case Vm86OpInterrupt:
+    case Decode16Interrupt:
         regs->eip = (regs->eip + instruction.length) & OFFSET_MASK;
         event->vector = instruction.vector;
         return CpuStepInterrupt;
