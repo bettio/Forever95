@@ -13,8 +13,12 @@
  * through. Only the console's viewer may offer a key, which this program is
  * not, so it can neither offer one nor learn whether keys are taken. A record
  * written into the console's input stays there, read back as before, and
- * none reaches the raw keys. The keys go back once, and are read no more. It
- * reports in its exit status (ADR-029).
+ * none reaches the raw keys. The keys go back once, and are read no more.
+ *
+ * ADR-320: the word a DOS host leaves for its console's window. A program
+ * of the console leaves it through the console's input, and through no
+ * other handle; only the console's viewer reads it, so each call here is a
+ * word left. It reports in its exit status (ADR-029).
  */
 #include "app_checks.h"
 #include "app_support.h"
@@ -60,6 +64,7 @@ __declspec(dllimport) int __stdcall ReadConsoleInputA(void *hConsoleInput, INPUT
 #define SYSCALL_CONSOLE_RAW 0xF02EUL
 #define SYSCALL_CONSOLE_RAW_KEY 0xF02FUL
 #define SYSCALL_CONSOLE_RAW_READ 0xF031UL
+#define SYSCALL_CONSOLE_HOST 0xF032UL
 
 void mainCRTStartup(void);
 
@@ -116,6 +121,12 @@ void mainCRTStartup(void)
         private_call(SYSCALL_CONSOLE_RAW, (unsigned long) input, 0) == 0 &&
         raw_read(input, got, 4) == 0) {
         checks |= APP_CONSOLE_RAW_GIVEN_BACK;
+    }
+    if (private_call(SYSCALL_CONSOLE_HOST, (unsigned long) output, 3) == 0 &&
+        private_call(SYSCALL_CONSOLE_HOST, 0, 3) == 0 &&
+        private_call(SYSCALL_CONSOLE_HOST, (unsigned long) input, 3) == 1 &&
+        private_call(SYSCALL_CONSOLE_HOST, (unsigned long) input, 0) == 1) {
+        checks |= APP_CONSOLE_RAW_HOST_WORD;
     }
 
     ExitProcess(APP_CHECKS_STATUS(checks));

@@ -42,6 +42,7 @@
 #include "dos_memory.h"
 #include "dos_os.h"
 #include "chario.h"
+#include "console_host.h"
 #include "keyboard.h"
 #include "long_os.h"
 #include "longnames.h"
@@ -89,6 +90,8 @@
 #define NAME_SIZE 64
 #define FINISHED "Finished - "
 #define CLOSING "Closing - "
+/* The exit code of a DOS program ended at its window's question (D2: 65413 on Windows 95). */
+#define ENDED_AT_CLOSE 0xFF85U
 /* What a DOS program's environment may hold, as DOS limits it. */
 #define ENVIRONMENT_SIZE 0x8000
 
@@ -178,6 +181,8 @@ static DosSettings settings;
 static BOOL own_console;
 /* Whether that console's window was made for this program, the virtual machine's title its own. */
 static BOOL own_window;
+/* Whether there is such a window on the screen, which is told how its program does. */
+static BOOL shown_window;
 /*
  * What its own console's window is titled while the program runs: the title
  * it started with, then 168Eh's two as the window shows them.
@@ -253,7 +258,8 @@ static bool dos_character_call(DosHost *own, Vm *guest, GuestRegs *regs)
     }
 }
 
-static BOOL WINAPI on_close_box(DWORD event);
+static void hear_close(void);
+static void tell_window(unsigned long word);
 static void show_title(void);
 
 static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs *regs,
@@ -291,7 +297,9 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
             answered = true;
             break;
         case MultiplexCloseAware:
-            SetConsoleCtrlHandler(on_close_box, TRUE);
+            hear_close();
+            tell_window(own->multiplex.close_aware ? CONSOLE_HOST_CLOSE_AWARE
+                                                   : CONSOLE_HOST_RUNNING);
             answered = true;
             break;
         /*
@@ -668,10 +676,24 @@ static void show_title(void)
 }
 
 /*
- * The close box of a program that takes the close command, on the thread the
- * event runs on: the close waits, the program hears of it at its next
- * question, and a second close while it waits changes nothing (D2CLOSE). A
- * program that takes the command no more is not asked.
+ * What the program's own window should know of it (ADR-320): the window is
+ * another program's, which asks before it closes a program that takes no
+ * close command, and says so when a key is typed at one that has ended.
+ */
+static void tell_window(unsigned long word)
+{
+    if (shown_window) {
+        (void) raw_call(SYSCALL_CONSOLE_HOST, (unsigned long) keyboard_input, word);
+    }
+}
+
+/*
+ * The close box, on the thread its event runs on. For a program that takes
+ * the close command the close waits: the program hears of it at its next
+ * question, and a second close while it waits changes nothing (D2CLOSE). Any
+ * other program's window asks its user first and sends the close on only at
+ * a Yes, so here the program is ended, with the code Windows 95 gives one
+ * ended so.
  */
 static BOOL WINAPI on_close_box(DWORD event)
 {
@@ -680,9 +702,22 @@ static BOOL WINAPI on_close_box(DWORD event)
     }
     if (host.multiplex.close_aware) {
         host.multiplex.close_asked = true;
+    } else if (shown_window) {
+        ExitProcess(ENDED_AT_CLOSE);
     }
 
     return TRUE;
+}
+
+/* The close box's event reaches this host from now on. */
+static void hear_close(void)
+{
+    static BOOL heard;
+
+    if (!heard) {
+        heard = TRUE;
+        SetConsoleCtrlHandler(on_close_box, TRUE);
+    }
 }
 
 /* A finished program's window goes at its user's word, and Ctrl+C does nothing to it. */
@@ -699,6 +734,7 @@ static BOOL WINAPI on_finished(DWORD event)
 static void linger(uint8_t code)
 {
     finished_code = code;
+    tell_window(CONSOLE_HOST_FINISHED);
     lstrcpyA(state_title, FINISHED);
     lstrcatA(state_title, window_title);
     SetConsoleTitleA(state_title);
@@ -935,6 +971,12 @@ void mainCRTStartup(void)
     keyboard_input = CreateFileA("CONIN$", GENERIC_READ | GENERIC_WRITE,
                                  FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
     keys_take(TRUE);
+    /* A window made for the program asks this host before it closes: it is told how to. */
+    shown_window = primary && (origin & ORIGIN_WINDOW) != 0;
+    if (shown_window) {
+        hear_close();
+        tell_window(CONSOLE_HOST_RUNNING);
+    }
     if (!video_start(&host.video, &vm) ||
         !machine_start(&host.machine, &vm, &loaded.regs, &machine_clock, ticks_now())) {
         ExitProcess(EXIT_NO_MEGABYTE);
@@ -961,8 +1003,8 @@ void mainCRTStartup(void)
      * ends while a close it took still waits leaves none either, whether it
      * said it would end or never answered (D1CLOSE, D2CLOSE).
      */
-    if (own && (origin & ORIGIN_WINDOW) != 0 && !(mz && given_handles) &&
-        !settings.close_on_exit && !screen_blank(&host.screen) && !host.multiplex.close_asked) {
+    if (shown_window && !settings.close_on_exit && !screen_blank(&host.screen) &&
+        !host.multiplex.close_asked) {
         linger(dos.exit_code);
     }
     ExitProcess(dos.exit_code);

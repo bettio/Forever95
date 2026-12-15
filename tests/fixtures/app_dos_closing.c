@@ -18,8 +18,9 @@
  *   - the program takes the close back: the title is "CLOSING" again, and
  *     the program runs to its own end, which is an ordinary one, "Finished -
  *     CLOSING" until the window is closed;
- *   - the program never answers: a second close changes nothing, the title
- *     stays until the program ends by itself, and the window goes then.
+ *   - the program never answers: a second close changes nothing and asks
+ *     nothing, the title stays until the program ends by itself, and the
+ *     window goes then.
  * It reports in its exit status (ADR-029).
  */
 #include "app_checks.h"
@@ -249,7 +250,7 @@ void mainCRTStartup(void)
     window = closed_while_running(never_answers, "C:\\CN.TXT", &process);
     if (window != 0 && PostMessageA(window, WM_SYSCOMMAND, SC_CLOSE, 0)) {
         Sleep(STAYS);
-        if (FindWindowA("tty", CLOSING) == window &&
+        if (FindWindowA("tty", CLOSING) == window && FindWindowA("#32770", 0) == 0 &&
             GetExitCodeProcess(process.hProcess, &code) && code == STILL_ACTIVE) {
             checks |= APP_DOS_CLOSING_WAITED;
         }

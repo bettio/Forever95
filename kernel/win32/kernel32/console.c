@@ -171,6 +171,29 @@ uint32_t k32_console_raw_offer(uint32_t handle, uint32_t record_address)
     return 1;
 }
 
+/*
+ * The word is the two programs' own matter, the host's and the window's:
+ * who may leave it and who may read it is all that is decided here.
+ */
+uint32_t k32_console_host_serve(uint32_t handle, uint32_t word)
+{
+    Console *console = k32_console_input(handle);
+    Win32Process *process = process_current();
+
+    if (console == NULL) {
+        return 0;
+    }
+    if (console->view_pid == process_id(process)) {
+        return console->host_word;
+    }
+    if (process_console_of(process) != console) {
+        return 0;
+    }
+    console->host_word = word;
+
+    return TRUE;
+}
+
 uint32_t k32_console_raw_read(uint32_t block_address)
 {
     uint32_t block[3];

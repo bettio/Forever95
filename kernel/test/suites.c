@@ -339,6 +339,8 @@
 #define K32_DOS_SESSION_SUITE "k32.dos_session"
 #define GUI_DOS_CLOSE_AWARE_SUITE "gui.dos_close_aware"
 #define GUI_DOS_CLOSING_SUITE "gui.dos_closing"
+#define GUI_DOS_REFUSED_CLOSE_SUITE "gui.dos_refused_close"
+#define GUI_DOS_TERMINATED_SUITE "gui.dos_terminated"
 #define K32_DOS_FILES_SUITE "k32.dos_files"
 #define K32_DOS_DIRS_SUITE "k32.dos_dirs"
 #define K32_FOREIGN_NO_HOST_SUITE "k32.foreign_no_host"
@@ -4513,6 +4515,7 @@ static void run_console_raw_suite(const SuiteContext *context)
         {"console_raw_viewer_only", APP_CONSOLE_RAW_VIEWER_ONLY},
         {"console_raw_apart", APP_CONSOLE_RAW_APART},
         {"console_raw_given_back", APP_CONSOLE_RAW_GIVEN_BACK},
+        {"console_host_word", APP_CONSOLE_RAW_HOST_WORD},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
@@ -7080,6 +7083,37 @@ static void run_dos_closing_suite(const SuiteContext *context)
         {"dos_closing_ran_on", APP_DOS_CLOSING_RAN_ON},
         {"dos_closing_waited", APP_DOS_CLOSING_WAITED},
         {"dos_closing_left_none", APP_DOS_CLOSING_LEFT_NONE},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+    check_view_ended();
+}
+
+/* ADR-320: a DOS program that takes no close command is asked about before it is closed. */
+static void run_dos_refused_close_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_refused_asked", APP_DOS_REFUSED_ASKED},
+        {"dos_refused_buttons", APP_DOS_REFUSED_BUTTONS},
+        {"dos_refused_lines", APP_DOS_REFUSED_LINES},
+        {"dos_refused_kept", APP_DOS_REFUSED_KEPT},
+        {"dos_refused_ended", APP_DOS_REFUSED_ENDED},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+    check_view_ended();
+}
+
+/* ADR-320: the first key typed at a DOS program that has ended is told so, once. */
+static void run_dos_terminated_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_terminated_click", APP_DOS_TERMINATED_CLICK},
+        {"dos_terminated_told", APP_DOS_TERMINATED_TOLD},
+        {"dos_terminated_button", APP_DOS_TERMINATED_BUTTON},
+        {"dos_terminated_lines", APP_DOS_TERMINATED_LINES},
+        {"dos_terminated_once", APP_DOS_TERMINATED_ONCE},
+        {"dos_terminated_closed", APP_DOS_TERMINATED_CLOSED},
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
@@ -13578,6 +13612,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dos_close_aware_suite(context);
     } else if (strcmp(name, GUI_DOS_CLOSING_SUITE) == 0) {
         run_dos_closing_suite(context);
+    } else if (strcmp(name, GUI_DOS_REFUSED_CLOSE_SUITE) == 0) {
+        run_dos_refused_close_suite(context);
+    } else if (strcmp(name, GUI_DOS_TERMINATED_SUITE) == 0) {
+        run_dos_terminated_suite(context);
     } else if (strcmp(name, CONSOLE_WINDOW_SUITE) == 0) {
         run_console_window_checks(context);
     } else if (strcmp(name, CONSOLE_FONTS_SUITE) == 0) {

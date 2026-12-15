@@ -199,9 +199,22 @@ void keys_start(HANDLE input);
 BOOL keys_take(const MSG *message);
 
 /**
- * @brief Tell the console's programs that its window was closed
+ * @brief The window's close: to the console's programs, once a DOS program
+ *        that takes no close command has been asked about
  */
 void keys_close(HWND window);
+
+/**
+ * @brief Ask whether a DOS program that takes no close command is to be ended
+ *
+ * @return Whether the answer was Yes
+ */
+BOOL boxes_ask_close(HWND window);
+
+/**
+ * @brief Say that the window's DOS program has ended
+ */
+void boxes_tell_ended(HWND window);
 
 /**
  * @brief Tell a DOS host taking the keys that every key it holds down was let go

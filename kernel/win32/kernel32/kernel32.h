@@ -148,6 +148,7 @@ uint32_t k32_console_mirror_serve(uint32_t block_address);
 uint32_t k32_console_raw_serve(uint32_t handle, uint32_t take);
 uint32_t k32_console_raw_offer(uint32_t handle, uint32_t record_address);
 uint32_t k32_console_raw_read(uint32_t block_address);
+uint32_t k32_console_host_serve(uint32_t handle, uint32_t word);
 
 /**
  * @brief Write a program's bytes onto a screen buffer, as WriteFile and WriteConsoleA do

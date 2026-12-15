@@ -400,6 +400,10 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         frame->eax = k32_console_raw_read(frame->ecx);
         return;
 
+    case SYSCALL_CONSOLE_HOST:
+        frame->eax = k32_console_host_serve(frame->ecx, frame->edx);
+        return;
+
 #ifdef CONFIG_GUI
     case SYSCALL_SYSTEM_MODAL:
         frame->eax = user32_system_modal_serve(frame->ecx);

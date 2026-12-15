@@ -28,6 +28,7 @@
  * the cell under it (ADR-316): a move only when the cell changes, its buttons
  * kept by the window while one is down, and let go when the focus goes.
  */
+#include "console_host.h"
 #include "view.h"
 
 #define SYSCALL_CONSOLE_KEY 0xF00EUL
@@ -55,6 +56,9 @@ static int pointer_column = -1;
 static int pointer_row = -1;
 static DWORD pointer_buttons;
 
+/* Whether a key has been typed at the window's ended DOS program, which is said once. */
+static BOOL ended_told;
+
 static BOOL hand_over(const MSG *message)
 {
     unsigned long taken = SYSCALL_CONSOLE_KEY;
@@ -67,6 +71,18 @@ static BOOL hand_over(const MSG *message)
                          : "memory");
 
     return taken != 0;
+}
+
+/* What the console's DOS host last told its window of its program, or 0 with no host. */
+static DWORD host_word(void)
+{
+    unsigned long word = SYSCALL_CONSOLE_HOST;
+    HANDLE handle = console_input;
+    unsigned long none = 0;
+
+    __asm__ __volatile__("int $0x30" : "+a"(word), "+c"(handle), "+d"(none) : : "memory");
+
+    return word;
 }
 
 /* The record to the DOS host, or with none, whether one takes keys: whether it took it. */
@@ -264,19 +280,42 @@ BOOL keys_take(const MSG *message)
         return FALSE;
     case KeyNotRaw:
     default:
-        return system ? FALSE : hand_over(message);
+        break;
     }
+    if (system) {
+        return FALSE;
+    }
+    /*
+     * A key typed at a DOS program that has ended is nobody's. Windows 95
+     * says so at the window's first, whichever key it is, and never again
+     * (D2: a letter, the space bar, Down and Esc each brought the box; a
+     * click did not).
+     */
+    if (host_word() == CONSOLE_HOST_FINISHED) {
+        if (message->message == WM_KEYDOWN && !ended_told) {
+            ended_told = TRUE;
+            boxes_tell_ended(message->hwnd);
+        }
+        return TRUE;
+    }
+
+    return hand_over(message);
 }
 
 /*
  * The window's close goes to the console's programs the same way, as the
  * control event of a close, which only those with a handler hear: the rest
- * run on, and the window with them, as Windows 95's did (Q65RISK).
+ * run on, and the window with them, as Windows 95's did (Q65RISK). A DOS
+ * program that takes no close command is asked about first, as Windows 95
+ * asks, and the close goes on only at a Yes: its host then ends it (D2).
  */
 void keys_close(HWND window)
 {
     MSG message = {0};
 
+    if (host_word() == CONSOLE_HOST_RUNNING && !boxes_ask_close(window)) {
+        return;
+    }
     message.hwnd = window;
     message.message = WM_CLOSE;
     (void) hand_over(&message);

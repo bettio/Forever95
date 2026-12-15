@@ -23732,6 +23732,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             "CHECK: console_raw_viewer_only PASS"
             "CHECK: console_raw_apart PASS"
             "CHECK: console_raw_given_back PASS"
+            "CHECK: console_host_word PASS"
             "TEST_RESULT: PASS"
         REJECT
             "APP: fault"
@@ -24052,6 +24053,79 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "CHECK: dos_known_retitled PASS"
                     "CHECK: dos_known_name_retitled PASS"
                     "CHECK: dos_known_stack_balance PASS"
+                    "CHECK: view_ended PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+
+            # ADR-320, D2's W7: the close box of a DOS program that takes no
+            # close command brings Windows 95's question, a message box the
+            # window owns, titled as it, No the default; No keeps the
+            # program, Yes ends it with exit code 65413.
+            forever95_build_pe_fixture(
+                NAME app_dos_refused
+                SOURCE app_dos_refused.c
+                DEF kernel32_dos_refused.def
+                LIBRARIES user32_dos_refused.def
+                PROFILE minimal
+                OUT_VARIABLE dos_refused_fixture)
+            forever95_add_qemu_test(
+                NAME gui.dos_refused_close
+                APP "${dos_refused_fixture}"
+                SYSTEM c_drive
+                LIBRARIES "${FOREVER95_DISK_DOS_KNOWN}"
+                CONSOLE_VIEW
+                LABELS "component;win32;gui;process"
+                TIMEOUT 120
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\APPS\\A1\\TITLED.EXE"
+                    "CHECK: dos_refused_asked PASS"
+                    "CHECK: dos_refused_buttons PASS"
+                    "CHECK: dos_refused_lines PASS"
+                    "CHECK: dos_refused_kept PASS"
+                    "CHECK: dos_refused_ended PASS"
+                    "CHECK: view_ended PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+
+            # ADR-320, D2's W4: the first key typed at a DOS program that has
+            # ended brings Windows 95's notice, a message box the window
+            # owns, once a window; a click brings none, and the window then
+            # closes without a question.
+            forever95_build_pe_fixture(
+                NAME app_dos_terminated
+                SOURCE app_dos_terminated.c
+                DEF kernel32_dos_terminated.def
+                LIBRARIES user32_dos_terminated.def
+                PROFILE minimal
+                OUT_VARIABLE dos_terminated_fixture)
+            forever95_add_qemu_test(
+                NAME gui.dos_terminated
+                APP "${dos_terminated_fixture}"
+                SYSTEM c_drive
+                LIBRARIES "${FOREVER95_DISK_DOS_KNOWN}"
+                CONSOLE_VIEW
+                LABELS "component;win32;gui;process"
+                TIMEOUT 120
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\APPS\\A1\\TITLED.EXE"
+                    "CHECK: dos_terminated_click PASS"
+                    "CHECK: dos_terminated_told PASS"
+                    "CHECK: dos_terminated_button PASS"
+                    "CHECK: dos_terminated_lines PASS"
+                    "CHECK: dos_terminated_once PASS"
+                    "CHECK: dos_terminated_closed PASS"
                     "CHECK: view_ended PASS"
                     "CHECK: volumes_released PASS"
                     "TEST_RESULT: PASS"

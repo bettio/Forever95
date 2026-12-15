@@ -268,7 +268,7 @@ static multiplex_call_t close_command(DosMultiplex *multiplex, GuestRegs *regs)
     case 0x00:
         multiplex->close_aware = (regs->edx & 0xFFU) != 0;
         set_word(&regs->eax, 0);
-        return multiplex->close_aware ? MultiplexCloseAware : MultiplexAnswered;
+        return MultiplexCloseAware;
     case 0x01:
         if (multiplex->close_aware && multiplex->close_asked) {
             set_word(&regs->eax, 0);

@@ -88,6 +88,12 @@ struct Console
     ConsoleRecord raw[CONSOLE_RAW_RECORDS];
     uint32_t raw_head;
     uint32_t raw_count;
+    /*
+     * What a DOS host last told the console's window (ADR-320): a word one of
+     * the console's programs leaves and its viewer reads. Nothing here reads
+     * it.
+     */
+    uint32_t host_word;
 };
 
 /*

@@ -592,6 +592,16 @@ extern "C" {
 #define SYSCALL_CONSOLE_RAW_READ 0xF031
 
 /*
+ * What a DOS host tells its console's window (ADR-320): one word a console
+ * keeps. ECX is the caller's handle to the console's input. From a program
+ * of the console, EDX is the word to leave and EAX comes back TRUE; from the
+ * console's viewer, EAX comes back as the word last left, 0 when none was;
+ * from anyone else, and for a handle that names no console's input, EAX is
+ * 0 and nothing is left.
+ */
+#define SYSCALL_CONSOLE_HOST 0xF032
+
+/*
  * A window made system-modal, or none (ADR-294), as Windows 95's hard-error
  * boxes are: while one is, a pointer record outside it reaches no window,
  * keys go to it, and the switching keys do not switch; destroying it, or its

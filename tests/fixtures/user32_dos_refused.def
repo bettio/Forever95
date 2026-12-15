@@ -1,0 +1,11 @@
+LIBRARY USER32.dll
+EXPORTS
+FindWindowA@8
+IsWindow@4
+IsWindowVisible@4
+IsWindowEnabled@4
+GetWindow@8
+GetDlgItem@8
+SendMessageA@16
+GetWindowRect@8
+PostMessageA@16

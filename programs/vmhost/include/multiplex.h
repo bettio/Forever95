@@ -52,7 +52,10 @@ typedef enum
     MultiplexIdle,
     /* 168Eh set a title, which the host shows. */
     MultiplexTitled,
-    /* 168Fh DX=0001: the program takes the close command; the host listens for its close box. */
+    /*
+     * 168Fh DH=00: the program takes the close command, or takes it no more;
+     * the host hears of it.
+     */
     MultiplexCloseAware,
     MultiplexNotOurs
 } multiplex_call_t;

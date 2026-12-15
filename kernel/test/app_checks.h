@@ -2947,12 +2947,28 @@
 #define APP_DOS_CLOSING_WAITED 0x0010
 #define APP_DOS_CLOSING_LEFT_NONE 0x0020
 
+/* gui.dos_refused_close: the question at the close of a program that takes none (ADR-320). */
+#define APP_DOS_REFUSED_ASKED 0x0001
+#define APP_DOS_REFUSED_BUTTONS 0x0002
+#define APP_DOS_REFUSED_LINES 0x0004
+#define APP_DOS_REFUSED_KEPT 0x0008
+#define APP_DOS_REFUSED_ENDED 0x0010
+
+/* gui.dos_terminated: the first key typed at a DOS program that has ended (ADR-320). */
+#define APP_DOS_TERMINATED_CLICK 0x0001
+#define APP_DOS_TERMINATED_TOLD 0x0002
+#define APP_DOS_TERMINATED_BUTTON 0x0004
+#define APP_DOS_TERMINATED_LINES 0x0008
+#define APP_DOS_TERMINATED_ONCE 0x0010
+#define APP_DOS_TERMINATED_CLOSED 0x0020
+
 /* k32.console_raw: a console's raw keys, apart from its input (ADR-308). */
 #define APP_CONSOLE_RAW_NOT_INPUT 0x0001
 #define APP_CONSOLE_RAW_TAKEN 0x0002
 #define APP_CONSOLE_RAW_VIEWER_ONLY 0x0004
 #define APP_CONSOLE_RAW_APART 0x0008
 #define APP_CONSOLE_RAW_GIVEN_BACK 0x0010
+#define APP_CONSOLE_RAW_HOST_WORD 0x0020
 
 /* k32.dos_files: FILES.COM's bits, DOS's file functions from V86 (ADR-277). */
 #define APP_DOS_FILES_CREATE 0x0001
