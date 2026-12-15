@@ -2594,6 +2594,13 @@ static uint32_t create_window(const GuiCall *call, const User32Create *request,
     }
     window->window = placed;
     window->client = user32_client_of(window, placed);
+    /*
+     * Where it was made is where it goes back to: a window made minimized or
+     * maximized is restored to it, as Windows documents for CreateWindow's
+     * rectangle. WinMine makes its frame minimized, sizes it and only then
+     * shows it normal (PROVISIONAL: never measured).
+     */
+    window->restored = placed;
 
     CreatePayload payload;
 

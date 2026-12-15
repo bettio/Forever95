@@ -11,7 +11,9 @@
  * CW_USEDEFAULT's coordinates, as Paint places its frame the first time, it
  * comes to the work area's top left; far to the right and below, to its
  * bottom right; its size kept either way. One on the work area stays where
- * it is put. It reports through its exit status (ADR-029).
+ * it is put. A window made minimized and shown normal stands where it was
+ * made, as WinMine makes its frame. It reports through its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -69,11 +71,14 @@ __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg
                                                     unsigned int wParam, long lParam);
 __declspec(dllimport) int __stdcall SetWindowPlacement(void *hWnd, const WINDOWPLACEMENT *lpwndpl);
 __declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
+__declspec(dllimport) int __stdcall ShowWindow(void *hWnd, int nCmdShow);
+__declspec(dllimport) int __stdcall IsIconic(void *hWnd);
 __declspec(dllimport) int __stdcall SystemParametersInfoA(unsigned int uiAction,
                                                           unsigned int uiParam, void *pvParam,
                                                           unsigned int fWinIni);
 
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
+#define WS_MINIMIZE 0x20000000UL
 #define CW_USEDEFAULT ((long) 0x80000000UL)
 #define SW_SHOWNORMAL 1U
 #define SPI_GETWORKAREA 48U
@@ -90,6 +95,26 @@ static int placed_at(long from_left, long from_top, long left, long top)
     return SetWindowPlacement(window, &place) && GetWindowRect(window, &seen) &&
            seen.left == left && seen.top == top && seen.right == left + 275 &&
            seen.bottom == top + 400;
+}
+
+/* Whether a window made minimized at 40,30, 200 by 150, then shown normal, stands there. */
+static int made_minimized_restored(void)
+{
+    void *made = CreateWindowExA(0, "F95_PLACED", "Made minimized",
+                                 WS_OVERLAPPEDWINDOW | WS_MINIMIZE, 40, 30, 200, 150, 0, 0,
+                                 GetModuleHandleA(0), 0);
+    RECT seen = {0, 0, 0, 0};
+    int iconic = 1;
+
+    if (made == 0) {
+        return 0;
+    }
+    (void) ShowWindow(made, SW_SHOWNORMAL);
+    iconic = IsIconic(made);
+    (void) GetWindowRect(made, &seen);
+    (void) DestroyWindow(made);
+
+    return !iconic && seen.left == 40 && seen.top == 30 && seen.right == 240 && seen.bottom == 180;
 }
 
 void mainCRTStartup(void)
@@ -112,6 +137,9 @@ void mainCRTStartup(void)
     }
     if (placed_at(30, 20, 30, 20) && placed_at(-100, -100, -100, -100)) {
         checks |= APP_GUI_PLACEMENT_KEPT;
+    }
+    if (made_minimized_restored()) {
+        checks |= APP_GUI_PLACEMENT_MADE_MINIMIZED;
     }
     (void) DestroyWindow(window);
 

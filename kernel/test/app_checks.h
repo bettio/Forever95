@@ -446,6 +446,7 @@
 #define APP_GUI_PLACEMENT_DEFAULT 0x0001
 #define APP_GUI_PLACEMENT_FAR 0x0002
 #define APP_GUI_PLACEMENT_KEPT 0x0004
+#define APP_GUI_PLACEMENT_MADE_MINIMIZED 0x0008
 
 /* gui.dib_rle: compressed DIBs, as Paint's tool strip is one. */
 #define APP_GUI_RLE_SET_DIBITS 0x0001

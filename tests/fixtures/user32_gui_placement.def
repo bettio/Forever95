@@ -6,4 +6,6 @@ DestroyWindow@4
 DefWindowProcA@16
 SetWindowPlacement@8
 GetWindowRect@8
+ShowWindow@8
+IsIconic@4
 SystemParametersInfoA@16

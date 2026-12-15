@@ -13769,6 +13769,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: placement_default PASS"
             "CHECK: placement_far PASS"
             "CHECK: placement_kept PASS"
+            "CHECK: placement_made_minimized PASS"
             "TEST_RESULT: PASS"
         REJECT
             "APP: fault"
