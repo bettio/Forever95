@@ -23829,7 +23829,8 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
     # copies and moves across the two drives, the current directory there, the longest name and one past it, a write the
     # disk cannot hold, a root with no room left, and names relative to each
     # drive in a child started in D:\SUB by a parent in C:\W95T, which the mount
-    # disk holds.
+    # disk holds. Its work through the slave's polled PIO takes 4 to 7 seconds
+    # alone, so it has more than the default ten.
     forever95_build_pe_fixture(
         NAME app_fs_d
         SOURCE app_fs_d.c
@@ -23840,6 +23841,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
     forever95_add_qemu_test(
         NAME fs.d
         APP "${FOREVER95_APP_FS_D_FIXTURE}"
+        TIMEOUT 30
         SYSTEM c_drive_d_ide
         LIBRARIES "${FOREVER95_DISK_MOUNT}"
         SLAVE_DRIVE flop
