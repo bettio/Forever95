@@ -18473,6 +18473,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # a static, a button and a top-level window keep 30,001 characters and
     # leave 40,000 and 70,000 empty; GetWindowTextA's count is a word; a full
     # text store leaves a text empty, and a window gone gives its room back.
+    # Setting and reading those texts takes 8 to 10 seconds alone, so it has
+    # more than the default ten.
     forever95_build_pe_fixture(
         NAME app_window_text
         SOURCE app_window_text.c
@@ -18485,6 +18487,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     forever95_add_qemu_test(
         NAME user.window_text
         APP "${window_text_fixture}"
+        TIMEOUT 30
         LABELS "gui;win32"
         EXPECT
             "TEST_BEGIN: user.window_text"
