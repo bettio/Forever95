@@ -18,13 +18,17 @@ static uint16_t ordinal_of(w16_module_t module, const char *name)
     return entry != NULL ? entry->ordinal : 0;
 }
 
-/* Windows 95's KRNL386.EXE, USER.EXE, GDI.EXE and KEYBOARD.DRV export this many names. */
+/*
+ * Windows 95's KRNL386.EXE, USER.EXE, GDI.EXE, KEYBOARD.DRV and SHELL.DLL
+ * export this many names.
+ */
 static void test_counts(void)
 {
     host_expect_u32("KERNEL", w16_modules[W16ModuleKernel].count, 274);
     host_expect_u32("USER", w16_modules[W16ModuleUser].count, 501);
     host_expect_u32("GDI", w16_modules[W16ModuleGdi].count, 358);
     host_expect_u32("KEYBOARD", w16_modules[W16ModuleKeyboard].count, 27);
+    host_expect_u32("SHELL", w16_modules[W16ModuleShell].count, 34);
 }
 
 /* The calls SETUP.EXE's startup makes first, at the ordinals it imports them by. */
@@ -39,6 +43,7 @@ static void test_ordinals(void)
     host_expect_u32("LoadIcon", ordinal_of(W16ModuleUser, "LOADICON"), 174);
     host_expect_u32("GetStockObject", ordinal_of(W16ModuleGdi, "GETSTOCKOBJECT"), 87);
     host_expect_u32("OemToAnsi", ordinal_of(W16ModuleKeyboard, "OEMTOANSI"), 6);
+    host_expect_u32("ShellAbout", ordinal_of(W16ModuleShell, "SHELLABOUT"), 22);
 
     const W16Export *entry = w16_export_at(W16ModuleUser, 174);
 
@@ -95,6 +100,9 @@ static void test_names(void)
                 w16_module_named("KEYBOARD", 8, &module) && module == W16ModuleKeyboard);
     host_expect("COMMDLG is none of them", !w16_module_named("COMMDLG", 7, &module));
     host_expect("GDI", w16_module_named("GDI", 3, &module) && module == W16ModuleGdi);
+    host_expect("shell", w16_module_named("shell", 5, &module) && module == W16ModuleShell);
+    /* FreeCell imports it by this name, its case as Windows 95's SDK spells it. */
+    host_expect_u32("ShellAbout by name", ordinal_of(W16ModuleShell, "ShellAbout"), 22);
     host_expect("GDIX is none", !w16_module_named("GDIX", 4, &module));
 }
 

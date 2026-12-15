@@ -477,6 +477,14 @@ static int32_t os_message_box(void *context, const char *text, const char *capti
     return MessageBoxA(0, text, caption, type);
 }
 
+static int32_t os_shell_about(void *context, uint32_t hwnd, const char *app, const char *other,
+                              uint32_t icon)
+{
+    (void) context;
+
+    return ShellAboutA((HWND) (uintptr_t) hwnd, app, other, (HICON) (uintptr_t) icon);
+}
+
 static DWORD exception_of(uint32_t vector)
 {
     switch (vector) {
@@ -770,6 +778,7 @@ static const W16Os w16_os = {
     .tick_count = os_tick_count,
     .register_message = os_register_message,
     .message_box = os_message_box,
+    .shell_about = os_shell_about,
     .exit = os_exit,
     .fault = os_fault,
     .is_window = os_is_window,

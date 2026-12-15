@@ -113,7 +113,7 @@ add_custom_command(
     VERBATIM)
 add_custom_target(gfx_font DEPENDS "${FOREVER95_FONT_INC}")
 
-# The exports of Windows 95's 16-bit KERNEL, USER, GDI and KEYBOARD, committed
+# The exports of Windows 95's 16-bit KERNEL, USER, GDI, KEYBOARD and SHELL, committed
 # as facts (programs/w16host/modules, ADR-275) and turned into C once, for
 # W16HOST.EXE and the host tests alike.
 set(FOREVER95_W16_MODULE_DATA "${FOREVER95_GENERATED_DIR}/w16_module_data.inc")
@@ -121,7 +121,8 @@ set(FOREVER95_W16_MODULE_TABLES
     "${CMAKE_SOURCE_DIR}/programs/w16host/modules/KERNEL.exp"
     "${CMAKE_SOURCE_DIR}/programs/w16host/modules/USER.exp"
     "${CMAKE_SOURCE_DIR}/programs/w16host/modules/GDI.exp"
-    "${CMAKE_SOURCE_DIR}/programs/w16host/modules/KEYBOARD.exp")
+    "${CMAKE_SOURCE_DIR}/programs/w16host/modules/KEYBOARD.exp"
+    "${CMAKE_SOURCE_DIR}/programs/w16host/modules/SHELL.exp")
 add_custom_command(
     OUTPUT "${FOREVER95_W16_MODULE_DATA}"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${FOREVER95_GENERATED_DIR}"

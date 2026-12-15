@@ -5,8 +5,8 @@
  */
 
 /*
- * The four system modules a 16-bit Windows program imports from, KERNEL,
- * USER, GDI and KEYBOARD, with every export Windows 95's own have, by ordinal
+ * The system modules a 16-bit Windows program imports from, KERNEL, USER,
+ * GDI, KEYBOARD and SHELL, with every export Windows 95's own have, by ordinal
  * and name (programs/w16host/modules, turned into C by tools/w16_modules.py).
  * They are facts, like the 32-bit registries' ordinals: an export W16HOST.EXE
  * answers is one of these, and one it does not answer still has its name, so
@@ -28,6 +28,7 @@ typedef enum
     W16ModuleUser,
     W16ModuleGdi,
     W16ModuleKeyboard,
+    W16ModuleShell,
     W16ModuleCount
 } w16_module_t;
 

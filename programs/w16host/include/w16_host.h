@@ -186,6 +186,9 @@ typedef struct
     uint16_t (*register_message)(void *context, const char *name);
     /* MessageBoxA's box, with no owner; its answer. */
     int32_t (*message_box)(void *context, const char *text, const char *caption, uint16_t type);
+    /* ShellAboutA's box, owned by @p hwnd and showing @p icon (either 0 for none); its answer. */
+    int32_t (*shell_about)(void *context, uint32_t hwnd, const char *app, const char *other,
+                           uint32_t icon);
     /* The process ended with @p code, or by the exception a fault of @p vector raises; neither
      * returns but in the host's tests. */
     void (*exit)(void *context, uint32_t code);

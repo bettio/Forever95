@@ -36,8 +36,11 @@ typedef enum
 #define W16_PROCS32 256U
 #define W16_PROCS16 256U
 
-/* The THUNK block's module number in an entry's index, past the four system modules. */
-#define W16_ENTRY_THUNKS 4U
+/*
+ * The THUNK block's module number in an entry's index: the last of the sixteen
+ * its four bits can name, so that system modules are appended below it.
+ */
+#define W16_ENTRY_THUNKS 15U
 
 typedef struct
 {

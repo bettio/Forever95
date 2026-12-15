@@ -377,6 +377,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/w16host/catch16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/sel16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/keyboard16.c"
+        "${CMAKE_SOURCE_DIR}/programs/w16host/shell16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/res16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/format16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/instance16.c"
@@ -21474,6 +21475,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16LIB LIBRARY SOURCES library.c HEAP 1024 OUT_VARIABLE w16_lib_library)
             forever95_build_ne_fixture(
                 NAME W16USE SOURCES use.c IMPORTS W16ADD W16DLL OUT_VARIABLE w16_use_program)
+            forever95_build_ne_fixture(
+                NAME W16SHELL SOURCES shell.c IMPORTS SHELLABOUT SHELL OUT_VARIABLE w16_shell_program)
             forever95_build_ne_fixture(NAME W16EXEC SOURCES exec.c OUT_VARIABLE w16_exec_program)
             forever95_build_ne_fixture(NAME W16CHILD SOURCES child.c OUT_VARIABLE w16_child_program)
             forever95_build_ne_fixture(NAME W16NEST SOURCES nest.c OUT_VARIABLE w16_nest_program)
@@ -22045,6 +22048,29 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "APP_STDOUT: W16HELLO:box|answer=1"
                     "RUN: exited"
                     "APP_EXIT: 16"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # SHELL's ShellAbout, imported by name as FreeCell imports it (ADR-292):
+            # SHELL32's about box, closed with Enter, and TRUE.
+            forever95_add_runtime_test(
+                NAME run.w16_shell
+                APP "${w16_shell_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/enter_box.script"
+                INPUT_READY "RUN: waiting for input"
+                LABELS "runtime;process;win32;win16;gui;input"
+                EXPECT
+                    "APP: entered"
+                    "RUN: waiting for input"
+                    "APP_STDOUT: W16SHELL:about|answer=1"
+                    "RUN: exited"
+                    "APP_EXIT: 22"
                     "RUN: done"
                 REJECT
                     "DLL_STUB:"
