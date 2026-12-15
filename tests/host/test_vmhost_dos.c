@@ -571,8 +571,14 @@ static void test_files(void)
     call(&regs, 0x5600, 0, 0, 0x200);
     host_expect("56h renames it", !carried(&regs) && named("B.TXT") != NULL);
     host_expect_u32("3Dh of the old name: 2", call(&regs, 0x3D00, 0, 0, 0x200), 2);
+    call(&regs, 0x5900, 0, 0, 0);
+    host_expect_u32("59h: that 2", regs.eax & 0xFFFF, 2);
+    host_expect_u32("not found, for the user (D2 e6)", regs.ebx & 0xFFFF, 0x0803);
+    host_expect_u32("on a disk", regs.ecx & 0xFFFF, 0x0200);
     call(&regs, 0x4100, 0, 0, 0x280);
     host_expect("41h deletes it", !carried(&regs) && named("B.TXT") == NULL);
+    call(&regs, 0x5900, 0, 0, 0);
+    host_expect_u32("59h after it: still the failure's", regs.eax & 0xFFFF, 2);
 
     host_expect_u32("3Ch anew", call(&regs, 0x3C00, 0, 0, 0x200), 5);
     call(&regs, 0x4000, 5, 5, 0x300);

@@ -271,6 +271,8 @@ typedef struct
     uint16_t dta_offset;
     uint32_t searches[DOS_SEARCHES];
     uint32_t next_search;
+    /* The last INT 21h call that failed: its error, which 59h tells. */
+    uint16_t last_error;
 } Dos;
 
 /* What serves a DOS program's events: INT 20h and 21h, its own handlers, the stubs. */
@@ -281,6 +283,12 @@ extern const CpuCallouts dos_callouts;
  * the VM runs: a 16-bit Windows task's DOS3Call and raw INT 21h reach it too.
  */
 cpu_next_t dos_int21(Vm *vm, GuestRegs *regs);
+
+/**
+ * @brief Keep the error of an INT 21h call that @p regs show failed, for 59h:
+ *        a host that answers a call itself, before DOS, says so here
+ */
+void dos_note_failure(Dos *dos, const GuestRegs *regs);
 
 /**
  * @brief A fault, vectors 0 to 7, that the program has set its own handler

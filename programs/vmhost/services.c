@@ -182,7 +182,96 @@ static cpu_next_t unbuilt(Dos *dos, GuestRegs *regs)
     return CpuGoOn;
 }
 
-static cpu_next_t int21(Vm *vm, Dos *dos, GuestRegs *regs)
+/*
+ * How DOS describes an error to 59h: its class, the action it suggests and
+ * where it arose, in BH, BL and CH. Windows 95 gave 0803h with locus 2 for
+ * 2 and 12h, and 0303h for 5 (D2); the others are as MS-DOS documents them
+ * (PROVISIONAL).
+ */
+typedef struct
+{
+    uint8_t error;
+    uint8_t class;
+    uint8_t action;
+    uint8_t locus;
+} ErrorKind;
+
+#define CLASS_OUT_OF_RESOURCE 0x01U
+#define CLASS_AUTHORIZATION 0x03U
+#define CLASS_APPLICATION 0x07U
+#define CLASS_NOT_FOUND 0x08U
+#define CLASS_BAD_FORMAT 0x09U
+#define CLASS_ALREADY 0x0CU
+#define CLASS_UNKNOWN 0x0DU
+#define ACTION_USER 0x03U
+#define ACTION_ABORT 0x04U
+#define ACTION_PANIC 0x05U
+#define LOCUS_UNKNOWN 0x01U
+#define LOCUS_DISK 0x02U
+#define LOCUS_MEMORY 0x05U
+
+/* clang-format off */
+static const ErrorKind error_kinds[] = {
+    {0x01, CLASS_APPLICATION, ACTION_ABORT, LOCUS_UNKNOWN},
+    {0x02, CLASS_NOT_FOUND, ACTION_USER, LOCUS_DISK},
+    {0x03, CLASS_NOT_FOUND, ACTION_USER, LOCUS_DISK},
+    {0x04, CLASS_OUT_OF_RESOURCE, ACTION_ABORT, LOCUS_UNKNOWN},
+    {0x05, CLASS_AUTHORIZATION, ACTION_USER, LOCUS_DISK},
+    {0x06, CLASS_APPLICATION, ACTION_ABORT, LOCUS_UNKNOWN},
+    {0x07, CLASS_APPLICATION, ACTION_PANIC, LOCUS_MEMORY},
+    {0x08, CLASS_OUT_OF_RESOURCE, ACTION_ABORT, LOCUS_MEMORY},
+    {0x09, CLASS_APPLICATION, ACTION_ABORT, LOCUS_MEMORY},
+    {0x0A, CLASS_APPLICATION, ACTION_ABORT, LOCUS_MEMORY},
+    {0x0B, CLASS_BAD_FORMAT, ACTION_USER, LOCUS_UNKNOWN},
+    {0x0C, CLASS_APPLICATION, ACTION_ABORT, LOCUS_UNKNOWN},
+    {0x0D, CLASS_BAD_FORMAT, ACTION_ABORT, LOCUS_UNKNOWN},
+    {0x0F, CLASS_NOT_FOUND, ACTION_USER, LOCUS_DISK},
+    {0x10, CLASS_AUTHORIZATION, ACTION_USER, LOCUS_DISK},
+    {0x11, CLASS_UNKNOWN, ACTION_USER, LOCUS_DISK},
+    {0x12, CLASS_NOT_FOUND, ACTION_USER, LOCUS_DISK},
+    {0x50, CLASS_ALREADY, ACTION_USER, LOCUS_DISK},
+};
+/* clang-format on */
+
+void dos_note_failure(Dos *dos, const GuestRegs *regs)
+{
+    if ((regs->eflags & CPU_FLAG_CARRY) != 0) {
+        dos->last_error = (uint16_t) (regs->eax & OFFSET_MASK);
+    }
+}
+
+/*
+ * 59h: the last failure, which a call that succeeds leaves as it was
+ * (PROVISIONAL). DX, SI and DI come back 0, as Windows 95 gave them with ES
+ * after a missing file (D2 e6); DOS names a device in ES:DI for none of
+ * the errors built here.
+ */
+static cpu_next_t extended_error(Dos *dos, GuestRegs *regs)
+{
+    ErrorKind kind = {0, CLASS_UNKNOWN, ACTION_ABORT, LOCUS_UNKNOWN};
+
+    for (uint32_t at = 0; at < sizeof(error_kinds) / sizeof(error_kinds[0]); at++) {
+        if (error_kinds[at].error == dos->last_error) {
+            kind = error_kinds[at];
+        }
+    }
+    if (dos->last_error == 0) {
+        kind.class = 0;
+        kind.action = 0;
+        kind.locus = 0;
+    }
+    set_ax(regs, dos->last_error);
+    regs->ebx = (regs->ebx & LOW_MASK) | ((uint32_t) kind.class << 8) | kind.action;
+    regs->ecx = (regs->ecx & LOW_MASK) | ((uint32_t) kind.locus << 8);
+    regs->edx &= LOW_MASK;
+    regs->esi &= LOW_MASK;
+    regs->edi &= LOW_MASK;
+    regs->es = 0;
+
+    return CpuGoOn;
+}
+
+static cpu_next_t int21_call(Vm *vm, Dos *dos, GuestRegs *regs)
 {
     cpu_next_t next;
 
@@ -233,6 +322,8 @@ static cpu_next_t int21(Vm *vm, Dos *dos, GuestRegs *regs)
     case 0x62:
         regs->ebx = (regs->ebx & LOW_MASK) | dos->psp;
         return CpuGoOn;
+    case 0x59:
+        return extended_error(dos, regs);
     /* The true version, 7.10 with DOS in the HMA (W1: Q101VERS); 33h's others are not built. */
     case 0x33:
         if (vector != 0x06) {
@@ -244,6 +335,19 @@ static cpu_next_t int21(Vm *vm, Dos *dos, GuestRegs *regs)
     default:
         return unbuilt(dos, regs);
     }
+}
+
+/* An INT 21h call, its failure kept for 59h; 59h's own answer keeps what it tells. */
+static cpu_next_t int21(Vm *vm, Dos *dos, GuestRegs *regs)
+{
+    uint8_t function = ah_of(regs);
+    cpu_next_t next = int21_call(vm, dos, regs);
+
+    if (function != 0x59) {
+        dos_note_failure(dos, regs);
+    }
+
+    return next;
 }
 
 /* What DOS does for @p vector itself: its own functions, or nothing for those it leaves alone. */

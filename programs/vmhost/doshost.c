@@ -283,9 +283,16 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
         *next_out = dos_int21(guest, regs);
         return true;
     case 0x21:
-        answered = dos_character_call(own, guest, regs) || multiplex_dos_call(guest, regs) ||
+        if (dos_character_call(own, guest, regs)) {
+            answered = true;
+            break;
+        }
+        answered = multiplex_dos_call(guest, regs) ||
                    dos_memory_call(guest, &own->memory, dos.psp, regs) ||
                    long_names_call(&own->long_names, guest, &dos, regs);
+        if (answered) {
+            dos_note_failure(&dos, regs);
+        }
         break;
     /* The mouse's driver (ADR-316): a call it does not know is DOS's, which says so. */
     case 0x33:
