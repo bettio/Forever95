@@ -190,6 +190,9 @@ typedef struct
     /* ShellAboutA's box, owned by @p hwnd and showing @p icon (either 0 for none); its answer. */
     int32_t (*shell_about)(void *context, uint32_t hwnd, const char *app, const char *other,
                            uint32_t icon);
+    /* The white box, system-modal (ADR-294): its buttons by their SEB_ codes, 0 for none; the
+     * slot of the one chosen. */
+    int (*white_box)(void *context, const char *title, const char *text, const uint16_t *codes);
     /* The process ended with @p code, or by the exception a fault of @p vector raises; neither
      * returns but in the host's tests. */
     void (*exit)(void *context, uint32_t code);

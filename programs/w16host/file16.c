@@ -28,6 +28,16 @@
 #define OF_CREATE 0x1000U
 #define OF_EXIST 0x4000U
 
+/* DOS's error for an open another open's sharing refuses. */
+#define DOS_ERROR_SHARING_VIOLATION 32U
+
+/* OpenFile's question for a file in use: ours, in the shape of Windows 95's (W3's x04). */
+#define SHARE_TITLE "System Error"
+#define SHARE_QUESTION                                                                             \
+    "The file cannot be opened:\n"                                                                 \
+    "another program is using it.\n"                                                               \
+    "Close that program, then click Retry."
+
 /* OFSTRUCT: cBytes, fFixedDisk, nErrCode, reserved[4] (the file's date and time), szPathName. */
 #define OFS_FIXED 1U
 #define OFS_ERROR 2U
@@ -170,8 +180,37 @@ static bool has_directory(const char *name)
 }
 
 /*
+ * An open as 3Dh or 3Ch makes it. A sharing violation is INT 24h's to
+ * answer, as Windows 95 answered OpenFile on a running program's EXE (W3:
+ * Q103RUNF): the System Error box asks, system-modal, Cancel or Retry;
+ * Retry opens again, and Cancel fails the open with 2, the nErrCode W3
+ * read. Other calls' opens fail with the violation (PROVISIONAL: B8).
+ */
+static bool open_asking(W16Host *host, const char *path, uint16_t style, uint16_t *handle_out,
+                        uint16_t *error_out)
+{
+    static const uint16_t codes[3] = {SEB_CANCEL | SEB_DEFBUTTON, SEB_RETRY, 0};
+
+    for (;;) {
+        if (dos_open_path(host->vm, &host->dos, path,
+                          (style & OF_CREATE) != 0 ? DosCreate : DosOpenExisting,
+                          (uint8_t) (style & OF_ACCESS_SHARE), 0, handle_out, error_out)) {
+            return true;
+        }
+        if (*error_out != DOS_ERROR_SHARING_VIOLATION) {
+            return false;
+        }
+        if (host->os->white_box(host->os_context, SHARE_TITLE, SHARE_QUESTION, codes) != 2) {
+            *error_out = DOS_ERROR_FILE_NOT_FOUND;
+            return false;
+        }
+    }
+}
+
+/*
  * OpenFile(lpFileName, lpReOpenBuff, wStyle): KERNEL's open, search and
- * report. A file found is opened as 3Dh or 3Ch would open it; OF_EXIST and
+ * report. A file found is opened as 3Dh or 3Ch would open it, one in use
+ * asking first in the System Error box; OF_EXIST and
  * OF_DELETE close it again, as KERNEL does, and answer the handle it had;
  * OF_PARSE opens nothing and answers 0. The OFSTRUCT holds 8 plus the full
  * path's bytes, the path in capitals, the disk's kind and the file's date
@@ -213,9 +252,7 @@ cpu_next_t k16_OpenFile(W16Host *host, GuestRegs *regs)
         date = (uint16_t) (((now.year - 1980U) << 9) | (now.month << 5) | now.day);
         time = (uint16_t) ((now.hour << 11) | (now.minute << 5) | (now.second / 2U));
         handle = 0;
-    } else if (dos_open_path(host->vm, &host->dos, path,
-                             (style & OF_CREATE) != 0 ? DosCreate : DosOpenExisting,
-                             (uint8_t) (style & OF_ACCESS_SHARE), 0, &handle, &error)) {
+    } else if (open_asking(host, path, style, &handle, &error)) {
         (void) dos_handle_time(host->vm, &host->dos, handle, &date, &time);
         if ((style & (OF_EXIST | OF_DELETE)) != 0) {
             (void) dos_close_handle(host->vm, &host->dos, handle);

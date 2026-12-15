@@ -1,0 +1,1 @@
+=W16SHARE:held|exist=1|read=1|readwrite=-1|rw_err=2|denywrite=1|delete=-1|del_err=5|ax41=0005|cf41=1

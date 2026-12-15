@@ -57,8 +57,8 @@
 #define BOX_BUTTONS 3U
 /* The longest stretch of a title or a text a box carries: past it, SysErrorBox's text is cut. */
 #define TEXT_MAX 512U
-/* The template's room: its header, the title and the text at their longest, three buttons. */
-#define TEMPLATE_WORDS (64U + 2U * (TEXT_MAX + 16U) + BOX_BUTTONS * 24U)
+/* The template's room: its header, the title twice and the text at their longest, three buttons. */
+#define TEMPLATE_WORDS (64U + 3U * (TEXT_MAX + 16U) + BOX_BUTTONS * 24U)
 
 /* The codes past which no button has a label. */
 #define SEB_CODES 9U
@@ -146,10 +146,10 @@ static void make_template(WORD *base, const WhiteBox *box)
     for (uint32_t i = 0; i < 4; i++) {
         at = put_word(at, 0);
     }
-    /* No menu, the dialog's own class, no caption; the system font. */
+    /* No menu, the dialog's own class; the title as its text, which no caption shows. */
     at = put_word(at, 0);
     at = put_word(at, 0);
-    at = put_word(at, 0);
+    at = put_text(at, box->title);
     at = put_item(at, base, SS_CENTER, BOX_TITLE, CLASS_STATIC, box->title);
     at = put_item(at, base, SS_CENTER, BOX_TEXT, CLASS_STATIC, box->text);
     for (uint32_t i = 0; i < box->count; i++) {
