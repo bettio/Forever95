@@ -4542,7 +4542,7 @@ static void run_w16_game_suite(const SuiteContext *context)
     static const AppCheck checks[] = {
         {"w16_game_started", APP_W16_GAME_STARTED}, {"w16_game_window", APP_W16_GAME_WINDOW},
         {"w16_game_clicked", APP_W16_GAME_CLICKED}, {"w16_game_about", APP_W16_GAME_ABOUT},
-        {"w16_game_ended", APP_W16_GAME_ENDED},
+        {"w16_game_ended", APP_W16_GAME_ENDED},     {"w16_game_kept", APP_W16_GAME_KEPT},
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);

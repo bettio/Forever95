@@ -21492,6 +21492,14 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(NAME W16MINE SOURCES mine.c mine.rc OUT_VARIABLE w16_mine_program)
             forever95_build_ne_fixture(
                 NAME W16SOL SOURCES sol.c sol.rc solcore.corebitmap OUT_VARIABLE w16_sol_program)
+            forever95_build_ne_fixture(
+                NAME W16CELL
+                SOURCES cell.c
+                IMPORTS REGENUMKEY KERNEL REGOPENKEY KERNEL REGCREATEKEY KERNEL REGDELETEKEY KERNEL
+                        REGCLOSEKEY KERNEL REGSETVALUE KERNEL REGDELETEVALUE KERNEL
+                        REGENUMVALUE KERNEL REGQUERYVALUE KERNEL REGQUERYVALUEEX KERNEL
+                        REGSETVALUEEX KERNEL REGFLUSHKEY KERNEL
+                OUT_VARIABLE w16_cell_program)
             forever95_build_ne_fixture(NAME W16EXEC SOURCES exec.c OUT_VARIABLE w16_exec_program)
             forever95_build_ne_fixture(NAME W16CHILD SOURCES child.c OUT_VARIABLE w16_child_program)
             forever95_build_ne_fixture(NAME W16NEST SOURCES nest.c OUT_VARIABLE w16_nest_program)
@@ -21548,7 +21556,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME app_w16_game
                 SOURCE app_w16_game.c
                 DEF kernel32_w16_game.def
-                LIBRARIES user32_w16_game.def gdi32_w16_game.def
+                LIBRARIES user32_w16_game.def gdi32_w16_game.def advapi32_w16_game.def
                 PROFILE minimal
                 OUT_VARIABLE FOREVER95_APP_W16_GAME_FIXTURE)
             forever95_build_pe_fixture(
@@ -21951,8 +21959,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             # ADR-292: Windows 95's own 16-bit games (local, pinned), each run from
             # C:\\WINDOWS with W16HOST in its SYSTEM and played a little by
             # app_w16_game.c as its STDIN.TXT says: the game's window, a click
-            # whose pixels change, its About box (SHELL's) and its end through its
-            # menu. ENTRIES and FILES add the game's own files to the disk.
+            # whose pixels change, its About box (SHELL's), its end through its
+            # menu, and what it keeps in the registry. ENTRIES and FILES add the
+            # game's own files to the disk.
             function(forever95_add_w16_game_test name input)
                 cmake_parse_arguments(PARSE_ARGV 2 GAME "" "" "ENTRIES;FILES")
                 set(manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/w16_${name}.txt")
@@ -21980,6 +21989,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                         "CHECK: w16_game_clicked PASS"
                         "CHECK: w16_game_about PASS"
                         "CHECK: w16_game_ended PASS"
+                        "CHECK: w16_game_kept PASS"
                         "CHECK: space_destroyed PASS"
                         "CHECK: volumes_released PASS"
                         "TEST_RESULT: PASS"
@@ -22008,6 +22018,22 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 forever95_add_w16_game_test(sol sol.txt
                     ENTRIES "file WINDOWS\\SOL.EXE ${sol_exe}\n"
                     FILES "${sol_exe}")
+            endif()
+
+            # FreeCell, with Windows 95's 16-bit CARDS.DLL in C:\\WINDOWS\\SYSTEM: a
+            # new game, a card chosen, the game quit when it asks, and the loss
+            # kept among its statistics.
+            forever95_local_binary(
+                freecell_exe "apps/FREECELL.EXE"
+                "6255c8a6ff94e6b0227b0254a338588360b23b7035ad057a9caec35ed9d54995")
+            forever95_local_binary(
+                cards_dll "w16/w95/CARDS.DLL"
+                "07ed76ebed79520a92e2a2ad5dfdbb230929322e75ef85b053ff54d5a8be6a02")
+            if(freecell_exe AND cards_dll)
+                forever95_add_w16_game_test(freecell freecell.txt
+                    ENTRIES "file WINDOWS\\FREECELL.EXE ${freecell_exe}\n"
+                            "file WINDOWS\\SYSTEM\\CARDS.DLL ${cards_dll}\n"
+                    FILES "${freecell_exe}" "${cards_dll}")
             endif()
 
             # ADR-283, M1: the installer's 16-bit deleter, _ISDEL.EXE (local,
@@ -22176,6 +22202,28 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "APP: entered"
                     "RUN: exited"
                     "APP_EXIT: 9"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # What FreeCell asks of KERNEL, USER and GDI past Solitaire (ADR-292):
+            # KERNEL's registry calls over ADVAPI32's, a key made, its values set,
+            # read, listed and deleted; SystemParametersInfo's work area and
+            # non-client metrics; FlashWindow; CreateIC; SetRectRgn and CombineRgn.
+            forever95_add_runtime_test(
+                NAME run.w16_cell
+                APP "${w16_cell_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16CELL.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 17"
                     "RUN: done"
                 REJECT
                     "DLL_STUB:"

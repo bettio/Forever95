@@ -65,4 +65,7 @@ GetPaletteEntries@16
 GetDCOrgEx@8
 SetBrushOrgEx@16
 LineDDA@24
+CombineRgn@16
+SetRectRgn@20
+CreateICA@16
 SetDIBitsToDevice@48

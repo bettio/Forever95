@@ -51,7 +51,8 @@ nothing else, and without it those programs and their tests are left out.
 | `WRITE.EXE` | Windows 95, `C:\WINDOWS` | `local/apps/WRITE.EXE` |
 | `WRITE32.WPC` | Windows 95's Write converter, `C:\Program Files\Accessories` | `local/wordpad-survey/WRITE32.WPC` |
 | `EDIT.COM`, `EDIT.HLP`, `MORE.COM`, `CHOICE.COM` | Windows 95, `C:\WINDOWS\COMMAND` | `local/dos/win95/` |
-| `WINMINE.EXE`, `SOL.EXE` | Windows 95, `C:\WINDOWS` (16-bit) | `local/apps/` |
+| `WINMINE.EXE`, `SOL.EXE`, `FREECELL.EXE` | Windows 95, `C:\WINDOWS` (16-bit) | `local/apps/` |
+| `CARDS.DLL` | Windows 95, `C:\WINDOWS\SYSTEM` (16-bit) | `local/w16/w95/CARDS.DLL` |
 | `WINMINE.EXE`, `FREECELL.EXE`, `SOL.EXE`, `CARDS.DLL` | Windows NT 4.0, `C:\WINNT\SYSTEM32` | `local/apps/nt4/` |
 | `winrar200.exe` | WinRAR 2.00's installer (RARLAB, 1996) | `local/apps/archivers/dl/winrar200.exe` |
 | `setup.exe`, `_setup.dll` and the files beside them | Acrobat Reader 3.01's installer (Adobe, 1996), unpacked from `acrobat3.exe` | `local/w16/acro3/carve/` |
@@ -90,14 +91,15 @@ it, and 32256 is sector 63, the usual one.
 ```sh
 . ./tools/env.sh
 export MTOOLS_SKIP_CHECK=1
-mkdir -p local/sys local/apps/nt4 local/dos/win95
+mkdir -p local/sys local/apps/nt4 local/dos/win95 local/w16/w95
 
 W95=win95.img@@32256
 mcopy -n -i $W95 ::/WINDOWS/CALC.EXE ::/WINDOWS/NOTEPAD.EXE local/
 mcopy -n -i $W95 ::/WINDOWS/SYSTEM/MSVCRT40.DLL ::/WINDOWS/SYSTEM/COMCTL32.DLL local/sys/
 mcopy -n -i $W95 ::/WINDOWS/SYSTEM/MSVCRT20.DLL local/sys/
 mcopy -n -i $W95 ::/WINDOWS/TASKMAN.EXE ::/WINDOWS/REGEDIT.EXE ::/WINDOWS/WINMINE.EXE local/apps/
-mcopy -n -i $W95 ::/WINDOWS/SOL.EXE local/apps/
+mcopy -n -i $W95 ::/WINDOWS/SOL.EXE ::/WINDOWS/FREECELL.EXE local/apps/
+mcopy -n -i $W95 ::/WINDOWS/SYSTEM/CARDS.DLL local/w16/w95/
 mcopy -n -i $W95 "::/Program Files/Accessories/MSPAINT.EXE" local/apps/
 for f in MFC30.DLL MFCO30.DLL MFCANS32.DLL MFCUIA32.DLL OLEDLG.DLL RICHED32.DLL; do
     mcopy -n -i $W95 ::/WINDOWS/SYSTEM/$f local/sys/
@@ -148,6 +150,8 @@ c672beda6681a6f1f702ba8e8d902f4a56137c989fac405c3ce95bbb982084e9  EDIT.HLP
 aa265efd40fe8ebfa74aa9fa216d1de759acb959948ceb25326f5ab33f3ccc99  winrar200.exe
 2bf854d0e50d13f4cb8b28be2f44a7888d376e6bf49e50be53eb3cf764c3a3dc  apps/WINMINE.EXE
 c893af023528f919c67c7831d12e669837149c8ee3516b1bdd1b35d8998a114e  apps/SOL.EXE
+6255c8a6ff94e6b0227b0254a338588360b23b7035ad057a9caec35ed9d54995  apps/FREECELL.EXE
+07ed76ebed79520a92e2a2ad5dfdbb230929322e75ef85b053ff54d5a8be6a02  w16/w95/CARDS.DLL
 cdee67d4fa86aa54fec0d15f48534b163986b522e0cb825995abedd085bccf9f  WINMINE.EXE
 1ce59d35ba547c1f42b941edb5ddb6d7a4370e6ab0dd98ae23a1d983f87eb8b0  FREECELL.EXE
 86d0c761f18af4f537d8af9b782c6114c62053251fef8cf01ef48d023646e428  SOL.EXE
@@ -156,7 +160,7 @@ cdee67d4fa86aa54fec0d15f48534b163986b522e0cb825995abedd085bccf9f  WINMINE.EXE
 
 COMCTL32.DLL, MSVCRT20.DLL, TASKMAN.EXE, REGEDIT.EXE, MSPAINT.EXE, the four MFC DLLs,
 OLEDLG.DLL, WORDPAD.EXE, RICHED32.DLL, the four DOS files, winrar200.exe and Windows 95's
-WINMINE.EXE and SOL.EXE are the exceptions:
+16-bit games and CARDS.DLL are the exceptions:
 their tests are held to those bytes, and with any others configuring warns and
 leaves them out.
 

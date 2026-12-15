@@ -93,6 +93,18 @@
     X(188, GETSELECTORLIMIT, W16Pascal, 2, k16_GetSelectorLimit)                                   \
     X(189, SETSELECTORLIMIT, W16Pascal, 6, k16_SetSelectorLimit)                                   \
     X(207, ISDBCSLEADBYTE, W16Pascal, 2, k16_IsDBCSLeadByte)                                       \
+    X(216, REGENUMKEY, W16Pascal, 16, k16_RegEnumKey)                                              \
+    X(217, REGOPENKEY, W16Pascal, 12, k16_RegOpenKey)                                              \
+    X(218, REGCREATEKEY, W16Pascal, 12, k16_RegCreateKey)                                          \
+    X(219, REGDELETEKEY, W16Pascal, 8, k16_RegDeleteKey)                                           \
+    X(220, REGCLOSEKEY, W16Pascal, 4, k16_RegCloseKey)                                             \
+    X(221, REGSETVALUE, W16Pascal, 20, k16_RegSetValue)                                            \
+    X(222, REGDELETEVALUE, W16Pascal, 8, k16_RegDeleteValue)                                       \
+    X(223, REGENUMVALUE, W16Pascal, 32, k16_RegEnumValue)                                          \
+    X(224, REGQUERYVALUE, W16Pascal, 16, k16_RegQueryValue)                                        \
+    X(225, REGQUERYVALUEEX, W16Pascal, 24, k16_RegQueryValueEx)                                    \
+    X(226, REGSETVALUEEX, W16Pascal, 24, k16_RegSetValueEx)                                        \
+    X(227, REGFLUSHKEY, W16Pascal, 4, k16_RegFlushKey)                                             \
     X(348, HMEMCPY, W16Pascal, 12, k16_hmemcpy)                                                    \
     X(349, _HREAD, W16Pascal, 10, k16__hread)                                                      \
     X(350, _HWRITE, W16Pascal, 10, k16__hwrite)                                                    \

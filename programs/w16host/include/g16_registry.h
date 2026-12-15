@@ -33,6 +33,7 @@
     X(39, RESTOREDC, W16Pascal, 4, g16_RestoreDC)                                                  \
     X(44, SELECTCLIPRGN, W16Pascal, 4, g16_SelectClipRgn)                                          \
     X(45, SELECTOBJECT, W16Pascal, 4, g16_SelectObject)                                            \
+    X(47, COMBINERGN, W16Pascal, 8, g16_CombineRgn)                                                \
     X(48, CREATEBITMAP, W16Pascal, 12, g16_CreateBitmap)                                           \
     X(50, CREATEBRUSHINDIRECT, W16Pascal, 4, g16_CreateBrushIndirect)                              \
     X(51, CREATECOMPATIBLEBITMAP, W16Pascal, 6, g16_CreateCompatibleBitmap)                        \
@@ -67,7 +68,9 @@
     X(128, MULDIV, W16Pascal, 6, g16_MulDiv)                                                       \
     X(148, SETBRUSHORG, W16Pascal, 6, g16_SetBrushOrg)                                             \
     X(150, UNREALIZEOBJECT, W16Pascal, 2, g16_UnrealizeObject)                                     \
+    X(153, CREATEIC, W16Pascal, 16, g16_CreateIC)                                                  \
     X(154, GETNEARESTCOLOR, W16Pascal, 6, g16_GetNearestColor)                                     \
+    X(172, SETRECTRGN, W16Pascal, 10, g16_SetRectRgn)                                              \
     X(345, GETTEXTALIGN, W16Pascal, 2, g16_GetTextAlign)                                           \
     X(346, SETTEXTALIGN, W16Pascal, 4, g16_SetTextAlign)                                           \
     X(351, EXTTEXTOUT, W16Pascal, 22, g16_ExtTextOut)                                              \

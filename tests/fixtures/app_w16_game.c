@@ -12,11 +12,13 @@
  * command and directory; its main window's class and title; the command that
  * deals a new game; a point of the client area to click, and a region of it
  * the click changes ("x y" and "x y width height"); the command that shows its
- * About box and that box's title; and the command that ends it. The watcher
- * finds the game's window by its process, posts each command and the click as
- * the game's own menu and mouse would send them, compares the region's pixels
- * on the screen, closes the About box with its OK and waits for the game's end;
- * it reports each step in its exit status (ADR-029).
+ * About box and that box's title; the command that ends it; and, optionally, a
+ * key under HKEY_CURRENT_USER and a value in it the game keeps (a DWORD not 0
+ * once the game has ended; "-" for none). The watcher finds the game's window
+ * by its process, posts each command and the click as the game's own menu and
+ * mouse would send them, compares the region's pixels on the screen, closes the
+ * About box with its OK, answers Yes to a box the game asks before it ends, and
+ * waits for its end; it reports each step in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -59,6 +61,7 @@ typedef struct
 } POINT;
 
 typedef int(__stdcall *WNDENUMPROC)(void *hwnd, long lparam);
+typedef void *HKEY;
 
 __declspec(dllimport) void *__stdcall GetStdHandle(unsigned long nStdHandle);
 __declspec(dllimport) int __stdcall ReadFile(void *hFile, void *lpBuffer,
@@ -92,6 +95,12 @@ __declspec(dllimport) int __stdcall ClientToScreen(void *hWnd, POINT *lpPoint);
 __declspec(dllimport) void *__stdcall GetDC(void *hWnd);
 __declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
 __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int nXPos, int nYPos);
+__declspec(dllimport) long __stdcall RegOpenKeyA(HKEY hKey, const char *lpSubKey, HKEY *phkResult);
+__declspec(dllimport) long __stdcall RegQueryValueExA(HKEY hKey, const char *lpValueName,
+                                                      unsigned long *lpReserved,
+                                                      unsigned long *lpType, unsigned char *lpData,
+                                                      unsigned long *lpcbData);
+__declspec(dllimport) long __stdcall RegCloseKey(HKEY hKey);
 
 #define STD_INPUT_HANDLE ((unsigned long) -10)
 #define WAIT_OBJECT_0 0UL
@@ -100,11 +109,15 @@ __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int nXPos, int
 #define WM_LBUTTONUP 0x0202U
 #define MK_LBUTTON 0x0001U
 #define IDOK 1
+#define IDYES 6
+#define HKEY_CURRENT_USER ((HKEY) 0x80000001UL)
 #define WATCH_TIME 60000UL
 #define END_WAIT 30000UL
 #define SETTLE 1500UL
 #define POLL 50UL
+/* The lines STDIN.TXT has at least, and at most with what the game keeps. */
 #define LINES 10
+#define KEPT_LINES 12
 #define TEXT_ROOM 512
 /* The most pixels a watched region holds. */
 #define REGION_PIXELS 1024
@@ -175,7 +188,7 @@ static int gone(void *window)
     return 0;
 }
 
-/* STDIN.TXT's lines, each cut at its CR or LF; false when fewer than LINES came. */
+/* STDIN.TXT's lines, each cut at its CR or LF: how many came, up to KEPT_LINES. */
 static int read_lines(char *text, unsigned long size, char **lines)
 {
     unsigned long got = 0;
@@ -186,7 +199,7 @@ static int read_lines(char *text, unsigned long size, char **lines)
         return 0;
     }
     text[got] = '\0';
-    while (count < LINES && at < got) {
+    while (count < KEPT_LINES && at < got) {
         lines[count++] = &text[at];
         while (at < got && text[at] != '\r' && text[at] != '\n') {
             at++;
@@ -196,7 +209,7 @@ static int read_lines(char *text, unsigned long size, char **lines)
         }
     }
 
-    return count == LINES;
+    return count;
 }
 
 /* The numbers a line holds, up to @p most, separated by spaces; how many. */
@@ -269,6 +282,54 @@ static unsigned long number(const char *text)
     return numbers(text, &value, 1) == 1 ? (unsigned long) value : 0;
 }
 
+/* Whether the game's process ends with exit code 0, a box it asks first answered Yes. */
+static int ended(const PROCESS_INFORMATION *process)
+{
+    unsigned long start = GetTickCount();
+    int answered = 0;
+
+    while (GetTickCount() - start < END_WAIT) {
+        if (WaitForSingleObject(process->hProcess, POLL) == WAIT_OBJECT_0) {
+            unsigned long code = 1;
+
+            return GetExitCodeProcess(process->hProcess, &code) && code == 0;
+        }
+        if (!answered) {
+            Search search = {process->dwProcessId, "#32770", 0, 0};
+
+            (void) EnumWindows(find_window, (long) &search);
+            if (search.found != 0) {
+                (void) PostMessageA(search.found, WM_COMMAND, IDYES, 0);
+                answered = 1;
+            }
+        }
+    }
+
+    return 0;
+}
+
+/* Whether the game kept its DWORD, not 0, in the key; or keeps none ("-"). */
+static int kept(char **lines, int count)
+{
+    HKEY key = 0;
+    unsigned long value = 0;
+    unsigned long type = 0;
+    unsigned long size = sizeof(value);
+    int found;
+
+    if (count < KEPT_LINES || app_text_equal(lines[10], "-")) {
+        return 1;
+    }
+    if (RegOpenKeyA(HKEY_CURRENT_USER, lines[10], &key) != 0) {
+        return 0;
+    }
+    found = RegQueryValueExA(key, lines[11], 0, &type, (unsigned char *) &value, &size) == 0 &&
+            size == sizeof(value) && value != 0;
+    (void) RegCloseKey(key);
+
+    return found;
+}
+
 /* The game watched through a little play: the APP_W16_GAME_ bits seen. */
 static unsigned long play(char **lines, const PROCESS_INFORMATION *process)
 {
@@ -304,21 +365,22 @@ static unsigned long play(char **lines, const PROCESS_INFORMATION *process)
 void mainCRTStartup(void)
 {
     static char text[TEXT_ROOM];
-    char *lines[LINES];
+    char *lines[KEPT_LINES];
     STARTUPINFOA startup;
     PROCESS_INFORMATION process;
     unsigned long checks = 0;
+    int count = read_lines(text, sizeof(text), lines);
 
-    if (read_lines(text, sizeof(text), lines)) {
+    if (count >= LINES) {
         app_fill(&startup, 0, sizeof(startup));
         startup.cb = sizeof(startup);
         if (CreateProcessA(0, lines[0], 0, 0, 0, 0, 0, lines[1], &startup, &process)) {
-            unsigned long code = 1;
-
             checks = play(lines, &process);
-            if (WaitForSingleObject(process.hProcess, END_WAIT) == WAIT_OBJECT_0 &&
-                GetExitCodeProcess(process.hProcess, &code) && code == 0) {
+            if (ended(&process)) {
                 checks |= APP_W16_GAME_ENDED;
+                if (kept(lines, count)) {
+                    checks |= APP_W16_GAME_KEPT;
+                }
             }
             CloseHandle(process.hThread);
             CloseHandle(process.hProcess);

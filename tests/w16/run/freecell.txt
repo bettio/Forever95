@@ -1,0 +1,12 @@
+C:\WINDOWS\FREECELL.EXE
+C:\WINDOWS
+FreeWClass
+FreeCell
+102
+41 268
+33 280 16 16
+101
+About FreeCell
+108
+Software\Microsoft\Windows\CurrentVersion\Applets\FreeCell
+lost

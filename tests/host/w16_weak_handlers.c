@@ -25,5 +25,6 @@
         return CpuStop;                                                                            \
     }
 
+W16_KERNEL_ENTRIES(W16_WEAK)
 W16_USER_ENTRIES(W16_WEAK)
 W16_GDI_ENTRIES(W16_WEAK)

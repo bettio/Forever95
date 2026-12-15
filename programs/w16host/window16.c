@@ -644,6 +644,76 @@ cpu_next_t u16_ShowCursor(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* FlashWindow(hWnd, bInvert): whether the caption was active before. */
+cpu_next_t u16_FlashWindow(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs,
+               FlashWindow(window_of(host, w16_arg16(host, regs, 2)), w16_arg16(host, regs, 0) != 0)
+                   ? 1U
+                   : 0U);
+
+    return CpuGoOn;
+}
+
+#define SPI16_GETNONCLIENTMETRICS 41U
+#define NONCLIENTMETRICS_BYTES 340U
+#define RECT16_BYTES 8U
+#define SPI16_NAME "USER!SPI_"
+
+/*
+ * SystemParametersInfo(uAction, uiParam, lpvParam, fWinIni), for the actions
+ * Windows 95's own programs ask: SPI_GETWORKAREA into a 16-bit RECT, and
+ * SPI_GETNONCLIENTMETRICS in USER32's own layout (LONGs and LOGFONTAs, 340
+ * bytes), which FreeCell reads its menu font from. Any other action ends the
+ * task naming itself, USER!SPI_ and its number, as an unbuilt entry does,
+ * PROVISIONAL until a program asks it (B8 measures what Windows 95 answers).
+ */
+cpu_next_t u16_SystemParametersInfo(W16Host *host, GuestRegs *regs)
+{
+    static const char digits[] = "0123456789ABCDEF";
+    uint16_t action = w16_arg16(host, regs, 8);
+    uint32_t far = w16_arg32(host, regs, 2);
+    char name[sizeof(SPI16_NAME) + 4];
+
+    if (action == SPI_GETWORKAREA) {
+        RECT area;
+        uint8_t *out = cpu_host_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK,
+                                   RECT16_BYTES, true);
+        bool done = out != NULL && SystemParametersInfoA(SPI_GETWORKAREA, 0, &area, 0);
+
+        if (done) {
+            const LONG sides[4] = {area.left, area.top, area.right, area.bottom};
+
+            for (uint32_t side = 0; side < 4; side++) {
+                out[side * 2U] = (uint8_t) sides[side];
+                out[side * 2U + 1U] = (uint8_t) ((uint32_t) sides[side] >> 8);
+            }
+        }
+        w16_set_ax(regs, done ? 1U : 0U);
+        return CpuGoOn;
+    }
+    if (action == SPI16_GETNONCLIENTMETRICS) {
+        void *out = cpu_host_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK,
+                                NONCLIENTMETRICS_BYTES, true);
+
+        w16_set_ax(regs, out != NULL && SystemParametersInfoA(SPI16_GETNONCLIENTMETRICS,
+                                                              w16_arg16(host, regs, 6), out, 0)
+                             ? 1U
+                             : 0U);
+        return CpuGoOn;
+    }
+    for (uint32_t i = 0; i < sizeof(SPI16_NAME) - 1U; i++) {
+        name[i] = SPI16_NAME[i];
+    }
+    for (uint32_t i = 0; i < 4; i++) {
+        name[sizeof(SPI16_NAME) - 1U + i] = digits[(action >> (12U - 4U * i)) & 0xFU];
+    }
+    name[sizeof(name) - 1U] = '\0';
+    host->os->stub(host->os_context, name);
+
+    return w16_end(host, W16_EXIT_UNBUILT);
+}
+
 /* SetCursor(hCursor): the cursor before, as 16-bit code holds cursors. */
 cpu_next_t u16_SetCursor(W16Host *host, GuestRegs *regs)
 {

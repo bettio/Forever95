@@ -160,5 +160,7 @@ ValidateRgn@8
 RedrawWindow@16
 ChildWindowFromPoint@12
 ShowCursor@4
+FlashWindow@8
+SystemParametersInfoA@16
 CreateAcceleratorTableA@8
 TranslateAcceleratorA@12

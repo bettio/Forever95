@@ -92,6 +92,7 @@
     X(102, ADJUSTWINDOWRECT, W16Pascal, 10, u16_AdjustWindowRect)                                  \
     X(103, MAPDIALOGRECT, W16Pascal, 6, u16_MapDialogRect)                                         \
     X(104, MESSAGEBEEP, W16Pascal, 2, u16_MessageBeep)                                             \
+    X(105, FLASHWINDOW, W16Pascal, 4, u16_FlashWindow)                                             \
     X(106, GETKEYSTATE, W16Pascal, 2, u16_GetKeyState)                                             \
     X(107, DEFWINDOWPROC, W16Pascal, 10, u16_DefWindowProc)                                        \
     X(108, GETMESSAGE, W16Pascal, 10, u16_GetMessage)                                              \
@@ -192,6 +193,7 @@
     X(466, DRAWFOCUSRECT, W16Pascal, 6, u16_DrawFocusRect)                                         \
     X(471, LSTRCMPI, W16Pascal, 8, u16_lstrcmpi)                                                   \
     X(472, ANSINEXT, W16Pascal, 4, u16_AnsiNext)                                                   \
-    X(473, ANSIPREV, W16Pascal, 8, u16_AnsiPrev)
+    X(473, ANSIPREV, W16Pascal, 8, u16_AnsiPrev)                                                   \
+    X(483, SYSTEMPARAMETERSINFO, W16Pascal, 10, u16_SystemParametersInfo)
 
 #endif /* _W16HOST_U16_REGISTRY_H_ */

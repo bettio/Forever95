@@ -107,6 +107,25 @@ cpu_next_t g16_CreateRectRgn(W16Host *host, GuestRegs *regs)
                                              (int16_t) w16_arg16(host, regs, 0)));
 }
 
+/* CombineRgn(hrgnDest, hrgnSrc1, hrgnSrc2, fnCombineMode): the result's kind. */
+cpu_next_t g16_CombineRgn(W16Host *host, GuestRegs *regs)
+{
+    w16_set_ax(regs,
+               (uint16_t) CombineRgn(object_at(host, regs, 6), object_at(host, regs, 4),
+                                     object_at(host, regs, 2), (int16_t) w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/* SetRectRgn(hrgn, nLeftRect, nTopRect, nRightRect, nBottomRect). */
+cpu_next_t g16_SetRectRgn(W16Host *host, GuestRegs *regs)
+{
+    return answer_bool(
+        regs, SetRectRgn(object_at(host, regs, 8), (int16_t) w16_arg16(host, regs, 6),
+                         (int16_t) w16_arg16(host, regs, 4), (int16_t) w16_arg16(host, regs, 2),
+                         (int16_t) w16_arg16(host, regs, 0)));
+}
+
 /* SelectClipRgn(hdc, hrgn): the new clipping region's kind. */
 cpu_next_t g16_SelectClipRgn(W16Host *host, GuestRegs *regs)
 {
@@ -286,6 +305,31 @@ cpu_next_t g16_CreateCompatibleDC(W16Host *host, GuestRegs *regs)
     HDC dc = CreateCompatibleDC(w16_hdc_arg(host, regs, 0));
 
     w16_set_ax(regs, w16_object16(host, W16HandleDc, (uint32_t) (uintptr_t) dc));
+
+    return CpuGoOn;
+}
+
+/*
+ * CreateIC(lpszDriver, lpszDevice, lpszOutput, lpdvmInit): an information
+ * context, held as 16-bit code holds DCs. A printer's DEVMODE is not passed
+ * on: the system has no printer, and the display takes none.
+ */
+cpu_next_t g16_CreateIC(W16Host *host, GuestRegs *regs)
+{
+    const char *names[3];
+
+    for (uint32_t i = 0; i < 3; i++) {
+        uint32_t far = w16_arg32(host, regs, 12U - 4U * i);
+        uint32_t length = 0;
+
+        names[i] = far != 0 ? cpu_string_at(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK,
+                                            &length)
+                            : NULL;
+    }
+
+    HDC dc = CreateICA(names[0], names[1], names[2], NULL);
+
+    w16_set_ax(regs, dc != 0 ? w16_object16(host, W16HandleDc, (uint32_t) (uintptr_t) dc) : 0U);
 
     return CpuGoOn;
 }

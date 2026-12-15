@@ -453,6 +453,13 @@ __declspec(dllimport) BOOL WINAPI GetMessageA(MSG *lpMsg, HWND hWnd, UINT wMsgFi
                                               UINT wMsgFilterMax);
 __declspec(dllimport) BOOL WINAPI TranslateMessage(const MSG *lpMsg);
 __declspec(dllimport) int WINAPI ShowCursor(BOOL bShow);
+__declspec(dllimport) BOOL WINAPI FlashWindow(HWND hWnd, BOOL bInvert);
+__declspec(dllimport) int WINAPI CombineRgn(HGDIOBJ hrgnDest, HGDIOBJ hrgnSrc1, HGDIOBJ hrgnSrc2,
+                                            int fnCombineMode);
+__declspec(dllimport) BOOL WINAPI SetRectRgn(HGDIOBJ hrgn, int nLeftRect, int nTopRect,
+                                             int nRightRect, int nBottomRect);
+__declspec(dllimport) HDC WINAPI CreateICA(const char *lpszDriver, const char *lpszDevice,
+                                           const char *lpszOutput, const void *lpdvmInit);
 __declspec(dllimport) BOOL WINAPI GetDCOrgEx(HDC hdc, POINT *lpPoint);
 __declspec(dllimport) BOOL WINAPI SetBrushOrgEx(HDC hdc, int nXOrg, int nYOrg, POINT *lppt);
 __declspec(dllimport) BOOL WINAPI LineDDA(int nXStart, int nYStart, int nXEnd, int nYEnd,
@@ -965,6 +972,12 @@ __declspec(dllimport) LONG WINAPI RegSetValueExA(HKEY hKey, const char *lpValueN
 __declspec(dllimport) LONG WINAPI RegDeleteKeyA(HKEY hKey, const char *lpSubKey);
 __declspec(dllimport) LONG WINAPI RegDeleteValueA(HKEY hKey, const char *lpValueName);
 __declspec(dllimport) LONG WINAPI RegCloseKey(HKEY hKey);
+__declspec(dllimport) LONG WINAPI RegEnumKeyA(HKEY hKey, DWORD dwIndex, char *lpName,
+                                              DWORD cchName);
+__declspec(dllimport) LONG WINAPI RegEnumValueA(HKEY hKey, DWORD dwIndex, char *lpValueName,
+                                                DWORD *lpcbValueName, DWORD *lpReserved,
+                                                DWORD *lpType, BYTE *lpData, DWORD *lpcbData);
+__declspec(dllimport) LONG WINAPI RegFlushKey(HKEY hKey);
 
 /* COMDLG32.DLL's: the old-style Open box (ADR-209). */
 #define LOWORD(l) ((WORD) ((DWORD) (l) & 0xFFFFU))
