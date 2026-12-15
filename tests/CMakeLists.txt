@@ -8744,8 +8744,9 @@ if(FOREVER95_GUI)
     # others carry one at a time (ADR-186), so that they can be tried
     # together, each in a folder of its C: as Windows 95 keeps them, and
     # started from there (ADR-200): CALC and Notepad in C:\WINDOWS,
-    # COMCTL32.DLL in its SYSTEM, the games with their DLLs in C:\GAMES, and
-    # GALLERY in C:\GALLERY. Its Start menu shows those this tree has through
+    # COMCTL32.DLL in its SYSTEM, Windows 95's own games in C:\WINDOWS with
+    # FreeCell's CARDS.DLL in its SYSTEM, and GALLERY in C:\GALLERY. Its Start
+    # menu shows those this tree has through
     # shortcuts in C:\WINDOWS\Start Menu, as Windows 95 keeps them (ADR-221).
     # The other images keep their one program as a module, and no shell.
     set(shell_dir "${CMAKE_CURRENT_BINARY_DIR}/hand_shell")
@@ -8775,26 +8776,38 @@ if(FOREVER95_GUI)
         string(APPEND shell_disk_entries "file WINDOWS\\NOTEPAD.EXE ${FOREVER95_NOTEPAD_EXE}\n")
         list(APPEND shell_disk_files "${FOREVER95_NOTEPAD_EXE}")
     endif()
-    if(games_libraries)
-        string(APPEND shell_disk_entries "dir GAMES\n")
-        foreach(game_entry IN ITEMS "FreeCell=FREECELL" "Minesweeper=WINMINE" "Solitaire=SOL")
+    # Windows 95's own games, 16-bit programs W16HOST runs (ADR-292), in
+    # C:\WINDOWS where Windows 95 installs them, each with its shortcut in
+    # Accessories > Games under Windows 95's name, and FreeCell's CARDS.DLL in
+    # C:\WINDOWS\SYSTEM (local, pinned). NT 4.0's 32-bit games keep their own
+    # hand images.
+    forever95_local_binary(w95_winmine "apps/WINMINE.EXE"
+        "2bf854d0e50d13f4cb8b28be2f44a7888d376e6bf49e50be53eb3cf764c3a3dc")
+    forever95_local_binary(w95_sol "apps/SOL.EXE"
+        "c893af023528f919c67c7831d12e669837149c8ee3516b1bdd1b35d8998a114e")
+    forever95_local_binary(w95_freecell "apps/FREECELL.EXE"
+        "6255c8a6ff94e6b0227b0254a338588360b23b7035ad057a9caec35ed9d54995")
+    forever95_local_binary(w95_cards "w16/w95/CARDS.DLL"
+        "07ed76ebed79520a92e2a2ad5dfdbb230929322e75ef85b053ff54d5a8be6a02")
+    if(FOREVER95_CAN_BUILD_NE_FIXTURES)
+        foreach(game_entry IN ITEMS "FreeCell=FREECELL=w95_freecell"
+                "Minesweeper=WINMINE=w95_winmine" "Solitaire=SOL=w95_sol")
             string(REPLACE "=" ";" game_parts "${game_entry}")
             list(GET game_parts 0 game_title)
             list(GET game_parts 1 game)
-            if(EXISTS "${FOREVER95_NT4_DIR}/${game}.EXE")
+            list(GET game_parts 2 game_variable)
+            if(${game_variable} AND (NOT game STREQUAL "FREECELL" OR w95_cards))
                 string(APPEND shell_links "link \"${programs_folder}\\Accessories\\Games\\"
-                    "${game_title}.lnk\" GAMES\\${game}.EXE\n")
+                    "${game_title}.lnk\" WINDOWS\\${game}.EXE\n")
                 string(APPEND shell_disk_entries
-                    "file GAMES\\${game}.EXE ${FOREVER95_NT4_DIR}/${game}.EXE\n")
-                list(APPEND shell_disk_files "${FOREVER95_NT4_DIR}/${game}.EXE")
+                    "file WINDOWS\\${game}.EXE ${${game_variable}}\n")
+                list(APPEND shell_disk_files "${${game_variable}}")
             endif()
         endforeach()
-        foreach(library IN LISTS games_libraries)
-            get_filename_component(library_name "${library}" NAME)
-            string(TOUPPER "${library_name}" library_name)
-            string(APPEND shell_disk_entries "file GAMES\\${library_name} ${library}\n")
-            list(APPEND shell_disk_files "${library}")
-        endforeach()
+        if(w95_freecell AND w95_cards)
+            string(APPEND shell_disk_entries "file WINDOWS\\SYSTEM\\CARDS.DLL ${w95_cards}\n")
+            list(APPEND shell_disk_files "${w95_cards}")
+        endif()
     endif()
     # Paint in C:\Program Files\Accessories as Windows 95 installs it, its
     # shortcut beside Calculator's and Notepad's, MFC's DLLs and ours in SYSTEM.

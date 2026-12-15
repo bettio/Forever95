@@ -6,8 +6,8 @@ it loads their PE32 images and answers their KERNEL32, USER32 and GDI32 calls.
 ## Running Windows programs on it
 
 The repository holds no Microsoft files and never will. To run Windows 95's
-Calculator and Notepad, or Windows NT 4.0's Minesweeper, FreeCell and
-Solitaire, you supply them yourself, from a disk image or from an
+Calculator, Notepad and games, or Windows NT 4.0's Minesweeper, FreeCell
+and Solitaire, you supply them yourself, from a disk image or from an
 installation. They go in `local/`, which git ignores.
 
 ### 1. Build the toolchain
@@ -202,9 +202,9 @@ which opens a folder in its window and anything else as Windows does, a text fil
 makes, renames and deletes folders and files, keeps up with the disk, and remembers each window's
 place and view; deleted files go to the Recycle Bin, whose window restores them or empties it. The
 image's programs are not boot modules: they are files on C:, each in a folder as Windows 95 keeps
-them, Calculator and Notepad in `C:\WINDOWS`, the games with their DLLs in `C:\GAMES`, the gallery
-in `C:\GALLERY` with `COMCTL32.DLL` in `C:\WINDOWS\SYSTEM`, and they start from there, from the
-Start menu or from their folders' windows. The last item, Task Manager, is Windows 95's own `TASKMAN.EXE`, in `C:\WINDOWS`: it lists
+them, Calculator, Notepad and Windows 95's own 16-bit games in `C:\WINDOWS` (FreeCell's
+`CARDS.DLL` in `C:\WINDOWS\SYSTEM`), the gallery in `C:\GALLERY` with `COMCTL32.DLL` in
+`C:\WINDOWS\SYSTEM`, and they start from there, from the Start menu or from their folders' windows. The last item, Task Manager, is Windows 95's own `TASKMAN.EXE`, in `C:\WINDOWS`: it lists
 the windows, and cascades, tiles, arranges, minimizes and switches to them, opens the Run box, and
 from its File menu's Shutdown Windows ends the session as Windows 95 does: shut down, restart, or
 close every program and start the shell again. Windows 95's Registry Editor, `REGEDIT.EXE`, is in
