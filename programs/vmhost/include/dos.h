@@ -40,7 +40,9 @@ typedef enum
     /* An MZ header that does not describe its file. */
     DosLoadBadHeader,
     /* Guest memory that could not be written. */
-    DosLoadNoMemory
+    DosLoadNoMemory,
+    /* The program's file could not be read. */
+    DosLoadUnreadable
 } dos_load_error_t;
 
 /* A program as its host has it. */
@@ -63,6 +65,50 @@ typedef struct
     uint16_t psp;
     GuestRegs regs;
 } DosLoaded;
+
+/*
+ * A program's file, read a piece at a time: the copy the kernel gave the
+ * host of the program it was started for, or a DOS file EXEC names.
+ */
+typedef struct
+{
+    /* Copy @p size bytes from @p offset of the file: false past its end, or when the read fails. */
+    bool (*read)(void *context, uint32_t offset, uint8_t *bytes_out, uint32_t size);
+    void *context;
+    uint32_t size;
+} DosImage;
+
+/* What a program needs past its PSP, in paragraphs, as its file says. */
+typedef struct
+{
+    /* A .COM's whole file, or an MZ's module. */
+    uint32_t image;
+    /* An MZ's paragraphs past its module, at least and at most; a .COM gets all there is. */
+    uint16_t minimum;
+    uint16_t maximum;
+} DosNeeds;
+
+#define DOS_HANDLES 20U
+#define DOS_FCB_SIZE 16U
+#define DOS_TAIL_SIZE 128U
+
+/* What a PSP holds that is its program's own (ADR-323). */
+typedef struct
+{
+    /* The paragraph after the program's memory, its parent's PSP and its environment's segment. */
+    uint16_t top;
+    uint16_t parent;
+    uint16_t environment;
+    /* INT 22h's, 23h's and 24h's handlers when the program started, segment in the high word. */
+    uint32_t terminate;
+    uint32_t control_c;
+    uint32_t critical;
+    uint8_t handles[DOS_HANDLES];
+    /* The file control blocks at 5Ch and 6Ch. */
+    uint8_t fcbs[2][DOS_FCB_SIZE];
+    /* The tail at 80h as DOS keeps it: its count, its text, then CR. */
+    uint8_t tail[DOS_TAIL_SIZE];
+} DosPsp;
 
 /* The searches a host keeps for DOS's 4Eh and 4Fh at once. */
 #define DOS_SEARCHES 8U
@@ -289,6 +335,41 @@ void dos_files_start(Dos *dos);
  * @brief Make @p vm a DOS program's, whose PSP is at @p psp, served by @p os
  */
 void dos_start(Vm *vm, Dos *dos, const DosOs *os, void *os_context, uint16_t psp);
+
+/**
+ * @brief What the program in @p image needs past its PSP
+ *
+ * DosLoadTooBig for a .COM past FF00h bytes, DosLoadBadHeader for an MZ
+ * header that does not describe its file.
+ */
+dos_load_error_t dos_image_needs(const DosImage *image, bool mz, DosNeeds *needs_out);
+
+/**
+ * @brief The paragraph after the memory a program at @p psp gets below @p limit
+ *
+ * A .COM gets all of it; an MZ its module, and as much of what it asks past
+ * it as there is, at least its minimum. 0 when the program does not fit.
+ */
+uint16_t dos_image_top(const DosNeeds *needs, bool mz, uint16_t psp, uint16_t limit);
+
+/**
+ * @brief Copy the program in @p image past its PSP at @p psp, relocated, and
+ *        give it DOS's first registers for its kind
+ *
+ * AX and BX are left 0: they say whether the file control blocks name drives
+ * that are there, which the caller knows.
+ */
+dos_load_error_t dos_image_load(Vm *vm, const DosImage *image, bool mz, uint16_t psp, uint16_t top,
+                                GuestRegs *regs);
+
+/** @brief Lay out a PSP at @p psp as Windows 95's DOS box laid one out (Q101DOSV) */
+bool dos_psp_lay(Vm *vm, uint16_t psp, const DosPsp *fields);
+
+/** @brief A file control block that names nothing: the default drive, then blanks */
+void dos_psp_blank_fcb(uint8_t *fcb);
+
+/** @brief Name the arena header at @p header after the file @p path names, as DOS 4 and later do */
+bool dos_arena_name(Vm *vm, uint16_t header, const char *path);
 
 /**
  * @brief Lay out the low megabyte and load @p program into it
