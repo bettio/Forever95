@@ -20755,6 +20755,17 @@ set_tests_properties(tools.ne_resources PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "ne_resources: PASS")
 
+# Character art that names its own colours, as the high-colour icons are
+# drawn: read for the system icons, written into programs' 8-bit icons and
+# into one picture's file, each read back pixel for pixel; art in the 16
+# standard colours keeps its 4-bit form, and art that is wrong is refused.
+add_test(NAME tools.icon_art
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_icon_art.py"
+            "${CMAKE_SOURCE_DIR}/tools")
+set_tests_properties(tools.icon_art PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "icon_art: PASS")
+
 # The font converter's .FON path (ADR-144), held without Windows 95: a
 # committed strike written into an NE file of my own is read back whole.
 add_test(NAME tools.font_table

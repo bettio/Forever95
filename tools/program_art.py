@@ -10,9 +10,11 @@
   program_art.py bmp ART OUT.bmp FIRST N   N of a strip's square pictures from FIRST on
 
 The art is icon_gen.py's: rows of letters, each naming one of Windows' 16
-standard colours, and '.' where an icon is clear. Both files keep the
+standard colours, and '.' where an icon is clear. Both files keep such
 pictures at 4 bits a pixel in those 16 colours, in the order the VGA gives
-them, as a resource compiler expects an ICON's or a BITMAP's file.
+them, as a resource compiler expects an ICON's or a BITMAP's file. An icon
+whose art names its own colours (icon_gen.read_art) is kept at 8 bits a
+pixel instead, each picture with a table of the colours its art names.
 """
 
 import struct
@@ -22,11 +24,23 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from icon_gen import PALETTE  # noqa: E402
+from icon_gen import PALETTE, read_art as read_pixels  # noqa: E402
 
 # The 16 colours, in the order a 4-bit picture's indexes name them.
 STANDARD = [0x000000, 0x800000, 0x008000, 0x808000, 0x000080, 0x800080, 0x008080, 0xC0C0C0,
             0x808080, 0xFF0000, 0x00FF00, 0xFFFF00, 0x0000FF, 0xFF00FF, 0x00FFFF, 0xFFFFFF]
+STANDARD_INDEX = {letter: STANDARD.index(rgb) for letter, rgb in PALETTE.items()}
+
+
+class Art:
+    """A picture's rows, the colours its file's table holds, each letter's index in that table,
+    and the depth it is kept at: 4 bits in the 16 standard colours, 8 in colours of its own."""
+
+    def __init__(self, rows, colours, index, bits):
+        self.rows = rows
+        self.colours = colours
+        self.index = index
+        self.bits = bits
 
 
 def fail(message):
@@ -34,36 +48,39 @@ def fail(message):
 
 
 def read_art(path, clear_allowed):
-    rows = [line.rstrip("\n") for line in Path(path).read_text(encoding="ascii").splitlines()]
+    rows, palette, own = read_pixels(path)
     if not rows or any(len(row) != len(rows[0]) for row in rows):
         fail(f"{path}: the rows are not all as long")
     for row in rows:
         for letter in row:
             if letter == "." and clear_allowed:
                 continue
-            if letter not in PALETTE:
+            if letter not in palette:
                 fail(f"{path}: no colour for {letter!r}")
-    return rows
+    if not own:
+        return Art(rows, STANDARD, STANDARD_INDEX, 4)
+    return Art(rows, list(palette.values()), {letter: at for at, letter in enumerate(palette)}, 8)
 
 
-def palette_bytes():
+def palette_bytes(colours=STANDARD):
     return b"".join(struct.pack("<BBBB", rgb & 0xFF, (rgb >> 8) & 0xFF, rgb >> 16, 0)
-                    for rgb in STANDARD)
+                    for rgb in colours)
 
 
-def index_of(letter):
-    return STANDARD.index(PALETTE[letter]) if letter != "." else 0
-
-
-def plane4(rows):
-    """4-bit rows, bottom first, each padded to 4 bytes."""
-    width = len(rows[0])
-    stride = ((width * 4 + 31) // 32) * 4
+def plane(art):
+    """The picture's rows at its depth, bottom first, each padded to 4 bytes; a clear pixel is
+    index 0, which the mask hides."""
+    width = len(art.rows[0])
+    stride = ((width * art.bits + 31) // 32) * 4
     out = bytearray()
-    for row in reversed(rows):
+    for row in reversed(art.rows):
         line = bytearray(stride)
         for x, letter in enumerate(row):
-            line[x // 2] |= index_of(letter) << (4 if x % 2 == 0 else 0)
+            value = art.index[letter] if letter != "." else 0
+            if art.bits == 8:
+                line[x] = value
+            else:
+                line[x // 2] |= value << (4 if x % 2 == 0 else 0)
         out += line
     return bytes(out)
 
@@ -82,41 +99,47 @@ def plane1(rows):
     return bytes(out)
 
 
-def info_header(width, height, size):
-    return struct.pack("<IiiHHIIiiII", 40, width, height, 1, 4, 0, size, 0, 0, 16, 0)
+def info_header(width, height, size, bits=4, colours=16):
+    return struct.pack("<IiiHHIIiiII", 40, width, height, 1, bits, 0, size, 0, 0, colours, 0)
 
 
 def ico(art32, art16, out):
     images = []
     for path, size in ((art32, 32), (art16, 16)):
-        rows = read_art(path, True)
-        if len(rows) != size or len(rows[0]) != size:
+        art = read_art(path, True)
+        if len(art.rows) != size or len(art.rows[0]) != size:
             fail(f"{path}: an icon here is {size} rows of {size} letters")
-        xor = plane4(rows)
-        mask = plane1(rows)
-        images.append((size, info_header(size, 2 * size, len(xor) + len(mask)) +
-                       palette_bytes() + xor + mask))
+        xor = plane(art)
+        mask = plane1(art.rows)
+        images.append((size, art, info_header(size, 2 * size, len(xor) + len(mask), art.bits,
+                                              len(art.colours)) +
+                       palette_bytes(art.colours) + xor + mask))
     data = bytearray(struct.pack("<HHH", 0, 1, len(images)))
     offset = 6 + 16 * len(images)
-    for size, image in images:
-        data += struct.pack("<BBBBHHII", size, size, 16, 0, 1, 4, len(image), offset)
+    for size, art, image in images:
+        # bColorCount: the colours a 4-bit picture has; 0 for an 8-bit one, as for 256.
+        count = 16 if art.bits == 4 else 0
+        data += struct.pack("<BBBBHHII", size, size, count, 0, 1, art.bits, len(image), offset)
         offset += len(image)
-    for _, image in images:
+    for _, _, image in images:
         data += image
     Path(out).write_bytes(bytes(data))
 
 
-def bmp(art, out, first=None, count=None):
-    rows = read_art(art, False)
+def bmp(path, out, first=None, count=None):
+    art = read_art(path, False)
+    if art.bits != 4:
+        fail(f"{path}: a bitmap here is drawn in the 16 standard colours")
+    rows = art.rows
     if first is not None:
         side = len(rows)
         start, end = int(first) * side, (int(first) + int(count)) * side
         if int(count) <= 0 or end > len(rows[0]):
-            print("program_art: no pictures %s..%s in %s" % (first, end // side - 1, art),
+            print("program_art: no pictures %s..%s in %s" % (first, end // side - 1, path),
                   file=sys.stderr)
             sys.exit(1)
         rows = [row[start:end] for row in rows]
-    bits = plane4(rows)
+    bits = plane(Art(rows, art.colours, art.index, 4))
     header = info_header(len(rows[0]), len(rows), len(bits))
     start = 14 + len(header) + 64
     data = struct.pack("<2sIHHI", b"BM", start + len(bits), 0, 0, start)

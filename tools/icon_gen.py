@@ -6,8 +6,10 @@
 
 By default the pictures are the project's own, drawn as character art: an
 icon is 32 (or, as NAME16.txt, 16) rows of as many letters, '.' where the
-screen shows through; a cursor's first line is "hot X Y" and its 32 rows say
-k black, w white, i inverted, '.' clear. With --win95 DIR the pictures are
+screen shows through, each letter one of Windows' 16 standard colours, or
+first the colours the picture names itself (read_art); a cursor's first
+line is "hot X Y" and its 32 rows say k black, w white, i inverted, '.'
+clear. With --win95 DIR the pictures are
 read instead from the .ico and .cur files win95-assets.sh extracted from a
 Windows 95 disk image, so that a local build draws Windows 95's own pixels;
 those files are never part of the tree.
@@ -18,6 +20,7 @@ cursor (gfx_icon_layout's layout, kernel/gfx/icon.h).
 """
 import argparse
 import os
+import re
 import struct
 import sys
 
@@ -57,19 +60,48 @@ def fail(message):
     sys.exit(f"icon_gen: {message}")
 
 
+# A line of a picture that names its own colours: a character, then the colour it stands for.
+OWN_COLOUR = re.compile(r"[^.\s] #[0-9A-Fa-f]{6}")
+
+
+def read_art(path):
+    """The rows of a picture drawn as character art, the colour each character stands for, and
+    whether the picture named those colours itself.
+
+    A picture in the 16 standard colours is its rows alone. A high-colour one first names each
+    character it uses ("a #5E4C1E"), then a blank line, then its rows. One character a colour
+    keeps it to 93 colours, well inside what an 8-bit picture holds."""
+    lines = [line.rstrip("\n") for line in open(path, encoding="ascii")]
+    if not lines or not OWN_COLOUR.fullmatch(lines[0]):
+        return lines, PALETTE, False
+    palette = {}
+    at = 0
+    while at < len(lines) and OWN_COLOUR.fullmatch(lines[at]):
+        if lines[at][0] in palette:
+            fail(f"{path}: {lines[at][0]!r} named twice")
+        palette[lines[at][0]] = int(lines[at][3:], 16)
+        at += 1
+    if at == len(lines) or lines[at] != "":
+        fail(f"{path}: a blank line ends the colours")
+    rows = lines[at + 1:]
+    while rows and rows[-1] == "":
+        rows.pop()
+    return rows, palette, True
+
+
 def icon_from_art(path, size):
-    rows = [line.rstrip("\n") for line in open(path, encoding="ascii")]
+    rows, palette, own = read_art(path)
     if len(rows) != size or any(len(row) != size for row in rows):
         fail(f"{path}: an icon is {size} rows of {size} characters")
-    picture = Picture(size, size, (size // 2, size // 2), False, 4)
+    picture = Picture(size, size, (size // 2, size // 2), False, 8 if own else 4)
     for y, row in enumerate(rows):
         for x, letter in enumerate(row):
             if letter == ".":
                 continue
-            if letter not in PALETTE:
+            if letter not in palette:
                 fail(f"{path}: no colour for {letter!r}")
             picture.mask[y][x] = 0
-            picture.xor[y][x] = PALETTE[letter]
+            picture.xor[y][x] = palette[letter]
     return picture
 
 
@@ -158,11 +190,18 @@ STANDARD_ORDER = (0x000000, 0x800000, 0x008000, 0x808000, 0x000080, 0x800080, 0x
 
 
 def picture_file(picture):
-    """The picture as a file of one picture: an .ico of 4 bits a pixel for an icon, a .cur of
-    one bit for a cursor, its hot spot where a .cur keeps one."""
+    """The picture as a file of one picture: an .ico for an icon, of 4 bits a pixel in the 16
+    standard colours, or of 8 in the colours it shows when it shows others; a .cur of one bit
+    for a cursor, its hot spot where a .cur keeps one."""
     width, height = picture.width, picture.height
-    bits = 1 if picture.mono else 4
-    colours = (0x000000, 0xFFFFFF) if picture.mono else STANDARD_ORDER
+    shown = {picture.xor[y][x] for y in range(height) for x in range(width)
+             if not picture.mask[y][x]}
+    if picture.mono:
+        bits, colours = 1, (0x000000, 0xFFFFFF)
+    elif shown <= set(STANDARD_ORDER):
+        bits, colours = 4, STANDARD_ORDER
+    else:
+        bits, colours = 8, tuple(sorted(shown))
     xor_stride = ((width * bits + 31) // 32) * 4
     and_stride = ((width + 31) // 32) * 4
     xor = bytearray(xor_stride * height)
@@ -171,20 +210,25 @@ def picture_file(picture):
         # A DIB is stored bottom row first.
         row = height - 1 - y
         for x in range(width):
-            index = picture.xor[y][x] if picture.mono else colours.index(picture.xor[y][x])
+            value = picture.xor[y][x]
+            # A clear pixel's colour the mask hides; it takes the first one when it has none.
+            index = value if picture.mono else colours.index(value) if value in colours else 0
             bit = x * bits
             xor[row * xor_stride + bit // 8] |= index << (8 - bits - bit % 8)
             if picture.mask[y][x]:
                 mask[row * and_stride + x // 8] |= 0x80 >> (x % 8)
+    used = len(colours) if bits == 8 else 0
     dib = struct.pack("<IiiHHIIiiII", 40, width, height * 2, 1, bits, 0, len(xor) + len(mask),
-                      0, 0, 0, 0)
+                      0, 0, used, 0)
     dib += b"".join(struct.pack("<BBBB", c & 0xFF, c >> 8 & 0xFF, c >> 16, 0) for c in colours)
     dib += bytes(xor) + bytes(mask)
     if picture.mono:
         head = struct.pack("<HHHBBBBHHII", 0, 2, 1, width, height, 0, 0, picture.hot[0],
                            picture.hot[1], len(dib), 22)
     else:
-        head = struct.pack("<HHHBBBBHHII", 0, 1, 1, width, height, 16, 0, 1, bits, len(dib), 22)
+        # bColorCount: 16 for a 4-bit picture; 0 for an 8-bit one, as for 256.
+        count = 16 if bits == 4 else 0
+        head = struct.pack("<HHHBBBBHHII", 0, 1, 1, width, height, count, 0, 1, bits, len(dib), 22)
     return head + dib
 
 
