@@ -1,0 +1,6 @@
+# W16SYSE: Retry by its letter on the three-button box, then Enter on the
+# one-button box and on the box whose one button is in the middle slot, the
+# last not let go: the program ends on the press.
+tap r
+tap ret
+down ret

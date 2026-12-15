@@ -280,16 +280,15 @@ static uint16_t segment_number(const W16Loaded *loaded, uint16_t count, uint16_t
  * is shown on the faulting thread, owned by no window; until it closes no
  * 16-bit code runs.
  */
-static void show_fatal(Vm *machine, const GuestRegs *regs, fault16_kind_t kind)
+/* Whose code CS is, the task's or a library's: its module's name, its file's path, the segment. */
+static uint16_t fault_place(const GuestRegs *regs, char *module, const char **path_out)
 {
-    static char text[FAULTBOX_DETAILS_SIZE];
-    FaultBoxDetails details;
-    char module[MODULE_NAME_SIZE] = "";
     const char *name = 0;
     uint32_t length = 0;
-    const char *path = host.path;
     uint16_t segment = segment_number(host.loaded, host.ne->segment_count, regs->cs);
 
+    module[0] = '\0';
+    *path_out = host.path;
     if (w16_ne_module_name(host.ne, &name, &length)) {
         copy_name(module, name, length);
     }
@@ -300,10 +299,22 @@ static void show_fatal(Vm *machine, const GuestRegs *regs, fault16_kind_t kind)
             segment = segment_number(&library->loaded, library->ne.segment_count, regs->cs);
             if (segment != 0) {
                 copy_name(module, library->name, sizeof(library->name));
-                path = library->path;
+                *path_out = library->path;
             }
         }
     }
+
+    return segment;
+}
+
+static void show_fatal(Vm *machine, const GuestRegs *regs, fault16_kind_t kind)
+{
+    static char text[FAULTBOX_DETAILS_SIZE];
+    FaultBoxDetails details;
+    char module[MODULE_NAME_SIZE];
+    const char *path;
+    uint16_t segment = fault_place(regs, module, &path);
+
     details.module = module;
     details.file = file_part(path);
     details.what = fault_words[kind];
@@ -322,13 +333,41 @@ static void show_fatal(Vm *machine, const GuestRegs *regs, fault16_kind_t kind)
     host.boxing = false;
 }
 
+/* The white box's question for a fault, our words in the shape of W3's x10. */
+#define FAULT_QUESTION                                                                             \
+    "An error stopped your program. To try to go on, click Ignore,\n"                              \
+    "then save your work under a new name. To end the program, click Close.\n"                     \
+    "Anything you entered since your last save is lost."
+
+/*
+ * The table's question (W3's x10): the white box, captioned with the module's
+ * name, Close the default. Ignore goes on past the instruction (F2's DIV
+ * skipped, its quotient left as it was); Close is the fatal box's, after.
+ */
+static bool ignored(const GuestRegs *regs, const Fault16Event *fault, uint32_t *eip_out)
+{
+    static const uint16_t codes[3] = {SEB_CLOSE | SEB_DEFBUTTON, SEB_IGNORE, 0};
+    char module[MODULE_NAME_SIZE];
+    char caption[FAULTBOX_CAPTION_SIZE];
+    const char *path;
+
+    (void) fault_place(regs, module, &path);
+    faultbox_caption(module, caption, sizeof(caption));
+    if (w16_white_box(&host, caption, FAULT_QUESTION, codes) != 2 || !fault->decoded) {
+        return false;
+    }
+    *eip_out = (regs->eip + fault->instruction.length) & DOS_OFFSET_MASK;
+
+    return true;
+}
+
 /*
  * A fault in the task's code, through Windows 95's fault table (ADR-293): a
- * write through a null selector goes on past the instruction; what the table
- * ends the task with shows the fatal box first. The white box's questions
- * still end the task at once, PROVISIONAL until that box is built; a redo,
- * which QEMU's TCG never asks for (it checks no data segment), ends the task
- * with the fatal box, PROVISIONAL until a redo can be tested.
+ * write through a null selector goes on past the instruction; a question,
+ * the white box, goes on past it when Ignore is chosen; what the table ends
+ * the task with, or Close, shows the fatal box first. A redo, which QEMU's
+ * TCG never asks for (it checks no data segment), ends the task with the
+ * fatal box, PROVISIONAL until a redo can be tested.
  */
 static cpu_next_t on_fault(Vm *machine, const CpuEvent *event, GuestRegs *regs)
 {
@@ -339,9 +378,10 @@ static cpu_next_t on_fault(Vm *machine, const CpuEvent *event, GuestRegs *regs)
         regs->eip = (regs->eip + fault.instruction.length) & DOS_OFFSET_MASK;
         return CpuGoOn;
     }
-    if (answer.action != Fault16Ask) {
-        show_fatal(machine, regs, answer.kind);
+    if (answer.action == Fault16Ask && ignored(regs, &fault, &regs->eip)) {
+        return CpuGoOn;
     }
+    show_fatal(machine, regs, answer.kind);
     host.dos.faulted = true;
     host.dos.fault_vector = event->vector;
 

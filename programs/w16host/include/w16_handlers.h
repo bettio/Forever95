@@ -354,6 +354,21 @@ cpu_next_t u16_SetCursor(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_ShowCursor(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_SetSysModalWindow(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_GetSysModalWindow(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_SysErrorBox(W16Host *host, GuestRegs *regs);
+
+/* SysErrorBox's button codes (Windows 3.1's SEB_), and the mark of the default one. */
+#define SEB_OK 1U
+#define SEB_CANCEL 2U
+#define SEB_RETRY 5U
+#define SEB_IGNORE 7U
+#define SEB_CLOSE 8U
+#define SEB_DEFBUTTON 0x8000U
+
+/**
+ * @brief The white box (ADR-294): system-modal, up to three buttons by their SEB_ codes, 0
+ * for none; the one chosen, by its slot in @p codes from 1
+ */
+int w16_white_box(W16Host *host, const char *title, const char *text, const uint16_t *codes);
 cpu_next_t u16_FlashWindow(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_SystemParametersInfo(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_SetRect(W16Host *host, GuestRegs *regs);

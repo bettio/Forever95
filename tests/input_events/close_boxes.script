@@ -1,0 +1,4 @@
+# The white box asks, then the fatal box shows: Close on each, by Enter. The second
+# is not let go: the program ends on the press.
+tap ret
+down ret

@@ -21523,6 +21523,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16FLT SOURCES faults.c limits.asm OUT_VARIABLE w16_flt_program)
             forever95_build_ne_fixture(
                 NAME W16SYSM SOURCES sysmodal.c OUT_VARIABLE w16_sysm_program)
+            forever95_build_ne_fixture(
+                NAME W16SYSE SOURCES syserr.c IMPORTS SYSERRORBOX USER OUT_VARIABLE w16_syse_program)
             forever95_build_ne_fixture(NAME W16EXEC SOURCES exec.c OUT_VARIABLE w16_exec_program)
             forever95_build_ne_fixture(NAME W16CHILD SOURCES child.c OUT_VARIABLE w16_child_program)
             forever95_build_ne_fixture(NAME W16NEST SOURCES nest.c OUT_VARIABLE w16_nest_program)
@@ -21843,13 +21845,16 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "CPU_EXCEPTION:"
                     "USER_EXCEPTION:")
 
-            # A divide error ends the task with its exception, as the DOS host
-            # ends a DOS program (PROVISIONAL: G3c shows Windows 95's box).
+            # A divide error asks in the white box, as Windows 95 does (W3's F2;
+            # ADR-293, ADR-294); Close, then the fatal box's Close, end the task
+            # with the divide's exception.
             forever95_add_runtime_test(
                 NAME run.w16_fault
                 APP "${w16_fault_program}"
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
-                LABELS "runtime;process;win32;win16"
+                INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/close_boxes.script"
+                INPUT_READY "RUN: waiting for input"
+                LABELS "runtime;process;win32;win16;gui;input"
                 ALLOW_FAULTS "raised code=C0000094"
                 EXPECT
                     "APP: entered"
@@ -21912,6 +21917,99 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "DLL_STUB:"
                     "PANIC:"
                     "CPU_EXCEPTION:")
+
+            # 2, a divide by zero, asks in the white box (ADR-294); Ignore goes on
+            # past the DIV, its quotient left as it was, 5 (W3's F2).
+            forever95_add_runtime_test(
+                NAME run.w16_flt2
+                APP "${w16_flt_program}"
+                ARGS "2"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/ignore_box.script"
+                INPUT_READY "RUN: waiting for input"
+                LABELS "runtime;process;win32;win16;gui;input"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16FLT2.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 22"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # 5, a bad selector loaded into ES, asks too, and Close shows the fatal
+            # box, whose Close ends the task (W3's F5).
+            forever95_add_runtime_test(
+                NAME run.w16_flt5
+                APP "${w16_flt_program}"
+                ARGS "5"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/close_boxes.script"
+                INPUT_READY "RUN: waiting for input"
+                LABELS "runtime;process;win32;win16;gui;input"
+                ALLOW_FAULTS "raised code=C0000005"
+                EXPECT
+                    "APP: entered"
+                    "APP_STDOUT: W16FLT:before|case=5|byte=00"
+                    "USER_EXCEPTION: pid=1 tid=1 raised code=C0000005"
+                    "RUN: faulted"
+                    "RUN: done"
+                REJECT
+                    "W16FLT:after"
+                    "APP_EXIT:"
+                    "DLL_STUB:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:")
+
+            # 8, a write at FFF0h past DGROUP's committed pages, page faults:
+            # the white box, then the fatal box (W3's F8).
+            forever95_add_runtime_test(
+                NAME run.w16_flt8
+                APP "${w16_flt_program}"
+                ARGS "8"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/close_boxes.script"
+                INPUT_READY "RUN: waiting for input"
+                LABELS "runtime;process;win32;win16;gui;input"
+                ALLOW_FAULTS "raised code=C0000005"
+                EXPECT
+                    "APP: entered"
+                    "APP_STDOUT: W16FLT:before|case=8|byte=00"
+                    "USER_EXCEPTION: pid=1 tid=1 raised code=C0000005"
+                    "RUN: faulted"
+                    "RUN: done"
+                REJECT
+                    "W16FLT:after"
+                    "APP_EXIT:"
+                    "DLL_STUB:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:")
+
+            # USER's SysErrorBox (ADR-294): the chosen button's place, Retry by its
+            # letter from three, then OK by Enter from one.
+            forever95_add_runtime_test(
+                NAME run.w16_syse
+                APP "${w16_syse_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/syserr_keys.script"
+                INPUT_READY "RUN: waiting for input"
+                LABELS "runtime;process;win32;win16;gui;input"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16SYSE.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 23"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
 
             # A window made system-modal (ADR-294): a click on another window
             # reaches none, one on it reaches it; GetSysModalWindow names it,
