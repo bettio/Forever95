@@ -1,0 +1,13 @@
+; The PIF tests' own APPS.INF, in the form of Windows 95's: one program it
+; knows, which runs in its own directory with the list's parameters. The
+; disk has a PIF for that program as well, and a program's PIF is all of its
+; settings: nothing here counts for it.
+
+[PIF95]
+OVER.EXE=%OVER%,,0,,OVER.EXE
+
+[OVER.EXE]
+Params="/list"
+
+[Strings]
+OVER="From The List"

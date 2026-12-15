@@ -57,3 +57,24 @@ function(forever95_build_dos_fixture)
 
     set(${DOS_OUT_VARIABLE} "${output}" PARENT_SCOPE)
 endfunction()
+
+# forever95_build_pif writes one program information file for the DOS tests
+# through tools/make_pif.py, which knows the format. NAME is its path under
+# the tree's dos/pif, without the extension: a program's PIFs for several
+# places differ by their directories there. ARGS are the tool's own.
+function(forever95_build_pif)
+    cmake_parse_arguments(PIF "" "NAME;OUT_VARIABLE" "ARGS" ${ARGN})
+
+    set(output "${CMAKE_BINARY_DIR}/dos/pif/${PIF_NAME}.PIF")
+    get_filename_component(directory "${output}" DIRECTORY)
+    add_custom_command(
+        OUTPUT "${output}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${directory}"
+        COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/make_pif.py" --out "${output}"
+                ${PIF_ARGS}
+        DEPENDS "${CMAKE_SOURCE_DIR}/tools/make_pif.py"
+        COMMENT "Writing the program information file ${PIF_NAME}"
+        VERBATIM)
+
+    set(${PIF_OUT_VARIABLE} "${output}" PARENT_SCOPE)
+endfunction()

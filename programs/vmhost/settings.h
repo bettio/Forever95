@@ -13,13 +13,16 @@
 
 /*
  * What Windows 95 knows of a DOS program before it starts it in a window of
- * its own: the settings APPS.INF, in the Windows directory's INF, keeps for
- * a program it knows by its file's name (D2, W6).
+ * its own. A program's PIF comes first: the file of the program's name and
+ * .PIF, from the first of five places that has one (D2, W8). For a program
+ * with none, it is the settings APPS.INF, in the Windows directory's INF,
+ * keeps for a program it knows by its file's name (D2, W6).
  */
 
 #include "win32.h"
 
 #include "appsinf.h"
+#include "pif.h"
 
 #define SETTINGS_PATH_SIZE 260
 
@@ -31,15 +34,18 @@ typedef struct
     char directory[SETTINGS_PATH_SIZE];
     /* The tail of a start that gives none. */
     BOOL has_params;
-    char params[APPS_INF_PARAMS_SIZE];
+    char params[PIF_PARAMS_SIZE];
     /* The window goes when the program ends, whatever it left on its screen. */
     BOOL close_on_exit;
+    /* The window asks before its close ends the program while it runs. */
+    BOOL warns;
 } DosSettings;
 
 /**
  * @brief The settings of the program whose full path is @p path
  *
- * Every one is empty for a program nothing knows.
+ * Every one is empty for a program nothing knows, but the warning, which
+ * only a PIF takes away.
  */
 void settings_read(const char *path, DosSettings *settings_out);
 

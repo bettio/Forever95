@@ -260,6 +260,7 @@ static bool dos_character_call(DosHost *own, Vm *guest, GuestRegs *regs)
 
 static void hear_close(void);
 static void tell_window(unsigned long word);
+static unsigned long running_word(void);
 static void show_title(void);
 
 static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs *regs,
@@ -298,8 +299,7 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
             break;
         case MultiplexCloseAware:
             hear_close();
-            tell_window(own->multiplex.close_aware ? CONSOLE_HOST_CLOSE_AWARE
-                                                   : CONSOLE_HOST_RUNNING);
+            tell_window(own->multiplex.close_aware ? CONSOLE_HOST_CLOSE_AWARE : running_word());
             answered = true;
             break;
         /*
@@ -688,6 +688,16 @@ static void tell_window(unsigned long word)
 }
 
 /*
+ * The word for a program that runs and takes no close command. One whose PIF
+ * takes the warning away is closed without a question (D2, V15), as a
+ * console's program is: the window is told nothing.
+ */
+static unsigned long running_word(void)
+{
+    return settings.warns ? CONSOLE_HOST_RUNNING : CONSOLE_HOST_NONE;
+}
+
+/*
  * The close box, on the thread its event runs on. For a program that takes
  * the close command the close waits: the program hears of it at its next
  * question, and a second close while it waits changes nothing (D2CLOSE). Any
@@ -975,7 +985,7 @@ void mainCRTStartup(void)
     shown_window = primary && (origin & ORIGIN_WINDOW) != 0;
     if (shown_window) {
         hear_close();
-        tell_window(CONSOLE_HOST_RUNNING);
+        tell_window(running_word());
     }
     if (!video_start(&host.video, &vm) ||
         !machine_start(&host.machine, &vm, &loaded.regs, &machine_clock, ticks_now())) {

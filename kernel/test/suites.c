@@ -335,12 +335,14 @@
 #define K32_DOS_CHARS_SUITE "k32.dos_chars"
 #define K32_DOS_RUN_SUITE "k32.dos_run"
 #define K32_DOS_KNOWN_SUITE "k32.dos_known"
+#define K32_DOS_PIF_SUITE "k32.dos_pif"
 #define K32_DOS_ENDINGS_SUITE "k32.dos_endings"
 #define K32_DOS_SESSION_SUITE "k32.dos_session"
 #define GUI_DOS_CLOSE_AWARE_SUITE "gui.dos_close_aware"
 #define GUI_DOS_CLOSING_SUITE "gui.dos_closing"
 #define GUI_DOS_REFUSED_CLOSE_SUITE "gui.dos_refused_close"
 #define GUI_DOS_TERMINATED_SUITE "gui.dos_terminated"
+#define GUI_DOS_PIF_SUITE "gui.dos_pif"
 #define K32_DOS_FILES_SUITE "k32.dos_files"
 #define K32_DOS_DIRS_SUITE "k32.dos_dirs"
 #define K32_FOREIGN_NO_HOST_SUITE "k32.foreign_no_host"
@@ -4476,6 +4478,16 @@ static void run_dos_known_suite(const SuiteContext *context)
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
 }
 
+static void run_dos_pif_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_pif_ran", APP_DOS_PIF_RAN},
+        {"dos_pif_deleted", APP_DOS_PIF_DELETED},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+}
+
 /* ADR-320: what a DOS program left on its screen at each of its endings, its lines its own. */
 static void run_dos_endings_suite(const SuiteContext *context)
 {
@@ -7114,6 +7126,20 @@ static void run_dos_terminated_suite(const SuiteContext *context)
         {"dos_terminated_lines", APP_DOS_TERMINATED_LINES},
         {"dos_terminated_once", APP_DOS_TERMINATED_ONCE},
         {"dos_terminated_closed", APP_DOS_TERMINATED_CLOSED},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+    check_view_ended();
+}
+
+/* ADR-321: what a DOS program's PIF says of its window's end and of its close. */
+static void run_dos_pif_window_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_pif_closes", APP_DOS_PIF_WINDOW_CLOSES},
+        {"dos_pif_titled", APP_DOS_PIF_WINDOW_TITLED},
+        {"dos_pif_asked", APP_DOS_PIF_WINDOW_ASKED},
+        {"dos_pif_unasked", APP_DOS_PIF_WINDOW_UNASKED},
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
@@ -13294,6 +13320,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dos_run_suite(context);
     } else if (strcmp(name, K32_DOS_KNOWN_SUITE) == 0) {
         run_dos_known_suite(context);
+    } else if (strcmp(name, K32_DOS_PIF_SUITE) == 0) {
+        run_dos_pif_suite(context);
     } else if (strcmp(name, K32_DOS_ENDINGS_SUITE) == 0) {
         run_dos_endings_suite(context);
     } else if (strcmp(name, K32_DOS_SESSION_SUITE) == 0) {
@@ -13616,6 +13644,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dos_refused_close_suite(context);
     } else if (strcmp(name, GUI_DOS_TERMINATED_SUITE) == 0) {
         run_dos_terminated_suite(context);
+    } else if (strcmp(name, GUI_DOS_PIF_SUITE) == 0) {
+        run_dos_pif_window_suite(context);
     } else if (strcmp(name, CONSOLE_WINDOW_SUITE) == 0) {
         run_console_window_checks(context);
     } else if (strcmp(name, CONSOLE_FONTS_SUITE) == 0) {

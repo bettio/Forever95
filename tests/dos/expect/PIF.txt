@@ -1,0 +1,80 @@
+=KNOWN:tail|len=0|a=
+=KNOWN:cwd|drive=2|cf=0|dir=APPS\CWD
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=In The Current Directory
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=0|a=
+=KNOWN:cwd|drive=2|cf=0|dir=APPS\CWD
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=Beside The Program
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=0|a=
+=KNOWN:cwd|drive=2|cf=0|dir=APPS\CWD
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=In The PIF Directory
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=0|a=
+=KNOWN:cwd|drive=2|cf=0|dir=APPS\CWD
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=In The Windows Directory
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=0|a=
+=KNOWN:cwd|drive=2|cf=0|dir=APPS\CWD
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=On The Path
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=0|a=
+=KNOWN:cwd|drive=2|cf=0|dir=APPS\CWD
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=ORDERED
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=0|a=
+=KNOWN:cwd|drive=2|cf=0|dir=APPS\P2
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=Runs Elsewhere
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=6|a= /p /q
+=KNOWN:cwd|drive=2|cf=0|dir=APPS\CWD
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=Has A Tail
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=3|a= /x
+=KNOWN:cwd|drive=2|cf=0|dir=APPS\CWD
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=Has A Tail
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=3|a= /b
+=KNOWN:cwd|drive=2|cf=0|dir=APPS\CWD
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=First Fields Alone
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=4|a= /3x
+=KNOWN:cwd|drive=2|cf=0|dir=APPS\CWD
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=A Windows 3 File
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=0|a=
+=KNOWN:cwd|drive=2|cf=0|dir=APPS\CWD
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=BLANK
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=0|a=
+=KNOWN:cwd|drive=2|cf=0|dir=APPS\CWD
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=blank
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=0|a=
+=KNOWN:cwd|drive=2|cf=0|dir=APPS\CWD
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=From The File
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=0|a=
+=KNOWN:cwd|drive=2|cf=0|dir=APPS\CWD
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=Past A Short File
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=0|a=
+=KNOWN:cwd|drive=2|cf=0|dir=APPS\CWD
+=KNOWN:title_app|ax=0001|text=PLACED
+=KNOWN:title_vm|ax=0001|text=
+=KNOWN:END|verdict=0

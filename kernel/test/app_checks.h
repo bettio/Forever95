@@ -2962,6 +2962,16 @@
 #define APP_DOS_TERMINATED_ONCE 0x0010
 #define APP_DOS_TERMINATED_CLOSED 0x0020
 
+/* k32.dos_pif: DOS programs with PIFs, each ended with 0, and the PIFs that counted (ADR-321). */
+#define APP_DOS_PIF_RAN 0x0001
+#define APP_DOS_PIF_DELETED 0x0002
+
+/* gui.dos_pif: the windows of DOS programs with PIFs (ADR-321). */
+#define APP_DOS_PIF_WINDOW_CLOSES 0x0001
+#define APP_DOS_PIF_WINDOW_TITLED 0x0002
+#define APP_DOS_PIF_WINDOW_ASKED 0x0004
+#define APP_DOS_PIF_WINDOW_UNASKED 0x0008
+
 /* k32.console_raw: a console's raw keys, apart from its input (ADR-308). */
 #define APP_CONSOLE_RAW_NOT_INPUT 0x0001
 #define APP_CONSOLE_RAW_TAKEN 0x0002

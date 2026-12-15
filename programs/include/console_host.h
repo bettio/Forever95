@@ -24,7 +24,10 @@
  */
 #define SYSCALL_CONSOLE_HOST 0xF032UL
 
-/* No DOS host has said anything: a console program's window. */
+/*
+ * No DOS host has said anything: a console program's window. A DOS host
+ * leaves it too for a program that is to be closed without a question.
+ */
 #define CONSOLE_HOST_NONE 0UL
 /* Its program runs and takes no close command: a close is asked about first. */
 #define CONSOLE_HOST_RUNNING 1UL

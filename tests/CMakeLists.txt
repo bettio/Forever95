@@ -378,6 +378,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_mouse.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/appsinf.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_appsinf.c"
+        "${CMAKE_SOURCE_DIR}/programs/vmhost/pif.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_pif.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/w16_modules.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/registries.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/kernel16.c"
@@ -422,7 +424,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_proc.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_msg.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -23508,6 +23510,90 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "USER_EXCEPTION:"
                 "PANIC:")
 
+        # ADR-321, D2's W8 and W9: DOS programs with program information
+        # files, started with consoles of their own. The disk's PIFs are the
+        # tests' own, written by tools/make_pif.py in Windows 95's layout,
+        # and copies of KNOWN.EXE carry their names. One has a PIF in each of
+        # the five places Windows 95 looks in, titled by its place, and runs
+        # until none is left, the one that counted deleted each time; the
+        # others show a field each: the directory, the parameters of the 386
+        # section and of the first fields, a start's own tail, the two older
+        # shapes of the file, no title, a PIF for a program the disk's
+        # APPS.INF knows too, a file too short to be one; in its starter's
+        # console a program keeps none of it. Each prints what it found.
+        forever95_build_pe_fixture(
+            NAME app_dos_pif
+            SOURCE app_dos_pif.c
+            DEF kernel32_dos_pif.def
+            PROFILE minimal
+            OUT_VARIABLE FOREVER95_APP_DOS_PIF_FIXTURE)
+        forever95_build_pif(NAME cwd/ORDERED OUT_VARIABLE dos_pif_ordered_cwd
+            ARGS --title "In The Current Directory")
+        forever95_build_pif(NAME beside/ORDERED OUT_VARIABLE dos_pif_ordered_beside
+            ARGS --title "Beside The Program")
+        forever95_build_pif(NAME pifdir/ORDERED OUT_VARIABLE dos_pif_ordered_pifdir
+            ARGS --title "In The PIF Directory")
+        forever95_build_pif(NAME windir/ORDERED OUT_VARIABLE dos_pif_ordered_windir
+            ARGS --title "In The Windows Directory")
+        forever95_build_pif(NAME path/ORDERED OUT_VARIABLE dos_pif_ordered_path
+            ARGS --title "On The Path" --program "C:\\ELSEWHERE\\ORDERED.EXE")
+        forever95_build_pif(NAME PLACED OUT_VARIABLE dos_pif_placed
+            ARGS --title "Runs Elsewhere" --directory "C:\\APPS\\P2")
+        forever95_build_pif(NAME TAILED OUT_VARIABLE dos_pif_tailed
+            ARGS --title "Has A Tail" --params "/first" --params-386 "/p /q")
+        forever95_build_pif(NAME BASIC OUT_VARIABLE dos_pif_basic
+            ARGS --shape first --title "First Fields Alone" --params "/b")
+        forever95_build_pif(NAME OLDER OUT_VARIABLE dos_pif_older
+            ARGS --shape old --title "A Windows 3 File" --params "/first" --params-386 "/3x")
+        forever95_build_pif(NAME BLANK OUT_VARIABLE dos_pif_blank
+            ARGS --program "C:\\APPS\\P1\\BLANK.EXE")
+        forever95_build_pif(NAME OVER OUT_VARIABLE dos_pif_over ARGS --title "From The File")
+        forever95_build_pif(NAME cut/SHORT OUT_VARIABLE dos_pif_short_cut
+            ARGS --title "Too Short To Be One" --cut 368)
+        forever95_build_pif(NAME SHORT OUT_VARIABLE dos_pif_short ARGS --title "Past A Short File")
+        forever95_build_pif(NAME CLOSES OUT_VARIABLE dos_pif_closes
+            ARGS --title "Closes By Its File" --close-on-exit)
+        forever95_build_pif(NAME ASKS OUT_VARIABLE dos_pif_asks ARGS --title "Asks First")
+        forever95_build_pif(NAME QUIET OUT_VARIABLE dos_pif_quiet
+            ARGS --title "Closes Unasked" --no-warning)
+        set(dos_pif_inf "${CMAKE_CURRENT_SOURCE_DIR}/disks/dos_pif.inf")
+        file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_pif.txt"
+            CONTENT "dir WINDOWS\ndir WINDOWS\\INF\nfile WINDOWS\\INF\\APPS.INF ${dos_pif_inf}\ndir WINDOWS\\PIF\nfile WINDOWS\\PIF\\ORDERED.PIF ${dos_pif_ordered_pifdir}\nfile WINDOWS\\PIF\\SHORT.PIF ${dos_pif_short}\nfile WINDOWS\\ORDERED.PIF ${dos_pif_ordered_windir}\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\nfile ORDERED.PIF ${dos_pif_ordered_path}\ndir APPS\ndir APPS\\CWD\nfile APPS\\CWD\\ORDERED.PIF ${dos_pif_ordered_cwd}\ndir APPS\\P2\ndir APPS\\P1\nfile APPS\\P1\\ORDERED.EXE ${dos_known_program}\nfile APPS\\P1\\PLACED.EXE ${dos_known_program}\nfile APPS\\P1\\TAILED.EXE ${dos_known_program}\nfile APPS\\P1\\BASIC.EXE ${dos_known_program}\nfile APPS\\P1\\OLDER.EXE ${dos_known_program}\nfile APPS\\P1\\BLANK.EXE ${dos_known_program}\nfile APPS\\P1\\OVER.EXE ${dos_known_program}\nfile APPS\\P1\\SHORT.EXE ${dos_known_program}\nfile APPS\\P1\\ASKS.EXE ${dos_known_program}\nfile APPS\\P1\\QUIET.EXE ${dos_known_program}\nfile APPS\\P1\\CLOSES.EXE ${dos_endings_program}\nfile APPS\\P1\\ORDERED.PIF ${dos_pif_ordered_beside}\nfile APPS\\P1\\PLACED.PIF ${dos_pif_placed}\nfile APPS\\P1\\TAILED.PIF ${dos_pif_tailed}\nfile APPS\\P1\\BASIC.PIF ${dos_pif_basic}\nfile APPS\\P1\\OLDER.PIF ${dos_pif_older}\nfile APPS\\P1\\BLANK.PIF ${dos_pif_blank}\nfile APPS\\P1\\OVER.PIF ${dos_pif_over}\nfile APPS\\P1\\SHORT.PIF ${dos_pif_short_cut}\nfile APPS\\P1\\CLOSES.PIF ${dos_pif_closes}\nfile APPS\\P1\\ASKS.PIF ${dos_pif_asks}\nfile APPS\\P1\\QUIET.PIF ${dos_pif_quiet}\n"
+            @ONLY)
+        forever95_build_disk(
+            NAME dos_pif
+            MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_pif.txt"
+            FILES "${dos_known_program}" "${dos_endings_program}" "${dos_pif_inf}"
+                  "${FOREVER95_DOSHOST_PROGRAM}" "${dos_pif_ordered_cwd}"
+                  "${dos_pif_ordered_beside}" "${dos_pif_ordered_pifdir}"
+                  "${dos_pif_ordered_windir}" "${dos_pif_ordered_path}" "${dos_pif_placed}"
+                  "${dos_pif_tailed}" "${dos_pif_basic}" "${dos_pif_older}" "${dos_pif_blank}"
+                  "${dos_pif_over}" "${dos_pif_short_cut}" "${dos_pif_short}" "${dos_pif_closes}"
+                  "${dos_pif_asks}" "${dos_pif_quiet}"
+            OUT_VARIABLE FOREVER95_DISK_DOS_PIF)
+        forever95_add_qemu_test(
+            NAME k32.dos_pif
+            APP "${FOREVER95_APP_DOS_PIF_FIXTURE}"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_PIF}"
+            LABELS "component;win32;process"
+            TIMEOUT 90
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/PIF.txt"
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "LOADED: C:\\APPS\\P1\\ORDERED.EXE"
+                "LOADED: C:\\APPS\\P1\\SHORT.EXE"
+                "CHECK: dos_pif_ran PASS"
+                "CHECK: dos_pif_deleted PASS"
+                "CHECK: space_destroyed PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
         # ADR-320, D2's W4: what a DOS program leaves on its screen at each
         # of D2DRAW's fifteen endings, read back by the program itself, held
         # to what D2DRAW read on Windows 95: the cursor and the first and
@@ -24126,6 +24212,44 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "CHECK: dos_terminated_lines PASS"
                     "CHECK: dos_terminated_once PASS"
                     "CHECK: dos_terminated_closed PASS"
+                    "CHECK: view_ended PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+
+            # ADR-321, D2's W4, W7 and W9: what a program's PIF says of its
+            # window. One that closes on exit goes with its program though
+            # text is left; a new PIF's program is asked about at its close
+            # box, under the PIF's title; one whose PIF takes the warning
+            # away is ended there with nothing asked.
+            forever95_build_pe_fixture(
+                NAME app_dos_pif_window
+                SOURCE app_dos_pif_window.c
+                DEF kernel32_dos_pif_window.def
+                LIBRARIES user32_dos_pif_window.def
+                PROFILE minimal
+                OUT_VARIABLE dos_pif_window_fixture)
+            forever95_add_qemu_test(
+                NAME gui.dos_pif
+                APP "${dos_pif_window_fixture}"
+                SYSTEM c_drive
+                LIBRARIES "${FOREVER95_DISK_DOS_PIF}"
+                CONSOLE_VIEW
+                LABELS "component;win32;gui;process"
+                TIMEOUT 120
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\APPS\\P1\\CLOSES.EXE"
+                    "LOADED: C:\\APPS\\P1\\ASKS.EXE"
+                    "LOADED: C:\\APPS\\P1\\QUIET.EXE"
+                    "CHECK: dos_pif_closes PASS"
+                    "CHECK: dos_pif_titled PASS"
+                    "CHECK: dos_pif_asked PASS"
+                    "CHECK: dos_pif_unasked PASS"
                     "CHECK: view_ended PASS"
                     "CHECK: volumes_released PASS"
                     "TEST_RESULT: PASS"

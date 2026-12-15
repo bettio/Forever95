@@ -55,7 +55,7 @@ forever95_build_program(
     CONSOLE
     SOURCES doshost.c dos_os.c v86.c cpu.c command.c load.c services.c dos_files.c dos_dirs.c
             dos_memory.c pc.c machine.c bios.c video.c screen.c keyboard.c chario.c
-            multiplex.c longnames.c long_os.c mouse.c appsinf.c settings.c
+            multiplex.c longnames.c long_os.c mouse.c appsinf.c pif.c settings.c
     IMPORTS kernel32.def
     HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/cpu.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/command.h"
@@ -75,6 +75,7 @@ forever95_build_program(
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/long_os.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/mouse.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/appsinf.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/pif.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/settings.h"
     OUT_VARIABLE doshost_program)
 set(FOREVER95_DOSHOST_PROGRAM "${doshost_program}" PARENT_SCOPE)
