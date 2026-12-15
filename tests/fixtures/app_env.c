@@ -39,9 +39,13 @@ __declspec(dllimport) int __stdcall SetEnvironmentVariableA(const char *lpName, 
 #define BAD_BUFFER ((char *) 0xC0000000)
 
 /* Every process starts with this block, the empty entry that ends it included. */
-static const char initial_block[] = "PATH=C:\\\0"
+static const char initial_block[] = "TMP=C:\\WINDOWS\\TEMP\0"
                                     "TEMP=C:\\WINDOWS\\TEMP\0"
-                                    "COMSPEC=C:\\WINDOWS\\COMMAND.COM\0";
+                                    "PROMPT=$p$g\0"
+                                    "winbootdir=C:\\WINDOWS\0"
+                                    "PATH=C:\\WINDOWS;C:\\WINDOWS\\COMMAND\0"
+                                    "COMSPEC=C:\\WINDOWS\\COMMAND.COM\0"
+                                    "windir=C:\\WINDOWS\0";
 
 static unsigned long before_call;
 static int stack_balanced = 1;
@@ -96,15 +100,15 @@ static int check_set(char *block)
     }
 
     CALL(set[1] = SetEnvironmentVariableA("f95var", "two"));
-    CALL(set[2] = SetEnvironmentVariableA("PATH", "E:\\"));
+    CALL(set[2] = SetEnvironmentVariableA("TMP", "E:\\"));
     CALL(again = GetEnvironmentStrings());
     app_fill(buffer, 'X', sizeof(buffer));
     CALL(result = GetEnvironmentVariableA("F95VAR", buffer, sizeof(buffer)));
 
-    /* PATH was the first entry, and it still is. */
+    /* TMP was the first entry, and it still is. */
     return set[1] && set[2] && again == block && result == 3 && app_text_equal(buffer, "two") &&
            block_has(block, "F95VAR=two") && !block_has(block, "f95var") &&
-           app_bytes_equal(block, "PATH=E:\\", 9);
+           app_bytes_equal(block, "TMP=E:\\", 8);
 }
 
 /* An empty value removes a variable as NULL does; an empty name changes nothing. */
@@ -180,7 +184,7 @@ void mainCRTStartup(void)
 
     app_fill(buffer, 'X', sizeof(buffer));
     CALL(result = GetEnvironmentVariableA("PATH", buffer, sizeof(buffer)));
-    if (result == 3 && app_text_equal(buffer, "C:\\")) {
+    if (result == 29 && app_text_equal(buffer, "C:\\WINDOWS;C:\\WINDOWS\\COMMAND")) {
         checks |= APP_ENV_FOUND;
     }
 
@@ -236,11 +240,11 @@ void mainCRTStartup(void)
     }
 
     /* The block is the process's own to change, and the lookup reads it. */
-    if (block != 0 && block[5] == 'C') {
-        block[5] = 'D';
+    if (block != 0 && block[4] == 'C') {
+        block[4] = 'D';
         app_fill(buffer, 'X', sizeof(buffer));
-        CALL(result = GetEnvironmentVariableA("PATH", buffer, sizeof(buffer)));
-        if (result == 3 && app_text_equal(buffer, "D:\\")) {
+        CALL(result = GetEnvironmentVariableA("TMP", buffer, sizeof(buffer)));
+        if (result == 15 && app_text_equal(buffer, "D:\\WINDOWS\\TEMP")) {
             checks |= APP_ENV_IN_PLACE;
         }
     }

@@ -6,9 +6,13 @@
 =W16TASK:psp|00=CD20|05=9AF0FE1DF0|18=0101010002FFFFFFFFFFFFFFFFFFFFFFFFFFFFFF|32=0014|40=070A|50=CD21CB
 =W16TASK:cmdline|count=0C|text=first second
 =W16TASK:env|offset=0000|selector_is_psp2c=1
-=W16TASK:envs|text=PATH=C:\
+=W16TASK:envs|text=TMP=C:\WINDOWS\TEMP
 =W16TASK:envs|text=TEMP=C:\WINDOWS\TEMP
+=W16TASK:envs|text=PROMPT=$p$g
+=W16TASK:envs|text=winbootdir=C:\WINDOWS
+=W16TASK:envs|text=PATH=C:\WINDOWS;C:\WINDOWS\COMMAND
 =W16TASK:envs|text=COMSPEC=C:\WINDOWS\COMMAND.COM
+=W16TASK:envs|text=windir=C:\WINDOWS
 =W16TASK:envtail|count=0000|path=
 =W16TASK:module|len=10|file=C:\APP.EXE
 =W16TASK:module_handle|not_hinstance=1|by_case=1|of_none=0|usage=1

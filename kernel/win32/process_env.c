@@ -18,11 +18,18 @@
 /*
  * NAME=VALUE entries, ASCII, ending in the empty entry that terminates the
  * block. The trailing NUL the compiler adds is that empty entry, so the block
- * ends in two zero bytes without one being written here twice.
+ * ends in two zero bytes without one being written here twice. They are
+ * Windows 95's seven, in its order and case, as its 16-bit tasks and DOS
+ * boxes read them: a command interpreter and the programs it starts look for
+ * PROMPT, COMSPEC and a PATH that holds C:\WINDOWS\COMMAND (ADR-330).
  */
-static const char environment_block[] = "PATH=C:\\\0"
+static const char environment_block[] = "TMP=C:\\WINDOWS\\TEMP\0"
                                         "TEMP=C:\\WINDOWS\\TEMP\0"
-                                        "COMSPEC=C:\\WINDOWS\\COMMAND.COM\0";
+                                        "PROMPT=$p$g\0"
+                                        "winbootdir=C:\\WINDOWS\0"
+                                        "PATH=C:\\WINDOWS;C:\\WINDOWS\\COMMAND\0"
+                                        "COMSPEC=C:\\WINDOWS\\COMMAND.COM\0"
+                                        "windir=C:\\WINDOWS\0";
 
 /*
  * The program is handed pointers to its command line and environment, so both

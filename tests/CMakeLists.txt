@@ -2120,7 +2120,10 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     # M9: the program calls every metadata entry point, validates each answer
     # against the contract's own literals, and reports what it found as the
     # status it exits with. The CHECK lines below are that report decoded; the
-    # APP_STDOUT lines are the values themselves, asserted independently.
+    # APP_STDOUT lines are the values themselves, asserted independently. The
+    # environment is Windows 95's (ADR-330); PATH's line is asserted up to its
+    # semicolon, which would split the marker, and k32.environment holds the
+    # whole block.
     forever95_add_qemu_test(
         NAME k32.metadata
         APP "${FOREVER95_APP_META_FIXTURE}"
@@ -2128,9 +2131,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         EXPECT
             "TEST_BEGIN: k32.metadata"
             "APP: entered"
-            "APP_STDOUT: ENV=PATH=C:${FOREVER95_BACKSLASH}"
+            "APP_STDOUT: ENV=TMP=C:${FOREVER95_BACKSLASH}WINDOWS${FOREVER95_BACKSLASH}TEMP"
             "APP_STDOUT: ENV=TEMP=C:${FOREVER95_BACKSLASH}WINDOWS${FOREVER95_BACKSLASH}TEMP"
+            "APP_STDOUT: ENV=PROMPT=$p$g"
+            "APP_STDOUT: ENV=winbootdir=C:${FOREVER95_BACKSLASH}WINDOWS"
+            "APP_STDOUT: ENV=PATH=C:${FOREVER95_BACKSLASH}WINDOWS"
             "APP_STDOUT: ENV=COMSPEC=C:${FOREVER95_BACKSLASH}WINDOWS${FOREVER95_BACKSLASH}COMMAND.COM"
+            "APP_STDOUT: ENV=windir=C:${FOREVER95_BACKSLASH}WINDOWS"
             "APP_STDOUT: CMDLINE=C:${FOREVER95_BACKSLASH}APP.EXE"
             "APP_STDOUT: MODULE=C:${FOREVER95_BACKSLASH}APP.EXE"
             "APP_STDOUT: VERSION=C0000004"
@@ -3563,11 +3570,14 @@ forever95_add_w95t_test(Q17BAD
 # child's lines and its parent's meet in one output in the order the
 # scheduler ran them, on Windows 95 too: the suspended child's start stays
 # where it is, so a child that ran before ResumeThread shows.
+# Windows 95's suite ran its probes from batch files that set variables of
+# their own (MSVC, INCLUDE, LIB), so its children counted two more than the
+# seven every process starts with here (ADR-330).
 forever95_add_w95t_test(Q54PROC
     "08137b6d26d992d3ad920689eccde1add14597604233022c7fb2210a495202c4"
     DISK w95t
-    REPLACE "|c_env|count=9|" "|c_env|count=3|"
-            "|c_env|count=10|" "|c_env|count=4|"
+    REPLACE "|c_env|count=9|" "|c_env|count=7|"
+            "|c_env|count=10|" "|c_env|count=8|"
     INTERLEAVED "\\|(child|c_start|c_pos|c_cmd|c_dir|c_env|c_write|c_type)\\|"
                 "\\|(winexec\\|case=self|refused\\|case=relative|cmdonly|spawn\\|child=[12356]|running|resume_running)\\|"
     LABELS process
@@ -25179,8 +25189,10 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
 
         # ADR-316: MOUSE.EXE in its own window, the pointer moved and clicked
         # over it: the driver's answers, its handler's calls (their ticks
-        # masked), the buttons' counts and mickeys. Its window stays
-        # "Finished" once it ends, so the run ends at its last line.
+        # masked), the buttons' counts and mickeys. ES is masked too: none of
+        # these calls sets it, and the program's own segment moves with its
+        # environment's size. Its window stays "Finished" once it ends, so the
+        # run ends at its last line.
         if(FOREVER95_CAN_BUILD_NE_FIXTURES)
             forever95_add_runtime_test(
                 NAME runtime.dos_mouse
@@ -25191,7 +25203,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 INPUT_READY "MOUSE:ready"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/MOUSE.txt"
                 STDOUT_UNTIL "MOUSE:END"
-                STDOUT_MASK "\\|t=[0-9A-F]+" "|t=*"
+                STDOUT_MASK "\\|t=[0-9A-F]+" "|t=*" "\\|es=[0-9A-F]+" "|es=*"
                 LABELS "runtime;gui;input"
                 TIMEOUT 60
                 EXPECT
