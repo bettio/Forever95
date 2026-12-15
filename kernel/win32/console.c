@@ -241,10 +241,20 @@ uint32_t console_reported_pid(uint32_t pid)
     return pid;
 }
 
+bool console_view_told_end(uint32_t view_pid)
+{
+    return view_hooks != NULL && view_hooks->ended(view_pid);
+}
+
+bool console_gone(const Console *console)
+{
+    return console->ended && !console->owner_alive;
+}
+
 /* A console with a view is done with it once it has ended and its owner has gone too. */
 static uint32_t view_to_end(const Console *console)
 {
-    return console->ended && !console->owner_alive ? console->view_pid : 0;
+    return console_gone(console) ? console->view_pid : 0;
 }
 
 void console_owner_gone(uint32_t owner_pid, void (*end_view)(uint32_t view_pid))

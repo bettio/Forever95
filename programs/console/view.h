@@ -112,6 +112,11 @@ void view_start(HWND window);
 int view_edge_top(void);
 
 /**
+ * @brief Whether the window has heard that its console is gone, and is to close
+ */
+BOOL view_console_gone(void);
+
+/**
  * @brief The window procedure of class tty
  */
 LRESULT WINAPI view_procedure(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
@@ -203,6 +208,11 @@ BOOL keys_take(const MSG *message);
  *        that takes no close command has been asked about
  */
 void keys_close(HWND window);
+
+/**
+ * @brief Whether the console has ended and its owner gone, as the kernel says it
+ */
+BOOL keys_console_gone(void);
 
 /**
  * @brief Ask whether a DOS program that takes no close command is to be ended

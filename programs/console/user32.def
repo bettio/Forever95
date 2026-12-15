@@ -45,3 +45,5 @@ IsIconic@4
 IsZoomed@4
 MessageBoxA@16
 GetWindowTextA@12
+RegisterWindowMessageA@4
+DestroyWindow@4

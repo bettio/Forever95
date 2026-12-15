@@ -89,6 +89,7 @@ void WinMainCRTStartup(void)
                                FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
     STARTUPINFOA startup;
     MSG message;
+    BOOL closed = FALSE;
 
     if (input == INVALID_HANDLE_VALUE) {
         ExitProcess(EXIT_NO_CONSOLE);
@@ -114,11 +115,23 @@ void WinMainCRTStartup(void)
      * become characters; the font list's, while it has the focus, are its own.
      */
     while (GetMessageA(&message, 0, 0, 0) > 0) {
-        if (message.hwnd == window && keys_take(&message)) {
-            continue;
+        if (message.hwnd != window || !keys_take(&message)) {
+            TranslateMessage(&message);
+            DispatchMessageA(&message);
         }
-        TranslateMessage(&message);
-        DispatchMessageA(&message);
+        /*
+         * A console that is gone takes its window with it. The window is
+         * closed here, by its own thread, as any window is closed: whichever
+         * window was active before it takes the foreground, where a process
+         * ended with the active window leaves none (D2: Notepad was the
+         * foreground again after Alt+F4 on a finished DOS box). It is looked
+         * for after every message, a key's too: the news may have come while
+         * one of the window's boxes was up, inside either.
+         */
+        if (!closed && view_console_gone()) {
+            closed = TRUE;
+            DestroyWindow(window);
+        }
     }
 
     ExitProcess((UINT) message.wParam);

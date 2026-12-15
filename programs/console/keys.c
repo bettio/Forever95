@@ -309,6 +309,11 @@ BOOL keys_take(const MSG *message)
  * program that takes no close command is asked about first, as Windows 95
  * asks, and the close goes on only at a Yes: its host then ends it (D2).
  */
+BOOL keys_console_gone(void)
+{
+    return host_word() == CONSOLE_HOST_GONE;
+}
+
 void keys_close(HWND window)
 {
     MSG message = {0};

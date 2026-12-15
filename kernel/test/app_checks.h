@@ -2972,6 +2972,13 @@
 #define APP_DOS_PIF_WINDOW_ASKED 0x0004
 #define APP_DOS_PIF_WINDOW_UNASKED 0x0008
 
+/* gui.dos_closed_active: the foreground after a finished DOS window is closed (ADR-322). */
+#define APP_DOS_CLOSED_FRONT 0x0001
+#define APP_DOS_CLOSED_SPOOF 0x0002
+#define APP_DOS_CLOSED_GONE 0x0004
+#define APP_DOS_CLOSED_ACTIVE 0x0008
+#define APP_DOS_CLOSED_KEYS 0x0010
+
 /* k32.console_raw: a console's raw keys, apart from its input (ADR-308). */
 #define APP_CONSOLE_RAW_NOT_INPUT 0x0001
 #define APP_CONSOLE_RAW_TAKEN 0x0002

@@ -595,11 +595,14 @@ extern "C" {
  * What a DOS host tells its console's window (ADR-320): one word a console
  * keeps. ECX is the caller's handle to the console's input. From a program
  * of the console, EDX is the word to leave and EAX comes back TRUE; from the
- * console's viewer, EAX comes back as the word last left, 0 when none was;
- * from anyone else, and for a handle that names no console's input, EAX is
- * 0 and nothing is left.
+ * console's viewer, EAX comes back as the word last left, 0 when none was,
+ * or as CONSOLE_HOST_GONE once the console has ended and its owner gone
+ * (ADR-322); from anyone else, and for a handle that names no console's
+ * input, EAX is 0 and nothing is left.
  */
 #define SYSCALL_CONSOLE_HOST 0xF032
+/* A word no program leaves: the hosts' own are 0 to 3 (programs/include/console_host.h). */
+#define CONSOLE_HOST_GONE 4U
 
 /*
  * A window made system-modal, or none (ADR-294), as Windows 95's hard-error

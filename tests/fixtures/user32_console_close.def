@@ -3,3 +3,4 @@ EXPORTS
 FindWindowA@8
 IsWindowVisible@4
 PostMessageA@16
+IsWindow@4

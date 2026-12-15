@@ -98,13 +98,15 @@ struct Console
 
 /*
  * How the kernel tells a console's view, which another layer draws: that
- * what it shows changed, and that its title did. Neither may block or call
- * into a program. A build without a window system has none.
+ * what it shows changed, that its title did, and that the console has
+ * ended, which answers whether the view had a window to tell. None may
+ * block or call into a program. A build without a window system has none.
  */
 typedef struct
 {
     void (*changed)(uint32_t view_pid);
     void (*titled)(uint32_t view_pid, const char *title);
+    bool (*ended)(uint32_t view_pid);
 } ConsoleViewHooks;
 
 /**
@@ -168,6 +170,19 @@ void console_titled(const Console *console);
  * other pid as it is.
  */
 uint32_t console_reported_pid(uint32_t pid);
+
+/**
+ * @brief Tell a view that its console has ended, for it to close its window
+ *
+ * @return Whether the view had a window to tell; with none, or with no
+ *         window system, its end is the caller's to make
+ */
+bool console_view_told_end(uint32_t view_pid);
+
+/**
+ * @brief Whether a console has ended and its owner gone: its view's time to go
+ */
+bool console_gone(const Console *console);
 
 /**
  * @brief The process made for consoles that ended: whose views can go now

@@ -227,6 +227,28 @@ static unsigned long child(char part)
     return stack_balanced ? found : 0;
 }
 
+/*
+ * A console's window goes a moment after its last program has, closed by the
+ * program that shows it (ADR-322). Each child looks for its own by a title
+ * they share, so the one of the child that was @p child_pid is waited out.
+ */
+static void wait_window_out(unsigned long child_pid)
+{
+    for (unsigned long tries = 0; tries < WINDOW_TRIES; tries++) {
+        unsigned long owner = 0;
+        void *window;
+
+        CALL(window = FindWindowA("tty", "APP"));
+        if (window != 0) {
+            CALL(GetWindowThreadProcessId(window, &owner));
+        }
+        if (window == 0 || owner != child_pid) {
+            return;
+        }
+        CALL(Sleep(WINDOW_STEP));
+    }
+}
+
 /* A child started with @p flags and its show state, or the program's own output; its code. */
 static unsigned long run_child(char part, unsigned long flags, int show, int give_output)
 {
@@ -252,6 +274,7 @@ static unsigned long run_child(char part, unsigned long flags, int show, int giv
     }
     CALL(WaitForSingleObject(process.hProcess, INFINITE));
     CALL(ok = GetExitCodeProcess(process.hProcess, &code));
+    wait_window_out(process.dwProcessId);
     CALL(CloseHandle(process.hThread));
     CALL(CloseHandle(process.hProcess));
 

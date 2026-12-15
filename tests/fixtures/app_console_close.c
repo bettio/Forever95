@@ -11,10 +11,11 @@
  * console of its own, as a windowed program has none, the program starts
  * two console programs, each in a window of its own. The one with a control
  * handler hears CTRL_CLOSE_EVENT when its window's close box is chosen, and
- * ends from its handler with its own code; the one without runs on, as
- * Windows 95's did (Q65RISK close_live), until it is told to end, with its
- * own code too. Each child reports through its exit code, and the program in
- * its exit status (ADR-029).
+ * ends from its handler with its own code, and its window goes a moment
+ * after it, closed by the program that shows it (ADR-322); the one without
+ * runs on, as Windows 95's did (Q65RISK close_live), until it is told to
+ * end, with its own code too. Each child reports through its exit code, and
+ * the program in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -75,6 +76,7 @@ __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 __declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName,
                                                   const char *lpWindowName);
 __declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
+__declspec(dllimport) int __stdcall IsWindow(void *hWnd);
 __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg,
                                                  unsigned int wParam, long lParam);
 
@@ -171,6 +173,22 @@ static void *console_window(void)
     return 0;
 }
 
+/* Whether @p window went: a console's goes a moment after its last program has. */
+static int gone(void *window)
+{
+    for (unsigned long tries = 0; tries < WINDOW_TRIES; tries++) {
+        int there;
+
+        CALL(there = IsWindow(window));
+        if (!there) {
+            return 1;
+        }
+        CALL(Sleep(WINDOW_STEP));
+    }
+
+    return 0;
+}
+
 static int start(char part, PROCESS_INFORMATION *process)
 {
     static char line[] = "\"C:\\APP.EXE\" /child ?";
@@ -224,14 +242,18 @@ void mainCRTStartup(void)
 
     /* The close box, as its user chooses it: WM_SYSCOMMAND's SC_CLOSE, then WM_CLOSE. */
     if (start(CHILD_HEARS, &process)) {
+        int heard;
+
         window = console_window();
-        if (window != 0 && WaitForSingleObject(ready, CLOSE_WAIT) == WAIT_OBJECT_0 &&
-            PostMessageA(window, WM_SYSCOMMAND, SC_CLOSE, 0) &&
-            ended(&process, CLOSE_WAIT) == CODE_CLOSED) {
-            checks |= APP_CONSOLE_CLOSE_HEARD;
-        }
+        heard = window != 0 && WaitForSingleObject(ready, CLOSE_WAIT) == WAIT_OBJECT_0 &&
+                PostMessageA(window, WM_SYSCOMMAND, SC_CLOSE, 0) &&
+                ended(&process, CLOSE_WAIT) == CODE_CLOSED;
         CALL(SetEvent(end));
         reap(&process);
+        /* Its window is gone before the next child's is looked for, by the same title. */
+        if (heard && gone(window)) {
+            checks |= APP_CONSOLE_CLOSE_HEARD;
+        }
     }
 
     /* WM_CLOSE posted, as Q65RISK posted it, to a program that has no handler. */

@@ -313,6 +313,7 @@
 #define CONSOLE_TYPED_SCREENDUMP_SUITE "console.typed_screendump"
 #define CONSOLE_MENU_SUITE "console.menu"
 #define CONSOLE_MENU_SCREENDUMP_SUITE "console.menu_screendump"
+#define CONSOLE_MENU_ENDED_SUITE "console.menu_ended"
 #define K32_PRIVPROFILE_SUITE "k32.privprofile"
 #define K32_RESDATA_SUITE "k32.resdata"
 #define K32_MOVEFILEEX_SUITE "k32.movefileex"
@@ -343,6 +344,7 @@
 #define GUI_DOS_REFUSED_CLOSE_SUITE "gui.dos_refused_close"
 #define GUI_DOS_TERMINATED_SUITE "gui.dos_terminated"
 #define GUI_DOS_PIF_SUITE "gui.dos_pif"
+#define GUI_DOS_CLOSED_ACTIVE_SUITE "gui.dos_closed_active"
 #define K32_DOS_FILES_SUITE "k32.dos_files"
 #define K32_DOS_DIRS_SUITE "k32.dos_dirs"
 #define K32_FOREIGN_NO_HOST_SUITE "k32.foreign_no_host"
@@ -7146,6 +7148,19 @@ static void run_dos_pif_window_suite(const SuiteContext *context)
     check_view_ended();
 }
 
+/* ADR-322: a finished DOS window closed hands the foreground to the window active before it. */
+static void run_dos_closed_active_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_closed_front", APP_DOS_CLOSED_FRONT}, {"dos_closed_spoof", APP_DOS_CLOSED_SPOOF},
+        {"dos_closed_gone", APP_DOS_CLOSED_GONE},   {"dos_closed_active", APP_DOS_CLOSED_ACTIVE},
+        {"dos_closed_keys", APP_DOS_CLOSED_KEYS},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+    check_view_ended();
+}
+
 /* ADR-273: an MZ program writes into the handles it is given; a .COM stays on its console. */
 static void run_dos_redirect_suite(const SuiteContext *context)
 {
@@ -11482,14 +11497,16 @@ static void report_console_frame(const char *scene, bool held)
 }
 
 /*
- * A program left waiting is ended by the controller; the view goes with its
- * console and the program, and nothing of either is left.
+ * A program left waiting is ended by the controller; the view is told that
+ * its console has gone, closes its window on its own thread (ADR-322), and
+ * nothing of either is left.
  */
 static void finish_shown_program(const SuiteContext *context, Win32Process *program,
                                  PhysSnapshot baseline)
 {
     if (process_outcome(program) == ProcessStalled) {
         process_terminate(program, 0);
+        scheduler_run();
     }
     check_view_ended();
     process_end_others(program);
@@ -11802,6 +11819,24 @@ static void run_console_menu_checks(const SuiteContext *context, bool held)
     scheduler_run();
     qemu_test_check("menu_closed",
                     process_outcome(program) == ProcessStalled && process_running_count() == 2);
+    finish_shown_program(context, program, baseline);
+}
+
+/*
+ * The program ended while its window's menu is open: the view's thread is
+ * in the menu's loop, where no posted message reaches it, so it is told
+ * nothing and goes with its console, as a view always did (ADR-322).
+ */
+static void run_console_menu_ended_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Win32Process *program = start_shown_program(context);
+
+    if (program == NULL) {
+        return;
+    }
+    type_host_keys();
+    qemu_test_check("menu_view_waiting", process_running_count() == 2);
     finish_shown_program(context, program, baseline);
 }
 
@@ -13646,6 +13681,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dos_terminated_suite(context);
     } else if (strcmp(name, GUI_DOS_PIF_SUITE) == 0) {
         run_dos_pif_window_suite(context);
+    } else if (strcmp(name, GUI_DOS_CLOSED_ACTIVE_SUITE) == 0) {
+        run_dos_closed_active_suite(context);
     } else if (strcmp(name, CONSOLE_WINDOW_SUITE) == 0) {
         run_console_window_checks(context);
     } else if (strcmp(name, CONSOLE_FONTS_SUITE) == 0) {
@@ -13663,6 +13700,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_console_menu_checks(context, false);
     } else if (strcmp(name, CONSOLE_MENU_SCREENDUMP_SUITE) == 0) {
         run_console_menu_checks(context, true);
+    } else if (strcmp(name, CONSOLE_MENU_ENDED_SUITE) == 0) {
+        run_console_menu_ended_checks(context);
     } else if (strcmp(name, CONSOLE_TYPED_SUITE) == 0) {
         run_console_typed_checks(context, false);
     } else if (strcmp(name, CONSOLE_TYPED_SCREENDUMP_SUITE) == 0) {

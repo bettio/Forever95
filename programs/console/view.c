@@ -23,6 +23,7 @@
  * holds (D2).
  */
 
+#include "console_host.h"
 #include "view.h"
 
 #define SM_CXVSCROLL 2
@@ -266,6 +267,28 @@ static void limit_size(MINMAXINFO *limits)
     limits->ptMaxTrackSize = limits->ptMaxSize;
 }
 
+/* Registered messages start here; none below is asked about. */
+#define REGISTERED_FIRST 0xC000U
+
+/* Whether the kernel has said, and the console confirmed, that the console is gone. */
+static BOOL gone;
+
+static UINT ended_message(void)
+{
+    static UINT message;
+
+    if (message == 0) {
+        message = RegisterWindowMessageA(CONSOLE_VIEW_ENDED);
+    }
+
+    return message;
+}
+
+BOOL view_console_gone(void)
+{
+    return gone;
+}
+
 LRESULT WINAPI view_procedure(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
     switch (message) {
@@ -329,6 +352,16 @@ LRESULT WINAPI view_procedure(HWND window, UINT message, WPARAM wparam, LPARAM l
         PostQuitMessage(0);
         return 0;
     default:
+        /*
+         * The kernel's call to look at the console. Any program can post
+         * it, so the console itself is asked; and the window is not closed
+         * from here, inside whatever loop gave the message out, but by the
+         * program's own loop once that has the thread again.
+         */
+        if (message >= REGISTERED_FIRST && message == ended_message()) {
+            gone = gone || keys_console_gone();
+            return 0;
+        }
         return DefWindowProcA(window, message, wparam, lparam);
     }
 }

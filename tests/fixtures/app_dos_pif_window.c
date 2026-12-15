@@ -76,7 +76,8 @@ __declspec(dllimport) void *__stdcall CreateFileA(const char *lpFileName,
                                                   void *hTemplateFile);
 __declspec(dllimport) int __stdcall ReadFile(void *hFile, void *lpBuffer,
                                              unsigned long nNumberOfBytesToRead,
-                                             unsigned long *lpNumberOfBytesRead, void *lpOverlapped);
+                                             unsigned long *lpNumberOfBytesRead,
+                                             void *lpOverlapped);
 __declspec(dllimport) int __stdcall DeleteFileA(const char *lpFileName);
 __declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName,
                                                   const char *lpWindowName);

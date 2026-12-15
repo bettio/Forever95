@@ -17896,6 +17896,27 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             ${console_menu_expect}
         REJECT ${console_keys_reject})
 
+    # ADR-322: a console's program ended while its window's menu is open. The
+    # view's thread is in the menu's loop and would hear nothing, so it goes
+    # with its console as a view always did, and nothing of it is left.
+    forever95_add_qemu_test(
+        NAME console.menu_ended
+        DIRECT
+        APP "${console_glyphs_fixture}"
+        CONSOLE_VIEW
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/console_menu.script"
+        LABELS "gui;gfx;input;win32"
+        EXPECT
+            "INPUT_READY:"
+            "CHECK: console_waiting PASS"
+            "CHECK: menu_view_waiting PASS"
+            "CHECK: view_ended PASS"
+            "CHECK: thread_frames PASS"
+            "CHECK: objects_released PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT ${console_keys_reject})
+
     # T7: the runtime kernel shows a console program's console in a window
     # when the boot holds CONSOLE.EXE, and the run still ends with the
     # program, the window going with it.
@@ -24250,6 +24271,44 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "CHECK: dos_pif_titled PASS"
                     "CHECK: dos_pif_asked PASS"
                     "CHECK: dos_pif_unasked PASS"
+                    "CHECK: view_ended PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+
+            # ADR-322, D2's W11: the foreground after a finished DOS
+            # program's window is closed. The window is its viewer's own to
+            # close once the console has gone, so the window active before
+            # it, the test program's, is the foreground again and takes the
+            # next key; the message the viewer is told with closes nothing
+            # while the console lives.
+            forever95_build_pe_fixture(
+                NAME app_dos_closed_active
+                SOURCE app_dos_closed_active.c
+                DEF kernel32_dos_closed_active.def
+                LIBRARIES user32_dos_closed_active.def
+                PROFILE minimal
+                OUT_VARIABLE dos_closed_active_fixture)
+            forever95_add_qemu_test(
+                NAME gui.dos_closed_active
+                APP "${dos_closed_active_fixture}"
+                SYSTEM c_drive
+                LIBRARIES "${FOREVER95_DISK_DOS_KNOWN}"
+                CONSOLE_VIEW
+                LABELS "component;win32;gui;process"
+                TIMEOUT 120
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\APPS\\A1\\TITLED.EXE"
+                    "CHECK: dos_closed_front PASS"
+                    "CHECK: dos_closed_spoof PASS"
+                    "CHECK: dos_closed_gone PASS"
+                    "CHECK: dos_closed_active PASS"
+                    "CHECK: dos_closed_keys PASS"
                     "CHECK: view_ended PASS"
                     "CHECK: volumes_released PASS"
                     "TEST_RESULT: PASS"

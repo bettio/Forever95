@@ -16,7 +16,8 @@
  * at SetWindowTextA), or a taskbar's button would keep the window's first
  * title (PROVISIONAL: no probe has retitled a console under a shell yet).
  * The other way, each key the view's window retrieves comes back here to
- * become the console's input.
+ * become the console's input. A view whose console has ended is told with a
+ * registered message, and closes its window itself (ADR-322).
  */
 
 #include "console.h"
@@ -69,7 +70,58 @@ static void view_titled(uint32_t view_pid, const char *title)
     mark_views(view_pid, title);
 }
 
-static const ConsoleViewHooks hooks = {view_changed, view_titled};
+/*
+ * The message a view's windows are posted when its console has ended, by
+ * the name CONSOLE.EXE registers too (programs/include/console_host.h). It
+ * only asks the view to look: any program can post it, and the view asks
+ * the console itself whether it has gone (0xF032).
+ */
+#define VIEW_ENDED_MESSAGE "Forever95ConsoleEnded"
+
+/*
+ * Every top-level window of the view is posted the message, which the
+ * view's own class answers and any other leaves alone, being registered.
+ * A view whose window holds the capture is told nothing: its thread is in
+ * a menu's or a move's loop, which hands out no posted message, or follows
+ * a drag for its program, and the view goes with its console as one always
+ * did.
+ */
+static bool view_ended(uint32_t view_pid)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    uint32_t message = user32_register_message(VIEW_ENDED_MESSAGE);
+    GuiWindowList told;
+    bool any = false;
+
+    if (message == 0) {
+        return false;
+    }
+    gui_window_list_start(windows, &told);
+    gui_lock();
+
+    const GuiWindow *holder = user32_window(user32_desktop()->capture);
+    bool hears = holder == NULL || holder->owner_pid != view_pid;
+
+    for (GuiWindow *window = gui_window_next_in_paint_order(windows, NULL); hears && window != NULL;
+         window = gui_window_next_in_paint_order(windows, window)) {
+        if (window->owner_pid == view_pid && window->parent == 0) {
+            gui_window_list_add(windows, &told, window);
+        }
+    }
+    gui_unlock();
+
+    for (uint32_t index = 0; index < told.count; index++) {
+        const GuiWindow *window = gui_window_list_at(windows, &told, index);
+
+        if (window != NULL && user32_post_window(window->hwnd, message, 0, 0)) {
+            any = true;
+        }
+    }
+
+    return any;
+}
+
+static const ConsoleViewHooks hooks = {view_changed, view_titled, view_ended};
 
 void user32_console_view_init(void)
 {

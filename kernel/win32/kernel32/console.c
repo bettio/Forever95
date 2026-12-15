@@ -22,6 +22,7 @@
 #include "process_env.h"
 #include "process_spawn.h"
 #include "thread.h"
+#include "user_startup.h"
 
 /* What one copy to or from a program moves at most, kept small for the kernel stack. */
 #define CONSOLE_CHUNK 256U
@@ -173,18 +174,22 @@ uint32_t k32_console_raw_offer(uint32_t handle, uint32_t record_address)
 
 /*
  * The word is the two programs' own matter, the host's and the window's:
- * who may leave it and who may read it is all that is decided here.
+ * who may leave it and who may read it is all that is decided here, and one
+ * answer the kernel gives the viewer itself: that the console has ended and
+ * its owner gone, which is when the view closes its window (ADR-322). The
+ * viewer's handle is therefore looked up as it is, an ended console's too,
+ * which every other call takes for a handle that names nothing.
  */
 uint32_t k32_console_host_serve(uint32_t handle, uint32_t word)
 {
-    Console *console = k32_console_input(handle);
+    Console *console = handle_table_find_console_input(process_handles(), handle);
     Win32Process *process = process_current();
 
     if (console == NULL) {
         return 0;
     }
     if (console->view_pid == process_id(process)) {
-        return console->host_word;
+        return console_gone(console) ? CONSOLE_HOST_GONE : console->host_word;
     }
     if (process_console_of(process) != console) {
         return 0;

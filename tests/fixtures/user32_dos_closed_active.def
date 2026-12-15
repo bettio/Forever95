@@ -1,0 +1,15 @@
+LIBRARY USER32.dll
+EXPORTS
+RegisterClassA@4
+CreateWindowExA@48
+DefWindowProcA@16
+PeekMessageA@20
+DispatchMessageA@4
+FindWindowA@8
+IsWindow@4
+IsWindowVisible@4
+PostMessageA@16
+GetForegroundWindow@0
+GetActiveWindow@0
+RegisterWindowMessageA@4
+keybd_event@16

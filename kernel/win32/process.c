@@ -842,7 +842,11 @@ void process_view_console(Win32Process *view, Console *console)
  * A view the kernel started ends once its console and the console's owner
  * have both gone, as a console's window does; it is no program's to end.
  * The view never ends a console's program itself, so it is never the
- * process running here.
+ * process running here. A view with a window is told, and closes the window
+ * and ends by itself: a window its own thread destroys hands the foreground
+ * to the window active before it, as Windows 95's does when a DOS box is
+ * closed, where a process ended holding the active window leaves none
+ * active (ADR-322). One that has made no window yet is ended here.
  */
 static void end_view(uint32_t pid)
 {
@@ -854,7 +858,9 @@ static void end_view(uint32_t pid)
     if (view == process_current()) {
         panic("a console's view was ended from inside its own call");
     }
-    process_terminate(view, 0);
+    if (!console_view_told_end(pid)) {
+        process_terminate(view, 0);
+    }
 }
 
 uint32_t process_console_origin(const Win32Process *process)
