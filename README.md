@@ -51,6 +51,7 @@ nothing else, and without it those programs and their tests are left out.
 | `WRITE.EXE` | Windows 95, `C:\WINDOWS` | `local/apps/WRITE.EXE` |
 | `WRITE32.WPC` | Windows 95's Write converter, `C:\Program Files\Accessories` | `local/wordpad-survey/WRITE32.WPC` |
 | `EDIT.COM`, `EDIT.HLP`, `MORE.COM`, `CHOICE.COM` | Windows 95, `C:\WINDOWS\COMMAND` | `local/dos/win95/` |
+| `WINMINE.EXE` | Windows 95, `C:\WINDOWS` (16-bit) | `local/apps/WINMINE.EXE` |
 | `WINMINE.EXE`, `FREECELL.EXE`, `SOL.EXE`, `CARDS.DLL` | Windows NT 4.0, `C:\WINNT\SYSTEM32` | `local/apps/nt4/` |
 | `winrar200.exe` | WinRAR 2.00's installer (RARLAB, 1996) | `local/apps/archivers/dl/winrar200.exe` |
 | `setup.exe`, `_setup.dll` and the files beside them | Acrobat Reader 3.01's installer (Adobe, 1996), unpacked from `acrobat3.exe` | `local/w16/acro3/carve/` |
@@ -95,7 +96,7 @@ W95=win95.img@@32256
 mcopy -n -i $W95 ::/WINDOWS/CALC.EXE ::/WINDOWS/NOTEPAD.EXE local/
 mcopy -n -i $W95 ::/WINDOWS/SYSTEM/MSVCRT40.DLL ::/WINDOWS/SYSTEM/COMCTL32.DLL local/sys/
 mcopy -n -i $W95 ::/WINDOWS/SYSTEM/MSVCRT20.DLL local/sys/
-mcopy -n -i $W95 ::/WINDOWS/TASKMAN.EXE ::/WINDOWS/REGEDIT.EXE local/apps/
+mcopy -n -i $W95 ::/WINDOWS/TASKMAN.EXE ::/WINDOWS/REGEDIT.EXE ::/WINDOWS/WINMINE.EXE local/apps/
 mcopy -n -i $W95 "::/Program Files/Accessories/MSPAINT.EXE" local/apps/
 for f in MFC30.DLL MFCO30.DLL MFCANS32.DLL MFCUIA32.DLL OLEDLG.DLL RICHED32.DLL; do
     mcopy -n -i $W95 ::/WINDOWS/SYSTEM/$f local/sys/
@@ -144,6 +145,7 @@ c672beda6681a6f1f702ba8e8d902f4a56137c989fac405c3ce95bbb982084e9  EDIT.HLP
 5e0cf6a1a6dd8f78446d5ac7f98c290d8a3a9cbda7db46bdb028cdf675145104  MORE.COM
 90905c80ad0ebb995ed42ec0b19672ec25a319f0fb400d697e87215f7002aec2  CHOICE.COM
 aa265efd40fe8ebfa74aa9fa216d1de759acb959948ceb25326f5ab33f3ccc99  winrar200.exe
+2bf854d0e50d13f4cb8b28be2f44a7888d376e6bf49e50be53eb3cf764c3a3dc  apps/WINMINE.EXE
 cdee67d4fa86aa54fec0d15f48534b163986b522e0cb825995abedd085bccf9f  WINMINE.EXE
 1ce59d35ba547c1f42b941edb5ddb6d7a4370e6ab0dd98ae23a1d983f87eb8b0  FREECELL.EXE
 86d0c761f18af4f537d8af9b782c6114c62053251fef8cf01ef48d023646e428  SOL.EXE
@@ -151,7 +153,8 @@ cdee67d4fa86aa54fec0d15f48534b163986b522e0cb825995abedd085bccf9f  WINMINE.EXE
 ```
 
 COMCTL32.DLL, MSVCRT20.DLL, TASKMAN.EXE, REGEDIT.EXE, MSPAINT.EXE, the four MFC DLLs,
-OLEDLG.DLL, WORDPAD.EXE, RICHED32.DLL, the four DOS files and winrar200.exe are the exceptions:
+OLEDLG.DLL, WORDPAD.EXE, RICHED32.DLL, the four DOS files, winrar200.exe and Windows 95's
+WINMINE.EXE are the exceptions:
 their tests are held to those bytes, and with any others configuring warns and
 leaves them out.
 

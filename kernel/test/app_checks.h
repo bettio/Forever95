@@ -2947,6 +2947,13 @@
 #define APP_W16_WATCH_ANSWERED 0x0020
 #define APP_W16_WATCH_ENDED 0x0040
 
+/* gui.w16_game's watcher (app_w16_game.c): a 16-bit game played a little. */
+#define APP_W16_GAME_STARTED 0x0001
+#define APP_W16_GAME_WINDOW 0x0002
+#define APP_W16_GAME_CLICKED 0x0004
+#define APP_W16_GAME_ABOUT 0x0008
+#define APP_W16_GAME_ENDED 0x0010
+
 /* gui.write_readme: a Write file handed to WordPad by WRITE.EXE (local). */
 #define APP_WRITE_WATCH_STARTED 0x0001
 #define APP_WRITE_WATCH_HANDED 0x0002

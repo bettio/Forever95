@@ -1,0 +1,10 @@
+C:\WINDOWS\WINMINE.EXE
+C:\WINDOWS
+Minesweeper
+Minesweeper
+510
+20 63
+12 55 16 16
+596
+About Minesweeper
+512

@@ -21543,6 +21543,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 PROFILE minimal
                 OUT_VARIABLE FOREVER95_APP_W16_WATCH_FIXTURE)
             forever95_build_pe_fixture(
+                NAME app_w16_game
+                SOURCE app_w16_game.c
+                DEF kernel32_w16_game.def
+                LIBRARIES user32_w16_game.def gdi32_w16_game.def
+                PROFILE minimal
+                OUT_VARIABLE FOREVER95_APP_W16_GAME_FIXTURE)
+            forever95_build_pe_fixture(
                 NAME app_w16_isdel
                 SOURCE app_w16_isdel.c
                 DEF kernel32_w16_isdel.def
@@ -21937,6 +21944,58 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                         "APP: fault"
                         "USER_EXCEPTION:"
                         "PANIC:")
+            endif()
+
+            # ADR-292: Windows 95's own 16-bit games (local, pinned), each run from
+            # C:\\WINDOWS with W16HOST in its SYSTEM and played a little by
+            # app_w16_game.c as its STDIN.TXT says: the game's window, a click
+            # whose pixels change, its About box (SHELL's) and its end through its
+            # menu. ENTRIES and FILES add the game's own files to the disk.
+            function(forever95_add_w16_game_test name input)
+                cmake_parse_arguments(PARSE_ARGV 2 GAME "" "" "ENTRIES;FILES")
+                set(manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/w16_${name}.txt")
+                string(CONCAT entries "dir WINDOWS\n" "dir WINDOWS\\SYSTEM\n"
+                    "file WINDOWS\\SYSTEM\\W16HOST.EXE ${FOREVER95_W16HOST_PROGRAM}\n"
+                    ${GAME_ENTRIES})
+                file(CONFIGURE OUTPUT "${manifest}" CONTENT "${entries}" @ONLY)
+                forever95_build_disk(
+                    NAME w16_${name}
+                    MANIFEST "${manifest}"
+                    FILES "${FOREVER95_W16HOST_PROGRAM}" ${GAME_FILES}
+                    OUT_VARIABLE disk)
+                forever95_add_qemu_test(
+                    NAME gui.w16_${name}
+                    SUITE gui.w16_game
+                    APP "${FOREVER95_APP_W16_GAME_FIXTURE}"
+                    SYSTEM c_drive
+                    LIBRARIES "${disk}"
+                    INPUT "${CMAKE_CURRENT_SOURCE_DIR}/w16/run/${input}"
+                    LABELS "component;win32;process;gui;win16;local;games"
+                    EXPECT
+                        "CHECK: volume_offered PASS"
+                        "CHECK: w16_game_started PASS"
+                        "CHECK: w16_game_window PASS"
+                        "CHECK: w16_game_clicked PASS"
+                        "CHECK: w16_game_about PASS"
+                        "CHECK: w16_game_ended PASS"
+                        "CHECK: space_destroyed PASS"
+                        "CHECK: volumes_released PASS"
+                        "TEST_RESULT: PASS"
+                    REJECT
+                        "DLL_STUB:"
+                        "APP: fault"
+                        "USER_EXCEPTION:"
+                        "PANIC:")
+            endfunction()
+
+            # Minesweeper: a new game, the first cell opened.
+            forever95_local_binary(
+                winmine_exe "apps/WINMINE.EXE"
+                "2bf854d0e50d13f4cb8b28be2f44a7888d376e6bf49e50be53eb3cf764c3a3dc")
+            if(winmine_exe)
+                forever95_add_w16_game_test(winmine winmine.txt
+                    ENTRIES "file WINDOWS\\WINMINE.EXE ${winmine_exe}\n"
+                    FILES "${winmine_exe}")
             endif()
 
             # ADR-283, M1: the installer's 16-bit deleter, _ISDEL.EXE (local,
