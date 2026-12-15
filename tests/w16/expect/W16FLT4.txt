@@ -1,0 +1,2 @@
+=W16FLT:before|case=4|byte=00
+=W16FLT:after|case=4|limit_now=51DF|limit_same=1|byte=00|read=99|quotient=0000

@@ -15,8 +15,11 @@
 
 #include "command.h"
 #include "cpu.h"
+#include "decode16.h"
 #include "dos.h"
+#include "dos_calls.h"
 #include "dos_os.h"
+#include "fault16.h"
 #include "pm16.h"
 #include "segments.h"
 #include "w16_global.h"
@@ -196,10 +199,48 @@ static cpu_next_t on_halt(Vm *machine, GuestRegs *regs)
 }
 
 /* Any other fault ends the task, as the exception the host raises names it (PROVISIONAL: G3c). */
+/* A fault as the table takes it: the instruction at CS:IP and its segments' descriptors. */
+static Fault16Event fault_event(Vm *machine, const CpuEvent *event, const GuestRegs *regs)
+{
+    const uint16_t selectors[Decode16NoSegment] = {regs->es, regs->cs, regs->ss,
+                                                   regs->ds, regs->fs, regs->gs};
+    Fault16Event fault;
+    uint8_t bytes[DECODE16_INSTRUCTION_MAX];
+    uint32_t available = 0;
+
+    fault.vector = event->vector;
+    fault.error = event->error;
+    while (available < sizeof(bytes) &&
+           cpu_read(machine, regs->cs, (regs->eip + available) & DOS_OFFSET_MASK, &bytes[available],
+                    1)) {
+        available++;
+    }
+    fault.decoded = decode16(bytes, available, regs, &fault.instruction);
+    for (uint32_t i = 0; i < Decode16NoSegment; i++) {
+        CpuDescriptor descriptor;
+
+        fault.segments[i] = fault16_segment(
+            selectors[i], cpu_segment_get(machine, selectors[i], &descriptor) ? &descriptor : NULL);
+    }
+
+    return fault;
+}
+
+/*
+ * A fault in the task's code, through Windows 95's fault table (ADR-293): a
+ * write through a null selector goes on past the instruction. Every other
+ * answer still ends the task with the fault's exception, PROVISIONAL until
+ * the table's boxes and its redo are built.
+ */
 static cpu_next_t on_fault(Vm *machine, const CpuEvent *event, GuestRegs *regs)
 {
-    (void) machine;
-    (void) regs;
+    Fault16Event fault = fault_event(machine, event, regs);
+    Fault16Answer answer = fault16_answer(&fault);
+
+    if (answer.action == Fault16Skip) {
+        regs->eip = (regs->eip + fault.instruction.length) & DOS_OFFSET_MASK;
+        return CpuGoOn;
+    }
     host.dos.faulted = true;
     host.dos.fault_vector = event->vector;
 
