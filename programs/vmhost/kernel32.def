@@ -56,3 +56,6 @@ FindFirstFileA@8
 FindNextFileA@8
 FindClose@4
 GetLocalTime@4
+GetWindowsDirectoryA@8
+VirtualAlloc@16
+VirtualFree@12

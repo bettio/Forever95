@@ -1,0 +1,33 @@
+; The DOS tests' own APPS.INF, in the form of Windows 95's: each [PIF95]
+; line is a program the tests start under that name, with one of the
+; settings Windows 95 keeps for a program it knows (the title, the directory
+; it runs in, the other file that has to be beside it, its parameters).
+
+[PIF95]
+TITLED.EXE=%TITLED%,,0,1,TITLED.EXE
+PLACED.EXE=%PLACED%,,0,,PLACED.EXE
+NEEDS.EXE=%NEEDS%,,0,1,NEEDS.EXE,OTHER.DAT
+TAILED.EXE=%TAILED%,,0,1,TAILED.EXE
+BARE.EXE=%BARE%,,0,1,BARE.EXE
+
+[TITLED.EXE]
+LowMem=330
+EMSMem=None
+XMSMem=None
+
+[PLACED.EXE]
+
+[NEEDS.EXE]
+
+[TAILED.EXE]
+Params="/c /p"
+
+[BARE.EXE]
+Params="/b"
+
+[Strings]
+TITLED="A Known Program"
+PLACED="Runs Where It Is"
+NEEDS="Needs Its Other File"
+TAILED="Has Its Own Tail"
+BARE=""

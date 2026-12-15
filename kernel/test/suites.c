@@ -201,6 +201,7 @@
 #define CONSOLE_REDRAW_SUITE "console.redraw"
 #define GUI_DOS_FINISHED_SUITE "gui.dos_finished"
 #define GUI_DOS_CASCADE_SUITE "gui.dos_cascade"
+#define GUI_DOS_KNOWN_SUITE "gui.dos_known"
 #define GUI_DOS_REDIRECT_SUITE "gui.dos_redirect"
 #define GUI_KEYBD_WAKE_SUITE "gui.keybd_wake"
 #define GUI_WORK_AREA_SUITE "gui.work_area"
@@ -332,6 +333,7 @@
 #define K32_DOS_KEYS_SUITE "k32.dos_keys"
 #define K32_DOS_CHARS_SUITE "k32.dos_chars"
 #define K32_DOS_RUN_SUITE "k32.dos_run"
+#define K32_DOS_KNOWN_SUITE "k32.dos_known"
 #define K32_DOS_SESSION_SUITE "k32.dos_session"
 #define GUI_DOS_CLOSE_AWARE_SUITE "gui.dos_close_aware"
 #define K32_DOS_FILES_SUITE "k32.dos_files"
@@ -4459,6 +4461,16 @@ static void run_dos_run_suite(const SuiteContext *context)
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
 }
 
+/* ADR-319: DOS programs under names APPS.INF lists, their lines their own. */
+static void run_dos_known_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_known_ran", APP_DOS_KNOWN_RAN},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+}
+
 /* ADR-315: a DOS program driven through the console it shares, its rows and files printed. */
 static void run_dos_session_suite(const SuiteContext *context)
 {
@@ -6985,6 +6997,21 @@ static void run_dos_cascade_suite(const SuiteContext *context)
         {"dos_cascade_placed", APP_DOS_CASCADE_PLACED},
         {"dos_cascade_sized", APP_DOS_CASCADE_SIZED},
         {"dos_cascade_stack_balance", APP_DOS_CASCADE_STACK_BALANCE},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+    check_view_ended();
+}
+
+/* ADR-319: a known DOS program's window carries the title APPS.INF gives it. */
+static void run_dos_known_window_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_known_titled", APP_DOS_KNOWN_WINDOW_TITLED},
+        {"dos_known_alone", APP_DOS_KNOWN_WINDOW_ALONE},
+        {"dos_known_retitled", APP_DOS_KNOWN_WINDOW_RETITLED},
+        {"dos_known_name_retitled", APP_DOS_KNOWN_WINDOW_NAME_RETITLED},
+        {"dos_known_stack_balance", APP_DOS_KNOWN_WINDOW_STACK_BALANCE},
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
@@ -13176,6 +13203,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dos_chars_suite(context);
     } else if (strcmp(name, K32_DOS_RUN_SUITE) == 0) {
         run_dos_run_suite(context);
+    } else if (strcmp(name, K32_DOS_KNOWN_SUITE) == 0) {
+        run_dos_known_suite(context);
     } else if (strcmp(name, K32_DOS_SESSION_SUITE) == 0) {
         run_dos_session_suite(context);
     } else if (strcmp(name, K32_DOS_FILES_SUITE) == 0) {
@@ -13482,6 +13511,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dos_finished_suite(context);
     } else if (strcmp(name, GUI_DOS_CASCADE_SUITE) == 0) {
         run_dos_cascade_suite(context);
+    } else if (strcmp(name, GUI_DOS_KNOWN_SUITE) == 0) {
+        run_dos_known_window_suite(context);
     } else if (strcmp(name, GUI_DOS_REDIRECT_SUITE) == 0) {
         run_dos_redirect_suite(context);
     } else if (strcmp(name, GUI_DOS_CLOSE_AWARE_SUITE) == 0) {

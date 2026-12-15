@@ -1,0 +1,44 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: this is a Windows program, not kernel code. It is built by a
+ * different compiler for a different target and keeps the Windows spelling of
+ * the API it calls.
+ */
+
+#ifndef _VMHOST_SETTINGS_H_
+#define _VMHOST_SETTINGS_H_
+
+/*
+ * What Windows 95 knows of a DOS program before it starts it in a window of
+ * its own: the settings APPS.INF, in the Windows directory's INF, keeps for
+ * a program it knows by its file's name (D2, W6).
+ */
+
+#include "win32.h"
+
+#include "appsinf.h"
+
+#define SETTINGS_PATH_SIZE 260
+
+typedef struct
+{
+    /* The window's title; empty, the program's own name titles it. */
+    char title[APPS_INF_TITLE_SIZE];
+    /* The directory the program runs in; empty, the one it was started in. */
+    char directory[SETTINGS_PATH_SIZE];
+    /* The tail of a start that gives none. */
+    BOOL has_params;
+    char params[APPS_INF_PARAMS_SIZE];
+} DosSettings;
+
+/**
+ * @brief The settings of the program whose full path is @p path
+ *
+ * Every one is empty for a program nothing knows.
+ */
+void settings_read(const char *path, DosSettings *settings_out);
+
+#endif /* _VMHOST_SETTINGS_H_ */

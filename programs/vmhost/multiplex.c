@@ -170,12 +170,12 @@ static void copy_text(char *to, const char *from, uint16_t size)
     to[at] = '\0';
 }
 
-bool multiplex_start(DosMultiplex *multiplex, Vm *vm, const char *name)
+bool multiplex_start(DosMultiplex *multiplex, Vm *vm, const char *app_title, const char *vm_title)
 {
     uint16_t at = MESSAGES_AT;
 
-    copy_text(multiplex->app_title, name, sizeof(multiplex->app_title));
-    multiplex->vm_title[0] = '\0';
+    copy_text(multiplex->app_title, app_title, sizeof(multiplex->app_title));
+    copy_text(multiplex->vm_title, vm_title, sizeof(multiplex->vm_title));
     multiplex->close_aware = false;
     multiplex->close_asked = false;
     multiplex->close_acknowledged = false;

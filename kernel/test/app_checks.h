@@ -2928,6 +2928,9 @@
 /* k32.dos_run: a DOS program run from C:\DOS by its name, ended with 0 (ADR-311). */
 #define APP_DOS_RUN_ENDED 0x0001
 
+/* k32.dos_known: DOS programs under names APPS.INF lists, each ended with 0 (ADR-319). */
+#define APP_DOS_KNOWN_RAN 0x0001
+
 /* k32.dos_session: a DOS program driven through its console, every step done (ADR-315). */
 #define APP_DOS_SESSION_DONE 0x0001
 
@@ -3034,6 +3037,13 @@
 #define APP_DOS_CASCADE_PLACED 0x0002
 #define APP_DOS_CASCADE_SIZED 0x0004
 #define APP_DOS_CASCADE_STACK_BALANCE 0x0008
+
+/* gui.dos_known: a known DOS program's window, titled as APPS.INF says (ADR-319). */
+#define APP_DOS_KNOWN_WINDOW_TITLED 0x0001
+#define APP_DOS_KNOWN_WINDOW_ALONE 0x0002
+#define APP_DOS_KNOWN_WINDOW_RETITLED 0x0004
+#define APP_DOS_KNOWN_WINDOW_NAME_RETITLED 0x0008
+#define APP_DOS_KNOWN_WINDOW_STACK_BALANCE 0x0010
 
 /* gui.dos_redirect: standard handles given to DOS programs (ADR-273). */
 #define APP_DOS_REDIRECT_MZ 0x0001

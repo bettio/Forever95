@@ -22,11 +22,20 @@
 extern "C" {
 #endif
 
+/* A title as 168Eh takes and gives one, with its terminator. */
+#define MULTIPLEX_TITLE_SIZE 80U
+
 typedef struct
 {
-    /* 168Eh's titles: the program's, its name until it sets one, and the VM's. */
-    char app_title[80];
-    char vm_title[80];
+    /*
+     * 168Eh's titles, the application's and the virtual machine's. A program
+     * started in a window of its own finds the window's title as the virtual
+     * machine's and no application's (D2APP); one run as a child in another's
+     * virtual machine finds its name as the application's and no virtual
+     * machine's (D1MPLX in its starter's console, D2APP given handles).
+     */
+    char app_title[MULTIPLEX_TITLE_SIZE];
+    char vm_title[MULTIPLEX_TITLE_SIZE];
     /*
      * 168Fh's close command: whether the program takes it, whether its
      * window's close box was used since (set by the host, from another
@@ -50,11 +59,11 @@ typedef enum
 } multiplex_call_t;
 
 /**
- * @brief The program's name for its title, and 0502h's messages laid in the ROM's segment
+ * @brief The two titles the program starts with, and 0502h's messages laid in the ROM's segment
  *
  * @return false when the guest's memory could not be written
  */
-bool multiplex_start(DosMultiplex *multiplex, Vm *vm, const char *name);
+bool multiplex_start(DosMultiplex *multiplex, Vm *vm, const char *app_title, const char *vm_title);
 
 /** @brief INT 2Fh */
 multiplex_call_t multiplex_call(DosMultiplex *multiplex, Vm *vm, GuestRegs *regs);

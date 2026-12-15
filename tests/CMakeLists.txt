@@ -1087,6 +1087,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME LFN SOURCES lfn.c OUT_VARIABLE dos_lfn_program)
     forever95_build_dos_fixture(NAME UTILSTRT SOURCES utilstrt.c OUT_VARIABLE dos_utilstrt_program)
     forever95_build_dos_fixture(NAME PEEK SOURCES peek.c OUT_VARIABLE dos_peek_program)
+    forever95_build_dos_fixture(NAME KNOWN SOURCES known.c OUT_VARIABLE dos_known_program)
     forever95_build_dos_fixture(NAME MOUSE SOURCES mouse.c OUT_VARIABLE dos_mouse_program)
 endif()
 
@@ -23460,6 +23461,50 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "USER_EXCEPTION:"
                 "PANIC:")
 
+        # ADR-319, D2's W6: DOS programs Windows 95 knows by their files'
+        # names, started with consoles of their own. The disk's APPS.INF is
+        # the tests' own and copies of KNOWN.EXE carry its names: a title, a
+        # program that runs in its own directory, an entry that counts only
+        # with its other file beside the program, parameters for a start that
+        # gives none, names in any case; in its starter's console a known
+        # program keeps none of them. Each prints what it found.
+        forever95_build_pe_fixture(
+            NAME app_dos_known
+            SOURCE app_dos_known.c
+            DEF kernel32_dos_known.def
+            PROFILE minimal
+            OUT_VARIABLE FOREVER95_APP_DOS_KNOWN_FIXTURE)
+        set(dos_known_inf "${CMAKE_CURRENT_SOURCE_DIR}/disks/dos_known.inf")
+        file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_known.txt"
+            CONTENT "dir WINDOWS\ndir WINDOWS\\INF\nfile WINDOWS\\INF\\APPS.INF ${dos_known_inf}\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\ndir APPS\ndir APPS\\A1\nfile APPS\\A1\\TITLED.EXE ${dos_known_program}\nfile APPS\\A1\\PLACED.EXE ${dos_known_program}\nfile APPS\\A1\\NEEDS.EXE ${dos_known_program}\nfile APPS\\A1\\OTHER.DAT ${dos_known_inf}\nfile APPS\\A1\\TAILED.EXE ${dos_known_program}\nfile APPS\\A1\\BARE.EXE ${dos_known_program}\nfile APPS\\A1\\KNOWN.EXE ${dos_known_program}\ndir APPS\\A2\nfile APPS\\A2\\NEEDS.EXE ${dos_known_program}\n"
+            @ONLY)
+        forever95_build_disk(
+            NAME dos_known
+            MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_known.txt"
+            FILES "${dos_known_program}" "${dos_known_inf}" "${FOREVER95_DOSHOST_PROGRAM}"
+            OUT_VARIABLE FOREVER95_DISK_DOS_KNOWN)
+        forever95_add_qemu_test(
+            NAME k32.dos_known
+            APP "${FOREVER95_APP_DOS_KNOWN_FIXTURE}"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_KNOWN}"
+            LABELS "component;win32;process"
+            TIMEOUT 60
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/KNOWN.txt"
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "LOADED: C:\\APPS\\A1\\TITLED.EXE"
+                "LOADED: C:\\APPS\\A2\\NEEDS.EXE"
+                "CHECK: dos_known_ran PASS"
+                "CHECK: space_destroyed PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
         # ADR-312: what Windows 95's EDIT asks at its start beside its files
         # (D1SPY): 65h's tables, Windows 95's own for code page 437, and INT
         # 33h's resets, which find the mouse's driver (ADR-316).
@@ -23894,6 +23939,45 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "CHECK: dos_close_ended PASS"
                     "CHECK: dos_close_window_gone PASS"
                     "CHECK: dos_close_answers PASS"
+                    "CHECK: view_ended PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+
+            # ADR-319, D2's W5 and W6: the window of a DOS program Windows 95
+            # knows carries the title APPS.INF gives it, while the program
+            # runs and "Finished - " before it after; the same name without
+            # its other file is titled by its name. A title the program sets
+            # follows the window's own, as D1TITLE's did on Windows 95.
+            forever95_build_pe_fixture(
+                NAME app_dos_known_window
+                SOURCE app_dos_known_window.c
+                DEF kernel32_dos_known_window.def
+                LIBRARIES user32_dos_known_window.def
+                PROFILE minimal
+                OUT_VARIABLE dos_known_window_fixture)
+            forever95_add_qemu_test(
+                NAME gui.dos_known
+                APP "${dos_known_window_fixture}"
+                SYSTEM c_drive
+                LIBRARIES "${FOREVER95_DISK_DOS_KNOWN}"
+                CONSOLE_VIEW
+                LABELS "component;win32;gui;process"
+                TIMEOUT 120
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\APPS\\A1\\TITLED.EXE"
+                    "APP_STDOUT: KNOWN:title_vm|ax=0001|text=A Known Program"
+                    "APP_STDOUT: KNOWN:title_vm|ax=0001|text=NEEDS"
+                    "CHECK: dos_known_titled PASS"
+                    "CHECK: dos_known_alone PASS"
+                    "CHECK: dos_known_retitled PASS"
+                    "CHECK: dos_known_name_retitled PASS"
+                    "CHECK: dos_known_stack_balance PASS"
                     "CHECK: view_ended PASS"
                     "CHECK: volumes_released PASS"
                     "TEST_RESULT: PASS"

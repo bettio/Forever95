@@ -22,6 +22,9 @@
  * starter's console it leaves the title alone and ends; in a window of its
  * own, titled with the program's name as the command spells it, it stays
  * "Finished - NAME" once the program has ended, until the window is closed.
+ * A program Windows 95 knows by its file's name starts in such a window with
+ * the settings APPS.INF keeps for it: its title, the directory it runs in
+ * and the tail of a start that gives none (D2, W6; settings.c).
  * With no console at all it makes one, as Windows 95 gave DETACHED_PROCESS a
  * window all the same. Given standard handles that are not a console, an MZ
  * program writes into them, its window titled with its path, and ends at
@@ -44,6 +47,7 @@
 #include "mouse.h"
 #include "multiplex.h"
 #include "screen.h"
+#include "settings.h"
 #include "video.h"
 #include "v86.h"
 
@@ -164,11 +168,16 @@ static char tail[COMMAND_TAIL_MAX + 1];
 static char path[PATH_SIZE];
 static char short_path[PATH_SIZE];
 static char name[NAME_SIZE];
+/* What a window of the program's own is titled: its name, or the title Windows 95 knows it by. */
+static char window_title[NAME_SIZE];
+static DosSettings settings;
 static char title[sizeof(FINISHED) + NAME_SIZE];
 /* Whether the console is the program's own, whose title it may set (168Eh). */
 static BOOL own_console;
-/* The name, " - " and a title 168Eh set: what Windows 95 titled D1TITLE's window. */
-static char set_title[NAME_SIZE + 3 + 80];
+/* Whether that console's window was made for this program, the virtual machine's title its own. */
+static BOOL own_window;
+/* 168Eh's two titles as the window shows them, " - " between them. */
+static char set_title[MULTIPLEX_TITLE_SIZE + 3 + MULTIPLEX_TITLE_SIZE];
 static char environment[ENVIRONMENT_SIZE];
 static uint8_t finished_code;
 
@@ -275,11 +284,23 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
             SetConsoleCtrlHandler(on_close_box, TRUE);
             answered = true;
             break;
+        /*
+         * The virtual machine's title, " - " and the application's, whichever
+         * are there: what Windows 95 titled D1TITLE's window once it had set
+         * the application's, "D1TITLE - D1 TITLE SET". In a window made for
+         * another, which a program given handles runs in, the name stands
+         * before the application's title (PROVISIONAL: not measured there).
+         */
         case MultiplexTitled:
             if (own_console) {
-                lstrcpyA(set_title, name);
-                lstrcatA(set_title, " - ");
-                lstrcatA(set_title, own->multiplex.app_title);
+                const DosMultiplex *titles = &own->multiplex;
+                const char *first = own_window ? titles->vm_title : name;
+
+                lstrcpynA(set_title, first, MULTIPLEX_TITLE_SIZE);
+                if (first[0] != '\0' && titles->app_title[0] != '\0') {
+                    lstrcatA(set_title, " - ");
+                }
+                lstrcatA(set_title, titles->app_title);
                 SetConsoleTitleA(set_title);
             }
             answered = true;
@@ -630,12 +651,12 @@ static BOOL WINAPI on_finished(DWORD event)
     return TRUE;
 }
 
-/* The window stays, "Finished - NAME", until it is closed (Q101DCON, Q102RED after_close). */
+/* The window stays, "Finished - TITLE", until it is closed (Q101DCON, Q102RED after_close). */
 static void linger(uint8_t code)
 {
     finished_code = code;
     lstrcpyA(title, FINISHED);
-    lstrcatA(title, name);
+    lstrcatA(title, window_title);
     SetConsoleTitleA(title);
     SetConsoleCtrlHandler(on_finished, TRUE);
     for (;;) {
@@ -665,6 +686,32 @@ static void program_path(void)
     if (GetModuleFileNameA(0, path, sizeof(path)) == 0 ||
         GetShortPathNameA(path, short_path, sizeof(short_path)) == 0) {
         lstrcpynA(short_path, path, sizeof(short_path));
+    }
+}
+
+/*
+ * What Windows 95 keeps for a program it knows: the title of its window, the
+ * directory it runs in, and the tail of a start that gave none, after the
+ * blank DOS's tails begin with (D2APP as MEM.EXE read " /c /p"). A tail of
+ * blanks alone counts as none (PROVISIONAL: D2's starts gave none at all).
+ */
+static void take_settings(void)
+{
+    DWORD at = 0;
+
+    settings_read(path, &settings);
+    if (settings.title[0] != '\0') {
+        lstrcpynA(window_title, settings.title, sizeof(window_title));
+    }
+    if (settings.directory[0] != '\0') {
+        SetCurrentDirectoryA(settings.directory);
+    }
+    while (tail[at] == ' ' || tail[at] == '\t') {
+        at++;
+    }
+    if (settings.has_params && tail[at] == '\0') {
+        tail[0] = ' ';
+        lstrcpynA(tail + 1, settings.params, sizeof(tail) - 1);
     }
 }
 
@@ -780,9 +827,24 @@ void mainCRTStartup(void)
     own_console = own;
     BOOL mz = program.kind == PROGRAM_MZ;
     BOOL given_handles = redirected();
+    /*
+     * Whether the window was made for this program. Windows 95 keeps a
+     * program's settings for such a start, and its window's title is then the
+     * virtual machine's; a program in its starter's console, or one given
+     * handles, which Windows 95 runs under redirect.mod, is a child in a
+     * virtual machine made for another, and its name is the application's
+     * title there (D1MPLX; D2APP's run FR). PROVISIONAL for the settings: D2
+     * started the programs Windows 95 knows only in windows of their own.
+     */
+    BOOL primary = own && !(mz && given_handles);
 
+    own_window = primary;
+    lstrcpyA(window_title, name);
+    if (primary) {
+        take_settings();
+    }
     if (own) {
-        SetConsoleTitleA(mz && given_handles ? path : name);
+        SetConsoleTitleA(primary ? window_title : path);
     }
     given.image = (const uint8_t *) program.address;
     given.image_size = program.size;
@@ -820,7 +882,8 @@ void mainCRTStartup(void)
     dos_start(&vm, &dos, &host_os, &host, loaded.psp);
     chars_start(&host.chars);
     long_names_start(&host.long_names, &long_os, 0);
-    if (!bios_start(&vm) || !multiplex_start(&host.multiplex, &vm, name)) {
+    if (!bios_start(&vm) ||
+        !multiplex_start(&host.multiplex, &vm, primary ? "" : name, primary ? window_title : "")) {
         ExitProcess(EXIT_NO_MEGABYTE);
     }
     screen_start(&host.screen, &vm, console, (origin & ORIGIN_KIND) != ORIGIN_OWN);

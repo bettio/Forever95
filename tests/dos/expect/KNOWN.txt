@@ -1,0 +1,55 @@
+=KNOWN:tail|len=0|a=
+=KNOWN:cwd|drive=2|cf=0|dir=APPS
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=A Known Program
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=0|a=
+=KNOWN:cwd|drive=2|cf=0|dir=APPS\A1
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=Runs Where It Is
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=0|a=
+=KNOWN:cwd|drive=2|cf=0|dir=APPS
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=Needs Its Other File
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=0|a=
+=KNOWN:cwd|drive=2|cf=0|dir=APPS
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=NEEDS
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=6|a= /c /p
+=KNOWN:cwd|drive=2|cf=0|dir=APPS
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=Has Its Own Tail
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=3|a= /x
+=KNOWN:cwd|drive=2|cf=0|dir=APPS
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=Has Its Own Tail
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=0|a=
+=KNOWN:cwd|drive=2|cf=0|dir=APPS
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=A Known Program
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=3|a= /b
+=KNOWN:cwd|drive=2|cf=0|dir=APPS
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=BARE
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=0|a=
+=KNOWN:cwd|drive=2|cf=0|dir=APPS
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=KNOWN
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=0|a=
+=KNOWN:cwd|drive=2|cf=0|dir=APPS
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=known
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=0|a=
+=KNOWN:cwd|drive=2|cf=0|dir=APPS
+=KNOWN:title_app|ax=0001|text=TAILED
+=KNOWN:title_vm|ax=0001|text=
+=KNOWN:END|verdict=0
