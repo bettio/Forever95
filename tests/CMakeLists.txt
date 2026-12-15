@@ -380,6 +380,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_appsinf.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/pif.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_pif.c"
+        "${CMAKE_SOURCE_DIR}/programs/vmhost/dos_process.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_process.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/w16_modules.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/registries.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/kernel16.c"
@@ -424,7 +426,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_proc.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_msg.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -1094,6 +1096,8 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME ENDINGS SOURCES endings.c OUT_VARIABLE dos_endings_program)
     forever95_build_dos_fixture(NAME MOUSE SOURCES mouse.c OUT_VARIABLE dos_mouse_program)
     forever95_build_dos_fixture(NAME ERRORS SOURCES errors.c OUT_VARIABLE dos_errors_program)
+    forever95_build_dos_fixture(NAME EXEC SOURCES exec.c OUT_VARIABLE dos_exec_program)
+    forever95_build_dos_fixture(NAME CHILD SOURCES child.c OUT_VARIABLE dos_child_program)
 endif()
 
 # The 16-bit Windows test programs (ADR-274), built from their sources by Open
@@ -24083,14 +24087,15 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             PROFILE minimal
             OUT_VARIABLE FOREVER95_APP_DOS_RUN_FIXTURE)
         file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_d1.txt"
-            CONTENT "dir DOS\nfile DOS\\D1MPLX.EXE ${dos_d1mplx_program}\nfile DOS\\EDITSTRT.EXE ${dos_editstrt_program}\nfile DOS\\FILEINFO.EXE ${dos_fileinfo_program}\nfile DOS\\LFN.EXE ${dos_lfn_program}\nfile DOS\\UTILSTRT.EXE ${dos_utilstrt_program}\nfile DOS\\PEEK.EXE ${dos_peek_program}\nfile DOS\\ERRORS.EXE ${dos_errors_program}\ndir D1\ndir D1\\DATA\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+            CONTENT "dir DOS\nfile DOS\\D1MPLX.EXE ${dos_d1mplx_program}\nfile DOS\\EDITSTRT.EXE ${dos_editstrt_program}\nfile DOS\\FILEINFO.EXE ${dos_fileinfo_program}\nfile DOS\\LFN.EXE ${dos_lfn_program}\nfile DOS\\UTILSTRT.EXE ${dos_utilstrt_program}\nfile DOS\\PEEK.EXE ${dos_peek_program}\nfile DOS\\ERRORS.EXE ${dos_errors_program}\nfile DOS\\EXEC.EXE ${dos_exec_program}\nfile DOS\\CHILD.EXE ${dos_child_program}\ndir D1\ndir D1\\DATA\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
             @ONLY)
         forever95_build_disk(
             NAME dos_d1
             MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_d1.txt"
             FILES "${dos_d1mplx_program}" "${dos_editstrt_program}" "${dos_fileinfo_program}"
                   "${dos_lfn_program}" "${dos_utilstrt_program}"
-                  "${dos_peek_program}" "${dos_errors_program}" "${FOREVER95_DOSHOST_PROGRAM}"
+                  "${dos_peek_program}" "${dos_errors_program}" "${dos_exec_program}"
+                  "${dos_child_program}" "${FOREVER95_DOSHOST_PROGRAM}"
             OUT_VARIABLE FOREVER95_DISK_DOS_D1)
         forever95_add_qemu_test(
             NAME k32.dos_mplx
@@ -24130,6 +24135,35 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             EXPECT
                 "CHECK: volume_offered PASS"
                 "LOADED: C:\\DOS\\ERRORS.EXE"
+                "CHECK: dos_run_ended PASS"
+                "CHECK: space_destroyed PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
+        # ADR-323, D2's D2EXEC: EXEC as Windows 95's DOS box does it, with
+        # CHILD beside EXEC as the program it starts: the child's registers,
+        # PSP, environment, handles, file control blocks and tail, its code
+        # read once by its parent, its memory and handles given back at its
+        # end, and a missing file's error with what 59h tells of it. Where a
+        # value depends on where things lie in memory, the lines say how it
+        # relates to another.
+        forever95_add_qemu_test(
+            NAME k32.dos_exec
+            SUITE k32.dos_run
+            APP "${FOREVER95_APP_DOS_RUN_FIXTURE}"
+            ARGS "EXEC /S:345"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_D1}"
+            LABELS "component;win32;process"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/EXEC.txt"
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "LOADED: C:\\DOS\\EXEC.EXE"
                 "CHECK: dos_run_ended PASS"
                 "CHECK: space_destroyed PASS"
                 "CHECK: volumes_released PASS"

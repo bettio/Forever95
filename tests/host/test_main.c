@@ -151,6 +151,7 @@ static const Suite suites[] = {
     {"vmhost_mouse", test_vmhost_mouse},
     {"vmhost_appsinf", test_vmhost_appsinf},
     {"vmhost_pif", test_vmhost_pif},
+    {"vmhost_process", test_vmhost_process},
     {"w16_modules", test_w16_modules},
     {"w16_global", test_w16_global},
     {"w16_local", test_w16_local},

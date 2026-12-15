@@ -44,6 +44,26 @@ bool dos_memory_start(Vm *vm, DosMemory *memory, uint16_t first);
  */
 bool dos_memory_call(Vm *vm, DosMemory *memory, uint16_t owner, GuestRegs *regs);
 
+/**
+ * @brief 48h's allocation for @p owner: false with DOS's error, and with the
+ *        largest free block when there is not enough
+ */
+bool dos_memory_allocate(Vm *vm, const DosMemory *memory, uint16_t owner, uint16_t paragraphs,
+                         uint16_t *block_out, uint16_t *largest_out, uint16_t *error_out);
+
+/** @brief 4Ah's resize of @p block, as 4Ah answers it */
+bool dos_memory_resize(Vm *vm, uint16_t block, uint16_t paragraphs, uint16_t *largest_out,
+                       uint16_t *error_out);
+
+/** @brief 49h's release of @p block */
+bool dos_memory_release(Vm *vm, uint16_t block);
+
+/** @brief @p block's owner made @p owner, as EXEC gives a child its blocks */
+bool dos_memory_own(Vm *vm, uint16_t block, uint16_t owner);
+
+/** @brief Every block @p owner holds released, as DOS does at a program's end */
+void dos_memory_release_owned(Vm *vm, const DosMemory *memory, uint16_t owner);
+
 #ifdef __cplusplus
 }
 #endif

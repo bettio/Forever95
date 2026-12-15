@@ -244,6 +244,8 @@ typedef struct
     uint8_t access;
     /* Whether a write reached the file since it was opened, which 4400h's bit 6 says. */
     bool written;
+    /* Opened with the open mode's bit 7: a child does not get its handles. */
+    bool not_inherited;
 } DosFile;
 
 /* A DOS program's state, which DOS's callouts keep: a VM's callouts_context. */
@@ -338,6 +340,16 @@ bool dos_handle_time(Vm *vm, Dos *dos, uint16_t handle, uint16_t *date_out, uint
 
 /** @brief The file table at a program's start: the three devices, no file. */
 void dos_files_start(Dos *dos);
+
+/**
+ * @brief The handles a child gets: each of those in the table of the
+ *        program at @p parent, but a file's opened not to be handed down,
+ *        each entry named once more
+ */
+void dos_files_inherit(Vm *vm, Dos *dos, uint16_t parent, uint8_t handles_out[DOS_HANDLES]);
+
+/** @brief Close every handle of the program at @p psp, as DOS does at its end */
+void dos_files_close_all(Vm *vm, Dos *dos, uint16_t psp);
 
 /**
  * @brief Make @p vm a DOS program's, whose PSP is at @p psp, served by @p os

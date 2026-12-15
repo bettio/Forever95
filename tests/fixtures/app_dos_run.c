@@ -9,8 +9,8 @@
  *
  * A DOS program on C: run by its name, as a console program starts one, so
  * that the program is called what it was on Windows 95 (ADR-311): its name is
- * this program's argument, the program C:\DOS\<name>.EXE, which prints its
- * own lines. Its exit code 0 says it ended as it should. It reports in its
+ * this program's first argument, the program C:\DOS\<name>.EXE, which prints
+ * its own lines, and what follows the name is its tail. Its exit code 0 says it ended as it should. It reports in its
  * exit status (ADR-029).
  */
 #include "app_checks.h"
@@ -68,7 +68,7 @@ void mainCRTStartup(void);
 
 void mainCRTStartup(void)
 {
-    static char line[32] = "C:\\DOS\\";
+    static char line[64] = "C:\\DOS\\";
     const char *argument = GetCommandLineA();
     STARTUPINFOA startup;
     PROCESS_INFORMATION process;
@@ -83,13 +83,18 @@ void mainCRTStartup(void)
     while (*argument == ' ') {
         argument++;
     }
-    for (unsigned long i = 0; i < NAME_MAX && argument[i] > ' '; i++) {
-        line[at++] = argument[i];
+    unsigned long length = 0;
+
+    for (; length < NAME_MAX && argument[length] > ' '; length++) {
+        line[at++] = argument[length];
     }
     line[at++] = '.';
     line[at++] = 'E';
     line[at++] = 'X';
     line[at++] = 'E';
+    for (argument += length; *argument != '\0' && at < sizeof(line) - 1; argument++) {
+        line[at++] = *argument;
+    }
     line[at] = '\0';
     app_fill(&startup, 0, sizeof(startup));
     startup.cb = sizeof(startup);

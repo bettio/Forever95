@@ -153,6 +153,7 @@ void test_vmhost_keyboard(void);
 void test_vmhost_mouse(void);
 void test_vmhost_appsinf(void);
 void test_vmhost_pif(void);
+void test_vmhost_process(void);
 void test_w16_modules(void);
 void test_w16_global(void);
 void test_w16_local(void);

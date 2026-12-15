@@ -41,6 +41,7 @@
 #include "dos.h"
 #include "dos_memory.h"
 #include "dos_os.h"
+#include "dos_process.h"
 #include "chario.h"
 #include "console_host.h"
 #include "keyboard.h"
@@ -71,8 +72,6 @@
 /* GetFileSize's answer for a handle with no size. */
 #define INVALID_FILE_SIZE 0xFFFFFFFFUL
 #define TAB_STOP 8U
-#define END_AFTER_DIVIDE 0x4C00U
-#define END_AFTER_BREAK 0x4C00U
 #define ORIGIN_KIND 0xFFUL
 #define ORIGIN_NONE 0UL
 #define ORIGIN_OWN 2UL
@@ -126,6 +125,7 @@ typedef struct
 {
     DosHandles handles;
     DosMemory memory;
+    DosProcesses processes;
     Machine machine;
     Video video;
     Screen screen;
@@ -273,16 +273,24 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
     switch (vector) {
     /* DOS's own ^C handler: the program ends (PROVISIONAL: the exit code was not measured). */
     case 0x23:
-        regs->eax = (regs->eax & 0xFFFF0000U) | END_AFTER_BREAK;
-        *next_out = dos_int21(guest, regs);
+        *next_out =
+            dos_process_end(&own->processes, guest, &dos, &own->memory, regs, 0, DOS_END_BREAK);
         return true;
     /* DOS's own handler met a divide error: the words, then the end with 0 (PROVISIONAL: D1 lost it). */
     case 0x00:
         show_text(own, (const uint8_t *) divide_words, sizeof(divide_words) - 1U);
-        regs->eax = (regs->eax & 0xFFFF0000U) | END_AFTER_DIVIDE;
-        *next_out = dos_int21(guest, regs);
+        *next_out =
+            dos_process_end(&own->processes, guest, &dos, &own->memory, regs, 0, DOS_END_NORMAL);
+        return true;
+    case 0x20:
+        *next_out =
+            dos_process_end(&own->processes, guest, &dos, &own->memory, regs, 0, DOS_END_NORMAL);
         return true;
     case 0x21:
+        if (dos_process_call(&own->processes, guest, &dos, &own->memory, regs, next_out)) {
+            dos_note_failure(&dos, regs);
+            return true;
+        }
         if (dos_character_call(own, guest, regs)) {
             answered = true;
             break;
@@ -981,6 +989,7 @@ void mainCRTStartup(void)
         ExitProcess(EXIT_NO_MEGABYTE);
     }
     dos_start(&vm, &dos, &host_os, &host, loaded.psp);
+    dos_process_start(&host.processes, loaded.psp);
     chars_start(&host.chars);
     long_names_start(&host.long_names, &long_os, 0);
     if (!bios_start(&vm) ||

@@ -26,14 +26,23 @@
 #define PSP_HANDLES 0x34U
 #define PSP_HANDLE_COUNT 0x32U
 #define STDERR_HANDLE 2U
+/* An open mode's bit for a file a child does not get. */
+#define OPEN_PRIVATE 0x80U
 
-/* The program's handle table: where its PSP says, and how many. */
+/* A program's handle table: where its PSP says, and how many. */
+static bool table_of(Vm *vm, uint16_t psp, uint16_t *segment_out, uint16_t *offset_out,
+                     uint16_t *count_out)
+{
+    return cpu_read16(vm, psp, PSP_HANDLES, offset_out) &&
+           cpu_read16(vm, psp, PSP_HANDLES + 2U, segment_out) &&
+           cpu_read16(vm, psp, PSP_HANDLE_COUNT, count_out);
+}
+
+/* The current program's. */
 static bool handle_table(Vm *vm, const Dos *dos, uint16_t *segment_out, uint16_t *offset_out,
                          uint16_t *count_out)
 {
-    return cpu_read16(vm, dos->psp, PSP_HANDLES, offset_out) &&
-           cpu_read16(vm, dos->psp, PSP_HANDLES + 2U, segment_out) &&
-           cpu_read16(vm, dos->psp, PSP_HANDLE_COUNT, count_out);
+    return table_of(vm, dos->psp, segment_out, offset_out, count_out);
 }
 
 /* The file table entry @p handle names, or FREE_HANDLE. */
@@ -136,6 +145,7 @@ bool dos_open_path(Vm *vm, Dos *dos, const char *path, uint8_t how, uint8_t mode
     dos->files[entry].references = 1;
     dos->files[entry].access = access;
     dos->files[entry].written = false;
+    dos->files[entry].not_inherited = (mode & OPEN_PRIVATE) != 0;
     *handle_out = handle;
 
     return true;
@@ -148,9 +158,11 @@ static cpu_next_t open_file(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t kind)
     uint16_t handle = 0;
     uint16_t error = DOS_ERROR_FILE_NOT_FOUND;
 
+    uint8_t mode = kind == DosOpenExisting ? (uint8_t) (regs->eax & 0xFFU) : 0U;
+
     if (!dos_path_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, path) ||
-        !dos_open_path(vm, dos, path, kind, (uint8_t) (regs->eax & 0xFFU),
-                       (uint16_t) (regs->ecx & DOS_OFFSET_MASK), &handle, &error)) {
+        !dos_open_path(vm, dos, path, kind, mode, (uint16_t) (regs->ecx & DOS_OFFSET_MASK), &handle,
+                       &error)) {
         return dos_fail(regs, error);
     }
     dos_set_word(&regs->eax, handle);
@@ -493,5 +505,54 @@ void dos_files_start(Dos *dos)
         dos->files[entry].file = 0;
         dos->files[entry].references = entry < DOS_FILE_FIRST ? 1U : 0U;
         dos->files[entry].access = DOS_ACCESS_READ_WRITE;
+        dos->files[entry].not_inherited = false;
+    }
+}
+
+void dos_files_inherit(Vm *vm, Dos *dos, uint16_t parent, uint8_t handles_out[DOS_HANDLES])
+{
+    uint16_t segment = 0;
+    uint16_t offset = 0;
+    uint16_t count = 0;
+
+    for (uint32_t handle = 0; handle < DOS_HANDLES; handle++) {
+        handles_out[handle] = FREE_HANDLE;
+    }
+    if (!table_of(vm, parent, &segment, &offset, &count)) {
+        return;
+    }
+    for (uint16_t handle = 0; handle < count && handle < DOS_HANDLES; handle++) {
+        uint8_t entry = FREE_HANDLE;
+
+        if (!cpu_read(vm, segment, offset + handle, &entry, 1) || entry >= DOS_FILES ||
+            dos->files[entry].references == 0 || dos->files[entry].not_inherited) {
+            continue;
+        }
+        handles_out[handle] = entry;
+        if (entry >= DOS_FILE_FIRST) {
+            dos->files[entry].references++;
+        }
+    }
+}
+
+void dos_files_close_all(Vm *vm, Dos *dos, uint16_t psp)
+{
+    uint16_t segment = 0;
+    uint16_t offset = 0;
+    uint16_t count = 0;
+    uint8_t none = FREE_HANDLE;
+
+    if (!table_of(vm, psp, &segment, &offset, &count)) {
+        return;
+    }
+    for (uint16_t handle = 0; handle < count; handle++) {
+        uint8_t entry = FREE_HANDLE;
+
+        if (!cpu_read(vm, segment, offset + handle, &entry, 1) || entry >= DOS_FILES ||
+            dos->files[entry].references == 0) {
+            continue;
+        }
+        (void) cpu_write(vm, segment, offset + handle, &none, 1);
+        release(dos, entry);
     }
 }

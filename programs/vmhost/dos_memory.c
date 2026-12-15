@@ -286,6 +286,60 @@ static void strategy_call(DosMemory *memory, GuestRegs *regs)
     }
 }
 
+bool dos_memory_allocate(Vm *vm, const DosMemory *memory, uint16_t owner, uint16_t paragraphs,
+                         uint16_t *block_out, uint16_t *largest_out, uint16_t *error_out)
+{
+    *largest_out = 0;
+
+    return allocate(vm, memory, owner, paragraphs, block_out, largest_out, error_out);
+}
+
+bool dos_memory_resize(Vm *vm, uint16_t block, uint16_t paragraphs, uint16_t *largest_out,
+                       uint16_t *error_out)
+{
+    return resize(vm, block, paragraphs, largest_out, error_out);
+}
+
+bool dos_memory_release(Vm *vm, uint16_t block)
+{
+    uint16_t error = 0;
+
+    return release(vm, block, &error);
+}
+
+bool dos_memory_own(Vm *vm, uint16_t block, uint16_t owner)
+{
+    Arena arena;
+
+    if (!read_arena(vm, (uint16_t) (block - 1U), &arena)) {
+        return false;
+    }
+    arena.owner = owner;
+
+    return write_arena(vm, (uint16_t) (block - 1U), &arena);
+}
+
+void dos_memory_release_owned(Vm *vm, const DosMemory *memory, uint16_t owner)
+{
+    uint16_t segment = memory->first;
+
+    /* A chain is at most a header a paragraph: no walk goes further, a broken chain included. */
+    for (uint32_t walked = 0; walked <= SEGMENT_MAX; walked++) {
+        Arena arena;
+
+        if (!read_arena(vm, segment, &arena)) {
+            return;
+        }
+        if (arena.owner == owner) {
+            arena.owner = ARENA_FREE;
+            (void) write_arena(vm, segment, &arena);
+        }
+        if (arena.kind == ARENA_LAST || !next_of(segment, &arena, &segment)) {
+            return;
+        }
+    }
+}
+
 bool dos_memory_start(Vm *vm, DosMemory *memory, uint16_t first)
 {
     memory->first = first;
