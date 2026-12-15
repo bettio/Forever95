@@ -110,8 +110,10 @@ def main():
     gen = load(tools, "icon_gen")
     failures = []
 
-    large = gen.icon_from_art(os.path.join(art, "icons", "application.txt"), 32)
-    small = gen.icon_from_art(os.path.join(art, "icons", "application16.txt"), 16)
+    # The window logo's pictures, which are drawn in the 16 standard colours, as USER.EXE's
+    # icons are; the application's are in colours of their own (ADR-299).
+    large = gen.icon_from_art(os.path.join(art, "icons", "winlogo.txt"), 32)
+    small = gen.icon_from_art(os.path.join(art, "icons", "winlogo16.txt"), 16)
     arrow = gen.cursor_from_art(os.path.join(art, "cursors", "arrow.txt"))
     large_dib, small_dib, arrow_dib = dib_of(gen, large), dib_of(gen, small), dib_of(gen, arrow)
     # 8 by 2 at 4 bits: a run of three 1s, one of two 2s, then three as they are, 3 4 5,

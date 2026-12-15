@@ -64,8 +64,8 @@ set(FOREVER95_SCENE_COMBO_SHA256 "43e1aed9aa79c18e1054b1bf926d313ee9e7e4dce4a8a4
 set(FOREVER95_SCENE_OWNER_DRAW_SHA256 "57c0f53471ee9e47edb2e3c37ce8b769e0e305c687297a87d5f3cd2b6113082c")
 set(FOREVER95_SCENE_TOOL_WINDOW_SHA256 "ab425168e05feaafae80cd23bc31ea6edb6f07f15931fb3404ea802336f31597")
 # ShellAboutA's box over its owner, looked at as a PNG before it was pinned.
-set(FOREVER95_SCENE_ABOUT_BOX_SHA256 "5119d65e75fc2b3fd28aecd9f17cec30fa6d640e8a1998000f593f49aa539a64")
-set(FOREVER95_SCENE_BROWSE_BOX_SHA256 "676a99386577e9e24a5dda84941e9082f75fb84b6bfbaba6c5dc9dd1b52b0776")
+set(FOREVER95_SCENE_ABOUT_BOX_SHA256 "b33112116aa5387b4d3b496c43e86589cf3868edac9ed49059d3f3deaaf7cf9b")
+set(FOREVER95_SCENE_BROWSE_BOX_SHA256 "03e870e48da8f0c4df50cb79227f47db2440e14b972dbb333d1246d9a4ba7520")
 # A window sized by the size box between its child's bars, looked at as a PNG
 # before it was pinned.
 set(FOREVER95_SCENE_GRIP_SHA256 "b4e2f3e1797cc639673afeba61e11797478366efe234545610692c5f4f0c900a")
@@ -10981,7 +10981,7 @@ if(FOREVER95_GUI)
             "|y=14|x=0|r0=byTTTTTTTTTTTWWTTTTTTTTT|r1=TTTTTTTTTTTTTTTTTTTWTTTT|r2=TTTTTTTTTTTTTTTTTTT0by"
             "|y=14|x=0|r0=byTTTTTTTTTTTTWWWTTTTTTT|r1=TTTTTTTTTTTTTTTTTTTWTTTT|r2=TTTTTTTTTTTTTTTTTTT0by"
             "|c=icon|k=in|bg=46|wh=143|wp=956|ot=583|"
-            "|c=icon|k=in|bg=109|wh=82|wp=1116|ot=421|")
+            "|c=icon|k=in|bg=0|wh=0|wp=872|ot=856|")
     endif()
     forever95_add_w95t_test(Q100WLAB
         "0abbca187f6e1071ef1e753a417200e3172bad0e989ca387b113856b09fd4f81"
@@ -11090,7 +11090,8 @@ if(FOREVER95_GUI)
         "marker=0x00B14A80" "marker=0x00B14B80")
     if(NOT FOREVER95_WIN95_ASSETS)
         list(APPEND q37icon_replace
-            "ccrc=0x67F5EC4D" "ccrc=0xE82A43C3"
+            "mcrc=0xCFA3A0C1|color=32,32|cbpp=32|ccrc=0x67F5EC4D"
+            "mcrc=0xCFB3AC10|color=32,32|cbpp=32|ccrc=0x789CC9CA"
             "mcrc=0x68DC897A|color=32,32|cbpp=32|ccrc=0x73A1C601"
             "mcrc=0xDB1006F4|color=32,32|cbpp=32|ccrc=0xD8534E8E"
             "mcrc=0xA08D1B95|color=32,32|cbpp=32|ccrc=0xB092C627"

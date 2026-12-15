@@ -1,16 +1,26 @@
-...kkkkkkkk.....
-...kwwwwwwkk....
-...kwwwwwwkwk...
-...kwwwwwwkkkk..
-...kwkkkkwwwwk..
-...kwwwwwwwwwk..
-...kwkkkkkkkwk..
-...kwwwwwwwwwk..
-...kwkkkkkkkwk..
-...kwwwwwwwwwk..
-...kwkkkkkkkwk..
-...kwwwwwwwwwk..
-...kwkkkkkwwwk..
-...kwwwwwwwwwk..
-...kkkkkkkkkkk..
+a #000000
+b #5F656E
+c #B2B8C2
+d #E6E9EE
+e #EBEDF1
+f #F0F2F5
+g #F5F6F8
+h #FAFBFC
+i #FFFFFF
+
+................
+...bbbbbbb......
+..biiiiiica.....
+..biiiiiicia....
+..bhhhhhhceia...
+..bhhhhhhcccca..
+..bgggggggggga..
+..bgggggggggga..
+..bffffffffffa..
+..bffffffffffa..
+..beeeeeeeeeea..
+..beeeeeeeeeea..
+..bdddddddddda..
+..bdddddddddda..
+...aaaaaaaaaa...
 ................

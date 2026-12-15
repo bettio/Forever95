@@ -1,16 +1,32 @@
+a #000000
+b #5E4C1E
+c #C6A246
+d #DCBA5C
+e #E2C062
+f #ECCF7A
+g #EFD689
+h #F2D884
+i #F3DD97
+j #F6E4A6
+k #FBE9A4
+l #FAEBB4
+m #FDF2C3
+n #FFF5CA
+o #FFFEF2
+
 ................
-................
-.kkkkk..........
-kwyyyyk.........
-kyyyyyykkkkkkkk.
-kwwwwwwwwwwwwwYk
-kwyyyyyyyyyyyyYk
-kwyyyyyyyyyyyyYk
-kwyyyyyyyyyyyyYk
-kwyyyyyyyyyyyyYk
-kwyyyyyyyyyyyyYk
-kwyyyyyyyyyyyyYk
-kwyyyyyyyyyyyyYk
-kYYYYYYYYYYYYYYk
-kkkkkkkkkkkkkkkk
+.bbbbbb.........
+bekkkkha........
+bkdddddhabbbbbb.
+bkddddddhhhhhhha
+bcccccccccccccca
+boooooooooooooea
+bnmmmmmmmmmmmmea
+bnllllllllllllea
+bnjjjjjjjjjjjjea
+bniiiiiiiiiiiiea
+bnggggggggggggea
+bnffffffffffffea
+bcccccccccccccca
+.aaaaaaaaaaaaaa.
 ................

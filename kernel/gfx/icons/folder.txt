@@ -1,32 +1,58 @@
+a #000000
+b #5E4C1E
+c #C6A246
+d #DCBA5C
+e #DFBD5F
+f #E2C062
+g #EBCE76
+h #ECD07C
+i #EED382
+j #EFD687
+k #F2D884
+l #F0D88D
+m #F2DB93
+n #F3DE99
+o #F4E09E
+p #F6E3A4
+q #F7E6AA
+r #FBE9A4
+s #F9E9B0
+t #FAECB6
+u #FCEEBC
+v #FDF1C1
+w #FEF4C7
+x #FFF5CA
+y #FFFEF2
+
 ................................
 ................................
 ................................
 ................................
-..kkkkkkkkkk....................
-..kkkkkkkkkk....................
-kkwwyyyyyyyykk..................
-kkwwyyyyyyyykk..................
-kkyyyyyyyyyyyykkkkkkkkkkkkkkkk..
-kkyyyyyyyyyyyykkkkkkkkkkkkkkkk..
-kkwwwwwwwwwwwwwwwwwwwwwwwwwwYYkk
-kkwwwwwwwwwwwwwwwwwwwwwwwwwwYYkk
-kkwwyyyyyyyyyyyyyyyyyyyyyyyyYYkk
-kkwwyyyyyyyyyyyyyyyyyyyyyyyyYYkk
-kkwwyyyyyyyyyyyyyyyyyyyyyyyyYYkk
-kkwwyyyyyyyyyyyyyyyyyyyyyyyyYYkk
-kkwwyyyyyyyyyyyyyyyyyyyyyyyyYYkk
-kkwwyyyyyyyyyyyyyyyyyyyyyyyyYYkk
-kkwwyyyyyyyyyyyyyyyyyyyyyyyyYYkk
-kkwwyyyyyyyyyyyyyyyyyyyyyyyyYYkk
-kkwwyyyyyyyyyyyyyyyyyyyyyyyyYYkk
-kkwwyyyyyyyyyyyyyyyyyyyyyyyyYYkk
-kkwwyyyyyyyyyyyyyyyyyyyyyyyyYYkk
-kkwwyyyyyyyyyyyyyyyyyyyyyyyyYYkk
-kkwwyyyyyyyyyyyyyyyyyyyyyyyyYYkk
-kkwwyyyyyyyyyyyyyyyyyyyyyyyyYYkk
-kkYYYYYYYYYYYYYYYYYYYYYYYYYYYYkk
-kkYYYYYYYYYYYYYYYYYYYYYYYYYYYYkk
-kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
-kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+.bbbbbbbbbbb....................
+bfrrrrrrrrrka...................
+brffffffffffka..................
+breeeeeeeeeeekabbbbbbbbbbbbbbb..
+brddddddddddddkkkkkkkkkkkkkkkka.
+brdddddddddddddddddddddddddddda.
+bccccccccccccccccccccccccccccca.
+byyyyyyyyyyyyyyyyyyyyyyyyyyyyfa.
+bxwwwwwwwwwwwwwwwwwwwwwwwwwwwfa.
+bxvvvvvvvvvvvvvvvvvvvvvvvvvvvfa.
+bxuuuuuuuuuuuuuuuuuuuuuuuuuuufa.
+bxtttttttttttttttttttttttttttfa.
+bxsssssssssssssssssssssssssssfa.
+bxqqqqqqqqqqqqqqqqqqqqqqqqqqqfa.
+bxpppppppppppppppppppppppppppfa.
+bxooooooooooooooooooooooooooofa.
+bxnnnnnnnnnnnnnnnnnnnnnnnnnnnfa.
+bxmmmmmmmmmmmmmmmmmmmmmmmmmmmfa.
+bxlllllllllllllllllllllllllllfa.
+bxjjjjjjjjjjjjjjjjjjjjjjjjjjjfa.
+bxiiiiiiiiiiiiiiiiiiiiiiiiiiifa.
+bxhhhhhhhhhhhhhhhhhhhhhhhhhhhfa.
+bxgggggggggggggggggggggggggggfa.
+bccccccccccccccccccccccccccccca.
+.aaaaaaaaaaaaaaaaaaaaaaaaaaaaa..
+................................
 ................................
 ................................
