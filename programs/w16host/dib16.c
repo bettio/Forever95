@@ -139,6 +139,51 @@ cpu_next_t g16_CreateDIBitmap(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* @p rows of its bits' bytes: rows of DWORDs, or a compressed image's own size. */
+static uint32_t scans_size(const uint8_t *header, uint32_t rows)
+{
+    bool core = get32(header) == CORE_HEADER_BYTES;
+    uint32_t width = core ? get16(header + 4) : get32(header + 4);
+    uint32_t bits = core ? get16(header + 10) : get16(header + 14);
+
+    if (!core && (get32(header + 16) == BI_RLE8_16 || get32(header + 16) == BI_RLE4_16)) {
+        return get32(header + 20);
+    }
+
+    return (width * bits + 31U) / 32U * 4U * rows;
+}
+
+/*
+ * SetDIBitsToDevice(hdc, XDest, YDest, cx, cy, XSrc, YSrc, uStartScan,
+ * cScanLines, lpvBits, lpbmi, fuColorUse): cScanLines rows of bits from
+ * uStartScan; the rows set, 0 for a bad header or bits.
+ */
+cpu_next_t g16_SetDIBitsToDevice(W16Host *host, GuestRegs *regs)
+{
+    uint32_t info_far = w16_arg32(host, regs, 2);
+    UINT usage = w16_arg16(host, regs, 0);
+    UINT scans = w16_arg16(host, regs, 10);
+    const uint8_t *header = header_at(host, info_far);
+    const uint8_t *info =
+        header != NULL ? flat_at(host, info_far, info_size(header, usage), false) : NULL;
+    const uint8_t *bits =
+        info != NULL ? flat_at(host, w16_arg32(host, regs, 6), scans_size(info, scans), false)
+                     : NULL;
+
+    if (bits == NULL) {
+        w16_set_ax(regs, 0);
+        return CpuGoOn;
+    }
+    w16_set_ax(regs, (uint16_t) SetDIBitsToDevice(
+                         w16_hdc_arg(host, regs, 26), (int16_t) w16_arg16(host, regs, 24),
+                         (int16_t) w16_arg16(host, regs, 22), w16_arg16(host, regs, 20),
+                         w16_arg16(host, regs, 18), (int16_t) w16_arg16(host, regs, 16),
+                         (int16_t) w16_arg16(host, regs, 14), w16_arg16(host, regs, 12), scans,
+                         bits, (const BITMAPINFO *) info, usage));
+
+    return CpuGoOn;
+}
+
 /*
  * LoadBitmap(hInstance, lpBitmapName): a module's bitmap resource, a DIB
  * with no file header, made as the screen's; with no instance an OBM_

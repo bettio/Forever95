@@ -72,6 +72,7 @@
     X(363, GETPALETTEENTRIES, W16Pascal, 10, g16_GetPaletteEntries)                                \
     X(375, GETSYSTEMPALETTEENTRIES, W16Pascal, 10, g16_GetSystemPaletteEntries)                    \
     X(442, CREATEDIBITMAP, W16Pascal, 20, g16_CreateDIBitmap)                                      \
+    X(443, SETDIBITSTODEVICE, W16Pascal, 28, g16_SetDIBitsToDevice)                                \
     X(471, GETTEXTEXTENTPOINT, W16Pascal, 12, g16_GetTextExtentPoint)
 
 #endif /* _W16HOST_G16_REGISTRY_H_ */

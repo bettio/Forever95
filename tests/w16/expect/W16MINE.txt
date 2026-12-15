@@ -1,0 +1,4 @@
+=W16MINE:time|current_is_tick=1
+=W16MINE:accel|loaded=1|translated=1|command=510|char_translated=1|char_command=511
+=W16MINE:accel_other|other_translated=0|other_command=0|none_missing=1
+=W16MINE:dib|rows=2|top_left=00FFFFFF|top_right=000000FF|bottom_left=000000FF|bottom_second=0000FF00

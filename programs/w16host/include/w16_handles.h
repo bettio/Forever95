@@ -30,6 +30,7 @@ typedef enum
     W16HandleDc,
     W16HandleMenu,
     W16HandleIcon,
+    W16HandleAccel,
     W16HandleKinds
 } w16_handle_t;
 

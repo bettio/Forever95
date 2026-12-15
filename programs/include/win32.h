@@ -32,6 +32,7 @@ typedef HANDLE HCURSOR;
 typedef HANDLE HBRUSH;
 typedef HANDLE HGDIOBJ;
 typedef HANDLE HMENU;
+typedef HANDLE HACCEL;
 typedef unsigned int WPARAM;
 typedef long LPARAM;
 typedef long LRESULT;
@@ -324,6 +325,13 @@ typedef struct
 
 typedef struct
 {
+    BYTE fVirt;
+    WORD key;
+    WORD cmd;
+} ACCEL;
+
+typedef struct
+{
     HDC hdc;
     BOOL fErase;
     RECT rcPaint;
@@ -443,6 +451,9 @@ __declspec(dllimport) BOOL WINAPI SetWindowTextA(HWND hWnd, const char *lpString
 __declspec(dllimport) BOOL WINAPI GetMessageA(MSG *lpMsg, HWND hWnd, UINT wMsgFilterMin,
                                               UINT wMsgFilterMax);
 __declspec(dllimport) BOOL WINAPI TranslateMessage(const MSG *lpMsg);
+__declspec(dllimport) HACCEL WINAPI CreateAcceleratorTableA(const ACCEL *lpaccl, int cEntries);
+__declspec(dllimport) int WINAPI TranslateAcceleratorA(HWND hWnd, HACCEL hAccTable,
+                                                       const MSG *lpMsg);
 __declspec(dllimport) LRESULT WINAPI DispatchMessageA(const MSG *lpMsg);
 __declspec(dllimport) LRESULT WINAPI DefWindowProcA(HWND hWnd, UINT Msg, WPARAM wParam,
                                                     LPARAM lParam);

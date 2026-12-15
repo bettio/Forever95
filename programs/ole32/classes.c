@@ -248,13 +248,6 @@ HINSTANCE WINAPI CoLoadLibrary(OLECHAR *lpszLibName, BOOL bAutoFree)
     return LoadLibraryA(name);
 }
 
-typedef struct
-{
-    BYTE fVirt;
-    WORD key;
-    WORD cmd;
-} ACCEL;
-
 #define FVIRTKEY 0x01U
 #define FSHIFT 0x04U
 #define FCONTROL 0x08U

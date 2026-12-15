@@ -152,6 +152,12 @@ cpu_next_t u16_GetTickCount(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* GetCurrentTime(): GetTickCount by its older name, which Windows 95's USER still exports. */
+cpu_next_t u16_GetCurrentTime(W16Host *host, GuestRegs *regs)
+{
+    return u16_GetTickCount(host, regs);
+}
+
 /* RegisterWindowMessage(lpString): the system's one table of them, its case ignored (W2). */
 cpu_next_t u16_RegisterWindowMessage(W16Host *host, GuestRegs *regs)
 {

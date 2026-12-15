@@ -17,6 +17,12 @@
 #include "dos_calls.h"
 
 #define RT_MENU16 4U
+#define RT_ACCELERATOR16 9U
+/* An NE accelerator table's entry: its flags (the last one's with 80h), key and command. */
+#define ACCEL16_BYTES 5U
+#define ACCEL16_LAST 0x80U
+/* At most as many entries as a table of USER32's keeps. */
+#define ACCELS 128U
 /* The largest Win32 template made: a 16-bit one twice its size, nearly (PROVISIONAL). */
 #define MENU_TEMPLATE_MAX 8192U
 
@@ -143,6 +149,56 @@ cpu_next_t u16_GetMenuString(W16Host *host, GuestRegs *regs)
     w16_set_ax(regs,
                (uint16_t) GetMenuStringA(menu_arg(host, regs, 10), w16_arg16(host, regs, 8), out,
                                          out != NULL ? size : 0, w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/*
+ * LoadAccelerators(hInstance, lpTableName): the module's table, its 5-byte
+ * entries made USER32's ACCELs, in one table of the process's; 0 when the
+ * module has none. PROVISIONAL: each call makes a table, where Windows 95
+ * hands back the resource it loaded the first time.
+ */
+cpu_next_t u16_LoadAccelerators(W16Host *host, GuestRegs *regs)
+{
+    uint32_t length = 0;
+    const uint8_t *bytes = w16_resource_bytes(host, w16_arg16(host, regs, 4), RT_ACCELERATOR16,
+                                              w16_arg32(host, regs, 0), &length, NULL);
+    ACCEL entries[ACCELS];
+    uint32_t count = 0;
+    HACCEL table = 0;
+
+    for (uint32_t at = 0; bytes != NULL && at + ACCEL16_BYTES <= length && count < ACCELS;
+         at += ACCEL16_BYTES) {
+        entries[count].fVirt = (BYTE) (bytes[at] & ~ACCEL16_LAST);
+        entries[count].key = (WORD) (bytes[at + 1] | bytes[at + 2] << 8);
+        entries[count].cmd = (WORD) (bytes[at + 3] | bytes[at + 4] << 8);
+        count++;
+        if ((bytes[at] & ACCEL16_LAST) != 0) {
+            break;
+        }
+    }
+    if (count != 0) {
+        table = CreateAcceleratorTableA(entries, (int) count);
+    }
+    w16_set_ax(regs,
+               table != 0 ? w16_object16(host, W16HandleAccel, (uint32_t) (uintptr_t) table) : 0U);
+
+    return CpuGoOn;
+}
+
+/* TranslateAccelerator(hWnd, hAccTable, lpMsg): USER32's, over the table LoadAccelerators made. */
+cpu_next_t u16_TranslateAccelerator(W16Host *host, GuestRegs *regs)
+{
+    MSG msg;
+    HWND window = (HWND) (uintptr_t) w16_window32(host, w16_arg16(host, regs, 6));
+    HACCEL table =
+        (HACCEL) (uintptr_t) w16_object32(host, W16HandleAccel, w16_arg16(host, regs, 4));
+
+    w16_set_ax(regs, w16_read_msg(host, w16_arg32(host, regs, 0), &msg) &&
+                             TranslateAcceleratorA(window, table, &msg) != 0
+                         ? 1U
+                         : 0U);
 
     return CpuGoOn;
 }

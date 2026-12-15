@@ -21488,6 +21488,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 IMPORTS OPENSOUND SOUND CLOSESOUND SOUND SETVOICEQUEUESIZE SOUND SETVOICEACCENT SOUND
                         SETVOICENOTE SOUND COUNTVOICENOTES SOUND STARTSOUND SOUND STOPSOUND SOUND
                 OUT_VARIABLE w16_sound_program)
+            forever95_build_ne_fixture(NAME W16MINE SOURCES mine.c mine.rc OUT_VARIABLE w16_mine_program)
             forever95_build_ne_fixture(NAME W16EXEC SOURCES exec.c OUT_VARIABLE w16_exec_program)
             forever95_build_ne_fixture(NAME W16CHILD SOURCES child.c OUT_VARIABLE w16_child_program)
             forever95_build_ne_fixture(NAME W16NEST SOURCES nest.c OUT_VARIABLE w16_nest_program)
@@ -22103,6 +22104,27 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "APP: entered"
                     "RUN: exited"
                     "APP_EXIT: 9"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # What WinMine asks of USER and GDI past the rest: GetCurrentTime, its
+            # accelerators made USER32's (CreateAcceleratorTableA) and translated
+            # into WM_COMMAND, and SetDIBitsToDevice's rows read back.
+            forever95_add_runtime_test(
+                NAME run.w16_mine
+                APP "${w16_mine_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16MINE.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 15"
                     "RUN: done"
                 REJECT
                     "DLL_STUB:"

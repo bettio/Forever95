@@ -15,6 +15,7 @@
     X(10, SETTIMER, W16Pascal, 10, u16_SetTimer)                                                   \
     X(12, KILLTIMER, W16Pascal, 4, u16_KillTimer)                                                  \
     X(13, GETTICKCOUNT, W16Pascal, 0, u16_GetTickCount)                                            \
+    X(15, GETCURRENTTIME, W16Pascal, 0, u16_GetCurrentTime)                                        \
     X(17, GETCURSORPOS, W16Pascal, 4, u16_GetCursorPos)                                            \
     X(18, SETCAPTURE, W16Pascal, 2, u16_SetCapture)                                                \
     X(19, RELEASECAPTURE, W16Pascal, 0, u16_ReleaseCapture)                                        \
@@ -131,6 +132,8 @@
     X(174, LOADICON, W16Pascal, 6, u16_LoadIcon)                                                   \
     X(175, LOADBITMAP, W16Pascal, 6, u16_LoadBitmap)                                               \
     X(176, LOADSTRING, W16Pascal, 10, u16_LoadString)                                              \
+    X(177, LOADACCELERATORS, W16Pascal, 6, u16_LoadAccelerators)                                   \
+    X(178, TRANSLATEACCELERATOR, W16Pascal, 8, u16_TranslateAccelerator)                           \
     X(179, GETSYSTEMMETRICS, W16Pascal, 2, u16_GetSystemMetrics)                                   \
     X(180, GETSYSCOLOR, W16Pascal, 2, u16_GetSysColor)                                             \
     X(190, GETUPDATERECT, W16Pascal, 8, u16_GetUpdateRect)                                         \
