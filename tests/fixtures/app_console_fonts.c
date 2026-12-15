@@ -14,10 +14,11 @@
  * with their data; each choice makes the window the size of 80 by 25 of its
  * cells and moves it only as far as the work area asks, a size past the
  * largest window cut to it; a selection set without the pointer or keys
- * changes nothing; Auto chosen keeps the window; the keys are the console's
- * again once the list is up; and a window of a chosen cell is never larger
- * than its text, maximized too, though it can be made smaller. It reports
- * what it found in its exit status (ADR-029).
+ * changes nothing; Auto chosen keeps the window, and from then on the
+ * window's size takes the cell; the keys are the console's again once the
+ * list is up; and a window of a chosen cell is never larger than its text,
+ * maximized too, though it can be made smaller. It reports what it found in
+ * its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -164,10 +165,10 @@ static const struct
 /*
  * The window after each item is chosen in turn, from 22,22 (D2's FP00 to
  * FP14, w3.LOG). Auto, chosen first, keeps the window the start gave it:
- * 6 x 12's, where Windows 95's start under a taskbar is 6 x 8's.
+ * 6 x 8's, under the taskbar.
  */
 static const RECT chosen[ITEM_COUNT] = {
-    {22, 22, 514, 381},  {22, 22, 354, 231},  {22, 22, 434, 381},  {22, 22, 514, 281},
+    {22, 22, 514, 281},  {22, 22, 354, 231},  {22, 22, 434, 381},  {22, 22, 514, 281},
     {22, 22, 514, 381},  {22, 22, 594, 381},  {22, 22, 594, 431},  {22, 22, 594, 456},
     {-6, 22, 646, 281},  {-6, 22, 646, 381},  {-6, -1, 646, 458},  {-6, -6, 646, 458},
     {-6, -6, 646, 458},  {-6, -6, 646, 458},  {-6, -6, 646, 458},
@@ -269,6 +270,45 @@ static int set_is_inert(void *window, void *list, const RECT *kept)
 
     return set == ITEM_6X8 && ok &&
            rect_is(window, kept->left, kept->top, kept->right, kept->bottom);
+}
+
+/*
+ * Under Auto the window's size takes the cell, as D2 saw from where the
+ * choices leave the window (FM, FR and FS1 to FS3, w3.LOG): 12 x 22's
+ * window, cut to the largest, is maximized as any window is; restored, it
+ * is in the last cell whose text it holds, 8 x 16; asked 400 by 200, which
+ * holds no cell's text, it takes 4 x 6 and is a scroll bar wider than that
+ * text; asked 600 by 400 it takes 7 x 12, and asked 492 by 259, 6 x 8. Each
+ * time it is then that cell's own window.
+ */
+static int auto_follows(void *window)
+{
+    static const RECT maximized = {-4, -4, 644, 456};
+    static const RECT restored = {-6, -6, 646, 453};
+    static const struct
+    {
+        int width;
+        int height;
+        RECT becomes;
+    } asked[] = {
+        {400, 200, {-6, -6, 342, 194}},
+        {600, 400, {-6, -6, 566, 353}},
+        {492, 259, {-6, -6, 486, 253}},
+    };
+    unsigned int index;
+    int ok;
+
+    CALL(PostMessageA(window, WM_SYSCOMMAND, SC_MAXIMIZE, 0));
+    ok = console_pick_comes_to(window, &maximized);
+    CALL(PostMessageA(window, WM_SYSCOMMAND, SC_RESTORE, 0));
+    ok = ok && console_pick_comes_to(window, &restored);
+    for (index = 0; index < sizeof(asked) / sizeof(asked[0]); index++) {
+        CALL(SetWindowPos(window, 0, 0, 0, asked[index].width, asked[index].height,
+                          SWP_NOMOVE | SWP_NOZORDER));
+        ok = ok && console_pick_comes_to(window, &asked[index].becomes);
+    }
+
+    return ok;
 }
 
 /* A key typed now is the console's: its record comes within two seconds. */
@@ -374,6 +414,30 @@ static int sizes_right(void *window, void *list)
     return console_pick_comes_to(window, &own);
 }
 
+/*
+ * A window of a chosen cell, 6 x 12's as the sizing left it, that another
+ * program makes larger than its text comes back to the text's size. And
+ * Auto chosen in one made smaller leaves it as it is, cell and size (D2's
+ * FX0): only the next sizing takes a cell.
+ */
+static int chosen_stays(void *window, void *list)
+{
+    static const RECT own = {-6, -6, 486, 353};
+    static const RECT smaller = {-6, -6, 394, 194};
+    int ok;
+
+    CALL(SetWindowPos(window, 0, 0, 0, 600, 400, SWP_NOMOVE | SWP_NOZORDER));
+    ok = console_pick_comes_to(window, &own);
+    CALL(SetWindowPos(window, 0, 0, 0, 400, 200, SWP_NOMOVE | SWP_NOZORDER));
+    ok = ok && console_pick_comes_to(window, &smaller);
+    ok = ok && console_pick_item(window, list, ITEM_AUTO);
+    /* The window has the choice once it has answered a later question. */
+    CALL(SendMessageA(list, CB_GETCURSEL, 0, 0));
+    CALL(Sleep(10 * CONSOLE_PICK_TRY_MS));
+
+    return ok && rect_is(window, smaller.left, smaller.top, smaller.right, smaller.bottom);
+}
+
 void mainCRTStartup(void)
 {
     RECT work = {0, 0, WORK_WIDTH, WORK_HEIGHT};
@@ -425,11 +489,17 @@ void mainCRTStartup(void)
             console_pick_comes_to(window, &chosen[ITEM_COUNT - 1])) {
             checks |= APP_FONTS_AUTO_KEEPS;
         }
+        if (auto_follows(window)) {
+            checks |= APP_FONTS_AUTO_FOLLOWS;
+        }
         if (keys_are_consoles()) {
             checks |= APP_FONTS_KEYS_BACK;
         }
         if (sizes_right(window, list)) {
             checks |= APP_FONTS_LIMITS;
+            if (chosen_stays(window, list)) {
+                checks |= APP_FONTS_CHOSEN_STAYS;
+            }
         }
     }
     if (stack_balanced) {

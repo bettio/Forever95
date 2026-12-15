@@ -16,8 +16,11 @@
  * The window is the size of its text, 80 by 25 cells of the font list's
  * choosing, with its edge, its toolbar and its frame (D2: for a text W by H
  * the window is W + 12 by H + 59, or H + 31 without the toolbar). It can be
- * made smaller, and then shows its text's top left; never larger, a
- * maximized one staying its own size.
+ * made smaller, and then shows its text's top left; never larger.
+ *
+ * While the list's choice is Auto, as it is from the start, the window's
+ * size takes the cell instead: the last of the list whose text the size
+ * holds (D2).
  */
 
 #include "view.h"
@@ -27,6 +30,9 @@
 
 /* A size no window reaches, for a limit that could not be read. */
 #define NO_LIMIT 0x7FFF
+
+/* Whether the window's start gave it its cell: until then its sizes are the window system's. */
+static BOOL started;
 
 int view_edge_top(void)
 {
@@ -95,23 +101,28 @@ static void frame_now(FontListFrame *frame)
 }
 
 /*
- * A text larger than the largest window is cut, and the window is sized as
+ * A text larger than the room it has is cut, and the window is sized as
  * Windows 95's is with its scroll bars (font_list.c). The bars are not drawn
  * yet: the text's right and bottom do not show, and where a bar would be the
  * window's face does.
  */
-SIZE view_window_size(void)
+static SIZE window_in(FontListSize room)
 {
     FontListFrame frame;
     FontListSize window;
     SIZE size;
 
     frame_now(&frame);
-    window = font_list_window(font_list_cell(fonts_drawn()), &frame, largest());
+    window = font_list_window(font_list_cell(fonts_drawn()), &frame, room);
     size.cx = window.width;
     size.cy = window.height;
 
     return size;
+}
+
+SIZE view_window_size(void)
+{
+    return window_in(largest());
 }
 
 /*
@@ -142,6 +153,73 @@ void view_fit(HWND window)
 }
 
 /*
+ * A window starts under Auto, and the size the window system gives a new
+ * window takes its first cell, as it does for Windows 95's (D2: 6 x 12 from
+ * a work area 465 high, 6 x 8 under one lower, a DOS program's window and a
+ * console program's alike). The window is then made that cell's, whole even
+ * on a work area too small for it (D2: 492 by 259 on work areas down to 232
+ * high, and to 320 wide), before it is shown.
+ */
+void view_start(HWND window)
+{
+    FontListSize uncut = {NO_LIMIT, NO_LIMIT};
+    FontListFrame frame;
+    RECT made;
+    SIZE size;
+
+    if (GetWindowRect(window, &made)) {
+        frame_now(&frame);
+        fonts_draw_in(font_list_auto(&frame, font_list_start_room(made.bottom - made.top)));
+    }
+    size = window_in(uncut);
+    SetWindowPos(window, 0, 0, 0, size.cx, size.cy, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    started = TRUE;
+}
+
+/*
+ * The window was given a size: by its frame, by a command of its menu or by
+ * another program. Under Auto the size takes the cell, and the window is
+ * then that cell's (D2: asked 600 by 400 the window took 7 x 12 and was 572
+ * by 359). In a cell the list chose it is no larger than a choice makes it.
+ * Windows 95's window changes the size inside the call that asks it; this
+ * one is told of another program's call only afterwards, and puts itself
+ * right then. A maximized window and a minimized one are left as they are
+ * (limit_size).
+ */
+static void follow_size(HWND window)
+{
+    FontListFrame frame;
+    FontListSize room;
+    RECT now;
+    SIZE size;
+
+    if (!started || IsIconic(window) || IsZoomed(window) || !GetWindowRect(window, &now)) {
+        return;
+    }
+    room.width = now.right - now.left;
+    room.height = now.bottom - now.top;
+    if (fonts_chosen() == FONT_LIST_AUTO) {
+        frame_now(&frame);
+        if (fonts_draw_in(font_list_auto(&frame, room))) {
+            InvalidateRect(window, 0, TRUE);
+        }
+    } else {
+        FontListSize most = largest();
+
+        if (room.width > most.width) {
+            room.width = most.width;
+        }
+        if (room.height > most.height) {
+            room.height = most.height;
+        }
+    }
+    size = window_in(room);
+    if (size.cx != now.right - now.left || size.cy != now.bottom - now.top) {
+        SetWindowPos(window, 0, 0, 0, size.cx, size.cy, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+}
+
+/*
  * The edge frames what the window shows of its text, and is drawn after it:
  * in a window smaller than its text it covers the text's last pixels there.
  */
@@ -167,11 +245,22 @@ static void paint(HWND window)
     render_cursor(window);
 }
 
-/* A window is at most the size of its text, maximized too (D2: 6 x 12's 492 by 359 at -4,-4). */
+/*
+ * A window in a cell the list chose is at most the size of its text,
+ * maximized too (D2: 6 x 12's 492 by 359 at -4,-4). Under Auto it has the
+ * window system's limits: maximized it is the work area's, still in the
+ * cell it was in (D2: a window of 12 x 22 under Auto, maximized, was 648 by
+ * 460 in 12 x 22. PROVISIONAL: that one sample cannot tell the cell kept
+ * from the largest cell taken).
+ */
 static void limit_size(MINMAXINFO *limits)
 {
-    SIZE size = view_window_size();
+    SIZE size;
 
+    if (fonts_chosen() == FONT_LIST_AUTO) {
+        return;
+    }
+    size = view_window_size();
     limits->ptMaxSize.x = size.cx;
     limits->ptMaxSize.y = size.cy;
     limits->ptMaxTrackSize = limits->ptMaxSize;
@@ -189,6 +278,7 @@ LRESULT WINAPI view_procedure(HWND window, UINT message, WPARAM wparam, LPARAM l
     case WM_SIZE:
         /* The edge follows the client, so the old one has to go. */
         InvalidateRect(window, 0, FALSE);
+        follow_size(window);
         return 0;
     case WM_MEASUREITEM:
         if (toolbar_measure_item((MEASUREITEMSTRUCT *) lparam)) {

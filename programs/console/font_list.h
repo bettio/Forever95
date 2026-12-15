@@ -7,8 +7,8 @@
 /*
  * The console window's font list as Windows 95's (D2): Auto, then fourteen
  * cells in the order of their names, the same for a DOS program's window
- * and a console program's. And the rule that sizes a window by a cell:
- * pure, held on the host.
+ * and a console program's. And the rules that size a window by it, and by
+ * which Auto takes a cell: pure, held on the host.
  */
 
 #ifndef FONT_LIST_H
@@ -79,5 +79,17 @@ void font_list_text(int item, char text[FONT_LIST_TEXT_SIZE]);
  */
 FontListSize font_list_window(const FontListCell *cell, const FontListFrame *frame,
                               FontListSize room);
+
+/**
+ * @brief The item Auto takes for a window of @p room: the last cell whose window fits it
+ *        whole, the first cell when none does
+ */
+int font_list_auto(const FontListFrame *frame, FontListSize room);
+
+/**
+ * @brief The room Auto chooses in when a window is made, from the height the window
+ *        system gave the new window
+ */
+FontListSize font_list_start_room(int32_t default_height);
 
 #endif /* FONT_LIST_H */

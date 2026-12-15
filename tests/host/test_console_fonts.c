@@ -80,8 +80,62 @@ static void test_windows(void)
                 is(font_list_window(font_list_cell(1), &with_band, asked), 348, 200));
 }
 
+/* What Auto took in windows asked a size (D2, FS1 to FS3 and FR). */
+static void test_auto(void)
+{
+    host_expect_u32("400 by 200 holds no text: the first cell",
+                    (uint32_t) font_list_auto(&with_band, (FontListSize) {400, 200}), 1);
+    host_expect_u32("600 by 400: 7 x 12",
+                    (uint32_t) font_list_auto(&with_band, (FontListSize) {600, 400}), 5);
+    host_expect_u32("492 by 259: 6 x 8",
+                    (uint32_t) font_list_auto(&with_band, (FontListSize) {492, 259}), 3);
+    host_expect_u32("652 by 464: 8 x 16", (uint32_t) font_list_auto(&with_band, largest), 10);
+    host_expect_u32("a pixel under 6 x 8's window: 4 x 6",
+                    (uint32_t) font_list_auto(&with_band, (FontListSize) {491, 259}), 1);
+    host_expect_u32("without the toolbar a window of 492 by 331 holds 6 x 12",
+                    (uint32_t) font_list_auto(&bare, (FontListSize) {492, 331}), 4);
+}
+
+/*
+ * The cell a window starts in, by the height the window system made it
+ * (D2's scan of work areas: the height made is the default one and 28).
+ */
+static void test_start(void)
+{
+    static const struct
+    {
+        int32_t default_height;
+        int32_t made;
+        int item;
+    } starts[] = {
+        /* Work areas 480, 472 and 465 high: 6 x 12. */
+        {342, 370, 4},
+        {336, 364, 4},
+        {331, 359, 4},
+        /* 464, the taskbar's 452, and 344: 6 x 8. */
+        {330, 358, 3},
+        {321, 349, 3},
+        {240, 268, 3},
+        /* A work area 232 high would make a window of 156: taken as 240. */
+        {156, 268, 3},
+    };
+    unsigned int index;
+
+    for (index = 0; index < sizeof(starts) / sizeof(starts[0]); index++) {
+        FontListSize room = font_list_start_room(starts[index].default_height);
+
+        host_expect_u32("a new window is 492 wide", (uint32_t) room.width, 492);
+        host_expect_u32("and 28 higher than the default", (uint32_t) room.height,
+                        (uint32_t) starts[index].made);
+        host_expect_u32("the cell it starts in", (uint32_t) font_list_auto(&with_band, room),
+                        (uint32_t) starts[index].item);
+    }
+}
+
 void test_console_fonts(void)
 {
     test_items();
     test_windows();
+    test_auto();
+    test_start();
 }

@@ -41,3 +41,5 @@ GetSysColorBrush@4
 GetSystemMetrics@4
 DrawFocusRect@8
 SetFocus@4
+IsIconic@4
+IsZoomed@4

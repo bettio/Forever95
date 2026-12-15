@@ -13,6 +13,9 @@
  * (font_list.c) names the cells; each is drawn from a table of this
  * program's own glyphs (tools/console_font.py). STAND-IN: so are the six
  * cells Windows 95 draws in a TrueType face, until TrueType.
+ *
+ * What the list was last told is either a cell, and the text is drawn in
+ * it, or Auto, and then the window's size says which cell (view.c).
  */
 
 #include "console_glyphs.h"
@@ -27,7 +30,7 @@ static const ViewFace faces[] = {
     {12, 16, console_glyphs_12x16}, {12, 22, console_glyphs_12x22},
 };
 
-/* The cell a window starts in: 6 x 12 (Q57CON, K01). */
+/* The cell a window is in until its start takes one: 6 x 12 (Q57CON, K01). */
 #define START_ITEM 4
 
 static int chosen = FONT_LIST_AUTO;
@@ -57,7 +60,17 @@ int fonts_drawn(void)
     return drawn;
 }
 
-/* Auto keeps the cell the text is in. */
+BOOL fonts_draw_in(int item)
+{
+    if (font_list_cell(item) == 0 || item == drawn) {
+        return FALSE;
+    }
+    drawn = item;
+
+    return TRUE;
+}
+
+/* Auto keeps the cell the text is in until the window is next sized. */
 BOOL fonts_choose(int item)
 {
     if (item < 0 || item >= font_list_count()) {

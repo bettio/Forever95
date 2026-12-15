@@ -1034,6 +1034,13 @@
 #define APP_FONTS_KEYS_BACK 0x0100
 #define APP_FONTS_LIMITS 0x0200
 #define APP_FONTS_STACK_BALANCE 0x0400
+#define APP_FONTS_AUTO_FOLLOWS 0x0800
+#define APP_FONTS_CHOSEN_STAYS 0x1000
+
+/* console.auto, one bit per check the console start program makes (D2). */
+#define APP_AUTO_FOUND 0x0001
+#define APP_AUTO_START 0x0002
+#define APP_AUTO_STACK_BALANCE 0x0004
 
 /* console.keys and console.keys_ctrl, one bit per check the keys program makes (T7). */
 #define APP_KEYS_RECORDS 0x0001

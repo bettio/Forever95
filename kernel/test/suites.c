@@ -301,6 +301,7 @@
 #define GUI_FOLDER_KEYS_SUITE "gui.folder_keys"
 #define CONSOLE_WINDOW_SUITE "console.window"
 #define CONSOLE_FONTS_SUITE "console.fonts"
+#define CONSOLE_AUTO_SUITE "console.auto"
 #define CONSOLE_GLYPHS_SUITE "console.glyphs"
 #define CONSOLE_GLYPHS_SCREENDUMP_SUITE "console.glyphs_screendump"
 #define CONSOLE_KEYS_SUITE "console.keys"
@@ -7038,10 +7039,26 @@ static void run_console_fonts_checks(const SuiteContext *context)
         {"fonts_keys_back", APP_FONTS_KEYS_BACK},
         {"fonts_limits", APP_FONTS_LIMITS},
         {"fonts_stack_balance", APP_FONTS_STACK_BALANCE},
+        {"fonts_auto_follows", APP_FONTS_AUTO_FOLLOWS},
+        {"fonts_chosen_stays", APP_FONTS_CHOSEN_STAYS},
     };
 
     run_self_checking_application(context, console_fonts_checks,
                                   sizeof(console_fonts_checks) / sizeof(console_fonts_checks[0]));
+    check_view_ended();
+}
+
+/* A windowed program whose console window starts on a work area of its choosing (D2). */
+static void run_console_auto_checks(const SuiteContext *context)
+{
+    static const AppCheck console_auto_checks[] = {
+        {"auto_found", APP_AUTO_FOUND},
+        {"auto_start", APP_AUTO_START},
+        {"auto_stack_balance", APP_AUTO_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, console_auto_checks,
+                                  sizeof(console_auto_checks) / sizeof(console_auto_checks[0]));
     check_view_ended();
 }
 
@@ -13456,6 +13473,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_console_window_checks(context);
     } else if (strcmp(name, CONSOLE_FONTS_SUITE) == 0) {
         run_console_fonts_checks(context);
+    } else if (strcmp(name, CONSOLE_AUTO_SUITE) == 0) {
+        run_console_auto_checks(context);
     } else if (strcmp(name, CONSOLE_GLYPHS_SUITE) == 0) {
         run_console_glyphs_checks(context, false);
     } else if (strcmp(name, CONSOLE_GLYPHS_SCREENDUMP_SUITE) == 0) {

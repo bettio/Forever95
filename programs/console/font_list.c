@@ -9,6 +9,17 @@
 #define AUTO_TEXT "\001Auto"
 #define AUTO_DATA 0x0000FFFEUL
 
+/*
+ * A window is made 492 wide, the window of eighty cells of six, and 28
+ * higher than the window system makes a new window, which is taken as 240
+ * high at least (D2, on work areas from 232 to 480 high and 320 to 640
+ * wide). PROVISIONAL: whose the 240 and the 28 are was not measured; the
+ * band is 28 high.
+ */
+#define START_WIDTH 492
+#define START_DEFAULT_LEAST 240
+#define START_HEIGHT_MORE 28
+
 static const FontListCell cells[] = {
     {4, 6, false, 0x00000008UL},   {5, 12, false, 0x00000010UL},  {6, 8, false, 0x00000018UL},
     {6, 12, true, 0x000D0048UL},   {7, 12, false, 0x00000020UL},  {7, 14, true, 0x000E0050UL},
@@ -101,4 +112,35 @@ FontListSize font_list_window(const FontListCell *cell, const FontListFrame *fra
     }
 
     return size;
+}
+
+/*
+ * D2: a window asked 600 by 400 took 7 x 12, one asked 492 by 259 took
+ * 6 x 8, one of 652 by 464 took 8 x 16, and one asked 400 by 200, which
+ * holds no cell's text, took 4 x 6. PROVISIONAL: every sample fits the
+ * last cell of the list as well as the cell of the most pixels; a window
+ * of 652 by 440 would tell them apart (8 x 12 or 7 x 15).
+ */
+int font_list_auto(const FontListFrame *frame, FontListSize room)
+{
+    int item;
+
+    for (item = CELL_COUNT; item > 1; item--) {
+        FontListSize size = whole(&cells[item - 1], frame);
+
+        if (size.width <= room.width && size.height <= room.height) {
+            break;
+        }
+    }
+
+    return item;
+}
+
+FontListSize font_list_start_room(int32_t default_height)
+{
+    FontListSize room = {START_WIDTH, START_HEIGHT_MORE + (default_height < START_DEFAULT_LEAST
+                                                               ? START_DEFAULT_LEAST
+                                                               : default_height)};
+
+    return room;
 }

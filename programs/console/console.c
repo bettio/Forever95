@@ -42,7 +42,6 @@ static HWND make_window(HINSTANCE instance)
     static char title[TITLE_SIZE];
     static char now[TITLE_SIZE];
     WNDCLASSA class_info = {0};
-    SIZE size = view_window_size();
 
     class_info.lpfnWndProc = view_procedure;
     class_info.hInstance = instance;
@@ -54,7 +53,10 @@ static HWND make_window(HINSTANCE instance)
         return 0;
     }
 
-    /* Placed where the window system puts a new window (PROVISIONAL: B2). */
+    /*
+     * Made where the window system puts a new window and the size it makes
+     * one (D2), which says the cell the text starts in (view_start).
+     */
     read_title(title);
 
     /*
@@ -63,7 +65,11 @@ static HWND make_window(HINSTANCE instance)
      */
     HWND window = CreateWindowExA(
         0, VIEW_CLASS, title, WS_OVERLAPPEDWINDOW | WS_CLIPSIBLINGS | WS_CLIPCHILDREN,
-        CW_USEDEFAULT, CW_USEDEFAULT, size.cx, size.cy, 0, 0, instance, 0);
+        CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, 0, 0, instance, 0);
+
+    if (window != 0) {
+        view_start(window);
+    }
 
     /*
      * The kernel tells the window of every title set from now on; one set

@@ -17690,6 +17690,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: fonts_keys_back PASS"
             "CHECK: fonts_limits PASS"
             "CHECK: fonts_stack_balance PASS"
+            "CHECK: fonts_auto_follows PASS"
+            "CHECK: fonts_chosen_stays PASS"
             "CHECK: view_ended PASS"
             "CHECK: processes_released PASS"
             "CHECK: objects_released PASS"
@@ -17700,6 +17702,45 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "FAIL_REASON:"
             "PANIC:"
             "USER_EXCEPTION:")
+
+    # D2: a console's window starts under Auto, in the cell the size of a
+    # new window takes, so on the work area a taskbar leaves it is 6 x 8's
+    # window where the whole screen makes it 6 x 12's. One boot for each
+    # work area's height.
+    forever95_build_pe_fixture(
+        NAME app_console_auto
+        SOURCE app_console_auto.c
+        DEF kernel32_console_auto.def
+        LIBRARIES user32_console_auto.def
+        INCLUDES "${CMAKE_SOURCE_DIR}/tests/fixtures"
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE console_auto_fixture)
+
+    foreach(work_height IN ITEMS 480 466 464 452 232)
+        forever95_add_qemu_test(
+            NAME console.auto_${work_height}
+            SUITE console.auto
+            APP "${console_auto_fixture}"
+            ARGS ${work_height}
+            CONSOLE_VIEW
+            LABELS "win32;gui;process"
+            EXPECT
+                "TEST_BEGIN: console.auto"
+                "CHECK: auto_found PASS"
+                "CHECK: auto_start PASS"
+                "CHECK: auto_stack_balance PASS"
+                "CHECK: view_ended PASS"
+                "CHECK: processes_released PASS"
+                "CHECK: objects_released PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "FAIL_REASON:"
+                "PANIC:"
+                "USER_EXCEPTION:")
+    endforeach()
 
     # T7: keys typed into a console's window are its input: Q57CON's keys
     # make Q57CON's records, and, processed, Ctrl+C reaches the program as a

@@ -72,6 +72,13 @@ int fonts_drawn(void);
 BOOL fonts_choose(int item);
 
 /**
+ * @brief Draw the text in an item's cell, the list's choice staying what it is
+ *
+ * @return Whether that is another cell than the text was in
+ */
+BOOL fonts_draw_in(int item);
+
+/**
  * @brief The text's width in pixels, in the cell it is drawn in now
  */
 int view_text_width(void);
@@ -92,6 +99,12 @@ SIZE view_window_size(void);
  *        up when it would pass the work area
  */
 void view_fit(HWND window);
+
+/**
+ * @brief Give a window just made its first cell and size: Auto's, by the
+ *        size the window system made it
+ */
+void view_start(HWND window);
 
 /**
  * @brief How far down the client the text's edge starts: under the band while it shows
