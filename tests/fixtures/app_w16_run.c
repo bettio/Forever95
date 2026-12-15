@@ -16,7 +16,9 @@
  * the next window of that title once it is up, and wait for it to go: a box
  * the program shows is answered, each key through the system's input, as a
  * person's would be; that every key answered a window that then went is a
- * check of its own, passed at once when no keys are given.
+ * check of its own, and that no such window had a taskbar button (it was
+ * owned, or a tool window) another, both passed at once when no keys are
+ * given.
  */
 
 #include "app_checks.h"
@@ -73,6 +75,8 @@ __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 __declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName, const char *lpWindowName);
 __declspec(dllimport) int __stdcall IsWindow(void *hWnd);
+__declspec(dllimport) void *__stdcall GetWindow(void *hWnd, unsigned int uCmd);
+__declspec(dllimport) long __stdcall GetWindowLongA(void *hWnd, int nIndex);
 __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned char bScan,
                                                  unsigned long dwFlags, unsigned long dwExtraInfo);
 
@@ -82,6 +86,9 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
 #define LINES 3
 #define MOST_LINES 5
 #define KEYEVENTF_KEYUP 0x0002UL
+#define GW_OWNER 4U
+#define GWL_EXSTYLE (-20)
+#define WS_EX_TOOLWINDOW 0x00000080L
 /* How long a box may take to come or go, in steps of STEP milliseconds. */
 #define STEPS 200
 #define STEP 50UL
@@ -145,9 +152,10 @@ static unsigned long hex(const char **text)
 /*
  * Each VK:SCAN pair typed into the next window titled @p title, once it is
  * up; then it is waited out. True when each key found its window, and the
- * window went.
+ * window went; @p unlisted is cleared for a window a taskbar would list (an
+ * unowned one, not a tool window).
  */
-static int type_keys(const char *title, const char *keys)
+static int type_keys(const char *title, const char *keys, int *unlisted)
 {
     while (*keys != '\0') {
         const char *pair = keys;
@@ -174,6 +182,10 @@ static int type_keys(const char *title, const char *keys)
         }
         if (window == 0) {
             return 0;
+        }
+        if (GetWindow(window, GW_OWNER) == 0 &&
+            (GetWindowLongA(window, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) == 0) {
+            *unlisted = 0;
         }
         keybd_event(vk, scan, 0, 0);
         keybd_event(vk, scan, KEYEVENTF_KEYUP, 0);
@@ -202,9 +214,14 @@ void mainCRTStartup(void)
         app_fill(&startup, 0, sizeof(startup));
         startup.cb = sizeof(startup);
         if (CreateProcessA(0, lines[0], 0, 0, 0, 0, 0, lines[1], &startup, &process)) {
+            int unlisted = 1;
+
             checks |= APP_W16_RUN_STARTED;
-            if (count < MOST_LINES || type_keys(lines[3], lines[4])) {
+            if (count < MOST_LINES || type_keys(lines[3], lines[4], &unlisted)) {
                 checks |= APP_W16_RUN_KEYS;
+            }
+            if (unlisted) {
+                checks |= APP_W16_RUN_UNLISTED;
             }
             if (WaitForSingleObject(process.hProcess, CHILD_WAIT) == WAIT_OBJECT_0 &&
                 GetExitCodeProcess(process.hProcess, &code)) {

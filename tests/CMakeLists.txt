@@ -21563,14 +21563,14 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             # code from STDIN.TXT.
             set(w16_disk_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/w16.txt")
             file(CONFIGURE OUTPUT "${w16_disk_manifest}"
-                CONTENT "dir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\W16HOST.EXE ${FOREVER95_W16HOST_PROGRAM}\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\ndir W16\nfile W16\\W16DOS.EXE ${w16_dos_program}\nfile W16\\W16FILE.EXE ${w16_file_program}\nfile W16\\W16SHARE.EXE ${w16_share_program}\nfile W16\\W16USE.EXE ${w16_use_program}\nfile W16\\W16DLL.DLL ${w16_dll_library}\nfile W16\\W16LIB.DLL ${w16_lib_library}\nfile W16\\W16EXEC.EXE ${w16_exec_program}\nfile W16\\W16CHILD.EXE ${w16_child_program}\nfile W16\\W16NEST.EXE ${w16_nest_program}\nfile W16\\W16NESTL.DLL ${w16_nestl_library}\nfile W16\\W16PROC.EXE ${w16_proc_program}\nfile W16\\WAIT32.EXE ${FOREVER95_APP_W16_WAIT_FIXTURE}\nfile W16\\W16MSG.EXE ${w16_msg_program}\nfile W16\\MSG32.EXE ${FOREVER95_APP_W16_MSG32_FIXTURE}\nfile W16\\W16WEP.EXE ${w16_wep_program}\nfile W16\\W16WEPL.DLL ${w16_wepl_library}\ndir W16\\DATA\nfile W16\\DATA\\EXIST.TXT ${CMAKE_CURRENT_SOURCE_DIR}/w16/data/EXIST.TXT\nfile W16\\DATA\\T.INI ${CMAKE_CURRENT_SOURCE_DIR}/w16/data/T.INI\ndir W16\\OUT\n"
+                CONTENT "dir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\W16HOST.EXE ${FOREVER95_W16HOST_PROGRAM}\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\ndir W16\nfile W16\\W16DOS.EXE ${w16_dos_program}\nfile W16\\W16FILE.EXE ${w16_file_program}\nfile W16\\W16SHARE.EXE ${w16_share_program}\nfile W16\\W16FLT.EXE ${w16_flt_program}\nfile W16\\W16USE.EXE ${w16_use_program}\nfile W16\\W16DLL.DLL ${w16_dll_library}\nfile W16\\W16LIB.DLL ${w16_lib_library}\nfile W16\\W16EXEC.EXE ${w16_exec_program}\nfile W16\\W16CHILD.EXE ${w16_child_program}\nfile W16\\W16NEST.EXE ${w16_nest_program}\nfile W16\\W16NESTL.DLL ${w16_nestl_library}\nfile W16\\W16PROC.EXE ${w16_proc_program}\nfile W16\\WAIT32.EXE ${FOREVER95_APP_W16_WAIT_FIXTURE}\nfile W16\\W16MSG.EXE ${w16_msg_program}\nfile W16\\MSG32.EXE ${FOREVER95_APP_W16_MSG32_FIXTURE}\nfile W16\\W16WEP.EXE ${w16_wep_program}\nfile W16\\W16WEPL.DLL ${w16_wepl_library}\ndir W16\\DATA\nfile W16\\DATA\\EXIST.TXT ${CMAKE_CURRENT_SOURCE_DIR}/w16/data/EXIST.TXT\nfile W16\\DATA\\T.INI ${CMAKE_CURRENT_SOURCE_DIR}/w16/data/T.INI\ndir W16\\OUT\n"
                 @ONLY)
             forever95_build_disk(
                 NAME w16
                 MANIFEST "${w16_disk_manifest}"
                 FILES "${FOREVER95_W16HOST_PROGRAM}" "${FOREVER95_DOSHOST_PROGRAM}"
                       "${w16_dos_program}" "${w16_file_program}" "${w16_share_program}"
-                      "${w16_use_program}"
+                      "${w16_flt_program}" "${w16_use_program}"
                       "${w16_dll_library}" "${w16_lib_library}" "${w16_exec_program}"
                       "${w16_child_program}" "${FOREVER95_APP_W16_WAIT_FIXTURE}"
                       "${w16_nest_program}" "${w16_nestl_library}" "${w16_proc_program}"
@@ -21790,6 +21790,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "CHECK: w16_ended PASS"
                     "CHECK: w16_code PASS"
                     "CHECK: w16_keys PASS"
+                    "CHECK: w16_unlisted PASS"
                     "CHECK: space_destroyed PASS"
                     "CHECK: volumes_released PASS"
                     "TEST_RESULT: PASS"
@@ -21797,6 +21798,36 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "DLL_STUB:"
                     "APP: fault"
                     "USER_EXCEPTION:"
+                    "PANIC:")
+
+            # W3's x07: the fatal box from C:\W16, W16FLT's invalid opcode; the runner
+            # closes it with Enter, and finds it off the taskbar, as Windows 95's is
+            # (ADR-295). The task ends with the instruction's exception.
+            forever95_add_qemu_test(
+                NAME gui.w16_fatal_box
+                SUITE gui.w16_run
+                APP "${FOREVER95_APP_W16_RUN_FIXTURE}"
+                SYSTEM c_drive
+                LIBRARIES "${FOREVER95_DISK_W16}"
+                INPUT "${CMAKE_CURRENT_SOURCE_DIR}/w16/run/flt3.txt"
+                LABELS "component;win32;process;gui;win16;input"
+                ALLOW_FAULTS "raised code=C000001D"
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\W16\\W16FLT.EXE"
+                    "APP_STDOUT: W16FLT:before|case=3|byte=00"
+                    "CHECK: w16_started PASS"
+                    "CHECK: w16_ended PASS"
+                    "CHECK: w16_code PASS"
+                    "CHECK: w16_keys PASS"
+                    "CHECK: w16_unlisted PASS"
+                    "CHECK: space_destroyed PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "W16FLT:after"
+                    "DLL_STUB:"
+                    "APP: fault"
                     "PANIC:")
 
             # W1's Q101DOS from C:\W16, by DOS3Call and by a raw INT 21h, which

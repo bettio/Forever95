@@ -2935,12 +2935,13 @@
 
 /*
  * gui.w16_run: a program from C: run to its end by the runner, with the code STDIN.TXT names, and
- * each key STDIN.TXT gives typed into a window that then went.
+ * each key STDIN.TXT gives typed into a window that then went, none of them on the taskbar.
  */
 #define APP_W16_RUN_STARTED 0x0001
 #define APP_W16_RUN_ENDED 0x0002
 #define APP_W16_RUN_CODE 0x0004
 #define APP_W16_RUN_KEYS 0x0008
+#define APP_W16_RUN_UNLISTED 0x0010
 
 /* gui.w16_watch: an installer from C: watched to its box and its end (ADR-283). */
 #define APP_W16_WATCH_STARTED 0x0001

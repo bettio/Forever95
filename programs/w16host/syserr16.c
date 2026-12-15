@@ -141,7 +141,8 @@ static void make_template(WORD *base, const WhiteBox *box)
         }
     }
     at = put_dword(at, WS_POPUP | DS_MODALFRAME);
-    at = put_dword(at, 0);
+    /* No taskbar button, as Windows 95's has none (W3's x10, x04); no caption shows the style. */
+    at = put_dword(at, WS_EX_TOOLWINDOW);
     at = put_word(at, (WORD) (2U + box->count));
     for (uint32_t i = 0; i < 4; i++) {
         at = put_word(at, 0);

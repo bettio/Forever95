@@ -306,6 +306,22 @@ static uint16_t fault_place(const GuestRegs *regs, char *module, const char **pa
     return segment;
 }
 
+/*
+ * The fatal box's owner: a hidden window, so that the box has no taskbar
+ * button, as Windows 95's has none (W3's x07), while its caption stays a
+ * full one.
+ */
+static HWND fatal_owner(void)
+{
+    static HWND owner;
+
+    if (owner == 0 || !IsWindow(owner)) {
+        owner = CreateWindowExA(0, "STATIC", "", WS_POPUP, 0, 0, 0, 0, 0, 0, GetModuleHandleA(0), 0);
+    }
+
+    return owner;
+}
+
 static void show_fatal(Vm *machine, const GuestRegs *regs, fault16_kind_t kind)
 {
     static char text[FAULTBOX_DETAILS_SIZE];
@@ -328,7 +344,7 @@ static void show_fatal(Vm *machine, const GuestRegs *regs, fault16_kind_t kind)
     }
     (void) faultbox_details(&details, text, sizeof(text));
     host.boxing = true;
-    faultbox_show(0, module, text);
+    faultbox_show(fatal_owner(), module, text);
     host.boxing = false;
 }
 

@@ -4512,10 +4512,9 @@ static void run_dos_files_suite(const SuiteContext *context)
 static void run_w16_run_suite(const SuiteContext *context)
 {
     static const AppCheck checks[] = {
-        {"w16_started", APP_W16_RUN_STARTED},
-        {"w16_ended", APP_W16_RUN_ENDED},
-        {"w16_code", APP_W16_RUN_CODE},
-        {"w16_keys", APP_W16_RUN_KEYS},
+        {"w16_started", APP_W16_RUN_STARTED},   {"w16_ended", APP_W16_RUN_ENDED},
+        {"w16_code", APP_W16_RUN_CODE},         {"w16_keys", APP_W16_RUN_KEYS},
+        {"w16_unlisted", APP_W16_RUN_UNLISTED},
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);

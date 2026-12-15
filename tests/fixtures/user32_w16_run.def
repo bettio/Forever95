@@ -3,3 +3,5 @@ EXPORTS
 FindWindowA@8
 IsWindow@4
 keybd_event@16
+GetWindow@8
+GetWindowLongA@8
