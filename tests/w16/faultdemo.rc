@@ -1,0 +1,19 @@
+#include <windows.h>
+
+FAULTS DIALOG 20, 12, 168, 190
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_VISIBLE
+CAPTION "16-bit faults"
+FONT 8, "MS Sans Serif"
+BEGIN
+    LTEXT "Each button makes this program do something Windows 95's fault table answers.", -1, 8, 6, 152, 16
+    DEFPUSHBUTTON "Divide by zero", 101, 8, 26, 152, 14
+    PUSHBUTTON "Load a bad selector", 102, 8, 42, 152, 14
+    PUSHBUTTON "Run an invalid instruction", 103, 8, 58, 152, 14
+    PUSHBUTTON "Write through a null selector", 104, 8, 74, 152, 14
+    PUSHBUTTON "Halt (HLT)", 105, 8, 90, 152, 14
+    PUSHBUTTON "Write just past a segment's limit", 106, 8, 106, 152, 14
+    PUSHBUTTON "Write far past a segment's limit", 107, 8, 122, 152, 14
+    PUSHBUTTON "Write through CS", 108, 8, 138, 152, 14
+    PUSHBUTTON "Open a file in use for writing", 109, 8, 154, 152, 14
+    PUSHBUTTON "Close", IDCANCEL, 59, 172, 50, 14
+END

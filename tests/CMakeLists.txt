@@ -1088,6 +1088,9 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_ne_fixture(NAME W16HELLO SOURCES hello.c OUT_VARIABLE w16_hello_program)
     forever95_build_ne_fixture(
         NAME W16DEMO SOURCES demo.c demohand.c demo.rc demo.icon OUT_VARIABLE w16_demo_program)
+    forever95_build_ne_fixture(
+        NAME FAULTS SOURCES faultdemo.c fdcs.asm limits.asm faultdemo.rc
+        OUT_VARIABLE w16_faults_program)
 endif()
 
 add_test(NAME tools.dos_hello
@@ -8943,16 +8946,18 @@ if(FOREVER95_GUI)
         list(APPEND shell_disk_files "${dos_edit}" "${dos_edit_help}" "${dos_more}" "${dos_choice}")
     endif()
     # The Win16 host beside it, and in C:\WIN16 to run from the Run box a
-    # 16-bit "Hello, world!" box (ADR-278) and a 16-bit window program with its
-    # menu, painting, clock and About box (ADR-283).
+    # 16-bit "Hello, world!" box (ADR-278), a 16-bit window program with its
+    # menu, painting, clock and About box (ADR-283), and the fault demo, a
+    # button for each case of Windows 95's fault table (ADR-293 to ADR-297).
     if(FOREVER95_CAN_BUILD_NE_FIXTURES)
         string(APPEND shell_disk_entries
             "file WINDOWS\\SYSTEM\\W16HOST.EXE ${FOREVER95_W16HOST_PROGRAM}\n"
             "dir WIN16\n"
             "file WIN16\\HELLO.EXE ${w16_hello_program}\n"
-            "file WIN16\\DEMO.EXE ${w16_demo_program}\n")
+            "file WIN16\\DEMO.EXE ${w16_demo_program}\n"
+            "file WIN16\\FAULTS.EXE ${w16_faults_program}\n")
         list(APPEND shell_disk_files "${FOREVER95_W16HOST_PROGRAM}" "${w16_hello_program}"
-            "${w16_demo_program}")
+            "${w16_demo_program}" "${w16_faults_program}")
     endif()
     configure_file("${CMAKE_CURRENT_SOURCE_DIR}/disks/hand_readme.txt"
         "${shell_dir}/hand_readme.txt" COPYONLY)
@@ -22114,6 +22119,29 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "APP: entered"
                     "RUN: exited"
                     "APP_EXIT: 27"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # The hand image's fault demo (C:\WIN16\FAULTS.EXE): its first button,
+            # a divide by zero in its dialog's procedure, asks in the white box;
+            # Ignore goes on, and the demo says what it found.
+            forever95_add_runtime_test(
+                NAME run.w16_faultdemo
+                APP "${w16_faults_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/fault_demo.script"
+                INPUT_READY "RUN: waiting for input"
+                LABELS "runtime;process;win32;win16;gui;input"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/FAULTS.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 28"
                     "RUN: done"
                 REJECT
                     "DLL_STUB:"

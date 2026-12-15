@@ -220,8 +220,11 @@ program has printed its line, as Windows 95's did, until you close it. A 16-bit 
 runs there too: `c:\win16\hello.exe`, typed in the Run box, runs in Forever95's own Win16 host,
 `W16HOST.EXE` in `C:\WINDOWS\SYSTEM`, and says "Hello, world!" in a box of its own;
 `c:\win16\demo.exe` opens a 16-bit window with its own icon and menu, paints in it, counts the
-seconds and shows its About box. With Acrobat Reader 3.01's `acrobat3.exe` in `local/`, it is in
-`C:\SETUP`: `c:\setup\acrobat3.exe` in the Run box installs Acrobat Reader from its first box to
+seconds and shows its About box; `c:\win16\faults.exe` has a button for each fault Windows 95's
+table answers for a 16-bit program, and shows its boxes: the white one that asks before ending the
+program, the one that ends it, and System Error for a file in use. With Acrobat Reader 3.01's
+`acrobat3.exe` in `local/`, it is in `C:\SETUP`: `c:\setup\acrobat3.exe` in the Run box installs
+Acrobat Reader from its first box to
 its last (Alt+Y accepts its licence), shows its README in WordPad at Finish, and leaves its
 shortcuts in Start, Programs, Adobe Acrobat. The install needs the image's own disk (`-drive`): the
 RAM disk keeps too little for it. Windows 95's MS-DOS Editor is in `C:\WINDOWS\COMMAND`, where

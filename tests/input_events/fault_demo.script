@@ -1,0 +1,7 @@
+# FAULTS, the hand image's fault demo: Enter presses Divide by zero, its default
+# button; the white box asks, and Ignore, by its letter, goes on; Enter closes the
+# box that says so, and Esc the demo, not let go: the program ends on the press.
+tap ret
+tap i
+tap ret
+down esc
