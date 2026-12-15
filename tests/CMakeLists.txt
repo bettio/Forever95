@@ -21528,6 +21528,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16SYSE SOURCES syserr.c IMPORTS SYSERRORBOX USER OUT_VARIABLE w16_syse_program)
             forever95_build_ne_fixture(
                 NAME W16INT0 SOURCES int0.c int0h.asm OUT_VARIABLE w16_int0_program)
+            forever95_build_ne_fixture(NAME W16DOSM SOURCES dosmem.c OUT_VARIABLE w16_dosm_program)
             forever95_build_ne_fixture(NAME W16EXEC SOURCES exec.c OUT_VARIABLE w16_exec_program)
             forever95_build_ne_fixture(NAME W16CHILD SOURCES child.c OUT_VARIABLE w16_child_program)
             forever95_build_ne_fixture(NAME W16NEST SOURCES nest.c OUT_VARIABLE w16_nest_program)
@@ -22062,6 +22063,26 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "APP: entered"
                     "RUN: exited"
                     "APP_EXIT: 30"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # GlobalDOSAlloc and GlobalDOSFree (ADR-297): a fixed block, its
+            # paragraph nominal, as a task here has no first megabyte.
+            forever95_add_runtime_test(
+                NAME run.w16_dosm
+                APP "${w16_dosm_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16DOSM.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 26"
                     "RUN: done"
                 REJECT
                     "DLL_STUB:"

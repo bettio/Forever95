@@ -271,6 +271,8 @@ struct W16Host
     W16ClassMenu class_menus[W16_CLASS_MENUS];
     /* A fault's box is up: the task's stack is under the fault, so no 16-bit code runs (ADR-295). */
     bool boxing;
+    /* The next paragraph GlobalDOSAlloc hands out, 0 before the first (ADR-297). */
+    uint16_t dos_paragraph;
 };
 
 /* The registries W16HOST.EXE answers with. */

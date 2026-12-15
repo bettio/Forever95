@@ -55,6 +55,8 @@ cpu_next_t k16_GlobalUnlock(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_GlobalSize(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_GlobalHandle(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_GlobalFlags(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GlobalDOSAlloc(W16Host *host, GuestRegs *regs);
+cpu_next_t k16_GlobalDOSFree(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_LockSegment(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_UnlockSegment(W16Host *host, GuestRegs *regs);
 cpu_next_t k16_GlobalCompact(W16Host *host, GuestRegs *regs);

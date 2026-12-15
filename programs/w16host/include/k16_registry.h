@@ -88,6 +88,8 @@
     X(175, ALLOCSELECTOR, W16Pascal, 2, k16_AllocSelector)                                         \
     X(176, FREESELECTOR, W16Pascal, 2, k16_FreeSelector)                                           \
     X(177, PRESTOCHANGOSELECTOR, W16Pascal, 4, k16_PrestoChangoSelector)                           \
+    X(184, GLOBALDOSALLOC, W16Pascal, 4, k16_GlobalDOSAlloc)                                       \
+    X(185, GLOBALDOSFREE, W16Pascal, 2, k16_GlobalDOSFree)                                         \
     X(186, GETSELECTORBASE, W16Pascal, 2, k16_GetSelectorBase)                                     \
     X(187, SETSELECTORBASE, W16Pascal, 6, k16_SetSelectorBase)                                     \
     X(188, GETSELECTORLIMIT, W16Pascal, 2, k16_GetSelectorLimit)                                   \

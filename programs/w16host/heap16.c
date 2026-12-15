@@ -12,6 +12,10 @@
 
 #define SEGMENT_OF_CALLER 0xFFFFU
 
+/* GlobalDOSAlloc's nominal first megabyte: its first paragraph, and the one it cannot reach. */
+#define DOS_PARAGRAPH_FIRST 0x2000U
+#define DOS_PARAGRAPH_END 0xA000U
+
 /* GlobalAlloc(wFlags, dwBytes): a handle, 0 when there is no memory. */
 cpu_next_t k16_GlobalAlloc(W16Host *host, GuestRegs *regs)
 {
@@ -66,6 +70,44 @@ cpu_next_t k16_GlobalSize(W16Host *host, GuestRegs *regs)
 cpu_next_t k16_GlobalHandle(W16Host *host, GuestRegs *regs)
 {
     w16_set_dx_ax(regs, w16_global_handle(host->global, w16_arg16(host, regs, 0)));
+
+    return CpuGoOn;
+}
+
+/*
+ * GlobalDOSAlloc(dwBytes): a fixed block, its selector in the low word and
+ * its paragraph in the first megabyte in the high word, or 0. A task here
+ * has no first megabyte, real mode or DPMI to reach one through, so the
+ * paragraph is nominal: handed out from 2000h up, never twice, as if from
+ * free conventional memory, failing at A000h (PROVISIONAL: B8 measures
+ * Windows 95's answers).
+ */
+cpu_next_t k16_GlobalDOSAlloc(W16Host *host, GuestRegs *regs)
+{
+    uint32_t size = w16_arg32(host, regs, 0);
+    uint32_t paragraphs = (size + 15U) >> 4;
+    uint32_t next = host->dos_paragraph != 0 ? host->dos_paragraph : DOS_PARAGRAPH_FIRST;
+    uint16_t handle = 0;
+
+    if (size != 0 && paragraphs <= DOS_PARAGRAPH_END - next) {
+        handle = w16_global_alloc(host->global, 0, size);
+    }
+    if (handle == 0) {
+        w16_set_dx_ax(regs, 0);
+        return CpuGoOn;
+    }
+    w16_set_dx_ax(regs, (next << 16) | w16_global_selector(handle));
+    host->dos_paragraph = (uint16_t) (next + paragraphs);
+
+    return CpuGoOn;
+}
+
+/* GlobalDOSFree(uSelector): 0, or the selector when it names no block. */
+cpu_next_t k16_GlobalDOSFree(W16Host *host, GuestRegs *regs)
+{
+    uint16_t selector = w16_arg16(host, regs, 0);
+
+    w16_set_ax(regs, w16_global_free(host->global, selector) == 0 ? 0 : selector);
 
     return CpuGoOn;
 }

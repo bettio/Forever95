@@ -1,0 +1,1 @@
+=W16DOSM:dos|first=1|paragraph=1|written=1|apart=1|megabyte=0|freed=0|again_same=1|second_freed=0
