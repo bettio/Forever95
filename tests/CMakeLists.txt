@@ -21371,6 +21371,68 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "APP: fault"
                 "USER_EXCEPTION:"
                 "PANIC:")
+
+        # The same end with no sound to play it on (ADR-391): no sound components
+        # at all, as the disks F95 boots from hand.shell's disk with c_ide, or the
+        # wave device with no card in the machine. INIT still starts MMTASK.EXE /exit,
+        # which must end at once, not keep the machine's end waiting.
+        forever95_add_runtime_test(
+            NAME runtime.sound_exit_no_server
+            INIT
+            SHELL "${FOREVER95_APP_SOUND_SHELL_FIXTURE}"
+            SHELL_ARGS "/exit"
+            SYSTEM c_drive_ide
+            LIBRARIES "${FOREVER95_DISK_WINMM_PLAYSOUND}" "${FOREVER95_WINMM_LIBRARY}"
+                      "${FOREVER95_MMTASK_PROGRAM}"
+            LABELS "runtime;gui;component;sound"
+            TIMEOUT 40
+            EXPECT
+                "INIT: starting app_sound_shell.exe"
+                "INIT: started MMTASK.EXE /start"
+                "INIT: app_sound_shell.exe ended, exit code 0"
+                "INIT: the session ended to shut down"
+                "INIT: started MMTASK.EXE /exit"
+                "INIT: shutting down"
+                "RUN: exited"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "had not ended in time"
+                "exit code 1"
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
+        forever95_add_runtime_test(
+            NAME runtime.sound_exit_no_card
+            INIT
+            SHELL "${FOREVER95_APP_SOUND_SHELL_FIXTURE}"
+            SHELL_ARGS "/exit"
+            SYSTEM wave_c
+            LIBRARIES "${FOREVER95_DISK_WINMM_PLAYSOUND}" "${FOREVER95_WINMM_LIBRARY}"
+                      "${FOREVER95_MMTASK_PROGRAM}"
+            LABELS "runtime;gui;component;sound"
+            TIMEOUT 40
+            EXPECT
+                "COMPONENT_OUT: sb16: no Sound Blaster at 220h"
+                "COMPONENT_OUT: audio: offered 0 streams"
+                "INIT: starting app_sound_shell.exe"
+                "INIT: started MMTASK.EXE /start"
+                "INIT: app_sound_shell.exe ended, exit code 0"
+                "INIT: the session ended to shut down"
+                "INIT: started MMTASK.EXE /exit"
+                "INIT: shutting down"
+                "RUN: exited"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "had not ended in time"
+                "exit code 1"
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
     endif()
 
     # C: from the disk the boot carries (ADR-178): the FAT server mounts it

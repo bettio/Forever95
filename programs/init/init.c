@@ -128,7 +128,8 @@ static void session_sounds(HANDLE shell)
 
 /*
  * The exit sound, played to its end by an MMTASK.EXE of its own before the
- * machine goes down, the session's having ended with it (ADR-391).
+ * machine goes down, the session's having ended with it (ADR-391). One that
+ * has not ended in time is said, since every session's end waits for it.
  */
 static void exit_sound(void)
 {
@@ -136,7 +137,9 @@ static void exit_sound(void)
     HANDLE helper = start_mmtask(command_line);
 
     if (helper != 0) {
-        WaitForSingleObject(helper, EXIT_SOUND_MILLISECONDS);
+        if (WaitForSingleObject(helper, EXIT_SOUND_MILLISECONDS) == WAIT_TIMEOUT) {
+            init_log_write_text("MMTASK.EXE /exit had not ended in time");
+        }
         CloseHandle(helper);
     }
 }
