@@ -1105,6 +1105,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME KEYSCON SOURCES keyscon.c OUT_VARIABLE dos_keyscon_program)
     forever95_build_dos_fixture(NAME DEVICES SOURCES devices.c OUT_VARIABLE dos_devices_program)
     forever95_build_dos_fixture(NAME SHELLS SOURCES shells.c OUT_VARIABLE dos_shells_program)
+    forever95_build_dos_fixture(NAME D2APP SOURCES d2app.c OUT_VARIABLE dos_d2app_program)
     forever95_build_dos_fixture(NAME DIRCALLS SOURCES dircalls.c OUT_VARIABLE dos_dircalls_program)
     forever95_build_dos_fixture(NAME WINEXEC SOURCES winexec.c OUT_VARIABLE dos_winexec_program)
 endif()
@@ -24488,6 +24489,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             set(dos_command_bat "${CMAKE_CURRENT_SOURCE_DIR}/dos/command/bat")
             set(dos_command_data "${CMAKE_CURRENT_SOURCE_DIR}/dos/command/data")
             set(dos_command_work "${CMAKE_CURRENT_SOURCE_DIR}/dos/command/work")
+            set(dos_command_d2app "${dos_d2app_program}")
             configure_file("${CMAKE_CURRENT_SOURCE_DIR}/dos/command/disk.txt.in"
                 "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_command.txt" @ONLY)
             file(GLOB_RECURSE dos_command_sources LIST_DIRECTORIES false
@@ -24497,7 +24499,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_command.txt"
                 FILES "${dos_command_com}" "${dos_command_find}" ${dos_command_sources}
                       "${FOREVER95_DOS_DIR}/RC.COM" "${FOREVER95_APP_DOS_D2CON_FIXTURE}"
-                      "${FOREVER95_DOSHOST_PROGRAM}"
+                      "${dos_d2app_program}" "${FOREVER95_DOSHOST_PROGRAM}"
                 OUT_VARIABLE dos_command_disk)
             forever95_add_qemu_test(
                 NAME k32.dos_command_echo
@@ -24591,6 +24593,39 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "Current date is [A-Za-z]{3} [0-9]{2}-[0-9]{2}-[0-9]{4}" "Current date is *"
                     "Current time is [ 0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{2}[ap]" "Current time is *"
                     "^(T10R?\\.OUT)=[0-9]+$" "\\1=*"
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\WINDOWS\\COMMAND.COM"
+                    "CHECK: dos_command_steps PASS"
+                    "CHECK: space_destroyed PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+            # The files (T07's FOR, T12's DIR, T13's COPY, REN, DEL, MD and RD,
+            # T15's long names, T24's PAUSE and DEL answered from a file): D2's
+            # data as its stage laid it. The volume's serial, its free bytes, its
+            # size and the clock are this box's own, masked on both sides.
+            forever95_add_qemu_test(
+                NAME k32.dos_command_files
+                SUITE k32.dos_command
+                APP "${FOREVER95_APP_DOS_COMMAND_FIXTURE}"
+                INPUT "${CMAKE_CURRENT_SOURCE_DIR}/dos/command/FILES.LST"
+                SYSTEM c_drive
+                LIBRARIES "${dos_command_disk}"
+                LABELS "component;win32;process;local"
+                TIMEOUT 180
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/COMMAND_FILES.txt"
+                STDOUT_MASK
+                    "Serial Number is [0-9A-F]{4}-[0-9A-F]{4}" "Serial Number is *"
+                    " +[0-9,]+ bytes free" " * bytes free"
+                    "[0-9,]+ bytes total disk space, +[0-9]+% in use" "* bytes total disk space, *% in use"
+                    "Current date is [A-Za-z]{3} [0-9]{2}-[0-9]{2}-[0-9]{4}" "Current date is *"
+                    "Current time is [ 0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{2}[ap]" "Current time is *"
+                    "^(T12\\.OUT)=[0-9]+$" "\\1=*"
                 EXPECT
                     "CHECK: volume_offered PASS"
                     "LOADED: C:\\WINDOWS\\COMMAND.COM"

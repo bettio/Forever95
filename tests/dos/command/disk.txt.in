@@ -21,14 +21,38 @@ file D2\BAT\T03.BAT @dos_command_bat@/T03.BAT
 file D2\BAT\T10.BAT @dos_command_bat@/T10.BAT
 file D2\BAT\T11.BAT @dos_command_bat@/T11.BAT
 file D2\BAT\T14.BAT @dos_command_bat@/T14.BAT
+file D2\BAT\T07.BAT @dos_command_bat@/T07.BAT
+file D2\BAT\T12.BAT @dos_command_bat@/T12.BAT
+file D2\BAT\T13.BAT @dos_command_bat@/T13.BAT
+file D2\BAT\T15.BAT @dos_command_bat@/T15.BAT
+file D2\BAT\T24.BAT @dos_command_bat@/T24.BAT
 dir D2\BIN
 file D2\BIN\RC.COM @FOREVER95_DOS_DIR@/RC.COM
 file D2\BIN\D2CON.EXE @FOREVER95_APP_DOS_D2CON_FIXTURE@
+# D2's data with its stage's times (UTC, as D2's mcopy kept them) and attributes, each folder's
+# entries in the order D2's disk had them, which an unsorted DIR and FOR's wildcards show.
 dir D2\DATA
-file D2\DATA\FILE1.TXT @dos_command_data@/FILE1.TXT
-file D2\DATA\NOEOL.TXT @dos_command_data@/NOEOL.TXT
+file D2\DATA\FILE1.TXT @dos_command_data@/FILE1.TXT time=1996-08-24T11:11
+file D2\DATA\NOEOL.TXT @dos_command_data@/NOEOL.TXT time=1996-08-24T11:11
+file D2\DATA\FILE2.TXT @dos_command_data@/FILE2.TXT time=1996-08-24T11:11
+file D2\DATA\KEYS24.TXT @dos_command_data@/KEYS24.TXT
+dir D2\DATA\DELME
+file D2\DATA\DELME\X1.TXT @dos_command_data@/DELME/X1.TXT
+file D2\DATA\DELME\X2.TXT @dos_command_data@/DELME/X2.TXT
+dir D2\DATA\DIRT time=2026-12-12T00:14
+file D2\DATA\DIRT\MixedCase.Txt @dos_command_data@/DIRT/MixedCase.Txt time=1999-12-07T11:12:01
+file D2\DATA\DIRT\READONLY.TXT @dos_command_data@/DIRT/READONLY.TXT time=1996-08-28T11:11 attr=RA
+file D2\DATA\DIRT\EMPTY.TXT @dos_command_data@/DIRT/EMPTY.TXT time=1997-09-28T23:11
+file D2\DATA\DIRT\B.DAT @dos_command_data@/DIRT/B.DAT time=1996-10-03T13:12:05
+file "D2\DATA\DIRT\Long File Name.txt" "@dos_command_data@/DIRT/Long File Name.txt" time=1998-11-03T01:04:20
+file D2\DATA\DIRT\A.TXT @dos_command_data@/DIRT/A.TXT time=1996-08-25T12:11
+dir D2\DATA\DIRT\SUBDIR time=2026-12-12T00:14
+file D2\DATA\DIRT\SUBDIR\INNER.TXT @dos_command_data@/DIRT/SUBDIR/INNER.TXT time=1996-08-29T11:11
+file D2\DATA\DIRT\HIDDEN.TXT @dos_command_data@/DIRT/HIDDEN.TXT time=1996-08-27T11:11 attr=HA
 dir "D2\DATA\Long Folder Name"
-file "D2\DATA\Long Folder Name\Long Text File.txt" "@dos_command_data@/Long Folder Name/Long Text File.txt"
+file "D2\DATA\Long Folder Name\Long Program Name.exe" @dos_command_d2app@
+file "D2\DATA\Long Folder Name\Long Batch.bat" "@dos_command_data@/Long Folder Name/Long Batch.bat" time=1996-08-24T11:11
+file "D2\DATA\Long Folder Name\Long Text File.txt" "@dos_command_data@/Long Folder Name/Long Text File.txt" time=1996-08-24T11:11
 dir D2\WORK
 file D2\WORK\SUB2.BAT @dos_command_work@/SUB2.BAT
 dir D2\OUT
