@@ -19,8 +19,8 @@ static uint16_t ordinal_of(w16_module_t module, const char *name)
 }
 
 /*
- * Windows 95's KRNL386.EXE, USER.EXE, GDI.EXE, KEYBOARD.DRV, SHELL.DLL and
- * MMSOUND.DRV export this many names.
+ * Windows 95's KRNL386.EXE, USER.EXE, GDI.EXE, KEYBOARD.DRV, SHELL.DLL,
+ * MMSOUND.DRV and MMSYSTEM.DLL export this many names.
  */
 static void test_counts(void)
 {
@@ -30,6 +30,7 @@ static void test_counts(void)
     host_expect_u32("KEYBOARD", w16_modules[W16ModuleKeyboard].count, 27);
     host_expect_u32("SHELL", w16_modules[W16ModuleShell].count, 34);
     host_expect_u32("SOUND", w16_modules[W16ModuleSound].count, 18);
+    host_expect_u32("MMSYSTEM", w16_modules[W16ModuleMmsystem].count, 169);
 }
 
 /* The calls SETUP.EXE's startup makes first, at the ordinals it imports them by. */
@@ -47,6 +48,8 @@ static void test_ordinals(void)
     host_expect_u32("ShellAbout", ordinal_of(W16ModuleShell, "SHELLABOUT"), 22);
     host_expect_u32("OpenSound", ordinal_of(W16ModuleSound, "OPENSOUND"), 1);
     host_expect_u32("SetVoiceNote", ordinal_of(W16ModuleSound, "SETVOICENOTE"), 4);
+    host_expect_u32("sndPlaySound", ordinal_of(W16ModuleMmsystem, "SNDPLAYSOUND"), 2);
+    host_expect_u32("timeGetTime", ordinal_of(W16ModuleMmsystem, "TIMEGETTIME"), 607);
 
     const W16Export *entry = w16_export_at(W16ModuleUser, 174);
 

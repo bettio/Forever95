@@ -107,6 +107,30 @@ const uint8_t *w16_resource_bytes(W16Host *host, uint16_t instance, uint32_t typ
     return &ne->file[where.offset];
 }
 
+const uint8_t *w16_resource_of_type(W16Host *host, uint16_t instance, const char *type,
+                                    uint32_t name_far, uint32_t *length_out)
+{
+    const W16Ne *ne = module_of(host, instance);
+    char name_text[NAME_SIZE];
+    uint16_t name = 0;
+    uint32_t name_length = 0;
+    uint32_t type_length = 0;
+    W16NeResource where;
+
+    while (type[type_length] != '\0') {
+        type_length++;
+    }
+    *length_out = 0;
+    if (ne == NULL || !name_of(host, name_far, &name, name_text, &name_length) ||
+        !w16_ne_resource(ne, 0, type, type_length, name, name_length != 0 ? name_text : NULL,
+                         name_length, &where)) {
+        return NULL;
+    }
+    *length_out = where.length;
+
+    return &ne->file[where.offset];
+}
+
 /* FindResource(hInstance, lpName, lpType): its handle, or 0. */
 cpu_next_t k16_FindResource(W16Host *host, GuestRegs *regs)
 {

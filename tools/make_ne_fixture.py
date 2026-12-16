@@ -15,7 +15,7 @@ the module for Windows 3.10 and verifies it. An .icon, a .cursor, a .bitmap or
 a .corebitmap (OS/2 1.x's header) source is a picture drawn as character art,
 in icon_gen.py's form (a bitmap's rows any length, all one), written as the
 .ico, .cur or .bmp file of its name in the object directory, where the .rc
-finds it. Every flag
+finds it; a .wav source goes there as it is. Every flag
 lives here, so the test that rebuilds a program to compare its bytes runs the
 very command the build ran: CMake writes a build's arguments to a file and
 names it with @.
@@ -50,6 +50,8 @@ BIND_FLAGS = ["-q", "-bt=windows", "-k", "-x"]
 STARTUP = "w16start"
 # Character art and the file each becomes for a .rc.
 PICTURES = {".icon": ".ico", ".cursor": ".cur", ".bitmap": ".bmp", ".corebitmap": ".bmp"}
+# Files a .rc names that are taken as they are, as a WAVE resource's sound.
+AS_THEY_ARE = (".wav",)
 # A library's code runs on its callers' stacks, so its DS is not SS (-zu), and
 # its exported functions' prologs load DS from AX, which KERNEL sets (-zW).
 LIBRARY_C_FLAGS = ["-q", "-bt=windows", "-ms", "-zW", "-zu", "-zl", "-s", "-2", "-wx", "-we",
@@ -167,16 +169,20 @@ def build(arguments):
             data = icon_gen.picture_file(icon_gen.icon_from_art(source, 32)
                                          if extension == ".icon"
                                          else icon_gen.cursor_from_art(source))
+        elif extension in AS_THEY_ARE:
+            with open(source, "rb") as stream:
+                data = stream.read()
         else:
             continue
-        with open(os.path.join(arguments.objdir, stem + PICTURES[extension]), "wb") as stream:
+        with open(os.path.join(arguments.objdir, stem + PICTURES.get(extension, extension)),
+                  "wb") as stream:
             stream.write(data)
     objects = []
     resources = None
     for source in arguments.sources:
         stem, extension = os.path.splitext(os.path.basename(source))
         target = os.path.join(arguments.objdir, stem + ".obj")
-        if extension in PICTURES:
+        if extension in PICTURES or extension in AS_THEY_ARE:
             continue
         if extension == ".rc":
             if resources is not None:
@@ -193,7 +199,7 @@ def build(arguments):
         elif extension == ".asm":
             run(["wasm"] + ASM_FLAGS + ["-fo=" + target, source], env)
         else:
-            fail("%s: not a .c, an .asm, an .rc, or a picture" % source)
+            fail("%s: not a .c, an .asm, an .rc, a picture or a sound" % source)
         objects.append(target)
 
     directives = [

@@ -441,6 +441,26 @@ typedef struct
 const uint8_t *w16_resource_bytes(W16Host *host, uint16_t instance, uint32_t type_far,
                                   uint32_t name_far, uint32_t *length_out, W16ResourcePlace *place);
 
+/*
+ * The same for a type named by @p type, a host string, as "WAVE" (res16.c).
+ */
+const uint8_t *w16_resource_of_type(W16Host *host, uint16_t instance, const char *type,
+                                    uint32_t name_far, uint32_t *length_out);
+
+/* MMSYSTEM's built entries (mm16.c, ADR-392). */
+cpu_next_t mm16_Wep(W16Host *host, GuestRegs *regs);
+cpu_next_t mm16_sndPlaySound(W16Host *host, GuestRegs *regs);
+cpu_next_t mm16_PlaySound(W16Host *host, GuestRegs *regs);
+cpu_next_t mm16_mmsystemGetVersion(W16Host *host, GuestRegs *regs);
+cpu_next_t mm16_NoDevices(W16Host *host, GuestRegs *regs);
+cpu_next_t mm16_waveOutGetNumDevs(W16Host *host, GuestRegs *regs);
+cpu_next_t mm16_waveOutGetDevCaps(W16Host *host, GuestRegs *regs);
+cpu_next_t mm16_waveOutGetErrorText(W16Host *host, GuestRegs *regs);
+cpu_next_t mm16_timeGetSystemTime(W16Host *host, GuestRegs *regs);
+cpu_next_t mm16_timeGetDevCaps(W16Host *host, GuestRegs *regs);
+cpu_next_t mm16_timePeriod(W16Host *host, GuestRegs *regs);
+cpu_next_t mm16_timeGetTime(W16Host *host, GuestRegs *regs);
+
 /* The task's libraries (module16.c): -1 when none is the one asked for. */
 int32_t w16_library_named(const W16Host *host, const char *name, uint32_t length);
 int32_t w16_library_of(const W16Host *host, uint16_t handle);

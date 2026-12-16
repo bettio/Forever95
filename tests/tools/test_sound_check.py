@@ -103,6 +103,18 @@ def main():
             failures.append("an 8-bit tune's samples are not widened as the driver widens them")
         check("an 8-bit stereo tune", silence + played_u8, None, rate=11025, tune_path=stereo)
 
+        # A WAV a program plays: the tune's own format, read back as the samples it played.
+        for what, held, rate, channels, width in (("mono 16-bit", tune, 22050, 1, 2),
+                                                  ("stereo 8-bit", u8, 11025, 2, 1)):
+            fmt, samples = sound_check.read_wav(path("tune.wav", sound_check.wav(held)))
+            frames = [value for frame in sound_check.frames_of(held) for value in frame]
+            if fmt != (1, channels, rate, rate * channels * width, channels * width, 8 * width):
+                failures.append(f"a {what} WAV's format {fmt}")
+            if width == 2 and samples != frames:
+                failures.append(f"a {what} WAV's samples are not the tune's")
+            if width == 1 and len(samples) != len(frames) // 2:
+                failures.append(f"a {what} WAV holds {len(samples) * 2} bytes, not {len(frames)}")
+
         data = sound_check.section(tune)
         if len(data) != sound_check.SECTION_SIZE:
             failures.append(f"a section of {len(data)} bytes")

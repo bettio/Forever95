@@ -30,6 +30,7 @@ typedef enum
     W16ModuleKeyboard,
     W16ModuleShell,
     W16ModuleSound,
+    W16ModuleMmsystem,
     W16ModuleCount
 } w16_module_t;
 

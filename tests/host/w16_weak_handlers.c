@@ -28,3 +28,19 @@
 W16_KERNEL_ENTRIES(W16_WEAK)
 W16_USER_ENTRIES(W16_WEAK)
 W16_GDI_ENTRIES(W16_WEAK)
+
+/* MMSYSTEM's (mm16.c, over WINMM), some of which serve several entries, each once. */
+#define W16_WEAK_HANDLER(handler) W16_WEAK(0, none, W16Pascal, 0, handler)
+
+W16_WEAK_HANDLER(mm16_Wep)
+W16_WEAK_HANDLER(mm16_sndPlaySound)
+W16_WEAK_HANDLER(mm16_PlaySound)
+W16_WEAK_HANDLER(mm16_mmsystemGetVersion)
+W16_WEAK_HANDLER(mm16_NoDevices)
+W16_WEAK_HANDLER(mm16_waveOutGetNumDevs)
+W16_WEAK_HANDLER(mm16_waveOutGetDevCaps)
+W16_WEAK_HANDLER(mm16_waveOutGetErrorText)
+W16_WEAK_HANDLER(mm16_timeGetSystemTime)
+W16_WEAK_HANDLER(mm16_timeGetDevCaps)
+W16_WEAK_HANDLER(mm16_timePeriod)
+W16_WEAK_HANDLER(mm16_timeGetTime)

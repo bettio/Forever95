@@ -1,0 +1,6 @@
+=W16MMSYS:devices|version=030A|wave_out=1|midi_out=0|wave_in=0
+=W16MMSYS:caps|result=0|name=Sound Blaster 16 Wave Out|channels=2|formats=00000FFF|none=2
+=W16MMSYS:error_text|result=0|length=82
+=W16MMSYS:time_caps|result=0|min=1|max=FFFF|small=97|begin=0|end=0|begin_0=97
+=W16MMSYS:time|fine=1|system=0|type=1|system_later=1
+=W16MMSYS:play|name=1|read=4454|memory=1|resource=1|missing=0|stop=1

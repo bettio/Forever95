@@ -22026,6 +22026,16 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                         REGENUMVALUE KERNEL REGQUERYVALUE KERNEL REGQUERYVALUEEX KERNEL
                         REGSETVALUEEX KERNEL REGFLUSHKEY KERNEL
                 OUT_VARIABLE w16_cell_program)
+            forever95_build_ne_fixture(
+                NAME W16MMSYS
+                SOURCES mmsys.c mmsys.rc ../fixtures/app_winmm_quiet.wav
+                IMPORTS SNDPLAYSOUND MMSYSTEM PLAYSOUND MMSYSTEM MMSYSTEMGETVERSION MMSYSTEM
+                        WAVEOUTGETNUMDEVS MMSYSTEM MIDIOUTGETNUMDEVS MMSYSTEM
+                        WAVEINGETNUMDEVS MMSYSTEM WAVEOUTGETDEVCAPS MMSYSTEM
+                        WAVEOUTGETERRORTEXT MMSYSTEM TIMEGETDEVCAPS MMSYSTEM
+                        TIMEBEGINPERIOD MMSYSTEM TIMEENDPERIOD MMSYSTEM TIMEGETTIME MMSYSTEM
+                        TIMEGETSYSTEMTIME MMSYSTEM
+                OUT_VARIABLE w16_mmsys_program)
             forever95_build_ne_fixture(NAME W16OWN SOURCES own.c OUT_VARIABLE w16_own_program)
             forever95_build_ne_fixture(
                 NAME W16FLT SOURCES faults.c limits.asm OUT_VARIABLE w16_flt_program)
@@ -23120,6 +23130,55 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             # What Solitaire asks of USER and GDI past WinMine (ADR-292): ShowCursor's
             # count, GetDCOrg, SetBrushOrg's origin before, and LineDDA's points, the
             # ones LineTo lights, handed to the program's own procedure one by one.
+            # MMSYSTEM for a 16-bit program (ADR-392), over WINMM, C: and the wave
+            # device: its version, devices, caps and texts, the time calls, and
+            # the tune from C: by name, the recording's one sound; silence from
+            # memory and from the program's own WAVE resource.
+            set(w16_tune_wav "${CMAKE_CURRENT_BINARY_DIR}/sound/TUNE.WAV")
+            add_custom_command(
+                OUTPUT "${w16_tune_wav}"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/sound"
+                COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_SOURCE_DIR}/tools/sound_check.py" wav
+                        "${CMAKE_SOURCE_DIR}/tests/sound/arpeggio_s16.txt" "${w16_tune_wav}"
+                DEPENDS "${CMAKE_SOURCE_DIR}/tools/sound_check.py"
+                        "${CMAKE_SOURCE_DIR}/tests/sound/arpeggio_s16.txt"
+                COMMENT "Writing the arpeggio as a WAV file"
+                VERBATIM)
+            set(w16_mmsystem_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/w16_mmsystem.txt")
+            file(WRITE "${w16_mmsystem_manifest}"
+                 "dir WINDOWS\n"
+                 "file WINDOWS\\TUNE.WAV ${w16_tune_wav}\n"
+                 "file WINDOWS\\QUIET.WAV ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_winmm_quiet.wav\n")
+            forever95_build_disk(
+                NAME w16_mmsystem
+                MANIFEST "${w16_mmsystem_manifest}"
+                FILES "${w16_tune_wav}" "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_winmm_quiet.wav"
+                OUT_VARIABLE w16_mmsystem_disk)
+            forever95_add_runtime_test(
+                NAME run.w16_mmsystem
+                APP "${w16_mmsys_program}"
+                SYSTEM wave_c
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}" "${FOREVER95_WINMM_LIBRARY}"
+                          "${w16_mmsystem_disk}"
+                SOUND sb16
+                SOUND_EXPECT "${CMAKE_SOURCE_DIR}/tests/sound/arpeggio_s16.txt"
+                LABELS "runtime;process;win32;win16;gui;component;sound"
+                TIMEOUT 40
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16MMSYS.txt"
+                EXPECT
+                    "APP: entered"
+                    "SOUND: 27561 frames, mono s16 at 22050 Hz, from frame 0 of the recording: as played"
+                    "RUN: exited"
+                    "APP_EXIT: 23"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "no Sound Blaster"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
             forever95_add_runtime_test(
                 NAME run.w16_sol
                 APP "${w16_sol_program}"

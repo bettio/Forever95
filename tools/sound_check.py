@@ -12,6 +12,7 @@ from the top of its phase, which starts at 0 and runs on from note to note.
 
   sound_check.py section TUNE OUT    the tune as the player's section holds it
   sound_check.py check TUNE WAV      whether the recording holds the tune
+  sound_check.py wav TUNE OUT        the tune as a WAV file a program plays
 
 What a Sound Blaster 16 plays is always 16-bit (the driver widens 8-bit
 samples, ADR-384), so a recording is compared as signed 16-bit samples: an
@@ -114,21 +115,42 @@ def triangle(phase, amplitude):
     return (value * amplitude) >> 14
 
 
-def played(tune):
-    """Each sample as the recording holds it: signed 16-bit, left and right interleaved."""
+def frames_of(tune):
+    """Each frame of the tune, a signed 16-bit sample per channel, before any narrowing."""
     phases = [0] * tune.channels
-    samples = []
     for frames, steps in tune.notes:
         for _ in range(frames):
             frame = []
             for channel in range(tune.channels):
-                value = triangle(phases[channel], tune.amplitude)
-                if tune.format == "u8":
-                    value = ((128 + (value >> 8)) - 128) << 8
-                frame.append(value)
+                frame.append(triangle(phases[channel], tune.amplitude))
                 phases[channel] = (phases[channel] + steps[channel]) & 0xFFFFFFFF
-            samples += frame if tune.channels == RECORDED_CHANNELS else frame * RECORDED_CHANNELS
+            yield frame
+
+
+def played(tune):
+    """Each sample as the recording holds it: signed 16-bit, left and right interleaved."""
+    samples = []
+    for frame in frames_of(tune):
+        if tune.format == "u8":
+            frame = [((128 + (value >> 8)) - 128) << 8 for value in frame]
+        samples += frame if tune.channels == RECORDED_CHANNELS else frame * RECORDED_CHANNELS
     return samples
+
+
+def wav(tune):
+    """The tune as a program plays it from a WAV file: its own rate, channels and format."""
+    width = 1 if tune.format == "u8" else 2
+    body = bytearray()
+    for frame in frames_of(tune):
+        for value in frame:
+            if tune.format == "u8":
+                body.append(128 + (value >> 8))
+            else:
+                body += struct.pack("<h", value)
+    fmt = struct.pack("<HHIIHH", 1, tune.channels, tune.rate, tune.rate * tune.channels * width,
+                      tune.channels * width, 8 * width)
+    return (b"RIFF" + struct.pack("<I", 4 + 8 + len(fmt) + 8 + len(body)) + b"WAVE" + b"fmt " +
+            struct.pack("<I", len(fmt)) + fmt + b"data" + struct.pack("<I", len(body)) + bytes(body))
 
 
 def read_wav(path):
@@ -192,14 +214,14 @@ def check(tune_path, wav_path):
 
 
 def main():
-    if len(sys.argv) != 4 or sys.argv[1] not in ("section", "check"):
+    if len(sys.argv) != 4 or sys.argv[1] not in ("section", "check", "wav"):
         print(__doc__, file=sys.stderr)
         return 2
     try:
         tune = read_tune(sys.argv[2])
-        if sys.argv[1] == "section":
+        if sys.argv[1] in ("section", "wav"):
             with open(sys.argv[3], "wb") as stream:
-                stream.write(section(tune))
+                stream.write(section(tune) if sys.argv[1] == "section" else wav(tune))
             return 0
         failures, summary = check(sys.argv[2], sys.argv[3])
     except (OSError, TuneError) as error:

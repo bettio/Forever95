@@ -7,10 +7,10 @@
 
   w16_modules.py EXP_DIRECTORY OUT.c
 
-EXP_DIRECTORY holds KERNEL.exp, USER.exp, GDI.exp, KEYBOARD.exp, SHELL.exp and
-SOUND.exp: one line per export, "ordinal NAME" with " const" after a constant
+EXP_DIRECTORY holds KERNEL.exp, USER.exp, GDI.exp, KEYBOARD.exp, SHELL.exp,
+SOUND.exp and MMSYSTEM.exp: one line per export, "ordinal NAME" with " const" after a constant
 entry, as read from Windows 95's own KRNL386.EXE, USER.EXE, GDI.EXE,
-KEYBOARD.DRV, SHELL.DLL and MMSOUND.DRV (the module SOUND). They are
+KEYBOARD.DRV, SHELL.DLL, MMSOUND.DRV (the module SOUND) and MMSYSTEM.DLL. They are
 facts, committed as the 32-bit registries' ordinals are. The C file holds
 each module's exports by ordinal, its names one after another, and the
 table w16_modules.h declares. Nothing W16HOST.EXE builds may name an export
@@ -20,7 +20,7 @@ these tables do not hold.
 import os
 import sys
 
-MODULES = ("KERNEL", "USER", "GDI", "KEYBOARD", "SHELL", "SOUND")
+MODULES = ("KERNEL", "USER", "GDI", "KEYBOARD", "SHELL", "SOUND", "MMSYSTEM")
 CONSTANT = 0x0001
 
 
