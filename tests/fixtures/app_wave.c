@@ -65,6 +65,7 @@ __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
 __declspec(dllimport) int __stdcall GetExitCodeProcess(void *hProcess, unsigned long *lpExitCode);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) char *__stdcall GetCommandLineA(void);
+__declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 
 #define CHILD_WAIT_MS 10000UL
@@ -245,6 +246,10 @@ void mainCRTStartup(void)
             if (wave(WAVE_OP_WRITE, (unsigned long) (tune + from), bytes, &value) != WAVE_OK ||
                 value != i + 1) {
                 written = 0;
+            }
+            /* The rest comes while the card plays the first: it must follow with no gap. */
+            if (i == 0) {
+                CALL(Sleep(60));
             }
         }
         if (wave(WAVE_OP_OPEN, TUNE_PARAMS, 0, 0) == WAVE_BUSY && run_child() == WAVE_BUSY) {

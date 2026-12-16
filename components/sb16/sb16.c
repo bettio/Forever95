@@ -14,8 +14,10 @@
  * just played from the client's buffers, widening 8-bit samples as it copies
  * them, so the card always plays 16 bits, and has three blocks' time to do
  * it. A buffer is answered once the block holding its last byte has been
- * played. With nothing more queued, the card plays a block of silence and
- * stops, and starts again when more comes.
+ * played. More that comes while the card plays goes into the blocks it has
+ * not reached, after the data they hold, so it follows with no gap. With
+ * nothing more queued, the card plays a block of silence and stops, and
+ * starts again when more comes.
  */
 
 #include <stdbool.h>
@@ -131,6 +133,8 @@ static uint32_t blocks_played;
 static bool card_running;
 /* The first block with no data in it: the card stops once it has been played. */
 static uint32_t silent_from;
+/* The samples of data each block of the ring held when it was filled, silence after them. */
+static uint32_t block_data[BLOCKS];
 
 static const uint32_t rates[] = {5512U, 8000U, 11025U, 16000U, 22050U, 32000U, 44100U};
 static const sound_pcm_rate_t rate_names[] = {
@@ -285,12 +289,15 @@ static const uint8_t *buffer_bytes(const sound_pcm_t *request)
     return (const uint8_t *) (data_at + (at - data_paddr));
 }
 
-/* One block filled from the buffers in order, silence after them; whether any data went in. */
-static bool fill_block(uint32_t block)
+/*
+ * One block filled from the buffers in order, from sample @p start on,
+ * silence after them; the samples of data it then holds.
+ */
+static uint32_t fill_block(uint32_t block, uint32_t start)
 {
     int16_t *to = (int16_t *) (ring_at + (block % BLOCKS) * block_bytes);
     uint32_t samples = block_bytes / 2U;
-    uint32_t done = 0;
+    uint32_t done = start;
 
     for (uint32_t i = 0; i < buffers_len && done < samples; i++) {
         Buffer *buffer = &buffers[(buffers_head + i) % SOUND_PCM_QUEUE_CAPACITY];
@@ -310,13 +317,37 @@ static bool fill_block(uint32_t block)
         }
     }
 
-    bool data = done != 0;
+    uint32_t data = done;
 
     while (done < samples) {
         to[done++] = 0;
     }
+    block_data[block % BLOCKS] = data;
 
     return data;
+}
+
+/*
+ * More came while the card plays: it goes into the blocks the card has not
+ * started yet, after the data each already holds, in place of the silence
+ * they were filled with, so that it follows the data before it with no gap.
+ * The block the card plays now is left alone: its DMA is reading it.
+ */
+static void top_up(void)
+{
+    uint32_t samples = block_bytes / 2U;
+
+    silent_from = UINT32_MAX;
+    for (uint32_t block = blocks_played + 1U; block < blocks_filled; block++) {
+        uint32_t held = block_data[block % BLOCKS];
+
+        if (held < samples) {
+            held = fill_block(block, held);
+        }
+        if (held == 0 && silent_from == UINT32_MAX) {
+            silent_from = block;
+        }
+    }
 }
 
 /*
@@ -357,7 +388,7 @@ static void card_start(void)
         buffers[(buffers_head + i) % SOUND_PCM_QUEUE_CAPACITY].last_block = UINT32_MAX;
     }
     for (uint32_t block = 0; block < BLOCKS; block++) {
-        if (!fill_block(blocks_filled++) && silent_from == UINT32_MAX) {
+        if (fill_block(blocks_filled++, 0) == 0 && silent_from == UINT32_MAX) {
             silent_from = block;
         }
     }
@@ -504,8 +535,7 @@ static void from_client(void)
     if (stream_state == StreamPlaying && !card_running && buffers_len != 0) {
         card_start();
     } else if (card_running && buffers_len != 0) {
-        /* More came before the silence was played out: the card plays it after the silence. */
-        silent_from = UINT32_MAX;
+        top_up();
     }
     microkit_notify(CLIENT);
 }
@@ -528,7 +558,7 @@ static void from_card(void)
         /* A whole block of silence played after the last data: the card stops at its next end. */
         dsp_write(DSP_EXIT_AUTO_16);
         card_running = false;
-    } else if (!fill_block(blocks_filled) && silent_from == UINT32_MAX) {
+    } else if (fill_block(blocks_filled, 0) == 0 && silent_from == UINT32_MAX) {
         silent_from = blocks_filled;
     }
     blocks_filled++;
