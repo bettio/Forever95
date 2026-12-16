@@ -1241,6 +1241,7 @@ void mainCRTStartup(void)
         ExitProcess(EXIT_NO_MEGABYTE);
     }
     dos_start(&vm, &dos, &host_os, &host, loaded.psp);
+    dos.streams_given = given_handles && mz;
     dos_process_start(&host.processes, loaded.psp);
     chars_start(&host.chars);
     long_names_start(&host.long_names, &long_os, 0);

@@ -24133,12 +24133,13 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
         # escapes, and ERRORS, whose lines are known.
         forever95_build_dos_fixture(NAME BYTES SOURCES bytes.c OUT_VARIABLE dos_bytes_program)
         file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_runner.txt"
-            CONTENT "dir DOS\nfile DOS\\BYTES.EXE ${dos_bytes_program}\nfile DOS\\ERRORS.EXE ${dos_errors_program}\ndir D1\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+            CONTENT "dir DOS\nfile DOS\\BYTES.EXE ${dos_bytes_program}\nfile DOS\\ERRORS.EXE ${dos_errors_program}\nfile DOS\\DEVICES.EXE ${dos_devices_program}\ndir D1\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
             @ONLY)
         forever95_build_disk(
             NAME dos_runner
             MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_runner.txt"
-            FILES "${dos_bytes_program}" "${dos_errors_program}" "${FOREVER95_DOSHOST_PROGRAM}"
+            FILES "${dos_bytes_program}" "${dos_errors_program}" "${dos_devices_program}"
+                  "${FOREVER95_DOSHOST_PROGRAM}"
             OUT_VARIABLE FOREVER95_DISK_DOS_RUNNER)
         forever95_add_qemu_test(
             NAME k32.dos_mplx
@@ -24326,7 +24327,8 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
 
         # The runner COMMAND.COM's tests use, in the form of D2's: programs
         # given a file as their output streams, in a directory given, the
-        # files printed after them with their control bytes shown.
+        # files printed after them with their control bytes shown. DEVICES
+        # shows what 4400h says of the streams a box was given.
         forever95_add_qemu_test(
             NAME k32.dos_command_runner
             SUITE k32.dos_command

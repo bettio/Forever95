@@ -1,3 +1,4 @@
 run E1 20 out,cwd=C:\D1 C:\DOS\ERRORS.EXE
 run E2 20 red C:\DOS\ERRORS.EXE
 run B1 20 out,cwd=C:\D1 C:\DOS\BYTES.EXE
+run V1 20 out,cwd=C:\D1 C:\DOS\DEVICES.EXE

@@ -56,3 +56,28 @@
 =B1.OUT|a \x09b\x1Bc\\d \r
 =B1.OUT>last\x20
 =B1|exit=0
+=V1.OUT=827
+=V1.OUT|via CON\r
+=V1.OUT|DEVICES:start|h0=80C0|h1=80C0|h2=80C0|h3=80C0|h4=A0C0\r
+=V1.OUT|DEVICES:nul|word=8084\r
+=V1.OUT|DEVICES:nul_lower_ext|word=8084\r
+=V1.OUT|DEVICES:nul_in_dir|word=8084\r
+=V1.OUT|DEVICES:nul_no_dir|error=0003\r
+=V1.OUT|DEVICES:nul_made|word=8084\r
+=V1.OUT|DEVICES:con|word=80D3\r
+=V1.OUT|DEVICES:con_colon|word=80D3\r
+=V1.OUT|DEVICES:aux|word=80C0\r
+=V1.OUT|DEVICES:com1|word=80C0\r
+=V1.OUT|DEVICES:prn|word=A0C0\r
+=V1.OUT|DEVICES:lpt1|word=A0C0\r
+=V1.OUT|DEVICES:clock|word=80C8\r
+=V1.OUT|DEVICES:not_a_device|error=0002\r
+=V1.OUT|DEVICES:nul_io|written=0005|read=0000|seek=0000|seek_cf=0\r
+=V1.OUT|DEVICES:find_nul_in_dir|attributes=40|name=NUL|next=0012\r
+=V1.OUT|DEVICES:find_nul_no_dir|error=0003\r
+=V1.OUT|DEVICES:long_nul_in_dir|attributes=40|name=NUL|next=0012|closed=1\r
+=V1.OUT|DEVICES:long_nul_no_dir|error=0003\r
+=V1.OUT|DEVICES:long_nul_extension|attributes=40|name=NUL|next=0012|closed=1\r
+=V1.OUT|DEVICES:long_clock|attributes=40|name=CLOCK$|next=0012|closed=1\r
+=V1.OUT|DEVICES:END|verdict=0\r
+=V1|exit=0

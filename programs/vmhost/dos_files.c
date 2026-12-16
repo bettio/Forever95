@@ -667,7 +667,10 @@ static cpu_next_t on_path(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t function)
 
 /*
  * 4400h: what a handle is, in DX. CON is a device with standard input and
- * output as Windows 95 answered for handle 1 (W1); the other devices are
+ * output as Windows 95 answered for handle 1 (W1), but where the box was
+ * given the program's streams: there their CON is a plain device, which
+ * Windows 95's COMMAND.COM took for no screen, clearing with ESC [2J at CLS
+ * (D2's T11; PROVISIONAL, B8: the word itself). The other devices are
  * plain ones, and a device's word is in AX too. A file is its drive, with
  * bit 6 until a write reaches it, and AX is kept (D1LFN: 0042h on a file
  * 5Ah made, 0002h once written, AX=4400h; PROVISIONAL, one sample).
@@ -680,7 +683,9 @@ static cpu_next_t device_information(Vm *vm, Dos *dos, GuestRegs *regs)
     if (entry == FREE_HANDLE) {
         return dos_fail(regs, DOS_ERROR_INVALID_HANDLE);
     }
-    if (is_con(dos, entry)) {
+    if (entry == DOS_FILE_CON && dos->streams_given) {
+        information = DEVICE_OTHER;
+    } else if (is_con(dos, entry)) {
         information = DEVICE_CON;
     } else if (entry == DOS_FILE_PRN) {
         information = DEVICE_PRINTER;

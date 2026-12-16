@@ -328,6 +328,11 @@ typedef struct
     uint16_t last_error;
     /* VERIFY's setting, which 2Eh sets and 54h reads: writes are checked by nothing here. */
     bool verify;
+    /*
+     * Whether the box was given the program's standard streams, as a start
+     * with redirected handles gives them: their CON is then no console.
+     */
+    bool streams_given;
 } Dos;
 
 /* What serves a DOS program's events: INT 20h and 21h, its own handlers, the stubs. */
