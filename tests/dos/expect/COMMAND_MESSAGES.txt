@@ -1,0 +1,210 @@
+=T03.OUT=549
+=T03.OUT|[alpha]\r
+=T03.OUT|[  spaced value  ]\r
+=T03.OUT|[] empty\r
+=T03.OUT|[Mixed Case] [Mixed Case]\r
+=T03.OUT|Syntax error\r
+=T03.OUT|[]\r
+=T03.OUT|[space in name]\r
+=T03.OUT|"quoted value"\r
+=T03.OUT| undefined\r
+=T03.OUT|alphaalpha twice\r
+=T03.OUT|D2A\r
+=T03.OUT|D2A alone\r
+=T03.OUT|alpha;more\r
+=T03.OUT|Syntax error\r
+=T03.OUT|Syntax error\r
+=T03.OUT|Syntax error\r
+=T03.OUT|TMP=C:\\WINDOWS\\TEMP\r
+=T03.OUT|TEMP=C:\\WINDOWS\\TEMP\r
+=T03.OUT|PROMPT=$p$g\r
+=T03.OUT|winbootdir=C:\\WINDOWS\r
+=T03.OUT|PATH=C:\\WINDOWS;C:\\WINDOWS\\COMMAND\r
+=T03.OUT|COMSPEC=C:\\WINDOWS\\COMMAND.COM\r
+=T03.OUT|windir=C:\\WINDOWS\r
+=T03.OUT|D2B=  spaced value  \r
+=T03.OUT|D2LOWER=Mixed Case\r
+=T03.OUT|D2 Y=space in name\r
+=T03.OUT|D2Q="quoted value"\r
+=T03.OUT|D2S=two spaces before name\r
+=T03.OUT|D2T =space before equals\r
+=T03.OUT|D2U= space after equals\r
+=T03.OUT|end\r
+=T03|exit=0
+=T10.OUT=*
+=T10.OUT|Bad command or file name\r
+=T10.OUT|Bad command or file name\r
+=T10.OUT|Bad command or file name\r
+=T10.OUT|Bad command or file name\r
+=T10.OUT|Invalid directory\r
+=T10.OUT|File not found - C:\\D2\\DATA\\NOFILE.TXT           \r
+=T10.OUT|File not found\r
+=T10.OUT|File not found - C:\\D2\\WORK\\NOFILE.TXT           \r
+=T10.OUT|File not found - C:\\D2\\DATA\\NOFILE.TXT           \r
+=T10.OUT|        0 file(s) copied\r
+=T10.OUT|Directory already exists\r
+=T10.OUT|Invalid path, not directory,\r
+=T10.OUT|or directory not empty\r
+=T10.OUT|\r
+=T10.OUT| Volume in drive C has no label\r
+=T10.OUT| Volume Serial Number is *\r
+=T10.OUT| Directory of C:\\D2\r
+=T10.OUT|\r
+=T10.OUT|File not found\r
+=T10.OUT| * bytes free\r
+=T10.OUT|\r
+=T10.OUT| Volume in drive C has no label\r
+=T10.OUT| Volume Serial Number is *\r
+=T10.OUT| Directory of C:\\D2\\DATA\r
+=T10.OUT|\r
+=T10.OUT|File not found\r
+=T10.OUT| * bytes free\r
+=T10.OUT|Invalid drive specification\r
+=T10.OUT|after bad drive\r
+=T10.OUT|Syntax error\r
+=T10.OUT|Syntax error\r
+=T10.OUT|Required parameter missing\r
+=T10.OUT|Required parameter missing\r
+=T10.OUT|Required parameter missing\r
+=T10.OUT|Required parameter missing -                                 \r
+=T10.OUT|Required parameter missing\r
+=T10.OUT|Required parameter missing\r
+=T10.OUT|Syntax error\r
+=T10.OUT|File creation error\r
+=T10.OUT|File not found\r
+=T10.OUT|before goto\r
+=T10.OUT|Label not found\r
+=T10|exit=0
+=T11.OUT=787
+=T11.OUT|\r
+=T11.OUT|Windows 95. [Version 4.00.1111]\r
+=T11.OUT|\r
+=T11.OUT|TMP=C:\\WINDOWS\\TEMP\r
+=T11.OUT|TEMP=C:\\WINDOWS\\TEMP\r
+=T11.OUT|PROMPT=$p$g\r
+=T11.OUT|winbootdir=C:\\WINDOWS\r
+=T11.OUT|PATH=C:\\WINDOWS;C:\\WINDOWS\\COMMAND\r
+=T11.OUT|COMSPEC=C:\\WINDOWS\\COMMAND.COM\r
+=T11.OUT|windir=C:\\WINDOWS\r
+=T11.OUT|\r
+=T11.OUT| Volume in drive C has no label\r
+=T11.OUT| Volume Serial Number is *\r
+=T11.OUT|\r
+=T11.OUT| Volume in drive C has no label\r
+=T11.OUT| Volume Serial Number is *\r
+=T11.OUT|C:\\D2\\WORK\r
+=T11.OUT|C:\\D2\\DATA\r
+=T11.OUT|C:\\D2\r
+=T11.OUT|C:\\D2\r
+=T11.OUT|C:\\D2\\WORK\r
+=T11.OUT|C:\\D2\\WORK\r
+=T11.OUT|PATH=C:\\WINDOWS;C:\\WINDOWS\\COMMAND\r
+=T11.OUT|VERIFY is off\r
+=T11.OUT|BREAK is off\r
+=T11.OUT|VERIFY is on\r
+=T11.OUT|BREAK is on\r
+=T11.OUT|Active code page: 437\r
+=T11.OUT|\r
+=T11.OUT|C:\\D2\\DATA\\FILE1.TXT\r
+=T11.OUT|\r
+=T11.OUT|C:\\D2\\DATA\\LONG FOL\r
+=T11.OUT|\r
+=T11.OUT|C:\\D2\\WORK\r
+=T11.OUT|Current date is *\r
+=T11.OUT|Enter new date (mm-dd-yy):  \r\r
+=T11.OUT|Current time is *\r
+=T11.OUT|Enter new time:  \r\r
+=T11.OUT|no final newlineafter noeol\r
+=T11.OUT|PATH=C:\\D2\\ORD3;C:\\WINDOWS\\COMMAND\r
+=T11.OUT|No Path\r
+=T11.OUT|\r
+=T11.OUT|\x1B[2Jafter cls\r
+=T11|exit=0
+=T14.OUT=653
+=T14.OUT|\r
+=T14.OUT|C:\\D2\\WORK>echo first line with echo on\r
+=T14.OUT|first line with echo on\r
+=T14.OUT|at-sign hides this command\r
+=T14.OUT|\r
+=T14.OUT|C:\\D2\\WORK>rem a remark with echo on\r
+=T14.OUT|\r
+=T14.OUT|C:\\D2\\WORK>set D2E=1\r
+=T14.OUT|\r
+=T14.OUT|C:\\D2\\WORK>if exist C:\\D2\\DATA\\FILE1.TXT echo exists\r
+=T14.OUT|exists\r
+=T14.OUT|\r
+=T14.OUT|C:\\D2\\WORK>for %a in (1 2) do echo loop %a\r
+=T14.OUT|\r
+=T14.OUT|C:\\D2\\WORK>echo loop 1\r
+=T14.OUT|loop 1\r
+=T14.OUT|\r
+=T14.OUT|C:\\D2\\WORK>echo loop 2\r
+=T14.OUT|loop 2\r
+=T14.OUT|\r
+=T14.OUT|\r
+=T14.OUT|C:\\D2\\WORK>goto next\r
+=T14.OUT|\r
+=T14.OUT|C:\\D2\\WORK>C:\\D2\\BIN\\RC.COM 0\r
+=T14.OUT|\r
+=T14.OUT|C:\\D2\\WORK>echo off\r
+=T14.OUT|now off\r
+=T14.OUT|\r
+=T14.OUT|C>echo with n g prompt\r
+=T14.OUT|with n g prompt\r
+=T14.OUT|\r
+=T14.OUT|[C:\\D2\\WORK]\r
+=T14.OUT|>echo with two-line prompt\r
+=T14.OUT|with two-line prompt\r
+=T14.OUT|\r
+=T14.OUT|C>echo with default prompt\r
+=T14.OUT|with default prompt\r
+=T14.OUT|\r
+=T14.OUT|C>echo with no PROMPT variable\r
+=T14.OUT|with no PROMPT variable\r
+=T14.OUT|end\r
+=T14|exit=0
+=T10R.OUT=*
+=T10R.OUT|        0 file(s) copied\r
+=T10R.OUT|\r
+=T10R.OUT| Volume in drive C has no label\r
+=T10R.OUT| Volume Serial Number is *\r
+=T10R.OUT| Directory of C:\\D2\r
+=T10R.OUT|\r
+=T10R.OUT| * bytes free\r
+=T10R.OUT|\r
+=T10R.OUT| Volume in drive C has no label\r
+=T10R.OUT| Volume Serial Number is *\r
+=T10R.OUT| Directory of C:\\D2\\DATA\r
+=T10R.OUT|\r
+=T10R.OUT| * bytes free\r
+=T10R.OUT|after bad drive\r
+=T10R.OUT|before goto\r
+=T10R.ERR=732
+=T10R.ERR|Bad command or file name\r
+=T10R.ERR|Bad command or file name\r
+=T10R.ERR|Bad command or file name\r
+=T10R.ERR|Bad command or file name\r
+=T10R.ERR|Invalid directory\r
+=T10R.ERR|File not found - C:\\D2\\DATA\\NOFILE.TXT           \r
+=T10R.ERR|File not found\r
+=T10R.ERR|File not found - C:\\D2\\WORK\\NOFILE.TXT           \r
+=T10R.ERR|File not found - C:\\D2\\DATA\\NOFILE.TXT           \r
+=T10R.ERR|Directory already exists\r
+=T10R.ERR|Invalid path, not directory,\r
+=T10R.ERR|or directory not empty\r
+=T10R.ERR|File not found\r
+=T10R.ERR|File not found\r
+=T10R.ERR|Invalid drive specification\r
+=T10R.ERR|Syntax error\r
+=T10R.ERR|Syntax error\r
+=T10R.ERR|Required parameter missing\r
+=T10R.ERR|Required parameter missing\r
+=T10R.ERR|Required parameter missing\r
+=T10R.ERR|Required parameter missing -                                 \r
+=T10R.ERR|Required parameter missing\r
+=T10R.ERR|Required parameter missing\r
+=T10R.ERR|Syntax error\r
+=T10R.ERR|File creation error\r
+=T10R.ERR|File not found\r
+=T10R.ERR|Label not found\r
+=T10R|exit=0

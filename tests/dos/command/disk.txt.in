@@ -17,11 +17,16 @@ file D2\BAT\SUB1.BAT @dos_command_bat@/SUB1.BAT
 file D2\BAT\SUB3.BAT @dos_command_bat@/SUB3.BAT
 file D2\BAT\SUB4.BAT @dos_command_bat@/SUB4.BAT
 file D2\BAT\CHAIN.BAT @dos_command_bat@/CHAIN.BAT
+file D2\BAT\T03.BAT @dos_command_bat@/T03.BAT
+file D2\BAT\T10.BAT @dos_command_bat@/T10.BAT
+file D2\BAT\T11.BAT @dos_command_bat@/T11.BAT
+file D2\BAT\T14.BAT @dos_command_bat@/T14.BAT
 dir D2\BIN
 file D2\BIN\RC.COM @FOREVER95_DOS_DIR@/RC.COM
 file D2\BIN\D2CON.EXE @FOREVER95_APP_DOS_D2CON_FIXTURE@
 dir D2\DATA
 file D2\DATA\FILE1.TXT @dos_command_data@/FILE1.TXT
+file D2\DATA\NOEOL.TXT @dos_command_data@/NOEOL.TXT
 dir "D2\DATA\Long Folder Name"
 file "D2\DATA\Long Folder Name\Long Text File.txt" "@dos_command_data@/Long Folder Name/Long Text File.txt"
 dir D2\WORK

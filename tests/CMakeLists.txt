@@ -24570,6 +24570,39 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "APP: fault"
                     "USER_EXCEPTION:"
                     "PANIC:")
+            # The messages and the streams they go to (T10, and T10R with its
+            # standard output and error apart), SET (T03), the small commands
+            # (T11) and ECHO on (T14). The volume's serial, its free bytes and the
+            # clock are this box's own: masked on both sides, so the files' sizes
+            # that hold the free bytes are too.
+            forever95_add_qemu_test(
+                NAME k32.dos_command_messages
+                SUITE k32.dos_command
+                APP "${FOREVER95_APP_DOS_COMMAND_FIXTURE}"
+                INPUT "${CMAKE_CURRENT_SOURCE_DIR}/dos/command/MESSAGES.LST"
+                SYSTEM c_drive
+                LIBRARIES "${dos_command_disk}"
+                LABELS "component;win32;process;local"
+                TIMEOUT 150
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/COMMAND_MESSAGES.txt"
+                STDOUT_MASK
+                    "Serial Number is [0-9A-F]{4}-[0-9A-F]{4}" "Serial Number is *"
+                    " +[0-9,]+ bytes free" " * bytes free"
+                    "Current date is [A-Za-z]{3} [0-9]{2}-[0-9]{2}-[0-9]{4}" "Current date is *"
+                    "Current time is [ 0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{2}[ap]" "Current time is *"
+                    "^(T10R?\\.OUT)=[0-9]+$" "\\1=*"
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\WINDOWS\\COMMAND.COM"
+                    "CHECK: dos_command_steps PASS"
+                    "CHECK: space_destroyed PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
         endif()
 
         # ADR-319, D2's W6: DOS programs Windows 95 knows by their files'
