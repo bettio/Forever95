@@ -8,6 +8,7 @@
  * Apache-2.0.
  */
 
+#include "system_sounds.h"
 #include "user32.h"
 
 #include "gui_dialog.h"
@@ -713,6 +714,8 @@ uint32_t user32_message_box(GuiCall *call, uint32_t owner, const char *text, con
         user32_dialog_item(box, state->focus_id != 0 ? state->focus_id : state->default_id);
 
     (void) user32_send(call, box, WM_INITDIALOG, focus, 0, NULL);
+    /* The box sounds as it appears: the scheme's sound for its icon (ADR-390). */
+    (void) system_sound_request(type & MB_ICONMASK);
 
     return run_box(call, state, box, owner, owner_was_disabled);
 }

@@ -5,6 +5,7 @@
  */
 
 #include "kernel32.h"
+#include "system_sounds.h"
 
 #include "file.h"
 #include "file_path.h"
@@ -249,13 +250,14 @@ void WINAPI k32_OutputDebugStringA(const char *lpOutputString)
 }
 
 /*
- * Windows 95 ignores both arguments and plays the default sound, which a
- * machine without sound does not (PROVISIONAL: unmeasured).
+ * Windows 95 ignores both arguments and plays the default sound (PROVISIONAL:
+ * unmeasured), here through MMTASK.EXE (ADR-390); with no helper, nothing.
  */
 BOOL WINAPI k32_Beep(DWORD dwFreq, DWORD dwDuration)
 {
     (void) dwFreq;
     (void) dwDuration;
+    (void) system_sound_request(SYSTEM_SOUND_BEEP);
 
     return TRUE;
 }

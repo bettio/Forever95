@@ -100,6 +100,17 @@ forever95_build_program(
     OUT_VARIABLE winmm_library)
 set(FOREVER95_WINMM_LIBRARY "${winmm_library}" PARENT_SCOPE)
 
+# MMTASK.EXE, the system sounds' helper (ADR-390): it plays through WINMM what
+# MessageBeep, Beep and message boxes ask the kernel for. GUI trees only, as
+# WINMM is.
+forever95_build_program(
+    NAME MMTASK.EXE
+    DIRECTORY mmtask
+    SOURCES mmtask.c
+    IMPORTS kernel32.def winmm.def
+    OUT_VARIABLE mmtask_program)
+set(FOREVER95_MMTASK_PROGRAM "${mmtask_program}" PARENT_SCOPE)
+
 # W16HOST.EXE, the host a 16-bit Windows program runs in (ADR-269, ADR-276,
 # ADR-278): a windowed program, so GUI trees only, built from the VM host's
 # sources and its own. The kernel's LDT rule and the V86 monitor's decoder

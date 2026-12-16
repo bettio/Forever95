@@ -24,6 +24,7 @@
 #include "registry.h"
 #include "scheduler.h"
 #include "syscall_limits.h"
+#include "system_sounds.h"
 #include "thread.h"
 #include "user_access.h"
 #include "user_frame.h"
@@ -404,6 +405,14 @@ static void serve_private(TrapFrame *frame, uint32_t id)
     case SYSCALL_CONSOLE_HOST:
         frame->eax = k32_console_host_serve(frame->ecx, frame->edx);
         return;
+
+    case SYSCALL_SYSTEM_SOUNDS: {
+        uint32_t value;
+
+        frame->eax = system_sounds_serve(frame->ecx, &value);
+        frame->edx = value;
+        return;
+    }
 
     case SYSCALL_TIME_MS:
         frame->eax = scheduler_milliseconds();

@@ -53,6 +53,7 @@
 #include "shared_views.h"
 #include "syscall.h"
 #include "system_dlls.h"
+#include "system_sounds.h"
 #include "thread.h"
 #include "user_startup.h"
 #include "volume.h"
@@ -328,6 +329,7 @@
 #define GUI_WINMM_WAVEOUT_SUITE "gui.winmm_waveout"
 #define GUI_WINMM_PLAYSOUND_SUITE "gui.winmm_playsound"
 #define GUI_WINMM_TIME_SUITE "gui.winmm_time"
+#define GUI_MMTASK_SUITE "gui.mmtask"
 #define COMPONENT_VOLUME_DIES_SUITE "component.volume_dies"
 #define COMPONENT_VOLUME_FULL_SUITE "component.volume_full"
 #define FS_MOUNT_SUITE "fs.mount"
@@ -4459,6 +4461,27 @@ static void run_winmm_time_suite(const SuiteContext *context)
 
     run_self_checking_application(context, time_checks,
                                   sizeof(time_checks) / sizeof(time_checks[0]));
+}
+
+/*
+ * System sounds through MMTASK.EXE (ADR-390), over C: and the wave device:
+ * five requests taken, the one made with no helper dropped.
+ */
+static void run_mmtask_suite(const SuiteContext *context)
+{
+    static const AppCheck mmtask_checks[] = {
+        {"mmtask_ready", APP_MMTASK_READY},
+        {"mmtask_one", APP_MMTASK_ONE},
+        {"mmtask_beep", APP_MMTASK_BEEP},
+        {"mmtask_quiet", APP_MMTASK_QUIET},
+        {"mmtask_box", APP_MMTASK_BOX},
+        {"mmtask_again", APP_MMTASK_AGAIN},
+        {"mmtask_stack_balance", APP_MMTASK_STACK_BALANCE},
+    };
+    uint32_t before = system_sounds_delivered();
+
+    run_wave_checks(context, mmtask_checks, sizeof(mmtask_checks) / sizeof(mmtask_checks[0]), 4);
+    qemu_test_check("mmtask_delivered", system_sounds_delivered() - before == 5U);
 }
 #endif
 
@@ -13485,6 +13508,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_winmm_playsound_suite(context);
     } else if (strcmp(name, GUI_WINMM_TIME_SUITE) == 0) {
         run_winmm_time_suite(context);
+    } else if (strcmp(name, GUI_MMTASK_SUITE) == 0) {
+        run_mmtask_suite(context);
 #endif
     } else if (strcmp(name, FS_MOUNT_SUITE) == 0) {
         run_fs_mount_suite(context, 2);

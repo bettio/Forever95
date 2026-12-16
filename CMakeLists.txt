@@ -293,6 +293,7 @@ add_library(forever95_core OBJECT
     kernel/win32/console_screen.c
     kernel/win32/file_path.c
     kernel/win32/device_names.c
+    kernel/win32/system_sounds.c
     kernel/win32/volume.c
     kernel/win32/wave.c
     kernel/win32/file_object.c

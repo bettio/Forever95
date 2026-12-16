@@ -90,6 +90,26 @@ static void run_shell(char *command_line)
     say_number("", name, " ended, exit code ", code);
 }
 
+/*
+ * MMTASK.EXE, the system sounds' helper (ADR-390), for the whole of init's
+ * life: started once, before the shell, wherever it is found, and not
+ * waited for. A boot without it, as every serial one, has no system sounds
+ * (PROVISIONAL: one that ends is not started again).
+ */
+static void start_mmtask(void)
+{
+    /* Static, so it starts zeroed without a C runtime to zero it. */
+    static STARTUPINFOA startup;
+    static char command_line[] = "MMTASK.EXE";
+    PROCESS_INFORMATION started;
+
+    startup.cb = sizeof(startup);
+    if (CreateProcessA(0, command_line, 0, 0, FALSE, 0, 0, 0, &startup, &started)) {
+        CloseHandle(started.hThread);
+        CloseHandle(started.hProcess);
+    }
+}
+
 typedef BOOL(WINAPI *SystemParametersInfoAProcedure)(UINT uiAction, UINT uiParam, void *pvParam,
                                                      UINT fWinIni);
 
@@ -183,6 +203,7 @@ void mainCRTStartup(void)
     keep_start();
     supervise_start();
     restore_wallpaper();
+    start_mmtask();
 
     GetPrivateProfileStringA("boot", "shell", "", shell, sizeof(shell), "SYSTEM.INI");
     program_name(shell, name, sizeof(name));

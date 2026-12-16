@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
  */
 
+#include "system_sounds.h"
 #include "user32.h"
 
 #include "codepage.h"
@@ -269,10 +270,14 @@ void WINAPI u32_SetLastErrorEx(DWORD dwErrCode, DWORD dwType)
     thread_set_last_error(dwErrCode);
 }
 
-/* There is no sound; Windows 95 answers TRUE for every kind it was asked for (Q19DRAW). */
+/*
+ * The scheme's sound for the kind, played by MMTASK.EXE (ADR-390); with no
+ * helper, nothing. Windows 95 answers TRUE for every kind it was asked for
+ * (Q19DRAW), with no sound card too.
+ */
 BOOL WINAPI u32_MessageBeep(DWORD uType)
 {
-    (void) uType;
+    (void) system_sound_request(uType);
 
     return TRUE;
 }

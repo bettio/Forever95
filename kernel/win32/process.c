@@ -31,6 +31,7 @@
 #include "shared_objects.h"
 #include "shared_views.h"
 #include "syscall.h"
+#include "system_sounds.h"
 #include "thread.h"
 #include "tls.h"
 #include "user_frame.h"
@@ -1324,6 +1325,7 @@ static void end(Win32Process *process)
     give_files_back(process);
     component_process_ended(process);
     wave_process_ended(process);
+    system_sounds_process_ended(process);
     process_leave_console(process);
     console_owner_gone(process_id(process), end_view);
 

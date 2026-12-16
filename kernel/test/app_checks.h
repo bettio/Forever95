@@ -2691,6 +2691,15 @@
 #define APP_TIME_SELF_KILL 0x0080
 #define APP_TIME_STACK_BALANCE 0x0100
 
+/* gui.mmtask, one bit per check its program makes (ADR-390). */
+#define APP_MMTASK_READY 0x0001
+#define APP_MMTASK_ONE 0x0002
+#define APP_MMTASK_BEEP 0x0004
+#define APP_MMTASK_QUIET 0x0008
+#define APP_MMTASK_BOX 0x0010
+#define APP_MMTASK_AGAIN 0x0020
+#define APP_MMTASK_STACK_BALANCE 0x0040
+
 /* fs.mount, one bit per check the mount program makes (ADR-178). */
 #define APP_FS_MOUNT_PRESENT 0x0001
 #define APP_FS_MOUNT_MISSING 0x0002

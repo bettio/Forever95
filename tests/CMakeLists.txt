@@ -21244,6 +21244,51 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "APP: fault"
                 "USER_EXCEPTION:"
                 "PANIC:")
+
+        # System sounds through MMTASK.EXE (ADR-390), over C: and the wave
+        # device: MessageBeep's asterisk plays the tune, the recording's one
+        # sound; MessageBeep's hand, Beep and a message box play silence. The
+        # helper is ended and started again: a request made between is dropped.
+        forever95_build_pe_fixture(
+            NAME app_mmtask
+            SOURCE app_mmtask.c
+            DEF kernel32_mmtask.def
+            LIBRARIES advapi32_mmtask.def user32_mmtask.def
+            PROFILE minimal
+            OUT_VARIABLE FOREVER95_APP_MMTASK_FIXTURE)
+
+        forever95_add_qemu_test(
+            NAME gui.mmtask
+            APP "${FOREVER95_APP_MMTASK_FIXTURE}"
+            SYSTEM wave_c
+            LIBRARIES "${FOREVER95_DISK_WINMM_PLAYSOUND}" "${FOREVER95_WINMM_LIBRARY}"
+                      "${FOREVER95_MMTASK_PROGRAM}"
+            SOUND sb16
+            SOUND_EXPECT "${CMAKE_SOURCE_DIR}/tests/sound/arpeggio_s16.txt"
+            LABELS "component;sound;dll;win32"
+            TIMEOUT 40
+            EXPECT
+                "COMPONENT: fat ready"
+                "COMPONENT_OUT: audio: offered 1 streams"
+                "SOUND: 27561 frames, mono s16 at 22050 Hz, from frame 0 of the recording: as played"
+                "CHECK: wave_offered PASS"
+                "CHECK: mmtask_ready PASS"
+                "CHECK: mmtask_one PASS"
+                "CHECK: mmtask_beep PASS"
+                "CHECK: mmtask_quiet PASS"
+                "CHECK: mmtask_box PASS"
+                "CHECK: mmtask_again PASS"
+                "CHECK: mmtask_stack_balance PASS"
+                "CHECK: wave_after_run PASS"
+                "CHECK: wave_released PASS"
+                "CHECK: mmtask_delivered PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "no Sound Blaster"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
     endif()
 
     # C: from the disk the boot carries (ADR-178): the FAT server mounts it

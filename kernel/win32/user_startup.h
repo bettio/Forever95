@@ -656,6 +656,19 @@ extern "C" {
  * is the time; it wraps after 49.7 days, as Windows 95's does.
  */
 #define SYSCALL_TIME_MS 0xF042
+
+/*
+ * System sounds' helper, MMTASK.EXE (ADR-390). ECX: SYSTEM_SOUNDS_REGISTER
+ * makes the caller the helper, unless another process is; SYSTEM_SOUNDS_WAIT
+ * waits for the next request: EDX its kind, a MessageBeep type or
+ * SYSTEM_SOUND_BEEP. EAX is a SYSTEM_SOUNDS_ result.
+ */
+#define SYSCALL_SYSTEM_SOUNDS 0xF043
+#define SYSTEM_SOUNDS_REGISTER 0U
+#define SYSTEM_SOUNDS_WAIT 1U
+#define SYSTEM_SOUNDS_OK 0U
+#define SYSTEM_SOUNDS_TAKEN 1U
+#define SYSTEM_SOUNDS_NOT_HELPER 2U
 #define WAVE_OK 0U
 #define WAVE_NO_DEVICE 1U
 #define WAVE_BUSY 2U
