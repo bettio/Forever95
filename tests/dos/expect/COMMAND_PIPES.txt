@@ -1,0 +1,69 @@
+=T09.OUT=*
+=T09.OUT|line one \r
+=T09.OUT|line two \r
+=T09.OUT|no space\r
+=T09.OUT|redirect first\r
+=T09.OUT|a b  c d\r
+=T09.OUT|apple\r
+=T09.OUT|banana\r
+=T09.OUT|cherry\r
+=T09.OUT|pear\r
+=T09.OUT|apple\r
+=T09.OUT|banana\r
+=T09.OUT|cherry\r
+=T09.OUT|pear\r
+=T09.OUT|apple\r
+=T09.OUT|banana\r
+=T09.OUT|cherry\r
+=T09.OUT|pear\r
+=T09.OUT|pear\r
+=T09.OUT|banana\r
+=T09.OUT|apple\r
+=T09.OUT|[piped ]\r
+=T09.OUT|2 \r
+=T09.OUT|digit2\r
+=T09.OUT|File not found - C:\\D2\\DATA\\NOFILE.TXT           \r
+=T09.OUT|"quoted > C:\\D2\\WORK\\R9.TXT inside"\r
+=T09.OUT|after quoted\r
+=T09.OUT|Required parameter missing\r
+=T09.OUT|\r
+=T09.OUT|line one\r
+=T09.OUT|line two\r
+=T09.OUT|line three\r
+=T09.OUT|File creation error\r
+=T09.OUT|after bad redirect\r
+=T09.OUT|Bad command or file name\r
+=T09.OUT|after bad pipe\r
+=T09.OUT|win32 err\r
+=T09.OUT|win32 out\r
+=T09.OUT|D2DRAW:mode|m=6B|code=0\r
+=T09.OUT|D2DRAW line one\r
+=T09.OUT|D2DRAW line two\r
+=T09.OUT|D2DRAW:left|cursor=0000|first=0720|last=0720\r
+=T09.OUT|D2DRAW:END|verdict=0\r
+=T09.OUT|R1.TXT\r
+=T09.OUT|R12.TXT\r
+=T09.OUT|R13.TXT\r
+=T09.OUT|R14.TXT\r
+=T09.OUT|R2.TXT\r
+=T09.OUT|R3.TXT\r
+=T09.OUT|R4.TXT\r
+=T09.OUT|R5.TXT\r
+=T09.OUT|R6.TXT\r
+=T09.OUT|R7.TXT\r
+=T09.OUT|R8.TXT\r
+=T09.OUT|\r
+=T09.OUT| Volume in drive C has no label\r
+=T09.OUT| Volume Serial Number is *\r
+=T09.OUT| Directory of C:\\D2\\WORK\r
+=T09.OUT|\r
+=T09.OUT|R8       TXT             0  * R8.TXT\r
+=T09.OUT|         1 file(s)              0 bytes\r
+=T09.OUT|         0 dir(s) * bytes free\r
+=T09.OUT|end\r
+=T09|exit=0
+=T22.OUT=45
+=T22.OUT|Timed choice[Y,N]?Y\r
+=T22.OUT|choice 1\r
+=T22.OUT|after choice\r
+=T22|exit=0

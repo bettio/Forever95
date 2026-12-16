@@ -1106,6 +1106,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME DEVICES SOURCES devices.c OUT_VARIABLE dos_devices_program)
     forever95_build_dos_fixture(NAME SHELLS SOURCES shells.c OUT_VARIABLE dos_shells_program)
     forever95_build_dos_fixture(NAME D2APP SOURCES d2app.c OUT_VARIABLE dos_d2app_program)
+    forever95_build_dos_fixture(NAME D2DRAW SOURCES d2draw.c OUT_VARIABLE dos_d2draw_program)
     forever95_build_dos_fixture(NAME DIRCALLS SOURCES dircalls.c OUT_VARIABLE dos_dircalls_program)
     forever95_build_dos_fixture(NAME WINEXEC SOURCES winexec.c OUT_VARIABLE dos_winexec_program)
 endif()
@@ -24485,7 +24486,14 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             "b4ba73da07374d504c426098566f4fc559580c84ae2465a827de57df4e23fddd")
         forever95_local_binary(dos_command_find "dos/win95/FIND.EXE"
             "0487ee5d173a3fe61f64698ea85c7f300d5ab1e555cbb64d74dd46ce32213239")
-        if(dos_command_com AND dos_command_find)
+        forever95_local_binary(dos_command_sort "dos/win95/SORT.EXE"
+            "29572db547712dc1b4150f989e97ea808c8468bd068d1f825a6962557e6abd4b")
+        forever95_local_binary(dos_command_more "dos/win95/MORE.COM"
+            "5e0cf6a1a6dd8f78446d5ac7f98c290d8a3a9cbda7db46bdb028cdf675145104")
+        forever95_local_binary(dos_command_choice "dos/win95/CHOICE.COM"
+            "90905c80ad0ebb995ed42ec0b19672ec25a319f0fb400d697e87215f7002aec2")
+        if(dos_command_com AND dos_command_find AND dos_command_sort AND dos_command_more
+           AND dos_command_choice)
             set(dos_command_bat "${CMAKE_CURRENT_SOURCE_DIR}/dos/command/bat")
             set(dos_command_data "${CMAKE_CURRENT_SOURCE_DIR}/dos/command/data")
             set(dos_command_work "${CMAKE_CURRENT_SOURCE_DIR}/dos/command/work")
@@ -24499,7 +24507,8 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_command.txt"
                 FILES "${dos_command_com}" "${dos_command_find}" ${dos_command_sources}
                       "${FOREVER95_DOS_DIR}/RC.COM" "${FOREVER95_APP_DOS_D2CON_FIXTURE}"
-                      "${dos_d2app_program}" "${FOREVER95_DOSHOST_PROGRAM}"
+                      "${dos_d2app_program}" "${dos_d2draw_program}" "${dos_command_sort}"
+                      "${dos_command_more}" "${dos_command_choice}" "${FOREVER95_DOSHOST_PROGRAM}"
                 OUT_VARIABLE dos_command_disk)
             forever95_add_qemu_test(
                 NAME k32.dos_command_echo
@@ -24626,6 +24635,37 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "Current date is [A-Za-z]{3} [0-9]{2}-[0-9]{2}-[0-9]{4}" "Current date is *"
                     "Current time is [ 0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{2}[ap]" "Current time is *"
                     "^(T12\\.OUT)=[0-9]+$" "\\1=*"
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\WINDOWS\\COMMAND.COM"
+                    "CHECK: dos_command_steps PASS"
+                    "CHECK: space_destroyed PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+            # Redirection and pipes with Windows 95's FIND, SORT and MORE, a
+            # Win32 console program's streams, D2DRAW's screen (T09), and
+            # CHOICE by its time-out (T22). The volume's serial, its free bytes
+            # and the time of a file the run makes are masked on both sides.
+            forever95_add_qemu_test(
+                NAME k32.dos_command_pipes
+                SUITE k32.dos_command
+                APP "${FOREVER95_APP_DOS_COMMAND_FIXTURE}"
+                INPUT "${CMAKE_CURRENT_SOURCE_DIR}/dos/command/PIPES.LST"
+                SYSTEM c_drive
+                LIBRARIES "${dos_command_disk}"
+                LABELS "component;win32;process;local"
+                TIMEOUT 180
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/COMMAND_PIPES.txt"
+                STDOUT_MASK
+                    "Serial Number is [0-9A-F]{4}-[0-9A-F]{4}" "Serial Number is *"
+                    " +[0-9,]+ bytes free" " * bytes free"
+                    "[0-9]{2}-[0-9]{2}-[0-9]{2} +[0-9]{1,2}:[0-9]{2}[ap] R8\\.TXT" "* R8.TXT"
+                    "^(T09\\.OUT)=[0-9]+$" "\\1=*"
                 EXPECT
                     "CHECK: volume_offered PASS"
                     "LOADED: C:\\WINDOWS\\COMMAND.COM"

@@ -26,15 +26,19 @@ file D2\BAT\T12.BAT @dos_command_bat@/T12.BAT
 file D2\BAT\T13.BAT @dos_command_bat@/T13.BAT
 file D2\BAT\T15.BAT @dos_command_bat@/T15.BAT
 file D2\BAT\T24.BAT @dos_command_bat@/T24.BAT
+file D2\BAT\T09.BAT @dos_command_bat@/T09.BAT
+file D2\BAT\T22.BAT @dos_command_bat@/T22.BAT
 dir D2\BIN
 file D2\BIN\RC.COM @FOREVER95_DOS_DIR@/RC.COM
 file D2\BIN\D2CON.EXE @FOREVER95_APP_DOS_D2CON_FIXTURE@
+file D2\BIN\D2DRAW.EXE @dos_d2draw_program@
 # D2's data with its stage's times (UTC, as D2's mcopy kept them) and attributes, each folder's
 # entries in the order D2's disk had them, which an unsorted DIR and FOR's wildcards show.
 dir D2\DATA
 file D2\DATA\FILE1.TXT @dos_command_data@/FILE1.TXT time=1996-08-24T11:11
 file D2\DATA\NOEOL.TXT @dos_command_data@/NOEOL.TXT time=1996-08-24T11:11
 file D2\DATA\FILE2.TXT @dos_command_data@/FILE2.TXT time=1996-08-24T11:11
+file D2\DATA\UNSORTED.TXT @dos_command_data@/UNSORTED.TXT time=1996-08-24T11:11
 file D2\DATA\KEYS24.TXT @dos_command_data@/KEYS24.TXT
 dir D2\DATA\DELME
 file D2\DATA\DELME\X1.TXT @dos_command_data@/DELME/X1.TXT
@@ -61,5 +65,8 @@ file WINDOWS\COMMAND.COM @dos_command_com@
 dir WINDOWS\TEMP
 dir WINDOWS\COMMAND
 file WINDOWS\COMMAND\FIND.EXE @dos_command_find@
+file WINDOWS\COMMAND\SORT.EXE @dos_command_sort@
+file WINDOWS\COMMAND\MORE.COM @dos_command_more@
+file WINDOWS\COMMAND\CHOICE.COM @dos_command_choice@
 dir WINDOWS\SYSTEM
 file WINDOWS\SYSTEM\DOSHOST.EXE @FOREVER95_DOSHOST_PROGRAM@
