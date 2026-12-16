@@ -1078,6 +1078,9 @@ static void test_parse(void)
     host_expect_string("eight, then three", name, "VERYLONGTEX");
     host_expect_u32("a second dot ends it",
                     parse(&regs, 0x00, "a.b.c", "XXXXXXXXXXXX", &fcb_drive, name), 0x203);
+    host_expect_u32("a backslash ends it, SI there",
+                    parse(&regs, 0x01, "echo\\backslash", "XXXXXXXXXXXX", &fcb_drive, name), 0x204);
+    host_expect_string("the name before it", name, "ECHO       ");
 }
 
 void test_vmhost_dos(void)

@@ -289,7 +289,8 @@ static cpu_next_t extended_error(Dos *dos, GuestRegs *regs)
 /*
  * The characters MS-DOS's parser sorts (PROVISIONAL): blanks, which it always
  * skips first; the separators, one of which AL's bit 0 skips; and what ends a
- * name.
+ * name, a backslash among them as in Windows 95's parser, since its
+ * COMMAND.COM took "echo\backslash" for ECHO (D2's T01).
  */
 static bool parse_blank(uint8_t c)
 {
@@ -303,8 +304,8 @@ static bool parse_separator(uint8_t c)
 
 static bool parse_terminator(uint8_t c)
 {
-    return c < ' ' || parse_separator(c) || c == '.' || c == '"' || c == '/' || c == '[' ||
-           c == ']' || c == '<' || c == '>' || c == '|';
+    return c < ' ' || parse_separator(c) || c == '.' || c == '"' || c == '/' || c == '\\' ||
+           c == '[' || c == ']' || c == '<' || c == '>' || c == '|';
 }
 
 /* PROVISIONAL: a to z only; MS-DOS 4 may take 80h and above through its table too (B8). */
