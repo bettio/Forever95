@@ -1,0 +1,67 @@
+=T02.OUT=329
+=T02.OUT|0=[C:\\D2\\BAT\\T02.BAT]\r
+=T02.OUT|1=[one] 2=["two words"] 3=[three] 4=[four] 5=[five] 6=[six] 7=[seven] 8=[8] 9=[9]\r
+=T02.OUT|after shift 0=[one] 1=["two words"] 2=[three]\r
+=T02.OUT|after 3 shifts 0=[three] 1=[four] 9=[]\r
+=T02.OUT|four0 is percent-one then zero\r
+=T02.OUT|a not a parameter\r
+=T02.OUT|fourfive adjacent\r
+=T02.OUT|%1 literal\r
+=T02.OUT|after 12 shifts 0=[] 1=[]\r
+=T02.OUT|after 13 shifts 0=[] 1=[]\r
+=T02|exit=0
+=T06.OUT=157
+=T06.OUT|at start\r
+=T06.OUT|eight chars matched\r
+=T06.OUT|spaced ok\r
+=T06.OUT|colon ok\r
+=T06.OUT|case-insensitive label\r
+=T06.OUT|first dup\r
+=T06.OUT|trailing words ok\r
+=T06.OUT|went back\r
+=T06.OUT|forward again\r
+=T06.OUT|at end\r
+=T06.OUT|Label not found\r
+=T06|exit=0
+=T23.OUT=1115
+=T23.OUT|Out of environment space\r
+=T23.OUT|Out of environment space\r
+=T23.OUT|Out of environment space\r
+=T23.OUT|Out of environment space\r
+=T23.OUT|Out of environment space\r
+=T23.OUT|Out of environment space\r
+=T23.OUT|Out of environment space\r
+=T23.OUT|Out of environment space\r
+=T23.OUT|Out of environment space\r
+=T23.OUT|Out of environment space\r
+=T23.OUT|Out of environment space\r
+=T23.OUT|Out of environment space\r
+=T23.OUT|Out of environment space\r
+=T23.OUT|Out of environment space\r
+=T23.OUT|Out of environment space\r
+=T23.OUT|Out of environment space\r
+=T23.OUT|Out of environment space\r
+=T23.OUT|Out of environment space\r
+=T23.OUT|Out of environment space\r
+=T23.OUT|Out of environment space\r
+=T23.OUT|Out of environment space\r
+=T23.OUT|Out of environment space\r
+=T23.OUT|Out of environment space\r
+=T23.OUT|Out of environment space\r
+=T23.OUT|Out of environment space\r
+=T23.OUT|Out of environment space\r
+=T23.OUT|Out of environment space\r
+=T23.OUT|Out of environment space\r
+=T23.OUT|TMP=C:\\WINDOWS\\TEMP\r
+=T23.OUT|TEMP=C:\\WINDOWS\\TEMP\r
+=T23.OUT|PROMPT=$p$g\r
+=T23.OUT|winbootdir=C:\\WINDOWS\r
+=T23.OUT|PATH=C:\\WINDOWS;C:\\WINDOWS\\COMMAND\r
+=T23.OUT|COMSPEC=C:\\WINDOWS\\COMMAND.COM\r
+=T23.OUT|windir=C:\\WINDOWS\r
+=T23.OUT|D2E01=a123456789b123456789c123456789d123456789e123456789f123456789g123456789h123456789i123456789j123
+=T23.OUT+456789\r
+=T23.OUT|D2E02=a123456789b123456789c123456789d123456789e123456789f123456789g123456789h123456789i123456789j123
+=T23.OUT+456789\r
+=T23.OUT|end\r
+=T23|exit=0

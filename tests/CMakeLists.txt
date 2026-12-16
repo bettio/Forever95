@@ -24477,13 +24477,15 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
         if(dos_command_com)
             set(dos_command_bat "${CMAKE_CURRENT_SOURCE_DIR}/dos/command/bat")
             file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_command.txt"
-                CONTENT "dir D2\ndir D2\\BAT\nfile D2\\BAT\\T01.BAT ${dos_command_bat}/T01.BAT\nfile D2\\BAT\\T19.BAT ${dos_command_bat}/T19.BAT\nfile D2\\BAT\\T20.BAT ${dos_command_bat}/T20.BAT\nfile D2\\BAT\\T21.BAT ${dos_command_bat}/T21.BAT\ndir D2\\WORK\ndir D2\\OUT\ndir WINDOWS\nfile WINDOWS\\COMMAND.COM ${dos_command_com}\ndir WINDOWS\\TEMP\ndir WINDOWS\\COMMAND\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+                CONTENT "dir D2\ndir D2\\BAT\nfile D2\\BAT\\T01.BAT ${dos_command_bat}/T01.BAT\nfile D2\\BAT\\T19.BAT ${dos_command_bat}/T19.BAT\nfile D2\\BAT\\T20.BAT ${dos_command_bat}/T20.BAT\nfile D2\\BAT\\T21.BAT ${dos_command_bat}/T21.BAT\nfile D2\\BAT\\T02.BAT ${dos_command_bat}/T02.BAT\nfile D2\\BAT\\T06.BAT ${dos_command_bat}/T06.BAT\nfile D2\\BAT\\T23.BAT ${dos_command_bat}/T23.BAT\ndir D2\\WORK\ndir D2\\OUT\ndir WINDOWS\nfile WINDOWS\\COMMAND.COM ${dos_command_com}\ndir WINDOWS\\TEMP\ndir WINDOWS\\COMMAND\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
                 @ONLY)
             forever95_build_disk(
                 NAME dos_command
                 MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_command.txt"
                 FILES "${dos_command_com}" "${dos_command_bat}/T01.BAT" "${dos_command_bat}/T19.BAT"
                       "${dos_command_bat}/T20.BAT" "${dos_command_bat}/T21.BAT"
+                      "${dos_command_bat}/T02.BAT" "${dos_command_bat}/T06.BAT"
+                      "${dos_command_bat}/T23.BAT"
                       "${FOREVER95_DOSHOST_PROGRAM}"
                 OUT_VARIABLE dos_command_disk)
             forever95_add_qemu_test(
@@ -24496,6 +24498,30 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LABELS "component;win32;process;local"
                 TIMEOUT 120
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/COMMAND_ECHO.txt"
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\WINDOWS\\COMMAND.COM"
+                    "CHECK: dos_command_steps PASS"
+                    "CHECK: space_destroyed PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+            # Parameters and SHIFT (T02, with D2's arguments), GOTO (T06), the
+            # environment's room (T23).
+            forever95_add_qemu_test(
+                NAME k32.dos_command_batch
+                SUITE k32.dos_command
+                APP "${FOREVER95_APP_DOS_COMMAND_FIXTURE}"
+                INPUT "${CMAKE_CURRENT_SOURCE_DIR}/dos/command/BATCH.LST"
+                SYSTEM c_drive
+                LIBRARIES "${dos_command_disk}"
+                LABELS "component;win32;process;local"
+                TIMEOUT 120
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/COMMAND_BATCH.txt"
                 EXPECT
                     "CHECK: volume_offered PASS"
                     "LOADED: C:\\WINDOWS\\COMMAND.COM"
