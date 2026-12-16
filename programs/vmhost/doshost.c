@@ -229,6 +229,38 @@ static bool asks_for_key(uint8_t ah, const GuestRegs *regs, bool con)
     }
 }
 
+/*
+ * A start given a file as its input (D2's S01, T24 and SP8, its runner's
+ * "in="): the box's keys come from it, a byte a key, each when the program
+ * asks for one with none waiting, so a flush before a read loses none (T24:
+ * PAUSE took the file's first byte). CR is Enter, and an LF right after it
+ * is no key (S01: each line echoed with its CR alone). The file's end, or
+ * NUL, gives no key (T22: CHOICE ended by its time-out).
+ */
+static HANDLE given_input;
+static BOOL given_input_cr;
+
+static void feed_given_input(Vm *guest)
+{
+    uint16_t code;
+    uint8_t byte = 0;
+    DWORD got = 0;
+    BOOL after_cr;
+
+    if (given_input == 0 || keyboard_peek(guest, &code)) {
+        return;
+    }
+    do {
+        if (!ReadFile(given_input, &byte, 1, &got, 0) || got == 0) {
+            given_input = 0;
+            return;
+        }
+        after_cr = given_input_cr;
+        given_input_cr = byte == '\r';
+    } while (byte == '\n' && after_cr);
+    (void) keyboard_put_char(guest, byte);
+}
+
 /* Where the call ^C broke is made again, and the stack its handler's IRET leaves. */
 static uint16_t break_cs;
 static uint16_t break_ip;
@@ -247,6 +279,10 @@ static bool dos_character_call(DosHost *own, Vm *guest, GuestRegs *regs)
 
     if (asks_for_key(ah, regs, con)) {
         typing = TRUE;
+        /* 0Ch empties the buffer first: a key goes in once it has. */
+        if (ah != 0x0C || own->chars.flushed) {
+            feed_given_input(guest);
+        }
     }
     switch (chars_call(&own->chars, guest, &dos, regs, con)) {
     case CharsWait:
@@ -372,6 +408,16 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
         break;
     case 0x16:
         typing = TRUE;
+        switch ((regs->eax >> 8) & 0xFFU) {
+        case 0x00:
+        case 0x01:
+        case 0x10:
+        case 0x11:
+            feed_given_input(guest);
+            break;
+        default:
+            break;
+        }
         switch (keyboard_call(guest, regs)) {
         case KeyboardWait:
             machine_wait_key(&own->machine, guest, regs, regs->cs == dos.stub_segment);
@@ -971,6 +1017,17 @@ void mainCRTStartup(void)
     own_console = own;
     BOOL mz = program.kind == PROGRAM_MZ;
     BOOL given_handles = redirected();
+
+    /* PROVISIONAL for a .COM program, whose output stays its window's (ADR-273): its keys too. */
+    if (given_handles && mz) {
+        HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+        DWORD mode = 0;
+
+        if (input != 0 && input != INVALID_HANDLE_VALUE && !GetConsoleMode(input, &mode) &&
+            !serial_device(input)) {
+            given_input = input;
+        }
+    }
     /*
      * Whether the window was made for this program. Windows 95 keeps a
      * program's settings for such a start, and its window's title is then the

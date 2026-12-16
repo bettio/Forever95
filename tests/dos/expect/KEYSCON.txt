@@ -1,0 +1,17 @@
+=K1.OUT=431
+=K1.OUT|b\rline two\rKEYSCON:0B|al=FF|zf=1\r
+=K1.OUT|KEYSCON:08|al=61|zf=1\r
+=K1.OUT|KEYSCON:01|al=62|zf=1\r
+=K1.OUT|KEYSCON:0A_empty|length=0|bytes=0D\r
+=K1.OUT|KEYSCON:0A|length=8|bytes=6C696E652074776F0D\r
+=K1.OUT|KEYSCON:16_00|ax=2D78\r
+=K1.OUT|KEYSCON:06|al=79|zf=0\r
+=K1.OUT|KEYSCON:0B_once|al=FF|zf=1\r
+=K1.OUT|KEYSCON:0B_twice|al=FF|zf=1\r
+=K1.OUT|KEYSCON:08_third|al=7A|zf=1\r
+=K1.OUT|KEYSCON:0C08_last|al=77|zf=1\r
+=K1.OUT|KEYSCON:0B_end|al=00|zf=1\r
+=K1.OUT|KEYSCON:06_end|al=00|zf=1\r
+=K1.OUT|KEYSCON:16_01_end|al=00|zf=1\r
+=K1.OUT|KEYSCON:END|verdict=0\r
+=K1|exit=0

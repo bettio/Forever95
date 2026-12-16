@@ -1102,6 +1102,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME COUNTRY SOURCES country.c OUT_VARIABLE dos_country_program)
     forever95_build_dos_fixture(NAME REDIR SOURCES redir.c OUT_VARIABLE dos_redir_program)
     forever95_build_dos_fixture(NAME KEYSIN SOURCES keysin.c OUT_VARIABLE dos_keysin_program)
+    forever95_build_dos_fixture(NAME KEYSCON SOURCES keyscon.c OUT_VARIABLE dos_keyscon_program)
 endif()
 
 # The 16-bit Windows test programs (ADR-274), built from their sources by Open
@@ -24097,7 +24098,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             PROFILE minimal
             OUT_VARIABLE FOREVER95_APP_DOS_COMMAND_FIXTURE)
         file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_d1.txt"
-            CONTENT "dir DOS\nfile DOS\\D1MPLX.EXE ${dos_d1mplx_program}\nfile DOS\\EDITSTRT.EXE ${dos_editstrt_program}\nfile DOS\\FILEINFO.EXE ${dos_fileinfo_program}\nfile DOS\\LFN.EXE ${dos_lfn_program}\nfile DOS\\UTILSTRT.EXE ${dos_utilstrt_program}\nfile DOS\\PEEK.EXE ${dos_peek_program}\nfile DOS\\ERRORS.EXE ${dos_errors_program}\nfile DOS\\EXEC.EXE ${dos_exec_program}\nfile DOS\\CHILD.EXE ${dos_child_program}\nfile DOS\\BREAKS.EXE ${dos_breaks_program}\nfile DOS\\COUNTRY.EXE ${dos_country_program}\nfile DOS\\REDIR.EXE ${dos_redir_program}\nfile DOS\\KEYSIN.EXE ${dos_keysin_program}\ndir D1\ndir D1\\DATA\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+            CONTENT "dir DOS\nfile DOS\\D1MPLX.EXE ${dos_d1mplx_program}\nfile DOS\\EDITSTRT.EXE ${dos_editstrt_program}\nfile DOS\\FILEINFO.EXE ${dos_fileinfo_program}\nfile DOS\\LFN.EXE ${dos_lfn_program}\nfile DOS\\UTILSTRT.EXE ${dos_utilstrt_program}\nfile DOS\\PEEK.EXE ${dos_peek_program}\nfile DOS\\ERRORS.EXE ${dos_errors_program}\nfile DOS\\EXEC.EXE ${dos_exec_program}\nfile DOS\\CHILD.EXE ${dos_child_program}\nfile DOS\\BREAKS.EXE ${dos_breaks_program}\nfile DOS\\COUNTRY.EXE ${dos_country_program}\nfile DOS\\REDIR.EXE ${dos_redir_program}\nfile DOS\\KEYSIN.EXE ${dos_keysin_program}\nfile DOS\\KEYSCON.EXE ${dos_keyscon_program}\ndir D1\nfile D1\\KEYS.IN ${CMAKE_CURRENT_SOURCE_DIR}/dos/data/KEYS.IN\ndir D1\\DATA\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
             @ONLY)
         forever95_build_disk(
             NAME dos_d1
@@ -24106,7 +24107,8 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                   "${dos_lfn_program}" "${dos_utilstrt_program}"
                   "${dos_peek_program}" "${dos_errors_program}" "${dos_exec_program}"
                   "${dos_child_program}" "${dos_breaks_program}" "${dos_country_program}" "${dos_redir_program}"
-                  "${dos_keysin_program}"
+                  "${dos_keysin_program}" "${dos_keyscon_program}"
+                  "${CMAKE_CURRENT_SOURCE_DIR}/dos/data/KEYS.IN"
                   "${FOREVER95_DOSHOST_PROGRAM}"
             OUT_VARIABLE FOREVER95_DISK_DOS_D1)
         # The runner's own disk: BYTES, whose output shows what the runner
@@ -24319,6 +24321,31 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             EXPECT
                 "CHECK: volume_offered PASS"
                 "LOADED: C:\\DOS\\ERRORS.EXE"
+                "CHECK: dos_command_steps PASS"
+                "CHECK: space_destroyed PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
+        # D2's S01 and T24: a start given a file as its input. The box's keys
+        # come from it, a byte a key as the program asks, CR as Enter and
+        # the LF after it no key; at its end, none.
+        forever95_add_qemu_test(
+            NAME k32.dos_keys_given
+            SUITE k32.dos_command
+            APP "${FOREVER95_APP_DOS_COMMAND_FIXTURE}"
+            INPUT "${CMAKE_CURRENT_SOURCE_DIR}/dos/lists/KEYS.LST"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_D1}"
+            LABELS "component;win32;process"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/KEYSCON.txt"
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "LOADED: C:\\DOS\\KEYSCON.EXE"
                 "CHECK: dos_command_steps PASS"
                 "CHECK: space_destroyed PASS"
                 "CHECK: volumes_released PASS"

@@ -54,6 +54,14 @@ bool keyboard_peek(Vm *vm, uint16_t *code_out);
 /** @brief Every key in the buffer dropped */
 void keyboard_flush(Vm *vm);
 
+/**
+ * @brief A character into the buffer as the key that gives it: the first
+ *        whose plain, Shift or Ctrl code does, else a key with scan code 0
+ *
+ * @return False when the buffer is full
+ */
+bool keyboard_put_char(Vm *vm, uint8_t c);
+
 #ifdef __cplusplus
 }
 #endif

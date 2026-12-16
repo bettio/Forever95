@@ -487,6 +487,22 @@ void keyboard_flush(Vm *vm)
     put16(vm, HEAD, get16(vm, TAIL));
 }
 
+bool keyboard_put_char(Vm *vm, uint8_t c)
+{
+    for (uint32_t column = 0; c != 0 && column < 3U; column++) {
+        for (uint32_t scan = 0; scan < CODES; scan++) {
+            const KeyCodes *key = &codes[scan];
+            uint16_t code = column == 0 ? key->normal : (column == 1 ? key->shift : key->ctrl);
+
+            if (code != NONE && (code & 0xFFU) == c) {
+                return enqueue(vm, code);
+            }
+        }
+    }
+
+    return enqueue(vm, c);
+}
+
 keyboard_call_t keyboard_call(Vm *vm, GuestRegs *regs)
 {
     uint8_t ah = (uint8_t) ((regs->eax >> 8) & 0xFFU);
