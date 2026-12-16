@@ -6,3 +6,4 @@ timeGetDevCaps@8
 timeGetTime@0
 timeKillEvent@4
 timeSetEvent@20
+timeGetSystemTime@8

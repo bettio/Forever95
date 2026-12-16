@@ -36,11 +36,23 @@ typedef struct
     unsigned int wPeriodMax;
 } TIMECAPS;
 
+/* MMTIME with its union's largest member, the SMPTE time with its padding. */
+typedef struct
+{
+    unsigned int wType;
+    union
+    {
+        unsigned long ms;
+        unsigned char smpte[8];
+    } u;
+} MMTIME;
+
 typedef void(__stdcall *TIMECALLBACK)(unsigned int uTimerID, unsigned int uMsg,
                                       unsigned long dwUser, unsigned long dw1, unsigned long dw2);
 
 __declspec(dllimport) unsigned long __stdcall timeGetTime(void);
 __declspec(dllimport) unsigned int __stdcall timeGetDevCaps(TIMECAPS *ptc, unsigned int cbtc);
+__declspec(dllimport) unsigned int __stdcall timeGetSystemTime(MMTIME *pmmt, unsigned int cbmmt);
 __declspec(dllimport) unsigned int __stdcall timeBeginPeriod(unsigned int uPeriod);
 __declspec(dllimport) unsigned int __stdcall timeEndPeriod(unsigned int uPeriod);
 __declspec(dllimport) unsigned int __stdcall timeSetEvent(unsigned int uDelay,
@@ -51,6 +63,7 @@ __declspec(dllimport) unsigned int __stdcall timeSetEvent(unsigned int uDelay,
 __declspec(dllimport) unsigned int __stdcall timeKillEvent(unsigned int uTimerID);
 
 #define TIMERR_NOERROR 0U
+#define TIME_MS 1U
 #define TIMERR_NOCANDO 97U
 #define TIME_ONESHOT 0x0000U
 #define TIME_PERIODIC 0x0001U
@@ -142,6 +155,8 @@ void mainCRTStartup(void)
 {
     unsigned long checks = 0;
     TIMECAPS caps = {0, 0};
+    MMTIME time = {0, {0}};
+    unsigned long before;
     unsigned int id;
     void *event;
 
@@ -153,6 +168,15 @@ void mainCRTStartup(void)
         timeBeginPeriod(1) == TIMERR_NOERROR && timeEndPeriod(1) == TIMERR_NOERROR &&
         timeBeginPeriod(0) == TIMERR_NOCANDO) {
         checks |= APP_TIME_CAPS;
+    }
+    /* Written in milliseconds, as timeGetTime counts; nothing into one too small. */
+    before = timeGetTime();
+    if (timeGetSystemTime(&time, sizeof(time)) == TIMERR_NOERROR && time.wType == TIME_MS &&
+        time.u.ms - before < 1000 && timeGetSystemTime(&time, 4) == TIMERR_NOERROR) {
+        time.wType = 0;
+        if (timeGetSystemTime(&time, 4) == TIMERR_NOERROR && time.wType == 0) {
+            checks |= APP_TIME_SYSTEM;
+        }
     }
 
     CALL(id = timeSetEvent(50, 10, once, USER_VALUE, TIME_ONESHOT));

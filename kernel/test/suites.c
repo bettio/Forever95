@@ -4457,6 +4457,7 @@ static void run_winmm_time_suite(const SuiteContext *context)
         {"time_event", APP_TIME_EVENT},
         {"time_self_kill", APP_TIME_SELF_KILL},
         {"time_stack_balance", APP_TIME_STACK_BALANCE},
+        {"time_system", APP_TIME_SYSTEM},
     };
 
     run_self_checking_application(context, time_checks,

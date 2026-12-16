@@ -2690,6 +2690,7 @@
 #define APP_TIME_EVENT 0x0040
 #define APP_TIME_SELF_KILL 0x0080
 #define APP_TIME_STACK_BALANCE 0x0100
+#define APP_TIME_SYSTEM 0x0200
 
 /* gui.mmtask, one bit per check its program makes (ADR-390). */
 #define APP_MMTASK_READY 0x0001

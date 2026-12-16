@@ -57,6 +57,20 @@ DWORD WINAPI timeGetTime(void)
     return id;
 }
 
+/*
+ * The time as an MMTIME in milliseconds, written only into one large enough;
+ * the answer is TIMERR_NOERROR either way (PROVISIONAL until A1).
+ */
+MMRESULT WINAPI timeGetSystemTime(MMTIME *time, UINT size)
+{
+    if (time != 0 && size >= sizeof(MMTIME)) {
+        time->wType = TIME_MS;
+        time->u.ms = timeGetTime();
+    }
+
+    return TIMERR_NOERROR;
+}
+
 MMRESULT WINAPI timeGetDevCaps(TIMECAPS *caps, UINT size)
 {
     if (caps == 0 || size < sizeof(TIMECAPS)) {
