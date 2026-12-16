@@ -3020,6 +3020,11 @@
 #define APP_DOS_TITLE_NESTED 0x0008
 #define APP_DOS_TITLE_GIVEN 0x0010
 
+/* gui.dos_bat_window: a batch file's window, titled by its name, until it is closed (ADR-328). */
+#define APP_DOS_BAT_STARTED 0x0001
+#define APP_DOS_BAT_TITLED 0x0002
+#define APP_DOS_BAT_CLOSED 0x0004
+
 /* gui.dos_closing: the window while a close waits for its program's answer (ADR-320). */
 #define APP_DOS_CLOSING_SAID 0x0001
 #define APP_DOS_CLOSING_ENDED 0x0002

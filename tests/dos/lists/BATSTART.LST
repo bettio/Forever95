@@ -1,0 +1,3 @@
+run B1 10 out,cwd=C:\BAT C:\BAT\ARGS.BAT one "two words"
+run B2 10 out "C:\Long Folder\Long Batch.bat" x
+run B3 10 red,cwd=C:\ C:\BAT\ARGS.BAT

@@ -1145,6 +1145,8 @@ __declspec(dllimport) BOOL WINAPI GetTextMetricsA(HDC hdc, TEXTMETRICA *lptm);
 __declspec(dllimport) BOOL WINAPI GetTextExtentPoint32A(HDC hdc, const char *lpString, int c,
                                                         SIZE *psizl);
 __declspec(dllimport) DWORD WINAPI GetCurrentDirectoryA(DWORD nBufferLength, char *lpBuffer);
+__declspec(dllimport) DWORD WINAPI GetEnvironmentVariableA(const char *lpName, char *lpBuffer,
+                                                           DWORD nSize);
 __declspec(dllimport) BOOL WINAPI SetCurrentDirectoryA(const char *lpPathName);
 __declspec(dllimport) UINT WINAPI GetDriveTypeA(const char *lpRootPathName);
 __declspec(dllimport) BOOL WINAPI GetVolumeInformationA(

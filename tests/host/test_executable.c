@@ -88,4 +88,12 @@ void test_executable(void)
     host_expect("text with no name", pe_classify(text, sizeof(text) - 1U, NULL) == PeFileOther);
     host_expect("one byte named .COM", pe_classify(text, 1, "A.COM") == PeFileCom);
     host_expect("nothing at all", pe_classify(text, 0, "A.EXE") == PeFileOther);
+    host_expect("text named .BAT",
+                pe_classify(text, sizeof(text) - 1U, "C:\\A.BAT") == PeFileBatch);
+    host_expect("named .bat", pe_classify(text, sizeof(text) - 1U, "a.bat") == PeFileBatch);
+    host_expect("an empty batch file", pe_classify(text, 0, "A.BAT") == PeFileBatch);
+    make(NEW_HEADER_AT, "PE");
+    host_expect("a PE named .BAT is a batch file",
+                pe_classify(file, FILE_SIZE, "A.BAT") == PeFileBatch);
+    host_expect("named BAT, no dot", pe_classify(text, sizeof(text) - 1U, "ABAT") == PeFileOther);
 }

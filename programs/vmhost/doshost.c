@@ -78,12 +78,15 @@
 #define ORIGIN_WINDOW 0x100UL
 #define PROGRAM_MZ 1UL
 #define PROGRAM_COM 2UL
+#define PROGRAM_BATCH 4UL
 
 /* Its own ends, past every code a DOS program can end with (PROVISIONAL). */
 #define EXIT_NO_PROGRAM 0x100U
 #define EXIT_NO_MEGABYTE 0x101U
 #define EXIT_NOT_LOADED 0x102U
 #define EXIT_NOT_RUN 0x103U
+/* A batch file with no interpreter where COMSPEC names one (PROVISIONAL, until FreeCOM). */
+#define EXIT_NO_INTERPRETER 0x104U
 
 #define PATH_SIZE 260
 #define NAME_SIZE 64
@@ -893,6 +896,75 @@ static uint32_t ticks_now(void)
                             now.wMilliseconds);
 }
 
+/* GetFileSize's failure. */
+#define NO_FILE_SIZE 0xFFFFFFFFUL
+
+/* A batch file Windows started: COMSPEC's interpreter and the batch file's own short path. */
+static char interpreter[PATH_SIZE];
+static char batch_short[PATH_SIZE];
+
+/*
+ * A batch file Windows starts runs as Windows 95 ran one: COMSPEC's
+ * interpreter is the program, its file read whole as the kernel gives a
+ * program's, and the batch file goes to it with /C (D2's B01, B02).
+ * False where COMSPEC names no file there is.
+ */
+static BOOL take_interpreter(ForeignProgram *program)
+{
+    HANDLE file;
+    DWORD size;
+    DWORD got = 0;
+    const uint8_t *bytes = 0;
+
+    if (GetEnvironmentVariableA("COMSPEC", interpreter, sizeof(interpreter)) == 0) {
+        return FALSE;
+    }
+    file = CreateFileA(interpreter, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
+    if (file == INVALID_HANDLE_VALUE) {
+        return FALSE;
+    }
+    size = GetFileSize(file, 0);
+    if (size != 0 && size != NO_FILE_SIZE) {
+        bytes = VirtualAlloc(0, size, MEM_COMMIT, PAGE_READWRITE);
+    }
+    if (bytes == 0 || !ReadFile(file, (void *) bytes, size, &got, 0) || got != size) {
+        CloseHandle(file);
+        return FALSE;
+    }
+    CloseHandle(file);
+    lstrcpynA(batch_short, short_path, sizeof(batch_short));
+    program->kind = (bytes[0] == 'M' && bytes[1] == 'Z') || (bytes[0] == 'Z' && bytes[1] == 'M')
+                        ? PROGRAM_MZ
+                        : PROGRAM_COM;
+    program->address = (DWORD) bytes;
+    program->size = size;
+
+    return TRUE;
+}
+
+/*
+ * The interpreter's tail: /C and the batch file's short path, which %0
+ * reads, before the start's own tail, as many characters as DOS's tail
+ * holds (D2's B02: a quoted long path's %0 was its short form).
+ */
+static void batch_tail(void)
+{
+    char rest[sizeof(tail)];
+    DWORD at = 0;
+
+    lstrcpynA(rest, tail, sizeof(rest));
+    for (const char *c = " /C "; *c != '\0' && at + 1 < sizeof(tail); c++) {
+        tail[at++] = *c;
+    }
+    for (const char *c = batch_short; *c != '\0' && at + 1 < sizeof(tail); c++) {
+        tail[at++] = *c;
+    }
+    for (const char *c = rest; *c != '\0' && at + 1 < sizeof(tail); c++) {
+        tail[at++] = *c;
+    }
+    tail[at] = '\0';
+}
+
 static BOOL foreign_program(ForeignProgram *program)
 {
     DWORD answer = SYSCALL_FOREIGN_PROGRAM;
@@ -900,7 +972,8 @@ static BOOL foreign_program(ForeignProgram *program)
 
     __asm__ __volatile__("int $0x30" : "+a"(answer), "+c"(block) : : "edx", "memory", "cc");
 
-    return answer == 1 && (program->kind == PROGRAM_MZ || program->kind == PROGRAM_COM);
+    return answer == 1 && (program->kind == PROGRAM_MZ || program->kind == PROGRAM_COM ||
+                           program->kind == PROGRAM_BATCH);
 }
 
 static DWORD console_origin(void)
@@ -1162,6 +1235,13 @@ void mainCRTStartup(void)
     }
     program_path();
 
+    BOOL batch = program.kind == PROGRAM_BATCH;
+
+    /* With no interpreter the start ends at once, with no window (PROVISIONAL, until FreeCOM). */
+    if (batch && !take_interpreter(&program)) {
+        ExitProcess(EXIT_NO_INTERPRETER);
+    }
+
     DWORD origin = console_origin();
 
     if ((origin & ORIGIN_KIND) == ORIGIN_NONE && AllocConsole()) {
@@ -1199,6 +1279,18 @@ void mainCRTStartup(void)
     lstrcpyA(window_title, name);
     if (primary) {
         take_settings();
+    }
+    /*
+     * A batch file's settings and title are its own (its PIF, APPS.INF's
+     * line for it, its name); then the interpreter is the program, whose
+     * path a window given handles is titled with (D2's B10).
+     */
+    if (batch) {
+        batch_tail();
+        lstrcpynA(path, interpreter, sizeof(path));
+        if (GetShortPathNameA(interpreter, short_path, sizeof(short_path)) == 0) {
+            lstrcpynA(short_path, interpreter, sizeof(short_path));
+        }
     }
     lstrcpynA(shown_title, primary ? window_title : path, sizeof(shown_title));
     if (own) {

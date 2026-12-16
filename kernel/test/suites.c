@@ -352,6 +352,7 @@
 #define GUI_DOS_CLOSE_AWARE_SUITE "gui.dos_close_aware"
 #define GUI_DOS_CLOSING_SUITE "gui.dos_closing"
 #define GUI_DOS_CHILD_TITLE_SUITE "gui.dos_child_title"
+#define GUI_DOS_BAT_WINDOW_SUITE "gui.dos_bat_window"
 #define GUI_DOS_REFUSED_CLOSE_SUITE "gui.dos_refused_close"
 #define GUI_DOS_TERMINATED_SUITE "gui.dos_terminated"
 #define GUI_DOS_PIF_SUITE "gui.dos_pif"
@@ -7283,6 +7284,19 @@ static void run_dos_child_title_suite(const SuiteContext *context)
     check_view_ended();
 }
 
+/* ADR-328, D2's B02: a batch file's window, titled by its name, until it is closed. */
+static void run_dos_bat_window_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_bat_started", APP_DOS_BAT_STARTED},
+        {"dos_bat_titled", APP_DOS_BAT_TITLED},
+        {"dos_bat_closed", APP_DOS_BAT_CLOSED},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+    check_view_ended();
+}
+
 /* ADR-320: a close its program took waits in the window's title for the program's answer. */
 static void run_dos_closing_suite(const SuiteContext *context)
 {
@@ -13909,6 +13923,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dos_closing_suite(context);
     } else if (strcmp(name, GUI_DOS_CHILD_TITLE_SUITE) == 0) {
         run_dos_child_title_suite(context);
+    } else if (strcmp(name, GUI_DOS_BAT_WINDOW_SUITE) == 0) {
+        run_dos_bat_window_suite(context);
     } else if (strcmp(name, GUI_DOS_REFUSED_CLOSE_SUITE) == 0) {
         run_dos_refused_close_suite(context);
     } else if (strcmp(name, GUI_DOS_TERMINATED_SUITE) == 0) {

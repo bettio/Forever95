@@ -25,13 +25,17 @@ typedef enum
     /* An MZ program, or the MZ stub before an LE or LX header: the DOS host's. */
     PeFileDos,
     /* No MZ, named .COM: a DOS .COM image, the DOS host's. */
-    PeFileCom
+    PeFileCom,
+    /* Named .BAT, whatever its bytes: a batch file, which the DOS host runs through COMSPEC. */
+    PeFileBatch
 } pe_file_kind_t;
 
 /**
  * @brief Sort a whole file by what would run it
  *
- * The MZ signature decides first, whatever the name: then the new-format
+ * A name ending in .BAT, in any case, decides first, whatever the bytes: a
+ * batch file (ADR-328; PROVISIONAL, B8: a .BAT that holds a program). Then
+ * the MZ signature decides, whatever the name: then the new-format
  * header e_lfanew names, where there is one past the DOS header, says PE or
  * NE, and LE, LX or none leaves an MZ program DOS runs. Without MZ, only a
  * name ending in .COM, in any case, makes a program.

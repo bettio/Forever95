@@ -68,3 +68,4 @@ CreateProcessA@40
 WaitForSingleObject@8
 GetDiskFreeSpaceExA@16
 lstrcmpA@8
+GetEnvironmentVariableA@12

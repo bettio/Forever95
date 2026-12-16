@@ -24353,6 +24353,70 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "USER_EXCEPTION:"
                 "PANIC:")
 
+        # ADR-328: a batch file Windows starts runs through COMSPEC's
+        # interpreter, given /C and the batch file's short path before the
+        # start's own tail. SHOWTAIL stands for COMMAND.COM and shows what it
+        # was given; with no interpreter the start ends at once with 104h.
+        forever95_build_dos_fixture(NAME SHOWTAIL SOURCES showtail.c OUT_VARIABLE dos_showtail_program)
+        set(dos_batch_data "${CMAKE_CURRENT_SOURCE_DIR}/dos/data")
+        file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_batch.txt"
+            CONTENT "dir BAT\nfile BAT\\ARGS.BAT ${dos_batch_data}/ARGS.BAT\ndir \"Long Folder\"\nfile \"Long Folder\\Long Batch.bat\" ${dos_batch_data}/ARGS.BAT\ndir WINDOWS\nfile WINDOWS\\COMMAND.COM ${dos_showtail_program}\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+            @ONLY)
+        forever95_build_disk(
+            NAME dos_batch
+            MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_batch.txt"
+            FILES "${dos_batch_data}/ARGS.BAT" "${dos_showtail_program}" "${FOREVER95_DOSHOST_PROGRAM}"
+            OUT_VARIABLE FOREVER95_DISK_DOS_BATCH)
+        file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_batch_none.txt"
+            CONTENT "dir BAT\nfile BAT\\ARGS.BAT ${dos_batch_data}/ARGS.BAT\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+            @ONLY)
+        forever95_build_disk(
+            NAME dos_batch_none
+            MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_batch_none.txt"
+            FILES "${dos_batch_data}/ARGS.BAT" "${FOREVER95_DOSHOST_PROGRAM}"
+            OUT_VARIABLE FOREVER95_DISK_DOS_BATCH_NONE)
+        forever95_add_qemu_test(
+            NAME k32.dos_bat_start
+            SUITE k32.dos_command
+            APP "${FOREVER95_APP_DOS_COMMAND_FIXTURE}"
+            INPUT "${CMAKE_CURRENT_SOURCE_DIR}/dos/lists/BATSTART.LST"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_BATCH}"
+            LABELS "component;win32;process"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/BATSTART.txt"
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "LOADED: C:\\BAT\\ARGS.BAT"
+                "CHECK: dos_command_steps PASS"
+                "CHECK: space_destroyed PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+        forever95_add_qemu_test(
+            NAME k32.dos_bat_no_interpreter
+            SUITE k32.dos_command
+            APP "${FOREVER95_APP_DOS_COMMAND_FIXTURE}"
+            INPUT "${CMAKE_CURRENT_SOURCE_DIR}/dos/lists/BATNONE.LST"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_BATCH_NONE}"
+            LABELS "component;win32;process"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/BATNONE.txt"
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "CHECK: dos_command_steps PASS"
+                "CHECK: space_destroyed PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
         # D2's S01 and T24: a start given a file as its input. The box's keys
         # come from it, a byte a key as the program asks, CR as Enter and
         # the LF after it no key; at its end, none.
@@ -25432,6 +25496,38 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "CHECK: dos_title_back PASS"
                     "CHECK: dos_title_finished PASS"
                     "CHECK: dos_title_given PASS"
+                    "CHECK: view_ended PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+
+            # ADR-328, D2's B02: a batch file started from Windows has a
+            # window titled by its name, which stays "Finished - " and it once
+            # the batch file has written, as any DOS program's.
+            forever95_build_pe_fixture(
+                NAME app_dos_bat_window
+                SOURCE app_dos_bat_window.c
+                DEF kernel32_dos_bat_window.def
+                LIBRARIES user32_dos_bat_window.def
+                PROFILE minimal
+                OUT_VARIABLE dos_bat_window_fixture)
+            forever95_add_qemu_test(
+                NAME gui.dos_bat_window
+                APP "${dos_bat_window_fixture}"
+                SYSTEM c_drive
+                LIBRARIES "${FOREVER95_DISK_DOS_BATCH}"
+                CONSOLE_VIEW
+                LABELS "component;win32;gui;process"
+                TIMEOUT 120
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "CHECK: dos_bat_started PASS"
+                    "CHECK: dos_bat_titled PASS"
+                    "CHECK: dos_bat_closed PASS"
                     "CHECK: view_ended PASS"
                     "CHECK: volumes_released PASS"
                     "TEST_RESULT: PASS"

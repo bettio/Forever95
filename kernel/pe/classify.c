@@ -26,7 +26,8 @@ static uint32_t read32(const uint8_t *at)
     return read16(at) | (read16(at + 2) << 16);
 }
 
-static bool named_com(const char *name)
+/* Whether @p name ends in a dot and @p extension, three capitals, in any case. */
+static bool named(const char *name, const char *extension)
 {
     if (name == NULL) {
         return false;
@@ -41,12 +42,10 @@ static bool named_com(const char *name)
         return false;
     }
 
-    static const char com[] = "COM";
-
     for (size_t index = 0; index < 3; index++) {
         char c = name[length - 3 + index];
 
-        if ((c >= 'a' && c <= 'z' ? (char) (c - 'a' + 'A') : c) != com[index]) {
+        if ((c >= 'a' && c <= 'z' ? (char) (c - 'a' + 'A') : c) != extension[index]) {
             return false;
         }
     }
@@ -56,11 +55,14 @@ static bool named_com(const char *name)
 
 pe_file_kind_t pe_classify(const uint8_t *file, uint32_t size, const char *name)
 {
+    if (named(name, "BAT")) {
+        return PeFileBatch;
+    }
     if (size >= 2 && read16(file) == DOS_SIGNATURE_REVERSED) {
         return PeFileDos;
     }
     if (size < 2 || read16(file) != IMAGE_DOS_SIGNATURE) {
-        return named_com(name) ? PeFileCom : PeFileOther;
+        return named(name, "COM") ? PeFileCom : PeFileOther;
     }
 
     /* As pe_validate reads it: a new header lies past the DOS header, inside the file. */
