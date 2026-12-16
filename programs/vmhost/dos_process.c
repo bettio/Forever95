@@ -450,6 +450,8 @@ static uint16_t load_overlay(Vm *vm, const DosImage *image, const uint8_t *block
 #define PE_SUBSYSTEM 0x5CU
 #define SUBSYSTEM_CONSOLE 3U
 #define CMDLINE_SIZE 8U
+/* A program's name in a window's title: eight characters and the NUL. */
+#define DOS_NAME_SIZE 9U
 
 static uint32_t length_of(const char *text)
 {
@@ -514,6 +516,46 @@ static bool names_program(const char *line, const char *path)
     }
 
     return (word == end || *word == '.') && (*base == '\0' || *base == '.');
+}
+
+/*
+ * A path's base name in capitals, as a window's title names a child: no
+ * directory, no extension (D2's "- FIND", "- D2APP", typed in small letters
+ * at COMMAND.COM's prompt; PROVISIONAL for a path a program gives EXEC in
+ * small letters itself).
+ */
+static void base_name(const char *path, char *name, uint32_t size)
+{
+    const char *from = path;
+    uint32_t at = 0;
+
+    for (const char *c = path; *c != '\0'; c++) {
+        if (*c == '\\' || *c == '/' || *c == ':') {
+            from = c + 1;
+        }
+    }
+    while (from[at] != '\0' && from[at] != '.' && at + 1U < size) {
+        char c = from[at];
+
+        name[at++] = c >= 'a' && c <= 'z' ? (char) (c - 'a' + 'A') : c;
+    }
+    name[at] = '\0';
+}
+
+/* The host told of a program the current one runs, or of its end (@p path NULL). */
+static void tell_runs(const Dos *dos, const char *path, bool windows)
+{
+    char name[DOS_NAME_SIZE];
+
+    if (dos->os->program_runs == NULL) {
+        return;
+    }
+    if (path == NULL) {
+        dos->os->program_runs(dos->os_context, NULL, windows);
+        return;
+    }
+    base_name(path, name, sizeof(name));
+    dos->os->program_runs(dos->os_context, name, windows);
 }
 
 /* A console PE, which its starter waits for; a GUI PE or a 16-bit program runs beside it. */
@@ -604,8 +646,15 @@ static uint16_t run_windows(DosProcesses *processes, Vm *vm, Dos *dos, const cha
     for (uint16_t handle = 0; handle < 3U; handle++) {
         start.handles[handle] = dos_handle_host(vm, dos, handle);
     }
+    if (start.console) {
+        tell_runs(dos, path, true);
+    }
 
     uint16_t error = dos->os->start_windows(dos->os_context, &start, &code);
+
+    if (start.console) {
+        tell_runs(dos, NULL, true);
+    }
 
     if (error != 0) {
         return error;
@@ -671,6 +720,7 @@ static cpu_next_t exec(DosProcesses *processes, Vm *vm, Dos *dos, DosMemory *mem
     dos->psp = psp;
     dos->dta_segment = psp;
     dos->dta_offset = DTA;
+    tell_runs(dos, path, false);
     if (how == EXEC_LOAD) {
         uint16_t at = (uint16_t) (regs->ebx & DOS_OFFSET_MASK);
         uint16_t sp = (uint16_t) (child.esp - 2U);
@@ -730,6 +780,7 @@ static cpu_next_t finish(DosProcesses *processes, Vm *vm, Dos *dos, DosMemory *m
         dos_memory_release_owned(vm, memory, psp);
     }
     processes->returned = (uint16_t) (((uint16_t) how << 8) | code);
+    tell_runs(dos, NULL, false);
     dos->psp = parent;
     dos->dta_segment = parent;
     dos->dta_offset = DTA;

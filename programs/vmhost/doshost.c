@@ -307,6 +307,75 @@ static void tell_window(unsigned long word);
 static unsigned long running_word(void);
 static void show_title(void);
 
+/*
+ * The virtual machine's title, " - " and the application's, whichever are
+ * there: what Windows 95 titled D1TITLE's window once it had set the
+ * application's, "D1TITLE - D1 TITLE SET". In a window made for another,
+ * which a program given handles runs in, the name stands before the
+ * application's title (PROVISIONAL: not measured there). An application's
+ * title emptied again leaves the virtual machine's alone, as at the start,
+ * when D2's programs read it empty (PROVISIONAL: not measured once set).
+ */
+static void compose_title(void)
+{
+    const DosMultiplex *titles = &host.multiplex;
+    const char *first = own_window ? titles->vm_title : name;
+
+    if (!own_console) {
+        return;
+    }
+    lstrcpynA(shown_title, first, MULTIPLEX_TITLE_SIZE);
+    if (first[0] != '\0' && titles->app_title[0] != '\0') {
+        lstrcatA(shown_title, " - ");
+    }
+    lstrcatA(shown_title, titles->app_title);
+    show_title();
+}
+
+/*
+ * While a program of the box runs another, the application's title is the
+ * other's name, so the window reads "PARENT - CHILD", and the parent's comes
+ * back at its end (D2's BT1, BT3: "TITLE - D2DRAW", "MS-DOS Prompt -
+ * CHOICE"; PROVISIONAL for a Win32 console program, and past one level,
+ * neither seen there). A box given handles keeps its title through DOS
+ * programs, and takes a Win32 console program's name for good (T05, T09,
+ * S06: "D2CON").
+ */
+#define TITLES_KEPT 8U
+
+static char titles_kept[TITLES_KEPT][MULTIPLEX_TITLE_SIZE];
+static uint32_t titles_depth;
+
+static void program_runs(void *context, const char *child, bool windows)
+{
+    DosMultiplex *titles = &host.multiplex;
+
+    (void) context;
+    if (!own_window) {
+        if (child != NULL && windows && own_console) {
+            lstrcpynA(shown_title, child, sizeof(shown_title));
+            show_title();
+        }
+        return;
+    }
+    if (child != NULL) {
+        if (titles_depth < TITLES_KEPT) {
+            lstrcpynA(titles_kept[titles_depth], titles->app_title, MULTIPLEX_TITLE_SIZE);
+        }
+        titles_depth++;
+        lstrcpynA(titles->app_title, child, MULTIPLEX_TITLE_SIZE);
+    } else {
+        if (titles_depth == 0) {
+            return;
+        }
+        titles_depth--;
+        if (titles_depth < TITLES_KEPT) {
+            lstrcpynA(titles->app_title, titles_kept[titles_depth], MULTIPLEX_TITLE_SIZE);
+        }
+    }
+    compose_title();
+}
+
 static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs *regs,
                              cpu_next_t *next_out)
 {
@@ -377,17 +446,7 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
          * (PROVISIONAL: not measured once set).
          */
         case MultiplexTitled:
-            if (own_console) {
-                const DosMultiplex *titles = &own->multiplex;
-                const char *first = own_window ? titles->vm_title : name;
-
-                lstrcpynA(shown_title, first, MULTIPLEX_TITLE_SIZE);
-                if (first[0] != '\0' && titles->app_title[0] != '\0') {
-                    lstrcatA(shown_title, " - ");
-                }
-                lstrcatA(shown_title, titles->app_title);
-                show_title();
-            }
+            compose_title();
             answered = true;
             break;
         case MultiplexAnswered:
@@ -1176,6 +1235,7 @@ void mainCRTStartup(void)
     host_os.write = on_write;
     host_os.volume_info = long_os_volume_info;
     host_os.start_windows = start_windows;
+    host_os.program_runs = program_runs;
     /* The environment's header, which dos_load lays first, starts the chain. */
     if (!dos_memory_start(&vm, &host.memory, (uint16_t) (DOS_ENVIRONMENT_SEGMENT - 1U))) {
         ExitProcess(EXIT_NO_MEGABYTE);

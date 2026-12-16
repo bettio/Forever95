@@ -3013,6 +3013,13 @@
 #define APP_DOS_CLOSE_WINDOW_GONE 0x0002
 #define APP_DOS_CLOSE_ANSWERS 0x0004
 
+/* gui.dos_child_title: "PARENT - CHILD" while a DOS program runs another, then the parent's. */
+#define APP_DOS_TITLE_CHILD 0x0001
+#define APP_DOS_TITLE_BACK 0x0002
+#define APP_DOS_TITLE_FINISHED 0x0004
+#define APP_DOS_TITLE_NESTED 0x0008
+#define APP_DOS_TITLE_GIVEN 0x0010
+
 /* gui.dos_closing: the window while a close waits for its program's answer (ADR-320). */
 #define APP_DOS_CLOSING_SAID 0x0001
 #define APP_DOS_CLOSING_ENDED 0x0002

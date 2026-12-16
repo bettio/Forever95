@@ -222,6 +222,11 @@ typedef struct
     bool (*volume_info)(void *context, uint8_t drive, DosVolume *volume_out, uint16_t *error_out);
     /* A Windows program started: 0 and its exit code (0 for one not waited for), or DOS's error. */
     uint16_t (*start_windows)(void *context, const DosWindowsStart *start, uint32_t *code_out);
+    /*
+     * A program the current one runs, by its name in capitals (a Windows
+     * program's when @p windows); NULL when one such program has ended.
+     */
+    void (*program_runs)(void *context, const char *name, bool windows);
     /* A search's first name and its handle (0 is none), its next names, and its end. */
     bool (*find_first)(void *context, const char *pattern, uint8_t attributes, DosFound *found_out,
                        uint32_t *search_out, uint16_t *error_out);

@@ -25158,6 +25158,52 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "USER_EXCEPTION:"
                     "PANIC:")
 
+            # D2's BT1: a DOS program's window while it runs another is titled
+            # "PARENT - CHILD", the parent's title after it, and "Finished - "
+            # with it once the parent has written and ended.
+            forever95_build_dos_fixture(NAME TITLEP SOURCES titlep.c OUT_VARIABLE dos_titlep_program)
+            forever95_build_dos_fixture(NAME TITLEC SOURCES titlec.c OUT_VARIABLE dos_titlec_program)
+            forever95_build_dos_fixture(NAME TITLEG SOURCES titleg.c OUT_VARIABLE dos_titleg_program)
+            file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_title.txt"
+                CONTENT "dir DOS\nfile DOS\\TITLEP.EXE ${dos_titlep_program}\nfile DOS\\TITLEC.EXE ${dos_titlec_program}\nfile DOS\\TITLEG.EXE ${dos_titleg_program}\nfile DOS\\WINCHILD.EXE ${FOREVER95_APP_DOS_WINCHILD_FIXTURE}\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+                @ONLY)
+            forever95_build_disk(
+                NAME dos_title
+                MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_title.txt"
+                FILES "${dos_titlep_program}" "${dos_titlec_program}" "${dos_titleg_program}"
+                      "${FOREVER95_APP_DOS_WINCHILD_FIXTURE}" "${FOREVER95_DOSHOST_PROGRAM}"
+                OUT_VARIABLE dos_title_disk)
+            forever95_build_pe_fixture(
+                NAME app_dos_child_title
+                SOURCE app_dos_child_title.c
+                DEF kernel32_dos_child_title.def
+                LIBRARIES user32_dos_child_title.def
+                PROFILE minimal
+                OUT_VARIABLE dos_child_title_fixture)
+            forever95_add_qemu_test(
+                NAME gui.dos_child_title
+                APP "${dos_child_title_fixture}"
+                SYSTEM c_drive
+                LIBRARIES "${dos_title_disk}"
+                CONSOLE_VIEW
+                LABELS "component;win32;gui;process"
+                TIMEOUT 120
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "CHECK: dos_title_child PASS"
+                    "CHECK: dos_title_nested PASS"
+                    "CHECK: dos_title_back PASS"
+                    "CHECK: dos_title_finished PASS"
+                    "CHECK: dos_title_given PASS"
+                    "CHECK: view_ended PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+
             # ADR-320, D2's W7 (D2CLOSE on Windows 95): while a close its
             # program took waits for the program's answer the window is
             # titled "Closing - " and its title. A program that says it will

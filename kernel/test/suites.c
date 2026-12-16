@@ -351,6 +351,7 @@
 #define K32_DOS_SESSION_SUITE "k32.dos_session"
 #define GUI_DOS_CLOSE_AWARE_SUITE "gui.dos_close_aware"
 #define GUI_DOS_CLOSING_SUITE "gui.dos_closing"
+#define GUI_DOS_CHILD_TITLE_SUITE "gui.dos_child_title"
 #define GUI_DOS_REFUSED_CLOSE_SUITE "gui.dos_refused_close"
 #define GUI_DOS_TERMINATED_SUITE "gui.dos_terminated"
 #define GUI_DOS_PIF_SUITE "gui.dos_pif"
@@ -7269,6 +7270,19 @@ static void run_dos_close_aware_suite(const SuiteContext *context)
     check_view_ended();
 }
 
+/* D2's BT1: the window's title while a DOS program runs another, and after. */
+static void run_dos_child_title_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_title_child", APP_DOS_TITLE_CHILD}, {"dos_title_nested", APP_DOS_TITLE_NESTED},
+        {"dos_title_back", APP_DOS_TITLE_BACK},   {"dos_title_finished", APP_DOS_TITLE_FINISHED},
+        {"dos_title_given", APP_DOS_TITLE_GIVEN},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+    check_view_ended();
+}
+
 /* ADR-320: a close its program took waits in the window's title for the program's answer. */
 static void run_dos_closing_suite(const SuiteContext *context)
 {
@@ -13893,6 +13907,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dos_close_aware_suite(context);
     } else if (strcmp(name, GUI_DOS_CLOSING_SUITE) == 0) {
         run_dos_closing_suite(context);
+    } else if (strcmp(name, GUI_DOS_CHILD_TITLE_SUITE) == 0) {
+        run_dos_child_title_suite(context);
     } else if (strcmp(name, GUI_DOS_REFUSED_CLOSE_SUITE) == 0) {
         run_dos_refused_close_suite(context);
     } else if (strcmp(name, GUI_DOS_TERMINATED_SUITE) == 0) {
