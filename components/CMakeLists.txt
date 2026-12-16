@@ -375,6 +375,11 @@ forever95_build_system(
     NAME wave
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/wave.system"
     COMPONENTS "${sb16}" "${audio}")
+# Drive C: beside the wave device, for WINMM's tests that play files (ADR-388).
+forever95_build_system(
+    NAME wave_c
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/wave_c.system"
+    COMPONENTS "${ramdisk}" "${fat}" "${sb16}" "${audio}")
 # DMA memory (ADR-381): a region two components are told the physical address of.
 forever95_build_system(
     NAME dma

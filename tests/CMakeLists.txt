@@ -21155,6 +21155,61 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "APP: fault"
                 "USER_EXCEPTION:"
                 "PANIC:")
+
+        # PlaySoundA and sndPlaySoundA (ADR-388), over C: and the wave device:
+        # the program writes the arpeggio and some silence to C:\WINDOWS,
+        # names them in the sound scheme and plays the tune by its event, the
+        # one sound the recording holds; files, memory, its WAVE resource,
+        # SND_ASYNC, SND_LOOP, SND_ALIAS_ID and the default sound play silence.
+        set(winmm_playsound_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/winmm_playsound.txt")
+        file(WRITE "${winmm_playsound_manifest}" "dir WINDOWS\n")
+        forever95_build_disk(
+            NAME winmm_playsound
+            MANIFEST "${winmm_playsound_manifest}"
+            OUT_VARIABLE FOREVER95_DISK_WINMM_PLAYSOUND)
+        forever95_build_pe_fixture(
+            NAME app_winmm_playsound
+            SOURCE app_winmm_playsound.c
+            DEF kernel32_winmm_playsound.def
+            LIBRARIES advapi32_winmm_playsound.def winmm_playsound.def
+            RESOURCES app_winmm_playsound.rc
+            PROFILE minimal
+            OUT_VARIABLE FOREVER95_APP_WINMM_PLAYSOUND_FIXTURE)
+
+        forever95_add_qemu_test(
+            NAME gui.winmm_playsound
+            APP "${FOREVER95_APP_WINMM_PLAYSOUND_FIXTURE}"
+            SYSTEM wave_c
+            LIBRARIES "${FOREVER95_DISK_WINMM_PLAYSOUND}" "${FOREVER95_WINMM_LIBRARY}"
+            SOUND sb16
+            SOUND_EXPECT "${CMAKE_SOURCE_DIR}/tests/sound/arpeggio_s16.txt"
+            LABELS "component;sound;dll;win32"
+            TIMEOUT 40
+            EXPECT
+                "COMPONENT: fat ready"
+                "COMPONENT_OUT: audio: offered 1 streams"
+                "SOUND: 27561 frames, mono s16 at 22050 Hz, from frame 0 of the recording: as played"
+                "CHECK: wave_offered PASS"
+                "CHECK: playsound_alias PASS"
+                "CHECK: playsound_missing PASS"
+                "CHECK: playsound_no_file PASS"
+                "CHECK: playsound_file PASS"
+                "CHECK: playsound_memory PASS"
+                "CHECK: playsound_resource PASS"
+                "CHECK: playsound_async PASS"
+                "CHECK: playsound_loop PASS"
+                "CHECK: playsound_alias_id PASS"
+                "CHECK: playsound_default PASS"
+                "CHECK: playsound_stack_balance PASS"
+                "CHECK: wave_after_run PASS"
+                "CHECK: wave_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "no Sound Blaster"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
     endif()
 
     # C: from the disk the boot carries (ADR-178): the FAT server mounts it

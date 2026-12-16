@@ -1,0 +1,3 @@
+// The silence PlaySoundA's SND_RESOURCE plays (app_winmm_playsound.c): a tenth of a second
+// of zeros at 22050 Hz, 16-bit mono.
+QUIET WAVE "app_winmm_quiet.wav"

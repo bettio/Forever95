@@ -13,7 +13,7 @@
  * process that it was reached, `DLL_STUB: WINMM!<name>` on the serial line,
  * and answers a failure: a call of a device class answers that there is no
  * driver, a timer call TIMERR_NOCANDO, mmio a null handle or -1, MCI that the
- * device is not installed, PlaySound and sndPlaySound FALSE, and the driver
+ * device is not installed, PlaySoundW and sndPlaySoundW FALSE, and the driver
  * calls 0. Nothing is written through the caller's pointers. A call leaves
  * this list when it is written.
  */
@@ -39,8 +39,6 @@
     X(GetDriverModuleHandle, 1, 0)                                                                 \
     X(OpenDriver, 3, 0)                                                                            \
     X(OpenDriverA, 3, 0)                                                                           \
-    X(PlaySound, 3, FALSE)                                                                         \
-    X(PlaySoundA, 3, FALSE)                                                                        \
     X(PlaySoundW, 3, FALSE)                                                                        \
     X(SendDriverMessage, 4, 0)                                                                     \
     X(auxGetDevCapsA, 3, MMSYSERR_NODRIVER)                                                        \
@@ -152,7 +150,6 @@
     X(mmioStringToFOURCCA, 2, 0)                                                                   \
     X(mmioStringToFOURCCW, 2, 0)                                                                   \
     X(mmioWrite, 3, -1)                                                                            \
-    X(sndPlaySoundA, 2, FALSE)                                                                     \
     X(sndPlaySoundW, 2, FALSE)                                                                     \
     X(timeGetSystemTime, 2, TIMERR_NOCANDO)                                                        \
     X(timeKillEvent, 1, TIMERR_NOCANDO)                                                            \

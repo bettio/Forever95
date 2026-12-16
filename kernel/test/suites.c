@@ -326,6 +326,7 @@
 #define COMPONENT_RESTART_SUITE "component.restart"
 #define COMPONENT_WAVE_SUITE "component.wave"
 #define GUI_WINMM_WAVEOUT_SUITE "gui.winmm_waveout"
+#define GUI_WINMM_PLAYSOUND_SUITE "gui.winmm_playsound"
 #define COMPONENT_VOLUME_DIES_SUITE "component.volume_dies"
 #define COMPONENT_VOLUME_FULL_SUITE "component.volume_full"
 #define FS_MOUNT_SUITE "fs.mount"
@@ -4360,23 +4361,26 @@ static void run_component_restart_suite(const SuiteContext *context)
  * (ADR-386). The program plays its tune through 0xF041 and leaves the device
  * free; once the components end, the device goes, and their regions with it.
  */
-static void run_wave_checks(const SuiteContext *context, const AppCheck *checks, size_t checks_len)
+/* Two components play sound; four carry C: too, which must be offered as well. */
+static void run_wave_checks(const SuiteContext *context, const AppCheck *checks, size_t checks_len,
+                            uint32_t components)
 {
     PhysSnapshot before = phys_snapshot(context->allocator);
     ComponentBootReport report;
     component_boot_result_t started =
         component_boot_start(context->catalog, context->allocator, &report);
 
-    qemu_test_check("wave_offered",
-                    started == ComponentBootStarted && report.ready_len == 2 && wave_ready());
+    qemu_test_check("wave_offered", started == ComponentBootStarted &&
+                                        report.ready_len == components && wave_ready() &&
+                                        (components == 2 || volume_ready('C')));
     run_self_checking_application(context, checks, checks_len);
     qemu_test_check("wave_after_run", wave_ready() && !wave_held());
 
     space_baseline = before;
     process_end_others(process_current());
 
-    qemu_test_check("wave_released",
-                    !wave_live() && components_live() == 0 && component_regions_live() == 0);
+    qemu_test_check("wave_released", !wave_live() && volumes_live() == 0 &&
+                                         components_live() == 0 && component_regions_live() == 0);
 }
 
 static void run_component_wave_suite(const SuiteContext *context)
@@ -4392,9 +4396,10 @@ static void run_component_wave_suite(const SuiteContext *context)
         {"wave_stack_balance", APP_WAVE_STACK_BALANCE},
     };
 
-    run_wave_checks(context, wave_checks, sizeof(wave_checks) / sizeof(wave_checks[0]));
+    run_wave_checks(context, wave_checks, sizeof(wave_checks) / sizeof(wave_checks[0]), 2);
 }
 
+#ifdef CONFIG_GUI
 /* WINMM's waveOut over the same list (ADR-387): the tune played as Windows programs play. */
 static void run_winmm_waveout_suite(const SuiteContext *context)
 {
@@ -4412,8 +4417,30 @@ static void run_winmm_waveout_suite(const SuiteContext *context)
         {"winmm_stack_balance", APP_WINMM_STACK_BALANCE},
     };
 
-    run_wave_checks(context, winmm_checks, sizeof(winmm_checks) / sizeof(winmm_checks[0]));
+    run_wave_checks(context, winmm_checks, sizeof(winmm_checks) / sizeof(winmm_checks[0]), 2);
 }
+
+/* WINMM's PlaySound over C: and the wave device (ADR-388): events, files, memory, resources. */
+static void run_winmm_playsound_suite(const SuiteContext *context)
+{
+    static const AppCheck playsound_checks[] = {
+        {"playsound_alias", APP_PLAYSOUND_ALIAS},
+        {"playsound_missing", APP_PLAYSOUND_MISSING},
+        {"playsound_no_file", APP_PLAYSOUND_NO_FILE},
+        {"playsound_file", APP_PLAYSOUND_FILE},
+        {"playsound_memory", APP_PLAYSOUND_MEMORY},
+        {"playsound_resource", APP_PLAYSOUND_RESOURCE},
+        {"playsound_async", APP_PLAYSOUND_ASYNC},
+        {"playsound_loop", APP_PLAYSOUND_LOOP},
+        {"playsound_alias_id", APP_PLAYSOUND_ALIAS_ID},
+        {"playsound_default", APP_PLAYSOUND_DEFAULT},
+        {"playsound_stack_balance", APP_PLAYSOUND_STACK_BALANCE},
+    };
+
+    run_wave_checks(context, playsound_checks,
+                    sizeof(playsound_checks) / sizeof(playsound_checks[0]), 4);
+}
+#endif
 
 /*
  * C: from the FAT server over the RAM disk (components/system/c_drive.system),
@@ -13431,8 +13458,12 @@ void suites_run(const char *name, const SuiteContext *context)
         run_component_restart_suite(context);
     } else if (strcmp(name, COMPONENT_WAVE_SUITE) == 0) {
         run_component_wave_suite(context);
+#ifdef CONFIG_GUI
     } else if (strcmp(name, GUI_WINMM_WAVEOUT_SUITE) == 0) {
         run_winmm_waveout_suite(context);
+    } else if (strcmp(name, GUI_WINMM_PLAYSOUND_SUITE) == 0) {
+        run_winmm_playsound_suite(context);
+#endif
     } else if (strcmp(name, FS_MOUNT_SUITE) == 0) {
         run_fs_mount_suite(context, 2);
     } else if (strcmp(name, K32_MAPPING_FILE_SUITE) == 0) {

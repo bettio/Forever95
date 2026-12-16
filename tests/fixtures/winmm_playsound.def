@@ -1,0 +1,4 @@
+LIBRARY WINMM.dll
+EXPORTS
+PlaySoundA@12
+sndPlaySoundA@8

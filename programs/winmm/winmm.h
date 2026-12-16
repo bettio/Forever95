@@ -134,6 +134,17 @@ __declspec(dllimport) void WINAPI DeleteCriticalSection(CRITICAL_SECTION *lpCrit
 __declspec(dllimport) BOOL WINAPI PostThreadMessageA(DWORD idThread, UINT Msg, WPARAM wParam,
                                                      LPARAM lParam);
 
+__declspec(dllimport) DWORD WINAPI SizeofResource(HINSTANCE hModule, HANDLE hResInfo);
+
+/* waveOut's calls, which PlaySound makes too (waveout.c). */
+MMRESULT WINAPI waveOutOpen(HANDLE *handle, UINT device, const PCMWAVEFORMAT *format, DWORD callback,
+                            DWORD instance, DWORD flags);
+MMRESULT WINAPI waveOutPrepareHeader(HANDLE handle, WAVEHDR *header, UINT size);
+MMRESULT WINAPI waveOutUnprepareHeader(HANDLE handle, WAVEHDR *header, UINT size);
+MMRESULT WINAPI waveOutWrite(HANDLE handle, WAVEHDR *header, UINT size);
+MMRESULT WINAPI waveOutReset(HANDLE handle);
+MMRESULT WINAPI waveOutClose(HANDLE handle);
+
 /* The wave device's private call (kernel/win32/user_startup.h, ADR-386). */
 #define WINMM_WAVE_CALL 0xF041UL
 #define WINMM_WAVE_DEVICES 0UL
