@@ -8932,6 +8932,12 @@ if(FOREVER95_GUI)
     string(APPEND shell_disk_entries
         "file WINDOWS\\SYSTEM\\COMDLG32.DLL ${FOREVER95_COMDLG32_LIBRARY}\n")
     list(APPEND shell_disk_files "${FOREVER95_COMDLG32_LIBRARY}")
+    # WINMM and MMTASK.EXE, the system sounds' helper INIT starts (ADR-387, ADR-390), where
+    # Windows 95 keeps WINMM; the image's start list has the wave device (ADR-386).
+    string(APPEND shell_disk_entries
+        "file WINDOWS\\SYSTEM\\WINMM.DLL ${FOREVER95_WINMM_LIBRARY}\n"
+        "file WINDOWS\\SYSTEM\\MMTASK.EXE ${FOREVER95_MMTASK_PROGRAM}\n")
+    list(APPEND shell_disk_files "${FOREVER95_WINMM_LIBRARY}" "${FOREVER95_MMTASK_PROGRAM}")
     # The DOS host in C:\WINDOWS\SYSTEM, where Windows 95 keeps its own DOS
     # support, and the DOS hello programs in C:\DOS (ADR-273).
     string(APPEND shell_disk_entries
@@ -9012,6 +9018,7 @@ if(FOREVER95_GUI)
         NAME hand.shell
         APP "${FOREVER95_SHELL_PROGRAM}"
         DISK hand_shell
+        SYSTEM c_drive_ide_sound
         INIT)
 
     # Acrobat Reader 3.01's installer from hand.shell's Run box, its boxes held
@@ -21319,6 +21326,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             TIMEOUT 40
             EXPECT
                 "INIT: starting app_sound_shell.exe"
+                "INIT: started MMTASK.EXE /start"
                 "INIT: app_sound_shell.exe ended, exit code 0"
                 "INIT: the session ended to shut down"
                 "INIT: shutting down"
@@ -21348,6 +21356,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             TIMEOUT 40
             EXPECT
                 "INIT: starting app_sound_shell.exe"
+                "INIT: started MMTASK.EXE /exit"
                 "INIT: app_sound_shell.exe ended, exit code 0"
                 "INIT: the session ended to shut down"
                 "INIT: shutting down"

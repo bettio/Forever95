@@ -248,7 +248,11 @@ size chooses it. Closing the window of a DOS program that still runs asks first.
 program or DLL started from a drive is named
 in the kernel's log, which init's console window shows, as a `LOADED:` line with its path. Shut
 Down, at the bottom of the Start menu, ends the shell, and init then asks as it does when a
-program ends.
+program ends. The image's start list has Forever95's driver for a Sound Blaster 16 and its
+audio server, and init starts `MMTASK.EXE`, beside `WINMM.DLL` in `C:\WINDOWS\SYSTEM`, once the
+shell is up: it plays the sounds the registry's sound scheme names, at the start, at Shut Down,
+and when a program beeps or shows a message box. The scheme names no sound yet, so the image is
+silent, as it is with no card in the machine.
 `hand.console` needs nothing from `local/` and has no init: it runs one of
 the project's console test programs, which echoes what is typed into its
 console's window until a line starts with Ctrl+Z, with `CONSOLE.EXE`,
@@ -265,6 +269,15 @@ qemu-system-i386 -cdrom build-dev-gui/tests/hand.winmine.iso \
 
 Without the `-drive` and `-boot d`, the image boots with its own copy of C:, and nothing written
 to it outlives the boot.
+
+To give `hand.shell` its Sound Blaster 16, at 220h, IRQ 5 and DMA 1 and 5 as QEMU has it, played
+through the host's sound server, add
+
+```sh
+    -audiodev pa,id=snd0 -device sb16,audiodev=snd0
+```
+
+with `pipewire` or `alsa` in place of `pa` where PulseAudio is not there.
 
 Click in the window to give the mouse to the guest, and press Ctrl+Alt+G to
 take it back. When the program is closed, init says so in its window and

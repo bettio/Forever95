@@ -482,7 +482,8 @@ endfunction()
 # names the start list the runtime kernel starts first, and DISK the disk
 # forever95_build_disk made that the list's RAM disk serves as C:, hand
 # unless named (ADR-180, ADR-183). Unless SYSTEM names another list, it is
-# c_drive_ide, and the image comes with DISK's IDE disk too, as NAME.img
+# c_drive_ide; with it, or with c_drive_ide_sound, which adds the wave device
+# (ADR-386), the image comes with DISK's IDE disk too, as NAME.img
 # beside NAME.iso: attached as the primary master, C: is that disk, and what
 # is written to it is kept; without it, C: is the RAM disk's (ADR-194). The
 # screenshot twins name c_drive, whose C: is always the RAM disk's.
@@ -543,7 +544,7 @@ function(forever95_add_hand_image)
         LIBRARIES ${HAND_LIBRARIES}
         OUT_VARIABLE iso_file)
 
-    if(HAND_SYSTEM STREQUAL "c_drive_ide")
+    if(HAND_SYSTEM MATCHES "^c_drive_ide(_sound)?$")
         get_property(ide_disk GLOBAL PROPERTY FOREVER95_IDE_DISK_${HAND_DISK})
         if(NOT ide_disk)
             message(FATAL_ERROR "${HAND_NAME}: the disk ${HAND_DISK} has no IDE disk")

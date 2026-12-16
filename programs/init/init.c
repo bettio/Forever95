@@ -76,18 +76,25 @@ static void say(const char *before, const char *name, const char *after)
 
 typedef DWORD(WINAPI *WaitForInputIdleProcedure)(HANDLE hProcess, DWORD dwMilliseconds);
 
-/* Starts MMTASK.EXE with @p command_line; its process, or 0 where none starts. */
+/*
+ * Starts MMTASK.EXE with @p command_line, saying so once it has; its
+ * process, or 0 where none starts.
+ */
 static HANDLE start_mmtask(char *command_line)
 {
     /* Static, so it starts zeroed without a C runtime to zero it. */
     static STARTUPINFOA startup;
     PROCESS_INFORMATION started;
+    char shown[SHELL_SIZE];
 
+    /* CreateProcessA may write into the command line it is given. */
+    text_copy(shown, command_line, sizeof(shown));
     startup.cb = sizeof(startup);
     if (!CreateProcessA(0, command_line, 0, 0, FALSE, 0, 0, 0, &startup, &started)) {
         return 0;
     }
     CloseHandle(started.hThread);
+    say("started ", shown, "");
 
     return started.hProcess;
 }

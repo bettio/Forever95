@@ -422,6 +422,11 @@ forever95_build_system(
     NAME c_drive_ide
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive_ide.system"
     COMPONENTS "${ata}" "${ramdisk}" "${fat}")
+# The same with the wave device beside it (ADR-386), for hand.shell's sound.
+forever95_build_system(
+    NAME c_drive_ide_sound
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive_ide_sound.system"
+    COMPONENTS "${ata}" "${ramdisk}" "${fat}" "${sb16}" "${audio}")
 # Drives C: and D: (ADR-195): a second FAT server, the same image told the
 # letter D by its one-byte .fat_config section, serves the primary channel's
 # slave beside C: on the RAM disk, or beside C: on the master.
