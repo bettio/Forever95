@@ -1,0 +1,23 @@
+=via CON
+=DEVICES:start|h0=80D3|h1=80D3|h2=80D3|h3=80C0|h4=A0C0
+=DEVICES:nul|word=8084
+=DEVICES:nul_lower_ext|word=8084
+=DEVICES:nul_in_dir|word=8084
+=DEVICES:nul_no_dir|error=0003
+=DEVICES:nul_made|word=8084
+=DEVICES:con|word=80D3
+=DEVICES:con_colon|word=80D3
+=DEVICES:aux|word=80C0
+=DEVICES:com1|word=80C0
+=DEVICES:prn|word=A0C0
+=DEVICES:lpt1|word=A0C0
+=DEVICES:clock|word=80C8
+=DEVICES:not_a_device|error=0002
+=DEVICES:nul_io|written=0005|read=0000|seek=0000|seek_cf=0
+=DEVICES:find_nul_in_dir|attributes=40|name=NUL|next=0012
+=DEVICES:find_nul_no_dir|error=0003
+=DEVICES:long_nul_in_dir|attributes=40|name=NUL|next=0012|closed=1
+=DEVICES:long_nul_no_dir|error=0003
+=DEVICES:long_nul_extension|attributes=40|name=NUL|next=0012|closed=1
+=DEVICES:long_clock|attributes=40|name=CLOCK$|next=0012|closed=1
+=DEVICES:END|verdict=0

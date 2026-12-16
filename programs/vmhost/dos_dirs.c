@@ -98,6 +98,9 @@ static void template_of(const char *path, uint8_t *template)
     }
 }
 
+/* The attribute a find gives a device. */
+#define DEVICE_ATTRIBUTE 0x40U
+
 static void put_word(uint8_t *bytes, uint32_t at, uint32_t value)
 {
     bytes[at] = (uint8_t) (value & 0xFFU);
@@ -117,6 +120,26 @@ static bool put_found(Vm *vm, const Dos *dos, uint8_t *dta, const DosFound *foun
     }
 
     return cpu_write(vm, dos->dta_segment, dos->dta_offset, dta, DTA_BYTES);
+}
+
+/* A device's name as a find shows it: the path's last part in capitals, no extension. */
+static void device_name(const char *path, char *name, uint32_t size)
+{
+    uint32_t last = 0;
+    uint32_t at = 0;
+
+    for (uint32_t i = 0; path[i] != '\0'; i++) {
+        if (path[i] == '\\' || path[i] == '/' || path[i] == ':') {
+            last = i + 1U;
+        }
+    }
+    while (path[last + at] != '\0' && path[last + at] != '.' && path[last + at] != ':' &&
+           at + 1U < size) {
+        char c = path[last + at];
+
+        name[at++] = c >= 'a' && c <= 'z' ? (char) (c - 'a' + 'A') : c;
+    }
+    name[at] = '\0';
 }
 
 /* The DTA's search slot, from 1; the host's search is dos->searches[slot - 1]. */
@@ -162,6 +185,30 @@ static cpu_next_t find_first(Vm *vm, Dos *dos, GuestRegs *regs)
     dta[DTA_DRIVE] = (uint8_t) (0x80U | (drive_of(dos, pattern) + 1U));
     template_of(pattern, &dta[DTA_TEMPLATE]);
     dta[DTA_SEARCH_ATTRIBUTES] = attributes;
+
+    /*
+     * A device's name in a directory that is there is found as the device,
+     * with nothing after it (D2's T04: IF EXIST DIR\NUL). Its stamp is none
+     * (PROVISIONAL).
+     */
+    bool directory = true;
+    dos_device_t device = dos_device_at(dos, pattern, &directory);
+
+    if (!directory) {
+        (void) cpu_write(vm, dos->dta_segment, dos->dta_offset, dta, DTA_BYTES);
+        return dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
+    }
+    if (device != DosDeviceNone) {
+        DosFound named = {0};
+
+        named.attributes = DEVICE_ATTRIBUTE;
+        device_name(pattern, named.name, sizeof(named.name));
+        if (!put_found(vm, dos, dta, &named)) {
+            return dos_fail(regs, DOS_ERROR_NO_MORE_FILES);
+        }
+        dos_set_word(&regs->eax, 0);
+        return dos_succeed(regs);
+    }
     if (!dos->os->find_first(dos->os_context, pattern, attributes, &found, &search, &error)) {
         (void) cpu_write(vm, dos->dta_segment, dos->dta_offset, dta, DTA_BYTES);
         return dos_fail(regs, error);

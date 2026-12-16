@@ -233,10 +233,25 @@ typedef enum
     DosCreateNew
 } dos_open_t;
 
+/* The character devices DOS finds by their names (dos_device_at). */
+typedef enum
+{
+    DosDeviceNone,
+    DosDeviceNul,
+    DosDeviceCon,
+    DosDeviceAux,
+    DosDevicePrn,
+    DosDeviceClock,
+    DosDeviceCom,
+    DosDeviceLpt
+} dos_device_t;
+
 typedef struct
 {
     /* The system's file, 0 for a device. */
     uint32_t file;
+    /* The device a program opened by its name; DosDeviceNone for a file. */
+    uint8_t device;
     /* Its drive, 0 for A:. */
     uint8_t drive;
     /* The handles that name the entry; 0 for a free one. */
@@ -337,6 +352,14 @@ bool dos_close_handle(Vm *vm, Dos *dos, uint16_t handle);
 
 /** @brief Whether DOS @p handle names CON, the console device */
 bool dos_handle_is_con(Vm *vm, const Dos *dos, uint16_t handle);
+
+/*
+ * The device @p path names as DOS finds one: its last part, an extension or
+ * a colon after it left out, is NUL, CON, AUX, PRN, CLOCK$, COM1 to COM4 or
+ * LPT1 to LPT3. @p directory_out says whether the directory before it is
+ * there; without one, the device is not found.
+ */
+dos_device_t dos_device_at(Dos *dos, const char *path, bool *directory_out);
 
 /*
  * @p count bytes to the current program's handle @p handle, wherever its

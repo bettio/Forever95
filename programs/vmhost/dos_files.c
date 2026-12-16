@@ -19,8 +19,19 @@
 #include "dos_calls.h"
 
 #define PIECE 256U
+/*
+ * 4400h's words: CON's, AUX's and PRN's as Windows 95 gave a child's handles
+ * 0 to 4 (D2's C6.2); NUL's and CLOCK$'s as MS-DOS's devices declare them
+ * (PROVISIONAL), COMn's as AUX's and LPTn's as PRN's.
+ */
 #define DEVICE_CON 0x80D3U
 #define DEVICE_OTHER 0x80C0U
+#define DEVICE_PRINTER 0xA0C0U
+#define DEVICE_NUL 0x8084U
+#define DEVICE_CLOCK 0x80C8U
+#define DOS_FILE_AUX 0U
+#define DOS_FILE_PRN 2U
+#define ATTRIBUTE_DIRECTORY 0x10U
 #define FILE_NOT_WRITTEN 0x0040U
 #define FREE_HANDLE 0xFFU
 #define PSP_HANDLES 0x34U
@@ -128,6 +139,33 @@ bool dos_open_path(Vm *vm, Dos *dos, const char *path, uint8_t how, uint8_t mode
         access = DOS_ACCESS_READ_WRITE;
     }
 
+    /*
+     * A device's name, in a directory that is there, is the device, made or
+     * opened alike; in one that is not, the path is not found (D2's T04).
+     */
+    bool directory = true;
+    dos_device_t device = dos_device_at(dos, path, &directory);
+
+    if (!directory) {
+        *error_out = DOS_ERROR_PATH_NOT_FOUND;
+        return false;
+    }
+    if (device != DosDeviceNone) {
+        if (!set_handle(vm, dos, handle, entry)) {
+            *error_out = DOS_ERROR_TOO_MANY_FILES;
+            return false;
+        }
+        dos->files[entry].file = 0;
+        dos->files[entry].device = (uint8_t) device;
+        dos->files[entry].drive = 0;
+        dos->files[entry].references = 1;
+        dos->files[entry].access = access;
+        dos->files[entry].written = false;
+        dos->files[entry].not_inherited = (mode & OPEN_PRIVATE) != 0;
+        *handle_out = handle;
+        return true;
+    }
+
     uint32_t file = dos->os->file_open(
         dos->os_context, path, how, how == DosOpenExisting ? mode : access, attributes, error_out);
 
@@ -144,6 +182,7 @@ bool dos_open_path(Vm *vm, Dos *dos, const char *path, uint8_t how, uint8_t mode
             ? (uint8_t) ((path[0] | 0x20) - 'a')
             : (dos->os->drive_get != NULL ? dos->os->drive_get(dos->os_context) : 2U);
     dos->files[entry].file = file;
+    dos->files[entry].device = DosDeviceNone;
     dos->files[entry].references = 1;
     dos->files[entry].access = access;
     dos->files[entry].written = false;
@@ -172,7 +211,20 @@ static cpu_next_t open_file(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t kind)
     return dos_succeed(regs);
 }
 
-/* An entry one fewer handle names: the file closed with its last one; devices stay. */
+/* Whether a system file is behind the entry: none is behind AUX, CON, PRN or a named device. */
+static bool has_file(const Dos *dos, uint8_t entry)
+{
+    return entry >= DOS_FILE_FIRST && dos->files[entry].device == DosDeviceNone;
+}
+
+/* Whether the entry is the console's: the one handles 0 to 2 start with, or CON opened by name. */
+static bool is_con(const Dos *dos, uint8_t entry)
+{
+    return entry == DOS_FILE_CON || (entry >= DOS_FILE_FIRST && entry < DOS_FILES &&
+                                     dos->files[entry].device == DosDeviceCon);
+}
+
+/* An entry one fewer handle names: the file closed with its last one; AUX, CON and PRN stay. */
 static void release(Dos *dos, uint8_t entry)
 {
     DosFile *file = &dos->files[entry];
@@ -181,14 +233,82 @@ static void release(Dos *dos, uint8_t entry)
         return;
     }
     if (--file->references == 0) {
-        dos->os->file_close(dos->os_context, file->file);
+        if (file->device == DosDeviceNone) {
+            dos->os->file_close(dos->os_context, file->file);
+        }
         file->file = 0;
+        file->device = DosDeviceNone;
     }
 }
 
 bool dos_handle_is_con(Vm *vm, const Dos *dos, uint16_t handle)
 {
-    return entry_of(vm, dos, handle) == DOS_FILE_CON;
+    uint8_t entry = entry_of(vm, dos, handle);
+
+    return entry != FREE_HANDLE && is_con(dos, entry);
+}
+
+dos_device_t dos_device_at(Dos *dos, const char *path, bool *directory_out)
+{
+    static const struct
+    {
+        const char *name;
+        dos_device_t device;
+    } devices[] = {
+        {"NUL", DosDeviceNul},  {"CON", DosDeviceCon},      {"AUX", DosDeviceAux},
+        {"PRN", DosDevicePrn},  {"CLOCK$", DosDeviceClock}, {"COM1", DosDeviceCom},
+        {"COM2", DosDeviceCom}, {"COM3", DosDeviceCom},     {"COM4", DosDeviceCom},
+        {"LPT1", DosDeviceLpt}, {"LPT2", DosDeviceLpt},     {"LPT3", DosDeviceLpt},
+    };
+    uint32_t last = 0;
+    uint32_t end;
+    dos_device_t found = DosDeviceNone;
+
+    *directory_out = true;
+    for (uint32_t at = 0; path[at] != '\0'; at++) {
+        if (path[at] == '\\' || path[at] == '/' || (at == 1 && path[at] == ':')) {
+            last = at + 1U;
+        }
+    }
+    end = last;
+    while (path[end] != '\0' && path[end] != '.' && path[end] != ':') {
+        end++;
+    }
+    if (path[end] == ':' && path[end + 1U] != '\0') {
+        return DosDeviceNone;
+    }
+    for (uint32_t which = 0; which < sizeof(devices) / sizeof(devices[0]); which++) {
+        const char *name = devices[which].name;
+        uint32_t at = 0;
+
+        while (last + at < end && name[at] != '\0' &&
+               (path[last + at] == name[at] || path[last + at] == (name[at] | 0x20))) {
+            at++;
+        }
+        if (last + at == end && name[at] == '\0') {
+            found = devices[which].device;
+            break;
+        }
+    }
+
+    /* The directory before the name, unless there is none or it is a drive's root or current. */
+    if (found != DosDeviceNone && last > 0 && !(last == 2U && path[1] == ':') &&
+        !(last == 3U && path[1] == ':') && last != 1U && dos->os->path_attributes != NULL) {
+        char directory[DOS_PATH_SIZE];
+        uint16_t attributes = 0;
+        uint16_t error = 0;
+        uint32_t length = last - 1U < DOS_PATH_SIZE ? last - 1U : DOS_PATH_SIZE - 1U;
+
+        for (uint32_t at = 0; at < length; at++) {
+            directory[at] = path[at];
+        }
+        directory[length] = '\0';
+        *directory_out =
+            dos->os->path_attributes(dos->os_context, directory, false, &attributes, &error) &&
+            (attributes & ATTRIBUTE_DIRECTORY) != 0;
+    }
+
+    return *directory_out ? found : DosDeviceNone;
 }
 
 bool dos_handle_write(Vm *vm, Dos *dos, uint16_t handle, const uint8_t *bytes, uint32_t count,
@@ -205,11 +325,11 @@ bool dos_handle_write(Vm *vm, Dos *dos, uint16_t handle, const uint8_t *bytes, u
     if (count == 0) {
         return true;
     }
-    if (entry == DOS_FILE_CON) {
+    if (is_con(dos, entry)) {
         return dos->os->write(dos->os_context, handle == STDERR_HANDLE ? STDERR_HANDLE : 1U, bytes,
                               count, written_out);
     }
-    if (entry < DOS_FILE_FIRST) {
+    if (!has_file(dos, entry)) {
         *written_out = count;
         return true;
     }
@@ -239,7 +359,7 @@ bool dos_handle_read(Vm *vm, Dos *dos, uint16_t handle, uint8_t *bytes, uint32_t
         *error_out = DOS_ERROR_INVALID_HANDLE;
         return false;
     }
-    if (entry < DOS_FILE_FIRST || count == 0) {
+    if (!has_file(dos, entry) || count == 0) {
         return true;
     }
 
@@ -259,7 +379,7 @@ void dos_handle_unread(Vm *vm, Dos *dos, uint16_t handle, uint32_t count)
     uint32_t position = 0;
     uint16_t error = 0;
 
-    if (entry != FREE_HANDLE && entry >= DOS_FILE_FIRST && count != 0) {
+    if (entry != FREE_HANDLE && has_file(dos, entry) && count != 0) {
         (void) dos->os->file_seek(dos->os_context, dos->files[entry].file, -(int32_t) count,
                                   SEEK_CURRENT, &position, &error);
     }
@@ -327,7 +447,7 @@ static cpu_next_t write_handle(Vm *vm, Dos *dos, GuestRegs *regs, uint16_t handl
     uint16_t error = 0;
     uint8_t piece[PIECE];
 
-    if (count == 0 && entry >= DOS_FILE_FIRST) {
+    if (count == 0 && has_file(dos, entry)) {
         DosFile *file = &dos->files[entry];
         uint32_t none = 0;
 
@@ -347,7 +467,7 @@ static cpu_next_t write_handle(Vm *vm, Dos *dos, GuestRegs *regs, uint16_t handl
 
         if (!cpu_read(vm, regs->ds, offset + done, piece, size) ||
             !dos_handle_write(vm, dos, handle, piece, size, &moved, &error)) {
-            if (done == 0 && entry >= DOS_FILE_FIRST) {
+            if (done == 0 && has_file(dos, entry)) {
                 return dos_fail(regs, error != 0 ? error : DOS_ERROR_ACCESS_DENIED);
             }
             break;
@@ -412,7 +532,7 @@ static cpu_next_t transfer(Vm *vm, Dos *dos, GuestRegs *regs, bool write)
     if (write) {
         return write_handle(vm, dos, regs, handle, entry);
     }
-    if (entry < DOS_FILE_FIRST) {
+    if (!has_file(dos, entry)) {
         dos_set_word(&regs->eax, 0);
         return dos_succeed(regs);
     }
@@ -459,8 +579,8 @@ static cpu_next_t seek(Vm *vm, Dos *dos, GuestRegs *regs)
     if (origin > 2) {
         return dos_fail(regs, DOS_ERROR_INVALID_FUNCTION);
     }
-    if (entry >= DOS_FILE_FIRST && !dos->os->file_seek(dos->os_context, dos->files[entry].file,
-                                                       distance, origin, &position, &error)) {
+    if (has_file(dos, entry) && !dos->os->file_seek(dos->os_context, dos->files[entry].file,
+                                                    distance, origin, &position, &error)) {
         return dos_fail(regs, error);
     }
     dos_set_word(&regs->eax, (uint16_t) (position & DOS_OFFSET_MASK));
@@ -484,8 +604,8 @@ static cpu_next_t file_time(Vm *vm, Dos *dos, GuestRegs *regs)
     if (entry == FREE_HANDLE) {
         return dos_fail(regs, DOS_ERROR_INVALID_HANDLE);
     }
-    if (entry >= DOS_FILE_FIRST && !dos->os->file_time(dos->os_context, dos->files[entry].file,
-                                                       how == 1, &date, &time, &error)) {
+    if (has_file(dos, entry) && !dos->os->file_time(dos->os_context, dos->files[entry].file,
+                                                    how == 1, &date, &time, &error)) {
         return dos_fail(regs, error);
     }
     if (how == 0) {
@@ -546,10 +666,28 @@ static cpu_next_t device_information(Vm *vm, Dos *dos, GuestRegs *regs)
     if (entry == FREE_HANDLE) {
         return dos_fail(regs, DOS_ERROR_INVALID_HANDLE);
     }
-    if (entry == DOS_FILE_CON) {
+    if (is_con(dos, entry)) {
         information = DEVICE_CON;
+    } else if (entry == DOS_FILE_PRN) {
+        information = DEVICE_PRINTER;
     } else if (entry < DOS_FILE_FIRST) {
         information = DEVICE_OTHER;
+    } else if (dos->files[entry].device != DosDeviceNone) {
+        switch (dos->files[entry].device) {
+        case DosDeviceNul:
+            information = DEVICE_NUL;
+            break;
+        case DosDevicePrn:
+        case DosDeviceLpt:
+            information = DEVICE_PRINTER;
+            break;
+        case DosDeviceClock:
+            information = DEVICE_CLOCK;
+            break;
+        default:
+            information = DEVICE_OTHER;
+            break;
+        }
     } else {
         information = (uint16_t) ((dos->files[entry].written ? 0U : FILE_NOT_WRITTEN) |
                                   dos->files[entry].drive);
@@ -625,6 +763,7 @@ void dos_files_start(Dos *dos)
         dos->files[entry].references = entry < DOS_FILE_FIRST ? 1U : 0U;
         dos->files[entry].access = DOS_ACCESS_READ_WRITE;
         dos->files[entry].not_inherited = false;
+        dos->files[entry].device = DosDeviceNone;
     }
 }
 

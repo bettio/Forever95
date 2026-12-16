@@ -17,7 +17,7 @@
 =CHILD:env_path|path=C:\DOS\CHILD.EXE
 =CHILD:own_block|type=4D|owner_is_psp=1|paras=*|name=4348494C44000000
 =CHILD:env_block|type=4D|owner_is_psp=1|fits=1
-=CHILD:handles|h0=80D3|h1=80D3|h2=80D3|h3=80C0|h4=80C0|h5=0042|h6=FFFF|h7=FFFF|h8=FFFF|h9=FFFF
+=CHILD:handles|h0=80D3|h1=80D3|h2=80D3|h3=80C0|h4=A0C0|h5=0042|h6=FFFF|h7=FFFF|h8=FFFF|h9=FFFF
 =CHILD:END|verdict=0
 =CHILD:entry|ax=00FF|bx=00FF|cx=00FF|dx_is_psp=1|si=002C|di_is_sp=1|bp=0912|ds_is_psp=1|es_is_psp=1|fl=3202
 =CHILD:psp|mem_top=A000|parent_is_caller=1|env_below=1|jft_size=0014|jft_off=0018|jft_seg_is_psp=1
@@ -32,7 +32,7 @@
 =CHILD:env_path|path=C:\DOS\CHILD.EXE
 =CHILD:own_block|type=4D|owner_is_psp=1|paras=*|name=4348494C44000000
 =CHILD:env_block|type=4D|owner_is_psp=1|fits=1
-=CHILD:handles|h0=80D3|h1=80D3|h2=80D3|h3=80C0|h4=80C0|h5=0042|h6=FFFF|h7=FFFF|h8=FFFF|h9=FFFF
+=CHILD:handles|h0=80D3|h1=80D3|h2=80D3|h3=80C0|h4=A0C0|h5=0042|h6=FFFF|h7=FFFF|h8=FFFF|h9=FFFF
 =CHILD:END|verdict=0
 =CHILD:entry|ax=00FF|bx=00FF|cx=00FF|dx_is_psp=1|si=002C|di_is_sp=1|bp=0912|ds_is_psp=1|es_is_psp=1|fl=3202
 =CHILD:psp|mem_top=A000|parent_is_caller=1|env_below=1|jft_size=0014|jft_off=0018|jft_seg_is_psp=1
@@ -53,7 +53,7 @@
 =CHILD:env_path|path=C:\DOS\CHILD.EXE
 =CHILD:own_block|type=4D|owner_is_psp=1|paras=*|name=4348494C44000000
 =CHILD:env_block|type=4D|owner_is_psp=1|fits=1
-=CHILD:handles|h0=80D3|h1=80D3|h2=80D3|h3=80C0|h4=80C0|h5=0042|h6=FFFF|h7=FFFF|h8=FFFF|h9=FFFF
+=CHILD:handles|h0=80D3|h1=80D3|h2=80D3|h3=80C0|h4=A0C0|h5=0042|h6=FFFF|h7=FFFF|h8=FFFF|h9=FFFF
 =CHILD:END|verdict=0
 =EXEC:self|skipped=|own=C:\DOS\EXEC.EXE|parent=0A72
 =EXEC:opened|inherited=0005|kept=0006|jft=01010100020304FFFFFFFFFFFFFFFFFFFFFFFFFF

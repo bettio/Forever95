@@ -144,7 +144,7 @@ static void end_search(DosLongNames *names, uint32_t slot)
 }
 
 /* 714Eh: DS:DX's names, CL what they may have, CH what they must; AX the handle, CX 0. */
-static void find_first(DosLongNames *names, Vm *vm, GuestRegs *regs)
+static void find_first(DosLongNames *names, Vm *vm, Dos *dos, GuestRegs *regs)
 {
     char pattern[LONG_PATH_SIZE];
     DosLongFound found;
@@ -160,6 +160,17 @@ static void find_first(DosLongNames *names, Vm *vm, GuestRegs *regs)
         return;
     }
     if (!dos_text_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, pattern, sizeof(pattern))) {
+        (void) dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
+        return;
+    }
+    /*
+     * A device's name is found only in a directory that is there (D2's T04:
+     * IF EXIST C:\D2\NODIR\NUL is false); the system finds the device itself.
+     */
+    bool directory = true;
+
+    (void) dos_device_at(dos, pattern, &directory);
+    if (!directory) {
         (void) dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
         return;
     }
@@ -533,7 +544,7 @@ bool long_names_call(DosLongNames *names, Vm *vm, Dos *dos, GuestRegs *regs)
     case 0x43:
         return attributes(names, vm, dos, regs);
     case 0x4E:
-        find_first(names, vm, regs);
+        find_first(names, vm, dos, regs);
         return true;
     case 0x4F:
         find_more(names, vm, regs, false);
