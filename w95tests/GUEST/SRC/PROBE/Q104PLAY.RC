@@ -1,0 +1,8 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/* Q104PLAY's sound for PlaySoundA's SND_RESOURCE: a quarter second of 660 Hz, 8-bit, 11025 Hz. */
+Q104TONE WAVE "SRC\\PROBE\\Q104TONE.WAV"

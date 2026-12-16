@@ -21,7 +21,7 @@ ROOTDIR = os.path.join(ROOT, "ROOT")
 
 TEXT_EXT = {".BAT", ".C", ".CPP", ".H", ".DEF", ".LST", ".TXT", ".TSV", ".RC"}
 # Copied into the image byte for byte; SYNCIN.SH must agree.
-BINARY_EXT = {".ICO", ".BMP", ".CUR"}
+BINARY_EXT = {".ICO", ".BMP", ".CUR", ".WAV"}
 NO_TAB_EXEMPT = {"MAKEFILE"}
 
 errors = []
@@ -235,6 +235,10 @@ def check_consistency():
 # ---- compile ----------------------------------------------------------------
 
 RAW_ALLOW = re.compile(r"^(__imp__|_?(rawtest_|winutil_|probe_|test_|w95t_)|_D[0-9])")
+# VC2's MMSYSTEM.H declares WINMM's calls without dllimport, so a probe of
+# them leaves their plain stdcall names, which WINMM.LIB's thunks answer.
+WINMM_ALLOW = re.compile(
+    r"^_(wave|midi|aux|mixer|time|joy|mmio|mci|snd|PlaySound|mmsystem)[A-Za-z0-9]*@[0-9]+$")
 
 def source_kind(rel):
     if rel.endswith(".CPP"):
@@ -289,7 +293,8 @@ def compile_check(view):
                 nm = subprocess.run(["llvm-nm-21", "-u", objpath], capture_output=True, text=True)
                 for undef in nm.stdout.split("\n"):
                     parts = undef.split()
-                    if len(parts) >= 2 and not RAW_ALLOW.match(parts[-1]):
+                    if (len(parts) >= 2 and not RAW_ALLOW.match(parts[-1]) and
+                            not WINMM_ALLOW.match(parts[-1])):
                         fail("raw fixture %s pulls %s" % (rel, parts[-1]))
             # clang removes its output when it fails.
             if os.path.exists(objpath):

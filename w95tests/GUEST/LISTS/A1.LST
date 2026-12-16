@@ -1,0 +1,9 @@
+; W95T list for A1, the audio exploration run: a copy of the reference with no sound card, then
+; a copy with Windows 95's Sound Blaster 16 driver. Built and run by MAKEALL A1; nothing is changed.
+Q104DEV 0 LINE - OUT\BIN\Q104DEV.EXE
+Q104WAVE 0 LINE - OUT\BIN\Q104WAVE.EXE
+Q104TWO 0 LINE - OUT\BIN\Q104TWO.EXE
+Q104PLAY 0 LINE - OUT\BIN\Q104PLAY.EXE
+Q104ASYN 0 LINE - OUT\BIN\Q104PLAY.EXE /async
+Q104BEEP 0 LINE - OUT\BIN\Q104PLAY.EXE /beep
+Q104BOX 0 LINE - OUT\BIN\Q104PLAY.EXE /box
