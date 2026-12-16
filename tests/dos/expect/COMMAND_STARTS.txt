@@ -1,0 +1,18 @@
+=B01|exit=0
+=B02|stayed
+=B08|exit=0
+=B10.OUT=0
+=B10.ERR=0
+=B10|exit=0
+=ARGS.TXT=418
+=ARGS.TXT|B01: 0=[C:\\D2\\BAT\\ARGS.BAT] 1=[B01] 2=[two] 3=["three four"] 4=[] \r
+=ARGS.TXT|B01: cmdline=[] comspec=[C:\\WINDOWS\\COMMAND.COM] \r
+=ARGS.TXT|C:\\D2\r
+=ARGS.TXT|B02: long 0=[C:\\D2\\DATA\\LONGFO~1\\LONGBA~1.BAT] 1=[B02] 2=[x] \r
+=ARGS.TXT|C:\\D2\r
+=ARGS.TXT|B08: 0=[C:\\D2\\BAT\\ARGS.BAT] 1=[B08] 2=[] 3=[] 4=[] \r
+=ARGS.TXT|B08: cmdline=[] comspec=[C:\\WINDOWS\\COMMAND.COM] \r
+=ARGS.TXT|C:\\D2\r
+=ARGS.TXT|B10: 0=[C:\\D2\\BAT\\ARGS.BAT] 1=[B10] 2=[] 3=[] 4=[] \r
+=ARGS.TXT|B10: cmdline=[] comspec=[C:\\WINDOWS\\COMMAND.COM] \r
+=ARGS.TXT|C:\\D2\r

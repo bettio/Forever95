@@ -28,6 +28,7 @@ file D2\BAT\T15.BAT @dos_command_bat@/T15.BAT
 file D2\BAT\T24.BAT @dos_command_bat@/T24.BAT
 file D2\BAT\T09.BAT @dos_command_bat@/T09.BAT
 file D2\BAT\T22.BAT @dos_command_bat@/T22.BAT
+file D2\BAT\ARGS.BAT @dos_command_bat@/ARGS.BAT
 dir D2\BIN
 file D2\BIN\RC.COM @FOREVER95_DOS_DIR@/RC.COM
 file D2\BIN\D2CON.EXE @FOREVER95_APP_DOS_D2CON_FIXTURE@

@@ -1,0 +1,5 @@
+run B01 8 cwd=C:\D2 C:\D2\BAT\ARGS.BAT B01 two "three four"
+run B02 8 stays,cwd=C:\D2 "C:\D2\DATA\Long Folder Name\Long Batch.bat" B02 x
+run B08 8 cwd=C:\D2 C:\WINDOWS\COMMAND.COM /C C:\D2\BAT\ARGS.BAT B08
+run B10 8 red,cwd=C:\D2 C:\D2\BAT\ARGS.BAT B10
+show ARGS.TXT C:\D2\OUT\ARGS.TXT

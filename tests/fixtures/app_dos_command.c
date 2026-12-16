@@ -15,7 +15,9 @@
  *   and NUL as its input;
  * - "red" gives it ID.OUT and ID.ERR apart;
  * - "in=FILE" gives it FILE as its input, and ID.OUT as with "out";
- * - "cwd=DIR" starts it in DIR.
+ * - "cwd=DIR" starts it in DIR;
+ * - "stays" expects it still running at its time, as a window that stays
+ *   "Finished" keeps its program: it is ended then, and printed "ID|stayed".
  * Like D2's runner it has no console of its own, so a DOS program gets a
  * window of its own. After each step the runner prints what the program
  * wrote, a line of the file a line of its own: "ID.OUT|" and the line, CR
@@ -24,8 +26,10 @@
  * the file's size first, "ID.OUT=n". A line past 100 characters as shown
  * goes on in lines of "ID.OUT+", cut between escapes, so that no line
  * printed is cut by the serial log's. Then "ID|exit=n", or "ID|timeout"
- * for a program still running past its time, which is ended. It reports
- * in its exit status (ADR-029): every step started and ended in its time.
+ * for a program still running past its time, which is ended. A line "show
+ * NAME PATH" prints the file at PATH the same way, as NAME's, as D2's
+ * runner kept what batch files wrote (ARGS.TXT). It reports in its exit
+ * status (ADR-029): every step started and ended in its time.
  */
 
 #include "app_checks.h"
@@ -127,6 +131,7 @@ typedef struct
     char input[TEXT_SIZE];
     char directory[TEXT_SIZE];
     char command[TEXT_SIZE];
+    int stays;
 } Step;
 
 static char list[LIST_SIZE];
@@ -195,6 +200,7 @@ static int parse(const char *line, Step *step)
         step->seconds = step->seconds * 10UL + (unsigned long) (*digit - '0');
     }
     step->streams = StreamsOwn;
+    step->stays = 0;
     step->input[0] = '\0';
     step->directory[0] = '\0';
     flag = flags;
@@ -218,6 +224,8 @@ static int parse(const char *line, Step *step)
             if (step->streams == StreamsOwn) {
                 step->streams = StreamsTogether;
             }
+        } else if (app_text_equal(one, "stays")) {
+            step->stays = 1;
         } else if (starts(one, "cwd=")) {
             copy(step->directory, one + 4, sizeof(step->directory));
         }
@@ -328,6 +336,24 @@ static void print_file(const char *name, const char *path)
     }
 }
 
+/* A list's "show NAME PATH": the file printed as a step's are, under NAME; false for another line. */
+static int show(const char *line)
+{
+    char verb[8];
+    char name[16];
+    char path[TEXT_SIZE];
+
+    line = word(line, verb, sizeof(verb));
+    if (!app_text_equal(verb, "show")) {
+        return 0;
+    }
+    line = word(line, name, sizeof(name));
+    copy(path, line, sizeof(path));
+    print_file(name, path);
+
+    return 1;
+}
+
 /* One step: false when it could not start or ran past its time. */
 static int run(Step *step)
 {
@@ -397,7 +423,7 @@ static int run(Step *step)
     if (!started) {
         print("|not_started\n");
     } else if (!ended) {
-        print("|timeout\n");
+        print(step->stays ? "|stayed\n" : "|timeout\n");
     } else {
         app_dec(code, number);
         print("|exit=");
@@ -405,7 +431,7 @@ static int run(Step *step)
         print("\n");
     }
 
-    return started && ended;
+    return started && (ended || step->stays);
 }
 
 void mainCRTStartup(void);
@@ -435,7 +461,9 @@ void mainCRTStartup(void)
         while (at < size && (list[at] == '\n' || list[at] == '\r')) {
             at++;
         }
-        if (parse(line, &step)) {
+        if (show(line)) {
+            any = 1;
+        } else if (parse(line, &step)) {
             any = 1;
             all = run(&step) && all;
         }

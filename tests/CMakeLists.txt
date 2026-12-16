@@ -24767,6 +24767,37 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "APP: fault"
                     "USER_EXCEPTION:"
                     "PANIC:")
+            # D2's B01, B02, B08 and B10 (ADR-328): ARGS.BAT and the long-named
+            # batch file started from Windows, by name and through COMMAND.COM /C,
+            # and what they wrote in ARGS.TXT. A window that stays "Finished"
+            # (B02) needs windows: the GUI tree only.
+            if(FOREVER95_GUI)
+                forever95_add_qemu_test(
+                    NAME gui.dos_command_starts
+                    SUITE k32.dos_command
+                    APP "${FOREVER95_APP_DOS_COMMAND_FIXTURE}"
+                    INPUT "${CMAKE_CURRENT_SOURCE_DIR}/dos/command/STARTS.LST"
+                    SYSTEM c_drive
+                    LIBRARIES "${dos_command_disk}"
+                    CONSOLE_VIEW
+                    LABELS "component;win32;process;gui;local"
+                    TIMEOUT 120
+                    STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/COMMAND_STARTS.txt"
+                    # The windows' own text, which the console mirrors to the log, is not
+                    # the runner's: only its steps' lines and ARGS.TXT's are held.
+                    STDOUT_SKIP "^(?!(B[0-9]+[|.]|ARGS\\.TXT[|=]))"
+                    EXPECT
+                        "CHECK: volume_offered PASS"
+                        "LOADED: C:\\WINDOWS\\COMMAND.COM"
+                        "CHECK: dos_command_steps PASS"
+                        "CHECK: volumes_released PASS"
+                        "TEST_RESULT: PASS"
+                    REJECT
+                        "DLL_STUB:"
+                        "APP: fault"
+                        "USER_EXCEPTION:"
+                        "PANIC:")
+            endif()
         endif()
 
         # ADR-319, D2's W6: DOS programs Windows 95 knows by their files'
