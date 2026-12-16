@@ -15,7 +15,7 @@
 =CHILD:env|i=7|s=CMDLINE=C:\DOS\EXEC.EXE
 =CHILD:env_end|strings=8|word=0001
 =CHILD:env_path|path=C:\DOS\CHILD.EXE
-=CHILD:own_block|type=4D|owner_is_psp=1|paras=0613|name=4348494C44000000
+=CHILD:own_block|type=4D|owner_is_psp=1|paras=*|name=4348494C44000000
 =CHILD:env_block|type=4D|owner_is_psp=1|fits=1
 =CHILD:handles|h0=80D3|h1=80D3|h2=80D3|h3=80C0|h4=80C0|h5=0042|h6=FFFF|h7=FFFF|h8=FFFF|h9=FFFF
 =CHILD:END|verdict=0
@@ -30,7 +30,7 @@
 =CHILD:env|i=1|s=D2Y=two
 =CHILD:env_end|strings=2|word=0001
 =CHILD:env_path|path=C:\DOS\CHILD.EXE
-=CHILD:own_block|type=4D|owner_is_psp=1|paras=0613|name=4348494C44000000
+=CHILD:own_block|type=4D|owner_is_psp=1|paras=*|name=4348494C44000000
 =CHILD:env_block|type=4D|owner_is_psp=1|fits=1
 =CHILD:handles|h0=80D3|h1=80D3|h2=80D3|h3=80C0|h4=80C0|h5=0042|h6=FFFF|h7=FFFF|h8=FFFF|h9=FFFF
 =CHILD:END|verdict=0
@@ -51,7 +51,7 @@
 =CHILD:env|i=7|s=CMDLINE=C:\DOS\EXEC.EXE
 =CHILD:env_end|strings=8|word=0001
 =CHILD:env_path|path=C:\DOS\CHILD.EXE
-=CHILD:own_block|type=4D|owner_is_psp=1|paras=0613|name=4348494C44000000
+=CHILD:own_block|type=4D|owner_is_psp=1|paras=*|name=4348494C44000000
 =CHILD:env_block|type=4D|owner_is_psp=1|fits=1
 =CHILD:handles|h0=80D3|h1=80D3|h2=80D3|h3=80C0|h4=80C0|h5=0042|h6=FFFF|h7=FFFF|h8=FFFF|h9=FFFF
 =CHILD:END|verdict=0

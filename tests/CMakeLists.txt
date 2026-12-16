@@ -24152,7 +24152,9 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
         # end; a child that stays resident, one loaded and not run, an
         # overlay; and a missing file's error with what 59h tells of it. Where a
         # value depends on where things lie in memory, the lines say how it
-        # relates to another.
+        # relates to another. The child's block is as large as what was free,
+        # which moves with both programs' sizes: masked, its rules held by
+        # host.vmhost_process.
         forever95_add_qemu_test(
             NAME k32.dos_exec
             SUITE k32.dos_run
@@ -24162,6 +24164,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             LIBRARIES "${FOREVER95_DISK_DOS_D1}"
             LABELS "component;win32;process"
             STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/EXEC.txt"
+            STDOUT_MASK "\\|paras=[0-9A-F]+" "|paras=*"
             EXPECT
                 "CHECK: volume_offered PASS"
                 "LOADED: C:\\DOS\\EXEC.EXE"
