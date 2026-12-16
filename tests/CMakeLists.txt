@@ -24090,6 +24090,12 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             DEF kernel32_dos_run.def
             PROFILE minimal
             OUT_VARIABLE FOREVER95_APP_DOS_RUN_FIXTURE)
+        forever95_build_pe_fixture(
+            NAME app_dos_command
+            SOURCE app_dos_command.c
+            DEF kernel32_dos_command.def
+            PROFILE minimal
+            OUT_VARIABLE FOREVER95_APP_DOS_COMMAND_FIXTURE)
         file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_d1.txt"
             CONTENT "dir DOS\nfile DOS\\D1MPLX.EXE ${dos_d1mplx_program}\nfile DOS\\EDITSTRT.EXE ${dos_editstrt_program}\nfile DOS\\FILEINFO.EXE ${dos_fileinfo_program}\nfile DOS\\LFN.EXE ${dos_lfn_program}\nfile DOS\\UTILSTRT.EXE ${dos_utilstrt_program}\nfile DOS\\PEEK.EXE ${dos_peek_program}\nfile DOS\\ERRORS.EXE ${dos_errors_program}\nfile DOS\\EXEC.EXE ${dos_exec_program}\nfile DOS\\CHILD.EXE ${dos_child_program}\nfile DOS\\BREAKS.EXE ${dos_breaks_program}\nfile DOS\\COUNTRY.EXE ${dos_country_program}\nfile DOS\\REDIR.EXE ${dos_redir_program}\nfile DOS\\KEYSIN.EXE ${dos_keysin_program}\ndir D1\ndir D1\\DATA\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
             @ONLY)
@@ -24103,6 +24109,17 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                   "${dos_keysin_program}"
                   "${FOREVER95_DOSHOST_PROGRAM}"
             OUT_VARIABLE FOREVER95_DISK_DOS_D1)
+        # The runner's own disk: BYTES, whose output shows what the runner
+        # escapes, and ERRORS, whose lines are known.
+        forever95_build_dos_fixture(NAME BYTES SOURCES bytes.c OUT_VARIABLE dos_bytes_program)
+        file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_runner.txt"
+            CONTENT "dir DOS\nfile DOS\\BYTES.EXE ${dos_bytes_program}\nfile DOS\\ERRORS.EXE ${dos_errors_program}\ndir D1\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+            @ONLY)
+        forever95_build_disk(
+            NAME dos_runner
+            MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_runner.txt"
+            FILES "${dos_bytes_program}" "${dos_errors_program}" "${FOREVER95_DOSHOST_PROGRAM}"
+            OUT_VARIABLE FOREVER95_DISK_DOS_RUNNER)
         forever95_add_qemu_test(
             NAME k32.dos_mplx
             SUITE k32.dos_run
@@ -24278,6 +24295,31 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "CHECK: volume_offered PASS"
                 "LOADED: C:\\DOS\\KEYSIN.EXE"
                 "CHECK: dos_run_ended PASS"
+                "CHECK: space_destroyed PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
+        # The runner COMMAND.COM's tests use, in the form of D2's: programs
+        # given a file as their output streams, in a directory given, the
+        # files printed after them with their control bytes shown.
+        forever95_add_qemu_test(
+            NAME k32.dos_command_runner
+            SUITE k32.dos_command
+            APP "${FOREVER95_APP_DOS_COMMAND_FIXTURE}"
+            INPUT "${CMAKE_CURRENT_SOURCE_DIR}/dos/lists/RUNNER.LST"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_RUNNER}"
+            LABELS "component;win32;process"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/RUNNER.txt"
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "LOADED: C:\\DOS\\ERRORS.EXE"
+                "CHECK: dos_command_steps PASS"
                 "CHECK: space_destroyed PASS"
                 "CHECK: volumes_released PASS"
                 "TEST_RESULT: PASS"

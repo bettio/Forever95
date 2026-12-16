@@ -344,6 +344,7 @@
 #define K32_DOS_CHARS_SUITE "k32.dos_chars"
 #define K32_DOS_RUN_SUITE "k32.dos_run"
 #define K32_DOS_KNOWN_SUITE "k32.dos_known"
+#define K32_DOS_COMMAND_SUITE "k32.dos_command"
 #define K32_DOS_PIF_SUITE "k32.dos_pif"
 #define K32_DOS_LISTED_SUITE "k32.dos_listed"
 #define K32_DOS_ENDINGS_SUITE "k32.dos_endings"
@@ -4624,6 +4625,16 @@ static void run_dos_run_suite(const SuiteContext *context)
 {
     static const AppCheck checks[] = {
         {"dos_run_ended", APP_DOS_RUN_ENDED},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+}
+
+/* The runner COMMAND.COM's tests use: the steps of a list, as D2's runner ran them. */
+static void run_dos_command_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_command_steps", APP_DOS_COMMAND_STEPS},
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
@@ -13558,6 +13569,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dos_run_suite(context);
     } else if (strcmp(name, K32_DOS_KNOWN_SUITE) == 0) {
         run_dos_known_suite(context);
+    } else if (strcmp(name, K32_DOS_COMMAND_SUITE) == 0) {
+        run_dos_command_suite(context);
     } else if (strcmp(name, K32_DOS_PIF_SUITE) == 0) {
         run_dos_pif_suite(context);
     } else if (strcmp(name, K32_DOS_LISTED_SUITE) == 0) {

@@ -2999,6 +2999,9 @@
 /* k32.dos_run: a DOS program run from C:\DOS by its name, ended with 0 (ADR-311). */
 #define APP_DOS_RUN_ENDED 0x0001
 
+/* k32.dos_command: every step a list gave started and ended in its time (D2's runner's form). */
+#define APP_DOS_COMMAND_STEPS 0x0001
+
 /* k32.dos_known: DOS programs under names APPS.INF lists, each ended with 0 (ADR-319). */
 #define APP_DOS_KNOWN_RAN 0x0001
 
