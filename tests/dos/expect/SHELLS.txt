@@ -8,6 +8,8 @@
 =SHELLS:2F|call=B711|ax=B711|unchanged=1|cf=0
 =SHELLS:2F|call=1611|ax=1611|unchanged=1|cf=0
 =SHELLS:2F|call=4A04|ax=4A04|unchanged=1|cf=0
+=SHELLS:hma|call=4A01|bx=0000|es=FFFF|di=FFFF
+=SHELLS:hma|call=4A02|bx=0400|es=FFFF|di=FFFF
 =SHELLS:21|call=5D08|ax=0001|unchanged=1|cf=1
 =SHELLS:21|call=5D09|ax=0001|unchanged=1|cf=1
 =SHELLS:verify|start=00|on=01|off=00

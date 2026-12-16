@@ -411,6 +411,22 @@ multiplex_call_t multiplex_call(DosMultiplex *multiplex, Vm *vm, GuestRegs *regs
     case 0x1611:
     case 0x4A04:
         return MultiplexAnswered;
+    /*
+     * The HMA's room, which COMMAND.COM asks DOS 5's way once 4A04h has gone
+     * unanswered, DOS being in the HMA by 3306h as on Windows 95. There is no
+     * HMA here: none is free (4A01h's BX 0) and none is given, ES:DI
+     * FFFF:FFFF as DOS answers with no room (PROVISIONAL, B8: Windows 95's
+     * box has an HMA).
+     */
+    case 0x4A01:
+        set_word(&regs->ebx, 0x0000);
+        regs->es = 0xFFFF;
+        set_word(&regs->edi, 0xFFFF);
+        return MultiplexAnswered;
+    case 0x4A02:
+        regs->es = 0xFFFF;
+        set_word(&regs->edi, 0xFFFF);
+        return MultiplexAnswered;
     default:
         return MultiplexNotOurs;
     }
