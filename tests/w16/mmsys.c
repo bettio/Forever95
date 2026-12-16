@@ -29,7 +29,6 @@ static void devices(void)
 {
     WAVEOUTCAPS caps;
     UINT result;
-    int length = 0;
 
     w16_line("devices");
     w16_hex("version", mmsystemGetVersion(), 4);
@@ -46,12 +45,9 @@ static void devices(void)
     w16_dec("none", waveOutGetDevCaps(5, &caps, sizeof(caps)));
     w16_flush();
     result = waveOutGetErrorText(MMSYSERR_ALLOCATED, text, sizeof(text));
-    while (text[length] != '\0') {
-        length++;
-    }
     w16_line("error_text");
     w16_dec("result", result);
-    w16_dec("length", length);
+    w16_text("text", text);
     w16_flush();
 }
 
