@@ -24468,6 +24468,48 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "USER_EXCEPTION:"
                 "PANIC:")
 
+        # D2's part C (ADR-327): Windows 95's own COMMAND.COM (local, pinned)
+        # runs D2's batch files through the runner, in D2's tree, and each
+        # output is held to what Windows 95 wrote. First the echo and line
+        # tests, which need no program or data of D2's.
+        forever95_local_binary(dos_command_com "dos/win95/COMMAND.COM"
+            "b4ba73da07374d504c426098566f4fc559580c84ae2465a827de57df4e23fddd")
+        if(dos_command_com)
+            set(dos_command_bat "${CMAKE_CURRENT_SOURCE_DIR}/dos/command/bat")
+            file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_command.txt"
+                CONTENT "dir D2\ndir D2\\BAT\nfile D2\\BAT\\T01.BAT ${dos_command_bat}/T01.BAT\nfile D2\\BAT\\T19.BAT ${dos_command_bat}/T19.BAT\nfile D2\\BAT\\T20.BAT ${dos_command_bat}/T20.BAT\nfile D2\\BAT\\T21.BAT ${dos_command_bat}/T21.BAT\ndir D2\\WORK\ndir D2\\OUT\ndir WINDOWS\nfile WINDOWS\\COMMAND.COM ${dos_command_com}\ndir WINDOWS\\TEMP\ndir WINDOWS\\COMMAND\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+                @ONLY)
+            forever95_build_disk(
+                NAME dos_command
+                MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_command.txt"
+                FILES "${dos_command_com}" "${dos_command_bat}/T01.BAT" "${dos_command_bat}/T19.BAT"
+                      "${dos_command_bat}/T20.BAT" "${dos_command_bat}/T21.BAT"
+                      "${FOREVER95_DOSHOST_PROGRAM}"
+                OUT_VARIABLE dos_command_disk)
+            forever95_add_qemu_test(
+                NAME k32.dos_command_echo
+                SUITE k32.dos_command
+                APP "${FOREVER95_APP_DOS_COMMAND_FIXTURE}"
+                INPUT "${CMAKE_CURRENT_SOURCE_DIR}/dos/command/ECHO.LST"
+                SYSTEM c_drive
+                LIBRARIES "${dos_command_disk}"
+                LABELS "component;win32;process;local"
+                TIMEOUT 120
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/COMMAND_ECHO.txt"
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\WINDOWS\\COMMAND.COM"
+                    "CHECK: dos_command_steps PASS"
+                    "CHECK: space_destroyed PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+        endif()
+
         # ADR-319, D2's W6: DOS programs Windows 95 knows by their files'
         # names, started with consoles of their own. The disk's APPS.INF is
         # the tests' own and copies of KNOWN.EXE carry its names: a title, a

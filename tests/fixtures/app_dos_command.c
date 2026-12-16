@@ -21,7 +21,9 @@
  * wrote, a line of the file a line of its own: "ID.OUT|" and the line, CR
  * as \r, any other byte below 20h or above 7Eh, and a blank that ends the
  * line, as \xNN; a last line with no LF after it as "ID.OUT>" and its text;
- * the file's size first, "ID.OUT=n". Then "ID|exit=n", or "ID|timeout"
+ * the file's size first, "ID.OUT=n". A line past 100 characters as shown
+ * goes on in lines of "ID.OUT+", cut between escapes, so that no line
+ * printed is cut by the serial log's. Then "ID|exit=n", or "ID|timeout"
  * for a program still running past its time, which is ended. It reports
  * in its exit status (ADR-029): every step started and ended in its time.
  */
@@ -106,6 +108,8 @@ __declspec(dllimport) int __stdcall CreateDirectoryA(const char *lpPathName,
 #define LIST_SIZE 4096UL
 #define FILE_SIZE 8192UL
 #define TEXT_SIZE 260UL
+/* The characters a printed line shows at most, past its "ID.OUT|", under the log's 128. */
+#define LINE_SHOWN 100UL
 #define OUT_DIR "C:\\OUT\\"
 
 typedef enum
@@ -252,13 +256,30 @@ static void print(const char *text)
     (void) app_write_text(out, text);
 }
 
-/* A byte as \xNN. */
-static void print_escaped(unsigned char byte)
+/* Byte @p i of a line ending at @p end as it is shown: itself, \r, \\ or \xNN; its length. */
+static unsigned long shown(unsigned long i, unsigned long end, char *unit)
 {
     static const char digits[] = "0123456789ABCDEF";
-    char escape[5] = {'\\', 'x', digits[byte >> 4], digits[byte & 0x0F], '\0'};
+    unsigned char byte = (unsigned char) bytes[i];
 
-    print(escape);
+    if (byte == '\r' || byte == '\\') {
+        unit[0] = '\\';
+        unit[1] = byte == '\r' ? 'r' : '\\';
+        unit[2] = '\0';
+        return 2;
+    }
+    if (byte < 0x20U || byte > 0x7EU || (byte == ' ' && i + 1 == end)) {
+        unit[0] = '\\';
+        unit[1] = 'x';
+        unit[2] = digits[byte >> 4];
+        unit[3] = digits[byte & 0x0F];
+        unit[4] = '\0';
+        return 4;
+    }
+    unit[0] = (char) byte;
+    unit[1] = '\0';
+
+    return 1;
 }
 
 /* What @p path holds, a line of it a line, after its size; nothing for a file that is not there. */
@@ -285,20 +306,22 @@ static void print_file(const char *name, const char *path)
         while (end < size && bytes[end] != '\n') {
             end++;
         }
+        unsigned long column = 0;
+
         print(name);
         print(end < size ? "|" : ">");
         for (unsigned long i = at; i < end; i++) {
-            unsigned char byte = (unsigned char) bytes[i];
+            char unit[5];
+            unsigned long length = shown(i, end, unit);
 
-            if (byte == '\r') {
-                print("\\r");
-            } else if (byte == '\\') {
-                print("\\\\");
-            } else if (byte < 0x20U || byte > 0x7EU || (byte == ' ' && i + 1 == end)) {
-                print_escaped(byte);
-            } else {
-                (void) app_write(out, (const char *) &bytes[i], 1);
+            if (column + length > LINE_SHOWN) {
+                print("\n");
+                print(name);
+                print("+");
+                column = 0;
             }
+            print(unit);
+            column += length;
         }
         print("\n");
         at = end + 1;
