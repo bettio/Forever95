@@ -1,0 +1,9 @@
+=^C
+=x^C
+=x^C
+=^C
+=BREAKS:iret|al=78|handler_calls=1
+=BREAKS:far_clear|al=78|handler_calls=1
+=BREAKS:far_carry|code=0100
+=BREAKS:dos_own|code=0100
+=BREAKS:END|verdict=0

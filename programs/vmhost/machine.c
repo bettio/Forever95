@@ -60,6 +60,7 @@
 #define SERVICE_KEY 0x02U
 #define SERVICE_MOUSE_ARGUMENTS 0x03U
 #define SERVICE_MOUSE_RETURNED 0x04U
+#define SERVICE_BREAK_RETURNED 0x05U
 
 /*
  * 0200 INT 08h: push ax; hlt, SERVICE_TICK; int 1Ch; mov al, 20h; out 20h, al;
@@ -72,6 +73,7 @@
  *      hlt, SERVICE_MOUSE_ARGUMENTS; call far [cs:0241]; hlt,
  *      SERVICE_MOUSE_RETURNED; pop es, ds, bp, di, si, dx, cx, bx, ax; iret
  * 0241 the handler's address, which INT 33h 000Ch writes
+ * 0245 INT 23h's return: hlt, SERVICE_BREAK_RETURNED
  *
  * INT 09h is an AT BIOS's: the byte port 60h gives goes to INT 15h's
  * keyboard intercept with the carry set, and only a carry still set leaves
@@ -89,6 +91,7 @@ static const uint8_t rom[] = {
     0xF4, SERVICE_MOUSE_RETURNED,
     0x07, 0x1F, 0x5D, 0x5F, 0x5E, 0x5A, 0x59, 0x5B, 0x58, 0xCF,
     0x00, 0x00, 0x00, 0x00,
+    0xF4, SERVICE_BREAK_RETURNED,
 };
 /* clang-format on */
 
@@ -203,13 +206,13 @@ static cpu_next_t settle(Vm *vm, GuestRegs *regs, cpu_next_t next)
 }
 
 /* A HLT and its service byte in the ROM: IP past the byte. */
-static void rom_call(Machine *machine, Vm *vm, GuestRegs *regs)
+static cpu_next_t rom_call(Machine *machine, Vm *vm, GuestRegs *regs)
 {
     uint32_t at = regs->eip & OFFSET_MASK;
     uint8_t service = 0;
 
     if (!cpu_read(vm, regs->cs, at, &service, 1)) {
-        return;
+        return CpuGoOn;
     }
     regs->eip = (at + 1U) & OFFSET_MASK;
     if (service == SERVICE_TICK) {
@@ -222,7 +225,11 @@ static void rom_call(Machine *machine, Vm *vm, GuestRegs *regs)
         mouse_arguments(machine->mouse, regs);
     } else if (service == SERVICE_MOUSE_RETURNED && machine->mouse != NULL) {
         mouse_returned(machine->mouse);
+    } else if (service == SERVICE_BREAK_RETURNED && machine->clock.broke != NULL) {
+        return machine->clock.broke(machine->clock.context, vm, regs);
     }
+
+    return CpuGoOn;
 }
 
 /* The guest waits with its interrupts on: until one is due, unless one already waits. */
@@ -296,8 +303,7 @@ static cpu_next_t on_halt(Vm *vm, GuestRegs *regs)
     bool rom = regs->cs == MACHINE_ROM_SEGMENT;
 
     if (rom && halt >= MACHINE_ROM_START) {
-        rom_call(machine, vm, regs);
-        return settle(vm, regs, CpuGoOn);
+        return settle(vm, regs, rom_call(machine, vm, regs));
     }
 
     cpu_next_t next = dos_callouts.halt(vm, regs);
@@ -322,6 +328,24 @@ static bool enter_vector(Vm *vm, GuestRegs *regs, uint8_t vector)
 bool machine_interrupt(Vm *vm, GuestRegs *regs, uint8_t vector)
 {
     return enter_vector(vm, regs, vector);
+}
+
+bool machine_break(Vm *vm, GuestRegs *regs)
+{
+    uint16_t offset;
+    uint16_t segment;
+
+    if (!cpu_read16(vm, 0, 0x23U * 4U, &offset) || !cpu_read16(vm, 0, 0x23U * 4U + 2U, &segment) ||
+        !cpu_push16(vm, regs, (uint16_t) (regs->eflags & 0xFFFFU)) ||
+        !cpu_push16(vm, regs, MACHINE_ROM_SEGMENT) ||
+        !cpu_push16(vm, regs, MACHINE_ROM_BREAK_RETURN)) {
+        return false;
+    }
+    regs->eflags &= ~(uint32_t) (CPU_FLAG_INTERRUPT | CPU_FLAG_TRAP);
+    regs->cs = segment;
+    regs->eip = offset;
+
+    return true;
 }
 
 /*

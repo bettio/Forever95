@@ -32,6 +32,8 @@ extern "C" {
 #define MACHINE_ROM_START 0x0200U
 /* Where the ROM keeps the mouse's handler, which INT 33h 000Ch sets. */
 #define MACHINE_ROM_MOUSE_HANDLER 0x0241U
+/* Where INT 23h's handler returns to, for DOSHOST to tell how it returned (ADR-331). */
+#define MACHINE_ROM_BREAK_RETURN 0x0245U
 
 /* The host's time and its idle wait. */
 typedef struct
@@ -45,6 +47,11 @@ typedef struct
     void (*flush)(void *context);
     /* Give the keyboard what was typed, at every step and after an idle wait; may be NULL. */
     void (*keys)(void *context, uint32_t now);
+    /*
+     * INT 23h's handler has returned to the ROM, SP as it left it: what the
+     * run does next. May be NULL, when the call is made again.
+     */
+    cpu_next_t (*broke)(void *context, Vm *vm, GuestRegs *regs);
 } MachineClock;
 
 typedef struct
@@ -107,6 +114,12 @@ void machine_idle(Machine *machine);
  * @return false when the frame could not be pushed
  */
 bool machine_interrupt(Vm *vm, GuestRegs *regs, uint8_t vector);
+
+/**
+ * @brief ^C: INT 23h's handler entered as DOS enters it, the FLAGS it was
+ *        given on the stack below a return to the ROM's MACHINE_ROM_BREAK_RETURN
+ */
+bool machine_break(Vm *vm, GuestRegs *regs);
 
 /**
  * @brief INT 16h found no key: the call is made again once the guest has waited

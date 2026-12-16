@@ -138,6 +138,9 @@ extern void dos_h1b(void);
 extern void dos_h1c(void);
 extern void dos_hmouse(void);
 extern void dos_h74(void);
+/* ^C's handlers that return far, the FLAGS left to DOS: the carry clear, or set. */
+extern void dos_h23_clear(void);
+extern void dos_h23_carry(void);
 #pragma aux dos_h08 "dos_h08_"
 #pragma aux dos_h09 "dos_h09_"
 #pragma aux dos_h15 "dos_h15_"
@@ -145,6 +148,8 @@ extern void dos_h74(void);
 #pragma aux dos_h1c "dos_h1c_"
 #pragma aux dos_hmouse "dos_hmouse_"
 #pragma aux dos_h74 "dos_h74_"
+#pragma aux dos_h23_clear "dos_h23_clear_"
+#pragma aux dos_h23_carry "dos_h23_carry_"
 #define DOS_HANDLER(handler) ((WORD) (handler))
 
 /* INT 8, 9, 15h 4Fh, 1Bh, 1Ch, 23h, 24h, the mouse handler's calls and INT 74h. */

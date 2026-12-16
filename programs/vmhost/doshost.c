@@ -229,9 +229,15 @@ static bool asks_for_key(uint8_t ah, const GuestRegs *regs, bool con)
     }
 }
 
+/* Where the call ^C broke is made again, and the stack its handler's IRET leaves. */
+static uint16_t break_cs;
+static uint16_t break_ip;
+static uint16_t break_sp;
+
 /*
  * DOS's character calls (ADR-310): answered, or waited for and made again,
- * or, at ^C, INT 23h entered from the call, which it makes again on return.
+ * or, at ^C, INT 23h entered from the call, its return into the ROM, which
+ * decides (ADR-331).
  */
 static bool dos_character_call(DosHost *own, Vm *guest, GuestRegs *regs)
 {
@@ -247,8 +253,10 @@ static bool dos_character_call(DosHost *own, Vm *guest, GuestRegs *regs)
         machine_wait_key(&own->machine, guest, regs, back == 1U);
         return true;
     case CharsBreak:
-        regs->eip = (regs->eip - back) & 0xFFFFU;
-        (void) machine_interrupt(guest, regs, 0x23);
+        break_cs = regs->cs;
+        break_ip = (uint16_t) ((regs->eip - back) & 0xFFFFU);
+        break_sp = (uint16_t) regs->esp;
+        (void) machine_break(guest, regs);
         return true;
     case CharsAnswered:
         return true;
@@ -647,7 +655,30 @@ static void clock_keys(void *context, uint32_t now)
     }
 }
 
-static const MachineClock machine_clock = {clock_now, clock_wait, NULL, clock_flush, clock_keys};
+/*
+ * INT 23h's handler has returned, as DOS takes it (ADR-331): an IRET, or a
+ * far return with the carry clear, makes the call again; a far return with
+ * the carry set ends the program, its parent reading type 1. A far return
+ * leaves the FLAGS on the stack, two bytes below what an IRET leaves.
+ */
+static cpu_next_t on_break_returned(void *context, Vm *guest, GuestRegs *regs)
+{
+    (void) context;
+    if ((uint16_t) regs->esp == (uint16_t) (break_sp - 2U)) {
+        regs->esp = (regs->esp & 0xFFFF0000U) | break_sp;
+        if ((regs->eflags & CPU_FLAG_CARRY) != 0) {
+            return dos_process_end(&host.processes, guest, &dos, &host.memory, regs, 0,
+                                   DOS_END_BREAK);
+        }
+    }
+    regs->cs = break_cs;
+    regs->eip = break_ip;
+
+    return CpuGoOn;
+}
+
+static const MachineClock machine_clock = {clock_now,   clock_wait, NULL,
+                                           clock_flush, clock_keys, on_break_returned};
 
 /* The data area's ticks for the time of day now. */
 static uint32_t ticks_now(void)

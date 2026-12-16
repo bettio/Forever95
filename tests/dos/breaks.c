@@ -1,0 +1,168 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * BREAKS: ^C at a call that reads a key, and what DOS does after INT 23h's
+ * handler returns: an IRET, or a far return with the carry clear, makes the
+ * call again, which reads the next key; a far return with the carry set ends
+ * the program, and its parent reads type 1 from 4Dh; DOS's own handler ends
+ * it so too. The keys are put in the BIOS's buffer here, ^C first. The
+ * children are this program again, the tail a letter: C ends through its
+ * own handler, D through DOS's.
+ */
+#include "kit.h"
+
+const char dos_name[] = "BREAKS";
+
+#define BUFFER_START 0x1EU
+#define BUFFER_END 0x3EU
+#define KEY_CTRL_C 0x2E03U
+#define KEY_X 0x2D78U
+
+static char own[80];
+static char tail[8];
+static BYTE fcb[16] = {0, ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' '};
+static WORD block[7];
+
+/* A key at the BIOS buffer's tail, as INT 9 would have put it. */
+static void put_key(WORD key)
+{
+    WORD at = dos_peekw(0x40, 0x1C);
+    WORD next = (WORD) (at + 2U == BUFFER_END ? BUFFER_START : at + 2U);
+
+    dos_pokew(0x40, at, key);
+    dos_pokew(0x40, 0x1C, next);
+}
+
+static WORD read_key(void)
+{
+    DosRegs regs;
+
+    dos_regs(&regs, 0x0100);
+    dos_int(0x21, &regs);
+
+    return (WORD) (regs.ax & 0xFFU);
+}
+
+/* ^C, then x: the call broken, then made again. */
+static void broken_read(const char *tag)
+{
+    WORD breaks = dos_breaks;
+    WORD key;
+
+    put_key(KEY_CTRL_C);
+    put_key(KEY_X);
+    key = read_key();
+    dos_line(tag);
+    dos_hex("al", key, 2);
+    dos_dec("handler_calls", (long) (dos_breaks - breaks));
+    dos_flush();
+}
+
+static void set_break_vector(WORD segment, WORD offset)
+{
+    DosRegs regs;
+
+    dos_regs(&regs, 0x2523);
+    regs.ds = segment;
+    regs.dx = offset;
+    dos_int(0x21, &regs);
+}
+
+/* Its own path, from its environment's end. */
+static void own_path(WORD psp)
+{
+    WORD env = dos_peekw(psp, 0x2C);
+    WORD at = 0;
+    WORD n = 0;
+
+    while (dos_peek(env, at) != 0) {
+        while (dos_peek(env, at) != 0) {
+            at++;
+        }
+        at++;
+    }
+    at = (WORD) (at == 0 ? 4 : at + 3);
+    while (n < sizeof(own) - 1) {
+        BYTE c = dos_peek(env, (WORD) (at + n));
+
+        if (c == 0) {
+            break;
+        }
+        own[n++] = (char) c;
+    }
+    own[n] = '\0';
+}
+
+/* This program again, its tail a letter: what 4Dh says of its end. */
+static WORD run_child(char letter)
+{
+    DosRegs regs;
+
+    tail[0] = 2;
+    tail[1] = ' ';
+    tail[2] = letter;
+    tail[3] = '\r';
+    block[0] = 0;
+    block[1] = (WORD) tail;
+    block[2] = dos_ds();
+    block[3] = (WORD) fcb;
+    block[4] = dos_ds();
+    block[5] = (WORD) fcb;
+    block[6] = dos_ds();
+    dos_regs(&regs, 0x4B00);
+    regs.dx = (WORD) own;
+    regs.bx = (WORD) block;
+    dos_int(0x21, &regs);
+    if ((regs.flags & DOS_CARRY) != 0) {
+        return 0xFFFFU;
+    }
+    dos_regs(&regs, 0x4D00);
+    dos_int(0x21, &regs);
+
+    return regs.ax;
+}
+
+int dos_main(void)
+{
+    char mode = dos_argument()[0];
+    DosRegs regs;
+    WORD psp;
+
+    dos_regs(&regs, 0x6200);
+    dos_int(0x21, &regs);
+    psp = regs.bx;
+    /* Set with 25h: the kit's hook keeps the handler it put there at the start. */
+    if (mode == 'C') {
+        set_break_vector(dos_cs(), DOS_HANDLER(dos_h23_carry));
+        put_key(KEY_CTRL_C);
+        (void) read_key();
+        return 9;
+    }
+    if (mode == 'D') {
+        /* The vector it started with, its parent's: DOS's own. */
+        set_break_vector(dos_peekw(psp, 0x10), dos_peekw(psp, 0x0E));
+        put_key(KEY_CTRL_C);
+        (void) read_key();
+        return 9;
+    }
+    own_path(psp);
+
+    /* The kit's own handler, which every program here starts with, returns with IRET. */
+    broken_read("iret");
+    set_break_vector(dos_cs(), DOS_HANDLER(dos_h23_clear));
+    broken_read("far_clear");
+    dos_line("far_carry");
+    dos_hex("code", run_child('C'), 4);
+    dos_flush();
+    set_break_vector(dos_peekw(psp, 0x10), dos_peekw(psp, 0x0E));
+    dos_line("dos_own");
+    dos_hex("code", run_child('D'), 4);
+    dos_flush();
+    dos_end(0);
+
+    return 0;
+}

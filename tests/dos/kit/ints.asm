@@ -222,7 +222,7 @@ unhook_skip:
 dos_unhook_all_ endp
 
         public  dos_h08_, dos_h09_, dos_h15_, dos_h1b_, dos_h1c_, dos_h23_, dos_h24_, dos_hmouse_
-        public  dos_h74_
+        public  dos_h74_, dos_h23_clear_, dos_h23_carry_
 ; INT 8, 1Bh and 1Ch: counted, then chained.
 dos_h08_ proc   far
         push    ds
@@ -322,6 +322,26 @@ dos_h23_ proc   far
         pop     ds
         iret
 dos_h23_ endp
+
+; ^C counted, then a far return that leaves the FLAGS to DOS: with the carry clear, DOS makes
+; the call again; with it set, DOS ends the program.
+dos_h23_clear_ proc far
+        push    ds
+        mov     ds, word ptr cs:dgroup_seg
+        inc     word ptr dos_breaks_
+        pop     ds
+        clc
+        retf
+dos_h23_clear_ endp
+
+dos_h23_carry_ proc far
+        push    ds
+        mov     ds, word ptr cs:dgroup_seg
+        inc     word ptr dos_breaks_
+        pop     ds
+        stc
+        retf
+dos_h23_carry_ endp
 
 ; A critical error: counted, and failed (AL=3).
 dos_h24_ proc   far
