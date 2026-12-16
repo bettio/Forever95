@@ -33,6 +33,8 @@
 #define COMPONENT_SOUND_S16_SUITE "component.sound_s16"
 #define COMPONENT_SOUND_U8_SUITE "component.sound_u8"
 #define COMPONENT_SOUND_TAIL_SUITE "component.sound_tail"
+#define COMPONENT_SOUND_REFUSALS_SUITE "component.sound_refusals"
+#define COMPONENT_SOUND_NONE_SUITE "component.sound_none"
 #define COMPONENT_ATA_SUITE "component.ata"
 #define COMPONENT_ATA_NONE_SUITE "component.ata_none"
 #define COMPONENT_ATA_SLAVE_SUITE "component.ata_slave"
@@ -448,7 +450,10 @@ static void run_dma_region(const SuiteContext *context)
  * a tune of its own): the Sound Blaster 16's driver and a client playing its
  * tune through it, both ready. The run lasts while the card interrupts (ADR-385),
  * so the whole tune is played before the list's start ends; what the card
- * played the harness holds to the tune (ADR-382).
+ * played the harness holds to the tune (ADR-382). Sound_refusals the same
+ * with a client asking first for what the driver refuses
+ * (components/tests/sound_misuse.system), sound_none sound_s16's with no
+ * card: each says what it was answered itself.
  */
 static void run_sound(const SuiteContext *context)
 {
@@ -523,7 +528,9 @@ bool component_suites_run(const char *name, const SuiteContext *context)
         run_dma_region(context);
     } else if (strcmp(name, COMPONENT_SOUND_S16_SUITE) == 0 ||
                strcmp(name, COMPONENT_SOUND_U8_SUITE) == 0 ||
-               strcmp(name, COMPONENT_SOUND_TAIL_SUITE) == 0) {
+               strcmp(name, COMPONENT_SOUND_TAIL_SUITE) == 0 ||
+               strcmp(name, COMPONENT_SOUND_REFUSALS_SUITE) == 0 ||
+               strcmp(name, COMPONENT_SOUND_NONE_SUITE) == 0) {
         run_sound(context);
     } else if (strcmp(name, COMPONENT_IOPORT_SUITE) == 0) {
         run_ioport(context);

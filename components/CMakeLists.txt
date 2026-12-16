@@ -47,7 +47,7 @@ set(FOREVER95_COMPONENT_MODREAD "${modread}" PARENT_SCOPE)
 foreach(component IN ITEMS ping pong late raw_notify server client kick raw_call writer reader
                           vandal queue_server queue_client doomed stuck toyfs restart_server
                           restart_client ports noports irqtest irqkick raw_ack dmaprobe dmapeer
-                          sndclient)
+                          sndclient sndmisuse)
     forever95_build_component(
         NAME ${component}.elf
         DIRECTORY tests
@@ -357,6 +357,12 @@ forever95_build_system(
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/sound.system"
     COMPONENTS "${sb16}" "${sndclient}"
     SECTIONS "sndclient:.sound_tune=${CMAKE_CURRENT_BINARY_DIR}/tunes/tone_s16.bin")
+# The driver asked for what it must refuse, then the same tone (ADR-384).
+forever95_build_system(
+    NAME sound_misuse
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/sound_misuse.system"
+    COMPONENTS "${sb16}" "${sndmisuse}"
+    SECTIONS "sndmisuse:.sound_tune=${CMAKE_CURRENT_BINARY_DIR}/tunes/tone_s16.bin")
 # DMA memory (ADR-381): a region two components are told the physical address of.
 forever95_build_system(
     NAME dma

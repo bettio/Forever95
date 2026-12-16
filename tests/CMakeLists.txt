@@ -25777,6 +25777,55 @@ forever95_add_qemu_test(
         "out of order"
         "APP: fault")
 
+# The driver refuses what sDDF's protocol has it refuse (ADR-384), each
+# answer's status as the client got it: START before TAKE (1, BAD_MSG); a
+# rate, channels and a format the card cannot play (2, NOT_SUPP); a TAKE (0)
+# and a second (4, BUSY); START unprepared and a buffer unprepared (b1);
+# PREPARE (0), again, STOP unplayed, another stream (1 each); buffers past
+# the data region, too long, not whole frames (b1); three good buffers kept
+# and released unplayed, back with length 0 (b0/0); then a TAKE again, whose
+# tone is all the card plays.
+forever95_add_qemu_test(
+    NAME component.sound_refusals
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM sound_misuse
+    SOUND sb16
+    SOUND_EXPECT "${CMAKE_SOURCE_DIR}/tests/sound/tone_s16.txt"
+    LABELS "component" "sound"
+    EXPECT
+        "COMPONENT_OUT: sndmisuse: round 1: 1 2 2 2 0 4 1 b1"
+        "COMPONENT_OUT: sndmisuse: round 2: 0 1 1 1 b1 b1 b1"
+        "COMPONENT_OUT: sndmisuse: round 3: 0 b0/0 b0/0 b0/0"
+        "COMPONENT_OUT: sndmisuse: round 4: 0 0"
+        "COMPONENT_OUT: sndmisuse: round 5: 0 b0 b0 b0 b0"
+        "COMPONENT_OUT: sndmisuse: round 6: 0 0"
+        "COMPONENT_OUT: sndmisuse: done"
+        "SOUND: 6615 frames, mono s16 at 22050 Hz, from frame 0 of the recording: as played"
+        "CHECK: component_sound PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "APP: fault")
+
+# With no card, the driver says so and offers no stream, and the client finds none.
+forever95_add_qemu_test(
+    NAME component.sound_none
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM sound_s16
+    LABELS "component" "sound"
+    EXPECT
+        "COMPONENT_OUT: sb16: no Sound Blaster at 220h"
+        "COMPONENT_OUT: sndclient: the driver has no stream"
+        "COMPONENT: sb16 ready"
+        "COMPONENT: sndclient ready"
+        "CHECK: component_sound PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "Sound Blaster 16 at"
+        "played"
+        "APP: fault")
+
 # The IDE disk (ADR-194): the ATA component serves a client its size, the
 # MBR's signature, sectors written and read back and a sync, and refuses
 # what the RAM disk refuses; with no drive, each request says there is none.
