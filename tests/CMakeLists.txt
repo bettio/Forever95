@@ -1100,6 +1100,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME CHILD SOURCES child.c OUT_VARIABLE dos_child_program)
     forever95_build_dos_fixture(NAME BREAKS SOURCES breaks.c OUT_VARIABLE dos_breaks_program)
     forever95_build_dos_fixture(NAME COUNTRY SOURCES country.c OUT_VARIABLE dos_country_program)
+    forever95_build_dos_fixture(NAME REDIR SOURCES redir.c OUT_VARIABLE dos_redir_program)
 endif()
 
 # The 16-bit Windows test programs (ADR-274), built from their sources by Open
@@ -24089,7 +24090,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             PROFILE minimal
             OUT_VARIABLE FOREVER95_APP_DOS_RUN_FIXTURE)
         file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_d1.txt"
-            CONTENT "dir DOS\nfile DOS\\D1MPLX.EXE ${dos_d1mplx_program}\nfile DOS\\EDITSTRT.EXE ${dos_editstrt_program}\nfile DOS\\FILEINFO.EXE ${dos_fileinfo_program}\nfile DOS\\LFN.EXE ${dos_lfn_program}\nfile DOS\\UTILSTRT.EXE ${dos_utilstrt_program}\nfile DOS\\PEEK.EXE ${dos_peek_program}\nfile DOS\\ERRORS.EXE ${dos_errors_program}\nfile DOS\\EXEC.EXE ${dos_exec_program}\nfile DOS\\CHILD.EXE ${dos_child_program}\nfile DOS\\BREAKS.EXE ${dos_breaks_program}\nfile DOS\\COUNTRY.EXE ${dos_country_program}\ndir D1\ndir D1\\DATA\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+            CONTENT "dir DOS\nfile DOS\\D1MPLX.EXE ${dos_d1mplx_program}\nfile DOS\\EDITSTRT.EXE ${dos_editstrt_program}\nfile DOS\\FILEINFO.EXE ${dos_fileinfo_program}\nfile DOS\\LFN.EXE ${dos_lfn_program}\nfile DOS\\UTILSTRT.EXE ${dos_utilstrt_program}\nfile DOS\\PEEK.EXE ${dos_peek_program}\nfile DOS\\ERRORS.EXE ${dos_errors_program}\nfile DOS\\EXEC.EXE ${dos_exec_program}\nfile DOS\\CHILD.EXE ${dos_child_program}\nfile DOS\\BREAKS.EXE ${dos_breaks_program}\nfile DOS\\COUNTRY.EXE ${dos_country_program}\nfile DOS\\REDIR.EXE ${dos_redir_program}\ndir D1\ndir D1\\DATA\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
             @ONLY)
         forever95_build_disk(
             NAME dos_d1
@@ -24097,7 +24098,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             FILES "${dos_d1mplx_program}" "${dos_editstrt_program}" "${dos_fileinfo_program}"
                   "${dos_lfn_program}" "${dos_utilstrt_program}"
                   "${dos_peek_program}" "${dos_errors_program}" "${dos_exec_program}"
-                  "${dos_child_program}" "${dos_breaks_program}" "${dos_country_program}"
+                  "${dos_child_program}" "${dos_breaks_program}" "${dos_country_program}" "${dos_redir_program}"
                   "${FOREVER95_DOSHOST_PROGRAM}"
             OUT_VARIABLE FOREVER95_DISK_DOS_D1)
         forever95_add_qemu_test(
@@ -24223,6 +24224,31 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             EXPECT
                 "CHECK: volume_offered PASS"
                 "LOADED: C:\\DOS\\COUNTRY.EXE"
+                "CHECK: dos_run_ended PASS"
+                "CHECK: space_destroyed PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
+        # D2's C1.9: handle 1 a file, as COMMAND.COM makes it for a command's
+        # output. 02h, 06h, 09h and 40h go into it, here and in a child that
+        # inherits it; 46h puts it there and takes it back.
+        forever95_add_qemu_test(
+            NAME k32.dos_redirected
+            SUITE k32.dos_run
+            APP "${FOREVER95_APP_DOS_RUN_FIXTURE}"
+            ARGS "REDIR"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_D1}"
+            LABELS "component;win32;process"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/REDIR.txt"
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "LOADED: C:\\DOS\\REDIR.EXE"
                 "CHECK: dos_run_ended PASS"
                 "CHECK: space_destroyed PASS"
                 "CHECK: volumes_released PASS"

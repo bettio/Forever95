@@ -94,12 +94,13 @@ static void end(Dos *dos, uint8_t code)
     dos->exit_code = code;
 }
 
-/* @p count bytes of guest memory at @p segment : @p offset, to a DOS handle. */
+/* @p count bytes of guest memory at @p segment : @p offset, to where a DOS handle goes. */
 static bool write_guest(Vm *vm, uint16_t handle, uint16_t segment, uint32_t offset, uint32_t count,
                         uint32_t *written_out)
 {
     Dos *dos = dos_of(vm);
     uint8_t piece[PIECE];
+    uint16_t error = 0;
 
     *written_out = 0;
     while (*written_out < count) {
@@ -107,7 +108,7 @@ static bool write_guest(Vm *vm, uint16_t handle, uint16_t segment, uint32_t offs
         uint32_t written = 0;
 
         if (!cpu_read(vm, segment, offset + *written_out, piece, size) ||
-            !dos->os->write(dos->os_context, handle, piece, size, &written)) {
+            !dos_handle_write(vm, dos, handle, piece, size, &written, &error)) {
             return false;
         }
         *written_out += written;
@@ -119,7 +120,7 @@ static bool write_guest(Vm *vm, uint16_t handle, uint16_t segment, uint32_t offs
     return true;
 }
 
-/* Function 09h's text: from DS:DX to the '$', which is not written. */
+/* Function 09h's text: from DS:DX to the '$', which is not written, to where handle 1 goes. */
 static void write_string(Vm *vm, GuestRegs *regs)
 {
     uint32_t offset = regs->edx & OFFSET_MASK;
@@ -443,14 +444,16 @@ static cpu_next_t int21_call(Vm *vm, Dos *dos, GuestRegs *regs)
     uint16_t segment = 0;
     uint8_t c;
     uint32_t written;
+    uint16_t error;
 
     switch (ah_of(regs)) {
     case 0x00:
         end(dos, 0);
         return CpuStop;
+    /* To where handle 1 goes: a file, when the program's parent made it one (D2's C1.9). */
     case 0x02:
         c = (uint8_t) (regs->edx & 0xFFU);
-        (void) dos->os->write(dos->os_context, STDOUT_HANDLE, &c, 1, &written);
+        (void) dos_handle_write(vm, dos, STDOUT_HANDLE, &c, 1, &written, &error);
         set_al(regs, c);
         return CpuGoOn;
     case 0x09:

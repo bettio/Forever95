@@ -338,6 +338,16 @@ bool dos_close_handle(Vm *vm, Dos *dos, uint16_t handle);
 /** @brief Whether DOS @p handle names CON, the console device */
 bool dos_handle_is_con(Vm *vm, const Dos *dos, uint16_t handle);
 
+/*
+ * @p count bytes to the current program's handle @p handle, wherever its
+ * table sends them: CON's to the console (handle 2's to its error stream),
+ * a file's into the file, another device's taken and dropped. None writes
+ * nothing; only 40h ends a file with them. False for a handle that names
+ * nothing, or a file that refuses them, @p error_out then DOS's error.
+ */
+bool dos_handle_write(Vm *vm, Dos *dos, uint16_t handle, const uint8_t *bytes, uint32_t count,
+                      uint32_t *written_out, uint16_t *error_out);
+
 /** @brief The last write's date and time of the file @p handle names, as 57h reads them. */
 bool dos_handle_time(Vm *vm, Dos *dos, uint16_t handle, uint16_t *date_out, uint16_t *time_out);
 

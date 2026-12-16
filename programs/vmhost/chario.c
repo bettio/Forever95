@@ -74,24 +74,26 @@ static void set_flag(GuestRegs *regs, uint32_t flag, bool on)
     regs->eflags = on ? regs->eflags | flag : regs->eflags & ~flag;
 }
 
-static void echo(Dos *dos, const uint8_t *bytes, uint32_t count)
+/* What a call shows goes where handle 1 goes (D2's C1.6: a typed line in a file). */
+static void echo(Vm *vm, Dos *dos, const uint8_t *bytes, uint32_t count)
 {
     uint32_t written = 0;
+    uint16_t error = 0;
 
-    (void) dos->os->write(dos->os_context, STDOUT, bytes, count, &written);
+    (void) dos_handle_write(vm, dos, STDOUT, bytes, count, &written, &error);
 }
 
-static void echo_byte(Dos *dos, uint8_t byte)
+static void echo_byte(Vm *vm, Dos *dos, uint8_t byte)
 {
-    echo(dos, &byte, 1);
+    echo(vm, dos, &byte, 1);
 }
 
 /* A control character in a line, as DOS shows it: ^ and its letter. */
-static void echo_control(Dos *dos, uint8_t byte)
+static void echo_control(Vm *vm, Dos *dos, uint8_t byte)
 {
     uint8_t shown[2] = {'^', (uint8_t) (byte + '@')};
 
-    echo(dos, shown, sizeof(shown));
+    echo(vm, dos, shown, sizeof(shown));
 }
 
 /* The next byte keys give, if one is there: a key's character, or 00h then its scan code. */
@@ -117,11 +119,11 @@ static bool next_byte(DosChars *chars, Vm *vm, bool take, uint8_t *byte_out)
 }
 
 /* ^C as DOS meets it: echoed with its line ended, whatever was under way given up. */
-static chars_call_t broke(DosChars *chars, Dos *dos)
+static chars_call_t broke(DosChars *chars, Vm *vm, Dos *dos)
 {
     static const uint8_t shown[] = {'^', 'C', CR, LF};
 
-    echo(dos, shown, sizeof(shown));
+    echo(vm, dos, shown, sizeof(shown));
     chars->line_active = false;
     chars->scan_pending = false;
     chars->flushed = false;
@@ -149,16 +151,16 @@ static chars_call_t read_byte(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs
     uint8_t byte;
 
     if (checks && break_marked(chars, vm)) {
-        return broke(chars, dos);
+        return broke(chars, vm, dos);
     }
     if (!next_byte(chars, vm, true, &byte)) {
         return CharsWait;
     }
     if (checks && byte == CTRL_C && !second) {
-        return broke(chars, dos);
+        return broke(chars, vm, dos);
     }
     if (function == 0x01 && byte != 0 && !second) {
-        echo_byte(dos, byte);
+        echo_byte(vm, dos, byte);
     }
     set_al(regs, byte);
 
@@ -172,7 +174,7 @@ static chars_call_t direct(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs)
     uint8_t byte = 0;
 
     if (dl != READ_ALL) {
-        echo_byte(dos, dl);
+        echo_byte(vm, dos, dl);
         set_al(regs, dl);
         return CharsAnswered;
     }
@@ -216,7 +218,7 @@ static bool edit_line(DosChars *chars, Vm *vm, Dos *dos, uint8_t limit, bool *br
             *broke_out = true;
             return false;
         case CR:
-            echo_byte(dos, CR);
+            echo_byte(vm, dos, CR);
             chars->line_active = false;
             return true;
         case BS:
@@ -224,28 +226,28 @@ static bool edit_line(DosChars *chars, Vm *vm, Dos *dos, uint8_t limit, bool *br
                 static const uint8_t back[] = {BS, ' ', BS};
 
                 chars->line_length--;
-                echo(dos, back, sizeof(back));
+                echo(vm, dos, back, sizeof(back));
             }
             break;
         case ESC: {
             static const uint8_t restart[] = {'\\', CR, LF};
 
-            echo(dos, restart, sizeof(restart));
+            echo(vm, dos, restart, sizeof(restart));
             for (uint8_t column = 0; column < chars->line_column; column++) {
-                echo_byte(dos, ' ');
+                echo_byte(vm, dos, ' ');
             }
             chars->line_length = 0;
             break;
         }
         default:
             if (chars->line_length >= limit) {
-                echo_byte(dos, BEL);
+                echo_byte(vm, dos, BEL);
             } else {
                 chars->line[chars->line_length++] = byte;
                 if (byte < ' ' && byte != TAB) {
-                    echo_control(dos, byte);
+                    echo_control(vm, dos, byte);
                 } else {
-                    echo_byte(dos, byte);
+                    echo_byte(vm, dos, byte);
                 }
             }
             break;
@@ -266,7 +268,7 @@ static chars_call_t buffered(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs)
         return CharsAnswered;
     }
     if (!edit_line(chars, vm, dos, (uint8_t) (size - 1U), &interrupted)) {
-        return interrupted ? broke(chars, dos) : CharsWait;
+        return interrupted ? broke(chars, vm, dos) : CharsWait;
     }
 
     uint8_t length = chars->line_length;
@@ -290,9 +292,9 @@ static chars_call_t read_con(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs)
         static const uint8_t line_end[] = {CR, LF};
 
         if (!edit_line(chars, vm, dos, CHARS_LINE - 1U, &interrupted)) {
-            return interrupted ? broke(chars, dos) : CharsWait;
+            return interrupted ? broke(chars, vm, dos) : CharsWait;
         }
-        echo_byte(dos, LF);
+        echo_byte(vm, dos, LF);
         chars->cooked_taken = 0;
         chars->cooked_length = chars->line_length;
         for (uint8_t i = 0; i < chars->line_length; i++) {
@@ -359,7 +361,7 @@ chars_call_t chars_call(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs, bool
         return function_of(chars, vm, dos, regs, ah);
     case 0x0B:
         if (break_marked(chars, vm)) {
-            return broke(chars, dos);
+            return broke(chars, vm, dos);
         }
         set_al(regs, next_byte(chars, vm, false, &byte) ? 0xFFU : 0x00U);
         return CharsAnswered;

@@ -1,0 +1,5 @@
+=LMNOP
+=REDIR:here|count=6|bytes=414243444546
+=REDIR:child|count=5|bytes=4748494A4B
+=REDIR:child_end|code=0000
+=REDIR:END|verdict=0

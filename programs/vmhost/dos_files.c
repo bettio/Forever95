@@ -189,6 +189,43 @@ bool dos_handle_is_con(Vm *vm, const Dos *dos, uint16_t handle)
     return entry_of(vm, dos, handle) == DOS_FILE_CON;
 }
 
+bool dos_handle_write(Vm *vm, Dos *dos, uint16_t handle, const uint8_t *bytes, uint32_t count,
+                      uint32_t *written_out, uint16_t *error_out)
+{
+    uint8_t entry = entry_of(vm, dos, handle);
+
+    *written_out = 0;
+    *error_out = 0;
+    if (entry == FREE_HANDLE) {
+        *error_out = DOS_ERROR_INVALID_HANDLE;
+        return false;
+    }
+    if (count == 0) {
+        return true;
+    }
+    if (entry == DOS_FILE_CON) {
+        return dos->os->write(dos->os_context, handle == STDERR_HANDLE ? STDERR_HANDLE : 1U, bytes,
+                              count, written_out);
+    }
+    if (entry < DOS_FILE_FIRST) {
+        *written_out = count;
+        return true;
+    }
+
+    DosFile *file = &dos->files[entry];
+
+    if (file->access == DOS_ACCESS_READ) {
+        *error_out = DOS_ERROR_ACCESS_DENIED;
+        return false;
+    }
+    if (!dos->os->file_write(dos->os_context, file->file, bytes, count, written_out, error_out)) {
+        return false;
+    }
+    file->written = true;
+
+    return true;
+}
+
 bool dos_close_handle(Vm *vm, Dos *dos, uint16_t handle)
 {
     uint8_t entry = entry_of(vm, dos, handle);
@@ -242,6 +279,83 @@ static cpu_next_t duplicate(Vm *vm, Dos *dos, GuestRegs *regs)
     return dos_succeed(regs);
 }
 
+/* 40h: CX bytes at DS:DX, in pieces, wherever the handle goes; none ends a file there. */
+static cpu_next_t write_handle(Vm *vm, Dos *dos, GuestRegs *regs, uint16_t handle, uint8_t entry)
+{
+    uint32_t count = regs->ecx & DOS_OFFSET_MASK;
+    uint32_t offset = regs->edx & DOS_OFFSET_MASK;
+    uint32_t done = 0;
+    uint16_t error = 0;
+    uint8_t piece[PIECE];
+
+    if (count == 0 && entry >= DOS_FILE_FIRST) {
+        DosFile *file = &dos->files[entry];
+        uint32_t none = 0;
+
+        if (file->access == DOS_ACCESS_READ) {
+            return dos_fail(regs, DOS_ERROR_ACCESS_DENIED);
+        }
+        if (!dos->os->file_write(dos->os_context, file->file, piece, 0, &none, &error)) {
+            return dos_fail(regs, error);
+        }
+        file->written = true;
+        dos_set_word(&regs->eax, 0);
+        return dos_succeed(regs);
+    }
+    while (done < count) {
+        uint32_t size = count - done < PIECE ? count - done : PIECE;
+        uint32_t moved = 0;
+
+        if (!cpu_read(vm, regs->ds, offset + done, piece, size) ||
+            !dos_handle_write(vm, dos, handle, piece, size, &moved, &error)) {
+            if (done == 0 && entry >= DOS_FILE_FIRST) {
+                return dos_fail(regs, error != 0 ? error : DOS_ERROR_ACCESS_DENIED);
+            }
+            break;
+        }
+        done += moved;
+        if (moved < size) {
+            break;
+        }
+    }
+    dos_set_word(&regs->eax, (uint16_t) done);
+
+    return dos_succeed(regs);
+}
+
+/*
+ * 46h: handle CX made to name what BX names, CX's own file closed first.
+ * BX and CX the same leaves both as they are (PROVISIONAL).
+ */
+static cpu_next_t force_duplicate(Vm *vm, Dos *dos, GuestRegs *regs)
+{
+    uint16_t source = (uint16_t) (regs->ebx & DOS_OFFSET_MASK);
+    uint16_t target = (uint16_t) (regs->ecx & DOS_OFFSET_MASK);
+    uint8_t entry = entry_of(vm, dos, source);
+    uint16_t segment = 0;
+    uint16_t offset = 0;
+    uint16_t count = 0;
+
+    if (entry == FREE_HANDLE || !handle_table(vm, dos, &segment, &offset, &count) ||
+        target >= count) {
+        return dos_fail(regs, DOS_ERROR_INVALID_HANDLE);
+    }
+    if (target == source) {
+        return dos_succeed(regs);
+    }
+    if (entry_of(vm, dos, target) != FREE_HANDLE) {
+        (void) dos_close_handle(vm, dos, target);
+    }
+    if (!set_handle(vm, dos, target, entry)) {
+        return dos_fail(regs, DOS_ERROR_INVALID_HANDLE);
+    }
+    if (entry >= DOS_FILE_FIRST) {
+        dos->files[entry].references++;
+    }
+
+    return dos_succeed(regs);
+}
+
 /* 3Fh and 40h: CX bytes at DS:DX, through the file in pieces. CON reads nothing (PROVISIONAL). */
 static cpu_next_t transfer(Vm *vm, Dos *dos, GuestRegs *regs, bool write)
 {
@@ -256,59 +370,25 @@ static cpu_next_t transfer(Vm *vm, Dos *dos, GuestRegs *regs, bool write)
     if (entry == FREE_HANDLE) {
         return dos_fail(regs, DOS_ERROR_INVALID_HANDLE);
     }
-    if (entry == DOS_FILE_CON && write) {
-        uint16_t stream = handle == STDERR_HANDLE ? STDERR_HANDLE : 1U;
-
-        while (done < count) {
-            uint32_t size = count - done < PIECE ? count - done : PIECE;
-            uint32_t written = 0;
-
-            if (!cpu_read(vm, regs->ds, offset + done, piece, size) ||
-                !dos->os->write(dos->os_context, stream, piece, size, &written)) {
-                break;
-            }
-            done += written;
-            if (written < size) {
-                break;
-            }
-        }
-        dos_set_word(&regs->eax, (uint16_t) done);
-        return dos_succeed(regs);
+    if (write) {
+        return write_handle(vm, dos, regs, handle, entry);
     }
     if (entry < DOS_FILE_FIRST) {
-        dos_set_word(&regs->eax, write && entry != DOS_FILE_CON ? (uint16_t) count : 0);
+        dos_set_word(&regs->eax, 0);
         return dos_succeed(regs);
     }
 
     DosFile *file = &dos->files[entry];
 
-    if ((write && file->access == DOS_ACCESS_READ) ||
-        (!write && file->access == DOS_ACCESS_WRITE)) {
+    if (file->access == DOS_ACCESS_WRITE) {
         return dos_fail(regs, DOS_ERROR_ACCESS_DENIED);
-    }
-    if (write && count == 0) {
-        uint32_t none = 0;
-
-        if (!dos->os->file_write(dos->os_context, file->file, piece, 0, &none, &error)) {
-            return dos_fail(regs, error);
-        }
-        file->written = true;
-        dos_set_word(&regs->eax, 0);
-        return dos_succeed(regs);
     }
     while (done < count) {
         uint32_t size = count - done < PIECE ? count - done : PIECE;
         uint32_t moved = 0;
-        bool ok;
 
-        if (write) {
-            ok = cpu_read(vm, regs->ds, offset + done, piece, size) &&
-                 dos->os->file_write(dos->os_context, file->file, piece, size, &moved, &error);
-        } else {
-            ok = dos->os->file_read(dos->os_context, file->file, piece, size, &moved, &error) &&
-                 cpu_write(vm, regs->ds, offset + done, piece, moved);
-        }
-        if (!ok) {
+        if (!dos->os->file_read(dos->os_context, file->file, piece, size, &moved, &error) ||
+            !cpu_write(vm, regs->ds, offset + done, piece, moved)) {
             if (done == 0) {
                 return dos_fail(regs, error != 0 ? error : DOS_ERROR_ACCESS_DENIED);
             }
@@ -318,9 +398,6 @@ static cpu_next_t transfer(Vm *vm, Dos *dos, GuestRegs *regs, bool write)
         if (moved < size) {
             break;
         }
-    }
-    if (write) {
-        file->written = true;
     }
     dos_set_word(&regs->eax, (uint16_t) done);
 
@@ -474,6 +551,9 @@ bool dos_files_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out)
         return true;
     case 0x45:
         *next_out = duplicate(vm, dos, regs);
+        return true;
+    case 0x46:
+        *next_out = force_duplicate(vm, dos, regs);
         return true;
     case 0x57:
         *next_out = file_time(vm, dos, regs);

@@ -595,6 +595,48 @@ static void test_files(void)
     host_expect_u32("14 more handles, then error 4", opened, 14);
 }
 
+/*
+ * Handle 1 a file, as COMMAND.COM makes it for a command's output (D2's
+ * C1.9): 02h's and 09h's text goes there with 40h's, and 46h puts the file
+ * there and the console back.
+ */
+static void test_redirected(void)
+{
+    GuestRegs regs = start_files(0x3C00, "OUT.TXT");
+    MemoryFile *file;
+
+    host_expect_u32("3Ch: handle 5", call(&regs, 0x3C00, 0, 0, 0x200), 5);
+    host_expect_u32("45h keeps the console as 6", call(&regs, 0x4500, 1, 0, 0), 6);
+    call(&regs, 0x4600, 5, 1, 0);
+    host_expect("46h: the file at handle 1", !carried(&regs));
+    call(&regs, 0x0200, 0, 0, 'A');
+    host_expect_u32("02h: AL the character", regs.eax & 0xFF, 'A');
+    cpu_write(&vm, regs.ds, 0x300, "BC$", 4);
+    call(&regs, 0x0900, 0, 0, 0x300);
+    cpu_write(&vm, regs.ds, 0x300, "D", 1);
+    host_expect_u32("40h on handle 1", call(&regs, 0x4000, 1, 1, 0x300), 1);
+    host_expect_u32("nothing on the console", drive.recorded.length[1], 0);
+    file = named("OUT.TXT");
+    host_expect("the file holds the four",
+                file != NULL && file->size == 4 && memcmp(file->bytes, "ABCD", 4) == 0);
+    call(&regs, 0x4600, 6, 1, 0);
+    host_expect_u32("the file still open: handle 5 names it", drive.closes, 0);
+    call(&regs, 0x0200, 0, 0, 'E');
+    host_expect_string("the console's again after 46h", drive.recorded.text[1], "E");
+    call(&regs, 0x3E00, 5, 0, 0);
+    host_expect_u32("46h let go of handle 1's file: 3Eh of 5 closes it", drive.closes, 1);
+    host_expect_u32("46h from a handle that names nothing: 6", call(&regs, 0x4600, 5, 1, 0), 6);
+    host_expect("with the carry", carried(&regs));
+    host_expect_u32("46h to past the table: 6", call(&regs, 0x4600, 1, 20, 0), 6);
+    host_expect_u32("3Ch anew: handle 5", call(&regs, 0x3C00, 0, 0, 0x200), 5);
+    call(&regs, 0x4600, 5, 5, 0);
+    host_expect_u32("46h of a file's handle onto itself keeps the file",
+                    call(&regs, 0x4000, 5, 1, 0x300), 1);
+    call(&regs, 0x3E00, 1, 0, 0);
+    call(&regs, 0x0200, 0, 0, 'G');
+    host_expect_u32("02h with handle 1 closed writes nothing", drive.recorded.length[1], 1);
+}
+
 /* A host with no files answers DOS's file functions as a drive with none. */
 static void test_no_files(void)
 {
@@ -881,6 +923,7 @@ void test_vmhost_dos(void)
     test_no_files();
     test_dirs();
     test_parse();
+    test_redirected();
     test_writes();
     test_version();
     test_vectors();
