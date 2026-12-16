@@ -319,7 +319,13 @@ static bool fill_block(uint32_t block)
     return data;
 }
 
-/* The buffers whose last byte the card has played, answered. */
+/*
+ * The buffers whose last byte the card has played, answered: once the block
+ * after the one holding it has been played too. The card interrupts when its
+ * DMA has taken a block, while the block's end is still in the card on its
+ * way out (in QEMU, its audio buffer); a client that stopped the stream at
+ * the earlier answer would cut its own end off.
+ */
 static bool answer_played(void)
 {
     bool any = false;
@@ -327,7 +333,7 @@ static bool answer_played(void)
     while (buffers_len != 0) {
         Buffer *buffer = &buffers[buffers_head];
 
-        if (buffer->last_block == UINT32_MAX || buffer->last_block >= blocks_played) {
+        if (buffer->last_block == UINT32_MAX || buffer->last_block + 1U >= blocks_played) {
             break;
         }
         answer_pcm(&buffer->request, SOUND_S_OK, (blocks_filled - blocks_played) * block_bytes);

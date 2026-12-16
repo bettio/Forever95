@@ -1,0 +1,9 @@
+# component.sound_tail's tune (ADR-382): A4 for three tenths of a second,
+# signed 16-bit mono at 22050 Hz: exactly three of the Sound Blaster driver's
+# blocks, so its end is a block's end, which the card has taken and not yet
+# played out when it interrupts. A note is its frames, then its phase step.
+rate 22050
+channels 1
+format s16
+amplitude 12000
+note 6615 85704563    # A4, 440 Hz

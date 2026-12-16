@@ -328,7 +328,7 @@ forever95_build_system(
     COMPONENTS "${irqtest}" "${irqkick}" "${raw_ack}")
 # The tunes the sound tests play (ADR-382), each made into the section its
 # player reads; the harness holds the recording to the same file.
-foreach(tune IN ITEMS arpeggio_s16 arpeggio_u8)
+foreach(tune IN ITEMS arpeggio_s16 arpeggio_u8 tone_s16)
     set(tune_section "${CMAKE_CURRENT_BINARY_DIR}/tunes/${tune}.bin")
     add_custom_command(
         OUTPUT "${tune_section}"
@@ -352,6 +352,11 @@ forever95_build_system(
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/sound.system"
     COMPONENTS "${sb16}" "${sndclient}"
     SECTIONS "sndclient:.sound_tune=${CMAKE_CURRENT_BINARY_DIR}/tunes/arpeggio_u8.bin")
+forever95_build_system(
+    NAME sound_tail
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/sound.system"
+    COMPONENTS "${sb16}" "${sndclient}"
+    SECTIONS "sndclient:.sound_tune=${CMAKE_CURRENT_BINARY_DIR}/tunes/tone_s16.bin")
 # DMA memory (ADR-381): a region two components are told the physical address of.
 forever95_build_system(
     NAME dma

@@ -25755,6 +25755,28 @@ forever95_add_qemu_test(
         "no Sound Blaster"
         "APP: fault")
 
+# A tune that ends where one of the driver's blocks ends is answered only
+# once the card has played its end out, so the client that stops the stream
+# at the answer cuts nothing off: the recording holds it whole (ADR-384).
+forever95_add_qemu_test(
+    NAME component.sound_tail
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM sound_tail
+    SOUND sb16
+    SOUND_EXPECT "${CMAKE_SOURCE_DIR}/tests/sound/tone_s16.txt"
+    LABELS "component" "sound"
+    EXPECT
+        "COMPONENT_OUT: sndclient: played 4 buffers"
+        "COMPONENT_OUT: sndclient: stopped and released"
+        "SOUND: 6615 frames, mono s16 at 22050 Hz, from frame 0 of the recording: as played"
+        "CHECK: component_sound PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "answered"
+        "out of order"
+        "APP: fault")
+
 # The IDE disk (ADR-194): the ATA component serves a client its size, the
 # MBR's signature, sectors written and read back and a sync, and refuses
 # what the RAM disk refuses; with no drive, each request says there is none.
