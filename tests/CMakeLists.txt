@@ -21106,6 +21106,57 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:"
             "PANIC:")
 
+    # WINMM's waveOut (ADR-387) over the same list: a program plays the
+    # arpeggio as Windows programs do, four headers written to a device
+    # opened with a function to call back, and the card's recording is the
+    # tune. WOM_OPEN, the WOM_DONEs in order and WOM_CLOSE come to the
+    # function, the position is the tune's, a second open of its own and a
+    # child's are MMSYSERR_ALLOCATED, and what is still playing (silence)
+    # cannot be closed or unprepared until a reset gives it back.
+    if(FOREVER95_GUI)
+        forever95_build_pe_fixture(
+            NAME app_winmm_waveout
+            SOURCE app_winmm_waveout.c
+            DEF kernel32_winmm_waveout.def
+            LIBRARIES winmm_waveout.def
+            PROFILE minimal
+            OUT_VARIABLE FOREVER95_APP_WINMM_WAVEOUT_FIXTURE)
+
+        forever95_add_qemu_test(
+            NAME gui.winmm_waveout
+            APP "${FOREVER95_APP_WINMM_WAVEOUT_FIXTURE}"
+            SYSTEM wave
+            LIBRARIES "${FOREVER95_WINMM_LIBRARY}"
+            SOUND sb16
+            SOUND_EXPECT "${CMAKE_SOURCE_DIR}/tests/sound/arpeggio_s16.txt"
+            LABELS "component;sound;dll;win32"
+            TIMEOUT 30
+            EXPECT
+                "COMPONENT_OUT: audio: offered 1 streams"
+                "SOUND: 27561 frames, mono s16 at 22050 Hz, from frame 0 of the recording: as played"
+                "CHECK: wave_offered PASS"
+                "CHECK: winmm_devices PASS"
+                "CHECK: winmm_query PASS"
+                "CHECK: winmm_text PASS"
+                "CHECK: winmm_open PASS"
+                "CHECK: winmm_allocated PASS"
+                "CHECK: winmm_done PASS"
+                "CHECK: winmm_position PASS"
+                "CHECK: winmm_unprepared PASS"
+                "CHECK: winmm_still_playing PASS"
+                "CHECK: winmm_closed PASS"
+                "CHECK: winmm_stack_balance PASS"
+                "CHECK: wave_after_run PASS"
+                "CHECK: wave_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "no Sound Blaster"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+    endif()
+
     # C: from the disk the boot carries (ADR-178): the FAT server mounts it
     # through the RAM disk and offers it; what is there answers its
     # attributes under any case, what is not there the error its place

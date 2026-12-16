@@ -53,6 +53,10 @@ typedef struct
     uint32_t owner;
     sound_pcm_set_params_t params;
     bool started;
+    /* Paused by its owner: a write starts nothing until a restart. */
+    bool paused;
+    /* The bytes of every piece answered since the open or the last reset. */
+    uint32_t played;
     uint32_t next_cookie;
     /* The command a thread waits for, and its answer once it came. */
     uint32_t awaited;
@@ -280,6 +284,7 @@ void wave_notified(void)
             continue;
         }
         device.slot_busy[slot] = false;
+        device.played += piece.len;
 
         WaveBuffer *buffer = buffer_of(device.slot_buffer[slot]);
 
@@ -349,6 +354,8 @@ static uint32_t wave_open(uint32_t owner, uint32_t packed)
         return result_of(status);
     }
     device.started = false;
+    device.paused = false;
+    device.played = 0;
     device.first_buffer = 0;
     device.buffer_count = 0;
     device.next_buffer = 0;
@@ -416,7 +423,7 @@ static uint32_t wave_write(uint32_t owner, uint32_t pointer, uint32_t length, ui
         component_notify_from_kernel(device.server, device.server_generation, device.channel);
     }
     buffer->complete = true;
-    if (!device.started && buffer->pieces != 0) {
+    if (!device.started && !device.paused && buffer->pieces != 0) {
         send(SOUND_CMD_START);
         device.started = true;
     }
@@ -484,11 +491,59 @@ static uint32_t wave_reset(uint32_t owner)
         status = ask(SOUND_CMD_PREPARE);
     }
     if (still(generation)) {
+        device.played = 0;
         device.epoch++;
         wake_all();
     }
 
     return result_of(status);
+}
+
+/* STOP keeps the driver's buffers, and START from a stop plays on where it stopped (ADR-384). */
+static uint32_t wave_pause(uint32_t owner)
+{
+    if (!device.in_use) {
+        return WAVE_NO_DEVICE;
+    }
+    if (device.owner != owner) {
+        return WAVE_NOT_OPEN;
+    }
+    if (device.paused) {
+        return WAVE_OK;
+    }
+    device.paused = true;
+    if (!device.started) {
+        return WAVE_OK;
+    }
+    device.started = false;
+
+    return result_of(ask(SOUND_CMD_STOP));
+}
+
+static uint32_t wave_restart(uint32_t owner)
+{
+    if (!device.in_use) {
+        return WAVE_NO_DEVICE;
+    }
+    if (device.owner != owner) {
+        return WAVE_NOT_OPEN;
+    }
+    if (!device.paused) {
+        return WAVE_OK;
+    }
+    device.paused = false;
+
+    bool queued = false;
+
+    for (uint32_t slot = 0; slot < device.slots; slot++) {
+        queued = queued || device.slot_busy[slot];
+    }
+    if (!queued) {
+        return WAVE_OK;
+    }
+    device.started = true;
+
+    return result_of(ask(SOUND_CMD_START));
 }
 
 static uint32_t wave_close(uint32_t owner)
@@ -528,6 +583,21 @@ bool wave_live(void)
     return device.in_use;
 }
 
+/* What stream 0 takes, as the server found it: WINMM's queries and caps, without the device. */
+static uint32_t wave_caps(uint32_t pointer)
+{
+    if (!device.in_use || !device.output) {
+        return WAVE_NO_DEVICE;
+    }
+
+    const sound_pcm_info_t *info = &device.header->state.stream_info[WAVE_STREAM];
+    uint32_t caps[3] = {(uint32_t) info->rates, (uint32_t) info->formats,
+                        (uint32_t) info->channels_min | (uint32_t) info->channels_max << 8};
+
+    return process_copy_out((void *) (uintptr_t) pointer, caps, sizeof(caps)) ? WAVE_OK
+                                                                              : WAVE_BAD_POINTER;
+}
+
 uint32_t wave_serve(uint32_t operation, uint32_t first, uint32_t second, uint32_t *value)
 {
     uint32_t owner = process_id(process_current());
@@ -547,6 +617,21 @@ uint32_t wave_serve(uint32_t operation, uint32_t first, uint32_t second, uint32_
         return wave_reset(owner);
     case WAVE_OP_CLOSE:
         return wave_close(owner);
+    case WAVE_OP_CAPS:
+        return wave_caps(first);
+    case WAVE_OP_PAUSE:
+        return wave_pause(owner);
+    case WAVE_OP_RESTART:
+        return wave_restart(owner);
+    case WAVE_OP_POSITION:
+        if (!device.in_use) {
+            return WAVE_NO_DEVICE;
+        }
+        if (device.owner != owner) {
+            return WAVE_NOT_OPEN;
+        }
+        *value = device.played;
+        return WAVE_OK;
     default:
         return WAVE_BAD_CALL;
     }

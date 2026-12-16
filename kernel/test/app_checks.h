@@ -2654,6 +2654,19 @@
 #define APP_WAVE_CLOSED 0x0040
 #define APP_WAVE_STACK_BALANCE 0x0080
 
+/* gui.winmm_waveout, one bit per check WINMM's waveOut program makes (ADR-387). */
+#define APP_WINMM_DEVICES 0x0001
+#define APP_WINMM_QUERY 0x0002
+#define APP_WINMM_TEXT 0x0004
+#define APP_WINMM_OPEN 0x0008
+#define APP_WINMM_ALLOCATED 0x0010
+#define APP_WINMM_DONE 0x0020
+#define APP_WINMM_POSITION 0x0040
+#define APP_WINMM_UNPREPARED 0x0080
+#define APP_WINMM_STILL_PLAYING 0x0100
+#define APP_WINMM_CLOSED 0x0200
+#define APP_WINMM_STACK_BALANCE 0x0400
+
 /* fs.mount, one bit per check the mount program makes (ADR-178). */
 #define APP_FS_MOUNT_PRESENT 0x0001
 #define APP_FS_MOUNT_MISSING 0x0002

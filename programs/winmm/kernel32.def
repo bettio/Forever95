@@ -1,0 +1,16 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+CloseHandle@4
+CreateEventA@16
+CreateThread@24
+DeleteCriticalSection@4
+EnterCriticalSection@4
+GetProcessHeap@0
+GetTickCount@0
+HeapAlloc@12
+HeapFree@12
+InitializeCriticalSection@4
+LeaveCriticalSection@4
+ResetEvent@4
+SetEvent@4
+WaitForSingleObject@8

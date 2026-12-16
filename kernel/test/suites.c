@@ -325,6 +325,7 @@
 #define COMPONENT_VOLUME_SUITE "component.volume"
 #define COMPONENT_RESTART_SUITE "component.restart"
 #define COMPONENT_WAVE_SUITE "component.wave"
+#define GUI_WINMM_WAVEOUT_SUITE "gui.winmm_waveout"
 #define COMPONENT_VOLUME_DIES_SUITE "component.volume_dies"
 #define COMPONENT_VOLUME_FULL_SUITE "component.volume_full"
 #define FS_MOUNT_SUITE "fs.mount"
@@ -4359,6 +4360,25 @@ static void run_component_restart_suite(const SuiteContext *context)
  * (ADR-386). The program plays its tune through 0xF041 and leaves the device
  * free; once the components end, the device goes, and their regions with it.
  */
+static void run_wave_checks(const SuiteContext *context, const AppCheck *checks, size_t checks_len)
+{
+    PhysSnapshot before = phys_snapshot(context->allocator);
+    ComponentBootReport report;
+    component_boot_result_t started =
+        component_boot_start(context->catalog, context->allocator, &report);
+
+    qemu_test_check("wave_offered",
+                    started == ComponentBootStarted && report.ready_len == 2 && wave_ready());
+    run_self_checking_application(context, checks, checks_len);
+    qemu_test_check("wave_after_run", wave_ready() && !wave_held());
+
+    space_baseline = before;
+    process_end_others(process_current());
+
+    qemu_test_check("wave_released",
+                    !wave_live() && components_live() == 0 && component_regions_live() == 0);
+}
+
 static void run_component_wave_suite(const SuiteContext *context)
 {
     static const AppCheck wave_checks[] = {
@@ -4371,22 +4391,28 @@ static void run_component_wave_suite(const SuiteContext *context)
         {"wave_closed", APP_WAVE_CLOSED},
         {"wave_stack_balance", APP_WAVE_STACK_BALANCE},
     };
-    PhysSnapshot before = phys_snapshot(context->allocator);
-    ComponentBootReport report;
-    component_boot_result_t started =
-        component_boot_start(context->catalog, context->allocator, &report);
 
-    qemu_test_check("wave_offered",
-                    started == ComponentBootStarted && report.ready_len == 2 && wave_ready());
-    run_self_checking_application(context, wave_checks,
-                                  sizeof(wave_checks) / sizeof(wave_checks[0]));
-    qemu_test_check("wave_after_run", wave_ready() && !wave_held());
+    run_wave_checks(context, wave_checks, sizeof(wave_checks) / sizeof(wave_checks[0]));
+}
 
-    space_baseline = before;
-    process_end_others(process_current());
+/* WINMM's waveOut over the same list (ADR-387): the tune played as Windows programs play. */
+static void run_winmm_waveout_suite(const SuiteContext *context)
+{
+    static const AppCheck winmm_checks[] = {
+        {"winmm_devices", APP_WINMM_DEVICES},
+        {"winmm_query", APP_WINMM_QUERY},
+        {"winmm_text", APP_WINMM_TEXT},
+        {"winmm_open", APP_WINMM_OPEN},
+        {"winmm_allocated", APP_WINMM_ALLOCATED},
+        {"winmm_done", APP_WINMM_DONE},
+        {"winmm_position", APP_WINMM_POSITION},
+        {"winmm_unprepared", APP_WINMM_UNPREPARED},
+        {"winmm_still_playing", APP_WINMM_STILL_PLAYING},
+        {"winmm_closed", APP_WINMM_CLOSED},
+        {"winmm_stack_balance", APP_WINMM_STACK_BALANCE},
+    };
 
-    qemu_test_check("wave_released",
-                    !wave_live() && components_live() == 0 && component_regions_live() == 0);
+    run_wave_checks(context, winmm_checks, sizeof(winmm_checks) / sizeof(winmm_checks[0]));
 }
 
 /*
@@ -13405,6 +13431,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_component_restart_suite(context);
     } else if (strcmp(name, COMPONENT_WAVE_SUITE) == 0) {
         run_component_wave_suite(context);
+    } else if (strcmp(name, GUI_WINMM_WAVEOUT_SUITE) == 0) {
+        run_winmm_waveout_suite(context);
     } else if (strcmp(name, FS_MOUNT_SUITE) == 0) {
         run_fs_mount_suite(context, 2);
     } else if (strcmp(name, K32_MAPPING_FILE_SUITE) == 0) {

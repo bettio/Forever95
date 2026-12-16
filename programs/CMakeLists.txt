@@ -84,6 +84,22 @@ if(NOT FOREVER95_GUI)
     return()
 endif()
 
+# WINMM.DLL, ours, in ring 3 (ADR-387). It plays through the kernel's wave
+# device (ADR-386). Its window callbacks take USER32, so GUI trees only;
+# carried as a file on C: and as a boot module, never in the kernel's image.
+forever95_build_program(
+    NAME WINMM.DLL
+    DIRECTORY winmm
+    LIBRARY
+    EXPORTS winmm.def
+    IMAGE_BASE 0x7FF00000
+    ENTRY _DllMain@12
+    SOURCES winmm.c waveout.c stubs.c
+    IMPORTS kernel32.def user32.def
+    HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/winmm/winmm.h"
+    OUT_VARIABLE winmm_library)
+set(FOREVER95_WINMM_LIBRARY "${winmm_library}" PARENT_SCOPE)
+
 # W16HOST.EXE, the host a 16-bit Windows program runs in (ADR-269, ADR-276,
 # ADR-278): a windowed program, so GUI trees only, built from the VM host's
 # sources and its own. The kernel's LDT rule and the V86 monitor's decoder

@@ -630,6 +630,13 @@ extern "C" {
  *     or the device is reset, closed or gone; EDX how many it wrote.
  *   WAVE_OP_RESET: every buffer back, finished, the stream kept.
  *   WAVE_OP_CLOSE: every buffer back, then the stream released.
+ *   WAVE_OP_PAUSE: the stream stopped where it is, its buffers kept.
+ *   WAVE_OP_RESTART: a paused stream playing on.
+ *   WAVE_OP_POSITION: EDX the bytes played since the open or the last
+ *     reset: every piece the driver has answered, whole.
+ *   WAVE_OP_CAPS: EDX where three values go: the stream's sDDF rates and
+ *     formats, a bit each (their low 32), and its channels, the least and
+ *     the most << 8. Any process may ask, holding the device or not.
  */
 #define SYSCALL_WAVE 0xF041
 #define WAVE_OP_DEVICES 0U
@@ -638,6 +645,10 @@ extern "C" {
 #define WAVE_OP_WAIT 3U
 #define WAVE_OP_RESET 4U
 #define WAVE_OP_CLOSE 5U
+#define WAVE_OP_PAUSE 6U
+#define WAVE_OP_RESTART 7U
+#define WAVE_OP_POSITION 8U
+#define WAVE_OP_CAPS 9U
 #define WAVE_OK 0U
 #define WAVE_NO_DEVICE 1U
 #define WAVE_BUSY 2U

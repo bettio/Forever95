@@ -1,0 +1,173 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: our own programs are Windows programs, not kernel code.
+ * They are built by a different compiler for a different target and keep the
+ * Windows spelling of the API they call.
+ */
+
+#ifndef FOREVER95_WINMM_H
+#define FOREVER95_WINMM_H
+
+/*
+ * WINMM.DLL's own declarations (ADR-387): what Windows 95's MMSYSTEM.H says
+ * of the calls it serves, and the wave device's private call, which reaches
+ * the kernel's end of the audio server (ADR-386).
+ */
+
+#include "win32.h"
+
+typedef UINT MMRESULT;
+
+#define MMSYSERR_NOERROR 0U
+#define MMSYSERR_ERROR 1U
+#define MMSYSERR_BADDEVICEID 2U
+#define MMSYSERR_NOTENABLED 3U
+#define MMSYSERR_ALLOCATED 4U
+#define MMSYSERR_INVALHANDLE 5U
+#define MMSYSERR_NODRIVER 6U
+#define MMSYSERR_NOMEM 7U
+#define MMSYSERR_NOTSUPPORTED 8U
+#define MMSYSERR_BADERRNUM 9U
+#define MMSYSERR_INVALFLAG 10U
+#define MMSYSERR_INVALPARAM 11U
+#define MMSYSERR_HANDLEBUSY 12U
+#define WAVERR_BADFORMAT 32U
+#define WAVERR_STILLPLAYING 33U
+#define WAVERR_UNPREPARED 34U
+#define WAVERR_SYNC 35U
+#define TIMERR_NOERROR 0U
+#define TIMERR_NOCANDO 97U
+
+#define WAVE_MAPPER 0xFFFFFFFFU
+#define WAVE_FORMAT_QUERY 0x0001UL
+#define WAVE_ALLOWSYNC 0x0002UL
+#define WAVE_FORMAT_PCM 1U
+
+#define CALLBACK_TYPEMASK 0x00070000UL
+#define CALLBACK_NULL 0x00000000UL
+#define CALLBACK_WINDOW 0x00010000UL
+#define CALLBACK_THREAD 0x00020000UL
+#define CALLBACK_FUNCTION 0x00030000UL
+#define CALLBACK_EVENT 0x00050000UL
+
+#define MM_WOM_OPEN 0x3BBU
+#define MM_WOM_CLOSE 0x3BCU
+#define MM_WOM_DONE 0x3BDU
+
+#define WHDR_DONE 0x00000001UL
+#define WHDR_PREPARED 0x00000002UL
+#define WHDR_BEGINLOOP 0x00000004UL
+#define WHDR_ENDLOOP 0x00000008UL
+#define WHDR_INQUEUE 0x00000010UL
+
+#define TIME_MS 0x0001U
+#define TIME_SAMPLES 0x0002U
+#define TIME_BYTES 0x0004U
+
+#define MAXPNAMELEN 32
+
+/* PCMWAVEFORMAT's fields, which every format begins with; cbSize follows for other tags. */
+typedef struct
+{
+    WORD wFormatTag;
+    WORD nChannels;
+    DWORD nSamplesPerSec;
+    DWORD nAvgBytesPerSec;
+    WORD nBlockAlign;
+    WORD wBitsPerSample;
+} PCMWAVEFORMAT;
+
+typedef struct wavehdr_tag
+{
+    char *lpData;
+    DWORD dwBufferLength;
+    DWORD dwBytesRecorded;
+    DWORD dwUser;
+    DWORD dwFlags;
+    DWORD dwLoops;
+    struct wavehdr_tag *lpNext;
+    DWORD reserved;
+} WAVEHDR;
+
+typedef struct
+{
+    WORD wMid;
+    WORD wPid;
+    UINT vDriverVersion;
+    char szPname[MAXPNAMELEN];
+    DWORD dwFormats;
+    WORD wChannels;
+    WORD wReserved1;
+    DWORD dwSupport;
+} WAVEOUTCAPSA;
+
+typedef struct
+{
+    UINT wType;
+    union
+    {
+        DWORD ms;
+        DWORD sample;
+        DWORD cb;
+        DWORD ticks;
+        BYTE smpte[8];
+        DWORD songptrpos;
+    } u;
+} MMTIME;
+
+typedef struct
+{
+    UINT wPeriodMin;
+    UINT wPeriodMax;
+} TIMECAPS;
+
+typedef void(WINAPI *WAVECALLBACK)(HANDLE wave, UINT message, DWORD instance, DWORD first,
+                                   DWORD second);
+
+#define HEAP_ZERO_MEMORY 0x00000008UL
+
+__declspec(dllimport) BOOL WINAPI ResetEvent(HANDLE hEvent);
+__declspec(dllimport) void WINAPI DeleteCriticalSection(CRITICAL_SECTION *lpCriticalSection);
+__declspec(dllimport) BOOL WINAPI PostThreadMessageA(DWORD idThread, UINT Msg, WPARAM wParam,
+                                                     LPARAM lParam);
+
+/* The wave device's private call (kernel/win32/user_startup.h, ADR-386). */
+#define WINMM_WAVE_CALL 0xF041UL
+#define WINMM_WAVE_DEVICES 0UL
+#define WINMM_WAVE_OPEN 1UL
+#define WINMM_WAVE_WRITE 2UL
+#define WINMM_WAVE_WAIT 3UL
+#define WINMM_WAVE_RESET 4UL
+#define WINMM_WAVE_CLOSE 5UL
+#define WINMM_WAVE_PAUSE 6UL
+#define WINMM_WAVE_RESTART 7UL
+#define WINMM_WAVE_POSITION 8UL
+#define WINMM_WAVE_CAPS 9UL
+#define WINMM_WAVE_OK 0UL
+#define WINMM_WAVE_NO_DEVICE 1UL
+#define WINMM_WAVE_BUSY 2UL
+#define WINMM_WAVE_BAD_FORMAT 3UL
+
+/* Make the wave device's call: its result, and the operation's value through @p value. */
+static inline DWORD winmm_wave(DWORD operation, DWORD first, DWORD second, DWORD *value)
+{
+    DWORD id = WINMM_WAVE_CALL;
+    DWORD out = first;
+    DWORD op = operation;
+    DWORD other = second;
+
+    __asm__ __volatile__("int $0x30" : "+a"(id), "+d"(out), "+c"(op), "+b"(other) : : "memory");
+    if (value != 0) {
+        *value = out;
+    }
+
+    return id;
+}
+
+/* The lock every waveOut call takes for the handles' table; DllMain makes it. */
+extern CRITICAL_SECTION winmm_lock;
+
+#endif /* FOREVER95_WINMM_H */
