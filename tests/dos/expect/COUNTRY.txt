@@ -2,4 +2,7 @@
 =COUNTRY:case_map|below_80_kept=128|as_6502=128|of_81=9A|of_A4=A5
 =COUNTRY:3802|ax=0002|cf=1
 =COUNTRY:6300|ax=6300|cf=0|first=0000|past_6507s_length=1
+=COUNTRY:6301|al=00|cf=0
+=COUNTRY:6302|al=00|dl=00|cf=0
+=COUNTRY:6523|Y=0001|y=0001|N=0000|n=0000|x=0002
 =COUNTRY:END|verdict=0

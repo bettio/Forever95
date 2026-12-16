@@ -501,6 +501,33 @@ bool multiplex_dos_call(Vm *vm, GuestRegs *regs)
         set_word(&regs->esi, (uint16_t) (dbcs_at + 2U));
         set_flag(regs, CARRY, false);
         return true;
+    /*
+     * The interim console flag of DOS 4's double-byte input, which
+     * COMMAND.COM reads before DEL's question: this box has no such input,
+     * so a flag set is kept nowhere and it reads off (PROVISIONAL: D2's spy
+     * kept only 6300h).
+     */
+    case 0x6301:
+        regs->eax &= ~0xFFU;
+        set_flag(regs, CARRY, false);
+        return true;
+    case 0x6302:
+        regs->eax &= ~0xFFU;
+        regs->edx &= ~0xFFU;
+        set_flag(regs, CARRY, false);
+        return true;
+    /*
+     * Whether DL's character answers yes (AX 1) or no (0), else 2: the US
+     * country's Y and N in either case, as DEL's "Are you sure (Y/N)?" took
+     * a Y from a file (D2's T24).
+     */
+    case 0x6523: {
+        uint8_t letter = (uint8_t) ((regs->edx & 0xFFU) | 0x20U);
+
+        set_word(&regs->eax, letter == 'y' ? 1U : (letter == 'n' ? 0U : 2U));
+        set_flag(regs, CARRY, false);
+        return true;
+    }
     case 0x6502:
     case 0x6504:
         return give_table(vm, regs, uppercase_at);
