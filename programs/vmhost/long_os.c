@@ -11,17 +11,16 @@
  */
 #include "long_os.h"
 
+#include "dos_os.h"
+
 #include "win32.h"
 
 /* A FILETIME's 100-nanosecond units in one hundredth of a second. */
 #define UNITS_PER_HUNDREDTH 100000U
 
-/* Win32's errors below 100h are DOS's own numbers. */
 static uint16_t last_error(void)
 {
-    DWORD error = GetLastError();
-
-    return error != 0 && error < 0x100U ? (uint16_t) error : DOS_ERROR_ACCESS_DENIED;
+    return dos_os_error(GetLastError());
 }
 
 static void copy_text(char *to, uint32_t size, const char *from)

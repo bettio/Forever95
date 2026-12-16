@@ -13,4 +13,12 @@
 =ERRORS:after_success|call=0A07|call_cf=0
 =ERRORS:after_success|ax=0005|bx=0303|cx=0200|dx=0000|si=0000|di=0000|es=0000|cf=0|zf=1
 =ERRORS:cleaned|cf=0
+=ERRORS:dir_there|call=0005|call_cf=1
+=ERRORS:dir_there|ax=0005|bx=0303|cx=0200|dx=0000|si=0000|di=0000|es=0000|cf=0|zf=1
+=ERRORS:long_dir_there|call=0005|call_cf=1
+=ERRORS:long_dir_there|ax=0005|bx=0303|cx=0200|dx=0000|si=0000|di=0000|es=0000|cf=0|zf=1
+=ERRORS:empty_name|call=0002|call_cf=1
+=ERRORS:empty_name|ax=0002|bx=0803|cx=0200|dx=0000|si=0000|di=0000|es=0000|cf=0|zf=1
+=ERRORS:long_empty_find|call=0002|call_cf=1
+=ERRORS:long_empty_find|ax=0002|bx=0803|cx=0200|dx=0000|si=0000|di=0000|es=0000|cf=0|zf=1
 =ERRORS:END|verdict=0

@@ -9,10 +9,16 @@
  * before it picks a message: a missing file, a missing directory, a handle
  * that names nothing, more memory than there is, an access mode DOS does not
  * know, a read-only file deleted; and after a call that succeeded since.
+ * Then the errors Win32 names past DOS's last, as DOS's: a directory made
+ * where one is, by 39h and by 7139h, and an empty name opened and searched
+ * for with 714Eh.
  */
 #include "kit.h"
 
 const char dos_name[] = "ERRORS";
+
+/* 714Eh's record of what it finds. */
+static BYTE found[318];
 
 static void tell(const char *tag, const DosRegs *failed)
 {
@@ -39,6 +45,8 @@ int dos_main(void)
     static const char missing[] = "C:\\DOS\\NOSUCH.TXT";
     static const char no_dir[] = "C:\\NODIR\\X.TXT";
     static const char made[] = "C:\\DOS\\ERRRO.TXT";
+    static const char there[] = "C:\\DOS";
+    static const char empty[] = "";
     DosRegs regs;
 
     open_path(&regs, 0x3D00, missing);
@@ -87,6 +95,20 @@ int dos_main(void)
     dos_line("cleaned");
     dos_dec("cf", (regs.flags & DOS_CARRY) != 0);
     dos_flush();
+
+    open_path(&regs, 0x3900, there);
+    tell("dir_there", &regs);
+    open_path(&regs, 0x7139, there);
+    tell("long_dir_there", &regs);
+    open_path(&regs, 0x3D00, empty);
+    tell("empty_name", &regs);
+    dos_regs(&regs, 0x714E);
+    regs.cx = 0x0010;
+    regs.si = 0x0001;
+    regs.dx = (WORD) empty;
+    regs.di = (WORD) found;
+    dos_int(0x21, &regs);
+    tell("long_empty_find", &regs);
     dos_end(0);
 
     return 0;

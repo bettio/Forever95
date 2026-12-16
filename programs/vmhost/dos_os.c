@@ -44,12 +44,41 @@ void dos_os_stub(void *context, const char *name)
     __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(argument) : : "edx", "memory");
 }
 
-/* DOS's error for the last Win32 one: below 100h the codes are DOS's own (PROVISIONAL past). */
+/* Win32's errors past DOS's last, 5Ah, that a DOS call can meet. */
+#define DOS_ERROR_LAST 0x5AU
+#define WIN32_ERROR_INVALID_NAME 123U
+#define WIN32_ERROR_DIR_NOT_EMPTY 145U
+#define WIN32_ERROR_BAD_PATHNAME 161U
+#define WIN32_ERROR_ALREADY_EXISTS 183U
+#define WIN32_ERROR_FILENAME_EXCED_RANGE 206U
+
+/*
+ * DOS's error for a Win32 one. Win32 keeps DOS's numbers up to 5Ah, the last
+ * DOS has; past them a DOS program gets the error DOS gives for the case: a
+ * name that is empty or cannot be one is not found (2: Windows 95's
+ * COMMAND.COM said "File not found" at "echo y <", D2's T10), a directory
+ * that is there already or not empty is refused (5), a name too long is a
+ * path not found; any other is refused (PROVISIONAL but for T10's).
+ */
+uint16_t dos_os_error(DWORD error)
+{
+    switch (error) {
+    case WIN32_ERROR_INVALID_NAME:
+    case WIN32_ERROR_BAD_PATHNAME:
+        return DOS_ERROR_FILE_NOT_FOUND;
+    case WIN32_ERROR_FILENAME_EXCED_RANGE:
+        return DOS_ERROR_PATH_NOT_FOUND;
+    case WIN32_ERROR_DIR_NOT_EMPTY:
+    case WIN32_ERROR_ALREADY_EXISTS:
+        return DOS_ERROR_ACCESS_DENIED;
+    default:
+        return error != 0 && error <= DOS_ERROR_LAST ? (uint16_t) error : DOS_ERROR_ACCESS_DENIED;
+    }
+}
+
 static uint16_t last_error(void)
 {
-    DWORD error = GetLastError();
-
-    return error != 0 && error < 0x100U ? (uint16_t) error : DOS_ERROR_ACCESS_DENIED;
+    return dos_os_error(GetLastError());
 }
 
 /* 3Dh's sharing modes: compatibility and deny-none share all, the others what they leave. */

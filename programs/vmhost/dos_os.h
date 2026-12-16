@@ -34,6 +34,8 @@ extern const DosOs dos_os;
 bool dos_os_write(void *context, uint16_t handle, const uint8_t *bytes, uint32_t count,
                   uint32_t *written_out);
 void dos_os_stub(void *context, const char *name);
+/* DOS's error number for Win32's @p error. */
+uint16_t dos_os_error(DWORD error);
 uint32_t dos_os_file_open(void *context, const char *path, uint8_t how, uint8_t mode,
                           uint16_t attributes, uint16_t *error_out);
 bool dos_os_file_read(void *context, uint32_t file, uint8_t *bytes, uint32_t count,
