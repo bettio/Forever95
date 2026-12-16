@@ -251,8 +251,9 @@ Down, at the bottom of the Start menu, ends the shell, and init then asks as it 
 program ends. The image's start list has Forever95's driver for a Sound Blaster 16 and its
 audio server, and init starts `MMTASK.EXE`, beside `WINMM.DLL` in `C:\WINDOWS\SYSTEM`, once the
 shell is up: it plays the sounds the registry's sound scheme names, at the start, at Shut Down,
-and when a program beeps or shows a message box. The scheme names no sound yet, so the image is
-silent, as it is with no card in the machine.
+and when a program beeps or shows a message box. The scheme is Forever95's own, Glass, whose
+seven sounds `tools/make_sounds.py` makes at every build, in `C:\WINDOWS\MEDIA`. With no card
+in the machine the image is silent.
 `hand.console` needs nothing from `local/` and has no init: it runs one of
 the project's console test programs, which echoes what is typed into its
 console's window until a line starts with Ctrl+Z, with `CONSOLE.EXE`,

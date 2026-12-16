@@ -124,6 +124,27 @@ REGEDIT4
 
 [HKEY_USERS\.Default\AppEvents\Schemes\Apps\.Default]
 
+[HKEY_USERS\.Default\AppEvents\Schemes\Apps\.Default\.Default\.Current]
+@="C:\\WINDOWS\\MEDIA\\Glass Default.wav"
+
+[HKEY_USERS\.Default\AppEvents\Schemes\Apps\.Default\SystemAsterisk\.Current]
+@="C:\\WINDOWS\\MEDIA\\Glass Asterisk.wav"
+
+[HKEY_USERS\.Default\AppEvents\Schemes\Apps\.Default\SystemExclamation\.Current]
+@="C:\\WINDOWS\\MEDIA\\Glass Exclamation.wav"
+
+[HKEY_USERS\.Default\AppEvents\Schemes\Apps\.Default\SystemHand\.Current]
+@="C:\\WINDOWS\\MEDIA\\Glass Critical Stop.wav"
+
+[HKEY_USERS\.Default\AppEvents\Schemes\Apps\.Default\SystemQuestion\.Current]
+@="C:\\WINDOWS\\MEDIA\\Glass Question.wav"
+
+[HKEY_USERS\.Default\AppEvents\Schemes\Apps\.Default\SystemStart\.Current]
+@="C:\\WINDOWS\\MEDIA\\Glass Start.wav"
+
+[HKEY_USERS\.Default\AppEvents\Schemes\Apps\.Default\SystemExit\.Current]
+@="C:\\WINDOWS\\MEDIA\\Glass Exit.wav"
+
 [HKEY_USERS\.Default\Control Panel\Desktop]
 
 [HKEY_USERS\.Default\keyboard layout]

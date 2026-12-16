@@ -115,6 +115,25 @@ def main():
             if width == 1 and len(samples) != len(frames) // 2:
                 failures.append(f"a {what} WAV holds {len(samples) * 2} bytes, not {len(frames)}")
 
+        # A WAV file's sound in a tune's place: held from its first sample that is not 0,
+        # however many zeros it starts with, and refused with a gap as a tune is.
+        sound_path = path("sound.wav", wav([0, 0, 0] + played[::2] + [0], channels=1))
+        sound = sound_check.read_tune(sound_path)
+        if sound.rate != 22050 or sound.channels != 1 or sound.frames() != 2400 + 4:
+            failures.append(f"a WAV file read as {sound.rate} Hz, {sound.channels} channels, "
+                            f"{sound.frames()} frames")
+        check("a WAV file's sound", silence + played + silence, None, tune_path=sound_path)
+        check("a WAV file's sound with a gap", played[:1000] + [0] * 64 + played[1000:],
+              "frame 503", tune_path=sound_path)
+        check("a WAV file's sound cut", played[:3000], "the recording ends at frame 1503",
+              tune_path=sound_path)
+        for what, function in (("a section", sound_check.section), ("a WAV", sound_check.wav)):
+            try:
+                function(sound)
+                failures.append(f"{what} of a WAV file's sound: made")
+            except sound_check.TuneError:
+                pass
+
         data = sound_check.section(tune)
         if len(data) != sound_check.SECTION_SIZE:
             failures.append(f"a section of {len(data)} bytes")

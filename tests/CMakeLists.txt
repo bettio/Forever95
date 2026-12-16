@@ -8771,6 +8771,27 @@ if(FOREVER95_GUI)
     # menu shows those this tree has through
     # shortcuts in C:\WINDOWS\Start Menu, as Windows 95 keeps them (ADR-221).
     # The other images keep their one program as a module, and no shell.
+    # Our Glass sound scheme (ADR-393): the seven files tools/make_sounds.py makes,
+    # for the disks whose C:\WINDOWS\MEDIA the registry's defaults name them in.
+    set(glass_dir "${CMAKE_CURRENT_BINARY_DIR}/sounds/glass")
+    set(glass_sounds "")
+    set(glass_disk_entries "dir WINDOWS\\MEDIA\n")
+    foreach(pair START:Start DEFAULT:Default ASTERISK:Asterisk EXCLAMATION:Exclamation
+                 "CRITICAL:Critical Stop" QUESTION:Question EXIT:Exit)
+        string(REPLACE ":" ";" pair "${pair}")
+        list(GET pair 0 event)
+        list(GET pair 1 name)
+        list(APPEND glass_sounds "${glass_dir}/GLASS_${event}.WAV")
+        string(APPEND glass_disk_entries
+            "file \"WINDOWS\\MEDIA\\Glass ${name}.wav\" ${glass_dir}/GLASS_${event}.WAV\n")
+    endforeach()
+    add_custom_command(
+        OUTPUT ${glass_sounds}
+        COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_SOURCE_DIR}/tools/make_sounds.py" "${glass_dir}"
+        DEPENDS "${CMAKE_SOURCE_DIR}/tools/make_sounds.py"
+        COMMENT "Making the Glass sound scheme"
+        VERBATIM)
+
     set(shell_dir "${CMAKE_CURRENT_BINARY_DIR}/hand_shell")
     file(MAKE_DIRECTORY "${shell_dir}")
     # The Start menu's folders and shortcuts, as Windows 95's Start Menu holds
@@ -8938,6 +8959,8 @@ if(FOREVER95_GUI)
         "file WINDOWS\\SYSTEM\\WINMM.DLL ${FOREVER95_WINMM_LIBRARY}\n"
         "file WINDOWS\\SYSTEM\\MMTASK.EXE ${FOREVER95_MMTASK_PROGRAM}\n")
     list(APPEND shell_disk_files "${FOREVER95_WINMM_LIBRARY}" "${FOREVER95_MMTASK_PROGRAM}")
+    string(APPEND shell_disk_entries "${glass_disk_entries}")
+    list(APPEND shell_disk_files ${glass_sounds})
     # The DOS host in C:\WINDOWS\SYSTEM, where Windows 95 keeps its own DOS
     # support, and the DOS hello programs in C:\DOS (ADR-273).
     string(APPEND shell_disk_entries
@@ -21434,6 +21457,72 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "APP: fault"
                 "USER_EXCEPTION:"
                 "PANIC:")
+
+        # The Glass scheme as the registry's defaults name it (ADR-393): the start-up
+        # and exit sounds played from C:\WINDOWS\MEDIA, each held to its file sample
+        # for sample, the shell silencing the other event.
+        set(sound_glass_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/sound_glass.txt")
+        file(WRITE "${sound_glass_manifest}" "dir WINDOWS\n${glass_disk_entries}")
+        forever95_build_disk(
+            NAME sound_glass
+            MANIFEST "${sound_glass_manifest}"
+            FILES ${glass_sounds}
+            OUT_VARIABLE FOREVER95_DISK_SOUND_GLASS)
+        forever95_add_runtime_test(
+            NAME runtime.sound_glass_start
+            INIT
+            SHELL "${FOREVER95_APP_SOUND_SHELL_FIXTURE}"
+            SHELL_ARGS "/scheme"
+            SYSTEM wave_c
+            LIBRARIES "${FOREVER95_DISK_SOUND_GLASS}" "${FOREVER95_WINMM_LIBRARY}"
+                      "${FOREVER95_MMTASK_PROGRAM}"
+            SOUND sb16
+            SOUND_EXPECT "${glass_dir}/GLASS_START.WAV"
+            LABELS "runtime;gui;component;sound"
+            TIMEOUT 40
+            EXPECT
+                "INIT: started MMTASK.EXE /start"
+                "INIT: app_sound_shell.exe ended, exit code 0"
+                "INIT: started MMTASK.EXE /exit"
+                "INIT: shutting down"
+                "SOUND: 79380 frames, mono s16 at 22050 Hz, from frame "
+                "RUN: done"
+            REJECT
+                "had not ended in time"
+                "exit code 1"
+                "DLL_STUB:"
+                "no Sound Blaster"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
+        forever95_add_runtime_test(
+            NAME runtime.sound_glass_exit
+            INIT
+            SHELL "${FOREVER95_APP_SOUND_SHELL_FIXTURE}"
+            SHELL_ARGS "/scheme /exit"
+            SYSTEM wave_c
+            LIBRARIES "${FOREVER95_DISK_SOUND_GLASS}" "${FOREVER95_WINMM_LIBRARY}"
+                      "${FOREVER95_MMTASK_PROGRAM}"
+            SOUND sb16
+            SOUND_EXPECT "${glass_dir}/GLASS_EXIT.WAV"
+            LABELS "runtime;gui;component;sound"
+            TIMEOUT 40
+            EXPECT
+                "INIT: started MMTASK.EXE /start"
+                "INIT: app_sound_shell.exe ended, exit code 0"
+                "INIT: started MMTASK.EXE /exit"
+                "INIT: shutting down"
+                "SOUND: 52920 frames, mono s16 at 22050 Hz, from frame "
+                "RUN: done"
+            REJECT
+                "had not ended in time"
+                "exit code 1"
+                "DLL_STUB:"
+                "no Sound Blaster"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
     endif()
 
     # C: from the disk the boot carries (ADR-178): the FAT server mounts it
@@ -26460,6 +26549,15 @@ add_test(NAME tools.sound_check
 set_tests_properties(tools.sound_check PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "sound_check: PASS")
+
+# Our Glass sound scheme (ADR-393): the seven files tools/make_sounds.py makes at
+# every build, held to the bytes their SHA-256s pin.
+add_test(NAME tools.make_sounds
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_make_sounds.py"
+            "${CMAKE_SOURCE_DIR}/tools" "${CMAKE_SOURCE_DIR}/tests/sound/glass.sha256")
+set_tests_properties(tools.make_sounds PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "make_sounds: PASS")
 
 # A native component's image (ADR-176), held to the kernel loader's rules:
 # images of my own broken one way at a time, and the hello component as built.

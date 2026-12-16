@@ -11,8 +11,10 @@
  * C major's arpeggio to C:\WINDOWS and makes it the scheme's SystemStart, or
  * with /exit its SystemExit, then waits for input as a shell does, which has
  * init start MMTASK.EXE, long enough for the start-up sound to play out, and
- * shuts down with ExitWindowsEx. The recording holds the one tune. Should
- * anything fail, it ends with exit code 1, which init's line shows.
+ * shuts down with ExitWindowsEx. The recording holds the one tune. With
+ * /scheme it leaves the scheme's own sound to the event and silences the
+ * other one (ADR-393). Should anything fail, it ends with exit code 1,
+ * which init's line shows.
  */
 
 typedef struct
@@ -67,6 +69,8 @@ __declspec(dllimport) long __stdcall RegSetValueA(void *hKey, const char *lpSubK
  * it, MMTASK.EXE's start included, before the session's end would cut it.
  */
 #define START_WAIT_MILLISECONDS 4000U
+/* The scheme's start-up sound is 3.6 s long. */
+#define SCHEME_START_WAIT_MILLISECONDS 6000U
 #define EXIT_WAIT_MILLISECONDS 500U
 
 /* tests/sound/arpeggio_s16.txt, as app_wave.c makes it (sound_check.py's samples). */
@@ -190,7 +194,8 @@ static int write_tune(void)
     return ok && written == sizeof(tune_wav);
 }
 
-static int set_event(const char *event)
+/* Names @p file the scheme's sound for @p event; an empty one is no sound. */
+static int set_event(const char *event, const char *file)
 {
     char path[96];
     unsigned long at = 0;
@@ -207,19 +212,30 @@ static int set_event(const char *event)
         return 0;
     }
 
-    return RegSetValueA(key, ".Current", REG_SZ, TUNE_FILE, text_length(TUNE_FILE)) == 0;
+    return RegSetValueA(key, ".Current", REG_SZ, file, text_length(file)) == 0;
 }
 
 void mainCRTStartup(void)
 {
     int at_exit = has_word("/exit");
+    int scheme = has_word("/scheme");
+    unsigned int wait = at_exit ? EXIT_WAIT_MILLISECONDS : START_WAIT_MILLISECONDS;
     MSG message;
 
-    make_tune();
-    if (!write_tune() || !set_event(at_exit ? "SystemExit" : "SystemStart")) {
-        ExitProcess(1);
+    if (scheme) {
+        if (!set_event(at_exit ? "SystemStart" : "SystemExit", "")) {
+            ExitProcess(1);
+        }
+        if (!at_exit) {
+            wait = SCHEME_START_WAIT_MILLISECONDS;
+        }
+    } else {
+        make_tune();
+        if (!write_tune() || !set_event(at_exit ? "SystemExit" : "SystemStart", TUNE_FILE)) {
+            ExitProcess(1);
+        }
     }
-    if (SetTimer(0, 0, at_exit ? EXIT_WAIT_MILLISECONDS : START_WAIT_MILLISECONDS, 0) == 0) {
+    if (SetTimer(0, 0, wait, 0) == 0) {
         ExitProcess(1);
     }
     while (GetMessageA(&message, 0, 0, 0) > 0 && message.message != WM_TIMER) {

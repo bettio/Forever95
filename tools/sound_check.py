@@ -14,6 +14,10 @@ from the top of its phase, which starts at 0 and runs on from note to note.
   sound_check.py check TUNE WAV      whether the recording holds the tune
   sound_check.py wav TUNE OUT        the tune as a WAV file a program plays
 
+In place of a tune, check takes a WAV file of signed 16-bit samples, a sound a
+program played, which the recording must then hold sample for sample, lined up
+on its first sample that is not 0 (ADR-393).
+
 What a Sound Blaster 16 plays is always 16-bit (the driver widens 8-bit
 samples, ADR-384), so a recording is compared as signed 16-bit samples: an
 8-bit tune's sample s is (s - 128) << 8 there. QEMU records it exactly, but
@@ -56,7 +60,34 @@ class Tune:
         return sum(frames for frames, _ in self.notes)
 
 
+class Sound:
+    """A WAV file's sound, signed 16-bit, which a recording can be held to as to a tune."""
+
+    def __init__(self, rate, channels, samples):
+        self.rate = rate
+        self.channels = channels
+        self.format = "s16"
+        self.samples = samples
+
+    def frames(self):
+        return len(self.samples) // self.channels
+
+
+def read_sound(path):
+    try:
+        fmt, samples = read_wav(path)
+    except TuneError as error:
+        raise TuneError(f"{path}: {error}") from None
+    tag, channels, rate, _, _, bits = fmt
+    if (tag, bits) != (1, 16) or channels not in (1, 2):
+        raise TuneError(f"{path}: not signed 16-bit PCM in one or two channels")
+    return Sound(rate, channels, samples)
+
+
 def read_tune(path):
+    """A tune file's tune, or, for a .wav, the file's sound (ADR-393)."""
+    if path.lower().endswith(".wav"):
+        return read_sound(path)
     fields = {}
     notes = []
     with open(path, encoding="ascii") as stream:
@@ -102,6 +133,8 @@ def read_tune(path):
 
 def section(tune):
     """The bytes the player's .sound_tune section holds."""
+    if isinstance(tune, Sound):
+        raise TuneError("a WAV file's sound is no tune for a player")
     data = HEADER.pack(MAGIC, tune.rate, tune.channels, FORMATS[tune.format], tune.amplitude,
                        len(tune.notes))
     for frames, steps in tune.notes:
@@ -129,6 +162,10 @@ def frames_of(tune):
 
 def played(tune):
     """Each sample as the recording holds it: signed 16-bit, left and right interleaved."""
+    if isinstance(tune, Sound):
+        if tune.channels == RECORDED_CHANNELS:
+            return list(tune.samples)
+        return [value for value in tune.samples for _ in range(RECORDED_CHANNELS)]
     samples = []
     for frame in frames_of(tune):
         if tune.format == "u8":
@@ -139,6 +176,8 @@ def played(tune):
 
 def wav(tune):
     """The tune as a program plays it from a WAV file: its own rate, channels and format."""
+    if isinstance(tune, Sound):
+        raise TuneError("a WAV file's sound is a WAV file already")
     width = 1 if tune.format == "u8" else 2
     body = bytearray()
     for frame in frames_of(tune):
@@ -192,10 +231,15 @@ def check(tune_path, wav_path):
     first = next((index for index, value in enumerate(samples) if value != 0), None)
     if first is None:
         return (["the recording is silent"], "SOUND: silent")
+    # Lined up on the first sound: a WAV file's may begin with an attack from 0, whose
+    # zeros the recording need not hold. Frames are still counted from its start.
+    lead = next((index for index, value in enumerate(want) if value != 0), 0)
+    lead -= lead % RECORDED_CHANNELS
     first -= first % RECORDED_CHANNELS
     failures = []
-    for index, value in enumerate(want):
-        at = first + index
+    for index in range(lead, len(want)):
+        value = want[index]
+        at = first + index - lead
         frame = index // RECORDED_CHANNELS
         if at >= len(samples):
             failures.append(f"the recording ends at frame {frame} of the tune's {tune.frames()}")
@@ -204,7 +248,8 @@ def check(tune_path, wav_path):
             failures.append(f"frame {frame}, {('left', 'right')[index % 2]}: {samples[at]}, "
                             f"not {value}")
             break
-    after = samples[first + len(want):first + len(want) + QUIET_AFTER * RECORDED_CHANNELS]
+    end = first + len(want) - lead
+    after = samples[end:end + QUIET_AFTER * RECORDED_CHANNELS]
     if not failures and any(abs(value) > TOLERANCE for value in after):
         failures.append("the recording goes on after the tune")
     summary = (f"SOUND: {tune.frames()} frames, {('mono', 'stereo')[tune.channels - 1]} "
