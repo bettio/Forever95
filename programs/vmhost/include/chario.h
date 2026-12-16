@@ -44,6 +44,12 @@ typedef struct
     bool con_end;
     /* 0Ch has emptied the buffer for the call it is waiting in. */
     bool flushed;
+    /*
+     * Whether the call under way reads its keys from handle 0's file, and
+     * whether the last byte taken from it was a CR.
+     */
+    bool redirected;
+    bool file_cr;
     /* DOS's BREAK setting (3300h/3301h), and a Ctrl+Break INT 1Bh marked. */
     bool break_on;
     bool break_pending;

@@ -348,6 +348,18 @@ bool dos_handle_is_con(Vm *vm, const Dos *dos, uint16_t handle);
 bool dos_handle_write(Vm *vm, Dos *dos, uint16_t handle, const uint8_t *bytes, uint32_t count,
                       uint32_t *written_out, uint16_t *error_out);
 
+/*
+ * Up to @p count bytes from the current program's handle @p handle: a
+ * file's from its position, none from a device (the console's keys are the
+ * character layer's). False for a handle that names nothing or a file that
+ * refuses reads, @p error_out then DOS's error.
+ */
+bool dos_handle_read(Vm *vm, Dos *dos, uint16_t handle, uint8_t *bytes, uint32_t count,
+                     uint32_t *read_out, uint16_t *error_out);
+
+/* A file handle's position @p count bytes back, after a read that only looked. */
+void dos_handle_unread(Vm *vm, Dos *dos, uint16_t handle, uint32_t count);
+
 /** @brief The last write's date and time of the file @p handle names, as 57h reads them. */
 bool dos_handle_time(Vm *vm, Dos *dos, uint16_t handle, uint16_t *date_out, uint16_t *time_out);
 

@@ -1,0 +1,14 @@
+=KEYSIN:0B|al=FF|zf=1
+=KEYSIN:08|al=71|zf=1
+=KEYSIN:01|al=0D|zf=1
+=KEYSIN:0A|length=8|bytes=6C696E65206F6E650D
+=KEYSIN:0A_edited|length=2|bytes=61630D
+=KEYSIN:06_lf|al=0A|zf=0
+=KEYSIN:06|al=5A|zf=0
+=KEYSIN:06_end|al=00|zf=1
+=KEYSIN:0B_end|al=00|zf=1
+=KEYSIN:08_end|al=1A|zf=1
+=KEYSIN:07_end|al=1A|zf=1
+=KEYSIN:0A_end|length=0|bytes=0D
+=KEYSIN:echoed|count=18|bytes=0D6C696E65206F6E650D6162082008630D0D
+=KEYSIN:END|verdict=0

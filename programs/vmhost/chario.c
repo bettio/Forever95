@@ -34,6 +34,7 @@
 #define OFFSET_MASK 0xFFFFU
 #define CARRY 0x0001U
 #define ZERO 0x0040U
+#define STDIN 0U
 #define STDOUT 1U
 
 #define BEL 0x07U
@@ -55,6 +56,8 @@ void chars_start(DosChars *chars)
     chars->cooked_taken = 0;
     chars->con_end = false;
     chars->flushed = false;
+    chars->redirected = false;
+    chars->file_cr = false;
     chars->break_on = false;
     chars->break_pending = false;
 }
@@ -96,11 +99,37 @@ static void echo_control(Vm *vm, Dos *dos, uint8_t byte)
     echo(vm, dos, shown, sizeof(shown));
 }
 
+/*
+ * A byte from handle 0's file, as MS-DOS gives a regular file's: one that only
+ * looks puts it back and finds none at the file's end; one that takes it gets
+ * ^Z there (PROVISIONAL: no D2 case read past a file's end).
+ */
+static bool file_byte(DosChars *chars, Vm *vm, Dos *dos, bool take, uint8_t *byte_out)
+{
+    uint32_t got = 0;
+    uint16_t error = 0;
+
+    if (!dos_handle_read(vm, dos, STDIN, byte_out, 1, &got, &error) || got == 0) {
+        *byte_out = CTRL_Z;
+        return false;
+    }
+    if (take) {
+        chars->file_cr = *byte_out == CR;
+    } else {
+        dos_handle_unread(vm, dos, STDIN, 1);
+    }
+
+    return true;
+}
+
 /* The next byte keys give, if one is there: a key's character, or 00h then its scan code. */
-static bool next_byte(DosChars *chars, Vm *vm, bool take, uint8_t *byte_out)
+static bool next_byte(DosChars *chars, Vm *vm, Dos *dos, bool take, uint8_t *byte_out)
 {
     uint16_t code;
 
+    if (chars->redirected) {
+        return file_byte(chars, vm, dos, take, byte_out) || take;
+    }
     if (chars->scan_pending) {
         *byte_out = chars->scan;
         chars->scan_pending = chars->scan_pending && !take;
@@ -153,7 +182,7 @@ static chars_call_t read_byte(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs
     if (checks && break_marked(chars, vm)) {
         return broke(chars, vm, dos);
     }
-    if (!next_byte(chars, vm, true, &byte)) {
+    if (!next_byte(chars, vm, dos, true, &byte)) {
         return CharsWait;
     }
     if (checks && byte == CTRL_C && !second) {
@@ -178,7 +207,7 @@ static chars_call_t direct(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs)
         set_al(regs, dl);
         return CharsAnswered;
     }
-    if (next_byte(chars, vm, true, &byte)) {
+    if (next_byte(chars, vm, dos, false, &byte) && next_byte(chars, vm, dos, true, &byte)) {
         set_al(regs, byte);
         set_flag(regs, ZERO, false);
     } else {
@@ -187,6 +216,30 @@ static chars_call_t direct(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs)
     }
 
     return CharsAnswered;
+}
+
+/*
+ * The line editor's next key: the keyboard's, or the next byte of handle 0's
+ * file, an LF right after a CR passed over (S01's lines came so). The file's
+ * end ends the line as Enter would (PROVISIONAL: MS-DOS's editor takes ^Z
+ * after ^Z there, and never ends).
+ */
+static bool take_key(DosChars *chars, Vm *vm, Dos *dos, uint16_t *code_out)
+{
+    bool after_cr = chars->file_cr;
+    uint8_t byte = 0;
+    bool more;
+
+    if (!chars->redirected) {
+        return keyboard_take(vm, code_out);
+    }
+    more = file_byte(chars, vm, dos, true, &byte);
+    if (more && byte == LF && after_cr) {
+        more = file_byte(chars, vm, dos, true, &byte);
+    }
+    *code_out = more ? byte : CR;
+
+    return true;
 }
 
 /*
@@ -207,7 +260,7 @@ static bool edit_line(DosChars *chars, Vm *vm, Dos *dos, uint8_t limit, bool *br
         chars->line_column = column;
         chars->scan_pending = false;
     }
-    while (!(*broke_out = break_marked(chars, vm)) && keyboard_take(vm, &code)) {
+    while (!(*broke_out = break_marked(chars, vm)) && take_key(chars, vm, dos, &code)) {
         uint8_t byte = (uint8_t) (code & 0xFFU);
 
         if (byte == 0) {
@@ -352,6 +405,9 @@ chars_call_t chars_call(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs, bool
     uint8_t byte;
     chars_call_t answer;
 
+    /* The keyboard functions read handle 0, a file when a parent made it one; 3Fh on CON, keys. */
+    chars->redirected = ah != 0x3F && !dos_handle_is_con(vm, dos, STDIN);
+
     switch (ah) {
     case 0x01:
     case 0x06:
@@ -363,7 +419,7 @@ chars_call_t chars_call(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs, bool
         if (break_marked(chars, vm)) {
             return broke(chars, vm, dos);
         }
-        set_al(regs, next_byte(chars, vm, false, &byte) ? 0xFFU : 0x00U);
+        set_al(regs, next_byte(chars, vm, dos, false, &byte) ? 0xFFU : 0x00U);
         return CharsAnswered;
     case 0x0C:
         if (!chars->flushed) {

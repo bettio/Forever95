@@ -26,6 +26,8 @@
 #define PSP_HANDLES 0x34U
 #define PSP_HANDLE_COUNT 0x32U
 #define STDERR_HANDLE 2U
+/* 42h's origins: the position. */
+#define SEEK_CURRENT 1U
 /* An open mode's bit for a file a child does not get. */
 #define OPEN_PRIVATE 0x80U
 
@@ -224,6 +226,43 @@ bool dos_handle_write(Vm *vm, Dos *dos, uint16_t handle, const uint8_t *bytes, u
     file->written = true;
 
     return true;
+}
+
+bool dos_handle_read(Vm *vm, Dos *dos, uint16_t handle, uint8_t *bytes, uint32_t count,
+                     uint32_t *read_out, uint16_t *error_out)
+{
+    uint8_t entry = entry_of(vm, dos, handle);
+
+    *read_out = 0;
+    *error_out = 0;
+    if (entry == FREE_HANDLE) {
+        *error_out = DOS_ERROR_INVALID_HANDLE;
+        return false;
+    }
+    if (entry < DOS_FILE_FIRST || count == 0) {
+        return true;
+    }
+
+    DosFile *file = &dos->files[entry];
+
+    if (file->access == DOS_ACCESS_WRITE) {
+        *error_out = DOS_ERROR_ACCESS_DENIED;
+        return false;
+    }
+
+    return dos->os->file_read(dos->os_context, file->file, bytes, count, read_out, error_out);
+}
+
+void dos_handle_unread(Vm *vm, Dos *dos, uint16_t handle, uint32_t count)
+{
+    uint8_t entry = entry_of(vm, dos, handle);
+    uint32_t position = 0;
+    uint16_t error = 0;
+
+    if (entry != FREE_HANDLE && entry >= DOS_FILE_FIRST && count != 0) {
+        (void) dos->os->file_seek(dos->os_context, dos->files[entry].file, -(int32_t) count,
+                                  SEEK_CURRENT, &position, &error);
+    }
 }
 
 bool dos_close_handle(Vm *vm, Dos *dos, uint16_t handle)
