@@ -1,0 +1,9 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+GetCommandLineA@0
+GetStdHandle@4
+WriteFile@20
+ExitProcess@4
+Sleep@4
+ReadFile@20
+SetConsoleTitleA@4

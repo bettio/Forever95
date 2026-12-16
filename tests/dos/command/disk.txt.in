@@ -1,0 +1,36 @@
+# D2's tree for Windows 95's COMMAND.COM (ADR-327), as D2's stage laid it: the batch files,
+# the programs they run, the data, and C:\D2\WORK, where each step starts.
+dir D2
+dir D2\BAT
+file D2\BAT\T01.BAT @dos_command_bat@/T01.BAT
+file D2\BAT\T19.BAT @dos_command_bat@/T19.BAT
+file D2\BAT\T20.BAT @dos_command_bat@/T20.BAT
+file D2\BAT\T21.BAT @dos_command_bat@/T21.BAT
+file D2\BAT\T02.BAT @dos_command_bat@/T02.BAT
+file D2\BAT\T06.BAT @dos_command_bat@/T06.BAT
+file D2\BAT\T23.BAT @dos_command_bat@/T23.BAT
+file D2\BAT\T04.BAT @dos_command_bat@/T04.BAT
+file D2\BAT\T05.BAT @dos_command_bat@/T05.BAT
+file D2\BAT\T08.BAT @dos_command_bat@/T08.BAT
+file D2\BAT\T18.BAT @dos_command_bat@/T18.BAT
+file D2\BAT\SUB1.BAT @dos_command_bat@/SUB1.BAT
+file D2\BAT\SUB3.BAT @dos_command_bat@/SUB3.BAT
+file D2\BAT\SUB4.BAT @dos_command_bat@/SUB4.BAT
+file D2\BAT\CHAIN.BAT @dos_command_bat@/CHAIN.BAT
+dir D2\BIN
+file D2\BIN\RC.COM @FOREVER95_DOS_DIR@/RC.COM
+file D2\BIN\D2CON.EXE @FOREVER95_APP_DOS_D2CON_FIXTURE@
+dir D2\DATA
+file D2\DATA\FILE1.TXT @dos_command_data@/FILE1.TXT
+dir "D2\DATA\Long Folder Name"
+file "D2\DATA\Long Folder Name\Long Text File.txt" "@dos_command_data@/Long Folder Name/Long Text File.txt"
+dir D2\WORK
+file D2\WORK\SUB2.BAT @dos_command_work@/SUB2.BAT
+dir D2\OUT
+dir WINDOWS
+file WINDOWS\COMMAND.COM @dos_command_com@
+dir WINDOWS\TEMP
+dir WINDOWS\COMMAND
+file WINDOWS\COMMAND\FIND.EXE @dos_command_find@
+dir WINDOWS\SYSTEM
+file WINDOWS\SYSTEM\DOSHOST.EXE @FOREVER95_DOSHOST_PROGRAM@

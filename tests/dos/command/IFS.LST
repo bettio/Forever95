@@ -1,0 +1,4 @@
+run T04 10 out,cwd=C:\D2\WORK C:\WINDOWS\COMMAND.COM /C C:\D2\BAT\T04.BAT one "two words" three,four;five=six seven 8 9 10 11
+run T05 20 out,cwd=C:\D2\WORK C:\WINDOWS\COMMAND.COM /C C:\D2\BAT\T05.BAT
+run T08 10 out,cwd=C:\D2\WORK C:\WINDOWS\COMMAND.COM /C C:\D2\BAT\T08.BAT one "two words" three,four;five=six seven 8 9 10 11
+run T18 14 out,cwd=C:\D2\WORK C:\WINDOWS\COMMAND.COM /C C:\D2\BAT\T18.BAT

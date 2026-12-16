@@ -1,0 +1,89 @@
+=T04.OUT=293
+=T04.OUT|eq1\r
+=T04.OUT|not1\r
+=T04.OUT|Bad command or file name\r
+=T04.OUT|case-sensitive\r
+=T04.OUT|arg eq\r
+=T04.OUT|exist file\r
+=T04.OUT|not exist\r
+=T04.OUT|exist wildcard\r
+=T04.OUT|exist dir NUL\r
+=T04.OUT|exist NUL\r
+=T04.OUT|exist long quoted\r
+=T04.OUT|el ge 0\r
+=T04.OUT|spaced eq\r
+=T04.OUT|nested\r
+=T04.OUT|upper NOT\r
+=T04.OUT|upper IF\r
+=T04.OUT|Bad command or file name\r
+=T04.OUT|Syntax error\r
+=T04.OUT|Syntax error\r
+=T04.OUT|Syntax error\r
+=T04.OUT|two zeros\r
+=T04.OUT|Syntax error\r
+=T04.OUT|done\r
+=T04|exit=0
+=T05.OUT=326
+=T05.OUT|0: lt1\r
+=T05.OUT|5: ge5\r
+=T05.OUT|5: ge4\r
+=T05.OUT|after echo\r
+=T05.OUT|still 5 after echo\r
+=T05.OUT|255: ge255\r
+=T05.OUT|255: ge256\r
+=T05.OUT|dir kept 3\r
+=T05.OUT|File not found - C:\\D2\\DATA\\NOFILE.TXT           \r
+=T05.OUT|failed copy kept 3\r
+=T05.OUT|failed copy ge1\r
+=T05.OUT|Bad command or file name\r
+=T05.OUT|bad command kept 7\r
+=T05.OUT|win32: ge4\r
+=T05.OUT|win32: ge1\r
+=T05.OUT|find nomatch ge1\r
+=T05.OUT|find match 0\r
+=T05.OUT|internal commands kept 6\r
+=T05.OUT|call kept 2\r
+=T05.OUT|end\r
+=T05|exit=0
+=T08.OUT=490
+=T08.OUT|main start\r
+=T08.OUT|sub1 0=[C:\\D2\\BAT\\SUB1.BAT] 1=[arg1] 2=[arg2]\r
+=T08.OUT|sub1 shifted 1=[arg2]\r
+=T08.OUT|sub1 left errorlevel 3\r
+=T08.OUT|sub1 0=[C:\\D2\\BAT\\SUB1] 1=[noext] 2=[]\r
+=T08.OUT|sub1 shifted 1=[]\r
+=T08.OUT|sub2 found by the current directory 1=[]\r
+=T08.OUT|sub2 found by the current directory 1=[lower]\r
+=T08.OUT|D2RET=[from sub3]\r
+=T08.OUT|[one] ["two words"] main args intact\r
+=T08.OUT|Bad command or file name\r
+=T08.OUT|after missing call\r
+=T08.OUT|called echo\r
+=T08.OUT|call program el 6\r
+=T08.OUT|sub4 chains to chain.bat\r
+=T08.OUT|chained 1=[from-sub4]\r
+=T08.OUT|back from sub4, which chained\r
+=T08.OUT|chained 1=[chained]\r
+=T08|exit=0
+=T18.OUT=332
+=T18.OUT|outer\r
+=T18.OUT|inner via /c\r
+=T18.OUT|\r
+=T18.OUT|C:\\D2\\WORK>echo sub1 0=[C:\\D2\\BAT\\SUB1.BAT] 1=[nested] 2=[]\r
+=T18.OUT|sub1 0=[C:\\D2\\BAT\\SUB1.BAT] 1=[nested] 2=[]\r
+=T18.OUT|\r
+=T18.OUT|C:\\D2\\WORK>shift\r
+=T18.OUT|\r
+=T18.OUT|C:\\D2\\WORK>echo sub1 shifted 1=[]\r
+=T18.OUT|sub1 shifted 1=[]\r
+=T18.OUT|\r
+=T18.OUT|C:\\D2\\WORK>C:\\D2\\BIN\\RC.COM 3\r
+=T18.OUT|\r
+=T18.OUT|C:\\D2\\WORK>
+=T18.OUT|\r
+=T18.OUT|back in outer\r
+=T18.OUT|via comspec\r
+=T18.OUT|nested rc lost\r
+=T18.OUT|Bad command or file name\r
+=T18.OUT|D2N=[]\r
+=T18|exit=0

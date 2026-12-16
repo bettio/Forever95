@@ -1053,7 +1053,7 @@ set_tests_properties(tools.foreign_files PROPERTIES
 set(FOREVER95_DOS_DIR "${CMAKE_BINARY_DIR}/dos")
 set(dos_outputs "")
 foreach(program HELLO.COM HELLO.EXE VECTORS.COM FAULT.COM SPIN.EXE FILES.COM DIRS.COM NOOUT.COM
-        EX80.COM EXFF.COM)
+        EX80.COM EXFF.COM RC.COM)
     string(TOLOWER "${program}" stem)
     string(REPLACE "." "_" stem "${stem}")
     add_custom_command(
@@ -24107,6 +24107,12 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             DEF kernel32_dos_winchild.def
             PROFILE minimal
             OUT_VARIABLE FOREVER95_APP_DOS_WINCHILD_FIXTURE)
+        forever95_build_pe_fixture(
+            NAME app_dos_d2con
+            SOURCE app_dos_d2con.c
+            DEF kernel32_dos_d2con.def
+            PROFILE minimal
+            OUT_VARIABLE FOREVER95_APP_DOS_D2CON_FIXTURE)
         file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_d1.txt"
             CONTENT "dir DOS\nfile DOS\\D1MPLX.EXE ${dos_d1mplx_program}\nfile DOS\\EDITSTRT.EXE ${dos_editstrt_program}\nfile DOS\\FILEINFO.EXE ${dos_fileinfo_program}\nfile DOS\\LFN.EXE ${dos_lfn_program}\nfile DOS\\UTILSTRT.EXE ${dos_utilstrt_program}\nfile DOS\\PEEK.EXE ${dos_peek_program}\nfile DOS\\ERRORS.EXE ${dos_errors_program}\nfile DOS\\EXEC.EXE ${dos_exec_program}\nfile DOS\\CHILD.EXE ${dos_child_program}\nfile DOS\\BREAKS.EXE ${dos_breaks_program}\nfile DOS\\COUNTRY.EXE ${dos_country_program}\nfile DOS\\REDIR.EXE ${dos_redir_program}\nfile DOS\\KEYSIN.EXE ${dos_keysin_program}\nfile DOS\\KEYSCON.EXE ${dos_keyscon_program}\nfile DOS\\DEVICES.EXE ${dos_devices_program}\nfile DOS\\SHELLS.EXE ${dos_shells_program}\nfile DOS\\DIRCALLS.EXE ${dos_dircalls_program}\nfile DOS\\WINEXEC.EXE ${dos_winexec_program}\nfile DOS\\WINCHILD.EXE ${FOREVER95_APP_DOS_WINCHILD_FIXTURE}\ndir D1\nfile D1\\KEYS.IN ${CMAKE_CURRENT_SOURCE_DIR}/dos/data/KEYS.IN\ndir D1\\DATA\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
             @ONLY)
@@ -24474,18 +24480,21 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
         # tests, which need no program or data of D2's.
         forever95_local_binary(dos_command_com "dos/win95/COMMAND.COM"
             "b4ba73da07374d504c426098566f4fc559580c84ae2465a827de57df4e23fddd")
-        if(dos_command_com)
+        forever95_local_binary(dos_command_find "dos/win95/FIND.EXE"
+            "0487ee5d173a3fe61f64698ea85c7f300d5ab1e555cbb64d74dd46ce32213239")
+        if(dos_command_com AND dos_command_find)
             set(dos_command_bat "${CMAKE_CURRENT_SOURCE_DIR}/dos/command/bat")
-            file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_command.txt"
-                CONTENT "dir D2\ndir D2\\BAT\nfile D2\\BAT\\T01.BAT ${dos_command_bat}/T01.BAT\nfile D2\\BAT\\T19.BAT ${dos_command_bat}/T19.BAT\nfile D2\\BAT\\T20.BAT ${dos_command_bat}/T20.BAT\nfile D2\\BAT\\T21.BAT ${dos_command_bat}/T21.BAT\nfile D2\\BAT\\T02.BAT ${dos_command_bat}/T02.BAT\nfile D2\\BAT\\T06.BAT ${dos_command_bat}/T06.BAT\nfile D2\\BAT\\T23.BAT ${dos_command_bat}/T23.BAT\ndir D2\\WORK\ndir D2\\OUT\ndir WINDOWS\nfile WINDOWS\\COMMAND.COM ${dos_command_com}\ndir WINDOWS\\TEMP\ndir WINDOWS\\COMMAND\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
-                @ONLY)
+            set(dos_command_data "${CMAKE_CURRENT_SOURCE_DIR}/dos/command/data")
+            set(dos_command_work "${CMAKE_CURRENT_SOURCE_DIR}/dos/command/work")
+            configure_file("${CMAKE_CURRENT_SOURCE_DIR}/dos/command/disk.txt.in"
+                "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_command.txt" @ONLY)
+            file(GLOB_RECURSE dos_command_sources LIST_DIRECTORIES false
+                "${dos_command_bat}/*" "${dos_command_data}/*" "${dos_command_work}/*")
             forever95_build_disk(
                 NAME dos_command
                 MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_command.txt"
-                FILES "${dos_command_com}" "${dos_command_bat}/T01.BAT" "${dos_command_bat}/T19.BAT"
-                      "${dos_command_bat}/T20.BAT" "${dos_command_bat}/T21.BAT"
-                      "${dos_command_bat}/T02.BAT" "${dos_command_bat}/T06.BAT"
-                      "${dos_command_bat}/T23.BAT"
+                FILES "${dos_command_com}" "${dos_command_find}" ${dos_command_sources}
+                      "${FOREVER95_DOS_DIR}/RC.COM" "${FOREVER95_APP_DOS_D2CON_FIXTURE}"
                       "${FOREVER95_DOSHOST_PROGRAM}"
                 OUT_VARIABLE dos_command_disk)
             forever95_add_qemu_test(
@@ -24522,6 +24531,31 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LABELS "component;win32;process;local"
                 TIMEOUT 120
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/COMMAND_BATCH.txt"
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\WINDOWS\\COMMAND.COM"
+                    "CHECK: dos_command_steps PASS"
+                    "CHECK: space_destroyed PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+            # IF and ERRORLEVEL (T04, with D2's arguments; T05, with RC.COM and a
+            # Win32 child's codes), CALL and chaining (T08), COMMAND.COM within
+            # COMMAND.COM (T18).
+            forever95_add_qemu_test(
+                NAME k32.dos_command_ifs
+                SUITE k32.dos_command
+                APP "${FOREVER95_APP_DOS_COMMAND_FIXTURE}"
+                INPUT "${CMAKE_CURRENT_SOURCE_DIR}/dos/command/IFS.LST"
+                SYSTEM c_drive
+                LIBRARIES "${dos_command_disk}"
+                LABELS "component;win32;process;local"
+                TIMEOUT 180
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/COMMAND_IFS.txt"
                 EXPECT
                     "CHECK: volume_offered PASS"
                     "LOADED: C:\\WINDOWS\\COMMAND.COM"
