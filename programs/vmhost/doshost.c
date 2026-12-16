@@ -286,6 +286,11 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
         *next_out =
             dos_process_end(&own->processes, guest, &dos, &own->memory, regs, 0, DOS_END_NORMAL);
         return true;
+    /* DX is the bytes kept from the PSP on, in paragraphs begun. */
+    case 0x27:
+        *next_out = dos_process_keep(&own->processes, guest, &dos, &own->memory, regs, 0,
+                                     (uint16_t) (((regs->edx & 0xFFFFU) + 15U) / 16U));
+        return true;
     case 0x21:
         if (dos_process_call(&own->processes, guest, &dos, &own->memory, regs, next_out)) {
             dos_note_failure(&dos, regs);

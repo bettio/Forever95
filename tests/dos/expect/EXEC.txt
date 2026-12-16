@@ -4,7 +4,7 @@
 =CHILD:jft|bytes=010101000203FFFFFFFFFFFFFFFFFFFFFFFFFFFF
 =CHILD:fcb1|bytes=014643424F4E45202054585400000000
 =CHILD:fcb2|bytes=0046434254574F202044415400000000
-=CHILD:tail|len=10|text= /P:1010 A|end=0D
+=CHILD:tail|len=10|text= /P:100F A|end=0D
 =CHILD:env|i=0|s=TMP=C:\WINDOWS\TEMP
 =CHILD:env|i=1|s=TEMP=C:\WINDOWS\TEMP
 =CHILD:env|i=2|s=PROMPT=$p$g
@@ -12,7 +12,7 @@
 =CHILD:env|i=4|s=PATH=C:\WINDOWS;C:\WINDOWS\COMMAND
 =CHILD:env|i=5|s=COMSPEC=C:\WINDOWS\COMMAND.COM
 =CHILD:env|i=6|s=windir=C:\WINDOWS
-=CHILD:env|i=7|s=CMDLINE=C:\DOS\EXEC.EXE /S:345
+=CHILD:env|i=7|s=CMDLINE=C:\DOS\EXEC.EXE
 =CHILD:env_end|strings=8|word=0001
 =CHILD:env_path|path=C:\DOS\CHILD.EXE
 =CHILD:own_block|type=4D|owner_is_psp=1|paras=0613|name=4348494C44000000
@@ -25,7 +25,7 @@
 =CHILD:jft|bytes=010101000203FFFFFFFFFFFFFFFFFFFFFFFFFFFF
 =CHILD:fcb1|bytes=014643424F4E45202054585400000000
 =CHILD:fcb2|bytes=0046434254574F202044415400000000
-=CHILD:tail|len=10|text= /P:1010 B|end=0D
+=CHILD:tail|len=10|text= /P:100F B|end=0D
 =CHILD:env|i=0|s=D2X=1
 =CHILD:env|i=1|s=D2Y=two
 =CHILD:env_end|strings=2|word=0001
@@ -34,7 +34,28 @@
 =CHILD:env_block|type=4D|owner_is_psp=1|fits=1
 =CHILD:handles|h0=80D3|h1=80D3|h2=80D3|h3=80C0|h4=80C0|h5=0042|h6=FFFF|h7=FFFF|h8=FFFF|h9=FFFF
 =CHILD:END|verdict=0
-=EXEC:self|skipped=345|own=C:\DOS\EXEC.EXE|parent=0A72
+=CHILD:entry|ax=00FF|bx=00FF|cx=00FF|dx_is_psp=1|si=002C|di_is_sp=1|bp=0912|ds_is_psp=1|es_is_psp=1|fl=3202
+=CHILD:psp|mem_top=A000|parent_is_caller=1|env_below=1|jft_size=0014|jft_off=0018|jft_seg_is_psp=1
+=CHILD:vectors|i22_in_caller=1|i23_in_caller=1|i24_in_caller=1
+=CHILD:jft|bytes=010101000203FFFFFFFFFFFFFFFFFFFFFFFFFFFF
+=CHILD:fcb1|bytes=014643424F4E45202054585400000000
+=CHILD:fcb2|bytes=0046434254574F202044415400000000
+=CHILD:tail|len=10|text= /P:100F C|end=0D
+=CHILD:env|i=0|s=TMP=C:\WINDOWS\TEMP
+=CHILD:env|i=1|s=TEMP=C:\WINDOWS\TEMP
+=CHILD:env|i=2|s=PROMPT=$p$g
+=CHILD:env|i=3|s=winbootdir=C:\WINDOWS
+=CHILD:env|i=4|s=PATH=C:\WINDOWS;C:\WINDOWS\COMMAND
+=CHILD:env|i=5|s=COMSPEC=C:\WINDOWS\COMMAND.COM
+=CHILD:env|i=6|s=windir=C:\WINDOWS
+=CHILD:env|i=7|s=CMDLINE=C:\DOS\EXEC.EXE
+=CHILD:env_end|strings=8|word=0001
+=CHILD:env_path|path=C:\DOS\CHILD.EXE
+=CHILD:own_block|type=4D|owner_is_psp=1|paras=0613|name=4348494C44000000
+=CHILD:env_block|type=4D|owner_is_psp=1|fits=1
+=CHILD:handles|h0=80D3|h1=80D3|h2=80D3|h3=80C0|h4=80C0|h5=0042|h6=FFFF|h7=FFFF|h8=FFFF|h9=FFFF
+=CHILD:END|verdict=0
+=EXEC:self|skipped=|own=C:\DOS\EXEC.EXE|parent=0A72
 =EXEC:opened|inherited=0005|kept=0006|jft=01010100020304FFFFFFFFFFFFFFFFFFFFFFFFFF
 =EXEC:e1|cf=0|ds_kept=1|es_kept=1
 =EXEC:e1_4d|first=0037|cf=0|second=0000
@@ -42,6 +63,16 @@
 =EXEC:e2|cf=0|ds_kept=1|es_kept=1
 =EXEC:e2_4d|first=0000|cf=0|second=0000
 =EXEC:free2|all_back=1|less=0|psp_is_own=1
+=EXEC:e3|cf=0|ds_kept=1|es_kept=1
+=EXEC:e3_4d|first=0344|cf=0|second=0000
+=EXEC:free3|all_back=0|less=1|psp_is_own=1
+=EXEC:e4|cf=0
+=EXEC:e4_block|ss_past_psp=1|cs_past_psp=1|at_stack=00FF
+=EXEC:e4_psp|now_not_own=1|parent_is_own=1|env_below=1|i22_in_own=1|jft=010101000203FFFFFFFF
+=EXEC:e4_free|env_ax_is_header=1|cf=0|psp_ax_is_header=1|cf2=0
+=EXEC:free4|all_back=0|less=1|psp_is_own=1
+=EXEC:e5|cf=0|ax=0000
+=EXEC:free5|all_back=0|less=1|psp_is_own=1
 =EXEC:e6|ax=0002|cf=1
 =EXEC:e6_59|ax=0002|bx=0803|cx=0200|dx=0000|si=0000|di=0000|es=0000|cf=0|zf=1
 =EXEC:END|verdict=0

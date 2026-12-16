@@ -24149,14 +24149,15 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
         # CHILD beside EXEC as the program it starts: the child's registers,
         # PSP, environment, handles, file control blocks and tail, its code
         # read once by its parent, its memory and handles given back at its
-        # end, and a missing file's error with what 59h tells of it. Where a
+        # end; a child that stays resident, one loaded and not run, an
+        # overlay; and a missing file's error with what 59h tells of it. Where a
         # value depends on where things lie in memory, the lines say how it
         # relates to another.
         forever95_add_qemu_test(
             NAME k32.dos_exec
             SUITE k32.dos_run
             APP "${FOREVER95_APP_DOS_RUN_FIXTURE}"
-            ARGS "EXEC /S:345"
+            ARGS "EXEC"
             SYSTEM c_drive
             LIBRARIES "${FOREVER95_DISK_DOS_D1}"
             LABELS "component;win32;process"

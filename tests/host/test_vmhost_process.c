@@ -25,6 +25,9 @@ static const uint8_t child_com[] = {0xB4, 0x4C, 0xCD, 0x21};
 /* An MZ that is a Windows program: PE's signature at its new header. */
 static uint8_t windows_exe[0x80];
 
+/* An MZ of two header paragraphs, MOV AX, 2, whose word an overlay's factor moves. */
+static uint8_t overlay_exe[0x60];
+
 typedef struct
 {
     const char *name;
@@ -32,7 +35,7 @@ typedef struct
     uint32_t size;
 } ProcessFile;
 
-static ProcessFile process_files[3];
+static ProcessFile process_files[4];
 static int process_open = -1;
 static uint32_t process_position;
 static uint32_t process_closes;
@@ -61,7 +64,7 @@ static uint32_t process_file_open(void *context, const char *path, uint8_t how, 
     (void) how;
     (void) mode;
     (void) attributes;
-    for (int at = 0; at < 3; at++) {
+    for (int at = 0; at < 4; at++) {
         if (process_files[at].name != NULL && strcmp(process_files[at].name, path) == 0) {
             process_open = at;
             process_position = 0;
@@ -199,6 +202,18 @@ static uint16_t start_parent(GuestRegs *regs)
     process_files[0] = (ProcessFile) {"C:\\DOS\\CHILD.COM", child_com, sizeof(child_com)};
     process_files[1] = (ProcessFile) {"C:\\DOS\\WIN.EXE", windows_exe, sizeof(windows_exe)};
     process_files[2] = (ProcessFile) {"C:\\DOS\\DATA.TXT", parent_com, sizeof(parent_com)};
+    memset(overlay_exe, 0, sizeof(overlay_exe));
+    overlay_exe[0] = 'M';
+    overlay_exe[1] = 'Z';
+    overlay_exe[2] = 0x60;
+    overlay_exe[4] = 1;
+    overlay_exe[6] = 1;
+    overlay_exe[8] = 2;
+    overlay_exe[0x18] = 0x1C;
+    overlay_exe[0x1C] = 1;
+    overlay_exe[0x20] = 0xB8;
+    overlay_exe[0x21] = 2;
+    process_files[3] = (ProcessFile) {"C:\\DOS\\OVERLAY.EXE", overlay_exe, sizeof(overlay_exe)};
     process_closes = 0;
     vmhost_fake_start(&vm, &fake, NULL, 0);
     (void) dos_load(&vm, &parent, &loaded);
@@ -439,10 +454,103 @@ static void test_end_break(void)
     host_expect_u32("4Dh: type 1", regs.eax & 0xFFFF, 0x0100);
 }
 
+/* 31h: the child stays resident, its block cut to DX, its handles open; its parent reads type 3. */
+static void test_exec_kept(void)
+{
+    GuestRegs regs;
+    uint16_t parent = start_parent(&regs);
+    uint16_t inherited = 0;
+    uint16_t error = 0;
+
+    (void) dos_open_path(&vm, &dos, "C:\\DOS\\DATA.TXT", DosOpenExisting, 0x00, 0, &inherited,
+                         &error);
+
+    uint8_t entry = byte_at(parent, 0x18U + inherited);
+
+    (void) call(&regs);
+
+    uint16_t child = dos.psp;
+    uint16_t env = word_at(child, 0x2C);
+
+    regs.eax = 0x3144;
+    regs.edx = 0x0010;
+    host_expect("31h goes on in the parent", call(&regs) == CpuGoOn);
+    host_expect_u32("the parent current", dos.psp, parent);
+    host_expect_u32("at its return", regs.eip, 0x150);
+    host_expect_u32("the child's block kept", word_at((uint16_t) (child - 1U), 1), child);
+    host_expect_u32("at DX paragraphs", word_at((uint16_t) (child - 1U), 3), 0x10);
+    host_expect_u32("its environment kept", word_at((uint16_t) (env - 1U), 1), child);
+    host_expect_u32("its handle still open", dos.files[entry].references, 2);
+    regs.eax = 0x4D00;
+    (void) call(&regs);
+    host_expect_u32("4Dh: resident, its code (D2 e3)", regs.eax & 0xFFFF, 0x0344);
+}
+
+/* 4B01h: loaded and current, and its caller goes on with the child's first registers. */
+static void test_exec_load_only(void)
+{
+    GuestRegs regs;
+    uint16_t parent = start_parent(&regs);
+
+    regs.eax = 0x4B01;
+    host_expect("4B01h goes on in its caller", call(&regs) == CpuGoOn);
+    host_expect("with the carry clear", (regs.eflags & CPU_FLAG_CARRY) == 0);
+    host_expect_u32("at its own return", regs.eip, 0x150);
+
+    uint16_t child = dos.psp;
+
+    host_expect("the child is current", child != parent);
+    host_expect_u32("its SP in the block, below the AX it starts with", word_at(parent, 0x30E),
+                    0xFFFC);
+    host_expect_u32("its SS", word_at(parent, 0x310), child);
+    host_expect_u32("its IP", word_at(parent, 0x312), 0x100);
+    host_expect_u32("its CS", word_at(parent, 0x314), child);
+    host_expect_u32("that AX on its stack (D2 e4)", word_at(child, 0xFFFC), 0x00FF);
+    host_expect_u32("its INT 22h the caller's return", word_at(child, 0x0A), 0x150);
+}
+
+/* 4B03h: the image at the block's segment, relocated by its factor; nothing else changes. */
+static void test_exec_overlay(void)
+{
+    GuestRegs regs;
+    uint16_t parent = start_parent(&regs);
+
+    (void) cpu_write(&vm, parent, 0x200, "C:\\DOS\\OVERLAY.EXE", 19);
+    (void) cpu_write16(&vm, parent, 0x300, 0x5000);
+    (void) cpu_write16(&vm, parent, 0x302, 0x1234);
+    regs.eax = 0x4B03;
+    host_expect("an overlay goes on at once", call(&regs) == CpuGoOn);
+    host_expect("with the carry clear", (regs.eflags & CPU_FLAG_CARRY) == 0);
+    host_expect_u32("AX 0 (D2 e5)", regs.eax & 0xFFFF, 0);
+    host_expect_u32("still the caller's PSP", dos.psp, parent);
+    host_expect_u32("the module at the segment", byte_at(0x5000, 0), 0xB8);
+    host_expect_u32("its word moved by the factor", word_at(0x5000, 1), 0x1234 + 2);
+}
+
+/* 50h: any program's PSP made the current one. */
+static void test_set_psp(void)
+{
+    GuestRegs regs;
+    uint16_t parent = start_parent(&regs);
+
+    regs.eax = 0x5000;
+    regs.ebx = 0x2345;
+    (void) call(&regs);
+    host_expect_u32("50h sets it", dos.psp, 0x2345);
+    regs.eax = 0x5000;
+    regs.ebx = parent;
+    (void) call(&regs);
+    host_expect_u32("and back", dos.psp, parent);
+}
+
 void test_vmhost_process(void)
 {
     test_exec_com();
     test_exec_nested();
     test_exec_refused();
     test_end_break();
+    test_exec_kept();
+    test_exec_load_only();
+    test_exec_overlay();
+    test_set_psp();
 }

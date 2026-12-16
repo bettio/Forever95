@@ -42,6 +42,8 @@
 #define ERROR_NOT_ENOUGH_MEMORY 8U
 #define ERROR_BAD_ENVIRONMENT 10U
 #define ERROR_BAD_FORMAT 11U
+/* What 31h keeps of a program at least: its PSP and a little more, as DOS does. */
+#define KEPT_LEAST 6U
 
 /* EXEC's parameter block: the environment, then the tail's and the two FCBs' far pointers. */
 #define BLOCK_SIZE 14U
@@ -49,6 +51,12 @@
 #define BLOCK_TAIL 2U
 #define BLOCK_FCB1 6U
 #define BLOCK_FCB2 10U
+/* 4B01h's answer in the same block: the child's first SS:SP and CS:IP. */
+#define BLOCK_STACK 0x0EU
+#define BLOCK_ENTRY 0x12U
+#define EXEC_RUN 0x00U
+#define EXEC_LOAD 0x01U
+#define EXEC_OVERLAY 0x03U
 
 /* DOS limits an environment to 32 KiB. */
 #define ENVIRONMENT_MAX 0x8000U
@@ -421,7 +429,29 @@ static bool push_frame(Vm *vm, const GuestRegs *regs)
     return true;
 }
 
-/* 4B00h: the child runs; its parent goes on when it ends. */
+/* 4B03h: the image alone at the block's segment, its relocations by the block's factor. */
+static uint16_t load_overlay(Vm *vm, const DosImage *image, const uint8_t *block)
+{
+    program_kind_t kind = kind_of(image);
+
+    if (kind == ProgramWindows) {
+        return ERROR_BAD_FORMAT;
+    }
+
+    dos_load_error_t loaded =
+        dos_image_overlay(vm, image, kind == ProgramMz, word_of(block, 0), word_of(block, 2));
+
+    return loaded == DosLoadOk       ? 0
+           : loaded == DosLoadTooBig ? ERROR_NOT_ENOUGH_MEMORY
+                                     : ERROR_BAD_FORMAT;
+}
+
+/*
+ * 4B00h: the child runs, and its parent goes on when it ends. 4B01h: the
+ * child is loaded and made the current program, and its caller goes on at
+ * once, the child's first SS:SP and CS:IP in the block and the AX it starts
+ * with on its stack (D2 e4), for a debugger to run it. 4B03h: an overlay.
+ */
 static cpu_next_t exec(Vm *vm, Dos *dos, DosMemory *memory, GuestRegs *regs)
 {
     char path[DOS_PATH_SIZE];
@@ -429,8 +459,9 @@ static cpu_next_t exec(Vm *vm, Dos *dos, DosMemory *memory, GuestRegs *regs)
     uint16_t error = DOS_ERROR_FILE_NOT_FOUND;
     GuestRegs child;
     uint16_t psp = 0;
+    uint8_t how = (uint8_t) (regs->eax & 0xFFU);
 
-    if ((regs->eax & 0xFFU) != 0x00U) {
+    if (how != EXEC_RUN && how != EXEC_LOAD && how != EXEC_OVERLAY) {
         return dos_fail(regs, ERROR_INVALID_FUNCTION);
     }
     if (!dos_path_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, path)) {
@@ -451,15 +482,32 @@ static cpu_next_t exec(Vm *vm, Dos *dos, DosMemory *memory, GuestRegs *regs)
     ProgramFile source = {dos, file};
     DosImage image = {read_file, &source, file_size(dos, file)};
 
-    error = load_child(vm, dos, memory, path, &image, block, regs, &child, &psp);
+    error = how == EXEC_OVERLAY
+                ? load_overlay(vm, &image, block)
+                : load_child(vm, dos, memory, path, &image, block, regs, &child, &psp);
     dos->os->file_close(dos->os_context, file);
     if (error != 0) {
         return dos_fail(regs, error);
+    }
+    if (how == EXEC_OVERLAY) {
+        dos_set_word(&regs->eax, 0);
+        return dos_succeed(regs);
     }
     (void) push_frame(vm, regs);
     dos->psp = psp;
     dos->dta_segment = psp;
     dos->dta_offset = DTA;
+    if (how == EXEC_LOAD) {
+        uint16_t at = (uint16_t) (regs->ebx & DOS_OFFSET_MASK);
+        uint16_t sp = (uint16_t) (child.esp - 2U);
+
+        (void) cpu_write16(vm, child.ss, sp, (uint16_t) child.eax);
+        (void) cpu_write16(vm, regs->es, (uint16_t) (at + BLOCK_STACK), sp);
+        (void) cpu_write16(vm, regs->es, (uint16_t) (at + BLOCK_STACK + 2U), child.ss);
+        (void) cpu_write16(vm, regs->es, (uint16_t) (at + BLOCK_ENTRY), (uint16_t) child.eip);
+        (void) cpu_write16(vm, regs->es, (uint16_t) (at + BLOCK_ENTRY + 2U), child.cs);
+        return dos_succeed(regs);
+    }
     *regs = child;
 
     return CpuGoOn;
@@ -471,8 +519,13 @@ void dos_process_start(DosProcesses *processes, uint16_t root)
     processes->returned = 0;
 }
 
-cpu_next_t dos_process_end(DosProcesses *processes, Vm *vm, Dos *dos, DosMemory *memory,
-                           GuestRegs *regs, uint8_t code, uint8_t how)
+/*
+ * The current program's end: what DOS gives back, unless it stays resident
+ * with @p kept paragraphs of its PSP's block (31h, INT 27h), and its
+ * parent's frame.
+ */
+static cpu_next_t finish(DosProcesses *processes, Vm *vm, Dos *dos, DosMemory *memory,
+                         GuestRegs *regs, uint8_t code, uint8_t how, uint16_t kept)
 {
     uint16_t psp = dos->psp;
     uint16_t words[FRAME_WORDS];
@@ -493,8 +546,15 @@ cpu_next_t dos_process_end(DosProcesses *processes, Vm *vm, Dos *dos, DosMemory 
         (void) cpu_write16(vm, 0, (VECTOR_TERMINATE + at) * 4U, offset);
         (void) cpu_write16(vm, 0, (VECTOR_TERMINATE + at) * 4U + 2U, segment);
     }
-    dos_files_close_all(vm, dos, psp);
-    dos_memory_release_owned(vm, memory, psp);
+    if (how == DOS_END_RESIDENT) {
+        uint16_t largest = 0;
+        uint16_t error = 0;
+
+        (void) dos_memory_resize(vm, psp, kept < KEPT_LEAST ? KEPT_LEAST : kept, &largest, &error);
+    } else {
+        dos_files_close_all(vm, dos, psp);
+        dos_memory_release_owned(vm, memory, psp);
+    }
     processes->returned = (uint16_t) (((uint16_t) how << 8) | code);
     dos->psp = parent;
     dos->dta_segment = parent;
@@ -524,6 +584,18 @@ cpu_next_t dos_process_end(DosProcesses *processes, Vm *vm, Dos *dos, DosMemory 
     return CpuGoOn;
 }
 
+cpu_next_t dos_process_end(DosProcesses *processes, Vm *vm, Dos *dos, DosMemory *memory,
+                           GuestRegs *regs, uint8_t code, uint8_t how)
+{
+    return finish(processes, vm, dos, memory, regs, code, how, 0);
+}
+
+cpu_next_t dos_process_keep(DosProcesses *processes, Vm *vm, Dos *dos, DosMemory *memory,
+                            GuestRegs *regs, uint8_t code, uint16_t paragraphs)
+{
+    return finish(processes, vm, dos, memory, regs, code, DOS_END_RESIDENT, paragraphs);
+}
+
 bool dos_process_call(DosProcesses *processes, Vm *vm, Dos *dos, DosMemory *memory, GuestRegs *regs,
                       cpu_next_t *next_out)
 {
@@ -542,6 +614,17 @@ bool dos_process_call(DosProcesses *processes, Vm *vm, Dos *dos, DosMemory *memo
     case 0x4C:
         *next_out = dos_process_end(processes, vm, dos, memory, regs, (uint8_t) (regs->eax & 0xFFU),
                                     DOS_END_NORMAL);
+        return true;
+    /* Its PSP's block kept at DX paragraphs, its handles open (D2 e3: 4Dh gave 0344h). */
+    case 0x31:
+        *next_out =
+            dos_process_keep(processes, vm, dos, memory, regs, (uint8_t) (regs->eax & 0xFFU),
+                             (uint16_t) (regs->edx & DOS_OFFSET_MASK));
+        return true;
+    /* Any program's PSP made the current one, as a resident program's or a debugger's is. */
+    case 0x50:
+        dos->psp = (uint16_t) (regs->ebx & DOS_OFFSET_MASK);
+        *next_out = CpuGoOn;
         return true;
     /* Read once: a second 4Dh finds 0000h (D2 e1). */
     case 0x4D:

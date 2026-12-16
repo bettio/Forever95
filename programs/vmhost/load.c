@@ -341,9 +341,12 @@ static dos_load_error_t copy_file(Vm *vm, const DosImage *image, uint32_t from, 
     return DosLoadOk;
 }
 
-/* Each relocation adds the load segment to a word that must lie in the module. */
+/*
+ * Each relocation adds @p factor to a word, which must lie in the module
+ * placed at @p load: the load segment itself, but for an overlay.
+ */
 static dos_load_error_t relocate(Vm *vm, const DosImage *image, const MzHeader *header,
-                                 uint16_t load)
+                                 uint16_t load, uint16_t factor)
 {
     uint32_t first = (uint32_t) load * PARAGRAPH;
 
@@ -367,7 +370,7 @@ static dos_load_error_t relocate(Vm *vm, const DosImage *image, const MzHeader *
                 return DosLoadBadHeader;
             }
             if (!cpu_read16(vm, segment, offset, &value) ||
-                !cpu_write16(vm, segment, offset, (uint16_t) (value + load))) {
+                !cpu_write16(vm, segment, offset, (uint16_t) (value + factor))) {
                 return DosLoadNoMemory;
             }
         }
@@ -457,7 +460,7 @@ dos_load_error_t dos_image_load(Vm *vm, const DosImage *image, bool mz, uint16_t
         }
         loaded = copy_file(vm, image, header.module, header.module_size, load);
         if (loaded == DosLoadOk) {
-            loaded = relocate(vm, image, &header, load);
+            loaded = relocate(vm, image, &header, load, load);
         }
         if (loaded != DosLoadOk) {
             return loaded;
@@ -477,6 +480,24 @@ dos_load_error_t dos_image_load(Vm *vm, const DosImage *image, bool mz, uint16_t
     regs->ebp = ENTRY_BP;
 
     return DosLoadOk;
+}
+
+dos_load_error_t dos_image_overlay(Vm *vm, const DosImage *image, bool mz, uint16_t segment,
+                                   uint16_t factor)
+{
+    MzHeader header;
+    dos_load_error_t loaded;
+
+    if (!mz) {
+        return image->size > COM_MAX ? DosLoadTooBig
+                                     : copy_file(vm, image, 0, image->size, segment);
+    }
+    if (!read_mz(image, &header)) {
+        return DosLoadBadHeader;
+    }
+    loaded = copy_file(vm, image, header.module, header.module_size, segment);
+
+    return loaded == DosLoadOk ? relocate(vm, image, &header, segment, factor) : loaded;
 }
 
 /* The standard handles: CON for input, output and errors, then AUX and PRN, the rest free. */

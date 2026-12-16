@@ -60,6 +60,13 @@ bool dos_process_call(DosProcesses *processes, Vm *vm, Dos *dos, DosMemory *memo
 cpu_next_t dos_process_end(DosProcesses *processes, Vm *vm, Dos *dos, DosMemory *memory,
                            GuestRegs *regs, uint8_t code, uint8_t how);
 
+/**
+ * @brief The current program ends with @p code and stays resident, its PSP's
+ *        block kept at @p paragraphs, its handles open (31h, INT 27h)
+ */
+cpu_next_t dos_process_keep(DosProcesses *processes, Vm *vm, Dos *dos, DosMemory *memory,
+                            GuestRegs *regs, uint8_t code, uint16_t paragraphs);
+
 #ifdef __cplusplus
 }
 #endif

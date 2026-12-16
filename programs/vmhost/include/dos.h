@@ -382,6 +382,13 @@ uint16_t dos_image_top(const DosNeeds *needs, bool mz, uint16_t psp, uint16_t li
 dos_load_error_t dos_image_load(Vm *vm, const DosImage *image, bool mz, uint16_t psp, uint16_t top,
                                 GuestRegs *regs);
 
+/**
+ * @brief Copy the program in @p image to @p segment as an overlay: no PSP, a
+ *        .COM's whole file and an MZ's module, its relocations by @p factor
+ */
+dos_load_error_t dos_image_overlay(Vm *vm, const DosImage *image, bool mz, uint16_t segment,
+                                   uint16_t factor);
+
 /** @brief Lay out a PSP at @p psp as Windows 95's DOS box laid one out (Q101DOSV) */
 bool dos_psp_lay(Vm *vm, uint16_t psp, const DosPsp *fields);
 
