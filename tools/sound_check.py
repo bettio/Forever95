@@ -1,0 +1,216 @@
+# Copyright 2026 Davide Bettio <davide@uninstall.it>
+#
+# SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+
+"""A test's tune, and whether a recording holds it (ADR-382).
+
+A tune is a text file: its rate, channels, format and amplitude, and its
+notes, each a number of frames and, for each channel, the step a 32-bit
+phase takes at each frame. Every number is an integer, so the component that
+plays it and this tool make the same samples: each is a triangle wave read
+from the top of its phase, which starts at 0 and runs on from note to note.
+
+  sound_check.py section TUNE OUT    the tune as the player's section holds it
+  sound_check.py check TUNE WAV      whether the recording holds the tune
+
+What a Sound Blaster 16 plays is always 16-bit (the driver widens 8-bit
+samples, ADR-384), so a recording is compared as signed 16-bit samples: an
+8-bit tune's sample s is (s - 128) << 8 there. QEMU records it exactly, but
+a mono recording holds each sample twice over (its mixer adds the left and
+right it keeps), so it records in stereo, a mono tune's sample in both.
+"""
+
+import struct
+import sys
+
+MAGIC = b"TUNE"
+SECTION_SIZE = 256
+NOTES_MAX = 19
+FORMATS = {"u8": 0, "s16": 1}
+# The rates sDDF's sound class names (sddf/sound/sound.h), which a player can ask a driver for.
+RATES = (5512, 8000, 11025, 16000, 22050, 32000, 44100, 48000, 64000, 88200, 96000, 176400,
+         192000, 384000)
+HEADER = struct.Struct("<4sIIIII")
+NOTE = struct.Struct("<III")
+# A recording holds every sample exactly as the card played it.
+TOLERANCE = 0
+RECORDED_CHANNELS = 2
+# Silence after the tune, in frames, which a half the card played again would break.
+QUIET_AFTER = 2048
+
+
+class TuneError(Exception):
+    """A tune file this tool cannot read, and why."""
+
+
+class Tune:
+    def __init__(self, rate, channels, sample_format, amplitude, notes):
+        self.rate = rate
+        self.channels = channels
+        self.format = sample_format
+        self.amplitude = amplitude
+        self.notes = notes
+
+    def frames(self):
+        return sum(frames for frames, _ in self.notes)
+
+
+def read_tune(path):
+    fields = {}
+    notes = []
+    with open(path, encoding="ascii") as stream:
+        for number, line in enumerate(stream, 1):
+            words = line.split("#", 1)[0].split()
+            if not words:
+                continue
+            name, values = words[0], words[1:]
+            where = f"{path}:{number}"
+            if name == "format" and len(values) == 1:
+                fields["format"] = values[0]
+                continue
+            numbers = []
+            for value in values:
+                try:
+                    numbers.append(int(value))
+                except ValueError:
+                    raise TuneError(f"{where}: {value!r} is not a number") from None
+            if name == "note" and numbers:
+                notes.append((numbers[0], numbers[1:]))
+            elif name in ("rate", "channels", "amplitude") and len(numbers) == 1:
+                fields[name] = numbers[0]
+            else:
+                raise TuneError(f"{where}: {line.strip()!r} is not a tune's line")
+    for name in ("rate", "channels", "format", "amplitude"):
+        if name not in fields:
+            raise TuneError(f"{path}: no {name}")
+    if fields["rate"] not in RATES:
+        raise TuneError(f"{path}: {fields['rate']} Hz is not a rate sDDF names")
+    if fields["format"] not in FORMATS:
+        raise TuneError(f"{path}: format {fields['format']} is not u8 or s16")
+    if fields["channels"] not in (1, 2):
+        raise TuneError(f"{path}: {fields['channels']} channels, not 1 or 2")
+    if not 0 < fields["amplitude"] <= 16384:
+        raise TuneError(f"{path}: amplitude {fields['amplitude']} is not 1 to 16384")
+    if not 0 < len(notes) <= NOTES_MAX:
+        raise TuneError(f"{path}: {len(notes)} notes, not 1 to {NOTES_MAX}")
+    for frames, steps in notes:
+        if frames <= 0 or len(steps) != fields["channels"]:
+            raise TuneError(f"{path}: a note needs frames and a step for each channel")
+    return Tune(fields["rate"], fields["channels"], fields["format"], fields["amplitude"], notes)
+
+
+def section(tune):
+    """The bytes the player's .sound_tune section holds."""
+    data = HEADER.pack(MAGIC, tune.rate, tune.channels, FORMATS[tune.format], tune.amplitude,
+                       len(tune.notes))
+    for frames, steps in tune.notes:
+        data += NOTE.pack(frames, steps[0], steps[-1])
+    return data.ljust(SECTION_SIZE, b"\0")
+
+
+def triangle(phase, amplitude):
+    top = phase >> 16
+    value = top - 16384 if top < 32768 else 49151 - top
+    return (value * amplitude) >> 14
+
+
+def played(tune):
+    """Each sample as the recording holds it: signed 16-bit, left and right interleaved."""
+    phases = [0] * tune.channels
+    samples = []
+    for frames, steps in tune.notes:
+        for _ in range(frames):
+            frame = []
+            for channel in range(tune.channels):
+                value = triangle(phases[channel], tune.amplitude)
+                if tune.format == "u8":
+                    value = ((128 + (value >> 8)) - 128) << 8
+                frame.append(value)
+                phases[channel] = (phases[channel] + steps[channel]) & 0xFFFFFFFF
+            samples += frame if tune.channels == RECORDED_CHANNELS else frame * RECORDED_CHANNELS
+    return samples
+
+
+def read_wav(path):
+    """A recording's format and its samples; the sizes QEMU left unwritten are not needed."""
+    with open(path, "rb") as stream:
+        data = stream.read()
+    if len(data) < 12 or data[:4] != b"RIFF" or data[8:12] != b"WAVE":
+        raise TuneError(f"{path} is not a WAV file")
+    at = 12
+    fmt = None
+    while at + 8 <= len(data):
+        tag, size = struct.unpack_from("<4sI", data, at)
+        if tag == b"fmt ":
+            fmt = struct.unpack_from("<HHIIHH", data, at + 8)
+        elif tag == b"data":
+            body = data[at + 8:]
+            body = body[:len(body) - len(body) % 2]
+            if fmt is None:
+                raise TuneError(f"{path} has its data before its format")
+            return fmt, list(struct.unpack(f"<{len(body) // 2}h", body))
+        at += 8 + size
+    raise TuneError(f"{path} has no data")
+
+
+def audiodev_options(tune):
+    """What QEMU's wav backend needs to record the tune with nothing resampled or added."""
+    return f"out.frequency={tune.rate},out.channels={RECORDED_CHANNELS},out.format=s16"
+
+
+def check(tune_path, wav_path):
+    """The failures, none when the recording holds the tune, and a line that says what it found."""
+    tune = read_tune(tune_path)
+    fmt, samples = read_wav(wav_path)
+    tag, channels, rate, _, _, bits = fmt
+    if (tag, channels, rate, bits) != (1, RECORDED_CHANNELS, tune.rate, 16):
+        return ([f"the recording is {channels} channels at {rate} Hz, {bits}-bit, not "
+                 f"{RECORDED_CHANNELS} at the tune's {tune.rate}"], None)
+    want = played(tune)
+    first = next((index for index, value in enumerate(samples) if value != 0), None)
+    if first is None:
+        return (["the recording is silent"], "SOUND: silent")
+    first -= first % RECORDED_CHANNELS
+    failures = []
+    for index, value in enumerate(want):
+        at = first + index
+        frame = index // RECORDED_CHANNELS
+        if at >= len(samples):
+            failures.append(f"the recording ends at frame {frame} of the tune's {tune.frames()}")
+            break
+        if abs(samples[at] - value) > TOLERANCE:
+            failures.append(f"frame {frame}, {('left', 'right')[index % 2]}: {samples[at]}, "
+                            f"not {value}")
+            break
+    after = samples[first + len(want):first + len(want) + QUIET_AFTER * RECORDED_CHANNELS]
+    if not failures and any(abs(value) > TOLERANCE for value in after):
+        failures.append("the recording goes on after the tune")
+    summary = (f"SOUND: {tune.frames()} frames, {('mono', 'stereo')[tune.channels - 1]} "
+               f"{tune.format} at {tune.rate} Hz, from frame {first // RECORDED_CHANNELS} of the "
+               f"recording: {'as played' if not failures else failures[0]}")
+    return failures, summary
+
+
+def main():
+    if len(sys.argv) != 4 or sys.argv[1] not in ("section", "check"):
+        print(__doc__, file=sys.stderr)
+        return 2
+    try:
+        tune = read_tune(sys.argv[2])
+        if sys.argv[1] == "section":
+            with open(sys.argv[3], "wb") as stream:
+                stream.write(section(tune))
+            return 0
+        failures, summary = check(sys.argv[2], sys.argv[3])
+    except (OSError, TuneError) as error:
+        print(f"sound_check: {error}", file=sys.stderr)
+        return 1
+    if summary:
+        print(summary)
+    for failure in failures:
+        print(f"sound_check: {failure}", file=sys.stderr)
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

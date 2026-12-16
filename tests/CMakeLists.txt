@@ -25891,6 +25891,16 @@ set_tests_properties(tools.start_list PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "start_list: PASS")
 
+# What a sound test played, held to the tune it played (ADR-382): the tune
+# files read and refused, the section a player reads, and recordings of my
+# own, the tune exact and wrong one way at a time.
+add_test(NAME tools.sound_check
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_sound_check.py"
+            "${CMAKE_SOURCE_DIR}/tools")
+set_tests_properties(tools.sound_check PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "sound_check: PASS")
+
 # A native component's image (ADR-176), held to the kernel loader's rules:
 # images of my own broken one way at a time, and the hello component as built.
 add_test(NAME tools.component_image
