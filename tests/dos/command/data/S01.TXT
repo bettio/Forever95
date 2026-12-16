@@ -1,0 +1,12 @@
+ver
+echo typed echo
+cd \D2\DATA
+prompt $n$g
+prompt $q$$$b$l$g$_second line$g
+prompt $v$g
+prompt X$hY$g
+prompt $e[0m$g
+prompt
+nosuchcommand
+dir /b C:\D2\DATA\DIRT
+exit

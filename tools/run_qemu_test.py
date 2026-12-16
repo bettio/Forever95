@@ -482,8 +482,9 @@ def check_stdout(output, expected_path, skips, prefix=STDOUT_PREFIX, source="pro
                  interleaved=()):
     """Hold the program's output lines to a file of them, in order.
 
-    Each line of the file is "=" and the whole line, or "^" and a prefix the
-    line has to start with. Program lines matching a skip pattern are left out
+    Each line of the file is "=" and the whole line, "^" and a prefix the line
+    has to start with, or "#" and the line's SHA-256, for one whose words are
+    not to be repeated. Program lines matching a skip pattern are left out
     before comparing, as the file already left them out, and what a mask's
     pattern matches becomes its text, as it did in the file. Unordered markers
     cannot see a line that repeats one already expected, or one that should
@@ -514,8 +515,12 @@ def check_stdout(output, expected_path, skips, prefix=STDOUT_PREFIX, source="pro
     for index, line in enumerate(wanted):
         if index >= len(actual):
             return [f"{source} output ended at line {index + 1}, before: {line[1:]}"]
-        matched = actual[index].startswith(line[1:]) if line.startswith("^") \
-            else actual[index] == line[1:]
+        if line.startswith("^"):
+            matched = actual[index].startswith(line[1:])
+        elif line.startswith("#"):
+            matched = hashlib.sha256(actual[index].encode()).hexdigest() == line[1:]
+        else:
+            matched = actual[index] == line[1:]
         if not matched:
             return [f"{source} output line {index + 1} is: {actual[index]}",
                     f"where {reference}: {line[1:]}"]

@@ -24678,6 +24678,31 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "APP: fault"
                     "USER_EXCEPTION:"
                     "PANIC:")
+            # COMMAND.COM's switches (S01 to S11): a session typed from a file,
+            # /K, /E, /?, /C alone, /Z, a redirection in /C's command, a
+            # program's code, a bad command, EXIT, a bad search directory.
+            forever95_add_qemu_test(
+                NAME k32.dos_command_switches
+                SUITE k32.dos_command
+                APP "${FOREVER95_APP_DOS_COMMAND_FIXTURE}"
+                INPUT "${CMAKE_CURRENT_SOURCE_DIR}/dos/command/SWITCHES.LST"
+                SYSTEM c_drive
+                LIBRARIES "${dos_command_disk}"
+                LABELS "component;win32;process;local"
+                TIMEOUT 240
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/COMMAND_SWITCHES.txt"
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\WINDOWS\\COMMAND.COM"
+                    "CHECK: dos_command_steps PASS"
+                    "CHECK: space_destroyed PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
         endif()
 
         # ADR-319, D2's W6: DOS programs Windows 95 knows by their files'

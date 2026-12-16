@@ -40,6 +40,8 @@ file D2\DATA\NOEOL.TXT @dos_command_data@/NOEOL.TXT time=1996-08-24T11:11
 file D2\DATA\FILE2.TXT @dos_command_data@/FILE2.TXT time=1996-08-24T11:11
 file D2\DATA\UNSORTED.TXT @dos_command_data@/UNSORTED.TXT time=1996-08-24T11:11
 file D2\DATA\KEYS24.TXT @dos_command_data@/KEYS24.TXT
+file D2\DATA\S01.TXT @dos_command_data@/S01.TXT
+file D2\DATA\S02.TXT @dos_command_data@/S02.TXT
 dir D2\DATA\DELME
 file D2\DATA\DELME\X1.TXT @dos_command_data@/DELME/X1.TXT
 file D2\DATA\DELME\X2.TXT @dos_command_data@/DELME/X2.TXT

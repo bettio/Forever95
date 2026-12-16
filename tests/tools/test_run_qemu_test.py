@@ -34,6 +34,7 @@ time ends the series.
   test_run_qemu_test.py TOOLS_DIR WORK_DIR
 """
 import argparse
+import hashlib
 import importlib.util
 import os
 import subprocess
@@ -136,6 +137,18 @@ def main():
     expect("a line never printed fails",
            harness.check_stdout(output, reference, [r"\|env\|"], masks=masks,
                                 until="P|tree|00|") != [])
+
+    printed = harness.STDOUT_PREFIX + "words of another's"
+    for name, line in (("said", "words of another's"), ("unsaid", "words of anothers")):
+        with open(os.path.join(work, name + ".txt"), "w", encoding="latin-1") as file:
+            file.write("#" + hashlib.sha256(line.encode()).hexdigest() + "\n")
+    expect("a line is held by its digest",
+           harness.check_stdout(printed, os.path.join(work, "said.txt"), []) == [])
+    expect("and another has another",
+           harness.check_stdout(printed, os.path.join(work, "unsaid.txt"), []) != [])
+    odd = b"\x9c".decode("utf-8", errors="replace")
+    expect("so has a byte that is no character",
+           harness.check_stdout(harness.STDOUT_PREFIX + odd, os.path.join(work, "said.txt"), []) != [])
 
     expect("no done marker: the verdict is not looked for",
            harness.evaluate(output, False, [], [], False, None) == [])
