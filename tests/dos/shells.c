@@ -6,10 +6,11 @@
 
 /*
  * SHELLS: the calls COMMAND.COM makes that Windows 95's box refused or let
- * through unanswered (D2's C1.11), each with registers it can tell apart:
- * INT 2Fh's back as they went, 5D08h and 5D09h refused with 1; VERIFY's
- * flag, 2Eh's and 54h's; and the HMA's room, 4A01h's and 4A02h's, which
- * this box has none of.
+ * through unanswered (D2's C1.11), each with registers it can tell apart: INT
+ * 2Fh's back as they went, 5D08h and 5D09h refused with 1; VERIFY's flag,
+ * 2Eh's and 54h's; the HMA's room, 4A01h's and 4A02h's, which this box has
+ * none of; and where 52h's list leads a command interpreter to keep its batch
+ * file's place: a block of DOS's own, below the first arena header.
  */
 #include "kit.h"
 
@@ -49,6 +50,36 @@ static void hma(WORD ax)
     dos_flush();
 }
 
+/*
+ * 52h's list followed as a command interpreter may follow it at its start: the
+ * far pointer at 12h, the word at 13h there, the word at 4 there, and the far
+ * pointer 20h further on, where it writes the batch file's time and place.
+ */
+static void batch_chain(void)
+{
+    DosRegs regs;
+    WORD segment;
+    WORD at;
+    WORD first;
+    unsigned long place;
+
+    dos_regs(&regs, 0x5200);
+    dos_int(0x21, &regs);
+    segment = regs.es;
+    first = dos_peekw(segment, (WORD) (regs.bx - 2));
+    at = dos_peekw(segment, (WORD) (regs.bx + 0x12));
+    segment = dos_peekw(regs.es, (WORD) (regs.bx + 0x14));
+    at = dos_peekw(segment, (WORD) (at + 0x13));
+    at = dos_peekw(segment, (WORD) (at + 4));
+    at = (WORD) (at + 0x20);
+    place = ((unsigned long) dos_peekw(segment, (WORD) (at + 2)) << 4) + dos_peekw(segment, at);
+    dos_line("batch_chain");
+    dos_hex("segment", dos_peekw(segment, (WORD) (at + 2)), 4);
+    dos_hex("offset", dos_peekw(segment, at), 4);
+    dos_dec("dos_own", place >= 0x500UL && place + 16UL <= ((unsigned long) first << 4));
+    dos_flush();
+}
+
 static WORD verify(void)
 {
     DosRegs regs;
@@ -71,6 +102,7 @@ int dos_main(void)
     }
     hma(0x4A01);
     hma(0x4A02);
+    batch_chain();
     through(0x21, 0x5D08);
     through(0x21, 0x5D09);
     dos_line("verify");

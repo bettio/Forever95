@@ -340,12 +340,43 @@ void dos_memory_release_owned(Vm *vm, const DosMemory *memory, uint16_t owner)
     }
 }
 
+/*
+ * What a command interpreter may follow from 52h's list at its start: three
+ * records in DOS's data, each naming the next, and from the last a block with
+ * room for the batch file it reads, the file's time and date and its place in
+ * it. Here the block is written to only (PROVISIONAL, B8: what Windows 95's
+ * records hold and what reads the block).
+ */
+#define LIST_BUFFERS 0x12U
+#define BUFFERS_AT 0x0100U
+#define BUFFERS_SECOND 0x13U
+#define SECOND_AT 0x0120U
+#define SECOND_THIRD 0x04U
+#define THIRD_AT 0x0130U
+#define THIRD_BATCH 0x20U
+#define BATCH_AT 0x0160U
+#define BATCH_SIZE 0x10U
+
+static bool lay_batch_chain(Vm *vm)
+{
+    static const uint8_t zeros[BATCH_SIZE] = {0};
+
+    return cpu_write16(vm, DOS_LIST_SEGMENT, DOS_LIST_OFFSET + LIST_BUFFERS, BUFFERS_AT) &&
+           cpu_write16(vm, DOS_LIST_SEGMENT, DOS_LIST_OFFSET + LIST_BUFFERS + 2U,
+                       DOS_LIST_SEGMENT) &&
+           cpu_write16(vm, DOS_LIST_SEGMENT, BUFFERS_AT + BUFFERS_SECOND, SECOND_AT) &&
+           cpu_write16(vm, DOS_LIST_SEGMENT, SECOND_AT + SECOND_THIRD, THIRD_AT) &&
+           cpu_write16(vm, DOS_LIST_SEGMENT, THIRD_AT + THIRD_BATCH, BATCH_AT) &&
+           cpu_write16(vm, DOS_LIST_SEGMENT, THIRD_AT + THIRD_BATCH + 2U, DOS_LIST_SEGMENT) &&
+           cpu_write(vm, DOS_LIST_SEGMENT, BATCH_AT, zeros, sizeof(zeros));
+}
+
 bool dos_memory_start(Vm *vm, DosMemory *memory, uint16_t first)
 {
     memory->first = first;
     memory->strategy = FIT_FIRST;
 
-    return cpu_write16(vm, DOS_LIST_SEGMENT, DOS_LIST_OFFSET - 2U, first);
+    return cpu_write16(vm, DOS_LIST_SEGMENT, DOS_LIST_OFFSET - 2U, first) && lay_batch_chain(vm);
 }
 
 bool dos_memory_call(Vm *vm, DosMemory *memory, uint16_t owner, GuestRegs *regs)
@@ -379,7 +410,7 @@ bool dos_memory_call(Vm *vm, DosMemory *memory, uint16_t owner, GuestRegs *regs)
         dos_set_word(&regs->eax, es);
         (void) dos_succeed(regs);
         return true;
-    /* The list of lists: only its first header is kept. */
+    /* The list of lists: its first header, and the chain to COMMAND.COM's batch block. */
     case 0x52:
         regs->es = DOS_LIST_SEGMENT;
         dos_set_word(&regs->ebx, DOS_LIST_OFFSET);
