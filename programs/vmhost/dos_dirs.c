@@ -462,6 +462,112 @@ static cpu_next_t current_directory(Vm *vm, Dos *dos, GuestRegs *regs, bool long
     return dos_succeed(regs);
 }
 
+/* The classic 60h's answer, its NUL included. */
+#define TRUENAME_SIZE 128U
+/* "X:\\", which no ".." goes past. */
+#define TRUENAME_ROOT 3U
+
+/*
+ * @p text's parts after @p length bytes of @p result: "." left out, ".."
+ * taking the last part away, every other part in capitals, cut to eight
+ * characters and to three after its first dot. The new length.
+ */
+static uint32_t add_parts(char *result, uint32_t length, const char *text)
+{
+    while (*text != '\0') {
+        char part[DOS_PATH_SIZE];
+        uint32_t size = 0;
+
+        while (*text == '\\' || *text == '/') {
+            text++;
+        }
+        while (*text != '\0' && *text != '\\' && *text != '/' && size + 1U < sizeof(part)) {
+            part[size++] = *text++;
+        }
+        part[size] = '\0';
+        if (size == 0 || (size == 1U && part[0] == '.')) {
+            continue;
+        }
+        if (size == 2U && part[0] == '.' && part[1] == '.') {
+            while (length > TRUENAME_ROOT && result[length - 1U] != '\\') {
+                length--;
+            }
+            if (length > TRUENAME_ROOT) {
+                length--;
+            }
+            continue;
+        }
+        if (length > TRUENAME_ROOT && length + 1U < TRUENAME_SIZE) {
+            result[length++] = '\\';
+        }
+
+        uint32_t base = 0;
+        uint32_t extension = 0;
+        bool dotted = false;
+
+        for (uint32_t i = 0; i < size && length + 1U < TRUENAME_SIZE; i++) {
+            char c = part[i];
+
+            if (c >= 'a' && c <= 'z') {
+                c = (char) (c - 'a' + 'A');
+            }
+            if (c == '.' && !dotted) {
+                dotted = true;
+                result[length++] = '.';
+            } else if (!dotted && base < 8U) {
+                result[length++] = c;
+                base++;
+            } else if (dotted && c != '.' && extension < 3U) {
+                result[length++] = c;
+                extension++;
+            }
+        }
+    }
+
+    return length;
+}
+
+/*
+ * 60h, the classic call: DS:SI's path as DOS names it, into ES:DI: its drive,
+ * the drive's current directory before a path that does not start at its
+ * root, then the path's parts as add_parts leaves them. Windows 95's TRUENAME
+ * so showed "Long Folder Name" as LONG FOL, not its short name (D2's C3.1);
+ * the parts are not looked up.
+ */
+static cpu_next_t true_name(Vm *vm, Dos *dos, GuestRegs *regs)
+{
+    char path[DOS_PATH_SIZE];
+    char current[DOS_PATH_SIZE];
+    char result[TRUENAME_SIZE];
+    uint32_t length = TRUENAME_ROOT;
+    uint16_t error = DOS_ERROR_INVALID_DRIVE;
+    const char *rest;
+    uint8_t drive;
+
+    if (!dos_path_at(vm, regs->ds, regs->esi & DOS_OFFSET_MASK, path)) {
+        return dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
+    }
+    drive = drive_of(dos, path);
+    rest = path[0] != '\0' && path[1] == ':' ? path + 2 : path;
+    result[0] = (char) ('A' + drive);
+    result[1] = ':';
+    result[2] = '\\';
+    if (*rest != '\\' && *rest != '/') {
+        if (!has(dos->os->dir_get) || !dos->os->dir_get(dos->os_context, (uint8_t) (drive + 1U),
+                                                        false, current, sizeof(current), &error)) {
+            return dos_fail(regs, error);
+        }
+        length = add_parts(result, length, current);
+    }
+    length = add_parts(result, length, rest);
+    result[length] = '\0';
+    if (!cpu_write(vm, regs->es, regs->edi & DOS_OFFSET_MASK, result, length + 1U)) {
+        return dos_fail(regs, DOS_ERROR_INVALID_ACCESS);
+    }
+
+    return dos_succeed(regs);
+}
+
 /* 39h, 3Ah and 3Bh on DS:DX's path. */
 static cpu_next_t on_directory(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t function)
 {
@@ -652,6 +758,9 @@ bool dos_dirs_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out)
         return true;
     case 0x47:
         *next_out = current_directory(vm, dos, regs, false);
+        return true;
+    case 0x60:
+        *next_out = true_name(vm, dos, regs);
         return true;
     case 0x4E:
         *next_out = find_first(vm, dos, regs);

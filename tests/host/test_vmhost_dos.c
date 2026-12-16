@@ -921,6 +921,46 @@ static void test_volume(void)
     host_expect("with the carry", carried(&regs));
 }
 
+/* 60h on the text at DS:200h: what ES:300h holds after it, or "" when it failed. */
+static void true_name_of(GuestRegs *regs, const char *path, char *name_out)
+{
+    cpu_write(&vm, regs->ds, 0x200, path, (uint32_t) strlen(path) + 1U);
+    cpu_write(&vm, regs->ds, 0x300, "", 1);
+    regs->es = regs->ds;
+    regs->esi = 0x200;
+    regs->edi = 0x300;
+    call(regs, 0x6000, 0, 0, 0);
+    cpu_read(&vm, regs->ds, 0x300, name_out, 63);
+    name_out[63] = '\0';
+}
+
+/* 60h, TRUENAME's call: names as Windows 95's TRUENAME showed them (D2's C3.1). */
+static void test_true_name(void)
+{
+    GuestRegs regs = start_files(0x6000, "A.TXT");
+    char name[64];
+
+    dos_start(&vm, &dos, &with_dirs, &drive, dos.psp);
+    strcpy(current_dir, "D2\\WORK");
+    true_name_of(&regs, "A.TXT", name);
+    host_expect_string("a name in the current directory", name, "C:\\D2\\WORK\\A.TXT");
+    host_expect("no carry", !carried(&regs));
+    true_name_of(&regs, "C:\\D2\\DATA\\..\\DATA\\FILE1.TXT", name);
+    host_expect_string(".. taken away", name, "C:\\D2\\DATA\\FILE1.TXT");
+    true_name_of(&regs, "C:\\D2\\DATA\\Long Folder Name", name);
+    host_expect_string("a long name cut to eight, in capitals", name, "C:\\D2\\DATA\\LONG FOL");
+    true_name_of(&regs, ".", name);
+    host_expect_string("TRUENAME alone: the current directory", name, "C:\\D2\\WORK");
+    true_name_of(&regs, "..\\..\\..", name);
+    host_expect_string("no .. past the root", name, "C:\\");
+    true_name_of(&regs, "c:/x/verylongname.textfile", name);
+    host_expect_string("eight, then three after the dot", name, "C:\\X\\VERYLONG.TEX");
+    true_name_of(&regs, "B:X", name);
+    host_expect_string("a drive with no current directory", name, "");
+    host_expect("with the carry", carried(&regs));
+    strcpy(current_dir, "D16");
+}
+
 /*
  * 11h and 12h: names an FCB's name matches, into the DTA as an FCB and its
  * directory entry; with an extended FCB's label attribute alone, the label
@@ -1050,6 +1090,7 @@ void test_vmhost_dos(void)
     test_verify();
     test_volume();
     test_fcb_find();
+    test_true_name();
     test_writes();
     test_version();
     test_vectors();
