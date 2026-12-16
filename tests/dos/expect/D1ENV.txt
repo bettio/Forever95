@@ -5,7 +5,7 @@
 =D1ENV:psp_fcbs|fcb1=002020202020202020202020|fcb2=002020202020202020202020
 =D1ENV:tail|words=a b c|end=0D
 =D1ENV:env|arena_type=4D|arena_owner_is_psp=1|right_below_psp=1
-=D1ENV:envtail|count=0001|path_upper=1|cmdline_has_tail=1
+=D1ENV:envtail|count=0001|path_upper=1|cmdline_has_tail=-1
 =D1ENV:30_cf0|ax=0A07|bx=FF00|cx=0000|dx=9ABC|cf=0
 =D1ENV:30_cf1|ax=0A07|bx=FF00|cx=0000|dx=9ABC|cf=1
 =D1ENV:3001_cf0|ax=0A07|bx=0000|cx=0000|dx=9ABC|cf=0

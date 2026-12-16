@@ -1162,12 +1162,18 @@ static BOOL is_cmdline(const char *string)
 }
 
 /*
- * The program's environment: its starter's, then CMDLINE= with the whole
- * command line, as Windows 95 gave D1ENV (PROVISIONAL, one sample). One the
- * starter already had gives way. Past DOS's limit it is the starter's as it
- * is, which the load then refuses if it is too large itself.
+ * The program's environment: its starter's, and for a program in its
+ * starter's console, or given its handles, CMDLINE= with the whole command
+ * line, as Windows 95 gave D1ENV, which D1RUN started in its console
+ * (PROVISIONAL, one sample; given handles, D2APP read redirect.mod's own
+ * line there, D2's FR). A program in a window made for it gets none: D2APP,
+ * started into windows of its own by its name, by APPS.INF's line and by
+ * PIFs, read the seven alone, its parent the virtual machine's first (D2,
+ * W10). One the starter already had gives way either way (PROVISIONAL).
+ * Past DOS's limit it is the starter's as it is, which the load then refuses
+ * if it is too large itself.
  */
-static const char *program_environment(void)
+static const char *program_environment(BOOL with_line)
 {
     static const char name[] = "CMDLINE=";
     const char *given = GetEnvironmentStrings();
@@ -1187,6 +1193,11 @@ static const char *program_environment(void)
         for (DWORD i = 0; i < length; i++) {
             environment[at++] = string[i];
         }
+    }
+
+    if (!with_line) {
+        environment[at] = '\0';
+        return environment;
     }
 
     DWORD length = length_of(line);
@@ -1300,7 +1311,7 @@ void mainCRTStartup(void)
     given.image_size = program.size;
     given.mz = mz;
     given.tail = tail;
-    given.environment = program_environment();
+    given.environment = program_environment(!primary);
     given.path = short_path;
     if (!v86_start(&vm)) {
         ExitProcess(EXIT_NO_MEGABYTE);

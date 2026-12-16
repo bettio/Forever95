@@ -22129,8 +22129,11 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "USER_EXCEPTION:")
 
         # D1ENV and D1ENTC, held to how Windows 95's DOS box started them in
-        # D1: the registers EXEC leaves, the PSP, the tail, the environment
-        # ending in CMDLINE=, the program's name in its arena, the versions.
+        # D1: the registers EXEC leaves, the PSP, the tail, the environment,
+        # the program's name in its arena, the versions. D1RUN started them in
+        # its console, where the environment ended with CMDLINE=; booted, they
+        # have consoles of their own, and none, as D2's starts into windows of
+        # their own (D2, W10).
         # The registers' 32-bit halves, which Windows 95 left as the program
         # before it had them, are not shown: these are 0.
         foreach(program env entc)
@@ -24387,6 +24390,41 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             EXPECT
                 "CHECK: volume_offered PASS"
                 "LOADED: C:\\BAT\\ARGS.BAT"
+                "CHECK: dos_command_steps PASS"
+                "CHECK: space_destroyed PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+        # D2's W10: a DOS program Windows starts into a window of its own
+        # reads Windows 95's seven alone, with no CMDLINE=. D2REPORT, as
+        # C:\D2\BIN\D2APP.EXE, writes what D2's D2APP wrote of its start, and
+        # its file is held to D2's lines for the same start (AP2), the
+        # segments of its PSP, its parent and its blocks included.
+        forever95_build_dos_fixture(NAME D2REPORT SOURCES d2report.c OUT_VARIABLE dos_d2report_program)
+        file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_d2app.txt"
+            CONTENT "dir D2\ndir D2\\BIN\nfile D2\\BIN\\D2APP.EXE ${dos_d2report_program}\ndir D2\\OUT\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+            @ONLY)
+        forever95_build_disk(
+            NAME dos_d2app
+            MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_d2app.txt"
+            FILES "${dos_d2report_program}" "${FOREVER95_DOSHOST_PROGRAM}"
+            OUT_VARIABLE FOREVER95_DISK_DOS_D2APP)
+        forever95_add_qemu_test(
+            NAME k32.dos_own_start
+            SUITE k32.dos_command
+            APP "${FOREVER95_APP_DOS_COMMAND_FIXTURE}"
+            INPUT "${CMAKE_CURRENT_SOURCE_DIR}/dos/lists/OWNSTART.LST"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_D2APP}"
+            LABELS "component;win32;process"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/OWNSTART.txt"
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "LOADED: C:\\D2\\BIN\\D2APP.EXE"
                 "CHECK: dos_command_steps PASS"
                 "CHECK: space_destroyed PASS"
                 "CHECK: volumes_released PASS"
