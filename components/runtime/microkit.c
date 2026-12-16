@@ -114,10 +114,19 @@ void microkit_notify(microkit_channel ch)
     runtime_notify(ch);
 }
 
-/* No channel can be an interrupt's yet: those come with device access. */
+/*
+ * The interrupt's line is let through again (ADR-380); its first
+ * acknowledgement the kernel makes itself, when the component first waits,
+ * as libmicrokit acknowledges every interrupt once init() has returned.
+ */
 void microkit_irq_ack(microkit_channel ch)
 {
-    not_given("microkit_irq_ack", ch);
+    if (!given(microkit_irqs, ch)) {
+        not_given("microkit_irq_ack", ch);
+        return;
+    }
+
+    runtime_irq_ack(ch);
 }
 
 microkit_msginfo microkit_ppcall(microkit_channel ch, microkit_msginfo msginfo)
@@ -146,9 +155,18 @@ void microkit_deferred_notify(microkit_channel ch)
     microkit_signal_cap = BASE_OUTPUT_NOTIFICATION_CAP + ch;
 }
 
+/*
+ * Done at once: an interrupt that fires before the entry point returns waits
+ * as a notification for the next wait, which is all a deferred one changes.
+ */
 void microkit_deferred_irq_ack(microkit_channel ch)
 {
-    not_given("microkit_deferred_irq_ack", ch);
+    if (!given(microkit_irqs, ch)) {
+        not_given("microkit_deferred_irq_ack", ch);
+        return;
+    }
+
+    runtime_irq_ack(ch);
 }
 
 static void handle_notifications(uint64_t channels)

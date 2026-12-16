@@ -8,11 +8,12 @@ The description is Microkit's .system XML, of which the kernel supports a
 subset; everything else in it is refused by name. What comes out is START.LST,
 the boot module the kernel starts the components by: each component's name,
 image, stack and start order, the channels between them, the memory regions
-and where each component maps them, and the patches the kernel writes into
-each once its image is loaded, as Microkit's tool writes them into its
-images: its name, the channels it may notify on and call on, the ids and
-addresses its setvars name, and the configuration sections the build fills
-from files, sDDF's way. The ELF files themselves are never changed.
+and where each component maps them, the ports and interrupts each is given,
+and the patches the kernel writes into each once its image is loaded, as
+Microkit's tool writes them into its images: its name, the channels it may
+notify on and call on, the ids and addresses its setvars name, and the
+configuration sections the build fills from files, sDDF's way. The ELF files
+themselves are never changed.
 
 Components start in descending priority, ties in the file's order: the order
 Microkit's priorities give init() on seL4.
@@ -35,7 +36,7 @@ import component_image  # noqa: E402
 import elf32  # noqa: E402
 
 MAGIC = b"F95S"
-VERSION = 2
+VERSION = 3
 NAME_SIZE = 64
 COMPONENTS_MAX = 16
 PRIORITY_MAX = 254
@@ -52,15 +53,23 @@ REGION_MAX = 0x1000000
 REGIONS_MAX = 32
 MAPS_MAX = 64
 IOPORTS_MAX = 16
-# The ports a component may be given (ADR-193): the two ATA channels'.
-ALLOWED_PORTS = ((0x1F0, 8), (0x3F6, 1), (0x170, 8), (0x376, 1))
+# The ports a component may be given: the two ATA channels' (ADR-193), the Sound Blaster 16's
+# (ADR-380).
+ALLOWED_PORTS = ((0x1F0, 8), (0x3F6, 1), (0x170, 8), (0x376, 1), (0x220, 16))
+IRQS_MAX = 16
+# The 8259 lines a component may be given (ADR-380): the Sound Blaster 16's.
+ALLOWED_IRQS = (5,)
+# Microkit's x86 vectors, which the 8259 fixes here: accepted, and not used.
+VECTOR_MAX = 107
+IRQ_EDGE = 1
 
-HEADER = struct.Struct("<4sIIIIIIII")
+HEADER = struct.Struct("<4sIIIIIIIII")
 COMPONENT = struct.Struct(f"<{NAME_SIZE}s{NAME_SIZE}sIIII")
 CHANNEL = struct.Struct("<BBBBB3x")
 REGION = struct.Struct("<I")
 MAP = struct.Struct("<BBHI")
 IOPORT = struct.Struct("<BBHH2x")
+IRQ = struct.Struct("<BBBB")
 PATCH = struct.Struct("<III")
 
 # A channel's flags: which end may notify the other, and which may call it.
@@ -78,6 +87,7 @@ ALLOWED_ATTRIBUTES = {
     "memory_region": {"name", "size", "page_size"},
     "map": {"mr", "vaddr", "perms", "cached", "setvar_vaddr", "setvar_size"},
     "ioport": {"id", "addr", "size", "setvar_id", "setvar_addr"},
+    "irq": {"id", "pin", "vector", "ioapic", "trigger", "polarity", "setvar_id"},
 }
 
 
@@ -129,6 +139,8 @@ class Component:
         self.maps = []
         self.ioports = []
         self.ioport_ids = 0
+        self.irqs = []
+        self.irq_ids = 0
 
 
 class Region:
@@ -207,6 +219,40 @@ def read_ioport(element, component):
             component.setvars.append((element.get(setvar), value))
 
 
+def read_irq(element, component):
+    """Microkit's x86 IOAPIC interrupt, its pin read as the 8259's line (ADR-380).
+
+    The id is a channel's, so no channel of the component may use it too.
+    """
+    check_attributes(element)
+    irq_id = number(element.get("id", ""), f"{component.name}'s irq id")
+    if not 0 <= irq_id < CHANNEL_IDS:
+        raise DescriptionError(f"{component.name}'s irq id {irq_id} is not between 0 and "
+                               f"{CHANNEL_IDS - 1}")
+    if component.irq_ids & (1 << irq_id):
+        raise DescriptionError(f"{component.name} has two irqs with id {irq_id}")
+    line = number(element.get("pin", ""), f"{component.name}'s irq pin")
+    if line not in ALLOWED_IRQS:
+        raise DescriptionError(f"{component.name} asks for interrupt {line}, which no component "
+                               "may be given")
+    if element.get("trigger", "level") != "edge":
+        raise DescriptionError(f"{component.name}'s irq {irq_id} is not edge triggered: only "
+                               "edge-triggered lines are supported")
+    if number(element.get("ioapic", "0"), f"{component.name}'s irq ioapic") != 0:
+        raise DescriptionError(f"{component.name}'s irq {irq_id} names an IOAPIC other than 0")
+    if element.get("polarity", "high") != "high":
+        raise DescriptionError(f"{component.name}'s irq {irq_id} is active low: only active-high "
+                               "lines are supported")
+    vector = element.get("vector")
+    if vector is not None and not 0 <= number(vector, f"{component.name}'s irq vector") <= VECTOR_MAX:
+        raise DescriptionError(f"{component.name}'s irq vector {vector} is not between 0 and "
+                               f"{VECTOR_MAX}")
+    component.irq_ids |= 1 << irq_id
+    component.irqs.append((irq_id, line))
+    if element.get("setvar_id") is not None:
+        component.setvars.append((element.get("setvar_id"), irq_id))
+
+
 class End:
     def __init__(self, component, channel_id, notify, calls, setvar):
         self.component = component
@@ -231,6 +277,8 @@ def read_end(element, components):
                                f"{CHANNEL_IDS - 1}")
     if channel_id in component.channel_ids:
         raise DescriptionError(f"{name} has two channels with id {channel_id}")
+    if component.irq_ids & (1 << channel_id):
+        raise DescriptionError(f"{name}'s channel id {channel_id} is its irq's")
     calls = boolean(element.get("pp", "false"), f"{name}'s pp")
     notify = boolean(element.get("notify", "true"), f"{name}'s notify")
     component.channel_ids.add(channel_id)
@@ -285,12 +333,16 @@ def read_component(index, element, regions):
     images = []
     maps = []
     ioports = []
+    irqs = []
     for child in element:
         if child.tag == "map":
             maps.append(child)
             continue
         if child.tag == "ioport":
             ioports.append(child)
+            continue
+        if child.tag == "irq":
+            irqs.append(child)
             continue
         if child.tag != "program_image":
             raise DescriptionError(f"element {child.tag} in {name} is not supported")
@@ -308,6 +360,8 @@ def read_component(index, element, regions):
         read_map(element_map, component, regions)
     for element_ioport in ioports:
         read_ioport(element_ioport, component)
+    for element_irq in irqs:
+        read_irq(element_irq, component)
     ordered = sorted(component.maps, key=lambda mapping: mapping.vaddr)
     for before, after in zip(ordered, ordered[1:]):
         if before.vaddr + before.region.size > after.vaddr:
@@ -356,6 +410,14 @@ def read_system(text):
             if other_base < base + size and base < other_base + other_size:
                 raise DescriptionError(f"{other.name} and {component.name} are both given "
                                        f"port 0x{max(base, other_base):X}")
+    lines = [(component, line) for component in components for _, line in component.irqs]
+    if len(lines) > IRQS_MAX:
+        raise DescriptionError(f"more than {IRQS_MAX} irqs")
+    for position, (component, line) in enumerate(lines):
+        for other, other_line in lines[:position]:
+            if other_line == line:
+                raise DescriptionError(f"{other.name} and {component.name} are both given "
+                                       f"interrupt {line}")
 
     if not components:
         raise DescriptionError("no protection domains")
@@ -440,6 +502,12 @@ def add_patches(component, image, sections):
             raise DescriptionError(f"{component.name} is given ioports, and its image has no "
                                    "microkit_ioports")
         component.patches.append(patch)
+    if component.irq_ids:
+        patch = symbol_patch(image, "microkit_irqs", component.irq_ids.to_bytes(8, "little"))
+        if patch is None:
+            raise DescriptionError(f"{component.name} is given irqs, and its image has no "
+                                   "microkit_irqs")
+        component.patches.append(patch)
     for name, value in component.setvars:
         component.patches.append(setvar_patch(image, name, value))
     for name, data in sections:
@@ -488,10 +556,13 @@ def encode(components, channels, regions):
     ports = [IOPORT.pack(position, ioport_id, base, size)
              for position, component in enumerate(components)
              for ioport_id, base, size in component.ioports]
+    interrupts = [IRQ.pack(position, irq_id, line, IRQ_EDGE)
+                  for position, component in enumerate(components)
+                  for irq_id, line in component.irqs]
     header = HEADER.pack(MAGIC, VERSION, len(entries), len(links), len(areas), len(maps),
-                         len(ports), len(patches), len(data))
+                         len(ports), len(interrupts), len(patches), len(data))
     return (header + b"".join(entries) + b"".join(links) + b"".join(areas) + b"".join(maps) +
-            b"".join(ports) + b"".join(patches) + bytes(data))
+            b"".join(ports) + b"".join(interrupts) + b"".join(patches) + bytes(data))
 
 
 def make(system_text, image_paths, sections=()):
@@ -530,6 +601,8 @@ def make(system_text, image_paths, sections=()):
                           f"{'rw' if mapping.writable else 'r'}")
         for ioport_id, base, size in component.ioports:
             report.append(f"   ioport {ioport_id} 0x{base:X} {size} ports")
+        for irq_id, line in component.irqs:
+            report.append(f"   irq {irq_id} line {line} edge")
     for first, second in channels:
         report.append(f"channel {first.component.name}:{first.channel_id}"
                       f"{' notifies' if first.notify else ''}{' calls' if first.calls else ''} - "

@@ -8,12 +8,13 @@
 
 #include "libk.h"
 
-#define HEADER_SIZE 36U
+#define HEADER_SIZE 40U
 #define COMPONENT_SIZE (2U * COMPONENT_NAME_SIZE + 16U)
 #define CHANNEL_SIZE 8U
 #define REGION_SIZE 4U
 #define MAP_SIZE 8U
 #define IOPORT_SIZE 8U
+#define IRQ_SIZE 4U
 #define PATCH_SIZE 12U
 #define PAGE_SIZE 0x1000U
 
@@ -24,8 +25,9 @@
 #define HEADER_REGIONS 16U
 #define HEADER_MAPS 20U
 #define HEADER_IOPORTS 24U
-#define HEADER_PATCHES 28U
-#define HEADER_DATA 32U
+#define HEADER_IRQS 28U
+#define HEADER_PATCHES 32U
+#define HEADER_DATA 36U
 
 #define COMPONENT_IMAGE COMPONENT_NAME_SIZE
 #define COMPONENT_PRIORITY (2U * COMPONENT_NAME_SIZE)
@@ -49,6 +51,11 @@
 #define IOPORT_ID 1U
 #define IOPORT_BASE 2U
 #define IOPORT_SIZE_AT 4U
+
+#define IRQ_COMPONENT 0U
+#define IRQ_ID 1U
+#define IRQ_LINE 2U
+#define IRQ_FLAGS 3U
 
 #define PATCH_ADDRESS 0U
 #define PATCH_DATA_OFFSET 4U
@@ -246,12 +253,15 @@ static start_list_error_t check_patch(const StartList *list, uint32_t index)
     return StartListOk;
 }
 
-/* The ports a component may be given: those of the two ATA channels (ADR-193). */
+/*
+ * The ports a component may be given: those of the two ATA channels (ADR-193)
+ * and the Sound Blaster 16's at its usual 220h (ADR-380).
+ */
 static const struct
 {
     uint16_t base;
     uint16_t size;
-} allowed_ports[] = {{0x1F0U, 8U}, {0x3F6U, 1U}, {0x170U, 8U}, {0x376U, 1U}};
+} allowed_ports[] = {{0x1F0U, 8U}, {0x3F6U, 1U}, {0x170U, 8U}, {0x376U, 1U}, {0x220U, 16U}};
 
 bool start_list_ports_allowed(uint32_t base, uint32_t size)
 {
@@ -289,6 +299,54 @@ static start_list_error_t check_ioport(const StartList *list, uint32_t index)
     return StartListOk;
 }
 
+/* The lines a component may be given: the Sound Blaster 16's 5 (ADR-380). */
+static const uint8_t allowed_irqs[] = {5U};
+
+bool start_list_irq_allowed(uint32_t line)
+{
+    for (uint32_t i = 0; i < sizeof(allowed_irqs) / sizeof(allowed_irqs[0]); i++) {
+        if (line == allowed_irqs[i]) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/*
+ * An allowed line, edge-triggered, given once in the list, on a channel id
+ * its component uses for nothing else: an interrupt is a channel to Microkit,
+ * so its id joins the ids the component's channels use.
+ */
+static start_list_error_t check_irq(const StartList *list, uint32_t index, uint64_t *ids_seen)
+{
+    StartListIrq grant;
+
+    start_list_irq(list, index, &grant);
+    if (grant.component >= list->components || grant.id >= COMPONENT_CHANNELS ||
+        grant.line >= START_LIST_IRQ_LINES || !start_list_irq_allowed(grant.line) ||
+        grant.flags != START_LIST_IRQ_EDGE) {
+        return StartListBadIrq;
+    }
+
+    uint64_t bit = (uint64_t) 1 << grant.id;
+
+    if ((ids_seen[grant.component] & bit) != 0) {
+        return StartListBadIrq;
+    }
+    for (uint32_t other = 0; other < index; other++) {
+        StartListIrq earlier;
+
+        start_list_irq(list, other, &earlier);
+        if (earlier.line == grant.line) {
+            return StartListBadIrq;
+        }
+    }
+    ids_seen[grant.component] |= bit;
+
+    return StartListOk;
+}
+
 start_list_error_t start_list_read(const uint8_t *bytes, size_t size, StartList *out)
 {
     StartList list;
@@ -309,12 +367,14 @@ start_list_error_t start_list_read(const uint8_t *bytes, size_t size, StartList 
     list.regions = read_u32(bytes, HEADER_REGIONS);
     list.maps = read_u32(bytes, HEADER_MAPS);
     list.ioports = read_u32(bytes, HEADER_IOPORTS);
+    list.irqs = read_u32(bytes, HEADER_IRQS);
     list.patches = read_u32(bytes, HEADER_PATCHES);
     list.data_size = read_u32(bytes, HEADER_DATA);
     if (list.components == 0 || list.components > START_LIST_COMPONENTS_MAX ||
         list.channels > START_LIST_CHANNELS_MAX || list.regions > START_LIST_REGIONS_MAX ||
         list.maps > START_LIST_MAPS_MAX || list.ioports > START_LIST_IOPORTS_MAX ||
-        list.patches > START_LIST_PATCHES_MAX || list.data_size > size) {
+        list.irqs > START_LIST_IRQS_MAX || list.patches > START_LIST_PATCHES_MAX ||
+        list.data_size > size) {
         return StartListBadCounts;
     }
 
@@ -323,7 +383,8 @@ start_list_error_t start_list_read(const uint8_t *bytes, size_t size, StartList 
     list.regions_at = list.channels_at + (size_t) list.channels * CHANNEL_SIZE;
     list.maps_at = list.regions_at + (size_t) list.regions * REGION_SIZE;
     list.ioports_at = list.maps_at + (size_t) list.maps * MAP_SIZE;
-    list.patches_at = list.ioports_at + (size_t) list.ioports * IOPORT_SIZE;
+    list.irqs_at = list.ioports_at + (size_t) list.ioports * IOPORT_SIZE;
+    list.patches_at = list.irqs_at + (size_t) list.irqs * IRQ_SIZE;
     list.data_at = list.patches_at + (size_t) list.patches * PATCH_SIZE;
     if (list.data_at > size || list.data_size != size - list.data_at) {
         return StartListTruncated;
@@ -363,6 +424,13 @@ start_list_error_t start_list_read(const uint8_t *bytes, size_t size, StartList 
     }
     for (uint32_t i = 0; i < list.ioports; i++) {
         start_list_error_t error = check_ioport(&list, i);
+
+        if (error != StartListOk) {
+            return error;
+        }
+    }
+    for (uint32_t i = 0; i < list.irqs; i++) {
+        start_list_error_t error = check_irq(&list, i, ids_seen);
 
         if (error != StartListOk) {
             return error;
@@ -429,6 +497,16 @@ void start_list_ioport(const StartList *list, uint32_t index, StartListIoport *o
     out->id = entry[IOPORT_ID];
     out->base = read_u16(entry, IOPORT_BASE);
     out->size = read_u16(entry, IOPORT_SIZE_AT);
+}
+
+void start_list_irq(const StartList *list, uint32_t index, StartListIrq *out)
+{
+    const uint8_t *entry = list->bytes + list->irqs_at + index * IRQ_SIZE;
+
+    out->component = entry[IRQ_COMPONENT];
+    out->id = entry[IRQ_ID];
+    out->line = entry[IRQ_LINE];
+    out->flags = entry[IRQ_FLAGS];
 }
 
 void start_list_patch(const StartList *list, uint32_t index, StartListPatch *out)
@@ -505,6 +583,8 @@ const char *start_list_error_text(start_list_error_t error)
         return "a bad map";
     case StartListBadIoport:
         return "ports it may not be given";
+    case StartListBadIrq:
+        return "an interrupt it may not be given";
     case StartListBadPatch:
         return "a bad patch";
     }

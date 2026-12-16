@@ -68,6 +68,13 @@
  */
 #define COMPONENT_CALL_OFFER_DRIVE 0xE005U
 
+/*
+ * Acknowledge an interrupt (ADR-380): its line, masked since it fired, is let
+ * through again. In: ECX the interrupt's channel, one the start list gave the
+ * component.
+ */
+#define COMPONENT_CALL_IRQ_ACK 0xE006U
+
 #define COMPONENT_EVENT_NOTIFIED 1U
 #define COMPONENT_EVENT_PROTECTED 2U
 

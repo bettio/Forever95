@@ -11,12 +11,13 @@
 #include "start_list.h"
 
 #define LIST_SIZE 1024U
-#define HEADER_SIZE 36U
+#define HEADER_SIZE 40U
 #define ENTRY_SIZE (2U * COMPONENT_NAME_SIZE + 16U)
 #define CHANNEL_SIZE 8U
 #define REGION_SIZE 4U
 #define MAP_SIZE 8U
 #define IOPORT_SIZE 8U
+#define IRQ_SIZE 4U
 #define PATCH_SIZE 12U
 
 static uint8_t bytes[LIST_SIZE];
@@ -63,6 +64,14 @@ typedef struct
     uint16_t size;
 } TestIoport;
 
+typedef struct
+{
+    uint8_t component;
+    uint8_t id;
+    uint8_t line;
+    uint8_t flags;
+} TestIrq;
+
 /* The channels, regions and maps the next build writes, which the tests set before building. */
 static const TestChannel *build_channels;
 static uint32_t build_channel_count;
@@ -72,6 +81,8 @@ static const TestMap *build_maps;
 static uint32_t build_map_count;
 static const TestIoport *build_ioports;
 static uint32_t build_ioport_count;
+static const TestIrq *build_irqs;
+static uint32_t build_irq_count;
 
 static void put_u32(size_t offset, uint32_t value)
 {
@@ -90,8 +101,9 @@ static size_t build(const TestComponent *components, uint32_t count, const TestP
     put_u32(16, build_region_count);
     put_u32(20, build_map_count);
     put_u32(24, build_ioport_count);
-    put_u32(28, patch_count);
-    put_u32(32, data_size);
+    put_u32(28, build_irq_count);
+    put_u32(32, patch_count);
+    put_u32(36, data_size);
     for (uint32_t i = 0; i < count; i++) {
         size_t entry = HEADER_SIZE + i * ENTRY_SIZE;
 
@@ -135,7 +147,16 @@ static size_t build(const TestComponent *components, uint32_t count, const TestP
         memcpy(entry + 2, &build_ioports[i].base, sizeof(build_ioports[i].base));
         memcpy(entry + 4, &build_ioports[i].size, sizeof(build_ioports[i].size));
     }
-    size_t patches_at = ioports_at + build_ioport_count * IOPORT_SIZE;
+    size_t irqs_at = ioports_at + build_ioport_count * IOPORT_SIZE;
+    for (uint32_t i = 0; i < build_irq_count; i++) {
+        uint8_t *entry = bytes + irqs_at + i * IRQ_SIZE;
+
+        entry[0] = build_irqs[i].component;
+        entry[1] = build_irqs[i].id;
+        entry[2] = build_irqs[i].line;
+        entry[3] = build_irqs[i].flags;
+    }
+    size_t patches_at = irqs_at + build_irq_count * IRQ_SIZE;
     for (uint32_t i = 0; i < patch_count; i++) {
         put_u32(patches_at + i * PATCH_SIZE, patches[i].address);
         put_u32(patches_at + i * PATCH_SIZE + 4, patches[i].data_offset);
@@ -218,6 +239,11 @@ static void test_start_list_refuses_structure(void)
     host_expect_u32("the version before ports", start_list_read(bytes, size, &list),
                     StartListBadVersion);
 
+    size = build(components, 2, patches, 2, 6);
+    put_u32(4, 2);
+    host_expect_u32("the version before interrupts", start_list_read(bytes, size, &list),
+                    StartListBadVersion);
+
     size = build(components, 0, patches, 0, 0);
     host_expect_u32("no components", start_list_read(bytes, size, &list), StartListBadCounts);
 
@@ -226,8 +252,16 @@ static void test_start_list_refuses_structure(void)
     host_expect_u32("too many components", start_list_read(bytes, size, &list), StartListBadCounts);
 
     size = build(components, 2, patches, 2, 6);
-    put_u32(24, START_LIST_PATCHES_MAX + 1);
+    put_u32(32, START_LIST_PATCHES_MAX + 1);
     host_expect_u32("too many patches", start_list_read(bytes, size, &list), StartListBadCounts);
+
+    size = build(components, 2, patches, 2, 6);
+    put_u32(24, START_LIST_IOPORTS_MAX + 1);
+    host_expect_u32("too many ports", start_list_read(bytes, size, &list), StartListBadCounts);
+
+    size = build(components, 2, patches, 2, 6);
+    put_u32(28, START_LIST_IRQS_MAX + 1);
+    host_expect_u32("too many interrupts", start_list_read(bytes, size, &list), StartListBadCounts);
 
     size = build(components, 2, patches, 2, 6);
     put_u32(16, START_LIST_REGIONS_MAX + 1);
@@ -547,8 +581,82 @@ static void test_start_list_reads_ioports(void)
     host_expect("the ATA channels' and no others",
                 start_list_ports_allowed(0x1F0, 8) && start_list_ports_allowed(0x376, 1) &&
                     !start_list_ports_allowed(0x376, 2) && !start_list_ports_allowed(0x60, 1));
+    host_expect("and the Sound Blaster 16's",
+                start_list_ports_allowed(0x220, 16) && start_list_ports_allowed(0x22F, 1) &&
+                    !start_list_ports_allowed(0x220, 17) && !start_list_ports_allowed(0x21F, 2));
     build_ioports = NULL;
     build_ioport_count = 0;
+}
+
+static start_list_error_t read_irqs(const TestIrq *irqs, uint32_t count)
+{
+    TestComponent components[2] = {server, client};
+    TestPatch patches[2] = {name_patch, other_patch};
+    StartList list;
+
+    build_irqs = irqs;
+    build_irq_count = count;
+
+    size_t size = build(components, 2, patches, 2, 6);
+    start_list_error_t error = start_list_read(bytes, size, &list);
+
+    build_irqs = NULL;
+    build_irq_count = 0;
+
+    return error;
+}
+
+static void test_start_list_reads_irqs(void)
+{
+    static const TestIrq card = {0, 10, 5, START_LIST_IRQ_EDGE};
+    TestComponent components[2] = {server, client};
+    TestPatch patches[2] = {name_patch, other_patch};
+    StartList list;
+    StartListIrq grant;
+
+    build_irqs = &card;
+    build_irq_count = 1;
+
+    size_t size = build(components, 2, patches, 2, 6);
+
+    host_expect_u32("an interrupt given", start_list_read(bytes, size, &list), StartListOk);
+    host_expect_u32("one grant", list.irqs, 1);
+    start_list_irq(&list, 0, &grant);
+    host_expect("its component, channel, line and trigger", grant.component == 0 &&
+                                                                grant.id == 10 && grant.line == 5 &&
+                                                                grant.flags == START_LIST_IRQ_EDGE);
+    build_irqs = NULL;
+    build_irq_count = 0;
+
+    static const TestIrq refused[] = {
+        {0, 10, 1, START_LIST_IRQ_EDGE},  /* the keyboard's line */
+        {0, 10, 16, START_LIST_IRQ_EDGE}, /* no such line */
+        {0, 10, 5, 0},                    /* level-triggered */
+        {0, 10, 5, 3},                    /* flags it does not know */
+        {2, 10, 5, START_LIST_IRQ_EDGE},  /* no such component */
+        {0, 62, 5, START_LIST_IRQ_EDGE},  /* an id past 61 */
+    };
+
+    for (uint32_t i = 0; i < sizeof(refused) / sizeof(refused[0]); i++) {
+        host_expect_u32("an interrupt refused", read_irqs(&refused[i], 1), StartListBadIrq);
+    }
+
+    static const TestIrq twice[2] = {{0, 10, 5, START_LIST_IRQ_EDGE},
+                                     {1, 11, 5, START_LIST_IRQ_EDGE}};
+
+    host_expect_u32("a line given twice", read_irqs(twice, 2), StartListBadIrq);
+
+    static const TestChannel channel = {0, 10, 1, 0, START_LIST_FIRST_NOTIFIES};
+
+    build_channels = &channel;
+    build_channel_count = 1;
+    host_expect_u32("an id a channel of its uses", read_irqs(&card, 1), StartListBadIrq);
+    build_channels = NULL;
+    build_channel_count = 0;
+
+    host_expect("the Sound Blaster 16's line and no other",
+                start_list_irq_allowed(5) && !start_list_irq_allowed(0) &&
+                    !start_list_irq_allowed(7) && !start_list_irq_allowed(14));
 }
 
 static void test_start_list_names_errors(void)
@@ -618,6 +726,7 @@ void test_start_list(void)
 {
     test_start_list_opens_a_list();
     test_start_list_reads_ioports();
+    test_start_list_reads_irqs();
     test_start_list_refuses_structure();
     test_start_list_reads_channels();
     test_start_list_callers();

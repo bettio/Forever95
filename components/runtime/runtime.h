@@ -19,6 +19,7 @@ typedef struct
 
 RuntimeEvent runtime_wait(uint32_t signal, uint32_t reply_due, uint32_t reply);
 void runtime_notify(uint32_t channel);
+void runtime_irq_ack(uint32_t channel);
 uint32_t runtime_ppcall(uint32_t channel, uint32_t msginfo);
 void runtime_debug(const char *text, uint32_t length);
 

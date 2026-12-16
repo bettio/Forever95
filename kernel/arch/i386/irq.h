@@ -46,6 +46,13 @@ typedef enum
 irq_result_t irq_register(uint32_t line, irq_handler_t handler, void *context);
 
 /**
+ * @brief Take a line's top half away, the line masked first
+ *
+ * It can be named again; how many interrupts it served is kept.
+ */
+void irq_unregister(uint32_t line);
+
+/**
  * @brief Let one line through, and the slave's cascade with it
  */
 void irq_unmask(uint32_t line);

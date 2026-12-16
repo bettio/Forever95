@@ -46,7 +46,7 @@ set(FOREVER95_COMPONENT_MODREAD "${modread}" PARENT_SCOPE)
 
 foreach(component IN ITEMS ping pong late raw_notify server client kick raw_call writer reader
                           vandal queue_server queue_client doomed stuck toyfs restart_server
-                          restart_client ports noports)
+                          restart_client ports noports irqtest irqkick raw_ack)
     forever95_build_component(
         NAME ${component}.elf
         DIRECTORY tests
@@ -313,6 +313,11 @@ forever95_build_system(
     NAME ioport
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/ioport.system"
     COMPONENTS "${ports}" "${noports}")
+# Interrupts for components (ADR-380): the Sound Blaster 16's, raised when asked.
+forever95_build_system(
+    NAME irq
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/irq.system"
+    COMPONENTS "${irqtest}" "${irqkick}" "${raw_ack}")
 forever95_build_system(
     NAME stuck
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/stuck.system"

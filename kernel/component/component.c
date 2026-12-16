@@ -5,6 +5,7 @@
  */
 
 #include "component.h"
+#include "component_irq.h"
 
 #include "tss.h"
 
@@ -417,6 +418,11 @@ component_start_error_t component_start(PhysAllocator *allocator, const BootObje
             ThreadOk) {
         goto cleanup;
     }
+    /* Last, as nothing after it can fail: the lines stay masked until it first waits. */
+    if (!component_irqs_grant(component, setup)) {
+        error = ComponentStartIrqTaken;
+        goto cleanup;
+    }
 
     component->process = process;
     component->catalog = catalog;
@@ -526,6 +532,7 @@ void component_process_ended(Win32Process *process)
     component->serving = NULL;
     component->ended = true;
     component->pending = 0;
+    component_irqs_release(component);
 
     /* The drives it served fail what it had not answered (ADR-178). */
     volume_server_ended(component);

@@ -8,6 +8,7 @@
 
 #include <stddef.h>
 
+#include "component_irq.h"
 #include "cpu.h"
 #include "deadlines.h"
 #include "fpu.h"
@@ -277,9 +278,10 @@ static void serve_deadlines(void);
 
 /*
  * What was left for a point where no change is half made: the waits whose
- * deadline a tick found come, and the readers of the kernel log, which the
+ * deadline a tick found come, the readers of the kernel log, which the
  * serial line never wakes itself, since it also writes from inside the
- * scheduler (ADR-174, ADR-351).
+ * scheduler (ADR-174, ADR-351), and the components' interrupts that fired
+ * (ADR-380).
  */
 void scheduler_serve_pending(void)
 {
@@ -287,6 +289,7 @@ void scheduler_serve_pending(void)
 
     serve_deadlines();
     init_services_wake_readers();
+    component_irqs_serve();
 
     cpu_interrupts_restore(flags);
 }

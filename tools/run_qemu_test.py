@@ -83,6 +83,9 @@ def build_command(args):
     if args.qmp_socket:
         command += ["-qmp", f"unix:{args.qmp_socket},server=on,wait=off"]
 
+    if getattr(args, "sound", None):
+        command += ["-audiodev", "none,id=sound", "-device", f"{args.sound},audiodev=sound"]
+
     # The IDE disks (ADR-194, ADR-195): the primary channel's master and its
     # slave, each a copy made for the run, so a run starts from the disk the
     # build made and keeps what it wrote. An ISO boots first whichever is
@@ -608,6 +611,9 @@ def main():
     parser.add_argument("--slave-drive", metavar="RAW",
                         help="an IDE disk the guest's primary slave serves (ADR-195): a raw "
                              "image, copied beside the log first, as <log>.slave.img")
+    parser.add_argument("--sound", choices=("sb16",),
+                        help="a sound card in the machine (ADR-380), its output played to "
+                             "nothing")
     parser.add_argument("--boots", type=int, default=1,
                         help="boot the guest this many times on the same --drive, one after "
                              "the other (ADR-194); each boot has to finish well")

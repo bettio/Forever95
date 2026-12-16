@@ -25648,6 +25648,41 @@ forever95_add_qemu_test(
         "read a port it was not given"
         "APP: fault")
 
+# Interrupts for components (ADR-380): irqtest, given the Sound Blaster 16's
+# ports and its line, takes each interrupt it has the card raise once, as a
+# notification, and the one raised while it has not acknowledged the last
+# only once it does; an acknowledgement on a channel that is no interrupt's
+# is said by Microkit's call and refused by the kernel. The line is given
+# back with them.
+forever95_add_qemu_test(
+    NAME component.irq
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM irq
+    SOUND sb16
+    LABELS "component" "sound"
+    EXPECT
+        "COMPONENT_OUT: irqtest: Sound Blaster DSP 4.05"
+        "COMPONENT_OUT: irqtest: interrupt 1"
+        "COMPONENT_OUT: irqtest: interrupt 2"
+        "COMPONENT_OUT: irqtest: interrupt 3"
+        "COMPONENT_OUT: irqtest: interrupt 4"
+        "COMPONENT_OUT: irqtest: kicked after 4 interrupts"
+        "COMPONENT_OUT: irqtest: interrupt 5"
+        "COMPONENT: irqtest ready"
+        "COMPONENT: irqkick ready"
+        "COMPONENT_OUT: raw_ack: microkit_irq_ack: channel 0 was not given"
+        "COMPONENT: raw_ack refused to acknowledge channel 00000000"
+        "COMPONENT: raw_ack failed ended before it was ready"
+        "CHECK: component_irq PASS"
+        "CHECK: component_irq_released PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "interrupt 6"
+        "no Sound Blaster"
+        "the kernel let the acknowledgement through"
+        "APP: fault")
+
 # The IDE disk (ADR-194): the ATA component serves a client its size, the
 # MBR's signature, sectors written and read back and a sync, and refuses
 # what the RAM disk refuses; with no drive, each request says there is none.

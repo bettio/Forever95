@@ -263,6 +263,7 @@ add_library(forever95_core OBJECT
     kernel/component/component_boot.c
     kernel/component/component_calls.c
     kernel/component/component_elf.c
+    kernel/component/component_irq.c
     kernel/component/start_list.c
     kernel/io/char_device.c
     kernel/io/kernel_log.c

@@ -1,0 +1,63 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _COMPONENT_IRQ_H_
+#define _COMPONENT_IRQ_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "component.h"
+
+/*
+ * The interrupts start lists give components (ADR-380), as Microkit delivers
+ * them: a line that fires is masked until its component acknowledges it, and
+ * reaches the component as a notification on the channel it was given as.
+ */
+
+/**
+ * @brief Give a component the lines its start list grants it, each still masked
+ *
+ * @return false when one of them already has a top half: then none is given
+ */
+bool component_irqs_grant(Component *component, const ComponentSetup *setup);
+
+/**
+ * @brief Let a component's lines through for the first time
+ *
+ * Done when it first waits, as libmicrokit acknowledges every interrupt once
+ * init() has returned.
+ */
+void component_irqs_open(const Component *component);
+
+/**
+ * @brief Let the line of one of a component's interrupts through again
+ *
+ * @return false when the channel is none of its interrupts
+ */
+bool component_irq_ack(const Component *component, uint32_t channel);
+
+/**
+ * @brief Take back the lines of a component that has ended: masked, their top halves gone
+ */
+void component_irqs_release(const Component *component);
+
+/**
+ * @brief Deliver every line that fired since the last call, as a notification on its channel
+ *
+ * Where the kernel serves what it left for later: a top half wakes no one.
+ */
+void component_irqs_serve(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _COMPONENT_IRQ_H_ */

@@ -120,7 +120,8 @@ typedef enum
     ComponentStartBadPatch,
     ComponentStartBadMap,
     ComponentStartNoRoom,
-    ComponentStartNoMemory
+    ComponentStartNoMemory,
+    ComponentStartIrqTaken
 } component_start_error_t;
 
 /*

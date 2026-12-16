@@ -8,9 +8,11 @@
 
 #include "component.h"
 #include "component_boot.h"
+#include "irq.h"
 #include "libk.h"
 #include "phys.h"
 #include "physmap.h"
+#include "pic.h"
 #include "process.h"
 #include "qemu_test.h"
 #include "ring.h"
@@ -26,6 +28,7 @@
 #define COMPONENT_QUEUE_SUITE "component.queue"
 #define COMPONENT_STUCK_SUITE "component.stuck"
 #define COMPONENT_IOPORT_SUITE "component.ioport"
+#define COMPONENT_IRQ_SUITE "component.irq"
 #define COMPONENT_ATA_SUITE "component.ata"
 #define COMPONENT_ATA_NONE_SUITE "component.ata_none"
 #define COMPONENT_ATA_SLAVE_SUITE "component.ata_slave"
@@ -366,6 +369,43 @@ static void run_ioport(const SuiteContext *context)
     end_components(context, before);
 }
 
+/* The Sound Blaster 16's line, which irq.system gives irqtest. */
+#define COMPONENT_IRQ_LINE 5U
+
+static void spare_top_half(uint32_t line, void *context, const TrapFrame *frame)
+{
+    (void) line;
+    (void) context;
+    (void) frame;
+}
+
+/*
+ * Irq (components/tests/irq.system): irqtest takes the five interrupts it
+ * has the card raise, the fifth only once the kick has it acknowledge the
+ * fourth, and is ready, as irqkick is after it; raw_ack ends before it is
+ * ready (ADR-380). Once they have gone, the line is masked again and free
+ * for another top half.
+ */
+static void run_irq(const SuiteContext *context)
+{
+    ComponentMemory before = memory_now(context->allocator);
+    ComponentBootReport report;
+    component_boot_result_t result =
+        component_boot_start(context->catalog, context->allocator, &report);
+
+    qemu_test_check("component_irq", result == ComponentBootStopped && report.ready_len == 2);
+
+    end_components(context, before);
+
+    bool masked = (pic_open_lines() & (1U << COMPONENT_IRQ_LINE)) == 0;
+    bool free = irq_register(COMPONENT_IRQ_LINE, spare_top_half, NULL) == IrqOk;
+
+    if (free) {
+        irq_unregister(COMPONENT_IRQ_LINE);
+    }
+    qemu_test_check("component_irq_released", masked && free);
+}
+
 /*
  * Ata_blocks (components/tests/ata_blocks.system): the ATA component and a
  * client of its block calls, all ready, with an IDE disk or without one
@@ -421,6 +461,8 @@ bool component_suites_run(const char *name, const SuiteContext *context)
         run_queue(context);
     } else if (strcmp(name, COMPONENT_STUCK_SUITE) == 0) {
         run_stuck(context);
+    } else if (strcmp(name, COMPONENT_IRQ_SUITE) == 0) {
+        run_irq(context);
     } else if (strcmp(name, COMPONENT_IOPORT_SUITE) == 0) {
         run_ioport(context);
     } else if (strcmp(name, COMPONENT_ATA_SUITE) == 0 ||

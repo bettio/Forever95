@@ -42,6 +42,13 @@ void runtime_notify(uint32_t channel)
     __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(channel) : : "edx", "memory");
 }
 
+void runtime_irq_ack(uint32_t channel)
+{
+    uint32_t id = COMPONENT_CALL_IRQ_ACK;
+
+    __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(channel) : : "edx", "memory");
+}
+
 uint32_t runtime_ppcall(uint32_t channel, uint32_t msginfo)
 {
     uint32_t id = COMPONENT_CALL_PPCALL;

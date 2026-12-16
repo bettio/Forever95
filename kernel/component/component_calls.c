@@ -12,6 +12,7 @@
  */
 
 #include "component.h"
+#include "component_irq.h"
 
 #include "libk.h"
 #include "panic.h"
@@ -316,6 +317,9 @@ static void serve_wait(Component *component, TrapFrame *frame)
         reply(component, frame->edx);
     }
 
+    if (!component->ready) {
+        component_irqs_open(component);
+    }
     component->ready = true;
     for (;;) {
         if (component->pending != 0) {
@@ -375,6 +379,13 @@ void component_calls_serve(TrapFrame *frame)
 
     case COMPONENT_CALL_OFFER_DRIVE:
         serve_offer_drive(component, frame);
+        return;
+
+    case COMPONENT_CALL_IRQ_ACK:
+        if (!component_irq_ack(component, frame->ecx)) {
+            refuse(component, "to acknowledge channel ", frame->ecx);
+        }
+        frame->eax = 0;
         return;
 
     default:

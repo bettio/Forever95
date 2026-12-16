@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ Interrupts for components (ADR-380): irqtest is given the Sound Blaster 16's
+ ports and its line 5 as interrupt 10, in Microkit's x86 form, whose vector
+ the 8259 makes no use of; irqkick, started after it, notifies it once.
+ raw_ack, given no interrupt, acknowledges a channel that is none, and ends.
+-->
+<system>
+    <protection_domain name="irqtest" priority="30">
+        <program_image path="irqtest.elf" />
+        <ioport id="0" addr="0x220" size="16" setvar_id="card_id" setvar_addr="card_base" />
+        <irq id="10" pin="5" vector="37" trigger="edge" setvar_id="irq" />
+    </protection_domain>
+    <protection_domain name="irqkick" priority="20">
+        <program_image path="irqkick.elf" />
+    </protection_domain>
+    <protection_domain name="raw_ack" priority="10">
+        <program_image path="raw_ack.elf" />
+    </protection_domain>
+    <channel>
+        <end pd="irqtest" id="0" />
+        <end pd="irqkick" id="0" />
+    </channel>
+</system>

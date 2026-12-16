@@ -46,13 +46,13 @@ def channel(*ends):
     return "<channel>" + "".join(f"<end {end} />" for end in ends) + "</channel>"
 
 
-HEADER = struct.Struct("<4sIIIIIIII")
+HEADER = struct.Struct("<4sIIIIIIIII")
 ENTRY = struct.Struct("<64s64sIIII")
 
 
-def read_list(data, with_maps=False, with_ioports=False):
+def read_list(data, with_maps=False, with_ioports=False, with_irqs=False):
     """The list's parts: header fields, components, channels, patches with their bytes."""
-    (magic, version, count, channels, regions, maps, ioports, patches,
+    (magic, version, count, channels, regions, maps, ioports, irqs, patches,
      data_size) = HEADER.unpack_from(data)
     components = []
     for index in range(count):
@@ -69,7 +69,9 @@ def read_list(data, with_maps=False, with_ioports=False):
     placed = [struct.unpack_from("<BBHI", data, maps_at + index * 8) for index in range(maps)]
     ioports_at = maps_at + maps * 8
     given = [struct.unpack_from("<BBHH", data, ioports_at + index * 8) for index in range(ioports)]
-    patches_at = ioports_at + ioports * 8
+    irqs_at = ioports_at + ioports * 8
+    lines = [struct.unpack_from("<BBBB", data, irqs_at + index * 4) for index in range(irqs)]
+    patches_at = irqs_at + irqs * 4
     data_at = patches_at + patches * 12
     written = []
     for index in range(patches):
@@ -77,6 +79,8 @@ def read_list(data, with_maps=False, with_ioports=False):
         written.append((address, data[data_at + offset:data_at + offset + length]))
     if with_ioports:
         return given, written
+    if with_irqs:
+        return lines, written
     if with_maps:
         return areas, placed, written
     return (magic, version, data_size == len(data) - data_at), components, links, written
@@ -110,7 +114,7 @@ def main():
         channel('pd="gamma" id="0" setvar_id="microkit_pps"', 'pd="alpha" id="4"'),
     ), [hello])
     header, components, links, written = read_list(data)
-    if header != (b"F95S", 2, True):
+    if header != (b"F95S", 3, True):
         failures.append(f"the header reads {header}")
     expected = [("beta", "hello.elf", 50, 0x4000, 0, 3), ("alpha", "hello.elf", 10, 0x2000, 3, 3),
                 ("gamma", "hello.elf", 10, 0x2000, 6, 4)]
@@ -333,6 +337,58 @@ def main():
     refused("an ioport's unknown attribute",
             system(ported("a", 1, '<ioport id="0" addr="0x1F0" size="1" cached="true" />')),
             "attribute cached of ioport is not supported")
+    sound = '<ioport id="0" addr="0x220" size="16" />'
+    data, report = start_list.make(system(ported("card", 1, sound)), [hello])
+    given, _ = read_list(data, with_ioports=True)
+    if given != [(0, 0, 0x220, 16)]:
+        failures.append(f"the Sound Blaster's ports read {given}")
+
+    # Interrupts (ADR-380): Microkit's x86 irq element, its pin the 8259's line.
+    data, report = start_list.make(system(
+        ported("card", 20, '<irq id="10" pin="5" vector="37" trigger="edge" '
+                           'setvar_id="microkit_ioports" />'),
+        domain("other", priority="10"),
+    ), [hello])
+    lines, written = read_list(data, with_irqs=True)
+    if lines != [(0, 10, 5, 1)]:
+        failures.append(f"the irqs read {lines}")
+    if written.count((irqs_at, (1 << 10).to_bytes(8, "little"))) != 1:
+        failures.append("the interrupt's channel was not written once into microkit_irqs")
+    if sum(1 for address, _ in written if address == irqs_at) != 1:
+        failures.append("a component given no interrupt had microkit_irqs written")
+    if (ioports_at, (10).to_bytes(8, "little")) not in written:
+        failures.append("an irq's setvar_id was not written")
+    if "irq 10 line 5 edge" not in report:
+        failures.append("the report does not say the interrupt")
+
+    def irq(**attributes):
+        attributes = {"id": "10", "pin": "5", "trigger": "edge", **attributes}
+        return ("<irq" + "".join(f' {key}="{value}"' for key, value in attributes.items()
+                                if value is not None) + " />")
+
+    refused("the keyboard's interrupt", system(ported("a", 1, irq(pin="1"))),
+            "asks for interrupt 1, which no component may be given")
+    refused("no pin", system(ported("a", 1, irq(pin=None))), "irq pin is not a number")
+    refused("a level-triggered line, Microkit's default", system(ported("a", 1, irq(trigger=None))),
+            "is not edge triggered")
+    refused("a level-triggered line", system(ported("a", 1, irq(trigger="level"))),
+            "is not edge triggered")
+    refused("another IOAPIC", system(ported("a", 1, irq(ioapic="1"))),
+            "names an IOAPIC other than 0")
+    refused("an active-low line", system(ported("a", 1, irq(polarity="low"))),
+            "is active low")
+    refused("a vector past 107", system(ported("a", 1, irq(vector="108"))),
+            "is not between 0 and 107")
+    refused("an irq id twice", system(ported("a", 1, irq(), irq())), "two irqs with id 10")
+    refused("an irq id past 61", system(ported("a", 1, irq(id="62"))), "is not between 0 and 61")
+    refused("an irq id a channel uses", system(
+        ported("a", 2, irq(id="0")), domain("b", priority="1"),
+        channel('pd="a" id="0"', 'pd="b" id="0"')),
+            "channel id 0 is its irq's")
+    refused("a line given twice", system(ported("a", 2, irq()), ported("b", 1, irq(id="3"))),
+            "are both given interrupt 5")
+    refused("the ARM form", system(ported("a", 1, '<irq id="10" irq="5" trigger="edge" />')),
+            "attribute irq of irq is not supported")
     refused("seventeen domains", system(*[domain(f"d{index}") for index in range(17)]),
             "more than 16")
 

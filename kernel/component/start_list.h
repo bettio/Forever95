@@ -20,18 +20,18 @@ extern "C" {
 /*
  * The boot image's start list (ADR-177): the components to start, in the
  * order to start them, the channels between them, the memory regions they
- * share and where each maps them, and the patches written into each once its
- * image is loaded. tools/start_list.py makes it from a Microkit system
- * description. Pure: it checks the module's structure and hands out its
- * entries.
+ * share and where each maps them, the ports and interrupts each is given, and
+ * the patches written into each once its image is loaded. tools/start_list.py
+ * makes it from a Microkit system description. Pure: it checks the module's
+ * structure and hands out its entries.
  *
  * The layout, little-endian: a header ("F95S", version, components, channels,
- * regions, maps, patches, data bytes), then each of those in that order, and
- * the patches' data.
+ * regions, maps, ports, interrupts, patches, data bytes), then each of those
+ * in that order, and the patches' data.
  */
 
 #define START_LIST_MODULE_NAME "START.LST"
-#define START_LIST_VERSION 2U
+#define START_LIST_VERSION 3U
 #define START_LIST_COMPONENTS_MAX 16U
 #define START_LIST_PRIORITY_MAX 254U
 #define START_LIST_STACK_MIN 0x1000U
@@ -48,11 +48,22 @@ extern "C" {
 
 /*
  * The ports a component may be given (ADR-193): those of the two ATA
- * channels, the first 0x400 being all the TSS's map covers. T3b widens it.
+ * channels, and since ADR-380 the Sound Blaster 16's; the first 0x400 are all
+ * the TSS's map covers. T3b widens it with each device it brings.
  */
 #define START_LIST_IOPORTS_MAX 16U
 #define START_LIST_IO_PORTS 0x400U
 #define START_LIST_IO_MAP_BYTES (START_LIST_IO_PORTS / 8U)
+
+/*
+ * The interrupts a component may be given (ADR-380): lines of the 8259s, each
+ * to one component, a channel of its own; the lines no kernel driver uses
+ * and a device T3b brings needs (the Sound Blaster 16's 5). Only an
+ * edge-triggered line, as an ISA device raises it.
+ */
+#define START_LIST_IRQS_MAX 16U
+#define START_LIST_IRQ_LINES 16U
+#define START_LIST_IRQ_EDGE 0x1U
 
 /* Which end of a channel may notify the other, and which may call it. */
 #define START_LIST_FIRST_NOTIFIES 0x1U
@@ -74,6 +85,7 @@ typedef enum
     StartListBadRegion,
     StartListBadMap,
     StartListBadIoport,
+    StartListBadIrq,
     StartListBadPatch
 } start_list_error_t;
 
@@ -121,6 +133,15 @@ typedef struct
     uint32_t size;
 } StartListIoport;
 
+/* An interrupt a component is given: its place in the list, its channel for it, the line, flags. */
+typedef struct
+{
+    uint32_t component;
+    uint32_t id;
+    uint32_t line;
+    uint32_t flags;
+} StartListIrq;
+
 typedef struct
 {
     uint32_t address;
@@ -136,6 +157,7 @@ typedef struct
     uint32_t regions;
     uint32_t maps;
     uint32_t ioports;
+    uint32_t irqs;
     uint32_t patches;
     uint32_t data_size;
     size_t components_at;
@@ -143,6 +165,7 @@ typedef struct
     size_t regions_at;
     size_t maps_at;
     size_t ioports_at;
+    size_t irqs_at;
     size_t patches_at;
     size_t data_at;
 } StartList;
@@ -184,9 +207,19 @@ void start_list_ioport(const StartList *list, uint32_t index, StartListIoport *o
 
 /**
  * @brief Whether ports may be given at all: each of them one of the two ATA
- *        channels' (ADR-193)
+ *        channels' (ADR-193) or the Sound Blaster 16's (ADR-380)
  */
 bool start_list_ports_allowed(uint32_t base, uint32_t size);
+
+/**
+ * @brief The index-th interrupt given, as start_list_read checked it
+ */
+void start_list_irq(const StartList *list, uint32_t index, StartListIrq *out);
+
+/**
+ * @brief Whether a line may be given to a component at all (ADR-380)
+ */
+bool start_list_irq_allowed(uint32_t line);
 
 /**
  * @brief The index-th patch, as start_list_read checked it

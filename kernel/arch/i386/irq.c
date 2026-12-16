@@ -46,24 +46,55 @@ irq_result_t irq_register(uint32_t line, irq_handler_t handler, void *context)
     return IrqOk;
 }
 
+/*
+ * The masks are read, changed and written back, so a top half that masks its
+ * line between the read and the write would be undone: each change is one
+ * step with interrupts off, since a component's acknowledgement unmasks from
+ * a thread's kernel code (ADR-380).
+ */
 void irq_unmask(uint32_t line)
 {
     if (line >= IRQ_LINES) {
         return;
     }
 
+    uint32_t flags = cpu_interrupts_save();
+
     if (line >= SLAVE_FIRST_LINE) {
         pic_unmask(CASCADE_LINE);
     }
 
     pic_unmask(line);
+
+    cpu_interrupts_restore(flags);
 }
 
 void irq_mask(uint32_t line)
 {
-    if (line < IRQ_LINES) {
-        pic_mask(line);
+    if (line >= IRQ_LINES) {
+        return;
     }
+
+    uint32_t flags = cpu_interrupts_save();
+
+    pic_mask(line);
+
+    cpu_interrupts_restore(flags);
+}
+
+void irq_unregister(uint32_t line)
+{
+    if (line >= IRQ_LINES) {
+        return;
+    }
+
+    uint32_t flags = cpu_interrupts_save();
+
+    pic_mask(line);
+    lines[line].handler = NULL;
+    lines[line].context = NULL;
+
+    cpu_interrupts_restore(flags);
 }
 
 bool irq_serve(const TrapFrame *frame)

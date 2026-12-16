@@ -62,6 +62,8 @@ static const char *start_error_text(component_start_error_t error)
         return "no room";
     case ComponentStartNoMemory:
         return "no memory";
+    case ComponentStartIrqTaken:
+        return "an interrupt already taken";
     }
 
     return "unknown";
