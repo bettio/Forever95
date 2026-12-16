@@ -2680,6 +2680,17 @@
 #define APP_PLAYSOUND_DEFAULT 0x0200
 #define APP_PLAYSOUND_STACK_BALANCE 0x0400
 
+/* gui.winmm_time, one bit per check WINMM's time program makes (ADR-389). */
+#define APP_TIME_STEPS 0x0001
+#define APP_TIME_CAPS 0x0002
+#define APP_TIME_ONESHOT 0x0004
+#define APP_TIME_PERIODIC 0x0008
+#define APP_TIME_KILL 0x0010
+#define APP_TIME_BAD 0x0020
+#define APP_TIME_EVENT 0x0040
+#define APP_TIME_SELF_KILL 0x0080
+#define APP_TIME_STACK_BALANCE 0x0100
+
 /* fs.mount, one bit per check the mount program makes (ADR-178). */
 #define APP_FS_MOUNT_PRESENT 0x0001
 #define APP_FS_MOUNT_MISSING 0x0002

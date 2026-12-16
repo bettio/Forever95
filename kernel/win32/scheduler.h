@@ -317,6 +317,9 @@ void scheduler_tick(uint32_t line, void *context, const TrapFrame *frame);
  */
 uint32_t scheduler_ticks(void);
 
+/** @brief Milliseconds since the machine started, to the millisecond (ADR-389). */
+uint32_t scheduler_milliseconds(void);
+
 /**
  * @brief Make every quantum shorter than a tick, for a stress run
  *

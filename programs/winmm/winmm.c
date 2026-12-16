@@ -109,38 +109,6 @@ UINT WINAPI joyGetNumDevs(void)
     return 0;
 }
 
-/*
- * Milliseconds since the machine started, by the kernel's tick: steps of
- * 10 ms where Windows 95's are of 1 (PROVISIONAL until the time calls get
- * their own private call, ADR-387).
- */
-DWORD WINAPI timeGetTime(void)
-{
-    return GetTickCount();
-}
-
-/* Periods of 1 to 1,000,000 ms, as Windows 95's timer answers them (PROVISIONAL). */
-MMRESULT WINAPI timeGetDevCaps(TIMECAPS *caps, UINT size)
-{
-    if (caps == 0 || size < sizeof(TIMECAPS)) {
-        return TIMERR_NOCANDO;
-    }
-    caps->wPeriodMin = 1;
-    caps->wPeriodMax = 1000000;
-
-    return TIMERR_NOERROR;
-}
-
-MMRESULT WINAPI timeBeginPeriod(UINT period)
-{
-    return period == 0 || period > 1000000 ? TIMERR_NOCANDO : TIMERR_NOERROR;
-}
-
-MMRESULT WINAPI timeEndPeriod(UINT period)
-{
-    return period == 0 || period > 1000000 ? TIMERR_NOCANDO : TIMERR_NOERROR;
-}
-
 /* Copies @p text into @p out, cut to @p size with its terminator; nothing for a size of 0. */
 static void copy_text(char *out, UINT size, const char *text)
 {

@@ -649,6 +649,13 @@ extern "C" {
 #define WAVE_OP_RESTART 7U
 #define WAVE_OP_POSITION 8U
 #define WAVE_OP_CAPS 9U
+
+/*
+ * Milliseconds since the machine started, to the millisecond, for WINMM's
+ * timeGetTime (ADR-389): the ticks and channel 0's count within the tick. EAX
+ * is the time; it wraps after 49.7 days, as Windows 95's does.
+ */
+#define SYSCALL_TIME_MS 0xF042
 #define WAVE_OK 0U
 #define WAVE_NO_DEVICE 1U
 #define WAVE_BUSY 2U

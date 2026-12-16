@@ -152,8 +152,6 @@
     X(mmioWrite, 3, -1)                                                                            \
     X(sndPlaySoundW, 2, FALSE)                                                                     \
     X(timeGetSystemTime, 2, TIMERR_NOCANDO)                                                        \
-    X(timeKillEvent, 1, TIMERR_NOCANDO)                                                            \
-    X(timeSetEvent, 5, 0)                                                                          \
     X(waveInAddBuffer, 3, MMSYSERR_NODRIVER)                                                       \
     X(waveInClose, 1, MMSYSERR_NODRIVER)                                                           \
     X(waveInGetDevCapsA, 3, MMSYSERR_NODRIVER)                                                     \

@@ -157,6 +157,9 @@ MMRESULT WINAPI waveOutClose(HANDLE handle);
 #define WINMM_WAVE_RESTART 7UL
 #define WINMM_WAVE_POSITION 8UL
 #define WINMM_WAVE_CAPS 9UL
+
+/* The kernel's milliseconds, exact to the millisecond (ADR-389). */
+#define WINMM_TIME_CALL 0xF042UL
 #define WINMM_WAVE_OK 0UL
 #define WINMM_WAVE_NO_DEVICE 1UL
 #define WINMM_WAVE_BUSY 2UL

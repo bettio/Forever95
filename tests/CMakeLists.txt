@@ -21210,6 +21210,40 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "APP: fault"
                 "USER_EXCEPTION:"
                 "PANIC:")
+
+        # WINMM's time calls (ADR-389): timeGetTime to the millisecond through
+        # 0xF042, timeSetEvent's one-shot, periodic, event and self-killing
+        # timers, and what it refuses. No card is needed.
+        forever95_build_pe_fixture(
+            NAME app_winmm_time
+            SOURCE app_winmm_time.c
+            DEF kernel32_winmm_time.def
+            LIBRARIES winmm_time.def
+            PROFILE minimal
+            OUT_VARIABLE FOREVER95_APP_WINMM_TIME_FIXTURE)
+
+        forever95_add_qemu_test(
+            NAME gui.winmm_time
+            APP "${FOREVER95_APP_WINMM_TIME_FIXTURE}"
+            LIBRARIES "${FOREVER95_WINMM_LIBRARY}"
+            LABELS "dll;win32"
+            TIMEOUT 30
+            EXPECT
+                "CHECK: time_steps PASS"
+                "CHECK: time_caps PASS"
+                "CHECK: time_oneshot PASS"
+                "CHECK: time_periodic PASS"
+                "CHECK: time_kill PASS"
+                "CHECK: time_bad PASS"
+                "CHECK: time_event PASS"
+                "CHECK: time_self_kill PASS"
+                "CHECK: time_stack_balance PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
     endif()
 
     # C: from the disk the boot carries (ADR-178): the FAT server mounts it

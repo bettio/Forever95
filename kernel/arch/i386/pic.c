@@ -28,6 +28,8 @@
 /* OCW2: non-specific end of interrupt. OCW3: the next read of the command port is the ISR. */
 #define OCW2_END_OF_INTERRUPT 0x20
 #define OCW3_READ_IN_SERVICE 0x0B
+/* OCW3: the next read of the command port is the IRR, the lines requesting. */
+#define OCW3_READ_REQUESTS 0x0A
 
 #define LINES_PER_CONTROLLER 8U
 #define SPURIOUS_LINE 7U
@@ -96,6 +98,13 @@ static bool in_service(uint16_t command, uint32_t line)
     ioport_outb(command, OCW3_READ_IN_SERVICE);
 
     return (ioport_inb(command) & (1U << line)) != 0;
+}
+
+bool pic_master_requested(uint32_t line)
+{
+    ioport_outb(MASTER_COMMAND, OCW3_READ_REQUESTS);
+
+    return line < LINES_PER_CONTROLLER && (ioport_inb(MASTER_COMMAND) & (1U << line)) != 0;
 }
 
 bool pic_spurious(uint32_t line)

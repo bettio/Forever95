@@ -327,6 +327,7 @@
 #define COMPONENT_WAVE_SUITE "component.wave"
 #define GUI_WINMM_WAVEOUT_SUITE "gui.winmm_waveout"
 #define GUI_WINMM_PLAYSOUND_SUITE "gui.winmm_playsound"
+#define GUI_WINMM_TIME_SUITE "gui.winmm_time"
 #define COMPONENT_VOLUME_DIES_SUITE "component.volume_dies"
 #define COMPONENT_VOLUME_FULL_SUITE "component.volume_full"
 #define FS_MOUNT_SUITE "fs.mount"
@@ -4439,6 +4440,25 @@ static void run_winmm_playsound_suite(const SuiteContext *context)
 
     run_wave_checks(context, playsound_checks,
                     sizeof(playsound_checks) / sizeof(playsound_checks[0]), 4);
+}
+
+/* WINMM's time calls (ADR-389): no card, no list, the program and WINMM alone. */
+static void run_winmm_time_suite(const SuiteContext *context)
+{
+    static const AppCheck time_checks[] = {
+        {"time_steps", APP_TIME_STEPS},
+        {"time_caps", APP_TIME_CAPS},
+        {"time_oneshot", APP_TIME_ONESHOT},
+        {"time_periodic", APP_TIME_PERIODIC},
+        {"time_kill", APP_TIME_KILL},
+        {"time_bad", APP_TIME_BAD},
+        {"time_event", APP_TIME_EVENT},
+        {"time_self_kill", APP_TIME_SELF_KILL},
+        {"time_stack_balance", APP_TIME_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, time_checks,
+                                  sizeof(time_checks) / sizeof(time_checks[0]));
 }
 #endif
 
@@ -13463,6 +13483,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_winmm_waveout_suite(context);
     } else if (strcmp(name, GUI_WINMM_PLAYSOUND_SUITE) == 0) {
         run_winmm_playsound_suite(context);
+    } else if (strcmp(name, GUI_WINMM_TIME_SUITE) == 0) {
+        run_winmm_time_suite(context);
 #endif
     } else if (strcmp(name, FS_MOUNT_SUITE) == 0) {
         run_fs_mount_suite(context, 2);

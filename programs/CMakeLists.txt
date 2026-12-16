@@ -94,7 +94,7 @@ forever95_build_program(
     EXPORTS winmm.def
     IMAGE_BASE 0x7FF00000
     ENTRY _DllMain@12
-    SOURCES winmm.c waveout.c playsound.c stubs.c
+    SOURCES winmm.c waveout.c playsound.c time.c stubs.c
     IMPORTS kernel32.def user32.def advapi32.def
     HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/winmm/winmm.h"
     OUT_VARIABLE winmm_library)

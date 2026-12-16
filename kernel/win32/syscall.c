@@ -405,6 +405,10 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         frame->eax = k32_console_host_serve(frame->ecx, frame->edx);
         return;
 
+    case SYSCALL_TIME_MS:
+        frame->eax = scheduler_milliseconds();
+        return;
+
     case SYSCALL_WAVE: {
         uint32_t value;
 

@@ -42,6 +42,17 @@ void pit_init(void);
  */
 void pit_set_rate(uint32_t factor);
 
+/**
+ * @brief How far channel 0 has counted since its last reload
+ *
+ * Latched and read with interrupts off by the caller, so that the PIC's
+ * request bit can tell a reload not yet counted (scheduler_milliseconds).
+ *
+ * @param divisor where the divisor it counts down from goes
+ * @return counts since the reload, 0 to the divisor less one
+ */
+uint32_t pit_elapsed(uint32_t *divisor);
+
 #ifdef __cplusplus
 }
 #endif

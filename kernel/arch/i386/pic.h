@@ -59,6 +59,16 @@ uint16_t pic_open_lines(void);
 void pic_end_of_interrupt(uint32_t line);
 
 /**
+ * @brief Whether a line of the master controller requests an interrupt not yet taken
+ *
+ * Read with interrupts off, it tells a timer read whether channel 0 has
+ * reloaded since the last interrupt counted.
+ *
+ * @param line IRQ 0 to 7
+ */
+bool pic_master_requested(uint32_t line);
+
+/**
  * @brief Whether an interrupt on a line was spurious, dealt with if it was
  *
  * An 8259 that loses a request before acknowledging it delivers its lowest

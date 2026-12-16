@@ -18,6 +18,7 @@
 #include "kernel_lock.h"
 #include "libk.h"
 #include "panic.h"
+#include "pic.h"
 #include "pit.h"
 #include "process.h"
 #include "run_queue.h"
@@ -58,6 +59,8 @@ static volatile bool expiry_pending;
  */
 static uint32_t stress = 1;
 static uint32_t interrupts_since_tick;
+/* scheduler_milliseconds' last answer, which no later one goes below. */
+static uint32_t last_milliseconds;
 
 /* Where the controller waits while threads run, and resumes once none can. */
 static KernelContext runner_context;
@@ -717,6 +720,42 @@ void scheduler_tick(uint32_t line, void *context, const TrapFrame *frame)
     } else {
         stats.window_ticks++;
     }
+}
+
+/*
+ * Milliseconds since the machine started, to the millisecond (ADR-389): the
+ * ticks, the interrupts since the last one, and what channel 0 has counted
+ * since its last reload, all read with interrupts off. A reload whose
+ * interrupt is still requested counts already: the latched count then shows
+ * the new period's start, less than half of it gone. QEMU's count can show
+ * the reload before its timer requests the interrupt, so the answer is never
+ * less than the last one: at worst it stands for part of a tick.
+ */
+uint32_t scheduler_milliseconds(void)
+{
+    uint32_t flags = cpu_interrupts_save();
+    uint32_t divisor;
+    uint32_t elapsed = pit_elapsed(&divisor);
+    uint32_t periods = interrupts_since_tick;
+    uint32_t whole = ticks;
+
+    if (pic_master_requested(PIT_IRQ_LINE) && elapsed < divisor / 2) {
+        periods++;
+    }
+    cpu_interrupts_restore(flags);
+
+    /* Microseconds into the tick: each interrupt's period is the tick's share. */
+    uint32_t period_us = 1000000U / PIT_TICK_HZ / stress;
+    uint32_t into_tick_us = periods * period_us + elapsed * period_us / divisor;
+
+    uint32_t now = whole * (1000U / PIT_TICK_HZ) + into_tick_us / 1000U;
+
+    if ((int32_t) (now - last_milliseconds) < 0) {
+        now = last_milliseconds;
+    }
+    last_milliseconds = now;
+
+    return now;
 }
 
 uint32_t scheduler_ticks(void)

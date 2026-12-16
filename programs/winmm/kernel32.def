@@ -7,9 +7,9 @@ CreateThread@24
 DeleteCriticalSection@4
 EnterCriticalSection@4
 FindResourceA@12
+GetCurrentThreadId@0
 GetFileSize@8
 GetProcessHeap@0
-GetTickCount@0
 HeapAlloc@12
 HeapFree@12
 InitializeCriticalSection@4
