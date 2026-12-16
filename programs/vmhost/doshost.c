@@ -597,6 +597,103 @@ static void clock_flush(void *context)
     }
 }
 
+/* A Windows program's command line, at most. */
+#define DOS_WINDOWS_LINE 260U
+
+static void keys_take(BOOL take);
+
+/* A DOS handle's host file as a Windows program's handle: an inheritable copy, NUL opened. */
+static HANDLE windows_handle(uint32_t file, HANDLE own, BOOL *made_out)
+{
+    SECURITY_ATTRIBUTES inherited = {sizeof(SECURITY_ATTRIBUTES), 0, TRUE};
+    HANDLE copy = INVALID_HANDLE_VALUE;
+
+    *made_out = FALSE;
+    if (file == DOS_HOST_CON) {
+        return own;
+    }
+    if (file == DOS_HOST_NUL) {
+        copy = CreateFileA("NUL", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                           &inherited, OPEN_EXISTING, 0, 0);
+    } else if (!DuplicateHandle(GetCurrentProcess(), (HANDLE) file, GetCurrentProcess(), &copy, 0,
+                                TRUE, DUPLICATE_SAME_ACCESS)) {
+        copy = INVALID_HANDLE_VALUE;
+    }
+    *made_out = copy != INVALID_HANDLE_VALUE;
+
+    return *made_out ? copy : own;
+}
+
+/*
+ * A Windows program a DOS program starts (ADR-324). A console program runs
+ * in the box's console and is waited for, as Windows 95's box ran T17's: the
+ * screen is flushed and the keys given back first, and after it the
+ * console's cells and cursor are the screen's again. Any other runs beside
+ * the box, and its code is 0. DOS's error for a start that failed.
+ */
+static uint16_t start_windows(void *context, const DosWindowsStart *start, uint32_t *code_out)
+{
+    STARTUPINFOA startup;
+    PROCESS_INFORMATION process;
+    HANDLE given[3];
+    BOOL made[3];
+    HANDLE own[3] = {GetStdHandle(STD_INPUT_HANDLE), host.handles.output, host.handles.error};
+    static char line[DOS_WINDOWS_LINE];
+    BOOL raw = keys_raw;
+    DWORD code = 0;
+    BOOL started;
+
+    (void) context;
+    *code_out = 0;
+    lstrcpynA(line, start->command_line, sizeof(line));
+    for (int handle = 0; handle < 3; handle++) {
+        given[handle] = windows_handle(start->handles[handle], own[handle], &made[handle]);
+    }
+    for (DWORD at = 0; at < sizeof(startup); at++) {
+        ((char *) &startup)[at] = 0;
+    }
+    startup.cb = sizeof(startup);
+    startup.dwFlags = STARTF_USESTDHANDLES;
+    startup.hStdInput = given[0];
+    startup.hStdOutput = given[1];
+    startup.hStdError = given[2];
+    if (start->console) {
+        screen_flush(&host.screen, &vm, &host.video);
+        keys_take(FALSE);
+    }
+    started = CreateProcessA(start->path, line, 0, 0, TRUE, 0, (void *) start->environment, 0,
+                             &startup, &process);
+
+    DWORD error = started ? 0 : GetLastError();
+
+    if (started) {
+        if (start->console) {
+            (void) WaitForSingleObject(process.hProcess, INFINITE);
+            (void) GetExitCodeProcess(process.hProcess, &code);
+            *code_out = code;
+        }
+        CloseHandle(process.hThread);
+        CloseHandle(process.hProcess);
+    }
+    if (start->console) {
+        screen_take_back(&host.screen, &vm, &host.video);
+        if (raw) {
+            keys_take(TRUE);
+        }
+    }
+    for (int handle = 0; handle < 3; handle++) {
+        if (made[handle]) {
+            CloseHandle(given[handle]);
+        }
+    }
+
+    if (started) {
+        return 0;
+    }
+
+    return (uint16_t) (error != 0 && error < 0x100U ? error : DOS_ERROR_FILE_NOT_FOUND);
+}
+
 static unsigned long raw_call(unsigned long id, unsigned long ecx, unsigned long edx)
 {
     __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(ecx), "+d"(edx) : : "memory", "cc");
@@ -1078,6 +1175,7 @@ void mainCRTStartup(void)
     host_os.port_out = on_port_out;
     host_os.write = on_write;
     host_os.volume_info = long_os_volume_info;
+    host_os.start_windows = start_windows;
     /* The environment's header, which dos_load lays first, starts the chain. */
     if (!dos_memory_start(&vm, &host.memory, (uint16_t) (DOS_ENVIRONMENT_SEGMENT - 1U))) {
         ExitProcess(EXIT_NO_MEGABYTE);

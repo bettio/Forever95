@@ -61,3 +61,8 @@ VirtualAlloc@16
 VirtualFree@12
 GetConsoleMode@8
 FileTimeToSystemTime@8
+DuplicateHandle@28
+GetCurrentProcess@0
+GetExitCodeProcess@8
+CreateProcessA@40
+WaitForSingleObject@8

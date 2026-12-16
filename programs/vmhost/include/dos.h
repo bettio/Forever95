@@ -131,6 +131,25 @@ typedef struct
     char file_system[9];
 } DosVolume;
 
+/* A DOS handle's host file for a Windows program it starts: CON's is the host's own, NUL's opened.
+ */
+#define DOS_HOST_CON 0U
+#define DOS_HOST_NUL 0xFFFFFFFFU
+
+/* A Windows program a DOS program starts with EXEC (ADR-324). */
+typedef struct
+{
+    const char *path;
+    const char *command_line;
+    /* The environment's strings, each with its NUL, then the NUL that ends them. */
+    const char *environment;
+    /* A console program, which its starter waits for in its window. */
+    bool console;
+    /* The host's files behind the program's handles 0 to 2 (DOS_HOST_CON, DOS_HOST_NUL or a file).
+     */
+    uint32_t handles[3];
+} DosWindowsStart;
+
 /* A drive's space, before 36h fits it to DOS's words. */
 typedef struct
 {
@@ -201,6 +220,8 @@ typedef struct
     bool (*drive_space)(void *context, uint8_t drive, DosSpace *space_out);
     /* Drive @p drive's volume (0 for A:). */
     bool (*volume_info)(void *context, uint8_t drive, DosVolume *volume_out, uint16_t *error_out);
+    /* A Windows program started: 0 and its exit code (0 for one not waited for), or DOS's error. */
+    uint16_t (*start_windows)(void *context, const DosWindowsStart *start, uint32_t *code_out);
     /* A search's first name and its handle (0 is none), its next names, and its end. */
     bool (*find_first)(void *context, const char *pattern, uint8_t attributes, DosFound *found_out,
                        uint32_t *search_out, uint16_t *error_out);
@@ -382,6 +403,10 @@ dos_device_t dos_device_at(Dos *dos, const char *path, bool *directory_out);
  */
 bool dos_handle_write(Vm *vm, Dos *dos, uint16_t handle, const uint8_t *bytes, uint32_t count,
                       uint32_t *written_out, uint16_t *error_out);
+
+/* The host's file behind the current program's handle @p handle, for a Windows program it starts.
+ */
+uint32_t dos_handle_host(Vm *vm, const Dos *dos, uint16_t handle);
 
 /*
  * Up to @p count bytes from the current program's handle @p handle: a

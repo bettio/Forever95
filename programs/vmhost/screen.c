@@ -248,6 +248,48 @@ void screen_flush(Screen *screen, Vm *vm, const Video *video)
     flush_cursor(screen, vm, video, start);
 }
 
+void screen_take_back(Screen *screen, Vm *vm, Video *video)
+{
+    CONSOLE_SCREEN_BUFFER_INFO info;
+    uint16_t start =
+        (uint16_t) ((video->crtc[VIDEO_CRTC_START_HIGH] << 8) | video->crtc[VIDEO_CRTC_START_LOW]);
+    COORD shape = {SCREEN_COLUMNS, SCREEN_ROWS};
+    COORD origin = {0, 0};
+    SMALL_RECT region = {0, screen->top, SCREEN_COLUMNS - 1,
+                         (SHORT) (screen->top + SCREEN_ROWS - 1)};
+
+    if (!screen->shown || !ReadConsoleOutputA(screen->output, now, shape, origin, &region)) {
+        return;
+    }
+    for (int at = 0; at < SCREEN_ROWS * SCREEN_COLUMNS; at++) {
+        cells[at * 2] = (uint8_t) now[at].Char.AsciiChar;
+        cells[at * 2 + 1] = (uint8_t) now[at].Attributes;
+    }
+    (void) cpu_write(vm, 0xB800, (uint32_t) start * 2U % 0x8000U, cells,
+                     SCREEN_ROWS * SCREEN_COLUMNS * 2U);
+    copy_cells(screen->shadow, now, SCREEN_ROWS * SCREEN_COLUMNS);
+    screen->shadow_valid = TRUE;
+    if (!GetConsoleScreenBufferInfo(screen->output, &info)) {
+        return;
+    }
+
+    int row = info.dwCursorPosition.Y - screen->top;
+    int column = info.dwCursorPosition.X;
+
+    if (row < 0) {
+        row = 0;
+    }
+    if (row >= SCREEN_ROWS) {
+        row = SCREEN_ROWS - 1;
+    }
+
+    uint16_t place = (uint16_t) (start + row * SCREEN_COLUMNS + column);
+
+    (void) cpu_write16(vm, DATA_SEGMENT, DATA_CURSOR, (uint16_t) ((row << 8) | column));
+    video->crtc[VIDEO_CRTC_CURSOR_HIGH] = (uint8_t) (place >> 8);
+    video->crtc[VIDEO_CRTC_CURSOR_LOW] = (uint8_t) (place & 0xFFU);
+}
+
 void screen_end(Screen *screen, Vm *vm, const Video *video)
 {
     if (!screen->shown) {

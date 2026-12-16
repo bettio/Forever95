@@ -443,7 +443,180 @@ static uint16_t load_overlay(Vm *vm, const DosImage *image, const uint8_t *block
  * once, the child's first SS:SP and CS:IP in the block and the AX it starts
  * with on its stack (D2 e4), for a debugger to run it. 4B03h: an overlay.
  */
-static cpu_next_t exec(Vm *vm, Dos *dos, DosMemory *memory, GuestRegs *regs)
+/* What the host is given of a Windows program's environment and command line, at most. */
+#define WINDOWS_ENVIRONMENT 4096U
+#define WINDOWS_COMMAND_LINE 260U
+/* A PE's subsystem, from its signature; the console's. */
+#define PE_SUBSYSTEM 0x5CU
+#define SUBSYSTEM_CONSOLE 3U
+#define CMDLINE_SIZE 8U
+
+static uint32_t length_of(const char *text)
+{
+    uint32_t length = 0;
+
+    while (text[length] != '\0') {
+        length++;
+    }
+
+    return length;
+}
+
+static void copy_text(char *to, const char *from, uint32_t size)
+{
+    uint32_t at = 0;
+
+    while (from[at] != '\0' && at + 1U < size) {
+        to[at] = from[at];
+        at++;
+    }
+    to[at] = '\0';
+}
+
+/*
+ * Whether @p line's first word names the program at @p path: the same base
+ * name, its directory and extension left out, whatever the case; quotes
+ * around the word are not part of it.
+ */
+static bool names_program(const char *line, const char *path)
+{
+    const char *word = line;
+    const char *end;
+    const char *base = path;
+    bool quoted = *line == '"';
+
+    if (quoted) {
+        word++;
+    }
+    end = word;
+    while (*end != '\0' && (quoted ? *end != '"' : *end != ' ')) {
+        end++;
+    }
+    for (const char *c = word; c < end; c++) {
+        if (*c == '\\' || *c == '/' || *c == ':') {
+            word = c + 1;
+        }
+    }
+    for (const char *c = path; *c != '\0'; c++) {
+        if (*c == '\\' || *c == '/' || *c == ':') {
+            base = c + 1;
+        }
+    }
+    while (word < end && *word != '.' && *base != '\0' && *base != '.') {
+        char a = *word >= 'a' && *word <= 'z' ? (char) (*word - 'a' + 'A') : *word;
+        char b = *base >= 'a' && *base <= 'z' ? (char) (*base - 'a' + 'A') : *base;
+
+        if (a != b) {
+            return false;
+        }
+        word++;
+        base++;
+    }
+
+    return (word == end || *word == '.') && (*base == '\0' || *base == '.');
+}
+
+/* A console PE, which its starter waits for; a GUI PE or a 16-bit program runs beside it. */
+static bool console_program(const DosImage *image)
+{
+    uint8_t header[MZ_HEADER_SIZE];
+    uint8_t signature[2] = {0, 0};
+    uint8_t subsystem[2] = {0, 0};
+
+    if (!image->read(image->context, 0, header, sizeof(header))) {
+        return false;
+    }
+
+    uint32_t at =
+        word_of(header, MZ_NEW_HEADER) | ((uint32_t) word_of(header, MZ_NEW_HEADER + 2U) << 16);
+
+    return image->read(image->context, at, signature, sizeof(signature)) && signature[0] == 'P' &&
+           signature[1] == 'E' &&
+           image->read(image->context, at + PE_SUBSYSTEM, subsystem, sizeof(subsystem)) &&
+           word_of(subsystem, 0) == SUBSYSTEM_CONSOLE;
+}
+
+/*
+ * EXEC of a Windows program (ADR-324): the host starts it with the EXEC's
+ * environment; with CMDLINE= for its command line, which COMMAND.COM puts
+ * there as the line was typed (D2's C6.2), when its first word names the
+ * program, else its path and the tail (PROVISIONAL: a program's own start
+ * leaves a CMDLINE= of its own in its environment, D1ENV); and with the
+ * host's files behind the caller's handles 0 to 2. 4Dh then gives its exit
+ * code's low byte, as Windows 95's box gave T05's.
+ */
+static uint16_t run_windows(DosProcesses *processes, Vm *vm, Dos *dos, const char *path,
+                            const DosImage *image, const uint8_t *block)
+{
+    static char environment[WINDOWS_ENVIRONMENT];
+    static char command_line[WINDOWS_COMMAND_LINE];
+    static const char cmdline[] = "CMDLINE=";
+    uint16_t given = word_of(block, BLOCK_ENVIRONMENT);
+    uint16_t segment = given != 0 ? given : guest_word(vm, dos->psp, PSP_ENVIRONMENT);
+    uint32_t size = 0;
+    uint32_t length = 0;
+    uint32_t code = 0;
+    DosWindowsStart start;
+
+    if (dos->os->start_windows == NULL) {
+        return ERROR_BAD_FORMAT;
+    }
+    while (size + 2U < sizeof(environment)) {
+        uint8_t c = 0;
+
+        (void) cpu_read(vm, segment, (uint16_t) size, &c, 1);
+        environment[size++] = (char) c;
+        if (c == 0 && (size == 1U || environment[size - 2U] == '\0')) {
+            break;
+        }
+    }
+    environment[size] = '\0';
+    environment[size + 1U] = '\0';
+    command_line[0] = '\0';
+    for (const char *at = environment; *at != '\0'; at += length_of(at) + 1U) {
+        uint32_t i = 0;
+
+        while (i < CMDLINE_SIZE && at[i] == cmdline[i]) {
+            i++;
+        }
+        if (i == CMDLINE_SIZE && names_program(at + CMDLINE_SIZE, path)) {
+            copy_text(command_line, at + CMDLINE_SIZE, sizeof(command_line));
+            break;
+        }
+    }
+    if (command_line[0] == '\0') {
+        uint8_t tail[DOS_TAIL_SIZE];
+
+        read_far(vm, word_of(block, BLOCK_TAIL + 2U), word_of(block, BLOCK_TAIL), tail,
+                 sizeof(tail));
+        copy_text(command_line, path, sizeof(command_line));
+        length = length_of(command_line);
+        for (uint32_t i = 0;
+             i < tail[0] && i + 1U < sizeof(tail) && length + 1U < sizeof(command_line); i++) {
+            command_line[length++] = (char) tail[1U + i];
+        }
+        command_line[length] = '\0';
+    }
+    start.path = path;
+    start.command_line = command_line;
+    start.environment = environment;
+    start.console = console_program(image);
+    for (uint16_t handle = 0; handle < 3U; handle++) {
+        start.handles[handle] = dos_handle_host(vm, dos, handle);
+    }
+
+    uint16_t error = dos->os->start_windows(dos->os_context, &start, &code);
+
+    if (error != 0) {
+        return error;
+    }
+    processes->returned = (uint16_t) (code & 0xFFU);
+
+    return 0;
+}
+
+static cpu_next_t exec(DosProcesses *processes, Vm *vm, Dos *dos, DosMemory *memory,
+                       GuestRegs *regs)
 {
     char path[DOS_PATH_SIZE];
     uint8_t block[BLOCK_SIZE];
@@ -473,6 +646,16 @@ static cpu_next_t exec(Vm *vm, Dos *dos, DosMemory *memory, GuestRegs *regs)
     ProgramFile source = {dos, file};
     DosImage image = {read_file, &source, file_size(dos, file)};
 
+    /* A Windows program runs only: AL 00h after it, BX and DX as they were (D2's C1.8). */
+    if (how == EXEC_RUN && kind_of(&image) == ProgramWindows) {
+        error = run_windows(processes, vm, dos, path, &image, block);
+        dos->os->file_close(dos->os_context, file);
+        if (error != 0) {
+            return dos_fail(regs, error);
+        }
+        regs->eax &= ~0xFFU;
+        return dos_succeed(regs);
+    }
     error = how == EXEC_OVERLAY
                 ? load_overlay(vm, &image, block)
                 : load_child(vm, dos, memory, path, &image, block, regs, &child, &psp);
@@ -612,7 +795,7 @@ bool dos_process_call(DosProcesses *processes, Vm *vm, Dos *dos, DosMemory *memo
         *next_out = dos_process_end(processes, vm, dos, memory, regs, 0, DOS_END_NORMAL);
         return true;
     case 0x4B:
-        *next_out = exec(vm, dos, memory, regs);
+        *next_out = exec(processes, vm, dos, memory, regs);
         return true;
     case 0x4C:
         *next_out = dos_process_end(processes, vm, dos, memory, regs, (uint8_t) (regs->eax & 0xFFU),

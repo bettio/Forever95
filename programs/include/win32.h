@@ -1183,6 +1183,18 @@ __declspec(dllimport) HWND WINAPI SetCapture(HWND hWnd);
 __declspec(dllimport) BOOL WINAPI ReleaseCapture(void);
 __declspec(dllimport) DWORD WINAPI GetWindowThreadProcessId(HWND hWnd, DWORD *lpdwProcessId);
 __declspec(dllimport) DWORD WINAPI GetCurrentProcessId(void);
+__declspec(dllimport) HANDLE WINAPI GetCurrentProcess(void);
+typedef struct
+{
+    DWORD nLength;
+    void *lpSecurityDescriptor;
+    BOOL bInheritHandle;
+} SECURITY_ATTRIBUTES;
+#define DUPLICATE_SAME_ACCESS 0x00000002UL
+__declspec(dllimport) BOOL WINAPI DuplicateHandle(HANDLE hSourceProcessHandle, HANDLE hSourceHandle,
+                                                  HANDLE hTargetProcessHandle,
+                                                  HANDLE *lpTargetHandle, DWORD dwDesiredAccess,
+                                                  BOOL bInheritHandle, DWORD dwOptions);
 __declspec(dllimport) HCURSOR WINAPI SetCursor(HCURSOR hCursor);
 __declspec(dllimport) HCURSOR WINAPI GetCursor(void);
 __declspec(dllimport) HWND WINAPI GetCapture(void);

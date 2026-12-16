@@ -65,6 +65,14 @@ void screen_flush(Screen *screen, Vm *vm, const Video *video);
  */
 void screen_end(Screen *screen, Vm *vm, const Video *video);
 
+/*
+ * The console's cells and cursor as the screen's again, after a program that
+ * wrote to the console itself: into video memory, the shadow, and the
+ * cursor the BIOS and the CRTC keep, so the DOS program goes on below its
+ * text (ADR-324).
+ */
+void screen_take_back(Screen *screen, Vm *vm, Video *video);
+
 /**
  * @brief Whether the screen the console last got is blank: every cell a space
  *        in attribute 07h, wherever the cursor is

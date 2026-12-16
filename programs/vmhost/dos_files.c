@@ -351,6 +351,17 @@ bool dos_handle_write(Vm *vm, Dos *dos, uint16_t handle, const uint8_t *bytes, u
     return true;
 }
 
+uint32_t dos_handle_host(Vm *vm, const Dos *dos, uint16_t handle)
+{
+    uint8_t entry = entry_of(vm, dos, handle);
+
+    if (entry == FREE_HANDLE || is_con(dos, entry)) {
+        return DOS_HOST_CON;
+    }
+
+    return has_file(dos, entry) ? dos->files[entry].file : DOS_HOST_NUL;
+}
+
 bool dos_handle_read(Vm *vm, Dos *dos, uint16_t handle, uint8_t *bytes, uint32_t count,
                      uint32_t *read_out, uint16_t *error_out)
 {

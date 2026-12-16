@@ -1,0 +1,4 @@
+=WINEXEC:tail|exec_ax=4B00|exec_cf=0|returned=0007|wrote=WINCHILD.line=C:\DOS\WINCHILD.EXE 7 tail words..
+=WINEXEC:cmdline|exec_ax=4B00|exec_cf=0|returned=0003|wrote=WINCHILD.line=WINCHILD 3 as typed..
+=WINEXEC:load_only|exec_ax=000B|exec_cf=1|returned=0000|wrote=
+=WINEXEC:END|verdict=0
