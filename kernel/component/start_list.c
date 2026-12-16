@@ -8,13 +8,14 @@
 
 #include "libk.h"
 
-#define HEADER_SIZE 40U
+#define HEADER_SIZE 44U
 #define COMPONENT_SIZE (2U * COMPONENT_NAME_SIZE + 16U)
 #define CHANNEL_SIZE 8U
 #define REGION_SIZE 4U
 #define MAP_SIZE 8U
 #define IOPORT_SIZE 8U
 #define IRQ_SIZE 4U
+#define PADDR_SIZE 8U
 #define PATCH_SIZE 12U
 #define PAGE_SIZE 0x1000U
 
@@ -26,8 +27,9 @@
 #define HEADER_MAPS 20U
 #define HEADER_IOPORTS 24U
 #define HEADER_IRQS 28U
-#define HEADER_PATCHES 32U
-#define HEADER_DATA 36U
+#define HEADER_PADDRS 32U
+#define HEADER_PATCHES 36U
+#define HEADER_DATA 40U
 
 #define COMPONENT_IMAGE COMPONENT_NAME_SIZE
 #define COMPONENT_PRIORITY (2U * COMPONENT_NAME_SIZE)
@@ -56,6 +58,11 @@
 #define IRQ_ID 1U
 #define IRQ_LINE 2U
 #define IRQ_FLAGS 3U
+
+#define PADDR_COMPONENT 0U
+#define PADDR_LENGTH 1U
+#define PADDR_REGION 2U
+#define PADDR_ADDRESS 4U
 
 #define PATCH_ADDRESS 0U
 #define PATCH_DATA_OFFSET 4U
@@ -347,6 +354,30 @@ static start_list_error_t check_irq(const StartList *list, uint32_t index, uint6
     return StartListOk;
 }
 
+/*
+ * A known component and region, a word of four bytes or eight inside the
+ * arena, and a region small enough to be taken where an ISA device reaches.
+ */
+static start_list_error_t check_paddr(const StartList *list, uint32_t index)
+{
+    StartListPaddr paddr;
+    StartListRegion region;
+
+    start_list_paddr(list, index, &paddr);
+    if (paddr.component >= list->components || paddr.region >= list->regions ||
+        (paddr.length != 4U && paddr.length != 8U) || paddr.address < COMPONENT_ARENA_BASE ||
+        paddr.address >= COMPONENT_ARENA_END ||
+        paddr.length > COMPONENT_ARENA_END - paddr.address) {
+        return StartListBadPaddr;
+    }
+    start_list_region(list, paddr.region, &region);
+    if (region.pages > START_LIST_PHYSICAL_PAGES_MAX) {
+        return StartListBadPaddr;
+    }
+
+    return StartListOk;
+}
+
 start_list_error_t start_list_read(const uint8_t *bytes, size_t size, StartList *out)
 {
     StartList list;
@@ -368,13 +399,14 @@ start_list_error_t start_list_read(const uint8_t *bytes, size_t size, StartList 
     list.maps = read_u32(bytes, HEADER_MAPS);
     list.ioports = read_u32(bytes, HEADER_IOPORTS);
     list.irqs = read_u32(bytes, HEADER_IRQS);
+    list.paddrs = read_u32(bytes, HEADER_PADDRS);
     list.patches = read_u32(bytes, HEADER_PATCHES);
     list.data_size = read_u32(bytes, HEADER_DATA);
     if (list.components == 0 || list.components > START_LIST_COMPONENTS_MAX ||
         list.channels > START_LIST_CHANNELS_MAX || list.regions > START_LIST_REGIONS_MAX ||
         list.maps > START_LIST_MAPS_MAX || list.ioports > START_LIST_IOPORTS_MAX ||
-        list.irqs > START_LIST_IRQS_MAX || list.patches > START_LIST_PATCHES_MAX ||
-        list.data_size > size) {
+        list.irqs > START_LIST_IRQS_MAX || list.paddrs > START_LIST_PADDRS_MAX ||
+        list.patches > START_LIST_PATCHES_MAX || list.data_size > size) {
         return StartListBadCounts;
     }
 
@@ -384,7 +416,8 @@ start_list_error_t start_list_read(const uint8_t *bytes, size_t size, StartList 
     list.maps_at = list.regions_at + (size_t) list.regions * REGION_SIZE;
     list.ioports_at = list.maps_at + (size_t) list.maps * MAP_SIZE;
     list.irqs_at = list.ioports_at + (size_t) list.ioports * IOPORT_SIZE;
-    list.patches_at = list.irqs_at + (size_t) list.irqs * IRQ_SIZE;
+    list.paddrs_at = list.irqs_at + (size_t) list.irqs * IRQ_SIZE;
+    list.patches_at = list.paddrs_at + (size_t) list.paddrs * PADDR_SIZE;
     list.data_at = list.patches_at + (size_t) list.patches * PATCH_SIZE;
     if (list.data_at > size || list.data_size != size - list.data_at) {
         return StartListTruncated;
@@ -431,6 +464,13 @@ start_list_error_t start_list_read(const uint8_t *bytes, size_t size, StartList 
     }
     for (uint32_t i = 0; i < list.irqs; i++) {
         start_list_error_t error = check_irq(&list, i, ids_seen);
+
+        if (error != StartListOk) {
+            return error;
+        }
+    }
+    for (uint32_t i = 0; i < list.paddrs; i++) {
+        start_list_error_t error = check_paddr(&list, i);
 
         if (error != StartListOk) {
             return error;
@@ -509,6 +549,30 @@ void start_list_irq(const StartList *list, uint32_t index, StartListIrq *out)
     out->flags = entry[IRQ_FLAGS];
 }
 
+void start_list_paddr(const StartList *list, uint32_t index, StartListPaddr *out)
+{
+    const uint8_t *entry = list->bytes + list->paddrs_at + index * PADDR_SIZE;
+
+    out->component = entry[PADDR_COMPONENT];
+    out->length = entry[PADDR_LENGTH];
+    out->region = read_u16(entry, PADDR_REGION);
+    out->address = read_u32(entry, PADDR_ADDRESS);
+}
+
+bool start_list_region_physical(const StartList *list, uint32_t region)
+{
+    for (uint32_t i = 0; i < list->paddrs; i++) {
+        StartListPaddr paddr;
+
+        start_list_paddr(list, i, &paddr);
+        if (paddr.region == region) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 void start_list_patch(const StartList *list, uint32_t index, StartListPatch *out)
 {
     const uint8_t *entry = list->bytes + list->patches_at + index * PATCH_SIZE;
@@ -585,6 +649,8 @@ const char *start_list_error_text(start_list_error_t error)
         return "ports it may not be given";
     case StartListBadIrq:
         return "an interrupt it may not be given";
+    case StartListBadPaddr:
+        return "a bad physical address";
     case StartListBadPatch:
         return "a bad patch";
     }

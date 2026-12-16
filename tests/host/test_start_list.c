@@ -11,13 +11,14 @@
 #include "start_list.h"
 
 #define LIST_SIZE 1024U
-#define HEADER_SIZE 40U
+#define HEADER_SIZE 44U
 #define ENTRY_SIZE (2U * COMPONENT_NAME_SIZE + 16U)
 #define CHANNEL_SIZE 8U
 #define REGION_SIZE 4U
 #define MAP_SIZE 8U
 #define IOPORT_SIZE 8U
 #define IRQ_SIZE 4U
+#define PADDR_SIZE 8U
 #define PATCH_SIZE 12U
 
 static uint8_t bytes[LIST_SIZE];
@@ -72,6 +73,14 @@ typedef struct
     uint8_t flags;
 } TestIrq;
 
+typedef struct
+{
+    uint8_t component;
+    uint8_t length;
+    uint16_t region;
+    uint32_t address;
+} TestPaddr;
+
 /* The channels, regions and maps the next build writes, which the tests set before building. */
 static const TestChannel *build_channels;
 static uint32_t build_channel_count;
@@ -83,6 +92,8 @@ static const TestIoport *build_ioports;
 static uint32_t build_ioport_count;
 static const TestIrq *build_irqs;
 static uint32_t build_irq_count;
+static const TestPaddr *build_paddrs;
+static uint32_t build_paddr_count;
 
 static void put_u32(size_t offset, uint32_t value)
 {
@@ -102,8 +113,9 @@ static size_t build(const TestComponent *components, uint32_t count, const TestP
     put_u32(20, build_map_count);
     put_u32(24, build_ioport_count);
     put_u32(28, build_irq_count);
-    put_u32(32, patch_count);
-    put_u32(36, data_size);
+    put_u32(32, build_paddr_count);
+    put_u32(36, patch_count);
+    put_u32(40, data_size);
     for (uint32_t i = 0; i < count; i++) {
         size_t entry = HEADER_SIZE + i * ENTRY_SIZE;
 
@@ -156,7 +168,16 @@ static size_t build(const TestComponent *components, uint32_t count, const TestP
         entry[2] = build_irqs[i].line;
         entry[3] = build_irqs[i].flags;
     }
-    size_t patches_at = irqs_at + build_irq_count * IRQ_SIZE;
+    size_t paddrs_at = irqs_at + build_irq_count * IRQ_SIZE;
+    for (uint32_t i = 0; i < build_paddr_count; i++) {
+        uint8_t *entry = bytes + paddrs_at + i * PADDR_SIZE;
+
+        entry[0] = build_paddrs[i].component;
+        entry[1] = build_paddrs[i].length;
+        memcpy(entry + 2, &build_paddrs[i].region, sizeof(build_paddrs[i].region));
+        put_u32(paddrs_at + i * PADDR_SIZE + 4, build_paddrs[i].address);
+    }
+    size_t patches_at = paddrs_at + build_paddr_count * PADDR_SIZE;
     for (uint32_t i = 0; i < patch_count; i++) {
         put_u32(patches_at + i * PATCH_SIZE, patches[i].address);
         put_u32(patches_at + i * PATCH_SIZE + 4, patches[i].data_offset);
@@ -244,6 +265,11 @@ static void test_start_list_refuses_structure(void)
     host_expect_u32("the version before interrupts", start_list_read(bytes, size, &list),
                     StartListBadVersion);
 
+    size = build(components, 2, patches, 2, 6);
+    put_u32(4, 3);
+    host_expect_u32("the version before physical addresses", start_list_read(bytes, size, &list),
+                    StartListBadVersion);
+
     size = build(components, 0, patches, 0, 0);
     host_expect_u32("no components", start_list_read(bytes, size, &list), StartListBadCounts);
 
@@ -252,8 +278,13 @@ static void test_start_list_refuses_structure(void)
     host_expect_u32("too many components", start_list_read(bytes, size, &list), StartListBadCounts);
 
     size = build(components, 2, patches, 2, 6);
-    put_u32(32, START_LIST_PATCHES_MAX + 1);
+    put_u32(36, START_LIST_PATCHES_MAX + 1);
     host_expect_u32("too many patches", start_list_read(bytes, size, &list), StartListBadCounts);
+
+    size = build(components, 2, patches, 2, 6);
+    put_u32(32, START_LIST_PADDRS_MAX + 1);
+    host_expect_u32("too many physical addresses", start_list_read(bytes, size, &list),
+                    StartListBadCounts);
 
     size = build(components, 2, patches, 2, 6);
     put_u32(24, START_LIST_IOPORTS_MAX + 1);
@@ -588,6 +619,59 @@ static void test_start_list_reads_ioports(void)
     build_ioport_count = 0;
 }
 
+/* Two regions: one a page, one of more pages than a physical region may have. */
+static start_list_error_t read_paddrs(const TestPaddr *paddrs, uint32_t count, StartList *list)
+{
+    static const uint32_t regions[2] = {16, START_LIST_PHYSICAL_PAGES_MAX + 1};
+    TestComponent components[2] = {server, client};
+    TestPatch patches[2] = {name_patch, other_patch};
+
+    build_regions = regions;
+    build_region_count = 2;
+    build_paddrs = paddrs;
+    build_paddr_count = count;
+
+    size_t size = build(components, 2, patches, 2, 6);
+    start_list_error_t error = start_list_read(bytes, size, list);
+
+    build_regions = NULL;
+    build_region_count = 0;
+    build_paddrs = NULL;
+    build_paddr_count = 0;
+
+    return error;
+}
+
+static void test_start_list_reads_paddrs(void)
+{
+    static const TestPaddr told[2] = {{0, 4, 0, 0x00402100}, {1, 8, 0, 0x00402108}};
+    StartList list;
+    StartListPaddr paddr;
+
+    host_expect_u32("physical addresses told", read_paddrs(told, 2, &list), StartListOk);
+    host_expect_u32("two of them", list.paddrs, 2);
+    start_list_paddr(&list, 1, &paddr);
+    host_expect("the second's component, region, symbol and length",
+                paddr.component == 1 && paddr.region == 0 && paddr.address == 0x00402108 &&
+                    paddr.length == 8);
+    host_expect("the region told is physical, the other not",
+                start_list_region_physical(&list, 0) && !start_list_region_physical(&list, 1));
+
+    static const TestPaddr refused[] = {
+        {2, 4, 0, 0x00402100}, /* no such component */
+        {0, 4, 2, 0x00402100}, /* no such region */
+        {0, 2, 0, 0x00402100}, /* neither four bytes nor eight */
+        {0, 4, 0, 0x00300000}, /* below the arena */
+        {0, 8, 0, 0x7FFCFFFC}, /* past its end */
+        {0, 4, 1, 0x00402100}, /* a region too big to be physical */
+    };
+
+    for (uint32_t i = 0; i < sizeof(refused) / sizeof(refused[0]); i++) {
+        host_expect_u32("a physical address refused", read_paddrs(&refused[i], 1, &list),
+                        StartListBadPaddr);
+    }
+}
+
 static start_list_error_t read_irqs(const TestIrq *irqs, uint32_t count)
 {
     TestComponent components[2] = {server, client};
@@ -727,6 +811,7 @@ void test_start_list(void)
     test_start_list_opens_a_list();
     test_start_list_reads_ioports();
     test_start_list_reads_irqs();
+    test_start_list_reads_paddrs();
     test_start_list_refuses_structure();
     test_start_list_reads_channels();
     test_start_list_callers();

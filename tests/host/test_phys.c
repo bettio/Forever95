@@ -232,6 +232,40 @@ static void test_allocation(void)
                 phys_allocate_aligned_range(&allocator, 64 * MIB, 0x1000, &got) == PhysNoMemory);
 }
 
+/* What an ISA device reaches: the highest fit below the limit, never past it. */
+static void test_allocation_below(void)
+{
+    PhysAllocator allocator;
+    PhysRange first;
+    PhysRange second;
+    PhysRange got;
+
+    with_one_region(&allocator);
+
+    host_expect("allocate below 16 MiB",
+                phys_allocate_aligned_range_below(&allocator, 0x10000, 0x10000, 16 * MIB, &first) ==
+                    PhysOk);
+    host_expect_u32("the highest fit below it", (uint32_t) first.base, 16 * MIB - 0x10000);
+    host_expect("the next below that",
+                phys_allocate_aligned_range_below(&allocator, 0x20000, 0x20000, 16 * MIB,
+                                                  &second) == PhysOk);
+    host_expect_u32("aligned to its own size", (uint32_t) second.base, 16 * MIB - 0x40000);
+    host_expect("a limit inside a range ends it there",
+                phys_allocate_aligned_range_below(&allocator, 0x1000, 0x1000, 2 * MIB + 0x800,
+                                                  &got) == PhysOk &&
+                    got.base == 2 * MIB - 0x1000);
+    host_expect("nothing below the memory",
+                phys_allocate_aligned_range_below(&allocator, 0x1000, 0x1000, 1 * MIB, &got) ==
+                    PhysNoMemory);
+    host_expect("nothing that big below the limit",
+                phys_allocate_aligned_range_below(&allocator, 16 * MIB, 0x1000, 16 * MIB, &got) ==
+                    PhysNoMemory);
+    host_expect("no limit is the highest fit of all",
+                phys_allocate_aligned_range_below(&allocator, 0x1000, 0x1000, UINT64_MAX, &got) ==
+                        PhysOk &&
+                    got.base == 64 * MIB - 0x1000);
+}
+
 /*
  * The free set is the allocator's only state, so running out of room for it
  * has to be reported rather than silently dropping a reservation.
@@ -284,6 +318,7 @@ void test_phys(void)
     test_reservation_modes();
     test_unmanaged_and_invalid();
     test_allocation();
+    test_allocation_below();
     test_metadata_exhaustion();
     test_free_frames();
 }

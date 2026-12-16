@@ -156,8 +156,13 @@ uint32_t component_regions_live(void);
 
 /**
  * @brief Take a region of pages, zeroed, or NULL when there is no room
+ *
+ * @param physical Whether a component is told its physical address (ADR-381):
+ *        then one range an ISA device reaches, below 16 MiB, aligned to the
+ *        power of two that holds it, so that it crosses no boundary a DMA
+ *        controller counts within
  */
-ComponentRegion *component_region_take(PhysAllocator *allocator, uint32_t pages);
+ComponentRegion *component_region_take(PhysAllocator *allocator, uint32_t pages, bool physical);
 
 /**
  * @brief Give a region's frames back if no started component maps it

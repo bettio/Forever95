@@ -46,13 +46,13 @@ def channel(*ends):
     return "<channel>" + "".join(f"<end {end} />" for end in ends) + "</channel>"
 
 
-HEADER = struct.Struct("<4sIIIIIIIII")
+HEADER = struct.Struct("<4sIIIIIIIIII")
 ENTRY = struct.Struct("<64s64sIIII")
 
 
-def read_list(data, with_maps=False, with_ioports=False, with_irqs=False):
+def read_list(data, with_maps=False, with_ioports=False, with_irqs=False, with_paddrs=False):
     """The list's parts: header fields, components, channels, patches with their bytes."""
-    (magic, version, count, channels, regions, maps, ioports, irqs, patches,
+    (magic, version, count, channels, regions, maps, ioports, irqs, paddrs, patches,
      data_size) = HEADER.unpack_from(data)
     components = []
     for index in range(count):
@@ -71,7 +71,9 @@ def read_list(data, with_maps=False, with_ioports=False, with_irqs=False):
     given = [struct.unpack_from("<BBHH", data, ioports_at + index * 8) for index in range(ioports)]
     irqs_at = ioports_at + ioports * 8
     lines = [struct.unpack_from("<BBBB", data, irqs_at + index * 4) for index in range(irqs)]
-    patches_at = irqs_at + irqs * 4
+    paddrs_at = irqs_at + irqs * 4
+    told = [struct.unpack_from("<BBHI", data, paddrs_at + index * 8) for index in range(paddrs)]
+    patches_at = paddrs_at + paddrs * 8
     data_at = patches_at + patches * 12
     written = []
     for index in range(patches):
@@ -81,6 +83,8 @@ def read_list(data, with_maps=False, with_ioports=False, with_irqs=False):
         return given, written
     if with_irqs:
         return lines, written
+    if with_paddrs:
+        return told, written
     if with_maps:
         return areas, placed, written
     return (magic, version, data_size == len(data) - data_at), components, links, written
@@ -114,7 +118,7 @@ def main():
         channel('pd="gamma" id="0" setvar_id="microkit_pps"', 'pd="alpha" id="4"'),
     ), [hello])
     header, components, links, written = read_list(data)
-    if header != (b"F95S", 3, True):
+    if header != (b"F95S", 4, True):
         failures.append(f"the header reads {header}")
     expected = [("beta", "hello.elf", 50, 0x4000, 0, 3), ("alpha", "hello.elf", 10, 0x2000, 3, 3),
                 ("gamma", "hello.elf", 10, 0x2000, 6, 4)]
@@ -389,6 +393,43 @@ def main():
             "are both given interrupt 5")
     refused("the ARM form", system(ported("a", 1, '<irq id="10" irq="5" trigger="edge" />')),
             "attribute irq of irq is not supported")
+    # Physical addresses (ADR-381): Microkit's region_paddr setvar, written by the kernel.
+    def told(name, priority, vaddr="0x10000000", mr="dma", symbol="microkit_ioports", maps=True):
+        mapping = f'<map mr="{mr}" vaddr="{vaddr}" perms="rw" />' if maps else ""
+        return (f'<protection_domain name="{name}" priority="{priority}">'
+                '<program_image path="hello.elf" />' + mapping +
+                f'<setvar symbol="{symbol}" region_paddr="{mr}" /></protection_domain>')
+
+    dma = '<memory_region name="dma" size="0x10000" />'
+    data, report = start_list.make(system(dma, '<memory_region name="other" size="0x1000" />',
+                                          told("card", 20), domain("rest", priority="10")),
+                                   [hello])
+    paddrs, written = read_list(data, with_paddrs=True)
+    if paddrs != [(0, 8, 0, ioports_at)]:
+        failures.append(f"the physical addresses read {paddrs}")
+    if any(address == ioports_at for address, _ in written):
+        failures.append("the tool wrote a physical address it cannot know")
+    if "paddr microkit_ioports of dma" not in report:
+        failures.append("the report does not say the physical address")
+    refused("a region that is not one", system(dma, told("a", 1, mr="nowhere", maps=False)),
+            "names nowhere, which is not a memory_region")
+    refused("a region it does not map", system(dma, told("a", 1, maps=False)),
+            "which it does not map")
+    refused("a region too big", system('<memory_region name="dma" size="0x101000" />',
+                                       told("a", 1)),
+            "is 0x101000 bytes: a region whose physical address is told is at most 0x100000")
+    refused("no such symbol", system(dma, told("a", 1, symbol="nothing_of_the_sort")),
+            "no symbol nothing_of_the_sort for its setvar")
+    refused("a symbol that is not a word", system(dma, told("a", 1, symbol="microkit_name")),
+            "microkit_name is 64 bytes, not a word")
+    refused("a setvar of another kind", system(
+        dma, '<protection_domain name="a" priority="1"><program_image path="hello.elf" />'
+             '<setvar symbol="x" region_paddr="dma" other="1" /></protection_domain>'),
+            "attribute other of setvar is not supported")
+    refused("a fixed physical address",
+            system('<memory_region name="dma" size="0x10000" phys_addr="0x100000" />',
+                   domain("a", priority="1")),
+            "attribute phys_addr of memory_region is not supported")
     refused("seventeen domains", system(*[domain(f"d{index}") for index in range(17)]),
             "more than 16")
 

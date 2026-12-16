@@ -29,6 +29,7 @@
 #define COMPONENT_STUCK_SUITE "component.stuck"
 #define COMPONENT_IOPORT_SUITE "component.ioport"
 #define COMPONENT_IRQ_SUITE "component.irq"
+#define COMPONENT_DMA_REGION_SUITE "component.dma_region"
 #define COMPONENT_ATA_SUITE "component.ata"
 #define COMPONENT_ATA_NONE_SUITE "component.ata_none"
 #define COMPONENT_ATA_SLAVE_SUITE "component.ata_slave"
@@ -406,6 +407,39 @@ static void run_irq(const SuiteContext *context)
     qemu_test_check("component_irq_released", masked && free);
 }
 
+/* What an ISA device's DMA reaches, and the region dma.system shares. */
+#define COMPONENT_ISA_DMA_LIMIT 0x01000000U
+#define COMPONENT_DMA_REGION_SIZE 0x10000U
+
+/*
+ * Dma (components/tests/dma.system): the region whose physical address both
+ * components are told is one range of frames below 16 MiB, aligned to its
+ * size, and the address dmaprobe was told, which it wrote into the region's
+ * first word, is that range's (ADR-381).
+ */
+static void run_dma_region(const SuiteContext *context)
+{
+    ComponentMemory before = memory_now(context->allocator);
+    ComponentBootReport report;
+    component_boot_result_t result =
+        component_boot_start(context->catalog, context->allocator, &report);
+    const Component *probe = result == ComponentBootStarted && report.ready_len == 2
+                                 ? component_of(report.ready[0])
+                                 : NULL;
+    const ComponentRegion *region =
+        probe != NULL && probe->mapped_len == 1 ? probe->mapped[0] : NULL;
+
+    qemu_test_check("component_dma_started", region != NULL);
+    qemu_test_check("component_dma_region",
+                    region != NULL && region->frames.size == COMPONENT_DMA_REGION_SIZE &&
+                        region->frames.base + region->frames.size <= COMPONENT_ISA_DMA_LIMIT &&
+                        region->frames.base % COMPONENT_DMA_REGION_SIZE == 0 &&
+                        *(const uint32_t *) phys_to_virt(region->frames.base) ==
+                            region->frames.base);
+
+    end_components(context, before);
+}
+
 /*
  * Ata_blocks (components/tests/ata_blocks.system): the ATA component and a
  * client of its block calls, all ready, with an IDE disk or without one
@@ -463,6 +497,8 @@ bool component_suites_run(const char *name, const SuiteContext *context)
         run_stuck(context);
     } else if (strcmp(name, COMPONENT_IRQ_SUITE) == 0) {
         run_irq(context);
+    } else if (strcmp(name, COMPONENT_DMA_REGION_SUITE) == 0) {
+        run_dma_region(context);
     } else if (strcmp(name, COMPONENT_IOPORT_SUITE) == 0) {
         run_ioport(context);
     } else if (strcmp(name, COMPONENT_ATA_SUITE) == 0 ||

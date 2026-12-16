@@ -25683,6 +25683,29 @@ forever95_add_qemu_test(
         "the kernel let the acknowledgement through"
         "APP: fault")
 
+# DMA memory (ADR-381): two components told the physical address of a region
+# they share, through Microkit's region_paddr setvar, are told the same one,
+# that of the frames the kernel took for it below 16 MiB, aligned to its size.
+forever95_add_qemu_test(
+    NAME component.dma_region
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM dma
+    LABELS "component"
+    EXPECT
+        "COMPONENT_OUT: dmaprobe: its DMA memory is below 16 MiB, aligned to its size"
+        "COMPONENT_OUT: dmapeer: the same physical address as dmaprobe's"
+        "COMPONENT: dmaprobe ready"
+        "COMPONENT: dmapeer ready"
+        "CHECK: component_dma_started PASS"
+        "CHECK: component_dma_region PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "above 16 MiB"
+        "not aligned"
+        "another physical address"
+        "APP: fault")
+
 # The IDE disk (ADR-194): the ATA component serves a client its size, the
 # MBR's signature, sectors written and read back and a sync, and refuses
 # what the RAM disk refuses; with no drive, each request says there is none.

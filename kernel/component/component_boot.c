@@ -181,7 +181,8 @@ static bool take_regions(PhysAllocator *allocator, const StartList *list, Compon
         StartListRegion region;
 
         start_list_region(list, *regions_len, &region);
-        regions[*regions_len] = component_region_take(allocator, region.pages);
+        regions[*regions_len] = component_region_take(
+            allocator, region.pages, start_list_region_physical(list, *regions_len));
         if (regions[*regions_len] == NULL) {
             serial_write_line("COMPONENT: start list has no room for its regions");
             return false;
@@ -314,7 +315,8 @@ static bool take_member_regions(const bool *members)
             continue;
         }
         start_list_region(&started.list, map.region, &region);
-        started.regions[map.region] = component_region_take(started.allocator, region.pages);
+        started.regions[map.region] = component_region_take(
+            started.allocator, region.pages, start_list_region_physical(&started.list, map.region));
         if (started.regions[map.region] == NULL) {
             serial_write_line("COMPONENT: start list has no room for its regions");
             return false;

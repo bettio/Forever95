@@ -148,6 +148,17 @@ phys_error_t phys_allocate_aligned_range(PhysAllocator *allocator, uint32_t size
                                          uint32_t alignment, PhysRange *out);
 
 /**
+ * @brief Reserve an aligned range of free memory that ends at or below a limit
+ *
+ * The highest such range, as phys_allocate_aligned_range() takes the highest
+ * of all: for a device that reaches only the memory below the limit.
+ *
+ * @param limit The first address the range may not reach
+ */
+phys_error_t phys_allocate_aligned_range_below(PhysAllocator *allocator, uint32_t size,
+                                               uint32_t alignment, uint64_t limit, PhysRange *out);
+
+/**
  * @brief Total free bytes
  */
 uint64_t phys_available_bytes(const PhysAllocator *allocator);

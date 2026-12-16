@@ -9,7 +9,7 @@ subset; everything else in it is refused by name. What comes out is START.LST,
 the boot module the kernel starts the components by: each component's name,
 image, stack and start order, the channels between them, the memory regions
 and where each component maps them, the ports and interrupts each is given,
-and the patches the kernel writes into each once its image is loaded, as
+the regions whose physical addresses each is told, and the patches the kernel writes into each once its image is loaded, as
 Microkit's tool writes them into its images: its name, the channels it may
 notify on and call on, the ids and addresses its setvars name, and the
 configuration sections the build fills from files, sDDF's way. The ELF files
@@ -36,7 +36,7 @@ import component_image  # noqa: E402
 import elf32  # noqa: E402
 
 MAGIC = b"F95S"
-VERSION = 3
+VERSION = 4
 NAME_SIZE = 64
 COMPONENTS_MAX = 16
 PRIORITY_MAX = 254
@@ -62,14 +62,18 @@ ALLOWED_IRQS = (5,)
 # Microkit's x86 vectors, which the 8259 fixes here: accepted, and not used.
 VECTOR_MAX = 107
 IRQ_EDGE = 1
+PADDRS_MAX = 32
+# A region whose physical address a component is told is taken where an ISA device reaches it.
+PHYSICAL_MAX = 0x100000
 
-HEADER = struct.Struct("<4sIIIIIIIII")
+HEADER = struct.Struct("<4sIIIIIIIIII")
 COMPONENT = struct.Struct(f"<{NAME_SIZE}s{NAME_SIZE}sIIII")
 CHANNEL = struct.Struct("<BBBBB3x")
 REGION = struct.Struct("<I")
 MAP = struct.Struct("<BBHI")
 IOPORT = struct.Struct("<BBHH2x")
 IRQ = struct.Struct("<BBBB")
+PADDR = struct.Struct("<BBHI")
 PATCH = struct.Struct("<III")
 
 # A channel's flags: which end may notify the other, and which may call it.
@@ -88,6 +92,7 @@ ALLOWED_ATTRIBUTES = {
     "map": {"mr", "vaddr", "perms", "cached", "setvar_vaddr", "setvar_size"},
     "ioport": {"id", "addr", "size", "setvar_id", "setvar_addr"},
     "irq": {"id", "pin", "vector", "ioapic", "trigger", "polarity", "setvar_id"},
+    "setvar": {"symbol", "region_paddr"},
 }
 
 
@@ -141,6 +146,8 @@ class Component:
         self.ioport_ids = 0
         self.irqs = []
         self.irq_ids = 0
+        self.paddrs = []
+        self.addresses = []
 
 
 class Region:
@@ -148,6 +155,7 @@ class Region:
         self.index = index
         self.name = name
         self.size = size
+        self.physical = False
 
 
 class Map:
@@ -253,6 +261,27 @@ def read_irq(element, component):
         component.setvars.append((element.get("setvar_id"), irq_id))
 
 
+def read_setvar(element, component, regions):
+    """Microkit's region_paddr setvar (ADR-381): the symbol that is told a region's address."""
+    check_attributes(element)
+    symbol = element.get("symbol")
+    name = element.get("region_paddr")
+    if not symbol:
+        raise DescriptionError(f"a setvar of {component.name}'s names no symbol")
+    if name is None:
+        raise DescriptionError(f"{component.name}'s setvar {symbol} has no region_paddr")
+    if name not in regions:
+        raise DescriptionError(f"{component.name}'s setvar {symbol} names {name}, which is not a "
+                               "memory_region")
+    region = regions[name]
+    # A restart takes again only the regions its components map, so the address stays true.
+    if not any(mapping.region is region for mapping in component.maps):
+        raise DescriptionError(f"{component.name} is told the physical address of {name}, which "
+                               "it does not map")
+    region.physical = True
+    component.paddrs.append((region, symbol))
+
+
 class End:
     def __init__(self, component, channel_id, notify, calls, setvar):
         self.component = component
@@ -334,6 +363,7 @@ def read_component(index, element, regions):
     maps = []
     ioports = []
     irqs = []
+    setvars = []
     for child in element:
         if child.tag == "map":
             maps.append(child)
@@ -343,6 +373,9 @@ def read_component(index, element, regions):
             continue
         if child.tag == "irq":
             irqs.append(child)
+            continue
+        if child.tag == "setvar":
+            setvars.append(child)
             continue
         if child.tag != "program_image":
             raise DescriptionError(f"element {child.tag} in {name} is not supported")
@@ -362,6 +395,8 @@ def read_component(index, element, regions):
         read_ioport(element_ioport, component)
     for element_irq in irqs:
         read_irq(element_irq, component)
+    for element_setvar in setvars:
+        read_setvar(element_setvar, component, regions)
     ordered = sorted(component.maps, key=lambda mapping: mapping.vaddr)
     for before, after in zip(ordered, ordered[1:]):
         if before.vaddr + before.region.size > after.vaddr:
@@ -410,6 +445,12 @@ def read_system(text):
             if other_base < base + size and base < other_base + other_size:
                 raise DescriptionError(f"{other.name} and {component.name} are both given "
                                        f"port 0x{max(base, other_base):X}")
+    for region in regions.values():
+        if region.physical and region.size > PHYSICAL_MAX:
+            raise DescriptionError(f"{region.name} is 0x{region.size:X} bytes: a region whose "
+                                   f"physical address is told is at most 0x{PHYSICAL_MAX:X}")
+    if sum(len(component.paddrs) for component in components) > PADDRS_MAX:
+        raise DescriptionError(f"more than {PADDRS_MAX} region_paddr setvars")
     lines = [(component, line) for component in components for _, line in component.irqs]
     if len(lines) > IRQS_MAX:
         raise DescriptionError(f"more than {IRQS_MAX} irqs")
@@ -510,6 +551,15 @@ def add_patches(component, image, sections):
         component.patches.append(patch)
     for name, value in component.setvars:
         component.patches.append(setvar_patch(image, name, value))
+    # Written by the kernel once it has taken the region: here only where, and how long.
+    for region, name in component.paddrs:
+        symbol = image.symbol(name)
+        if symbol is None:
+            raise DescriptionError(f"no symbol {name} for its setvar")
+        if symbol.size not in (4, 8):
+            raise DescriptionError(f"{name} is {symbol.size} bytes, not a word")
+        symbol_patch(image, name, bytes(symbol.size))
+        component.addresses.append((region.index, symbol.value, symbol.size))
     for name, data in sections:
         component.patches.append(section_patch(component, image, name, data))
 
@@ -559,10 +609,14 @@ def encode(components, channels, regions):
     interrupts = [IRQ.pack(position, irq_id, line, IRQ_EDGE)
                   for position, component in enumerate(components)
                   for irq_id, line in component.irqs]
+    addresses = [PADDR.pack(position, length, region, address)
+                 for position, component in enumerate(components)
+                 for region, address, length in component.addresses]
     header = HEADER.pack(MAGIC, VERSION, len(entries), len(links), len(areas), len(maps),
-                         len(ports), len(interrupts), len(patches), len(data))
+                         len(ports), len(interrupts), len(addresses), len(patches), len(data))
     return (header + b"".join(entries) + b"".join(links) + b"".join(areas) + b"".join(maps) +
-            b"".join(ports) + b"".join(interrupts) + b"".join(patches) + bytes(data))
+            b"".join(ports) + b"".join(interrupts) + b"".join(addresses) + b"".join(patches) +
+            bytes(data))
 
 
 def make(system_text, image_paths, sections=()):
@@ -603,6 +657,8 @@ def make(system_text, image_paths, sections=()):
             report.append(f"   ioport {ioport_id} 0x{base:X} {size} ports")
         for irq_id, line in component.irqs:
             report.append(f"   irq {irq_id} line {line} edge")
+        for region, name in component.paddrs:
+            report.append(f"   paddr {name} of {region.name}")
     for first, second in channels:
         report.append(f"channel {first.component.name}:{first.channel_id}"
                       f"{' notifies' if first.notify else ''}{' calls' if first.calls else ''} - "

@@ -80,7 +80,21 @@ uint32_t component_regions_live(void)
     return live;
 }
 
-ComponentRegion *component_region_take(PhysAllocator *allocator, uint32_t pages)
+/* What an ISA device's DMA reaches: 24 address lines (ADR-381). */
+#define PHYSICAL_LIMIT 0x01000000U
+
+static uint32_t power_of_two_holding(uint32_t size)
+{
+    uint32_t power = PHYS_FRAME_SIZE;
+
+    while (power < size) {
+        power <<= 1;
+    }
+
+    return power;
+}
+
+ComponentRegion *component_region_take(PhysAllocator *allocator, uint32_t pages, bool physical)
 {
     if (regions == NULL) {
         return NULL;
@@ -91,8 +105,14 @@ ComponentRegion *component_region_take(PhysAllocator *allocator, uint32_t pages)
         if (region->in_use) {
             continue;
         }
-        if (phys_allocate_aligned_range(allocator, pages * PHYS_FRAME_SIZE, PHYS_FRAME_SIZE,
-                                        &region->frames) != PhysOk) {
+        uint32_t size = pages * PHYS_FRAME_SIZE;
+        phys_error_t taken =
+            physical
+                ? phys_allocate_aligned_range_below(allocator, size, power_of_two_holding(size),
+                                                    PHYSICAL_LIMIT, &region->frames)
+                : phys_allocate_aligned_range(allocator, size, PHYS_FRAME_SIZE, &region->frames);
+
+        if (taken != PhysOk) {
             return NULL;
         }
         /* What the components see first is zero, as a committed page is. */
@@ -293,6 +313,31 @@ static bool apply_patches(AddressSpace *space, const ComponentSetup *setup)
 }
 
 /*
+ * The physical addresses of the regions it is told of (ADR-381), as a device
+ * would be given them: four bytes or eight, the high ones 0.
+ */
+static bool apply_addresses(AddressSpace *space, const ComponentSetup *setup)
+{
+    for (uint32_t i = 0; setup != NULL && setup->list != NULL && i < setup->list->paddrs; i++) {
+        StartListPaddr paddr;
+
+        start_list_paddr(setup->list, i, &paddr);
+        if (paddr.component != setup->index) {
+            continue;
+        }
+
+        const ComponentRegion *region = setup->regions[paddr.region];
+        uint64_t address = region != NULL ? region->frames.base : 0;
+
+        if (region == NULL || !user_copy_to(&space->vm, paddr.address, &address, paddr.length)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/*
  * Its regions, each where the list puts it, before its stack takes the
  * lowest free range: every one counts it from here on.
  */
@@ -404,7 +449,7 @@ component_start_error_t component_start(PhysAllocator *allocator, const BootObje
     if (!load_image(space, image, &elf)) {
         goto cleanup;
     }
-    if (!apply_patches(space, setup)) {
+    if (!apply_patches(space, setup) || !apply_addresses(space, setup)) {
         error = ComponentStartBadPatch;
         goto cleanup;
     }

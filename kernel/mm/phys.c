@@ -148,6 +148,12 @@ bool phys_is_range_usable(const PhysAllocator *allocator, PhysRange range)
 phys_error_t phys_allocate_aligned_range(PhysAllocator *allocator, uint32_t size,
                                          uint32_t alignment, PhysRange *out)
 {
+    return phys_allocate_aligned_range_below(allocator, size, alignment, UINT64_MAX, out);
+}
+
+phys_error_t phys_allocate_aligned_range_below(PhysAllocator *allocator, uint32_t size,
+                                               uint32_t alignment, uint64_t limit, PhysRange *out)
+{
     if (size == 0 || !is_power_of_two(alignment)) {
         return PhysInvalidRange;
     }
@@ -158,6 +164,9 @@ phys_error_t phys_allocate_aligned_range(PhysAllocator *allocator, uint32_t size
     for (size_t i = 0; i < allocator->available_len; i++) {
         uint64_t end = range_end(allocator->available[i]);
 
+        if (end > limit) {
+            end = limit;
+        }
         if (end < size) {
             continue;
         }

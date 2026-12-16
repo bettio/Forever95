@@ -20,18 +20,19 @@ extern "C" {
 /*
  * The boot image's start list (ADR-177): the components to start, in the
  * order to start them, the channels between them, the memory regions they
- * share and where each maps them, the ports and interrupts each is given, and
- * the patches written into each once its image is loaded. tools/start_list.py
- * makes it from a Microkit system description. Pure: it checks the module's
- * structure and hands out its entries.
+ * share and where each maps them, the ports and interrupts each is given, the
+ * regions whose physical addresses each is told, and the patches written into
+ * each once its image is loaded. tools/start_list.py makes it from a Microkit
+ * system description. Pure: it checks the module's structure and hands out
+ * its entries.
  *
  * The layout, little-endian: a header ("F95S", version, components, channels,
- * regions, maps, ports, interrupts, patches, data bytes), then each of those
- * in that order, and the patches' data.
+ * regions, maps, ports, interrupts, addresses, patches, data bytes), then each
+ * of those in that order, and the patches' data.
  */
 
 #define START_LIST_MODULE_NAME "START.LST"
-#define START_LIST_VERSION 3U
+#define START_LIST_VERSION 4U
 #define START_LIST_COMPONENTS_MAX 16U
 #define START_LIST_PRIORITY_MAX 254U
 #define START_LIST_STACK_MIN 0x1000U
@@ -65,6 +66,14 @@ extern "C" {
 #define START_LIST_IRQ_LINES 16U
 #define START_LIST_IRQ_EDGE 0x1U
 
+/*
+ * A region whose physical address a component is told (ADR-381): the kernel
+ * takes it as one range a device can reach, and writes its address, four
+ * bytes or eight, at a symbol of the component's.
+ */
+#define START_LIST_PADDRS_MAX 32U
+#define START_LIST_PHYSICAL_PAGES_MAX 0x100U
+
 /* Which end of a channel may notify the other, and which may call it. */
 #define START_LIST_FIRST_NOTIFIES 0x1U
 #define START_LIST_SECOND_NOTIFIES 0x2U
@@ -86,6 +95,7 @@ typedef enum
     StartListBadMap,
     StartListBadIoport,
     StartListBadIrq,
+    StartListBadPaddr,
     StartListBadPatch
 } start_list_error_t;
 
@@ -142,6 +152,15 @@ typedef struct
     uint32_t flags;
 } StartListIrq;
 
+/* A region's physical address, written into a component: its place, the region, where, how long. */
+typedef struct
+{
+    uint32_t component;
+    uint32_t region;
+    uint32_t address;
+    uint32_t length;
+} StartListPaddr;
+
 typedef struct
 {
     uint32_t address;
@@ -158,6 +177,7 @@ typedef struct
     uint32_t maps;
     uint32_t ioports;
     uint32_t irqs;
+    uint32_t paddrs;
     uint32_t patches;
     uint32_t data_size;
     size_t components_at;
@@ -166,6 +186,7 @@ typedef struct
     size_t maps_at;
     size_t ioports_at;
     size_t irqs_at;
+    size_t paddrs_at;
     size_t patches_at;
     size_t data_at;
 } StartList;
@@ -220,6 +241,17 @@ void start_list_irq(const StartList *list, uint32_t index, StartListIrq *out);
  * @brief Whether a line may be given to a component at all (ADR-380)
  */
 bool start_list_irq_allowed(uint32_t line);
+
+/**
+ * @brief The index-th physical address written into a component, as start_list_read checked it
+ */
+void start_list_paddr(const StartList *list, uint32_t index, StartListPaddr *out);
+
+/**
+ * @brief Whether any component is told the region's physical address, so that the kernel
+ *        takes it where a device reaches (ADR-381)
+ */
+bool start_list_region_physical(const StartList *list, uint32_t region);
 
 /**
  * @brief The index-th patch, as start_list_read checked it
