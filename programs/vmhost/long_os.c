@@ -15,6 +15,15 @@
 
 #include "win32.h"
 
+/* GetDiskFreeSpaceA's ceiling, Windows 95's: 65,526 clusters of 64 sectors of 512 bytes. */
+#define CAP_SECTORS 64U
+#define CAP_BYTES_PER_SECTOR 512U
+#define CAP_CLUSTERS 65526U
+#define FAT32_NAME "FAT32"
+/* FORMAT's FAT32 clusters past 2 GB, as powers of two: 4 KB up to 8 GB, then 8, 16 and 32 KB. */
+#define CLUSTER_SHIFT_SMALLEST 12U
+#define CLUSTER_SHIFT_LARGEST 15U
+
 /* A FILETIME's 100-nanosecond units in one hundredth of a second. */
 #define UNITS_PER_HUNDREDTH 100000U
 
@@ -399,6 +408,69 @@ bool long_os_volume_info(void *context, uint8_t drive, DosVolume *volume_out, ui
         return false;
     }
     volume_out->serial = serial;
+
+    return true;
+}
+
+/* FORMAT's FAT32 cluster as a power of two, for a volume whose bytes' high word is @p high. */
+static uint32_t format_shift(DWORD high)
+{
+    uint32_t shift = CLUSTER_SHIFT_SMALLEST;
+
+    /* 8 GB is 2^33 bytes, a high word of 2; each doubling of the volume past it, of the cluster. */
+    for (DWORD limit = 2; high >= limit && shift < CLUSTER_SHIFT_LARGEST; limit <<= 1) {
+        shift++;
+    }
+
+    return shift;
+}
+
+static DWORD in_clusters(const ULARGE_INTEGER *bytes, uint32_t shift)
+{
+    return (bytes->HighPart << (32U - shift)) | (bytes->LowPart >> shift);
+}
+
+/*
+ * A drive's space as the volume has it, as Windows 95's 7303h gave DIR on
+ * D2's 4 GB FAT32 C: 4,096 bytes a cluster and its free bytes past 2 GB
+ * (T12): GetDiskFreeSpaceA's where that is the volume's; where that call
+ * gave its 2 GB ceiling, GetDiskFreeSpaceExA's bytes, in the cluster FORMAT
+ * gives a FAT32 volume of the size (PROVISIONAL: no Win32 call names the
+ * volume's own; our disks are made so).
+ */
+bool long_os_exact_space(void *context, uint8_t drive, DosSpace *space_out)
+{
+    char root[4] = {(char) ('A' + drive), ':', '\\', '\0'};
+    char file_system[8];
+    DWORD sectors = 0;
+    DWORD bytes = 0;
+    DWORD free_clusters = 0;
+    DWORD clusters = 0;
+    ULARGE_INTEGER available;
+    ULARGE_INTEGER total;
+    ULARGE_INTEGER free_bytes;
+
+    (void) context;
+    if (drive >= 26U || !GetDiskFreeSpaceA(root, &sectors, &bytes, &free_clusters, &clusters)) {
+        return false;
+    }
+    space_out->sectors_per_cluster = sectors;
+    space_out->bytes_per_sector = bytes;
+    space_out->free_clusters = free_clusters;
+    space_out->total_clusters = clusters;
+    if (sectors != CAP_SECTORS || bytes != CAP_BYTES_PER_SECTOR || clusters != CAP_CLUSTERS ||
+        !GetVolumeInformationA(root, 0, 0, 0, 0, 0, file_system, sizeof(file_system)) ||
+        lstrcmpA(file_system, FAT32_NAME) != 0 ||
+        !GetDiskFreeSpaceExA(root, &available, &total, &free_bytes)) {
+        return true;
+    }
+
+    uint32_t shift = format_shift(total.HighPart);
+
+    space_out->sectors_per_cluster = (1U << shift) / CAP_BYTES_PER_SECTOR;
+    space_out->bytes_per_sector = CAP_BYTES_PER_SECTOR;
+    space_out->total_clusters = in_clusters(&total, shift);
+    space_out->free_clusters = in_clusters(&free_bytes, shift);
 
     return true;
 }

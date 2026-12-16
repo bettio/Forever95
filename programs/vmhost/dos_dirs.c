@@ -379,7 +379,9 @@ static cpu_next_t fcb_find(Vm *vm, Dos *dos, GuestRegs *regs, bool first)
  * ES:DI's CX bytes: its size, a version, then sectors a cluster, bytes a
  * sector, free and all clusters, free and all sectors, free and all clusters
  * again, none of them fitted to 36h's words (DIR's "bytes free", D2's SP5
- * c271). A buffer under 2Ch bytes is refused (PROVISIONAL: its error).
+ * c271), and none of them capped at 2 GB as 36h's are: the volume's own,
+ * where the host can say them (DIR /V's "Allocated" counts its clusters,
+ * D2's T12). A buffer under 2Ch bytes is refused (PROVISIONAL: its error).
  */
 static cpu_next_t extended_space(Vm *vm, Dos *dos, GuestRegs *regs)
 {
@@ -393,8 +395,10 @@ static cpu_next_t extended_space(Vm *vm, Dos *dos, GuestRegs *regs)
     if (!dos_path_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, root)) {
         return dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
     }
-    if (!has(dos->os->drive_space) ||
-        !dos->os->drive_space(dos->os_context, drive_of(dos, root), &space)) {
+    bool (*space_of)(void *, uint8_t, DosSpace *) =
+        has(dos->os->exact_space) ? dos->os->exact_space : dos->os->drive_space;
+
+    if (!has(space_of) || !space_of(dos->os_context, drive_of(dos, root), &space)) {
         return dos_fail(regs, DOS_ERROR_INVALID_DRIVE);
     }
     put_word(answer, 0, EXTENDED_SPACE_SIZE);

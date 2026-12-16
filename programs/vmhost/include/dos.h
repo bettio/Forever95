@@ -218,6 +218,8 @@ typedef struct
     uint8_t (*drive_get)(void *context);
     bool (*drive_set)(void *context, uint8_t drive);
     bool (*drive_space)(void *context, uint8_t drive, DosSpace *space_out);
+    /* 7303h's: the volume's own geometry where drive_space's is capped; NULL for drive_space's. */
+    bool (*exact_space)(void *context, uint8_t drive, DosSpace *space_out);
     /* Drive @p drive's volume (0 for A:). */
     bool (*volume_info)(void *context, uint8_t drive, DosVolume *volume_out, uint16_t *error_out);
     /* A Windows program started: 0 and its exit code (0 for one not waited for), or DOS's error. */

@@ -6,7 +6,8 @@
 
 /*
  * DIRCALLS: what DIR and VOL ask of DOS (D2's SP5), on the box's own C::
- * 440Dh 0866h's media ID, 7303h's free space, the label an extended FCB
+ * 440Dh 0866h's media ID, 7303h's free space with the volume's own
+ * cluster and size (8 sectors, 4 GB on the tests' C:), the label an extended FCB
  * finds with 11h, the names a plain one finds with 11h and 12h in C:\DOS,
  * and 71A7h's times there and back. Where a value depends on the disk's
  * contents, the line says how it relates to another.
@@ -98,6 +99,8 @@ int dos_main(void)
     dos_dec("sectors", dword_at(space + 20) == times(free, (WORD) dword_at(space + 4)) &&
                            dword_at(space + 24) == times(total, (WORD) dword_at(space + 4)));
     dos_dec("units", dword_at(space + 28) == free && dword_at(space + 32) == total);
+    dos_dec("sectors_a_cluster", (long) dword_at(space + 4));
+    dos_dec("megabytes", (long) (times(total, (WORD) dword_at(space + 4)) >> 11));
     dos_flush();
 
     dos_regs(&regs, 0x1A00);

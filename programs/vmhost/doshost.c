@@ -1234,6 +1234,7 @@ void mainCRTStartup(void)
     host_os.port_out = on_port_out;
     host_os.write = on_write;
     host_os.volume_info = long_os_volume_info;
+    host_os.exact_space = long_os_exact_space;
     host_os.start_windows = start_windows;
     host_os.program_runs = program_runs;
     /* The environment's header, which dos_load lays first, starts the chain. */

@@ -1,5 +1,5 @@
 =DIRCALLS:440D|cf=0|level=0000|serial=19951108|label=NO NAME    |file_system=FAT32   
-=DIRCALLS:7303|cf=0|size=002C|bytes_a_sector=512|free_of_total=1|sectors=1|units=1
+=DIRCALLS:7303|cf=0|size=002C|bytes_a_sector=512|free_of_total=1|sectors=1|units=1|sectors_a_cluster=8|megabytes=4086
 =DIRCALLS:11_label|al=FF
 =DIRCALLS:11_names|al=00|drive=03|name=EDITSTRTEXE|attributes=20
 =DIRCALLS:12_names|al=00|drive=03|name=FILEINFOEXE|attributes=20

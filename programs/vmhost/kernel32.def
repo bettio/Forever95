@@ -66,3 +66,5 @@ GetCurrentProcess@0
 GetExitCodeProcess@8
 CreateProcessA@40
 WaitForSingleObject@8
+GetDiskFreeSpaceExA@16
+lstrcmpA@8
