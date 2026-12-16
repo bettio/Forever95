@@ -385,6 +385,15 @@ bool dos_dirs_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out);
 bool dos_drive_exists(Dos *dos, uint8_t drive);
 
 /**
+ * @brief The two file control blocks of the PSP at @p psp from its tail, as
+ * Windows 95 fills a program's that it starts itself
+ *
+ * @return AX for the program's entry: AL FFh where the first's drive does
+ *         not exist, AH the same for the second's
+ */
+uint16_t dos_tail_fcbs(Vm *vm, Dos *dos, uint16_t psp);
+
+/**
  * @brief A file opened or made at @p path as 3Ch, 3Dh or 5Bh (@p how) would,
  * for the host's own calls over DOS's (KERNEL's OpenFile and _lopen): its
  * handle in @p handle_out, or DOS's error.

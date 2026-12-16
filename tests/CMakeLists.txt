@@ -22133,7 +22133,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         # the program's name in its arena, the versions. D1RUN started them in
         # its console, where the environment ended with CMDLINE=; booted, they
         # have consoles of their own, and none, as D2's starts into windows of
-        # their own (D2, W10).
+        # their own (D2, W10). Their FCBs hold the tail's first two words, as
+        # Windows 95 filled D2APP's (AP1); D1's tail began with a switch, and
+        # both were blank.
         # The registers' 32-bit halves, which Windows 95 left as the program
         # before it had them, are not shown: these are 0.
         foreach(program env entc)
@@ -24402,8 +24404,9 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
         # D2's W10: a DOS program Windows starts into a window of its own
         # reads Windows 95's seven alone, with no CMDLINE=. D2REPORT, as
         # C:\D2\BIN\D2APP.EXE, writes what D2's D2APP wrote of its start, and
-        # its file is held to D2's lines for the same start (AP2), the
-        # segments of its PSP, its parent and its blocks included.
+        # its file is held to D2's lines for the same starts (AP1, AP2), the
+        # segments of its PSP, its parent and its blocks included, and the
+        # first FCB Windows 95 filled from AP1's tail.
         forever95_build_dos_fixture(NAME D2REPORT SOURCES d2report.c OUT_VARIABLE dos_d2report_program)
         file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_d2app.txt"
             CONTENT "dir D2\ndir D2\\BIN\nfile D2\\BIN\\D2APP.EXE ${dos_d2report_program}\ndir D2\\OUT\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"

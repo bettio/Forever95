@@ -1083,12 +1083,58 @@ static void test_parse(void)
     host_expect_string("the name before it", name, "ECHO       ");
 }
 
+/* The PSP's tail @p tail into its two FCBs; their names, and the entry's AX. */
+static uint16_t tail_fcbs(const char *tail, char *first_out, char *second_out)
+{
+    uint8_t count = (uint8_t) strlen(tail);
+    uint8_t end = 0x0D;
+    uint16_t ax;
+
+    cpu_write(&vm, dos.psp, 0x80, &count, 1);
+    cpu_write(&vm, dos.psp, 0x81, tail, count);
+    cpu_write(&vm, dos.psp, (uint16_t) (0x81U + count), &end, 1);
+    ax = dos_tail_fcbs(&vm, &dos, dos.psp);
+    cpu_read(&vm, dos.psp, 0x5D, first_out, 11);
+    first_out[11] = '\0';
+    cpu_read(&vm, dos.psp, 0x6D, second_out, 11);
+    second_out[11] = '\0';
+
+    return ax;
+}
+
+/* A first program's FCBs from its tail, as Windows 95 fills them (D2's AP1 and AP2, D1ENV). */
+static void test_tail_fcbs(void)
+{
+    char first[12];
+    char second[12];
+
+    start_files(0x2900, "B.TXT");
+    dos_start(&vm, &dos, &with_dirs, &drive, dos.psp);
+    host_expect_u32("a word: AX 0", tail_fcbs(" AP1", first, second), 0);
+    host_expect_string("the first FCB, its name", first, "AP1        ");
+    host_expect_string("the second blank", second, "           ");
+    tail_fcbs(" /X:7 AP2", first, second);
+    host_expect_string("a switch first: the first blank", first, "           ");
+    host_expect_string("and the second, from where the first stopped", second, "           ");
+    tail_fcbs(" /O:C:\\D1\\OUT\\D1ENV.TXT a b c", first, second);
+    host_expect_string("D1ENV's tail: blank", first, "           ");
+    tail_fcbs(" a b.txt", first, second);
+    host_expect_string("two words: the first", first, "A          ");
+    host_expect_string("the second, its extension", second, "B       TXT");
+    tail_fcbs(",x", first, second);
+    host_expect_string("one separator skipped", first, "X          ");
+    host_expect_u32("the first's drive not there: AL FFh", tail_fcbs(" z:x c:y", first, second),
+                    0x00FF);
+    host_expect_u32("the second's: AH FFh", tail_fcbs(" c:x z:y", first, second), 0xFF00);
+}
+
 void test_vmhost_dos(void)
 {
     test_files();
     test_no_files();
     test_dirs();
     test_parse();
+    test_tail_fcbs();
     test_redirected();
     test_verify();
     test_volume();

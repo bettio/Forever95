@@ -2,7 +2,7 @@
 =D1ENV:entry_rel|ds_is_psp=1|es_is_psp=1|cs_minus_psp=0010
 =D1ENV:psp|int20=CD20|top=A000|call5=9AF0FE1DF0|parent_below=1|handle0_open=1|handles1_4=01010002|env_below=1
 =D1ENV:psp_more|handles=0014|handles_at_18=1|previous=FFFFFFFF|version=070A|call21=CD21CB
-=D1ENV:psp_fcbs|fcb1=002020202020202020202020|fcb2=002020202020202020202020
+=D1ENV:psp_fcbs|fcb1=004120202020202020202020|fcb2=004220202020202020202020
 =D1ENV:tail|words=a b c|end=0D
 =D1ENV:env|arena_type=4D|arena_owner_is_psp=1|right_below_psp=1
 =D1ENV:envtail|count=0001|path_upper=1|cmdline_has_tail=-1

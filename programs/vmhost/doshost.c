@@ -1345,6 +1345,8 @@ void mainCRTStartup(void)
         ExitProcess(EXIT_NO_MEGABYTE);
     }
     dos_start(&vm, &dos, &host_os, &host, loaded.psp);
+    /* Windows 95 fills a first program's FCBs from its tail; AX at entry tells of their drives. */
+    loaded.regs.eax = (loaded.regs.eax & 0xFFFF0000UL) | dos_tail_fcbs(&vm, &dos, loaded.psp);
     dos.streams_given = given_handles && mz;
     dos_process_start(&host.processes, loaded.psp);
     chars_start(&host.chars);

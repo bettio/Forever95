@@ -367,23 +367,22 @@ static bool parse_field(NameParse *parse, uint8_t *field, uint32_t size)
 }
 
 /*
- * 29h: a file name into a file control block, as MS-DOS's parser reads it.
- * The FCB's fields are set first as AL says; then the name's drive, base
- * and extension replace them where the name has them, a dot giving an
- * extension even when none follows it. A drive letter DOS has no drive for
- * is stored all the same, with AL FFh. SI is left at the first character
- * not taken: COMMAND.COM fills a child's two FCBs from the first two words
- * of its tail so (D2's C6.2).
+ * 29h's reading of a file name into a file control block, as MS-DOS's
+ * parser does it. The FCB's fields are set first as @p options say; then
+ * the name's drive, base and extension replace them where the name has them,
+ * a dot giving an extension even when none follows it. A drive letter DOS
+ * has no drive for is stored all the same, with FFh. @p at is left at the
+ * first character not taken: COMMAND.COM fills a child's two FCBs from the
+ * first two words of its tail so (D2's C6.2). The answer is 29h's AL.
  */
-static cpu_next_t parse_name(Vm *vm, Dos *dos, GuestRegs *regs)
+static uint8_t parse_fcb(Vm *vm, Dos *dos, uint16_t segment, uint16_t *at, uint8_t options,
+                         uint16_t fcb_segment, uint16_t fcb_offset)
 {
-    uint8_t options = al_of(regs);
-    NameParse parse = {vm, regs->ds, (uint16_t) (regs->esi & OFFSET_MASK), 0};
-    uint16_t at = (uint16_t) (regs->edi & OFFSET_MASK);
+    NameParse parse = {vm, segment, *at, 0};
     uint8_t fcb[FCB_PARSED];
     uint8_t field[FCB_NAME_SIZE];
 
-    (void) cpu_read(vm, regs->es, at, fcb, sizeof(fcb));
+    (void) cpu_read(vm, fcb_segment, fcb_offset, fcb, sizeof(fcb));
     for (uint32_t i = 0; i < sizeof(fcb); i++) {
         bool kept = (i == 0 && (options & PARSE_KEEP_DRIVE) != 0) ||
                     (i >= FCB_NAME && i < FCB_EXTENSION && (options & PARSE_KEEP_NAME) != 0) ||
@@ -425,11 +424,45 @@ static cpu_next_t parse_name(Vm *vm, Dos *dos, GuestRegs *regs)
             fcb[FCB_EXTENSION + i] = field[i];
         }
     }
-    (void) cpu_write(vm, regs->es, at, fcb, sizeof(fcb));
-    regs->esi = (regs->esi & LOW_MASK) | parse.at;
-    set_al(regs, parse.result);
+    (void) cpu_write(vm, fcb_segment, fcb_offset, fcb, sizeof(fcb));
+    *at = parse.at;
+
+    return parse.result;
+}
+
+/* 29h: DS:SI's name into the FCB at ES:DI, SI left at the first character not taken. */
+static cpu_next_t parse_name(Vm *vm, Dos *dos, GuestRegs *regs)
+{
+    uint16_t at = (uint16_t) (regs->esi & OFFSET_MASK);
+
+    set_al(regs, parse_fcb(vm, dos, regs->ds, &at, al_of(regs), regs->es,
+                           (uint16_t) (regs->edi & OFFSET_MASK)));
+    regs->esi = (regs->esi & LOW_MASK) | at;
 
     return CpuGoOn;
+}
+
+/* A PSP's two FCBs, and where its tail's text starts. */
+#define PSP_FCB_FIRST 0x5CU
+#define PSP_FCB_SECOND 0x6CU
+#define PSP_TAIL_TEXT 0x81U
+
+/*
+ * As COMMAND.COM fills a child's: the first word of the tail, one separator
+ * skipped, then the second from where the first stopped. Windows 95 filled
+ * D2APP's first with "AP1" from the tail " AP1", and left both blank for
+ * " /X:7 AP2", whose switch ends the first at once (D2's AP1 and AP2;
+ * D1ENV's " /O:..." too, D1). PROVISIONAL: AX for a drive that does not
+ * exist is DOS's documented answer, not measured.
+ */
+uint16_t dos_tail_fcbs(Vm *vm, Dos *dos, uint16_t psp)
+{
+    uint16_t at = PSP_TAIL_TEXT;
+    uint8_t first = parse_fcb(vm, dos, psp, &at, PARSE_SKIP_SEPARATOR, psp, PSP_FCB_FIRST);
+    uint8_t second = parse_fcb(vm, dos, psp, &at, PARSE_SKIP_SEPARATOR, psp, PSP_FCB_SECOND);
+
+    return (uint16_t) ((first == PARSE_BAD_DRIVE ? 0x00FFU : 0U) |
+                       (second == PARSE_BAD_DRIVE ? 0xFF00U : 0U));
 }
 
 static cpu_next_t int21_call(Vm *vm, Dos *dos, GuestRegs *regs)
