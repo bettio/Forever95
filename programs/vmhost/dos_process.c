@@ -293,16 +293,7 @@ static uint16_t make_environment(Vm *vm, Dos *dos, DosMemory *memory, uint16_t s
 /* Whether a file control block's drive is one DOS has: 0, the current one, always is. */
 static uint8_t drive_valid(Dos *dos, uint8_t drive)
 {
-    DosSpace space;
-
-    if (drive == 0) {
-        return 0;
-    }
-
-    return dos->os->drive_space != NULL &&
-                   dos->os->drive_space(dos->os_context, (uint8_t) (drive - 1U), &space)
-               ? 0x00U
-               : 0xFFU;
+    return drive == 0 || dos_drive_exists(dos, (uint8_t) (drive - 1U)) ? 0x00U : 0xFFU;
 }
 
 /*

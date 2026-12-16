@@ -800,11 +800,87 @@ static void test_dirs(void)
     host_expect_u32("51h too", regs.ebx & 0xFFFF, dos.psp);
 }
 
+/*
+ * 29h on the text at DS:200h into the FCB at DS:300h, which starts as @p fcb
+ * with four bytes of EEh after it; SI's place after the call.
+ */
+static uint16_t parse(GuestRegs *regs, uint8_t options, const char *text, const char *fcb,
+                      uint8_t *drive_out, char *name_out)
+{
+    static const uint8_t filler[4] = {0xEE, 0xEE, 0xEE, 0xEE};
+
+    cpu_write(&vm, regs->ds, 0x200, text, (uint32_t) strlen(text) + 1U);
+    cpu_write(&vm, regs->ds, 0x300, fcb, 12);
+    cpu_write(&vm, regs->ds, 0x30C, filler, sizeof(filler));
+    regs->es = regs->ds;
+    regs->esi = 0x200;
+    regs->edi = 0x300;
+    call(regs, (uint16_t) (0x2900 | options), 0, 0, 0);
+    cpu_read(&vm, regs->ds, 0x300, drive_out, 1);
+    cpu_read(&vm, regs->ds, 0x301, name_out, 11);
+    name_out[11] = '\0';
+
+    return (uint16_t) (regs->esi & 0xFFFF);
+}
+
+/* 29h: a file name into an FCB, as COMMAND.COM fills a child's two from its words (D2's C6.2). */
+static void test_parse(void)
+{
+    GuestRegs regs = start_files(0x2900, "B.TXT");
+    uint8_t fcb_drive = 0;
+    uint8_t after[4];
+    char name[12];
+
+    dos_start(&vm, &dos, &with_dirs, &drive, dos.psp);
+    host_expect_u32("blanks skipped, a name and extension: SI past them",
+                    parse(&regs, 0x01, "  b.txt rest", "XXXXXXXXXXXX", &fcb_drive, name), 0x207);
+    host_expect_u32("AL 00h", regs.eax & 0xFF, 0x00);
+    host_expect_u32("the default drive", fcb_drive, 0);
+    host_expect_string("in capitals, the name padded", name, "B       TXT");
+    cpu_read(&vm, regs.ds, 0x30C, after, sizeof(after));
+    host_expect_u32("the current block and record size set to 0",
+                    (uint32_t) (after[0] | after[1] | after[2] | after[3]), 0);
+    host_expect_u32("a separator skipped, a drive, a wildcard",
+                    parse(&regs, 0x01, ";c:*.dat", "XXXXXXXXXXXX", &fcb_drive, name), 0x208);
+    host_expect_u32("AL 01h for the wildcard", regs.eax & 0xFF, 0x01);
+    host_expect_u32("drive 3, C:", fcb_drive, 3);
+    host_expect_string("* is ?s to the field's end", name, "????????DAT");
+    host_expect_u32("blanks skipped without bit 0 too",
+                    parse(&regs, 0x00, "  x", "XXXXXXXXXXXX", &fcb_drive, name), 0x203);
+    host_expect_string("then the name", name, "X          ");
+    host_expect_u32("no separator skipped without bit 0",
+                    parse(&regs, 0x00, ";c:x", "XXXXXXXXXXXX", &fcb_drive, name), 0x200);
+    parse(&regs, 0x00, "z:x", "XXXXXXXXXXXX", &fcb_drive, name);
+    host_expect_u32("a drive that is not there: AL FFh", regs.eax & 0xFF, 0xFF);
+    host_expect_u32("its number all the same", fcb_drive, 26);
+    host_expect_string("and the name after it", name, "X          ");
+    host_expect_u32("a switch parses as no name, SI where it was",
+                    parse(&regs, 0x01, "/O:C:\\D2\\X.TXT", "XXXXXXXXXXXX", &fcb_drive, name),
+                    0x200);
+    host_expect_string("the FCB blank", name, "           ");
+    host_expect_u32("AL 00h", regs.eax & 0xFF, 0x00);
+    parse(&regs, 0x0C, "", "\x05OLDNAME OLD", &fcb_drive, name);
+    host_expect_string("AL's bits 2 and 3 keep the name and extension", name, "OLDNAME OLD");
+    host_expect_u32("bit 1 clear: no drive given is 0", fcb_drive, 0);
+    parse(&regs, 0x02, "", "\x05OLDNAME OLD", &fcb_drive, name);
+    host_expect_u32("bit 1 keeps the drive", fcb_drive, 5);
+    host_expect_string("bits 2 and 3 clear: blanks", name, "           ");
+    parse(&regs, 0x0C, "new.", "\x05OLDNAME OLD", &fcb_drive, name);
+    host_expect_string("a dot gives an extension, an empty one", name, "NEW        ");
+    host_expect_u32("past eight and three, the rest read and dropped",
+                    parse(&regs, 0x00, "verylongname.text", "XXXXXXXXXXXX", &fcb_drive, name),
+                    0x211);
+    host_expect_string("eight, then three", name, "VERYLONGTEX");
+    host_expect_u32("a second dot ends it",
+                    parse(&regs, 0x00, "a.b.c", "XXXXXXXXXXXX", &fcb_drive, name), 0x203);
+}
+
 void test_vmhost_dos(void)
 {
     test_files();
     test_no_files();
     test_dirs();
+    test_parse();
     test_writes();
     test_version();
     test_vectors();

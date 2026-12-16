@@ -242,6 +242,13 @@ static cpu_next_t on_directory(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t functi
     return call(dos->os_context, path, &error) ? dos_succeed(regs) : dos_fail(regs, error);
 }
 
+bool dos_drive_exists(Dos *dos, uint8_t drive)
+{
+    DosSpace space;
+
+    return has(dos->os->drive_space) && dos->os->drive_space(dos->os_context, drive, &space);
+}
+
 /* 36h: DL's drive's clusters, sectors and free space; AX FFFFh for no drive. */
 static cpu_next_t free_space(Dos *dos, GuestRegs *regs)
 {

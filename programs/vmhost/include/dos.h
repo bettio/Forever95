@@ -321,6 +321,9 @@ bool dos_files_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out);
  */
 bool dos_dirs_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out);
 
+/* Whether DOS has drive @p drive, 0 for A:: one whose free space can be read. */
+bool dos_drive_exists(Dos *dos, uint8_t drive);
+
 /**
  * @brief A file opened or made at @p path as 3Ch, 3Dh or 5Bh (@p how) would,
  * for the host's own calls over DOS's (KERNEL's OpenFile and _lopen): its

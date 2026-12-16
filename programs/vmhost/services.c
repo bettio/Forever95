@@ -271,6 +271,165 @@ static cpu_next_t extended_error(Dos *dos, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* 29h's options in AL: one separator skipped; the drive, name and extension kept when absent. */
+#define PARSE_SKIP_SEPARATOR 0x01U
+#define PARSE_KEEP_DRIVE 0x02U
+#define PARSE_KEEP_NAME 0x04U
+#define PARSE_KEEP_EXTENSION 0x08U
+#define PARSE_WILDCARDS 0x01U
+#define PARSE_BAD_DRIVE 0xFFU
+#define FCB_NAME 1U
+#define FCB_EXTENSION 9U
+#define FCB_NAME_SIZE 8U
+#define FCB_EXTENSION_SIZE 3U
+/* The drive, the name, the extension, then the current block and record size 29h sets to 0. */
+#define FCB_PARSED 16U
+
+/*
+ * The characters MS-DOS's parser sorts (PROVISIONAL): blanks, which it always
+ * skips first; the separators, one of which AL's bit 0 skips; and what ends a
+ * name.
+ */
+static bool parse_blank(uint8_t c)
+{
+    return c == ' ' || c == '\t';
+}
+
+static bool parse_separator(uint8_t c)
+{
+    return c == ':' || c == ';' || c == ',' || c == '=' || c == '+' || parse_blank(c);
+}
+
+static bool parse_terminator(uint8_t c)
+{
+    return c < ' ' || parse_separator(c) || c == '.' || c == '"' || c == '/' || c == '[' ||
+           c == ']' || c == '<' || c == '>' || c == '|';
+}
+
+/* PROVISIONAL: a to z only; MS-DOS 4 may take 80h and above through its table too (B8). */
+static uint8_t parse_upper(uint8_t c)
+{
+    return c >= 'a' && c <= 'z' ? (uint8_t) (c - 'a' + 'A') : c;
+}
+
+typedef struct
+{
+    Vm *vm;
+    uint16_t segment;
+    uint16_t at;
+    uint8_t result;
+} NameParse;
+
+static uint8_t parse_peek(const NameParse *parse, uint16_t ahead)
+{
+    uint8_t c = 0;
+
+    (void) cpu_read(parse->vm, parse->segment, (uint16_t) (parse->at + ahead), &c, 1);
+
+    return c;
+}
+
+/*
+ * A field into @p field, @p size bytes: its characters in capitals, * as ?s
+ * to the field's end, characters past the field read and dropped, blanks
+ * after the last. False when no character was there to take.
+ */
+static bool parse_field(NameParse *parse, uint8_t *field, uint32_t size)
+{
+    uint32_t n = 0;
+    bool taken = false;
+
+    for (uint8_t c = parse_upper(parse_peek(parse, 0)); !parse_terminator(c);
+         c = parse_upper(parse_peek(parse, 0))) {
+        parse->at++;
+        taken = true;
+        if (n == size) {
+            continue;
+        }
+        if (c == '*' || c == '?') {
+            parse->result |= PARSE_WILDCARDS;
+        }
+        if (c == '*') {
+            while (n < size) {
+                field[n++] = '?';
+            }
+            continue;
+        }
+        field[n++] = c;
+    }
+    while (n < size) {
+        field[n++] = ' ';
+    }
+
+    return taken;
+}
+
+/*
+ * 29h: a file name into a file control block, as MS-DOS's parser reads it.
+ * The FCB's fields are set first as AL says; then the name's drive, base
+ * and extension replace them where the name has them, a dot giving an
+ * extension even when none follows it. A drive letter DOS has no drive for
+ * is stored all the same, with AL FFh. SI is left at the first character
+ * not taken: COMMAND.COM fills a child's two FCBs from the first two words
+ * of its tail so (D2's C6.2).
+ */
+static cpu_next_t parse_name(Vm *vm, Dos *dos, GuestRegs *regs)
+{
+    uint8_t options = al_of(regs);
+    NameParse parse = {vm, regs->ds, (uint16_t) (regs->esi & OFFSET_MASK), 0};
+    uint16_t at = (uint16_t) (regs->edi & OFFSET_MASK);
+    uint8_t fcb[FCB_PARSED];
+    uint8_t field[FCB_NAME_SIZE];
+
+    (void) cpu_read(vm, regs->es, at, fcb, sizeof(fcb));
+    for (uint32_t i = 0; i < sizeof(fcb); i++) {
+        bool kept = (i == 0 && (options & PARSE_KEEP_DRIVE) != 0) ||
+                    (i >= FCB_NAME && i < FCB_EXTENSION && (options & PARSE_KEEP_NAME) != 0) ||
+                    (i >= FCB_EXTENSION && i < FCB_EXTENSION + FCB_EXTENSION_SIZE &&
+                     (options & PARSE_KEEP_EXTENSION) != 0);
+
+        if (!kept) {
+            fcb[i] = i >= FCB_NAME && i < FCB_EXTENSION + FCB_EXTENSION_SIZE ? ' ' : 0;
+        }
+    }
+    while (parse_blank(parse_peek(&parse, 0))) {
+        parse.at++;
+    }
+    if ((options & PARSE_SKIP_SEPARATOR) != 0 && parse_separator(parse_peek(&parse, 0))) {
+        parse.at++;
+        while (parse_blank(parse_peek(&parse, 0))) {
+            parse.at++;
+        }
+    }
+
+    uint8_t letter = parse_upper(parse_peek(&parse, 0));
+
+    if (!parse_terminator(letter) && parse_peek(&parse, 1) == ':') {
+        parse.at += 2;
+        fcb[0] = (uint8_t) (letter - '@');
+        if (letter < 'A' || letter > 'Z' || !dos_drive_exists(dos, (uint8_t) (letter - 'A'))) {
+            parse.result = PARSE_BAD_DRIVE;
+        }
+    }
+    if (parse_field(&parse, field, FCB_NAME_SIZE)) {
+        for (uint32_t i = 0; i < FCB_NAME_SIZE; i++) {
+            fcb[FCB_NAME + i] = field[i];
+        }
+    }
+    if (parse_peek(&parse, 0) == '.') {
+        parse.at++;
+        (void) parse_field(&parse, field, FCB_EXTENSION_SIZE);
+        for (uint32_t i = 0; i < FCB_EXTENSION_SIZE; i++) {
+            fcb[FCB_EXTENSION + i] = field[i];
+        }
+    }
+    (void) cpu_write(vm, regs->es, at, fcb, sizeof(fcb));
+    regs->esi = (regs->esi & LOW_MASK) | parse.at;
+    set_al(regs, parse.result);
+
+    return CpuGoOn;
+}
+
 static cpu_next_t int21_call(Vm *vm, Dos *dos, GuestRegs *regs)
 {
     cpu_next_t next;
@@ -300,6 +459,8 @@ static cpu_next_t int21_call(Vm *vm, Dos *dos, GuestRegs *regs)
     case 0x25:
         set_vector(vm, dos, vector, regs->ds, (uint16_t) (regs->edx & OFFSET_MASK));
         return CpuGoOn;
+    case 0x29:
+        return parse_name(vm, dos, regs);
     /*
      * DOS 7.10, MS-DOS's OEM number (Q101DOSV 30_version); asked with AL=1,
      * BH is DOS's flags instead, none set (D1ENV).
