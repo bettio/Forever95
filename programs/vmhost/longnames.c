@@ -522,6 +522,58 @@ void long_names_start(DosLongNames *names, const DosLongOs *os, void *os_context
     names->next_handle = 0;
 }
 
+/*
+ * 71A7h: BL=0 the FILETIME at DS:SI as DOS's date in DX, time in CX and
+ * hundredths past its even second in BH, as DIR shows what 714Eh found (D2's
+ * SP5 c152); BL=1 CX, DX and BH back into a FILETIME at ES:DI.
+ */
+static void time_convert(DosLongNames *names, Vm *vm, GuestRegs *regs)
+{
+    uint8_t way = (uint8_t) (regs->ebx & 0xFFU);
+    uint32_t file_time[2];
+    uint16_t date = 0;
+    uint16_t time = 0;
+    uint8_t hundredths = 0;
+    uint8_t bytes[8];
+
+    if (way == 0) {
+        if (names->os->time_to_dos == NULL ||
+            !cpu_read(vm, regs->ds, regs->esi & DOS_OFFSET_MASK, bytes, sizeof(bytes))) {
+            (void) dos_fail(regs, DOS_ERROR_INVALID_ACCESS);
+            return;
+        }
+        file_time[0] = (uint32_t) (bytes[0] | (bytes[1] << 8) | (bytes[2] << 16)) |
+                       ((uint32_t) bytes[3] << 24);
+        file_time[1] = (uint32_t) (bytes[4] | (bytes[5] << 8) | (bytes[6] << 16)) |
+                       ((uint32_t) bytes[7] << 24);
+        if (!names->os->time_to_dos(names->os_context, file_time, &date, &time, &hundredths)) {
+            (void) dos_fail(regs, DOS_ERROR_INVALID_FUNCTION);
+            return;
+        }
+        dos_set_word(&regs->ecx, time);
+        dos_set_word(&regs->edx, date);
+        regs->ebx = (regs->ebx & 0xFFFF00FFU) | ((uint32_t) hundredths << 8);
+        (void) dos_succeed(regs);
+        return;
+    }
+    if (way != 1 || names->os->time_from_dos == NULL ||
+        !names->os->time_from_dos(names->os_context, (uint16_t) (regs->edx & DOS_OFFSET_MASK),
+                                  (uint16_t) (regs->ecx & DOS_OFFSET_MASK),
+                                  (uint8_t) ((regs->ebx >> 8) & 0xFFU), file_time)) {
+        (void) dos_fail(regs, DOS_ERROR_INVALID_FUNCTION);
+        return;
+    }
+    for (uint32_t at = 0; at < 4U; at++) {
+        bytes[at] = (uint8_t) ((file_time[0] >> (8U * at)) & 0xFFU);
+        bytes[4U + at] = (uint8_t) ((file_time[1] >> (8U * at)) & 0xFFU);
+    }
+    if (!cpu_write(vm, regs->es, regs->edi & DOS_OFFSET_MASK, bytes, sizeof(bytes))) {
+        (void) dos_fail(regs, DOS_ERROR_INVALID_ACCESS);
+        return;
+    }
+    (void) dos_succeed(regs);
+}
+
 bool long_names_call(DosLongNames *names, Vm *vm, Dos *dos, GuestRegs *regs)
 {
     uint8_t function = (uint8_t) (regs->eax & 0xFFU);
@@ -532,6 +584,9 @@ bool long_names_call(DosLongNames *names, Vm *vm, Dos *dos, GuestRegs *regs)
     switch (function) {
     case 0xA0:
         volume(names, vm, regs);
+        return true;
+    case 0xA7:
+        time_convert(names, vm, regs);
         return true;
     case 0x39:
     case 0x3A:

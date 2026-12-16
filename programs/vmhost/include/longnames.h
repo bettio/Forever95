@@ -80,6 +80,14 @@ typedef struct
     /* The file system's name of the drive whose root is @p root. */
     bool (*volume_name)(void *context, const char *root, char *out, uint32_t size,
                         uint16_t *error_out);
+    /*
+     * A FILETIME, its low and high words, as DOS's date and time and the
+     * hundredths past the time's even second; and back.
+     */
+    bool (*time_to_dos)(void *context, const uint32_t file_time[2], uint16_t *date_out,
+                        uint16_t *time_out, uint8_t *hundredths_out);
+    bool (*time_from_dos)(void *context, uint16_t date, uint16_t time, uint8_t hundredths,
+                          uint32_t file_time_out[2]);
 } DosLongOs;
 
 /* The searches 714Eh hands out at once. */
@@ -106,6 +114,9 @@ void long_names_start(DosLongNames *names, const DosLongOs *os, void *os_context
  * 7160h, 716Ch and 71A1h for @p dos's program: false for any other call
  */
 bool long_names_call(DosLongNames *names, Vm *vm, Dos *dos, GuestRegs *regs);
+
+/* DosOs's volume_info for DOSHOST, through GetVolumeInformationA (W16HOST has none). */
+bool long_os_volume_info(void *context, uint8_t drive, DosVolume *volume_out, uint16_t *error_out);
 
 /** @brief Every search still open closed, as the program ends */
 void long_names_end(DosLongNames *names);

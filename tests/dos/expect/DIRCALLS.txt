@@ -1,0 +1,8 @@
+=DIRCALLS:440D|cf=0|level=0000|serial=19951108|label=NO NAME    |file_system=FAT32   
+=DIRCALLS:7303|cf=0|size=002C|bytes_a_sector=512|free_of_total=1|sectors=1|units=1
+=DIRCALLS:11_label|al=FF
+=DIRCALLS:11_names|al=00|drive=03|name=EDITSTRTEXE|attributes=20
+=DIRCALLS:12_names|al=00|drive=03|name=FILEINFOEXE|attributes=20
+=DIRCALLS:71A7_to_file|cf=0|file_time=C0C50AA4B891BB01
+=DIRCALLS:71A7_to_dos|cf=0|date=2118|time=6458|hundredths=150
+=DIRCALLS:END|verdict=0

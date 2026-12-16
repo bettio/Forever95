@@ -123,6 +123,14 @@ typedef struct
     char name[13];
 } DosFound;
 
+/* A volume's serial number, its label ("" for none) and its file system's name, for 440Dh 0866h. */
+typedef struct
+{
+    uint32_t serial;
+    char label[12];
+    char file_system[9];
+} DosVolume;
+
 /* A drive's space, before 36h fits it to DOS's words. */
 typedef struct
 {
@@ -191,6 +199,8 @@ typedef struct
     uint8_t (*drive_get)(void *context);
     bool (*drive_set)(void *context, uint8_t drive);
     bool (*drive_space)(void *context, uint8_t drive, DosSpace *space_out);
+    /* Drive @p drive's volume (0 for A:). */
+    bool (*volume_info)(void *context, uint8_t drive, DosVolume *volume_out, uint16_t *error_out);
     /* A search's first name and its handle (0 is none), its next names, and its end. */
     bool (*find_first)(void *context, const char *pattern, uint8_t attributes, DosFound *found_out,
                        uint32_t *search_out, uint16_t *error_out);

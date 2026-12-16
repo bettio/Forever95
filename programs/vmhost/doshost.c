@@ -1077,6 +1077,7 @@ void mainCRTStartup(void)
     host_os.port_in = on_port_in;
     host_os.port_out = on_port_out;
     host_os.write = on_write;
+    host_os.volume_info = long_os_volume_info;
     /* The environment's header, which dos_load lays first, starts the chain. */
     if (!dos_memory_start(&vm, &host.memory, (uint16_t) (DOS_ENVIRONMENT_SEGMENT - 1U))) {
         ExitProcess(EXIT_NO_MEGABYTE);

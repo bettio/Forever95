@@ -35,6 +35,26 @@
 #define TEMPLATE_SIZE 11U
 
 /* 36h's answer as Windows 95 gives it: no more clusters than FFF6h, up to 64 sectors each. */
+/*
+ * An FCB, after an extended one's header of FFh, five bytes and the
+ * attributes: the drive, the name's 11 bytes, then the current block, where
+ * 11h keeps its search for 12h. What a search finds goes to the DTA as such
+ * a header, the drive and the directory entry.
+ */
+#define FCB_EXTENDED 0xFFU
+#define FCB_HEADER 7U
+#define FCB_ATTRIBUTES 6U
+#define FCB_SEARCH 0x0CU
+#define FCB_FOUND_BYTES (FCB_HEADER + 1U + 32U)
+#define ENTRY_ATTRIBUTES 11U
+#define ENTRY_TIME 22U
+#define ENTRY_DATE 24U
+#define ENTRY_SIZE 28U
+#define ATTRIBUTE_LABEL 0x08U
+#define FCB_NONE 0xFFU
+/* 7303h's answer: its size, a version, then the drive's space in eight double words. */
+#define EXTENDED_SPACE_SIZE 0x2CU
+#define ERROR_BAD_LENGTH 0x18U
 #define CLUSTERS_MAX 0xFFF6U
 #define SECTORS_PER_CLUSTER_MAX 64U
 
@@ -142,6 +162,12 @@ static void device_name(const char *path, char *name, uint32_t size)
     name[at] = '\0';
 }
 
+static void put_dword(uint8_t *bytes, uint32_t at, uint32_t value)
+{
+    put_word(bytes, at, value & DOS_OFFSET_MASK);
+    put_word(bytes, at + 2U, value >> 16);
+}
+
 /* The DTA's search slot, from 1; the host's search is dos->searches[slot - 1]. */
 static uint16_t slot_of(const uint8_t *dta)
 {
@@ -220,6 +246,169 @@ static cpu_next_t find_first(Vm *vm, Dos *dos, GuestRegs *regs)
         return dos_fail(regs, DOS_ERROR_NO_MORE_FILES);
     }
     dos_set_word(&regs->eax, 0);
+
+    return dos_succeed(regs);
+}
+
+/*
+ * What an FCB search found, into the DTA: an extended FCB's header when the
+ * search's FCB was one, the drive, then the directory entry with the name's
+ * 11 bytes, the attributes, the time, the date and the size.
+ */
+static bool put_fcb_found(Vm *vm, const Dos *dos, bool extended, uint8_t drive, const char *name,
+                          const DosFound *found)
+{
+    uint8_t answer[FCB_FOUND_BYTES] = {0};
+    uint32_t at = 0;
+
+    if (extended) {
+        answer[0] = FCB_EXTENDED;
+        answer[FCB_ATTRIBUTES] = found->attributes;
+        at = FCB_HEADER;
+    }
+    answer[at] = (uint8_t) (drive + 1U);
+    template_of(name, &answer[at + 1U]);
+    answer[at + 1U + ENTRY_ATTRIBUTES] = found->attributes;
+    put_word(answer, at + 1U + ENTRY_TIME, found->time);
+    put_word(answer, at + 1U + ENTRY_DATE, found->date);
+    put_dword(answer, at + 1U + ENTRY_SIZE, found->size);
+
+    return cpu_write(vm, dos->dta_segment, dos->dta_offset, answer, at + 33U);
+}
+
+/*
+ * 11h and 12h: the first and the next name an FCB's name matches, AL 00h
+ * when there is one and FFh when not. An extended FCB's attributes widen the
+ * search as 4Eh's do; the volume label's alone (DIR's, D2's SP5 c119) finds
+ * the label, or nothing on a volume with none. A name's '.' and '..' are
+ * found as DOS keeps them.
+ */
+static cpu_next_t fcb_find(Vm *vm, Dos *dos, GuestRegs *regs, bool first)
+{
+    uint16_t at = (uint16_t) (regs->edx & DOS_OFFSET_MASK);
+    uint8_t fcb[FCB_HEADER + 12U + 2U];
+    bool extended;
+    uint16_t inner;
+    uint8_t attributes = 0;
+    uint8_t drive;
+    char pattern[16];
+    uint32_t length = 0;
+    DosFound found;
+    uint16_t error = DOS_ERROR_NO_MORE_FILES;
+
+    if (!cpu_read(vm, regs->ds, at, fcb, sizeof(fcb))) {
+        regs->eax = (regs->eax & ~0xFFU) | FCB_NONE;
+        return CpuGoOn;
+    }
+    extended = fcb[0] == FCB_EXTENDED;
+    inner = extended ? FCB_HEADER : 0U;
+    if (extended) {
+        attributes = fcb[FCB_ATTRIBUTES];
+    }
+    drive = fcb[inner] != 0 ? (uint8_t) (fcb[inner] - 1U) : drive_of(dos, "");
+    regs->eax = (regs->eax & ~0xFFU) | FCB_NONE;
+    if (attributes == ATTRIBUTE_LABEL) {
+        DosVolume volume;
+
+        if (first && has(dos->os->volume_info) &&
+            dos->os->volume_info(dos->os_context, drive, &volume, &error) &&
+            volume.label[0] != '\0') {
+            DosFound label = {0};
+            char named[13];
+            uint32_t n = 0;
+
+            label.attributes = ATTRIBUTE_LABEL;
+            for (uint32_t i = 0; volume.label[i] != '\0' && n < 12U; i++) {
+                if (i == 8U) {
+                    named[n++] = '.';
+                }
+                named[n++] = volume.label[i];
+            }
+            named[n] = '\0';
+            if (put_fcb_found(vm, dos, extended, drive, named, &label)) {
+                regs->eax &= ~0xFFU;
+            }
+        }
+        return CpuGoOn;
+    }
+    if (!has(dos->os->find_first)) {
+        return CpuGoOn;
+    }
+
+    uint16_t slot = (uint16_t) (fcb[inner + FCB_SEARCH] | (fcb[inner + FCB_SEARCH + 1U] << 8));
+
+    if (first) {
+        pattern[length++] = (char) ('A' + drive);
+        pattern[length++] = ':';
+        for (uint32_t i = 0; i < 8U && fcb[inner + 1U + i] != ' '; i++) {
+            pattern[length++] = (char) fcb[inner + 1U + i];
+        }
+        pattern[length++] = '.';
+        for (uint32_t i = 0; i < 3U && fcb[inner + 9U + i] != ' '; i++) {
+            pattern[length++] = (char) fcb[inner + 9U + i];
+        }
+        pattern[length] = '\0';
+        slot = (uint16_t) (dos->next_search % DOS_SEARCHES + 1U);
+        dos->next_search++;
+        end_search(dos, slot);
+
+        uint32_t search = 0;
+
+        if (!dos->os->find_first(dos->os_context, pattern, attributes, &found, &search, &error)) {
+            return CpuGoOn;
+        }
+        dos->searches[slot - 1U] = search;
+        fcb[inner + FCB_SEARCH] = (uint8_t) (slot & 0xFFU);
+        fcb[inner + FCB_SEARCH + 1U] = (uint8_t) (slot >> 8);
+        (void) cpu_write(vm, regs->ds, (uint16_t) (at + inner + FCB_SEARCH),
+                         &fcb[inner + FCB_SEARCH], 2);
+    } else if (slot == 0 || slot > DOS_SEARCHES || dos->searches[slot - 1U] == 0 ||
+               !dos->os->find_next(dos->os_context, dos->searches[slot - 1U], &found, &error)) {
+        end_search(dos, slot);
+        return CpuGoOn;
+    }
+    if (put_fcb_found(vm, dos, extended, drive, found.name, &found)) {
+        regs->eax &= ~0xFFU;
+    }
+
+    return CpuGoOn;
+}
+
+/*
+ * 7303h: the free space of DS:DX's drive as FAT32's call gives it, into
+ * ES:DI's CX bytes: its size, a version, then sectors a cluster, bytes a
+ * sector, free and all clusters, free and all sectors, free and all clusters
+ * again, none of them fitted to 36h's words (DIR's "bytes free", D2's SP5
+ * c271). A buffer under 2Ch bytes is refused (PROVISIONAL: its error).
+ */
+static cpu_next_t extended_space(Vm *vm, Dos *dos, GuestRegs *regs)
+{
+    char root[DOS_PATH_SIZE];
+    uint8_t answer[EXTENDED_SPACE_SIZE] = {0};
+    DosSpace space;
+
+    if ((regs->ecx & DOS_OFFSET_MASK) < EXTENDED_SPACE_SIZE) {
+        return dos_fail(regs, ERROR_BAD_LENGTH);
+    }
+    if (!dos_path_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, root)) {
+        return dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
+    }
+    if (!has(dos->os->drive_space) ||
+        !dos->os->drive_space(dos->os_context, drive_of(dos, root), &space)) {
+        return dos_fail(regs, DOS_ERROR_INVALID_DRIVE);
+    }
+    put_word(answer, 0, EXTENDED_SPACE_SIZE);
+    put_dword(answer, 4, space.sectors_per_cluster);
+    put_dword(answer, 8, space.bytes_per_sector);
+    put_dword(answer, 12, space.free_clusters);
+    put_dword(answer, 16, space.total_clusters);
+    put_dword(answer, 20, space.free_clusters * space.sectors_per_cluster);
+    put_dword(answer, 24, space.total_clusters * space.sectors_per_cluster);
+    put_dword(answer, 28, space.free_clusters);
+    put_dword(answer, 32, space.total_clusters);
+    if (!cpu_write(vm, regs->es, regs->edi & DOS_OFFSET_MASK, answer, sizeof(answer))) {
+        return dos_fail(regs, DOS_ERROR_INVALID_ACCESS);
+    }
 
     return dos_succeed(regs);
 }
@@ -445,6 +634,16 @@ bool dos_dirs_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out)
         return true;
     case 0x36:
         *next_out = free_space(dos, regs);
+        return true;
+    case 0x11:
+    case 0x12:
+        *next_out = fcb_find(vm, dos, regs, function == 0x11);
+        return true;
+    case 0x73:
+        if (al != 0x03) {
+            return false;
+        }
+        *next_out = extended_space(vm, dos, regs);
         return true;
     case 0x39:
     case 0x3A:

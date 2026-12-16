@@ -350,6 +350,60 @@ static bool volume_name(void *context, const char *root, char *out, uint32_t siz
     return true;
 }
 
+static bool time_to_dos(void *context, const uint32_t file_time[2], uint16_t *date_out,
+                        uint16_t *time_out, uint8_t *hundredths_out)
+{
+    FILETIME given = {file_time[0], file_time[1]};
+    SYSTEMTIME split;
+    WORD date = 0;
+    WORD time = 0;
+
+    (void) context;
+    if (!FileTimeToDosDateTime(&given, &date, &time) || !FileTimeToSystemTime(&given, &split)) {
+        return false;
+    }
+    *date_out = date;
+    *time_out = time;
+    *hundredths_out = (uint8_t) ((split.wSecond % 2U) * 100U + split.wMilliseconds / 10U);
+
+    return true;
+}
+
+static bool time_from_dos(void *context, uint16_t date, uint16_t time, uint8_t hundredths,
+                          uint32_t file_time_out[2])
+{
+    FILETIME made;
+    uint32_t extra = hundredths * 100000UL;
+
+    (void) context;
+    if (!DosDateTimeToFileTime(date, time, &made)) {
+        return false;
+    }
+    file_time_out[0] = made.dwLowDateTime + extra;
+    file_time_out[1] = made.dwHighDateTime + (file_time_out[0] < extra ? 1U : 0U);
+
+    return true;
+}
+
+bool long_os_volume_info(void *context, uint8_t drive, DosVolume *volume_out, uint16_t *error_out)
+{
+    char root[4] = {(char) ('A' + drive), ':', '\\', '\0'};
+    DWORD serial = 0;
+
+    (void) context;
+    volume_out->label[0] = '\0';
+    volume_out->file_system[0] = '\0';
+    if (drive >= 26U ||
+        !GetVolumeInformationA(root, volume_out->label, sizeof(volume_out->label), &serial, 0, 0,
+                               volume_out->file_system, sizeof(volume_out->file_system))) {
+        *error_out = DOS_ERROR_INVALID_DRIVE;
+        return false;
+    }
+    volume_out->serial = serial;
+
+    return true;
+}
+
 const DosLongOs long_os = {
     .find_first = find_first,
     .find_next = find_next,
@@ -358,4 +412,6 @@ const DosLongOs long_os = {
     .path_allocated = path_allocated,
     .path_name = path_name,
     .volume_name = volume_name,
+    .time_to_dos = time_to_dos,
+    .time_from_dos = time_from_dos,
 };

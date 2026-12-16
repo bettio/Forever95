@@ -719,13 +719,17 @@ static bool mem_found(uint32_t from, DosFound *found_out, uint32_t *at_out)
 }
 
 static uint32_t search_at;
+/* The pattern and attributes the last search was given, and the volume's label ("" for none). */
+static char searched[32];
+static uint8_t searched_attributes;
+static char volume_label[12];
 
 static bool mem_find_first(void *context, const char *pattern, uint8_t attributes,
                            DosFound *found_out, uint32_t *search_out, uint16_t *error_out)
 {
     (void) context;
-    (void) pattern;
-    (void) attributes;
+    strncpy(searched, pattern, sizeof(searched) - 1);
+    searched_attributes = attributes;
     if (!mem_found(0, found_out, &search_at)) {
         *error_out = 18;
         return false;
@@ -742,6 +746,22 @@ static bool mem_find_next(void *context, uint32_t search, DosFound *found_out, u
         *error_out = 18;
         return false;
     }
+
+    return true;
+}
+
+static bool mem_volume_info(void *context, uint8_t drive, DosVolume *volume_out,
+                            uint16_t *error_out)
+{
+    (void) context;
+    if (drive != 2) {
+        *error_out = 15;
+        return false;
+    }
+    memset(volume_out, 0, sizeof(*volume_out));
+    volume_out->serial = 0x3D551322U;
+    strncpy(volume_out->label, volume_label, sizeof(volume_out->label) - 1);
+    strncpy(volume_out->file_system, "FAT", sizeof(volume_out->file_system) - 1);
 
     return true;
 }
@@ -782,6 +802,7 @@ static const DosOs with_dirs = {
     .dir_get = mem_dir_get,
     .drive_get = mem_drive_get,
     .drive_space = mem_drive_space,
+    .volume_info = mem_volume_info,
     .find_first = mem_find_first,
     .find_next = mem_find_next,
     .find_close = mem_find_close,
@@ -852,6 +873,96 @@ static void test_dirs(void)
     host_expect_u32("62h: the PSP", regs.ebx & 0xFFFF, dos.psp);
     call(&regs, 0x5100, 0, 0, 0);
     host_expect_u32("51h too", regs.ebx & 0xFFFF, dos.psp);
+}
+
+/* What DIR and VOL ask of DOS (D2's SP5): 440Dh 0866h's media ID and 7303h's free space. */
+static void test_volume(void)
+{
+    GuestRegs regs = start_files(0x440D, "A.TXT");
+    uint8_t id[25];
+    uint8_t space[0x2C];
+
+    dos_start(&vm, &dos, &with_dirs, &drive, dos.psp);
+    volume_label[0] = '\0';
+    memset(id, 0xEE, sizeof(id));
+    cpu_write(&vm, regs.ds, 0x300, id, sizeof(id));
+    call(&regs, 0x440D, 3, 0x0866, 0x300);
+    host_expect("440Dh 0866h on C:", !carried(&regs));
+    cpu_read(&vm, regs.ds, 0x300, id, sizeof(id));
+    host_expect_u32("a word 0 first", (uint32_t) (id[0] | id[1]), 0);
+    host_expect("the serial, low word first",
+                id[2] == 0x22 && id[3] == 0x13 && id[4] == 0x55 && id[5] == 0x3D);
+    host_expect("no label: NO NAME, blanks after", memcmp(&id[6], "NO NAME    ", 11) == 0);
+    host_expect("the file system's name, blanks after", memcmp(&id[17], "FAT     ", 8) == 0);
+    strcpy(volume_label, "MYDISK");
+    call(&regs, 0x440D, 0, 0x0866, 0x300);
+    cpu_read(&vm, regs.ds, 0x300, id, sizeof(id));
+    host_expect("BL 0, the current drive's; its label", memcmp(&id[6], "MYDISK     ", 11) == 0);
+    host_expect_u32("a drive with no volume: 15", call(&regs, 0x440D, 1, 0x0866, 0x300), 15);
+    host_expect("with the carry", carried(&regs));
+
+    cpu_write(&vm, regs.ds, 0x200, "C:\\", 4);
+    regs.es = regs.ds;
+    regs.edi = 0x380;
+    call(&regs, 0x7303, 0, 0x2C, 0x200);
+    host_expect("7303h on C:\\", !carried(&regs));
+    cpu_read(&vm, regs.ds, 0x380, space, sizeof(space));
+    host_expect_u32("its size first", (uint32_t) (space[0] | (space[1] << 8)), 0x2C);
+    host_expect_u32("sectors a cluster", space[4], 8);
+    host_expect_u32("bytes a sector", (uint32_t) (space[8] | (space[9] << 8)), 512);
+    host_expect_u32("free clusters, not fitted to 36h's words",
+                    (uint32_t) (space[12] | (space[13] << 8) | (space[14] << 16)), 400000);
+    host_expect_u32("all clusters", (uint32_t) (space[16] | (space[17] << 8) | (space[18] << 16)),
+                    1000000);
+    host_expect_u32("free sectors", (uint32_t) (space[20] | (space[21] << 8) | (space[22] << 16)),
+                    3200000);
+    regs.edi = 0x380;
+    host_expect_u32("a buffer under 2Ch: 18h", call(&regs, 0x7303, 0, 0x20, 0x200), 0x18);
+    host_expect("with the carry", carried(&regs));
+}
+
+/*
+ * 11h and 12h: names an FCB's name matches, into the DTA as an FCB and its
+ * directory entry; with an extended FCB's label attribute alone, the label
+ * (DIR's, D2's SP5 c119: none there, AL FFh).
+ */
+static void test_fcb_find(void)
+{
+    static const uint8_t label_fcb[] = {0xFF, 0,   0,   0,   0,   0,   0x08, 3, '?', '?', '?', '?',
+                                        '?',  '?', '?', '?', '?', '?', '?',  0, 0,   0,   0};
+    static const uint8_t names_fcb[] = {0,   '?', '?', '?', '?', '?', '?', '?',
+                                        '?', 'T', 'X', 'T', 0,   0,   0,   0};
+    GuestRegs regs = start_files(0x1100, "A.TXT");
+    uint8_t found[40];
+
+    dos_start(&vm, &dos, &with_dirs, &drive, dos.psp);
+    host_expect_u32("3Ch: a file to find", call(&regs, 0x3C00, 0, 0, 0x200), 5);
+    call(&regs, 0x3E00, 5, 0, 0);
+    call(&regs, 0x1A00, 0, 0, 0x400);
+    volume_label[0] = '\0';
+    cpu_write(&vm, regs.ds, 0x300, label_fcb, sizeof(label_fcb));
+    host_expect_u32("11h for the label, none there: AL FFh",
+                    call(&regs, 0x1100, 0, 0, 0x300) & 0xFF, 0xFF);
+    strcpy(volume_label, "MYDISK");
+    host_expect_u32("a label there: AL 00h", call(&regs, 0x1100, 0, 0, 0x300) & 0xFF, 0x00);
+    cpu_read(&vm, regs.ds, 0x400, found, sizeof(found));
+    host_expect("as an extended FCB: FFh, the label's attribute",
+                found[0] == 0xFF && found[6] == 0x08);
+    host_expect_u32("its drive, C:", found[7], 3);
+    host_expect("the label's 11 bytes", memcmp(&found[8], "MYDISK     ", 11) == 0);
+    host_expect_u32("the entry's attribute", found[19], 0x08);
+    host_expect_u32("12h after a label: nothing more", call(&regs, 0x1200, 0, 0, 0x300) & 0xFF,
+                    0xFF);
+
+    cpu_write(&vm, regs.ds, 0x300, names_fcb, sizeof(names_fcb));
+    host_expect_u32("11h for names: AL 00h", call(&regs, 0x1100, 0, 0, 0x300) & 0xFF, 0x00);
+    host_expect_string("the search's pattern, on the current drive", searched, "C:????????.TXT");
+    host_expect_u32("a plain FCB's attributes: none", searched_attributes, 0);
+    cpu_read(&vm, regs.ds, 0x400, found, sizeof(found));
+    host_expect_u32("the drive first", found[0], 3);
+    host_expect("then the name's 11 bytes", memcmp(&found[1], "A       TXT", 11) == 0);
+    host_expect_u32("the size", (uint32_t) (found[29] | (found[30] << 8)), named("A.TXT")->size);
+    host_expect_u32("12h: no more", call(&regs, 0x1200, 0, 0, 0x300) & 0xFF, 0xFF);
 }
 
 /*
@@ -937,6 +1048,8 @@ void test_vmhost_dos(void)
     test_parse();
     test_redirected();
     test_verify();
+    test_volume();
+    test_fcb_find();
     test_writes();
     test_version();
     test_vectors();

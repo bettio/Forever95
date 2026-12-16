@@ -32,6 +32,9 @@
 #define DOS_FILE_AUX 0U
 #define DOS_FILE_PRN 2U
 #define ATTRIBUTE_DIRECTORY 0x10U
+/* 440Dh's category and function: a disk's media ID, 25 bytes. */
+#define MEDIA_ID 0x0866U
+#define MEDIA_ID_SIZE 25U
 #define FILE_NOT_WRITTEN 0x0040U
 #define FREE_HANDLE 0xFFU
 #define PSP_HANDLES 0x34U
@@ -700,6 +703,52 @@ static cpu_next_t device_information(Vm *vm, Dos *dos, GuestRegs *regs)
     return dos_succeed(regs);
 }
 
+/*
+ * 440Dh 0866h: BL's drive's media ID into DS:DX: a word 0, the volume's
+ * serial number, its label ("NO NAME" with none) and its file system's name,
+ * each padded with blanks, as DIR and VOL read them (D2's SP5 c121). The
+ * name is the volume's as Win32 gives it, not its boot sector's
+ * (PROVISIONAL: neither DIR nor VOL shows it).
+ */
+static cpu_next_t media_id(Vm *vm, Dos *dos, GuestRegs *regs)
+{
+    uint8_t asked = (uint8_t) (regs->ebx & 0xFFU);
+    uint8_t drive = asked != 0
+                        ? (uint8_t) (asked - 1U)
+                        : (dos->os->drive_get != NULL ? dos->os->drive_get(dos->os_context) : 2U);
+    DosVolume volume;
+    uint16_t error = DOS_ERROR_INVALID_DRIVE;
+    uint8_t id[MEDIA_ID_SIZE] = {0};
+    const char *label;
+
+    if (dos->os->volume_info == NULL ||
+        !dos->os->volume_info(dos->os_context, drive, &volume, &error)) {
+        return dos_fail(regs, error);
+    }
+    id[2] = (uint8_t) (volume.serial & 0xFFU);
+    id[3] = (uint8_t) ((volume.serial >> 8) & 0xFFU);
+    id[4] = (uint8_t) ((volume.serial >> 16) & 0xFFU);
+    id[5] = (uint8_t) (volume.serial >> 24);
+    label = volume.label[0] != '\0' ? volume.label : "NO NAME";
+    for (uint32_t at = 0; at < 11U; at++) {
+        id[6U + at] = ' ';
+    }
+    for (uint32_t at = 0; at < 11U && label[at] != '\0'; at++) {
+        id[6U + at] = (uint8_t) label[at];
+    }
+    for (uint32_t at = 0; at < 8U; at++) {
+        id[17U + at] = ' ';
+    }
+    for (uint32_t at = 0; at < 8U && volume.file_system[at] != '\0'; at++) {
+        id[17U + at] = (uint8_t) volume.file_system[at];
+    }
+    if (!cpu_write(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, id, sizeof(id))) {
+        return dos_fail(regs, DOS_ERROR_INVALID_ACCESS);
+    }
+
+    return dos_succeed(regs);
+}
+
 bool dos_files_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out)
 {
     uint8_t function = (uint8_t) ((regs->eax >> 8) & 0xFFU);
@@ -736,6 +785,10 @@ bool dos_files_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out)
         *next_out = file_time(vm, dos, regs);
         return true;
     case 0x44:
+        if ((regs->eax & 0xFFU) == 0x0DU && (regs->ecx & DOS_OFFSET_MASK) == MEDIA_ID) {
+            *next_out = media_id(vm, dos, regs);
+            return true;
+        }
         if ((regs->eax & 0xFFU) != 0) {
             return false;
         }

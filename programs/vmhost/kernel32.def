@@ -60,3 +60,4 @@ GetWindowsDirectoryA@8
 VirtualAlloc@16
 VirtualFree@12
 GetConsoleMode@8
+FileTimeToSystemTime@8
