@@ -390,6 +390,15 @@ static uint32_t wave_write(uint32_t owner, uint32_t pointer, uint32_t length, ui
         uint32_t slot = free_slot();
 
         while (slot == WAVE_NO_SLOT) {
+            /*
+             * Every slot is queued: the stream must play for one to come back,
+             * so a buffer larger than them all starts it here. A paused stream
+             * waits for its restart.
+             */
+            if (!device.started && !device.paused) {
+                send(SOUND_CMD_START);
+                device.started = true;
+            }
             thread_wait_for_reply(&device.waiting);
             if (!still(generation) || device.epoch != epoch || device.owner != owner) {
                 buffer->complete = true;

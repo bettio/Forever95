@@ -4397,6 +4397,7 @@ static void run_component_wave_suite(const SuiteContext *context)
         {"wave_finished", APP_WAVE_FINISHED},
         {"wave_closed", APP_WAVE_CLOSED},
         {"wave_stack_balance", APP_WAVE_STACK_BALANCE},
+        {"wave_large", APP_WAVE_LARGE},
     };
 
     run_wave_checks(context, wave_checks, sizeof(wave_checks) / sizeof(wave_checks[0]), 2);

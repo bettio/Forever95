@@ -2653,6 +2653,7 @@
 #define APP_WAVE_FINISHED 0x0020
 #define APP_WAVE_CLOSED 0x0040
 #define APP_WAVE_STACK_BALANCE 0x0080
+#define APP_WAVE_LARGE 0x0100
 
 /* gui.winmm_waveout, one bit per check WINMM's waveOut program makes (ADR-387). */
 #define APP_WINMM_DEVICES 0x0001

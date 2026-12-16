@@ -190,6 +190,28 @@ static unsigned long run_child(void)
     return ok ? code : CHILD_FAILED;
 }
 
+/* 33 of the device's 4 KiB slots of silence: one buffer larger than all 32 together. */
+static unsigned char silence[33 * 4096];
+
+/* Waits until the buffer @p id has finished. */
+static int wait_for(unsigned long id)
+{
+    unsigned long ids[8];
+
+    for (;;) {
+        unsigned long count = 0;
+
+        if (wave(WAVE_OP_WAIT, (unsigned long) ids, 8, &count) != WAVE_OK || count == 0) {
+            return 0;
+        }
+        for (unsigned long i = 0; i < count; i++) {
+            if (ids[i] == id) {
+                return 1;
+            }
+        }
+    }
+}
+
 /* Every buffer written comes back finished, in the order written. */
 static int wait_all_in_order(void)
 {
@@ -261,6 +283,12 @@ void mainCRTStartup(void)
         if (wave(WAVE_OP_CLOSE, 0, 0, 0) == WAVE_OK &&
             wave(WAVE_OP_WRITE, (unsigned long) tune, 2, 0) == WAVE_NOT_OPEN) {
             checks |= APP_WAVE_CLOSED;
+        }
+        /* A stream's first buffer larger than every slot: it starts as the write waits. */
+        if (wave(WAVE_OP_OPEN, TUNE_PARAMS, 0, 0) == WAVE_OK &&
+            wave(WAVE_OP_WRITE, (unsigned long) silence, sizeof(silence), &value) == WAVE_OK &&
+            wait_for(value) && wave(WAVE_OP_CLOSE, 0, 0, 0) == WAVE_OK) {
+            checks |= APP_WAVE_LARGE;
         }
     }
     if (stack_balanced) {

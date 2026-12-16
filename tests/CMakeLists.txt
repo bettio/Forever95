@@ -21102,6 +21102,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: wave_finished PASS"
             "CHECK: wave_closed PASS"
             "CHECK: wave_stack_balance PASS"
+            "CHECK: wave_large PASS"
             "CHECK: wave_after_run PASS"
             "CHECK: wave_released PASS"
             "TEST_RESULT: PASS"
