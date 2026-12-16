@@ -29,6 +29,7 @@
 #include "user_frame.h"
 #include "user_startup.h"
 #include "vm_host.h"
+#include "wave.h"
 
 #ifdef CONFIG_VM86
 #include "low.h"
@@ -403,6 +404,14 @@ static void serve_private(TrapFrame *frame, uint32_t id)
     case SYSCALL_CONSOLE_HOST:
         frame->eax = k32_console_host_serve(frame->ecx, frame->edx);
         return;
+
+    case SYSCALL_WAVE: {
+        uint32_t value;
+
+        frame->eax = wave_serve(frame->ecx, frame->edx, frame->ebx, &value);
+        frame->edx = value;
+        return;
+    }
 
 #ifdef CONFIG_GUI
     case SYSCALL_SYSTEM_MODAL:

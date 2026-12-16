@@ -75,6 +75,13 @@ forever95_build_component(
     SOURCES sb16.c
     OUT_VARIABLE sb16)
 set(FOREVER95_COMPONENT_SB16 "${sb16}" PARENT_SCOPE)
+# The audio server (ADR-386): sDDF's virtualiser between the kernel and a sound driver.
+forever95_build_component(
+    NAME audio.elf
+    DIRECTORY audio
+    SOURCES audio.c
+    OUT_VARIABLE audio)
+set(FOREVER95_COMPONENT_AUDIO "${audio}" PARENT_SCOPE)
 forever95_build_component(
     NAME ataclient.elf
     DIRECTORY tests
@@ -363,6 +370,11 @@ forever95_build_system(
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/sound_misuse.system"
     COMPONENTS "${sb16}" "${sndmisuse}"
     SECTIONS "sndmisuse:.sound_tune=${CMAKE_CURRENT_BINARY_DIR}/tunes/tone_s16.bin")
+# The wave device (ADR-386): the driver and the audio server, which offers the kernel its queues.
+forever95_build_system(
+    NAME wave
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/wave.system"
+    COMPONENTS "${sb16}" "${audio}")
 # DMA memory (ADR-381): a region two components are told the physical address of.
 forever95_build_system(
     NAME dma

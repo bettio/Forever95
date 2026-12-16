@@ -2644,6 +2644,16 @@
 #define APP_RESTART_TOLD 0x0040
 #define APP_RESTART_UNREADY 0x0080
 
+/* component.wave, one bit per check the wave device's program makes (ADR-386). */
+#define APP_WAVE_DEVICES 0x0001
+#define APP_WAVE_NOT_OPEN 0x0002
+#define APP_WAVE_BAD_FORMAT 0x0004
+#define APP_WAVE_OPENED 0x0008
+#define APP_WAVE_BUSY 0x0010
+#define APP_WAVE_FINISHED 0x0020
+#define APP_WAVE_CLOSED 0x0040
+#define APP_WAVE_STACK_BALANCE 0x0080
+
 /* fs.mount, one bit per check the mount program makes (ADR-178). */
 #define APP_FS_MOUNT_PRESENT 0x0001
 #define APP_FS_MOUNT_MISSING 0x0002

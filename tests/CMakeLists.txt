@@ -21060,6 +21060,52 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:"
             "PANIC:")
 
+    # The wave device (ADR-386): the audio server offers the kernel the Sound
+    # Blaster 16 driver's stream, and a program plays C major's arpeggio
+    # through private call 0xF041 in four buffers, which come back finished
+    # in order; what QEMU's card played, recorded, is the tune sample for
+    # sample. Before the open a write and a wait are refused, and so are
+    # formats the card lacks; while the program holds the device, its own
+    # second open and a child's are busy; its close frees it.
+    forever95_build_pe_fixture(
+        NAME app_wave
+        SOURCE app_wave.c
+        DEF kernel32_wave.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_WAVE_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME component.wave
+        APP "${FOREVER95_APP_WAVE_FIXTURE}"
+        SYSTEM wave
+        SOUND sb16
+        SOUND_EXPECT "${CMAKE_SOURCE_DIR}/tests/sound/arpeggio_s16.txt"
+        LABELS "component;sound;win32"
+        TIMEOUT 30
+        EXPECT
+            "COMPONENT_OUT: sb16: Sound Blaster 16 at 220h, DSP 4.05, IRQ 5, DMA 5"
+            "COMPONENT_OUT: audio: offered 1 streams"
+            "SOUND: 27561 frames, mono s16 at 22050 Hz, from frame 0 of the recording: as played"
+            "CHECK: wave_offered PASS"
+            "CHECK: wave_devices PASS"
+            "CHECK: wave_not_open PASS"
+            "CHECK: wave_bad_format PASS"
+            "CHECK: wave_opened PASS"
+            "CHECK: wave_busy PASS"
+            "CHECK: wave_finished PASS"
+            "CHECK: wave_closed PASS"
+            "CHECK: wave_stack_balance PASS"
+            "CHECK: wave_after_run PASS"
+            "CHECK: wave_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "no Sound Blaster"
+            "the kernel has a sound device already"
+            "COMPONENT: audio failed"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
     # C: from the disk the boot carries (ADR-178): the FAT server mounts it
     # through the RAM disk and offers it; what is there answers its
     # attributes under any case, what is not there the error its place

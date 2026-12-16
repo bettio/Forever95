@@ -20,6 +20,7 @@
 #include "thread.h"
 #include "user_access.h"
 #include "volume.h"
+#include "wave.h"
 
 static Component *components;
 static ComponentRegion *regions;
@@ -579,8 +580,12 @@ void component_process_ended(Win32Process *process)
     component->pending = 0;
     component_irqs_release(component);
 
-    /* The drives it served fail what it had not answered (ADR-178). */
+    /*
+     * The drives it served fail what it had not answered (ADR-178), and so
+     * does its sound device (ADR-386).
+     */
     volume_server_ended(component);
+    wave_server_ended(component);
     tell_end(component);
 }
 

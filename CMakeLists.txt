@@ -294,6 +294,7 @@ add_library(forever95_core OBJECT
     kernel/win32/file_path.c
     kernel/win32/device_names.c
     kernel/win32/volume.c
+    kernel/win32/wave.c
     kernel/win32/file_object.c
     kernel/win32/module_resources.c
     kernel/win32/muldiv.c
@@ -381,6 +382,7 @@ target_include_directories(forever95_core PUBLIC
     kernel/arch/i386
     kernel/boot
     kernel/component
+    components/include
     components/include/forever95
     kernel/io
     kernel/libk

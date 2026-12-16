@@ -37,6 +37,7 @@
 #include "user_startup.h"
 #include "vm_host.h"
 #include "wait_queue.h"
+#include "wave.h"
 
 #ifdef CONFIG_GUI
 #include "ldt_table.h"
@@ -1322,6 +1323,7 @@ static void end(Win32Process *process)
     set_state(process, ProcessSlotExited);
     give_files_back(process);
     component_process_ended(process);
+    wave_process_ended(process);
     process_leave_console(process);
     console_owner_gone(process_id(process), end_view);
 

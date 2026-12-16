@@ -75,6 +75,16 @@
  */
 #define COMPONENT_CALL_IRQ_ACK 0xE006U
 
+/*
+ * Offer a sound device to the kernel, as the audio server (ADR-386). In: ECX
+ * where a region of the component's own, laid out as sound_server.h says and
+ * mapped by it alone, starts, EDX where its data region starts, one of its
+ * maps, EBX a channel the start list left unused, which becomes the
+ * component's channel to the kernel. Out: EAX 1 when the device is taken, 0
+ * when the kernel has one already.
+ */
+#define COMPONENT_CALL_OFFER_SOUND 0xE007U
+
 #define COMPONENT_EVENT_NOTIFIED 1U
 #define COMPONENT_EVENT_PROTECTED 2U
 

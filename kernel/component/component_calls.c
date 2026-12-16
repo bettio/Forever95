@@ -19,10 +19,12 @@
 #include "physmap.h"
 #include "scheduler.h"
 #include "serial.h"
+#include "sound_server.h"
 #include "thread.h"
 #include "user_access.h"
 #include "vm.h"
 #include "volume.h"
+#include "wave.h"
 
 /* The line a component writes, its framing and name included, as one serial line. */
 #define COMPONENT_OUTPUT_MARKER "COMPONENT_OUT: "
@@ -119,6 +121,12 @@ static void serve_module_read(const Component *component, TrapFrame *frame)
  */
 static Component kernel_end;
 
+/*
+ * The kernel's end of the channel the audio server offers it (ADR-386): no
+ * component either, and the one sound device it serves.
+ */
+static Component wave_end;
+
 /* The region of the component's own that is mapped at address, or NULL. */
 static ComponentRegion *region_at(const Component *component, uint32_t address)
 {
@@ -181,6 +189,50 @@ static void serve_offer_drive(Component *component, TrapFrame *frame)
 }
 
 /*
+ * The audio server offers a sound device (ADR-386): its region for the
+ * kernel must be one of its maps, which nobody else maps, large enough and
+ * marked as sound_server.h says; its data region one of its maps, which the
+ * driver maps too; its channel one the start list left unused. The kernel
+ * reaches both regions through the direct map, which a contiguous region
+ * makes one range each.
+ */
+static void serve_offer_sound(Component *component, TrapFrame *frame)
+{
+    uint32_t channel = frame->ebx;
+
+    if (channel >= COMPONENT_CHANNELS || component->links[channel].peer != NULL) {
+        refuse(component, "a channel taken: ", channel);
+    }
+
+    ComponentRegion *control = region_at(component, frame->ecx);
+    ComponentRegion *data = region_at(component, frame->edx);
+
+    if (control == NULL || control->references != 1 ||
+        control->frames.size < SOUND_SERVER_REGION_SIZE) {
+        refuse(component, "a sound region at ", frame->ecx);
+    }
+    if (data == NULL || data == control) {
+        refuse(component, "a data region at ", frame->edx);
+    }
+
+    const SoundServerHeader *view = phys_to_virt(control->frames.base);
+
+    if (view->magic != SOUND_SERVER_MAGIC || view->version != SOUND_SERVER_VERSION) {
+        refuse(component, "a sound region of another protocol at ", frame->ecx);
+    }
+    if (!wave_offer(component, control, data, channel)) {
+        frame->eax = 0;
+        return;
+    }
+
+    ComponentLink link = {&wave_end, 0, 0};
+
+    component->links[channel] = link;
+    component->notifies |= (uint64_t) 1 << channel;
+    frame->eax = 1;
+}
+
+/*
  * A notification sets the other end's bit, which stays until that component
  * waits, however many come before: Microkit's notifications are binary
  * semaphores. One to a component not started yet waits for it; one to a
@@ -192,6 +244,10 @@ static void deliver(const ComponentLink *link)
 
     if (peer == &kernel_end) {
         volume_notified(link->peer_id);
+        return;
+    }
+    if (peer == &wave_end) {
+        wave_notified();
         return;
     }
     if (!peer->in_use || peer->generation != link->peer_generation || peer->ended) {
@@ -379,6 +435,10 @@ void component_calls_serve(TrapFrame *frame)
 
     case COMPONENT_CALL_OFFER_DRIVE:
         serve_offer_drive(component, frame);
+        return;
+
+    case COMPONENT_CALL_OFFER_SOUND:
+        serve_offer_sound(component, frame);
         return;
 
     case COMPONENT_CALL_IRQ_ACK:

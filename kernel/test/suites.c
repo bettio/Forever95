@@ -56,6 +56,7 @@
 #include "thread.h"
 #include "user_startup.h"
 #include "volume.h"
+#include "wave.h"
 
 #ifdef CONFIG_GUI
 #include "gfx_suites.h"
@@ -323,6 +324,7 @@
 #define K32_FILES_SUITE "k32.files"
 #define COMPONENT_VOLUME_SUITE "component.volume"
 #define COMPONENT_RESTART_SUITE "component.restart"
+#define COMPONENT_WAVE_SUITE "component.wave"
 #define COMPONENT_VOLUME_DIES_SUITE "component.volume_dies"
 #define COMPONENT_VOLUME_FULL_SUITE "component.volume_full"
 #define FS_MOUNT_SUITE "fs.mount"
@@ -4349,6 +4351,42 @@ static void run_component_restart_suite(const SuiteContext *context)
     volume_set_automount(false);
     run_volume_checks_as(context, restart_checks,
                          sizeof(restart_checks) / sizeof(restart_checks[0]), 2, false, true);
+}
+
+/*
+ * The wave test's list (components/tests/wave.system): the Sound Blaster 16's
+ * driver and the audio server, which offers the kernel its sound device
+ * (ADR-386). The program plays its tune through 0xF041 and leaves the device
+ * free; once the components end, the device goes, and their regions with it.
+ */
+static void run_component_wave_suite(const SuiteContext *context)
+{
+    static const AppCheck wave_checks[] = {
+        {"wave_devices", APP_WAVE_DEVICES},
+        {"wave_not_open", APP_WAVE_NOT_OPEN},
+        {"wave_bad_format", APP_WAVE_BAD_FORMAT},
+        {"wave_opened", APP_WAVE_OPENED},
+        {"wave_busy", APP_WAVE_BUSY},
+        {"wave_finished", APP_WAVE_FINISHED},
+        {"wave_closed", APP_WAVE_CLOSED},
+        {"wave_stack_balance", APP_WAVE_STACK_BALANCE},
+    };
+    PhysSnapshot before = phys_snapshot(context->allocator);
+    ComponentBootReport report;
+    component_boot_result_t started =
+        component_boot_start(context->catalog, context->allocator, &report);
+
+    qemu_test_check("wave_offered",
+                    started == ComponentBootStarted && report.ready_len == 2 && wave_ready());
+    run_self_checking_application(context, wave_checks,
+                                  sizeof(wave_checks) / sizeof(wave_checks[0]));
+    qemu_test_check("wave_after_run", wave_ready() && !wave_held());
+
+    space_baseline = before;
+    process_end_others(process_current());
+
+    qemu_test_check("wave_released",
+                    !wave_live() && components_live() == 0 && component_regions_live() == 0);
 }
 
 /*
@@ -13365,6 +13403,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_volume_full_suite(context);
     } else if (strcmp(name, COMPONENT_RESTART_SUITE) == 0) {
         run_component_restart_suite(context);
+    } else if (strcmp(name, COMPONENT_WAVE_SUITE) == 0) {
+        run_component_wave_suite(context);
     } else if (strcmp(name, FS_MOUNT_SUITE) == 0) {
         run_fs_mount_suite(context, 2);
     } else if (strcmp(name, K32_MAPPING_FILE_SUITE) == 0) {

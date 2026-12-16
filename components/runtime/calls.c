@@ -16,6 +16,7 @@
 #include "forever95/component_abi.h"
 #include "forever95/fs_server.h"
 #include "forever95/module.h"
+#include "forever95/sound_server.h"
 #include "microkit.h"
 
 RuntimeEvent runtime_wait(uint32_t signal, uint32_t reply_due, uint32_t reply)
@@ -107,6 +108,25 @@ uint32_t forever95_offer_drive(char letter, FsRegion *region, uint32_t channel)
                          :
                          : "memory");
     /* The kernel's end is the server's to notify from now on. */
+    if (id == 1) {
+        microkit_notifications |= (uint64_t) 1 << channel;
+    }
+
+    return id;
+}
+
+uint32_t forever95_offer_sound(SoundServerHeader *region, void *data, uint32_t channel)
+{
+    uint32_t id = COMPONENT_CALL_OFFER_SOUND;
+    uint32_t address = (uint32_t) region;
+    uint32_t samples = (uint32_t) data;
+    uint32_t link = channel;
+
+    __asm__ __volatile__("int $0x30"
+                         : "+a"(id), "+c"(address), "+d"(samples), "+b"(link)
+                         :
+                         : "memory");
+    /* As a drive's server: the kernel's end is the server's to notify from now on. */
     if (id == 1) {
         microkit_notifications |= (uint64_t) 1 << channel;
     }
