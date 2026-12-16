@@ -464,6 +464,13 @@ static cpu_next_t int21_call(Vm *vm, Dos *dos, GuestRegs *regs)
         return CpuGoOn;
     case 0x29:
         return parse_name(vm, dos, regs);
+    /* VERIFY on and off; the box starts with it off, as DOS boots (PROVISIONAL). */
+    case 0x2E:
+        dos->verify = vector != 0;
+        return CpuGoOn;
+    case 0x54:
+        set_al(regs, dos->verify ? 1U : 0U);
+        return CpuGoOn;
     /*
      * DOS 7.10, MS-DOS's OEM number (Q101DOSV 30_version); asked with AL=1,
      * BH is DOS's flags instead, none set (D1ENV).
@@ -739,6 +746,7 @@ void dos_start(Vm *vm, Dos *dos, const DosOs *os, void *os_context, uint16_t psp
     dos_files_start(dos);
     dos->dta_segment = psp;
     dos->dta_offset = DOS_DTA;
+    dos->verify = false;
     vm->callouts = &dos_callouts;
     vm->callouts_context = dos;
 }

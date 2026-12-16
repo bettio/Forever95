@@ -391,6 +391,26 @@ multiplex_call_t multiplex_call(DosMultiplex *multiplex, Vm *vm, GuestRegs *regs
         return titles(multiplex, vm, regs);
     case 0x168F:
         return close_command(multiplex, regs);
+    /*
+     * What COMMAND.COM asks and Windows 95's box let through, its registers
+     * back as they went (D2's C1.11): DOSKEY's 4810h before every typed
+     * line, the installable commands' AE00h and AE01h before every command,
+     * 1902h before every batch line, COMMAND.COM's own 5500h, APPEND's B700h,
+     * B707h and B711h. Windows 95 answered 1611h and 4A04h with 0000h, which
+     * this box leaves out: COMMAND.COM goes on with its own defaults
+     * (PROVISIONAL, B8).
+     */
+    case 0x4810:
+    case 0xAE00:
+    case 0xAE01:
+    case 0x1902:
+    case 0x5500:
+    case 0xB700:
+    case 0xB707:
+    case 0xB711:
+    case 0x1611:
+    case 0x4A04:
+        return MultiplexAnswered;
     default:
         return MultiplexNotOurs;
     }
@@ -472,6 +492,15 @@ bool multiplex_dos_call(Vm *vm, GuestRegs *regs)
         return give_table(vm, regs, collating_at);
     case 0x6507:
         return give_table(vm, regs, dbcs_at);
+    /*
+     * The redirected printer's mode and its flush, before every prompt:
+     * refused, as Windows 95's box refused them to COMMAND.COM (D2's C1.11).
+     */
+    case 0x5D08:
+    case 0x5D09:
+        set_word(&regs->eax, 0x0001);
+        set_flag(regs, CARRY, true);
+        return true;
     /* A device's generic call: refused, as Windows 95's box refused MORE's CON display query (D1SPY). */
     case 0x440C:
         set_word(&regs->eax, 0x0001);

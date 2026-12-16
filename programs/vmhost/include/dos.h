@@ -290,6 +290,8 @@ typedef struct
     uint32_t next_search;
     /* The last INT 21h call that failed: its error, which 59h tells. */
     uint16_t last_error;
+    /* VERIFY's setting, which 2Eh sets and 54h reads: writes are checked by nothing here. */
+    bool verify;
 } Dos;
 
 /* What serves a DOS program's events: INT 20h and 21h, its own handlers, the stubs. */

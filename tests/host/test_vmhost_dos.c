@@ -637,6 +637,18 @@ static void test_redirected(void)
     host_expect_u32("02h with handle 1 closed writes nothing", drive.recorded.length[1], 1);
 }
 
+/* 2Eh and 54h: VERIFY's flag, off at the start, kept as 2Eh's AL says. */
+static void test_verify(void)
+{
+    GuestRegs regs = start(0x5400);
+
+    host_expect_u32("54h at the start: off", call(&regs, 0x5400, 0, 0, 0) & 0xFF, 0);
+    call(&regs, 0x2E01, 0, 0, 0);
+    host_expect_u32("on after 2E01h", call(&regs, 0x5400, 0, 0, 0) & 0xFF, 1);
+    call(&regs, 0x2E00, 0, 0, 0);
+    host_expect_u32("off after 2E00h", call(&regs, 0x5400, 0, 0, 0) & 0xFF, 0);
+}
+
 /* A host with no files answers DOS's file functions as a drive with none. */
 static void test_no_files(void)
 {
@@ -924,6 +936,7 @@ void test_vmhost_dos(void)
     test_dirs();
     test_parse();
     test_redirected();
+    test_verify();
     test_writes();
     test_version();
     test_vectors();

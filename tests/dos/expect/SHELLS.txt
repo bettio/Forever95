@@ -1,0 +1,14 @@
+=SHELLS:2F|call=4810|ax=4810|unchanged=1|cf=0
+=SHELLS:2F|call=AE00|ax=AE00|unchanged=1|cf=0
+=SHELLS:2F|call=AE01|ax=AE01|unchanged=1|cf=0
+=SHELLS:2F|call=1902|ax=1902|unchanged=1|cf=0
+=SHELLS:2F|call=5500|ax=5500|unchanged=1|cf=0
+=SHELLS:2F|call=B700|ax=B700|unchanged=1|cf=0
+=SHELLS:2F|call=B707|ax=B707|unchanged=1|cf=0
+=SHELLS:2F|call=B711|ax=B711|unchanged=1|cf=0
+=SHELLS:2F|call=1611|ax=1611|unchanged=1|cf=0
+=SHELLS:2F|call=4A04|ax=4A04|unchanged=1|cf=0
+=SHELLS:21|call=5D08|ax=0001|unchanged=1|cf=1
+=SHELLS:21|call=5D09|ax=0001|unchanged=1|cf=1
+=SHELLS:verify|start=00|on=01|off=00
+=SHELLS:END|verdict=0
