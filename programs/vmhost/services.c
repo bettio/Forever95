@@ -421,15 +421,19 @@ static cpu_next_t on_interrupt(Vm *vm, uint8_t vector, GuestRegs *regs)
  * A handler of the program's that chains to what it found in the vector
  * table reaches the host's stub, HLT then IRET: the host serves the vector,
  * then puts its CF and ZF in the FLAGS the stub's IRET restores, which are
- * the ones its INT pushed.
+ * the ones its INT pushed. A call that ends the program or starts another
+ * goes on in another program, on another stack: there are no FLAGS of its
+ * to set.
  */
 static cpu_next_t serve_stub(Vm *vm, uint8_t vector, GuestRegs *regs)
 {
-    uint32_t at = (regs->esp + 4U) & OFFSET_MASK;
+    uint16_t ss = regs->ss;
+    uint32_t sp = regs->esp;
+    uint32_t at = (sp + 4U) & OFFSET_MASK;
     uint16_t flags;
     cpu_next_t next = serve(vm, vector, regs);
 
-    if (next == CpuGoOn && cpu_read16(vm, regs->ss, at, &flags)) {
+    if (next == CpuGoOn && regs->ss == ss && regs->esp == sp && cpu_read16(vm, ss, at, &flags)) {
         flags = (uint16_t) ((flags & ~(CPU_FLAG_CARRY | CPU_FLAG_ZERO)) |
                             (regs->eflags & (CPU_FLAG_CARRY | CPU_FLAG_ZERO)));
         (void) cpu_write16(vm, regs->ss, at, flags);

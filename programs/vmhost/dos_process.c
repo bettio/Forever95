@@ -581,6 +581,18 @@ static cpu_next_t finish(DosProcesses *processes, Vm *vm, Dos *dos, DosMemory *m
     regs->cs = guest_word(vm, 0, VECTOR_TERMINATE * 4U + 2U);
     regs->eip = guest_word(vm, 0, VECTOR_TERMINATE * 4U);
 
+    /*
+     * A parent whose EXEC came through DOS's stub goes on at the stub's IRET,
+     * which takes the FLAGS from the frame its handler's chain left: the EXEC
+     * worked there too.
+     */
+    if (regs->cs == dos->stub_segment) {
+        uint16_t at = (uint16_t) (regs->esp + 4U);
+
+        (void) cpu_write16(vm, regs->ss, at,
+                           (uint16_t) (guest_word(vm, regs->ss, at) & ~CPU_FLAG_CARRY));
+    }
+
     return CpuGoOn;
 }
 

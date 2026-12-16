@@ -142,7 +142,11 @@ static bool process_drive_space(void *context, uint8_t drive, DosSpace *space_ou
     return drive == 2;
 }
 
+static bool process_interrupt(void *context, Vm *vm, uint8_t vector, GuestRegs *regs,
+                              cpu_next_t *next_out);
+
 static const DosOs process_os = {
+    .interrupt = process_interrupt,
     .write = process_write,
     .stub = process_stub,
     .file_open = process_file_open,
@@ -155,6 +159,15 @@ static const DosOs process_os = {
 };
 
 static const char environment[] = "PATH=C:\\DOS\0";
+
+/* INT 21h as DOSHOST serves it: the process model's calls first, whatever way the call came. */
+static bool process_interrupt(void *context, Vm *vm, uint8_t vector, GuestRegs *regs,
+                              cpu_next_t *next_out)
+{
+    (void) context;
+
+    return vector == 0x21 && dos_process_call(&processes, vm, &dos, &memory, regs, next_out);
+}
 static const uint8_t parent_com[] = {0x90};
 
 static uint16_t word_at(uint16_t segment, uint32_t offset)
@@ -543,6 +556,61 @@ static void test_set_psp(void)
     host_expect_u32("and back", dos.psp, parent);
 }
 
+/*
+ * A call that came through DOS's stub, as a program's INT 21h handler makes
+ * it when it chains: the stub's HLT reached with an IRET frame at SS:SP.
+ */
+static cpu_next_t through_stub(GuestRegs *regs)
+{
+    regs->cs = DOS_STUB_SEGMENT;
+    regs->eip = 0x21 * 2 + 1;
+
+    return vm.callouts->halt(&vm, regs);
+}
+
+/*
+ * A child's end through the stub: its FLAGS go nowhere, though the parent's
+ * memory holds a word, every bit set, where the child's SP + 4 falls.
+ */
+static void test_stub_end(void)
+{
+    GuestRegs regs;
+    uint16_t parent = start_parent(&regs);
+
+    (void) cpu_write16(&vm, parent, 0x0400, 0xFFFF);
+    (void) call(&regs);
+    regs.eax = 0x4C00;
+    regs.esp = 0x03FC;
+    host_expect("the end through the stub goes on in the parent", through_stub(&regs) == CpuGoOn);
+    host_expect_u32("the parent current", dos.psp, parent);
+    host_expect_u32("at its return", regs.eip, 0x150);
+    host_expect_u32("the parent's word as it was", word_at(parent, 0x0400), 0xFFFF);
+}
+
+/* EXEC through the stub: the parent goes on at the stub's IRET, its FLAGS with the carry clear. */
+static void test_stub_exec(void)
+{
+    GuestRegs regs;
+    uint16_t parent = start_parent(&regs);
+
+    /* The chaining handler's PUSHF and far call: FLAGS with the carry set, then CS:IP. */
+    (void) cpu_write16(&vm, parent, 0xFFF0, 0x0150);
+    (void) cpu_write16(&vm, parent, 0xFFF2, parent);
+    (void) cpu_write16(&vm, parent, 0xFFF4, 0x0203);
+    host_expect("EXEC through the stub goes on in the child", through_stub(&regs) == CpuGoOn);
+
+    uint16_t child = dos.psp;
+
+    host_expect("the child current", child != parent);
+    host_expect_u32("the child's INT 22h: the stub's IRET", word_at(child, 0x0A), 0x21 * 2 + 1);
+    regs.eax = 0x4C00;
+    (void) call(&regs);
+    host_expect_u32("the parent goes on at the stub's IRET", regs.eip, 0x21 * 2 + 1);
+    host_expect_u32("in the stub's segment", regs.cs, DOS_STUB_SEGMENT);
+    host_expect_u32("on the chaining handler's frame", regs.esp, 0xFFF0);
+    host_expect_u32("whose FLAGS now say the EXEC worked", word_at(parent, 0xFFF4), 0x0202);
+}
+
 void test_vmhost_process(void)
 {
     test_exec_com();
@@ -553,4 +621,6 @@ void test_vmhost_process(void)
     test_exec_load_only();
     test_exec_overlay();
     test_set_psp();
+    test_stub_end();
+    test_stub_exec();
 }
