@@ -46,7 +46,8 @@ set(FOREVER95_COMPONENT_MODREAD "${modread}" PARENT_SCOPE)
 
 foreach(component IN ITEMS ping pong late raw_notify server client kick raw_call writer reader
                           vandal queue_server queue_client doomed stuck toyfs restart_server
-                          restart_client ports noports irqtest irqkick raw_ack dmaprobe dmapeer)
+                          restart_client ports noports irqtest irqkick raw_ack dmaprobe dmapeer
+                          sndclient)
     forever95_build_component(
         NAME ${component}.elf
         DIRECTORY tests
@@ -67,6 +68,13 @@ forever95_build_component(
     DIRECTORY ata
     SOURCES ata.c
     OUT_VARIABLE ata)
+# The Sound Blaster 16 (ADR-384): sDDF's sound class over its 16-bit DMA.
+forever95_build_component(
+    NAME sb16.elf
+    DIRECTORY sb16
+    SOURCES sb16.c
+    OUT_VARIABLE sb16)
+set(FOREVER95_COMPONENT_SB16 "${sb16}" PARENT_SCOPE)
 forever95_build_component(
     NAME ataclient.elf
     DIRECTORY tests
@@ -318,6 +326,32 @@ forever95_build_system(
     NAME irq
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/irq.system"
     COMPONENTS "${irqtest}" "${irqkick}" "${raw_ack}")
+# The tunes the sound tests play (ADR-382), each made into the section its
+# player reads; the harness holds the recording to the same file.
+foreach(tune IN ITEMS arpeggio_s16 arpeggio_u8)
+    set(tune_section "${CMAKE_CURRENT_BINARY_DIR}/tunes/${tune}.bin")
+    add_custom_command(
+        OUTPUT "${tune_section}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/tunes"
+        COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_SOURCE_DIR}/tools/sound_check.py" section
+                "${CMAKE_SOURCE_DIR}/tests/sound/${tune}.txt" "${tune_section}"
+        DEPENDS "${CMAKE_SOURCE_DIR}/tests/sound/${tune}.txt"
+                "${CMAKE_SOURCE_DIR}/tools/sound_check.py"
+        COMMENT "Making the tune ${tune}"
+        VERBATIM)
+endforeach()
+# Sound through the Sound Blaster 16 (ADR-383, ADR-384): its driver and a
+# client playing a tune, once for each tune.
+forever95_build_system(
+    NAME sound_s16
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/sound.system"
+    COMPONENTS "${sb16}" "${sndclient}"
+    SECTIONS "sndclient:.sound_tune=${CMAKE_CURRENT_BINARY_DIR}/tunes/arpeggio_s16.bin")
+forever95_build_system(
+    NAME sound_u8
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/sound.system"
+    COMPONENTS "${sb16}" "${sndclient}"
+    SECTIONS "sndclient:.sound_tune=${CMAKE_CURRENT_BINARY_DIR}/tunes/arpeggio_u8.bin")
 # DMA memory (ADR-381): a region two components are told the physical address of.
 forever95_build_system(
     NAME dma

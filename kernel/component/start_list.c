@@ -261,14 +261,17 @@ static start_list_error_t check_patch(const StartList *list, uint32_t index)
 }
 
 /*
- * The ports a component may be given: those of the two ATA channels (ADR-193)
- * and the Sound Blaster 16's at its usual 220h (ADR-380).
+ * The ports a component may be given: those of the two ATA channels (ADR-193),
+ * the Sound Blaster 16's at its usual 220h (ADR-380), and the 8237's channel 5
+ * it plays through: its address and count, the second controller's mask, mode
+ * and flip-flop, and its page (ADR-384).
  */
 static const struct
 {
     uint16_t base;
     uint16_t size;
-} allowed_ports[] = {{0x1F0U, 8U}, {0x3F6U, 1U}, {0x170U, 8U}, {0x376U, 1U}, {0x220U, 16U}};
+} allowed_ports[] = {{0x1F0U, 8U},  {0x3F6U, 1U}, {0x170U, 8U}, {0x376U, 1U},
+                     {0x220U, 16U}, {0xC4U, 3U},  {0xD4U, 5U},  {0x8BU, 1U}};
 
 bool start_list_ports_allowed(uint32_t base, uint32_t size)
 {

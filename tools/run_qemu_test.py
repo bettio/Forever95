@@ -26,6 +26,12 @@ import time
 import zlib
 from pathlib import Path
 
+# The build runs this from the source tree, which must stay free of bytecode.
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import sound_check  # noqa: E402
+
 PASS_MARKER = "TEST_RESULT: PASS"
 FAIL_MARKER = "TEST_RESULT: FAIL"
 PANIC_MARKER = "PANIC:"
@@ -83,8 +89,14 @@ def build_command(args):
     if args.qmp_socket:
         command += ["-qmp", f"unix:{args.qmp_socket},server=on,wait=off"]
 
+    # A card held to a tune records what it plays beside the log (ADR-382); another plays to
+    # nothing.
     if getattr(args, "sound", None):
-        command += ["-audiodev", "none,id=sound", "-device", f"{args.sound},audiodev=sound"]
+        backend = "none,id=sound"
+        if getattr(args, "sound_wav", None):
+            backend = (f"wav,id=sound,path={args.sound_wav},"
+                       f"{sound_check.audiodev_options(args.sound_tune)}")
+        command += ["-audiodev", backend, "-device", f"{args.sound},audiodev=sound"]
 
     # The IDE disks (ADR-194, ADR-195): the primary channel's master and its
     # slave, each a copy made for the run, so a run starts from the disk the
@@ -614,6 +626,9 @@ def main():
     parser.add_argument("--sound", choices=("sb16",),
                         help="a sound card in the machine (ADR-380), its output played to "
                              "nothing")
+    parser.add_argument("--sound-expect", metavar="TUNE",
+                        help="the tune the card must have played (ADR-382): what it played is "
+                             "recorded as <log>.wav and held to it")
     parser.add_argument("--boots", type=int, default=1,
                         help="boot the guest this many times on the same --drive, one after "
                              "the other (ADR-194); each boot has to finish well")
@@ -712,6 +727,18 @@ def main():
         Path(args.slave_copy).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(args.slave_drive, args.slave_copy)
 
+    args.sound_wav = None
+    if args.sound_expect:
+        if not args.sound or args.boots != 1:
+            parser.error("--sound-expect needs --sound, and one boot")
+        try:
+            args.sound_tune = sound_check.read_tune(args.sound_expect)
+        except (OSError, sound_check.TuneError) as error:
+            parser.error(str(error))
+        args.sound_wav = str(Path(args.log).with_suffix(".wav"))
+        Path(args.sound_wav).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.sound_wav).unlink(missing_ok=True)
+
     input_batches = None
     if args.input_script:
         try:
@@ -766,6 +793,15 @@ def main():
             failures += frame_failures
             if summary:
                 output += summary + "\n"
+
+    if args.sound_wav:
+        try:
+            sound_failures, summary = sound_check.check(args.sound_expect, args.sound_wav)
+        except (OSError, sound_check.TuneError) as error:
+            sound_failures, summary = [f"the recording: {error}"], None
+        failures += sound_failures
+        if summary:
+            output += summary + "\n"
 
     log_path = Path(args.log)
     log_path.parent.mkdir(parents=True, exist_ok=True)

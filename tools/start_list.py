@@ -54,8 +54,9 @@ REGIONS_MAX = 32
 MAPS_MAX = 64
 IOPORTS_MAX = 16
 # The ports a component may be given: the two ATA channels' (ADR-193), the Sound Blaster 16's
-# (ADR-380).
-ALLOWED_PORTS = ((0x1F0, 8), (0x3F6, 1), (0x170, 8), (0x376, 1), (0x220, 16))
+# (ADR-380) and the DMA controller's channel 5 it plays through (ADR-384).
+ALLOWED_PORTS = ((0x1F0, 8), (0x3F6, 1), (0x170, 8), (0x376, 1), (0x220, 16), (0xC4, 3),
+                 (0xD4, 5), (0x8B, 1))
 IRQS_MAX = 16
 # The 8259 lines a component may be given (ADR-380): the Sound Blaster 16's.
 ALLOWED_IRQS = (5,)

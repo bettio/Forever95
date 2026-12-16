@@ -1,0 +1,11 @@
+# component.sound_u8's tune (ADR-382): G major's, E minor's and back, a fifth
+# between the left channel and the right, in triangle waves, unsigned 8-bit,
+# stereo, at 11025 Hz. Every number is an integer, as in arpeggio_s16.txt; a
+# note is its frames, then the left channel's step and the right's.
+rate 11025
+channels 2
+format u8
+amplitude 12000
+note 2756 152708156 228803718    # G4, 392.00 Hz; D5, 587.33 Hz
+note 2756 192400238 288274621    # B4, 493.88 Hz; F#5, 739.99 Hz
+note 5512 128411770 192400238    # E4, 329.63 Hz; B4, 493.88 Hz

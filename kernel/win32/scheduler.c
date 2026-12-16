@@ -320,7 +320,8 @@ static void run_until_none_can(void)
 
         bool input = source_waiting != NULL && source_waiting();
 
-        if (!input && !thread_any_deadline()) {
+        /* A component's device that interrupted lately may interrupt again (ADR-385). */
+        if (!input && !thread_any_deadline() && !component_irqs_recent()) {
             return;
         }
 

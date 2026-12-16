@@ -56,6 +56,12 @@ void component_irqs_release(const Component *component);
  */
 void component_irqs_serve(void);
 
+/**
+ * @brief Whether a component's device may interrupt soon: a component that has a line took an
+ *        interrupt, or acknowledged one, within the last second (ADR-385)
+ */
+bool component_irqs_recent(void);
+
 #ifdef __cplusplus
 }
 #endif

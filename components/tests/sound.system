@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ Sound through a Sound Blaster 16 (ADR-383, ADR-384): the sb16 driver and
+ sndclient, which plays the tune its section holds, share sDDF's sound class:
+ the driver's state, a request and a response queue for commands and for PCM
+ buffers, and the data region the buffers are in, whose physical address both
+ are told, since the driver is given buffers by it. The driver alone has the
+ ring the card plays from, below 16 MiB, the card's ports and line 5, and the
+ DMA controller's channel 5.
+-->
+<system>
+    <memory_region name="sound_state" size="0x1000" />
+    <memory_region name="sound_cmd_req" size="0x1000" />
+    <memory_region name="sound_cmd_res" size="0x1000" />
+    <memory_region name="sound_pcm_req" size="0x2000" />
+    <memory_region name="sound_pcm_res" size="0x2000" />
+    <memory_region name="sound_data" size="0x20000" />
+    <memory_region name="sound_ring" size="0x10000" />
+    <protection_domain name="sb16" priority="200">
+        <program_image path="sb16.elf" />
+        <map mr="sound_state" vaddr="0x10000000" perms="rw" setvar_vaddr="state_at" />
+        <map mr="sound_cmd_req" vaddr="0x10010000" perms="rw" setvar_vaddr="cmd_req_at" />
+        <map mr="sound_cmd_res" vaddr="0x10020000" perms="rw" setvar_vaddr="cmd_res_at" />
+        <map mr="sound_pcm_req" vaddr="0x10030000" perms="rw" setvar_vaddr="pcm_req_at" />
+        <map mr="sound_pcm_res" vaddr="0x10040000" perms="rw" setvar_vaddr="pcm_res_at" />
+        <map mr="sound_data" vaddr="0x10100000" perms="r" setvar_vaddr="data_at"
+             setvar_size="data_size" />
+        <map mr="sound_ring" vaddr="0x10200000" perms="rw" setvar_vaddr="ring_at"
+             setvar_size="ring_size" />
+        <setvar symbol="data_paddr" region_paddr="sound_data" />
+        <setvar symbol="ring_paddr" region_paddr="sound_ring" />
+        <ioport id="0" addr="0x220" size="16" setvar_id="card_id" setvar_addr="card_base" />
+        <ioport id="1" addr="0xC4" size="3" setvar_id="dma_id" />
+        <ioport id="2" addr="0xD4" size="5" setvar_id="dma_control_id" />
+        <ioport id="3" addr="0x8B" size="1" setvar_id="dma_page_id" />
+        <irq id="10" pin="5" trigger="edge" setvar_id="irq" />
+    </protection_domain>
+    <protection_domain name="sndclient" priority="100">
+        <program_image path="sndclient.elf" />
+        <map mr="sound_state" vaddr="0x10000000" perms="r" setvar_vaddr="state_at" />
+        <map mr="sound_cmd_req" vaddr="0x10010000" perms="rw" setvar_vaddr="cmd_req_at" />
+        <map mr="sound_cmd_res" vaddr="0x10020000" perms="rw" setvar_vaddr="cmd_res_at" />
+        <map mr="sound_pcm_req" vaddr="0x10030000" perms="rw" setvar_vaddr="pcm_req_at" />
+        <map mr="sound_pcm_res" vaddr="0x10040000" perms="rw" setvar_vaddr="pcm_res_at" />
+        <map mr="sound_data" vaddr="0x10100000" perms="rw" setvar_vaddr="data_at"
+             setvar_size="data_size" />
+        <setvar symbol="data_paddr" region_paddr="sound_data" />
+    </protection_domain>
+    <channel>
+        <end pd="sndclient" id="0" />
+        <end pd="sb16" id="0" />
+    </channel>
+</system>

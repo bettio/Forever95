@@ -615,6 +615,10 @@ static void test_start_list_reads_ioports(void)
     host_expect("and the Sound Blaster 16's",
                 start_list_ports_allowed(0x220, 16) && start_list_ports_allowed(0x22F, 1) &&
                     !start_list_ports_allowed(0x220, 17) && !start_list_ports_allowed(0x21F, 2));
+    host_expect("and the DMA controller's channel 5, no other",
+                start_list_ports_allowed(0xC4, 3) && start_list_ports_allowed(0xD4, 5) &&
+                    start_list_ports_allowed(0x8B, 1) && !start_list_ports_allowed(0xC0, 4) &&
+                    !start_list_ports_allowed(0xD4, 6) && !start_list_ports_allowed(0x87, 1));
     build_ioports = NULL;
     build_ioport_count = 0;
 }

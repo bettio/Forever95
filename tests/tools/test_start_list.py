@@ -346,6 +346,16 @@ def main():
     given, _ = read_list(data, with_ioports=True)
     if given != [(0, 0, 0x220, 16)]:
         failures.append(f"the Sound Blaster's ports read {given}")
+    data, report = start_list.make(system(ported(
+        "card", 1, '<ioport id="1" addr="0xC4" size="3" />',
+        '<ioport id="2" addr="0xD4" size="5" />', '<ioport id="3" addr="0x8B" size="1" />')),
+        [hello])
+    given, _ = read_list(data, with_ioports=True)
+    if given != [(0, 1, 0xC4, 3), (0, 2, 0xD4, 5), (0, 3, 0x8B, 1)]:
+        failures.append(f"the DMA controller's channel 5 reads {given}")
+    refused("the DMA controller's channel 4", system(
+        ported("a", 1, '<ioport id="0" addr="0xC0" size="4" />')),
+            "which no component may be given")
 
     # Interrupts (ADR-380): Microkit's x86 irq element, its pin the 8259's line.
     data, report = start_list.make(system(

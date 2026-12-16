@@ -49,8 +49,9 @@ extern "C" {
 
 /*
  * The ports a component may be given (ADR-193): those of the two ATA
- * channels, and since ADR-380 the Sound Blaster 16's; the first 0x400 are all
- * the TSS's map covers. T3b widens it with each device it brings.
+ * channels, and since ADR-380 the Sound Blaster 16's and since ADR-384 the
+ * DMA controller's channel 5; the first 0x400 are all the TSS's map covers.
+ * T3b widens it with each device it brings.
  */
 #define START_LIST_IOPORTS_MAX 16U
 #define START_LIST_IO_PORTS 0x400U

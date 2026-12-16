@@ -30,6 +30,8 @@
 #define COMPONENT_IOPORT_SUITE "component.ioport"
 #define COMPONENT_IRQ_SUITE "component.irq"
 #define COMPONENT_DMA_REGION_SUITE "component.dma_region"
+#define COMPONENT_SOUND_S16_SUITE "component.sound_s16"
+#define COMPONENT_SOUND_U8_SUITE "component.sound_u8"
 #define COMPONENT_ATA_SUITE "component.ata"
 #define COMPONENT_ATA_NONE_SUITE "component.ata_none"
 #define COMPONENT_ATA_SLAVE_SUITE "component.ata_slave"
@@ -441,6 +443,25 @@ static void run_dma_region(const SuiteContext *context)
 }
 
 /*
+ * Sound_s16 and sound_u8 (components/tests/sound.system, each with a tune of
+ * its own): the Sound Blaster 16's driver and a client playing its tune
+ * through it, both ready. The run lasts while the card interrupts (ADR-385),
+ * so the whole tune is played before the list's start ends; what the card
+ * played the harness holds to the tune (ADR-382).
+ */
+static void run_sound(const SuiteContext *context)
+{
+    ComponentMemory before = memory_now(context->allocator);
+    ComponentBootReport report;
+    component_boot_result_t result =
+        component_boot_start(context->catalog, context->allocator, &report);
+
+    qemu_test_check("component_sound", result == ComponentBootStarted && report.ready_len == 2);
+
+    end_components(context, before);
+}
+
+/*
  * Ata_blocks (components/tests/ata_blocks.system): the ATA component and a
  * client of its block calls, all ready, with an IDE disk or without one
  * (ADR-194); ata_two the same with a client on each drive of the channel
@@ -499,6 +520,9 @@ bool component_suites_run(const char *name, const SuiteContext *context)
         run_irq(context);
     } else if (strcmp(name, COMPONENT_DMA_REGION_SUITE) == 0) {
         run_dma_region(context);
+    } else if (strcmp(name, COMPONENT_SOUND_S16_SUITE) == 0 ||
+               strcmp(name, COMPONENT_SOUND_U8_SUITE) == 0) {
+        run_sound(context);
     } else if (strcmp(name, COMPONENT_IOPORT_SUITE) == 0) {
         run_ioport(context);
     } else if (strcmp(name, COMPONENT_ATA_SUITE) == 0 ||

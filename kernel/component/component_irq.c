@@ -10,6 +10,7 @@
 
 #include "cpu.h"
 #include "irq.h"
+#include "scheduler.h"
 
 /*
  * A line's top half only masks it and says it fired: top halves count and
@@ -29,6 +30,24 @@ static ComponentIrqLine lines[IRQ_LINES];
 
 /* The lines that fired and are not delivered yet, a bit each; changed only with interrupts off. */
 static uint16_t fired;
+
+/*
+ * A device's interrupts come a tenth of a second or so apart while it works,
+ * and nothing else says a run has more to come: so a run waits a second past
+ * the last one a component took or acknowledged (ADR-385). A driver that
+ * starts its device acknowledges its line again, which Microkit allows, so
+ * the wait covers the first.
+ */
+#define QUIET_TICKS 100U
+
+static uint32_t last_heard;
+static bool heard;
+
+static void note_heard(void)
+{
+    last_heard = scheduler_ticks();
+    heard = true;
+}
 
 static void top_half(uint32_t line, void *context, const TrapFrame *frame)
 {
@@ -74,6 +93,7 @@ bool component_irq_ack(const Component *component, uint32_t channel)
     for (uint32_t line = 0; line < IRQ_LINES; line++) {
         if (lines[line].owner == component && lines[line].channel == channel) {
             irq_unmask(line);
+            note_heard();
             return true;
         }
     }
@@ -111,6 +131,18 @@ void component_irqs_serve(void)
         if ((now & 1U) != 0 && lines[line].owner != NULL) {
             component_notify_from_kernel(lines[line].owner, lines[line].generation,
                                          lines[line].channel);
+            note_heard();
         }
     }
+}
+
+bool component_irqs_recent(void)
+{
+    bool owned = false;
+
+    for (uint32_t line = 0; line < IRQ_LINES; line++) {
+        owned = owned || lines[line].owner != NULL;
+    }
+
+    return owned && heard && scheduler_ticks() - last_heard < QUIET_TICKS;
 }

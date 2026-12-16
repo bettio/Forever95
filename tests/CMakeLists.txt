@@ -25706,6 +25706,55 @@ forever95_add_qemu_test(
         "another physical address"
         "APP: fault")
 
+# Sound (ADR-382..385): the Sound Blaster 16's driver plays a client's tune
+# through sDDF's sound queues, and what QEMU's card played, recorded, is the
+# tune sample for sample: C major's arpeggio, signed 16-bit mono at 22050 Hz;
+# then three chords' notes, a fifth apart left and right, unsigned 8-bit
+# stereo at 11025 Hz, which the driver widens to 16 bits.
+forever95_add_qemu_test(
+    NAME component.sound_s16
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM sound_s16
+    SOUND sb16
+    SOUND_EXPECT "${CMAKE_SOURCE_DIR}/tests/sound/arpeggio_s16.txt"
+    LABELS "component" "sound"
+    EXPECT
+        "COMPONENT_OUT: sb16: Sound Blaster 16 at 220h, DSP 4.05, IRQ 5, DMA 5"
+        "COMPONENT_OUT: sndclient: stream 0: 1 to 2 channels"
+        "COMPONENT_OUT: sndclient: played 14 buffers"
+        "COMPONENT_OUT: sndclient: stopped and released"
+        "COMPONENT: sb16 ready"
+        "COMPONENT: sndclient ready"
+        "SOUND: 27561 frames, mono s16 at 22050 Hz, from frame 0 of the recording: as played"
+        "CHECK: component_sound PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "answered"
+        "out of order"
+        "no Sound Blaster"
+        "APP: fault")
+forever95_add_qemu_test(
+    NAME component.sound_u8
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM sound_u8
+    SOUND sb16
+    SOUND_EXPECT "${CMAKE_SOURCE_DIR}/tests/sound/arpeggio_u8.txt"
+    LABELS "component" "sound"
+    EXPECT
+        "COMPONENT_OUT: sb16: Sound Blaster 16 at 220h, DSP 4.05, IRQ 5, DMA 5"
+        "COMPONENT_OUT: sndclient: played 6 buffers"
+        "COMPONENT_OUT: sndclient: stopped and released"
+        "SOUND: 11024 frames, stereo u8 at 11025 Hz, from frame 0 of the recording: as played"
+        "CHECK: component_sound PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "answered"
+        "out of order"
+        "no Sound Blaster"
+        "APP: fault")
+
 # The IDE disk (ADR-194): the ATA component serves a client its size, the
 # MBR's signature, sectors written and read back and a sync, and refuses
 # what the RAM disk refuses; with no drive, each request says there is none.
