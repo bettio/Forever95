@@ -388,7 +388,8 @@ static void spare_top_half(uint32_t line, void *context, const TrapFrame *frame)
 /*
  * Irq (components/tests/irq.system): irqtest takes the five interrupts it
  * has the card raise, the fifth only once the kick has it acknowledge the
- * fourth, and is ready, as irqkick is after it; raw_ack ends before it is
+ * fourth, and is ready, as irqkick is after it, though the kernel ends
+ * irqtest for acknowledging the kick's channel; raw_ack ends before it is
  * ready (ADR-380). Once they have gone, the line is masked again and free
  * for another top half.
  */
@@ -412,15 +413,27 @@ static void run_irq(const SuiteContext *context)
     qemu_test_check("component_irq_released", masked && free);
 }
 
-/* What an ISA device's DMA reaches, and the region dma.system shares. */
+/* What an ISA device's DMA reaches, and the regions dma.system gives dmaprobe. */
 #define COMPONENT_ISA_DMA_LIMIT 0x01000000U
+#define COMPONENT_SMALL_REGION_SIZE 0x3000U
+#define COMPONENT_SMALL_REGION_ALIGNMENT 0x4000U
 #define COMPONENT_DMA_REGION_SIZE 0x10000U
 
+static bool dma_region_held(const ComponentRegion *region, uint32_t size, uint32_t alignment)
+{
+    return region->frames.size == size &&
+           region->frames.base + region->frames.size <= COMPONENT_ISA_DMA_LIMIT &&
+           region->frames.base % alignment == 0 &&
+           *(const uint32_t *) phys_to_virt(region->frames.base) == region->frames.base;
+}
+
 /*
- * Dma (components/tests/dma.system): the region whose physical address both
- * components are told is one range of frames below 16 MiB, aligned to its
- * size, and the address dmaprobe was told, which it wrote into the region's
- * first word, is that range's (ADR-381).
+ * Dma (components/tests/dma.system): each region whose physical address a
+ * component is told is one range of frames below 16 MiB, aligned to the
+ * power of two that holds it, the 12 KiB one to 16 KiB and the 64 KiB one
+ * both components share to its size; and the address dmaprobe was told of
+ * each, which it wrote into the region's first word, is that range's
+ * (ADR-381).
  */
 static void run_dma_region(const SuiteContext *context)
 {
@@ -431,16 +444,15 @@ static void run_dma_region(const SuiteContext *context)
     const Component *probe = result == ComponentBootStarted && report.ready_len == 2
                                  ? component_of(report.ready[0])
                                  : NULL;
-    const ComponentRegion *region =
-        probe != NULL && probe->mapped_len == 1 ? probe->mapped[0] : NULL;
+    bool mapped = probe != NULL && probe->mapped_len == 2;
 
-    qemu_test_check("component_dma_started", region != NULL);
+    qemu_test_check("component_dma_started", mapped);
     qemu_test_check("component_dma_region",
-                    region != NULL && region->frames.size == COMPONENT_DMA_REGION_SIZE &&
-                        region->frames.base + region->frames.size <= COMPONENT_ISA_DMA_LIMIT &&
-                        region->frames.base % COMPONENT_DMA_REGION_SIZE == 0 &&
-                        *(const uint32_t *) phys_to_virt(region->frames.base) ==
-                            region->frames.base);
+                    mapped &&
+                        dma_region_held(probe->mapped[0], COMPONENT_SMALL_REGION_SIZE,
+                                        COMPONENT_SMALL_REGION_ALIGNMENT) &&
+                        dma_region_held(probe->mapped[1], COMPONENT_DMA_REGION_SIZE,
+                                        COMPONENT_DMA_REGION_SIZE));
 
     end_components(context, before);
 }

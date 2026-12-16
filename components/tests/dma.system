@@ -9,12 +9,18 @@
  told, through Microkit's region_paddr setvar. The kernel takes it as one
  range below 16 MiB, aligned to its size; dmaprobe writes the address it was
  told into it, and dmapeer, started after it, finds the address it was told
- there.
+ there. A region of 12 KiB is taken first: it is aligned to 16 KiB, the
+ power of two that holds it, and the region after it to its own size, which
+ the frames next to the first are not.
 -->
 <system>
+    <memory_region name="small" size="0x3000" />
     <memory_region name="dma" size="0x10000" />
     <protection_domain name="dmaprobe" priority="20">
         <program_image path="dmaprobe.elf" />
+        <map mr="small" vaddr="0x0F000000" perms="rw" setvar_vaddr="small_at"
+             setvar_size="small_size" />
+        <setvar symbol="small_paddr" region_paddr="small" />
         <map mr="dma" vaddr="0x10000000" perms="rw" setvar_vaddr="dma_at"
              setvar_size="dma_size" />
         <setvar symbol="dma_paddr" region_paddr="dma" />

@@ -7,7 +7,8 @@
 <!--
  Interrupts for components (ADR-380): irqtest is given the Sound Blaster 16's
  ports and its line 5 as interrupt 10, in Microkit's x86 form, whose vector
- the 8259 makes no use of; irqkick, started after it, notifies it once.
+ the 8259 makes no use of; irqkick, started after it, notifies it once,
+ and irqtest, done, acknowledges the kick's channel and is ended for it.
  raw_ack, given no interrupt, acknowledges a channel that is none, and ends.
 -->
 <system>

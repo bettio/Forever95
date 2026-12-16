@@ -12,12 +12,17 @@
  * which it does when the component first waits. Each is acknowledged at the
  * card, then to the kernel, and the next asked for; the fourth is left
  * unacknowledged, so the fifth, which the card raises meanwhile, comes only
- * when the kick has the component acknowledge the fourth.
+ * when the kick has the component acknowledge the fourth. Last, holding its
+ * line, it acknowledges the kick's channel straight through the gate: the
+ * kernel takes an acknowledgement only on the channel of the component's own
+ * interrupt, so it ends the component, and what it would say after never
+ * comes.
  */
 
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "forever95/component_abi.h"
 #include "microkit.h"
 #include "test_print.h"
 
@@ -119,6 +124,11 @@ void notified(microkit_channel ch)
     test_print_number(interrupts);
     microkit_dbg_puts("\n");
     if (interrupts == LAST) {
+        unsigned int id = COMPONENT_CALL_IRQ_ACK;
+        unsigned int channel = KICK;
+
+        __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(channel) : : "edx", "memory");
+        microkit_dbg_puts("the kernel let the kick's acknowledgement through\n");
         return;
     }
     dsp_write(DSP_RAISE_8BIT);

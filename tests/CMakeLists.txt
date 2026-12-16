@@ -25652,8 +25652,8 @@ forever95_add_qemu_test(
 # ports and its line, takes each interrupt it has the card raise once, as a
 # notification, and the one raised while it has not acknowledged the last
 # only once it does; an acknowledgement on a channel that is no interrupt's
-# is said by Microkit's call and refused by the kernel. The line is given
-# back with them.
+# is said by Microkit's call and refused by the kernel, from a component that
+# holds a line too. The line is given back with them.
 forever95_add_qemu_test(
     NAME component.irq
     APP "${FOREVER95_COMPONENT_TEST_APP}"
@@ -25668,6 +25668,7 @@ forever95_add_qemu_test(
         "COMPONENT_OUT: irqtest: interrupt 4"
         "COMPONENT_OUT: irqtest: kicked after 4 interrupts"
         "COMPONENT_OUT: irqtest: interrupt 5"
+        "COMPONENT: irqtest refused to acknowledge channel 00000000"
         "COMPONENT: irqtest ready"
         "COMPONENT: irqkick ready"
         "COMPONENT_OUT: raw_ack: microkit_irq_ack: channel 0 was not given"
@@ -25681,18 +25682,22 @@ forever95_add_qemu_test(
         "interrupt 6"
         "no Sound Blaster"
         "the kernel let the acknowledgement through"
+        "the kernel let the kick's acknowledgement through"
         "APP: fault")
 
 # DMA memory (ADR-381): two components told the physical address of a region
 # they share, through Microkit's region_paddr setvar, are told the same one,
-# that of the frames the kernel took for it below 16 MiB, aligned to its size.
+# that of the frames the kernel took for it below 16 MiB, aligned to its size;
+# a 12 KiB region taken before it is aligned to 16 KiB, the power of two that
+# holds it.
 forever95_add_qemu_test(
     NAME component.dma_region
     APP "${FOREVER95_COMPONENT_TEST_APP}"
     SYSTEM dma
     LABELS "component"
     EXPECT
-        "COMPONENT_OUT: dmaprobe: its DMA memory is below 16 MiB, aligned to its size"
+        "COMPONENT_OUT: dmaprobe: its 12 KiB region is below 16 MiB, aligned to 16 KiB"
+        "COMPONENT_OUT: dmaprobe: its 64 KiB region is below 16 MiB, aligned to 64 KiB"
         "COMPONENT_OUT: dmapeer: the same physical address as dmaprobe's"
         "COMPONENT: dmaprobe ready"
         "COMPONENT: dmapeer ready"
