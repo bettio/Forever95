@@ -135,6 +135,24 @@ static const uint8_t collating[] = {
 static uint16_t uppercase_at;
 static uint16_t collating_at;
 static uint16_t dbcs_at;
+/* And 38h's case-map routine after them. */
+static uint16_t case_map_at;
+
+/*
+ * 38h's record for the United States, code page 437: the date as month,
+ * day, year; "$" before the sum; "," and "." in numbers; "-" in dates, ":"
+ * in times; two decimals; a 12-hour clock; the case-map routine's far
+ * address at 12h, laid at the call; "," between a list's items.
+ */
+#define COUNTRY_MAP 0x12U
+#define COUNTRY_US 1U
+/* clang-format off */
+static const uint8_t country_record[] = {
+    0x00, 0x00, '$', 0x00, 0x00, 0x00, 0x00, ',', 0x00, '.', 0x00, '-', 0x00, ':', 0x00, 0x00,
+    0x02, 0x00, 0x00, 0x00, 0x00, 0x00, ',', 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00,
+};
+/* clang-format on */
 
 static const char registry[] = "C:\\WINDOWS\\SYSTEM.DAT";
 
@@ -194,8 +212,20 @@ bool multiplex_start(DosMultiplex *multiplex, Vm *vm, const char *app_title, con
     uppercase_at = at;
     collating_at = (uint16_t) (uppercase_at + 2U + sizeof(uppercase));
     dbcs_at = (uint16_t) (collating_at + 2U + sizeof(collating));
+    case_map_at = (uint16_t) (dbcs_at + sizeof(no_dbcs));
 
-    return cpu_write16(vm, ROM_SEGMENT, uppercase_at, sizeof(uppercase)) &&
+    /*
+     * The case-map routine: AL from 80h up through the capitals table, AL
+     * below it as it came. CMP AL,80h; JB to the RETF; PUSH BX; MOV BX, the
+     * table less 80h; XLAT CS:; POP BX; RETF.
+     */
+    uint16_t base = (uint16_t) (uppercase_at + 2U - 0x80U);
+    const uint8_t case_map[] = {
+        0x3C, 0x80, 0x72, 0x07, 0x53, 0xBB, (uint8_t) (base & 0xFFU), (uint8_t) (base >> 8),
+        0x2E, 0xD7, 0x5B, 0xCB};
+
+    return cpu_write(vm, ROM_SEGMENT, case_map_at, case_map, sizeof(case_map)) &&
+           cpu_write16(vm, ROM_SEGMENT, uppercase_at, sizeof(uppercase)) &&
            cpu_write(vm, ROM_SEGMENT, (uint16_t) (uppercase_at + 2U), uppercase,
                      sizeof(uppercase)) &&
            cpu_write16(vm, ROM_SEGMENT, collating_at, sizeof(collating)) &&
@@ -385,11 +415,56 @@ static bool give_table(Vm *vm, GuestRegs *regs, uint16_t at)
     return true;
 }
 
+/*
+ * 38h: the United States' record at DS:DX, AX and BX its country code, 1
+ * (D2's spy: 3800h before every prompt). Another country's would come from
+ * COUNTRY.SYS, which the box does not read: refused as one DOS has no record
+ * for (PROVISIONAL, B8).
+ */
+static bool country(Vm *vm, GuestRegs *regs)
+{
+    uint8_t asked = (uint8_t) (regs->eax & 0xFFU);
+    uint16_t code = asked == 0xFFU ? (uint16_t) (regs->ebx & OFFSET_MASK) : asked;
+    uint8_t record[sizeof(country_record)];
+
+    if (code != 0 && code != COUNTRY_US) {
+        set_word(&regs->eax, 0x0002);
+        set_flag(regs, CARRY, true);
+        return true;
+    }
+    for (uint32_t i = 0; i < sizeof(record); i++) {
+        record[i] = country_record[i];
+    }
+    record[COUNTRY_MAP] = (uint8_t) (case_map_at & 0xFFU);
+    record[COUNTRY_MAP + 1U] = (uint8_t) (case_map_at >> 8);
+    record[COUNTRY_MAP + 2U] = (uint8_t) (ROM_SEGMENT & 0xFFU);
+    record[COUNTRY_MAP + 3U] = (uint8_t) (ROM_SEGMENT >> 8);
+    (void) cpu_write(vm, regs->ds, (uint16_t) (regs->edx & OFFSET_MASK), record, sizeof(record));
+    set_word(&regs->eax, COUNTRY_US);
+    set_word(&regs->ebx, COUNTRY_US);
+    set_flag(regs, CARRY, false);
+
+    return true;
+}
+
 bool multiplex_dos_call(Vm *vm, GuestRegs *regs)
 {
     uint8_t drive = (uint8_t) (regs->ebx & 0xFFU);
 
+    /* DX FFFFh sets the country instead: not built. */
+    if (((regs->eax >> 8) & 0xFFU) == 0x38U && (regs->edx & OFFSET_MASK) != 0xFFFFU) {
+        return country(vm, regs);
+    }
     switch (regs->eax & OFFSET_MASK) {
+    /*
+     * The double-byte lead bytes' ranges at DS:SI: none, the table 6507h
+     * names, past its length. AL 00h, AX as it came (D2's spy).
+     */
+    case 0x6300:
+        regs->ds = ROM_SEGMENT;
+        set_word(&regs->esi, (uint16_t) (dbcs_at + 2U));
+        set_flag(regs, CARRY, false);
+        return true;
     case 0x6502:
     case 0x6504:
         return give_table(vm, regs, uppercase_at);
