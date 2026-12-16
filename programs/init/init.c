@@ -67,6 +67,73 @@ static void say(const char *before, const char *name, const char *after)
     init_log_write(line, length);
 }
 
+/*
+ * The longest a shell is waited for to wait for input before MMTASK.EXE
+ * starts anyway, and the longest the exit sound is waited for.
+ */
+#define SHELL_IDLE_MILLISECONDS 30000U
+#define EXIT_SOUND_MILLISECONDS 10000U
+
+typedef DWORD(WINAPI *WaitForInputIdleProcedure)(HANDLE hProcess, DWORD dwMilliseconds);
+
+/* Starts MMTASK.EXE with @p command_line; its process, or 0 where none starts. */
+static HANDLE start_mmtask(char *command_line)
+{
+    /* Static, so it starts zeroed without a C runtime to zero it. */
+    static STARTUPINFOA startup;
+    PROCESS_INFORMATION started;
+
+    startup.cb = sizeof(startup);
+    if (!CreateProcessA(0, command_line, 0, 0, FALSE, 0, 0, 0, &startup, &started)) {
+        return 0;
+    }
+    CloseHandle(started.hThread);
+
+    return started.hProcess;
+}
+
+/*
+ * MMTASK.EXE, the system sounds' helper (ADR-390), started in each session
+ * once its shell waits for input, as the session's end ends it with every
+ * other program; the first session's plays the start-up sound (ADR-391). A
+ * boot without it, as every serial one, has no system sounds, and one
+ * without USER32 does not wait.
+ */
+static void session_sounds(HANDLE shell)
+{
+    static char first[] = "MMTASK.EXE /start";
+    static char later[] = "MMTASK.EXE";
+    static BOOL started_once;
+    HINSTANCE user32 = LoadLibraryA("USER32.DLL");
+    WaitForInputIdleProcedure wait =
+        user32 != 0 ? (WaitForInputIdleProcedure) GetProcAddress(user32, "WaitForInputIdle") : 0;
+    HANDLE helper;
+
+    if (wait != 0) {
+        wait(shell, SHELL_IDLE_MILLISECONDS);
+    }
+    helper = start_mmtask(started_once ? later : first);
+    started_once = TRUE;
+    if (helper != 0) {
+        CloseHandle(helper);
+    }
+}
+
+/*
+ * The exit sound, played to its end by an MMTASK.EXE of its own before the
+ * machine goes down, the session's having ended with it (ADR-391).
+ */
+static void exit_sound(void)
+{
+    static char command_line[] = "MMTASK.EXE /exit";
+    HANDLE helper = start_mmtask(command_line);
+
+    if (helper != 0) {
+        WaitForSingleObject(helper, EXIT_SOUND_MILLISECONDS);
+        CloseHandle(helper);
+    }
+}
+
 /* Starts the shell and waits for it to end. */
 static void run_shell(char *command_line)
 {
@@ -84,30 +151,11 @@ static void run_shell(char *command_line)
         return;
     }
     CloseHandle(started.hThread);
+    session_sounds(started.hProcess);
     WaitForSingleObject(started.hProcess, INFINITE);
     GetExitCodeProcess(started.hProcess, &code);
     CloseHandle(started.hProcess);
     say_number("", name, " ended, exit code ", code);
-}
-
-/*
- * MMTASK.EXE, the system sounds' helper (ADR-390), for the whole of init's
- * life: started once, before the shell, wherever it is found, and not
- * waited for. A boot without it, as every serial one, has no system sounds
- * (PROVISIONAL: one that ends is not started again).
- */
-static void start_mmtask(void)
-{
-    /* Static, so it starts zeroed without a C runtime to zero it. */
-    static STARTUPINFOA startup;
-    static char command_line[] = "MMTASK.EXE";
-    PROCESS_INFORMATION started;
-
-    startup.cb = sizeof(startup);
-    if (CreateProcessA(0, command_line, 0, 0, FALSE, 0, 0, 0, &startup, &started)) {
-        CloseHandle(started.hThread);
-        CloseHandle(started.hProcess);
-    }
 }
 
 typedef BOOL(WINAPI *SystemParametersInfoAProcedure)(UINT uiAction, UINT uiParam, void *pvParam,
@@ -203,7 +251,6 @@ void mainCRTStartup(void)
     keep_start();
     supervise_start();
     restore_wallpaper();
-    start_mmtask();
 
     GetPrivateProfileStringA("boot", "shell", "", shell, sizeof(shell), "SYSTEM.INI");
     program_name(shell, name, sizeof(name));
@@ -233,6 +280,7 @@ void mainCRTStartup(void)
         if (session == INIT_SESSION_SHUT_DOWN || session == INIT_SESSION_RESTART) {
             init_log_write_text(session == INIT_SESSION_RESTART ? "the session ended to restart"
                                                                 : "the session ended to shut down");
+            exit_sound();
             break;
         }
         if (shell[0] != '\0') {

@@ -21289,6 +21289,78 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "APP: fault"
                 "USER_EXCEPTION:"
                 "PANIC:")
+
+        # The session's sounds (ADR-391): a shell for init makes the tune its
+        # scheme's SystemStart, or SystemExit, and shuts down. Init starts
+        # MMTASK.EXE once the shell waits for input, with /start in the first
+        # session, and after the session's end an MMTASK.EXE /exit, waiting for
+        # it before the machine goes down. Each recording holds the one tune.
+        forever95_build_pe_fixture(
+            NAME app_sound_shell
+            SOURCE app_sound_shell.c
+            DEF kernel32_sound_shell.def
+            LIBRARIES user32_sound_shell.def advapi32_sound_shell.def
+            PROFILE minimal
+            GUI
+            OUT_VARIABLE FOREVER95_APP_SOUND_SHELL_FIXTURE)
+
+        forever95_add_runtime_test(
+            NAME runtime.sound_start
+            INIT
+            SHELL "${FOREVER95_APP_SOUND_SHELL_FIXTURE}"
+            SHELL_ARGS "/start"
+            SYSTEM wave_c
+            LIBRARIES "${FOREVER95_DISK_WINMM_PLAYSOUND}" "${FOREVER95_WINMM_LIBRARY}"
+                      "${FOREVER95_MMTASK_PROGRAM}"
+            SOUND sb16
+            SOUND_EXPECT "${CMAKE_SOURCE_DIR}/tests/sound/arpeggio_s16.txt"
+            LABELS "runtime;gui;component;sound"
+            TIMEOUT 40
+            EXPECT
+                "INIT: starting app_sound_shell.exe"
+                "INIT: app_sound_shell.exe ended, exit code 0"
+                "INIT: the session ended to shut down"
+                "INIT: shutting down"
+                "SOUND: 27561 frames, mono s16 at 22050 Hz, from frame 0 of the recording: as played"
+                "RUN: exited"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "exit code 1"
+                "DLL_STUB:"
+                "no Sound Blaster"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
+        forever95_add_runtime_test(
+            NAME runtime.sound_exit
+            INIT
+            SHELL "${FOREVER95_APP_SOUND_SHELL_FIXTURE}"
+            SHELL_ARGS "/exit"
+            SYSTEM wave_c
+            LIBRARIES "${FOREVER95_DISK_WINMM_PLAYSOUND}" "${FOREVER95_WINMM_LIBRARY}"
+                      "${FOREVER95_MMTASK_PROGRAM}"
+            SOUND sb16
+            SOUND_EXPECT "${CMAKE_SOURCE_DIR}/tests/sound/arpeggio_s16.txt"
+            LABELS "runtime;gui;component;sound"
+            TIMEOUT 40
+            EXPECT
+                "INIT: starting app_sound_shell.exe"
+                "INIT: app_sound_shell.exe ended, exit code 0"
+                "INIT: the session ended to shut down"
+                "INIT: shutting down"
+                "SOUND: 27561 frames, mono s16 at 22050 Hz, from frame 0 of the recording: as played"
+                "RUN: exited"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "exit code 1"
+                "DLL_STUB:"
+                "no Sound Blaster"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
     endif()
 
     # C: from the disk the boot carries (ADR-178): the FAT server mounts it
