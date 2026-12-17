@@ -307,11 +307,13 @@ def main():
     expect("a disk with -kernel needs no boot order",
            "-boot" not in command("c.img", "d.img", None))
 
-    # The command beside the log, which a shell takes back as it was run.
+    # The command beside the log, which a shell takes back as it was run; an
+    # earlier run's file goes first, so that only this run's can be read.
     run = ["qemu", "-kernel", "k", "-initrd", "a.exe APP.EXE -- x,b.dll B.DLL"]
+    Path(work, "saved.qemu").unlink(missing_ok=True)
     saved = harness.save_command(os.path.join(work, "saved.log"), run)
     expect("the command beside the log, as a shell takes it back",
-           saved == Path(work, "saved.qemu") and
+           saved == Path(work, "saved.qemu") and saved.exists() and
            shlex.split(saved.read_text(encoding="utf-8")) == run)
 
     for failure in failures:
