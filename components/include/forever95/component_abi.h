@@ -106,6 +106,30 @@
  */
 #define COMPONENT_CALL_BIOS_RUN 0xE009U
 
+/*
+ * Offer the kernel a display, as a display server (ADR-402). In: ECX where a
+ * region of the component's own, laid out as display_server.h says and mapped
+ * by it alone, starts, EDX where its surface starts, another region of its
+ * own that it alone maps, large enough for the desktop, EBX a channel the
+ * start list left unused, which becomes the component's channel to the
+ * kernel. The kernel draws the desktop there from then on. Out: EAX 1 when
+ * the display is taken, 0 when the kernel has one already.
+ */
+#define COMPONENT_CALL_OFFER_DISPLAY 0xE00AU
+
+/*
+ * Map a framebuffer (ADR-402), for a component its start list gives one
+ * (<framebuffer/>). In: ECX its physical address, page-aligned, or 0 for the
+ * boot loader's, EDX its size in bytes (ignored for the boot loader's, which
+ * is mapped whole), EBX where in the component, a free 64 KiB boundary, ESI
+ * where a display_server.h DisplayFramebuffer receives the boot loader's
+ * description, for ECX 0. A range with RAM in it by the boot loader's memory
+ * map, or larger than COMPONENT_FRAMEBUFFER_MAX, is refused. Out: EAX 1 when
+ * mapped, 0 when refused. A component without the grant is ended.
+ */
+#define COMPONENT_CALL_MAP_FRAMEBUFFER 0xE00BU
+#define COMPONENT_FRAMEBUFFER_MAX 0x1000000U
+
 #define COMPONENT_BIOS_GIVEN 0U
 #define COMPONENT_BIOS_BUSY 1U
 #define COMPONENT_BIOS_NO_MEMORY 2U

@@ -9,6 +9,7 @@
 #include <stddef.h>
 
 #include "lfb.h"
+#include "libk.h"
 #include "memfb.h"
 #include "serial.h"
 
@@ -16,8 +17,20 @@
 static GfxSurface screen;
 static bool has_screen;
 
+/* What the loader handed over, kept for a display server (ADR-402): its framebuffer, usable or not.
+ */
+static const BootInfo *boot_info_kept;
+
 static MemFb headless;
-static GfxSurface *desktop;
+static PhysAllocator *memory;
+
+/*
+ * The surface the window system draws on: the screen's, the memfb's, or a
+ * display server's (ADR-402). It is one record whose pixels move when a
+ * server takes the desktop or goes, so whatever holds the surface follows.
+ */
+static GfxSurface desktop_surface;
+static bool has_desktop;
 
 static void report_unavailable(const char *reason)
 {
@@ -60,6 +73,8 @@ void display_init(const BootInfo *boot_info, DeviceMap *map)
 {
     const char *reason = NULL;
 
+    boot_info_kept = boot_info;
+
     if (!boot_info->has_framebuffer) {
         report_unavailable("no_framebuffer_info");
         return;
@@ -90,8 +105,10 @@ GfxSurface *display_surface(void)
 
 bool display_init_desktop(PhysAllocator *allocator)
 {
+    memory = allocator;
     if (has_screen) {
-        desktop = &screen;
+        desktop_surface = screen;
+        has_desktop = true;
         serial_write_line("GUI: desktop multiboot-fb");
         return true;
     }
@@ -102,7 +119,8 @@ bool display_init_desktop(PhysAllocator *allocator)
         return false;
     }
 
-    desktop = &headless.surface;
+    desktop_surface = headless.surface;
+    has_desktop = true;
     serial_write_line("GUI: desktop memfb 640x480");
 
     return true;
@@ -110,5 +128,57 @@ bool display_init_desktop(PhysAllocator *allocator)
 
 GfxSurface *display_desktop(void)
 {
-    return desktop;
+    return has_desktop ? &desktop_surface : NULL;
+}
+
+const BootInfo *display_boot_info(void)
+{
+    return boot_info_kept;
+}
+
+/* What the desktop shows, into a surface of another layout: as many rows and columns as both have.
+ */
+static void copy_desktop(GfxSurface *to, const GfxSurface *from)
+{
+    uint32_t width = to->width < from->width ? to->width : from->width;
+    uint32_t height = to->height < from->height ? to->height : from->height;
+    bool same = memcmp(&to->format, &from->format, sizeof(to->format)) == 0;
+
+    for (uint32_t y = 0; y < height; y++) {
+        uint32_t *into = gfx_surface_row(to, y);
+        const uint32_t *out_of = gfx_surface_row(from, y);
+
+        if (same) {
+            memcpy(into, out_of, width * GFX_BYTES_PER_PIXEL);
+            continue;
+        }
+        for (uint32_t x = 0; x < width; x++) {
+            into[x] = gfx_surface_pack(to, gfx_surface_unpack(from, out_of[x]));
+        }
+    }
+}
+
+void display_desktop_move(const GfxSurface *to)
+{
+    if (!has_desktop) {
+        return;
+    }
+    copy_desktop((GfxSurface *) to, &desktop_surface);
+    desktop_surface = *to;
+}
+
+bool display_desktop_to_memory(void)
+{
+    if (!has_desktop) {
+        return false;
+    }
+    if (headless.surface.pixels == NULL &&
+        memfb_create(memory, DISPLAY_DESKTOP_WIDTH, DISPLAY_DESKTOP_HEIGHT,
+                     DISPLAY_DESKTOP_WIDTH * GFX_BYTES_PER_PIXEL, &headless) != MemFbOk) {
+        return false;
+    }
+    copy_desktop(&headless.surface, &desktop_surface);
+    desktop_surface = headless.surface;
+
+    return true;
 }

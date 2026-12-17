@@ -417,6 +417,7 @@ if(FOREVER95_GUI)
         kernel/display/display.c
         kernel/display/lfb.c
         kernel/display/memfb.c
+        kernel/display/served.c
         kernel/gfx/draw.c
         kernel/gfx/shape.c
         kernel/gfx/bitmap.c

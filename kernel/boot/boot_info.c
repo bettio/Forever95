@@ -175,3 +175,17 @@ const BootModule *boot_info_find_module(const BootInfo *info, const char *name)
 
     return NULL;
 }
+
+bool boot_info_overlaps_ram(const BootInfo *info, uint64_t base, uint64_t size)
+{
+    for (size_t i = 0; i < info->memory_regions_len; i++) {
+        const MemoryRegion *region = &info->memory_regions[i];
+
+        if (region->type == MemoryRegionAvailable && region->base < base + size &&
+            base < region->base + region->length) {
+            return true;
+        }
+    }
+
+    return false;
+}

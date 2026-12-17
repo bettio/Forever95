@@ -25,6 +25,10 @@
 #include "thread.h"
 #include "wait_queue.h"
 
+#ifdef CONFIG_GUI
+#include "served.h"
+#endif
+
 /*
  * One CPU, and every change made with interrupts off, so nothing else can be
  * in here at the same time (AVMCCS-A005: the gate entries that reach it carry
@@ -293,6 +297,9 @@ void scheduler_serve_pending(void)
     serve_deadlines();
     init_services_wake_readers();
     component_irqs_serve();
+#ifdef CONFIG_GUI
+    display_serve_pending();
+#endif
 
     cpu_interrupts_restore(flags);
 }

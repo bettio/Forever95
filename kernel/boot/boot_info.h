@@ -211,6 +211,15 @@ bool boot_module_file_name(const BootModule *module, char *out, size_t out_size)
  */
 const BootModule *boot_info_find_module(const BootInfo *info, const char *name);
 
+/**
+ * @brief Whether any RAM the loader's memory map lists lies in a physical range
+ *
+ * The map's own entries, before the kernel clips them to what it manages:
+ * RAM below 1 MiB and above the cap counts. A component maps device memory
+ * only where this says none (ADR-402).
+ */
+bool boot_info_overlaps_ram(const BootInfo *info, uint64_t base, uint64_t size);
+
 #ifdef __cplusplus
 }
 #endif

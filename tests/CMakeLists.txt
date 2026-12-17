@@ -27327,6 +27327,43 @@ forever95_add_qemu_test(
         "PANIC:"
         "CPU_EXCEPTION:")
 
+# The display protocol (ADR-402): a display server of the tests' own takes the
+# desktop with what it showed; what the kernel draws is posted to it, a
+# rectangle at a time, each answered with the sum of its pixels (the
+# background 102030h everywhere, then FF8000h over 10,20-110,70); a frame
+# waits for the whole desktop; the framebuffers the kernel must refuse are,
+# and a range with no RAM is mapped; the desktop comes back in memory.
+if(FOREVER95_GUI)
+    forever95_add_qemu_test(
+        NAME component.display_protocol
+        APP "${FOREVER95_COMPONENT_TEST_APP}"
+        SYSTEM display_probe
+        LABELS "component" "gfx"
+        EXPECT
+            "COMPONENT_OUT: display_probe: offer taken: 640x480, pitch 2560"
+            "GUI: desktop served by display_probe 640x480"
+            "COMPONENT_OUT: display_probe: RAM refused"
+            "COMPONENT_OUT: display_probe: a framebuffer too large refused"
+            "COMPONENT_OUT: display_probe: no boot framebuffer"
+            "COMPONENT_OUT: display_probe: a range with no RAM mapped"
+            "COMPONENT_OUT: display_probe: post 1: 0,0,640,480 sum 96E10000"
+            "COMPONENT_OUT: display_probe: post 2: 10,20,110,70 sum 7E3C0000"
+            "COMPONENT_OUT: display_probe: post 3: 0,0,640,480 sum DA285680"
+            "COMPONENT: display_probe ready"
+            "GUI: desktop back in memory"
+            "CHECK: display_offered PASS"
+            "CHECK: display_flushed PASS"
+            "CHECK: display_back_in_memory PASS"
+            "CHECK: components_released PASS"
+            "CHECK: component_space_destroyed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "offer refused"
+            "did not present in time"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+endif()
+
 forever95_add_qemu_test(
     NAME component.irq
     APP "${FOREVER95_COMPONENT_TEST_APP}"

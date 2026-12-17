@@ -19,6 +19,7 @@
 #include "physmap.h"
 #include "qemu_test.h"
 #include "serial.h"
+#include "served.h"
 
 #define MEMFB_SUITE "gfx.memfb"
 #define DEVICE_MAP_SUITE "mm.device_map"
@@ -242,6 +243,8 @@ static void discard_serial_input(void)
  */
 void gfx_suites_wait_for_capture(const char *scene)
 {
+    /* A display server has the whole frame on the screen first (ADR-402). */
+    (void) display_flush();
     discard_serial_input();
 
     serial_write("GUI_FRAME_READY: scene=");

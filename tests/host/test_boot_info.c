@@ -210,8 +210,31 @@ static void test_bootloader_ranges(void)
     host_expect_u32("module table range survives", info.bootloader_ranges[1].base, 0x00109000);
 }
 
+/* The loader's RAM, unclipped, against a range a component would map (ADR-402). */
+static void test_overlaps_ram(void)
+{
+    BootInfo info;
+
+    memset(&info, 0, sizeof(info));
+    info.memory_regions[0] = (MemoryRegion) {0x0, 0x9FC00, MemoryRegionAvailable};
+    info.memory_regions[1] = (MemoryRegion) {0x100000, 0x3FF00000, MemoryRegionAvailable};
+    info.memory_regions[2] = (MemoryRegion) {0xFD000000, 0x1000000, MemoryRegionReserved};
+    info.memory_regions[3] = (MemoryRegion) {0x100000000ULL, 0x10000000, MemoryRegionAvailable};
+    info.memory_regions_len = 4;
+
+    host_expect("a framebuffer has none", !boot_info_overlaps_ram(&info, 0xFD000000, 0x12C000));
+    host_expect("conventional memory is RAM", boot_info_overlaps_ram(&info, 0x8000, 0x1000));
+    host_expect("the gap below 1 MiB is not", !boot_info_overlaps_ram(&info, 0xA0000, 0x20000));
+    host_expect("RAM past the cap counts",
+                boot_info_overlaps_ram(&info, 0x100000000ULL + 0x1000, 0x1000));
+    host_expect("a range touching RAM's last byte",
+                boot_info_overlaps_ram(&info, 0x3FFFF000, 0x2000));
+    host_expect("one ending where RAM starts", !boot_info_overlaps_ram(&info, 0xF0000, 0x10000));
+}
+
 void test_boot_info(void)
 {
+    test_overlaps_ram();
     test_module_file_name();
     test_command_names();
     test_command_arguments();

@@ -64,6 +64,9 @@ IRQS_MAX = 16
 # owns, for the video BIOS. One component of a list at most.
 FLAG_BIOS = 0x1
 FLAG_UNOWNED_PORTS = 0x2
+# A framebuffer the component may map (ADR-402): any range of physical memory
+# with no RAM in it, the display driver's.
+FLAG_FRAMEBUFFER = 0x4
 # The 8259 lines a component may be given (ADR-380): the Sound Blaster 16's.
 ALLOWED_IRQS = (5,)
 # Microkit's x86 vectors, which the 8259 fixes here: accepted, and not used.
@@ -101,6 +104,7 @@ ALLOWED_ATTRIBUTES = {
     "irq": {"id", "pin", "vector", "ioapic", "trigger", "polarity", "setvar_id"},
     "setvar": {"symbol", "region_paddr"},
     "vm86": {"bios", "ports"},
+    "framebuffer": set(),
 }
 
 
@@ -386,9 +390,14 @@ def read_component(index, element, regions):
     irqs = []
     setvars = []
     vm86 = []
+    framebuffers = []
     for child in element:
         if child.tag == "vm86":
             vm86.append(child)
+            continue
+        if child.tag == "framebuffer":
+            check_attributes(child)
+            framebuffers.append(child)
             continue
         if child.tag == "map":
             maps.append(child)
@@ -426,6 +435,10 @@ def read_component(index, element, regions):
         raise DescriptionError(f"{name} has {len(vm86)} vm86 elements")
     for element_vm86 in vm86:
         read_vm86(element_vm86, component)
+    if len(framebuffers) > 1:
+        raise DescriptionError(f"{name} has {len(framebuffers)} framebuffer elements")
+    if framebuffers:
+        component.flags |= FLAG_FRAMEBUFFER
     ordered = sorted(component.maps, key=lambda mapping: mapping.vaddr)
     for before, after in zip(ordered, ordered[1:]):
         if before.vaddr + before.region.size > after.vaddr:

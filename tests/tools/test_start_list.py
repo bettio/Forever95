@@ -474,6 +474,16 @@ def main():
                    bios_domain("other", '<vm86 bios="true" />')), "both given the BIOS")
     refused("an attribute of no meaning",
             system(bios_domain("video", '<vm86 bios="true" irq="1" />')), "not supported")
+    # A framebuffer the display driver may map (ADR-402), one element at most.
+    data, _ = start_list.make(system(bios_domain("video", '<vm86 bios="true" /><framebuffer />')),
+                              [hello])
+    if flags_of(data) != [5]:
+        failures.append(f"the BIOS and a framebuffer read {flags_of(data)}")
+    refused("two framebuffer elements",
+            system(bios_domain("video", "<framebuffer /><framebuffer />")),
+            "has 2 framebuffer")
+    refused("a framebuffer's attribute", system(bios_domain("video", '<framebuffer addr="1" />')),
+            "not supported")
 
     for failure in failures:
         print(f"start_list: FAIL {failure}")

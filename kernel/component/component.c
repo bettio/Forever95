@@ -22,6 +22,10 @@
 #include "volume.h"
 #include "wave.h"
 
+#ifdef CONFIG_GUI
+#include "served.h"
+#endif
+
 static Component *components;
 static ComponentRegion *regions;
 
@@ -386,11 +390,13 @@ static void grant_ports(Win32Process *process, Component *component, const Compo
 
     memset(component->io_map, 0xFF, sizeof(component->io_map));
     component->bios = false;
+    component->framebuffer = false;
     if (setup != NULL && setup->list != NULL) {
         StartListComponent entry;
 
         start_list_component(setup->list, setup->index, &entry);
         component->bios = (entry.flags & START_LIST_BIOS) != 0;
+        component->framebuffer = (entry.flags & START_LIST_FRAMEBUFFER) != 0;
         any = start_list_port_map(setup->list, setup->index, component->io_map);
     }
     process_set_io_map(process, any ? component->io_map : NULL);
@@ -584,6 +590,9 @@ void component_process_ended(Win32Process *process)
      */
     volume_server_ended(component);
     wave_server_ended(component);
+#ifdef CONFIG_GUI
+    display_served_server_ended(component);
+#endif
     tell_end(component);
 }
 

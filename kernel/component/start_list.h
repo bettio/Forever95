@@ -65,6 +65,8 @@ extern "C" {
  */
 #define START_LIST_BIOS 0x1U
 #define START_LIST_UNOWNED_PORTS 0x2U
+/* A framebuffer the component may map (ADR-402): physical memory with no RAM in it. */
+#define START_LIST_FRAMEBUFFER 0x4U
 
 /*
  * The interrupts a component may be given (ADR-380): lines of the 8259s, each

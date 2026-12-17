@@ -113,6 +113,8 @@ typedef struct Component
     uint8_t io_map[START_LIST_IO_MAP_BYTES];
     /* Whether its list gave it the BIOS's megabyte (ADR-401). */
     bool bios;
+    /* Whether its list lets it map a framebuffer (ADR-402). */
+    bool framebuffer;
 } Component;
 
 typedef enum

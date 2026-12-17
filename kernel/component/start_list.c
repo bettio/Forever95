@@ -138,7 +138,8 @@ static start_list_error_t check_component(const StartList *list, uint32_t index,
         component.patches > list->patches - component.first_patch) {
         return StartListBadPatch;
     }
-    if ((component.flags & ~(START_LIST_BIOS | START_LIST_UNOWNED_PORTS)) != 0 ||
+    if ((component.flags &
+         ~(START_LIST_BIOS | START_LIST_UNOWNED_PORTS | START_LIST_FRAMEBUFFER)) != 0 ||
         ((component.flags & START_LIST_UNOWNED_PORTS) != 0 &&
          (component.flags & START_LIST_BIOS) == 0)) {
         return StartListBadComponent;

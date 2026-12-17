@@ -23,6 +23,13 @@
 #include "low.h"
 #endif
 
+#ifdef CONFIG_GUI
+#include "display.h"
+#include "draw.h"
+#include "served.h"
+#include "user32_internal.h"
+#endif
+
 #define COMPONENT_HELLO_SUITE "component.hello"
 #define COMPONENT_WIN32_CALL_SUITE "component.win32_call"
 #define COMPONENT_ORDER_SUITE "component.order"
@@ -34,6 +41,7 @@
 #define COMPONENT_IOPORT_SUITE "component.ioport"
 #define COMPONENT_IRQ_SUITE "component.irq"
 #define COMPONENT_BIOS_SUITE "component.vm86_bios"
+#define COMPONENT_DISPLAY_SUITE "component.display_protocol"
 #define COMPONENT_DMA_REGION_SUITE "component.dma_region"
 #define COMPONENT_SOUND_S16_SUITE "component.sound_s16"
 #define COMPONENT_SOUND_U8_SUITE "component.sound_u8"
@@ -441,6 +449,65 @@ static void run_bios(const SuiteContext *context)
 }
 #endif
 
+#ifdef CONFIG_GUI
+#define PROBE_BACKGROUND GFX_RGB(0x10, 0x20, 0x30)
+#define PROBE_DRAWN GFX_RGB(0xFF, 0x80, 0x00)
+#define PROBE_SURFACE_MAP 1U
+
+static bool desktop_shows(const GfxSurface *desktop, uint32_t x, uint32_t y, GfxColor color)
+{
+    return gfx_surface_row(desktop, y)[x] == gfx_surface_pack(desktop, color);
+}
+
+/*
+ * Display_probe (components/tests/display_probe.system): a display server of
+ * the tests' own takes the desktop, which keeps what it showed; what the
+ * kernel draws is posted, a rectangle at a time, and a frame waits for the
+ * whole desktop to be presented; when the server goes, the desktop is back in
+ * the kernel's memory with what it showed (ADR-402). The server says what it
+ * was posted, and the sum of the pixels there.
+ */
+static void run_display_protocol(const SuiteContext *context)
+{
+    GfxSurface *desktop = display_desktop();
+
+    /* The window system paints its desktop the first time it is asked for it: before, not after. */
+    (void) user32_desktop();
+    gfx_fill_rect(desktop, NULL,
+                  gfx_rect(0, 0, (int32_t) desktop->width, (int32_t) desktop->height),
+                  PROBE_BACKGROUND);
+
+    ComponentMemory before = memory_now(context->allocator);
+    ComponentBootReport report;
+    component_boot_result_t result =
+        component_boot_start(context->catalog, context->allocator, &report);
+    const Component *probe = result == ComponentBootStarted && report.ready_len == 1
+                                 ? component_of(report.ready[0])
+                                 : NULL;
+    const uint8_t *surface = probe != NULL && probe->mapped_len > PROBE_SURFACE_MAP
+                                 ? phys_to_virt(probe->mapped[PROBE_SURFACE_MAP]->frames.base)
+                                 : NULL;
+
+    qemu_test_check("display_offered", display_is_served() && surface != NULL &&
+                                           desktop == display_desktop() &&
+                                           desktop->pixels == surface &&
+                                           desktop_shows(desktop, 0, 0, PROBE_BACKGROUND));
+
+    gfx_fill_rect(desktop, NULL, gfx_rect(10, 20, 110, 70), PROBE_DRAWN);
+    display_damage(10, 20, 110, 70);
+    display_serve_pending();
+    scheduler_run();
+    qemu_test_check("display_flushed", display_flush());
+
+    end_components(context, before);
+
+    qemu_test_check("display_back_in_memory",
+                    !display_is_served() && desktop == display_desktop() &&
+                        desktop->pixels != surface && desktop_shows(desktop, 10, 20, PROBE_DRAWN) &&
+                        desktop_shows(desktop, 0, 0, PROBE_BACKGROUND));
+}
+#endif
+
 /* What an ISA device's DMA reaches, and the regions dma.system gives dmaprobe. */
 #define COMPONENT_ISA_DMA_LIMIT 0x01000000U
 #define COMPONENT_SMALL_REGION_SIZE 0x3000U
@@ -567,6 +634,10 @@ bool component_suites_run(const char *name, const SuiteContext *context)
 #ifdef CONFIG_VM86
     } else if (strcmp(name, COMPONENT_BIOS_SUITE) == 0) {
         run_bios(context);
+#endif
+#ifdef CONFIG_GUI
+    } else if (strcmp(name, COMPONENT_DISPLAY_SUITE) == 0) {
+        run_display_protocol(context);
 #endif
     } else if (strcmp(name, COMPONENT_DMA_REGION_SUITE) == 0) {
         run_dma_region(context);

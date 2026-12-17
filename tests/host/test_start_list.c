@@ -867,7 +867,10 @@ static void test_start_list_reads_bios(void)
     size = build(components, 2, patches, 2, 6);
     host_expect_u32("unowned ports without the BIOS", start_list_read(bytes, size, &list),
                     StartListBadComponent);
-    components[0].flags = 0x4;
+    components[0].flags = START_LIST_FRAMEBUFFER;
+    size = build(components, 2, patches, 2, 6);
+    host_expect_u32("a framebuffer alone", start_list_read(bytes, size, &list), StartListOk);
+    components[0].flags = 0x8;
     size = build(components, 2, patches, 2, 6);
     host_expect_u32("a grant unknown", start_list_read(bytes, size, &list), StartListBadComponent);
     components[0].flags = START_LIST_BIOS;

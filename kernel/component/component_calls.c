@@ -26,6 +26,13 @@
 #include "volume.h"
 #include "wave.h"
 
+#ifdef CONFIG_GUI
+#include "boot_info.h"
+#include "display.h"
+#include "display_server.h"
+#include "served.h"
+#endif
+
 #ifdef CONFIG_VM86
 #include "bios_run.h"
 #include "low.h"
@@ -134,6 +141,11 @@ static Component kernel_end;
  */
 static Component wave_end;
 
+#ifdef CONFIG_GUI
+/* The kernel's end of the channel a display server offers it (ADR-402): the one desktop. */
+static Component display_end;
+#endif
+
 /* The region of the component's own that is mapped at address, or NULL. */
 static ComponentRegion *region_at(const Component *component, uint32_t address)
 {
@@ -195,14 +207,6 @@ static void serve_offer_drive(Component *component, TrapFrame *frame)
     frame->eax = 1;
 }
 
-/*
- * The audio server offers a sound device (ADR-386): its region for the
- * kernel must be one of its maps, which nobody else maps, large enough and
- * marked as sound_server.h says; its data region one of its maps, which the
- * driver maps too; its channel one the start list left unused. The kernel
- * reaches both regions through the direct map, which a contiguous region
- * makes one range each.
- */
 #ifdef CONFIG_VM86
 _Static_assert(sizeof(BiosRun) == 64, "a component's run is the monitor's block");
 _Static_assert(BIOS_EVENT_NOT_RUN == VM86_EVENT_NOT_RUN &&
@@ -253,6 +257,14 @@ static void serve_bios_run(Component *component, TrapFrame *frame)
 }
 #endif
 
+/*
+ * The audio server offers a sound device (ADR-386): its region for the
+ * kernel must be one of its maps, which nobody else maps, large enough and
+ * marked as sound_server.h says; its data region one of its maps, which the
+ * driver maps too; its channel one the start list left unused. The kernel
+ * reaches both regions through the direct map, which a contiguous region
+ * makes one range each.
+ */
 static void serve_offer_sound(Component *component, TrapFrame *frame)
 {
     uint32_t channel = frame->ebx;
@@ -289,6 +301,124 @@ static void serve_offer_sound(Component *component, TrapFrame *frame)
     frame->eax = 1;
 }
 
+#ifdef CONFIG_GUI
+/*
+ * A display server offers the kernel a display (ADR-402): its page for the
+ * kernel and its surface, each one of its maps that nobody else maps, the
+ * page marked as display_server.h says, the surface the desktop's size; its
+ * channel one the start list left unused. The kernel reaches both through
+ * the direct map, a contiguous region being one range.
+ */
+static void serve_offer_display(Component *component, TrapFrame *frame)
+{
+    uint32_t channel = frame->ebx;
+
+    if (channel >= COMPONENT_CHANNELS || component->links[channel].peer != NULL) {
+        refuse(component, "a channel taken: ", channel);
+    }
+
+    ComponentRegion *control = region_at(component, frame->ecx);
+    ComponentRegion *surface = region_at(component, frame->edx);
+
+    if (control == NULL || control->references != 1 ||
+        control->frames.size < DISPLAY_SERVER_REGION_SIZE) {
+        refuse(component, "a display region at ", frame->ecx);
+    }
+    if (surface == NULL || surface == control || surface->references != 1 ||
+        surface->frames.size <
+            DISPLAY_DESKTOP_WIDTH * DISPLAY_DESKTOP_HEIGHT * GFX_BYTES_PER_PIXEL) {
+        refuse(component, "a surface at ", frame->edx);
+    }
+
+    const DisplayServerHeader *view = phys_to_virt(control->frames.base);
+
+    if (view->magic != DISPLAY_SERVER_MAGIC || view->version != DISPLAY_SERVER_VERSION) {
+        refuse(component, "a display region of another protocol at ", frame->ecx);
+    }
+    if (!display_served_offer(component, control, surface, channel)) {
+        frame->eax = 0;
+        return;
+    }
+
+    ComponentLink link = {&display_end, 0, 0};
+
+    component->links[channel] = link;
+    component->notifies |= (uint64_t) 1 << channel;
+    frame->eax = 1;
+}
+
+#define PAGE_MASK 0xFFFU
+#define ADDRESSES_END 0x100000000ULL
+
+/* The boot loader's framebuffer, described for the component; false when there is none to map. */
+static bool boot_framebuffer(Component *component, TrapFrame *frame, uint64_t *address,
+                             uint64_t *size)
+{
+    const BootInfo *info = display_boot_info();
+
+    if (info == NULL || !info->has_framebuffer || info->framebuffer.address >= ADDRESSES_END) {
+        return false;
+    }
+
+    const BootFramebuffer *boot = &info->framebuffer;
+    DisplayFramebuffer described;
+
+    memset(&described, 0, sizeof(described));
+    described.address = (uint32_t) boot->address;
+    described.width = boot->width;
+    described.height = boot->height;
+    described.pitch = boot->pitch;
+    described.bits_per_pixel = boot->bits_per_pixel;
+    described.red_shift = boot->red_shift;
+    described.red_bits = boot->red_bits;
+    described.green_shift = boot->green_shift;
+    described.green_bits = boot->green_bits;
+    described.blue_shift = boot->blue_shift;
+    described.blue_bits = boot->blue_bits;
+    if (!user_copy_to(process_space_of(component->process), frame->esi, &described,
+                      sizeof(described))) {
+        refuse(component, "a framebuffer's description to ", frame->esi);
+    }
+    *address = boot->address;
+    *size = (uint64_t) boot->pitch * boot->height;
+
+    return true;
+}
+
+/*
+ * A framebuffer into the component that its list gives one (ADR-402): any
+ * range of physical memory no RAM of the loader's map is in, page-aligned,
+ * no larger than COMPONENT_FRAMEBUFFER_MAX, mapped like a shared region,
+ * which leaves its frames alone when it goes.
+ */
+static void serve_map_framebuffer(Component *component, TrapFrame *frame)
+{
+    if (!component->framebuffer) {
+        refuse(component, "a framebuffer without a grant ", 0);
+    }
+
+    uint64_t address = frame->ecx;
+    uint64_t size = frame->edx;
+
+    frame->eax = 0;
+    if (address == 0 && !boot_framebuffer(component, frame, &address, &size)) {
+        return;
+    }
+    size = (size + PAGE_MASK) & ~(uint64_t) PAGE_MASK;
+    if (size == 0 || size > COMPONENT_FRAMEBUFFER_MAX || (address & PAGE_MASK) != 0 ||
+        address + size > ADDRESSES_END ||
+        boot_info_overlaps_ram(display_boot_info(), address, size)) {
+        return;
+    }
+    if (address_space_share(process_address_space_of(component->process), frame->ebx,
+                            (uint32_t) size, (uint32_t) address, PAGE_READWRITE,
+                            VmPageWritable | VmPageUser) != RegionsOk) {
+        return;
+    }
+    frame->eax = 1;
+}
+#endif
+
 /*
  * A notification sets the other end's bit, which stays until that component
  * waits, however many come before: Microkit's notifications are binary
@@ -307,6 +437,12 @@ static void deliver(const ComponentLink *link)
         wave_notified();
         return;
     }
+#ifdef CONFIG_GUI
+    if (peer == &display_end) {
+        display_served_notified();
+        return;
+    }
+#endif
     if (!peer->in_use || peer->generation != link->peer_generation || peer->ended) {
         return;
     }
@@ -497,6 +633,16 @@ void component_calls_serve(TrapFrame *frame)
     case COMPONENT_CALL_OFFER_SOUND:
         serve_offer_sound(component, frame);
         return;
+
+#ifdef CONFIG_GUI
+    case COMPONENT_CALL_OFFER_DISPLAY:
+        serve_offer_display(component, frame);
+        return;
+
+    case COMPONENT_CALL_MAP_FRAMEBUFFER:
+        serve_map_framebuffer(component, frame);
+        return;
+#endif
 
     case COMPONENT_CALL_IRQ_ACK:
         if (!component_irq_ack(component, frame->ecx)) {

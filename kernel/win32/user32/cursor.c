@@ -12,6 +12,7 @@
 #include "libk.h"
 #include "process.h"
 #include "scheduler.h"
+#include "served.h"
 #include "user32_internal.h"
 
 /* The arrow's handle, which every thread starts with (gui_icon). */
@@ -27,6 +28,29 @@
  */
 static uint32_t drawing_depth;
 static bool hidden_for_drawing;
+/* What the drawing now open covers, which a display server is told at its end (ADR-402). */
+static RECT drawing_bounds;
+
+/* The cursor's box as it was drawn, for a display server (ADR-402). */
+static void damage_cursor(const GfxCursor *cursor)
+{
+    if (cursor->shown) {
+        display_damage(cursor->saved_rect.left, cursor->saved_rect.top, cursor->saved_rect.right,
+                       cursor->saved_rect.bottom);
+    }
+}
+
+static void cursor_hide(GfxCursor *cursor, GfxSurface *surface)
+{
+    damage_cursor(cursor);
+    gfx_cursor_hide(cursor, surface);
+}
+
+static void cursor_show(GfxCursor *cursor, GfxSurface *surface, int32_t x, int32_t y)
+{
+    gfx_cursor_show(cursor, surface, x, y);
+    damage_cursor(cursor);
+}
 
 /*
  * The cursor the screen shows, and ShowCursor's count, which shows it from 0
@@ -71,7 +95,7 @@ static void reshape(void)
         return;
     }
     if (surface != NULL && state->cursor.shown) {
-        gfx_cursor_hide(&state->cursor, surface);
+        cursor_hide(&state->cursor, surface);
     }
     gfx_cursor_set(&state->cursor, image);
     user32_move_cursor();
@@ -145,6 +169,7 @@ static void invert_outline(GfxSurface *surface)
     for (uint32_t index = 0; index < 4; index++) {
         gfx_invert_halftone(surface, NULL, band[index], 0);
     }
+    display_damage(outline.left, outline.top, outline.right, outline.bottom);
 }
 
 static bool touches_outline(RECT bounds)
@@ -203,6 +228,7 @@ static void invert_caret(GfxSurface *surface, const CaretShown *shown)
         } else {
             gfx_invert_rect(surface, NULL, area);
         }
+        display_damage(rect.left, rect.top, rect.right, rect.bottom);
     }
 }
 
@@ -230,9 +256,10 @@ static void begin(const GuiRegion *region, bool carets)
 
     RECT bounds = gui_region_bounds(region);
 
+    drawing_bounds = bounds;
     if (gfx_cursor_covers(&state->cursor,
                           gfx_rect(bounds.left, bounds.top, bounds.right, bounds.bottom))) {
-        gfx_cursor_hide(&state->cursor, surface);
+        cursor_hide(&state->cursor, surface);
         hidden_for_drawing = true;
     }
     if (touches_outline(bounds)) {
@@ -284,9 +311,11 @@ void user32_draw_end(void)
     }
     outline_hidden_for_drawing = false;
     if (hidden_for_drawing && surface != NULL) {
-        gfx_cursor_show(&state->cursor, surface, state->pointer.x, state->pointer.y);
+        cursor_show(&state->cursor, surface, state->pointer.x, state->pointer.y);
     }
     hidden_for_drawing = false;
+    display_damage(drawing_bounds.left, drawing_bounds.top, drawing_bounds.right,
+                   drawing_bounds.bottom);
 }
 
 /* Drawn and taken away between user32_draw_begin and end, so the cursor stays whole. */
@@ -337,7 +366,7 @@ void user32_move_cursor(void)
         return;
     }
     if (!cursor_wanted()) {
-        gfx_cursor_hide(&state->cursor, surface);
+        cursor_hide(&state->cursor, surface);
         return;
     }
     if (state->cursor.shown && state->cursor.x == state->pointer.x &&
@@ -345,8 +374,8 @@ void user32_move_cursor(void)
         return;
     }
 
-    gfx_cursor_hide(&state->cursor, surface);
-    gfx_cursor_show(&state->cursor, surface, state->pointer.x, state->pointer.y);
+    cursor_hide(&state->cursor, surface);
+    cursor_show(&state->cursor, surface, state->pointer.x, state->pointer.y);
 }
 
 /*

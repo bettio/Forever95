@@ -46,8 +46,28 @@ bool display_init_desktop(PhysAllocator *allocator);
 
 /**
  * @brief The surface the window system draws on, or NULL before it is made
+ *
+ * One record for the kernel's life: when a display server takes the desktop,
+ * or goes, its pixels move and it stays (ADR-402).
  */
 GfxSurface *display_desktop(void);
+
+/**
+ * @brief What the boot loader handed over, its framebuffer and memory map among it
+ */
+const BootInfo *display_boot_info(void);
+
+/**
+ * @brief Copy the desktop into another surface and draw there from now on
+ */
+void display_desktop_move(const GfxSurface *to);
+
+/**
+ * @brief Copy the desktop into the kernel's own memory and draw there from now on
+ *
+ * @return false when there is no desktop, or no memory for one
+ */
+bool display_desktop_to_memory(void);
 
 #ifdef __cplusplus
 }

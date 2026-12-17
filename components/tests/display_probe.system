@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ The display protocol (ADR-402): display_probe, a display server of the
+ tests' own, maps its page for the kernel and the desktop's surface, and may
+ map a framebuffer.
+-->
+<system>
+    <memory_region name="display_kernel" size="0x1000" />
+    <memory_region name="display_surface" size="0x12C000" />
+    <protection_domain name="display_probe" priority="30">
+        <program_image path="display_probe.elf" />
+        <map mr="display_kernel" vaddr="0x10000000" perms="rw" setvar_vaddr="control_at" />
+        <map mr="display_surface" vaddr="0x10100000" perms="r" setvar_vaddr="surface_at" />
+        <framebuffer />
+    </protection_domain>
+</system>

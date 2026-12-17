@@ -15,6 +15,7 @@
 
 #include "forever95/bios_run.h"
 #include "forever95/component_abi.h"
+#include "forever95/display_server.h"
 #include "forever95/fs_server.h"
 #include "forever95/module.h"
 #include "forever95/sound_server.h"
@@ -151,6 +152,42 @@ uint32_t forever95_bios_run(BiosRun *run, uint32_t milliseconds)
     uint32_t timeout = milliseconds;
 
     __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(block), "+d"(timeout) : : "memory");
+
+    return id;
+}
+
+uint32_t forever95_offer_display(DisplayServerHeader *header, void *surface, uint32_t channel)
+{
+    uint32_t id = COMPONENT_CALL_OFFER_DISPLAY;
+    uint32_t address = (uint32_t) header;
+    uint32_t pixels = (uint32_t) surface;
+    uint32_t link = channel;
+
+    __asm__ __volatile__("int $0x30"
+                         : "+a"(id), "+c"(address), "+d"(pixels), "+b"(link)
+                         :
+                         : "memory");
+    /* As a drive's server: the kernel's end is the server's to notify from now on. */
+    if (id == 1) {
+        microkit_notifications |= (uint64_t) 1 << channel;
+    }
+
+    return id;
+}
+
+uint32_t forever95_map_framebuffer(uint32_t address, uint32_t size, void *at,
+                                   DisplayFramebuffer *described)
+{
+    uint32_t id = COMPONENT_CALL_MAP_FRAMEBUFFER;
+    uint32_t physical = address;
+    uint32_t bytes = size;
+    uint32_t place = (uint32_t) at;
+    uint32_t out = (uint32_t) described;
+
+    __asm__ __volatile__("int $0x30"
+                         : "+a"(id), "+c"(physical), "+d"(bytes), "+b"(place), "+S"(out)
+                         :
+                         : "memory");
 
     return id;
 }
