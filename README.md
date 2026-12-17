@@ -56,6 +56,7 @@ nothing else, and without it those programs and their tests are left out.
 | `WINMINE.EXE`, `SOL.EXE`, `FREECELL.EXE` | Windows 95, `C:\WINDOWS` (16-bit) | `local/apps/` |
 | `CARDS.DLL` | Windows 95, `C:\WINDOWS\SYSTEM` (16-bit) | `local/w16/w95/CARDS.DLL` |
 | `WINMINE.EXE`, `FREECELL.EXE`, `SOL.EXE`, `CARDS.DLL` | Windows NT 4.0, `C:\WINNT\SYSTEM32` | `local/apps/nt4/` |
+| `PINBALL.EXE` and the 66 files beside it (the table, its font, two songs, 60 sounds, `wavemix.inf`) | Windows NT 4.0's 3D Pinball, `C:\Program Files\Windows NT\Pinball` | `local/apps/nt4/pinball/` |
 | `winrar200.exe` | WinRAR 2.00's installer (RARLAB, 1996) | `local/apps/archivers/dl/winrar200.exe` |
 | `setup.exe`, `_setup.dll` and the files beside them | Acrobat Reader 3.01's installer (Adobe, 1996), unpacked from `acrobat3.exe` | `local/w16/acro3/carve/` |
 | `_INS0432._MP` | its 32-bit engine, unpacked from `_inst32i.ex_` | `local/w16/acro3/inst32i/` |
@@ -120,6 +121,8 @@ NT4=winnt4.img@@32256
 for f in WINMINE.EXE FREECELL.EXE SOL.EXE CARDS.DLL; do
     mcopy -n -i $NT4 ::/WINNT/SYSTEM32/$f local/apps/nt4/
 done
+mkdir -p local/apps/nt4/pinball
+mcopy -n -i $NT4 "::/Program Files/Windows NT/Pinball/*" local/apps/nt4/pinball/
 ```
 
 These are the versions it is tested with (Windows 95 OSR2; Windows NT 4.0 with
@@ -165,6 +168,8 @@ cdee67d4fa86aa54fec0d15f48534b163986b522e0cb825995abedd085bccf9f  WINMINE.EXE
 1ce59d35ba547c1f42b941edb5ddb6d7a4370e6ab0dd98ae23a1d983f87eb8b0  FREECELL.EXE
 86d0c761f18af4f537d8af9b782c6114c62053251fef8cf01ef48d023646e428  SOL.EXE
 7b11db2e994b4a548d8e2e9420d2a9e62bab3838dff413f5c1675d422128d372  CARDS.DLL
+48832d7dcabaf04e2735390dfeb4f0ee3e706bbbcadeb0d04e8d8bc1a73a7928  apps/nt4/pinball/PINBALL.EXE
+de81e783d7d1e668feaab7d67a9e4e09dab5c1661fd2dd59cb86da99885ba24e  apps/nt4/pinball/PINBALL.DAT
 ```
 
 COMCTL32.DLL, MSVCRT20.DLL, TASKMAN.EXE, REGEDIT.EXE, MSPAINT.EXE, the four MFC DLLs,
@@ -212,7 +217,8 @@ makes, renames and deletes folders and files, keeps up with the disk, and rememb
 place and view; deleted files go to the Recycle Bin, whose window restores them or empties it. The
 image's programs are not boot modules: they are files on C:, each in a folder as Windows 95 keeps
 them, Calculator, Notepad and Windows 95's own 16-bit games in `C:\WINDOWS` (FreeCell's
-`CARDS.DLL` in `C:\WINDOWS\SYSTEM`), the gallery in `C:\GALLERY` with `COMCTL32.DLL` in
+`CARDS.DLL` in `C:\WINDOWS\SYSTEM`), Windows NT 4.0's 3D Pinball in `C:\Program Files\Windows
+NT\Pinball` with its shortcut among the games, the gallery in `C:\GALLERY` with `COMCTL32.DLL` in
 `C:\WINDOWS\SYSTEM`, and they start from there, from the Start menu or from their folders' windows. The last item, Task Manager, is Windows 95's own `TASKMAN.EXE`, in `C:\WINDOWS`: it lists
 the windows, and cascades, tiles, arranges, minimizes and switches to them, opens the Run box, and
 from its File menu's Shutdown Windows ends the session as Windows 95 does: shut down, restart, or

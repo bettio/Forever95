@@ -8852,6 +8852,31 @@ if(FOREVER95_GUI)
             list(APPEND shell_disk_files "${w95_cards}")
         endif()
     endif()
+    # NT 4.0's 3D Pinball (ADR-397) in C:\Program Files\Windows NT\Pinball,
+    # where NT 4.0 installs it, with every file of its folder, which it reads
+    # from beside itself: the table, its font, its songs and its sixty sounds;
+    # its shortcut in Accessories > Games (local copies only, the program and
+    # the table pinned).
+    forever95_local_binary(pinball_exe "apps/nt4/pinball/PINBALL.EXE"
+        "48832d7dcabaf04e2735390dfeb4f0ee3e706bbbcadeb0d04e8d8bc1a73a7928")
+    forever95_local_binary(pinball_dat "apps/nt4/pinball/PINBALL.DAT"
+        "de81e783d7d1e668feaab7d67a9e4e09dab5c1661fd2dd59cb86da99885ba24e")
+    if(pinball_exe AND pinball_dat)
+        set(pinball_folder "Program Files\\Windows NT\\Pinball")
+        string(APPEND shell_disk_entries "dir \"Program Files\"\n"
+            "dir \"Program Files\\Windows NT\"\n" "dir \"${pinball_folder}\"\n")
+        get_filename_component(pinball_dir "${pinball_exe}" DIRECTORY)
+        file(GLOB pinball_files LIST_DIRECTORIES false "${pinball_dir}/*")
+        list(SORT pinball_files)
+        foreach(pinball_file IN LISTS pinball_files)
+            get_filename_component(pinball_name "${pinball_file}" NAME)
+            string(APPEND shell_disk_entries
+                "file \"${pinball_folder}\\${pinball_name}\" ${pinball_file}\n")
+            list(APPEND shell_disk_files "${pinball_file}")
+        endforeach()
+        string(APPEND shell_links "link \"${programs_folder}\\Accessories\\Games\\Pinball.lnk\" "
+            "\"${pinball_folder}\\PINBALL.EXE\"\n")
+    endif()
     # Paint in C:\Program Files\Accessories as Windows 95 installs it, its
     # shortcut beside Calculator's and Notepad's, MFC's DLLs and ours in SYSTEM.
     if(mspaint_ready)
