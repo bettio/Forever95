@@ -68,7 +68,6 @@
     X(mciGetErrorStringW, 3, 0)                                                                    \
     X(mciGetYieldProc, 2, 0)                                                                       \
     X(mciLoadCommandResource, 3, MCI_NO_COMMAND_TABLE)                                             \
-    X(mciSendCommandA, 4, MCIERR_DEVICE_NOT_INSTALLED)                                             \
     X(mciSendCommandW, 4, MCIERR_DEVICE_NOT_INSTALLED)                                             \
     X(mciSendStringA, 4, MCIERR_DEVICE_NOT_INSTALLED)                                              \
     X(mciSendStringW, 4, MCIERR_DEVICE_NOT_INSTALLED)                                              \

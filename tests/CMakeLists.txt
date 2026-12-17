@@ -21281,6 +21281,34 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "USER_EXCEPTION:"
                 "PANIC:")
 
+        # The calls NT 4.0's 3D Pinball needs before it can run (ADR-395),
+        # answered as Windows 95 answers with no MIDI device: MCI's open of the
+        # sequencer refused, no device installed. No card, no local file.
+        forever95_build_pe_fixture(
+            NAME app_pinball_calls
+            SOURCE app_pinball_calls.c
+            DEF kernel32_pinball_calls.def
+            LIBRARIES winmm_pinball_calls.def
+            PROFILE minimal
+            OUT_VARIABLE FOREVER95_APP_PINBALL_CALLS_FIXTURE)
+
+        forever95_add_qemu_test(
+            NAME gui.pinball_calls
+            APP "${FOREVER95_APP_PINBALL_CALLS_FIXTURE}"
+            LIBRARIES "${FOREVER95_WINMM_LIBRARY}"
+            LABELS "dll;win32;games"
+            TIMEOUT 30
+            EXPECT
+                "CHECK: pinball_mci_open PASS"
+                "CHECK: pinball_mci_no_device PASS"
+                "CHECK: pinball_stack_balance PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
         # System sounds through MMTASK.EXE (ADR-390), over C: and the wave
         # device: MessageBeep's asterisk plays the tune, the recording's one
         # sound; MessageBeep's hand, Beep and a message box play silence. The

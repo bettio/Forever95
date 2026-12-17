@@ -330,6 +330,7 @@
 #define GUI_WINMM_PLAYSOUND_SUITE "gui.winmm_playsound"
 #define GUI_WINMM_TIME_SUITE "gui.winmm_time"
 #define GUI_MMTASK_SUITE "gui.mmtask"
+#define GUI_PINBALL_CALLS_SUITE "gui.pinball_calls"
 #define COMPONENT_VOLUME_DIES_SUITE "component.volume_dies"
 #define COMPONENT_VOLUME_FULL_SUITE "component.volume_full"
 #define FS_MOUNT_SUITE "fs.mount"
@@ -4467,6 +4468,19 @@ static void run_winmm_time_suite(const SuiteContext *context)
 
     run_self_checking_application(context, time_checks,
                                   sizeof(time_checks) / sizeof(time_checks[0]));
+}
+
+/* The calls NT 4.0's 3D Pinball needs, answered as Windows 95 with no MIDI device (ADR-395). */
+static void run_pinball_calls_suite(const SuiteContext *context)
+{
+    static const AppCheck pinball_checks[] = {
+        {"pinball_mci_open", APP_PINBALL_MCI_OPEN},
+        {"pinball_mci_no_device", APP_PINBALL_MCI_NO_DEVICE},
+        {"pinball_stack_balance", APP_PINBALL_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, pinball_checks,
+                                  sizeof(pinball_checks) / sizeof(pinball_checks[0]));
 }
 
 /*
@@ -13516,6 +13530,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_winmm_time_suite(context);
     } else if (strcmp(name, GUI_MMTASK_SUITE) == 0) {
         run_mmtask_suite(context);
+    } else if (strcmp(name, GUI_PINBALL_CALLS_SUITE) == 0) {
+        run_pinball_calls_suite(context);
 #endif
     } else if (strcmp(name, FS_MOUNT_SUITE) == 0) {
         run_fs_mount_suite(context, 2);
