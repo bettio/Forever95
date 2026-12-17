@@ -5,7 +5,8 @@
 """tools/run_qemu_test.py's prefix mode (--stdout-until), its interleaved
 streams (--stdout-interleaved), its allowed faults (--allow-fault) and its
 boots (--boots, --expect-boot), its two IDE disks (--drive,
---slave-drive) and the command it saves beside the log, held without QEMU.
+--slave-drive), each run's copy of a disk and the command it saves beside the
+log, held without QEMU.
 
 A guest of my own, a Python process, prints program lines and then hangs: the
 run ends at the first whole line that holds the text, long before its
@@ -30,6 +31,10 @@ Booted several times, a guest that counts its boots in a file finds each time
 what the boot before it wrote. Each boot is held as a run of its own, with the
 markers given its number and the markers rejected, and one that runs out of
 time ends the series.
+
+A run's copy of a disk reads back as its source, whatever an earlier run left
+under its name, and only the blocks that hold data are written: the free space
+stays holes, so the work directory has to be on a file system that keeps them.
 
   test_run_qemu_test.py TOOLS_DIR WORK_DIR
 """
@@ -306,6 +311,23 @@ def main():
            "index=0" not in " ".join(slave_only) and "-boot" in slave_only)
     expect("a disk with -kernel needs no boot order",
            "-boot" not in command("c.img", "d.img", None))
+
+    # A run's disk copy: 4 MiB with two blocks of data and free space at its
+    # end, copied over a longer file an earlier run left there.
+    disk = Path(work, "disk.img")
+    with open(disk, "wb") as writer:
+        writer.seek(3 * 4096)
+        writer.write(b"\xEB\x3C\x90FOREVER95")
+        writer.seek(2 << 20)
+        writer.write(b"the last data")
+        writer.truncate(4 << 20)
+    copy = Path(work, "disk.copy.img")
+    copy.write_bytes(b"x" * (8 << 20))
+    harness.copy_disk(disk, copy)
+    expect("a run's disk copy reads back as its source",
+           copy.read_bytes() == disk.read_bytes())
+    expect("a run's disk copy writes only the blocks that hold data",
+           os.stat(copy).st_blocks * 512 < (1 << 20))
 
     # The command beside the log, which a shell takes back as it was run; an
     # earlier run's file goes first, so that only this run's can be read.

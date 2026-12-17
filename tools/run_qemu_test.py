@@ -16,7 +16,6 @@ import json
 import os
 import re
 import shlex
-import shutil
 import socket
 import struct
 import subprocess
@@ -171,6 +170,24 @@ def save_command(log, command):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(shlex.join(command) + "\n", encoding="utf-8")
     return path
+
+
+DISK_BLOCK = 4096
+
+
+def copy_disk(source, target):
+    """Copy a disk for one run writing only its blocks that hold data. A test's
+    disk is mostly free space, and a whole copy would write every zero of it
+    again for each run; the copy reads back as its source does."""
+    zero = bytes(DISK_BLOCK)
+    with open(source, "rb") as reader, open(target, "wb") as writer:
+        while block := reader.read(DISK_BLOCK):
+            if block == zero[: len(block)]:
+                writer.seek(len(block), os.SEEK_CUR)
+            else:
+                writer.write(block)
+        # A disk that ends in free space is only as long as its last seek.
+        writer.truncate()
 
 
 def take_screendump(process, qmp_socket, path, deadline):
@@ -735,12 +752,12 @@ def main():
     if args.drive:
         args.drive_copy = str(Path(args.log).with_suffix(".img"))
         Path(args.drive_copy).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(args.drive, args.drive_copy)
+        copy_disk(args.drive, args.drive_copy)
     args.slave_copy = None
     if args.slave_drive:
         args.slave_copy = str(Path(args.log).with_suffix(".slave.img"))
         Path(args.slave_copy).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(args.slave_drive, args.slave_copy)
+        copy_disk(args.slave_drive, args.slave_copy)
 
     args.sound_wav = None
     if args.sound_expect:
