@@ -97,14 +97,18 @@ endfunction()
 # boot by hand: the kernel, its command line and its modules, each module
 # named as the kernel finds it. APP_ARGUMENTS and NEXT_ARGUMENTS are the
 # module line's tail, " -- ..." or nothing; APP_NAME is the name the program
-# goes by, APP.EXE unless it is INIT.EXE.
+# goes by, APP.EXE unless it is INIT.EXE. PART_OF names the target that makes
+# the image, images (the default build) unless another is named.
 function(forever95_build_boot_image)
     cmake_parse_arguments(IMAGE ""
-        "NAME;KERNEL;COMMAND_LINE;APP;APP_NAME;APP_ARGUMENTS;NEXT_APP;NEXT_ARGUMENTS;INPUT;OUT_VARIABLE"
+        "NAME;KERNEL;COMMAND_LINE;APP;APP_NAME;APP_ARGUMENTS;NEXT_APP;NEXT_ARGUMENTS;INPUT;OUT_VARIABLE;PART_OF"
         "LIBRARIES" ${ARGN})
 
     if(NOT IMAGE_APP_NAME)
         set(IMAGE_APP_NAME APP.EXE)
+    endif()
+    if(NOT IMAGE_PART_OF)
+        set(IMAGE_PART_OF images)
     endif()
 
     set(library_names "")
@@ -191,7 +195,7 @@ function(forever95_build_boot_image)
         VERBATIM)
 
     add_custom_target(${IMAGE_NAME}_image DEPENDS "${iso_file}")
-    add_dependencies(images ${IMAGE_NAME}_image)
+    add_dependencies(${IMAGE_PART_OF} ${IMAGE_NAME}_image)
 
     set(${IMAGE_OUT_VARIABLE} "${iso_file}" PARENT_SCOPE)
 endfunction()
@@ -493,7 +497,9 @@ endfunction()
 # (ADR-386), the image comes with DISK's IDE disk too, as NAME.img
 # beside NAME.iso: attached as the primary master, C: is that disk, and what
 # is written to it is kept; without it, C: is the RAM disk's (ADR-194). The
-# screenshot twins name c_drive, whose C: is always the RAM disk's.
+# screenshot twins name c_drive, whose C: is always the RAM disk's. The image
+# and its disk belong to hand-images, outside the default build; a test that
+# boots one (forever95_add_shots_test) puts it into images.
 function(forever95_add_hand_image)
     cmake_parse_arguments(HAND "CONSOLE_VIEW;INIT" "NAME;APP;ARGS;SYSTEM;DISK" "LIBRARIES" ${ARGN})
 
@@ -549,7 +555,8 @@ function(forever95_add_hand_image)
         APP_NAME "${app_name}"
         APP_ARGUMENTS "${app_arguments}"
         LIBRARIES ${HAND_LIBRARIES}
-        OUT_VARIABLE iso_file)
+        OUT_VARIABLE iso_file
+        PART_OF hand-images)
 
     if(HAND_SYSTEM MATCHES "^c_drive_ide(_sound)?$")
         get_property(ide_disk GLOBAL PROPERTY FOREVER95_IDE_DISK_${HAND_DISK})
@@ -565,7 +572,7 @@ function(forever95_add_hand_image)
             COMMENT "Copying the IDE disk for ${HAND_NAME}"
             VERBATIM)
         add_custom_target(${HAND_NAME}_disk DEPENDS "${disk_file}")
-        add_dependencies(images ${HAND_NAME}_disk)
+        add_dependencies(hand-images ${HAND_NAME}_disk)
     endif()
 endfunction()
 
@@ -590,9 +597,16 @@ function(forever95_add_shots_test)
     if(NOT shot_dirs)
         return()
     endif()
+    # A hand image is outside the default build until a test boots it.
+    if(TARGET ${SHOT_IMAGE}_image)
+        add_dependencies(images ${SHOT_IMAGE}_image)
+    endif()
     set(drive)
     if(SHOT_DRIVE)
         set(drive --drive "${CMAKE_CURRENT_BINARY_DIR}/${SHOT_IMAGE}.img")
+        if(TARGET ${SHOT_IMAGE}_disk)
+            add_dependencies(images ${SHOT_IMAGE}_disk)
+        endif()
     endif()
     set(timeout_args)
     set(shot_ctest_timeout 600)

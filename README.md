@@ -194,6 +194,9 @@ for name in calc notepad winmine freecell solitaire gallery mspaint wordpad cons
 done
 ```
 
+The default build leaves the bootable images out; `cmake --build build-dev-gui --target
+hand-images` makes every one the tree knows at once.
+
 Each ISO holds GRUB, the Forever95 kernel, `INIT.EXE`, and one program
 together with the DLLs it needs. Init is the first program to run: it shows
 the kernel's log in a console window titled Forever95, and starts the program

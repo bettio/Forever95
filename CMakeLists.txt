@@ -635,6 +635,10 @@ add_custom_target(check-undefined
 
 add_custom_target(images ALL)
 add_dependencies(images kernel.elf forever95.elf)
+# The hand images are for people, booted at a session's end: outside the
+# default build, so that a change does not make again a set of ISOs no test
+# boots (cmake --build <tree> --target hand-images).
+add_custom_target(hand-images)
 
 if(FOREVER95_CLANG_FORMAT)
     file(GLOB_RECURSE FOREVER95_FORMAT_SOURCES

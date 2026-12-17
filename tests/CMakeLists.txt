@@ -27719,6 +27719,23 @@ set_tests_properties(tools.boot_paths PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "boot_paths: PASS")
 
+# Which build makes each boot image, read from the tree's own graph: a hand
+# image by hand-images, and by the default build only when a test boots it;
+# every image a test boots by the default build.
+if(CMAKE_GENERATOR MATCHES "Ninja")
+    set(image_target_cases)
+    if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_ISO)
+        set(image_target_cases HAND)
+    endif()
+    add_test(NAME tools.image_targets
+        COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_image_targets.py"
+                "${CMAKE_MAKE_PROGRAM}" "${CMAKE_CTEST_COMMAND}" "${CMAKE_BINARY_DIR}"
+                ${image_target_cases})
+    set_tests_properties(tools.image_targets PROPERTIES
+        LABELS "host"
+        PASS_REGULAR_EXPRESSION "image_targets: PASS")
+endif()
+
 # The harness's prefix mode (--stdout-until), held without QEMU on a guest of
 # my own: the run ends at the first whole line holding the text, and the
 # program's lines are held only up to it.
