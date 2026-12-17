@@ -182,7 +182,7 @@ else()
 endif()
 list(APPEND comdlg32_icons "${comdlg32_view_strip}")
 set(comdlg32_resources "${comdlg32_made}/comdlg32.rc")
-file(WRITE "${comdlg32_resources}"
+string(CONCAT comdlg32_rc_lines
     "1 ICON \"${comdlg32_made}/folder_open.ico\"\n"
     "2 ICON \"${comdlg32_made}/folder.ico\"\n"
     "3 ICON \"${comdlg32_made}/drive.ico\"\n"
@@ -348,7 +348,8 @@ if(comdlg32_strings_from)
                  "${FOREVER95_WIN95_ASSETS}/comdlg32/COMDLG32.DLL")
 endif()
 file(READ "${comdlg32_strings_rc}" comdlg32_strings_lines)
-file(APPEND "${comdlg32_resources}" "${comdlg32_strings_lines}")
+forever95_write_if_changed("${comdlg32_resources}" "${comdlg32_rc_lines}"
+    "${comdlg32_strings_lines}")
 
 forever95_build_program(
     NAME COMDLG32.DLL
@@ -473,7 +474,7 @@ else()
         VERBATIM)
 endif()
 set(console_resources "${console_made}/console.rc")
-file(WRITE "${console_resources}"
+forever95_write_if_changed("${console_resources}"
     "1 ICON \"${console_icon}\"\n"
     "1 BITMAP \"${console_toolbar}\"\n")
 
@@ -599,7 +600,7 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${shell_helps}"
 file(READ "${shell_helps_rc}" shell_helps_lines)
 string(APPEND shell_rc_lines "${shell_helps_lines}")
 set(shell_resources "${shell_made}/shell.rc")
-file(WRITE "${shell_resources}" "${shell_rc_lines}")
+forever95_write_if_changed("${shell_resources}" "${shell_rc_lines}")
 
 # The views (ADR-219) are compiled into the shell, which lists their imports in its own.
 set(views_dir "${CMAKE_CURRENT_SOURCE_DIR}/views")

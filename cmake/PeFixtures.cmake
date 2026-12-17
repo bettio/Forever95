@@ -31,7 +31,7 @@ if(FOREVER95_FIXTURE_CLANG AND FOREVER95_FIXTURE_DLLTOOL AND FOREVER95_FIXTURE_L
     string(FIND "${pe_fixture_emulations}" "i386pe" pe_fixture_i386pe)
 
     set(pe_fixture_probe "${CMAKE_BINARY_DIR}/CMakeFiles/pe_fixture_probe.c")
-    file(WRITE "${pe_fixture_probe}" "int probe(void) { return 0; }\n")
+    forever95_write_if_changed("${pe_fixture_probe}" "int probe(void) { return 0; }\n")
 
     execute_process(
         COMMAND "${FOREVER95_FIXTURE_CLANG}" --target=i386-pc-windows-gnu -ffreestanding

@@ -89,7 +89,7 @@ function(forever95_system_ini out_variable name shell shell_args)
         string(APPEND command_line " ${shell_args}")
     endif()
     set(file "${CMAKE_BINARY_DIR}/tests/init/${name}/SYSTEM.INI")
-    file(WRITE "${file}" "[boot]\r\nshell=${command_line}\r\n")
+    forever95_write_if_changed("${file}" "[boot]\r\nshell=${command_line}\r\n")
     set(${out_variable} "${file}" PARENT_SCOPE)
 endfunction()
 

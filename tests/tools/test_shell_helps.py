@@ -11,7 +11,8 @@ my own), the lines that name a string take those texts, the others keep
 their own, and a quote survives the resource script. A string either image
 lacks, and lines that are not 'id source words', must be refused. A
 COMDLG32 of my own, named as NAME=FILE, gives its sentences their line ends,
-which the words of my own write \n.
+which the words of my own write \n. A table made again from the same words
+leaves its file as it was.
 
   test_shell_helps.py TOOLS_DIR HELPS
 """
@@ -63,6 +64,9 @@ def main():
                 failures.append("words for no command, a verb's id or a separator")
             if ours.get(40993) != "Closes the window.":
                 failures.append("Close's words: %r" % ours.get(40993))
+            os.utime(out, (1e9, 1e9))
+            if run(tool, "rc", sys.argv[2], out) != 0 or os.stat(out).st_mtime != 1e9:
+                failures.append("the same table was written again")
 
         helps = os.path.join(scratch, "helps.txt")
         with open(helps, "w", encoding="ascii") as handle:

@@ -431,7 +431,7 @@ forever95_build_system(
 # letter D by its one-byte .fat_config section, serves the primary channel's
 # slave beside C: on the RAM disk, or beside C: on the master.
 set(fat_d_config "${CMAKE_CURRENT_BINARY_DIR}/fat_d_config")
-file(WRITE "${fat_d_config}" "D")
+forever95_write_if_changed("${fat_d_config}" "D")
 forever95_build_system(
     NAME c_drive_d_ide
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive_d_ide.system"

@@ -11,6 +11,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS ON)
 
 include(CTest)
+include(cmake/WriteIfChanged.cmake)
 include(cmake/Forever95Tools.cmake)
 include(cmake/PeFixtures.cmake)
 include(cmake/NeFixtures.cmake)

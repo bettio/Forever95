@@ -86,8 +86,17 @@ def write_rc(helps_path, out, images):
                 fail("%s has no string %d (line %d's)" % (source, at, string_id))
         lines.append("    %d, %s\n" % (string_id, rc_string(words)))
     lines.append("END\n")
+    text = "".join(lines)
+    # A configure makes the table each time: the same words leave the file as
+    # it was, so that the program made from it is not made again.
+    try:
+        with open(out, encoding="ascii", newline="") as handle:
+            if handle.read() == text:
+                return
+    except (OSError, UnicodeDecodeError):
+        pass
     with open(out, "w", encoding="ascii") as handle:
-        handle.writelines(lines)
+        handle.write(text)
 
 
 def read_image(path):

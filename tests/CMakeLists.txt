@@ -522,13 +522,13 @@ endif()
 # Windows executable until the PE loader needs one.
 set(FOREVER95_MODULE_PROBE "${CMAKE_BINARY_DIR}/tests/fixtures/module_probe.bin")
 set(FOREVER95_MODULE_EMPTY "${CMAKE_BINARY_DIR}/tests/fixtures/module_empty.bin")
-file(WRITE "${FOREVER95_MODULE_PROBE}" "Forever95 module discovery probe\n")
-file(WRITE "${FOREVER95_MODULE_EMPTY}" "")
+forever95_write_if_changed("${FOREVER95_MODULE_PROBE}" "Forever95 module discovery probe\n")
+forever95_write_if_changed("${FOREVER95_MODULE_EMPTY}" "")
 
 # Standard input is written here rather than kept as a file in the tree, so the
 # exact bytes are on the page and nothing can add a newline to them.
 set(FOREVER95_INPUT_ECHO "${CMAKE_BINARY_DIR}/tests/input/echo.txt")
-file(WRITE "${FOREVER95_INPUT_ECHO}" "abc")
+forever95_write_if_changed("${FOREVER95_INPUT_ECHO}" "abc")
 
 # The expected output carries the CR the program wrote, which is the proof that
 # nothing on the way to the log rewrites line endings.
@@ -849,7 +849,7 @@ foreach(i RANGE 1 128)
         set(i "0${i}")
     endif()
     set(filler "${CMAKE_BINARY_DIR}/tests/modules/LIB${i}.DLL")
-    file(WRITE "${filler}" "Forever95 module filler ${i}\n")
+    forever95_write_if_changed("${filler}" "Forever95 module filler ${i}\n")
     list(APPEND module_filler "${filler}")
 endforeach()
 list(SUBLIST module_filler 0 127 module_filler_fits)
@@ -1523,7 +1523,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     # A library file that is not a PE image at all, which LoadLibraryA has to
     # refuse as a bad format rather than as missing.
     set(FOREVER95_TEXT_LIBRARY "${CMAKE_BINARY_DIR}/tests/modules/text/TEXT.DLL")
-    file(WRITE "${FOREVER95_TEXT_LIBRARY}" "Not a DLL, only named like one.\n")
+    forever95_write_if_changed("${FOREVER95_TEXT_LIBRARY}" "Not a DLL, only named like one.\n")
 
     forever95_add_qemu_test(
         NAME k32.loadlibrary
@@ -2862,14 +2862,14 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE FOREVER95_APP_VERSION_INFO_FIXTURE)
 
     set(version_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/version.txt")
-    file(WRITE "${version_manifest}"
-         "dir VER\n"
-         "file VER\\SELF.EXE ${FOREVER95_APP_VERSION_INFO_FIXTURE}\n"
-         "file VER\\PLAIN.EXE ${FOREVER95_APP_WINSPOOL_FIXTURE}\n"
-         "file VER\\NOTE.TXT ${CMAKE_CURRENT_SOURCE_DIR}/disks/programs_text.txt\n"
-         "dir WINDOWS\n"
-         "dir WINDOWS\\SYSTEM\n"
-         "file WINDOWS\\SYSTEM\\VERSION.DLL ${FOREVER95_VERSION_LIBRARY}\n")
+    forever95_write_if_changed("${version_manifest}"
+        "dir VER\n"
+        "file VER\\SELF.EXE ${FOREVER95_APP_VERSION_INFO_FIXTURE}\n"
+        "file VER\\PLAIN.EXE ${FOREVER95_APP_WINSPOOL_FIXTURE}\n"
+        "file VER\\NOTE.TXT ${CMAKE_CURRENT_SOURCE_DIR}/disks/programs_text.txt\n"
+        "dir WINDOWS\n"
+        "dir WINDOWS\\SYSTEM\n"
+        "file WINDOWS\\SYSTEM\\VERSION.DLL ${FOREVER95_VERSION_LIBRARY}\n")
     forever95_build_disk(
         NAME version
         MANIFEST "${version_manifest}"
@@ -2913,14 +2913,14 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         "dfaf0593cf657cab0c529133b28dcfc7b7bdbcfd30df5aa12c5dcba6509a7b07")
     if(version_w95_user32 AND version_w95_user AND version_w95_ver)
         set(version_w95_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/version_w95.txt")
-        file(WRITE "${version_w95_manifest}"
-             "dir W95\n"
-             "file W95\\USER32.DLL ${version_w95_user32}\n"
-             "file W95\\USER.EXE ${version_w95_user}\n"
-             "file W95\\VER.DLL ${version_w95_ver}\n"
-             "dir WINDOWS\n"
-             "dir WINDOWS\\SYSTEM\n"
-             "file WINDOWS\\SYSTEM\\VERSION.DLL ${FOREVER95_VERSION_LIBRARY}\n")
+        forever95_write_if_changed("${version_w95_manifest}"
+            "dir W95\n"
+            "file W95\\USER32.DLL ${version_w95_user32}\n"
+            "file W95\\USER.EXE ${version_w95_user}\n"
+            "file W95\\VER.DLL ${version_w95_ver}\n"
+            "dir WINDOWS\n"
+            "dir WINDOWS\\SYSTEM\n"
+            "file WINDOWS\\SYSTEM\\VERSION.DLL ${FOREVER95_VERSION_LIBRARY}\n")
         forever95_build_disk(
             NAME version_w95
             MANIFEST "${version_w95_manifest}"
@@ -5394,7 +5394,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:")
 
     set(FOREVER95_INPUT_PIPED "${CMAKE_BINARY_DIR}/tests/input/piped.txt")
-    file(WRITE "${FOREVER95_INPUT_PIPED}" "piped")
+    forever95_write_if_changed("${FOREVER95_INPUT_PIPED}" "piped")
 
     forever95_add_qemu_test(
         NAME console.shown_input
@@ -9110,7 +9110,7 @@ if(FOREVER95_GUI)
     endif()
     configure_file("${CMAKE_CURRENT_SOURCE_DIR}/disks/hand_readme.txt"
         "${shell_dir}/hand_readme.txt" COPYONLY)
-    file(WRITE "${shell_dir}/disk.txt"
+    forever95_write_if_changed("${shell_dir}/disk.txt"
         "# hand.shell's C:: the hand images' README.TXT and C:\\WINDOWS, the\n"
         "# image's programs in their folders, and the Start Menu's shortcuts to them.\n"
         "file README.TXT hand_readme.txt\n"
@@ -9209,7 +9209,8 @@ if(FOREVER95_GUI)
             string(APPEND mspaint_disk_entries
                 "file WINDOWS\\SYSTEM\\${system_name} ${system_file}\n")
         endforeach()
-        file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/disks/mspaint.txt" "${mspaint_disk_entries}")
+        forever95_write_if_changed("${CMAKE_CURRENT_BINARY_DIR}/disks/mspaint.txt"
+            "${mspaint_disk_entries}")
         forever95_build_disk(
             NAME mspaint
             MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/mspaint.txt"
@@ -9226,7 +9227,7 @@ if(FOREVER95_GUI)
             "fill WINDOWS\\SYSTEM\\MAPI32.DLL 0 zero\n"
             "dir WINDOWS\\Recent\n")
         foreach(base IN ITEMS copyb shell)
-            file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/disks/w95t_paint_${base}.txt"
+            forever95_write_if_changed("${CMAKE_CURRENT_BINARY_DIR}/disks/w95t_paint_${base}.txt"
                 "include ${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_${base}.txt\n"
                 "${mspaint_disk_entries}" ${w95t_mail_entries})
             forever95_build_disk(
@@ -9693,7 +9694,8 @@ if(FOREVER95_GUI)
             string(APPEND wordpad_disk_entries
                 "file WINDOWS\\SYSTEM\\${system_name} ${system_file}\n")
         endforeach()
-        file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/disks/wordpad.txt" "${wordpad_disk_entries}")
+        forever95_write_if_changed("${CMAKE_CURRENT_BINARY_DIR}/disks/wordpad.txt"
+            "${wordpad_disk_entries}")
         forever95_build_disk(
             NAME wordpad
             MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/wordpad.txt"
@@ -9702,7 +9704,7 @@ if(FOREVER95_GUI)
             OUT_VARIABLE wordpad_disk)
         # Run 12's WordPad modes' disk (ADR-259): copy B's, with WordPad in its folder,
         # its DLLs where the guest had them, and Windows Messaging as Paint's has it.
-        file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/disks/w95t_wordpad.txt"
+        forever95_write_if_changed("${CMAKE_CURRENT_BINARY_DIR}/disks/w95t_wordpad.txt"
             "include ${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_copyb.txt\n"
             "${wordpad_disk_entries}" ${w95t_mail_entries})
         forever95_build_disk(
@@ -9767,7 +9769,7 @@ if(FOREVER95_GUI)
             file(STRINGS "${CMAKE_SOURCE_DIR}/local/w16/acro3/m1/write.txt" write_expect)
             list(GET write_expect 0 write_title)
             list(GET write_expect 1 write_least)
-            file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/disks/write_readme.txt"
+            forever95_write_if_changed("${CMAKE_CURRENT_BINARY_DIR}/disks/write_readme.txt"
                 "${wordpad_disk_entries}"
                 "file WINDOWS\\WRITE.EXE ${write_exe}\n"
                 "file \"Program Files\\Accessories\\WRITE32.WPC\" ${write_converter}\n"
@@ -9781,7 +9783,7 @@ if(FOREVER95_GUI)
                       "${write_converter}" "${FOREVER95_VERSION_LIBRARY}" "${write_readme_wri}"
                       "${CMAKE_CURRENT_SOURCE_DIR}/disks/hand_readme.txt"
                 OUT_VARIABLE write_readme_disk)
-            file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/write_readme_input.txt"
+            forever95_write_if_changed("${CMAKE_CURRENT_BINARY_DIR}/write_readme_input.txt"
                 "C:\\WINDOWS\\WRITE.EXE C:\\DOCS\\Readme.wri\r\n"
                 "C:\\DOCS\r\n"
                 "${write_title}\r\n"
@@ -9833,7 +9835,7 @@ if(FOREVER95_GUI)
         set(m1_dir "${CMAKE_SOURCE_DIR}/local/w16/acro3/m1")
         if(write_ready AND acrobat_setup AND FOREVER95_CAN_BUILD_NE_FIXTURES AND
            EXISTS "${m1_dir}/CHECKS.TXT")
-            file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/disks/acrobat_setup.txt"
+            forever95_write_if_changed("${CMAKE_CURRENT_BINARY_DIR}/disks/acrobat_setup.txt"
                 "${wordpad_disk_entries}"
                 "file WINDOWS\\WRITE.EXE ${write_exe}\n"
                 "file \"Program Files\\Accessories\\WRITE32.WPC\" ${write_converter}\n"
@@ -9862,7 +9864,8 @@ if(FOREVER95_GUI)
                       "${m1_dir}/LNK3.LNK" "${m1_dir}/ACROREAD.INI"
                       "${CMAKE_CURRENT_SOURCE_DIR}/disks/hand_readme.txt"
                 OUT_VARIABLE acrobat_setup_disk)
-            file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/acrobat_setup_input.txt" "C:\\M1\\CHECKS.TXT\r\n")
+            forever95_write_if_changed("${CMAKE_CURRENT_BINARY_DIR}/acrobat_setup_input.txt"
+                "C:\\M1\\CHECKS.TXT\r\n")
             forever95_build_pe_fixture(
                 NAME app_install_watch
                 SOURCE app_install_watch.c
@@ -11020,7 +11023,7 @@ if(FOREVER95_GUI)
     # cursor each round shows is masked. Masked too: how often the poll
     # asked, and whether and how often a round repeated, which its timing
     # decides; the times; the references the data object kept.
-    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/disks/w95t_ole.txt"
+    forever95_write_if_changed("${CMAKE_CURRENT_BINARY_DIR}/disks/w95t_ole.txt"
         "include ${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_windows.txt\n"
         "file WINDOWS\\SYSTEM\\OLE32.DLL ${FOREVER95_OLE32_LIBRARY}\n")
     forever95_build_disk(
@@ -18173,7 +18176,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             string(APPEND exact "=${line}\n")
         endforeach()
         set(stdout_file "${CMAKE_BINARY_DIR}/tests/console/${name}.txt")
-        file(WRITE "${stdout_file}" "${exact}")
+        forever95_write_if_changed("${stdout_file}" "${exact}")
         string(TOLOWER "${id}" script)
         forever95_add_runtime_test(
             NAME ${name}
@@ -20141,11 +20144,11 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE app_paths_fixture)
 
     set(app_paths_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/app_paths.txt")
-    file(WRITE "${app_paths_manifest}"
-         "dir APPS\n"
-         "dir APPS\\SUB\n"
-         "dir APPS\\LIB\n"
-         "file APPS\\SUB\\APPKID.EXE ${app_paths_kid_fixture}\n")
+    forever95_write_if_changed("${app_paths_manifest}"
+        "dir APPS\n"
+        "dir APPS\\SUB\n"
+        "dir APPS\\LIB\n"
+        "file APPS\\SUB\\APPKID.EXE ${app_paths_kid_fixture}\n")
     forever95_build_disk(
         NAME app_paths
         MANIFEST "${app_paths_manifest}"
@@ -21285,7 +21288,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         # one sound the recording holds; files, memory, its WAVE resource,
         # SND_ASYNC, SND_LOOP, SND_ALIAS_ID and the default sound play silence.
         set(winmm_playsound_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/winmm_playsound.txt")
-        file(WRITE "${winmm_playsound_manifest}" "dir WINDOWS\n")
+        forever95_write_if_changed("${winmm_playsound_manifest}" "dir WINDOWS\n")
         forever95_build_disk(
             NAME winmm_playsound
             MANIFEST "${winmm_playsound_manifest}"
@@ -21588,7 +21591,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         # and exit sounds played from C:\WINDOWS\MEDIA, each held to its file sample
         # for sample, the shell silencing the other event.
         set(sound_glass_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/sound_glass.txt")
-        file(WRITE "${sound_glass_manifest}" "dir WINDOWS\n${glass_disk_entries}")
+        forever95_write_if_changed("${sound_glass_manifest}" "dir WINDOWS\n${glass_disk_entries}")
         forever95_build_disk(
             NAME sound_glass
             MANIFEST "${sound_glass_manifest}"
@@ -21741,26 +21744,26 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     set(kid "${FOREVER95_APP_DISK_KID_FIXTURE}")
     set(programs_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/programs.txt")
-    file(WRITE "${programs_manifest}"
-         "dir PROG\n"
-         "file PROG\\KID.EXE ${kid}\n"
-         "file PROG\\DKID.EXE ${FOREVER95_APP_DISK_DKID_FIXTURE}\n"
-         "file PROG\\DISKLIB.DLL ${FOREVER95_DISKLIB_FIXTURE}\n"
-         "file PROG\\TEXT.EXE ${CMAKE_CURRENT_SOURCE_DIR}/disks/programs_text.txt\n"
-         "file PROG\\WINKID.EXE ${FOREVER95_APP_DISK_WINKID_FIXTURE}\n"
-         "dir TWO\n"
-         "file TWO\\DISKLIB.DLL ${FOREVER95_DISKLIB_FIXTURE}\n"
-         "dir USE\n"
-         "file USE\\DISKUSE.DLL ${FOREVER95_DISKUSE_FIXTURE}\n"
-         "file ROOTKID.EXE ${kid}\n"
-         "dir CWD\n"
-         "file CWD\\CWDKID.EXE ${kid}\n"
-         "dir WINDOWS\n"
-         "dir WINDOWS\\SYSTEM\n"
-         "file WINDOWS\\SYSTEM\\SYSKID.EXE ${kid}\n"
-         "file WINDOWS\\WINKID.EXE ${kid}\n"
-         "dir PATHDIR\n"
-         "file PATHDIR\\PATHKID.EXE ${kid}\n")
+    forever95_write_if_changed("${programs_manifest}"
+        "dir PROG\n"
+        "file PROG\\KID.EXE ${kid}\n"
+        "file PROG\\DKID.EXE ${FOREVER95_APP_DISK_DKID_FIXTURE}\n"
+        "file PROG\\DISKLIB.DLL ${FOREVER95_DISKLIB_FIXTURE}\n"
+        "file PROG\\TEXT.EXE ${CMAKE_CURRENT_SOURCE_DIR}/disks/programs_text.txt\n"
+        "file PROG\\WINKID.EXE ${FOREVER95_APP_DISK_WINKID_FIXTURE}\n"
+        "dir TWO\n"
+        "file TWO\\DISKLIB.DLL ${FOREVER95_DISKLIB_FIXTURE}\n"
+        "dir USE\n"
+        "file USE\\DISKUSE.DLL ${FOREVER95_DISKUSE_FIXTURE}\n"
+        "file ROOTKID.EXE ${kid}\n"
+        "dir CWD\n"
+        "file CWD\\CWDKID.EXE ${kid}\n"
+        "dir WINDOWS\n"
+        "dir WINDOWS\\SYSTEM\n"
+        "file WINDOWS\\SYSTEM\\SYSKID.EXE ${kid}\n"
+        "file WINDOWS\\WINKID.EXE ${kid}\n"
+        "dir PATHDIR\n"
+        "file PATHDIR\\PATHKID.EXE ${kid}\n")
     forever95_build_disk(
         NAME programs
         MANIFEST "${programs_manifest}"
@@ -21816,14 +21819,14 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE FOREVER95_APP_VERSION_FIND_FIXTURE)
 
     set(version_find_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/version_find.txt")
-    file(WRITE "${version_find_manifest}"
-         "dir APP\n"
-         "dir RUN\n"
-         "file RUN\\KID.EXE ${kid}\n"
-         "dir WINDOWS\n"
-         "file WINDOWS\\VERFIND.INI ${CMAKE_CURRENT_SOURCE_DIR}/disks/programs_text.txt\n"
-         "dir WINDOWS\\SYSTEM\n"
-         "file WINDOWS\\SYSTEM\\VERSION.DLL ${FOREVER95_VERSION_LIBRARY}\n")
+    forever95_write_if_changed("${version_find_manifest}"
+        "dir APP\n"
+        "dir RUN\n"
+        "file RUN\\KID.EXE ${kid}\n"
+        "dir WINDOWS\n"
+        "file WINDOWS\\VERFIND.INI ${CMAKE_CURRENT_SOURCE_DIR}/disks/programs_text.txt\n"
+        "dir WINDOWS\\SYSTEM\n"
+        "file WINDOWS\\SYSTEM\\VERSION.DLL ${FOREVER95_VERSION_LIBRARY}\n")
     forever95_build_disk(
         NAME version_find
         MANIFEST "${version_find_manifest}"
@@ -23219,8 +23222,10 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             if(isdel_file_sha256 STREQUAL isdel_sha256)
                 set(isdel_files_dir "${CMAKE_CURRENT_BINARY_DIR}/disks/w16_isdel")
                 file(MAKE_DIRECTORY "${isdel_files_dir}")
-                file(WRITE "${isdel_files_dir}/A.TMP" "the first file to delete\r\n")
-                file(WRITE "${isdel_files_dir}/B.TMP" "the second file to delete\r\n")
+                forever95_write_if_changed("${isdel_files_dir}/A.TMP"
+                    "the first file to delete\r\n")
+                forever95_write_if_changed("${isdel_files_dir}/B.TMP"
+                    "the second file to delete\r\n")
                 set(isdel_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/w16_isdel.txt")
                 file(CONFIGURE OUTPUT "${isdel_manifest}" CONTENT "dir WINDOWS
 dir WINDOWS\\SYSTEM
@@ -23438,10 +23443,10 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 COMMENT "Writing the arpeggio as a WAV file"
                 VERBATIM)
             set(w16_mmsystem_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/w16_mmsystem.txt")
-            file(WRITE "${w16_mmsystem_manifest}"
-                 "dir WINDOWS\n"
-                 "file WINDOWS\\TUNE.WAV ${w16_tune_wav}\n"
-                 "file WINDOWS\\QUIET.WAV ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_winmm_quiet.wav\n")
+            forever95_write_if_changed("${w16_mmsystem_manifest}"
+                "dir WINDOWS\n"
+                "file WINDOWS\\TUNE.WAV ${w16_tune_wav}\n"
+                "file WINDOWS\\QUIET.WAV ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_winmm_quiet.wav\n")
             forever95_build_disk(
                 NAME w16_mmsystem
                 MANIFEST "${w16_mmsystem_manifest}"
@@ -25354,7 +25359,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
         foreach(line RANGE 1 9)
             string(APPEND short_text "Line 0${line} of a file shorter than one screen, for MORE.\r\n")
         endforeach()
-        file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/dos/SHORT.TXT" "${short_text}")
+        forever95_write_if_changed("${CMAKE_CURRENT_BINARY_DIR}/dos/SHORT.TXT" "${short_text}")
         file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_session.txt"
             CONTENT "file SHORT.TXT ${CMAKE_CURRENT_BINARY_DIR}/dos/SHORT.TXT\ndir WINDOWS\ndir WINDOWS\\COMMAND\nfile WINDOWS\\COMMAND\\EDIT.COM ${session_edit}\nfile WINDOWS\\COMMAND\\EDIT.HLP ${session_edit_help}\nfile WINDOWS\\COMMAND\\MORE.COM ${session_more}\nfile WINDOWS\\COMMAND\\CHOICE.COM ${session_choice}\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
             @ONLY)
@@ -26219,7 +26224,8 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/KEYS.txt")
             file(READ "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/KEYS.txt" keys_lines)
             string(REPLACE "=KEYS:END|verdict=0\n" "" keys_lines "${keys_lines}")
-            file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/dos/KEYS_LIVE.txt" "${keys_lines}")
+            forever95_write_if_changed("${CMAKE_CURRENT_BINARY_DIR}/dos/KEYS_LIVE.txt"
+                "${keys_lines}")
             forever95_add_runtime_test(
                 NAME runtime.dos_keys
                 APP "${dos_keys_program}"
@@ -27735,6 +27741,16 @@ if(CMAKE_GENERATOR MATCHES "Ninja")
         LABELS "host"
         PASS_REGULAR_EXPRESSION "image_targets: PASS")
 endif()
+
+# What a configure writes: only through forever95_write_if_changed, so that a
+# file whose text has not changed keeps its date and nothing made from it is
+# made again.
+add_test(NAME tools.cmake_writes
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_cmake_writes.py"
+            "${CMAKE_COMMAND}" "${CMAKE_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/tools/cmake_writes")
+set_tests_properties(tools.cmake_writes PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "cmake_writes: PASS")
 
 # The harness's prefix mode (--stdout-until), held without QEMU on a guest of
 # my own: the run ends at the first whole line holding the text, and the
