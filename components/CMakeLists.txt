@@ -55,6 +55,24 @@ foreach(component IN ITEMS ping pong late raw_notify server client kick raw_call
         OUT_VARIABLE ${component})
 endforeach()
 
+# The display driver (ADR-403): VBE through the BIOS, and the desktop presented.
+forever95_build_component(
+    NAME display.elf
+    DIRECTORY display
+    SOURCES display.c vbe.c present.c "${CMAKE_CURRENT_SOURCE_DIR}/bios/real_mode.c"
+    INCLUDES "${CMAKE_CURRENT_SOURCE_DIR}/bios"
+    OUT_VARIABLE display)
+forever95_build_system(
+    NAME display
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/display.system"
+    COMPONENTS "${display}")
+# The same driver told to show the desktop in the boot loader's framebuffer.
+forever95_build_system(
+    NAME display_adopt
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/display.system"
+    COMPONENTS "${display}"
+    SECTIONS "display:.display_config=${CMAKE_CURRENT_SOURCE_DIR}/tests/display_adopt.txt")
+
 # The BIOS from a component (ADR-401): its calls through the real interrupt table.
 forever95_build_component(
     NAME biosprobe.elf

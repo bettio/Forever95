@@ -1,0 +1,61 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _PRESENT_H_
+#define _PRESENT_H_
+
+#include <stdint.h>
+
+/* A colour's bits in a screen's pixel: how many, at most 8, and the lowest's place. */
+typedef struct
+{
+    uint8_t size;
+    uint8_t position;
+} PresentField;
+
+/* A framebuffer as the driver set or adopted it. */
+typedef struct
+{
+    uint8_t *pixels;
+    uint32_t width;
+    uint32_t height;
+    uint32_t pitch;
+    /* 32, 24, 16 or 15: what a pixel is stored in, 15 in two bytes. */
+    uint32_t bits_per_pixel;
+    PresentField red;
+    PresentField green;
+    PresentField blue;
+} PresentScreen;
+
+/* The desktop the kernel draws: 32 bits a pixel, x8r8g8b8. */
+typedef struct
+{
+    const uint8_t *pixels;
+    uint32_t width;
+    uint32_t height;
+    uint32_t pitch;
+} PresentDesktop;
+
+/**
+ * @brief A rectangle of the desktop onto the screen, in the screen's format
+ *
+ * Right and bottom exclusive, cut to what both have: the desktop sits at the
+ * screen's top left.
+ */
+void present_rect(const PresentScreen *screen, const PresentDesktop *desktop, int32_t left,
+                  int32_t top, int32_t right, int32_t bottom);
+
+/**
+ * @brief Black where the screen reaches past the desktop, right of it and below it
+ */
+void present_clear_outside(const PresentScreen *screen, const PresentDesktop *desktop);
+
+/**
+ * @brief One desktop pixel as the screen stores it
+ */
+uint32_t present_pack(const PresentScreen *screen, uint32_t xrgb);
+
+#endif /* _PRESENT_H_ */

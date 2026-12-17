@@ -26,6 +26,8 @@
 #ifdef CONFIG_GUI
 #include "display.h"
 #include "draw.h"
+#include "gfx_scene.h"
+#include "gfx_suites.h"
 #include "served.h"
 #include "user32_internal.h"
 #endif
@@ -42,6 +44,8 @@
 #define COMPONENT_IRQ_SUITE "component.irq"
 #define COMPONENT_BIOS_SUITE "component.vm86_bios"
 #define COMPONENT_DISPLAY_SUITE "component.display_protocol"
+#define COMPONENT_DISPLAY_DRIVER_SUITE "component.display"
+#define COMPONENT_DISPLAY_HEADLESS_SUITE "component.display_headless"
 #define COMPONENT_DMA_REGION_SUITE "component.dma_region"
 #define COMPONENT_SOUND_S16_SUITE "component.sound_s16"
 #define COMPONENT_SOUND_U8_SUITE "component.sound_u8"
@@ -508,6 +512,34 @@ static void run_display_protocol(const SuiteContext *context)
 }
 #endif
 
+#ifdef CONFIG_GUI
+/*
+ * The display driver (components/system/display.system, ADR-403): ready, the
+ * desktop served; scene A drawn there is what the screen shows, which the host
+ * holds to the scene's hash by a screendump. Headless, it serves the desktop
+ * with no screen, and nothing is captured.
+ */
+static void run_display_driver(const SuiteContext *context, bool capture)
+{
+    (void) user32_desktop();
+
+    ComponentBootReport report;
+    component_boot_result_t result =
+        component_boot_start(context->catalog, context->allocator, &report);
+    GfxSurface *desktop = display_desktop();
+
+    qemu_test_check("display_driver_ready",
+                    result == ComponentBootStarted && report.ready_len == 1 && display_is_served());
+    if (!capture || !display_is_served()) {
+        return;
+    }
+    gfx_scene_draw_primitives(desktop);
+    display_damage(0, 0, (int32_t) desktop->width, (int32_t) desktop->height);
+    gfx_suites_report_frame("primitives", desktop);
+    gfx_suites_wait_for_capture("primitives");
+}
+#endif
+
 /* What an ISA device's DMA reaches, and the regions dma.system gives dmaprobe. */
 #define COMPONENT_ISA_DMA_LIMIT 0x01000000U
 #define COMPONENT_SMALL_REGION_SIZE 0x3000U
@@ -638,6 +670,10 @@ bool component_suites_run(const char *name, const SuiteContext *context)
 #ifdef CONFIG_GUI
     } else if (strcmp(name, COMPONENT_DISPLAY_SUITE) == 0) {
         run_display_protocol(context);
+    } else if (strcmp(name, COMPONENT_DISPLAY_DRIVER_SUITE) == 0) {
+        run_display_driver(context, true);
+    } else if (strcmp(name, COMPONENT_DISPLAY_HEADLESS_SUITE) == 0) {
+        run_display_driver(context, false);
 #endif
     } else if (strcmp(name, COMPONENT_DMA_REGION_SUITE) == 0) {
         run_dma_region(context);

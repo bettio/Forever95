@@ -24,6 +24,7 @@
 # harness's 64. TIMEOUT is the harness's timeout in seconds, for a program
 # that runs longer than the default by design; CTest's grows with it.
 #
+# VGA names QEMU's display card (std, cirrus, none), its default unless given.
 # ALSO_CPU names a QEMU CPU model to run the same image on as a second test,
 # <NAME>.<model>, labelled cpu<model>. QEMU's default model is otherwise the
 # one every test runs on (ADR-053).
@@ -201,7 +202,7 @@ function(forever95_build_boot_image)
 endfunction()
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SOUND;SOUND_EXPECT"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;VGA;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SOUND;SOUND_EXPECT"
         "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK;STDOUT_INTERLEAVED;ALLOW_FAULTS;BOOT_EXPECT" ${ARGN})
 
     if(NOT TEST_NAME)
@@ -283,6 +284,9 @@ function(forever95_add_qemu_test)
     endif()
     if(TEST_RTC)
         list(APPEND harness_args --rtc "${TEST_RTC}")
+    endif()
+    if(TEST_VGA)
+        list(APPEND harness_args --vga "${TEST_VGA}")
     endif()
     if(TEST_SHOT_DUMPS)
         list(APPEND harness_args --shot-dumps "${TEST_SHOT_DUMPS}")

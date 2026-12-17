@@ -258,9 +258,13 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_component_elf.c"
         "${CMAKE_SOURCE_DIR}/kernel/component/start_list.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_start_list.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_display_vbe.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_display_present.c"
         "${CMAKE_SOURCE_DIR}/components/ramdisk/disk_image.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_disk_image.c"
         "${CMAKE_SOURCE_DIR}/components/fat/match.c"
+        "${CMAKE_SOURCE_DIR}/components/display/vbe.c"
+        "${CMAKE_SOURCE_DIR}/components/display/present.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_fat_match.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/device_names.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_device_names.c"
@@ -426,7 +430,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_proc.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_msg.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list display_vbe display_present disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -438,6 +442,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/*.h"
         "${CMAKE_SOURCE_DIR}/components/include/forever95/*.h"
         "${CMAKE_SOURCE_DIR}/components/fat/match.h"
+        "${CMAKE_SOURCE_DIR}/components/display/*.h"
         "${CMAKE_SOURCE_DIR}/programs/init/hive.h"
         "${CMAKE_SOURCE_DIR}/programs/views/icon_layout.h"
         "${CMAKE_SOURCE_DIR}/programs/comdlg32/file_title.h"
@@ -499,6 +504,7 @@ if(FOREVER95_HOST_CC)
                 -I "${CMAKE_SOURCE_DIR}/kernel/gui"
                 -I "${CMAKE_SOURCE_DIR}/kernel/input"
                 -I "${CMAKE_SOURCE_DIR}/components/fat"
+                -I "${CMAKE_SOURCE_DIR}/components/display"
                 -o "${host_test_binary}" ${host_test_sources}
         DEPENDS ${host_test_sources} ${host_test_headers} ${host_test_defs}
                 "${FOREVER95_FONT_INC}" "${FOREVER95_ICONS_INC}" "${FOREVER95_W16_MODULE_DATA}"
@@ -27359,6 +27365,118 @@ if(FOREVER95_GUI)
             "TEST_RESULT: PASS"
         REJECT
             "offer refused"
+            "did not present in time"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+endif()
+
+# The display driver (ADR-403): it sets the mode itself through the card's
+# BIOS, QEMU's standard card's 640x480x32 and the Cirrus card's 640x480x24, and
+# the screen shows the desktop pixel for pixel, scene A's hash on both. With
+# no card it serves the desktop with no screen; booted by GRUB, which set a
+# mode first, it sets its own all the same; told to, it shows the desktop in
+# GRUB's framebuffer.
+if(FOREVER95_GUI)
+    forever95_add_qemu_test(
+        NAME component.display_std
+        SUITE component.display
+        APP "${FOREVER95_COMPONENT_TEST_APP}"
+        SYSTEM display
+        DIRECT
+        VGA std
+        SCREENDUMP "${FOREVER95_SCENE_PRIMITIVES_SHA256}"
+        LABELS "component" "gfx"
+        EXPECT
+            "GUI: desktop memfb 640x480"
+            "GUI: desktop served by display 640x480"
+            "COMPONENT_OUT: display: VBE 0300: mode 0142h, 640x480x32 at FD000000, pitch 2560"
+            "COMPONENT: display ready"
+            "CHECK: display_driver_ready PASS"
+            "GUI_FRAME_HASH: scene=primitives fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_PRIMITIVES_SHA256}"
+            "SCREENDUMP: w=640 h=480 sha256=${FOREVER95_SCENE_PRIMITIVES_SHA256}"
+            "TEST_RESULT: PASS"
+        REJECT
+            "failed:"
+            "did not present in time"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    forever95_add_qemu_test(
+        NAME component.display_cirrus
+        SUITE component.display
+        APP "${FOREVER95_COMPONENT_TEST_APP}"
+        SYSTEM display
+        DIRECT
+        VGA cirrus
+        SCREENDUMP "${FOREVER95_SCENE_PRIMITIVES_SHA256}"
+        LABELS "component" "gfx"
+        EXPECT
+            "GUI: desktop served by display 640x480"
+            "COMPONENT_OUT: display: VBE 0300: mode 0112h, 640x480x24 at FC000000, pitch 1920"
+            "COMPONENT: display ready"
+            "CHECK: display_driver_ready PASS"
+            "SCREENDUMP: w=640 h=480 sha256=${FOREVER95_SCENE_PRIMITIVES_SHA256}"
+            "TEST_RESULT: PASS"
+        REJECT
+            "failed:"
+            "did not present in time"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    forever95_add_qemu_test(
+        NAME component.display_none
+        SUITE component.display_headless
+        APP "${FOREVER95_COMPONENT_TEST_APP}"
+        SYSTEM display
+        DIRECT
+        VGA none
+        LABELS "component" "gfx"
+        EXPECT
+            "GUI: desktop served by display 640x480"
+            "COMPONENT_OUT: display: VBE 4F00h failed:"
+            "COMPONENT_OUT: display: no boot framebuffer"
+            "COMPONENT_OUT: display: no screen: the desktop is drawn and not shown"
+            "COMPONENT: display ready"
+            "CHECK: display_driver_ready PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    forever95_add_qemu_test(
+        NAME component.display_grub
+        SUITE component.display
+        APP "${FOREVER95_COMPONENT_TEST_APP}"
+        SYSTEM display
+        SCREENDUMP "${FOREVER95_SCENE_PRIMITIVES_SHA256}"
+        LABELS "component" "gfx"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
+            "COMPONENT_OUT: display: VBE 0300: mode 0142h, 640x480x32 at FD000000, pitch 2560"
+            "SCREENDUMP: w=640 h=480 sha256=${FOREVER95_SCENE_PRIMITIVES_SHA256}"
+            "TEST_RESULT: PASS"
+        REJECT
+            "failed:"
+            "did not present in time"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    forever95_add_qemu_test(
+        NAME component.display_adopt
+        SUITE component.display
+        APP "${FOREVER95_COMPONENT_TEST_APP}"
+        SYSTEM display_adopt
+        SCREENDUMP "${FOREVER95_SCENE_PRIMITIVES_SHA256}"
+        LABELS "component" "gfx"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
+            "COMPONENT_OUT: display: the boot loader's framebuffer: 640x480x32 at FD000000, pitch 2560"
+            "SCREENDUMP: w=640 h=480 sha256=${FOREVER95_SCENE_PRIMITIVES_SHA256}"
+            "TEST_RESULT: PASS"
+        REJECT
+            "COMPONENT_OUT: display: VBE"
             "did not present in time"
             "PANIC:"
             "CPU_EXCEPTION:")

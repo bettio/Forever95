@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ The display driver alone (ADR-403): the desktop's surface and its page for
+ the kernel, the BIOS's megabyte with the ports nobody else owns for the
+ video BIOS, and a framebuffer to map.
+-->
+<system>
+    <memory_region name="display_kernel" size="0x1000" />
+    <memory_region name="display_surface" size="0x12C000" />
+    <protection_domain name="display" priority="100">
+        <program_image path="display.elf" />
+        <map mr="display_kernel" vaddr="0x10000000" perms="rw" setvar_vaddr="control_at" />
+        <map mr="display_surface" vaddr="0x10100000" perms="r" setvar_vaddr="surface_at" />
+        <vm86 bios="true" ports="unowned" />
+        <framebuffer />
+    </protection_domain>
+</system>

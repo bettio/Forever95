@@ -71,6 +71,8 @@ def build_command(args):
 
     if args.cpu:
         command += ["-cpu", args.cpu]
+    if args.vga:
+        command += ["-vga", args.vga]
 
     # A clock started at a known moment, so a program's date can be checked.
     if args.rtc:
@@ -649,6 +651,7 @@ def main():
     parser.add_argument("--append", help="kernel command line, when booting without GRUB")
     parser.add_argument("--memory", type=int, default=64)
     parser.add_argument("--cpu", help="QEMU CPU model; QEMU's default when absent")
+    parser.add_argument("--vga", help="QEMU display card (std, cirrus, none); its default when absent")
     parser.add_argument("--drive", metavar="RAW",
                         help="an IDE disk the guest's primary master serves: a raw image, "
                              "copied beside the log first")

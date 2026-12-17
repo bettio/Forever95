@@ -294,10 +294,10 @@ def main():
 
     # The IDE disks (ADR-194, ADR-195): each drive the copy made for the run, and an
     # ISO booted first whenever a disk is there.
-    def command(drive, slave, iso):
+    def command(drive, slave, iso, vga=None):
         args = argparse.Namespace(qemu="qemu", memory=64, cpu=None, rtc=None, qmp_socket=None,
                                   drive_copy=drive, slave_copy=slave, iso=iso, kernel="k",
-                                  append=None, initrd=None)
+                                  append=None, initrd=None, vga=vga)
         return harness.build_command(args)
 
     both = command("c.img", "d.img", "x.iso")
@@ -311,6 +311,10 @@ def main():
            "index=0" not in " ".join(slave_only) and "-boot" in slave_only)
     expect("a disk with -kernel needs no boot order",
            "-boot" not in command("c.img", "d.img", None))
+    # The display card a test names (ADR-403), and QEMU's own when it names none.
+    with_card = command(None, None, None, "cirrus")
+    expect("the card named", with_card[with_card.index("-vga") + 1] == "cirrus")
+    expect("no card unless named", "-vga" not in command(None, None, None))
 
     # A run's disk copy: 4 MiB with two blocks of data and free space at its
     # end, copied over a longer file an earlier run left there.

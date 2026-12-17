@@ -1,0 +1,106 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * The display driver's presenting (ADR-403): the desktop's 32-bit pixels as
+ * each kind of screen stores them, a rectangle cut to what both have, and the
+ * screen past the desktop cleared.
+ */
+
+#include "host_test.h"
+
+#include <string.h>
+
+#include "present.h"
+
+#define DESKTOP_WIDTH 4U
+#define DESKTOP_HEIGHT 2U
+
+static const uint32_t desktop_pixels[DESKTOP_WIDTH * DESKTOP_HEIGHT] = {
+    0x00FF0000, 0x0000FF00, 0x000000FF, 0x00123456, 0x00FFFFFF, 0x00000000, 0x00808080, 0x00F8FCF8,
+};
+
+static const PresentDesktop desktop = {(const uint8_t *) desktop_pixels, DESKTOP_WIDTH,
+                                       DESKTOP_HEIGHT, DESKTOP_WIDTH * 4};
+
+static PresentScreen screen_of(uint8_t *pixels, uint32_t width, uint32_t height, uint32_t pitch,
+                               uint32_t bits, PresentField red, PresentField green,
+                               PresentField blue)
+{
+    return (PresentScreen) {pixels, width, height, pitch, bits, red, green, blue};
+}
+
+static void test_display_present_formats(void)
+{
+    uint8_t pixels[6 * 3 * 4];
+    PresentScreen screen;
+
+    memset(pixels, 0xAA, sizeof(pixels));
+    screen = screen_of(pixels, 4, 2, 16, 32, (PresentField) {8, 16}, (PresentField) {8, 8},
+                       (PresentField) {8, 0});
+    present_rect(&screen, &desktop, 0, 0, 4, 2);
+    host_expect("32 bits as the desktop's, as they are", memcmp(pixels, desktop_pixels, 32) == 0);
+
+    screen = screen_of(pixels, 4, 2, 16, 32, (PresentField) {8, 0}, (PresentField) {8, 8},
+                       (PresentField) {8, 16});
+    present_rect(&screen, &desktop, 0, 0, 4, 2);
+    host_expect("32 bits, blue high",
+                ((uint32_t *) pixels)[0] == 0x000000FF && ((uint32_t *) pixels)[3] == 0x00563412);
+
+    memset(pixels, 0xAA, sizeof(pixels));
+    screen = screen_of(pixels, 4, 2, 12, 24, (PresentField) {8, 16}, (PresentField) {8, 8},
+                       (PresentField) {8, 0});
+    present_rect(&screen, &desktop, 0, 0, 4, 2);
+    host_expect("24 bits, blue first",
+                pixels[0] == 0x00 && pixels[1] == 0x00 && pixels[2] == 0xFF && pixels[9] == 0x56 &&
+                    pixels[10] == 0x34 && pixels[11] == 0x12 && pixels[12] == 0xFF);
+
+    memset(pixels, 0xAA, sizeof(pixels));
+    screen = screen_of(pixels, 4, 2, 8, 16, (PresentField) {5, 11}, (PresentField) {6, 5},
+                       (PresentField) {5, 0});
+    present_rect(&screen, &desktop, 0, 0, 4, 2);
+    host_expect("16 bits, 5:6:5", pixels[0] == 0x00 && pixels[1] == 0xF8 && pixels[2] == 0xE0 &&
+                                      pixels[3] == 0x07 && pixels[4] == 0x1F && pixels[5] == 0x00);
+    host_expect("16 bits, the top bits kept",
+                present_pack(&screen, 0x00123456) ==
+                    ((0x12U >> 3) << 11 | (0x34U >> 2) << 5 | (0x56U >> 3)));
+
+    screen = screen_of(pixels, 4, 2, 8, 15, (PresentField) {5, 10}, (PresentField) {5, 5},
+                       (PresentField) {5, 0});
+    host_expect("15 bits, 5:5:5", present_pack(&screen, 0x00FF0000) == 0x7C00 &&
+                                      present_pack(&screen, 0x0000FF00) == 0x03E0 &&
+                                      present_pack(&screen, 0x00F8FCF8) == 0x7FFF);
+}
+
+static void test_display_present_cuts(void)
+{
+    uint32_t pixels[6 * 3];
+    PresentScreen screen = {(uint8_t *) pixels, 6, 3, 24, 32, {8, 16}, {8, 8}, {8, 0}};
+
+    memset(pixels, 0xAA, sizeof(pixels));
+    present_rect(&screen, &desktop, -5, -5, 2, 1);
+    host_expect("a rectangle cut at the top left",
+                pixels[0] == 0x00FF0000 && pixels[1] == 0x0000FF00 && pixels[2] == 0xAAAAAAAA &&
+                    pixels[6] == 0xAAAAAAAA);
+    present_rect(&screen, &desktop, 3, 1, 50, 50);
+    host_expect("cut to the desktop's size", pixels[6 + 3] == 0x00F8FCF8 &&
+                                                 pixels[6 + 4] == 0xAAAAAAAA &&
+                                                 pixels[12 + 3] == 0xAAAAAAAA);
+    present_rect(&screen, &desktop, 2, 2, 1, 1);
+    host_expect("an empty one touches nothing", pixels[6 + 2] == 0xAAAAAAAA);
+
+    present_clear_outside(&screen, &desktop);
+    host_expect("past the desktop cleared", pixels[4] == 0 && pixels[5] == 0 &&
+                                                pixels[6 + 4] == 0 && pixels[12] == 0 &&
+                                                pixels[17] == 0);
+    host_expect("the desktop's part left", pixels[0] == 0x00FF0000 && pixels[6 + 3] == 0x00F8FCF8);
+}
+
+void test_display_present(void)
+{
+    test_display_present_formats();
+    test_display_present_cuts();
+}
