@@ -16,8 +16,10 @@ InitializeCriticalSection@4
 LeaveCriticalSection@4
 LoadResource@8
 LockResource@4
+OpenFile@12
 ReadFile@20
 ResetEvent@4
 SetEvent@4
+SetFilePointer@16
 SizeofResource@8
 WaitForSingleObject@8

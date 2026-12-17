@@ -1,4 +1,9 @@
 LIBRARY WINMM.dll
 EXPORTS
 PlaySoundA@12
+mmioAscend@12
+mmioClose@8
+mmioDescend@16
+mmioOpenA@12
+mmioRead@12
 sndPlaySoundA@8

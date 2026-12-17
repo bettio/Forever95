@@ -127,6 +127,58 @@ typedef struct
 typedef void(WINAPI *WAVECALLBACK)(HANDLE wave, UINT message, DWORD instance, DWORD first,
                                    DWORD second);
 
+/* mmio (ADR-394). */
+typedef DWORD FOURCC;
+typedef HANDLE HMMIO;
+
+#define MMIO_FOURCC(a, b, c, d)                                                                    \
+    ((FOURCC) (BYTE) (a) | (FOURCC) (BYTE) (b) << 8 | (FOURCC) (BYTE) (c) << 16 |                  \
+     (FOURCC) (BYTE) (d) << 24)
+#define FOURCC_RIFF MMIO_FOURCC('R', 'I', 'F', 'F')
+#define FOURCC_LIST MMIO_FOURCC('L', 'I', 'S', 'T')
+#define FOURCC_DOS MMIO_FOURCC('D', 'O', 'S', ' ')
+
+#define MMIO_READ 0x00000000UL
+#define MMIO_SHAREMODE 0x00000070UL
+#define MMIO_ALLOCBUF 0x00010000UL
+#define MMIO_FINDCHUNK 0x0010U
+#define MMIO_FINDRIFF 0x0020U
+#define MMIO_FINDLIST 0x0040U
+
+#define MMIOERR_OUTOFMEMORY 258U
+#define MMIOERR_CANNOTOPEN 259U
+#define MMIOERR_CANNOTSEEK 263U
+#define MMIOERR_CHUNKNOTFOUND 265U
+
+typedef struct
+{
+    FOURCC ckid;
+    DWORD cksize;
+    FOURCC fccType;
+    DWORD dwDataOffset;
+    DWORD dwFlags;
+} MMCKINFO;
+
+typedef struct
+{
+    DWORD dwFlags;
+    FOURCC fccIOProc;
+    void *pIOProc;
+    UINT wErrorRet;
+    HANDLE htask;
+    LONG cchBuffer;
+    char *pchBuffer;
+    char *pchNext;
+    char *pchEndRead;
+    char *pchEndWrite;
+    LONG lBufOffset;
+    LONG lDiskOffset;
+    DWORD adwInfo[3];
+    DWORD dwReserved1;
+    DWORD dwReserved2;
+    HMMIO hmmio;
+} MMIOINFO;
+
 #define HEAP_ZERO_MEMORY 0x00000008UL
 
 __declspec(dllimport) BOOL WINAPI ResetEvent(HANDLE hEvent);

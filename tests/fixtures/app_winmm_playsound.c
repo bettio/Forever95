@@ -23,7 +23,10 @@
  *   - SND_LOOP refused without SND_ASYNC and stopped by SND_PURGE with it;
  *   - SND_ALIAS_ID;
  *   - the default sound for an event that is not there, once ".Default"
- *     names one.
+ *     names one;
+ *   - mmio (ADR-394): the tune's file walked down to its WAVE form, its
+ *     "fmt " chunk and its samples, each read back as written, a chunk that
+ *     is not there not found, and a file that is not there not opened.
  * It reports what it found in its exit status (ADR-029).
  */
 
@@ -74,6 +77,54 @@ __declspec(dllimport) int __stdcall sndPlaySoundA(const char *lpszSound, unsigne
 #define SND_ALIAS_SYSTEMASTERISK ('S' | ('*' << 8))
 
 #define SCHEME "AppEvents\\Schemes\\Apps\\.Default\\"
+
+typedef struct
+{
+    unsigned long ckid;
+    unsigned long cksize;
+    unsigned long fccType;
+    unsigned long dwDataOffset;
+    unsigned long dwFlags;
+} MMCKINFO;
+
+typedef struct
+{
+    unsigned long dwFlags;
+    unsigned long fccIOProc;
+    void *pIOProc;
+    unsigned int wErrorRet;
+    void *htask;
+    long cchBuffer;
+    char *pchBuffer;
+    char *pchNext;
+    char *pchEndRead;
+    char *pchEndWrite;
+    long lBufOffset;
+    long lDiskOffset;
+    unsigned long adwInfo[3];
+    unsigned long dwReserved1;
+    unsigned long dwReserved2;
+    void *hmmio;
+} MMIOINFO;
+
+__declspec(dllimport) void *__stdcall mmioOpenA(char *szFilename, MMIOINFO *lpmmioinfo,
+                                                unsigned long dwOpenFlags);
+__declspec(dllimport) long __stdcall mmioRead(void *hmmio, char *pch, long cch);
+__declspec(dllimport) unsigned int __stdcall mmioDescend(void *hmmio, MMCKINFO *lpck,
+                                                         const MMCKINFO *lpckParent,
+                                                         unsigned int wFlags);
+__declspec(dllimport) unsigned int __stdcall mmioAscend(void *hmmio, MMCKINFO *lpck,
+                                                        unsigned int wFlags);
+__declspec(dllimport) unsigned int __stdcall mmioClose(void *hmmio, unsigned int wFlags);
+
+#define FOURCC(a, b, c, d)                                                                         \
+    ((unsigned long) (a) | (unsigned long) (b) << 8 | (unsigned long) (c) << 16 |                  \
+     (unsigned long) (d) << 24)
+#define MMIO_READ 0x00000000UL
+#define MMIO_ALLOCBUF 0x00010000UL
+#define MMIO_FINDCHUNK 0x0010U
+#define MMIO_FINDRIFF 0x0020U
+#define MMIOERR_CHUNKNOTFOUND 265U
 #define TUNE_FILE "C:\\WINDOWS\\TUNE.WAV"
 #define QUIET_FILE "C:\\WINDOWS\\QUIET.WAV"
 
@@ -94,6 +145,7 @@ static unsigned char tune_wav[HEADER + TUNE_BYTES];
 static unsigned char quiet_wav[HEADER + QUIET_BYTES];
 static unsigned char long_quiet_wav[HEADER + LONG_QUIET_BYTES];
 static unsigned char not_wav[64];
+static unsigned char read_back[TUNE_BYTES + 16];
 
 static unsigned long before_call;
 static int stack_balanced = 1;
@@ -219,6 +271,104 @@ static int play(const char *name, unsigned long flags)
     return played;
 }
 
+static int same_bytes(const unsigned char *a, const unsigned char *b, unsigned long count)
+{
+    for (unsigned long i = 0; i < count; i++) {
+        if (a[i] != b[i]) {
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
+/* The tune's file opened and into its WAVE form, from the start: 0 when either fails. */
+static void *open_form(MMCKINFO *riff)
+{
+    static char tune[] = TUNE_FILE;
+    void *mmio;
+    unsigned int answer;
+
+    CALL(mmio = mmioOpenA(tune, 0, MMIO_READ | MMIO_ALLOCBUF));
+    if (mmio == 0) {
+        return 0;
+    }
+    app_fill(riff, 0, sizeof(*riff));
+    riff->fccType = FOURCC('W', 'A', 'V', 'E');
+    CALL(answer = mmioDescend(mmio, riff, 0, MMIO_FINDRIFF));
+    if (answer != 0 || riff->ckid != FOURCC('R', 'I', 'F', 'F') ||
+        riff->cksize != 36 + TUNE_BYTES || riff->dwDataOffset != 8) {
+        CALL(mmioClose(mmio, 0));
+        return 0;
+    }
+
+    return mmio;
+}
+
+/*
+ * The tune's file by its chunks: a chunk of an id its form lacks is looked
+ * for past "fmt " and "data" and not found; its "fmt " and "data" chunks are
+ * read back as written; past the form's end there is no chunk; a closed
+ * handle reads nothing; a file that is not there does not open.
+ */
+static int mmio_walked(void)
+{
+    static char none[] = "C:\\WINDOWS\\NONE.WAV";
+    MMIOINFO info;
+    MMCKINFO riff;
+    MMCKINFO chunk;
+    void *mmio;
+    unsigned int answer;
+    long got;
+    int ok;
+
+    app_fill(&info, 0, sizeof(info));
+    CALL(mmio = mmioOpenA(none, &info, MMIO_READ));
+    if (mmio != 0 || info.wErrorRet == 0) {
+        return 0;
+    }
+    mmio = open_form(&riff);
+    if (mmio == 0) {
+        return 0;
+    }
+    app_fill(&chunk, 0, sizeof(chunk));
+    chunk.ckid = FOURCC('j', 'u', 'n', 'k');
+    CALL(answer = mmioDescend(mmio, &chunk, &riff, MMIO_FINDCHUNK));
+    CALL(mmioClose(mmio, 0));
+    if (answer != MMIOERR_CHUNKNOTFOUND) {
+        return 0;
+    }
+    mmio = open_form(&riff);
+    if (mmio == 0) {
+        return 0;
+    }
+    app_fill(&chunk, 0, sizeof(chunk));
+    chunk.ckid = FOURCC('f', 'm', 't', ' ');
+    CALL(answer = mmioDescend(mmio, &chunk, &riff, MMIO_FINDCHUNK));
+    CALL(got = mmioRead(mmio, (char *) read_back, 16));
+    ok = answer == 0 && chunk.cksize == 16 && chunk.dwDataOffset == 20 && got == 16 &&
+         same_bytes(read_back, tune_wav + 20, 16);
+    CALL(answer = mmioAscend(mmio, &chunk, 0));
+    ok = ok && answer == 0;
+    app_fill(&chunk, 0, sizeof(chunk));
+    chunk.ckid = FOURCC('d', 'a', 't', 'a');
+    CALL(answer = mmioDescend(mmio, &chunk, &riff, MMIO_FINDCHUNK));
+    CALL(got = mmioRead(mmio, (char *) read_back, sizeof(read_back)));
+    ok = ok && answer == 0 && chunk.cksize == TUNE_BYTES && chunk.dwDataOffset == HEADER &&
+         got == TUNE_BYTES && same_bytes(read_back, tune_wav + HEADER, TUNE_BYTES);
+    CALL(got = mmioRead(mmio, (char *) read_back, 16));
+    ok = ok && got == 0;
+    CALL(answer = mmioAscend(mmio, &riff, 0));
+    ok = ok && answer == 0;
+    app_fill(&chunk, 0, sizeof(chunk));
+    CALL(answer = mmioDescend(mmio, &chunk, 0, 0));
+    ok = ok && answer == MMIOERR_CHUNKNOTFOUND;
+    CALL(answer = mmioClose(mmio, 0));
+    CALL(got = mmioRead(mmio, (char *) read_back, 16));
+
+    return ok && answer == 0 && got == -1;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -275,6 +425,9 @@ void mainCRTStartup(void)
     }
     if (set_event(".Default", QUIET_FILE) && play("Q104NoSuchEvent", SND_ALIAS | SND_SYNC)) {
         checks |= APP_PLAYSOUND_DEFAULT;
+    }
+    if (mmio_walked()) {
+        checks |= APP_PLAYSOUND_MMIO;
     }
     if (stack_balanced) {
         checks |= APP_PLAYSOUND_STACK_BALANCE;

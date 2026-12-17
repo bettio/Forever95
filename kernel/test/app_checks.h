@@ -2683,6 +2683,7 @@
 #define APP_PLAYSOUND_ALIAS_ID 0x0100
 #define APP_PLAYSOUND_DEFAULT 0x0200
 #define APP_PLAYSOUND_STACK_BALANCE 0x0400
+#define APP_PLAYSOUND_MMIO 0x0800
 
 /* gui.winmm_time, one bit per check WINMM's time program makes (ADR-389). */
 #define APP_TIME_STEPS 0x0001
