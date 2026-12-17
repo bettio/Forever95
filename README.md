@@ -51,6 +51,8 @@ nothing else, and without it those programs and their tests are left out.
 | `WRITE.EXE` | Windows 95, `C:\WINDOWS` | `local/apps/WRITE.EXE` |
 | `WRITE32.WPC` | Windows 95's Write converter, `C:\Program Files\Accessories` | `local/wordpad-survey/WRITE32.WPC` |
 | `EDIT.COM`, `EDIT.HLP`, `MORE.COM`, `CHOICE.COM`, `ATTRIB.EXE` | Windows 95, `C:\WINDOWS\COMMAND` | `local/dos/win95/` |
+| `COMMAND.COM` | Windows 95's command interpreter, `C:\WINDOWS` | `local/dos/win95/COMMAND.COM` |
+| `FIND.EXE`, `SORT.EXE` | Windows 95, `C:\WINDOWS\COMMAND` | `local/dos/win95/` |
 | `APPS.INF` | Windows 95's list of the DOS programs it knows, `C:\WINDOWS\INF` | `local/dos/win95/APPS.INF` |
 | `DOSPRMPT.PIF`, `MSDOSPRM.PIF` | Windows 95's program information files for its MS-DOS Prompt: `C:\WINDOWS\DOSPRMPT.PIF`, and the Start menu's `MS-DOS Prompt.pif` | `local/dos/win95/` |
 | `WINMINE.EXE`, `SOL.EXE`, `FREECELL.EXE` | Windows 95, `C:\WINDOWS` (16-bit) | `local/apps/` |
@@ -110,9 +112,10 @@ done
 mcopy -n -i $W95 "::/Program Files/Accessories/WORDPAD.EXE" local/apps/
 mcopy -n -i $W95 ::/WINDOWS/WRITE.EXE local/apps/
 mcopy -n -i $W95 "::/Program Files/Accessories/WRITE32.WPC" local/wordpad-survey/
-for f in EDIT.COM EDIT.HLP MORE.COM CHOICE.COM ATTRIB.EXE; do
+for f in EDIT.COM EDIT.HLP MORE.COM CHOICE.COM ATTRIB.EXE FIND.EXE SORT.EXE; do
     mcopy -n -i $W95 ::/WINDOWS/COMMAND/$f local/dos/win95/
 done
+mcopy -n -i $W95 ::/WINDOWS/COMMAND.COM local/dos/win95/
 mcopy -n -i $W95 ::/WINDOWS/INF/APPS.INF local/dos/win95/
 mcopy -n -i $W95 ::/WINDOWS/DOSPRMPT.PIF local/dos/win95/
 mcopy -n -i $W95 "::/WINDOWS/Start Menu/Programs/MS-DOS Prompt.pif" local/dos/win95/MSDOSPRM.PIF
@@ -156,6 +159,9 @@ c672beda6681a6f1f702ba8e8d902f4a56137c989fac405c3ce95bbb982084e9  EDIT.HLP
 5e0cf6a1a6dd8f78446d5ac7f98c290d8a3a9cbda7db46bdb028cdf675145104  MORE.COM
 90905c80ad0ebb995ed42ec0b19672ec25a319f0fb400d697e87215f7002aec2  CHOICE.COM
 3b3efe7df903c8c02105b09c81fa57717765f4297abf937f3da22acb2413b94e  ATTRIB.EXE
+b4ba73da07374d504c426098566f4fc559580c84ae2465a827de57df4e23fddd  COMMAND.COM
+0487ee5d173a3fe61f64698ea85c7f300d5ab1e555cbb64d74dd46ce32213239  FIND.EXE
+29572db547712dc1b4150f989e97ea808c8468bd068d1f825a6962557e6abd4b  SORT.EXE
 8b7a77c497dd2227a654e020364791f2f3624d099117c92193bb5abfde3c332a  APPS.INF
 2672bb61b14d91e5ea6a07e7c2457b5218b60f0954665b13f5f86080ae608ac6  DOSPRMPT.PIF
 81a729e6e2880423729bf0d828300f55f64203a34ff7eeb1af8e12777e03b291  MSDOSPRM.PIF
@@ -248,7 +254,11 @@ box opens it in a window of its own, to type, use its menus with Alt and save. T
 titled "MS-DOS Editor", and File, Exit closes it: the DOS host knows the editor from
 `C:\WINDOWS\INF\APPS.INF`, Windows 95's list of DOS programs when `local/` has it and Forever95's
 own short one (`programs/vmhost/APPS.INF`) otherwise, and takes a program's settings from its
-`.PIF` file where it finds one. A DOS program's window opens in Windows 95's size, 492 by 259
+`.PIF` file where it finds one. With Windows 95's `COMMAND.COM` in `local/`, Start, Programs,
+MS-DOS Prompt opens it in a window of that name, at `C:\WINDOWS>`, with FIND and SORT beside the
+editor; `exit` closes the window. A batch file runs through it from the Run box or a folder window,
+as `c:\dos\hello.bat` does, and so does a `.PIF`, the program it names started with its settings.
+A DOS program's window opens in Windows 95's size, 492 by 259
 under the taskbar; the list in its toolbar chooses the text's size, and under Auto the window's
 size chooses it. Closing the window of a DOS program that still runs asks first. Each
 program or DLL started from a drive is named

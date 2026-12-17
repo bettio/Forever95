@@ -9057,6 +9057,34 @@ if(FOREVER95_GUI)
     string(APPEND shell_disk_entries "dir WINDOWS\\INF\n"
         "file WINDOWS\\INF\\APPS.INF ${shell_apps_inf}\n")
     list(APPEND shell_disk_files "${shell_apps_inf}")
+    # Windows 95's COMMAND.COM in C:\WINDOWS, and its FIND and SORT beside
+    # EDIT (local, pinned; ADR-327). With it: the MS-DOS Prompt, a shortcut
+    # to it in Start, Programs, titled and closed at its end by the PIF
+    # Windows 95 writes for it at its first run, C:\WINDOWS\COMMAND.PIF (D2,
+    # W6), ours made alike; and a batch file of ours, C:\DOS\HELLO.BAT,
+    # which runs through it (ADR-328).
+    forever95_local_binary(dos_command_com "dos/win95/COMMAND.COM"
+        "b4ba73da07374d504c426098566f4fc559580c84ae2465a827de57df4e23fddd")
+    forever95_local_binary(dos_find "dos/win95/FIND.EXE"
+        "0487ee5d173a3fe61f64698ea85c7f300d5ab1e555cbb64d74dd46ce32213239")
+    forever95_local_binary(dos_sort "dos/win95/SORT.EXE"
+        "29572db547712dc1b4150f989e97ea808c8468bd068d1f825a6962557e6abd4b")
+    if(dos_command_com AND dos_find AND dos_sort AND dos_edit AND dos_edit_help AND dos_more
+       AND dos_choice)
+        forever95_build_pif(NAME hand/COMMAND OUT_VARIABLE shell_command_pif
+            ARGS --title "MS-DOS Prompt" --program "C:\\WINDOWS\\COMMAND.COM" --close-on-exit)
+        set(shell_hello_bat "${CMAKE_CURRENT_SOURCE_DIR}/dos/data/HELLO.BAT")
+        string(APPEND shell_disk_entries
+            "file WINDOWS\\COMMAND.COM ${dos_command_com}\n"
+            "file WINDOWS\\COMMAND.PIF ${shell_command_pif}\n"
+            "file WINDOWS\\COMMAND\\FIND.EXE ${dos_find}\n"
+            "file WINDOWS\\COMMAND\\SORT.EXE ${dos_sort}\n"
+            "file DOS\\HELLO.BAT ${shell_hello_bat}\n")
+        list(APPEND shell_disk_files "${dos_command_com}" "${shell_command_pif}" "${dos_find}"
+            "${dos_sort}" "${shell_hello_bat}")
+        string(APPEND shell_links
+            "link \"${programs_folder}\\MS-DOS Prompt.lnk\" WINDOWS\\COMMAND.COM\n")
+    endif()
     # The Win16 host beside it, and in C:\WIN16 to run from the Run box a
     # 16-bit "Hello, world!" box (ADR-278), a 16-bit window program with its
     # menu, painting, clock and About box (ADR-283), and the fault demo, a
