@@ -9,8 +9,10 @@
  * through unanswered (D2's C1.11), each with registers it can tell apart: INT
  * 2Fh's back as they went, 5D08h and 5D09h refused with 1; VERIFY's flag,
  * 2Eh's and 54h's; the HMA's room, 4A01h's and 4A02h's, which this box has
- * none of; and where 52h's list leads a command interpreter to keep its batch
- * file's place: a block of DOS's own, below the first arena header.
+ * none of; where 52h's list leads a command interpreter to keep its batch
+ * file's place, a block of DOS's own, below the first arena header; and the
+ * disk reset COMMAND.COM asks for (0Dh) and the colour CLS sets (INT 10h 0Bh),
+ * both answered with nothing changed (PROVISIONAL).
  */
 #include "kit.h"
 
@@ -25,7 +27,7 @@ static void through(BYTE vector, WORD ax)
     regs.cx = 0x5678;
     regs.dx = 0x9ABC;
     dos_int(vector, &regs);
-    dos_line(vector == 0x2F ? "2F" : "21");
+    dos_line(vector == 0x2F ? "2F" : vector == 0x10 ? "10" : "21");
     dos_hex("call", ax, 4);
     dos_hex("ax", regs.ax, 4);
     dos_dec("unchanged", regs.bx == 0x1234 && regs.cx == 0x5678 && regs.dx == 0x9ABC);
@@ -105,6 +107,8 @@ int dos_main(void)
     batch_chain();
     through(0x21, 0x5D08);
     through(0x21, 0x5D09);
+    through(0x21, 0x0D00);
+    through(0x10, 0x0B00);
     dos_line("verify");
     dos_hex("start", verify(), 2);
     dos_regs(&regs, 0x2E01);

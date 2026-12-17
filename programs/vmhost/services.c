@@ -484,6 +484,9 @@ static cpu_next_t int21_call(Vm *vm, Dos *dos, GuestRegs *regs)
     case 0x00:
         end(dos, 0);
         return CpuStop;
+    /* Disk reset, which COMMAND.COM asks for: DOS writes its buffers back; these write through. */
+    case 0x0D:
+        return CpuGoOn;
     /* To where handle 1 goes: a file, when the program's parent made it one (D2's C1.9). */
     case 0x02:
         c = (uint8_t) (regs->edx & 0xFFU);

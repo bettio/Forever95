@@ -429,6 +429,9 @@ bool video_call(Video *video, Vm *vm, GuestRegs *regs)
     case 0x0A:
         write_cells(vm, bh, al, bl, (uint16_t) (regs->ecx & 0xFFFFU), ah == 0x0A);
         return true;
+    /* The border's or palette's colour, which CLS sets: a window has no border (PROVISIONAL). */
+    case 0x0B:
+        return true;
     case 0x0E:
         return video_teletype(video, vm, al, bh);
     case 0x0F:
