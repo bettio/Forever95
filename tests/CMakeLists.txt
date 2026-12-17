@@ -25690,6 +25690,39 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "APP: fault"
                     "USER_EXCEPTION:"
                     "PANIC:")
+            # ADR-329: ShellExecuteA starts batch files and PIFs as it starts
+            # programs: a batch file by its full name with parameters (D2's
+            # B03), one by its bare name in the directory given, as the Run box
+            # starts what is typed, and a PIF with a tail of the start's own
+            # (D2's V02 with "shellarg"). Each window stays "Finished".
+            forever95_build_pe_fixture(
+                NAME app_dos_bat_shell
+                SOURCE app_dos_bat_shell.c
+                DEF kernel32_dos_bat_shell.def
+                LIBRARIES user32_dos_bat_shell.def shell32_dos_bat_shell.def
+                PROFILE minimal
+                OUT_VARIABLE dos_bat_shell_fixture)
+            forever95_add_qemu_test(
+                NAME gui.dos_bat_shell
+                APP "${dos_bat_shell_fixture}"
+                SYSTEM c_drive
+                LIBRARIES "${FOREVER95_DISK_DOS_D2APP}"
+                CONSOLE_VIEW
+                LABELS "component;win32;gui;process"
+                TIMEOUT 120
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "CHECK: dos_shell_named PASS"
+                    "CHECK: dos_shell_bare PASS"
+                    "CHECK: dos_shell_pif PASS"
+                    "CHECK: view_ended PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
 
             # ADR-320, D2's W7 (D2CLOSE on Windows 95): while a close its
             # program took waits for the program's answer the window is

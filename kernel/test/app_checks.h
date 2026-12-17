@@ -3025,6 +3025,11 @@
 #define APP_DOS_BAT_TITLED 0x0002
 #define APP_DOS_BAT_CLOSED 0x0004
 
+/* gui.dos_bat_shell: ShellExecuteA starting batch files, by full and bare name, and a PIF. */
+#define APP_DOS_SHELL_NAMED 0x0001
+#define APP_DOS_SHELL_BARE 0x0002
+#define APP_DOS_SHELL_PIF 0x0004
+
 /* gui.dos_closing: the window while a close waits for its program's answer (ADR-320). */
 #define APP_DOS_CLOSING_SAID 0x0001
 #define APP_DOS_CLOSING_ENDED 0x0002

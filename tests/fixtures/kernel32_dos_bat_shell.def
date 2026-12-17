@@ -1,0 +1,5 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+FreeConsole@0
+Sleep@4
+ExitProcess@4

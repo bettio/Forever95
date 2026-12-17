@@ -353,6 +353,7 @@
 #define GUI_DOS_CLOSING_SUITE "gui.dos_closing"
 #define GUI_DOS_CHILD_TITLE_SUITE "gui.dos_child_title"
 #define GUI_DOS_BAT_WINDOW_SUITE "gui.dos_bat_window"
+#define GUI_DOS_BAT_SHELL_SUITE "gui.dos_bat_shell"
 #define GUI_DOS_REFUSED_CLOSE_SUITE "gui.dos_refused_close"
 #define GUI_DOS_TERMINATED_SUITE "gui.dos_terminated"
 #define GUI_DOS_PIF_SUITE "gui.dos_pif"
@@ -7297,6 +7298,19 @@ static void run_dos_bat_window_suite(const SuiteContext *context)
     check_view_ended();
 }
 
+/* ADR-329: ShellExecuteA starts batch files and PIFs, and their windows stay "Finished". */
+static void run_dos_bat_shell_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_shell_named", APP_DOS_SHELL_NAMED},
+        {"dos_shell_bare", APP_DOS_SHELL_BARE},
+        {"dos_shell_pif", APP_DOS_SHELL_PIF},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+    check_view_ended();
+}
+
 /* ADR-320: a close its program took waits in the window's title for the program's answer. */
 static void run_dos_closing_suite(const SuiteContext *context)
 {
@@ -13925,6 +13939,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dos_child_title_suite(context);
     } else if (strcmp(name, GUI_DOS_BAT_WINDOW_SUITE) == 0) {
         run_dos_bat_window_suite(context);
+    } else if (strcmp(name, GUI_DOS_BAT_SHELL_SUITE) == 0) {
+        run_dos_bat_shell_suite(context);
     } else if (strcmp(name, GUI_DOS_REFUSED_CLOSE_SUITE) == 0) {
         run_dos_refused_close_suite(context);
     } else if (strcmp(name, GUI_DOS_TERMINATED_SUITE) == 0) {

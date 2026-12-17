@@ -469,15 +469,16 @@ static bool is_folder(const char *full)
 }
 
 /*
- * A program, an .EXE or a .COM, is started with its parameters
- * (k32_start_program), a .COM in the DOS host (ADR-269); any other
- * file is opened with the command the registry names for its extension's
- * class and the verb, "open" when none is given, the document in the place
- * of %1, the parameters dropped (ADR-190; Q79SHEX doc, doc_params). A
- * document must be there when its drive is served. Q79SHEX's answers: above
- * 32 for a start, SE_ERR_FNF for a program or document that is not there,
- * below a directory that is not there too (missing_dir), SE_ERR_NOASSOC for
- * a file no class takes and a verb its class lacks (noclass, noverb).
+ * A program, an .EXE, a .COM, a batch file or a PIF, is started with its
+ * parameters (k32_start_program), the last three in the DOS host (ADR-269,
+ * ADR-328, ADR-329); any other file is opened with the command the
+ * registry names for its extension's class and the verb, "open" when none
+ * is given, the document in the place of %1, the parameters dropped
+ * (ADR-190; Q79SHEX doc, doc_params). A document must be there when its
+ * drive is served. Q79SHEX's answers: above 32 for a start, SE_ERR_FNF for
+ * a program or document that is not there, below a directory that is not
+ * there too (missing_dir), SE_ERR_NOASSOC for a file no class takes and a
+ * verb its class lacks (noclass, noverb).
  */
 /*
  * A program named with no extension, the program extensions added in their
@@ -554,8 +555,7 @@ uint32_t shell32_execute(const char *verb, const char *file, const char *paramet
         }
     }
 
-    if (extension != NULL &&
-        (libk_strcasecmp(extension, ".EXE") == 0 || libk_strcasecmp(extension, ".COM") == 0)) {
+    if (extension != NULL && runs_itself(extension)) {
         if (libk_strcasecmp(verb, "open") != 0) {
             return SE_ERR_NOASSOC;
         }
