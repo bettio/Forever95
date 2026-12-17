@@ -290,6 +290,11 @@ qemu-system-i386 -cdrom build-dev-gui/tests/hand.winmine.iso \
 Without the `-drive` and `-boot d`, the image boots with its own copy of C:, and nothing written
 to it outlives the boot.
 
+The screen's mode is Forever95's own: GRUB's picture shows until the display driver, which runs
+as a component, sets 640x480 through the card's VBE BIOS, at the deepest of 32, 24, 16 and 15
+bits the card has, and draws the desktop in it. `-vga cirrus` works as well as `-vga std`; on
+Cirrus the desktop is shown in 24 bits. The serial log says which mode it took.
+
 To give `hand.shell` its Sound Blaster 16, at 220h, IRQ 5 and DMA 1 and 5 as QEMU has it, played
 through the host's sound server, add
 

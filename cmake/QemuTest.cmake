@@ -507,8 +507,10 @@ endfunction()
 # names the start list the runtime kernel starts first, and DISK the disk
 # forever95_build_disk made that the list's RAM disk serves as C:, hand
 # unless named (ADR-180, ADR-183). Unless SYSTEM names another list, it is
-# c_drive_ide; with it, or with c_drive_ide_sound, which adds the wave device
-# (ADR-386), the image comes with DISK's IDE disk too, as NAME.img
+# hand_ide, c_drive_ide's drives with the display driver, which sets the
+# screen's mode itself (ADR-403); with it, with hand_ide_sound, which adds the
+# wave device (ADR-386), or with the two without the driver, the image comes
+# with DISK's IDE disk too, as NAME.img
 # beside NAME.iso: attached as the primary master, C: is that disk, and what
 # is written to it is kept; without it, C: is the RAM disk's (ADR-194). The
 # screenshot twins name c_drive, whose C: is always the RAM disk's. The image
@@ -518,7 +520,7 @@ function(forever95_add_hand_image)
     cmake_parse_arguments(HAND "CONSOLE_VIEW;INIT" "NAME;APP;ARGS;SYSTEM;DISK" "LIBRARIES" ${ARGN})
 
     if(NOT HAND_SYSTEM)
-        set(HAND_SYSTEM c_drive_ide)
+        set(HAND_SYSTEM hand_ide)
     endif()
     if(NOT HAND_DISK)
         set(HAND_DISK hand)
@@ -572,7 +574,7 @@ function(forever95_add_hand_image)
         OUT_VARIABLE iso_file
         PART_OF hand-images)
 
-    if(HAND_SYSTEM MATCHES "^c_drive_ide(_sound)?$")
+    if(HAND_SYSTEM MATCHES "^(c_drive|hand)_ide(_sound)?$")
         get_property(ide_disk GLOBAL PROPERTY FOREVER95_IDE_DISK_${HAND_DISK})
         if(NOT ide_disk)
             message(FATAL_ERROR "${HAND_NAME}: the disk ${HAND_DISK} has no IDE disk")

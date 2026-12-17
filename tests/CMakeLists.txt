@@ -9155,7 +9155,7 @@ if(FOREVER95_GUI)
         NAME hand.shell
         APP "${FOREVER95_SHELL_PROGRAM}"
         DISK hand_shell
-        SYSTEM c_drive_ide_sound
+        SYSTEM hand_ide_sound
         INIT)
 
     # Acrobat Reader 3.01's installer from hand.shell's Run box, its boxes held
@@ -27823,6 +27823,23 @@ forever95_add_runtime_test(
 
 # The runtime kernel starts its start list before its program, which then
 # runs as it always has, and the run's end ends the components with it.
+# The runtime kernel starts its list at boot, the display driver in it
+# (ADR-403): on QEMU's own loader, with no GRUB, the driver sets the mode
+# itself, and the program runs on a served desktop.
+if(FOREVER95_GUI)
+    forever95_add_runtime_test(
+        NAME runtime.display
+        APP "${FOREVER95_COMPONENT_TEST_APP}"
+        SYSTEM display
+        LABELS "runtime;gui;component"
+        EXPECT
+            "GUI: desktop served by display 640x480"
+            "COMPONENT_OUT: display: VBE 0300: mode 0142h, 640x480x32 at FD000000, pitch 2560"
+            "COMPONENT: display ready"
+            "RUN: exited"
+            "RUN: done")
+endif()
+
 forever95_add_runtime_test(
     NAME runtime.components
     APP "${FOREVER95_PLAIN_APP}"

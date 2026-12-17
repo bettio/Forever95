@@ -474,6 +474,22 @@ def main():
                    bios_domain("other", '<vm86 bios="true" />')), "both given the BIOS")
     refused("an attribute of no meaning",
             system(bios_domain("video", '<vm86 bios="true" irq="1" />')), "not supported")
+    # Several descriptions make one list (ADR-403): each one's after the one before's,
+    # the rules held across them.
+    merged = start_list.merge_systems([system(domain("drives", priority="20")),
+                                       system(domain("display", priority="10"))])
+    data, _ = start_list.make(merged, [hello])
+    names = [component[0] for component in read_list(data)[1]]
+    if names != ["drives", "display"]:
+        failures.append(f"a merged list's components read {names}")
+    refused("a component named in two descriptions",
+            start_list.merge_systems([system(domain("a")), system(domain("a"))]),
+            "two protection domains are called a")
+    region_line = '<memory_region name="window" size="0x1000" />'
+    refused("a region named in two descriptions",
+            start_list.merge_systems([system(region_line, domain("a")),
+                                      system(region_line, domain("b"))]),
+            "two memory regions are called window")
     # A framebuffer the display driver may map (ADR-402), one element at most.
     data, _ = start_list.make(system(bios_domain("video", '<vm86 bios="true" /><framebuffer />')),
                               [hello])

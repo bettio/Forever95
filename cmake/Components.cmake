@@ -41,7 +41,7 @@ set(FOREVER95_COMPONENT_DIR "${CMAKE_BINARY_DIR}/components")
 # global property FOREVER95_SYSTEM_<NAME>_MODULES, which
 # forever95_add_qemu_test's SYSTEM reads.
 function(forever95_build_system)
-    cmake_parse_arguments(SYSTEM "" "NAME;SYSTEM" "COMPONENTS;SECTIONS" ${ARGN})
+    cmake_parse_arguments(SYSTEM "" "NAME" "SYSTEM;COMPONENTS;SECTIONS" ${ARGN})
 
     set(dir "${CMAKE_BINARY_DIR}/systems/${SYSTEM_NAME}")
     set(start_list "${dir}/START.LST")
@@ -52,6 +52,11 @@ function(forever95_build_system)
         string(MAKE_C_IDENTIFIER "${file_name}" stem)
         list(APPEND images --image "${component}")
         list(APPEND targets component_${stem})
+    endforeach()
+    # Several descriptions make one list, merged in order (ADR-403).
+    set(descriptions "")
+    foreach(description IN LISTS SYSTEM_SYSTEM)
+        list(APPEND descriptions --system "${description}")
     endforeach()
     set(sections "")
     set(section_files "")
@@ -65,9 +70,9 @@ function(forever95_build_system)
         OUTPUT "${start_list}"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${dir}"
         COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/start_list.py"
-                --system "${SYSTEM_SYSTEM}" ${images} ${sections}
+                ${descriptions} ${images} ${sections}
                 --output "${start_list}" --report "${dir}/START.txt"
-        DEPENDS "${SYSTEM_SYSTEM}" ${SYSTEM_COMPONENTS} ${targets} ${section_files}
+        DEPENDS ${SYSTEM_SYSTEM} ${SYSTEM_COMPONENTS} ${targets} ${section_files}
                 "${CMAKE_SOURCE_DIR}/tools/start_list.py"
                 "${CMAKE_SOURCE_DIR}/tools/component_image.py"
                 "${CMAKE_SOURCE_DIR}/tools/elf32.py"

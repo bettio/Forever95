@@ -18,7 +18,11 @@ themselves are never changed.
 Components start in descending priority, ties in the file's order: the order
 Microkit's priorities give init() on seL4.
 
-  start_list.py --system FILE --image ELF... [--section PD:SECTION=FILE...]
+Several --system files make one list: each one's elements after the one
+before's, in order, so that a boot can carry another's components beside its
+own (the hand images' drives and the display driver, ADR-403).
+
+  start_list.py --system FILE... --image ELF... [--section PD:SECTION=FILE...]
                 --output START.LST [--report TXT]
 """
 
@@ -716,9 +720,26 @@ def make(system_text, image_paths, sections=()):
     return encode(components, channels, regions), "\n".join(report) + "\n"
 
 
+def merge_systems(texts):
+    """One description made of several: each one's elements after the one before's."""
+    roots = []
+    for text in texts:
+        try:
+            root = ElementTree.fromstring(text)
+        except ElementTree.ParseError as error:
+            raise DescriptionError(f"not XML: {error}") from None
+        if root.tag != "system":
+            raise DescriptionError(f"the root element is {root.tag}, not system")
+        roots.append(root)
+    for root in roots[1:]:
+        roots[0].extend(list(root))
+    return ElementTree.tostring(roots[0], encoding="unicode")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--system", required=True, help="the Microkit .system description")
+    parser.add_argument("--system", action="append", required=True,
+                        help="a Microkit .system description; several are merged in order")
     parser.add_argument("--image", action="append", default=[], help="a component's ELF image")
     parser.add_argument("--section", action="append", default=[],
                         help="PD:SECTION=FILE, a configuration section's bytes")
@@ -727,8 +748,11 @@ def main():
     args = parser.parse_args()
 
     try:
-        with open(args.system, encoding="utf-8") as stream:
-            text = stream.read()
+        texts = []
+        for path in args.system:
+            with open(path, encoding="utf-8") as stream:
+                texts.append(stream.read())
+        text = texts[0] if len(texts) == 1 else merge_systems(texts)
         sections = []
         for given in args.section:
             target, _, path = given.partition("=")
@@ -739,7 +763,7 @@ def main():
                 sections.append((component, section, stream.read()))
         data, report = make(text, args.image, sections)
     except (OSError, DescriptionError) as error:
-        print(f"START_LIST: {args.system}: {error}")
+        print(f"START_LIST: {' '.join(args.system)}: {error}")
         return 1
 
     with open(args.output, "wb") as stream:

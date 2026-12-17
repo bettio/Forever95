@@ -463,6 +463,19 @@ forever95_build_system(
     NAME c_drive_ide_sound
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive_ide_sound.system"
     COMPONENTS "${ata}" "${ramdisk}" "${fat}" "${sb16}" "${audio}")
+# The hand images' (ADR-403): those two, the display driver beside each.
+if(FOREVER95_GUI)
+    forever95_build_system(
+        NAME hand_ide
+        SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive_ide.system"
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/display.system"
+        COMPONENTS "${ata}" "${ramdisk}" "${fat}" "${display}")
+    forever95_build_system(
+        NAME hand_ide_sound
+        SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive_ide_sound.system"
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/display.system"
+        COMPONENTS "${ata}" "${ramdisk}" "${fat}" "${sb16}" "${audio}" "${display}")
+endif()
 # Drives C: and D: (ADR-195): a second FAT server, the same image told the
 # letter D by its one-byte .fat_config section, serves the primary channel's
 # slave beside C: on the RAM disk, or beside C: on the master.
