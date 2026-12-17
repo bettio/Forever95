@@ -26,6 +26,13 @@
 #include "volume.h"
 #include "wave.h"
 
+#ifdef CONFIG_VM86
+#include "bios_run.h"
+#include "low.h"
+#include "run.h"
+#include "user_startup.h"
+#endif
+
 /* The line a component writes, its framing and name included, as one serial line. */
 #define COMPONENT_OUTPUT_MARKER "COMPONENT_OUT: "
 
@@ -196,6 +203,56 @@ static void serve_offer_drive(Component *component, TrapFrame *frame)
  * reaches both regions through the direct map, which a contiguous region
  * makes one range each.
  */
+#ifdef CONFIG_VM86
+_Static_assert(sizeof(BiosRun) == 64, "a component's run is the monitor's block");
+_Static_assert(BIOS_EVENT_NOT_RUN == VM86_EVENT_NOT_RUN &&
+                   BIOS_EVENT_INTERRUPT == VM86_EVENT_INTERRUPT &&
+                   BIOS_EVENT_PORT == VM86_EVENT_PORT && BIOS_EVENT_HALT == VM86_EVENT_HALT &&
+                   BIOS_EVENT_FAULT == VM86_EVENT_FAULT &&
+                   BIOS_EVENT_STOPPED == VM86_EVENT_STOPPED &&
+                   BIOS_STOPPED_DEADLINE == VM86_STOPPED_DEADLINE,
+               "a component's events are the monitor's");
+
+/* GetTickCount's step, which the monitor's deadlines are counted in. */
+#define BIOS_MILLISECONDS_PER_TICK 10U
+
+/* The BIOS's megabyte (ADR-401): for the component its list gives it to, one space at a time. */
+static void serve_bios_megabyte(Component *component, TrapFrame *frame)
+{
+    if (!component->bios) {
+        refuse(component, "the BIOS without a grant ", 0);
+    }
+
+    switch (vm86_low_give_physical(process_space(), process_vm86_low(process_current()))) {
+    case Vm86PhysicalGiven:
+        frame->eax = COMPONENT_BIOS_GIVEN;
+        return;
+    case Vm86PhysicalBusy:
+        frame->eax = COMPONENT_BIOS_BUSY;
+        return;
+    case Vm86PhysicalNoMemory:
+        frame->eax = COMPONENT_BIOS_NO_MEMORY;
+        return;
+    default:
+        refuse(component, "the BIOS over a megabyte of its own ", 0);
+    }
+}
+
+/* A run there, DOSHOST's timed one (ADR-303), its time capped and counted from now. */
+static void serve_bios_run(Component *component, TrapFrame *frame)
+{
+    if (!component->bios) {
+        refuse(component, "a BIOS run without a grant ", 0);
+    }
+
+    uint32_t milliseconds =
+        frame->edx < COMPONENT_BIOS_TIMEOUT_MAX ? frame->edx : COMPONENT_BIOS_TIMEOUT_MAX;
+    uint32_t until = scheduler_ticks() * BIOS_MILLISECONDS_PER_TICK + milliseconds;
+
+    frame->eax = vm86_run_serve(frame->ecx, true, until);
+}
+#endif
+
 static void serve_offer_sound(Component *component, TrapFrame *frame)
 {
     uint32_t channel = frame->ebx;
@@ -447,6 +504,16 @@ void component_calls_serve(TrapFrame *frame)
         }
         frame->eax = 0;
         return;
+
+#ifdef CONFIG_VM86
+    case COMPONENT_CALL_BIOS_MEGABYTE:
+        serve_bios_megabyte(component, frame);
+        return;
+
+    case COMPONENT_CALL_BIOS_RUN:
+        serve_bios_run(component, frame);
+        return;
+#endif
 
     default:
         refuse(component, "syscall ", frame->eax);

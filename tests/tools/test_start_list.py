@@ -47,7 +47,7 @@ def channel(*ends):
 
 
 HEADER = struct.Struct("<4sIIIIIIIIII")
-ENTRY = struct.Struct("<64s64sIIII")
+ENTRY = struct.Struct("<64s64sIIIII")
 
 
 def read_list(data, with_maps=False, with_ioports=False, with_irqs=False, with_paddrs=False):
@@ -56,7 +56,7 @@ def read_list(data, with_maps=False, with_ioports=False, with_irqs=False, with_p
      data_size) = HEADER.unpack_from(data)
     components = []
     for index in range(count):
-        name, image, priority, stack, first, many = ENTRY.unpack_from(
+        name, image, priority, stack, first, many, _ = ENTRY.unpack_from(
             data, HEADER.size + index * ENTRY.size)
         components.append((name.rstrip(b"\0").decode(), image.rstrip(b"\0").decode(), priority,
                            stack, first, many))
@@ -118,7 +118,7 @@ def main():
         channel('pd="gamma" id="0" setvar_id="microkit_pps"', 'pd="alpha" id="4"'),
     ), [hello])
     header, components, links, written = read_list(data)
-    if header != (b"F95S", 4, True):
+    if header != (b"F95S", 5, True):
         failures.append(f"the header reads {header}")
     expected = [("beta", "hello.elf", 50, 0x4000, 0, 3), ("alpha", "hello.elf", 10, 0x2000, 3, 3),
                 ("gamma", "hello.elf", 10, 0x2000, 6, 4)]
@@ -442,6 +442,38 @@ def main():
             "attribute phys_addr of memory_region is not supported")
     refused("seventeen domains", system(*[domain(f"d{index}") for index in range(17)]),
             "more than 16")
+
+    # The BIOS's grants (ADR-401): its flags in the component's entry, one
+    # component of a list at most, and the unowned ports only with the megabyte.
+    def bios_domain(name, vm86):
+        return (f'<protection_domain name="{name}"><program_image path="hello.elf" />'
+                f'{vm86}</protection_domain>')
+
+    def flags_of(data):
+        count = HEADER.unpack_from(data)[2]
+        return [ENTRY.unpack_from(data, HEADER.size + index * ENTRY.size)[6]
+                for index in range(count)]
+
+    data, _ = start_list.make(system(bios_domain("video", '<vm86 bios="true" ports="unowned" />'),
+                                     domain("plain")), [hello])
+    if flags_of(data) != [3, 0]:
+        failures.append(f"the BIOS and its ports read {flags_of(data)}")
+    data, _ = start_list.make(system(bios_domain("video", '<vm86 bios="true" />')), [hello])
+    if flags_of(data) != [1]:
+        failures.append(f"the BIOS alone reads {flags_of(data)}")
+    refused("the ports without the BIOS",
+            system(bios_domain("video", '<vm86 ports="unowned" />')), "has no bios")
+    refused("bios not true", system(bios_domain("video", '<vm86 bios="false" />')), "has no bios")
+    refused("ports other than unowned",
+            system(bios_domain("video", '<vm86 bios="true" ports="all" />')), "not unowned")
+    refused("two vm86 elements",
+            system(bios_domain("video", '<vm86 bios="true" /><vm86 bios="true" />')),
+            "has 2 vm86")
+    refused("the BIOS given twice",
+            system(bios_domain("video", '<vm86 bios="true" />'),
+                   bios_domain("other", '<vm86 bios="true" />')), "both given the BIOS")
+    refused("an attribute of no meaning",
+            system(bios_domain("video", '<vm86 bios="true" irq="1" />')), "not supported")
 
     for failure in failures:
         print(f"start_list: FAIL {failure}")

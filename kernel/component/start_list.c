@@ -9,7 +9,7 @@
 #include "libk.h"
 
 #define HEADER_SIZE 44U
-#define COMPONENT_SIZE (2U * COMPONENT_NAME_SIZE + 16U)
+#define COMPONENT_SIZE (2U * COMPONENT_NAME_SIZE + 20U)
 #define CHANNEL_SIZE 8U
 #define REGION_SIZE 4U
 #define MAP_SIZE 8U
@@ -36,6 +36,7 @@
 #define COMPONENT_STACK (COMPONENT_PRIORITY + 4U)
 #define COMPONENT_FIRST_PATCH (COMPONENT_PRIORITY + 8U)
 #define COMPONENT_PATCHES (COMPONENT_PRIORITY + 12U)
+#define COMPONENT_FLAGS (COMPONENT_PRIORITY + 16U)
 
 #define CHANNEL_FIRST 0U
 #define CHANNEL_FIRST_ID 1U
@@ -136,6 +137,11 @@ static start_list_error_t check_component(const StartList *list, uint32_t index,
     if (component.first_patch > list->patches ||
         component.patches > list->patches - component.first_patch) {
         return StartListBadPatch;
+    }
+    if ((component.flags & ~(START_LIST_BIOS | START_LIST_UNOWNED_PORTS)) != 0 ||
+        ((component.flags & START_LIST_UNOWNED_PORTS) != 0 &&
+         (component.flags & START_LIST_BIOS) == 0)) {
+        return StartListBadComponent;
     }
 
     *last_priority = component.priority;
@@ -309,6 +315,77 @@ static start_list_error_t check_ioport(const StartList *list, uint32_t index)
     return StartListOk;
 }
 
+/*
+ * The ports the kernel keeps (ADR-401), which a component given the unowned
+ * ones still never reaches: the DMA controllers and their page registers, the
+ * interrupt controllers, the timer, the keyboard controller, the CMOS clock,
+ * port A with its A20 gate and reset, the coprocessor's ports (QEMU's test
+ * exit among them) and COM1, the kernel's log. Port B (61h) and the POST port
+ * (80h) stay open: BIOS code waits on them.
+ */
+static const struct
+{
+    uint16_t base;
+    uint16_t size;
+} kernel_ports[] = {{0x00U, 0x20U}, {0x20U, 2U},  {0x40U, 4U},  {0x60U, 1U},
+                    {0x64U, 1U},    {0x70U, 2U},  {0x81U, 15U}, {0x92U, 1U},
+                    {0xA0U, 2U},    {0xC0U, 32U}, {0xF0U, 16U}, {0x3F8U, 8U}};
+
+bool start_list_port_kernels(uint32_t port)
+{
+    for (uint32_t i = 0; i < sizeof(kernel_ports) / sizeof(kernel_ports[0]); i++) {
+        if (port >= kernel_ports[i].base &&
+            port < (uint32_t) kernel_ports[i].base + kernel_ports[i].size) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static void open_port(uint8_t map[START_LIST_IO_MAP_BYTES], uint32_t port)
+{
+    map[port / 8U] &= (uint8_t) ~(1U << (port % 8U));
+}
+
+static void close_port(uint8_t map[START_LIST_IO_MAP_BYTES], uint32_t port)
+{
+    map[port / 8U] |= (uint8_t) (1U << (port % 8U));
+}
+
+bool start_list_port_map(const StartList *list, uint32_t index,
+                         uint8_t map[START_LIST_IO_MAP_BYTES])
+{
+    StartListComponent component;
+    bool any = false;
+
+    start_list_component(list, index, &component);
+    memset(map, 0xFF, START_LIST_IO_MAP_BYTES);
+    if ((component.flags & START_LIST_UNOWNED_PORTS) != 0) {
+        for (uint32_t port = 0; port < START_LIST_IO_PORTS; port++) {
+            if (!start_list_port_kernels(port)) {
+                open_port(map, port);
+            }
+        }
+        any = true;
+    }
+    for (uint32_t i = 0; i < list->ioports; i++) {
+        StartListIoport grant;
+
+        start_list_ioport(list, i, &grant);
+        for (uint32_t port = grant.base; port < grant.base + grant.size; port++) {
+            if (grant.component == index) {
+                open_port(map, port);
+                any = true;
+            } else {
+                close_port(map, port);
+            }
+        }
+    }
+
+    return any;
+}
+
 /* The lines a component may be given: the Sound Blaster 16's 5 (ADR-380). */
 static const uint8_t allowed_irqs[] = {5U};
 
@@ -427,6 +504,7 @@ start_list_error_t start_list_read(const uint8_t *bytes, size_t size, StartList 
     }
 
     uint32_t last_priority = START_LIST_PRIORITY_MAX;
+    uint32_t bios_holders = 0;
 
     for (uint32_t i = 0; i < list.components; i++) {
         start_list_error_t error = check_component(&list, i, &last_priority);
@@ -434,6 +512,14 @@ start_list_error_t start_list_read(const uint8_t *bytes, size_t size, StartList 
         if (error != StartListOk) {
             return error;
         }
+        if ((read_u32(list.bytes + list.components_at + i * COMPONENT_SIZE, COMPONENT_FLAGS) &
+             START_LIST_BIOS) != 0) {
+            bios_holders++;
+        }
+    }
+    /* The BIOS's megabyte is the machine's: one component works there. */
+    if (bios_holders > 1) {
+        return StartListBadComponent;
     }
     uint64_t ids_seen[START_LIST_COMPONENTS_MAX] = {0};
 
@@ -504,6 +590,7 @@ void start_list_component(const StartList *list, uint32_t index, StartListCompon
     out->stack_size = read_u32(entry, COMPONENT_STACK);
     out->first_patch = read_u32(entry, COMPONENT_FIRST_PATCH);
     out->patches = read_u32(entry, COMPONENT_PATCHES);
+    out->flags = read_u32(entry, COMPONENT_FLAGS);
 }
 
 void start_list_channel(const StartList *list, uint32_t index, StartListChannel *out)

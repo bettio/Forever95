@@ -27294,6 +27294,39 @@ forever95_add_qemu_test(
 # only once it does; an acknowledgement on a channel that is no interrupt's
 # is said by Microkit's call and refused by the kernel, from a component that
 # holds a line too. The line is given back with them.
+# The BIOS from a component (ADR-401): biosprobe calls the video BIOS
+# through the real interrupt table with the BIOS's megabyte and the unowned
+# ports, VBE's information and each mode's among the calls (QEMU's standard
+# card, whose BIOS logs to the debug console at 402h, a port no TSS map
+# reaches); a port the kernel keeps and the time running out each end a run,
+# and a component given no BIOS is ended for asking.
+forever95_add_qemu_test(
+    NAME component.vm86_bios
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM bios
+    LABELS "component"
+    EXPECT
+        "COMPONENT_OUT: biosprobe: given the BIOS megabyte"
+        "COMPONENT_OUT: biosprobe: video mode 03, 80 columns"
+        "COMPONENT_OUT: biosprobe: VBE 0300, 16384 KiB"
+        "COMPONENT_OUT: biosprobe: mode 0142 640x480x32 attributes 00BB model 6 at FD000000"
+        "COMPONENT_OUT: biosprobe: interrupts 10h"
+        "COMPONENT_OUT: biosprobe: the kernel's port 21h ends a run"
+        "COMPONENT_OUT: biosprobe: a loop ends at its time"
+        "COMPONENT: biosprobe ready"
+        "COMPONENT: nobios refused the BIOS without a grant 00000000"
+        "COMPONENT: nobios failed ended before it was ready"
+        "CHECK: component_bios PASS"
+        "CHECK: component_bios_released PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+        "TEST_RESULT: PASS"
+    REJECT
+        "failed:"
+        "COMPONENT_OUT: nobios:"
+        "PANIC:"
+        "CPU_EXCEPTION:")
+
 forever95_add_qemu_test(
     NAME component.irq
     APP "${FOREVER95_COMPONENT_TEST_APP}"

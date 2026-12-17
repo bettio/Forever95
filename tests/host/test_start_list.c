@@ -12,7 +12,7 @@
 
 #define LIST_SIZE 1024U
 #define HEADER_SIZE 44U
-#define ENTRY_SIZE (2U * COMPONENT_NAME_SIZE + 16U)
+#define ENTRY_SIZE (2U * COMPONENT_NAME_SIZE + 20U)
 #define CHANNEL_SIZE 8U
 #define REGION_SIZE 4U
 #define MAP_SIZE 8U
@@ -31,6 +31,7 @@ typedef struct
     uint32_t stack_size;
     uint32_t first_patch;
     uint32_t patches;
+    uint32_t flags;
 } TestComponent;
 
 typedef struct
@@ -126,6 +127,7 @@ static size_t build(const TestComponent *components, uint32_t count, const TestP
         put_u32(entry + 2 * COMPONENT_NAME_SIZE + 4, components[i].stack_size);
         put_u32(entry + 2 * COMPONENT_NAME_SIZE + 8, components[i].first_patch);
         put_u32(entry + 2 * COMPONENT_NAME_SIZE + 12, components[i].patches);
+        put_u32(entry + 2 * COMPONENT_NAME_SIZE + 16, components[i].flags);
     }
     size_t channels_at = HEADER_SIZE + count * ENTRY_SIZE;
     for (uint32_t i = 0; i < build_channel_count; i++) {
@@ -191,8 +193,8 @@ static size_t build(const TestComponent *components, uint32_t count, const TestP
     return data_at + data_size;
 }
 
-static const TestComponent server = {"server", "server.elf", 200, 0x2000, 0, 1};
-static const TestComponent client = {"client", "client.elf", 100, 0x4000, 1, 1};
+static const TestComponent server = {"server", "server.elf", 200, 0x2000, 0, 1, 0};
+static const TestComponent client = {"client", "client.elf", 100, 0x4000, 1, 1, 0};
 static const TestPatch name_patch = {0x00402000, 0, 4};
 static const TestPatch other_patch = {0x00402040, 4, 2};
 
@@ -268,6 +270,11 @@ static void test_start_list_refuses_structure(void)
     size = build(components, 2, patches, 2, 6);
     put_u32(4, 3);
     host_expect_u32("the version before physical addresses", start_list_read(bytes, size, &list),
+                    StartListBadVersion);
+
+    size = build(components, 2, patches, 2, 6);
+    put_u32(4, 4);
+    host_expect_u32("the version before the BIOS", start_list_read(bytes, size, &list),
                     StartListBadVersion);
 
     size = build(components, 0, patches, 0, 0);
@@ -810,9 +817,74 @@ static void test_start_list_callers(void)
     build_channel_count = 0;
 }
 
+static bool port_open(const uint8_t map[START_LIST_IO_MAP_BYTES], uint32_t port)
+{
+    return (map[port / 8U] & (1U << (port % 8U))) == 0;
+}
+
+/*
+ * The BIOS's grants (ADR-401): one component of a list at most, and the
+ * unowned ports only with the megabyte; its map every port below 0x400 but
+ * the kernel's and another component's, the other component's its own alone.
+ */
+static void test_start_list_reads_bios(void)
+{
+    static const TestIoport sound[1] = {{1, 0, 0x220, 16}};
+    TestComponent components[2] = {server, client};
+    TestPatch patches[2] = {name_patch, other_patch};
+    StartList list;
+    StartListComponent entry;
+    uint8_t map[START_LIST_IO_MAP_BYTES];
+    size_t size;
+
+    components[0].flags = START_LIST_BIOS | START_LIST_UNOWNED_PORTS;
+    build_ioports = sound;
+    build_ioport_count = 1;
+    size = build(components, 2, patches, 2, 6);
+    host_expect_u32("the BIOS given", start_list_read(bytes, size, &list), StartListOk);
+    start_list_component(&list, 0, &entry);
+    host_expect_u32("its flags", entry.flags, START_LIST_BIOS | START_LIST_UNOWNED_PORTS);
+
+    host_expect("the unowned ports, some open", start_list_port_map(&list, 0, map));
+    host_expect("the video card's open", port_open(map, 0x3C0) && port_open(map, 0x3DA) &&
+                                             port_open(map, 0x1CE) && port_open(map, 0x1CF));
+    host_expect("port B and the POST port open", port_open(map, 0x61) && port_open(map, 0x80));
+    host_expect("another component's closed",
+                !port_open(map, 0x220) && !port_open(map, 0x22F) && port_open(map, 0x230));
+    host_expect("the kernel's closed",
+                !port_open(map, 0x00) && !port_open(map, 0x21) && !port_open(map, 0x43) &&
+                    !port_open(map, 0x60) && !port_open(map, 0x64) && !port_open(map, 0x71) &&
+                    !port_open(map, 0x81) && !port_open(map, 0x8F) && !port_open(map, 0x92) &&
+                    !port_open(map, 0xA1) && !port_open(map, 0xC4) && !port_open(map, 0xF4) &&
+                    !port_open(map, 0x3F8) && !port_open(map, 0x3FF));
+    host_expect("the other's map its own alone",
+                start_list_port_map(&list, 1, map) && port_open(map, 0x220) &&
+                    !port_open(map, 0x21F) && !port_open(map, 0x3C0));
+
+    build_ioports = NULL;
+    build_ioport_count = 0;
+    components[0].flags = START_LIST_UNOWNED_PORTS;
+    size = build(components, 2, patches, 2, 6);
+    host_expect_u32("unowned ports without the BIOS", start_list_read(bytes, size, &list),
+                    StartListBadComponent);
+    components[0].flags = 0x4;
+    size = build(components, 2, patches, 2, 6);
+    host_expect_u32("a grant unknown", start_list_read(bytes, size, &list), StartListBadComponent);
+    components[0].flags = START_LIST_BIOS;
+    components[1].flags = START_LIST_BIOS;
+    size = build(components, 2, patches, 2, 6);
+    host_expect_u32("the BIOS given twice", start_list_read(bytes, size, &list),
+                    StartListBadComponent);
+    components[1].flags = 0;
+    size = build(components, 2, patches, 2, 6);
+    host_expect_u32("the BIOS alone", start_list_read(bytes, size, &list), StartListOk);
+    host_expect("no ports with it", !start_list_port_map(&list, 0, map) && !port_open(map, 0x3C0));
+}
+
 void test_start_list(void)
 {
     test_start_list_opens_a_list();
+    test_start_list_reads_bios();
     test_start_list_reads_ioports();
     test_start_list_reads_irqs();
     test_start_list_reads_paddrs();

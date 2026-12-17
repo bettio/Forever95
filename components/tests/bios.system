@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ The BIOS from a component (ADR-401): biosprobe is given the BIOS's megabyte
+ and every port neither the kernel nor another component owns; nobios,
+ given neither, asks for the megabyte and is ended.
+-->
+<system>
+    <protection_domain name="biosprobe" priority="30">
+        <program_image path="biosprobe.elf" />
+        <vm86 bios="true" ports="unowned" />
+    </protection_domain>
+    <protection_domain name="nobios" priority="20">
+        <program_image path="nobios.elf" />
+    </protection_domain>
+</system>

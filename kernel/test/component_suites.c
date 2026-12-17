@@ -19,6 +19,10 @@
 #include "scheduler.h"
 #include "thread.h"
 
+#ifdef CONFIG_VM86
+#include "low.h"
+#endif
+
 #define COMPONENT_HELLO_SUITE "component.hello"
 #define COMPONENT_WIN32_CALL_SUITE "component.win32_call"
 #define COMPONENT_ORDER_SUITE "component.order"
@@ -29,6 +33,7 @@
 #define COMPONENT_STUCK_SUITE "component.stuck"
 #define COMPONENT_IOPORT_SUITE "component.ioport"
 #define COMPONENT_IRQ_SUITE "component.irq"
+#define COMPONENT_BIOS_SUITE "component.vm86_bios"
 #define COMPONENT_DMA_REGION_SUITE "component.dma_region"
 #define COMPONENT_SOUND_S16_SUITE "component.sound_s16"
 #define COMPONENT_SOUND_U8_SUITE "component.sound_u8"
@@ -413,6 +418,29 @@ static void run_irq(const SuiteContext *context)
     qemu_test_check("component_irq_released", masked && free);
 }
 
+#ifdef CONFIG_VM86
+/*
+ * Bios (components/tests/bios.system): biosprobe, given the BIOS's megabyte,
+ * calls the video BIOS through the real interrupt table and says what it was
+ * answered; nobios, given no BIOS, is ended for asking (ADR-401). Once they
+ * have gone, the megabyte is nobody's again.
+ */
+static void run_bios(const SuiteContext *context)
+{
+    ComponentMemory before = memory_now(context->allocator);
+    ComponentBootReport report;
+    component_boot_result_t result =
+        component_boot_start(context->catalog, context->allocator, &report);
+
+    qemu_test_check("component_bios", result == ComponentBootStopped && report.ready_len == 1 &&
+                                          vm86_low_physical_held());
+
+    end_components(context, before);
+
+    qemu_test_check("component_bios_released", !vm86_low_physical_held());
+}
+#endif
+
 /* What an ISA device's DMA reaches, and the regions dma.system gives dmaprobe. */
 #define COMPONENT_ISA_DMA_LIMIT 0x01000000U
 #define COMPONENT_SMALL_REGION_SIZE 0x3000U
@@ -536,6 +564,10 @@ bool component_suites_run(const char *name, const SuiteContext *context)
         run_stuck(context);
     } else if (strcmp(name, COMPONENT_IRQ_SUITE) == 0) {
         run_irq(context);
+#ifdef CONFIG_VM86
+    } else if (strcmp(name, COMPONENT_BIOS_SUITE) == 0) {
+        run_bios(context);
+#endif
     } else if (strcmp(name, COMPONENT_DMA_REGION_SUITE) == 0) {
         run_dma_region(context);
     } else if (strcmp(name, COMPONENT_SOUND_S16_SUITE) == 0 ||

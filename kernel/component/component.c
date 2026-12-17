@@ -374,7 +374,9 @@ static bool map_regions(AddressSpace *space, Component *component, const Compone
 
 /*
  * The ports its list gives it (ADR-193), which its process reaches from
- * ring 3 while it runs; a component given none keeps every port refused.
+ * ring 3 while it runs, and in virtual-8086 mode too; a component given none
+ * keeps every port refused. With the BIOS's megabyte comes what its list
+ * says of it (ADR-401): the unowned ports, for the video BIOS.
  */
 _Static_assert(START_LIST_IO_MAP_BYTES == TSS_IO_MAP_BYTES, "the list's ports are the TSS's");
 
@@ -383,17 +385,13 @@ static void grant_ports(Win32Process *process, Component *component, const Compo
     bool any = false;
 
     memset(component->io_map, 0xFF, sizeof(component->io_map));
-    for (uint32_t i = 0; setup != NULL && setup->list != NULL && i < setup->list->ioports; i++) {
-        StartListIoport grant;
+    component->bios = false;
+    if (setup != NULL && setup->list != NULL) {
+        StartListComponent entry;
 
-        start_list_ioport(setup->list, i, &grant);
-        if (grant.component != setup->index) {
-            continue;
-        }
-        for (uint32_t port = grant.base; port < grant.base + grant.size; port++) {
-            component->io_map[port / 8U] &= (uint8_t) ~(1U << (port % 8U));
-        }
-        any = true;
+        start_list_component(setup->list, setup->index, &entry);
+        component->bios = (entry.flags & START_LIST_BIOS) != 0;
+        any = start_list_port_map(setup->list, setup->index, component->io_map);
     }
     process_set_io_map(process, any ? component->io_map : NULL);
 }

@@ -111,6 +111,8 @@ typedef struct Component
     const BootObjectCatalog *catalog;
     /* The ports its list gave it, a bit clear for each, as the TSS's map holds them (ADR-193). */
     uint8_t io_map[START_LIST_IO_MAP_BYTES];
+    /* Whether its list gave it the BIOS's megabyte (ADR-401). */
+    bool bios;
 } Component;
 
 typedef enum

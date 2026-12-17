@@ -47,13 +47,21 @@ set(FOREVER95_COMPONENT_MODREAD "${modread}" PARENT_SCOPE)
 foreach(component IN ITEMS ping pong late raw_notify server client kick raw_call writer reader
                           vandal queue_server queue_client doomed stuck toyfs restart_server
                           restart_client ports noports irqtest irqkick raw_ack dmaprobe dmapeer
-                          sndclient sndmisuse)
+                          sndclient sndmisuse nobios)
     forever95_build_component(
         NAME ${component}.elf
         DIRECTORY tests
         SOURCES ${component}.c test_print.c
         OUT_VARIABLE ${component})
 endforeach()
+
+# The BIOS from a component (ADR-401): its calls through the real interrupt table.
+forever95_build_component(
+    NAME biosprobe.elf
+    DIRECTORY tests
+    SOURCES biosprobe.c test_print.c "${CMAKE_CURRENT_SOURCE_DIR}/bios/real_mode.c"
+    INCLUDES "${CMAKE_CURRENT_SOURCE_DIR}/bios"
+    OUT_VARIABLE biosprobe)
 
 # The RAM disk (ADR-180), which serves the disk a boot carries.
 forever95_build_component(
@@ -328,6 +336,11 @@ forever95_build_system(
     NAME ioport
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/ioport.system"
     COMPONENTS "${ports}" "${noports}")
+# The BIOS's megabyte and the unowned ports, and the BIOS refused without them (ADR-401).
+forever95_build_system(
+    NAME bios
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/bios.system"
+    COMPONENTS "${biosprobe}" "${nobios}")
 # Interrupts for components (ADR-380): the Sound Blaster 16's, raised when asked.
 forever95_build_system(
     NAME irq

@@ -36,7 +36,7 @@ import component_image  # noqa: E402
 import elf32  # noqa: E402
 
 MAGIC = b"F95S"
-VERSION = 4
+VERSION = 5
 NAME_SIZE = 64
 COMPONENTS_MAX = 16
 PRIORITY_MAX = 254
@@ -58,6 +58,12 @@ IOPORTS_MAX = 16
 ALLOWED_PORTS = ((0x1F0, 8), (0x3F6, 1), (0x170, 8), (0x376, 1), (0x220, 16), (0xC4, 3),
                  (0xD4, 5), (0x8B, 1))
 IRQS_MAX = 16
+# A component's grants beyond Microkit's (ADR-401): the BIOS's megabyte, where
+# the machine's real-mode code runs in virtual-8086 mode, and with it every
+# port below 0x400 that neither the kernel nor another component of the list
+# owns, for the video BIOS. One component of a list at most.
+FLAG_BIOS = 0x1
+FLAG_UNOWNED_PORTS = 0x2
 # The 8259 lines a component may be given (ADR-380): the Sound Blaster 16's.
 ALLOWED_IRQS = (5,)
 # Microkit's x86 vectors, which the 8259 fixes here: accepted, and not used.
@@ -68,7 +74,7 @@ PADDRS_MAX = 32
 PHYSICAL_MAX = 0x100000
 
 HEADER = struct.Struct("<4sIIIIIIIIII")
-COMPONENT = struct.Struct(f"<{NAME_SIZE}s{NAME_SIZE}sIIII")
+COMPONENT = struct.Struct(f"<{NAME_SIZE}s{NAME_SIZE}sIIIII")
 CHANNEL = struct.Struct("<BBBBB3x")
 REGION = struct.Struct("<I")
 MAP = struct.Struct("<BBHI")
@@ -94,6 +100,7 @@ ALLOWED_ATTRIBUTES = {
     "ioport": {"id", "addr", "size", "setvar_id", "setvar_addr"},
     "irq": {"id", "pin", "vector", "ioapic", "trigger", "polarity", "setvar_id"},
     "setvar": {"symbol", "region_paddr"},
+    "vm86": {"bios", "ports"},
 }
 
 
@@ -149,6 +156,7 @@ class Component:
         self.irq_ids = 0
         self.paddrs = []
         self.addresses = []
+        self.flags = 0
 
 
 class Region:
@@ -345,6 +353,18 @@ def read_channel(element, components):
     return (first, second)
 
 
+def read_vm86(element, component):
+    check_attributes(element)
+    if element.get("bios") != "true":
+        raise DescriptionError(f"{component.name}'s vm86 has no bios=\"true\"")
+    component.flags |= FLAG_BIOS
+    ports = element.get("ports")
+    if ports is not None:
+        if ports != "unowned":
+            raise DescriptionError(f"{component.name}'s vm86 ports are {ports!r}, not unowned")
+        component.flags |= FLAG_UNOWNED_PORTS
+
+
 def read_component(index, element, regions):
     check_attributes(element)
     name = element.get("name")
@@ -365,7 +385,11 @@ def read_component(index, element, regions):
     ioports = []
     irqs = []
     setvars = []
+    vm86 = []
     for child in element:
+        if child.tag == "vm86":
+            vm86.append(child)
+            continue
         if child.tag == "map":
             maps.append(child)
             continue
@@ -398,6 +422,10 @@ def read_component(index, element, regions):
         read_irq(element_irq, component)
     for element_setvar in setvars:
         read_setvar(element_setvar, component, regions)
+    if len(vm86) > 1:
+        raise DescriptionError(f"{name} has {len(vm86)} vm86 elements")
+    for element_vm86 in vm86:
+        read_vm86(element_vm86, component)
     ordered = sorted(component.maps, key=lambda mapping: mapping.vaddr)
     for before, after in zip(ordered, ordered[1:]):
         if before.vaddr + before.region.size > after.vaddr:
@@ -460,6 +488,10 @@ def read_system(text):
             if other_line == line:
                 raise DescriptionError(f"{other.name} and {component.name} are both given "
                                        f"interrupt {line}")
+
+    holders = [component.name for component in components if component.flags & FLAG_BIOS]
+    if len(holders) > 1:
+        raise DescriptionError(f"{holders[0]} and {holders[1]} are both given the BIOS")
 
     if not components:
         raise DescriptionError("no protection domains")
@@ -589,7 +621,8 @@ def encode(components, channels, regions):
             data += bytes_
         entries.append(COMPONENT.pack(component.name.encode("ascii"),
                                       component.image.encode("ascii"), component.priority,
-                                      component.stack_size, first, len(component.patches)))
+                                      component.stack_size, first, len(component.patches),
+                                      component.flags))
     order = {component.name: position for position, component in enumerate(components)}
     links = []
     for first, second in channels:

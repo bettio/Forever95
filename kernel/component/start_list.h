@@ -32,7 +32,7 @@ extern "C" {
  */
 
 #define START_LIST_MODULE_NAME "START.LST"
-#define START_LIST_VERSION 4U
+#define START_LIST_VERSION 5U
 #define START_LIST_COMPONENTS_MAX 16U
 #define START_LIST_PRIORITY_MAX 254U
 #define START_LIST_STACK_MIN 0x1000U
@@ -56,6 +56,15 @@ extern "C" {
 #define START_LIST_IOPORTS_MAX 16U
 #define START_LIST_IO_PORTS 0x400U
 #define START_LIST_IO_MAP_BYTES (START_LIST_IO_PORTS / 8U)
+
+/*
+ * A component's grants beyond Microkit's (ADR-401), one component of a list
+ * at most: the BIOS's megabyte, where the machine's own real-mode code runs
+ * in virtual-8086 mode, and with it every port below 0x400 that neither the
+ * kernel nor another component of the list owns, which a video BIOS may use.
+ */
+#define START_LIST_BIOS 0x1U
+#define START_LIST_UNOWNED_PORTS 0x2U
 
 /*
  * The interrupts a component may be given (ADR-380): lines of the 8259s, each
@@ -108,6 +117,7 @@ typedef struct
     uint32_t stack_size;
     uint32_t first_patch;
     uint32_t patches;
+    uint32_t flags;
 } StartListComponent;
 
 /* A channel's two ends, each a component's place in the list and its id for the channel. */
@@ -232,6 +242,22 @@ void start_list_ioport(const StartList *list, uint32_t index, StartListIoport *o
  *        channels' (ADR-193) or the Sound Blaster 16's (ADR-380)
  */
 bool start_list_ports_allowed(uint32_t base, uint32_t size);
+
+/**
+ * @brief The ports a component reaches: a TSS map, a bit clear for each
+ *
+ * Its own grants; with START_LIST_UNOWNED_PORTS, every port below 0x400 but
+ * the kernel's and those the list gives another component (ADR-401).
+ *
+ * @return Whether any port is open
+ */
+bool start_list_port_map(const StartList *list, uint32_t index,
+                         uint8_t map[START_LIST_IO_MAP_BYTES]);
+
+/**
+ * @brief Whether the kernel keeps a port for itself, which no component reaches
+ */
+bool start_list_port_kernels(uint32_t port);
 
 /**
  * @brief The index-th interrupt given, as start_list_read checked it

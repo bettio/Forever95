@@ -13,6 +13,7 @@
 
 #include "runtime.h"
 
+#include "forever95/bios_run.h"
 #include "forever95/component_abi.h"
 #include "forever95/fs_server.h"
 #include "forever95/module.h"
@@ -130,6 +131,26 @@ uint32_t forever95_offer_sound(SoundServerHeader *region, void *data, uint32_t c
     if (id == 1) {
         microkit_notifications |= (uint64_t) 1 << channel;
     }
+
+    return id;
+}
+
+uint32_t forever95_bios_megabyte(void)
+{
+    uint32_t id = COMPONENT_CALL_BIOS_MEGABYTE;
+
+    __asm__ __volatile__("int $0x30" : "+a"(id) : : "memory");
+
+    return id;
+}
+
+uint32_t forever95_bios_run(BiosRun *run, uint32_t milliseconds)
+{
+    uint32_t id = COMPONENT_CALL_BIOS_RUN;
+    uint32_t block = (uint32_t) run;
+    uint32_t timeout = milliseconds;
+
+    __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(block), "+d"(timeout) : : "memory");
 
     return id;
 }

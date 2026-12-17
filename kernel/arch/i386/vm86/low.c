@@ -50,6 +50,55 @@ static void flush(const VmSpace *space)
  * the kernel touches that megabyte after boot, so the copy of the kernel's
  * other entries cannot go stale (option (a) of the master plan's §11).
  */
+/* Whether a space holds the machine's own first megabyte (ADR-401). */
+static bool physical_held;
+
+/* A first table of the space's own, its low entries filled by first_page, the kernel's above. */
+static bool give_table(VmSpace *space, Vm86Low *low, uint32_t first_page)
+{
+    PhysRange table;
+
+    if (phys_allocate_aligned_range(space->allocator, VM_PAGE_SIZE, VM_PAGE_SIZE, &table) !=
+        PhysOk) {
+        return false;
+    }
+
+    uint32_t *entries = phys_to_virt(table.base);
+
+    memcpy(entries, kernel_first_table(), VM_PAGE_SIZE);
+    for (uint32_t page = 0; page < LOW_PAGES; page++) {
+        entries[page] = (first_page + page * VM_PAGE_SIZE) | USER_ENTRY;
+    }
+    directory_of(space)[0] = table.base | USER_ENTRY;
+    low->table = table;
+    flush(space);
+
+    return true;
+}
+
+vm86_physical_t vm86_low_give_physical(VmSpace *space, Vm86Low *low)
+{
+    if (low->table.size != 0) {
+        return low->physical ? Vm86PhysicalGiven : Vm86PhysicalOwnCopy;
+    }
+    if (physical_held) {
+        return Vm86PhysicalBusy;
+    }
+    if (!give_table(space, low, 0)) {
+        return Vm86PhysicalNoMemory;
+    }
+    low->memory = (PhysRange) {.base = 0, .size = VM86_LOW_SIZE};
+    low->physical = true;
+    physical_held = true;
+
+    return Vm86PhysicalGiven;
+}
+
+bool vm86_low_physical_held(void)
+{
+    return physical_held;
+}
+
 uint32_t vm86_low_give(VmSpace *space, Vm86Low *low)
 {
     PhysRange table;
@@ -100,6 +149,10 @@ void vm86_low_release(VmSpace *space, Vm86Low *low)
     directory_of(space)[0] = directory_of(paging_kernel_space())[0];
     flush(space);
     phys_release_range(space->allocator, low->table);
-    phys_release_range(space->allocator, low->memory);
+    if (low->physical) {
+        physical_held = false;
+    } else {
+        phys_release_range(space->allocator, low->memory);
+    }
     memset(low, 0, sizeof(*low));
 }

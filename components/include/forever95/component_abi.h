@@ -85,6 +85,32 @@
  */
 #define COMPONENT_CALL_OFFER_SOUND 0xE007U
 
+/*
+ * The BIOS's megabyte (ADR-401), for a component its start list gives it to
+ * (<vm86 bios="true"/>): its linear 0 to 1 MiB becomes the machine's own first
+ * megabyte, the real interrupt table, the BIOS's data, video memory and the
+ * ROMs, which one component holds at a time. Out: EAX COMPONENT_BIOS_GIVEN, or
+ * COMPONENT_BIOS_BUSY while another holds it. A component without the grant
+ * is ended.
+ */
+#define COMPONENT_CALL_BIOS_MEGABYTE 0xE008U
+
+/*
+ * Run real-mode code there in virtual-8086 mode (ADR-401), as DOSHOST's
+ * timed run (ADR-303): ECX where a bios.h BiosRun of the component's starts,
+ * which holds the registers and gets them back with what ended the run; EDX
+ * how many milliseconds it may take, at most COMPONENT_BIOS_TIMEOUT_MAX.
+ * Ports the component's map holds run as they are, other ports, INT n and
+ * HLT end the run. Out: EAX the event, BIOS_EVENT_NOT_RUN with no megabyte.
+ * A component without the grant is ended.
+ */
+#define COMPONENT_CALL_BIOS_RUN 0xE009U
+
+#define COMPONENT_BIOS_GIVEN 0U
+#define COMPONENT_BIOS_BUSY 1U
+#define COMPONENT_BIOS_NO_MEMORY 2U
+#define COMPONENT_BIOS_TIMEOUT_MAX 10000U
+
 #define COMPONENT_EVENT_NOTIFIED 1U
 #define COMPONENT_EVENT_PROTECTED 2U
 
