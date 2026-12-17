@@ -52,6 +52,7 @@ const char *vm_host_name(pe_file_kind_t kind)
     case PeFileDos:
     case PeFileCom:
     case PeFileBatch:
+    case PeFilePif:
         return VM_HOST_DOS_NAME;
 #ifdef CONFIG_GUI
     case PeFileNe:
@@ -73,6 +74,8 @@ static uint32_t abi_kind(pe_file_kind_t kind)
         return VM_HOST_PROGRAM_NE;
     case PeFileBatch:
         return VM_HOST_PROGRAM_BATCH;
+    case PeFilePif:
+        return VM_HOST_PROGRAM_PIF;
     default:
         return 0;
     }

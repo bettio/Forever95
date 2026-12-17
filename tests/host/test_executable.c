@@ -96,4 +96,8 @@ void test_executable(void)
     host_expect("a PE named .BAT is a batch file",
                 pe_classify(file, FILE_SIZE, "A.BAT") == PeFileBatch);
     host_expect("named BAT, no dot", pe_classify(text, sizeof(text) - 1U, "ABAT") == PeFileOther);
+    host_expect("text named .PIF", pe_classify(text, sizeof(text) - 1U, "C:\\A.PIF") == PeFilePif);
+    host_expect("named .pif", pe_classify(text, sizeof(text) - 1U, "a.pif") == PeFilePif);
+    host_expect("a PE named .PIF is a PIF", pe_classify(file, FILE_SIZE, "A.PIF") == PeFilePif);
+    host_expect("named PIF, no dot", pe_classify(text, sizeof(text) - 1U, "APIF") == PeFileOther);
 }

@@ -7,12 +7,15 @@
  * different compiler for a different target and keeps the Windows spelling of
  * the API it calls.
  *
- * A batch file started from Windows, as D2's B02 was (ADR-328): with no
- * console of its own this program starts C:\BAT\ARGS.BAT, which runs
- * through the disk's interpreter, SHOWTAIL standing for COMMAND.COM. Its
- * window is titled by the batch file's name, and having written it stays as
- * "Finished - ARGS" until it is closed, and DOSHOST with it. It reports in
- * its exit status (ADR-029).
+ * A DOS start from Windows and the window it leaves (ADR-328): with no
+ * console of its own this program starts the command its standard input's
+ * first line gives, waits for a window titled as the second line says, the
+ * state's words included, and closes it, the start's process ending with
+ * it. gui.dos_bat_window starts C:\BAT\ARGS.BAT, which runs through the
+ * disk's interpreter, SHOWTAIL standing for COMMAND.COM, and stays
+ * "Finished - ARGS" as D2's B02 stayed; gui.dos_pif_window_start starts a PIF
+ * naming the interpreter with a batch file, its window the PIF's title as
+ * D2's V17 had it. It reports in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -61,6 +64,11 @@ __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
                                                                   unsigned long dwMilliseconds);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
+__declspec(dllimport) void *__stdcall GetStdHandle(unsigned long nStdHandle);
+__declspec(dllimport) int __stdcall ReadFile(void *hFile, void *lpBuffer,
+                                             unsigned long nNumberOfBytesToRead,
+                                             unsigned long *lpNumberOfBytesRead,
+                                             void *lpOverlapped);
 __declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName,
                                                   const char *lpWindowName);
 __declspec(dllimport) int __stdcall IsWindow(void *hWnd);
@@ -68,6 +76,7 @@ __declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
 __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg,
                                                  unsigned int wParam, long lParam);
 
+#define STD_INPUT_HANDLE ((unsigned long) -10)
 #define WM_SYSCOMMAND 0x0112U
 #define SC_CLOSE 0xF060U
 #define WAIT_OBJECT_0 0UL
@@ -103,14 +112,47 @@ static int gone(void *window)
     return 0;
 }
 
+/* The standard input's two lines: the command into @p line, the title after it into @p title. */
+static int take_lines(char *line, unsigned long size, char **title_out)
+{
+    unsigned long got = 0;
+    unsigned long at = 0;
+
+    if (!ReadFile(GetStdHandle(STD_INPUT_HANDLE), line, size - 1, &got, 0)) {
+        return 0;
+    }
+    line[got] = '\0';
+    while (at < got && line[at] != '\r' && line[at] != '\n') {
+        at++;
+    }
+    if (at == got) {
+        return 0;
+    }
+    line[at++] = '\0';
+    while (at < got && (line[at] == '\r' || line[at] == '\n')) {
+        at++;
+    }
+    *title_out = &line[at];
+    while (at < got && line[at] != '\r' && line[at] != '\n') {
+        at++;
+    }
+    line[at] = '\0';
+
+    return **title_out != '\0';
+}
+
 void mainCRTStartup(void)
 {
-    static char line[] = "C:\\BAT\\ARGS.BAT one";
+    static char line[512];
+    char *title = 0;
     STARTUPINFOA startup;
     PROCESS_INFORMATION process;
     unsigned long checks = 0;
     void *window;
 
+    if (!take_lines(line, sizeof(line), &title)) {
+        ExitProcess(APP_CHECKS_STATUS(0));
+    }
     FreeConsole();
     app_fill(&startup, 0, sizeof(startup));
     startup.cb = sizeof(startup);
@@ -118,7 +160,7 @@ void mainCRTStartup(void)
         ExitProcess(APP_CHECKS_STATUS(0));
     }
     checks |= APP_DOS_BAT_STARTED;
-    window = titled("Finished - ARGS");
+    window = titled(title);
     if (window != 0) {
         checks |= APP_DOS_BAT_TITLED;
         if (PostMessageA(window, WM_SYSCOMMAND, SC_CLOSE, 0) && gone(window) &&

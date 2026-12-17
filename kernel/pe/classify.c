@@ -58,6 +58,9 @@ pe_file_kind_t pe_classify(const uint8_t *file, uint32_t size, const char *name)
     if (named(name, "BAT")) {
         return PeFileBatch;
     }
+    if (named(name, "PIF")) {
+        return PeFilePif;
+    }
     if (size >= 2 && read16(file) == DOS_SIGNATURE_REVERSED) {
         return PeFileDos;
     }

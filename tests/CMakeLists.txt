@@ -24408,13 +24408,38 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
         # segments of its PSP, its parent and its blocks included, and the
         # first FCB Windows 95 filled from AP1's tail.
         forever95_build_dos_fixture(NAME D2REPORT SOURCES d2report.c OUT_VARIABLE dos_d2report_program)
+        # D2's W9's PIFs, as D2's stage wrote them, but for the titles
+        # Windows 95 wrote back after a run (V04's blank one).
+        forever95_build_pif(NAME d2/V02 OUT_VARIABLE dos_pif_v02
+            ARGS --title "D2 Variant Two" --program "C:\\D2\\BIN\\D2APP.EXE"
+                 --directory "C:\\D2\\DATA" --params V02)
+        forever95_build_pif(NAME d2/V03 OUT_VARIABLE dos_pif_v03
+            ARGS --title "D2 Params" --program "C:\\D2\\BIN\\D2APP.EXE" --params BASIC
+                 --params-386 "/X:3 P386")
+        forever95_build_pif(NAME d2/V04 OUT_VARIABLE dos_pif_v04
+            ARGS --program "C:\\D2\\BIN\\D2APP.EXE" --params V04)
+        forever95_build_pif(NAME d2/V21 OUT_VARIABLE dos_pif_v21
+            ARGS --title "D2 Relative" --program D2APP.EXE --directory "C:\\D2\\BIN"
+                 --params V21)
+        forever95_build_pif(NAME d2/BATCH OUT_VARIABLE dos_pif_batch
+            ARGS --title "D2 Batch" --program "C:\\D2\\BAT\\ARGS.BAT" --params P1)
+        forever95_build_pif(NAME d2/NONE OUT_VARIABLE dos_pif_none
+            ARGS --title "D2 None" --program "C:\\D2\\BIN\\NONE.EXE")
+        forever95_build_pif(NAME d2/PATHED OUT_VARIABLE dos_pif_pathed
+            ARGS --title "D2 Pathed" --program PATHAPP.EXE --params "/X:5 PP")
+        forever95_build_pif(NAME d2/V17 OUT_VARIABLE dos_pif_v17
+            ARGS --title "D2 Batch Title" --program "C:\\WINDOWS\\COMMAND.COM"
+                 --params "/C C:\\D2\\BAT\\ARGS.BAT V17")
         file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_d2app.txt"
-            CONTENT "dir D2\ndir D2\\BIN\nfile D2\\BIN\\D2APP.EXE ${dos_d2report_program}\ndir D2\\OUT\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+            CONTENT "dir D2\ndir D2\\BIN\nfile D2\\BIN\\D2APP.EXE ${dos_d2report_program}\ndir D2\\OUT\ndir D2\\DATA\ndir D2\\BAT\nfile D2\\BAT\\ARGS.BAT ${dos_batch_data}/ARGS.BAT\ndir D2\\PIF\nfile D2\\PIF\\V02.PIF ${dos_pif_v02}\nfile D2\\PIF\\V03.PIF ${dos_pif_v03}\nfile D2\\PIF\\V04.PIF ${dos_pif_v04}\nfile D2\\PIF\\V21.PIF ${dos_pif_v21}\nfile D2\\PIF\\BATCH.PIF ${dos_pif_batch}\nfile D2\\PIF\\NONE.PIF ${dos_pif_none}\nfile D2\\PIF\\V17.PIF ${dos_pif_v17}\nfile D2\\PIF\\PATHED.PIF ${dos_pif_pathed}\ndir WINDOWS\nfile WINDOWS\\COMMAND.COM ${dos_showtail_program}\ndir WINDOWS\\COMMAND\nfile WINDOWS\\COMMAND\\PATHAPP.EXE ${dos_d2report_program}\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
             @ONLY)
         forever95_build_disk(
             NAME dos_d2app
             MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_d2app.txt"
-            FILES "${dos_d2report_program}" "${FOREVER95_DOSHOST_PROGRAM}"
+            FILES "${dos_d2report_program}" "${dos_batch_data}/ARGS.BAT" "${dos_pif_v02}"
+                  "${dos_pif_v03}" "${dos_pif_v04}" "${dos_pif_v21}" "${dos_pif_batch}"
+                  "${dos_pif_none}" "${dos_pif_v17}" "${dos_pif_pathed}" "${dos_showtail_program}"
+                  "${FOREVER95_DOSHOST_PROGRAM}"
             OUT_VARIABLE FOREVER95_DISK_DOS_D2APP)
         forever95_add_qemu_test(
             NAME k32.dos_own_start
@@ -24428,6 +24453,36 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             EXPECT
                 "CHECK: volume_offered PASS"
                 "LOADED: C:\\D2\\BIN\\D2APP.EXE"
+                "CHECK: dos_command_steps PASS"
+                "CHECK: space_destroyed PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+        # ADR-328, D2's W9: a PIF Windows starts runs the program it names
+        # with the file's settings, held to D2APP's lines for D2's V02 (the
+        # file's directory), V03 (its 386 section's parameters), V04 (titled
+        # by the file's name), V21 (a program named bare, found in the
+        # file's directory) and V02 given a tail of its own; then a PIF that
+        # names a batch file (through COMSPEC, SHOWTAIL here), one that
+        # names no file there is, and one whose bare name is found on the
+        # PATH, which ends with the code its parameters give (PROVISIONAL
+        # all three).
+        forever95_add_qemu_test(
+            NAME k32.dos_pif_start
+            SUITE k32.dos_command
+            APP "${FOREVER95_APP_DOS_COMMAND_FIXTURE}"
+            INPUT "${CMAKE_CURRENT_SOURCE_DIR}/dos/lists/PIFSTART.LST"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_D2APP}"
+            LABELS "component;win32;process"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/PIFSTART.txt"
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "LOADED: C:\\D2\\PIF\\V02.PIF"
                 "CHECK: dos_command_steps PASS"
                 "CHECK: space_destroyed PASS"
                 "CHECK: volumes_released PASS"
@@ -25590,8 +25645,35 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             forever95_add_qemu_test(
                 NAME gui.dos_bat_window
                 APP "${dos_bat_window_fixture}"
+                INPUT "${CMAKE_CURRENT_SOURCE_DIR}/dos/lists/BATWINDOW.TXT"
                 SYSTEM c_drive
                 LIBRARIES "${FOREVER95_DISK_DOS_BATCH}"
+                CONSOLE_VIEW
+                LABELS "component;win32;gui;process"
+                TIMEOUT 120
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "CHECK: dos_bat_started PASS"
+                    "CHECK: dos_bat_titled PASS"
+                    "CHECK: dos_bat_closed PASS"
+                    "CHECK: view_ended PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+            # ADR-328, D2's V17: a PIF started from Windows titles its window
+            # with the PIF's title, and its program, here SHOWTAIL as the
+            # interpreter the PIF names with /C, leaves it "Finished".
+            forever95_add_qemu_test(
+                NAME gui.dos_pif_window_start
+                SUITE gui.dos_bat_window
+                APP "${dos_bat_window_fixture}"
+                INPUT "${CMAKE_CURRENT_SOURCE_DIR}/dos/lists/PIFWINDOW.TXT"
+                SYSTEM c_drive
+                LIBRARIES "${FOREVER95_DISK_DOS_D2APP}"
                 CONSOLE_VIEW
                 LABELS "component;win32;gui;process"
                 TIMEOUT 120

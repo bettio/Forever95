@@ -535,6 +535,7 @@ extern "C" {
 #define VM_HOST_PROGRAM_COM 2U
 #define VM_HOST_PROGRAM_NE 3U
 #define VM_HOST_PROGRAM_BATCH 4U
+#define VM_HOST_PROGRAM_PIF 5U
 
 /*
  * How the calling process got its console (ADR-272), in EAX: none, its

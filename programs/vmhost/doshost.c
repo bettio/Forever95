@@ -79,6 +79,9 @@
 #define PROGRAM_MZ 1UL
 #define PROGRAM_COM 2UL
 #define PROGRAM_BATCH 4UL
+#define PROGRAM_PIF 5UL
+/* Room for the PATH a PIF's program is looked for on; a longer one is not walked. */
+#define PATH_LIST_SIZE 1024U
 
 /* Its own ends, past every code a DOS program can end with (PROVISIONAL). */
 #define EXIT_NO_PROGRAM 0x100U
@@ -904,22 +907,17 @@ static char interpreter[PATH_SIZE];
 static char batch_short[PATH_SIZE];
 
 /*
- * A batch file Windows starts runs as Windows 95 ran one: COMSPEC's
- * interpreter is the program, its file read whole as the kernel gives a
- * program's, and the batch file goes to it with /C (D2's B01, B02).
- * False where COMSPEC names no file there is.
+ * A program's file read whole, as the kernel gives a program's: an MZ by its
+ * first bytes, a .COM image otherwise, whatever its name.
  */
-static BOOL take_interpreter(ForeignProgram *program)
+static BOOL read_program(const char *file_path, ForeignProgram *program)
 {
     HANDLE file;
     DWORD size;
     DWORD got = 0;
     const uint8_t *bytes = 0;
 
-    if (GetEnvironmentVariableA("COMSPEC", interpreter, sizeof(interpreter)) == 0) {
-        return FALSE;
-    }
-    file = CreateFileA(interpreter, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
+    file = CreateFileA(file_path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
     if (file == INVALID_HANDLE_VALUE) {
         return FALSE;
     }
@@ -932,7 +930,6 @@ static BOOL take_interpreter(ForeignProgram *program)
         return FALSE;
     }
     CloseHandle(file);
-    lstrcpynA(batch_short, short_path, sizeof(batch_short));
     program->kind = (bytes[0] == 'M' && bytes[1] == 'Z') || (bytes[0] == 'Z' && bytes[1] == 'M')
                         ? PROGRAM_MZ
                         : PROGRAM_COM;
@@ -940,6 +937,131 @@ static BOOL take_interpreter(ForeignProgram *program)
     program->size = size;
 
     return TRUE;
+}
+
+/*
+ * A batch file Windows starts runs as Windows 95 ran one: COMSPEC's
+ * interpreter is the program, its file read whole as the kernel gives a
+ * program's, and the batch file goes to it with /C (D2's B01, B02).
+ * False where COMSPEC names no file there is.
+ */
+static BOOL take_interpreter(ForeignProgram *program)
+{
+    if (GetEnvironmentVariableA("COMSPEC", interpreter, sizeof(interpreter)) == 0 ||
+        !read_program(interpreter, program)) {
+        return FALSE;
+    }
+    lstrcpynA(batch_short, short_path, sizeof(batch_short));
+
+    return TRUE;
+}
+
+/* Whether @p file_path names a file, a directory not counting. */
+static BOOL file_there(const char *file_path)
+{
+    DWORD attributes = GetFileAttributesA(file_path);
+
+    return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
+}
+
+/*
+ * The program a PIF names, as a full path into @p found_out: as it is named
+ * when that names a file, from the current directory, which is the PIF's
+ * own by then (D2's V21: "D2APP.EXE" ran from the directory the file gave),
+ * else from the PATH's directories in turn (PROVISIONAL: only V21 measured).
+ */
+static BOOL find_named(const char *named, char *found_out, DWORD size)
+{
+    static char list[PATH_LIST_SIZE];
+    char tried[PATH_SIZE];
+    DWORD named_length = 0;
+    char *part;
+
+    if (named[0] == '\0') {
+        return FALSE;
+    }
+    if (file_there(named)) {
+        return GetFullPathNameA(named, size, found_out, &part) != 0;
+    }
+    for (; named[named_length] != '\0'; named_length++) {
+        if (named[named_length] == '\\' || named[named_length] == ':') {
+            return FALSE;
+        }
+    }
+    if (GetEnvironmentVariableA("PATH", list, sizeof(list)) >= sizeof(list)) {
+        return FALSE;
+    }
+    for (const char *at = list; *at != '\0';) {
+        DWORD length = 0;
+
+        while (at[length] != '\0' && at[length] != ';') {
+            length++;
+        }
+        if (length != 0 && length + 1 + named_length < sizeof(tried)) {
+            for (DWORD i = 0; i < length; i++) {
+                tried[i] = at[i];
+            }
+            tried[length] = '\\';
+            lstrcpyA(tried + length + 1, named);
+            if (file_there(tried)) {
+                return GetFullPathNameA(tried, size, found_out, &part) != 0;
+            }
+        }
+        at += length;
+        if (*at == ';') {
+            at++;
+        }
+    }
+
+    return FALSE;
+}
+
+/* Whether @p file_path ends in .BAT, in any case. */
+static BOOL batch_named(const char *file_path)
+{
+    DWORD length = 0;
+
+    while (file_path[length] != '\0') {
+        length++;
+    }
+
+    return length >= 4 && file_path[length - 4] == '.' && (file_path[length - 3] | 0x20) == 'b' &&
+           (file_path[length - 2] | 0x20) == 'a' && (file_path[length - 1] | 0x20) == 't';
+}
+
+/*
+ * A program information file Windows starts: the program it names runs with
+ * the file's settings, all of them, the directory first (D2's W9: V02 ran in
+ * the file's directory, V03 with its 386 section's parameters, V04 titled by
+ * the file's own name, V21 found in the directory the file gave). A start's
+ * own tail replaces the file's parameters, as take_settings has it. A batch
+ * file the PIF names goes through COMSPEC as one Windows starts (PROVISIONAL:
+ * D2's ran COMMAND.COM /C itself, V17). False where the file is no PIF or
+ * names no file there is (PROVISIONAL: not measured).
+ */
+static BOOL take_pif(ForeignProgram *program)
+{
+    PifFile pif;
+
+    if (!pif_read((const uint8_t *) program->address, program->size, &pif)) {
+        return FALSE;
+    }
+    settings_from_pif(&pif, &settings);
+    if (settings.directory[0] != '\0') {
+        SetCurrentDirectoryA(settings.directory);
+    }
+    if (!find_named(pif.program, path, sizeof(path))) {
+        return FALSE;
+    }
+    if (GetShortPathNameA(path, short_path, sizeof(short_path)) == 0) {
+        lstrcpynA(short_path, path, sizeof(short_path));
+    }
+    if (batch_named(path)) {
+        program->kind = PROGRAM_BATCH;
+        return TRUE;
+    }
+
+    return read_program(path, program);
 }
 
 /*
@@ -973,7 +1095,7 @@ static BOOL foreign_program(ForeignProgram *program)
     __asm__ __volatile__("int $0x30" : "+a"(answer), "+c"(block) : : "edx", "memory", "cc");
 
     return answer == 1 && (program->kind == PROGRAM_MZ || program->kind == PROGRAM_COM ||
-                           program->kind == PROGRAM_BATCH);
+                           program->kind == PROGRAM_BATCH || program->kind == PROGRAM_PIF);
 }
 
 static DWORD console_origin(void)
@@ -1114,11 +1236,10 @@ static void program_path(void)
  * blank DOS's tails begin with (D2APP as MEM.EXE read " /c /p"). A tail of
  * blanks alone counts as none (PROVISIONAL: D2's starts gave none at all).
  */
-static void take_settings(void)
+static void use_settings(void)
 {
     DWORD at = 0;
 
-    settings_read(path, &settings);
     if (settings.title[0] != '\0') {
         lstrcpynA(window_title, settings.title, sizeof(window_title));
     }
@@ -1246,6 +1367,12 @@ void mainCRTStartup(void)
     }
     program_path();
 
+    BOOL pif = program.kind == PROGRAM_PIF;
+
+    if (pif && !take_pif(&program)) {
+        ExitProcess(EXIT_NOT_LOADED);
+    }
+
     BOOL batch = program.kind == PROGRAM_BATCH;
 
     /* With no interpreter the start ends at once, with no window (PROVISIONAL, until FreeCOM). */
@@ -1288,8 +1415,12 @@ void mainCRTStartup(void)
 
     own_window = primary;
     lstrcpyA(window_title, name);
-    if (primary) {
-        take_settings();
+    /* A PIF's settings are all its program's, whatever the start (PROVISIONAL, handles given). */
+    if (pif) {
+        use_settings();
+    } else if (primary) {
+        settings_read(path, &settings);
+        use_settings();
     }
     /*
      * A batch file's settings and title are its own (its PIF, APPS.INF's

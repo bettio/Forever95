@@ -49,4 +49,7 @@ typedef struct
  */
 void settings_read(const char *path, DosSettings *settings_out);
 
+/** @brief The settings @p pif keeps, all of them: a PIF is all of a program's settings */
+void settings_from_pif(const PifFile *pif, DosSettings *settings_out);
+
 #endif /* _VMHOST_SETTINGS_H_ */

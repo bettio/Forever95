@@ -2,6 +2,8 @@ LIBRARY KERNEL32.dll
 EXPORTS
 FreeConsole@0
 CreateProcessA@40
+GetStdHandle@4
+ReadFile@20
 WaitForSingleObject@8
 CloseHandle@4
 Sleep@4

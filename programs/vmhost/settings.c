@@ -212,6 +212,16 @@ static BOOL find_pif(const char *directory, const char *stem, PifFile *pif_out)
     return pif_on_path(stem, pif_out);
 }
 
+void settings_from_pif(const PifFile *pif, DosSettings *settings_out)
+{
+    lstrcpynA(settings_out->title, pif->title, sizeof(settings_out->title));
+    lstrcpynA(settings_out->directory, pif->directory, sizeof(settings_out->directory));
+    settings_out->has_params = pif->params[0] != '\0';
+    lstrcpynA(settings_out->params, pif->params, sizeof(settings_out->params));
+    settings_out->close_on_exit = pif->close_on_exit;
+    settings_out->warns = pif->warns;
+}
+
 void settings_read(const char *path, DosSettings *settings_out)
 {
     char directory[SETTINGS_PATH_SIZE];
@@ -258,14 +268,7 @@ void settings_read(const char *path, DosSettings *settings_out)
      * program of the name (D2, W6).
      */
     if (find_pif(directory, stem, &pif)) {
-        lstrcpynA(settings_out->title, pif.title, sizeof(settings_out->title));
-        lstrcpynA(settings_out->directory, pif.directory, sizeof(settings_out->directory));
-        settings_out->close_on_exit = pif.close_on_exit;
-        settings_out->warns = pif.warns;
-        if (pif.params[0] != '\0') {
-            settings_out->has_params = TRUE;
-            lstrcpynA(settings_out->params, pif.params, sizeof(settings_out->params));
-        }
+        settings_from_pif(&pif, settings_out);
         return;
     }
     if (!known(directory, path + name, &entry)) {

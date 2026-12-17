@@ -27,7 +27,9 @@ typedef enum
     /* No MZ, named .COM: a DOS .COM image, the DOS host's. */
     PeFileCom,
     /* Named .BAT, whatever its bytes: a batch file, which the DOS host runs through COMSPEC. */
-    PeFileBatch
+    PeFileBatch,
+    /* Named .PIF, whatever its bytes: a program information file, its program the DOS host's. */
+    PeFilePif
 } pe_file_kind_t;
 
 /**
