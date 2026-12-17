@@ -27339,8 +27339,10 @@ forever95_add_qemu_test(
 # desktop with what it showed; what the kernel draws is posted to it, a
 # rectangle at a time, each answered with the sum of its pixels (the
 # background 102030h everywhere, then FF8000h over 10,20-110,70); a frame
-# waits for the whole desktop; the framebuffers the kernel must refuse are,
-# and a range with no RAM is mapped; the desktop comes back in memory.
+# waits for the whole desktop; USER32's drawing is posted from its brackets'
+# bounds (FF8000h over 200,100-300,150); the framebuffers the kernel must
+# refuse are, and a range with no RAM is mapped; the desktop comes back in
+# memory.
 if(FOREVER95_GUI)
     forever95_add_qemu_test(
         NAME component.display_protocol
@@ -27357,6 +27359,7 @@ if(FOREVER95_GUI)
             "COMPONENT_OUT: display_probe: post 1: 0,0,640,480 sum 96E10000"
             "COMPONENT_OUT: display_probe: post 2: 10,20,110,70 sum 7E3C0000"
             "COMPONENT_OUT: display_probe: post 3: 0,0,640,480 sum DA285680"
+            "COMPONENT_OUT: display_probe: post 4: 200,100,300,150 sum 7E3C0000"
             "COMPONENT: display_probe ready"
             "GUI: desktop back in memory"
             "CHECK: display_offered PASS"

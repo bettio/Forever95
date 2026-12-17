@@ -469,7 +469,8 @@ static bool desktop_shows(const GfxSurface *desktop, uint32_t x, uint32_t y, Gfx
  * kernel draws is posted, a rectangle at a time, and a frame waits for the
  * whole desktop to be presented; when the server goes, the desktop is back in
  * the kernel's memory with what it showed (ADR-402). The server says what it
- * was posted, and the sum of the pixels there.
+ * was posted, and the sum of the pixels there. What USER32 draws inside its
+ * drawing's brackets is posted too, from the brackets' bounds.
  */
 static void run_display_protocol(const SuiteContext *context)
 {
@@ -502,6 +503,17 @@ static void run_display_protocol(const SuiteContext *context)
     display_serve_pending();
     scheduler_run();
     qemu_test_check("display_flushed", display_flush());
+
+    /* What USER32 draws is posted from its drawing's bounds, without a flush. */
+    GuiRegion area;
+    RECT bounds = {200, 100, 300, 150};
+
+    gui_region_init(&area, bounds);
+    user32_draw_begin(&area);
+    gfx_fill_rect(desktop, NULL, gfx_rect(200, 100, 300, 150), PROBE_DRAWN);
+    user32_draw_end();
+    display_serve_pending();
+    scheduler_run();
 
     end_components(context, before);
 
