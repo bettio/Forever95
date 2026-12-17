@@ -19,12 +19,14 @@
 #include "component_suites.h"
 #include "console.h"
 #include "cpu.h"
+#include "cpu_vme.h"
 #include "exports.h"
 #include "file_object.h"
 #include "format.h"
 #include "frames.h"
 #include "gdt.h"
 #include "idt.h"
+#include "init.h"
 #include "init_services.h"
 #include "ioport.h"
 #include "irq.h"
@@ -89,6 +91,7 @@
 
 #define PHYS_HIGH_SUITE "mm.phys_high"
 #define RAM_CAP_SUITE "mm.ram_cap"
+#define CPU_VME_SUITE "cpu.vme_off"
 #define PAGING_SUITE "mm.paging"
 
 #define MANY_MODULES_SUITE "boot.many_modules"
@@ -1360,6 +1363,40 @@ static void run_ram_cap_checks(const SuiteContext *context)
     }
 
     qemu_test_check("ram_capped", highest == PHYS_MAXIMUM_ADDRESS);
+}
+
+void cpu_vme_on_for_test(void);
+uint32_t cpu_vme_cr4_for_test(void);
+
+#define CR4_VME_PVI 0x00000003U
+
+/*
+ * ADR-400: the boot turned VME off, or found nothing to turn off. On a CPU
+ * that reports VME the suite sets it and PVI, as a DOS memory manager may
+ * leave them, and holds cpu_vme_off to clearing both, then to finding them
+ * off.
+ */
+static void run_cpu_vme_checks(void)
+{
+    qemu_test_check("vme_checked_at_boot", kernel_vme_at_boot() != CpuVmeUnchecked);
+
+    if (!cpu_vme_reported()) {
+        serial_write_line("CPU_VME: absent");
+        qemu_test_check("vme_absent",
+                        kernel_vme_at_boot() == CpuVmeAbsent && cpu_vme_off() == CpuVmeAbsent);
+        return;
+    }
+
+    serial_write_line("CPU_VME: reported");
+    qemu_test_check("vme_off_at_boot", (cpu_vme_cr4_for_test() & CR4_VME_PVI) == 0U);
+
+    cpu_vme_on_for_test();
+    bool left_on = (cpu_vme_cr4_for_test() & CR4_VME_PVI) == CR4_VME_PVI;
+    cpu_vme_t found = cpu_vme_off();
+
+    qemu_test_check("vme_turned_off", left_on && found == CpuVmeTurnedOff &&
+                                          (cpu_vme_cr4_for_test() & CR4_VME_PVI) == 0U);
+    qemu_test_check("vme_stays_off", cpu_vme_off() == CpuVmeWasOff);
 }
 
 /*
@@ -13338,6 +13375,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_phys_high_checks(context);
     } else if (strcmp(name, RAM_CAP_SUITE) == 0) {
         run_ram_cap_checks(context);
+    } else if (strcmp(name, CPU_VME_SUITE) == 0) {
+        run_cpu_vme_checks();
     } else if (strcmp(name, PAGING_SUITE) == 0) {
         run_paging_checks(context);
     } else if (strcmp(name, MANY_MODULES_SUITE) == 0) {

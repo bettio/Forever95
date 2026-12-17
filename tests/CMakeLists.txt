@@ -818,6 +818,26 @@ forever95_add_qemu_test(
         "PANIC:"
         "CPU_EXCEPTION:")
 
+# ADR-400: the boot turns VME off, which a DOS memory manager may leave on and
+# with which INT n, CLI and STI in virtual-8086 mode would pass the monitor
+# by. QEMU's TCG has no VME on any model, so only the guard shows here: the
+# boot checks, and a CPU with CPUID but no VME has its CR4 left alone. The
+# clearing itself runs only on a CPU that has VME.
+forever95_add_qemu_test(
+    NAME cpu.vme_off
+    APP "${FOREVER95_MODULE_PROBE}"
+    ALSO_CPU 486
+    LABELS "boot"
+    EXPECT
+        "CPU_VME: absent"
+        "CHECK: vme_checked_at_boot PASS"
+        "CHECK: vme_absent PASS"
+        "TEST_RESULT: PASS"
+    REJECT
+        "CPU_VME: reported"
+        "PANIC:"
+        "CPU_EXCEPTION:")
+
 # 0x10000000 is where every VC++ 2.0 DLL is linked, and at 512 MiB it is RAM.
 # DLLs are placed by virtual address now and need no such thing (ADR-054);
 # this is only the physical allocator's high end.
@@ -20815,7 +20835,27 @@ add_test(NAME build.i386_audit_rejects
             --objdump "${CMAKE_OBJDUMP}" --elf "${FOREVER95_AUDIT_FORBIDDEN}")
 set_tests_properties(build.i386_audit_rejects PROPERTIES
     LABELS "audit"
-    PASS_REGULAR_EXPRESSION "I386_AUDIT: FAIL forbidden=bswap,cmov,cmpxchg,cpuid,xmm\n")
+    PASS_REGULAR_EXPRESSION "I386_AUDIT: FAIL forbidden=bswap,cmov,cmpxchg,cpuid,cr4,xmm\n")
+
+# The one guarded place (ADR-400): CPUID and CR4 pass inside a cpu_vme_
+# function, and nothing else a later CPU has does.
+set(FOREVER95_AUDIT_GUARDED "${CMAKE_CURRENT_BINARY_DIR}/audit/guarded.o")
+add_custom_command(
+    OUTPUT "${FOREVER95_AUDIT_GUARDED}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/audit"
+    COMMAND "${CMAKE_ASM_COMPILER}" -c "${CMAKE_CURRENT_SOURCE_DIR}/audit/guarded.S"
+            -o "${FOREVER95_AUDIT_GUARDED}"
+    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/audit/guarded.S"
+    COMMENT "Assembling the i386 audit's guarded sample"
+    VERBATIM)
+add_custom_target(audit_guarded ALL DEPENDS "${FOREVER95_AUDIT_GUARDED}")
+
+add_test(NAME build.i386_audit_guarded
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/audit_i386.py"
+            --objdump "${CMAKE_OBJDUMP}" --elf "${FOREVER95_AUDIT_GUARDED}")
+set_tests_properties(build.i386_audit_guarded PROPERTIES
+    LABELS "audit"
+    PASS_REGULAR_EXPRESSION "I386_AUDIT: FAIL forbidden=bswap\n")
 
 # The runtime kernel links no test code (ADR-063). The audit is run over the
 # test kernel as well, which must fail it, so that it is known to be able to.

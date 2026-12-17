@@ -66,6 +66,14 @@ FORBIDDEN_REGISTERS = [
     ("cr4", re.compile(r"%cr4\b")),
 ]
 
+# The one place a later CPU's instructions may stand (ADR-400): the functions
+# whose names start so, and only the names given. cpu_vme_ runs CPUID once
+# EFLAGS.ID has been seen to change, and touches CR4 only where CPUID reports
+# VME, so an 80386 never reaches either.
+GUARDED = [
+    ("cpu_vme_", {"cpuid", "cr4"}),
+]
+
 PREFIXES = {
     "lock", "rep", "repe", "repz", "repne", "repnz", "data16", "data32",
     "addr16", "addr32", "cs", "ds", "es", "fs", "gs", "ss",
@@ -78,6 +86,10 @@ SIZE_SUFFIX = re.compile(r"^(.*?)[bwlq]$")
 
 def compile_mnemonics():
     return [(name, re.compile(r"^(?:" + pattern + r")$")) for name, pattern in FORBIDDEN_MNEMONICS]
+
+
+def guarded(symbol, name):
+    return any(symbol.startswith(prefix) and name in names for prefix, names in GUARDED)
 
 
 def classify(mnemonic, patterns):
@@ -123,13 +135,15 @@ def audit(objdump, path, patterns):
         where = f"{path} {symbol} {match.group(1)}"
         name = classify(words[0], patterns)
         if name is not None:
-            hits.append((name, where, text))
+            if not guarded(symbol, name):
+                hits.append((name, where, text))
             continue
 
         operands = " ".join(words[1:])
         for register_name, pattern in FORBIDDEN_REGISTERS:
             if pattern.search(operands):
-                hits.append((register_name, where, text))
+                if not guarded(symbol, register_name):
+                    hits.append((register_name, where, text))
                 break
 
     return hits

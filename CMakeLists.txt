@@ -241,6 +241,7 @@ endif()
 add_library(forever95_core OBJECT
     kernel/arch/i386/boot.S
     kernel/arch/i386/context.S
+    kernel/arch/i386/cpu_vme.S
     kernel/arch/i386/exceptions.S
     kernel/arch/i386/fpu.c
     kernel/arch/i386/gdt.c
@@ -594,6 +595,7 @@ forever95_add_kernel(kernel.elf
     kernel/test/component_suites.c
     kernel/test/qemu_test.c
     kernel/test/context_probe.S
+    kernel/test/cpu_vme_probe.S
     kernel/test/suites.c
     kernel/test/test_main.c)
 target_include_directories(kernel.elf PRIVATE kernel/test)

@@ -19,4 +19,5 @@ audit_forbidden:
     cmpxchg %ecx, (%edx)
     cmovz %eax, %ebx
     cpuid
+    movl %cr4, %eax
     movaps %xmm0, %xmm1

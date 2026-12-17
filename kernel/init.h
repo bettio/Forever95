@@ -17,6 +17,7 @@ extern "C" {
 
 #include "boot_info.h"
 #include "boot_objects.h"
+#include "cpu_vme.h"
 #include "phys.h"
 
 /**
@@ -84,6 +85,13 @@ void kernel_command_last_word(uint32_t multiboot_magic, uint32_t multiboot_info_
  */
 bool kernel_command_has_word(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
                              const char *word);
+
+/**
+ * @brief What the boot found when it turned VME off (ADR-400)
+ *
+ * @return CpuVmeUnchecked before kernel_init got there
+ */
+cpu_vme_t kernel_vme_at_boot(void);
 
 #ifdef __cplusplus
 }

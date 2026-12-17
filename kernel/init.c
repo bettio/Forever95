@@ -18,6 +18,7 @@
 #include "atoms.h"
 #include "component.h"
 #include "console.h"
+#include "cpu_vme.h"
 #include "fpu.h"
 #include "fw_cfg.h"
 #include "gdt.h"
@@ -50,6 +51,8 @@
 
 /* Long enough for a host path on QEMU's direct path plus a few words. */
 #define COMMAND_LINE_SIZE 128
+
+static cpu_vme_t vme_at_boot;
 
 /* Laid down by the linker at either end of the kernel stack in .bss. */
 extern uint8_t kernel_stack_bottom[];
@@ -91,6 +94,11 @@ void kernel_command_last_word(uint32_t multiboot_magic, uint32_t multiboot_info_
     }
 
     memcpy(out, &line[start], len + 1);
+}
+
+cpu_vme_t kernel_vme_at_boot(void)
+{
+    return vme_at_boot;
 }
 
 bool kernel_command_has_word(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
@@ -325,6 +333,13 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
     gdt_init();
     tss_init();
     idt_init();
+
+    /* Before anything runs in virtual-8086 mode (ADR-400). */
+    vme_at_boot = cpu_vme_off();
+    if (vme_at_boot == CpuVmeTurnedOff) {
+        serial_write_line("CPU: VME was on, turned off");
+    }
+
     idt_set_syscall_handler(syscall_dispatch);
     idt_set_user_fault_handler(process_fault);
 #ifdef CONFIG_VM86
