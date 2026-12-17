@@ -13,8 +13,10 @@
  * playing and closing a device no open gave are refused, no such device.
  * The screen keeps its one mode (ADR-396): no mode, and its own 640 by 480
  * at 32 bits, are taken, while 8 bits or 800 by 600 are a bad mode; and the
- * static colours of a palette it does not have cannot be given up. It
- * reports what it found in its exit status (ADR-029).
+ * static colours of a palette it does not have cannot be given up. An 8-bit
+ * DIB drawn with DIB_PAL_COLORS, as Pinball draws its table, takes each
+ * pixel's colour from the palette the DC holds, past its first twenty
+ * entries too. It reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -38,6 +40,20 @@ __declspec(dllimport) long __stdcall ChangeDisplaySettingsA(void *lpDevMode, uns
 __declspec(dllimport) void *__stdcall GetDC(void *hWnd);
 __declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
 __declspec(dllimport) unsigned int __stdcall SetSystemPaletteUse(void *hdc, unsigned int uUsage);
+__declspec(dllimport) void *__stdcall CreatePalette(const void *lplgpl);
+__declspec(dllimport) void *__stdcall SelectPalette(void *hdc, void *hpal, int bForceBackground);
+__declspec(dllimport) unsigned int __stdcall RealizePalette(void *hdc);
+__declspec(dllimport) void *__stdcall CreateCompatibleDC(void *hdc);
+__declspec(dllimport) void *__stdcall CreateCompatibleBitmap(void *hdc, int cx, int cy);
+__declspec(dllimport) void *__stdcall SelectObject(void *hdc, void *h);
+__declspec(dllimport) int __stdcall StretchDIBits(void *hdc, int xDest, int yDest, int DestWidth,
+                                                  int DestHeight, int xSrc, int ySrc, int SrcWidth,
+                                                  int SrcHeight, const void *lpBits,
+                                                  const void *lpbmi, unsigned int iUsage,
+                                                  unsigned long rop);
+__declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int x, int y);
+__declspec(dllimport) int __stdcall DeleteDC(void *hdc);
+__declspec(dllimport) int __stdcall DeleteObject(void *ho);
 
 #define MCI_OPEN 0x0803U
 #define MCI_CLOSE 0x0804U
@@ -58,6 +74,35 @@ __declspec(dllimport) unsigned int __stdcall SetSystemPaletteUse(void *hdc, unsi
 #define DISP_CHANGE_BADMODE (-2L)
 #define SYSPAL_ERROR 0U
 #define SYSPAL_NOSTATIC 2U
+#define DIB_PAL_COLORS 1U
+#define SRCCOPY 0x00CC0020UL
+#define PAL_PIXELS 4
+
+/* A palette of 256 colours all its own, and an 8-bit DIB whose table indexes it one to one. */
+static struct
+{
+    unsigned short palVersion;
+    unsigned short palNumEntries;
+    unsigned char entries[256][4];
+} palette;
+
+static struct
+{
+    unsigned long biSize;
+    long biWidth;
+    long biHeight;
+    unsigned short biPlanes;
+    unsigned short biBitCount;
+    unsigned long biCompression;
+    unsigned long biSizeImage;
+    long biXPelsPerMeter;
+    long biYPelsPerMeter;
+    unsigned long biClrUsed;
+    unsigned long biClrImportant;
+    unsigned short indices[256];
+} dib;
+
+static const unsigned char pixels[PAL_PIXELS] = {5, 30, 200, 250};
 
 static unsigned long before_call;
 static int stack_balanced = 1;
@@ -89,6 +134,63 @@ static long tried(unsigned long width, unsigned long height, unsigned long bits)
     CALL(answer = ChangeDisplaySettingsA(mode, CDS_TEST));
 
     return answer;
+}
+
+/* The colour 0x00BBGGRR of the palette's entry @p index. */
+static unsigned long palette_colour(unsigned int index)
+{
+    return (unsigned long) index | (unsigned long) (255U - index) << 8 | 0x40UL << 16;
+}
+
+/* Four pixels of the DIB drawn into a bitmap of a memory DC that holds the palette. */
+static int palette_drawn(void)
+{
+    void *screen;
+    void *memory;
+    void *bitmap;
+    void *hpal;
+    int same = 1;
+
+    palette.palVersion = 0x300;
+    palette.palNumEntries = 256;
+    for (unsigned int i = 0; i < 256; i++) {
+        unsigned long colour = palette_colour(i);
+
+        palette.entries[i][0] = (unsigned char) colour;
+        palette.entries[i][1] = (unsigned char) (colour >> 8);
+        palette.entries[i][2] = (unsigned char) (colour >> 16);
+        palette.entries[i][3] = 0;
+        dib.indices[i] = (unsigned short) i;
+    }
+    dib.biSize = 40;
+    dib.biWidth = PAL_PIXELS;
+    dib.biHeight = 1;
+    dib.biPlanes = 1;
+    dib.biBitCount = 8;
+    CALL(screen = GetDC(0));
+    CALL(memory = CreateCompatibleDC(screen));
+    CALL(bitmap = CreateCompatibleBitmap(screen, PAL_PIXELS, 1));
+    CALL(hpal = CreatePalette(&palette));
+    CALL(ReleaseDC(0, screen));
+    if (memory == 0 || bitmap == 0 || hpal == 0) {
+        return 0;
+    }
+    CALL(SelectObject(memory, bitmap));
+    CALL(SelectPalette(memory, hpal, 0));
+    CALL(RealizePalette(memory));
+    CALL(StretchDIBits(memory, 0, 0, PAL_PIXELS, 1, 0, 0, PAL_PIXELS, 1, pixels, &dib,
+                       DIB_PAL_COLORS, SRCCOPY));
+    for (int x = 0; x < PAL_PIXELS; x++) {
+        unsigned long colour;
+
+        CALL(colour = GetPixel(memory, x, 0));
+        same = same && colour == palette_colour(pixels[x]);
+    }
+    CALL(DeleteDC(memory));
+    CALL(DeleteObject(bitmap));
+    CALL(DeleteObject(hpal));
+
+    return same;
 }
 
 void mainCRTStartup(void)
@@ -128,6 +230,9 @@ void mainCRTStartup(void)
         if (screen != 0 && usage == SYSPAL_ERROR) {
             checks |= APP_PINBALL_PALETTE;
         }
+    }
+    if (palette_drawn()) {
+        checks |= APP_PINBALL_PAL_COLORS;
     }
     if (stack_balanced) {
         checks |= APP_PINBALL_STACK_BALANCE;

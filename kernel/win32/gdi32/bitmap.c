@@ -121,12 +121,13 @@ static bool dib_fields(const void *info, uint32_t header_size, uint32_t bits,
 
 /*
  * The colour table after a header of @p header_size bytes: with
- * DIB_PAL_COLORS every entry is an index into the DC's palette, the default
- * palette's twenty colours here (Q34BMP palcol); otherwise each is blue,
- * green, red and, after a BITMAPINFOHEADER, a byte of nothing.
+ * DIB_PAL_COLORS every entry is an index into @p palette, the one the DC
+ * holds, or with none the default palette's twenty colours (Q34BMP palcol);
+ * otherwise each is blue, green, red and, after a BITMAPINFOHEADER, a byte of
+ * nothing.
  */
 static bool dib_table(const void *info, uint32_t header_size, uint32_t usage,
-                      uint32_t rgb_entry_bytes, Dib *out)
+                      uint32_t rgb_entry_bytes, DWORD palette, Dib *out)
 {
     const uint8_t *table = (const uint8_t *) info + header_size;
     uint32_t entry_bytes = usage == DIB_PAL_COLORS ? 2U : rgb_entry_bytes;
@@ -140,9 +141,7 @@ static bool dib_table(const void *info, uint32_t header_size, uint32_t usage,
         if (usage == DIB_PAL_COLORS) {
             uint32_t palette_index = (uint32_t) entry[0] | ((uint32_t) entry[1] << 8);
 
-            out->table[index] = palette_index < GUI_PALETTE_STATIC
-                                    ? gui_gdi_default_palette()[palette_index]
-                                    : GFX_RGB(0, 0, 0);
+            out->table[index] = gdi32_palette_color(palette, palette_index);
         } else {
             out->table[index] = GFX_RGB(entry[2], entry[1], entry[0]);
         }
@@ -158,7 +157,7 @@ static bool dib_table(const void *info, uint32_t header_size, uint32_t usage,
  * three-byte entries. Windows 95 takes it wherever a DIB is taken, and most
  * of the cards in NT 4.0's CARDS.DLL are kept that way.
  */
-static bool dib_read_core(const void *info, uint32_t usage, Dib *out)
+static bool dib_read_core(const void *info, uint32_t usage, DWORD palette, Dib *out)
 {
     BITMAPCOREHEADER core;
 
@@ -180,14 +179,15 @@ static bool dib_read_core(const void *info, uint32_t usage, Dib *out)
         return false;
     }
 
-    return dib_table(info, sizeof(core), usage, 3U, out);
+    return dib_table(info, sizeof(core), usage, 3U, palette, out);
 }
 
 /*
  * A DIB's header and colour table: BI_RGB, or BI_BITFIELDS with masks
- * dib_fields takes, or the OS/2 header dib_read_core reads.
+ * dib_fields takes, or the OS/2 header dib_read_core reads; DIB_PAL_COLORS
+ * indexes @p palette, the DC's.
  */
-static bool dib_read(const void *info, uint32_t usage, Dib *out)
+static bool dib_read(const void *info, uint32_t usage, DWORD palette, Dib *out)
 {
     BITMAPINFOHEADER header;
     DWORD size;
@@ -196,7 +196,7 @@ static bool dib_read(const void *info, uint32_t usage, Dib *out)
         return false;
     }
     if (size == sizeof(BITMAPCOREHEADER)) {
-        return dib_read_core(info, usage, out);
+        return dib_read_core(info, usage, palette, out);
     }
     if (!process_copy_in(&header, info, sizeof(header)) || header.biSize < sizeof(header) ||
         header.biWidth <= 0 || header.biHeight == 0 || header.biWidth > BITMAP_SIDE_MAX ||
@@ -238,7 +238,7 @@ static bool dib_read(const void *info, uint32_t usage, Dib *out)
         return false;
     }
 
-    if (!dib_table(info, header.biSize, usage, 4U, out)) {
+    if (!dib_table(info, header.biSize, usage, 4U, palette, out)) {
         return false;
     }
     if (out->fields != GfxFieldsNone) {
@@ -1325,8 +1325,10 @@ DWORD WINAPI g32_CreateDIBSection(DWORD hdc, const void *pbmi, DWORD iUsage, DWO
     (void) dwOffset;
     gui_gateway_enter(&call, GuiOpGdiObject);
 
-    if ((hdc == 0 || gdi32_own_dc(&call, hdc) != NULL) && hSection == 0 &&
-        dib_read(pbmi, iUsage, &dib) && dib.compression == BI_RGB &&
+    const GuiDc *dc = hdc != 0 ? gdi32_own_dc(&call, hdc) : NULL;
+
+    if ((hdc == 0 || dc != NULL) && hSection == 0 &&
+        dib_read(pbmi, iUsage, dc != NULL ? dc->palette : 0, &dib) && dib.compression == BI_RGB &&
         user32_bitmap_section_memory(dib.stride * dib.height, &address)) {
         GuiGdiBitmapInfo info;
 
@@ -1537,12 +1539,14 @@ LONG WINAPI g32_SetDIBits(DWORD hdc, DWORD hbmp, DWORD uStartScan, DWORD cScanLi
     GfxSurface surface;
     LONG lines = 0;
 
-    (void) hdc;
     gui_gateway_enter(&call, GuiOpGdiObject);
 
+    const GuiDc *dc = hdc != 0 ? gdi32_own_dc(&call, hdc) : NULL;
+
     if (bitmap_info(hbmp, &object) && user32_bitmap_surface(hbmp, &surface) &&
-        dib_read(lpbmi, fuColorUse, &dib) && dib.width == object.bitmap.width &&
-        dib.height <= object.bitmap.height && dib_unpack(&dib, lpvBits)) {
+        dib_read(lpbmi, fuColorUse, dc != NULL ? dc->palette : 0, &dib) &&
+        dib.width == object.bitmap.width && dib.height <= object.bitmap.height &&
+        dib_unpack(&dib, lpvBits)) {
         const GuiGdiBitmapInfo *info = &object.bitmap;
         GfxRowFormat format = dib_format(&dib);
         uint32_t top = info->height;
@@ -1599,7 +1603,7 @@ LONG WINAPI g32_SetDIBitsToDevice(DWORD hdc, LONG XDest, LONG YDest, DWORD dwWid
     GuiDc *dc = gdi32_own_dc(&call, hdc);
 
     if (dc != NULL && dwWidth <= BITMAP_SIDE_MAX && dwHeight <= BITMAP_SIDE_MAX &&
-        dib_read(lpbmi, fuColorUse, &dib) &&
+        dib_read(lpbmi, fuColorUse, dc->palette, &dib) &&
         dib_surface(&dib, lpvBits, uStartScan, cScanLines, &range, &source.surface)) {
         int32_t top = dib_top(&dib, YSrc, (int32_t) dwHeight);
         uint32_t first_row = dib_row_of(&dib, uStartScan);
@@ -1653,7 +1657,8 @@ LONG WINAPI g32_StretchDIBits(DWORD hdc, LONG XDest, LONG YDest, LONG nDestWidth
 
     GuiDc *dc = gdi32_own_dc(&call, hdc);
 
-    if (dc != NULL && nSrcHeight >= 0 && nSrcWidth >= 0 && dib_read(lpBitsInfo, iUsage, &dib) &&
+    if (dc != NULL && nSrcHeight >= 0 && nSrcWidth >= 0 &&
+        dib_read(lpBitsInfo, iUsage, dc->palette, &dib) &&
         dib_surface(&dib, lpBits, 0, dib.height, &range, &source.surface)) {
         source.screen = false;
         source.mono = false;
@@ -1849,7 +1854,7 @@ uint32_t gdi32_bitmap_from_packed(uint32_t pid, const void *packed)
     GfxSurface surface;
     GuiGdiBitmapInfo info;
 
-    if (!dib_read(packed, DIB_RGB_COLORS, &dib) ||
+    if (!dib_read(packed, DIB_RGB_COLORS, 0, &dib) ||
         !dib_unpack(&dib, (const uint8_t *) packed + dib.header_bytes)) {
         return 0;
     }

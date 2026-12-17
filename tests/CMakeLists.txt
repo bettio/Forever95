@@ -21305,6 +21305,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: pinball_mci_no_device PASS"
                 "CHECK: pinball_display PASS"
                 "CHECK: pinball_palette PASS"
+                "CHECK: pinball_pal_colors PASS"
                 "CHECK: pinball_stack_balance PASS"
                 "TEST_RESULT: PASS"
             REJECT

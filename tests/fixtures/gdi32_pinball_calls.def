@@ -1,3 +1,13 @@
 LIBRARY GDI32.dll
 EXPORTS
+CreateCompatibleBitmap@12
+CreateCompatibleDC@4
+CreatePalette@4
+DeleteDC@4
+DeleteObject@4
+GetPixel@12
+RealizePalette@4
+SelectObject@8
+SelectPalette@12
 SetSystemPaletteUse@8
+StretchDIBits@52

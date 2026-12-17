@@ -4478,6 +4478,7 @@ static void run_pinball_calls_suite(const SuiteContext *context)
         {"pinball_mci_no_device", APP_PINBALL_MCI_NO_DEVICE},
         {"pinball_display", APP_PINBALL_DISPLAY},
         {"pinball_palette", APP_PINBALL_PALETTE},
+        {"pinball_pal_colors", APP_PINBALL_PAL_COLORS},
         {"pinball_stack_balance", APP_PINBALL_STACK_BALANCE},
     };
 
