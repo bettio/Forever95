@@ -2654,6 +2654,7 @@
 #define APP_WAVE_CLOSED 0x0040
 #define APP_WAVE_STACK_BALANCE 0x0080
 #define APP_WAVE_LARGE 0x0100
+#define APP_WAVE_ROOM 0x0200
 
 /* gui.winmm_waveout, one bit per check WINMM's waveOut program makes (ADR-387). */
 #define APP_WINMM_DEVICES 0x0001
@@ -2667,6 +2668,8 @@
 #define APP_WINMM_STILL_PLAYING 0x0100
 #define APP_WINMM_CLOSED 0x0200
 #define APP_WINMM_STACK_BALANCE 0x0400
+#define APP_WINMM_PAUSED_WRITE 0x0800
+#define APP_WINMM_RESET_UNWRITTEN 0x1000
 
 /* gui.winmm_playsound, one bit per check WINMM's PlaySound program makes (ADR-388). */
 #define APP_PLAYSOUND_ALIAS 0x0001

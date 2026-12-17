@@ -4398,6 +4398,7 @@ static void run_component_wave_suite(const SuiteContext *context)
         {"wave_closed", APP_WAVE_CLOSED},
         {"wave_stack_balance", APP_WAVE_STACK_BALANCE},
         {"wave_large", APP_WAVE_LARGE},
+        {"wave_room", APP_WAVE_ROOM},
     };
 
     run_wave_checks(context, wave_checks, sizeof(wave_checks) / sizeof(wave_checks[0]), 2);
@@ -4418,6 +4419,8 @@ static void run_winmm_waveout_suite(const SuiteContext *context)
         {"winmm_unprepared", APP_WINMM_UNPREPARED},
         {"winmm_still_playing", APP_WINMM_STILL_PLAYING},
         {"winmm_closed", APP_WINMM_CLOSED},
+        {"winmm_paused_write", APP_WINMM_PAUSED_WRITE},
+        {"winmm_reset_unwritten", APP_WINMM_RESET_UNWRITTEN},
         {"winmm_stack_balance", APP_WINMM_STACK_BALANCE},
     };
 

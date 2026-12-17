@@ -13,10 +13,15 @@
  * of ours, with a thread that waits in the kernel for the buffers it wrote:
  * as each finishes, in the order written, its header is marked done and the
  * program is told as it asked: a message to a window or a thread, an event,
- * or its function called on that thread. A looped header is written as many
- * times as it loops (PROVISIONAL: waveOutBreakLoop is not built). What A1
- * measures of Windows 95 with its Sound Blaster 16 driver may change any
- * answer here; until then the documented answers stand, each PROVISIONAL.
+ * or its function called on that thread. The kernel takes no more than its
+ * slots hold, and a write past them would wait until the card plays some,
+ * for ever while the stream is paused. So a header goes to the kernel in
+ * parts, only as far as the slots free take them; the rest waits here, and
+ * that thread writes it as parts come back. waveOutWrite never waits, as
+ * Windows 95's does not. A looped header is written as many times as it
+ * loops (PROVISIONAL: waveOutBreakLoop is not built). What A1 measures of
+ * Windows 95 with its Sound Blaster 16 driver may change any answer here;
+ * until then the documented answers stand, each PROVISIONAL.
  */
 
 #include "winmm.h"
@@ -25,6 +30,14 @@
 #define WAVE_OUTS 4
 #define WAVE_QUEUE 64
 #define WAIT_ROOM 16
+/*
+ * The most slots one part takes. A part's slots come back only when all of
+ * them have played, so small parts let the next follow while the card still
+ * has plenty queued.
+ */
+#define PART_SLOTS 4
+/* Parts in the kernel at once, below the 64 buffers it keeps (wave.c). */
+#define PARTS 48
 
 /* sDDF's numbers (sound.h): its rates' and formats' bits. */
 #define RATE_11025 2
@@ -39,9 +52,17 @@
 typedef struct
 {
     WAVEHDR *header;
-    /* The kernel's id for its last write: a looped header is written once a loop. */
-    DWORD last_id;
+    /* The times it is written: more than once only for a header that loops on itself. */
+    DWORD passes;
 } Queued;
+
+typedef struct
+{
+    DWORD id;
+    DWORD slots;
+    /* Its header's last part, of the last pass: the header is done when it comes back. */
+    BOOL last;
+} Part;
 
 typedef struct
 {
@@ -54,7 +75,21 @@ typedef struct
     Queued queue[WAVE_QUEUE];
     DWORD first;
     DWORD count;
-    /* Set while the queue is empty, for waveOutReset. */
+    /* The next header to write, counted from the first; those before it are written whole. */
+    DWORD cursor;
+    /* How far that header is written: its pass, and the bytes of that pass. */
+    DWORD pass;
+    DWORD offset;
+    /* The parts in the kernel, in the order written. */
+    Part parts[PARTS];
+    DWORD part_first;
+    DWORD part_count;
+    /* The bytes a slot holds, as the open told them, and the slots free as the parts leave them. */
+    DWORD slot_size;
+    DWORD slots_free;
+    /* Set by waveOutReset until every header has come back. */
+    BOOL resetting;
+    /* Set while the queue is empty and the program has heard of every header, for waveOutReset. */
     HANDLE drained;
     HANDLE waiter;
     volatile BOOL closing;
@@ -99,42 +134,126 @@ static void tell(WaveOut *wave, UINT message, DWORD first)
     }
 }
 
-/* The front header, when the kernel's id is its last write's: done, and the program told. */
-static void finish(WaveOut *wave, DWORD id)
+/*
+ * Writes the queue's samples to the kernel, in order, as far as the free
+ * slots take them, with the lock held, so that no write waits for a slot.
+ * Answers the first write that took nothing, else WINMM_WAVE_OK.
+ */
+static DWORD feed(WaveOut *wave)
 {
-    WAVEHDR *done = 0;
+    while (!wave->resetting && wave->cursor < wave->count && wave->part_count < PARTS) {
+        Queued *queued = &wave->queue[(wave->first + wave->cursor) % WAVE_QUEUE];
+        DWORD length = queued->header->dwBufferLength;
+        DWORD take = length - wave->offset;
+        DWORD slots;
+        DWORD id = 0;
+        DWORD result;
+        Part *part;
 
-    EnterCriticalSection(&wave->lock);
-    if (wave->count != 0 && wave->queue[wave->first].last_id == id) {
-        done = wave->queue[wave->first].header;
-        wave->first = (wave->first + 1) % WAVE_QUEUE;
-        wave->count--;
-        done->dwFlags = (done->dwFlags & ~WHDR_INQUEUE) | WHDR_DONE;
-        if (wave->count == 0) {
-            SetEvent(wave->drained);
+        if (take > PART_SLOTS * wave->slot_size) {
+            take = PART_SLOTS * wave->slot_size;
+        }
+        slots = (take + wave->slot_size - 1) / wave->slot_size;
+        if (slots > wave->slots_free) {
+            break;
+        }
+        result =
+            winmm_wave(WINMM_WAVE_WRITE, (DWORD) queued->header->lpData + wave->offset, take, &id);
+        if (id == 0) {
+            return result;
+        }
+        part = &wave->parts[(wave->part_first + wave->part_count) % PARTS];
+        part->id = id;
+        part->slots = slots;
+        part->last = FALSE;
+        wave->part_count++;
+        wave->slots_free -= slots;
+        wave->offset += take;
+        if (wave->offset == length) {
+            wave->offset = 0;
+            if (++wave->pass == queued->passes) {
+                part->last = TRUE;
+                wave->pass = 0;
+                wave->cursor++;
+            }
         }
     }
-    LeaveCriticalSection(&wave->lock);
-    if (done != 0) {
-        tell(wave, MM_WOM_DONE, (DWORD) done);
+
+    return WINMM_WAVE_OK;
+}
+
+/* The front header off the queue, done. */
+static WAVEHDR *take_front(WaveOut *wave)
+{
+    WAVEHDR *done = wave->queue[wave->first].header;
+
+    wave->first = (wave->first + 1) % WAVE_QUEUE;
+    wave->count--;
+    if (wave->cursor != 0) {
+        wave->cursor--;
+    } else {
+        wave->pass = 0;
+        wave->offset = 0;
     }
+    done->dwFlags = (done->dwFlags & ~WHDR_INQUEUE) | WHDR_DONE;
+
+    return done;
+}
+
+/* The front part back from the kernel: its slots free, and its header, if it was its last part. */
+static WAVEHDR *part_back(WaveOut *wave, DWORD id)
+{
+    Part *part = &wave->parts[wave->part_first];
+
+    if (wave->part_count == 0 || part->id != id) {
+        return 0;
+    }
+    wave->part_first = (wave->part_first + 1) % PARTS;
+    wave->part_count--;
+    wave->slots_free += part->slots;
+
+    return part->last ? take_front(wave) : 0;
 }
 
 static DWORD WINAPI waiter(void *parameter)
 {
     WaveOut *wave = (WaveOut *) parameter;
     DWORD ids[WAIT_ROOM];
+    WAVEHDR *done[WAVE_QUEUE];
 
     for (;;) {
         DWORD count = 0;
+        DWORD finished = 0;
         DWORD result = winmm_wave(WINMM_WAVE_WAIT, (DWORD) ids, WAIT_ROOM, &count);
 
         if (result != WINMM_WAVE_OK || (count == 0 && wave->closing)) {
             return 0;
         }
+        EnterCriticalSection(&wave->lock);
         for (DWORD i = 0; i < count; i++) {
-            finish(wave, ids[i]);
+            WAVEHDR *header = part_back(wave, ids[i]);
+
+            if (header != 0) {
+                done[finished++] = header;
+            }
         }
+        if (!wave->resetting) {
+            feed(wave);
+        } else if (wave->part_count == 0) {
+            /* Every part written is back: the headers not written whole are done too, in order. */
+            while (wave->count != 0) {
+                done[finished++] = take_front(wave);
+            }
+        }
+        LeaveCriticalSection(&wave->lock);
+        for (DWORD i = 0; i < finished; i++) {
+            tell(wave, MM_WOM_DONE, (DWORD) done[i]);
+        }
+        EnterCriticalSection(&wave->lock);
+        if (wave->count == 0) {
+            SetEvent(wave->drained);
+        }
+        LeaveCriticalSection(&wave->lock);
     }
 }
 
@@ -296,7 +415,8 @@ MMRESULT WINAPI waveOutOpen(HANDLE *handle, UINT device, const PCMWAVEFORMAT *fo
         }
     }
 
-    DWORD result = slot < 0 ? WINMM_WAVE_BUSY : winmm_wave(WINMM_WAVE_OPEN, params, 0, 0);
+    DWORD room = 0;
+    DWORD result = slot < 0 ? WINMM_WAVE_BUSY : winmm_wave(WINMM_WAVE_OPEN, params, 0, &room);
 
     if (result != WINMM_WAVE_OK) {
         LeaveCriticalSection(&winmm_lock);
@@ -313,6 +433,9 @@ MMRESULT WINAPI waveOutOpen(HANDLE *handle, UINT device, const PCMWAVEFORMAT *fo
     wave->format.nAvgBytesPerSec = format->nAvgBytesPerSec;
     wave->format.nBlockAlign = format->nBlockAlign;
     wave->format.wBitsPerSample = format->wBitsPerSample;
+    /* The kernel's slots, and the bytes each holds << 16 (user_startup.h's WAVE_OP_OPEN). */
+    wave->slot_size = room >> 16;
+    wave->slots_free = room & 0xFFFFUL;
     InitializeCriticalSection(&wave->lock);
     wave->drained = CreateEventA(0, TRUE, TRUE, 0);
     opened[slot] = wave;
@@ -353,12 +476,17 @@ MMRESULT WINAPI waveOutUnprepareHeader(HANDLE handle, WAVEHDR *header, UINT size
     return MMSYSERR_NOERROR;
 }
 
+/*
+ * Queued, and written as far as the kernel's free slots take it; the waiter
+ * writes the rest as parts come back. Only a write that took nothing of it
+ * at once, the device gone, is refused, as the kernel's own answer.
+ */
 MMRESULT WINAPI waveOutWrite(HANDLE handle, WAVEHDR *header, UINT size)
 {
     WaveOut *wave = wave_out_of(handle);
-    DWORD loops;
-    DWORD id = 0;
-    MMRESULT answer = MMSYSERR_NOERROR;
+    DWORD passes;
+    DWORD result;
+    DWORD at;
 
     if (wave == 0) {
         return MMSYSERR_INVALHANDLE;
@@ -372,35 +500,42 @@ MMRESULT WINAPI waveOutWrite(HANDLE handle, WAVEHDR *header, UINT size)
     if ((header->dwFlags & WHDR_INQUEUE) != 0) {
         return WAVERR_STILLPLAYING;
     }
-    loops = (header->dwFlags & (WHDR_BEGINLOOP | WHDR_ENDLOOP)) == (WHDR_BEGINLOOP | WHDR_ENDLOOP) &&
-                    header->dwLoops > 1
-                ? header->dwLoops
-                : 1;
+    passes =
+        (header->dwFlags & (WHDR_BEGINLOOP | WHDR_ENDLOOP)) == (WHDR_BEGINLOOP | WHDR_ENDLOOP) &&
+                header->dwLoops > 1
+            ? header->dwLoops
+            : 1;
     EnterCriticalSection(&wave->lock);
     if (wave->count == WAVE_QUEUE) {
         LeaveCriticalSection(&wave->lock);
         return MMSYSERR_NOMEM;
     }
     header->dwFlags = (header->dwFlags & ~WHDR_DONE) | WHDR_INQUEUE;
-    for (DWORD i = 0; i < loops && answer == MMSYSERR_NOERROR; i++) {
-        answer = result_of(
-            winmm_wave(WINMM_WAVE_WRITE, (DWORD) header->lpData, header->dwBufferLength, &id));
-    }
-    if (answer != MMSYSERR_NOERROR && id == 0) {
-        header->dwFlags &= ~WHDR_INQUEUE;
-        LeaveCriticalSection(&wave->lock);
-        return answer;
-    }
-    wave->queue[(wave->first + wave->count) % WAVE_QUEUE].header = header;
-    wave->queue[(wave->first + wave->count) % WAVE_QUEUE].last_id = id;
+    at = wave->count;
+    wave->queue[(wave->first + at) % WAVE_QUEUE].header = header;
+    wave->queue[(wave->first + at) % WAVE_QUEUE].passes = passes;
     wave->count++;
     ResetEvent(wave->drained);
+    result = feed(wave);
+    if (result != WINMM_WAVE_OK && wave->cursor == at && wave->pass == 0 && wave->offset == 0) {
+        wave->count--;
+        header->dwFlags &= ~WHDR_INQUEUE;
+        if (wave->count == 0) {
+            SetEvent(wave->drained);
+        }
+        LeaveCriticalSection(&wave->lock);
+        return result_of(result);
+    }
     LeaveCriticalSection(&wave->lock);
 
     return MMSYSERR_NOERROR;
 }
 
-/* Every header back, done, before it answers: the waiter tells the program of each. */
+/*
+ * Every header back, done, before it answers, those never written whole
+ * among them: the waiter tells the program of each, in order, once the
+ * kernel has given back every part written.
+ */
 MMRESULT WINAPI waveOutReset(HANDLE handle)
 {
     WaveOut *wave = wave_out_of(handle);
@@ -409,8 +544,16 @@ MMRESULT WINAPI waveOutReset(HANDLE handle)
     if (wave == 0) {
         return MMSYSERR_INVALHANDLE;
     }
+    EnterCriticalSection(&wave->lock);
+    wave->resetting = TRUE;
+    LeaveCriticalSection(&wave->lock);
     answer = result_of(winmm_wave(WINMM_WAVE_RESET, 0, 0, 0));
     WaitForSingleObject(wave->drained, INFINITE);
+    EnterCriticalSection(&wave->lock);
+    wave->resetting = FALSE;
+    /* A header written meanwhile, by another thread, waits for no part to come back first. */
+    feed(wave);
+    LeaveCriticalSection(&wave->lock);
 
     return answer;
 }

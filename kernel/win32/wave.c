@@ -324,7 +324,7 @@ void wave_process_ended(const Win32Process *process)
     wake_all();
 }
 
-static uint32_t wave_open(uint32_t owner, uint32_t packed)
+static uint32_t wave_open(uint32_t owner, uint32_t packed, uint32_t *value)
 {
     if (!device.in_use || !device.output) {
         return WAVE_NO_DEVICE;
@@ -359,6 +359,7 @@ static uint32_t wave_open(uint32_t owner, uint32_t packed)
     device.first_buffer = 0;
     device.buffer_count = 0;
     device.next_buffer = 0;
+    *value = device.slots | (uint32_t) SOUND_PCM_BUFFER_SIZE << 16;
 
     return WAVE_OK;
 }
@@ -617,7 +618,7 @@ uint32_t wave_serve(uint32_t operation, uint32_t first, uint32_t second, uint32_
         *value = device.in_use && device.output ? 1U : 0U;
         return WAVE_OK;
     case WAVE_OP_OPEN:
-        return wave_open(owner, first);
+        return wave_open(owner, first, value);
     case WAVE_OP_WRITE:
         return wave_write(owner, first, second, value);
     case WAVE_OP_WAIT:

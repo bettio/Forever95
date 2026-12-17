@@ -6,7 +6,9 @@ waveOutGetErrorTextA@12
 waveOutGetNumDevs@0
 waveOutGetPosition@12
 waveOutOpen@24
+waveOutPause@4
 waveOutPrepareHeader@12
 waveOutReset@4
+waveOutRestart@4
 waveOutUnprepareHeader@12
 waveOutWrite@12

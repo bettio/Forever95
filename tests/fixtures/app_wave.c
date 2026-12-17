@@ -15,8 +15,9 @@
  * open, a write and a wait are refused, and so are opens of three channels
  * and of 96000 Hz, which the card lacks; while it holds the device, a second
  * open of its own and a child's are busy; its buffers finish in the order
- * they were written; after its close a write is refused again. It reports
- * what it found in its exit status (ADR-029).
+ * they were written; after its close a write is refused again. The open
+ * tells its slots and their size: the list's 128 KiB of samples in pieces
+ * of 4096 bytes. It reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -82,6 +83,10 @@ __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 #define WAVE_BUSY 2UL
 #define WAVE_BAD_FORMAT 3UL
 #define WAVE_NOT_OPEN 4UL
+
+/* The wave list's sound_data, 128 KiB, in the kernel's slots of 4096 bytes. */
+#define WAVE_SLOTS 32UL
+#define WAVE_SLOT_SIZE 4096UL
 
 /* sDDF's numbers for a take: S16 is format 5, 22050 Hz rate 4 and 96000 Hz rate 10. */
 #define PARAMS(channels, format, rate) ((channels) | ((format) << 8) | ((rate) << 16))
@@ -257,10 +262,13 @@ void mainCRTStartup(void)
         wave(WAVE_OP_OPEN, PARAMS(1UL, 5UL, 10UL), 0, 0) == WAVE_BAD_FORMAT) {
         checks |= APP_WAVE_BAD_FORMAT;
     }
-    if (wave(WAVE_OP_OPEN, TUNE_PARAMS, 0, 0) == WAVE_OK) {
+    if (wave(WAVE_OP_OPEN, TUNE_PARAMS, 0, &value) == WAVE_OK) {
         unsigned long piece = (TUNE_FRAMES * 2 / TUNE_BUFFERS) & ~1UL;
 
         checks |= APP_WAVE_OPENED;
+        if (value == (WAVE_SLOTS | WAVE_SLOT_SIZE << 16)) {
+            checks |= APP_WAVE_ROOM;
+        }
         for (unsigned long i = 0; i < TUNE_BUFFERS; i++) {
             unsigned long from = i * piece;
             unsigned long bytes = i + 1 == TUNE_BUFFERS ? TUNE_FRAMES * 2 - from : piece;

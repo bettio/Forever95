@@ -18,8 +18,13 @@
  * second open and a child's are MMSYSERR_ALLOCATED. A second of silence then
  * stands for what is still playing: an unprepared write, a close and an
  * unprepare are refused, and a reset gives the header back done. The close
- * says WOM_CLOSE, and the handle is no handle after it. It reports what it
- * found in its exit status (ADR-029).
+ * says WOM_CLOSE, and the handle is no handle after it. Then four blocks of
+ * silence, more than the kernel's slots hold, are written to a paused
+ * stream: every write answers at once, and after the restart each block
+ * comes back done, in order; written to a paused stream again and reset,
+ * every block comes back done before the reset answers, those the kernel
+ * never took after those it did. It reports what it found in its exit
+ * status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -128,6 +133,8 @@ __declspec(dllimport) unsigned int __stdcall waveOutUnprepareHeader(void *hwo, W
 __declspec(dllimport) unsigned int __stdcall waveOutWrite(void *hwo, WAVEHDR *pwh,
                                                           unsigned int cbwh);
 __declspec(dllimport) unsigned int __stdcall waveOutReset(void *hwo);
+__declspec(dllimport) unsigned int __stdcall waveOutPause(void *hwo);
+__declspec(dllimport) unsigned int __stdcall waveOutRestart(void *hwo);
 __declspec(dllimport) unsigned int __stdcall waveOutClose(void *hwo);
 __declspec(dllimport) unsigned int __stdcall waveOutGetPosition(void *hwo, MMTIME *pmmt,
                                                                 unsigned int cbmmt);
@@ -160,6 +167,9 @@ __declspec(dllimport) unsigned int __stdcall waveOutGetErrorTextA(unsigned int m
 #define CHILD_FAILED 0xFFFFFFFFUL
 #define DONE_WAIT_MS 10000UL
 #define EVENTS_MAX 16
+/* 192 KiB in all: more than the kernel's 32 slots of 4096 bytes hold. */
+#define BLOCKS 4
+#define BLOCK_BYTES (48UL * 1024UL)
 
 /* tests/sound/arpeggio_s16.txt, as app_wave.c makes it (sound_check.py's samples). */
 #define TUNE_AMPLITUDE 12000L
@@ -176,6 +186,8 @@ static unsigned char tune[TUNE_BYTES];
 static unsigned char silence[44100];
 static WAVEHDR headers[TUNE_HEADERS];
 static WAVEHDR quiet;
+static unsigned char block[BLOCKS][BLOCK_BYTES];
+static WAVEHDR blocks[BLOCKS];
 
 /* What the callback heard: the messages, the headers of WOM_DONE, the instance each time. */
 static volatile unsigned int heard[EVENTS_MAX];
@@ -299,6 +311,38 @@ static int tune_heard(void)
     return 1;
 }
 
+/* WOM_DONE for each block, in order, from @p at of what the callback heard; each block done. */
+static int blocks_done_from(long at)
+{
+    if (heard_count != at + BLOCKS) {
+        return 0;
+    }
+    for (int i = 0; i < BLOCKS; i++) {
+        if (heard[at + i] != WOM_DONE || heard_header[at + i] != &blocks[i] ||
+            (blocks[i].dwFlags & (WHDR_DONE | WHDR_INQUEUE)) != WHDR_DONE) {
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
+/* The blocks written: 1 when every write answered with no error and every block is queued. */
+static int write_blocks(void *wave)
+{
+    unsigned int answers = 0;
+    int queued = 1;
+
+    for (int i = 0; i < BLOCKS; i++) {
+        CALL(answers |= waveOutWrite(wave, &blocks[i], sizeof(WAVEHDR)));
+    }
+    for (int i = 0; i < BLOCKS; i++) {
+        queued = queued && (blocks[i].dwFlags & (WHDR_DONE | WHDR_INQUEUE)) == WHDR_INQUEUE;
+    }
+
+    return answers == MMSYSERR_NOERROR && queued;
+}
+
 static int position_is_tune(void *wave)
 {
     MMTIME bytes = {TIME_BYTES, 0, 0};
@@ -411,6 +455,48 @@ void mainCRTStartup(void)
     if (answer == MMSYSERR_NOERROR && heard_count > 0 && heard[heard_count - 1] == WOM_CLOSE &&
         waveOutWrite(wave, &quiet, sizeof(quiet)) == MMSYSERR_INVALHANDLE) {
         checks |= APP_WINMM_CLOSED;
+    }
+    /*
+     * At 22050 Hz mono: QEMU's card has been seen to stop interrupting for
+     * good at 44100 Hz stereo when the host is busy, the kernel and the
+     * driver having done their part, which would be no fault of this test.
+     */
+    format_of(&other, 22050, 1);
+    heard_count = 0;
+    CALL(answer = waveOutOpen(&wave, 0, &other, (unsigned long) callback, INSTANCE,
+                              CALLBACK_FUNCTION));
+    if (answer == MMSYSERR_NOERROR) {
+        int queued;
+
+        for (int i = 0; i < BLOCKS; i++) {
+            app_fill(&blocks[i], 0, sizeof(blocks[i]));
+            blocks[i].lpData = (char *) block[i];
+            blocks[i].dwBufferLength = BLOCK_BYTES;
+            CALL(waveOutPrepareHeader(wave, &blocks[i], sizeof(WAVEHDR)));
+        }
+        /* A write that waited for the card would wait for ever here: the stream is paused. */
+        CALL(waveOutPause(wave));
+        queued = write_blocks(wave);
+        CALL(waveOutRestart(wave));
+        waited = 0;
+        while (heard_count < 1 + BLOCKS && waited < DONE_WAIT_MS) {
+            CALL(Sleep(20));
+            waited += 20;
+        }
+        if (queued && heard[0] == WOM_OPEN && blocks_done_from(1)) {
+            checks |= APP_WINMM_PAUSED_WRITE;
+        }
+        heard_count = 0;
+        CALL(waveOutPause(wave));
+        queued = write_blocks(wave);
+        CALL(answer = waveOutReset(wave));
+        if (queued && answer == MMSYSERR_NOERROR && blocks_done_from(0)) {
+            checks |= APP_WINMM_RESET_UNWRITTEN;
+        }
+        for (int i = 0; i < BLOCKS; i++) {
+            CALL(waveOutUnprepareHeader(wave, &blocks[i], sizeof(WAVEHDR)));
+        }
+        CALL(waveOutClose(wave));
     }
     if (stack_balanced) {
         checks |= APP_WINMM_STACK_BALANCE;

@@ -622,7 +622,9 @@ extern "C" {
  * process that opened the device uses it, until it closes it or ends.
  *   WAVE_OP_DEVICES: EDX the output devices, 0 or 1.
  *   WAVE_OP_OPEN: EDX the stream's channels, its sDDF format << 8 and its
- *     sDDF rate << 16.
+ *     sDDF rate << 16; EDX the slots the stream's samples are copied into,
+ *     and the bytes a slot holds << 16. A write waits only for slots, so a
+ *     writer that never asks for more than are free never waits.
  *   WAVE_OP_WRITE: EDX the samples, EBX their bytes; EDX the buffer's id,
  *     counted from 1 for each open.
  *   WAVE_OP_WAIT: EDX where the ids of finished buffers go, in the order
