@@ -263,6 +263,7 @@ DWORD WINAPI g32_GetNearestPaletteIndex(DWORD hpal, DWORD crColor)
 /* What GetSystemPaletteEntries answers on such a screen (Q34BMP sys=256). */
 #define SYSTEM_PALETTE_SIZE 256U
 #define STATIC_HALF (GUI_PALETTE_STATIC / 2U)
+#define SYSPAL_ERROR 0U
 
 static bool is_palette(DWORD handle, GuiGdiObject *object_out)
 {
@@ -410,6 +411,19 @@ DWORD WINAPI g32_GetSystemPaletteEntries(DWORD hdc, DWORD iStartIndex, DWORD nEn
     gui_gateway_leave(&call);
 
     return copied;
+}
+
+/*
+ * A screen with no palette has no system palette to share, so a program
+ * asking for the static colours' entries is refused, SYSPAL_ERROR, whatever
+ * its DC (ADR-396; PROVISIONAL until A1 measures Windows 95 at True Color).
+ */
+DWORD WINAPI g32_SetSystemPaletteUse(DWORD hdc, DWORD uUsage)
+{
+    (void) hdc;
+    (void) uUsage;
+
+    return SYSPAL_ERROR;
 }
 
 /*

@@ -340,7 +340,8 @@ extern "C" {
     X(GetKeyboardLayoutList, 8, 248)                                                               \
     X(ChangeClipboardChain, 8, 22)                                                                 \
     X(SetClipboardViewer, 4, 465)                                                                  \
-    X(CreateAcceleratorTableA, 8, 66)
+    X(CreateAcceleratorTableA, 8, 66)                                                              \
+    X(ChangeDisplaySettingsA, 8, 23)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

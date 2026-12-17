@@ -4470,12 +4470,14 @@ static void run_winmm_time_suite(const SuiteContext *context)
                                   sizeof(time_checks) / sizeof(time_checks[0]));
 }
 
-/* The calls NT 4.0's 3D Pinball needs, answered as Windows 95 with no MIDI device (ADR-395). */
+/* The calls NT 4.0's 3D Pinball needs: no MIDI device (ADR-395), one screen mode (ADR-396). */
 static void run_pinball_calls_suite(const SuiteContext *context)
 {
     static const AppCheck pinball_checks[] = {
         {"pinball_mci_open", APP_PINBALL_MCI_OPEN},
         {"pinball_mci_no_device", APP_PINBALL_MCI_NO_DEVICE},
+        {"pinball_display", APP_PINBALL_DISPLAY},
+        {"pinball_palette", APP_PINBALL_PALETTE},
         {"pinball_stack_balance", APP_PINBALL_STACK_BALANCE},
     };
 

@@ -2689,6 +2689,8 @@
 #define APP_PINBALL_MCI_OPEN 0x0001
 #define APP_PINBALL_MCI_NO_DEVICE 0x0002
 #define APP_PINBALL_STACK_BALANCE 0x0004
+#define APP_PINBALL_DISPLAY 0x0008
+#define APP_PINBALL_PALETTE 0x0010
 
 /* gui.winmm_time, one bit per check WINMM's time program makes (ADR-389). */
 #define APP_TIME_STEPS 0x0001

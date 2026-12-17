@@ -21281,14 +21281,16 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "USER_EXCEPTION:"
                 "PANIC:")
 
-        # The calls NT 4.0's 3D Pinball needs before it can run (ADR-395),
-        # answered as Windows 95 answers with no MIDI device: MCI's open of the
-        # sequencer refused, no device installed. No card, no local file.
+        # The calls NT 4.0's 3D Pinball needs before it can run, answered as
+        # Windows 95 answers with no MIDI device (ADR-395), MCI's open of the
+        # sequencer refused, and on a screen of one mode (ADR-396): its own mode
+        # taken, others refused, no palette to give the static colours up. No
+        # card, no local file.
         forever95_build_pe_fixture(
             NAME app_pinball_calls
             SOURCE app_pinball_calls.c
             DEF kernel32_pinball_calls.def
-            LIBRARIES winmm_pinball_calls.def
+            LIBRARIES winmm_pinball_calls.def user32_pinball_calls.def gdi32_pinball_calls.def
             PROFILE minimal
             OUT_VARIABLE FOREVER95_APP_PINBALL_CALLS_FIXTURE)
 
@@ -21301,6 +21303,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             EXPECT
                 "CHECK: pinball_mci_open PASS"
                 "CHECK: pinball_mci_no_device PASS"
+                "CHECK: pinball_display PASS"
+                "CHECK: pinball_palette PASS"
                 "CHECK: pinball_stack_balance PASS"
                 "TEST_RESULT: PASS"
             REJECT
