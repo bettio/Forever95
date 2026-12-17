@@ -342,6 +342,7 @@
 #define K32_CONSOLE_RAW_SUITE "k32.console_raw"
 #define K32_DOS_KEYS_SUITE "k32.dos_keys"
 #define K32_DOS_CHARS_SUITE "k32.dos_chars"
+#define K32_DOS_TEMPLATE_SUITE "k32.dos_template"
 #define K32_DOS_RUN_SUITE "k32.dos_run"
 #define K32_DOS_KNOWN_SUITE "k32.dos_known"
 #define K32_DOS_COMMAND_SUITE "k32.dos_command"
@@ -4698,6 +4699,16 @@ static void run_dos_chars_suite(const SuiteContext *context)
 {
     static const AppCheck checks[] = {
         {"dos_chars_ran", APP_DOS_CHARS_RAN},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+}
+
+/* ADR-332: 0Ah's template keys over the line before, with keys typed ahead. */
+static void run_dos_template_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_template_ran", APP_DOS_TEMPLATE_RAN},
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
@@ -13607,6 +13618,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dos_keys_suite(context);
     } else if (strcmp(name, K32_DOS_CHARS_SUITE) == 0) {
         run_dos_chars_suite(context);
+    } else if (strcmp(name, K32_DOS_TEMPLATE_SUITE) == 0) {
+        run_dos_template_suite(context);
     } else if (strcmp(name, K32_DOS_RUN_SUITE) == 0) {
         run_dos_run_suite(context);
     } else if (strcmp(name, K32_DOS_KNOWN_SUITE) == 0) {

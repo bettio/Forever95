@@ -20,10 +20,15 @@
  * and hands it out as the program asks; a line that is ^Z gives nothing, and
  * CON gives nothing at once from then on.
  *
- * Keys only a scan code make (the template keys among them) are passed over
- * in a line (PROVISIONAL: D1 tried no template), and so is the second half
- * of a key's two bytes. DOS reads the BIOS's buffer here itself, not through
- * INT 16h, so a program's INT 16h hook does not see DOS's reads (PROVISIONAL).
+ * A line's template is the line before (ADR-332): F1 and the right arrow
+ * copy its next character, F3 the rest of it (Windows 95's COMMAND.COM, D2's
+ * CT); F2 and F4 copy or pass over it up to the character typed next, Del
+ * passes over one, Ins makes typing insert, F5 makes the line typed so far
+ * the template, BS and the left arrow go back in both, and Esc keeps it, as
+ * DOS documents them (PROVISIONAL). Other keys only a scan code make are
+ * passed over in a line, and so is the second half of a key's two bytes.
+ * DOS reads the BIOS's buffer here itself, not through INT 16h, so a
+ * program's INT 16h hook does not see DOS's reads (PROVISIONAL).
  */
 #include "chario.h"
 
@@ -242,9 +247,148 @@ static bool take_key(DosChars *chars, Vm *vm, Dos *dos, uint16_t *code_out)
     return true;
 }
 
+/* The scan codes of the keys that edit with the template. */
+#define KEY_F1 0x3BU
+#define KEY_F2 0x3CU
+#define KEY_F3 0x3DU
+#define KEY_F4 0x3EU
+#define KEY_F5 0x3FU
+#define KEY_LEFT 0x4BU
+#define KEY_RIGHT 0x4DU
+#define KEY_INS 0x52U
+#define KEY_DEL 0x53U
+
+/* A character the line takes, echoed as DOS shows it: a control character as ^X but TAB. */
+static void echo_typed(Vm *vm, Dos *dos, uint8_t byte)
+{
+    if (byte < ' ' && byte != TAB) {
+        echo_control(vm, dos, byte);
+    } else {
+        echo_byte(vm, dos, byte);
+    }
+}
+
+/* The template a line about to start edits with: @p length bytes of @p text. */
+static void template_set(DosChars *chars, const uint8_t *text, uint8_t length)
+{
+    for (uint8_t i = 0; i < length && i < CHARS_LINE; i++) {
+        chars->template_text[i] = text[i];
+    }
+    chars->template_length = length < CHARS_LINE ? length : (uint8_t) CHARS_LINE;
+}
+
+/* The template's next character into the line; false when it has none left or the line is full. */
+static bool template_copy(DosChars *chars, Vm *vm, Dos *dos, uint8_t limit)
+{
+    if (chars->template_at >= chars->template_length || chars->line_length >= limit) {
+        return false;
+    }
+
+    uint8_t byte = chars->template_text[chars->template_at++];
+
+    chars->line[chars->line_length++] = byte;
+    echo_typed(vm, dos, byte);
+
+    return true;
+}
+
+/* Where @p byte is next in the template, past its place; the template's length where it is not. */
+static uint8_t template_find(const DosChars *chars, uint8_t byte)
+{
+    for (uint8_t at = (uint8_t) (chars->template_at + 1U); at < chars->template_length; at++) {
+        if (chars->template_text[at] == byte) {
+            return at;
+        }
+    }
+
+    return chars->template_length;
+}
+
+/* BS: the last character off the line and the screen, and the template's place back with it. */
+static void back_one(DosChars *chars, Vm *vm, Dos *dos)
+{
+    static const uint8_t back[] = {BS, ' ', BS};
+
+    if (chars->line_length != 0) {
+        chars->line_length--;
+        echo(vm, dos, back, sizeof(back));
+        if (chars->template_at != 0) {
+            chars->template_at--;
+        }
+    }
+}
+
+/* Esc's and F5's mark, then the line again on the next row, at the column it started at. */
+static void restart_line(DosChars *chars, Vm *vm, Dos *dos, uint8_t mark)
+{
+    const uint8_t restart[] = {mark, CR, LF};
+
+    echo(vm, dos, restart, sizeof(restart));
+    for (uint8_t column = 0; column < chars->line_column; column++) {
+        echo_byte(vm, dos, ' ');
+    }
+    chars->line_length = 0;
+    chars->template_at = 0;
+}
+
+/* A key that is only a scan code, as the template keys use it. */
+static void template_key(DosChars *chars, Vm *vm, Dos *dos, uint8_t scan, uint8_t limit)
+{
+    switch (scan) {
+    case KEY_F1:
+    case KEY_RIGHT:
+        (void) template_copy(chars, vm, dos, limit);
+        break;
+    case KEY_F3:
+        while (template_copy(chars, vm, dos, limit)) {
+        }
+        break;
+    case KEY_F2:
+    case KEY_F4:
+        chars->template_wait = scan;
+        break;
+    case KEY_DEL:
+        if (chars->template_at < chars->template_length) {
+            chars->template_at++;
+        }
+        break;
+    case KEY_INS:
+        chars->inserting = !chars->inserting;
+        break;
+    case KEY_LEFT:
+        back_one(chars, vm, dos);
+        break;
+    case KEY_F5:
+        template_set(chars, chars->line, chars->line_length);
+        restart_line(chars, vm, dos, '@');
+        break;
+    default:
+        break;
+    }
+}
+
+/* F2's or F4's character: the template copied, or passed over, up to where it is next. */
+static void template_to(DosChars *chars, Vm *vm, Dos *dos, uint8_t byte, uint8_t limit)
+{
+    uint8_t wait = chars->template_wait;
+    uint8_t to = template_find(chars, byte);
+
+    chars->template_wait = 0;
+    if (to >= chars->template_length) {
+        return;
+    }
+    if (wait == KEY_F4) {
+        chars->template_at = to;
+        return;
+    }
+    while (chars->template_at < to && template_copy(chars, vm, dos, limit)) {
+    }
+}
+
 /*
  * The line under way, given the keys there are: true once Enter has ended it.
- * @p limit is the most characters it holds; keys past it are refused.
+ * @p limit is the most characters it holds; keys past it are refused. Its
+ * caller has set the template before the line starts.
  */
 static bool edit_line(DosChars *chars, Vm *vm, Dos *dos, uint8_t limit, bool *broke_out)
 {
@@ -259,11 +403,19 @@ static bool edit_line(DosChars *chars, Vm *vm, Dos *dos, uint8_t limit, bool *br
         chars->line_length = 0;
         chars->line_column = column;
         chars->scan_pending = false;
+        chars->template_at = 0;
+        chars->inserting = false;
+        chars->template_wait = 0;
     }
     while (!(*broke_out = break_marked(chars, vm)) && take_key(chars, vm, dos, &code)) {
         uint8_t byte = (uint8_t) (code & 0xFFU);
 
         if (byte == 0) {
+            template_key(chars, vm, dos, (uint8_t) (code >> 8), limit);
+            continue;
+        }
+        if (chars->template_wait != 0 && byte != CTRL_C && byte != CR) {
+            template_to(chars, vm, dos, byte, limit);
             continue;
         }
         switch (byte) {
@@ -275,32 +427,19 @@ static bool edit_line(DosChars *chars, Vm *vm, Dos *dos, uint8_t limit, bool *br
             chars->line_active = false;
             return true;
         case BS:
-            if (chars->line_length != 0) {
-                static const uint8_t back[] = {BS, ' ', BS};
-
-                chars->line_length--;
-                echo(vm, dos, back, sizeof(back));
-            }
+            back_one(chars, vm, dos);
             break;
-        case ESC: {
-            static const uint8_t restart[] = {'\\', CR, LF};
-
-            echo(vm, dos, restart, sizeof(restart));
-            for (uint8_t column = 0; column < chars->line_column; column++) {
-                echo_byte(vm, dos, ' ');
-            }
-            chars->line_length = 0;
+        case ESC:
+            restart_line(chars, vm, dos, '\\');
             break;
-        }
         default:
             if (chars->line_length >= limit) {
                 echo_byte(vm, dos, BEL);
             } else {
                 chars->line[chars->line_length++] = byte;
-                if (byte < ' ' && byte != TAB) {
-                    echo_control(vm, dos, byte);
-                } else {
-                    echo_byte(vm, dos, byte);
+                echo_typed(vm, dos, byte);
+                if (!chars->inserting && chars->template_at < chars->template_length) {
+                    chars->template_at++;
                 }
             }
             break;
@@ -319,6 +458,24 @@ static chars_call_t buffered(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs)
 
     if (!cpu_read(vm, regs->ds, at, &size, 1) || size == 0) {
         return CharsAnswered;
+    }
+    /*
+     * The template is what the buffer holds from the line before, when a CR
+     * ends it within the buffer, as COMMAND.COM's keeps its last command
+     * (D2's CT: F3 gave it back); anything else is none (PROVISIONAL).
+     */
+    if (!chars->line_active) {
+        uint8_t kept = 0;
+        uint8_t text[CHARS_LINE];
+        uint8_t end = 0;
+
+        (void) cpu_read(vm, regs->ds, (uint16_t) (at + 1U), &kept, 1);
+        if (kept >= size || kept >= CHARS_LINE ||
+            !cpu_read(vm, regs->ds, (uint16_t) (at + 2U), text, kept) ||
+            !cpu_read(vm, regs->ds, (uint16_t) (at + 2U + kept), &end, 1) || end != CR) {
+            kept = 0;
+        }
+        template_set(chars, text, kept);
     }
     if (!edit_line(chars, vm, dos, (uint8_t) (size - 1U), &interrupted)) {
         return interrupted ? broke(chars, vm, dos) : CharsWait;
@@ -344,6 +501,10 @@ static chars_call_t read_con(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs)
     if (!chars->con_end && chars->cooked_taken >= chars->cooked_length) {
         static const uint8_t line_end[] = {CR, LF};
 
+        /* DOS's own buffer keeps 3Fh's line before as its template (PROVISIONAL). */
+        if (!chars->line_active) {
+            template_set(chars, chars->line, chars->line_length);
+        }
         if (!edit_line(chars, vm, dos, CHARS_LINE - 1U, &interrupted)) {
             return interrupted ? broke(chars, vm, dos) : CharsWait;
         }

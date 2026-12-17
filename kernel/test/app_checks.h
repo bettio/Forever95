@@ -2996,6 +2996,9 @@
 /* k32.dos_chars: DOS's character input, with keys typed ahead (ADR-310). */
 #define APP_DOS_CHARS_RAN 0x0001
 
+/* k32.dos_template: 0Ah's template keys over the line before, with keys typed ahead (ADR-332). */
+#define APP_DOS_TEMPLATE_RAN 0x0001
+
 /* k32.dos_run: a DOS program run from C:\DOS by its name, ended with 0 (ADR-311). */
 #define APP_DOS_RUN_ENDED 0x0001
 

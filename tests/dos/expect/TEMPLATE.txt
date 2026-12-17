@@ -1,0 +1,12 @@
+=TEMPLATE:line|n=0|len=3|text=dir
+=TEMPLATE:line|n=1|len=3|text=dir
+=TEMPLATE:line|n=2|len=2|text=di
+=TEMPLATE:line|n=3|len=2|text=xi
+=TEMPLATE:line|n=4|len=1|text=i
+=TEMPLATE:line|n=5|len=3|text=abc
+=TEMPLATE:line|n=6|len=2|text=ab
+=TEMPLATE:line|n=7|len=1|text=b
+=TEMPLATE:line|n=8|len=2|text=xb
+=TEMPLATE:line|n=9|len=2|text=xb
+=TEMPLATE:line|n=10|len=2|text=pq
+=TEMPLATE:END|verdict=0

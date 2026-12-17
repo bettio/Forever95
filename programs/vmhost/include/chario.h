@@ -36,6 +36,17 @@ typedef struct
     uint8_t line[CHARS_LINE];
     uint8_t line_length;
     uint8_t line_column;
+    /*
+     * The line's template: 0Ah's caller's buffer as the line before left it,
+     * or 3Fh's line before; the place the next template key takes from,
+     * whether typing inserts, and F2's or F4's scan code while it waits for
+     * the character it looks for.
+     */
+    uint8_t template_text[CHARS_LINE];
+    uint8_t template_length;
+    uint8_t template_at;
+    bool inserting;
+    uint8_t template_wait;
     /* 3Fh's finished line, CR LF after it, and how much of it was handed out. */
     uint8_t cooked[CHARS_LINE + 2U];
     uint16_t cooked_length;

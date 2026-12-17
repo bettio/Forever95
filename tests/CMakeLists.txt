@@ -1084,6 +1084,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME D1SCR SOURCES d1scr.c OUT_VARIABLE dos_d1scr_program)
     forever95_build_dos_fixture(NAME KEYS SOURCES keys.c OUT_VARIABLE dos_keys_program)
     forever95_build_dos_fixture(NAME CHARS SOURCES chars.c OUT_VARIABLE dos_chars_program)
+    forever95_build_dos_fixture(NAME TEMPLATE SOURCES template.c OUT_VARIABLE dos_template_program)
     forever95_build_dos_fixture(NAME D1MPLX SOURCES d1mplx.c OUT_VARIABLE dos_d1mplx_program)
     forever95_build_dos_fixture(NAME D1CLOSE SOURCES d1close.c OUT_VARIABLE dos_d1close_program)
     forever95_build_dos_fixture(NAME CLOSING SOURCES closing.c OUT_VARIABLE dos_closing_program)
@@ -24095,6 +24096,43 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             DEF kernel32_dos_chars.def
             PROFILE minimal
             OUT_VARIABLE FOREVER95_APP_DOS_CHARS_FIXTURE)
+        # ADR-332: 0Ah's template keys over the line before, lines read into
+        # one buffer as COMMAND.COM reads its own, with keys written into the
+        # console before TEMPLATE.EXE starts; each line it was given.
+        file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_template.txt"
+            CONTENT "dir DOS\nfile DOS\\TEMPLATE.EXE ${dos_template_program}\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+            @ONLY)
+        forever95_build_disk(
+            NAME dos_template
+            MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_template.txt"
+            FILES "${dos_template_program}" "${FOREVER95_DOSHOST_PROGRAM}"
+            OUT_VARIABLE FOREVER95_DISK_DOS_TEMPLATE)
+        forever95_build_pe_fixture(
+            NAME app_dos_template
+            SOURCE app_dos_template.c
+            DEF kernel32_dos_template.def
+            PROFILE minimal
+            OUT_VARIABLE FOREVER95_APP_DOS_TEMPLATE_FIXTURE)
+        forever95_add_qemu_test(
+            NAME k32.dos_template
+            APP "${FOREVER95_APP_DOS_TEMPLATE_FIXTURE}"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_TEMPLATE}"
+            LABELS "component;win32;process"
+            TIMEOUT 60
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/TEMPLATE.txt"
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "LOADED: C:\\DOS\\TEMPLATE.EXE"
+                "CHECK: dos_template_ran PASS"
+                "CHECK: space_destroyed PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
         forever95_add_qemu_test(
             NAME k32.dos_chars
             ALSO_CPU 486
