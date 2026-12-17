@@ -668,8 +668,11 @@ forever95_add_qemu_test(
         "CPU_EXCEPTION:"
         "FAIL")
 
+# The module lines as GRUB passes them, a module's name without its path: these
+# boot from an image (QEMU's loader passes each line whole, its path first).
 forever95_add_qemu_test(
     NAME boot.module
+    ISO
     LABELS "boot"
     APP "${FOREVER95_MODULE_PROBE}"
     EXPECT
@@ -854,6 +857,7 @@ list(SUBLIST module_filler 0 2 module_filler_two)
 
 forever95_add_qemu_test(
     NAME boot.many_modules
+    ISO
     APP "${FOREVER95_MODULE_PROBE}"
     LIBRARIES ${module_filler_fits}
     LABELS "boot"
@@ -910,10 +914,11 @@ forever95_add_qemu_test(
 # The kernel keeps 128 bytes of its command line, its NUL included, and 256
 # of each module's line. A line that does not fit stops the boot rather than
 # be cut, as its last word, or the program's arguments, would be other ones
-# (ADR-355). GRUB passes the line as it is, so the longest, 127 bytes, runs
-# its suite, and one more stops the boot.
+# (ADR-355). These boot from an image: GRUB passes the line as it is, so the
+# longest, 127 bytes, runs its suite, and one more stops the boot.
 forever95_add_qemu_test(
     NAME boot.command_line_longest
+    ISO
     APP "${FOREVER95_MODULE_PROBE}"
     COMMAND_LINE "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA boot.module"
     LABELS "boot"
@@ -927,6 +932,7 @@ forever95_add_qemu_test(
 
 forever95_add_qemu_test(
     NAME boot.command_line_cut
+    ISO
     APP "${FOREVER95_MODULE_PROBE}"
     COMMAND_LINE "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA boot.module"
     LABELS "boot;negative"
@@ -939,6 +945,7 @@ forever95_add_qemu_test(
 
 forever95_add_qemu_test(
     NAME boot.module_line_cut
+    ISO
     APP "${FOREVER95_MODULE_PROBE}"
     ARGS "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
     LABELS "boot;negative"
@@ -973,6 +980,7 @@ forever95_add_qemu_test(
 
 forever95_add_qemu_test(
     NAME boot.input_module
+    ISO
     LABELS "boot"
     APP "${FOREVER95_MODULE_PROBE}"
     INPUT "${FOREVER95_INPUT_ECHO}"
@@ -13748,6 +13756,7 @@ if(FOREVER95_GUI)
     # scene hashes as it does in memory, however the loader laid it out.
     forever95_add_qemu_test(
         NAME gfx.lfb
+        ISO
         APP "${FOREVER95_MODULE_PROBE}"
         LABELS "gfx"
         EXPECT
@@ -27692,6 +27701,23 @@ add_test(NAME tools.local_binary
 set_tests_properties(tools.local_binary PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "local_binary: PASS")
+
+# Which way each test boots (cmake/QemuTest.cmake), read from this tree's own
+# test list: through QEMU's loader by default, from an image only for a
+# screenshot or ISO; no test boots from an image unnamed here or unseen.
+set(boot_path_cases
+    IMAGE=boot.command_line_longest IMAGE=boot.command_line_cut IMAGE=boot.module_line_cut
+    IMAGE=boot.module IMAGE=boot.many_modules IMAGE=boot.input_module
+    DIRECT=boot.module_missing)
+if(FOREVER95_GUI)
+    list(APPEND boot_path_cases IMAGE=gfx.lfb IMAGE=gfx.screendump DIRECT=gfx.no_framebuffer)
+endif()
+add_test(NAME tools.boot_paths
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_boot_paths.py"
+            "${CMAKE_CTEST_COMMAND}" "${CMAKE_BINARY_DIR}" ${boot_path_cases})
+set_tests_properties(tools.boot_paths PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "boot_paths: PASS")
 
 # The harness's prefix mode (--stdout-until), held without QEMU on a guest of
 # my own: the run ends at the first whole line holding the text, and the

@@ -2,8 +2,9 @@
 #
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 #
-# forever95_add_qemu_test registers one booted test. Each test gets its own bootable
-# image so that no test can observe state left behind by another.
+# forever95_add_qemu_test registers one booted test. Each test boots a machine of
+# its own, from read-only inputs and a fresh copy of any disk, so that no test
+# can observe state left behind by another.
 #
 # INPUT names a file the kernel serves as the program's standard input. It goes
 # in as a second module called STDIN.TXT, and the application module is called
@@ -31,8 +32,13 @@
 # with the test controller. COMMAND_LINE replaces the suite name as the
 # kernel's command line, and DONE_MARKER the line that says the guest
 # finished well, for a kernel that has no suites and prints no verdict.
-# DIRECT boots through QEMU's own Multiboot loader even when an ISO could be
-# built, because the two paths hand the kernel different command lines.
+# A test boots through QEMU's own Multiboot loader (-kernel), its program and
+# libraries passed as modules, unless it takes a screenshot (SCREENDUMP,
+# SHOT_DUMPS) or says ISO: only GRUB sets a video mode for the kernel, and a
+# test of GRUB's own path (its command line, its framebuffer) needs GRUB. The
+# others get no image, so that a kernel change does not rewrite a copy of the
+# kernel per test. DIRECT, which predates that default, stays on the tests that
+# chose QEMU's loader for its command line.
 #
 # STDOUT_EXACT names a file of the program's output lines, which the output
 # has to match in order and with nothing else ("=" and a line, or "^" and a
@@ -191,7 +197,7 @@ function(forever95_build_boot_image)
 endfunction()
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SOUND;SOUND_EXPECT"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SOUND;SOUND_EXPECT"
         "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK;STDOUT_INTERLEAVED;ALLOW_FAULTS;BOOT_EXPECT" ${ARGN})
 
     if(NOT TEST_NAME)
@@ -389,7 +395,8 @@ function(forever95_add_qemu_test)
         list(APPEND harness_args --reject "${marker}")
     endforeach()
 
-    if(FOREVER95_CAN_BUILD_ISO AND NOT TEST_DIRECT)
+    if(FOREVER95_CAN_BUILD_ISO AND NOT TEST_DIRECT AND
+       (TEST_ISO OR TEST_SCREENDUMP OR TEST_SHOT_DUMPS))
         forever95_build_boot_image(
             NAME "${TEST_NAME}"
             KERNEL "${TEST_KERNEL}"
@@ -405,8 +412,8 @@ function(forever95_add_qemu_test)
 
         list(APPEND harness_args --iso "${iso_file}")
     else()
-        # Without GRUB tooling, QEMU loads the Multiboot kernel directly and
-        # passes the application as the single boot module.
+        # QEMU loads the Multiboot kernel itself and passes the modules: the
+        # default, and the only way without GRUB tooling.
         list(APPEND harness_args
             --kernel $<TARGET_FILE:${TEST_KERNEL}>
             --append "${TEST_COMMAND_LINE}")

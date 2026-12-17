@@ -4,8 +4,8 @@
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 """tools/run_qemu_test.py's prefix mode (--stdout-until), its interleaved
 streams (--stdout-interleaved), its allowed faults (--allow-fault) and its
-boots (--boots, --expect-boot) and its two IDE disks (--drive,
---slave-drive), held without QEMU.
+boots (--boots, --expect-boot), its two IDE disks (--drive,
+--slave-drive) and the command it saves beside the log, held without QEMU.
 
 A guest of my own, a Python process, prints program lines and then hangs: the
 run ends at the first whole line that holds the text, long before its
@@ -37,6 +37,7 @@ import argparse
 import hashlib
 import importlib.util
 import os
+import shlex
 import subprocess
 import sys
 import time
@@ -305,6 +306,13 @@ def main():
            "index=0" not in " ".join(slave_only) and "-boot" in slave_only)
     expect("a disk with -kernel needs no boot order",
            "-boot" not in command("c.img", "d.img", None))
+
+    # The command beside the log, which a shell takes back as it was run.
+    run = ["qemu", "-kernel", "k", "-initrd", "a.exe APP.EXE -- x,b.dll B.DLL"]
+    saved = harness.save_command(os.path.join(work, "saved.log"), run)
+    expect("the command beside the log, as a shell takes it back",
+           saved == Path(work, "saved.qemu") and
+           shlex.split(saved.read_text(encoding="utf-8")) == run)
 
     for failure in failures:
         print(f"FAIL {failure}")

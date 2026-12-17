@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import socket
 import struct
@@ -161,6 +162,15 @@ class Qmp:
     def close(self):
         self.reader.close()
         self.socket.close()
+
+
+def save_command(log, command):
+    """Write the QEMU command beside the log, as a shell takes it back, so that a
+    run, above all a direct one with no image to boot, can be repeated by hand."""
+    path = Path(log).with_suffix(".qemu")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(shlex.join(command) + "\n", encoding="utf-8")
+    return path
 
 
 def take_screendump(process, qmp_socket, path, deadline):
@@ -771,6 +781,7 @@ def main():
                                  time.monotonic() + args.timeout)
 
     command = build_command(args)
+    save_command(args.log, command)
     try:
         if args.boots == 1:
             output, timed_out, failures = run_guest(command, args.timeout, args.screendump,
