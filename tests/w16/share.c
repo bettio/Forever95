@@ -10,8 +10,10 @@
  * R32.EXE): OF_EXIST, OF_READ and OF_READ with OF_SHARE_DENY_WRITE open it;
  * OF_READWRITE asks in the system-modal System Error box, where the runner
  * types Retry, which asks again, then Cancel, which answers -1 with
- * nErrCode 2; OF_DELETE answers -1 with 5 and no box, and 41h the carry with
- * 5. Handles are ours, so an open is shown as 1.
+ * nErrCode 2; OF_WRITE with OF_SHARE_EXCLUSIVE, an installer's deleter's
+ * poll, answers -1 with 32 and no box (W1); OF_DELETE answers -1 with 5 and
+ * no box, and 41h the carry with 5. Handles are ours, so an open is shown as
+ * 1.
  */
 #include "kit.h"
 
@@ -47,16 +49,19 @@ int w16_main(void)
     int read_error;
     int write_error;
     int deny_error;
+    int exclusive_error;
     int delete_error;
     int exist = open_mode(OF_EXIST, &exist_error);
     int read = open_mode(OF_READ, &read_error);
     int write;
     int deny;
+    int exclusive;
     int deleted;
     unsigned at;
 
     write = open_mode(OF_READWRITE, &write_error);
     deny = open_mode(OF_READ | OF_SHARE_DENY_WRITE, &deny_error);
+    exclusive = open_mode(OF_WRITE | OF_SHARE_EXCLUSIVE, &exclusive_error);
     deleted = open_mode(OF_DELETE, &delete_error);
     for (at = 0; at < sizeof(r); at++) {
         ((BYTE *) &r)[at] = 0;
@@ -71,6 +76,8 @@ int w16_main(void)
     w16_dec("readwrite", write);
     w16_dec("rw_err", write_error);
     w16_dec("denywrite", deny);
+    w16_dec("exclusive", exclusive);
+    w16_dec("ex_err", exclusive_error);
     w16_dec("delete", deleted);
     w16_dec("del_err", delete_error);
     w16_hex("ax41", r.ax, 4);

@@ -23,6 +23,7 @@
 
 /* OpenFile's styles (WINDOWS.H). */
 #define OF_ACCESS_SHARE 0x0073U
+#define OF_SHARE_MODE 0x0070U
 #define OF_PARSE 0x0100U
 #define OF_DELETE 0x0200U
 #define OF_CREATE 0x1000U
@@ -180,11 +181,16 @@ static bool has_directory(const char *name)
 }
 
 /*
- * An open as 3Dh or 3Ch makes it. A sharing violation is INT 24h's to
- * answer, as Windows 95 answered OpenFile on a running program's EXE (W3:
- * Q103RUNF): the System Error box asks, system-modal, Cancel or Retry;
- * Retry opens again, and Cancel fails the open with 2, the nErrCode W3
- * read. Other calls' opens fail with the violation (PROVISIONAL: B8).
+ * An open as 3Dh or 3Ch makes it. A sharing violation in compatibility mode,
+ * no sharing mode named, is INT 24h's to answer, as Windows 95 answered
+ * OF_READWRITE on a running program's EXE (W3: Q103RUNF): the System Error
+ * box asks, system-modal, Cancel or Retry; Retry opens again, and Cancel
+ * fails the open with 2, the nErrCode W3 read. An open that names a sharing
+ * mode fails with the violation and asks nothing, as DOS answers one: an
+ * installer's deleter polls the running engine with OF_WRITE and
+ * OF_SHARE_EXCLUSIVE until it ends, and Windows 95 showed no box there (W1,
+ * Acrobat's install between d07 and d09; the 32 PROVISIONAL: B8). Other
+ * calls' opens fail with the violation (PROVISIONAL: B8).
  */
 static bool open_asking(W16Host *host, const char *path, uint16_t style, uint16_t *handle_out,
                         uint16_t *error_out)
@@ -197,7 +203,7 @@ static bool open_asking(W16Host *host, const char *path, uint16_t style, uint16_
                           (uint8_t) (style & OF_ACCESS_SHARE), 0, handle_out, error_out)) {
             return true;
         }
-        if (*error_out != DOS_ERROR_SHARING_VIOLATION) {
+        if (*error_out != DOS_ERROR_SHARING_VIOLATION || (style & OF_SHARE_MODE) != 0) {
             return false;
         }
         if (host->os->white_box(host->os_context, SHARE_TITLE, SHARE_QUESTION, codes) != 2) {
