@@ -69,6 +69,7 @@
 
 #ifdef CONFIG_GUI
 #include "display.h"
+#include "served.h"
 #include "user32.h"
 #endif
 #endif
@@ -2032,6 +2033,54 @@ static bool entry_point_is_in_image(void)
  * what giving the space back has to restore, to the byte (ADR-054).
  */
 static PhysSnapshot space_baseline;
+
+/*
+ * Whether a screenshot's boot started the display driver before the suite
+ * (ADR-403). It runs to the end like the kernel: the suite's programs end
+ * around it, and only they are counted.
+ */
+static bool display_first;
+
+void suites_start_display(const SuiteContext *context)
+{
+#ifdef CONFIG_GUI
+    ComponentBootReport report;
+
+    display_first = true;
+    qemu_test_check("display_started", component_boot_start(context->catalog, context->allocator,
+                                                            &report) == ComponentBootStarted &&
+                                           display_is_served());
+#else
+    (void) context;
+#endif
+}
+
+static void end_others(const Win32Process *keep)
+{
+    if (display_first) {
+        process_end_others_but_components(keep);
+    } else {
+        process_end_others(keep);
+    }
+}
+
+static uint32_t programs_count(void)
+{
+    return process_count() - (display_first ? components_live() : 0U);
+}
+
+static uint32_t programs_running_count(void)
+{
+    return process_running_count() - (display_first ? components_live() : 0U);
+}
+
+/* No program's thread is the current one: the display driver's may be, having presented last. */
+static bool no_program_current(void)
+{
+    const Thread *thread = thread_current();
+
+    return thread == NULL || (display_first && component_of(thread->process) != NULL);
+}
 
 /* Everything the current process holds goes back, and the kernel's directory is loaded. */
 static size_t reap_program(void)
@@ -4317,7 +4366,7 @@ static void run_drive_checks(const SuiteContext *context, const AppCheck *checks
     qemu_test_check("files_closed", file_objects_live() == 0);
 
     space_baseline = before;
-    process_end_others(process_current());
+    end_others(process_current());
 
     qemu_test_check("volumes_released",
                     volumes_live() == 0 && components_live() == 0 && component_regions_live() == 0);
@@ -4423,7 +4472,7 @@ static void run_wave_checks(const SuiteContext *context, const AppCheck *checks,
     qemu_test_check("wave_after_run", wave_ready() && !wave_held());
 
     space_baseline = before;
-    process_end_others(process_current());
+    end_others(process_current());
 
     qemu_test_check("wave_released", !wave_live() && volumes_live() == 0 &&
                                          components_live() == 0 && component_regions_live() == 0);
@@ -5703,7 +5752,7 @@ static bool gui_nothing_live(void)
  */
 static void check_view_ended(void)
 {
-    qemu_test_check("view_ended", process_running_count() == 0);
+    qemu_test_check("view_ended", programs_running_count() == 0);
 }
 
 /* A key typed with keybd_event while the typist waits reaches another thread's window. */
@@ -8784,7 +8833,7 @@ static bool is_missing_spawn_refused(const SuiteContext *context)
     process_spawn_error_t spawned = process_spawn_boot_object(
         context->catalog, context->allocator, MISSING_PROGRAM_NAME, NULL, &process, &error);
 
-    return spawned == ProcessSpawnNotFound && process == NULL && process_count() == 0 &&
+    return spawned == ProcessSpawnNotFound && process == NULL && programs_count() == 0 &&
            process_current() == NULL &&
            phys_snapshot_equal(phys_snapshot(context->allocator), before);
 }
@@ -8868,7 +8917,7 @@ static void run_sequence_checks(const SuiteContext *context)
 
         report_phys("after_reap", after);
         returned = returned && left_mapped == 0 && phys_snapshot_equal(after, baseline) &&
-                   process_count() == 0 && cpu_read_cr3() == paging_kernel_space()->directory;
+                   programs_count() == 0 && cpu_read_cr3() == paging_kernel_space()->directory;
     }
 
     bool ended = spawned_all;
@@ -9076,7 +9125,7 @@ static void run_isolation_checks(const SuiteContext *context)
     PhysSnapshot after = phys_snapshot(context->allocator);
 
     report_phys("after_reap", after);
-    qemu_test_check("isolation_frames", left_mapped == 0 && process_count() == 0 &&
+    qemu_test_check("isolation_frames", left_mapped == 0 && programs_count() == 0 &&
                                             phys_snapshot_equal(after, baseline) &&
                                             cpu_read_cr3() == paging_kernel_space()->directory);
 }
@@ -9152,7 +9201,7 @@ static void run_mapping_shared_checks(const SuiteContext *context)
     PhysSnapshot after = phys_snapshot(context->allocator);
 
     report_phys("after_reap", after);
-    qemu_test_check("mapshare_frames", left_mapped == 0 && process_count() == 0 &&
+    qemu_test_check("mapshare_frames", left_mapped == 0 && programs_count() == 0 &&
                                            phys_snapshot_equal(after, baseline) &&
                                            shared_objects_live(shared_objects_machine()) == 0 &&
                                            shared_views_live(shared_views_machine()) == 0);
@@ -9478,8 +9527,8 @@ static void run_sched_threads_checks(const SuiteContext *context)
     report_phys("after_reap", after);
     qemu_test_check("sched_threads_destroyed", thread_find(tids[0]) == NULL &&
                                                    thread_find(worker_tid) == NULL &&
-                                                   thread_current() == NULL);
-    qemu_test_check("sched_frames", left_mapped == 0 && process_count() == 0 &&
+                                                   no_program_current());
+    qemu_test_check("sched_frames", left_mapped == 0 && programs_count() == 0 &&
                                         phys_snapshot_equal(after, baseline) &&
                                         cpu_read_cr3() == paging_kernel_space()->directory);
 }
@@ -9540,8 +9589,8 @@ static void run_x87_pair(const SuiteContext *context, bool preempted)
     report_phys("after_reap", after);
     qemu_test_check("sched_threads_destroyed", thread_find(tids[0]) == NULL &&
                                                    thread_find(tids[1]) == NULL &&
-                                                   thread_current() == NULL);
-    qemu_test_check("sched_frames", left_mapped == 0 && process_count() == 0 &&
+                                                   no_program_current());
+    qemu_test_check("sched_frames", left_mapped == 0 && programs_count() == 0 &&
                                         phys_snapshot_equal(after, baseline) &&
                                         cpu_read_cr3() == paging_kernel_space()->directory);
 }
@@ -9607,7 +9656,7 @@ static void run_timer_tick_checks(const SuiteContext *context)
     size_t left_mapped = process_reap(process);
 
     qemu_test_check("timer_frames",
-                    left_mapped == 0 && process_count() == 0 &&
+                    left_mapped == 0 && programs_count() == 0 &&
                         phys_snapshot_equal(phys_snapshot(context->allocator), baseline));
 }
 
@@ -9765,7 +9814,7 @@ static void run_irq_stress_checks(const SuiteContext *context)
     size_t left_mapped = process != NULL ? process_reap(process) : 0;
 
     qemu_test_check("stress_frames",
-                    left_mapped == 0 && process_count() == 0 &&
+                    left_mapped == 0 && programs_count() == 0 &&
                         phys_snapshot_equal(phys_snapshot(context->allocator), baseline));
 }
 
@@ -9821,7 +9870,7 @@ static void run_sched_park_storm_checks(const SuiteContext *context)
     size_t left_mapped = process != NULL ? process_reap(process) : 0;
 
     qemu_test_check("park_storm_frames",
-                    left_mapped == 0 && process_count() == 0 &&
+                    left_mapped == 0 && programs_count() == 0 &&
                         phys_snapshot_equal(phys_snapshot(context->allocator), baseline));
 }
 
@@ -9888,7 +9937,7 @@ static void run_sched_processes_checks(const SuiteContext *context)
     PhysSnapshot after = phys_snapshot(context->allocator);
 
     report_phys("after_reap", after);
-    qemu_test_check("sched_frames", left_mapped == 0 && process_count() == 0 &&
+    qemu_test_check("sched_frames", left_mapped == 0 && programs_count() == 0 &&
                                         phys_snapshot_equal(after, baseline) &&
                                         cpu_read_cr3() == paging_kernel_space()->directory);
 }
@@ -9990,7 +10039,7 @@ static void run_sched_preempt_checks(const SuiteContext *context, size_t process
     PhysSnapshot after = phys_snapshot(context->allocator);
 
     report_phys("after_reap", after);
-    qemu_test_check("sched_frames", left_mapped == 0 && process_count() == 0 &&
+    qemu_test_check("sched_frames", left_mapped == 0 && programs_count() == 0 &&
                                         phys_snapshot_equal(after, baseline) &&
                                         cpu_read_cr3() == paging_kernel_space()->directory);
 }
@@ -10075,8 +10124,8 @@ static void run_sched_wait_checks(const SuiteContext *context, bool worker_exits
     report_phys("after_reap", after);
     qemu_test_check("sched_threads_destroyed", thread_find(tids[0]) == NULL &&
                                                    thread_find(tids[1]) == NULL &&
-                                                   thread_current() == NULL);
-    qemu_test_check("sched_frames", left_mapped == 0 && process_count() == 0 &&
+                                                   no_program_current());
+    qemu_test_check("sched_frames", left_mapped == 0 && programs_count() == 0 &&
                                         phys_snapshot_equal(after, baseline) &&
                                         cpu_read_cr3() == paging_kernel_space()->directory);
 }
@@ -10147,7 +10196,7 @@ static void run_sched_early_end_checks(const SuiteContext *context, bool worker_
     report_phys("after_reap", after);
     qemu_test_check("sched_threads_destroyed",
                     thread_find(tids[0]) == NULL && thread_find(tids[1]) == NULL);
-    qemu_test_check("sched_frames", left_mapped == 0 && process_count() == 0 &&
+    qemu_test_check("sched_frames", left_mapped == 0 && programs_count() == 0 &&
                                         phys_snapshot_equal(after, baseline) &&
                                         cpu_read_cr3() == paging_kernel_space()->directory);
 }
@@ -10201,7 +10250,7 @@ static void run_sched_fault_other_runs_checks(const SuiteContext *context)
     PhysSnapshot after = phys_snapshot(context->allocator);
 
     report_phys("after_reap", after);
-    qemu_test_check("sched_frames", left_mapped == 0 && process_count() == 0 &&
+    qemu_test_check("sched_frames", left_mapped == 0 && programs_count() == 0 &&
                                         phys_snapshot_equal(after, baseline) &&
                                         cpu_read_cr3() == paging_kernel_space()->directory);
 }
@@ -10380,8 +10429,8 @@ static void check_reaped(const SuiteContext *context, Win32Process *const *proce
 
     report_phys("after_reap", after);
     report_kernel_stacks();
-    qemu_test_check("thread_frames", left_mapped == 0 && process_count() == 0 &&
-                                         thread_current() == NULL &&
+    qemu_test_check("thread_frames", left_mapped == 0 && programs_count() == 0 &&
+                                         no_program_current() &&
                                          phys_snapshot_equal(after, baseline) &&
                                          cpu_read_cr3() == paging_kernel_space()->directory);
 }
@@ -11757,7 +11806,7 @@ static Win32Process *start_shown_program(const SuiteContext *context)
     process_queue(program);
     scheduler_run();
     qemu_test_check("console_waiting",
-                    process_outcome(program) == ProcessStalled && process_running_count() == 2);
+                    process_outcome(program) == ProcessStalled && programs_running_count() == 2);
 
     return program;
 }
@@ -11799,7 +11848,7 @@ static void finish_shown_program(const SuiteContext *context, Win32Process *prog
         scheduler_run();
     }
     check_view_ended();
-    process_end_others(program);
+    end_others(program);
     check_reaped(context, &program, 1, baseline);
     qemu_test_check("objects_released", consoles_live() == 0);
     qemu_test_check("gui_released", gui_nothing_live());
@@ -12099,7 +12148,7 @@ static void run_console_menu_checks(const SuiteContext *context, bool held)
         return;
     }
     type_host_keys();
-    qemu_test_check("menu_view_waiting", process_running_count() == 2);
+    qemu_test_check("menu_view_waiting", programs_running_count() == 2);
     report_console_frame("console_menu", held);
 
     for (uint32_t index = 0; index < KEYBOARD_MENU_ESCAPE_LEN; index++) {
@@ -12108,7 +12157,7 @@ static void run_console_menu_checks(const SuiteContext *context, bool held)
     user32_route_input();
     scheduler_run();
     qemu_test_check("menu_closed",
-                    process_outcome(program) == ProcessStalled && process_running_count() == 2);
+                    process_outcome(program) == ProcessStalled && programs_running_count() == 2);
     finish_shown_program(context, program, baseline);
 }
 
@@ -12126,7 +12175,7 @@ static void run_console_menu_ended_checks(const SuiteContext *context)
         return;
     }
     type_host_keys();
-    qemu_test_check("menu_view_waiting", process_running_count() == 2);
+    qemu_test_check("menu_view_waiting", programs_running_count() == 2);
     finish_shown_program(context, program, baseline);
 }
 
@@ -12200,7 +12249,7 @@ static void run_gui_notepad_file_checks(const SuiteContext *context)
                           ? process_exit_code_of(processes[1])
                           : 0);
 
-    process_end_others(NULL);
+    end_others(NULL);
     qemu_test_check("volumes_released", volumes_live() == 0 && components_live() == 0);
     check_reaped(context, processes, processes[1] != NULL ? 2 : 1, baseline);
     qemu_test_check("gui_released", gui_nothing_live());
@@ -13202,8 +13251,8 @@ static void run_finish_line_checks(const SuiteContext *context)
     PhysSnapshot end = phys_snapshot(context->allocator);
 
     report_phys("finish_end", end);
-    qemu_test_check("finish_frames", phys_snapshot_equal(end, boot) && process_count() == 0 &&
-                                         thread_current() == NULL);
+    qemu_test_check("finish_frames", phys_snapshot_equal(end, boot) && programs_count() == 0 &&
+                                         no_program_current());
     qemu_test_check("boot_objects_intact", boot_objects_intact(context->catalog));
     qemu_test_check("sections_released", thread_sections_live() == 0);
 }
@@ -13255,7 +13304,7 @@ static void run_pool_full_checks(const SuiteContext *context)
     }
 
     qemu_test_check("pool_frames",
-                    left_mapped == 0 && process_count() == 0 &&
+                    left_mapped == 0 && programs_count() == 0 &&
                         phys_snapshot_equal(phys_snapshot(context->allocator), baseline));
 }
 
@@ -13290,12 +13339,12 @@ static void finish_program(const SuiteContext *context)
     uint32_t tid = thread != NULL ? thread->tid : 0;
     KernelStack kernel_stack = thread != NULL ? thread->kernel_stack : (KernelStack) {0, 0};
 
-    process_end_others(process_current());
+    end_others(process_current());
 
     size_t left_mapped = reap_program();
     PhysSnapshot after = phys_snapshot_after(context->allocator);
 
-    qemu_test_check("processes_released", process_count() == 0);
+    qemu_test_check("processes_released", programs_count() == 0);
 
     /*
      * The thread's slot is free and its kernel stack unmapped; that its frames
@@ -13303,7 +13352,7 @@ static void finish_program(const SuiteContext *context)
      */
     if (tid != 0) {
         qemu_test_check("thread_destroyed",
-                        thread_find(tid) == NULL && thread_current() == NULL &&
+                        thread_find(tid) == NULL && no_program_current() &&
                             !vm_lookup(paging_kernel_space(), kernel_stack.base, NULL, NULL));
     }
 

@@ -23,6 +23,9 @@
 
 #define TEST_SUITE_NAME_SIZE 64
 
+/* The word a screenshot's command line starts with: the display driver first. */
+#define DISPLAY_FIRST_WORD "display"
+
 /* Too large for the kernel stack, and there is exactly one bring-up. */
 static KernelBoot boot;
 
@@ -54,6 +57,12 @@ void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
                     application != NULL && boot_module_size(application) > 0);
 
     SuiteContext context = {&boot.boot_info, &boot.allocator, &boot.catalog};
+
+    /* A screenshot's boot carries the display driver, started before the suite (ADR-403). */
+    if (kernel_command_has_word(multiboot_magic, multiboot_info_addr, DISPLAY_FIRST_WORD)) {
+        suites_start_display(&context);
+    }
+
     suites_run(suite, &context);
 
     qemu_test_finish();

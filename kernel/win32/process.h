@@ -245,6 +245,11 @@ void process_terminate_others(const Win32Process *keep);
 void process_end_others(const Win32Process *keep);
 
 /**
+ * @brief process_end_others, components aside: a test's boot services run on (ADR-403)
+ */
+void process_end_others_but_components(const Win32Process *keep);
+
+/**
  * @brief End the session's processes, as ExitWindowsEx ends them (ADR-203)
  *
  * Every running process ends with code 0 but @p init, the process showing

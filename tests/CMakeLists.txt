@@ -7635,7 +7635,7 @@ if(FOREVER95_GUI)
         SCREENDUMP "${FOREVER95_SCENE_DRAG_SHA256}"
         LABELS "gui;gfx;input"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             "GUI_TOP_WINDOW: title=U02PAINT"
             "GUI_FRAME_READY: scene=window"
             ${window_expect}
@@ -7648,7 +7648,7 @@ if(FOREVER95_GUI)
         SCREENDUMP "${FOREVER95_SCENE_SIZE_SHA256}"
         LABELS "gui;gfx;input"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             "GUI_TOP_WINDOW: title=U02PAINT"
             "GUI_FRAME_READY: scene=window"
             ${window_expect}
@@ -7738,7 +7738,7 @@ if(FOREVER95_GUI)
         SCREENDUMP "${FOREVER95_SCENE_MAXIMIZE_SHA256}"
         LABELS "gui;gfx;input"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             "GUI_TOP_WINDOW: title=U02PAINT"
             "GUI_FRAME_READY: scene=window"
             ${window_expect}
@@ -7783,7 +7783,7 @@ if(FOREVER95_GUI)
         SCREENDUMP "${FOREVER95_SCENE_FORM_SHA256}"
         LABELS "gui;gfx;input"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             "GUI_TOP_WINDOW: title=Forever95"
             "GUI_FRAME_READY: scene=window"
             ${window_expect}
@@ -7813,7 +7813,7 @@ if(FOREVER95_GUI)
         SCREENDUMP "${FOREVER95_SCENE_CURSOR_DESKTOP_SHA256}"
         LABELS "gui;gfx;input"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             "GUI_TOP_WINDOW: title=Forever95"
             "GUI_FRAME_READY: scene=window"
             ${window_expect}
@@ -7859,7 +7859,7 @@ if(FOREVER95_GUI)
         SCREENDUMP "${FOREVER95_SCENE_CLICK_COUNT_SHA256}"
         LABELS "gui;gfx;input"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             "GUI_TOP_WINDOW: title=Clicks: 2"
             "GUI_FRAME_READY: scene=click"
             "APP_EXIT: 0"
@@ -7919,7 +7919,7 @@ if(FOREVER95_GUI)
         SCREENDUMP "${FOREVER95_SCENE_TYPE_SHA256}"
         LABELS "gui;gfx;input"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             "GUI_TOP_WINDOW: title=Hi!"
             "GUI_FRAME_READY: scene=type"
             "APP_STDOUT: W95T|U10KEY|PASS|downs=5|chars=3|ups=5|text=Hi!"
@@ -8308,7 +8308,7 @@ if(FOREVER95_GUI)
             TIMEOUT 30
             LABELS "gui;gfx;input;calc"
             EXPECT
-                "GUI: desktop multiboot-fb"
+                "GUI: desktop served by display 640x480"
                 "GUI_CHILD_TEXT: id=0000019E text= 42."
                 "GUI_FRAME_READY: scene=calc"
                 "APP_EXIT: 0"
@@ -8405,7 +8405,7 @@ if(FOREVER95_GUI)
             TIMEOUT 30
             LABELS "gui;gfx;input;notepad"
             EXPECT
-                "GUI: desktop multiboot-fb"
+                "GUI: desktop served by display 640x480"
                 "GUI_CHILD_TEXT: id=0000000F text=Hi"
                 "GUI_FRAME_READY: scene=notepad"
                 "APP_EXIT: 0"
@@ -8506,7 +8506,7 @@ if(FOREVER95_GUI)
             TIMEOUT 30
             LABELS "gui;gfx;input;notepad"
             EXPECT
-                "GUI: desktop multiboot-fb"
+                "GUI: desktop served by display 640x480"
                 "GUI_TOP_WINDOW: title=Find"
                 "GUI_FRAME_READY: scene=notepad_find"
                 "APP_EXIT: 0"
@@ -8565,7 +8565,7 @@ if(FOREVER95_GUI)
             TIMEOUT 30
             LABELS "gui;gfx;input;notepad"
             EXPECT
-                "GUI: desktop multiboot-fb"
+                "GUI: desktop served by display 640x480"
                 "${notepad_final}"
                 "GUI_FRAME_READY: scene=notepad_final"
                 "APP_EXIT: 0"
@@ -8629,7 +8629,7 @@ if(FOREVER95_GUI)
             TIMEOUT 30
             LABELS "gui;gfx;input;notepad"
             EXPECT
-                "GUI: desktop multiboot-fb"
+                "GUI: desktop served by display 640x480"
                 "${notepad_typed}"
                 "GUI_FRAME_READY: scene=notepad_type"
                 "APP_EXIT: 0"
@@ -8669,7 +8669,7 @@ if(FOREVER95_GUI)
             TIMEOUT 30
             LABELS "gui;gfx;input;notepad"
             EXPECT
-                "GUI: desktop multiboot-fb"
+                "GUI: desktop served by display 640x480"
                 "${notepad_wrapped}"
                 "GUI_FRAME_READY: scene=notepad_wrap"
                 "APP_EXIT: 0"
@@ -8707,7 +8707,7 @@ if(FOREVER95_GUI)
             TIMEOUT 30
             LABELS "gui;gfx;input;notepad"
             EXPECT
-                "GUI: desktop multiboot-fb"
+                "GUI: desktop served by display 640x480"
                 "${notepad_scrolled}"
                 "GUI_FRAME_READY: scene=notepad_scroll"
                 "APP_EXIT: 0"
@@ -10279,7 +10279,7 @@ if(FOREVER95_GUI)
         SCREENDUMP "${FOREVER95_SCENE_MVP1_SHA256}"
         LABELS "gui;gfx"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             "GUI_FRAME_READY: scene=mvp1"
             ${scene_mvp1_expect}
         REJECT ${FOREVER95_W95T_REJECT})
@@ -13462,7 +13462,7 @@ if(FOREVER95_GUI)
         SCREENDUMP "${FOREVER95_SCENE_DIALOG_SHA256}"
         LABELS "gui;gfx;historical"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             "GUI_FRAME_READY: scene=dialog"
             "APP_STDOUT: W95T|Q18RES|PASS"
             "APP_EXIT: 0"
@@ -13499,7 +13499,7 @@ if(FOREVER95_GUI)
         TIMEOUT 120
         LABELS "gui;gfx;historical"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             "GUI_FRAME_READY: scene=scrollbar"
             "APP_STDOUT: W95T|Q32SBAR|PASS"
             "APP_EXIT: 0"
@@ -13539,7 +13539,7 @@ if(FOREVER95_GUI)
         SCREENDUMP "${FOREVER95_SCENE_COMBO_SHA256}"
         LABELS "gui;gfx"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             "GUI_FRAME_READY: scene=combo"
             "APP_EXIT: 0"
             "GUI_FRAME_HASH: scene=combo fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_COMBO_SHA256}"
@@ -13578,7 +13578,7 @@ if(FOREVER95_GUI)
         SCREENDUMP "${FOREVER95_SCENE_OWNER_DRAW_SHA256}"
         LABELS "gui;gfx"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             "GUI_FRAME_READY: scene=owner_draw"
             "APP_EXIT: 0"
             "GUI_FRAME_HASH: scene=owner_draw fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_OWNER_DRAW_SHA256}"
@@ -13616,7 +13616,7 @@ if(FOREVER95_GUI)
         SCREENDUMP "${FOREVER95_SCENE_TOOL_WINDOW_SHA256}"
         LABELS "gui;gfx"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             "GUI_FRAME_READY: scene=tool_window"
             "APP_EXIT: 0"
             "GUI_FRAME_HASH: scene=tool_window fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_TOOL_WINDOW_SHA256}"
@@ -13653,7 +13653,7 @@ if(FOREVER95_GUI)
         SCREENDUMP "${FOREVER95_SCENE_ABOUT_BOX_SHA256}"
         LABELS "gui;gfx"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             "GUI_FRAME_READY: scene=about_box"
             "APP_EXIT: 0"
             "GUI_FRAME_HASH: scene=about_box fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_ABOUT_BOX_SHA256}"
@@ -13691,7 +13691,7 @@ if(FOREVER95_GUI)
         SCREENDUMP "${FOREVER95_SCENE_BROWSE_BOX_SHA256}"
         LABELS "gui;gfx"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             "GUI_FRAME_READY: scene=browse_box"
             "APP_EXIT: 0"
             "GUI_FRAME_HASH: scene=browse_box fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_BROWSE_BOX_SHA256}"
@@ -13710,7 +13710,7 @@ if(FOREVER95_GUI)
         SCREENDUMP "${FOREVER95_SCENE_GDI_G05PEN_SHA256}"
         LABELS "gui;gfx;historical"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             "GUI_FRAME_READY: scene=gdi"
             "APP_STDOUT: W95T|G05PEN|PASS"
             "APP_EXIT: 0"
@@ -13801,6 +13801,7 @@ if(FOREVER95_GUI)
     # the pinned frame, and to what the guest says it drew (ADR-070).
     forever95_add_qemu_test(
         NAME gfx.screendump
+        ISO
         APP "${FOREVER95_MODULE_PROBE}"
         SCREENDUMP "${FOREVER95_SCENE_PRIMITIVES_SHA256}"
         LABELS "gfx"
@@ -13816,6 +13817,7 @@ if(FOREVER95_GUI)
     # alone.
     forever95_add_qemu_test(
         NAME gfx.screendump_rejects
+        ISO
         SUITE gfx.screendump
         APP "${FOREVER95_MODULE_PROBE}"
         SCREENDUMP "0000000000000000000000000000000000000000000000000000000000000000"
@@ -14788,7 +14790,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         SCREENDUMP "${FOREVER95_SCENE_GRIP_SHA256}"
         LABELS "gui;gfx;input;win32"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             "GUI_FRAME_READY: scene=grip"
             "APP_EXIT: 0"
             "GUI_FRAME_HASH: scene=grip fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_GRIP_SHA256}"
@@ -14832,7 +14834,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         SCREENDUMP "${FOREVER95_SCENE_MEMO_SCROLL_SHA256}"
         LABELS "gui;gfx;input;win32"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             "${memo_scrolled}"
             "GUI_FRAME_READY: scene=memo_scroll"
             "APP_EXIT: 0"
@@ -14877,7 +14879,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         SCREENDUMP "${FOREVER95_SCENE_EDIT_CONTEXT_SHA256}"
         LABELS "gui;gfx;input;win32"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             "${edit_context_text}"
             "GUI_FRAME_READY: scene=edit_context"
             "APP_EXIT: 0"
@@ -14911,7 +14913,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         SCREENDUMP "${FOREVER95_SCENE_KEYBOARD_MENU_SHA256}"
         LABELS "gui;gfx;input;win32"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             "GUI_FRAME_READY: scene=keyboard_menu"
             "APP_EXIT: 0"
         REJECT ${FOREVER95_W95T_REJECT})
@@ -14952,7 +14954,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         SCREENDUMP "${FOREVER95_SCENE_CURSOR_KEY_SHA256}"
         LABELS "gui;gfx;input;win32"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             "GUI_TOP_WINDOW: title=busy"
             "GUI_FRAME_READY: scene=window"
             ${window_expect}
@@ -14982,7 +14984,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         SCREENDUMP "${FOREVER95_SCENE_CURSOR_KEY_MOVE_SHA256}"
         LABELS "gui;gfx;input;win32"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             "GUI_FRAME_READY: scene=keyboard_menu"
             "APP_EXIT: 0"
         REJECT ${FOREVER95_W95T_REJECT})
@@ -15011,7 +15013,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         SCREENDUMP "${FOREVER95_SCENE_CURSOR_KEY_SIZE_SHA256}"
         LABELS "gui;gfx;input;win32"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             "GUI_FRAME_READY: scene=keyboard_menu"
             "APP_EXIT: 0"
         REJECT ${FOREVER95_W95T_REJECT})
@@ -17454,7 +17456,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         SCREENDUMP "${FOREVER95_SCENE_CLICK_ACTIVATE_SHA256}"
         LABELS "gui;gfx;input"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             "GUI_FRAME_READY: scene=click_activate"
             "CHECK: click_lower_activated PASS"
             "CHECK: gui_released PASS"
@@ -17781,7 +17783,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         SCREENDUMP "${FOREVER95_SCENE_CONSOLE_GLYPHS_SHA256}"
         LABELS "gui;gfx;win32"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             ${console_glyphs_expect}
         REJECT ${console_glyphs_reject})
 
@@ -17799,7 +17801,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         SCREENDUMP "${FOREVER95_SCENE_CONSOLE_FONTS_6X8_SHA256}"
         LABELS "gui;gfx;win32"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             ${console_glyphs_expect}
         REJECT ${console_glyphs_reject})
 
@@ -17812,7 +17814,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         SCREENDUMP "${FOREVER95_SCENE_CONSOLE_FONTS_10X18_SHA256}"
         LABELS "gui;gfx;win32"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             ${console_glyphs_expect}
         REJECT ${console_glyphs_reject})
 
@@ -17828,7 +17830,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         SCREENDUMP "${FOREVER95_SCENE_CONSOLE_FONTS_LIST_SHA256}"
         LABELS "gui;gfx;win32"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             ${console_glyphs_expect}
         REJECT ${console_glyphs_reject})
 
@@ -18022,7 +18024,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         SCREENDUMP "${FOREVER95_SCENE_CONSOLE_TYPED_SHA256}"
         LABELS "gui;gfx;input;win32"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             ${console_typed_expect}
         REJECT ${console_keys_reject})
 
@@ -18060,7 +18062,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         SCREENDUMP "${FOREVER95_SCENE_CONSOLE_MENU_SHA256}"
         LABELS "gui;gfx;input;win32"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             ${console_menu_expect}
         REJECT ${console_keys_reject})
 
@@ -20689,7 +20691,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         SCREENDUMP "${FOREVER95_SCENE_FOREIGN_MOVED_SHA256}"
         LABELS "gui;gfx;process"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             ${foreign_stay_expect}
         REJECT ${foreign_window_reject})
 
@@ -20703,7 +20705,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         SCREENDUMP "${FOREVER95_SCENE_FOREIGN_WINDOW_SHA256}"
         LABELS "gui;gfx;process"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             ${foreign_window_expect}
         REJECT ${foreign_window_reject})
 
@@ -20718,7 +20720,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         SCREENDUMP "${FOREVER95_SCENE_MVP2_D_SHA256}"
         LABELS "gui;gfx;process"
         EXPECT
-            "GUI: desktop multiboot-fb"
+            "GUI: desktop served by display 640x480"
             "GUI_FRAME_READY: scene=mvp2_d"
             ${mvp2_scenes}
             ${mvp2_expect}
@@ -27445,6 +27447,7 @@ if(FOREVER95_GUI)
 
     forever95_add_qemu_test(
         NAME component.display_grub
+        ISO
         SUITE component.display
         APP "${FOREVER95_COMPONENT_TEST_APP}"
         SYSTEM display
@@ -27464,6 +27467,7 @@ if(FOREVER95_GUI)
 
     forever95_add_qemu_test(
         NAME component.display_adopt
+        ISO
         SUITE component.display
         APP "${FOREVER95_COMPONENT_TEST_APP}"
         SYSTEM display_adopt
@@ -27944,7 +27948,9 @@ set(boot_path_cases
     IMAGE=boot.module IMAGE=boot.many_modules IMAGE=boot.input_module
     DIRECT=boot.module_missing)
 if(FOREVER95_GUI)
-    list(APPEND boot_path_cases IMAGE=gfx.lfb IMAGE=gfx.screendump DIRECT=gfx.no_framebuffer)
+    list(APPEND boot_path_cases IMAGE=gfx.lfb IMAGE=gfx.screendump IMAGE=gfx.screendump_rejects
+         IMAGE=component.display_grub IMAGE=component.display_adopt DIRECT=gfx.no_framebuffer
+         DIRECT=gui.mvp2_screendump DIRECT=component.display_std)
 endif()
 add_test(NAME tools.boot_paths
     COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_boot_paths.py"

@@ -1616,6 +1616,19 @@ void process_end_others(const Win32Process *keep)
     process_collect();
 }
 
+void process_end_others_but_components(const Win32Process *keep)
+{
+    for (size_t i = 0; i < PROCESS_POOL_SIZE; i++) {
+        Win32Process *process = &processes[i];
+
+        if (process != keep && process->component == NULL &&
+            process_pool.slots[i].state != ProcessSlotFree && process->running) {
+            process_terminate(process, PROCESS_ABNORMAL_EXIT_CODE);
+        }
+    }
+    process_collect();
+}
+
 /*
  * The kernel lock given up as a thread gives it up anywhere, what was left
  * for now done first, with interrupts on like any of the kernel's work.

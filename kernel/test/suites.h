@@ -37,6 +37,14 @@ typedef struct
  */
 void suites_run(const char *name, const SuiteContext *context);
 
+/**
+ * @brief Start the boot's start list before the suite: a screenshot's display driver (ADR-403)
+ *
+ * The memory there was before it is every program's baseline from then on:
+ * the driver ends with the program, as a DISK test's servers do.
+ */
+void suites_start_display(const SuiteContext *context);
+
 #ifdef __cplusplus
 }
 #endif

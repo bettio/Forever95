@@ -4,11 +4,12 @@
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 """Which way forever95_add_qemu_test boots each test, read from the tree's own
 test list (ctest --show-only=json-v1, so nothing runs): through QEMU's
-Multiboot loader by default, from a GRUB image only for a test that takes a
-screenshot or says ISO. Each name given as IMAGE=<test> must boot from an
-image, each DIRECT=<test> through -kernel; and a test that boots from an image
-with no screenshot must be one of the IMAGE names, so that no test slips back
-to an image unseen.
+Multiboot loader by default, a screenshot's too since the display driver sets
+the mode itself, and from a GRUB image only for a test that takes SHOTS dumps
+or says ISO. Each name given as IMAGE=<test> must boot from an image, each
+DIRECT=<test> through -kernel; and a test that boots from an image with no
+SHOTS dumps must be one of the IMAGE names, so that no test slips back to an
+image unseen.
 
   test_boot_paths.py CTEST BINARY_DIR [IMAGE=<test>|DIRECT=<test>]...
 """
@@ -44,9 +45,8 @@ def main():
     named = {name for kind, name in wanted if kind == "IMAGE"}
     for name, command in sorted(commands.items()):
         twin_of = name.rsplit(".", 1)[0] if name.endswith(".486") else name
-        if ("--iso" in command and "--screendump" not in command and
-                "--shot-dumps" not in command and twin_of not in named):
-            failures.append(f"{name}: boots from an image with no screenshot, and is not named")
+        if "--iso" in command and "--shot-dumps" not in command and twin_of not in named:
+            failures.append(f"{name}: boots from an image with no SHOTS dumps, and is not named")
 
     for failure in failures:
         print(f"FAIL {failure}")

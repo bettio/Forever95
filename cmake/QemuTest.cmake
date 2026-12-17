@@ -34,12 +34,14 @@
 # kernel's command line, and DONE_MARKER the line that says the guest
 # finished well, for a kernel that has no suites and prints no verdict.
 # A test boots through QEMU's own Multiboot loader (-kernel), its program and
-# libraries passed as modules, unless it takes a screenshot (SCREENDUMP,
-# SHOT_DUMPS) or says ISO: only GRUB sets a video mode for the kernel, and a
-# test of GRUB's own path (its command line, its framebuffer) needs GRUB. The
+# libraries passed as modules, unless it takes SHOTS dumps (SHOT_DUMPS) or says
+# ISO, for a test of GRUB's own path (its command line, its framebuffer). The
 # others get no image, so that a kernel change does not rewrite a copy of the
-# kernel per test. DIRECT, which predates that default, stays on the tests that
-# chose QEMU's loader for its command line.
+# kernel per test. A test with SCREENDUMP and no start list of its own carries
+# the display driver's (display), which sets the screen's mode through the
+# card's BIOS (ADR-403), and the word display on its command line, by which
+# the test kernel starts that list before the suite. DIRECT, which predates
+# the default, stays on the tests that chose QEMU's loader for its command line.
 #
 # STDOUT_EXACT names a file of the program's output lines, which the output
 # has to match in order and with nothing else ("=" and a line, or "^" and a
@@ -227,6 +229,12 @@ function(forever95_add_qemu_test)
         forever95_system_ini(system_ini "${TEST_NAME}" "${TEST_SHELL}" "${TEST_SHELL_ARGS}")
         list(APPEND TEST_LIBRARIES "${TEST_SHELL}" "${system_ini}")
     endif()
+    # A screenshot is of a screen the display driver set up (ADR-403).
+    set(display_first FALSE)
+    if(TEST_SCREENDUMP AND NOT TEST_SYSTEM AND NOT TEST_ISO)
+        set(TEST_SYSTEM display)
+        set(display_first TRUE)
+    endif()
     if(TEST_SYSTEM)
         get_property(system_modules GLOBAL PROPERTY FOREVER95_SYSTEM_${TEST_SYSTEM}_MODULES)
         if(NOT system_modules)
@@ -242,6 +250,9 @@ function(forever95_add_qemu_test)
     endif()
     if(NOT TEST_COMMAND_LINE)
         set(TEST_COMMAND_LINE "${TEST_SUITE}")
+        if(display_first)
+            set(TEST_COMMAND_LINE "display ${TEST_SUITE}")
+        endif()
     endif()
 
     set(log_dir "${CMAKE_BINARY_DIR}/tests/logs")
@@ -403,8 +414,7 @@ function(forever95_add_qemu_test)
         list(APPEND harness_args --reject "${marker}")
     endforeach()
 
-    if(FOREVER95_CAN_BUILD_ISO AND NOT TEST_DIRECT AND
-       (TEST_ISO OR TEST_SCREENDUMP OR TEST_SHOT_DUMPS))
+    if(FOREVER95_CAN_BUILD_ISO AND NOT TEST_DIRECT AND (TEST_ISO OR TEST_SHOT_DUMPS))
         forever95_build_boot_image(
             NAME "${TEST_NAME}"
             KERNEL "${TEST_KERNEL}"
