@@ -1,0 +1,8 @@
+# EXIT typed at the DOS prompt F95's MS-DOS mode gives, once its shell is up:
+# F95 then starts Forever95 again.
+wait 3000
+tap e
+tap x
+tap i
+tap t
+tap ret

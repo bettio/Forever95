@@ -23,11 +23,13 @@
 #include "gui_frame.h"
 #include "gui_gateway.h"
 #include "gui_window.h"
+#include "init_services.h"
 #include "libk.h"
 #include "system_dlls.h"
 #include "thread.h"
 #include "user32.h"
 #include "user32_internal.h"
+#include "user_startup.h"
 
 #define FAKE_DESKTOP_CLASS "FakeDesktopWClass"
 #define FAKE_DESKTOP_EX_STYLE 0x00000088U
@@ -74,6 +76,7 @@ static const uint8_t dimming[GFX_PATTERN_SIZE] = {0x55, 0xAA, 0x55, 0xAA, 0x55, 
 typedef struct ExitChoice
 {
     uint32_t flags;
+    bool dos;
 } ExitChoice;
 
 /* A fake desktop of any process's: while one is up, no other box opens (80R:109). */
@@ -189,8 +192,9 @@ static bool checked(const GuiCall *call, uint32_t box, uint32_t id)
  * Yes ends the session as the button checked says: shut down, restart, or log
  * off; Restart with Shift held starts the shell again, which is a log off here
  * (PROVISIONAL: nothing here presses it with Shift held), and MS-DOS mode
- * restarts the machine, there being no MS-DOS to go to. Help does nothing
- * (PROVISIONAL: help files are not read).
+ * restarts the machine: into DOS when F95 started the kernel from it
+ * (ADR-450), as a plain restart otherwise, there being no MS-DOS to go to
+ * (ADR-203). Help does nothing (PROVISIONAL: help files are not read).
  */
 static bool exit_command(const GuiCall *call, uint32_t box, uint32_t id, uint32_t code,
                          void *context)
@@ -212,6 +216,7 @@ static bool exit_command(const GuiCall *call, uint32_t box, uint32_t id, uint32_
         choice->flags = shift ? EWX_LOGOFF : EWX_REBOOT;
     } else if (checked(call, box, ID_DOS)) {
         choice->flags = EWX_REBOOT;
+        choice->dos = true;
     } else if (checked(call, box, ID_LOG_OFF)) {
         choice->flags = EWX_LOGOFF;
     }
@@ -234,7 +239,7 @@ static const User32BoxHandler exit_handler = {exit_made, exit_command, NULL, NUL
  */
 DWORD WINAPI sh32_ExitWindowsDialog(DWORD hwndOwner)
 {
-    ExitChoice choice = {EWX_SHUTDOWN};
+    ExitChoice choice = {EWX_SHUTDOWN, false};
     GuiCall call;
     uint32_t fake = 0;
     uint32_t answer = 0;
@@ -284,7 +289,9 @@ DWORD WINAPI sh32_ExitWindowsDialog(DWORD hwndOwner)
     if (fake == 0) {
         return 0;
     }
-    if (answer == IDOK && user32_exit_windows(choice.flags)) {
+    if (answer == IDOK && (choice.dos && init_services_dos_start()
+                               ? user32_exit_windows_as(choice.flags, INIT_SESSION_RESTART_DOS)
+                               : user32_exit_windows(choice.flags))) {
         return 1;
     }
 

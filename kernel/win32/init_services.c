@@ -29,6 +29,8 @@ static uint32_t init_pid;
 /* How ExitWindowsEx last ended the session, and whether any end asked for a restart. */
 static uint32_t session_end;
 static bool restart_due;
+/* Whether F95 started the kernel from DOS, as the command line said once at boot. */
+static bool dos_start;
 static uint32_t cursor;
 static WaitQueue readers;
 static bool readers_ready;
@@ -58,7 +60,7 @@ bool init_services_is_init(void)
 void init_services_end_session(uint32_t how)
 {
     session_end = how;
-    restart_due = restart_due || how == INIT_SESSION_RESTART;
+    restart_due = restart_due || how == INIT_SESSION_RESTART || how == INIT_SESSION_RESTART_DOS;
     process_end_session(init_pid != 0 ? process_find_running(init_pid) : NULL, process_current());
 }
 
@@ -74,6 +76,16 @@ uint32_t init_services_session_end(void)
 bool init_services_restart_due(void)
 {
     return restart_due;
+}
+
+void init_services_set_dos_start(bool from_dos)
+{
+    dos_start = from_dos;
+}
+
+bool init_services_dos_start(void)
+{
+    return dos_start;
 }
 
 uint32_t init_services_read_log(uint32_t buffer, uint32_t size)

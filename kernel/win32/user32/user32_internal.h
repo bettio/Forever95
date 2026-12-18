@@ -1674,6 +1674,12 @@ void user32_message_box_prepare(const uint32_t arguments[4]);
 bool user32_exit_windows(uint32_t flags);
 
 /**
+ * @brief End the session as ExitWindowsEx's flags ask the windows, telling
+ *        init it ends as @p how says (an INIT_SESSION_* value)
+ */
+bool user32_exit_windows_as(uint32_t flags, uint32_t how);
+
+/**
  * @brief A modal box from a template the system holds, as DialogBoxIndirect
  *        would run it: ended by IDOK or IDCANCEL, whose id it answers, or 0
  *        when it could not be made

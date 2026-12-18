@@ -76,6 +76,50 @@ f95_xms_entry:
     .long 0
 
 /*
+ * uint32_t f95_exec(const char *program, void *parameters): INT 21h AX=4B00h.
+ * DOS 2 kept no register but CS:IP across it, and no later version promised
+ * to keep SS:SP, so they wait in the code segment. The answer is 0, or the
+ * error with the top bit set.
+ */
+    .globl f95_exec
+f95_exec:
+    pushl %ebp
+    pushl %ebx
+    pushl %esi
+    pushl %edi
+    movl 20(%esp), %edx
+    movl 24(%esp), %ebx
+    movw %ss, %cs:exec_ss
+    movl %esp, %cs:exec_esp
+    movw $0x4B00, %ax
+    int $0x21
+    cli
+    movw %cs:exec_ss, %ss
+    movl %cs:exec_esp, %esp
+    sti
+    pushw %cs
+    popw %ds
+    pushw %cs
+    popw %es
+    jc 1f
+    xorl %eax, %eax
+    jmp 2f
+1:
+    movzwl %ax, %eax
+    orl $0x80000000, %eax
+2:
+    popl %edi
+    popl %esi
+    popl %ebx
+    popl %ebp
+    retl
+
+exec_ss:
+    .word 0
+exec_esp:
+    .long 0
+
+/*
  * void f95_far_read(uint32_t linear, void *out, uint32_t length): bytes from
  * anywhere in the first megabyte into F95's own segment, which the C cannot
  * name.

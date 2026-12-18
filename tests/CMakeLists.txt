@@ -9169,24 +9169,24 @@ if(FOREVER95_GUI)
     # Forever95 started from DOS by F95 (ADR-450), on hand.shell's C: with a
     # DOS that boots: FreeDOS's for the committed test and image, Windows 95's
     # own MS-DOS 7.1 (local/msdos) for the local ones, which IO.SYS starts
-    # through C:\WINDOWS\WIN.COM. Boot 1 reaches the desktop and restarts the
-    # machine from the Shut Down box; boot 2 starts the disk's DOS again, and
-    # F95 starts Forever95 again.
-    set(f95_restart_steps
+    # through C:\WINDOWS\WIN.COM. Boot 1 reaches the desktop and asks the Shut
+    # Down box for MS-DOS mode, which restarts the machine; boot 2 finds the
+    # mark INIT left, gives DOS's prompt, and EXIT starts Forever95 again.
+    set(f95_mode_steps
         BOOTS 2
         TIMEOUT 150
-        BOOT_INPUT "1:f95_restart.script:RUN: waiting for input"
+        BOOT_INPUT "1:f95_ms_dos_mode.script:RUN: waiting for input"
+                   "2:f95_exit.script:F95: MS-DOS mode"
         BOOT_DONE "2:RUN: waiting for input"
         BOOT_EXPECT "1:F95: starting Forever95" "1:F95: starting the kernel"
-                    "1:INIT: the session ended to restart" "1:RUN: restart"
-                    "2:F95: starting Forever95" "2:F95: starting the kernel"
-                    "2:INIT: starting SHELL.EXE")
+                    "1:INIT: the session ended to restart in MS-DOS mode" "1:RUN: restart"
+                    "2:F95: MS-DOS mode" "2:F95: starting the kernel" "2:INIT: starting SHELL.EXE")
     forever95_build_f95_disk(NAME f95_freedos KIND freedos BASE hand_shell WORDS exit=qemu
                              OUT_VARIABLE f95_freedos_disk)
     forever95_build_f95_disk(NAME f95_freedos_hand KIND freedos BASE hand_shell
                              OUT_VARIABLE f95_freedos_hand_disk)
     if(f95_freedos_disk)
-        forever95_add_f95_test(NAME runtime.f95_freedos DISK f95_freedos ${f95_restart_steps})
+        forever95_add_f95_test(NAME runtime.f95_freedos DISK f95_freedos ${f95_mode_steps})
         forever95_add_f95_hand_image(NAME hand.f95 DISK f95_freedos_hand)
     endif()
     forever95_build_f95_disk(NAME f95_msdos KIND msdos BASE hand_shell WORDS exit=qemu
@@ -9194,10 +9194,36 @@ if(FOREVER95_GUI)
     forever95_build_f95_disk(NAME f95_msdos_hand KIND msdos BASE hand_shell
                              OUT_VARIABLE f95_msdos_hand_disk)
     if(f95_msdos_disk)
-        forever95_add_f95_test(NAME runtime.f95_msdos DISK f95_msdos ${f95_restart_steps}
+        forever95_add_f95_test(NAME runtime.f95_msdos DISK f95_msdos ${f95_mode_steps}
                                LABELS local)
         forever95_add_f95_hand_image(NAME hand.f95dos DISK f95_msdos_hand)
     endif()
+    # On a kernel GRUB started, the Shut Down box's MS-DOS mode restarts the
+    # machine as it did before F95: no DOS is there to take it (ADR-451).
+    get_property(f95_shell_disk GLOBAL PROPERTY FOREVER95_DISK_shell)
+    forever95_add_runtime_test(
+        NAME runtime.f95_grub_ms_dos_mode
+        ISO
+        INIT
+        SHELL "${FOREVER95_SHELL_PROGRAM}"
+        SYSTEM c_drive
+        CONSOLE_VIEW
+        LIBRARIES "${f95_shell_disk}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/f95_ms_dos_mode.script"
+        INPUT_READY "RUN: waiting for input"
+        LABELS "runtime;gui;input;f95"
+        TIMEOUT 40
+        EXPECT
+            "INIT: starting SHELL.EXE"
+            "RUN: waiting for input"
+            "INIT: the session ended to restart"
+            "RUN: restart"
+            "RUN: done"
+        REJECT
+            "in MS-DOS mode"
+            "INIT: press R"
+            "APP: fault"
+            "PANIC:")
 
     # Acrobat Reader 3.01's installer from hand.shell's Run box, its boxes held
     # to Windows 95's W1 shots (local, the assets build only), on a copy of the
@@ -28012,7 +28038,8 @@ set(boot_path_cases
 if(FOREVER95_GUI)
     list(APPEND boot_path_cases IMAGE=gfx.lfb IMAGE=gfx.screendump IMAGE=gfx.screendump_rejects
          IMAGE=component.display_grub IMAGE=component.display_adopt DIRECT=gfx.no_framebuffer
-         DIRECT=gui.mvp2_screendump DIRECT=component.display_std)
+         DIRECT=gui.mvp2_screendump DIRECT=component.display_std
+         IMAGE=runtime.f95_grub_ms_dos_mode)
 endif()
 add_test(NAME tools.boot_paths
     COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_boot_paths.py"

@@ -26,6 +26,13 @@
 /* What SYSTEM.INI's shell= may hold, a command line. */
 #define SHELL_SIZE 128
 
+/*
+ * MS-DOS mode's mark, beside F95's files: F95 deletes it after the restart
+ * and gives DOS's prompt before it starts Forever95 again (ADR-450).
+ */
+#define DOS_MARK "C:\\WINDOWS\\SYSTEM\\F95\\MSDOS.TAG"
+#define DOS_MARK_TEXT "Forever95 restarted this computer in MS-DOS mode.\r\n"
+
 /* An answer to the question, from the keyboard or from STDIN.TXT. */
 #define ANSWER_RESTART 'R'
 #define ANSWER_SHUT_DOWN 'S'
@@ -233,6 +240,27 @@ static char ask(HANDLE input, BOOL restart)
 }
 
 /*
+ * Without the mark F95 starts Forever95 straight away, so a mark that
+ * cannot be written is said, and the machine restarts all the same.
+ */
+static void leave_dos_mark(void)
+{
+    HANDLE file =
+        CreateFileA(DOS_MARK, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    DWORD written = 0;
+    BOOL wrote = FALSE;
+
+    if (file != INVALID_HANDLE_VALUE) {
+        wrote = WriteFile(file, DOS_MARK_TEXT, sizeof(DOS_MARK_TEXT) - 1, &written, 0) &&
+                written == sizeof(DOS_MARK_TEXT) - 1;
+        CloseHandle(file);
+    }
+    if (!wrote) {
+        init_log_write_text("MS-DOS mode's mark could not be written; F95 will start Forever95");
+    }
+}
+
+/*
  * The registry written a last time, whatever is mounted unmounted, every
  * other process ended, and init ends.
  */
@@ -286,6 +314,14 @@ void mainCRTStartup(void)
         if (session == INIT_SESSION_LOG_OFF) {
             say("the session ended; starting ", name, " again");
             continue;
+        }
+        if (session == INIT_SESSION_RESTART_DOS) {
+            init_log_write_text("the session ended to restart in MS-DOS mode");
+            /* PROVISIONAL: no run has heard whether Windows 95 plays its exit
+             * sound on the way to MS-DOS mode; it is played as at a restart. */
+            exit_sound();
+            leave_dos_mark();
+            break;
         }
         if (session == INIT_SESSION_SHUT_DOWN || session == INIT_SESSION_RESTART) {
             init_log_write_text(session == INIT_SESSION_RESTART ? "the session ended to restart"

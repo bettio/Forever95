@@ -9,7 +9,8 @@
  * BOOT.TXT in the SYSTEM\F95 folder beside it, loads the kernel and the boot
  * modules that file names through DOS, and hands the machine over as GRUB's
  * Multiboot loader does, so the kernel finds what it finds when an ISO
- * starts it.
+ * starts it. A mark the Shut Down box leaves for MS-DOS mode makes it give
+ * DOS's prompt first, and EXIT there starts Forever95 again.
  *
  * Everything F95 keeps lives in one context in its segment's zeroed data:
  * a .COM program has one 64 KiB segment, and the stack below its top is
@@ -33,6 +34,8 @@
 #define STACK_TOP 0xFFF0U
 #define PSP_TOP_OF_MEMORY 0x0002U
 #define PSP_ENVIRONMENT 0x002CU
+#define PSP_FIRST_FCB 0x005CU
+#define PSP_SECOND_FCB 0x006CU
 
 #define PATH_SIZE 80
 #define TEXT_SIZE 160
@@ -65,6 +68,7 @@ typedef struct Boot
 {
     char folder[PATH_SIZE];
     char files[PATH_SIZE];
+    char comspec[PATH_SIZE];
     char path[PATH_SIZE];
     F95List list;
     F95Kernel kernel;
@@ -236,10 +240,22 @@ static void write_u32(uint8_t *at, uint32_t value)
     write_u16(at + 2, value >> 16);
 }
 
+static bool starts_with(const char *text, const char *prefix)
+{
+    while (*prefix != '\0') {
+        if (*text++ != *prefix++) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 /*
  * DOS puts a program's own path after its environment's last string and a
  * word: F95's folder is that path's, and its files are in SYSTEM\F95 there,
- * whether DOS ran it as F95.COM or, through IO.SYS, as WIN.COM.
+ * whether DOS ran it as F95.COM or, through IO.SYS, as WIN.COM. COMSPEC is
+ * kept for MS-DOS mode.
  */
 static bool find_folders(void)
 {
@@ -248,7 +264,12 @@ static bool find_folders(void)
 
     f95_far_read(psp_word(PSP_ENVIRONMENT) << 4, environment, ENVIRONMENT_READ);
     environment[ENVIRONMENT_READ - 1] = '\0';
+    path_join(boot.comspec, "C:\\COMMAND.COM", "");
     while (at + 4 < ENVIRONMENT_READ && environment[at] != '\0') {
+        if (starts_with(environment + at, "COMSPEC=") &&
+            length_of(environment + at + 8) < PATH_SIZE) {
+            path_join(boot.comspec, environment + at + 8, "");
+        }
         at += length_of(environment + at) + 1;
     }
 
@@ -347,6 +368,61 @@ static bool read_list(void)
     }
     if (!f95_list_command_line(boot.files, &boot.list, boot.command, sizeof(boot.command))) {
         say("F95: the kernel's command line is longer than the kernel keeps");
+        return false;
+    }
+
+    return true;
+}
+
+/*
+ * The Shut Down box's MS-DOS mode restarts the machine and leaves MSDOS.TAG:
+ * F95 deletes it and gives DOS's prompt in a shell of its own, running
+ * DOSSTART.BAT as Windows 95 did there, and starts Forever95 when the shell
+ * ends. Answers false when F95 is to stay in DOS instead.
+ */
+static bool ms_dos_mode(void)
+{
+    static char tail[PATH_SIZE + 8];
+    static uint8_t parameters[14];
+    uint32_t handle;
+    uint32_t segment = f95_segment();
+
+    if (!path_join(boot.path, boot.files, "MSDOS.TAG") || !f95_dos_open(boot.path, &handle)) {
+        return true;
+    }
+    f95_dos_close(handle);
+    if (!f95_dos_delete(boot.path)) {
+        say_path("F95: cannot delete ", boot.path, "");
+    }
+    serial_line("F95: MS-DOS mode");
+    screen_line("Forever95 is not running. Type EXIT to start it again.");
+
+    uint32_t length = 0;
+
+    if (path_join(boot.path, boot.folder, "DOSSTART.BAT") && f95_dos_open(boot.path, &handle)) {
+        f95_dos_close(handle);
+        static const char k[] = " /K ";
+
+        for (uint32_t i = 0; k[i] != '\0'; i++) {
+            tail[1 + length++] = k[i];
+        }
+        for (uint32_t i = 0; boot.path[i] != '\0'; i++) {
+            tail[1 + length++] = boot.path[i];
+        }
+    }
+    tail[0] = (char) length;
+    tail[1 + length] = '\r';
+
+    write_u16(parameters, 0);
+    write_u16(parameters + 2, (uint32_t) (uintptr_t) tail);
+    write_u16(parameters + 4, segment);
+    write_u16(parameters + 6, PSP_FIRST_FCB);
+    write_u16(parameters + 8, segment);
+    write_u16(parameters + 10, PSP_SECOND_FCB);
+    write_u16(parameters + 12, segment);
+    if (!f95_dos_resize(SEGMENT_PARAGRAPHS) ||
+        (f95_exec(boot.comspec, parameters) & 0x80000000U) != 0) {
+        say_path("F95: cannot start ", boot.comspec, "");
         return false;
     }
 
@@ -827,6 +903,9 @@ int f95_main(void)
     }
     if (!read_list()) {
         return 1;
+    }
+    if (!ms_dos_mode()) {
+        return 0;
     }
     screen_line("Starting Forever95...");
     serial_line("F95: starting Forever95");

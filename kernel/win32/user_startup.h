@@ -406,11 +406,16 @@ extern "C" {
  */
 #define SYSCALL_INIT_SESSION_END 0xF018
 
-/* Its answers: to start the shell again, to shut down, or to restart the machine. */
+/*
+ * Its answers: to start the shell again, to shut down, to restart the
+ * machine, or to restart it into the DOS that F95 started the kernel from,
+ * which init marks for F95 first (ADR-450).
+ */
 #define INIT_SESSION_NOT_ENDED 0U
 #define INIT_SESSION_LOG_OFF 1U
 #define INIT_SESSION_SHUT_DOWN 2U
 #define INIT_SESSION_RESTART 3U
+#define INIT_SESSION_RESTART_DOS 4U
 
 /*
  * The Recycle Bin's verbs, which Explorer reaches through SHELL32's bin folder

@@ -42,9 +42,23 @@ bool init_services_is_init(void);
  * once init has shut down, and every process ends but init, the one showing
  * init's console, the native components and the caller, which ends itself.
  *
- * @param how INIT_SESSION_LOG_OFF, INIT_SESSION_SHUT_DOWN or INIT_SESSION_RESTART
+ * @param how INIT_SESSION_LOG_OFF, INIT_SESSION_SHUT_DOWN, INIT_SESSION_RESTART or
+ *        INIT_SESSION_RESTART_DOS
  */
 void init_services_end_session(uint32_t how);
+
+/**
+ * @brief Keep whether F95 started the kernel from DOS (ADR-450)
+ *
+ * Its command line then carries the word "dos", and MS-DOS mode has a DOS
+ * to restart into.
+ */
+void init_services_set_dos_start(bool from_dos);
+
+/**
+ * @brief Whether F95 started the kernel from DOS
+ */
+bool init_services_dos_start(void);
 
 /**
  * @brief How the session last ended, INIT_SESSION_NOT_ENDED when it has not

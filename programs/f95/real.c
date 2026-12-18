@@ -98,6 +98,16 @@ void f95_dos_close(uint32_t handle)
     __asm__ volatile("int $0x21" : "=a"(ax) : "a"(0x3E00U), "b"(handle) : "cc", "memory");
 }
 
+bool f95_dos_delete(const char *path)
+{
+    uint32_t ax;
+    bool failed;
+
+    __asm__ volatile("int $0x21" : "=@ccc"(failed), "=a"(ax) : "a"(0x4100U), "d"(path) : "memory");
+
+    return !failed;
+}
+
 void f95_dos_write(uint32_t handle, const char *text, uint32_t length)
 {
     uint32_t ax;
@@ -106,6 +116,20 @@ void f95_dos_write(uint32_t handle, const char *text, uint32_t length)
                      : "=a"(ax)
                      : "a"(0x4000U), "b"(handle), "c"(length), "d"(text)
                      : "cc", "memory");
+}
+
+/* A .COM program's block starts at its PSP, which is its own segment: ES already holds it. */
+bool f95_dos_resize(uint32_t paragraphs)
+{
+    uint32_t ax;
+    bool failed;
+
+    __asm__ volatile("int $0x21"
+                     : "=@ccc"(failed), "=a"(ax)
+                     : "a"(0x4A00U), "b"(paragraphs)
+                     : "memory");
+
+    return !failed;
 }
 
 void f95_dos_flush(void)

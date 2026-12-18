@@ -33,6 +33,8 @@
  * with no such device.
  */
 #define EXIT_QEMU_WORD "exit=qemu"
+/* F95 puts this word on the command line when it starts the kernel from DOS (ADR-450). */
+#define DOS_WORD "dos"
 #define INIT_PROGRAM_NAME "INIT.EXE"
 
 /* Too large for the kernel stack, and there is exactly one bring-up. */
@@ -162,6 +164,8 @@ void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
         kernel_command_has_word(multiboot_magic, multiboot_info_addr, EXIT_QEMU_WORD));
 
     kernel_init(multiboot_magic, multiboot_info_addr, report_failure, &boot);
+    init_services_set_dos_start(
+        kernel_command_has_word(multiboot_magic, multiboot_info_addr, DOS_WORD));
 
 #ifdef CONFIG_GUI
     /* A window program waits for its user here, however long that takes. */

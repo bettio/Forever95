@@ -45,6 +45,8 @@ void init_end_others(void);
 #define INIT_SESSION_LOG_OFF 1UL
 #define INIT_SESSION_SHUT_DOWN 2UL
 #define INIT_SESSION_RESTART 3UL
+/* Restart into the DOS that F95 started the kernel from (ADR-450). */
+#define INIT_SESSION_RESTART_DOS 4UL
 
 /**
  * @brief How ExitWindowsEx ended the session since init last asked, or

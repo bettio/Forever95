@@ -76,15 +76,16 @@ static uint32_t ask(GuiCall *call, uint32_t hwnd, uint32_t message, uint32_t wpa
  * itself included, and nothing ends. Otherwise each is told WM_ENDSESSION
  * with TRUE, and the session ends. EWX_FORCE asks and tells nobody. The
  * order, the refuser's own WM_ENDSESSION and the lParam of a shut down are
- * the documented ones (PROVISIONAL: B5).
+ * the documented ones (PROVISIONAL: B5). The Shut Down box's MS-DOS mode
+ * asks as a restart does, and tells init the machine restarts into DOS
+ * (ADR-450).
  */
-bool user32_exit_windows(uint32_t flags)
+bool user32_exit_windows_as(uint32_t flags, uint32_t how)
 {
     GuiCall call;
     GuiWindowList list;
     uint32_t asked = 0;
     bool refused = false;
-    uint32_t how = how_of(flags);
     uint32_t lparam = how == INIT_SESSION_LOG_OFF ? ENDSESSION_LOGOFF : 0;
 
     gui_gateway_enter(&call, GuiOpSendMessage);
@@ -121,6 +122,11 @@ bool user32_exit_windows(uint32_t flags)
     }
 
     return true;
+}
+
+bool user32_exit_windows(uint32_t flags)
+{
+    return user32_exit_windows_as(flags, how_of(flags));
 }
 
 /*

@@ -285,7 +285,8 @@ Forever95's own console window (`programs/`). Run `cmake --preset dev-gui` again
 `hand.f95.img` has no ISO beside it: it is a disk that starts DOS, as a PC's did, with
 `hand.shell`'s C: on it. FreeDOS starts from it, from bootstrap's `opt/freedos`, and its
 `AUTOEXEC.BAT` ends with `C:\WINDOWS\F95.COM`, Forever95's own DOS command, which starts
-Forever95 from DOS as `WIN.COM` started Windows 95.
+Forever95 from DOS as `WIN.COM` started Windows 95. Shut Down's "Restart the computer in MS-DOS
+mode?" restarts the machine into DOS's prompt, and `exit` there starts Forever95 again.
 `hand.f95dos.img` is the same disk with Windows 95's own MS-DOS 7.1, which
 `tools/msdos-files.sh win95.img` takes into `local/msdos`: its `IO.SYS` starts
 `C:\WINDOWS\WIN.COM`, which is F95 too, as it started Windows 95. F8, pressed as it starts,

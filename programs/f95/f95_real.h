@@ -28,6 +28,7 @@ typedef struct F95XmsRegisters
 /* start.S */
 uint32_t f95_xms_call(F95XmsRegisters *registers);
 extern uint32_t f95_xms_entry;
+uint32_t f95_exec(const char *program, void *parameters);
 void f95_far_read(uint32_t linear, void *out, uint32_t length);
 void f95_far_write(uint32_t linear, const void *in, uint32_t length);
 __attribute__((noreturn)) void f95_go(const uint8_t *block);
@@ -40,7 +41,9 @@ bool f95_dos_open(const char *path, uint32_t *handle);
 bool f95_dos_read(uint32_t handle, void *buffer, uint32_t size, uint32_t *done);
 bool f95_dos_seek(uint32_t handle, uint32_t offset, uint32_t whence, uint32_t *position);
 void f95_dos_close(uint32_t handle);
+bool f95_dos_delete(const char *path);
 void f95_dos_write(uint32_t handle, const char *text, uint32_t length);
+bool f95_dos_resize(uint32_t paragraphs);
 void f95_dos_flush(void);
 void f95_dos_commit_caches(void);
 uint32_t f95_dos_exit_code(void);
