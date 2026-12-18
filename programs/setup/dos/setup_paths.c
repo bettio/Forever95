@@ -42,6 +42,53 @@ bool setup_paths_folder(const char *path, uint32_t depth, char *out, uint32_t si
     return false;
 }
 
+/* What DOS takes in a short name, letters and digits apart. */
+static bool name_character(char c)
+{
+    static const char others[] = "_-$~!#%&@^'(){}`";
+
+    if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
+        return true;
+    }
+    for (uint32_t i = 0; others[i] != '\0'; i++) {
+        if (c == others[i]) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool setup_paths_entry(const char *entry)
+{
+    uint32_t base = 0;
+    uint32_t extension = 0;
+    bool dotted = false;
+
+    for (uint32_t at = 0;; at++) {
+        char c = entry[at];
+
+        if (c == '\\' || c == '\0') {
+            if (base == 0 || (dotted && extension == 0)) {
+                return false;
+            }
+            if (c == '\0') {
+                return true;
+            }
+            base = 0;
+            extension = 0;
+            dotted = false;
+        } else if (c == '.') {
+            if (dotted || base == 0) {
+                return false;
+            }
+            dotted = true;
+        } else if (!name_character(c) || (dotted ? ++extension > 3 : ++base > 8)) {
+            return false;
+        }
+    }
+}
+
 setup_copy_t setup_paths_copy(bool target_exists, bool aside_exists)
 {
     if (!target_exists) {

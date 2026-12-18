@@ -34,10 +34,18 @@ more room than the 62 sectors before a partition at sector 63, so the
 partition moves to sector 2048, where disks have put it since: FAT32 keeps
 everything relative to its partition but the BPB's hidden sectors.
 
+--machine makes, instead, a machine Setup installs Forever95 on (ADR-459):
+a fresh disk of --size MiB, one FAT32 partition as tools/disk_image.py
+makes it, its DOS and nothing of Forever95's. Its AUTOEXEC.BAT ends by
+saying "DOS: ready" on COM1, so a test knows its prompt is there to type at.
+With --kind freedos it is FreeDOS with its XMS manager, HIMEMX, which the CD
+driver UDVD2 needs, the driver itself and the CD extender SHSUCDX in
+C:\\FDOS\\BIN, so DOS reads a data CD as the next drive letter.
+
   dos_disk.py --kind msdos --msdos DIR | --kind freedos --freedos DIR
-              --grub-boot BOOT.IMG --grub-core CORE.IMG
-              --base IDE.IMG --out OUT.IMG --f95 F95.COM --boot-list BOOT.TXT
-              --file NAME=PATH...
+              --grub-boot BOOT.IMG --grub-core CORE.IMG --out OUT.IMG
+              (--base IDE.IMG --f95 F95.COM --boot-list BOOT.TXT --file NAME=PATH...
+               | --machine --size MIB)
 """
 
 import argparse
@@ -64,6 +72,8 @@ MOVED_PARTITION = 2048
 BPB_HIDDEN_SECTORS = 0x1C
 HEADS = 255
 TRACK_SECTORS = 63
+# A machine's fresh disk, under 504 MB: QEMU's BIOS gives it 16 heads.
+SMALL_HEADS = 16
 # Copied a block at a time, a block of zeros left a hole.
 BLOCK = 0x10000
 MBR_CODE_MSDOS = 446
@@ -98,6 +108,21 @@ AUTOEXEC_BAT = (
     "@ECHO OFF\r\n"
     "SET PATH=C:\\WINDOWS;C:\\\r\n"
     "C:\\WINDOWS\\F95.COM\r\n"
+)
+# A FreeDOS machine Setup installs on: its CD driver named as its extender finds it.
+MACHINE_FDCONFIG_SYS = (
+    "FILES=20\r\n"
+    "BUFFERS=20\r\n"
+    "LASTDRIVE=Z\r\n"
+    "DEVICE=C:\\FDOS\\BIN\\HIMEMX.EXE\r\n"
+    "DEVICE=C:\\FDOS\\BIN\\UDVD2.SYS /D:FDCD0001\r\n"
+    "SHELL=C:\\COMMAND.COM C:\\ /E:1024 /P=C:\\AUTOEXEC.BAT\r\n"
+)
+MACHINE_AUTOEXEC_BAT = (
+    "@ECHO OFF\r\n"
+    "SET PATH=C:\\FDOS\\BIN;C:\\\r\n"
+    "C:\\FDOS\\BIN\\SHSUCDX.COM /QQ /D:FDCD0001\r\n"
+    "ECHO DOS: ready>COM1\r\n"
 )
 
 
@@ -168,10 +193,10 @@ def grub_boot(disk, boot_image, core_image, start):
     disk.write(core + bytes(sectors * SECTOR - len(core)))
 
 
-def chs(sector):
+def chs(sector, heads=HEADS):
     """A sector's place as a partition entry gives it to a BIOS: head, sector, cylinder."""
-    cylinder = min(sector // (HEADS * TRACK_SECTORS), 1023)
-    head = sector // TRACK_SECTORS % HEADS
+    cylinder = min(sector // (heads * TRACK_SECTORS), 1023)
+    head = sector // TRACK_SECTORS % heads
     in_track = sector % TRACK_SECTORS + 1
     return bytes([head, in_track | (cylinder >> 2 & 0xC0), cylinder & 0xFF])
 
@@ -203,6 +228,28 @@ def moved_copy(base, out, start):
             boot = read_sector(disk, sector)
             boot[BPB_HIDDEN_SECTORS:BPB_HIDDEN_SECTORS + 4] = start.to_bytes(4, "little")
             write_sector(disk, sector, boot)
+
+
+def fresh_disk(out, size_mib, start):
+    """A disk of @p size_mib MiB, one active FAT32 (LBA) partition from @p start, empty.
+
+    Its partition entry and BPB give the geometry QEMU's BIOS gives a disk this
+    small, 16 heads of 63 sectors, which FreeDOS checks them against.
+    """
+    sectors = size_mib * 1024 * 1024 // SECTOR
+    count = sectors - start
+    mbr = bytearray(SECTOR)
+    mbr[PARTITION_ENTRY:PARTITION_ENTRY + 16] = (
+        bytes([0x80]) + chs(start, SMALL_HEADS) + bytes([0x0C]) +
+        chs(start + count - 1, SMALL_HEADS) + start.to_bytes(4, "little") +
+        count.to_bytes(4, "little"))
+    mbr[510:512] = b"\x55\xaa"
+    with open(out, "wb") as disk:
+        disk.write(mbr)
+        disk.truncate(sectors * SECTOR)
+    run(["mformat", "-i", f"{out}@@{start * SECTOR}", "-F", "-T", str(count), "-c", "1",
+         "-h", str(SMALL_HEADS), "-s", str(TRACK_SECTORS), "-H", str(start), "-N", "19951108",
+         "::"])
 
 
 class Volume:
@@ -237,13 +284,22 @@ def main():
     parser.add_argument("--freedos", help="the folder with FreeDOS's KERNEL.SYS and COMMAND.COM")
     parser.add_argument("--grub-boot", help="GRUB's boot.img")
     parser.add_argument("--grub-core", help="a core.img whose embedded commands start FreeDOS")
-    parser.add_argument("--base", required=True, help="the IDE disk to start from")
+    parser.add_argument("--base", help="the IDE disk to start from")
     parser.add_argument("--out", required=True)
-    parser.add_argument("--f95", required=True, help="F95.COM")
-    parser.add_argument("--boot-list", required=True, help="F95's BOOT.TXT")
+    parser.add_argument("--f95", help="F95.COM")
+    parser.add_argument("--boot-list", help="F95's BOOT.TXT")
     parser.add_argument("--file", action="append", default=[], metavar="NAME=PATH",
                         help="a file for C:\\WINDOWS\\SYSTEM\\F95, under its short name")
+    parser.add_argument("--machine", action="store_true",
+                        help="a machine Setup installs on: DOS alone, FreeDOS with its CD driver")
+    parser.add_argument("--size", type=int, default=64, help="a machine's disk, in MiB")
     args = parser.parse_args()
+
+    if args.machine and (args.base or args.f95 or args.boot_list or args.file or
+                         args.kind != "freedos"):
+        parser.error("--machine is a FreeDOS machine on a fresh disk, and takes no F95 files")
+    if not args.machine and not (args.base and args.f95 and args.boot_list):
+        parser.error("a disk that starts F95 needs --base, --f95 and --boot-list")
 
     if args.kind == "msdos" and not args.msdos:
         parser.error("--kind msdos needs --msdos")
@@ -254,19 +310,19 @@ def main():
     try:
         shutil.rmtree(work, ignore_errors=True)
         os.makedirs(work)
-        if args.kind == "msdos":
-            start = PARTITION
-            moved_copy(args.base, args.out, start)
-            with open(args.out, "r+b") as disk:
-                msdos_boot(disk, args.msdos)
+        start = PARTITION if args.kind == "msdos" else MOVED_PARTITION
+        if args.machine:
+            fresh_disk(args.out, args.size, start)
         else:
-            start = MOVED_PARTITION
             moved_copy(args.base, args.out, start)
-            with open(args.out, "r+b") as disk:
+        with open(args.out, "r+b") as disk:
+            if args.kind == "msdos":
+                msdos_boot(disk, args.msdos)
+            else:
                 grub_boot(disk, args.grub_boot, args.grub_core, start)
         volume = Volume(args.out, start, work)
 
-        if args.kind == "msdos":
+        if args.kind == "msdos" and not args.machine:
             volume.put(os.path.join(args.msdos, "IO.SYS"), "IO.SYS", ["+h", "+s", "+r"])
             volume.put_text("MSDOS.SYS", MSDOS_SYS + MSDOS_SYS_PAD * 12, "MSDOS.SYS",
                             ["+h", "+s", "+r"])
@@ -275,9 +331,20 @@ def main():
             volume.put(os.path.join(args.msdos, "HIMEM.SYS"), "WINDOWS/HIMEM.SYS")
             volume.put(os.path.join(args.msdos, "IFSHLP.SYS"), "WINDOWS/IFSHLP.SYS")
             volume.put(args.f95, "WINDOWS/WIN.COM")
-        else:
+        if args.kind == "freedos":
             volume.put(os.path.join(args.freedos, "KERNEL.SYS"), "KERNEL.SYS", ["+s", "+r"])
             volume.put(os.path.join(args.freedos, "COMMAND.COM"), "COMMAND.COM")
+        if args.machine and args.kind == "freedos":
+            volume.folder("FDOS")
+            volume.folder("FDOS/BIN")
+            volume.put(os.path.join(args.freedos, "HIMEMX.EXE"), "FDOS/BIN/HIMEMX.EXE")
+            volume.put(os.path.join(args.freedos, "UDVD2.SYS"), "FDOS/BIN/UDVD2.SYS")
+            volume.put(os.path.join(args.freedos, "SHSUCDX.COM"), "FDOS/BIN/SHSUCDX.COM")
+            volume.put_text("FDCONFIG.SYS", MACHINE_FDCONFIG_SYS, "FDCONFIG.SYS")
+            volume.put_text("AUTOEXEC.BAT", MACHINE_AUTOEXEC_BAT, "AUTOEXEC.BAT")
+        if args.machine:
+            return 0
+        if args.kind == "freedos":
             volume.put_text("FDCONFIG.SYS", FDCONFIG_SYS, "FDCONFIG.SYS")
             volume.put_text("AUTOEXEC.BAT", AUTOEXEC_BAT, "AUTOEXEC.BAT")
 

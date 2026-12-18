@@ -105,6 +105,14 @@ def classify(mnemonic, patterns):
     return None
 
 
+def has_section(objdump, path, name):
+    """Whether an ELF file has a section of that name, as objdump -h lists them."""
+    result = subprocess.run([objdump, "-h", path], capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RuntimeError(f"{objdump} failed on {path}: {result.stderr.strip()}")
+    return any(line.split()[1:2] == [name] for line in result.stdout.splitlines())
+
+
 def audit(objdump, path, patterns, options=()):
     """Return (name, where, text) for every forbidden instruction in path."""
     result = subprocess.run([objdump, "-d", "--no-show-raw-insn", *options, path],
@@ -155,8 +163,9 @@ def main():
     parser.add_argument("--elf", nargs="*", action="extend", default=[],
                         help="ELF files to audit; given again, more of them")
     parser.add_argument("--elf16", nargs="*", action="extend", default=[],
-                        help="ELF files of real-mode code (F95.COM's, ADR-450): .text read as "
-                             "16-bit code, .text32 as 32-bit")
+                        help="ELF files of real-mode code (F95.COM's and SETUP.EXE's, ADR-450, "
+                             "ADR-454): .text read as 16-bit code, .text32, where there is one, "
+                             "as 32-bit")
     parser.add_argument("--pe-objdump", help="objdump that reads PE/COFF files")
     parser.add_argument("--pe", nargs="*", default=[], help="PE files to audit")
     args = parser.parse_args()
@@ -177,7 +186,8 @@ def main():
             audited += 1
         for path in args.elf16:
             hits.extend(audit(args.objdump, path, patterns, ("-m", "i8086", "-j", ".text")))
-            hits.extend(audit(args.objdump, path, patterns, ("-j", ".text32")))
+            if has_section(args.objdump, path, ".text32"):
+                hits.extend(audit(args.objdump, path, patterns, ("-j", ".text32")))
             audited += 1
     except RuntimeError as error:
         print(f"I386_AUDIT: ERROR {error}")

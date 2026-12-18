@@ -12,6 +12,7 @@
 #include "setup_ini.h"
 #include "setup_paths.h"
 #include "setup_start.h"
+#include "setup_text.h"
 
 /* A taken-over Windows 95's SYSTEM.INI, cut short: its shell is changed and nothing else. */
 static const char system_ini[] = "[boot]\r\n"
@@ -48,6 +49,13 @@ static const char *made(uint32_t length)
     out[length < sizeof(out) ? length : sizeof(out) - 1] = '\0';
 
     return out;
+}
+
+static void check_text_same(void)
+{
+    host_expect("text.same_case", setup_text_same("C:\\Windows", "c:\\WINDOWS"));
+    host_expect("text.same_prefix", !setup_text_same("C:\\WINDOWS", "C:\\WINDOWS\\X"));
+    host_expect("text.same_longer", !setup_text_same("C:\\WINDOWSX", "C:\\WINDOWS"));
 }
 
 static void check_ini_get(void)
@@ -154,6 +162,20 @@ static const char *batch_of(const char *config)
     return path;
 }
 
+static void check_settings_text(void)
+{
+    static const char binary[] = "IO\0\x01\x02SYS";
+
+    host_expect("start.settings_msdos7",
+                setup_start_settings_text(msdos_sys, sizeof(msdos_sys) - 1));
+    host_expect("start.settings_options_only",
+                setup_start_settings_text("[Options]\r\nBootGUI=1\r\n", 22));
+    host_expect("start.settings_binary", !setup_start_settings_text(binary, sizeof(binary) - 1));
+    host_expect("start.settings_other_text",
+                !setup_start_settings_text("[boot]\r\nshell=x\r\n", 17));
+    host_expect("start.settings_empty", !setup_start_settings_text("", 0));
+}
+
 static void check_start_batch(void)
 {
     host_expect_string("start.batch_default", batch_of("FILES=20\r\n"), "C:\\AUTOEXEC.BAT");
@@ -229,6 +251,19 @@ static void check_paths(void)
     host_expect("paths.folder_root_file",
                 !setup_paths_folder("C:\\README.TXT", 0, path, sizeof(path)));
 
+    host_expect("paths.entry", setup_paths_entry("WINDOWS\\SYSTEM\\F95\\KERNEL.ELF"));
+    host_expect("paths.entry_bare", setup_paths_entry("SETUP.INI"));
+    host_expect("paths.entry_no_extension", setup_paths_entry("WINDOWS\\COMMAND\\README"));
+    host_expect("paths.entry_drive", !setup_paths_entry("C:\\WINDOWS\\F95.COM"));
+    host_expect("paths.entry_root", !setup_paths_entry("\\WINDOWS\\F95.COM"));
+    host_expect("paths.entry_up", !setup_paths_entry("WINDOWS\\..\\F95.COM"));
+    host_expect("paths.entry_long", !setup_paths_entry("WINDOWS\\F95SETUPX.EXE"));
+    host_expect("paths.entry_long_extension", !setup_paths_entry("WINDOWS\\F95.COMM"));
+    host_expect("paths.entry_empty_folder", !setup_paths_entry("WINDOWS\\\\F95.COM"));
+    host_expect("paths.entry_trailing", !setup_paths_entry("WINDOWS\\"));
+    host_expect("paths.entry_space", !setup_paths_entry("PROGRAM FILES\\X.EXE"));
+    host_expect("paths.entry_dot_end", !setup_paths_entry("WINDOWS\\F95."));
+
     host_expect("paths.copy_new", setup_paths_copy(false, false) == SetupCopyNew);
     host_expect("paths.copy_new_aside_kept", setup_paths_copy(false, true) == SetupCopyNew);
     host_expect("paths.copy_aside", setup_paths_copy(true, false) == SetupCopyAside);
@@ -237,10 +272,12 @@ static void check_paths(void)
 
 void test_f95_setup(void)
 {
+    check_text_same();
     check_ini_get();
     check_ini_set();
     check_ini_lines();
     check_start_kind();
+    check_settings_text();
     check_start_batch();
     check_start_add();
     check_paths();

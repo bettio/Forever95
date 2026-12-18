@@ -28,7 +28,10 @@ digest, into `opt/watcom`: it builds the 16-bit Windows test programs and
 nothing else, and without it those programs and their tests are left out. It
 also fetches FreeDOS 1.3's kernel and command interpreter, each pinned by its
 digest, into `opt/freedos`: they start the disk that starts Forever95 from
-DOS, and without them that disk and its test are left out.
+DOS, and without them that disk and its test are left out. With them come
+FreeDOS's CD driver and CD extender, UDVD2 and SHSUCDX, and the XMS manager
+the driver needs, HIMEMX, for the FreeDOS machine Setup's CD installs
+Forever95 on.
 
 ```sh
 ./tools/build-cross-toolchain.sh   # i386-elf binutils and gcc into opt/cross

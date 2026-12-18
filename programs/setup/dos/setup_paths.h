@@ -45,6 +45,12 @@ bool setup_paths_aside(const char *path, char *out, uint32_t size);
 bool setup_paths_folder(const char *path, uint32_t depth, char *out, uint32_t size);
 
 /**
+ * @brief Whether a line of SETUP.INI's [Files] is a path Setup copies: short
+ *        names, folders between them, no drive, nothing above the root
+ */
+bool setup_paths_entry(const char *entry);
+
+/**
  * @brief What to do with a file the payload brings, given what is there
  */
 setup_copy_t setup_paths_copy(bool target_exists, bool aside_exists);

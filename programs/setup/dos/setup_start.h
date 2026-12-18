@@ -46,6 +46,13 @@ typedef struct SetupStartFacts
 setup_start_kind_t setup_start_kind(const SetupStartFacts *facts);
 
 /**
+ * @brief Whether C:\MSDOS.SYS's bytes are MS-DOS 7's settings, a text with a
+ *        [Paths] or [Options] section, rather than an older DOS's system
+ *        file of the same name
+ */
+bool setup_start_settings_text(const char *text, uint32_t length);
+
+/**
  * @brief The batch file the shell runs at the start, as CONFIG.SYS's text
  *        @p config names it (FDCONFIG.SYS's on FreeDOS), into @p out
  * @return false when the path does not fit

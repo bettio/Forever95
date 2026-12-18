@@ -21,6 +21,7 @@ include(cmake/Components.cmake)
 include(cmake/QemuTest.cmake)
 include(cmake/Dos16.cmake)
 include(cmake/F95.cmake)
+include(cmake/Setup.cmake)
 include(cmake/HistoricalBinaries.cmake)
 include(cmake/W95tTests.cmake)
 
@@ -674,8 +675,10 @@ endif()
 # Native components are built by the kernel's own compiler, so every tree has them.
 add_subdirectory(components)
 
-# So is F95.COM, which starts a kernel from DOS (ADR-450).
+# So are F95.COM, which starts a kernel from DOS (ADR-450), and SETUP.EXE,
+# Setup's DOS stage (ADR-454).
 add_subdirectory(programs/f95)
+add_subdirectory(programs/setup/dos)
 
 add_subdirectory(tests)
 

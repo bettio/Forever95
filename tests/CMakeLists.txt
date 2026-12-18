@@ -9211,6 +9211,30 @@ if(FOREVER95_GUI)
                                LABELS local)
         forever95_add_f95_hand_image(NAME hand.f95dos DISK f95_msdos_hand)
     endif()
+    # Forever95's Setup (ADR-454) on a FreeDOS machine with a CD driver and
+    # nothing of Forever95's (ADR-459). Boot 1: at FreeDOS's prompt the script
+    # types D:\SETUP and answers its screens; SETUP copies the CD's files to
+    # C:, makes F95 the machine's start, has the first start run SETUP.INI's
+    # FirstStart, here the desktop, and starts F95. Boot 2 is the machine's
+    # own start: FreeDOS, its AUTOEXEC.BAT, F95, the desktop.
+    forever95_build_setup_machine(NAME setup_freedos OUT_VARIABLE setup_freedos_disk)
+    forever95_build_setup_cd(NAME setup_test FIRST_START SHELL.EXE WORDS exit=qemu
+                             OUT_VARIABLE setup_test_cd)
+    if(setup_freedos_disk)
+        forever95_add_f95_test(
+            NAME runtime.f95_setup
+            DISK setup_freedos
+            CD "${setup_test_cd}"
+            BOOTS 2
+            TIMEOUT 150
+            BOOT_INPUT "1:f95_setup_dos.script:DOS: ready"
+            BOOT_DONE "1:RUN: waiting for input" "2:RUN: waiting for input"
+            BOOT_EXPECT "1:SETUP: copied" "1:SETUP: F95 starts this machine from C:\\AUTOEXEC.BAT"
+                        "1:SETUP: the first start runs SHELL.EXE" "1:F95: starting the kernel"
+                        "1:INIT: starting SHELL.EXE" "2:F95: starting the kernel"
+                        "2:INIT: starting SHELL.EXE"
+            REJECT "SETUP: cannot")
+    endif()
     # On a kernel GRUB started, the Shut Down box's MS-DOS mode restarts the
     # machine as it did before F95: no DOS is there to take it (ADR-451).
     get_property(f95_shell_disk GLOBAL PROPERTY FOREVER95_DISK_shell)
@@ -22255,6 +22279,29 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CPU_EXCEPTION:"
             "USER_EXCEPTION:"
             "F95: starting")
+
+    # SETUP.EXE run inside Forever95's own DOS box: virtual 8086 mode, where it
+    # cannot take the machine, so it says so through DOS and ends with 1, as
+    # in Windows' DOS box (ADR-454).
+    get_property(setup_dos_program GLOBAL PROPERTY FOREVER95_SETUP_DOS_PROGRAM)
+    forever95_add_runtime_test(
+        NAME runtime.f95_setup_dos_box
+        APP "${setup_dos_program}"
+        LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+        LABELS "runtime;f95"
+        EXPECT
+            "APP: entered"
+            "APP_STDOUT: Setup cannot run inside Windows"
+            "RUN: exited"
+            "APP_EXIT: 1"
+            "RUN: done"
+        REJECT
+            "DLL_STUB:"
+            "PE_ERROR:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:"
+            "SETUP: ")
 
     # ADR-273: a program's own vectors, entered as the processor enters
     # them, one chaining to the host's for a function not built; and a fault

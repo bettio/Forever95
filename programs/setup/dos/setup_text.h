@@ -52,6 +52,11 @@ SetupSpan setup_text_trimmed(const char *text, SetupSpan span);
 bool setup_text_is(const char *text, SetupSpan span, const char *name);
 
 /**
+ * @brief Whether two strings are the same, without regard to case
+ */
+bool setup_text_same(const char *first, const char *second);
+
+/**
  * @brief A stretch and its end into @p out; false when it does not fit
  */
 bool setup_text_copy(const char *text, SetupSpan span, char *out, uint32_t size);

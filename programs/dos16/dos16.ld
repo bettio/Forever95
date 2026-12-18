@@ -18,7 +18,7 @@ ENTRY(_start)
 SECTIONS
 {
     . = 0x100;
-    .text : { *(.text.start) *(.text .text.*) }
+    .text : { KEEP(*(.text.start)) *(.text .text.*) }
     .text32 : { *(.text32) }
     .rodata : { *(.rodata .rodata.*) }
     .data : { *(.data .data.*) }

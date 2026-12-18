@@ -37,6 +37,23 @@
 /* A line of text being put together, cut at its end rather than overrun. */
 #define DOS16_TEXT_SIZE 160
 
+/* A file's attributes, as DOS keeps them. */
+#define DOS16_READ_ONLY 0x01U
+#define DOS16_HIDDEN 0x02U
+#define DOS16_SYSTEM 0x04U
+#define DOS16_FOLDER 0x10U
+
+/* A key, as the BIOS gives it: the scan code above the character. */
+#define DOS16_KEY_ENTER 0x1C0DU
+#define DOS16_KEY_ESCAPE 0x011BU
+#define DOS16_KEY_F3 0x3D00U
+
+/* A search DOS goes on with: its own record of where it is, which DOS reads back at each step. */
+typedef struct Dos16Find
+{
+    uint8_t dta[43];
+} Dos16Find;
+
 typedef struct Dos16Text
 {
     char text[DOS16_TEXT_SIZE];
@@ -55,18 +72,43 @@ void dos16_far_write(uint32_t linear, const void *in, uint32_t length);
 uint32_t dos16_segment(void);
 uint32_t dos16_psp_word(uint32_t offset);
 uint32_t dos16_version(void);
+uint32_t dos16_oem(void);
 bool dos16_open(const char *path, uint32_t *handle);
 bool dos16_read(uint32_t handle, void *buffer, uint32_t size, uint32_t *done);
 bool dos16_seek(uint32_t handle, uint32_t offset, uint32_t whence, uint32_t *position);
 void dos16_close(uint32_t handle);
 bool dos16_delete(const char *path);
 void dos16_write(uint32_t handle, const char *text, uint32_t length);
+bool dos16_create(const char *path, uint32_t *handle);
+bool dos16_write_file(uint32_t handle, const void *data, uint32_t length);
+bool dos16_rename(const char *from, const char *to);
+bool dos16_mkdir(const char *path);
+bool dos16_attributes(const char *path, uint32_t *attributes);
+bool dos16_set_attributes(const char *path, uint32_t attributes);
+bool dos16_set_time(uint32_t handle, uint32_t time, uint32_t date);
+bool dos16_free_space(uint32_t drive, uint32_t *bytes);
+bool dos16_find_first(const char *pattern, uint32_t attributes, Dos16Find *find);
+bool dos16_find_next(Dos16Find *find);
+const char *dos16_find_name(const Dos16Find *find);
+uint32_t dos16_find_size(const Dos16Find *find);
+uint32_t dos16_find_attributes(const Dos16Find *find);
+uint32_t dos16_find_time(const Dos16Find *find);
+uint32_t dos16_find_date(const Dos16Find *find);
 bool dos16_resize(uint32_t paragraphs);
 void dos16_flush(void);
 void dos16_commit_caches(void);
 uint32_t dos16_exit_code(void);
 bool dos16_virtual_8086(void);
 void dos16_serial_put(char c);
+
+/* dos16.c: the BIOS, and the CD extender's interface (MSCDEX's, which SHSUCDX answers too) */
+uint32_t dos16_key(void);
+void dos16_keys_drop(void);
+uint32_t dos16_hard_disks(void);
+bool dos16_cd_drives(uint32_t *count, uint32_t *first);
+void dos16_video_text_mode(void);
+void dos16_cursor_at(uint32_t row, uint32_t column);
+void dos16_cursor_shown(bool shown);
 
 /* text.c */
 uint32_t dos16_length(const char *text);

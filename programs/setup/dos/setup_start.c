@@ -21,6 +21,26 @@ setup_start_kind_t setup_start_kind(const SetupStartFacts *facts)
     return SetupStartBatch;
 }
 
+bool setup_start_settings_text(const char *text, uint32_t length)
+{
+    uint32_t cursor = 0;
+    char line[2];
+
+    for (uint32_t i = 0; i < length; i++) {
+        unsigned char c = (unsigned char) text[i];
+
+        if (c < 0x20U && c != '\r' && c != '\n' && c != '\t' && c != 0x1AU) {
+            return false;
+        }
+    }
+    if (setup_ini_line(text, length, "Paths", &cursor, line, sizeof(line)) != SetupIniEnd) {
+        return true;
+    }
+    cursor = 0;
+
+    return setup_ini_line(text, length, "Options", &cursor, line, sizeof(line)) != SetupIniEnd;
+}
+
 /*
  * FreeDOS's FDCONFIG.SYS may put a menu's choices before a line ("12?") or
  * mark it as never asked about ("!"): the line's directive comes after.

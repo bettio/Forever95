@@ -31,13 +31,19 @@ WATCOM_SHA256="04dad87fb4193e697cdfb6ad3a32c92c8ea58ae1e4aa2dddddfedd52b25753d5"
 WATCOM_PARTS="./binl64 ./h ./lib286 ./license.txt ./readme.txt"
 
 # FreeDOS starts the disks on which the committed tests start Forever95 from
-# DOS through F95 (ADR-450). Two packages of FreeDOS 1.3, each pinned by its
-# digest; from them only the kernel, the 386 one that reads FAT32, and
-# FreeCOM, beside the records that name where their sources are (GPL-2).
+# DOS through F95 (ADR-450), and the machine Setup's committed test installs
+# on from its CD (ADR-459). Five packages of FreeDOS 1.3, each pinned by its
+# digest; from them only the kernel, the 386 one that reads FAT32, FreeCOM,
+# and what reads a data CD: the CD driver UDVD2, which needs XMS memory and so
+# HIMEMX, and the CD extender SHSUCDX; beside the records that name where their
+# sources are.
 FREEDOS_DIR="${FREEDOS_DIR:-$PROJECT_ROOT/opt/freedos}"
-FREEDOS_URL="https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/1.3/base"
+FREEDOS_URL="https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/1.3"
 FREEDOS_KERNEL_SHA256="1efdba830a473891bf4c5c81e1858d86c247a0c2a03f00d69b5f40969c442905"
 FREEDOS_FREECOM_SHA256="25fef0309e94e87b88b634452b780bd2821fb6d94b0d0e149ad97633ea7d6be7"
+FREEDOS_UDVD2_SHA256="de1890f21bf6622eb566a0b70e9776e9771861e61e55bf959fd5b79dc0850555"
+FREEDOS_SHSUCDX_SHA256="9e88aeafeb6ff008f3fb5f793c74197143ec0b1c48e772a631a744c51408b930"
+FREEDOS_HIMEMX_SHA256="ace5462192e2ad47a52bb118a73fdef6914043aa3c9f6cb322334d96715d77a0"
 
 log() {
     printf '=== %s\n' "$*"
@@ -131,13 +137,15 @@ freedos_take() {
         "$archive" "$member" "$FREEDOS_DIR/$name"
 }
 
+# A package from one of the repository's groups (base, drivers, ...).
 freedos_package() {
-    package="$1"
-    digest="$2"
+    group="$1"
+    package="$2"
+    digest="$3"
     archive="$CACHE_DIR/freedos-$package-$digest.zip"
     if [ ! -s "$archive" ]; then
         log "downloading FreeDOS's $package"
-        curl -fSL --no-progress-meter -o "$archive.part" "$FREEDOS_URL/$package.zip"
+        curl -fSL --no-progress-meter -o "$archive.part" "$FREEDOS_URL/$group/$package.zip"
         mv "$archive.part" "$archive"
     fi
     if [ "$(sha256sum "$archive" | cut -d' ' -f1)" != "$digest" ]; then
@@ -148,11 +156,14 @@ freedos_package() {
 }
 
 # As for Open Watcom, the stamp names the packages a tree came from.
-FREEDOS_STAMP="$FREEDOS_KERNEL_SHA256 $FREEDOS_FREECOM_SHA256"
+FREEDOS_STAMP="$FREEDOS_KERNEL_SHA256 $FREEDOS_FREECOM_SHA256 $FREEDOS_UDVD2_SHA256 $FREEDOS_SHSUCDX_SHA256 $FREEDOS_HIMEMX_SHA256"
 if [ "$(cat "$FREEDOS_DIR/.packages-sha256" 2>/dev/null)" != "$FREEDOS_STAMP" ]; then
     mkdir -p "$CACHE_DIR"
-    kernel=$(freedos_package kernel "$FREEDOS_KERNEL_SHA256")
-    freecom=$(freedos_package freecom "$FREEDOS_FREECOM_SHA256")
+    kernel=$(freedos_package base kernel "$FREEDOS_KERNEL_SHA256")
+    freecom=$(freedos_package base freecom "$FREEDOS_FREECOM_SHA256")
+    udvd2=$(freedos_package drivers udvd2 "$FREEDOS_UDVD2_SHA256")
+    shsucdx=$(freedos_package base shsucdx "$FREEDOS_SHSUCDX_SHA256")
+    himemx=$(freedos_package base himemx "$FREEDOS_HIMEMX_SHA256")
     log "extracting FreeDOS"
     rm -rf "$FREEDOS_DIR"
     mkdir -p "$FREEDOS_DIR"
@@ -160,6 +171,12 @@ if [ "$(cat "$FREEDOS_DIR/.packages-sha256" 2>/dev/null)" != "$FREEDOS_STAMP" ];
     freedos_take "$kernel" APPINFO/KERNEL.LSM KERNEL.LSM
     freedos_take "$freecom" BIN/COMMAND.COM COMMAND.COM
     freedos_take "$freecom" APPINFO/FREECOM.LSM FREECOM.LSM
+    freedos_take "$udvd2" BIN/UDVD2.SYS UDVD2.SYS
+    freedos_take "$udvd2" APPINFO/UDVD2.LSM UDVD2.LSM
+    freedos_take "$shsucdx" BIN/SHSUCDX.COM SHSUCDX.COM
+    freedos_take "$shsucdx" APPINFO/SHSUCDX.LSM SHSUCDX.LSM
+    freedos_take "$himemx" BIN/HIMEMX.EXE HIMEMX.EXE
+    freedos_take "$himemx" APPINFO/HIMEMX.LSM HIMEMX.LSM
     printf '%s\n' "$FREEDOS_STAMP" > "$FREEDOS_DIR/.packages-sha256"
 fi
 

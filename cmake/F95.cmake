@@ -74,6 +74,45 @@ function(forever95_f95_grub_core out_variable)
     set(${out_variable} "${core}" PARENT_SCOPE)
 endfunction()
 
+# forever95_f95_boot_set(DIRECTORY <dir> [WORDS <the kernel's words>]
+#                        OUT_VARIABLE <var>)
+# writes <dir>/BOOT.TXT, the list F95 reads, for the kernel and the boot
+# modules a hand image's GRUB menu names, C: on the IDE disk alone (start
+# list c_ide), and sets <var> to the files that go beside it in F95's
+# folder, each SHORT=PATH: KERNEL.ELF, then each module under its short
+# name. WORDS go on the kernel's command line, as exit=qemu for a test.
+function(forever95_f95_boot_set)
+    cmake_parse_arguments(SET "" "DIRECTORY;WORDS;OUT_VARIABLE" "" ${ARGN})
+
+    get_property(start_list GLOBAL PROPERTY FOREVER95_SYSTEM_c_ide_MODULES)
+    if(NOT start_list)
+        message(FATAL_ERROR "F95's boot set needs the start list c_ide")
+    endif()
+    forever95_f95_kernel(kernel)
+    get_filename_component(set_name "${SET_DIRECTORY}" NAME)
+    forever95_system_ini(system_ini "f95_${set_name}" "${FOREVER95_SHELL_PROGRAM}" "")
+
+    # The modules in the order a hand image's GRUB menu gives them, each a
+    # short name in F95's folder and the line the kernel finds it by.
+    set(files "${FOREVER95_INIT_PROGRAM}" ${start_list} "${FOREVER95_SHELL_PROGRAM}"
+              "${system_ini}" "${FOREVER95_CONSOLE_PROGRAM}" "${FOREVER95_COMDLG32_LIBRARY}")
+    set(list_text "# What F95 starts (ADR-450).\r\nkernel KERNEL.ELF ${SET_WORDS}\r\n")
+    set(pairs "KERNEL.ELF=${kernel}")
+    foreach(file IN LISTS files)
+        get_filename_component(name "${file}" NAME)
+        string(TOUPPER "${name}" short)
+        set(line "${name}")
+        if(file STREQUAL "${FOREVER95_COMDLG32_LIBRARY}")
+            set(short BUILTIN.DLL)
+            set(line "BUILTIN COMDLG32.DLL")
+        endif()
+        string(APPEND list_text "module ${short} ${line}\r\n")
+        list(APPEND pairs "${short}=${file}")
+    endforeach()
+    file(CONFIGURE OUTPUT "${SET_DIRECTORY}/BOOT.TXT" CONTENT "${list_text}")
+    set(${SET_OUT_VARIABLE} "${pairs}" PARENT_SCOPE)
+endfunction()
+
 # forever95_build_f95_disk(NAME <name> KIND msdos|freedos BASE <IDE disk>
 #                          [WORDS <the kernel's words>] OUT_VARIABLE <var>)
 # makes disks/f95/<name>/C.IMG from the IDE disk forever95_build_disk named
@@ -95,34 +134,20 @@ function(forever95_build_f95_disk)
     endif()
     get_property(base GLOBAL PROPERTY FOREVER95_IDE_DISK_${F95_BASE})
     get_property(f95 GLOBAL PROPERTY FOREVER95_F95_PROGRAM)
-    get_property(start_list GLOBAL PROPERTY FOREVER95_SYSTEM_c_ide_MODULES)
-    if(NOT base OR NOT f95 OR NOT start_list)
-        message(FATAL_ERROR "${F95_NAME}: needs the IDE disk ${F95_BASE}, F95.COM and c_ide")
+    if(NOT base OR NOT f95)
+        message(FATAL_ERROR "${F95_NAME}: needs the IDE disk ${F95_BASE} and F95.COM")
     endif()
 
     set(directory "${CMAKE_BINARY_DIR}/disks/f95/${F95_NAME}")
     set(disk "${directory}/C.IMG")
-    forever95_f95_kernel(kernel)
-    forever95_system_ini(system_ini "f95_${F95_NAME}" "${FOREVER95_SHELL_PROGRAM}" "")
-
-    # The modules in the order a hand image's GRUB menu gives them, each a
-    # short name in F95's folder and the line the kernel finds it by.
-    set(files "${FOREVER95_INIT_PROGRAM}" ${start_list} "${FOREVER95_SHELL_PROGRAM}"
-              "${system_ini}" "${FOREVER95_CONSOLE_PROGRAM}" "${FOREVER95_COMDLG32_LIBRARY}")
-    set(list_text "# What F95 starts (ADR-450).\r\nkernel KERNEL.ELF ${F95_WORDS}\r\n")
-    set(file_arguments --file "KERNEL.ELF=${kernel}")
-    foreach(file IN LISTS files)
-        get_filename_component(name "${file}" NAME)
-        string(TOUPPER "${name}" short)
-        set(line "${name}")
-        if(file STREQUAL "${FOREVER95_COMDLG32_LIBRARY}")
-            set(short BUILTIN.DLL)
-            set(line "BUILTIN COMDLG32.DLL")
-        endif()
-        string(APPEND list_text "module ${short} ${line}\r\n")
-        list(APPEND file_arguments --file "${short}=${file}")
+    forever95_f95_boot_set(DIRECTORY "${directory}" WORDS "${F95_WORDS}" OUT_VARIABLE pairs)
+    set(file_arguments "")
+    set(files "")
+    foreach(pair IN LISTS pairs)
+        string(REGEX REPLACE "^[^=]*=" "" file "${pair}")
+        list(APPEND file_arguments --file "${pair}")
+        list(APPEND files "${file}")
     endforeach()
-    file(CONFIGURE OUTPUT "${directory}/BOOT.TXT" CONTENT "${list_text}")
 
     set(kind_arguments "")
     set(kind_inputs "")
@@ -143,7 +168,7 @@ function(forever95_build_f95_disk)
                 "${CMAKE_SOURCE_DIR}/tools/dos_disk.py" --kind ${F95_KIND} ${kind_arguments}
                 --base "${base}" --out "${disk}" --f95 "${f95}"
                 --boot-list "${directory}/BOOT.TXT" ${file_arguments}
-        DEPENDS "${base}" "${f95}" "${kernel}" "${directory}/BOOT.TXT" ${files} ${kind_inputs}
+        DEPENDS "${base}" "${f95}" "${directory}/BOOT.TXT" ${files} ${kind_inputs}
                 "${CMAKE_SOURCE_DIR}/tools/dos_disk.py"
         COMMENT "Making F95's ${F95_KIND} disk ${F95_NAME}"
         VERBATIM)

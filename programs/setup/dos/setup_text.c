@@ -69,6 +69,16 @@ bool setup_text_is(const char *text, SetupSpan span, const char *name)
     return at == span.end;
 }
 
+bool setup_text_same(const char *first, const char *second)
+{
+    while (*first != '\0' && setup_text_small(*first) == setup_text_small(*second)) {
+        first++;
+        second++;
+    }
+
+    return setup_text_small(*first) == setup_text_small(*second);
+}
+
 bool setup_text_copy(const char *text, SetupSpan span, char *out, uint32_t size)
 {
     if (span.end - span.start + 1 > size) {
