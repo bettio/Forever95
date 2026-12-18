@@ -177,6 +177,48 @@ static void run_shell(char *command_line)
 
 typedef BOOL(WINAPI *SystemParametersInfoAProcedure)(UINT uiAction, UINT uiParam, void *pvParam,
                                                      UINT fWinIni);
+typedef LONG(WINAPI *ChangeDisplaySettingsAProcedure)(void *lpDevMode, DWORD dwFlags);
+
+/*
+ * The screen's mode the last session kept, the Resolution of
+ * HKEY_CURRENT_CONFIG\Display\Settings, made again before the wallpaper and
+ * the shell, as Windows 95 starts in it (ADR-405): ChangeDisplaySettingsA
+ * with no mode asks for the kept one. One the display cannot show leaves the
+ * boot's, and the log says so. A boot without USER32 has no screen to set.
+ */
+static void restore_mode(void)
+{
+    static char resolution[MAX_PATH];
+    DWORD size = sizeof(resolution);
+    DWORD type = 0;
+    HKEY key;
+    HINSTANCE user32;
+    ChangeDisplaySettingsAProcedure change;
+
+    if (RegOpenKeyA(HKEY_CURRENT_CONFIG, "Display\\Settings", &key) != ERROR_SUCCESS) {
+        return;
+    }
+
+    LONG found = RegQueryValueExA(key, "Resolution", 0, &type, (BYTE *) resolution, &size);
+
+    RegCloseKey(key);
+    if (found != ERROR_SUCCESS || type != REG_SZ || resolution[0] == '\0') {
+        return;
+    }
+    user32 = LoadLibraryA("USER32.DLL");
+    change =
+        user32 != 0
+            ? (ChangeDisplaySettingsAProcedure) GetProcAddress(user32, "ChangeDisplaySettingsA")
+            : 0;
+    if (change == 0) {
+        return;
+    }
+    if (change(0, 0) == 0) {
+        say("the screen is ", resolution, ", as kept");
+    } else {
+        say("the kept screen of ", resolution, " cannot be shown");
+    }
+}
 
 /*
  * The wallpaper the last session left in the Desktop key, set again before
@@ -288,6 +330,7 @@ void mainCRTStartup(void)
     }
     keep_start();
     supervise_start();
+    restore_mode();
     restore_wallpaper();
 
     GetPrivateProfileStringA("boot", "shell", "", shell, sizeof(shell), "SYSTEM.INI");

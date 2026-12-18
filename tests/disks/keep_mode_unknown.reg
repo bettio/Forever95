@@ -1,0 +1,6 @@
+REGEDIT4
+
+; written by hand
+[HKEY_LOCAL_MACHINE\Config\0001\Display\Settings]
+"Resolution"="1234,567"
+"BitsPerPixel"="32"

@@ -10611,6 +10611,59 @@ if(FOREVER95_GUI)
                 "could not"
                 "APP: fault"
                 "PANIC:")
+
+        # The screen's mode the kept registry keeps is made again before the
+        # shell starts (ADR-405): 800x600 over the display driver; a mode it
+        # cannot show leaves the boot's, said in init's log.
+        if(FOREVER95_GUI)
+            foreach(kept keep_mode keep_mode_unknown)
+                if(kept STREQUAL "keep_mode")
+                    set(width 800)
+                    set(height 600)
+                    set(name runtime.display_mode_kept)
+                    set(said "INIT: the screen is 800,600, as kept")
+                else()
+                    set(width 640)
+                    set(height 480)
+                    set(name runtime.display_mode_unknown)
+                    set(said "INIT: the kept screen of 1234,567 cannot be shown")
+                endif()
+                forever95_build_disk(
+                    NAME ${kept}
+                    IDE
+                    MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/disks/${kept}.txt"
+                    FILES "${CMAKE_CURRENT_SOURCE_DIR}/disks/${kept}.reg"
+                          "${CMAKE_CURRENT_SOURCE_DIR}/disks/keep_user.reg"
+                    OUT_VARIABLE kept_mode_disk)
+                forever95_build_pe_fixture(
+                    NAME app_init_mode_${width}
+                    SOURCE app_init_mode.c
+                    DEF kernel32_init_mode.def
+                    LIBRARIES user32_init_mode.def
+                    DEFINES WIDTH=${width} HEIGHT=${height}
+                    PROFILE minimal
+                    OUT_VARIABLE init_mode_fixture)
+                forever95_add_runtime_test(
+                    NAME ${name}
+                    INIT
+                    SHELL "${init_mode_fixture}"
+                    SYSTEM display_c_drive
+                    LIBRARIES "${kept_mode_disk}"
+                    INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+                    LABELS "runtime;gui;component"
+                    TIMEOUT 40
+                    EXPECT
+                        "INIT: the registry is kept in C:\\WINDOWS"
+                        "${said}"
+                        "ended, exit code 0"
+                        "APP_EXIT: 0"
+                        "RUN: done"
+                    REJECT
+                        "could not"
+                        "APP: fault"
+                        "PANIC:")
+            endforeach()
+        endif()
     endif()
 
     # The kernel without the test controller runs the same window program,

@@ -985,6 +985,7 @@ typedef HANDLE HKEY;
 
 #define HKEY_LOCAL_MACHINE ((HKEY) 0x80000002UL)
 #define HKEY_USERS ((HKEY) 0x80000003UL)
+#define HKEY_CURRENT_CONFIG ((HKEY) 0x80000005UL)
 
 __declspec(dllimport) LONG WINAPI RegCreateKeyA(HKEY hKey, const char *lpSubKey, HKEY *phkResult);
 __declspec(dllimport) LONG WINAPI RegOpenKeyA(HKEY hKey, const char *lpSubKey, HKEY *phkResult);

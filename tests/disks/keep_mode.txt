@@ -1,0 +1,4 @@
+# A disk whose kept registry keeps the screen at 800,600 (ADR-405).
+dir WINDOWS
+file WINDOWS\SYSTEM.REG keep_mode.reg
+file WINDOWS\USER.REG keep_user.reg
