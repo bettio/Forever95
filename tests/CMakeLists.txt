@@ -9258,12 +9258,35 @@ if(FOREVER95_GUI)
     # C:\WIN95 by itself, and Setup takes every component Forever95 runs from
     # them, each file of its size and each shortcut naming its program
     # (ADR-456). The machine is larger, for the cabinets.
+    # What it takes is held byte for byte, too, to the copies local/ pins of the
+    # same Windows 95, carried on this test's CD in C:\F95TEST\REF: among them
+    # MFC30.DLL, which goes on from one cabinet into the next, a 16-bit game
+    # and a DOS program.
+    file(READ "${CMAKE_CURRENT_SOURCE_DIR}/setup/f95_setup_cabs.txt" setup_cabs_checks)
+    set(setup_cabs_references "")
+    foreach(reference IN ITEMS "WINDOWS\\CALC.EXE=${FOREVER95_CALC_EXE}"
+            "Program Files\\Accessories\\MSPAINT.EXE=${mspaint_exe}"
+            "WINDOWS\\SYSTEM\\MFC30.DLL=${mfc30_dll}"
+            "WINDOWS\\SYSTEM\\COMCTL32.DLL=${gallery_comctl32}"
+            "WINDOWS\\SYSTEM\\CARDS.DLL=${w95_cards}" "WINDOWS\\WINMINE.EXE=${w95_winmine}"
+            "WINDOWS\\COMMAND\\EDIT.COM=${dos_edit}")
+        string(REGEX REPLACE "=.*$" "" installed "${reference}")
+        string(REGEX REPLACE "^[^=]*=" "" pinned "${reference}")
+        string(REGEX REPLACE "^.*\\\\" "" name "${installed}")
+        if(pinned AND EXISTS "${pinned}")
+            string(APPEND setup_cabs_checks "same|C:\\${installed}|C:\\F95TEST\\REF\\${name}\n")
+            list(APPEND setup_cabs_references "F95TEST\\REF\\${name}=${pinned}")
+        endif()
+    endforeach()
+    file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/setup/f95_setup_cabs.txt"
+         CONTENT "${setup_cabs_checks}")
     forever95_build_windows_cd(setup_windows_cd)
     forever95_build_setup_machine(NAME setup_freedos_big SIZE 256
                                   OUT_VARIABLE setup_freedos_big_disk)
     forever95_build_setup_cd(NAME setup_test_cabs FIRST_START "${setup_watch}" WORDS exit=qemu
                              EXTRA "F95TEST\\SETWATCH.EXE=${setup_watch_fixture}"
-                                   "F95TEST\\CHECKS.TXT=${CMAKE_CURRENT_SOURCE_DIR}/setup/f95_setup_cabs.txt"
+                                   "F95TEST\\CHECKS.TXT=${CMAKE_CURRENT_BINARY_DIR}/setup/f95_setup_cabs.txt"
+                                   ${setup_cabs_references}
                              OUT_VARIABLE setup_test_cabs_cd)
     if(setup_freedos_big_disk AND setup_windows_cd)
         forever95_add_f95_test(

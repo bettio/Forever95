@@ -20,6 +20,7 @@
  *   missing|<path>                   nothing there
  *   contains|<path>|<text>           a file with that text in its bytes
  *   value|<key>|<text>               the current user's key's default value, a string
+ *   same|<path>|<reference>          a file with the reference's bytes, all of them
  * With every check right it presses Finish, and Setup restarts the machine;
  * the test then holds the restart and the next start. With one wrong, it
  * writes the wrong lines to C:\F95TEST\FAILED.TXT and ends the session with
@@ -270,6 +271,40 @@ static int contains(const unsigned char *bytes, unsigned long length, const char
     return 0;
 }
 
+/* Two files of the same bytes, read a piece of each at a time. */
+static int same_files(const char *path, const char *reference)
+{
+    static unsigned char theirs[READ_ROOM];
+    void *ours_file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
+    void *their_file =
+        CreateFileA(reference, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
+    int same = ours_file != INVALID_HANDLE && their_file != INVALID_HANDLE &&
+               GetFileSize(ours_file, 0) == GetFileSize(their_file, 0);
+
+    while (same) {
+        unsigned long ours_got = 0;
+        unsigned long theirs_got = 0;
+
+        if (!ReadFile(ours_file, file_bytes, READ_ROOM, &ours_got, 0) ||
+            !ReadFile(their_file, theirs, READ_ROOM, &theirs_got, 0) || ours_got != theirs_got) {
+            same = 0;
+            break;
+        }
+        if (ours_got == 0) {
+            break;
+        }
+        same = app_bytes_equal(file_bytes, theirs, ours_got);
+    }
+    if (ours_file != INVALID_HANDLE) {
+        CloseHandle(ours_file);
+    }
+    if (their_file != INVALID_HANDLE) {
+        CloseHandle(their_file);
+    }
+
+    return same;
+}
+
 static int line_right(const Line *line)
 {
     const char *verb = line->fields[0];
@@ -316,6 +351,9 @@ static int line_right(const Line *line)
         read = RegQueryValueExA(key, "", 0, &type, value, &size);
         RegCloseKey(key);
         return read == 0 && type == REG_SZ && app_text_equal(value, line->fields[2]);
+    }
+    if (app_text_equal(verb, "same") && line->count == 3) {
+        return same_files(line->fields[1], line->fields[2]);
     }
     if (app_text_equal(verb, "contains") && line->count == 3) {
         unsigned long length = read_all(line->fields[1], file_bytes, READ_ROOM);
