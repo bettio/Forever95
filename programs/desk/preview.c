@@ -92,6 +92,32 @@ static void draw_monitor(HDC dc)
     edges(dc, 44, 152, 144, 166, COLOR_3DHILIGHT, COLOR_3DDKSHADOW);
 }
 
+/*
+ * Windows 95's monitor where DESK.CPL carries it (a build with Windows 95's
+ * assets): 184 by 170, its screen 16,17 in, so drawn at 2,2 the screen is
+ * ours; its surround already the dialog's grey (win95-assets.sh).
+ */
+static BOOL draw_their_monitor(HDC dc)
+{
+    HGDIOBJ monitor = LoadBitmapA(desk_instance, MAKEINTRESOURCEA(DESK_MONITOR));
+    HDC source;
+
+    if (monitor == 0) {
+        return FALSE;
+    }
+    source = CreateCompatibleDC(dc);
+    if (source != 0) {
+        HGDIOBJ old = SelectObject(source, monitor);
+
+        BitBlt(dc, 2, 2, 184, 170, source, 0, 0, SRCCOPY);
+        SelectObject(source, old);
+        DeleteDC(source);
+    }
+    DeleteObject(monitor);
+
+    return source != 0;
+}
+
 static void forget_picture(Preview *preview)
 {
     if (preview->file != 0) {
@@ -239,7 +265,9 @@ static LRESULT WINAPI preview_procedure(HWND window, UINT message, WPARAM wparam
 
         GetClientRect(window, &client);
         FillRect(dc, &client, GetSysColorBrush(COLOR_3DFACE));
-        draw_monitor(dc);
+        if (!draw_their_monitor(dc)) {
+            draw_monitor(dc);
+        }
         if (preview != 0) {
             draw_desktop(preview, dc);
         }

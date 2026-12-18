@@ -35,3 +35,4 @@ SetWindowLongA@12
 SystemParametersInfoA@16
 wsprintfA
 UnregisterClassA@8
+LoadBitmapA@8

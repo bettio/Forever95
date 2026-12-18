@@ -9163,12 +9163,17 @@ if(FOREVER95_GUI)
     # Display Properties (ADR-408): CONTROL.EXE in C:\WINDOWS, DESK.CPL in its
     # SYSTEM and our patterns' CONTROL.INI; our COMCTL32 where Windows 95's
     # is not there (ADR-407).
+    # The assets build's CONTROL.INI is Windows 95's, its nineteen patterns.
+    set(shell_control_ini "${CMAKE_SOURCE_DIR}/programs/desk/control.ini")
+    if(FOREVER95_WIN95_ASSETS AND EXISTS "${FOREVER95_WIN95_ASSETS}/desk/CONTROL.INI")
+        set(shell_control_ini "${FOREVER95_WIN95_ASSETS}/desk/CONTROL.INI")
+    endif()
     string(APPEND shell_disk_entries
         "file WINDOWS\\CONTROL.EXE ${FOREVER95_CONTROL_PROGRAM}\n"
         "file WINDOWS\\SYSTEM\\DESK.CPL ${FOREVER95_DESK_APPLET}\n"
-        "file WINDOWS\\CONTROL.INI ${CMAKE_SOURCE_DIR}/programs/desk/control.ini\n")
+        "file WINDOWS\\CONTROL.INI ${shell_control_ini}\n")
     list(APPEND shell_disk_files "${FOREVER95_CONTROL_PROGRAM}" "${FOREVER95_DESK_APPLET}"
-        "${CMAKE_SOURCE_DIR}/programs/desk/control.ini")
+        "${shell_control_ini}")
     if(NOT gallery_comctl32)
         string(APPEND shell_disk_entries
             "file WINDOWS\\SYSTEM\\COMCTL32.DLL ${FOREVER95_COMCTL32_LIBRARY}\n")

@@ -8,14 +8,17 @@
   ne_resources.py icon FILE GROUP_ID OUT.ico
   ne_resources.py icons FILE GROUP_ID OUT.ico
   ne_resources.py cursor FILE GROUP_ID OUT.cur
-  ne_resources.py bitmap FILE ID OUT.bmp
+  ne_resources.py bitmap FILE ID OUT.bmp [RRGGBB]
 
 "icon" writes a group icon's 32x32 picture, preferring 16 colours, as an
 .ico file holding that one picture; "icons" writes every picture of the
 group. "cursor" writes a group cursor's picture as a .cur file, its hot spot
 where a .cur keeps one. "bitmap" writes a bitmap as a .bmp file, its rows
 uncompressed: an RLE4 or RLE8 one is decoded, as a resource compiler wants
-a BITMAP's file.
+a BITMAP's file. Given a colour, the bitmap's surround becomes it, as a
+24-bit .bmp: the colour of its top left pixel, wherever it reaches the
+picture's edge, as Windows 95's Display Properties' monitor is drawn on a
+colour no dialog has; the same colour inside, cut off from the edge, stays.
 """
 import struct
 import sys
@@ -184,10 +187,57 @@ def bitmap_file(found, ident):
     return struct.pack("<2sIHHI", b"BM", start + len(data), 0, 0, start) + header + table + data
 
 
+def surrounded_file(found, ident, colour):
+    """A bitmap as a 24-bit .bmp file, its surround's pixels @p colour (0xRRGGBB)."""
+    bmp = bitmap_file(found, ident)
+    start = struct.unpack_from("<I", bmp, 10)[0]
+    width, height, _, bits = struct.unpack_from("<iiHH", bmp, 18)
+    if bits not in (1, 4, 8) or height <= 0:
+        raise NeError(f"bitmap {ident} has {bits} bits a pixel, which this does not surround")
+    table = bmp[14 + 40:start]
+    stride = (width * bits + 31) // 32 * 4
+    pixels = []
+    for y in range(height):
+        row = bmp[start + (height - 1 - y) * stride:start + (height - y) * stride]
+        line = []
+        for x in range(width):
+            index = (row[x * bits // 8] >> (8 - bits - x * bits % 8)) & ((1 << bits) - 1)
+            blue, green, red = table[4 * index:4 * index + 3]
+            line.append((red, green, blue))
+        pixels.append(line)
+    key = pixels[0][0]
+    wanted = ((colour >> 16) & 0xFF, (colour >> 8) & 0xFF, colour & 0xFF)
+    edge = [(x, y) for x in range(width) for y in (0, height - 1)]
+    edge += [(x, y) for y in range(height) for x in (0, width - 1)]
+    seen = set()
+    while edge:
+        x, y = edge.pop()
+        if (x, y) in seen or not (0 <= x < width and 0 <= y < height) or pixels[y][x] != key:
+            continue
+        seen.add((x, y))
+        edge += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+    for x, y in seen:
+        pixels[y][x] = wanted
+    stride = (width * 3 + 3) // 4 * 4
+    data = bytearray()
+    for line in reversed(pixels):
+        row = bytearray()
+        for red, green, blue in line:
+            row += bytes((blue, green, red))
+        data += row + b"\0" * (stride - len(row))
+    header = struct.pack("<IiiHHIIiiII", 40, width, height, 1, 24, 0, len(data), 0, 0, 0, 0)
+    return struct.pack("<2sIHHI", b"BM", 54 + len(data), 0, 0, 54) + header + bytes(data)
+
+
 def main():
     if len(sys.argv) == 3 and sys.argv[1] == "list":
         for kind, ident, body in resources(open(sys.argv[2], "rb").read()):
             print(NAMES.get(kind, kind), ident, len(body))
+    elif len(sys.argv) == 6 and sys.argv[1] == "bitmap":
+        picture = surrounded_file(resources(open(sys.argv[2], "rb").read()), int(sys.argv[3]),
+                                  int(sys.argv[5], 16))
+        with open(sys.argv[4], "wb") as out:
+            out.write(picture)
     elif len(sys.argv) == 5 and sys.argv[1] in ("icon", "icons", "cursor", "bitmap"):
         make = {"icon": icon_file, "icons": icons_file, "cursor": cursor_file,
                 "bitmap": bitmap_file}[sys.argv[1]]

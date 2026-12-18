@@ -111,16 +111,3 @@ BEGIN
     CONTROL "&Yes", 6, "Button", 0x50010000, 40, 36, 50, 14
     CONTROL "&No", 7, "Button", 0x50010001, 96, 36, 50, 14
 END
-
-STRINGTABLE
-BEGIN
-    1, "Display"
-    2, "Changes the desktop's background and the screen's size."
-    3, "The screen will now change to the new setting and may flicker for a moment. If it does not come back as it should, wait 15 seconds: the old setting will return by itself."
-    4, "The old display setting is back."
-    5, "The display cannot show the new setting."
-    6, "%lu by %lu pixels"
-    7, "True Color (32 bit)"
-    8, "Browsing for wallpaper"
-    9, "Bitmap Files (*.bmp)|*.bmp"
-END

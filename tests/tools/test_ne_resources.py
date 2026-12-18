@@ -152,6 +152,25 @@ def main():
             failures.append("the bitmap's headers or colours do not come back")
         if bmp[offset:] != bytes([0x11, 0x12, 0x23, 0x45, 0x67, 0x67, 0x67, 0x67]):
             failures.append("the bitmap's rows do not come back uncompressed")
+        # A surround: index 1 at the edge, two deep at the left, and in an island a ring
+        # of 2 cuts off; the inner column of the two is reached from the edge alone.
+        rows = [[1] * 8, [1, 1, 2, 2, 2, 2, 2, 1], [1, 1, 2, 1, 1, 1, 2, 1],
+                [1, 1, 2, 1, 1, 1, 2, 1], [1, 1, 2, 2, 2, 2, 2, 1], [1] * 8]
+        packed = b"".join(bytes(row[x] << 4 | row[x + 1] for x in range(0, 8, 2))
+                          for row in reversed(rows))
+        plain = struct.pack("<IiiHHIIiiII", 40, 8, 6, 1, 4, 0, len(packed), 0, 0, 16, 0)
+        framed = ne.surrounded_file(ne.resources(ne_of([(ne.RT_BITMAP, [(6, plain + colours + packed)])])),
+                                    6, 0xC0C0C0)
+        start = struct.unpack_from("<I", framed, 10)[0]
+
+        def at(x, y):
+            line = start + (5 - y) * 24
+            return tuple(framed[line + 3 * x:line + 3 * x + 3])
+
+        if struct.unpack_from("<H", framed, 28)[0] != 24 or at(0, 0) != (0xC0, 0xC0, 0xC0) or \
+                at(7, 5) != (0xC0, 0xC0, 0xC0) or at(1, 2) != (0xC0, 0xC0, 0xC0) or \
+                at(2, 1) != (2, 0, 0) or at(3, 2) != (1, 0, 0):
+            failures.append("the surround is not the colour given, or the island went with it")
         cursor = os.path.join(scratch, "x.cur")
         with open(cursor, "wb") as out:
             out.write(ne.cursor_file(found, 9))

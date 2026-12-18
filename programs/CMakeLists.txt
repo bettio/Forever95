@@ -394,25 +394,54 @@ set(FOREVER95_COMCTL32_LIBRARY "${comctl32_library}" PARENT_SCOPE)
 # DESK.CPL, ours (ADR-408): the Control Panel's Display applet, Display
 # Properties laid out as Windows 95's, over our COMCTL32 or Windows 95's; and
 # CONTROL.EXE, which opens an applet as Windows 95's "CONTROL.EXE DESK.CPL"
-# does. Carried as files on C: and as boot modules.
-# Its icon, a monitor of my own drawn as character art, before its pages.
+# does. Carried as files on C: and as boot modules. Its pictures and words: a
+# monitor of my own as its icon, drawn as character art, and its own sentences
+# (desk/strings.txt); or, in a local build with Windows 95's assets, Windows
+# 95's DESK.CPL's icon, name and comment, and its DESKCP16.DLL's sentences and
+# monitor (win95-assets.sh, tools/shell_helps.py).
 set(desk_made "${CMAKE_CURRENT_BINARY_DIR}/desk")
 set(desk_art "${CMAKE_CURRENT_SOURCE_DIR}/desk/art")
-set(desk_icon "${desk_made}/display.ico")
-add_custom_command(
-    OUTPUT "${desk_icon}"
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${desk_made}"
-    COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/program_art.py" ico
-            "${desk_art}/display.txt" "${desk_art}/display16.txt" "${desk_icon}"
-    DEPENDS "${CMAKE_SOURCE_DIR}/tools/program_art.py" "${CMAKE_SOURCE_DIR}/tools/icon_gen.py"
-            "${desk_art}/display.txt" "${desk_art}/display16.txt"
-    COMMENT "Drawing the Display applet's icon"
-    VERBATIM)
+set(desk_win95 "${FOREVER95_WIN95_ASSETS}/desk")
+set(desk_strings "${CMAKE_CURRENT_SOURCE_DIR}/desk/strings.txt")
+set(desk_strings_rc "${desk_made}/strings.rc")
+set(desk_strings_from)
+set(desk_pictures "")
+set(desk_picture_files)
+if(FOREVER95_WIN95_ASSETS AND EXISTS "${desk_win95}/MANIFEST")
+    message(STATUS "Display Properties in Windows 95's pictures and words, from ${desk_win95}")
+    set(desk_icon "${desk_win95}/display.ico")
+    set(desk_strings_from "DESK=${desk_win95}/DESK.CPL" "DESKCP16=${desk_win95}/DESKCP16.DLL")
+    set(desk_pictures "1250 BITMAP \"${desk_win95}/monitor.bmp\"\n")
+    set(desk_picture_files "${desk_win95}/monitor.bmp")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${desk_win95}/DESK.CPL"
+                 "${desk_win95}/DESKCP16.DLL")
+else()
+    set(desk_icon "${desk_made}/display.ico")
+    add_custom_command(
+        OUTPUT "${desk_icon}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${desk_made}"
+        COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/program_art.py" ico
+                "${desk_art}/display.txt" "${desk_art}/display16.txt" "${desk_icon}"
+        DEPENDS "${CMAKE_SOURCE_DIR}/tools/program_art.py" "${CMAKE_SOURCE_DIR}/tools/icon_gen.py"
+                "${desk_art}/display.txt" "${desk_art}/display16.txt"
+        COMMENT "Drawing the Display applet's icon"
+        VERBATIM)
+endif()
+file(MAKE_DIRECTORY "${desk_made}")
+execute_process(
+    COMMAND "${Python3_EXECUTABLE}" -I "${CMAKE_SOURCE_DIR}/tools/shell_helps.py" rc
+            "${desk_strings}" "${desk_strings_rc}" ${desk_strings_from}
+    RESULT_VARIABLE desk_strings_result)
+if(NOT desk_strings_result EQUAL 0)
+    message(FATAL_ERROR "DESK.CPL's sentences could not be made")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${desk_strings}"
+             "${CMAKE_CURRENT_SOURCE_DIR}/desk/desk.rc" "${CMAKE_SOURCE_DIR}/tools/shell_helps.py"
+             "${CMAKE_SOURCE_DIR}/tools/ne_resources.py")
+file(READ "${desk_strings_rc}" desk_strings_lines)
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/desk/desk.rc" desk_rc_lines)
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-             "${CMAKE_CURRENT_SOURCE_DIR}/desk/desk.rc")
-forever95_write_if_changed("${desk_made}/desk.rc" "1 ICON \"${desk_icon}\"\n\n"
-    "${desk_rc_lines}")
+forever95_write_if_changed("${desk_made}/desk.rc" "1 ICON \"${desk_icon}\"\n" "${desk_pictures}"
+    "\n" "${desk_rc_lines}" "\n" "${desk_strings_lines}")
 forever95_build_program(
     NAME DESK.CPL
     DIRECTORY desk
@@ -424,7 +453,7 @@ forever95_build_program(
     IMPORTS kernel32.def user32.def gdi32.def advapi32.def comctl32.def comdlg32.def
     HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/desk/desk.h"
     RESOURCES "${desk_made}/desk.rc"
-    RESOURCE_INPUTS "${desk_icon}"
+    RESOURCE_INPUTS "${desk_icon}" ${desk_picture_files}
     OUT_VARIABLE desk_applet)
 set(FOREVER95_DESK_APPLET "${desk_applet}" PARENT_SCOPE)
 forever95_build_program(

@@ -11,8 +11,10 @@ my own), the lines that name a string take those texts, the others keep
 their own, and a quote survives the resource script. A string either image
 lacks, and lines that are not 'id source words', must be refused. A
 COMDLG32 of my own, named as NAME=FILE, gives its sentences their line ends,
-which the words of my own write \n. A table made again from the same words
-leaves its file as it was.
+which the words of my own write \n. A DESKCP16 of my own, a 16-bit NE whose
+string table counts each string in a byte, gives its sentences by number,
+the sixteenth of a block and a later block's alike. A table made again from
+the same words leaves its file as it was.
 
   test_shell_helps.py TOOLS_DIR HELPS
 """
@@ -25,7 +27,17 @@ import tempfile
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from test_ne_resources import ne_of  # noqa: E402
 from test_shell32_about import pe_of, strings  # noqa: E402
+
+
+def ne_strings(texts):
+    """An NE string block: sixteen strings, each after a byte holding its length."""
+    out = bytearray()
+    for index in range(16):
+        text = texts.get(index, "").encode("cp1252")
+        out += bytes([len(text)]) + text
+    return bytes(out)
 
 # The bar's menus' rows (SW11, SW12, SW18) and New's.
 BAR_ROWS = [28688, 28689, 28690, 28691, 28696, 28697, 28698, 28699, 28700, 28705, 28706, 28713,
@@ -106,6 +118,22 @@ def main():
             failures.append("COMDLG32's sentences: %r" % theirs)
         if run(tool, "rc", helps, out, "OTHER=" + comdlg32) == 0:
             failures.append("a file of no source was taken")
+        # Display Properties' 16-bit half: strings 1250 and 1263 of an NE (blocks 79 and 79).
+        deskcp16 = os.path.join(scratch, "DESKCP16.DLL")
+        with open(deskcp16, "wb") as handle:
+            handle.write(ne_of([(0x8006, [(79, ne_strings({2: "Two of mine.", 15: "Last."})),
+                                          (80, ne_strings({0: "Next block."}))])]))
+        with open(helps, "w", encoding="ascii") as handle:
+            handle.write("3 DESKCP16:1250 Ours two.\n4 DESKCP16:1263 Ours last.\n"
+                         "5 DESKCP16:1264 Ours next.\n6 - Ours alone.\n")
+        made = run(tool, "rc", helps, out, "DESKCP16=" + deskcp16) == 0
+        theirs = table(out) if made else None
+        if theirs != {3: "Two of mine.", 4: "Last.", 5: "Next block.", 6: "Ours alone."}:
+            failures.append("DESKCP16's sentences: %r" % theirs)
+        with open(helps, "w", encoding="ascii") as handle:
+            handle.write("3 DESKCP16:1251 Ours.\n")
+        if run(tool, "rc", helps, out, "DESKCP16=" + deskcp16) == 0:
+            failures.append("a DESKCP16 without string 1251 was taken")
         for bad in ("1 EXPLORER:800\n", "1 - Mine.\n1 - Again.\n", "1 OTHER:800 Mine.\n",
                     "0 - Mine.\n", "x - Mine.\n", "2 - Tab\there.\n"):
             with open(helps, "w", encoding="ascii") as handle:

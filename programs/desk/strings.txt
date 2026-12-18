@@ -1,0 +1,20 @@
+# DESK.CPL's sentences, made into its STRINGTABLE by tools/shell_helps.py. A
+# line is the string's id; where Windows 95 keeps the words, its DESK.CPL
+# (DESK:n) or its 16-bit half DESKCP16.DLL (DESKCP16:n), or - for nowhere;
+# and the words the committed build carries. The assets build carries
+# Windows 95's.
+#
+# The applet's name and comment, as CPL_INQUIRE names them.
+1 DESK:100 Display
+2 DESK:101 Changes the desktop's background and the screen's size.
+# The box before a new size is tried, in two parts as Windows 95's (V1).
+3 DESKCP16:1250 The screen will now change to the new setting and may flicker for a moment.
+10 DESKCP16:1251 If it does not come back as it should, wait 15 seconds: the old setting will return by itself.
+4 DESKCP16:1220 The old display setting is back.
+5 - The display cannot show the new setting.
+# The Settings page's words, the size's two numbers given to wsprintfA.
+6 DESKCP16:1224 %lu by %lu pixels
+7 DESKCP16:1208 True Color (32 bit)
+# Browse's Open box: its title, and its filter, '|' between its parts.
+8 DESKCP16:1107 Browsing for wallpaper
+9 DESKCP16:1108 Bitmap Files (*.bmp)|*.bmp

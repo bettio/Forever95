@@ -11,3 +11,6 @@ SetPixel@16
 SetTextColor@8
 StretchDIBits@52
 TextOutA@20
+BitBlt@36
+CreateCompatibleDC@4
+DeleteDC@4

@@ -229,11 +229,17 @@ static LONG apply(HWND page, Sizes *sizes)
     char text[TEXT_SIZE];
     char title[64];
     int kept;
+    int length;
 
     if (chosen == was || chosen < 0 || chosen >= sizes->count) {
         return PSNRET_NOERROR;
     }
-    LoadStringA(desk_instance, DESK_STRING_ADJUST, text, sizeof(text));
+    /* Its two parts, a blank between them unless the first ends in one. */
+    length = LoadStringA(desk_instance, DESK_STRING_ADJUST, text, sizeof(text) - 1);
+    if (length > 0 && text[length - 1] != ' ') {
+        text[length++] = ' ';
+    }
+    LoadStringA(desk_instance, DESK_STRING_ADJUST_MORE, text + length, sizeof(text) - length);
     GetWindowTextA(GetParent(page), title, sizeof(title));
     if (MessageBoxA(page, text, title, MB_OKCANCEL | MB_ICONINFORMATION) == IDCANCEL) {
         return PSNRET_INVALID_NOCHANGEPAGE;

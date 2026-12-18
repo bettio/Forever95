@@ -37,7 +37,11 @@ extern HINSTANCE desk_instance;
 #define DESK_STRING_COLOURS 7
 #define DESK_STRING_BROWSE 8
 #define DESK_STRING_BITMAPS 9
+/* The second part of DESK_STRING_ADJUST. */
+#define DESK_STRING_ADJUST_MORE 10
 #define DESK_ICON 1
+/* Windows 95's monitor, its screen where ours is, in a build with Windows 95's assets. */
+#define DESK_MONITOR 1250
 
 /* The controls V1 traced (SHOTSDP). */
 #define ID_PATTERNS 1100

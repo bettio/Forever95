@@ -18,8 +18,9 @@
 # SHELL32.DLL and REGISTRY, what the about box says, and theirs; console/:
 # WINOA386.MOD, the console window's toolbar pictures and icon taken from it,
 # and theirs; shell/: EXPLORER.EXE and the shell's pictures taken from it and
-# from SHELL32.DLL, and theirs; and comdlg32/: COMDLG32.DLL, whose sentences
-# our COMDLG32 shows, and its.
+# from SHELL32.DLL, and theirs; comdlg32/: COMDLG32.DLL, whose sentences
+# our COMDLG32 shows, and its; and desk/: Display Properties' icon, words,
+# monitor and patterns, and theirs.
 set -eu
 
 if [ $# -lt 1 ] || [ $# -gt 2 ]; then
@@ -147,6 +148,23 @@ python3 -I "$root/tools/pe_resources.py" strip "$registry/COMCTL32.DLL" \
     "$out/comdlg32/toolbar.bmp" 124
 (cd "$out/comdlg32" && sha256sum COMDLG32.DLL toolbar.bmp) >"$out/comdlg32/MANIFEST"
 
+# Display Properties' pictures and words (programs/desk): DESK.CPL's icon
+# (group 100), name and comment; DESKCP16.DLL's sentences (tools/shell_helps.py)
+# and its monitor, BITMAP 1250, its yellow surround made the dialog's grey; and
+# CONTROL.INI, whose [Patterns] are Windows 95's nineteen.
+mkdir -p "$out/desk"
+MTOOLS_SKIP_CHECK=1 mcopy -o -n -i "$image@@32256" ::/WINDOWS/SYSTEM/DESK.CPL "$out/desk/DESK.CPL"
+MTOOLS_SKIP_CHECK=1 mcopy -o -n -i "$image@@32256" ::/WINDOWS/SYSTEM/DESKCP16.DLL \
+    "$out/desk/DESKCP16.DLL"
+MTOOLS_SKIP_CHECK=1 mcopy -o -n -i "$image@@32256" ::/WINDOWS/CONTROL.INI "$out/desk/CONTROL.INI"
+python3 -I "$root/tools/pe_resources.py" icons "$out/desk/DESK.CPL" 100 "$out/desk/display.ico"
+python3 -I "$root/tools/ne_resources.py" bitmap "$out/desk/DESKCP16.DLL" 1250 \
+    "$out/desk/monitor.bmp" C0C0C0
+(
+    cd "$out/desk"
+    sha256sum DESK.CPL DESKCP16.DLL CONTROL.INI display.ico monitor.bmp
+) >"$out/desk/MANIFEST"
+
 echo "win95-assets: wrote $out"
 cat "$out/MANIFEST" "$out/fonts/MANIFEST" "$out/shell32/MANIFEST" "$out/console/MANIFEST" \
-    "$out/shell/MANIFEST" "$out/comdlg32/MANIFEST"
+    "$out/shell/MANIFEST" "$out/comdlg32/MANIFEST" "$out/desk/MANIFEST"

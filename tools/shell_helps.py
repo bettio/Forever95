@@ -2,15 +2,17 @@
 # Copyright 2026 Davide Bettio <davide@uninstall.it>
 #
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
-"""A program's words as a STRINGTABLE: the folder windows' menu help, COMDLG32's sentences.
+"""A program's words as a STRINGTABLE: the folder windows' menu help, COMDLG32's and DESK.CPL's sentences.
 
     shell_helps.py rc HELPS OUT [SHELL32.DLL EXPLORER.EXE]
     shell_helps.py rc HELPS OUT NAME=FILE...
 
-HELPS (programs/shell/helps.txt, programs/comdlg32/strings.txt) gives each
-string's id, where Windows 95 keeps its words (SHELL32:n, EXPLORER:n,
-COMDLG32:n, or - for none) and the words this project writes itself, \n in
-them a line's end. OUT is a STRINGTABLE for the program's resource script.
+HELPS (programs/shell/helps.txt, programs/comdlg32/strings.txt,
+programs/desk/strings.txt) gives each string's id, where Windows 95 keeps
+its words (SHELL32:n, EXPLORER:n, COMDLG32:n, DESK:n, DESKCP16:n, or - for
+none) and the words this project writes itself, \n in them a line's end.
+DESKCP16, Display Properties' 16-bit half, is an NE file, whose string
+table holds a byte's count before each string, not a word's. OUT is a STRINGTABLE for the program's resource script.
 Given Windows 95's files, as tools/win95-assets.sh copies them (SHELL32.DLL
 and EXPLORER.EXE by place, any of them as NAME=FILE), it holds their words
 wherever a line names a string of one of them, and fails when that file lacks
@@ -22,9 +24,36 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import ne_resources  # noqa: E402
 import shell32_about  # noqa: E402
 
-SOURCES = ("SHELL32", "EXPLORER", "COMDLG32")
+SOURCES = ("SHELL32", "EXPLORER", "COMDLG32", "DESK", "DESKCP16")
+NE_STRING = 0x8006
+
+
+class NeImage:
+    """A 16-bit NE file's string table: blocks of sixteen, each string after its count."""
+
+    def __init__(self, data):
+        self.blocks = {ident: body for kind, ident, body in ne_resources.resources(data)
+                       if kind == NE_STRING}
+
+    def string(self, number):
+        body = self.blocks.get(number // 16 + 1)
+        at = 0
+        for _ in range(number % 16):
+            if body is None or at >= len(body):
+                return ""
+            at += 1 + body[at]
+        if body is None or at >= len(body):
+            return ""
+        return body[at + 1:at + 1 + body[at]].decode("cp1252")
+
+
+def image_string(image, number):
+    if isinstance(image, NeImage):
+        return image.string(number)
+    return shell32_about.string(image, number)
 
 
 def fail(message):
@@ -81,7 +110,7 @@ def write_rc(helps_path, out, images):
              (os.path.basename(helps_path), theirs), "STRINGTABLE\n", "BEGIN\n"]
     for string_id, source, at, words in helps:
         if images and source in images:
-            words = shell32_about.string(images[source], at)
+            words = image_string(images[source], at)
             if words == "":
                 fail("%s has no string %d (line %d's)" % (source, at, string_id))
         lines.append("    %d, %s\n" % (string_id, rc_string(words)))
@@ -101,7 +130,11 @@ def write_rc(helps_path, out, images):
 
 def read_image(path):
     with open(path, "rb") as handle:
-        return shell32_about.Image(handle.read())
+        data = handle.read()
+    at = int.from_bytes(data[0x3C:0x40], "little") if len(data) >= 0x40 else 0
+    if data[at:at + 2] == b"NE":
+        return NeImage(data)
+    return shell32_about.Image(data)
 
 
 def main():
