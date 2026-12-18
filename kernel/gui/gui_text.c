@@ -140,20 +140,6 @@ bool gui_text_undo(GuiText *text, uint32_t *select_from_out, uint32_t *select_to
     return true;
 }
 
-/* Where the CR LF ending the line from @p start is, or the text's end. */
-static uint32_t hard_end(const GuiText *text, uint32_t start, bool *found_out)
-{
-    for (uint32_t index = start; index + 1 < text->length; index++) {
-        if (text->bytes[index] == '\r' && text->bytes[index + 1] == '\n') {
-            *found_out = true;
-            return index;
-        }
-    }
-    *found_out = false;
-
-    return text->length;
-}
-
 /* Where a character starting at @p x ends: a tab at the next stop. */
 static int32_t advance(const GuiTextLayout *layout, char value, int32_t x)
 {
@@ -170,45 +156,54 @@ static int32_t advance(const GuiTextLayout *layout, char value, int32_t x)
  * Spaces never make a line wrap, so they ride at its end however far they
  * go; the wrap comes before the first character of a word that passes the
  * width, after the spaces before it, or, for a word with none before it on
- * the line, at that character (Q22MEMO wrap_long_word: 33 then 27).
+ * the line, at that character (Q22MEMO wrap_long_word: 33 then 27). A CR LF
+ * ends the line where it is. The line's own characters are all that is
+ * read: a long text with no CR LF, wrapped into many lines, is laid out in
+ * one pass over it, not once from each line's start to the text's end.
  */
 static void line_from(const GuiText *text, const GuiTextLayout *layout, uint32_t start,
                       GuiTextLine *line)
 {
-    bool found;
-    uint32_t end = hard_end(text, start, &found);
+    int32_t x = 0;
+    uint32_t last_break = 0;
 
     line->start = start;
     line->soft = false;
-    if (layout->width > 0) {
-        int32_t x = 0;
-        uint32_t last_break = 0;
+    for (uint32_t index = start; index < text->length; index++) {
+        char value = text->bytes[index];
 
-        for (uint32_t index = start; index < end; index++) {
-            char value = text->bytes[index];
-            int32_t next_x = advance(layout, value, x);
-
-            if (is_space(value)) {
-                x = next_x;
-                last_break = index + 1;
-                continue;
-            }
-            if (next_x > layout->width && index > start) {
-                uint32_t cut = last_break != 0 ? last_break : index;
-
-                line->length = cut - start;
-                line->next = cut;
-                line->soft = true;
-                line->last = false;
-                return;
-            }
-            x = next_x;
+        if (value == '\r' && index + 1 < text->length && text->bytes[index + 1] == '\n') {
+            line->length = index - start;
+            line->next = index + 2;
+            line->last = false;
+            return;
         }
+        if (layout->width <= 0) {
+            continue;
+        }
+
+        int32_t next_x = advance(layout, value, x);
+
+        if (is_space(value)) {
+            x = next_x;
+            last_break = index + 1;
+            continue;
+        }
+        if (next_x > layout->width && index > start) {
+            uint32_t cut = last_break != 0 ? last_break : index;
+
+            line->length = cut - start;
+            line->next = cut;
+            line->soft = true;
+            line->last = false;
+            return;
+        }
+        x = next_x;
     }
 
-    line->length = end - start;
-    line->next = found ? end + 2 : end;
-    line->last = !found;
+    line->length = text->length - start;
+    line->next = text->length;
+    line->last = true;
 }
 
 void gui_text_first_line(const GuiText *text, const GuiTextLayout *layout, GuiTextLine *line)
