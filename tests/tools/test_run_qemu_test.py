@@ -40,9 +40,11 @@ stays holes, so the work directory has to be on a file system that keeps them.
 
 An input script's until waits for its text past what the step before matched,
 so the byte that ends the script comes only once the guest has printed it,
-twice for two; a guest that ends first is a failure. A disk boot's CDs are
-read-only drives on the secondary channel. Folders and files put on a disk's
-copy (--disk-put, --disk-file) need a disk. A slave the run only reads
+twice for two; a guest that ends first is a failure. Every boot's CDs are
+read-only drives on the secondary channel, the slave alone beside a booted
+ISO, and an empty one is a drive with no disc; a script's cd steps change a
+drive's disc over QMP, from --cd-media's folder. Folders and files put on a
+disk's copy (--disk-put, --disk-file) need a disk. A slave the run only reads
 (--slave-snapshot) is the build's own, opened with QEMU's snapshot=on, and
 needs a slave.
 
@@ -51,10 +53,14 @@ needs a slave.
 import argparse
 import hashlib
 import importlib.util
+import io
+import json
 import os
 import shlex
+import socket
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -454,11 +460,82 @@ def main():
            "file=setup.iso,format=raw,if=ide,index=2,media=cdrom,readonly=on" in disk and
            "file=win95.iso,format=raw,if=ide,index=3,media=cdrom,readonly=on" in disk and
            "-boot" in disk and disk[disk.index("-boot") + 1] == "c" and "-cdrom" not in disk)
-    refusal = subprocess.run(
-        [sys.executable, os.path.join(tools, "run_qemu_test.py"), "--kernel", "k", "--log",
-         os.path.join(work, "refused.log"), "--cd", "setup.iso"], capture_output=True, text=True)
-    expect("--cd refuses a boot that is not a disk's",
-           refusal.returncode == 2 and "--cd needs --disk-boot" in refusal.stderr)
+
+    # Every boot's CD drives (ADR-468): a kernel booted direct reads them too, an empty one
+    # has no disc, and beside a booted ISO, in the master's drive, a CD is the slave.
+    args = argparse.Namespace(qemu="qemu", memory=64, cpu=None, rtc=None, qmp_socket=None,
+                              drive_copy=None, slave_copy=None, iso=None, kernel="k",
+                              append=None, initrd=None, vga=None, cd=["data.iso", "empty"])
+    direct = harness.build_command(args)
+    expect("a kernel booted direct gets its CDs, a disc and an empty drive",
+           "-kernel" in direct and
+           "file=data.iso,format=raw,if=ide,index=2,media=cdrom,readonly=on" in direct and
+           "if=ide,index=3,media=cdrom" in direct)
+    args.iso, args.cd = "boot.iso", ["data.iso"]
+    booted = harness.build_command(args)
+    expect("beside a booted ISO a CD is the slave",
+           booted[booted.index("-cdrom") + 1] == "boot.iso" and
+           "file=data.iso,format=raw,if=ide,index=3,media=cdrom,readonly=on" in booted)
+    for refused in (["--kernel", "k", "--cd", "a.iso", "--cd", "b.iso", "--cd", "c.iso"],
+                    ["--iso", "boot.iso", "--cd", "a.iso", "--cd", "b.iso"]):
+        refusal = subprocess.run(
+            [sys.executable, os.path.join(tools, "run_qemu_test.py"), "--log",
+             os.path.join(work, "refused.log")] + refused, capture_output=True, text=True)
+        expect("--cd refuses more drives than the channel has: " + " ".join(refused),
+               refusal.returncode == 2 and "--cd takes at most" in refusal.stderr)
+
+    # A script changes a CD drive's disc as a person does: over QMP, from --cd-media's folder.
+    cd_script = os.path.join(work, "cd.script")
+    with open(cd_script, "w", encoding="utf-8") as file:
+        file.write("cd 0 W95TCD1.ISO\ncd 1 eject # the slave emptied\n")
+    discs = harness.read_input_script(cd_script, "/media")
+    expect("cd steps name a drive and a disc from the media folder, or eject it",
+           discs == [{"cd": 0, "disc": "/media/W95TCD1.ISO"}, {"cd": 1, "disc": None}])
+    for bad in ("cd 2 X.ISO\n", "cd 0\n"):
+        with open(cd_script, "w", encoding="utf-8") as file:
+            file.write(bad)
+        try:
+            harness.read_input_script(cd_script, "/media")
+            expect("a cd step needs drive 0 or 1 and a disc: " + bad.strip(), False)
+        except ValueError:
+            pass
+    with open(cd_script, "w", encoding="utf-8") as file:
+        file.write("cd 0 W95TCD1.ISO\n")
+    try:
+        harness.read_input_script(cd_script)
+        expect("a disc needs --cd-media", False)
+    except ValueError:
+        pass
+    asked = []
+    sock = os.path.join(work, "cd.qmp")
+    Path(sock).unlink(missing_ok=True)
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    server.bind(sock)
+    server.listen(1)
+
+    def serve():
+        connection, _ = server.accept()
+        reader = connection.makefile("r", encoding="utf-8")
+        connection.sendall(b'{"QMP": {}}\n')
+        for line in reader:
+            asked.append(json.loads(line))
+            connection.sendall(b'{"return": {}}\n')
+        connection.close()
+
+    serving = threading.Thread(target=serve)
+    serving.start()
+
+    class Guest:
+        stdin = io.BytesIO()
+
+    harness.inject_input(Guest, sock, discs, time.monotonic() + 10)
+    serving.join(10)
+    server.close()
+    expect("the cd steps go to QEMU as a medium changed and a tray emptied",
+           asked[1:] == [{"execute": "blockdev-change-medium",
+                          "arguments": {"device": "ide1-cd0", "filename": "/media/W95TCD1.ISO",
+                                        "format": "raw", "read-only-mode": "read-only"}},
+                         {"execute": "eject", "arguments": {"device": "ide1-cd1", "force": True}}])
     refusal = subprocess.run(
         [sys.executable, os.path.join(tools, "run_qemu_test.py"), "--kernel", "k", "--log",
          os.path.join(work, "refused.log"), "--disk-put", "SETUP=F95SETUP"],

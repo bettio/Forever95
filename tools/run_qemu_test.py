@@ -52,6 +52,8 @@ GOLDEN_MISMATCH = "screendump does not match the golden hash"
 INPUT_READY_MARKER = "INPUT_READY:"
 INPUT_PACING_SECONDS = 0.03
 EVENT_PREFIX = "INPUT_EVENT: "
+# What --cd takes for a CD drive with no disc in it.
+CD_EMPTY = "empty"
 
 # SHOTS' photographs (PROBESH): a probe's line saying it has just taken one, and its name.
 # The screen stays as photographed until the probe's next step, so a screendump taken when
@@ -118,14 +120,9 @@ def build_command(args):
         command += ["-boot", "d"]
 
     # A disk boot (ADR-450): the BIOS starts the master's own boot code, as a
-    # machine with DOS on its disk starts, and DOS starts the kernel. Its CDs
-    # are data CDs on the secondary channel, which only the disk's DOS reads
-    # (ADR-459): read only, so every run shares the build's own.
+    # machine with DOS on its disk starts, and DOS starts the kernel.
     if getattr(args, "disk_boot", False):
         command += ["-boot", "c"]
-        for index, cd in enumerate(getattr(args, "cd", None) or []):
-            command += ["-drive", f"file={cd},format=raw,if=ide,index={2 + index},media=cdrom,"
-                                  "readonly=on"]
     elif args.iso:
         command += ["-cdrom", args.iso]
     else:
@@ -134,6 +131,16 @@ def build_command(args):
             command += ["-append", args.append]
         if args.initrd:
             command += ["-initrd", args.initrd]
+
+    # The CD drives, on the secondary channel (ADR-459, ADR-468): its master, then its slave,
+    # or the slave alone beside a booted ISO, which is in the master's. A disc is read only,
+    # so every run shares the build's own; CD_EMPTY is a drive with no disc in it.
+    for index, cd in enumerate(getattr(args, "cd", None) or [], 3 if args.iso else 2):
+        if cd == CD_EMPTY:
+            command += ["-drive", f"if=ide,index={index},media=cdrom"]
+        else:
+            command += ["-drive", f"file={cd},format=raw,if=ide,index={index},media=cdrom,"
+                                  "readonly=on"]
 
     return command
 
@@ -256,7 +263,7 @@ def button_event(button, down):
     return {"type": "btn", "data": {"down": down, "button": button}}
 
 
-def read_input_script(path):
+def read_input_script(path, media=None):
     """Return one input-send-event batch per script step.
 
     Each line is a verb and its arguments; '#' starts a comment:
@@ -270,6 +277,10 @@ def read_input_script(path):
                                             on the serial line announces
       until TEXT                            a pause until the guest prints TEXT,
                                             after what the step before matched
+      cd DRIVE DISC / cd DRIVE eject        the CD drive on the secondary channel's
+                                            master (0) or slave (1) given DISC, a
+                                            file in @p media, or emptied, as a
+                                            person changes a disc
     """
     batches = []
     for number, raw in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
@@ -294,6 +305,10 @@ def read_input_script(path):
         elif verb == "until" and rest:
             text = raw.split("#", 1)[0].strip()[len(verb):].strip()
             batches.append({"until": text.encode("utf-8")})
+        elif verb == "cd" and len(rest) == 2 and rest[0] in ("0", "1") and (
+                rest[1] == "eject" or media is not None):
+            disc = None if rest[1] == "eject" else os.path.join(media, rest[1])
+            batches.append({"cd": int(rest[0]), "disc": disc})
         else:
             raise ValueError(f"{path}:{number}: cannot read: {raw}")
     return batches
@@ -314,6 +329,17 @@ def inject_input(process, qmp_socket, batches, deadline, output=None, read_more=
     seen = len(output()) if output is not None else 0
     try:
         for events in batches:
+            if isinstance(events, dict) and "cd" in events:
+                if qmp is None:
+                    qmp = Qmp(qmp_socket, deadline)
+                drive = f"ide1-cd{events['cd']}"
+                if events["disc"] is None:
+                    qmp.execute("eject", {"device": drive, "force": True})
+                else:
+                    qmp.execute("blockdev-change-medium",
+                                {"device": drive, "filename": events["disc"], "format": "raw",
+                                 "read-only-mode": "read-only"})
+                continue
             if isinstance(events, dict) and "until" in events:
                 found = output().find(events["until"], seen)
                 while found < 0:
@@ -751,8 +777,11 @@ def main():
                         help="end that boot once it prints TEXT, which is then its line for "
                              "having finished well (repeatable, one a boot)")
     parser.add_argument("--cd", action="append", default=[], metavar="ISO",
-                        help="a data CD in a disk boot's CD drive, the secondary channel's "
-                             "master, then its slave; read only, never copied (ADR-459)")
+                        help="a data CD in a CD drive, the secondary channel's master, then "
+                             "its slave (the slave alone beside --iso); read only, never "
+                             f"copied; {CD_EMPTY} for a drive with no disc (ADR-459, ADR-468)")
+    parser.add_argument("--cd-media", metavar="DIR",
+                        help="where an input script's cd steps find the discs they name")
     parser.add_argument("--disk-boot", action="store_true",
                         help="boot the --drive disk through the BIOS, with no ISO and no "
                              "kernel of the harness's: the disk's DOS starts the kernel "
@@ -817,8 +846,9 @@ def main():
         parser.error("--disk-boot needs --drive, and takes no --iso or --kernel")
     if (args.disk_put or args.disk_file) and not args.drive:
         parser.error("--disk-put and --disk-file need --drive")
-    if args.cd and (not args.disk_boot or len(args.cd) > 2):
-        parser.error("--cd needs --disk-boot, and takes at most two CDs")
+    if len(args.cd) > (1 if args.iso else 2):
+        parser.error("--cd takes at most the secondary channel's two drives, the slave alone "
+                     "beside --iso")
     if not args.iso and not args.kernel and not args.disk_boot:
         parser.error("one of --iso, --kernel or --disk-boot is required")
 
@@ -848,7 +878,7 @@ def main():
     args.boot_done = {}
     try:
         for number, script, ready in args.boot_input:
-            args.boot_batches[int(number)] = (read_input_script(script), ready)
+            args.boot_batches[int(number)] = (read_input_script(script, args.cd_media), ready)
         for number, text in done_entries:
             args.boot_done[int(number)] = text
     except ValueError as error:
@@ -893,7 +923,7 @@ def main():
     input_batches = None
     if args.input_script:
         try:
-            input_batches = read_input_script(args.input_script)
+            input_batches = read_input_script(args.input_script, args.cd_media)
         except (OSError, ValueError) as error:
             parser.error(str(error))
 
