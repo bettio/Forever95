@@ -48,7 +48,8 @@ endfunction()
 # sets <var> to Forever95's own files as the Setup CD carries them, each
 # ENTRY=PATH, ENTRY its path on C: and in the CD's F95 folder: F95 and what it
 # starts, with START2.LST, the start list that mounts a second hard disk as D:
-# (ADR-458), which SETUP.EXE puts in START.LST's place on a machine that has
+# (ADR-458) and the CD-ROM drives after it (ADR-467), which SETUP.EXE puts in
+# START.LST's place on a machine that has
 # one; F95SETUP.EXE, which Forever95's first start runs (ADR-455); the DOS and
 # Win16 hosts, the system sounds' helper and our ring-3 DLLs in
 # C:\WINDOWS\SYSTEM, where they take the place of a taken-over Windows' own; our
@@ -57,7 +58,7 @@ function(forever95_setup_files)
     cmake_parse_arguments(FILES "" "DIRECTORY;WORDS;OUT_VARIABLE" "" ${ARGN})
 
     get_property(f95 GLOBAL PROPERTY FOREVER95_F95_PROGRAM)
-    get_property(two_disks GLOBAL PROPERTY FOREVER95_SYSTEM_c_ide_d_ide_MODULES)
+    get_property(two_disks GLOBAL PROPERTY FOREVER95_SYSTEM_c_ide_d_ide_cd_MODULES)
     list(GET two_disks 0 two_disks_list)
     forever95_f95_boot_set(DIRECTORY "${FILES_DIRECTORY}" WORDS "${FILES_WORDS}"
                            OUT_VARIABLE boot_set)

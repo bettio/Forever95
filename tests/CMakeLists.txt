@@ -9312,6 +9312,8 @@ if(FOREVER95_GUI)
                         "1:F95: starting the kernel" "1:INIT: starting C:\\F95TEST\\SETWATCH.EXE"
                         "1:INIT: the session ended to restart" "1:RUN: restart"
                         "2:F95: starting the kernel" "2:INIT: starting SHELL.EXE"
+                        "1:COMPONENT_OUT: atapi: the CD-ROM drive: QEMU DVD-ROM"
+                        "1:COMPONENT: cdfs ready" "2:COMPONENT: cdfs ready"
             REJECT "SETUP: cannot" "INIT: the session ended to shut down")
     endif()
     # The same with a Windows 95 CD in the second CD drive (local, made from
@@ -9453,6 +9455,7 @@ if(FOREVER95_GUI)
             BOOT_EXPECT "1:SETUP: the second hard disk will be D:"
                         "1:INIT: starting C:\\F95TEST\\SETWATCH.EXE"
                         "1:INIT: the session ended to restart" "2:INIT: starting SHELL.EXE"
+                        "2:COMPONENT: cdfs ready"
             REJECT "SETUP: cannot" "INIT: the session ended to shut down"
             LABELS local)
     endif()

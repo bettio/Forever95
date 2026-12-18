@@ -530,6 +530,24 @@ forever95_build_system(
            "${CMAKE_CURRENT_SOURCE_DIR}/system/cd.system"
     COMPONENTS "${ramdisk}" "${ata}" "${fat}" "${atapi}" "${cdfs}"
     SECTIONS "fat_d:.fat_config=${fat_d_config}" "cdfs:.cdfs_config=${cdfs_e_config}")
+# The lists F95 starts Forever95 with (ADR-450, ADR-458): C: on the IDE disk,
+# or C: and D: on the primary channel's two, and after them the letters of
+# the secondary channel's two CD-ROM drives, whichever are there (ADR-467).
+set(cdfs_f_config "${CMAKE_CURRENT_BINARY_DIR}/cdfs_f_config")
+forever95_write_if_changed("${cdfs_f_config}" "F")
+forever95_build_system(
+    NAME c_ide_cd
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_ide.system"
+           "${CMAKE_CURRENT_SOURCE_DIR}/system/cd2.system"
+    COMPONENTS "${ata}" "${fat}" "${atapi}" "${cdfs}"
+    SECTIONS "cdfs_slave:.cdfs_config=${cdfs_e_config}")
+forever95_build_system(
+    NAME c_ide_d_ide_cd
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_ide_d_ide.system"
+           "${CMAKE_CURRENT_SOURCE_DIR}/system/cd2.system"
+    COMPONENTS "${ata}" "${fat}" "${atapi}" "${cdfs}"
+    SECTIONS "fat_d:.fat_config=${fat_d_config}" "cdfs:.cdfs_config=${cdfs_e_config}"
+             "cdfs_slave:.cdfs_config=${cdfs_f_config}")
 # The ATA component asked by a client of its block calls alone.
 forever95_build_system(
     NAME ata_blocks

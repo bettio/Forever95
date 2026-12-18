@@ -77,16 +77,17 @@ endfunction()
 # forever95_f95_boot_set(DIRECTORY <dir> [WORDS <the kernel's words>]
 #                        OUT_VARIABLE <var>)
 # writes <dir>/BOOT.TXT, the list F95 reads, for the kernel and the boot
-# modules a hand image's GRUB menu names, C: on the IDE disk alone (start
-# list c_ide), and sets <var> to the files that go beside it in F95's
+# modules a hand image's GRUB menu names, C: on the IDE disk and the
+# secondary channel's CD-ROM drives after it (start list c_ide_cd, ADR-467),
+# and sets <var> to the files that go beside it in F95's
 # folder, each SHORT=PATH: KERNEL.ELF, then each module under its short
 # name. WORDS go on the kernel's command line, as exit=qemu for a test.
 function(forever95_f95_boot_set)
     cmake_parse_arguments(SET "" "DIRECTORY;WORDS;OUT_VARIABLE" "" ${ARGN})
 
-    get_property(start_list GLOBAL PROPERTY FOREVER95_SYSTEM_c_ide_MODULES)
+    get_property(start_list GLOBAL PROPERTY FOREVER95_SYSTEM_c_ide_cd_MODULES)
     if(NOT start_list)
-        message(FATAL_ERROR "F95's boot set needs the start list c_ide")
+        message(FATAL_ERROR "F95's boot set needs the start list c_ide_cd")
     endif()
     forever95_f95_kernel(kernel)
     get_filename_component(set_name "${SET_DIRECTORY}" NAME)
@@ -119,7 +120,8 @@ endfunction()
 # makes disks/f95/<name>/C.IMG, or IMAGE, from the IDE disk
 # forever95_build_disk named BASE: that DOS, F95 as C:\WINDOWS\F95.COM, and in
 # C:\WINDOWS\SYSTEM\F95 the kernel and the boot modules a hand image's GRUB
-# menu names, C: on the IDE disk alone (start list c_ide). WORDS go on the
+# menu names, C: on the IDE disk and the CD-ROM drives (start list
+# c_ide_cd). WORDS go on the
 # kernel's command line. BASE_ONLY leaves F95's files out: a test puts them
 # on its own copy (forever95_f95_test_files), so the disk is not made again
 # with every kernel. PC_INSTALLER makes the disk part of pc-installer

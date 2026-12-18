@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ The secondary channel's two CD-ROM drives (ADR-465, ADR-466), as a PC may
+ have either or both: the ATAPI component serves each drive's blocks in a
+ window of its own, the master's on its channel 0 and the slave's on 1, and
+ a CD server for each answers the kernel's requests for its letter, offering
+ it only when its drive is there. The letters are D: and E:, the two after a
+ list's one hard disk, unless the list patches the servers' .cdfs_config; a
+ machine with the slave alone has its drive at the second (PROVISIONAL:
+ Windows 95 lettered its CD-ROM drives in the order it found them). The
+ servers call the ATAPI component, so the component's priority is the
+ higher; each server's channel to the kernel, 1, is left unused here, as
+ offering a drive needs.
+-->
+<system>
+    <memory_region name="cd_window" size="0x10000" />
+    <memory_region name="cd_requests" size="0x42000" />
+    <memory_region name="cd_slave_window" size="0x10000" />
+    <memory_region name="cd_slave_requests" size="0x42000" />
+    <protection_domain name="atapi" priority="200">
+        <program_image path="atapi.elf" />
+        <map mr="cd_window" vaddr="0x10000000" perms="rw" setvar_vaddr="block_window"
+             setvar_size="block_window_size" />
+        <map mr="cd_slave_window" vaddr="0x10010000" perms="rw" setvar_vaddr="slave_window"
+             setvar_size="slave_window_size" />
+        <ioport id="0" addr="0x170" size="8" setvar_id="ata_command_id"
+                setvar_addr="ata_command" />
+        <ioport id="1" addr="0x376" size="1" setvar_id="ata_control_id"
+                setvar_addr="ata_control" />
+    </protection_domain>
+    <protection_domain name="cdfs" priority="150">
+        <program_image path="cdfs.elf" />
+        <map mr="cd_window" vaddr="0x10000000" perms="rw" setvar_vaddr="block_window" />
+        <map mr="cd_requests" vaddr="0x20000000" perms="rw" setvar_vaddr="requests_at"
+             setvar_size="requests_size" />
+    </protection_domain>
+    <protection_domain name="cdfs_slave" priority="150">
+        <program_image path="cdfs.elf" />
+        <map mr="cd_slave_window" vaddr="0x10000000" perms="rw" setvar_vaddr="block_window" />
+        <map mr="cd_slave_requests" vaddr="0x20000000" perms="rw" setvar_vaddr="requests_at"
+             setvar_size="requests_size" />
+    </protection_domain>
+    <channel>
+        <end pd="cdfs" id="0" pp="true" />
+        <end pd="atapi" id="0" />
+    </channel>
+    <channel>
+        <end pd="cdfs_slave" id="0" pp="true" />
+        <end pd="atapi" id="1" />
+    </channel>
+</system>
