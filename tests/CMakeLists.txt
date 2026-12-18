@@ -9215,14 +9215,27 @@ if(FOREVER95_GUI)
                                LABELS local)
         forever95_add_f95_hand_image(NAME hand.f95dos DISK f95_msdos_hand)
     endif()
-    # Forever95's Setup (ADR-454) on a FreeDOS machine with a CD driver and
-    # nothing of Forever95's (ADR-459). Boot 1: at FreeDOS's prompt the script
-    # types D:\SETUP and answers its screens; SETUP copies the CD's files to
-    # C:, makes F95 the machine's start, has the first start run SETUP.INI's
-    # FirstStart, here the desktop, and starts F95. Boot 2 is the machine's
-    # own start: FreeDOS, its AUTOEXEC.BAT, F95, the desktop.
+    # Forever95's Setup (ADR-454, ADR-455) on a FreeDOS machine with a CD
+    # driver and nothing of Forever95's (ADR-459). Boot 1: at FreeDOS's prompt
+    # the script types D:\SETUP and answers its screens; SETUP copies the CD's
+    # files to C:, makes F95 the machine's start and starts it; Forever95's
+    # first start runs the watcher, which starts F95SETUP, answers each page of
+    # its wizard, checks what Setup left at its Finishing page and presses
+    # Finish, and Setup restarts the machine. Boot 2 is the machine's own start:
+    # FreeDOS, its AUTOEXEC.BAT, F95, the desktop.
+    forever95_build_pe_fixture(
+        NAME app_setup_watch
+        SOURCE app_setup_watch.c
+        DEF kernel32_setup_watch.def
+        LIBRARIES user32_setup_watch.def advapi32_setup_watch.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE setup_watch_fixture)
+    set(setup_watch "C:\\F95TEST\\SETWATCH.EXE C:\\F95TEST\\CHECKS.TXT")
     forever95_build_setup_machine(NAME setup_freedos OUT_VARIABLE setup_freedos_disk)
-    forever95_build_setup_cd(NAME setup_test FIRST_START SHELL.EXE WORDS exit=qemu
+    forever95_build_setup_cd(NAME setup_test FIRST_START "${setup_watch}" WORDS exit=qemu
+                             EXTRA "F95TEST\\SETWATCH.EXE=${setup_watch_fixture}"
+                                   "F95TEST\\CHECKS.TXT=${CMAKE_CURRENT_SOURCE_DIR}/setup/f95_setup_none.txt"
                              OUT_VARIABLE setup_test_cd)
     if(setup_freedos_disk)
         forever95_add_f95_test(
@@ -9230,14 +9243,96 @@ if(FOREVER95_GUI)
             DISK setup_freedos
             CD "${setup_test_cd}"
             BOOTS 2
-            TIMEOUT 150
+            TIMEOUT 180
             BOOT_INPUT "1:f95_setup_dos.script:DOS: ready"
-            BOOT_DONE "1:RUN: waiting for input" "2:RUN: waiting for input"
+            BOOT_DONE "2:RUN: waiting for input"
             BOOT_EXPECT "1:SETUP: copied" "1:SETUP: F95 starts this machine from C:\\AUTOEXEC.BAT"
-                        "1:SETUP: the first start runs SHELL.EXE" "1:F95: starting the kernel"
-                        "1:INIT: starting SHELL.EXE" "2:F95: starting the kernel"
+                        "1:SETUP: the first start runs C:\\F95TEST\\SETWATCH.EXE"
+                        "1:F95: starting the kernel" "1:INIT: starting C:\\F95TEST\\SETWATCH.EXE"
+                        "1:INIT: the session ended to restart" "1:RUN: restart"
+                        "2:F95: starting the kernel" "2:INIT: starting SHELL.EXE"
+            REJECT "SETUP: cannot" "INIT: the session ended to shut down")
+    endif()
+    # The same with a Windows 95 CD in the second CD drive (local, made from
+    # Windows 95's own cabinets; ADR-459): SETUP copies its cabinets to
+    # C:\WIN95 by itself, and Setup takes every component Forever95 runs from
+    # them, each file of its size and each shortcut naming its program
+    # (ADR-456). The machine is larger, for the cabinets.
+    forever95_build_windows_cd(setup_windows_cd)
+    forever95_build_setup_machine(NAME setup_freedos_big SIZE 256
+                                  OUT_VARIABLE setup_freedos_big_disk)
+    forever95_build_setup_cd(NAME setup_test_cabs FIRST_START "${setup_watch}" WORDS exit=qemu
+                             EXTRA "F95TEST\\SETWATCH.EXE=${setup_watch_fixture}"
+                                   "F95TEST\\CHECKS.TXT=${CMAKE_CURRENT_SOURCE_DIR}/setup/f95_setup_cabs.txt"
+                             OUT_VARIABLE setup_test_cabs_cd)
+    if(setup_freedos_big_disk AND setup_windows_cd)
+        forever95_add_f95_test(
+            NAME runtime.f95_setup_cabs
+            DISK setup_freedos_big
+            CD "${setup_test_cabs_cd}" "${setup_windows_cd}"
+            BOOTS 2
+            TIMEOUT 900
+            BOOT_INPUT "1:f95_setup_dos_cd.script:DOS: ready"
+            BOOT_DONE "2:RUN: waiting for input"
+            BOOT_EXPECT "1:SETUP: copied 30 cabinets to C:\\WIN95"
+                        "1:INIT: starting C:\\F95TEST\\SETWATCH.EXE"
+                        "1:INIT: the session ended to restart" "2:INIT: starting SHELL.EXE"
+            REJECT "SETUP: cannot" "SETUP: put in a Windows 95 CD"
+                   "INIT: the session ended to shut down"
+            LABELS local)
+    endif()
+    # Setup taking over Windows 95 (ADR-457; local, the reference's Windows):
+    # at MS-DOS mode's prompt the script runs SETUP from C:\F95SETUP, where a
+    # person copies the CD from Windows. SETUP keeps Windows' own files it
+    # replaces in C:\F95OLD and puts F95 in WIN.COM's place; Setup finds the
+    # Windows on C:, keeps its Start menu aside and makes its own of the
+    # components there. Boot 2 starts through IO.SYS and WIN.COM, now F95.
+    forever95_build_setup_cd(NAME setup_test_win95 FIRST_START "${setup_watch}" WORDS exit=qemu
+                             EXTRA "F95TEST\\SETWATCH.EXE=${setup_watch_fixture}"
+                                   "F95TEST\\CHECKS.TXT=${CMAKE_CURRENT_SOURCE_DIR}/setup/f95_setup_win95.txt"
+                             OUT_VARIABLE setup_test_win95_cd)
+    forever95_build_win95_machine(NAME setup_win95 CD setup_test_win95
+                                  OUT_VARIABLE setup_win95_disk)
+    if(setup_win95_disk)
+        forever95_add_f95_test(
+            NAME runtime.f95_setup_win95
+            DISK setup_win95
+            BOOTS 2
+            TIMEOUT 400
+            BOOT_INPUT "1:f95_setup_win95.script:DOS: ready"
+            BOOT_DONE "2:RUN: waiting for input"
+            BOOT_EXPECT "1:SETUP: Windows is in C:\\WINDOWS"
+                        "1:SETUP: F95 starts this machine through C:\\WINDOWS\\WIN.COM"
+                        "1:SETUP: no CD-ROM drive" "1:INIT: starting C:\\F95TEST\\SETWATCH.EXE"
+                        "1:INIT: the session ended to restart" "2:F95: starting the kernel"
                         "2:INIT: starting SHELL.EXE"
-            REJECT "SETUP: cannot")
+            REJECT "SETUP: cannot" "INIT: the session ended to shut down"
+            LABELS local)
+    endif()
+    # Setup on the FreeDOS machine with a second disk that holds an old Windows
+    # 95 installation (ADR-458; local, the takeover's machine as the primary
+    # slave): SETUP gives the installed system the start list that mounts it as
+    # D:, and Setup copies every component Forever95 runs from D:\WINDOWS and
+    # D:\Program Files. The CD is E: behind the two hard disks.
+    forever95_build_setup_cd(NAME setup_test_disk FIRST_START "${setup_watch}" WORDS exit=qemu
+                             EXTRA "F95TEST\\SETWATCH.EXE=${setup_watch_fixture}"
+                                   "F95TEST\\CHECKS.TXT=${CMAKE_CURRENT_SOURCE_DIR}/setup/f95_setup_disk.txt"
+                             OUT_VARIABLE setup_test_disk_cd)
+    if(setup_freedos_disk AND setup_win95_disk)
+        forever95_add_f95_test(
+            NAME runtime.f95_setup_second_disk
+            DISK setup_freedos
+            SLAVE setup_win95
+            CD "${setup_test_disk_cd}"
+            BOOTS 2
+            TIMEOUT 300
+            BOOT_INPUT "1:f95_setup_dos_e.script:DOS: ready"
+            BOOT_DONE "2:RUN: waiting for input"
+            BOOT_EXPECT "1:SETUP: the second hard disk will be D:"
+                        "1:INIT: starting C:\\F95TEST\\SETWATCH.EXE"
+                        "1:INIT: the session ended to restart" "2:INIT: starting SHELL.EXE"
+            REJECT "SETUP: cannot" "INIT: the session ended to shut down"
+            LABELS local)
     endif()
     # On a kernel GRUB started, the Shut Down box's MS-DOS mode restarts the
     # machine as it did before F95: no DOS is there to take it (ADR-451).

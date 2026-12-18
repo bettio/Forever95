@@ -1,0 +1,44 @@
+start|C:\WINDOWS\F95SETUP.EXE|C:\WINDOWS
+file|C:\WIN95\WIN95_02.CAB|-1
+file|C:\WIN95\WIN95_28.CAB|1426482
+file|C:\WINDOWS\CALC.EXE|59392
+file|C:\WINDOWS\NOTEPAD.EXE|34304
+file|C:\WINDOWS\SYSTEM\COMCTL32.DLL|379152
+file|C:\Program Files\Accessories\MSPAINT.EXE|311808
+file|C:\Program Files\Accessories\WORDPAD.EXE|183296
+file|C:\Program Files\Accessories\WRITE32.WPC|62464
+file|C:\WINDOWS\WRITE.EXE|5120
+file|C:\WINDOWS\SYSTEM\RICHED32.DLL|173536
+file|C:\WINDOWS\SYSTEM\MFC30.DLL|322832
+file|C:\WINDOWS\SYSTEM\MFCO30.DLL|133392
+file|C:\WINDOWS\SYSTEM\MFCANS32.DLL|133904
+file|C:\WINDOWS\SYSTEM\MFCUIA32.DLL|5632
+file|C:\WINDOWS\SYSTEM\MSVCRT20.DLL|253952
+file|C:\WINDOWS\SYSTEM\OLEDLG.DLL|112640
+file|C:\WINDOWS\FREECELL.EXE|28560
+file|C:\WINDOWS\WINMINE.EXE|24176
+file|C:\WINDOWS\SOL.EXE|171392
+file|C:\WINDOWS\SYSTEM\CARDS.DLL|148528
+file|C:\WINDOWS\REGEDIT.EXE|105984
+file|C:\WINDOWS\TASKMAN.EXE|28672
+file|C:\WINDOWS\COMMAND.COM|93812
+file|C:\WINDOWS\COMMAND\EDIT.COM|69886
+file|C:\WINDOWS\COMMAND\EDIT.HLP|10790
+file|C:\WINDOWS\COMMAND\MORE.COM|10471
+file|C:\WINDOWS\COMMAND\CHOICE.COM|5175
+file|C:\WINDOWS\COMMAND\ATTRIB.EXE|15252
+file|C:\WINDOWS\INF\APPS.INF|62339
+contains|C:\WINDOWS\Start Menu\Programs\Accessories\Calculator.lnk|CALC.EXE
+contains|C:\WINDOWS\Start Menu\Programs\Accessories\Notepad.lnk|NOTEPAD.EXE
+contains|C:\WINDOWS\Start Menu\Programs\Accessories\Paint.lnk|MSPAINT.EXE
+contains|C:\WINDOWS\Start Menu\Programs\Accessories\WordPad.lnk|WORDPAD.EXE
+contains|C:\WINDOWS\Start Menu\Programs\Accessories\Games\FreeCell.lnk|FREECELL.EXE
+contains|C:\WINDOWS\Start Menu\Programs\Accessories\Games\Minesweeper.lnk|WINMINE.EXE
+contains|C:\WINDOWS\Start Menu\Programs\Accessories\Games\Solitaire.lnk|SOL.EXE
+folder|C:\WINDOWS\Start Menu\Programs\StartUp
+missing|C:\F95OLD\WINDOWS
+file|C:\WINDOWS\MEDIA\The Microsoft Sound.wav|135876
+file|C:\WINDOWS\MEDIA\TADA.WAV|27516
+value|AppEvents\Schemes\Apps\.Default\SystemStart\.Current|C:\WINDOWS\MEDIA\The Microsoft Sound.wav
+value|AppEvents\Schemes\Apps\.Default\SystemExit\.Current|C:\WINDOWS\MEDIA\TADA.WAV
+value|AppEvents\Schemes\Apps\.Default\SystemAsterisk\.Current|C:\WINDOWS\MEDIA\CHORD.WAV

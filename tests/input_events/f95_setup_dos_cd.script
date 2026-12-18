@@ -1,0 +1,15 @@
+# Setup's DOS stage from FreeDOS's prompt with a Windows 95 CD in a drive:
+# D:\SETUP typed, and ENTER at its welcome screen once SETUP says on COM1
+# that it waits for it. It finds the Windows 95 CD by itself.
+wait 1500 # the batch file that said it is ready ends, and the prompt comes
+tap d
+tap shift semicolon
+tap backslash
+tap s
+tap e
+tap t
+tap u
+tap p
+tap ret
+until SETUP: press ENTER to install Forever95
+tap ret

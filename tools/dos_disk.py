@@ -40,12 +40,16 @@ makes it, its DOS and nothing of Forever95's. Its AUTOEXEC.BAT ends by
 saying "DOS: ready" on COM1, so a test knows its prompt is there to type at.
 With --kind freedos it is FreeDOS with its XMS manager, HIMEMX, which the CD
 driver UDVD2 needs, the driver itself and the CD extender SHSUCDX in
-C:\\FDOS\\BIN, so DOS reads a data CD as the next drive letter.
+C:\\FDOS\\BIN, so DOS reads a data CD as the next drive letter. With --kind
+msdos it is a Windows 95 machine: MS-DOS 7.1 as above, --windows'
+C:\\WINDOWS and C:\\Program Files whole (tools/win95-machine.sh), and an
+MSDOS.SYS with BootGUI=0, the start MS-DOS mode gives. --put DIR=FOLDER
+copies a folder's files into C:\\FOLDER, as a person copies a CD.
 
   dos_disk.py --kind msdos --msdos DIR | --kind freedos --freedos DIR
               --grub-boot BOOT.IMG --grub-core CORE.IMG --out OUT.IMG
               (--base IDE.IMG --f95 F95.COM --boot-list BOOT.TXT --file NAME=PATH...
-               | --machine --size MIB)
+               | --machine --size MIB [--windows DIR] [--put DIR=FOLDER...])
 """
 
 import argparse
@@ -122,6 +126,12 @@ MACHINE_AUTOEXEC_BAT = (
     "@ECHO OFF\r\n"
     "SET PATH=C:\\FDOS\\BIN;C:\\\r\n"
     "C:\\FDOS\\BIN\\SHSUCDX.COM /QQ /D:FDCD0001\r\n"
+    "ECHO DOS: ready>COM1\r\n"
+)
+# A Windows 95 machine at the prompt MS-DOS mode gives: Windows is there, and does not start.
+WINDOWS_MSDOS_SYS = MSDOS_SYS.replace("BootGUI=1", "BootGUI=0")
+WINDOWS_AUTOEXEC_BAT = (
+    "@ECHO OFF\r\n"
     "ECHO DOS: ready>COM1\r\n"
 )
 
@@ -270,6 +280,15 @@ class Volume:
             out.write(text)
         self.put(path, target, attributes)
 
+    def tree(self, source):
+        """A folder of the host's, whole, into the root, long names and all."""
+        run(["mcopy", "-s", "-o", "-i", self.name, source, "::/"])
+
+    def tree_into(self, source, target):
+        """A folder's files and folders into a folder of the volume's."""
+        for name in sorted(os.listdir(source)):
+            run(["mcopy", "-s", "-o", "-i", self.name, os.path.join(source, name), f"::/{target}"])
+
     def folder(self, path):
         listing = subprocess.run(["mdir", "-i", self.name, f"::/{path}"], capture_output=True,
                                  env=dict(os.environ, MTOOLS_SKIP_CHECK="1"))
@@ -293,11 +312,15 @@ def main():
     parser.add_argument("--machine", action="store_true",
                         help="a machine Setup installs on: DOS alone, FreeDOS with its CD driver")
     parser.add_argument("--size", type=int, default=64, help="a machine's disk, in MiB")
+    parser.add_argument("--windows", help="a Windows 95 machine's WINDOWS and Program Files")
+    parser.add_argument("--put", action="append", default=[], metavar="DIR=FOLDER",
+                        help="a folder's files into C:\\FOLDER on a machine")
     args = parser.parse_args()
 
-    if args.machine and (args.base or args.f95 or args.boot_list or args.file or
-                         args.kind != "freedos"):
-        parser.error("--machine is a FreeDOS machine on a fresh disk, and takes no F95 files")
+    if args.machine and (args.base or args.f95 or args.boot_list or args.file):
+        parser.error("--machine is a machine on a fresh disk, and takes no F95 files")
+    if args.machine and (args.kind == "msdos") != bool(args.windows):
+        parser.error("a machine takes --windows exactly when it is an MS-DOS one")
     if not args.machine and not (args.base and args.f95 and args.boot_list):
         parser.error("a disk that starts F95 needs --base, --f95 and --boot-list")
 
@@ -342,7 +365,22 @@ def main():
             volume.put(os.path.join(args.freedos, "SHSUCDX.COM"), "FDOS/BIN/SHSUCDX.COM")
             volume.put_text("FDCONFIG.SYS", MACHINE_FDCONFIG_SYS, "FDCONFIG.SYS")
             volume.put_text("AUTOEXEC.BAT", MACHINE_AUTOEXEC_BAT, "AUTOEXEC.BAT")
+        if args.machine and args.kind == "msdos":
+            # IO.SYS first in the root, so that the boot sector finds it.
+            volume.put(os.path.join(args.msdos, "IO.SYS"), "IO.SYS", ["+h", "+s", "+r"])
+            volume.put_text("MSDOS.SYS", WINDOWS_MSDOS_SYS + MSDOS_SYS_PAD * 12, "MSDOS.SYS",
+                            ["+h", "+s", "+r"])
+            volume.put(os.path.join(args.msdos, "COMMAND.COM"), "COMMAND.COM")
+            volume.put_text("AUTOEXEC.BAT", WINDOWS_AUTOEXEC_BAT, "AUTOEXEC.BAT")
+            volume.tree(os.path.join(args.windows, "WINDOWS"))
+            volume.tree(os.path.join(args.windows, "Program Files"))
         if args.machine:
+            for entry in args.put:
+                folder, equals, name = entry.partition("=")
+                if not equals or not folder or not name:
+                    raise DiskError(f"--put takes DIR=FOLDER, not {entry}")
+                volume.folder(name)
+                volume.tree_into(folder, name)
             return 0
         if args.kind == "freedos":
             volume.put_text("FDCONFIG.SYS", FDCONFIG_SYS, "FDCONFIG.SYS")

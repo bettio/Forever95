@@ -1,0 +1,350 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: this is a Windows program, not kernel code. It is built by a
+ * different compiler for a different target and keeps the Windows spelling of
+ * the API it calls.
+ */
+
+/*
+ * What the copying page does, on a thread of its own so that the wizard
+ * keeps painting (ADR-455, ADR-456):
+ *   1. the plan: every component the source has all the files of, each file
+ *      once, and the shortcuts their programs get;
+ *   2. the folders with long names that SETUP.EXE, in DOS, could not make:
+ *      the Start menu's and the desktop's, where SHELL.EXE looks for them,
+ *      and TEMP;
+ *   3. the components' files, from the source;
+ *   4. their shortcuts, under Windows 95's names.
+ * The wizard hears of each step, and of the total once the plan has it.
+ */
+
+#include "f95setup.h"
+
+#include "components.h"
+
+#define START_MENU_PROGRAMS "C:\\WINDOWS\\Start Menu\\Programs\\"
+#define START_MENU "C:\\WINDOWS\\Start Menu"
+/* Where a taken-over Windows' Start menu goes, by the path SETUP.EXE keeps its files at (ADR-457).
+ */
+#define START_MENU_ASIDE "C:\\F95OLD\\WINDOWS\\Start Menu"
+
+static const char *const folders[] = {
+    "C:\\WINDOWS\\TEMP",
+    "C:\\WINDOWS\\Start Menu",
+    "C:\\WINDOWS\\Start Menu\\Programs",
+    "C:\\WINDOWS\\Start Menu\\Programs\\StartUp",
+    "C:\\WINDOWS\\Desktop",
+    "C:\\WINDOWS\\Recent",
+};
+
+#define FOLDERS (sizeof(folders) / sizeof(folders[0]))
+
+static bool cabinets_have(void *context, const SetupFile *file)
+{
+    (void) context;
+
+    return setup_cabinets_has(file->name) != FALSE;
+}
+
+static BOOL exists(const char *path)
+{
+    return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
+}
+
+/* A Windows installed in C:\WINDOWS has its components' files where Windows 95 put them. */
+static bool in_place(void *context, const SetupFile *file)
+{
+    char path[SETUP_PATH_SIZE];
+
+    (void) context;
+
+    return setup_components_path(file, 'C', path, SETUP_PATH_SIZE) && exists(path);
+}
+
+/* Windows 95 or 98 in C:\WINDOWS, by the 16-bit system it starts from. */
+BOOL setup_install_windows_found(void)
+{
+    return exists("C:\\WINDOWS\\SYSTEM\\USER.EXE") && exists("C:\\WINDOWS\\SYSTEM\\KRNL386.EXE");
+}
+
+/* An old installation in D:\WINDOWS, a second disk's (ADR-458). */
+BOOL setup_install_second_disk_found(void)
+{
+    return exists("D:\\WINDOWS\\SYSTEM\\USER.EXE") && exists("D:\\WINDOWS\\SYSTEM\\KRNL386.EXE");
+}
+
+/* A second disk's old installation has each file where Windows 95 put it on its own C:. */
+static bool on_second_disk(void *context, const SetupFile *file)
+{
+    char path[SETUP_PATH_SIZE];
+
+    (void) context;
+
+    return setup_components_path(file, 'D', path, SETUP_PATH_SIZE) && exists(path);
+}
+
+static BOOL append(char *out, const char *more)
+{
+    DWORD length = lstrlenA(out);
+
+    if (length + lstrlenA(more) + 1 > SETUP_PATH_SIZE) {
+        return FALSE;
+    }
+    lstrcpyA(out + length, more);
+
+    return TRUE;
+}
+
+static BOOL add_take(SetupState *state, const SetupFile *file)
+{
+    char target[SETUP_PATH_SIZE];
+
+    if (!setup_components_path(file, 'C', target, SETUP_PATH_SIZE)) {
+        return FALSE;
+    }
+    /* Paint and WordPad share MFC's DLLs: each file is taken once. */
+    for (DWORD i = 0; i < state->takes_len; i++) {
+        if (lstrcmpiA(state->takes[i].target, target) == 0) {
+            return TRUE;
+        }
+    }
+    if (state->takes_len == SETUP_TAKES_MOST) {
+        return FALSE;
+    }
+    state->takes[state->takes_len].name = file->name;
+    lstrcpyA(state->takes[state->takes_len].target, target);
+    if (!setup_components_path(file, 'D', state->takes[state->takes_len].source, SETUP_PATH_SIZE)) {
+        return FALSE;
+    }
+    state->takes_len++;
+
+    return TRUE;
+}
+
+static BOOL add_shortcut(SetupState *state, const SetupComponent *component, const SetupLink *link)
+{
+    SetupShortcut *shortcut = &state->shortcuts[state->shortcuts_len];
+
+    if (state->shortcuts_len == SETUP_LINKS_MOST) {
+        return FALSE;
+    }
+    shortcut->path[0] = '\0';
+    if (!append(shortcut->path, START_MENU_PROGRAMS) || !append(shortcut->path, link->folder) ||
+        !append(shortcut->path, "\\") || !append(shortcut->path, link->title) ||
+        !append(shortcut->path, ".lnk") ||
+        !setup_components_path(&component->files[link->file], 'C', shortcut->target,
+                               SETUP_PATH_SIZE)) {
+        return FALSE;
+    }
+    state->shortcuts_len++;
+
+    return TRUE;
+}
+
+BOOL setup_install_plan(SetupState *state)
+{
+    uint32_t found = 0;
+
+    state->takes_len = 0;
+    state->shortcuts_len = 0;
+    state->sounds_len = 0;
+    if (state->source == SetupSourceCabinets) {
+        if (!setup_cabinets_open(state->cabinets)) {
+            state->failure = "Setup could not read the Windows 95 cabinets. Forever95 is "
+                             "installed; run Setup again to take Windows' programs.";
+            return FALSE;
+        }
+        found = setup_components_found(cabinets_have, 0);
+    } else if (state->source == SetupSourceWindows) {
+        found = setup_components_found(in_place, 0);
+    } else if (state->source == SetupSourceSecondDisk) {
+        found = setup_components_found(on_second_disk, 0);
+    }
+    for (uint32_t index = 0; index < setup_components_len; index++) {
+        const SetupComponent *component = &setup_components[index];
+
+        if ((found & (1U << index)) == 0) {
+            continue;
+        }
+        for (uint32_t file = 0; state->source != SetupSourceWindows && file < component->files_len;
+             file++) {
+            if (!add_take(state, &component->files[file])) {
+                state->failure = "Setup has too many files to take.";
+                return FALSE;
+            }
+        }
+        for (uint32_t link = 0; link < component->links_len; link++) {
+            if (!add_shortcut(state, component, &component->links[link])) {
+                state->failure = "Setup has too many shortcuts to make.";
+                return FALSE;
+            }
+        }
+        for (uint32_t sound = 0; sound < component->sounds_len; sound++) {
+            SetupSchemeSound *scheme = &state->sounds[state->sounds_len];
+
+            if (state->sounds_len == SETUP_SOUNDS_MOST ||
+                !setup_components_path(&component->files[component->sounds[sound].file], 'C',
+                                       scheme->path, SETUP_PATH_SIZE)) {
+                state->failure = "Setup has too many sounds to set.";
+                return FALSE;
+            }
+            scheme->event = component->sounds[sound].event;
+            state->sounds_len++;
+        }
+    }
+
+    return TRUE;
+}
+
+DWORD setup_install_steps(const SetupState *state)
+{
+    return 1 + FOLDERS + state->takes_len + state->shortcuts_len + (state->sounds_len > 0 ? 1 : 0);
+}
+
+/*
+ * Windows 95's scheme for its sounds taken: each event's sound under the
+ * user's AppEvents, its .Default and its .Current, as Windows 95's INFs write
+ * them (MMOPT.INF, MOTOWN.INF); WINMM plays what .Current names.
+ */
+static BOOL set_scheme(const SetupState *state)
+{
+    static const char *const kinds[] = {"\\.Default", "\\.Current"};
+
+    for (DWORD sound = 0; sound < state->sounds_len; sound++) {
+        for (DWORD kind = 0; kind < 2; kind++) {
+            char key_name[SETUP_PATH_SIZE] = "AppEvents\\Schemes\\Apps\\.Default\\";
+            const char *path = state->sounds[sound].path;
+            HKEY key;
+            LONG set;
+
+            if (lstrlenA(key_name) + lstrlenA(state->sounds[sound].event) + lstrlenA(kinds[kind]) +
+                    1 >
+                SETUP_PATH_SIZE) {
+                return FALSE;
+            }
+            lstrcatA(key_name, state->sounds[sound].event);
+            lstrcatA(key_name, kinds[kind]);
+            if (RegCreateKeyA(HKEY_CURRENT_USER, key_name, &key) != ERROR_SUCCESS) {
+                return FALSE;
+            }
+            set = RegSetValueExA(key, "", 0, REG_SZ, (const BYTE *) path, lstrlenA(path) + 1);
+            RegCloseKey(key);
+            if (set != ERROR_SUCCESS) {
+                return FALSE;
+            }
+        }
+    }
+
+    return TRUE;
+}
+
+/* The folders a file's path needs, made where they are not there yet. */
+static BOOL make_folders(const char *path)
+{
+    char folder[SETUP_PATH_SIZE];
+
+    for (DWORD at = 3; path[at] != '\0'; at++) {
+        if (path[at] != '\\') {
+            continue;
+        }
+        for (DWORD i = 0; i < at; i++) {
+            folder[i] = path[i];
+        }
+        folder[at] = '\0';
+        if (!exists(folder) && !CreateDirectoryA(folder, 0)) {
+            return FALSE;
+        }
+    }
+
+    return TRUE;
+}
+
+/* A folder made where it is not there yet. */
+static BOOL make_folder(const char *path)
+{
+    DWORD attributes = GetFileAttributesA(path);
+
+    if (attributes != INVALID_FILE_ATTRIBUTES) {
+        return (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+    }
+
+    return CreateDirectoryA(path, 0);
+}
+
+static DWORD fail(SetupState *state, const char *failure)
+{
+    if (state->failure == 0) {
+        state->failure = failure;
+    }
+    state->succeeded = FALSE;
+    PostMessageA(state->wizard, SETUP_WM_DONE, FALSE, 0);
+
+    return 1;
+}
+
+DWORD WINAPI setup_install_thread(void *context)
+{
+    SetupState *state = context;
+    DWORD step = 0;
+
+    if (!setup_install_plan(state)) {
+        return fail(state, "Setup could not plan what to take.");
+    }
+    PostMessageA(state->wizard, SETUP_WM_TOTAL, setup_install_steps(state), 0);
+
+    /*
+     * A Windows taken over keeps its Start menu aside, whole, unless an
+     * earlier Setup did: Setup's own, of what it took, takes its place
+     * (ADR-457).
+     */
+    PostMessageA(state->wizard, SETUP_WM_STEP, step++, (LPARAM) START_MENU);
+    if (setup_install_windows_found() && exists(START_MENU) && !exists(START_MENU_ASIDE) &&
+        (!make_folder("C:\\F95OLD") || !make_folder("C:\\F95OLD\\WINDOWS") ||
+         !MoveFileA(START_MENU, START_MENU_ASIDE))) {
+        return fail(state, "Setup could not keep Windows' Start menu aside in C:\\F95OLD.");
+    }
+    for (DWORD folder = 0; folder < FOLDERS; folder++) {
+        PostMessageA(state->wizard, SETUP_WM_STEP, step++, (LPARAM) folders[folder]);
+        if (!make_folder(folders[folder])) {
+            return fail(state, "Setup could not make one of the Start menu's folders on drive "
+                               "C:. Forever95 is installed; run Setup again to finish it.");
+        }
+    }
+    if (state->takes_len > 0 && state->source == SetupSourceCabinets &&
+        !setup_cabinets_take(state->takes, state->takes_len, state->wizard, step)) {
+        return fail(state, "Setup could not take every file of Windows' programs from the "
+                           "cabinets. Forever95 is installed; run Setup again to take them.");
+    }
+    for (DWORD take = 0; state->source == SetupSourceSecondDisk && take < state->takes_len;
+         take++) {
+        PostMessageA(state->wizard, SETUP_WM_STEP, step + take, (LPARAM) state->takes[take].target);
+        if (!make_folders(state->takes[take].target) ||
+            !CopyFileA(state->takes[take].source, state->takes[take].target, FALSE)) {
+            return fail(state, "Setup could not copy Windows' programs from the second disk. "
+                               "Forever95 is installed; run Setup again to take them.");
+        }
+    }
+    step += state->takes_len;
+    for (DWORD shortcut = 0; shortcut < state->shortcuts_len; shortcut++) {
+        PostMessageA(state->wizard, SETUP_WM_STEP, step++,
+                     (LPARAM) state->shortcuts[shortcut].path);
+    }
+    if (state->shortcuts_len > 0 && !setup_links_make(state->shortcuts, state->shortcuts_len)) {
+        return fail(state, "Setup could not make the Start menu's shortcuts. Forever95 is "
+                           "installed; run Setup again to make them.");
+    }
+    if (state->sounds_len > 0) {
+        PostMessageA(state->wizard, SETUP_WM_STEP, step++, (LPARAM) "AppEvents");
+        if (!set_scheme(state)) {
+            return fail(state, "Setup could not set Windows 95's sounds. Forever95 is installed; "
+                               "run Setup again to set them.");
+        }
+    }
+    state->succeeded = TRUE;
+    PostMessageA(state->wizard, SETUP_WM_DONE, TRUE, 0);
+
+    return 0;
+}

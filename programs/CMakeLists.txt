@@ -419,6 +419,23 @@ forever95_build_program(
     OUT_VARIABLE oledlg_library)
 set(FOREVER95_OLEDLG_LIBRARY "${oledlg_library}" PARENT_SCOPE)
 
+# F95SETUP.EXE, the part of Setup that runs in Forever95 (ADR-455): its first
+# start's shell, the Setup Wizard over the backdrop, and the Windows programs
+# it takes. The Setup CD carries it into C:\WINDOWS (cmake/Setup.cmake).
+forever95_build_program(
+    NAME F95SETUP.EXE
+    DIRECTORY setup
+    SOURCES f95setup.c wizard.c progress.c install.c cabinets.c links.c components.c cab.c
+            cab_inflate.c cab_quantum.c cab_index.c ../dos16/libc.c
+    IMPORTS kernel32.def user32.def gdi32.def ole32.def advapi32.def
+    HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/setup/f95setup.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/setup/components.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/setup/cab.h" "${CMAKE_CURRENT_SOURCE_DIR}/setup/cab_index.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/setup/cab_inflate.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/setup/cab_quantum.h"
+    OUT_VARIABLE setup_program)
+set(FOREVER95_SETUP_PROGRAM "${setup_program}" PARENT_SCOPE)
+
 # The console window draws its own glyphs, a table for each cell of its font
 # list: Spleen's through code page 437, drawings of the bytes whose
 # characters Spleen lacks, and the 4x6 cell's own letters.

@@ -27,9 +27,10 @@ endif()
 # ENTRY=PATH, ENTRY its path on C: and in the CD's F95 folder: F95 and what it
 # starts, with START2.LST, the start list that mounts a second hard disk as D:
 # (ADR-458), which SETUP.EXE puts in START.LST's place on a machine that has
-# one; the DOS and Win16 hosts, the system sounds' helper and our ring-3 DLLs
-# in C:\WINDOWS\SYSTEM, where they take the place of a taken-over Windows' own;
-# our APPS.INF.
+# one; F95SETUP.EXE, which Forever95's first start runs (ADR-455); the DOS and
+# Win16 hosts, the system sounds' helper and our ring-3 DLLs in
+# C:\WINDOWS\SYSTEM, where they take the place of a taken-over Windows' own; our
+# APPS.INF.
 function(forever95_setup_files)
     cmake_parse_arguments(FILES "" "DIRECTORY;WORDS;OUT_VARIABLE" "" ${ARGN})
 
@@ -39,7 +40,7 @@ function(forever95_setup_files)
     forever95_f95_boot_set(DIRECTORY "${FILES_DIRECTORY}" WORDS "${FILES_WORDS}"
                            OUT_VARIABLE boot_set)
 
-    set(entries "WINDOWS\\F95.COM=${f95}")
+    set(entries "WINDOWS\\F95.COM=${f95}" "WINDOWS\\F95SETUP.EXE=${FOREVER95_SETUP_PROGRAM}")
     foreach(pair IN LISTS boot_set)
         list(APPEND entries "WINDOWS\\SYSTEM\\F95\\${pair}")
     endforeach()
@@ -142,6 +143,73 @@ function(forever95_build_setup_machine)
         COMMENT "Making Setup's FreeDOS machine ${MACHINE_NAME}"
         VERBATIM)
     add_custom_target(setup_machine_${MACHINE_NAME} ALL DEPENDS "${disk}")
+
+    set_property(GLOBAL PROPERTY FOREVER95_IDE_DISK_${MACHINE_NAME} "${disk}")
+    set(${MACHINE_OUT_VARIABLE} "${disk}" PARENT_SCOPE)
+endfunction()
+
+# forever95_build_windows_cd(<var>) makes disks/setup/win95cd/WIN95CD.ISO, a
+# Windows 95 CD as far as Setup reads one: its WIN95 folder's cabinets, which
+# tools/win95-cabinets.sh --cd took from a Windows 95 disk image into
+# local/f95/win95cd (ADR-459). Microsoft's, so local only, and never shared.
+# <var> is empty when local/ does not have them.
+set(FOREVER95_WIN95_CD_DIR "${CMAKE_SOURCE_DIR}/local/f95/win95cd")
+function(forever95_build_windows_cd out_variable)
+    set(${out_variable} "" PARENT_SCOPE)
+    if(NOT EXISTS "${FOREVER95_WIN95_CD_DIR}/MANIFEST")
+        return()
+    endif()
+    set(directory "${CMAKE_BINARY_DIR}/disks/setup/win95cd")
+    set(iso "${directory}/WIN95CD.ISO")
+    get_property(made GLOBAL PROPERTY FOREVER95_WINDOWS_CD_MADE)
+    if(NOT made)
+        add_custom_command(
+            OUTPUT "${iso}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${directory}"
+            COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV} "${FOREVER95_XORRISO}" -as mkisofs
+                    -quiet -iso-level 1 -V WIN95 -graft-points -o "${iso}"
+                    "/WIN95=${FOREVER95_WIN95_CD_DIR}/WIN95"
+            DEPENDS "${FOREVER95_WIN95_CD_DIR}/MANIFEST"
+            COMMENT "Making a Windows 95 CD from local/f95/win95cd"
+            VERBATIM)
+        add_custom_target(setup_windows_cd ALL DEPENDS "${iso}")
+        set_property(GLOBAL PROPERTY FOREVER95_WINDOWS_CD_MADE TRUE)
+    endif()
+    set(${out_variable} "${iso}" PARENT_SCOPE)
+endfunction()
+
+# forever95_build_win95_machine(NAME <name> CD <Setup CD name> OUT_VARIABLE <var>)
+# makes disks/setup/<name>/C.IMG, a Windows 95 machine at the prompt MS-DOS
+# mode gives (ADR-459): MS-DOS 7.1 from local/msdos, the reference's
+# C:\WINDOWS and C:\Program Files from local/f95/win95machine
+# (tools/win95-machine.sh), and the Setup CD's files in C:\F95SETUP, where a
+# person copies them from Windows, which MS-DOS mode reads no CD for.
+# Microsoft's, so local only, never shared. The variable is empty when
+# local/ does not have them.
+function(forever95_build_win95_machine)
+    cmake_parse_arguments(MACHINE "" "NAME;CD;OUT_VARIABLE" "" ${ARGN})
+
+    set(${MACHINE_OUT_VARIABLE} "" PARENT_SCOPE)
+    set(windows "${CMAKE_SOURCE_DIR}/local/f95/win95machine")
+    if(NOT FOREVER95_CAN_BUILD_MSDOS_DISK OR NOT EXISTS "${windows}/MANIFEST")
+        return()
+    endif()
+    set(cd_directory "${CMAKE_BINARY_DIR}/disks/setup/${MACHINE_CD}")
+    set(directory "${CMAKE_BINARY_DIR}/disks/setup/${MACHINE_NAME}")
+    set(disk "${directory}/C.IMG")
+    add_custom_command(
+        OUTPUT "${disk}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${directory}"
+        COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV} ${Python3_EXECUTABLE} -I
+                "${CMAKE_SOURCE_DIR}/tools/dos_disk.py" --kind msdos --machine --size 256
+                --msdos "${FOREVER95_MSDOS_DIR}" --windows "${windows}"
+                --put "${cd_directory}/TREE=F95SETUP" --out "${disk}"
+        DEPENDS "${windows}/MANIFEST" "${FOREVER95_MSDOS_DIR}/MANIFEST"
+                "${cd_directory}/F95SETUP.ISO" "${CMAKE_SOURCE_DIR}/tools/dos_disk.py"
+        COMMENT "Making Setup's Windows 95 machine ${MACHINE_NAME}"
+        VERBATIM)
+    add_custom_target(setup_machine_${MACHINE_NAME} ALL DEPENDS "${disk}")
+    add_dependencies(setup_machine_${MACHINE_NAME} setup_cd_${MACHINE_CD})
 
     set_property(GLOBAL PROPERTY FOREVER95_IDE_DISK_${MACHINE_NAME} "${disk}")
     set(${MACHINE_OUT_VARIABLE} "${disk}" PARENT_SCOPE)

@@ -1,0 +1,24 @@
+# Setup's DOS stage on a Windows 95 machine at MS-DOS mode's prompt, from
+# the folder its CD was copied into: C:\F95SETUP\SETUP typed, and ENTER at
+# its welcome screen once SETUP says on COM1 that it waits for it.
+wait 1500 # the batch file that said it is ready ends, and the prompt comes
+tap c
+tap shift semicolon
+tap backslash
+tap f
+tap 9
+tap 5
+tap s
+tap e
+tap t
+tap u
+tap p
+tap backslash
+tap s
+tap e
+tap t
+tap u
+tap p
+tap ret
+until SETUP: press ENTER to install Forever95
+tap ret

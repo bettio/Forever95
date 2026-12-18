@@ -1,0 +1,21 @@
+start|C:\WINDOWS\F95SETUP.EXE|C:\WINDOWS
+file|C:\F95OLD\WINDOWS\WIN.COM|-1
+contains|C:\WINDOWS\WIN.COM|F95: starting
+file|C:\F95OLD\MSDOS.SYS|-1
+contains|C:\MSDOS.SYS|BootGUI=1
+contains|C:\F95OLD\WINDOWS\SYSTEM.INI|shell=
+file|C:\F95OLD\WINDOWS\SYSTEM\OLE32.DLL|-1
+file|C:\F95OLD\WINDOWS\SYSTEM\COMDLG32.DLL|-1
+file|C:\F95OLD\WINDOWS\SYSTEM\VERSION.DLL|-1
+file|C:\F95OLD\WINDOWS\Start Menu\Programs\Windows Explorer.lnk|-1
+missing|C:\WINDOWS\Start Menu\Programs\Windows Explorer.lnk
+file|C:\WINDOWS\CALC.EXE|59392
+file|C:\Program Files\Accessories\MSPAINT.EXE|311808
+contains|C:\WINDOWS\Start Menu\Programs\Accessories\Calculator.lnk|CALC.EXE
+contains|C:\WINDOWS\Start Menu\Programs\Accessories\Paint.lnk|MSPAINT.EXE
+contains|C:\WINDOWS\Start Menu\Programs\Accessories\WordPad.lnk|WORDPAD.EXE
+contains|C:\WINDOWS\Start Menu\Programs\Accessories\Games\Solitaire.lnk|SOL.EXE
+folder|C:\WINDOWS\Start Menu\Programs\StartUp
+folder|C:\WINDOWS\Desktop
+value|AppEvents\Schemes\Apps\.Default\SystemStart\.Current|C:\WINDOWS\MEDIA\The Microsoft Sound.wav
+value|AppEvents\Schemes\Apps\.Default\.Default\.Current|C:\WINDOWS\MEDIA\DING.WAV
