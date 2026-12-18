@@ -108,9 +108,9 @@ static int bar_of(HWND window)
 }
 
 /* The work area: the screen above the taskbar, less what the application bars took. */
-static void place_work_area(void)
+void shell_work_area_place(void)
 {
-    RECT work = {0, 0, SHELL_SCREEN_WIDTH, SHELL_BAR_TOP};
+    RECT work = {0, 0, shell_screen_width(), shell_bar_top()};
 
     for (int index = 0; index < BARS_MAX; index++) {
         const RECT *place = &bar_places[index];
@@ -138,8 +138,8 @@ static void place_work_area(void)
  */
 static void cut_at_taskbar(RECT *rect)
 {
-    if (rect->bottom > SHELL_BAR_TOP) {
-        rect->bottom = SHELL_BAR_TOP;
+    if (rect->bottom > shell_bar_top()) {
+        rect->bottom = shell_bar_top();
     }
 }
 
@@ -172,7 +172,7 @@ static LRESULT appbar(const DWORD *words)
     case ABM_REMOVE:
         if (index >= 0) {
             bars[index] = 0;
-            place_work_area();
+            shell_work_area_place();
         }
         return 1;
     case ABM_QUERYPOS:
@@ -183,7 +183,7 @@ static LRESULT appbar(const DWORD *words)
         cut_at_taskbar(shared);
         if (message == ABM_SETPOS && index >= 0) {
             bar_places[index] = *shared;
-            place_work_area();
+            shell_work_area_place();
         }
         return 1;
     case ABM_GETSTATE:
@@ -193,9 +193,9 @@ static LRESULT appbar(const DWORD *words)
             return 0;
         }
         shared->left = -2;
-        shared->top = SHELL_BAR_TOP;
-        shared->right = SHELL_SCREEN_WIDTH + 2;
-        shared->bottom = SHELL_SCREEN_HEIGHT + 2;
+        shared->top = shell_bar_top();
+        shared->right = shell_screen_width() + 2;
+        shared->bottom = shell_screen_height() + 2;
         return 1;
     case ABM_ACTIVATE:
     case ABM_WINDOWPOSCHANGED:

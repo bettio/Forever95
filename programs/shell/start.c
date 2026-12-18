@@ -526,7 +526,7 @@ BOOL shell_start_menu(Shell *shell)
     UINT chosen;
 
     chosen = (UINT) TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_BOTTOMALIGN | TPM_RETURNCMD,
-                                   start.left, SHELL_BAR_TOP + start.top, 0, shell->bar, 0);
+                                   start.left, shell_bar_top() + start.top, 0, shell->bar, 0);
     DestroyMenu(menu);
 
     if (chosen >= FIRST_LINK && chosen - FIRST_LINK < (UINT) entry_count) {

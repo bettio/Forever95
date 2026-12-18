@@ -29,10 +29,12 @@
 
 #define TRAY_STYLE 0x96840000UL
 #define TRAY_EX_STYLE 0x00000188UL
+/* The bar reaches two pixels past the screen's sides and bottom. */
 #define TRAY_LEFT (-2)
-#define TRAY_TOP 452
-#define TRAY_WIDTH 644
+#define TRAY_OVERHANG 4
 #define TRAY_HEIGHT 30
+/* The bar's width the band's and the notification area's places below are for. */
+#define TRAY_LAID_WIDTH 644
 #define START_ID 304
 #define NOTIFY_ID 303
 #define TABS_ID 1
@@ -69,6 +71,7 @@
 #define CLOCK_TIMER 1
 #define CLOCK_MS 1000U
 #define WM_POPUPSYSTEMMENU 0x0313U
+#define WM_DISPLAYCHANGE 0x007EU
 #define WM_MENUCHAR 0x0120U
 #define HSHELL_WINDOWCREATED 1
 #define HSHELL_WINDOWDESTROYED 2
@@ -125,6 +128,8 @@ enum
 
 static Shell *tray_shell;
 static HWND tray;
+/* The notification area's icons, which widen it. */
+static int icon_count;
 static HWND start;
 static HWND band;
 static HWND tabs;
@@ -710,10 +715,48 @@ static LRESULT WINAPI clock_procedure(HWND hwnd, UINT message, WPARAM wparam, LP
     return DefWindowProcA(hwnd, message, wparam, lparam);
 }
 
+static int tray_width(void)
+{
+    return shell_screen_width() + TRAY_OVERHANG;
+}
+
+/* How much wider than the bar its children's places are for. */
+static int tray_wider(void)
+{
+    return tray_width() - TRAY_LAID_WIDTH;
+}
+
+/*
+ * The band, then the notification area at the bar's right with the clock at
+ * the area's right: each icon widens the area 18 pixels to the left
+ * (85T:30-40), a wider screen widens the band, and the band gives the room
+ * up (PROVISIONAL).
+ */
+static void lay_out(void)
+{
+    int extra = icon_count * NOTIFY_ICON_STEP;
+
+    MoveWindow(band, BAND_X, 0, BAND_WIDTH + tray_wider() - extra, ROW_HEIGHT, TRUE);
+    MoveWindow(notify_area, NOTIFY_X + tray_wider() - extra, 0, NOTIFY_WIDTH + extra, ROW_HEIGHT,
+               TRUE);
+    MoveWindow(clock, CLOCK_INSET + extra, CLOCK_INSET, CLOCK_WIDTH, CLOCK_HEIGHT, TRUE);
+}
+
 static LRESULT WINAPI tray_procedure(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
 {
     if (shellhook != 0 && message == shellhook) {
         hear((UINT) wparam, (HWND) lparam);
+        return 0;
+    }
+    /*
+     * The screen's mode changed (ADR-405): the bar along its new bottom edge,
+     * as wide, and the work area above it again, as Explorer's taskbar went
+     * (V1, Q105SWCH: -2,572,802,602 at 800x600).
+     */
+    if (message == WM_DISPLAYCHANGE) {
+        MoveWindow(hwnd, TRAY_LEFT, shell_bar_top(), tray_width(), TRAY_HEIGHT, TRUE);
+        lay_out();
+        shell_work_area_place();
         return 0;
     }
     if (message == WM_COMMAND && LOWORD(wparam) == START_ID) {
@@ -870,8 +913,9 @@ BOOL shell_tray_make(Shell *shell)
     }
 
     shellhook = RegisterWindowMessageA("SHELLHOOK");
-    tray = CreateWindowExA(TRAY_EX_STYLE, "Shell_TrayWnd", "", TRAY_STYLE & ~0x10000000UL,
-                           TRAY_LEFT, TRAY_TOP, TRAY_WIDTH, TRAY_HEIGHT, 0, 0, instance, 0);
+    tray =
+        CreateWindowExA(TRAY_EX_STYLE, "Shell_TrayWnd", "", TRAY_STYLE & ~0x10000000UL, TRAY_LEFT,
+                        shell_bar_top(), tray_width(), TRAY_HEIGHT, 0, 0, instance, 0);
     if (tray == 0) {
         return FALSE;
     }
@@ -883,12 +927,13 @@ BOOL shell_tray_make(Shell *shell)
      */
     start = CreateWindowExA(0, "Button", "", START_STYLE, START_X, 0, START_WIDTH, ROW_HEIGHT, tray,
                             (HMENU) START_ID, instance, 0);
-    notify_area = CreateWindowExA(NOTIFY_EX_STYLE, "TrayNotifyWnd", "", NOTIFY_STYLE, NOTIFY_X, 0,
-                                  NOTIFY_WIDTH, ROW_HEIGHT, tray, (HMENU) NOTIFY_ID, instance, 0);
+    notify_area =
+        CreateWindowExA(NOTIFY_EX_STYLE, "TrayNotifyWnd", "", NOTIFY_STYLE, NOTIFY_X + tray_wider(),
+                        0, NOTIFY_WIDTH, ROW_HEIGHT, tray, (HMENU) NOTIFY_ID, instance, 0);
     clock = CreateWindowExA(0, "TrayClockWClass", "", CLOCK_STYLE, CLOCK_INSET, CLOCK_INSET,
                             CLOCK_WIDTH, CLOCK_HEIGHT, notify_area, (HMENU) NOTIFY_ID, instance, 0);
-    band = CreateWindowExA(0, "MSTaskSwWClass", "", BAND_STYLE, BAND_X, 0, BAND_WIDTH, ROW_HEIGHT,
-                           tray, 0, instance, 0);
+    band = CreateWindowExA(0, "MSTaskSwWClass", "", BAND_STYLE, BAND_X, 0,
+                           BAND_WIDTH + tray_wider(), ROW_HEIGHT, tray, 0, instance, 0);
     tabs = CreateWindowExA(0, "SysTabControl32", "", TABS_STYLE, 0, 0, 0, 0, band, (HMENU) TABS_ID,
                            instance, 0);
     if (start == 0 || band == 0 || tabs == 0 || notify_area == 0 || clock == 0) {
@@ -911,17 +956,10 @@ BOOL shell_tray_make(Shell *shell)
     return TRUE;
 }
 
-/*
- * Each icon widens the notification area 18 pixels to the left, the clock
- * staying at its right (85T:30-40); the band gives the room up (PROVISIONAL).
- */
 void shell_tray_icons_changed(int count)
 {
-    int extra = count * NOTIFY_ICON_STEP;
-
-    MoveWindow(band, BAND_X, 0, BAND_WIDTH - extra, ROW_HEIGHT, TRUE);
-    MoveWindow(notify_area, NOTIFY_X - extra, 0, NOTIFY_WIDTH + extra, ROW_HEIGHT, TRUE);
-    MoveWindow(clock, CLOCK_INSET + extra, CLOCK_INSET, CLOCK_WIDTH, CLOCK_HEIGHT, TRUE);
+    icon_count = count;
+    lay_out();
 }
 
 void shell_tray_end(void)

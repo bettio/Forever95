@@ -708,8 +708,8 @@ static LRESULT WINAPI desktop_procedure(HWND hwnd, UINT message, WPARAM wparam, 
 
         position->x = 0;
         position->y = 0;
-        position->cx = SHELL_SCREEN_WIDTH;
-        position->cy = SHELL_SCREEN_HEIGHT;
+        position->cx = shell_screen_width();
+        position->cy = shell_screen_height();
         return 0;
     }
     if (message == WM_SETFOCUS) {
@@ -802,8 +802,8 @@ BOOL shell_desktop_make(HINSTANCE instance, const RECT *work)
     activate_shell = RegisterWindowMessageA("ACTIVATESHELLWINDOW");
     /* Made hidden and shown without the activation, which ends as the measured 0x96000000. */
     desktop = CreateWindowExA(DESKTOP_EX_STYLE, "Progman", "Program Manager",
-                              DESKTOP_STYLE & ~0x10000000UL, 0, 0, SHELL_SCREEN_WIDTH,
-                              SHELL_SCREEN_HEIGHT, 0, 0, instance, 0);
+                              DESKTOP_STYLE & ~0x10000000UL, 0, 0, shell_screen_width(),
+                              shell_screen_height(), 0, 0, instance, 0);
     if (desktop == 0) {
         return FALSE;
     }

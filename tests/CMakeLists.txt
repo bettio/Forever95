@@ -21870,6 +21870,43 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "PANIC:")
         endforeach()
 
+        # Our shell at a change of the screen's mode (ADR-405): its taskbar
+        # along the new bottom edge, the work area, the desktop and its view
+        # following, as Explorer's did (V1); and back.
+        forever95_build_disk(
+            NAME display_shell
+            MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/disks/display_shell.txt"
+            OUT_VARIABLE display_shell_disk)
+        forever95_build_pe_fixture(
+            NAME app_display_shell
+            SOURCE app_display_shell.c
+            DEF kernel32_display_shell.def
+            LIBRARIES user32_display_shell.def
+            PROFILE minimal
+            OUT_VARIABLE display_shell_fixture)
+        forever95_add_qemu_test(
+            NAME gui.display_shell
+            APP "${display_shell_fixture}"
+            SYSTEM display_c_drive
+            LIBRARIES "${display_shell_disk}" "${FOREVER95_SHELL_PROGRAM}"
+            COMMAND_LINE "display gui.display_shell"
+            LABELS "gui;win32;component"
+            TIMEOUT 60
+            EXPECT
+                "CHECK: display_started PASS"
+                "CHECK: dshell_started PASS"
+                "CHECK: dshell_up PASS"
+                "CHECK: dshell_back PASS"
+                "CHECK: dshell_ended PASS"
+                "CHECK: dshell_stack_balance PASS"
+                "GUI: desktop served at 800x600"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
         # System sounds through MMTASK.EXE (ADR-390), over C: and the wave
         # device: MessageBeep's asterisk plays the tune, the recording's one
         # sound; MessageBeep's hand, Beep and a message box play silence. The

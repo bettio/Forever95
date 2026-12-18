@@ -1,0 +1,2 @@
+# The folders our shell reads, for gui.display_shell (ADR-405).
+include w95t_shell_folders.txt

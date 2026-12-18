@@ -19,6 +19,8 @@
 #include "shell.h"
 
 /* SHELL.EXE's exit status when its windows could not be made. */
+#define SM_CXSCREEN 0
+#define SM_CYSCREEN 1
 #define EXIT_NO_WINDOW 2U
 
 void WinMainCRTStartup(void);
@@ -44,9 +46,24 @@ static void arrange_minimized(int how)
     SystemParametersInfoA(SPI_SETMINIMIZEDMETRICS, sizeof(metrics), &metrics, 0);
 }
 
+int shell_screen_width(void)
+{
+    return GetSystemMetrics(SM_CXSCREEN);
+}
+
+int shell_screen_height(void)
+{
+    return GetSystemMetrics(SM_CYSCREEN);
+}
+
+int shell_bar_top(void)
+{
+    return shell_screen_height() - SHELL_BAR_HEIGHT;
+}
+
 void WinMainCRTStartup(void)
 {
-    RECT work = {0, 0, SHELL_SCREEN_WIDTH, SHELL_BAR_TOP};
+    RECT work = {0, 0, shell_screen_width(), shell_bar_top()};
     MSG message;
 
     shell.instance = GetModuleHandleA(0);

@@ -20,11 +20,8 @@
 
 #include "win32.h"
 
-/* The taskbar, along the bottom of the 640x480 screen. */
-#define SHELL_SCREEN_WIDTH 640
-#define SHELL_SCREEN_HEIGHT 480
+/* The taskbar, along the bottom of the screen, whatever its mode (ADR-405). */
 #define SHELL_BAR_HEIGHT 28
-#define SHELL_BAR_TOP (SHELL_SCREEN_HEIGHT - SHELL_BAR_HEIGHT)
 
 /* What is inside it, in the bar's own coordinates. */
 #define SHELL_BUTTON_TOP 4
@@ -35,6 +32,14 @@
 #define SHELL_TASKS_LEFT (SHELL_START_LEFT + SHELL_START_WIDTH + 4)
 #define SHELL_TASK_GAP 3
 #define SHELL_TASK_WIDTH_MAX 160
+
+/* The screen's size now, and where the taskbar's top is on it. */
+int shell_screen_width(void);
+int shell_screen_height(void);
+int shell_bar_top(void);
+
+/* The work area set again: the screen above the taskbar, less what other bars took. */
+void shell_work_area_place(void);
 
 /* The shell's state, kept by shell.c and read by the parts that draw. */
 typedef struct
@@ -84,7 +89,7 @@ void shell_tray_icons_changed(int count);
 /* No button pressed: the desktop is active (SV3:127). */
 void shell_tray_none_active(void);
 
-/* The Start button's place, the bar's top being SHELL_BAR_TOP. */
+/* The Start button's place, the bar's top being shell_bar_top()'s. */
 RECT shell_start_rect(void);
 
 /* The tray's answers to Shell_NotifyIconA and SHAppBarMessage (notify.c). */

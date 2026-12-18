@@ -2719,6 +2719,13 @@
 #define APP_MODES_TASKBAR 0x0200
 #define APP_MODES_WALLPAPER 0x0400
 
+/* gui.display_shell, one bit per check of our shell at a change of mode (ADR-405). */
+#define APP_DSHELL_STARTED 0x0001
+#define APP_DSHELL_UP 0x0002
+#define APP_DSHELL_BACK 0x0004
+#define APP_DSHELL_ENDED 0x0008
+#define APP_DSHELL_STACK_BALANCE 0x0010
+
 /* gui.mmtask, one bit per check its program makes (ADR-390). */
 #define APP_MMTASK_READY 0x0001
 #define APP_MMTASK_ONE 0x0002
