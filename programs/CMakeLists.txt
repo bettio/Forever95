@@ -373,6 +373,24 @@ forever95_build_program(
     OUT_VARIABLE comdlg32_library)
 set(FOREVER95_COMDLG32_LIBRARY "${comdlg32_library}" PARENT_SCOPE)
 
+# COMCTL32.DLL, ours, in ring 3 (ADR-407): the property sheet, its tabs, the
+# trackbar and the up-down our Display Properties needs, at Windows 95's
+# ordinals; the rest are stubs that say so (ADR-251). Carried as a file on C:
+# and as a boot module, never in the kernel's image; images with Windows 95's
+# own COMCTL32 carry that one instead.
+forever95_build_program(
+    NAME COMCTL32.DLL
+    DIRECTORY comctl32
+    LIBRARY
+    EXPORTS comctl32.def
+    IMAGE_BASE 0x7FE00000
+    ENTRY _DllMain@12
+    SOURCES comctl32.c tab.c trackbar.c updown.c sheet.c stubs.c
+    IMPORTS kernel32.def user32.def gdi32.def
+    HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/comctl32/comctl32.h"
+    OUT_VARIABLE comctl32_library)
+set(FOREVER95_COMCTL32_LIBRARY "${comctl32_library}" PARENT_SCOPE)
+
 # OLE32.DLL, ours, in ring 3 (ADR-251): COM and OLE 2 within one process, as
 # much of them as Paint and MFC 3.0 reach, and the shell's link class
 # installers make shortcuts with (ADR-289); the rest are stubs that say so.

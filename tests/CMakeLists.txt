@@ -21956,6 +21956,41 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "PANIC:")
         endforeach()
 
+        # Our COMCTL32 (ADR-407): a sheet laid out as Windows 95's Display
+        # Properties, its pages told as they come and go, Apply, the
+        # trackbar's thumb and channel where Windows 95 put them, the up-down
+        # at its buddy's right edge, OK ending a modeless sheet and a modal one.
+        forever95_build_pe_fixture(
+            NAME app_comctl32_sheet
+            SOURCE app_comctl32_sheet.c
+            DEF kernel32_comctl32_sheet.def
+            LIBRARIES user32_comctl32_sheet.def comctl32_sheet.def
+            PROFILE minimal
+            OUT_VARIABLE comctl32_sheet_fixture)
+        forever95_add_qemu_test(
+            NAME gui.comctl32_sheet
+            APP "${comctl32_sheet_fixture}"
+            LIBRARIES "${FOREVER95_COMCTL32_LIBRARY}"
+            LABELS "gui;win32;dll"
+            TIMEOUT 30
+            EXPECT
+                "CHECK: sheet_laid PASS"
+                "CHECK: sheet_first PASS"
+                "CHECK: sheet_pages PASS"
+                "CHECK: sheet_apply PASS"
+                "CHECK: sheet_trackbar PASS"
+                "CHECK: sheet_updown PASS"
+                "CHECK: sheet_ended PASS"
+                "CHECK: sheet_modal PASS"
+                "CHECK: sheet_stack_balance PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
         # The desktop's pattern (ADR-406): set, its bits black over the
         # desktop's colour, kept in WIN.INI and read back, taken away.
         forever95_build_pe_fixture(

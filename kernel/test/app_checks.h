@@ -2732,6 +2732,17 @@
 #define APP_PATTERN_NONE 0x0004
 #define APP_PATTERN_STACK_BALANCE 0x0008
 
+/* gui.comctl32_sheet, one bit per check of our COMCTL32's sheet and controls (ADR-407). */
+#define APP_SHEET_LAID 0x0001
+#define APP_SHEET_FIRST 0x0002
+#define APP_SHEET_PAGES 0x0004
+#define APP_SHEET_APPLY 0x0008
+#define APP_SHEET_TRACKBAR 0x0010
+#define APP_SHEET_UPDOWN 0x0020
+#define APP_SHEET_ENDED 0x0040
+#define APP_SHEET_MODAL 0x0080
+#define APP_SHEET_STACK_BALANCE 0x0100
+
 /* gui.mmtask, one bit per check its program makes (ADR-390). */
 #define APP_MMTASK_READY 0x0001
 #define APP_MMTASK_ONE 0x0002

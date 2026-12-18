@@ -338,6 +338,7 @@
 #define GUI_DISPLAY_MODES_SUITE "gui.display_modes"
 #define GUI_DISPLAY_SHELL_SUITE "gui.display_shell"
 #define GUI_DESK_PATTERN_SUITE "gui.desk_pattern"
+#define GUI_COMCTL32_SHEET_SUITE "gui.comctl32_sheet"
 #define COMPONENT_VOLUME_DIES_SUITE "component.volume_dies"
 #define COMPONENT_VOLUME_FULL_SUITE "component.volume_full"
 #define FS_MOUNT_SUITE "fs.mount"
@@ -4607,6 +4608,28 @@ static void run_display_shell_suite(const SuiteContext *context)
 
     run_self_checking_application(context, shell_checks,
                                   sizeof(shell_checks) / sizeof(shell_checks[0]));
+}
+
+/* Our COMCTL32's property sheet, tabs, trackbar and up-down (ADR-407). */
+static void run_comctl32_sheet_suite(const SuiteContext *context)
+{
+    /* One check a line, in the order the program makes them. */
+    /* clang-format off */
+    static const AppCheck sheet_checks[] = {
+        {"sheet_laid", APP_SHEET_LAID},
+        {"sheet_first", APP_SHEET_FIRST},
+        {"sheet_pages", APP_SHEET_PAGES},
+        {"sheet_apply", APP_SHEET_APPLY},
+        {"sheet_trackbar", APP_SHEET_TRACKBAR},
+        {"sheet_updown", APP_SHEET_UPDOWN},
+        {"sheet_ended", APP_SHEET_ENDED},
+        {"sheet_modal", APP_SHEET_MODAL},
+        {"sheet_stack_balance", APP_SHEET_STACK_BALANCE},
+    };
+    /* clang-format on */
+
+    run_self_checking_application(context, sheet_checks,
+                                  sizeof(sheet_checks) / sizeof(sheet_checks[0]));
 }
 
 /* The desktop's pattern (ADR-406): set, kept in WIN.INI and read back, taken away. */
@@ -13756,6 +13779,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_display_shell_suite(context);
     } else if (strcmp(name, GUI_DESK_PATTERN_SUITE) == 0) {
         run_desk_pattern_suite(context);
+    } else if (strcmp(name, GUI_COMCTL32_SHEET_SUITE) == 0) {
+        run_comctl32_sheet_suite(context);
 #endif
     } else if (strcmp(name, FS_MOUNT_SUITE) == 0) {
         run_fs_mount_suite(context, 2);

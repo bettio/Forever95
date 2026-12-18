@@ -1,0 +1,16 @@
+LIBRARY USER32.dll
+EXPORTS
+SendMessageA@16
+PostMessageA@16
+GetDlgItem@8
+GetWindowRect@8
+IsWindowEnabled@4
+IsWindowVisible@4
+DestroyWindow@4
+SetWindowLongA@12
+GetWindowTextA@12
+SetTimer@16
+KillTimer@8
+GetParent@4
+PeekMessageA@20
+DispatchMessageA@4

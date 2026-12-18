@@ -42,6 +42,7 @@ typedef DWORD COLORREF;
 #define TRUE 1
 #define FALSE 0
 #define INVALID_HANDLE_VALUE ((HANDLE) - 1)
+#define HEAP_ZERO_MEMORY 0x00000008UL
 #define MAKEINTRESOURCEA(i) ((const char *) (unsigned long) (WORD) (i))
 
 #define GENERIC_READ 0x80000000UL
@@ -63,6 +64,7 @@ __declspec(dllimport) HANDLE WINAPI FindResourceA(HINSTANCE hModule, const char 
                                                   const char *lpType);
 __declspec(dllimport) HANDLE WINAPI LoadResource(HINSTANCE hModule, HANDLE hResInfo);
 __declspec(dllimport) void *WINAPI LockResource(HANDLE hResData);
+__declspec(dllimport) DWORD WINAPI SizeofResource(HINSTANCE hModule, HANDLE hResInfo);
 
 #define STD_INPUT_HANDLE ((DWORD) - 10)
 #define STD_OUTPUT_HANDLE ((DWORD) - 11)
