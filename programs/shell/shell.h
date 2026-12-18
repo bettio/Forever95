@@ -23,6 +23,9 @@
 /* The taskbar, along the bottom of the screen, whatever its mode (ADR-405). */
 #define SHELL_BAR_HEIGHT 28
 
+/* What a change of the screen's mode tells every top-level window (ADR-405). */
+#define WM_DISPLAYCHANGE 0x007EU
+
 /* What is inside it, in the bar's own coordinates. */
 #define SHELL_BUTTON_TOP 4
 #define SHELL_BUTTON_HEIGHT 22

@@ -712,6 +712,16 @@ static LRESULT WINAPI desktop_procedure(HWND hwnd, UINT message, WPARAM wparam, 
         position->cy = shell_screen_height();
         return 0;
     }
+    /*
+     * The screen's mode changed (ADR-405): the desktop is placed over the
+     * new screen, as Explorer's was (V1, Q105SWCH: 0,0,800,600), whoever
+     * changed the mode.
+     */
+    if (message == WM_DISPLAYCHANGE) {
+        SetWindowPos(hwnd, 0, 0, 0, shell_screen_width(), shell_screen_height(),
+                     SWP_NOZORDER | SWP_NOACTIVATE);
+        return 0;
+    }
     if (message == WM_SETFOCUS) {
         SetFocus(list);
         return 0;
