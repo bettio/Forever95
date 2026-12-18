@@ -10,10 +10,12 @@
 
 /*
  * The watcher of Setup's tests (ADR-459): Forever95's first start runs it as
- * the shell, SETUP.INI's FirstStart, with its checks file on its command
- * line. It starts the graphical Setup the file names and answers each page
- * of its wizard with the default button, as a person pressing Enter would,
- * once per page. At the Finishing page it checks what Setup left on C:
+ * the shell, SETUP.INI's FirstStart, with two checks files on its command
+ * line: the one a test put on its machine, and the default its CD carries,
+ * read when the first is not there (ADR-462). It starts the graphical Setup
+ * the file names and answers each page of its wizard with the default
+ * button, as a person pressing Enter would, once per page. At the Finishing
+ * page it checks what Setup left on C:
  *   start|<command>|<directory>      the program to start, once
  *   file|<path>|<size or -1>         a file there, of that size
  *   folder|<path>                    a folder there
@@ -157,8 +159,8 @@ static unsigned char file_bytes[READ_ROOM];
 static char start_command[TEXT_ROOM];
 static char start_folder[TEXT_ROOM];
 
-/* The checks file's path: the command line past this program's own path. */
-static const char *checks_path(void)
+/* The command line past this program's own path: the checks files' paths. */
+static const char *checks_paths(void)
 {
     const char *line = GetCommandLineA();
 
@@ -175,6 +177,25 @@ static const char *checks_path(void)
             line++;
         }
     }
+    while (*line == ' ') {
+        line++;
+    }
+
+    return line;
+}
+
+/* One path of the command line into @p word; what follows it, past its blanks. */
+static const char *take_path(const char *line, char *word, unsigned long room)
+{
+    unsigned long length = 0;
+
+    while (*line != '\0' && *line != ' ') {
+        if (length + 1 < room) {
+            word[length++] = *line;
+        }
+        line++;
+    }
+    word[length] = '\0';
     while (*line == ' ') {
         line++;
     }
@@ -425,9 +446,16 @@ void mainCRTStartup(void)
     PROCESS_INFORMATION started;
     unsigned long since;
 
-    if (read_all(checks_path(), checks_text, CHECKS_ROOM - 1) == 0) {
-        note_text("no checks file on the command line");
-        fail_and_shut_down();
+    static char path[TEXT_ROOM];
+    const char *rest = take_path(checks_paths(), path, TEXT_ROOM);
+
+    if (read_all(path, checks_text, CHECKS_ROOM - 1) == 0) {
+        /* No checks file of the test's own: the default its CD carries. */
+        (void) take_path(rest, path, TEXT_ROOM);
+        if (read_all(path, checks_text, CHECKS_ROOM - 1) == 0) {
+            note_text("no checks file on the command line");
+            fail_and_shut_down();
+        }
     }
     (void) all_right(0);
     startup.cb = sizeof(startup);

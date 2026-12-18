@@ -9237,12 +9237,18 @@ if(FOREVER95_GUI)
         PROFILE minimal
         GUI
         OUT_VARIABLE setup_watch_fixture)
-    set(setup_watch "C:\\F95TEST\\SETWATCH.EXE C:\\F95TEST\\CHECKS.TXT")
+    # One test CD for every Setup test (ADR-462): its watcher reads
+    # C:\F95TEST\CHECKS.TXT, which a test whose machine already has a C: puts
+    # on its own copy, else the default the CD carries, an install's with no
+    # Windows source.
+    set(setup_watch
+        "C:\\F95TEST\\SETWATCH.EXE C:\\F95TEST\\CHECKS.TXT C:\\F95TEST\\DEFAULT.TXT")
     forever95_build_setup_machine(NAME setup_freedos OUT_VARIABLE setup_freedos_disk)
-    forever95_build_setup_cd(NAME setup_test FIRST_START "${setup_watch}" WORDS exit=qemu
+    forever95_build_setup_cd(NAME setup_test FIRST_START "${setup_watch}" WORDS exit=qemu TREE
                              EXTRA "F95TEST\\SETWATCH.EXE=${setup_watch_fixture}"
-                                   "F95TEST\\CHECKS.TXT=${CMAKE_CURRENT_SOURCE_DIR}/setup/f95_setup_none.txt"
+                                   "F95TEST\\DEFAULT.TXT=${CMAKE_CURRENT_SOURCE_DIR}/setup/f95_setup_none.txt"
                              OUT_VARIABLE setup_test_cd)
+    get_property(setup_test_tree GLOBAL PROPERTY FOREVER95_SETUP_TREE_setup_test)
     if(setup_freedos_disk)
         forever95_add_f95_test(
             NAME runtime.f95_setup
@@ -9265,11 +9271,12 @@ if(FOREVER95_GUI)
     # them, each file of its size and each shortcut naming its program
     # (ADR-456). The machine is larger, for the cabinets.
     # What it takes is held byte for byte, too, to the copies local/ pins of the
-    # same Windows 95, carried on this test's CD in C:\F95TEST\REF: among them
+    # same Windows 95, put on the machine's copy in C:\F95TEST\REF: among them
     # MFC30.DLL, which goes on from one cabinet into the next, a 16-bit game
     # and a DOS program.
     file(READ "${CMAKE_CURRENT_SOURCE_DIR}/setup/f95_setup_cabs.txt" setup_cabs_checks)
-    set(setup_cabs_references "")
+    set(setup_cabs_files
+        "C:\\F95TEST\\CHECKS.TXT=${CMAKE_CURRENT_BINARY_DIR}/setup/f95_setup_cabs.txt")
     foreach(reference IN ITEMS "WINDOWS\\CALC.EXE=${FOREVER95_CALC_EXE}"
             "Program Files\\Accessories\\MSPAINT.EXE=${mspaint_exe}"
             "WINDOWS\\SYSTEM\\MFC30.DLL=${mfc30_dll}"
@@ -9281,7 +9288,7 @@ if(FOREVER95_GUI)
         string(REGEX REPLACE "^.*\\\\" "" name "${installed}")
         if(pinned AND EXISTS "${pinned}")
             string(APPEND setup_cabs_checks "same|C:\\${installed}|C:\\F95TEST\\REF\\${name}\n")
-            list(APPEND setup_cabs_references "F95TEST\\REF\\${name}=${pinned}")
+            list(APPEND setup_cabs_files "C:\\F95TEST\\REF\\${name}=${pinned}")
         endif()
     endforeach()
     file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/setup/f95_setup_cabs.txt"
@@ -9289,16 +9296,12 @@ if(FOREVER95_GUI)
     forever95_build_windows_cd(setup_windows_cd)
     forever95_build_setup_machine(NAME setup_freedos_big SIZE 256
                                   OUT_VARIABLE setup_freedos_big_disk)
-    forever95_build_setup_cd(NAME setup_test_cabs FIRST_START "${setup_watch}" WORDS exit=qemu
-                             EXTRA "F95TEST\\SETWATCH.EXE=${setup_watch_fixture}"
-                                   "F95TEST\\CHECKS.TXT=${CMAKE_CURRENT_BINARY_DIR}/setup/f95_setup_cabs.txt"
-                                   ${setup_cabs_references}
-                             OUT_VARIABLE setup_test_cabs_cd)
     if(setup_freedos_big_disk AND setup_windows_cd)
         forever95_add_f95_test(
             NAME runtime.f95_setup_cabs
             DISK setup_freedos_big
-            CD "${setup_test_cabs_cd}" "${setup_windows_cd}"
+            CD "${setup_test_cd}" "${setup_windows_cd}"
+            FILE ${setup_cabs_files}
             BOOTS 2
             TIMEOUT 900
             BOOT_INPUT "1:f95_setup_dos_cd.script:DOS: ready"
@@ -9318,18 +9321,13 @@ if(FOREVER95_GUI)
     # replaces in C:\F95OLD and puts F95 in WIN.COM's place; Setup finds the
     # Windows on C:, keeps its Start menu aside and makes its own of the
     # components there. Boot 2 starts through IO.SYS and WIN.COM, now F95.
-    forever95_build_setup_cd(NAME setup_test_win95 FIRST_START "${setup_watch}" WORDS exit=qemu
-                             TREE
-                             EXTRA "F95TEST\\SETWATCH.EXE=${setup_watch_fixture}"
-                                   "F95TEST\\CHECKS.TXT=${CMAKE_CURRENT_SOURCE_DIR}/setup/f95_setup_win95.txt"
-                             OUT_VARIABLE setup_test_win95_cd)
     forever95_build_win95_machine(NAME setup_win95 OUT_VARIABLE setup_win95_disk)
-    get_property(setup_test_win95_tree GLOBAL PROPERTY FOREVER95_SETUP_TREE_setup_test_win95)
     if(setup_win95_disk)
         forever95_add_f95_test(
             NAME runtime.f95_setup_win95
             DISK setup_win95
-            PUT "${setup_test_win95_tree}=F95SETUP"
+            PUT "${setup_test_tree}=F95SETUP"
+            FILE "C:\\F95TEST\\CHECKS.TXT=${CMAKE_CURRENT_SOURCE_DIR}/setup/f95_setup_win95.txt"
             BOOTS 2
             TIMEOUT 400
             BOOT_INPUT "1:f95_setup_win95.script:DOS: ready"
@@ -9347,16 +9345,13 @@ if(FOREVER95_GUI)
     # slave): SETUP gives the installed system the start list that mounts it as
     # D:, and Setup copies every component Forever95 runs from D:\WINDOWS and
     # D:\Program Files. The CD is E: behind the two hard disks.
-    forever95_build_setup_cd(NAME setup_test_disk FIRST_START "${setup_watch}" WORDS exit=qemu
-                             EXTRA "F95TEST\\SETWATCH.EXE=${setup_watch_fixture}"
-                                   "F95TEST\\CHECKS.TXT=${CMAKE_CURRENT_SOURCE_DIR}/setup/f95_setup_disk.txt"
-                             OUT_VARIABLE setup_test_disk_cd)
     if(setup_freedos_disk AND setup_win95_disk)
         forever95_add_f95_test(
             NAME runtime.f95_setup_second_disk
             DISK setup_freedos
             SLAVE setup_win95
-            CD "${setup_test_disk_cd}"
+            CD "${setup_test_cd}"
+            FILE "C:\\F95TEST\\CHECKS.TXT=${CMAKE_CURRENT_SOURCE_DIR}/setup/f95_setup_disk.txt"
             BOOTS 2
             TIMEOUT 300
             BOOT_INPUT "1:f95_setup_dos_e.script:DOS: ready"
