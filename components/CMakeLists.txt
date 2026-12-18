@@ -94,6 +94,12 @@ forever95_build_component(
     DIRECTORY ata
     SOURCES ata.c
     OUT_VARIABLE ata)
+# The CD-ROM drives (ADR-465): the secondary channel's, by polled ATAPI PIO.
+forever95_build_component(
+    NAME atapi.elf
+    DIRECTORY atapi
+    SOURCES atapi.c
+    OUT_VARIABLE atapi)
 # The Sound Blaster 16 (ADR-384): sDDF's sound class over its 16-bit DMA.
 forever95_build_component(
     NAME sb16.elf
@@ -113,6 +119,11 @@ forever95_build_component(
     DIRECTORY tests
     SOURCES ataclient.c test_print.c
     OUT_VARIABLE ataclient)
+forever95_build_component(
+    NAME cdclient.elf
+    DIRECTORY tests
+    SOURCES cdclient.c test_print.c
+    OUT_VARIABLE cdclient)
 forever95_build_component(
     NAME blkclient.elf
     DIRECTORY tests
@@ -514,6 +525,11 @@ forever95_build_system(
     NAME ata_two
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/ata_two.system"
     COMPONENTS "${ata}" "${ataclient}")
+# The ATAPI component asked by a client on each drive of the secondary channel (ADR-465).
+forever95_build_system(
+    NAME atapi_blocks
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/atapi_blocks.system"
+    COMPONENTS "${atapi}" "${cdclient}")
 # Drive C: with a FAT server a request for \DIE ends, for init's restarts.
 forever95_build_system(
     NAME c_drive_dies

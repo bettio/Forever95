@@ -28621,6 +28621,88 @@ forever95_add_qemu_test(
         "APP: fault"
         "USER_EXCEPTION:")
 
+# The ATAPI component (ADR-465) on the secondary channel, with a client on each of its drives:
+# a data disc in the master's drive and no slave; an empty drive; and a disc changed while the
+# master's client reads it, by the script's cd step (ADR-468).
+forever95_build_cd(NAME atapi_basic MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/cds/basic.txt"
+                   LABEL F95TEST OUT_VARIABLE atapi_basic_cd)
+forever95_build_cd(NAME atapi_change1 MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/cds/basic.txt"
+                   LABEL CHANGE1 OUT_VARIABLE atapi_change1_cd)
+forever95_build_cd(NAME atapi_change2 MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/cds/basic.txt"
+                   LABEL CHANGE2 OUT_VARIABLE atapi_change2_cd)
+if(atapi_basic_cd)
+    forever95_add_qemu_test(
+        NAME component.atapi
+        APP "${FOREVER95_COMPONENT_TEST_APP}"
+        SYSTEM atapi_blocks
+        CD "${atapi_basic_cd}"
+        LABELS "component"
+        EXPECT
+            "COMPONENT_OUT: atapi: the CD-ROM drive: QEMU DVD-ROM"
+            "COMPONENT_OUT: atapi: no second CD-ROM drive"
+            "COMPONENT_OUT: master: info 0"
+            "COMPONENT_OUT: master: block size 2048"
+            "COMPONENT_OUT: master: blocks 220"
+            "COMPONENT_OUT: master: read the volume 0"
+            "COMPONENT_OUT: master: standard 1"
+            "COMPONENT_OUT: master: label F95TEST"
+            "COMPONENT_OUT: master: whole window 0"
+            "COMPONENT_OUT: master: none 2"
+            "COMPONENT_OUT: master: too many 2"
+            "COMPONENT_OUT: master: past the end 1"
+            "COMPONENT_OUT: master: write 7"
+            "COMPONENT_OUT: master: sync 7"
+            "COMPONENT_OUT: master: unknown 2"
+            "COMPONENT_OUT: slave: info 4"
+            "COMPONENT_OUT: slave: read with no disc 4"
+            "COMPONENT_OUT: slave: write with no disc 4"
+            "CHECK: component_ata PASS"
+            "CHECK: components_released PASS"
+        REJECT
+            "APP: fault"
+            "USER_EXCEPTION:")
+    forever95_add_qemu_test(
+        NAME component.atapi_empty
+        APP "${FOREVER95_COMPONENT_TEST_APP}"
+        SYSTEM atapi_blocks
+        CD empty
+        LABELS "component"
+        EXPECT
+            "COMPONENT_OUT: atapi: the CD-ROM drive: QEMU DVD-ROM"
+            "COMPONENT_OUT: master: info 6"
+            "COMPONENT_OUT: master: block size 2048"
+            "COMPONENT_OUT: master: read with no disc 6"
+            "COMPONENT_OUT: master: write with no disc 7"
+            "COMPONENT_OUT: slave: info 4"
+            "CHECK: component_ata PASS"
+            "CHECK: components_released PASS"
+        REJECT
+            "APP: fault"
+            "USER_EXCEPTION:")
+    forever95_add_qemu_test(
+        NAME component.atapi_change
+        APP "${FOREVER95_COMPONENT_TEST_APP}"
+        SYSTEM atapi_blocks
+        CD "${atapi_change1_cd}"
+        CD_MEDIA "${CMAKE_BINARY_DIR}/cds"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/cd_change.script"
+        INPUT_READY "waiting for another disc"
+        LABELS "component"
+        EXPECT
+            "COMPONENT_OUT: master: label CHANGE1"
+            "COMPONENT_OUT: master: waiting for another disc"
+            "COMPONENT_OUT: master: changed 8"
+            "COMPONENT_OUT: master: read before asking 8"
+            "COMPONENT_OUT: master: info again 0"
+            "COMPONENT_OUT: master: read again 0"
+            "COMPONENT_OUT: master: new label CHANGE2"
+            "CHECK: component_ata PASS"
+            "CHECK: components_released PASS"
+        REJECT
+            "APP: fault"
+            "USER_EXCEPTION:")
+endif()
+
 # A component's image keeps its protections: a write to its own constants
 # faults, and ends it.
 forever95_add_qemu_test(

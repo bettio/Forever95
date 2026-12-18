@@ -56,6 +56,9 @@
 #define COMPONENT_ATA_SUITE "component.ata"
 #define COMPONENT_ATA_NONE_SUITE "component.ata_none"
 #define COMPONENT_ATA_SLAVE_SUITE "component.ata_slave"
+#define COMPONENT_ATAPI_SUITE "component.atapi"
+#define COMPONENT_ATAPI_EMPTY_SUITE "component.atapi_empty"
+#define COMPONENT_ATAPI_CHANGE_SUITE "component.atapi_change"
 #define COMPONENT_PROTECT_SUITE "component.protect"
 #define COMPONENT_MODULE_READ_SUITE "component.module_read"
 #define COMPONENT_RAMDISK_SUITE "component.ramdisk"
@@ -657,7 +660,8 @@ static void run_sound(const SuiteContext *context)
  * Ata_blocks (components/tests/ata_blocks.system): the ATA component and a
  * client of its block calls, all ready, with an IDE disk or without one
  * (ADR-194); ata_two the same with a client on each drive of the channel
- * (ADR-195). What a client was answered it says itself.
+ * (ADR-195); atapi_blocks the ATAPI component with a client on each drive of
+ * the secondary channel (ADR-465). What a client was answered it says itself.
  */
 static void run_ata(const SuiteContext *context, uint32_t components)
 {
@@ -735,7 +739,10 @@ bool component_suites_run(const char *name, const SuiteContext *context)
     } else if (strcmp(name, COMPONENT_ATA_SUITE) == 0 ||
                strcmp(name, COMPONENT_ATA_NONE_SUITE) == 0) {
         run_ata(context, 2);
-    } else if (strcmp(name, COMPONENT_ATA_SLAVE_SUITE) == 0) {
+    } else if (strcmp(name, COMPONENT_ATA_SLAVE_SUITE) == 0 ||
+               strcmp(name, COMPONENT_ATAPI_SUITE) == 0 ||
+               strcmp(name, COMPONENT_ATAPI_EMPTY_SUITE) == 0 ||
+               strcmp(name, COMPONENT_ATAPI_CHANGE_SUITE) == 0) {
         run_ata(context, 3);
     } else if (strcmp(name, COMPONENT_MODULE_READ_SUITE) == 0) {
         run_module_read(context);

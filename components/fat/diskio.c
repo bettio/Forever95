@@ -53,6 +53,11 @@ static uint32_t ask_size(microkit_channel channel)
     microkit_msginfo info = microkit_ppcall(channel, microkit_msginfo_new(BLOCK_INFO, 0));
     uint32_t label = (uint32_t) microkit_msginfo_get_label(info);
 
+    /* FatFs is built here for 512-byte sectors alone: a drive of other blocks is refused. */
+    if (label == BLOCK_OK && microkit_msginfo_get_count(info) >= 2 &&
+        (uint32_t) microkit_mr_get(1) != BLOCK_SECTOR_SIZE) {
+        return BLOCK_ERROR_REQUEST;
+    }
     if (label == BLOCK_OK) {
         disk_sectors = (uint32_t) microkit_mr_get(0);
     }

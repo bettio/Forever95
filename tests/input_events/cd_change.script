@@ -1,0 +1,3 @@
+# The disc in the secondary master's drive changed while the ATAPI component's
+# client reads it (component.atapi_change): CHANGE1 goes, CHANGE2 comes.
+cd 0 atapi_change2.ISO

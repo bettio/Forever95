@@ -288,7 +288,8 @@ microkit_msginfo protected(microkit_channel ch, microkit_msginfo msginfo)
     look_for(drive);
     if (label == BLOCK_INFO) {
         microkit_mr_set(0, served->present ? served->sectors : 0);
-        return microkit_msginfo_new(served->present ? BLOCK_OK : BLOCK_ERROR_NO_DISK, 1);
+        microkit_mr_set(1, BLOCK_SECTOR_SIZE);
+        return microkit_msginfo_new(served->present ? BLOCK_OK : BLOCK_ERROR_NO_DISK, 2);
     }
     if (label == BLOCK_SYNC) {
         if (!served->present) {

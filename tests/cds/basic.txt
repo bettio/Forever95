@@ -1,0 +1,5 @@
+# The ATAPI component's test discs (ADR-465): a file in the root, a folder and
+# a file in it longer than the window, each with a stamp of its own.
+dir DIR time=1995-08-24T12:00
+fill README.TXT 3000 x64 time=1995-08-24T12:00
+fill DIR\A.TXT 70000 x64 time=1995-08-24T12:30

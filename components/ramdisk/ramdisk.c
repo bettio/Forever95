@@ -194,7 +194,8 @@ microkit_msginfo protected(microkit_channel ch, microkit_msginfo msginfo)
     (void) ch;
     if (label == BLOCK_INFO) {
         microkit_mr_set(0, have_disk ? image.sectors : 0);
-        return microkit_msginfo_new(have_disk ? BLOCK_OK : BLOCK_ERROR_NO_DISK, 1);
+        microkit_mr_set(1, BLOCK_SECTOR_SIZE);
+        return microkit_msginfo_new(have_disk ? BLOCK_OK : BLOCK_ERROR_NO_DISK, 2);
     }
     /* What is written is in the store at once: nothing is left to put anywhere. */
     if (label == BLOCK_SYNC) {

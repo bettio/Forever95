@@ -10,13 +10,14 @@
 /*
  * The block calls a file system makes to its disk's driver (ADR-180): one
  * protected call a request, answered before the caller goes on, with the
- * sectors in a window of BLOCK_WINDOW_SIZE bytes that both map. The label
- * says what is asked; MR0 holds the first sector and MR1 how many. The
+ * blocks in a window of BLOCK_WINDOW_SIZE bytes that both map. The label
+ * says what is asked; MR0 holds the first block and MR1 how many. The
  * answer's label is BLOCK_OK or why not; BLOCK_INFO's MR0 is the disk's
- * size in sectors. BLOCK_SYNC asks that what was written be on the disk
- * itself before the answer, as an IDE drive's cache flush does (ADR-194). A
- * driver of sDDF's queues would serve the same requests through a queue
- * instead.
+ * size in blocks and its MR1 a block's size in bytes: a disk's sector, or a
+ * CD's 2048 bytes (ADR-465). BLOCK_SYNC asks that what was written be on the
+ * disk itself before the answer, as an IDE drive's cache flush does
+ * (ADR-194). A driver of sDDF's queues would serve the same requests through
+ * a queue instead.
  */
 
 #define BLOCK_READ 1U
@@ -25,16 +26,25 @@
 #define BLOCK_SYNC 4U
 
 #define BLOCK_OK 0U
-/* Sectors that are not all on the disk. */
+/* Blocks that are not all on the disk. */
 #define BLOCK_ERROR_RANGE 1U
-/* No sectors, more than the window holds, or no such request. */
+/* No blocks, more than the window holds, or no such request. */
 #define BLOCK_ERROR_REQUEST 2U
-/* No memory left for the sectors written; none of them was. */
+/* No memory left for the blocks written; none of them was. */
 #define BLOCK_ERROR_FULL 3U
-/* The driver has no disk to serve. */
+/* The driver has no drive to serve. */
 #define BLOCK_ERROR_NO_DISK 4U
 /* The disk would not do it, or did not answer in time. */
 #define BLOCK_ERROR_IO 5U
+/* The drive is there, but has no disc in it. */
+#define BLOCK_ERROR_NO_MEDIUM 6U
+/* A write, or a sync, to a drive that only reads. */
+#define BLOCK_ERROR_READ_ONLY 7U
+/*
+ * The disc was taken out or another put in since BLOCK_INFO was last asked:
+ * nothing is read until it is asked again.
+ */
+#define BLOCK_ERROR_CHANGED 8U
 
 #define BLOCK_SECTOR_SIZE 512U
 #define BLOCK_WINDOW_SIZE 0x10000U

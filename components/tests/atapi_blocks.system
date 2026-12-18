@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ The ATAPI component (ADR-465) on the secondary channel, and a client of its
+ block calls on each of the channel's drives: each asks for its disc's size,
+ reads its first volume descriptor and says what it was answered.
+-->
+<system>
+    <memory_region name="master_window" size="0x10000" />
+    <memory_region name="slave_window" size="0x10000" />
+    <protection_domain name="atapi" priority="200">
+        <program_image path="atapi.elf" />
+        <map mr="master_window" vaddr="0x10000000" perms="rw" setvar_vaddr="block_window"
+             setvar_size="block_window_size" />
+        <map mr="slave_window" vaddr="0x10010000" perms="rw" setvar_vaddr="slave_window"
+             setvar_size="slave_window_size" />
+        <ioport id="0" addr="0x170" size="8" setvar_id="ata_command_id"
+                setvar_addr="ata_command" />
+        <ioport id="1" addr="0x376" size="1" setvar_id="ata_control_id"
+                setvar_addr="ata_control" />
+    </protection_domain>
+    <protection_domain name="master" priority="100">
+        <program_image path="cdclient.elf" />
+        <map mr="master_window" vaddr="0x10000000" perms="rw" setvar_vaddr="block_window" />
+    </protection_domain>
+    <protection_domain name="slave" priority="100">
+        <program_image path="cdclient.elf" />
+        <map mr="slave_window" vaddr="0x10000000" perms="rw" setvar_vaddr="block_window" />
+    </protection_domain>
+    <channel>
+        <end pd="master" id="0" pp="true" />
+        <end pd="atapi" id="0" />
+    </channel>
+    <channel>
+        <end pd="slave" id="0" pp="true" />
+        <end pd="atapi" id="1" />
+    </channel>
+</system>

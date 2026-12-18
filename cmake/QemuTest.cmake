@@ -204,8 +204,8 @@ function(forever95_build_boot_image)
 endfunction()
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;VGA;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SOUND;SOUND_EXPECT"
-        "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK;STDOUT_INTERLEAVED;ALLOW_FAULTS;BOOT_EXPECT" ${ARGN})
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;VGA;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SOUND;SOUND_EXPECT;CD_MEDIA"
+        "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK;STDOUT_INTERLEAVED;ALLOW_FAULTS;BOOT_EXPECT;CD" ${ARGN})
 
     if(NOT TEST_NAME)
         message(FATAL_ERROR "forever95_add_qemu_test requires NAME")
@@ -328,6 +328,15 @@ function(forever95_add_qemu_test)
             message(FATAL_ERROR "${TEST_NAME}: no IDE disk called ${TEST_SLAVE_DRIVE}")
         endif()
         list(APPEND harness_args --slave-drive "${slave}")
+    endif()
+    # CD puts discs in the secondary channel's CD drives, its master first, or its slave alone
+    # beside an ISO (ADR-468): an image's path, or empty for a drive with no disc. CD_MEDIA is
+    # the folder an input script's cd steps take their discs from.
+    foreach(cd IN LISTS TEST_CD)
+        list(APPEND harness_args --cd "${cd}")
+    endforeach()
+    if(TEST_CD_MEDIA)
+        list(APPEND harness_args --cd-media "${TEST_CD_MEDIA}")
     endif()
     # BOOTS boots the guest that many times on that disk, one after the
     # other; each BOOT_EXPECT entry is "N:TEXT", TEXT looked for in boot N.

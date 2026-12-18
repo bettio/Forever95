@@ -18,7 +18,7 @@ import subprocess
 import sys
 
 HAND_IMAGE = re.compile(r"^tests/(hand|shots_image)\.[^/]*\.(iso|img)$")
-BOOTED = ("--iso", "--drive", "--slave-drive")
+BOOTED = ("--iso", "--drive", "--slave-drive", "--cd")
 
 
 def main():
