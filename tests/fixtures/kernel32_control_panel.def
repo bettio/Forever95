@@ -6,3 +6,6 @@ WaitForSingleObject@8
 TerminateProcess@8
 CloseHandle@4
 Sleep@4
+LoadLibraryExA@12
+FreeLibrary@4
+FindResourceA@12

@@ -12,8 +12,9 @@
  * another process: the sheet as Windows 95's (V1), the Background page's
  * lists, a pattern picked and applied; the Settings page's Desktop area moved
  * to 800 by 600 and applied, the box that warns answered OK, the box that
- * asks answered Yes, the size kept; then 640 by 480 again; OK closes it. It
- * reports what it found in its exit status (ADR-029).
+ * asks answered Yes, the size kept; then 640 by 480 again; OK closes it.
+ * The Settings page's strip shows the hue circle, red at its left and cyan
+ * at its middle. It reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -153,6 +154,38 @@ static int stack_balanced = 1;
     stack_balanced = stack_balanced && before_call == app_stack_pointer()
 
 static void *sheet;
+
+/* A screen pixel's channels, 0xBBGGRR as GetPixel answers. */
+#define RED_OF(colour) ((colour) & 0xFFUL)
+#define GREEN_OF(colour) (((colour) >> 8) & 0xFFUL)
+#define BLUE_OF(colour) (((colour) >> 16) & 0xFFUL)
+
+/* The strip's colours, once its page has painted: red at its left, cyan at its middle. */
+static int strip_shown(void *strip)
+{
+    unsigned long waited;
+    RECT rect;
+
+    CALL(GetWindowRect(strip, &rect));
+    for (waited = 0; waited < WAIT_MS; waited += POLL_MS) {
+        void *dc;
+        unsigned long left;
+        unsigned long middle;
+        long y = (rect.top + rect.bottom) / 2;
+
+        CALL(dc = GetDC(0));
+        CALL(left = GetPixel(dc, rect.left + 3, y));
+        CALL(middle = GetPixel(dc, (rect.left + rect.right) / 2, y));
+        CALL(ReleaseDC(0, dc));
+        if (RED_OF(left) > 200 && BLUE_OF(left) < 60 && RED_OF(middle) < 60 &&
+            GREEN_OF(middle) > 200 && BLUE_OF(middle) > 200) {
+            return 1;
+        }
+        CALL(Sleep(POLL_MS));
+    }
+
+    return 0;
+}
 
 /*
  * A box, once it is shown: a dialog shows itself only after its
@@ -362,6 +395,9 @@ void mainCRTStartup(void)
                 SendMessageA(bar, TBM_GETPOS, 0, 0) == 0 &&
                 text_is(GetDlgItem(settings, 1206), "640 by 480 pixels")) {
                 checks |= APP_DPROPS_SETTINGS;
+            }
+            if (strip_shown(GetDlgItem(settings, 1204))) {
+                checks |= APP_DPROPS_STRIP;
             }
         }
         if (change_size(1, 800, 600, "800 by 600 pixels") && resolution_kept("800,600")) {

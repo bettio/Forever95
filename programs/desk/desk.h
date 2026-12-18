@@ -48,6 +48,7 @@ extern HINSTANCE desk_instance;
 #define ID_TILE 1105
 #define ID_PREVIEW 1108
 #define ID_COLOURS 1200
+#define ID_STRIP 1204
 #define ID_AREA 1202
 #define ID_SETTINGS_MONITOR 1203
 #define ID_AREA_TEXT 1206

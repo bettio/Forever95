@@ -11,8 +11,9 @@
  * process: the desktop's Properties command opens the sheet; the Control
  * Panel, opened as SHELL32 hands the shell a folder, lists the one applet
  * C: holds, still after Refresh (the applet and COMCTL32 loaded and let go
- * of twice), opens it, and goes Up to My Computer. It reports what it found
- * in its exit status (ADR-029).
+ * of twice), opens it, and goes Up to My Computer; the applet's file holds
+ * the icon its CPL_INQUIRE names. It reports what it found in its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -71,6 +72,11 @@ __declspec(dllimport) unsigned long __stdcall WaitForInputIdle(void *hProcess,
 __declspec(dllimport) int __stdcall TerminateProcess(void *hProcess, unsigned int uExitCode);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
+__declspec(dllimport) void *__stdcall LoadLibraryExA(const char *lpLibFileName, void *hFile,
+                                                    unsigned long dwFlags);
+__declspec(dllimport) int __stdcall FreeLibrary(void *hLibModule);
+__declspec(dllimport) void *__stdcall FindResourceA(void *hModule, const char *lpName,
+                                                   const char *lpType);
 __declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName,
                                                  const char *lpWindowName);
 __declspec(dllimport) void *__stdcall FindWindowExA(void *hwndParent, void *hwndChildAfter,
@@ -100,6 +106,10 @@ __declspec(dllimport) int __stdcall IsWindow(void *hWnd);
 #define FILE_OPEN 30787U
 #define VIEW_REFRESH 41061U
 #define GO_UP 40994U
+#define LOAD_LIBRARY_AS_DATAFILE 0x00000002UL
+/* RT_GROUP_ICON, and the icon DESK.CPL's CPL_INQUIRE names. */
+#define GROUP_ICON ((const char *) 14)
+#define APPLET_ICON ((const char *) 1)
 
 static unsigned long before_call;
 static int stack_balanced = 1;
@@ -232,6 +242,18 @@ void mainCRTStartup(void)
             if (shown("CabinetWClass", "My Computer") != 0) {
                 checks |= APP_CPANEL_UP;
             }
+        }
+    }
+
+    {
+        void *applet;
+
+        CALL(applet = LoadLibraryExA("C:\\WINDOWS\\SYSTEM\\DESK.CPL", 0, LOAD_LIBRARY_AS_DATAFILE));
+        if (applet != 0 && FindResourceA(applet, APPLET_ICON, GROUP_ICON) != 0) {
+            checks |= APP_CPANEL_ICON;
+        }
+        if (applet != 0) {
+            CALL(FreeLibrary(applet));
         }
     }
 

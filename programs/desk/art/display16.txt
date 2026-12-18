@@ -1,0 +1,53 @@
+a #000000
+b #085963
+c #09626B
+d #0A6770
+e #0B6B74
+f #585444
+g #0C6F78
+h #0D747D
+i #0D7881
+j #0E7D85
+k #0F818A
+l #11868E
+m #148B92
+n #198F97
+o #3CCC3C
+p #1F949C
+q #2499A0
+r #2A9EA5
+s #30A3A9
+t #8F896F
+u #36A8AE
+v #3CADB3
+w #42B2B7
+x #4DBCC0
+y #A7A188
+z #B1AB93
+A #C3BCA3
+B #CFC8AE
+C #D9D2BB
+D #DED8C2
+E #E3DDC8
+F #E8E2D0
+G #EDE8D4
+H #F2EEDD
+I #F7F3E4
+J #FFFDF6
+
+...ffffffffff...
+..fGGGGEEEEEBa..
+.fJJJJJJJJJBAa..
+.fIzzzzzzzIBAa..
+.fIzxvrnkhHBAa..
+.fIzwsplieGBAa..
+.fIzuqmjgcFBya..
+.fIzrnkhdbEBya..
+.fIJJJJJJJDBya..
+.fICCCCCCCCBya..
+.aaaaaaaaaaaaa..
+.....fJJJBa.....
+...fJJJJJJJJBa..
+...fzzzzzzzzya..
+....aaaaaaaaa...
+................

@@ -22008,6 +22008,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: dprops_back PASS"
                 "CHECK: dprops_closed PASS"
                 "CHECK: dprops_stack_balance PASS"
+                "CHECK: dprops_strip PASS"
                 "GUI: desktop served at 800x600"
                 "TEST_RESULT: PASS"
             REJECT
@@ -22041,6 +22042,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "CHECK: dprops_back PASS"
                     "CHECK: dprops_closed PASS"
                     "CHECK: dprops_stack_balance PASS"
+                    "CHECK: dprops_strip PASS"
                     "GUI: desktop served at 800x600"
                     "TEST_RESULT: PASS"
                 REJECT
@@ -22092,6 +22094,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: cpanel_up PASS"
                 "CHECK: cpanel_ended PASS"
                 "CHECK: cpanel_stack_balance PASS"
+                "CHECK: cpanel_icon PASS"
                 "LOADED: C:\\WINDOWS\\SYSTEM\\DESK.CPL"
                 "CHECK: volume_after_run PASS"
                 "CHECK: files_closed PASS"

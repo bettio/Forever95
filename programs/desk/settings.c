@@ -170,6 +170,57 @@ static void say(HWND page, int string, DWORD style)
     MessageBoxA(page, text, title, style);
 }
 
+/* One of six steps of the hue circle at @p at of @p span, full and bright: red to red again. */
+static COLORREF hue_at(int at, int span)
+{
+    int sixths = span > 0 ? (at * 6 * 255) / span : 0;
+    int part = sixths % 255;
+    int r = 0;
+    int g = 0;
+    int b = 0;
+
+    switch (sixths / 255) {
+    case 0:
+        r = 255, g = part;
+        break;
+    case 1:
+        r = 255 - part, g = 255;
+        break;
+    case 2:
+        g = 255, b = part;
+        break;
+    case 3:
+        g = 255 - part, b = 255;
+        break;
+    case 4:
+        r = part, b = 255;
+        break;
+    default:
+        r = 255, b = 255 - part;
+        break;
+    }
+
+    return RGB(r, g, b);
+}
+
+/*
+ * The strip under the colour palette's list: True Color's colours as a hue
+ * circle of my own, where Windows 95 shows a strip for each palette (DP04).
+ */
+static void draw_strip(const DRAWITEMSTRUCT *item)
+{
+    int width = item->rcItem.right - item->rcItem.left;
+
+    for (int x = 0; x < width; x++) {
+        RECT column = {item->rcItem.left + x, item->rcItem.top, item->rcItem.left + x + 1,
+                       item->rcItem.bottom};
+        HBRUSH brush = CreateSolidBrush(hue_at(x, width));
+
+        FillRect(item->hDC, &column, brush);
+        DeleteObject(brush);
+    }
+}
+
 /* Apply: another size asked for, changed, and kept only when the person says so. */
 static LONG apply(HWND page, Sizes *sizes)
 {
@@ -247,6 +298,12 @@ BOOL WINAPI desk_settings_page(HWND page, UINT message, WPARAM wparam, LPARAM lp
                          (WPARAM) page, 0);
         }
         return TRUE;
+    case WM_DRAWITEM:
+        if (wparam == ID_STRIP) {
+            draw_strip((const DRAWITEMSTRUCT *) lparam);
+            return TRUE;
+        }
+        return FALSE;
     case WM_NOTIFY:
         if (sizes != 0 && ((const NMHDR *) lparam)->code == PSN_APPLY) {
             SetWindowLongA(page, DWL_MSGRESULT, apply(page, sizes));

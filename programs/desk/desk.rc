@@ -87,7 +87,7 @@ BEGIN
     CONTROL "", 1203, "BackgroundPreview", 0x50020000, 63, 4, 125, 107
     CONTROL "&Color palette", 1212, "Button", 0x50000007, 7, 113, 115, 40
     CONTROL "True Color (24 bit)", 1200, "ComboBox", 0x50010203, 13, 123, 103, 60
-    CONTROL "", 1204, "Static", 0x50001000, 13, 139, 103, 9
+    CONTROL "", 1204, "Static", 0x5000100D, 13, 139, 103, 9
     CONTROL "&Desktop area", 1205, "Button", 0x50000007, 129, 113, 115, 40
     CONTROL "", 1202, "msctls_trackbar32", 0x50010001, 156, 123, 58, 15
     CONTROL "Less", 1207, "Static", 0x50020000, 135, 123, 15, 8

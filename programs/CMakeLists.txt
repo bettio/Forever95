@@ -395,6 +395,24 @@ set(FOREVER95_COMCTL32_LIBRARY "${comctl32_library}" PARENT_SCOPE)
 # Properties laid out as Windows 95's, over our COMCTL32 or Windows 95's; and
 # CONTROL.EXE, which opens an applet as Windows 95's "CONTROL.EXE DESK.CPL"
 # does. Carried as files on C: and as boot modules.
+# Its icon, a monitor of my own drawn as character art, before its pages.
+set(desk_made "${CMAKE_CURRENT_BINARY_DIR}/desk")
+set(desk_art "${CMAKE_CURRENT_SOURCE_DIR}/desk/art")
+set(desk_icon "${desk_made}/display.ico")
+add_custom_command(
+    OUTPUT "${desk_icon}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${desk_made}"
+    COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/program_art.py" ico
+            "${desk_art}/display.txt" "${desk_art}/display16.txt" "${desk_icon}"
+    DEPENDS "${CMAKE_SOURCE_DIR}/tools/program_art.py" "${CMAKE_SOURCE_DIR}/tools/icon_gen.py"
+            "${desk_art}/display.txt" "${desk_art}/display16.txt"
+    COMMENT "Drawing the Display applet's icon"
+    VERBATIM)
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/desk/desk.rc" desk_rc_lines)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+             "${CMAKE_CURRENT_SOURCE_DIR}/desk/desk.rc")
+forever95_write_if_changed("${desk_made}/desk.rc" "1 ICON \"${desk_icon}\"\n\n"
+    "${desk_rc_lines}")
 forever95_build_program(
     NAME DESK.CPL
     DIRECTORY desk
@@ -405,7 +423,8 @@ forever95_build_program(
     SOURCES desk.c background.c settings.c grayed.c preview.c
     IMPORTS kernel32.def user32.def gdi32.def advapi32.def comctl32.def comdlg32.def
     HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/desk/desk.h"
-    RESOURCES "${CMAKE_CURRENT_SOURCE_DIR}/desk/desk.rc"
+    RESOURCES "${desk_made}/desk.rc"
+    RESOURCE_INPUTS "${desk_icon}"
     OUT_VARIABLE desk_applet)
 set(FOREVER95_DESK_APPLET "${desk_applet}" PARENT_SCOPE)
 forever95_build_program(

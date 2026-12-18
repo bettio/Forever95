@@ -4626,6 +4626,7 @@ static void run_control_panel_suite(const SuiteContext *context)
         {"cpanel_up", APP_CPANEL_UP},
         {"cpanel_ended", APP_CPANEL_ENDED},
         {"cpanel_stack_balance", APP_CPANEL_STACK_BALANCE},
+        {"cpanel_icon", APP_CPANEL_ICON},
     };
     /* clang-format on */
 
@@ -4648,6 +4649,7 @@ static void run_display_properties_suite(const SuiteContext *context)
         {"dprops_back", APP_DPROPS_BACK},
         {"dprops_closed", APP_DPROPS_CLOSED},
         {"dprops_stack_balance", APP_DPROPS_STACK_BALANCE},
+        {"dprops_strip", APP_DPROPS_STRIP},
     };
     /* clang-format on */
 
