@@ -471,12 +471,10 @@ static void test_desktop_and_brushes(void)
     static uint32_t picture_pixels[6] = {0x0000FF, 0xFF0000, 0xFF0000,
                                          0xFF0000, 0xFF0000, 0xFF0000};
     GfxSurface picture;
-    GuiWallpaper tiled;
+    GuiWallpaper tiled = {&picture, true, false, {0}};
     RECT part = {4, 3, 20, 9};
 
     gfx_surface_init(&picture, picture_pixels, 3, 2, 12, gfx_format_xrgb8888());
-    tiled.picture = &picture;
-    tiled.tiled = true;
     reset();
     gui_region_init(&area, part);
     gui_paint_desktop(&surface, &area, &tiled, screen);
@@ -485,7 +483,7 @@ static void test_desktop_and_brushes(void)
     expect_pixel("and the rest of each tile is the picture's", 7, 4, 0xFF0000);
     expect_pixel("nothing outside the area", 3, 4, SENTINEL);
 
-    GuiWallpaper centred = {&picture, false};
+    GuiWallpaper centred = {&picture, false, false, {0}};
 
     reset();
     gui_region_init(&area, screen);
@@ -501,6 +499,30 @@ static void test_desktop_and_brushes(void)
     expect_pixel("laid on a larger screen, it is centred in that one", WIDTH - 2, HEIGHT - 1,
                  0x0000FF);
     expect_pixel("not in the surface", (WIDTH - 3) / 2, (HEIGHT - 2) / 2, TEAL);
+
+    /* A pattern (ADR-406): set bits black, the first at the left, from the screen's top left. */
+    GuiWallpaper patterned = {NULL, false, true, {0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03}};
+
+    reset();
+    gui_paint_desktop(&surface, &area, &patterned, screen);
+    expect_pixel("a set bit is black", 0, 0, 0x000000);
+    expect_pixel("a clear one the desktop's colour", 1, 0, TEAL);
+    expect_pixel("every eighth column and row again", 16, 8, 0x000000);
+    expect_pixel("the last row's last two bits", 7, 7, 0x000000);
+    expect_pixel("their neighbour clear", 5, 7, TEAL);
+    patterned.picture = &picture;
+    reset();
+    gui_paint_desktop(&surface, &area, &patterned, screen);
+    expect_pixel("a picture over the pattern", (WIDTH - 3) / 2, (HEIGHT - 2) / 2, 0x0000FF);
+    expect_pixel("the pattern around it", 0, 0, 0x000000);
+
+    RECT offset = {3, 2, WIDTH, HEIGHT};
+
+    patterned.picture = NULL;
+    reset();
+    gui_paint_desktop(&surface, &area, &patterned, offset);
+    expect_pixel("laid elsewhere, it starts there", 3, 2, 0x000000);
+    expect_pixel("not at the surface's corner", 0, 0, TEAL);
 
     host_expect("COLOR_WINDOW + 1 is white", gui_brush_color(6, &color) && color == WHITE);
     host_expect("COLOR_BTNFACE + 1 is grey", gui_brush_color(16, &color) && color == LIGHT);

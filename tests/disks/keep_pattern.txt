@@ -1,0 +1,3 @@
+# A disk whose WIN.INI keeps a desktop pattern, its first row set (ADR-406).
+dir WINDOWS
+file WINDOWS\WIN.INI keep_pattern.ini

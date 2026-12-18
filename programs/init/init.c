@@ -254,6 +254,31 @@ static void restore_wallpaper(void)
 }
 
 /*
+ * The desktop's pattern the last session kept in WIN.INI's [Desktop]
+ * Pattern=, set again before the shell starts, as its wallpaper is (ADR-406):
+ * SPI_SETDESKPATTERN with no string reads it there. With none kept, nothing
+ * is set, and the desktop is not drawn again for it.
+ */
+static void restore_pattern(void)
+{
+    static char pattern[MAX_PATH];
+    HINSTANCE user32;
+    SystemParametersInfoAProcedure set;
+
+    GetPrivateProfileStringA("Desktop", "Pattern", "", pattern, sizeof(pattern), "WIN.INI");
+    if (pattern[0] == '\0' || lstrcmpiA(pattern, "(None)") == 0) {
+        return;
+    }
+    user32 = LoadLibraryA("USER32.DLL");
+    set = user32 != 0
+              ? (SystemParametersInfoAProcedure) GetProcAddress(user32, "SystemParametersInfoA")
+              : 0;
+    if (set != 0) {
+        set(SPI_SETDESKPATTERN, 0, 0, 0);
+    }
+}
+
+/*
  * One key, S or, when there is a shell to start, R, read with the console's
  * line editing and echo off; any other key is not an answer. With nothing
  * more to read, as when STDIN.TXT runs out, there is nobody left to ask, and
@@ -331,6 +356,7 @@ void mainCRTStartup(void)
     keep_start();
     supervise_start();
     restore_mode();
+    restore_pattern();
     restore_wallpaper();
 
     GetPrivateProfileStringA("boot", "shell", "", shell, sizeof(shell), "SYSTEM.INI");

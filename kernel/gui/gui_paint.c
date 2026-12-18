@@ -119,6 +119,28 @@ static void paint_tile(GfxSurface *surface, const GfxSurface *picture, int32_t x
     gfx_blt(&blt);
 }
 
+/*
+ * The pattern in @p part: each set bit black over the desktop's colour, the
+ * first bit of a row at the left, the rows and bits counted from @p laid's
+ * top left (V1, vb-09-bricks: 2,545 of 2,560 pixels).
+ */
+static void paint_pattern(GfxSurface *surface, const uint8_t pattern[GUI_PATTERN_ROWS], RECT laid,
+                          RECT part)
+{
+    uint32_t black = gfx_surface_pack(surface, GFX_RGB(0, 0, 0));
+
+    for (int32_t y = part.top; y < part.bottom; y++) {
+        uint32_t bits = pattern[(uint32_t) (y - laid.top) % GUI_PATTERN_ROWS];
+        uint32_t *row = gfx_surface_row(surface, (uint32_t) y);
+
+        for (int32_t x = part.left; bits != 0 && x < part.right; x++) {
+            if ((bits & (0x80U >> ((uint32_t) (x - laid.left) % 8U))) != 0) {
+                row[x] = black;
+            }
+        }
+    }
+}
+
 void gui_paint_desktop(GfxSurface *surface, const GuiRegion *area, const GuiWallpaper *wallpaper,
                        RECT laid)
 {
@@ -127,6 +149,10 @@ void gui_paint_desktop(GfxSurface *surface, const GuiRegion *area, const GuiWall
 
     gui_region_intersect(&visible, screen);
     gui_paint_fill(surface, &visible, screen, gui_system_color(GUI_COLOR_BACKGROUND));
+    for (uint32_t index = 0; wallpaper != NULL && wallpaper->patterned && index < visible.count;
+         index++) {
+        paint_pattern(surface, wallpaper->pattern, laid, visible.rects[index]);
+    }
     if (wallpaper == NULL || wallpaper->picture == NULL || wallpaper->picture->width == 0 ||
         wallpaper->picture->height == 0) {
         return;

@@ -2726,6 +2726,12 @@
 #define APP_DSHELL_ENDED 0x0008
 #define APP_DSHELL_STACK_BALANCE 0x0010
 
+/* gui.desk_pattern, one bit per check of the desktop's pattern (ADR-406). */
+#define APP_PATTERN_SET 0x0001
+#define APP_PATTERN_KEPT 0x0002
+#define APP_PATTERN_NONE 0x0004
+#define APP_PATTERN_STACK_BALANCE 0x0008
+
 /* gui.mmtask, one bit per check its program makes (ADR-390). */
 #define APP_MMTASK_READY 0x0001
 #define APP_MMTASK_ONE 0x0002

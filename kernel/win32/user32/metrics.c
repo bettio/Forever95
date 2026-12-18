@@ -155,6 +155,7 @@ BOOL WINAPI u32_AdjustWindowRectEx(RECT *lpRect, DWORD dwStyle, BOOL bMenu, DWOR
 #define WM_SETTINGCHANGE 0x001AU
 #define SPI_GETWORKAREA 48U
 #define SPI_SETDESKWALLPAPER 20U
+#define SPI_SETDESKPATTERN 21U
 
 #define LOGFONT_SIZE 60U
 #define NONCLIENTMETRICS_SIZE 340U
@@ -426,6 +427,15 @@ BOOL WINAPI u32_SystemParametersInfoA(DWORD uiAction, DWORD uiParam, void *pvPar
      * (Q100WALL send, Q100WINI upd and paint1). uiParam plays no part:
      * Paint passes whether it tiles there (Q100WINI ui1).
      */
+    if (uiAction == SPI_SETDESKPATTERN) {
+        BOOL set = user32_set_pattern((const char *) pvParam, fWinIni) ? TRUE : FALSE;
+        uint32_t tells = SPIF_SENDCHANGE | SPIF_UPDATEINIFILE;
+
+        if (set && (fWinIni & tells) == tells) {
+            tell_settings(uiAction, USER32_CODE_DESKTOP_TEXT);
+        }
+        return set;
+    }
     if (uiAction == SPI_SETDESKWALLPAPER) {
         BOOL set = user32_set_wallpaper((const char *) pvParam, fWinIni) ? TRUE : FALSE;
         uint32_t tells = SPIF_SENDCHANGE | SPIF_UPDATEINIFILE;

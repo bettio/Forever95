@@ -44,6 +44,8 @@
 #define SIDE_MAX 0x10000U
 
 #define SPIF_UPDATEINIFILE 0x0001U
+/* Eight numbers of three digits, their spaces and a terminator, with room to spare. */
+#define PATTERN_TEXT_BYTES 64U
 
 typedef struct
 {
@@ -398,6 +400,87 @@ bool user32_set_wallpaper(const char *path_pointer, uint32_t flags)
     }
 
     return none || taken;
+}
+
+/* "b1 b2 ... b8", each a row's eight bits from 0 to 255, into @p rows; false for anything else. */
+static bool parse_pattern(const char *text, uint8_t rows[GUI_PATTERN_ROWS])
+{
+    uint32_t count = 0;
+    const char *c = text;
+
+    for (;;) {
+        while (*c == ' ') {
+            c++;
+        }
+        if (*c == '\0') {
+            return count == GUI_PATTERN_ROWS;
+        }
+        if (*c < '0' || *c > '9' || count == GUI_PATTERN_ROWS) {
+            return false;
+        }
+
+        uint32_t value = 0;
+
+        while (*c >= '0' && *c <= '9') {
+            value = value * 10U + (uint32_t) (*c - '0');
+            if (value > 255U) {
+                return false;
+            }
+            c++;
+        }
+        if (*c != ' ' && *c != '\0') {
+            return false;
+        }
+        rows[count++] = (uint8_t) value;
+    }
+}
+
+/*
+ * SPI_SETDESKPATTERN (ADR-406): the desktop's pattern from the eight numbers
+ * of the string given, each a row's bits, or from WIN.INI's [Desktop]
+ * Pattern= for NULL, as Windows 95 documents it; "(None)", or anything that
+ * is not eight numbers, takes the pattern away (PROVISIONAL: Windows 95's
+ * answers to those are unmeasured). SPIF_UPDATEINIFILE keeps the string as
+ * WIN.INI's Pattern=, "(None)" for none, the caller's last error left alone.
+ * Every set draws the desktop again, as the wallpaper's does.
+ */
+bool user32_set_pattern(const char *string_pointer, uint32_t flags)
+{
+    char text[PATTERN_TEXT_BYTES];
+    uint8_t rows[GUI_PATTERN_ROWS];
+    GuiCall call;
+
+    if (string_pointer == NULL) {
+        if (!k32_win_ini_read("Desktop", "Pattern", text, sizeof(text))) {
+            text[0] = '\0';
+        }
+    } else if (process_user_string(text, sizeof(text), string_pointer) != UserAccessOk) {
+        return false;
+    }
+
+    bool patterned = parse_pattern(text, rows);
+
+    gui_gateway_enter(&call, GuiOpSettings);
+
+    RECT screen = gui_screen_rect();
+
+    current.patterned = patterned;
+    if (patterned) {
+        memcpy(current.pattern, rows, sizeof(rows));
+    }
+    user32_paint_desktop(screen);
+    user32_redraw_every_window(screen, true);
+
+    gui_gateway_leave(&call);
+
+    if (string_pointer != NULL && (flags & SPIF_UPDATEINIFILE) != 0) {
+        uint32_t error = thread_last_error();
+
+        (void) k32_win_ini_write("Desktop", "Pattern", patterned ? text : "(None)");
+        thread_set_last_error(error);
+    }
+
+    return true;
 }
 
 /*

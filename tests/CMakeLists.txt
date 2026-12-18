@@ -10612,6 +10612,39 @@ if(FOREVER95_GUI)
                 "APP: fault"
                 "PANIC:")
 
+        # The desktop's pattern WIN.INI keeps is set again before the shell
+        # starts (ADR-406): its first row black at the session's start.
+        forever95_build_disk(
+            NAME keep_pattern
+            IDE
+            MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/disks/keep_pattern.txt"
+            FILES "${CMAKE_CURRENT_SOURCE_DIR}/disks/keep_pattern.ini"
+            OUT_VARIABLE keep_pattern_disk)
+        forever95_build_pe_fixture(
+            NAME app_init_pattern
+            SOURCE app_init_pattern.c
+            DEF kernel32_init_pattern.def
+            LIBRARIES user32_init_pattern.def gdi32_init_pattern.def
+            PROFILE minimal
+            OUT_VARIABLE init_pattern_fixture)
+        forever95_add_runtime_test(
+            NAME runtime.pattern_kept
+            INIT
+            SHELL "${init_pattern_fixture}"
+            SYSTEM c_drive
+            LIBRARIES "${keep_pattern_disk}"
+            INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+            LABELS "runtime;gui;component"
+            TIMEOUT 40
+            EXPECT
+                "ended, exit code 0"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "could not"
+                "APP: fault"
+                "PANIC:")
+
         # The screen's mode the kept registry keeps is made again before the
         # shell starts (ADR-405): 800x600 over the display driver; a mode it
         # cannot show leaves the boot's, said in init's log.
@@ -21922,6 +21955,31 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "USER_EXCEPTION:"
                     "PANIC:")
         endforeach()
+
+        # The desktop's pattern (ADR-406): set, its bits black over the
+        # desktop's colour, kept in WIN.INI and read back, taken away.
+        forever95_build_pe_fixture(
+            NAME app_desk_pattern
+            SOURCE app_desk_pattern.c
+            DEF kernel32_desk_pattern.def
+            LIBRARIES user32_desk_pattern.def gdi32_desk_pattern.def
+            PROFILE minimal
+            OUT_VARIABLE desk_pattern_fixture)
+        forever95_add_qemu_test(
+            NAME gui.desk_pattern
+            APP "${desk_pattern_fixture}"
+            LABELS "gui;win32"
+            EXPECT
+                "CHECK: pattern_set PASS"
+                "CHECK: pattern_kept PASS"
+                "CHECK: pattern_none PASS"
+                "CHECK: pattern_stack_balance PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
 
         # Our shell at a change of the screen's mode (ADR-405): its taskbar
         # along the new bottom edge, the work area, the desktop and its view

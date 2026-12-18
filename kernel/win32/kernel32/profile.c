@@ -653,6 +653,32 @@ bool k32_win_ini_write(const char *section, const char *key, const char *value)
     return kept;
 }
 
+bool k32_win_ini_read(const char *section, const char *key, char *out, uint32_t size)
+{
+    char path[FILE_PATH_MAX];
+    ProfileSpan value;
+    bool found = false;
+
+    if (size == 0 || strlen(section) >= PROFILE_NAME_SIZE || strlen(key) >= PROFILE_NAME_SIZE ||
+        !path_of(NULL, path)) {
+        return false;
+    }
+
+    lock();
+    memcpy(profiles.scratch->section, section, strlen(section) + 1U);
+    memcpy(profiles.scratch->key, key, strlen(key) + 1U);
+    (void) load(path);
+    if (profile_text_value(&profiles.text, profiles.scratch->section, profiles.scratch->key,
+                           &value)) {
+        value = profile_unquote(&profiles.text, value);
+        (void) profile_copy(profiles.text.bytes + value.start, value.length, (uint8_t *) out, size);
+        found = true;
+    }
+    unlock();
+
+    return found;
+}
+
 UINT WINAPI k32_GetProfileIntA(const char *lpAppName, const char *lpKeyName, LONG nDefault)
 {
     lock();

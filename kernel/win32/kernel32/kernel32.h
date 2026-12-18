@@ -1022,6 +1022,17 @@ void k32_profile_abandon(void);
 bool k32_win_ini_write(const char *section, const char *key, const char *value);
 
 /**
+ * @brief WIN.INI's value for a key in a section, into the kernel's own @p out
+ *
+ * GetProfileStringA's work for a USER32 body (SPI_SETDESKPATTERN's NULL),
+ * which may wait for the drive as that call does: it runs outside the
+ * gateway. The caller's last error is left alone.
+ *
+ * @return false when the key has no value there; @p out is cut at @p size - 1
+ */
+bool k32_win_ini_read(const char *section, const char *key, char *out, uint32_t size);
+
+/**
  * @brief Write the INI cache back before a request of its drive, once it has
  *        held a change for half a second; it may wait
  */

@@ -384,6 +384,11 @@ void user32_paint_desktop(RECT area);
 void user32_screen_changed(const GuiCall *call, RECT old_screen);
 
 /**
+ * @brief SPI_SETDESKPATTERN's work, outside the gateway: it may read or write WIN.INI (ADR-406)
+ */
+bool user32_set_pattern(const char *string_pointer, uint32_t flags);
+
+/**
  * @brief Take the wallpaper's picture again for a screen of another size (ADR-405)
  *
  * Outside the gateway: it may read the picture's file.

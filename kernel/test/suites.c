@@ -337,6 +337,7 @@
 #define GUI_PINBALL_CALLS_SUITE "gui.pinball_calls"
 #define GUI_DISPLAY_MODES_SUITE "gui.display_modes"
 #define GUI_DISPLAY_SHELL_SUITE "gui.display_shell"
+#define GUI_DESK_PATTERN_SUITE "gui.desk_pattern"
 #define COMPONENT_VOLUME_DIES_SUITE "component.volume_dies"
 #define COMPONENT_VOLUME_FULL_SUITE "component.volume_full"
 #define FS_MOUNT_SUITE "fs.mount"
@@ -4606,6 +4607,20 @@ static void run_display_shell_suite(const SuiteContext *context)
 
     run_self_checking_application(context, shell_checks,
                                   sizeof(shell_checks) / sizeof(shell_checks[0]));
+}
+
+/* The desktop's pattern (ADR-406): set, kept in WIN.INI and read back, taken away. */
+static void run_desk_pattern_suite(const SuiteContext *context)
+{
+    static const AppCheck pattern_checks[] = {
+        {"pattern_set", APP_PATTERN_SET},
+        {"pattern_kept", APP_PATTERN_KEPT},
+        {"pattern_none", APP_PATTERN_NONE},
+        {"pattern_stack_balance", APP_PATTERN_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, pattern_checks,
+                                  sizeof(pattern_checks) / sizeof(pattern_checks[0]));
 }
 
 /* The calls NT 4.0's 3D Pinball needs: no MIDI device (ADR-395), the screen's modes (ADR-405). */
@@ -13739,6 +13754,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_display_modes_suite(context);
     } else if (strcmp(name, GUI_DISPLAY_SHELL_SUITE) == 0) {
         run_display_shell_suite(context);
+    } else if (strcmp(name, GUI_DESK_PATTERN_SUITE) == 0) {
+        run_desk_pattern_suite(context);
 #endif
     } else if (strcmp(name, FS_MOUNT_SUITE) == 0) {
         run_fs_mount_suite(context, 2);
