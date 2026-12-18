@@ -335,7 +335,7 @@ static void serve_offer_display(Component *component, TrapFrame *frame)
     if (view->magic != DISPLAY_SERVER_MAGIC || view->version != DISPLAY_SERVER_VERSION) {
         refuse(component, "a display region of another protocol at ", frame->ecx);
     }
-    if (!display_served_offer(component, control, surface, channel)) {
+    if (!display_served_offer(component, control, surface, frame->edx, channel)) {
         frame->eax = 0;
         return;
     }

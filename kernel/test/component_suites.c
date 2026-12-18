@@ -25,6 +25,7 @@
 
 #ifdef CONFIG_GUI
 #include "display.h"
+#include "display_server.h"
 #include "draw.h"
 #include "gfx_scene.h"
 #include "gfx_suites.h"
@@ -470,7 +471,11 @@ static bool desktop_shows(const GfxSurface *desktop, uint32_t x, uint32_t y, Gfx
  * whole desktop to be presented; when the server goes, the desktop is back in
  * the kernel's memory with what it showed (ADR-402). The server says what it
  * was posted, and the sum of the pixels there. What USER32 draws inside its
- * drawing's brackets is posted too, from the brackets' bounds.
+ * drawing's brackets is posted too, from the brackets' bounds. Version 2
+ * (ADR-404): the server's sizes, an unusable one left out; a change to one,
+ * the desktop moved into a surface of the kernel's with what it showed; a
+ * size not listed, and one the server refuses, leaving the desktop where it
+ * was; and back to the boot's size, in the server's own region again.
  */
 static void run_display_protocol(const SuiteContext *context)
 {
@@ -514,6 +519,36 @@ static void run_display_protocol(const SuiteContext *context)
     user32_draw_end();
     display_serve_pending();
     scheduler_run();
+
+    DisplaySize sizes[DISPLAY_SERVER_MODES];
+    uint32_t count = display_sizes(sizes, DISPLAY_SERVER_MODES);
+
+    qemu_test_check("display_sizes_listed", count == 3 && sizes[0].width == 640 &&
+                                                sizes[0].height == 480 && sizes[1].width == 800 &&
+                                                sizes[1].height == 600 && sizes[2].width == 1024 &&
+                                                sizes[2].height == 768);
+
+    display_change_t changed = display_change(800, 600);
+    const uint8_t *bigger = desktop->pixels;
+
+    qemu_test_check("display_changed", changed == DisplayChangeDone && desktop->width == 800 &&
+                                           desktop->height == 600 && bigger != surface &&
+                                           desktop_shows(desktop, 10, 20, PROBE_DRAWN) &&
+                                           desktop_shows(desktop, 0, 0, PROBE_BACKGROUND) &&
+                                           desktop_shows(desktop, 700, 500, GFX_RGB(0, 0, 0)));
+    qemu_test_check("display_change_unlisted",
+                    display_change(1280, 1024) == DisplayChangeNotListed && desktop->width == 800);
+    qemu_test_check("display_change_refused", display_change(1024, 768) == DisplayChangeRefused &&
+                                                  desktop->width == 800 && desktop->height == 600 &&
+                                                  desktop->pixels == bigger &&
+                                                  desktop_shows(desktop, 10, 20, PROBE_DRAWN));
+
+    changed = display_change(640, 480);
+    qemu_test_check("display_back_at_its_size",
+                    changed == DisplayChangeDone && desktop->width == 640 &&
+                        desktop->height == 480 && desktop->pixels == surface &&
+                        desktop_shows(desktop, 10, 20, PROBE_DRAWN) &&
+                        desktop_shows(desktop, 0, 0, PROBE_BACKGROUND));
 
     end_components(context, before);
 

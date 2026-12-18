@@ -136,6 +136,11 @@ const BootInfo *display_boot_info(void)
     return boot_info_kept;
 }
 
+PhysAllocator *display_memory(void)
+{
+    return memory;
+}
+
 /* What the desktop shows, into a surface of another layout: as many rows and columns as both have.
  */
 static void copy_desktop(GfxSurface *to, const GfxSurface *from)
@@ -172,9 +177,16 @@ bool display_desktop_to_memory(void)
     if (!has_desktop) {
         return false;
     }
+    uint32_t width = desktop_surface.width;
+    uint32_t height = desktop_surface.height;
+
+    /* The desktop comes back at the size it has now, which a mode change may have made another. */
+    if (headless.surface.pixels != NULL &&
+        (headless.surface.width != width || headless.surface.height != height)) {
+        memfb_destroy(memory, &headless);
+    }
     if (headless.surface.pixels == NULL &&
-        memfb_create(memory, DISPLAY_DESKTOP_WIDTH, DISPLAY_DESKTOP_HEIGHT,
-                     DISPLAY_DESKTOP_WIDTH * GFX_BYTES_PER_PIXEL, &headless) != MemFbOk) {
+        memfb_create(memory, width, height, width * GFX_BYTES_PER_PIXEL, &headless) != MemFbOk) {
         return false;
     }
     copy_desktop(&headless.surface, &desktop_surface);

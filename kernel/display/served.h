@@ -23,7 +23,7 @@ extern "C" {
  * @return false when a display is served already
  */
 bool display_served_offer(Component *server, ComponentRegion *control, ComponentRegion *surface,
-                          uint32_t channel);
+                          uint32_t surface_at, uint32_t channel);
 
 /**
  * @brief The server answered on its channel: post what was drawn meanwhile
@@ -63,6 +63,42 @@ bool display_flush(void);
  * @brief Whether a display server presents the desktop
  */
 bool display_is_served(void);
+
+/* A size the server can show the desktop at (display_server.h's DisplayMode). */
+typedef struct
+{
+    uint32_t width;
+    uint32_t height;
+} DisplaySize;
+
+/**
+ * @brief The sizes the desktop can be shown at, smallest first (ADR-404)
+ *
+ * The server's list, each size whole and sane, at most @p max; with no
+ * server, the desktop's own size alone. Answers how many it wrote.
+ */
+uint32_t display_sizes(DisplaySize *out, uint32_t max);
+
+typedef enum
+{
+    DisplayChangeDone,
+    /* Not a size display_sizes lists, or one too large for any surface. */
+    DisplayChangeNotListed,
+    /* No memory for the new surface, or nowhere in the server's space for it. */
+    DisplayChangeNoMemory,
+    /* The server said no, or did not answer in time: the old size is kept. */
+    DisplayChangeRefused,
+} display_change_t;
+
+/**
+ * @brief Show the desktop at another size (ADR-404)
+ *
+ * The desktop is moved into a surface of the new size (what it showed kept
+ * at its top left, the rest black) and the server asked to show it; on its
+ * answer the old surface is given back. With no server, only the desktop's
+ * own size is done. The caller repaints what the new desktop shows.
+ */
+display_change_t display_change(uint32_t width, uint32_t height);
 
 #ifdef __cplusplus
 }

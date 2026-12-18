@@ -118,3 +118,47 @@ const VbeMode *vbe_choose(const VbeMode *modes, uint32_t count, uint32_t width, 
 
     return best;
 }
+
+static bool listed(const VbeSize *sizes, uint32_t count, uint32_t width, uint32_t height)
+{
+    for (uint32_t i = 0; i < count; i++) {
+        if (sizes[i].width == width && sizes[i].height == height) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+uint32_t vbe_true_color_sizes(const VbeMode *modes, uint32_t count, uint32_t memory, VbeSize *out,
+                              uint32_t max)
+{
+    uint32_t written = 0;
+
+    for (uint32_t i = 0; i < count && written < max; i++) {
+        uint32_t width = modes[i].width;
+        uint32_t height = modes[i].height;
+        const VbeMode *best = vbe_choose(modes, count, width, height);
+
+        if (best == NULL || width < 640U || height < 480U ||
+            (best->bits_per_pixel != 24U && best->bits_per_pixel != 32U) ||
+            best->pitch * height > memory || listed(out, written, width, height)) {
+            continue;
+        }
+        out[written++] = (VbeSize) {width, height};
+    }
+    /* Smallest first: a handful of sizes, so an insertion sort. */
+    for (uint32_t i = 1; i < written; i++) {
+        VbeSize size = out[i];
+        uint32_t at = i;
+
+        while (at > 0 && (out[at - 1U].width > size.width || (out[at - 1U].width == size.width &&
+                                                              out[at - 1U].height > size.height))) {
+            out[at] = out[at - 1U];
+            at--;
+        }
+        out[at] = size;
+    }
+
+    return written;
+}

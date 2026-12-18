@@ -15,9 +15,13 @@
 
 #include "served.h"
 
+#include "address_space.h"
 #include "display.h"
 #include "display_server.h"
+#include "libk.h"
+#include "phys.h"
 #include "physmap.h"
+#include "process.h"
 #include "scheduler.h"
 #include "serial.h"
 #include "thread.h"
@@ -25,6 +29,27 @@
 
 /* How long a frame waits for the server, in ticks: two seconds. */
 #define FLUSH_TICKS 200U
+/* How long a mode request waits for its answer, in ticks: the card's own call has two seconds. */
+#define CHANGE_TICKS 500U
+
+/*
+ * Where a surface the kernel takes for another size is mapped in the server's
+ * space (ADR-404): two places, the new one where the old one is not, so both
+ * are mapped while the server changes over; 16 MiB at most, as a framebuffer.
+ */
+#define SURFACE_SLOT_A 0x30000000U
+#define SURFACE_SLOT_B 0x38000000U
+#define SURFACE_MAX 0x1000000U
+#define SIDE_MIN 64U
+#define SIDE_MAX 8192U
+
+/* Where the desktop's pixels are: the server's own region, or frames the kernel took. */
+typedef struct
+{
+    bool taken;
+    PhysRange range;
+    uint32_t server_at;
+} ServedSurface;
 
 static struct
 {
@@ -36,6 +61,11 @@ static struct
     ComponentRegion *pixels;
     DisplayServerHeader *header;
     GfxSurface surface;
+    /* The surface the desktop is in, and the server's own region's address in its space. */
+    ServedSurface current;
+    uint32_t region_at;
+    /* A mode request is out: nothing is posted until it is answered. */
+    bool changing;
     /* What was drawn and not posted yet. */
     bool pending;
     int32_t left;
@@ -58,7 +88,7 @@ static void post(void)
     DisplayServerHeader *header = served.header;
     uint32_t posted = header->posted;
 
-    if (header->presented != posted) {
+    if (served.changing || header->presented != posted) {
         return;
     }
     header->left = served.left;
@@ -112,7 +142,7 @@ void display_serve_pending(void)
 }
 
 bool display_served_offer(Component *server, ComponentRegion *control, ComponentRegion *surface,
-                          uint32_t channel)
+                          uint32_t surface_at, uint32_t channel)
 {
     GfxSurface view;
 
@@ -131,6 +161,9 @@ bool display_served_offer(Component *server, ComponentRegion *control, Component
     served.pixels = surface;
     served.header = phys_to_virt(control->frames.base);
     served.surface = view;
+    served.region_at = surface_at;
+    served.current = (ServedSurface) {.taken = false, .server_at = surface_at};
+    served.changing = false;
     component_region_hold(control);
     component_region_hold(surface);
 
@@ -142,6 +175,8 @@ bool display_served_offer(Component *server, ComponentRegion *control, Component
     header->format = DISPLAY_FORMAT_XRGB8888;
     header->posted = 0;
     header->presented = 0;
+    header->requested = 0;
+    header->answered = 0;
     display_desktop_move(&view);
 
     serial_write("GUI: desktop served by ");
@@ -174,6 +209,10 @@ void display_served_server_ended(const Component *server)
     if (!display_desktop_to_memory()) {
         serial_write_line("GUI: desktop stays in the display server's surface");
         return;
+    }
+    if (served.current.taken) {
+        (void) phys_release_range(display_memory(), served.current.range);
+        served.current.taken = false;
     }
     component_region_unhold(served.control);
     component_region_unhold(served.pixels);
@@ -210,4 +249,202 @@ bool display_flush(void)
     serial_write_line("GUI: the display server did not present in time");
 
     return false;
+}
+
+uint32_t display_sizes(DisplaySize *out, uint32_t max)
+{
+    const GfxSurface *desktop = display_desktop();
+
+    if (max == 0 || desktop == NULL) {
+        return 0;
+    }
+    if (!served.in_use) {
+        out[0] = (DisplaySize) {desktop->width, desktop->height};
+        return 1;
+    }
+
+    uint32_t count = served.header->mode_count;
+    uint32_t written = 0;
+
+    if (count > DISPLAY_SERVER_MODES) {
+        count = DISPLAY_SERVER_MODES;
+    }
+    for (uint32_t i = 0; i < count && written < max; i++) {
+        uint32_t width = served.header->modes[i].width;
+        uint32_t height = served.header->modes[i].height;
+
+        if (width >= SIDE_MIN && width <= SIDE_MAX && height >= SIDE_MIN && height <= SIDE_MAX) {
+            out[written++] = (DisplaySize) {width, height};
+        }
+    }
+    if (written == 0) {
+        out[0] = (DisplaySize) {desktop->width, desktop->height};
+        written = 1;
+    }
+
+    return written;
+}
+
+static bool listed(uint32_t width, uint32_t height)
+{
+    DisplaySize sizes[DISPLAY_SERVER_MODES];
+    uint32_t count = display_sizes(sizes, DISPLAY_SERVER_MODES);
+
+    for (uint32_t i = 0; i < count; i++) {
+        if (sizes[i].width == width && sizes[i].height == height) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/*
+ * A surface of the new size: the server's own region again when the desktop
+ * has left it and it is big enough, so a boot's size costs nothing more; else
+ * frames of the kernel's, mapped in the server's space where the current
+ * surface is not.
+ */
+static bool take_surface(uint32_t size, ServedSurface *out)
+{
+    if (served.current.taken && size <= served.pixels->frames.size) {
+        *out = (ServedSurface) {
+            .taken = false, .range = served.pixels->frames, .server_at = served.region_at};
+        memset(phys_to_virt(out->range.base), 0, size);
+        return true;
+    }
+
+    uint32_t slot = served.current.server_at == SURFACE_SLOT_A ? SURFACE_SLOT_B : SURFACE_SLOT_A;
+    PhysRange range;
+
+    if (phys_allocate_aligned_range(display_memory(), size, PHYS_FRAME_SIZE, &range) != PhysOk) {
+        return false;
+    }
+    memset(phys_to_virt(range.base), 0, range.size);
+    /* Read only, as the start list maps a server's surface. */
+    if (address_space_share(process_address_space_of(served.server->process), slot, range.size,
+                            range.base, PAGE_READONLY, VmPageUser) != RegionsOk) {
+        (void) phys_release_range(display_memory(), range);
+        return false;
+    }
+    *out = (ServedSurface) {.taken = true, .range = range, .server_at = slot};
+
+    return true;
+}
+
+static void give_surface(const ServedSurface *surface)
+{
+    if (!surface->taken) {
+        return;
+    }
+    (void) address_space_release(process_address_space_of(served.server->process),
+                                 surface->server_at);
+    (void) phys_release_range(display_memory(), surface->range);
+}
+
+/* Whether the server did request @p number, waited for as a frame waits for its post. */
+static bool request_done(uint32_t number)
+{
+    for (uint32_t tick = 0; tick < CHANGE_TICKS; tick++) {
+        if (!served.in_use) {
+            return false;
+        }
+        if (served.header->answered == number) {
+            return served.header->answer == 0;
+        }
+        if (in_thread()) {
+            thread_sleep(1);
+        } else {
+            scheduler_run();
+        }
+    }
+    serial_write_line("GUI: the display server did not answer a mode in time");
+
+    return false;
+}
+
+static void describe(const GfxSurface *view)
+{
+    DisplayServerHeader *header = served.header;
+
+    header->width = view->width;
+    header->height = view->height;
+    header->pitch = view->pitch;
+}
+
+display_change_t display_change(uint32_t width, uint32_t height)
+{
+    const GfxSurface *desktop = display_desktop();
+
+    if (desktop != NULL && width == desktop->width && height == desktop->height) {
+        return DisplayChangeDone;
+    }
+    if (!served.in_use || !listed(width, height) ||
+        (uint64_t) width * height * GFX_BYTES_PER_PIXEL > SURFACE_MAX) {
+        return DisplayChangeNotListed;
+    }
+
+    uint32_t pitch = width * GFX_BYTES_PER_PIXEL;
+    ServedSurface next;
+    GfxSurface view;
+
+    /* What the old size shows is on the screen before it changes. */
+    (void) display_flush();
+    if (!served.in_use) {
+        return DisplayChangeRefused;
+    }
+    if (!take_surface(pitch * height, &next)) {
+        return DisplayChangeNoMemory;
+    }
+    (void) gfx_surface_init(&view, phys_to_virt(next.range.base), width, height, pitch,
+                            gfx_format_xrgb8888());
+
+    GfxSurface old_view = served.surface;
+    ServedSurface old = served.current;
+    DisplayServerHeader *header = served.header;
+
+    served.changing = true;
+    display_desktop_move(&view);
+    describe(&view);
+    header->request_width = width;
+    header->request_height = height;
+    header->request_surface = next.server_at;
+    header->request_pitch = pitch;
+
+    uint32_t number = header->requested + 1U;
+
+    /* The request is whole before its number says there is one. */
+    __asm__ __volatile__("" : : : "memory");
+    header->requested = number;
+    component_notify_from_kernel(served.server, served.server_generation, served.channel);
+
+    bool done = request_done(number);
+
+    if (!served.in_use) {
+        /* The server ended meanwhile: the desktop went back to memory, at its new size. */
+        if (next.taken) {
+            (void) phys_release_range(display_memory(), next.range);
+        }
+        return DisplayChangeRefused;
+    }
+    if (!done) {
+        display_desktop_move(&old_view);
+        describe(&old_view);
+        give_surface(&next);
+        served.changing = false;
+        return DisplayChangeRefused;
+    }
+    give_surface(&old);
+    served.current = next;
+    served.surface = view;
+    served.changing = false;
+    serial_write("GUI: desktop served at ");
+    serial_write_dec(width);
+    serial_putc('x');
+    serial_write_dec(height);
+    serial_putc('\n');
+    display_damage(0, 0, (int32_t) width, (int32_t) height);
+    post();
+
+    return DisplayChangeDone;
 }

@@ -71,4 +71,20 @@ void vbe_mode_parse(const uint8_t block[VBE_MODE_BLOCK_SIZE], uint16_t version, 
  */
 const VbeMode *vbe_choose(const VbeMode *modes, uint32_t count, uint32_t width, uint32_t height);
 
+typedef struct
+{
+    uint32_t width;
+    uint32_t height;
+} VbeSize;
+
+/**
+ * @brief The sizes a desktop can be shown at in True Color (ADR-404)
+ *
+ * Each size once whose deepest usable mode (vbe_choose's) is 24 or 32 bits,
+ * at least 640x480, its framebuffer within @p memory bytes; smallest first,
+ * by width and then height. Answers how many it wrote, at most @p max.
+ */
+uint32_t vbe_true_color_sizes(const VbeMode *modes, uint32_t count, uint32_t memory, VbeSize *out,
+                              uint32_t max);
+
 #endif /* _VBE_H_ */

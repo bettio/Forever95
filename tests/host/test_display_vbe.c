@@ -140,9 +140,49 @@ static void test_display_vbe_choose(void)
     host_expect("nor another size", vbe_choose(modes, count, 1024, 768) == NULL);
 }
 
+/*
+ * The True Color sizes a card offers (ADR-404): each size once whose deepest
+ * mode is 24 or 32 bits, at least 640x480, its framebuffer within the card's
+ * memory, smallest first, whatever order the card lists them in.
+ */
+static void test_display_vbe_sizes(void)
+{
+    static const TestMode card[] = {
+        {0x144, 0xBB, 1024, 768, 32, 6, 4096, 0xFD000000, {8, 16, 8, 8, 8, 0}},
+        {0x143, 0xBB, 800, 600, 32, 6, 3200, 0xFD000000, {8, 16, 8, 8, 8, 0}},
+        {0x113, 0xBB, 800, 600, 16, 6, 1600, 0xFD000000, {5, 11, 6, 5, 5, 0}},
+        {0x142, 0xBB, 640, 480, 32, 6, 2560, 0xFD000000, {8, 16, 8, 8, 8, 0}},
+        {0x116, 0xBB, 1152, 864, 16, 6, 2304, 0xFD000000, {5, 11, 6, 5, 5, 0}},
+        {0x118, 0xBB, 1280, 1024, 24, 6, 3840, 0xFD000000, {8, 16, 8, 8, 8, 0}},
+        {0x14C, 0xBB, 320, 200, 32, 6, 1280, 0xFD000000, {8, 16, 8, 8, 8, 0}},
+        {0x200, 0xBB, 1600, 1200, 32, 6, 6400, 0xFD000000, {8, 16, 8, 8, 8, 0}},
+    };
+    VbeMode modes[sizeof(card) / sizeof(card[0])];
+    uint32_t count = sizeof(card) / sizeof(card[0]);
+    VbeSize sizes[8];
+
+    for (uint32_t i = 0; i < count; i++) {
+        modes[i] = parse(&card[i], 0x0300);
+    }
+
+    /* 4 MiB: 1600x1200x32's 7.5 MiB does not fit. */
+    uint32_t found = vbe_true_color_sizes(modes, count, 4U * 1024U * 1024U, sizes, 8);
+
+    host_expect("four sizes", found == 4);
+    host_expect("smallest first", found == 4 && sizes[0].width == 640 && sizes[1].width == 800 &&
+                                      sizes[2].width == 1024 && sizes[3].width == 1280 &&
+                                      sizes[3].height == 1024);
+    host_expect("no more than asked for",
+                vbe_true_color_sizes(modes, count, 4U * 1024U * 1024U, sizes, 2) == 2);
+    host_expect("16 MiB takes 1600x1200 too",
+                vbe_true_color_sizes(modes, count, 16U * 1024U * 1024U, sizes, 8) == 5 &&
+                    sizes[4].width == 1600);
+}
+
 void test_display_vbe(void)
 {
     test_display_vbe_info();
     test_display_vbe_mode();
     test_display_vbe_choose();
+    test_display_vbe_sizes();
 }

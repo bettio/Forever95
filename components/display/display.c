@@ -36,6 +36,7 @@
 #define VBE_LINEAR 0x4000U
 #define VBE_INFO_AT REAL_MODE_SCRATCH
 #define VBE_MODE_AT (REAL_MODE_SCRATCH + VBE_INFO_BLOCK_SIZE)
+#define SIZES_A_LINE 6U
 /* "adopt" and its line's end, as the list's file holds it. */
 #define CONFIG_SIZE 6U
 
@@ -48,6 +49,13 @@ char display_config[CONFIG_SIZE] __attribute__((section(".display_config")));
 static PresentScreen screen;
 static bool has_screen;
 static VbeMode modes[VBE_MODES_MAX];
+/* The card as 4F00h described it, its modes, and the framebuffer mapped once for them all. */
+static VbeInfo card;
+static uint32_t card_modes;
+static uint32_t card_base;
+static uint32_t card_mapped;
+/* The desktop's pixels: the offered surface until the kernel asks for another size. */
+static const uint8_t *desktop_pixels;
 
 static void say_hex(uint32_t value, uint32_t digits)
 {
@@ -158,11 +166,11 @@ static void take_mode(const VbeMode *mode)
     screen.blue = (PresentField) {mode->blue.size, mode->blue.position};
 }
 
-static bool set_mode(const DisplayServerHeader *header)
+/* The card's information block and every mode it lists, read once. */
+static bool read_card(void)
 {
     static const char signature[4] = {'V', 'B', 'E', '2'};
     uint8_t block[VBE_INFO_BLOCK_SIZE];
-    VbeInfo info;
 
     if (forever95_bios_megabyte() != COMPONENT_BIOS_GIVEN) {
         microkit_dbg_puts("no BIOS megabyte\n");
@@ -176,15 +184,50 @@ static bool set_mode(const DisplayServerHeader *header)
         return false;
     }
     real_mode_read(VBE_INFO_AT, block, sizeof(block));
-    if (!vbe_info_parse(block, &info)) {
+    if (!vbe_info_parse(block, &card)) {
         microkit_dbg_puts("no VESA block\n");
         return false;
     }
+    card_modes = read_modes(&card);
 
-    const VbeMode *mode = vbe_choose(modes, read_modes(&info), header->width, header->height);
+    return true;
+}
+
+/*
+ * The card's memory mapped once, from the first mode's framebuffer, as much
+ * of it as the kernel maps (16 MiB): every later mode is set inside it, so
+ * nothing has to be mapped again (ADR-404).
+ */
+static bool map_card(const VbeMode *mode)
+{
+    uint32_t size = card.memory_kib * 1024U;
+
+    if (size > COMPONENT_FRAMEBUFFER_MAX) {
+        size = COMPONENT_FRAMEBUFFER_MAX;
+    }
+    if (size < mode->pitch * mode->height) {
+        size = mode->pitch * mode->height;
+    }
+    if (forever95_map_framebuffer(mode->base, size, (void *) FRAMEBUFFER_AT, NULL) != 1) {
+        microkit_dbg_puts("the framebuffer refused\n");
+        return false;
+    }
+    card_base = mode->base;
+    card_mapped = size;
+
+    return true;
+}
+
+static bool set_size(uint32_t width, uint32_t height)
+{
+    const VbeMode *mode = vbe_choose(modes, card_modes, width, height);
 
     if (mode == NULL) {
         microkit_dbg_puts("no mode of the desktop's size with a linear framebuffer\n");
+        return false;
+    }
+    if (card_mapped != 0 && (mode->base != card_base || mode->pitch * mode->height > card_mapped)) {
+        microkit_dbg_puts("a mode whose framebuffer is outside the mapped one\n");
         return false;
     }
 
@@ -193,14 +236,13 @@ static bool set_mode(const DisplayServerHeader *header)
     if (!vbe_call(&set, "4F02h")) {
         return false;
     }
-    if (forever95_map_framebuffer(mode->base, mode->pitch * mode->height, (void *) FRAMEBUFFER_AT,
-                                  NULL) != 1) {
-        microkit_dbg_puts("the framebuffer refused\n");
+    /* Mapped after the first mode is set, so a card that refuses it leaves the boot loader's. */
+    if (card_mapped == 0 && !map_card(mode)) {
         return false;
     }
     take_mode(mode);
     microkit_dbg_puts("VBE ");
-    say_hex(info.version, 4U);
+    say_hex(card.version, 4U);
     microkit_dbg_puts(": mode ");
     say_hex(mode->number, 4U);
     microkit_dbg_puts("h, ");
@@ -252,8 +294,66 @@ static bool adopt_boot_framebuffer(void)
 
 static PresentDesktop desktop_of(const DisplayServerHeader *header)
 {
-    return (PresentDesktop) {(const uint8_t *) surface_at, header->width, header->height,
-                             header->pitch};
+    return (PresentDesktop) {desktop_pixels, header->width, header->height, header->pitch};
+}
+
+/* The sizes the kernel may ask for: the card's True Color ones, or the desktop's alone. */
+static void publish_sizes(DisplayServerHeader *header)
+{
+    VbeSize sizes[DISPLAY_SERVER_MODES];
+    uint32_t count = 0;
+
+    if (card_mapped != 0) {
+        count = vbe_true_color_sizes(modes, card_modes, card_mapped, sizes, DISPLAY_SERVER_MODES);
+    }
+    if (count == 0) {
+        sizes[0] = (VbeSize) {header->width, header->height};
+        count = 1;
+    }
+    for (uint32_t i = 0; i < count; i++) {
+        header->modes[i].width = sizes[i].width;
+        header->modes[i].height = sizes[i].height;
+        /* Six to a line: the kernel's relay keeps lines short. */
+        microkit_dbg_puts(i % SIZES_A_LINE == 0 ? "sizes: " : " ");
+        say_number(sizes[i].width);
+        microkit_dbg_puts("x");
+        say_number(sizes[i].height);
+        if (i % SIZES_A_LINE == SIZES_A_LINE - 1U || i + 1U == count) {
+            microkit_dbg_puts("\n");
+        }
+    }
+    header->mode_count = count;
+}
+
+/*
+ * A mode request (ADR-404): the card set to the size asked for, the screen
+ * cleared past the new desktop and its pixels taken from the surface the
+ * kernel mapped; or refused, the old mode and surface kept. With no card of
+ * ours, only the size it shows already.
+ */
+static void answer_request(DisplayServerHeader *header)
+{
+    uint32_t number = header->requested;
+    uint32_t width = header->request_width;
+    uint32_t height = header->request_height;
+    bool done;
+
+    if (card_mapped != 0) {
+        done = set_size(width, height);
+    } else {
+        done = !has_screen || (width == screen.width && height == screen.height);
+    }
+    if (done) {
+        desktop_pixels = (const uint8_t *) header->request_surface;
+        if (has_screen) {
+            PresentDesktop desktop = {desktop_pixels, width, height, header->request_pitch};
+
+            present_clear_outside(&screen, &desktop);
+        }
+    }
+    header->answer = done ? 0 : -1;
+    header->answered = number;
+    microkit_notify(KERNEL);
 }
 
 void init(void)
@@ -262,13 +362,15 @@ void init(void)
 
     header->magic = DISPLAY_SERVER_MAGIC;
     header->version = DISPLAY_SERVER_VERSION;
+    desktop_pixels = (const uint8_t *) surface_at;
     if (forever95_offer_display(header, (void *) surface_at, KERNEL) != 1) {
         microkit_dbg_puts("the kernel has a display already\n");
         return;
     }
-    if (!configured("adopt")) {
-        has_screen = set_mode(header);
+    if (!configured("adopt") && read_card()) {
+        has_screen = set_size(header->width, header->height);
     }
+    publish_sizes(header);
     if (!has_screen) {
         has_screen = adopt_boot_framebuffer();
     }
@@ -285,9 +387,18 @@ void init(void)
 void notified(microkit_channel ch)
 {
     DisplayServerHeader *header = (DisplayServerHeader *) control_at;
+
+    if (ch != KERNEL) {
+        return;
+    }
+    if (header->requested != header->answered) {
+        answer_request(header);
+        return;
+    }
+
     uint32_t posted = header->posted;
 
-    if (ch != KERNEL || posted == header->presented) {
+    if (posted == header->presented) {
         return;
     }
     if (has_screen) {

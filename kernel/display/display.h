@@ -69,6 +69,9 @@ void display_desktop_move(const GfxSurface *to);
  */
 bool display_desktop_to_memory(void);
 
+/* The allocator the desktop's memory comes from: a display server's surfaces too (ADR-404). */
+PhysAllocator *display_memory(void);
+
 #ifdef __cplusplus
 }
 #endif
