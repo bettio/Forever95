@@ -9198,22 +9198,28 @@ if(FOREVER95_GUI)
         BOOT_EXPECT "1:F95: starting Forever95" "1:F95: starting the kernel"
                     "1:INIT: the session ended to restart in MS-DOS mode" "1:RUN: restart"
                     "2:F95: MS-DOS mode" "2:F95: starting the kernel" "2:INIT: starting SHELL.EXE")
-    forever95_build_f95_disk(NAME f95_freedos KIND freedos BASE hand_shell WORDS exit=qemu
+    # The tests boot their DOS on hand.shell's C: and put F95's files on their
+    # own copy, so a new kernel remakes no disk; the hand disks, F95's files
+    # on them, are pc-installer's, made where a person boots them.
+    forever95_build_f95_disk(NAME f95_freedos KIND freedos BASE hand_shell BASE_ONLY
                              OUT_VARIABLE f95_freedos_disk)
-    forever95_build_f95_disk(NAME f95_freedos_hand KIND freedos BASE hand_shell
+    forever95_build_f95_disk(NAME f95_freedos_hand KIND freedos BASE hand_shell PC_INSTALLER
+                             IMAGE "${CMAKE_CURRENT_BINARY_DIR}/hand.f95.img"
                              OUT_VARIABLE f95_freedos_hand_disk)
     if(f95_freedos_disk)
-        forever95_add_f95_test(NAME runtime.f95_freedos DISK f95_freedos ${f95_mode_steps})
-        forever95_add_f95_hand_image(NAME hand.f95 DISK f95_freedos_hand)
+        forever95_f95_test_files(KIND freedos OUT_VARIABLE f95_freedos_files)
+        forever95_add_f95_test(NAME runtime.f95_freedos DISK f95_freedos
+                               FILE ${f95_freedos_files} ${f95_mode_steps})
     endif()
-    forever95_build_f95_disk(NAME f95_msdos KIND msdos BASE hand_shell WORDS exit=qemu
+    forever95_build_f95_disk(NAME f95_msdos KIND msdos BASE hand_shell BASE_ONLY
                              OUT_VARIABLE f95_msdos_disk)
-    forever95_build_f95_disk(NAME f95_msdos_hand KIND msdos BASE hand_shell
+    forever95_build_f95_disk(NAME f95_msdos_hand KIND msdos BASE hand_shell PC_INSTALLER
+                             IMAGE "${CMAKE_CURRENT_BINARY_DIR}/hand.f95dos.img"
                              OUT_VARIABLE f95_msdos_hand_disk)
     if(f95_msdos_disk)
-        forever95_add_f95_test(NAME runtime.f95_msdos DISK f95_msdos ${f95_mode_steps}
-                               LABELS local)
-        forever95_add_f95_hand_image(NAME hand.f95dos DISK f95_msdos_hand)
+        forever95_f95_test_files(KIND msdos OUT_VARIABLE f95_msdos_files)
+        forever95_add_f95_test(NAME runtime.f95_msdos DISK f95_msdos
+                               FILE ${f95_msdos_files} ${f95_mode_steps} LABELS local)
     endif()
     # Forever95's Setup (ADR-454, ADR-455) on a FreeDOS machine with a CD
     # driver and nothing of Forever95's (ADR-459). Boot 1: at FreeDOS's prompt
@@ -9371,11 +9377,11 @@ if(FOREVER95_GUI)
     forever95_build_setup_cd(NAME setup_published FIRST_START F95SETUP.EXE TREE
                              RELEASE forever95-setup.iso OUT_VARIABLE setup_published_cd)
     forever95_build_setup_machine(NAME setup_freedos_hand SIZE 256 PC_INSTALLER
+                                  IMAGE "${CMAKE_CURRENT_BINARY_DIR}/hand.f95setup.img"
                                   OUT_VARIABLE setup_freedos_hand_disk)
-    forever95_add_f95_hand_image(NAME hand.f95setup DISK setup_freedos_hand PC_INSTALLER)
     forever95_build_win95_machine(NAME setup_win95_hand CD setup_published PC_INSTALLER
+                                  IMAGE "${CMAKE_CURRENT_BINARY_DIR}/hand.f95win95.img"
                                   OUT_VARIABLE setup_win95_hand_disk)
-    forever95_add_f95_hand_image(NAME hand.f95win95 DISK setup_win95_hand PC_INSTALLER)
     # The build's own graph holds that: nothing pc-installer makes is among
     # what the default build reaches.
     if(CMAKE_GENERATOR MATCHES "Ninja")
@@ -9397,8 +9403,9 @@ if(FOREVER95_GUI)
             PASS_REGULAR_EXPRESSION "release: PASS")
     endif()
     # A medium is written only where its bytes change: a Setup CD made again
-    # from the same files, its folder's files and a hand image's copy are left
-    # as they were, so nothing made from them is made again.
+    # from the same files and its folder's files are left as they were, so
+    # nothing made from them is made again. A test's own folders and files go
+    # on its own copy of a disk (dos_disk.put_into, put_files_into).
     add_test(NAME tools.setup_media
         COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV} ${Python3_EXECUTABLE} -I
                 "${CMAKE_SOURCE_DIR}/tests/tools/test_setup_media.py" "${FOREVER95_XORRISO}"

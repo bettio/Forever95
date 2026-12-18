@@ -41,8 +41,8 @@ stays holes, so the work directory has to be on a file system that keeps them.
 An input script's until waits for its text past what the step before matched,
 so the byte that ends the script comes only once the guest has printed it,
 twice for two; a guest that ends first is a failure. A disk boot's CDs are
-read-only drives on the secondary channel. Folders put on a disk's copy
-(--disk-put) need a disk.
+read-only drives on the secondary channel. Folders and files put on a disk's
+copy (--disk-put, --disk-file) need a disk.
 
   test_run_qemu_test.py TOOLS_DIR WORK_DIR
 """
@@ -435,7 +435,13 @@ def main():
          os.path.join(work, "refused.log"), "--disk-put", "SETUP=F95SETUP"],
         capture_output=True, text=True)
     expect("--disk-put refuses a run with no disk",
-           refusal.returncode == 2 and "--disk-put needs --drive" in refusal.stderr)
+           refusal.returncode == 2 and "--disk-put and --disk-file need --drive" in refusal.stderr)
+    refusal = subprocess.run(
+        [sys.executable, os.path.join(tools, "run_qemu_test.py"), "--kernel", "k", "--log",
+         os.path.join(work, "refused.log"), "--disk-file", "WINDOWS\\F95.COM=F95.COM"],
+        capture_output=True, text=True)
+    expect("and so does --disk-file",
+           refusal.returncode == 2 and "--disk-put and --disk-file need --drive" in refusal.stderr)
 
     for failure in failures:
         print(f"FAIL {failure}")

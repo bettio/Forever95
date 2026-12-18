@@ -45,11 +45,14 @@ msdos it is a Windows 95 machine: MS-DOS 7.1 as above, --windows'
 C:\\WINDOWS and C:\\Program Files whole (tools/win95-machine.sh), and an
 MSDOS.SYS with BootGUI=0, the start MS-DOS mode gives. --put DIR=FOLDER
 copies a folder's files into C:\\FOLDER, as a person copies a CD;
-put_into() does the same to a disk already made, a test's own copy of one.
+put_into() does the same to a disk already made, a test's own copy of one,
+and put_files_into() puts single files there. Without --f95 and --boot-list
+an F95 disk is its DOS's start on the base disk alone: a test puts F95's
+files on its own copy, so the disk is not made again with every kernel.
 
   dos_disk.py --kind msdos --msdos DIR | --kind freedos --freedos DIR
               --grub-boot BOOT.IMG --grub-core CORE.IMG --out OUT.IMG
-              (--base IDE.IMG --f95 F95.COM --boot-list BOOT.TXT --file NAME=PATH...
+              (--base IDE.IMG [--f95 F95.COM --boot-list BOOT.TXT --file NAME=PATH...]
                | --machine --size MIB [--windows DIR] [--put DIR=FOLDER...])
 """
 
@@ -308,22 +311,52 @@ def put_folders(volume, entries):
         volume.tree_into(folder, name)
 
 
+def first_partition(image):
+    """The first sector of a disk's first partition, which its volume begins at."""
+    with open(image, "rb") as disk:
+        mbr = disk.read(SECTOR)
+    start = int.from_bytes(mbr[PARTITION_ENTRY + 8:PARTITION_ENTRY + 12], "little")
+    if len(mbr) != SECTOR or mbr[510:512] != b"\x55\xaa" or start == 0:
+        raise DiskError(f"{image} has no partition to put files on")
+    return start
+
+
 def put_into(image, entries):
     """Put folders, as --put does, on the first partition of a disk already made.
 
     A test puts what it runs into its own copy of a machine, so the machine is
     made once, not again whenever what the test runs changes.
     """
-    with open(image, "rb") as disk:
-        mbr = disk.read(SECTOR)
-    start = int.from_bytes(mbr[PARTITION_ENTRY + 8:PARTITION_ENTRY + 12], "little")
-    if len(mbr) != SECTOR or mbr[510:512] != b"\x55\xaa" or start == 0:
-        raise DiskError(f"{image} has no partition to put files on")
+    start = first_partition(image)
     work = tempfile.mkdtemp(prefix="dos_disk-")
     try:
         put_folders(Volume(image, start, work), entries)
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+def put_files_into(image, entries):
+    """Each PATH=FILE, a file of the host's, at C:\\PATH on a disk already made.
+
+    PATH may begin with C:\\; its folders are made where they are missing. The
+    file goes straight from where the build left it, with no copy in between.
+    """
+    start = first_partition(image)
+    volume = Volume(image, start, None)
+    made = set()
+    for entry in entries:
+        path, equals, file = entry.partition("=")
+        if path[:3].upper() == "C:\\":
+            path = path[3:]
+        parts = [part for part in path.split("\\") if part]
+        if not equals or not parts or not file:
+            raise DiskError(f"a file to put takes PATH=FILE, not {entry}")
+        for depth in range(1, len(parts)):
+            folder = "/".join(parts[:depth])
+            if folder.upper() not in made:
+                volume.folder(folder)
+                made.add(folder.upper())
+        volume.put(file, "/".join(parts))
 
 
 def main():
@@ -351,8 +384,11 @@ def main():
         parser.error("--machine is a machine on a fresh disk, and takes no F95 files")
     if args.machine and (args.kind == "msdos") != bool(args.windows):
         parser.error("a machine takes --windows exactly when it is an MS-DOS one")
-    if not args.machine and not (args.base and args.f95 and args.boot_list):
-        parser.error("a disk that starts F95 needs --base, --f95 and --boot-list")
+    if not args.machine and not args.base:
+        parser.error("a disk that starts F95 needs --base")
+    if not args.machine and (bool(args.f95) != bool(args.boot_list) or
+                             (args.file and not args.f95)):
+        parser.error("F95's files go together: --f95 and --boot-list, then any --file")
 
     if args.kind == "msdos" and not args.msdos:
         parser.error("--kind msdos needs --msdos")
@@ -383,7 +419,8 @@ def main():
             volume.put(os.path.join(args.msdos, "COMMAND.COM"), "WINDOWS/COMMAND.COM")
             volume.put(os.path.join(args.msdos, "HIMEM.SYS"), "WINDOWS/HIMEM.SYS")
             volume.put(os.path.join(args.msdos, "IFSHLP.SYS"), "WINDOWS/IFSHLP.SYS")
-            volume.put(args.f95, "WINDOWS/WIN.COM")
+            if args.f95:
+                volume.put(args.f95, "WINDOWS/WIN.COM")
         if args.kind == "freedos":
             volume.put(os.path.join(args.freedos, "KERNEL.SYS"), "KERNEL.SYS", ["+s", "+r"])
             volume.put(os.path.join(args.freedos, "COMMAND.COM"), "COMMAND.COM")
@@ -411,15 +448,16 @@ def main():
             volume.put_text("FDCONFIG.SYS", FDCONFIG_SYS, "FDCONFIG.SYS")
             volume.put_text("AUTOEXEC.BAT", AUTOEXEC_BAT, "AUTOEXEC.BAT")
 
-        volume.put(args.f95, "WINDOWS/F95.COM")
-        volume.folder("WINDOWS/SYSTEM")
-        volume.folder("WINDOWS/SYSTEM/F95")
-        volume.put(args.boot_list, "WINDOWS/SYSTEM/F95/BOOT.TXT")
-        for entry in args.file:
-            name, equals, path = entry.partition("=")
-            if not equals or not name or not path:
-                raise DiskError(f"--file takes NAME=PATH, not {entry}")
-            volume.put(path, f"WINDOWS/SYSTEM/F95/{name}")
+        if args.f95:
+            volume.put(args.f95, "WINDOWS/F95.COM")
+            volume.folder("WINDOWS/SYSTEM")
+            volume.folder("WINDOWS/SYSTEM/F95")
+            volume.put(args.boot_list, "WINDOWS/SYSTEM/F95/BOOT.TXT")
+            for entry in args.file:
+                name, equals, path = entry.partition("=")
+                if not equals or not name or not path:
+                    raise DiskError(f"--file takes NAME=PATH, not {entry}")
+                volume.put(path, f"WINDOWS/SYSTEM/F95/{name}")
     except (DiskError, OSError) as error:
         print(f"dos_disk: {error}", file=sys.stderr)
         if os.path.exists(args.out):

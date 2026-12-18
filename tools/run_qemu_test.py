@@ -713,6 +713,10 @@ def main():
                         help="put a folder's files into C:\\FOLDER of the copy of --drive, "
                              "before the guest starts (repeatable), as tools/dos_disk.py's "
                              "--put does when it makes a machine")
+    parser.add_argument("--disk-file", action="append", default=[], metavar="PATH=FILE",
+                        help="put a file of the host's at C:\\PATH of the copy of --drive, "
+                             "its folders made where missing, before the guest starts "
+                             "(repeatable): straight from where the build left it")
     parser.add_argument("--slave-drive", metavar="RAW",
                         help="an IDE disk the guest's primary slave serves (ADR-195): a raw "
                              "image, copied beside the log first, as <log>.slave.img")
@@ -802,8 +806,8 @@ def main():
 
     if args.disk_boot and (args.iso or args.kernel or not args.drive):
         parser.error("--disk-boot needs --drive, and takes no --iso or --kernel")
-    if args.disk_put and not args.drive:
-        parser.error("--disk-put needs --drive")
+    if (args.disk_put or args.disk_file) and not args.drive:
+        parser.error("--disk-put and --disk-file need --drive")
     if args.cd and (not args.disk_boot or len(args.cd) > 2):
         parser.error("--cd needs --disk-boot, and takes at most two CDs")
     if not args.iso and not args.kernel and not args.disk_boot:
@@ -849,11 +853,13 @@ def main():
         args.drive_copy = str(Path(args.log).with_suffix(".img"))
         Path(args.drive_copy).parent.mkdir(parents=True, exist_ok=True)
         copy_disk(args.drive, args.drive_copy)
-        if args.disk_put:
-            try:
+        try:
+            if args.disk_put:
                 dos_disk.put_into(args.drive_copy, args.disk_put)
-            except (dos_disk.DiskError, OSError) as error:
-                parser.error(f"--disk-put: {error}")
+            if args.disk_file:
+                dos_disk.put_files_into(args.drive_copy, args.disk_file)
+        except (dos_disk.DiskError, OSError) as error:
+            parser.error(f"putting files on the disk: {error}")
     args.slave_copy = None
     if args.slave_drive:
         args.slave_copy = str(Path(args.log).with_suffix(".slave.img"))

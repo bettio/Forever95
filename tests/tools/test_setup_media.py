@@ -2,19 +2,18 @@
 # Copyright 2026 Davide Bettio <davide@uninstall.it>
 #
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
-"""tools/setup_cd.py and tools/copy_disk.py write a medium only where its
-bytes change, and tools/dos_disk.py puts a test's folders on its own copy of
-a machine, held without QEMU.
+"""tools/setup_cd.py writes a CD only where its bytes change, and
+tools/dos_disk.py puts a test's folders and files on its own copy of a disk,
+held without QEMU.
 
 A Setup CD made again from the same files is left as it was, and so is each
 file of its folder; a changed file makes a new CD and is written again in the
 folder, beside files left as they were, and a file no longer on the CD leaves
-the folder. A hand image's copy holds its disk's bytes, its zeroed stretches
-holes, is left as it was when the disk has not changed, and is written again
-when it has. "Left as it was" is the file's change time: a file written again
+the folder. "Left as it was" is the file's change time: a file written again
 gets a new one, even when its bytes and its date are the same. put_into()
 puts a folder's files and folders into C:\\FOLDER of a disk already made,
-beside what the disk holds, and refuses a disk with no partition.
+beside what the disk holds; put_files_into() puts single files at their
+paths, making the folders missing; both refuse a disk with no partition.
 
   test_setup_media.py XORRISO TOOLS_DIR WORK_DIR
 """
@@ -63,12 +62,6 @@ def make_cd(tools, xorriso, work, files, out, tree):
     expect(f"setup_cd.py made the CD: {result.stderr.strip()}", result.returncode == 0)
 
 
-def copy_disk(tools, disk, copy):
-    result = subprocess.run([sys.executable, "-I", os.path.join(tools, "copy_disk.py"),
-                             str(disk), str(copy)], capture_output=True, text=True)
-    expect(f"copy_disk.py copied: {result.stderr.strip()}", result.returncode == 0)
-
-
 def check_cd(tools, xorriso, work):
     (work / "SETUP.EXE").write_bytes(b"MZ setup")
     one = work / "ONE.TXT"
@@ -109,30 +102,6 @@ def check_cd(tools, xorriso, work):
            tree_one.is_file())
 
 
-def check_copy(tools, work):
-    disk = work / "C.IMG"
-    with open(disk, "wb") as file:
-        file.write(b"MBR" + bytes(1 << 20) + b"FAT" + bytes(1 << 20))
-    copy = work / "hand.img"
-    copy_disk(tools, disk, copy)
-    expect("a disk's copy holds its bytes", copy.read_bytes() == disk.read_bytes())
-    expect("and its zeroed stretches are holes", os.stat(copy).st_blocks * 512 < (1 << 20))
-    written = changed(copy)
-
-    settle()
-    copy_disk(tools, disk, copy)
-    expect("an unchanged disk leaves its copy as it was", changed(copy) == written)
-
-    settle()
-    with open(disk, "r+b") as file:
-        file.seek(1 << 19)
-        file.write(b"changed")
-    copy_disk(tools, disk, copy)
-    expect("a changed disk is copied again", changed(copy) != written and
-           copy.read_bytes() == disk.read_bytes())
-    expect("no new copy is left beside it", not Path(str(copy) + ".new").exists())
-
-
 def mtools_read(image, start, path):
     """A file of @p image's volume, or None."""
     result = subprocess.run(["mtype", "-i", f"{image}@@{start * 512}", f"::/{path}"],
@@ -162,14 +131,26 @@ def check_put(tools, work):
     expect("beside what the disk held", mtools_read(machine, start, "AUTOEXEC.BAT") ==
            b"@ECHO OFF\r\n")
 
+    boot_list = work / "BOOT.TXT"
+    boot_list.write_bytes(b"kernel KERNEL.ELF exit=qemu\r\n")
+    dos_disk.put_files_into(str(machine), [f"C:\\WINDOWS\\SYSTEM\\F95\\BOOT.TXT={boot_list}",
+                                           f"WINDOWS\\F95.COM={folder / 'SETUP.EXE'}"])
+    expect("a file goes to its path, its folders made",
+           mtools_read(machine, start, "WINDOWS/SYSTEM/F95/BOOT.TXT") ==
+           b"kernel KERNEL.ELF exit=qemu\r\n")
+    expect("with or without its drive's name",
+           mtools_read(machine, start, "WINDOWS/F95.COM") == b"MZ setup")
+
     blank = work / "BLANK.IMG"
     blank.write_bytes(bytes(1 << 20))
-    try:
-        dos_disk.put_into(str(blank), [f"{folder}=F95SETUP"])
-        refused = False
-    except dos_disk.DiskError:
-        refused = True
-    expect("a disk with no partition is refused", refused)
+    for put, entry in ((dos_disk.put_into, f"{folder}=F95SETUP"),
+                       (dos_disk.put_files_into, f"WINDOWS\\F95.COM={boot_list}")):
+        try:
+            put(str(blank), [entry])
+            refused = False
+        except dos_disk.DiskError:
+            refused = True
+        expect(f"{put.__name__} refuses a disk with no partition", refused)
 
 
 def main():
@@ -177,7 +158,6 @@ def main():
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     check_cd(tools, xorriso, work)
-    check_copy(tools, work)
     check_put(tools, work)
     for failure in failures:
         print(f"FAIL {failure}")

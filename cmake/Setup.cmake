@@ -151,14 +151,15 @@ function(forever95_build_setup_cd)
 endfunction()
 
 # forever95_build_setup_machine(NAME <name> [SIZE <MiB>] [PC_INSTALLER]
-#                               OUT_VARIABLE <var>)
-# makes disks/setup/<name>/C.IMG, the FreeDOS machine, on a fresh disk of
+#                               [IMAGE <path>] OUT_VARIABLE <var>)
+# makes disks/setup/<name>/C.IMG, or IMAGE, the FreeDOS machine, on a fresh disk of
 # SIZE MiB (64 when not given), which FOREVER95_IDE_DISK_<name> names for
 # forever95_add_f95_test. The variable is empty when FreeDOS's files are
 # missing. PC_INSTALLER makes the machine part of pc-installer instead of
-# the default build.
+# the default build; hand-images makes a machine at IMAGE too, as it makes
+# the hand images.
 function(forever95_build_setup_machine)
-    cmake_parse_arguments(MACHINE "PC_INSTALLER" "NAME;SIZE;OUT_VARIABLE" "" ${ARGN})
+    cmake_parse_arguments(MACHINE "PC_INSTALLER" "NAME;SIZE;IMAGE;OUT_VARIABLE" "" ${ARGN})
 
     set(${MACHINE_OUT_VARIABLE} "" PARENT_SCOPE)
     if(NOT FOREVER95_CAN_BUILD_SETUP_MACHINE)
@@ -171,6 +172,9 @@ function(forever95_build_setup_machine)
 
     set(directory "${CMAKE_BINARY_DIR}/disks/setup/${MACHINE_NAME}")
     set(disk "${directory}/C.IMG")
+    if(MACHINE_IMAGE)
+        set(disk "${MACHINE_IMAGE}")
+    endif()
     add_custom_command(
         OUTPUT "${disk}"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${directory}"
@@ -190,6 +194,9 @@ function(forever95_build_setup_machine)
         set(kind PC_INSTALLER)
     endif()
     forever95_setup_target(setup_machine_${MACHINE_NAME} "${disk}" "${kind}")
+    if(MACHINE_IMAGE)
+        add_dependencies(hand-images setup_machine_${MACHINE_NAME})
+    endif()
 
     set_property(GLOBAL PROPERTY FOREVER95_IDE_DISK_${MACHINE_NAME} "${disk}")
     set(${MACHINE_OUT_VARIABLE} "${disk}" PARENT_SCOPE)
@@ -226,8 +233,8 @@ function(forever95_build_windows_cd out_variable)
 endfunction()
 
 # forever95_build_win95_machine(NAME <name> [CD <Setup CD name>] [PC_INSTALLER]
-#                               OUT_VARIABLE <var>)
-# makes disks/setup/<name>/C.IMG, a Windows 95 machine at the prompt MS-DOS
+#                               [IMAGE <path>] OUT_VARIABLE <var>)
+# makes disks/setup/<name>/C.IMG, or IMAGE, a Windows 95 machine at the prompt MS-DOS
 # mode gives (ADR-459): MS-DOS 7.1 from local/msdos, the reference's
 # C:\WINDOWS and C:\Program Files from local/f95/win95machine
 # (tools/win95-machine.sh), and with CD that Setup CD's files in C:\F95SETUP,
@@ -236,9 +243,10 @@ endfunction()
 # the machine (forever95_add_f95_test's PUT), and the machine is made again
 # only when Windows' files change. Microsoft's, so local only, never shared.
 # The variable is empty when local/ does not have them. PC_INSTALLER makes
-# the machine part of pc-installer instead of the default build.
+# the machine part of pc-installer instead of the default build;
+# hand-images makes a machine at IMAGE too, as it makes the hand images.
 function(forever95_build_win95_machine)
-    cmake_parse_arguments(MACHINE "PC_INSTALLER" "NAME;CD;OUT_VARIABLE" "" ${ARGN})
+    cmake_parse_arguments(MACHINE "PC_INSTALLER" "NAME;CD;IMAGE;OUT_VARIABLE" "" ${ARGN})
 
     set(${MACHINE_OUT_VARIABLE} "" PARENT_SCOPE)
     set(windows "${CMAKE_SOURCE_DIR}/local/f95/win95machine")
@@ -257,6 +265,9 @@ function(forever95_build_win95_machine)
     endif()
     set(directory "${CMAKE_BINARY_DIR}/disks/setup/${MACHINE_NAME}")
     set(disk "${directory}/C.IMG")
+    if(MACHINE_IMAGE)
+        set(disk "${MACHINE_IMAGE}")
+    endif()
     add_custom_command(
         OUTPUT "${disk}"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${directory}"
@@ -273,6 +284,9 @@ function(forever95_build_win95_machine)
         set(kind PC_INSTALLER)
     endif()
     forever95_setup_target(setup_machine_${MACHINE_NAME} "${disk}" "${kind}")
+    if(MACHINE_IMAGE)
+        add_dependencies(hand-images setup_machine_${MACHINE_NAME})
+    endif()
     if(MACHINE_CD)
         add_dependencies(setup_machine_${MACHINE_NAME} setup_cd_${MACHINE_CD})
     endif()

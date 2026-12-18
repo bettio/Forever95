@@ -294,8 +294,8 @@ mode?" restarts the machine into DOS's prompt, and `exit` there starts Forever95
 `tools/msdos-files.sh win95.img` takes into `local/msdos`: its `IO.SYS` starts
 `C:\WINDOWS\WIN.COM`, which is F95 too, as it started Windows 95. F8, pressed as it starts,
 gives its startup menu, whose "Command prompt only" stops at DOS's prompt, where `f95` starts
-Forever95. That disk holds Microsoft's files: keep it to yourself. Build them with
-`cmake --build build-dev-gui --target tests/hand.f95.img tests/hand.f95dos.img`.
+Forever95. That disk holds Microsoft's files: keep it to yourself. The default build leaves
+them out; `cmake --build build-dev-gui --target pc-installer` makes them.
 
 `forever95-setup.iso` is Forever95's Setup CD, a data CD with nothing to boot, and
 `hand.f95setup.img` a FreeDOS machine with a CD driver and nothing of Forever95's, to install it on.

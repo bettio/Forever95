@@ -10,15 +10,15 @@ pc-installer makes Setup's CD as it is published and the machines a person
 installs it on; no test needs them, and each is tens or hundreds of MiB. The
 build's own graph says what each target reaches: every medium below that
 pc-installer reaches must be out of what `all` reaches, and the published CD
-must be in. The machines are there only when their inputs are (FreeDOS from
-bootstrap, Windows 95's files from local/).
+must be in. The machines and F95's hand disks are there only when their
+inputs are (FreeDOS from bootstrap, Windows 95's files from local/).
 """
 import subprocess
 import sys
 
 PUBLISHED = ("release/forever95-setup.iso",)
-MACHINES = ("disks/setup/setup_freedos_hand/C.IMG", "tests/hand.f95setup.img",
-            "disks/setup/setup_win95_hand/C.IMG", "tests/hand.f95win95.img")
+MACHINES = ("tests/hand.f95setup.img", "tests/hand.f95win95.img", "tests/hand.f95.img",
+            "tests/hand.f95dos.img")
 
 
 def inputs(ninja, build, target):

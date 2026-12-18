@@ -114,16 +114,23 @@ function(forever95_f95_boot_set)
 endfunction()
 
 # forever95_build_f95_disk(NAME <name> KIND msdos|freedos BASE <IDE disk>
-#                          [WORDS <the kernel's words>] OUT_VARIABLE <var>)
-# makes disks/f95/<name>/C.IMG from the IDE disk forever95_build_disk named
-# BASE: that DOS, F95 as C:\WINDOWS\F95.COM, and in C:\WINDOWS\SYSTEM\F95 the
-# kernel and the boot modules a hand image's GRUB menu names, C: on the IDE
-# disk alone (start list c_ide). WORDS go on the kernel's command line, as
-# exit=qemu for a test. FOREVER95_IDE_DISK_<name> names it, for a test's DRIVE
-# and for forever95_add_f95_test. The variable is empty when the disk's DOS
-# is missing.
+#                          [WORDS <the kernel's words>] [BASE_ONLY]
+#                          [IMAGE <path>] [PC_INSTALLER] OUT_VARIABLE <var>)
+# makes disks/f95/<name>/C.IMG, or IMAGE, from the IDE disk
+# forever95_build_disk named BASE: that DOS, F95 as C:\WINDOWS\F95.COM, and in
+# C:\WINDOWS\SYSTEM\F95 the kernel and the boot modules a hand image's GRUB
+# menu names, C: on the IDE disk alone (start list c_ide). WORDS go on the
+# kernel's command line. BASE_ONLY leaves F95's files out: a test puts them
+# on its own copy (forever95_f95_test_files), so the disk is not made again
+# with every kernel. PC_INSTALLER makes the disk part of pc-installer
+# (cmake/Setup.cmake) instead of the default build, as a hand image is,
+# written straight to IMAGE, and hand-images makes a disk at IMAGE too, as
+# it makes the hand images. FOREVER95_IDE_DISK_<name> names it, for
+# forever95_add_f95_test. The variable is empty when the disk's DOS is
+# missing.
 function(forever95_build_f95_disk)
-    cmake_parse_arguments(F95 "" "NAME;KIND;BASE;WORDS;OUT_VARIABLE" "" ${ARGN})
+    cmake_parse_arguments(F95 "BASE_ONLY;PC_INSTALLER" "NAME;KIND;BASE;WORDS;IMAGE;OUT_VARIABLE" ""
+                          ${ARGN})
 
     set(${F95_OUT_VARIABLE} "" PARENT_SCOPE)
     if(F95_KIND STREQUAL "freedos" AND NOT FOREVER95_CAN_BUILD_FREEDOS_DISK)
@@ -140,14 +147,21 @@ function(forever95_build_f95_disk)
 
     set(directory "${CMAKE_BINARY_DIR}/disks/f95/${F95_NAME}")
     set(disk "${directory}/C.IMG")
-    forever95_f95_boot_set(DIRECTORY "${directory}" WORDS "${F95_WORDS}" OUT_VARIABLE pairs)
+    if(F95_IMAGE)
+        set(disk "${F95_IMAGE}")
+    endif()
     set(file_arguments "")
     set(files "")
-    foreach(pair IN LISTS pairs)
-        string(REGEX REPLACE "^[^=]*=" "" file "${pair}")
-        list(APPEND file_arguments --file "${pair}")
-        list(APPEND files "${file}")
-    endforeach()
+    if(NOT F95_BASE_ONLY)
+        forever95_f95_boot_set(DIRECTORY "${directory}" WORDS "${F95_WORDS}" OUT_VARIABLE pairs)
+        list(APPEND file_arguments --f95 "${f95}" --boot-list "${directory}/BOOT.TXT")
+        list(APPEND files "${f95}" "${directory}/BOOT.TXT")
+        foreach(pair IN LISTS pairs)
+            string(REGEX REPLACE "^[^=]*=" "" file "${pair}")
+            list(APPEND file_arguments --file "${pair}")
+            list(APPEND files "${file}")
+        endforeach()
+    endif()
 
     set(kind_arguments "")
     set(kind_inputs "")
@@ -166,21 +180,55 @@ function(forever95_build_f95_disk)
         OUTPUT "${disk}"
         COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV} ${Python3_EXECUTABLE} -I
                 "${CMAKE_SOURCE_DIR}/tools/dos_disk.py" --kind ${F95_KIND} ${kind_arguments}
-                --base "${base}" --out "${disk}" --f95 "${f95}"
-                --boot-list "${directory}/BOOT.TXT" ${file_arguments}
-        DEPENDS "${base}" "${f95}" "${directory}/BOOT.TXT" ${files} ${kind_inputs}
-                "${CMAKE_SOURCE_DIR}/tools/dos_disk.py"
+                --base "${base}" --out "${disk}" ${file_arguments}
+        DEPENDS "${base}" ${files} ${kind_inputs} "${CMAKE_SOURCE_DIR}/tools/dos_disk.py"
         COMMENT "Making F95's ${F95_KIND} disk ${F95_NAME}"
         VERBATIM)
-    add_custom_target(f95_disk_${F95_NAME} ALL DEPENDS "${disk}")
+    if(F95_PC_INSTALLER)
+        add_custom_target(f95_disk_${F95_NAME} DEPENDS "${disk}")
+        add_dependencies(pc-installer f95_disk_${F95_NAME})
+        if(F95_IMAGE)
+            add_dependencies(hand-images f95_disk_${F95_NAME})
+        endif()
+    else()
+        add_custom_target(f95_disk_${F95_NAME} ALL DEPENDS "${disk}")
+    endif()
     add_dependencies(f95_disk_${F95_NAME} disk_${F95_BASE} f95_program)
 
     set_property(GLOBAL PROPERTY FOREVER95_IDE_DISK_${F95_NAME} "${disk}")
     set(${F95_OUT_VARIABLE} "${disk}" PARENT_SCOPE)
 endfunction()
 
+# forever95_f95_test_files(KIND msdos|freedos OUT_VARIABLE <var>) sets <var>
+# to F95's files as a test puts them on its copy of a BASE_ONLY disk, each
+# C:\PATH=FILE for forever95_add_f95_test's FILE: F95.COM (and on MS-DOS
+# WIN.COM, which F95 is), BOOT.TXT with exit=qemu, the kernel and the boot
+# modules, straight from where the build leaves them.
+function(forever95_f95_test_files)
+    cmake_parse_arguments(TEST "" "KIND;OUT_VARIABLE" "" ${ARGN})
+
+    get_property(f95 GLOBAL PROPERTY FOREVER95_F95_PROGRAM)
+    set(directory "${CMAKE_BINARY_DIR}/disks/f95/test")
+    forever95_f95_boot_set(DIRECTORY "${directory}" WORDS exit=qemu OUT_VARIABLE pairs)
+    set(files "C:\\WINDOWS\\F95.COM=${f95}"
+              "C:\\WINDOWS\\SYSTEM\\F95\\BOOT.TXT=${directory}/BOOT.TXT")
+    if(TEST_KIND STREQUAL "msdos")
+        list(APPEND files "C:\\WINDOWS\\WIN.COM=${f95}")
+    endif()
+    foreach(pair IN LISTS pairs)
+        list(APPEND files "C:\\WINDOWS\\SYSTEM\\F95\\${pair}")
+    endforeach()
+    # The default build makes what the tests put: the stripped kernel and F95
+    # (the modules are programs it makes anyway; BOOT.TXT is configure's).
+    if(NOT TARGET f95_test_files)
+        add_custom_target(f95_test_files ALL)
+        add_dependencies(f95_test_files f95_kernel f95_program)
+    endif()
+    set(${TEST_OUT_VARIABLE} "${files}" PARENT_SCOPE)
+endfunction()
+
 # forever95_add_f95_test(NAME <test> DISK <F95 disk> [SLAVE <disk>] [CD <ISO>...]
-#                        [PUT "DIR=FOLDER"...] [BOOTS <n>]
+#                        [PUT "DIR=FOLDER"...] [FILE "C:\\PATH=FILE"...] [BOOTS <n>]
 #                        [BOOT_INPUT "N:SCRIPT:READY"...] [BOOT_DONE "N:TEXT"...]
 #                        [BOOT_EXPECT "N:TEXT"...] [EXPECT ...] [REJECT ...]
 #                        [TIMEOUT <s>] [LABELS ...])
@@ -188,16 +236,16 @@ endfunction()
 # one copy of it. SLAVE names a second disk, the primary channel's slave,
 # copied once for the test too; each CD is a data CD in a drive of the
 # secondary channel, the master first (ADR-459). Each PUT puts a folder's
-# files into C:\FOLDER of the test's copy of its disk before the first boot:
-# what the test runs, kept off a machine that is then made only when its own
-# files change. Each BOOT_INPUT plays
+# files into C:\FOLDER of the test's copy of its disk before the first boot,
+# and each FILE a single file at its path: what the test runs, kept off a
+# disk that is then made only when its own files change. Each BOOT_INPUT plays
 # tests/input_events/SCRIPT in boot N once it prints READY; BOOT_DONE ends
 # boot N once it prints TEXT, which is then its line for having finished
 # well, and otherwise a boot finishes at the runtime kernel's RUN: done. The
 # timeout is each boot's own.
 function(forever95_add_f95_test)
     cmake_parse_arguments(TEST "" "NAME;DISK;SLAVE;BOOTS;TIMEOUT"
-                          "CD;PUT;BOOT_INPUT;BOOT_DONE;BOOT_EXPECT;EXPECT;REJECT;LABELS"
+                          "CD;PUT;FILE;BOOT_INPUT;BOOT_DONE;BOOT_EXPECT;EXPECT;REJECT;LABELS"
                           ${ARGN})
 
     get_property(disk GLOBAL PROPERTY FOREVER95_IDE_DISK_${TEST_DISK})
@@ -240,6 +288,10 @@ function(forever95_add_f95_test)
         list(APPEND harness_args --disk-put "${entry}")
         set(environment ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV})
     endforeach()
+    foreach(entry IN LISTS TEST_FILE)
+        list(APPEND harness_args --disk-file "${entry}")
+        set(environment ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV})
+    endforeach()
     foreach(entry IN LISTS TEST_BOOT_INPUT)
         string(REGEX MATCH "^([0-9]+):([^:]+):(.+)$" matched "${entry}")
         if(NOT matched)
@@ -275,32 +327,4 @@ function(forever95_add_f95_test)
     set_tests_properties(${TEST_NAME} PROPERTIES
         TIMEOUT ${ctest_timeout}
         LABELS "qemu;runtime;f95;${TEST_LABELS}")
-endfunction()
-
-# forever95_add_f95_hand_image(NAME <image> DISK <F95 disk> [PC_INSTALLER])
-# puts a copy of the disk beside the hand images, tests/<image>.img, made by
-# hand-images as they are, for a person to boot with no ISO: the machine
-# starts its DOS, and DOS starts Forever95. The copy is written only when the
-# disk's bytes have changed (tools/copy_disk.py). PC_INSTALLER makes it part
-# of pc-installer (cmake/Setup.cmake) too.
-function(forever95_add_f95_hand_image)
-    cmake_parse_arguments(HAND "PC_INSTALLER" "NAME;DISK" "" ${ARGN})
-
-    get_property(disk GLOBAL PROPERTY FOREVER95_IDE_DISK_${HAND_DISK})
-    if(NOT disk)
-        return()
-    endif()
-    set(image "${CMAKE_BINARY_DIR}/tests/${HAND_NAME}.img")
-    add_custom_command(
-        OUTPUT "${image}"
-        COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/copy_disk.py" "${disk}"
-                "${image}"
-        DEPENDS "${disk}" "${CMAKE_SOURCE_DIR}/tools/copy_disk.py"
-        COMMENT "Copying the disk for ${HAND_NAME}"
-        VERBATIM)
-    add_custom_target(${HAND_NAME}_disk DEPENDS "${image}")
-    add_dependencies(hand-images ${HAND_NAME}_disk)
-    if(HAND_PC_INSTALLER)
-        add_dependencies(pc-installer ${HAND_NAME}_disk)
-    endif()
 endfunction()
