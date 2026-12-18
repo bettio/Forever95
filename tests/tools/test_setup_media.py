@@ -2,9 +2,9 @@
 # Copyright 2026 Davide Bettio <davide@uninstall.it>
 #
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
-"""tools/setup_cd.py writes a CD only where its bytes change, and
-tools/dos_disk.py puts a test's folders and files on its own copy of a disk,
-held without QEMU.
+"""tools/setup_cd.py writes a CD only where its bytes change, tools/media_files.py
+does so for every medium the tools make, and tools/dos_disk.py puts a test's
+folders and files on its own copy of a disk, held without QEMU.
 
 A Setup CD made again from the same files is left as it was, and so is each
 file of its folder; a changed file makes a new CD and is written again in the
@@ -14,6 +14,10 @@ gets a new one, even when its bytes and its date are the same. put_into()
 puts a folder's files and folders into C:\\FOLDER of a disk already made,
 beside what the disk holds; put_files_into() puts single files at their
 paths, making the folders missing; both refuse a disk with no partition.
+media_files makes a medium in memory when there is room there, else beside the
+output, and install() leaves an output holding the same bytes as it was,
+puts a changed one in its place with its zeroed stretches holes, and leaves
+nothing of its own behind.
 
   test_setup_media.py XORRISO TOOLS_DIR WORK_DIR
 """
@@ -153,12 +157,50 @@ def check_put(tools, work):
         expect(f"{put.__name__} refuses a disk with no partition", refused)
 
 
+def check_install(tools, work):
+    spec = importlib.util.spec_from_file_location("media_files",
+                                                  os.path.join(tools, "media_files.py"))
+    media_files = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(media_files)
+
+    if os.path.isdir(media_files.MEMORY) and os.access(media_files.MEMORY, os.W_OK):
+        scratch = media_files.scratch_dir("test-", 1 << 20, str(work))
+        expect("a medium is made in memory when there is room", scratch.startswith(media_files.MEMORY))
+        media_files.remove(scratch)
+    scratch = media_files.scratch_dir("test-", 1 << 62, str(work))
+    expect("and beside its output when there is not", scratch.startswith(str(work)))
+
+    out = work / "OUT.IMG"
+    out.write_bytes(b"MBR" + bytes(1 << 20) + b"END")
+    written = changed(out)
+    made = Path(scratch) / "MADE.IMG"
+    made.write_bytes(out.read_bytes())
+    settle()
+    expect("an unchanged medium is not put in place", media_files.install(str(made), str(out)) is False)
+    expect("and its output is left as it was", changed(out) == written)
+
+    memory = None
+    if os.path.isdir(media_files.MEMORY) and os.access(media_files.MEMORY, os.W_OK):
+        memory = media_files.scratch_dir("test-", 1 << 20, str(work))
+    source = Path(memory or scratch) / "NEW.IMG"
+    source.write_bytes(b"MBR" + bytes(1 << 20) + b"NEW")
+    settle()
+    expect("a changed medium is put in place", media_files.install(str(source), str(out)) is True)
+    expect("its bytes, its zeroed stretches holes", out.read_bytes() == b"MBR" + bytes(1 << 20) +
+           b"NEW" and os.stat(out).st_blocks * 512 < (1 << 20))
+    expect("nothing of its own left beside it", not Path(str(out) + ".new").exists())
+    media_files.remove(scratch)
+    if memory:
+        media_files.remove(memory)
+
+
 def main():
     xorriso, tools, work = sys.argv[1], sys.argv[2], Path(sys.argv[3])
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     check_cd(tools, xorriso, work)
     check_put(tools, work)
+    check_install(tools, work)
     for failure in failures:
         print(f"FAIL {failure}")
     print("setup_media: " + ("FAIL" if failures else "PASS"))

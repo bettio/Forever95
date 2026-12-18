@@ -36,6 +36,8 @@ import sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import media_files  # noqa: E402
 
 EPOCH = 820497600
 VOLUME = "F95SETUP"
@@ -68,10 +70,14 @@ def make(args):
     if len(set(entries)) != len(entries):
         raise ValueError("an entry is given twice")
 
-    staging = Path(args.out + ".cd")
-    shutil.rmtree(staging, ignore_errors=True)
+    # Made where nothing is written for nothing (media_files): in memory when
+    # there is room, the CD put in place only when its bytes change.
+    room = 2 * (os.path.getsize(args.setup) + sum(os.path.getsize(path) for _, _, path in files))
+    scratch = Path(media_files.scratch_dir("setup_cd-", room + (1 << 20),
+                                           os.path.dirname(os.path.abspath(args.out))))
+    staging = scratch / "cd"
     try:
-        staging.mkdir(parents=True)
+        staging.mkdir()
         shutil.copyfile(args.setup, staging / "SETUP.EXE")
         (staging / "SETUP.INI").write_bytes(setup_ini(args.first_start, entries).encode("ascii"))
         for _, parts, path in files:
@@ -84,28 +90,18 @@ def make(args):
         # The root's own date too: the CD records it, in its root's entries and in
         # each folder's "..", and the clock's would make every CD different.
         os.utime(staging, (EPOCH, EPOCH))
-        made = args.out + ".new"
-        Path(made).unlink(missing_ok=True)
+        made = str(scratch / "F95SETUP.ISO")
         result = subprocess.run(
             [args.xorriso, "-as", "mkisofs", "-quiet", "-iso-level", "1", "-V", VOLUME,
              "-o", made, str(staging)],
             env=dict(os.environ, SOURCE_DATE_EPOCH=str(EPOCH)), capture_output=True, text=True)
         if result.returncode != 0:
-            Path(made).unlink(missing_ok=True)
             raise ValueError(f"xorriso: {result.stderr.strip()}")
-        replace_if_changed(made, args.out)
+        media_files.install(made, args.out)
         if args.tree:
             sync_tree(staging, Path(args.tree))
     finally:
-        shutil.rmtree(staging, ignore_errors=True)
-
-
-def replace_if_changed(made, out):
-    """Put @p made in @p out's place, unless @p out already holds the same bytes."""
-    if os.path.isfile(out) and filecmp.cmp(made, out, shallow=False):
-        os.unlink(made)
-    else:
-        os.replace(made, out)
+        media_files.remove(str(scratch))
 
 
 def sync_tree(staging, tree):

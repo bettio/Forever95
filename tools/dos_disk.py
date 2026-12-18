@@ -63,6 +63,11 @@ import subprocess
 import sys
 import tempfile
 
+# Its sibling media_files is imported from tools/, which stays free of bytecode.
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import media_files  # noqa: E402
+
 SECTOR = 512
 PARTITION = 63
 # The FAT32 boot sector's BPB lies between its jump and OEM name and its code.
@@ -359,6 +364,69 @@ def put_files_into(image, entries):
         volume.put(file, "/".join(parts))
 
 
+def make_disk(args, made, work):
+    """The disk the arguments ask for, made at @p made, its own files in @p work."""
+    start = PARTITION if args.kind == "msdos" else MOVED_PARTITION
+    if args.machine:
+        fresh_disk(made, args.size, start)
+    else:
+        moved_copy(args.base, made, start)
+    with open(made, "r+b") as disk:
+        if args.kind == "msdos":
+            msdos_boot(disk, args.msdos)
+        else:
+            grub_boot(disk, args.grub_boot, args.grub_core, start)
+    volume = Volume(made, start, work)
+
+    if args.kind == "msdos" and not args.machine:
+        volume.put(os.path.join(args.msdos, "IO.SYS"), "IO.SYS", ["+h", "+s", "+r"])
+        volume.put_text("MSDOS.SYS", MSDOS_SYS + MSDOS_SYS_PAD * 12, "MSDOS.SYS",
+                        ["+h", "+s", "+r"])
+        volume.put(os.path.join(args.msdos, "COMMAND.COM"), "COMMAND.COM")
+        volume.put(os.path.join(args.msdos, "COMMAND.COM"), "WINDOWS/COMMAND.COM")
+        volume.put(os.path.join(args.msdos, "HIMEM.SYS"), "WINDOWS/HIMEM.SYS")
+        volume.put(os.path.join(args.msdos, "IFSHLP.SYS"), "WINDOWS/IFSHLP.SYS")
+        if args.f95:
+            volume.put(args.f95, "WINDOWS/WIN.COM")
+    if args.kind == "freedos":
+        volume.put(os.path.join(args.freedos, "KERNEL.SYS"), "KERNEL.SYS", ["+s", "+r"])
+        volume.put(os.path.join(args.freedos, "COMMAND.COM"), "COMMAND.COM")
+    if args.machine and args.kind == "freedos":
+        volume.folder("FDOS")
+        volume.folder("FDOS/BIN")
+        volume.put(os.path.join(args.freedos, "HIMEMX.EXE"), "FDOS/BIN/HIMEMX.EXE")
+        volume.put(os.path.join(args.freedos, "UDVD2.SYS"), "FDOS/BIN/UDVD2.SYS")
+        volume.put(os.path.join(args.freedos, "SHSUCDX.COM"), "FDOS/BIN/SHSUCDX.COM")
+        volume.put_text("FDCONFIG.SYS", MACHINE_FDCONFIG_SYS, "FDCONFIG.SYS")
+        volume.put_text("AUTOEXEC.BAT", MACHINE_AUTOEXEC_BAT, "AUTOEXEC.BAT")
+    if args.machine and args.kind == "msdos":
+        # IO.SYS first in the root, so that the boot sector finds it.
+        volume.put(os.path.join(args.msdos, "IO.SYS"), "IO.SYS", ["+h", "+s", "+r"])
+        volume.put_text("MSDOS.SYS", WINDOWS_MSDOS_SYS + MSDOS_SYS_PAD * 12, "MSDOS.SYS",
+                        ["+h", "+s", "+r"])
+        volume.put(os.path.join(args.msdos, "COMMAND.COM"), "COMMAND.COM")
+        volume.put_text("AUTOEXEC.BAT", WINDOWS_AUTOEXEC_BAT, "AUTOEXEC.BAT")
+        volume.tree(os.path.join(args.windows, "WINDOWS"))
+        volume.tree(os.path.join(args.windows, "Program Files"))
+    if args.machine:
+        put_folders(volume, args.put)
+        return
+    if args.kind == "freedos":
+        volume.put_text("FDCONFIG.SYS", FDCONFIG_SYS, "FDCONFIG.SYS")
+        volume.put_text("AUTOEXEC.BAT", AUTOEXEC_BAT, "AUTOEXEC.BAT")
+
+    if args.f95:
+        volume.put(args.f95, "WINDOWS/F95.COM")
+        volume.folder("WINDOWS/SYSTEM")
+        volume.folder("WINDOWS/SYSTEM/F95")
+        volume.put(args.boot_list, "WINDOWS/SYSTEM/F95/BOOT.TXT")
+        for entry in args.file:
+            name, equals, path = entry.partition("=")
+            if not equals or not name or not path:
+                raise DiskError(f"--file takes NAME=PATH, not {entry}")
+            volume.put(path, f"WINDOWS/SYSTEM/F95/{name}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--kind", choices=("msdos", "freedos"), required=True)
@@ -395,76 +463,21 @@ def main():
     if args.kind == "freedos" and not (args.freedos and args.grub_boot and args.grub_core):
         parser.error("--kind freedos needs --freedos, --grub-boot and --grub-core")
 
-    work = args.out + ".work"
+    # Made where nothing is written for nothing (media_files): a disk whose bytes
+    # have not changed leaves the output, and its date, as they were.
+    room = (args.size << 20) if args.machine else os.path.getsize(args.base) + (MOVED_PARTITION << 9)
+    scratch = media_files.scratch_dir("dos_disk-", room, os.path.dirname(os.path.abspath(args.out)))
     try:
-        shutil.rmtree(work, ignore_errors=True)
+        made = os.path.join(scratch, "C.IMG")
+        work = os.path.join(scratch, "work")
         os.makedirs(work)
-        start = PARTITION if args.kind == "msdos" else MOVED_PARTITION
-        if args.machine:
-            fresh_disk(args.out, args.size, start)
-        else:
-            moved_copy(args.base, args.out, start)
-        with open(args.out, "r+b") as disk:
-            if args.kind == "msdos":
-                msdos_boot(disk, args.msdos)
-            else:
-                grub_boot(disk, args.grub_boot, args.grub_core, start)
-        volume = Volume(args.out, start, work)
-
-        if args.kind == "msdos" and not args.machine:
-            volume.put(os.path.join(args.msdos, "IO.SYS"), "IO.SYS", ["+h", "+s", "+r"])
-            volume.put_text("MSDOS.SYS", MSDOS_SYS + MSDOS_SYS_PAD * 12, "MSDOS.SYS",
-                            ["+h", "+s", "+r"])
-            volume.put(os.path.join(args.msdos, "COMMAND.COM"), "COMMAND.COM")
-            volume.put(os.path.join(args.msdos, "COMMAND.COM"), "WINDOWS/COMMAND.COM")
-            volume.put(os.path.join(args.msdos, "HIMEM.SYS"), "WINDOWS/HIMEM.SYS")
-            volume.put(os.path.join(args.msdos, "IFSHLP.SYS"), "WINDOWS/IFSHLP.SYS")
-            if args.f95:
-                volume.put(args.f95, "WINDOWS/WIN.COM")
-        if args.kind == "freedos":
-            volume.put(os.path.join(args.freedos, "KERNEL.SYS"), "KERNEL.SYS", ["+s", "+r"])
-            volume.put(os.path.join(args.freedos, "COMMAND.COM"), "COMMAND.COM")
-        if args.machine and args.kind == "freedos":
-            volume.folder("FDOS")
-            volume.folder("FDOS/BIN")
-            volume.put(os.path.join(args.freedos, "HIMEMX.EXE"), "FDOS/BIN/HIMEMX.EXE")
-            volume.put(os.path.join(args.freedos, "UDVD2.SYS"), "FDOS/BIN/UDVD2.SYS")
-            volume.put(os.path.join(args.freedos, "SHSUCDX.COM"), "FDOS/BIN/SHSUCDX.COM")
-            volume.put_text("FDCONFIG.SYS", MACHINE_FDCONFIG_SYS, "FDCONFIG.SYS")
-            volume.put_text("AUTOEXEC.BAT", MACHINE_AUTOEXEC_BAT, "AUTOEXEC.BAT")
-        if args.machine and args.kind == "msdos":
-            # IO.SYS first in the root, so that the boot sector finds it.
-            volume.put(os.path.join(args.msdos, "IO.SYS"), "IO.SYS", ["+h", "+s", "+r"])
-            volume.put_text("MSDOS.SYS", WINDOWS_MSDOS_SYS + MSDOS_SYS_PAD * 12, "MSDOS.SYS",
-                            ["+h", "+s", "+r"])
-            volume.put(os.path.join(args.msdos, "COMMAND.COM"), "COMMAND.COM")
-            volume.put_text("AUTOEXEC.BAT", WINDOWS_AUTOEXEC_BAT, "AUTOEXEC.BAT")
-            volume.tree(os.path.join(args.windows, "WINDOWS"))
-            volume.tree(os.path.join(args.windows, "Program Files"))
-        if args.machine:
-            put_folders(volume, args.put)
-            return 0
-        if args.kind == "freedos":
-            volume.put_text("FDCONFIG.SYS", FDCONFIG_SYS, "FDCONFIG.SYS")
-            volume.put_text("AUTOEXEC.BAT", AUTOEXEC_BAT, "AUTOEXEC.BAT")
-
-        if args.f95:
-            volume.put(args.f95, "WINDOWS/F95.COM")
-            volume.folder("WINDOWS/SYSTEM")
-            volume.folder("WINDOWS/SYSTEM/F95")
-            volume.put(args.boot_list, "WINDOWS/SYSTEM/F95/BOOT.TXT")
-            for entry in args.file:
-                name, equals, path = entry.partition("=")
-                if not equals or not name or not path:
-                    raise DiskError(f"--file takes NAME=PATH, not {entry}")
-                volume.put(path, f"WINDOWS/SYSTEM/F95/{name}")
+        make_disk(args, made, work)
+        media_files.install(made, args.out)
     except (DiskError, OSError) as error:
         print(f"dos_disk: {error}", file=sys.stderr)
-        if os.path.exists(args.out):
-            os.unlink(args.out)
         return 1
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        media_files.remove(scratch)
     return 0
 
 
