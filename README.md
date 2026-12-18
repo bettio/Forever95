@@ -310,8 +310,9 @@ local tests; `tools/win95-machine.sh win95.img` takes its `C:\WINDOWS` and
 `C:\Program Files` into `local/f95/win95machine`, from which `hand.f95win95.img` is a Windows
 95 machine at MS-DOS mode's prompt with the Setup CD copied into `C:\F95SETUP`, where
 `c:\f95setup\setup` takes it over. Both folders, and the CD and the machine made from them,
-hold Microsoft's files: keep them to yourself. Build the images with `cmake --build
-build-dev-gui --target tests/f95setup.iso tests/hand.f95setup.img tests/hand.f95win95.img`.
+hold Microsoft's files: keep them to yourself. The default build leaves these out, since no
+test needs them; `cmake --build build-dev-gui --target pc-installer` makes the Setup CD and
+its machines.
 
 ### 4. Run one
 

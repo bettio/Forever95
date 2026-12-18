@@ -267,12 +267,13 @@ function(forever95_add_f95_test)
         LABELS "qemu;runtime;f95;${TEST_LABELS}")
 endfunction()
 
-# forever95_add_f95_hand_image(NAME <image> DISK <F95 disk>) puts a copy of
-# the disk beside the hand images, tests/<image>.img, made by hand-images as
-# they are, for a person to boot with no ISO: the machine starts its DOS, and
-# DOS starts Forever95.
+# forever95_add_f95_hand_image(NAME <image> DISK <F95 disk> [PC_INSTALLER])
+# puts a copy of the disk beside the hand images, tests/<image>.img, made by
+# hand-images as they are, for a person to boot with no ISO: the machine
+# starts its DOS, and DOS starts Forever95. PC_INSTALLER makes it part of
+# pc-installer (cmake/Setup.cmake) too.
 function(forever95_add_f95_hand_image)
-    cmake_parse_arguments(HAND "" "NAME;DISK" "" ${ARGN})
+    cmake_parse_arguments(HAND "PC_INSTALLER" "NAME;DISK" "" ${ARGN})
 
     get_property(disk GLOBAL PROPERTY FOREVER95_IDE_DISK_${HAND_DISK})
     if(NOT disk)
@@ -287,4 +288,7 @@ function(forever95_add_f95_hand_image)
         VERBATIM)
     add_custom_target(${HAND_NAME}_disk DEPENDS "${image}")
     add_dependencies(hand-images ${HAND_NAME}_disk)
+    if(HAND_PC_INSTALLER)
+        add_dependencies(pc-installer ${HAND_NAME}_disk)
+    endif()
 endfunction()
