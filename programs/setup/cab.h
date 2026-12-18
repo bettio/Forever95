@@ -131,6 +131,13 @@ typedef struct CabStream
 cab_result_t cab_open(const uint8_t *data, uint32_t size, CabCabinet *out);
 
 /**
+ * @brief A cabinet's first bytes, enough of them for its folders and its
+ *        files' list: a list of what it holds, read without its data
+ *        blocks, which reading one of them refuses as CabTruncated
+ */
+cab_result_t cab_open_header(const uint8_t *data, uint32_t size, CabCabinet *out);
+
+/**
  * @brief A folder, by its number in this cabinet
  */
 cab_result_t cab_folder(const CabCabinet *cabinet, uint32_t index, CabFolder *out);

@@ -80,7 +80,9 @@ static bool read_name(const CabCabinet *cabinet, uint32_t *at, char *out)
     return true;
 }
 
-cab_result_t cab_open(const uint8_t *data, uint32_t size, CabCabinet *out)
+/* A cabinet's header, its folders and where its files' list starts; @p whole when all of it is
+ * there. */
+static cab_result_t open_cabinet(const uint8_t *data, uint32_t size, bool whole, CabCabinet *out)
 {
     char disk[CAB_NAME_SIZE];
     uint32_t at = HEADER_SIZE;
@@ -94,7 +96,7 @@ cab_result_t cab_open(const uint8_t *data, uint32_t size, CabCabinet *out)
         data[3] != 'F') {
         return CabNotCabinet;
     }
-    if (read_u32(data + HEADER_CABINET_SIZE) > size) {
+    if (whole && read_u32(data + HEADER_CABINET_SIZE) > size) {
         return CabTruncated;
     }
     if (data[HEADER_VERSION_MAJOR] != VERSION_MAJOR ||
@@ -130,6 +132,16 @@ cab_result_t cab_open(const uint8_t *data, uint32_t size, CabCabinet *out)
     }
 
     return CabOk;
+}
+
+cab_result_t cab_open(const uint8_t *data, uint32_t size, CabCabinet *out)
+{
+    return open_cabinet(data, size, true, out);
+}
+
+cab_result_t cab_open_header(const uint8_t *data, uint32_t size, CabCabinet *out)
+{
+    return open_cabinet(data, size, false, out);
 }
 
 cab_result_t cab_folder(const CabCabinet *cabinet, uint32_t index, CabFolder *out)

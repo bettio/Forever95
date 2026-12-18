@@ -51,7 +51,9 @@ void test_libk(void);
 void test_boot_info(void);
 void test_f95_boot(void);
 void test_cab_read(void);
+void test_cab_index(void);
 void test_f95_setup(void);
+void test_f95_components(void);
 
 void test_boot_objects(void);
 
