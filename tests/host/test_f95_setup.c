@@ -174,11 +174,14 @@ static void check_settings_text(void)
     host_expect("start.settings_other_text",
                 !setup_start_settings_text("[boot]\r\nshell=x\r\n", 17));
     host_expect("start.settings_empty", !setup_start_settings_text("", 0));
+    /* Windows 95's own SYS, measured: MSDOS.SYS holds ";SYS" alone (ADR-463). */
+    host_expect("start.settings_sys", !setup_start_settings_text(";SYS\r\n", 6));
 }
 
 static void check_start_batch(void)
 {
     host_expect_string("start.batch_default", batch_of("FILES=20\r\n"), "C:\\AUTOEXEC.BAT");
+    host_expect_string("start.batch_no_config", batch_of(""), "C:\\AUTOEXEC.BAT");
     host_expect_string("start.batch_msdos_p", batch_of("SHELL=C:\\COMMAND.COM C:\\ /E:1024 /P\r\n"),
                        "C:\\AUTOEXEC.BAT");
     host_expect_string("start.batch_freecom",
@@ -226,6 +229,49 @@ static void check_start_add(void)
     host_expect_string("start.add_empty", made(length), "C:\\WINDOWS\\F95.COM\r\n");
     host_expect("start.add_too_long", setup_start_add("ECHO\r\n", 6, "C:\\WINDOWS\\F95.COM", out,
                                                       10, &length) == SetupIniTooLong);
+}
+
+static const char *win_com_settings(const char *msdos, bool *changed)
+{
+    static char text[1024];
+    static char made[1024];
+    uint32_t length = (uint32_t) strlen(msdos);
+    uint32_t made_length = 0;
+
+    memcpy(text, msdos, length);
+    if (setup_start_win_com_settings(text, length, made, sizeof(made) - 1, &made_length, changed) !=
+        SetupIniOk) {
+        return "(failed)";
+    }
+    made[made_length] = '\0';
+
+    return made;
+}
+
+static void check_win_com_settings(void)
+{
+    bool changed = false;
+    const char *made = win_com_settings("[Options]\r\nBootGUI=0\r\n", &changed);
+
+    host_expect("start.win_com_options_only",
+                changed && strstr(made, "BootGUI=1\r\n") != NULL &&
+                    strstr(made, "BootGUI=0") == NULL && strstr(made, "[Paths]") != NULL &&
+                    strstr(made, "WinDir=C:\\WINDOWS\r\n") != NULL &&
+                    strstr(made, "WinBootDir=C:\\WINDOWS\r\n") != NULL);
+    made = win_com_settings(msdos_sys, &changed);
+    host_expect(
+        "start.win_com_windows_kept",
+        changed && strstr(made, "BootGUI=1\r\n") != NULL &&
+            strstr(made, "WinDir=C:\\WINDOWS\r\nWinBootDir=C:\\WINDOWS\r\nHostWinBootDrv=C") !=
+                NULL);
+    made = win_com_settings("[Paths]\r\nWinDir=C:\\WIN95\r\n[Options]\r\nBootGUI=1\r\n", &changed);
+    host_expect("start.win_com_folder_kept",
+                changed && strstr(made, "WinDir=C:\\WIN95\r\n") != NULL &&
+                    strstr(made, "WinBootDir=C:\\WINDOWS\r\n") != NULL);
+    (void) win_com_settings("[Paths]\r\nWinDir=C:\\WINDOWS\r\nWinBootDir=C:\\WINDOWS\r\n"
+                            "[Options]\r\nBootGUI=1\r\n",
+                            &changed);
+    host_expect("start.win_com_nothing_to_do", !changed);
 }
 
 static void check_paths(void)
@@ -280,5 +326,6 @@ void test_f95_setup(void)
     check_settings_text();
     check_start_batch();
     check_start_add();
+    check_win_com_settings();
     check_paths();
 }

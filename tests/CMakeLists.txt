@@ -9330,11 +9330,55 @@ if(FOREVER95_GUI)
             FILE "C:\\F95TEST\\CHECKS.TXT=${CMAKE_CURRENT_SOURCE_DIR}/setup/f95_setup_win95.txt"
             BOOTS 2
             TIMEOUT 400
-            BOOT_INPUT "1:f95_setup_win95.script:DOS: ready"
+            BOOT_INPUT "1:f95_setup_folder.script:DOS: ready"
             BOOT_DONE "2:RUN: waiting for input"
             BOOT_EXPECT "1:SETUP: Windows is in C:\\WINDOWS"
                         "1:SETUP: F95 starts this machine through C:\\WINDOWS\\WIN.COM"
                         "1:SETUP: no CD-ROM drive" "1:INIT: starting C:\\F95TEST\\SETWATCH.EXE"
+                        "1:INIT: the session ended to restart" "2:F95: starting the kernel"
+                        "2:INIT: starting SHELL.EXE"
+            REJECT "SETUP: cannot" "INIT: the session ended to shut down"
+            LABELS local)
+    endif()
+    # Setup on a FreeDOS a person installed by hand from a boot floppy
+    # (ADR-463): FORMAT and SYS left the kernel and its shell, and the person
+    # copied the Setup CD into C:\F95SETUP. No CD driver, no XMS manager, no
+    # FDCONFIG.SYS: SETUP finds no batch file named, takes C:\AUTOEXEC.BAT,
+    # adds F95 to it, and F95 starts the kernel with no XMS.
+    forever95_build_setup_machine(NAME setup_bare_freedos BARE
+                                  OUT_VARIABLE setup_bare_freedos_disk)
+    if(setup_bare_freedos_disk)
+        forever95_add_f95_test(
+            NAME runtime.f95_setup_bare_freedos
+            DISK setup_bare_freedos
+            PUT "${setup_test_tree}=F95SETUP"
+            BOOTS 2
+            TIMEOUT 300
+            BOOT_INPUT "1:f95_setup_folder.script:DOS: ready"
+            BOOT_DONE "2:RUN: waiting for input"
+            BOOT_EXPECT "1:SETUP: no CD-ROM drive"
+                        "1:SETUP: F95 starts this machine from C:\\AUTOEXEC.BAT"
+                        "1:INIT: starting C:\\F95TEST\\SETWATCH.EXE"
+                        "1:INIT: the session ended to restart" "2:F95: starting the kernel"
+                        "2:INIT: starting SHELL.EXE"
+            REJECT "SETUP: cannot" "INIT: the session ended to shut down")
+    endif()
+    # The same on MS-DOS 7.1 as Windows 95's own SYS leaves a disk (local,
+    # ADR-463): its MSDOS.SYS holds no setting (";SYS"), so SETUP adds F95 to
+    # C:\AUTOEXEC.BAT rather than WIN.COM's place.
+    forever95_build_win95_machine(NAME setup_bare_msdos BARE OUT_VARIABLE setup_bare_msdos_disk)
+    if(setup_bare_msdos_disk)
+        forever95_add_f95_test(
+            NAME runtime.f95_setup_bare_msdos
+            DISK setup_bare_msdos
+            PUT "${setup_test_tree}=F95SETUP"
+            BOOTS 2
+            TIMEOUT 300
+            BOOT_INPUT "1:f95_setup_folder.script:DOS: ready"
+            BOOT_DONE "2:RUN: waiting for input"
+            BOOT_EXPECT "1:SETUP: no CD-ROM drive"
+                        "1:SETUP: F95 starts this machine from C:\\AUTOEXEC.BAT"
+                        "1:INIT: starting C:\\F95TEST\\SETWATCH.EXE"
                         "1:INIT: the session ended to restart" "2:F95: starting the kernel"
                         "2:INIT: starting SHELL.EXE"
             REJECT "SETUP: cannot" "INIT: the session ended to shut down"

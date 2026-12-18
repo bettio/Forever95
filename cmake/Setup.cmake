@@ -150,16 +150,17 @@ function(forever95_build_setup_cd)
     set(${CD_OUT_VARIABLE} "${iso}" PARENT_SCOPE)
 endfunction()
 
-# forever95_build_setup_machine(NAME <name> [SIZE <MiB>] [PC_INSTALLER]
+# forever95_build_setup_machine(NAME <name> [SIZE <MiB>] [BARE] [PC_INSTALLER]
 #                               [IMAGE <path>] OUT_VARIABLE <var>)
 # makes disks/setup/<name>/C.IMG, or IMAGE, the FreeDOS machine, on a fresh disk of
 # SIZE MiB (64 when not given), which FOREVER95_IDE_DISK_<name> names for
 # forever95_add_f95_test. The variable is empty when FreeDOS's files are
-# missing. PC_INSTALLER makes the machine part of pc-installer instead of
-# the default build; hand-images makes a machine at IMAGE too, as it makes
-# the hand images.
+# missing. BARE makes it FreeDOS as FORMAT and SYS leave it, with no drivers
+# and no FDCONFIG.SYS (ADR-463). PC_INSTALLER makes the machine part of
+# pc-installer instead of the default build; hand-images makes a machine at
+# IMAGE too, as it makes the hand images.
 function(forever95_build_setup_machine)
-    cmake_parse_arguments(MACHINE "PC_INSTALLER" "NAME;SIZE;IMAGE;OUT_VARIABLE" "" ${ARGN})
+    cmake_parse_arguments(MACHINE "BARE;PC_INSTALLER" "NAME;SIZE;IMAGE;OUT_VARIABLE" "" ${ARGN})
 
     set(${MACHINE_OUT_VARIABLE} "" PARENT_SCOPE)
     if(NOT FOREVER95_CAN_BUILD_SETUP_MACHINE)
@@ -167,6 +168,10 @@ function(forever95_build_setup_machine)
     endif()
     if(NOT MACHINE_SIZE)
         set(MACHINE_SIZE 64)
+    endif()
+    set(bare "")
+    if(MACHINE_BARE)
+        set(bare --bare)
     endif()
     forever95_f95_grub_core(core)
 
@@ -179,7 +184,7 @@ function(forever95_build_setup_machine)
         OUTPUT "${disk}"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${directory}"
         COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV} ${Python3_EXECUTABLE} -I
-                "${CMAKE_SOURCE_DIR}/tools/dos_disk.py" --kind freedos --machine
+                "${CMAKE_SOURCE_DIR}/tools/dos_disk.py" --kind freedos --machine ${bare}
                 --size ${MACHINE_SIZE} --freedos "${FOREVER95_FREEDOS_DIR}"
                 --grub-boot "${FOREVER95_GRUB_MODULE_DIR}/boot.img" --grub-core "${core}"
                 --out "${disk}"
@@ -233,7 +238,7 @@ function(forever95_build_windows_cd out_variable)
     set(${out_variable} "${iso}" PARENT_SCOPE)
 endfunction()
 
-# forever95_build_win95_machine(NAME <name> [CD <Setup CD name>] [PC_INSTALLER]
+# forever95_build_win95_machine(NAME <name> [CD <Setup CD name>] [BARE] [PC_INSTALLER]
 #                               [IMAGE <path>] OUT_VARIABLE <var>)
 # makes disks/setup/<name>/C.IMG, or IMAGE, a Windows 95 machine at the prompt MS-DOS
 # mode gives (ADR-459): MS-DOS 7.1 from local/msdos, the reference's
@@ -242,17 +247,25 @@ endfunction()
 # where a person copies them from Windows, which MS-DOS mode reads no CD for.
 # A test's machine takes no CD: the test puts the files into its own copy of
 # the machine (forever95_add_f95_test's PUT), and the machine is made again
-# only when Windows' files change. Microsoft's, so local only, never shared.
+# only when Windows' files change. BARE makes it no Windows at all, MS-DOS 7.1
+# as Windows' own SYS leaves a disk a person prepared from a boot floppy
+# (ADR-463). Microsoft's, so local only, never shared.
 # The variable is empty when local/ does not have them. PC_INSTALLER makes
 # the machine part of pc-installer instead of the default build;
 # hand-images makes a machine at IMAGE too, as it makes the hand images.
 function(forever95_build_win95_machine)
-    cmake_parse_arguments(MACHINE "PC_INSTALLER" "NAME;CD;IMAGE;OUT_VARIABLE" "" ${ARGN})
+    cmake_parse_arguments(MACHINE "BARE;PC_INSTALLER" "NAME;CD;IMAGE;OUT_VARIABLE" "" ${ARGN})
 
     set(${MACHINE_OUT_VARIABLE} "" PARENT_SCOPE)
     set(windows "${CMAKE_SOURCE_DIR}/local/f95/win95machine")
-    if(NOT FOREVER95_CAN_BUILD_MSDOS_DISK OR NOT EXISTS "${windows}/MANIFEST")
+    if(NOT FOREVER95_CAN_BUILD_MSDOS_DISK OR (NOT MACHINE_BARE AND NOT EXISTS "${windows}/MANIFEST"))
         return()
+    endif()
+    set(windows_arguments --windows "${windows}" --size 256)
+    set(windows_inputs "${windows}/MANIFEST")
+    if(MACHINE_BARE)
+        set(windows_arguments --bare --size 64)
+        set(windows_inputs "")
     endif()
     set(put_arguments "")
     set(cd "")
@@ -273,10 +286,9 @@ function(forever95_build_win95_machine)
         OUTPUT "${disk}"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${directory}"
         COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV} ${Python3_EXECUTABLE} -I
-                "${CMAKE_SOURCE_DIR}/tools/dos_disk.py" --kind msdos --machine --size 256
-                --msdos "${FOREVER95_MSDOS_DIR}" --windows "${windows}"
-                ${put_arguments} --out "${disk}"
-        DEPENDS "${windows}/MANIFEST" "${FOREVER95_MSDOS_DIR}/MANIFEST" ${cd}
+                "${CMAKE_SOURCE_DIR}/tools/dos_disk.py" --kind msdos --machine ${windows_arguments}
+                --msdos "${FOREVER95_MSDOS_DIR}" ${put_arguments} --out "${disk}"
+        DEPENDS ${windows_inputs} "${FOREVER95_MSDOS_DIR}/MANIFEST" ${cd}
                 "${CMAKE_SOURCE_DIR}/tools/dos_disk.py"
                 "${CMAKE_SOURCE_DIR}/tools/media_files.py"
         COMMENT "Making Setup's Windows 95 machine ${MACHINE_NAME}"

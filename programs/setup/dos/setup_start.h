@@ -71,4 +71,17 @@ bool setup_start_runs_f95(const char *batch, uint32_t length);
 setup_ini_result_t setup_start_add(const char *batch, uint32_t length, const char *command,
                                    char *out, uint32_t out_size, uint32_t *out_length);
 
+/**
+ * @brief MS-DOS 7's settings for F95 started through WIN.COM, in @p out
+ *
+ * [Options] BootGUI=1, which has IO.SYS run WIN.COM, and [Paths] WinDir= and
+ * WinBootDir= as C:\WINDOWS where MSDOS.SYS names no Windows folder, so
+ * IO.SYS knows where that WIN.COM is (ADR-463). @p text, @p length bytes of
+ * MSDOS.SYS, is also the room the edits are made in, and is overwritten;
+ * @p out has as much. @p changed says whether there was anything to do: when
+ * not, @p out holds nothing.
+ */
+setup_ini_result_t setup_start_win_com_settings(char *text, uint32_t length, char *out,
+                                                uint32_t size, uint32_t *out_length, bool *changed);
+
 #endif

@@ -547,10 +547,14 @@ static bool write_edited(const char *path, uint32_t length)
     return written || fail("write ", path);
 }
 
-/* MS-DOS 7 runs WIN.COM from its Windows folder: F95 takes its place, and BootGUI=1 has it run. */
+/*
+ * MS-DOS 7 runs WIN.COM from its Windows folder: F95 takes its place, BootGUI=1
+ * has it run, and [Paths] names C:\WINDOWS where MSDOS.SYS named no folder.
+ */
 static bool start_through_win_com(const char *msdos, uint32_t length)
 {
     uint32_t edited;
+    bool changed;
 
     if (setup_ini_get(msdos, length, "Paths", "WinDir", setup.value, PATH_SIZE) &&
         !setup_text_same(setup.value, WINDOWS_FOLDER)) {
@@ -559,18 +563,12 @@ static bool start_through_win_com(const char *msdos, uint32_t length)
     if (!replace_file(F95_PATH, WIN_COM)) {
         return false;
     }
-    if (!setup_ini_get(msdos, length, "Options", "BootGUI", setup.value, PATH_SIZE) ||
-        !setup_text_same(setup.value, "1")) {
-        if (!keep_copy(MSDOS_SYS)) {
-            return false;
-        }
-        if (setup_ini_set(msdos, length, "Options", "BootGUI", "1", setup.edit_out, EDIT_SIZE,
-                          &edited) != SetupIniOk) {
-            return fail("change ", MSDOS_SYS);
-        }
-        if (!write_edited(MSDOS_SYS, edited)) {
-            return false;
-        }
+    if (setup_start_win_com_settings(setup.edit_in, length, setup.edit_out, EDIT_SIZE, &edited,
+                                     &changed) != SetupIniOk) {
+        return fail("change ", MSDOS_SYS);
+    }
+    if (changed && (!keep_copy(MSDOS_SYS) || !write_edited(MSDOS_SYS, edited))) {
+        return false;
     }
     dos16_serial_line("SETUP: F95 starts this machine through C:\\WINDOWS\\WIN.COM");
 

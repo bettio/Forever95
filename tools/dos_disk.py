@@ -138,6 +138,15 @@ MACHINE_AUTOEXEC_BAT = (
     "C:\\FDOS\\BIN\\SHSUCDX.COM /QQ /D:FDCD0001\r\n"
     "ECHO DOS: ready>COM1\r\n"
 )
+# A bare FreeDOS (--bare), what FORMAT and SYS leave on a disk a person prepared from a boot
+# floppy: the kernel and its shell, no FDCONFIG.SYS, no drivers. Its AUTOEXEC.BAT holds only
+# the line that tells a test DOS is ready, which a person's would not.
+BARE_AUTOEXEC_BAT = (
+    "@ECHO OFF\r\n"
+    "ECHO DOS: ready>COM1\r\n"
+)
+# What Windows 95's own SYS leaves in MSDOS.SYS, measured (ADR-463): a line that is no setting.
+BARE_MSDOS_SYS = ";SYS\r\n"
 # A Windows 95 machine at the prompt MS-DOS mode gives: Windows is there, and does not start.
 WINDOWS_MSDOS_SYS = MSDOS_SYS.replace("BootGUI=1", "BootGUI=0")
 WINDOWS_AUTOEXEC_BAT = (
@@ -391,7 +400,9 @@ def make_disk(args, made, work):
     if args.kind == "freedos":
         volume.put(os.path.join(args.freedos, "KERNEL.SYS"), "KERNEL.SYS", ["+s", "+r"])
         volume.put(os.path.join(args.freedos, "COMMAND.COM"), "COMMAND.COM")
-    if args.machine and args.kind == "freedos":
+    if args.machine and args.kind == "freedos" and args.bare:
+        volume.put_text("AUTOEXEC.BAT", BARE_AUTOEXEC_BAT, "AUTOEXEC.BAT")
+    elif args.machine and args.kind == "freedos":
         volume.folder("FDOS")
         volume.folder("FDOS/BIN")
         volume.put(os.path.join(args.freedos, "HIMEMX.EXE"), "FDOS/BIN/HIMEMX.EXE")
@@ -399,7 +410,13 @@ def make_disk(args, made, work):
         volume.put(os.path.join(args.freedos, "SHSUCDX.COM"), "FDOS/BIN/SHSUCDX.COM")
         volume.put_text("FDCONFIG.SYS", MACHINE_FDCONFIG_SYS, "FDCONFIG.SYS")
         volume.put_text("AUTOEXEC.BAT", MACHINE_AUTOEXEC_BAT, "AUTOEXEC.BAT")
-    if args.machine and args.kind == "msdos":
+    if args.machine and args.kind == "msdos" and args.bare:
+        # As Windows 95's SYS leaves a disk: the attributes it gives each file, measured.
+        volume.put(os.path.join(args.msdos, "IO.SYS"), "IO.SYS", ["+h", "+s", "+r", "-a"])
+        volume.put_text("MSDOS.SYS", BARE_MSDOS_SYS, "MSDOS.SYS", ["+h", "+s", "+r", "-a"])
+        volume.put(os.path.join(args.msdos, "COMMAND.COM"), "COMMAND.COM", ["+r", "-a"])
+        volume.put_text("AUTOEXEC.BAT", BARE_AUTOEXEC_BAT, "AUTOEXEC.BAT")
+    elif args.machine and args.kind == "msdos":
         # IO.SYS first in the root, so that the boot sector finds it.
         volume.put(os.path.join(args.msdos, "IO.SYS"), "IO.SYS", ["+h", "+s", "+r"])
         volume.put_text("MSDOS.SYS", WINDOWS_MSDOS_SYS + MSDOS_SYS_PAD * 12, "MSDOS.SYS",
@@ -442,6 +459,9 @@ def main():
                         help="a file for C:\\WINDOWS\\SYSTEM\\F95, under its short name")
     parser.add_argument("--machine", action="store_true",
                         help="a machine Setup installs on: DOS alone, FreeDOS with its CD driver")
+    parser.add_argument("--bare", action="store_true",
+                        help="a machine with its DOS as FORMAT and SYS leave it: FreeDOS's with "
+                             "no drivers and no FDCONFIG.SYS, MS-DOS 7.1's with no Windows")
     parser.add_argument("--size", type=int, default=64, help="a machine's disk, in MiB")
     parser.add_argument("--windows", help="a Windows 95 machine's WINDOWS and Program Files")
     parser.add_argument("--put", action="append", default=[], metavar="DIR=FOLDER",
@@ -450,8 +470,10 @@ def main():
 
     if args.machine and (args.base or args.f95 or args.boot_list or args.file):
         parser.error("--machine is a machine on a fresh disk, and takes no F95 files")
-    if args.machine and (args.kind == "msdos") != bool(args.windows):
-        parser.error("a machine takes --windows exactly when it is an MS-DOS one")
+    if args.bare and not args.machine:
+        parser.error("--bare is a machine's")
+    if args.machine and (args.kind == "msdos" and not args.bare) != bool(args.windows):
+        parser.error("a machine takes --windows exactly when it is a Windows 95 one")
     if not args.machine and not args.base:
         parser.error("a disk that starts F95 needs --base")
     if not args.machine and (bool(args.f95) != bool(args.boot_list) or

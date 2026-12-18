@@ -200,3 +200,52 @@ setup_ini_result_t setup_start_add(const char *batch, uint32_t length, const cha
 
     return output.overrun ? SetupIniTooLong : SetupIniOk;
 }
+
+/* A Windows folder's path, as long as MSDOS.SYS's [Paths] gives one. */
+#define FOLDER_ROOM 128
+
+setup_ini_result_t setup_start_win_com_settings(char *text, uint32_t length, char *out,
+                                                uint32_t size, uint32_t *out_length, bool *changed)
+{
+    static const struct
+    {
+        const char *section;
+        const char *key;
+        const char *value;
+        bool kept_when_there;
+    } settings[] = {
+        {"Options", "BootGUI", "1", false},
+        {"Paths", "WinDir", "C:\\WINDOWS", true},
+        {"Paths", "WinBootDir", "C:\\WINDOWS", true},
+    };
+    char value[FOLDER_ROOM];
+    const char *from = text;
+    char *to = out;
+
+    *changed = false;
+    *out_length = length;
+    for (uint32_t i = 0; i < sizeof(settings) / sizeof(settings[0]); i++) {
+        bool there = setup_ini_get(from, *out_length, settings[i].section, settings[i].key, value,
+                                   sizeof(value));
+
+        if (there && (settings[i].kept_when_there || setup_text_same(value, settings[i].value))) {
+            continue;
+        }
+        setup_ini_result_t result = setup_ini_set(from, *out_length, settings[i].section,
+                                                  settings[i].key, settings[i].value, to, size,
+                                                  out_length);
+        if (result != SetupIniOk) {
+            return result;
+        }
+        *changed = true;
+        from = to;
+        to = to == out ? text : out;
+    }
+    if (*changed && from != out) {
+        for (uint32_t i = 0; i < *out_length; i++) {
+            out[i] = from[i];
+        }
+    }
+
+    return SetupIniOk;
+}
