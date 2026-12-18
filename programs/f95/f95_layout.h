@@ -76,4 +76,20 @@ bool f95_layout_staging(const F95Layout *layout, uint32_t free_start, uint32_t f
  */
 bool f95_layout_available(const F95Region *regions, uint32_t count, uint32_t start, uint32_t end);
 
+/* At most this many regions come from a BIOS's sizes alone. */
+#define F95_SIZED_REGIONS 3U
+
+/**
+ * @brief The memory map a BIOS without INT 15h E820h gives by sizes alone
+ *
+ * Conventional memory from 0 (INT 12h, in KB), the memory from 1 MB below
+ * 16 MB (E801h's first answer, or 88h's, in KB) and the memory from 16 MB
+ * (E801h's 64 KB blocks), each available; a size of 0 gives no region.
+ *
+ * @return how many regions it wrote into @p regions, which holds
+ *         F95_SIZED_REGIONS
+ */
+uint32_t f95_layout_sized_regions(uint32_t conventional_kb, uint32_t below_16m_kb,
+                                  uint32_t above_16m_blocks, F95Region *regions);
+
 #endif

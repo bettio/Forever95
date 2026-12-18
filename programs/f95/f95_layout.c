@@ -115,3 +115,33 @@ bool f95_layout_available(const F95Region *regions, uint32_t count, uint32_t sta
 
     return true;
 }
+
+static uint32_t sized_region(F95Region *region, uint32_t base, uint32_t length)
+{
+    if (length == 0) {
+        return 0;
+    }
+    region->base_low = base;
+    region->base_high = 0;
+    region->length_low = length;
+    region->length_high = 0;
+    region->type = F95_REGION_AVAILABLE;
+
+    return 1;
+}
+
+uint32_t f95_layout_sized_regions(uint32_t conventional_kb, uint32_t below_16m_kb,
+                                  uint32_t above_16m_blocks, F95Region *regions)
+{
+    uint32_t count = 0;
+
+    count += sized_region(&regions[count], 0, conventional_kb * 1024U);
+    count += sized_region(&regions[count], 0x100000U, below_16m_kb * 1024U);
+    /* Below 4 GB, where the regions end. */
+    if (above_16m_blocks > 0xFEFFU) {
+        above_16m_blocks = 0xFEFFU;
+    }
+    count += sized_region(&regions[count], 0x1000000U, above_16m_blocks * 0x10000U);
+
+    return count;
+}

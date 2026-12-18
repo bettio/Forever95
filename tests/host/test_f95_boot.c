@@ -345,6 +345,28 @@ static void check_available(void)
 static uint8_t low[0x10000];
 static BootInfo info;
 
+static void check_sized_regions(void)
+{
+    F95Region regions[F95_SIZED_REGIONS];
+    uint32_t count = f95_layout_sized_regions(639, 15360, 2000, regions);
+
+    host_expect("layout.sized_three", count == 3);
+    host_expect("layout.sized_conventional", regions[0].base_low == 0 &&
+                                                 regions[0].length_low == 639U * 1024U &&
+                                                 regions[0].type == F95_REGION_AVAILABLE);
+    host_expect("layout.sized_below_16m",
+                regions[1].base_low == 0x100000U && regions[1].length_low == 15360U * 1024U);
+    host_expect("layout.sized_above_16m",
+                regions[2].base_low == 0x1000000U && regions[2].length_low == 2000U * 0x10000U);
+    count = f95_layout_sized_regions(640, 64512, 0, regions);
+    host_expect("layout.sized_old_bios", count == 2 && regions[1].length_low == 64512U * 1024U);
+    host_expect("layout.sized_kernel_fits",
+                f95_layout_available(regions, count, 0x100000U, 0x400000U));
+    count = f95_layout_sized_regions(640, 15360, 0xFFFFU, regions);
+    host_expect("layout.sized_below_4g",
+                count == 3 && regions[2].base_low + regions[2].length_low > regions[2].base_low);
+}
+
 static void check_info(void)
 {
     F95Framebuffer framebuffer = {0xFD000000U, 2560, 640, 480, 32, 16, 8, 8, 8, 0, 8};
@@ -412,5 +434,6 @@ void test_f95_boot(void)
     check_elf();
     check_layout();
     check_available();
+    check_sized_regions();
     check_info();
 }

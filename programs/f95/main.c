@@ -414,6 +414,23 @@ static bool read_memory_map(void)
     } while (cursor != 0 && boot.regions_len < REGIONS_MAX);
 
     if (boot.regions_len == 0) {
+        /* A BIOS older than E820h gives the memory by sizes: E801h, else 88h. */
+        uint32_t below_16m_kb = 0;
+        uint32_t above_16m_blocks = 0;
+
+        if (!f95_bios_e801(&below_16m_kb, &above_16m_blocks)) {
+            above_16m_blocks = 0;
+            if (!f95_bios_extended_kb(&below_16m_kb)) {
+                below_16m_kb = 0;
+            }
+        }
+        boot.regions_len = f95_layout_sized_regions(f95_bios_conventional_kb(), below_16m_kb,
+                                                    above_16m_blocks, boot.regions);
+        for (uint32_t i = 0; i < boot.regions_len; i++) {
+            f95_info_region(boot.map + i * F95_INFO_REGION_SIZE, &boot.regions[i]);
+        }
+    }
+    if (boot.regions_len == 0) {
         dos16_say("F95: the BIOS gives no memory map");
         return false;
     }

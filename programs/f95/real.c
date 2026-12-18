@@ -300,6 +300,57 @@ bool f95_a20_on(void)
     return equal != 0;
 }
 
+/* Conventional memory, in KB (INT 12h), which every BIOS gives. */
+uint32_t f95_bios_conventional_kb(void)
+{
+    uint32_t ax;
+
+    __asm__ volatile("int $0x12" : "=a"(ax) : : "memory");
+
+    return ax & 0xFFFFU;
+}
+
+/*
+ * INT 15h E801h, before E820h: the KB between 1 MB and 16 MB and the 64 KB
+ * blocks above 16 MB. Some BIOSes answer in CX and DX instead of AX and BX.
+ */
+bool f95_bios_e801(uint32_t *below_16m_kb, uint32_t *above_16m_blocks)
+{
+    uint32_t ax;
+    uint32_t bx;
+    uint32_t cx = 0;
+    uint32_t dx = 0;
+    bool failed;
+
+    __asm__ volatile("int $0x15"
+                     : "=@ccc"(failed), "=a"(ax), "=b"(bx), "+c"(cx), "+d"(dx)
+                     : "a"(0xE801U)
+                     : "memory");
+    if (failed || (ax & 0xFF00U) == 0x8600U) {
+        return false;
+    }
+    if ((ax & 0xFFFFU) == 0 && (bx & 0xFFFFU) == 0) {
+        ax = cx;
+        bx = dx;
+    }
+    *below_16m_kb = ax & 0xFFFFU;
+    *above_16m_blocks = bx & 0xFFFFU;
+
+    return *below_16m_kb != 0;
+}
+
+/* INT 15h 88h, the oldest: the KB above 1 MB, at most 64 MB. */
+bool f95_bios_extended_kb(uint32_t *kb)
+{
+    uint32_t ax;
+    bool failed;
+
+    __asm__ volatile("int $0x15" : "=@ccc"(failed), "=a"(ax) : "a"(0x8800U) : "memory");
+    *kb = ax & 0xFFFFU;
+
+    return !failed && *kb != 0;
+}
+
 bool f95_xms_find(void)
 {
     uint32_t ax;

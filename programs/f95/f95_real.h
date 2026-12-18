@@ -43,6 +43,9 @@ void f95_io_delay(void);
 bool f95_8042_a20(bool standard);
 uint32_t f95_bios_ticks(void);
 bool f95_a20_on(void);
+uint32_t f95_bios_conventional_kb(void);
+bool f95_bios_e801(uint32_t *below_16m_kb, uint32_t *above_16m_blocks);
+bool f95_bios_extended_kb(uint32_t *kb);
 
 /* real.c: the XMS driver */
 bool f95_xms_find(void);
