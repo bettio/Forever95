@@ -1,0 +1,10 @@
+# The ISO 9660 reader's test discs (ADR-466), with and without Joliet's long
+# names: files in the root and three folders down, a long name and a name in
+# mixed case, each with a stamp of its own.
+dir DIR time=1995-08-24T12:00
+dir DIR\SUB time=1995-08-24T12:01
+dir DIR\SUB\DEEPER time=1995-08-24T12:02
+fill README.TXT 100 x64 time=1995-08-24T12:00:10
+fill "A long file name.txt" 2049 x64 time=1996-02-29T23:59:58
+fill DIR\SUB\DEEPER\LAST.TXT 5000 zero time=1999-12-31T00:00
+fill DIR\MiXeD.Txt 3 x64 time=1995-08-24T12:03

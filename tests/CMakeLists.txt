@@ -285,6 +285,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/components/display/vbe.c"
         "${CMAKE_SOURCE_DIR}/components/display/present.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_fat_match.c"
+        "${CMAKE_SOURCE_DIR}/components/cdfs/iso9660.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_iso9660.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/device_names.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_device_names.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/surface.c"
@@ -450,7 +452,14 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_proc.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_msg.c")
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list display_vbe display_present disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
+    # The ISO 9660 reader's discs (ADR-466), tests/cds/iso.txt with and without
+    # Joliet's long names, which host.iso9660 reads where the build made them.
+    forever95_build_cd(NAME iso_plain MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/cds/iso.txt"
+                       LABEL ISOTEST OUT_VARIABLE iso_plain_cd)
+    forever95_build_cd(NAME iso_joliet MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/cds/iso.txt"
+                       LABEL ISOTEST JOLIET OUT_VARIABLE iso_joliet_cd)
+
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list display_vbe display_present disk_image fat_match iso9660 device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -462,6 +471,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/*.h"
         "${CMAKE_SOURCE_DIR}/components/include/forever95/*.h"
         "${CMAKE_SOURCE_DIR}/components/fat/match.h"
+        "${CMAKE_SOURCE_DIR}/components/cdfs/*.h"
         "${CMAKE_SOURCE_DIR}/components/display/*.h"
         "${CMAKE_SOURCE_DIR}/programs/init/hive.h"
         "${CMAKE_SOURCE_DIR}/programs/views/icon_layout.h"
@@ -497,6 +507,7 @@ if(FOREVER95_HOST_CC)
                 "-DFOREVER95_FIXTURE_DIR=${CMAKE_SOURCE_DIR}/tests/fixtures"
                 "-DFOREVER95_W95T_RESULTS=${CMAKE_SOURCE_DIR}/w95tests/REF/OSR2/RESULTS/AUTO"
                 "-DFOREVER95_LOCAL_DIR=${CMAKE_SOURCE_DIR}/local"
+                "-DFOREVER95_CDS_DIR=${CMAKE_BINARY_DIR}/cds"
                 "-DFOREVER95_SCENE_PRIMITIVES_SHA256=\"${FOREVER95_SCENE_PRIMITIVES_SHA256}\""
                 -I "${CMAKE_SOURCE_DIR}/kernel/libk"
                 -I "${CMAKE_SOURCE_DIR}/kernel/boot"
@@ -530,6 +541,7 @@ if(FOREVER95_HOST_CC)
                 -I "${CMAKE_SOURCE_DIR}/kernel/gui"
                 -I "${CMAKE_SOURCE_DIR}/kernel/input"
                 -I "${CMAKE_SOURCE_DIR}/components/fat"
+                -I "${CMAKE_SOURCE_DIR}/components/cdfs"
                 -I "${CMAKE_SOURCE_DIR}/components/display"
                 -o "${host_test_binary}" ${host_test_sources}
         DEPENDS ${host_test_sources} ${host_test_headers} ${host_test_defs}

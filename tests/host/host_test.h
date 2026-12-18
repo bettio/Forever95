@@ -202,6 +202,7 @@ void test_start_list(void);
 
 void test_disk_image(void);
 void test_fat_match(void);
+void test_iso9660(void);
 void test_device_names(void);
 
 void test_reloc(void);
