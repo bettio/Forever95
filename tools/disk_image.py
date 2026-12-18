@@ -55,7 +55,10 @@ line after the drop, in that line's place.
 mtools writes the volume (it is on the PATH through tools/env.sh), with
 every time it writes fixed by SOURCE_DATE_EPOCH unless an entry gives its
 own, and the volume's serial fixed, so the same manifest always makes the
-same disk.
+same disk. Each disk is made in a scratch folder, in memory when there is
+room there, and put in OUT's place only when its bytes differ from what OUT
+holds (tools/media_files.py): an unchanged disk keeps its file and its date,
+so nothing made from it is made again.
 
 With --ide, the same files also go on a disk for an IDE drive (ADR-194): a
 raw file of 64 MiB, small enough to copy, one FAT32 partition at sector 63
@@ -87,6 +90,7 @@ import time
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import media_files  # noqa: E402
 import shell_link  # noqa: E402
 
 SECTOR = 512
@@ -525,22 +529,29 @@ def kept_pages(raw):
     return pages
 
 
-def write_sparse(raw, out):
+def write_sparse(raw, out, work):
     pages = kept_pages(raw)
     header = MAGIC + struct.pack("<IIIIIII", VERSION, SECTOR, PAGE, DISK_SECTORS, len(pages), 0, 0)
-    partial = out + ".part"
-    with open(partial, "wb") as handle:
+    made = os.path.join(work, "disk.f95d")
+    with open(made, "wb") as handle:
         handle.write(header)
         handle.write(b"".join(struct.pack("<I", number) for number, _ in pages))
         for _, data in pages:
             handle.write(data)
-    os.replace(partial, out)
+    media_files.install(made, out)
     return len(pages)
+
+
+def scratch(out):
+    """A folder to make a disk in: the 4 GiB disk is sparse, and what it, its IDE
+    twin and the files staged for each hold is far less than 256 MiB."""
+    return media_files.scratch_dir("disk_image-", 256 << 20, os.path.dirname(os.path.abspath(out)))
 
 
 def make(manifest, out, raw_out=None, ide_out=None):
     entries = read_manifest(manifest)
-    with tempfile.TemporaryDirectory() as work:
+    work = scratch(out)
+    try:
         raw = raw_out or os.path.join(work, "disk.img")
         with open(raw, "wb") as handle:
             handle.write(master_boot_record())
@@ -548,29 +559,34 @@ def make(manifest, out, raw_out=None, ide_out=None):
         write_volume(raw, entries, work)
         if ide_out is not None:
             make_ide(entries, ide_out, work)
-        return write_sparse(raw, out)
+        return write_sparse(raw, out, work)
+    finally:
+        media_files.remove(work)
 
 
 def make_ide(entries, out, work):
     """The same files on the IDE disk, written whole: a raw image a drive serves as it is."""
-    partial = out + ".part"
-    with open(partial, "wb") as handle:
+    made = os.path.join(work, "ide.img")
+    with open(made, "wb") as handle:
         handle.write(ide_boot_record())
         handle.truncate(IDE_SECTORS * SECTOR)
-    write_volume(partial, entries, work, ide=True)
-    os.replace(partial, out)
+    write_volume(made, entries, work, ide=True)
+    media_files.install(made, out)
 
 
 def make_fat12(manifest, out):
     """DISK2.SH's disk with the manifest's files on it, written whole."""
     entries = read_manifest(manifest)
-    with tempfile.TemporaryDirectory() as work:
-        partial = out + ".part"
-        with open(partial, "wb") as handle:
+    work = scratch(out)
+    try:
+        made = os.path.join(work, "fat12.img")
+        with open(made, "wb") as handle:
             handle.write(fat12_boot_record())
             handle.truncate(FAT12_SECTORS * SECTOR)
-        write_volume(partial, entries, work, fat12=True)
-        os.replace(partial, out)
+        write_volume(made, entries, work, fat12=True)
+        media_files.install(made, out)
+    finally:
+        media_files.remove(work)
 
 
 def main(argv):

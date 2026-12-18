@@ -8,7 +8,8 @@ A manifest makes a disk of the guest's shape whose pages are the ones
 holding anything, whose entries mtools reads back, and whose bytes are the
 same each time; the stamps, attribute bytes and contents its entries give
 come back slot for slot (tools/fat_entries.py); each malformed manifest is
-refused for its own reason.
+refused for its own reason. A disk made again from what made it keeps its
+file and its date, and one whose files changed is put in its place.
 
   test_disk_image.py TOOLS_DIR
 """
@@ -248,6 +249,33 @@ def main():
         expect(tool.main([manifest, again]) == 0, "the same manifest again")
         with open(again, "rb") as handle:
             expect(handle.read() == image, "the same manifest makes the same bytes")
+
+        # Made again from the same files, each disk keeps its file and its date, so
+        # nothing made from it is made again; from a changed file, each is replaced.
+        write(os.path.join(work, "note.txt"), "one\r\n")
+        noted = os.path.join(work, "noted.txt")
+        write(noted, "file NOTE.TXT note.txt\n")
+        kept = [os.path.join(work, name) for name in ("KEPT.DSK", "KEPT.IMG", "KEPT_D.IMG")]
+
+        def make_kept():
+            return (tool.main([noted, kept[0], "--ide", kept[1]]) == 0 and
+                    tool.main(["--fat12", noted, kept[2]]) == 0)
+
+        def files_of(paths):
+            return [(os.stat(path).st_ino, os.stat(path).st_mtime_ns) for path in paths]
+
+        expect(make_kept(), "the disks to make again")
+        first = files_of(kept)
+        expect(make_kept(), "the same disks again")
+        expect(files_of(kept) == first, "the same files leave each disk's file as it was")
+        write(os.path.join(work, "note.txt"), "two\r\n")
+        expect(make_kept(), "the disks from a changed file")
+        changed = files_of(kept)
+        expect(all(old != new for old, new in zip(first, changed)),
+               "a changed file puts each disk in its place again")
+        listing = mtools(["mtype", "-i", kept[1] + "@@32256", "::/NOTE.TXT"])
+        expect(listing.returncode == 0 and listing.stdout.strip() == "two",
+               "the IDE disk put in place holds the changed file: %r" % listing.stdout)
 
         # A manifest that includes another, from a directory of its own.
         sub = os.path.join(work, "sub")

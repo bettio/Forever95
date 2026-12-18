@@ -85,7 +85,8 @@ function(forever95_build_system)
 endfunction()
 
 # A disk the RAM disk serves (ADR-180), made at build time from a manifest by
-# tools/disk_image.py with the bundled mtools. Its file is always C.DSK, the
+# tools/disk_image.py with the bundled mtools, and written only where its
+# bytes change (tools/media_files.py). Its file is always C.DSK, the
 # module the RAM disk reads, in a directory of its own named after NAME; the
 # global property FOREVER95_DISK_<NAME> names it for tests made elsewhere
 # (forever95_add_w95t_test's DISK). With IDE, the same files also go on the
@@ -107,6 +108,7 @@ function(forever95_build_disk)
             COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV} ${Python3_EXECUTABLE}
                     "${CMAKE_SOURCE_DIR}/tools/disk_image.py" --fat12 "${DISK_MANIFEST}" "${file}"
             DEPENDS "${DISK_MANIFEST}" ${DISK_FILES} "${CMAKE_SOURCE_DIR}/tools/disk_image.py"
+                    "${CMAKE_SOURCE_DIR}/tools/media_files.py"
             COMMENT "Making the disk ${DISK_NAME}"
             VERBATIM)
         add_custom_target(disk_${DISK_NAME} ALL DEPENDS "${file}")
@@ -129,6 +131,7 @@ function(forever95_build_disk)
                 "${CMAKE_SOURCE_DIR}/tools/disk_image.py" "${DISK_MANIFEST}" "${file}"
                 ${ide_arguments}
         DEPENDS "${DISK_MANIFEST}" ${DISK_FILES} "${CMAKE_SOURCE_DIR}/tools/disk_image.py"
+                "${CMAKE_SOURCE_DIR}/tools/media_files.py"
         COMMENT "Making the disk ${DISK_NAME}"
         VERBATIM)
     add_custom_target(disk_${DISK_NAME} ALL DEPENDS ${outputs})
