@@ -38,6 +38,11 @@ A run's copy of a disk reads back as its source, whatever an earlier run left
 under its name, and only the blocks that hold data are written: the free space
 stays holes, so the work directory has to be on a file system that keeps them.
 
+An input script's until waits for its text past what the step before matched,
+so the byte that ends the script comes only once the guest has printed it,
+twice for two; a guest that ends first is a failure. A disk boot's CDs are
+read-only drives on the secondary channel.
+
   test_run_qemu_test.py TOOLS_DIR WORK_DIR
 """
 import argparse
@@ -109,6 +114,33 @@ sys.stdout.flush()
 if boots == 3:
     time.sleep(60)
 print("TEST_RESULT: PASS")
+"""
+
+
+# A guest that says when the harness's byte came: before its first prompt, between its
+# two, or after both, as an input script that waits for each lets it.
+PROMPTED = """
+import select, sys, time
+out = sys.stdout
+def early():
+    if select.select([sys.stdin], [], [], 0.3)[0]:
+        out.write("early\\n")
+        out.flush()
+        sys.stdin.readline()
+        return True
+    return False
+out.write("ready\\n")
+out.flush()
+if not early():
+    out.write("prompt\\n")
+    out.flush()
+    if not early():
+        out.write("prompt\\n")
+        out.flush()
+        sys.stdin.readline()
+        out.write("answered\\n")
+out.write("TEST_RESULT: PASS\\n")
+out.flush()
 """
 
 
@@ -225,6 +257,32 @@ def main():
         expect("a wait needs milliseconds", False)
     except ValueError:
         pass
+
+    with open(script, "w", encoding="utf-8") as file:
+        file.write("until SETUP: press  ENTER # its prompt\n")
+    expect("until keeps its text whole, up to a comment",
+           harness.read_input_script(script) == [{"until": b"SETUP: press  ENTER"}])
+    with open(script, "w", encoding="utf-8") as file:
+        file.write("until\n")
+    try:
+        harness.read_input_script(script)
+        expect("until needs a text", False)
+    except ValueError:
+        pass
+
+    def prompted(batches):
+        return harness.run_guest([sys.executable, "-c", PROMPTED], 30, input_batches=batches,
+                                 input_ready="ready")
+
+    output, _, errors = prompted([{"until": b"prompt"}, {"until": b"prompt"}])
+    expect("two untils wait for both prompts before the byte",
+           "answered" in output and "early" not in output and errors == [])
+    output, _, errors = prompted([])
+    expect("without them the byte comes at once", "early" in output and "answered" not in output)
+    _, _, errors = harness.run_guest([sys.executable, "-c", "print('ready', flush=True)"], 30,
+                                     input_batches=[{"until": b"never"}], input_ready="ready")
+    expect("a guest that ends before the text is a failure",
+           errors == ["input injection failed: the guest ended before it printed never"])
 
     taken = []
 
@@ -355,6 +413,22 @@ def main():
     expect("a disk boot starts the master through the BIOS",
            "-boot" in disk and disk[disk.index("-boot") + 1] == "c" and
            "-cdrom" not in disk and "-kernel" not in disk)
+
+    # A disk boot's CDs (ADR-459): read only, on the secondary channel, the disk booted.
+    args = argparse.Namespace(qemu="qemu", memory=64, cpu=None, rtc=None, qmp_socket=None,
+                              drive_copy="c.img", slave_copy=None, iso=None, kernel=None,
+                              append=None, initrd=None, vga=None, disk_boot=True,
+                              cd=["setup.iso", "win95.iso"])
+    disk = harness.build_command(args)
+    expect("a disk boot's two CDs, read only, the disk booted",
+           "file=setup.iso,format=raw,if=ide,index=2,media=cdrom,readonly=on" in disk and
+           "file=win95.iso,format=raw,if=ide,index=3,media=cdrom,readonly=on" in disk and
+           "-boot" in disk and disk[disk.index("-boot") + 1] == "c" and "-cdrom" not in disk)
+    refusal = subprocess.run(
+        [sys.executable, os.path.join(tools, "run_qemu_test.py"), "--kernel", "k", "--log",
+         os.path.join(work, "refused.log"), "--cd", "setup.iso"], capture_output=True, text=True)
+    expect("--cd refuses a boot that is not a disk's",
+           refusal.returncode == 2 and "--cd needs --disk-boot" in refusal.stderr)
 
     for failure in failures:
         print(f"FAIL {failure}")

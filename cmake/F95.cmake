@@ -154,22 +154,33 @@ function(forever95_build_f95_disk)
     set(${F95_OUT_VARIABLE} "${disk}" PARENT_SCOPE)
 endfunction()
 
-# forever95_add_f95_test(NAME <test> DISK <F95 disk> [BOOTS <n>]
+# forever95_add_f95_test(NAME <test> DISK <F95 disk> [SLAVE <disk>] [CD <ISO>...]
+#                        [BOOTS <n>]
 #                        [BOOT_INPUT "N:SCRIPT:READY"...] [BOOT_DONE "N:TEXT"...]
 #                        [BOOT_EXPECT "N:TEXT"...] [EXPECT ...] [REJECT ...]
 #                        [TIMEOUT <s>] [LABELS ...])
 # boots the disk through the BIOS, its DOS and F95, once or BOOTS times on
-# one copy of it. Each BOOT_INPUT plays tests/input_events/SCRIPT in boot N
-# once it prints READY; BOOT_DONE ends boot N once it prints TEXT, which is
-# then its line for having finished well, and otherwise a boot finishes at
-# the runtime kernel's RUN: done. The timeout is each boot's own.
+# one copy of it. SLAVE names a second disk, the primary channel's slave,
+# copied once for the test too; each CD is a data CD in a drive of the
+# secondary channel, the master first (ADR-459). Each BOOT_INPUT plays
+# tests/input_events/SCRIPT in boot N once it prints READY; BOOT_DONE ends
+# boot N once it prints TEXT, which is then its line for having finished
+# well, and otherwise a boot finishes at the runtime kernel's RUN: done. The
+# timeout is each boot's own.
 function(forever95_add_f95_test)
-    cmake_parse_arguments(TEST "" "NAME;DISK;BOOTS;TIMEOUT"
-                          "BOOT_INPUT;BOOT_DONE;BOOT_EXPECT;EXPECT;REJECT;LABELS" ${ARGN})
+    cmake_parse_arguments(TEST "" "NAME;DISK;SLAVE;BOOTS;TIMEOUT"
+                          "CD;BOOT_INPUT;BOOT_DONE;BOOT_EXPECT;EXPECT;REJECT;LABELS" ${ARGN})
 
     get_property(disk GLOBAL PROPERTY FOREVER95_IDE_DISK_${TEST_DISK})
     if(NOT disk)
         message(FATAL_ERROR "${TEST_NAME}: no F95 disk called ${TEST_DISK}")
+    endif()
+    set(slave "")
+    if(TEST_SLAVE)
+        get_property(slave GLOBAL PROPERTY FOREVER95_IDE_DISK_${TEST_SLAVE})
+        if(NOT slave)
+            message(FATAL_ERROR "${TEST_NAME}: no disk called ${TEST_SLAVE}")
+        endif()
     endif()
     if(NOT TEST_BOOTS)
         set(TEST_BOOTS 1)
@@ -188,6 +199,12 @@ function(forever95_add_f95_test)
     if(TEST_BOOTS GREATER 1)
         list(APPEND harness_args --boots ${TEST_BOOTS})
     endif()
+    if(slave)
+        list(APPEND harness_args --slave-drive "${slave}")
+    endif()
+    foreach(cd IN LISTS TEST_CD)
+        list(APPEND harness_args --cd "${cd}")
+    endforeach()
     foreach(entry IN LISTS TEST_BOOT_INPUT)
         string(REGEX MATCH "^([0-9]+):([^:]+):(.+)$" matched "${entry}")
         if(NOT matched)

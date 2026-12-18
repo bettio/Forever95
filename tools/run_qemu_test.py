@@ -114,9 +114,14 @@ def build_command(args):
         command += ["-boot", "d"]
 
     # A disk boot (ADR-450): the BIOS starts the master's own boot code, as a
-    # machine with DOS on its disk starts, and DOS starts the kernel.
+    # machine with DOS on its disk starts, and DOS starts the kernel. Its CDs
+    # are data CDs on the secondary channel, which only the disk's DOS reads
+    # (ADR-459): read only, so every run shares the build's own.
     if getattr(args, "disk_boot", False):
         command += ["-boot", "c"]
+        for index, cd in enumerate(getattr(args, "cd", None) or []):
+            command += ["-drive", f"file={cd},format=raw,if=ide,index={2 + index},media=cdrom,"
+                                  "readonly=on"]
     elif args.iso:
         command += ["-cdrom", args.iso]
     else:
@@ -259,6 +264,8 @@ def read_input_script(path):
       wait MS                               a pause before the next step, for
                                             a window to come up that nothing
                                             on the serial line announces
+      until TEXT                            a pause until the guest prints TEXT,
+                                            after what the step before matched
     """
     batches = []
     for number, raw in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
@@ -280,29 +287,48 @@ def read_input_script(path):
             batches += [[button_event(rest[0], True)], [button_event(rest[0], False)]]
         elif verb == "wait" and len(rest) == 1 and rest[0].isdigit():
             batches.append({"wait": int(rest[0]) / 1000})
+        elif verb == "until" and rest:
+            text = raw.split("#", 1)[0].strip()[len(verb):].strip()
+            batches.append({"until": text.encode("utf-8")})
         else:
             raise ValueError(f"{path}:{number}: cannot read: {raw}")
     return batches
 
 
-def inject_input(process, qmp_socket, batches, deadline):
+def inject_input(process, qmp_socket, batches, deadline, output=None, read_more=None):
     """Send the script once the guest is ready, then tell it the input is complete.
 
     Each batch is one input-send-event, which QEMU follows with a sync, so a
     mouse step becomes a packet of its own. QEMU's PS/2 device queues only 16
     bytes, and drops what does not fit, so the batches are paced to let a
-    guest slowed by a loaded host take each one first.
+    guest slowed by a loaded host take each one first. An until step reads
+    the guest's output through @p read_more, which gives b"" once the guest
+    has ended, until @p output holds its text past what the last one matched;
+    QMP is opened only for the first key.
     """
-    qmp = Qmp(qmp_socket, deadline)
+    qmp = None
+    seen = len(output()) if output is not None else 0
     try:
         for events in batches:
+            if isinstance(events, dict) and "until" in events:
+                found = output().find(events["until"], seen)
+                while found < 0:
+                    if not read_more():
+                        raise RuntimeError("the guest ended before it printed "
+                                           + events["until"].decode("utf-8", errors="replace"))
+                    found = output().find(events["until"], seen)
+                seen = found + len(events["until"])
+                continue
             if isinstance(events, dict):
                 time.sleep(events["wait"])
                 continue
+            if qmp is None:
+                qmp = Qmp(qmp_socket, deadline)
             qmp.execute("input-send-event", {"events": events})
             time.sleep(INPUT_PACING_SECONDS)
     finally:
-        qmp.close()
+        if qmp is not None:
+            qmp.close()
     # The input may have ended the guest already, as a program that quits on
     # a key does, and then nothing is left to read that it is complete.
     try:
@@ -355,11 +381,23 @@ def run_guest(command, timeout, screendump=None, qmp_socket=None, input_batches=
         captured = False
         injected = False
         partial = b""
-        for chunk in iter(lambda: process.stdout.read1(4096), b""):
+
+        def take(chunk):
+            nonlocal partial
             chunks.append(chunk)
             if shot_dump is not None:
                 *lines, partial = (partial + chunk).split(b"\n")
                 dump_shots(lines)
+
+        # What an input script waiting for a line reads, on this thread.
+        def read_more():
+            chunk = process.stdout.read1(4096)
+            if chunk:
+                take(chunk)
+            return chunk
+
+        for chunk in iter(lambda: process.stdout.read1(4096), b""):
+            take(chunk)
             if until is not None and b"\n" in chunk and until_line(
                     b"".join(chunks).decode("utf-8", errors="replace"), until):
                 process.kill()
@@ -377,7 +415,8 @@ def run_guest(command, timeout, screendump=None, qmp_socket=None, input_batches=
                     and input_ready.encode() in b"".join(chunks)):
                 injected = True
                 try:
-                    inject_input(process, qmp_socket, input_batches, deadline)
+                    inject_input(process, qmp_socket, input_batches, deadline,
+                                 lambda: b"".join(chunks), read_more)
                 except (OSError, RuntimeError, ValueError) as error:
                     screendump_errors.append(f"input injection failed: {error}")
 
@@ -693,6 +732,9 @@ def main():
                         metavar=("BOOT", "TEXT"),
                         help="end that boot once it prints TEXT, which is then its line for "
                              "having finished well (repeatable, one a boot)")
+    parser.add_argument("--cd", action="append", default=[], metavar="ISO",
+                        help="a data CD in a disk boot's CD drive, the secondary channel's "
+                             "master, then its slave; read only, never copied (ADR-459)")
     parser.add_argument("--disk-boot", action="store_true",
                         help="boot the --drive disk through the BIOS, with no ISO and no "
                              "kernel of the harness's: the disk's DOS starts the kernel "
@@ -755,6 +797,8 @@ def main():
 
     if args.disk_boot and (args.iso or args.kernel or not args.drive):
         parser.error("--disk-boot needs --drive, and takes no --iso or --kernel")
+    if args.cd and (not args.disk_boot or len(args.cd) > 2):
+        parser.error("--cd needs --disk-boot, and takes at most two CDs")
     if not args.iso and not args.kernel and not args.disk_boot:
         parser.error("one of --iso, --kernel or --disk-boot is required")
 
