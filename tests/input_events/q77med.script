@@ -1,0 +1,13 @@
+# Q77MED's discs (ADR-468), changed when its window asked whoever drove the
+# reference machine: W95TCD1 put in a second after the probe starts waiting
+# for it, W95TCD2 in its place a second after the probe has read the first,
+# and the tray emptied a second after it has read the second, so that each
+# wait's first look finds the drive as Windows 95's did.
+wait 1000
+cd 0 w95tcd1.ISO
+until Q77MED|size|s=cd1|
+wait 1000
+cd 0 w95tcd2.ISO
+until Q77MED|nlst|s=cd2|
+wait 1000
+cd 0 eject

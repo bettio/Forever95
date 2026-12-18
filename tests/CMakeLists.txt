@@ -3674,9 +3674,8 @@ forever95_add_w95t_test(Q54PROC
     ALSO_CPU 486)
 
 # Files and directories on C: (Q56DIR, T10), held line for line on the W95T
-# disk, started in C:\W95T as TSTRUN starts it. Only this machine differs:
-# - the reference machine had a CD-ROM as D:, so its drives were C: and D:
-#   (mask 0xC) and D:'s type 5; here only C: is there;
+# disk, started in C:\W95T as TSTRUN starts it, with the reference machine's
+# empty CD-ROM drive as D: (ADR-468). Only this machine differs:
 # - its C: had another serial than the disks tools/disk_image.py makes;
 # - after a rename of short.txt to itself, its rename to SHORT.TXT kept the
 #   long name short.txt there, read as Windows 95's long-name tunnelling
@@ -3686,9 +3685,8 @@ forever95_add_w95t_test(Q54PROC
 forever95_add_w95t_test(Q56DIR
     "ec16f81ee24cca6397b857a151a48295ac72fedd278cea7ab0fe1dba36a629bb"
     DISK w95t
-    REPLACE "|drivesm|mask=0x0000000C|" "|drivesm|mask=0x00000004|"
-            "|dtype|f=d|r=5|" "|dtype|f=d|r=1|"
-            "|label=-|serial=0x3D551322" "|label=-|serial=0x19951108"
+    CD empty
+    REPLACE "|label=-|serial=0x3D551322" "|label=-|serial=0x19951108"
             "|ent|p=self_case|i=0|n=short.txt|" "|ent|p=self_case|i=0|n=SHORT.TXT|"
             "|ent|p=after|i=2|n=short.txt|" "|ent|p=after|i=2|n=SHORT.TXT|"
     LABELS win32)
@@ -3879,14 +3877,14 @@ forever95_add_w95t_test(Q73NAME
 # HOST/DISK2.SH made the reference machine's, beside the W95T C:. Its type,
 # volume and free space, names relative to each drive, aliases and long names
 # in KEEP and the times set on them, names too long, a disk and a root filled
-# until they refuse. Only the machine differs: its drives counted the CD-ROM
-# at E:, and the run took the time it took.
+# until they refuse, with the reference machine's empty CD-ROM drive as E:
+# (ADR-468). Only the machine differs: the run took the time it took.
 forever95_add_w95t_test(Q72FLOP
     "29c33d65df0772b754075d3d1cd2c796f2564713368cd8225a33eadfcc972b83"
     DISK w95t
     SLAVE_DRIVE flop
+    CD empty
     TIMEOUT 60
-    REPLACE "|drivesm|mask=0x0000001C" "|drivesm|mask=0x0000000C"
     MASK "(\\|timem\\|ms=)[0-9]+$" "\\1*"
     LABELS win32)
 
@@ -11760,24 +11758,64 @@ if(FOREVER95_GUI)
     # Two drives (Q77DRV, ADR-206): D:'s volume answers, a child's directories
     # on each drive, copies and moves between C: and D:, D:'s long names and a
     # disk and directories filled until they refuse, on the W95T disk with the
-    # FAT12 D: of Q72FLOP. Its E:, an empty CD-ROM drive, is not built: its
-    # lines are left out, the drive missing from the mask, and the probe's
-    # line for a machine with none stands in for them (a served drive with
-    # nothing mounted holds those rules, fs.unmounted). Masked: the phases'
-    # milliseconds, and whether a copy made a moment after its source has the
-    # same creation time, as here, where a stamp holds no part of a second.
+    # FAT12 D: of Q72FLOP and E:, the empty CD-ROM drive (ADR-468). Masked:
+    # the phases' milliseconds, and whether a copy made a moment after its
+    # source has the same creation time, as here, where a stamp holds no part
+    # of a second.
     forever95_add_w95t_test(Q77DRV
         "1039403f6417e0464547394cff649b3251f32e7b351072afd5fbfaae17c4832b"
         DISK w95t
         SLAVE_DRIVE flop
+        CD empty
         TIMEOUT 120
-        DROP_SPANS "\\|ans\\|f=vi_none\\|" "\\|pfull\\|s=start\\|"
-        REPLACE "|drive|at=D:|cd=E:" "|drive|at=D:|cd=-"
-                "|drivesm|mask=0x0000001C" "|drivesm|mask=0x0000000C"
-                "|cdvol|r=0|err=21|label=-|fs=-|ser=set|max=61166|flags=0x0000EEEE" "|cd|present=0"
         MASK "(\\|tm\\|p=[a-z]+\\|ms=)[0-9]+$" "\\1*"
              "(\\|timem\\|ms=)[0-9]+$" "\\1*"
              "(\\|cmp\\|f=(cp_dc|mv_dc)\\|ok=1\\|c=)(same|diff)\\|" "\\1*|"
+        LABELS win32)
+
+    # A disc put in, changed under a file and a search kept open, then taken
+    # out (Q77MED, Q77DRV.EXE /media, ADR-468), on the machine Q77DRV ran on:
+    # W95TCD1 and W95TCD2 as w95tests/HOST/CDMEDIA.SH made them, changed by
+    # the script a second after the probe's window asks, so that each wait's
+    # first look finds the drive as Windows 95's did. Masked: how long each
+    # wait and the whole run took, and the discs' serials, which Windows 95
+    # took from discs made at another time (their volume's dates differ).
+    forever95_build_cd(NAME w95tcd1 MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/cds/w95tcd1.txt"
+                       LABEL W95TCD1 LEVEL 1 OUT_VARIABLE w95tcd1_disc)
+    forever95_build_cd(NAME w95tcd2 MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/cds/w95tcd2.txt"
+                       LABEL W95TCD2 LEVEL 1 OUT_VARIABLE w95tcd2_disc)
+    if(w95tcd1_disc AND w95tcd2_disc)
+        forever95_add_w95t_test(Q77MED
+            "1039403f6417e0464547394cff649b3251f32e7b351072afd5fbfaae17c4832b"
+            DISK w95t
+            SLAVE_DRIVE flop
+            CD empty
+            CD_MEDIA "${CMAKE_BINARY_DIR}/cds"
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/q77med.script"
+            INPUT_READY "Q77MED|win|ok=1"
+            TIMEOUT 60
+            MASK "(\\|waitm\\|s=[a-z]+\\|)polls=[0-9]+\\|ms=[0-9]+$" "\\1waited"
+                 "(\\|discm\\|s=cd[12]\\|serial=)0x[0-9A-F]+$" "\\1disc's"
+                 "(\\|timem\\|ms=)[0-9]+$" "\\1*"
+            LABELS win32)
+    endif()
+
+    # A drive with no disc in (Q88DRV2, ADR-468): its serial, a directory made
+    # current there, searched, made and removed, and copies and moves to, from
+    # and within it, on the machine Q77DRV ran on, E: its empty CD-ROM drive;
+    # held to the end of that phase, the volume answers before it included.
+    # The later phases differ, KERNEL32's to take up: a child's current
+    # directory on each drive, a copy onto an open target and its times, and
+    # a copy onto a full disk, whose target Windows 95 took back. Masked: how
+    # long the phase took.
+    forever95_add_w95t_test(Q88DRV2
+        "f588dd04aa62b0655959ad9e33ed133360da9ac69cc6d81a7579aa66f99eaf70"
+        DISK w95t
+        SLAVE_DRIVE flop
+        CD empty
+        UNTIL_LINE "Q88DRV2|tm|p=nomedia|"
+        MASK "(\\|tm\\|p=nomedia\\|ms=)[0-9]+$" "\\1*"
+        TIMEOUT 120
         LABELS win32)
 
     # ShellExecuteA as Q79SHEX measured it (ADR-190): a program started with its
@@ -12895,21 +12933,20 @@ if(FOREVER95_GUI)
     # FindFirstChangeNotificationA takes and refuses, its filters, closing
     # watches, which file calls reach which watch, with and without a subtree,
     # on C: and on D:, from another process, and how many changes a signalled
-    # watch keeps. Replaced: timeGetTime as Q98WAIT2's; the empty CD-ROM drive
-    # E: the reference machine had, whose root Windows 95 watched and which
-    # this machine lacks. Masked: how long the probe's quiet windows lasted,
-    # and the phases' times; and whether the parent's 10 ms polls saw the
-    # child's changes before the child ended, which is the scheduler's call.
+    # watch keeps, with E: the reference machine's empty CD-ROM drive, whose
+    # root Windows 95 watched (ADR-468). Replaced: timeGetTime as Q98WAIT2's.
+    # Masked: how long the probe's quiet windows lasted, and the phases'
+    # times; and whether the parent's 10 ms polls saw the child's changes
+    # before the child ended, which is the scheduler's call.
     forever95_add_w95t_test(Q98WAIT
         "9fba220e1b8ce4f5e1ad27c8674f1224e3879cf68355053e4c2f3f9c7b6f49e0"
         DISK w95t
         SLAVE_DRIVE flop
+        CD empty
         SKIP "\\|env2?\\|" "\\|time\\|p="
         REPLACE "Q98WAIT|bind|found=12|miss=0|first=-"
                 "Q98WAIT|bind|found=11|miss=1|first=timeGetTime"
                 "Q98WAIT|clk|src=mm" "Q98WAIT|clk|src=tick"
-                "Q98WAIT|drive|at=D|cd=E" "Q98WAIT|drive|at=D|cd=-"
-                "Q98WAIT|mk|c=cdroot|h=s|e=0|w0=258" "Q98WAIT|mk|c=cdroot|skip=nodrive"
         MASK "(\\|mxw\\|r=[ab]\\|)ms=[0-9]+\\|polls=[0-9]+" "\\1quiet"
              "(\\|kd\\|.*\\|during=)0x[0-9A-F]+" "\\1any"
         TIMEOUT 60

@@ -1349,11 +1349,17 @@ BOOL WINAPI k32_RemoveDirectoryA(const char *lpPathName)
  * tried once more with the source's attributes cleared, and the move answers
  * TRUE whatever that second delete does, keeping the first refusal's error:
  * a read-only source goes (mv_ro), an open one stays with its attributes
- * cleared (mv_open). A directory is no file to copy (mv_dir, 5).
+ * cleared (mv_open). A directory is no file to copy (mv_dir, 5). The copy
+ * asks the source's attributes first, as CopyFileA does (Q88DRV2 mv_from).
  */
 static BOOL move_across(const char *from, const char *to)
 {
-    DWORD error = kernel32_file_copy_across(from, to, true);
+    DWORD error = kernel32_served_attributes(from, NULL);
+
+    if (error != ERROR_SUCCESS) {
+        return answered(error);
+    }
+    error = kernel32_file_copy_across(from, to, true);
 
     if (error != ERROR_SUCCESS) {
         return answered(error == ERROR_FILE_EXISTS ? ERROR_ACCESS_DENIED : error);
@@ -1617,7 +1623,10 @@ DWORD WINAPI k32_FindFirstFileA(const char *lpFileName, void *lpFindFileData)
  * and a success leaves the last error at 0 (copy_new, copy_over, copy_ro);
  * Q77DRV xdrive: names on two drives, the copy made by both servers
  * (kernel32_file_copy_across), by the same rules. A file on no served drive
- * is not found, nor a copy's directory there (PROVISIONAL).
+ * is not found, nor a copy's directory there (PROVISIONAL). The source's
+ * attributes are asked first: a source on a drive with no disc answers 5,
+ * as the attributes of a name there do, where its open answers 21 (Q88DRV2
+ * cp_from, cp_within).
  */
 BOOL WINAPI k32_CopyFileA(const char *lpExistingFileName, const char *lpNewFileName,
                           BOOL bFailIfExists)
@@ -1643,6 +1652,10 @@ BOOL WINAPI k32_CopyFileA(const char *lpExistingFileName, const char *lpNewFileN
     case NameServed:
     default:
         break;
+    }
+    error = kernel32_served_attributes(from, NULL);
+    if (error != ERROR_SUCCESS) {
+        return answered(error);
     }
     if ((from[0] | 0x20) != (to[0] | 0x20)) {
         error = kernel32_file_copy_across(from, to, bFailIfExists != FALSE);

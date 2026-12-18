@@ -517,6 +517,16 @@ forever95_build_system(
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_ide_d_ide.system"
     COMPONENTS "${ata}" "${fat}"
     SECTIONS "fat_d:.fat_config=${fat_d_config}")
+# Drives C: and D: as c_drive_d_ide's, and the CD-ROM drive as E:, the letter after them, as
+# the reference machine had its drives (ADR-468).
+set(cdfs_e_config "${CMAKE_CURRENT_BINARY_DIR}/cdfs_e_config")
+forever95_write_if_changed("${cdfs_e_config}" "E")
+forever95_build_system(
+    NAME c_drive_d_ide_cd
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive_d_ide.system"
+           "${CMAKE_CURRENT_SOURCE_DIR}/system/cd.system"
+    COMPONENTS "${ramdisk}" "${ata}" "${fat}" "${atapi}" "${cdfs}"
+    SECTIONS "fat_d:.fat_config=${fat_d_config}" "cdfs:.cdfs_config=${cdfs_e_config}")
 # The ATA component asked by a client of its block calls alone.
 forever95_build_system(
     NAME ata_blocks
@@ -538,7 +548,7 @@ forever95_build_system(
 forever95_build_system(
     NAME c_drive_cd
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive.system"
-           "${CMAKE_CURRENT_SOURCE_DIR}/system/cd_d.system"
+           "${CMAKE_CURRENT_SOURCE_DIR}/system/cd.system"
     COMPONENTS "${ramdisk}" "${fat}" "${atapi}" "${cdfs}")
 # The ATAPI component asked by a client on each drive of the secondary channel (ADR-465).
 forever95_build_system(

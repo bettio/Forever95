@@ -184,8 +184,8 @@ set(FOREVER95_W95T_OPEN_BRACKET "<F95-OPEN-BRACKET>")
 set(FOREVER95_W95T_CLOSE_BRACKET "<F95-CLOSE-BRACKET>")
 
 function(forever95_add_w95t_test id expected_sha256)
-    cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW;SHELL;PIXELS" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT;RTC;CASCADE;DISK;SLAVE_DRIVE;ENVIRONMENT"
-        "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES;LOCAL_LIBRARIES;LOCAL_WINDOWS;LABELS;DROP_SPANS;DROP_AFTER;INTERLEAVED;FAILED_CHECK;FAULTS;SHOTS_RUNS;REGISTRY;ABSENT_WINDOWS"
+    cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW;SHELL;PIXELS" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT;RTC;CASCADE;DISK;SLAVE_DRIVE;ENVIRONMENT;CD_MEDIA;INPUT_SCRIPT;INPUT_READY"
+        "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES;LOCAL_LIBRARIES;LOCAL_WINDOWS;LABELS;DROP_SPANS;DROP_AFTER;INTERLEAVED;FAILED_CHECK;FAULTS;SHOTS_RUNS;REGISTRY;ABSENT_WINDOWS;CD"
         ${ARGN})
 
     if(DEFINED W95T_FAILED_CHECK)
@@ -579,6 +579,13 @@ function(forever95_add_w95t_test id expected_sha256)
     if(DEFINED W95T_SLAVE_DRIVE AND NOT DEFINED W95T_DISK)
         message(FATAL_ERROR "W95T ${id}: SLAVE_DRIVE needs DISK, the C: beside it")
     endif()
+    # CD puts the CD-ROM drive in the machine where the reference machine had it, the letter
+    # after its hard disks (ADR-468): D: beside C:, E: beside SLAVE_DRIVE's D:. Each disc is an
+    # image's path, or empty for no disc; CD_MEDIA, INPUT_SCRIPT and INPUT_READY change it as
+    # the probe runs, as its window asked whoever drove the reference machine.
+    if(DEFINED W95T_CD AND NOT DEFINED W95T_DISK)
+        message(FATAL_ERROR "W95T ${id}: CD needs DISK, the C: beside it")
+    endif()
     # SHELL runs the probe under SHELL.EXE, as copy B's probes ran under
     # Explorer (ADR-222): the runner starts the shell first and ends it after.
     if(W95T_SHELL AND NOT DEFINED W95T_DISK)
@@ -654,6 +661,15 @@ function(forever95_add_w95t_test id expected_sha256)
             set(system c_drive_d_ide)
             list(APPEND test_arguments SLAVE_DRIVE "${W95T_SLAVE_DRIVE}")
         endif()
+        if(DEFINED W95T_CD)
+            string(APPEND system _cd)
+            list(APPEND test_arguments CD ${W95T_CD})
+        endif()
+        foreach(option CD_MEDIA INPUT_SCRIPT INPUT_READY)
+            if(DEFINED W95T_${option})
+                list(APPEND test_arguments ${option} "${W95T_${option}}")
+            endif()
+        endforeach()
         list(APPEND test_arguments SYSTEM ${system} LIBRARIES "${disk}")
         list(APPEND expect "CHECK: volume_offered PASS")
     endif()

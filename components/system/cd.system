@@ -5,12 +5,14 @@
  SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 -->
 <!--
- The CD-ROM drive on the secondary channel's master as D:, beside a list's
- one hard disk (ADR-465, ADR-466): the ATAPI component serves the drive's
- blocks, and the CD server answers the kernel's requests for D: from them,
- offering the letter only when the drive is there. The CD server calls the
- ATAPI component, so the component's priority is the higher; the server's
- channel to the kernel, 1, is left unused here, as offering D: needs.
+ The CD-ROM drive on the secondary channel's master (ADR-465, ADR-466): the
+ ATAPI component serves the drive's blocks, and the CD server answers the
+ kernel's requests for its letter from them, offering it only when the drive
+ is there. The letter is D:, the first after a list's one hard disk, unless
+ the list patches the server's .cdfs_config with the first after its disks,
+ as Windows 95 lettered its CD-ROM drive. The CD server calls the ATAPI
+ component, so the component's priority is the higher; the server's channel
+ to the kernel, 1, is left unused here, as offering the drive needs.
 -->
 <system>
     <memory_region name="cd_window" size="0x10000" />

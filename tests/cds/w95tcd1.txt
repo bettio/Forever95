@@ -1,0 +1,6 @@
+# Q77MED's first disc, as w95tests/HOST/CDMEDIA.SH made it for run 8 (Q77MED's hold).
+dir DIR time=1995-08-24T12:00
+bytes MEDIA.TXT 57393554434431204d454449410d0a time=1995-08-24T12:00
+bytes DIR\A.TXT 780d0a time=1995-08-24T12:00
+bytes DIR\B.TXT 780d0a time=1995-08-24T12:00
+bytes DIR\C.TXT 780d0a time=1995-08-24T12:00
