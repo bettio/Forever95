@@ -16,7 +16,7 @@ bootstrap, Windows 95's files from local/).
 import subprocess
 import sys
 
-PUBLISHED = ("tests/f95setup.iso", "disks/setup/setup_published/F95SETUP.ISO")
+PUBLISHED = ("release/forever95-setup.iso",)
 MACHINES = ("disks/setup/setup_freedos_hand/C.IMG", "tests/hand.f95setup.img",
             "disks/setup/setup_win95_hand/C.IMG", "tests/hand.f95win95.img")
 

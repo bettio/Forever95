@@ -9361,15 +9361,15 @@ if(FOREVER95_GUI)
             REJECT "SETUP: cannot" "INIT: the session ended to shut down"
             LABELS local)
     endif()
-    # The Setup CD as it is published, its first start F95SETUP itself
-    # (f95setup.iso), and machines for a person to install it on: the FreeDOS
-    # machine (hand.f95setup.img), room enough for a Windows 95 CD's cabinets,
-    # and, locally, the Windows 95 machine with the CD copied into C:\F95SETUP
-    # (hand.f95win95.img, never shared). No test uses them: they are the
-    # pc-installer target's, and the hand images' too, not the default build's.
-    forever95_build_setup_cd(NAME setup_published FIRST_START F95SETUP.EXE TREE PC_INSTALLER
-                             OUT_VARIABLE setup_published_cd)
-    forever95_add_setup_hand_cd(NAME f95setup CD setup_published)
+    # The Setup CD as it is published, its first start F95SETUP itself, a
+    # release image (release/forever95-setup.iso), and machines for a person to
+    # install it on: the FreeDOS machine (hand.f95setup.img), room enough for a
+    # Windows 95 CD's cabinets, and, locally, the Windows 95 machine with the CD
+    # copied into C:\F95SETUP (hand.f95win95.img, never shared). No test uses
+    # them: they are the pc-installer target's, not the default build's, and the
+    # two machines are hand images too.
+    forever95_build_setup_cd(NAME setup_published FIRST_START F95SETUP.EXE TREE
+                             RELEASE forever95-setup.iso OUT_VARIABLE setup_published_cd)
     forever95_build_setup_machine(NAME setup_freedos_hand SIZE 256 PC_INSTALLER
                                   OUT_VARIABLE setup_freedos_hand_disk)
     forever95_add_f95_hand_image(NAME hand.f95setup DISK setup_freedos_hand PC_INSTALLER)
@@ -9385,6 +9385,16 @@ if(FOREVER95_GUI)
         set_tests_properties(tools.pc_installer PROPERTIES
             LABELS "host"
             PASS_REGULAR_EXPRESSION "pc_installer: PASS")
+    endif()
+    # release/ holds only what release makes, and release reaches nothing made
+    # from local/ (ADR-461).
+    if(CMAKE_GENERATOR MATCHES "Ninja")
+        add_test(NAME tools.release
+            COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_release.py"
+                    "${CMAKE_MAKE_PROGRAM}" "${CMAKE_BINARY_DIR}" "${CMAKE_SOURCE_DIR}")
+        set_tests_properties(tools.release PROPERTIES
+            LABELS "host"
+            PASS_REGULAR_EXPRESSION "release: PASS")
     endif()
     # A medium is written only where its bytes change: a Setup CD made again
     # from the same files, its folder's files and a hand image's copy are left
