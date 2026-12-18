@@ -1,0 +1,247 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "host_test.h"
+
+#include <string.h>
+#include <stdint.h>
+
+#include "setup_ini.h"
+#include "setup_paths.h"
+#include "setup_start.h"
+
+/* A taken-over Windows 95's SYSTEM.INI, cut short: its shell is changed and nothing else. */
+static const char system_ini[] = "[boot]\r\n"
+                                 "oemfonts.fon=vgaoem.fon\r\n"
+                                 "shell = Explorer.exe \r\n"
+                                 "fonts.fon=vgasys.fon\r\n"
+                                 "\r\n"
+                                 "[386Enh]\r\n"
+                                 "shell=never this one\r\n";
+
+/* MS-DOS 7's MSDOS.SYS as Windows 95 writes it, BootGUI missing, a comment last in [Options]. */
+static const char msdos_sys[] = "[Paths]\r\n"
+                                "WinDir=C:\\WINDOWS\r\n"
+                                "WinBootDir=C:\\WINDOWS\r\n"
+                                "HostWinBootDrv=C\r\n"
+                                "\r\n"
+                                "[Options]\r\n"
+                                "BootMulti=1\r\n"
+                                ";The following lines are required for compatibility.\r\n"
+                                "\r\n";
+
+static char out[1024];
+
+static setup_ini_result_t set(const char *text, const char *section, const char *key,
+                              const char *value, uint32_t *length)
+{
+    return setup_ini_set(text, (uint32_t) strlen(text), section, key, value, out, sizeof(out),
+                         length);
+}
+
+/* The text set produced, made a string. */
+static const char *made(uint32_t length)
+{
+    out[length < sizeof(out) ? length : sizeof(out) - 1] = '\0';
+
+    return out;
+}
+
+static void check_ini_get(void)
+{
+    char value[32];
+
+    host_expect("ini.get_shell", setup_ini_get(system_ini, sizeof(system_ini) - 1, "BOOT", "Shell",
+                                               value, sizeof(value)));
+    host_expect_string("ini.get_trimmed", value, "Explorer.exe");
+    host_expect("ini.get_other_section", setup_ini_get(system_ini, sizeof(system_ini) - 1, "386enh",
+                                                       "shell", value, sizeof(value)));
+    host_expect_string("ini.get_its_own", value, "never this one");
+    host_expect("ini.get_missing_key", !setup_ini_get(system_ini, sizeof(system_ini) - 1, "boot",
+                                                      "drivers", value, sizeof(value)));
+    host_expect("ini.get_missing_section", !setup_ini_get(system_ini, sizeof(system_ini) - 1,
+                                                          "setup", "shell", value, sizeof(value)));
+    host_expect("ini.get_too_long",
+                !setup_ini_get(system_ini, sizeof(system_ini) - 1, "boot", "shell", value, 5));
+}
+
+static void check_ini_set(void)
+{
+    uint32_t length = 0;
+
+    host_expect("ini.set_shell",
+                set(system_ini, "boot", "shell", "F95SETUP.EXE", &length) == SetupIniOk);
+    host_expect_string("ini.set_shell_text", made(length),
+                       "[boot]\r\noemfonts.fon=vgaoem.fon\r\nshell = F95SETUP.EXE \r\n"
+                       "fonts.fon=vgasys.fon\r\n\r\n[386Enh]\r\nshell=never this one\r\n");
+    host_expect("ini.set_boot_gui",
+                set(msdos_sys, "Options", "BootGUI", "1", &length) == SetupIniOk);
+    host_expect_string("ini.set_added_after_comment", made(length),
+                       "[Paths]\r\nWinDir=C:\\WINDOWS\r\nWinBootDir=C:\\WINDOWS\r\n"
+                       "HostWinBootDrv=C\r\n\r\n[Options]\r\nBootMulti=1\r\n"
+                       ";The following lines are required for compatibility.\r\nBootGUI=1\r\n"
+                       "\r\n");
+    host_expect("ini.set_new_section",
+                set("[boot]\nshell=x\n", "Setup", "Done", "1", &length) == SetupIniOk);
+    host_expect_string("ini.set_new_section_lf", made(length),
+                       "[boot]\nshell=x\n[Setup]\nDone=1\n");
+    set("[boot]\r\nshell=x", "boot", "drivers", "mmsystem.dll", &length);
+    host_expect_string("ini.set_unended_last_line", made(length),
+                       "[boot]\r\nshell=x\r\ndrivers=mmsystem.dll\r\n");
+    set("", "boot", "shell", "F95SETUP.EXE", &length);
+    host_expect_string("ini.set_empty", made(length), "[boot]\r\nshell=F95SETUP.EXE\r\n");
+    set("[boot]\r\n", "boot", "shell", "S", &length);
+    host_expect_string("ini.set_bare_section", made(length), "[boot]\r\nshell=S\r\n");
+    host_expect("ini.set_too_long",
+                setup_ini_set(system_ini, sizeof(system_ini) - 1, "boot", "shell", "F95SETUP.EXE",
+                              out, 40, &length) == SetupIniTooLong);
+}
+
+static void check_ini_lines(void)
+{
+    static const char setup_ini[] = "[Setup]\r\n"
+                                    "FirstStart=F95SETUP.EXE\r\n"
+                                    "[Files]\r\n"
+                                    "WINDOWS\\F95.COM\r\n"
+                                    "; a comment\r\n"
+                                    "\r\n"
+                                    "  WINDOWS\\SYSTEM\\F95\\KERNEL.ELF  \r\n"
+                                    "[Other]\r\n"
+                                    "NOT.ME\r\n";
+    char line[40];
+    uint32_t cursor = 0;
+
+    host_expect("ini.line_first", setup_ini_line(setup_ini, sizeof(setup_ini) - 1, "files", &cursor,
+                                                 line, sizeof(line)) == SetupIniOk);
+    host_expect_string("ini.line_first_text", line, "WINDOWS\\F95.COM");
+    host_expect("ini.line_second", setup_ini_line(setup_ini, sizeof(setup_ini) - 1, "files",
+                                                  &cursor, line, sizeof(line)) == SetupIniOk);
+    host_expect_string("ini.line_second_trimmed", line, "WINDOWS\\SYSTEM\\F95\\KERNEL.ELF");
+    host_expect("ini.line_end", setup_ini_line(setup_ini, sizeof(setup_ini) - 1, "files", &cursor,
+                                               line, sizeof(line)) == SetupIniEnd);
+    cursor = 0;
+    host_expect("ini.line_no_section", setup_ini_line(setup_ini, sizeof(setup_ini) - 1, "gone",
+                                                      &cursor, line, sizeof(line)) == SetupIniEnd);
+    cursor = 0;
+    host_expect("ini.line_too_long", setup_ini_line(setup_ini, sizeof(setup_ini) - 1, "files",
+                                                    &cursor, line, 10) == SetupIniTooLong);
+}
+
+static void check_start_kind(void)
+{
+    SetupStartFacts msdos = {7, 0xFF, true};
+    SetupStartFacts freedos = {7, SETUP_START_OEM_FREEDOS, true};
+    SetupStartFacts msdos6 = {6, 0xFF, false};
+    SetupStartFacts binary_msdos_sys = {7, 0xFF, false};
+
+    host_expect("start.kind_msdos7", setup_start_kind(&msdos) == SetupStartWinCom);
+    host_expect("start.kind_freedos", setup_start_kind(&freedos) == SetupStartBatch);
+    host_expect("start.kind_msdos6", setup_start_kind(&msdos6) == SetupStartBatch);
+    host_expect("start.kind_no_text", setup_start_kind(&binary_msdos_sys) == SetupStartBatch);
+}
+
+static const char *batch_of(const char *config)
+{
+    static char path[64];
+
+    if (!setup_start_batch(config, (uint32_t) strlen(config), path, sizeof(path))) {
+        return "(too long)";
+    }
+
+    return path;
+}
+
+static void check_start_batch(void)
+{
+    host_expect_string("start.batch_default", batch_of("FILES=20\r\n"), "C:\\AUTOEXEC.BAT");
+    host_expect_string("start.batch_msdos_p", batch_of("SHELL=C:\\COMMAND.COM C:\\ /E:1024 /P\r\n"),
+                       "C:\\AUTOEXEC.BAT");
+    host_expect_string("start.batch_freecom",
+                       batch_of("SHELL=C:\\COMMAND.COM C:\\ /E:1024 /P=C:\\AUTOEXEC.BAT\r\n"),
+                       "C:\\AUTOEXEC.BAT");
+    host_expect_string("start.batch_fdauto",
+                       batch_of("12?SHELLHIGH = C:\\FDOS\\BIN\\COMMAND.COM C:\\FDOS\\BIN "
+                                "/E:1024 /p=C:\\FDAUTO.BAT\r\n"),
+                       "C:\\FDAUTO.BAT");
+    host_expect_string("start.batch_last_wins",
+                       batch_of("SHELL=A.COM /P=C:\\ONE.BAT\r\n!SHELL=B.COM /P=C:\\TWO.BAT\r\n"),
+                       "C:\\TWO.BAT");
+    host_expect_string("start.batch_root", batch_of("SHELL=C:\\COMMAND.COM /P=\\START.BAT"),
+                       "C:\\START.BAT");
+    host_expect_string("start.batch_bare", batch_of("SHELL=C:\\COMMAND.COM /P=START.BAT"),
+                       "C:\\START.BAT");
+    host_expect_string("start.batch_not_a_word", batch_of("SHELL=C:\\X/P=C:\\NO.BAT\r\n"),
+                       "C:\\AUTOEXEC.BAT");
+}
+
+static bool runs_f95(const char *batch)
+{
+    return setup_start_runs_f95(batch, (uint32_t) strlen(batch));
+}
+
+static void check_start_add(void)
+{
+    uint32_t length = 0;
+
+    host_expect("start.runs_path", runs_f95("@ECHO OFF\r\nC:\\WINDOWS\\F95.COM\r\n"));
+    host_expect("start.runs_bare", runs_f95("  @f95 /x\r\n"));
+    host_expect("start.runs_not_rem", !runs_f95("REM C:\\WINDOWS\\F95.COM\r\n"));
+    host_expect("start.runs_not_label", !runs_f95(":F95\r\n"));
+    host_expect("start.runs_not_other", !runs_f95("C:\\WINDOWS\\F95X.COM\r\nWIN\r\n"));
+
+    static const char unended[] = "@ECHO OFF\r\nPATH C:\\";
+
+    setup_start_add(unended, sizeof(unended) - 1, "C:\\WINDOWS\\F95.COM", out, sizeof(out),
+                    &length);
+    host_expect_string("start.add_unended", made(length),
+                       "@ECHO OFF\r\nPATH C:\\\r\nC:\\WINDOWS\\F95.COM\r\n");
+    setup_start_add("ECHO\n\x1A", 6, "F95", out, sizeof(out), &length);
+    host_expect_string("start.add_before_end_of_file", made(length), "ECHO\nF95\n");
+    setup_start_add("", 0, "C:\\WINDOWS\\F95.COM", out, sizeof(out), &length);
+    host_expect_string("start.add_empty", made(length), "C:\\WINDOWS\\F95.COM\r\n");
+    host_expect("start.add_too_long", setup_start_add("ECHO\r\n", 6, "C:\\WINDOWS\\F95.COM", out,
+                                                      10, &length) == SetupIniTooLong);
+}
+
+static void check_paths(void)
+{
+    char path[32];
+
+    host_expect("paths.aside",
+                setup_paths_aside("C:\\WINDOWS\\SYSTEM\\OLE32.DLL", out, sizeof(out)));
+    host_expect_string("paths.aside_text", out, "C:\\F95OLD\\WINDOWS\\SYSTEM\\OLE32.DLL");
+    host_expect("paths.aside_lower", setup_paths_aside("c:\\win.com", out, sizeof(out)));
+    host_expect_string("paths.aside_lower_text", out, "C:\\F95OLD\\win.com");
+    host_expect("paths.aside_other_drive", !setup_paths_aside("D:\\X", out, sizeof(out)));
+    host_expect("paths.aside_too_long", !setup_paths_aside("C:\\WINDOWS\\WIN.COM", out, 12));
+
+    host_expect("paths.folder0",
+                setup_paths_folder("C:\\WINDOWS\\SYSTEM\\F95\\KERNEL.ELF", 0, path, sizeof(path)));
+    host_expect_string("paths.folder0_text", path, "C:\\WINDOWS");
+    host_expect("paths.folder2",
+                setup_paths_folder("C:\\WINDOWS\\SYSTEM\\F95\\KERNEL.ELF", 2, path, sizeof(path)));
+    host_expect_string("paths.folder2_text", path, "C:\\WINDOWS\\SYSTEM\\F95");
+    host_expect("paths.folder_past",
+                !setup_paths_folder("C:\\WINDOWS\\SYSTEM\\F95\\KERNEL.ELF", 3, path, sizeof(path)));
+    host_expect("paths.folder_root_file",
+                !setup_paths_folder("C:\\README.TXT", 0, path, sizeof(path)));
+
+    host_expect("paths.copy_new", setup_paths_copy(false, false) == SetupCopyNew);
+    host_expect("paths.copy_new_aside_kept", setup_paths_copy(false, true) == SetupCopyNew);
+    host_expect("paths.copy_aside", setup_paths_copy(true, false) == SetupCopyAside);
+    host_expect("paths.copy_over", setup_paths_copy(true, true) == SetupCopyOver);
+}
+
+void test_f95_setup(void)
+{
+    check_ini_get();
+    check_ini_set();
+    check_ini_lines();
+    check_start_kind();
+    check_start_batch();
+    check_start_add();
+    check_paths();
+}
