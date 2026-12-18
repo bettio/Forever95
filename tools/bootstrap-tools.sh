@@ -67,7 +67,7 @@ for tool in curl dpkg-deb xzcat tar sha256sum python3; do
     }
 done
 
-mkdir -p "$TOOLS_DIR" "$CACHE_DIR"
+mkdir -p "$TOOLS_DIR/.packages" "$CACHE_DIR"
 
 INDEX="$CACHE_DIR/Packages-$SUITE"
 if [ ! -s "$INDEX" ]; then
@@ -93,6 +93,14 @@ for pkg in $PACKAGES; do
         continue
     fi
 
+    # A package is extracted once from each .deb, whose file name carries its
+    # version: a run with nothing new writes nothing into the tree, which every
+    # build and test reads while it runs.
+    stamp="$TOOLS_DIR/.packages/$pkg"
+    if [ "$(cat "$stamp" 2>/dev/null)" = "$(basename "$path")" ]; then
+        continue
+    fi
+
     deb="$CACHE_DIR/$(basename "$path")"
     if [ ! -s "$deb" ]; then
         log "downloading $pkg"
@@ -102,6 +110,7 @@ for pkg in $PACKAGES; do
 
     log "extracting $pkg"
     dpkg-deb -x "$deb" "$TOOLS_DIR"
+    basename "$path" > "$stamp"
 done
 
 if [ -n "$missing" ]; then
