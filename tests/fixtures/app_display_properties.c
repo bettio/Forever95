@@ -154,17 +154,26 @@ static int stack_balanced = 1;
 
 static void *sheet;
 
+/*
+ * A box, once it is shown: a dialog shows itself only after its
+ * WM_INITDIALOG, where a sheet lays itself out, and FindWindowExA finds it
+ * from its making on.
+ */
 static void *find_shown(const char *class_name, const char *title, void *other)
 {
     unsigned long waited;
 
     for (waited = 0; waited < WAIT_MS; waited += POLL_MS) {
         void *window = 0;
+        int visible = 0;
 
         do {
             CALL(window = FindWindowExA(0, window, class_name, title));
         } while (window != 0 && window == other);
         if (window != 0) {
+            CALL(visible = IsWindowVisible(window));
+        }
+        if (visible) {
             return window;
         }
         CALL(Sleep(POLL_MS));
