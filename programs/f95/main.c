@@ -884,9 +884,13 @@ int f95_main(void)
 {
     Text text;
 
+    /*
+     * In virtual 8086 mode the ports belong to whatever runs DOS, so this
+     * refusal goes through DOS alone.
+     */
     if (f95_virtual_8086()) {
-        say("F95: Forever95 cannot start inside Windows, or while a memory manager such as "
-            "EMM386 runs DOS in virtual 8086 mode");
+        screen_line("F95: Forever95 cannot start inside Windows, or while a memory manager "
+                    "such as EMM386 runs DOS in virtual 8086 mode");
         return 1;
     }
     if ((f95_dos_version() & 0xFFU) < DOS_VERSION_LOWEST) {

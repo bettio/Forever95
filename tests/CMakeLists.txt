@@ -22221,6 +22221,28 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "USER_EXCEPTION:")
     endforeach()
 
+    # F95 run inside Forever95's own DOS box: virtual 8086 mode, where it
+    # cannot take the machine, so it says so through DOS and ends with 1.
+    get_property(f95_program GLOBAL PROPERTY FOREVER95_F95_PROGRAM)
+    forever95_add_runtime_test(
+        NAME runtime.f95_dos_box
+        APP "${f95_program}"
+        LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+        LABELS "runtime;f95"
+        EXPECT
+            "APP: entered"
+            "APP_STDOUT: F95: Forever95 cannot start inside Windows"
+            "RUN: exited"
+            "APP_EXIT: 1"
+            "RUN: done"
+        REJECT
+            "DLL_STUB:"
+            "PE_ERROR:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:"
+            "F95: starting")
+
     # ADR-273: a program's own vectors, entered as the processor enters
     # them, one chaining to the host's for a function not built; and a fault
     # with DOS's own vector, which ends the program.
