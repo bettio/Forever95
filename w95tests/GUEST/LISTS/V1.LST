@@ -1,0 +1,7 @@
+; W95T list for V1, the display exploration run, on a copy of the reference under Program
+; Manager: Windows 95's display modes and Display Properties, nothing changed. MAKEALL V1.
+Q105MODE 0 LINE - OUT\BIN\Q105MODE.EXE
+Q105CDS 0 LINE - OUT\BIN\Q105CDS.EXE
+SHOTSDP 0 LINE - OUT\BIN\SHOTS13.EXE /display
+SHOTSDP2 0 LINE - OUT\BIN\SHOTS13.EXE /display2
+SHOTSCP 0 LINE - OUT\BIN\SHOTS13.EXE /cpanel

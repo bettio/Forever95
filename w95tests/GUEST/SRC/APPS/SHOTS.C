@@ -265,6 +265,17 @@
  *             placed so that the later of each pair is the nearer, the higher, the righter or the
  *             last moved in a pattern no two of those rules share, three pairs a mode: which keeps
  *             the slot and where the other goes (icon_layout.h:82).
+ * V1's display modes (run 13), from SHOTS13.EXE on a copy of the reference under Program
+ * Manager, each starting CONTROL.EXE from C:\WINDOWS and changing nothing: every list box,
+ * combo box, trackbar and up-down of a box found by enumeration, their ids being what is
+ * measured, and the shots named DP<n>:
+ *   /display (SHOTSDP): Display Properties from CONTROL.EXE DESK.CPL, each of its four tabs
+ *             photographed with its controls and their lists, then Cancel;
+ *   /display2 (SHOTSDP2): its opened lists and boxes: the fourth tab's two combo boxes dropped
+ *             and Change Display Type's box; the first tab's Browse box, its first list's
+ *             second item picked and Edit Pattern's box; the second and third tabs' first combo
+ *             box dropped; then Cancel;
+ *   /cpanel (SHOTSCP): the Control Panel's window from CONTROL.EXE, its list view's items.
  */
 
 #include "PROBEPX.H"
@@ -408,6 +419,13 @@ typedef enum ShotsAct
     ShotsShotWith,
     ShotsPrinters,
     ShotsAttrib,
+    /* V1's steps (run 13): a box's lists, combo boxes, trackbars and up-downs found by
+     * enumeration, their ids being what is measured, and a combo box dropped by its place. */
+    ShotsLists,
+    ShotsCombos,
+    ShotsTracks,
+    ShotsDropNth,
+    ShotsListPick,
     ShotsEnd
 } ShotsAct;
 
@@ -1635,6 +1653,114 @@ static const ShotsEntry shots_task_props[] = {
     {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
     {ShotsPause, NULL, NULL, 3, 0},
     {ShotsStuck, NULL, NULL, 1, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/* V1's lists in every shot of a box: the windows, the box's controls with their texts and the
+ * tab control's tabs. */
+#define SHOTS_V1_SHOT (PROBE_SHOT_TOPS | PROBE_SHOT_KIDS | PROBE_SHOT_TABS | PROBE_SHOT_KIDTEXT)
+
+/* /display: Display Properties from CONTROL.EXE DESK.CPL, each of its four tabs photographed
+ * with its controls listed, then cancelled. */
+static const ShotsEntry shots_display[] = {
+    {ShotsLaunchLine, "CONTROL.EXE DESK.CPL", NULL, 0, 0},
+    {ShotsWaitFor, "#32770", NULL, 20, 0},
+    {ShotsPause, NULL, NULL, 4, 0},
+    {ShotsShotWith, "DP01", "first_tab", SHOTS_V1_SHOT, 0},
+    {ShotsLists, NULL, "first_tab", 0, 48},
+    {ShotsCombos, NULL, "first_tab", 0, 0},
+    {ShotsTracks, NULL, "first_tab", 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_TAB},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsShotWith, "DP02", "second_tab", SHOTS_V1_SHOT, 0},
+    {ShotsCombos, NULL, "second_tab", 0, 0},
+    {ShotsTracks, NULL, "second_tab", 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_TAB},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsShotWith, "DP03", "third_tab", SHOTS_V1_SHOT, 0},
+    {ShotsCombos, NULL, "third_tab", 0, 0},
+    {ShotsTracks, NULL, "third_tab", 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_TAB},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsShotWith, "DP04", "fourth_tab", SHOTS_V1_SHOT, 0},
+    {ShotsLists, NULL, "fourth_tab", 0, 48},
+    {ShotsCombos, NULL, "fourth_tab", 0, 0},
+    {ShotsTracks, NULL, "fourth_tab", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsShotWith, "DP05", "cancelled", PROBE_SHOT_TOPS, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/* /display2: Display Properties' opened lists and boxes, nothing applied: the fourth tab's
+ * two combo boxes dropped and Change Display Type, the first tab's Browse and, with its first
+ * list's second item picked, Edit Pattern; the second and third tabs' first combo box dropped. */
+static const ShotsEntry shots_display2[] = {
+    {ShotsLaunchLine, "CONTROL.EXE DESK.CPL", NULL, 0, 0},
+    {ShotsWaitFor, "#32770", NULL, 20, 0},
+    {ShotsPause, NULL, NULL, 4, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_TAB},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_TAB},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_TAB},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsDropNth, "#32770", NULL, 0, 1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShotWith, "DP06", "fourth_combo1", SHOTS_V1_SHOT, 0},
+    {ShotsDropNth, "#32770", NULL, 0, 0},
+    {ShotsDropNth, "#32770", NULL, 1, 1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShotWith, "DP07", "fourth_combo2", SHOTS_V1_SHOT, 0},
+    {ShotsDropNth, "#32770", NULL, 1, 0},
+    {ShotsPause, NULL, NULL, 1, 0},
+    {ShotsKidNamed, "#32770", "Change Display Type", SHOTS_CLICK, 0},
+    {ShotsPause, NULL, NULL, 4, 0},
+    {ShotsShotWith, "DP08", "display_type", SHOTS_V1_SHOT, 0},
+    {ShotsBoxText, NULL, NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_TAB},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsKidNamed, "#32770", "Browse", SHOTS_CLICK, 0},
+    {ShotsPause, NULL, NULL, 4, 0},
+    {ShotsShotWith, "DP09", "browse", PROBE_SHOT_TOPS, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsListPick, "#32770", NULL, 0, 1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShotWith, "DP10", "pattern_picked", SHOTS_V1_SHOT, 0},
+    {ShotsKidNamed, "#32770", "Edit Pattern", SHOTS_CLICK, 0},
+    {ShotsPause, NULL, NULL, 4, 0},
+    {ShotsShotWith, "DP11", "edit_pattern", SHOTS_V1_SHOT, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_TAB},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsDropNth, "#32770", NULL, 0, 1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShotWith, "DP12", "second_combo1", SHOTS_V1_SHOT, 0},
+    {ShotsDropNth, "#32770", NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_TAB},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsDropNth, "#32770", NULL, 0, 1},
+    {ShotsPause, NULL, NULL, 2, 0},
+    {ShotsShotWith, "DP13", "third_combo1", SHOTS_V1_SHOT, 0},
+    {ShotsDropNth, "#32770", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsShotWith, "DP14", "cancelled", PROBE_SHOT_TOPS, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/* /cpanel: the Control Panel's window from CONTROL.EXE, its list view's items, then closed. */
+static const ShotsEntry shots_cpanel[] = {
+    {ShotsLaunchLine, "CONTROL.EXE", NULL, 0, 0},
+    {ShotsWaitFor, "CabinetWClass", NULL, 20, 0},
+    {ShotsPause, NULL, NULL, 6, 0},
+    {ShotsShotWith, "DP20", "control_panel", PROBE_SHOT_TOPS | PROBE_SHOT_KIDS | PROBE_SHOT_LISTS, 0},
+    {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
+    {ShotsPause, NULL, NULL, 3, 0},
     {ShotsEnd, NULL, NULL, 0, 0},
 };
 
@@ -11025,6 +11151,288 @@ static void shots_attrib(const ShotsEntry *entry)
     probe_end();
 }
 
+/*
+ * V1's controls of one class inside the frontmost window of a class (a box when NULL), at any
+ * depth, in the order EnumChildWindows gives them: a property sheet keeps a page it has shown,
+ * hidden, so each line says whether its control is visible.
+ */
+#define SHOTS_V1_KIDS 24
+
+static HWND shots_v1_kids[SHOTS_V1_KIDS];
+static DWORD shots_v1_kid_count;
+static const char *shots_v1_kid_class;
+
+static BOOL CALLBACK shots_v1_collect(HWND window, LPARAM lparam)
+{
+    char name[32];
+
+    (void) lparam;
+    name[0] = '\0';
+    GetClassNameA(window, name, sizeof(name));
+    if (lstrcmpiA(name, shots_v1_kid_class) == 0 && shots_v1_kid_count < SHOTS_V1_KIDS) {
+        shots_v1_kids[shots_v1_kid_count++] = window;
+    }
+    return TRUE;
+}
+
+static void shots_v1_collect_in(const char *top_class, const char *kid_class)
+{
+    HWND top = shots_frontmost(top_class != NULL ? top_class : "#32770");
+
+    shots_v1_kid_count = 0;
+    shots_v1_kid_class = kid_class;
+    if (top != NULL) {
+        EnumChildWindows(top, shots_v1_collect, 0);
+    }
+}
+
+/* A control's place: its index, id, visibility and screen rectangle. */
+static void shots_v1_kid_line(const char *tag, const ShotsEntry *entry, DWORD index, HWND kid)
+{
+    RECT rect;
+
+    probe_zero(&rect, sizeof(rect));
+    GetWindowRect(kid, &rect);
+    probe_start(tag);
+    probe_short_text("f", entry->extra != NULL ? entry->extra : "");
+    probe_u32("k", index);
+    probe_u32("id", (DWORD) GetDlgCtrlID(kid) & 0xFFFFUL);
+    probe_u32("vis", (DWORD) IsWindowVisible(kid));
+    probe_u32("en", (DWORD) IsWindowEnabled(kid));
+    probe_rect("r", &rect);
+    probe_end();
+}
+
+/* An item's text through the shared page, which another process's control can write. */
+static void shots_v1_item_line(const char *tag, DWORD index, DWORD item, HWND kid, UINT len_message,
+                               UINT text_message)
+{
+    BYTE *page = probe_shared();
+    char *text = page != NULL ? (char *) (page + SHOTS_RUN12_TEXT) : NULL;
+    int answered = 0;
+    DWORD length = shots_send(kid, len_message, item, 0, &answered);
+
+    if (text == NULL) {
+        return;
+    }
+    text[0] = '\0';
+    if (answered && length < SHOTS_RUN12_TEXT_MAX) {
+        shots_send(kid, text_message, item, (LPARAM) text, &answered);
+        text[length] = '\0';
+    }
+    probe_start(tag);
+    probe_u32("k", index);
+    probe_u32("i", item);
+    probe_u32("len", length);
+    probe_short_text("tx", text);
+    probe_short_text("tx2", lstrlenA(text) > 24 ? text + 24 : "");
+    probe_end();
+}
+
+/* Every list box: its place, count, selection and top, then up to entry->b items (32 if 0). */
+static void shots_lists(const ShotsEntry *entry)
+{
+    DWORD most = entry->b > 0 ? (DWORD) entry->b : 32;
+    DWORD index;
+
+    shots_v1_collect_in(entry->text, "ListBox");
+    for (index = 0; index < shots_v1_kid_count; index++) {
+        HWND list = shots_v1_kids[index];
+        int answered = 0;
+        DWORD count = shots_send(list, LB_GETCOUNT, 0, 0, &answered);
+        DWORD item;
+
+        shots_v1_kid_line("lbx", entry, index, list);
+        probe_start("lbxn");
+        probe_u32("k", index);
+        probe_u32("n", answered ? count : 0);
+        probe_s32("cur", (long) shots_send(list, LB_GETCURSEL, 0, 0, &answered));
+        probe_s32("top", (long) shots_send(list, LB_GETTOPINDEX, 0, 0, &answered));
+        probe_hex("st", (DWORD) GetWindowLongA(list, GWL_STYLE));
+        probe_end();
+        for (item = 0; item < count && item < most; item++) {
+            shots_v1_item_line("lbxi", index, item, list, LB_GETTEXTLEN, LB_GETTEXT);
+        }
+    }
+    probe_start("lbxs");
+    probe_short_text("f", entry->extra != NULL ? entry->extra : "");
+    probe_u32("n", shots_v1_kid_count);
+    probe_end();
+}
+
+/* Every combo box: its place, count, selection, dropped state and style, then its items. */
+static void shots_combos(const ShotsEntry *entry)
+{
+    DWORD most = entry->b > 0 ? (DWORD) entry->b : 32;
+    DWORD index;
+
+    shots_v1_collect_in(entry->text, "ComboBox");
+    for (index = 0; index < shots_v1_kid_count; index++) {
+        HWND combo = shots_v1_kids[index];
+        int answered = 0;
+        DWORD count = shots_send(combo, CB_GETCOUNT, 0, 0, &answered);
+        DWORD item;
+
+        shots_v1_kid_line("cbx", entry, index, combo);
+        probe_start("cbxn");
+        probe_u32("k", index);
+        probe_u32("n", answered ? count : 0);
+        probe_s32("cur", (long) shots_send(combo, CB_GETCURSEL, 0, 0, &answered));
+        probe_u32("drop", shots_send(combo, CB_GETDROPPEDSTATE, 0, 0, &answered));
+        probe_hex("st", (DWORD) GetWindowLongA(combo, GWL_STYLE));
+        probe_end();
+        for (item = 0; item < count && item < most; item++) {
+            shots_v1_item_line("cbxi", index, item, combo, CB_GETLBTEXTLEN, CB_GETLBTEXT);
+        }
+    }
+    probe_start("cbxs");
+    probe_short_text("f", entry->extra != NULL ? entry->extra : "");
+    probe_u32("n", shots_v1_kid_count);
+    probe_end();
+}
+
+/* COMCTL32's trackbar and up-down messages, which the 1994 headers lack. */
+#define SHOTS_TBM_GETPOS (WM_USER)
+#define SHOTS_TBM_GETRANGEMIN (WM_USER + 1)
+#define SHOTS_TBM_GETRANGEMAX (WM_USER + 2)
+#define SHOTS_TBM_GETNUMTICS (WM_USER + 16)
+#define SHOTS_TBM_GETPAGESIZE (WM_USER + 22)
+#define SHOTS_TBM_GETLINESIZE (WM_USER + 24)
+#define SHOTS_TBM_GETTHUMBRECT (WM_USER + 25)
+#define SHOTS_TBM_GETCHANNELRECT (WM_USER + 26)
+#define SHOTS_UDM_GETRANGE (WM_USER + 102)
+#define SHOTS_UDM_GETPOS (WM_USER + 104)
+
+/* Every trackbar (range, place, ticks, steps, thumb and channel) and every up-down. */
+static void shots_tracks(const ShotsEntry *entry)
+{
+    BYTE *page = probe_shared();
+    DWORD index;
+
+    shots_v1_collect_in(entry->text, "msctls_trackbar32");
+    for (index = 0; index < shots_v1_kid_count; index++) {
+        HWND track = shots_v1_kids[index];
+        int answered = 0;
+        RECT thumb;
+        RECT channel;
+
+        probe_zero(&thumb, sizeof(thumb));
+        probe_zero(&channel, sizeof(channel));
+        shots_v1_kid_line("trk", entry, index, track);
+        probe_start("trkn");
+        probe_u32("k", index);
+        probe_s32("min", (long) shots_send(track, SHOTS_TBM_GETRANGEMIN, 0, 0, &answered));
+        probe_s32("max", (long) shots_send(track, SHOTS_TBM_GETRANGEMAX, 0, 0, &answered));
+        probe_s32("pos", (long) shots_send(track, SHOTS_TBM_GETPOS, 0, 0, &answered));
+        probe_s32("tics", (long) shots_send(track, SHOTS_TBM_GETNUMTICS, 0, 0, &answered));
+        probe_s32("pg", (long) shots_send(track, SHOTS_TBM_GETPAGESIZE, 0, 0, &answered));
+        probe_s32("ln", (long) shots_send(track, SHOTS_TBM_GETLINESIZE, 0, 0, &answered));
+        probe_hex("st", (DWORD) GetWindowLongA(track, GWL_STYLE));
+        probe_end();
+        if (page != NULL) {
+            probe_zero(page + SHOTS_FAT_RECT, 16);
+            shots_send(track, SHOTS_TBM_GETTHUMBRECT, 0, (LPARAM) (page + SHOTS_FAT_RECT), &answered);
+            shots_page_rect(page, &thumb);
+            probe_zero(page + SHOTS_FAT_RECT, 16);
+            shots_send(track, SHOTS_TBM_GETCHANNELRECT, 0, (LPARAM) (page + SHOTS_FAT_RECT),
+                       &answered);
+            shots_page_rect(page, &channel);
+        }
+        probe_start("trkr");
+        probe_u32("k", index);
+        probe_rect("th", &thumb);
+        probe_rect("ch", &channel);
+        probe_end();
+    }
+    probe_start("trks");
+    probe_short_text("f", entry->extra != NULL ? entry->extra : "");
+    probe_u32("n", shots_v1_kid_count);
+    probe_end();
+    shots_v1_collect_in(entry->text, "msctls_updown32");
+    for (index = 0; index < shots_v1_kid_count; index++) {
+        HWND updown = shots_v1_kids[index];
+        int answered = 0;
+        DWORD range;
+
+        shots_v1_kid_line("udn", entry, index, updown);
+        range = shots_send(updown, SHOTS_UDM_GETRANGE, 0, 0, &answered);
+        probe_start("udnn");
+        probe_u32("k", index);
+        probe_s32("lo", (long) (short) HIWORD(range));
+        probe_s32("hi", (long) (short) LOWORD(range));
+        probe_hex("pos", shots_send(updown, SHOTS_UDM_GETPOS, 0, 0, &answered));
+        probe_hex("st", (DWORD) GetWindowLongA(updown, GWL_STYLE));
+        probe_end();
+    }
+    probe_start("udns");
+    probe_u32("n", shots_v1_kid_count);
+    probe_end();
+}
+
+/*
+ * Item entry->b of the entry->a-th visible list box of the frontmost window of a class picked
+ * as a click would pick it: selected, and its owner told with LBN_SELCHANGE, posted.
+ */
+static void shots_list_pick(const ShotsEntry *entry)
+{
+    HWND list = NULL;
+    DWORD seen = 0;
+    DWORD index;
+    int answered = 0;
+    long picked = -2;
+
+    shots_v1_collect_in(entry->text, "ListBox");
+    for (index = 0; index < shots_v1_kid_count && list == NULL; index++) {
+        if (IsWindowVisible(shots_v1_kids[index])) {
+            if (seen == (DWORD) entry->a) {
+                list = shots_v1_kids[index];
+            }
+            seen++;
+        }
+    }
+    if (list != NULL) {
+        int id = GetDlgCtrlID(list);
+
+        picked = (long) shots_send(list, LB_SETCURSEL, (WPARAM) entry->b, 0, &answered);
+        PostMessageA(GetParent(list), WM_COMMAND, MAKEWPARAM(id, LBN_SELCHANGE), (LPARAM) list);
+    }
+    probe_start("pick");
+    probe_u32("n", (DWORD) entry->a);
+    probe_u32("item", (DWORD) entry->b);
+    probe_u32("found", (DWORD) (list != NULL));
+    probe_s32("r", picked);
+    probe_end();
+}
+
+/* The entry->a-th visible combo box of the frontmost window of a class, dropped (entry->b 1)
+ * or folded (0), as Alt+Down would. */
+static void shots_drop_nth(const ShotsEntry *entry)
+{
+    HWND combo = NULL;
+    DWORD seen = 0;
+    DWORD index;
+    int answered = 0;
+
+    shots_v1_collect_in(entry->text, "ComboBox");
+    for (index = 0; index < shots_v1_kid_count && combo == NULL; index++) {
+        if (IsWindowVisible(shots_v1_kids[index])) {
+            if (seen == (DWORD) entry->a) {
+                combo = shots_v1_kids[index];
+            }
+            seen++;
+        }
+    }
+    if (combo != NULL) {
+        shots_send(combo, CB_SHOWDROPDOWN, (WPARAM) (entry->b != 0), 0, &answered);
+    }
+    probe_start("dropn");
+    probe_u32("n", (DWORD) entry->a);
+    probe_u32("found", (DWORD) (combo != NULL));
+    probe_u32("ans", (DWORD) answered);
+    probe_u32("drop", combo != NULL ? shots_send(combo, CB_GETDROPPEDSTATE, 0, 0, &answered) : 0);
+    probe_end();
+}
+
 /* One of run 11's folder, Open box and bin steps; answers 1 when the script may go on. */
 static int shots_folder_step(const ShotsEntry *entry)
 {
@@ -11472,6 +11880,21 @@ static int shots_run(const ShotsEntry *entry)
         case ShotsAttrib:
             shots_attrib(entry);
             return 1;
+        case ShotsLists:
+            shots_lists(entry);
+            return 1;
+        case ShotsCombos:
+            shots_combos(entry);
+            return 1;
+        case ShotsTracks:
+            shots_tracks(entry);
+            return 1;
+        case ShotsDropNth:
+            shots_drop_nth(entry);
+            return 1;
+        case ShotsListPick:
+            shots_list_pick(entry);
+            return 1;
         case ShotsEnd:
         default:
             shots_finish();
@@ -11552,8 +11975,18 @@ void w95t_entry(void)
     /* probe_has_argument matches a prefix, so /notepad2 is asked before /notepad, and run 11's
      * modes before all the older ones (/prune2, /desktop4, /startdocs2, /taskmenu2 and
      * /taskprops2 hold an older mode's word). Run 12's WordPad words hold no other mode's word,
-     * and no other mode's word holds one of theirs. */
-    if (probe_has_argument("/wpmenus")) {
+     * and no other mode's word holds one of theirs. V1's /display2 holds /display, so it is asked
+     * first; no older word holds /display or /cpanel. */
+    if (probe_has_argument("/display2")) {
+        id = "SHOTSDP2";
+        shots_script = shots_display2;
+    } else if (probe_has_argument("/display")) {
+        id = "SHOTSDP";
+        shots_script = shots_display;
+    } else if (probe_has_argument("/cpanel")) {
+        id = "SHOTSCP";
+        shots_script = shots_cpanel;
+    } else if (probe_has_argument("/wpmenus")) {
         id = "SHOTSWP";
         shots_script = shots_wp_menus;
     } else if (probe_has_argument("/wpboxes")) {
