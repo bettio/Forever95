@@ -18,7 +18,7 @@ import sys
 
 PUBLISHED = ("release/forever95-setup.iso",)
 MACHINES = ("tests/hand.f95setup.img", "tests/hand.f95win95.img", "tests/hand.f95.img",
-            "tests/hand.f95dos.img")
+            "tests/hand.f95dos.img", "tests/hand.f95blank.img")
 
 
 def inputs(ninja, build, target):

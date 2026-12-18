@@ -315,6 +315,12 @@ The default build leaves these out, since no test needs them;
 CD goes in `build-dev-gui/release/`, which holds only the images meant for release, none made from
 `local/`; `cmake --build build-dev-gui --target release` makes them alone.
 
+A PC with no DOS yet takes DOS from a boot floppy first, as the CD's `INSTALL.TXT` says: FDISK,
+FORMAT (and SYS, for FreeDOS), the CD copied into `C:\F95SETUP`, then `C:\F95SETUP\SETUP` from the
+hard disk. `hand.f95blank.img`, also pc-installer's, is a blank disk to try it on, with a boot
+floppy of your own: FreeDOS's (its 1.4 Floppy Edition, `FD14-FloppyEdition.zip`, starts its own
+installer; leave it for a prompt) or a Windows 95 or 98 startup disk.
+
 ### 4. Run one
 
 ```sh
@@ -354,6 +360,15 @@ Setup's CD goes in its CD drive; a Windows 95 CD, if you have one, can go in a s
 ```sh
 qemu-system-i386 -drive file=build-dev-gui/tests/hand.f95setup.img,format=raw,if=ide,index=0 \
     -cdrom build-dev-gui/release/forever95-setup.iso -m 64 -vga std -serial stdio
+```
+
+On the blank disk, the boot floppy goes in the floppy drive, and the machine starts from it until
+the hard disk has DOS:
+
+```sh
+qemu-system-i386 -drive file=build-dev-gui/tests/hand.f95blank.img,format=raw,if=ide,index=0 \
+    -drive file=boot.img,format=raw,if=floppy -cdrom build-dev-gui/release/forever95-setup.iso \
+    -boot order=ac -m 64 -vga std -serial stdio
 ```
 
 Click in the window to give the mouse to the guest, and press Ctrl+Alt+G to

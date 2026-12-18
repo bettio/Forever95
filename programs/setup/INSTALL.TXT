@@ -1,0 +1,42 @@
+Installing Forever95
+====================
+
+Setup installs Forever95 on a PC that runs DOS: FreeDOS, or the MS-DOS of
+Windows 95 or Windows 98. Setup copies Forever95 into C:\WINDOWS, keeps in
+C:\F95OLD each file it replaces, makes Forever95 start with the PC, and
+starts it. Forever95's first start finishes Setup in a window, where it
+can take Windows 95's own programs from a Windows found on the PC.
+
+A PC that runs DOS already
+--------------------------
+Start DOS and run SETUP from this CD: D:\SETUP, with the CD's own letter
+in place of D:.
+
+A PC with Windows 95
+--------------------
+In Windows, copy this whole CD into C:\F95SETUP. Then choose Shut Down,
+"Restart the computer in MS-DOS mode", and at its prompt type:
+
+    C:\F95SETUP\SETUP
+
+A PC with no DOS yet
+--------------------
+1. Start the PC from a DOS boot floppy: a FreeDOS boot floppy, or a
+   Windows 95 or Windows 98 startup disk.
+2. Run FDISK. Make one primary DOS partition, and make it the active one.
+   Restart from the floppy when FDISK says to.
+3. Format the partition and put DOS on it:
+
+       FreeDOS:            FORMAT C:    then    SYS C:
+       Windows 95 or 98:   FORMAT C: /S
+
+4. Copy this CD onto the hard disk, into C:\F95SETUP:
+
+       XCOPY D:\*.* C:\F95SETUP\ /S /E
+
+   D: stands for the CD: use the letter the floppy gave it. A floppy that
+   reads no CD needs the files brought another way, on a second disk for
+   instance, into the same folder.
+5. Take the floppy out, start the PC from its hard disk, and type:
+
+       C:\F95SETUP\SETUP

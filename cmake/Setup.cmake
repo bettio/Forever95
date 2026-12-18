@@ -91,8 +91,9 @@ endfunction()
 # forever95_build_setup_cd(NAME <name> FIRST_START <command> [WORDS <words>]
 #                          [EXTRA "ENTRY=PATH"...] [TREE]
 #                          [PC_INSTALLER | RELEASE <file>] OUT_VARIABLE <var>)
-# makes disks/setup/<name>/F95SETUP.ISO: SETUP.EXE, Forever95's own files,
-# and SETUP.INI, whose FirstStart= is what INIT starts at Forever95's first
+# makes disks/setup/<name>/F95SETUP.ISO: SETUP.EXE, INSTALL.TXT (how a person
+# installs Forever95, on a PC with DOS or with none yet; ADR-463), Forever95's
+# own files, and SETUP.INI, whose FirstStart= is what INIT starts at Forever95's first
 # start. A test's CD gives WORDS for the kernel (exit=qemu) and its EXTRA
 # files, a watcher and what it checks. FOREVER95_SETUP_CD_<name> names it.
 # With TREE its files are in disks/setup/<name>/TREE too, which
@@ -139,8 +140,10 @@ function(forever95_build_setup_cd)
         COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV} ${Python3_EXECUTABLE} -I
                 "${CMAKE_SOURCE_DIR}/tools/setup_cd.py" --xorriso "${FOREVER95_XORRISO}"
                 --setup "${setup_exe}" --first-start "${CD_FIRST_START}" ${file_arguments}
+                --text "INSTALL.TXT=${CMAKE_SOURCE_DIR}/programs/setup/INSTALL.TXT"
                 --out "${iso}" ${tree_arguments}
-        DEPENDS "${setup_exe}" ${files} "${CMAKE_SOURCE_DIR}/tools/setup_cd.py"
+        DEPENDS "${setup_exe}" ${files} "${CMAKE_SOURCE_DIR}/programs/setup/INSTALL.TXT"
+                "${CMAKE_SOURCE_DIR}/tools/setup_cd.py" "${CMAKE_SOURCE_DIR}/tools/media_files.py"
         COMMENT "Making the Setup CD ${CD_NAME}"
         VERBATIM)
     forever95_setup_target(setup_cd_${CD_NAME} "${iso}" "${kind}")

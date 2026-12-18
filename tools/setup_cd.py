@@ -5,6 +5,7 @@
 """Make Forever95's Setup CD, a data CD with nothing to boot (ADR-454).
 
   \\SETUP.EXE   Setup's DOS stage
+  \\INSTALL.TXT and any other --text, for a person to read, lines ended CR LF
   \\SETUP.INI   [Setup] FirstStart=, what Forever95's first start runs, and
                [Files], each file SETUP.EXE copies onto C:
   \\F95\\...     those files, each at the path it takes on C:
@@ -24,7 +25,7 @@ left as it is, date and all, so what is made from it is not made again
 (ninja's restat), and the folder's files are written only where they differ.
 
   setup_cd.py --xorriso XORRISO --setup SETUP.EXE --first-start COMMAND
-              --file ENTRY=PATH... --out CD.ISO [--tree DIR]
+              --file ENTRY=PATH... [--text NAME=PATH...] --out CD.ISO [--tree DIR]
 """
 import argparse
 import filecmp
@@ -69,10 +70,17 @@ def make(args):
     entries = [entry for entry, _, _ in files]
     if len(set(entries)) != len(entries):
         raise ValueError("an entry is given twice")
+    texts = []
+    for value in args.text:
+        name, equals, path = value.partition("=")
+        if not equals or len(entry_parts(name)) != 1 or name in ("SETUP.EXE", "SETUP.INI", "F95"):
+            raise ValueError(f"--text takes a short NAME=PATH for the CD's root, not {value}")
+        texts.append((name, path))
 
     # Made where nothing is written for nothing (media_files): in memory when
     # there is room, the CD put in place only when its bytes change.
-    room = 2 * (os.path.getsize(args.setup) + sum(os.path.getsize(path) for _, _, path in files))
+    room = 2 * (os.path.getsize(args.setup) + sum(os.path.getsize(path) for _, _, path in files) +
+                sum(os.path.getsize(path) * 2 for _, path in texts))
     scratch = Path(media_files.scratch_dir("setup_cd-", room + (1 << 20),
                                            os.path.dirname(os.path.abspath(args.out))))
     staging = scratch / "cd"
@@ -80,6 +88,9 @@ def make(args):
         staging.mkdir()
         shutil.copyfile(args.setup, staging / "SETUP.EXE")
         (staging / "SETUP.INI").write_bytes(setup_ini(args.first_start, entries).encode("ascii"))
+        for name, path in texts:
+            lines = Path(path).read_text(encoding="ascii").splitlines()
+            (staging / name).write_bytes(("\r\n".join(lines) + "\r\n").encode("ascii"))
         for _, parts, path in files:
             target = staging.joinpath("F95", *parts)
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -143,6 +154,8 @@ def main():
                         help="what SYSTEM.INI's shell= runs at Forever95's first start")
     parser.add_argument("--file", action="append", default=[], metavar="ENTRY=PATH",
                         help="a file for the F95 folder, ENTRY its path there and on C:")
+    parser.add_argument("--text", action="append", default=[], metavar="NAME=PATH",
+                        help="a text for the CD's root, as INSTALL.TXT, its lines ended CR LF")
     parser.add_argument("--out", required=True)
     parser.add_argument("--tree", help="also the CD's files in this folder")
     args = parser.parse_args()

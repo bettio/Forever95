@@ -9422,6 +9422,20 @@ if(FOREVER95_GUI)
     forever95_build_win95_machine(NAME setup_win95_hand CD setup_published PC_INSTALLER
                                   IMAGE "${CMAKE_CURRENT_BINARY_DIR}/hand.f95win95.img"
                                   OUT_VARIABLE setup_win95_hand_disk)
+    # A blank disk, as a new PC's, for a person to prepare from a boot floppy
+    # (FDISK, FORMAT, SYS) and install Forever95 on from Setup's CD, as its
+    # INSTALL.TXT says (ADR-463): a sparse file with nothing written, made by
+    # pc-installer and by hand-images.
+    set(blank_disk "${CMAKE_CURRENT_BINARY_DIR}/hand.f95blank.img")
+    add_custom_command(
+        OUTPUT "${blank_disk}"
+        COMMAND ${Python3_EXECUTABLE} -I -c
+                "import sys; open(sys.argv[1], 'wb').truncate(256 << 20)" "${blank_disk}"
+        COMMENT "Making the blank disk hand.f95blank"
+        VERBATIM)
+    add_custom_target(hand.f95blank_disk DEPENDS "${blank_disk}")
+    add_dependencies(pc-installer hand.f95blank_disk)
+    add_dependencies(hand-images hand.f95blank_disk)
     # The build's own graph holds that: nothing pc-installer makes is among
     # what the default build reaches.
     if(CMAKE_GENERATOR MATCHES "Ninja")
