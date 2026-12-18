@@ -141,8 +141,8 @@ static uint32_t fake_desktop(GuiCall *call)
         .style = WS_POPUP,
         .x = 0,
         .y = 0,
-        .width = GUI_SCREEN_WIDTH,
-        .height = GUI_SCREEN_HEIGHT,
+        .width = gui_screen_width(),
+        .height = gui_screen_height(),
         .instance = SHELL32_IMAGE_BASE,
         .name = "",
         .class_name = FAKE_DESKTOP_CLASS,
@@ -161,7 +161,7 @@ static uint32_t fake_desktop(GuiCall *call)
     GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
 
     if (dc != NULL) {
-        RECT screen = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
+        RECT screen = gui_screen_rect();
 
         gdi32_pattern_blit(dc, screen, dimming, DIMMING_ROP);
     }

@@ -6,6 +6,8 @@
 
 #include "gui_frame.h"
 
+#include "gui_screen.h"
+
 #include <stdbool.h>
 
 #include "gui_scrollbar.h"
@@ -148,10 +150,11 @@ RECT gui_frame_default_window(uint32_t nth, RECT work_area)
 {
     int32_t work_height = work_area.bottom - work_area.top;
     uint32_t places =
-        work_height < GUI_SCREEN_HEIGHT ? GUI_DEFAULT_PLACES_SHORT : GUI_DEFAULT_PLACES_WHOLE;
+        work_height < gui_screen_height() ? GUI_DEFAULT_PLACES_SHORT : GUI_DEFAULT_PLACES_WHOLE;
     int32_t offset = (int32_t) (nth % places) * GUI_DEFAULT_CASCADE;
+    int32_t width = gui_screen_width() * 3 / 4;
     int32_t height = work_height * 3 / 4 - GUI_DEFAULT_HEIGHT_LESS;
-    RECT window = {offset, offset, offset + GUI_DEFAULT_WIDTH, offset + height};
+    RECT window = {offset, offset, offset + width, offset + height};
 
     return window;
 }
@@ -164,7 +167,8 @@ MINMAXINFO gui_frame_minmax(uint32_t style, RECT work_area)
                       work_area.bottom - work_area.top + 2 * frame},
         .ptMaxPosition = {work_area.left - frame, work_area.top - frame},
         .ptMinTrackSize = {GUI_MINMAX_MIN_TRACK_WIDTH, GUI_MINMAX_MIN_TRACK_HEIGHT},
-        .ptMaxTrackSize = {GUI_MINMAX_MAX_TRACK_WIDTH, GUI_MINMAX_MAX_TRACK_HEIGHT},
+        .ptMaxTrackSize = {gui_screen_width() + GUI_MINMAX_MAX_TRACK_MORE,
+                           gui_screen_height() + GUI_MINMAX_MAX_TRACK_MORE},
     };
 
     return limits;

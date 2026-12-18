@@ -1924,7 +1924,7 @@ BOOL WINAPI u32_RedrawWindow(DWORD hWnd, const RECT *lprcUpdate, DWORD hrgnUpdat
     }
 
     if (window == NULL && (hWnd == 0 || hWnd == USER32_DESKTOP_WINDOW)) {
-        RECT screen = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
+        RECT screen = gui_screen_rect();
 
         if (lprcUpdate == NULL || process_copy_in(&screen, lprcUpdate, sizeof(screen))) {
             if ((flags & RDW_INVALIDATE) != 0) {

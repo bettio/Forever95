@@ -202,7 +202,7 @@ static void open_box(void)
         return;
     }
 
-    int32_t width = surface != NULL ? (int32_t) surface->width : GUI_SCREEN_WIDTH;
+    int32_t width = surface != NULL ? (int32_t) surface->width : gui_screen_width();
 
     box->window = gui_switch_box(width, state->work_area);
     box->client = box->window;

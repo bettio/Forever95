@@ -311,7 +311,7 @@ static uint32_t parameter(uint32_t action, uint32_t size_asked, uint8_t *out)
  */
 static BOOL set_work_area(const void *asked)
 {
-    RECT screen = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
+    RECT screen = gui_screen_rect();
     RECT work = screen;
     GuiCall call;
 

@@ -84,7 +84,7 @@ typedef struct
  * memory once, at boot, rather than kept in the kernel's image, which has
  * to end below 4 MiB.
  */
-#define MENU_SAVED_PIXELS ((uint32_t) GUI_SCREEN_WIDTH * (uint32_t) GUI_SCREEN_HEIGHT)
+#define MENU_SAVED_PIXELS ((uint32_t) GUI_SCREEN_BOOT_WIDTH * (uint32_t) GUI_SCREEN_BOOT_HEIGHT)
 
 static uint32_t *saved_pixels;
 
@@ -523,7 +523,7 @@ static bool show_level(MenuLoop *loop, uint32_t popup, RECT rect)
 
     user32_menu_window_show(hwnd, rect, popup);
 
-    RECT screen = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
+    RECT screen = gui_screen_rect();
     RECT kept = gui_rect_intersect(rect, screen);
     uint32_t size = (uint32_t) (kept.right - kept.left) * (uint32_t) (kept.bottom - kept.top);
 
@@ -573,7 +573,7 @@ static bool open_popup(MenuLoop *loop, uint32_t popup, int32_t x, int32_t y, uin
     }
 
     RECT aligned = {x, y, x + width, y + height};
-    RECT screen = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
+    RECT screen = gui_screen_rect();
 
     return show_level(
         loop, popup, gui_menu_cascade_track(aligned, exclude, (align & TPM_VERTICAL) != 0, screen));
@@ -746,7 +746,7 @@ static bool open_submenu(MenuLoop *loop, bool keyboard)
     uint32_t position = loop->selected;
     RECT parent = loop->popup_rect;
     RECT beside = gui_menu_popup_item(menu, parent, position);
-    RECT screen = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
+    RECT screen = gui_screen_rect();
     int32_t width;
     int32_t height;
 
@@ -844,7 +844,7 @@ static void open_bar_popup(MenuLoop *loop)
     GfxFace face = menu_face();
     RECT item =
         gui_menu_bar_item(bar, bar_rect(loop), loop->bar_item, &face, bar_byte_aligned(loop));
-    RECT screen = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
+    RECT screen = gui_screen_rect();
     int32_t width;
     int32_t height;
 

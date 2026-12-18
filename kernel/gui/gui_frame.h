@@ -14,16 +14,16 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "gui_screen.h"
 #include "user32_abi.h"
 
 /*
  * The geometry of a top-level window's frame, as Windows 95 measured it at
  * 640x480 (Q06METR, MEASURED_OSR2). What the frame looks like is the theme's
  * business; how much room it takes decides the client rectangle a program is
- * told about, and that has to be Windows 95's.
+ * told about, and that has to be Windows 95's. The screen's own size is
+ * gui_screen.h's, which changes with the display's mode.
  */
-#define GUI_SCREEN_WIDTH 640
-#define GUI_SCREEN_HEIGHT 480
 
 /* SM_CXFRAME, SM_CXDLGFRAME, SM_CXBORDER. */
 #define GUI_FRAME_THICK 4
@@ -62,24 +62,27 @@ extern "C" {
 
 /*
  * How big CW_USEDEFAULT makes a window, three quarters of the screen across
- * and of the work area less 18 down: 480x342 on the whole screen (Q06METR),
+ * (gui_screen.h) and of the work area less 18 down: 480x342 on the whole
+ * 640x480 screen (Q06METR),
  * 480x321 under Explorer's taskbar (SV4:119). How far each next one moves,
  * and how many places there are before the next goes back to 0,0: five on a
  * work area a taskbar shortens (0 to 88 on 452, SV4:105-116, SV5:25-41),
  * eight on the whole screen (PROVISIONAL: never counted under Program
  * Manager).
  */
-#define GUI_DEFAULT_WIDTH 480
 #define GUI_DEFAULT_HEIGHT_LESS 18
 #define GUI_DEFAULT_CASCADE 22
 #define GUI_DEFAULT_PLACES_SHORT 5U
 #define GUI_DEFAULT_PLACES_WHOLE 8U
 
-/* WM_GETMINMAXINFO's track limits, whatever the frame (Q06METR, Q15NCWIN). */
+/*
+ * WM_GETMINMAXINFO's track limits, whatever the frame (Q06METR, Q15NCWIN):
+ * the largest is the screen and three frames, 812x612 at 800x600 (V1's
+ * Q105SWCH).
+ */
 #define GUI_MINMAX_MIN_TRACK_WIDTH 112
 #define GUI_MINMAX_MIN_TRACK_HEIGHT 27
-#define GUI_MINMAX_MAX_TRACK_WIDTH (GUI_SCREEN_WIDTH + 3 * GUI_FRAME_THICK)
-#define GUI_MINMAX_MAX_TRACK_HEIGHT (GUI_SCREEN_HEIGHT + 3 * GUI_FRAME_THICK)
+#define GUI_MINMAX_MAX_TRACK_MORE (3 * GUI_FRAME_THICK)
 
 /* CW_USEDEFAULT, as CreateWindowExA receives it. */
 #define GUI_USE_DEFAULT ((int32_t) 0x80000000)

@@ -179,6 +179,46 @@ static void test_adjust_from_trace(void)
     host_expect_u32("every adjusted style was replayed", replayed, 9);
 }
 
+/*
+ * At 800x600 the metrics that follow the screen answer as V1's Q105SWCH read them after
+ * its change, the work area whole (SM_CYFULLSCREEN and SM_CYMAXIMIZED there were the
+ * taskbar's work area's: 553 and 580); so do a default window's width and the largest
+ * track size. The screen goes back to 640x480 after, for every later test.
+ */
+static void test_screen_metrics(void)
+{
+    gui_screen_set(800, 600);
+
+    host_expect("SM_CXSCREEN follows the screen", gui_metric(0) == 800);
+    host_expect("SM_CYSCREEN follows the screen", gui_metric(1) == 600);
+    host_expect("SM_CXFULLSCREEN is its width", gui_metric(16) == 800);
+    host_expect("SM_CYFULLSCREEN is its height less a caption", gui_metric(17) == 581);
+    host_expect("SM_CXMAXTRACK is its width and 12", gui_metric(59) == 812);
+    host_expect("SM_CYMAXTRACK is its height and 12", gui_metric(60) == 612);
+    host_expect("SM_CXMAXIMIZED is its width and 8", gui_metric(61) == 808);
+    host_expect("SM_CYMAXIMIZED is its height and 8", gui_metric(62) == 608);
+
+    RECT whole = {0, 0, 800, 600};
+    RECT window = gui_frame_default_window(0, whole);
+    MINMAXINFO limits = gui_frame_minmax(WS_OVERLAPPEDWINDOW, whole);
+
+    host_expect("a default window is three quarters of the screen across",
+                window.right - window.left == 600);
+    host_expect("the largest track size follows the screen",
+                limits.ptMaxTrackSize.x == 812 && limits.ptMaxTrackSize.y == 612);
+
+    RECT screen = gui_screen_rect();
+
+    host_expect("the screen's rectangle",
+                screen.left == 0 && screen.top == 0 && screen.right == 800 && screen.bottom == 600);
+
+    gui_screen_set(0, 0);
+    host_expect("a size of nothing is refused", gui_screen_width() == 800);
+
+    gui_screen_set(GUI_SCREEN_BOOT_WIDTH, GUI_SCREEN_BOOT_HEIGHT);
+    host_expect("the boot's screen again", gui_metric(0) == 640 && gui_metric(17) == 461);
+}
+
 void test_gui_metrics(void)
 {
     host_expect("the Q06METR trace can be read", load_trace());
@@ -190,4 +230,5 @@ void test_gui_metrics(void)
     expect_adjusted("popup_border", WS_POPUP | WS_BORDER);
     expect_adjusted("popup", WS_POPUP);
     test_adjust_from_trace();
+    test_screen_metrics();
 }

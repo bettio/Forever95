@@ -431,7 +431,7 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, uint32_t
 
     int32_t button_y = below + BOX_TEXT_TO_BUTTONS;
     int32_t cy = button_y + BOX_BUTTON_HEIGHT + BOX_MARGIN;
-    int32_t screen_x = (GUI_SCREEN_WIDTH * 4 + base_x - 1) / base_x;
+    int32_t screen_x = (gui_screen_width() * 4 + base_x - 1) / base_x;
     RECT work = user32_desktop()->work_area;
     /* The work area's middle in units, rounded up: 148 on the whole screen, 140 on 452. */
     int32_t middle = ((work.top + (work.bottom - work.top) / 2) * 8 + base_y - 1) / base_y;
@@ -750,9 +750,8 @@ static uint32_t create_from_template(const GuiCall *call, uint32_t owner, const 
      * dimmed screen, Shut Down's, takes the screen's (146,129).
      */
     if (layout->centred) {
-        RECT area = (layout->style & DS_CENTER) != 0
-                        ? user32_desktop()->work_area
-                        : (RECT) {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
+        RECT area =
+            (layout->style & DS_CENTER) != 0 ? user32_desktop()->work_area : gui_screen_rect();
 
         x = area.left + (area.right - area.left - (outer.right - outer.left)) / 2;
         y = area.top + (area.bottom - area.top - (outer.bottom - outer.top)) / 2;

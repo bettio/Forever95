@@ -217,7 +217,7 @@ static void keep_inside_clip(User32Desktop *state)
 void user32_route_input(void)
 {
     User32Desktop *state = user32_desktop();
-    RECT screen = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
+    RECT screen = gui_screen_rect();
     InputEvent event;
 
     while (input_system_pop(&event)) {
@@ -902,15 +902,17 @@ BOOL WINAPI u32_SetCursorPos(LONG X, LONG Y)
 {
     GuiCall call;
     InputEvent event;
-    LONG x = X < 0 ? 0 : (X >= GUI_SCREEN_WIDTH ? GUI_SCREEN_WIDTH - 1 : X);
-    LONG y = Y < 0 ? 0 : (Y >= GUI_SCREEN_HEIGHT ? GUI_SCREEN_HEIGHT - 1 : Y);
+    LONG width = gui_screen_width();
+    LONG height = gui_screen_height();
+    LONG x = X < 0 ? 0 : (X >= width ? width - 1 : X);
+    LONG y = Y < 0 ? 0 : (Y >= height ? height - 1 : Y);
 
     gui_gateway_enter(&call, GuiOpMouseEvent);
 
     memset(&event, 0, sizeof(event));
     event.type = InputPointerAbsolute;
-    event.u.absolute.x = (uint16_t) (((uint32_t) x * 65536U + 32768U) / GUI_SCREEN_WIDTH);
-    event.u.absolute.y = (uint16_t) (((uint32_t) y * 65536U + 32768U) / GUI_SCREEN_HEIGHT);
+    event.u.absolute.x = (uint16_t) (((uint32_t) x * 65536U + 32768U) / (uint32_t) width);
+    event.u.absolute.y = (uint16_t) (((uint32_t) y * 65536U + 32768U) / (uint32_t) height);
     produce(&event);
     user32_route_input();
 
@@ -939,12 +941,12 @@ BOOL WINAPI u32_ClipCursor(const RECT *lpRect)
     } else if (!process_copy_in(&asked, lpRect, sizeof(asked))) {
         done = FALSE;
     } else {
-        RECT screen = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
+        RECT screen = gui_screen_rect();
 
         state->cursor_clip = gui_rect_intersect(asked, screen);
         if (state->cursor_clip.right <= state->cursor_clip.left ||
             state->cursor_clip.bottom <= state->cursor_clip.top) {
-            state->cursor_clip = (RECT) {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
+            state->cursor_clip = gui_screen_rect();
         }
         state->cursor_clipped = true;
         keep_inside_clip(state);

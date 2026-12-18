@@ -1181,7 +1181,7 @@ static void drop(const GuiCall *call, uint32_t hwnd, bool held, bool by_key)
 
     bool above;
     RECT rect = gui_combo_drop_rect(window->window, list_height(combo, count == CB_ERR ? 0 : count),
-                                    GUI_SCREEN_HEIGHT, &above);
+                                    gui_screen_height(), &above);
 
     combo->dropped = true;
     combo->button_down = held;

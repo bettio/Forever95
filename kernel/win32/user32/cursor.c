@@ -482,7 +482,7 @@ void user32_caret_changed(uint32_t slot)
 {
     GfxSurface *surface = user32_surface();
     GuiRegion area;
-    RECT screen = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
+    RECT screen = gui_screen_rect();
 
     if (surface == NULL || slot >= USER32_QUEUE_CAPACITY) {
         return;

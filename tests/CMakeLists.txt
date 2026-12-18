@@ -307,6 +307,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_class.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_frame.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_metrics.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_screen.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_region.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_rgn.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_window.c"

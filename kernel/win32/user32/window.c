@@ -116,7 +116,14 @@ User32Desktop *user32_desktop(void)
         gui_shell_hooks_init(&desktop->shell_hooks);
         user32_register_system_classes(&desktop->classes);
 
-        RECT bounds = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
+        /* The screen is the desktop's surface, 640x480 unless a display server set another. */
+        GfxSurface *surface = user32_surface();
+
+        if (surface != NULL) {
+            gui_screen_set((int32_t) surface->width, (int32_t) surface->height);
+        }
+
+        RECT bounds = gui_screen_rect();
 
         desktop->work_area = bounds;
         gui_pointer_init(&desktop->pointer, bounds);
@@ -126,12 +133,8 @@ User32Desktop *user32_desktop(void)
         desktop_ready = true;
         user32_menu_window_boot();
 
-        GfxSurface *surface = user32_surface();
-
         if (surface != NULL) {
-            RECT screen = {0, 0, (int32_t) surface->width, (int32_t) surface->height};
-
-            user32_paint_desktop(screen);
+            user32_paint_desktop(gui_screen_rect());
         }
     }
 
@@ -574,8 +577,8 @@ static void gain_foreground(const GuiCall *call, uint32_t hwnd, uint32_t previou
      * screen.
      */
     bool full_screen = window->window.left <= 0 && window->window.top <= 0 &&
-                       window->window.right >= GUI_SCREEN_WIDTH &&
-                       window->window.bottom >= GUI_SCREEN_HEIGHT;
+                       window->window.right >= gui_screen_width() &&
+                       window->window.bottom >= gui_screen_height();
 
     user32_shell_tell_listed(HSHELL_WINDOWACTIVATED | (full_screen ? HSHELL_FULL_SCREEN : 0U),
                              window);
@@ -699,7 +702,7 @@ static RECT covered_bounds(const GuiWindow *window)
 {
     GuiRegion shown;
     GuiRegion covered;
-    RECT screen = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
+    RECT screen = gui_screen_rect();
 
     gui_window_visible_region(&user32_desktop()->windows, window, screen, &shown);
     gui_region_init(&covered, gui_rect_intersect(window->window, screen));
