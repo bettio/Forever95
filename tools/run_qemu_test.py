@@ -105,12 +105,15 @@ def build_command(args):
     # slave, each a copy made for the run, so a run starts from the disk the
     # build made and keeps what it wrote. An ISO boots first whichever is
     # there: a disk whose MBR has no code would otherwise be tried before it.
+    # A slave the run only reads (--slave-snapshot) is the build's own, its few
+    # writes kept in QEMU's throwaway overlay instead of a copy of all of it.
     drive_copy = getattr(args, "drive_copy", None)
     slave_copy = getattr(args, "slave_copy", None)
     if drive_copy:
         command += ["-drive", f"file={drive_copy},format=raw,if=ide,index=0"]
     if slave_copy:
-        command += ["-drive", f"file={slave_copy},format=raw,if=ide,index=1"]
+        snapshot = ",snapshot=on" if getattr(args, "slave_snapshot", False) else ""
+        command += ["-drive", f"file={slave_copy},format=raw,if=ide,index=1{snapshot}"]
     if (drive_copy or slave_copy) and args.iso:
         command += ["-boot", "d"]
 
@@ -720,6 +723,10 @@ def main():
     parser.add_argument("--slave-drive", metavar="RAW",
                         help="an IDE disk the guest's primary slave serves (ADR-195): a raw "
                              "image, copied beside the log first, as <log>.slave.img")
+    parser.add_argument("--slave-snapshot", action="store_true",
+                        help="use --slave-drive as it is, not a copy: its writes go to QEMU's "
+                             "throwaway overlay and are gone when the run ends, so each boot "
+                             "finds the disk the build made")
     parser.add_argument("--sound", choices=("sb16",),
                         help="a sound card in the machine (ADR-380), its output played to "
                              "nothing")
@@ -860,8 +867,12 @@ def main():
                 dos_disk.put_files_into(args.drive_copy, args.disk_file)
         except (dos_disk.DiskError, OSError) as error:
             parser.error(f"putting files on the disk: {error}")
+    if args.slave_snapshot and not args.slave_drive:
+        parser.error("--slave-snapshot needs --slave-drive")
     args.slave_copy = None
-    if args.slave_drive:
+    if args.slave_drive and args.slave_snapshot:
+        args.slave_copy = args.slave_drive
+    elif args.slave_drive:
         args.slave_copy = str(Path(args.log).with_suffix(".slave.img"))
         Path(args.slave_copy).parent.mkdir(parents=True, exist_ok=True)
         copy_disk(args.slave_drive, args.slave_copy)

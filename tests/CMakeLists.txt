@@ -9350,6 +9350,7 @@ if(FOREVER95_GUI)
             NAME runtime.f95_setup_second_disk
             DISK setup_freedos
             SLAVE setup_win95
+            SLAVE_SNAPSHOT
             CD "${setup_test_cd}"
             FILE "C:\\F95TEST\\CHECKS.TXT=${CMAKE_CURRENT_SOURCE_DIR}/setup/f95_setup_disk.txt"
             BOOTS 2

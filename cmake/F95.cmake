@@ -228,13 +228,16 @@ function(forever95_f95_test_files)
 endfunction()
 
 # forever95_add_f95_test(NAME <test> DISK <F95 disk> [SLAVE <disk>] [CD <ISO>...]
-#                        [PUT "DIR=FOLDER"...] [FILE "C:\\PATH=FILE"...] [BOOTS <n>]
+#                        [SLAVE_SNAPSHOT] [PUT "DIR=FOLDER"...] [FILE "C:\\PATH=FILE"...]
+#                        [BOOTS <n>]
 #                        [BOOT_INPUT "N:SCRIPT:READY"...] [BOOT_DONE "N:TEXT"...]
 #                        [BOOT_EXPECT "N:TEXT"...] [EXPECT ...] [REJECT ...]
 #                        [TIMEOUT <s>] [LABELS ...])
 # boots the disk through the BIOS, its DOS and F95, once or BOOTS times on
 # one copy of it. SLAVE names a second disk, the primary channel's slave,
-# copied once for the test too; each CD is a data CD in a drive of the
+# copied once for the test too, or with SLAVE_SNAPSHOT used as the build
+# left it, its writes thrown away at each boot's end, for a test that only
+# reads it; each CD is a data CD in a drive of the
 # secondary channel, the master first (ADR-459). Each PUT puts a folder's
 # files into C:\FOLDER of the test's copy of its disk before the first boot,
 # and each FILE a single file at its path: what the test runs, kept off a
@@ -244,7 +247,7 @@ endfunction()
 # well, and otherwise a boot finishes at the runtime kernel's RUN: done. The
 # timeout is each boot's own.
 function(forever95_add_f95_test)
-    cmake_parse_arguments(TEST "" "NAME;DISK;SLAVE;BOOTS;TIMEOUT"
+    cmake_parse_arguments(TEST "SLAVE_SNAPSHOT" "NAME;DISK;SLAVE;BOOTS;TIMEOUT"
                           "CD;PUT;FILE;BOOT_INPUT;BOOT_DONE;BOOT_EXPECT;EXPECT;REJECT;LABELS"
                           ${ARGN})
 
@@ -278,6 +281,9 @@ function(forever95_add_f95_test)
     endif()
     if(slave)
         list(APPEND harness_args --slave-drive "${slave}")
+        if(TEST_SLAVE_SNAPSHOT)
+            list(APPEND harness_args --slave-snapshot)
+        endif()
     endif()
     foreach(cd IN LISTS TEST_CD)
         list(APPEND harness_args --cd "${cd}")

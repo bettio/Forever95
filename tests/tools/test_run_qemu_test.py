@@ -42,7 +42,9 @@ An input script's until waits for its text past what the step before matched,
 so the byte that ends the script comes only once the guest has printed it,
 twice for two; a guest that ends first is a failure. A disk boot's CDs are
 read-only drives on the secondary channel. Folders and files put on a disk's
-copy (--disk-put, --disk-file) need a disk.
+copy (--disk-put, --disk-file) need a disk. A slave the run only reads
+(--slave-snapshot) is the build's own, opened with QEMU's snapshot=on, and
+needs a slave.
 
   test_run_qemu_test.py TOOLS_DIR WORK_DIR
 """
@@ -406,6 +408,19 @@ def main():
     expect("the command beside the log, as a shell takes it back",
            saved == Path(work, "saved.qemu") and saved.exists() and
            shlex.split(saved.read_text(encoding="utf-8")) == run)
+
+    snapshot_args = argparse.Namespace(qemu="qemu", memory=64, cpu=None, rtc=None, qmp_socket=None,
+                                       drive_copy="c.img", slave_copy="d.img", slave_snapshot=True,
+                                       iso=None, kernel="k", append=None, initrd=None,
+                                       vga=None)
+    expect("a slave the run only reads is the build's own, its writes thrown away",
+           "file=d.img,format=raw,if=ide,index=1,snapshot=on" in
+           harness.build_command(snapshot_args))
+    refusal = subprocess.run(
+        [sys.executable, os.path.join(tools, "run_qemu_test.py"), "--kernel", "k", "--log",
+         os.path.join(work, "refused.log"), "--slave-snapshot"], capture_output=True, text=True)
+    expect("--slave-snapshot needs a slave",
+           refusal.returncode == 2 and "--slave-snapshot needs --slave-drive" in refusal.stderr)
 
     args = argparse.Namespace(qemu="qemu", memory=64, cpu=None, rtc=None, qmp_socket=None,
                               drive_copy="c.img", slave_copy=None, iso=None, kernel=None,
