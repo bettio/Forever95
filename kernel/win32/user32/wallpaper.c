@@ -17,6 +17,7 @@
 #include "gdi32_internal.h"
 #include "gui_gateway.h"
 #include "gui_paint.h"
+#include "gui_screen.h"
 #include "irq.h"
 #include "kernel32.h"
 #include "libk.h"
@@ -29,8 +30,8 @@
 #include "user32_internal.h"
 #include "user_access.h"
 
-#define WALLPAPER_WIDTH 640U
-#define WALLPAPER_HEIGHT 480U
+/* The frames taken at boot hold a picture as large as the boot's screen. */
+#define WALLPAPER_BOOT_PIXELS ((uint32_t) GUI_SCREEN_BOOT_WIDTH * (uint32_t) GUI_SCREEN_BOOT_HEIGHT)
 #define PATH_BYTES 260U
 #define DESKTOP_KEY "Control Panel\\Desktop"
 
@@ -62,14 +63,27 @@ typedef struct
 
 /* Taken at boot: a picture as big as the screen, whatever the file held. */
 static uint32_t *pixels;
+/*
+ * The frames taken at boot, and larger ones taken while the screen is larger
+ * than they hold (ADR-405); a picture is taken up to the screen's size.
+ */
+static PhysAllocator *memory;
+static uint32_t *boot_pixels;
+static PhysRange grown;
+static bool has_grown;
+static uint32_t limit_width = GUI_SCREEN_BOOT_WIDTH;
+static uint32_t limit_height = GUI_SCREEN_BOOT_HEIGHT;
+/* The file of the picture shown, read again when the screen changes. */
+static char shown_path[PATH_BYTES];
 static GfxSurface picture;
 static GuiWallpaper current;
 static GfxColor table[GFX_DIB_TABLE_MAX];
 
 bool user32_wallpaper_boot(PhysAllocator *allocator)
 {
-    pixels =
-        user32_take_zeroed(allocator, WALLPAPER_WIDTH * WALLPAPER_HEIGHT * GFX_BYTES_PER_PIXEL);
+    memory = allocator;
+    boot_pixels = user32_take_zeroed(allocator, WALLPAPER_BOOT_PIXELS * GFX_BYTES_PER_PIXEL);
+    pixels = boot_pixels;
 
     return pixels != NULL;
 }
@@ -201,15 +215,45 @@ static bool file_read(const uint8_t *bytes, uint32_t size, BitmapFile *out, Unpa
 }
 
 /*
- * The part of the file's picture the screen shows: its top left when it is
- * tiled, from its first tile on, its middle when it is centred.
+ * Frames for a picture of @p count pixels: those taken at boot while they
+ * hold it, else larger ones of its own, given back as soon as a picture fits
+ * the boot's again or there is none (ADR-405).
  */
-static void take_picture(const BitmapFile *file, bool tiled)
+static bool room_for(uint32_t count)
 {
-    uint32_t width = file->width < WALLPAPER_WIDTH ? file->width : WALLPAPER_WIDTH;
-    uint32_t height = file->rows < WALLPAPER_HEIGHT ? file->rows : WALLPAPER_HEIGHT;
+    if (has_grown && (count <= WALLPAPER_BOOT_PIXELS || grown.size < count * GFX_BYTES_PER_PIXEL)) {
+        (void) phys_release_range(memory, grown);
+        has_grown = false;
+    }
+    pixels = boot_pixels;
+    if (count <= WALLPAPER_BOOT_PIXELS) {
+        return true;
+    }
+    if (!has_grown && phys_allocate_aligned_range(memory, count * GFX_BYTES_PER_PIXEL,
+                                                  PHYS_FRAME_SIZE, &grown) != PhysOk) {
+        return false;
+    }
+    has_grown = true;
+    pixels = phys_to_virt(grown.base);
+
+    return true;
+}
+
+/*
+ * The part of the file's picture the screen shows: its top left when it is
+ * tiled, from its first tile on, its middle when it is centred. With no
+ * frames for it, none.
+ */
+static bool take_picture(const BitmapFile *file, bool tiled)
+{
+    uint32_t width = file->width < limit_width ? file->width : limit_width;
+    uint32_t height = file->rows < limit_height ? file->rows : limit_height;
     uint32_t from_x = tiled ? 0 : (file->width - width) / 2U;
     uint32_t from_y = tiled ? 0 : (file->rows - height) / 2U;
+
+    if (!room_for(width * height)) {
+        return false;
+    }
 
     (void) gfx_surface_init(&picture, pixels, width, height, width * GFX_BYTES_PER_PIXEL,
                             gfx_format_xrgb8888());
@@ -221,6 +265,8 @@ static void take_picture(const BitmapFile *file, bool tiled)
                          gfx_surface_row(&picture, y));
     }
     irq_window_leave();
+
+    return true;
 }
 
 /* A string asks for tiles when the number it starts with is not 0. */
@@ -303,7 +349,6 @@ static void keep_path(const char *path, bool tiled)
  */
 bool user32_set_wallpaper(const char *path_pointer, uint32_t flags)
 {
-    RECT screen = {0, 0, (int32_t) WALLPAPER_WIDTH, (int32_t) WALLPAPER_HEIGHT};
     Unpacked unpacked = {false, {0, 0}};
     char path[PATH_BYTES];
     LoadSet *set = NULL;
@@ -327,11 +372,17 @@ bool user32_set_wallpaper(const char *path_pointer, uint32_t flags)
 
     gui_gateway_enter(&call, GuiOpSettings);
 
+    RECT screen = gui_screen_rect();
+
     current.picture = NULL;
+    shown_path[0] = '\0';
+    taken = taken && take_picture(&file, tiled);
     if (taken) {
-        take_picture(&file, tiled);
         current.picture = &picture;
         current.tiled = tiled;
+        memcpy(shown_path, path, sizeof(shown_path));
+    } else {
+        (void) room_for(0);
     }
     user32_paint_desktop(screen);
     user32_redraw_every_window(screen, true);
@@ -350,6 +401,47 @@ bool user32_set_wallpaper(const char *path_pointer, uint32_t flags)
 }
 
 /*
+ * At a change of the screen (ADR-405): pictures are taken up to the new size
+ * from now on, and the picture shown is read from its file again, before the
+ * gateway, where nothing may wait, and taken as it was, tiled or centred.
+ * With no frames for a larger picture, or its file gone, the desktop shows
+ * none (PROVISIONAL).
+ */
+void user32_wallpaper_resize(uint32_t width, uint32_t height)
+{
+    Unpacked unpacked = {false, {0, 0}};
+    char path[PATH_BYTES];
+    LoadSet *set = NULL;
+    BitmapFile file;
+    GuiCall call;
+    uint32_t size = 0;
+
+    memcpy(path, shown_path, sizeof(path));
+
+    const uint8_t *bytes = path[0] != '\0' ? k32_program_file(path, &set, &size) : NULL;
+    bool taken = bytes != NULL && file_read(bytes, size, &file, &unpacked);
+
+    gui_gateway_enter(&call, GuiOpSettings);
+
+    current.picture = NULL;
+    limit_width = width;
+    limit_height = height;
+    if (taken && take_picture(&file, current.tiled)) {
+        current.picture = &picture;
+    } else {
+        shown_path[0] = '\0';
+        (void) room_for(0);
+    }
+
+    gui_gateway_leave(&call);
+
+    unpacked_end(&unpacked);
+    if (set != NULL) {
+        load_set_end(set);
+    }
+}
+
+/*
  * The desktop drawn where a DC can draw, its colour and its wallpaper as
  * the desktop itself lays them, from the screen's top left: Explorer's
  * desktop draws its background so. A memory DC takes it from its own top
@@ -358,7 +450,7 @@ bool user32_set_wallpaper(const char *path_pointer, uint32_t flags)
  */
 BOOL WINAPI u32_PaintDesktop(DWORD hdc)
 {
-    RECT screen = {0, 0, (int32_t) WALLPAPER_WIDTH, (int32_t) WALLPAPER_HEIGHT};
+    RECT screen = gui_screen_rect();
     GuiCall call;
     BOOL painted = FALSE;
 

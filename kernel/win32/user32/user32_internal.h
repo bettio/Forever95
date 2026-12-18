@@ -372,6 +372,30 @@ void user32_carry_window(GuiWindow *window, int32_t dx, int32_t dy);
 void user32_paint_desktop(RECT area);
 
 /**
+ * @brief The window system after the desktop went to a surface of another size (ADR-405)
+ *
+ * The screen, the work area and the pointer follow it; every top-level window
+ * is placed again, the screen drawn again and every top-level window told
+ * WM_DISPLAYCHANGE. Inside a drawing bracket the caller opened over the old
+ * screen.
+ *
+ * @param old_screen The screen before the change
+ */
+void user32_screen_changed(const GuiCall *call, RECT old_screen);
+
+/**
+ * @brief Take the wallpaper's picture again for a screen of another size (ADR-405)
+ *
+ * Outside the gateway: it may read the picture's file.
+ */
+void user32_wallpaper_resize(uint32_t width, uint32_t height);
+
+/**
+ * @brief Move the pointer to a point of the screen, as SetCursorPos does
+ */
+void user32_set_pointer(int32_t x, int32_t y);
+
+/**
  * @brief Every visible window an area of the screen reaches invalidated, frames and all
  *
  * RedrawWindow's on the desktop with RDW_ALLCHILDREN: nothing is painted

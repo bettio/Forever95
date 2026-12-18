@@ -1984,8 +1984,9 @@ BOOL WINAPI u32_GetClientRect(DWORD hWnd, RECT *lpRect)
 
     const GuiWindow *window = user32_window(hWnd);
 
-    if (window != NULL) {
-        RECT client = client_size(window);
+    /* The desktop window's client is the screen (ADR-405; PROVISIONAL, as GetWindowRect's). */
+    if (window != NULL || hWnd == USER32_DESKTOP_WINDOW) {
+        RECT client = window != NULL ? client_size(window) : gui_screen_rect();
 
         if (process_copy_out(lpRect, &client, sizeof(client))) {
             result = client.bottom != 0 ? client.bottom : TRUE;

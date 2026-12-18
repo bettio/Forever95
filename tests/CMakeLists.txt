@@ -21780,9 +21780,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
 
         # The calls NT 4.0's 3D Pinball needs before it can run, answered as
         # Windows 95 answers with no MIDI device (ADR-395), MCI's open of the
-        # sequencer refused, and on a screen of one mode (ADR-396): its own mode
-        # taken, others refused, no palette to give the static colours up. No
-        # card, no local file.
+        # sequencer refused, and with no display driver to list other modes
+        # (ADR-405): its own mode taken, others not shown, no palette to give
+        # the static colours up. No card, no local file.
         forever95_build_pe_fixture(
             NAME app_pinball_calls
             SOURCE app_pinball_calls.c
@@ -21810,6 +21810,65 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "APP: fault"
                 "USER_EXCEPTION:"
                 "PANIC:")
+
+        # The screen's modes and a change of mode, as run V1 measured them
+        # (ADR-405), over the display driver on QEMU's two cards, whose True
+        # Color sizes differ: eighteen on the standard card, three on Cirrus;
+        # C: holds a wallpaper larger than the boot's screen.
+        forever95_build_disk(
+            NAME display_wall
+            MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/disks/display_wall.txt"
+            FILES "${CMAKE_CURRENT_SOURCE_DIR}/disks/display_wall.bmp"
+            OUT_VARIABLE display_wall_disk)
+        foreach(card std cirrus)
+            if(card STREQUAL "std")
+                set(modes 18)
+                set(name gui.display_modes)
+            else()
+                set(modes 3)
+                set(name gui.display_modes_${card})
+            endif()
+            forever95_build_pe_fixture(
+                NAME app_display_modes_${card}
+                SOURCE app_display_modes.c
+                DEF kernel32_display_modes.def
+                LIBRARIES user32_display_modes.def gdi32_display_modes.def
+                          advapi32_display_modes.def
+                DEFINES MODES=${modes}
+                PROFILE minimal
+                OUT_VARIABLE display_modes_fixture)
+            forever95_add_qemu_test(
+                NAME ${name}
+                SUITE gui.display_modes
+                APP "${display_modes_fixture}"
+                SYSTEM display_c_drive
+                LIBRARIES "${display_wall_disk}"
+                COMMAND_LINE "display gui.display_modes"
+                VGA ${card}
+                LABELS "gui;win32;component"
+                TIMEOUT 30
+                EXPECT
+                    "CHECK: display_started PASS"
+                    "CHECK: modes_list PASS"
+                    "CHECK: modes_refusals PASS"
+                    "CHECK: modes_tested PASS"
+                    "CHECK: modes_changed PASS"
+                    "CHECK: modes_metrics PASS"
+                    "CHECK: modes_placed PASS"
+                    "CHECK: modes_back PASS"
+                    "CHECK: modes_kept PASS"
+                    "CHECK: modes_taskbar PASS"
+                    "CHECK: modes_wallpaper PASS"
+                    "CHECK: modes_stack_balance PASS"
+                    "GUI: desktop served at 800x600"
+                    "GUI: desktop served at 640x480"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+        endforeach()
 
         # System sounds through MMTASK.EXE (ADR-390), over C: and the wave
         # device: MessageBeep's asterisk plays the tune, the recording's one

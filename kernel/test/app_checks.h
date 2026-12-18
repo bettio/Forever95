@@ -2706,6 +2706,19 @@
 #define APP_TIME_STACK_BALANCE 0x0100
 #define APP_TIME_SYSTEM 0x0200
 
+/* gui.display_modes, one bit per check of the display settings program (ADR-405). */
+#define APP_MODES_LIST 0x0001
+#define APP_MODES_REFUSALS 0x0002
+#define APP_MODES_TESTED 0x0004
+#define APP_MODES_CHANGED 0x0008
+#define APP_MODES_METRICS 0x0010
+#define APP_MODES_PLACED 0x0020
+#define APP_MODES_BACK 0x0040
+#define APP_MODES_KEPT 0x0080
+#define APP_MODES_STACK_BALANCE 0x0100
+#define APP_MODES_TASKBAR 0x0200
+#define APP_MODES_WALLPAPER 0x0400
+
 /* gui.mmtask, one bit per check its program makes (ADR-390). */
 #define APP_MMTASK_READY 0x0001
 #define APP_MMTASK_ONE 0x0002

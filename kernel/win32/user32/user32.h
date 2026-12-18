@@ -328,7 +328,8 @@ extern "C" {
     X(ChangeClipboardChain)                                                                        \
     X(SetClipboardViewer)                                                                          \
     X(CreateAcceleratorTableA)                                                                     \
-    X(ChangeDisplaySettingsA)
+    X(ChangeDisplaySettingsA)                                                                      \
+    X(EnumDisplaySettingsA)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -492,6 +493,7 @@ DWORD WINAPI u32_GetTabbedTextExtentA(DWORD hDC, const char *lpString, LONG nCou
 LONG WINAPI u32_CopyAcceleratorTableA(DWORD hAccelSrc, void *lpAccelDst, LONG cAccelEntries);
 DWORD WINAPI u32_CreateAcceleratorTableA(const void *lpaccl, LONG cEntries);
 LONG WINAPI u32_ChangeDisplaySettingsA(const void *lpDevMode, DWORD dwFlags);
+BOOL WINAPI u32_EnumDisplaySettingsA(const char *lpszDeviceName, DWORD iModeNum, void *lpDevMode);
 BOOL WINAPI u32_PostThreadMessageA(DWORD idThread, DWORD Msg, DWORD wParam, DWORD lParam);
 BOOL WINAPI u32_WaitMessage(void);
 BOOL WINAPI u32_SetMessageQueue(LONG cMessagesMax);

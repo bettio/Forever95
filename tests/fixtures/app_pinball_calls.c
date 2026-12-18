@@ -11,8 +11,9 @@
  * 95 answers with no MIDI device (ADR-395): MCI's open of the sequencer with
  * Pinball's own song is refused, no device installed, and gives no device;
  * playing and closing a device no open gave are refused, no such device.
- * The screen keeps its one mode (ADR-396): no mode, and its own 640 by 480
- * at 32 bits, are taken, while 8 bits or 800 by 600 are a bad mode; and the
+ * With no display driver to list other modes (ADR-405), no mode, and the
+ * screen's own 640 by 480 at 32 bits, are taken, while 8 bits or 800 by 600
+ * cannot be shown, as Windows 95 answers a mode its driver lacks; and the
  * static colours of a palette it does not have cannot be given up. An 8-bit
  * DIB drawn with DIB_PAL_COLORS, as Pinball draws its table, takes each
  * pixel's colour from the palette the DC holds, past its first twenty
@@ -71,7 +72,7 @@ __declspec(dllimport) int __stdcall DeleteObject(void *ho);
 #define DM_PELSHEIGHT 0x00100000UL
 #define CDS_TEST 0x00000002UL
 #define DISP_CHANGE_SUCCESSFUL 0L
-#define DISP_CHANGE_BADMODE (-2L)
+#define DISP_CHANGE_FAILED (-1L)
 #define SYSPAL_ERROR 0U
 #define SYSPAL_NOSTATIC 2U
 #define DIB_PAL_COLORS 1U
@@ -217,7 +218,7 @@ void mainCRTStartup(void)
     }
     CALL(answer = ChangeDisplaySettingsA(0, 0));
     if (answer == DISP_CHANGE_SUCCESSFUL && tried(640, 480, 32) == DISP_CHANGE_SUCCESSFUL &&
-        tried(640, 480, 8) == DISP_CHANGE_BADMODE && tried(800, 600, 32) == DISP_CHANGE_BADMODE) {
+        tried(640, 480, 8) == DISP_CHANGE_FAILED && tried(800, 600, 32) == DISP_CHANGE_FAILED) {
         checks |= APP_PINBALL_DISPLAY;
     }
     {

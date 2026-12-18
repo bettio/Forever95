@@ -898,16 +898,13 @@ BOOL WINAPI u32_ReleaseCapture(void)
  * would make, and routed at once, so that GetCursorPos reads it back as soon
  * as the call returns (Q31DLGX, cursor).
  */
-BOOL WINAPI u32_SetCursorPos(LONG X, LONG Y)
+void user32_set_pointer(int32_t X, int32_t Y)
 {
-    GuiCall call;
     InputEvent event;
     LONG width = gui_screen_width();
     LONG height = gui_screen_height();
     LONG x = X < 0 ? 0 : (X >= width ? width - 1 : X);
     LONG y = Y < 0 ? 0 : (Y >= height ? height - 1 : Y);
-
-    gui_gateway_enter(&call, GuiOpMouseEvent);
 
     memset(&event, 0, sizeof(event));
     event.type = InputPointerAbsolute;
@@ -915,7 +912,14 @@ BOOL WINAPI u32_SetCursorPos(LONG X, LONG Y)
     event.u.absolute.y = (uint16_t) (((uint32_t) y * 65536U + 32768U) / (uint32_t) height);
     produce(&event);
     user32_route_input();
+}
 
+BOOL WINAPI u32_SetCursorPos(LONG X, LONG Y)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpMouseEvent);
+    user32_set_pointer(X, Y);
     gui_gateway_leave(&call);
 
     return TRUE;

@@ -547,6 +547,7 @@ if(FOREVER95_GUI)
         kernel/win32/user32/user32_code.S
         kernel/win32/user32/user32_registry.c
         kernel/win32/user32/metrics.c
+        kernel/win32/user32/display_settings.c
         kernel/win32/user32/wallpaper.c
         kernel/win32/user32/scroll.c
         kernel/win32/user32/scroll_window.c

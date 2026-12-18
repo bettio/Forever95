@@ -465,6 +465,13 @@ forever95_build_system(
     COMPONENTS "${ata}" "${ramdisk}" "${fat}" "${sb16}" "${audio}")
 # The hand images' (ADR-403): those two, the display driver beside each.
 if(FOREVER95_GUI)
+    # C: on the RAM disk beside the display driver, for the display settings'
+    # test, whose wallpaper is a file (ADR-405).
+    forever95_build_system(
+        NAME display_c_drive
+        SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive.system"
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/display.system"
+        COMPONENTS "${ramdisk}" "${fat}" "${display}")
     forever95_build_system(
         NAME hand_ide
         SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive_ide.system"

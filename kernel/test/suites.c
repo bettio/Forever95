@@ -335,6 +335,7 @@
 #define GUI_WINMM_TIME_SUITE "gui.winmm_time"
 #define GUI_MMTASK_SUITE "gui.mmtask"
 #define GUI_PINBALL_CALLS_SUITE "gui.pinball_calls"
+#define GUI_DISPLAY_MODES_SUITE "gui.display_modes"
 #define COMPONENT_VOLUME_DIES_SUITE "component.volume_dies"
 #define COMPONENT_VOLUME_FULL_SUITE "component.volume_full"
 #define FS_MOUNT_SUITE "fs.mount"
@@ -4561,7 +4562,34 @@ static void run_winmm_time_suite(const SuiteContext *context)
                                   sizeof(time_checks) / sizeof(time_checks[0]));
 }
 
-/* The calls NT 4.0's 3D Pinball needs: no MIDI device (ADR-395), one screen mode (ADR-396). */
+/*
+ * The screen's modes and a change of mode, as run V1 measured them (ADR-405),
+ * over the display driver the boot started first.
+ */
+static void run_display_modes_suite(const SuiteContext *context)
+{
+    /* One check a line, in the order the program makes them. */
+    /* clang-format off */
+    static const AppCheck modes_checks[] = {
+        {"modes_list", APP_MODES_LIST},
+        {"modes_refusals", APP_MODES_REFUSALS},
+        {"modes_tested", APP_MODES_TESTED},
+        {"modes_changed", APP_MODES_CHANGED},
+        {"modes_metrics", APP_MODES_METRICS},
+        {"modes_placed", APP_MODES_PLACED},
+        {"modes_back", APP_MODES_BACK},
+        {"modes_taskbar", APP_MODES_TASKBAR},
+        {"modes_kept", APP_MODES_KEPT},
+        {"modes_wallpaper", APP_MODES_WALLPAPER},
+        {"modes_stack_balance", APP_MODES_STACK_BALANCE},
+    };
+    /* clang-format on */
+
+    run_self_checking_application(context, modes_checks,
+                                  sizeof(modes_checks) / sizeof(modes_checks[0]));
+}
+
+/* The calls NT 4.0's 3D Pinball needs: no MIDI device (ADR-395), the screen's modes (ADR-405). */
 static void run_pinball_calls_suite(const SuiteContext *context)
 {
     static const AppCheck pinball_checks[] = {
@@ -13688,6 +13716,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_mmtask_suite(context);
     } else if (strcmp(name, GUI_PINBALL_CALLS_SUITE) == 0) {
         run_pinball_calls_suite(context);
+    } else if (strcmp(name, GUI_DISPLAY_MODES_SUITE) == 0) {
+        run_display_modes_suite(context);
 #endif
     } else if (strcmp(name, FS_MOUNT_SUITE) == 0) {
         run_fs_mount_suite(context, 2);

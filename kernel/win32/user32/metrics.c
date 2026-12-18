@@ -21,18 +21,10 @@
 
 /* Windows 95's metrics, as its desktop with no taskbar answers them (Q06METR). */
 #define SM_ARRANGE 56
-#define SM_CXSCREEN 0
-#define SM_CYSCREEN 1
-
-/* DEVMODEA's display fields: their bits in dmFields, and where dmFields and they lie. */
-#define DEVMODE_FIELDS 40U
-#define DEVMODE_BITS_PER_PEL 104U
-#define DM_BITSPERPEL 0x00040000U
-#define DM_PELSWIDTH 0x00080000U
-#define DM_PELSHEIGHT 0x00100000U
-#define DISP_CHANGE_SUCCESSFUL 0
-#define DISP_CHANGE_BADMODE (-2)
-#define DISP_CHANGE_BADPARAM (-5)
+#define SM_CXFULLSCREEN 16
+#define SM_CYFULLSCREEN 17
+#define SM_CXMAXIMIZED 61
+#define SM_CYMAXIMIZED 62
 
 LONG WINAPI u32_GetSystemMetrics(LONG nIndex)
 {
@@ -47,45 +39,28 @@ LONG WINAPI u32_GetSystemMetrics(LONG nIndex)
         metric = (LONG) user32_desktop()->minimized_arrange;
     }
 
+    /*
+     * A full-screen window's room and a maximized window's size follow the
+     * work area: under a taskbar, SM_CYFULLSCREEN 433 at 640x480 and 553 at
+     * 800x600, a maximized window 808x580 there (V1, Q105SWCH).
+     */
+    RECT work = user32_desktop()->work_area;
+    LONG work_width = work.right - work.left;
+    LONG work_height = work.bottom - work.top;
+
+    if (nIndex == SM_CXFULLSCREEN) {
+        metric = work_width;
+    } else if (nIndex == SM_CYFULLSCREEN) {
+        metric = work_height - GUI_FRAME_CAPTION;
+    } else if (nIndex == SM_CXMAXIMIZED) {
+        metric = work_width + 2 * GUI_FRAME_THICK;
+    } else if (nIndex == SM_CYMAXIMIZED) {
+        metric = work_height + 2 * GUI_FRAME_THICK;
+    }
+
     gui_gateway_leave(&call);
 
     return metric;
-}
-
-/*
- * The screen has one mode and keeps it (ADR-396): a mode named by the fields
- * dmFields gives, its width, height and depth, is taken when it is this one
- * and refused as a bad mode otherwise, and no mode at all, the registry's,
- * is this one. The flags, CDS_TEST among them, change nothing then.
- * PROVISIONAL until A1 measures Windows 95's answers with CDS_TEST.
- */
-LONG WINAPI u32_ChangeDisplaySettingsA(const void *lpDevMode, DWORD dwFlags)
-{
-    uint32_t fields = 0;
-    uint32_t mode[3] = {0, 0, 0};
-    GuiCall call;
-    LONG answer = DISP_CHANGE_SUCCESSFUL;
-
-    (void) dwFlags;
-    if (lpDevMode == NULL) {
-        return DISP_CHANGE_SUCCESSFUL;
-    }
-    if (!process_copy_in(&fields, (const uint8_t *) lpDevMode + DEVMODE_FIELDS, sizeof(fields)) ||
-        !process_copy_in(mode, (const uint8_t *) lpDevMode + DEVMODE_BITS_PER_PEL, sizeof(mode))) {
-        return DISP_CHANGE_BADPARAM;
-    }
-
-    gui_gateway_enter(&call, GuiOpQuery);
-
-    if (((fields & DM_BITSPERPEL) != 0 && mode[0] != SCREEN_BITS_PER_PIXEL) ||
-        ((fields & DM_PELSWIDTH) != 0 && mode[1] != (uint32_t) gui_metric(SM_CXSCREEN)) ||
-        ((fields & DM_PELSHEIGHT) != 0 && mode[2] != (uint32_t) gui_metric(SM_CYSCREEN))) {
-        answer = DISP_CHANGE_BADMODE;
-    }
-
-    gui_gateway_leave(&call);
-
-    return answer;
 }
 
 /* The colours the frame and controls are drawn in; 0 past COLOR_INFOBK (PROVISIONAL). */
