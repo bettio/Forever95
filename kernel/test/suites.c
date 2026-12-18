@@ -339,6 +339,7 @@
 #define GUI_DISPLAY_SHELL_SUITE "gui.display_shell"
 #define GUI_DESK_PATTERN_SUITE "gui.desk_pattern"
 #define GUI_COMCTL32_SHEET_SUITE "gui.comctl32_sheet"
+#define GUI_DISPLAY_PROPERTIES_SUITE "gui.display_properties"
 #define COMPONENT_VOLUME_DIES_SUITE "component.volume_dies"
 #define COMPONENT_VOLUME_FULL_SUITE "component.volume_full"
 #define FS_MOUNT_SUITE "fs.mount"
@@ -4608,6 +4609,28 @@ static void run_display_shell_suite(const SuiteContext *context)
 
     run_self_checking_application(context, shell_checks,
                                   sizeof(shell_checks) / sizeof(shell_checks[0]));
+}
+
+/* Display Properties, opened by CONTROL.EXE and driven from another process (ADR-408). */
+static void run_display_properties_suite(const SuiteContext *context)
+{
+    /* One check a line, in the order the program makes them. */
+    /* clang-format off */
+    static const AppCheck properties_checks[] = {
+        {"dprops_opened", APP_DPROPS_OPENED},
+        {"dprops_sheet", APP_DPROPS_SHEET},
+        {"dprops_background", APP_DPROPS_BACKGROUND},
+        {"dprops_pattern", APP_DPROPS_PATTERN},
+        {"dprops_settings", APP_DPROPS_SETTINGS},
+        {"dprops_changed", APP_DPROPS_CHANGED},
+        {"dprops_back", APP_DPROPS_BACK},
+        {"dprops_closed", APP_DPROPS_CLOSED},
+        {"dprops_stack_balance", APP_DPROPS_STACK_BALANCE},
+    };
+    /* clang-format on */
+
+    run_self_checking_application(context, properties_checks,
+                                  sizeof(properties_checks) / sizeof(properties_checks[0]));
 }
 
 /* Our COMCTL32's property sheet, tabs, trackbar and up-down (ADR-407). */
@@ -13781,6 +13804,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_desk_pattern_suite(context);
     } else if (strcmp(name, GUI_COMCTL32_SHEET_SUITE) == 0) {
         run_comctl32_sheet_suite(context);
+    } else if (strcmp(name, GUI_DISPLAY_PROPERTIES_SUITE) == 0) {
+        run_display_properties_suite(context);
 #endif
     } else if (strcmp(name, FS_MOUNT_SUITE) == 0) {
         run_fs_mount_suite(context, 2);

@@ -391,6 +391,31 @@ forever95_build_program(
     OUT_VARIABLE comctl32_library)
 set(FOREVER95_COMCTL32_LIBRARY "${comctl32_library}" PARENT_SCOPE)
 
+# DESK.CPL, ours (ADR-408): the Control Panel's Display applet, Display
+# Properties laid out as Windows 95's, over our COMCTL32 or Windows 95's; and
+# CONTROL.EXE, which opens an applet as Windows 95's "CONTROL.EXE DESK.CPL"
+# does. Carried as files on C: and as boot modules.
+forever95_build_program(
+    NAME DESK.CPL
+    DIRECTORY desk
+    LIBRARY
+    EXPORTS desk.def
+    IMAGE_BASE 0x7FD00000
+    ENTRY _DllMain@12
+    SOURCES desk.c background.c settings.c grayed.c preview.c
+    IMPORTS kernel32.def user32.def gdi32.def advapi32.def comctl32.def comdlg32.def
+    HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/desk/desk.h"
+    RESOURCES "${CMAKE_CURRENT_SOURCE_DIR}/desk/desk.rc"
+    OUT_VARIABLE desk_applet)
+set(FOREVER95_DESK_APPLET "${desk_applet}" PARENT_SCOPE)
+forever95_build_program(
+    NAME CONTROL.EXE
+    DIRECTORY control
+    SOURCES control.c
+    IMPORTS kernel32.def user32.def
+    OUT_VARIABLE control_program)
+set(FOREVER95_CONTROL_PROGRAM "${control_program}" PARENT_SCOPE)
+
 # OLE32.DLL, ours, in ring 3 (ADR-251): COM and OLE 2 within one process, as
 # much of them as Paint and MFC 3.0 reach, and the shell's link class
 # installers make shortcuts with (ADR-289); the rest are stubs that say so.

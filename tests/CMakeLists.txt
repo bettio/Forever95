@@ -9160,6 +9160,20 @@ if(FOREVER95_GUI)
         list(APPEND shell_disk_files "${FOREVER95_W16HOST_PROGRAM}" "${w16_hello_program}"
             "${w16_demo_program}" "${w16_faults_program}")
     endif()
+    # Display Properties (ADR-408): CONTROL.EXE in C:\WINDOWS, DESK.CPL in its
+    # SYSTEM and our patterns' CONTROL.INI; our COMCTL32 where Windows 95's
+    # is not there (ADR-407).
+    string(APPEND shell_disk_entries
+        "file WINDOWS\\CONTROL.EXE ${FOREVER95_CONTROL_PROGRAM}\n"
+        "file WINDOWS\\SYSTEM\\DESK.CPL ${FOREVER95_DESK_APPLET}\n"
+        "file WINDOWS\\CONTROL.INI ${CMAKE_SOURCE_DIR}/programs/desk/control.ini\n")
+    list(APPEND shell_disk_files "${FOREVER95_CONTROL_PROGRAM}" "${FOREVER95_DESK_APPLET}"
+        "${CMAKE_SOURCE_DIR}/programs/desk/control.ini")
+    if(NOT gallery_comctl32)
+        string(APPEND shell_disk_entries
+            "file WINDOWS\\SYSTEM\\COMCTL32.DLL ${FOREVER95_COMCTL32_LIBRARY}\n")
+        list(APPEND shell_disk_files "${FOREVER95_COMCTL32_LIBRARY}")
+    endif()
     configure_file("${CMAKE_CURRENT_SOURCE_DIR}/disks/hand_readme.txt"
         "${shell_dir}/hand_readme.txt" COPYONLY)
     forever95_write_if_changed("${shell_dir}/disk.txt"
@@ -21955,6 +21969,52 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "USER_EXCEPTION:"
                     "PANIC:")
         endforeach()
+
+        # Display Properties (ADR-408): "CONTROL.EXE DESK.CPL" over the display
+        # driver and C: with our patterns' CONTROL.INI, driven from another
+        # process as a person would: a pattern applied, 800x600 applied and
+        # kept through the two boxes, 640x480 again, OK.
+        forever95_build_disk(
+            NAME display_properties
+            MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/disks/display_properties.txt"
+            FILES "${CMAKE_SOURCE_DIR}/programs/desk/control.ini"
+            OUT_VARIABLE display_properties_disk)
+        forever95_build_pe_fixture(
+            NAME app_display_properties
+            SOURCE app_display_properties.c
+            DEF kernel32_display_properties.def
+            LIBRARIES user32_display_properties.def gdi32_display_properties.def
+                      advapi32_display_properties.def
+            DEFINES MODES=18
+            PROFILE minimal
+            OUT_VARIABLE display_properties_fixture)
+        forever95_add_qemu_test(
+            NAME gui.display_properties
+            APP "${display_properties_fixture}"
+            SYSTEM display_c_drive
+            LIBRARIES "${display_properties_disk}" "${FOREVER95_CONTROL_PROGRAM}"
+                      "${FOREVER95_DESK_APPLET}" "${FOREVER95_COMCTL32_LIBRARY}"
+            COMMAND_LINE "display gui.display_properties"
+            LABELS "gui;win32;component"
+            TIMEOUT 90
+            EXPECT
+                "CHECK: display_started PASS"
+                "CHECK: dprops_opened PASS"
+                "CHECK: dprops_sheet PASS"
+                "CHECK: dprops_background PASS"
+                "CHECK: dprops_pattern PASS"
+                "CHECK: dprops_settings PASS"
+                "CHECK: dprops_changed PASS"
+                "CHECK: dprops_back PASS"
+                "CHECK: dprops_closed PASS"
+                "CHECK: dprops_stack_balance PASS"
+                "GUI: desktop served at 800x600"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
 
         # Our COMCTL32 (ADR-407): a sheet laid out as Windows 95's Display
         # Properties, its pages told as they come and go, Apply, the

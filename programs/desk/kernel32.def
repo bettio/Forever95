@@ -1,0 +1,17 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+CloseHandle@4
+CreateFileA@28
+FindClose@4
+FindFirstFileA@8
+FindNextFileA@8
+GetFileSize@8
+GetPrivateProfileStringA@24
+GetProcessHeap@0
+GetProfileStringA@20
+GetWindowsDirectoryA@8
+HeapAlloc@12
+HeapFree@12
+ReadFile@20
+WriteProfileStringA@12
+lstrcmpiA@8

@@ -1,0 +1,13 @@
+LIBRARY GDI32.dll
+EXPORTS
+CreateSolidBrush@4
+DeleteObject@4
+IntersectClipRect@20
+RestoreDC@8
+SaveDC@4
+SelectObject@8
+SetBkMode@8
+SetPixel@16
+SetTextColor@8
+StretchDIBits@52
+TextOutA@20

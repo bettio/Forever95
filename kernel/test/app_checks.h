@@ -2743,6 +2743,17 @@
 #define APP_SHEET_MODAL 0x0080
 #define APP_SHEET_STACK_BALANCE 0x0100
 
+/* gui.display_properties, one bit per check of Display Properties driven by hand (ADR-408). */
+#define APP_DPROPS_OPENED 0x0001
+#define APP_DPROPS_SHEET 0x0002
+#define APP_DPROPS_BACKGROUND 0x0004
+#define APP_DPROPS_PATTERN 0x0008
+#define APP_DPROPS_SETTINGS 0x0010
+#define APP_DPROPS_CHANGED 0x0020
+#define APP_DPROPS_BACK 0x0040
+#define APP_DPROPS_CLOSED 0x0080
+#define APP_DPROPS_STACK_BALANCE 0x0100
+
 /* gui.mmtask, one bit per check its program makes (ADR-390). */
 #define APP_MMTASK_READY 0x0001
 #define APP_MMTASK_ONE 0x0002

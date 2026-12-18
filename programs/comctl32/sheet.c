@@ -767,15 +767,18 @@ static BOOL WINAPI sheet_procedure(HWND window, UINT message, WPARAM wparam, LPA
     return FALSE;
 }
 
-/* The sheet's own template: nothing in it, the children made at WM_INITDIALOG. */
+/*
+ * The sheet's own template: nothing in it, the children made at WM_INITDIALOG;
+ * at 20,20 from its owner's client, as Windows 95's sheets are.
+ */
 static const WORD sheet_template[] = {
     (WORD) (SHEET_STYLE & 0xFFFFU),
     (WORD) (SHEET_STYLE >> 16),
     (WORD) (SHEET_EX_STYLE & 0xFFFFU),
     (WORD) (SHEET_EX_STYLE >> 16),
     0,
-    0,
-    0,
+    20,
+    20,
     100,
     100,
     0,

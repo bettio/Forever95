@@ -1,0 +1,126 @@
+// Copyright 2026 Davide Bettio <davide@uninstall.it>
+//
+// SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+
+// Display Properties' pages, laid out in dialog units as Windows 95's (V1,
+// SHOTSDP's traced controls): Screen Saver's and Appearance's controls grayed,
+// the Cirrus driver's Screen area group left out of Settings, the monitors
+// drawn by DESK.CPL's own preview (ADR-408).
+
+101 DIALOG 0, 0, 252, 218
+STYLE 0x40C800C4
+CAPTION "Background"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "&Pattern", 200, "Button", 0x50000007, 7, 118, 115, 92
+    CONTROL "", 1100, "ListBox", 0x50A10103, 13, 130, 103, 42
+    CONTROL "&Edit Pattern...", 1102, "Button", 0x58010000, 55, 175, 61, 14
+    CONTROL "&Wallpaper", 201, "Button", 0x50000007, 129, 118, 115, 92
+    CONTROL "", 1101, "ListBox", 0x50A10103, 135, 130, 103, 42
+    CONTROL "&Browse...", 1103, "Button", 0x50010000, 177, 175, 61, 14
+    CONTROL "&Display:", 1109, "Static", 0x50020000, 135, 196, 26, 8
+    CONTROL "&Tile", 1105, "Button", 0x50020004, 170, 196, 27, 8
+    CONTROL "&Center", 1104, "Button", 0x50010004, 205, 196, 34, 8
+    CONTROL "", 1108, "BackgroundPreview", 0x50020000, 63, 4, 125, 107
+END
+
+102 DIALOG 0, 0, 252, 218
+STYLE 0x40C800C4
+CAPTION "Screen Saver"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "", 1002, "BackgroundPreview", 0x50020000, 63, 4, 125, 107
+    CONTROL "&Screen Saver", 200, "Button", 0x50000007, 7, 118, 238, 48
+    CONTROL "(None)", 1000, "ComboBox", 0x58030303, 13, 129, 115, 108
+    CONTROL "Se&ttings...", 1003, "Button", 0x58030000, 132, 128, 50, 14
+    CONTROL "Pre&view", 1004, "Button", 0x58010000, 186, 128, 50, 14
+    CONTROL "&Password protected", 1020, "Button", 0x58010003, 13, 149, 80, 9
+    CONTROL "&Change...", 1021, "Button", 0x58010000, 96, 146, 50, 14
+    CONTROL "&Wait:", 1016, "Static", 0x58020000, 154, 149, 17, 9
+    CONTROL "1", 1006, "Edit", 0x58830002, 173, 147, 20, 12
+    CONTROL "", 1007, "msctls_updown32", 0x58020036, 192, 147, 11, 12
+    CONTROL "minutes", 1022, "Static", 0x58020000, 207, 149, 28, 9
+    CONTROL "&Energy saving features of monitor", 1017, "Button", 0x58000007, 7, 168, 238, 43
+    CONTROL "", 1005, "Static", 0x50001000, 13, 179, 74, 27
+    CONTROL "&Low-power standby", 1010, "Button", 0x58030003, 93, 179, 78, 10
+    CONTROL "minutes", 1018, "Static", 0x50020000, 208, 179, 28, 9
+    CONTROL "1", 1008, "Edit", 0x58830002, 174, 177, 20, 12
+    CONTROL "", 1009, "msctls_updown32", 0x58020036, 193, 177, 11, 12
+    CONTROL "Sh&ut off monitor", 1013, "Button", 0x58030003, 93, 195, 70, 10
+    CONTROL "minutes", 1019, "Static", 0x50020000, 208, 195, 28, 9
+    CONTROL "1", 1011, "Edit", 0x58830002, 174, 193, 20, 12
+    CONTROL "", 1012, "msctls_updown32", 0x58020036, 193, 193, 11, 12
+END
+
+103 DIALOG 0, 0, 252, 218
+STYLE 0x40C800C4
+CAPTION "Appearance"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "", 1470, "LookPreview", 0x58800000, 7, 5, 238, 120
+    CONTROL "&Scheme:", -1, "Static", 0x50020000, 7, 130, 30, 9
+    CONTROL "Windows Standard", 1400, "ComboBox", 0x58010303, 7, 140, 131, 96
+    CONTROL "Sa&ve As...", 1401, "Button", 0x58010000, 142, 140, 50, 14
+    CONTROL "&Delete", 1402, "Button", 0x58010000, 195, 140, 50, 14
+    CONTROL "&Item:", -1, "Static", 0x50020000, 7, 159, 26, 9
+    CONTROL "Desktop", 1403, "ComboBox", 0x58010303, 7, 169, 131, 96
+    CONTROL "Si&ze:", 1450, "Static", 0x58020000, 142, 159, 16, 9
+    CONTROL "", 1404, "Edit", 0x58830002, 142, 169, 28, 13
+    CONTROL "", 1411, "msctls_updown32", 0x58020036, 169, 169, 11, 13
+    CONTROL "Co&lor:", 1451, "Static", 0x50020000, 184, 159, 20, 9
+    CONTROL "", 1412, "Button", 0x5801000B, 184, 169, 28, 13
+    CONTROL "&Font:", 1452, "Static", 0x50020000, 7, 188, 20, 9
+    CONTROL "", 1407, "ComboBox", 0x58010302, 7, 198, 131, 80
+    CONTROL "Siz&e:", 1454, "Static", 0x58020000, 142, 188, 17, 8
+    CONTROL "", 1408, "ComboBox", 0x58010302, 142, 198, 38, 60
+    CONTROL "Colo&r:", 1453, "Static", 0x58020000, 184, 188, 20, 9
+    CONTROL "", 1413, "Button", 0x5801000B, 184, 198, 28, 13
+    CONTROL "B", 1409, "Button", 0x58011002, 216, 198, 14, 13
+    CONTROL "I", 1410, "Button", 0x58011002, 230, 198, 14, 13
+END
+
+104 DIALOG 0, 0, 252, 218
+STYLE 0x40C800C4
+CAPTION "Settings"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "", 1203, "BackgroundPreview", 0x50020000, 63, 4, 125, 107
+    CONTROL "&Color palette", 1212, "Button", 0x50000007, 7, 113, 115, 40
+    CONTROL "True Color (24 bit)", 1200, "ComboBox", 0x50010203, 13, 123, 103, 60
+    CONTROL "", 1204, "Static", 0x50001000, 13, 139, 103, 9
+    CONTROL "&Desktop area", 1205, "Button", 0x50000007, 129, 113, 115, 40
+    CONTROL "", 1202, "msctls_trackbar32", 0x50010001, 156, 123, 58, 15
+    CONTROL "Less", 1207, "Static", 0x50020000, 135, 123, 15, 8
+    CONTROL "More", 1208, "Static", 0x50020000, 219, 123, 21, 8
+    CONTROL "640 by 480 pixels", 1206, "Static", 0x50020001, 136, 141, 100, 10
+    CONTROL "&Font size", 1211, "Button", 0x58000007, 7, 155, 115, 40
+    CONTROL "Small Fonts", 1209, "ComboBox", 0x58010203, 13, 165, 103, 48
+    CONTROL "Normal size (96 dpi)", 1219, "Static", 0x58020000, 13, 183, 100, 8
+    CONTROL "Show &settings icon on task bar", 1218, "Button", 0x58010003, 7, 201, 136, 11
+    CONTROL "&Advanced Properties", 1210, "Button", 0x58010000, 150, 200, 94, 14
+END
+
+// The box that asks whether to keep a new screen size: No its default.
+110 DIALOG 0, 0, 188, 58
+STYLE 0x80C80880
+CAPTION "Display Settings"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "", 1302, "Static", 0x50000003, 10, 10, 20, 20
+    CONTROL "Keep this display setting?", 1301, "Static", 0x50020000, 40, 14, 140, 8
+    CONTROL "&Yes", 6, "Button", 0x50010000, 40, 36, 50, 14
+    CONTROL "&No", 7, "Button", 0x50010001, 96, 36, 50, 14
+END
+
+STRINGTABLE
+BEGIN
+    1, "Display"
+    2, "Changes the desktop's background and the screen's size."
+    3, "The screen will now change to the new setting and may flicker for a moment. If it does not come back as it should, wait 15 seconds: the old setting will return by itself."
+    4, "The old display setting is back."
+    5, "The display cannot show the new setting."
+    6, "%lu by %lu pixels"
+    7, "True Color (32 bit)"
+    8, "Browsing for wallpaper"
+    9, "Bitmap Files (*.bmp)|*.bmp"
+END

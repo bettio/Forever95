@@ -1,0 +1,3 @@
+# Display Properties' C: (ADR-408): our patterns' CONTROL.INI where Windows 95 keeps it.
+dir WINDOWS
+file WINDOWS\CONTROL.INI ../../programs/desk/control.ini
