@@ -672,6 +672,9 @@ endif()
 # Native components are built by the kernel's own compiler, so every tree has them.
 add_subdirectory(components)
 
+# So is F95.COM, which starts a kernel from DOS (ADR-450).
+add_subdirectory(programs/f95)
+
 add_subdirectory(tests)
 
 # The i386 audit reads what it checks once, in tests/. A program or fixture
