@@ -1,0 +1,98 @@
+SHOTSCP|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+SHOTSCP|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSCP|launch|f=CONTROL.EXE|ok=1|w=null
+SHOTSCP|state|f=DP20|what=control_panel
+SHOTSCP|shot|f=DP20|file=1|crc=0x5F61F12A
+SHOTSCP|shotz|f=DP20|i=0|c=CabinetWClass|p=o|r=66,66,481,423|crc=0xF3E9DDFB
+SHOTSCP|shotzs|f=DP20|i=0|st=0x16CF0000|ex=0x00000100|own=none
+SHOTSCP|shotz|f=DP20|i=1|c=W95T_SHOTS|p=s|r=600,440,630,470|crc=0x47AC774F
+SHOTSCP|shotzs|f=DP20|i=1|st=0x94800000|ex=0x00000080|own=none
+SHOTSCP|shotz|f=DP20|i=2|c=tty|p=o|r=22,22,514,381|crc=0x91625E53
+SHOTSCP|shotzs|f=DP20|i=2|st=0x16CF0000|ex=0x00000110|own=none
+SHOTSCP|shotz|f=DP20|i=3|c=Progman|p=o|r=0,456,160,480|crc=0xF854DB06
+SHOTSCP|shotzs|f=DP20|i=3|st=0x36CF0000|ex=0x00000100|own=none
+SHOTSCP|shotc|f=DP20|t=0|i=0|c=msctls_statusbar32|id=40961|r=70,400,477,419|v=1
+SHOTSCP|shotcs|f=DP20|i=0|st=0x54000100|ex=0x00000000|tx=
+SHOTSCP|shotc|f=DP20|t=0|i=1|c=ToolbarWindow32|id=40960|r=70,108,542,136|v=0
+SHOTSCP|shotcs|f=DP20|i=1|st=0x44000101|ex=0x00000080|tx=
+SHOTSCP|shotc|f=DP20|t=0|i=2|c=ComboBox|id=40962|r=70,112,262,134|v=0
+SHOTSCP|shotcs|f=DP20|i=2|st=0x50000013|ex=0x00000000|tx=
+SHOTSCP|shotc|f=DP20|t=0|i=3|c=SHELLDLL_DefView|id=0|r=70,108,477,400|v=1
+SHOTSCP|shotcs|f=DP20|i=3|st=0x56010000|ex=0x00000000|tx=
+SHOTSCP|shotc|f=DP20|t=0|i=4|c=SysListView32|id=1|r=70,108,477,400|v=1
+SHOTSCP|shotcs|f=DP20|i=4|st=0x52200040|ex=0x00000200|tx=
+SHOTSCP|shotc|f=DP20|t=0|i=5|c=SysHeader32|id=0|r=72,110,72,110|v=0
+SHOTSCP|shotcs|f=DP20|i=5|st=0x400000C2|ex=0x00000000|tx=
+SHOTSCP|shotc|f=DP20|t=3|i=6|c=MDIClient|id=1|r=-1,455,473,732|v=1
+SHOTSCP|shotcs|f=DP20|i=6|st=0x52B00000|ex=0x00000000|tx=
+SHOTSCP|shotc|f=DP20|t=3|i=7|c=PMGroup|id=508|r=0,456,384,664|v=1
+SHOTSCP|shotcs|f=DP20|i=7|st=0x54CF0115|ex=0x00000150|tx=Main
+SHOTSCP|shotc|f=DP20|t=3|i=8|c=PMGroup|id=511|r=66,522,450,730|v=1
+SHOTSCP|shotcs|f=DP20|i=8|st=0x54CF0115|ex=0x00000150|tx=Programs
+SHOTSCP|shotc|f=DP20|t=3|i=9|c=PMGroup|id=510|r=44,500,428,708|v=1
+SHOTSCP|shotcs|f=DP20|i=9|st=0x54CF0115|ex=0x00000150|tx=Online Services
+SHOTSCP|shotc|f=DP20|t=3|i=10|c=PMGroup|id=509|r=66,522,456,715|v=1
+SHOTSCP|shotcs|f=DP20|i=10|st=0x54CF0115|ex=0x00000150|tx=Desktop
+SHOTSCP|shotc|f=DP20|t=3|i=11|c=PMGroup|id=507|r=44,500,428,708|v=1
+SHOTSCP|shotcs|f=DP20|i=11|st=0x54CF0115|ex=0x00000150|tx=Multimedia
+SHOTSCP|shotc|f=DP20|t=3|i=12|c=PMGroup|id=506|r=88,544,472,752|v=1
+SHOTSCP|shotcs|f=DP20|i=12|st=0x54CF0115|ex=0x00000150|tx=Games
+SHOTSCP|shotc|f=DP20|t=3|i=13|c=PMGroup|id=505|r=22,478,406,686|v=1
+SHOTSCP|shotcs|f=DP20|i=13|st=0x54CF0115|ex=0x00000150|tx=Internet Tools
+SHOTSCP|shotc|f=DP20|t=3|i=14|c=PMGroup|id=504|r=66,522,450,730|v=1
+SHOTSCP|shotcs|f=DP20|i=14|st=0x54CF0115|ex=0x00000150|tx=Documents
+SHOTSCP|shotc|f=DP20|t=3|i=15|c=PMGroup|id=503|r=0,456,384,664|v=1
+SHOTSCP|shotcs|f=DP20|i=15|st=0x54CF0115|ex=0x00000150|tx=System Tools
+SHOTSCP|shotc|f=DP20|t=3|i=16|c=PMGroup|id=502|r=88,544,472,752|v=1
+SHOTSCP|shotcs|f=DP20|i=16|st=0x54EF0115|ex=0x00000150|tx=Accessories
+SHOTSCP|shotc|f=DP20|t=3|i=17|c=PMGroup|id=501|r=22,478,406,686|v=1
+SHOTSCP|shotcs|f=DP20|i=17|st=0x54CF0115|ex=0x00000150|tx=Online~1
+SHOTSCP|shotc|f=DP20|t=3|i=18|c=PMGroup|id=500|r=0,456,384,664|v=1
+SHOTSCP|shotcs|f=DP20|i=18|st=0x54CF0115|ex=0x00000150|tx=Fax
+SHOTSCP|shotl|f=DP20|l=0|n=22|v=0|fo=0
+SHOTSCP|shotli|f=DP20|l=0|i=0|b=7,0,67,53|ic=13,0,61,36|s=0x00000001
+SHOTSCP|shotlt|f=DP20|l=0|i=0|lb=7,38,67,53|len=10|tx=32bit ODBC
+SHOTSCP|shotli|f=DP20|l=0|i=1|b=82,0,142,53|ic=88,0,136,36|s=0x00000000
+SHOTSCP|shotlt|f=DP20|l=0|i=1|lb=82,38,142,53|len=10|tx=32bit ODBC
+SHOTSCP|shotli|f=DP20|l=0|i=2|b=157,0,218,66|ic=163,0,211,36|s=0x00000000
+SHOTSCP|shotlt|f=DP20|l=0|i=2|lb=157,38,218,66|len=21|tx=Accessibility Options
+SHOTSCP|shotli|f=DP20|l=0|i=3|b=237,0,287,66|ic=238,0,286,36|s=0x00000000
+SHOTSCP|shotlt|f=DP20|l=0|i=3|lb=237,38,287,66|len=16|tx=Add New Hardware
+SHOTSCP|shotli|f=DP20|l=0|i=4|b=303,0,371,66|ic=313,0,361,36|s=0x00000000
+SHOTSCP|shotlt|f=DP20|l=0|i=4|lb=303,38,371,66|len=19|tx=Add/Remove Programs
+SHOTSCP|shotli|f=DP20|l=0|i=5|b=10,75,65,128|ic=13,75,61,111|s=0x00000000
+SHOTSCP|shotlt|f=DP20|l=0|i=5|lb=10,113,65,128|len=9|tx=Date/Time
+SHOTSCP|shotli|f=DP20|l=0|i=6|b=88,75,136,128|ic=88,75,136,111|s=0x00000000
+SHOTSCP|shotlt|f=DP20|l=0|i=6|lb=93,113,131,128|len=7|tx=Display
+SHOTSCP|shotli|f=DP20|l=0|i=7|b=163,75,211,128|ic=163,75,211,111|s=0x00000000
+SHOTSCP|shotlt|f=DP20|l=0|i=7|lb=172,113,202,128|len=5|tx=Fonts
+SHOTSCP|shotli|f=DP20|l=0|i=8|b=238,75,286,128|ic=238,75,286,111|s=0x00000000
+SHOTSCP|shotlt|f=DP20|l=0|i=8|lb=242,113,282,128|len=8|tx=Internet
+SHOTSCP|shotli|f=DP20|l=0|i=9|b=313,75,362,128|ic=313,75,361,111|s=0x00000000
+SHOTSCP|shotlt|f=DP20|l=0|i=9|lb=313,113,362,128|len=8|tx=Keyboard
+SHOTSCP|shotli|f=DP20|l=0|i=10|b=13,150,61,203|ic=13,150,61,186|s=0x00000000
+SHOTSCP|shotlt|f=DP20|l=0|i=10|lb=26,188,49,203|len=4|tx=Mail
+SHOTSCP|shotli|f=DP20|l=0|i=11|b=78,150,147,216|ic=88,150,136,186|s=0x00000000
+SHOTSCP|shotlt|f=DP20|l=0|i=11|lb=78,188,147,216|len=25|tx=Microsoft Mail Postoffic
+SHOTSCP|shotli|f=DP20|l=0|i=12|b=163,150,211,203|ic=163,150,211,186|s=0x00000000
+SHOTSCP|shotlt|f=DP20|l=0|i=12|lb=165,188,209,203|len=6|tx=Modems
+SHOTSCP|shotli|f=DP20|l=0|i=13|b=238,150,286,203|ic=238,150,286,186|s=0x00000000
+SHOTSCP|shotlt|f=DP20|l=0|i=13|lb=244,188,280,203|len=5|tx=Mouse
+SHOTSCP|shotli|f=DP20|l=0|i=14|b=310,150,364,203|ic=313,150,361,186|s=0x00000000
+SHOTSCP|shotlt|f=DP20|l=0|i=14|lb=310,188,364,203|len=10|tx=Multimedia
+SHOTSCP|shotli|f=DP20|l=0|i=15|b=13,225,61,278|ic=13,225,61,261|s=0x00000000
+SHOTSCP|shotlt|f=DP20|l=0|i=15|lb=15,263,59,278|len=7|tx=Network
+SHOTSCP|shotli|f=DP20|l=0|i=16|b=85,225,140,278|ic=88,225,136,261|s=0x00000000
+SHOTSCP|shotlt|f=DP20|l=0|i=16|lb=85,263,140,278|len=9|tx=Passwords
+SHOTSCP|shotli|f=DP20|l=0|i=17|b=163,225,211,278|ic=163,225,211,261|s=0x00000000
+SHOTSCP|shotlt|f=DP20|l=0|i=17|lb=170,263,204,278|len=5|tx=Power
+SHOTSCP|shotli|f=DP20|l=0|i=18|b=238,225,286,278|ic=238,225,286,261|s=0x00000000
+SHOTSCP|shotlt|f=DP20|l=0|i=18|lb=243,263,282,278|len=8|tx=Printers
+SHOTSCP|shotli|f=DP20|l=0|i=19|b=313,225,361,291|ic=313,225,361,261|s=0x00000000
+SHOTSCP|shotlt|f=DP20|l=0|i=19|lb=314,263,360,291|len=17|tx=Regional Settings
+SHOTSCP|closeall|c=CabinetWClass|n=1
+SHOTSCP|exit|code=0x00000001
+SHOTSCP|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+SHOTSCP|env2|when=end|tray=0|pm=1|pmicon=1|fg=own|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSCP|mouse|n=0
+W95T|SHOTSCP|PASS

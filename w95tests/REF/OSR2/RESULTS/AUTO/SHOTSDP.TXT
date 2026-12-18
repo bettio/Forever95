@@ -1,0 +1,767 @@
+SHOTSDP|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+SHOTSDP|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSDP|launch|f=CONTROL.EXE DESK.CPL|ok=1|w=null
+SHOTSDP|state|f=DP01|what=first_tab
+SHOTSDP|shot|f=DP01|file=1|crc=0xAC6504CD
+SHOTSDP|shotz|f=DP01|i=0|c=#32770|p=o|r=44,28,448,476|crc=0xB4813DB7
+SHOTSDP|shotzs|f=DP01|i=0|st=0x94C820C4|ex=0x00010501|own=other
+SHOTSDP|shotz|f=DP01|i=1|c=W95T_SHOTS|p=s|r=600,440,630,470|crc=0x47AC774F
+SHOTSDP|shotzs|f=DP01|i=1|st=0x94800000|ex=0x00000080|own=none
+SHOTSDP|shotz|f=DP01|i=2|c=tty|p=o|r=22,22,514,381|crc=0x68F6BC7D
+SHOTSDP|shotzs|f=DP01|i=2|st=0x16CF0000|ex=0x00000110|own=none
+SHOTSDP|shotz|f=DP01|i=3|c=Progman|p=o|r=0,456,160,480|crc=0x66F83F86
+SHOTSDP|shotzs|f=DP01|i=3|st=0x36CF0000|ex=0x00000100|own=none
+SHOTSDP|shotc|f=DP01|t=0|i=0|c=#32770|id=0|r=57,79,435,433|v=1
+SHOTSDP|shotcs|f=DP01|i=0|st=0x50010444|ex=0x00010010|tx=Background
+SHOTSDP|shotc|f=DP01|t=0|i=1|c=Button|id=200|r=68,271,241,421|v=1
+SHOTSDP|shotcs|f=DP01|i=1|st=0x50000007|ex=0x00000004|tx=&Pattern
+SHOTSDP|shotc|f=DP01|t=0|i=2|c=ListBox|id=1100|r=77,290,232,358|v=1
+SHOTSDP|shotcs|f=DP01|i=2|st=0x50210103|ex=0x00000204|tx=
+SHOTSDP|shotc|f=DP01|t=0|i=3|c=Button|id=1102|r=140,363,232,386|v=1
+SHOTSDP|shotcs|f=DP01|i=3|st=0x58010000|ex=0x00000004|tx=&Edit Pattern...
+SHOTSDP|shotc|f=DP01|t=0|i=4|c=Button|id=201|r=251,271,424,421|v=1
+SHOTSDP|shotcs|f=DP01|i=4|st=0x50000007|ex=0x00000004|tx=&Wallpaper
+SHOTSDP|shotc|f=DP01|t=0|i=5|c=ListBox|id=1101|r=260,290,415,358|v=1
+SHOTSDP|shotcs|f=DP01|i=5|st=0x50210103|ex=0x00000204|tx=
+SHOTSDP|shotc|f=DP01|t=0|i=6|c=Button|id=1103|r=323,363,415,386|v=1
+SHOTSDP|shotcs|f=DP01|i=6|st=0x50010000|ex=0x00000004|tx=&Browse...
+SHOTSDP|shotc|f=DP01|t=0|i=7|c=Static|id=1109|r=260,398,299,411|v=1
+SHOTSDP|shotcs|f=DP01|i=7|st=0x50020000|ex=0x00000004|tx=&Display:
+SHOTSDP|shotc|f=DP01|t=0|i=8|c=Button|id=1105|r=312,398,353,411|v=1
+SHOTSDP|shotcs|f=DP01|i=8|st=0x50020004|ex=0x00000004|tx=&Tile
+SHOTSDP|shotc|f=DP01|t=0|i=9|c=Button|id=1104|r=365,398,416,411|v=1
+SHOTSDP|shotcs|f=DP01|i=9|st=0x50010004|ex=0x00000004|tx=&Center
+SHOTSDP|shotc|f=DP01|t=0|i=10|c=BackgroundPreview|id=1108|r=152,86,340,260|v=1
+SHOTSDP|shotcs|f=DP01|i=10|st=0x50020000|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP01|t=0|i=11|c=Button|id=1|r=202,443,277,466|v=1
+SHOTSDP|shotcs|f=DP01|i=11|st=0x50030001|ex=0x00000004|tx=OK
+SHOTSDP|shotc|f=DP01|t=0|i=12|c=Button|id=2|r=283,443,358,466|v=1
+SHOTSDP|shotcs|f=DP01|i=12|st=0x50010000|ex=0x00000004|tx=Cancel
+SHOTSDP|shotc|f=DP01|t=0|i=13|c=Button|id=12321|r=364,443,439,466|v=1
+SHOTSDP|shotcs|f=DP01|i=13|st=0x58010000|ex=0x00000004|tx=&Apply
+SHOTSDP|shotc|f=DP01|t=0|i=14|c=Button|id=9|r=445,443,520,466|v=0
+SHOTSDP|shotcs|f=DP01|i=14|st=0x40030000|ex=0x00000004|tx=Help
+SHOTSDP|shotc|f=DP01|t=0|i=15|c=SysTabControl32|id=12320|r=53,57,439,437|v=1
+SHOTSDP|shotcs|f=DP01|i=15|st=0x54030200|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP01|t=3|i=16|c=MDIClient|id=1|r=-1,455,473,732|v=1
+SHOTSDP|shotcs|f=DP01|i=16|st=0x52B00000|ex=0x00000000|tx=
+SHOTSDP|shotc|f=DP01|t=3|i=17|c=PMGroup|id=508|r=0,456,384,664|v=1
+SHOTSDP|shotcs|f=DP01|i=17|st=0x54CF0115|ex=0x00000150|tx=Main
+SHOTSDP|shotc|f=DP01|t=3|i=18|c=PMGroup|id=511|r=66,522,450,730|v=1
+SHOTSDP|shotcs|f=DP01|i=18|st=0x54CF0115|ex=0x00000150|tx=Programs
+SHOTSDP|shotc|f=DP01|t=3|i=19|c=PMGroup|id=510|r=44,500,428,708|v=1
+SHOTSDP|shotcs|f=DP01|i=19|st=0x54CF0115|ex=0x00000150|tx=Online Services
+SHOTSDP|shotc|f=DP01|t=3|i=20|c=PMGroup|id=509|r=66,522,456,715|v=1
+SHOTSDP|shotcs|f=DP01|i=20|st=0x54CF0115|ex=0x00000150|tx=Desktop
+SHOTSDP|shotc|f=DP01|t=3|i=21|c=PMGroup|id=507|r=44,500,428,708|v=1
+SHOTSDP|shotcs|f=DP01|i=21|st=0x54CF0115|ex=0x00000150|tx=Multimedia
+SHOTSDP|shotc|f=DP01|t=3|i=22|c=PMGroup|id=506|r=88,544,472,752|v=1
+SHOTSDP|shotcs|f=DP01|i=22|st=0x54CF0115|ex=0x00000150|tx=Games
+SHOTSDP|shotc|f=DP01|t=3|i=23|c=PMGroup|id=505|r=22,478,406,686|v=1
+SHOTSDP|shotcs|f=DP01|i=23|st=0x54CF0115|ex=0x00000150|tx=Internet Tools
+SHOTSDP|shotc|f=DP01|t=3|i=24|c=PMGroup|id=504|r=66,522,450,730|v=1
+SHOTSDP|shotcs|f=DP01|i=24|st=0x54CF0115|ex=0x00000150|tx=Documents
+SHOTSDP|shotc|f=DP01|t=3|i=25|c=PMGroup|id=503|r=0,456,384,664|v=1
+SHOTSDP|shotcs|f=DP01|i=25|st=0x54CF0115|ex=0x00000150|tx=System Tools
+SHOTSDP|shotc|f=DP01|t=3|i=26|c=PMGroup|id=502|r=88,544,472,752|v=1
+SHOTSDP|shotcs|f=DP01|i=26|st=0x54EF0115|ex=0x00000150|tx=Accessories
+SHOTSDP|shotc|f=DP01|t=3|i=27|c=PMGroup|id=501|r=22,478,406,686|v=1
+SHOTSDP|shotcs|f=DP01|i=27|st=0x54CF0115|ex=0x00000150|tx=Online~1
+SHOTSDP|shotc|f=DP01|t=3|i=28|c=PMGroup|id=500|r=0,456,384,664|v=1
+SHOTSDP|shotcs|f=DP01|i=28|st=0x54CF0115|ex=0x00000150|tx=Fax
+SHOTSDP|shott|f=DP01|n=none
+SHOTSDP|lbx|f=first_tab|k=0|id=1100|vis=1|en=1|r=77,290,232,358
+SHOTSDP|lbxn|k=0|n=20|cur=0|top=0|st=0x50210103
+SHOTSDP|lbxi|k=0|i=0|len=6|tx=(None)|tx2=
+SHOTSDP|lbxi|k=0|i=1|len=6|tx=Bricks|tx2=
+SHOTSDP|lbxi|k=0|i=2|len=7|tx=Buttons|tx2=
+SHOTSDP|lbxi|k=0|i=3|len=9|tx=Cargo Net|tx2=
+SHOTSDP|lbxi|k=0|i=4|len=8|tx=Circuits|tx2=
+SHOTSDP|lbxi|k=0|i=5|len=12|tx=Cobblestones|tx2=
+SHOTSDP|lbxi|k=0|i=6|len=9|tx=Colosseum|tx2=
+SHOTSDP|lbxi|k=0|i=7|len=7|tx=Daisies|tx2=
+SHOTSDP|lbxi|k=0|i=8|len=5|tx=Dizzy|tx2=
+SHOTSDP|lbxi|k=0|i=9|len=12|tx=Field Effect|tx2=
+SHOTSDP|lbxi|k=0|i=10|len=3|tx=Key|tx2=
+SHOTSDP|lbxi|k=0|i=11|len=9|tx=Live Wire|tx2=
+SHOTSDP|lbxi|k=0|i=12|len=5|tx=Plaid|tx2=
+SHOTSDP|lbxi|k=0|i=13|len=7|tx=Rounder|tx2=
+SHOTSDP|lbxi|k=0|i=14|len=6|tx=Scales|tx2=
+SHOTSDP|lbxi|k=0|i=15|len=5|tx=Stone|tx2=
+SHOTSDP|lbxi|k=0|i=16|len=8|tx=Thatches|tx2=
+SHOTSDP|lbxi|k=0|i=17|len=4|tx=Tile|tx2=
+SHOTSDP|lbxi|k=0|i=18|len=9|tx=Triangles|tx2=
+SHOTSDP|lbxi|k=0|i=19|len=16|tx=Waffle's Revenge|tx2=
+SHOTSDP|lbx|f=first_tab|k=1|id=1101|vis=1|en=1|r=260,290,415,358
+SHOTSDP|lbxn|k=1|n=20|cur=0|top=0|st=0x50210103
+SHOTSDP|lbxi|k=1|i=0|len=6|tx=(None)|tx2=
+SHOTSDP|lbxi|k=1|i=1|len=12|tx=Black Thatch|tx2=
+SHOTSDP|lbxi|k=1|i=2|len=11|tx=Blue Rivets|tx2=
+SHOTSDP|lbxi|k=1|i=3|len=7|tx=Bubbles|tx2=
+SHOTSDP|lbxi|k=1|i=4|len=12|tx=Carved Stone|tx2=
+SHOTSDP|lbxi|k=1|i=5|len=7|tx=Circles|tx2=
+SHOTSDP|lbxi|k=1|i=6|len=6|tx=Clouds|tx2=
+SHOTSDP|lbxi|k=1|i=7|len=6|tx=Forest|tx2=
+SHOTSDP|lbxi|k=1|i=8|len=10|tx=Gold Weave|tx2=
+SHOTSDP|lbxi|k=1|i=9|len=11|tx=Houndstooth|tx2=
+SHOTSDP|lbxi|k=1|i=10|len=11|tx=Metal Links|tx2=
+SHOTSDP|lbxi|k=1|i=11|len=9|tx=Pinstripe|tx2=
+SHOTSDP|lbxi|k=1|i=12|len=10|tx=Red Blocks|tx2=
+SHOTSDP|lbxi|k=1|i=13|len=9|tx=Sandstone|tx2=
+SHOTSDP|lbxi|k=1|i=14|len=5|tx=Setup|tx2=
+SHOTSDP|lbxi|k=1|i=15|len=8|tx=Stitches|tx2=
+SHOTSDP|lbxi|k=1|i=16|len=9|tx=Straw Mat|tx2=
+SHOTSDP|lbxi|k=1|i=17|len=5|tx=Tiles|tx2=
+SHOTSDP|lbxi|k=1|i=18|len=9|tx=Triangles|tx2=
+SHOTSDP|lbxi|k=1|i=19|len=5|tx=Waves|tx2=
+SHOTSDP|lbxs|f=first_tab|n=2
+SHOTSDP|cbxs|f=first_tab|n=0
+SHOTSDP|trks|f=first_tab|n=0
+SHOTSDP|udns|n=0
+SHOTSDP|page|i=1|found=1|ans=1|r=1
+SHOTSDP|state|f=DP02|what=second_tab
+SHOTSDP|shot|f=DP02|file=1|crc=0x770EB6B6
+SHOTSDP|shotz|f=DP02|i=0|c=#32770|p=o|r=44,28,448,476|crc=0x61C2DC35
+SHOTSDP|shotzs|f=DP02|i=0|st=0x94C820C4|ex=0x00010501|own=other
+SHOTSDP|shotz|f=DP02|i=1|c=W95T_SHOTS|p=s|r=600,440,630,470|crc=0x47AC774F
+SHOTSDP|shotzs|f=DP02|i=1|st=0x94800000|ex=0x00000080|own=none
+SHOTSDP|shotz|f=DP02|i=2|c=tty|p=o|r=22,22,514,381|crc=0x8BE3AAE2
+SHOTSDP|shotzs|f=DP02|i=2|st=0x16CF0000|ex=0x00000110|own=none
+SHOTSDP|shotz|f=DP02|i=3|c=Progman|p=o|r=0,456,160,480|crc=0x66F83F86
+SHOTSDP|shotzs|f=DP02|i=3|st=0x36CF0000|ex=0x00000100|own=none
+SHOTSDP|shotc|f=DP02|t=0|i=0|c=#32770|id=0|r=57,79,435,433|v=1
+SHOTSDP|shotcs|f=DP02|i=0|st=0x50010444|ex=0x00010000|tx=Screen Saver
+SHOTSDP|shotc|f=DP02|t=0|i=1|c=Static|id=1002|r=152,86,340,260|v=1
+SHOTSDP|shotcs|f=DP02|i=1|st=0x5000020E|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP02|t=0|i=2|c=SSDemoParent|id=0|r=152,86,152,86|v=0
+SHOTSDP|shotcs|f=DP02|i=2|st=0x42000000|ex=0x00000000|tx=
+SHOTSDP|shotc|f=DP02|t=0|i=3|c=Button|id=200|r=68,271,425,349|v=1
+SHOTSDP|shotcs|f=DP02|i=3|st=0x50000007|ex=0x00000004|tx=&Screen Saver
+SHOTSDP|shotc|f=DP02|t=0|i=4|c=ComboBox|id=1000|r=77,289,250,310|v=1
+SHOTSDP|shotcs|f=DP02|i=4|st=0x50030303|ex=0x00000004|tx=(None)
+SHOTSDP|shotc|f=DP02|t=0|i=5|c=Button|id=1003|r=255,287,330,310|v=1
+SHOTSDP|shotcs|f=DP02|i=5|st=0x58030000|ex=0x00000004|tx=Se&ttings...
+SHOTSDP|shotc|f=DP02|t=0|i=6|c=Button|id=1004|r=336,287,411,310|v=1
+SHOTSDP|shotcs|f=DP02|i=6|st=0x58010000|ex=0x00000004|tx=Pre&view
+SHOTSDP|shotc|f=DP02|t=0|i=7|c=Button|id=1020|r=77,321,197,336|v=1
+SHOTSDP|shotcs|f=DP02|i=7|st=0x58010003|ex=0x00000004|tx=&Password protected
+SHOTSDP|shotc|f=DP02|t=0|i=8|c=Button|id=1021|r=201,316,276,339|v=1
+SHOTSDP|shotcs|f=DP02|i=8|st=0x58010000|ex=0x00000004|tx=&Change...
+SHOTSDP|shotc|f=DP02|t=0|i=9|c=Static|id=1016|r=288,321,314,336|v=1
+SHOTSDP|shotcs|f=DP02|i=9|st=0x58020000|ex=0x00000004|tx=&Wait:
+SHOTSDP|shotc|f=DP02|t=0|i=10|c=Edit|id=1006|r=317,318,347,338|v=1
+SHOTSDP|shotcs|f=DP02|i=10|st=0x58030002|ex=0x00000204|tx=1
+SHOTSDP|shotc|f=DP02|t=0|i=11|c=msctls_updown|id=1007|r=345,318,362,338|v=1
+SHOTSDP|shotcs|f=DP02|i=11|st=0x58020036|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP02|t=0|i=12|c=Static|id=1022|r=368,321,410,336|v=1
+SHOTSDP|shotcs|f=DP02|i=12|st=0x58020000|ex=0x00000004|tx=minutes
+SHOTSDP|shotc|f=DP02|t=0|i=13|c=Button|id=1017|r=68,352,425,422|v=1
+SHOTSDP|shotcs|f=DP02|i=13|st=0x58000007|ex=0x00000004|tx=&Energy saving features 
+SHOTSDP|shotc|f=DP02|t=0|i=14|c=Static|id=1005|r=77,370,188,414|v=1
+SHOTSDP|shotcs|f=DP02|i=14|st=0x5000020E|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP02|t=0|i=15|c=Button|id=1010|r=197,370,314,386|v=1
+SHOTSDP|shotcs|f=DP02|i=15|st=0x58030003|ex=0x00000004|tx=&Low-power standby
+SHOTSDP|shotc|f=DP02|t=0|i=16|c=Static|id=1018|r=369,370,411,385|v=1
+SHOTSDP|shotcs|f=DP02|i=16|st=0x50020000|ex=0x00000004|tx=minutes
+SHOTSDP|shotc|f=DP02|t=0|i=17|c=Edit|id=1008|r=318,367,348,387|v=1
+SHOTSDP|shotcs|f=DP02|i=17|st=0x58030002|ex=0x00000204|tx=1
+SHOTSDP|shotc|f=DP02|t=0|i=18|c=msctls_updown|id=1009|r=346,367,363,387|v=1
+SHOTSDP|shotcs|f=DP02|i=18|st=0x58020036|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP02|t=0|i=19|c=Button|id=1013|r=197,396,302,412|v=1
+SHOTSDP|shotcs|f=DP02|i=19|st=0x58030003|ex=0x00000004|tx=Sh&ut off monitor
+SHOTSDP|shotc|f=DP02|t=0|i=20|c=Static|id=1019|r=369,396,411,411|v=1
+SHOTSDP|shotcs|f=DP02|i=20|st=0x50020000|ex=0x00000004|tx=minutes
+SHOTSDP|shotc|f=DP02|t=0|i=21|c=Edit|id=1011|r=318,393,348,413|v=1
+SHOTSDP|shotcs|f=DP02|i=21|st=0x58030002|ex=0x00000204|tx=1
+SHOTSDP|shotc|f=DP02|t=0|i=22|c=msctls_updown|id=1012|r=346,393,363,413|v=1
+SHOTSDP|shotcs|f=DP02|i=22|st=0x58020036|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP02|t=0|i=23|c=#32770|id=0|r=57,79,435,433|v=0
+SHOTSDP|shotcs|f=DP02|i=23|st=0x40010444|ex=0x00010010|tx=Background
+SHOTSDP|shotc|f=DP02|t=0|i=24|c=Button|id=200|r=68,271,241,421|v=0
+SHOTSDP|shotcs|f=DP02|i=24|st=0x50000007|ex=0x00000004|tx=&Pattern
+SHOTSDP|shotc|f=DP02|t=0|i=25|c=ListBox|id=1100|r=77,290,232,358|v=0
+SHOTSDP|shotcs|f=DP02|i=25|st=0x50210103|ex=0x00000204|tx=
+SHOTSDP|shotc|f=DP02|t=0|i=26|c=Button|id=1102|r=140,363,232,386|v=0
+SHOTSDP|shotcs|f=DP02|i=26|st=0x58010000|ex=0x00000004|tx=&Edit Pattern...
+SHOTSDP|shotc|f=DP02|t=0|i=27|c=Button|id=201|r=251,271,424,421|v=0
+SHOTSDP|shotcs|f=DP02|i=27|st=0x50000007|ex=0x00000004|tx=&Wallpaper
+SHOTSDP|shotc|f=DP02|t=0|i=28|c=ListBox|id=1101|r=260,290,415,358|v=0
+SHOTSDP|shotcs|f=DP02|i=28|st=0x50210103|ex=0x00000204|tx=
+SHOTSDP|shotc|f=DP02|t=0|i=29|c=Button|id=1103|r=323,363,415,386|v=0
+SHOTSDP|shotcs|f=DP02|i=29|st=0x50010000|ex=0x00000004|tx=&Browse...
+SHOTSDP|shotc|f=DP02|t=0|i=30|c=Static|id=1109|r=260,398,299,411|v=0
+SHOTSDP|shotcs|f=DP02|i=30|st=0x50020000|ex=0x00000004|tx=&Display:
+SHOTSDP|shotc|f=DP02|t=0|i=31|c=Button|id=1105|r=312,398,353,411|v=0
+SHOTSDP|shotcs|f=DP02|i=31|st=0x50020004|ex=0x00000004|tx=&Tile
+SHOTSDP|shotc|f=DP02|t=0|i=32|c=Button|id=1104|r=365,398,416,411|v=0
+SHOTSDP|shotcs|f=DP02|i=32|st=0x50010004|ex=0x00000004|tx=&Center
+SHOTSDP|shotc|f=DP02|t=0|i=33|c=BackgroundPreview|id=1108|r=152,86,340,260|v=0
+SHOTSDP|shotcs|f=DP02|i=33|st=0x50020000|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP02|t=0|i=34|c=Button|id=1|r=202,443,277,466|v=1
+SHOTSDP|shotcs|f=DP02|i=34|st=0x50030001|ex=0x00000004|tx=OK
+SHOTSDP|shotc|f=DP02|t=0|i=35|c=Button|id=2|r=283,443,358,466|v=1
+SHOTSDP|shotcs|f=DP02|i=35|st=0x50010000|ex=0x00000004|tx=Cancel
+SHOTSDP|shotc|f=DP02|t=0|i=36|c=Button|id=12321|r=364,443,439,466|v=1
+SHOTSDP|shotcs|f=DP02|i=36|st=0x58010000|ex=0x00000004|tx=&Apply
+SHOTSDP|shotc|f=DP02|t=0|i=37|c=Button|id=9|r=445,443,520,466|v=0
+SHOTSDP|shotcs|f=DP02|i=37|st=0x40030000|ex=0x00000004|tx=Help
+SHOTSDP|shotc|f=DP02|t=0|i=38|c=SysTabControl32|id=12320|r=53,57,439,437|v=1
+SHOTSDP|shotcs|f=DP02|i=38|st=0x54030200|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP02|t=3|i=39|c=MDIClient|id=1|r=-1,455,473,732|v=1
+SHOTSDP|shotcs|f=DP02|i=39|st=0x52B00000|ex=0x00000000|tx=
+SHOTSDP|shotc|f=DP02|t=3|i=40|c=PMGroup|id=508|r=0,456,384,664|v=1
+SHOTSDP|shotcs|f=DP02|i=40|st=0x54CF0115|ex=0x00000150|tx=Main
+SHOTSDP|shotc|f=DP02|t=3|i=41|c=PMGroup|id=511|r=66,522,450,730|v=1
+SHOTSDP|shotcs|f=DP02|i=41|st=0x54CF0115|ex=0x00000150|tx=Programs
+SHOTSDP|shotc|f=DP02|t=3|i=42|c=PMGroup|id=510|r=44,500,428,708|v=1
+SHOTSDP|shotcs|f=DP02|i=42|st=0x54CF0115|ex=0x00000150|tx=Online Services
+SHOTSDP|shotc|f=DP02|t=3|i=43|c=PMGroup|id=509|r=66,522,456,715|v=1
+SHOTSDP|shotcs|f=DP02|i=43|st=0x54CF0115|ex=0x00000150|tx=Desktop
+SHOTSDP|shotc|f=DP02|t=3|i=44|c=PMGroup|id=507|r=44,500,428,708|v=1
+SHOTSDP|shotcs|f=DP02|i=44|st=0x54CF0115|ex=0x00000150|tx=Multimedia
+SHOTSDP|shotc|f=DP02|t=3|i=45|c=PMGroup|id=506|r=88,544,472,752|v=1
+SHOTSDP|shotcs|f=DP02|i=45|st=0x54CF0115|ex=0x00000150|tx=Games
+SHOTSDP|shotc|f=DP02|t=3|i=46|c=PMGroup|id=505|r=22,478,406,686|v=1
+SHOTSDP|shotcs|f=DP02|i=46|st=0x54CF0115|ex=0x00000150|tx=Internet Tools
+SHOTSDP|shotc|f=DP02|t=3|i=47|c=PMGroup|id=504|r=66,522,450,730|v=1
+SHOTSDP|shotcs|f=DP02|i=47|st=0x54CF0115|ex=0x00000150|tx=Documents
+SHOTSDP|shotc|f=DP02|t=3|i=48|c=PMGroup|id=503|r=0,456,384,664|v=1
+SHOTSDP|shotcs|f=DP02|i=48|st=0x54CF0115|ex=0x00000150|tx=System Tools
+SHOTSDP|shotc|f=DP02|t=3|i=49|c=PMGroup|id=502|r=88,544,472,752|v=1
+SHOTSDP|shotcs|f=DP02|i=49|st=0x54EF0115|ex=0x00000150|tx=Accessories
+SHOTSDP|shotc|f=DP02|t=3|i=50|c=PMGroup|id=501|r=22,478,406,686|v=1
+SHOTSDP|shotcs|f=DP02|i=50|st=0x54CF0115|ex=0x00000150|tx=Online~1
+SHOTSDP|shotc|f=DP02|t=3|i=51|c=PMGroup|id=500|r=0,456,384,664|v=1
+SHOTSDP|shotcs|f=DP02|i=51|st=0x54CF0115|ex=0x00000150|tx=Fax
+SHOTSDP|shott|f=DP02|n=none
+SHOTSDP|cbx|f=second_tab|k=0|id=1000|vis=1|en=1|r=77,289,250,310
+SHOTSDP|cbxn|k=0|n=12|cur=0|drop=0|st=0x50030303
+SHOTSDP|cbxi|k=0|i=0|len=6|tx=(None)|tx2=
+SHOTSDP|cbxi|k=0|i=1|len=13|tx=3D Flower Box|tx2=
+SHOTSDP|cbxi|k=0|i=2|len=17|tx=3D Flying Objects|tx2=
+SHOTSDP|cbxi|k=0|i=3|len=7|tx=3D Maze|tx2=
+SHOTSDP|cbxi|k=0|i=4|len=8|tx=3D Pipes|tx2=
+SHOTSDP|cbxi|k=0|i=5|len=7|tx=3D Text|tx2=
+SHOTSDP|cbxi|k=0|i=6|len=12|tx=Blank Screen|tx2=
+SHOTSDP|cbxi|k=0|i=7|len=17|tx=Curves and Colors|tx2=
+SHOTSDP|cbxi|k=0|i=8|len=20|tx=Flying Through Space|tx2=
+SHOTSDP|cbxi|k=0|i=9|len=14|tx=Flying Windows|tx2=
+SHOTSDP|cbxi|k=0|i=10|len=17|tx=Mystify Your Mind|tx2=
+SHOTSDP|cbxi|k=0|i=11|len=17|tx=Scrolling Marquee|tx2=
+SHOTSDP|cbxs|f=second_tab|n=1
+SHOTSDP|trks|f=second_tab|n=0
+SHOTSDP|udns|n=0
+SHOTSDP|page|i=2|found=1|ans=1|r=1
+SHOTSDP|state|f=DP03|what=third_tab
+SHOTSDP|shot|f=DP03|file=1|crc=0x4CB206DD
+SHOTSDP|shotz|f=DP03|i=0|c=#32770|p=o|r=44,28,448,476|crc=0xEAA836F4
+SHOTSDP|shotzs|f=DP03|i=0|st=0x94C820C4|ex=0x00010501|own=other
+SHOTSDP|shotz|f=DP03|i=1|c=W95T_SHOTS|p=s|r=600,440,630,470|crc=0x47AC774F
+SHOTSDP|shotzs|f=DP03|i=1|st=0x94800000|ex=0x00000080|own=none
+SHOTSDP|shotz|f=DP03|i=2|c=tty|p=o|r=22,22,514,381|crc=0x482204D6
+SHOTSDP|shotzs|f=DP03|i=2|st=0x16CF0000|ex=0x00000110|own=none
+SHOTSDP|shotz|f=DP03|i=3|c=Progman|p=o|r=0,456,160,480|crc=0x66F83F86
+SHOTSDP|shotzs|f=DP03|i=3|st=0x36CF0000|ex=0x00000100|own=none
+SHOTSDP|shotc|f=DP03|t=0|i=0|c=#32770|id=0|r=57,79,435,433|v=1
+SHOTSDP|shotcs|f=DP03|i=0|st=0x50010444|ex=0x00010000|tx=Appearance
+SHOTSDP|shotc|f=DP03|t=0|i=1|c=LookPreview|id=1470|r=68,87,425,282|v=1
+SHOTSDP|shotcs|f=DP03|i=1|st=0x50800000|ex=0x00000204|tx=
+SHOTSDP|shotc|f=DP03|t=0|i=2|c=Static|id=65535|r=68,290,113,305|v=1
+SHOTSDP|shotcs|f=DP03|i=2|st=0x50020000|ex=0x00000004|tx=&Scheme:
+SHOTSDP|shotc|f=DP03|t=0|i=3|c=ComboBox|id=1400|r=68,307,265,328|v=1
+SHOTSDP|shotcs|f=DP03|i=3|st=0x50010303|ex=0x00000004|tx=Windows Standard
+SHOTSDP|shotc|f=DP03|t=0|i=4|c=Button|id=1401|r=270,307,345,330|v=1
+SHOTSDP|shotcs|f=DP03|i=4|st=0x50010000|ex=0x00000004|tx=Sa&ve As...
+SHOTSDP|shotc|f=DP03|t=0|i=5|c=Button|id=1402|r=350,307,425,330|v=1
+SHOTSDP|shotcs|f=DP03|i=5|st=0x50010000|ex=0x00000004|tx=&Delete
+SHOTSDP|shotc|f=DP03|t=0|i=6|c=Static|id=65535|r=68,337,107,352|v=1
+SHOTSDP|shotcs|f=DP03|i=6|st=0x50020000|ex=0x00000004|tx=&Item:
+SHOTSDP|shotc|f=DP03|t=0|i=7|c=ComboBox|id=1403|r=68,354,265,375|v=1
+SHOTSDP|shotcs|f=DP03|i=7|st=0x50010303|ex=0x00000004|tx=Desktop
+SHOTSDP|shotc|f=DP03|t=0|i=8|c=Static|id=1450|r=270,337,294,352|v=1
+SHOTSDP|shotcs|f=DP03|i=8|st=0x58020000|ex=0x00000004|tx=Si&ze:
+SHOTSDP|shotc|f=DP03|t=0|i=9|c=Edit|id=1404|r=270,354,312,375|v=1
+SHOTSDP|shotcs|f=DP03|i=9|st=0x58030002|ex=0x00000204|tx=
+SHOTSDP|shotc|f=DP03|t=0|i=10|c=msctls_updown|id=1411|r=310,354,327,375|v=1
+SHOTSDP|shotcs|f=DP03|i=10|st=0x58020036|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP03|t=0|i=11|c=Static|id=1451|r=333,337,363,352|v=1
+SHOTSDP|shotcs|f=DP03|i=11|st=0x50020000|ex=0x00000004|tx=Co&lor:
+SHOTSDP|shotc|f=DP03|t=0|i=12|c=Button|id=1412|r=333,354,375,375|v=1
+SHOTSDP|shotcs|f=DP03|i=12|st=0x5001000B|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP03|t=0|i=13|c=Static|id=1452|r=68,385,98,400|v=1
+SHOTSDP|shotcs|f=DP03|i=13|st=0x50020000|ex=0x00000004|tx=&Font:
+SHOTSDP|shotc|f=DP03|t=0|i=14|c=ComboBox|id=1407|r=68,401,265,422|v=1
+SHOTSDP|shotcs|f=DP03|i=14|st=0x58010302|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP03|t=0|i=15|c=Edit|id=1001|r=71,404,246,419|v=1
+SHOTSDP|shotcs|f=DP03|i=15|st=0x58000300|ex=0x00000000|tx=
+SHOTSDP|shotc|f=DP03|t=0|i=16|c=Static|id=1454|r=270,385,296,398|v=1
+SHOTSDP|shotcs|f=DP03|i=16|st=0x58020000|ex=0x00000004|tx=Siz&e:
+SHOTSDP|shotc|f=DP03|t=0|i=17|c=ComboBox|id=1408|r=270,401,327,422|v=1
+SHOTSDP|shotcs|f=DP03|i=17|st=0x58010302|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP03|t=0|i=18|c=Edit|id=1001|r=273,404,308,419|v=1
+SHOTSDP|shotcs|f=DP03|i=18|st=0x58000300|ex=0x00000000|tx=
+SHOTSDP|shotc|f=DP03|t=0|i=19|c=Static|id=1453|r=333,385,363,400|v=1
+SHOTSDP|shotcs|f=DP03|i=19|st=0x58020000|ex=0x00000004|tx=Colo&r:
+SHOTSDP|shotc|f=DP03|t=0|i=20|c=Button|id=1413|r=333,401,375,422|v=1
+SHOTSDP|shotcs|f=DP03|i=20|st=0x5801000B|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP03|t=0|i=21|c=Button|id=1409|r=381,401,402,422|v=1
+SHOTSDP|shotcs|f=DP03|i=21|st=0x58011002|ex=0x00000004|tx=B
+SHOTSDP|shotc|f=DP03|t=0|i=22|c=Button|id=1410|r=402,401,423,422|v=1
+SHOTSDP|shotcs|f=DP03|i=22|st=0x58011002|ex=0x00000004|tx=I
+SHOTSDP|shotc|f=DP03|t=0|i=23|c=#32770|id=0|r=57,79,435,433|v=0
+SHOTSDP|shotcs|f=DP03|i=23|st=0x40010444|ex=0x00010000|tx=Screen Saver
+SHOTSDP|shotc|f=DP03|t=0|i=24|c=Static|id=1002|r=152,86,340,260|v=0
+SHOTSDP|shotcs|f=DP03|i=24|st=0x5000020E|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP03|t=0|i=25|c=SSDemoParent|id=0|r=152,86,152,86|v=0
+SHOTSDP|shotcs|f=DP03|i=25|st=0x42000000|ex=0x00000000|tx=
+SHOTSDP|shotc|f=DP03|t=0|i=26|c=Button|id=200|r=68,271,425,349|v=0
+SHOTSDP|shotcs|f=DP03|i=26|st=0x50000007|ex=0x00000004|tx=&Screen Saver
+SHOTSDP|shotc|f=DP03|t=0|i=27|c=ComboBox|id=1000|r=77,289,250,310|v=0
+SHOTSDP|shotcs|f=DP03|i=27|st=0x50030303|ex=0x00000004|tx=(None)
+SHOTSDP|shotc|f=DP03|t=0|i=28|c=Button|id=1003|r=255,287,330,310|v=0
+SHOTSDP|shotcs|f=DP03|i=28|st=0x58030000|ex=0x00000004|tx=Se&ttings...
+SHOTSDP|shotc|f=DP03|t=0|i=29|c=Button|id=1004|r=336,287,411,310|v=0
+SHOTSDP|shotcs|f=DP03|i=29|st=0x58010000|ex=0x00000004|tx=Pre&view
+SHOTSDP|shotc|f=DP03|t=0|i=30|c=Button|id=1020|r=77,321,197,336|v=0
+SHOTSDP|shotcs|f=DP03|i=30|st=0x58010003|ex=0x00000004|tx=&Password protected
+SHOTSDP|shotc|f=DP03|t=0|i=31|c=Button|id=1021|r=201,316,276,339|v=0
+SHOTSDP|shotcs|f=DP03|i=31|st=0x58010000|ex=0x00000004|tx=&Change...
+SHOTSDP|shotc|f=DP03|t=0|i=32|c=Static|id=1016|r=288,321,314,336|v=0
+SHOTSDP|shotcs|f=DP03|i=32|st=0x58020000|ex=0x00000004|tx=&Wait:
+SHOTSDP|shotc|f=DP03|t=0|i=33|c=Edit|id=1006|r=317,318,347,338|v=0
+SHOTSDP|shotcs|f=DP03|i=33|st=0x58030002|ex=0x00000204|tx=1
+SHOTSDP|shotc|f=DP03|t=0|i=34|c=msctls_updown|id=1007|r=345,318,362,338|v=0
+SHOTSDP|shotcs|f=DP03|i=34|st=0x58020036|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP03|t=0|i=35|c=Static|id=1022|r=368,321,410,336|v=0
+SHOTSDP|shotcs|f=DP03|i=35|st=0x58020000|ex=0x00000004|tx=minutes
+SHOTSDP|shotc|f=DP03|t=0|i=36|c=Button|id=1017|r=68,352,425,422|v=0
+SHOTSDP|shotcs|f=DP03|i=36|st=0x58000007|ex=0x00000004|tx=&Energy saving features 
+SHOTSDP|shotc|f=DP03|t=0|i=37|c=Static|id=1005|r=77,370,188,414|v=0
+SHOTSDP|shotcs|f=DP03|i=37|st=0x5000020E|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP03|t=0|i=38|c=Button|id=1010|r=197,370,314,386|v=0
+SHOTSDP|shotcs|f=DP03|i=38|st=0x58030003|ex=0x00000004|tx=&Low-power standby
+SHOTSDP|shotc|f=DP03|t=0|i=39|c=Static|id=1018|r=369,370,411,385|v=0
+SHOTSDP|shotcs|f=DP03|i=39|st=0x50020000|ex=0x00000004|tx=minutes
+SHOTSDP|shotc|f=DP03|t=0|i=40|c=Edit|id=1008|r=318,367,348,387|v=0
+SHOTSDP|shotcs|f=DP03|i=40|st=0x58030002|ex=0x00000204|tx=1
+SHOTSDP|shotc|f=DP03|t=0|i=41|c=msctls_updown|id=1009|r=346,367,363,387|v=0
+SHOTSDP|shotcs|f=DP03|i=41|st=0x58020036|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP03|t=0|i=42|c=Button|id=1013|r=197,396,302,412|v=0
+SHOTSDP|shotcs|f=DP03|i=42|st=0x58030003|ex=0x00000004|tx=Sh&ut off monitor
+SHOTSDP|shotc|f=DP03|t=0|i=43|c=Static|id=1019|r=369,396,411,411|v=0
+SHOTSDP|shotcs|f=DP03|i=43|st=0x50020000|ex=0x00000004|tx=minutes
+SHOTSDP|shotc|f=DP03|t=0|i=44|c=Edit|id=1011|r=318,393,348,413|v=0
+SHOTSDP|shotcs|f=DP03|i=44|st=0x58030002|ex=0x00000204|tx=1
+SHOTSDP|shotc|f=DP03|t=0|i=45|c=msctls_updown|id=1012|r=346,393,363,413|v=0
+SHOTSDP|shotcs|f=DP03|i=45|st=0x58020036|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP03|t=0|i=46|c=#32770|id=0|r=57,79,435,433|v=0
+SHOTSDP|shotcs|f=DP03|i=46|st=0x40010444|ex=0x00010010|tx=Background
+SHOTSDP|shotc|f=DP03|t=0|i=47|c=Button|id=200|r=68,271,241,421|v=0
+SHOTSDP|shotcs|f=DP03|i=47|st=0x50000007|ex=0x00000004|tx=&Pattern
+SHOTSDP|shotc|f=DP03|t=0|i=48|c=ListBox|id=1100|r=77,290,232,358|v=0
+SHOTSDP|shotcs|f=DP03|i=48|st=0x50210103|ex=0x00000204|tx=
+SHOTSDP|shotc|f=DP03|t=0|i=49|c=Button|id=1102|r=140,363,232,386|v=0
+SHOTSDP|shotcs|f=DP03|i=49|st=0x58010000|ex=0x00000004|tx=&Edit Pattern...
+SHOTSDP|shotc|f=DP03|t=0|i=50|c=Button|id=201|r=251,271,424,421|v=0
+SHOTSDP|shotcs|f=DP03|i=50|st=0x50000007|ex=0x00000004|tx=&Wallpaper
+SHOTSDP|shotc|f=DP03|t=0|i=51|c=ListBox|id=1101|r=260,290,415,358|v=0
+SHOTSDP|shotcs|f=DP03|i=51|st=0x50210103|ex=0x00000204|tx=
+SHOTSDP|shotc|f=DP03|t=0|i=52|c=Button|id=1103|r=323,363,415,386|v=0
+SHOTSDP|shotcs|f=DP03|i=52|st=0x50010000|ex=0x00000004|tx=&Browse...
+SHOTSDP|shotc|f=DP03|t=0|i=53|c=Static|id=1109|r=260,398,299,411|v=0
+SHOTSDP|shotcs|f=DP03|i=53|st=0x50020000|ex=0x00000004|tx=&Display:
+SHOTSDP|shotc|f=DP03|t=0|i=54|c=Button|id=1105|r=312,398,353,411|v=0
+SHOTSDP|shotcs|f=DP03|i=54|st=0x50020004|ex=0x00000004|tx=&Tile
+SHOTSDP|shotc|f=DP03|t=0|i=55|c=Button|id=1104|r=365,398,416,411|v=0
+SHOTSDP|shotcs|f=DP03|i=55|st=0x50010004|ex=0x00000004|tx=&Center
+SHOTSDP|shotc|f=DP03|t=0|i=56|c=BackgroundPreview|id=1108|r=152,86,340,260|v=0
+SHOTSDP|shotcs|f=DP03|i=56|st=0x50020000|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP03|t=0|i=57|c=Button|id=1|r=202,443,277,466|v=1
+SHOTSDP|shotcs|f=DP03|i=57|st=0x50030001|ex=0x00000004|tx=OK
+SHOTSDP|shotc|f=DP03|t=0|i=58|c=Button|id=2|r=283,443,358,466|v=1
+SHOTSDP|shotcs|f=DP03|i=58|st=0x50010000|ex=0x00000004|tx=Cancel
+SHOTSDP|shotc|f=DP03|t=0|i=59|c=Button|id=12321|r=364,443,439,466|v=1
+SHOTSDP|shotcs|f=DP03|i=59|st=0x58010000|ex=0x00000004|tx=&Apply
+SHOTSDP|shotc|f=DP03|t=0|i=60|c=Button|id=9|r=445,443,520,466|v=0
+SHOTSDP|shotcs|f=DP03|i=60|st=0x40030000|ex=0x00000004|tx=Help
+SHOTSDP|shotc|f=DP03|t=0|i=61|c=SysTabControl32|id=12320|r=53,57,439,437|v=1
+SHOTSDP|shotcs|f=DP03|i=61|st=0x54030200|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP03|t=3|i=62|c=MDIClient|id=1|r=-1,455,473,732|v=1
+SHOTSDP|shotcs|f=DP03|i=62|st=0x52B00000|ex=0x00000000|tx=
+SHOTSDP|shotc|f=DP03|t=3|i=63|c=PMGroup|id=508|r=0,456,384,664|v=1
+SHOTSDP|shotcs|f=DP03|i=63|st=0x54CF0115|ex=0x00000150|tx=Main
+SHOTSDP|shott|f=DP03|n=none
+SHOTSDP|cbx|f=third_tab|k=0|id=1400|vis=1|en=1|r=68,307,265,328
+SHOTSDP|cbxn|k=0|n=27|cur=24|drop=0|st=0x50010303
+SHOTSDP|cbxi|k=0|i=0|len=5|tx=Brick|tx2=
+SHOTSDP|cbxi|k=0|i=1|len=6|tx=Desert|tx2=
+SHOTSDP|cbxi|k=0|i=2|len=8|tx=Eggplant|tx2=
+SHOTSDP|cbxi|k=0|i=3|len=19|tx=High Contrast Black|tx2=
+SHOTSDP|cbxi|k=0|i=4|len=33|tx=High Contrast Black (ext|tx2=ra large)
+SHOTSDP|cbxi|k=0|i=5|len=27|tx=High Contrast Black (lar|tx2=ge)
+SHOTSDP|cbxi|k=0|i=6|len=19|tx=High Contrast White|tx2=
+SHOTSDP|cbxi|k=0|i=7|len=33|tx=High Contrast White (ext|tx2=ra large)
+SHOTSDP|cbxi|k=0|i=8|len=27|tx=High Contrast White (lar|tx2=ge)
+SHOTSDP|cbxi|k=0|i=9|len=5|tx=Lilac|tx2=
+SHOTSDP|cbxi|k=0|i=10|len=13|tx=Lilac (large)|tx2=
+SHOTSDP|cbxi|k=0|i=11|len=5|tx=Maple|tx2=
+SHOTSDP|cbxi|k=0|i=12|len=19|tx=Marine (high color)|tx2=
+SHOTSDP|cbxi|k=0|i=13|len=17|tx=Plum (high color)|tx2=
+SHOTSDP|cbxi|k=0|i=14|len=15|tx=Pumpkin (large)|tx2=
+SHOTSDP|cbxi|k=0|i=15|len=9|tx=Rainy Day|tx2=
+SHOTSDP|cbxi|k=0|i=16|len=26|tx=Red, White, and Blue (VG|tx2=A)
+SHOTSDP|cbxi|k=0|i=17|len=4|tx=Rose|tx2=
+SHOTSDP|cbxi|k=0|i=18|len=12|tx=Rose (large)|tx2=
+SHOTSDP|cbxi|k=0|i=19|len=5|tx=Slate|tx2=
+SHOTSDP|cbxi|k=0|i=20|len=6|tx=Spruce|tx2=
+SHOTSDP|cbxi|k=0|i=21|len=11|tx=Storm (VGA)|tx2=
+SHOTSDP|cbxi|k=0|i=22|len=10|tx=Teal (VGA)|tx2=
+SHOTSDP|cbxi|k=0|i=23|len=5|tx=Wheat|tx2=
+SHOTSDP|cbxi|k=0|i=24|len=16|tx=Windows Standard|tx2=
+SHOTSDP|cbxi|k=0|i=25|len=30|tx=Windows Standard (extra |tx2=large)
+SHOTSDP|cbxi|k=0|i=26|len=24|tx=Windows Standard (large)|tx2=
+SHOTSDP|cbx|f=third_tab|k=1|id=1403|vis=1|en=1|r=68,354,265,375
+SHOTSDP|cbxn|k=1|n=18|cur=5|drop=0|st=0x50010303
+SHOTSDP|cbxi|k=1|i=0|len=10|tx=3D Objects|tx2=
+SHOTSDP|cbxi|k=1|i=1|len=16|tx=Active Title Bar|tx2=
+SHOTSDP|cbxi|k=1|i=2|len=20|tx=Active Window Border|tx2=
+SHOTSDP|cbxi|k=1|i=3|len=22|tx=Application Background|tx2=
+SHOTSDP|cbxi|k=1|i=4|len=15|tx=Caption Buttons|tx2=
+SHOTSDP|cbxi|k=1|i=5|len=7|tx=Desktop|tx2=
+SHOTSDP|cbxi|k=1|i=6|len=4|tx=Icon|tx2=
+SHOTSDP|cbxi|k=1|i=7|len=25|tx=Icon Spacing (Horizontal|tx2=)
+SHOTSDP|cbxi|k=1|i=8|len=23|tx=Icon Spacing (Vertical)|tx2=
+SHOTSDP|cbxi|k=1|i=9|len=18|tx=Inactive Title Bar|tx2=
+SHOTSDP|cbxi|k=1|i=10|len=22|tx=Inactive Window Border|tx2=
+SHOTSDP|cbxi|k=1|i=11|len=4|tx=Menu|tx2=
+SHOTSDP|cbxi|k=1|i=12|len=11|tx=Message Box|tx2=
+SHOTSDP|cbxi|k=1|i=13|len=13|tx=Palette Title|tx2=
+SHOTSDP|cbxi|k=1|i=14|len=9|tx=Scrollbar|tx2=
+SHOTSDP|cbxi|k=1|i=15|len=14|tx=Selected Items|tx2=
+SHOTSDP|cbxi|k=1|i=16|len=7|tx=ToolTip|tx2=
+SHOTSDP|cbxi|k=1|i=17|len=6|tx=Window|tx2=
+SHOTSDP|cbx|f=third_tab|k=2|id=1407|vis=1|en=0|r=68,401,265,422
+SHOTSDP|cbxn|k=2|n=9|cur=-1|drop=0|st=0x58010302
+SHOTSDP|cbxi|k=2|i=0|len=5|tx=Arial|tx2=
+SHOTSDP|cbxi|k=2|i=1|len=7|tx=Courier|tx2=
+SHOTSDP|cbxi|k=2|i=2|len=11|tx=Courier New|tx2=
+SHOTSDP|cbxi|k=2|i=3|len=8|tx=Fixedsys|tx2=
+SHOTSDP|cbxi|k=2|i=4|len=13|tx=MS Sans Serif|tx2=
+SHOTSDP|cbxi|k=2|i=5|len=8|tx=MS Serif|tx2=
+SHOTSDP|cbxi|k=2|i=6|len=11|tx=Small Fonts|tx2=
+SHOTSDP|cbxi|k=2|i=7|len=6|tx=System|tx2=
+SHOTSDP|cbxi|k=2|i=8|len=15|tx=Times New Roman|tx2=
+SHOTSDP|cbx|f=third_tab|k=3|id=1408|vis=1|en=0|r=270,401,327,422
+SHOTSDP|cbxn|k=3|n=0|cur=-1|drop=0|st=0x58010302
+SHOTSDP|cbx|f=third_tab|k=4|id=1000|vis=0|en=1|r=77,289,250,310
+SHOTSDP|cbxn|k=4|n=12|cur=0|drop=0|st=0x50030303
+SHOTSDP|cbxi|k=4|i=0|len=6|tx=(None)|tx2=
+SHOTSDP|cbxi|k=4|i=1|len=13|tx=3D Flower Box|tx2=
+SHOTSDP|cbxi|k=4|i=2|len=17|tx=3D Flying Objects|tx2=
+SHOTSDP|cbxi|k=4|i=3|len=7|tx=3D Maze|tx2=
+SHOTSDP|cbxi|k=4|i=4|len=8|tx=3D Pipes|tx2=
+SHOTSDP|cbxi|k=4|i=5|len=7|tx=3D Text|tx2=
+SHOTSDP|cbxi|k=4|i=6|len=12|tx=Blank Screen|tx2=
+SHOTSDP|cbxi|k=4|i=7|len=17|tx=Curves and Colors|tx2=
+SHOTSDP|cbxi|k=4|i=8|len=20|tx=Flying Through Space|tx2=
+SHOTSDP|cbxi|k=4|i=9|len=14|tx=Flying Windows|tx2=
+SHOTSDP|cbxi|k=4|i=10|len=17|tx=Mystify Your Mind|tx2=
+SHOTSDP|cbxi|k=4|i=11|len=17|tx=Scrolling Marquee|tx2=
+SHOTSDP|cbxs|f=third_tab|n=5
+SHOTSDP|trks|f=third_tab|n=0
+SHOTSDP|udns|n=0
+SHOTSDP|page|i=3|found=1|ans=1|r=1
+SHOTSDP|state|f=DP04|what=fourth_tab
+SHOTSDP|shot|f=DP04|file=1|crc=0x30261B34
+SHOTSDP|shotz|f=DP04|i=0|c=#32770|p=o|r=44,28,448,476|crc=0x837869C9
+SHOTSDP|shotzs|f=DP04|i=0|st=0x94C820C4|ex=0x00010501|own=other
+SHOTSDP|shotz|f=DP04|i=1|c=W95T_SHOTS|p=s|r=600,440,630,470|crc=0x47AC774F
+SHOTSDP|shotzs|f=DP04|i=1|st=0x94800000|ex=0x00000080|own=none
+SHOTSDP|shotz|f=DP04|i=2|c=tty|p=o|r=22,22,514,381|crc=0xCEF16909
+SHOTSDP|shotzs|f=DP04|i=2|st=0x16CF0000|ex=0x00000110|own=none
+SHOTSDP|shotz|f=DP04|i=3|c=Progman|p=o|r=0,456,160,480|crc=0x66F83F86
+SHOTSDP|shotzs|f=DP04|i=3|st=0x36CF0000|ex=0x00000100|own=none
+SHOTSDP|shotc|f=DP04|t=0|i=0|c=#32770|id=0|r=57,79,435,433|v=1
+SHOTSDP|shotcs|f=DP04|i=0|st=0x50010444|ex=0x00010000|tx=Settings
+SHOTSDP|shotc|f=DP04|t=0|i=1|c=Static|id=1203|r=152,86,340,260|v=1
+SHOTSDP|shotcs|f=DP04|i=1|st=0x5000020E|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP04|t=0|i=2|c=Button|id=1212|r=68,263,241,328|v=1
+SHOTSDP|shotcs|f=DP04|i=2|st=0x50000007|ex=0x00000004|tx=&Color palette
+SHOTSDP|shotc|f=DP04|t=0|i=3|c=ComboBox|id=1200|r=77,279,232,300|v=1
+SHOTSDP|shotcs|f=DP04|i=3|st=0x50010203|ex=0x00000004|tx=True Color (24 bit)
+SHOTSDP|shotc|f=DP04|t=0|i=4|c=Static|id=1204|r=77,305,232,320|v=1
+SHOTSDP|shotcs|f=DP04|i=4|st=0x5000120E|ex=0x00020004|tx=
+SHOTSDP|shotc|f=DP04|t=0|i=5|c=Button|id=1205|r=251,263,424,328|v=1
+SHOTSDP|shotcs|f=DP04|i=5|st=0x50000007|ex=0x00000004|tx=&Desktop area
+SHOTSDP|shotc|f=DP04|t=0|i=6|c=msctls_trackbar32|id=1202|r=291,279,378,303|v=1
+SHOTSDP|shotcs|f=DP04|i=6|st=0x50010001|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP04|t=0|i=7|c=Static|id=1207|r=260,279,283,292|v=1
+SHOTSDP|shotcs|f=DP04|i=7|st=0x50020000|ex=0x00000004|tx=Less
+SHOTSDP|shotc|f=DP04|t=0|i=8|c=Static|id=1208|r=386,279,418,292|v=1
+SHOTSDP|shotcs|f=DP04|i=8|st=0x50020000|ex=0x00000004|tx=More
+SHOTSDP|shotc|f=DP04|t=0|i=9|c=Static|id=1206|r=261,308,411,324|v=1
+SHOTSDP|shotcs|f=DP04|i=9|st=0x50020001|ex=0x00000004|tx=640 by 480 pixels
+SHOTSDP|shotc|f=DP04|t=0|i=10|c=Button|id=1211|r=68,331,241,396|v=1
+SHOTSDP|shotcs|f=DP04|i=10|st=0x58000007|ex=0x00000004|tx=&Font size
+SHOTSDP|shotc|f=DP04|t=0|i=11|c=ComboBox|id=1209|r=77,347,232,368|v=1
+SHOTSDP|shotcs|f=DP04|i=11|st=0x58010203|ex=0x00000004|tx=Small Fonts
+SHOTSDP|shotc|f=DP04|t=0|i=12|c=Static|id=1219|r=77,376,227,389|v=1
+SHOTSDP|shotcs|f=DP04|i=12|st=0x58020000|ex=0x00000004|tx=Normal size (96 dpi)
+SHOTSDP|shotc|f=DP04|t=0|i=13|c=Button|id=1213|r=251,331,424,396|v=1
+SHOTSDP|shotcs|f=DP04|i=13|st=0x50000007|ex=0x00000004|tx=Scree&n area
+SHOTSDP|shotc|f=DP04|t=0|i=14|c=msctls_trackbar32|id=1214|r=291,347,378,371|v=1
+SHOTSDP|shotcs|f=DP04|i=14|st=0x50010001|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP04|t=0|i=15|c=Static|id=1216|r=260,347,283,360|v=1
+SHOTSDP|shotcs|f=DP04|i=15|st=0x50020000|ex=0x00000004|tx=Less
+SHOTSDP|shotc|f=DP04|t=0|i=16|c=Static|id=1217|r=386,347,418,360|v=1
+SHOTSDP|shotcs|f=DP04|i=16|st=0x50020000|ex=0x00000004|tx=More
+SHOTSDP|shotc|f=DP04|t=0|i=17|c=Static|id=1215|r=261,376,411,392|v=1
+SHOTSDP|shotcs|f=DP04|i=17|st=0x50020001|ex=0x00000004|tx=640 by 480 pixels
+SHOTSDP|shotc|f=DP04|t=0|i=18|c=Button|id=1218|r=68,406,272,424|v=1
+SHOTSDP|shotcs|f=DP04|i=18|st=0x50010003|ex=0x00000004|tx=Show &settings icon on t
+SHOTSDP|shotc|f=DP04|t=0|i=19|c=Button|id=1210|r=282,404,423,427|v=1
+SHOTSDP|shotcs|f=DP04|i=19|st=0x50010000|ex=0x00000004|tx=&Advanced Properties
+SHOTSDP|shotc|f=DP04|t=0|i=20|c=#32770|id=0|r=57,79,435,433|v=0
+SHOTSDP|shotcs|f=DP04|i=20|st=0x40010444|ex=0x00010000|tx=Appearance
+SHOTSDP|shotc|f=DP04|t=0|i=21|c=LookPreview|id=1470|r=68,87,425,282|v=0
+SHOTSDP|shotcs|f=DP04|i=21|st=0x50800000|ex=0x00000204|tx=
+SHOTSDP|shotc|f=DP04|t=0|i=22|c=Static|id=65535|r=68,290,113,305|v=0
+SHOTSDP|shotcs|f=DP04|i=22|st=0x50020000|ex=0x00000004|tx=&Scheme:
+SHOTSDP|shotc|f=DP04|t=0|i=23|c=ComboBox|id=1400|r=68,307,265,328|v=0
+SHOTSDP|shotcs|f=DP04|i=23|st=0x50010303|ex=0x00000004|tx=Windows Standard
+SHOTSDP|shotc|f=DP04|t=0|i=24|c=Button|id=1401|r=270,307,345,330|v=0
+SHOTSDP|shotcs|f=DP04|i=24|st=0x50010000|ex=0x00000004|tx=Sa&ve As...
+SHOTSDP|shotc|f=DP04|t=0|i=25|c=Button|id=1402|r=350,307,425,330|v=0
+SHOTSDP|shotcs|f=DP04|i=25|st=0x50010000|ex=0x00000004|tx=&Delete
+SHOTSDP|shotc|f=DP04|t=0|i=26|c=Static|id=65535|r=68,337,107,352|v=0
+SHOTSDP|shotcs|f=DP04|i=26|st=0x50020000|ex=0x00000004|tx=&Item:
+SHOTSDP|shotc|f=DP04|t=0|i=27|c=ComboBox|id=1403|r=68,354,265,375|v=0
+SHOTSDP|shotcs|f=DP04|i=27|st=0x50010303|ex=0x00000004|tx=Desktop
+SHOTSDP|shotc|f=DP04|t=0|i=28|c=Static|id=1450|r=270,337,294,352|v=0
+SHOTSDP|shotcs|f=DP04|i=28|st=0x58020000|ex=0x00000004|tx=Si&ze:
+SHOTSDP|shotc|f=DP04|t=0|i=29|c=Edit|id=1404|r=270,354,312,375|v=0
+SHOTSDP|shotcs|f=DP04|i=29|st=0x58030002|ex=0x00000204|tx=
+SHOTSDP|shotc|f=DP04|t=0|i=30|c=msctls_updown|id=1411|r=310,354,327,375|v=0
+SHOTSDP|shotcs|f=DP04|i=30|st=0x58020036|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP04|t=0|i=31|c=Static|id=1451|r=333,337,363,352|v=0
+SHOTSDP|shotcs|f=DP04|i=31|st=0x50020000|ex=0x00000004|tx=Co&lor:
+SHOTSDP|shotc|f=DP04|t=0|i=32|c=Button|id=1412|r=333,354,375,375|v=0
+SHOTSDP|shotcs|f=DP04|i=32|st=0x5001000B|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP04|t=0|i=33|c=Static|id=1452|r=68,385,98,400|v=0
+SHOTSDP|shotcs|f=DP04|i=33|st=0x50020000|ex=0x00000004|tx=&Font:
+SHOTSDP|shotc|f=DP04|t=0|i=34|c=ComboBox|id=1407|r=68,401,265,422|v=0
+SHOTSDP|shotcs|f=DP04|i=34|st=0x58010302|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP04|t=0|i=35|c=Edit|id=1001|r=71,404,246,419|v=0
+SHOTSDP|shotcs|f=DP04|i=35|st=0x58000300|ex=0x00000000|tx=
+SHOTSDP|shotc|f=DP04|t=0|i=36|c=Static|id=1454|r=270,385,296,398|v=0
+SHOTSDP|shotcs|f=DP04|i=36|st=0x58020000|ex=0x00000004|tx=Siz&e:
+SHOTSDP|shotc|f=DP04|t=0|i=37|c=ComboBox|id=1408|r=270,401,327,422|v=0
+SHOTSDP|shotcs|f=DP04|i=37|st=0x58010302|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP04|t=0|i=38|c=Edit|id=1001|r=273,404,308,419|v=0
+SHOTSDP|shotcs|f=DP04|i=38|st=0x58000300|ex=0x00000000|tx=
+SHOTSDP|shotc|f=DP04|t=0|i=39|c=Static|id=1453|r=333,385,363,400|v=0
+SHOTSDP|shotcs|f=DP04|i=39|st=0x58020000|ex=0x00000004|tx=Colo&r:
+SHOTSDP|shotc|f=DP04|t=0|i=40|c=Button|id=1413|r=333,401,375,422|v=0
+SHOTSDP|shotcs|f=DP04|i=40|st=0x5801000B|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP04|t=0|i=41|c=Button|id=1409|r=381,401,402,422|v=0
+SHOTSDP|shotcs|f=DP04|i=41|st=0x58011002|ex=0x00000004|tx=B
+SHOTSDP|shotc|f=DP04|t=0|i=42|c=Button|id=1410|r=402,401,423,422|v=0
+SHOTSDP|shotcs|f=DP04|i=42|st=0x58011002|ex=0x00000004|tx=I
+SHOTSDP|shotc|f=DP04|t=0|i=43|c=#32770|id=0|r=57,79,435,433|v=0
+SHOTSDP|shotcs|f=DP04|i=43|st=0x40010444|ex=0x00010000|tx=Screen Saver
+SHOTSDP|shotc|f=DP04|t=0|i=44|c=Static|id=1002|r=152,86,340,260|v=0
+SHOTSDP|shotcs|f=DP04|i=44|st=0x5000020E|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP04|t=0|i=45|c=SSDemoParent|id=0|r=152,86,152,86|v=0
+SHOTSDP|shotcs|f=DP04|i=45|st=0x42000000|ex=0x00000000|tx=
+SHOTSDP|shotc|f=DP04|t=0|i=46|c=Button|id=200|r=68,271,425,349|v=0
+SHOTSDP|shotcs|f=DP04|i=46|st=0x50000007|ex=0x00000004|tx=&Screen Saver
+SHOTSDP|shotc|f=DP04|t=0|i=47|c=ComboBox|id=1000|r=77,289,250,310|v=0
+SHOTSDP|shotcs|f=DP04|i=47|st=0x50030303|ex=0x00000004|tx=(None)
+SHOTSDP|shotc|f=DP04|t=0|i=48|c=Button|id=1003|r=255,287,330,310|v=0
+SHOTSDP|shotcs|f=DP04|i=48|st=0x58030000|ex=0x00000004|tx=Se&ttings...
+SHOTSDP|shotc|f=DP04|t=0|i=49|c=Button|id=1004|r=336,287,411,310|v=0
+SHOTSDP|shotcs|f=DP04|i=49|st=0x58010000|ex=0x00000004|tx=Pre&view
+SHOTSDP|shotc|f=DP04|t=0|i=50|c=Button|id=1020|r=77,321,197,336|v=0
+SHOTSDP|shotcs|f=DP04|i=50|st=0x58010003|ex=0x00000004|tx=&Password protected
+SHOTSDP|shotc|f=DP04|t=0|i=51|c=Button|id=1021|r=201,316,276,339|v=0
+SHOTSDP|shotcs|f=DP04|i=51|st=0x58010000|ex=0x00000004|tx=&Change...
+SHOTSDP|shotc|f=DP04|t=0|i=52|c=Static|id=1016|r=288,321,314,336|v=0
+SHOTSDP|shotcs|f=DP04|i=52|st=0x58020000|ex=0x00000004|tx=&Wait:
+SHOTSDP|shotc|f=DP04|t=0|i=53|c=Edit|id=1006|r=317,318,347,338|v=0
+SHOTSDP|shotcs|f=DP04|i=53|st=0x58030002|ex=0x00000204|tx=1
+SHOTSDP|shotc|f=DP04|t=0|i=54|c=msctls_updown|id=1007|r=345,318,362,338|v=0
+SHOTSDP|shotcs|f=DP04|i=54|st=0x58020036|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP04|t=0|i=55|c=Static|id=1022|r=368,321,410,336|v=0
+SHOTSDP|shotcs|f=DP04|i=55|st=0x58020000|ex=0x00000004|tx=minutes
+SHOTSDP|shotc|f=DP04|t=0|i=56|c=Button|id=1017|r=68,352,425,422|v=0
+SHOTSDP|shotcs|f=DP04|i=56|st=0x58000007|ex=0x00000004|tx=&Energy saving features 
+SHOTSDP|shotc|f=DP04|t=0|i=57|c=Static|id=1005|r=77,370,188,414|v=0
+SHOTSDP|shotcs|f=DP04|i=57|st=0x5000020E|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP04|t=0|i=58|c=Button|id=1010|r=197,370,314,386|v=0
+SHOTSDP|shotcs|f=DP04|i=58|st=0x58030003|ex=0x00000004|tx=&Low-power standby
+SHOTSDP|shotc|f=DP04|t=0|i=59|c=Static|id=1018|r=369,370,411,385|v=0
+SHOTSDP|shotcs|f=DP04|i=59|st=0x50020000|ex=0x00000004|tx=minutes
+SHOTSDP|shotc|f=DP04|t=0|i=60|c=Edit|id=1008|r=318,367,348,387|v=0
+SHOTSDP|shotcs|f=DP04|i=60|st=0x58030002|ex=0x00000204|tx=1
+SHOTSDP|shotc|f=DP04|t=0|i=61|c=msctls_updown|id=1009|r=346,367,363,387|v=0
+SHOTSDP|shotcs|f=DP04|i=61|st=0x58020036|ex=0x00000004|tx=
+SHOTSDP|shotc|f=DP04|t=0|i=62|c=Button|id=1013|r=197,396,302,412|v=0
+SHOTSDP|shotcs|f=DP04|i=62|st=0x58030003|ex=0x00000004|tx=Sh&ut off monitor
+SHOTSDP|shotc|f=DP04|t=0|i=63|c=Static|id=1019|r=369,396,411,411|v=0
+SHOTSDP|shotcs|f=DP04|i=63|st=0x50020000|ex=0x00000004|tx=minutes
+SHOTSDP|shott|f=DP04|n=none
+SHOTSDP|lbx|f=fourth_tab|k=0|id=1100|vis=0|en=1|r=77,290,232,358
+SHOTSDP|lbxn|k=0|n=20|cur=0|top=0|st=0x50210103
+SHOTSDP|lbxi|k=0|i=0|len=6|tx=(None)|tx2=
+SHOTSDP|lbxi|k=0|i=1|len=6|tx=Bricks|tx2=
+SHOTSDP|lbxi|k=0|i=2|len=7|tx=Buttons|tx2=
+SHOTSDP|lbxi|k=0|i=3|len=9|tx=Cargo Net|tx2=
+SHOTSDP|lbxi|k=0|i=4|len=8|tx=Circuits|tx2=
+SHOTSDP|lbxi|k=0|i=5|len=12|tx=Cobblestones|tx2=
+SHOTSDP|lbxi|k=0|i=6|len=9|tx=Colosseum|tx2=
+SHOTSDP|lbxi|k=0|i=7|len=7|tx=Daisies|tx2=
+SHOTSDP|lbxi|k=0|i=8|len=5|tx=Dizzy|tx2=
+SHOTSDP|lbxi|k=0|i=9|len=12|tx=Field Effect|tx2=
+SHOTSDP|lbxi|k=0|i=10|len=3|tx=Key|tx2=
+SHOTSDP|lbxi|k=0|i=11|len=9|tx=Live Wire|tx2=
+SHOTSDP|lbxi|k=0|i=12|len=5|tx=Plaid|tx2=
+SHOTSDP|lbxi|k=0|i=13|len=7|tx=Rounder|tx2=
+SHOTSDP|lbxi|k=0|i=14|len=6|tx=Scales|tx2=
+SHOTSDP|lbxi|k=0|i=15|len=5|tx=Stone|tx2=
+SHOTSDP|lbxi|k=0|i=16|len=8|tx=Thatches|tx2=
+SHOTSDP|lbxi|k=0|i=17|len=4|tx=Tile|tx2=
+SHOTSDP|lbxi|k=0|i=18|len=9|tx=Triangles|tx2=
+SHOTSDP|lbxi|k=0|i=19|len=16|tx=Waffle's Revenge|tx2=
+SHOTSDP|lbx|f=fourth_tab|k=1|id=1101|vis=0|en=1|r=260,290,415,358
+SHOTSDP|lbxn|k=1|n=20|cur=0|top=0|st=0x50210103
+SHOTSDP|lbxi|k=1|i=0|len=6|tx=(None)|tx2=
+SHOTSDP|lbxi|k=1|i=1|len=12|tx=Black Thatch|tx2=
+SHOTSDP|lbxi|k=1|i=2|len=11|tx=Blue Rivets|tx2=
+SHOTSDP|lbxi|k=1|i=3|len=7|tx=Bubbles|tx2=
+SHOTSDP|lbxi|k=1|i=4|len=12|tx=Carved Stone|tx2=
+SHOTSDP|lbxi|k=1|i=5|len=7|tx=Circles|tx2=
+SHOTSDP|lbxi|k=1|i=6|len=6|tx=Clouds|tx2=
+SHOTSDP|lbxi|k=1|i=7|len=6|tx=Forest|tx2=
+SHOTSDP|lbxi|k=1|i=8|len=10|tx=Gold Weave|tx2=
+SHOTSDP|lbxi|k=1|i=9|len=11|tx=Houndstooth|tx2=
+SHOTSDP|lbxi|k=1|i=10|len=11|tx=Metal Links|tx2=
+SHOTSDP|lbxi|k=1|i=11|len=9|tx=Pinstripe|tx2=
+SHOTSDP|lbxi|k=1|i=12|len=10|tx=Red Blocks|tx2=
+SHOTSDP|lbxi|k=1|i=13|len=9|tx=Sandstone|tx2=
+SHOTSDP|lbxi|k=1|i=14|len=5|tx=Setup|tx2=
+SHOTSDP|lbxi|k=1|i=15|len=8|tx=Stitches|tx2=
+SHOTSDP|lbxi|k=1|i=16|len=9|tx=Straw Mat|tx2=
+SHOTSDP|lbxi|k=1|i=17|len=5|tx=Tiles|tx2=
+SHOTSDP|lbxi|k=1|i=18|len=9|tx=Triangles|tx2=
+SHOTSDP|lbxi|k=1|i=19|len=5|tx=Waves|tx2=
+SHOTSDP|lbxs|f=fourth_tab|n=2
+SHOTSDP|cbx|f=fourth_tab|k=0|id=1200|vis=1|en=1|r=77,279,232,300
+SHOTSDP|cbxn|k=0|n=4|cur=3|drop=0|st=0x50010203
+SHOTSDP|cbxi|k=0|i=0|len=8|tx=16 Color|tx2=
+SHOTSDP|cbxi|k=0|i=1|len=9|tx=256 Color|tx2=
+SHOTSDP|cbxi|k=0|i=2|len=19|tx=High Color (16 bit)|tx2=
+SHOTSDP|cbxi|k=0|i=3|len=19|tx=True Color (24 bit)|tx2=
+SHOTSDP|cbx|f=fourth_tab|k=1|id=1209|vis=1|en=0|r=77,347,232,368
+SHOTSDP|cbxn|k=1|n=3|cur=0|drop=0|st=0x58010203
+SHOTSDP|cbxi|k=1|i=0|len=11|tx=Small Fonts|tx2=
+SHOTSDP|cbxi|k=1|i=1|len=11|tx=Large Fonts|tx2=
+SHOTSDP|cbxi|k=1|i=2|len=8|tx=Other...|tx2=
+SHOTSDP|cbx|f=fourth_tab|k=2|id=1400|vis=0|en=1|r=68,307,265,328
+SHOTSDP|cbxn|k=2|n=27|cur=24|drop=0|st=0x50010303
+SHOTSDP|cbxi|k=2|i=0|len=5|tx=Brick|tx2=
+SHOTSDP|cbxi|k=2|i=1|len=6|tx=Desert|tx2=
+SHOTSDP|cbxi|k=2|i=2|len=8|tx=Eggplant|tx2=
+SHOTSDP|cbxi|k=2|i=3|len=19|tx=High Contrast Black|tx2=
+SHOTSDP|cbxi|k=2|i=4|len=33|tx=High Contrast Black (ext|tx2=ra large)
+SHOTSDP|cbxi|k=2|i=5|len=27|tx=High Contrast Black (lar|tx2=ge)
+SHOTSDP|cbxi|k=2|i=6|len=19|tx=High Contrast White|tx2=
+SHOTSDP|cbxi|k=2|i=7|len=33|tx=High Contrast White (ext|tx2=ra large)
+SHOTSDP|cbxi|k=2|i=8|len=27|tx=High Contrast White (lar|tx2=ge)
+SHOTSDP|cbxi|k=2|i=9|len=5|tx=Lilac|tx2=
+SHOTSDP|cbxi|k=2|i=10|len=13|tx=Lilac (large)|tx2=
+SHOTSDP|cbxi|k=2|i=11|len=5|tx=Maple|tx2=
+SHOTSDP|cbxi|k=2|i=12|len=19|tx=Marine (high color)|tx2=
+SHOTSDP|cbxi|k=2|i=13|len=17|tx=Plum (high color)|tx2=
+SHOTSDP|cbxi|k=2|i=14|len=15|tx=Pumpkin (large)|tx2=
+SHOTSDP|cbxi|k=2|i=15|len=9|tx=Rainy Day|tx2=
+SHOTSDP|cbxi|k=2|i=16|len=26|tx=Red, White, and Blue (VG|tx2=A)
+SHOTSDP|cbxi|k=2|i=17|len=4|tx=Rose|tx2=
+SHOTSDP|cbxi|k=2|i=18|len=12|tx=Rose (large)|tx2=
+SHOTSDP|cbxi|k=2|i=19|len=5|tx=Slate|tx2=
+SHOTSDP|cbxi|k=2|i=20|len=6|tx=Spruce|tx2=
+SHOTSDP|cbxi|k=2|i=21|len=11|tx=Storm (VGA)|tx2=
+SHOTSDP|cbxi|k=2|i=22|len=10|tx=Teal (VGA)|tx2=
+SHOTSDP|cbxi|k=2|i=23|len=5|tx=Wheat|tx2=
+SHOTSDP|cbxi|k=2|i=24|len=16|tx=Windows Standard|tx2=
+SHOTSDP|cbxi|k=2|i=25|len=30|tx=Windows Standard (extra |tx2=large)
+SHOTSDP|cbxi|k=2|i=26|len=24|tx=Windows Standard (large)|tx2=
+SHOTSDP|cbx|f=fourth_tab|k=3|id=1403|vis=0|en=1|r=68,354,265,375
+SHOTSDP|cbxn|k=3|n=18|cur=5|drop=0|st=0x50010303
+SHOTSDP|cbxi|k=3|i=0|len=10|tx=3D Objects|tx2=
+SHOTSDP|cbxi|k=3|i=1|len=16|tx=Active Title Bar|tx2=
+SHOTSDP|cbxi|k=3|i=2|len=20|tx=Active Window Border|tx2=
+SHOTSDP|cbxi|k=3|i=3|len=22|tx=Application Background|tx2=
+SHOTSDP|cbxi|k=3|i=4|len=15|tx=Caption Buttons|tx2=
+SHOTSDP|cbxi|k=3|i=5|len=7|tx=Desktop|tx2=
+SHOTSDP|cbxi|k=3|i=6|len=4|tx=Icon|tx2=
+SHOTSDP|cbxi|k=3|i=7|len=25|tx=Icon Spacing (Horizontal|tx2=)
+SHOTSDP|cbxi|k=3|i=8|len=23|tx=Icon Spacing (Vertical)|tx2=
+SHOTSDP|cbxi|k=3|i=9|len=18|tx=Inactive Title Bar|tx2=
+SHOTSDP|cbxi|k=3|i=10|len=22|tx=Inactive Window Border|tx2=
+SHOTSDP|cbxi|k=3|i=11|len=4|tx=Menu|tx2=
+SHOTSDP|cbxi|k=3|i=12|len=11|tx=Message Box|tx2=
+SHOTSDP|cbxi|k=3|i=13|len=13|tx=Palette Title|tx2=
+SHOTSDP|cbxi|k=3|i=14|len=9|tx=Scrollbar|tx2=
+SHOTSDP|cbxi|k=3|i=15|len=14|tx=Selected Items|tx2=
+SHOTSDP|cbxi|k=3|i=16|len=7|tx=ToolTip|tx2=
+SHOTSDP|cbxi|k=3|i=17|len=6|tx=Window|tx2=
+SHOTSDP|cbx|f=fourth_tab|k=4|id=1407|vis=0|en=0|r=68,401,265,422
+SHOTSDP|cbxn|k=4|n=9|cur=-1|drop=0|st=0x58010302
+SHOTSDP|cbxi|k=4|i=0|len=5|tx=Arial|tx2=
+SHOTSDP|cbxi|k=4|i=1|len=7|tx=Courier|tx2=
+SHOTSDP|cbxi|k=4|i=2|len=11|tx=Courier New|tx2=
+SHOTSDP|cbxi|k=4|i=3|len=8|tx=Fixedsys|tx2=
+SHOTSDP|cbxi|k=4|i=4|len=13|tx=MS Sans Serif|tx2=
+SHOTSDP|cbxi|k=4|i=5|len=8|tx=MS Serif|tx2=
+SHOTSDP|cbxi|k=4|i=6|len=11|tx=Small Fonts|tx2=
+SHOTSDP|cbxi|k=4|i=7|len=6|tx=System|tx2=
+SHOTSDP|cbxi|k=4|i=8|len=15|tx=Times New Roman|tx2=
+SHOTSDP|cbx|f=fourth_tab|k=5|id=1408|vis=0|en=0|r=270,401,327,422
+SHOTSDP|cbxn|k=5|n=0|cur=-1|drop=0|st=0x58010302
+SHOTSDP|cbx|f=fourth_tab|k=6|id=1000|vis=0|en=1|r=77,289,250,310
+SHOTSDP|cbxn|k=6|n=12|cur=0|drop=0|st=0x50030303
+SHOTSDP|cbxi|k=6|i=0|len=6|tx=(None)|tx2=
+SHOTSDP|cbxi|k=6|i=1|len=13|tx=3D Flower Box|tx2=
+SHOTSDP|cbxi|k=6|i=2|len=17|tx=3D Flying Objects|tx2=
+SHOTSDP|cbxi|k=6|i=3|len=7|tx=3D Maze|tx2=
+SHOTSDP|cbxi|k=6|i=4|len=8|tx=3D Pipes|tx2=
+SHOTSDP|cbxi|k=6|i=5|len=7|tx=3D Text|tx2=
+SHOTSDP|cbxi|k=6|i=6|len=12|tx=Blank Screen|tx2=
+SHOTSDP|cbxi|k=6|i=7|len=17|tx=Curves and Colors|tx2=
+SHOTSDP|cbxi|k=6|i=8|len=20|tx=Flying Through Space|tx2=
+SHOTSDP|cbxi|k=6|i=9|len=14|tx=Flying Windows|tx2=
+SHOTSDP|cbxi|k=6|i=10|len=17|tx=Mystify Your Mind|tx2=
+SHOTSDP|cbxi|k=6|i=11|len=17|tx=Scrolling Marquee|tx2=
+SHOTSDP|cbxs|f=fourth_tab|n=7
+SHOTSDP|trk|f=fourth_tab|k=0|id=1202|vis=1|en=1|r=291,279,378,303
+SHOTSDP|trkn|k=0|min=0|max=3|pos=0|tics=4|pg=0|ln=1|st=0x50010001
+SHOTSDP|trkr|k=0|th=8,2,19,23|ch=8,9,79,13
+SHOTSDP|trk|f=fourth_tab|k=1|id=1214|vis=1|en=1|r=291,347,378,371
+SHOTSDP|trkn|k=1|min=0|max=3|pos=0|tics=4|pg=0|ln=1|st=0x50010001
+SHOTSDP|trkr|k=1|th=8,2,19,23|ch=8,9,79,13
+SHOTSDP|trks|f=fourth_tab|n=2
+SHOTSDP|udns|n=0
+SHOTSDP|command|id=2|found=1
+SHOTSDP|state|f=DP05|what=cancelled
+SHOTSDP|shot|f=DP05|file=1|crc=0x814B66AC
+SHOTSDP|shotz|f=DP05|i=0|c=tty|p=o|r=22,22,514,381|crc=0x24176EDC
+SHOTSDP|shotzs|f=DP05|i=0|st=0x16CF0000|ex=0x00000110|own=none
+SHOTSDP|shotz|f=DP05|i=1|c=W95T_SHOTS|p=s|r=600,440,630,470|crc=0x47AC774F
+SHOTSDP|shotzs|f=DP05|i=1|st=0x94800000|ex=0x00000080|own=none
+SHOTSDP|shotz|f=DP05|i=2|c=Progman|p=o|r=0,456,160,480|crc=0xF854DB06
+SHOTSDP|shotzs|f=DP05|i=2|st=0x36CF0000|ex=0x00000100|own=none
+SHOTSDP|exit|code=0x00000001
+SHOTSDP|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+SHOTSDP|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+SHOTSDP|mouse|n=0
+W95T|SHOTSDP|PASS
