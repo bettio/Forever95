@@ -358,6 +358,20 @@ def main():
     output, timed_out, found = boot(3, [], done={3: "booted 3 times"}, timeout=10)
     expect("a boot ends at its done text, its line for having finished well",
            not timed_out and found == [] and output.endswith("booted 3 times\n"))
+    # A single boot that names its own end is held as a series of one: a guest
+    # such as Forever95's desktop never stops by itself.
+    guest = os.path.join(work, "guest.sh")
+    with open(guest, "w", encoding="utf-8") as script:
+        script.write("#!/bin/sh\necho 'the desktop is up'\nexec sleep 60\n")
+    os.chmod(guest, 0o755)
+    started = time.monotonic()
+    single = subprocess.run(
+        [sys.executable, os.path.join(tools, "run_qemu_test.py"), "--qemu", guest, "--disk-boot",
+         "--drive", reference, "--log", os.path.join(work, "single.log"), "--timeout", "30",
+         "--boot-done", "1", "the desktop is up"], capture_output=True, text=True)
+    expect("one boot ends at its done text, as each of several does",
+           single.returncode == 0 and time.monotonic() - started < 20 and
+           "the desktop is up" in Path(work, "single.log").read_text())
 
     # The IDE disks (ADR-194, ADR-195): each drive the copy made for the run, and an
     # ISO booted first whenever a disk is there.

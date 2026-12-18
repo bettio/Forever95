@@ -735,7 +735,9 @@ def main():
                              "recorded as <log>.wav and held to it")
     parser.add_argument("--boots", type=int, default=1,
                         help="boot the guest this many times on the same --drive, one after "
-                             "the other (ADR-194); each boot has to finish well")
+                             "the other (ADR-194); each boot has to finish well. A single boot "
+                             "given --expect-boot, --boot-input or --boot-done is held as such "
+                             "a series of one")
     parser.add_argument("--expect-boot", action="append", default=[], nargs=2,
                         metavar=("BOOT", "TEXT"),
                         help="substring that must appear in that boot's output, counted from 1 "
@@ -823,13 +825,16 @@ def main():
     if args.screendump and not args.golden:
         parser.error("--screendump needs --golden")
 
-    if args.boots < 1 or (args.boots > 1 and (not args.drive or args.screendump or
-                                              args.input_script or args.stdout_exact)):
-        parser.error("--boots past 1 needs --drive, and takes no screendump, input or stdout file")
+    # A boot that names its own end, as one whose guest never stops by itself, is a series too.
+    args.series = args.boots > 1 or bool(args.expect_boot or args.boot_input or args.boot_done)
+    if args.boots < 1 or (args.series and (not args.drive or args.screendump or
+                                           args.input_script or args.stdout_exact)):
+        parser.error("--boots past 1 and each boot's own options need --drive, and take no "
+                     "screendump, input or stdout file")
     explicit_dumps = args.shot_dumps is not None
     if not explicit_dumps and os.environ.get("FOREVER95_SHOT_DUMPS"):
         args.shot_dumps = str(Path(args.log).parent)
-    if args.shot_dumps and (args.screendump or args.input_script or args.boots > 1):
+    if args.shot_dumps and (args.screendump or args.input_script or args.series):
         if explicit_dumps:
             parser.error("--shot-dumps takes no --screendump, --input-script or --boots: "
                          "each needs QMP for itself")
@@ -838,8 +843,6 @@ def main():
         args.expect_boot = [(int(number), marker) for number, marker in args.expect_boot]
     except ValueError:
         parser.error("--expect-boot takes a boot's number, then its text")
-    if args.expect_boot and args.boots == 1:
-        parser.error("--expect-boot needs --boots")
     done_entries = args.boot_done
     args.boot_batches = {}
     args.boot_done = {}
@@ -852,8 +855,6 @@ def main():
         parser.error(f"--boot-input and --boot-done take a boot's number first: {error}")
     except OSError as error:
         parser.error(str(error))
-    if (args.boot_batches or args.boot_done) and args.boots == 1:
-        parser.error("--boot-input and --boot-done need --boots")
 
     args.drive_copy = None
     if args.drive:
@@ -879,7 +880,7 @@ def main():
 
     args.sound_wav = None
     if args.sound_expect:
-        if not args.sound or args.boots != 1:
+        if not args.sound or args.series:
             parser.error("--sound-expect needs --sound, and one boot")
         try:
             args.sound_tune = sound_check.read_tune(args.sound_expect)
@@ -918,7 +919,7 @@ def main():
     command = build_command(args)
     save_command(args.log, command)
     try:
-        if args.boots == 1:
+        if not args.series:
             output, timed_out, failures = run_guest(command, args.timeout, args.screendump,
                                                     args.qmp_socket, input_batches,
                                                     args.input_ready, args.stdout_until,
@@ -958,7 +959,7 @@ def main():
     log_path.parent.mkdir(parents=True, exist_ok=True)
     log_path.write_text(output, encoding="utf-8")
 
-    if args.boots == 1:
+    if not args.series:
         failures += evaluate(output, timed_out, args.expect, args.reject, args.expect_failure,
                              None if args.stdout_until else args.done_marker, args.allow_fault)
     else:
