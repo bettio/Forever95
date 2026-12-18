@@ -100,6 +100,14 @@ forever95_build_component(
     DIRECTORY atapi
     SOURCES atapi.c
     OUT_VARIABLE atapi)
+# The CD server (ADR-466): a disc's ISO 9660 and Joliet, read only, over the ATAPI component.
+forever95_build_component(
+    NAME cdfs.elf
+    DIRECTORY cdfs
+    SOURCES cdfs.c iso9660.c "${CMAKE_SOURCE_DIR}/components/fat/match.c"
+            "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
+    INCLUDES "${CMAKE_SOURCE_DIR}/kernel/win32" "${CMAKE_SOURCE_DIR}/components/fat"
+    OUT_VARIABLE cdfs)
 # The Sound Blaster 16 (ADR-384): sDDF's sound class over its 16-bit DMA.
 forever95_build_component(
     NAME sb16.elf
@@ -525,6 +533,13 @@ forever95_build_system(
     NAME ata_two
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/ata_two.system"
     COMPONENTS "${ata}" "${ataclient}")
+# Drive C: from the boot's disk, and the CD-ROM drive on the secondary channel's master as D:
+# (ADR-466).
+forever95_build_system(
+    NAME c_drive_cd
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive.system"
+           "${CMAKE_CURRENT_SOURCE_DIR}/system/cd_d.system"
+    COMPONENTS "${ramdisk}" "${fat}" "${atapi}" "${cdfs}")
 # The ATAPI component asked by a client on each drive of the secondary channel (ADR-465).
 forever95_build_system(
     NAME atapi_blocks

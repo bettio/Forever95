@@ -387,6 +387,8 @@
 #define GUI_W16_ISDEL_SUITE "gui.w16_isdel"
 #define K32_DISK_PROGRAMS_SUITE "k32.disk_programs"
 #define FS_UNMOUNTED_SUITE "fs.unmounted"
+#define FS_CD_SUITE "fs.cd"
+#define FS_CD_EMPTY_SUITE "fs.cd_empty"
 #define FS_REMOUNT_SUITE "fs.remount"
 #define FS_PROFILE_SUITE "fs.profile"
 #define K32_PROFILE_BLANK_SUITE "k32.profile_blank"
@@ -5258,6 +5260,39 @@ static void run_fs_unmounted_suite(const SuiteContext *context)
     volume_set_automount(false);
     run_volume_checks(context, unmounted_checks,
                       sizeof(unmounted_checks) / sizeof(unmounted_checks[0]), 2, false);
+}
+
+/*
+ * D: the CD-ROM drive beside C: (ADR-466), over c_drive_cd: the RAM disk and
+ * the FAT server for C:, the ATAPI component and the CD server for D:, with
+ * a disc in the secondary channel's master, or none for fs.cd_empty.
+ */
+static void run_fs_cd_suite(const SuiteContext *context)
+{
+    static const AppCheck cd_checks[] = {
+        {"fs_cd_list", APP_FS_CD_LIST},
+        {"fs_cd_read", APP_FS_CD_READ},
+        {"fs_cd_big", APP_FS_CD_BIG},
+        {"fs_cd_names", APP_FS_CD_NAMES},
+        {"fs_cd_refused", APP_FS_CD_REFUSED},
+        {"fs_cd_volume", APP_FS_CD_VOLUME},
+        {"fs_cd_stack_balance", APP_FS_CD_STACK_BALANCE},
+    };
+
+    run_drive_checks(context, cd_checks, sizeof(cd_checks) / sizeof(cd_checks[0]), 4, 2, false,
+                     false);
+}
+
+static void run_fs_cd_empty_suite(const SuiteContext *context)
+{
+    static const AppCheck empty_checks[] = {
+        {"fs_cd_empty_names", APP_FS_CD_EMPTY_NAMES},
+        {"fs_cd_empty_volume", APP_FS_CD_EMPTY_VOLUME},
+        {"fs_cd_empty_stack_balance", APP_FS_CD_EMPTY_STACK_BALANCE},
+    };
+
+    run_drive_checks(context, empty_checks, sizeof(empty_checks) / sizeof(empty_checks[0]), 4, 2,
+                     false, false);
 }
 
 /*
@@ -13912,6 +13947,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_fs_mount_suite(context, 3);
     } else if (strcmp(name, FS_UNMOUNTED_SUITE) == 0) {
         run_fs_unmounted_suite(context);
+    } else if (strcmp(name, FS_CD_SUITE) == 0) {
+        run_fs_cd_suite(context);
+    } else if (strcmp(name, FS_CD_EMPTY_SUITE) == 0) {
+        run_fs_cd_empty_suite(context);
     } else if (strcmp(name, FS_REMOUNT_SUITE) == 0) {
         run_fs_remount_suite(context);
     } else if (strcmp(name, K32_PROFILE_BLANK_SUITE) == 0) {

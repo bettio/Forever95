@@ -27434,6 +27434,74 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             "USER_EXCEPTION:"
             "PANIC:")
 
+    # D: the CD-ROM drive beside the RAM disk's C: (ADR-466): the CD server over the ATAPI
+    # component, with tests/cds/files.txt's disc in the secondary channel's master, or none.
+    forever95_build_cd(NAME fs_cd MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/cds/files.txt"
+                       LABEL F95FILES JOLIET OUT_VARIABLE fs_cd_disc)
+    forever95_build_pe_fixture(
+        NAME app_fs_cd
+        SOURCE app_fs_cd.c
+        DEF kernel32_fs_cd.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_FS_CD_FIXTURE)
+    forever95_build_pe_fixture(
+        NAME app_fs_cd_empty
+        SOURCE app_fs_cd.c
+        DEF kernel32_fs_cd_empty.def
+        PROFILE minimal
+        DEFINES FS_CD_EMPTY
+        OUT_VARIABLE FOREVER95_APP_FS_CD_EMPTY_FIXTURE)
+    if(fs_cd_disc)
+        forever95_add_qemu_test(
+            NAME fs.cd
+            APP "${FOREVER95_APP_FS_CD_FIXTURE}"
+            SYSTEM c_drive_cd
+            LIBRARIES "${FOREVER95_DISK_MOUNT}"
+            CD "${fs_cd_disc}"
+            LABELS "component;win32"
+            EXPECT
+                "COMPONENT: cdfs ready"
+                "COMPONENT_OUT: atapi: the CD-ROM drive: QEMU DVD-ROM"
+                "COMPONENT_OUT: cdfs: D: holds F95FILES"
+                "CHECK: volume_offered PASS"
+                "CHECK: fs_cd_list PASS"
+                "CHECK: fs_cd_read PASS"
+                "CHECK: fs_cd_big PASS"
+                "CHECK: fs_cd_names PASS"
+                "CHECK: fs_cd_refused PASS"
+                "CHECK: fs_cd_volume PASS"
+                "CHECK: fs_cd_stack_balance PASS"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+    endif()
+    forever95_add_qemu_test(
+        NAME fs.cd_empty
+        APP "${FOREVER95_APP_FS_CD_EMPTY_FIXTURE}"
+        SYSTEM c_drive_cd
+        LIBRARIES "${FOREVER95_DISK_MOUNT}"
+        CD empty
+        LABELS "component;win32"
+        EXPECT
+            "COMPONENT: cdfs ready"
+            "CHECK: volume_offered PASS"
+            "CHECK: fs_cd_empty_names PASS"
+            "CHECK: fs_cd_empty_volume PASS"
+            "CHECK: fs_cd_empty_stack_balance PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "holds"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
     # C: unmounted and mounted again by init's calls (ADR-183), the program
     # named init by its suite: what it wrote before is on the disk after, and
     # the handle and search it kept across the unmount answer not ready

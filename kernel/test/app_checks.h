@@ -2796,6 +2796,20 @@
 #define APP_FS_UNMOUNTED_VOLUME 0x0004
 #define APP_FS_UNMOUNTED_STACK_BALANCE 0x0008
 
+/* fs.cd, one bit per check the CD program makes with a disc in (ADR-466). */
+#define APP_FS_CD_LIST 0x0001
+#define APP_FS_CD_READ 0x0002
+#define APP_FS_CD_BIG 0x0004
+#define APP_FS_CD_NAMES 0x0008
+#define APP_FS_CD_REFUSED 0x0010
+#define APP_FS_CD_VOLUME 0x0020
+#define APP_FS_CD_STACK_BALANCE 0x0040
+
+/* fs.cd_empty, the same program built for an empty drive (Q77DRV nomedia). */
+#define APP_FS_CD_EMPTY_NAMES 0x0001
+#define APP_FS_CD_EMPTY_VOLUME 0x0002
+#define APP_FS_CD_EMPTY_STACK_BALANCE 0x0004
+
 /* fs.remount, one bit per check the remount program makes (ADR-183). */
 #define APP_FS_REMOUNT_BEFORE 0x0001
 #define APP_FS_REMOUNT_UNMOUNTED 0x0002
