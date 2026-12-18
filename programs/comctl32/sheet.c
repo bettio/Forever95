@@ -527,8 +527,9 @@ static void place_controls(Sheet *sheet)
     sheet->page_rect.top = PAGE_TOP;
     sheet->page_rect.right = PAGE_LEFT + units.right;
     sheet->page_rect.bottom = PAGE_TOP + units.bottom;
+    /* Its size alone: it stays where its template put it. */
     SetWindowPos(sheet->window, 0, 0, 0, client_width + 2 * FRAME,
-                 client_height + 2 * FRAME + CAPTION, SWP_NOZORDER | SWP_NOACTIVATE);
+                 client_height + 2 * FRAME + CAPTION, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE);
     SetWindowPos(sheet->tabs, 0, TABS_LEFT, TABS_TOP, units.right + TABS_WIDER, tabs_height,
                  SWP_NOZORDER | SWP_NOACTIVATE);
 

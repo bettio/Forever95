@@ -71,6 +71,7 @@ __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, u
                                                  long lParam);
 __declspec(dllimport) void *__stdcall GetDlgItem(void *hDlg, int nIDDlgItem);
 __declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
+__declspec(dllimport) int __stdcall MapDialogRect(void *hDlg, RECT *lpRect);
 __declspec(dllimport) int __stdcall IsWindowEnabled(void *hWnd);
 __declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
 __declspec(dllimport) int __stdcall DestroyWindow(void *hWnd);
@@ -232,6 +233,18 @@ static int placed(void *sheet, void *child, long left, long top, long width, lon
            inner.right - inner.left == width && inner.bottom - inner.top == height;
 }
 
+/* The sheet at 20,20 dialog units, where Windows 95's comes up; here unowned. */
+static int at_template_place(void *sheet)
+{
+    RECT outer;
+    RECT place = {20, 20, 0, 0};
+
+    CALL(GetWindowRect(sheet, &outer));
+    CALL(MapDialogRect(sheet, &place));
+
+    return outer.left == place.left && outer.top == place.top;
+}
+
 static void pump(void)
 {
     unsigned char msg[28];
@@ -268,7 +281,8 @@ void mainCRTStartup(void)
     CALL(GetWindowTextA(sheet, title, sizeof(title)));
 
     /* Windows 95's Display Properties: 404 by 448, the tabs, the page and the buttons placed so. */
-    if (size_is(sheet, 404, 448) && app_text_equal(title, "Display Properties") &&
+    if (size_is(sheet, 404, 448) && at_template_place(sheet) &&
+        app_text_equal(title, "Display Properties") &&
         tabs == GetDlgItem(sheet, ID_TABS) && placed(sheet, tabs, 6, 7, 386, 380) &&
         placed(sheet, page_windows[0], 10, 29, 378, 354) &&
         placed(sheet, GetDlgItem(sheet, 1), 155, 393, 75, 23) &&

@@ -14,3 +14,4 @@ KillTimer@8
 GetParent@4
 PeekMessageA@20
 DispatchMessageA@4
+MapDialogRect@8
