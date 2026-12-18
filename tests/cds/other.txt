@@ -1,0 +1,3 @@
+# The disc fs.cd_change puts in place of tests/cds/files.txt's (ADR-466): one
+# file the first disc does not hold.
+fill OTHER.TXT 500 x64 time=1997-01-01T00:00

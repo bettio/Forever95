@@ -389,6 +389,7 @@
 #define FS_UNMOUNTED_SUITE "fs.unmounted"
 #define FS_CD_SUITE "fs.cd"
 #define FS_CD_EMPTY_SUITE "fs.cd_empty"
+#define FS_CD_CHANGE_SUITE "fs.cd_change"
 #define FS_REMOUNT_SUITE "fs.remount"
 #define FS_PROFILE_SUITE "fs.profile"
 #define K32_PROFILE_BLANK_SUITE "k32.profile_blank"
@@ -5294,6 +5295,20 @@ static void run_fs_cd_empty_suite(const SuiteContext *context)
     };
 
     run_drive_checks(context, empty_checks, sizeof(empty_checks) / sizeof(empty_checks[0]), 4, 2,
+                     false, false);
+}
+
+/* The same list with its disc changed under the program, as the test's script changes it. */
+static void run_fs_cd_change_suite(const SuiteContext *context)
+{
+    static const AppCheck change_checks[] = {
+        {"fs_cd_change_swapped", APP_FS_CD_CHANGE_SWAPPED},
+        {"fs_cd_change_new", APP_FS_CD_CHANGE_NEW},
+        {"fs_cd_change_back", APP_FS_CD_CHANGE_BACK},
+        {"fs_cd_change_stack_balance", APP_FS_CD_CHANGE_STACK_BALANCE},
+    };
+
+    run_drive_checks(context, change_checks, sizeof(change_checks) / sizeof(change_checks[0]), 4, 2,
                      false, false);
 }
 
@@ -13953,6 +13968,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_fs_cd_suite(context);
     } else if (strcmp(name, FS_CD_EMPTY_SUITE) == 0) {
         run_fs_cd_empty_suite(context);
+    } else if (strcmp(name, FS_CD_CHANGE_SUITE) == 0) {
+        run_fs_cd_change_suite(context);
     } else if (strcmp(name, FS_REMOUNT_SUITE) == 0) {
         run_fs_remount_suite(context);
     } else if (strcmp(name, K32_PROFILE_BLANK_SUITE) == 0) {

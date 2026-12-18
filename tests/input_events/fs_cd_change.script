@@ -1,0 +1,5 @@
+# fs.cd_change: D:'s disc changed as its program asks on its output (ADR-468):
+# the other disc in once it asks to swap, then the first one back.
+cd 0 fs_cd_other.ISO
+until put the first disc back
+cd 0 fs_cd.ISO

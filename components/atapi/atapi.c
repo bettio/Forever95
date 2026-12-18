@@ -21,7 +21,8 @@
  * whether it is the one asked about before, is what the drive says of its
  * medium at each request. A disc taken out or put in is told to the
  * client: every read answers BLOCK_ERROR_CHANGED until it asks BLOCK_INFO
- * again. The tray is never locked, as Windows 95 never locked it (Q77MED).
+ * again, whose answer says so too. The tray is never locked, as Windows 95
+ * never locked it (Q77MED).
  */
 
 #include <stddef.h>
@@ -422,21 +423,27 @@ static packet_result_t read_blocks(uint32_t drive, uint8_t *window, uint32_t fir
     return packet(drive, command, window, count * CD_BLOCK_SIZE);
 }
 
-/* BLOCK_INFO: the disc in the drive now, its size kept for the reads that follow. */
-static uint32_t disc_info(uint32_t drive)
+/*
+ * BLOCK_INFO: the disc in the drive now, its size kept for the reads that
+ * follow and asked again only when the disc changed; @p told whether it did
+ * since the last BLOCK_INFO.
+ */
+static uint32_t disc_info(uint32_t drive, bool *told)
 {
     Drive *served = &drives[drive];
     medium_t state = medium(drive);
 
-    served->blocks = 0;
+    *told = served->changed;
     if (state == MediumFailed) {
+        served->blocks = 0;
         return BLOCK_ERROR_IO;
     }
     if (state == MediumNone) {
+        served->blocks = 0;
         served->changed = false;
         return BLOCK_ERROR_NO_MEDIUM;
     }
-    if (!capacity(drive, &served->blocks)) {
+    if ((served->changed || served->blocks == 0) && !capacity(drive, &served->blocks)) {
         served->blocks = 0;
         return BLOCK_ERROR_IO;
     }
@@ -516,11 +523,13 @@ microkit_msginfo protected(microkit_channel ch, microkit_msginfo msginfo)
     const Drive *served = &drives[drive];
 
     if (label == BLOCK_INFO) {
-        uint32_t answer = served->present ? disc_info(drive) : BLOCK_ERROR_NO_DISK;
+        bool told = false;
+        uint32_t answer = served->present ? disc_info(drive, &told) : BLOCK_ERROR_NO_DISK;
 
         microkit_mr_set(0, served->blocks);
         microkit_mr_set(1, CD_BLOCK_SIZE);
-        return microkit_msginfo_new(answer, 2);
+        microkit_mr_set(2, told ? 1 : 0);
+        return microkit_msginfo_new(answer, 3);
     }
     if (label == BLOCK_WRITE || label == BLOCK_SYNC) {
         return microkit_msginfo_new(served->present ? BLOCK_ERROR_READ_ONLY : BLOCK_ERROR_NO_DISK,

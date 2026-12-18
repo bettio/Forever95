@@ -14,10 +14,12 @@
  * says what is asked; MR0 holds the first block and MR1 how many. The
  * answer's label is BLOCK_OK or why not; BLOCK_INFO's MR0 is the disk's
  * size in blocks and its MR1 a block's size in bytes: a disk's sector, or a
- * CD's 2048 bytes (ADR-465). BLOCK_SYNC asks that what was written be on the
- * disk itself before the answer, as an IDE drive's cache flush does
- * (ADR-194). A driver of sDDF's queues would serve the same requests through
- * a queue instead.
+ * CD's 2048 bytes (ADR-465), and a CD drive's MR2 is 1 when its disc was
+ * taken out or another put in since BLOCK_INFO was last asked, so that a
+ * client asking at each request knows when to read the disc again.
+ * BLOCK_SYNC asks that what was written be on the disk itself before the
+ * answer, as an IDE drive's cache flush does (ADR-194). A driver of sDDF's
+ * queues would serve the same requests through a queue instead.
  */
 
 #define BLOCK_READ 1U

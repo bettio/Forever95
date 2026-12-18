@@ -18,7 +18,10 @@
  * (fs_no_medium.h), and a mount always succeeds, so a boot with no disc in
  * asks nobody anything. A disc's volume and entries answer what Windows
  * 95's CDFS measured (Q77MED); whatever would change a disc answers
- * ERROR_ACCESS_DENIED (PROVISIONAL: measured only with no disc in).
+ * ERROR_ACCESS_DENIED (PROVISIONAL: measured only with no disc in). A file
+ * or a search opened on a disc taken out answers as Windows 95's did once
+ * its prompt for the old disc was cancelled, and works again if that disc
+ * comes back first.
  */
 
 #include <string.h>
@@ -57,6 +60,7 @@ char cdfs_config[1] __attribute__((section(".cdfs_config"))) = {'D'};
 #define ERROR_INVALID_HANDLE 6U
 #define ERROR_NO_MORE_FILES 18U
 #define ERROR_NOT_READY 21U
+#define ERROR_READ_FAULT 30U
 #define ERROR_GEN_FAILURE 31U
 #define ERROR_INVALID_PARAMETER 87U
 #define ERROR_INVALID_NAME 123U
@@ -81,8 +85,10 @@ typedef struct
 {
     bool in_use;
     uint32_t generation;
-    /* Which disc it was opened on. */
-    uint32_t disc;
+    /* The disc it was opened on, by its serial and its size, and whether it has failed since. */
+    uint32_t serial;
+    uint32_t blocks;
+    bool failed;
     uint32_t extent;
     uint32_t size;
     uint32_t attributes;
@@ -94,7 +100,9 @@ typedef struct
 {
     bool in_use;
     uint32_t generation;
-    uint32_t disc;
+    uint32_t serial;
+    uint32_t blocks;
+    bool failed;
     Iso9660Directory directory;
     uint32_t offset;
     /* The pattern, in ANSI as the program gave it. */
@@ -105,10 +113,9 @@ static CdfsOpen opens[OPENS_MAX];
 static CdfsSearch searches[SEARCHES_MAX];
 static uint32_t next_generation = 1;
 
-/* The disc's volume, while one is read, and how many discs have been read. */
+/* The disc's volume, while one is read. */
 static bool have_volume;
 static Iso9660Volume volume;
-static uint32_t disc;
 /* The drive told of another disc, or of none, since the volume was read. */
 static bool changed = true;
 
@@ -173,22 +180,28 @@ static bool read_block(void *context, uint32_t number, uint8_t *block)
     return true;
 }
 
-/* The disc in the drive now, its volume read anew when the drive told of a change; false for none.
+/*
+ * The disc in the drive now, asked at each request: its volume read anew
+ * when the drive tells of a change, at the request or since the last; false
+ * for none.
  */
 static bool disc_ready(void)
 {
-    if (have_volume && !changed) {
+    uint32_t answer = call(BLOCK_INFO, 0, 0);
+
+    if (answer == BLOCK_OK && microkit_mr_get(2) != 0) {
+        changed = true;
+    }
+    if (answer == BLOCK_OK && have_volume && !changed) {
         return true;
     }
     changed = false;
     kept = false;
     have_volume = false;
-    if (call(BLOCK_INFO, 0, 0) != BLOCK_OK ||
-        iso9660_mount(read_block, NULL, scratch, &volume) != Iso9660Found) {
+    if (answer != BLOCK_OK || iso9660_mount(read_block, NULL, scratch, &volume) != Iso9660Found) {
         return false;
     }
     have_volume = true;
-    disc++;
     say_drive(" holds ");
     microkit_dbg_puts(volume.label);
     microkit_dbg_puts("\n");
@@ -338,7 +351,9 @@ static void answer_open(FsSlot *slot)
     }
     open->in_use = true;
     open->generation = new_generation();
-    open->disc = disc;
+    open->serial = volume.serial;
+    open->blocks = volume.blocks;
+    open->failed = false;
     open->extent = entry.place.extent;
     open->size = entry.place.size;
     open->attributes = entry.attributes;
@@ -362,13 +377,33 @@ static CdfsOpen *open_of(FsSlot *slot)
     return &opens[index];
 }
 
-/* An open of a disc taken out answers as the drive with none would (PROVISIONAL). */
-static CdfsOpen *current_open_of(FsSlot *slot)
+/* Whether the disc in the drive is the one a file or a search was opened on, put back or not. */
+static bool on_this_disc(uint32_t serial, uint32_t blocks)
+{
+    return serial == volume.serial && blocks == volume.blocks;
+}
+
+/*
+ * An open for a call that reads its disc. One whose disc was taken out answers
+ * as Windows 95's did once its prompt for the old disc was cancelled (Q77MED
+ * kept): its first read fails with ERROR_READ_FAULT, and every call after it
+ * with ERROR_GEN_FAILURE. Windows 95's prompt itself, a blue screen asking for
+ * the old disc by its label and serial, is not built.
+ */
+static CdfsOpen *current_open_of(FsSlot *slot, bool reading)
 {
     CdfsOpen *open = open_of(slot);
 
-    if (open != NULL && open->disc != disc) {
-        slot->error = ERROR_NOT_READY;
+    if (open == NULL) {
+        return NULL;
+    }
+    if (open->failed) {
+        slot->error = ERROR_GEN_FAILURE;
+        return NULL;
+    }
+    if (!on_this_disc(open->serial, open->blocks)) {
+        open->failed = true;
+        slot->error = reading ? ERROR_READ_FAULT : ERROR_GEN_FAILURE;
         return NULL;
     }
 
@@ -378,7 +413,7 @@ static CdfsOpen *current_open_of(FsSlot *slot)
 /* ReadFile: the file's bytes from where it asks, up to its end, the blocks read as one. */
 static void answer_read(FsSlot *slot)
 {
-    CdfsOpen *open = current_open_of(slot);
+    CdfsOpen *open = current_open_of(slot, true);
     uint32_t where = slot->arguments[1];
     uint32_t count = slot->arguments[2] < FS_DATA_SIZE ? slot->arguments[2] : FS_DATA_SIZE;
     uint32_t done = 0;
@@ -418,18 +453,20 @@ static void answer_read(FsSlot *slot)
     slot->data_length = done;
 }
 
+/* A file's size, told from its open whatever disc is in now (Q77MED kept size). */
 static void answer_size(FsSlot *slot)
 {
-    CdfsOpen *open = current_open_of(slot);
+    CdfsOpen *open = open_of(slot);
 
     if (open != NULL) {
         slot->results[0] = open->size;
     }
 }
 
+/* An open's file as it was opened, whatever disc is in now (PROVISIONAL). */
 static void answer_information(FsSlot *slot)
 {
-    CdfsOpen *open = current_open_of(slot);
+    CdfsOpen *open = open_of(slot);
 
     if (open == NULL) {
         return;
@@ -439,7 +476,7 @@ static void answer_information(FsSlot *slot)
     slot->results[2] = ((uint32_t) open->dos_date << 16) | open->dos_time;
     slot->results[3] = (uint32_t) open->dos_date << 16;
     slot->results[4] = ((uint32_t) open->dos_date << 16) | open->dos_time;
-    slot->results[5] = volume.serial;
+    slot->results[5] = open->serial;
     slot->results[6] = open->extent;
     slot->results[7] = 0;
 }
@@ -521,7 +558,9 @@ static void answer_find_first(FsSlot *slot)
         return;
     }
     search->generation = new_generation();
-    search->disc = disc;
+    search->serial = volume.serial;
+    search->blocks = volume.blocks;
+    search->failed = false;
     search->directory = entry.place;
     search->offset = 0;
     memcpy(search->pattern, &slot->name[part], strlen(&slot->name[part]) + 1);
@@ -543,8 +582,10 @@ static void answer_find_next(FsSlot *slot)
     if (search == NULL) {
         return;
     }
-    if (search->disc != disc) {
-        slot->error = ERROR_NOT_READY;
+    /* Q77MED knext: a search on a disc taken out goes on with 31. */
+    if (search->failed || !on_this_disc(search->serial, search->blocks)) {
+        search->failed = true;
+        slot->error = ERROR_GEN_FAILURE;
         return;
     }
     next_match(search, slot);
@@ -640,7 +681,7 @@ static void serve(FsSlot *slot)
     case FS_OP_FLUSH:
     case FS_OP_LOCK:
     case FS_OP_UNLOCK:
-        (void) current_open_of(slot);
+        (void) current_open_of(slot, false);
         break;
     case FS_OP_FIND_FIRST:
         answer_find_first(slot);

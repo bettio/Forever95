@@ -27503,6 +27503,45 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             "APP: fault"
             "USER_EXCEPTION:"
             "PANIC:")
+    # The same, with the disc changed under a file and a search kept open, then put back,
+    # as the program asks on its output and the script answers (Q77MED, ADR-468).
+    forever95_build_cd(NAME fs_cd_other MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/cds/other.txt"
+                       LABEL F95OTHER OUT_VARIABLE fs_cd_other_disc)
+    forever95_build_pe_fixture(
+        NAME app_fs_cd_change
+        SOURCE app_fs_cd_change.c
+        DEF kernel32_fs_cd_change.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_FS_CD_CHANGE_FIXTURE)
+    if(fs_cd_disc AND fs_cd_other_disc)
+        forever95_add_qemu_test(
+            NAME fs.cd_change
+            APP "${FOREVER95_APP_FS_CD_CHANGE_FIXTURE}"
+            SYSTEM c_drive_cd
+            LIBRARIES "${FOREVER95_DISK_MOUNT}"
+            CD "${fs_cd_disc}"
+            CD_MEDIA "${CMAKE_BINARY_DIR}/cds"
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/fs_cd_change.script"
+            INPUT_READY "swap the disc now"
+            TIMEOUT 60
+            LABELS "component;win32"
+            EXPECT
+                "COMPONENT_OUT: cdfs: D: holds F95FILES"
+                "COMPONENT_OUT: cdfs: D: holds F95OTHER"
+                "CHECK: volume_offered PASS"
+                "CHECK: fs_cd_change_swapped PASS"
+                "CHECK: fs_cd_change_new PASS"
+                "CHECK: fs_cd_change_back PASS"
+                "CHECK: fs_cd_change_stack_balance PASS"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+    endif()
 
     # C: unmounted and mounted again by init's calls (ADR-183), the program
     # named init by its suite: what it wrote before is on the disk after, and

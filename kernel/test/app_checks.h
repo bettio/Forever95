@@ -2812,6 +2812,12 @@
 #define APP_FS_CD_EMPTY_STACK_BALANCE 0x0004
 #define APP_FS_CD_EMPTY_TYPE 0x0008
 
+/* fs.cd_change, one bit per check the disc-change program makes (ADR-466, Q77MED). */
+#define APP_FS_CD_CHANGE_SWAPPED 0x0001
+#define APP_FS_CD_CHANGE_NEW 0x0002
+#define APP_FS_CD_CHANGE_BACK 0x0004
+#define APP_FS_CD_CHANGE_STACK_BALANCE 0x0008
+
 /* fs.remount, one bit per check the remount program makes (ADR-183). */
 #define APP_FS_REMOUNT_BEFORE 0x0001
 #define APP_FS_REMOUNT_UNMOUNTED 0x0002
