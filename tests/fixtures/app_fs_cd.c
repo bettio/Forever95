@@ -80,6 +80,7 @@ __declspec(dllimport) int __stdcall GetVolumeInformationA(
     unsigned long *lpFileSystemFlags, char *lpFileSystemNameBuffer,
     unsigned long nFileSystemNameSize);
 __declspec(dllimport) unsigned long __stdcall GetLogicalDrives(void);
+__declspec(dllimport) unsigned int __stdcall GetDriveTypeA(const char *lpRootPathName);
 __declspec(dllimport) int __stdcall FileTimeToLocalFileTime(const FILETIME *lpFileTime,
                                                             FILETIME *lpLocalFileTime);
 __declspec(dllimport) int __stdcall FileTimeToDosDateTime(const FILETIME *lpFileTime,
@@ -106,6 +107,11 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 #define ERROR_INVALID_DRIVE 15UL
 #define ERROR_NO_MORE_FILES 18UL
 #define ERROR_NOT_READY 21UL
+
+#define DRIVE_FIXED 3U
+#define DRIVE_CDROM 5U
+/* A last error no call sets, to see one kept. */
+#define KEPT_ERROR 1234UL
 
 /* D:'s bit in GetLogicalDrives, beside C:'s. */
 #define DRIVES_C_AND_D 0x0000000CUL
@@ -353,10 +359,34 @@ static int check_volume(void)
            (drives & DRIVES_C_AND_D) == DRIVES_C_AND_D;
 }
 
+/*
+ * Q77DRV dtype and Q77MED: D: is a CD-ROM drive, the error kept; its volume
+ * is CDFS, with names of 255 characters and flags 0x00004002.
+ */
+static int check_type(void)
+{
+    unsigned int type;
+    unsigned long longest = 0;
+    unsigned long flags = 0;
+    char system[8];
+    int right;
+
+    SetLastError(KEPT_ERROR);
+    CALL(type = GetDriveTypeA("D:\\"));
+    right = type == DRIVE_CDROM && failed_with(KEPT_ERROR);
+    CALL(right = right && GetVolumeInformationA("D:\\", 0, 0, 0, &longest, &flags, system,
+                                                 sizeof(system)));
+
+    return right && longest == 255 && flags == 0x00004002UL && app_text_equal(system, "CDFS");
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
 
+    if (check_type()) {
+        checks |= APP_FS_CD_TYPE;
+    }
     if (check_list()) {
         checks |= APP_FS_CD_LIST;
     }
@@ -434,10 +464,27 @@ static int check_empty_volume(void)
            (GetLogicalDrives() & DRIVES_C_AND_D) == DRIVES_C_AND_D;
 }
 
+/* Q77DRV dtype: an empty CD-ROM drive is one all the same, the error kept, and C: fixed. */
+static int check_empty_type(void)
+{
+    unsigned int type;
+    int right;
+
+    SetLastError(KEPT_ERROR);
+    CALL(type = GetDriveTypeA("D:\\"));
+    right = type == DRIVE_CDROM && failed_with(KEPT_ERROR);
+    CALL(type = GetDriveTypeA("C:\\"));
+
+    return right && type == DRIVE_FIXED;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
 
+    if (check_empty_type()) {
+        checks |= APP_FS_CD_EMPTY_TYPE;
+    }
     if (check_empty_names()) {
         checks |= APP_FS_CD_EMPTY_NAMES;
     }

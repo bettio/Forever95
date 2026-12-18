@@ -173,6 +173,11 @@ uint32_t volume_unmount(uint32_t letter);
 bool volume_exists(uint32_t letter);
 
 /**
+ * @brief Whether a drive's server offered it as a CD-ROM drive (ADR-467)
+ */
+bool volume_is_cd_rom(uint32_t letter);
+
+/**
  * @brief How many volumes exist, ready or not
  */
 uint32_t volumes_live(void);

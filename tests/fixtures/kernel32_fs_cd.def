@@ -15,6 +15,7 @@ DeleteFileA@4
 GetDiskFreeSpaceA@20
 GetVolumeInformationA@32
 GetLogicalDrives@0
+GetDriveTypeA@4
 FileTimeToLocalFileTime@8
 FileTimeToDosDateTime@12
 GetLastError@0

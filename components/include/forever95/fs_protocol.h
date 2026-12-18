@@ -80,8 +80,9 @@
  *   date, [5] the write stamp. A write stamp set stays through later writes
  *   and the file's close.
  * FS_OP_VOLUME: nothing. Out: results[0] the volume's serial, [1] its FAT
- *   (12, 16 or 32); its label in data, ANSI and ended by a NUL, empty when it
- *   has none.
+ *   (12, 16 or 32), or FS_VOLUME_CDFS for a disc's ISO 9660 (ADR-467), [2]
+ *   its flags and [3] its longest name, each 0 for FAT's; its label in data,
+ *   ANSI and ended by a NUL, empty when it has none.
  * FS_OP_LOCK, FS_OP_UNLOCK: arguments[0] an open, [1] where a range of its
  *   file starts, [2] its length. A lock belongs to the open, which reads and
  *   writes it alone, and goes with the open's close.
@@ -128,6 +129,9 @@
 #define FS_OP_UNMOUNT 25U
 #define FS_OP_ACCESSED 26U
 
+/* FS_OP_VOLUME's file system for a disc's ISO 9660, which a program is told is CDFS. */
+#define FS_VOLUME_CDFS 9660U
+
 /* The times FS_OP_SET_TIMES sets. */
 #define FS_TIMES_CREATION 1U
 #define FS_TIMES_ACCESS 2U
@@ -161,12 +165,19 @@ typedef struct
     uint8_t data[FS_DATA_SIZE];
 } FsSlot;
 
+/*
+ * What drive a server's region offers (ADR-467): a fixed disk unless it says
+ * a CD-ROM drive, which a program is told it is whether a disc is in or not.
+ */
+#define FS_DRIVE_FIXED 0U
+#define FS_DRIVE_CD_ROM 1U
+
 typedef struct
 {
     uint32_t magic;
     uint32_t version;
     uint32_t slots;
-    uint32_t reserved;
+    uint32_t kind;
     FsSlot slot[FS_SLOTS];
 } FsRegion;
 

@@ -9,6 +9,7 @@ DeleteFileA@4
 GetDiskFreeSpaceA@20
 GetVolumeInformationA@32
 GetLogicalDrives@0
+GetDriveTypeA@4
 GetLastError@0
 SetLastError@4
 ExitProcess@4

@@ -37,6 +37,8 @@ typedef struct
     FsRegion *view;
     /* Counts the volumes this letter has had, so a waiter can tell its own from a new one. */
     uint32_t generation;
+    /* Offered as a CD-ROM drive: read once, as the server may write its region after. */
+    bool cd_rom;
     uint32_t sequence;
     bool busy[FS_SLOTS];
     /* A slot whose thread was destroyed while the server held its request. */
@@ -251,6 +253,7 @@ bool volume_offer(Component *server, uint32_t letter, ComponentRegion *region, u
     volume->channel = channel;
     volume->region = region;
     volume->view = phys_to_virt(region->frames.base);
+    volume->cd_rom = volume->view->kind == FS_DRIVE_CD_ROM;
     component_region_hold(region);
     for (uint32_t i = 0; i < FS_SLOTS; i++) {
         volume->view->slot[i].state = FS_SLOT_FREE;
@@ -481,6 +484,13 @@ bool volume_exists(uint32_t letter)
     const Volume *volume = volume_of_letter(letter);
 
     return volume != NULL && volume->in_use;
+}
+
+bool volume_is_cd_rom(uint32_t letter)
+{
+    const Volume *volume = volume_of_letter(letter);
+
+    return volume != NULL && volume->in_use && volume->cd_rom;
 }
 
 bool volume_served_by(const Component *server, uint32_t generation)

@@ -65,6 +65,10 @@ char cdfs_config[1] __attribute__((section(".cdfs_config"))) = {'D'};
 #define OPEN_EXISTING 3U
 #define OPEN_ALWAYS 4U
 
+/* GetVolumeInformationA's flags and longest name for a disc, as Windows 95's CDFS answered them. */
+#define VOLUME_FLAGS 0x00004002U
+#define VOLUME_LONGEST_NAME 255U
+
 /* GetDiskFreeSpaceA on a disc, as Windows 95's CDFS answered (Q77MED): clusters of 16 blocks. */
 #define CLUSTER_BLOCKS 16U
 #define WINDOW_BLOCKS (BLOCK_WINDOW_SIZE / ISO9660_BLOCK_SIZE)
@@ -279,6 +283,9 @@ static void answer_volume(FsSlot *slot)
     memcpy(slot->data, volume.label, length + 1);
     slot->data_length = (uint32_t) length + 1U;
     slot->results[0] = volume.serial;
+    slot->results[1] = FS_VOLUME_CDFS;
+    slot->results[2] = VOLUME_FLAGS;
+    slot->results[3] = VOLUME_LONGEST_NAME;
 }
 
 static uint32_t new_generation(void)
@@ -693,6 +700,7 @@ void init(void)
     region->magic = FS_REGION_MAGIC;
     region->version = FS_REGION_VERSION;
     region->slots = FS_SLOTS;
+    region->kind = FS_DRIVE_CD_ROM;
     if (forever95_offer_drive(cdfs_config[0], region, CDFS_KERNEL_CHANNEL) != 1) {
         say_drive(" has a server already\n");
     }

@@ -31,6 +31,7 @@
 
 #define DRIVE_NO_ROOT_DIR 1U
 #define DRIVE_FIXED 3U
+#define DRIVE_CDROM 5U
 #define NORMAL_ATTRIBUTES 0x00000080U /* FILE_ATTRIBUTE_NORMAL */
 
 #define ERROR_BUFFER_OVERFLOW 111
@@ -405,7 +406,7 @@ static bool drive_there(char letter)
     return letter == 'C' || volume_exists((uint8_t) letter);
 }
 
-/* C:, and every other letter a server offers (PROVISIONAL: the reference machine had a CD-ROM). */
+/* C:, and every other letter a server offers, a CD-ROM drive's with no disc in among them. */
 DWORD WINAPI k32_GetLogicalDrives(void)
 {
     DWORD drives = DRIVE_C_BIT;
@@ -423,6 +424,8 @@ DWORD WINAPI k32_GetLogicalDrives(void)
  * Q56DIR dtype: a root of a drive there is fixed, and the answer sets the
  * last error to 2 (c, c_lower, null, backslash; PROVISIONAL: why); any other
  * name has no root and keeps the error (a, z, c_noslash, c_dir), "" with 161.
+ * A CD-ROM drive's root is one, disc or not, and keeps the error (Q77DRV
+ * dtype, the drive empty).
  */
 DWORD WINAPI k32_GetDriveTypeA(const char *lpRootPathName)
 {
@@ -430,6 +433,9 @@ DWORD WINAPI k32_GetDriveTypeA(const char *lpRootPathName)
 
     switch (root_of(lpRootPathName, &letter)) {
     case RootOfDrive:
+        if (volume_is_cd_rom((uint8_t) letter)) {
+            return DRIVE_CDROM;
+        }
         if (drive_there(letter)) {
             thread_set_last_error(ERROR_FILE_NOT_FOUND);
             return DRIVE_FIXED;
@@ -665,7 +671,10 @@ BOOL WINAPI k32_GetDiskFreeSpaceExA(const char *lpDirectoryName, void *lpFreeByt
     return TRUE;
 }
 
-/* GetVolumeInformationA's answers for every FAT volume: long names, case kept, Unicode names. */
+/*
+ * GetVolumeInformationA's answers for a FAT volume, unless its server gives
+ * its own: long names, case kept, Unicode names.
+ */
 #define VOLUME_LONGEST_NAME 255U
 #define VOLUME_FLAGS 0x00004006U
 
@@ -700,10 +709,10 @@ BOOL WINAPI k32_GetVolumeInformationA(const char *lpRootPathName, char *lpVolume
                                       DWORD *lpMaximumComponentLength, DWORD *lpFileSystemFlags,
                                       char *lpFileSystemNameBuffer, DWORD nFileSystemNameSize)
 {
-    /* A FAT label is eleven characters at most. */
-    char label[32];
-    const DWORD longest = VOLUME_LONGEST_NAME;
-    const DWORD flags = VOLUME_FLAGS;
+    /* A FAT label is eleven characters at most, a disc's 32. */
+    char label[33];
+    DWORD longest = VOLUME_LONGEST_NAME;
+    DWORD flags = VOLUME_FLAGS;
     char letter;
     volume_result_t result;
     DWORD serial = 0;
@@ -734,6 +743,8 @@ BOOL WINAPI k32_GetVolumeInformationA(const char *lpRootPathName, char *lpVolume
         error = slot->error;
         serial = slot->results[0];
         fat = slot->results[1];
+        flags = slot->results[2] != 0 ? slot->results[2] : flags;
+        longest = slot->results[3] != 0 ? slot->results[3] : longest;
         memcpy(label, slot->data, sizeof(label));
         label[sizeof(label) - 1] = '\0';
     }
@@ -765,7 +776,9 @@ BOOL WINAPI k32_GetVolumeInformationA(const char *lpRootPathName, char *lpVolume
      */
     if (lpFileSystemNameBuffer != NULL &&
         !put_volume_name(lpFileSystemNameBuffer, nFileSystemNameSize,
-                         fat == 32 ? "FAT32" : "FAT")) {
+                         fat == FS_VOLUME_CDFS ? "CDFS"
+                         : fat == 32           ? "FAT32"
+                                               : "FAT")) {
         return FALSE;
     }
     if (lpVolumeNameBuffer != NULL &&

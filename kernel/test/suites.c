@@ -5277,6 +5277,7 @@ static void run_fs_cd_suite(const SuiteContext *context)
         {"fs_cd_refused", APP_FS_CD_REFUSED},
         {"fs_cd_volume", APP_FS_CD_VOLUME},
         {"fs_cd_stack_balance", APP_FS_CD_STACK_BALANCE},
+        {"fs_cd_type", APP_FS_CD_TYPE},
     };
 
     run_drive_checks(context, cd_checks, sizeof(cd_checks) / sizeof(cd_checks[0]), 4, 2, false,
@@ -5289,6 +5290,7 @@ static void run_fs_cd_empty_suite(const SuiteContext *context)
         {"fs_cd_empty_names", APP_FS_CD_EMPTY_NAMES},
         {"fs_cd_empty_volume", APP_FS_CD_EMPTY_VOLUME},
         {"fs_cd_empty_stack_balance", APP_FS_CD_EMPTY_STACK_BALANCE},
+        {"fs_cd_empty_type", APP_FS_CD_EMPTY_TYPE},
     };
 
     run_drive_checks(context, empty_checks, sizeof(empty_checks) / sizeof(empty_checks[0]), 4, 2,
