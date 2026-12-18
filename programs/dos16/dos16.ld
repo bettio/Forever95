@@ -5,9 +5,10 @@
  */
 
 /*
- * F95.COM: one segment, its image at offset 0x100 after the PSP, the entry
- * first. objcopy keeps what the file holds; the zeroed data after it is
- * cleared by the entry, and the stack grows down from the segment's top.
+ * Our 16-bit DOS programs: one segment, their image at offset 0x100 after the
+ * PSP, as a .COM program's is, the entry first. objcopy keeps what the file
+ * holds; the zeroed data after it is cleared by the entry, and the stack
+ * grows down from the segment's top.
  */
 
 OUTPUT_FORMAT("elf32-i386")
@@ -32,4 +33,4 @@ SECTIONS
 }
 
 /* What the stack keeps below the segment's top: 8 KiB. */
-ASSERT(__bss_end <= 0xE000, "F95.COM leaves less than 8 KiB of its segment for its stack")
+ASSERT(__bss_end <= 0xE000, "the program leaves less than 8 KiB of its segment for its stack")

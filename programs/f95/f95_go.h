@@ -9,7 +9,7 @@
  * table, the far jump into 32-bit code, the one copy that moves the staged
  * bytes down to the kernel's addresses, the ranges to clear, and the
  * kernel's entry and information block. C writes it at these offsets and
- * start.S reads it at them, relative to the block's linear address, since
+ * go.S reads it at them, relative to the block's linear address, since
  * after the switch nothing else of F95's is where its link addresses say.
  */
 

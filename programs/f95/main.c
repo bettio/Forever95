@@ -29,24 +29,14 @@
 #include "f95_real.h"
 
 #define DOS_VERSION_LOWEST 3U
-/* All of the segment: 64 KiB in paragraphs. */
-#define SEGMENT_PARAGRAPHS 0x1000U
 #define STACK_TOP 0xFFF0U
-#define PSP_TOP_OF_MEMORY 0x0002U
-#define PSP_ENVIRONMENT 0x002CU
-#define PSP_FIRST_FCB 0x005CU
-#define PSP_SECOND_FCB 0x006CU
 
 #define PATH_SIZE 80
-#define TEXT_SIZE 160
 #define CHUNK 0x4000U
 #define ENVIRONMENT_READ 0x1000U
 #define REGIONS_MAX 32
 #define LINES_SIZE 0x0C00U
 #define LOADER_NAME "F95"
-#define STDOUT_HANDLE 1U
-#define SEEK_FROM_START 0U
-#define SEEK_FROM_END 2U
 
 #define XMS_QUERY_FREE 0x0800U
 #define XMS_ALLOCATE 0x0900U
@@ -100,122 +90,15 @@ typedef struct Boot
 
 static Boot boot;
 
-/* A line of text being put together, cut at its end rather than overrun. */
-typedef struct Text
-{
-    char text[TEXT_SIZE];
-    uint32_t length;
-} Text;
-
-static uint32_t length_of(const char *text)
-{
-    uint32_t length = 0;
-
-    while (text[length] != '\0') {
-        length++;
-    }
-
-    return length;
-}
-
-static void text_start(Text *text)
-{
-    text->length = 0;
-    text->text[0] = '\0';
-}
-
-static void text_add(Text *text, const char *more)
-{
-    while (*more != '\0' && text->length + 1 < TEXT_SIZE) {
-        text->text[text->length++] = *more++;
-    }
-    text->text[text->length] = '\0';
-}
-
-static void text_decimal(Text *text, uint32_t value)
-{
-    char digits[11];
-    uint32_t count = 0;
-
-    do {
-        digits[count++] = (char) ('0' + value % 10U);
-        value /= 10U;
-    } while (value != 0);
-    while (count > 0 && text->length + 1 < TEXT_SIZE) {
-        text->text[text->length++] = digits[--count];
-    }
-    text->text[text->length] = '\0';
-}
-
-static void text_hex(Text *text, uint32_t value)
-{
-    static const char hex[] = "0123456789ABCDEF";
-
-    text_add(text, "0x");
-    for (int shift = 28; shift >= 0 && text->length + 1 < TEXT_SIZE; shift -= 4) {
-        text->text[text->length++] = hex[(value >> shift) & 0x0FU];
-    }
-    text->text[text->length] = '\0';
-}
-
-static void serial_line(const char *text)
-{
-    while (*text != '\0') {
-        f95_serial_put(*text++);
-    }
-    f95_serial_put('\r');
-    f95_serial_put('\n');
-}
-
-static void screen_line(const char *text)
-{
-    f95_dos_write(STDOUT_HANDLE, text, length_of(text));
-    f95_dos_write(STDOUT_HANDLE, "\r\n", 2);
-}
-
-/* What goes wrong is said on the screen and on the serial line, where a test reads it. */
-static void say(const char *text)
-{
-    screen_line(text);
-    serial_line(text);
-}
-
 static void say_path(const char *before, const char *path, const char *after)
 {
-    Text text;
+    Dos16Text text;
 
-    text_start(&text);
-    text_add(&text, before);
-    text_add(&text, path);
-    text_add(&text, after);
-    say(text.text);
-}
-
-static bool path_join(char *out, const char *folder, const char *name)
-{
-    uint32_t folder_length = length_of(folder);
-    uint32_t name_length = length_of(name);
-
-    if (folder_length + name_length + 1 > PATH_SIZE) {
-        return false;
-    }
-    for (uint32_t i = 0; i < folder_length; i++) {
-        out[i] = folder[i];
-    }
-    for (uint32_t i = 0; i <= name_length; i++) {
-        out[folder_length + i] = name[i];
-    }
-
-    return true;
-}
-
-static uint32_t psp_word(uint32_t offset)
-{
-    uint16_t value;
-
-    __asm__ volatile("movw (%1), %0" : "=r"(value) : "r"(offset) : "memory");
-
-    return value;
+    dos16_text_start(&text);
+    dos16_text_add(&text, before);
+    dos16_text_add(&text, path);
+    dos16_text_add(&text, after);
+    dos16_say(text.text);
 }
 
 static uint32_t read_u16(const uint8_t *at)
@@ -240,17 +123,6 @@ static void write_u32(uint8_t *at, uint32_t value)
     write_u16(at + 2, value >> 16);
 }
 
-static bool starts_with(const char *text, const char *prefix)
-{
-    while (*prefix != '\0') {
-        if (*text++ != *prefix++) {
-            return false;
-        }
-    }
-
-    return true;
-}
-
 /*
  * DOS puts a program's own path after its environment's last string and a
  * word: F95's folder is that path's, and its files are in SYSTEM\F95 there,
@@ -262,21 +134,21 @@ static bool find_folders(void)
     char *environment = (char *) boot.buffer;
     uint32_t at = 0;
 
-    f95_far_read(psp_word(PSP_ENVIRONMENT) << 4, environment, ENVIRONMENT_READ);
+    dos16_far_read(dos16_psp_word(DOS16_PSP_ENVIRONMENT) << 4, environment, ENVIRONMENT_READ);
     environment[ENVIRONMENT_READ - 1] = '\0';
-    path_join(boot.comspec, "C:\\COMMAND.COM", "");
+    dos16_path_join(boot.comspec, PATH_SIZE, "C:\\COMMAND.COM", "");
     while (at + 4 < ENVIRONMENT_READ && environment[at] != '\0') {
-        if (starts_with(environment + at, "COMSPEC=") &&
-            length_of(environment + at + 8) < PATH_SIZE) {
-            path_join(boot.comspec, environment + at + 8, "");
+        if (dos16_starts_with(environment + at, "COMSPEC=") &&
+            dos16_length(environment + at + 8) < PATH_SIZE) {
+            dos16_path_join(boot.comspec, PATH_SIZE, environment + at + 8, "");
         }
-        at += length_of(environment + at) + 1;
+        at += dos16_length(environment + at) + 1;
     }
 
     const char *program = environment + at + 3;
     uint32_t cut = 0;
 
-    if (at + 3 >= ENVIRONMENT_READ || length_of(program) >= PATH_SIZE) {
+    if (at + 3 >= ENVIRONMENT_READ || dos16_length(program) >= PATH_SIZE) {
         return false;
     }
     for (uint32_t i = 0; program[i] != '\0'; i++) {
@@ -292,7 +164,7 @@ static bool find_folders(void)
     }
     boot.folder[cut] = '\0';
 
-    return path_join(boot.files, boot.folder, "SYSTEM\\F95\\");
+    return dos16_path_join(boot.files, PATH_SIZE, boot.folder, "SYSTEM\\F95\\");
 }
 
 static const char *list_problem(f95_list_result_t result)
@@ -326,11 +198,11 @@ static bool read_small_file(const char *path, uint32_t *size)
     uint32_t done = 0;
     bool read;
 
-    if (!f95_dos_open(path, &handle)) {
+    if (!dos16_open(path, &handle)) {
         return false;
     }
-    read = f95_dos_read(handle, boot.buffer, CHUNK, &done);
-    f95_dos_close(handle);
+    read = dos16_read(handle, boot.buffer, CHUNK, &done);
+    dos16_close(handle);
     if (!read || done == CHUNK) {
         return false;
     }
@@ -344,9 +216,10 @@ static bool read_list(void)
 {
     uint32_t size = 0;
     uint32_t line = 0;
-    Text text;
+    Dos16Text text;
 
-    if (!path_join(boot.path, boot.files, "BOOT.TXT") || !read_small_file(boot.path, &size)) {
+    if (!dos16_path_join(boot.path, PATH_SIZE, boot.files, "BOOT.TXT") ||
+        !read_small_file(boot.path, &size)) {
         say_path("F95: cannot read ", boot.path, "");
         return false;
     }
@@ -354,20 +227,20 @@ static bool read_list(void)
     f95_list_result_t result = f95_list_read((const char *) boot.buffer, size, &boot.list, &line);
 
     if (result != F95ListOk) {
-        text_start(&text);
-        text_add(&text, "F95: ");
-        text_add(&text, boot.path);
+        dos16_text_start(&text);
+        dos16_text_add(&text, "F95: ");
+        dos16_text_add(&text, boot.path);
         if (line != 0) {
-            text_add(&text, " line ");
-            text_decimal(&text, line);
+            dos16_text_add(&text, " line ");
+            dos16_text_decimal(&text, line);
         }
-        text_add(&text, " ");
-        text_add(&text, list_problem(result));
-        say(text.text);
+        dos16_text_add(&text, " ");
+        dos16_text_add(&text, list_problem(result));
+        dos16_say(text.text);
         return false;
     }
     if (!f95_list_command_line(boot.files, &boot.list, boot.command, sizeof(boot.command))) {
-        say("F95: the kernel's command line is longer than the kernel keeps");
+        dos16_say("F95: the kernel's command line is longer than the kernel keeps");
         return false;
     }
 
@@ -385,22 +258,24 @@ static bool ms_dos_mode(void)
     static char tail[PATH_SIZE + 8];
     static uint8_t parameters[14];
     uint32_t handle;
-    uint32_t segment = f95_segment();
+    uint32_t segment = dos16_segment();
 
-    if (!path_join(boot.path, boot.files, "MSDOS.TAG") || !f95_dos_open(boot.path, &handle)) {
+    if (!dos16_path_join(boot.path, PATH_SIZE, boot.files, "MSDOS.TAG") ||
+        !dos16_open(boot.path, &handle)) {
         return true;
     }
-    f95_dos_close(handle);
-    if (!f95_dos_delete(boot.path)) {
+    dos16_close(handle);
+    if (!dos16_delete(boot.path)) {
         say_path("F95: cannot delete ", boot.path, "");
     }
-    serial_line("F95: MS-DOS mode");
-    screen_line("Forever95 is not running. Type EXIT to start it again.");
+    dos16_serial_line("F95: MS-DOS mode");
+    dos16_screen_line("Forever95 is not running. Type EXIT to start it again.");
 
     uint32_t length = 0;
 
-    if (path_join(boot.path, boot.folder, "DOSSTART.BAT") && f95_dos_open(boot.path, &handle)) {
-        f95_dos_close(handle);
+    if (dos16_path_join(boot.path, PATH_SIZE, boot.folder, "DOSSTART.BAT") &&
+        dos16_open(boot.path, &handle)) {
+        dos16_close(handle);
         static const char k[] = " /K ";
 
         for (uint32_t i = 0; k[i] != '\0'; i++) {
@@ -416,12 +291,12 @@ static bool ms_dos_mode(void)
     write_u16(parameters, 0);
     write_u16(parameters + 2, (uint32_t) (uintptr_t) tail);
     write_u16(parameters + 4, segment);
-    write_u16(parameters + 6, PSP_FIRST_FCB);
+    write_u16(parameters + 6, DOS16_PSP_FIRST_FCB);
     write_u16(parameters + 8, segment);
-    write_u16(parameters + 10, PSP_SECOND_FCB);
+    write_u16(parameters + 10, DOS16_PSP_SECOND_FCB);
     write_u16(parameters + 12, segment);
-    if (!f95_dos_resize(SEGMENT_PARAGRAPHS) ||
-        (f95_exec(boot.comspec, parameters) & 0x80000000U) != 0) {
+    if (!dos16_resize(DOS16_SEGMENT_PARAGRAPHS) ||
+        (dos16_exec(boot.comspec, parameters) & 0x80000000U) != 0) {
         say_path("F95: cannot start ", boot.comspec, "");
         return false;
     }
@@ -469,12 +344,13 @@ static bool read_kernel(void)
     uint32_t done = 0;
     bool read;
 
-    if (!path_join(boot.path, boot.files, boot.list.kernel) || !f95_dos_open(boot.path, &handle)) {
+    if (!dos16_path_join(boot.path, PATH_SIZE, boot.files, boot.list.kernel) ||
+        !dos16_open(boot.path, &handle)) {
         say_path("F95: cannot read ", boot.path, "");
         return false;
     }
-    read = f95_dos_read(handle, boot.buffer, F95_ELF_HEAD_SIZE, &done);
-    f95_dos_close(handle);
+    read = dos16_read(handle, boot.buffer, F95_ELF_HEAD_SIZE, &done);
+    dos16_close(handle);
     if (!read) {
         say_path("F95: cannot read ", boot.path, "");
         return false;
@@ -484,7 +360,7 @@ static bool read_kernel(void)
 
     if (result != F95ElfOk) {
         say_path("F95: ", boot.path, "");
-        say(kernel_problem(result));
+        dos16_say(kernel_problem(result));
         return false;
     }
 
@@ -497,13 +373,13 @@ static bool size_modules(void)
         uint32_t handle;
         bool sized;
 
-        if (!path_join(boot.path, boot.files, boot.list.modules[i].file) ||
-            !f95_dos_open(boot.path, &handle)) {
+        if (!dos16_path_join(boot.path, PATH_SIZE, boot.files, boot.list.modules[i].file) ||
+            !dos16_open(boot.path, &handle)) {
             say_path("F95: cannot read ", boot.path, "");
             return false;
         }
-        sized = f95_dos_seek(handle, 0, SEEK_FROM_END, &boot.sizes[i]);
-        f95_dos_close(handle);
+        sized = dos16_seek(handle, 0, DOS16_SEEK_FROM_END, &boot.sizes[i]);
+        dos16_close(handle);
         if (!sized) {
             say_path("F95: cannot read ", boot.path, "");
             return false;
@@ -538,7 +414,7 @@ static bool read_memory_map(void)
     } while (cursor != 0 && boot.regions_len < REGIONS_MAX);
 
     if (boot.regions_len == 0) {
-        say("F95: the BIOS gives no memory map");
+        dos16_say("F95: the BIOS gives no memory map");
         return false;
     }
 
@@ -552,7 +428,7 @@ static bool plan(void)
 
     if (!f95_layout_place(&boot.kernel, boot.sizes, boot.list.modules_len, &boot.layout) ||
         !f95_layout_available(boot.regions, boot.regions_len, boot.layout.base, boot.layout.end)) {
-        say("F95: there is not enough memory where the kernel and its modules go");
+        dos16_say("F95: there is not enough memory where the kernel and its modules go");
         return false;
     }
     for (uint32_t i = 0; i < boot.list.modules_len; i++) {
@@ -562,8 +438,8 @@ static bool plan(void)
             return false;
         }
         boot.lines_at[i] = used;
-        used += length_of(boot.lines + used) + 1;
-        if (length_of(boot.lines + boot.lines_at[i]) >= F95_LIST_LINE_SIZE) {
+        used += dos16_length(boot.lines + used) + 1;
+        if (dos16_length(boot.lines + boot.lines_at[i]) >= F95_LIST_LINE_SIZE) {
             say_path("F95: the line of ", boot.list.modules[i].file,
                      " is longer than the kernel keeps");
             return false;
@@ -608,7 +484,7 @@ static bool mode_matches(uint32_t version)
 /* The mode the kernel's header asks for, found before anything is loaded; set only at the end. */
 static bool find_video(void)
 {
-    Text text;
+    Dos16Text text;
 
     boot.video = false;
     if (!boot.kernel.video.wanted) {
@@ -620,7 +496,7 @@ static bool find_video(void)
         uint32_t list =
             read_u16(boot.vbe_controller + 14) + (read_u16(boot.vbe_controller + 16) << 4);
 
-        f95_far_read(list, boot.vbe_modes, sizeof(boot.vbe_modes));
+        dos16_far_read(list, boot.vbe_modes, sizeof(boot.vbe_modes));
         for (uint32_t i = 0; i < VBE_MODES_MAX && boot.vbe_modes[i] != 0xFFFFU; i++) {
             if (f95_vbe_mode(boot.vbe_modes[i], boot.vbe_mode_info) && mode_matches(version)) {
                 boot.video = true;
@@ -630,15 +506,15 @@ static bool find_video(void)
         }
     }
 
-    text_start(&text);
-    text_add(&text, "F95: the display has no ");
-    text_decimal(&text, boot.kernel.video.width);
-    text_add(&text, "x");
-    text_decimal(&text, boot.kernel.video.height);
-    text_add(&text, "x");
-    text_decimal(&text, boot.kernel.video.depth);
-    text_add(&text, " mode with a linear framebuffer");
-    say(text.text);
+    dos16_text_start(&text);
+    dos16_text_add(&text, "F95: the display has no ");
+    dos16_text_decimal(&text, boot.kernel.video.width);
+    dos16_text_add(&text, "x");
+    dos16_text_decimal(&text, boot.kernel.video.height);
+    dos16_text_add(&text, "x");
+    dos16_text_decimal(&text, boot.kernel.video.depth);
+    dos16_text_add(&text, " mode with a linear framebuffer");
+    dos16_say(text.text);
 
     return false;
 }
@@ -703,7 +579,7 @@ static bool make_staging(void)
     }
     if (!fits) {
         release_staging();
-        say("F95: there is not enough memory to load Forever95");
+        dos16_say("F95: there is not enough memory to load Forever95");
         return false;
     }
 
@@ -723,7 +599,7 @@ static void put_descriptor(uint8_t *at, uint32_t base, uint32_t limit, uint8_t a
 /* Bytes of the buffer to a staged place. Both ways move words, so an odd count takes one more. */
 static bool stage(uint32_t target, uint32_t length)
 {
-    uint32_t linear = (f95_segment() << 4) + (uint32_t) (uintptr_t) boot.buffer;
+    uint32_t linear = (dos16_segment() << 4) + (uint32_t) (uintptr_t) boot.buffer;
     uint32_t even = (length + 1U) & ~1U;
 
     if (boot.xms) {
@@ -732,7 +608,7 @@ static bool stage(uint32_t target, uint32_t length)
 
         write_u32(move, even);
         write_u16(move + 4, 0);
-        write_u32(move + 6, (f95_segment() << 16) | (uint32_t) (uintptr_t) boot.buffer);
+        write_u32(move + 6, (dos16_segment() << 16) | (uint32_t) (uintptr_t) boot.buffer);
         write_u16(move + 10, boot.xms_handle);
         write_u32(move + 12, target - boot.xms_base);
         return f95_xms_call(&registers) == 1;
@@ -756,8 +632,7 @@ static bool copy_file(uint32_t handle, uint32_t target, uint32_t length)
         uint32_t want = length < CHUNK ? length : CHUNK;
         uint32_t done = 0;
 
-        if (!f95_dos_read(handle, boot.buffer, want, &done) || done != want ||
-            !stage(target, want)) {
+        if (!dos16_read(handle, boot.buffer, want, &done) || done != want || !stage(target, want)) {
             return false;
         }
         target += want;
@@ -773,7 +648,8 @@ static bool load(void)
     uint32_t handle;
     bool loaded = true;
 
-    if (!path_join(boot.path, boot.files, boot.list.kernel) || !f95_dos_open(boot.path, &handle)) {
+    if (!dos16_path_join(boot.path, PATH_SIZE, boot.files, boot.list.kernel) ||
+        !dos16_open(boot.path, &handle)) {
         say_path("F95: cannot read ", boot.path, "");
         return false;
     }
@@ -781,25 +657,25 @@ static bool load(void)
         const F95Segment *segment = &boot.kernel.segments[i];
         uint32_t position;
 
-        loaded = f95_dos_seek(handle, segment->offset, SEEK_FROM_START, &position) &&
+        loaded = dos16_seek(handle, segment->offset, DOS16_SEEK_FROM_START, &position) &&
                  copy_file(handle, boot.staging + (segment->address - boot.layout.base),
                            segment->file_size);
     }
-    f95_dos_close(handle);
+    dos16_close(handle);
     if (!loaded) {
         say_path("F95: cannot read ", boot.path, "");
         return false;
     }
 
     for (uint32_t i = 0; i < boot.list.modules_len; i++) {
-        if (!path_join(boot.path, boot.files, boot.list.modules[i].file) ||
-            !f95_dos_open(boot.path, &handle)) {
+        if (!dos16_path_join(boot.path, PATH_SIZE, boot.files, boot.list.modules[i].file) ||
+            !dos16_open(boot.path, &handle)) {
             say_path("F95: cannot read ", boot.path, "");
             return false;
         }
         loaded = copy_file(handle, boot.staging + (boot.layout.module_start[i] - boot.layout.base),
                            boot.sizes[i]);
-        f95_dos_close(handle);
+        dos16_close(handle);
         if (!loaded) {
             say_path("F95: cannot read ", boot.path, "");
             return false;
@@ -811,7 +687,7 @@ static bool load(void)
 
 static void build_information(void)
 {
-    uint32_t linear = f95_segment() << 4;
+    uint32_t linear = dos16_segment() << 4;
     F95InfoParts parts;
 
     for (uint32_t i = 0; i < boot.list.modules_len; i++) {
@@ -831,7 +707,7 @@ static void build_information(void)
 
 static void build_go(void)
 {
-    uint32_t linear = f95_segment() << 4;
+    uint32_t linear = dos16_segment() << 4;
     uint8_t *go = boot.go;
     uint32_t zeros = 0;
 
@@ -880,29 +756,29 @@ static bool a20_on(void)
     return true;
 }
 
-int f95_main(void)
+int dos16_main(void)
 {
-    Text text;
+    Dos16Text text;
 
     /*
      * In virtual 8086 mode the ports belong to whatever runs DOS, so this
      * refusal goes through DOS alone.
      */
-    if (f95_virtual_8086()) {
-        screen_line("F95: Forever95 cannot start inside Windows, or while a memory manager "
-                    "such as EMM386 runs DOS in virtual 8086 mode");
+    if (dos16_virtual_8086()) {
+        dos16_screen_line("F95: Forever95 cannot start inside Windows, or while a memory manager "
+                          "such as EMM386 runs DOS in virtual 8086 mode");
         return 1;
     }
-    if ((f95_dos_version() & 0xFFU) < DOS_VERSION_LOWEST) {
-        say("F95: Forever95 needs DOS 3 or later");
+    if ((dos16_version() & 0xFFU) < DOS_VERSION_LOWEST) {
+        dos16_say("F95: Forever95 needs DOS 3 or later");
         return 1;
     }
-    if (psp_word(PSP_TOP_OF_MEMORY) < f95_segment() + SEGMENT_PARAGRAPHS) {
-        say("F95: Forever95 needs 64 KB of conventional memory free");
+    if (dos16_psp_word(DOS16_PSP_TOP_OF_MEMORY) < dos16_segment() + DOS16_SEGMENT_PARAGRAPHS) {
+        dos16_say("F95: Forever95 needs 64 KB of conventional memory free");
         return 1;
     }
     if (!find_folders()) {
-        say("F95: cannot find the folder F95 was started from");
+        dos16_say("F95: cannot find the folder F95 was started from");
         return 1;
     }
     if (!read_list()) {
@@ -911,8 +787,8 @@ int f95_main(void)
     if (!ms_dos_mode()) {
         return 0;
     }
-    screen_line("Starting Forever95...");
-    serial_line("F95: starting Forever95");
+    dos16_screen_line("Starting Forever95...");
+    dos16_serial_line("F95: starting Forever95");
     if (!read_kernel() || !size_modules() || !read_memory_map() || !plan() || !find_video() ||
         !make_staging()) {
         return 1;
@@ -923,27 +799,27 @@ int f95_main(void)
     }
     build_information();
     build_go();
-    f95_dos_commit_caches();
-    f95_dos_flush();
+    dos16_commit_caches();
+    dos16_flush();
     (void) a20_on();
 
-    text_start(&text);
-    text_add(&text, "F95: kernel ");
-    text_hex(&text, boot.layout.base);
-    text_add(&text, "-");
-    text_hex(&text, boot.layout.kernel_end);
-    text_add(&text, ", ");
-    text_decimal(&text, boot.list.modules_len);
-    text_add(&text, " modules to ");
-    text_hex(&text, boot.layout.end);
-    text_add(&text, boot.xms ? ", staged in XMS at " : ", staged at ");
-    text_hex(&text, boot.staging);
-    serial_line(text.text);
+    dos16_text_start(&text);
+    dos16_text_add(&text, "F95: kernel ");
+    dos16_text_hex(&text, boot.layout.base);
+    dos16_text_add(&text, "-");
+    dos16_text_hex(&text, boot.layout.kernel_end);
+    dos16_text_add(&text, ", ");
+    dos16_text_decimal(&text, boot.list.modules_len);
+    dos16_text_add(&text, " modules to ");
+    dos16_text_hex(&text, boot.layout.end);
+    dos16_text_add(&text, boot.xms ? ", staged in XMS at " : ", staged at ");
+    dos16_text_hex(&text, boot.staging);
+    dos16_serial_line(text.text);
     if (boot.video && !f95_vbe_set(boot.vbe_mode)) {
         release_staging();
-        say("F95: the display's mode could not be set");
+        dos16_say("F95: the display's mode could not be set");
         return 1;
     }
-    serial_line("F95: starting the kernel");
+    dos16_serial_line("F95: starting the kernel");
     f95_go(boot.go);
 }
