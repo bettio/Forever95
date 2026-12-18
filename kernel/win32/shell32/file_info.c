@@ -300,6 +300,14 @@ static int32_t shell_index(const InfoTarget *target, uint32_t flags, uint32_t *p
         *picture_out = open ? GfxIconFolderOpen : GfxIconFolder;
         return open ? SHELL_INDEX_FOLDER_OPEN : SHELL_INDEX_FOLDER;
     }
+    /*
+     * A batch file's picture is its own; its index stays the document's
+     * (PROVISIONAL: Windows 95's batfile DefaultIcon was not read).
+     */
+    if (target->kind == InfoFile && strcmp(target->class_name, "batfile") == 0) {
+        *picture_out = GfxIconBatch;
+        return SHELL_INDEX_DOCUMENT;
+    }
     *picture_out = GfxIconDocument;
 
     return SHELL_INDEX_DOCUMENT;

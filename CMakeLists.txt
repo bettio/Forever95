@@ -152,7 +152,7 @@ set(FOREVER95_ICON_ART
 # The shell's pictures, which a local build takes from the assets' shell
 # directory where it has them (tools/icon_gen.py).
 foreach(name IN ITEMS folder folder_open drive document link computer bin desktop network binfull
-                      cdrom)
+                      cdrom batch)
     list(APPEND FOREVER95_ICON_ART "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/${name}.txt"
          "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/${name}16.txt")
 endforeach()

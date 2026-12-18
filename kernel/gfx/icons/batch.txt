@@ -1,0 +1,75 @@
+a #000000
+b #0B4F0B
+c #000080
+d #010583
+e #010A86
+f #020F89
+g #02148C
+h #03198F
+i #041E92
+j #168A16
+k #042496
+l #404040
+m #052999
+n #062E9C
+o #06339F
+p #0738A2
+q #073DA5
+r #0842A8
+s #0947AB
+t #545454
+u #094CAE
+v #0A51B1
+w #0A56B4
+x #0B5BB7
+y #0C60BA
+z #0C66BE
+A #0D6BC1
+B #0E70C4
+C #3CCC3C
+D #0E75C7
+E #0F7ACA
+F #0F7FCD
+G #1084D0
+H #86F286
+I #C0C0C0
+J #E6E9EE
+K #EAEDF1
+L #EEF0F4
+M #F2F4F6
+N #F7F8F9
+O #FBFBFC
+P #FFFFFF
+
+................................
+................................
+................................
+................................
+tttttttttttttttttttttttttttttta.
+tIIIIIIIIIIIIIIIIIIIIIIIIIIIIIa.
+tIcdefghikmnopqrsuvwxyzABDEFGIa.
+tIcdefghikmnopqrsuvwxyzABDEFGIa.
+tIcdefghikmnopqrsuvwxyzABDEFGIa.
+tIcdefghikmnopqrsuvwxyzABDEFGIa.
+tIPPPPPPPPPPPPPPPPPPPPPPPPPPPIa.
+tIPaaaaaaaaaaaaaaaaaaaaaaaaaPIa.
+tIPaaIaaaaaaaaaaaaaaaaaaaaaaPIa.
+tIPaaaIaaaaaaaaaaaaaaaaaaaaaPIa.
+tIPaaaaIaaaaaaaaaaaaaaaaaaaaPIa.
+tIOaaaIaaaaaaaaaaaaaaaaaaaaaOIa.
+tIOaaIaaaIIIaaaaaaaaaaaaaaaaOIa.
+tINaaaaaaaaaaaaaaaaaaaaaaaaaNIa.
+tINNNNNNNNNNNNNNNNNNNNNNNNNNNIa.
+tIMMMMMMMMMMMMMMMMMMMMaMMMMMMIa.
+tIMlllllllllllllllllMMbaMMMMMIa.
+tILLLLLLLLLLLLLLLLLLLLbHaLLLLIa.
+tILLLLLLLLLLLLLLLLLLLLbHHaLLLIa.
+tIKlllllllllllKKKKKKKKbHCHaKKIa.
+tIKKKKKKKKKKKKKKKKKKKKbHCCHaKIa.
+tIJJJJJJJJJJJJJJJJJJJJbHCCCCaIa.
+tIJJJJJJJJJJJJJJJJJJJJbCCCjaJIa.
+tIIIIIIIIIIIIIIIIIIIIIbCCjaIIIa.
+aaaaaaaaaaaaaaaaaaaaaabCjaaaaaa.
+......................bja.......
+......................ba........
+......................a.........

@@ -65,6 +65,8 @@ typedef enum gfx_icon_id_t
     GfxIconBinFull,
     /* A CD-ROM drive (SHGetFileInfoA, the folder box). */
     GfxIconCdrom,
+    /* A batch file (SHGetFileInfoA). */
+    GfxIconBatch,
     GfxIconCount
 } gfx_icon_id_t;
 
