@@ -290,8 +290,8 @@ static int resolution_kept(const char *expected)
     return read == 0 && app_text_equal((const char *) data, expected);
 }
 
-/* Control Panel\Desktop's TileWallpaper, as Apply keeps it. */
-static int tile_kept(const char *expected)
+/* Control Panel\Desktop's TileWallpaper as it is now. */
+static int tile_is(const char *expected)
 {
     unsigned long key;
     unsigned long type = 0;
@@ -308,6 +308,24 @@ static int tile_kept(const char *expected)
     CALL(RegCloseKey(key));
 
     return read == 0 && app_text_equal((const char *) data, expected);
+}
+
+/*
+ * The tiling as Apply keeps it, once kept: Apply writes WIN.INI's pattern,
+ * tells every window, and only then the tiling, so its moment comes later.
+ */
+static int tile_kept(const char *expected)
+{
+    unsigned long waited;
+
+    for (waited = 0; waited < WAIT_MS; waited += POLL_MS) {
+        if (tile_is(expected)) {
+            return 1;
+        }
+        CALL(Sleep(POLL_MS));
+    }
+
+    return 0;
 }
 
 /* The preview's screen, 18,19 into it: the pattern's first row, its first bit set, its second not. */

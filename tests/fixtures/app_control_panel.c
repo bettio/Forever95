@@ -178,8 +178,11 @@ static long items_in(void *folder)
     return list != 0 ? count : -1;
 }
 
-/* The count once the window has had its time to read its folder again. */
-static long items_after_refresh(void *folder)
+/*
+ * The count once the window has read its folder again: given two seconds to
+ * start, then as long as a busy machine needs to have @p wanted again.
+ */
+static long items_after_refresh(void *folder, long wanted)
 {
     unsigned long waited;
     long count = -1;
@@ -188,7 +191,13 @@ static long items_after_refresh(void *folder)
     for (waited = 0; waited < 2000UL; waited += POLL_MS) {
         CALL(Sleep(POLL_MS));
     }
-    count = items_in(folder);
+    for (waited = 0; waited < WAIT_MS; waited += POLL_MS) {
+        count = items_in(folder);
+        if (count == wanted) {
+            break;
+        }
+        CALL(Sleep(POLL_MS));
+    }
 
     return count;
 }
@@ -230,7 +239,7 @@ void mainCRTStartup(void)
         if (folder != 0 && items_in(folder) == 1) {
             checks |= APP_CPANEL_FOLDER;
         }
-        if (folder != 0 && items_after_refresh(folder) == 1) {
+        if (folder != 0 && items_after_refresh(folder, 1) == 1) {
             checks |= APP_CPANEL_AGAIN;
         }
         if (folder != 0) {
