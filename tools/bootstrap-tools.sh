@@ -32,11 +32,13 @@ WATCOM_PARTS="./binl64 ./h ./lib286 ./license.txt ./readme.txt"
 
 # FreeDOS starts the disks on which the committed tests start Forever95 from
 # DOS through F95 (ADR-450), and the machine Setup's committed test installs
-# on from its CD (ADR-459). Five packages of FreeDOS 1.3, each pinned by its
+# on from its CD (ADR-459). Six packages of FreeDOS 1.3, each pinned by its
 # digest; from them only the kernel, the 386 one that reads FAT32, FreeCOM,
 # and what reads a data CD: the CD driver UDVD2, which needs XMS memory and so
-# HIMEMX, and the CD extender SHSUCDX; beside the records that name where their
-# sources are.
+# HIMEMX, and the CD extender SHSUCDX; and JEMM386, a memory manager that runs
+# DOS in virtual 8086 mode as EMM386 does, for the test that starts the kernel
+# through its VCPI (ADR-464); beside the records that name where their sources
+# are.
 FREEDOS_DIR="${FREEDOS_DIR:-$PROJECT_ROOT/opt/freedos}"
 FREEDOS_URL="https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/1.3"
 FREEDOS_KERNEL_SHA256="1efdba830a473891bf4c5c81e1858d86c247a0c2a03f00d69b5f40969c442905"
@@ -44,6 +46,7 @@ FREEDOS_FREECOM_SHA256="25fef0309e94e87b88b634452b780bd2821fb6d94b0d0e149ad97633
 FREEDOS_UDVD2_SHA256="de1890f21bf6622eb566a0b70e9776e9771861e61e55bf959fd5b79dc0850555"
 FREEDOS_SHSUCDX_SHA256="9e88aeafeb6ff008f3fb5f793c74197143ec0b1c48e772a631a744c51408b930"
 FREEDOS_HIMEMX_SHA256="ace5462192e2ad47a52bb118a73fdef6914043aa3c9f6cb322334d96715d77a0"
+FREEDOS_JEMM_SHA256="ee1993dbbc736041f802370e8a15220304f03b522765827d65e937e285e4e341"
 
 log() {
     printf '=== %s\n' "$*"
@@ -156,7 +159,7 @@ freedos_package() {
 }
 
 # As for Open Watcom, the stamp names the packages a tree came from.
-FREEDOS_STAMP="$FREEDOS_KERNEL_SHA256 $FREEDOS_FREECOM_SHA256 $FREEDOS_UDVD2_SHA256 $FREEDOS_SHSUCDX_SHA256 $FREEDOS_HIMEMX_SHA256"
+FREEDOS_STAMP="$FREEDOS_KERNEL_SHA256 $FREEDOS_FREECOM_SHA256 $FREEDOS_UDVD2_SHA256 $FREEDOS_SHSUCDX_SHA256 $FREEDOS_HIMEMX_SHA256 $FREEDOS_JEMM_SHA256"
 if [ "$(cat "$FREEDOS_DIR/.packages-sha256" 2>/dev/null)" != "$FREEDOS_STAMP" ]; then
     mkdir -p "$CACHE_DIR"
     kernel=$(freedos_package base kernel "$FREEDOS_KERNEL_SHA256")
@@ -164,6 +167,7 @@ if [ "$(cat "$FREEDOS_DIR/.packages-sha256" 2>/dev/null)" != "$FREEDOS_STAMP" ];
     udvd2=$(freedos_package drivers udvd2 "$FREEDOS_UDVD2_SHA256")
     shsucdx=$(freedos_package base shsucdx "$FREEDOS_SHSUCDX_SHA256")
     himemx=$(freedos_package base himemx "$FREEDOS_HIMEMX_SHA256")
+    jemm=$(freedos_package base jemm "$FREEDOS_JEMM_SHA256")
     log "extracting FreeDOS"
     rm -rf "$FREEDOS_DIR"
     mkdir -p "$FREEDOS_DIR"
@@ -177,6 +181,8 @@ if [ "$(cat "$FREEDOS_DIR/.packages-sha256" 2>/dev/null)" != "$FREEDOS_STAMP" ];
     freedos_take "$shsucdx" APPINFO/SHSUCDX.LSM SHSUCDX.LSM
     freedos_take "$himemx" BIN/HIMEMX.EXE HIMEMX.EXE
     freedos_take "$himemx" APPINFO/HIMEMX.LSM HIMEMX.LSM
+    freedos_take "$jemm" BIN/JEMM386.EXE JEMM386.EXE
+    freedos_take "$jemm" APPINFO/JEMM.LSM JEMM.LSM
     printf '%s\n' "$FREEDOS_STAMP" > "$FREEDOS_DIR/.packages-sha256"
 fi
 

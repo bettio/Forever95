@@ -46,6 +46,23 @@
 #define XMS_UNLOCK 0x0D00U
 #define XMS_ENABLE_A20 0x0300U
 
+/*
+ * VCPI's switch structure (INT 67h DE0Ch): CR3, the linear addresses of the
+ * GDTR's and the IDTR's values, LDTR, TR, then the entry's EIP and CS.
+ */
+#define VCPI_SWITCH_CR3 0
+#define VCPI_SWITCH_GDTR 4
+#define VCPI_SWITCH_IDTR 8
+#define VCPI_SWITCH_LDTR 12
+#define VCPI_SWITCH_TR 14
+#define VCPI_SWITCH_EIP 16
+#define VCPI_SWITCH_CS 20
+#define VCPI_SWITCH_SIZE 24
+/* The 32-bit TSS VCPI's switch loads, with no I/O map; nothing else reads it. */
+#define TSS_SIZE 104
+#define TSS_IO_MAP 102
+#define PAGE_PRESENT_WRITABLE_USER 0x07U
+
 #define VBE_VERSION_2 0x0200U
 #define VBE_VERSION_3 0x0300U
 #define VBE_MODES_MAX 128
@@ -86,6 +103,10 @@ typedef struct Boot
     uint8_t vbe_mode_info[256];
     uint16_t vbe_modes[VBE_MODES_MAX];
     uint8_t buffer[CHUNK] __attribute__((aligned(4)));
+    bool vcpi;
+    uint8_t vcpi_switch[VCPI_SWITCH_SIZE] __attribute__((aligned(4)));
+    uint8_t tss[TSS_SIZE] __attribute__((aligned(4)));
+    uint8_t idtr[8] __attribute__((aligned(4)));
 } Boot;
 
 static Boot boot;
@@ -835,18 +856,81 @@ static bool a20_on(void)
     return a20_through_8042();
 }
 
+/*
+ * VCPI's switch made ready: the server's page table entries and descriptors,
+ * a page directory over its table, a TSS and the switch structure, the
+ * directory and the table in the buffer staging is done with. Paging goes off
+ * right after the switch and the kernel is handed addresses in F95's memory,
+ * so F95's 64 KB must be mapped where they are: as a memory manager leaves
+ * conventional memory, unlike an upper memory block.
+ */
+static bool vcpi_ready(uint32_t linear)
+{
+    uint32_t buffer = linear + (uint32_t) (uintptr_t) boot.buffer;
+    uint32_t directory = (buffer + F95_LAYOUT_PAGE - 1U) & ~(F95_LAYOUT_PAGE - 1U);
+    uint8_t *directory_at = boot.buffer + (directory - buffer);
+    uint8_t *table_at = directory_at + F95_LAYOUT_PAGE;
+    uint32_t table = (uint32_t) (uintptr_t) table_at;
+    uint16_t table_end = 0;
+    uint32_t entries;
+
+    for (uint32_t i = 0; i < 2U * F95_LAYOUT_PAGE; i++) {
+        directory_at[i] = 0;
+    }
+    if (!f95_vcpi_interface((uint16_t) table,
+                            (uint16_t) (uintptr_t) (boot.go + F95_GO_GDT + F95_GO_VCPI_SELECTOR),
+                            &table_end) ||
+        table_end <= table || table_end > table + F95_LAYOUT_PAGE) {
+        dos16_say("F95: cannot take protected mode through the memory manager's VCPI");
+        return false;
+    }
+    entries = (table_end - table) / 4U;
+    for (uint32_t page = linear / F95_LAYOUT_PAGE; page <= (linear + 0xFFFFU) / F95_LAYOUT_PAGE;
+         page++) {
+        uint32_t entry = page < entries ? read_u32(table_at + page * 4U) : 0;
+
+        if ((entry & 0x01U) == 0 || (entry & ~(F95_LAYOUT_PAGE - 1U)) != page * F95_LAYOUT_PAGE) {
+            dos16_say("F95: cannot start the kernel from memory the memory manager has moved; "
+                      "start F95 in conventional memory");
+            return false;
+        }
+    }
+    write_u32(directory_at, (directory + F95_LAYOUT_PAGE) | PAGE_PRESENT_WRITABLE_USER);
+    put_descriptor(boot.go + F95_GO_GDT + F95_GO_TSS_SELECTOR,
+                   linear + (uint32_t) (uintptr_t) boot.tss, TSS_SIZE - 1U, 0x89U);
+    write_u16(boot.tss + TSS_IO_MAP, TSS_SIZE);
+    write_u32(boot.vcpi_switch + VCPI_SWITCH_CR3, directory);
+    write_u32(boot.vcpi_switch + VCPI_SWITCH_GDTR,
+              linear + (uint32_t) (uintptr_t) (boot.go + F95_GO_GDTR));
+    write_u32(boot.vcpi_switch + VCPI_SWITCH_IDTR, linear + (uint32_t) (uintptr_t) boot.idtr);
+    write_u16(boot.vcpi_switch + VCPI_SWITCH_LDTR, 0);
+    write_u16(boot.vcpi_switch + VCPI_SWITCH_TR, F95_GO_TSS_SELECTOR);
+    write_u32(boot.vcpi_switch + VCPI_SWITCH_EIP, linear + (uint32_t) (uintptr_t) f95_vcpi_32);
+    write_u16(boot.vcpi_switch + VCPI_SWITCH_CS, F95_GO_CODE_SELECTOR);
+
+    return true;
+}
+
 int dos16_main(void)
 {
     Dos16Text text;
 
     /*
-     * In virtual 8086 mode the ports belong to whatever runs DOS, so this
-     * refusal goes through DOS alone.
+     * In virtual 8086 mode the ports belong to whatever runs DOS, so these
+     * refusals go through DOS alone. Windows keeps the processor; a memory
+     * manager such as EMM386 lends protected mode through VCPI, if it offers it.
      */
     if (dos16_virtual_8086()) {
-        dos16_screen_line("F95: Forever95 cannot start inside Windows, or while a memory manager "
-                          "such as EMM386 runs DOS in virtual 8086 mode");
-        return 1;
+        if (dos16_windows_runs()) {
+            dos16_screen_line("F95: Forever95 cannot start inside Windows");
+            return 1;
+        }
+        if (!dos16_vcpi()) {
+            dos16_screen_line("F95: Forever95 cannot start while a memory manager runs DOS in "
+                              "virtual 8086 mode and offers no VCPI");
+            return 1;
+        }
+        boot.vcpi = true;
     }
     if ((dos16_version() & 0xFFU) < DOS_VERSION_LOWEST) {
         dos16_say("F95: Forever95 needs DOS 3 or later");
@@ -880,9 +964,14 @@ int dos16_main(void)
     build_go();
     dos16_commit_caches();
     dos16_flush();
-    if (!a20_on()) {
+    /* A memory manager keeps A20 on for its own memory, and emulates it for DOS alone. */
+    if (!boot.vcpi && !a20_on()) {
         release_staging();
         dos16_say("F95: the A20 line could not be turned on");
+        return 1;
+    }
+    if (boot.vcpi && !vcpi_ready(dos16_segment() << 4)) {
+        release_staging();
         return 1;
     }
 
@@ -901,6 +990,16 @@ int dos16_main(void)
     if (boot.video && !f95_vbe_set(boot.vbe_mode)) {
         release_staging();
         dos16_say("F95: the display's mode could not be set");
+        return 1;
+    }
+    if (boot.vcpi) {
+        uint32_t linear = dos16_segment() << 4;
+
+        dos16_serial_line("F95: starting the kernel through VCPI");
+        f95_vcpi_switch(linear + (uint32_t) (uintptr_t) boot.vcpi_switch,
+                        linear + (uint32_t) (uintptr_t) boot.go);
+        release_staging();
+        dos16_say("F95: cannot switch to protected mode through the memory manager's VCPI");
         return 1;
     }
     dos16_serial_line("F95: starting the kernel");

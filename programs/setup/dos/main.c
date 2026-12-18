@@ -680,12 +680,23 @@ static void start_f95(void)
 
 int dos16_main(void)
 {
-    /* In virtual 8086 mode the ports belong to whatever runs DOS: this goes through DOS alone. */
+    /*
+     * In virtual 8086 mode the ports belong to whatever runs DOS: these go
+     * through DOS alone. Under a memory manager that offers VCPI, F95 starts
+     * Forever95 through it, so Setup goes on.
+     */
     if (dos16_virtual_8086()) {
-        dos16_screen_line("Setup cannot run inside Windows, or while a memory manager such as "
-                          "EMM386 runs DOS in virtual 8086 mode. Restart the computer in MS-DOS "
-                          "mode, then run Setup again.");
-        return 1;
+        if (dos16_windows_runs()) {
+            dos16_screen_line("Setup cannot run inside Windows. Restart the computer in MS-DOS "
+                              "mode, then run Setup again.");
+            return 1;
+        }
+        if (!dos16_vcpi()) {
+            dos16_screen_line("Setup cannot run while a memory manager runs DOS in virtual 8086 "
+                              "mode and offers no VCPI, which Forever95 needs to start. Restart "
+                              "the computer without it, then run Setup again.");
+            return 1;
+        }
     }
     if ((dos16_version() & 0xFFU) < DOS_VERSION_LOWEST) {
         dos16_say("SETUP: Setup needs DOS 3 or later");

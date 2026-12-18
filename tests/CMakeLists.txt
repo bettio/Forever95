@@ -9211,6 +9211,25 @@ if(FOREVER95_GUI)
         forever95_add_f95_test(NAME runtime.f95_freedos DISK f95_freedos
                                FILE ${f95_freedos_files} ${f95_mode_steps})
     endif()
+    # F95 under a memory manager (ADR-464): FreeDOS in virtual 8086 mode under
+    # JEMM386. With VCPI turned off F95 says it cannot start, its words sent
+    # to COM1 by AUTOEXEC.BAT, and DOS goes on; with VCPI back on F95 takes
+    # protected mode through it and starts the kernel.
+    if(f95_freedos_disk AND EXISTS "${FOREVER95_FREEDOS_DIR}/JEMM386.EXE" AND
+       EXISTS "${FOREVER95_FREEDOS_DIR}/HIMEMX.EXE")
+        forever95_add_f95_test(
+            NAME runtime.f95_jemm DISK f95_freedos
+            FILE ${f95_freedos_files}
+                 "C:\\FDCONFIG.SYS=${CMAKE_CURRENT_SOURCE_DIR}/disks/f95_jemm_fdconfig.sys"
+                 "C:\\AUTOEXEC.BAT=${CMAKE_CURRENT_SOURCE_DIR}/disks/f95_jemm_autoexec.bat"
+                 "C:\\FDOS\\BIN\\HIMEMX.EXE=${FOREVER95_FREEDOS_DIR}/HIMEMX.EXE"
+                 "C:\\FDOS\\BIN\\JEMM386.EXE=${FOREVER95_FREEDOS_DIR}/JEMM386.EXE"
+            BOOT_DONE "1:RUN: waiting for input"
+            TIMEOUT 90
+            EXPECT "F95: Forever95 cannot start while a memory manager runs DOS in virtual 8086 mode and offers no VCPI"
+                   "F95: starting the kernel through VCPI" "INIT: starting SHELL.EXE"
+            REJECT "F95: Forever95 cannot start inside Windows")
+    endif()
     forever95_build_f95_disk(NAME f95_msdos KIND msdos BASE hand_shell BASE_ONLY
                              OUT_VARIABLE f95_msdos_disk)
     forever95_build_f95_disk(NAME f95_msdos_hand KIND msdos BASE hand_shell PC_INSTALLER

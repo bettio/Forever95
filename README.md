@@ -31,7 +31,8 @@ digest, into `opt/freedos`: they start the disk that starts Forever95 from
 DOS, and without them that disk and its test are left out. With them come
 FreeDOS's CD driver and CD extender, UDVD2 and SHSUCDX, and the XMS manager
 the driver needs, HIMEMX, for the FreeDOS machine Setup's CD installs
-Forever95 on.
+Forever95 on, and the memory manager JEMM386, under which a test starts
+Forever95 through VCPI.
 
 ```sh
 ./tools/build-cross-toolchain.sh   # i386-elf binutils and gcc into opt/cross

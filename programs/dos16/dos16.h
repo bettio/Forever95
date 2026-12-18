@@ -99,6 +99,8 @@ void dos16_flush(void);
 void dos16_commit_caches(void);
 uint32_t dos16_exit_code(void);
 bool dos16_virtual_8086(void);
+bool dos16_windows_runs(void);
+bool dos16_vcpi(void);
 void dos16_serial_put(char c);
 
 /* dos16.c: the BIOS, and the CD extender's interface (MSCDEX's, which SHSUCDX answers too) */

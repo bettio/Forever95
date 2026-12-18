@@ -390,6 +390,40 @@ bool dos16_virtual_8086(void)
     return (status & 1U) != 0;
 }
 
+/*
+ * Whether Windows runs DOS: INT 2Fh AX=1600h answers the version of Windows'
+ * enhanced mode in AL, or 01h or FFh for Windows/386 2.x, and leaves 00h or
+ * 80h without it.
+ */
+bool dos16_windows_runs(void)
+{
+    uint32_t ax;
+
+    __asm__ volatile("int $0x2F" : "=a"(ax) : "a"(0x1600U) : "ebx", "ecx", "edx", "cc", "memory");
+    ax &= 0xFFU;
+
+    return ax != 0x00U && ax != 0x80U;
+}
+
+/*
+ * Whether a VCPI server answers, the interface through which a memory manager
+ * that runs DOS in virtual 8086 mode lets a program take protected mode: INT
+ * 67h AX=DE00h leaves AH 0. INT 67h is called only if its vector is set.
+ */
+bool dos16_vcpi(void)
+{
+    uint32_t vector = 0;
+    uint32_t ax;
+
+    dos16_far_read(0x67U * 4U, &vector, sizeof(vector));
+    if (vector == 0) {
+        return false;
+    }
+    __asm__ volatile("int $0x67" : "=a"(ax) : "a"(0xDE00U) : "ebx", "ecx", "edx", "cc", "memory");
+
+    return (ax & 0xFF00U) == 0;
+}
+
 void dos16_serial_put(char c)
 {
     for (uint32_t tries = 0; tries < COM1_TRIES; tries++) {

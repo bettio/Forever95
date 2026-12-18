@@ -422,3 +422,44 @@ bool f95_vbe_set(uint32_t mode)
 
     return (ax & 0xFFFFU) == VBE_OK;
 }
+
+/*
+ * VCPI's protected-mode interface (INT 67h DE01h): the server fills the start
+ * of page table 0 at ES:DI with its own entries, the first megabyte mapped as
+ * virtual 8086 mode sees it, and its three descriptors at DS:SI, and leaves
+ * DI past its last entry. Both are offsets in F95's segment.
+ */
+bool f95_vcpi_interface(uint16_t table, uint16_t descriptors, uint16_t *table_end)
+{
+    uint32_t ax;
+    uint32_t di = table;
+    uint32_t si = descriptors;
+
+    __asm__ volatile("push %%es\n\t"
+                     "push %%ds\n\t"
+                     "pop %%es\n\t"
+                     "int $0x67\n\t"
+                     "pop %%es"
+                     : "=a"(ax), "+D"(di), "+S"(si)
+                     : "a"(0xDE01U)
+                     : "ebx", "ecx", "edx", "memory");
+    *table_end = (uint16_t) di;
+
+    return (ax & 0xFF00U) == 0;
+}
+
+/*
+ * VCPI's switch to protected mode (INT 67h DE0Ch): the server loads the
+ * structure's CR3, GDTR, IDTR, LDTR and TR and jumps to its CS:EIP with
+ * interrupts off, EBX, the block's linear address, as it was. A server that
+ * comes back has refused.
+ */
+void f95_vcpi_switch(uint32_t structure, uint32_t block)
+{
+    __asm__ volatile("cli\n\t"
+                     "int $0x67\n\t"
+                     "sti"
+                     :
+                     : "a"(0xDE0CU), "S"(structure), "b"(block)
+                     : "ecx", "edx", "memory");
+}

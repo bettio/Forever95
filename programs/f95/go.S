@@ -74,6 +74,25 @@ f95_go:
     /* A section of its own, so the i386 audit reads it as 32-bit code. */
     .section .text32, "ax"
     .code32
+
+/*
+ * VCPI's way in (INT 67h DE0Ch): the server enters here in protected mode
+ * with paging on through F95's own tables, which map F95's memory where it
+ * is, so this code is at the same address either way. EBX is still the
+ * block: a server changes only EAX and ESI. Paging goes off, and with it what
+ * a memory manager may have turned on that a kernel GRUB starts never sees:
+ * ring 0's write protection, alignment checks, the task-switched mark. Then
+ * the steps below, as from f95_go.
+ */
+    .globl f95_vcpi_32
+f95_vcpi_32:
+    movl %cr0, %eax
+    andl $0x7FFAFFF7, %eax
+    movl %eax, %cr0
+    xorl %eax, %eax
+    movl %eax, %cr3
+    jmp f95_go_32
+
     .globl f95_go_32
 f95_go_32:
     movw $F95_GO_DATA_SELECTOR, %ax

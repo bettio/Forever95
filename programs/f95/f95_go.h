@@ -32,11 +32,15 @@
 #define F95_GO_ZERO_SIZE 8
 #define F95_GO_ZEROS_MAX 8
 #define F95_GO_GDT (F95_GO_ZERO + F95_GO_ZERO_SIZE * F95_GO_ZEROS_MAX)
-#define F95_GO_GDT_ENTRIES 3
+#define F95_GO_GDT_ENTRIES 7
 #define F95_GO_SIZE (F95_GO_GDT + 8 * F95_GO_GDT_ENTRIES)
 
 #define F95_GO_CODE_SELECTOR 0x08
 #define F95_GO_DATA_SELECTOR 0x10
+/* VCPI's switch loads a task register, so the table holds a TSS. */
+#define F95_GO_TSS_SELECTOR 0x18
+/* The first of the three descriptors a VCPI server fills (INT 67h DE01h). */
+#define F95_GO_VCPI_SELECTOR 0x20
 
 /* What a Multiboot kernel finds in EAX. */
 #define F95_GO_MULTIBOOT_MAGIC 0x2BADB002

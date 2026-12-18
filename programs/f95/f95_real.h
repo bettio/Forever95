@@ -33,6 +33,9 @@ uint32_t f95_xms_call(F95XmsRegisters *registers);
 extern uint32_t f95_xms_entry;
 __attribute__((noreturn)) void f95_go(const uint8_t *block);
 void f95_go_32(void);
+void f95_vcpi_32(void);
+bool f95_vcpi_interface(uint16_t table, uint16_t descriptors, uint16_t *table_end);
+void f95_vcpi_switch(uint32_t structure, uint32_t block);
 
 /* real.c: the BIOS */
 bool f95_bios_memory_map(uint32_t *cursor, uint8_t entry[24], uint32_t *size);
