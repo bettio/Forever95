@@ -5,7 +5,8 @@
 #
 # Installs qemu-system-i386, grub-mkrescue, xorriso and mtools into
 # $PROJECT_ROOT/opt/tools without root, by extracting distribution packages,
-# and Open Watcom 2.0 into $PROJECT_ROOT/opt/watcom.
+# Open Watcom 2.0 into $PROJECT_ROOT/opt/watcom, and FreeDOS's kernel and
+# command interpreter into $PROJECT_ROOT/opt/freedos.
 #
 # Package paths are resolved from the archive index at run time rather than
 # hardcoded, so the script keeps working as the host distribution moves on.
@@ -29,6 +30,15 @@ WATCOM_URL="https://github.com/open-watcom/open-watcom-v2/releases/download/2026
 WATCOM_SHA256="04dad87fb4193e697cdfb6ad3a32c92c8ea58ae1e4aa2dddddfedd52b25753d5"
 WATCOM_PARTS="./binl64 ./h ./lib286 ./license.txt ./readme.txt"
 
+# FreeDOS starts the disks on which the committed tests start Forever95 from
+# DOS through F95 (ADR-450). Two packages of FreeDOS 1.3, each pinned by its
+# digest; from them only the kernel, the 386 one that reads FAT32, and
+# FreeCOM, beside the records that name where their sources are (GPL-2).
+FREEDOS_DIR="${FREEDOS_DIR:-$PROJECT_ROOT/opt/freedos}"
+FREEDOS_URL="https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/1.3/base"
+FREEDOS_KERNEL_SHA256="1efdba830a473891bf4c5c81e1858d86c247a0c2a03f00d69b5f40969c442905"
+FREEDOS_FREECOM_SHA256="25fef0309e94e87b88b634452b780bd2821fb6d94b0d0e149ad97633ea7d6be7"
+
 log() {
     printf '=== %s\n' "$*"
 }
@@ -41,7 +51,7 @@ if [ -z "$SUITE" ]; then
     exit 1
 fi
 
-for tool in curl dpkg-deb xzcat tar sha256sum; do
+for tool in curl dpkg-deb xzcat tar sha256sum python3; do
     command -v "$tool" >/dev/null 2>&1 || {
         printf 'missing prerequisite: %s\n' "$tool" >&2
         exit 1
@@ -110,6 +120,47 @@ if [ "$(cat "$WATCOM_DIR/.snapshot-sha256" 2>/dev/null)" != "$WATCOM_SHA256" ]; 
     # shellcheck disable=SC2086 # the parts are separate words on purpose
     xzcat "$archive" | tar -x -C "$WATCOM_DIR" $WATCOM_PARTS
     printf '%s\n' "$WATCOM_SHA256" > "$WATCOM_DIR/.snapshot-sha256"
+fi
+
+# A package's file, taken out under the name the disks give it.
+freedos_take() {
+    archive="$1"
+    member="$2"
+    name="$3"
+    python3 -I -c 'import sys, zipfile; open(sys.argv[3], "wb").write(zipfile.ZipFile(sys.argv[1]).read(sys.argv[2]))' \
+        "$archive" "$member" "$FREEDOS_DIR/$name"
+}
+
+freedos_package() {
+    package="$1"
+    digest="$2"
+    archive="$CACHE_DIR/freedos-$package-$digest.zip"
+    if [ ! -s "$archive" ]; then
+        log "downloading FreeDOS's $package"
+        curl -fSL --no-progress-meter -o "$archive.part" "$FREEDOS_URL/$package.zip"
+        mv "$archive.part" "$archive"
+    fi
+    if [ "$(sha256sum "$archive" | cut -d' ' -f1)" != "$digest" ]; then
+        printf "FreeDOS's %s does not match its pinned digest: %s\n" "$package" "$archive" >&2
+        exit 1
+    fi
+    printf '%s\n' "$archive"
+}
+
+# As for Open Watcom, the stamp names the packages a tree came from.
+FREEDOS_STAMP="$FREEDOS_KERNEL_SHA256 $FREEDOS_FREECOM_SHA256"
+if [ "$(cat "$FREEDOS_DIR/.packages-sha256" 2>/dev/null)" != "$FREEDOS_STAMP" ]; then
+    mkdir -p "$CACHE_DIR"
+    kernel=$(freedos_package kernel "$FREEDOS_KERNEL_SHA256")
+    freecom=$(freedos_package freecom "$FREEDOS_FREECOM_SHA256")
+    log "extracting FreeDOS"
+    rm -rf "$FREEDOS_DIR"
+    mkdir -p "$FREEDOS_DIR"
+    freedos_take "$kernel" BIN/KERNL386.SYS KERNEL.SYS
+    freedos_take "$kernel" APPINFO/KERNEL.LSM KERNEL.LSM
+    freedos_take "$freecom" BIN/COMMAND.COM COMMAND.COM
+    freedos_take "$freecom" APPINFO/FREECOM.LSM FREECOM.LSM
+    printf '%s\n' "$FREEDOS_STAMP" > "$FREEDOS_DIR/.packages-sha256"
 fi
 
 log "verifying"

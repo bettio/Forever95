@@ -9166,6 +9166,28 @@ if(FOREVER95_GUI)
         SYSTEM hand_ide_sound
         INIT)
 
+    # Forever95 started from DOS by F95 (ADR-450), on hand.shell's C: with a
+    # DOS that boots: FreeDOS's, for the committed test and image. Boot 1
+    # reaches the desktop and restarts the machine from the Shut Down box;
+    # boot 2 starts the disk's DOS again, and F95 starts Forever95 again.
+    set(f95_restart_steps
+        BOOTS 2
+        TIMEOUT 150
+        BOOT_INPUT "1:f95_restart.script:RUN: waiting for input"
+        BOOT_DONE "2:RUN: waiting for input"
+        BOOT_EXPECT "1:F95: starting Forever95" "1:F95: starting the kernel"
+                    "1:INIT: the session ended to restart" "1:RUN: restart"
+                    "2:F95: starting Forever95" "2:F95: starting the kernel"
+                    "2:INIT: starting SHELL.EXE")
+    forever95_build_f95_disk(NAME f95_freedos KIND freedos BASE hand_shell WORDS exit=qemu
+                             OUT_VARIABLE f95_freedos_disk)
+    forever95_build_f95_disk(NAME f95_freedos_hand KIND freedos BASE hand_shell
+                             OUT_VARIABLE f95_freedos_hand_disk)
+    if(f95_freedos_disk)
+        forever95_add_f95_test(NAME runtime.f95_freedos DISK f95_freedos ${f95_restart_steps})
+        forever95_add_f95_hand_image(NAME hand.f95 DISK f95_freedos_hand)
+    endif()
+
     # Acrobat Reader 3.01's installer from hand.shell's Run box, its boxes held
     # to Windows 95's W1 shots (local, the assets build only), on a copy of the
     # image's IDE disk: the install writes more than the RAM disk keeps.

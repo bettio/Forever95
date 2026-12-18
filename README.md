@@ -25,11 +25,14 @@ The scripts take QEMU, GRUB, xorriso and mtools from the Ubuntu archive. On
 another distribution, set `SUITE=<ubuntu codename>`, or provide those tools
 yourself. The second also unpacks Open Watcom 2.0, a snapshot pinned by its
 digest, into `opt/watcom`: it builds the 16-bit Windows test programs and
-nothing else, and without it those programs and their tests are left out.
+nothing else, and without it those programs and their tests are left out. It
+also fetches FreeDOS 1.3's kernel and command interpreter, each pinned by its
+digest, into `opt/freedos`: they start the disk that starts Forever95 from
+DOS, and without them that disk and its test are left out.
 
 ```sh
 ./tools/build-cross-toolchain.sh   # i386-elf binutils and gcc into opt/cross
-./tools/bootstrap-tools.sh         # qemu, grub, xorriso, mtools into opt/tools; Open Watcom
+./tools/bootstrap-tools.sh         # qemu, grub, xorriso, mtools into opt/tools; Open Watcom; FreeDOS
 ```
 
 ### 2. Supply the programs
@@ -279,6 +282,12 @@ console's window until a line starts with Ctrl+Z, with `CONSOLE.EXE`,
 Forever95's own console window (`programs/`). Run `cmake --preset dev-gui` again after adding files to
 `local/`. A target that does not exist means its files were not found.
 
+`hand.f95.img` has no ISO beside it: it is a disk that starts DOS, as a PC's did, with
+`hand.shell`'s C: on it. FreeDOS starts from it, from bootstrap's `opt/freedos`, and its
+`AUTOEXEC.BAT` ends with `C:\WINDOWS\F95.COM`, Forever95's own DOS command, which starts
+Forever95 from DOS as `WIN.COM` started Windows 95. Build it with
+`cmake --build build-dev-gui --target tests/hand.f95.img`.
+
 ### 4. Run one
 
 ```sh
@@ -303,6 +312,14 @@ through the host's sound server, add
 ```
 
 with `pipewire` or `alsa` in place of `pa` where PulseAudio is not there.
+
+A disk with no ISO, as `hand.f95.img`, boots by itself; without `-no-reboot`, a restart starts
+its DOS again:
+
+```sh
+qemu-system-i386 -drive file=build-dev-gui/tests/hand.f95.img,format=raw,if=ide,index=0 \
+    -m 64 -vga std -serial stdio
+```
 
 Click in the window to give the mouse to the guest, and press Ctrl+Alt+G to
 take it back. When the program is closed, init says so in its window and

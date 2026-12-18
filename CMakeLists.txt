@@ -19,6 +19,7 @@ include(cmake/DosFixtures.cmake)
 include(cmake/Programs.cmake)
 include(cmake/Components.cmake)
 include(cmake/QemuTest.cmake)
+include(cmake/F95.cmake)
 include(cmake/HistoricalBinaries.cmake)
 include(cmake/W95tTests.cmake)
 

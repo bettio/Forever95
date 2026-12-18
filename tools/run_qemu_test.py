@@ -113,7 +113,11 @@ def build_command(args):
     if (drive_copy or slave_copy) and args.iso:
         command += ["-boot", "d"]
 
-    if args.iso:
+    # A disk boot (ADR-450): the BIOS starts the master's own boot code, as a
+    # machine with DOS on its disk starts, and DOS starts the kernel.
+    if getattr(args, "disk_boot", False):
+        command += ["-boot", "c"]
+    elif args.iso:
         command += ["-cdrom", args.iso]
     else:
         command += ["-kernel", args.kernel]
@@ -315,13 +319,14 @@ def until_line(output, until, prefix=STDOUT_PREFIX):
 
 
 def run_guest(command, timeout, screendump=None, qmp_socket=None, input_batches=None,
-              input_ready=INPUT_READY_MARKER, until=None, shot_dump=None):
+              input_ready=INPUT_READY_MARKER, until=None, shot_dump=None, end_at=None):
     """Return (output, timed_out, screendump_error).
 
     Output is drained on a helper thread so that a guest which never terminates
     still leaves behind everything it managed to print before being killed.
     With @p until, the guest is ended once a whole program line holding it has
-    come: what it does after that is not looked at. With @p shot_dump, each
+    come: what it does after that is not looked at. With @p end_at, it is
+    ended once anything it prints holds that text. With @p shot_dump, each
     whole line saying SHOTS took a shot calls it with the shot's name, as the
     line comes.
     """
@@ -357,6 +362,9 @@ def run_guest(command, timeout, screendump=None, qmp_socket=None, input_batches=
                 dump_shots(lines)
             if until is not None and b"\n" in chunk and until_line(
                     b"".join(chunks).decode("utf-8", errors="replace"), until):
+                process.kill()
+                break
+            if end_at is not None and end_at.encode() in b"".join(chunks):
                 process.kill()
                 break
             if screendump and not captured and FRAME_READY_MARKER.encode() in b"".join(chunks):
@@ -628,12 +636,18 @@ def run_boots(args, command):
     failures = []
     timed_out = False
     for boot in range(1, args.boots + 1):
-        text, timed_out, errors = run_guest(command, args.timeout)
+        batches, ready = args.boot_batches.get(boot, (None, INPUT_READY_MARKER))
+        end_at = args.boot_done.get(boot)
+        text, timed_out, errors = run_guest(command, args.timeout, None,
+                                            args.qmp_socket if batches is not None else None,
+                                            batches, ready, None, None, end_at)
         output += f"HOST: boot {boot}\n" + text
         wanted = [marker for number, marker in args.expect_boot if number == boot]
+        if batches is not None and ready not in text:
+            errors.append(f"missing {ready}")
         failures += [f"boot {boot}: {failure}" for failure in
                      errors + evaluate(text, timed_out, wanted, args.reject, args.expect_failure,
-                                       args.done_marker, args.allow_fault)]
+                                       end_at or args.done_marker, args.allow_fault)]
         if timed_out:
             break
     failures += [f"--expect-boot names boot {number}, of {args.boots}"
@@ -671,6 +685,18 @@ def main():
                         metavar=("BOOT", "TEXT"),
                         help="substring that must appear in that boot's output, counted from 1 "
                              "(repeatable)")
+    parser.add_argument("--boot-input", action="append", default=[], nargs=3,
+                        metavar=("BOOT", "FILE", "READY"),
+                        help="input to inject through QMP in that boot once it prints READY "
+                             "(repeatable, one a boot)")
+    parser.add_argument("--boot-done", action="append", default=[], nargs=2,
+                        metavar=("BOOT", "TEXT"),
+                        help="end that boot once it prints TEXT, which is then its line for "
+                             "having finished well (repeatable, one a boot)")
+    parser.add_argument("--disk-boot", action="store_true",
+                        help="boot the --drive disk through the BIOS, with no ISO and no "
+                             "kernel of the harness's: the disk's DOS starts the kernel "
+                             "(ADR-450)")
     parser.add_argument("--rtc", metavar="DATETIME",
                         help="start the guest's clock here, as YYYY-MM-DDTHH:MM:SS")
     parser.add_argument("--timeout", type=float, default=10.0)
@@ -727,8 +753,10 @@ def main():
                              "line of its own")
     args = parser.parse_args()
 
-    if not args.iso and not args.kernel:
-        parser.error("one of --iso or --kernel is required")
+    if args.disk_boot and (args.iso or args.kernel or not args.drive):
+        parser.error("--disk-boot needs --drive, and takes no --iso or --kernel")
+    if not args.iso and not args.kernel and not args.disk_boot:
+        parser.error("one of --iso, --kernel or --disk-boot is required")
 
     if args.screendump and not args.golden:
         parser.error("--screendump needs --golden")
@@ -750,6 +778,20 @@ def main():
         parser.error("--expect-boot takes a boot's number, then its text")
     if args.expect_boot and args.boots == 1:
         parser.error("--expect-boot needs --boots")
+    done_entries = args.boot_done
+    args.boot_batches = {}
+    args.boot_done = {}
+    try:
+        for number, script, ready in args.boot_input:
+            args.boot_batches[int(number)] = (read_input_script(script), ready)
+        for number, text in done_entries:
+            args.boot_done[int(number)] = text
+    except ValueError as error:
+        parser.error(f"--boot-input and --boot-done take a boot's number first: {error}")
+    except OSError as error:
+        parser.error(str(error))
+    if (args.boot_batches or args.boot_done) and args.boots == 1:
+        parser.error("--boot-input and --boot-done need --boots")
 
     args.drive_copy = None
     if args.drive:
@@ -783,7 +825,7 @@ def main():
 
     socket_dir = None
     args.qmp_socket = None
-    if args.screendump or input_batches is not None or args.shot_dumps:
+    if args.screendump or input_batches is not None or args.shot_dumps or args.boot_batches:
         # A Unix socket path is short, which a build tree's path may not be.
         socket_dir = tempfile.mkdtemp(prefix="f95-qmp-")
         args.qmp_socket = os.path.join(socket_dir, "qmp.sock")

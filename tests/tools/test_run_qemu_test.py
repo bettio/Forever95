@@ -30,7 +30,9 @@ another test's stay, and --shot-dumps refuses what needs QMP for itself.
 Booted several times, a guest that counts its boots in a file finds each time
 what the boot before it wrote. Each boot is held as a run of its own, with the
 markers given its number and the markers rejected, and one that runs out of
-time ends the series.
+time ends the series. A boot given a done text ends when the text comes, and
+that is its line for having finished well. A disk boot starts the master
+through the BIOS, with no ISO and no kernel of QEMU's.
 
 A run's copy of a disk reads back as its source, whatever an earlier run left
 under its name, and only the blocks that hold data are written: the free space
@@ -265,12 +267,13 @@ def main():
 
     count = os.path.join(work, "boots.txt")
 
-    def boot(times, markers, reject=(), timeout=30):
+    def boot(times, markers, reject=(), timeout=30, done=None):
         if os.path.exists(count):
             os.unlink(count)
         args = argparse.Namespace(boots=times, timeout=timeout, expect_boot=markers,
                                   reject=list(reject), expect_failure=False,
-                                  done_marker=harness.PASS_MARKER, allow_fault=[])
+                                  done_marker=harness.PASS_MARKER, allow_fault=[],
+                                  boot_batches={}, boot_done=done or {}, qmp_socket=None)
         return harness.run_boots(args, [sys.executable, "-c", BOOTED, count])
 
     output, timed_out, found = boot(2, [(1, "booted 1 times"), (2, "booted 2 times")])
@@ -291,6 +294,9 @@ def main():
     expect("a boot out of time ends the series",
            timed_out and "HOST: boot 3\n" in output and "HOST: boot 4" not in output and
            "boot 3: HOST_RESULT: TIMEOUT" in found)
+    output, timed_out, found = boot(3, [], done={3: "booted 3 times"}, timeout=10)
+    expect("a boot ends at its done text, its line for having finished well",
+           not timed_out and found == [] and output.endswith("booted 3 times\n"))
 
     # The IDE disks (ADR-194, ADR-195): each drive the copy made for the run, and an
     # ISO booted first whenever a disk is there.
@@ -341,6 +347,14 @@ def main():
     expect("the command beside the log, as a shell takes it back",
            saved == Path(work, "saved.qemu") and saved.exists() and
            shlex.split(saved.read_text(encoding="utf-8")) == run)
+
+    args = argparse.Namespace(qemu="qemu", memory=64, cpu=None, rtc=None, qmp_socket=None,
+                              drive_copy="c.img", slave_copy=None, iso=None, kernel=None,
+                              append=None, initrd=None, vga=None, disk_boot=True)
+    disk = harness.build_command(args)
+    expect("a disk boot starts the master through the BIOS",
+           "-boot" in disk and disk[disk.index("-boot") + 1] == "c" and
+           "-cdrom" not in disk and "-kernel" not in disk)
 
     for failure in failures:
         print(f"FAIL {failure}")
