@@ -74,6 +74,232 @@ void f95_port_92_a20(void)
     __asm__ volatile("outb %0, $0x92" : : "a"(value));
 }
 
+/* A pause of about a microsecond: a write to the POST port, as PCs' boot code has long used. */
+void f95_io_delay(void)
+{
+    __asm__ volatile("outb %%al, $0x80" : : "a"(0));
+}
+
+#define KBC_DATA_PORT 0x60U
+#define KBC_STATUS_PORT 0x64U
+#define KBC_COMMAND_PORT 0x64U
+
+#define KBC_STATUS_WAITING 0x01U
+#define KBC_STATUS_BUSY 0x02U
+#define KBC_STATUS_MOUSE 0x20U
+
+#define KBC_KEYBOARD_OFF 0xADU
+#define KBC_KEYBOARD_ON 0xAEU
+#define KBC_READ_OUTPUT 0xD0U
+#define KBC_WRITE_OUTPUT 0xD1U
+#define KBC_END_SEQUENCE 0xFFU
+
+#define KBC_OUTPUT_NO_RESET 0x01U
+#define KBC_OUTPUT_A20 0x02U
+/* What IBM's AT has at rest with the line open. */
+#define KBC_OUTPUT_AT_REST 0xDFU
+
+/*
+ * A quarter of a second where a pause is shortest, so that even there a slow
+ * controller gets more than its 100 milliseconds.
+ */
+#define KBC_WAIT_PAUSES 500000U
+
+static uint8_t port_in(uint16_t port)
+{
+    uint8_t value;
+
+    __asm__ volatile("inb %1, %0" : "=a"(value) : "Nd"(port));
+
+    return value;
+}
+
+static void port_out(uint16_t port, uint8_t value)
+{
+    __asm__ volatile("outb %0, %1" : : "a"(value), "Nd"(port));
+}
+
+static uint32_t interrupts_off(void)
+{
+    uint32_t flags;
+
+    __asm__ volatile("pushfl\n\t"
+                     "popl %0\n\t"
+                     "cli"
+                     : "=r"(flags)
+                     :
+                     : "cc", "memory");
+
+    return flags;
+}
+
+static void interrupts_restore(uint32_t flags)
+{
+    __asm__ volatile("pushl %0\n\t"
+                     "popfl"
+                     :
+                     : "r"(flags)
+                     : "cc", "memory");
+}
+
+static bool kbc_wait_ready(void)
+{
+    uint8_t status = port_in(KBC_STATUS_PORT);
+    uint32_t pauses = 0U;
+
+    /* Some controllers take no command while a byte of theirs waits, so it has to go too. */
+    while ((status & (KBC_STATUS_WAITING | KBC_STATUS_BUSY)) != 0U && pauses < KBC_WAIT_PAUSES) {
+        if ((status & KBC_STATUS_WAITING) != 0U) {
+            (void) port_in(KBC_DATA_PORT);
+        }
+        /* The controller needs a moment before its status shows that a byte is gone. */
+        f95_io_delay();
+        status = port_in(KBC_STATUS_PORT);
+        pauses++;
+    }
+
+    /* Only the busy bit forbids writing; an odd controller may never clear the other one. */
+    return (status & KBC_STATUS_BUSY) == 0U;
+}
+
+static bool kbc_write(uint16_t port, uint8_t value)
+{
+    if (!kbc_wait_ready()) {
+        return false;
+    }
+    port_out(port, value);
+
+    return true;
+}
+
+static bool kbc_read_output(uint8_t *state)
+{
+    if (!kbc_write(KBC_COMMAND_PORT, KBC_READ_OUTPUT)) {
+        return false;
+    }
+
+    /* Waiting for the controller to be ready would drop the answer, so this wait is its own. */
+    uint8_t status = port_in(KBC_STATUS_PORT);
+    uint32_t pauses = 0U;
+
+    while ((status & (KBC_STATUS_WAITING | KBC_STATUS_MOUSE)) != KBC_STATUS_WAITING &&
+           pauses < KBC_WAIT_PAUSES) {
+        if ((status & KBC_STATUS_WAITING) != 0U) {
+            (void) port_in(KBC_DATA_PORT);
+        }
+        f95_io_delay();
+        status = port_in(KBC_STATUS_PORT);
+        pauses++;
+    }
+
+    if ((status & (KBC_STATUS_WAITING | KBC_STATUS_MOUSE)) == KBC_STATUS_WAITING) {
+        *state = port_in(KBC_DATA_PORT);
+        return true;
+    }
+
+    /* Some imitations take the question and never answer it, but can still open the line. */
+    *state = KBC_OUTPUT_AT_REST;
+
+    return (status & KBC_STATUS_BUSY) == 0U;
+}
+
+static bool kbc_open_line_alone(void)
+{
+    uint8_t state;
+
+    if (!kbc_read_output(&state)) {
+        return false;
+    }
+    state = (uint8_t) (state | KBC_OUTPUT_NO_RESET | KBC_OUTPUT_A20);
+
+    return kbc_write(KBC_COMMAND_PORT, KBC_WRITE_OUTPUT) && kbc_write(KBC_DATA_PORT, state) &&
+           kbc_wait_ready();
+}
+
+static bool kbc_open_line_standard(void)
+{
+    /* The last byte is written only once the new state was taken, so it tells of that too. */
+    return kbc_write(KBC_COMMAND_PORT, KBC_WRITE_OUTPUT) &&
+           kbc_write(KBC_DATA_PORT, KBC_OUTPUT_AT_REST) &&
+           kbc_write(KBC_COMMAND_PORT, KBC_END_SEQUENCE);
+}
+
+/*
+ * There are two ways because neither suits every PC. The first changes the A20 line
+ * alone and leaves the keyboard's and the mouse's bits as they are, but a controller may
+ * ignore any state but DFh and DDh. The second is the fixed sequence that they all know,
+ * from Intel's datasheet of the 6300ESB I/O Controller Hub. The time that a byte is given
+ * follows the USB PC Legacy Compatibility Specification 0.9 (5.6), which allows a
+ * controller 100 milliseconds. Interrupts stay off meanwhile, for the BIOS's own would
+ * read the keyboard's bytes.
+ */
+bool f95_8042_a20(bool standard)
+{
+    uint32_t flags = interrupts_off();
+    bool taken = false;
+
+    if (standard) {
+        taken = kbc_open_line_standard();
+    } else if (kbc_write(KBC_COMMAND_PORT, KBC_KEYBOARD_OFF)) {
+        taken = kbc_open_line_alone();
+        /* The line's state is settled by now, so a failure here does not change the answer. */
+        (void) kbc_write(KBC_COMMAND_PORT, KBC_KEYBOARD_ON);
+    }
+    interrupts_restore(flags);
+
+    return taken;
+}
+
+uint32_t f95_bios_ticks(void)
+{
+    uint32_t ticks;
+
+    /* One 32-bit read, so that the clock's interrupt cannot fall between two halves. */
+    __asm__ volatile("pushw %%es\n\t"
+                     "xorl %0, %0\n\t"
+                     "movw %w0, %%es\n\t"
+                     "movl %%es:0x046C, %0\n\t"
+                     "popw %%es"
+                     : "=r"(ticks)
+                     :
+                     : "cc");
+
+    return ticks;
+}
+
+/*
+ * Whether A20 is on: with it off, the byte at FFFF:0510 is the one at
+ * 0000:0500, so writing the low one changes it. The low one is put back.
+ */
+bool f95_a20_on(void)
+{
+    uint32_t equal;
+
+    __asm__ volatile("push %%es\n\t"
+                     "push %%fs\n\t"
+                     "xorl %%eax, %%eax\n\t"
+                     "movw %%ax, %%es\n\t"
+                     "movw $0xFFFF, %%ax\n\t"
+                     "movw %%ax, %%fs\n\t"
+                     "movb %%es:0x0500, %%dl\n\t"
+                     "movb %%fs:0x0510, %%dh\n\t"
+                     "movb %%dh, %%al\n\t"
+                     "notb %%al\n\t"
+                     "movb %%al, %%es:0x0500\n\t"
+                     "movb %%fs:0x0510, %%al\n\t"
+                     "movb %%dl, %%es:0x0500\n\t"
+                     "xorl %0, %0\n\t"
+                     "cmpb %%dh, %%al\n\t"
+                     "sete %b0\n\t"
+                     "pop %%fs\n\t"
+                     "pop %%es"
+                     : "=&q"(equal)
+                     :
+                     : "eax", "edx", "cc", "memory");
+
+    return equal != 0;
+}
+
 bool f95_xms_find(void)
 {
     uint32_t ax;

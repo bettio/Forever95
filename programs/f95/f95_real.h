@@ -39,6 +39,10 @@ bool f95_bios_memory_map(uint32_t *cursor, uint8_t entry[24], uint32_t *size);
 bool f95_bios_move(uint8_t table[48], uint32_t words);
 bool f95_bios_a20(void);
 void f95_port_92_a20(void);
+void f95_io_delay(void);
+bool f95_8042_a20(bool standard);
+uint32_t f95_bios_ticks(void);
+bool f95_a20_on(void);
 
 /* real.c: the XMS driver */
 bool f95_xms_find(void);

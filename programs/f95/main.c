@@ -743,17 +743,79 @@ static void build_go(void)
     go[F95_GO_GDT + 16 + 6] = 0xCFU;
 }
 
-static bool a20_on(void)
+/* Enough after a gate that checks for itself whether the line is open. */
+#define A20_TICKS_ASKED 2U
+/*
+ * Three seconds and one second at 18.2 ticks a second, rounded up, and one tick more
+ * because the first may begin at once. The line may open late after a gate that does
+ * not check for itself.
+ */
+#define A20_TICKS_PULLED 56U
+#define A20_TICKS_BETWEEN 20U
+/* For a clock that stands still. */
+#define A20_TRIES_MAX 5000000U
+
+static bool a20_settled(uint32_t ticks)
 {
-    if (boot.xms && xms(XMS_ENABLE_A20, 0) == 1) {
+    uint32_t last = f95_bios_ticks();
+    uint32_t begun = 0U;
+    uint32_t tries = 0U;
+
+    while (!f95_a20_on()) {
+        uint32_t now = f95_bios_ticks();
+
+        /*
+         * Changes are counted, not a difference taken, as the clock restarts at midnight.
+         * The tries start again with each, or a fast PC could run out of them too early.
+         */
+        if (now != last) {
+            last = now;
+            begun++;
+            tries = 0U;
+        }
+        tries++;
+        if (begun >= ticks || tries >= A20_TRIES_MAX) {
+            return false;
+        }
+        f95_io_delay();
+    }
+
+    return true;
+}
+
+static bool a20_through_8042(void)
+{
+    if (f95_8042_a20(false) && a20_settled(A20_TICKS_BETWEEN)) {
         return true;
     }
-    if (f95_bios_a20()) {
+
+    /* An odd controller may open the line and still seem busy, so only the line is asked. */
+    (void) f95_8042_a20(true);
+
+    return a20_settled(A20_TICKS_PULLED);
+}
+
+/*
+ * A20 on, each gate tried in turn and each checked, since a PC may lack the
+ * fast gate or the BIOS's call: XMS's, the BIOS's, port 92h, the 8042's.
+ */
+static bool a20_on(void)
+{
+    if (f95_a20_on()) {
+        return true;
+    }
+    if (boot.xms && xms(XMS_ENABLE_A20, 0) == 1 && a20_settled(A20_TICKS_ASKED)) {
+        return true;
+    }
+    if (f95_bios_a20() && a20_settled(A20_TICKS_ASKED)) {
         return true;
     }
     f95_port_92_a20();
+    if (a20_settled(A20_TICKS_PULLED)) {
+        return true;
+    }
 
-    return true;
+    return a20_through_8042();
 }
 
 int dos16_main(void)
@@ -801,7 +863,11 @@ int dos16_main(void)
     build_go();
     dos16_commit_caches();
     dos16_flush();
-    (void) a20_on();
+    if (!a20_on()) {
+        release_staging();
+        dos16_say("F95: the A20 line could not be turned on");
+        return 1;
+    }
 
     dos16_text_start(&text);
     dos16_text_add(&text, "F95: kernel ");
