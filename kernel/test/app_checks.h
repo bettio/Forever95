@@ -2132,6 +2132,7 @@
 #define APP_EXIT_BOX_NESTED 0x0008
 #define APP_EXIT_BOX_CANCEL 0x0010
 #define APP_EXIT_BOX_STACK_BALANCE 0x0020
+#define APP_EXIT_BOX_CHOICE 0x0040
 
 /* user.end_session, one bit per check the program whose window refuses ExitWindowsEx makes. */
 #define APP_END_SESSION_REFUSED 0x0001

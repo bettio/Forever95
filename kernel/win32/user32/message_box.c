@@ -136,6 +136,8 @@
 #define MESSAGE_BOX_TEXT_SIZE 1024U
 #define MESSAGE_BOX_CAPTION_SIZE 64U
 #define MESSAGE_BOX_BUTTONS 6U
+/* A button's kind, its style's low four bits. */
+#define BUTTON_KIND 0x0000000FU
 /* Boxes can open over boxes, one per nesting. */
 #define MESSAGE_BOX_DEPTH 4U
 
@@ -825,12 +827,17 @@ uint32_t user32_system_box(GuiCall *call, uint32_t owner, const User32Box *layou
     state->ids[0] = IDOK;
     state->ids[1] = IDCANCEL;
     state->count = 2;
-    /* And every button the template has: Yes, No and Yes to All answer as they are numbered. */
+    /*
+     * And every push button the template has: Yes, No and Yes to All answer
+     * as they are numbered. A radio button or a check box is chosen, not
+     * pressed, so its click leaves the box up: the Shut Down box's choices.
+     */
     for (uint32_t index = 0; index < layout->count && state->count < MESSAGE_BOX_BUTTONS; index++) {
-        uint32_t id = layout->items[index].id;
+        const User32BoxItem *item = &layout->items[index];
 
-        if (strcmp(layout->items[index].class_name, "BUTTON") == 0 && !has_button(state, id)) {
-            state->ids[state->count++] = id;
+        if (strcmp(item->class_name, "BUTTON") == 0 &&
+            (item->style & BUTTON_KIND) <= BS_DEFPUSHBUTTON && !has_button(state, item->id)) {
+            state->ids[state->count++] = item->id;
         }
     }
     state->default_id = layout->default_id != 0 ? layout->default_id : IDOK;

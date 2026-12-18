@@ -7046,6 +7046,7 @@ static void run_exit_box_checks(const SuiteContext *context)
         {"exit_box_nested", APP_EXIT_BOX_NESTED},
         {"exit_box_cancel", APP_EXIT_BOX_CANCEL},
         {"exit_box_stack_balance", APP_EXIT_BOX_STACK_BALANCE},
+        {"exit_box_choice", APP_EXIT_BOX_CHOICE},
     };
 
     run_self_checking_application(context, exit_box_checks,

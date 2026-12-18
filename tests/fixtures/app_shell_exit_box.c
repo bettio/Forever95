@@ -11,7 +11,7 @@
  * it (Q80RISK exit): the fake desktop over the screen, dimmed; the Shut Down
  * box over it, centred, its first radio button checked and focused, Yes its
  * default; a second call while it is up answering 0 at once; Help changing
- * nothing; and Cancel answering 0x10 with the last error 0, the fake desktop
+ * nothing; a choice clicked checked and the box still up; and Cancel answering 0x10 with the last error 0, the fake desktop
  * gone. A timer of the owner's looks at the box and cancels it, as Q80RISK's
  * did; Yes is never pressed, since it would end the session. It reports what
  * it found in its exit status (ADR-029).
@@ -87,6 +87,7 @@ __declspec(dllimport) unsigned long __stdcall ExitWindowsDialog(void *hwndOwner)
 #define WM_COMMAND 0x0111U
 #define DM_GETDEFID 0x0400U
 #define BM_GETCHECK 0x00F0U
+#define BM_CLICK 0x00F5U
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define WS_VISIBLE 0x10000000UL
 #define GWL_STYLE (-16)
@@ -115,6 +116,7 @@ static int dimmed;
 static int nested;
 static unsigned long nested_before;
 static int helped;
+static int chosen;
 static unsigned long before_call;
 static int stack_balanced = 1;
 
@@ -199,6 +201,27 @@ static int screen_dimmed(void)
     return dark;
 }
 
+static long checked(void *box, int id)
+{
+    return SendMessageA(GetDlgItem(box, id), BM_GETCHECK, 0, 0);
+}
+
+/* Still up, the choice checked and the first not, then cancelled. */
+static void __stdcall choose(void *hwnd, unsigned int message, unsigned int id, unsigned long time)
+{
+    void *box = FindWindowA("#32770", "Shut Down");
+
+    (void) hwnd;
+    (void) message;
+    (void) time;
+    KillTimer(owner, id);
+    chosen = box != 0 && IsWindowVisible(box) && checked(box, ID_DOS) == 1 &&
+             checked(box, ID_SHUT_DOWN) == 0;
+    if (box != 0) {
+        PostMessageA(box, WM_COMMAND, IDCANCEL, 0);
+    }
+}
+
 static void __stdcall look(void *hwnd, unsigned int message, unsigned int id, unsigned long time)
 {
     void *box = FindWindowA("#32770", "Shut Down");
@@ -224,7 +247,13 @@ static void __stdcall look(void *hwnd, unsigned int message, unsigned int id, un
              FindWindowA("#32770", "Shut Down") == box;
     SendMessageA(box, WM_COMMAND, ID_HELP, 0);
     helped = IsWindow(box) && IsWindowVisible(box);
-    PostMessageA(box, WM_COMMAND, IDCANCEL, 0);
+    /*
+     * A choice is made, not pressed. Whether the click ended the box shows
+     * only once the box's loop has seen it, so a later tick looks; a box it
+     * ended leaves no loop to bring that tick.
+     */
+    SendMessageA(GetDlgItem(box, ID_DOS), BM_CLICK, 0, 0);
+    SetTimer(owner, 2, LOOK_MS, (void *) choose);
 }
 
 void mainCRTStartup(void)
@@ -261,6 +290,9 @@ void mainCRTStartup(void)
     }
     if (nested && helped) {
         checks |= APP_EXIT_BOX_NESTED;
+    }
+    if (chosen) {
+        checks |= APP_EXIT_BOX_CHOICE;
     }
     if (looked == 1 && answer == 0x10 && GetLastError() == 0 && FindWindowA(FAKE_DESKTOP, 0) == 0 &&
         IsWindow(owner)) {

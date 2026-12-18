@@ -19604,6 +19604,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_BEGIN: shell.exit_box"
             "CHECK: exit_box_fake_desktop PASS"
             "CHECK: exit_box_shape PASS"
+            "CHECK: exit_box_choice PASS"
             "CHECK: exit_box_dimmed PASS"
             "CHECK: exit_box_nested PASS"
             "CHECK: exit_box_cancel PASS"
