@@ -270,8 +270,9 @@ endfunction()
 # forever95_add_f95_hand_image(NAME <image> DISK <F95 disk> [PC_INSTALLER])
 # puts a copy of the disk beside the hand images, tests/<image>.img, made by
 # hand-images as they are, for a person to boot with no ISO: the machine
-# starts its DOS, and DOS starts Forever95. PC_INSTALLER makes it part of
-# pc-installer (cmake/Setup.cmake) too.
+# starts its DOS, and DOS starts Forever95. The copy is written only when the
+# disk's bytes have changed (tools/copy_disk.py). PC_INSTALLER makes it part
+# of pc-installer (cmake/Setup.cmake) too.
 function(forever95_add_f95_hand_image)
     cmake_parse_arguments(HAND "PC_INSTALLER" "NAME;DISK" "" ${ARGN})
 
@@ -282,8 +283,9 @@ function(forever95_add_f95_hand_image)
     set(image "${CMAKE_BINARY_DIR}/tests/${HAND_NAME}.img")
     add_custom_command(
         OUTPUT "${image}"
-        COMMAND cp --sparse=always "${disk}" "${image}"
-        DEPENDS "${disk}"
+        COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/copy_disk.py" "${disk}"
+                "${image}"
+        DEPENDS "${disk}" "${CMAKE_SOURCE_DIR}/tools/copy_disk.py"
         COMMENT "Copying the disk for ${HAND_NAME}"
         VERBATIM)
     add_custom_target(${HAND_NAME}_disk DEPENDS "${image}")

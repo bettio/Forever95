@@ -9311,6 +9311,7 @@ if(FOREVER95_GUI)
     # Windows on C:, keeps its Start menu aside and makes its own of the
     # components there. Boot 2 starts through IO.SYS and WIN.COM, now F95.
     forever95_build_setup_cd(NAME setup_test_win95 FIRST_START "${setup_watch}" WORDS exit=qemu
+                             TREE
                              EXTRA "F95TEST\\SETWATCH.EXE=${setup_watch_fixture}"
                                    "F95TEST\\CHECKS.TXT=${CMAKE_CURRENT_SOURCE_DIR}/setup/f95_setup_win95.txt"
                              OUT_VARIABLE setup_test_win95_cd)
@@ -9363,7 +9364,7 @@ if(FOREVER95_GUI)
     # and, locally, the Windows 95 machine with the CD copied into C:\F95SETUP
     # (hand.f95win95.img, never shared). No test uses them: they are the
     # pc-installer target's, and the hand images' too, not the default build's.
-    forever95_build_setup_cd(NAME setup_published FIRST_START F95SETUP.EXE PC_INSTALLER
+    forever95_build_setup_cd(NAME setup_published FIRST_START F95SETUP.EXE TREE PC_INSTALLER
                              OUT_VARIABLE setup_published_cd)
     forever95_add_setup_hand_cd(NAME f95setup CD setup_published)
     forever95_build_setup_machine(NAME setup_freedos_hand SIZE 256 PC_INSTALLER
@@ -9382,6 +9383,16 @@ if(FOREVER95_GUI)
             LABELS "host"
             PASS_REGULAR_EXPRESSION "pc_installer: PASS")
     endif()
+    # A medium is written only where its bytes change: a Setup CD made again
+    # from the same files, its folder's files and a hand image's copy are left
+    # as they were, so nothing made from them is made again.
+    add_test(NAME tools.setup_media
+        COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV} ${Python3_EXECUTABLE} -I
+                "${CMAKE_SOURCE_DIR}/tests/tools/test_setup_media.py" "${FOREVER95_XORRISO}"
+                "${CMAKE_SOURCE_DIR}/tools" "${CMAKE_CURRENT_BINARY_DIR}/setup_media")
+    set_tests_properties(tools.setup_media PROPERTIES
+        LABELS "host"
+        PASS_REGULAR_EXPRESSION "setup_media: PASS")
     # On a kernel GRUB started, the Shut Down box's MS-DOS mode restarts the
     # machine as it did before F95: no DOS is there to take it (ADR-451).
     get_property(f95_shell_disk GLOBAL PROPERTY FOREVER95_DISK_shell)

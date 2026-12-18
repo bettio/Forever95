@@ -19,10 +19,15 @@ what it copies.
 copies the CD into, on C:, before running SETUP in MS-DOS mode, which reads
 no CD.
 
+Nothing is written for nothing: a CD that already holds the same bytes is
+left as it is, date and all, so what is made from it is not made again
+(ninja's restat), and the folder's files are written only where they differ.
+
   setup_cd.py --xorriso XORRISO --setup SETUP.EXE --first-start COMMAND
               --file ENTRY=PATH... --out CD.ISO [--tree DIR]
 """
 import argparse
+import filecmp
 import os
 import re
 import shutil
@@ -76,18 +81,62 @@ def make(args):
         for root, folders, names in os.walk(staging):
             for name in folders + names:
                 os.utime(os.path.join(root, name), (EPOCH, EPOCH))
-        Path(args.out).unlink(missing_ok=True)
+        # The root's own date too: the CD records it, in its root's entries and in
+        # each folder's "..", and the clock's would make every CD different.
+        os.utime(staging, (EPOCH, EPOCH))
+        made = args.out + ".new"
+        Path(made).unlink(missing_ok=True)
         result = subprocess.run(
             [args.xorriso, "-as", "mkisofs", "-quiet", "-iso-level", "1", "-V", VOLUME,
-             "-o", args.out, str(staging)],
+             "-o", made, str(staging)],
             env=dict(os.environ, SOURCE_DATE_EPOCH=str(EPOCH)), capture_output=True, text=True)
         if result.returncode != 0:
+            Path(made).unlink(missing_ok=True)
             raise ValueError(f"xorriso: {result.stderr.strip()}")
+        replace_if_changed(made, args.out)
         if args.tree:
-            shutil.rmtree(args.tree, ignore_errors=True)
-            shutil.copytree(staging, args.tree)
+            sync_tree(staging, Path(args.tree))
     finally:
         shutil.rmtree(staging, ignore_errors=True)
+
+
+def replace_if_changed(made, out):
+    """Put @p made in @p out's place, unless @p out already holds the same bytes."""
+    if os.path.isfile(out) and filecmp.cmp(made, out, shallow=False):
+        os.unlink(made)
+    else:
+        os.replace(made, out)
+
+
+def sync_tree(staging, tree):
+    """Make @p tree hold @p staging's files, writing only those whose bytes differ.
+
+    A file written keeps the staged date; one no longer on the CD goes.
+    """
+    wanted = {tree}
+    for root, folders, names in os.walk(staging):
+        here = tree / Path(root).relative_to(staging)
+        if here.exists() and not here.is_dir():
+            here.unlink()
+        here.mkdir(parents=True, exist_ok=True)
+        wanted.add(here)
+        for name in names:
+            source = Path(root, name)
+            target = here / name
+            wanted.add(target)
+            if target.is_dir():
+                shutil.rmtree(target)
+            if not (target.is_file() and filecmp.cmp(source, target, shallow=False)):
+                shutil.copy2(source, target)
+    for root, folders, names in os.walk(tree, topdown=False):
+        for name in names:
+            if Path(root, name) not in wanted:
+                Path(root, name).unlink()
+        for name in folders:
+            if Path(root, name) not in wanted:
+                Path(root, name).rmdir()
+    for root, folders, names in os.walk(tree):
+        os.utime(root, (EPOCH, EPOCH))
 
 
 def main():

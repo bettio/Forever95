@@ -85,18 +85,20 @@ function(forever95_setup_files)
 endfunction()
 
 # forever95_build_setup_cd(NAME <name> FIRST_START <command> [WORDS <words>]
-#                          [EXTRA "ENTRY=PATH"...] [PC_INSTALLER]
+#                          [EXTRA "ENTRY=PATH"...] [TREE] [PC_INSTALLER]
 #                          OUT_VARIABLE <var>)
 # makes disks/setup/<name>/F95SETUP.ISO: SETUP.EXE, Forever95's own files,
 # and SETUP.INI, whose FirstStart= is what INIT starts at Forever95's first
 # start. A test's CD gives WORDS for the kernel (exit=qemu) and its EXTRA
-# files, a watcher and what it checks. FOREVER95_SETUP_CD_<name> names it;
-# its files are in disks/setup/<name>/TREE too, which a machine may carry
-# as a person copies the CD onto C:. PC_INSTALLER makes the CD part of
-# pc-installer instead of the default build.
+# files, a watcher and what it checks. FOREVER95_SETUP_CD_<name> names it.
+# With TREE its files are in disks/setup/<name>/TREE too, which
+# FOREVER95_SETUP_TREE_<name> names: what a Windows 95 machine carries as a
+# person copies the CD onto C:. PC_INSTALLER makes the CD part of
+# pc-installer instead of the default build. setup_cd.py writes neither the
+# CD nor the folder's files where they already hold the same bytes.
 function(forever95_build_setup_cd)
-    cmake_parse_arguments(CD "PC_INSTALLER" "NAME;FIRST_START;WORDS;OUT_VARIABLE" "EXTRA"
-                          ${ARGN})
+    cmake_parse_arguments(CD "TREE;PC_INSTALLER" "NAME;FIRST_START;WORDS;OUT_VARIABLE"
+                          "EXTRA" ${ARGN})
 
     get_property(setup_exe GLOBAL PROPERTY FOREVER95_SETUP_DOS_PROGRAM)
     set(directory "${CMAKE_BINARY_DIR}/disks/setup/${CD_NAME}")
@@ -111,15 +113,18 @@ function(forever95_build_setup_cd)
         list(APPEND file_arguments --file "${entry}")
         list(APPEND files "${file}")
     endforeach()
+    set(tree_arguments "")
+    if(CD_TREE)
+        set(tree_arguments --tree "${directory}/TREE")
+        set_property(GLOBAL PROPERTY FOREVER95_SETUP_TREE_${CD_NAME} "${directory}/TREE")
+    endif()
     add_custom_command(
         OUTPUT "${iso}"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${directory}"
         COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV} ${Python3_EXECUTABLE} -I
                 "${CMAKE_SOURCE_DIR}/tools/setup_cd.py" --xorriso "${FOREVER95_XORRISO}"
                 --setup "${setup_exe}" --first-start "${CD_FIRST_START}" ${file_arguments}
-                --out "${iso}" --tree "${directory}/TREE"
-        COMMAND ${CMAKE_COMMAND} -E touch "${directory}/TREE.stamp"
-        BYPRODUCTS "${directory}/TREE.stamp"
+                --out "${iso}" ${tree_arguments}
         DEPENDS "${setup_exe}" ${files} "${CMAKE_SOURCE_DIR}/tools/setup_cd.py"
         COMMENT "Making the Setup CD ${CD_NAME}"
         VERBATIM)
@@ -219,7 +224,11 @@ function(forever95_build_win95_machine)
     if(NOT FOREVER95_CAN_BUILD_MSDOS_DISK OR NOT EXISTS "${windows}/MANIFEST")
         return()
     endif()
-    set(cd_directory "${CMAKE_BINARY_DIR}/disks/setup/${MACHINE_CD}")
+    get_property(cd GLOBAL PROPERTY FOREVER95_SETUP_CD_${MACHINE_CD})
+    get_property(tree GLOBAL PROPERTY FOREVER95_SETUP_TREE_${MACHINE_CD})
+    if(NOT tree)
+        message(FATAL_ERROR "${MACHINE_NAME}: the Setup CD ${MACHINE_CD} keeps no TREE")
+    endif()
     set(directory "${CMAKE_BINARY_DIR}/disks/setup/${MACHINE_NAME}")
     set(disk "${directory}/C.IMG")
     add_custom_command(
@@ -228,9 +237,9 @@ function(forever95_build_win95_machine)
         COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV} ${Python3_EXECUTABLE} -I
                 "${CMAKE_SOURCE_DIR}/tools/dos_disk.py" --kind msdos --machine --size 256
                 --msdos "${FOREVER95_MSDOS_DIR}" --windows "${windows}"
-                --put "${cd_directory}/TREE=F95SETUP" --out "${disk}"
-        DEPENDS "${windows}/MANIFEST" "${FOREVER95_MSDOS_DIR}/MANIFEST"
-                "${cd_directory}/F95SETUP.ISO" "${CMAKE_SOURCE_DIR}/tools/dos_disk.py"
+                --put "${tree}=F95SETUP" --out "${disk}"
+        DEPENDS "${windows}/MANIFEST" "${FOREVER95_MSDOS_DIR}/MANIFEST" "${cd}"
+                "${CMAKE_SOURCE_DIR}/tools/dos_disk.py"
         COMMENT "Making Setup's Windows 95 machine ${MACHINE_NAME}"
         VERBATIM)
     forever95_setup_target(setup_machine_${MACHINE_NAME} "${disk}" "${MACHINE_PC_INSTALLER}")
@@ -251,7 +260,7 @@ function(forever95_add_setup_hand_cd)
     set(copy "${CMAKE_BINARY_DIR}/tests/${HAND_NAME}.iso")
     add_custom_command(
         OUTPUT "${copy}"
-        COMMAND ${CMAKE_COMMAND} -E copy "${iso}" "${copy}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${iso}" "${copy}"
         DEPENDS "${iso}"
         COMMENT "Copying the Setup CD for ${HAND_NAME}"
         VERBATIM)
