@@ -19,6 +19,7 @@
  * SHELL32's Run box and Shut Down... its Shut Down box.
  */
 
+#include "folder.h"
 #include "shell.h"
 
 #include "link_read.h"
@@ -57,6 +58,7 @@
 #define COMMAND_RUN 901U
 #define COMMAND_SHUT_DOWN 902U
 #define COMMAND_TASKBAR 903U
+#define COMMAND_CONTROL_PANEL 904U
 #define FIRST_LINK 1000U
 
 /* The Run box's height (SS4:8: 347x163). */
@@ -101,6 +103,7 @@ static int banner_height;
 static HICON folder_icon;
 static HICON document_icon;
 static HICON taskbar_icon;
+static HICON settings_icon;
 
 static int text_length(const char *text)
 {
@@ -341,10 +344,27 @@ static HMENU build(const Shell *shell)
             } else if (index == 1) {
                 fill_folder(sub, RECENT_FOLDER, FOLDER_DEPTH);
             } else {
-                /* Settings holds Taskbar... alone (SS3:91-92), not built yet: grayed. */
+                /*
+                 * Settings held Taskbar... alone where Windows 95 had its
+                 * folders taken off (SS3:91-92); Control Panel comes first
+                 * once there is an applet to show (ADR-409). Taskbar... is
+                 * not built yet: grayed.
+                 */
+                if (shell_applet_there("DESK.CPL")) {
+                    StartEntry *controls =
+                        new_entry(sub, StartCommand, "&Control Panel", settings_icon);
+
+                    if (controls != 0) {
+                        controls->mnemonic = 'C';
+                        AppendMenuA(sub, MF_OWNERDRAW, COMMAND_CONTROL_PANEL,
+                                    (const char *) controls);
+                    }
+                }
+
                 StartEntry *taskbar = new_entry(sub, StartCommand, "&Taskbar...", taskbar_icon);
 
                 if (taskbar != 0) {
+                    taskbar->mnemonic = 'T';
                     AppendMenuA(sub, MF_OWNERDRAW | MF_GRAYED, COMMAND_TASKBAR,
                                 (const char *) taskbar);
                 }
@@ -515,6 +535,7 @@ void shell_start_prepare(Shell *shell)
     folder_icon = LoadIconA(shell->instance, MAKEINTRESOURCEA(SHELL_ICON_FOLDER));
     document_icon = LoadIconA(shell->instance, MAKEINTRESOURCEA(SHELL_ICON_DOCUMENT));
     taskbar_icon = LoadIconA(shell->instance, MAKEINTRESOURCEA(SHELL_ICON_TASKBAR));
+    settings_icon = LoadIconA(shell->instance, MAKEINTRESOURCEA(SHELL_ICON_SETTINGS));
     banner_height = 6 * TOP_ROW + TOP_SEPARATOR;
     banner = shell_banner_make(shell->instance, BANNER_WIDTH, banner_height);
 }
@@ -537,6 +558,8 @@ BOOL shell_start_menu(Shell *shell)
         shell_run_box(shell);
     } else if (chosen == COMMAND_SHUT_DOWN) {
         ExitWindowsDialog(shell->bar);
+    } else if (chosen == COMMAND_CONTROL_PANEL) {
+        shell_folders_open(FOLDER_CONTROLS, SW_SHOWNORMAL, FALSE);
     }
     for (int index = 0; index < entry_count; index++) {
         if (entries[index].icon_owned) {

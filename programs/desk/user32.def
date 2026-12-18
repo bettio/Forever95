@@ -34,3 +34,4 @@ SetTimer@16
 SetWindowLongA@12
 SystemParametersInfoA@16
 wsprintfA
+UnregisterClassA@8

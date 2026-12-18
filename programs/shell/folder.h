@@ -18,9 +18,10 @@
 
 #include "win32.h"
 
-/* My Computer's and the Recycle Bin's names among folders. */
+/* My Computer's, the Recycle Bin's and the Control Panel's names among folders. */
 #define FOLDER_DRIVES "::DRIVES"
 #define FOLDER_BIN "::BITBUCKET"
+#define FOLDER_CONTROLS "::CONTROLS"
 
 /* A folder to open: by its key, as asked, with the show command; made is set once its window is. */
 typedef struct

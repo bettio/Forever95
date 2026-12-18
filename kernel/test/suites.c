@@ -340,6 +340,7 @@
 #define GUI_DESK_PATTERN_SUITE "gui.desk_pattern"
 #define GUI_COMCTL32_SHEET_SUITE "gui.comctl32_sheet"
 #define GUI_DISPLAY_PROPERTIES_SUITE "gui.display_properties"
+#define GUI_CONTROL_PANEL_SUITE "gui.control_panel"
 #define COMPONENT_VOLUME_DIES_SUITE "component.volume_dies"
 #define COMPONENT_VOLUME_FULL_SUITE "component.volume_full"
 #define FS_MOUNT_SUITE "fs.mount"
@@ -4609,6 +4610,27 @@ static void run_display_shell_suite(const SuiteContext *context)
 
     run_self_checking_application(context, shell_checks,
                                   sizeof(shell_checks) / sizeof(shell_checks[0]));
+}
+
+/* The shell's ways into Display Properties and its Control Panel (ADR-409). */
+static void run_control_panel_suite(const SuiteContext *context)
+{
+    /* One check a line, in the order the program makes them. */
+    /* clang-format off */
+    static const AppCheck panel_checks[] = {
+        {"cpanel_started", APP_CPANEL_STARTED},
+        {"cpanel_desktop", APP_CPANEL_DESKTOP},
+        {"cpanel_folder", APP_CPANEL_FOLDER},
+        {"cpanel_again", APP_CPANEL_AGAIN},
+        {"cpanel_opened", APP_CPANEL_OPENED},
+        {"cpanel_up", APP_CPANEL_UP},
+        {"cpanel_ended", APP_CPANEL_ENDED},
+        {"cpanel_stack_balance", APP_CPANEL_STACK_BALANCE},
+    };
+    /* clang-format on */
+
+    run_volume_checks(context, panel_checks, sizeof(panel_checks) / sizeof(panel_checks[0]), 2,
+                      false);
 }
 
 /* Display Properties, opened by CONTROL.EXE and driven from another process (ADR-408). */
@@ -13806,6 +13828,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_comctl32_sheet_suite(context);
     } else if (strcmp(name, GUI_DISPLAY_PROPERTIES_SUITE) == 0) {
         run_display_properties_suite(context);
+    } else if (strcmp(name, GUI_CONTROL_PANEL_SUITE) == 0) {
+        run_control_panel_suite(context);
 #endif
     } else if (strcmp(name, FS_MOUNT_SUITE) == 0) {
         run_fs_mount_suite(context, 2);

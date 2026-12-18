@@ -90,3 +90,4 @@ GetWindowDC@4
 ClientToScreen@8
 GetSystemMetrics@4
 PaintDesktop@4
+CopyImage@20

@@ -59,7 +59,8 @@ enum
     MENU_NEW_FOLDER,
     MENU_NEW_TEXT,
     MENU_AUTO_ARRANGE,
-    MENU_EMPTY_BIN
+    MENU_EMPTY_BIN,
+    MENU_PROPERTIES
 };
 
 /* The bin's DefaultIcon, ",32" full and ",31" empty, as the kernel's SHELL32 keeps it (ADR-229). */
@@ -465,6 +466,9 @@ static void command(UINT chosen, int item)
     case MENU_EMPTY_BIN:
         empty_bin();
         break;
+    case MENU_PROPERTIES:
+        WinExec("CONTROL.EXE DESK.CPL", SW_SHOWNORMAL);
+        break;
     default:
         break;
     }
@@ -546,7 +550,12 @@ static HMENU background_menu(void)
     AppendMenuA(menu, desktop_folder[0] != '\0' ? MF_POPUP : (MF_POPUP | MF_GRAYED), (UINT) make,
                 "Ne&w");
     AppendMenuA(menu, MF_SEPARATOR, 0, 0);
-    AppendMenuA(menu, ROW_UNBUILT, MENU_UNBUILT, "P&roperties");
+    /* Display Properties, as Windows 95's desktop opens it, once its applet is there (ADR-409). */
+    if (shell_applet_there("DESK.CPL")) {
+        AppendMenuA(menu, MF_STRING, MENU_PROPERTIES, "P&roperties");
+    } else {
+        AppendMenuA(menu, ROW_UNBUILT, MENU_UNBUILT, "P&roperties");
+    }
 
     return menu;
 }

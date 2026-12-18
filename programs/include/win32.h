@@ -654,6 +654,7 @@ __declspec(dllimport) BOOL WINAPI SetForegroundWindow(HWND hWnd);
 __declspec(dllimport) BOOL WINAPI IsIconic(HWND hWnd);
 __declspec(dllimport) DWORD WINAPI GetClassLongA(HWND hWnd, int nIndex);
 __declspec(dllimport) BOOL WINAPI DestroyIcon(HICON hIcon);
+__declspec(dllimport) HANDLE WINAPI CopyImage(HANDLE h, UINT type, int cx, int cy, UINT flags);
 __declspec(dllimport) BOOL WINAPI DestroyCursor(HCURSOR hCursor);
 __declspec(dllimport) BOOL WINAPI DrawIcon(HDC hDC, int X, int Y, HICON hIcon);
 

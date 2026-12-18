@@ -2754,6 +2754,16 @@
 #define APP_DPROPS_CLOSED 0x0080
 #define APP_DPROPS_STACK_BALANCE 0x0100
 
+/* gui.control_panel, one bit per check of the shell's ways into Display Properties (ADR-409). */
+#define APP_CPANEL_STARTED 0x0001
+#define APP_CPANEL_DESKTOP 0x0002
+#define APP_CPANEL_FOLDER 0x0004
+#define APP_CPANEL_AGAIN 0x0008
+#define APP_CPANEL_OPENED 0x0010
+#define APP_CPANEL_UP 0x0020
+#define APP_CPANEL_ENDED 0x0040
+#define APP_CPANEL_STACK_BALANCE 0x0080
+
 /* gui.mmtask, one bit per check its program makes (ADR-390). */
 #define APP_MMTASK_READY 0x0001
 #define APP_MMTASK_ONE 0x0002

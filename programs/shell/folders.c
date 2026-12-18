@@ -22,6 +22,7 @@
 
 #include "shell.h"
 
+#include "fileops.h"
 #include "folder.h"
 
 /* As many as the threads a process may have, less the shell's and its watcher's (PROVISIONAL). */
@@ -88,7 +89,8 @@ static BOOL key_of(const char *path, char key[MAX_PATH])
     char *part = 0;
     int length;
 
-    if (lstrcmpiA(path, FOLDER_DRIVES) == 0 || lstrcmpiA(path, FOLDER_BIN) == 0) {
+    if (lstrcmpiA(path, FOLDER_DRIVES) == 0 || lstrcmpiA(path, FOLDER_BIN) == 0 ||
+        lstrcmpiA(path, FOLDER_CONTROLS) == 0) {
         lstrcpynA(key, path, MAX_PATH);
         CharUpperA(key);
         return TRUE;
@@ -347,6 +349,22 @@ static LRESULT folders_changed(const COPYDATASTRUCT *copy)
     LeaveCriticalSection(&lock);
 
     return TRUE;
+}
+
+BOOL shell_applet_there(const char *applet)
+{
+    char directory[MAX_PATH];
+    char path[MAX_PATH];
+    UINT length = GetWindowsDirectoryA(directory, MAX_PATH);
+
+    if (length == 0 || length >= MAX_PATH || !fileops_join(path, directory, "CONTROL.EXE") ||
+        GetFileAttributesA(path) == 0xFFFFFFFFUL) {
+        return FALSE;
+    }
+    length = GetSystemDirectoryA(directory, MAX_PATH);
+
+    return length != 0 && length < MAX_PATH && fileops_join(path, directory, applet) &&
+           GetFileAttributesA(path) != 0xFFFFFFFFUL;
 }
 
 /*

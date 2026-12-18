@@ -44,3 +44,4 @@ SetWindowTextA@8
 ShowWindow@8
 TranslateMessage@4
 UpdateWindow@4
+UnregisterClassA@8

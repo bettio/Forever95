@@ -22016,6 +22016,126 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "USER_EXCEPTION:"
                 "PANIC:")
 
+        # The same over Windows 95's own COMCTL32 (local copies only), as
+        # hand.shell runs it where local/ has one: our pages in Windows 95's
+        # sheet, laid out to the same pixels.
+        if(gallery_comctl32)
+            forever95_add_qemu_test(
+                NAME gui.display_properties_w95
+                SUITE gui.display_properties
+                APP "${display_properties_fixture}"
+                SYSTEM display_c_drive
+                LIBRARIES "${display_properties_disk}" "${FOREVER95_CONTROL_PROGRAM}"
+                          "${FOREVER95_DESK_APPLET}" "${gallery_comctl32}"
+                COMMAND_LINE "display gui.display_properties"
+                LABELS "gui;win32;component;local;comctl32"
+                TIMEOUT 90
+                EXPECT
+                    "CHECK: display_started PASS"
+                    "CHECK: dprops_opened PASS"
+                    "CHECK: dprops_sheet PASS"
+                    "CHECK: dprops_background PASS"
+                    "CHECK: dprops_pattern PASS"
+                    "CHECK: dprops_settings PASS"
+                    "CHECK: dprops_changed PASS"
+                    "CHECK: dprops_back PASS"
+                    "CHECK: dprops_closed PASS"
+                    "CHECK: dprops_stack_balance PASS"
+                    "GUI: desktop served at 800x600"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+        endif()
+
+        # Our shell's ways into Display Properties (ADR-409): the desktop's
+        # Properties command, and the Control Panel, opened as SHELL32 hands the
+        # shell a folder: the one applet C: holds, read again at Refresh (the
+        # applet and COMCTL32 loaded and let go of twice), opened, and Up to My
+        # Computer.
+        forever95_write_if_changed("${CMAKE_CURRENT_BINARY_DIR}/disks/control_panel.txt"
+            "# Our shell's folders and the Display applet where Windows 95 keeps it.\n"
+            "include ${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_shell_folders.txt\n"
+            "file WINDOWS\\CONTROL.EXE ${FOREVER95_CONTROL_PROGRAM}\n"
+            "file WINDOWS\\CONTROL.INI ${CMAKE_SOURCE_DIR}/programs/desk/control.ini\n"
+            "file WINDOWS\\SYSTEM\\DESK.CPL ${FOREVER95_DESK_APPLET}\n"
+            "file WINDOWS\\SYSTEM\\COMCTL32.DLL ${FOREVER95_COMCTL32_LIBRARY}\n")
+        forever95_build_disk(
+            NAME control_panel
+            MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/control_panel.txt"
+            FILES "${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_shell_folders.txt"
+                  "${FOREVER95_CONTROL_PROGRAM}" "${FOREVER95_DESK_APPLET}"
+                  "${FOREVER95_COMCTL32_LIBRARY}" "${CMAKE_SOURCE_DIR}/programs/desk/control.ini"
+            OUT_VARIABLE control_panel_disk)
+        forever95_build_pe_fixture(
+            NAME app_control_panel
+            SOURCE app_control_panel.c
+            DEF kernel32_control_panel.def
+            LIBRARIES user32_control_panel.def
+            PROFILE minimal
+            OUT_VARIABLE control_panel_fixture)
+        forever95_add_qemu_test(
+            NAME gui.control_panel
+            APP "${control_panel_fixture}"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_SHELL_PROGRAM}" "${control_panel_disk}"
+            TIMEOUT 90
+            LABELS "gui;component"
+            EXPECT
+                "CHECK: cpanel_started PASS"
+                "CHECK: cpanel_desktop PASS"
+                "CHECK: cpanel_folder PASS"
+                "CHECK: cpanel_again PASS"
+                "CHECK: cpanel_opened PASS"
+                "CHECK: cpanel_up PASS"
+                "CHECK: cpanel_ended PASS"
+                "CHECK: cpanel_stack_balance PASS"
+                "LOADED: C:\\WINDOWS\\SYSTEM\\DESK.CPL"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
+        # The ways into Display Properties by hand (ADR-409): Start, Settings,
+        # Control Panel and Enter on its one applet; and the desktop's own menu's
+        # Properties. Each ends the session as runtime.shell does.
+        foreach(way IN ITEMS control_panel display_properties)
+            forever95_add_runtime_test(
+                NAME runtime.shell_${way}
+                INIT
+                SHELL "${FOREVER95_SHELL_PROGRAM}"
+                SYSTEM c_drive
+                CONSOLE_VIEW
+                LIBRARIES "${control_panel_disk}"
+                INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/runtime_${way}.script"
+                INPUT_READY "RUN: waiting for input"
+                LABELS "runtime;gui;input;component"
+                TIMEOUT 60
+                EXPECT
+                    "INIT: C: mounted"
+                    "INIT: starting SHELL.EXE"
+                    "LOADED: C:\\WINDOWS\\CONTROL.EXE"
+                    "LOADED: C:\\WINDOWS\\SYSTEM\\DESK.CPL"
+                    "INIT: the session ended to shut down"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "INIT: press R"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "DLL_STUB:"
+                    "PANIC:")
+        endforeach()
+
         # Our COMCTL32 (ADR-407): a sheet laid out as Windows 95's Display
         # Properties, its pages told as they come and go, Apply, the
         # trackbar's thumb and channel where Windows 95 put them, the up-down

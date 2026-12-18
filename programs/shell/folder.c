@@ -244,7 +244,8 @@ typedef enum
 {
     FolderFiles,
     FolderDrives,
-    FolderBin
+    FolderBin,
+    FolderControls
 } folder_kind_t;
 
 /* One item of a folder: its entry, as SHELL32 names and pictures it. */
@@ -272,6 +273,8 @@ typedef struct
     DWORD total_high;
     DWORD free_low;
     DWORD free_high;
+    /* An applet's icon is a copy, the window's to destroy. */
+    BOOL own_icon;
 } FolderItem;
 
 /* One of the address box's places: the folder's chain from the desktop, then the bin. */
@@ -620,6 +623,96 @@ static void fill_bin(Folder *folder)
     }
 }
 
+/* What a Control Panel applet answers (CPL_INQUIRE). */
+typedef struct
+{
+    int idIcon;
+    int idName;
+    int idInfo;
+    LONG lData;
+} CPLINFO;
+
+typedef LONG(WINAPI *CplProcedure)(HWND hwndCPl, UINT uMsg, LPARAM lParam1, LPARAM lParam2);
+
+#define CPL_INIT 1U
+#define CPL_GETCOUNT 2U
+#define CPL_INQUIRE 3U
+#define CPL_EXIT 7U
+/* As many applets as "@n" can name. */
+#define APPLETS_MAX 10
+
+/*
+ * One applet file's applets (ADR-409): loaded and asked as CONTROL.EXE asks
+ * it, each applet's name, comment and a copy of its icon kept, the file let
+ * go of again; "DESK.CPL,@0" is the line CONTROL.EXE opens it with.
+ */
+static void add_applets(Folder *folder, const char *directory, const char *file)
+{
+    char path[MAX_PATH];
+    HINSTANCE module;
+    CplProcedure procedure;
+
+    if (!fileops_join(path, directory, file) || (module = LoadLibraryA(path)) == 0) {
+        return;
+    }
+    procedure = (CplProcedure) GetProcAddress(module, "CPlApplet");
+    if (procedure != 0 && procedure(0, CPL_INIT, 0, 0) != 0) {
+        LONG count = procedure(0, CPL_GETCOUNT, 0, 0);
+
+        for (LONG index = 0; index < count && index < APPLETS_MAX; index++) {
+            FolderItem *item = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(FolderItem));
+            CPLINFO info = {0, 0, 0, 0};
+            HICON icon;
+
+            if (item == 0) {
+                break;
+            }
+            procedure(0, CPL_INQUIRE, index, (LPARAM) &info);
+            wsprintfA(item->name, "%s,@%ld", file, index);
+            if (LoadStringA(module, (UINT) info.idName, item->shown, MAX_PATH) == 0) {
+                lstrcpynA(item->shown, file, MAX_PATH);
+            }
+            LoadStringA(module, (UINT) info.idInfo, item->type, sizeof(item->type));
+            icon = LoadIconA(module, MAKEINTRESOURCEA(info.idIcon));
+            item->icon = icon != 0 ? (HICON) CopyImage(icon, IMAGE_ICON, 0, 0, 0) : 0;
+            item->own_icon = item->icon != 0;
+            if (item->icon == 0) {
+                item->icon = shell_icon_of(path);
+            }
+            item->registered = TRUE;
+            if (!hold(folder, item)) {
+                if (item->own_icon) {
+                    DestroyIcon(item->icon);
+                }
+                HeapFree(GetProcessHeap(), 0, item);
+            }
+        }
+        procedure(0, CPL_EXIT, 0, 0);
+    }
+    FreeLibrary(module);
+}
+
+/* The Control Panel: the applets of each .CPL file in the system folder (DP20). */
+static void fill_controls(Folder *folder)
+{
+    char directory[MAX_PATH];
+    char pattern[MAX_PATH];
+    WIN32_FIND_DATAA found;
+    HANDLE search;
+    UINT length = GetSystemDirectoryA(directory, MAX_PATH);
+
+    if (length == 0 || length >= MAX_PATH || !fileops_join(pattern, directory, "*.CPL") ||
+        (search = FindFirstFileA(pattern, &found)) == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    do {
+        if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+            add_applets(folder, directory, found.cFileName);
+        }
+    } while (FindNextFileA(search, &found));
+    FindClose(search);
+}
+
 static void fill(Folder *folder)
 {
     folder->count = 0;
@@ -630,6 +723,8 @@ static void fill(Folder *folder)
         fill_drives(folder);
     } else if (folder->kind == FolderFiles) {
         fill_files(folder);
+    } else if (folder->kind == FolderControls) {
+        fill_controls(folder);
     } else {
         fill_bin(folder);
     }
@@ -641,6 +736,9 @@ static void fill(Folder *folder)
 static void free_items(Folder *folder)
 {
     for (int index = 0; index < folder->count; index++) {
+        if (folder->items[index]->own_icon) {
+            DestroyIcon(folder->items[index]->icon);
+        }
         HeapFree(GetProcessHeap(), 0, folder->items[index]);
     }
     if (folder->items != 0) {
@@ -662,7 +760,7 @@ static void show_status(Folder *folder)
     folder_text_objects((DWORD) folder->count, (DWORD) folder->hidden, FALSE, text);
     SendMessageA(folder->status, SB_SETTEXTA, 0, (LPARAM) text);
     text[0] = '\0';
-    if (folder->kind != FolderDrives) {
+    if (folder->kind != FolderDrives && folder->kind != FolderControls) {
         folder_text_size(folder->total_low, folder->total_high, text);
     }
     SendMessageA(folder->status, SB_SETTEXTA, 1, (LPARAM) text);
@@ -680,6 +778,8 @@ static const FolderColumn file_columns[] = {
     {"Name", 120, FALSE}, {"Size", 60, TRUE}, {"Type", 120, FALSE}, {"Modified", 120, FALSE}};
 static const FolderColumn drive_columns[] = {
     {"Name", 120, FALSE}, {"Type", 150, FALSE}, {"Total Size", 90, TRUE}, {"Free Space", 90, TRUE}};
+/* The Control Panel's, Name and Comment (PROVISIONAL: unmeasured). */
+static const FolderColumn control_columns[] = {{"Name", 120, FALSE}, {"Comment", 240, FALSE}};
 /* The bin's (SHOTSB5:shothi|f=bin). */
 static const FolderColumn bin_columns[] = {{"Name", 120, FALSE},
                                            {"Original Location", 120, FALSE},
@@ -689,10 +789,11 @@ static const FolderColumn bin_columns[] = {{"Name", 120, FALSE},
 
 static void add_columns(Folder *folder)
 {
-    const FolderColumn *columns = folder->kind == FolderDrives ? drive_columns
-                                  : folder->kind == FolderBin  ? bin_columns
-                                                               : file_columns;
-    int count = folder->kind == FolderBin ? 5 : FOLDER_COLUMNS;
+    const FolderColumn *columns = folder->kind == FolderDrives     ? drive_columns
+                                  : folder->kind == FolderBin      ? bin_columns
+                                  : folder->kind == FolderControls ? control_columns
+                                                                   : file_columns;
+    int count = folder->kind == FolderBin ? 5 : folder->kind == FolderControls ? 2 : FOLDER_COLUMNS;
     int widths[FOLDER_COLUMNS];
     BOOL shared = folder->kind == FolderFiles && folder_columns_read(widths);
 
@@ -724,6 +825,10 @@ static void sub_texts(Folder *folder, int index, const FolderItem *item)
     FILETIME local;
     SYSTEMTIME when;
 
+    if (folder->kind == FolderControls) {
+        set_text(folder->list, index, 1, item->type);
+        return;
+    }
     if (folder->kind == FolderDrives) {
         set_text(folder->list, index, 1, item->type);
         folder_text_size(item->total_low, item->total_high, text);
@@ -805,6 +910,10 @@ static int WINAPI compare_items(LPARAM first, LPARAM second, LPARAM context)
             order = lstrcmpiA(a->type, b->type);
         } else if (folder->sort_column == 4) {
             order = compare_sizes(a->size_low, a->size_high, b->size_low, b->size_high);
+        }
+    } else if (folder->kind == FolderControls) {
+        if (folder->sort_column == 1) {
+            order = lstrcmpiA(a->type, b->type);
         }
     } else if (folder->kind == FolderDrives) {
         if (folder->sort_column == 2) {
@@ -946,6 +1055,9 @@ static void show_selection(Folder *folder)
         folder_text_size(item->free_low, item->free_high, space);
         folder_text_size(item->total_low, item->total_high, capacity);
         wsprintfA(drive, "Free Space: %s,  Capacity: %s", space, capacity);
+    } else if (folder->kind == FolderControls && count == 1 && item != 0) {
+        /* An applet's comment (PROVISIONAL: unmeasured). */
+        lstrcpynA(drive, item->type, sizeof(drive));
     }
     SendMessageA(folder->status, SB_SETTEXTA, 1, (LPARAM) drive);
 }
@@ -1153,6 +1265,12 @@ static void fill_places(Folder *folder, HINSTANCE instance)
             add_place(folder, info.szDisplayName, part, depth++, shell_icon_of(part));
         }
     }
+    /* The Control Panel after the drives, where it is the window's own (PROVISIONAL). */
+    if (folder->kind == FolderControls) {
+        folder->place_current = folder->place_count;
+        add_place(folder, "Control Panel", FOLDER_CONTROLS, 2,
+                  LoadIconA(instance, MAKEINTRESOURCEA(SHELL_ICON_SETTINGS)));
+    }
     add_place(folder, "Recycle Bin", FOLDER_BIN, 1,
               LoadIconA(instance, MAKEINTRESOURCEA(SHELL_ICON_BIN)));
     if (folder->kind == FolderBin) {
@@ -1214,7 +1332,8 @@ static BOOL make_toolbar(Folder *folder, HINSTANCE instance)
     SendMessageA(folder->toolbar, TB_ADDBUTTONSA,
                  sizeof(toolbar_entries) / sizeof(toolbar_entries[0]), (LPARAM) toolbar_entries);
     if (folder->kind != FolderFiles) {
-        SendMessageA(folder->toolbar, TB_ENABLEBUTTON, COMMAND_UP, FALSE);
+        /* The Control Panel's parent is My Computer. */
+        SendMessageA(folder->toolbar, TB_ENABLEBUTTON, COMMAND_UP, folder->kind == FolderControls);
         SendMessageA(folder->toolbar, TB_ENABLEBUTTON, COMMAND_DELETE, FALSE);
     }
     fill_places(folder, instance);
@@ -1253,6 +1372,10 @@ static HMENU arrange_menu(const Folder *folder)
         AppendMenuA(arrange, MF_STRING, COMMAND_BY_DELETED, "by &Delete Date");
         AppendMenuA(arrange, MF_STRING, COMMAND_ARRANGE_FIRST + COLUMN_TYPE, "by &Type");
         AppendMenuA(arrange, MF_STRING, COMMAND_ARRANGE_FIRST + COLUMN_SIZE, "by &Size");
+    } else if (folder->kind == FolderControls) {
+        /* PROVISIONAL: unmeasured. */
+        AppendMenuA(arrange, MF_STRING, COMMAND_ARRANGE_FIRST, "by &Name");
+        AppendMenuA(arrange, MF_STRING, COMMAND_ARRANGE_FIRST + 1, "by &Comment");
     } else if (folder->kind == FolderDrives) {
         AppendMenuA(arrange, MF_STRING, COMMAND_ARRANGE_FIRST, "by &Drive Letter");
         AppendMenuA(arrange, MF_STRING, COMMAND_ARRANGE_FIRST + 1, "by &Type");
@@ -1369,6 +1492,8 @@ static const ItemVerb unknown_verbs[] = {{VerbOpenWith, "Open Wit&h...", 30787, 
 static const ItemVerb folder_verbs[] = {{VerbOpen, "&Open", 30788, 30815},
                                         {VerbExplore, "&Explore", 30789, 30816},
                                         {VerbNone, 0, 0, 0}};
+/* An applet's: Open alone (PROVISIONAL: the document's ids). */
+static const ItemVerb applet_verbs[] = {{VerbOpen, "&Open", 30787, 30814}, {VerbNone, 0, 0, 0}};
 static const ItemVerb drive_verbs[] = {{VerbOpen, "&Open", 30735, 30762},
                                        {VerbExplore, "&Explore", 30736, 30763},
                                        {VerbNone, 0, 0, 0}};
@@ -1394,6 +1519,9 @@ static const ItemVerb *verbs_of(const Folder *folder, const FolderItem *item)
 
     if (folder->kind == FolderDrives) {
         return drive_verbs;
+    }
+    if (folder->kind == FolderControls) {
+        return applet_verbs;
     }
     if (item->folder) {
         return folder_verbs;
@@ -1571,7 +1699,7 @@ static void fill_file_menu(const Folder *folder, HMENU file)
         AppendMenuA(file, MF_SEPARATOR, SEPARATOR_FFFF, 0);
         if (folder->kind == FolderDrives) {
             AppendMenuA(file, ROW_UNBUILT, 30728, "For&mat...");
-        } else {
+        } else if (folder->kind != FolderControls) {
             AppendMenuA(file, MF_POPUP | MF_GRAYED, (UINT) (DWORD) CreatePopupMenu(), "Se&nd To");
         }
         AppendMenuA(file, MF_SEPARATOR, SEPARATOR_ZERO, 0);
@@ -1602,6 +1730,11 @@ static HMENU item_menu(const Folder *folder, const FolderItem *item)
 
     add_verbs(menu, folder, item, TRUE);
     AppendMenuA(menu, MF_SEPARATOR, SEPARATOR_FFFF, 0);
+    /* An applet's: Open, then Create Shortcut (PROVISIONAL: unmeasured). */
+    if (folder->kind == FolderControls) {
+        AppendMenuA(menu, ROW_UNBUILT, CONTEXT_CREATE_SHORTCUT, "Create &Shortcut");
+        return menu;
+    }
     if (drive) {
         AppendMenuA(menu, ROW_UNBUILT, CONTEXT_FORMAT, "For&mat...");
     } else {
@@ -2209,7 +2342,7 @@ static void lay_out(Folder *folder)
 /* An item's full path: the folder's and its name, or a drive's root as it is. */
 static BOOL item_path(const Folder *folder, const FolderItem *item, char *out)
 {
-    if (folder->kind == FolderDrives) {
+    if (folder->kind == FolderDrives || folder->kind == FolderControls) {
         lstrcpynA(out, item->name, MAX_PATH);
         return TRUE;
     }
@@ -2225,6 +2358,13 @@ static void open_item(Folder *folder, int index)
     if (item == 0 || !item_path(folder, item, full)) {
         return;
     }
+    if (folder->kind == FolderControls) {
+        char line[MAX_PATH + 16];
+
+        wsprintfA(line, "CONTROL.EXE %s", item->name);
+        WinExec(line, SW_SHOWNORMAL);
+        return;
+    }
     if (item->folder) {
         shell_folders_open(full, SW_SHOWNORMAL, FALSE);
     } else {
@@ -2238,6 +2378,10 @@ static void open_parent(Folder *folder)
     char parent[MAX_PATH];
     int length = text_length(folder->path);
 
+    if (folder->kind == FolderControls) {
+        shell_folders_open(FOLDER_DRIVES, SW_SHOWNORMAL, FALSE);
+        return;
+    }
     if (folder->kind != FolderFiles) {
         return;
     }
@@ -2366,7 +2510,7 @@ static LRESULT WINAPI folder_procedure(HWND window, UINT message, WPARAM wparam,
         focus_first(made);
         show_status(made);
         made->change = INVALID_HANDLE_VALUE;
-        if (made->kind != FolderDrives) {
+        if (made->kind == FolderFiles || made->kind == FolderBin) {
             shell_folders_watch(made->kind == FolderBin ? BIN_FOLDER : made->path, window,
                                 WM_FOLDER_DISK, &made->change);
         }
@@ -2537,6 +2681,13 @@ static void name_folder(HINSTANCE instance, Folder *folder)
         folder->small_icon = 0;
         return;
     }
+    /* Its picture is Start > Settings' row's, as Windows 95's is. */
+    if (folder->kind == FolderControls) {
+        lstrcpynA(folder->shown, "Control Panel", MAX_PATH);
+        folder->big_icon = LoadIconA(instance, MAKEINTRESOURCEA(SHELL_ICON_SETTINGS));
+        folder->small_icon = 0;
+        return;
+    }
     info.hIcon = 0;
     info.szDisplayName[0] = '\0';
     SHGetFileInfoA(folder->path, 0, &info, sizeof(info),
@@ -2572,9 +2723,10 @@ HWND folder_window_make(HINSTANCE instance, const FolderOpen *open)
     folder->typed_item = -1;
     folder->list_view = lstrcmpiA(open->key, FOLDER_BIN) == 0 ? LVS_REPORT : LVS_ICON;
     folder->bars = FOLDER_BAR_STATUS;
-    folder->kind = lstrcmpiA(open->key, FOLDER_DRIVES) == 0 ? FolderDrives
-                   : lstrcmpiA(open->key, FOLDER_BIN) == 0  ? FolderBin
-                                                            : FolderFiles;
+    folder->kind = lstrcmpiA(open->key, FOLDER_DRIVES) == 0     ? FolderDrives
+                   : lstrcmpiA(open->key, FOLDER_BIN) == 0      ? FolderBin
+                   : lstrcmpiA(open->key, FOLDER_CONTROLS) == 0 ? FolderControls
+                                                                : FolderFiles;
     if (folder->kind == FolderFiles) {
         char *part = 0;
 

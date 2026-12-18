@@ -1,0 +1,24 @@
+# Init starts SHELL.EXE. A right click on the desktop's background opens its
+# menu, whose R is Properties: CONTROL.EXE starts and loads the Display
+# applet, and Display Properties' Esc is its Cancel. Then Shut Down... from
+# the Start menu ends the session, as runtime.shell's does.
+wait 5000
+move 280 160
+click right
+wait 1000
+tap r
+until LOADED: C:\WINDOWS\CONTROL.EXE
+until LOADED: C:\WINDOWS\SYSTEM\DESK.CPL
+wait 2000
+tap esc
+wait 2000
+move -571 67
+click left
+wait 1000
+down up
+up up
+down ret
+up ret
+wait 2000
+down ret
+up ret

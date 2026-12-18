@@ -136,6 +136,13 @@ void shell_progman_initiate(HWND desktop, HWND client, LPARAM names);
 BOOL shell_folders_start(HINSTANCE instance);
 /* A folder's window opened, or brought up; wait for the window to be there first. */
 BOOL shell_folders_open(const char *path, int show, BOOL wait);
+
+/*
+ * Whether the Control Panel has something to show: CONTROL.EXE in the
+ * Windows folder and @p applet (DESK.CPL, say) in its system folder; the
+ * rows that open them are grayed until then ("Show only what works").
+ */
+BOOL shell_applet_there(const char *applet);
 /* A folder's window, or 0 when it has none. */
 HWND shell_folders_window(const char *path);
 /* What the kernel's SHELL32 sends the desktop (ADR-228). */

@@ -47,3 +47,9 @@ GlobalGetAtomNameA@12
 GlobalLock@4
 GlobalUnlock@4
 RemoveDirectoryA@4
+FreeLibrary@4
+GetProcAddress@8
+GetSystemDirectoryA@8
+GetWindowsDirectoryA@8
+LoadLibraryA@4
+WinExec@8

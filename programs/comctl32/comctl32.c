@@ -20,7 +20,6 @@
 
 #include "comctl32.h"
 
-#define DLL_PROCESS_ATTACH 1UL
 #define ICC_SIZE 8UL
 
 HINSTANCE comctl32_instance;
@@ -40,6 +39,11 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, void *reserved)
             !comctl32_register_updown()) {
             return FALSE;
         }
+    } else if (reason == DLL_PROCESS_DETACH) {
+        /* Its classes go with it, so a process that loads it again can register them again. */
+        UnregisterClassA("SysTabControl32", instance);
+        UnregisterClassA("msctls_trackbar32", instance);
+        UnregisterClassA("msctls_updown32", instance);
     }
 
     return TRUE;

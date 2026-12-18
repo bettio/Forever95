@@ -79,12 +79,16 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, void *reserved)
         InitCommonControls();
         return desk_register_preview() && desk_register_look();
     }
+    if (reason == DLL_PROCESS_DETACH) {
+        /* The shell loads applets to list them, and lets them go (ADR-409). */
+        UnregisterClassA("BackgroundPreview", instance);
+        UnregisterClassA("LookPreview", instance);
+    }
 
     return TRUE;
 }
 
-/* Display Properties, opened on page @p start, as Windows 95 names it: "Display" and PSH_PROPTITLE.
- */
+/* Display Properties on page @p start, named as Windows 95's: "Display" and PSH_PROPTITLE. */
 static int show_sheet(HWND owner, int start)
 {
     static const int templates[PAGES] = {DESK_PAGE_BACKGROUND, DESK_PAGE_SAVER,
