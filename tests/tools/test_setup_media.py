@@ -3,7 +3,8 @@
 #
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 """tools/setup_cd.py and tools/copy_disk.py write a medium only where its
-bytes change, held without QEMU.
+bytes change, and tools/dos_disk.py puts a test's folders on its own copy of
+a machine, held without QEMU.
 
 A Setup CD made again from the same files is left as it was, and so is each
 file of its folder; a changed file makes a new CD and is written again in the
@@ -11,16 +12,22 @@ folder, beside files left as they were, and a file no longer on the CD leaves
 the folder. A hand image's copy holds its disk's bytes, its zeroed stretches
 holes, is left as it was when the disk has not changed, and is written again
 when it has. "Left as it was" is the file's change time: a file written again
-gets a new one, even when its bytes and its date are the same.
+gets a new one, even when its bytes and its date are the same. put_into()
+puts a folder's files and folders into C:\\FOLDER of a disk already made,
+beside what the disk holds, and refuses a disk with no partition.
 
   test_setup_media.py XORRISO TOOLS_DIR WORK_DIR
 """
+import importlib.util
 import os
 import shutil
 import subprocess
 import sys
 import time
 from pathlib import Path
+
+# The tools are imported from the source tree, which must stay free of bytecode.
+sys.dont_write_bytecode = True
 
 failures = []
 
@@ -126,12 +133,52 @@ def check_copy(tools, work):
     expect("no new copy is left beside it", not Path(str(copy) + ".new").exists())
 
 
+def mtools_read(image, start, path):
+    """A file of @p image's volume, or None."""
+    result = subprocess.run(["mtype", "-i", f"{image}@@{start * 512}", f"::/{path}"],
+                            capture_output=True, env=dict(os.environ, MTOOLS_SKIP_CHECK="1"))
+    return result.stdout if result.returncode == 0 else None
+
+
+def check_put(tools, work):
+    spec = importlib.util.spec_from_file_location("dos_disk", os.path.join(tools, "dos_disk.py"))
+    dos_disk = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(dos_disk)
+    machine = work / "MACHINE.IMG"
+    start = dos_disk.PARTITION
+    dos_disk.fresh_disk(str(machine), 64, start)
+    volume = dos_disk.Volume(str(machine), start, str(work))
+    volume.put_text("AUTOEXEC.BAT", "@ECHO OFF\r\n", "AUTOEXEC.BAT")
+    folder = work / "SETUPDIR"
+    (folder / "F95").mkdir(parents=True)
+    (folder / "SETUP.EXE").write_bytes(b"MZ setup")
+    (folder / "F95" / "KERNEL.ELF").write_bytes(b"\x7fELF kernel")
+
+    dos_disk.put_into(str(machine), [f"{folder}=F95SETUP"])
+    expect("a folder's files go into C:\\FOLDER",
+           mtools_read(machine, start, "F95SETUP/SETUP.EXE") == b"MZ setup")
+    expect("and its folders with theirs",
+           mtools_read(machine, start, "F95SETUP/F95/KERNEL.ELF") == b"\x7fELF kernel")
+    expect("beside what the disk held", mtools_read(machine, start, "AUTOEXEC.BAT") ==
+           b"@ECHO OFF\r\n")
+
+    blank = work / "BLANK.IMG"
+    blank.write_bytes(bytes(1 << 20))
+    try:
+        dos_disk.put_into(str(blank), [f"{folder}=F95SETUP"])
+        refused = False
+    except dos_disk.DiskError:
+        refused = True
+    expect("a disk with no partition is refused", refused)
+
+
 def main():
     xorriso, tools, work = sys.argv[1], sys.argv[2], Path(sys.argv[3])
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     check_cd(tools, xorriso, work)
     check_copy(tools, work)
+    check_put(tools, work)
     for failure in failures:
         print(f"FAIL {failure}")
     print("setup_media: " + ("FAIL" if failures else "PASS"))

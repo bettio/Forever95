@@ -30,6 +30,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import dos_disk  # noqa: E402
 import sound_check  # noqa: E402
 
 PASS_MARKER = "TEST_RESULT: PASS"
@@ -708,6 +709,10 @@ def main():
     parser.add_argument("--drive", metavar="RAW",
                         help="an IDE disk the guest's primary master serves: a raw image, "
                              "copied beside the log first")
+    parser.add_argument("--disk-put", action="append", default=[], metavar="DIR=FOLDER",
+                        help="put a folder's files into C:\\FOLDER of the copy of --drive, "
+                             "before the guest starts (repeatable), as tools/dos_disk.py's "
+                             "--put does when it makes a machine")
     parser.add_argument("--slave-drive", metavar="RAW",
                         help="an IDE disk the guest's primary slave serves (ADR-195): a raw "
                              "image, copied beside the log first, as <log>.slave.img")
@@ -797,6 +802,8 @@ def main():
 
     if args.disk_boot and (args.iso or args.kernel or not args.drive):
         parser.error("--disk-boot needs --drive, and takes no --iso or --kernel")
+    if args.disk_put and not args.drive:
+        parser.error("--disk-put needs --drive")
     if args.cd and (not args.disk_boot or len(args.cd) > 2):
         parser.error("--cd needs --disk-boot, and takes at most two CDs")
     if not args.iso and not args.kernel and not args.disk_boot:
@@ -842,6 +849,11 @@ def main():
         args.drive_copy = str(Path(args.log).with_suffix(".img"))
         Path(args.drive_copy).parent.mkdir(parents=True, exist_ok=True)
         copy_disk(args.drive, args.drive_copy)
+        if args.disk_put:
+            try:
+                dos_disk.put_into(args.drive_copy, args.disk_put)
+            except (dos_disk.DiskError, OSError) as error:
+                parser.error(f"--disk-put: {error}")
     args.slave_copy = None
     if args.slave_drive:
         args.slave_copy = str(Path(args.log).with_suffix(".slave.img"))

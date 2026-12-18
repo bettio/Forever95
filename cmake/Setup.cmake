@@ -206,16 +206,18 @@ function(forever95_build_windows_cd out_variable)
     set(${out_variable} "${iso}" PARENT_SCOPE)
 endfunction()
 
-# forever95_build_win95_machine(NAME <name> CD <Setup CD name> [PC_INSTALLER]
+# forever95_build_win95_machine(NAME <name> [CD <Setup CD name>] [PC_INSTALLER]
 #                               OUT_VARIABLE <var>)
 # makes disks/setup/<name>/C.IMG, a Windows 95 machine at the prompt MS-DOS
 # mode gives (ADR-459): MS-DOS 7.1 from local/msdos, the reference's
 # C:\WINDOWS and C:\Program Files from local/f95/win95machine
-# (tools/win95-machine.sh), and the Setup CD's files in C:\F95SETUP, where a
-# person copies them from Windows, which MS-DOS mode reads no CD for.
-# Microsoft's, so local only, never shared. The variable is empty when
-# local/ does not have them. PC_INSTALLER makes the machine part of
-# pc-installer instead of the default build.
+# (tools/win95-machine.sh), and with CD that Setup CD's files in C:\F95SETUP,
+# where a person copies them from Windows, which MS-DOS mode reads no CD for.
+# A test's machine takes no CD: the test puts the files into its own copy of
+# the machine (forever95_add_f95_test's PUT), and the machine is made again
+# only when Windows' files change. Microsoft's, so local only, never shared.
+# The variable is empty when local/ does not have them. PC_INSTALLER makes
+# the machine part of pc-installer instead of the default build.
 function(forever95_build_win95_machine)
     cmake_parse_arguments(MACHINE "PC_INSTALLER" "NAME;CD;OUT_VARIABLE" "" ${ARGN})
 
@@ -224,10 +226,15 @@ function(forever95_build_win95_machine)
     if(NOT FOREVER95_CAN_BUILD_MSDOS_DISK OR NOT EXISTS "${windows}/MANIFEST")
         return()
     endif()
-    get_property(cd GLOBAL PROPERTY FOREVER95_SETUP_CD_${MACHINE_CD})
-    get_property(tree GLOBAL PROPERTY FOREVER95_SETUP_TREE_${MACHINE_CD})
-    if(NOT tree)
-        message(FATAL_ERROR "${MACHINE_NAME}: the Setup CD ${MACHINE_CD} keeps no TREE")
+    set(put_arguments "")
+    set(cd "")
+    if(MACHINE_CD)
+        get_property(cd GLOBAL PROPERTY FOREVER95_SETUP_CD_${MACHINE_CD})
+        get_property(tree GLOBAL PROPERTY FOREVER95_SETUP_TREE_${MACHINE_CD})
+        if(NOT tree)
+            message(FATAL_ERROR "${MACHINE_NAME}: the Setup CD ${MACHINE_CD} keeps no TREE")
+        endif()
+        set(put_arguments --put "${tree}=F95SETUP")
     endif()
     set(directory "${CMAKE_BINARY_DIR}/disks/setup/${MACHINE_NAME}")
     set(disk "${directory}/C.IMG")
@@ -237,13 +244,15 @@ function(forever95_build_win95_machine)
         COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV} ${Python3_EXECUTABLE} -I
                 "${CMAKE_SOURCE_DIR}/tools/dos_disk.py" --kind msdos --machine --size 256
                 --msdos "${FOREVER95_MSDOS_DIR}" --windows "${windows}"
-                --put "${tree}=F95SETUP" --out "${disk}"
-        DEPENDS "${windows}/MANIFEST" "${FOREVER95_MSDOS_DIR}/MANIFEST" "${cd}"
+                ${put_arguments} --out "${disk}"
+        DEPENDS "${windows}/MANIFEST" "${FOREVER95_MSDOS_DIR}/MANIFEST" ${cd}
                 "${CMAKE_SOURCE_DIR}/tools/dos_disk.py"
         COMMENT "Making Setup's Windows 95 machine ${MACHINE_NAME}"
         VERBATIM)
     forever95_setup_target(setup_machine_${MACHINE_NAME} "${disk}" "${MACHINE_PC_INSTALLER}")
-    add_dependencies(setup_machine_${MACHINE_NAME} setup_cd_${MACHINE_CD})
+    if(MACHINE_CD)
+        add_dependencies(setup_machine_${MACHINE_NAME} setup_cd_${MACHINE_CD})
+    endif()
 
     set_property(GLOBAL PROPERTY FOREVER95_IDE_DISK_${MACHINE_NAME} "${disk}")
     set(${MACHINE_OUT_VARIABLE} "${disk}" PARENT_SCOPE)

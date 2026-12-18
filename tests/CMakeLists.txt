@@ -9306,7 +9306,9 @@ if(FOREVER95_GUI)
     endif()
     # Setup taking over Windows 95 (ADR-457; local, the reference's Windows):
     # at MS-DOS mode's prompt the script runs SETUP from C:\F95SETUP, where a
-    # person copies the CD from Windows. SETUP keeps Windows' own files it
+    # person copies the CD from Windows; the test puts the CD's files there in
+    # its own copy of the machine, which is made only when Windows' files
+    # change, not whenever ours do. SETUP keeps Windows' own files it
     # replaces in C:\F95OLD and puts F95 in WIN.COM's place; Setup finds the
     # Windows on C:, keeps its Start menu aside and makes its own of the
     # components there. Boot 2 starts through IO.SYS and WIN.COM, now F95.
@@ -9315,12 +9317,13 @@ if(FOREVER95_GUI)
                              EXTRA "F95TEST\\SETWATCH.EXE=${setup_watch_fixture}"
                                    "F95TEST\\CHECKS.TXT=${CMAKE_CURRENT_SOURCE_DIR}/setup/f95_setup_win95.txt"
                              OUT_VARIABLE setup_test_win95_cd)
-    forever95_build_win95_machine(NAME setup_win95 CD setup_test_win95
-                                  OUT_VARIABLE setup_win95_disk)
+    forever95_build_win95_machine(NAME setup_win95 OUT_VARIABLE setup_win95_disk)
+    get_property(setup_test_win95_tree GLOBAL PROPERTY FOREVER95_SETUP_TREE_setup_test_win95)
     if(setup_win95_disk)
         forever95_add_f95_test(
             NAME runtime.f95_setup_win95
             DISK setup_win95
+            PUT "${setup_test_win95_tree}=F95SETUP"
             BOOTS 2
             TIMEOUT 400
             BOOT_INPUT "1:f95_setup_win95.script:DOS: ready"

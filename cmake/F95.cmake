@@ -180,21 +180,25 @@ function(forever95_build_f95_disk)
 endfunction()
 
 # forever95_add_f95_test(NAME <test> DISK <F95 disk> [SLAVE <disk>] [CD <ISO>...]
-#                        [BOOTS <n>]
+#                        [PUT "DIR=FOLDER"...] [BOOTS <n>]
 #                        [BOOT_INPUT "N:SCRIPT:READY"...] [BOOT_DONE "N:TEXT"...]
 #                        [BOOT_EXPECT "N:TEXT"...] [EXPECT ...] [REJECT ...]
 #                        [TIMEOUT <s>] [LABELS ...])
 # boots the disk through the BIOS, its DOS and F95, once or BOOTS times on
 # one copy of it. SLAVE names a second disk, the primary channel's slave,
 # copied once for the test too; each CD is a data CD in a drive of the
-# secondary channel, the master first (ADR-459). Each BOOT_INPUT plays
+# secondary channel, the master first (ADR-459). Each PUT puts a folder's
+# files into C:\FOLDER of the test's copy of its disk before the first boot:
+# what the test runs, kept off a machine that is then made only when its own
+# files change. Each BOOT_INPUT plays
 # tests/input_events/SCRIPT in boot N once it prints READY; BOOT_DONE ends
 # boot N once it prints TEXT, which is then its line for having finished
 # well, and otherwise a boot finishes at the runtime kernel's RUN: done. The
 # timeout is each boot's own.
 function(forever95_add_f95_test)
     cmake_parse_arguments(TEST "" "NAME;DISK;SLAVE;BOOTS;TIMEOUT"
-                          "CD;BOOT_INPUT;BOOT_DONE;BOOT_EXPECT;EXPECT;REJECT;LABELS" ${ARGN})
+                          "CD;PUT;BOOT_INPUT;BOOT_DONE;BOOT_EXPECT;EXPECT;REJECT;LABELS"
+                          ${ARGN})
 
     get_property(disk GLOBAL PROPERTY FOREVER95_IDE_DISK_${TEST_DISK})
     if(NOT disk)
@@ -230,6 +234,12 @@ function(forever95_add_f95_test)
     foreach(cd IN LISTS TEST_CD)
         list(APPEND harness_args --cd "${cd}")
     endforeach()
+    # mtools puts the folders, from the tools bootstrap fetched.
+    set(environment "")
+    foreach(entry IN LISTS TEST_PUT)
+        list(APPEND harness_args --disk-put "${entry}")
+        set(environment ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV})
+    endforeach()
     foreach(entry IN LISTS TEST_BOOT_INPUT)
         string(REGEX MATCH "^([0-9]+):([^:]+):(.+)$" matched "${entry}")
         if(NOT matched)
@@ -260,7 +270,7 @@ function(forever95_add_f95_test)
     endforeach()
 
     add_test(NAME ${TEST_NAME}
-        COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/run_qemu_test.py"
+        COMMAND ${environment} ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/run_qemu_test.py"
                 --log "${CMAKE_BINARY_DIR}/tests/logs/${TEST_NAME}.log" ${harness_args})
     set_tests_properties(${TEST_NAME} PROPERTIES
         TIMEOUT ${ctest_timeout}

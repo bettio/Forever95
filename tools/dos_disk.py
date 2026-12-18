@@ -44,7 +44,8 @@ C:\\FDOS\\BIN, so DOS reads a data CD as the next drive letter. With --kind
 msdos it is a Windows 95 machine: MS-DOS 7.1 as above, --windows'
 C:\\WINDOWS and C:\\Program Files whole (tools/win95-machine.sh), and an
 MSDOS.SYS with BootGUI=0, the start MS-DOS mode gives. --put DIR=FOLDER
-copies a folder's files into C:\\FOLDER, as a person copies a CD.
+copies a folder's files into C:\\FOLDER, as a person copies a CD;
+put_into() does the same to a disk already made, a test's own copy of one.
 
   dos_disk.py --kind msdos --msdos DIR | --kind freedos --freedos DIR
               --grub-boot BOOT.IMG --grub-core CORE.IMG --out OUT.IMG
@@ -57,6 +58,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 
 SECTOR = 512
 PARTITION = 63
@@ -296,6 +298,34 @@ class Volume:
             run(["mmd", "-i", self.name, f"::/{path}"])
 
 
+def put_folders(volume, entries):
+    """Each DIR=FOLDER's files and folders into C:\\FOLDER, made when it is missing."""
+    for entry in entries:
+        folder, equals, name = entry.partition("=")
+        if not equals or not folder or not name:
+            raise DiskError(f"--put takes DIR=FOLDER, not {entry}")
+        volume.folder(name)
+        volume.tree_into(folder, name)
+
+
+def put_into(image, entries):
+    """Put folders, as --put does, on the first partition of a disk already made.
+
+    A test puts what it runs into its own copy of a machine, so the machine is
+    made once, not again whenever what the test runs changes.
+    """
+    with open(image, "rb") as disk:
+        mbr = disk.read(SECTOR)
+    start = int.from_bytes(mbr[PARTITION_ENTRY + 8:PARTITION_ENTRY + 12], "little")
+    if len(mbr) != SECTOR or mbr[510:512] != b"\x55\xaa" or start == 0:
+        raise DiskError(f"{image} has no partition to put files on")
+    work = tempfile.mkdtemp(prefix="dos_disk-")
+    try:
+        put_folders(Volume(image, start, work), entries)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--kind", choices=("msdos", "freedos"), required=True)
@@ -375,12 +405,7 @@ def main():
             volume.tree(os.path.join(args.windows, "WINDOWS"))
             volume.tree(os.path.join(args.windows, "Program Files"))
         if args.machine:
-            for entry in args.put:
-                folder, equals, name = entry.partition("=")
-                if not equals or not folder or not name:
-                    raise DiskError(f"--put takes DIR=FOLDER, not {entry}")
-                volume.folder(name)
-                volume.tree_into(folder, name)
+            put_folders(volume, args.put)
             return 0
         if args.kind == "freedos":
             volume.put_text("FDCONFIG.SYS", FDCONFIG_SYS, "FDCONFIG.SYS")
