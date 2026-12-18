@@ -9,10 +9,13 @@
 # forever95_build_disk made, so it holds the same C: a hand image's does.
 #
 # A FreeDOS disk needs opt/freedos, which tools/bootstrap-tools.sh fetches;
-# without it, its disks, tests and images are left out with a status line.
+# an MS-DOS 7.1 disk needs local/msdos, which tools/msdos-files.sh takes from
+# a Windows 95 disk image, and never leaves this machine. Without them, their
+# disks, tests and images are left out with a status line.
 
 find_program(FOREVER95_GRUB_MKIMAGE grub-mkimage HINTS "${FOREVER95_TOOLS_BIN_DIR}")
 set(FOREVER95_FREEDOS_DIR "${CMAKE_SOURCE_DIR}/opt/freedos")
+set(FOREVER95_MSDOS_DIR "${CMAKE_SOURCE_DIR}/local/msdos")
 
 if(EXISTS "${FOREVER95_FREEDOS_DIR}/KERNEL.SYS" AND EXISTS "${FOREVER95_FREEDOS_DIR}/COMMAND.COM" AND
    FOREVER95_GRUB_MKIMAGE AND EXISTS "${FOREVER95_GRUB_MODULE_DIR}/boot.img")
@@ -20,6 +23,11 @@ if(EXISTS "${FOREVER95_FREEDOS_DIR}/KERNEL.SYS" AND EXISTS "${FOREVER95_FREEDOS_
 else()
     set(FOREVER95_CAN_BUILD_FREEDOS_DISK FALSE)
     message(STATUS "F95's FreeDOS disks: left out, run tools/bootstrap-tools.sh for opt/freedos")
+endif()
+if(EXISTS "${FOREVER95_MSDOS_DIR}/MANIFEST")
+    set(FOREVER95_CAN_BUILD_MSDOS_DISK TRUE)
+else()
+    set(FOREVER95_CAN_BUILD_MSDOS_DISK FALSE)
 endif()
 
 # The kernel without its debug sections, made once a tree: F95 loads only its
@@ -66,7 +74,7 @@ function(forever95_f95_grub_core out_variable)
     set(${out_variable} "${core}" PARENT_SCOPE)
 endfunction()
 
-# forever95_build_f95_disk(NAME <name> KIND freedos BASE <IDE disk>
+# forever95_build_f95_disk(NAME <name> KIND msdos|freedos BASE <IDE disk>
 #                          [WORDS <the kernel's words>] OUT_VARIABLE <var>)
 # makes disks/f95/<name>/C.IMG from the IDE disk forever95_build_disk named
 # BASE: that DOS, F95 as C:\WINDOWS\F95.COM, and in C:\WINDOWS\SYSTEM\F95 the
@@ -80,6 +88,9 @@ function(forever95_build_f95_disk)
 
     set(${F95_OUT_VARIABLE} "" PARENT_SCOPE)
     if(F95_KIND STREQUAL "freedos" AND NOT FOREVER95_CAN_BUILD_FREEDOS_DISK)
+        return()
+    endif()
+    if(F95_KIND STREQUAL "msdos" AND NOT FOREVER95_CAN_BUILD_MSDOS_DISK)
         return()
     endif()
     get_property(base GLOBAL PROPERTY FOREVER95_IDE_DISK_${F95_BASE})
@@ -113,11 +124,18 @@ function(forever95_build_f95_disk)
     endforeach()
     file(CONFIGURE OUTPUT "${directory}/BOOT.TXT" CONTENT "${list_text}")
 
-    forever95_f95_grub_core(core)
-    set(kind_arguments --freedos "${FOREVER95_FREEDOS_DIR}"
-                       --grub-boot "${FOREVER95_GRUB_MODULE_DIR}/boot.img" --grub-core "${core}")
-    set(kind_inputs "${FOREVER95_FREEDOS_DIR}/KERNEL.SYS" "${FOREVER95_FREEDOS_DIR}/COMMAND.COM"
-                    "${core}")
+    set(kind_arguments "")
+    set(kind_inputs "")
+    if(F95_KIND STREQUAL "freedos")
+        forever95_f95_grub_core(core)
+        set(kind_arguments --freedos "${FOREVER95_FREEDOS_DIR}"
+                           --grub-boot "${FOREVER95_GRUB_MODULE_DIR}/boot.img" --grub-core "${core}")
+        set(kind_inputs "${FOREVER95_FREEDOS_DIR}/KERNEL.SYS" "${FOREVER95_FREEDOS_DIR}/COMMAND.COM"
+                        "${core}")
+    else()
+        set(kind_arguments --msdos "${FOREVER95_MSDOS_DIR}")
+        set(kind_inputs "${FOREVER95_MSDOS_DIR}/MANIFEST")
+    endif()
 
     add_custom_command(
         OUTPUT "${disk}"

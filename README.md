@@ -285,8 +285,13 @@ Forever95's own console window (`programs/`). Run `cmake --preset dev-gui` again
 `hand.f95.img` has no ISO beside it: it is a disk that starts DOS, as a PC's did, with
 `hand.shell`'s C: on it. FreeDOS starts from it, from bootstrap's `opt/freedos`, and its
 `AUTOEXEC.BAT` ends with `C:\WINDOWS\F95.COM`, Forever95's own DOS command, which starts
-Forever95 from DOS as `WIN.COM` started Windows 95. Build it with
-`cmake --build build-dev-gui --target tests/hand.f95.img`.
+Forever95 from DOS as `WIN.COM` started Windows 95.
+`hand.f95dos.img` is the same disk with Windows 95's own MS-DOS 7.1, which
+`tools/msdos-files.sh win95.img` takes into `local/msdos`: its `IO.SYS` starts
+`C:\WINDOWS\WIN.COM`, which is F95 too, as it started Windows 95. F8, pressed as it starts,
+gives its startup menu, whose "Command prompt only" stops at DOS's prompt, where `f95` starts
+Forever95. That disk holds Microsoft's files: keep it to yourself. Build them with
+`cmake --build build-dev-gui --target tests/hand.f95.img tests/hand.f95dos.img`.
 
 ### 4. Run one
 

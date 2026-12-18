@@ -9167,9 +9167,11 @@ if(FOREVER95_GUI)
         INIT)
 
     # Forever95 started from DOS by F95 (ADR-450), on hand.shell's C: with a
-    # DOS that boots: FreeDOS's, for the committed test and image. Boot 1
-    # reaches the desktop and restarts the machine from the Shut Down box;
-    # boot 2 starts the disk's DOS again, and F95 starts Forever95 again.
+    # DOS that boots: FreeDOS's for the committed test and image, Windows 95's
+    # own MS-DOS 7.1 (local/msdos) for the local ones, which IO.SYS starts
+    # through C:\WINDOWS\WIN.COM. Boot 1 reaches the desktop and restarts the
+    # machine from the Shut Down box; boot 2 starts the disk's DOS again, and
+    # F95 starts Forever95 again.
     set(f95_restart_steps
         BOOTS 2
         TIMEOUT 150
@@ -9186,6 +9188,15 @@ if(FOREVER95_GUI)
     if(f95_freedos_disk)
         forever95_add_f95_test(NAME runtime.f95_freedos DISK f95_freedos ${f95_restart_steps})
         forever95_add_f95_hand_image(NAME hand.f95 DISK f95_freedos_hand)
+    endif()
+    forever95_build_f95_disk(NAME f95_msdos KIND msdos BASE hand_shell WORDS exit=qemu
+                             OUT_VARIABLE f95_msdos_disk)
+    forever95_build_f95_disk(NAME f95_msdos_hand KIND msdos BASE hand_shell
+                             OUT_VARIABLE f95_msdos_hand_disk)
+    if(f95_msdos_disk)
+        forever95_add_f95_test(NAME runtime.f95_msdos DISK f95_msdos ${f95_restart_steps}
+                               LABELS local)
+        forever95_add_f95_hand_image(NAME hand.f95dos DISK f95_msdos_hand)
     endif()
 
     # Acrobat Reader 3.01's installer from hand.shell's Run box, its boxes held
