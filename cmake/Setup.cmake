@@ -214,3 +214,22 @@ function(forever95_build_win95_machine)
     set_property(GLOBAL PROPERTY FOREVER95_IDE_DISK_${MACHINE_NAME} "${disk}")
     set(${MACHINE_OUT_VARIABLE} "${disk}" PARENT_SCOPE)
 endfunction()
+
+# forever95_add_setup_hand_cd(NAME <image> CD <Setup CD name>) puts a copy of
+# the Setup CD beside the hand images, tests/<image>.iso, made by hand-images as
+# they are, for a person to put in a machine's CD drive.
+function(forever95_add_setup_hand_cd)
+    cmake_parse_arguments(HAND "" "NAME;CD" "" ${ARGN})
+
+    get_property(iso GLOBAL PROPERTY FOREVER95_SETUP_CD_${HAND_CD})
+    set(copy "${CMAKE_BINARY_DIR}/tests/${HAND_NAME}.iso")
+    add_custom_command(
+        OUTPUT "${copy}"
+        COMMAND ${CMAKE_COMMAND} -E copy "${iso}" "${copy}"
+        DEPENDS "${iso}"
+        COMMENT "Copying the Setup CD for ${HAND_NAME}"
+        VERBATIM)
+    add_custom_target(${HAND_NAME}_cd DEPENDS "${copy}")
+    add_dependencies(${HAND_NAME}_cd setup_cd_${HAND_CD})
+    add_dependencies(hand-images ${HAND_NAME}_cd)
+endfunction()

@@ -9334,6 +9334,20 @@ if(FOREVER95_GUI)
             REJECT "SETUP: cannot" "INIT: the session ended to shut down"
             LABELS local)
     endif()
+    # The Setup CD as it is published, its first start F95SETUP itself
+    # (f95setup.iso), and machines for a person to install it on: the FreeDOS
+    # machine (hand.f95setup.img), room enough for a Windows 95 CD's cabinets,
+    # and, locally, the Windows 95 machine with the CD copied into C:\F95SETUP
+    # (hand.f95win95.img, never shared).
+    forever95_build_setup_cd(NAME setup_published FIRST_START F95SETUP.EXE
+                             OUT_VARIABLE setup_published_cd)
+    forever95_add_setup_hand_cd(NAME f95setup CD setup_published)
+    forever95_build_setup_machine(NAME setup_freedos_hand SIZE 256
+                                  OUT_VARIABLE setup_freedos_hand_disk)
+    forever95_add_f95_hand_image(NAME hand.f95setup DISK setup_freedos_hand)
+    forever95_build_win95_machine(NAME setup_win95_hand CD setup_published
+                                  OUT_VARIABLE setup_win95_hand_disk)
+    forever95_add_f95_hand_image(NAME hand.f95win95 DISK setup_win95_hand)
     # On a kernel GRUB started, the Shut Down box's MS-DOS mode restarts the
     # machine as it did before F95: no DOS is there to take it (ADR-451).
     get_property(f95_shell_disk GLOBAL PROPERTY FOREVER95_DISK_shell)

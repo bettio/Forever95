@@ -297,6 +297,22 @@ gives its startup menu, whose "Command prompt only" stops at DOS's prompt, where
 Forever95. That disk holds Microsoft's files: keep it to yourself. Build them with
 `cmake --build build-dev-gui --target tests/hand.f95.img tests/hand.f95dos.img`.
 
+`f95setup.iso` is Forever95's Setup CD, a data CD with nothing to boot, and `hand.f95setup.img`
+a FreeDOS machine with a CD driver and nothing of Forever95's, to install it on. At its prompt
+`d:\setup` runs Setup's DOS stage: it copies Forever95 to `C:\WINDOWS`, keeping in `C:\F95OLD`
+what it replaces, copies a Windows 95 CD's cabinets to `C:\WIN95` when one is in a CD drive (it
+asks for one, and ESC goes on without it), makes Forever95 the machine's start and starts it.
+Forever95's first start shows Setup's wizard, which takes Windows 95's programs that Forever95
+runs from a Windows source, if there is one, makes their Start menu shortcuts, and restarts the
+machine into Forever95. `tools/win95-cabinets.sh --cd win95.img` takes a Windows 95 disk
+image's CD cabinets into `local/f95/win95cd`, from which the build makes a Windows 95 CD for the
+local tests; `tools/win95-machine.sh win95.img` takes its `C:\WINDOWS` and
+`C:\Program Files` into `local/f95/win95machine`, from which `hand.f95win95.img` is a Windows
+95 machine at MS-DOS mode's prompt with the Setup CD copied into `C:\F95SETUP`, where
+`c:\f95setup\setup` takes it over. Both folders, and the CD and the machine made from them,
+hold Microsoft's files: keep them to yourself. Build the images with `cmake --build
+build-dev-gui --target tests/f95setup.iso tests/hand.f95setup.img tests/hand.f95win95.img`.
+
 ### 4. Run one
 
 ```sh
@@ -328,6 +344,14 @@ its DOS again:
 ```sh
 qemu-system-i386 -drive file=build-dev-gui/tests/hand.f95.img,format=raw,if=ide,index=0 \
     -m 64 -vga std -serial stdio
+```
+
+Setup's CD goes in its CD drive; a Windows 95 CD, if you have one, can go in a second, with
+`-drive file=win95.iso,format=raw,if=ide,index=3,media=cdrom` added:
+
+```sh
+qemu-system-i386 -drive file=build-dev-gui/tests/hand.f95setup.img,format=raw,if=ide,index=0 \
+    -cdrom build-dev-gui/tests/f95setup.iso -m 64 -vga std -serial stdio
 ```
 
 Click in the window to give the mouse to the guest, and press Ctrl+Alt+G to
